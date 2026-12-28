@@ -2,15 +2,16 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Inspect the fitted street from pavement height, then compare moving plates
 ## under a fixed lens so wind, actors and camera sway cannot pass as motion.
 const Ads=preload("res://scripts/campaign/street_ads.gd")
-const MOVING=["Umbrella","Laundry","Optician","Keys"]
-const STILL=["Noodles","Orange","Pizza","Parcel","Mirror","Portrait"]
+const GLASS=["Umbrella","Laundry","Optician","Keys"]
+const TRADE=["Noodles","Orange","Pizza","Parcel"]
+const FILM=["Mirror","Portrait"]
 
 func route():
 	if not check(DisplayServer.get_name()!="headless","requires a live street render"): return
 	await step(12)
 	var map=c.map
 	var host=map.get_node_or_null("StreetAds")
-	if not check(host!=null and (MOVING+STILL).all(func(k): return host.has_node(k+"/Enamel")),"ten local ads fitted"): return
+	if not check(host!=null and (GLASS+TRADE+FILM).all(func(k): return host.has_node(k+"/Enamel")),"ten local ads fitted"): return
 	Ads.install(map)
 	check(host.get_child_count()==10 and host.find_children("*","CollisionObject3D",true,false).is_empty(),"no extra targets or duplicate frames")
 	var eye=Camera3D.new()
@@ -36,9 +37,13 @@ func route():
 		eye.fov=50.
 		await process_frame; await process_frame
 		await capture_endpoint(key)
-	for i in MOVING.size():
-		var m=art[MOVING[i]]
-		check(m is ShaderMaterial and m.shader==Ads.MOTION and m.get_shader_parameter("print_id")==i and m.get_shader_parameter("ink")==Ads.INK,MOVING[i]+" second exposure")
+	for key in GLASS+TRADE:
+		var m=art[key]
+		var sheet=Ads.GLASS_AFTER if key in GLASS else Ads.TRADE_AFTER
+		check(m.shader==Ads.MOTION and m.get_shader_parameter("print_id")==(GLASS+TRADE).find(key) and m.get_shader_parameter("afterprint")==sheet,key+" matching alternate print")
+		if key in GLASS: check(m.get_shader_parameter("ink")==Ads.INK,key+" second exposure")
+	for key in FILM:
+		check(art[key].get_shader_parameter("afterprint")==null,key+" still photograph")
 	var saved=c.public
 	c.public=saved.duplicate(true)
 	c.public.five_day.event="D3-06"
@@ -64,11 +69,11 @@ func press_check(eye: Camera3D,host: Node3D):
 	eye.environment.background_mode=Environment.BG_COLOR
 	eye.environment.background_color=Color("111e20")
 	eye.size=4.12*span.y/span.x
-	for i in MOVING.size():
+	for i in GLASS.size():
 		var pane=MeshInstance3D.new()
 		pane.mesh=QuadMesh.new()
 		pane.mesh.size=Vector2(1.,1.5)
-		pane.material_override=host.get_node(MOVING[i]+"/Enamel").material_override
+		pane.material_override=host.get_node(GLASS[i]+"/Enamel").material_override
 		pane.layers=eye.cull_mask
 		eye.add_child(pane)
 		pane.position=Vector3(i-1.5,0,-2.)
@@ -101,4 +106,4 @@ func press_check(eye: Camera3D,host: Node3D):
 			await process_frame
 			elapsed+=root.get_process_delta_time()
 	for i in 4:
-		check(change[i]>120,MOVING[i]+" visible movement: "+str(change[i]))
+		check(change[i]>120,GLASS[i]+" visible movement: "+str(change[i]))

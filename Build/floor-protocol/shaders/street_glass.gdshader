@@ -1,16 +1,44 @@
 shader_type spatial;
-// The second pass of ink is trapped under the SAME sheet of glass. Only
-// that ink moves. No transparent overlay, CPU animation or video decoder.
+// All three impressions use the same sheet of glass and the same lamp.
 uniform sampler2D paper : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D ink : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D afterprint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 crop; // xy: position on press sheet, zw: panel size
 uniform int print_id = -1;
 uniform float backlight = 0.55;
+uniform float cue = -1.0; // negative: unattended; otherwise seconds since the relay clicked
+
+// The type stays registered while the face pushes through the glass.
+vec2 moving_print(vec2 uv, float t) {
+	vec2 center = vec2(0.50, 0.46);
+	if (print_id == 0) center = vec2(0.51, 0.40); // raincoat
+	if (print_id == 3) center = vec2(0.65, 0.30); // lock
+	if (print_id == 7) center = vec2(0.54, 0.36); // parcel
+	float lunge = smoothstep(0.32, 0.93, t) - 0.65 * smoothstep(1.13, 1.78, t);
+	lunge += 0.72 * smoothstep(1.77, 1.96, t);
+	if (print_id == 2 || print_id == 5) {
+		// Each pupil searches the street, then both snap to the middle.
+		bool left = uv.x < 0.5;
+		center = vec2(left ? 0.263 : 0.784, 0.443);
+		if (print_id == 5) center = left ? vec2(0.204, 0.523) : vec2(0.801, 0.55);
+		float glance = -1.0 + 2.0 * smoothstep(0.54, 0.72, t) - smoothstep(1.24, 1.34, t);
+		float pupil = 1.0 - smoothstep(0.06, 0.166, length((uv - center) * vec2(1.0, 1.5)));
+		return uv - pupil * (vec2(0.045 * glance, 0.0) + (uv - center) * lunge * 0.32);
+	}
+	vec2 d = uv - center;
+	float bulge = 1.0 - smoothstep(0.09, 0.375, length(d * vec2(1.0, 1.32)));
+	if (print_id == 6 || print_id == 4) {
+		// The clock hands and the hair in the soup wind backwards.
+		float a = lunge * bulge * 0.95;
+		d = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a))) * d;
+	}
+	return center + d * (1.0 - 0.35 * bulge * lunge);
+}
 
 void fragment() {
 	vec2 uv = mix(vec2(0.009), vec2(0.991), UV);
 	vec3 color = texture(paper, crop.xy + uv * crop.zw).rgb;
-	if (print_id >= 0 && backlight > 0.0) {
+	if (print_id >= 0 && print_id < 4 && backlight > 0.0) {
 		// Plate coordinates in the illustrator's 600 x 900 point grid.
 		vec2 p = uv * vec2(600.0, 900.0);
 		float opacity = 1.0;
@@ -49,6 +77,21 @@ void fragment() {
 		vec2 sample_uv = clamp(p / vec2(600.0, 900.0), vec2(0.01), vec2(0.99));
 		vec4 second = texture(ink, crop.xy + sample_uv * crop.zw);
 		color = mix(color, second.rgb, opacity * second.a);
+	}
+	if (print_id >= 0 && backlight > 0.0) {
+		// Stagger the eight unattended shutters. A close-up starts on
+		// the normal ad even when the street was mid-cycle.
+		float id = float(print_id);
+		float t = cue < 0.0 ? mod(TIME + id * 3.71, 10.8 + mod(id, 3.0)) : cue;
+		if (t > 0.0 && t < 2.22) {
+			float shutter = smoothstep(0.0, 0.25, t) - smoothstep(2.02, 2.22, t);
+			float line = shutter * 1.16 - 0.08 - uv.y;
+			float seam = 1.0 - smoothstep(0.0, 0.075, abs(line));
+			vec2 q = moving_print(uv, t);
+			q.x += seam * 0.06 * sin(floor(uv.y * 94.0) * 18.0);
+			vec3 other = texture(afterprint, crop.xy + clamp(q, vec2(0.009), vec2(0.991)) * crop.zw).rgb;
+			color = mix(color, other, smoothstep(-0.03, 0.03, line)) * (1.0 - 0.83 * seam);
+		}
 	}
 	// A fine exposed diffuser at the inner lip. Limit reflected sunlight;
 	// white stock should still carry ink on the south-facing shops.

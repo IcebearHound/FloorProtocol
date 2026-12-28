@@ -6,6 +6,8 @@ const TRADE=preload("res://assets/fieldwork/street_trade.webp")
 const FILM=preload("res://assets/fieldwork/street_film.png")
 const GLASS=preload("res://assets/fieldwork/street_glass.webp")
 const INK=preload("res://assets/fieldwork/street_ghost.png")
+const GLASS_AFTER=preload("res://assets/fieldwork/street_glass_after.png")
+const TRADE_AFTER=preload("res://assets/fieldwork/street_trade_after.png")
 const MOTION=preload("res://shaders/street_glass.gdshader")
 enum { RAIN, WASH, OPTICS, LOCK }
 const DEPTH=.087
@@ -18,9 +20,10 @@ static func plate(sheet: Texture2D,index: int,lamp: Light3D=null) -> ShaderMater
 	front.set_shader_parameter("backlight",POWER)
 	var h=1. if sheet==FILM else .5
 	front.set_shader_parameter("crop",Vector4(.5*(index%2),h*floori(index*.5),.5,h))
-	if sheet==GLASS:
-		front.set_shader_parameter("ink",INK)
-		front.set_shader_parameter("print_id",index)
+	if sheet!=FILM:
+		front.set_shader_parameter("afterprint",GLASS_AFTER if sheet==GLASS else TRADE_AFTER)
+		front.set_shader_parameter("print_id",index if sheet==GLASS else index+4)
+		if sheet==GLASS: front.set_shader_parameter("ink",INK)
 	if lamp:
 		var follow=func(): front.set_shader_parameter("backlight",POWER if lamp.visible else 0.)
 		lamp.visibility_changed.connect(follow)

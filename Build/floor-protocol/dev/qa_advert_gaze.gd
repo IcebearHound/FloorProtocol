@@ -1,0 +1,99 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Exercise the walking camera, not a second preview viewport.
+func route():
+	if not check(DisplayServer.get_name()!="headless","requires a live street render"): return
+	Engine.time_scale=1.
+	Engine.physics_ticks_per_second=60
+	var host=c.map.get_node("StreetAds")
+	var gaze=p.advert
+	var glass=host.get_node("Orange/Enamel")
+	var art=glass.material_override
+	gaze.wait=10.
+	p.global_position=c.map.to_global(Vector3(7.,.8,-66.))
+	p.velocity=Vector3.ZERO
+	p.yaw=0.; p.pitch=0.
+	await step(55)
+	var eye=p.camera
+	var start=eye.basis
+	var field=eye.fov
+	var pose=Vector2(p.yaw,p.pitch)
+	if not check(gaze.quiet(p) and gaze.visible(p,glass),"clear view from pavement"): return
+	var before=c.public
+	c.public=before.duplicate(true)
+	c.public.five_day.world.actors["test_pursuer"]={"chasing":true}
+	check(not gaze.quiet(p),"an active pursuit vetoes the sighting")
+	c.public=before
+	var barrier=StaticBody3D.new()
+	var shape=CollisionShape3D.new()
+	shape.shape=BoxShape3D.new()
+	barrier.add_child(shape)
+	c.map.add_child(barrier)
+	barrier.global_position=eye.global_position.lerp(glass.global_position,.5)
+	await physics_frame; await physics_frame
+	check(not gaze.visible(p,glass),"no close-up through solid cover")
+	barrier.queue_free()
+	p.yaw=PI
+	gaze.wait=0.
+	await step(14)
+	check(not gaze.active,"no turn from behind the player")
+	p.yaw=pose.x
+	var lamp=art.get_shader_parameter("backlight")
+	art.set_shader_parameter("backlight",0.)
+	await step(15)
+	check(not gaze.active,"no turn for a dark sign")
+	art.set_shader_parameter("backlight",lamp)
+	gaze.wait=.4
+	var record=OS.get_environment("FLOOR_PROTOCOL_AD_PROOFS")=="1"
+	if record: RenderingServer.frame_post_draw.connect(snapshot)
+	await step(43)
+	if not check(gaze.active and gaze.face==glass,"soda sign takes the lens"): return
+	p.apply_mouse_look(Vector2(720,400))
+	check(Vector2(p.yaw,p.pitch)==pose,"no accumulated look input")
+	var feet=p.position
+	Input.action_press("forward")
+	await step(53)
+	Input.action_release("forward")
+	check(p.position.distance_to(feet)<.04,"walking input cannot carry the player into the sign")
+	var aim=eye.global_position.direction_to(glass.global_position)
+	check(-eye.global_basis.z.dot(aim)>.999 and eye.fov<field*.4,"close-up centered on actual panel")
+	check(art.get_shader_parameter("cue")>.3,"nightmare impression fully exposed")
+	if not record: await capture_endpoint("soda")
+	await step(160)
+	if record: RenderingServer.frame_post_draw.disconnect(snapshot)
+	check(not gaze.active and eye.basis.is_equal_approx(start) and is_equal_approx(eye.fov,field),"lens and heading returned")
+	check(art.get_shader_parameter("cue")==-1. and gaze.wait>0.,"ambient animation resumed with a cooldown")
+	gaze.wait=0.
+	await step(20)
+	check(not gaze.active,"same passer-by is never seized twice")
+	p.global_position=c.map.to_global(Vector3(-47.,.8,-62.))
+	p.velocity=Vector3.ZERO
+	await step(94)
+	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second close-up at laundry")
+	if not record: await capture_endpoint("drum")
+	c.paused=true
+	await physics_frame; await physics_frame
+	check(not gaze.active and is_equal_approx(eye.fov,field),"pause interrupts a close-up without leaving zoom behind")
+	c.paused=false
+	for key in ["Keys","Umbrella","Parcel","Optician"]:
+		var board=host.get_node(key+"/Enamel")
+		var normal=board.global_basis.z
+		var point=board.global_position+normal*4.5
+		point.y=c.map.global_position.y+.85
+		p.global_position=point
+		p.velocity=Vector3.ZERO
+		p.yaw=atan2(normal.x,normal.z)
+		gaze.wait=.78
+		await step(95)
+		check(gaze.active and gaze.face==board,key+" reachable from public side")
+		c.paused=true
+		await physics_frame; await physics_frame
+		c.paused=false
+
+var frames=0
+func snapshot():
+	var prefix=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").get_basename()
+	var frame=root.get_texture().get_image()
+	frame.convert(Image.FORMAT_RGB8)
+	frame.resize(896,560,Image.INTERPOLATE_BILINEAR)
+	frame.save_webp(prefix+"-%03d.webp"%frames,true,.87)
+	frames+=1

@@ -354,7 +354,7 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 ### 槐荫里沿街商铺 · assets/fieldwork
 
-槐荫里街面灯箱的八张套色广告（`street_trade.webp`、`street_glass.webp`）与活动印层（`street_ghost.png`）由 [制版脚本](../../Tools/game/bake-street-ads.cjs) 绘制，字模沿用 Noto Serif SC、Noto Sans CJK SC 和 Oswald。汽服与照相馆双联画（`street_film.png`）由 OpenAI ImageGen 为本项目生成，人物与品牌均为虚构。背光、倒影与印层动作在游戏内渲染。
+槐荫里街面灯箱的八张套色广告（`street_trade.webp`、`street_glass.webp`）与活动印层（`street_ghost.png`）由 [制版脚本](../../Tools/game/bake-street-ads.cjs) 绘制，字模沿用 Noto Serif SC、Noto Sans CJK SC 和 Oswald。异常版（`street_trade_after.png`、`street_glass_after.png`）由 OpenAI ImageGen 基于原版广告重绘；汽服与照相馆双联画（`street_film.png`）由 OpenAI ImageGen 为本项目生成，人物与品牌均为虚构。背光、倒影、换画和印层动作在游戏内渲染。
 
 邻里餐馆与洗衣店（shopfronts）、六一二便利店与小满披萨（storefronts）、门楣与汤面灯箱（market_glass）、便利店营业吊牌（market_hours）、照相馆与落闸（studio_shutter）、手写黑板（pizza_chalk）、带走餐盒（pizza_carton）、烤饼表面（oven_pie）、双款汽水杯纸（xiaoman_soda）、店铺旧海报（xiaoman_prints）与虚构街坊的八张合照和随拍（xiaoman_album）由 OpenAI ImageGen 为本作生成。灯箱、挂架、霓虹灯管、餐盒装配和切片截面由工程程序建模。沿用原街区建筑、门窗与交互位置；原场景和物品授权见对应条目。
 

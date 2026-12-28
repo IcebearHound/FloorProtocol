@@ -12,6 +12,7 @@ var avatar_shadow_enabled=true
 var free_look_presented=false
 var study=preload("res://scripts/campaign/eye_focus.gd").new()
 var shoulder=preload("res://scripts/campaign/shoulder_check.gd").new()
+var advert=preload("res://scripts/campaign/advert_gaze.gd").new()
 var sidestep=preload("res://scripts/campaign/rush_line.gd").new()
 var station_latched=false
 var turn_phase=1.
@@ -438,6 +439,7 @@ func screen_look(motion: Vector2):
 		hide_look=(hide_look-motion*game.sensitivity).clamp(Vector2(-.44,-.26),Vector2(.44,.26))
 
 func apply_mouse_look(motion: Vector2):
+	if advert.active: return
 	# The seated view temporarily faces the locked door. Never accumulate
 	# mouse travel to be applied all at once on standing up.
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.sleeping(): return
@@ -477,6 +479,7 @@ func choose_fall_angle() -> float:
 	return best
 
 func _physics_process(delta):
+	if local and advert.active: advert.unwind(self)
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.rides.riders.has(peer_id): return
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
 	if local and (study.held or study.phase>0.): study.unwind(self)
@@ -569,7 +572,7 @@ func _physics_process(delta):
 	if camera.rotation!=view_rotation: camera.rotation=view_rotation
 	if trace: trace.mark("player/mode_camera")
 	var can_move = (game.pointer.gameplay() or (game.pointer.owns_focus() and monitor)) and game.phase=="playing" and not game.ui_block and not captured and death_until<=game.state.get("elapsed",0) and not hidden
-	if (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
+	if advert.active or (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): can_move=false
 	var route=game.campaign.five_day.evacuation.route if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active else null
 	var guided=route!=null and route.solo_rail(self)
@@ -681,6 +684,7 @@ func _physics_process(delta):
 	if game.head_bob and impact_age<.48:
 		var strength=pow(1-impact_age/.48,2)*study.scale
 		camera.rotation.x+=sin(impact_age*63)*.045*strength; camera.rotation.z+=sin(impact_age*47)*.035*strength
+	advert.step(self,delta)
 	if trace: trace.mark("player/view_feedback")
 
 # Body sweeps own a step immediately. Let the existing eye spring catch
