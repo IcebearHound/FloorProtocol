@@ -49,7 +49,8 @@ static func canvas_case() -> StyleBoxTexture:
 	return lining
 
 static func open_case(panel: PanelContainer):
-	panel.theme=Registry.THEME
+	# Both the stored grid and its header own their registry style. Changing
+	# the enclosing phone theme would invalidate all 66 cells on every swap.
 	panel.add_theme_stylebox_override("panel",canvas_case())
 	var edge=ShaderMaterial.new()
 	edge.shader=preload("res://shaders/satchel_seam.gdshader")

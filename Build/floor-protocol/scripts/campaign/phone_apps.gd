@@ -39,7 +39,9 @@ static func box(_color: Color,border: Color=Color("304256"),padding: int=16) -> 
 	return Glass.style("selected" if border==ACCENT else "panel",padding)
 
 func skin():
-	c.panel.theme=Glass.create(c.game.hud.theme.default_font); c.panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	var glass=Glass.create(c.game.hud.theme.default_font)
+	if c.panel.theme!=glass: c.panel.theme=glass
+	c.panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	c.panel.add_theme_stylebox_override("panel",Glass.base())
 
 func text(parent: Control,value: String,size: int=17,color: Color=INK) -> Label:

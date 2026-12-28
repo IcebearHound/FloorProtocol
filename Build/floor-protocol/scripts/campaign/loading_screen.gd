@@ -1255,7 +1255,11 @@ func finish(playing: bool,keep_prepared: bool=false):
 	busy=false; game.ui_block=false
 	if playing:
 		progress.value=100
-		if game.campaign.active: game.campaign.refresh_loaded_hud()
+		if game.campaign.active:
+			game.campaign.refresh_loaded_hud()
+			# Only now is the chapter's own roster and slot order bound. Menu
+			# staging can prepare icons but must never assume a player's stock.
+			if DisplayServer.get_name()!="headless": game.campaign.handbook.phone.prepare_first_stack()
 	hide()
 	if not playing and game.phase=="menu" and is_instance_valid(game.hud.menu_controls): game.hud.menu_controls.show()
 	if playing: game.pointer.begin_play()

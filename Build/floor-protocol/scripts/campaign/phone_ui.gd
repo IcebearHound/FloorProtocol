@@ -189,11 +189,15 @@ func warmup(loading,ticket: int,quiet: bool=false):
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation: return
 			slice_start=Time.get_ticks_usec()
+	# Install the shared theme before attaching the retained pack. Setting
+	# it for the first time after that would invalidate every hidden slot.
+	var glass=apps.Glass.create(c.game.hud.theme.default_font)
 	if is_instance_valid(c.ui) and not is_instance_valid(inventory_view):
+		if not c.panel.visible and c.panel.theme==null: c.panel.theme=glass
 		await build_inventory_view(loading,ticket)
 		if ticket!=loading.generation: return
-	for key in ["look","back","close"]: UI.icon(key)
-	for key in ["back","close"]:
+	for key in ["look","back","close","settings","juxin"]: UI.icon(key)
+	for key in ["back","close","settings","juxin"]:
 		apps.Glass.glyph(key)
 	if is_instance_valid(c.game.local_player):
 		for key in c.campaign_inventory.contents():
@@ -214,13 +218,33 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	var row=HBoxContainer.new(); row.position=Vector2(32,32); layer.add_child(row)
 	for app in APPS:
 		var icon=TextureRect.new(); icon.texture=app_icons[app[0]]; icon.custom_minimum_size=Vector2(44,44); row.add_child(icon)
-	var glyphs=Label.new(); glyphs.text="巨信 聊天 联系人 角色 钱包 商店 家庭 记录与核验 设置 0123456789"; row.add_child(glyphs)
+	var glyphs=Button.new(); glyphs.theme=glass; glyphs.theme_type_variation=&"HandsetApp"
+	glyphs.text="槐荫里 巨信 相机 新闻 地图 邻里互助 记录与核验 家庭 商店 背包 通知中心 联机管理 设置 聊天 联系人 角色 钱包 0123456789"
+	row.add_child(glyphs)
 	if is_instance_valid(device): device.show(); device.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	if is_instance_valid(device): device.hide(); device.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	layer.queue_free()
 	if is_instance_valid(surface): surface.queue_free()
 	if ticket!=loading.generation: return
+
+# The first object on the left is a real, lit 3D model. Prime that one
+# viewport once behind the load curtain, without opening the bag, writing
+# its layout, selecting anything or touching a guest awaiting its roster.
+func prepare_first_stack():
+	var inv=c.campaign_inventory
+	if not is_instance_valid(inventory_inspection) or not inventory_inspection.current.is_empty(): return
+	if c.panel.visible or not inv.initialized or not inv.inventory_ready(): return
+	if inv.bag_buttons.is_empty():
+		inv.bag_buttons=inventory_bag_slots; inv.quick_buttons=inventory_quick_slots
+		inv.refresh_slots()
+	var held=inv.contents()
+	for item in inv.order:
+		if item not in held: continue
+		var number=inv.carried_module() if item=="well_bypass" else 0
+		inventory_inspection.examine(c,item,inv.item_icon(item),number)
+		return
+
 func closed(teardown: bool=false):
 	if is_instance_valid(dividers) and is_instance_valid(dividers.scroll):
 		dividers.current=0
@@ -312,6 +336,7 @@ func open(page: String,sound: bool=true):
 		juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
 		if page not in ["lock","setup"]: juxin.book.reset()
 	page=lock.gate(page)
+	trace_response("access_gate")
 	if page!="records" or apps.records_tab!=apps.line_page.TAB: apps.line_page.confirm=""
 	var paper_map=c.five_day.enabled() and c.public.five_day.items.get("paper_map",false) and page=="map"
 	if c.phone_power.level()<=0 and page not in ["home","inventory","fridge"] and not paper_map: page="home"
@@ -327,6 +352,7 @@ func open(page: String,sound: bool=true):
 				return_gear=held; return_boot=c.boot_generation; return_peer=p.peer_id
 			c.request("equip_item","phone")
 		else: c.game.request_action("inventory_equip","phone")
+	trace_response("equip")
 	if page=="fridge": c.open_panel(c.handbook.fridge_station); return
 	# Keep the top-right controls clear. Retire the preview, not the
 	# unread message or voice. Later messages stay in the normal queue.
@@ -365,6 +391,7 @@ func open(page: String,sound: bool=true):
 	apps.entry=null; apps.chat_body=null; apps.shop_search=null
 	lock.field=null; lock.dots=null; lock.message=null; lock.pin_submit=Callable()
 	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
+	trace_response("release_previous_view")
 	c.panel.material=null
 	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot"],c.panel,c.game.campaign_loading,page=="inventory")
 	trace_response("clear_and_show")
@@ -381,6 +408,7 @@ func open(page: String,sound: bool=true):
 	c.panel.size=desired; c.panel.custom_minimum_size=Vector2.ZERO
 	c.panel.set_deferred("size",desired)
 	status=null; wide_status=null; wide_clock=null
+	trace_response("page_frame")
 	if bag:
 		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0
 		if page=="inventory": InventorySkin.open_case(c.panel)
@@ -389,10 +417,13 @@ func open(page: String,sound: bool=true):
 		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0; apps.skin()
 	else:
 		apps.skin(); device.present(not was_phone); c.panel.set_deferred("size",device.SCREEN.size)
-	if page=="settings": settings.skin()
+	trace_response("skin_only")
 	c.panel.modulate=Color.WHITE
 	if not bag: settings.apply_screen()
-	var top=HBoxContainer.new(); top.name="PhoneAppHeader"; top.add_theme_constant_override("separation",10); c.panel_body.add_child(top)
+	trace_response("brightness")
+	var top=HBoxContainer.new(); top.name="PhoneAppHeader"; top.add_theme_constant_override("separation",10)
+	if bag: InventorySkin.apply(top)
+	c.panel_body.add_child(top)
 	if page!="home":
 		var back=button("",func():
 			if page=="inventory" and exit_inspection(): return
@@ -460,6 +491,7 @@ func open(page: String,sound: bool=true):
 	revision=int(c.public.get("revision",0))
 	network_seen=device_online(page)
 	if c.five_day.enabled(): c.five_day.phone_intro.render(self)
+	trace_response("story_shortcut")
 	content_signature=signature(); scroll.set_deferred("scroll_vertical",previous_scroll)
 	if page=="inventory" and not was_bag and sound: c.campaign_inventory.play("open")
 	elif was_bag and page!="inventory" and sound: c.campaign_inventory.play("close")
@@ -588,14 +620,18 @@ func home():
 		c.five_day.phone_intro.shortcut(self,c.panel_body)
 		if not c.five_day.phone.contact(self) and c.public.five_day.event=="D4-02":
 			preload("res://scripts/campaign/supply_pass.gd").mount(self)
+	trace_response("first_step")
 	var count=c.services.notifications.unread()
-	var icon_surface=StyleBoxEmpty.new(); icon_surface.set_content_margin_all(7)
-	icon_surface.content_margin_left=2; icon_surface.content_margin_right=2
 	var grid=GridContainer.new(); grid.columns=4; grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",14); c.panel_body.add_child(grid)
 	for app in APPS:
 		if app[0]=="debug" and not c.developer_tools.available(): continue
 		var caption=app_title(app[0]) if app[0] in ["tasks","terminal"] else str(app[1])
-		var b=button(caption,open.bind(app[0]),88); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y=92; b.icon=app_icons[app[0]]; b.autowrap_mode=TextServer.AUTOWRAP_OFF; b.expand_icon=true; b.add_theme_constant_override("icon_max_width",51); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.add_theme_font_size_override("font_size",16); b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; grid.add_child(b)
+		var b=Button.new(); b.theme_type_variation=&"HandsetApp"
+		b.text=caption; b.tooltip_text=caption; b.icon=app_icons[app[0]]
+		b.custom_minimum_size=Vector2(88,92); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.expand_icon=true; b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		b.pressed.connect(open.bind(app[0])); grid.add_child(b)
 		if app[0]=="notifications" and count>0:
 			var unread=Label.new(); b.add_child(unread)
 			unread.text="99+" if count>99 else str(count)
@@ -607,11 +643,7 @@ func home():
 			var badge=StyleBoxFlat.new(); badge.set_corner_radius_all(11); badge.bg_color=Color("ab4a3d")
 			unread.add_theme_stylebox_override("normal",badge)
 			b.accessibility_description="%d 条未读"%count
-		b.flat=true
-		b.add_theme_color_override("font_color",Color.WHITE)
-		b.add_theme_color_override("font_outline_color",Color("0d1323bd")); b.add_theme_constant_override("outline_size",3)
-		for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]: b.add_theme_stylebox_override(state,icon_surface)
-		b.add_theme_color_override("font_hover_color",apps.ACCENT); b.add_theme_color_override("font_focus_color",apps.ACCENT)
+	trace_response("app_grid")
 	if c.five_day.enabled(): apps.line_page.shortcut(apps)
 func messages():
 	apps.messages()
@@ -653,7 +685,7 @@ func shop():
 	apps.shop()
 
 func inventory():
-	var inv=c.campaign_inventory; inv.reconcile()
+	var inv=c.campaign_inventory; inv.reconcile(false)
 	var held=inv.contents()
 	trace_response("inventory_stock")
 	if not is_instance_valid(inventory_view): build_inventory_view()
@@ -802,6 +834,8 @@ func build_inventory_view(loading=null,ticket: int=0):
 	command.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	command.get_child(-1).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	command.get_child(-1).add_theme_color_override("font_color",Color("e7dfd2"))
+	set_inventory_inspector_layout(true)
+	for action in [&"use",&"equip",&"give",&"details"]: Action.glyph(action)
 
 func shortcut(parent: Control,key: String,title: String) -> HBoxContainer:
 	var row=apps.row(parent)
@@ -920,6 +954,7 @@ func refresh_inventory_detail():
 		notes_icon.texture=inv.item_icon(selected_item)
 		notes_caption.text=inv.notes_caption(selected_item)
 		inventory_notes_text.text=notes
+	trace_response("inventory_verbs")
 	var looking=inspect and available and not opened
 	field_benefit.display(c.game,selected_item if looking else "")
 	errand.display(selected_item if looking else "")

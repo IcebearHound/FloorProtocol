@@ -81,7 +81,36 @@ static func create(font: Font) -> Theme:
 		theme.set_type_variation(type,"Button"); theme.set_stylebox("normal",type,style("primary",8))
 	for type in ["PanelContainer","PopupMenu"]: theme.set_stylebox("panel",type,style("panel",12))
 	theme.set_stylebox("normal","LineEdit",style("field",10))
+	launcher_styles(theme)
 	themes[id]=theme; return theme
+
+# All twelve launchers use the same metrics. A focused tile needs a visible
+# edge even over a lit window or on a display with weak colour separation.
+static func launcher_styles(theme: Theme):
+	var kind=&"HandsetApp"
+	theme.set_type_variation(kind,&"Button")
+	theme.set_font_size(&"font_size",kind,16)
+	theme.set_constant(&"icon_max_width",kind,51)
+	theme.set_constant(&"outline_size",kind,3)
+	theme.set_color(&"font_color",kind,Color.WHITE)
+	theme.set_color(&"font_outline_color",kind,Color("0d1323bd"))
+	for state in [&"font_hover_color",&"font_focus_color",&"font_pressed_color",&"font_hover_pressed_color"]:
+		theme.set_color(state,kind,BLUE)
+	var tile=StyleBoxFlat.new()
+	tile.bg_color=Color.TRANSPARENT
+	tile.set_corner_radius_all(12)
+	tile.set_content_margin_all(7)
+	tile.content_margin_left=2; tile.content_margin_right=2
+	for state in [&"normal",&"disabled"]: theme.set_stylebox(state,kind,tile)
+	var hover=tile.duplicate()
+	hover.bg_color=Color("abbfda25")
+	theme.set_stylebox(&"hover",kind,hover)
+	var down=tile.duplicate()
+	down.bg_color=Color("bf826852")
+	for state in [&"pressed",&"hover_pressed"]: theme.set_stylebox(state,kind,down)
+	var focus=tile.duplicate()
+	focus.border_color=BLUE; focus.set_border_width_all(2)
+	theme.set_stylebox(&"focus",kind,focus)
 
 static func apply_notification(panel: PanelContainer,padding: int=18):
 	panel.add_theme_stylebox_override("panel",style("notification",padding))

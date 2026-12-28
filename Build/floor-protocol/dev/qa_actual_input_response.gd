@@ -63,7 +63,14 @@ func run(owner) -> Dictionary:
 		var expected=items[slot.slot_index] if slot.slot_index<items.size() else ""
 		q.check(slot.item==expected,"reused inventory slot reflects the actual owner ledger: "+slot.kind+str(slot.slot_index))
 	if c.panel.visible: await key_receipt(KEY_ESCAPE,"close_inventory",func(): return not c.panel.visible and not game.ui_block)
+	var phone_input_at=Time.get_ticks_usec()
 	await key_receipt(KEY_TAB,"open_phone",func(): return c.panel.visible and c.modal_key=="handbook")
+	receipts[-1]["sections_ms"]=c.handbook.phone.response_profile.duplicate()
+	await RenderingServer.frame_post_draw
+	receipts[-1]["viewport_draw_boundary_ms"]=(Time.get_ticks_usec()-phone_input_at)/1000.0
+	if c.handbook.page=="home" and c.phone_power.level()>0:
+		var tiles=c.panel_body.find_children("*","Button",true,false).filter(func(b): return b.theme_type_variation==&"HandsetApp")
+		q.check(tiles.size()==c.handbook.phone.APPS.size() and tiles.all(func(b): return b.is_visible_in_tree() and b.icon and b.get_theme_constant("icon_max_width")==51 and not b.text.is_empty()),"home shows every app, including its caption and touch target")
 	if c.panel.visible: await key_receipt(KEY_ESCAPE,"close_phone",func(): return not c.panel.visible and not game.ui_block)
 	await key_receipt(KEY_B,"reopen_inventory",func(): return c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="inventory")
 	receipts[-1]["sections_ms"]=c.handbook.phone.response_profile.duplicate()

@@ -25,10 +25,11 @@ var quiet_layout=false
 var belt: Control
 const Sections=preload("res://scripts/campaign/pack_dividers.gd")
 var prior:Dictionary={}
+var unsaved=false
 func setup(chapter,screen: Control):
 	c=chapter; settings.load(layout_path)
 	context="layout" if c.active else "facility"
-	order=Array(settings.get_value(context,"bag",[])); quick=Array(settings.get_value(context,"quick",[])); quick.resize(6)
+	order=Array(settings.get_value(context,"bag",[])).duplicate(); quick=Array(settings.get_value(context,"quick",[])).duplicate(); quick.resize(6)
 	if not settings.has_section_key(context,"quick"): quick[0]="phone"
 	for i in range(6):
 		if not quick[i] is String: quick[i]=""
@@ -237,13 +238,13 @@ func arrange() -> bool:
 	play("move")
 	return true
 
-func reconcile():
+func reconcile(refresh: bool=true):
 	if not inventory_ready(): return
 	var next_context="layout" if c.active else "facility"
 	if context!=next_context:
 		if initialized: save_layout()
 		context=next_context
-		order=Array(settings.get_value(context,"bag",[])); quick=Array(settings.get_value(context,"quick",[])); quick.resize(6)
+		order=Array(settings.get_value(context,"bag",[])).duplicate(); quick=Array(settings.get_value(context,"quick",[])).duplicate(); quick.resize(6)
 		if not settings.has_section_key(context,"quick"): quick[0]="phone"
 	var held=contents()
 	order.resize(mini(order.size(),60))
@@ -262,10 +263,17 @@ func reconcile():
 	if initialized and c.active: c.item_intro.retire_spent(cached_contents,held)
 	cached_contents=held; initialized=true
 	if not can_undo(): prior={}
-	refresh_slots(); save_layout()
+	if refresh: refresh_slots()
+	save_layout()
 func save_layout():
 	if not initialized: return
-	settings.set_value(context,"bag",order); settings.set_value(context,"quick",quick); settings.save(layout_path)
+	# Keep an independent last-written snapshot: drag, sort and transfer
+	# mutate the lists in place. Merely opening the bag should not write.
+	if not unsaved and settings.get_value(context,"bag",[])==order and settings.get_value(context,"quick",[])==quick: return
+	settings.set_value(context,"bag",order.duplicate()); settings.set_value(context,"quick",quick.duplicate())
+	unsaved=settings.save(layout_path)!=OK
+	if unsaved:
+		push_warning("背包布局未写入，将在下次整理时重试。")
 func assign(kind: String,index: int,data: Dictionary):
 	var item=str(data.get("item",""))
 	if item not in contents() or kind not in ["quick","bag"] or index<0 or index>=(6 if kind=="quick" else 60): return
