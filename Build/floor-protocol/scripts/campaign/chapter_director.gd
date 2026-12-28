@@ -2044,6 +2044,9 @@ func query_aim() -> String:
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
+		# A switch is thumb-sized. Beyond the actual hit area let the reticle
+		# miss by at most a palm, not by 24 degrees across a wall corner.
+		if key.begins_with("home_light_") and (alignment<.982 or forward.cross(at-eye).length_squared()>.024): continue
 		# Don't pull E down to the switch or handset while reading the clock.
 		# A direct hit on either has already won above.
 		if key in ["home_light_living","phone"] and is_instance_valid(home_lighting.memory):
