@@ -126,10 +126,12 @@ func run():
 	if FileAccess.file_exists(book) or FileAccess.file_exists(book+".bak"): quit(2); return
 	game=Session.new(); root.add_child(game); await frames(6)
 	c=game.campaign; c.model.save_path=book
-	game.pointer=Pointer.new(); game.pointer.setup(game)
-	game.pointer.focused=true; game.pointer.engaged=true
 	await game.campaign_loading.begin(false)
 	await frames(18)
+	# As in the hallway test, supply only the fixture's local focus.
+	# Do not subscribe an unfocusable QA window to real desktop focus changes.
+	game.pointer=Pointer.new(); game.pointer.game=game
+	game.pointer.focused=true
 	await press_pause()
 	check(c.modal_key=="pause","Escape opens settings")
 	if failures.is_empty(): await exercise()

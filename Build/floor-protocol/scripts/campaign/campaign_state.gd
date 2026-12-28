@@ -30,12 +30,17 @@ var data={}
 var error=""
 signal deposit_changed
 var deposit={}
-var save_path=SAVE
+var save_path=SAVE:
+	set(slot):
+		if save_path!=slot:
+			finish_hand()
+			save_path=slot
 var projection_cache={}
 # Lights on the current tuner are session state, not evidence or a saved vote.
 var tv_lamps=[]
 
 func begin(seed_value: int):
+	finish_hand()
 	tv_lamps=[]
 	deposit={}
 	var rng=RandomNumberGenerator.new(); rng.seed=seed_value
@@ -398,6 +403,7 @@ func can_recover_facility_entry(host_token: String) -> bool:
 	return valid(playable)
 
 func restore_checkpoint():
+	finish_hand()
 	if data.get("checkpoint",{}).is_empty(): return
 	var snapshot=data.checkpoint
 	if snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})): return
@@ -408,44 +414,50 @@ func restore_checkpoint():
 var loaded_backup=false
 var _written_primary=PackedByteArray()
 
-func _stage(path: String,bytes: PackedByteArray) -> bool:
-	var file=FileAccess.open(path,FileAccess.WRITE)
-	if not file: return false
-	var complete=file.store_buffer(bytes)
-	file.flush()
-	complete=complete and file.get_error()==OK and file.get_position()==bytes.size()
-	file.close()
-	return complete
+const SaveLeaf=preload("res://scripts/campaign/save_leaf.gd")
+var pending_leaf:SaveLeaf
+var pending_task=-1
+
+# Holding up the phone also changes the saved hand. Snapshot that change
+# now, but do not stall the gesture on two disk flushes. A subsequent
+# action, manual save, load or exit must join the same write first.
+func save_hand():
+	finish_hand()
+	settle_wallet()
+	pending_leaf=SaveLeaf.new(save_path,data.duplicate(true),_written_primary)
+	pending_task=WorkerThreadPool.add_task(pending_leaf.write,false,"Campaign hand")
+	if pending_task<0:
+		var leaf=pending_leaf
+		pending_leaf=null
+		leaf.write()
+		accept_leaf(leaf)
+
+func finish_hand(wait: bool=true):
+	if pending_task<0 or (not wait and not WorkerThreadPool.is_task_completed(pending_task)): return
+	WorkerThreadPool.wait_for_task_completion(pending_task)
+	var leaf=pending_leaf
+	pending_leaf=null
+	pending_task=-1
+	accept_leaf(leaf)
 
 func save_game(path: String="") -> bool:
+	finish_hand()
 	if path.is_empty(): path=save_path
-	var ok=_replace_file(path)
-	if path==save_path:
+	settle_wallet()
+	var leaf=SaveLeaf.new(path,data,_written_primary)
+	leaf.write()
+	return accept_leaf(leaf)
+
+func accept_leaf(leaf: SaveLeaf) -> bool:
+	if leaf.needs_validation: leaf.replace(not _decode(leaf.previous).is_empty())
+	if leaf.committed: _written_primary=leaf.incoming
+	error=leaf.error
+	if leaf.path==save_path:
 		# Local feedback only. Never replicate machine time, file system
 		# details or host receipt status into a campaign or checkpoint.
-		deposit={"ok":ok,"path":path,"clock":Time.get_time_string_from_system()}
+		deposit={"ok":leaf.committed,"path":leaf.path,"clock":Time.get_time_string_from_system()}
 		deposit_changed.emit()
-	return ok
-
-func _replace_file(path: String) -> bool:
-	settle_wallet()
-	var full=ProjectSettings.globalize_path(path)
-	var next=JSON.stringify(data,"",true,true).to_utf8_buffer()
-	if not _stage(path+".tmp",next):
-		error="无法写入战役存档。旧存档仍保留。"; return false
-	if FileAccess.file_exists(path):
-		var previous=FileAccess.get_file_as_bytes(path)
-		if previous.is_empty() and FileAccess.get_open_error()!=OK:
-			error="无法读取旧存档，本次未替换。"; return false
-		var known=not previous.is_empty() and previous==_written_primary
-		if known or not FileAccess.file_exists(path+".bak") or not _decode(previous).is_empty():
-			if not _stage(path+".bak.tmp",previous) or DirAccess.rename_absolute(full+".bak.tmp",full+".bak")!=OK:
-				error="无法备份旧存档，本次未替换。"; return false
-	if DirAccess.rename_absolute(full+".tmp",full)!=OK:
-		error="存档替换失败，可从备份恢复。"; return false
-	_written_primary=next
-	error=""
-	return true
+	return leaf.committed
 
 func _decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.is_empty(): return {}
@@ -460,6 +472,7 @@ func _decode(bytes: PackedByteArray) -> Dictionary:
 	return parsed if valid(parsed) else {}
 
 func load_game(path: String="") -> bool:
+	finish_hand()
 	if path.is_empty(): path=save_path
 	loaded_backup=false
 	_written_primary=PackedByteArray()

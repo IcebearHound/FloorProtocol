@@ -189,6 +189,7 @@ func _init():
 	elif "--five-day-dev" in OS.get_cmdline_user_args(): model.save_path="user://campaign-five-day-v2-dev.json"
 
 func _exit_tree():
+	model.finish_hand()
 	home_lighting.reset()
 	if _handbook!=null: _handbook.phone.dispose()
 	campaign_inventory.icon_cache.clear()
@@ -417,6 +418,7 @@ func boot_failed():
 	game.hud.notify("街区读取失败，请检查游戏文件后重新连接。",8)
 
 func stop():
+	model.finish_hand()
 	paper_ghost.reset()
 	rides.reset()
 	fence_vault.reset()
@@ -620,7 +622,7 @@ func _restore_pose(pos: Vector3,ready_epoch: int=-1):
 	# safe spawn fallbacks. It is an acknowledgement, not a restore notice.
 	if sealed_refuge(): face_treadle(p)
 
-func remember_member(id: int,persist: bool=true):
+func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	if not enabled or not game.authority or not member_tokens.has(id) or not game.players.has(id): return
 	var p=game.players[id]
 	vitals.remember(p)
@@ -638,7 +640,9 @@ func remember_member(id: int,persist: bool=true):
 	if active and is_instance_valid(map) and load("res://scripts/campaign/huaiyin_metro_layout.gd").contains(map,saved_position): model.data.members[member_tokens[id]]["metro_landing"]=true
 	if Layout.active(self): model.data.members[member_tokens[id]].home=Layout.assignment(self,id).duplicate()
 	if not active and is_instance_valid(facility_story): facility_story.remember_player(id)
-	if persist: model.save_game()
+	if persist:
+		if hand_only and model.get_script()==State: model.save_hand()
+		else: model.save_game()
 
 func remember_members(persist: bool=true):
 	for id in member_tokens: remember_member(id,persist)
@@ -1383,7 +1387,7 @@ func _introduce_items(entries: Array):
 		return
 	item_intro.pending.append_array(entries)
 
-func equip_owned_item(id: int,value: String):
+func equip_owned_item(id: int,value: String,hand_only: bool=false):
 	var p=game.players[id]
 	if p.downed or p.hidden or nutrition_view.effects.has(id): return
 	if value!="none" and not p.inventory.available(value,p): return
@@ -1391,7 +1395,7 @@ func equip_owned_item(id: int,value: String):
 	if value!="phone": social.perform(id,"pose","")
 	if p.inventory.equipped!=value:
 		p.inventory.equipped=value; p.inventory.begin(p,"equip")
-	remember_member(id); sync_state()
+	remember_member(id,true,hand_only); sync_state()
 
 func close_fridge(id: int,station: String):
 	# Closing a previously authorized storage session is cleanup, not a new
@@ -1532,7 +1536,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		if station=="phone_return":
 			var holder=game.players[id]
 			if holder.inventory.equipped!="phone" or holder.captured or holder.traversing or holder.revive_target!=0 or not holder.inventory.available(value,holder): return
-		equip_owned_item(id,value); return
+		equip_owned_item(id,value,true); return
 	if action=="field_ration":
 		var offer=preload("res://scripts/campaign/field_ration.gd")
 		if paused or value.is_empty() or not offer.free_hands(self,game.players[id],model.data) or value!=offer.choose(model.data,id,game.players.size()): return
@@ -2572,6 +2576,7 @@ func goal_text() -> String:
 	return ""
 
 func _process(delta: float):
+	model.finish_hand(false)
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_presentation",false) else null
 	# The first menu frame has no active hold. Going through the lazy getter
 	# here would build the entire campaign before its incremental loader.

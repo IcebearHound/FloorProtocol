@@ -1,0 +1,89 @@
+extends SceneTree
+## Hand changes start writes asynchronously. Normal saves, loads, book
+## changes and shutdown must remain barriers to a previous hand snapshot.
+const State=preload("res://scripts/campaign/campaign_state.gd")
+var failures=0
+var checks=0
+var receipt=[]
+var slot="user://hand-"+str(Time.get_ticks_usec())+".json"
+
+func check(ok:bool,what:String):
+	checks+=1
+	if ok: return
+	failures+=1
+	print("FAIL ",what)
+
+func _initialize(): call_deferred("run")
+
+func reads(path:String,food:int) -> bool:
+	var reader=State.new()
+	return reader.load_game(path) and not reader.loaded_backup and reader.data.supplies.food==food
+
+func run():
+	var host=State.new()
+	host.save_path=slot
+	host.begin(1608)
+	host.deposit_changed.connect(func(): receipt.append([OS.get_main_thread_id()==OS.get_thread_caller_id(),host.deposit.ok,host.deposit.path]))
+	host.data.supplies.food=2
+	check(host.save_game(),"initial deposit")
+	host.data.supplies.food=3
+	host.save_hand()
+	host.data.supplies.food=4
+	check(host.pending_task>=0 and receipt.size()==1,"a worker cannot publish a premature stamp")
+	for i in 120:
+		host.finish_hand(false)
+		if host.pending_task<0: break
+		await process_frame
+	check(host.pending_task<0 and receipt.size()==2 and receipt[-1]==[true,true,slot],"nonblocking completion on main thread")
+	check(reads(slot,3) and reads(slot+".bak",2),"nested contents captured at the key edge")
+	host.save_hand()
+	host.data.supplies.food=5
+	check(host.save_game() and reads(slot,5) and reads(slot+".bak",4),"manual deposit cannot be overtaken")
+	for n in [6,7,8]:
+		host.data.supplies.food=n
+		host.save_hand()
+	check(host.load_game() and host.data.supplies.food==8 and reads(slot+".bak",7),"load joins all hand changes in order")
+	host.data.supplies.food=9
+	host.save_hand()
+	host.save_path=slot+".other"
+	check(host.pending_task<0 and reads(slot,9) and not FileAccess.file_exists(host.save_path),"changing books keeps the old destination")
+	host.begin(987)
+	host.data.supplies.food=1
+	host.save_hand()
+	host.finish_hand()
+	check(reads(host.save_path,1) and reads(slot,9),"new volume has an independent primary")
+	host.save_path=slot
+	var file=FileAccess.open(slot,FileAccess.WRITE)
+	file.store_string("broken")
+	file.close()
+	check(host.load_game() and host.loaded_backup and host.data.supplies.food==8,"recover old good copy")
+	host.data.supplies.food=10
+	host.save_hand()
+	host.finish_hand()
+	check(reads(slot,10) and reads(slot+".bak",8),"do not rotate damaged bytes over a rescued backup")
+	# A valid but unexpected on-disk primary must still become the backup.
+	var writer=State.new()
+	writer.begin(6709)
+	writer.data.supplies.food=4
+	check(writer.save_game(slot),"simulate another valid save")
+	host.data.supplies.food=5
+	host.save_hand()
+	host.finish_hand()
+	check(reads(slot,5) and reads(slot+".bak",4),"validate unknown primary and preserve it on success")
+	var blocked=ProjectSettings.globalize_path(slot+".bak.tmp")
+	check(DirAccess.make_dir_absolute(blocked)==OK,"simulate interrupted backup")
+	host.data.supplies.food=7
+	host.save_hand()
+	host.finish_hand()
+	check(not host.deposit.ok and receipt[-1]==[true,false,slot] and "备份" in host.error,"failed rotation reports a failure instead of a green stamp")
+	check(reads(slot,5) and reads(slot+".bak",4),"failed rotation preserves both readable copies")
+	check(DirAccess.remove_absolute(blocked)==OK and host.save_game() and reads(slot,7) and reads(slot+".bak",5),"manual retry recovers after a storage error")
+	host.data.supplies.food=8
+	host.save_hand()
+	host.begin(17)
+	check(host.pending_task<0 and host.deposit.is_empty() and reads(slot,8),"new game drains and clears its last receipt")
+	for link in host.deposit_changed.get_connections(): host.deposit_changed.disconnect(link.callable)
+	for suffix in ["",".bak",".other"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(slot+suffix))
+	print("HAND_DEPOSIT ",checks," checks; ",failures," failures")
+	quit(0 if failures==0 else 1)
