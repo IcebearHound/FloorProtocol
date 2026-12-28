@@ -133,7 +133,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="rest":
 		for door in DOORS:
 			if not s.doors[door].locked or opening(door)>.025: return "先"+Workflow.CLOSE[door]+"，等锁扣弹回去。"
-		if not w.preparation.sleep.ready(): return "请让全队回到各自分配的楼上卧室床边。"
+		if not w.preparation.sleep.ready(): return "全队都要回自己的卧室上床。"
 	return ""
 
 func effect(event: String,task: String,_who: Dictionary):

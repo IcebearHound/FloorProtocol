@@ -332,15 +332,19 @@ func settle(id: int,station: String):
 	if not row.register or not row.medical or not row.meal: c.send_message(id,"先核对清单、检查伤口并吃过热饭，再安心睡觉。"); return
 	if not inside_room(c.game.players[id],bed): return
 	if not door_closed(room_for(bed)): c.send_message(id,"先亲手关好寝室门，再上床休息。"); return
-	if ready.has(id): ready.erase(id); c.send_message(id,"你暂时起身，床还留着。")
-	else: ready[id]={"token":token(id),"bed":bed}; c.send_message(id,"你在自己的床边安顿好，等同伴一起休息。")
+	if ready.has(id):
+		c.furniture.release(id,false)
+	else:
+		if not c.furniture.session(id).is_empty(): return
+		ready[id]={"token":token(id),"bed":bed}
+		c.furniture.enter(c.game.players[id],{"key":"ward","bed":true,"point":c.map.to_global(BED_POINTS[bed]),"yaw":0.},"ward")
 	commit()
 
 func door_changed(id: int,key: String):
 	if not enabled() or key not in DOORS or not c.game.authority: return
 	Knock.opened(c.model,key)
 	for peer in ready.keys():
-		if room_for(int(ready[peer].bed))==key: ready.erase(peer)
+		if room_for(int(ready[peer].bed))==key: c.furniture.release(peer,false)
 	commit()
 
 func begin_sleep():
@@ -351,7 +355,7 @@ func begin_sleep():
 	# This is the sole legacy stage transition. All individual care, physical
 	# door closure and fresh bed consent have already passed the host checks.
 	if c.model.data.stage=="intake": c.model.act("sleep","",{"id":1,"station":"sleep"})
-	c.model.data["sleep_scene"]={"serial":float(c.model.data.total_time),"started":float(c.model.data.total_time),"duration":7.2,"nightmare":false,"station":"sleep","owner":0,"safe07_points":points}
+	c.model.data["sleep_scene"]={"serial":float(c.model.data.total_time),"started":float(c.model.data.total_time),"duration":7.2,"nightmare":false,"station":"sleep","owner":0,"safe07_points":points,"beds":c.furniture.hand_over("ward")}
 	ready.clear(); commit(); c.update_stage()
 
 func sleep_point(p) -> Vector3:
@@ -375,14 +379,18 @@ func tick(delta: float):
 				finish_work(id,task); work.erase(id); c.model.data.safe07.activities.erase(str(id)); dirty=true
 		for id in ready.keys():
 			var slot=int(ready[id].bed)
-			if token(id)!=ready[id].token or not operable(id,BED_KEYS[slot],1.75) or not inside_room(c.game.players[id],slot) or not door_closed(room_for(slot)):
+			var player=c.game.players.get(id)
+			var valid=is_instance_valid(player) and token(id)==ready[id].token and int(profile(id).bed)==slot and door_closed(room_for(slot))
+			var row=c.model.data.get("furniture_sessions",{}).get(str(id),{})
+			if not valid or row.get("night","")!="ward" or player.revive_target!=0 or player.health<=0 or (float(c.model.data.total_time)-float(row.started)>1. and player.position.distance_to(c.map.to_global(BED_POINTS[slot]))>.3):
+				c.furniture.release(id,false)
 				ready.erase(id); dirty=true
 		if dirty: commit()
 		var scene=c.model.data.get("sleep_scene",{})
 		if c.model.data.stage=="safe_night" and scene.has("safe07_points"):
 			if float(c.model.data.total_time)-float(scene.started)>=float(scene.duration):
 				c.model.act("wake","",{}); commit(); c.update_stage()
-		elif c.model.data.stage in ["intake","safe_night"] and not c.game.players.is_empty() and c.game.players.keys().all(func(id):return ready.has(id)):
+		elif c.model.data.stage in ["intake","safe_night"] and not c.game.players.is_empty() and c.game.players.keys().all(func(id):return ready.has(id) and c.furniture.in_bed(id,"ward")):
 			if c.model.data.flags.get("register",false) and c.model.data.flags.get("medical",false) and c.model.data.flags.get("meal",false): begin_sleep()
 	visuals(delta)
 

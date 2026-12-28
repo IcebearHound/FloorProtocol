@@ -25,6 +25,10 @@ var age: float
 var sit: float
 var pivot: float
 var lie: float
+var reading=0.
+var phone: Node3D
+var phone_basis=Basis.IDENTITY
+var phone_at=Vector3.ZERO
 var lean: float
 var rig_id=0
 var bones={}
@@ -103,13 +107,17 @@ func fit_rig(e):
 		pelvis=rest[bones.hips].origin
 		torso=rest[bones.head].origin.y-pelvis.y
 
-func pose(p,t: float):
+func pose(p,t: float,waiting: float=0.):
 	if is_instance_valid(p.equipment) and p.equipment.rig.get_instance_id()!=rig_id: fit_rig(p.equipment)
 	age=maxf(0.,t)
 	var step=smoothstep(0.,.48,age)
 	sit=smoothstep(.28,.83,age)
 	pivot=smoothstep(.8,1.65,age) if bed else 0.
-	lie=smoothstep(.97,1.97,age) if bed else 0.
+	reading=waiting*smoothstep(1.12,2.02,age)
+	if reading>0.:
+		var c=p.game.campaign
+		if not is_instance_valid(c) or not c.phone_power.carried(p.peer_id) or c.phone_power.level_for(p.peer_id)<=0.: reading=0.
+	lie=smoothstep(.97,1.97,age)*(1.-.096*reading) if bed else 0.
 	# Plant before loading the seat. The chest leads the descent and then
 	# settles back; on a bed the pelvis turns before the shoulders lower.
 	var stance=edge+Basis(Vector3.UP,seat_yaw).z*(.35 if bed else .41)
@@ -133,12 +141,39 @@ func pose(p,t: float):
 	if ward: root=root.lerp(anchor+axis.z*.88,lie)
 	p.avatar.global_transform=Transform3D(body,root)
 	p.avatar.moving=false
-	p.avatar.locomotion="sleep" if bed and age>.94 else "seated"
+	p.avatar.locomotion="sleep" if bed and age>.94 and waiting<.15 else "seated"
 	p.avatar.set_meta("sleep_pose",bed)
 	if is_instance_valid(p.equipment): p.equipment.rest_motion=self
+	if reading>0. or is_instance_valid(phone): hold_phone(p,body)
+
+func put_away():
+	if is_instance_valid(phone):
+		phone.hide()
+		phone.queue_free()
+		phone=null
+
+func hold_phone(p,body: Basis):
+	var c=p.game.campaign
+	if reading<.07:
+		put_away()
+		return
+	if not is_instance_valid(phone):
+		phone=preload("res://scripts/campaign/bedside_phone.gd").new()
+		p.avatar.add_child(phone)
+		if p.local: c.mesh_layers(phone,4)
+	phone.charge(c.phone_power.level_for(p.peer_id))
+	phone.set_process(not c.active or not c.paused and (not p.local or not c.game.ui_block))
+	var lift=smoothstep(.14,.94,reading)
+	var tap=phone.press_depth()
+	var gaze=pillow+axis.z*.105+Vector3.UP*.235
+	var target=pillow+axis*Vector3(-.009+.003*sin(age*1.8),.393+.004*sin(age*1.35)-.006*tap,.304)
+	phone_at=(hip+body*Vector3(-.082,.064,.212)).lerp(target,lift)
+	phone_basis=Basis.looking_at((target-gaze).normalized(),-axis.z)*Basis(Vector3.BACK,.035*sin(age*.97)+.04*tap)
+	phone.global_transform=Transform3D(phone_basis,phone_at)
 
 func release(p):
 	return_chair()
+	put_away()
 	if is_instance_valid(p.equipment) and p.equipment.rest_motion==self: p.equipment.rest_motion=null
 	p.avatar.set_meta("sleep_pose",false)
 	p.avatar.locomotion="idle"
@@ -148,7 +183,7 @@ func release(p):
 		anim.play("motion/idle",0.)
 		anim.advance(0.)
 
-func view(source: Transform3D,t: float,head: float=0.,pitch: float=0.) -> Transform3D:
+func view(source: Transform3D,t: float,head: float=0.,pitch: float=0.,waiting: float=0.) -> Transform3D:
 	var down=smoothstep(.05,.88,t)
 	var back=smoothstep(.93,2.02,t) if bed else 0.
 	var facing=turn+PI
@@ -160,6 +195,9 @@ func view(source: Transform3D,t: float,head: float=0.,pitch: float=0.) -> Transf
 		var lens=pillow+Vector3.UP*.105
 		if ward: lens=anchor+Vector3.UP*.19-axis.z*.8
 		eye=eye.lerp(lens,back)+Vector3.UP*.105*sin(back*PI)
+		var browse=waiting*back
+		eye=eye.lerp(pillow+axis.z*.105+Vector3.UP*.235,browse)
+		tilt-=.376*browse
 	return Transform3D(Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt),eye)
 
 # The AnimationPlayer still owns clip selection, eyelids and visibility.
@@ -177,7 +215,7 @@ func apply(e):
 	var bend=lerpf(lean,support,lie)+.19*tuck+.008*sin(age*1.87)
 	e.orient(bones.spine,body*Basis(Vector3.RIGHT,bend)*rest[bones.spine].basis.orthonormalized())
 	if bones.has("head"):
-		var chin=.075*sit+.14*tuck+.064*lie
+		var chin=lerpf(.075*sit+.14*tuck+.064*lie,.64,reading)
 		e.orient(bones.head,body*Basis(Vector3.RIGHT,chin)*rest[bones.head].basis.orthonormalized())
 	for side in e.chains:
 		var chain=e.chains[side]
@@ -233,7 +271,18 @@ func arm(e,chain: Dictionary,side: String,s: float,body: Basis):
 		fingers=fingers.lerp(Vector3(-s*.08,-1.,.025) if support else Vector3(-s,-.18,.05),lie)
 		normal=normal.lerp(Vector3(-s*.75,0,-.55) if support else Vector3.FORWARD,lie)
 	var elbow=Vector3(s*.49,-.65,-1.).lerp(Vector3(s*.93,-.32,-.48),lie)
-	e.bend(chain.arm,chain.forearm,chain.hand,hip+body*hand,body*elbow)
+	var target=hip+body*hand
+	if is_instance_valid(phone):
+		var grip=smoothstep(.01,.5,reading)
+		var tap=phone.press_depth() if s<0 else 0.
+		var rail=Vector3(-s*(.094-.004*tap),-.094+.009*s,.004-.003*tap)
+		target=target.lerp(phone_at+phone_basis*rail,grip)
+		var relative=body.inverse()*phone_basis*Basis(Vector3.BACK,s*(.28-.125*tap))
+		fingers=fingers.lerp(relative*Vector3(.30*s,.84,-.47),grip)
+		normal=normal.lerp(relative*Vector3(1.*s,.075,-.32),grip)
+		elbow=elbow.lerp(Vector3(s*.74,-.8,-.43),grip)
+		e.reach_with_clavicle(chain,target)
+	e.bend(chain.arm,chain.forearm,chain.hand,target,body*elbow)
 	if e.palms.has(side):
 		fingers=fingers.normalized()
 		normal=normal.slide(fingers).normalized()

@@ -127,7 +127,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="rest":
 		var device=c.model.data.spiderbot
 		if not device.get("owned",false) or not device.paired or device.packed or float(device.battery)<80 or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(robot.DOCK)>.85: return "睡前请把机器狗配对部署在车库充电座，充至至少80%。不要收进背包，夜间需要直接远程接入。"
-		if not sleep.ready(): return "请全队回到各自分配卧室的床边，再开始入睡。"
+		if not sleep.ready(): return "等所有人都上了自己的床，再一起入睡。"
 		for room in rooms():
 			if absf(c.door_pivot(w.intrusion.DOORS[int(room)]).rotation.y)>.03: return "请先合上各自卧室的房门，再入睡。"
 		if 0 in rooms() and absf(c.door_pivot("bedroom_door").rotation.y)>.03: return "西卧室还有另一扇门未合实，请一起关好。"
@@ -203,7 +203,8 @@ func tick(delta: float):
 	if f.event=="D4-02" and f.done.has("pickup"): boarding.grant()
 	surveillance.tick(delta)
 	if f.event=="D5-04": reserve.refresh()
-	if f.event=="D4-04": reserve.refresh(); sleep.tick()
+	if f.event=="D4-04": reserve.refresh()
+	if f.event in sleep.NIGHTS and f.event!="D4-02": sleep.tick()
 	if f.event!="D4-02": return
 	if f.done.has("windows") and not boarding.guard("windows").is_empty(): f.done.erase("windows")
 	if f.done.has("lure") and not robot.completed(f.world.preparation): f.done.erase("lure"); f.done.erase("cache")

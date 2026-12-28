@@ -1277,7 +1277,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if event=="D5-07" and task_id=="dress" and not check(medical_captured,"actual dressing captures an unfinished treatment frame"): return false
 	elif event=="D3-03" and task_id=="share":
 		await step(8*60)
-	elif event in ["D4-02","D4-04"] and task_id=="rest":
+	elif event in ["D1-05","D2-04","D4-02","D4-04"] and task_id=="rest":
 		await step(9*60)
 	elif event=="D3-06" and task_id=="face":
 		await step(90)

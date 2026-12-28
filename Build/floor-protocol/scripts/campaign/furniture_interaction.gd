@@ -2,6 +2,8 @@ extends RefCounted
 ## Host-owned seating and reclining, fitted to the retained furniture meshes.
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Rest=preload("res://scripts/campaign/rest_motion.gd")
+const Sleep=preload("res://scripts/campaign/five_day_sleep.gd")
+const SETTLED=2.02
 var c
 var map_id=0
 var furniture={}
@@ -16,7 +18,9 @@ func reset(keep_layout: bool=false):
 	saved.clear()
 	if not keep_layout:
 		furniture.clear(); map_id=0
-	if c!=null and c.model!=null: c.model.data.erase("furniture_sessions")
+	if c!=null and c.model!=null:
+		c.model.data.erase("furniture_sessions")
+		Sleep.clear_pending(c.model.data)
 
 func begin_setup() -> Node3D:
 	if not is_instance_valid(c.map) or c.map_kind!="home" or map_id==c.map.get_instance_id(): return null
@@ -117,12 +121,116 @@ func seat_facing(mesh: MeshInstance3D,bounds: AABB) -> Vector3:
 func session(id: int) -> Dictionary:
 	return c.public.get("furniture_sessions",{}).get(str(id),{})
 
+
+func night_goal(data: Dictionary) -> String:
+	var event=data.get("five_day",{}).get("event","")
+	if event not in Sleep.NIGHTS: return ""
+	var rules=c.State.FiveDay
+	if not rules.active(data) or not rules.available(data,rules.find_task(data,"rest")): return ""
+	return event
+
+func assigned(id: int) -> String:
+	var slot=c.Layout.assignment(c,id)
+	return c.Layout.scoped(slot.house,"bed" if int(slot.room)==0 else "bed_room_"+str(int(slot.room)))
+
+func lane(p,item: Dictionary) -> float:
+	# Three beds for up to eight people. Fill the two pillow sides first,
+	# then the middle. New arrivals never move someone already lying down.
+	var side=Basis(Vector3.UP,item.yaw).x.dot(p.global_position-item.point)
+	var outside=(-1. if side<0. else 1.)*.49
+	var taken=[]
+	for row in c.model.data.get("furniture_sessions",{}).values():
+		if row.key==item.key: taken.append(float(row.get("lane",0.)))
+	for slot in [outside,-outside,0.]:
+		if slot not in taken: return slot
+	return INF
+
+func enter(p,item: Dictionary,night: String=""):
+	var shared=item.bed and item.key!="ward" and c.game.players.size()>1
+	var offset=lane(p,item) if shared else 0.
+	if not is_finite(offset): return
+	var at=item.point+Basis(Vector3.UP,item.yaw).x*offset
+	var data=c.model.data
+	var row={"key":item.key,"point":[at.x,at.y,at.z],"exit":[p.position.x,p.position.y,p.position.z],"started":float(data.total_time),"yaw":item.yaw,"bed":item.bed}
+	if shared: row["lane"]=offset
+	if not night.is_empty():
+		row["night"]=night
+		row["waiting"]=c.game.players.size()>1
+	if not data.has("furniture_sessions"): data.furniture_sessions={}
+	data.furniture_sessions[str(p.peer_id)]=row
+	p.velocity=Vector3.ZERO
+
+func in_bed(id: int,night: String) -> bool:
+	var data=c.model.data
+	var row=data.get("furniture_sessions",{}).get(str(id),{})
+	var p=c.game.players.get(id)
+	if row.get("night","")!=night or not row.get("bed",false) or not is_instance_valid(p): return false
+	if p.downed or p.hidden or p.captured or p.traversing or p.lift_riding or p.revive_target!=0 or p.health<=0: return false
+	if night!="ward" and furniture.get(assigned(id),{}).get("key","")!=row.key: return false
+	# Solo hands off on the press, so the sleep shot plays the full entry.
+	if not row.waiting and c.game.players.size()==1: return true
+	var at=Vector3(row.point[0],row.point[1],row.point[2])
+	return float(data.total_time)-float(row.started)>=SETTLED and p.position.distance_to(at)<.16
+
+func hand_over(night: String) -> Dictionary:
+	# Move ownership to the shared camera in one state packet. The scene
+	# retains pillow lanes, never a new stand/sit animation or saved consent.
+	var settled={}
+	for id in c.game.players:
+		var row=c.model.data.get("furniture_sessions",{}).get(str(id),{})
+		if row.get("night","")!=night: continue
+		if row.waiting: settled[str(id)]=float(row.get("lane",0.))
+		if row.waiting or saved.has(id): release(id,false)
+		else: c.model.data.furniture_sessions.erase(str(id))
+	return settled
+
+func waiting_count(view: Dictionary,night: String) -> int:
+	var count=0
+	var seats=view.get("furniture_sessions",{})
+	for id in c.game.players:
+		var row=seats.get(str(id),{})
+		if row.get("bed",false) and row.get("night","")==night: count+=1
+	return count
+
+func sleep_status(id: int) -> String:
+	var night=session(id).get("night","")
+	if night.is_empty() or c.game.players.size()<2: return ""
+	var absent=[]
+	for peer in c.game.players:
+		if session(peer).get("night","")!=night: absent.append(peer)
+	if absent.is_empty(): return "全员已上床"
+	if absent.size()>1: return "还差 %d 人上床"%absent.size()
+	var who=str(c.game.roster.get(absent[0],{}).get("name","同伴")).strip_edges()
+	if who.is_empty() or who.length()>8: return "还差 1 人上床"
+	return "等"+who+"上床"
+
+func bed_hint(key: String) -> String:
+	if not furniture.has(key) or not furniture[key].bed: return ""
+	var night=night_goal(c.public)
+	if night.is_empty(): return ""
+	var own=assigned(c.game.local_player.peer_id)
+	if furniture.get(own,{}).get("key","")!=furniture[key].key: return "同伴的床 · 请回自己的卧室"
+	return "[ E ] 上床休息" if c.game.players.size()==1 else "[ E ] 上床  ·  %d/%d 已就位"%[waiting_count(c.public,night),c.game.players.size()]
+
+func waiting(row: Dictionary) -> float:
+	if not row.bed or c.game.players.size()<=1: return 0.
+	# Lower already-raised phones as the last person lies back. A late
+	# arrival needn't take out a phone just to immediately put it away.
+	var last=0.
+	for id in c.game.players:
+		var place=session(id)
+		if not place.get("bed",false) or place.get("night","")!=row.get("night",""): return 1.
+		last=maxf(last,float(place.started))
+	if last-float(row.started)<.8: return 0.
+	return 1.-smoothstep(1.,SETTLED,float(c.public.total_time)-last)
+
 func occupied(key: String,data: Dictionary) -> bool:
 	# A mattress can also be addressed by its room alias. Compare the
 	# registered place, not the name the ray happened to hit.
+	var used=0
 	for row in data.get("furniture_sessions",{}).values():
-		if row.key==furniture[key].key: return true
-	return false
+		if row.key==furniture[key].key: used+=1
+	return used>=(3 if furniture[key].bed and c.game.players.size()>1 else 1)
 
 func available(key: String,data: Dictionary) -> bool:
 	if not furniture.has(key) or occupied(key,data): return false
@@ -136,18 +244,45 @@ func available(key: String,data: Dictionary) -> bool:
 	return true
 
 func hint(key: String) -> String:
-	if not session(c.game.multiplayer.get_unique_id()).is_empty(): return "[ Q / 空格 ] 起身"
+	var row=session(c.game.multiplayer.get_unique_id())
+	if not row.is_empty():
+		if row.bed and c.game.players.size()>1:
+			var count=waiting_count(c.public,row.get("night",""))
+			var total=c.game.players.size()
+			if count<total:
+				var text="[ Q / 空格 ] 起身  ·  %d/%d 已上床"%[count,total]
+				var phone=handset()
+				if is_instance_valid(phone): text+="   [ F ] "+("再来一局" if phone.missed else "叠一层")+"   [ Tab ] 手机"
+				return text
+			if row.has("night"): return "[ Q / 空格 ] 起身  ·  等大家躺好"
+		return "[ Q / 空格 ] 起身"
+	var invitation=bed_hint(key)
+	if not invitation.is_empty(): return invitation
 	if available(key,c.public): return "[ Q ] 躺下休息" if furniture[key].bed else "[ E ] 坐下"
 	return ""
 
+func handset():
+	var local=c.game.local_player
+	if not is_instance_valid(local) or not saved.has(local.peer_id): return null
+	return saved[local.peer_id].motion.phone
+
 func input(event: InputEvent) -> bool:
-	if not event is InputEventKey or not event.pressed or event.echo or not c.game.pointer.gameplay() or c.game.ui_block: return false
+	if not (event is InputEventKey or event is InputEventMouseButton) or not event.pressed or c.game.ui_block or not c.game.pointer.gameplay(): return false
+	if event is InputEventMouseButton:
+		if event.button_index!=MOUSE_BUTTON_LEFT or not is_instance_valid(handset()): return false
+		handset().tap()
+		return true
+	if event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if not session(c.game.local_player.peer_id).is_empty():
-		if code in [KEY_Q,KEY_SPACE]: c.request("furniture","leave",""); return true
+	var row=session(c.game.local_player.peer_id)
+	if not row.is_empty():
+		if code==KEY_F and is_instance_valid(handset()): handset().tap(); return true
+		if code in [KEY_Q,KEY_SPACE] or code==KEY_E and row.get("night","")=="ward": c.request("furniture","leave",""); return true
 		return code in [KEY_E,KEY_C,KEY_F,KEY_R,KEY_T,KEY_V,KEY_J]
 	if code not in [KEY_E,KEY_Q]: return false
 	var key=c.aim()
+	if furniture.has(key) and furniture[key].bed and not night_goal(c.public).is_empty():
+		c.request("furniture","rest",key); return true
 	if available(key,c.public) and code==(KEY_Q if furniture[key].bed else KEY_E): c.request("furniture","rest",key); return true
 	return false
 
@@ -157,19 +292,21 @@ func transact(id: int,value: String,key: String):
 	if not is_instance_valid(p): return
 	if value=="leave":
 		release(id); return
-	if value!="rest" or not furniture.has(key) or p.downed or p.hidden or p.traversing or p.lift_riding or p.carrying_cargo() or c.life_view.sleeping: return
+	if value!="rest" or not furniture.has(key) or p.downed or p.hidden or p.captured or p.traversing or p.lift_riding or p.revive_target!=0 or p.health<=0 or p.carrying_cargo() or c.life_view.sleeping: return
 	if not c.Reach.accessible(p,c.targets[key],2.2): return
-	if not session(id).is_empty(): return
+	if not c.model.data.get("furniture_sessions",{}).get(str(id),{}).is_empty(): return
+	var night=night_goal(c.model.data) if furniture[key].bed else ""
+	if not night.is_empty():
+		var own=assigned(id)
+		if furniture.get(own,{}).get("key","")!=furniture[key].key:
+			c.send_message(id,"这是同伴的床，请回自己分配的卧室。"); return
+		c.five_day.transact(id,"five_act",night+"/rest","bed")
+		return
 	if not available(key,c.model.data):
 		# Two inputs might have crossed before either peer saw the owner.
 		if occupied(key,c.model.data): c.send_message(id,"这里已有同伴，请换一个位置。")
 		return
-	var item=furniture[key]
-	var at=item.point
-	key=item.key
-	if not c.model.data.has("furniture_sessions"): c.model.data.furniture_sessions={}
-	c.model.data.furniture_sessions[str(id)]={"key":key,"point":[at.x,at.y,at.z],"exit":[p.position.x,p.position.y,p.position.z],"started":float(c.model.data.total_time),"yaw":item.yaw,"bed":item.bed}
-	p.velocity=Vector3.ZERO; publish()
+	enter(p,furniture[key]); publish()
 
 func saved_position(p,fallback: Vector3) -> Vector3:
 	var row=c.model.data.get("furniture_sessions",{}).get(str(p.peer_id),{})
@@ -179,6 +316,7 @@ func exit_position(p,row: Dictionary) -> Vector3:
 	# The animation starts at the exact press, sometimes in midair or already
 	# on the cushion. Probe the walking floor, never the top of the upholstery.
 	var start=Vector3(row.exit[0],row.exit[1],row.exit[2])
+	if row.get("night","")=="ward": return start
 	var item=furniture[row.key]
 	var origin=Vector3(start.x,item.floor_y,start.z)
 	var outward=atan2(start.z-item.point.z,start.x-item.point.x)
@@ -206,6 +344,7 @@ func release(id: int,notify: bool=true):
 		var at=exit_position(p,row)
 		p.position=at; p.target_pos=at; p.last_safe=at; p.velocity=Vector3.ZERO; restore(p)
 	elif saved.has(id): saved[id].motion.return_chair()
+	if row.get("night","")=="ward": c.safe07.ready.erase(id)
 	c.model.data.furniture_sessions.erase(str(id)); saved.erase(id)
 	c.model.data.revision+=1; c.public=c.model.public_view()
 	if notify: c.sync_state()
@@ -214,7 +353,15 @@ func tick():
 	if not c.game.authority: return
 	for key in c.model.data.get("furniture_sessions",{}).keys():
 		var p=c.game.players.get(int(key))
-		if not is_instance_valid(p) or p.downed or p.captured or c.life_view.sleeping: release(int(key))
+		var row=c.model.data.furniture_sessions[key]
+		var night=row.get("night","")
+		var cancelled=not is_instance_valid(p) or p.downed or p.health<=0 or p.captured or p.hidden or p.traversing or p.lift_riding or p.revive_target!=0 or c.life_view.sleeping
+		if not cancelled and not night.is_empty() and night!="ward":
+			cancelled=night!=night_goal(c.model.data) or furniture.get(assigned(int(key)),{}).get("key","")!=row.key
+		if not cancelled and night.is_empty() and row.bed and not night_goal(c.model.data).is_empty():
+			# A daytime nap must not be counted as consent to end the day.
+			cancelled=true
+		if cancelled: release(int(key))
 
 func receive(p,previous: Dictionary,at: Vector3):
 	var current=session(p.peer_id)
@@ -234,6 +381,7 @@ func restore(p):
 	p.step_supported=false; p.grounded=true; p.jump_buffer=0.
 	p.motion_guard.air_since=-1; p.campaign_pose_history.clear()
 	if p.local:
+		p.camera.cull_mask=1048571
 		p.camera.position=Vector3(0,1.64,0)
 		p.camera.rotation=Vector3(p.pitch,angle_difference(p.rotation.y,p.yaw),0)
 
@@ -243,12 +391,14 @@ func pose(p,delta: float=0.0) -> bool:
 		if saved.has(p.peer_id): restore(p)
 		return false
 	var axis=float(row.yaw)
+	var facing=axis+PI if row.bed else axis
 	var at=Vector3(row.point[0],row.point[1],row.point[2]); var start=Vector3(row.exit[0],row.exit[1],row.exit[2])
 	if not saved.has(p.peer_id):
-		var motion=Rest.new(start,p.avatar.global_basis.z,furniture[row.key])
+		var item={"key":"ward","point":at,"bed":true,"yaw":0.} if row.get("night","")=="ward" else furniture[row.key]
+		var motion=Rest.new(start,p.avatar.global_basis.z,item,float(row.get("lane",INF)))
 		motion.pull_chair(c.map,row.key)
 		saved[p.peer_id]={"avatar":p.avatar.transform,"motion":motion,"view":p.camera.global_transform if p.local else Transform3D.IDENTITY}
-		p.yaw=axis
+		p.yaw=facing
 		if p.local: p.pitch=0.
 	var age=float(c.public.total_time)-float(row.started)
 	var state=saved[p.peer_id]
@@ -258,13 +408,19 @@ func pose(p,delta: float=0.0) -> bool:
 	# Mouse deltas accumulate in an unwrapped yaw. Normalising a fast
 	# sweep first would turn the head back across the signed yaw seam.
 	var limit=.95 if row.bed else 1.66
-	var head=clampf(p.yaw-axis,-limit,limit) if p.local else 0.
-	p.face_yaw(axis)
-	p.yaw=axis+head; p.target_yaw=axis
-	state.motion.pose(p,age)
+	var head=clampf(p.yaw-facing,-limit,limit) if p.local else 0.
+	p.face_yaw(facing)
+	p.yaw=facing+head; p.target_yaw=facing
+	var hold=waiting(row)
+	# If somebody changes their mind during the last second, lift the
+	# phone back into view instead of snapping both arms to the face.
+	if hold>state.get("hold",hold):
+		hold=minf(hold,state.hold+maxf(0.,age-state.motion.age)*1.5)
+	state["hold"]=hold
+	state.motion.pose(p,age,hold)
 	if p.local:
 		if row.bed: p.pitch=clampf(p.pitch,-.85,.24)
-		p.camera.global_transform=state.motion.view(state.view,age,head,p.pitch)
-		p.camera.cull_mask=1048571
+		p.camera.global_transform=state.motion.view(state.view,age,head,p.pitch,state.motion.reading)
+		p.camera.cull_mask=1048575 if state.motion.reading>.65 else 1048571
 		p.arm_motion.conceal(); p.lamp.visible=false; p.update_stamina(delta,false)
 	return true

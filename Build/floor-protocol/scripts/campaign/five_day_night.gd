@@ -149,8 +149,15 @@ func initialize(event: String):
 		if str(key).begins_with("camp_pursuer_"): f.world.actors[key].phase="dispersing"; f.world.actors[key]["disperse_leg"]=0
 	w.set_door("hall_door",false); w.set_door("garden_door_left",false); w.set_door("garage_front",false)
 
-func sleep_scene(id: int):
+func sleep_scene(id: int,event: String=""):
+	var previous=c.model.data.get("sleep_scene",{})
 	c.model.data["sleep_scene"]={"serial":float(c.model.data.total_time),"started":float(c.model.data.total_time),"duration":7.2,"nightmare":false,"station":"bed","owner":id}
+	if not event.is_empty():
+		c.model.data.sleep_scene["beds"]=c.furniture.hand_over(event)
+	elif c.model.data.five_day.event=="D4-03":
+		# The intruder's nightmare continues the same sleep, in the same
+		# pillow lanes. Do not make the party climb into bed a second time.
+		c.model.data.sleep_scene["beds"]=previous.get("beds",{})
 
 func safe_group() -> bool:
 	for p in c.game.players.values():
@@ -240,7 +247,7 @@ func begin_face(who: Dictionary):
 	if not s.face_started: s.face_started=true; s.face_time=0.0; s["observer"]=int(who.id); w.commit()
 
 func effect(event: String,task: String,who: Dictionary):
-	if event=="D3-05" and task=="rest": sleep_scene(int(who.id)); return
+	if event=="D3-05" and task=="rest": sleep_scene(int(who.id),event); return
 	if event!="D3-06": return
 	var s=c.model.data.five_day.world.night
 	match task:
@@ -249,7 +256,7 @@ func effect(event: String,task: String,who: Dictionary):
 		"shutter": s.shutter_fixed=true; s["shutter_manual"]=true; w.set_door("garage_front",false)
 		"glass": s.glass_fixed=true
 		"bolt": s.bolt_fixed=true
-		"rest": s.resting=true; s.wake_at=float(c.model.data.total_time)+7.2; sleep_scene(int(who.id))
+		"rest": s.resting=true; s.wake_at=float(c.model.data.total_time)+7.2; sleep_scene(int(who.id),event)
 		"face": s.trace=true
 
 func inputs(_delta: float,held: Dictionary):

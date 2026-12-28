@@ -833,7 +833,13 @@ func refresh_objective_hud(delta: float=0.0):
 	instrument.modulate.a=1.-detail_focus
 	crosshair.modulate.a=1.-.84*detail_focus
 	var action=side_goal
-	if home_story:
+	var bedside=furniture.sleep_status(game.local_player.peer_id) if is_instance_valid(game.local_player) and not public.get("furniture_sessions",{}).is_empty() else ""
+	if not bedside.is_empty():
+		brief=["准备入睡",""]
+		action=bedside
+		work={}
+		side_goal=""
+	elif home_story:
 		if brief.is_empty():
 			var focus=task_focus.current(self).get("id","") if public.five_day.event in Workflow.WORK_EVENTS else ""
 			brief=FieldBrief.story(public.five_day,focus)

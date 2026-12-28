@@ -54,8 +54,8 @@ func rest_motion(p) -> Rest:
 				var other=c.Layout.assignment(c,peer)
 				if other.house==assigned.house and int(other.room)==room: occupants.append(int(peer))
 			occupants.sort()
-			var lane=INF
-			if occupants.size()>1:
+			var lane=float(c.public.get("sleep_scene",{}).get("beds",{}).get(str(p.peer_id),INF))
+			if is_inf(lane) and occupants.size()>1:
 				var spacing=.42*item.bounds.size.z if occupants.size()==2 else .53
 				lane=(occupants.find(int(p.peer_id))-(occupants.size()-1)*.5)*spacing
 			return Rest.new(p.global_position,front,item,lane)
@@ -65,6 +65,11 @@ func rest_motion(p) -> Rest:
 
 func bed_point(p) -> Vector3:
 	return rest_motion(p).anchor
+
+func pose_time(p,scene: Dictionary,elapsed: float) -> float:
+	if scene.get("still_nightmare",false) or scene.get("beds",{}).has(str(p.peer_id)):
+		return elapsed+2.1
+	return elapsed
 
 func pose(p) -> bool:
 	if not sleeping: return false
@@ -77,7 +82,7 @@ func pose(p) -> bool:
 	p.velocity=Vector3.ZERO; p.avatar.top_level=true
 	# Hide neighbouring shoulders only in the first-person sleep shot.
 	p.avatar.visible=c.game.local_player.dev_third_person or motion.anchor.distance_to(bed_point(c.game.local_player))>=1.15
-	motion.pose(p,age)
+	motion.pose(p,pose_time(p,scene,age))
 	if p.local: p.arm_motion.conceal(); p.lamp.visible=false
 	return true
 
@@ -93,7 +98,7 @@ func sleep_frame(scene: Dictionary,t: float):
 		var target=Transform3D(Basis.looking_at((focus-wanted).normalized()),wanted)
 		sleep_camera.global_transform=source_camera.interpolate_with(target,smoothstep(.2,2.4,t))
 	else:
-		sleep_camera.global_transform=motion.view(source_camera,t)
+		sleep_camera.global_transform=motion.view(source_camera,pose_time(p,scene,t))
 	sleep_camera.current=true
 	if dream:
 		dream.frame(t)

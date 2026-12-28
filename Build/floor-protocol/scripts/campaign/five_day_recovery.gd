@@ -51,7 +51,7 @@ func guard(task: String) -> String:
 	if task=="rest":
 		var storage=w.preparation.reserve.guard()
 		if not storage.is_empty(): return storage
-		if not w.preparation.sleep.ready(): return "请全队回到各自分配卧室的床边，再继续休息。"
+		if not w.preparation.sleep.ready(): return "等所有人都重新上床，再一起入睡。"
 		for room in w.preparation.rooms():
 			if absf(c.door_pivot(w.intrusion.DOORS[room]).rotation.y)>.03: return "先合实已入住卧室的门。"
 		if 0 in w.preparation.rooms() and absf(c.door_pivot("bedroom_door").rotation.y)>.03: return "西卧室另一扇房门也需合实。"

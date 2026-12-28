@@ -413,7 +413,7 @@ func tasks_for(key: String) -> Array:
 	var list=[]
 	# Empty aim is not a wildcard here: every physical task has a station.
 	if key.is_empty() or not enabled(): return list
-	if c.public.five_day.event in ["D3-05","D3-06","D4-02","D4-03","D4-04"] and key in preparation.sleep.BEDS: key="bed"
+	if (c.public.five_day.event in preparation.sleep.NIGHTS or c.public.five_day.event=="D4-03") and key in preparation.sleep.BEDS: key="bed"
 	for task in Rules.available_rows(c.public):
 		if task.station in phone.STATIONS: continue
 		if c.public.five_day.event=="D5-04" and task.id=="bar":
@@ -455,6 +455,9 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
+	if key in preparation.sleep.BEDS:
+		var bedtime=c.furniture.bed_hint(key)
+		if not bedtime.is_empty(): return bedtime
 	if key==camp.second_handle.KEY: return "[ E ] 取下护腕和纸牌" if camp.second_handle.available(c.public) else ""
 	if key==alley.PAD: return alley.pad_hint()
 	if key=="parcel_desk" and counter_pickup.settled(c):
@@ -797,7 +800,7 @@ func request_context(id: int,station: String) -> Dictionary:
 func station_context(id: int,station: String,reach: float) -> Dictionary:
 	var target=station_target(station); var p=c.game.players.get(id)
 	if station=="hatch_edge" and hatch_struggle.pressers.has(id): target=c.targets.get(hatch_struggle.pressers[id].key)
-	if station=="bed" and c.model.data.five_day.event in ["D3-05","D3-06","D4-02","D4-03","D4-04"]: target=preparation.sleep.target(id)
+	if station=="bed" and (c.model.data.five_day.event in preparation.sleep.NIGHTS or c.model.data.five_day.event=="D4-03"): target=preparation.sleep.target(id)
 	if not is_instance_valid(target) or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return {}
 	if not c.Reach.accessible(p,target,reach): return {}
 	var f=c.model.data.five_day
@@ -810,7 +813,7 @@ func station_context(id: int,station: String,reach: float) -> Dictionary:
 		else: all_here=all_here and ally.global_position.distance_to(target.global_position)<5.0
 	if station=="compound_gate": all_here=camp.all_inner()
 	if station=="garage_inner" and c.model.data.five_day.event=="D3-06": all_here=night.safe_group()
-	if station=="bed" and c.model.data.five_day.event in ["D3-05","D3-06","D4-02","D4-04"]: all_here=preparation.sleep.ready()
+	if station=="bed" and c.model.data.five_day.event in preparation.sleep.NIGHTS: all_here=preparation.sleep.ready()
 	if station=="train_interior" and c.model.data.five_day.event=="E-02": all_here=evacuation.all_aboard()
 	var who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":all_here,"token":c.member_tokens.get(id,"")}
 	who["owns_flashlight"]=p.inventory.amount("flashlight",p)>0
@@ -1076,7 +1079,9 @@ func transact(id: int,action: String,value: String,station: String):
 		if not verify_replay(replay,value,who,true): return
 	if event=="D3-03" and task=="share": pizza.start(who); return
 	if event=="D3-06" and task=="face": night.begin_face(who); return
-	if event in ["D4-02","D4-04"] and task=="rest": preparation.sleep.start(who); return
+	if event in preparation.sleep.NIGHTS and task=="rest":
+		if action=="five_act": preparation.sleep.join(id)
+		return
 	if event=="D4-01" and task=="open": c.remember_members(); c.model._checkpoint()
 	finish_task(event,task,who)
 
@@ -1117,6 +1122,8 @@ func settle_rear_photo():
 		publish_finished_task("D3-05","weakness",{"id":0,"station":"back_door"},response)
 
 func publish_finished_task(event: String,task: String,who: Dictionary,response: Dictionary):
+	if task=="rest" and not preparation.sleep.pending().is_empty():
+		c.model.data.five_day.world.preparation.sleep={}
 	if who.has("optical_pair"):
 		c.model.data.five_day.world["group_visit" if event=="D4-01" else "intrusion"]["pair"]=who.optical_pair
 	apply_world_effect(event,task,who)

@@ -36,7 +36,7 @@ func exercise(p,key: String,yaw: float,bed: bool):
 	var standing=p.avatar.transform
 	furniture.furniture[key]={"key":key,"point":center,"yaw":yaw,"bed":bed,"bounds":AABB(center,Vector3(2.5,1.3,1.66))}
 	var row={"key":key,"point":[center.x,center.y,center.z],"exit":[start.x,start.y,start.z],"bed":bed,"yaw":yaw,"started":5.}
-	furniture.c={"map":null,"public":{"furniture_sessions":{"1":row}},"life_view":{"sleeping":false}}
+	furniture.c={"game":{"players":{1:p}},"map":null,"public":{"furniture_sessions":{"1":row}},"life_view":{"sleeping":false}}
 	var old={}
 	var label=p.skin+" "+key
 	for i in (66 if bed else 34):
