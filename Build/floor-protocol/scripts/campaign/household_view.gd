@@ -136,7 +136,9 @@ func update():
 			var powered=v.day<4 or (v.power>0 and t.get("power_route","balanced")!="cameras")
 			var energy=0.0 if outage else .55 if repaired and powered else .035 if powered and not t.get("isolated",false) else 0.0
 			# Light setters dirty renderer state even when the energy is unchanged.
-			if not is_equal_approx(lamp.light_energy,energy): lamp.light_energy=energy
+			if not is_equal_approx(lamp.light_energy,energy):
+				lamp.light_energy=energy
+				if lamp.has_meta("display_backlight"): lamp.get_meta("display_backlight").set_shader_parameter("backlight",energy)
 		elif v.day>=4 and not is_equal_approx(lamp.light_energy,.06): lamp.light_energy=.06
 
 func cargo_signature(cargo: Dictionary) -> Dictionary:
