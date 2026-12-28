@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.18.0-dev.20261229"
-# Per-victim attack cues and reliable stair crossings require matching peers.
-const NETWORK_PROTOCOL = 108
+const VERSION = "0.19.0-dev.20261229"
+# Per-victim contacts, stair crossings and the return-room choice must agree.
+const NETWORK_PROTOCOL = 109
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -938,14 +938,16 @@ func _apply_round_start():
 		request_action("extra","emf")
 
 func _input(event):
-	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not (is_instance_valid(campaign) and campaign.paused):
-		if not (event is InputEventKey and event.keycode==KEY_ESCAPE):
-			get_viewport().set_input_as_handled()
-			return
 	if not pointer.owns_focus():
 		# Returning alone still lets background events reach GUI and player nodes.
 		get_viewport().set_input_as_handled()
 		return
+	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not ui_block and not (is_instance_valid(campaign) and campaign.paused):
+		var menu=event.is_action("pause") or event.is_action("fullscreen") or event is InputEventJoypadButton and event.button_index==JOY_BUTTON_START
+		if not menu:
+			if local_player.submerged: campaign.five_day.air.input(campaign,event)
+			get_viewport().set_input_as_handled()
+			return
 	# Suppress gameplay edges before quick slots, melee and world actions.
 	# Releases still reach their owners. Keep pause and focus controls usable.
 	if not ui_block and is_instance_valid(local_player) and local_player.slap_stunned():

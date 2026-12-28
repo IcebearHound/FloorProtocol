@@ -13,6 +13,7 @@ class Chapter extends "res://scripts/campaign/chapter_director.gd":
 			return
 		super.apply_live(packet)
 	func update_stage(_force: bool=false): pass
+	func close_panel(_teardown: bool=false): panel.hide()
 class Game extends Node3D:
 	var authority=false
 	var quitting=false
@@ -20,6 +21,7 @@ class Game extends Node3D:
 	var roster={}
 	var local_player
 	var practice=false
+	var ui_block=false
 	var state={"elapsed":0.0}
 	var sound=self
 	var cues=[]
@@ -66,6 +68,7 @@ func branch(server: bool):
 	game.process_mode=Node.PROCESS_MODE_DISABLED; root.add_child(game)
 	var api=SceneMultiplayer.new(); set_multiplayer(api,game.get_path())
 	var c=Chapter.new(); c.name="Chapter"; c.game=game; game.add_child(c)
+	c.map=Node3D.new(); game.add_child(c.map)
 	game.campaign=c; c.rides.c=c
 	c.enabled=true; c.active=true; c.furniture.c=c; c.wardrobe.c=c; c.wardrobe.reset()
 	c.five_day.c=c; c.vitals.c=c; c.survival.c=c
@@ -111,23 +114,27 @@ func act(now: float):
 	b.pursuit.present_target(host,b,host.game.players[remote],1.6)
 	b.pursuit.resolve(host.five_day,"visitor",b,row)
 
-func run():
+func connect_pair() -> bool:
 	if not InputMap.has_action("shoulder_check"): InputMap.add_action("shoulder_check")
 	host=branch(true); guest=branch(false)
 	var server=ENetMultiplayerPeer.new(); var client=ENetMultiplayerPeer.new(); peers=[server,client]
 	var port=31000+OS.get_process_id()%15000
 	server.set_bind_ip("127.0.0.1")
-	if not check(server.create_server(port,2,8)==OK,"local server bind"): finish(); return
+	if not check(server.create_server(port,2,8)==OK,"local server bind"): return false
 	host.multiplayer.multiplayer_peer=server
-	if not check(client.create_client("127.0.0.1",port,8)==OK,"local client starts"): finish(); return
+	if not check(client.create_client("127.0.0.1",port,8)==OK,"local client starts"): return false
 	guest.multiplayer.multiplayer_peer=client
 	for i in 180:
 		if host.multiplayer.get_peers().size()==1 and client.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED: break
 		await process_frame
 	remote=guest.multiplayer.get_unique_id()
-	if not check(remote>1 and remote in host.multiplayer.get_peers(),"connected as an independent ENet peer"): finish(); return
+	if not check(remote>1 and remote in host.multiplayer.get_peers(),"connected as an independent ENet peer"): return false
 	roster(host); roster(guest)
 	await sync(true)
+	return true
+
+func run():
+	if not await connect_pair(): finish(); return
 	act(10.0); await sync()
 	check(guest.survival.close_call.visible and not host.survival.close_call.visible,"only the intended person gets the prompt")
 	check(guest.five_day.actors.visitor.actions==["windup"] and guest.game.cues.size()==1,"guest hears and sees one buildup")

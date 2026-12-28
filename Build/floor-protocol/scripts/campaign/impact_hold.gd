@@ -18,6 +18,14 @@ func begin(p,hit: Dictionary):
 	if left>0. or hit.is_empty(): return
 	kind=hit.kind
 	left=Portrait.duration(kind)
+	pin(p)
+	if not p.local or DisplayServer.get_name()=="headless": return
+	shot=Portrait.new()
+	p.add_child(shot)
+	shot.fit(kind,str(hit.get("skin","")))
+	shot.advance(p.game,0.)
+
+func pin(p):
 	p.velocity.x=0.
 	p.velocity.z=0.
 	p.target_pos=p.position
@@ -52,11 +60,6 @@ func begin(p,hit: Dictionary):
 	p.pace.reset()
 	p.free_look_presented=false
 	p.consume_jump()
-	if DisplayServer.get_name()=="headless": return
-	shot=Portrait.new()
-	p.add_child(shot)
-	shot.fit(kind,str(hit.get("skin","")))
-	shot.advance(p.game,0.)
 
 func tick(p,delta: float):
 	if left<=0.: return

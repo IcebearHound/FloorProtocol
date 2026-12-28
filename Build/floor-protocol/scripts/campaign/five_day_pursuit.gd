@@ -24,7 +24,7 @@ func reset():
 	last_cue=""; offer={}; swing={}; listening=false; scrape_until=-1.0
 
 static func exposed(p) -> bool:
-	return is_instance_valid(p) and not p.downed and not p.captured and not p.hidden and not p.traversing and not p.lift_riding
+	return is_instance_valid(p) and not p.downed and not p.captured and not p.hidden and not p.traversing and not p.lift_riding and not p.restrained()
 
 static func sees(c,body,p,alert: bool=false) -> bool:
 	if not exposed(p): return false

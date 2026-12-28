@@ -58,7 +58,7 @@ func input(event: InputEvent) -> bool:
 	return false
 func clock() -> float: return float(c.model.data.get("total_time",0)) if c.active and c.game.authority else float(c.public.get("total_time",0)) if c.active else float(c.game.state.get("elapsed",0))
 func usable(p) -> bool:
-	return not p.downed and p.revive_target==0 and not p.captured and not p.hidden and not p.lift_riding and p.death_until<=clock() and not p.monitor and not p.inventory.bag_open and not p.inventory.busy(p)
+	return not p.restrained() and not p.downed and p.revive_target==0 and not p.captured and not p.hidden and not p.lift_riding and p.death_until<=clock() and not p.monitor and not p.inventory.bag_open and not p.inventory.busy(p)
 func reachable(p,at: Vector3,reach: float=2.1) -> bool:
 	var delta=at-p.position
 	if delta.length()>reach: return false

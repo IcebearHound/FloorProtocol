@@ -44,9 +44,10 @@ const MAX_STAMINA=140.0
 var stamina = MAX_STAMINA
 var health=100.0
 var impact=preload("res://scripts/campaign/impact_hold.gd").new()
+var submerged=false
 
 func restrained() -> bool:
-	return impact.left>0.
+	return submerged or impact.left>0.
 var hurt_until=0.0
 const Progression=preload("res://scripts/campaign/progression.gd")
 func stats() -> Dictionary:

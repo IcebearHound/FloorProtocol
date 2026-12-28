@@ -2041,6 +2041,19 @@ func route():
 	if not check(float(c.public.total_time)>=float(c.public.five_day.world.laundry.ready_at),"actual number 04 cycle stops before collection"): return
 	for task in ["cloth","admin","voice","latch"]:
 		if not await physical(task): return
+		if task=="cloth":
+			var air=c.five_day.air
+			if not check(p.submerged and air.dip.id==p.peer_id,"04 drops the collector through the drum"): return
+			var here=p.global_position
+			await step(185)
+			var select_key=KEY_A if air.dip.dry==0 else KEY_D
+			if air.dip.dry!=1:
+				key(select_key); key(select_key,false)
+			await step(18)
+			await capture_endpoint("laundry-return")
+			key(KEY_E); key(KEY_E,false)
+			await step(85)
+			if not check(not p.restrained() and p.global_position.distance_to(here)<.18 and c.public.five_day.world.get("backwash")=="dry","the silent door returns us to the dryer without moving the body"): return
 		if task in ["admin","voice","latch"]: await capture_endpoint("laundry-"+task)
 	if not await walk("laundry front public area",point("laundry_exit")): return
 	if not await wait_actor("laundry_admin","outside"): return

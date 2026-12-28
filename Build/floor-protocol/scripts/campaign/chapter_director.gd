@@ -24,7 +24,7 @@ const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
 const Rest=preload("res://scripts/campaign/rest_ballot.gd")
-const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","team_slap"]
+const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","team_slap","inbreath"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -1302,6 +1302,9 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
+	if action=="five_return":
+		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.choose(five_day,id,value)
+		return
 	if game.players[id].restrained() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	# A phone request from the street must not arrive as a facility move.
 	if action=="unstuck" and (epoch>=0)!=active: return
@@ -1357,6 +1360,9 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if action=="five_return":
+		if active: five_day.air.choose(five_day,id,value)
+		return
 	if game.players.has(id) and game.players[id].restrained() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	if action=="unstuck":
 		preload("res://scripts/campaign/walking_recovery.gd").request(self,id)
@@ -2683,6 +2689,7 @@ func _process(delta: float):
 	if is_instance_valid(household_view): household_view.update()
 	if trace: trace.mark("presentation/household")
 	if State.FiveDay.active(public):
+		five_day.air.veil(self)
 		if paused or failure:
 			five_day.evacuation.route.cargo_audio={}
 			five_day.medical_care.rest.suspend()
@@ -3082,6 +3089,7 @@ func network_view(view: Dictionary) -> Dictionary:
 	if _five_day!=null and five_day.enabled():
 		result["exchange"]=five_day.exchange.party
 		result["slot_watch"]=five_day.carbon.watch
+		result["inbreath"]=five_day.air.snapshot()
 		if not five_day.clinks.throwing.is_empty(): result["bottle_cast"]=five_day.clinks.throwing
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
@@ -3231,6 +3239,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		# baseline. Keep the inventory and interactions, not its older stride.
 		if not p.local and p.remote_walk.through>=0 and p.remote_walk.through>=received_clock_sequence and p.free_remote_walk(): continue
 		if not p.local: p.target_pos=pose[0]; p.target_yaw=pose[1]; p.pitch=pose[2]; p.flashlight=pose[3]; p.crouching=pose[4]; p.velocity=pose[5]; p.grounded=pose[6]; p.yaw=pose[1]
+	if _five_day!=null: five_day.air.receive(five_day)
 	update_stage()
 	rides.receive(positions)
 	if public.stage=="facility" and active: enter_facility()

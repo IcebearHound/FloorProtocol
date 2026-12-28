@@ -178,7 +178,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 
 func listening(id: int) -> bool:
 	var p=c.game.players.get(id); var door=w.station_target("laundry_back")
-	return is_instance_valid(p) and is_instance_valid(door) and not p.downed and not p.hidden and not p.traversing and p.global_position.distance_to(door.global_position)<=18
+	return is_instance_valid(p) and is_instance_valid(door) and not p.restrained() and not p.downed and not p.hidden and not p.traversing and p.global_position.distance_to(door.global_position)<=18
 
 func seeing_admin(id: int) -> bool:
 	var p=c.game.players.get(id); var actor=w.actors.get("laundry_admin")
