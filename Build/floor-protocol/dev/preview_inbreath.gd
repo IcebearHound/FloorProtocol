@@ -2,6 +2,28 @@ extends Node
 ## F9 is local to this disposable source preview. All nine stops share
 ## the real loaded neighbourhood. No player profile or shipped menu entry.
 const Marks=preload("res://dev/inbreath_cases.gd")
+const Portrait=preload("res://scripts/campaign/impact_portrait.gd")
+const Skins=preload("res://scripts/campaign/residential_cast.gd").SKINS
+const INDEX=["槐荫里　／　五日异常","近身袭击　／　街坊","近身袭击　／　夜班"]
+const CONTACTS=[
+	["门缝","她只抓住了你的袖子。","wrist",Skins[1]],
+	["熟人","那张脸你在楼里见过。","visitor",Skins[0]],
+	["代签","字从面单爬上了她的脸。","receipt",Skins[1]],
+	["借气","滚筒下面还有一层水。","drain",""],
+	["牵线","路灯下，先断的是他的脖子。","alley",Skins[3]],
+	["伞下","伞骨合拢时，把你也收了进去。","umbrella",""],
+	["倒悬暴雨","一双手从云底伸了下来。","mist",""],
+	["响铃","铃声是从喉咙里面传出来的。","bell_keeper",""],
+	["让路","前面是一个人，贴近时是三个。","procession",""],
+	["盖板","再晚一秒，他就咬住你的手了。","hatch",""],
+	["假站台","越过内线，人群忽然转了身。","platform",Skins[3]],
+	["营地","离你最近的那个人扑了过来。","camp",Skins[2]],
+	["冒名","工牌没错，脸也没错。","borrower",Skins[4]],
+	["凝视客","铜猫眼里，第二只眼睛睁开了。","gaze",""],
+	["快门","黄衣人把焦距调到了最近。","watcher",""],
+	["听筒","电话就在你耳边接通了。","listener",""],
+	["票根","那张脸是倒着垂下来的。","stalker",""],
+	["破门","门闩弹开的声音响了两次。","brute",""]]
 const TITLES=[
 	["停电以后","在屋外看看北面的几扇窗。"],
 	["代签","等他在门外站定，按 E 开门。"],
@@ -15,6 +37,12 @@ const TITLES=[
 var host
 var chooser: ColorRect
 var rows=[]
+var page_index=0
+var heading: Label
+var action: Label
+var recent=-1
+var clip: Portrait
+var elapsed=0.
 var selected=-1
 var baseline={}
 var equipment={}
@@ -76,27 +104,68 @@ func menu(c):
 	page.offset_top=-307
 	page.offset_bottom=307
 	caption(page,"回　潮",10,3,245,62,39,"f0e5cd")
-	caption(page,"槐荫里　／　五日异常记录",440,12,325,52,21,"b5cecc").horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	heading=caption(page,"",320,12,444,52,21,"b5cecc")
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	for i in TITLES.size():
 		var strip=ColorRect.new()
 		strip.position=Vector2(0,76+i*54)
 		strip.size=Vector2(774,50)
 		page.add_child(strip)
-		var day=Marks.STOPS.values()[i].substr(1,1)
 		caption(strip,"0"+str(i+1),12,0,50,54,21,"eda66f")
-		caption(strip,"第"+day+"天",71,0,83,54,18,"acbdbc")
-		caption(strip,TITLES[i][0],167,0,149,54,23,"f0e4cf")
-		caption(strip,TITLES[i][1],321,0,441,54,18,"e0e7e3")
-		rows.append(strip)
-	caption(page,"1 – 9　选场或重玩　　　　Esc　返回",12,576,472,38,19,"e1c59d")
+		rows.append({"strip":strip,"mark":caption(strip,"",71,0,83,54,18,"acbdbc"),
+			"title":caption(strip,"",167,0,149,54,23,"f0e4cf"),
+			"hint":caption(strip,"",321,0,441,54,18,"e0e7e3")})
+	action=caption(page,"",12,576,486,38,19,"e1c59d")
 	caption(page,"临时存档 · 退出即清除",508,576,252,38,18,"acbdbc").horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	chooser.hide()
 
 func open():
 	host.campaign.paused=true
 	host.ui_block=true
-	for i in rows.size(): rows[i].color=Color("75422dad") if i==selected else Color("45686630")
+	show_page(0)
+
+func show_page(index: int):
+	page_index=posmod(index,INDEX.size())
+	heading.text="%s　　 %d / %d"%[INDEX[page_index],page_index+1,INDEX.size()]
+	action.text="1 – 9　选场　　Tab　看袭击　　Esc　返回" if not page_index else "1 – 9　回放　　Tab　翻页　　　Esc　返回"
+	for i in rows.size():
+		var row=rows[i]
+		var k=(page_index-1)*rows.size()+i
+		var item=CONTACTS[k] if page_index else TITLES[i]
+		row.mark.text="%.2f 秒"%Portrait.duration(item[2]) if page_index else "第"+Marks.STOPS.values()[i].substr(1,1)+"天"
+		row.title.text=item[0]
+		row.hint.text=item[1]
+		var current=k==recent if page_index else i==selected
+		row.strip.color=Color("75422dad") if current else Color("45686630")
 	chooser.show()
+
+func pick(i: int):
+	if not page_index:
+		play(i)
+		return
+	# Inspect the game's lens and its sound cues against the current
+	# street. Leave the paused encounter, health and equipment alone.
+	recent=(page_index-1)*rows.size()+i
+	var item=CONTACTS[recent]
+	chooser.hide()
+	clip=Portrait.new()
+	add_child(clip)
+	clip.fit(item[2],item[3])
+	clip.layer=71
+	elapsed=0.
+	clip.advance(host,elapsed)
+
+func end_clip():
+	clip.hide()
+	clip.queue_free()
+	clip=null
+	show_page(page_index)
+
+func _process(delta: float):
+	if not clip: return
+	elapsed+=minf(delta,.05)
+	if elapsed>=clip.length: end_clip()
+	else: clip.advance(host,elapsed)
 
 func resume():
 	chooser.hide()
@@ -105,6 +174,10 @@ func resume():
 
 func _input(event):
 	if not is_instance_valid(chooser) or host.phase!="playing" or not host.campaign.active: return
+	if clip:
+		get_viewport().set_input_as_handled()
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_F9]: end_clip()
+		return
 	if not chooser.visible:
 		if not event is InputEventKey or not event.pressed or event.echo or event.keycode!=KEY_F9: return
 		var p=host.local_player
@@ -116,8 +189,10 @@ func _input(event):
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	var code=event.keycode
 	if code==KEY_ESCAPE or code==KEY_F9: resume()
-	elif code>=KEY_1 and code<=KEY_9: play(code-KEY_1)
-	elif code>=KEY_KP_1 and code<=KEY_KP_9: play(code-KEY_KP_1)
+	elif code in [KEY_TAB,KEY_RIGHT]: show_page(page_index+1)
+	elif code==KEY_LEFT: show_page(page_index-1)
+	elif code>=KEY_1 and code<=KEY_9: pick(code-KEY_1)
+	elif code>=KEY_KP_1 and code<=KEY_KP_9: pick(code-KEY_KP_1)
 
 func leave(c,p):
 	var w=c.five_day
@@ -203,4 +278,32 @@ func tour(first: int):
 		if photo and n<TITLES.size():
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(captures.path_join("preview-"+k+".png"))
+	tap(KEY_F9)
+	var player=host.local_player
+	var hp=player.health
+	var at=player.position
+	var tried=[]
+	for i in CONTACTS.size():
+		if i%9==0: tap(KEY_TAB)
+		if photo and i==9:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(captures.path_join("contacts.png"))
+		tap(KEY_1+i%9)
+		if not clip or clip.profile!=CONTACTS[i][2] or not c.paused or chooser.visible or clip.profile in tried:
+			push_error("Could not replay "+CONTACTS[i][2])
+			get_tree().quit(2)
+			return
+		tried.append(clip.profile)
+		while clip: await get_tree().process_frame
+		if not chooser.visible or player.health!=hp or player.position.distance_to(at)>.05 or player.restrained():
+			push_error("Preview changed the player during "+CONTACTS[i][2])
+			get_tree().quit(2)
+			return
+		print("INBREATH_CONTACT_OK ",CONTACTS[i][2])
+	tap(KEY_TAB)
+	tap(KEY_ESCAPE)
+	if page_index!=0 or c.paused or host.ui_block or chooser.visible:
+		push_error("Preview did not return to the street")
+		get_tree().quit(2)
+		return
 	host.request_quit()

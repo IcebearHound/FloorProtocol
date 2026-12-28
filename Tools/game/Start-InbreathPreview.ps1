@@ -22,11 +22,13 @@ try {
     $argsLine='--log-file "'+$log+'" --path "'+$project+'" '+$display+' res://dev/preview_inbreath.tscn -- --development --five-day-dev'
     if ($Check) { $argsLine+=' --preview-check' }
     $game=Start-Process -FilePath $engine -WorkingDirectory $project -ArgumentList $argsLine -WindowStyle $style -Wait -PassThru
-    if ($game.ExitCode -ne 0 -or ($Check -and (@(Select-String -LiteralPath $log -SimpleMatch 'INBREATH_PREVIEW_OK').Count -ne 10 -or (Select-String -LiteralPath $log -Pattern 'ERROR:|SCRIPT ERROR|leaked at exit')))) {
+    if ($game.ExitCode -ne 0 -or ($Check -and (@(Select-String -LiteralPath $log -SimpleMatch 'INBREATH_PREVIEW_OK').Count -ne 10 -or
+        @(Select-String -LiteralPath $log -SimpleMatch 'INBREATH_CONTACT_OK').Count -ne 18 -or
+        (Select-String -LiteralPath $log -Pattern 'ERROR:|SCRIPT ERROR|leaked at exit')))) {
         if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding UTF8 -Tail 35 }
-        throw 'Could not visit all nine stops in the neighbourhood.'
+        throw 'Could not visit all nine stops and replay all 18 attacks.'
     }
-    if ($Check) { Select-String -LiteralPath $log -SimpleMatch 'INBREATH_PREVIEW_OK' | ForEach-Object Line }
+    if ($Check) { Select-String -LiteralPath $log -Pattern 'INBREATH_(PREVIEW|CONTACT)_OK' | ForEach-Object Line }
 } finally {
     $env:APPDATA=$prior[0]; $env:LOCALAPPDATA=$prior[1]; $env:FLOOR_PROTOCOL_INBREATH_PREVIEW=$prior[2]
     $env:TEMP=$prior[3]; $env:TMP=$prior[4]

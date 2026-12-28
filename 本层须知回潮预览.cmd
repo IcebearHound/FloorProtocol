@@ -13,7 +13,8 @@ echo     7   让路           往前走，迎面有人
 echo     8   封窗           按住 E 拉下折帘
 echo     9   心室           听听活地板下面的声音
 echo.
-echo   游戏中按 F9 换场。仅用临时存档，不影响正式进度。
+echo   游戏中按 F9 换场，再按 Tab 可单独回放 18 种袭击。
+echo   仅用临时存档，不影响正式进度。
 echo.
 choice /C 1234567890 /N /M "  按 1 至 9 选择起点，按 0 退出："
 if errorlevel 10 exit /b
