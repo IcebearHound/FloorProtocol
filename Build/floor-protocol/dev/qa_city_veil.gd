@@ -56,8 +56,13 @@ func compare(tag: String,at: Vector3,toward: Vector3,fov: float):
 	active_camera.global_position=c.ORIGIN+at
 	active_camera.look_at(c.ORIGIN+toward)
 	active_camera.fov=fov
+	# Freeze shader TIME as well as gameplay: the wind moves the canopy
+	# across the skyline between samples, including on an unchanged map.
+	var scale_before=Engine.time_scale
+	Engine.time_scale=0.
 	var first=await read(tag,false)
 	var second=await read(tag,true)
+	Engine.time_scale=scale_before
 	var a: Image=first.image; var b: Image=second.image
 	var n=0; var total=0.; var outliers=0
 	for x in range(0,a.get_width(),4):

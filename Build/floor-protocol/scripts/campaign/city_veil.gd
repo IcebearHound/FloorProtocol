@@ -15,6 +15,7 @@ static func install(map: Node3D,air: ShaderMaterial):
 		if groups.is_empty(): return
 		mask=make_mask(map,groups)
 		if not mask: return
+		preload("res://scripts/campaign/horizon_cells.gd").install(map,groups)
 		map.set_meta("city_air_mask",mask)
 		map.remove_meta("city_air_groups")
 	air.set_shader_parameter("urban_roofs",mask)
