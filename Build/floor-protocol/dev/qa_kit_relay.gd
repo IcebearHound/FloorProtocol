@@ -1,6 +1,6 @@
 extends "res://dev/qa_bedside_relay.gd"
-## A single ration belongs to the guest. Only this initial allocation and
-## thirst are fixtures; all requests use the real connected players' UI.
+## Check the untouched starting bags, then leave one bottle for the guest
+## to finish through the real connected players' UI.
 const Stock=preload("res://scripts/campaign/physical_items.gd")
 
 func expected_event(): return "D1-01"
@@ -22,6 +22,8 @@ func play_scene():
 	var inv=c.campaign_inventory
 	var phone=c.handbook.phone
 	var receipt=c.survival.supply_gain
+	var arrival=inv.contents()
+	check(arrival.get("water",0)==(8 if host else 2) and arrival.get("food",0)==(7 if host else 2),"own starting rations visible before any transfers")
 	if not await join_at("arrival"): return
 	if host:
 		var data=c.model.data

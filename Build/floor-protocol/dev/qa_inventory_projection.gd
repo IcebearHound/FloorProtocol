@@ -30,7 +30,36 @@ func compare(peer: int,expected: Dictionary,title: String):
 	grid.clear()
 	check(before==chapter.public,title+" leaves inventory and story state alone")
 
+func starter_rations():
+	var model=preload("res://scripts/campaign/campaign_state.gd").new()
+	model.save_path="user://qa-starter-rations.json"
+	model.begin_five_day(1703)
+	var host="a".repeat(64); var guest="b".repeat(64)
+	var c={"game":{"authority":true},"model":model,"member_tokens":{1:host}}
+	Catalog.Physical.reconcile(c)
+	var initial=Catalog.contents(model.public_view(),1)
+	check(initial.water==8 and initial.food==7,"solo keeps household stock plus personal rations")
+	c.member_tokens[2]=guest
+	Catalog.Physical.reconcile(c,2)
+	var kit=Catalog.contents(model.public_view(),2)
+	check(kit.water==2 and kit.food==2 and Catalog.contents(model.data,1)==initial,"late guest gets a separate kit")
+	check(model.data.supplies.water==10 and model.data.supplies.food==9,"both kits counted in team stock")
+	check(model.spend_from("water",2,guest) and model.spend_from("food",2,guest),"guest can exhaust both stacks")
+	check(model.save_game() and model.load_game(),"save and reload empty stacks")
+	c.member_tokens={1:host,3:guest}
+	Catalog.Physical.reconcile(c,3)
+	kit=Catalog.contents(model.public_view(),3)
+	check(not kit.has("water") and not kit.has("food") and Catalog.contents(model.data,1)==initial,"new peer ID cannot refill spent rations")
+	model.restore_checkpoint()
+	Catalog.Physical.reconcile(c)
+	check(model.data.supplies.water==10 and model.data.supplies.food==9,"opening checkpoint restores one kit per resident")
+	model.restore_checkpoint()
+	model.data.five_day.erase("starter_rations")
+	Catalog.Physical.reconcile(c)
+	check(model.data.supplies.water==6 and model.data.supplies.food==5,"legacy campaign keeps its original stock")
+
 func _initialize():
+	starter_rations()
 	var view={"supplies":{"flashlight":2.0,"food":3},"flags":{"radio_location":"packed","npc_101_key":true},
 		"house_flags":{"HouseB":{"radio_location":"packed"}},"neighbor_jobs":{"laundry":{"completed":[1]}},
 		"cargo":{"item":"civic:box","holder":1},"five_day":{"world":{}}}

@@ -28,6 +28,7 @@ func run():
 	var data=c.model.data
 	var n=c.Nutrition.state(data,p.peer_id)
 	check(c.active and game.practice and data.stage=="home","new residential campaign")
+	check(p.inventory.amount("water",p)==8 and p.inventory.amount("food",p)==7,"solo starting rations are in the playable backpack")
 	n.hunger=100.; n.hydration=100.; p.health=70.
 	for i in 60: c.tick(1./60.)
 	check(is_equal_approx(p.health,70.5),"one second of live host ticks heals half a point")

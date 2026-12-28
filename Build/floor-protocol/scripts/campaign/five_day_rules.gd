@@ -60,6 +60,8 @@ static func begin(model):
 	# These broadcast identifiers are spoken and drawn in the approved films.
 	# Repair/order/parcel/section identifiers remain generated per campaign.
 	model.data.five_day.codes.merge(load("res://scripts/campaign/five_day_broadcast_media.gd").codes(),true)
+	# Only new investigations issue personal rations, including after a checkpoint retry.
+	model.data.five_day.starter_rations=true
 	model.data.stage="home"; model.data.day=1; model.data.clock=0.0
 	model.data.funds=10
 	model.data.home_tasks={"intro_required":false,"power_route":"balanced"}

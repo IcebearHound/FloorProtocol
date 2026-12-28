@@ -1,6 +1,7 @@
 extends RefCounted
 ## Custody adapters share the existing quest objects; loose items use saved token bags.
 const CatalogPath="res://scripts/campaign/item_catalog.gd"
+const STARTER_RATIONS={"food":2,"water":2}
 const TITLES={"sealed_file":"封存档案箱","evac_toolbox":"撤离工具箱","clinic_crate":"密封医疗用品箱","repair_pliers":"电线钳","window_boards":"应急板束","well_bypass":"低压旁路模块","well_toolbox":"侧院工具箱","hatch_brace":"备用横杆","hatch_bar":"最终横杆","contaminated_parcel":"封好的污染包","cloth":"干净帆布","laundry_ticket":"4号取衣票","dirty_sheet":"待洗外套","paper_map":"纸质地图","portable_power":"便携电源","tester":"测电笔","strap":"固定带","wedge":"门楔","medical_kit":"密封医疗包","medical_card":"医疗记录卡","medical_record":"已填写伤情记录","blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","repair_stock":"四门固定配件","alley_module":"备用线路模块","replacement_glass":"替换玻璃","fixed_alarm":"固定警报器","care_kit":"床边医疗包","care_dressing":"密封敷料","care_water":"床边饮水","dirty_canvas":"污染帆布"}
 const ASSETS={"evac_toolbox":"well_toolbox","clinic_crate":"insulated_box","cloth":"canvas","dirty_sheet":"canvas","dirty_canvas":"canvas","laundry_ticket":"medical_card","paper_map":"blue_folder","portable_power":"portable_power","tester":"power_tester","strap":"fixed_strap","wedge":"door_wedge","medical_kit":"medical_kit","medical_card":"medical_card","medical_record":"medical_card","blueprint":"blue_folder","plate_rubbing":"blue_folder","repair_stock":"frame_bolt","alley_module":"lighting_module","replacement_glass":"replacement_glass","fixed_alarm":"fixed_alarm","well_toolbox":"well_toolbox","hatch_brace":"hatch_brace_pipe","hatch_bar":"hatch_brace_pipe","care_kit":"medical_kit","care_dressing":"sealed_dressing","care_water":"water","contaminated_parcel":"insulated_box"}
 const GRANTS={"D1-02/parcel":{},"D1-05/flashlight":{},"D3-03/pack":{},"D4-02/food":{},"D1-05/paper_map":{"paper_map":1},"D2-01/receive":{"replacement_glass":1},"D2-02/ticket":{"laundry_ticket":1,"dirty_sheet":1},"D2-02/cloth":{"cloth":1},"D2-02/wedge":{"wedge":2},"D2-03/power":{"portable_power":1,"tester":1,"strap":1,"alley_module":1},"D3-02/cargo":{"clinic_crate":1},"D3-02/kit":{"medical_kit":1,"medical_card":1},"D3-05/materials":{"repair_stock":4},"D4-02/pickup":{"fixed_alarm":1},"D5-02/folder":{"blueprint":1},"D5-03/rubbing":{"plate_rubbing":1},"D5-07/record":{"medical_record":1}}
@@ -95,10 +96,13 @@ static func grants(view: Dictionary,path: String) -> Dictionary:
 		for inventory in view.get("physical_items",{}).get("bags",{}).values():
 			if int(inventory.get("plate_rubbing",0))>0: return {}
 	return GRANTS.get(path,{})
-static func bag(data: Dictionary,token: String) -> Dictionary:
+static func _ledger(data: Dictionary) -> Dictionary:
 	if not data.has("physical_items"): data.physical_items={"bags":{},"members":{}}
-	if not data.physical_items.bags.has(token): data.physical_items.bags[token]={}
-	return data.physical_items.bags[token]
+	return data.physical_items
+static func bag(data: Dictionary,token: String) -> Dictionary:
+	var bags=_ledger(data).bags
+	if not bags.has(token): bags[token]={}
+	return bags[token]
 static func errand_item(event: String,task_id: String) -> String:
 	if event=="D1-01" and task_id=="pliers": return "repair_pliers"
 	return REQUIRED.get(event+"/"+task_id,"")
@@ -179,7 +183,7 @@ static func reconcile(c,actor: int=0):
 	var token=str(c.member_tokens.get(actor,c.member_tokens.values()[0])); var data=c.model.data
 	if actor==0 and not c.model.wallet_actor.is_empty(): token=c.model.wallet_actor
 	if not data.get("cargo",{}).is_empty(): archive_custody(data)
-	var inventory=bag(data,token); var ledger=data.physical_items
+	var ledger=_ledger(data)
 	var robot=data.get("spiderbot",{})
 	if robot.get("owned",false) and robot.get("packed",false) and str(robot.get("inventory_holder","")).is_empty(): robot.inventory_holder=token
 	ledger.members={}
@@ -188,8 +192,15 @@ static func reconcile(c,actor: int=0):
 	for id in c.member_tokens:
 		var owner=str(c.member_tokens[id])
 		ledger.members[str(id)]=owner
+		var new_bag=not ledger.bags.has(owner)
 		var kit=bag(data,owner)
 		if data.has("five_day") and not owner.is_empty():
+			# An empty saved bag still belongs to a returning resident. Credit both
+			# balances before assigning the original household stock to the host.
+			if new_bag and data.five_day.get("starter_rations",false) and data.stage=="home":
+				for item in STARTER_RATIONS:
+					kit[item]=STARTER_RATIONS[item]
+					data.supplies[item]+=STARTER_RATIONS[item]
 			# A personal tool, never a team stock delta. Only the lender's
 			# copy is unavailable during the repair, including after reconnect.
 			var lent=loan.get("mode","")=="repairing" and loan.get("operator_token","")==owner
@@ -200,6 +211,7 @@ static func reconcile(c,actor: int=0):
 		ledger.charged_banks[str(id)]=int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank"
 	# Quantities remain compatible with existing storage and quest spending.
 	# Every change to shared totals is assigned to the actual transaction actor.
+	var inventory=bag(data,token)
 	for key in data.get("supplies",{}):
 		var total=0
 		for items in ledger.bags.values(): total+=int(items.get(key,0))
