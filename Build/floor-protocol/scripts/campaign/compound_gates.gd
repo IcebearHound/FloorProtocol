@@ -31,11 +31,10 @@ func build(gate: Node3D):
 		gate.rotation.y=PI/2
 		for child in poses: child.global_transform=poses[child]
 	var key="compound_"+str(gate.name)
-	var bounds=AABB(); var first=true; var metal: Material
+	var bounds=AABB(); var first=true
 	for mesh in gate.find_children("*","MeshInstance3D",true,false):
 		var box=(gate.global_transform.affine_inverse()*mesh.global_transform)*mesh.get_aabb()
 		bounds=box if first else bounds.merge(box); first=false
-		if not metal: metal=mesh.get_active_material(0)
 		mesh.hide()
 	for shape in gate.find_children("*","CollisionShape3D",true,false): shape.disabled=true
 	var left=bounds.position.x; var right=bounds.end.x; var middle=(left+right)*.5
@@ -45,9 +44,12 @@ func build(gate: Node3D):
 		var leaf=Node3D.new(); leaf.name="FoldingLeft" if side<0 else "FoldingRight"; gate.add_child(leaf)
 		var span=absf(middle-anchor)
 		var parts={"node":leaf,"anchor":anchor,"sign":-side,"span":span}
-		parts.posts=lattice(leaf,"Uprights",Vector3(.055,1.5,.07),metal,CELLS+1)
-		parts.bars=lattice(leaf,"Crossbars",Vector3(.035,1,.035),metal,CELLS*4)
-		var head=box(leaf,Vector3(.23,1.55,.52),metal); parts.head=head
+		parts.posts=lattice(leaf,"Uprights","upright",CELLS+1)
+		parts.bars=lattice(leaf,"Crossbars","crossbar",CELLS*4)
+		var head=Node3D.new()
+		head.name="ContactEdge"
+		head.rotation.y=PI if side>0 else 0.
+		leaf.add_child(head); parts.head=head
 		var body=AnimatableBody3D.new(); body.name="GateBarrier"; body.collision_layer=1; body.collision_mask=0; body.sync_to_physics=false; body.set_meta("compound_gate",key); leaf.add_child(body)
 		var collider=CollisionShape3D.new(); collider.shape=BoxShape3D.new(); body.add_child(collider); parts.body=body; parts.collider=collider
 		row.leaves.append(parts)
@@ -66,18 +68,15 @@ func build(gate: Node3D):
 		if not c.model.data.compound_gates.has(key): c.model.data.compound_gates[key]=state(key).duplicate()
 	pose(row,float(state(key).opening))
 
-func box(parent: Node3D,size: Vector3,material: Material) -> MeshInstance3D:
-	var mesh=MeshInstance3D.new(); mesh.mesh=BoxMesh.new(); mesh.mesh.size=size; mesh.material_override=material; parent.add_child(mesh); return mesh
-
 # The moving lattice cannot use a static shadow batch: it breaks apart
 # on the first motion. Keep two instance streams per hinged half, and
 # leave the drive, barrier, signs and switches on their original nodes.
-func lattice(parent: Node3D,label: String,size: Vector3,metal: Material,count: int) -> MultiMesh:
-	var mesh=BoxMesh.new(); mesh.size=size
+func lattice(parent: Node3D,label: String,part: String,count: int) -> MultiMesh:
+	var mesh=load("res://assets/after_hours/winch/"+part+".res")
 	var copies=MultiMesh.new(); copies.transform_format=MultiMesh.TRANSFORM_3D
 	copies.mesh=mesh; copies.instance_count=count
 	var node=MultiMeshInstance3D.new(); node.name=label
-	node.multimesh=copies; node.material_override=metal; parent.add_child(node)
+	node.multimesh=copies; parent.add_child(node)
 	return copies
 
 func pose(row: Dictionary,opening: float):
@@ -93,7 +92,9 @@ func pose(row: Dictionary,opening: float):
 		var length=sqrt(pow(float(leaf.span)/CELLS,2)+.72*.72)
 		var height=sqrt(maxf(.01,length*length-step*step))
 		var stretch=Basis.from_scale(Vector3(1,length,1))
-		var down=Basis(Vector3.BACK,-atan2(stride,-height))*stretch
+		# A half turn around the brace's own shaft puts the two faces
+		# on opposite sides of the pivot. Endpoints do not move.
+		var down=Basis(Vector3.BACK,-atan2(stride,-height))*Basis(Vector3.UP,PI)*stretch
 		var up=Basis(Vector3.BACK,-atan2(stride,height))*stretch
 		for i in CELLS:
 			var at=Vector3(start+stride*(i+.5),.8,-.16)

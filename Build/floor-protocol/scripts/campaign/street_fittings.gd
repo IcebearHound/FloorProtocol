@@ -337,8 +337,6 @@ static func bus(stop: Node3D):
 static func gate(gate_switch: Node3D,head: Node3D):
 	var post=new()
 	post.box(Vector3(0,-.211,0),Vector3(.173,1.55,.405),NAVY)
-	var drive=new()
-	drive.soft(Vector3(0,.78,0),Vector3(.248,.071,.553),.037,ENAMEL)
 	for side in [-1,1]:
 		post.box(Vector3(0,.14,.216*side),Vector3(.22,.391,.091),ENAMEL)
 		post.box(Vector3(0,.141,.269*side),Vector3(.176,.324,.029),IVORY)
@@ -346,11 +344,8 @@ static func gate(gate_switch: Node3D,head: Node3D):
 			var at=Vector3(0,.217-.151*j,.286*side)
 			post.rod(at,at+Vector3.BACK*.016*side,.062,RUBBER,PAINT,14)
 			post.rod(at+Vector3.BACK*.016*side,at+Vector3.BACK*.034*side,.046,CLAY if j else JADE,GLAZE,14)
-		drive.box(Vector3(0,.465,side*.266),Vector3(.216,.311,.027),ENAMEL)
-		for j in 5: drive.box(Vector3(0,.562-.044*j,side*.282),Vector3(.149,.021,.02),RUBBER)
-		for y in [-.459,-.344,.651]:
-			drive.box(Vector3(0,y,0),Vector3(.24,.055,.534),SAFFRON)
-		drive.rod(Vector3(0,-.701,side*.203),Vector3(0,-.701,side*.283),.095,RUBBER,PAINT,16)
-		drive.rod(Vector3(0,-.701,side*.28),Vector3(0,-.701,side*.296),.045,STEEL,METAL)
 	post.mount(gate_switch,"GateButtons")
-	drive.mount(head,"GateDrive")
+	var drive=MeshInstance3D.new()
+	drive.name="GateDrive"
+	drive.mesh=preload("res://assets/after_hours/winch/carriage.res")
+	head.add_child(drive)

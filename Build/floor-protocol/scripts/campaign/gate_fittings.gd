@@ -51,46 +51,40 @@ func wheel_hub(root,at,radius,depth,color):
 	part.mesh=mesh; part.rotation.x=PI/2
 	return part
 
+static func press(parent: Node3D,part: String) -> MeshInstance3D:
+	var piece=MeshInstance3D.new()
+	piece.name=part.to_pascal_case()
+	piece.mesh=load("res://assets/after_hours/winch/"+part+".res")
+	parent.add_child(piece)
+	return piece
+
+func beacon(parent: Node3D,at: Vector3,scale_by: float) -> StandardMaterial3D:
+	var base=mount(parent,at)
+	base.scale=Vector3.ONE*scale_by
+	press(base,"cage")
+	var glass=press(base,"beacon")
+	var mat=glass.mesh.surface_get_material(0).duplicate()
+	mat.albedo_color=Color("c34219")
+	mat.roughness=.25
+	mat.emission_enabled=true
+	mat.emission=SIGNAL
+	glass.material_override=mat
+	return mat
+
 func build(g):
+	# Keep each part in its existing kinematic frame; the right hand
+	# follows a point on the turning crank and the left hand stays fixed.
 	var post=mount(self,g.c.targets.five_camp_gate.position,-PI/2)
-	# Recess the column behind the aim volume, outside the moving leaf.
-	plate(post,Vector3(0,-.46,-.26),Vector3(.29,.94,.27),IRON)
-	plate(post,Vector3(0,-.89,-.26),Vector3(.5,.1,.4),CAST)
-	plate(post,Vector3(0,.04,-.235),Vector3(.48,.64,.27),TEAL)
+	press(post,"housing")
 	solid(post,Vector3(0,-.29,-.24),Vector3(.45,1.3,.23))
-	for x in [-.194,.194]:
-		for y in [-.244,.3]: wheel_hub(post,Vector3(x,y,-.093),.015,.023,TRIM)
-	plate(post,Vector3(0,.285,-.094),Vector3(.309,.086,.014),PAPER)
-	print_on(post,Vector3(0,.285,-.084),"东 门   /   07",.055,INK)
-	wheel_hub(post,Vector3(0,0,-.054),.115,.102,IRON)
+	print_on(post,Vector3(0,.286,-.06),"东 门   /   07",.047,INK)
 	wheel=mount(post,Vector3.ZERO)
-	var rim=plate(wheel,Vector3.ZERO,Vector3.ONE,YELLOW)
-	var ring=TorusMesh.new(); ring.inner_radius=.191; ring.outer_radius=.24
-	ring.rings=24; ring.ring_segments=8; rim.mesh=ring; rim.rotation.x=PI/2
-	for i in 3:
-		var spoke=mount(wheel,Vector3.ZERO); spoke.rotation.z=i*TAU/3.
-		plate(spoke,Vector3(0,.114,0),Vector3(.033,.184,.025),PAINT)
-		wheel_hub(spoke,Vector3(0,.212,.014),.024,.036,TRIM)
-	wheel_hub(wheel,Vector3.ZERO,.063,.071,TRIM)
-	wheel_hub(wheel,Vector3(0,0,.038),.034,.028,IRON)
-	wheel_hub(wheel,Vector3(0,.212,.081),.026,.132,IRON)
-	wheel_hub(wheel,Vector3(0,.212,.149),.027,.019,YELLOW)
-	# A fixed grip on the casing for the operator's free hand.
-	for x in [-.407,-.261]:
-		plate(post,Vector3(x,.048,-.02),Vector3(.034,.046,.225),IRON)
-	plate(post,Vector3(-.304,.048,-.121),Vector3(.182,.045,.053),IRON)
-	plate(post,Vector3(-.334,.048,.092),Vector3(.18,.044,.044),YELLOW)
-	# Auxiliary handle beside the drive. It stays outside the gate sweep.
+	press(wheel,"crank")
 	var spare=mount(self,g.Space.point(g.c,"east_gate",g.WINCH_SIDE),2.15)
-	plate(spare,Vector3(0,1.045,.395),Vector3(.446,.054,.058),YELLOW)
-	for x in [-.222,.222]:
-		plate(spare,Vector3(x,1.045,.482),Vector3(.04,.055,.214),IRON)
-	plate(spare,Vector3(0,1.045,.583),Vector3(.48,.105,.069),TEAL)
-	plate(spare,Vector3(.12,.525,.583),Vector3(.1,1.05,.1),IRON)
-	plate(post,Vector3(0,.394,-.236),Vector3(.166,.068,.156),IRON)
-	lens=lit(plate(post,Vector3(0,.49,-.236),Vector3(.129,.14,.123),WIRE),SIGNAL)
+	press(spare,"deputy")
+	lens=beacon(post,Vector3(0,.493,-.236),1.)
 	alarm=light(post,Vector3(0,.56,-.22),SIGNAL,0.,2.6)
-	light(post,Vector3(-.51,.83,.65),Color("ffd39a"),1.24,3.45)
+	light(post,Vector3(-.43,.74,.71),Color("ffd39a"),.84,3.1)
 	warning=sound(post,Vector3.UP*.5,HORN,-17)
 	motor=sound(post,Vector3.ZERO,DRIVE,-14)
 	impact=sound(post,Vector3(-1.68,.2,-1.12),IMPACT,-6)
@@ -101,19 +95,11 @@ func build(g):
 
 func build_latch(g):
 	var lock=mount(self,g.c.targets.five_camp_latch.position,-PI/2)
-	plate(lock,Vector3(0,-.31,-.214),Vector3(.144,1.25,.22),IRON)
+	press(lock,"latch_tower")
 	solid(lock,Vector3(0,-.31,-.214),Vector3(.144,1.25,.2))
-	plate(lock,Vector3(0,0,-.125),Vector3(.237,.63,.097),CAST)
-	plate(lock,Vector3(0,-.024,-.067),Vector3(.084,.41,.038),INK)
-	for y in [-.217,.18]:
-		plate(lock,Vector3(0,y,-.045),Vector3(.195,.042,.056),TRIM)
-	plate(lock,Vector3(0,.281,-.063),Vector3(.217,.078,.028),WIRE)
-	print_on(lock,Vector3(0,.281,-.046),"侧 门",.048)
+	print_on(lock,Vector3(0,.275,-.044),"侧 门",.047)
 	latch=mount(lock,Vector3.ZERO)
-	plate(latch,Vector3(0,-.075,-.031),Vector3(.042,.51,.034),TRIM)
-	plate(latch,Vector3.ZERO,Vector3(.124,.081,.068),PAINT)
-	plate(latch,Vector3(0,0,.065),Vector3(.295,.047,.058),YELLOW)
-	for x in [-.148,.148]: plate(latch,Vector3(x,0,.065),Vector3(.025,.067,.074),INK)
+	press(latch,"slide")
 	click=sound(lock,Vector3.ZERO,BOLT,-9)
 	light(lock,Vector3(.31,.61,.81),Color("ffc38f"),.92,3.35)
 	if is_instance_valid(g.pedestrian):
@@ -139,10 +125,7 @@ func build_crossing(g):
 	for leaf in g.c.compound_gates.gates[g.KEY].leaves:
 		# An independent cap follows the original head, including its impact.
 		var cap=mount(street,Vector3.ZERO)
-		plate(cap,Vector3(0,.805,0),Vector3(.26,.083,.52),IRON)
-		var lamp=lit(plate(cap,Vector3(0,.882,0),Vector3(.117,.103,.118),WIRE),SIGNAL)
-		for y in [-.55,-.39,.42,.58]:
-			plate(cap,Vector3(0,y,0),Vector3(.239,.088,.526),YELLOW)
+		var lamp=beacon(cap,Vector3(-.123,.886,0),.74)
 		rail_lights.append([cap,leaf.head,lamp])
 
 func build_cart(g):

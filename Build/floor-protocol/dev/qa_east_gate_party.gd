@@ -124,6 +124,11 @@ func check_lattice():
 			var bars=leaf.node.get_node("Crossbars").multimesh
 			check(posts.instance_count==gate.CELLS+1 and bars.instance_count==4*gate.CELLS,"two streams retain every upright and brace")
 			check(is_equal_approx(leaf.head.position.x,leaf.anchor+leaf.sign*span) and is_equal_approx(leaf.collider.shape.size.x,span+.23),"moving drive and blocking width agree")
+			# The two moving housings used to occupy the same centre at 0%.
+			var motor=leaf.head.get_node("GateDrive")
+			var hull=leaf.head.transform*motor.transform*motor.mesh.get_aabb()
+			var nose=hull.end.x if leaf.sign>0 else hull.position.x
+			check(hull.size.x>.228 and absf(nose-leaf.head.position.x)<.003,"rubber stop, not the motor centre, reaches the moving edge")
 			# The dummy renderer has no instance transform readback.
 			if DisplayServer.get_name()=="headless": continue
 			var joined=true
