@@ -134,7 +134,20 @@ static func north_pillow(b,side: int) -> Vector3:
 	b.pillowcase(at,Vector3(.505,.235,.755),b.NAVY,-.114)
 	return at+Vector3(.012,.116,0.)
 
+static func fit_cots(visual: Node3D):
+	# Preserve both original bed nodes, including their lighting, interaction
+	# and thermal receiver contracts. Each new mesh carries the surveyed AABB.
+	var cots={"bed_02":preload("res://assets/after_hours/dawn_bed.res"),"bed_03":preload("res://assets/after_hours/stars_bed.res")}
+	for key in cots:
+		var bed=visual.get_node(key)
+		if bed.mesh==cots[key]: continue
+		bed.set_surface_override_material(0,null)
+		bed.material_override=null
+		bed.mesh=cots[key]
+		bed.set_meta("home_receiver_mesh",bed.mesh)
+
 static func bedrooms(home,visual,layer):
+	fit_cots(visual)
 	preload("res://scripts/campaign/walnut_bed.gd").fit(visual)
 	# Clear the front corners for the charging pads before HomeLighting
 	# binds the lamps. Move the original anchors and their colliders together.
@@ -143,14 +156,12 @@ static func bedrooms(home,visual,layer):
 	var b=Props.new()
 	# Leave the remote on the west bed and the camera/seat anchors clear.
 	b.throw_over(Vector3(-5.183,4.48,.915),1.934,.263,Color("527b72"),PI/2)
-	# Fit the old low-poly pillows and stop short of the headboard.
-	b.soft(Vector3(2.493,4.452,-5.015),Vector3(1.753,.155,1.643),.048,Color("dfbf96"),b.CLOTH,Basis.IDENTITY,.036)
-	b.soft(Vector3(1.17,4.41,5.367),Vector3(1.866,.115,1.663),.049,Color("adc2b8"),b.CLOTH,Basis.IDENTITY,.038)
+	# Keep each pillow local to the crease traced during the room check.
 	for side in [-1,1]:
 		b.pillowcase(Vector3(3.58,4.54,-5.008+side*.335),Vector3(.524,.244,.665),b.CLAY,.071)
 		north_pillow(b,side)
-	b.throw_over(Vector3(1.971,4.53,-5.011),1.674,.593,Color("ad6141"),-PI/2)
-	b.throw_over(Vector3(1.675,4.47,5.367),1.701,.63,Color("476077"),PI/2)
+	b.throw_over(Vector3(1.971,4.53,-5.015),1.615,.593,Color("ad6141"),-PI/2)
+	b.throw_over(Vector3(1.675,4.47,5.367),1.643,.63,Color("476077"),PI/2)
 	b.book(Vector3(.321,4.648,2.667),b.CLAY,.08)
 	b.book(Vector3(.307,4.684,2.661),b.JADE,-.073,.87)
 	b.mug(Vector3(.499,4.648,2.879),b.IVORY,.25)
