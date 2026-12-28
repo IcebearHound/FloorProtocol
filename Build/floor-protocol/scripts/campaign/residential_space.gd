@@ -23,6 +23,20 @@ func supported(chapter,pos: Vector3) -> bool:
 	var ray=PhysicsRayQueryParameters3D.create(pos+Vector3(0,.2,0),pos-Vector3(0,.45,0),9)
 	var hit=chapter.game.get_world_3d().direct_space_state.intersect_ray(ray)
 	return not hit.is_empty() and hit.normal.y>.65
+func standing_probe(p) -> PhysicsShapeQueryParameters3D:
+	var body=p.motion_guard.motion_query(p.position,null,true)
+	body.collision_mask=11; body.exclude=[p.get_rid()]
+	return body
+func can_walk_away(chapter,body: PhysicsShapeQueryParameters3D,at: Vector3,stride: float=.32) -> bool:
+	# An empty capsule alone can still be boxed in by chair legs.
+	var space=chapter.game.get_world_3d().direct_space_state
+	body.transform.origin=at+Vector3.UP*.88; body.motion=Vector3.ZERO
+	if not space.intersect_shape(body,1).is_empty(): return false
+	for direction in [Vector3.RIGHT,Vector3.LEFT,Vector3.FORWARD,Vector3.BACK]:
+		body.motion=direction*stride
+		var sweep=space.cast_motion(body)
+		if sweep.size()==2 and sweep[0]>=.999 and supported(chapter,at+body.motion): return true
+	return false
 func clear_position(chapter,pos: Vector3) -> bool:
 	if not contains(chapter,pos): return false
 	return chapter.game.get_world_3d().direct_space_state.intersect_shape(query(pos),1).is_empty() and supported(chapter,pos)

@@ -1275,6 +1275,8 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
+	# A phone request from the street must not arrive as a facility move.
+	if action=="unstuck" and (epoch>=0)!=active: return
 	# A social cue must never rewrite the avatar's pose or enter a wallet transaction.
 	if action=="paper_ghost":
 		if epoch==session_clock_epoch: paper_ghost.receive(self,id,value,station,revision,look)
@@ -1326,6 +1328,9 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if action=="unstuck":
+		preload("res://scripts/campaign/walking_recovery.gd").request(self,id)
+		return
 	if fence_vault.sessions.has(id) and action not in ["retry","save","menu","pause_vote"]: return
 	if rides.riders.has(id) and action not in ["ride_park","retry","save","menu","pause_vote","leave"]: return
 	if action in ["ride_order","ride_mount","ride_park"]:

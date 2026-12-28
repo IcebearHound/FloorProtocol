@@ -182,9 +182,7 @@ func exit_position(p,row: Dictionary) -> Vector3:
 	var item=furniture[row.key]
 	var origin=Vector3(start.x,item.floor_y,start.z)
 	var outward=atan2(start.z-item.point.z,start.x-item.point.x)
-	var space=p.get_world_3d().direct_space_state
-	var body=p.motion_guard.motion_query(origin,null,true)
-	body.collision_mask=11; body.exclude=[p.get_rid()]
+	var body=c.residential_space.standing_probe(p)
 	for radius in [0.,.2,.4,.65,.95,1.25,1.55]:
 		for i in (1 if radius==0. else 16):
 			var angle=outward+i*TAU/16
@@ -196,14 +194,7 @@ func exit_position(p,row: Dictionary) -> Vector3:
 			# The standing capsule ends 2 cm above its root. Keep the original
 			# floor contact if possible and test the exact pose we will restore.
 			if radius==0. and absf(start.y-at.y)<.03: at.y=maxf(start.y,at.y-.018)
-			body.transform.origin=at+Vector3.UP*.88; body.motion=Vector3.ZERO
-			if not space.intersect_shape(body,1).is_empty(): continue
-			# An empty capsule alone can still be boxed in by chair legs.
-			for direction in [Vector3.RIGHT,Vector3.LEFT,Vector3.FORWARD,Vector3.BACK]:
-				body.motion=direction*.32
-				var sweep=space.cast_motion(body)
-				if sweep.size()!=2 or sweep[0]<.999 or not c.residential_space.supported(c,at+body.motion): continue
-				return at
+			if c.residential_space.can_walk_away(c,body,at): return at
 	return c.arrival_position(p.peer_id)
 
 func release(id: int,notify: bool=true):

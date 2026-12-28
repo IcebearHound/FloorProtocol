@@ -6,10 +6,11 @@ const BLUE=Glass.BLUE
 const GROUP=Glass.BACKGROUND
 const Icons=preload("res://scripts/campaign/phone_settings_icons.gd")
 const Switch=preload("res://scripts/campaign/phone_settings_switch.gd")
-const TITLES={"":"设置","network":"网络与连接","battery":"电池","display":"显示与亮度","sound":"声音","controls":"操作与辅助","pad":"手柄","security":"密码与安全","general":"通用","about":"关于本机"}
+const TITLES={"":"设置","network":"网络与连接","unstuck":"脱离卡点","battery":"电池","display":"显示与亮度","sound":"声音","controls":"操作与辅助","pad":"手柄","security":"密码与安全","general":"通用","about":"关于本机"}
 const SEARCH_ITEMS=[
 	["网络与连接","network","Wi-Fi wifi House 联网 互联网"],["飞行模式","network","无线"],["蜂窝数据","network","4G 流量 网络"],
 	["Wi-Fi","network","wifi House 互联网"],["House Wi-Fi","network","wifi House 住宅 路由器"],
+	["脱离卡点","unstuck","卡住 卡死 脱困 脱卡 起身 沙发 椅子 走不动 unstuck"],
 	["电池","battery","电量 充电 充电宝"],["低电量模式","battery","省电 蜂窝"],
 	["显示与亮度","display","屏幕 画面"],["屏幕亮度","display","手机 耗电"],["游戏亮度","display","画面"],["画质","display","图像 性能"],["街区阴影","display","渲染"],["恐怖画面滤镜","display","效果"],
 	["声音","sound","音频 音量"],["字幕大小","sound","文字 字号 大字 对白"],["加深字幕底色","sound","对比度 背景"],["声音方位","sound","辅助 听障 脚步 声源 方向"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
@@ -189,8 +190,18 @@ func page():
 			link(group(),"槐荫居民",str(g.display_name),func(): phone.open("character"))
 			link(group(),"网络与连接","",navigate.bind("network"),true)
 			var hardware=group(); link(hardware,"电池","",navigate.bind("battery"),true); link(hardware,"显示与亮度","",navigate.bind("display")); link(hardware,"声音","",navigate.bind("sound"))
-			var system=group(); link(system,"密码与安全","",navigate.bind("security")); link(system,"操作与辅助","",navigate.bind("controls")); link(system,"通用","",navigate.bind("general"))
+			var assistance=group(); link(assistance,"脱离卡点","",navigate.bind("unstuck")); link(assistance,"操作与辅助","",navigate.bind("controls"))
+			var system=group(); link(system,"密码与安全","",navigate.bind("security")); link(system,"通用","",navigate.bind("general"))
 			search_home(search)
+		"unstuck":
+			var resting=c.active and not c.furniture.session(g.local_player.peer_id).is_empty()
+			text(group(),"起身后，你会站到附近的空地上。" if resting else "卡在家具或墙角时，移到附近的空地。")
+			var confirm=phone.apps.action(p,"起身并脱困" if resting else "移到附近空地",func():
+				c.request("close")
+				c.request("unstuck"))
+			confirm.name="UnstuckConfirm"; confirm.theme_type_variation=&"PhonePrimary"
+			confirm.custom_minimum_size.y=50
+			note("也可以收起手机，按 Q 或空格起身。" if resting else "成功移动后，需等 10 秒才能再次使用。")
 		"security": phone.lock.security.page()
 		"network":
 			circuit=preload("res://scripts/campaign/house_link.gd").new()
