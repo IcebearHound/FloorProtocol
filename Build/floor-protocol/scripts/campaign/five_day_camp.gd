@@ -8,6 +8,7 @@ var w:
 	get: return _world.get_ref() if _world else null
 	set(value): _world=weakref(value)
 var c
+var thrum=preload("res://scripts/campaign/gate_thrum.gd").new()
 var second_handle=preload("res://scripts/campaign/second_handle.gd").new()
 var props: Node3D
 var cart: CharacterBody3D
@@ -70,6 +71,7 @@ func setup(world):
 	c.targets.five_camp_latch.set_meta("approach",c.targets.five_camp_latch.position+Vector3(-1.12,-.97,.21))
 
 func restore():
+	thrum.clear()
 	if c and not original_gate.is_empty() and c.compound_gates.gates.has(KEY):
 		var row=c.compound_gates.gates[KEY]; row.leaves[0].anchor=original_gate.anchor; row.leaves[0].span=original_gate.span; row.last_opening=-1
 		for leaf in row.leaves:
@@ -90,7 +92,7 @@ func initialize(event: String):
 	var gate=c.compound_gates.state(KEY); gate.opening=1.0; gate.target=1.0; gate.pressure=0.0
 	w.spawn_actor("camp_survivor",1,Space.point(c,"east_gate",Vector3(43,.04,-21)),"fallen")
 	for i in 4:
-		w.spawn_actor("camp_pursuer_"+str(i),i%3,Space.point(c,"east_gate",Vector3(69+i*1.2,.04,-1.65)),"approaching")
+		w.spawn_actor("camp_pursuer_"+str(i),[0,1,2,5][i],Space.point(c,"east_gate",Vector3(69+i*1.2,.04,-1.65)),"approaching")
 	# Preserve actual pre-retreat members/cargo, not the generic home spawn.
 	c.remember_members()
 
@@ -496,7 +498,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	if s.dead: goal=Space.point(c,"east_gate",Vector3(30,.04,(index-1.5)*1.1))
 	if state.phase=="blocked":
 		if double_at_gate: body.rotation.y=-PI/2; body.avatar.locomotion="idle"; return
-		if float(c.model.data.total_time)>=float(state.until): body.play_action("attack",.8); state.until=float(c.model.data.total_time)+1.5
+		if f.event=="D3-05" and index in thrum.GROUP and c.compound_gates.gates.has(KEY): thrum.approach(self,body,index,delta)
 		return
 	body.travel_speed=3.55 if double_at_gate else 3.2 if s.locked else 1.7 if not s.started else .63+index*.049
 	body.max_step=.38
@@ -525,9 +527,11 @@ func visuals(delta: float=0.):
 			left.anchor=anchor; left.span=float(original_gate.span)-(1.2 if props.visible else 0.0); row.last_opening=-1
 		for leaf in row.leaves:
 			var leaf_rotation=leaf.node.rotation
-			leaf_rotation.y=(.018+sin(float(s.get("impact",0))*40)*float(s.get("impact",0))*.008)*float(leaf.sign) if s.get("damaged",false) else 0.0
+			leaf_rotation.y=(thrum.SETTLED+sin(float(s.get("impact",0))*40)*float(s.get("impact",0))*.008+thrum.shake(c.public.five_day,s))*float(leaf.sign) if s.get("damaged",false) else 0.0
 			if leaf.node.rotation!=leaf_rotation: leaf.node.rotation=leaf_rotation
-	if s.is_empty(): return
+	if s.is_empty():
+		if not thrum.arms.is_empty() or not thrum.players.is_empty(): thrum.clear()
+		return
 	# Route the approach onto the street side of the trolley. The navigation
 	# mesh was baked without it; a straight line to the winch cuts through it.
 	var post=c.targets.five_camp_gate
@@ -542,7 +546,7 @@ func visuals(delta: float=0.):
 			if not owns_actor(key) or not is_instance_valid(w.actors.get(key)): continue
 			var phase=str(c.public.five_day.world.actors[key].phase); var actor=w.actors[key]
 			var running=phase in ["escaping","fleeing","advancing_to_gate","safe"] or key=="camp_pursuer_1" and s.cleared
-			actor.avatar.locomotion="idle" if phase=="fallen" or (key=="camp_pursuer_1" and phase=="blocked") else "attack" if phase=="blocked" else ("run" if running else "walk") if actor.moving else "idle"
+			actor.avatar.locomotion="idle" if phase=="fallen" or (key=="camp_pursuer_1" and phase=="blocked") else ("run" if running else "walk") if actor.moving else "idle"
 			if key=="camp_survivor" and assisting(c.public.five_day) and c.public.five_day.holds.get("close",{}).get("working",false): actor.avatar.locomotion="interact"
 	var cart_position=Vector3(s.cart[0],maxf(.13,float(s.cart[1])),s.cart[2])
 	if cart.position!=cart_position: cart.position=cart_position
@@ -558,6 +562,7 @@ func visuals(delta: float=0.):
 		props.add_child(fittings); fittings.build(self)
 	fittings.sync(self,s,delta)
 	second_handle.update(c)
+	thrum.sync(self,delta)
 	sync_grips(delta)
 
 func dialogue(task: String) -> String:

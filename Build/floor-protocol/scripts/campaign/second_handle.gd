@@ -48,6 +48,8 @@ func take(w,id: int):
 	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,hook,2.4): return
 	if p.global_position.x>=hook.global_position.x+.62 or p.revive_target!=0: return
 	c.model.fact(RECEIPT,"东门绞盘 · 护腕上的纸牌",TO+"".join(FRONT))
+	var f=c.model.data.five_day
+	if f.event=="D3-05": f.world.camp["rap_at"]=maxf(float(f.event_seconds),2.87)
 	w.commit()
 
 func update(c):

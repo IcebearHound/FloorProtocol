@@ -474,6 +474,8 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 远景楼体（assets/threshold_lane/sky_006、sky_009、sky_012）由 `dev/bake_distance_blocks.gd` 从街区中的 Downtown City MegaKit 标准版原楼渲染五面外观并封装。原型作者 Quaternius，许可 CC0 1.0，见 `huaiyin_v6/assets/downtown/License_Standard.txt`。
 
+东门取下护腕后三次敲门的金属声（`assets/after_hours/post_tap.wav`、`post_knuckle.wav`、`post_shiver.wav`）由本项目使用 OpenAI Sound 原创生成，剪成三段独立音效，按手掌落点在游戏中播放。
+
 东门黄护腕的织物、纸牌的旧纸底图（`assets/after_hours/porters_weave.png`、`porters_note.png`）由本项目使用 OpenAI ImageGen 原创生成。扣眼、缝线、皮边和垂绳随游戏模型构造；纸牌两面的字由游戏排印。
 
 巨信钱包的槐荫里水塔版画（`assets/ui/registry/juxin_balcony.png`）由本项目使用 OpenAI ImageGen 原创生成。
