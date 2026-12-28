@@ -51,9 +51,9 @@ func route_readback() -> Dictionary:
 	var lower=below()
 	var status=str(live_route.get("status","empty"))
 	var title=str(live_route.get("title",""))
-	if live_route.get("mobile",false): title="手机任务"
 	var distance="%s m"%roundi(live_route.distance) if status=="ready" else ""
 	var notes: PackedStringArray=[]
+	if live_route.get("mobile",false): notes.append("在手机中操作")
 	if live_route.get("staged",false) and status=="ready":
 		# The drawn line may stop at a closed door or lift. Its length
 		# is the next leg, never the distance to the named destination.
@@ -66,7 +66,7 @@ func route_readback() -> Dictionary:
 	if goal.is_finite():
 		var target_lower=chapter.map.to_local(goal).y<-.5
 		if target_lower!=lower: notes.append("目标在地下" if target_lower else "目标在地面")
-	return {"layer":"地下通道" if lower else "地面层","title":title,"distance":distance,"note":" · ".join(notes),"symbol":"phone" if live_route.get("mobile",false) else Signs.symbol(str(live_route.get("key","")))}
+	return {"layer":"地下通道" if lower else "地面层","title":title,"shortcut":live_route.get("shortcut",""),"distance":distance,"note":" · ".join(notes),"symbol":"phone" if live_route.get("mobile",false) else Signs.symbol(str(live_route.get("key","")))}
 
 func refresh_readback():
 	if not chapter.Layout.active(chapter): return

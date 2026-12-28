@@ -533,6 +533,25 @@ func map_disclosure(sidebar: Control,title: String,button_name: String,icon: Str
 	sidebar.add_child(extra); extra.hide()
 	return extra
 
+func map_handoff(code: String) -> Dictionary:
+	if code.is_empty() or not c.five_day.enabled() or code.get_slice("/",0)!=c.public.five_day.event: return {}
+	var task=c.State.FiveDay.find_task(c.public,code.get_slice("/",1))
+	if task.is_empty() or not c.State.FiveDay.available(c.public,task): return {}
+	var link=c.five_day.phone.app_action(apps,c.public.five_day,task)
+	var key=preload("res://scripts/campaign/errand_tile.gd").destination(c.public.five_day.event,task)
+	link.icon=apps.Glass.glyph(key,true)
+	return link
+
+func follow_map_handoff():
+	# A teammate may already have answered, or the player may have
+	# dropped a pin in the same frame. Don't follow an obsolete link.
+	var target=c.panel_body.find_child("MapHandset",true,false)
+	if not is_instance_valid(target) or not target.is_visible_in_tree(): return
+	var code=c.handbook.navigation_destination().get("shortcut","")
+	if code!=target.get_meta("task_code",""): return
+	var link=map_handoff(code)
+	if not link.is_empty(): link.go.call()
+
 func neighborhood_map_tools(sidebar: Control,main: Control,map):
 	if not map.stop_points.is_empty():
 		map.errand=preload("res://scripts/campaign/survey_sheet.gd").Homeward.new()
@@ -550,6 +569,11 @@ func neighborhood_map_tools(sidebar: Control,main: Control,map):
 	var title=apps.text(target_row,"",20); title.name="MapCurrentTarget"
 	var distance=apps.text(card,"",17); distance.name="MapRouteDistance"
 	var note=apps.text(card,"",16,apps.ACCENT); note.name="MapRouteStatus"
+	var jump=apps.action(card,"",follow_map_handoff)
+	jump.name="MapHandset"; jump.hide()
+	jump.theme_type_variation="PhonePrimary"
+	jump.custom_minimum_size.y=54
+	jump.add_theme_constant_override("icon_max_width",34)
 	var primary=apps.action(sidebar,"导航当前任务",apps.navigate_current_task,"track"); primary.name="MapCurrentTask"
 	primary.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	primary.theme_type_variation="PhonePrimary"
@@ -561,7 +585,16 @@ func neighborhood_map_tools(sidebar: Control,main: Control,map):
 		Signs.decorate(primary,"phone" if mobile else "route")
 		layer_row.visible=not stamping
 		layer_label.text=row.layer
-		card.get_parent().visible=not mobile and not row.title.is_empty()
+		card.get_parent().visible=not stamping and not row.title.is_empty()
+		marker.visible=not mobile
+		primary.tooltip_text=""
+		var link=map_handoff(row.shortcut)
+		primary.theme_type_variation=&"PhonePrimary" if link.is_empty() else &""
+		jump.visible=not link.is_empty()
+		jump.set_meta("task_code",row.shortcut)
+		if jump.visible:
+			jump.icon=link.icon; jump.text=link.title
+			jump.accessibility_name=row.title+"，"+link.title
 		marker.texture=Signs.icon(row.symbol)
 		title.text=row.title
 		distance.text=row.distance; distance.visible=not row.distance.is_empty()

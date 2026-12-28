@@ -199,8 +199,16 @@ func navigation_destination() -> Dictionary:
 			if not pickup.is_empty(): return {"title":pickup}
 		if c.five_day.enabled() and c.five_day.invitation.offered(c.public.five_day):
 			return {"title":c.goal_text()}
-		var mobile=c.five_day.enabled() and not c.State.FiveDay.available_rows(c.public).is_empty()
-		return {"mobile":mobile,"title":"当前任务在手机中操作 · 请打开任务查看" if mobile else "选择任务或点击地图标点"}
+		var actions=c.State.FiveDay.available_rows(c.public) if c.five_day.enabled() else []
+		if actions.is_empty(): return {"title":"选择任务或点击地图标点"}
+		var words=c.State.FiveDay.instruction(c.public,actions,c.game.multiplayer.get_unique_id())
+		var mobile={"mobile":true,"title":words.trim_prefix("Tab 打开手机，").trim_prefix("Tab　")}
+		# Only offer an app when there is no decision to make. A district
+		# map task is already on its destination screen.
+		var task=actions[0]
+		if actions.size()==1 and not task.has("group") and task.station in c.five_day.phone.STATIONS and task.station!="phone_map":
+			mobile.shortcut=c.public.five_day.event+"/"+str(task.id)
+		return mobile
 	if not is_instance_valid(c.targets.get(key)): return {"title":"选择任务或点击地图标点"}
 	var fallen=missing_item(key)
 	if not fallen.is_empty():

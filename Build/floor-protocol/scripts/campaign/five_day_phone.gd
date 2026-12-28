@@ -223,6 +223,29 @@ func next_sheet(apps,f: Dictionary):
 	apps.action(detail,"核验记录",apps.phone.open.bind("records"),"records")
 	for task in options: task_row(apps,detail,f,task,false)
 
+# The map and errand sheet are two entrances to the same app. Only
+# the destination handles read receipts, sending and purchase decisions.
+func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
+	var intro=apps.c.five_day.phone_intro
+	if f.event=="D1-01" and task.id in intro.STEPS:
+		return {"title":{"wifi_check":"网络设置","data_pack":"选择流量包","repair_sms":"写短信"}[task.id],"go":intro.navigate.bind(apps.phone,str(task.id))}
+	if f.event=="D1-01" and task.id=="network":
+		return {"title":"查看 House Wi-Fi","go":apps.phone.settings.navigate.bind("network")}
+	if f.event=="D1-02" and task.id=="sms":
+		return {"title":"打开会话","go":func():
+			apps.contact="npc:张阿姨 · 通讯录"
+			apps.phone.open("messages")}
+	if (f.event=="D1-04" and task.id=="checkout") or (f.event=="D4-02" and task.id=="order"):
+		return {"title":"打开商店","go":func():
+			if apps.phone.online(): apps.store_section="商城"
+			apps.phone.open("shop")}
+	if task.station=="phone":
+		return {"title":"打开回拨与资料","go":func():
+			apps.records_tab="回拨与资料"
+			apps.phone.open("records")}
+	var dest={"phone_shop":"shop","phone_map":"map","bedroom_monitor":"terminal"}[task.station]
+	return {"title":"打开"+{"shop":"商店","map":"地图","terminal":"监控"}[dest],"go":apps.phone.open.bind(dest)}
+
 func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
 	if (f.event=="D3-05" and task.id=="rest") or (f.event=="D3-06" and task.id=="dispose"):
 		task=task.duplicate()
@@ -259,16 +282,8 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 			if yard: c.channel="yard"
 			apps.phone.open("monitor" if monitor else "spiderbot"))
 	elif task.station in STATIONS:
-		if f.event=="D1-01" and task.id in c.five_day.phone_intro.STEPS: button.call({"wifi_check":"网络设置","data_pack":"选择流量包","repair_sms":"写短信"}[task.id],c.five_day.phone_intro.navigate.bind(apps.phone,str(task.id)))
-		elif f.event=="D1-01" and task.id=="network": button.call("查看 House Wi-Fi",apps.phone.settings.navigate.bind("network"))
-		elif f.event=="D1-02" and task.id=="sms": button.call("打开会话",func(): apps.contact="npc:张阿姨 · 通讯录"; apps.phone.open("messages"))
-		elif (f.event=="D1-04" and task.id=="checkout") or (f.event=="D4-02" and task.id=="order"): button.call("打开商店",func():
-			if apps.phone.online(): apps.store_section="商城"
-			apps.phone.open("shop"))
-		elif task.station=="phone": button.call("打开回拨与资料",func():
-			apps.records_tab="回拨与资料"
-			apps.phone.open("records"))
-		else: button.call("打开"+{"phone_shop":"商店","phone_map":"地图","bedroom_monitor":"监控"}[task.station],apps.phone.open.bind({"phone_shop":"shop","phone_map":"map","bedroom_monitor":"terminal"}[task.station]))
+		var link=app_action(apps,f,task)
+		button.call(link.title,link.go)
 	else:
 		var target=c.five_day.physical_key(task.station)
 		button.call("在地图中追踪",track.bind(apps,target,str(f.event)))

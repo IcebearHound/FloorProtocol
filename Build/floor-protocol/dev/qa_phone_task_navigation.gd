@@ -21,14 +21,10 @@ func stage(event: String,done: Dictionary={}):
 	c.public.five_day.event=event; c.public.five_day.done=done.duplicate()
 	c.public.five_day.branches={}; c.public.five_day.failed=false
 	c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
-func click_named(parent: Node,title: String):
-	for button in parent.find_children("*","Button",true,false):
-		if button.text==title and button.is_visible_in_tree() and not button.disabled:
-			button.pressed.emit()
-			return true
-	return false
-func capture(tag: String):
+func frames_for_layout():
 	for frame in 6: await process_frame
+func capture(tag: String):
+	await frames_for_layout()
 	if DisplayServer.get_name()=="headless": return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(output.path_join(tag+".png"))
@@ -119,7 +115,12 @@ func run():
 		map.route_points.append(Vector3.ONE); map.route_text="社区值守电话"
 		map.update_route()
 		check(map.route_points.is_empty() and map.route_text.contains("手机中操作"),"map clears stale landline route and explains phone action")
-	check(click_named(c.panel,"导航当前任务"),"map current-task action exists")
+	await capture("aunt-map")
+	var current=c.panel_body.find_child("MapCurrentTask",true,false)
+	var note=c.panel_body.find_child("MapRouteStatus",true,false)
+	check(note and note.is_visible_in_tree() and "手机中操作" in note.text,"phone action is also explained on the visible route card")
+	check(is_instance_valid(current) and current.text=="打开任务","live mobile action, not a misleading walking route")
+	if is_instance_valid(current): await tap_face(current)
 	check(c.handbook.page=="tasks","current-task navigation opens phone tasks for aunt SMS")
 	check(c.public.five_day.event=="D1-02","map to task navigation keeps the current SMS step")
 	await create_timer(.72).timeout
@@ -132,6 +133,20 @@ func run():
 	if is_instance_valid(contact):
 		await tap_face(contact)
 	check(c.handbook.page=="juxin" and phone.apps.contact=="npc:张阿姨 · 通讯录","aunt task opens the saved SMS conversation")
+	# The chat's normal deferred five_sms_read republishes host truth.
+	# This second entrance uses the actual D1-02 host, not a projection.
+	var initial=c.model.data
+	c.model.data=source.data.duplicate(true)
+	c.public=c.model.public_view()
+	phone.open("map",false)
+	await frames_for_layout()
+	check(not c.model.data.five_day.done.has("sms"),"a visible shortcut alone never reads the SMS")
+	var link=c.panel_body.find_child("MapHandset",true,false)
+	check(link and link.text=="打开会话" and "张阿姨" in link.accessibility_name,"map offers the same conversation directly")
+	if is_instance_valid(link): await tap_face(link)
+	check(c.handbook.page=="juxin" and phone.apps.contact=="npc:张阿姨 · 通讯录","map shortcut reaches the saved thread")
+	check(c.model.data.five_day.done.has("sms") and c.handbook.destination()=="parcel_desk","the real read advances to the physical parcel stop")
+	c.model.data=initial
 	c.close_panel()
 	var mobile_count=0
 	for event in c.State.FiveDay.catalog().values():
@@ -140,8 +155,13 @@ func run():
 			var done={}
 			for other in event.tasks:
 				if other.id!=task.id: done[other.id]=true
+			# A done question with no invitation branch is an active
+			# threshold visit, not an isolated phone action.
+			if event.id=="D1-02":
+				done={} if task.id=="sms" else {"sms":true,"parcel":true,"excuse":true,"escape":true,"store":true}
 			stage(event.id,done)
 			c.public.five_day.branches=task.get("when",{}).duplicate()
+			if event.id=="D1-02" and task.id=="private_call": c.public.five_day.branches.invitation="excuse"
 			for need in task.needs:
 				if str(need).begins_with("@"): c.public.five_day.branches[str(need).trim_prefix("@")]=true
 			if task.has("group"): c.public.five_day.branches.erase(task.group)
@@ -158,6 +178,7 @@ func run():
 	check(is_instance_valid(parcel) and parcel.get_meta("task_id","")=="parcel","stable map action id independent of wrapping")
 	if is_instance_valid(parcel): await tap_face(parcel)
 	check(c.handbook.page=="map" and c.handbook.tracked_place=="parcel_desk" and c.handbook.tracked_event=="D1-02","whole physical tile navigates to the actual station")
+	check(not c.panel_body.find_child("MapHandset",true,false).is_visible_in_tree(),"the parcel route has no stale conversation shortcut")
 	stage("D1-01")
 	phone.open("tasks",false)
 	await create_timer(.65).timeout
@@ -208,10 +229,9 @@ func run():
 	check(c.handbook.destination().is_empty() and c.handbook.tracked_place.is_empty(),"old event tracking clears without falling back to landline")
 	c.handbook.tracked_place="phone"; c.handbook.tracked_event=""
 	check(c.handbook.destination()=="phone","explicit landline tracking remains available")
-	stage("D1-02")
-	var all_done={}
-	for task in c.State.FiveDay.catalog()["D1-02"].tasks: all_done[task.id]=true
-	c.public.five_day.done=all_done
+	stage("D1-02",{"sms":true,"parcel":true,"private_call":true,"excuse":true,"escape":true,"store":true})
+	c.public.five_day.branches.invitation="excuse"
+	check(c.State.FiveDay.tasks(c.public).is_empty(),"all applicable actions finished after politely declining")
 	check(c.handbook.destination().is_empty(),"event with no pending tasks creates no landline marker")
 	check(mobile_count>10,"catalogue covers mobile actions across all five days")
 	finish(menu,started)
