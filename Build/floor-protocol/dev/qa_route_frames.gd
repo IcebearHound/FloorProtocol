@@ -25,6 +25,9 @@ func run():
 		timing=FileAccess.open(folder.path_join("viewport.tsv"),FileAccess.WRITE)
 		if not timing: sink.close(); quit(2); return
 		timing.store_line("us\tcpu_ms\tgpu_ms\tphysics_ms\tprocess_ms\tsetup_ms\tprimitives\tframe\tphysics_frame\tvisible_draws\tshadow_draws\tvisible_primitives\tshadow_primitives")
+		path_log=FileAccess.open(folder.path_join("motion.tsv"),FileAccess.WRITE)
+		if not path_log: sink.close(); timing.close(); quit(2); return
+		path_log.store_line("us\taction\tpanel\ttravel_m\tpan_deg")
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 	scoped=OS.get_environment("FLOOR_PROTOCOL_ROUTE_SCOPES")=="1" and "--profile-loading" in OS.get_cmdline_user_args()
 	if scoped: physics_frame.connect(fixed_start)
@@ -39,6 +42,42 @@ func run():
 	if timing:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),false)
 		timing.close()
+		path_log.close()
+
+# Disambiguate a stationary scene from an actual pan. Keep the established
+# frames.tsv schema: readback and menu frames must never count as walking.
+var path_log:FileAccess
+var eye_at=Vector3.ZERO
+var eyes=Vector3.ZERO
+var tracked_body=0
+var last_input=""
+var last_mode=""
+
+func record_motion(now:int,mode:String):
+	var step=0.
+	var turn=0.
+	var action=mode
+	var opened=""
+	if mode in ["field","pause","panel","speech"] and is_instance_valid(p.camera):
+		var body=p.get_instance_id()
+		var point=p.global_position
+		var forward=-p.camera.global_basis.z.normalized()
+		if tracked_body==body and last_mode=="field" and mode=="field":
+			step=Vector2(point.x-eye_at.x,point.z-eye_at.z).length()
+			turn=rad_to_deg(forward.angle_to(eyes))
+			action="jump" if step>1. or turn>38. else "pan" if turn>.55 else "walk" if step>.005 else "still"
+		elif mode=="field": action="return"
+		eye_at=point
+		eyes=forward
+		tracked_body=body
+		if mode=="panel":
+			opened=c.handbook.page if c.modal_key=="handbook" else c.modal_key
+			if last_mode!=mode or last_input!=opened: action="open"
+	else:
+		tracked_body=0
+	path_log.store_line("%d\t%s\t%s\t%.5f\t%.3f"%[now,action,opened,step,turn])
+	last_input=opened
+	last_mode=mode
 
 func sample_frame():
 	var now=Time.get_ticks_usec()
@@ -71,6 +110,7 @@ func sample_frame():
 		quality,root.msaa_3d,mesh,surface,draw,canvas,special])
 	earlier=now
 	if not timing: return
+	record_motion(now,mode)
 	var rid=root.get_viewport_rid()
 	timing.store_line("%d\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%d\t%d\t%d\t%d\t%d\t%d\t%d"%[
 		earlier,RenderingServer.viewport_get_measured_render_time_cpu(rid),

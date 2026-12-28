@@ -2624,6 +2624,7 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_presentation",false) else null
 	icon_hints.leaf=null
 	icon_hints.interlock={}
 	icon_hints.drive_axis=null
@@ -2680,6 +2681,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				if climbing: crosshair.hide()
 				prompt.text=rail_hint
 				return
+			if trace: trace.mark("prompt/motion")
 			if not furniture.session(player.peer_id).is_empty():
 				five_day.refresh_hold_attempt("")
 				interaction_indicator.reset()
@@ -2712,7 +2714,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				interaction_indicator.reset()
 				prompt.text=pickup
 				return
+	if trace: trace.mark("prompt/grip_pickup")
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
+	if trace: trace.mark("prompt/aim")
 	if key==five_day.underground.lift.CONTROL and public.get("five_day",{}).get("event","")=="D5-03": icon_hints.drive_axis=0
 	if key=="five_patient" and public.get("five_day",{}).get("event","")=="D5-07":
 		icon_hints.above_hands=five_day.medical_care.bottle_in_hand()
@@ -2724,21 +2728,27 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if icon_hints.leaf:
 		icon_hints.requested_open=public.flags.get(key+"_open",false)
 		if ExitGate.locked(public,key): icon_hints.interlock=ExitGate.seal(public,key)
+	if trace: trace.mark("prompt/door")
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
+	if trace: trace.mark("prompt/context")
 	if not panel.visible and actions.talking.is_empty():
 		if key=="diner_service" and is_instance_valid(five_day.preparation.sack) and five_day.preparation.sack.handoff>=0.:
 			prompt.text=""
 		elif Till.branch(self,key):prompt.text=Till.hint(self,key)
 		elif five_day.owns(key):prompt.text=five_day.hint(key)
+	if trace: trace.mark("prompt/story")
 	if not panel.visible and actions.talking.is_empty():
 		var door_hint=clinic_door_hint(key)
 		if not door_hint.is_empty():
 			prompt.text="" if dialogue_audio.current.get("source_key","") in ["clinic_patient","clinic_echo"] else door_hint
+	if trace: trace.mark("prompt/clinic")
 	var physical_hint=load("res://scripts/campaign/physical_items.gd").hint(self)
 	if not physical_hint.is_empty() and not panel.visible and actions.talking.is_empty(): prompt.text=physical_hint
+	if trace: trace.mark("prompt/physical")
 	var furniture_hint=furniture.hint(key)
 	if not furniture_hint.is_empty() and not panel.visible and not prompt.text.split("\n").has(furniture_hint): prompt.text+=("\n" if not prompt.text.is_empty() else "")+furniture_hint
 	if not panel.visible and five_day.enabled() and game.local_player.peer_id==int(public.five_day.injury.get("actor",0)) and not five_day.hatch_struggle.escape.hint().is_empty(): prompt.text=five_day.hatch_struggle.escape.hint()
+	if trace: trace.mark("prompt/furniture")
 	if not panel.visible and actions.talking.is_empty() and not State.FiveDay.active(public) and Household.carrying(public,game.multiplayer.get_unique_id()):
 		prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · G 放下 / 到 101 门前直接签收"
 	if not panel.visible and actions.talking.is_empty() and State.FiveDay.active(public) and key=="five_cargo": prompt.text="[ E ] 接手包裹"
@@ -2765,7 +2775,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 			prompt.text=five_day.underground.lift.hint()
 			return
 		else: prompt.text="梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
+	if trace: trace.mark("prompt/rest")
 	update_interaction_indicator(key,receipt)
+	if trace: trace.mark("prompt/indicator")
 	if not physical_hint.is_empty() and not panel.visible and actions.talking.is_empty(): prompt.text=physical_hint
 	# A connected charger leaves E free for the world. A new connection
 	# takes priority only while the player actually holds a usable cell.
@@ -2782,6 +2794,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		icon_hints.cell=five_day.preparation.offer(key)
 	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):
 		icon_hints.sites=five_day.preparation.surveillance.coverage()
+	if trace: trace.mark("prompt/power")
 	# Keep the furniture key and the social action visible together.
 	if interaction_indicator.current.is_empty() and not prompt.text.contains("[ X ]") and not prompt.text.contains("[ Z ]") and not prompt.text.contains("\n"):
 		var prank=paper_ghost.hint(self)
