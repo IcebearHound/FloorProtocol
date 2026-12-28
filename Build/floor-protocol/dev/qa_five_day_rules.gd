@@ -1,6 +1,7 @@
 extends SceneTree
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Rite=preload("res://scripts/campaign/seventh_rite.gd")
 var failures: Array=[]
 var checks=0
 
@@ -51,6 +52,7 @@ func task_receipts():
 func run():
 	task_receipts()
 	var m=fresh()
+	seventh_roll()
 	for path in Rules.ACTION_WORDS:
 		var scene=path.get_slice("/",0); var action=path.get_slice("/",1)
 		var matches=Rules.catalog().get(scene,{}).get("tasks",[]).filter(func(t): return t.id==action)
@@ -118,6 +120,48 @@ func run():
 	print("FIVE_DAY_RULES ",JSON.stringify(report))
 	quit(0 if failures.is_empty() else 1)
 
+func roll(m,online: Array):
+	var physical=preload("res://scripts/campaign/physical_items.gd")
+	var f=m.data.five_day
+	f.world.seventh={}
+	for id in online:
+		var member=str(id).lpad(64,"0")
+		physical.bag(m.data,member)
+		m.data.physical_items.members[str(id)]=member
+		f.world.seventh[member]={"beat":Rite.HOME,"at":f.elapsed}
+
+func seventh_roll():
+	var m=fresh()
+	for event in Rite.NIGHTS:
+		Rules.enter(m,event)
+		var f=m.data.five_day
+		var task=Rules.find_task(m.data,"seventh")
+		var who=context(task); who.online=[1,2]
+		check(not f.world.has("seventh") and not Rules.hall_night(f),"no reply carried into "+event)
+		for need in task.needs: f.done[need]=true
+		check(Rules.hall_night(f)==Rite.NIGHTS[event] and not execute(m,"rest").ok,"bed waits for the landing: "+event)
+		check(not Rules.act(m,event,"seventh",who).ok,"no one has entered: "+event)
+		roll(m,who.online)
+		var last=Rite.visitor(m.data,2)
+		last.beat=Rite.RELEASED
+		check(not Rules.act(m,event,"seventh",who).ok,"each resident must physically come back: "+event)
+		check(Rite.all_home(m.data,[1]) and not Rite.all_home(m.data,[]),"offline resident does not block the house: "+event)
+		check(m.valid(m.normalize_json(JSON.parse_string(JSON.stringify(m.data)))),"partial visit survives JSON: "+event)
+		last.at=f.elapsed+2.
+		check(not Rules.valid(f),"reject future replies: "+event)
+		last.at=f.elapsed; last.beat=Rite.HOME
+		if event=="D4-04":
+			f.done.erase("cache")
+			check(Rules.hall_night(f)==4 and Rules.available(m.data,task),"moving reserve supplies cannot remove an occupied stage")
+		check(Rules.act(m,event,"seventh",who).ok,"return credited: "+event)
+		if event=="D4-04":
+			check(not Rules.available(m.data,Rules.find_task(m.data,"rest")),"return does not waive reserve inspection")
+			f.done.cache=true
+		check(Rules.available(m.data,Rules.find_task(m.data,"rest")),"return unlocks rest: "+event)
+	Rules.enter(m,"D3-06")
+	m.data.five_day.done={"shutter":true,"glass":true,"bolt":true,"rest":true}
+	check(not Rules.hall_night(m.data.five_day) and Rules.available(m.data,Rules.find_task(m.data,"face")),"older post-sleep save retains its window visit")
+
 func golden_path(branch: String,count: int):
 	var m=fresh(); var actions=0
 	var receipts=[]
@@ -139,6 +183,7 @@ func golden_path(branch: String,count: int):
 				continue
 		if chosen.is_empty(): check(false,"unreachable progression "+event+" "+branch); break
 		var who=context(chosen); who.online=range(1,count+1)
+		if chosen.id=="seventh": roll(m,who.online)
 		if chosen.mode!="interact":
 			Rules.start_hold(m,event,chosen.id,who)
 			var inputs={1:who.duplicate(true)}; inputs[1].held=true; inputs[1].task=chosen.id

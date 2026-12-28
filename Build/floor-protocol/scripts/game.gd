@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.17.1-dev.20261228"
-# Reliable per-victim attack cues require matching peers.
-const NETWORK_PROTOCOL = 107
+const VERSION = "0.18.0-dev.20261229"
+# Per-victim attack cues and reliable stair crossings require matching peers.
+const NETWORK_PROTOCOL = 108
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")

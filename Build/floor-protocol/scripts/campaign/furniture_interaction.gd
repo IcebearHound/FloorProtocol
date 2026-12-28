@@ -242,6 +242,7 @@ func available(key: String,data: Dictionary) -> bool:
 	# Waking to a sound and group sleep own the mattress. Q is a
 	# reversible nap, never an alternative way of passing the night.
 	var event=data.get("five_day",{}).get("event","")
+	if c.State.FiveDay.hall_night(data.get("five_day",{})): return false
 	if event in ["D3-06","D4-03","D4-04"]: return false
 	if event in ["D1-05","D2-04","D3-05","D4-02"] and c.State.FiveDay.active(data):
 		return not c.State.FiveDay.available(data,c.State.FiveDay.find_task(data,"rest"))

@@ -17,6 +17,7 @@ func available() -> bool:
 	if is_instance_valid(chapter) and is_instance_valid(chapter.actions.textbox) and chapter.actions.textbox.is_visible_in_tree(): return false
 	if is_instance_valid(chapter):
 		if is_instance_valid(chapter.game.local_player) and chapter.game.local_player.hidden: return false
+		if chapter.five_day.enabled() and chapter.five_day.seventh.in_scene(): return false
 		var f=chapter.public.get("five_day",{})
 		if f.get("event","")=="D5-03" and is_instance_valid(chapter.game.local_player) and chapter.game.local_player.traversing: return false
 		if f.get("event","")=="D3-03" and f.get("world",{}).get("pizza",{}).get("active",false): return false

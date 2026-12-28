@@ -37,6 +37,7 @@ func open(selected: String="home",sound: bool=true):
 	phone.open(selected,sound)
 
 func destination() -> String:
+	if c.five_day.enabled() and c.five_day.seventh.in_scene(): return ""
 	var key=unscoped_destination()
 	if key=="five_side_window" and c.public.get("five_day",{}).get("event","")=="D1-03":
 		var boards=c.five_day.window.emergency

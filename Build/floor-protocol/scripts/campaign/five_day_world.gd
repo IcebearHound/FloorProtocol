@@ -126,6 +126,7 @@ var carbon=preload("res://scripts/campaign/carbon_story.gd").new()
 var laundry=preload("res://scripts/campaign/five_day_laundry.gd").new()
 var fuel=preload("res://scripts/campaign/five_day_fuel.gd").new()
 var alley=preload("res://scripts/campaign/five_day_alley.gd").new()
+var seventh=preload("res://scripts/campaign/seventh_hall.gd").new()
 var hospital=preload("res://scripts/campaign/five_day_hospital.gd").new()
 var clinic=preload("res://scripts/campaign/five_day_clinic.gd").new()
 var pizza=preload("res://scripts/campaign/five_day_pizza.gd").new()
@@ -189,7 +190,7 @@ func structure_steps() -> Array:
 		lure.setup.bind(self),tv.setup.bind(self),siege.setup.bind(self),underground.setup.bind(self),
 		refuge.setup.bind(self),refuge_radio.setup.bind(self),false_platform.setup.bind(self),
 		hatch_struggle.setup.bind(self),medical_care.setup.bind(self),evacuation.setup.bind(self),
-		media.setup.bind(self),wound_visuals.setup.bind(self),prepare_resident_policy]
+		media.setup.bind(self),wound_visuals.setup.bind(self),seventh.setup.bind(self),prepare_resident_policy]
 func finishing_steps() -> Array:
 	return [invitation.setup.bind(self),exchange.setup.bind(self),community_call.setup.bind(self),prepare_window,visitors.setup.bind(self),delivery.setup.bind(self),carbon.setup.bind(self)]
 
@@ -299,6 +300,7 @@ func reset():
 	laundry.restore()
 	fuel.restore()
 	alley.restore()
+	seventh.restore()
 	hospital.restore()
 	clinic.restore()
 	pizza.restore()
@@ -455,7 +457,9 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
+	if key.begins_with("five_seventh_"): return seventh.hint(key)
 	if key in preparation.sleep.BEDS:
+		if Rules.hall_night(c.public.five_day): return seventh.bed_hint()
 		var bedtime=c.furniture.bed_hint(key)
 		if not bedtime.is_empty(): return bedtime
 	if key==camp.second_handle.KEY: return "[ E ] 取下护腕和纸牌" if camp.second_handle.available(c.public) else ""
@@ -715,6 +719,8 @@ func input(event: InputEvent) -> bool:
 		if code in [KEY_W,KEY_S] and underground.lift.riders.has(c.game.local_player.peer_id): return true
 		if code==KEY_J and not event.alt_pressed and not event.is_command_or_control_pressed(): return carbon.open()
 		if code not in [KEY_E,KEY_Q,KEY_C,KEY_R,KEY_SPACE]: return false
+		if code==KEY_E and c.aim().begins_with("five_seventh_"):
+			seventh.press(c.aim()); return true
 		if code==KEY_E and c.aim()=="five_medical_phone" and clinic.line_live():
 			clinic.open_extension(); return true
 		if code==KEY_E and c.aim() in exchange.Desk.SETS:
@@ -896,6 +902,9 @@ func task_refusal(id: int,action: String,event: String,task: String,attempt: Str
 
 func transact(id: int,action: String,value: String,station: String):
 	if not enabled() or not c.game.authority or c.failure or c.paused: return
+	if action==Rules.Rite.ACTION:
+		seventh.request(id,value,station)
+		return
 	if action=="five_cast":
 		if value.is_empty() and station.is_empty(): clinks.request(self,id)
 		return
@@ -1131,7 +1140,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-01","D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
+	if task=="seventh" or event in ["D5-01","D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"
@@ -1166,6 +1175,8 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 
 func world_guard(event: String,task: String,who: Dictionary) -> String:
 	var f=c.model.data.five_day; var world=f.world
+	if task=="seventh": return "" if seventh.returned() else "还有人没从门里回来。"
+	if task=="rest" and Rules.hall_night(f): return "楼梯转角还有一扇门。"
 	if event=="D1-04" and task in ["incoming","callback"]: return community_call.guard(task)
 	if event=="D1-05" and task=="map" and not ["home","shop"].all(func(key): return key in world.get("map_places",[])): return "在手机地图上分别标记便利店和住所。"
 	if event=="D1-05" and task=="store":
@@ -1298,6 +1309,8 @@ func commit():
 func initialize_event():
 	phone_intro.w=self; phone_intro.migrate()
 	var f=c.model.data.five_day; var event=str(f.event)
+	# Preserve an already accepted sleep in an older fourth-night save.
+	if event=="D4-04" and f.world.get("preparation",{}).get("sleep",{}).get("event","")=="D4-04": f.done.seventh=true
 	fuel.charge_panel.migrate_hold(c.model.data)
 	refuge.c=c; refuge._world=weakref(self); refuge.initialize()
 	refuge_radio.c=c; refuge_radio._world=weakref(self); refuge_radio.initialize()
@@ -1405,6 +1418,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if not c.game.players.has(id): hold_feedback_sent.erase(id)
 		window.emergency.tick()
 		if not carbon.watch.is_empty(): carbon.tick()
+		seventh.tick(delta)
 		hatch_struggle.tick(delta)
 		medical_care.tick(delta)
 		evacuation.tick(delta)
@@ -1914,6 +1928,7 @@ func isolated() -> bool:
 	return true
 
 func apply_world_effect(event: String,task: String,who: Dictionary):
+	if task=="seventh": return
 	if event in ["E-01","E-02"]: evacuation.effect(event,task,int(who.id))
 	var f=c.model.data.five_day; var world=f.world; var id=int(who.id)
 	if event+"/"+task in ["D1-05/paper_map","D2-03/power"]: rain.collect(event,id)
@@ -2034,6 +2049,7 @@ func update_cargo(_delta: float):
 
 func update_visuals(delta: float):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if c.get_meta("profile_presentation",false) else null
+	seventh.present(delta)
 	preload("res://scripts/campaign/physical_items.gd").sources(self)
 	invitation.visuals()
 	repair_tool.visuals()

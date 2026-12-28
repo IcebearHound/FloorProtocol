@@ -624,6 +624,14 @@ func rehouse_player(id: int,pos: Vector3):
 	if id!=1 and not game.practice: _housing_pose.rpc_id(id,pos)
 
 @rpc("authority","call_remote","reliable")
+func _seventh_step(epoch: int,revision: int,entering: bool):
+	if not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
+	var p=game.local_player
+	if revision<=p.trail_revision: return
+	five_day.seventh.cross(p,revision,entering)
+	send_pose(p)
+
+@rpc("authority","call_remote","reliable")
 func _housing_pose(pos: Vector3):
 	if not active or not is_instance_valid(game.local_player): return
 	var p=game.local_player; p.hidden=false; p.hide_key=""; p.collision_mask=9; p.lift_riding=false; p.velocity=Vector3.ZERO
@@ -653,6 +661,9 @@ func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
 	if rides.riders.has(id): saved_position=rides.saved_position(id)
 	if five_day.enabled(): saved_position=five_day.underground.lift.saved_position(id,saved_position)
+	# The room can vanish while someone is offline. Resume at its threshold
+	# with their last reply intact, even if the household has moved on.
+	if five_day.enabled() and five_day.seventh.inside(saved_position): saved_position=five_day.seventh.landing()
 	model.data.members[member_tokens[id]]={"identity":game.roster[id].duplicate(true),"stage":public.stage,"position":[saved_position.x,saved_position.y,saved_position.z],"outfit":p.home_outfit,"layout_revision":Layout.REVISION if Layout.active(self) else ""}
 	if access.riders.has(id): model.data.members[member_tokens[id]]["access_landing"]=true
 	model.data.members[member_tokens[id]]["personal_inventory"]=p.inventory.snapshot()
@@ -841,6 +852,11 @@ func refresh_objective_hud(delta: float=0.0):
 		work={}
 		side_goal=""
 	elif home_story:
+		var reply=five_day.seventh.guide()
+		if not reply.is_empty():
+			brief=[reply[0],reply[1]]
+			action=reply[2]
+			side_goal=""; work={}
 		if brief.is_empty():
 			var focus=task_focus.current(self).get("id","") if public.five_day.event in Workflow.WORK_EVENTS else ""
 			brief=FieldBrief.story(public.five_day,focus)
@@ -1297,7 +1313,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
-	if action in ["five_letter","five_cast"] and epoch<0: return
+	if action in ["five_letter","five_cast","five_seventh"] and epoch<0: return
 	if epoch>=0:
 		var p=game.players[id]
 		if epoch!=session_clock_epoch or not ready_peers.has(id) or not look.is_finite(): return
@@ -3209,6 +3225,8 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if pose.size()>23 and (not p.local or rides.riders.has(id)) and p.trail_revision<pose[23]:
 			p.trail_revision=pose[23]
 			p.remote_walk.reset()
+			if not p.local and five_day.enabled() and five_day.seventh.inside(p.position)!=five_day.seventh.inside(pose[0]):
+				p.position=pose[0]; p.reset_physics_interpolation()
 		# The independent walk channel may already be ahead of this reliable
 		# baseline. Keep the inventory and interactions, not its older stride.
 		if not p.local and p.remote_walk.through>=0 and p.remote_walk.through>=received_clock_sequence and p.free_remote_walk(): continue

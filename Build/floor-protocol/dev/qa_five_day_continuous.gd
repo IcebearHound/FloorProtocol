@@ -716,8 +716,61 @@ func ward_select() -> bool:
 		await step()
 	return check(not is_instance_valid(c.five_day.clinic.extension_view) and not game.ui_block and root.get_camera_3d()==p.camera,"06 releases the desk before the nurse answers")
 
+func rite_press(key_name: String) -> bool:
+	await aim(c.targets[key_name])
+	if not check(c.aim()==key_name and c.five_day.hint(key_name).begins_with("[ E ]"),"real sight line to "+key_name): return false
+	key(KEY_E); key(KEY_E,false); await step(5)
+	return true
+
+func seventh_door() -> bool:
+	var hall=c.five_day.seventh; var rite=hall.Rite
+	var f=c.public.five_day
+	if f.done.has("seventh") or f.done.has("rest"): return true
+	var night=rite.NIGHTS[f.event]
+	if not check(hall.night==night,"landing waits for the preceding work"): return false
+	if not hall.inside(p.position):
+		if not await walk_target("half-landing",rite.DOOR,point(rite.DOOR)): return false
+		await aim(c.targets[rite.DOOR])
+		for frame in 330:
+			if hall.closed(): break
+			await step()
+		if not await rite_press(rite.DOOR): return false
+	if not check(hall.inside(p.position),"through the original west wall"): return false
+	await step(26); await capture_endpoint("seventh-"+str(night)+"-threshold")
+	var base=c.ORIGIN+rite.ORIGIN
+	if hall.local_beat()<rite.RELEASED:
+		match night:
+			2:
+				if not await walk_line("embroidered cushion",base+rite.CUSHION): return false
+				p.yaw=0.; p.pitch=-.1; await step(71)
+				if not check(hall.local_beat()>=rite.ANSWER,"watch the first bow"): return false
+				p.pitch=-.94; await step(38)
+				if not check(hall.local_beat()==rite.CLAIM,"return the bow"): return false
+				if not await rite_press(rite.KNOT): return false
+			3:
+				if hall.local_beat()==rite.ARRIVED:
+					if not await walk_line("two rice bowls",base+Vector3(0,0,-7.853)): return false
+					if not await rite_press(rite.BOWLS[rite.hot_side(f)]): return false
+				if not await walk_line("empty seat",base+Vector3(.095,0,-3.106)): return false
+				if not await rite_press(rite.REST): return false
+			4:
+				if hall.local_beat()!=rite.CLAIM:
+					if not await walk_line("stage centre",base+rite.LIGHT): return false
+					p.yaw=0.; p.pitch=0.; await step(23)
+					if not await walk_line("match the stencil",base+rite.LIGHT+Vector3.RIGHT*rite.mark(f),false,.1): return false
+					p.yaw=0.; p.pitch=0.; await step(55)
+				if not check(hall.local_beat()==rite.CLAIM,"the shadow stayed on the silk"): return false
+				if not await walk_line("stage cord",base+Vector3(0,0,-8.58)): return false
+				if not await rite_press(rite.STRING): return false
+	if not check(hall.local_beat()==rite.RELEASED,"the resident personally replied"): return false
+	if not await walk_line("walk back to the leaves",base+Vector3(0,0,-1.13)): return false
+	if not await rite_press(rite.EXIT): return false
+	await step(25)
+	return check(c.public.five_day.done.has("seventh") and not hall.inside(p.position),"back on the stair before sleep")
+
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.done.has(task_id): return true
+	if task_id=="seventh": return await seventh_door()
 	if c.public.five_day.event=="D3-03" and task_id=="share" and c.five_day.pizza.seated(p.peer_id):
 		# The authority starts the meal when everyone sits. Do not interact
 		# with the booth a second time or walk while the camera is seated.
@@ -2049,6 +2102,7 @@ func alley_route():
 		if float(c.public.five_day.world.alley.clear_seconds)>=1.5: break
 		await step()
 	if not await physical("escape",false): return
+	if not await seventh_door(): return
 	if not await physical("rest"): return
 	if not check(c.public.five_day.event=="D3-01","actual repair, reveal, sprint and safe road lead into third day"): return
 	if not await boundary_checkpoint("D3-01"): return
@@ -2184,7 +2238,7 @@ func third_day_route():
 		c.request("furniture","rest",mattress); await step(4)
 		if not check(c.furniture.session(p.peer_id).is_empty() and p.camera.current,"Q and a delayed nap request leave the player upright"): return
 		await step(10*60)
-		for task in ["breach","chicken","wrap","dispose","shutter","glass","bolt","rest","face"]:
+		for task in ["breach","chicken","wrap","dispose","shutter","glass","bolt","seventh","rest","face"]:
 			if c.public.five_day.done.has(task): continue
 			if task=="wrap":
 				for i in 900:
@@ -2795,6 +2849,7 @@ func fourth_day_lure_route():
 	if not await walk_target("house side before recovery storage review","five_lower_stock",point("garage_inner")): return
 	if not await close_door("hall_door"): return
 	if not c.public.five_day.done.has("cache") and not await physical("cache"): return
+	if not await seventh_door(): return
 	if not await walk("assigned bed after real night recovery",point("bed")): return
 	for door in ["bedroom_door",c.five_day.intrusion.DOORS[0]]:
 		if not c.model.flag(door+"_open"): continue

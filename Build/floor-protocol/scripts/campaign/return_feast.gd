@@ -1,15 +1,12 @@
-extends Node3D
-## Private sights in the two already-playable walks home. No new checkpoint,
-## collision, interaction area or network actor. All distances are HouseA's.
-const Craft=preload("res://scripts/campaign/feast_fittings.gd")
-const Pottery=preload("res://scripts/campaign/opposite_setting.gd")
-const PRINT=preload("res://assets/fonts/汇文明朝体.otf")
+extends "res://scripts/campaign/feast_space.gd"
+## The first supper and the threshold are seen separately by each resident.
+## The physical room and its interactions belong to seventh_hall.
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const DINNER=Vector3(4.07,2.01,.04)
 const SET=AABB(Vector3(3.39,.52,-2.22),Vector3(2.18,3.24,4.47))
 enum { ORDINARY, BANQUET, PASSAGE }
 var night=ORDINARY
 var dishes: Node3D
-var layer=1
 var wedding: Node3D
 var funeral: Node3D
 var lamps=[]
@@ -20,7 +17,6 @@ var called=false
 var changed=false
 var answer=0.
 var passage
-var pending: Array[Callable]=[]
 
 static func occasion(view: Dictionary) -> int:
 	if view.get("stage")!="home": return ORDINARY
@@ -30,9 +26,7 @@ static func occasion(view: Dictionary) -> int:
 	match f.get("event",""):
 		"D1-05":
 			if done.has("paper_map") or done.has("store"): return BANQUET
-		"D2-04":
-			if done.has("escape"): return PASSAGE
-	return ORDINARY
+	return Rules.hall_night(f)
 
 static func sync(c,dt: float):
 	var room=c.home_lighting.memory
@@ -88,45 +82,6 @@ func reveal(c):
 			dishes.hide()
 	show()
 
-func pivot(label: String,parent: Node3D) -> Node3D:
-	var n=Node3D.new()
-	n.name=label
-	parent.add_child(n)
-	return n
-
-func inscription(parent: Node3D,at: Vector3,words: String,height: float,tint: Color) -> Label3D:
-	var n=Label3D.new()
-	n.text="\n".join(words.split(""))
-	n.font=PRINT
-	n.font_size=128
-	n.line_spacing=0
-	n.pixel_size=height/128.
-	n.modulate=tint
-	n.outline_size=0
-	n.shaded=true
-	n.double_sided=false
-	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.layers=layer
-	n.position=at
-	n.visibility_range_end=14.
-	parent.add_child(n)
-	return n
-
-func glow(parent: Node3D,at: Vector3,tint: Color,strength: float,reach: float) -> OmniLight3D:
-	var bulb=OmniLight3D.new()
-	bulb.position=at
-	bulb.light_energy=strength
-	bulb.light_color=tint
-	bulb.omni_range=reach
-	bulb.light_specular=.41
-	bulb.light_cull_mask=layer
-	bulb.light_bake_mode=Light3D.BAKE_DISABLED
-	bulb.distance_fade_enabled=true
-	bulb.distance_fade_begin=9.
-	bulb.distance_fade_length=3.
-	parent.add_child(bulb)
-	return bulb
-
 func banquet(c):
 	var bay=pivot("EastWindow",self)
 	bay.position=Vector3(5.445,0,.02)
@@ -141,9 +96,6 @@ func banquet(c):
 	var bank=c.game.sound.samples
 	if not bank.has("feast_porcelain"): pending.append(clink.bind(bank,"feast_porcelain",1107.))
 	if not bank.has("feast_reply"): pending.append(clink.bind(bank,"feast_reply",673.))
-
-func clink(bank: Dictionary,key: String,hz: float):
-	bank[key]=Pottery.clink(hz)
 
 func setting(bay: Node3D):
 	wedding=pivot("Red",bay)

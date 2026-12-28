@@ -189,7 +189,7 @@ func run():
 	c.model.begin_five_day(81432); Rules.enter(c.model,"D3-04"); c.model.data.five_day.world={"actors":{},"cargo":{}}; view()
 	# Replace unrelated modules; the original request, validation, Rules and
 	# camp mechanism, physics and hold validation remain production code.
-	for key in ["visitors","community_call","delivery","laundry","fuel","alley","hospital","clinic","pizza","group_visit","lure","intrusion","tv","siege","underground","refuge","refuge_radio","false_platform","hatch_struggle","medical_care","evacuation","repair_tool","invitation","interaction","skill_checks"]: w.set(key,Idle.new())
+	for key in ["visitors","community_call","delivery","laundry","fuel","alley","seventh","hospital","clinic","pizza","group_visit","lure","intrusion","tv","siege","underground","refuge","refuge_radio","false_platform","hatch_struggle","medical_care","evacuation","repair_tool","invitation","interaction","skill_checks"]: w.set(key,Idle.new())
 	w.preparation=Preparation.new(); w.preparation.sleep.setup(w); w.night=Night.new(); w.night.c=c
 	w.rain=w.RainWalk.new(); w.rain.install(w)
 	w.reinforcement.c=c; w.reinforcement._world=weakref(w)

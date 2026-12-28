@@ -858,11 +858,21 @@
           "mode": "interact"
         },
         {
+          "id": "seventh",
+          "station": "five_seventh_door",
+          "title": "到家中楼梯转角，进喜门回礼",
+          "needs": [
+            "escape"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
           "id": "rest",
           "station": "bed",
           "title": "回家睡一觉",
           "needs": [
-            "escape"
+            "seventh"
           ],
           "required": true,
           "mode": "interact"
@@ -1480,13 +1490,23 @@
           "seconds": 3
         },
         {
-          "id": "rest",
-          "station": "bed",
-          "title": "回卧室休息",
+          "id": "seventh",
+          "station": "five_seventh_door",
+          "title": "进楼梯转角的白门，撤掉第七席",
           "needs": [
             "shutter",
             "glass",
             "bolt"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "rest",
+          "station": "bed",
+          "title": "回卧室休息",
+          "needs": [
+            "seventh"
           ],
           "required": true,
           "mode": "interact"
@@ -2097,11 +2117,22 @@
           "mode": "interact"
         },
         {
+          "id": "seventh",
+          "station": "five_seventh_door",
+          "title": "穿过楼梯转角的戏门，找回自己的影子",
+          "needs": [
+            "cache"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
           "id": "rest",
           "station": "bed",
           "title": "安全修复结束，继续休息",
           "needs": [
-            "cache"
+            "cache",
+            "seventh"
           ],
           "required": true,
           "mode": "interact"

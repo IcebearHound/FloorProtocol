@@ -1,15 +1,14 @@
 extends RefCounted
-## The second night's half-landing: a wedding procession where the west
-## wall should be. The paper hall, the guest and the sliding doors are one
-## immutable, optical mesh. All motion is clipped to the same opening.
-const Joinery=preload("res://scripts/campaign/feast_fittings.gd")
+## The second night's procession is still clipped to the plaster wall.
+## In subsequent nights the same jambs frame a paper shrine and a theatre.
+const Joinery=preload("res://scripts/campaign/seventh_craft.gd")
+const Paper=preload("res://scripts/campaign/seventh_paper.gd")
 const WINDOW=preload("res://shaders/return_gallery.gdshader")
 # The two plaster returns step from x=-2.372 to -2.395. The dado rail
 # between them stands proud, so the paper jamb sits just in front of it.
 const JAMBS=Vector3(-2.318,2.149,.56)
 const HALF=.72
 const HEIGHT=2.33
-const FRAME=AABB(Vector3(-1.,0.,0.),Vector3(2.,2.65,.31))
 const GLOW=.63
 const LACQUER=Color("97311e")
 const RED=Color("ba1b16")
@@ -23,7 +22,8 @@ var elapsed=0.
 var progress=0.
 var knocks=0
 var sealed=false
-var gone=false
+var night=2
+var faces=[]
 
 class Relief extends "res://scripts/campaign/feast_fittings.gd":
 	var channel=0
@@ -33,11 +33,15 @@ class Relief extends "res://scripts/campaign/feast_fittings.gd":
 	func surface(_finish: int) -> StandardMaterial3D: return null
 
 func install(stage: Node3D):
+	night=stage.night
 	hall=stage.pivot("SeventhLanding",stage)
 	hall.position=JAMBS
 	hall.rotation.y=PI*.5
-	var room=Relief.new()
 	stage.pending.append(lintel.bind(stage))
+	if night!=2:
+		stage.pending.append(later.bind(stage))
+		return
+	var room=Relief.new()
 	stage.pending.append(corridor.bind(room))
 	for i in 6: stage.pending.append(bay.bind(room,i))
 	stage.pending.append(guest.bind(room))
@@ -46,15 +50,17 @@ func install(stage: Node3D):
 
 func lintel(stage: Node3D):
 	var b=Joinery.new()
+	var lines={2:["恭送故人","恭迎新人"],3:["故人用冷","生人趁热"],4:["散场还影","借影登台"]}[night]
 	for side in [-1.,1.]:
 		var x=(HALF+.077)*side
 		b.box(Vector3(x,HEIGHT*.5,.043),Vector3(.169,HEIGHT,.086),OLD,b.WOOD)
 		b.box(Vector3(x-side*.065,HEIGHT*.5,.096),Vector3(.019,HEIGHT,.021),OCHRE)
-		b.box(Vector3(x,1.38,.091),Vector3(.124,1.428,.007),RED if side>0. else Joinery.MILK)
+		var white=night==3 or (night==2 and side<0.)
+		b.box(Vector3(x,1.38,.091),Vector3(.124,1.428,.007),Joinery.MILK if white else RED)
 		for y in [.091,.24,HEIGHT-.115]:
 			b.box(Vector3(x,y,.054),Vector3(.184,.051,.112),JET,b.WOOD)
 			b.box(Vector3(x,y+.019,.054),Vector3(.188,.009,.115),OCHRE,b.METAL)
-		stage.inscription(hall,Vector3(x,1.38,.098),"恭迎新人" if side>0. else "恭送故人",.108,OCHRE if side>0. else JET)
+		stage.inscription(hall,Vector3(x,1.38,.098),lines[1 if side>0. else 0],.108,JET if white else OCHRE)
 	b.box(Vector3(0,HEIGHT+.118,.053),Vector3(1.91,.25,.103),OLD,b.WOOD)
 	b.box(Vector3(0,HEIGHT+.248,.06),Vector3(1.99,.047,.126),JET,b.WOOD)
 	b.box(Vector3(0,HEIGHT+.231,.13),Vector3(1.92,.009,.016),OCHRE)
@@ -63,7 +69,46 @@ func lintel(stage: Node3D):
 		b.swag(Vector3(0,HEIGHT+.17,.126),Vector3(s*.894,HEIGHT+.18,.123),.129)
 	b.rosette(Vector3(0.,HEIGHT+.113,.19),.142)
 	b.mount(hall,"Lintel",stage.layer,10.)
-	b.mourning(false)
+	b.mourning(night==3)
+
+func later(stage: Node3D):
+	sealed=true
+	var b=Joinery.new()
+	var white=night==3
+	b.box(Vector3(0,1.172,.014),Vector3(1.449,2.348,.028),JET,b.WOOD)
+	for s in [-1.,1.]:
+		var center=Vector3(.36*s,1.174,.041)
+		b.box(center,Vector3(.712,2.288,.018),Joinery.DUSK if white else LACQUER,b.WOOD)
+		for y in [.149,.67,2.145,2.244]:
+			b.box(Vector3(.356*s,y,.063),Vector3(.706,.052,.029),JET)
+			for x in [.07,.319,.568]:
+				var pin=Vector3(x*s,y,.076)
+				b.rod(pin,pin+Vector3.BACK*.021,.015,OCHRE,b.PAINT)
+		if white:
+			b.box(center+Vector3(0,.282,.021),Vector3(.53,.672,.019),JET)
+			var mask=stage.pivot("LookingOut",hall)
+			mask.position=center+Vector3(.021*s,.254,-.06)
+			Paper.portrait(mask); mask.get_child(0).layers=stage.layer
+			faces.append(mask)
+			for x in [.116,.237,.48,.602]:
+				b.box(Vector3(s*x,1.455,.102),Vector3(.026,.749,.026),Joinery.DUSK,b.WOOD)
+			for y in [1.121,1.786]:
+				b.box(Vector3(s*.358,y,.104),Vector3(.583,.042,.028),Joinery.IVORY)
+			b.streamers(Vector3(s*.581,2.284,.137),.77)
+			b.box(Vector3(.325*s,.845,.081),Vector3(.459,.131,.011),Joinery.MILK,b.CLOTH,Basis(Vector3.BACK,s*.41))
+		else:
+			for y in [.817,2.008]:
+				b.box(Vector3(.349*s,y,.087),Vector3(.706,.057,.042),OCHRE)
+			for x in [.57,.646]:
+				b.box(Vector3(s*x,1.396,.064),Vector3(.032,1.214,.033),OCHRE)
+			b.lantern(Vector3(.559*s,1.894,.244),2.415,.424)
+	if white:
+		b.rosette(Vector3(0,.982,.137),.169)
+	else:
+		scene=Paper.theatre(hall,Vector2(1.103,1.146),Vector3(0,1.412,.088),stage.layer,true)
+		b.rosette(Vector3(0,.66,.143),.138)
+	b.finish_at(hall,"PaperShutters" if white else "ShadowBox",white,stage.layer)
+	spill=stage.glow(hall,Vector3(0,1.49,.739),Color("b3e2ea") if white else Color("ff982e"),.794,3.3)
 
 func fit(stage: Node3D,room):
 	var mesh=room.mount(hall,"ThroughTheWall",stage.layer,10.)
@@ -201,32 +246,31 @@ func door(b,s: float):
 		ring.append(latch+Vector3(.084*cos(a),.084*sin(a)-.075,.046))
 	b.sweep(ring,.013,OCHRE,b.PAINT)
 
-func left_behind(eye: Camera3D) -> bool:
-	var here=hall.to_local(eye.global_position)
-	var forward=hall.global_basis.inverse()*(-eye.global_basis.z)
-	if (FRAME.get_support(forward)-here).dot(forward)<-.04: return true
-	# Looking up the next flight can keep one high corner ahead of the
-	# eye plane, even though all four field-of-view rays leave the wall.
-	if here.z<=FRAME.end.z or forward.z<=0.: return false
-	var view=eye.get_viewport().get_visible_rect()
-	for corner in [view.position,view.end,Vector2(view.end.x,view.position.y),Vector2(view.position.x,view.end.y)]:
-		if eye.project_ray_normal(corner).dot(hall.global_basis.z)<0.: return false
-	return true
-
 func watch(c,eye: Camera3D,dt: float):
-	if gone: return
+	if night==2 and sealed: return
 	var here=hall.to_local(eye.global_position)
-	# Even a player who sprints past without looking gets the original
-	# wall on turning back from the upper flight. Never erase it in view.
-	if sealed or (here.z<1.12 and here.y>1.29 and here.x<-.28):
-		if left_behind(eye):
-			hall.hide()
-			gone=true
-		if gone or sealed: return
 	if here.z<.09 or here.z>4.96 or absf(here.x)>1.29 or here.y<-.46 or here.y>2.46: return
-	var spot=hall.to_global(Vector3(0.,1.35,.09))
-	if not eye.is_position_in_frustum(spot) or not c.game.clear_line(eye.global_position,spot): return
+	var spot=hall.to_global(Vector3(clampf(here.x,-.53,.53),clampf(here.y,1.16,1.65),.09))
+	if not eye.is_position_in_frustum(spot):
+		spot=hall.to_global(Vector3(0.,1.35,.09))
+		if not eye.is_position_in_frustum(spot): return
+	if not c.game.clear_line(eye.global_position,spot): return
 	elapsed+=dt
+	if night==3:
+		for i in faces.size():
+			var face=faces[i]
+			var tilt=smoothstep(.43+i*.26,.55+i*.26,elapsed)
+			face.rotation.z=(.29 if i==0 else -.41)*tilt
+			face.position.y=1.409+(.049 if i==0 else -.068)*tilt
+		if knocks==0 and elapsed>.43:
+			c.game.sound.spatial("locker_tap",spot,-14.); knocks=1
+		return
+	if night==4:
+		scene.set_shader_parameter("seconds",elapsed)
+		scene.set_shader_parameter("bow",.72*smoothstep(.3,1.26,elapsed))
+		if knocks==0 and elapsed>.34:
+			c.game.sound.spatial("bell",spot,-19.); knocks=1
+		return
 	var climbing=clampf((3.84-here.z)/2.91,0.,1.)
 	progress=maxf(progress,minf(progress+dt*1.7,maxf(climbing,elapsed/4.8)))
 	# Three irregular advances; on a fast climb the guest never trails the eye.

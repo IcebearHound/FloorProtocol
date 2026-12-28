@@ -7,6 +7,8 @@ render_mode unshaded, cull_disabled, fog_disabled;
 uniform float approach : hint_range(0.,1.) = 0.;
 uniform float shut : hint_range(0.,1.) = 0.;
 uniform float bow : hint_range(0.,1.) = 0.;
+uniform bool on_floor = false;
+uniform bool empty_veil = false;
 uniform vec2 opening = vec2(.72,2.33);
 varying vec3 eye;
 varying vec3 leaf;
@@ -23,7 +25,13 @@ void vertex() {
 	eye = (inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.)).xyz;
 	vec3 p = VERTEX;
 	normal = NORMAL;
-	if (UV.x > 1.5 && UV.x < 3.5) {
+	if (on_floor) {
+		float a = bow * .79 * smoothstep(.59,1.19,p.y);
+		mat2 tilt = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+		p.yz = tilt*(p.yz-vec2(.88,0.))+vec2(.88,0.);
+		normal.yz = tilt*normal.yz;
+		p.z += .009*sin(1.78*TIME+3.*p.x)*smoothstep(.0,1.32,p.y);
+	} else if (UV.x > 1.5 && UV.x < 3.5) {
 		// The veil dips, not the feet. Never let the sleeve cross the door.
 		if (UV.x > 2.5) {
 			float a = bow * .46;
@@ -38,6 +46,7 @@ void vertex() {
 	if (UV.x>3.5) { p.x += (UV.x>4.5 ? 1. : -1.)*(1.-shut)*1.04; }
 	float k = max(.008,eye.z-.045);
 	float w = k / max(.001,eye.z - k*p.z/max(.045,eye.z));
+	if (on_floor) {w = 1.;}
 	leaf = mix(eye,p,w);
 	source = vec4(p*w,w);
 	pattern = VERTEX*w;
@@ -59,7 +68,8 @@ float brocade(vec3 rest) {
 
 void fragment() {
 	vec2 at = eye.xy + (leaf.xy-eye.xy) * (eye.z/max(.001,eye.z-leaf.z));
-	if (eye.z<.06 || abs(at.x) > opening.x || at.y < 0. || at.y > opening.y) { discard; }
+	if (!on_floor && (eye.z<.06 || abs(at.x) > opening.x || at.y < 0. || at.y > opening.y)) { discard; }
+	if (on_floor && empty_veil && UV.x<2.5) { discard; }
 	vec3 p = source.xyz / max(.00001,source.w);
 	float depth = -p.z;
 	float z = mod(depth-1.54+1.32,2.64)-1.32;
@@ -90,6 +100,11 @@ void fragment() {
 	}
 	if (UV.x>1.5 && UV.x<3.5) {
 		vec3 rest = pattern/max(.00001,source.w);
+		if (on_floor) {
+			float cut = .42+.56*abs(dot(n,normalize(vec3(.71,.52,.55))));
+			lit=tone*vec3(.97,.55,.49)*cut*grain;
+			lit+=tone*vec3(.37,.27,.19)*abs(n.x);
+		}
 		lit += tone*vec3(.33,.18,.12)*(.42+abs(n.x));
 		if (tone.r>.31 && tone.g<.25) {
 			float stitch = brocade(rest);

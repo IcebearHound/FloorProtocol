@@ -228,6 +228,8 @@ func transact(p,action: String,value: String):
 		rows.erase(value)
 	else:
 		if item.is_empty() or item=="none" or not p.inventory.available(item,p): return
+		if story() and c.five_day.enabled() and c.five_day.seventh.inside(p.global_position):
+			notify(id,"这里留不住东西，先带回楼梯。"); return
 		if action=="ground_drop" and item!=p.inventory.equipped:
 			if p.inventory.equipped!="none" or item!=(Native.carried(c.model.data,id) if story() else "case"): return
 		if story() and Native.release(c,p,item): return

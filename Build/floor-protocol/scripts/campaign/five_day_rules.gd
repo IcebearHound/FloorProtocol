@@ -7,6 +7,7 @@ const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Tape=preload("res://scripts/campaign/night_line.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const SkillCheck=preload("res://scripts/campaign/five_day_skill_check.gd")
+const Rite=preload("res://scripts/campaign/seventh_rite.gd")
 const CATALOG="res://data/five_day_events.json"
 const FIRST_KNOCK={1:"D1-01",2:"D2-01",3:"D3-01",4:"D4-01"}
 const OTHER_EXITS=["garden_door_left","garden_door_right","garage_front","garage_rear"]
@@ -143,6 +144,9 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 	return task
 
 static func applicable(data: Dictionary,task: Dictionary) -> bool:
+	# An older third-night save can already be awake at the window.
+	# Never send a resident back through the wall after they have slept.
+	if task.id=="seventh" and data.five_day.done.has("rest"): return false
 	var branches=data.five_day.branches
 	# A chosen unsafe branch can remove a past opportunity. Do not force a
 	# return to a vanished visitor or pretend the player observed that clue.
@@ -156,6 +160,7 @@ static func applicable(data: Dictionary,task: Dictionary) -> bool:
 static func available(data: Dictionary,task: Dictionary) -> bool:
 	var f=data.five_day
 	if f.failed or task.is_empty() or f.done.has(task.id) or not applicable(data,task): return false
+	if task.id=="seventh": return hall_night(f)>0
 	if task.has("group") and f.branches.has(task.group): return false
 	for need in task.needs:
 		if str(need).begins_with("@"):
@@ -167,6 +172,16 @@ static func available(data: Dictionary,task: Dictionary) -> bool:
 	if f.event=="D2-04" and task.id=="wedge" and f.done.has("escape"): return false
 	if f.event=="D5-05" and task.id=="correction" and not f.correction_published: return false
 	return true
+
+static func hall_night(f: Dictionary) -> int:
+	var night: int=Rite.NIGHTS.get(f.get("event",""),0)
+	if not night or f.done.has("seventh") or f.done.has("rest") or f.get("failed",false): return 0
+	# A teammate can reopen the reserve after it passed inspection. Keep
+	# the stage under the visitor's feet; the bed still needs fresh stock.
+	if night==4 and not f.get("world",{}).get("seventh",{}).is_empty(): return night
+	for need in find_task({"five_day":f},"seventh").needs:
+		if not f.done.has(need): return 0
+	return night
 
 # Filter and order once, without looking up every matching ID again. World
 # prompts can select their physical station before building dynamic titles.
@@ -254,7 +269,8 @@ const ACTION_WORDS={
 	"D2-04/light":"推上黄开关",
 	"D2-04/wedge":"通过铁门，拉下黄绳",
 	"D2-04/escape":"穿过铁门，往便利店跑！",
-	"D2-04/rest":"回家，躺到自己的床上",
+	"D2-04/seventh":"回家，看看楼梯转角的喜门",
+	"D2-04/rest":"上楼，躺到自己的床上",
 	"D3-01/ask":"去前门，隔门问他找谁",
 	"D3-01/hospital":"打医院总机，核对领条上的号码",
 	"D3-01/place":"把帆布放进门外的绿箱子",
@@ -272,6 +288,7 @@ const ACTION_WORDS={
 	"D3-04/arrive":"跟着人群跑回东门","D3-04/track":"从黄把手这头推开车",
 	"D3-04/close":"转动门内的绞盘","D3-04/lock":"关紧绞盘旁的小门",
 	"D3-06/dispose":"把包裹放进院里的铁桶",
+	"D3-06/seventh":"去楼梯转角，推开白门",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
 	"D4-01/callback":"回拨社区，问今天有没有人上门",
 	"D4-01/camera":"回看门前录像，看看三个人从哪儿来",
@@ -303,6 +320,7 @@ const ACTION_WORDS={
 	"D4-04/sweep_1":"查看南卧室床脚",
 	"D4-04/sweep_2":"看看北卧室的枕头",
 	"D4-04/repair":"再看一遍门窗和各个房间",
+	"D4-04/seventh":"去楼梯转角，推开戏门",
 	"D4-04/rest":"上床休息，睡到天亮",
 	"D5-01/broadcast":"去客厅看电视，漏掉的可以回放",
 	"D5-01/siege":"贴近客厅北窗，看看街上",
@@ -377,6 +395,9 @@ const RESULTS={
 	"D2-04/call":"周师傅的来电","D2-04/isolate":"绿灯亮了","D2-04/module":"模块装好了",
 	"D2-04/cover":"盖板扣好了","D2-04/light":"灯亮了","D2-04/wedge":"门只能挡一会儿",
 	"D2-04/escape":"甩掉了","D2-04/rest":"天亮了",
+	"D2-04/seventh":"红绸系在了我的手上",
+	"D3-06/seventh":"第七席撤了，碗还是热的",
+	"D4-04/seventh":"红线断了，影子回来了",
 	"D3-01/ask":"他说他来收帆布","D3-01/hospital":"转到了护士站","D3-01/donate":"他放下了箱子",
 	"D3-01/place":"帆布已放好","D3-01/close":"前门关好了","D3-01/decline":"留下了帆布",
 	"D3-02/cargo":"绑带扣好了","D3-02/trolley":"车已停稳","D3-02/lane":"担架过去了",
@@ -830,6 +851,8 @@ static func pay_night_vendor(data: Dictionary,task: String):
 
 static func special_guard(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
 	var f=model.data.five_day
+	if task_id=="seventh" and not Rite.all_home(model.data,who.get("online",[])):
+		return result(false,"还有人没从门里回来。")
 	var all_here=["D1-05/rest","D2-04/rest","D3-03/gather","D3-04/lock","D3-05/rest","D3-06/chicken","D3-06/rest","D4-02/rest","D4-04/rest","D5-04/gather","D5-05/back","D5-07/rest","E-02/medical","E-02/board"]
 	var key=event_id+"/"+task_id
 	if key=="D1-04/checkout":
@@ -872,6 +895,7 @@ static func publish_story_sms(model,message_id: String,sender: String,body: Stri
 
 static func enter(model,event_id: String):
 	var f=model.data.five_day; var event=catalog()[event_id]
+	f.get("world",{}).erase("seventh")
 	f.event=event_id; f.done={}; f.holds={}; f.event_seconds=0.0; f.gate_remaining=-1.0
 	model.data.day=6 if event_id=="D5-05" and load("res://scripts/campaign/five_day_broadcast_media.gd").matches(model.data.five_day.codes) else int(event.day); model.data.clock=0.0
 	# Only event-specific choice names are cleared; durable damage survives days.
@@ -938,6 +962,9 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true
 		"D2-03/charge": f.branches.backup_charged=true
 		"D2-04/light": effects.append("pursuit:alley")
+		"D2-04/seventh": evidence(model,"red_cord","楼梯转角 · 喜门","她先低的头。我回了礼，抬头时，她已经站在我面前。手腕上多了一根红绸。")
+		"D3-06/seventh": evidence(model,"hot_rice","第七席 · 白门","两碗饭，只一碗冒着热气。把那双筷子横放回去，才看清席签上写着「当值人」。")
+		"D4-04/seventh": evidence(model,"cut_shadow","灯影戏 · 戏门","我走开以后，影子还在幕上行礼。剪断那根红线，它才跟我回了家。")
 		"D3-01/hospital": evidence(model,"hospital_callback","医院总机转护士站","林护士认得 H03-17。来人早上搬过伤员，白衣服还没换。她说，只收干净帆布，放在门外就行。")
 		"D3-01/place": items.cloth=false
 		"D3-02/kit": items.medical_kit=true; items.medical_card=true; items.nurse_channel=true
@@ -1115,6 +1142,7 @@ static func valid(value: Variant) -> bool:
 		var n=value.get(key)
 		if not (n is int or n is float) or not is_finite(float(n)): return false
 	if value.elapsed<0 or value.event_seconds<0 or value.pressure<0 or value.pressure>100: return false
+	if not Rite.valid(value): return false
 	if value.wire_finished_at< -1 or value.wire_finished_at>value.elapsed: return false
 	if value.has("correction_delay"):
 		var delay=value.correction_delay

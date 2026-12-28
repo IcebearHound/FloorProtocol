@@ -20,6 +20,18 @@ const MAX_JUMP_RISE=1.35
 const FLAT_MAP_TOP=MAX_JUMP_RISE+.15
 var motion_shape: CapsuleShape3D
 var sweep_shape: CapsuleShape3D
+
+# A host-approved crossing starts a new path; the gap between the endpoints
+# is neither a high-speed walk nor a fall. Both peers reset the same state.
+static func place(p,safe: Vector3,yaw: float):
+	p.global_position=safe; p.target_pos=p.position; p.last_safe=p.position; p.velocity=Vector3.ZERO
+	p.yaw=yaw; p.target_yaw=yaw; p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
+	p.remote_walk.reset(); p.motion_guard.travel_credit=0.; p.jump_buffer=0.
+	p.campaign_pose_history.clear(); p.motion_guard.air_since=-1; p.motion_guard.takeoff_y=p.position.y; p.motion_guard.peak_y=p.position.y
+	p.grounded=true; p.step_supported=false; p.step_floor_normal=Vector3.UP
+	p.task_target=""; p.task_hold=false; p.hold_key=""; p.hold_progress=0; p.bob=0; p.foot_clock=0
+	p.reset_physics_interpolation()
+
 static func idle_supported(body: CharacterBody3D) -> bool:
 	# Only skip an idle native slide on current, unchanged flat static support.
 	# Re-query every tick so removed floors, new obstacles and platforms fall

@@ -102,11 +102,6 @@ func resolve(c,p,key: String,task: String) -> Dictionary:
 	if not safe.is_finite(): return {"error":"目标附近没有可站立的空位，请换一个地点。"}
 	return {"at":safe,"title":title,"yaw":yaw}
 func place(p,safe: Vector3,yaw: float):
-	p.global_position=safe; p.target_pos=p.position; p.last_safe=p.position; p.velocity=Vector3.ZERO
-	p.yaw=yaw; p.target_yaw=yaw; p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
-	p.campaign_pose_history.clear(); p.motion_guard.air_since=-1; p.motion_guard.takeoff_y=p.position.y; p.motion_guard.peak_y=p.position.y
-	p.grounded=true; p.step_supported=false; p.step_floor_normal=Vector3.UP
-	p.task_target=""; p.task_hold=false; p.hold_key=""; p.hold_progress=0; p.bob=0; p.foot_clock=0
-	p.reset_physics_interpolation()
+	preload("res://scripts/player_motion_guard.gd").place(p,safe,yaw)
 func reset():
 	previous={}; selected="spawn"; status="选择地点后传送；自动寻找附近可站立的位置。"
