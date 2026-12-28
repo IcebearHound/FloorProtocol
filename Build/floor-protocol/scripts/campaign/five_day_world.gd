@@ -56,9 +56,15 @@ class UndergroundOcclusionGroup extends Node3D:
 			var cell=(bounds.get_center()/Vector3(16,4,16)).floor(); var included=false
 			for surface in mesh.mesh.get_surface_count():
 				var mat=mesh.get_active_material(surface)
-				if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or mat.no_depth_test or mat.cull_mode==BaseMaterial3D.CULL_FRONT: continue
-				if mirror and mat.cull_mode!=BaseMaterial3D.CULL_DISABLED: continue
-				if mat.grow or mat.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or mat.proximity_fade_enabled or mat.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: continue
+				# These two double-sided, fully opaque finishes only shade the
+				# source triangles. Keep their roof and walls as occluders; do
+				# not opt other shaders (glass, cutouts or motion) into the bake.
+				if mat is ShaderMaterial:
+					if mat.shader not in [preload("res://shaders/station_enamel.gdshader"),preload("res://shaders/yellow_line.gdshader")]: continue
+				else:
+					if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or mat.no_depth_test or mat.cull_mode==BaseMaterial3D.CULL_FRONT: continue
+					if mirror and mat.cull_mode!=BaseMaterial3D.CULL_DISABLED: continue
+					if mat.grow or mat.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or mat.proximity_fade_enabled or mat.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: continue
 				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var indices=arrays[Mesh.ARRAY_INDEX]
 				if indices==null or indices.is_empty(): indices=PackedInt32Array(range(vertices.size()))
 				for index in range(0,indices.size()-2,3):

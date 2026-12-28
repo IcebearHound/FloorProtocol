@@ -3399,7 +3399,7 @@ func dawn_evacuation_route():
 		if float(c.Nutrition.state(c.model.data,1).hunger)<25 and int(c.model.data.supplies.get("pizza",0))>0:
 			if not await preparation_meal("pizza"): return
 		if not c.public.five_day.done.has("batch"):
-			for at in [Vector3(-30,-9.305532,-55.5),Vector3(-30,-9.305532,-74),Vector3(-28.6,-9.305532,-74),Vector3(-16.6,-5.88637,-74),Vector3(-8,-5.88637,-74),Vector3(-2,-5.88637,-73.58),Vector3(2,-5.88637,-73.58),Vector3(11,-10.07639,-74.08),Vector3(11,-10.07639,-71.95),Vector3(20,-10.07639,-71.95),point("station_receiver")-c.ORIGIN]:
+			for at in [Vector3(-30,-9.305532,-55.5),Vector3(-30,-9.305532,-74),Vector3(-28.6,-9.305532,-74),Vector3(-16.6,-5.88637,-74),Vector3(-8,-5.88637,-74),Vector3(-2,-5.88637,-73.58),Vector3(2,-5.88637,-73.58),Vector3(11,-10.07639,-74.08),Vector3(16,-10.07639,-74.82),point("station_receiver")-c.ORIGIN]:
 				if not await walk_line("original station walkway and public stair",c.ORIGIN+at): return
 		for task in ["batch","route","answer","terminal","medical","train"]:
 			var pending=not c.public.five_day.done.has(task)
@@ -3413,7 +3413,11 @@ func dawn_evacuation_route():
 			if not evacuation.aboard(p):
 				if not await walk_target("real train doorway before boarding","five_evac_train",point("train_door")): return
 				var lamp_box=evacuation.signs.five_evac_inside
-				if not check(lamp_box.get_parent()==evacuation.train_frame and lamp_box.is_visible_in_tree() and lamp_box.get_node("Boarding").billboard==BaseMaterial3D.BILLBOARD_DISABLED,"toolbox pictogram travels with the car, never billboarded"): return
+				const Prints=preload("res://scripts/campaign/station_signs.gd")
+				var lens=lamp_box.get_node("Boarding")
+				var ink=lens.get_active_material(0)
+				if not check(lamp_box.get_parent()==evacuation.train_frame and lens.is_visible_in_tree() and ink.billboard_mode==BaseMaterial3D.BILLBOARD_DISABLED and not ink.no_depth_test,"toolbox pictogram travels with the car, never billboarded"): return
+				if not check(lens.get_meta("station_print")==Prints.TOOLBOX and ink.emission_texture==Prints.FITTINGS,"carry-on instruction lights only inside the open carriage"): return
 				await aim(lamp_box)
 				await capture_endpoint("boarding-signal")
 				if not await walk_line("actual original carriage entry",c.ORIGIN+Vector3(evacuation.entry.x,evacuation.entry.y,evacuation.interior.get_center().z)): return

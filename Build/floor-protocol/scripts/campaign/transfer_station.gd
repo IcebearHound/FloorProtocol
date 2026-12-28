@@ -1,6 +1,7 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## The yellow line, on-duty staff, desk equipment and moving door have
 ## separate physical sources. Q frames a close-up; E works in the room.
+const Signs=preload("res://scripts/campaign/station_signs.gd")
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
@@ -49,40 +50,42 @@ func build(owner,origin: Vector3):
 	build_counter()
 	build_plate()
 
-func direction(at: Vector3,yaw: float,toward: String,symbol: String):
+func direction(at: Vector3,yaw: float,key: int):
 	var sign=mount(self,at,yaw)
 	plate(sign,Vector3.ZERO,Vector3(2.12,.62,.061),INK)
-	Wayfinding.enamel(sign,Vector3(0,0,.032),Vector3(2.04,.56,.012),Wayfinding.TRANSIT)
-	Wayfinding.enamel(sign,Vector3(-.717,0,.04),Vector3(.513,.56,.01),GOLD)
-	print_on(sign,Vector3(-.717,0,.053),"07",.34,INK)
-	Wayfinding.emblem(sign,Vector3(-.228,0,.051),symbol,.314,PAPER)
-	print_on(sign,Vector3(.468,0,.051),toward,.211)
+	Signs.fit(sign,key,Vector3(0,0,.035),Vector2(2.032,.535))
 	lit(plate(sign,Vector3(0,.322,.064),Vector3(1.83,.021,.091),PAPER),PAPER)
 	light(sign,Vector3(0,.368,.487),Color("fff2dd"),.52,3.2)
 
 func approach_lights():
 	# Wall positions measured in the original maintenance tunnel and at
 	# the foot of the public stair. No barricades or waypoint colliders.
-	direction(Vector3(-31.26,-7.63,-55.53),PI*.5,"接应站   →","register")
-	direction(Vector3(-30,-7.63,-75.17),0.,"上楼   →","stairs")
-	direction(Vector3(-3.66,-3.54,-73.7),-PI*.5,"站台   ↓","metro")
-	direction(Vector3(11.19,-8.42,-71.40),PI,"黄线   ←","metro")
+	direction(Vector3(-31.297,-7.63,-55.53),PI*.5,Signs.RECEPTION)
+	direction(Vector3(-30,-7.63,-75.227),0.,Signs.STAIRS)
+	direction(Vector3(-3.66,-3.54,-73.7),-PI*.5,Signs.PLATFORM)
+	Signs.fit(self,Signs.NORTH_TURN,Vector3(-3.624,-3.54,-73.7),Vector2(2.044,.413),PI*.5)
+
 	for side in [-1,1]:
 		plate(self,Vector3(-3.66,-2.31,-73.7+side*.91),Vector3(.044,1.86,.044),CAST)
-		plate(self,Vector3(11.19+side*.91,-7.13,-71.40),Vector3(.044,2.28,.044),CAST)
-	for spec in [[Vector3(-24,-9.3055,-54.16),PI,11.],[Vector3(-31.267,-9.3055,-64.86),PI*.5,16.6]]:
+
+	# Two independent wall runs. End the conduit on its own tile face,
+	# not in the opening where the passage doglegs towards the steps.
+	for spec in [[Vector3(-23.45,-9.3055,-54.108),PI,9.916],[Vector3(-31.392,-9.3055,-65.249),PI*.5,15.982]]:
 		var root=mount(self,spec[0],spec[1])
 		var length=spec[2]
-		plate(root,Vector3(0,.75,0),Vector3(length,.145,.018),Wayfinding.TRANSIT)
+		plate(root,Vector3(0,.75,0),Vector3(length,.145,.018),TEAL)
 		plate(root,Vector3(0,.69,.011),Vector3(length,.014,.007),GOLD)
 		for y in [2.33,2.43]:
 			plate(root,Vector3(0,y,.049),Vector3(length,.041,.052),CAST)
+		for side in [-1,1]:
+			plate(root,Vector3(side*length*.5,2.38,.038),Vector3(.085,.184,.096),CAST)
+			plate(root,Vector3(side*length*.5,.75,.008),Vector3(.028,.151,.024),TRIM)
 		for i in 5:
 			var x=length*(.4-.2*i)
 			plate(root,Vector3(x,2.38,.08),Vector3(.052,.216,.035),TRIM)
 			var rim=mount(root,Vector3(x,.75,.018))
 			for side in [-1,1]:
-				plate(rim,Vector3(0,.026*side,0),Vector3(.036,.082,.012),PAPER).rotation.z=-side*.82
+				plate(rim,Vector3(0,.026*side,0),Vector3(.036,.082,.012),PAPER).rotation.z=side*.82
 			var floor_tag=mount(root,Vector3(x,.195,.048))
 			plate(floor_tag,Vector3.ZERO,Vector3(.416,.127,.06),INK)
 			route_marks.append(lit(plate(floor_tag,Vector3(0,0,.032),Vector3(.37,.075,.023),PAINT),GOLD))
@@ -100,7 +103,7 @@ func approach_lights():
 	light(self,Vector3(10.97,-7.86,-72.52),Color("fed191"),.54,3.4)
 
 func build_counter():
-	var root=mount(self,desk)
+	var root=e.counter
 	query.install(self,root,e.signs.terminal_screen)
 	for i in 4:
 		var pad=mount(root,Vector3([-1.44,-.45,.45,1.44][i],2.067,-.213))
@@ -111,7 +114,7 @@ func build_counter():
 	plate(stand,Vector3(0,1.,0),Vector3(.023,.42,.027),TRIM)
 	plate(stand,Vector3(0,1.265,0),Vector3(.425,.467,.039),INK)
 	Wayfinding.enamel(stand,Vector3(0,1.265,.021),Vector3(.39,.43,.011),Wayfinding.TRANSIT)
-	print_on(stand,Vector3(0,1.43,.03),"槐 荫 站 · 接 应",.038)
+	print_on(stand,Vector3(0,1.43,.03),"槐荫里站 · 接应",.038)
 	badge=print_on(stand,Vector3(0,1.352,.03),"",.063)
 	turnout=print_on(stand,Vector3(0,1.278,.03),"",.04)
 	plate(stand,Vector3(0,1.151,.028),Vector3(.38,.133,.006),PAPER)
@@ -132,23 +135,23 @@ func build_counter():
 	var directory=mount(root,Vector3(-1.2,.827,-.035))
 	directory.rotation.x=-.52
 	plate(directory,Vector3.ZERO,Vector3(.349,.073,.013),INK)
-	print_on(directory,Vector3(.016,0,.01),"社区值守",.036,GOLD)
+	Signs.fit(directory,Signs.PHONE,Vector3(.028,0,.01),Vector2(.262,.051))
 	receiver_light=lit(plate(directory,Vector3(-.12,.0,.012),Vector3(.022,.017,.014),WIRE),GOLD)
 	light(root,Vector3(-1.33,1.14,.23),Color("ffd29e"),.055,1.16)
 	light(root,Vector3(1.2,1.02,.208),Color("87efcc"),.044,.91)
-	for side in [-1,1]:
-		var stop=mount(root,Vector3(side*2.12,0,2.21))
-		plate(stop,Vector3(0,.028,0),Vector3(.2,.05,.21),INK)
-		plate(stop,Vector3(0,.331,0),Vector3(.068,.61,.068),CAST)
-		lit(plate(stop,Vector3(0,.665,0),Vector3(.081,.126,.081),PAINT),GOLD)
-		light(stop,Vector3(0,.67,.2),Color("ffb960"),.11,1.53)
 	if not tracks.tiles:
+		for side in [-1,1]:
+			var stop=mount(root,Vector3(side*2.12,0,2.21))
+			plate(stop,Vector3(0,.028,0),Vector3(.2,.05,.21),INK)
+			plate(stop,Vector3(0,.331,0),Vector3(.068,.61,.068),CAST)
+			lit(plate(stop,Vector3(0,.665,0),Vector3(.081,.126,.081),PAINT),GOLD)
+			light(stop,Vector3(0,.67,.2),Color("ffb960"),.11,1.53)
 		for i in 26:
 			lit(plate(root,Vector3(-2.+i*.16,.009,2.21),Vector3(.115,.004,.13),GOLD),GOLD).emission_energy_multiplier=.43
-	shots.five_evac_receiver=[desk+Vector3(-.484,1.442,1.23),desk+Vector3(-.478,1.382,-.046),39.]
-	shots.five_evac_medic=[desk+Vector3(.552,1.428,1.33),desk+Vector3(.469,1.329,-.087),40.]
-	shots.five_evac_phone=[desk+Vector3(-1.285,1.371,.207),desk+Vector3(-1.198,.84,-.223),40.]
-	shots.five_evac_terminal=[desk+Vector3(1.4,1.124,.824),desk+Vector3(1.2,1.04,-.12),26.]
+	shots.five_evac_receiver=[Vector3(-.484,1.442,1.23),Vector3(-.478,1.382,-.046),39.]
+	shots.five_evac_medic=[Vector3(.552,1.428,1.33),Vector3(.469,1.329,-.087),40.]
+	shots.five_evac_phone=[Vector3(-1.285,1.371,.207),Vector3(-1.198,.84,-.223),40.]
+	shots.five_evac_terminal=[Vector3(1.4,1.124,.824),Vector3(1.2,1.04,-.12),26.]
 
 func build_plate():
 	var start=e.entry
@@ -181,12 +184,23 @@ func build_plate():
 	target.get_child(0).shape.size=Vector3(.62,.48,.269)
 	target.position=start+Vector3(0,1.309,.151)
 	shots.five_evac_train=[Vector3(0,1.345,.65),Vector3(0,1.31,0),31.]
-	var stop=mount(e.train_frame,e.entry+Vector3(0,2.37,.09))
-	plate(stop,Vector3.ZERO,Vector3(1.285,.24,.087),INK)
-	train_arrow=print_on(stop,Vector3(0,0,.048),"",.113,GOLD)
+	var compact=e.Space.active(e.c)
+	if compact:
+		var stop=mount(e.train_frame,e.entry+Vector3(0,2.37,.09))
+		plate(stop,Vector3.ZERO,Vector3(1.285,.24,.087),INK)
+		train_arrow=print_on(stop,Vector3(0,0,.048),"",.113,GOLD)
+	else:
+		var skin=mount(e.train_frame,e.entry+Vector3.FORWARD*.139)
+		var livery=e.Station.Mason.new()
+		livery.rolling_stock()
+		livery.mount(skin,"SevenLocal",1,0.)
+		print_on(skin,Vector3(-.877,2.725,.084),"07",.222,INK)
+		train_arrow=print_on(skin,Vector3(.188,2.726,.082),"",.184,GOLD)
+		light(skin,Vector3(0,2.648,.661),Color("ffdb97"),.32,2.31)
 	for side in [-1,1]:
-		var post=mount(e.train_frame,e.entry+Vector3(.735*side,0,.09))
-		plate(post,Vector3(0,1.11,-.066),Vector3(.055,2.22,.158),CAST)
+		var at=Vector3(.735*side,0,.09) if compact else Vector3(.895*side,0,-.097)
+		var post=mount(e.train_frame,e.entry+at)
+		if compact: plate(post,Vector3(0,1.11,-.066),Vector3(.055,2.22,.158),CAST)
 		lit(plate(post,Vector3(0,1.11,.014),Vector3(.022,2.19,.012),PAINT),GOLD)
 		light(post,Vector3(0,1.987,.454),Color("ffdfba"),.45,2.8)
 	var bay=e.interior.get_center()

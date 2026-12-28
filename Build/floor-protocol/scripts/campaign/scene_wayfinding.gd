@@ -3,6 +3,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## glyphs use the same depth test and local transform as the original type.
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const TRANSIT=Color("174780")
+const METRO=Color("0b3035")
 const CLINIC=Color("143875")
 const PORCELAIN=Color("f4f5f0")
 const LIMESTONE=Color("efe4cb")
@@ -122,7 +123,7 @@ static func street(map: Node3D):
 		if hospital and hospital.is_ancestor_of(label):
 			reface(label,"Backing",PORCELAIN,CLINIC,Color("2868b0"))
 		elif holder.name=="MetroLayoutStudy":
-			if label.name=="StationName": reface(label,"StationSignPanel",TRANSIT,Color.WHITE,GOLD)
+			if label.name=="StationName": reface(label,"StationSignPanel",METRO,Color.WHITE,GOLD)
 			elif label.name in ["ServiceSign","ConcourseSign"]: reface(label,str(label.name)+"Panel",INK,Color.WHITE,GOLD)
 		elif holder.name=="BoardingStop" and label.name=="StationName":
 			reface(label,"StationNameplate",TRANSIT,Color.WHITE,GOLD)

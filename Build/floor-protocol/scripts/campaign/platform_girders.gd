@@ -1,12 +1,13 @@
 extends "res://scripts/campaign/casting_surface.gd"
 ## Hardware tied to the surveyed platform, not the moving train. All of this
 ## stays outside the swept loading gauge, public stair, bay and service ramp.
-const TRANSIT=Color("154572")
+const Signs=preload("res://scripts/campaign/station_signs.gd")
+const TRANSIT=Color("12544e")
 const WARM=Color("efb446")
-const BLUE=Color("486270")
-const TILE=Color("c6c6ac")
+const BLUE=Color("385958")
+const TILE=Color("cec6aa")
 const EDGING=Color("93918a")
-const LOUVRE=Color("394350")
+const LOUVRE=Color("2b3b3b")
 const WALL=-70.18455
 const CEILING=-5.368
 const FLOOR=-10.0764
@@ -31,26 +32,32 @@ func surface(finish: int) -> StandardMaterial3D:
 		var bed=StandardMaterial3D.new()
 		bed.albedo_texture=preload("res://huaiyin_v6/assets/metro/Metro_road_rails.jpg")
 		bed.vertex_color_use_as_albedo=true
+		bed.vertex_color_is_srgb=true
+		bed.albedo_color=Color(1.11,1.10,1.07)
+		bed.metallic_specular=.19
 		bed.roughness=.84
 		bed.emission_enabled=true
 		bed.emission_texture=bed.albedo_texture
 		bed.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
 		bed.emission=Color("ccbba1")
-		bed.emission_energy_multiplier=.14
+		bed.emission_energy_multiplier=.011
 		bed.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		return bed
 	if finish==SHAFT:
 		# The same damp passage printed on the station bulletin.
 		var wall=StandardMaterial3D.new()
 		wall.albedo_texture=preload("res://assets/fieldwork/cross_tunnel.png")
-		wall.roughness=.59
+		wall.vertex_color_use_as_albedo=true
+		wall.vertex_color_is_srgb=true
+		wall.albedo_color=Color(1.41,1.29,1.23)
+		wall.roughness=.69
 		wall.metallic_specular=.26
 		wall.emission_enabled=true
 		# Additive white here erases the pipes, grime and ladder.
 		wall.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
 		wall.emission_texture=wall.albedo_texture
 		wall.emission=Color("ffe7c6")
-		wall.emission_energy_multiplier=.83
+		wall.emission_energy_multiplier=.069
 		wall.texture_repeat=false
 		wall.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		return wall
@@ -85,7 +92,7 @@ func gallery(host: Node3D,station: Node3D):
 		for side in [-1,1]:
 			for k in 4:
 				box(pivot+Vector3((bounds.size.x*.5+.058)*side,.42-k*.039,0),Vector3(.016,.014,.189),LOUVRE)
-	# A cobalt ceramic course follows the platform. No strip across the
+	# The jade ceramic course continues from the reception bay. No strip across the
 	# actual passage to the desk or the gallery shutters.
 	var x=49.84
 	for y in [FLOOR+.32,FLOOR+3.16]:
@@ -122,19 +129,7 @@ func station_name(host: Node3D,x: float):
 	box(at+Vector3.FORWARD*.137,Vector3(2.285,.939,.28),Color.WHITE,IRON)
 	box(at+Vector3.FORWARD*.28,Vector3(2.235,.853,.042),IVORY)
 	box(at+Vector3.FORWARD*.314,Vector3(2.192,.817,.034),TRANSIT)
-	box(at+Vector3(0,-.12,-.337),Vector3(1.678,.02,.021),WARM,FIXTURES)
-	caption(host,"槐   荫   里",at+Vector3(0,.123,-.339),.333)
-	caption(host,"H U A I Y I N L I",at+Vector3(0,-.251,-.339),.133)
-
-func caption(host: Node3D,value: String,at: Vector3,h: float):
-	var text=Label3D.new()
-	text.font=preload("res://scripts/registry_skin.gd").BODY
-	text.font_size=56; text.pixel_size=h/56.
-	text.text=value; text.modulate=IVORY
-	text.outline_size=0; text.double_sided=false
-	text.visibility_range_end=32.
-	text.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	host.add_child(text); text.position=at; text.rotation.y=PI
+	Signs.fit(host,Signs.NAME,at+Vector3.FORWARD*.337,Vector2(2.17,.785),PI)
 
 func baffles():
 	# A row of white tubes follows the existing practical platform lights.
@@ -209,24 +204,36 @@ func mouth():
 			box(q,Vector3(.361,.053,.14),Color.WHITE,ZINC)
 			box(q-Vector3.UP*.026,Vector3(.305,.035,.054),Color("929183") if i%4 else TILE,FIXTURES)
 
+# The bore, sleepers and polished head all lose the same daylight.
+# Tint the actual solids; a transparent curtain would also wash over
+# passengers looking back through the moving windows.
+static func shadow_at(x: float) -> float:
+	return (1.-smoothstep(-17.,4.,x)+smoothstep(79.,104.,x))*.98
+
 func lining():
 	# Fit the retaining-wall photograph past the tunnel mouth, not a black
 	# end cap. Keep its direction of travel legible through the side glass.
-	for i in 2:
-		var at=Vector3(79.09+i*16.668,-8.369,-83.367)
+	for i in 4:
+		# The approach is 900 mm lower than the departure bore.
+		var east=i>=2
+		var at=Vector3(-1.966-(i-2)*16.668,-8.819,-83.367) if east else Vector3(79.09+i*16.668,-8.369,-83.367)
+		var height=5.132 if east else 6.032
 		use(SHAFT)
 		var k=count
-		for uv in [Vector2(0,1),Vector2.ZERO,Vector2(1,0),Vector2.ONE]:
-			tool.set_uv(Vector2(1.-uv.x if i==1 else uv.x,uv.y))
-			point(at+Vector3((uv.x-.5)*16.669,(.5-uv.y)*6.032,0),Vector3.BACK,Color.WHITE)
+		var start=maxf(0.,.5+(FIRST_X-at.x)/16.669)
+		for uv in [Vector2(start,1),Vector2(start,0),Vector2(1,0),Vector2.ONE]:
+			tool.set_uv(Vector2(1.-uv.x if i%2 else uv.x,uv.y))
+			var p=at+Vector3((uv.x-.5)*16.669,(.5-uv.y)*height,0)
+			point(p,Vector3.BACK,Color.WHITE.darkened(shadow_at(p.x)))
 		tri(k,k+1,k+2); tri(k,k+2,k+3)
 		for dx in [-8.23,-4.45,-1.455,1.455,4.45,8.23]:
-			box(at+Vector3(dx,0,.021),Vector3(.165,6.111,.046),EDGING,IRON)
+			if at.x+dx<FIRST_X: continue
+			box(at+Vector3(dx,0,.021),Vector3(.165,height+.079,.046),EDGING.darkened(shadow_at(at.x+dx)),IRON)
 		for y in [-.17,.31]:
-			box(at+Vector3(0,y,.057),Vector3(16.68,.041,.05),Color.WHITE,ZINC)
-		var torch=at+Vector3(-2.847 if i else 2.847,2.191,.041)
+			box(at+Vector3(start*8.34,y,.057),Vector3(16.68*(1.-start),.041,.05),Color.WHITE.darkened(shadow_at(at.x)),ZINC)
+		var torch=at+Vector3(-2.847 if i%2 else 2.847,1.854 if east else 2.191,.041)
 		box(torch,Vector3(.48,.185,.082),Color.WHITE,IRON)
-		box(torch+Vector3.BACK*.037,Vector3(.406,.087,.016),Color("fcac62").darkened(.19*i),FIXTURES)
+		box(torch+Vector3.BACK*.037,Vector3(.406,.087,.016),Color("fcac62").darkened(shadow_at(torch.x)*.84),FIXTURES)
 
 func edge():
 	# The access hatch is narrow and set behind the tactile strip.
@@ -249,34 +256,57 @@ func edge():
 const BALLAST=14
 const BEAMS=[-80.0414,-82.5946]
 const TOP=-11.40788
-const FIRST_X=6.37
-const LAST_X=104.47
+const ENDS=preload("res://scripts/campaign/station_masonry.gd").BORE_X
+const FIRST_X=ENDS.x
+const LAST_X=ENDS.y
+const SLEEPER_ORIGIN=6.37
+const PITCH=6.5/9.
+
+# Keep the I-section and the wheel-contact height in the dark stretches.
+# Interpolate the glint between stations: reflective zinc picks up the sky
+# at grazing angles even when tinted black, revealing the end of the rail.
+func dark_rail(z: float,stations: Array):
+	use(FIXTURES)
+	const SECTION=[Vector2(.0925,-.002),Vector2(.0925,.012),Vector2(.024,.012),
+		Vector2(.024,.05),Vector2(.046,.05),Vector2(.046,.07)]
+	for i in stations.size():
+		var x=stations[i]
+		var fade=shadow_at(x)
+		for side in [1.,-1.]:
+			for j in SECTION.size():
+				var p=SECTION[j if side>0 else SECTION.size()-1-j]
+				var color=Color("405263") if p.y>.06 else Color("252930")
+				point(Vector3(x,TOP-.07+p.y,z+side*p.x),Vector3.UP,color.darkened(fade*.96))
+		if i: join(count-4*SECTION.size(),2*SECTION.size())
 
 func track():
 	var y=TOP-.070
-	var steps=16
+	var steps=26
 	use(BALLAST)
 	var first=count
 	for i in steps+1:
 		var x=lerpf(FIRST_X,LAST_X,i/float(steps))
-		var tint=Color.WHITE.darkened(smoothstep(79.,LAST_X,x)*.86)
+		var tint=Color.WHITE.darkened(shadow_at(x))
 		for z in [-78.529,-83.418]:
-			tool.set_uv(Vector2((x-FIRST_X)/6.50,.32+(-80.0414-z)*.1716))
+			tool.set_uv(Vector2((x-SLEEPER_ORIGIN)/6.50,.32+(-80.0414-z)*.1716))
 			point(Vector3(x,y,z),Vector3.UP,tint)
 		if i:
 			var at=first+(i-1)*2
 			tri(at,at+1,at+2);tri(at+1,at+3,at+2)
 	for z in BEAMS:
-		var middle=Vector3((LAST_X+FIRST_X)*.5,y,z)
-		box(middle+Vector3.UP*.005,Vector3(LAST_X-FIRST_X,.014,.185),Color("56483f"),IRON)
-		box(middle+Vector3.UP*.036,Vector3(LAST_X-FIRST_X,.051,.048),EDGING,IRON)
-		box(middle+Vector3.UP*.06,Vector3(LAST_X-FIRST_X,.02,.092),Color.WHITE,ZINC)
+		const LIT=84.
+		dark_rail(z,[FIRST_X,-17.,-12.,-8.,-4.,0.])
+		dark_rail(z,[LIT,88.,92.,96.,100.,104.,LAST_X])
+		var middle=Vector3(LIT*.5,y,z)
+		box(middle+Vector3.UP*.005,Vector3(LIT,.014,.185),Color("56483f"),IRON)
+		box(middle+Vector3.UP*.036,Vector3(LIT,.051,.048),EDGING,IRON)
+		box(middle+Vector3.UP*.06,Vector3(LIT,.02,.092),Color.WHITE,ZINC)
 		# Two chairs on the outer edges of each sleeper, not floating
 		# studs on the polished running surface.
-		for n in 136:
-			var x=FIRST_X+(n+.25)*6.5/9.
-			if x>LAST_X:break
+		for n in range(ceili((FIRST_X-SLEEPER_ORIGIN)/PITCH-.25),ceili((LAST_X-SLEEPER_ORIGIN)/PITCH-.25)):
+			var x=SLEEPER_ORIGIN+(n+.25)*PITCH
+			var shade=shadow_at(x)
 			for side in [-1.,1.]:
 				var seat=Vector3(x,y,z+side*.092)
-				box(seat+Vector3.UP*.009,Vector3(.119,.024,.11),EDGING,IRON)
-				box(seat+Vector3.UP*.027,Vector3(.031,.019,.04),IVORY,ZINC)
+				box(seat+Vector3.UP*.009,Vector3(.119,.024,.11),EDGING.darkened(shade),FIXTURES if shade>.91 else IRON)
+				box(seat+Vector3.UP*.027,Vector3(.031,.019,.04),IVORY.darkened(shade),FIXTURES if shade>.91 else ZINC)

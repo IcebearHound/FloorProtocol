@@ -73,6 +73,14 @@ func station():
 	expect(set_b.get_child_count()>0 and panel.visibility_range_end==0,"real opaque double-sided shell can occlude")
 	set_b.free()
 	expect(panel.visibility_range_end==65,"original distance policy restored")
+	var finish=ShaderMaterial.new()
+	panel.material_override=finish
+	for shader in [preload("res://shaders/station_enamel.gdshader"),preload("res://shaders/yellow_line.gdshader"),preload("res://shaders/consist_tube.gdshader")]:
+		finish.shader=shader
+		var painted=Occlusion.create(map)
+		expect((painted.get_child_count()>0)==(shader!=preload("res://shaders/consist_tube.gdshader")),"station occluders limited to opaque fixed skins: "+shader.resource_path)
+		painted.free()
+	panel.material_override=tile
 	for key in ["St_02","Door_003","Glass_001","Train"]:
 		panel.name=key
 		var group=Occlusion.create(map)
@@ -84,10 +92,10 @@ func station():
 	shadows.free()
 	var cam=Camera3D.new(); map.add_child(cam)
 	cam.current=true; cam.set_cull_mask_value(3,false)
-	for at in [Vector3(-10,-4.3,-74),Vector3(20,1.6,-73.),Vector3(-22,-8,-55)]:
+	for at in [Vector3(-10,-4.3,-74),Vector3(20,1.6,-73.),Vector3(-22,-8,-55),Vector3(73.,-8.5,-70.)]:
 		cam.position=at
 		expect(Space.view_distance(site,cam)==1500.,"open and street stairs retain full reach")
-	for at in [Vector3(20,-8.4,-71),Vector3(50,-8.5,-77)]:
+	for at in [Vector3(20,-8.4,-71),Vector3(50,-8.5,-77),Vector3(75.,-8.5,-81.),Vector3(104.,-8.5,-81.)]:
 		cam.position=at
 		for i in 12:
 			cam.rotation=Vector3(-.9+i*.16,i*PI/6.,0)

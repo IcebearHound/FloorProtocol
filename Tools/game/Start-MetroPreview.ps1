@@ -1,10 +1,16 @@
 param(
     [ValidateSet('Dawn','Facility')][string]$Stage='Dawn',
-    [switch]$Check
+    [switch]$Check,
+    [switch]$CheckViews
 )
 
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+if ($CheckViews) {
+    if ($Stage -ne 'Dawn') { throw 'The B10 sightline check requires the Dawn station.' }
+    $Check=$true
+    Wait-EngineFence
+}
 $build=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../Build')).Path
 $project=Join-Path $build 'floor-protocol'
 $engine=Join-Path $build 'tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'
@@ -23,18 +29,30 @@ try {
     $log=Join-Path $profileRoot 'preview.log'
     $options='--windowed'
     $style='Normal'
-    if ($Check) {
+    if ($CheckViews) {
+        $style='Hidden'
+        $options='--windowed --unfocusable --resolution 1152x720 --position -12000,-12000 --audio-driver Dummy --max-fps 90 --quit-after 16000'
+    } elseif ($Check) {
         $style='Hidden'
         $options='--headless --max-fps 120 --quit-after 24000'
     }
     $arguments='--log-file "'+$log+'" --path "'+$project+'" '+$options+' res://dev/preview_metro.tscn -- --development --five-day-dev'
     if ($Check) { $arguments+=' --preview-check' }
+    if ($CheckViews) { $arguments+=' --preview-sightlines' }
     $game=Start-Process -FilePath $engine -WorkingDirectory $project -ArgumentList $arguments -WindowStyle $style -Wait -PassThru
     if ($game.ExitCode -ne 0) {
         if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 20 }
         throw "Metro preview exited with code $($game.ExitCode)."
     }
     if ($Check) {
+        if ($CheckViews) {
+            $report=Select-String -LiteralPath $log -Pattern '^METRO_SIGHTLINES control=true views=\d+ failures=0$'
+            if (!$report) {
+                Get-Content -LiteralPath $log -Tail 30
+                throw 'The B10 sky-leak check did not pass.'
+            }
+            Write-Host $report.Line
+        }
         if (!(Select-String -LiteralPath $log -SimpleMatch 'METRO_PREVIEW_OK') -or (Select-String -LiteralPath $log -Pattern 'ERROR:|SCRIPT ERROR|leaked at exit')) {
             Get-Content -LiteralPath $log -Tail 30
             throw "Failed to enter the $Stage platform."

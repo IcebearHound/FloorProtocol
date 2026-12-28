@@ -19,24 +19,9 @@ static func baggage(frame: Node3D,center: Vector3) -> Node3D:
 		casework.rod(Vector3(x,.102,0),Vector3(x,.791,0),.014,STEEL)
 		casework.box(Vector3(x,.126,0),Vector3(.082,.047,.067),RUBBER)
 	casework.mount(panel,"Cabinet")
-	var glyph=new()
-	var glow=Color("ffcf77")
-	var mid=Vector3(-.437,-.014,.056)
-	glyph.box(mid,Vector3(.14,.091,.005),glow)
-	glyph.box(mid+Vector3.UP*.051,Vector3(.063,.029,.005),glow)
-	for side in [-1.,1.]:
-		glyph.box(Vector3(.479*side,-.077,.057),Vector3(.087,.008,.005),glow)
-		glyph.box(Vector3(.469+.024*side,-.001,.057),Vector3(.077,.014,.005),glow,PAINT,Basis(Vector3.BACK,side*.711))
-	var icon=glyph.mount(panel,"Luggage")
-	var light=icon.get_active_material(0)
-	light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	var nameplate=Label3D.new(); nameplate.name="Boarding"
-	panel.add_child(nameplate); nameplate.position=Vector3(.016,0,.056)
-	nameplate.text="带好工具箱，上车"
-	nameplate.font=preload("res://scripts/registry_skin.gd").BODY
-	nameplate.font_size=48; nameplate.pixel_size=.00198
-	nameplate.modulate=Color("cfefdd"); nameplate.outline_size=0
-	nameplate.double_sided=false; nameplate.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	const Signs=preload("res://scripts/campaign/station_signs.gd")
+	var lens=Signs.fit(panel,Signs.TOOLBOX,Vector3(0,0,.056),Vector2(1.127,.174))
+	lens.name="Boarding"
 	panel.hide()
 	return panel
 
@@ -117,9 +102,9 @@ static func crossing(body: Node3D,width: float,height: float,metro: bool):
 					b.box(edge+Vector3(x+.118*(j-1),0,0),Vector3(.063,.14,.014),SAFFRON,PAINT,Basis(Vector3.BACK,.47 if i<2 else -.47))
 	b.mount(body,"EnamelCrossbars")
 
-static func transfer(parent: Node3D,offset: Vector3):
+static func transfer(parent: Node3D):
 	var b=new()
-	b.locate(Vector3(20,-9.271,-73.83),PI)
+	b.locate(Vector3(0,.78,-.35),PI)
 	for x in [-1.2,1.2]:
 		b.box(Vector3(x,-.366,.28),Vector3(1.212,.54,.046),ENAMEL)
 		b.box(Vector3(x,-.159,.31),Vector3(1.216,.027,.018),IVORY)
@@ -127,7 +112,7 @@ static func transfer(parent: Node3D,offset: Vector3):
 			b.rod(Vector3(x+.53*side,-.62,.315),Vector3(x+.53*side,-.104,.315),.014,STEEL)
 	b.clipboard(Vector3(.795,0,.057),-.069)
 	b.stamp(Vector3(1.64,0,.105))
-	b.mount(parent,"TransferLuggage").position=offset
+	b.mount(parent,"TransferLuggage")
 
 static func platform(scene: Node3D,train: Node3D):
 	carriage(train,Vector3(0,1.472,0),PI/2)

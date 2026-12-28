@@ -40,7 +40,9 @@ func inspect_grades():
 	report_name="UNDERGROUND_GRADES"
 	var underground=map.get_node("Underground")
 	collect(underground)
-	if game: collect(game.campaign.five_day.underground.well.root)
+	if game:
+		collect(game.campaign.five_day.underground.well.root)
+		collect(game.campaign.five_day.false_platform.portal)
 	var cuts=load("res://assets/huaiyin-v6-metro-geometry.res").get_meta("cuts")
 	check(map.get_meta("metro_geometry_patches_applied",-1)==cuts.size(),"all authored wall and shaft cuts applied")
 	var entrances=["H","P","N","A02_Bathroom","M"]
@@ -128,11 +130,11 @@ func travel():
 	var previous=c.public.five_day.event
 	var from=map.to_global(Vector3(28,FLOOR+1,-74))
 	var to=map.to_global(Vector3(30,FLOOR+1,-74))
-	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1)).is_empty(),"platform closed before evacuation")
+	check(platform.architecture.shutter.visible and not space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1)).is_empty(),"platform closed before evacuation")
 	c.public.five_day.event="E-01"; platform.visuals()
 	await physics_frame
 	check(space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1)).is_empty(),"evacuation opens the original cap")
-	collect(platform.portal)
+	station_shell(platform)
 	strip("open platform passage",Vector3(28.5,FLOOR,-74),Vector3(30.07,FLOOR,-74),87)
 	check(absf(support(Vector3(29.1037,FLOOR,-74))-FLOOR)<.003,"support at open door joint")
 	for route in [
@@ -160,6 +162,94 @@ func travel():
 	c.public.five_day.event=previous; platform.visuals()
 	await physics_frame
 	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1)).is_empty(),"leaving evacuation restores the cap")
+
+# Probe the actual rendered skin, not just the invisible support slab or
+# collision backs. A white frame can be a missing return OR a closure that
+# exists in the world but lies beyond the player's near underground lens.
+func station_shell(platform):
+	var station=map.get_node("Underground/B10")
+	var layout=platform.architecture
+	var evac=game.campaign.five_day.evacuation
+	check(not layout.shutter.visible and platform.portal.visible,"in service: full-height bay without a suspended wall")
+	var deck=layout.deck
+	var same=true
+	for slab in [station.get_node("St_03"),platform.portal,station.get_node("St_01"),station.get_node("St")]:
+		same=same and slab.get_active_material(0)==deck and slab.get_active_material(1)==deck
+	check(same and map.get_node("Underground/MetroEnclosure/UnusedBayFloor").get_active_material(0)==deck,"one world-space finish covers all five platform bays")
+	var study=map.get_node("Underground/MetroLayoutStudy")
+	var enclosure=map.get_node("Underground/MetroEnclosure")
+	var stairs=[station.get_node("Stairs"),station.get_node("Stairs_01"),study.get_node("SewerPortalThreshold"),
+		study.get_node("ServiceGallery/Floor"),study.get_node("StairApproach/Floor"),study.get_node("ServiceLanding/Floor")]
+	for i in 24: stairs.append(study.get_node("ServiceStep"+str(i)))
+	check(stairs.all(func(step):return step.get_active_material(0)==deck) and deck.get_shader_parameter("stone")!=null,"same terrazzo, origin and coursing over both stairs and all service transitions")
+	var walls_at=[study.get_node("GalleryWestEnd"),study.get_node("ServiceStairWall1"),study.get_node("ServiceLanding/Wall-1"),
+		station.get_node("Column"),enclosure.get_node("UnusedBaySideWall"),enclosure.get_node("WestPlatformEnd")]
+	check(walls_at.all(func(wall):return wall.get_active_material(0)==layout.lining) and layout.lining.get_shader_parameter("porcelain")!=null,"glazed ceramic returns at service corners, landings, pillar and end wall")
+	check(evac.counter.basis.z.dot(Vector3.FORWARD)>.99 and evac.counter.position.z> -72.1,"service window faces the rail and keeps the aisle open")
+	var a_wall=map.to_global(Vector3(36.64,FLOOR+2.36,-70.479))
+	var b_wall=a_wall+Vector3.BACK*.64
+	for segment in [[a_wall,b_wall],[b_wall,a_wall]]:
+		var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(segment[0],segment[1],1))
+		check(not hit.is_empty() and platform.portal.is_ancestor_of(hit.collider),"the fitted wall keeps its solid face in both directions")
+	var ledge=map.to_global(Vector3(76.38,-9.84328,-78.61))
+	var passage=space.intersect_ray(PhysicsRayQueryParameters3D.create(ledge,ledge+Vector3.RIGHT*3.75,1))
+	var across=ledge+Vector3.RIGHT*2.51
+	var closure=space.intersect_ray(PhysicsRayQueryParameters3D.create(across,across+Vector3.BACK*.61,1))
+	check(passage.is_empty() and not closure.is_empty() and closure.position.z-across.z>.33,"old connector is sealed at the wall, not across the middle of the service walk")
+	var patch=evac.Station.clear_window(Vector3(20.,FLOOR,-71.95))
+	check(patch.z< -72.6 and evac.Station.clear_window(patch)==patch,"recover a legacy aisle save exactly once")
+	# The return used to be one triangle sheet parallel to the tracks.
+	var open_bay=true
+	for h in [.32,1.6,2.83,3.87]:
+		var a=map.to_global(Vector3(25.42,FLOOR+h,-76.6))
+		var b=map.to_global(Vector3(29.67,FLOOR+h,-74.0))
+		for pair in [[a,a+Vector3.FORWARD*.92],[b,b+Vector3.LEFT*1.17]]:
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(pair[0],pair[1],1)).is_empty(): open_bay=false
+	check(open_bay,"no invisible fin or hanging end cap across the former stair bay")
+	var faces=PackedVector3Array()
+	var parts=[station.get_node("St_03"),platform.portal,station.get_node("St_01"),station.get_node("St"),station.get_node("Stairs")]
+	parts.append(map.get_node("B10Concourse/PlatformHardware"))
+	for host in [map.get_node("Underground/MetroEnclosure"),map.get_node("Underground/MetroLayoutStudy"),layout]:
+		for item in host.find_children("*","MeshInstance3D",true,false):
+			if item.is_visible_in_tree(): parts.append(item)
+	for part in parts:
+		var pose=map.global_transform.affine_inverse()*part.global_transform
+		faces.append_array(pose*part.mesh.get_faces())
+	var walls=TriangleMesh.new()
+	if not walls.create_from_faces(faces):
+		check(false,"renderable station triangle set")
+		return
+	var track=Vector3(9.21,FLOOR+1.56,-79.29)
+	check(walls.intersect_segment(track,track+Vector3.FORWARD*.651).is_empty(),"upper stair skirt does not cross the east track")
+	# The last collar must not become visible through the coach roof or
+	# sides during braking. Sweep the actual car profile past its final stop.
+	var car=evac.train_source
+	var gauge: AABB=map.global_transform.affine_inverse()*car.global_transform*car.mesh.get_aabb()
+	var run=preload("res://scripts/campaign/five_day_train_departure.gd").DISTANCE
+	var intruder={}
+	for iy in 23:
+		for iz in 17:
+			# Exclude only the wheel/rail contact plane.
+			var point=Vector3(gauge.end.x,lerpf(gauge.position.y+.006,gauge.end.y,iy/22.),lerpf(gauge.position.z,gauge.end.z,iz/16.))
+			intruder=walls.intersect_segment(point,point+Vector3.RIGHT*(run+.5))
+			if not intruder.is_empty(): break
+		if not intruder.is_empty(): break
+	check(intruder.is_empty(),"lining and iron rings clear the coach through braking and 50 cm beyond: "+str(intruder))
+	var missed=0; var sample=""; var rays=0
+	var sight=preload("res://scripts/campaign/campaign_space.gd").B10_SIGHT
+	for origin in [Vector3(8.82,-8.48,-78.1),Vector3(12.,-8.48,-74.03),Vector3(20.,-8.95,-74.61),Vector3(29.91,-8.45,-77.35),
+			Vector3(47.07,-8.46,-75.8),Vector3(66.,-8.5,-77.9),Vector3(51.,-8.5,-81.28),
+			Vector3(70.29,-8.46,-78.21),Vector3(73.,-8.5,-81.28),Vector3(75.16,-8.65,-81.08),Vector3(99.,-8.5,-81.28)]:
+		for i in 180:
+			var forward=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/180.)
+			for pitch in [-.91,-.67,-.33,-.085,0.,.071,.32,.87]:
+				var ray=(forward+Vector3.UP*pitch).normalized()
+				var depth=(sight.get_support(ray)-origin).dot(ray)
+				rays+=1
+				if walls.intersect_segment(origin,origin+ray*depth).is_empty():
+					missed+=1
+					if sample.is_empty(): sample=str(origin)+" → "+str(ray)
+	check(missed==0,"enclosed sightlines from stairs, platform and carriage: %d/%d"%[rays-missed,rays]+(" first leak "+sample if missed else ""))
 
 func both(a: Vector3,b: Vector3):
 	await walk(a,b)

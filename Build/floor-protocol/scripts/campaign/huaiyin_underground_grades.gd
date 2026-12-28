@@ -25,6 +25,19 @@ static func apply(world: Node3D):
 	builder.drainage()
 	builder.station()
 
+# The upper stair skirt was authored down to platform level, through
+# the east running bore. Keep only the part above the ceiling. Run after
+# either a packed or a live layout has supplied the mirrored shell.
+static func fit_upper_return(world: Node3D,wall: MeshInstance3D) -> Dictionary:
+	var builder=new(); builder.map=world
+	if builder.bounds(wall).position.y>= -5.37: return {}
+	var collider=wall.find_children("*","CollisionShape3D",true,false)[0]
+	var original={"wall":wall,"mesh":wall.mesh,"collider":collider,"shape":collider.shape}
+	builder.fit(wall,func(p: Vector3,_surface: int,_lap: float):
+		p.y=maxf(p.y,-5.35)
+		return p)
+	return original
+
 func bounds(node: MeshInstance3D) -> AABB:
 	return Frame.relative(map,node)*node.get_aabb()
 
@@ -58,7 +71,7 @@ func fit(node: MeshInstance3D,adjust: Callable):
 			faces.append(support[a]); faces.append(support[c if flip else b]); faces.append(support[b if flip else c])
 		arrays[Mesh.ARRAY_INDEX]=kept; arrays[Mesh.ARRAY_VERTEX]=vertices
 		var material=node.mesh.surface_get_material(surface)
-		if material.resource_name in ["concrete_base","brick_modern_01"]: arrays=ring_faces(arrays)
+		if material and material.resource_name in ["concrete_base","brick_modern_01"]: arrays=ring_faces(arrays)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		mesh.surface_set_material(surface,material)
 	node.mesh=mesh

@@ -43,7 +43,7 @@ func optics(owner,source: String,split: bool=false):
 func frame_camera():
 	if not reader.shots.has(station): return
 	var pose=reader.shots[station]
-	var root=reader.train_tag if station=="five_evac_train" else reader
+	var root=reader.train_tag if station=="five_evac_train" else reader.e.counter
 	camera.global_position=root.to_global(pose[0])
 	camera.look_at(root.to_global(pose[1]))
 	camera.fov=pose[2]
@@ -56,7 +56,9 @@ func frame_camera():
 		var ledger=reader.badge.global_position
 		var t=smoothstep(0.,1.,inspect)
 		var middle=aim.lerp(ledger,.47)+Vector3(.0,-.031,.0)
-		var where=Vector3(middle.x+.03,middle.y+.038,maxf(aim.z,ledger.z)+.81)
+		var where=root.to_local(middle)+Vector3(.03,.038,0)
+		where.z=maxf(root.to_local(aim).z,root.to_local(ledger).z)+.81
+		where=root.to_global(where)
 		camera.global_position=camera.global_position.lerp(where,t)
 		camera.look_at(root.to_global(pose[1]).lerp(middle,t))
 		camera.fov=lerpf(pose[2],30.,t)

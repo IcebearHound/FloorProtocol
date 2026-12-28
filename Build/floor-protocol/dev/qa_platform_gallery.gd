@@ -18,7 +18,8 @@ func capture_endpoint(tag: String="endpoint"):
 		print("QUERY_CONSOLE face=",query.run_id.text," carriage=",query.coach.text," check=",confirm)
 	if tag=="train-boarded":
 		check(visited and gallery.global_transform==held_at,"transfer gallery stays on the platform")
-	if tag!="station-actual-platform-leg-2": return
+	if not tag.begins_with("station-actual-platform-leg-") or visited: return
+	if absf(p.global_position.x-c.ORIGIN.x-c.five_day.evacuation.entry.x)>.65: return
 	gallery=c.map.get_node("B10Concourse/PlatformHardware")
 	held_at=gallery.global_transform; visited=true
 	check(gallery.is_visible_in_tree() and gallery.mesh.get_surface_count()<=8,"the fitted platform uses a shared static batch")

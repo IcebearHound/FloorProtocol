@@ -15,9 +15,35 @@ func route():
 		var b: AABB=leaf.node.global_transform*leaf.node.mesh.get_aabb()
 		span.append(b.end.x if leaf.side<0 else b.position.x)
 	if not check(absf(span[0]-span[1])<.003 and absf(span[0]-c.ORIGIN.x-e.entry.x)<.003,"closed sliding leaves actually meet over the boarding barrier"): return
+	if not e.Space.active(c):
+		if not printed_guides(): return
+		var body: AABB=e.train_source.global_transform*e.train_source.mesh.get_aabb()
+		if not check(absf(body.get_center().x-span[0])<.003 and absf(e.threshold.position.x-e.entry.x)<.003,"the closed pair covers the native opening, not an offset cut through a jamb"): return
 	if not check(t.badge.text==e.state().sources.staff.credential and t.section.text==e.state().sources.entrance.section,"yellow line stand belongs to this save"): return
 	await capture_endpoint("arrival")
 	await dawn_evacuation_route()
+
+func printed_guides() -> bool:
+	const Prints=preload("res://scripts/campaign/station_signs.gd")
+	const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
+	var fascia=c.map.get_node("Underground/MetroLayoutStudy/StationSignPanel").get_active_material(0)
+	if not check(fascia.albedo_color.is_equal_approx(Wayfinding.METRO) and fascia.emission.is_equal_approx(Wayfinding.METRO),"north entrance enamel and backing light match after street dressing"): return false
+	var present={}
+	for panel in c.map.find_children("*","MeshInstance3D",true,false):
+		if not panel.has_meta("station_print") or not panel.is_visible_in_tree(): continue
+		var key=panel.get_meta("station_print")
+		var mat=panel.get_active_material(0)
+		if not Prints.PRINTS.has(key) or not mat is StandardMaterial3D: return check(false,"unknown station print "+str(key))
+		var source=Prints.PRINTS[key][0]
+		if mat.albedo_texture!=source or mat.emission_texture!=source or mat.no_depth_test:
+			return check(false,"the lamp illuminates its own printed lens: "+str(key))
+		present[key]=true
+	# The false queue and the inside-boarding lightbox are both dark
+	# on arrival. Their own route checks inspect them when they turn on.
+	for key in Prints.PRINTS:
+		if present.has(key)!=(key not in [Prints.CHECK_IN,Prints.TOOLBOX]):
+			return check(false,"incorrect arrival visibility for station print "+str(key))
+	return check(true,"station print set fitted from street to train, including both faces of the north entrance")
 
 func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:
 	if label=="original station walkway and public stair":
@@ -75,7 +101,7 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 
 func capture_endpoint(tag: String="endpoint"):
 	var e=c.five_day.evacuation
-	if tag=="station-actual-platform-leg-2":
+	if tag.begins_with("station-actual-platform-leg-") and absf(p.global_position.x-c.ORIGIN.x-e.entry.x)<=.65:
 		# At the platform turn, look down the last stretch of guide strip.
 		var delta=e.entry+c.ORIGIN-p.global_position
 		p.yaw=atan2(-delta.x,-delta.z); p.pitch=-.25

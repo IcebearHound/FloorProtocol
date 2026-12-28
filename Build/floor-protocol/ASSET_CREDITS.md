@@ -483,3 +483,5 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 巨信钱包的槐荫里水塔版画（`assets/ui/registry/juxin_balcony.png`）由本项目使用 OpenAI ImageGen 原创生成。
 
 暂停菜单的打孔票纸（`assets/ui/registry/shift_stub.png`）由本项目使用 OpenAI ImageGen 原创生成。文字、日期、印章和读数均由游戏现场绘制。
+
+槐荫里站的陶板壁画《过江》、水磨石骨料与 24 款导向和设备标牌（`assets/fieldwork/huaiyin_{dawn,aggregate,signpost,services,marquee,portals,returns,fittings}.png`）由本项目使用 OpenAI ImageGen 原创生成。站厅拱肋、值班室、灯箱、护栏和壁画分片按站体尺寸构造；车次与交接状态由游戏实时绘制。

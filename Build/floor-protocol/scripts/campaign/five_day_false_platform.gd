@@ -3,6 +3,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Existing station and maintenance passages; no scene teleport on the false route.
 const Library=preload("res://scripts/asset_library.gd")
 const Containment=preload("res://scripts/campaign/false_platform_containment.gd")
+var architecture
 const FLOOR=-10.07639
 var WAIT:
 	get: return Space.point(c,"B10",Vector3(23,FLOOR+.025,-74))
@@ -51,17 +52,20 @@ func setup(world):
 	visuals_initialized=false
 	_world=weakref(world); c=w.c; train=[]; targets=[]; labels=[]; crowd=[]; prompted=false
 	var station=c.map.get_node("Underground/B10"); var lib=Library.new()
-	# The imported repeated platform segment has a solid end cap at x=29.1.
-	# Open only that cap; retain the source floor, roof, wall materials and rail edge.
+	# Keep the imported geometry intact for teardown. On the long B10
+	# platform a single de-partitioned bay remains in place in every phase;
+	# the shutter (not the floor or the walls) is the moving boundary.
+	const Cut=preload("res://scripts/campaign/vent_geometry_cut.gd")
 	var original=station.get_node("St_02")
 	portal_original={"node":original,"visible":original.visible,"layers":{}}
 	for body in original.find_children("*","PhysicsBody3D",true,false): portal_original.layers[body]=body.collision_layer
 	portal=original.duplicate(); portal.name="FalsePlatformPassage"; w.root.add_child(portal); portal.global_transform=original.global_transform
-	# Open the cap through its toe, not through the tiles, tactile strip
-	# and platform edge underneath the doorway.
-	var wall="" if Space.active(c) else "tile_tile"
-	preload("res://scripts/campaign/vent_geometry_cut.gd").cut(self,portal,AABB(c.ORIGIN+Space.point(c,"B10",Vector3(28.8,FLOOR-.025,-79.1)),Vector3(.7,3.18,8.5)),false,true,wall)
-	if not Space.active(c):
+	if Space.active(c):
+		Cut.cut(self,portal,AABB(c.ORIGIN+Space.point(c,"B10",Vector3(28.8,FLOOR-.025,-79.1)),Vector3(.7,3.18,8.5)),false,true)
+	else:
+		# Remove both sides of the unused stair return in one operation.
+		# The rear lining is at -70.185, just beyond the limit of the cut.
+		Cut.cut(self,portal,AABB(c.ORIGIN+Vector3(23.82,FLOOR-.04,-77.19),Vector3(5.68,4.82,6.99)),false,true,"tile_tile")
 		# The native flat platform is rendered at FLOOR. Its coplanar thin
 		# triangle seams can recover the capsule below the one-sided surface.
 		# Support only that measured standing slab, ending before the rail lip;
@@ -76,9 +80,12 @@ func setup(world):
 		var cut=AABB(c.ORIGIN+slab.position+Vector3.UP*.18,Vector3(slab.size.x,.04,slab.size.z))
 		platform_shapes=[]
 		var enclosure=c.map.get_node("Underground/MetroEnclosure")
-		for floor_mesh in [portal,station.get_node("St_02"),station.get_node("St_01"),station.get_node("St"),station.get_node("St_03"),enclosure.get_node("UnusedBayFloor"),enclosure.get_node("MaintenanceLanding")]:
+		for floor_mesh in [portal,station.get_node("St_01"),station.get_node("St"),station.get_node("St_03"),enclosure.get_node("UnusedBayFloor"),enclosure.get_node("MaintenanceLanding")]:
 			platform_shapes.append_array(preload("res://scripts/campaign/platform_collision.gd").replace(floor_mesh,cut))
 		platform_support.collision_layer=1
+		architecture=preload("res://scripts/campaign/huaiyin_station.gd").new()
+		w.root.add_child(architecture)
+		architecture.install(c,station,enclosure,portal)
 	var box=lib.bounds(station.get_node("subway_car"),station.global_transform).grow(.08)
 	for node in station.get_children():
 		if not node is MeshInstance3D or str(node.name).begins_with("St"): continue
@@ -124,15 +131,9 @@ func mount_gate_notice():
 	paint.emission_enabled=true; paint.emission=Color("d49147"); paint.emission_energy_multiplier=.48
 	batch_piece(board,"Enamel",Vector3.ZERO,Vector3(4.6,.49,.045),enamel)
 	batch_piece(board,"Line",Vector3(0,-.226,.025),Vector3(4.57,.028,.006),paint)
-	batch_piece(board,"RouteIndex",Vector3(-1.96,.012,.025),Vector3(.62,.43,.006),paint)
-	batch_piece(board,"Divider",Vector3(-.402,.012,.025),Vector3(.014,.254,.006),paint)
-	for spec in [["02",-1.955,.0069],["核验区",-1.01,.0057],["请在白线外等候",.94,.00535]]:
-		var letters=label(spec[0],Vector3.ZERO,0)
-		letters.reparent(board,false); letters.position=Vector3(spec[1],.02,.031)
-		letters.font=preload("res://scripts/registry_skin.gd").INDEX if spec[0]=="02" else preload("res://scripts/registry_skin.gd").BODY
-		letters.font_size=44; letters.pixel_size=spec[2]; letters.outline_size=0
-		letters.modulate=Color("151b19") if spec[0]=="02" else Color("e1e9df")
-		letters.double_sided=false
+	const Signs=preload("res://scripts/campaign/station_signs.gd")
+	var legend=Signs.fit(board,Signs.CHECK_IN,Vector3(0,.012,.026),Vector2(3.913,.414))
+	legend.material_override.emission_energy_multiplier=.48
 
 func mount_batch_station(lib) -> Node3D:
 	var fixture=Node3D.new(); fixture.name="PlatformBatchFixture"; w.root.add_child(fixture)
@@ -163,6 +164,8 @@ func mount_batch_station(lib) -> Node3D:
 	plate_text.reparent(batch_plate,false)
 	plate_text.position=Vector3(0,0,-.012)
 	plate_text.pixel_size=.0046
+	# The long station has recessed white stops in the shared deck.
+	if architecture: return fixture
 	# Use worn white stops along the actual drop plane, separate from the
 	# original continuous yellow stripe on the rail edge. No extra collider.
 	var paint=StandardMaterial3D.new(); paint.albedo_color=Color("#deddd1"); paint.roughness=1
@@ -178,7 +181,19 @@ func queue_point(i: int) -> Vector3:
 
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body)
-	var shape=CollisionShape3D.new(); shape.shape=mesh.mesh.create_trimesh_shape(); body.add_child(shape)
+	var shape=CollisionShape3D.new(); body.add_child(shape)
+	if Space.active(c):
+		shape.shape=mesh.mesh.create_trimesh_shape()
+		return
+	# The v6 import is mirrored. Keep physics in an unreflected frame,
+	# like the source kit, rather than reversing the working wall faces.
+	var faces=mesh.transform*mesh.mesh.get_faces()
+	if mesh.transform.basis.determinant()<0:
+		for i in range(0,faces.size(),3):
+			var tmp=faces[i+1]; faces[i+1]=faces[i+2]; faces[i+2]=tmp
+	body.transform=mesh.transform.affine_inverse()
+	var skin=ConcavePolygonShape3D.new()
+	skin.set_faces(faces); skin.backface_collision=true; shape.shape=skin
 
 func label(text: String,at: Vector3,angle: float) -> Label3D:
 	var node=Label3D.new(); w.root.add_child(node); node.text=text; node.position=at; node.rotation.y=angle
@@ -346,7 +361,11 @@ func effect(task: String,who: Dictionary):
 				row.position=[at.x,at.y,at.z]
 		state().opened=true
 		c.send_message(int(who.id),"横杆已移到盖板旁。对准原梯道按 E，然后按住 S 下行，W可反向返回。地铁方向分隔闸可用 E 开合。")
-	elif task=="back": state().returned=true; state().opened=false
+	elif task=="back":
+		state().returned=true; state().opened=false
+		# The authoritative input can precede the next rendered frame
+		# (or an immediate pause). Silence the gate in the same step.
+		cues.reset()
 
 func request(id: int,value: String,key: String):
 	if not c.game.players.has(id) or not active(c.model.data): return
@@ -550,17 +569,17 @@ func pursue(index: int,actor,target,count: int,dt: float):
 func visuals():
 	var visible=active(c.public); var f=c.public.five_day; var s=f.world.get("false_platform",{})
 	var passage=visible or f.event in ["E-01","E-02"]
-	# The later real-platform passage still gets its own transition. Once
-	# inactive, leave the settled source geometry and colliders alone.
 	if visuals_initialized and not visible and not visuals_active and passage==visuals_passage: return
 	if visible and not visuals_active:
 		preload("res://scripts/campaign/rainmark_sign.gd").fit(gate)
 		for body in crowd:
 			preload("res://scripts/campaign/visiting_clothes.gd").imitation(body.avatar)
 	visuals_initialized=true; visuals_active=visible; visuals_passage=passage
-	portal_original.node.visible=not passage and portal_original.visible; portal.visible=passage
-	for body in portal_original.layers: body.collision_layer=0 if passage else portal_original.layers[body]
-	for body in portal.find_children("*","PhysicsBody3D",true,false): body.collision_layer=1 if passage else 0
+	if architecture: architecture.gate(passage,f.event in ["E-01","E-02"])
+	var fitted=architecture!=null or passage
+	portal_original.node.visible=not fitted and portal_original.visible; portal.visible=fitted
+	for body in portal_original.layers: body.collision_layer=0 if fitted else portal_original.layers[body]
+	for body in portal.find_children("*","PhysicsBody3D",true,false): body.collision_layer=1 if fitted else 0
 	for record in train:
 		if is_instance_valid(record.node): record.node.visible=false if visible else record.visible
 		for body in record.layers:
@@ -587,6 +606,8 @@ func visuals():
 
 func restore():
 	visuals_initialized=false; near_line.clear(); cues.reset()
+	if is_instance_valid(architecture): architecture.restore()
+	architecture=null
 	if containment!=null: containment.restore(); containment=null
 	preload("res://scripts/campaign/platform_collision.gd").restore(platform_shapes); platform_shapes=[]
 	if is_instance_valid(portal_original.get("node")):

@@ -82,7 +82,7 @@ func nearby(id: int,behind_line: bool) -> bool:
 	var p=e.c.game.players.get(id); var target=e.c.targets.get("five_evac_receiver")
 	if not is_instance_valid(p) or not is_instance_valid(target) or not is_instance_valid(actor) or p.downed or p.hidden or p.traversing: return false
 	if str(e.c.member_tokens.get(id,"")).is_empty(): return false
-	var offset=p.global_position-(target.global_position-Vector3.UP*1.1)
+	var offset=e.counter.to_local(p.global_position)-e.counter.to_local(target.global_position-Vector3.UP*1.1)
 	if absf(offset.y)>1 or absf(offset.x)>3.0 or offset.z>6 or offset.z<(-1.5 if not behind_line else 2.4): return false
 	return e.c.game.clear_line(p.global_position+Vector3.UP*1.5,actor.global_position+Vector3.UP*1.4)
 func announce(key: String,id: int):

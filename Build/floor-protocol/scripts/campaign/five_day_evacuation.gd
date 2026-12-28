@@ -19,6 +19,8 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var props: Node3D
+var counter: Node3D
+const Station=preload("res://scripts/campaign/huaiyin_station.gd")
 var signs={}
 var staff=[]
 var observed={}
@@ -67,9 +69,14 @@ func setup(world):
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
 	for row in [["five_evac_steps","闸后额外脚步 · 停步核查",steps],["five_evac_sign","维护区段 · 图纸与拓印",junction],["five_evac_bridge","浅水桥 · 全员传递物资",bridge]]:
 		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2])
-	# The opposite wall stops a capsule at Z -70.46. Leave a real
-	# standing lane behind the stripe, including the greeting's 30 cm inset.
-	var receiver=Space.point(c,"B10",Vector3(20,-10.05139,-73.48))
+	# Register personnel, phones, inspection cameras and the queue to the
+	# same service window. Its local +Z is always the passenger side.
+	counter=Node3D.new(); counter.name="TransferDesk"; props.add_child(counter)
+	if Space.active(c):
+		counter.position=Space.point(c,"B10",Vector3(20,-10.05139,-73.48))
+	else:
+		counter.position=Station.COUNTER
+		counter.rotation.y=PI
 	# Aim at the actual person or equipment, not at empty air above the
 	# player's own shoes. The approach remains in the public lane.
 	for row in [
@@ -77,22 +84,26 @@ func setup(world):
 		["five_evac_phone","社区电话",Vector3(-1.2,.94,-.23),Vector3(-1.2,0,1.42)],
 		["five_evac_terminal","列车终端",Vector3(1.2,1.05,-.23),Vector3(1.2,0,1.42)],
 		["five_evac_medic","医务交接",Vector3(.38,1.39,0),Vector3(.39,0,1.92)]]:
-		w.anchor(row[0],row[1],receiver+row[2],receiver+row[3])
-	build_checkpoint(receiver)
-	preload("res://scripts/campaign/line_fittings.gd").transfer(props,Space.offset(c,"B10"))
+		w.anchor(row[0],row[1],counter.transform*row[2],counter.transform*row[3])
 	station_solids=[]
+	build_checkpoint()
+	preload("res://scripts/campaign/line_fittings.gd").transfer(counter)
+	if not Space.active(c):
+		station_solids.append(Station.service_window(counter))
+		station_solids.append_array(Station.waiting_area(props))
 	for x in [-1.2,1.2]:
-		var desk=Library.new().instantiate("office/desk2_weathered"); props.add_child(desk); var bounds=Library.new().bounds(desk)
-		desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=receiver+Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
-		for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
+		var desk=Library.new().instantiate("office/desk2_weathered"); counter.add_child(desk); var bounds=Library.new().bounds(desk)
+		desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
+		if Space.active(c):
+			for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
 	var extension=preload("res://scripts/campaign/five_day_assets.gd").instantiate("evac_callback_phone")
-	props.add_child(extension)
-	extension.position=receiver+Vector3(-1.18,.783,-.29)
-	label("terminal_screen","",receiver+Vector3(1.2,1.062,-.122))
+	counter.add_child(extension)
+	extension.position=Vector3(-1.18,.783,-.29)
+	label("terminal_screen","",Vector3(1.2,1.062,-.122))
 	signs.terminal_screen.billboard=BaseMaterial3D.BILLBOARD_DISABLED
 	signs.terminal_screen.outline_size=0
 	for i in 2:
-		var actor=load("res://scripts/staff_avatar.gd").new(); props.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=receiver+Vector3(-.39+i*.78,0,-.51); staff.append(actor)
+		var actor=load("res://scripts/staff_avatar.gd").new(); counter.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=Vector3(-.39+i*.78,0,-.51); staff.append(actor)
 	self.receiver.setup(self)
 	build_train()
 	# The baked station still contains the old closed end cap. Join the two
@@ -108,13 +119,12 @@ func setup(world):
 	lane=preload("res://scripts/campaign/maintenance_lane.gd").new()
 	lane.build(self,steps,junction)
 	transfer=preload("res://scripts/campaign/transfer_station.gd").new()
-	transfer.build(self,receiver)
+	transfer.build(self,counter.position)
 	observation.setup(self)
-func build_checkpoint(origin: Vector3):
+func build_checkpoint():
 	# The two desk lamps wash the staff and the actual phone and terminal.
 	# Metal fascia and painted lettering stay in perspective at every angle.
-	var rig=Node3D.new()
-	rig.name="TransferDesk"; props.add_child(rig); rig.position=origin
+	var rig=counter
 	var metal=StandardMaterial3D.new(); metal.albedo_color=Color("2b4242"); metal.roughness=.64
 	var tube=StandardMaterial3D.new(); tube.albedo_color=Color("fff2c3")
 	tube.emission_enabled=true; tube.emission=Color("fff2c3"); tube.emission_energy_multiplier=1.6
@@ -126,10 +136,10 @@ func build_checkpoint(origin: Vector3):
 		var light=OmniLight3D.new()
 		rig.add_child(light); light.position=Vector3(side*.95,1.83,.24)
 		light.light_color=Color("ffefcd") if side<0 else Color("d3efed")
-		light.light_energy=.63; light.omni_range=3.6; light.shadow_enabled=false
+		light.light_energy=.51; light.light_specular=.126; light.omni_range=3.6; light.shadow_enabled=false
 	for pair in [["five_evac_phone",-1.44],["five_evac_receiver",-.45],["five_evac_medic",.45],["five_evac_terminal",1.44]]:
 		var id=pair[0]
-		label(id,"",origin+Vector3(pair[1],2.21,-.229))
+		label(id,"",Vector3(pair[1],2.21,-.229))
 		var sign=signs[id]
 		sign.billboard=BaseMaterial3D.BILLBOARD_DISABLED; sign.outline_size=0
 		sign.font_size=40; sign.pixel_size=.0021
@@ -155,8 +165,12 @@ func build_train():
 		for body in node.find_children("*","PhysicsBody3D",true,false): door_records[-1].layers[body]=body.collision_layer
 		var distance=absf(db.get_center().z-b.end.z)*8+absf(db.get_center().x-b.get_center().x)
 		if distance<best: best=distance; selected=db
-	entry=Vector3(selected.get_center().x,-10.00145,b.end.z+.10)
-	if best==INF: entry=Vector3(b.get_center().x,-10.00145,b.end.z+.10)
+	# B10's central opening is centred on the carriage, not on the
+	# nearest 870 mm leaf. Keep the shell, threshold, paired doors,
+	# route and signal on that same datum. The compact stop is offset.
+	var compact=Space.active(c)
+	var axis=selected.get_center().x if compact and best!=INF else b.get_center().x
+	entry=Vector3(axis,-10.00145,b.end.z+.10)
 	interior=AABB(Vector3(b.position.x+.8,entry.y-.18,b.position.z+.4),Vector3(b.size.x-1.6,2.4,b.size.z-.8))
 	train_copy=train_source.duplicate(); train_frame.add_child(train_copy); train_copy.global_transform=train_source.global_transform
 	for record in w.false_platform.train:
@@ -165,7 +179,7 @@ func build_train():
 		train_parts.append({"source":record.node,"visible":record.visible,"layers":record.layers})
 	for body in train_source.find_children("*","PhysicsBody3D",true,false): train_layers[body]=body.collision_layer
 	# The source shell remains unchanged; only this event's duplicate opens.
-	var cut=AABB(c.ORIGIN+Vector3(entry.x-.68,entry.y-.05,b.end.z-.40),Vector3(1.36,2.7,.9))
+	var cut=AABB(c.ORIGIN+Vector3(entry.x-.68,entry.y-.05,b.end.z-.40),Vector3(1.36,2.7 if compact else 2.52,.9))
 	preload("res://scripts/campaign/vent_geometry_cut.gd").cut(self,train_copy,cut,false,true)
 	train_doors=[]; doors_initialized=false
 	for record in door_records:
@@ -175,8 +189,7 @@ func build_train():
 		var bodies=copy.find_children("*","PhysicsBody3D",true,false)
 		for body in bodies: body.collision_layer=0 if boarding else 1
 		train_doors.append({"node":copy,"closed":copy.position,"boarding":boarding,"side":0.,"bodies":bodies})
-	# The original entry is the centre of one leaf, not their seam. Fit
-	# the paired leaves around the actual walking gap before they slide.
+	# The open leaves retract into their own pockets.
 	var pair=train_doors.filter(func(leaf): return leaf.boarding)
 	pair.sort_custom(func(a,b): return (a.node.global_transform*a.node.mesh.get_aabb()).get_center().x<(b.node.global_transform*b.node.mesh.get_aabb()).get_center().x)
 	for i in pair.size():
@@ -193,7 +206,7 @@ func build_train():
 	# Meet that floor at the inner end of the slab; leaving a lower shelf
 	# directly against the cut shell traps its rounded floor contact on exit.
 	threshold.position=Vector3(entry.x,entry.y-.09,entry.z+.05)
-	var slab=BoxMesh.new(); slab.size=Vector3(1.36,.12,1.0); slab.material=train_source.get_active_material(0); threshold.mesh=slab
+	var slab=BoxMesh.new(); slab.size=Vector3(1.36 if compact else 1.56,.12,1.0); slab.material=train_source.get_active_material(0); threshold.mesh=slab
 	collision_for(threshold)
 	w.anchor("five_evac_train","列车车身铭牌",entry+Vector3(0,1.25,.20),entry+Vector3(0,-.04,.65))
 	# A carriage-sized interaction contains the camera, so ordinary selection
@@ -205,7 +218,7 @@ func build_train():
 	signs.five_evac_inside=preload("res://scripts/campaign/line_fittings.gd").baggage(train_frame,entry+Vector3(0,2.127,-.94))
 	for key in ["five_evac_inside","five_evac_train"]: c.targets[key].reparent(train_frame,true); c.targets[key].set_meta("approach",train_frame.to_local(c.ORIGIN+(Vector3(entry.x,entry.y,interior.get_center().z) if key=="five_evac_inside" else entry+Vector3(0,-.04,.65))))
 	bar=StaticBody3D.new(); train_frame.add_child(bar); bar.position=entry+Vector3(0,1.2,0); bar.collision_layer=1
-	var shape=CollisionShape3D.new(); bar.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(1.36,2.4,.12)
+	var shape=CollisionShape3D.new(); bar.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(1.36 if compact else 1.74,2.4,.12)
 	pa_speaker=Node3D.new(); pa_speaker.name="CarriagePASpeaker"; train_frame.add_child(pa_speaker)
 	var speaker=w.Assets.instantiate("wired_speaker"); pa_speaker.add_child(speaker)
 	var speaker_bounds=Library.new().bounds(speaker)
@@ -232,7 +245,7 @@ func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); body.add_child(shape); shape.shape=mesh.mesh.create_trimesh_shape()
 	return body
 func label(key: String,value: String,at: Vector3):
-	var n=Label3D.new(); props.add_child(n); n.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); n.font_size=22; n.pixel_size=.0035; n.billboard=BaseMaterial3D.BILLBOARD_DISABLED; n.position=at; n.text=value; signs[key]=n
+	var n=Label3D.new(); counter.add_child(n); n.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); n.font_size=22; n.pixel_size=.0035; n.billboard=BaseMaterial3D.BILLBOARD_DISABLED; n.position=at; n.text=value; signs[key]=n
 func initialize():
 	if not active(c.model.data): return
 	var f=c.model.data.five_day
@@ -259,16 +272,13 @@ func route_waypoints(key: String,from: Vector3) -> Array:
 	if c.public.get("five_day",{}).get("event","")!="E-02" or key not in ["five_evac_train","five_evac_inside"] or Space.active(c): return []
 	var point=from-c.ORIGIN
 	if point.y> -9 or point.x<11 or point.x>entry.x+2: return []
-	# The standing platform bends after the last public stair. Consume the
-	# lateral approach once feet reach the platform lane; otherwise the next
-	# waypoint would keep targeting the player's own x and never lead onward.
+	# Leave the queue by the centre aisle. Avoid both the service window
+	# and the structural column at the boarding end.
 	var stops=[]
-	if point.x<22.45 and point.z> -73.55:
-		stops.append(c.ORIGIN+Vector3(23,-10.05139,-71.95))
 	if point.x<entry.x-.65:
-		if absf(point.z+74)>.45:
-			stops.append(c.ORIGIN+Vector3(maxf(23,point.x),-10.05139,-74))
-		stops.append(c.ORIGIN+Vector3(entry.x,-10.05139,-74))
+		if absf(point.z-Station.AISLE)>.55:
+			stops.append(c.ORIGIN+Vector3(point.x,Station.FLOOR+.025,Station.AISLE))
+		stops.append(c.ORIGIN+Vector3(entry.x,Station.FLOOR+.025,Station.AISLE))
 	return stops
 func request(id: int,action: String):
 	if not active(c.model.data) or c.model.data.five_day.event!="E-01" or action!="municipal_close": return
@@ -313,6 +323,7 @@ func route_position(pos: Vector3) -> bool:
 	var at=pos-c.ORIGIN
 	return preload("res://scripts/campaign/huaiyin_metro_layout.gd").contains(c.map,pos) or AABB(Vector3(-22,-11,-57),Vector3(27,4,32)).has_point(at)
 func restore_position(pos: Vector3,fallback: Vector3) -> Vector3:
+	if not Space.active(c): pos=c.ORIGIN+Station.clear_window(pos-c.ORIGIN)
 	var local=pos-c.ORIGIN
 	# Prefer the actual standing platform over its lower rail-edge lip. A
 	# capsule can fit on that lip yet cannot step diagonally back onto the
@@ -596,7 +607,7 @@ func restore():
 		if is_instance_valid(record.node): record.node.visible=record.visible
 		for body in record.layers:
 			if is_instance_valid(body): body.collision_layer=record.layers[body]
-	props=null; train_copy=null; train_source=null; pa_speaker=null; signs={}; staff=[]; train_layers={}; door_records=[]; train_parts=[]; train_doors=[]; doors_initialized=false; journey_lights=[]; station_solids=[]; platform_link=null
+	props=null; counter=null; train_copy=null; train_source=null; pa_speaker=null; signs={}; staff=[]; train_layers={}; door_records=[]; train_parts=[]; train_doors=[]; doors_initialized=false; journey_lights=[]; station_solids=[]; platform_link=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary: return false
 	if s.has("pa_announced") and (not s.pa_announced is bool or s.pa_announced and (not s.get("boarded",false) or float(s.get("ride_seconds",0))<Departure.PA_AT)): return false

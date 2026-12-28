@@ -62,6 +62,11 @@ func adopt_toolbox():
 	# Older bridge checkpoints hid the case before reaching the train.
 	# Restore that same conserved case at its recorded far-bank landing.
 	if s.cargo.mode=="packed" and not e.state().get("boarded",false): s.cargo.mode="ground"
+	if s.cargo.mode=="ground" and not e.Space.active(e.c):
+		var drop=s.cargo.position
+		var old=Vector3(drop[0],drop[1],drop[2])
+		var clear=e.Station.clear_window(old)
+		if clear!=old: s.cargo.position=[clear.x,clear.y,clear.z]
 	if s.cargo.mode=="packed" and e.state().get("boarded",false) and not s.cargo.get("stowed",false) and not e.ride.seats.is_empty():
 		# Old boarded saves packed the conserved box at its bridge landing.
 		# Move that same box below a measured original train seat once.

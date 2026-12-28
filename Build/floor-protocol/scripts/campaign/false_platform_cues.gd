@@ -5,7 +5,6 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const CHAIN=preload("res://assets/five-day/authored/alley-chain.wav")
 const DROP=preload("res://assets/turnback/platform-drop.wav")
 var rig: Node3D
-var tiles: MeshInstance3D
 var lamp: SpotLight3D
 var glass: StandardMaterial3D
 var chain: AudioStreamPlayer3D
@@ -31,18 +30,8 @@ func mount(a):
 	# A shrouded inspection lamp is clamped to the track-side grille,
 	# aimed at one fixed tile. It does not track the first person away.
 	rig.position=Space.point(a.c,"B10",Vector3(30.8,a.FLOOR+2.84,a.Containment.RAIL+.055))
-	# The mirrored station cap has no upward receiver behind its opening.
-	# Reface just the standing slab, clear of the original yellow nosing,
-	# white stops and physical floor. The real boarding route dresses itself.
-	if not Space.active(a.c):
-		tiles=MeshInstance3D.new(); tiles.name="CheckingBay"
-		var plane=PlaneMesh.new(); plane.size=Vector2(41.6,7.3)
-		tiles.mesh=plane
-		var stone=ShaderMaterial.new()
-		stone.shader=preload("res://shaders/turnback_tiles.gdshader")
-		tiles.material_override=stone
-		tiles.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		rig.add_child(tiles); tiles.position=Vector3(49.75,a.FLOOR+.004,-73.90)-rig.position
+	# Both routes now light the same upward-facing terrazzo. A second
+	# floor here would fight the grout and cover the stencil at the gate.
 	var steel=StandardMaterial3D.new()
 	steel.albedo_color=Color("565952"); steel.roughness=.68; steel.metallic=.44
 	a.batch_piece(rig,"Mount",Vector3.ZERO,Vector3(.27,.32,.04),steel)
@@ -74,7 +63,7 @@ func reset():
 		rig.hide()
 		chain.stop(); impact.stop()
 		rig.queue_free()
-	rig=null; lamp=null; tiles=null; glass=null; chain=null; impact=null
+	rig=null; lamp=null; glass=null; chain=null; impact=null
 	footsteps.clear(); previous.clear(); strikes.clear()
 	near=false; shut=false; turned=false; next_step=0
 

@@ -50,7 +50,16 @@ func route():
 	p.yaw=-PI*.5; p.pitch=0; await step(3)
 	if not check(is_instance_valid(a.cues.lamp) and a.cues.lamp.is_visible_in_tree() and not a.cues.shut,"inspection light mounted, actual gate still open"): return
 	if not a.Space.active(c):
-		if not check(is_instance_valid(a.cues.tiles) and a.cues.tiles.is_visible_in_tree() and a.cues.tiles.global_position.y-c.ORIGIN.y-a.FLOOR<.005,"inspection bay receives light at floor level"): return
+		var deck=a.architecture.deck
+		var bay=TriangleMesh.new()
+		var floor_at=c.ORIGIN+a.queue_point(0)
+		var lit=a.portal.is_visible_in_tree() and a.portal.get_active_material(0)==deck and deck.get_shader_parameter("inspection")
+		lit=lit and bay.create_from_faces(a.portal.global_transform*a.portal.mesh.get_faces())
+		var hit=bay.intersect_segment(floor_at+Vector3.UP*.16,floor_at-Vector3.UP*.16) if lit else {}
+		if not check(not hit.is_empty() and absf(hit.position.y-c.ORIGIN.y-a.FLOOR)<.005,"inspection beam lands on the real floor below the first waiting person"): return
+		var sign=a.gate.get_node("CheckInLane02")
+		var labels=sign.find_children("StationPrint*","MeshInstance3D",false,false)
+		if not check(labels.size()==1 and labels[0].is_visible_in_tree() and labels[0].get_meta("station_print")==preload("res://scripts/campaign/station_signs.gd").CHECK_IN,"02 white-line instruction rides on the moving grille"): return
 	var before=a.cues.lamp.light_energy
 	print("PLATFORM_WAIT first=",a.crowd[0].position," last=",a.crowd[-1].position," light=",before," seen=",a.state().seen.values())
 	if not check(a.crowd[0].near(c.ORIGIN+a.queue_point(0),.1) and a.crowd[1].near(c.ORIGIN+a.queue_point(1),.1),"opened queue takes its marks from a pre-broadcast save"): return
