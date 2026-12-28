@@ -1740,7 +1740,7 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key==State.Civic.Archive.MODAL:
 			var bench=panel_body.get_node_or_null("PhotoBench")
 			if bench and bench.key_input(event): return true
-		if campaign_inventory.drop_selection(event): return true
+		if campaign_inventory.bag_input(event): return true
 		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
 		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true

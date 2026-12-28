@@ -23,6 +23,8 @@ var initialized=false
 var quiet_hud: RefCounted
 var quiet_layout=false
 var belt: Control
+const Sections=preload("res://scripts/campaign/pack_dividers.gd")
+var prior:Dictionary={}
 func setup(chapter,screen: Control):
 	c=chapter; settings.load(layout_path)
 	context="layout" if c.active else "facility"
@@ -205,6 +207,36 @@ func inventory_ready() -> bool:
 	if c.active and c.public.has("physical_items"):
 		return c.public.physical_items.get("members",{}).has(str(c.game.multiplayer.get_unique_id()))
 	return not c.active or not c.public.is_empty()
+func organized() -> Array:
+	# Stable within each cloth divider. Leave intentional shortcut order alone.
+	var groups=[[],[],[],[],[]]
+	for key in order:
+		if key!="": groups[Sections.section(key)].append(key)
+	var result=[]
+	for row in groups: result.append_array(row)
+	return result
+
+func can_receive() -> bool:
+	return order.size()<60 or order.has("")
+
+func can_undo() -> bool:
+	return not prior.is_empty() and prior.boot==c.boot_generation and prior.section==context and prior.after==order and prior.belt==quick
+
+func arrange() -> bool:
+	if not inventory_ready() or contents()!=cached_contents: return false
+	if can_undo():
+		order=prior.before
+		prior={}
+	else:
+		var next=organized()
+		if next==order: return false
+		prior={"before":order.duplicate(),"after":next.duplicate(),"belt":quick.duplicate(),"section":context,"boot":c.boot_generation}
+		order=next
+	refresh_slots()
+	save_layout()
+	play("move")
+	return true
+
 func reconcile():
 	if not inventory_ready(): return
 	var next_context="layout" if c.active else "facility"
@@ -229,6 +261,7 @@ func reconcile():
 		else: order.append(key)
 	if initialized and c.active: c.item_intro.retire_spent(cached_contents,held)
 	cached_contents=held; initialized=true
+	if not can_undo(): prior={}
 	refresh_slots(); save_layout()
 func save_layout():
 	if not initialized: return
@@ -245,6 +278,7 @@ func assign(kind: String,index: int,data: Dictionary):
 	var destination=quick if kind=="quick" else order
 	while destination.size()<=index: destination.append("")
 	var old=destination[index]; destination[index]=item; source[source_index]=old
+	prior={}
 	refresh_slots(); save_layout(); play("move")
 func return_to_bag(index: int):
 	if index<0 or index>=quick.size() or quick[index].is_empty(): return
@@ -281,6 +315,7 @@ func refresh_slots():
 			if b.kind=="bag": b.visible=b.slot_index<maxi(18 if b.pocket else 24,ceili(order.size()/6.0)*6)
 	if not bag_buttons.is_empty() and is_instance_valid(c.handbook.phone.dividers):
 		c.handbook.phone.dividers.apply(self)
+		if is_instance_valid(c.handbook.phone.pack_lid): c.handbook.phone.pack_lid.reflect()
 func make_slot(item: String,count: int,index: int,kind: String,dimensions: Vector2,lined:=false) -> Button:
 	var b=Slot.new(); b.inventory=self; b.item=item; b.slot_index=index; b.kind=kind; b.custom_minimum_size=dimensions
 	b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
@@ -319,7 +354,7 @@ func bind_pocket(event: InputEventKey) -> bool:
 	if c.modal_key!="handbook" or c.handbook.page!="inventory" or not c.panel.visible: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if not event.pressed or code<KEY_1 or code>KEY_6 or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed: return false
-	if event.echo or c.get_viewport().gui_is_dragging(): return true
+	if event.echo or c.get_viewport().gui_is_dragging() or c.handbook.phone.inventory_inspection.enlarged: return true
 	var item=c.handbook.phone.selected_item
 	if item.is_empty(): return true
 	var dest=code-KEY_1
@@ -327,6 +362,12 @@ func bind_pocket(event: InputEventKey) -> bool:
 	assign("quick",dest,{"item":item})
 	c.handbook.phone.refresh_inventory_detail()
 	return true
+
+func bag_input(event:InputEvent) -> bool:
+	if c.modal_key!="handbook" or c.handbook.page!="inventory" or not c.panel.visible: return false
+	if drop_selection(event): return true
+	var toolbar=c.handbook.phone.pack_lid
+	return is_instance_valid(toolbar) and toolbar.key_input(event)
 
 func drop_selection(event: InputEvent) -> bool:
 	if not event is InputEventKey or event.echo or not event.pressed or event.alt_pressed or event.is_command_or_control_pressed(): return false

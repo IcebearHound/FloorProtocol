@@ -19,6 +19,15 @@ func drill():
 	if not check(inv.order.has("fuse"),"new fuse in main bag"): return
 	await click(phone.inventory_bag_slots[inv.order.find("fuse")])
 	if not check(phone.selected_item=="fuse" and phone.inventory_drop.visible,"can put the original on the floor"): return
+	var hand=p.inventory.equipped
+	var belt=inv.quick.duplicate()
+	var section=inv.context
+	await tap(KEY_Q)
+	if not check("fuse" in inv.quick and section=="facility","Q stows the tube in a facility loop"): return
+	await tap(KEY_F)
+	check(inv.quick.has("fuse") and phone.selected_item=="fuse" and hand==p.inventory.equipped,"F in bag never switches the flashlight")
+	await tap(KEY_Q)
+	if not check(inv.quick==belt and "fuse" in inv.order,"the real tube is back in the bag"): return
 	await tap(KEY_G)
 	await floor_test.wait(.47)
 	await tap(KEY_ESCAPE)

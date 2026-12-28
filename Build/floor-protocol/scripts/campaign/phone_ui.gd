@@ -61,6 +61,7 @@ var inventory_give: Button
 var inventory_view: VBoxContainer
 var dividers: HBoxContainer
 var inventory_count: Label
+var pack_lid
 var inventory_bag_slots=[]
 var inventory_quick_slots=[]
 var inventory_preview_viewport: SubViewport
@@ -405,6 +406,9 @@ func open(page: String,sound: bool=true):
 		back_actions.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; back_actions.autowrap_mode=TextServer.AUTOWRAP_OFF
 		back_actions.name="FacilityBackToAction"; top.add_child(back_actions); top.add_spacer(false)
 	if bag: title.add_theme_font_override("font",preload("res://scripts/registry_skin.gd").DISPLAY)
+	if page=="inventory":
+		pack_lid=preload("res://scripts/campaign/pack_lid.gd").new()
+		pack_lid.mount(self,top)
 	if wide:
 		wide_clock=c.label(time_text(),16); wide_clock.autowrap_mode=TextServer.AUTOWRAP_OFF; wide_clock.custom_minimum_size.x=54; wide_clock.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; wide_clock.add_theme_color_override("font_color",apps.INK); top.add_child(wide_clock)
 		wide_status=preload("res://scripts/campaign/phone_status.gd").new(); wide_status.phone=self; wide_status.light=true; top.add_child(wide_status)
@@ -824,6 +828,7 @@ func inspection_mode(large: bool):
 		inventory_inspection.reparent(left,false)
 		left.move_child(inventory_inspection,inventory_inspection.get_meta("home_index"))
 		pair.show()
+	if is_instance_valid(pack_lid): pack_lid.visible=not large
 	inventory_inspection.focus_on(large,inventory_detail.text)
 
 func exit_inspection() -> bool:
@@ -842,6 +847,7 @@ func refresh_inventory_detail():
 		for key in inv.order:
 			if not str(key).is_empty(): occupied+=1
 		inventory_count.text="%02d  /  60"%occupied
+		if is_instance_valid(pack_lid): pack_lid.reflect()
 	for slots in [inventory_bag_slots,inventory_quick_slots]:
 		for slot in slots: slot.mark(available and slot.item==selected_item)
 	for slot in inventory_quick_slots:
