@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.16.0-dev.20261227"
+const VERSION = "0.17.0-dev.20261228"
 # The host owns viewing receipts, route recordings and parcel shares.
-const NETWORK_PROTOCOL = 103
+const NETWORK_PROTOCOL = 104
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
