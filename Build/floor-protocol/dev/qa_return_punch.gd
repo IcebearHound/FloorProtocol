@@ -51,6 +51,9 @@ func test_paper():
 func observe():
 	if not pose.active: return
 	samples+=1
+	var frame=pose.world_pose(pose.bones.head).orthonormalized()
+	expect(pose.cap.global_transform.is_equal_approx(frame),"peak follows neck and head")
+	expect(actor.detailed_face.get_active_material(pose.hair)==pose.cut and pose.cut.get_shader_parameter("cap").is_equal_approx(frame),"hair and cap share the nod")
 	for side in pose.chains:
 		var right=side=="left"
 		var origin=pose.world_pose(pose.chains[side].hand).origin
@@ -64,7 +67,32 @@ func observe():
 			closest=minf(closest,p.distance_to(p.clamp(box.position,box.end)))
 		hand_gap[side]=closest
 
+func band():
+	# Work in the bone's own space. At Male_34's forehead (~100 mm
+	# forward) the lining should sit higher than at his nape, and the
+	# leather must meet the temples rather than hovering beyond the ears.
+	var low=INF
+	var high=-INF
+	var side=0.
+	var front=INF
+	var back=INF
+	for p in pose.cap.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		# Exclude the thread on the bill outside the skull.
+		if p.z>.109 or (p.z>.085 and absf(p.x)>.056): continue
+		var height=p.y-.154*p.z
+		low=minf(low,height)
+		high=maxf(high,height)
+		if height<.143:
+			side=maxf(side,absf(p.x))
+			if p.z>.098: front=minf(front,p.y)
+			if p.z<-.098: back=minf(back,p.y)
+	print("BAND half width=",side," brow=",front," nape=",back," rise=",high-low)
+	expect(side>=.089 and side<=.096,"sweatband between temples and ears")
+	expect(front>.149 and front<.158 and back>.116 and back<.130,"front clears brows, nape tucked in")
+	expect(pose.hair>=0 and pose.cut!=actor.detailed_face.mesh.surface_get_material(pose.hair),"his cap cannot crop another passenger")
+
 func garment():
+	band()
 	var surface=actor.detailed_face.mesh.surface_get_arrays(0)
 	var uv=surface[Mesh.ARRAY_TEX_UV2]
 	var tri=surface[Mesh.ARRAY_INDEX]
@@ -138,6 +166,7 @@ func run():
 			root.get_texture().get_image().save_webp(out.path_join("notch%d.webp"%roundi(progress*100)),false,.94)
 	pose.present(false,14.,1.,false)
 	expect(not pose.cap.visible and not pose.tunic.get_shader_parameter("fitted_gloves"),"no loose uniform")
+	expect(actor.detailed_face.get_surface_override_material(pose.hair)==null,"uncapped hair restored")
 	expect(not pose.active and not pose.paper.is_visible_in_tree(),"no stray ticket")
 	actor.queue_free()
 	await process_frame

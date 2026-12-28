@@ -92,6 +92,7 @@ func present(in_view:bool,age:float,progress:float,paused:bool):
 		paper.visible=in_view
 		cap.visible=in_view
 		if tunic: tunic.set_shader_parameter("fitted_gloves",in_view)
+		if cut: actor.detailed_face.set_surface_override_material(hair,cut if in_view else null)
 	if press.stream_paused!=paused: press.stream_paused=paused
 	if not in_view: return
 	amount=progress
@@ -121,6 +122,8 @@ var cap:MeshInstance3D
 var holder:MeshInstance3D
 var grip:MeshInstance3D
 var tunic:ShaderMaterial
+var cut:ShaderMaterial
+var hair=-1
 
 func fit(parent:Node3D,label:String,mesh:Mesh) -> MeshInstance3D:
 	var item=MeshInstance3D.new()
@@ -138,6 +141,11 @@ func dress():
 	if not is_instance_valid(body): return
 	tunic=body.get_active_material(0).duplicate()
 	body.set_surface_override_material(0,tunic)
+	hair=body.mesh.surface_find_by_name("hair")
+	if hair>=0:
+		cut=ShaderMaterial.new()
+		cut.shader=preload("res://shaders/ferryman_hair.gdshader")
+		cut.set_shader_parameter("hair_color",body.get_active_material(hair).get_shader_parameter("hair_color"))
 
 func _process_modification_with_delta(_delta:float):
 	hand_error=0.
@@ -145,6 +153,7 @@ func _process_modification_with_delta(_delta:float):
 	var look=.218*(1.-lift)+.106*closing+.025*sin(time)
 	orient(bones.head,Basis(frame.x,look)*Basis(frame.z,-.15+.22*amount)*world_pose(bones.head).basis.orthonormalized())
 	cap.global_transform=world_pose(bones.head).orthonormalized()
+	if cut: cut.set_shader_parameter("cap",cap.global_transform)
 	for side in chains:
 		var target=jaws.global_transform*LEFT if side=="left" else paper.global_transform*RIGHT
 		reach_with_clavicle(chains[side],target.origin)

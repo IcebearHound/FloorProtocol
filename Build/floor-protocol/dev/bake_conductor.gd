@@ -115,49 +115,134 @@ func punch():
 	finger([Vector3(275,-36,-66),Vector3(252,-34,-51),Vector3(231,-41,-43),Vector3(213,-41,-39),Vector3(196,-31,-29),
 		Vector3(183,-22,-20),Vector3(175,-19,-18),Vector3(170,-18,-17)],14.5)
 
+# Elliptical sweatband, tilted up from the nape over the brow. All
+# heights are measured in the head joint's frame, not along world Y.
+const PITCH=.154
+const EDGE=80
+const BRASS=Color("bc9053")
+const LEATHER=Color("282628")
+const CLOTH=Color("254246")
+
+# rx, rz, centre z, height above the sloped seat, amount of gather.
+func crown_point(station: Array,a: float) -> Vector3:
+	var p=Vector2.from_angle(a)
+	var ease=.56*sin(11.*a+.42)+.36*sin(17.*a)+.26*sin(23.*a+.4)
+	var gather=ease*station[4]*(1.-smoothstep(.62,1.,p.y))
+	var press=smoothstep(168.,217.,station[3])
+	var z=station[2]+p.y*((station[1]+gather)*lerpf(.979,1.,press))
+	return Vector3(p.x*(station[0]+gather)*lerpf(.909,.952,press),station[3]+z*PITCH+.33*gather,z)
+
+func cloth(profile: Array,colour: Color):
+	b.use(Form.CLOTH)
+	var start=b.count
+	for j in profile.size():
+		var station=profile[j]
+		for i in EDGE:
+			var a=TAU*i/EDGE
+			var p=crown_point(station,a)
+			var u=crown_point(station,a+.035)-crown_point(station,a-.035)
+			var v=crown_point(profile[mini(j+1,profile.size()-1)],a)-crown_point(profile[maxi(0,j-1)],a)
+			var shade=station[5]*(1.-.05*cos(6.*a)*station[4])
+			b.point(.001*p,v.cross(u).normalized(),colour.darkened(1.-shade))
+		if j: b.join(b.count-2*EDGE,EDGE)
+	b.cap(start,EDGE,false)
+	b.cap(b.count-EDGE,EDGE,true)
+
+func piping(row: Array,r: float,colour: Color,finish=Form.METAL):
+	var points=[]
+	for i in EDGE+1: points.append(crown_point(row,i*TAU/EDGE))
+	chain(points,r,colour,finish)
+
 func headgear():
-	var path=[]
-	for y in [143.,151.,179.,191.,204.,217.,237.,246.,255.,262.,265.]:
-		path.append(Vector3(0,y,6.+maxf(y-184.,0.)*.095))
-	knit(path,[Vector2(102,106),Vector2(108,112),Vector2(109,114),Vector2(117,121),Vector2(128,135),Vector2(138,146),
-		Vector2(140,149),Vector2(137,145),Vector2(116,119),Vector2(61,65),Vector2(6,8)],NAVY,58)
-	for q in [[143.,149.,INK],[148.,178.,BAND],[177.,184.,INK]]:
-		var r=Vector2(110.,117.)+Vector2.ONE*(q[0]-141.)*.18
-		knit([Vector3(0,q[0],8),Vector3(0,q[0]+1.,8),Vector3(0,q[1]-1.,8),Vector3(0,q[1],8)],[r*.995,r*1.015,r*1.02,r*1.009],q[2],48,Form.CLOTH)
-	for row in [[149.,112.,119.,9.,2.3],[178.,119.,126.,9.,2.4],[242.,140.,150.,16.,2.35]]:
-		var line=[]
-		for i in 55:
-			var f=i*TAU/54.
-			line.append(Vector3(row[1]*cos(f),row[0],row[3]+row[2]*sin(f)))
-		chain(line,row[4],GILT)
-	# Curved black patent visor, turned edge, a single row of stitching.
-	var rim=[]
+	# Tuck the lining inward over the hair, leave the ears outside.
+	cloth([[79.,93.,3.,137.,0.,.44],[97.,104.,3.,137.3,0.,.66],[101.,106.,3.,139.,0.,.93],
+		[102.,106.,3.,142.,0.,1.],[102.,106.,3.,145.,0.,.89]],LEATHER)
+	cloth([[101.,106.,3.,142.,0.,.64],[103.,107.,3.,144.,0.,.76],[106.,109.,3.,150.,.24,1.],
+		[107.,109.,3.,159.,.28,1.],[108.,110.,3.,169.,.2,.83],[107.,108.,3.,174.,0.,.49]],BAND)
+	cloth([[107.,109.,3.,169.,0.,.55],[110.,112.,3.,174.,1.,.83],[111.,114.,3.,178.,1.7,.77],
+		[117.,121.,5.,191.,2.3,.93],[122.,128.,7.,205.,1.8,1.],[124.,132.,8.,217.,.71,1.],
+		[123.,131.,8.,222.,0.,.98],[120.,128.,8.,226.,0.,1.],[113.,122.,7.,229.,.18,.94],
+		[96.,103.,5.,237.,.48,1.],[74.,82.,3.,244.,.31,.96],[48.,56.,1.,248.,.16,.96],
+		[13.,16.,0.,250.,0.,1.]],CLOTH)
+	piping([102.,106.,3.,143.,0.],1.55,BRASS)
+	piping([108.,110.,3.,169.,.2],1.74,BRASS)
+	piping([123.,131.,8.,222.,0.],2.1,LEATHER,Form.PAINT)
+	piping([123.,131.,8.,223.6,0.],1.06,BRASS)
+	peak()
+	cord()
+	emblem()
+
+# Sweep an arched leather peak outward from the actual band. Roll the
+# leading edge down and back; even seen from below there is no open cut.
+func bill(k: float,u: float) -> Vector3:
+	var a=k*1.105
+	var t=1.-k*k
+	var x=sin(a)*(88.+6.*u)
+	var z=3.+cos(a)*(99.+u*(20.+42.*t))
+	var y=141.+(z-3.)*PITCH-u*(4.+13.*t)-6.*u*u
+	return Vector3(x,y,z)
+
+func peak():
 	b.use(Form.PAINT)
-	var index=b.count
-	for j in 4:
-		for i in 35:
-			var k=(i-17.)/17.
-			var fraction=[0.,1.,1.,0.][j]
-			var pt=Vector3(k*(95.+4.*fraction),148.-fraction*(14.-14.*k*k)-float(j>=2)*6.,113.-54.*k*k+fraction*(72.-60.*k*k))
-			var normal=Vector3(.24*k,1.,.27).normalized()*(1 if j<2 else -1)
-			b.point(pt*.001,normal,INK)
-			if j==1: rim.append(pt-Vector3.UP*3.)
-		if j>0: b.join(b.count-70,35,false)
-	chain(rim,3.,Color("151d1e"),Form.PAINT)
+	var strips=48
+	var rim=[]
 	var seam=[]
-	for p in rim: seam.append(p+Vector3(0,5.,-6.))
-	chain(seam,1.,Color("928367"),Form.PAINT,6)
-	var cord=[]
-	for i in 41:
-		var k=(i-20.)/20.
-		cord.append(Vector3(116.*sin(k*1.39),156.+12.*k*k,10.+124.*cos(k*1.39)))
-	chain(cord,3.8,GILT)
-	for s in [-1.,1.]:
-		b.rod(Vector3(s*.108,.169,.033),Vector3(s*.123,.169,.033),.009,GILT,Form.METAL,16)
+	for j in 12:
+		var bottom=j>=6
+		var u=float(11-j if bottom else j)/5.
+		for i in strips+1:
+			var k=2.*i/strips-1.
+			var p=bill(k,u)
+			var n=(bill(k,u+.01)-bill(k,u-.01)).cross(bill(k+.01,u)-bill(k-.01,u)).normalized()
+			if bottom:
+				p.y-=4.
+				n=-n
+			b.point(p*.001,n,INK if not bottom else Color("161719"))
+			if j==5:
+				rim.append(p-Vector3.UP*2.)
+				seam.append(bill(k,.906)+n*.33)
+		if j: b.join(b.count-2*(strips+1),strips+1,false)
+	chain(rim,2.3,Color("161a1c"),Form.PAINT)
+	chain(seam,.58,Color("998265"),Form.CLOTH,6)
+
+func cord():
+	for n in [-1,0,1]:
+		var strand=[]
+		for i in 65:
+			var k=(i-32.)/32.
+			var a=k*1.274
+			var p=crown_point([110.,113.,3.,149.+10.4*k*k+2.24*n,0.],PI*.5-a)
+			p.y+=.65*sin(i*2.21+n)
+			strand.append(p)
+		chain(strand,1.67,BRASS if n else GILT)
+	for side in [-1.,1.]:
+		var v=Vector3(.96*side,0.,.28)
+		var p=Vector3(.093*side,.164,.036)
+		b.rod(p-.004*v,p+.005*v,.0084,LEATHER,Form.PAINT,22)
+		b.rod(p+.003*v,p+.007*v,.0076,BRASS,Form.METAL,22)
+		b.rod(p+.005*v,p+.008*v,.0048,GILT,Form.METAL,18)
+
+# Emboss the anchor against the rake of the cap, not a vertical post
+# in front of it. The wings turn around the sides of the crown.
+func emblem():
+	b.pose=Transform3D(Basis(Vector3.RIGHT,.413),Vector3(0,.216,.131))
+	b.rod(Vector3(0,0,-.005),Vector3(0,0,.002),.020,BRASS,Form.METAL,40)
+	b.rod(Vector3(0,0,.001),Vector3(0,0,.003),.016,BAND,Form.GLAZE,36)
+	for side in [-1.,1.]:
 		for j in 3:
-			chain([Vector3(s*16.,206.-j*4.,170.),Vector3(s*34.,208.-j*6.,169.),Vector3(s*(54.-6.*j),221.-j*9.,163.)],2.6,GILT)
-	b.rod(Vector3(0,.205,.138),Vector3(0,.205,.173),.022,GILT,Form.METAL,32)
-	b.rod(Vector3(0,.205,.172),Vector3(0,.205,.175),.017,BAND,Form.GLAZE,26)
-	chain([Vector3(-12,202,176),Vector3(-6,196,176),Vector3(0,195,176),Vector3(7,196,176),Vector3(12,202,176)],2.1,GILT)
-	b.rod(Vector3(0,.194,.176),Vector3(0,.214,.176),.0021,GILT)
-	b.rod(Vector3(-.007,.209,.176),Vector3(.007,.209,.176),.0021,GILT)
+			var line=[]
+			for i in 9:
+				var t=i/8.
+				var x=side*lerpf(15.,48.-4.*j,t)
+				var y=1.-j*4.5+t*t*(13.-j*2.3)
+				line.append(Vector3(x,y,1.1-.004*x*x))
+			chain(line,1.84,BRASS if j else GILT)
+	chain([Vector3(-11.,-3.,4.),Vector3(-5.,-8.,4.),Vector3(0.,-9.,4.),Vector3(6.,-8.,4.),Vector3(11.,-3.,4.)],1.63,GILT)
+	b.rod(Vector3(0,-.009,.004),Vector3(0,.008,.004),.0018,GILT)
+	b.rod(Vector3(-.006,.003,.004),Vector3(.006,.003,.004),.00164,GILT)
+	var ring=[]
+	for i in 17:
+		var a=i*PI/8.
+		ring.append(Vector3(3.*cos(a),9.+3.*sin(a),4.))
+	chain(ring,1.24,GILT)
+	b.pose=Transform3D.IDENTITY
