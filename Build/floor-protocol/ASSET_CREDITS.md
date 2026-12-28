@@ -461,3 +461,5 @@ SAFE-07 寝室的敲门、回响、额外一击和餐票活页（assets/night_ro
 设施物资箱的六格搪瓷内胆（assets/night_round/supply_drawer.png）由本项目使用 OpenAI ImageGen 原创生成。物品、数量和选中标记由游戏按实时库存绘制。
 
 设施区伪人的逆向门镜（assets/night_round/watch_glass.png）采用本项目使用 OpenAI ImageGen 生成的虹膜、旧麻布、工装帆布与蚀铜纹理。门镜、包边、螺钉与随骨骼变形的防水工装着色由项目原创制作。保留原角色骨架与握刀动作。
+
+A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）由本项目使用 OpenAI ImageGen 原创生成。撑伞人、倒影、画框和玄关里的收伞、蒲扇、瓷碟与木饰面由项目绘制、建模。

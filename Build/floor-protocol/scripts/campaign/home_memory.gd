@@ -15,6 +15,7 @@ const OXIDE=Color("ae3423")
 const CREAM=Color("ffefd0")
 const CLOCK_RADIUS=.265
 
+var street: Node3D
 var layer: int
 var wood=paint(Color("543729"))
 var brass=paint(Color("c59051"),.45)
@@ -437,6 +438,9 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		note.text="两个人，都到了。" if saved else NOTES[day-1]
 	var signature=minute*16+int(night)*8+int(powered)*4+quality
 	var event=str(view.get("five_day",{}).get("event",""))
+	if not is_instance_valid(street): street=get_node_or_null("../../FerryLane")
+	if street:
+		street.sync(day,event,night,powered and view.get("flags",{}).get("home_lights",{}).get("home_light_living",false))
 	if event.is_empty():
 		# Older households have no five-day perception director.
 		var elapsed=floori(view.get("total_time",0.))

@@ -75,6 +75,9 @@ static func station(key: String) -> bool:
 	return key.begins_with(PREFIX) and not key.trim_prefix(PREFIX).is_empty()
 
 static func powered(view: Dictionary) -> bool:
+	# The first low-voltage fault also cuts the house circuit. An evening
+	# on its own is not an outage: keep the later working nights playable.
+	if view.get("five_day",{}).get("event","")=="D1-05": return false
 	return int(view.get("day",1))<4 or float(view.get("power",0))>0
 
 static func switched(view: Dictionary,key: String) -> bool:
