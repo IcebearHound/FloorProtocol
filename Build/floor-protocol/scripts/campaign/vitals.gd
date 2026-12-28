@@ -49,14 +49,16 @@ static func valid(data: Dictionary) -> bool:
 		if not (hp is float or hp is int) or not is_finite(float(hp)) or hp<0 or hp>160: return false
 		if bool(row.downed)!=(hp==0): return false
 	return true
-func damage(p,amount: float,visitor: String="") -> bool:
+func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 	if not c.game.authority or p.downed or p.captured or c.survival.clock()<p.hurt_until: return false
 	if c.five_day.night.protected_scene() or c.five_day.tv.cinematic_viewer(p.peer_id): return false
 	if not visitor.is_empty():
 		c.five_day.drop_cargo(p.peer_id)
 		if visitor=="aunt": c.five_day.community_call.note_attack_hit(p.peer_id)
+		var actor=c.model.data.five_day.world.actors.get(visitor,{})
+		hit={"kind":"alley" if visitor=="alley_figure" else "visitor","skin":actor.get("skin","")}
 	p.health=maxf(0,p.health-amount); p.hurt_until=c.survival.clock()+1.5
-	c.survival.emit_feedback(p,"hurt")
+	c.survival.emit_feedback(p,"hurt",hit)
 	if p.health<=0:
 		down(p)
 		if team_downed(): last_contact=visitor
@@ -90,8 +92,9 @@ func nutrition_protected_ids() -> Array:
 func team_downed() -> bool:
 	return not c.game.players.is_empty() and c.game.players.values().all(func(ally): return ally.downed)
 
-func down(p):
+func down(p,hit: Dictionary={}):
 	if not c.game.authority or p.downed: return
+	if not hit.is_empty(): c.survival.emit_feedback(p,"hurt",hit)
 	if c.active: c.furniture.release(p.peer_id)
 	if p.hidden:
 		if c.active: p.position=p.hide_return

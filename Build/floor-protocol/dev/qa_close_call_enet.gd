@@ -1,7 +1,7 @@
 extends SceneTree
 ## Two SceneMultiplayer branches, one local ENet connection. Production chapter
 ## snapshots, actors' public projections and cue controls. Map/roster, the
-## sound sink and the health debit are fixtures; no full scene is required.
+## sound sink and the map are fixtures. Real health, control and RPC paths.
 const Pursuit=preload("res://scripts/campaign/five_day_pursuit.gd")
 class Chapter extends "res://scripts/campaign/chapter_director.gd":
 	var live_bytes=0
@@ -15,6 +15,7 @@ class Chapter extends "res://scripts/campaign/chapter_director.gd":
 	func update_stage(_force: bool=false): pass
 class Game extends Node3D:
 	var authority=false
+	var quitting=false
 	var players={}
 	var roster={}
 	var local_player
@@ -28,15 +29,17 @@ class Game extends Node3D:
 	var clock=0.
 	var throats=preload("res://scripts/enemy_voices.gd").new()
 	var calls=[]
+	var effects=[]
+	var head_bob=true
+	var sensitivity=.004
+	var invert_y=false
+	func effect(key,_volume,_rate=1.): effects.append(key)
+	func room_peers(): return multiplayer.get_peers()
 	func spatial(key,pos,_level,source=null):
 		if source!=null: calls.append([key,source])
 		else: cues.append([key,pos])
 	func clear_line(a: Vector3,b: Vector3) -> bool:
 		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,9)).is_empty()
-class Health extends RefCounted:
-	func damage(player,amount,_source):
-		player.health-=amount
-		return true
 class Visitor extends Node3D:
 	var moving=false
 	var hopping=false
@@ -65,7 +68,11 @@ func branch(server: bool):
 	var c=Chapter.new(); c.name="Chapter"; c.game=game; game.add_child(c)
 	game.campaign=c; c.rides.c=c
 	c.enabled=true; c.active=true; c.furniture.c=c; c.wardrobe.c=c; c.wardrobe.reset()
-	c.five_day.c=c; c.vitals=Health.new()
+	c.five_day.c=c; c.vitals.c=c; c.survival.c=c
+	c.model.save_path="user://impact-enet.json"
+	c.survival.blood=preload("res://scripts/blood_overlay.gd").new()
+	c.survival.impact=ColorRect.new()
+	c.add_child(c.survival.blood); c.add_child(c.survival.impact)
 	c.panel=PanelContainer.new(); c.add_child(c.panel); c.panel.hide()
 	c.model.begin_five_day(8911)
 	var f=c.model.data.five_day
@@ -105,6 +112,7 @@ func act(now: float):
 	b.pursuit.resolve(host.five_day,"visitor",b,row)
 
 func run():
+	if not InputMap.has_action("shoulder_check"): InputMap.add_action("shoulder_check")
 	host=branch(true); guest=branch(false)
 	var server=ENetMultiplayerPeer.new(); var client=ENetMultiplayerPeer.new(); peers=[server,client]
 	var port=31000+OS.get_process_id()%15000
@@ -131,6 +139,7 @@ func run():
 	host.game.players[remote].position.z=3
 	act(10.6); await sync()
 	check(guest.game.local_player.health==100 and guest.public.five_day.world.actors.visitor.tell.phase=="miss","defender leaves reach; miss arrives without damage")
+	check(not guest.game.local_player.restrained() and not host.game.local_player.restrained(),"no control seizure on a miss")
 	check(guest.game.cues.back()[0]=="cloth" and host.game.local_player.health==100,"miss does not spill over to a nearer player")
 	# Lose the first recovery datagram on purpose. The next regular
 	# 10 Hz update must remove the cue without another reliable action.
@@ -149,6 +158,26 @@ func run():
 	act(13.2); await sync(true)
 	check(not guest.survival.close_call.visible and guest.game.local_player.health==75 and host.game.local_player.health==100,"hit and health agree on both sides")
 	check(host.game.cues.back()[0]=="attack_hit" and guest.game.cues.back()[0]=="attack_breath","only observers need the remote impact sound")
+	var struck=guest.game.local_player
+	var owner=host.game.players[remote]
+	check(struck.restrained() and owner.restrained() and not host.game.local_player.restrained(),"one reliable hit holds guest and server capsule only")
+	check("attack_hit" in guest.game.effects and host.game.effects.is_empty(),"private impact sound stays with the victim")
+	var sample=Vector2(struck.yaw,struck.pitch)
+	struck.apply_mouse_look(Vector2(140,70))
+	check(sample==Vector2(struck.yaw,struck.pitch),"cannot accumulate an unseen turn")
+	var original=owner.position
+	guest._pose.rpc_id(1,guest.session_clock_epoch,struck.trail_revision,original+Vector3.RIGHT*.13,.55,.23,true,false,PackedVector3Array(),9912)
+	await sync()
+	check(owner.position==original and owner.yaw!=.55,"locked guest motion is rejected by authority")
+	check(not host.vitals.damage(owner,25,"visitor") and owner.health==75,"second attacker cannot chain the contact")
+	for body in [owner,struck]: body.impact.tick(body,1.12)
+	struck.apply_mouse_look(Vector2(140,70))
+	check(not struck.restrained() and not owner.restrained() and sample!=Vector2(struck.yaw,struck.pitch),"turning returns while harm protection is still in force")
+	check(not host.vitals.damage(owner,25,"visitor"),"a real gap to leave after the cut")
+	host.model.data.total_time=15.
+	check(host.vitals.damage(owner,1),"non-enemy health debit still applies")
+	await sync()
+	check(not struck.restrained() and not owner.restrained(),"ordinary damage and repeated clocks never replay a grab")
 	# Late chapters retain two recorded clips. A large movement update
 	# must leave both in place, not resend the dialogue archive each tick.
 	var world=host.model.data.five_day.world

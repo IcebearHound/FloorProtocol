@@ -1,0 +1,142 @@
+extends "res://scripts/campaign/breath_lens.gd"
+## A contact, not an execution. Anchor the borrowed suit by its moving face
+## every frame so a low bite, a rotated hood and a tall resident all land.
+const Tenant=preload("res://scripts/campaign/airless.gd")
+const Porter=preload("res://scripts/campaign/night_porter.gd")
+const Keeper=preload("res://scripts/campaign/rain_keeper.gd")
+const Staff=preload("res://scripts/staff_avatar.gd")
+const REACH=.205
+const DURATION=.94
+const INK="umbrella"
+const ASH="bell_keeper"
+var carrier: Node3D
+var actor
+var rig: Skeleton3D
+var bone=-1
+var profile=""
+var hands=[]
+var fill: OmniLight3D
+var edge: OmniLight3D
+var red: OmniLight3D
+var last=-1.
+var length=DURATION
+var focus=Vector3.ZERO
+
+static func duration(style: String) -> float:
+	match style:
+		"hatch": return .68
+		"brute","platform","camp": return 1.08
+		"mist","drain": return .84
+	return DURATION
+
+func fit(style: String,skin: String=""):
+	profile=style
+	length=duration(style)
+	open("ImpactPortrait",43)
+	carrier=Node3D.new()
+	set_root.add_child(carrier)
+	if style in [INK,ASH]:
+		actor=Keeper.new()
+		carrier.add_child(actor)
+		actor.dress(style==ASH)
+		# The canopy is behind the head and can otherwise clip the near lens.
+		actor.cane.visible=false
+		actor.strap.visible=false
+	elif Porter.Uniform.DYES.has(style):
+		actor=Porter.new()
+		carrier.add_child(actor)
+		actor.fit({"kind":style,"key":skin,"home":1,"pos":Vector3.ZERO,"yaw":0.})
+	elif not skin.is_empty():
+		actor=Staff.new()
+		actor.set_meta("visitor_tell",true)
+		carrier.add_child(actor)
+		actor.build(false,3,skin)
+		actor.set_process(false)
+		actor.animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		actor.animation.play("motion/attack",0.)
+		rig=actor.skeleton
+		if rig:
+			for i in rig.get_bone_count():
+				if Staff.Motion.tag(rig.get_bone_name(i))=="head":
+					bone=i
+					break
+	else:
+		actor=Tenant.new()
+		carrier.add_child(actor)
+		actor.build(1 if style=="procession" else 2 if style=="hatch" else 0,true)
+	for side in [-1.,1.]:
+		var grip=Tenant.part(set_root,"claw")
+		grip.scale=Vector3(-side,1,1)
+		hands.append(grip)
+	fill=lamp(Vector3(-.24,.21,.025),Color("b1d9cd"),.4,1.7)
+	edge=lamp(Vector3(.29,.18,-.61),Color("6fa6ba"),.65,1.4)
+	red=lamp(Vector3(.03,-.32,-.13),Color("d8452c"),.27,1.24)
+	if style in [INK,"alley","camp"]: edge.light_color=Color("e65531")
+	if style in [ASH,"hatch","mist"]: fill.light_color=Color("89c6e6")
+	sample(0.,true)
+
+func head_at(t: float,rush: float,grasp: float) -> Vector3:
+	if actor is Tenant:
+		actor.pose(t*1.25,grasp,rush*(.42+.58*grasp),t*.87)
+		return actor.head.global_position+Vector3.DOWN*.034
+	if actor is Keeper:
+		actor.animate(t,"strike",grasp)
+		return actor.head.global_position+Vector3.UP*.072
+	if actor is Porter:
+		actor.pose({"mode":"attack","target":1,"until":t+.42-lerpf(.03,.25,rush),"home":1},t,.62)
+		return actor.head.global_position+Vector3.UP*.083
+	actor.animation.seek(actor.animation.current_animation_length*clampf(.18+t*.81,0.,1.),true)
+	if is_instance_valid(actor.detailed_face):
+		actor.detailed_face.set_instance_shader_parameter("thirst",grasp)
+		actor.detailed_face.set_instance_shader_parameter("expression",.62*rush-1.62*grasp)
+		actor.detailed_face.set_instance_shader_parameter("blink",-.28*grasp)
+	if bone>=0:
+		return rig.global_transform*rig.get_bone_global_pose(bone).origin+Vector3.UP*.019
+	return Vector3(0,1.65,.02)
+
+func sample(age: float,motion: bool):
+	var t=clampf(age/length,0.,1.)
+	var rush=smoothstep(.005,REACH,t)*(1.-smoothstep(.68,1.,t))
+	var second=smoothstep(.3,.42,t)*(1.-smoothstep(.46,.68,t))
+	var grasp=smoothstep(.078,.286,t)*(1.-smoothstep(.59,.88,t))
+	var jolt=sin(t*89.)*exp(-absf(t-.222)*18.)+.33*second
+	var side=-1. if profile in ["listener",INK,"alley","procession","borrower"] else 1.
+	var low=profile in ["hatch","drain"]
+	var roll=side*(.14*(1.-rush)-.087*grasp+.055*jolt)
+	var start=Vector3(.32*side,-.52 if low else .12,-1.58)
+	var close=.38
+	if actor is Keeper: close=.46
+	elif actor is Porter: close=.55 if profile=="watcher" else .65 if profile=="brute" else .572
+	elif actor is Tenant: close=.387
+	var distance=close+.025*sin(t*16.)-.029*second
+	var aim=Vector3(.016*side*sin(t*13.),-.009+.011*jolt,-distance)
+	# Sample in the origin frame. Never feed the previous camera move back
+	# into the head joint and compound a translation each rendered frame.
+	carrier.transform=Transform3D.IDENTITY
+	focus=head_at(t,rush,grasp)
+	carrier.rotation=Vector3(.055*second,side*(.38*(1.-rush)-.059*second),roll if motion else 0.)
+	carrier.position=start.lerp(aim,rush)-carrier.basis*focus
+	eye.fov=lerpf(61.,51.,rush)-4.*second if motion else 54.
+	eye.rotation=Vector3(.031*jolt,-.014*jolt,roll*.27) if motion else Vector3.ZERO
+	for i in 2:
+		var q=i*2.-1.
+		var curl=grasp if i==0 else smoothstep(.16,.36,t)*(1.-smoothstep(.55,.89,t))
+		var hand=hands[i]
+		hand.position=Vector3(q*lerpf(.73,.194,curl),lerpf(-.51,-.15+.027*q,curl),lerpf(-.72,-.27,curl))
+		hand.rotation=Vector3(-.33+.18*curl,.24*q,(PI+.75*q)-q*curl*.33)
+	fill.light_energy=.23+.16*rush-.124*second
+	edge.light_energy=.77+.25*grasp
+	red.light_energy=.03+.175*grasp+.09*second
+	grade(t,grasp if motion else 0.,grasp,smoothstep(0.,.082,t)*(1.-smoothstep(.76,1.,t)))
+
+func advance(game,age: float):
+	sample(age,game.head_bob)
+	var t=age/length
+	if last<0. and t<.4:
+		var pitch=.73 if profile in ["brute","camp","hatch"] else 1.17 if profile in [ASH,"mist","watcher"] else .96
+		game.sound.effect("lung_throat",-13.,pitch)
+	if last<.19 and t>=.19 and t<.56:
+		game.sound.effect("lung_teeth",-13.,.87 if profile in ["brute","hatch"] else 1.)
+	if last<.49 and t>=.49 and t<.74:
+		game.sound.effect("lung_spit" if profile in [INK,ASH,"mist","drain"] else "cloth",-21.,.89)
+	last=t

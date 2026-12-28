@@ -437,6 +437,7 @@ func boot_failed():
 	game.hud.notify("街区读取失败，请检查游戏文件后重新连接。",8)
 
 func stop():
+	survival.clear_impact()
 	field_calm.clear(self)
 	model.finish_hand()
 	slap.reset()
@@ -1285,6 +1286,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
+	if game.players[id].restrained() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	# A phone request from the street must not arrive as a facility move.
 	if action=="unstuck" and (epoch>=0)!=active: return
 	# A social cue must never rewrite the avatar's pose or enter a wallet transaction.
@@ -1299,7 +1301,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if epoch>=0:
 		var p=game.players[id]
 		if epoch!=session_clock_epoch or not ready_peers.has(id) or not look.is_finite(): return
-		if active and not paused and not failure and not p.downed and not p.hidden and not p.traversing and not p.lift_riding and not life_view.sleeping and furniture.session(id).is_empty():
+		if active and not paused and not failure and not p.restrained() and not p.downed and not p.hidden and not p.traversing and not p.lift_riding and not life_view.sleeping and furniture.session(id).is_empty():
 			if revision!=p.trail_revision: return
 			p.yaw=look.x; p.target_yaw=p.yaw; p.pitch=clampf(look.y,-1.4,1.4); p.crouching=crouch
 	perform(id,action,value,station)
@@ -1339,6 +1341,7 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if game.players.has(id) and game.players[id].restrained() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	if action=="unstuck":
 		preload("res://scripts/campaign/walking_recovery.gd").request(self,id)
 		return
@@ -2204,8 +2207,9 @@ func _progression_view(view: Dictionary):
 	public=view; public_revision=int(view.get("revision",0))
 
 @rpc("authority","call_remote","reliable")
-func _survival_feedback(id: int,kind: String):
-	if enabled: survival.feedback(id,kind)
+func _survival_feedback(id: int,kind: String,hit: Dictionary):
+	if enabled and game.phase=="playing" and (hit.is_empty() or int(hit.epoch)==session_clock_epoch and hit.residential==active):
+		survival.feedback(id,kind,hit)
 
 func request_door(key: String,source: String=""):
 	# The five-day world and general controls both land here, before sending
@@ -2229,6 +2233,7 @@ func _door_request(key: String,source: String=""):
 
 func door_action(id: int,key: String,push: bool=false,source: String=""):
 	if slap.stunned(self,id): return
+	if game.players.has(id) and game.players[id].restrained(): return
 	if push: return # Doors only respond to deliberate interaction.
 	if not active or paused or failure or not game.players.has(id) or not targets.has(key): return
 	if key not in door_keys(): return
@@ -3232,6 +3237,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	var id=multiplayer.get_remote_sender_id()
 	if epoch!=session_clock_epoch or not ready_peers.has(id) or not game.players.has(id): return
 	var p=game.players[id]
+	if p.restrained(): return
 	if revision!=p.trail_revision or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var now=Time.get_ticks_msec()/1000.0
 	if slap.stunned(self,id):

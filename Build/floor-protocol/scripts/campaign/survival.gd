@@ -66,6 +66,8 @@ func reachable(p,at: Vector3,reach: float=2.1) -> bool:
 	if delta.length()>.1 and forward.dot(delta.normalized())<.5: return false
 	return c.game.clear_line(p.position+Vector3.UP*1.3,at+Vector3.UP*1.3)
 func clear_impact():
+	if is_instance_valid(c):
+		for member in c.game.players.values(): member.impact.release()
 	impact_time=0.
 	if is_instance_valid(impact): impact.hide()
 	if is_instance_valid(blood): blood.clear()
@@ -73,9 +75,11 @@ func clear_impact():
 		var actor=c.game.local_player
 		if actor.has_meta("community_impact"): actor.remove_meta("community_impact")
 
-func feedback(id: int,kind: String):
+func feedback(id: int,kind: String,hit: Dictionary={}):
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p): return
+	if not hit.is_empty() and (p.local or c.game.authority):
+		p.impact.begin(p,hit)
 	if is_instance_valid(p.avatar): p.avatar.play_action("hurt" if kind=="hurt" else "attack",.38)
 	if p.local:
 		if kind=="hurt":
@@ -90,10 +94,15 @@ func feedback(id: int,kind: String):
 				c.game.sound.effect("attack_hit",-20)
 		impact_time=.20 if kind=="hurt" else .10
 		impact.color=Color(.55,.03,.02,.16) if kind=="hurt" else Color(.65,.56,.40,.045)
-		c.game.sound.effect("threat" if kind=="hurt" else "cloth",-22 if kind=="hurt" else -26)
-func emit_feedback(p,kind: String):
-	feedback(p.peer_id,kind)
-	for peer in c.game.room_peers(): c._survival_feedback.rpc_id(peer,p.peer_id,kind)
+		if hit.is_empty(): c.game.sound.effect("threat" if kind=="hurt" else "cloth",-22 if kind=="hurt" else -26)
+func emit_feedback(p,kind: String,hit: Dictionary={}):
+	if not hit.is_empty():
+		hit.epoch=c.session_clock_epoch
+		hit.residential=c.active
+		c.vitals.cancel(p.peer_id)
+		if c.active and c._five_day!=null: c.five_day.inputs.erase(p.peer_id)
+	feedback(p.peer_id,kind,hit)
+	for peer in c.game.room_peers(): c._survival_feedback.rpc_id(peer,p.peer_id,kind,hit)
 func counter_target(p,m: Dictionary) -> bool:
 	return m.kind!="brute" and m.mode in ["windup","attack"] and m.target==p.peer_id and not c.game.director.second_bell_active(c.game.state) and reachable(p,m.pos)
 
@@ -128,7 +137,7 @@ func melee(p) -> bool:
 func contact(p,attacker: Dictionary) -> bool:
 	if not c.game.authority or not c.enabled or c.active: return false
 	if clock()<p.hurt_until or not c.game.monsters.eligible(p): return false
-	c.vitals.damage(p,45 if attacker.get("kind","")=="brute" else 30)
+	if not c.vitals.damage(p,45 if attacker.get("kind","")=="brute" else 30,"",{"kind":attacker.get("kind","borrower"),"skin":attacker.get("key","")}): return false
 	attacker.hit=true
 	# Leave a real gap to clear the low gate before a second rush.
 	attacker.mode="recover"
@@ -148,6 +157,7 @@ func dangers(p) -> Array:
 	result.sort_custom(func(a,b): return p.position.distance_squared_to(a)<p.position.distance_squared_to(b))
 	return result
 func tick(delta: float):
+	for p in c.game.players.values(): p.impact.tick(p,delta)
 	c.vitals.tick(delta)
 
 func refresh_hud(delta: float=0.0):

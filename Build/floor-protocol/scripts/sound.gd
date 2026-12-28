@@ -71,6 +71,8 @@ static func effects(ids: Array) -> Dictionary:
 	paths.merge(preload("res://scripts/shoe_contact.gd").paths())
 	paths.merge(preload("res://scripts/after_run.gd").paths())
 	paths.merge(EnemyVoices.paths())
+	for key in ["throat","teeth","wash","shutter","drag","squall","tangle","draw","spit","drip"]:
+		paths["lung_"+key]="res://assets/inhale/"+key+".res"
 	return paths
 
 static func tracks() -> Dictionary:
@@ -202,6 +204,7 @@ func finish_effect_voice(player):
 
 static func effect_priority(key: String) -> int:
 	if key=="cheek_slap": return 2
+	if key in ["lung_throat","lung_teeth","lung_squall"]: return 2
 	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
 	if key.begins_with("step") or key.begins_with("breath_") or key in ["work","cloth","click"]: return 0
 	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2

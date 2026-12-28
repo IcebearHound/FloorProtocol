@@ -131,6 +131,8 @@ func local_tick(delta: float):
 	var f=h.c.public.five_day; var s=f.world.get("hatch_struggle",{}); var e=s.get("escape",{})
 	if f.event!="D5-06" or not s.get("grabbed",false) or e.is_empty():
 		local_value=""; aid_key=0; return
+	if h.c.game.local_player.restrained():
+		local_value=""; aid_key=0; return
 	var id=h.c.game.multiplayer.get_unique_id(); var value=""
 	if h.c.game.pointer.gameplay() and not h.c.game.ui_block:
 		if id==int(f.injury.get("actor",0)):

@@ -499,10 +499,12 @@ func tick(delta: float):
 		row.elapsed=minf(CHASE+WARNING,float(row.elapsed)+dt)
 		if row.phase=="warning" and row.elapsed>=WARNING: row.phase="chase"; row.elapsed=0.0
 		if row.phase=="chase":
-			var contact=crowd.any(func(actor): return actor.global_position.distance_to(p.global_position)<1.05 and c.game.clear_line(actor.global_position+Vector3.UP,p.global_position+Vector3.UP))
+			var contact=crowd.find_custom(func(actor): return actor.global_position.distance_to(p.global_position)<1.05 and c.game.clear_line(actor.global_position+Vector3.UP,p.global_position+Vector3.UP))
 			# Online bodies are caught by the actual crowd, never a remote timer.
-			if row.elapsed>=2.5 and contact:
-				row.phase="caught"; c.vitals.down(p); s.votes.clear()
+			if row.elapsed>=2.5 and contact>=0:
+				row.phase="caught"
+				c.vitals.down(p,{"kind":"platform","skin":crowd[contact].avatar.appearance})
+				s.votes.clear()
 				new_loss=true
 	var close_gate=s.group
 	s.gate=move_toward(float(s.gate),1.0 if close_gate else 0.0,dt*.8)

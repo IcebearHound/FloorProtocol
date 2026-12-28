@@ -3,8 +3,8 @@ extends Node3D
 const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.17.1-dev.20261228"
-# Sender ticks and the independent remote walk stream require matching peers.
-const NETWORK_PROTOCOL = 106
+# Reliable per-victim attack cues require matching peers.
+const NETWORK_PROTOCOL = 107
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -938,6 +938,10 @@ func _apply_round_start():
 		request_action("extra","emf")
 
 func _input(event):
+	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not (is_instance_valid(campaign) and campaign.paused):
+		if not (event is InputEventKey and event.keycode==KEY_ESCAPE):
+			get_viewport().set_input_as_handled()
+			return
 	if not pointer.owns_focus():
 		# Returning alone still lets background events reach GUI and player nodes.
 		get_viewport().set_input_as_handled()
@@ -1282,6 +1286,7 @@ func _input_packet(packet: Dictionary):
 func _accept_input(id: int,packet: Dictionary):
 	if not players.has(id): return
 	var p=players[id]
+	if p.restrained(): return
 	if subway.frozen(): return
 	var now=Time.get_ticks_msec()/1000.0
 	if not p.local and int(packet.get("revision",p.position_revision))!=p.position_revision: return
@@ -1570,6 +1575,7 @@ func _action_rpc(action: String,value: String):
 func _action(id: int,action: String,value: String):
 	if phase!="playing" or not players.has(id): return
 	var p=players[id]
+	if p.restrained(): return
 	if p.downed or p.revive_target!=0 or p.captured or p.death_until>state.elapsed or subway.frozen(): return
 	if speech.action(p,action,value): return
 	if action=="ward_ticket":

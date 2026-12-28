@@ -14,6 +14,8 @@ instance uniform vec2 glance = vec2(0.);
 // recipient's gaze (mm), half-smile and binocular convergence.
 instance uniform vec2 speech = vec2(0.);
 instance uniform vec4 offer = vec4(0.);
+// Only the private contact double thirsts. Shared town materials stay dry.
+instance uniform float thirst = 0.0;
 
 void vertex() {
 	float cheek_pull = max(expression, offer.z);
@@ -35,6 +37,10 @@ void vertex() {
 		delta.z += .42*raise*offer.z;
 	}
 	VERTEX += delta*mm;
+	if (thirst > 0.0) {
+		VERTEX.y -= CUSTOM0.z * mm * thirst * 1.58;
+		VERTEX.x += CUSTOM0.w * mm * sign(UV2.x) * 8.0 * thirst;
+	}
 }
 
 float grain(vec2 pos) {
@@ -116,6 +122,30 @@ void fragment() {
 		NORMAL = normalize(NORMAL - clamp(slope*.00048,vec3(-.12),vec3(.12)));
 		ROUGHNESS = .62 - .12*T - .123*lip;
 		SPECULAR = .29 + .055*T + .075*lip;
+	}
+	if (thirst > 0.0) {
+		if (eye > .8) {
+			float glint = 1.0-smoothstep(.33,.90,length(UV2-vec2(.15,.52)));
+			albedo = mix(albedo, vec3(.004,.002,.003), thirst);
+			EMISSION = vec3(1.0,.71,.32)*glint*thirst;
+		} else if (eye > .6) {
+			float tip = smoothstep(.65,.98,COLOR.g);
+			albedo = mix(albedo,vec3(.004,.0003,.0006)+vec3(.29,.12,.076)*tip,thirst);
+			SPECULAR = mix(SPECULAR,.07,thirst);
+		} else if (eye < .38) {
+			vec2 p = vec2(abs(UV2.x)-31.,UV2.y);
+			float vein = sin(UV2.x*1.8+sin(UV2.y*.14))*.52+sin(UV2.x*3.1-p.y*.13)*.33;
+			float stain = 1.-smoothstep(.25,1.32,length(p/vec2(27.,19.))+.09*vein);
+			float track = p.x+sin(p.y*.081)*2.+sign(UV2.x)*2.6;
+			float streak = (1.-smoothstep(.57,5.,abs(track)+vein))*(1.-smoothstep(33.,66.,-p.y))*step(p.y,-3.);
+			float lip = 1.-smoothstep(.49,1.35,length(vec2(UV2.x,p.y+68.)/vec2(32.,11.))+.14*vein);
+			albedo = mix(albedo,vec3(.21,.26,.235)*dot(albedo,vec3(.9,1.,1.4)),thirst);
+			albedo = mix(albedo,vec3(.018,.002,.004),thirst*max(max(stain,streak*.83),lip*.86));
+			float hollow = smoothstep(.048,.43,COLOR.a);
+			albedo = mix(albedo,vec3(.003,.0002,.0006),hollow*thirst);
+			SPECULAR *= 1.-hollow*thirst;
+			ROUGHNESS -= streak*.32*thirst;
+		}
 	}
 	ALBEDO = albedo;
 }

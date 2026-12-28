@@ -69,7 +69,8 @@ class Block extends Node3D:
 		return Vector3(0,0,94) if id=="home_door" else Vector3.ZERO
 	func clear_line(a: Vector3,b: Vector3) -> bool:
 		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,9)).is_empty()
-	func damage(p,amount: float):
+	func damage(p,amount: float,_who="",hit={}):
+		assert(hit.kind in ["umbrella","bell_keeper"])
 		hits+=1
 		p.health-=amount
 	func box(at: Vector3,size: Vector3) -> StaticBody3D:

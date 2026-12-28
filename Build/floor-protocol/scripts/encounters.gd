@@ -135,13 +135,15 @@ func move_actor(slot: int,m,destination: Vector3,speed: float,delta: float):
 
 func begin_execution(p,source: Vector3,attacker: Dictionary={}) -> bool:
 	if not eligible(p): return false
-	if is_instance_valid(game.campaign) and game.campaign.enabled:
-		game.campaign.vitals.down(p); return true
 	# Resolve locker attackers as well as ordinary contact hits.
 	if attacker.is_empty():
 		for m in game.state.get("monsters",[]):
 			if m.pos.distance_to(source)<.35: attacker=m; break
 	var is_mimic=attacker.is_empty()
+	if is_instance_valid(game.campaign) and game.campaign.enabled:
+		var hit={"kind":"borrower","skin":game.world.mimic.appearance} if is_mimic else {"kind":attacker.kind,"skin":attacker.get("key","")}
+		game.campaign.vitals.down(p,hit)
+		return true
 	p.death_started=game.state.elapsed
 	p.death_until=p.death_started+Timeline.DURATION
 	p.death_source=source+Vector3(0,1.65,0)
@@ -221,7 +223,11 @@ func tick(delta: float):
 				m.pos=next
 			var p=game.players.get(m.target)
 			if p and eligible(p) and not m.hit and contact_range(m,p) and visible_to(m,p) and (m.mode=="charge" or m.until-s.elapsed<=.42-Timeline.HIT_DELAY):
-				if is_instance_valid(game.campaign) and game.campaign.enabled: game.campaign.survival.contact(p,m)
+				if is_instance_valid(game.campaign) and game.campaign.enabled:
+					# A blocked swing has spent its contact, too. Never keep
+					# a charge live inside a just-released victim's capsule.
+					if not game.campaign.survival.contact(p,m):
+						m.mode="recover"; m.until=s.elapsed+2.3
 				else: begin_execution(p,m.pos,m)
 			elif s.elapsed>=m.until:
 				m.mode="recover"; m.until=s.elapsed+2.3

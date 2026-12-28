@@ -19,7 +19,9 @@ class Layout extends RefCounted:
 class Reach extends RefCounted:
 	static func accessible(_p,_target,_distance=2.1) -> bool: return true
 class Vitals extends RefCounted:
-	func damage(p,amount): p.health-=amount
+	func damage(p,amount,_who="",hit={}):
+		assert(hit.kind=="hatch")
+		p.health-=amount
 class Context extends RefCounted:
 	var model=State.new()
 	var public={}

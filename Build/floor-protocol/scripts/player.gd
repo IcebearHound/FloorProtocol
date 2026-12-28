@@ -43,6 +43,10 @@ var pitch = 0.0
 const MAX_STAMINA=140.0
 var stamina = MAX_STAMINA
 var health=100.0
+var impact=preload("res://scripts/campaign/impact_hold.gd").new()
+
+func restrained() -> bool:
+	return impact.left>0.
 var hurt_until=0.0
 const Progression=preload("res://scripts/campaign/progression.gd")
 func stats() -> Dictionary:
@@ -388,6 +392,7 @@ func toggle_flashlight(from_bag=false):
 	flashlight=not flashlight
 
 func _unhandled_input(event):
+	if restrained(): return
 	if captured or not local or not game.pointer.owns_focus() or game.phase != "playing" or death_until>game.state.get("elapsed",0): return
 	if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		screen_look(event.screen_relative)
@@ -431,6 +436,7 @@ func try_sidestep(direction: int):
 	if direction in warning.get("options",[]): sidestep.start(self,direction)
 
 func can_pivot() -> bool:
+	if restrained(): return false
 	return not monitor and not hidden and not downed and not captured and not game.ui_block and not game.hud.rules_visible and game.hud.modal.is_empty() and (not inventory.bag_open or game.hud.grabbed()) and game.pointer.gameplay() and game.guidance.campaign_facility()
 
 func step_pivot(delta: float):
@@ -447,6 +453,7 @@ func step_pivot(delta: float):
 # One physical-pixel conversion shared by free look, the phone and the
 # cabinet slot. Scripted camera moves and UI dragging are not mouse input.
 func screen_look(motion: Vector2):
+	if restrained(): return
 	if game.invert_y: motion.y=-motion.y
 	if not hidden: apply_mouse_look(motion)
 	elif not hide_cabinet.is_empty():
@@ -457,6 +464,7 @@ func slap_stunned() -> bool:
 
 func apply_mouse_look(motion: Vector2):
 	if advert.active or slap_stunned(): return
+	if restrained(): return
 	# The seated view temporarily faces the locked door. Never accumulate
 	# mouse travel to be applied all at once on standing up.
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.sleeping(): return
@@ -506,7 +514,7 @@ func _physics_process(delta):
 		shoulder.unwind(self)
 		if pace.latched or pace.seconds>0.:
 			if game.ui_block or not game.pointer.gameplay() or downed or hidden or captured or traversing or lift_riding: pace.reset()
-	if local and turn_phase<1.: step_pivot(delta)
+	if local and turn_phase<1. and not restrained(): step_pivot(delta)
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return
@@ -516,6 +524,18 @@ func _physics_process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.life_view.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.fence_vault.pose(self): return
 	if trace: trace.mark("player/pose_guards")
+	if restrained() and not downed and not captured and not hidden and not traversing and not lift_riding and (local or game.authority):
+		# Keep gravity and an existing crouch. No steering, buffered jump,
+		# raw stick, side-step or camera updates during a physical hit.
+		velocity.x=0.; velocity.z=0.
+		if not has_floor_support():
+			step_vertical(delta,false,false)
+			move_and_slide()
+			grounded=is_on_floor()
+		target_pos=position
+		avatar.moving=false
+		if local: consume_jump()
+		return
 	# Clamp before mode-specific early returns (monitor, hiding, ladders, lifts).
 	if local: update_stamina(0.0,false)
 	if downed:
@@ -826,6 +846,7 @@ func retry_step_from_above(motion: Vector3,height: float) -> bool:
 	return true
 
 func aim_target() -> String:
+	if restrained(): return ""
 	if not local or not camera or captured or death_until>game.state.get("elapsed",0): return ""
 	if not game.ground.target(self).is_empty(): return ""
 	if preload("res://scripts/campaign/physical_items.gd").facility_give_target(self,inventory.equipped)>0: return ""

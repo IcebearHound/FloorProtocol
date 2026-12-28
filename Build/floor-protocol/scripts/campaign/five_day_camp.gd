@@ -396,7 +396,16 @@ func tick(delta: float):
 	if f.failed and f.failure=="camp":
 		if not s.dead:
 			s.dead=true
-			for p in c.game.players.values(): c.vitals.down(p)
+			for p in c.game.players.values():
+				var nearest=INF
+				var skin=""
+				for key in f.world.actors:
+					if not key.begins_with("camp_pursuer") or not is_instance_valid(w.actors.get(key)): continue
+					var distance=p.global_position.distance_squared_to(w.actors[key].global_position)
+					if distance<nearest:
+						nearest=distance
+						skin=w.actors[key].avatar.appearance
+				c.vitals.down(p,{"kind":"camp","skin":skin})
 		failure_age+=delta
 		if failure_age>1.6: w.commit()
 		return

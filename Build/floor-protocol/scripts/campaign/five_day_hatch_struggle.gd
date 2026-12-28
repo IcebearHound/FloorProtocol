@@ -258,7 +258,7 @@ func effect(task: String,who: Dictionary):
 			# The tool roll goes with the bar. It never depends on which
 			# connected member took it off the winch two days earlier.
 			var bite=8. if Handle.collected(c.model.data) else 18.
-			if is_instance_valid(p): c.vitals.damage(p,minf(bite,maxf(0,p.health-1)))
+			if is_instance_valid(p): c.vitals.damage(p,minf(bite,maxf(0,p.health-1)),"",{"kind":"hatch"})
 			escape.start(id)
 		"release":
 			s.grabbed=false; s.released=true; s.release_seconds=maxf(0,float(c.model.data.total_time)-float(s.grab_started))

@@ -177,7 +177,7 @@ func collision(s: Dictionary,p):
 	# never down the runner and never consumes the parcel or power kit.
 	Rules.finish(s,"caught")
 	var harm=minf(12. if leg==Rules.ASH else 9.,maxf(0.,p.health-1.))
-	if harm>0.: c.vitals.damage(p,harm)
+	c.vitals.damage(p,harm,"",{"kind":"bell_keeper" if leg==Rules.ASH else "umbrella"})
 
 func follow(s: Dictionary,p,dt: float):
 	var at=body.global_position
