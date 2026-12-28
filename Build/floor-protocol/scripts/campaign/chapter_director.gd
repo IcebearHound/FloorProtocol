@@ -240,7 +240,7 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 	enabled=true
 	_boot(model.public_view())
 	trace.mark("boot")
-	if not game.practice: _boot.rpc(network_view(model.public_view()))
+	_send_boot()
 	if resume: attach_member(1,game.reconnect_token)
 	model.save_game()
 	member_tokens[1]=game.reconnect_token.sha256_text()
@@ -266,6 +266,12 @@ static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 	# rather than leaving the saved hand-height box floating in midair.
 	var at=cargo.get("position",[])
 	if at.size()==3: at[1]=float(at[1])-.55
+
+func _send_boot():
+	var peers=game.room_peers()
+	if peers.is_empty(): return
+	var view=network_view(model.public_view())
+	for id in peers: _boot.rpc_id(id,view)
 
 @rpc("authority","call_remote","reliable")
 func _boot(view: Dictionary):
@@ -323,6 +329,8 @@ func _boot(view: Dictionary):
 		model.data.nutrition={}
 		for id in member_tokens:
 			if game.players.has(id): Nutrition.bind(model.data,id,member_tokens[id])
+		if model.data.has("five_day"):
+			preload("res://scripts/campaign/physical_items.gd").reconcile(self)
 		view=model.public_view()
 	civic_view.reset()
 	map_pins.clear(); pin_times.clear()
@@ -1476,7 +1484,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 					bag.equipped="none"
 				inv.restore(bag,float(game.state.get("elapsed",0)))
 		_boot(model.public_view())
-		if not game.practice: _boot.rpc(network_view(model.public_view()))
+		_send_boot()
 		if well_retry:
 			attach_member(1,game.reconnect_token)
 			for peer in game.connection_tokens:

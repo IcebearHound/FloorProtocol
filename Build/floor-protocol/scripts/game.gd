@@ -707,12 +707,20 @@ func seat_employee(id: int):
 	var member=roster[id]
 	member.skin=cast.seat_skin(int(member.role),str(member.get("skin","")),used)
 
+# ENet sees connections before registration and briefly after removal.
+# Only admitted guests may receive room transitions or gameplay notices.
+func room_peers() -> PackedInt32Array:
+	var ids=PackedInt32Array()
+	if authority and not practice and multiplayer.has_multiplayer_peer():
+		for id in multiplayer.get_peers():
+			if roster.has(id): ids.append(id)
+	return ids
+
 func _sync_lobby():
-	if not authority or not multiplayer.has_multiplayer_peer() or multiplayer.get_peers().is_empty(): return
 	var state_name=phase
 	if phase=="lobby" and not campaign_loading.lobby_destination.is_empty():
 		state_name=campaign_loading.lobby_destination
-	_lobby_update.rpc(roster,state_name)
+	for id in room_peers(): _lobby_update.rpc_id(id,roster,state_name)
 
 @rpc("any_peer","call_remote","reliable")
 func _register_employee(employee_name: String,role: int,protocol_version: int=1,skin: String="",resume_token: String=""):
@@ -723,6 +731,10 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 		return
 	if id<=1: return
 	if roster.has(id): return
+	if phase not in ["lobby","playing"]:
+		_message.rpc_id(id,"本局已结束。请等房主重新开房后再加入。",8); return
+	if multiplayer.multiplayer_peer.refuse_new_connections:
+		_message.rpc_id(id,"列车已关门，本局无法再加入。",8); return
 	if resume_token.length()<32 or resume_token.length()>128:
 		_message.rpc_id(id,"缺少有效客户端身份，请使用当前版本。",8); return
 	if network_session.removing.has(id) or network_session.blocked(resume_token):
@@ -866,11 +878,12 @@ func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facili
 			used.append(member.skin)
 	for id in roster: _spawn_player(id)
 	_apply_round_start()
-	if not practice: _round_boot.rpc(roster,state,practice)
+	for id in room_peers(): _round_boot.rpc_id(id,roster,state,practice)
 	log_event("街区入住" if residential_entry else "夜班开始","种子 %s；%s 人" % [seed_value,roster.size()])
 
 @rpc("authority","call_remote","reliable")
 func _round_boot(data: Dictionary,initial: Dictionary,is_practice: bool):
+	connection_deadline=0
 	ensure_facility()
 	roster=data
 	state=initial
@@ -1257,7 +1270,8 @@ func _snapshot_reliable(payload: PackedByteArray):
 	_apply_snapshot(payload)
 
 func _apply_snapshot(payload: PackedByteArray):
-	if payload.size()<9: return
+	# Snapshots travel on independent channels and may overtake boot or finish.
+	if phase!="playing" or payload.size()<9: return
 	var decoded_size=payload.decode_u32(0)
 	var sequence=payload.decode_u32(4)
 	if decoded_size<4 or decoded_size>65536 or sequence<=last_snapshot_sequence: return
@@ -1709,7 +1723,7 @@ func finish(success: bool,reason: String):
 	hud.show_result()
 	sound.effect("success" if success else "threat",-12)
 	log_event("夜班结束",reason)
-	if not practice: _finish_rpc.rpc(state)
+	for id in room_peers(): _finish_rpc.rpc_id(id,state)
 	var file=FileAccess.open("user://last-round.json",FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify({"seed":state.seed,"result":state.result,"elapsed":state.elapsed,"players":roster.size(),"events":events},"  "))
 
@@ -1760,7 +1774,7 @@ func notify_player(id: int,message: String,duration: float=4):
 
 func broadcast(message: String,duration: float=5):
 	hud.notify(message,duration)
-	if not practice: _message.rpc(message,duration)
+	for id in room_peers(): _message.rpc_id(id,message,duration)
 
 @rpc("authority","call_remote","reliable")
 func _message(message: String,duration: float):

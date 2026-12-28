@@ -1,0 +1,97 @@
+extends "res://dev/qa_bedside_relay.gd"
+## Delay only the registration callback on a real ENet connection. A roster
+## refresh, gameplay notice or round transition can beat a slow registration.
+func open_room() -> bool:
+	game.listen_port=port
+	game.boot_args.append("--host-test")
+	game.host_game()
+	game.boot_args.remove_at(game.boot_args.size()-1)
+	return check(game.phase=="lobby","loopback room created")
+
+func owner_route():
+	if not open_room(): return
+	write("open")
+	for event in ["roster","notice","start"]:
+		if not await wait_for(func():return marked(event) and game.multiplayer.get_peers().size()==1,"pending: "+event,25.): return
+		check(game.roster.size()==1,"transport does not reserve a seat")
+		match event:
+			"roster": game._sync_lobby()
+			"notice": game.broadcast("应急供电。")
+			"start": game.start_round(1947)
+		game.multiplayer.multiplayer_peer.host.flush()
+		write(event+"-sent")
+		if event!="start":
+			if not await wait_for(func():return game.multiplayer.get_peers().is_empty(),"pending connection released",10.): return
+			write(event+"-left")
+	if not await wait_for(func():return marked("playing") and game.players.size()==2,"late arrival has a seat",25.): return
+	game.broadcast("应急供电。")
+	if not await join_at("received"): return
+	if not await wait_for(func():return game.roster.size()==1,"visitor left",15.): return
+	write("vacant")
+	if not await wait_for(func():return marked("pending-lock") and game.multiplayer.get_peers().size()==1,"transport opened before boarding locked",10.): return
+	game.multiplayer.multiplayer_peer.refuse_new_connections=true
+	write("locked")
+	if not await wait_for(func():return marked("refused") and game.multiplayer.get_peers().is_empty(),"pending guest refused",10.): return
+	check(game.roster.size()==1,"boarding list unchanged")
+	game.multiplayer.multiplayer_peer.refuse_new_connections=false
+	write("unlocked")
+	if not await join_at("readmitted"): return
+	game.finish(false,"夜班结束")
+	if not await wait_for(func():return game.roster.size()==1,"departed after result",15.): return
+	write("settled")
+	if not await wait_for(func():return marked("retry"),"guest received result refusal",10.): return
+	check(game.roster.size()==1 and game.connection_tokens.is_empty(),"no ghost seat during results")
+	game.return_menu()
+	if not open_room(): return
+	write("reopened")
+	if not await wait_for(func():return game.roster.size()==2,"same guest can join the next room",10.): return
+	await join_at("retried")
+
+func guest_route():
+	if not await wait_for(func():return marked("open"),"listening",45.): return
+	var address="127.0.0.1:"+str(port)
+	game.multiplayer.connected_to_server.disconnect(game._connected)
+	for event in ["roster","notice","start"]:
+		game.join_game(address)
+		if not await wait_for(func():return 1 in game.multiplayer.get_peers(),"ENet connected: "+event,8.): return
+		write(event)
+		if not await wait_for(func():return marked(event+"-sent"),"host sent: "+event,30.): return
+		await step(20)
+		print("PENDING ",event," phase=",game.phase," error=",game.network_error," players=",game.players.size())
+		check(game.phase=="connecting" and game.connection_deadline>0 and game.roster.is_empty() and game.state.is_empty(),"still waiting for admission: "+event)
+		if event!="start":
+			game.return_menu()
+			if not await wait_for(func():return marked(event+"-left"),"can redial",10.): return
+	game.multiplayer.connected_to_server.connect(game._connected)
+	game._connected()
+	if not await wait_for(func():return game.phase=="playing" and is_instance_valid(game.local_player) and game.players.size()==2,"admitted mid-round",15.): return
+	check(game.connection_deadline==0,"mid-round admission ends the connection timer")
+	write("playing")
+	if not await wait_for(func():return game.hud.notice=="应急供电。","notice reaches admitted players",8.): return
+	if not await join_at("received"): return
+	game.return_menu()
+	if not await wait_for(func():return marked("vacant"),"room vacant",12.): return
+	game.multiplayer.connected_to_server.disconnect(game._connected)
+	game.join_game(address)
+	if not await wait_for(func():return 1 in game.multiplayer.get_peers(),"connected before doors close",8.): return
+	write("pending-lock")
+	if not await wait_for(func():return marked("locked"),"doors closed",8.): return
+	game.multiplayer.connected_to_server.connect(game._connected)
+	game._connected()
+	if not await wait_for(func():return game.phase=="menu" and "关门" in game.network_error,"boarding lock applies at admission",5.): return
+	write("refused")
+	if not await wait_for(func():return marked("unlocked"),"admission resumed",10.): return
+	game.join_game(address)
+	if not await wait_for(func():return game.phase=="playing" and is_instance_valid(game.local_player),"guest reconnects",15.): return
+	if not await join_at("readmitted"): return
+	if not await wait_for(func():return game.phase=="result","registered guest receives result",10.): return
+	game.return_menu()
+	if not await wait_for(func():return marked("settled"),"seat released",12.): return
+	game.join_game(address)
+	if not await wait_for(func():return game.phase=="menu" and "结束" in game.network_error,"ended round refused without a timeout",5.): return
+	check(game.join_address==address and game.roster.is_empty(),"address retained for retry")
+	write("retry")
+	if not await wait_for(func():return marked("reopened"),"room reopened",10.): return
+	game.join_game(game.join_address)
+	if not await wait_for(func():return game.phase=="lobby" and game.roster.size()==2,"join next lobby",10.): return
+	await join_at("retried")
