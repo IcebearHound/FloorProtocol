@@ -73,6 +73,17 @@ func drill():
 	await tap(KEY_T); await floor_test.wait(.22)
 	if not check(not game.hud.recorder.open and game.hud.recorder.playing and game.hud.recorder.last==0 and p.supplies.aid==kits and hand.tape_ids==["tape_0"],"T plays the original tape"): return
 	await photo("review")
+	await tap(KEY_G)
+	await floor_test.wait(.84)
+	var pins=game.guidance.entries.filter(func(row):return row.key.begins_with("loose_tapes_"))
+	if not check(pins.size()==1 and pins[0].optional and pins[0].label.contains("01") and game.state.tapes==["tape_0"],"recover the actual dropped reel without reopening the archived goal"): return
+	var here=p.position
+	floor_test.pose(here,pins[0].pos)
+	await floor_test.wait(.15)
+	await tap(KEY_E)
+	await floor_test.wait(.83)
+	check(hand.tape_ids==["tape_0"] and not game.guidance.entries.any(func(row):return row.key==pins[0].key),"recovered original retires its exact marker")
+	floor_test.pose(here,here+Vector3(0,1.6,-4.))
 	await arm("none")
 	bag.assign("quick",1,{"item":"fuse"})
 	bag.assign("quick",4,{"item":"tapes"})

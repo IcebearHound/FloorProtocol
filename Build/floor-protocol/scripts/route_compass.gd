@@ -64,11 +64,11 @@ func walkable(space,from: Vector3,to: Vector2) -> bool:
 	var result=space.cast_motion(query)
 	return result.size()==2 and result[0]>=.999
 
-func due(now: float,guide,p) -> bool:
+func due(now: float,destination: Vector3,p) -> bool:
 	if now<next or steps.is_empty(): return false
 	next=now+.064
 	var here=Vector2(p.position.x,p.position.z)
-	if focus.distance_squared_to(guide.game.world.targets[guide.selected].position)>.04: return true
+	if focus.distance_squared_to(destination)>.04: return true
 	return here.distance_squared_to(anchor)>=.0064 or not gates.is_empty()
 
 func steer(guide,p,now: float) -> bool:

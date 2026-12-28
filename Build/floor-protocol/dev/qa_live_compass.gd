@@ -22,7 +22,8 @@ func release():
 func approach(key: String) -> bool:
 	var marker=here()
 	var until=game.state.elapsed+3.5
-	var target=game.world.targets[key].position
+	var subject=guide.destination(key)
+	var target=subject.position
 	await process_frame
 	await process_frame
 	while not stopped() and guide.selected==key:
@@ -30,7 +31,8 @@ func approach(key: String) -> bool:
 		if guide.in_reach(p,key,3.):
 			release()
 			for i in 12: face(target); await advance()
-			if p.aim_target()==key and game._near(p,key,4.6):
+			var found=game.ground.target(p)==subject.pickup if subject.has("pickup") else p.aim_target()==key and game._near(p,key,4.6)
+			if found:
 				await floor_test.shot("approach-"+key)
 				return true
 		if now>until:

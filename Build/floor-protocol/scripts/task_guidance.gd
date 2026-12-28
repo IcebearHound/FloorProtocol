@@ -7,6 +7,7 @@ var selected=""
 var entries: Array=[]
 var refresh_at=0.0
 var last_stock=-1
+var last_ground=-1
 var last_dispatch=-1
 var route_at=0.0
 var turns=preload("res://scripts/route_compass.gd").new()
@@ -49,6 +50,30 @@ func add_task(out: Array,key: String,label: String,optional: bool=false,hint: St
 func campaign_facility() -> bool:
 	return game.phase=="playing" and game.state.get("campaign_mode",false) and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and not game.subway.active()
 
+# A dropped stack has no target volume. It must remain a ground pickup
+# (same owner, occlusion, aim and stock checks), not a second action.
+func destination(key: String) -> Dictionary:
+	if not key.begins_with("loose_"): return game.world.targets.get(key,{})
+	var id=key.get_slice("_",2)
+	var row=game.state.get("ground",{}).get(id,{})
+	if row.get("region")!="facility" or row.get("item")!=key.get_slice("_",1): return {}
+	if not game.ground.owns(game.local_player,row): return {}
+	return {"position":game.ground.position(row)+Vector3.UP*.09,"pickup":id}
+
+func loose(out: Array,s: Dictionary,item: String,ready:=0):
+	for id in s.get("ground",{}):
+		var row=s.ground[id]
+		if row.item!=item: continue
+		var key="loose_"+item+"_"+id
+		var mark=destination(key)
+		if mark.is_empty(): continue
+		var room=game.world.layout.at(mark.position).title
+		var fuse=item=="fuse"
+		var title="找回保险丝" if fuse else "拾回原带 %02d"%(1+int(str(row.tape).trim_prefix("tape_")))
+		var job={"key":key,"pos":mark.position,"label":title+" · "+room,"optional":not fuse,"hint":"低头对准地上的实物，按 E 拾回。"}
+		if fuse: job.cue={"fuses":true,"title":title,"area":room,"progress":"已备 %d/2"%ready}
+		out.append(job)
+
 func fuse_steps(out: Array,s: Dictionary,p):
 	if s.get("power_done",false): return
 	if s.get("fuses_installed",false):
@@ -61,6 +86,7 @@ func fuse_steps(out: Array,s: Dictionary,p):
 	# the panel first, or install a single piece while a teammate fetches one.
 	var tubes=[]
 	if ready<2:
+		loose(out,s,"fuse",ready)
 		for key in s.get("containers",{}):
 			if game.world.targets.has(key) and int(s.containers[key].items.get("fuse",0))>0:
 				tubes.append(key)
@@ -188,6 +214,7 @@ func extras(out: Array,s: Dictionary,p) -> Array:
 		if not s.tapes.has(key): add_task(out,key,"可选 · 封存原始录音 %02d" % (i+1),true)
 	if p.battery<45: add_task(out,"charge","补给 · 终端充电",true)
 	if campaign_facility():
+		loose(out,s,"tapes")
 		if Care.available(game,p): add_task(out,Care.KEY,"医务冷链室 · 急救站",true)
 	elif p.exposure>=10 and s.medical_uses>0: add_task(out,"medical_station","补给 · 稳定身份",true)
 	if not p.detector: add_task(out,"emf","装备 · 领取感应仪",true)
@@ -205,7 +232,8 @@ func presentation_signature() -> int:
 func point_at(key: String):
 	if selected==key: return
 	selected=key; route_at=0; routed=false; route_points.clear(); turns.clear()
-	if game.world.targets.has(key): waypoint=game.world.targets[key].position
+	var mark=destination(key)
+	if not mark.is_empty(): waypoint=mark.position
 
 func track(key: String):
 	if campaign_facility() or game.subway.active():
@@ -272,7 +300,9 @@ func _process(_delta):
 		var lift=0
 		if game.director.Car.called(game.state):
 			lift=1 if game.state.elapsed<game.state.elevator_ready_at else 2
-		if drawer or stock!=last_stock or lift!=last_dispatch:
+		var serial=int(game.state.get("ground_serial",0))
+		if drawer or stock!=last_stock or lift!=last_dispatch or serial!=last_ground:
+			last_ground=serial
 			refresh_at=0.
 			route_at=0.
 			last_stock=stock
@@ -288,20 +318,29 @@ func _process(_delta):
 	if now>=refresh_at: refresh(); refresh_at=now+.3
 	if selected=="" or not is_instance_valid(game.local_player) or game.local_player.captured: return
 	if now>=route_at: update_route()
-	elif routed and game.world.targets.has(selected) and turns.due(now,self,game.local_player):
-		var subject=game.world.targets[selected].position
-		if subject.distance_squared_to(turns.focus)>.04 or in_reach(game.local_player,selected,3.) or not turns.steer(self,game.local_player,now):
-			update_route()
+	elif routed:
+		var mark=destination(selected)
+		if mark.is_empty(): update_route()
+		elif turns.due(now,mark.position,game.local_player):
+			if mark.position.distance_squared_to(turns.focus)>.04 or in_reach(game.local_player,selected,3.) or not turns.steer(self,game.local_player,now):
+				update_route()
 
 func in_reach(p,key: String,distance: float) -> bool:
-	var target=game.world.targets[key].position
+	var mark=destination(key)
+	if mark.is_empty(): return false
+	var target=mark.position
+	if mark.has("pickup"):
+		var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.64)
+		return eye.distance_to(target)<=minf(game.ground.REACH,distance) and game.ground.line(p,eye,target).is_empty()
 	if key=="power" and p.position.x>target.x-.6: return false
 	return game._near(p,key,distance) and can_aim(p.position,key)
 
 func can_aim(pos: Vector3,key: String) -> bool:
 	# An unobstructed sightline to the far side of a tap, locker or
 	# intercom can still hit the wrong device first.
-	var target=game.world.targets[key]
+	var target=destination(key)
+	if target.is_empty(): return false
+	if target.has("pickup"): return game.ground.line(game.local_player,pos+Vector3.UP*1.64,target.position).is_empty()
 	var query=PhysicsRayQueryParameters3D.create(pos+Vector3.UP*1.64,target.position,13)
 	query.collide_with_areas=true
 	query.exclude=[game.local_player.get_rid()]
@@ -314,8 +353,9 @@ func update_route():
 	turns.clear()
 	route_points.clear()
 	routed=false
-	if not game.world.targets.has(selected): return
-	var target=game.world.targets[selected].position; waypoint=target
+	var mark=destination(selected)
+	if mark.is_empty(): return
+	var target=mark.position; waypoint=target
 	if game.subway.active() or not game.nav_ready: return
 	var p=game.local_player
 	if selected=="exit" and game.director.Car.called(game.state) and game.world.layout.at(p.position).id=="elevator":
@@ -332,9 +372,10 @@ func update_route():
 			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
 			var pos=Vector3(cell.x*.5,0,cell.y*.5)
 			if game.world.layout.at(pos).id=="holding": continue
-			if game.world.targets[selected].has("reach") and not game.within_reach(pos,selected): continue
+			if mark.has("reach") and not game.within_reach(pos,selected): continue
 			if not game.clear_line(pos+Vector3(0,1.45,0),target): continue
 			var gap=Vector2(pos.x-target.x,pos.z-target.z).length()
+			if mark.has("pickup") and pos.distance_to(Vector3(target.x,0,target.z))>1.94: continue
 			var score=absf(gap-1.55)+pos.distance_to(p.position)*.12
 			if selected=="power": score+=absf(pos.z-target.z)+maxf(0,pos.x-target.x)
 			candidates.append({"cell":cell,"score":score})

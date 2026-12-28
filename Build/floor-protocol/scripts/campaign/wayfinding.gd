@@ -80,6 +80,7 @@ const TARGETS={
 	"safe_room_left":"door","safe_room_right":"door","pizza_entry_0":"pizza","pizza_entry_1":"pizza"
 }
 const PREFIXES={
+	"loose_fuse_":"power","loose_tapes_":"radio",
 	"pin:":"pin","bed_":"bed","safe_bed_":"bed","door_":"door","camera_":"cctv","person_":"person","metro_":"metro","five_board_":"window",
 	"five_fuel_":"fuel","five_clinic_":"medical","five_parcel_":"parcel","five_laundry_":"laundry","five_pizza_":"pizza",
 	"five_well_":"tools","five_hatch_":"lock","five_alarm_":"alarm","tape_":"radio","order_":"archive","supply_":"power",
