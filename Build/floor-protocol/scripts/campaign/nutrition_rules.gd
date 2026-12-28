@@ -7,6 +7,7 @@ const HUNGER_PER_DAY=40.0
 const WATER_PER_DAY=60.0
 const CAPACITY=8
 const LOW_THRESHOLD=10.0
+const REVIVE_MINIMUM=30.0
 const DEPLETION_DAMAGE_PER_SECOND=2.0
 const RECOVERY_THRESHOLD=50.0
 const RECOVERY_HP_PER_SECOND=0.5
@@ -17,6 +18,10 @@ static func bind(data: Dictionary,id: int,token: String):
 	if not data.nutrition_profiles.has(token): data.nutrition_profiles[token]=initial()
 	data.nutrition[str(id)]=data.nutrition_profiles[token]
 static func state(data: Dictionary,id: int) -> Dictionary: return data.get("nutrition",{}).get(str(id),initial())
+static func revive(needs: Dictionary):
+	if needs.is_empty(): return
+	needs.hunger=maxf(needs.hunger,REVIVE_MINIMUM)
+	needs.hydration=maxf(needs.hydration,REVIVE_MINIMUM)
 static func tick(data: Dictionary,delta: float,players: Dictionary,protected_ids: Array=[]):
 	if data.stage not in STAGES: return
 	for id in players:
@@ -59,18 +64,24 @@ static func consume(model,id: int,item: String) -> String:
 	restore_consumed(model.data,id,item)
 	return "已使用%s，饱食度 %s · 水分 %s。"%[FOODS[item].name,roundi(n.hunger),roundi(n.hydration)]
 static func drawn(data: Dictionary,id: int,key: String) -> bool:
-	return key in state(data,id).get("drawn_sources",[])
+	var row=data.get("water_sources",{}).get(key,{})
+	return int(row.get("day",0))==int(data.day) and key in state(data,id).get("drawn_sources",[])
 static func source(data: Dictionary,key: String) -> Dictionary:
-	var row=data.get("water_sources",{}).get(key,{"remaining":CAPACITY,"day":1})
-	if int(data.day)>int(row.day) and int(data.day)<=5: return {"remaining":CAPACITY,"day":int(data.day)}
+	var row=data.get("water_sources",{}).get(key,{})
+	if int(row.get("day",0))!=int(data.day): return {"remaining":CAPACITY,"day":int(data.day)}
 	return row
 static func draw(model,id: int,key: String,mode: String) -> String:
 	if mode not in ["drink","fill"] or model.data.stage not in STAGES: return "现在无法取水。"
 	if not model.data.get("nutrition",{}).has(str(id)): return "个人状态尚未就绪。"
-	if drawn(model.data,id,key): return "你已在这台饮水机取过水，每人每台只能取一次。"
+	if drawn(model.data,id,key): return "今天已在这里取过水，明天再来吧。"
 	if mode=="drink" and state(model.data,id).hydration>=100: return "饮水充足，无需再饮用。"
-	var water=source(model.data,key).duplicate(); water.day=maxi(int(water.day),mini(5,int(model.data.day)))
-	if water.remaining<=0: return "这桶水已用完。"+("明日配送补充。" if model.data.day<5 else "配送已停止，请寻找剩余水源或储备。")
+	var water=source(model.data,key).duplicate()
+	if water.remaining<=0: return "这桶水已用完，明天换桶。"
+	# Retire yesterday's claims before stamping the new jug. Include offline
+	# residents so the first draw cannot lock them out when they reconnect.
+	if int(model.data.get("water_sources",{}).get(key,{}).get("day",0))!=int(water.day):
+		for resident in model.data.get("nutrition_profiles",{}).values():
+			if resident.has("drawn_sources"): resident.drawn_sources.erase(key)
 	var profile=model.data.nutrition[str(id)]
 	if not profile.has("drawn_sources"): profile.drawn_sources=[]
 	profile.drawn_sources.append(key)
@@ -124,5 +135,5 @@ static func valid(data: Dictionary) -> bool:
 		for field in ["remaining","day"]:
 			var value=entry.get(field)
 			if not (value is int or value is float) or not is_finite(float(value)) or value!=floor(value): return false
-		if entry.remaining<0 or entry.remaining>CAPACITY or entry.day<1 or entry.day>5: return false
+		if entry.remaining<0 or entry.remaining>CAPACITY or entry.day<1 or entry.day>8: return false
 	return true

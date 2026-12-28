@@ -4,6 +4,7 @@ extends RefCounted
 const REVIVE_TIME=3.0
 const ECHO_TIME=6.0
 const LOAN=20.0
+const REVIVE_HEALTH=40.0
 var held_target=0
 var held_source=0
 var c
@@ -22,6 +23,24 @@ func remember(p):
 	if not c.game.authority or not c.member_tokens.has(p.peer_id): return
 	if not c.model.data.has("vitals_profiles"): c.model.data.vitals_profiles={}
 	c.model.data.vitals_profiles[c.member_tokens[p.peer_id]]={"health":p.health,"downed":p.downed}
+
+# On an explicit retry the old bodies still identify who went down. Apply
+# the floor to the restored identities before boot binds the new peer IDs.
+func recover_downed_on_retry():
+	if not c.game.authority: return
+	var data=c.model.data
+	if not data.has("vitals_profiles"): data.vitals_profiles={}
+	for id in c.game.players:
+		if not c.game.players[id].downed or not c.member_tokens.has(id): continue
+		var token=c.member_tokens[id]
+		var row=data.vitals_profiles.get(token,{"health":data.get("health",100)})
+		# A rolling facility snapshot takes precedence over the last hit.
+		if data.stage=="facility": row=data.get("facility_players",{}).get(token,row)
+		var hp=maxf(row.health,REVIVE_HEALTH)
+		row.health=hp; row.downed=false
+		data.vitals_profiles[token]={"health":hp,"downed":false}
+		c.Nutrition.revive(data.get("nutrition_profiles",{}).get(token,{}))
+
 static func valid(data: Dictionary) -> bool:
 	if not data.get("vitals_profiles",{}) is Dictionary: return false
 	for row in data.get("vitals_profiles",{}).values():
@@ -239,13 +258,14 @@ func advance(id: int,delta: float):
 	helper.revive_progress=minf(1.,a.progress/duration)
 	if a.progress<duration: return
 	if a.loan:
-		helper.health-=LOAN; patient.health=LOAN
+		helper.health-=LOAN; patient.health=REVIVE_HEALTH
 		remember(helper)
 	else:
 		var owner=str(c.member_tokens.get(a.source,""))
 		if (a.source>0 and owner.is_empty()) or not c.model.spend_from("defibrillator",1,owner):
 			cancel(id); return
 		patient.health=ceilf(patient.max_health()*.5)
+	c.Nutrition.revive(c.Nutrition.state(c.model.data,patient.peer_id))
 	patient.downed=false; patient.hurt_until=c.survival.clock()+3; patient.safe_until=c.game.state.elapsed+3
 	cancel(id)
 	remember(patient); c.public=c.model.public_view(); save_completed_revival()

@@ -178,6 +178,23 @@ static func archive_custody(data: Dictionary):
 	data.cargo={}
 	data.revision=int(data.get("revision",0))+1
 
+# The counter sells the first torch. Settle that purchase before issuing
+# the remaining kits. A zero stack means it was already issued and moved
+# (given away, put down or mounted); only a missing key is a new claim.
+static func issue_flashlights(data: Dictionary,ledger: Dictionary):
+	var f=data.get("five_day",{})
+	if data.get("stage")!="home" or f.is_empty(): return
+	if int(data.day)==1 and not (f.get("event","")=="D1-05" and f.get("done",{}).has("flashlight")) and "D1-05" not in f.get("history",[]): return
+	var mounted=f.get("world",{}).get("medical_care",{}).get("mounted_flashlight",{})
+	for owner in ledger.members.values():
+		var kit=ledger.bags[owner]
+		if owner.is_empty() or kit.has("flashlight"): continue
+		if mounted.get("mounted",false) and mounted.token==owner:
+			kit.flashlight=0
+			continue
+		kit.flashlight=1
+		data.supplies.flashlight=int(data.supplies.get("flashlight",0))+1
+
 static func reconcile(c,actor: int=0):
 	if not c.game.authority or c.member_tokens.is_empty(): return
 	var token=str(c.member_tokens.get(actor,c.member_tokens.values()[0])); var data=c.model.data
@@ -221,6 +238,7 @@ static func reconcile(c,actor: int=0):
 			var remaining=-delta
 			for owner in [token]+ledger.bags.keys().filter(func(x): return x!=token):
 				var items=ledger.bags[owner]; var take=mini(remaining,int(items.get(key,0))); items[key]=int(items.get(key,0))-take; remaining-=take
+	issue_flashlights(data,ledger)
 	# Migrate already acquired flag-only objects once, without duplicating them.
 	if not ledger.has("migrated"):
 		ledger.migrated=true

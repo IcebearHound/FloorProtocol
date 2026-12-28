@@ -1,5 +1,5 @@
 extends Control
-## A resident has one draw per dispenser, even if the bucket is replaced.
+## Drinking and bottling share one daily draw per resident and dispenser.
 ## Never swap E and Q when using one of them would waste the player's turn.
 const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 const Strip=preload("res://scripts/campaign/snoblin_status_strip.gd")
@@ -18,14 +18,14 @@ static func offer(c,key: String) -> Dictionary:
 	var level=float(Nutrition.state(view,id).hydration)
 	var gain=roundi(minf(100.,level+Nutrition.FOODS.water.hydration))-roundi(level)
 	var state=""
-	if Nutrition.drawn(view,id,key): state="你已取过"
-	elif left<=0: state="明天换桶" if view.day<5 else "空桶"
+	if Nutrition.drawn(view,id,key): state="今日已取"
+	elif left<=0: state="明天换桶"
 	elif c.Household.carrying(view,id): state="先放下货物"
 	elif c.nutrition_view.effects.has(id) or float(view.total_time)<float(c.nutrition_cooldowns.get(id,0)): state="双手占用"
 	var fill=state.is_empty()
 	var drink=fill and level<100.
 	var benefit="+%d"%gain if gain>0 else "+<1"
-	var hint="饮水机   %d/%d   每人一份"%[left,Nutrition.CAPACITY]
+	var hint="饮水机   %d/%d   每人每天一份"%[left,Nutrition.CAPACITY]
 	if drink: hint+="   [ E ] 饮用  水分 "+benefit
 	if fill: hint+="   [ Q ] 装瓶"
 	else: hint+="   "+state
@@ -52,7 +52,7 @@ func _draw():
 		var tint=WATER if i<tap.left else Color("3b4b50")
 		draw_rect(Rect2(15,47-i*5,24,4),tint)
 	draw_string(Ink.BODY,Vector2(54,27),"饮水机",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK)
-	draw_string(Ink.BODY,Vector2(54,49),"每人一份",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.MUTED)
+	draw_string(Ink.BODY,Vector2(54,49),"每日一份",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.MUTED)
 	draw_string(Ink.INDEX,Vector2(135,40),"%d / %d"%[tap.left,Nutrition.CAPACITY],HORIZONTAL_ALIGNMENT_RIGHT,53,23,WATER if tap.left else Ink.WARM)
 	if not tap.fill:
 		draw_string(Ink.BODY,Vector2(204,38),tap.state,HORIZONTAL_ALIGNMENT_CENTER,132,18,Ink.WARM)

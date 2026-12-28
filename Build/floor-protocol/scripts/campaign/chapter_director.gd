@@ -213,6 +213,8 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 			if not model.can_recover_facility_entry(game.reconnect_token.sha256_text()):
 				game.hud.notify("设施入口检查点不可用。请返回主菜单。",8); return
 			model.restore_checkpoint()
+		if game.phase=="result" and game.state.get("result","")=="failed":
+			vitals.recover_downed_on_retry()
 	else:
 		var seed_value=int(Time.get_unix_time_from_system())%2147483647
 		if game.campaign_loading.prepared_start():
@@ -1473,6 +1475,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"]
 		if well_retry: ready_peers.clear()
 		model.restore_checkpoint()
+		vitals.recover_downed_on_retry()
 		preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
 		# Ordinary retries keep the existing player nodes. Rewind their hands
 		# with the stored items, never the parcel dropped in the failed run.

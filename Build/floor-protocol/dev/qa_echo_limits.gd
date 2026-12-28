@@ -28,7 +28,10 @@ func run():
 	game.roster[2]=game.roster[1].duplicate(true); game.roster[2].name="邵罗"
 	game._spawn_player(2); friend=game.players[2]
 	v=c.vitals
-	c.member_tokens[2]="qa-echo-resident"
+	c.member_tokens[2]="b".repeat(64)
+	c.Nutrition.bind(c.model.data,2,c.member_tokens[2])
+	var needs=c.Nutrition.state(c.model.data,2)
+	needs.hunger=0.; needs.hydration=0.
 	v.bind(friend,c.member_tokens[2])
 	p.position=c.ORIGIN+Vector3(0,.05,60); p.yaw=0
 	friend.position=p.position+Vector3(0,0,-1.3)
@@ -87,11 +90,15 @@ func run():
 	v.cancel(1)
 	advance(345)
 	check(friend.downed and p.health==100 and p.revive_progress>.85,"no automatic discount on silence")
+	check(needs.hunger==0. and needs.hydration==0.,"interrupted and unfinished rescues never refill needs")
 	advance(36)
-	check(not friend.downed and friend.health==20 and p.health==80,"six second fallback works without patient input")
+	check(not friend.downed and friend.health==40 and p.health==80,"six second fallback works without patient input")
+	check(needs.hunger==30. and needs.hydration==30. and c.Nutrition.stamina_factor(c.public,2)==1.,"rescue restores both needs and releases the stamina cap")
 	check(not v.damage(friend,30),"protection window on recovery")
 	advance(20)
 	check(p.health==80,"stale hold does not cost extra")
+	c.Nutrition.tick(c.model.data,300.,game.players); v.deprivation_tick(300.)
+	check(friend.health==40 and needs.hunger==20. and needs.hydration==15.,"five minutes after rescue, no starvation damage")
 	friend.hurt_until=0; v.damage(friend,200)
 	p.hurt_until=0; v.damage(p,200)
 	advance(315,false)
@@ -99,4 +106,6 @@ func run():
 	await shot("wipe")
 	print("TETHER_LIMITS checks=",checks.size()," failures=",failures)
 	game.process_mode=Node.PROCESS_MODE_INHERIT
-	game.return_menu(); await frames(4); game.request_quit()
+	game.return_menu(); await frames(4)
+	if not failures.is_empty(): quit(1); return
+	game.request_quit()

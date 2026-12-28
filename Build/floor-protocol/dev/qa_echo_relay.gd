@@ -59,6 +59,8 @@ func play_scene():
 	if not await join_at("facing"): return
 	if host:
 		vit.damage(resident,200)
+		var needs=c.Nutrition.state(c.model.data,guest)
+		needs.hunger=0.; needs.hydration=0.
 		await step(36)
 	if not await wait_for(func():return resident.downed and strip.mode==("choice" if host else "down"),"patient and helper have separate controls",8.): info("down"); return
 	await step(25)
@@ -94,8 +96,12 @@ func play_scene():
 		if not await wait_for(func():return source.revive_echo==i-1 and vit.beat(source)==i and source.revive_progress>0. and source.held_item.shows("revival"),"pulse "+str(i),5.): info("miss"); return
 		if i==2: await shot("second")
 		if i==3 and not host:
+			# A received pulse precedes the avatar's final hand pose. In
+			# headless mode shot() contributes no frame-post-draw barrier.
+			await process_frame
 			await shot("thirteen")
 			var tag=source.equipment.items.get("revival")
+			if is_instance_valid(tag): print("TETHER tag ",tag.get_node("Extension").text," visible=",tag.is_visible_in_tree()," facing=",tag.global_basis.y.normalized().dot(tag.global_position.direction_to(p.camera.global_position)))
 			check(is_instance_valid(tag) and tag.is_visible_in_tree() and tag.get_node("Extension").text=="13" and tag.global_basis.y.normalized().dot(tag.global_position.direction_to(p.camera.global_position))>.66,"patient can see the changed number from below")
 		if i==3 and host:
 			var fob=p.arm_motion.item_models.get("revival")
@@ -112,10 +118,12 @@ func play_scene():
 		print("TETHER duration ",duration)
 		check(duration>=2.95 and duration<5.8,"answer shortens exposure without skipping all risk")
 	await shot("recovered")
-	check(source.health==80 and resident.health==20 and c.public.supplies.defibrillator==0,"twenty points moved once; stock untouched")
+	check(source.health==80 and resident.health==40 and c.public.supplies.defibrillator==0,"one twenty-point debit; patient has the revival floor")
+	var recovered=c.Nutrition.state(c.public,guest)
+	check(recovered.hunger>29. and recovered.hydration>29. and recovered.hydration<=30.,"both peers see enough food and water to move")
 	if host:
 		var loaded=game.campaign_loading.resume_reader()
-		check(loaded.load_game() and loaded.data.vitals_profiles[c.member_tokens[1]].health==80 and loaded.data.vitals_profiles[c.member_tokens[guest]].health==20,"single save holds both ends of exchange")
+		check(loaded.load_game() and loaded.data.vitals_profiles[c.member_tokens[1]].health==80 and loaded.data.vitals_profiles[c.member_tokens[guest]].health==40 and loaded.data.nutrition_profiles[c.member_tokens[guest]].hydration>29.,"single save holds both ends of exchange and the patient's water")
 	if not await join_at("alive"): return
 	if not host: key(KEY_E)
 	if not await join_at("already_holding"): return
@@ -133,12 +141,13 @@ func play_scene():
 		c.close_panel(); game.pointer.engaged=true
 		await step(14)
 		vit.damage(p,200)
+		c.Nutrition.state(c.model.data,1).hydration=0.
 	if not await wait_for(func():return source.downed and strip.mode==("down" if host else "choice"),"reverse roles",8.): info("reverse");return
 	await step(28)
 	await shot("reverse")
 	if not host:
 		check_body(source)
-		check(strip.stock==1 and strip.theirs and not strip.can_offer,"only patient has a device and twenty is not enough to donate")
+		check(strip.stock==1 and strip.theirs and strip.can_offer,"patient's device and the recovered resident's health are separate options")
 		check(p.revive_target==0,"E held before the fall never spends a device")
 		key(KEY_E,false); await step(3)
 		key(KEY_E)
@@ -155,7 +164,8 @@ func play_scene():
 		await step(12); await shot("sweep")
 	if not await wait_for(func():return not source.downed and resident.revive_target==0,"device completes",6.): return
 	if not host: key(KEY_E,false)
-	check(source.health==50 and resident.health==20 and c.public.supplies.defibrillator==0,"one device; no second health debit")
+	check(source.health==50 and resident.health==40 and c.public.supplies.defibrillator==0,"one device; no second health debit")
+	check(c.Nutrition.state(c.public,1).hydration>29. and c.Nutrition.state(c.public,1).hunger>35.,"device restores low water without reducing food")
 	await step(20)
 	await shot("home")
 	if host:

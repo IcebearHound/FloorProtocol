@@ -64,13 +64,33 @@ func run():
 	var ally=game.players[2]; ally.health=60.
 	v.deprivation_tick(1.)
 	check(ally.health==60.,"an unbound player cannot heal from default bars")
-	c.member_tokens[2]="qa-ally"; c.Nutrition.bind(data,2,c.member_tokens[2])
+	c.member_tokens[2]="b".repeat(64); c.Nutrition.bind(data,2,c.member_tokens[2])
 	n.hunger=0.; n.hydration=0.; p.health=10.
 	v.deprivation_tick(2.)
 	check(p.health==6. and ally.health==61. and game._player_snapshots()[2].health==61.,"one depletion penalty and independent replicated ally recovery")
 	v.deprivation_tick(3.)
 	n.hunger=100.; n.hydration=100.; v.deprivation_tick(5.)
 	check(p.downed and p.health==0.,"refilling both bars does not revive a downed player")
+	# The checkpoint can itself be one tick away from a starvation wipe.
+	p.downed=false; p.health=2.; v.remember(p)
+	n.hunger=0.; n.hydration=1.
+	ally.health=76.; v.remember(ally)
+	var other=c.Nutrition.state(data,2)
+	other.hunger=85.; other.hydration=0.
+	c.model._checkpoint()
+	v.deprivation_tick(45.)
+	check(v.team_downed(),"both residents go down from their own depleted need")
+	c.failure=true; c.perform(1,"retry","","")
+	var fresh=c.Nutrition.state(c.public,p.peer_id)
+	var teammate=c.Nutrition.state(c.public,2)
+	check(not p.downed and p.health==40 and fresh.hunger==30 and fresh.hydration==30,"retry repairs a depleted checkpoint before the next tick")
+	check(not ally.downed and ally.health==76 and teammate.hunger==85 and teammate.hydration==30,"higher checkpoint readings survive the retry")
+	v.deprivation_tick(60.)
+	check(p.health==40 and ally.health==76,"no repeat death after a minute")
+	p.health=12.; v.remember(p)
+	c.Nutrition.state(c.model.data,p.peer_id).hydration=2.
+	c.attach_member(1,game.reconnect_token)
+	check(p.health==12. and c.Nutrition.state(c.model.data,p.peer_id).hydration==2.,"reconnecting is not a revival")
 	print("NUTRITION_RECOVERY checks=",checks.size()," failures=",failures.size())
 	game.return_menu(); await frames()
 	if not failures.is_empty(): quit(1); return

@@ -95,10 +95,10 @@ func valid_mount_token(token: String) -> bool:
 func normalize_mounted_flashlight():
 	var mounted=state().get("mounted_flashlight",{})
 	# A remaining body may legitimately be equipped as a second torch.
-	if not mounted.get("mounted",false) or int(c.model.data.supplies.get("flashlight",0))>0: return
+	if not mounted.get("mounted",false): return
 	# Reload never adjusts stock or refills the saved lamp clock.
 	for id in c.game.players:
-		if c.member_tokens.get(id,"!")==mounted.get("token",""):
+		if c.member_tokens.get(id,"!")==mounted.get("token","") and int(Physical.owned(c.model.data,id).get("flashlight",0))==0:
 			var p=c.game.players[id]
 			if p.inventory.equipped=="flashlight": p.inventory.equipped="none"
 			p.flashlight=false
@@ -112,12 +112,13 @@ func can_mount_flashlight(id: int) -> bool:
 func mount_flashlight(id: int) -> bool:
 	if not can_mount_flashlight(id): return false
 	var s=state(); var token=str(c.member_tokens[id]); var p=c.game.players[id]
+	if not c.model.spend_from("flashlight",1,token): return false
 	if not s.has("mounted_flashlight"):
 		# The existing bought torch already includes its installed cell.
 		# This is its finite mounted runtime, initialized once for this body.
 		s["mounted_flashlight"]={"token":token,"mounted":false}; s.light_seconds=1200.0
 	s.mounted_flashlight.mounted=true; s.lamp_fixed=true; s["light_method"]="fixed"
-	c.model.data.supplies.flashlight-=1; p.inventory.equipped="none"; p.flashlight=false
+	p.inventory.equipped="none"; p.flashlight=false
 	if is_instance_valid(p.lamp): p.lamp.visible=false
 	# Persist the disarmed owner before the ordinary reconnect restore runs.
 	c.remember_member(id)
@@ -126,8 +127,11 @@ func return_mounted_flashlight() -> bool:
 	var s=state(); var mounted=s.get("mounted_flashlight",{})
 	if not mounted.get("mounted",false): return false
 	c.model.data.supplies["flashlight"]=int(c.model.data.supplies.get("flashlight",0))+1
+	if c.model.data.has("physical_items"):
+		var kit=Physical.bag(c.model.data,mounted.token)
+		kit.flashlight=int(kit.get("flashlight",0))+1
 	mounted.mounted=false; s.lamp_fixed=false
-	# The body is back in the original shared stock; its lamp clock persists.
+	# The original owner gets the torch back, not a fresh cell.
 	return true
 func injured_id() -> int:
 	var token=str(c.model.data.five_day.injury.get("token",""))

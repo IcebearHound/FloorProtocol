@@ -129,7 +129,7 @@ func route():
 	await capture_endpoint("tap-gain")
 	await advance_hud(130)
 	await aim(target); await advance_hud()
-	if not check(c.aim()==source and c.icon_hints.tap.get("state","")=="你已取过" and not c.prompt.text.contains("[") and c.actions.collect(source,true).is_empty(),"used dispenser has no drink or bottle key"): return
+	if not check(c.aim()==source and c.icon_hints.tap.get("state","")=="今日已取" and not c.prompt.text.contains("[") and c.actions.collect(source,true).is_empty(),"used dispenser has no drink or bottle key"): return
 	if not check(is_equal_approx(cooler.volume,float(portion-1)) and is_zero_approx(cooler.lever.rotation.x),"one dose gone from real jug and paddle comes back"): return
 	await capture_endpoint("tap-spent")
 	key(KEY_Q); key(KEY_Q,false); await advance_hud()
