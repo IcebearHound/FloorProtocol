@@ -147,6 +147,61 @@ func alley():
 	await step(118)
 	check(c.public.five_day.done.has("escape"),"the actual road clears the danger")
 
+func storm():
+	var pressure=w.air.storm
+	var start=p.global_position
+	print("INBREATH_FORECAST ",p.global_position," clinic=",w.approach("hospital_trolley")," open=",pressure.clear_above(c,p)," bearing=",pressure.heading(p))
+	game.tap_to_crouch=false
+	for i in 180:
+		if not pressure.front.is_empty(): break
+		await step()
+	if not check(not pressure.front.is_empty(),"weather reaches the open street"): return
+	var row=pressure.front
+	check(row.eye.distance_to(start)<.25 and row.bearing.dot(Vector3.LEFT)>.995,"storm uses street coordinates")
+	await step(107)
+	await take("gather")
+	print("INBREATH_SKY ",row," guide=",w.air.guide(c)," hp=",p.health)
+	if visual: check(pressure.sheet.papers.size()>0 and pressure.sheet.chits.size()>0,"canopies and loose tickets lift")
+	Input.action_press("crouch")
+	while row.t<3.26 and not pressure.front.is_empty(): await step()
+	await take("squall")
+	check(p.crouching and not w.air.guide(c).is_empty(),"a real crouch makes the prompt change")
+	while row.t<4.24 and not pressure.front.is_empty(): await step()
+	check(row.gust==1 and p.health==100,"keeping low avoids the first inhalation")
+	Input.action_release("crouch")
+	await step(59)
+	var sheltered="--shelter" in OS.get_cmdline_user_args()
+	if sheltered:
+		c.rehouse_player(1,w.approach("laundry_dryer"))
+	else:
+		await face(start+Vector3(-13,1.7,0))
+	while row.t<7.68 and not pressure.front.is_empty(): await step()
+	await take("standing")
+	if sheltered: check(p.peer_id not in row.open and not pressure.clear_above(c,p),"a real roof interrupts the exposure")
+	while row.t<8.84 and not pressure.front.is_empty(): await step()
+	await take("hit")
+	check(row.gust==2 and (p.health==100 and not p.restrained() if sheltered else p.health==89 and p.impact.kind=="mist"),"roof or mist strike")
+	await step(68)
+	check(not p.restrained(),"mist releases")
+	var struck_again=false
+	while row.t<13.6 and not pressure.front.is_empty():
+		await step()
+		struck_again=struck_again or p.restrained()
+	await take("third")
+	for i in 249:
+		if pressure.front.is_empty(): break
+		await step()
+		struck_again=struck_again or p.restrained()
+	await step(17)
+	await take("over")
+	# Full nutrition begins healing at .5 HP/s when hit protection ends.
+	print("INBREATH_OVER hp=",p.health," peaks=",row.gust," taken=",row.taken)
+	check(row.gust==3 and row.taken.size()==(0 if sheltered else 1) and p.health>=(100 if sheltered else 89) and not struck_again,"no chain stun on third pulse")
+	check(pressure.front.is_empty() and not is_instance_valid(pressure.sheet) and w.air.guide(c).is_empty(),"pressure front and guide leave")
+	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
+	var saved=c.model.save_game() and copy.load_game(c.model.save_path)
+	check(saved and copy.data.five_day.world.get("updraft","")==("grounded" if sheltered else "taken") and not copy.data.has("inbreath"),"weather result survives reload without live effects")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -170,6 +225,7 @@ func run():
 		match episode:
 			"Laundry": await laundry()
 			"Alley": await alley()
+			"Storm": await storm()
 			_: check(false,"unknown episode")
 	game.return_menu()
 	game.queue_free()

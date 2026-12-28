@@ -3,6 +3,7 @@ extends RefCounted
 ## only the answer. Paused, late and reconnected peers cannot replay a hit.
 const Stage=preload("res://scripts/campaign/drum_descent.gd")
 const Glance=preload("res://scripts/campaign/drum_glance.gd")
+var storm=preload("res://scripts/campaign/updraft.gd").new()
 var dip={}
 var occupant
 var stage: Stage
@@ -14,7 +15,16 @@ var pad=false
 var age=0.
 
 func snapshot() -> Dictionary:
-	return {"dip":dip}
+	var live={}
+	if not dip.is_empty(): live.dip=dip
+	if not storm.front.is_empty(): live.front=storm.front
+	return live
+
+func weather(c) -> Dictionary:
+	return storm.front if c.game.authority else c.public.get("inbreath",{}).get("front",{})
+
+func guide(c) -> Array:
+	return storm.guide(weather(c),c.game.local_player)
 
 func end_dip():
 	if is_instance_valid(occupant): occupant.submerged=false
@@ -31,6 +41,7 @@ func end_dip():
 	stage=null
 
 func reset():
+	storm.reset()
 	end_dip()
 	if is_instance_valid(glance): glance.retire()
 	glance=null
@@ -111,6 +122,7 @@ func input(c,event: InputEvent):
 	if push: c.request("five_return",str(desired))
 
 func tick(w,delta: float):
+	storm.tick(w,minf(delta,.1))
 	if dip.is_empty(): return
 	var c=w.c
 	var f=c.model.data.five_day
@@ -141,6 +153,7 @@ func present(w,delta: float):
 	var p=c.game.local_player
 	if not is_instance_valid(p): return
 	var f=c.public.five_day
+	storm.present(w,weather(c),delta)
 	var state=f.world.get("laundry",{})
 	var here=f.event=="D2-02" and float(state.get("loaded_at",-1))>=0. and not state.latched and is_instance_valid(w.laundry.machines) and is_instance_valid(p.camera) and is_instance_valid(w.laundry.fittings)
 	if here:

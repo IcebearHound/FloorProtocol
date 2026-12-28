@@ -853,6 +853,7 @@ func refresh_objective_hud(delta: float=0.0):
 		side_goal=""
 	elif home_story:
 		var reply=five_day.seventh.guide()
+		if reply.is_empty(): reply=five_day.air.guide(self)
 		if not reply.is_empty():
 			brief=[reply[0],reply[1]]
 			action=reply[2]

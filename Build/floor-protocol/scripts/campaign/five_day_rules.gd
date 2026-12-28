@@ -1080,6 +1080,7 @@ static func valid(value: Variant) -> bool:
 	if not Tape.valid(value.get("night_line",{})): return false
 	if value.has("world") and not value.world is Dictionary: return false
 	if value.get("world",{}).get("backwash","") not in ["","dry","wet"]: return false
+	if value.get("world",{}).get("updraft","") not in ["","grounded","taken"]: return false
 	var alley=value.get("world",{}).get("alley",{})
 	if not alley is Dictionary: return false
 	var cut=alley.get("cut",0)

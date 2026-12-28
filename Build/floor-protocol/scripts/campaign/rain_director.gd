@@ -49,6 +49,7 @@ func stable(p) -> bool:
 	if c.life_view.sleeping or not is_instance_valid(p) or not p.camera.current or c.game.campaign_loading.busy: return false
 	if p.downed or p.captured or p.hidden or p.traversing or p.lift_riding or p.monitor or p.dev_flying or p.dev_third_person: return false
 	if p.restrained(): return false
+	if not c.five_day.air.weather(c).is_empty(): return false
 	if c.rides.riders.has(p.peer_id) or p.inventory.bag_open: return false
 	if not c.actions.talking.is_empty() or not c.five_day.local_hold.is_empty(): return false
 	if is_instance_valid(upstairs) and (upstairs.shot!=upstairs.QUIET or upstairs.rest>0.): return false
