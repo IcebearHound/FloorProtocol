@@ -45,5 +45,5 @@ func build(subtitle: String):
 	motto.mouse_filter=MOUSE_FILTER_IGNORE; body.add_child(motto)
 	choices=VBoxContainer.new()
 	choices.position=Vector2(0,251); choices.size.x=size.x
-	choices.add_theme_constant_override("separation",3)
+	choices.add_theme_constant_override("separation",2)
 	body.add_child(choices)

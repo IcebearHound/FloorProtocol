@@ -1,7 +1,7 @@
 extends RefCounted
 const Visual=preload("res://scripts/registry_skin.gd")
 const Archive=preload("res://scripts/shift_archive.gd")
-const LABELS={"new":"开始调查","continue":"继续调查","network":"联机值守","identity":"身份与外观","modes":"特别值班","settings":"游戏设置","exit":"退出游戏"}
+const LABELS={"new":"开始调查","continue":"继续调查","network":"联机值守","identity":"身份与外观","modes":"特别值班","achievements":"夜班成就","settings":"游戏设置","exit":"退出游戏"}
 
 const SurfaceButton=preload("res://scripts/menu_object_tag.gd")
 const DESCRIPTIONS={
@@ -9,6 +9,7 @@ const DESCRIPTIONS={
 	"network":"创建房间，或加入同事的夜班。",
 	"identity":"登记姓名、岗位和员工外观。",
 	"modes":"选择设施夜班，或搭乘末班列车。",
+	"achievements":"查看已盖章的记录，翻找封存的线索。",
 	"settings":"调整画面、声音和操作方式。",
 	"exit":"签退后离开值班室。"
 }
@@ -26,6 +27,12 @@ static func present(stage,hud):
 		panel.choices.add_child(b); stage.buttons[key]=b
 		b.focus_entered.connect(func(): stage.pointer_mode=false; stage.navigation.focus_key=key; stage.select(key))
 		b.pressed.connect(func(): stage.choose(key,hud))
+		if key=="achievements":
+			var ledger=hud.achievements.ledger
+			var update=func(): b.text=LABELS[key]+"    /    %d / %d"%[ledger.unlocked.size(),ledger.ids.size()]
+			ledger.changed.connect(update)
+			b.tree_exiting.connect(ledger.changed.disconnect.bind(update))
+			update.call()
 	for key in stage.props.items:
 		var b=SurfaceButton.new()
 		b.setup(key,stage.props.items[key].title)

@@ -12,6 +12,7 @@ const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
 
 var backpack=preload("res://scripts/backpack_panel.gd").new()
 var recorder=preload("res://scripts/shift_recorder.gd").new()
+var achievements=preload("res://scripts/achievement_layer.gd").new()
 var game: Node
 var canvas: Frame
 var pursuit_key: String = ""
@@ -49,6 +50,7 @@ var facility_release_texture: Texture2D
 func _ready():
 	backpack.hud=self
 	recorder.install(self)
+	achievements.install(self)
 	layer=4
 	survival_overlay=preload("res://scripts/survival_overlay.gd").new()
 	survival_overlay.game=game
@@ -169,6 +171,9 @@ func open_modal(kind: String):
 	if game.phase in ["menu","lobby","connecting"]: modal_controls.theme=menu_theme()
 	modal_controls.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(modal_controls)
+	if kind=="achievements":
+		achievements.show_album(modal_controls)
+		return
 	if kind=="cg":
 		if game.phase=="menu" and is_instance_valid(game.menu_stage):
 			game.menu_stage.tv_gallery.open(self)
@@ -265,6 +270,7 @@ func input_campaign_overwrite(event: InputEvent) -> bool:
 
 func show_result():
 	fit_canvas()
+	achievements.result(game.state)
 	# Close only the campaign's playing layer and its prior notice. This
 	# CanvasLayer is distinct from the result and its native buttons.
 	if is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.campaign.ui):
@@ -550,7 +556,7 @@ func _draw_game():
 	Layout.draw(self)
 
 func _draw_modal():
-	if modal=="cg": return
+	if modal in ["cg","achievements"]: return
 	if modal=="cast":
 		_draw_cast()
 		return

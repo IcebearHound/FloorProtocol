@@ -51,7 +51,7 @@ var exit_flicker=preload("res://scripts/menu_exit_flicker.gd").new()
 var exit_state={}
 var horror_audio: Node3D
 var object_labels=preload("res://scripts/menu_object_labels.gd").new()
-const PRIMARY=["new","continue","network","identity","modes","settings","exit"]
+const PRIMARY=["new","continue","network","identity","modes","achievements","settings","exit"]
 var base_camera=Vector3(.405,2.103,4.92)
 var focus=Vector3(-.123,1.378,-1.1)
 # Keep the tool/editor entry and the live menu in precisely the same order.
@@ -112,6 +112,7 @@ func _struck(uv: Vector2,answering: bool,extra: bool,surface: Node3D):
 			door.rattle(time)
 			horror_audio.rattle(door.point_at(Vector2(.92,.52)))
 		if surface.response:
+			game.hud.achievements.ledger.desk("door" if surface==door else "glass",props.lamp_on)
 			point=to_local(camera.global_position+camera.global_basis.z*.7+camera.global_basis.x*.83)
 	horror_audio.strike(point,answering,extra,surface==passage)
 
@@ -208,6 +209,9 @@ func select(key: String,audible:=true):
 
 func choose(key: String,hud):
 	if not room_interactive(): return
+	if key=="achievements":
+		hud.open_modal(key)
+		return
 	if key=="continue" and is_instance_valid(buttons.get(key)) and buttons[key].disabled:
 		feedback="还没有可读取的调查进度。"; feedback_until=time+2.
 		return
@@ -228,9 +232,12 @@ func choose(key: String,hud):
 		"keys":
 			door.rattle(time); horror_audio.rattle(Office.RACK_AT,true)
 			feedback="709 的牌子还在。钥匙呢？"
-		"mug": feedback="杯沿还是温的。上一位值班员已经失踪三天了。"
+		"mug":
+			hud.achievements.ledger.desk("cup",props.lamp_on)
+			feedback="杯沿还是温的。上一位值班员已经失踪三天了。"
 		"pen":
 			desk.sign_log(game.display_name)
+			hud.achievements.ledger.desk("pen",props.lamp_on)
 			feedback="你没握笔。纸上却多了你的签名。"
 		"clock": feedback=preload("res://scripts/menu_clock.gd").display_at(time)+"。末班车已经驶离，值班室的灯还亮着。"
 		"desk": feedback="叩、叩。木桌的回声在空房间里散开。"; shake=.22

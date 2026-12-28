@@ -3,7 +3,7 @@ extends "res://dev/qa_registry_duty.gd"
 func run():
 	await open_office()
 	var hud=game.hud
-	check(stage.active and stage.buttons.size()==20,"twenty room controls")
+	check(stage.active and stage.buttons.size()==21 and stage.buttons.has("achievements"),"twenty room controls and achievement index")
 	var camera_before=stage.camera.position
 	await create_timer(.4).timeout
 	check(stage.camera.position.distance_to(camera_before)>.0001,"idle camera motion is active")
@@ -53,11 +53,16 @@ func run():
 		for i in 8:
 			var label=panel.find_child("NetworkMember_"+str(i+1),true,false)
 			var role=panel.find_child("Seat"+str(i),true,false)
-			check(label.text==names[i] and label.clip_text and not label.get_global_rect().intersects(role.get_global_rect()),"name and job have separate slots: "+str(i+1))
+			# The switchboard elides the middle of long names, retaining
+			# both ends and the full name on the socket and screen reader.
+			var room=label.size.x-2.
+			var width=label.get_theme_font("font").get_string_size(names[i],HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size")).x
+			var fits=label.text==names[i] if width<=room else label.text.begins_with(names[i].left(1)) and "…" in label.text and label.text.ends_with(names[i].right(2))
+			check(fits and label.accessibility_name==names[i] and label.get_parent().tooltip_text.begins_with(names[i]+"  /  ") and label.clip_text and not label.get_global_rect().intersects(role.get_global_rect()),"name and job have separate slots: "+str(i+1))
 		await shot("05-lobby-%d"%viewport.x)
 	game.roster.clear(); game.phase="menu"
 	hud.show_menu(); await settle(.6)
-	check(stage.buttons.size()==20,"leaving the roster restores every control")
+	check(stage.buttons.size()==21,"leaving the roster restores every control")
 	for id in stage.buttons:
 		var button=stage.buttons[id]
 		if button.is_visible_in_tree(): check(root.get_visible_rect().encloses(button.get_global_rect()),"720p click target fits: "+id)

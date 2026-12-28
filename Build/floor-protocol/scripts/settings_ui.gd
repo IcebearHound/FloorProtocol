@@ -413,6 +413,15 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	header.title_font=Appearance.bold()
 	if not in_game: header.custom_minimum_size.y=144
 	root.add_child(header)
+	if in_game:
+		var stamps=action(header,"夜班成就",Callable())
+		stamps.name="PauseAchievements"
+		stamps.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		stamps.offset_left=-211; stamps.offset_right=-22
+		stamps.offset_top=34; stamps.offset_bottom=92
+		stamps.pressed.connect(func():
+			g.sound.ui("open")
+			g.hud.achievements.show_album(stamps))
 	var context: Label
 	if not subtitle.is_empty():
 		context=label(header,subtitle,22)
