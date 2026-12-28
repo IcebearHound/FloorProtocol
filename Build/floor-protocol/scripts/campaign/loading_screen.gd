@@ -842,7 +842,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			paths.append(load("res://scripts/campaign/huaiyin_courtyard.gd").ADDITION)
 			paths.append(load("res://scripts/campaign/park_lodges.gd").HOUSES)
 			var plot=load("res://scripts/campaign/courtyard_sedge.gd")
-			paths.append(plot.CEDAR)
+			paths.append_array([plot.PARTERRE,plot.WINDROWS,plot.CEDAR])
 			paths.append_array(plot.GROVE.values())
 			paths.append(load("res://scripts/campaign/huaiyin_sewer_layout.gd").HARDWARE)
 			if RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]: paths.append(load("res://scripts/campaign/huaiyin_render_budget.gd").TREE_LOD)

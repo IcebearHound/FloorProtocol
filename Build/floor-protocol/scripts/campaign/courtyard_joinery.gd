@@ -14,7 +14,7 @@ static func finish_paving(path: MeshInstance3D):
 static func fit(garden: Node3D,shade: Texture2D,region: Vector4):
 	var stones=ShaderMaterial.new()
 	stones.shader=preload("res://shaders/courtyard_curb.gdshader")
-	stones.set_shader_parameter("lime",Quarry)
+	stones.set_shader_parameter("lime",preload("res://assets/forecourt/concrete.png"))
 	stones.set_shader_parameter("marks",preload("res://assets/fieldwork/old_zinc.png"))
 	garden.get_node("GardenConcreteEdging").material_override=stones
 	var path=garden.get_node("LevelPaving")

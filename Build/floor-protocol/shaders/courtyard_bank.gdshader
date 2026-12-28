@@ -7,6 +7,7 @@ uniform sampler2D cover : repeat_disable, filter_linear_mipmap;
 uniform vec4 region;
 uniform sampler2D tilth : hint_default_black, repeat_disable, filter_linear_mipmap;
 uniform sampler2D loam : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D leaves : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float wetness;
 varying float undulation;
 void vertex() { undulation=COLOR.r; }
@@ -45,11 +46,23 @@ void fragment() {
 	earth*=vec3(1.15,1.26,1.13)*(1.-.687*bed.g)*(1.-.22*shade);
 	turf_albedo*=vec3(.803,.844,.814)*(.694+1.18*fine.g);
 	turf_albedo=mix(turf_albedo,earth*.718,.13*frost);
+	vec2 lawn=r*.964;
+	vec2 edge=.5-abs(fract(lawn)-.5);
+	float join=smoothstep(.014,.129,min(edge.x,edge.y));
+	vec3 patch=texture(leaves,UV*1.103+vec2(.14,.54)).rgb;
+	vec3 couch=mix(patch,texture(leaves,lawn).rgb,join);
+	if (OUTPUT_IS_SRGB) couch*=couch;
+	float energy=clamp(1.+(hot-.5)*.28,.817,1.13);
+	couch*=energy*vec3(.687,.807,.717)*undulation*(1.-.51*shade);
+	float spring=smoothstep(.062,.176,variation);
+	couch*=mix(vec3(.875,.917,.96),vec3(.996,1.116,1.),spring);
+	float grown=1.-smoothstep(.15,.69,max(fwidth(r.x),fwidth(r.y)));
+	turf_albedo=mix(turf_albedo*.796,couch,.782*grown+.079);
 	vec3 bottom=mix(turf_albedo,earth,dig);
 	bottom*=1.-wetness*(.17+.227*dig);
 	// Screen-space gradient in metres; the bed has surveyed UVs but no
 	// tangent stream. Remove relief when a grain falls below one pixel.
-	float height=mix(fine.g*.0037,crumb*.013,dig);
+	float height=mix(fine.g*.0037+couch.g*.008,crumb*.013,dig);
 	vec3 a=dFdx(VERTEX); vec3 b=dFdy(VERTEX);
 	vec3 u=cross(b,NORMAL); vec3 v=cross(NORMAL,a);
 	float det=dot(a,u);

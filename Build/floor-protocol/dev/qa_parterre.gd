@@ -122,7 +122,7 @@ func run():
 	var coats=[]
 	Garden.in_season(garden,coats)
 	var skin=Garden.flowers(garden)
-	check(skin!=fresh and coats.size()==2 and coats[1].get_shader_parameter("tilth")==cut.get_meta("tilth"),"one local weather front for petals and surveyed soil")
+	check(skin!=fresh and coats.size()==4 and coats[1].get_shader_parameter("tilth")==cut.get_meta("tilth"),"one local weather front for petals and surveyed soil")
 	check(skin==cut.get_child(0).material_override and bed.visible==false and cut.visible,"only the replacement is visible after a second pass")
 	check(garden.find_children("*","CollisionObject3D",true,false)==previous,"no changes to walkable ground or trunks")
 	for shot in CUTS: await capture(shot[0],shot[1],shot[2])

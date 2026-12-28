@@ -3,10 +3,10 @@ extends RefCounted
 ## intervals. Keep its surveyed feet and tile partitions. A narrow fan of
 ## opaque, tapered stems fits in the original radius for each third.
 const PARTERRE="res://assets/threshold_lane/parterre.scn"
+const WINDROWS="res://assets/threshold_lane/windrows.scn"
 const Grass=preload("res://shaders/courtyard_tuft.gdshader")
 const Soil=preload("res://shaders/courtyard_bank.gdshader")
 const FIELD=Rect2(-56,-48,96,100)
-const RES=Vector2i(960,1000)
 const Branch=preload("res://shaders/courtyard_frond.gdshader")
 const CEDAR="res://assets/huaiyin-v6-courtyard-cedar.res"
 const GROVE={
@@ -41,7 +41,16 @@ static func flowers(garden: Node3D) -> ShaderMaterial:
 		bed.hide()
 	return row.get_child(0).material_override
 
+static func verges(garden: Node3D):
+	var row=garden.get_node_or_null("Windrows")
+	if not row:
+		row=load(WINDROWS).instantiate()
+		garden.add_child(row)
+		garden.get_node("GardenConcreteEdging").mesh=row.get_meta("edging")
+	return row
+
 static func borders(garden: Node3D,mulch: ShaderMaterial):
+	mulch.set_shader_parameter("leaves",preload("res://assets/threshold_lane/couchgrass.png"))
 	mulch.set_shader_parameter("loam",preload("res://assets/threshold_lane/loam.png"))
 	var plot=garden.get_node_or_null("Flowering")
 	if plot: mulch.set_shader_parameter("tilth",plot.get_meta("tilth"))
@@ -66,6 +75,14 @@ static func in_season(garden: Node3D,coats: Array):
 			borders(garden,damp)
 			coats.append(damp)
 		bed.material_override=damp
+	var row=verges(garden)
+	var lawn=row.get_child(0).material_override.duplicate()
+	for tile in row.get_children(): tile.material_override=lawn
+	coats.append(lawn)
+	var kerb=garden.get_node("GardenConcreteEdging")
+	var stone=kerb.material_override.duplicate()
+	kerb.material_override=stone
+	coats.append(stone)
 
 static func apply(garden: Node3D):
 	if garden.has_meta("sedge") or not garden.has_node("PlantBatches"): return
@@ -74,7 +91,7 @@ static func apply(garden: Node3D):
 	mat.shader=Soil
 	mat.set_shader_parameter("turf",preload("res://huaiyin_v6/assets/house/Grass.jpg"))
 	mat.set_shader_parameter("litter",preload("res://assets/fieldwork/ash.png"))
-	var shade=shade_map(garden)
+	var shade=verges(garden).get_meta("shade")
 	var region=Vector4(FIELD.position.x,FIELD.position.y,FIELD.size.x,FIELD.size.y)
 	mat.set_shader_parameter("cover",shade)
 	mat.set_shader_parameter("region",region)
@@ -135,50 +152,6 @@ static func apply(garden: Node3D):
 		if child is MeshInstance3D and child.mesh==old_bush:
 			child.mesh=shrub
 	garden.set_meta("sedge",{"conifers":conifers,"canopies":canopies,"tiles":tiles,"banks":banks,"fans":count,"ferns":ferns,"hedges":hedges,"ms":(Time.get_ticks_usec()-started)*.001})
-
-static func shade_map(garden: Node3D) -> ImageTexture:
-	# UV on the original terrain is in surveyed metres, independent of camera
-	# and of the campaign's floating origin. Store a single-channel root shade.
-	var pixels=PackedByteArray()
-	pixels.resize(RES.x*RES.y)
-	var records=garden.get_meta("plants",[]).duplicate()
-	for node in garden.get_children():
-		if str(node.name).begins_with("Bench_"):
-			for i in range(-5,6):
-				var at=node.transform*Vector3(i*.17,0,0)
-				records.append({"at":[at.x,at.z],"category":"seat","radius":.77})
-			for x in [-.8,.8]:
-				for z in [-.188,.19]:
-					var foot=node.transform*Vector3(x,0,z)
-					records.append({"at":[foot.x,foot.z],"category":"foot","radius":.28})
-		elif str(node.name).begins_with("SmallBin_"):
-			records.append({"at":[node.position.x,node.position.z],"category":"foot","radius":.61})
-	for row in records:
-		var point=Vector2(row.at[0],row.at[1])
-		var center=(point-FIELD.position)*10.-Vector2(.5,.5)
-		var r: float
-		var strength=160.
-		match row.category:
-			"seat": r=row.radius; strength=141.
-			"foot": r=row.radius; strength=251.
-			"tree": r=clampf(row.radius*.88,1.,2.35); strength=200.
-			"shrub": r=row.radius*1.24; strength=215.
-			"fern": r=row.radius*1.09; strength=212.
-			"grass": r=maxf(row.radius*1.4,.14); strength=81.
-			_: r=row.radius*.82
-		var extent=maxf(1.,r*10.)
-		var inv=1./(extent*extent)
-		for y in range(maxi(0,ceili(center.y-extent)),mini(RES.y,1+floori(center.y+extent))):
-			var row_start=y*RES.x
-			var w=1.-(center.y-y)*(center.y-y)*inv
-			for x in range(maxi(0,ceili(center.x-extent)),mini(RES.x,1+floori(center.x+extent))):
-				var s=w-(center.x-x)*(center.x-x)*inv
-				if s>0.:
-					var i=row_start+x
-					pixels[i]=maxi(pixels[i],roundi(strength*s*s))
-	var data=Image.create_from_data(RES.x,RES.y,false,Image.FORMAT_R8,pixels)
-	data.generate_mipmaps()
-	return ImageTexture.create_from_image(data)
 
 static func make_fan() -> ArrayMesh:
 	var rng=RandomNumberGenerator.new()
