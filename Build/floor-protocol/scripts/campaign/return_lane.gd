@@ -135,6 +135,8 @@ func print_case(layer: int):
 	var face=QuadMesh.new(); face.size=Vector2(2.2,.847)
 	face.material=block; block.shader=BLOCK
 	block.set_shader_parameter("sheet",LANE)
+	block.set_shader_parameter("shore",Vector3.ZERO)
+	block.set_shader_parameter("guest",preload("res://assets/threshold_lane/neighbour.png"))
 	panel.mesh=face
 	panel.transform=Transform3D(IN,FRAME+IN*Vector3(0,0,.042))
 	panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

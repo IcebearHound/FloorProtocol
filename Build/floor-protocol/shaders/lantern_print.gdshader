@@ -4,6 +4,8 @@ render_mode specular_schlick_ggx;
 uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // Foot in paper UV; height in fractions of the paper's short side.
 uniform vec3 walker = vec3(0.0);
+uniform sampler2D guest : repeat_disable, filter_linear_mipmap;
+uniform vec3 shore = vec3(0.);
 uniform bool on_bridge = false;
 uniform float shade = 0.0;
 uniform float pool = 0.0;
@@ -62,6 +64,28 @@ vec3 passer(vec2 uv, vec3 paper, float grit, float blur) {
 	return mix(paper,color,ink*(0.875+0.125*grit));
 }
 
+// The presses above the three houses are only a few millimetres wide.
+// Work in original plate coordinates so the lamp stays under each lintel.
+vec3 dormer(vec2 paper, vec2 centre, vec2 half_size, float radius, float pane, float pixel) {
+	vec2 p = paper - centre;
+	p.y += p.x * .086;
+	vec2 uv = p / (half_size * 2.) + .5;
+	float brush = max(.9, .43 * pixel);
+	float edge = max(abs(p.x) - half_size.x, abs(p.y) - half_size.y);
+	float body = nib(edge,brush);
+	float blur = exp(-dot(p / radius,p / radius));
+	float frontmost = 1.-step(.1,abs(shore.y-pane));
+	float wick = step(pane,shore.y) * shore.x;
+	float moving = frontmost * smoothstep(.0,.69,shore.z);
+	vec2 at = uv*vec2(.874,.721)+vec2(.058,.013);
+	at.x += (1.-moving) * .728;
+	float cover = texture(guest,at).a * smoothstep(.0,.09,1.-at.x) * moving;
+	float crossbeam = nib(abs(uv.y-.24)*2.*half_size.y-1.15,brush);
+	float paperlight = body*(1.-.972*cover)*(1.-.83*crossbeam);
+	vec3 amber = vec3(1.76,.666,.195)*(frontmost*.45+.77);
+	return wick * amber * (paperlight+.09*blur);
+}
+
 void fragment() {
 	vec3 paper = texture(sheet,UV).rgb;
 	float blur = max(fwidth(UV.y), fwidth(UV.x)*2.598) * 0.59;
@@ -78,4 +102,12 @@ void fragment() {
 	ROUGHNESS = 0.81;
 	SPECULAR = 0.24;
 	EMISSION = paper * v * (shade + pool * spot * vec3(1.0,0.81,0.54));
+	if (shore.x > .0 && UV.y < .72 && UV.x > .315) {
+		vec2 px = UV * vec2(2021.,778.);
+		float footprint = blur * 1318.;
+		vec3 signal = dormer(px,vec2(903.,406.),vec2(12.,17.),35.,.0,footprint)
+			+dormer(px,vec2(1282.,355.),vec2(18.,25.),47.,1.,footprint)
+			+dormer(px,vec2(1707.,303.),vec2(26.,32.),61.,2.,footprint);
+		EMISSION += OUTPUT_IS_SRGB ? pow(signal,vec3(.573)) : signal;
+	}
 }

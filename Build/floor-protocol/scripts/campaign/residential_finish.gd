@@ -22,6 +22,9 @@ static func steps(map: Node3D,layer: int) -> Array:
 	jobs.append(preload("res://scripts/campaign/paving_relay.gd").install.bind(home))
 	if not home.has_node("RainGallery"):
 		jobs.append(preload("res://scripts/campaign/river_eaves.gd").install.bind(home,visual))
+	var opposite=map.get_node_or_null("Buildings/A03")
+	if opposite and opposite.get_meta("decorative_only",false) and not opposite.has_node("Shuttered"):
+		jobs.append(preload("res://scripts/campaign/old_quarters.gd").install.bind(opposite))
 	if not home.has_node("FerryLane"):
 		jobs.append(preload("res://scripts/campaign/return_lane.gd").install.bind(home,layer))
 	if not home.has_node("Washrooms"):

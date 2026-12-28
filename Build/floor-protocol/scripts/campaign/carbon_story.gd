@@ -217,7 +217,9 @@ func refresh_book():
 	var state=Record.phase(data)
 	var here=focused(p,data,Record.place(state)) and session().is_empty()
 	var f=data.five_day
-	var signature=[state,here,lit(p),int(data.get("revision",0)),f.event,f.done.size(),c.goal_text(),c.handbook.tracked_place,
+	var weather=c.five_day.rain.weather
+	var signal_note=weather.across.caption if is_instance_valid(weather) and is_instance_valid(weather.across) else ""
+	var signature=[state,signal_note,here,lit(p),int(data.get("revision",0)),f.event,f.done.size(),c.goal_text(),c.handbook.tracked_place,
 		p.inventory.equipped,pages_minute(),c.phone_power.docked(),c.phone_power.dropped()]
 	if signature!=shown:
 		shown=signature
@@ -225,7 +227,7 @@ func refresh_book():
 		if waiting_for_visitor(f) and not Record.place(state).is_empty(): slip.hint="等门前的来访处理完"
 		elif Record.place(state)==Record.DOOR and data.flags.get("home_door_open",false): slip.hint="回到屋里，合上前门再靠近投信口"
 		elif not session().is_empty(): slip.hint="同伴正在门边听"
-		page.bind(Pages.pages(data),Pages.options(c),slip,here,not lit(p),not c.phone_power.docked() and not c.phone_power.dropped())
+		page.bind(Pages.pages(data,signal_note),Pages.options(c),slip,here,not lit(p),not c.phone_power.docked() and not c.phone_power.dropped())
 	if page.waiting and Time.get_ticks_msec()>deadline and state==page.slip.state:
 		page.waiting=false
 		c.message("联单没写上。靠近一些再试。",2.5,"activity")

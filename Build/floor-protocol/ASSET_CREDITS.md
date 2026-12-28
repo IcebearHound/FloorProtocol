@@ -464,4 +464,6 @@ SAFE-07 寝室的敲门、回响、额外一击和餐票活页（assets/night_ro
 
 A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）由本项目使用 OpenAI ImageGen 原创生成。撑伞人、倒影、画框和玄关里的收伞、蒲扇、瓷碟与木饰面由项目绘制、建模。
 
+《对灯》的窗后剪影（assets/threshold_lane/neighbour.png）由本项目使用 OpenAI ImageGen 原创生成。宿舍厂徽、套色字模、折闸、空调外机、水管、百叶窗和垂帘由 `dev/bake_river_press.gd` 与 `dev/bake_river_house.gd` 绘制、建模，使用项目内Noto Serif SC和 Noto Sans CJK SC 字体。
+
 远景楼体（assets/threshold_lane/sky_006、sky_009、sky_012）由 `dev/bake_distance_blocks.gd` 从街区中的 Downtown City MegaKit 标准版原楼渲染五面外观并封装。原型作者 Quaternius，许可 CC0 1.0，见 `huaiyin_v6/assets/downtown/License_Standard.txt`。

@@ -16,6 +16,7 @@ const CREAM=Color("ffefd0")
 const CLOCK_RADIUS=.265
 
 var street: Node3D
+var lodgings: Node3D
 var layer: int
 var wood=paint(Color("543729"))
 var brass=paint(Color("c59051"),.45)
@@ -101,6 +102,7 @@ func letters(parent: Node3D,at: Vector3,text: String,height: float,color: Color,
 
 func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
 	layer=mask
+	lodgings=visual.get_node_or_null("../A03/Shuttered")
 	ferry.shader=PRINT
 	hang_print()
 	hang_page()
@@ -441,6 +443,7 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 	if not is_instance_valid(street): street=get_node_or_null("../../FerryLane")
 	if street:
 		street.sync(day,event,night,powered and view.get("flags",{}).get("home_lights",{}).get("home_light_living",false))
+	if is_instance_valid(lodgings): lodgings.set_evening(event,powered)
 	if event.is_empty():
 		# Older households have no five-day perception director.
 		var elapsed=floori(view.get("total_time",0.))

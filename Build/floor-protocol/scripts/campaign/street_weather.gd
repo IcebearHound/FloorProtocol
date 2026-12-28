@@ -49,12 +49,13 @@ func mount(chapter):
 	origin=c.map.global_position
 	paving=c.map.get_meta("paving_materials",[]).duplicate()
 	var home=c.map.get_node_or_null("Buildings/HouseA")
-	if home: cladding=home.get_meta("rain_finishes",[])
+	if home: cladding=home.get_meta("rain_finishes",[]).duplicate()
 	# Prepared pages may have distinct copies. Resolve each source sheet
 	# once, including the intact but hidden original for the breakable bay.
 	for key in ["A02","A03"]:
 		var house=c.map.get_node_or_null("Buildings/"+key)
 		if not house: continue
+		cladding.append_array(house.get_meta("rain_finishes",[]))
 		for mesh in house.get_children():
 			if not mesh is MeshInstance3D or not mesh.mesh: continue
 			if not str(mesh.name).begins_with("Glass") and not str(mesh.name).begins_with("garden_gate"): continue

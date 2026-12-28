@@ -29,11 +29,13 @@ static func install(home: Node3D,visual: Node3D):
 	vines.set_meta("optical_only",true)
 	vines.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func preserve_cladding(home: Node3D,visual: Node3D):
+func preserve_cladding(home: Node3D,visual: Node3D,quarters=false):
 	# HomeLighting has already separated the outside from the plaster.
 	# Override only these two scans. Never edit the shared street prefab.
 	var coatings={}
-	for name in ["Home_016/OutdoorShell","Home_004/OutdoorShell","Home_001","Home_005","Home_016"]:
+	var parts=["Home_016/OutdoorShell","Home_004/OutdoorShell","Home_001","Home_005","Home_016"]
+	if quarters: parts.append("Home_004")
+	for name in parts:
 		var part=visual.get_node_or_null(name) as MeshInstance3D
 		if not part or not part.mesh: continue
 		for index in part.mesh.get_surface_count():
@@ -57,6 +59,9 @@ func preserve_cladding(home: Node3D,visual: Node3D):
 					skin.set_shader_parameter("ash",preload("res://assets/fieldwork/ash.png"))
 					skin.set_shader_parameter("lime",preload("res://assets/fieldwork/rain_limewash.png"))
 					skin.set_shader_parameter("fibres",Surfaces.OAK)
+					if quarters:
+						skin.set_shader_parameter("lodgings",true)
+						skin.set_shader_parameter("stamp",preload("res://assets/threshold_lane/river_press.res"))
 				coatings[file]=skin
 			part.set_surface_override_material(index,coatings[file])
 	home.set_meta("rain_finishes",coatings.values())

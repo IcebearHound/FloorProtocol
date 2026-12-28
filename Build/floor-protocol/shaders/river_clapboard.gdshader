@@ -9,6 +9,8 @@ uniform sampler2D lime : repeat_enable, filter_linear_mipmap;
 uniform sampler2D fibres : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform vec3 home;
 uniform float wetness;
+uniform bool lodgings=false;
+uniform sampler2D stamp : hint_default_black, repeat_disable, filter_linear_mipmap_anisotropic;
 varying vec3 at;
 varying vec3 face;
 
@@ -45,7 +47,7 @@ void fragment(){
 	float drain=0.;
 	float reveal=0.;
 	if(face.z>.8 && at.z>5.) {
-		float service=1.-smoothstep(5.35,5.6,at.z);
+		float service=lodgings ? 0. : 1.-smoothstep(5.35,5.6,at.z);
 		vec2 meter=wall-vec2(-2.593,1.339);
 		float pipes=1.-smoothstep(.025,.082,abs(abs(meter.x)-.251));
 		pipes*=smoothstep(-.824,-.671,meter.y)*(1.-smoothstep(-.08,.046,meter.y));
@@ -69,10 +71,36 @@ void fragment(){
 			reveal+=.64*(1.-smoothstep(.015,.086,line));
 		}
 	}
+	bool mark=lodgings && face.x<-.8 && at.x<-7.7;
+	if(mark){
+		float ac=max(abs(wall.x-2.69)-.63,abs(wall.y-3.006)-.428);
+		plumbing=max(plumbing,.79*(1.-smoothstep(-.05,.28,ac)));
+		float stain=abs(wall.x-3.26)+.3*broken;
+		darken+=.77*(1.-smoothstep(.026,.152,stain))*(1.-smoothstep(2.38,2.61,wall.y));
+		reveal=sill(wall,-1.136,4.678,.704);
+		reveal+=sill(wall,-4.851,1.192,.298)*.8;
+		drain=1.-smoothstep(.03,.22,min(abs(wall.x+5.814),abs(wall.x-4.527)));
+	}
 	float seep=clamp(base*.86+.36*drain+.26*reveal+darken,0.,1.)*upright;
 	float exposed=1.-smoothstep(.0,.53,abs(at.z-5.25))*(1.-smoothstep(.85,1.24,abs(at.x+1.655)));
 	float wet=wetness*upright*clamp(seep+.53*exposed,0.,1.);
 	vec3 colour=mix(vec3(.748,.836,.781),vec3(.94,.916,.791),band);
+	if(lodgings){
+		colour*=mix(vec3(.6,.825,.749),vec3(.828,.93,.848),.39+band*.31);
+		float apron=1.-smoothstep(.767,.791,at.y+.05*broken);
+		colour*=mix(vec3(1.),vec3(.18,.436,.401),apron*upright);
+		if(mark){
+			vec2 st=vec2((wall.x+1.417)/5.964,(2.185-wall.y)/1.739)+.5;
+			vec2 ink=texture(stamp,st).rg;
+			float salt=texture(lime,wall*vec2(.573,.95)).g-.727;
+			float exposed_wood=grain.r+.039*lip-broken*.16+marks.g*1.74+salt*1.64;
+			float chips=smoothstep(.419,.463,exposed_wood);
+			float coverage=clamp(.927-.72*chips-.34*lip-band*.11+streak*1.79,.03,.93);
+			colour=mix(colour,vec3(.641,.097,.047),ink.r*coverage);
+			colour=mix(colour,vec3(.017,.061,.074),ink.g*coverage);
+		}
+	}
+	if(lodgings) colour*=clamp(.965+marks.g*2.146+streak*1.377,.55,1.19);
 	float old=clamp(.53+broken*3.+seep*.58+lip*.35,0.,1.);
 	colour*=clamp(.981+broken*1.75,.63,1.24);
 	colour*=mix(vec3(1.),vec3(.34,.393,.294),seep*(1.-old*.32));

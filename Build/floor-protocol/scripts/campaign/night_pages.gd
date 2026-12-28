@@ -13,7 +13,7 @@ const START={
 	"D2-01":"睡前我把订单号写在手背上。\n早上一看，枕套上也印了一份，反的。",
 	"D2-02":"外套搭在胳膊上，袖子还在滴水。\n洗衣房门上写着：请勿混洗。",
 	"D2-03":"预约单上，领取地点是加油站。\n不知道那里还有没有电。",
-	"D2-04":"后巷一黑，我就想起昨晚的玻璃。\n如果再来一次，摸黑能跑到哪里？",
+	"D2-04":"客厅东窗正对着职工宿舍。\n小时候停电，她闪两下手电，我回一下。",
 	"D3-01":"门把手上缠的那一圈布，夜里没动过。\n至少我这边没动过。",
 	"D3-02":"医院里连地板上都有线。\n从前来看病，从来没注意过。",
 	"D3-03":"小店里飘出一点焦面粉味。\n有一会儿，我真把今天当成了星期天。",
@@ -74,7 +74,7 @@ const CHOICES={
 	"power_priority":{"power_light":"把电留给了灯","power_camera":"优先保住监控"},
 }
 
-static func pages(data: Dictionary) -> Array:
+static func pages(data: Dictionary,signal_note: String="") -> Array:
 	var f=data.five_day
 	var result=[]
 	for id in f.get("history",[])+[f.event]:
@@ -88,6 +88,7 @@ static func pages(data: Dictionary) -> Array:
 		for group in definition.get("groups",[]):
 			entry.choice=CHOICES.get(group,{}).get(f.branches.get(group,""),"")
 		if active:
+			if id=="D2-04" and not signal_note.is_empty(): entry.body=signal_note
 			var done=f.get("done",{})
 			entry["done"]=done.size()
 			for action in definition.tasks:

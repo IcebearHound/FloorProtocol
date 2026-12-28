@@ -12,6 +12,7 @@ const Seconds=preload("res://scripts/campaign/borrowed_seconds.gd")
 var c
 var upstairs
 var clock: Seconds
+var across: Node3D
 var active
 var last=""
 var episode=""
@@ -91,10 +92,12 @@ func pursued(f: Dictionary) -> bool:
 func _process(delta: float):
 	if not is_instance_valid(c) or not c.active:
 		if clock: clock.cancel()
+		if is_instance_valid(across): across.hush()
 		cancel()
 		return
 	if c.paused:
 		if clock: clock.air.silence()
+		if is_instance_valid(across): across.hush()
 		# A newly queued 3D stream may not be playing until the next
 		# physics tick. Mute it now; advance restores the wetness gain.
 		if (active is Sill or active is Wick) and is_instance_valid(active.guest.shower):
@@ -123,6 +126,17 @@ func _process(delta: float):
 		var held=clock.stop_at>=0
 		clock.advance(p,f,dt,free and not occupied,wait<=0.)
 		if held and clock.stop_at<0: wait=Score.RECOVERY
+	if f.get("event","")=="D2-04":
+		var house=c.home_lighting.memory
+		if not across and is_instance_valid(house) and is_instance_valid(house.lodgings) and is_instance_valid(house.street):
+			across=preload("res://scripts/campaign/opposite_call.gd").new()
+			add_child(across)
+			across.fit(c)
+		if is_instance_valid(across): across.advance(p,dt,free and not occupied,wait<=0.)
+	elif is_instance_valid(across):
+		across.clear()
+		across.queue_free()
+		across=null
 	# Peering at a detail should draw nearby room sounds into focus. This
 	# follows input, not the location or identity of a hidden enemy.
 	if free and p.study.phase>0.: c.game.sound.hold_breath(.32*p.study.phase)
