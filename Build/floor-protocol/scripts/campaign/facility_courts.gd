@@ -164,21 +164,33 @@ func freight():
 	for side in [-1,1]:
 		box(Vector3(side*1.516,.006,6.011),Vector3(.081,.012,10.028),OCHRE)
 		box(Vector3(side*1.425,.006,6.011),Vector3(.026,.012,10.028),MILK)
-		box(Vector3(side*.822,2.918,9.603),Vector3(.124,.245,3.99),OXIDE,BRUSH)
-		for y in [2.791,3.047]: box(Vector3(side*.822,y,9.603),Vector3(.261,.039,3.99),OCHRE,SHEET)
-		for z in [7.934,10.776]:
-			box(Vector3(side*.822,3.069,z),Vector3(.048,.264,.131),ALLOY,BRUSH)
-	# A parked overhead hoist with two sheaves and an open lifting hook.
-	box(Vector3(0,2.713,9.53),Vector3(1.981,.117,.428),MOSS,BRUSH)
+		# Stop the tracks short of the shutter hood and clear its enamel.
+		var rail_x=side*1.375
+		box(Vector3(rail_x,2.918,9.16),Vector3(.124,.245,3.10),OXIDE,BRUSH)
+		for y in [2.791,3.047]: box(Vector3(rail_x,y,9.16),Vector3(.261,.039,3.10),OCHRE,SHEET)
+		for z in [7.934,10.42]:
+			box(Vector3(rail_x,3.069,z),Vector3(.048,.264,.131),ALLOY,BRUSH)
+	# Park the entire trolley at the stores-side stop, sheaves fore and aft.
+	var bridge_z=9.56
+	box(Vector3(0,2.729,bridge_z),Vector3(3.68,.094,.22),MOSS,BRUSH)
 	for side in [-1,1]:
-		rod(Vector3(side*.29,2.574,9.53),Vector3(side*.29,2.574,9.768),.181,OCHRE,SHEET,16)
-		rod(Vector3(side*.29,2.574,9.778),Vector3(side*.29,2.574,9.80),.089,ALLOY,BRUSH,12)
-		rod(Vector3(side*.164,2.566,9.622),Vector3(side*.064,2.237,9.622),.014,INK)
-	box(Vector3(0,2.273,9.622),Vector3(.241,.161,.142),OCHRE,GLAZED)
-	var hook=PackedVector3Array([Vector3(0,2.252,9.621)])
+		box(Vector3(side*1.803,2.687,bridge_z),Vector3(.074,.174,.278),OCHRE,SHEET)
+	pose*=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(1.60,0,bridge_z))
+	box(Vector3(0,2.656,0),Vector3(.952,.062,.314),MOSS,BRUSH)
+	for side in [-1,1]:
+		var axle=Vector3(side*.275,2.466,0)
+		for z in [-.119,.119]:
+			box(axle+Vector3(0,.081,z),Vector3(.094,.24,.022),MOSS,BRUSH)
+		rod(axle-Vector3.BACK*.108,axle+Vector3.BACK*.108,.154,OCHRE,SHEET,16)
+		rod(axle-Vector3.BACK*.144,axle+Vector3.BACK*.144,.067,ALLOY,BRUSH,12)
+		rod(Vector3(side*.14,2.408,0),Vector3(side*.064,2.237,0),.014,INK)
+	box(Vector3(0,2.273,0),Vector3(.241,.161,.142),OCHRE,GLAZED)
+	# The hook swivels independently of the carriage, facing the approach.
+	var hook=PackedVector3Array([Vector3(0,2.252,0)])
+	var across=Vector3(.6,0,.8)
 	for i in 10:
 		var a=i*PI*.158
-		hook.append(Vector3(-.089*sin(a),2.083+.089*cos(a),9.621))
+		hook.append(Vector3.UP*(2.083+.089*cos(a))-across*(.089*sin(a)))
 	sweep(hook,.023,REEL,BRUSH)
 	# Calibrated scale sunk into a side recess; chest and register sit
 	# above a real flanged plinth, with more than two metres left to pass.
