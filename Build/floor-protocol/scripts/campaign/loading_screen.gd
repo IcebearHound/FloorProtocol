@@ -415,8 +415,11 @@ func prepare_runtime(ticket: int) -> bool:
 	var imports=[]
 	if preloading:
 		startup_media=startup_asset_paths()
+		# The imported cast is a large part of the prop batch. Its FBX
+		# scenes have no attached scripts; read them like the GLTF models
+		# while the story compiles. The shell and pages retain priority.
 		for asset in startup_media:
-			if asset.get_extension() in ["glb","gltf","png"] and not resources.has(asset):
+			if asset.get_extension().to_lower() in ["glb","gltf","fbx","png"] and not resources.has(asset):
 				imports.append(asset)
 		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	var job=ScriptBatch.new()
