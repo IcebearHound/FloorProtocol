@@ -98,11 +98,20 @@ func _ready():
 	p.set_physics_process(false); game.world.doors.door_entry.opened=true; await wait(.7)
 	for d in game.world.layout.portals:
 		if d.key=="door_holding": continue
+		if d.key in preload("res://scripts/campaign/safe07_airlock.gd").RAIL:
+			for id in preload("res://scripts/campaign/safe07_airlock.gd").RAIL:
+				var gate=game.world.doors[id]
+				gate.opened=false; gate.amount=0.; game.state.doors[id]=false
+				preload("res://scripts/sliding_door.gd").tick(gate,0.)
+			game.state.erase("airlock")
 		game.world.doors[d.key].opened=false
 		game.state.elapsed+=4
 		var normal=Vector3(d.normal.x,0,d.normal.y)
 		game.try_ai_door(d.pos+normal,d.pos-normal)
 		check(game.world.doors[d.key].opened,"ai_can_open_"+d.key)
+	game.state.erase("airlock")
+	for id in preload("res://scripts/campaign/safe07_airlock.gd").RAIL:
+		game.world.doors[id].opened=true; game.state.doors[id]=true
 	await wait(.7)
 	await radar_test()
 	await locker_test()

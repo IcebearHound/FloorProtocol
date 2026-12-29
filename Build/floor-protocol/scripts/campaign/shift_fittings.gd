@@ -110,27 +110,19 @@ static func facility(parent: Node3D):
 		b.mount(parent,"Shift"+zone,1,32. if zone=="Relays" else 20.)
 
 func reception(parent: Node3D):
-	locate(Vector3(-4,1.37,6))
-	# Wide uninterrupted clearance directly in front of the clerk.
-	for side in [-1,1]:
-		var x=side*2.376
-		box(Vector3(x,.007,0),Vector3(1.122,.014,.75),ENAMEL,CLOTH)
-		for dx in [-.477,.477]:
-			box(Vector3(x+dx,.015,0),Vector3(.009,.003,.717),KRAFT)
+	# Raised ledge left of the document carriage. The call bell, UV tray
+	# and recorder each have a separate reach and an unobstructed sightline.
+	locate(Vector3(-4.238,1.371,6.314))
+	box(Vector3(0,.003,0),Vector3(.76,.006,.475),NAVY,CLOTH)
 	var board=preload("res://scripts/campaign/safe07_joinery.gd").new()
 	board.begin(parent,"RegisterLog",{})
 	board.pose=pose
-	board.day_sheet(Vector3(2.32,.015,.07),-.12,0)
+	board.day_sheet(Vector3(-.07,.008,.012),-.09,0)
 	board.finish()
-	stamp(Vector3(1.999,.015,.073))
-	files(Vector3(-2.756,.015,-.106),7,2)
-	book(Vector3(-2.032,.015,.048),CLAY,-.154,1.25)
-	mug(Vector3(2.749,.015,-.113),IVORY)
-	for y in [-.183,-1.27]:
-		box(Vector3(0,y,.444),Vector3(5.996,.049,.043),BRASS,METAL)
-	for i in 9:
-		if i in [3,4,5]: continue
-		box(Vector3((i-4)*.711,-.715,.436),Vector3(.034,1.041,.031),KRAFT,WOOD)
+	stamp(Vector3(.244,.007,.025))
+	files(Vector3(-.518,0,-.653),8,2)
+	book(Vector3(.134,.001,-.682),CLAY,-.102,1.1)
+	mug(Vector3(.544,0,-.668),IVORY)
 
 func security():
 	locate(Vector3(9,.88,2.5))

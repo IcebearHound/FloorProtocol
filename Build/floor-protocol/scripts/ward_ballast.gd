@@ -10,7 +10,7 @@ var maximum=3
 var selection=0.
 
 class Fitting extends "res://scripts/campaign/residential_mesh.gd":
-	const GREEN=Color("93a79e")
+	const ENAMEL=Color("d5d3ce")
 	const TARNISH=Color("534c46")
 	const PORCELAIN=Color("e5d8c3")
 	func surface(finish: int) -> StandardMaterial3D:
@@ -24,16 +24,16 @@ class Fitting extends "res://scripts/campaign/residential_mesh.gd":
 			m.uv1_scale=Vector3.ONE*2.15
 			m.metallic=.28; m.roughness=.41
 		else:
-			m.albedo_color=Color("9b9a8e")
+			m.albedo_color=Color("b9b9ba")
 			m.emission_enabled=true
 		return m
 
 	func iron() -> ArrayMesh:
 		# Angled baffle with ceramic lamp ends and wire guards.
-		box(Vector3(0,.263,0),Vector3(1.25,.072,.154),GREEN,METAL)
+		box(Vector3(0,.263,0),Vector3(1.25,.072,.154),ENAMEL,METAL)
 		box(Vector3(0,.221,0),Vector3(1.265,.013,.176),PORCELAIN,METAL)
 		for side in [-1.,1.]:
-			box(Vector3(0,.194,side*.114),Vector3(1.275,.084,.018),GREEN,METAL,Basis(Vector3.RIGHT,-side*.722))
+			box(Vector3(0,.194,side*.114),Vector3(1.275,.084,.018),ENAMEL,METAL,Basis(Vector3.RIGHT,-side*.722))
 			box(Vector3(0,.161,side*.143),Vector3(1.275,.013,.021),TARNISH,METAL)
 			box(Vector3(.622*side,.179,0),Vector3(.027,.098,.28),TARNISH,METAL)
 			for d in [-1.,1.]:

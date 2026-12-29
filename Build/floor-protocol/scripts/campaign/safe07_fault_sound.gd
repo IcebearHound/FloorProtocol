@@ -46,6 +46,25 @@ static func contact(open: bool) -> AudioStreamWAV:
 		samples[i]=x*minf(1.,t*780.)
 	return room(samples)
 
+static func bleed() -> AudioStreamWAV:
+	# High-pass compressed-air spit, then a lower, decaying rush. The
+	# solenoid closes before the opposing relay pulls in at 840 ms.
+	var noise=RandomNumberGenerator.new()
+	noise.seed=7124
+	var samples=PackedFloat32Array()
+	samples.resize(roundi(RATE*.87))
+	var smooth=0.
+	var filter=0.
+	for i in samples.size():
+		var t=float(i)/RATE
+		var x=noise.randf_range(-1.,1.)
+		smooth=lerpf(smooth,x,.73-.42*t)
+		filter=lerpf(filter,smooth,.11)
+		var rush=smoothstep(0.,.046,t)*(1.-smoothstep(.35,.8,t))
+		var catch=exp(-t*79.)+.64*exp(-absf(t-.747)*106.)
+		samples[i]=(smooth-filter)*rush*.67+(x*.32+sin(586.*t)*.43)*catch
+	return room(samples)
+
 static func horn() -> AudioStreamWAV:
 	# A single interrupted pressure sweep; the second call comes from a
 	# different wall. Avoid a bell attack (reserved for the stillness rule).

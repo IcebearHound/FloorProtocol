@@ -8,6 +8,7 @@ const Ward=preload("res://scripts/ward_finish.gd")
 func doors():
 	var w=game.world
 	var plates=0
+	var glazing=0
 	var strokes=0
 	for portal in w.layout.portals:
 		var key=portal.key
@@ -21,6 +22,10 @@ func doors():
 			var clear=is_instance_valid(grip) and grip.get_aabb().size.x<=.312 and grip.get_aabb().size.z<=leaf.get_aabb().size.z
 			var ink=mat is ShaderMaterial and mat.get_shader_parameter("route")==pair and minf(pair.x,pair.y)>=0.
 			if clear and ink and mat.get_shader_parameter("travel")==signf(move.z): plates+=1
+			if key in preload("res://scripts/campaign/safe07_airlock.gd").RAIL:
+				var pane=leaf.find_child("LS_Glass",true,false)
+				if is_instance_valid(pane) and pane.material_override.shader==preload("res://shaders/checkpoint_glass.gdshader") and leaf.layers==0 and leaf.get_child(0).collision_layer==8:
+					glazing+=1
 			var run={"opened":true,"amount":0.,"leaves":[leaf]}
 			var before=leaf.position
 			Slide.tick(run,.8)
@@ -29,9 +34,9 @@ func doors():
 			Slide.tick(run,.8)
 			if at_end and leaf.position.is_equal_approx(closed): strokes+=1
 			leaf.position=before
-	check(plates==38 and w.layout.portals.size()==37,"34 signed original leaves and four transfer doors (%d)"%plates)
-	check(strokes==38,"all handles travel with their leaf and return")
-	var facing={"entry":"reception","reception":"hub","supply_link":"supply","hub_north":"medical","medical_north":"pump","pump_south":"medical",
+	check(plates==37 and glazing==4 and w.layout.portals.size()==38,"37 signed leaves and four glazed pressure leaves (%d / %d)"%[plates,glazing])
+	check(strokes==41,"all rigid leaves travel and return")
+	var facing={"entry":"reception","screening":"hub","reception":"hub","supply_link":"supply","hub_north":"medical","medical_north":"pump","pump_south":"medical",
 		"staff":"lounge","custody":"holding","sterile":"medical","dispatch":"pump"}
 	for k in facing:
 		var faces=Tags.faces(w.layout.portals.filter(func(d): return d.key=="door_"+k).front())

@@ -224,7 +224,7 @@ func build():
 		occupied.append(shape)
 		boundaries(shape,false,world.architecture.surfaces.concrete,2.85)
 	for d in portals:
-		var title="07 层主大门" if d.key=="door_entry" else "员工通道" if d.key=="door_reception" else named(d.zone).title
+		var title="07 层主大门" if d.key=="door_entry" else "内闸 B · 气闸通道" if d.key=="door_reception" else named(d.zone).title
 		world.door(d.key,d.pos.x,d.pos.z,d.angle,title)
 		var height=4.3 if d.zone=="hub" else 3.7 if d.zone in ["pump","ward","dense"] else 3.2
 		var infill=world.box(d.pos+Vector3(0,(height+2.72)*.5,0),Vector3(.22,height-2.72,4.2 if d.key=="door_entry" else 2.56),world.architecture.surfaces[named(d.zone).wall],true)
@@ -233,7 +233,7 @@ func build():
 		if d.key=="door_entry":
 			for side in [-1,1]:
 				world.architecture.signboard("07  /  夜班接待", "主大门  ·  按 E 抽拉开启" if side==1 else "电梯前厅  ·  撤离方向", d.pos+Vector3(0,2.96,side*.38),0 if side==1 else PI)
-		else:
+		elif d.key!="door_reception":
 			world.architecture.signboard(title,"07 / "+d.zone.to_upper(),sign+Vector3(0,.26,0),atan2(d.normal.x,d.normal.y))
 		world.doors[d.key]["locked"]=d.key=="door_holding"
 	world.box(Vector3(0,3.51,1),Vector3(2.6,1.58,.18),world.architecture.surfaces.brick,true)
@@ -281,13 +281,11 @@ func furnish():
 	world.box(Vector3(0,1.35,19.86),Vector3(2.8,2.7,.12),world.mats.trim)
 	world.box(Vector3(0,1.35,19.77),Vector3(.025,2.65,.02),world.mats.black)
 	panel("exit",Vector3(2.35,1.3,19.65),"电梯 · 长按 E 核验",PI)
-	world.box(Vector3(-4,.64,6),Vector3(6,1.28,.85),world.mats.green,true)
-	world.box(Vector3(-4,1.31,6),Vector3(6.15,.12,1.05),world.mats.wood,true)
 	world.target("reception",Vector3(-3,1.6,6.6),"来访登记 · 核验证件",Vector3(1.4,.8,.3))
 	world.reception_npc=load("res://scripts/staff_avatar.gd").new(); world.add_child(world.reception_npc)
-	world.reception_npc.build(false,0); world.reception_npc.position=Vector3(-3,0,4.1)
+	world.reception_npc.build(false,0); world.reception_npc.position=Vector3(-3,0,4.92)
 	prop("haunted/waiting_bench",Vector3(-15,0,11.7),2.4,-1,PI)
-	prop("haunted/phone",Vector3(-6,1.4,6),.25,1,0,false)
+	prop("haunted/phone",Vector3(-6.62,1.07,6.16),.25,1,0,false)
 	prop("haunted/portrait",Vector3(-16.86,1.5,6),.85,1,PI/2,false)
 	world.text3("夜 间 来 访 登 记",Vector3(-4,2.35,2.18),38)
 	world.poster(Vector3(-16.88,1.85,10),PI/2,"保持员工仪态","请勿长时间直视住户")
@@ -362,7 +360,7 @@ func furnish():
 	# Supplies belong to storage surfaces; no arbitrary piles in travel lanes.
 	var loot=[Vector3(-15,0,13),Vector3(13,0,6),Vector3(-22,0,-5),Vector3(17,0,-6.4),Vector3(-25.1,0,.9),Vector3(4,0,-27.4),Vector3(22,1,8.7),Vector3(10,0,13.2),Vector3(-19,0,-27),Vector3(23,0,-19)]
 	for i in range(loot.size()): world.dressing.search_point("supply_"+str(i),loot[i],"物资箱 · 按住 E 搜索")
-	var tapes=[Vector3(-5.76,1.37,6.14),Vector3(16,0,18),Vector3(-19,0,-16),Vector3(22,0,-44),Vector3(13,0,-58)]
+	var tapes=[Vector3(-5.8,1.07,6.16),Vector3(16,0,18),Vector3(-19,0,-16),Vector3(22,0,-44),Vector3(13,0,-58)]
 	for i in range(tapes.size()):
 		world.dressing.recording("tape_"+str(i),tapes[i])
 	for item in [["hide_supply",Vector3(20.3,0,9.1)],["hide_archive",Vector3(-13,0,-4)],["hide_medical",Vector3(11,0,-27.1)],["hide_office",Vector3(-19.5,0,-26)],["hide_pump",Vector3(2,0,-47)]]:
@@ -386,19 +384,11 @@ func dust(pos: Vector3):
 	particles.mesh=mesh
 
 func entrance_details():
-	# Long visual axis: gate -> counter, left waiting, right security, rear service.
+	# Public waiting room on the left, pressure lock ahead, staff bypass on the right.
 	light(Vector3(2.9,2.96,12.8),.80,Color("aaa98a"))
 	light(Vector3(-3.5,2.96,7.9),.72,Color("d7aa72"))
 	light(Vector3(2.3,2.96,5.3),.35,Color("7caaa1"))
 	world.architecture.signboard("来访登记  ←", "前方接待台  /  右侧安保室",Vector3(3.82,1.85,8.5),-PI/2)
 	world.architecture.signboard("等候区", "请勿站在门轨范围内",Vector3(-11.8,2.2,14.8),PI)
-	world.architecture.signboard("员工通道", "完成核验后进入观察厅",Vector3(-6.5,2.22,2.16),0)
-	# Slim metal stanchions define a queue without closing the approach to E.
-	for z in [7.45,9.15]:
-		world.tube(Vector3(-5.9,.05,z),Vector3(-5.9,.92,z),.04,world.mats.trim)
-		world.box(Vector3(-5.9,.025,z),Vector3(.30,.05,.30),world.mats.trim)
-	world.tube(Vector3(-5.9,.88,7.45),Vector3(-5.9,.88,9.15),.023,world.mats.red)
-	# Registration desk number and low-level entrance markers stay readable in blackout.
-	world.text3("07  /  来访登记",Vector3(-4,.91,6.45),27,Color("c9b896"),0,.005)
 	for x in [-2.0,2.0]:
 		world.box(Vector3(x,.038,12.25),Vector3(.075,.012,1.5),world.mats.warm_emit)

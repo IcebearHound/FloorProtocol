@@ -3,7 +3,7 @@ extends "res://scripts/campaign/safe07_joinery.gd"
 ## their editor positions. All the load-bearing additions are solid.
 const WORKS=preload("res://scripts/campaign/safe07_workshops.gd")
 const ROOMS=preload("res://scripts/campaign/safe07_departments.gd")
-const STAFF_ONLY=Rect2(-7.14,2.,6.25,4.44)
+const STAFF_ONLY=Rect2(-7.14,2.,5.62,4.44)
 static var floor_layout: WeakRef
 static var changed: Array[Rect2]=[]
 static var occupied: Array[Rect2]=[]
@@ -16,7 +16,7 @@ static func install(map: Node3D,frames: Array):
 		var bay=new() if key in ["Admissions","Waiting","Guard","Lounge"] else WORKS.new()
 		bay.begin(floor_root,key,materials)
 		match key:
-			"Admissions": bay.admissions()
+			"Admissions": bay.admissions(map.get_parent())
 			"Waiting": bay.waiting()
 			"Guard": bay.guard()
 			"Lounge": bay.lounge()
@@ -53,7 +53,7 @@ static func record_footprints(map: Node3D,fitments: Node3D):
 		if bounds.end.y<.17 or bounds.position.y>1.72: continue
 		var rect=Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z)
 		occupied.append(rect)
-		if fitments.is_ancestor_of(col): changed.append(rect)
+		if fitments.is_ancestor_of(col) or col.get_parent().has_meta("airlock"): changed.append(rect)
 
 static func obstructed(p: Vector2,footprints: Array[Rect2],radius: float) -> bool:
 	for disk in round_fittings:
@@ -76,48 +76,11 @@ static func safe_return(at: Vector3) -> Vector3:
 			if not obstructed(point,occupied,.35): return place
 	return layout.SPAWN
 
-func admissions():
-	# Badge door on the waiting side. The opposite wall returns behind
-	# the jamb of the existing sliding door, outside its travel.
+func admissions(world):
 	staff_door(Vector3(-7.139,0,2.823),-PI*.5,1.342,"内 勤 专 用")
-	screen(Vector3(-7.139,0,4.971),-PI*.5,2.954)
-	screen(Vector3(-1.382,0,2.67),PI*.5,1.149,true)
-	screen(Vector3(-1.137,0,3.239),PI,.49,true)
-	screen(Vector3(-.892,0,4.845),PI*.5,3.209)
-	locate(Vector3(-4.,0,5.567))
-	# A 51 cm document slot, below eye-level glazing. The bell and the
-	# first tape remain on the public side. No collision across their rays.
-	solid(Vector3(0,2.54,0),Vector3(6.22,1.32,.118),"")
-	solid(Vector3(0,.68,.426),Vector3(6.18,1.36,.837),"counter")
-	for i in 4:
-		var x=-2.333+i*1.556
-		var sealed=i<2
-		var bottom=1.364 if sealed else 1.888
-		if sealed: solid(Vector3(x,1.624,0),Vector3(1.56,.533,.108),"")
-		box(Vector3(x,1.32+bottom*.5,0),Vector3(1.54,2.64-bottom,.014),Color("bedbd2"),SCREEN)
-		box(Vector3(x,bottom,.008),Vector3(1.553,.049,.109),OXIDE,GLAZED)
-		box(Vector3(x,bottom+.025,.071),Vector3(1.552,.014,.019),GOLD,METAL)
-		if sealed:
-			for y in [1.477,1.518]: box(Vector3(x,y,.013),Vector3(1.504,.013,.014),MILK)
-		for j in 7:
-			box(Vector3(x+(j-3)*.185,2.908,.088),Vector3(.114,.146,.009),OXIDE,BRUSH)
-	for x in [-3.11,-1.555,0,1.555,3.11]:
-		box(Vector3(x,2.28,0),Vector3(.057,1.841,.144),OXIDE,GLAZED)
-		box(Vector3(x,2.279,.08),Vector3(.014,1.842,.012),GOLD,METAL)
-	box(Vector3(0,2.925,0),Vector3(6.211,.55,.152),MOSS,SHEET)
-	box(Vector3(0,2.601,0),Vector3(6.211,.084,.211),OXIDE,GLAZED)
-	# Projected lightbox and deep ends give the counter its own roof.
-	for x in [-3.11,3.11]:
-		box(Vector3(x,2.707,.44),Vector3(.089,.197,1.06),OXIDE,BRUSH)
-		box(Vector3(x,1.6,.855),Vector3(.135,3.2,.128),OXIDE,GLAZED)
-	box(Vector3(0,2.679,.525),Vector3(6.3,.155,1.256),MOSS,SHEET)
-	box(Vector3(0,2.598,1.141),Vector3(6.322,.037,.057),GOLD,BRUSH)
-	for s in [-1,1]:
-		box(Vector3(1.54*s,2.59,.762),Vector3(2.237,.026,.095),MILK,STRIP)
-	plaque(Vector3(1.089,2.755,1.177),2.368,"07来访核验",.331)
-	plaque(Vector3(-1.892,2.759,1.177),1.931,"A问询录音",.27)
-	for x in [-6.27,-2.46]:
-		task_light(room,Vector3(x,2.512,6.376),2.67,.67)
+	screen(Vector3(-7.139,0,4.641),-PI*.5,2.294)
+	world.checkpoint=preload("res://scripts/campaign/safe07_checkpoint.gd").new()
+	world.checkpoint.fit(self,world)
 	# The staff side has its own sorting run facing the clerk.
 	locate(Vector3(-6.63,0,4.591),PI*.5)
 	counter(Vector3.ZERO,2.09,.971,.665,SAGE)
@@ -131,13 +94,6 @@ func admissions():
 	locate(Vector3(-4.11,0,2.507))
 	counter(Vector3.ZERO,2.881,.837,.543,Color("765641"))
 	for x in [-.88,-.65]: flask(Vector3(x,.837,.067),OXIDE,1.37)
-	# Pair the counter with a clearly separate onward corridor.
-	locate(Vector3(1.03,0,6.496))
-	for x in [-1.151,1.151]: rod(Vector3(x,2.711,0),Vector3(x,3.172,0),.021,ALLOY,BRUSH)
-	box(Vector3(0,2.756,0),Vector3(2.798,.366,.149),OXIDE,GLAZED)
-	box(Vector3(0,2.585,0),Vector3(2.8,.018,.155),GOLD,BRUSH)
-	enamel(Vector3(0,2.763,.081),2.753,.326,"↑观察厅安保室→")
-	enamel(Vector3(0,2.763,-.081),2.753,.326,"↑电梯前厅/07",PI)
 
 func waiting():
 	# Keep a continuous path from the rear staff door to the west
@@ -161,10 +117,6 @@ func waiting():
 		if i!=1: box(Vector3(x+.421,1.057,0),Vector3(.028,.229,.659),SAGE)
 	box_light(Vector3(0,2.765,.083),2.114)
 	task_light(room,Vector3(-8.95,2.661,11.786),3.7,.79)
-	locate(Vector3(-4.,0,8.382))
-	for x in [-.843,.843]:
-		box(Vector3(x,.005,-.43),Vector3(.031,.01,1.386),KRAFT)
-	box(Vector3(0,.005,.26),Vector3(1.74,.01,.053),KRAFT)
 
 func guard():
 	# Central observation desk with flank drawers, two recorder racks,

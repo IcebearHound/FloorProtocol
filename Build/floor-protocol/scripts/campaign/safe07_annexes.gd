@@ -36,14 +36,15 @@ func fit(floor07: Node3D,building):
 	map=floor07; world=building; plan=building.layout
 	halls=map.get_node("Areas/corridor/Walls")
 	props=map.get_node("Areas/corridor/Props")
-	# A glazed ambulance holding bay, accessed only from reception.
-	# Visitors still have to come through the original double doors.
+	# Incoming visitors turn into the west passage. Stretcher exchange
+	# occupies its blind end; the original main gate is the quick return.
 	slab("intake","tile")
 	cut("reception",12,-7.21,-4.91)
 	cut("elevator",6,12.22,17.56)
 	wall(-8,15,-8,19)
 	wall(-8,19,-4,19)
-	frames.append([Vector3(-6.06,0,11),PI,2.30,"留 观 等 候"])
+	frames.append([Vector3(-6.06,0,11),PI,2.30,"登 记 处    ↑"])
+	plan.routes.append(Vector3(-6.,0.,14.56))
 	lamp(-6.17,15.7)
 	# A staff changing lobby between the security command room and
 	# the lounge. The two openings are deliberately off axis.

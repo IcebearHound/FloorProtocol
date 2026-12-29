@@ -37,3 +37,16 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 - 开门后的抓握、退回站台和目击者看到的拖行用同一个抓人时钟。返程列车的车窗可以看到真实侧壁，指示牌从 `metro/sidings` 取图，按分派到的错站选择整块牌面。
 - 制作错轨隧道时，保持轨道中心在 X = ±1.614 米，模型朝 +Z，车身从车头向 -Z 延伸约 6.34 米。暗房的 `halo` 以 1 米为半径，运行时按 `Trial.LIT_RADIUS` 等比缩放。`night_clinch.gd` 中的两处新受击近景使用车头和裂开的底片，其余六处沿用 `contact.glb`。
 - `dev/qa_night_views.gd` 的 `seized`、`pulled-away`、`moving-back`、`siding`、`latch` 和 `latch-lifting` 对应抓握、目击、行车、停车和开闸。`dev/qa_night_relay.gd` 走真实双人输入，含错站内放弃、观战、赶往同一站做复活任务和两侧交接。统一验收时合并看这两个入口。
+
+## 地下设施模型（HY-07）
+
+本层只复用制模工具与材质库，不依赖末班车的游戏流程。新模型使用米制坐标，Y 向上、+Z 朝向使用人。外闸 A、内闸 B 的模型原点在轨心；滑扇原点在挂轮下方的移动刚体中心。透视窗、压差针、传递匣和卷纸分别保留开口或运动轴，不能合成一张门板。
+
+用 python.org 的 64 位 CPython 3.14.5 和 Pillow 12.3.0 重新排印。字形来自工程已有的 Noto Sans CJK 与 Oswald，不读取本机系统字体。以下命令在仓库根目录执行；只改几何时可跳过排印。
+
+```powershell
+py -3.14 -m pip install Pillow==12.3.0
+py -3.14 .\Tools\game\last_service\check_print.py
+$blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
+& $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint
+```

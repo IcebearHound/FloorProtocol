@@ -117,15 +117,28 @@ func transfer(frames: Array):
 
 func intake():
 	region="reception"
-	# Ambulance bay: a real 4 x 8 m room beside the lift, never an
-	# alternative route past the double gate.
-	along(-4.,12.22,17.56)
+	# Visitors leave the lift, turn west through the acoustic vestibule,
+	# then north to the interview window. Keep 2.19 m clear at the turn.
+	along(-4.,12.22,13.43,BLINDS)
+	along(-4.,15.73,17.56,MASONRY)
+	threshold(Vector3(-4.,0,14.58),PI*.5,2.30,"登 记 处    ↑","07 电 梯")
+	locate(Vector3.ZERO)
+	var blue=Color("2b5ea2")
+	# The registration lane has white chevrons on blue. The independent
+	# orange route across the lock remains visible on emergency current.
+	for run in [[-3.46,14.58,5.23,.223],[-6.06,12.11,.223,5.16],[-4.75,9.64,2.8,.223]]:
+		box(Vector3(run[0],.008,run[1]),Vector3(run[2],.007,run[3]),blue)
+	for bend in [Vector3(-2.216,.014,14.58),Vector3(-5.183,.014,14.58),Vector3(-6.06,.014,13.03),Vector3(-6.06,.014,11.86),Vector3(-6.06,.014,10.335),Vector3(-4.439,.014,9.64)]:
+		var heading=PI*.5 if bend.z>14. else -PI*.5 if bend.z<10. else 0.
+		locate(bend,heading)
+		for d in [-1.,1.]:
+			box(Vector3(.042*d,0,.0),Vector3(.037,.005,.117),MILK,PAINT,Basis(Vector3.UP,.78*d))
 	seats(Vector3(-7.53,0,14.238),PI*.5,5)
 	cross(16.38,-8,-6.03,BLINDS)
 	threshold(Vector3(-5.015,0,16.38),PI,2.03,"担 架 交 接","留 观 出 口")
 	stretcher(Vector3(-6.126,0,18.12),0.)
 	oxygen(Vector3(-7.581,0,17.438),PI*.5)
-	notice(Vector3(-6.047,0,12.621),0.,2.734,"登 记 处    ↑","担 架   /   交 接")
+	task_light(room,Vector3(-5.86,2.685,11.55),3.11,.81,false)
 	# Rear file intake and the public seating have separate aisles.
 	along(-10.51,2.,4.94,MASONRY)
 	along(-10.51,4.94,7.97)

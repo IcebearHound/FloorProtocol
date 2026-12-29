@@ -120,6 +120,7 @@ func _ready():
 	var paths=effects(sfx_ids)
 	for key in paths: samples[key]=load(paths[key])
 	samples["dry_cup"]=preload("res://assets/steep/dry_cup.wav")
+	samples["safe07_bleed"]=preload("res://scripts/campaign/safe07_fault_sound.gd").bleed()
 	samples["step_wet"]=preload("res://assets/landing-step_wet.res")
 	samples["bed_drip"]=preload("res://assets/landing-bed_drip.res")
 	samples["bed_ring"]=preload("res://assets/landing-bed_ring.res")

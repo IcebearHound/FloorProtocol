@@ -54,7 +54,8 @@ func build(game,path:Array[Vector2i],target: Vector3):
 			if u*v>0 or absf(u-v)<.01: continue
 			if absf(a.lerp(b,u/(u-v)).cross(portal.normal))>half: continue
 			var leads=portal.zone if u>0. else Signs.ONWARD.get(key.trim_prefix("door_"),"")
-			gates.append({"index":i,"key":key,"name":Signs.PLATES.get(leads,["通道"])[0]})
+			var nameplate=preload("res://scripts/campaign/safe07_airlock.gd").LABEL.get(key,Signs.PLATES.get(leads,["通道"])[0])
+			gates.append({"index":i,"key":key,"name":nameplate})
 			break
 	gates.sort_custom(func(a,b): return a.index<b.index)
 

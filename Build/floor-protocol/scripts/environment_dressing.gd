@@ -36,8 +36,6 @@ func upgrade_recordings():
 		anchor.get_node("Voice_Recorder").free()
 		anchor.remove_meta("asset_key")
 		anchor.remove_meta("normalized_size")
-		# The initial reception tape shared the phone's exact origin.
-		if key=="tape_0": anchor.position+=Vector3(.24,-.03,.14)
 		recording(key,anchor.position)
 
 func sign_at(text: String,pos: Vector3,angle: float=0):

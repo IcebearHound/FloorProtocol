@@ -6,7 +6,9 @@ const VERSION = "0.24.0-dev.20261229"
 # Passenger branches use epoch-bound input and acknowledge the reception film.
 # Separate, timestamped motion samples for occupied rides and flying drones.
 # Several dogs of one breed now have distinct interaction and snapshot IDs.
-const NETWORK_PROTOCOL = 121
+# The two interlocked leaves add a door ID to the replicated floor.
+const NETWORK_PROTOCOL = 122
+const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -1189,6 +1191,7 @@ func _physics_process(delta):
 	if campaign.vitals.team_downed():
 		send_field_snapshot(delta); return
 	state.elapsed+=delta
+	Airlock.tick(self)
 	if state.has("intake_arrival") and not state.intake_arrival.has("trip_at"):
 		campaign.facility_story.landing.arrival_tick(state)
 	subway.tick(delta); speech.tick(delta)
@@ -1631,6 +1634,7 @@ func within_reach(at: Vector3,key: String,distance: float=4.6) -> bool:
 func _near(p,key: String,distance: float=4.6) -> bool:
 	if not world.targets.has(key) or p.captured or not within_reach(p.position,key,distance): return false
 	var target=world.targets[key].position
+	if key in Airlock.RAIL: return Airlock.reachable(self,p.position,key)
 	if key.begins_with("door_"): return true
 	return clear_line(p.position+Vector3(0,1.45,0),target)
 
@@ -1676,6 +1680,13 @@ func _action(id: int,action: String,value: String):
 			if world.doors.has(value) and _near(p,value,4.6):
 				if world.doors[value].locked:
 					notify_player(id,"收容门由复核系统控制。请使用门外复核面板。",3); return
+				if Airlock.return_only(self,value,p.position):
+					notify_player(id,"回程门只从内侧开启。出电梯左转，沿蓝线到核验窗。",3.)
+					return
+				if value in Airlock.RAIL:
+					if Airlock.request(self,value,p.position): p.inventory.begin(p,"interact")
+					else: notify_player(id,Airlock.status(state,value),1.8)
+					return
 				world.doors[value].opened=not world.doors[value].opened
 				state.doors[value]=world.doors[value].opened
 				p.inventory.begin(p,"interact")
@@ -1824,6 +1835,9 @@ func try_ai_door(from: Vector3,to: Vector3):
 		if center.distance_to(from)>2.5: continue
 		var toward=to-from
 		if toward.dot(center-from)<0: continue
+		if key in Airlock.RAIL:
+			if Airlock.reachable(self,from,key): Airlock.request(self,key,from)
+			continue
 		d.opened=true; state.doors[key]=true; d.ai_next=state.elapsed+3
 		broadcast_sound("door",center)
 

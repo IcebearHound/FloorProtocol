@@ -100,7 +100,7 @@ def main():
         import_card(img)
     finishes()
     found = set()
-    for atelier in ('patients','procession','boiler','stockroom','island','infirmary','concourse','reception','inspector','relay','crossing','darkroom'):
+    for atelier in ('patients','procession','boiler','stockroom','island','infirmary','concourse','reception','inspector','relay','crossing','darkroom','checkpoint'):
         for name, form in importlib.import_module(atelier).MODELS.items():
             if selected and atelier not in selected and name not in selected:
                 continue

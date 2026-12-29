@@ -18,6 +18,8 @@ static func stamp(h,word: String,color=MINT,y=545.):
 	h.rect(Rect2(720.-width*.5,y-29,width,42),CASE)
 	centered(h,Vector2(720,y),word,18,color)
 
+const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
+
 static func aim(h,key: String):
 	var g=h.game; var s=g.state
 	if key.begins_with("metro_") or key.begins_with("person_"):
@@ -27,7 +29,14 @@ static func aim(h,key: String):
 		return
 	if key.begins_with("door_") and g.world.doors.has(key):
 		var door=g.world.doors[key]
-		if door.locked: stamp(h,"门禁锁定",DIM)
+		if Airlock.return_only(g,key,g.local_player.position):
+			stamp(h,"回程专用　·　登记请走左侧蓝线",INK)
+		elif key in Airlock.RAIL:
+			var notice=Airlock.status(s,key)
+			if not notice.is_empty(): stamp(h,notice,GOLD)
+			elif g._near(g.local_player,key): Prompt.aim(h.canvas,"E","开启"+Airlock.LABEL[key])
+			else: stamp(h,"靠近门前黄线",DIM)
+		elif door.locked: stamp(h,"门禁锁定",DIM)
 		else: Prompt.aim(h.canvas,"E","关门" if door.opened else "开门")
 		return
 	if key.begins_with("hide_"):

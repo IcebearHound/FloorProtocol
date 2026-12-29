@@ -2,8 +2,9 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Exercise the bound Floor07 with the real campaign objects, character
 ## capsule and input ray. Start after loading the basement; do not rely on
 ## test-only doorway visibility, the legacy procedural plan, or designer pins.
+const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const Plant=preload("res://scripts/campaign/safe07_plant.gd")
-const EXTRA=["door_staff","door_sterile","door_dispatch","door_custody"]
+const EXTRA=["door_screening","door_reception","door_staff","door_sterile","door_dispatch","door_custody"]
 var origin: Vector2i
 var collision=PhysicsShapeQueryParameters3D.new()
 
@@ -42,6 +43,9 @@ func run():
 		for side in [-1,1]:
 			face_at(door.root.to_global(Vector3(side*1.25,0.,0.)),game.world.targets[id].position)
 			check(free_at(p.position) and p.aim_target()==id and game._near(p,id),"handle "+id+" side "+str(side))
+	check(Air.return_only(game,"door_entry",Vector3(0,0,12)) and not Air.return_only(game,"door_entry",Vector3(0,0,9.)),"staff release only on the lift return")
+	check(not Air.reachable(game,Vector3(2.99,0,4.8),Air.A),"no operation through side glazing")
+	await pressure_cycle()
 	for id in game.world.doors:
 		var door=game.world.doors[id]
 		door.opened=true; game.state.doors[id]=true
@@ -61,7 +65,7 @@ func run():
 	# evidence that this stretcher route or staff shortcut is passable.
 	for at in [Vector2(-6.06,11.),Vector2(-5.015,16.38),Vector2(12.8,12.),Vector2(-25.75,-7.4),Vector2(26.68,-32.64),Vector2(3.415,-53.73),Vector2(7.655,-53.73)]:
 		check(passage(at,Vector3.BACK),"through opening "+str(at))
-	for at in [Vector2(-15.6,-22.),Vector2(-8.41,-22.),Vector2(-4.7,-22.),Vector2(8.7,-23.),Vector2(17.83,-23.495),Vector2(-4.4,-53.075),Vector2(29.185,-42.86),Vector2(29.185,-37.51),Vector2(6.77,-34.195),Vector2(6.77,-29.96)]:
+	for at in [Vector2(-4.,14.58),Vector2(-15.6,-22.),Vector2(-8.41,-22.),Vector2(-4.7,-22.),Vector2(8.7,-23.),Vector2(17.83,-23.495),Vector2(-4.4,-53.075),Vector2(29.185,-42.86),Vector2(29.185,-37.51),Vector2(6.77,-34.195),Vector2(6.77,-29.96)]:
 		check(passage(at,Vector3.RIGHT),"through opening "+str(at))
 	# A login or a monster spawn must not start inside any new furniture.
 	for at in layout.MONSTER_SPAWNS+[Vector3(-22,0,-13),layout.CUSTODY,layout.RELEASE,layout.SPAWN]:
@@ -85,6 +89,51 @@ func run():
 	game.queue_free()
 	for i in 8: await process_frame
 	quit(0 if failures.is_empty() else 1)
+
+func pressure_cycle():
+	# Advance ONLY the authority relay clock while the real rail strokes
+	# are driven by World. No test override in the playable airlock.
+	var s=game.state
+	var start=s.elapsed
+	var doors=game.world.doors
+	for key in [Air.A,Air.B]:
+		var other=Air.other(key)
+		var inward=-1. if key==Air.A else 1.
+		p.position=Vector3(0,0,Air.RAIL[key]-inward*1.41)
+		game._action(p.peer_id,"door",key)
+		check(doors[key].opened and not Air.request(game,other,p.position),"mutually exclusive calls "+key)
+		await create_timer(.71).timeout
+		p.position.z=Air.RAIL[key]
+		s.elapsed+=6.; Air.tick(game)
+		check(doors[key].opened and doors[key].amount==1.,"do not shut on a body "+key)
+		p.position.z=Air.RAIL[key]+inward*1.47
+		Air.tick(game)
+		check(not doors[key].opened and not doors[other].opened,"entered; no simultaneous movement "+key)
+		await create_timer(.22).timeout
+		p.position.z=Air.RAIL[key]+inward*.31
+		Air.tick(game)
+		check(doors[key].opened and not doors[other].opened,"backstep interrupts close "+key)
+		await create_timer(.71).timeout
+		p.position.z=4.22
+		Air.tick(game)
+		await create_timer(.71).timeout
+		Air.tick(game)
+		s.elapsed+=Air.SEALED*.8
+		Air.tick(game)
+		check(s.get("airlock",{}).get("phase")==Air.BALANCE and not doors[other].opened and rays(doors[key],false) and rays(doors[other],false),"sealed pressure interval "+key)
+		s.elapsed+=Air.SEALED*.3
+		Air.tick(game)
+		await create_timer(.78).timeout
+		check(doors[other].opened and rays(doors[other],true) and rays(doors[key],false),"release opposite side "+other)
+		p.position.z=Air.RAIL[other]+inward*1.2
+		s.elapsed+=2.; Air.tick(game)
+		await create_timer(.73).timeout
+		Air.tick(game)
+		check(not s.has("airlock") and not doors[other].opened,"empty lock returns to rest "+key)
+	var old={"elapsed":17.,"doors":{Air.A:true,Air.B:true}}
+	Air.resume(old)
+	check(not old.doors[Air.A] and old.doors[Air.B] and old.airlock.entry==Air.B,"legacy conflicting resume keeps original gate only")
+	s.elapsed=start
 
 func court_walks(layout):
 	var runs={

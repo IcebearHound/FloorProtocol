@@ -42,4 +42,5 @@ const TABLE={
 	"Wick":["",0.45,0.06,1.63,0.0,5],
 	"Furnace":["",0.61,0.13,2.8,0.0,3],
 	"Dawn":["res://assets/fieldwork/rain_limewash.png",0.84,0.0,0.63,0.0,0],
+	"Registry":["res://assets/last_service/check_print.png",0.45,0.13,0.26,0.08,0],
 }

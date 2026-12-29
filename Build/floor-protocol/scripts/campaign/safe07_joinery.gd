@@ -4,12 +4,12 @@ extends "res://scripts/campaign/route_objects.gd"
 const Steel=preload("res://scripts/campaign/casting_surface.gd")
 const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
-const OXIDE=Color("214745")
-const SAGE=Color("658578")
-const MILK=Color("eadfbf")
-const MOSS=Color("416d64")
-const ALLOY=Color("a5b3ab")
-const GOLD=Color("e7ad53")
+const OXIDE=Color("303c50")
+const SAGE=Color("c2c6d1")
+const MILK=Color("f6f2e9")
+const MOSS=Color("5e728e")
+const ALLOY=Color("c3c7cf")
+const GOLD=Color("f4b229")
 const CLARET=Color("893c2b")
 const SCREEN=5
 const GLAZED=6
@@ -36,14 +36,19 @@ func surface(kind: int) -> StandardMaterial3D:
 	match kind:
 		SCREEN:
 			m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_color=Color(.7,.93,.91,.24)
+			m.albedo_color=Color(.87,.93,1.,.14)
 			m.roughness=.18; m.metallic_specular=.72
 			m.cull_mode=BaseMaterial3D.CULL_BACK
-		GLAZED: Steel.coat(m,Steel.IRON)
+		GLAZED,SHEET:
+			# Factory paint over zinc. Colour is in the batch, not baked
+			# into the common green hammertone swatch.
+			Steel.coat(m,Steel.ZINC)
+			m.albedo_color=Color(1.44,1.41,1.44)
+			m.metallic=.14 if kind==GLAZED else .08
+			m.roughness=.33 if kind==GLAZED else .53
 		BRUSH: Steel.coat(m,Steel.ZINC)
-		SHEET: Steel.coat(m,Steel.JADE)
 		STRIP:
-			m.emission_enabled=true; m.emission=Color("fff1cc"); m.emission_energy_multiplier=.58
+			m.emission_enabled=true; m.emission=Color("fff7e9"); m.emission_energy_multiplier=.58
 	panes[kind]=m
 	return m
 
@@ -87,20 +92,26 @@ func plaque(at: Vector3,w: float,title: String,h: float):
 func screen(at: Vector3,yaw: float,w: float,opaque=false,privacy=false):
 	locate(at,yaw)
 	solid(Vector3(0,1.6,0),Vector3(w,3.2,.13))
+	var enamel=Color("e7e4dc")
+	match String(room.name):
+		"Clinic","Isolation": enamel=Color("b4c9e8")
+		"Intake","Admissions","Security": enamel=Color("b0bac9")
+		"Staff","Offices","Records","Stacks": enamel=Color("c5a481")
+		"Power","Waterworks": enamel=Color("a8a8ac")
 	var count_panels=maxi(1,roundi(w/1.16))
 	var step=w/count_panels
-	box(Vector3(0,.5,0),Vector3(w,1.,.118),MOSS,SHEET)
+	box(Vector3(0,.5,0),Vector3(w,1.,.118),OXIDE,SHEET)
 	box(Vector3(0,.082,0),Vector3(w,.164,.144),RUBBER)
 	box(Vector3(0,2.877,0),Vector3(w,.646,.133),MILK,GLAZED)
 	for i in count_panels:
 		var x=step*(i+.5)-w*.5
 		for side in [-1,1]:
 			box(Vector3(x,.579,side*.061),Vector3(step-.113,.709,.014),SAGE,GLAZED)
-			box(Vector3(x,.579,side*.072),Vector3(step-.158,.658,.013),MOSS,SHEET)
+			box(Vector3(x,.579,side*.072),Vector3(step-.158,.658,.013),enamel,SHEET)
 		if opaque:
 			box(Vector3(x,1.78,0),Vector3(step,1.56,.111),MILK,GLAZED)
 		else:
-			box(Vector3(x,1.78,0),Vector3(step-.031,1.56,.013),Color("b7e2dc"),SCREEN)
+			box(Vector3(x,1.78,0),Vector3(step-.031,1.56,.013),Color("e9f3ff"),SCREEN)
 			# Etched sight line and an integral upper light.
 			for level in [1.155,1.197]:
 				box(Vector3(x,level,0),Vector3(step-.048,.012,.016),MILK)
@@ -159,10 +170,10 @@ func seats(at: Vector3,yaw: float,count_seats: int):
 	for i in count_seats:
 		var x=(i-(count_seats-1)*.5)*.589
 		soft(Vector3(x,.391,.021),Vector3(.542,.094,.541),.072,ALLOY,BRUSH)
-		soft(Vector3(x,.443,.021),Vector3(.508,.059,.503),.06,SAGE,CLOTH)
+		soft(Vector3(x,.443,.021),Vector3(.508,.059,.503),.06,Color("4775b2"),CLOTH)
 		var tilt=Basis(Vector3.RIGHT,-.145)
 		soft(Vector3(x,.69,-.251),Vector3(.542,.065,.502),.059,ALLOY,BRUSH,tilt*FACE)
-		soft(Vector3(x,.702,-.204),Vector3(.509,.053,.425),.046,MOSS,CLOTH,tilt*FACE)
+		soft(Vector3(x,.702,-.204),Vector3(.509,.053,.425),.046,Color("365f9c"),CLOTH,tilt*FACE)
 		for dx in [-.21,.21]:
 			rod(Vector3(x+dx,.309,0),Vector3(x+dx,.705,-.259),.018,OXIDE,BRUSH)
 		for dx in [-.293,.293] if not i else [.293]:

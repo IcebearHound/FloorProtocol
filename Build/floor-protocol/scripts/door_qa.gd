@@ -60,7 +60,7 @@ func _ready():
 			var low=axis.dot(b.a-a.a); var high=axis.dot(b.b-a.a)
 			if minf(length,maxf(low,high))-maxf(0,minf(low,high))>.01: overlaps+=1
 	check(overlaps==0,"map_still_has_no_overlapping_walls",overlaps)
-	for key in ["door_entry","door_reception","door_security"]:
+	for key in ["door_entry","door_reception","door_screening","door_security"]:
 		var d=game.world.doors[key]
 		for side in [-1,1]:
 			var pos=d.root.to_global(Vector3(side*1.8,0,0)); pose(pos,game.world.targets[key].position)
@@ -91,8 +91,11 @@ func visual_entrance():
 	pose(Vector3(1.1,0,9.7),Vector3(-4,1.4,6)); await wait(.3); await shot("04-reception-desk")
 	pose(Vector3(-9,0,8.5),Vector3(1,1.6,9.5)); await wait(.3); await shot("05-reception-circulation")
 	var security=game.world.doors.door_security; security.opened=false; await wait(.7)
-	pose(Vector3(1.5,0,6),Vector3(4,1.45,5)); await wait(.3); await shot("06-security-sliding-door")
+	pose(Vector3(2.63,0,6),Vector3(4,1.45,5)); await wait(.3); await shot("06-security-sliding-door")
 	security.opened=true; await wait(.7); await shot("07-security-door-open")
+	game.world.doors.door_reception.opened=false
+	pose(Vector3(-4.85,0,10.52),Vector3(-2.48,1.47,6.58)); await wait(.79); await shot("08-both-windows")
+	pose(Vector3(.37,0,6.05),Vector3(-.32,1.53,2.11)); await wait(.31); await shot("09-sealed-chamber")
 
 func network():
 	if game.boot_args.has("--door-net-client"):

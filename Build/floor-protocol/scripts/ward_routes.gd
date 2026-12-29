@@ -12,7 +12,7 @@ const PLATES={
 	"arrival":["谨防尾随","person"],"away":["通　往","route"],
 }
 const ONWARD={
-	"entry_side":"lounge","entry":"reception","reception":"hub","reception_back":"archive",
+	"entry_side":"lounge","entry":"reception","screening":"hub","reception":"hub","reception_back":"archive",
 	"security":"reception","security_back":"power","supply_link":"supply","lounge":"elevator",
 	"supply":"security","supply_back":"power","hub_west":"archive","hub_east":"power","hub_north":"medical",
 	"archive":"hub","archive_back":"office","archive_service":"holding","holding":"archive",

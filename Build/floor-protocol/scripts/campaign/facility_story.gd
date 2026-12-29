@@ -278,6 +278,14 @@ func _restore_door_poses():
 		# missing/legacy entries, through the existing boolean world snapshot.
 		live_flags[key]=door.opened
 	game.state["doors"]=live_flags
+	var lock=preload("res://scripts/campaign/safe07_airlock.gd")
+	lock.resume(game.state)
+	for key in lock.RAIL:
+		if not live_flags.has(key): continue
+		var leaf=game.world.doors[key]
+		leaf.opened=live_flags[key]
+		leaf.amount=1. if leaf.opened else 0.
+		SlidingDoor.tick(leaf,0.)
 
 func restore() -> bool:
 	if not game.authority or not chapter.model.data.has("facility_snapshot"): return false

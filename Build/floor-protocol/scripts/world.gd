@@ -5,6 +5,8 @@ var mats = {}
 var font: Font
 var targets = {}
 var doors = {}
+var checkpoint
+const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
 var fixtures: Array = []
 var reception_npc: Node3D
 var warden: Node3D
@@ -275,6 +277,10 @@ func build():
 		load("res://dev/bake_editable_floor.gd").bake(self)
 		return
 	load("res://scripts/ward_press.gd").fit(self)
+	var registry=preload("res://scripts/campaign/safe07_plant.gd").new()
+	registry.begin(self,"Admissions",{})
+	registry.admissions(self)
+	registry.finish()
 	load("res://scripts/campaign/safe07_floor_print.gd").fit(self,dressing,labels)
 	spawn_threat_views()
 
@@ -311,6 +317,10 @@ func _physics_process(delta):
 	# their current state when the facility is shown again.
 	if not is_visible_in_tree(): return
 	for door_data in doors.values():
+		# A late client might not have seen the other door close. Finish
+		# that stroke first; never render two open ends between snapshots.
+		if door_data.opened and door_data.has("opposing") and game and not game.authority:
+			if doors[door_data.opposing].amount>0.: continue
 		load("res://scripts/sliding_door.gd").tick(door_data,delta)
 
 func _process(delta):
@@ -333,6 +343,7 @@ func _process(delta):
 		if game and test_camera==3 and game.state.get("surge_until",0)>game.state.get("elapsed",0):
 			item.light.light_energy*=.04 if sin(clock*9)>.1 else .42
 	if game and not game.state.is_empty():
+		if checkpoint: checkpoint.present(game,delta)
 		var ws=game.state.get("warden_skin","")
 
 		var vs=game.state.get("visitor_skin","")

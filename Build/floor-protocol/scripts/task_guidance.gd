@@ -377,7 +377,7 @@ func update_route():
 	candidates.sort_custom(func(a,b): return a.score<b.score)
 	for candidate in candidates.slice(0,8):
 		if campaign_facility() and not can_aim(Vector3(candidate.cell.x*.5,0,candidate.cell.y*.5),selected): continue
-		var path=game.nav.get_id_path(from,candidate.cell)
+		var path=preload("res://scripts/campaign/safe07_airlock.gd").route(game,from,candidate.cell)
 		if path.is_empty(): continue
 		turns.build(game,path,target)
 		if campaign_facility(): route_points=turns.steps

@@ -5,14 +5,15 @@ const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const Routes=preload("res://scripts/ward_routes.gd")
 const PRINT=preload("res://shaders/ward_press.gdshader")
 const PALETTE={
-	"elevator":"6b766c","hub":"5f726a","holding":"946357",
-	"power":"967847","supply":"8b7148","pump":"687665",
-	"ward":"5b7681","medical":"657f84","archive":"746b59",
-	"dense":"735345","security":"4e7370","office":"756359",
+	"elevator":"bbb9b7","hub":"61728c","holding":"944439",
+	"power":"d69730","supply":"af7735","pump":"9f5041",
+	"ward":"829fcc","medical":"bccce0","archive":"936b48",
+	"dense":"965839","security":"455f86","office":"806150",
+	"reception":"59729c","lounge":"b89c7a",
 }
 const BRONZE=Color("e7d7b9")
 const CHARCOAL=Color("383e3e")
-const COLD=Color("adc0bc")
+const COLD=Color("bec3ce")
 
 func press(half_width: float,travel: float):
 	for outward in [-1,1]:
@@ -69,11 +70,12 @@ static func fit(world):
 	var masters={}
 	var stock=StandardMaterial3D.new()
 	coat(stock,ZINC)
-	stock.albedo_color=Color("929d97")
+	stock.albedo_color=Color("b9bcc3")
 	stock.uv1_scale=Vector3.ONE*.89
 	var title=load("res://assets/safe07/printing/zones.png")
 	var transfers=load("res://assets/safe07/printing/doorway.png")
 	for portal in world.layout.portals:
+		if portal.key=="door_reception": continue # twin pneumatic leaves with glazing
 		var frames=Routes.faces(portal)
 		if frames.x<0 or frames.y<0: continue
 		var door=world.doors[portal.key]
@@ -94,7 +96,7 @@ static func fit(world):
 			m.set_shader_parameter("half_width",half_width)
 			m.set_shader_parameter("travel",sense)
 			m.set_shader_parameter("vestibule",portal.key=="door_entry")
-			m.set_shader_parameter("paint",Color(PALETTE.get(portal.zone,"667669")))
+			m.set_shader_parameter("paint",Color(PALETTE.get(portal.zone,"a2a2a5")))
 			m.set_shader_parameter("offset",fposmod(portal.pos.x*.423+portal.pos.z*.139+sense*.233,1.))
 			m.set_shader_parameter("stamps",title)
 			m.set_shader_parameter("front_crop",trim_box(int(frames.x)))

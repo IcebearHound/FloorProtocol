@@ -82,10 +82,26 @@ void fragment(){
 	vec3 base;
 	if (family==0){
 		base=paving*.865;
+		if (!concourse) {
+			// Ground terrazzo in 600 mm modules. The dull separators
+			// break up the wet reflections without another patterned rug.
+			vec2 cell=plan/.6;
+			vec2 dist=abs(fract(cell+.5)-.5)*.6;
+			float width=clamp(.57*fwidth(plan.x)+.57*fwidth(plan.y),.0004,.035);
+			float joint=filament(min(dist.x,dist.y),.0019,width);
+			float speck=texture(deposit,plan*2.56).g;
+			float pebble=texture(deposit,plan*1.32).r;
+			float stonework=.39+.21*(spots.g-.5)+.11*(chips.r-.5)
+				-.139*smoothstep(.59,.72,speck)+.092*smoothstep(.6,.71,pebble);
+			base=vec3(1.045,1.,.968)*stonework;
+			base=mix(base,vec3(.12,.121,.127),joint*.78);
+			slope=grit*.067+.081*joint*sign(fract(cell)-.5);
+			r=.342+.107*(speck-.5)+joint*.26;
+		}
 	}else if (family==1){
 		vec2 joint=abs(fract(plan/1.2+.5)-.5)*1.2;
 		float seam=filament(min(joint.x,joint.y),.0035,aa);
-		base=vec3(.22,.224,.193)*(.83+.76*pad.r+.33*(chips.r-.5));
+		base=vec3(.235,.229,.232)*(.83+.76*pad.r+.33*(chips.r-.5));
 		base*=.67+.526*scuff-.42*seam;
 		base+=.064*smoothstep(.59,.71,chips.g);
 		slope=grit*.26;
@@ -107,8 +123,13 @@ void fragment(){
 	float ribbon=filament(border-.258,.059,aa);
 	float fine=filament(border-.362,.012,aa);
 	float hair=filament(border-.168,.014,aa);
+	if (!concourse) {
+		fine=0.;
+		hair=0.;
+		ribbon*=family==2 ? 1. : .55;
+	}
 	float inlay=max(ribbon,max(fine,hair));
-	vec3 line=family==2 ? vec3(.758,.398,.083) : family==3 ? vec3(.052,.025,.012) : vec3(.039,.117,.107);
+	vec3 line=family==2 ? vec3(.758,.398,.083) : family==3 ? vec3(.052,.025,.012) : vec3(.056,.076,.127);
 	base=mix(base,line*(.46+.91*scuff),erode*inlay*.878);
 	base=mix(base,vec3(.56,.323,.11),fine*erode*.74);
 	float glaze=1.-smoothstep(.292,.548,wet+.062*wall-.048*track);

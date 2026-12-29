@@ -7,22 +7,23 @@ const WICK=preload("res://assets/cast_detail/night_ward/wick.res")
 const CEMENT=preload("res://assets/library/residential_surfaces/Concrete033_2K_Normal.jpg")
 const METAL=preload("res://assets/fieldwork/old_zinc.png")
 const AREAS={
-	# glaze, whitewash, primary and second lamp, exposure
-	"elevator":["537675","ddd5bc","ffdda2","adede9",1.82],
-	"reception":["466d60","d9cda2","ffd5a3","bfd9c9",2.09],
-	"security":["527574","ccc9ac","cef6de","fabf82",2.84],
-	"lounge":["826050","e2cca4","ffb873","a1cfc4",2.65],
-	"supply":["667060","c9b794","ffd9a0","b4cfc5",2.67],
-	"hub":["51625f","bfbba7","d8f0e8","ffbc77",3.18],
-	"archive":["5e756b","d0c4a3","edcd9a","9fcacf",2.86],
-	"holding":["6a6759","b6ac92","fa8967","abdeeb",2.92],
-	"power":["636458","c0b99d","fad69d","91cde1",2.74],
-	"medical":["447575","d0d8c8","cde9f8","a6dce0",2.54],
-	"office":["705d4f","d2c5a4","bbe7de","e7a55d",2.53],
-	"ward":["456872","c4c6b1","aed0eb","a5dbcc",3.23],
-	"dense":["635858","bfb5a4","ffba78","84b9c1",3.],
-	"pump":["475e5b","a9ae9e","a3e6ef","ffd191",3.32],
-	"corridor":["48716b","c7c3a3","bddfdd","eab075",3.47],
+	# Lower wall, upper finish, both white points, output, service band.
+	# Out-of-service offices keep their original nicotine-stained lining.
+	"elevator":["babcc0","edeae3","fff1db","fffaf4",1.75,"25447a"],
+	"reception":["c7c3bb","f2ece1","fff2df","f5f6ff",2.07,"234d89"],
+	"security":["9ca8b6","e3e4e6","eff4ff","fff3df",2.64,"293e63"],
+	"lounge":["aa7850","ece1ca","ffce96","ffe9d1",2.43,"794631"],
+	"supply":["969599","d5d2ca","ffe0ad","fffbf3",2.61,"d7811a"],
+	"hub":["979aa4","dedee0","eff3ff","ffe1b2",2.91,"354f82"],
+	"archive":["b69068","eee3cf","ffdaba","fff3db",2.77,"7b4429"],
+	"holding":["857978","d1c3b4","ff926e","edf0ff",2.94,"8e3327"],
+	"power":["908e8d","cccac6","fff7ef","d4defc",2.86,"ffc53b"],
+	"medical":["bfd5f0","f3f5f6","f4f8ff","d1dfff",2.31,"3369b5"],
+	"office":["82604b","d4c3aa","fff4e3","ffbd80",2.57,"603d31"],
+	"ward":["9eb8d7","e1e4ee","dbe6ff","f3f0ff",2.84,"345883"],
+	"dense":["9d856c","d1c5b0","ffca86","e0e7ff",2.92,"9a482d"],
+	"pump":["818186","c3c0bc","d9e6ff","ffc87a",3.22,"b53729"],
+	"corridor":["afb0b2","e1deda","edf2ff","ffce93",3.11,"496197"],
 }
 const KIND={"plaster":0,"brick":1,"damp":2,"concrete":2,"wallpaper":3,"ceiling":4,"rust":5}
 const GROUND={"tile":0,"floor":0,"concrete":1,"grating":2,"wood":3}
@@ -36,8 +37,11 @@ func wall(zone: String,stock: Texture2D,finish: int,ceiling: float) -> ShaderMat
 	m.shader=Wash
 	m.set_shader_parameter("height",ceiling)
 	m.set_shader_parameter("finish",finish)
-	m.set_shader_parameter("pigment",Color("453b32") if finish==5 else Color(colors[0]))
-	m.set_shader_parameter("lime",Color("ada895") if finish==4 else Color(colors[1]))
+	m.set_shader_parameter("rail",Color(colors[5]))
+	m.set_shader_parameter("service",zone in ["power","supply","pump","corridor","dense"])
+	m.set_shader_parameter("wear",.93 if zone in ["office","dense","holding","pump"] else .52 if zone in ["supply","power","corridor","ward"] else .26)
+	m.set_shader_parameter("pigment",Color("4d4d50") if finish==5 else Color(colors[0]))
+	m.set_shader_parameter("lime",Color("dbdad7") if finish==4 else Color(colors[1]))
 	m.set_shader_parameter("substrate",preload("res://assets/cast_detail/registry/clay.res") if finish==1 else METAL if finish==5 else stock)
 	m.set_shader_parameter("relief",preload("res://assets/cast_detail/registry/mortar.res") if finish==1 else CEMENT)
 	m.set_shader_parameter("deposit",WICK)
@@ -97,14 +101,14 @@ func surfaces(map: Node3D):
 static func fit(map: Node3D,world):
 	var gl=RenderingServer.get_current_rendering_method()=="gl_compatibility"
 	var room=map.get_node("Atmosphere").environment
-	room.ambient_light_color=Color("91a2aa")
+	room.ambient_light_color=Color("adb0bd")
 	room.ambient_light_energy=.154 if gl else .143
 	room.tonemap_exposure=1.135
-	room.fog_light_color=Color("314956")
+	room.fog_light_color=Color("414756")
 	room.fog_light_energy=.636
 	room.fog_density=.015
-	room.volumetric_fog_density=.017
-	room.volumetric_fog_albedo=Color("a6b1b5")
+	room.volumetric_fog_density=.013
+	room.volumetric_fog_albedo=Color("aeb0b7")
 	room.volumetric_fog_ambient_inject=.098
 	var visited={}
 	for entry in world.fixtures:

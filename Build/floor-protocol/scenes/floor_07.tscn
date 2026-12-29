@@ -1,4 +1,4 @@
-[gd_scene load_steps=2514 format=4]
+[gd_scene load_steps=2503 format=4]
 
 [ext_resource type="PackedScene" path="res://scenes/facility_tasks.tscn" id="facility_tasks_v077"]
 [ext_resource type="Script" path="res://scripts/editable_floor.gd" id="1_piftm"]
@@ -1251,9 +1251,6 @@ size = Vector3(4.4000015, 0.24, 0.22)
 [sub_resource type="BoxMesh" id="BoxMesh_25ts3"]
 size = Vector3(2.7, 0.58, 0.08)
 
-[sub_resource type="BoxMesh" id="BoxMesh_aij5l"]
-size = Vector3(2.7, 0.58, 0.08)
-
 [sub_resource type="BoxMesh" id="BoxMesh_2qqtw"]
 size = Vector3(2.7, 0.58, 0.08)
 
@@ -2502,18 +2499,6 @@ bottom_radius = 0.012
 height = 0.24000001
 radial_segments = 10
 
-[sub_resource type="BoxMesh" id="BoxMesh_j3ald"]
-size = Vector3(6, 1.28, 0.85)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_0mltd"]
-size = Vector3(6, 1.28, 0.85)
-
-[sub_resource type="BoxMesh" id="BoxMesh_w7bix"]
-size = Vector3(6.15, 0.12, 1.05)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_tch38"]
-size = Vector3(6.15, 0.12, 1.05)
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gviw8"]
 albedo_texture = ExtResource("23_rgl21")
 roughness = 0.9
@@ -2556,33 +2541,6 @@ size = Vector3(2.7, 0.58, 0.08)
 
 [sub_resource type="BoxMesh" id="BoxMesh_rul6a"]
 size = Vector3(2.7, 0.58, 0.08)
-
-[sub_resource type="BoxMesh" id="BoxMesh_1o3mw"]
-size = Vector3(2.7, 0.58, 0.08)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_m0if4"]
-top_radius = 0.04
-bottom_radius = 0.04
-height = 0.87
-radial_segments = 10
-
-[sub_resource type="BoxMesh" id="BoxMesh_qol4d"]
-size = Vector3(0.3, 0.05, 0.3)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_j4j0q"]
-top_radius = 0.04
-bottom_radius = 0.04
-height = 0.87
-radial_segments = 10
-
-[sub_resource type="BoxMesh" id="BoxMesh_fdmm0"]
-size = Vector3(0.3, 0.05, 0.3)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_uc213"]
-top_radius = 0.023
-bottom_radius = 0.023
-height = 1.6999998
-radial_segments = 10
 
 [sub_resource type="BoxMesh" id="BoxMesh_y4tln"]
 size = Vector3(0.58, 0.58, 0.065)
@@ -13168,7 +13126,7 @@ registry = {
 "door_reception": {
 "area": NodePath("Areas/reception/Props/Door_door_reception/Baked_Area3D_1277"),
 "position": Vector3(0, 1.25, 2),
-"title": "员工通道 · E 抽拉开关"
+"title": "内闸 B · 气闸通道"
 },
 "door_reception_back": {
 "area": NodePath("Areas/reception/Props/Door_door_reception_back/Baked_Area3D_1310"),
@@ -13412,7 +13370,7 @@ registry = {
 },
 "tape_0": {
 "area": NodePath("Areas/reception/Props/Supply_tape_0/Baked_Area3D_2956"),
-"position": Vector3(-6, 1.7, 6.05),
+"position": Vector3(-5.8, 1.184, 6.16),
 "title": "原始录音 · 按住 E 封存"
 },
 "tape_1": {
@@ -15426,11 +15384,6 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 4.18
 material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("BoxMesh_25ts3")
 
-[node name="MeshInstance3D_001" type="MeshInstance3D" parent="Areas/corridor/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 2.91, 1.8199999)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_aij5l")
-
 [node name="MeshInstance3D_002" type="MeshInstance3D" parent="Areas/corridor/Props"]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -14, 2.91, 1.8199999)
 material_override = SubResource("StandardMaterial3D_3htkv")
@@ -16521,23 +16474,6 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 4.23
 pixel_size = 0.004
 modulate = Color(0.654902, 0.5882353, 0.48235294, 1)
 text = "07 / ELEVATOR"
-font = ExtResource("21_ag6wb")
-font_size = 17
-outline_size = 0
-
-[node name="Label3D_002" type="Label3D" parent="Areas/corridor/Signs"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 6.123032e-18, 3.01, 1.77)
-pixel_size = 0.006
-modulate = Color(0.8352941, 0.7647059, 0.60784316, 1)
-text = "员工通道"
-font = ExtResource("21_ag6wb")
-outline_size = 0
-
-[node name="Label3D_003" type="Label3D" parent="Areas/corridor/Signs"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 6.367953e-18, 2.74, 1.7679999)
-pixel_size = 0.004
-modulate = Color(0.654902, 0.5882353, 0.48235294, 1)
-text = "07 / RECEPTION"
 font = ExtResource("21_ag6wb")
 font_size = 17
 outline_size = 0
@@ -18345,28 +18281,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.65, 3.08, 10.7)
 material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("CylinderMesh_fe3a2")
 
-[node name="MeshInstance3D_016" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.64, 6)
-material_override = SubResource("StandardMaterial3D_bdx8m")
-mesh = SubResource("BoxMesh_j3ald")
-
-[node name="Baked_StaticBody3D_2527" type="StaticBody3D" parent="Areas/reception/Props/MeshInstance3D_016"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2526" type="CollisionShape3D" parent="Areas/reception/Props/MeshInstance3D_016/Baked_StaticBody3D_2527"]
-shape = SubResource("BoxShape3D_0mltd")
-
-[node name="MeshInstance3D_017" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.31, 6)
-material_override = SubResource("StandardMaterial3D_ryjr6")
-mesh = SubResource("BoxMesh_w7bix")
-
-[node name="Baked_StaticBody3D_2530" type="StaticBody3D" parent="Areas/reception/Props/MeshInstance3D_017"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2529" type="CollisionShape3D" parent="Areas/reception/Props/MeshInstance3D_017/Baked_StaticBody3D_2530"]
-shape = SubResource("BoxShape3D_tch38")
-
 [node name="MeshInstance3D_018" type="MeshInstance3D" parent="Areas/reception/Props"]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.88, 1.85, 10)
 material_override = SubResource("StandardMaterial3D_gviw8")
@@ -18436,36 +18350,6 @@ transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -11.
 material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("BoxMesh_rul6a")
 
-[node name="MeshInstance3D_029" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2.22, 2.16)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_1o3mw")
-
-[node name="MeshInstance3D_030" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.9, 0.485, 7.45)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("CylinderMesh_m0if4")
-
-[node name="MeshInstance3D_031" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.9, 0.025, 7.45)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_qol4d")
-
-[node name="MeshInstance3D_032" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.9, 0.485, 9.15)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("CylinderMesh_j4j0q")
-
-[node name="MeshInstance3D_033" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.9, 0.025, 9.15)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_fdmm0")
-
-[node name="MeshInstance3D_034" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -5.9, 0.88, 8.299999)
-material_override = SubResource("StandardMaterial3D_gjgae")
-mesh = SubResource("CylinderMesh_uc213")
-
 [node name="MeshInstance3D_035" type="MeshInstance3D" parent="Areas/reception/Props"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.55, 2.25)
 material_override = SubResource("StandardMaterial3D_nqdah")
@@ -18511,7 +18395,7 @@ font_size = 20
 outline_size = 0
 
 [node name="Supply_tape_0" type="Node3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.4, 6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 1.07, 6.16)
 
 [node name="exploration_Voice_Recorder" type="Node3D" parent="Areas/reception/Props/Supply_tape_0"]
 metadata/asset_key = "exploration/Voice_Recorder"
@@ -18526,7 +18410,7 @@ mesh = SubResource("ArrayMesh_ispw5")
 skeleton = NodePath("")
 
 [node name="Baked_Area3D_2956" type="Area3D" parent="Areas/reception/Props/Supply_tape_0"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.30000007, 0.05000019)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.114, 0)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "tape_0"
@@ -18555,7 +18439,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.504067, 0)
 shape = SubResource("BoxShape3D_8skxk")
 
 [node name="haunted_phone" type="Node3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.4, 6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.62, 1.07, 6.16)
 metadata/asset_key = "haunted/phone"
 metadata/normalized_size = Vector3(0.1309247, 0.25, 0.1309247)
 
@@ -18673,7 +18557,7 @@ metadata/interaction = "order_console_2"
 shape = SubResource("BoxShape3D_5fukd")
 
 [node name="ReceptionSpawn" type="Marker3D" parent="Areas/reception/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 4.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 4.92)
 
 [node name="Signs" type="Node3D" parent="Areas/reception"]
 
@@ -18752,31 +18636,6 @@ modulate = Color(0.654902, 0.5882353, 0.48235294, 1)
 text = "请勿站在门轨范围内"
 font = ExtResource("21_ag6wb")
 font_size = 17
-outline_size = 0
-
-[node name="Label3D_009" type="Label3D" parent="Areas/reception/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2.32, 2.21)
-pixel_size = 0.006
-modulate = Color(0.8352941, 0.7647059, 0.60784316, 1)
-text = "员工通道"
-font = ExtResource("21_ag6wb")
-outline_size = 0
-
-[node name="Label3D_010" type="Label3D" parent="Areas/reception/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2.05, 2.2120001)
-pixel_size = 0.004
-modulate = Color(0.654902, 0.5882353, 0.48235294, 1)
-text = "完成核验后进入观察厅"
-font = ExtResource("21_ag6wb")
-font_size = 17
-outline_size = 0
-
-[node name="Label3D_011" type="Label3D" parent="Areas/reception/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.91, 6.45)
-modulate = Color(0.7882353, 0.72156864, 0.5882353, 1)
-text = "07  /  来访登记"
-font = ExtResource("21_ag6wb")
-font_size = 27
 outline_size = 0
 
 [node name="Label3D_012" type="Label3D" parent="Areas/reception/Signs"]

@@ -180,7 +180,7 @@ func follow(s: Dictionary,age: float):
 		var loss=smoothstep(0.,.135,u)*(1.-reset)
 		var backup=smoothstep(.44,1.07,u)
 		var level=lerpf(.18 if branch.lobby else .39,.53 if branch.lobby else .68,smoothstep(3.8,7.5,u))
-		var dye=Color("ff9956") if branch.lobby else Color("a3c6cc")
+		var dye=Color("ff9956") if branch.lobby else Color("c4d3f5")
 		item.feeder=lerpf(1.,.025+backup*level,loss)
 		item.backup_tint=item.color.lerp(dye,loss*(.81 if branch.lobby else .39))
 	var dim=smoothstep(.04,.19,t)*(1.-ramp)
