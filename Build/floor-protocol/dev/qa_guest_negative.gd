@@ -64,4 +64,40 @@ func extension():
 	c.close_panel()
 	await step(6)
 	check(not game.ui_block and not c.paused,"close the phone and resume")
+	if "--extra-tour" in OS.get_cmdline_user_args():
+		var other=Places.studio(c)
+		await retake(other)
+		if c.modal_key=="handbook": c.close_panel()
+		Places.release(c)
+		await step(12)
+		check(not game.ui_block and not c.social.views.has(2) and game.players.size()==1,"put both handsets back")
+		check(c.public.evidence==note and c.services.photos==before,"the third print was not saved as real evidence")
 	if failed.is_empty(): print("PLUS_NEGATIVE_OK")
+
+func retake(other):
+	var phone=c.handbook.phone
+	phone.apps.record_target="fact:five_extension"
+	phone.open("evidence")
+	await step(24)
+	await tap(KEY_Q)
+	var page=desk()
+	var film=page.find_child("ThirdPrint",true,false) if page else null
+	if not check(is_instance_valid(film),"two phones, one printing tray"): return
+	for i in 900:
+		if not is_instance_valid(film) or film.ready_for>.72: break
+		await physics_frame
+	if not check(is_instance_valid(film) and film.facing==other and film.photos.size()==2 and film.shutter<0.,"the other person actually holds up the phone"): return
+	await take("both")
+	Places.handset(c,other,false)
+	for i in 310:
+		if not is_instance_valid(film) or film.shutter>=2.99: break
+		await physics_frame
+	if not check(is_instance_valid(film) and film.shutter>=2.99 and film.photos[0].t<0. and film.photos[1].t>=2.9,"only the second print admits a third sitter"): return
+	await take("third")
+	if visual:
+		await tap(KEY_F)
+		check(page.zoom==page.selected and not page.find_child("ThirdPrint",true,false),"no traces of the photographer on the original")
+		await tap(KEY_F)
+		check(page.developed and not page.find_child("ThirdPrint",true,false),"zooming out does not rearm the shutter")
+	await tap(KEY_Q)
+	check(page.fixed=="" and not page.find_child("ThirdPrint",true,false),"clearing the comparison clears the film")

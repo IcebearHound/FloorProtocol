@@ -29,10 +29,29 @@ static func companion(c,at: Vector3,yaw: float):
 static func release(c):
 	var body=c.game.players.get(2)
 	if not is_instance_valid(body) or not body.has_meta("guest_rehearsal"): return
+	if is_instance_valid(c.social):
+		if body.has_meta("print_sitter"): c.social.views.erase(2)
+		c.social.handsets.erase(2)
 	c.member_tokens.erase(2)
 	c.game.roster.erase(2)
 	c.game.players.erase(2)
 	body.queue_free()
+
+static func handset(c,body,up: bool):
+	assert(c.game.practice and body.has_meta("print_sitter") and c.game.players[2]==body)
+	# Only the public holding pose. No account, camera, code or RPC.
+	body.inventory.equipped="phone" if up else "none"
+	c.social.views[2]={"pose":"reading" if up else "","kind":""}
+
+static func studio(c):
+	var p=c.game.local_player
+	var at=c.five_day.approach("home_door")+Vector3.FORWARD*.51
+	c.rehouse_player(p.peer_id,at+Vector3.RIGHT*1.91)
+	aim(p,Vector3.LEFT)
+	var body=companion(c,at,-PI*.5)
+	body.set_meta("print_sitter",true)
+	handset(c,body,true)
+	return body
 
 static func aim(p,v: Vector3):
 	p.yaw=atan2(-v.x,-v.z)

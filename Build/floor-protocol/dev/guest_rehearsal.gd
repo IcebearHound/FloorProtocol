@@ -24,8 +24,23 @@ const CUTS=[
 	["单人井笼","按住 E 摇紧红轮，再抬头看秤。","Well","井底"],
 	["临时停靠","走两步，停在桥上，看一侧的车门。","Bridge","浅水桥"],
 	["原路退回","别急着上车。对面单左右摇头，再看它。","Freight","末班车"],
-	["对照夹影","按 Q 对照，看看两份记录之间。","Negative","手机"],
+	["对照夹影","按 Q 对照，等同伴收起手机。","Negative","手机"],
 ]
+
+# The demo partner answers only once the photographer has framed both
+# subjects. In a real session the other player decides whether to stow.
+class Sitter extends Node:
+	var c
+	var poll=0.
+	func _physics_process(delta: float):
+		if c.paused or c.game.players.get(2)!=get_parent() or not is_instance_valid(c.panel_body): return
+		poll-=delta
+		if poll>0.: return
+		poll=.18
+		var shot=c.panel_body.find_child("ThirdPrint",true,false)
+		var raised=not shot or shot.ready_for<2.
+		if raised!=(c.social.views.get(2,{}).get("pose","")=="reading"):
+			Places.handset(c,get_parent(),raised)
 
 static func place(c,key: String):
 	if key!="Negative":
@@ -41,6 +56,10 @@ static func place(c,key: String):
 	c.services.known=c.services.facts()
 	c.handbook.phone.apps.record_state.clear()
 	c.handbook.phone.apps.record_target="fact:five_extension"
+	var stand=Places.studio(c)
+	var partner=Sitter.new()
+	partner.c=c
+	stand.add_child(partner)
 
 static func clear(c):
 	var w=c.five_day
@@ -110,13 +129,13 @@ static func tour(menu,first: int):
 		for frame in 64: await menu.get_tree().physics_frame
 		var p=menu.host.local_player
 		var stage=c.five_day.air.other
-		var members=2 if key in ["Witness","Sign","Team","Visitor"] else 1
+		var members=2 if key in ["Witness","Sign","Team","Visitor","Negative"] else 1
 		var event=Places.STOPS.get(key,"D1-04")
 		if key=="Negative":
 			var desk=c.panel_body.find_child("RecordDesk",true,false)
 			menu.tap(KEY_Q)
 			for frame in 12: await menu.get_tree().physics_frame
-			if not is_instance_valid(desk) or desk.find_children("NegativeSeam","ColorRect",true,false).size()!=2:
+			if not is_instance_valid(desk) or desk.find_children("NegativeSeam","ColorRect",true,false).size()!=2 or not desk.find_child("ThirdPrint",true,false):
 				fail(menu,"Guest preview did not open both prints")
 				return
 			menu.tap(KEY_ESCAPE)

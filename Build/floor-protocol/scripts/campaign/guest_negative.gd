@@ -2,6 +2,7 @@ extends ColorRect
 ## On the phone, two developed negatives bend at the same time. Only the
 ## comparison glass is haunted: enlarging either still gives the real photo.
 const FILM=preload("res://shaders/negative_seam.gdshader")
+const Pair=preload("res://scripts/campaign/contact_pair.gd")
 const FRAMES={
 	"five_box_guest":"第二联","five_extension":"分机 101","five_exposure":"重曝",
 	"five_highway":"三号位","five_hitcher":"衣领","five_hungry_table":"加座单",
@@ -76,6 +77,11 @@ static func develop(desk,media: Control,first: bool):
 		desk.state.negative=pair
 	if desk.developed: pane.age=5.
 	pane.expose()
+	# Both halves now belong to this particular comparison. Removing the
+	# right half (unpin / zoom / turn the page) also removes the darkroom.
+	if not first and not desk.developed and desk.c.active and desk.c.game.players.size()>1 and is_instance_valid(desk.c.social):
+		var pinned=desk.find_child("NegativeSeam",true,false)
+		if pinned and pinned!=pane and pinned.left: Pair.new().mount(desk.c,pinned,pane)
 
 func _process(delta: float):
 	if not is_visible_in_tree() or c.paused or c.failure: return

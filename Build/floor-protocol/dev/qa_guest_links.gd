@@ -102,6 +102,33 @@ func rescue():
 	check(not guest.public.inbreath.has("guest"),"the third coat is gone")
 	floor_body.queue_free()
 
+func lens():
+	# Public poses only. The rendered phone itself runs in qa_guest_negative.
+	const Pair=preload("res://scripts/campaign/contact_pair.gd")
+	var view={"game":host.game,"social":{"views":{}}}
+	var id=walker.peer_id
+	local_body.position=host.ORIGIN+Vector3(-2.,0.,0.)
+	walker.position=host.ORIGIN
+	local_body.yaw=-PI*.5
+	walker.target_yaw=PI*.5
+	view.social.views[id]={"pose":"reading"}
+	var wall=block(Vector3(-1.,1.,0.),Vector3(.2,2.5,2.))
+	await physics_frame
+	await physics_frame
+	check(Pair.nearest(view,local_body)==null,"no photograph through a wall")
+	wall.queue_free()
+	await physics_frame
+	await physics_frame
+	check(Pair.nearest(view,local_body)==walker,"a visible player facing the reader")
+	walker.target_yaw=0.
+	check(Pair.nearest(view,local_body)==null,"not simply the nearest phone")
+	walker.target_yaw=PI*.5
+	for value in ["camera","pay","friend","receive"]:
+		view.social.views[id].pose=value
+		check(Pair.nearest(view,local_body)==null,"other phone modes cannot pose for a print: "+value)
+	view.social.views.erase(id)
+	check(not Pair.pose(view,id).is_empty(),"absence is not a deliberate stow")
+
 func run():
 	if not await connect_pair(): finish(); return
 	w=host.five_day
@@ -120,6 +147,7 @@ func run():
 	await carbon()
 	await supper_count()
 	await rescue()
+	await lens()
 	w.air.reset()
 	print("PLUS_ENET ",checks," failures=",failed)
 	if failed.is_empty(): print("PLUS_OK")
