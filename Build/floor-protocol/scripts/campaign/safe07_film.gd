@@ -15,8 +15,8 @@ const MINT=Color("80cfb8")
 const LENGTH=1170./24.
 const MEAL_AT=654./24.
 const MEAL_LENGTH=166./24.
-# End two frames before the "good night" card returns: no number on the card.
-const BEDSIDE_TICKET=Vector2(1057.,1098.)/24.
+# End two frames before the viewer drops the ticket.
+const BEDSIDE_TICKET=Vector2(1057.,1093.)/24.
 const NOTICE_SECONDS=10.
 enum { APPROACH, LATCHED, SHOWING, CLOSING, CLOSED, REVEAL }
 var phase=APPROACH

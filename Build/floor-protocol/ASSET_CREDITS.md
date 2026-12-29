@@ -410,7 +410,7 @@ assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-
 
 ### SAFE-07 车载《入住须知》
 
-`assets/five-day/arrival/safe07.ogv` 由本项目的 [分镜、动画合成和拟音程序](../../Tools/game/passenger-film/README.md) 制作，字形沿用工程内的思源系 Noto Sans CJK SC、Noto Serif SC 与 Oswald。车内广播用原创台词和既有的 Qwen3-TTS-12Hz-1.7B-CustomVoice（Serena）预设离线录制。车窗与床边的虚构乘客面部底片用 OpenAI ImageGen 生成，近场吸气声用 OpenAI Sound 生成，混音复用工程内的敲门、玻璃摩擦和钢丝颤响等音效。游戏只播放成片。
+`assets/five-day/arrival/safe07.ogv` 由本项目的 [分镜、动画合成和拟音程序](../../Tools/game/passenger-film/README.md) 制作，全片人物与场景由程序逐帧绘制，字形沿用工程内的 Noto Sans CJK SC、Noto Serif SC 与 Oswald。车内广播用原创台词和既有的 Qwen3-TTS-12Hz-1.7B-CustomVoice（Serena）预设离线录制。近场吸气声由 OpenAI Sound 生成，混音复用工程内的敲门、衣料摩擦和钢丝颤响等音效。游戏只播放成片。
 
 101 的杯身和茶具使用既有的 china_ware 等原创材质，杯耳保留自本项目的 office/mug；assets/steep/dry_cup.wav 由 OpenAI Sound 生成的斟茶、水滴与瓷杯声分层剪辑而成。
 

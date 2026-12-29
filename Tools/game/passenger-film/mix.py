@@ -14,8 +14,10 @@ CUT = json.loads(Path(__file__).with_name("cut.json").read_text("utf-8"))
 EDGES = np.cumsum([0] + [shot["frames"] for shot in CUT]) / FPS
 RNG = np.random.default_rng(7020)
 MIX = np.zeros((round(EDGES[-1] * RATE), 2), "float32")
-IN, CARD = EDGES[7] + np.array(CUT[7]["insert"]) / FPS
-STRIKE, OUT = EDGES[7] + np.array(CUT[7]["impact"]) / FPS
+IN, OUT = EDGES[7] + np.array(CUT[7]["insert"]) / FPS
+RIGHT, LEFT = EDGES[7] + np.array(CUT[7]["brace"]) / FPS
+LAUNCH = EDGES[7] + CUT[7]["launch"] / FPS
+STRIKE = EDGES[7] + CUT[7]["contact"] / FPS
 
 
 def seconds(duration):
@@ -82,8 +84,7 @@ def bedroom_sounds(project, ffmpeg):
                 raise ValueError(f"Expect mono 48 kHz PCM16: {src}")
             sound = np.frombuffer(file.readframes(file.getnframes()), "<i2").astype("float32")
         tracks[src.stem] = sound / max(1., np.abs(sound).max())
-    for name in ("wire", "pane"):
-        tracks[name] = decode(ffmpeg, project / "assets/audio/through_wall" / (name + ".ogg"))
+    tracks["wire"] = decode(ffmpeg, project / "assets/audio/through_wall/wire.ogg")
     return tracks
 
 
@@ -117,39 +118,41 @@ def whisper(line):
 
 
 def impact(tracks):
-    # The courteous two-note bell is interrupted. For a moment even the
-    # carriage fan cuts out. The shock comes from timing, not higher volume.
-    quiet = round((CARD-.19)*RATE)
-    cut = round(CARD*RATE)
+    # The ticket falls. Everything, including the carriage fan, holds
+    # still while she draws back her shoulders. No cut to the card.
+    quiet = round((LAUNCH-.23)*RATE)
+    cut = round((LAUNCH-.057)*RATE)
     MIX[quiet:cut] *= np.linspace(1, 0, cut-quiet)[:, None]
     MIX[cut:round(OUT*RATE)] = 0.
-    knock(CARD+.025, 476, .052, -.24, .025)
 
-    insert(STRIKE, tracks["attack_hit"], .35, -.06, .79)
-    insert(STRIKE+.052, tracks["room_extra"], .27, .34, .87)
-    knock(STRIKE+.04, 65, .161, 0, .14)
+    # Her hands let go of the quilt three frames apart. The springs
+    # unload on the way in, before the weight hits the pillow.
+    insert(LAUNCH+.035, tracks["cloth"], .162, .63, 1.21)
+    insert(LAUNCH+.17, tracks["cloth"], .137, -.76, 1.08)
+    wire = tracks["wire"][round(.112*RATE):round(1.19*RATE)]
+    insert(LAUNCH+.14, wire, .37, .22, .82)
+    hush(LAUNCH+.052, .466, 212, .111)
+    insert(STRIKE-.027, tracks["attack_hit"], .36, -.06, .79)
+    insert(STRIKE+.014, tracks["room_extra"], .255, .34, .87)
+    knock(STRIKE, 65, .18, 0, .14)
     # Reverse the wet intake so it catches at the teeth on contact. The two
     # speeds drift apart on the way in; a second dry rasp follows the lens.
     intake = tracks["intake"][round(.208*RATE):round(.984*RATE)]
-    insert(STRIKE+.009, intake, .39, -.31, .883, True)
-    insert(STRIKE+.026, intake, .29, .46, .587, True)
-    # The cot wire tightens on the same frame as the jaw. Cut before
-    # the second scrape in the in-world sound.
-    wire = tracks["wire"][round(.112*RATE):round(1.19*RATE)]
-    insert(STRIKE, wire, .385, .22, .73)
-    insert(STRIKE+.044, tracks["attack_breath"], .239, -.16, 1.1)
-    insert(STRIKE+.658, tracks["cloth"], .19, .42, 1.12)
-    insert(STRIKE+.704, tracks["attack_hit"], .22, -.41, 1.32)
-    strain(STRIKE+.32, .61, .135, .04)
+    insert(STRIKE-.119, intake, .406, -.31, .883, True)
+    insert(STRIKE+.013, intake, .29, .46, .587, True)
+    insert(STRIKE+.056, tracks["attack_breath"], .228, -.16, 1.1)
+    insert(STRIKE+.396, tracks["cloth"], .174, .42, 1.20)
+    strain(STRIKE+.23, .47, .095, .04)
 
     # The image closes over the lens two frames before the card comes back.
-    left, right = round((OUT-.224)*RATE), round((OUT-.087)*RATE)
+    left, right = round((OUT-6/FPS)*RATE), round((OUT-2/FPS)*RATE)
     MIX[left:right] *= np.linspace(1, 0, right-left)[:, None]
     # Round off coincident transients locally. Do not duck the instructions.
-    hit = MIX[round(STRIKE*RATE):right]
+    hit = MIX[cut:right]
     hit[:] = .78*np.tanh(hit/.847)
     MIX[right:] = 0.
-    knock(OUT+.07, 274, .047, .24, .025)
+    knock(OUT+.07, 476, .052, -.24, .025)
+    knock(OUT+.14, 274, .047, .24, .025)
 
 
 def strain(start, length, level, pan):
@@ -215,18 +218,11 @@ def room(tracks):
     knock(at(6, 3.99/5.36), 102, .129, .53, .108)
     knock(at(6, 4.12/5.36), 334, .079, .59, .027)
 
-    # The next breath gets closer every time the glass goes dark.
-    breath = tracks["attack_breath"]
+    # Tunnel rumble, then a few sounds that do not belong in the tour.
     hush(at(1, .54), 2.98, 84, .098, -.11)
-    insert(at(1, .627), breath, .102, -.42, .72, True)
-    insert(at(1, .653), tracks["pane"][:RATE], .128, -.13, .86)
-    insert(at(1, .762), tracks["room_knock"], .069, -.29, .85)
     for i in range(3):
         insert(at(2, .75)+.119*i, tracks["drawer_catch"], .079, .56, 1.27-.18*i)
     insert(at(2, .854), tracks["cloth"], .083, .55, .88)
-    insert(at(4, .51), tracks["room_answer"], .193, -.21, .77)
-    insert(at(4, .556), breath, .121, -.32, .61)
-    strain(at(4, .545), 1.27, .021, -.21)
     insert(at(5, .875), tracks["paper_throat"], .194, -.72, 1.03)
     insert(at(6, .318), tracks["drawer_catch"], .136, .75, 1.16)
     hush(at(6, .3), 2.4, 135, .094, .42)
@@ -243,11 +239,15 @@ def room(tracks):
     insert(IN+.155, tracks["drawer_catch"], .182, -.68, .62)
     insert(IN+.604, tracks["paper_throat"], .196, -.33, .726)
     insert(IN+.922, tracks["cloth"], .091, -.52, .91)
-    strain(IN+.69, 1.85, .081, .48)
-    insert(IN+.88, breath, .147, .8, .83, True)
-    insert(IN+1.77, tracks["foil_press"], .127, .55, .74)
-    hush(IN+1.045, 2.18, 140, .045, .64)
-    knock(IN+2.095, 72, .153, .47, .11)
+    insert(RIGHT-.55, tracks["attack_breath"], .103, .8, .83, True)
+    insert(RIGHT-.042, tracks["foil_press"], .078, .51, .74)
+    for grab, pan, pitch in [(RIGHT, .52, 73), (LEFT, -.36, 62)]:
+        insert(grab-.142, tracks["cloth"], .106, pan, .84)
+        knock(grab+.022, pitch, .112, pan, .092)
+        strain(grab, .58, .068, pan)
+    hush(RIGHT-.46, 1.81, 140, .04, .64)
+    insert(LAUNCH-.708, tracks["paper_throat"], .173, -.63, 1.21)
+    strain(LAUNCH-.79, .62, .039, .11)
     impact(tracks)
 
 

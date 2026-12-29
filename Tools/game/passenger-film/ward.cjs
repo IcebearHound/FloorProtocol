@@ -129,25 +129,33 @@ module.exports = function ward(a) {
     slip(t);
   }
   function glass(t) {
-    // No reflection at first. A second, identical doctor walks inside the locked room.
+    // Empty isolation bay. The IV drip is the only movement behind the glass.
     box(344,-9,418,550,blue,15);
     box(363,-8,378,518,sea,13);
     mask(379,19,345,444,26,()=>{
-      box(379,18,345,448,gradient(0,464,night,'#518a86'));
+      box(379,18,345,448,gradient(0,464,blue,'#518a86'));
       for(let i=0;i<6;i++)line(376+78*i,0,376+78*i,476,'#95d5cb49',3);
       line(360,258,763,258,mid,5);
-      fade(.57,()=>group(851-544*ramp(t,.09,2.72),253+5*sin(t*10),()=>a.staff('doctor',t+1.3),.88));
-      // The doctor leaves the locked room. Something leans very close to
-      // the glass without ever walking past the second door.
-      const near=ramp(t,1.79,2.36);
-      if(near>0){
-        fade(.89*near,()=>box(378,16,348,453,'#010a12'));
-        const stop=ramp(t,2.06,2.92),glance=ramp(t,2.93,3.02);
-        fade(near,()=>group(876-140*stop,155+55*near,()=>{
-          a.visitor(-20*(1-glance),7*(1-glance),1-.91*glance);
-        },.67+.27*stop,-.12));
-        fade(near,()=>group(618,306,()=>a.glassMark(t-2.17),.85));
-      }
+      box(396,245,224,86,mid,14);
+      box(403,252,210,76,'#588b86',9);
+      for(let x=425;x<602;x+=36)box(x,266,13,42,'#407370',6);
+      box(359,296,221,47,'#96c9ae',21);
+      box(557,302,172,44,'#619d91',13);
+      line(660,79,660,464,ink,12);
+      line(656,80,656,465,'#6ea59e',3);
+      line(594,74,687,74,'#649a90',9);
+      for(const x of [596,686])dot(x,74,8,mid);
+      line(601,78,601,111,mid,6);
+      box(569,107,65,90,mid,10);
+      box(575,112,53,76,'#b0d7c5',6);
+      box(578,150,47,35,'#6ba799',4);
+      for(let y=122;y<178;y+=9)line(579,y,588,y,mid,2);
+      box(596,186,12,32,mid,3);
+      box(594,208,16,34,'#9ccaba',6);
+      p('M602 242V275Q602 321 524 339',ink,3);
+      const drip=(t*1.36)%1;
+      oval(602,213+23*drip*drip,3,4,sea);
+      for(let x=701;x<748;x+=16)box(x,12,12,327,'#659c90',6);
       box(379,19,345,444,'#09414c2d');
       for(let i=0;i<3;i++)line(316+i*130,514,542+i*130,-10,'#eafff817',35);
       box(379,329,345,14,teal);
@@ -479,14 +487,12 @@ module.exports = function ward(a) {
       line(80,517,487,517,teal,4);
     });
   }
-  const afterHours=require('./bedside.cjs')(a,coupon);
   const endCard=require('./cut.json').at(-1);
+  const afterHours=require('./bedside.cjs')(a,coupon,endCard);
   const [cutIn,cutOut]=endCard.insert;
-  const [strike,release]=endCard.impact;
   function nightfall(u) {
     const frame=Math.round(u*endCard.frames);
-    if(frame>=cutIn&&frame<cutOut)return afterHours.paint((frame-cutIn)/24);
-    if(frame>=strike&&frame<release)return;
+    if(frame>=cutIn&&frame<cutOut)return afterHours(frame-cutIn);
     // Hold the identical station card across the insert. When it comes
     // back, the thirteenth light is still on but the window is empty.
     const returned=frame>=cutOut;
@@ -541,11 +547,11 @@ module.exports = function ward(a) {
       for(const x of [-246,246])for(const y of [-51,84])rivet(x,y,4);
     });
   }
-  nightfall.front=u=>{
+  // The line has finished before we cut to the bunk. No graphics or
+  // captions are interposed between the first touch and contact.
+  nightfall.fullFrame=u=>{
     const frame=Math.round(u*endCard.frames);
-    if(frame>=cutIn&&frame<cutOut)afterHours.front((frame-cutIn)/24);
-    // The spoken line ended long ago. This time even the strip disappears.
-    if(frame>=strike&&frame<release)a.impact(frame-strike);
+    return frame>=cutIn&&frame<cutOut;
   };
   return [desk,exam,meal,dorm,nightfall];
 };

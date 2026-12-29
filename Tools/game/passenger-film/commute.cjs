@@ -200,21 +200,18 @@ module.exports = function commute(a) {
       p('M-5 102L-38 165Q-39 179 -19 179H19Q40 179 37 165L5 102Z',paper,9);
     },1,sin(t*3+x)*.034);
     box(0,0,1280,26,sea); box(0,27,1280,6,teal);
-    // Outside the tunnel the glass holds an ordinary reflection.
-    fade(.38*(1-tunnel),()=>group(628,241,()=>a.face('resident',t,true),-.82,-.13,.82));
+    // Only guide lights run across the glass in this shot. Keep the phone
+    // and its impossible offline call easy to read.
     mask(274,65,638,351,32,()=>{
-      const close=ramp(t,3.87,4.92),find=ramp(t,4.51,4.60);
-      const scale=.291+.066*close;
-      // Her temple is mirrored here, but not in the locked ward.
-      fade(tunnel,()=>group(611-26*close,233-29*close,()=>{
-        a.visitor(19*(1-find),6*(1-find),ramp(t,4.37,4.61));
-      },-scale,-.042,scale));
+      fade(tunnel,()=>{
+        for(let i=0;i<6;i++){
+          const x=260+((i*212+886*t)%1272);
+          box(x,226,114,7,'#e7edbe4f',3);
+          box(x+38,227,76,4,'#f6e4939b',2);
+          box(x+46,277,52,3,'#8bc9ba77',2);
+        }
+      });
       for(let i=0;i<2;i++)line(370+i*228,434,586+i*228,48,'#d0f8ea12',i?63:21);
-      fade(tunnel*.32,()=>group(745-1370*(t-4.71),0,()=>{
-        p('M-127 440L110 47H121L-108 440Z','#ddfdf529');
-        p('M-102 440L126 47H173L-58 440Z','#96dbcd32');
-      }));
-      fade(.81*ramp(t,4.18,5.13),()=>group(591,367,()=>a.glassMark(t-4.2),.83));
     });
     line(1205,0,1205,618,ink,19); line(1202,0,1202,610,paper,6);
     group(340,305+sin(t*2)*3,()=>{

@@ -9,15 +9,21 @@
 - `-Stage Arrival -CheckSkip` 在放映约一秒后跳过。接待区就绪且街区清理完毕才开门。日志中的 `after_skip_ms` 包括收拢车门、剩余清理和开门动画。
 - 单独检查焦点、跳过、断开、无片提示和非列车转场：用同一编辑器在独立的测试配置目录运行 `--path Build/floor-protocol --windowed --audio-driver Dummy --script res://dev/qa_safe07_film.gd -- --full-reel`。去掉 `--full-reel` 可只查控制。成功输出 `SAFE07_FILM_OK`。
 
-`scripts/campaign/safe07_film.gd` 只负责画面、声音和本机操作。名单、床位、伤情和物资仍由章节在到站时一次交接。加载器先让旧街区退出物理世界，放映时再逐帧释放旧节点。视频自带字幕，单独看时餐票号码打码。游戏在配餐台的两张票上印出同一个本局腕带号。片尾可对照三帧：45.25 秒床边的 13 号早餐票沿用该号码，46.20 秒「祝您晚安」和 46.83 秒全屏近景上都不应残留票号。
+`scripts/campaign/safe07_film.gd` 只负责画面、声音和本机操作。名单、床位、伤情和物资仍由章节在到站时一次交接。加载器先让旧街区退出物理世界，放映时再逐帧释放旧节点。视频自带字幕，单独看时餐票号码打码。
+
+在同一趟放映中对照：
+
+- 10 秒的车窗只有隧道灯经过；26.8 秒陈医生背后的隔离区只有空床和点滴。
+- 44 秒从下铺看向寝室门。游戏在配餐台的两张票和 45.25 秒床边的 13 号早餐票上印同一个本局腕带号。手放下之前结束套印。
+- 46.20 秒双手压住被沿，46.60 秒双肩越过床沿，46.83 秒扑到眼前，47.19 秒眼白消失。中途没有晚安卡、字幕条或残留票号。黑场之后才回到晚安卡。
 
 ## 重制短片
 
 游戏只需要 `Build/floor-protocol/assets/five-day/arrival/safe07.ogv` 和工程内的脚本。重制时使用工程字体、原始分镜、`voice/` 中的八段干声和以下素材，安装依赖后可以完全离线制作。
 
-- `plates/`：OpenAI ImageGen 为同一位虚构乘客生成的三张底片。`window.png` 是原始人像，`cold.png` 与 `bed.png` 以它为参考，分别用于玻璃后的眼神变化和最后的近景。`intake.wav` 是 OpenAI Sound 制作的近场吸气声，转为 48 kHz 单声道 PCM16。
+- `plates/intake.wav`：OpenAI Sound 制作的近场吸气声，转为 48 kHz 单声道 PCM16。
 - `assets/night_round/`：`room_knock`、`room_answer`、`room_extra`、`drawer_catch`、`paper_throat`、`foil_press` 的 WAV。
-- `assets/audio/`：`attack_breath.wav`、`attack_hit.wav`、`cloth.wav`，以及 `through_wall/pane.ogg` 和 `through_wall/wire.ogg`。
+- `assets/audio/`：`attack_breath.wav`、`attack_hit.wav`、`cloth.wav` 和 `through_wall/wire.ogg`。
 
 在已拉取 Git LFS 资源的工程根目录，使用 Windows x64、Node.js 24.16.0、Python 3.10.20 和下面锁定的包。FFmpeg 7.1 沿用 `Prepare-CGMedia.ps1` 的工具版本。示例把制作依赖和混音放在独立临时目录，不写入游戏。若启动器找不到 `py -3.10`，用 `py -0p` 列出本机解释器，将 `py -3.10` 换成 `& "3.10.20 的 python.exe 完整路径"`。
 
@@ -36,9 +42,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Check the last take and caption timing.' }
 node "$tool/bake.cjs" $game $ff "$work/mix.wav"
 ```
 
-`press.cjs` 和 `cast.cjs` 提供制版、人物和字体，`commute.cjs`、`ward.cjs` 分别画车程与入住。`visitor.cjs` 画车窗、隔离窗和寝室里反复出现的乘客，`bedside.cjs` 画床边的主观镜头。可用 `node "$tool/bake.cjs" $game --frame 1120 "$work/check.png"` 单看一帧。
+`press.cjs` 和 `cast.cjs` 提供制版、人物和字体，`commute.cjs`、`ward.cjs` 分别画车程与入住。`visitor.cjs` 画柜门下的手指和取票的手。寝室段沿用同一套二维绘制工具：`bedside.cjs` 管机位、被子和票据，`lunge.cjs` 按景深投影肩、肘、腕和头部，`mask.cjs` 逐帧画眼睑、虹膜、下颌和发束。可用 `node "$tool/bake.cjs" $game --frame 1124 "$work/check.png"` 单看接触镜头的一帧。
 
-`cut.json` 按镜头记录帧数、旁白起点（秒）和字幕切点（镜头内秒）。末镜的 `insert` 和 `impact` 分别是床边镜头和全屏近景的镜内帧区间（含起、不含止），画面和混音共用。两者之间留 16 帧「祝您晚安」，把车内提示音的两声分在近景前后。改时长时把烘焙输出的总帧、配餐起帧和配餐帧数同步到 `safe07_film.gd`，并按票面停稳和离开画面的时刻更新 `BEDSIDE_TICKET`。敲门回应沿用 `safe07_knock.gd` 的停顿；重录第 6 段后，按新干声调整 `mix.py` 中 `whisper` 截取「从里面」的起止秒数。
+`cut.json` 按镜头记录帧数、旁白起点（秒）和字幕切点（镜头内秒）。末镜的 `insert` 是连续下铺镜头的帧区间（含起、不含止）。`brace` 是画面右、左两手的落点，`launch` 是起扑，`contact` 是撞击。四项共用末镜起点计帧，画面和混音同时读取。改时长时把烘焙输出的总帧、配餐起帧和配餐帧数同步到 `safe07_film.gd`，并按票面停稳和下落的时刻更新 `BEDSIDE_TICKET`。敲门回应沿用 `safe07_knock.gd` 的停顿；重录第 6 段后，按新干声调整 `mix.py` 中 `whisper` 截取「从里面」的起止秒数。
 
 ### 只在重录时使用
 

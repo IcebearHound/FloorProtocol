@@ -2,15 +2,13 @@
 const {ink,blue,mid,sea,teal,mint,paper,pale,gold,warm,red,skin,blush,night,
   pi,sin,cos,bump}=require('./press.cjs');
 
-// A common silhouette for the passenger, her reflection, the clerk and the doctor.
-// The reflection is drawn independently: it is listening, even as she reads.
+// A common silhouette for the passenger, the clerk and the doctor.
 module.exports = function cast(a) {
   const {group,box,oval,dot,line,gradient,p,mark,swift,rivet}=a;
-  function face(role,t,glass=false) {
+  function face(role,t) {
     const doctor=role==='doctor', desk=role==='desk';
-    const blink=(glass?0:bump(t%3.68,1.08,1.15,1.22,1.33));
-    const faceColor=glass?'#92bbb2':skin;
-    const rose=glass?mid:blush;
+    const blink=bump(t%3.68,1.08,1.15,1.22,1.33);
+    const faceColor=skin,rose=blush;
     if(!doctor) {
       p('M-90 49Q-108 -24 -91 -80Q-62 -158 18 -135Q86 -143 97 -70Q103 0 117 38Q89 61 52 49L36 22L35 56L-57 64Z',ink);
       p('M-97 35Q-116 32 -125 18Q-107 24 -103 -28L-85 -2L-64 33Z',ink);
@@ -34,9 +32,9 @@ module.exports = function cast(a) {
     for(const x of [-10,53]){
       group(x,-24,()=>{
         p('M-11 -20Q-4 -25 9 -21',ink,4.2);
-        const gaze=glass?-3.5:doctor?-1.1:3.4;
+        const gaze=doctor?-1.1:3.4;
         oval(gaze,0,5.7,10-9*blink,ink);
-        if(blink<.5&&!glass)dot(gaze+1,-4,1.8,paper);
+        if(blink<.5)dot(gaze+1,-4,1.8,paper);
         if(blink>.5)line(-6,0,9,-1,ink,3);
         if(doctor)dot(1,-1,27,blue,4);
       });
@@ -44,8 +42,7 @@ module.exports = function cast(a) {
     if(doctor){line(-78,-32,-36,-29,blue,4);line(18,-26,27,-26,blue,4);}
     else oval(-26,3,13,6,rose);
     p('M25 -20L32 -4L24 -2',rose,3);
-    if(glass)p('M11 21L39 20',ink,3.5);
-    else p('M10 17Q24 30 40 14',doctor?blue:'#a6412b',4);
+    p('M10 17Q24 30 40 14',doctor?blue:'#a6412b',4);
     if(desk) {
       p('M-114 -105L-115 -158L77 -161L65 -111Z',mid);
       p('M-120 -154Q-76 -197 34 -181L95 -152Q116 -128 44 -128L-81 -117Z',sea);
