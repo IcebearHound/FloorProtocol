@@ -60,7 +60,7 @@ func dining():
 		for y in [1.24,2.231,2.684]:
 			box(Vector3(x,y,0),Vector3(span,.025,.068),ALLOY,BRUSH)
 	post(2.471,0.)
-	plaque(Vector3(0,2.653,.204),2.416,"03","集 中 配 餐",CLARET,.322)
+	plaque(Vector3(0,2.653,.204),2.416,"03集中配餐",.322)
 	box(Vector3(0,2.814,.192),Vector3(2.548,.132,.044),OXIDE,GLAZED)
 	# Two long trestles give the dining room capacity for the full intake.
 	for side in [-1,1]:
@@ -91,10 +91,10 @@ func dining():
 		post(side*1.528,0.)
 		var sign_x=2.53*side
 		box(Vector3(sign_x,2.607,0),Vector3(1.783,.417,.149),MOSS,GLAZED)
-		words(Vector3(sign_x,2.621,.078),"←   西 寝 室" if side<0 else "东 寝 室   →",.166)
+		enamel(Vector3(sign_x,2.621,.079),1.746,.354,"←西寝室" if side<0 else "东寝室→")
 		box(Vector3(sign_x,2.427,0),Vector3(1.761,.026,.167),ALLOY,BRUSH)
-	plaque(Vector3(0,2.634,.124),2.756,"03","餐厅  /  住宿区",OXIDE,.377)
-	words(Vector3(0,2.644,.082),"值 守 直 线    ↑      七 号 梯    ↖",.147,MILK,PI)
+	plaque(Vector3(0,2.634,.124),2.756,"03餐厅/住宿区",.377)
+	enamel(Vector3(0,2.63,.082),2.751,.293,"值守直线↑七号梯↖",PI)
 	ceiling_panel(Vector3(-2.563,0,5.407),1.547,2.293)
 
 func receiving():
@@ -123,7 +123,7 @@ func receiving():
 	box_light(Vector3(0,2.765,0),2.294)
 	task_light(room,Vector3(-12.192,2.643,1.098),3.83,1.45)
 	locate(Vector3(-12.157,0,-1.862))
-	plaque(Vector3(0,2.054,0),1.991,"西","寝 室    →",MOSS,.323)
+	plaque(Vector3(0,2.054,0),1.991,"西寝室→",.323)
 
 func suitcase(at: Vector3,tint: Color):
 	soft(at+Vector3.UP*.18,Vector3(.637,.356,.353),.062,tint,SHEET,Basis.IDENTITY,.047)
@@ -153,11 +153,11 @@ func freight():
 		for z in [-.946,1.504]:
 			box(Vector3(.518*side,.276,z),Vector3(.047,.551,.108),ALLOY,BRUSH)
 	# Read the same queue number on the travelling case and its register.
-	plaque(Vector3(.371,2.221,.117),1.987,"B","行李转运",CLARET,.321)
+	plaque(Vector3(.371,2.221,.117),1.987,"B行李转运",.287)
 	locate(Vector3(-14.627,0,5.688),PI*.5)
 	suitcase(Vector3(0,.72,0),CLAY)
 	box(Vector3(0,.896,.187),Vector3(.228,.106,.008),MILK,GLAZED)
-	words(Vector3(0,.898,.195),"B–07",.077,INK)
+	token(Vector3(0,.896,.195),.223,.101,26)
 	locate(Vector3(-17.454,0,5.728),PI*.5)
 	counter(Vector3(.121,0,.294),3.734,.747,.556)
 	for i in 5:
@@ -206,4 +206,4 @@ func day_room():
 		box(Vector3(x,2.265,.131),Vector3(1.1,.051,.036),MOSS,GLAZED)
 	box(Vector3(0,1.317,.108),Vector3(4.594,.067,.215),ALLOY,BRUSH)
 	locate(Vector3(12.172,0,-1.861))
-	plaque(Vector3(0,2.054,0),1.991,"东","←    寝 室",MOSS,.323)
+	plaque(Vector3(0,2.054,0),1.991,"←东寝室",.323)

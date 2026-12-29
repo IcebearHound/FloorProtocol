@@ -83,7 +83,7 @@ func service(side: int):
 		solid(ledge,Vector3(2.125,.07,.316),"counter")
 	var side_title="处 置 室" if doctor else "行 李 寄 存"
 	box(Vector3(-side*2.239,2.398,.045),Vector3(1.488,.196,.064),OXIDE,GLAZED)
-	words(Vector3(-side*2.239,2.398,.082),side_title,.114,MILK)
+	enamel(Vector3(-side*2.239,2.398,.082),1.472,.187,side_title)
 	# Inside, flanking back counters leave the live staff pose a 2 m aisle.
 	locate(Vector3(x,0,.421))
 	box_light(Vector3(-side*1.72,2.79,1.11),1.61)
@@ -104,9 +104,8 @@ func registry():
 				files(p-Vector3(.232,0,0),6,1)
 			elif i!=3 or tier!=2:
 				crate(p,[CLAY,KRAFT,ENAMEL,NAVY][(i+tier)%4])
-			box(p+Vector3(0,.027,.295),Vector3(.29,.068,.018),IVORY)
-			for k in 5:
-				box(p+Vector3(.06-.021*k,.027,.306),Vector3(.013,.034,.005),INK)
+			box(p+Vector3(0,.027,.295),Vector3(.131,.073,.018),OXIDE,GLAZED)
+			token(p+Vector3(0,.027,.307),.123,.067,(2-tier)*4+i)
 	for x in [.82,3.28]: box(Vector3(x,1.565,.288),Vector3(.045,1.425,.563),OXIDE,GLAZED)
 	box(Vector3(2.054,2.265,.271),Vector3(2.506,.052,.576),MILK,GLAZED)
 	# Tags hanging from brass hooks under the actual transfer code.
@@ -117,8 +116,8 @@ func registry():
 		rod(v,v+Vector3.BACK*.086,.013,GOLD,METAL)
 		if i!=6: box(v+Vector3(0,-.139,.057),Vector3(.146,.246,.018),MILK if i%3 else GOLD)
 		else: box(v+Vector3(0,-.139,.057),Vector3(.146,.246,.018),CLAY)
-		words(v+Vector3(0,-.139,.071),"%02d"%(i+1),.074,INK)
-	words(Vector3(0,.515,.067),"B    /    交 接 存 根",.11)
+		token(v+Vector3(0,-.139,.071),.138,.084,i)
+	enamel(Vector3(0,.515,.069),1.278,.163,"B交接存根")
 	locate(Vector3(-10.798,0,2.423),PI*.5)
 	counter(Vector3(0,0,.316),1.647,.88,.602)
 	files(Vector3(-.741,.882,.242),8,3)
@@ -232,7 +231,7 @@ func receiving():
 		box(Vector3(x,1.129,.144),Vector3(1.12,.123,.064),CLARET,GLAZED)
 		rod(Vector3(side*1.316,.01,.02),Vector3(side*1.316,2.633,.02),.074,ALLOY,BRUSH)
 	solid(Vector3(0,1.323,0),Vector3(2.73,2.646,.226))
-	plaque(Vector3(0,2.8,.037),2.719,"07","接驳站  /  单向入区",OXIDE,.332)
+	plaque(Vector3(0,2.8,.037),2.719,"07接驳站/单向入区",.332)
 	for x in [-6.91,-3.43]:
 		locate(Vector3(x,0,9.276))
 		box_light(Vector3(0,2.87,.018),2.61)
@@ -244,9 +243,12 @@ func receiving():
 		rod(Vector3(dx,2.75,0),Vector3(dx,3.179,0),.021,ALLOY,BRUSH)
 	box(Vector3(0,2.697,0),Vector3(5.41,.417,.15),OXIDE,GLAZED)
 	box(Vector3(0,2.514,0),Vector3(5.402,.026,.169),GOLD,BRUSH)
-	words(Vector3(-1.321,2.703,.078),"↑   01    行 李 登 记",.184)
-	words(Vector3(1.296,2.703,.078),"02    医 务 处 置   →",.184)
-	words(Vector3(0,2.71,-.079),"接 驳 候 车    /    单 向 入 区",.171,MILK,PI)
+	enamel(Vector3(-1.346,2.712,.08),2.665,.347,"↑01行李登记")
+	enamel(Vector3(1.346,2.712,.08),2.665,.347,"02医务处置→")
+	enamel(Vector3(0,2.712,-.08),3.065,.347,"接驳候车/单向入区",PI)
+	for side in [-1,1]:
+		for y in [2.682,2.742]:
+			box(Vector3(side*2.105,y,-.079),Vector3(.96,.018,.011),GOLD,BRUSH)
 	for side in [-1,1]:
 		box(Vector3(1.32*side,.004,2.427),Vector3(.06,.007,4.662),MOSS)
 	locate(Vector3(-13.405,0,1.487),PI*.5)
@@ -254,10 +256,9 @@ func receiving():
 	for i in 3:
 		var x=(i-1)*.774
 		box(Vector3(x,1.749,.055),Vector3(.733,1.214,.026),MILK)
-		box(Vector3(x,2.23,.073),Vector3(.569,.092,.013),CLARET if i==1 else MOSS)
-		words(Vector3(x,2.072,.072),["交接须知","晚间门禁","配餐时间"][i],.097,INK)
-		for n in 10:
-			box(Vector3(x-.058*(n%3),1.90-n*.068,.076),Vector3(.55-.116*(n%3),.014,.006),OXIDE)
+		# Left luggage, night access and the breakfast counterfoil.
+		var crop=Press.tile([0,560,1122,1681],[0,935],i)
+		Press.face(room,pose*Vector3(x,1.749,.072),Vector2(.726,1.206),"notices",crop,pose.basis,.3)
 
 func control():
 	# The receiver cabinet is recessed into a staffed line room. An open
@@ -274,7 +275,7 @@ func control():
 		box(Vector3(1.287*s,1.6,.258),Vector3(.21,3.2,.184),SAGE,GLAZED)
 		box(Vector3(1.287*s,1.6,.358),Vector3(.038,3.2,.029),ALLOY,BRUSH)
 	for i in 14: box(Vector3(-.978+i*.15,.315,.613),Vector3(.064,.38,.027),OXIDE)
-	plaque(Vector3(0,2.53,.312),2.232,"07","值 守 直 线",CLARET,.357)
+	plaque(Vector3(0,2.53,.312),2.232,"07值守直线",.327)
 	box_light(Vector3(0,2.886,.548),2.175)
 	locate(Vector3(.95,0,9.966),-PI*.5)
 	counter(Vector3(0,0,.06),3.66,.867,.702)

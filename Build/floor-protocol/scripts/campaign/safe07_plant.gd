@@ -102,8 +102,8 @@ func admissions():
 	box(Vector3(0,2.598,1.141),Vector3(6.322,.037,.057),GOLD,BRUSH)
 	for s in [-1,1]:
 		box(Vector3(1.54*s,2.59,.762),Vector3(2.237,.026,.095),MILK,STRIP)
-	plaque(Vector3(1.089,2.755,1.177),2.368,"07","来 访 核 验",CLARET,.331)
-	plaque(Vector3(-1.892,2.759,1.177),1.931,"A","问 询 录 音",OXIDE,.27)
+	plaque(Vector3(1.089,2.755,1.177),2.368,"07来访核验",.331)
+	plaque(Vector3(-1.892,2.759,1.177),1.931,"A问询录音",.27)
 	for x in [-6.27,-2.46]:
 		task_light(room,Vector3(x,2.512,6.376),2.67,.67)
 	# The staff side has its own sorting run facing the clerk.
@@ -124,8 +124,8 @@ func admissions():
 	for x in [-1.151,1.151]: rod(Vector3(x,2.711,0),Vector3(x,3.172,0),.021,ALLOY,BRUSH)
 	box(Vector3(0,2.756,0),Vector3(2.798,.366,.149),OXIDE,GLAZED)
 	box(Vector3(0,2.585,0),Vector3(2.8,.018,.155),GOLD,BRUSH)
-	words(Vector3(0,2.76,.081),"↑   观察厅      安保室   →",.16)
-	words(Vector3(0,2.76,-.081),"↑   电梯前厅    /    07",.16,MILK,PI)
+	enamel(Vector3(0,2.763,.081),2.753,.326,"↑观察厅安保室→")
+	enamel(Vector3(0,2.763,-.081),2.753,.326,"↑电梯前厅/07",PI)
 
 func waiting():
 	# Keep a continuous path from the rear staff door to the west
@@ -138,7 +138,7 @@ func waiting():
 	solid(Vector3(0,.47,0),Vector3(2.715,.941,.661),"counter")
 	for i in [-1,0,1]:
 		var x=i*.863
-		clipboard(Vector3(x,.945,.045),i*.053)
+		day_sheet(Vector3(x,.945,.045),i*.053,0)
 		var base=Vector3(x+.271,.949,-.161)
 		rod(base,base+Vector3.UP*.034,.059,OXIDE)
 		rod(base+Vector3.UP*.031,base+Vector3(-.062,.229,-.019),.011,CLAY)
@@ -182,7 +182,7 @@ func guard():
 	counter(Vector3(.537,0,.189),3.154,.827,.765,NAVY)
 	solid(Vector3(.537,.414,.189),Vector3(3.154,.828,.764),"counter")
 	box(Vector3(0,1.434,.189),Vector3(1.127,1.171,.201),OXIDE,GLAZED)
-	plaque(Vector3(.436,2.199,.111),2.44,"DC","充 电   /   检 测",OXIDE,.245)
+	plaque(Vector3(.436,2.199,.111),1.573,"DC充电/检测",.286)
 	for x in [-.229,.229]:
 		dial(Vector3(x,1.716,.285),.171,.406+x*4.)
 		for side in [-1,1]:
@@ -215,7 +215,7 @@ func lounge():
 	task_light(room,Vector3(9.,2.184,20.115),2.811,1.344)
 	locate(Vector3(8.2,0,20.72),PI)
 	soft(Vector3(0,1.414,.208),Vector3(1.099,1.139,.22),.048,Color("93492e"),GLAZED)
-	plaque(Vector3(0,1.876,.327),1.057,"A","热 咖 啡",CLARET,.184)
+	plaque(Vector3(0,1.876,.327),1.057,"A热咖啡",.184)
 	soft(Vector3(-.118,1.245,.322),Vector3(.661,.66,.099),.043,OXIDE)
 	rod(Vector3(-.127,1.395,.442),Vector3(-.127,1.607,.442),.034,ALLOY,BRUSH)
 	soft(Vector3(-.119,1.574,.424),Vector3(.57,.147,.247),.054,MILK,GLAZED)
@@ -229,7 +229,7 @@ func lounge():
 	for x in [.667,-.67]: flask(Vector3(x,.841,.447),MILK,1.266,true)
 	locate(Vector3(9.7,0,20.72),PI)
 	box(Vector3(0,1.413,.188),Vector3(1.118,1.199,.211),NAVY,SHEET)
-	plaque(Vector3(0,1.889,.302),1.039,"B","区 内 广 播",OXIDE,.181)
+	plaque(Vector3(0,1.889,.302),1.039,"B区内广播",.181)
 	for j in 11: box(Vector3(-.182,1.268+j*.041,.302),Vector3(.569,.019,.023),RUBBER)
 	dial(Vector3(.254,1.515,.298),.168,.153)
 	for x in [-.387,-.194,.0,.193,.386]:

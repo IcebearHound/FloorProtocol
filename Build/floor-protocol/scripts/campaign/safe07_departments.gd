@@ -91,7 +91,7 @@ func threshold(at: Vector3,yaw: float,w: float,title: String,reverse=""):
 		var label=title if side==1 else reverse
 		if label.is_empty(): continue
 		locate(at,yaw if side==1 else yaw+PI)
-		plaque(Vector3(0,2.724,.092),minf(w-.11,2.29),"07",label,OXIDE,.305)
+		plaque(Vector3(0,2.724,.092),minf(w-.11,2.29),label,.305)
 
 func transfer(frames: Array):
 	for item in frames: threshold(item[0],item[1],item[2],item[3],"")
@@ -210,7 +210,7 @@ func records():
 	files(Vector3(-.93,.907,-.266),19,2)
 	for x in [-1.342,1.342]: crate(Vector3(x,.905,.052),KRAFT if x>0. else NAVY)
 	tray(Vector3(-.431,.908,.216),.684,.431,OXIDE)
-	clipboard(Vector3(.335,.905,.219),.09)
+	day_sheet(Vector3(.335,.905,.219),.09,1)
 	stamp(Vector3(.71,.905,.232))
 	box_light(Vector3(0,2.672,.045),2.625)
 	task_light(room,Vector3(-16.88,2.572,-14.57),3.372,1.124)
@@ -232,7 +232,7 @@ func observation():
 	counter(Vector3.ZERO,1.872,.887,.593,MOSS)
 	solid(Vector3(0,.444,0),Vector3(1.872,.888,.593),"counter")
 	files(Vector3(.008,.891,-.069),7,4)
-	clipboard(Vector3(.689,.89,.027),-.148)
+	day_sheet(Vector3(.689,.89,.027),-.148,2)
 	locate(Vector3(-5.333,0,-11.176))
 	box(Vector3(.27,3.222,0),Vector3(4.691,.071,3.679),OXIDE,BRUSH)
 	box_light(Vector3(.88,2.755,.17),1.44)
@@ -276,7 +276,7 @@ func offices():
 	for i in 7: box(Vector3(-1.423,1.231,-.016+.021*i),Vector3(.283+.061*(i%3),.002,.007),INK)
 	tube([Vector3(-1.42,1.026,-.454),Vector3(-1.412,.92,-.655),Vector3(-.056,.889,-.654),Vector3(-.057,.961,-.41)],.017,RUBBER,PAINT)
 	files(Vector3(.447,.884,-.309),7,4)
-	clipboard(Vector3(.644,.884,.192),.146)
+	day_sheet(Vector3(.644,.884,.192),.146,3)
 	box_light(Vector3(-.437,2.643,.059),2.31)
 	task_light(room,Vector3(-11.437,2.53,-33.907),3.174,1.163)
 
@@ -321,7 +321,7 @@ func stacks():
 	counter(Vector3.ZERO,2.369,.893,.705,NAVY)
 	solid(Vector3(0,.446,0),Vector3(2.369,.893,.705),"counter")
 	files(Vector3(-1.036,.896,-.036),8,3)
-	clipboard(Vector3(.691,.895,.016),.256)
+	day_sheet(Vector3(.691,.895,.016),.256,1)
 
 func waterworks():
 	region="pump"; ceiling=3.7

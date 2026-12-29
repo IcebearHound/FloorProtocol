@@ -33,7 +33,7 @@ func switchroom():
 			box(Vector3(x,.703+k*.061,.214),Vector3(.785,.038,.041),SAGE,BRUSH,Basis(Vector3.RIGHT,-.34))
 		# The incident controller drives the needles, including post-repair.
 		for dx in [-.235,.235]: dial(Vector3(x+dx,1.769,.186),.187,0.,false)
-		plaque(Vector3(x,2.105,.187),1.051,"1" if s<0 else "3","进 线" if s<0 else "母 联",OXIDE,.185)
+		plaque(Vector3(x,2.105,.187),1.051,"1进线" if s<0 else "3母联",.185)
 		var base=Vector3(x+s*.433,1.177,.213)
 		for y in [0.,.361]:
 			rod(base+Vector3.UP*y,base+Vector3.UP*y+Vector3.BACK*.084,.023,ALLOY,BRUSH)
@@ -79,7 +79,7 @@ func stores():
 			for k in 5: box(p+Vector3(0,.441-k*.045,.04*side),Vector3(.385,.018,.023),OXIDE)
 			box(p+Vector3(.207*side,-.039,.048*side),Vector3(.087,.224,.051),ALLOY,BRUSH)
 			box(p+Vector3(0,.105,.049*side),Vector3(.183,.129,.02),MILK)
-		words(Vector3(x,1.53,.148),"B–%02d"%(j+2),.061,INK)
+			token(Vector3(x,1.531,.149*side),.18,.105,21+j,0. if side>0 else PI)
 	box_light(Vector3(0,2.647,.38),3.291)
 	task_light(room,Vector3(20.53,2.545,4.381),3.618,1.05,false)
 	locate(Vector3(21.777,0,9.511),PI)
@@ -93,7 +93,7 @@ func stores():
 		rod(Vector3(x,1.443,.131),Vector3(x,2.121,.131),.02,ALLOY,BRUSH)
 		box(Vector3(x,1.428,.133),Vector3(.082,.222,.073),CLAY if i%2 else OXIDE,GLAZED)
 		for y in [1.61,2.058]: box(Vector3(x,y,.092),Vector3(.084,.036,.173),ALLOY,BRUSH)
-	plaque(Vector3(0,2.33,.038),1.334,"07","备 件 领 用",CLARET,.215)
+	plaque(Vector3(0,2.33,.038),1.334,"备件领用",.205)
 
 func archive():
 	# Two working surfaces with a return. The aisle at z=-8 remains
@@ -126,7 +126,7 @@ func archive():
 	task_light(room,Vector3(-17.83,2.617,-10),3.67,1.17)
 	locate(Vector3(-16.954,0,-6.756))
 	box_light(Vector3(0,2.793,0),3.657)
-	plaque(Vector3(0,2.529,.046),2.014,"07","转 运 档 案",OXIDE,.26)
+	plaque(Vector3(0,2.529,.046),2.014,"转运档案",.26)
 	for x in [-.879,.879]:
 		rod(Vector3(x,2.684,.046),Vector3(x,2.786,.046),.021,ALLOY,BRUSH)
 	task_light(room,Vector3(-16.551,2.65,-6.012),3.49,.92)
@@ -144,7 +144,7 @@ func pump():
 		conduit(Vector3(x*.662,2.269,0),Vector3(x*.662,3.697,0),.051,ENAMEL)
 	box(Vector3(0,2.125,.199),Vector3(1.106,.089,.819),SAGE,BRUSH)
 	box(Vector3(0,2.064,.396),Vector3(.653,.027,.125),MILK,STRIP)
-	plaque(Vector3(0,1.884,.181),.801,"R","维 护",CLARET,.175)
+	plaque(Vector3(0,1.884,.181),.801,"R维护",.175)
 	tube([Vector3(-.094,1.184,.367),Vector3(-.092,.679,.355),Vector3(-.192,.55,.325),Vector3(-.314,.646,.234),Vector3(-.308,1.183,.133)],.014,INK,PAINT)
 	task_light(room,Vector3(9.,1.972,-58.213),2.543,.732)
 	locate(Vector3(5.391,0,-59.613))

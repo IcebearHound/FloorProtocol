@@ -2,7 +2,8 @@ extends "res://scripts/campaign/route_objects.gd"
 ## One modular steel-and-glass system on both sides of the transfer lift.
 ## A bay is measured along its local X axis. +Z is the public face.
 const Steel=preload("res://scripts/campaign/casting_surface.gd")
-const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Signs=preload("res://scripts/campaign/safe07_signs.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
 const OXIDE=Color("214745")
 const SAGE=Color("658578")
 const MILK=Color("eadfbf")
@@ -54,24 +55,32 @@ func solid(at: Vector3,extent: Vector3,plan: String="wall") -> CollisionShape3D:
 	bodies.add_child(col)
 	return col
 
-func words(at: Vector3,title: String,h: float,tint=IVORY,yaw=0.) -> Label3D:
-	var label=Label3D.new()
-	label.font=FONT; label.font_size=56; label.pixel_size=h/56.
-	label.text=title; label.modulate=tint; label.double_sided=false
-	label.outline_size=0; label.visibility_range_end=19.
-	label.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	label.transform=pose*Transform3D(Basis(Vector3.UP,yaw),at)
-	room.add_child(label)
-	return label
+# Work in the current bay frame also on the back of the lintel. A back
+# print is a second physical insert, not a two-sided mirrored front face.
+func enamel(at: Vector3,w: float,h: float,title: String,yaw=0.,glow=.39):
+	Signs.place(room,pose*at,Vector2(w,h),title,pose.basis*Basis(Vector3.UP,yaw),glow)
 
-func plaque(at: Vector3,w: float,id: String,title: String,accent=CLARET,h=.3):
-	var unit=h*1.55
+func token(at: Vector3,w: float,h: float,index: int,yaw=0.):
+	Press.number(room,pose*at,Vector2(w,h),index,pose.basis*Basis(Vector3.UP,yaw))
+
+# Visitor slips, loan records, observation charts and shift/key handover.
+func day_sheet(at: Vector3,yaw: float,index: int):
+	var frame=pose
+	pose*=Transform3D(Basis(Vector3.UP,yaw),at)
+	soft(Vector3(0,.006,0),Vector3(.25,.012,.342),.014,KRAFT)
+	box(Vector3(0,.016,.004),Vector3(.222,.009,.308),PAPER)
+	var area=Press.tile([0,543,1086],[0,724,1448],index)
+	Press.face(room,pose*Vector3(0,.022,.004),Vector2(.222,.308),"daybook",area,pose.basis*FACE.inverse(),.12)
+	soft(Vector3(0,.023,-.151),Vector3(.098,.023,.038),.006,STEEL,METAL)
+	tube([Vector3(-.032,.031,-.14),Vector3(-.032,.026,-.122),Vector3(.032,.026,-.122),Vector3(.032,.031,-.14)],.003,INK)
+	rod(Vector3(.034,.028,-.032),Vector3(.086,.028,.091),.005,NAVY,PAINT,8)
+	rod(Vector3(.034,.028,-.032),Vector3(.041,.028,-.016),.006,BRASS)
+	pose=frame
+
+func plaque(at: Vector3,w: float,title: String,h: float):
 	box(at,Vector3(w+.064,h+.063,.073),OXIDE,GLAZED)
-	box(at+Vector3.BACK*.04,Vector3(w,h,.022),MILK,STRIP)
-	box(at+Vector3((unit-w)*.5,0,.053),Vector3(unit,h,.013),accent,GLAZED)
-	words(at+Vector3((unit-w)*.5,0,.062),id,h*.61)
-	var line=words(at+Vector3(unit*.5,0,.056),title,minf(h*.51,(w-unit-.12)/maxi(title.length(),1)),Color("0a1e1d"))
-	line.outline_size=2; line.outline_modulate=line.modulate
+	box(at+Vector3.BACK*.04,Vector3(w,h,.022),ALLOY,BRUSH)
+	enamel(at+Vector3.BACK*.054,w,h,title,0.,.46)
 
 # Infill the entire storey. A glazed return has a solid reveal all the
 # way to the ceiling, including the often-missed space beside the desk.
@@ -123,7 +132,7 @@ func staff_door(at: Vector3,yaw: float,w: float,title: String):
 		for y in [.013,.309]: rod(a+Vector3.UP*y,a+Vector3.UP*y-Vector3.BACK*.046*side,.017,ALLOY,BRUSH)
 	box(Vector3(.16-w*.5,1.32,.104),Vector3(.128,.222,.064),RUBBER)
 	box(Vector3(.16-w*.5,1.384,.139),Vector3(.071,.017,.008),CLAY,STRIP)
-	words(Vector3(0,2.323,.064),title,.109)
+	enamel(Vector3(0,2.47,.076),w-.24,(w-.24)*.2,title)
 	for y in [.36,1.06,1.91]:
 		rod(Vector3(w*.5-.062,y,.087),Vector3(w*.5-.062,y+.11,.087),.019,ALLOY,BRUSH)
 

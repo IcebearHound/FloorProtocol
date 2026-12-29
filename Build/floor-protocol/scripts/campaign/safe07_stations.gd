@@ -47,7 +47,7 @@ func oxygen(at: Vector3,angle: float):
 		rod(Vector3(-.789,y,.218),Vector3(.789,y,.218),.017,ALLOY,BRUSH)
 	for x in [-.77,.77]:
 		rod(Vector3(x,.114,.219),Vector3(x,1.211,.219),.027,ALLOY,BRUSH)
-	plaque(Vector3(0,1.815,-.114),1.466,"O₂","医 用 供 氧",OXIDE,.228)
+	plaque(Vector3(0,1.815,-.114),1.466,"医用供氧",.249)
 
 func wash(at: Vector3,angle: float):
 	locate(at,angle)
@@ -82,7 +82,7 @@ func lockers(at: Vector3,angle: float,n: int):
 		box(Vector3(x-.135,1.12,.312),Vector3(.063,.167,.048),ALLOY,BRUSH)
 		rod(Vector3(x-.135,1.11,.331),Vector3(x-.135,1.11,.357),.021,OXIDE,BRUSH)
 		box(Vector3(x,1.721,.305),Vector3(.187,.088,.023),MILK)
-		words(Vector3(x,1.721,.319),"07–%02d"%(i+1),.058,INK)
+		token(Vector3(x,1.721,.319),.183,.086,12+i)
 		for h in [.49,1.141,1.708]:
 			box(Vector3(x+.212,h,.311),Vector3(.033,.092,.039),ALLOY,BRUSH)
 
@@ -121,7 +121,7 @@ func records_cart(at: Vector3,angle: float):
 			box(Vector3(0,y+.041,signum*.277),Vector3(1.409,.056,.017),ALLOY,BRUSH)
 		if y<1.:
 			for signum in [-1,1]: crate(Vector3(signum*.293,y+.034,0),NAVY if y>.5 else KRAFT)
-	clipboard(Vector3(-.34,1.046,.003),-.158)
+	day_sheet(Vector3(-.34,1.046,.003),-.158,1)
 	for j in 3: book(Vector3(.197,1.048+j*.046,-.059),[MILK,CLAY,KRAFT][j],.067*j,1.18)
 
 func instruments(at: Vector3,angle: float):
@@ -142,7 +142,7 @@ func instruments(at: Vector3,angle: float):
 		tube([Vector3(x,1.273,.269),Vector3(x+.061,1.279,.269),Vector3(x+.085,1.313,.269),Vector3(x+.122,1.195,.269),Vector3(x+.154,1.541,.269),Vector3(x+.182,1.277,.269),Vector3(x+.295,1.273,.269)],.005,MILK,STRIP)
 	for j in 4: rod(Vector3(.025,1.14+j*.121,.247),Vector3(.025,1.14+j*.121,.288),.038,KRAFT if j==3 else ALLOY,BRUSH)
 	tube([Vector3(.031,.981,.219),Vector3(.205,.907,.235),Vector3(.218,.897,-.352),Vector3(.218,1.091,-.352)],.014,RUBBER)
-	clipboard(Vector3(.554,.873,.095),.171)
+	day_sheet(Vector3(.554,.873,.095),.171,2)
 	box(Vector3(.674,1.024,-.244),Vector3(.924,.314,.132),MOSS,SHEET)
 	files(Vector3(.346,.872,-.101),8,3)
 	box_light(Vector3(0,2.661,0),2.31)
@@ -153,8 +153,8 @@ func notice(at: Vector3,yaw: float,w: float,text: String,back: String,top=3.2):
 	for x in [-.37,.37]: rod(Vector3(x*w,2.673,0),Vector3(x*w,top-.005,0),.015,ALLOY,BRUSH)
 	box(Vector3(0,2.658,0),Vector3(w,.351,.111),OXIDE,GLAZED)
 	box(Vector3(0,2.505,0),Vector3(w,.026,.128),GOLD,BRUSH)
-	words(Vector3(0,2.675,.062),text,.151,MILK)
-	words(Vector3(0,2.675,-.062),back,.151,MILK,PI)
+	enamel(Vector3(0,2.675,.062),w-.038,.298,text)
+	enamel(Vector3(0,2.675,-.062),w-.038,.298,back,PI)
 
 # The little three-dimensional status bars and pilot remain the live
 # outputs of FacilityTasks. Build the terminal around them in its local
@@ -197,7 +197,7 @@ func console(root: Node3D,key: String):
 			rod(Vector3(x,-.467,-.114),Vector3(x,-.467,.018),.027,ALLOY,BRUSH)
 		rod(Vector3(-.307,-.467,.018),Vector3(.307,-.467,.018),.03,ALLOY,BRUSH)
 		dial(Vector3(-.121,.048,.057),.124,-.96)
-		words(Vector3(.127,.047,.064),"°C",.113,MILK)
+		token(Vector3(.127,.047,.064),.19,.101,28)
 		tube([Vector3(.242,-.232,.048),Vector3(.261,-.411,.072),Vector3(.309,-.534,.07),Vector3(.403,-.452,-.167)],.012,RUBBER,PAINT)
 		return
 	var base=-.52 if office else -.507 if key=="facility_dense" else -.414

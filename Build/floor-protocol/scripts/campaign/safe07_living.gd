@@ -26,7 +26,7 @@ func threshold(side: int):
 		box(Vector3(x,.484,0),Vector3(.084,.954,.245),ALLOY,BRUSH)
 	box(Vector3(0,2.778,0),Vector3(1.68,.844,.181),MILK,GLAZED)
 	box(Vector3(0,2.372,0),Vector3(1.728,.079,.235),OXIDE,GLAZED)
-	plaque(Vector3(0,2.675,.112),1.552,"水","盥洗 / 更衣",MOSS,.267)
+	plaque(Vector3(0,2.675,.112),1.552,"盥洗/更衣",.267)
 	# Flush sill and removable floor grid beneath the wet-side rail.
 	box(Vector3(0,.004,0),Vector3(1.599,.008,.242),ALLOY,BRUSH)
 	for x in [-.68,-.34,0.,.34,.68]:
@@ -85,7 +85,7 @@ func privy(side: int):
 	for i in 5:
 		box(Vector3((i-2)*.069,1.153,-.076),Vector3(.103,2.001,.018),TOWELLING,SHEET,Basis(Vector3.UP,.829 if i%2 else -.829))
 	rod(Vector3(0,2.18,0),Vector3(-side*1.327,2.18,0),.025,ALLOY,BRUSH)
-	words(Vector3(0,1.685,.053),"厕 位",.107)
+	enamel(Vector3(0,1.685,.082),.397,.107,"厕位")
 	locate(Vector3(side*15.505,0,-7.582),-side*PI*.5)
 	soft(Vector3(0,.523,.118),Vector3(.465,.577,.238),.069,CERAMIC,GLAZE)
 	soft(Vector3(0,.828,.118),Vector3(.478,.052,.252),.072,CERAMIC,GLAZE)
@@ -142,7 +142,8 @@ func change(side: int):
 		rod(p+Vector3(-.229,.013,.024),p+Vector3(-.229,.013,.061),.028,GOLD,METAL)
 		box(p+Vector3(-.229,-.056,.065),Vector3(.038,.142,.02),ALLOY,BRUSH)
 		box(p+Vector3(0,.273,.041),Vector3(.308,.16,.029),MILK,GLAZED)
-		words(p+Vector3(0,.275,.058),"%02d"%(([3,4,7,8] if side>0 else [1,2,5,6])[i]),.124,INK)
+		var bed=([3,4,7,8] if side>0 else [1,2,5,6])[i]
+		token(p+Vector3(0,.273,.059),.299,.154,bed-1)
 	# Slatted changing bench with a lower shoe rack.
 	for z in [2.085,2.216,2.347]:
 		for y in [.145,.427]:
@@ -172,6 +173,6 @@ func laundry(side: int):
 	for j in 3: flask(Vector3(-.683+.185*j,.96,.223),TILE if j%2 else OXIDE,1.412,j==1)
 	towel(Vector3(.282,1.689,0),MILK)
 	towel(Vector3(1.018,1.689,0),MOSS)
-	plaque(Vector3(-.765,1.711,.032),1.152,"衣","洗  涤",COVE,.221)
+	plaque(Vector3(-.765,1.711,.032),1.152,"洗涤",.221)
 	box_light(Vector3(0,2.74,.847),1.719)
 	task_light(room,Vector3(side*14.643,2.669,-4.432),3.25,.94,false)

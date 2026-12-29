@@ -2,7 +2,26 @@ extends RefCounted
 ## The two survey sheets use the same physical metre, key and direction of
 ## travel. A corridor and a locked service bay should read differently even
 ## before their names have been printed.
-const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Signs=preload("res://scripts/campaign/safe07_signs.gd")
+const KEY=preload("res://assets/safe07/printing/map_key.png")
+const HALL_ART=preload("res://assets/safe07/printing/map_hall.png")
+const PLANT_ART=preload("res://assets/safe07/printing/map_facility.png")
+const DETAIL_ART=preload("res://assets/safe07/printing/map_detail.png")
+const ANNEX_ART=preload("res://assets/safe07/printing/annex.png")
+const CUTS=[0,158,314,471,628,785,940,1098,1254]
+const HALL=[
+	"西寝室","东寝室","盥洗","更衣","七号梯","候车","行李","休息",
+	"值守","接待登记","医务检查","配餐间","门禁","餐桌","转运廊","调卷"
+]
+const PLANT=[
+	"循环泵房","密集库","医务","配电","办公区","隔离病区","档案室","设备",
+	"接待处","休息室","安保","观察厅","电梯","核验","开关柜","装卸廊"
+]
+const DETAIL=[
+	"留观","回执","监控","清点","茶水","机组","封存","交收",
+	"出库","诊疗","人事","护理","一室","二室","缓冲","泵组"
+]
 const Ink=preload("res://scripts/registry_skin.gd")
 const PAPER=Color("e0e9e0")
 const GROUND=Color("102326")
@@ -16,6 +35,38 @@ const ALERT=Color("ff8268")
 const LEAF=Color("d2ba90")
 const OPEN=Color("83c4b5")
 const BORDER=Color("537578")
+
+# Only the legends are printed. Survey geometry, the true north reference,
+# route, moving door leaves, rescuers and metres are live on both maps.
+static var keys={}
+
+static func _static_init():
+	for set_data in [[HALL,HALL_ART],[PLANT,PLANT_ART],[DETAIL,DETAIL_ART]]:
+		for i in set_data[0].size():
+			keys[set_data[0][i]]=[set_data[1],Rect2(Press.tile([0,627,1254],CUTS,i))]
+	for i in Signs.NEW_WINGS.size():
+		keys[Signs.NEW_WINGS[i]]=[ANNEX_ART,Rect2(Press.strip(Signs.ANNEX,i+3))]
+
+static func caption(canvas: Control,bounds: Rect2,title: String,tint: Color=Color.WHITE):
+	var label=keys[title]
+	canvas.draw_texture_rect_region(label[0],bounds,label[1],tint)
+
+static func custody_tag(canvas: Control,bounds: Rect2,tint: Color=Color.WHITE):
+	canvas.draw_texture_rect_region(KEY,bounds,Rect2(2,629,622,622),tint)
+
+static func key_badge(row: Control,player: bool):
+	var crop=AtlasTexture.new()
+	crop.atlas=KEY
+	crop.region=Rect2(629,630,623,281) if player else Rect2(629,916,623,334)
+	crop.filter_clip=true
+	var badge=TextureRect.new()
+	badge.texture=crop
+	badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	badge.custom_minimum_size=Vector2(104 if player else 88,43)
+	badge.accessibility_name="你的位置" if player else "目的地"
+	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	row.add_child(badge)
 
 static func grid(canvas: Control,origin: Vector2,m: float):
 	var dims=m*(1. if m>=15. else 5.)
@@ -63,10 +114,7 @@ static func compass_pointer(canvas: Control,at: Vector2,v: Vector2):
 
 static func legend(canvas: Control,upper: bool,m: float,units: int):
 	var mask=Color(GROUND,.94)
-	canvas.draw_rect(Rect2(0,0,84,77),mask)
-	Signs.stamp(canvas,Vector2(24,29),"north",25,PAPER)
-	canvas.draw_string(Ink.INDEX,Vector2(38,39),"G" if upper else "07",HORIZONTAL_ALIGNMENT_CENTER,32,27,PAPER)
-	canvas.draw_string(Ink.BODY,Vector2(3,63),"交接层" if upper else "设施层",HORIZONTAL_ALIGNMENT_CENTER,78,16,DIM)
+	canvas.draw_texture_rect_region(KEY,Rect2(6,6,69,69),Rect2(2 if upper else 629,2,622,622))
 	var length=m*units
 	var y=canvas.size.y-21.
 	canvas.draw_rect(Rect2(0,y-39,maxf(79,length+36),60),mask)
