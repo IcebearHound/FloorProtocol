@@ -10,8 +10,11 @@ var extras: Control
 var gift: Control
 var giver: Button
 var face: Button
+var reply: HBoxContainer
+var citation: Label
 var available=false
 var peer=0
+var gift_state=[]
 
 func mount(apps,parent: Control):
 	a=apps
@@ -21,6 +24,18 @@ func mount(apps,parent: Control):
 	parent.add_child(self)
 	status=a.text(self,"",15,Glass.APRICOT)
 	status.hide()
+	reply=a.row(self); reply.name="QuotedMessage"
+	reply.add_theme_constant_override("separation",5)
+	citation=a.text(reply,"",16,Glass.GREEN)
+	citation.autowrap_mode=TextServer.AUTOWRAP_OFF
+	citation.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	citation.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var cancel=a.action(reply,"",clear_quote)
+	cancel.name="CancelQuote"; cancel.tooltip_text="取消引用"; cancel.accessibility_name="取消引用"
+	Glass.circle(cancel,"close")
+	cancel.custom_minimum_size=Vector2(36,36)
+	cancel.size_flags_horizontal=Control.SIZE_SHRINK_END
+	reply.hide()
 	var bar=a.row(self)
 	bar.name="JuxinComposer"
 	bar.add_theme_constant_override("separation",7)
@@ -76,6 +91,23 @@ func mount(apps,parent: Control):
 		b.accessibility_name="发送表情："+b.tooltip_text
 	sync()
 
+func quote(item: Dictionary):
+	var speaker=str(item.speaker).get_slice(" · ",0).left(12)
+	if speaker=="你": speaker=str(a.c.game.local_player.name_tag).left(12)
+	var words=str(item.text).replace("\n"," ")
+	var short_text=words.left(32)+("…" if words.length()>32 else "")
+	a.quotes[a.contact]="「%s：%s」 "%[speaker,short_text]
+	extras.hide(); gift.hide()
+	face.theme_type_variation=&"Button"
+	sync()
+	entry.grab_focus()
+	entry.caret_column=entry.text.length()
+
+func clear_quote():
+	a.quotes.erase(a.contact)
+	sync()
+	entry.grab_focus()
+
 func toggle():
 	if a.at_tail(): a.scroll_chat.call_deferred(a.chat_scroll)
 	gift.hide()
@@ -98,17 +130,29 @@ func sync():
 	available=online and (peer==0 or a.c.game.players.has(peer))
 	entry.placeholder_text="输入消息…" if available else "可保存草稿"
 	giver.disabled=not available
+	if gift.visible:
+		var changes=[available,a.c.social.cents(),a.c.game.players.size()]
+		if gift_state!=changes:
+			gift_state=changes
+			gift.get_meta("refresh").call()
 	face.disabled=not available
-	send.disabled=not available or entry.text.strip_edges().is_empty()
+	var prefix=str(a.quotes.get(a.contact,""))
+	if citation.text!=prefix:
+		var near_tail=a.at_tail()
+		citation.text=prefix; reply.visible=not prefix.is_empty()
+		if near_tail: a.scroll_chat.call_deferred(a.chat_scroll)
+	var used=prefix.length()+entry.text.length()
+	send.disabled=not available or entry.text.strip_edges().is_empty() or used>160
 	var hint=a.c.services.error if a.error_contact==a.contact else ""
 	if not available:
 		hint="网络不可用，恢复连接后再发送。" if not online else "对方已离线，暂时无法发送。"
-	elif hint.is_empty() and entry.text.length()>=140: hint="%d / 160"%entry.text.length()
+	elif used>160: hint="含引用已超出 %d 个字，请精简或取消引用。"%(used-160)
+	elif hint.is_empty() and used>=140: hint="%d / 160"%used
 	status.visible=not hint.is_empty()
 	status.text=hint
 
 func submit(value: String):
-	if not available or value.strip_edges().is_empty(): return
+	if not available or value.strip_edges().is_empty() or send.disabled: return
 	a.send_message(value,"",true)
 
 func shortcut(value: String,emoji: String):

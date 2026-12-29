@@ -1,7 +1,6 @@
 extends RefCounted
 var phone
 var tab="chat"
-var role_page="profile"
 var showing_code=false
 var world_show=false
 var code_kind="friend"
@@ -19,6 +18,8 @@ var transfer_peer=0
 var transfer_kind="receive"
 var scanned_code=""
 var amount: LineEdit
+var send_transfer: Button
+var amount_stamp=[]
 var error_label: Label
 var balance_label: Label
 const Finance=preload("res://scripts/campaign/phone_finance.gd")
@@ -34,7 +35,7 @@ var content_drag: Node
 const Directory=preload("res://scripts/campaign/juxin_directory.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Drag=preload("res://scripts/campaign/phone_drag_scroll.gd")
-const TABS=[["chat","聊天","talk"],["contacts","联系人","contact"],["role","角色","person"],["wallet","钱包","wallet"]]
+const TABS=[["chat","巨信","talk"],["contacts","通讯录","contact"],["discover","发现","compass"],["role","我","person"]]
 var directory: Directory
 var queries={}
 var unread_only=false
@@ -45,6 +46,206 @@ var training_stamp=0
 var unread_badge: Label
 var code_scroll=0
 var badge_revision=-1
+
+# The local route stack only holds identifiers and scroll offsets. It must
+# never retain a Control, trigger a story read on a profile, or outlive a save.
+const Pages=preload("res://scripts/campaign/juxin_pages.gd")
+const TITLES={"chat":"巨信","contacts":"通讯录","discover":"发现","role":"我","wallet":"巨信钱包",
+	"person":"详细资料","info":"聊天信息","history":"查找聊天记录","saved":"我的收藏","character":"个人资料","training":"能力训练"}
+var pages: Pages
+var stack=[]
+var section=""
+var subject=""
+var needle=""
+var saved={}
+var pinned={}
+var history=[]
+var reveal_id=""
+var restore_thread=-1
+var lookup_limit=24
+
+func clear_routes():
+	stack.clear(); section=""; subject=""; needle=""
+	reveal_id=""; reveal=""; restore_thread=-1; lookup_limit=24
+
+func new_session():
+	clear_routes()
+	saved.clear(); pinned.clear(); history.clear()
+	tab="chat"; return_tab="chat"; return_offset=0
+	queries.clear(); unread_only=false
+	last_contact=""; borrowing=false
+
+func current_frame() -> Dictionary:
+	var a=phone.apps
+	var y=c_scroll().scroll_vertical
+	if is_instance_valid(a.chat_body): y=-1 if a.at_tail() else a.chat_scroll.scroll_vertical
+	return {"tab":tab,"contact":a.contact,"section":section,"subject":subject,
+		"query":needle,"y":y,"limit":lookup_limit,"history":history if section in ["info","history"] else []}
+
+func redraw():
+	c_scroll().scroll_vertical=0
+	phone.open("juxin",false)
+
+func push(kind: String,key: String=""):
+	close_tools()
+	stack.append(current_frame())
+	section=kind; subject=key; needle=""; lookup_limit=24
+	if kind=="wallet":
+		book.reset(); tab="wallet"; section=""
+	redraw()
+
+func restore_frame(frame: Dictionary,hit: String=""):
+	tab=frame.tab; section=frame.section
+	subject=frame.subject; needle=frame.query; lookup_limit=frame.limit
+	history=frame.history
+	phone.apps.contact=frame.contact
+	var conversation=section.is_empty() and tab=="chat" and not frame.contact.is_empty()
+	restore_thread=frame.y if conversation and hit.is_empty() else -1
+	reveal_id=hit
+	redraw()
+	if not conversation: restore_list(chrome,maxi(0,int(frame.y)))
+
+func lookup_person(key: String) -> Dictionary:
+	var own=phone.c.game.multiplayer.get_unique_id()
+	if key=="peer:"+str(own):
+		return {"key":key,"name":str(phone.c.game.local_player.name_tag),"note":"我"}
+	for person in phone.apps.contacts():
+		if person.key==key: return person
+	return {}
+
+func to_chat(key: String,hit: String=""):
+	close_tools()
+	if lookup_person(key).is_empty():
+		phone.c.message("这段会话已不在当前通讯录中。"); return
+	# A group member can lead through their profile to a private chat.
+	# Returning to a chat already in this path must not create a loop.
+	for i in range(stack.size()-1 if hit.is_empty() else -1,-1,-1):
+		var entry=stack[i]
+		if entry.tab=="chat" and entry.section.is_empty() and entry.contact==key:
+			stack.resize(i+1)
+			restore_frame(stack.pop_back(),hit)
+			return
+	stack.append(current_frame())
+	section=""; subject=""; needle=""
+	phone.apps.contact=key; tab="chat"; reveal_id=hit
+	redraw()
+
+func transfer_to(peer: int):
+	if not phone.online() or not phone.c.game.players.has(peer): return
+	code_scroll=c_scroll().scroll_vertical
+	transfer_peer=peer; transfer_kind="receive"
+	redraw()
+
+func back():
+	if close_tools(): return
+	if showing_code or not unavailable_code.is_empty() or transfer_peer!=0:
+		back_detail()
+	elif borrowing:
+		borrowing=false; redraw()
+	elif tab=="wallet" and not book.focus.is_empty():
+		book.back(self)
+	elif not stack.is_empty():
+		restore_frame(stack.pop_back())
+	elif not section.is_empty() or tab=="wallet":
+		go("role")
+	elif tab=="chat" and not phone.apps.contact.is_empty():
+		back_to_list()
+	else: phone.open("home")
+
+func open_person(key: String):
+	if not lookup_person(key).is_empty(): push("person",key)
+
+func portrait(key: String,title: String):
+	var pane=sheet("PortraitSheet",332)
+	var image=phone.apps.Avatar.add(pane,phone.c,key,title,216)
+	image.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	var caption=phone.apps.text(pane,title,20)
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+	caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	phone.apps.action(pane,"完成",close_tools).theme_type_variation=&"PhoneQuiet"
+
+func sheet(id: String,height: int) -> VBoxContainer:
+	close_tools()
+	tools=Button.new(); tools.name="JuxinTools"; tools.focus_mode=Control.FOCUS_NONE
+	chrome.add_child(tools); tools.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim=Glass.plate(Color("050a0eba"),14)
+	for state in ["normal","hover","pressed"]: tools.add_theme_stylebox_override(state,dim)
+	tools.pressed.connect(close_tools)
+	var tray=PanelContainer.new(); tray.name=id
+	tray.add_theme_stylebox_override("panel",Glass.plate(Color("19232c"),20,14))
+	tools.add_child(tray); tray.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tray.offset_top=-height
+	var pane=VBoxContainer.new()
+	pane.add_theme_constant_override("separation",10)
+	tray.add_child(pane)
+	var move=tray.create_tween().set_ignore_time_scale(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	move.tween_property(tray,"offset_top",-float(height),.16).from(40.-height)
+	return pane
+
+func message_menu(item: Dictionary,from_saved=false):
+	var a=phone.apps
+	var pane=sheet("MessageActions",322)
+	var line=a.row(pane)
+	var avatar=a.Avatar.add(line,phone.c,item.person,item.speaker.get_slice(" · ",0),36)
+	avatar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var title=a.text(line,item.speaker,17,Glass.MUTED)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var scroller=ScrollContainer.new()
+	scroller.custom_minimum_size.y=110
+	scroller.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	pane.add_child(scroller)
+	var drag=Drag.new(); scroller.add_child(drag); drag.setup(scroller)
+	a.text(scroller,item.text,18)
+	var row=a.row(pane)
+	row.add_theme_constant_override("separation",8)
+	var options=[["copy","复制"],["star","取消收藏" if saved.has(item.id) else "收藏"]]
+	if from_saved: options.append(["talk","原会话"])
+	elif is_instance_valid(a.composer): options.append(["quote","引用"])
+	for action in options:
+		var b=a.action(row,action[1],message_action.bind(item,action[0],from_saved))
+		b.name="Message_"+action[0]
+		b.icon=Glass.glyph(action[0])
+		b.expand_icon=true; b.add_theme_constant_override("icon_max_width",27)
+		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_font_size_override("font_size",16); b.custom_minimum_size.y=68
+		if action[0]=="star" and saved.has(item.id): b.add_theme_color_override("icon_normal_color",Glass.APRICOT)
+		if action[0]=="copy": b.disabled=not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
+	a.action(pane,"取消",close_tools).theme_type_variation=&"PhoneQuiet"
+
+func message_action(item: Dictionary,kind: String,from_saved: bool):
+	close_tools()
+	match kind:
+		"copy":
+			DisplayServer.clipboard_set(item.text)
+			notice("已复制")
+		"star":
+			if not saved.erase(item.id): saved[item.id]=item.duplicate()
+			if from_saved:
+				var offset=c_scroll().scroll_vertical
+				redraw()
+				restore_list(chrome,offset)
+			notice("已收藏" if saved.has(item.id) else "已取消收藏")
+		"quote":
+			if item.thread==phone.apps.contact and is_instance_valid(phone.apps.composer):
+				phone.apps.composer.quote(item)
+		"talk": to_chat(item.thread,item.id)
+
+func notice(words: String):
+	if not is_instance_valid(chrome): return
+	var label=phone.apps.text(chrome,words,17)
+	label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_stylebox_override("normal",Glass.plate(Color("304451f5"),17,12))
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	label.offset_left=-94; label.offset_right=94; label.offset_top=-27; label.offset_bottom=27
+	var t=label.create_tween().set_ignore_time_scale(true)
+	t.tween_interval(.85)
+	t.tween_property(label,"modulate:a",0.,.18)
+	t.tween_callback(label.queue_free)
 
 func unread_counts() -> Dictionary:
 	var services=phone.c.services
@@ -66,6 +267,7 @@ func unread_total() -> int:
 	return total
 
 func open_thread(key: String):
+	stack.clear(); restore_thread=-1; reveal_id=""
 	return_tab=tab
 	return_offset=c_scroll().scroll_vertical
 	phone.apps.contact=key
@@ -80,19 +282,19 @@ func back_to_list():
 	# A read conversation should not land on an apparently empty inbox.
 	if unread_only and unread_total()==0: unread_only=false
 	phone.open("juxin",false)
-	restore_list(directory,return_offset)
+	restore_list(chrome,return_offset)
 	return_tab="chat"; return_offset=0
 
-func restore_list(index: Directory,offset: int):
-	if offset<=0 or not is_instance_valid(index): return
-	await index.get_tree().process_frame
-	if is_instance_valid(index) and directory==index:
+func restore_list(page_view: Control,offset: int):
+	if offset<=0 or not is_instance_valid(page_view): return
+	await page_view.get_tree().process_frame
+	if is_instance_valid(page_view) and chrome==page_view:
 		c_scroll().scroll_vertical=offset
 
 func clear_chrome():
 	close_tools()
-	directory=null; unread_badge=null
-	balance_label=null; amount=null
+	directory=null; unread_badge=null; pages=null
+	balance_label=null; amount=null; send_transfer=null; amount_stamp=[]
 	if is_instance_valid(content_drag): content_drag.cancel(); content_drag.get_parent().remove_child(content_drag); content_drag.queue_free()
 	content_drag=null
 	if is_instance_valid(chrome):
@@ -122,33 +324,33 @@ func build_chrome():
 	header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	header.offset_bottom=50
 	var selected={}
-	if tab=="chat" and not showing_code and unavailable_code.is_empty() and transfer_peer==0 and not a.contact.is_empty():
+	if section.is_empty() and tab=="chat" and not showing_code and unavailable_code.is_empty() and transfer_peer==0 and not a.contact.is_empty():
 		for person in a.contacts():
 			if person.key==a.contact: selected=person; break
 	var detail=showing_code or not unavailable_code.is_empty() or transfer_peer!=0
-	var back=phone.button("",func():
-		if detail: back_detail()
-		elif borrowing: go("wallet")
-		elif tab=="wallet" and not book.focus.is_empty(): book.back(self)
-		elif not selected.is_empty(): back_to_list()
-		else: phone.open("home"),44)
-	back.name="JuxinBack"; Glass.circle(back,"back")
-	back.tooltip_text="返回" if detail or borrowing or (tab=="wallet" and not book.focus.is_empty()) else "返回列表" if not selected.is_empty() else "主屏幕"
-	header.add_child(back)
+	var forward=tab=="wallet" or not section.is_empty() or not stack.is_empty()
+	var return_button=phone.button("",back,44)
+	return_button.name="JuxinBack"; Glass.circle(return_button,"back")
+	return_button.tooltip_text="返回" if detail or forward or not selected.is_empty() else "主屏幕"
+	return_button.accessibility_name=return_button.tooltip_text
+	header.add_child(return_button)
 	if selected.is_empty():
-		var caption={"wallet":"巨信钱包","role":"我的角色","chat":"巨信","contacts":"联系人"}[tab]
+		var caption=TITLES[section if not section.is_empty() else tab]
 		if showing_code or not unavailable_code.is_empty(): caption=CODES[code_kind][0]
 		elif transfer_peer!=0: caption="转账" if transfer_kind=="receive" else "收款请求"
 		elif borrowing: caption="借款与抵押"
 		elif tab=="wallet" and not book.focus.is_empty(): caption="账单详情"
-		var title=a.text(header,caption,23)
+		if section=="info" and subject=="team" and not detail: caption="群聊信息"
+		var title=a.text(header,caption,22)
 		title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		title.autowrap_mode=TextServer.AUTOWRAP_OFF
+		title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	else:
 		var identity=a.row(header)
 		identity.name="JuxinChatIdentity"
 		identity.add_theme_constant_override("separation",11)
-		var face=a.Avatar.add(identity,c,str(selected.key),str(selected.name),42)
-		face.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		a.chat_avatar(identity,str(selected.key),str(selected.name),42,push.bind("info",a.contact)).size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		var summary=VBoxContainer.new()
 		summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		summary.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -159,13 +361,21 @@ func build_chrome():
 		for text in [title,note]:
 			text.autowrap_mode=TextServer.AUTOWRAP_OFF
 			text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var plus=phone.button("",show_tools,44); plus.name="JuxinPlus"
-	plus.tooltip_text="扫一扫与二维码"; Glass.circle(plus,"plus"); header.add_child(plus)
-	plus.add_theme_color_override("icon_normal_color",Glass.GREEN)
+	if not selected.is_empty():
+		var info=phone.button("",push.bind("info",a.contact),44)
+		info.name="JuxinChatInfo"; info.tooltip_text="聊天信息"; info.accessibility_name=info.tooltip_text
+		Glass.circle(info,"more"); header.add_child(info)
+	elif transfer_peer==0 and section.is_empty() and not borrowing:
+		var plus=phone.button("",show_tools,44); plus.name="JuxinPlus"
+		plus.tooltip_text="扫一扫与二维码"; plus.accessibility_name=plus.tooltip_text
+		Glass.circle(plus,"plus"); header.add_child(plus)
+		plus.add_theme_color_override("icon_normal_color",Glass.GREEN)
 	var close=phone.button("",c.close_panel,44)
 	Glass.circle(close,"close"); close.tooltip_text="收起手机"; header.add_child(close)
 	c.panel_body.get_node("PhoneAppHeader").hide()
-	if not selected.is_empty() or detail: return
+	if not selected.is_empty() or detail or forward:
+		content_margin.add_theme_constant_override("margin_bottom",10)
+		return
 	make_tabs()
 
 func make_tabs():
@@ -193,7 +403,7 @@ func make_tabs():
 		button.add_theme_color_override("icon_normal_color",color)
 		if active:
 			button.accessibility_description="已选中"
-			button.add_theme_stylebox_override("normal",Glass.plate(Color("15332f"),15,6))
+			button.add_theme_font_override("font",Glass.emphasis())
 		if item[0]=="chat":
 			unread_badge=Glass.badge(button,0)
 			unread_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -218,16 +428,7 @@ func show_tools():
 	if close_tools(): return
 	# The tray stays on the glass. Tapping outside dismisses it without
 	# replacing a conversation, a draft or the scroll position underneath.
-	tools=Button.new(); tools.name="JuxinTools"; tools.focus_mode=Control.FOCUS_NONE
-	chrome.add_child(tools); tools.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dim=StyleBoxFlat.new(); dim.bg_color=Color("0b0c10d4"); dim.set_corner_radius_all(12)
-	for state in ["normal","hover","pressed"]: tools.add_theme_stylebox_override(state,dim)
-	tools.pressed.connect(close_tools)
-	var sheet=PanelContainer.new(); sheet.name="ShareTray"
-	sheet.add_theme_stylebox_override("panel",phone.apps.Glass.style("base",14))
-	tools.add_child(sheet); sheet.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	sheet.offset_top=-246
-	var column=VBoxContainer.new(); column.add_theme_constant_override("separation",12); sheet.add_child(column)
+	var column=sheet("ShareTray",246)
 	var scan=tray_key(column,"scan","扫一扫",Color("a8e1c4"))
 	scan.custom_minimum_size.y=88
 	scan.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -240,8 +441,6 @@ func show_tools():
 		var key=tray_key(codes,kind,CODES[kind][0],CODES[kind][2])
 		key.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; key.custom_minimum_size.y=112
 		key.add_theme_constant_override("v_separation",10)
-	var motion=sheet.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	motion.tween_property(sheet,"offset_top",-246.,.16).from(-192.)
 
 func tray_key(parent: Control,kind: String,title: String,tone: Color) -> Button:
 	var key=Button.new(); key.name="Juxin_"+kind; key.text=title
@@ -269,6 +468,7 @@ func conversation_workspace() -> VBoxContainer:
 	workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); workspace.offset_top=66; workspace.offset_left=5; workspace.offset_right=-5; workspace.offset_bottom=-2
 	return workspace
 func go(value: String):
+	clear_routes()
 	borrowing=false
 	phone.apps.contact=""
 	return_tab="chat"; return_offset=0
@@ -290,28 +490,22 @@ func page():
 	if not unavailable_code.is_empty(): unavailable_code_page(); return
 	if showing_code: code_page(); return
 	if transfer_peer!=0: transfer_page(); return
-	if tab=="contacts" and not phone.online(): a.offline(); return
+	if section=="character":
+		c.character_panel.c=c
+		c.character_panel.page(phone)
+		return
+	if section=="training":
+		training_stamp=hash([c.social.cents(),c.public.get("upgrades",{})])
+		a.upgrades()
+		return
+	if not section.is_empty() or tab in ["role","discover"]:
+		pages=Pages.new(); pages.mount(self)
+		return
 	match tab:
 		"chat":
 			a.messages()
 		"contacts": show_directory(true)
-		"role":
-			var controls=a.row(c.panel_body)
-			controls.add_theme_constant_override("separation",6)
-			for option in [["profile","资料"],["training","训练"]]:
-				var button=a.action(controls,option[1],choose_role.bind(option[0]))
-				button.theme_type_variation=&"PhoneMint" if role_page==option[0] else &"PhoneQuiet"
-			a.action(controls,"好友码",show_code.bind("friend"),"share_friend")
-			if role_page=="training":
-				training_stamp=hash([c.social.cents(),c.public.get("upgrades",{})])
-				a.upgrades()
-			else: c.character_panel.c=c; c.character_panel.page(phone)
 		"wallet": wallet()
-
-func choose_role(value: String):
-	role_page=value
-	c_scroll().scroll_vertical=0
-	phone.open("juxin",false)
 
 func show_directory(people: bool=false):
 	directory=Directory.new()
@@ -328,10 +522,10 @@ func borrow_page():
 	phone.open("juxin",false)
 
 func back_detail():
-	var code=showing_code or not unavailable_code.is_empty()
+	var code=showing_code or not unavailable_code.is_empty() or transfer_peer!=0
 	showing_code=false; world_show=false; unavailable_code=""; transfer_peer=0
 	phone.open("juxin",false)
-	if code: c_scroll().set_deferred("scroll_vertical",code_scroll)
+	if code: restore_list(chrome,code_scroll)
 
 func show_code(kind: String):
 	if not showing_code and unavailable_code.is_empty(): code_scroll=c_scroll().scroll_vertical
@@ -386,6 +580,16 @@ func code_page():
 	code_texture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	code_texture.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	ticket.add_child(code_texture)
+	var hints=a.row(work)
+	hints.add_theme_constant_override("separation",6)
+	for kind in CODES:
+		var pick=a.action(hints,CODES[kind][0],show_code.bind(kind))
+		pick.name="CodePicker_"+kind
+		pick.disabled=kind==code_kind
+		if pick.disabled:
+			pick.add_theme_color_override("font_disabled_color",Glass.GREEN)
+			pick.add_theme_stylebox_override("disabled",Glass.plate(Color("173d36"),12,7))
+		else: pick.theme_type_variation=&"PhoneQuiet"
 	var hint=a.text(work,CODES[code_kind][1],17,CODES[code_kind][2])
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	present_code=phone.button("",func(): world_show=true; c.close_panel())
@@ -399,6 +603,7 @@ func code_page():
 	refresh_code()
 
 func scanned(result: Dictionary):
+	clear_routes(); phone.apps.contact=""
 	var c=phone.c
 	if result.kind=="friend":
 		c.social.request("friend",result.payload)
@@ -425,6 +630,7 @@ func transfer_page():
 	unit.custom_minimum_size.x=32; unit.autowrap_mode=TextServer.AUTOWRAP_OFF
 	unit.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; unit.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	amount=LineEdit.new(); amount.name="JuxinTransferAmount"; amount.placeholder_text="0.00"
+	amount.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
 	amount.max_length=12; amount.custom_minimum_size.y=68; amount.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	amount.add_theme_font_size_override("font_size",30); line.add_child(amount)
 	var funds=a.row(bill)
@@ -435,18 +641,68 @@ func transfer_page():
 	var buttons=a.row(work)
 	var cancel=phone.button("取消",back_detail,102)
 	cancel.icon=null; buttons.add_child(cancel)
-	var send=phone.button("确认转账" if transfer_kind=="receive" else "请求对方确认付款",submit_transfer)
-	send.name="JuxinSend"; send.icon=null; send.custom_minimum_size.y=56; send.theme_type_variation="PhoneMint"
-	buttons.add_child(send)
+	send_transfer=phone.button("转账" if transfer_kind=="receive" else "发起收款",submit_transfer)
+	send_transfer.name="JuxinSend"; send_transfer.icon=null
+	send_transfer.custom_minimum_size.y=56; send_transfer.theme_type_variation="PhoneMint"
+	buttons.add_child(send_transfer)
+	amount.text_changed.connect(func(_text): refresh_amount())
+	refresh_amount()
+
+func refresh_amount():
+	var cents=phone.c.social.cents()
+	var current=[amount.text,cents]
+	if current==amount_stamp: return
+	amount_stamp=current
+	var value=Finance.Bank.amount(amount.text)
+	var empty=amount.text.strip_edges().is_empty()
+	var pay=transfer_kind=="receive"
+	var issue=""
+	if not empty:
+		if value<=0: issue="请输入大于零的金额，最多两位小数。"
+		elif value>100000000: issue="单笔金额不能超过 ¥1,000,000。"
+		elif pay and value>cents: issue="零钱不足，还差 "+Finance.Cash.money(value-cents)
+	send_transfer.disabled=empty or not issue.is_empty()
+	error_label.add_theme_color_override("font_color",Glass.GREEN if issue.is_empty() else Glass.DANGER)
+	if empty: error_label.text=""
+	elif not issue.is_empty(): error_label.text=issue
+	elif pay: error_label.text="转账后零钱 "+Finance.Cash.money(cents-value)
+	else: error_label.text="对方确认后，收款 "+Finance.Cash.money(value)
+
 func submit_transfer():
-	var clean=amount.text.strip_edges(); var pieces=clean.split(".")
-	if pieces.size()>2 or pieces[0].is_empty() or not pieces[0].is_valid_int() or clean.begins_with("-") or clean.begins_with("+") or (pieces.size()==2 and (pieces[1].length()>2 or pieces[1].is_empty() or not pieces[1].is_valid_int())): transfer_error("请输入有效金额，最多两位小数。"); return
-	var value=int(pieces[0])*100+(int((pieces[1]+"00").left(2)) if pieces.size()==2 else 0)
-	if value<=0 or value>100000000: transfer_error("请输入大于零的金额。"); return
+	var value=Finance.Bank.amount(amount.text)
+	if value<=0: transfer_error("请输入有效金额，最多两位小数。"); return
+	if value>100000000: transfer_error("单笔金额不能超过 ¥1,000,000。"); return
 	if transfer_kind=="receive" and value>phone.c.social.cents(): transfer_error("零钱余额不足。"); return
-	var nonce=Crypto.new().generate_random_bytes(12).hex_encode()
-	phone.c.social.request("transfer",str(transfer_peer)+"|"+str(value)+"|"+nonce) if transfer_kind=="receive" else phone.c.social.request("collect",scanned_code+"|"+str(value))
-	transfer_peer=0; phone.open("juxin",false)
+	var pane=sheet("ReviewTransfer",271)
+	var a=phone.apps
+	var title="确认转账" if transfer_kind=="receive" else "确认发起收款"
+	a.text(pane,title,19,Glass.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var recipient=phone.c.social.player_name(transfer_peer)
+	var who=a.text(pane,("转给  " if transfer_kind=="receive" else "向其收款  ")+recipient,20)
+	who.autowrap_mode=TextServer.AUTOWRAP_OFF; who.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	who.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	a.text(pane,Finance.Cash.money(value),32).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var confirm=a.action(pane,title,confirm_transfer.bind(transfer_peer,recipient,value))
+	confirm.name="JuxinTransferConfirm"; confirm.custom_minimum_size.y=48
+	confirm.theme_type_variation=&"PhoneMint"
+	a.action(pane,"返回修改",close_tools).theme_type_variation=&"PhoneQuiet"
+
+func confirm_transfer(peer: int,recipient: String,value: int):
+	close_tools()
+	if peer!=transfer_peer or not is_instance_valid(amount) or value!=Finance.Bank.amount(amount.text): return
+	var c=phone.c
+	if not phone.online() or not c.game.players.has(peer) or recipient!=c.social.player_name(peer):
+		transfer_error("联系人状态有变，请重新核对。"); return
+	if transfer_kind=="receive":
+		if value>c.social.cents(): transfer_error("零钱余额不足。"); return
+		var nonce=Crypto.new().generate_random_bytes(12).hex_encode()
+		c.social.request("transfer",str(peer)+"|"+str(value)+"|"+nonce)
+	else:
+		if c.social.verify_code(scanned_code,"pay")!=peer:
+			transfer_error("付款码已更新，请重新扫码。"); return
+		c.social.request("collect",scanned_code+"|"+str(value))
+	back_detail()
+
 func transfer_error(text: String):
 	error_label.text=text; phone.c.game.sound.ui("error")
 func tick():
@@ -455,7 +711,7 @@ func tick():
 		if not phone.online() and showing_code: unavailable_code=code_kind
 		showing_code=false; transfer_peer=0; phone.open("juxin",false); return
 	if transfer_peer!=0 and not phone.c.game.players.has(transfer_peer):
-		go(tab)
+		back_detail()
 		return
 	if is_instance_valid(tools): return
 	if badge_revision!=phone.c.services.revision: update_badge()
@@ -464,6 +720,14 @@ func tick():
 	if showing_code and is_instance_valid(code_texture) and last_revision!=phone.c.social.revision:
 		refresh_code(); last_revision=phone.c.social.revision
 	if is_instance_valid(balance_label): balance_label.text=phone.c.social.formatted()
+	if is_instance_valid(pages):
+		pages.tick()
+		return
+	if section=="training":
+		var c=phone.c
+		if training_stamp!=hash([c.social.cents(),c.public.get("upgrades",{})]): phone.open("juxin",false)
+		return
+	if section=="character": return
 	if tab=="chat" and not showing_code and transfer_peer==0:
 		var stamp=hash(phone.c.social.own.get("packets",[]))
 		if stamp!=gifts_stamp:
@@ -478,10 +742,8 @@ func tick():
 			directory.refresh()
 		last_revision=phone.c.social.revision
 		return
-	if tab=="role" and role_page=="training" and not showing_code and unavailable_code.is_empty():
-		var c=phone.c
-		if training_stamp!=hash([c.social.cents(),c.public.get("upgrades",{})]): phone.open("juxin",false)
+	if transfer_peer!=0 and is_instance_valid(amount):
+		refresh_amount()
 		return
-	if transfer_peer!=0 and is_instance_valid(amount): return
 	if is_instance_valid(phone.apps.entry) and phone.apps.entry.has_focus(): return
 	if last_revision!=phone.c.social.revision and tab in ["wallet","contacts"]: phone.open("juxin",false)

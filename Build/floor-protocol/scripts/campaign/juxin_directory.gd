@@ -65,6 +65,9 @@ func open_first(_value: String):
 			return
 
 func open_result(key: String):
+	if people and key not in ["delivery","notice"]:
+		app.push("person",key)
+		return
 	for record in matches:
 		if record.key==key:
 			app.reveal=record.match_text
@@ -142,6 +145,7 @@ func refresh():
 		# Keep the original order within the two groups, including the
 		# authored priority of simultaneous story and optional messages.
 		rows=rows.filter(func(row):return unread.has(row.key))+rows.filter(func(row):return not unread.has(row.key))
+		rows=rows.filter(func(row):return app.pinned.has(row.key))+rows.filter(func(row):return not app.pinned.has(row.key))
 	else:
 		var recent=rows.filter(func(person):return person.key==app.last_contact)
 		if not recent.is_empty():
@@ -166,7 +170,7 @@ func refresh():
 		var fresh=people and peer>0 and key==app.last_contact
 		var label=contact_button(line,person,words,stamp,count,fresh)
 		if people and peer>0:
-			var pay=app.phone.button("转账",transfer.bind(peer),72)
+			var pay=app.phone.button("转账",app.transfer_to.bind(peer),72)
 			pay.name="TransferTo_"+str(peer)
 			pay.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 			pay.icon=null; pay.add_theme_font_size_override("font_size",16)
@@ -178,10 +182,6 @@ func refresh():
 	a.contact_signature=a.contacts_revision()
 	apply_filter()
 
-func transfer(peer: int):
-	app.transfer_peer=peer; app.transfer_kind="receive"
-	app.phone.open("juxin",false)
-
 func single_line(label: Label):
 	label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	label.clip_text=true
@@ -189,13 +189,17 @@ func single_line(label: Label):
 
 func contact_button(parent: Control,person: Dictionary,words: String,stamp: String,count: int,fresh: bool):
 	var key=str(person.key)
-	var title=str(person.name)
+	var title=str(person.name).get_slice(" · ",0) if key.begins_with("npc:") else str(person.name)
+	var pinned=not people and app.pinned.has(key)
 	var tile=a.action(parent,"",open_result.bind(key))
 	tile.name=("JuxinConversation_"+key).validate_node_name()
 	tile.custom_minimum_size.y=75 if people else 80
 	tile.theme_type_variation=&"PhoneQuiet"
 	tile.accessibility_name=title+"，"+words
 	if count>0: tile.accessibility_description="%d 条未读"%count
+	if pinned:
+		tile.add_theme_stylebox_override("normal",Glass.plate(Color("1b2a30"),9))
+		tile.accessibility_description+="，已置顶"
 	if fresh: tile.add_theme_stylebox_override("normal",Glass.plate(Color("1d443e"),14))
 	var row=a.row(tile)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -213,6 +217,11 @@ func contact_button(parent: Control,person: Dictionary,words: String,stamp: Stri
 	var caption=a.text(heading,title,18)
 	caption.add_theme_font_override("font",Glass.emphasis())
 	single_line(caption)
+	if pinned:
+		var pin=TextureRect.new()
+		pin.texture=Glass.glyph("pin"); pin.modulate=Glass.GREEN
+		pin.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; pin.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pin.custom_minimum_size.x=18; heading.add_child(pin)
 	if not stamp.is_empty():
 		var time=a.text(heading,stamp,14,Glass.GREEN if count else Glass.MUTED)
 		time.size_flags_horizontal=Control.SIZE_SHRINK_END

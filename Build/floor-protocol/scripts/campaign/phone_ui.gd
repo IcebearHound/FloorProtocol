@@ -355,10 +355,12 @@ func open(page: String,sound: bool=true):
 	if page=="terminal" and c.phone_facility.active(): page="monitor"
 	elif page=="monitor" and c.active and (c.public.get("cameras",{}).is_empty() or not c.public.flags.get("terminal_unlocked",false)): page="terminal"
 	if page in ["messages","wallet","character","upgrades"]:
-		juxin.borrowing=false
+		juxin.clear_routes()
+		juxin.borrowing=false; juxin.transfer_peer=0
+		juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
 		if page!="wallet": juxin.book.reset()
 		juxin.tab={"messages":"chat","wallet":"wallet","character":"role","upgrades":"role"}[page]
-		if page=="upgrades": juxin.role_page="training"
+		if page in ["character","upgrades"]: juxin.section="training" if page=="upgrades" else "character"
 		page="juxin"
 	if page in ["evidence","dialogue"]: apps.records_tab="线索对照" if page=="evidence" else "对话与通话"; page="records"
 	if page=="pets": apps.store_section="宠物寄养"; page="shop"
@@ -781,7 +783,7 @@ func launcher_icon(parent: Control,key: String,unread: int=0) -> Button:
 	b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	b.pressed.connect(open.bind(key))
+	b.pressed.connect(juxin.go.bind("chat") if key=="juxin" else open.bind(key))
 	parent.add_child(b)
 	if unread>0:
 		var badge=apps.Glass.badge(b,unread)

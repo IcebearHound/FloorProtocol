@@ -14,6 +14,8 @@ var phone
 var c
 var contact=""
 var drafts={}
+var quotes={}
+var chat_targets={}
 var entry: LineEdit
 var chat_body: VBoxContainer
 var chat_scroll: ScrollContainer
@@ -552,27 +554,50 @@ func sync_composer():
 
 func send_message(value: String,emoji: String="",from_draft: bool=false):
 	if value.strip_edges().is_empty() and emoji.is_empty(): return
+	var reply=str(quotes.get(contact,"")) if from_draft else ""
+	if (reply+value).length()>160: return
 	error_contact=contact
-	var nonce=c.services.send(0 if contact=="team" else int(contact.trim_prefix("peer:")),value,emoji)
-	if from_draft: pending_drafts[contact]={"nonce":nonce,"text":value}
+	var nonce=c.services.send(0 if contact=="team" else int(contact.trim_prefix("peer:")),reply+value,emoji)
+	if from_draft: pending_drafts[contact]={"nonce":nonce,"text":value,"quote":reply}
 
 func acknowledge(thread: String,nonce: int):
 	var ack=pending_drafts.get(thread,{})
 	if ack.get("nonce",-1)!=nonce: return
 	pending_drafts.erase(thread)
-	if drafts.get(thread,"")!=ack.text: return
-	drafts.erase(thread)
+	if drafts.get(thread,"")!=ack.text or quotes.get(thread,"")!=ack.get("quote",""): return
+	drafts.erase(thread); quotes.erase(thread)
 	if thread==contact and is_instance_valid(entry) and entry.text==ack.text:
 		entry.clear()
 		sync_composer()
 
-func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: int=0):
+func chat_avatar(parent: Control,key: String,who: String,extent: int,callback: Callable) -> Button:
+	var b=Button.new()
+	b.name="JuxinAvatar"
+	b.flat=true; b.theme_type_variation=&"PhoneQuiet"
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	b.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size=Vector2(extent,extent)
+	b.accessibility_name="查看"+who+"的资料"
+	parent.add_child(b)
+	var face=Avatar.add(b,c,key,who,extent)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for node in face.find_children("*","Control",true,false): node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	b.pressed.connect(callback)
+	return b
+
+func face_action(key: String,who: String):
+	if key in ["delivery","team","notice"]: phone.juxin.push("info",contact)
+	elif phone.juxin.lookup_person(key).is_empty(): phone.juxin.portrait(key,who)
+	else: phone.juxin.open_person(key)
+
+func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: int=0,serial: String="",source: String=""):
 	var line=row(chat_body)
 	line.name="JuxinMessageRow"; line.add_theme_constant_override("separation",10)
 	if own: peer=c.game.multiplayer.get_unique_id()
 	var who=speaker.get_slice(" · ",0)
-	var key="peer:"+str(peer) if peer>0 else "npc:"+who if contact=="notice" else contact
-	if not own: Avatar.add(line,c,key,who,38)
+	var key="peer:"+str(peer) if peer>0 else source if not source.is_empty() else contact
+	if not own: chat_avatar(line,key,who,40,face_action.bind(key,who))
 	var column=VBoxContainer.new()
 	column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",5)
@@ -588,10 +613,12 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 	paint.content_margin_bottom=10; paint.content_margin_top=10
 	if own: paint.corner_radius_top_right=4
 	else: paint.corner_radius_top_left=4
-	frame.add_theme_stylebox_override("panel",paint)
+	frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	var pad=PanelContainer.new()
+	pad.add_theme_stylebox_override("panel",paint); frame.add_child(pad)
 	var node=VBoxContainer.new()
 	node.add_theme_constant_override("separation",6)
-	frame.add_child(node)
+	pad.add_child(node)
 	if not body.is_empty():
 		var message=text(node,body,18,Color("0e302b") if own else INK)
 		var font=message.get_theme_font("font")
@@ -607,14 +634,29 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 		icon.custom_minimum_size=Vector2(48,48)
 		icon.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		node.add_child(icon)
-	if own: Avatar.add(line,c,key,who,38)
+	if own: chat_avatar(line,key,who,40,face_action.bind(key,who))
+	var words=body
+	if c.services.EMOJI.has(emoji): words+="["+str(c.services.EMOJI[emoji][0])+"]"
+	# Network nonces distinguish repeated identical messages. Story bubbles
+	# without a serial get their own occurrence number in this thread.
+	var base=JSON.stringify([contact,key,serial,words])
+	var id=base
+	var occurrence=1
+	while chat_targets.has(id):
+		occurrence+=1; id=base+":"+str(occurrence)
+	var record={"id":id,"person":key,"thread":contact,"speaker":speaker,"text":words}
+	phone.juxin.history.append(record)
+	chat_targets[id]=frame
+	var press=MessagePress.new()
+	frame.add_child(press)
+	press.setup(record,phone.juxin.message_menu.bind(record))
 	return column
 
 func incoming_sms(item: Dictionary):
 	var stamp=str(item.time)
 	if contact=="notice" or int(item.get("day",1))!=int(c.public.get("day",1)):
 		stamp="第 %d 天  %s"%[int(item.get("day",1)),stamp]
-	var column=bubble(str(item.from).get_slice(" · ",0)+" · "+stamp,str(item.text))
+	var column=bubble(str(item.from).get_slice(" · ",0)+" · "+stamp,str(item.text),"",false,0,c.services.notifications.sms_key(item),"npc:"+str(item.from))
 	if item.get("message_id","")==Prints.KEY: Prints.new().attach(column,c)
 	return column
 
@@ -626,6 +668,7 @@ func at_tail() -> bool:
 func refresh_chat():
 	if not is_instance_valid(chat_body): return
 	var at_bottom=at_tail()
+	chat_targets.clear(); phone.juxin.history=[]
 	var count=chat_body.get_child_count()
 	for child in chat_body.get_children(): chat_body.remove_child(child); child.queue_free()
 	if contact=="notice":
@@ -659,7 +702,7 @@ func refresh_chat():
 			if contact=="team" and int(item.to)!=0: continue
 			if contact!="team" and not (int(item.to)!=0 and peer in [int(item.from),int(item.to)]): continue
 			var own=int(item.from)==self_id
-			bubble(("你" if own else str(item.name))+" · "+str(item.time),str(item.body),str(item.emoji),own,int(item.from))
+			bubble(("你" if own else str(item.name))+" · "+str(item.time),str(item.body),str(item.emoji),own,int(item.from),str(item.get("nonce","")))
 		phone.juxin.Finance.packets(self,chat_body,false)
 	if chat_body.get_child_count()==0:
 		var caption="还没有消息，打个招呼吧。"
@@ -678,6 +721,22 @@ func scroll_chat(scroll: ScrollContainer):
 	await c.get_tree().process_frame
 	if not is_instance_valid(scroll) or scroll!=chat_scroll: return
 	if is_instance_valid(jump): jump.hide()
+	if phone.juxin.restore_thread>=0:
+		scroll.scroll_vertical=phone.juxin.restore_thread
+		phone.juxin.restore_thread=-1
+		if not at_tail(): jump.show()
+		return
+	if not phone.juxin.reveal_id.is_empty():
+		var id=phone.juxin.reveal_id
+		phone.juxin.reveal_id=""
+		if chat_targets.has(id):
+			var hit=chat_targets[id]
+			scroll.ensure_control_visible(hit)
+			var pulse=hit.create_tween().set_ignore_time_scale(true)
+			pulse.tween_property(hit,"modulate",Color.WHITE,.85).from(Color("ffce87"))
+			if not at_tail(): jump.show()
+			return
+		phone.juxin.notice("原消息已不在记录中")
 	if not phone.juxin.reveal.is_empty():
 		var target=phone.juxin.reveal
 		phone.juxin.reveal=""
@@ -690,3 +749,31 @@ func scroll_chat(scroll: ScrollContainer):
 			if not at_tail(): jump.show()
 			return
 	scroll.scroll_vertical=int(scroll.get_v_scroll_bar().max_value)
+
+class MessagePress extends Button:
+	var timer: Timer
+	var opened=false
+
+	func setup(item: Dictionary,menu: Callable):
+		name="MessageActionsKey"; theme_type_variation=&"PhoneQuiet"
+		accessibility_name=item.speaker+"，"+item.text
+		accessibility_description="点击或长按打开消息操作"
+		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		var blank=StyleBoxEmpty.new()
+		add_theme_stylebox_override("normal",blank)
+		add_theme_stylebox_override("hover",Glass.plate(Color("ffffff0a"),14))
+		add_theme_stylebox_override("pressed",Glass.plate(Color("06152442"),14))
+		button_mask=MOUSE_BUTTON_MASK_LEFT|MOUSE_BUTTON_MASK_RIGHT
+		button_down.connect(func():
+			opened=false
+			if not timer:
+				timer=Timer.new(); timer.one_shot=true; timer.ignore_time_scale=true; add_child(timer)
+				timer.timeout.connect(func():
+					if is_visible_in_tree() and get_draw_mode()==BaseButton.DRAW_PRESSED:
+						opened=true
+						menu.call())
+			timer.start(.46))
+		button_up.connect(func():
+			if timer: timer.stop())
+		pressed.connect(func():
+			if not opened: menu.call())

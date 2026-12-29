@@ -23,6 +23,24 @@ func edit(field: LineEdit,value: String):
 func receive(nonce: int,body: String,to: int=0):
 	c.services.delivered({"from":729,"to":to,"nonce":nonce,"name":"林宁","body":body,"emoji":"","time":handset.time_text()})
 
+func message_details() -> bool:
+	var reply=apps.chat_body.get_child(1).find_child("MessageActionsKey",true,false)
+	if not await opening_click(reply,"message menu") or not await tap("Message_star"): return false
+	if not check(handset.juxin.saved.size()==1 and handset.juxin.saved.values()[0].text=="我去取件","the selected reply is saved, not the latest message"): return false
+	if not await opening_click(reply,"quote menu") or not await tap("Message_quote"): return false
+	if not check(part("QuotedMessage").visible and apps.quotes.team.contains("我去取件") and apps.entry.text=="还没发的草稿","quoting a reply preserves unsent text"): return false
+	if not await tap("CancelQuote") or not await tap("JuxinChatInfo"): return false
+	if not await tap("TeamMember_1") or not check(is_instance_valid(part("MyCode")),"own group portrait leads to the local profile"): return false
+	if not await tap("JuxinBack") or not await tap("PinChat"): return false
+	if not check(handset.juxin.pinned.has("team") and not apps.quotes.has("team"),"pinning and clearing a quote are independent"): return false
+	if not await tap("SearchInChat"): return false
+	await edit(part("JuxinLookup"),"我去取件")
+	if not await tap("JuxinHit_1"): return false
+	if not check(not apps.at_tail() and apps.entry.text=="还没发的草稿","in-chat search jumps to a matching historical reply without sending"): return false
+	if not await tap("JuxinBack") or not check(part("JuxinLookup").text=="我去取件","return to the exact lookup"): return false
+	if not await tap("JuxinBack") or not await tap("JuxinBack"): return false
+	return check(not apps.at_tail() and apps.entry.text=="还没发的草稿" and apps.contact=="team","return through chat info to the original thread position")
+
 func chat() -> bool:
 	if not await tap("Open_juxin"): return false
 	if not check(handset.juxin.tab=="chat" and is_instance_valid(part("JuxinSearch")),"launcher opens the conversation index"): return false
@@ -76,6 +94,7 @@ func chat() -> bool:
 	if not check(part("JuxinConversation_team").is_visible_in_tree() and not part(("JuxinConversation_peer:729").validate_node_name()).is_visible_in_tree(),"an older message remains searchable behind a different preview and draft"): return false
 	if not await tap("JuxinConversation_team"): return false
 	if not check(not apps.at_tail() and apps.entry.text=="还没发的草稿","search opens at the matched historical reply and keeps the draft"): return false
+	if not await message_details(): return false
 	if not await tap("JuxinBack"): return false
 	await edit(part("JuxinSearch"),"")
 	var top=part("JuxinSearch").get_global_rect().position.y
@@ -89,7 +108,10 @@ func chat() -> bool:
 	if not check(offset>100 and absf(part("JuxinSearch").get_global_rect().position.y-top)<1,"inbox search remains in reach while scrolling longer histories"): return false
 	if not await tap("JuxinConversation_notice") or not await tap("JuxinBack"): return false
 	if not check(abs(scroll.scroll_vertical-offset)<=2,"returning to the inbox restores the last visible rows"): return false
-	if not await tap("JuxinTab_contacts"): return false
+	if not await tap("JuxinTab_role") or not await tap("MySaved"): return false
+	if not await tap("JuxinHit_1") or not await tap("Message_star"): return false
+	if not check(handset.juxin.saved.is_empty() and not part("JuxinHit_1"),"removing a saved reply leaves the conversation intact"): return false
+	if not await tap("JuxinBack") or not await tap("JuxinTab_contacts"): return false
 	await edit(part("JuxinSearch"),"配送")
 	var balance=c.social.cents()
 	if not await tap("JuxinPlus"): return false

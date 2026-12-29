@@ -28,25 +28,48 @@ static func composer(apps,right: Control,row: Control):
 	toggle.tooltip_text="发红包"; toggle.accessibility_name="发红包"
 	toggle.autowrap_mode=TextServer.AUTOWRAP_OFF
 	toggle.disabled=not apps.phone.online() or (not group and not c.game.players.has(target))
-	var count=c.game.players.size()-1 if group else 1
-	var caption="群红包  ·  %d 位队友拼手气"%count if group else "私聊红包  ·  仅对方可拆"
-	apps.text(tray,caption+"  ·  5 分钟未领退回" if count>0 else "等队友加入，就能一起抢红包。",15,PAPER)
+	var caption=apps.text(tray,"",16,PAPER)
+	caption.name="GiftLegend"
 	var actions=apps.row(tray)
+	actions.add_theme_constant_override("separation",8)
 	var entry=LineEdit.new()
 	entry.placeholder_text="总金额（元）"; entry.max_length=10
+	entry.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
 	entry.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	entry.add_theme_font_size_override("font_size",21)
+	entry.custom_minimum_size.y=50
 	entry.name="GiftTotal"; actions.add_child(entry)
 	var button=red(apps,actions,"塞钱进红包",func():
+		var count=c.game.players.size()-1 if group else 1
 		var total=Bank.amount(entry.text)
-		if count<=0: c.message("等队友加入再发群红包。"); return
-		if total<count or total>c.social.cents(): c.message("请核对零钱与金额，每人至少 0.01 元。"); return
+		if count<=0 or not apps.phone.online() or (not group and not c.game.players.has(target)): return
+		if total<count or total>100000000 or total>c.social.cents(): return
 		var nonce=Crypto.new().generate_random_bytes(12).hex_encode()
 		c.social.request("packet","%d|%d|%s"%[target,total,nonce])
 		entry.clear(); tray.hide())
 	button.name="SendPacket"
-	button.disabled=count<=0
+	button.disabled=true
 	button.size_flags_horizontal=Control.SIZE_SHRINK_END
-	button.custom_minimum_size.x=132
+	button.custom_minimum_size.x=145
+	var detail=apps.text(tray,"",15,apps.MUTED)
+	detail.name="GiftSummary"
+	var refresh=func():
+		if not tray.is_visible_in_tree(): return
+		var count=c.game.players.size()-1 if group else 1
+		caption.text="等队友加入，就能一起抢红包。" if count<=0 else "拼手气红包  ·  %d 位队友"%count if group else "私聊红包  ·  仅对方可拆"
+		var value=Bank.amount(entry.text)
+		var enough=value<=c.social.cents()
+		button.disabled=count<=0 or value<count or not enough or value>100000000 or not apps.phone.online() or (not group and not c.game.players.has(target))
+		detail.text="零钱 "+c.social.formatted()+"   ·   5 分钟后退回未领金额"
+		if not entry.text.is_empty() and count>0:
+			if value<=0: detail.text="请输入金额，最多两位小数。"
+			elif value<count: detail.text="每人至少 ¥0.01，共需 "+Cash.money(count)
+			elif not enough: detail.text="零钱不足，还差 "+Cash.money(value-c.social.cents())
+			else: detail.text="共发 "+Cash.money(value)+"   ·   发出后剩余 "+Cash.money(c.social.cents()-value)
+		detail.add_theme_color_override("font_color",apps.Glass.DANGER if button.disabled and not entry.text.is_empty() else apps.MUTED)
+	entry.text_changed.connect(func(_words): refresh.call())
+	tray.visibility_changed.connect(refresh)
+	tray.set_meta("refresh",refresh)
 	return tray
 
 static func packets(apps,parent: Control,inbox: bool):
@@ -54,16 +77,63 @@ static func packets(apps,parent: Control,inbox: bool):
 	for item in c.social.own.get("packets",[]):
 		if inbox and not item.pending: continue
 		if not inbox and item.contact!=apps.contact: continue
-		var caption=("群红包" if item.group else "私聊红包")+"  ·  "
+		var caption="群红包" if item.group else "私聊红包"
+		var status=""
 		if item.mine:
-			caption+="已发 "+Cash.money(item.amount)+"    %d / %d 已领"%[item.count-item.remaining,item.count]
+			status="已发 "+Cash.money(item.amount)+"    %d / %d 已领"%[item.count-item.remaining,item.count]
 		else:
-			caption+=item.label+("    拆开" if item.pending else "    已领取")
-		if item.pending:
-			var button=red(apps,parent,caption,c.social.request.bind("unpack",str(item.id)))
-			button.name="OpenGift"+str(item.id)
-			button.disabled=not apps.phone.online()
-		else: apps.text(parent,caption,16,PAPER)
+			status=item.label+("   ·   拆开" if item.pending else "   ·   已领取")
+		var b=apps.action(parent,"",open_packet.bind(apps,item))
+		b.name="OpenGift"+str(item.id)
+		b.custom_minimum_size=Vector2(0 if inbox else 298,94)
+		if not inbox: b.size_flags_horizontal=Control.SIZE_SHRINK_END if item.mine else Control.SIZE_SHRINK_BEGIN
+		b.accessibility_name=caption+"，"+status
+		var fill=Color("b24330") if item.pending else Color("723b32")
+		for state in ["normal","hover","pressed"]:
+			var tone=fill.lightened(.12) if state=="hover" else fill.darkened(.2) if state=="pressed" else fill
+			b.add_theme_stylebox_override(state,apps.Glass.plate(tone,15))
+		var row=apps.row(b)
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left=15; row.offset_right=-15
+		var icon=TextureRect.new()
+		icon.texture=apps.Glass.glyph("packet"); icon.modulate=PAPER
+		icon.custom_minimum_size.x=41
+		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+		var words=VBoxContainer.new()
+		words.size_flags_horizontal=Control.SIZE_EXPAND_FILL; words.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		row.add_child(words)
+		apps.text(words,caption,20,PAPER)
+		var summary=apps.text(words,status,16,Color("ffdfcb"))
+		summary.autowrap_mode=TextServer.AUTOWRAP_OFF
+		summary.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		for child in b.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+static func open_packet(apps,item: Dictionary):
+	var j=apps.phone.juxin
+	var pane=j.sheet("GiftDetail",306)
+	var symbol=TextureRect.new()
+	symbol.texture=apps.Glass.glyph("packet"); symbol.modulate=PAPER
+	symbol.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	symbol.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; symbol.custom_minimum_size.y=52
+	pane.add_child(symbol)
+	var title=apps.text(pane,("发给" if item.mine else "来自")+str(item.label),20)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var caption=Cash.money(item.amount) if item.mine else "拼手气红包" if item.group else "私聊红包"
+	apps.text(pane,caption,25,PAPER).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	apps.text(pane,"已领取 %d / %d"%[int(item.count)-int(item.remaining),int(item.count)],16,apps.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if item.pending:
+		var open=red(apps,pane,"拆红包",func():
+			j.close_tools()
+			if apps.phone.online(): apps.c.social.request("unpack",str(item.id)))
+		open.name="UnpackGift"; open.custom_minimum_size.y=48
+		open.disabled=not apps.phone.online()
+		if open.disabled: open.text="联网后可领取"
+	else:
+		apps.text(pane,"未领取的金额将原路退回" if item.mine and int(item.remaining)>0 else "已领取",16,PAPER).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	apps.action(pane,"关闭",j.close_tools).theme_type_variation=&"PhoneQuiet"
 
 static func loans(app):
 	var phone=app.phone

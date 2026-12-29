@@ -14,6 +14,18 @@ const SURFACE=Color("1c252f")
 const LIFTED=Color("293541")
 const DANGER=Color("ff796e")
 const PATHS={
+	"more":"M11 23v2m13-2v2m13-2v2",
+	"compass":"M42 24a18 18 0 1 1-36 0 18 18 0 0 1 36 0 M15 33l5-13 13-5-5 13Z M20 20l8 8",
+	"star":"M24 5l6 12 13 2-9 9 2 14-12-7-12 7 2-14-9-9 13-2Z",
+	"pin":"M21 7l20 20-6 1-9 9-1 6L5 23l6-1 9-9Z M16 32L6 42",
+	"training":"M7 15v18m6-23v28m22-28v28m6-23v18M13 24h22M7 24H3m38 0h4",
+	"album":"M6 10h36v28H6z M21 20a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M9 37l9-9 5 5 10-14 9 12",
+	"copy":"M16 16h24v26H16z M9 31H6V6h24v4",
+	"quote":"M17 10L5 22l12 12v-8q18 0 25 13-2-23-25-23Z",
+	"tick":"M9 24l10 10L40 13",
+	"heart":"M24 41C19 35 5 28 5 17 5 6 18 3 24 14 30 3 43 6 43 17 43 28 29 35 24 41Z",
+	"clock":"M42 24a18 18 0 1 1-36 0 18 18 0 0 1 36 0 M24 12v13l8 5",
+	"track":"M5 14h23v20H15 M7 34H5V14 M28 20h9l6 9v5h-4 M29 34h1 M16 35a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M40 35a5 5 0 1 1-10 0 5 5 0 0 1 10 0",
 	"search":"M32 20a13 13 0 1 1-26 0 13 13 0 0 1 26 0 M29 30l12 12",
 	"bookmark":"M11 7h26v35L24 33l-13 9Z",
 	"minus":"M10 24h28",
@@ -78,7 +90,7 @@ static func glyph(key: String,tile: bool=false) -> Texture2D:
 		textures[id]=LaunchArt.raster(key)
 		return textures[id]
 	if not PATHS.has(key): return null
-	var stroke=3.5 if key in ["close","back","down","up","plus","minus","next","search"] else 2.8
+	var stroke=6. if key=="more" else 3.5 if key in ["close","back","down","up","plus","minus","next","search"] else 2.8
 	var shape='<path d="%s" fill="none" stroke="white" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"/>'%[PATHS[key],stroke]
 	var image=Image.new()
 	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">'+shape+'</svg>')
