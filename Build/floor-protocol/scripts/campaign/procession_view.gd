@@ -35,10 +35,6 @@ func mount(row):
 		var extra
 		if variant==2:
 			extra=Tenant.part(skin.torso,"cranium",Vector3(.174,.703,.014))
-			Tenant.part(extra,"tissue",Vector3(0,-.082,.036))
-			Tenant.part(extra,"jaw",Vector3(0,-.124,.016)).rotation.x=.41
-			for sign_ in [-1,1]:
-				Tenant.part(extra,"pupil",Vector3(.044*sign_,.014,.089))
 		var place=row.line[i]
 		var dir=place[1]
 		skin.rotation.y=atan2(dir.x,dir.z)
@@ -64,6 +60,7 @@ func carried(piece: Dictionary,t: float,gape: float,swipe: float):
 			body.head.rotation.z+=.41
 			piece.extra.position.y=.704+.051*sway+.076*gape
 			piece.extra.rotation=Vector3(.04,-piece.look+.44*sway,-.99-.24*gape)
+			Tenant.Cast.pose(piece.extra,.64+.19*sway-.27*gape,0.,.031,.43)
 		3:
 			body.torso.rotation.z+=.31+.12*sway
 			body.head.rotation.z-=1.23+.47*sway

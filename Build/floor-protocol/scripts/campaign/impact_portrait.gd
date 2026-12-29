@@ -85,7 +85,7 @@ func fit(style: String,skin: String=""):
 		carrier.add_child(actor)
 		actor.build(1 if style=="procession" else 2 if style=="hatch" else 0,true)
 	for side in [-1.,1.]:
-		var grip=Unseal.part(set_root,"clinch")
+		var grip=Tenant.grip(set_root,Vector3.ZERO,-.28)
 		grip.scale=Vector3(-side,1,1)
 		if style=="receipt": preload("res://scripts/campaign/paper_tendon.gd").impress(grip,true)
 		hands.append(grip)
@@ -199,6 +199,7 @@ func sample(age: float,motion: bool):
 		var q=i*2.-1.
 		var curl=grasp if i==0 else smoothstep(.16,.36,t)*(1.-smoothstep(.55,.89,t))
 		var hand=hands[i]
+		hand.reach(age+q,.16+.39*curl+.21*second,1.04-.39*curl,.46 if profile=="wrist" else 0.)
 		hand.position=Vector3(q*lerpf(.73,.194,curl),lerpf(-.51,-.15+.027*q,curl),lerpf(-.72,-.27,curl))
 		hand.rotation=Vector3(-.33+.18*curl,.24*q,(PI+.75*q)-q*curl*.33)
 		# Let them get hold of different parts of the viewer. A claw

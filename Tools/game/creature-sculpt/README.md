@@ -1,0 +1,21 @@
+# 异常住客 · 造型源文件
+
+游戏直接加载 `Build/floor-protocol/assets/plus_one/remnants.glb`。在 Blender 里查看原始模型时单独显示一个子物体，各部件的原点就是游戏里的动作支点。下颌、唾丝、露齿、头发重力和抓握由材质在运行时驱动。
+
+## 改模型
+
+1. 使用 **Blender 4.5.9 LTS**（含 Python、NumPy）。从 [Blender 4.5 官方归档](https://download.blender.org/release/Blender4.5/) 解压 Windows x64 便携版至 `Build/tools/blender-4.5.9-windows-x64`。
+2. 取 Blender Studio [Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip) 里的 `human_base_meshes_bundle.blend`。原始成人头部、牙列、手、躯干、肋骨和颈椎来自该版本的 CC0 解剖参考（Dan Ulrich、Paul Kotelevets）。角色造型、夸张变形、发束、服装、缝线、异物和着色为本项目制作。只导出修改后的几何，不带原资产库、驱动或链接。
+3. 在仓库根目录运行下面的命令。最后一个参数换成本地解压路径。它会覆盖对应的成品模型，不修改参考文件。保留工程同名的 `.glb.import`，不要再对其烘光照 UV。
+
+```powershell
+& ./Build/tools/blender-4.5.9-windows-x64/blender.exe --background --factory-startup --disable-autoexec --python-exit-code 2 --python ./Tools/game/creature-sculpt/cast.py -- 'E:/GameDevelop/Library/AssetPack/character/Blender-Studio-1.4.1/human_base_meshes_bundle.blend'
+```
+
+## 部件与支点
+
+- `portrait.py`：沿口腔边界拆出活动下颌，眼睑沿面部网格缝合。搭肩客口中眼的中心在头颅局部坐标 `(0, -79, 80) mm`，对应 `visitor_cast.gd` 的 `MOUTH`。
+- `remains.py`：背囊、肋弓和分离的弯颈。颈根是原点，未拉伸时沿 +Y 到 270 mm。
+- `hand.py`：五指指根和指甲同属一张皮。正手沿 +Y，抓脸、袖口和打印出的手沿 −Y。转向在 `extra_hand.gdshader` 内完成，不改变手腕挂点。
+- `tailor.py`、`underseal.py`：衣片、滚边、扎带及值班员面罩下的活动器官。
+- `clay.py`：右手坐标、+Y 向上、+Z 朝人，导出时毫米转米。颜色为线性顶点色。UV、UV2.x 是第二姿态相对静态网格的三轴偏移（手掌改存指根和指序），UV2.y 标记皮肤、角质、织物等表面类型。材质见 `shaders/resident_dermis.gdshader` 与 `shaders/extra_hand.gdshader`。

@@ -44,10 +44,15 @@ func run():
 		root.add_child(shot)
 		var skin={"visitor":Skins[0],"wrist":Skins[0],"receipt":Skins[1],"alley":Skins[1],"camp":Skins[2],"platform":Skins[3],"borrower":Skins[4]}.get(style,"")
 		shot.fit(style,skin)
-		assert(shot.hands.size()==2 and shot.hands[0].mesh==Portrait.Unseal.PIECES.get_item_mesh(Portrait.Unseal.PIECES.find_item_by_name("clinch")))
+		assert(shot.hands.size()==2 and shot.hands[0].mesh==Portrait.Tenant.Cast.shape("Wrist"))
+		assert(shot.hands[1].mesh==shot.hands[0].mesh and shot.hands[0].flesh!=shot.hands[1].flesh)
+		assert(shot.hands[0].flesh.get_shader_parameter("downward"))
+		if style=="receipt": assert(shot.hands[0].flesh.get_shader_parameter("printed"))
+		var relaxed=shot.hands[0].flesh.get_shader_parameter("flex").x
 		var ear=Ear.new()
 		for position in [.09,.24,.46,.72,.93]:
 			shot.advance({"sound":ear,"head_bob":true},position*shot.length)
+			if position==.46: assert(shot.hands[0].flesh.get_shader_parameter("flex").x>relaxed+.27)
 			if visual:
 				await RenderingServer.frame_post_draw
 				if not path.is_empty() and (position==.46 or style in ["visitor","receipt","procession","gaze"] or shot.detail):

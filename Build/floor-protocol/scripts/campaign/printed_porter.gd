@@ -4,7 +4,7 @@ extends Node3D
 const Forms=preload("res://shaders/refused_labels.gdshader")
 const Stage=preload("res://scripts/campaign/guest_stage.gd")
 const T=Stage.Meshwork
-const Parts=preload("res://assets/plus_one/hitcher.res")
+const Cast=preload("res://scripts/campaign/visitor_cast.gd")
 const BROWN=Color("ac764b")
 const EDGE=Color("693a25")
 const WHITE=Color("efe4c5")
@@ -98,15 +98,6 @@ func cloak():
 	loose.set_meta("optical_only",true)
 	chest.add_child(loose)
 
-static func mask_piece(parent: Node3D,key: String):
-	var mask=MeshInstance3D.new()
-	mask.mesh=Parts.get_item_mesh(Parts.find_item_by_name(key))
-	mask.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mask.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-	mask.set_meta("optical_only",true)
-	parent.add_child(mask)
-	return mask
-
 func build():
 	var kit=Stage.Fit.new()
 	carton(kit)
@@ -132,9 +123,7 @@ func build():
 		wrist.flesh.set_shader_parameter("cuff",-.091)
 		arms.append([sleeve,wrist,side])
 	crown=Stage.branch(chest,Vector3.UP*.637)
-	mask_piece(crown,"mask")
-	eye=mask_piece(crown,"marble")
-	eye.position=Vector3(0.,-.071,.093)
+	eye=Cast.borrowed(crown).get_node("Marble")
 	crown.scale=Vector3.ONE*1.24
 	var wrap=T.new()
 	for i in 6:
@@ -180,8 +169,7 @@ func pose(t: float,unseal: float,age: float,attention: Vector3):
 	crown.rotation.z=-.15+.12*cos(t*3.11)+shake+.53*turn
 	crown.rotation.x=clampf(-atan2(seek.y,Vector2(seek.x,seek.z).length()),-.42,.48)+.071*sin(t*4.1)
 	tag.rotation.x=-(.09+.051*sin(t*4.1)+1.46*turn+.64*cough)
-	eye.rotation=Vector3(breath*2.,.2*sin(t*3.1),shake)
-	eye.scale.y=.91-.41*smoothstep(.92,1.,sin(t*2.38))
+	eye.rotation=Vector3(breath*2.-.82*smoothstep(.92,1.,sin(t*2.38)),.2*sin(t*3.1),shake)
 	for row in arms:
 		var side=row[2]
 		var hand_t=t+side

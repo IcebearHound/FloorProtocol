@@ -20,7 +20,6 @@ var bus: Node3D
 var headlights=[]
 var palms=[]
 var face: MeshInstance3D
-var jaw: MeshInstance3D
 var key_light: OmniLight3D
 var far_light: OmniLight3D
 var caption: Label
@@ -182,10 +181,7 @@ func make_hands():
 	var sleeve_mesh=cloth.bake()
 	face=Guest.part(set_root,"cranium")
 	face.scale=Vector3.ONE*1.49
-	jaw=Guest.part(face,"jaw")
-	Guest.part(face,"tissue",Vector3(0,-.082,.052))
 	for sign_x in [-1,1]:
-		Guest.part(face,"pupil",Vector3(.044*sign_x,.012,.092))
 		for inside in [true,false]:
 			var hand=Hand.new()
 			set_root.add_child(hand)
@@ -247,8 +243,7 @@ func shaft(row,view,t: float,phase: float):
 	var distance=3.04-2.19*reach+maxf(0.,row.out)*3.3
 	face.position=Vector3(.018*sin(1.5*t),sign_y*distance,-.396)
 	face.rotation=Vector3(sign_y*1.17,.044*cos(t),.19*sin(t))
-	jaw.position=Vector3(0,-.084-.052*reach,.025)
-	jaw.rotation.x=.45*reach
+	Guest.Cast.pose(face,.27+.73*reach,0.,.064,.6)
 	for i in 2:
 		var sign_x=2*i-1
 		# Alternate the grip over two rungs. The planted hand stays

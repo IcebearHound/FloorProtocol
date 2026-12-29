@@ -2,7 +2,7 @@ extends Node3D
 ## Only visible during a grab. These parts grow out of the original hood
 ## or the moving camera aperture; none of them steer the AI or receive hits.
 const Suit=preload("res://scripts/campaign/airless.gd")
-const PIECES=preload("res://assets/inhale/unsealed.res")
+const PIECES={"blister":"Marble","ragged_socket":"Seam","rack":"Bite","tongue":"Feeler","struts":"Corners"}
 # Local anchors on seven overlapping carbon slips. The tips of the
 # outermost slips are angled back; their blisters surface later.
 const HOLES=[
@@ -18,7 +18,8 @@ var tongues=[]
 var corners: MeshInstance3D
 
 static func part(parent: Node3D,key: String,at:=Vector3.ZERO) -> MeshInstance3D:
-	return Suit.part(parent,key,at,PIECES)
+	if key=="clinch": return Suit.grip(parent,at,-.117)
+	return Suit.Cast.part(parent,PIECES[key],at)
 
 func mount(actor):
 	kind=actor.kind

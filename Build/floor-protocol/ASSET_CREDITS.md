@@ -376,6 +376,10 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 五张虚构成年人物面部图集（plates_0、1、4、5、6）和三张服装图集（plates_2、3、7）由 OpenAI ImageGen 生成，保存为带 mipmap 的 Godot 纹理。游戏直接读取拟合后的网格和纹理；标定、重建及选人头像的更新步骤见[人物制作说明](dev/cast/README.md)。
 
+### 异常住客 · assets/plus_one/remnants.glb
+
+搭肩客、纸人、箱中客、回潮客、异手和值班员面罩内的活动部件，使用 [Blender Studio Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip) 的成人头部、牙列、手、躯干及骨骼参考（Dan Ulrich、Paul Kotelevets，CC0）。工程重塑面部并制作眼球、缝线、发束、扭颈、衣物、指甲和可动的口腔。未使用外部角色皮肤、动画或贴图。制作与动作支点见[异常住客造型](../../Tools/game/creature-sculpt/README.md)。
+
 ### 第一人称持物 · assets/fieldwork/field_hand.glb
 
 手掌、五指和腕部取自 Dan Ulrich 的 **Hand - Realistic**（[Blender Studio Human Base Meshes v1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip)，模型元数据与包内 README 均标记为 CC0）。工程重做了关节蒙皮、指节与甲床细节、顶点着色、袖管、针织袖口及压扣。34 根骨骼、17 段握姿动画和一组握持修形保存在同一份 GLB 内，不依赖外部素材包。

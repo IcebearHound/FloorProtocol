@@ -6,16 +6,18 @@ const SEGMENTS=38
 var paper: MeshInstance3D
 var ink: ShaderMaterial
 var wrist: MeshInstance3D
-var fingers: MeshInstance3D
+var fingers: Suit.Hand
 var ext=0.
 var roll=0.
 var fed=false
 var seen=""
 
 static func impress(piece: MeshInstance3D,hand: bool) -> ShaderMaterial:
+	if hand:
+		piece.material_override.set_shader_parameter("printed",true)
+		return piece.material_override
 	var stamp=ShaderMaterial.new()
 	stamp.shader=preload("res://shaders/ink_fingers.gdshader")
-	stamp.set_shader_parameter("hand",1. if hand else 0.)
 	piece.material_override=stamp
 	return stamp
 
@@ -29,7 +31,7 @@ func assemble():
 	ink.shader=preload("res://shaders/parcel_paper.gdshader")
 	add_child(paper)
 	wrist=Suit.part(self,"wrist")
-	fingers=preload("res://scripts/campaign/unsealed.gd").part(wrist,"clinch",Vector3.DOWN*.414)
+	fingers=Suit.grip(wrist,Vector3.DOWN*.414)
 	impress(wrist,false)
 	impress(fingers,true)
 
@@ -91,6 +93,7 @@ func follow(w,body,row: Dictionary,dt: float):
 	wrist.basis=Basis(Quaternion(Vector3.DOWN,axis))*Basis(Vector3.DOWN,1.7+.83*sin(t*4.3))*Basis.from_scale(Vector3.ONE*scale_now)
 	fingers.rotation.x=.74+.27*sin(9.*t)-.59*tug
 	fingers.rotation.z=.37*sin(5.2*t)
+	fingers.reach(t,.28+.48*tug,.81-.26*tug,1.-tug)
 	wrist.material_override.set_shader_parameter("printing",roll)
 	fingers.material_override.set_shader_parameter("printing",roll)
 	paper.mesh.clear_surfaces()

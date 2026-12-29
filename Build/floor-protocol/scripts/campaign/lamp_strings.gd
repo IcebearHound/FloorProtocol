@@ -168,6 +168,7 @@ func present(alley,body,state: Dictionary,s: Dictionary,now: float):
 		row.arm.global_basis=Basis(bend)*Basis(Vector3.UP,now*.55+i)*Basis.from_scale(Vector3.ONE*(2.01*pull))
 		row.wrist.rotation.x=-.38+.26*taut
 		row.hand.rotation.x=-.54+.22*taut
+		row.hand.reach(now+i,.41+.39*taut,.88-.35*taut)
 		if not writing:
 			strands.mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,lacquer)
 			writing=true

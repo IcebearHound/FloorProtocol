@@ -3,7 +3,7 @@ extends Node3D
 ## across the hall it's the outside of 101, with someone in the doorway.
 const Stage=preload("res://scripts/campaign/guest_stage.gd")
 const M=Stage.Meshwork
-const Lace=preload("res://assets/plus_one/hitcher.res")
+const Lace=preload("res://scripts/campaign/visitor_cast.gd")
 const BLUE=Color("164671")
 const BLUE2=Color("113550")
 const PENCIL=Color("9dcaca")
@@ -167,14 +167,7 @@ func resident() -> Dictionary:
 	Stage.prop(b,figure,"Coat")
 	var neck=Stage.branch(figure,Vector3.UP*.067)
 	neck.scale=Vector3.ONE*.21
-	for name in ["mask","marble"]:
-		var skin=MeshInstance3D.new()
-		skin.mesh=Lace.get_item_mesh(Lace.find_item_by_name(name))
-		if name=="marble": skin.position=Vector3(.0,-.071,.093)
-		neck.add_child(skin)
-		skin.set_meta("optical_only",true)
-		skin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		skin.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	Lace.borrowed(neck)
 	var limbs=[]
 	for s in [-1.,1.]:
 		var knee=Stage.branch(figure,Vector3(.012*s,-.016,0.))
