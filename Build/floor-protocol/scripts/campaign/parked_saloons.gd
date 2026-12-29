@@ -2,6 +2,7 @@ extends "res://scripts/campaign/residential_mesh.gd"
 ## Six abandoned cars share one pressed shell and one close-range trim.
 ## Retain each source transform, four static bodies and the real wheel centres.
 const SIDE=Basis(Vector3.BACK,-PI*.5)
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 const END=Basis(Vector3.RIGHT,PI*.5)
 const BLACK=Color("1e2222")
 const TYRE=Color("323639")
@@ -46,7 +47,7 @@ static func install(map: Node3D):
 			plate.scale.x=.84
 			plate.modulate=Color("f4f1e2")
 			plate.shaded=true; plate.double_sided=false
-			plate.visibility_range_end=14.; plate.visibility_range_end_margin=.74
+			Street.detail(plate,14.)
 			plate.position=Vector3(0,.286,2.159*end)
 			plate.rotation.y=0. if end>0 else PI
 			plate.layers=source.layers
@@ -63,10 +64,9 @@ static func install(map: Node3D):
 				var enamel=casting.surface_get_material(0).duplicate()
 				enamel.set_shader_parameter("finish",Color(FINISHES[i]))
 				shape.set_surface_override_material(0,enamel)
-				shape.visibility_range_end=source.visibility_range_end
+				Street.landmark(shape)
 			else:
-				shape.visibility_range_end=24.
-				shape.visibility_range_end_margin=1.5
+				Street.detail(shape,24.)
 				shape.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			slot.add_child(shape)
 

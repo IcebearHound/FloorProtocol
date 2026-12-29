@@ -2,6 +2,7 @@ extends RefCounted
 ## Fit AFTER the lots have moved. All four shops face +Z in the street frame.
 ## Leave the original architecture, collisions and service targets in place.
 const Metal=preload("res://scripts/campaign/route_objects.gd")
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 const ENAMEL=preload("res://assets/fieldwork/shopfronts.png")
 const MARKET=preload("res://assets/fieldwork/storefronts.png")
 const GLASS=preload("res://assets/fieldwork/market_glass.png")
@@ -52,18 +53,41 @@ static func light(m: StandardMaterial3D,lamp: Light3D,watts: float):
 		lamp.visibility_changed.connect(follow)
 		follow.call()
 
-static func cabinet(host: Node3D,key: String,at: Vector3,size: Vector2,depth: float,m: Material):
+static func casing_mesh(size: Vector2,depth: float,edge: float) -> ArrayMesh:
 	var rail=Metal.new()
-	var edge=minf(.05,size.y*.034)
 	var casing=Vector3(size.x+edge*2,depth,size.y+edge*2)
-	rail.soft(Vector3(0,0,-depth*.5),casing,edge*1.45,Color("403f36"),rail.METAL,rail.FACE,edge*.45)
-	rail.soft(Vector3(0,0,-edge*.4),Vector3(casing.x-edge*.6,edge,casing.z-edge*.6),edge,Color("ad966a"),rail.METAL,rail.FACE,edge*.24)
+	var steel=Color("403f36")
+	var brass=Color("ad966a")
+	rail.soft(Vector3(0,0,-depth*.5),casing,edge*1.45,steel,rail.METAL,rail.FACE,edge*.45)
+	rail.soft(Vector3(0,0,-edge*.4),Vector3(casing.x-edge*.6,edge,casing.z-edge*.6),edge,brass,rail.METAL,rail.FACE,edge*.24)
 	for x in [-1,1]:
 		for y in [-1,1]:
 			var screw=Vector3(x*(size.x*.5-edge*.58),y*(size.y*.5-edge*.58),edge*.28)
 			rail.turn(screw,[Vector2(edge*.34,0.),Vector2(edge*.32,edge*.083),Vector2(0.,edge*.16)],Color("50493d"),rail.METAL,8,rail.FACE)
-	var frame=rail.mount(host,key,1,140)
+	# Switch only the metal indices, never the live print or its circuit.
+	# An open rim and a recessed back keep a solid profile from either side
+	# without a second full sheet fighting the picture for depth at range.
+	var surface: SurfaceTool=rail.sections[rail.METAL]
+	var fine: PackedInt32Array=surface.commit_to_arrays()[Mesh.ARRAY_INDEX]
+	rail.box(Vector3(0,0,-depth*.875),Vector3(size.x,size.y,depth*.25),steel,rail.METAL)
+	for side in [-1,1]:
+		rail.box(Vector3(0,side*(size.y+edge)*.5,-depth*.5),Vector3(casing.x,edge,depth),brass,rail.METAL)
+		rail.box(Vector3(side*(size.x+edge)*.5,0,-depth*.5),Vector3(edge,size.y,depth),brass,rail.METAL)
+	var data=surface.commit_to_arrays()
+	var far_indices=data[Mesh.ARRAY_INDEX].slice(fine.size())
+	data[Mesh.ARRAY_INDEX]=fine
+	var result=ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{edge:far_indices})
+	result.surface_set_material(0,rail.surface(rail.METAL))
+	return result
+
+static func cabinet(host: Node3D,key: String,at: Vector3,size: Vector2,depth: float,m: Material):
+	var edge=minf(.05,size.y*.034)
+	var frame=MeshInstance3D.new()
+	frame.name=key
+	frame.mesh=casing_mesh(size,depth,edge)
 	frame.position=at
+	host.add_child(frame)
 	var panel=MeshInstance3D.new()
 	var mesh=QuadMesh.new()
 	mesh.size=size
@@ -73,7 +97,7 @@ static func cabinet(host: Node3D,key: String,at: Vector3,size: Vector2,depth: fl
 	frame.add_child(panel)
 	panel.position.z=edge*.18
 	panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	panel.visibility_range_end=140
+	Street.assembly(frame)
 
 # The opening-hours plate hangs on the right glazing rail. The other
 # window stays clear: the player must see the customer there on night one.
@@ -87,7 +111,7 @@ static func hours(parent: Node3D,street: bool) -> StandardMaterial3D:
 		var pin=Vector3(.372*side,1.538 if street else 1.03,-.033)
 		support.rod(eye,pin,.008,Metal.INK,Metal.METAL,6)
 		support.rod(pin+Vector3.BACK*.042,pin+Vector3.FORWARD*.061,.022,Metal.STEEL,Metal.METAL,10)
-	support.mount(parent.get_node("ShopServiceNotice"),"Twine",1,48)
+	Street.mount(support,parent.get_node("ShopServiceNotice"),"Twine")
 	return hours_mat
 
 static func set_hours(m: StandardMaterial3D,open: bool):
@@ -115,7 +139,7 @@ static func roof_plate(host: Node3D,key: String,r: AABB,size: Vector2,advance: f
 		feet.box((foot+back)*.5,Vector3(.19,.108,foot.z-back.z+.32),Metal.INK,Metal.METAL)
 		feet.rod(foot,edge+Vector3.UP*.04,.067,Metal.STEEL,Metal.METAL,8)
 		feet.rod(back,edge+Vector3(0,.53,-.13),.05,Metal.STEEL,Metal.METAL,8)
-	feet.mount(host,key+"Feet",1,96)
+	Street.mount(feet,host,key+"Feet")
 
 static func laundry_neon(map: Node3D,host: Node3D):
 	var a=find(map,"B04","Text_002")
@@ -136,7 +160,7 @@ static func laundry_neon(map: Node3D,host: Node3D):
 		foam.append(Vector3(-.211+.0211*i,-.105+.023*sin(i*PI/5),0))
 	wire.tube(foam,.013,water,wire.GLAZE)
 	wire.tube([Vector3(-.05,.116,0),Vector3(-.038,.156,0),Vector3(.015,.17,0),Vector3(.046,.13,0),Vector3(0,.071,0),Vector3(0,.053,0),Vector3(-.161,-.03,0),Vector3(.161,-.03,0),Vector3(0,.053,0)],.012,frame,wire.PAINT)
-	var holder=wire.mount(host,"Spin",1,48)
+	var holder=Street.mount(wire,host,"Spin")
 	holder.position=r.get_center()+Vector3(0,0,.041)
 	holder.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 2:
@@ -169,7 +193,7 @@ static func studio(map: Node3D,host: Node3D,shop: MeshInstance3D,index: int):
 	blind.material_override=shutter
 	blind.position=Vector3(center,h*.5,front.position.z+.013)
 	blind.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	blind.visibility_range_end=124
+	Street.landmark(blind)
 	host.add_child(blind)
 	var trim=Metal.new()
 	trim.box(Vector3(0,-h*.5+.043,.016),Vector3(width,.086,.088),Metal.INK,Metal.METAL)
@@ -177,7 +201,7 @@ static func studio(map: Node3D,host: Node3D,shop: MeshInstance3D,index: int):
 		trim.box(Vector3(side*(width*.5-.035),0,.036),Vector3(.084,h,.106),Metal.INK,Metal.METAL)
 		var x=side*1.15
 		trim.tube([Vector3(x-.13,-1.12,.01),Vector3(x-.13,-1.11,.082),Vector3(x+.13,-1.11,.082),Vector3(x+.13,-1.12,.01)],.015,Metal.STEEL,Metal.METAL)
-	trim.mount(blind,"Guides",1,72)
+	Street.detail(trim.mount(blind,"Guides"),72.)
 
 static func install(map: Node3D):
 	if map.has_node("Shopfronts"): return
@@ -198,6 +222,7 @@ static func install(map: Node3D):
 	var letters=find(map,"B04","Text")
 	if laundry and letters:
 		var r=bounds(map,laundry)
+		Street.landmark(laundry)
 		roof_plate(host,"WashHouse",r,Vector2(r.size.x-.052,r.size.y-.09),1.39,.51,face(ENAMEL,true,map.get_node_or_null("WashHouse/Downlight")))
 		laundry_neon(map,host)
 		letters.hide()
@@ -207,6 +232,7 @@ static func install(map: Node3D):
 	if logo>=0:
 		# The front logo is a single surface of the entire building. Its quad
 		# stays behind the housing. Never hide or recolour that whole mesh.
+		Street.landmark(shop)
 		var r=surface_bounds(map,shop,logo)
 		cabinet(host,"SixTwelve",Vector3(r.get_center().x,r.get_center().y,r.end.z+.182),Vector2(8.32,r.size.y+.085),.25,face(MARKET,false,null,.65))
 		if fascia>=0:
@@ -216,6 +242,7 @@ static func install(map: Node3D):
 	var pizzeria=find(map,"B06","building_01_001")
 	var title=surface(pizzeria,"Pizzeria_Scene_sign.png")
 	if title>=0:
+		Street.landmark(pizzeria)
 		studio(map,host,pizzeria,title)
 		var m=face(MARKET,true,map.get_node_or_null("BakeHouse/Downlight"),.5)
 		pizzeria.set_surface_override_material(title,m)

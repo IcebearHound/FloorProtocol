@@ -1,4 +1,5 @@
 extends RefCounted
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 const TREE_LOD="res://assets/huaiyin-v6-tree-canopy-lod.res"
 const CITY_INDICES=preload("res://assets/huaiyin-city-index-lods.res")
 const SKYLINE=preload("res://assets/huaiyin-skyline-indices.res")
@@ -242,6 +243,7 @@ static func apply(map: Node3D):
 	if backdrop:
 		for geometry in backdrop.find_children("*","GeometryInstance3D",true,false): geometry.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mesh in map.find_children("*","MeshInstance3D",true,false):
+		if mesh.has_meta(Street.MANAGED): continue
 		var path=str(map.get_path_to(mesh))
 		# Preserve the authored distances for the batched flowers, tools and tiles.
 		if not mesh.mesh or path.begins_with("Backdrop/") or path.begins_with("Buildings/ParkLodges/"): continue

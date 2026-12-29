@@ -21,8 +21,6 @@ static func screen(host: Node3D,key: String,at: Vector3,yaw: float,width: float,
 	var box=host.get_node(key)
 	box.rotation.y=yaw
 	box.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box.visibility_range_end=62. if width>2. else 39.
-	box.get_node("Enamel").visibility_range_end=box.visibility_range_end
 	return material
 
 static func pair(host: Node3D,key: String,center: Vector3,yaw: float,width: float,ad: int,reverse: int):
@@ -40,7 +38,7 @@ static func pair(host: Node3D,key: String,center: Vector3,yaw: float,width: floa
 	frame.box(Vector3(0,top+.016,0),Vector3(width+.18,.044,.464),steel,frame.METAL)
 	for x in [-1,1]:
 		frame.box(Vector3(x*(width*.5+.028),0,0),Vector3(.05,height+.078,.204),steel,frame.METAL)
-	var rack=frame.mount(host.get_node(key),"Spine",1,62.)
+	var rack=Signs.Street.mount(frame,host.get_node(key),"Spine")
 	rack.position.z=-.19
 	rack.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

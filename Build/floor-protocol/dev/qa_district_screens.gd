@@ -7,6 +7,9 @@ func route():
 	var host=c.map.get_node("DistrictScreens")
 	Screens.install(c.map)
 	check(host.get_child_count()==33 and host.find_children("*","CollisionObject3D",true,false).size()==5,"26 external faces and seven landings; only planter screens add bodies")
+	for group in [host,c.map.get_node("StreetAds")]:
+		var parts=group.find_children("*","MeshInstance3D",true,false)
+		check(not parts.is_empty() and parts.all(func(n): return n.visibility_range_end==0.),str(group.name)+" live faces, frames and supports survive the final street budget")
 	var eye=Camera3D.new()
 	c.map.add_child(eye)
 	eye.cull_mask=p.camera.cull_mask & ~6

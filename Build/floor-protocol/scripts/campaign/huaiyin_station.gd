@@ -204,7 +204,8 @@ func directories(study: Node3D):
 		lettering.append([legacy,legacy.visible]); legacy.hide()
 		var sign=Signs.fit(self,row[1],Vector3.ZERO,row[2])
 		sign.global_transform=legacy.global_transform
-		sign.visibility_range_end=75.
+		if row[1]==Signs.NORTH: Wayfinding.Street.landmark(sign)
+		else: sign.visibility_range_end=75.
 	# Returning from the station, read the destination behind each
 	# junction instead of looking at the blank back of the inward plate.
 	Signs.fit(self,Signs.WALKWAY,Vector3(-4.097,-6.85553,-55.5),Vector2(2.431,.44),-PI*.5)

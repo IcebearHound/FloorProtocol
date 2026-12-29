@@ -2,6 +2,7 @@ extends "res://scripts/campaign/residential_mesh.gd"
 ## B02, in the imported lot's metre space. Keep the original fascia, square
 ## lightbox and pump canopy: the station wraps those three draws in place.
 const ENAMEL=preload("res://assets/night_round/petrol_enamel.png")
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 const TYPE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const NUMBER=preload("res://assets/fonts/Oswald-Variable.ttf")
 const FACE=Basis(Vector3.RIGHT,PI*.5)
@@ -37,13 +38,17 @@ static func install(map: Node3D):
 	var lot=map.get_node_or_null("Buildings/B02")
 	if not lot: return
 	# 6twelve_Sign is the separate tall price pylon, NOT the fascia.
+	var pylon=lot.get_node_or_null("6twelve_Sign") as MeshInstance3D
+	if pylon: Street.landmark(pylon)
 	var shop=stock(lot,"6twelve",1,"Sign.jpg",Vector3(-4.66131,1.84641,-12.47252))
 	var badge=stock(lot,"6twelve_Logo",0,"6twelve.jpg",Vector3(-3.29071,4.62789,-6.21262))
 	if shop and badge and not lot.has_node("OilDrop"):
 		var group=new()
 		group.letters.begin(Mesh.PRIMITIVE_TRIANGLES)
 		group.cashier()
-		var eaves=group.mount(lot,"OilDrop",shop.layers,135.)
+		Street.landmark(shop)
+		Street.landmark(badge)
+		var eaves=Street.mount(group,lot,"OilDrop",shop.layers)
 		eaves.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var porcelain=StandardMaterial3D.new()
 		porcelain.albedo_color=Color("f4ead0"); porcelain.roughness=.47
@@ -59,7 +64,8 @@ static func install(map: Node3D):
 	if island and not lot.has_node("PumpEaves"):
 		var edge=new()
 		edge.island_rim()
-		var rim=edge.mount(lot,"PumpEaves",island.layers,100.)
+		Street.landmark(island)
+		var rim=Street.mount(edge,lot,"PumpEaves",island.layers)
 		rim.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		island.set_surface_override_material(1,sheet(6./.52497))
 

@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Fixed enamel signs belong to the scene, not the player's compass. The
 ## glyphs use the same depth test and local transform as the original type.
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 const TRANSIT=Color("174780")
 const METRO=Color("0b3035")
 const CLINIC=Color("143875")
@@ -111,6 +112,9 @@ static func reface(label: Label3D,backing: String,base: Color,ink: Color,stripe:
 		var band=enamel(panel,Vector3(0,-size.y*.439,0),Vector3(size.x+.003,size.y*.085,size.z+.003),stripe)
 		band.layers=panel.layers
 		band.visibility_range_end=panel.visibility_range_end
+	if backing=="StationSignPanel":
+		Street.assembly(panel)
+		Street.landmark(label)
 
 static func street(map: Node3D):
 	if map.has_meta("street_signs") or map.get_meta("layout_revision","")!="huaiyin-v6": return
@@ -134,6 +138,8 @@ static func street(map: Node3D):
 		elif holder.name=="EnamelSign" and label.name=="Lettering":
 			reface(label,"Plate",Color("45342b"),PAPER)
 		letter(label)
+		if holder.name in ["PostalEntrance","SideEntrySign"]:
+			Street.assembly(holder)
 
 static func passage(parent: Node3D,at: Vector3,width: float,metro: bool) -> Node3D:
 	# Two fixed lintels straddle the moving grille. Only the approach face
@@ -171,6 +177,7 @@ static func gate(post: Node3D,key: String,side: int):
 	sign.rotation.y=row[1]
 	var left=side<0 if row[1]==0. else side>0
 	sign.directory(key,left,row[2] if left else row[3])
+	Street.assembly(sign)
 
 func directory(key: String,left: bool,place: Array):
 	# Separate the permanent property plaque from the replaceable direction

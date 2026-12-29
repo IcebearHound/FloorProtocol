@@ -2,6 +2,7 @@ extends "res://scripts/campaign/route_objects.gd"
 ## Measure in the authored street frame. V8 translates whole lots; the two
 ## moving drum doors instead inherit their actual imported mesh transforms.
 const Mailroom=preload("res://scripts/campaign/dispatch_fittings.gd")
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 
 static func steps(map: Node3D) -> Array:
 	var jobs=[]
@@ -333,7 +334,12 @@ static func bus(stop: Node3D):
 	b.locate(Vector3(.35,2.95,-.9),PI)
 	b.soft(Vector3(0,.03,.198),Vector3(2.522,.079,.488),.043,ENAMEL)
 	b.soft(Vector3(0,-.016,.354),Vector3(2.344,.029,.083),.024,IVORY)
-	var trim=b.mount(stop,"BusTrim",1,27)
+	# The route strip, name and the back wall carrying the umbrella ad are
+	# one landmark. Do not extend the waiting actors or any vehicle with it.
+	for key in ["StationNameplate","StationName","BusShelter"]:
+		var part=stop.get_node_or_null(key)
+		if part: Street.assembly(part)
+	var trim=Street.mount(b,stop,"BusTrim")
 	var lamp=b.task_light(trim,Vector3(.35,2.884,-1.28),2.17,.46)
 	lamp.rotation.x=-2.37
 	lamp.spot_angle=71

@@ -21,6 +21,7 @@ const GUIDE=[
 	[Vector2(45,-33),PIZZA,HALL]
 ]
 const LAMP=preload("res://scripts/campaign/huaiyin_streetlights.gd")
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 const LETTER=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const CHARCOAL=Color("4a555b")
 const BONE=Color("f3ecd6")
@@ -50,6 +51,7 @@ static func install(map: Node3D):
 	var feet={}
 	for pole in map.get_node("StreetLights").get_children():
 		if not pole is MeshInstance3D or not pole.has_meta("road_inward"): continue
+		Street.landmark(pole)
 		var front: Vector3=pole.get_meta("road_inward")
 		if not feet.has(pole.mesh): feet[pole.mesh]=pole.to_local(LAMP.pole_base(pole))
 		var base=map.to_local(pole.to_global(feet[pole.mesh]))
@@ -74,7 +76,6 @@ static func install(map: Node3D):
 			base+=shift
 		var post=MeshInstance3D.new(); post.name="Post%d"%total; post.mesh=foot
 		post.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		post.visibility_range_end=46.; post.visibility_range_end_margin=4.
 		holder.add_child(post)
 		post.transform=Transform3D(Basis(Vector3.UP.cross(front),Vector3.UP,front),base)
 		total+=1
@@ -82,6 +83,8 @@ static func install(map: Node3D):
 			if loc[0].distance_to(Vector2(base.x,base.z))<1.4:
 				nameplate(post,loc)
 				break
+		if post.has_meta("faces"): Street.assembly(post)
+		else: Street.detail(post,46.)
 	holder.set_meta("ferrules",total)
 	roots(decoration,holder)
 
@@ -143,11 +146,9 @@ static func nameplate(post: Node3D,route: Array):
 			name_plate.position=offset+Vector3(-.049*sign_x,0,.035*side)
 			name_plate.rotation.y=PI if side<0 else 0.
 			name_plate.modulate=BONE
-			name_plate.visibility_range_end=36.
 			signs.append({"name":dest[0],"normal":side,"facing":sign_x,"at":dest[1]})
 	var mesh=made.attach(post,"Fingerboard")
 	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	mesh.visibility_range_end=58.
 	post.set_meta("faces",signs)
 
 func shield(center: Vector3,side: float,hospital: bool):
@@ -187,7 +188,7 @@ static func roots(decoration: Node3D,holder: Node3D):
 			var center=Vector2i(roundi(foot.position.x),roundi(foot.position.z))
 			foot.position.y=PLANTERS.get(center,-.16)
 			foot.rotation.y=2.4*count
-			foot.visibility_range_end=32.; foot.visibility_range_end_margin=3.
+			Street.detail(foot,32.)
 			foot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			count+=1
 			break

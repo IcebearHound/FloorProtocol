@@ -36,8 +36,6 @@ static func fit(host: Node3D,key: String,wall: Vector3,yaw: float,width: float,a
 	var frame=host.get_node(key)
 	frame.rotation.y=yaw
 	frame.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	frame.visibility_range_end=42.
-	frame.get_node("Enamel").visibility_range_end=42.
 
 static func install(map: Node3D):
 	if map.has_node("StreetAds") or map.get_meta("layout_revision","")!="huaiyin-v6": return
@@ -54,7 +52,7 @@ static func install(map: Node3D):
 	var wires=Signs.Metal.new()
 	for x in [-.27,.27]:
 		wires.rod(Vector3(x,.596,-.049),Vector3(x,1.075,-.049),.008,wires.STEEL,wires.METAL,6)
-	wires.mount(host.get_node("Pizza"),"Hangers",1,24.)
+	Signs.Street.mount(wires,host.get_node("Pizza"),"Hangers")
 	fit(host,"Parcel",Vector3(-36.25,1.757,64.76),PI,1.02,plate(TRADE,3,map.get_node("Dispatch/Downlight")))
 	# The side panel of the shelter has a route strip and an original cat
 	# photograph. Use the empty wall behind the seat, not the side panel.
