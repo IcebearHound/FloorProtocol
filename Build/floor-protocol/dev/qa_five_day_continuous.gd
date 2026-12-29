@@ -548,12 +548,28 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 		print("ALLEY_DIAGNOSTIC ",c.public.five_day.world.get("alley",{})," actor=",c.public.five_day.world.actors.get("alley_figure",{})," stamina=",p.stamina," health=",p.health)
 	if sprint and not check(ran,"normal sprint input runs through lane: "+label): return false
 	return check(reached,"controller physical lane: "+label)
+func route_phone_button(title: String, by_name: bool) -> Button:
+	for button in c.panel.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and (button.name == title if by_name else button.text == title): return button
+	return null
+
 func fuel_map_click(title: String, by_name: bool = false) -> bool:
-	var resolve = func() -> Button:
-		for button in c.panel.find_children("*", "Button", true, false):
-			if button.is_visible_in_tree() and (button.name == title if by_name else button.text == title): return button
-		return null
+	var resolve = route_phone_button.bind(title, by_name)
 	return await opening_click(resolve.call(), title, resolve)
+
+func phone_back_home() -> bool:
+	# TAB may follow a payment into receipt -> wallet -> profile. The Juxin
+	# header sits outside the scroller and replaces itself on every Back.
+	for _depth in 8:
+		if not c.panel.visible or c.modal_key!="handbook": break
+		if c.handbook.page=="home": return true
+		var target="JuxinBack" if c.handbook.page=="juxin" else "PhoneBack"
+		var resolve=route_phone_button.bind(target,true)
+		var back=resolve.call()
+		if not check(is_instance_valid(back),"actual phone exposes Back from nested app"): return false
+		if not await opening_click(back,target,resolve): return false
+	return check(c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="home",
+		"real Back controls reach phone home, current page: "+str(c.handbook.page))
 
 func fuel_follow_public_map() -> bool:
 	var visited = []
@@ -562,8 +578,7 @@ func fuel_follow_public_map() -> bool:
 		key(KEY_TAB); key(KEY_TAB, false); await step(3)
 		if not check(c.panel.visible and c.modal_key == "handbook", "fuel leg opens the actual carried phone"): return false
 		if not await ready_phone(): return false
-		if c.handbook.page != "home":
-			if not await fuel_map_click("JuxinBack" if c.handbook.page == "juxin" else "PhoneBack", true): return false
+		if not await phone_back_home(): return false
 		if not await fuel_map_click("地图"): return false
 		if not await fuel_map_click("导航当前任务"): return false
 		var map_view: Control
@@ -611,10 +626,7 @@ func fuel_guidance(task_id: String) -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="handbook","fuel guidance opens actual phone"): return false
 	if not await ready_phone(): return false
-	if c.handbook.page!="home":
-		for button in c.panel_body.find_children("*","Button",true,false):
-			if button.name=="PhoneBack": button.pressed.emit(); break
-		await step(3)
+	if not await phone_back_home(): return false
 	var map_button: Button
 	for button in c.panel_body.find_children("*","Button",true,false):
 		if button.text=="地图": map_button=button; break
@@ -1497,10 +1509,7 @@ func sms_aunt_open() -> bool:
 		and phone_ui.apps.chat_body.is_visible_in_tree()
 
 func sms_real_click(label: String, by_name: bool = true) -> bool:
-	var resolve = func() -> Button:
-		for button in c.panel.find_children("*", "Button", true, false):
-			if button.is_visible_in_tree() and (button.name == label if by_name else button.text == label): return button
-		return null
+	var resolve = route_phone_button.bind(label, by_name)
 	return await opening_click(resolve.call(), label, resolve)
 
 func read_aunt_sms() -> bool:
@@ -1512,9 +1521,7 @@ func read_aunt_sms() -> bool:
 	var from_notification = sms_aunt_open()
 	if not from_notification:
 		if c.handbook.page != "juxin":
-			for attempt in 4:
-				if c.handbook.page == "home": break
-				if not await sms_real_click("PhoneBack"): return false
+			if not await phone_back_home(): return false
 			if not await sms_real_click("巨信", false): return false
 		var phone_ui = c.handbook.phone
 		if phone_ui.juxin.tab != "chat" and not await sms_real_click("JuxinTab_chat"): return false
@@ -1598,10 +1605,7 @@ func phone(task_id: String) -> bool:
 	if not await ready_phone(): return false
 	var page={"phone":"records","phone_shop":"shop","phone_map":"map"}.get(task.station,"")
 	var title={"records":"记录与核验","shop":"商店","map":"地图"}.get(page,"")
-	if c.handbook.page!="home":
-		for button in c.panel_body.find_children("*","Button",true,false):
-			if button.name=="PhoneBack": button.pressed.emit(); break
-		await step(3)
+	if not await phone_back_home(): return false
 	var quick=event=="D4-02" and task_id=="order" and OS.get_environment("FLOOR_PROTOCOL_ORDER_SHOP")!="1"
 	var via_home=quick or (page=="records" and OS.get_environment("FLOOR_PROTOCOL_CALL_RECORDS")!="1")
 	var app_button: Button
@@ -2593,13 +2597,7 @@ func phone_app(title: String) -> bool:
 	if not c.panel.visible: key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="handbook","actual carried phone opens app: "+title): return false
 	if not await ready_phone(): return false
-	for navigation_step in 4:
-		if c.handbook.page=="home": break
-		var went_back=false
-		for button in c.panel_body.find_children("*","Button",true,false):
-			if button.name=="PhoneBack": button.pressed.emit(); went_back=true; break
-		if not check(went_back,"actual phone exposes Back from nested app"): return false
-		await step(3)
+	if not await phone_back_home(): return false
 	return await actual_button(title)
 
 func alarm_coverage_map(label: String) -> bool:
@@ -2784,7 +2782,10 @@ func fourth_day_lure_route():
 			if not await actual_button("返回实时"): return
 			if not check(archive.selected<0 and c.camera_feed.texture==c.optical_views[c.channel].get_texture(),"return button restores the actual camera"): return
 		if not check(not c.switchboard.takeover.is_visible_in_tree() and c.switchboard.robot_view.visible,"before room clears, robot camera remains a spectator link"): return
-		if not await actual_button("开启固定警报"): return
+		var alarm_button: Button=c.five_day.lure.fixed_alarm_switch
+		if not check(is_instance_valid(alarm_button) and alarm_button.is_visible_in_tree() and not alarm_button.disabled
+			and alarm_button.text=="E   开启固定警报","actual panel exposes button: 开启固定警报"): return
+		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.public.five_day.done.has("fixed"),"actual bedroom phone starts physical fixed alarm"): return
 	if not c.public.five_day.done.has("clear"):
 		for actor in c.five_day.intrusion.members():
@@ -4139,11 +4140,9 @@ func select_phone_navigation_task(task_id: String) -> bool:
 	if recommended==target: return true
 	# Parallel-work recommendations depend on current position and prior local
 	# focus. Select the requested work through its real task card when needed.
-	var back: Button
-	for button in c.panel_body.find_children("*","Button",true,false):
-		if button.name=="PhoneBack": back=button; break
+	var back=route_phone_button("PhoneBack",true)
 	if not check(is_instance_valid(back) and not back.disabled,"map exposes actual home control before selecting work"): return false
-	back.pressed.emit(); await step(3)
+	if not await phone_back_home(): return false
 	if not await actual_button("邻里互助"): return false
 	var track: Button
 	var zone=preload("res://scripts/campaign/five_day_workflow.gd").zone(str(c.public.five_day.event),task_id)
@@ -4164,10 +4163,7 @@ func select_phone_navigation_task(task_id: String) -> bool:
 func bathroom_guidance(entry: Vector3) -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not await ready_phone(): return false
-	if c.handbook.page!="home":
-		for button in c.panel_body.find_children("*","Button",true,false):
-			if button.name=="PhoneBack": button.pressed.emit(); break
-		await step(3)
+	if not await phone_back_home(): return false
 	if not await actual_button("地图"): return false
 	if not await actual_button("导航当前任务"): return false
 	if not await select_phone_navigation_task("board_bath"): return false
@@ -4185,10 +4181,7 @@ func bathroom_guidance(entry: Vector3) -> bool:
 func exterior_cover_guidance() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not await ready_phone(): return false
-	if c.handbook.page!="home":
-		for button in c.panel_body.find_children("*","Button",true,false):
-			if button.name=="PhoneBack": button.pressed.emit(); break
-		await step(3)
+	if not await phone_back_home(): return false
 	if not await actual_button("地图"): return false
 	if not await actual_button("导航当前任务"): return false
 	if not await select_phone_navigation_task("board_release"): return false
@@ -4505,10 +4498,7 @@ func service_cabin_guidance() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="handbook","service cabin guidance opens actual carried phone"): return false
 	if not await ready_phone(): return false
-	if c.handbook.page!="home":
-		for button in c.panel_body.find_children("*","Button",true,false):
-			if button.name=="PhoneBack": button.pressed.emit(); break
-		await step(3)
+	if not await phone_back_home(): return false
 	var map_button: Button
 	for button in c.panel_body.find_children("*","Button",true,false):
 		if button.text=="地图": map_button=button; break
@@ -4603,10 +4593,7 @@ func clinic_guidance() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="handbook","actual carried phone opens for hospital trolley detour"): return false
 	if not await ready_phone(): return false
-	if c.handbook.page!="home":
-		for button in c.panel_body.find_children("*","Button",true,false):
-			if button.name=="PhoneBack": button.pressed.emit(); break
-		await step(3)
+	if not await phone_back_home(): return false
 	var button: Button
 	for candidate in c.panel_body.find_children("*","Button",true,false):
 		if candidate.text=="地图": button=candidate; break
