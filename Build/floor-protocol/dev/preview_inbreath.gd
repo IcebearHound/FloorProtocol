@@ -4,7 +4,9 @@ extends Node
 const Marks=preload("res://dev/inbreath_cases.gd")
 const Portrait=preload("res://scripts/campaign/impact_portrait.gd")
 const Skins=preload("res://scripts/campaign/residential_cast.gd").SKINS
-const INDEX=["槐荫里　／　五日异常","近身袭击　／　街坊","近身袭击　／　夜班","迷路　／　走不完的路"]
+const Guest=preload("res://dev/guest_rehearsal.gd")
+const INDEX=["槐荫里　／　五日异常","近身袭击　／　街坊","近身袭击　／　夜班","第一卷　／　宅与街","第二卷　／　同行人","第三卷　／　随身行李","迷路　／　走不完的路"]
+const COPIES=3
 const PAGE_SIZE=9
 const CONTACTS=[
 	["门缝","她只抓住了你的袖子。","wrist",Skins[1]],
@@ -42,6 +44,7 @@ var host
 var chooser: ColorRect
 var rows=[]
 var page_index=0
+var logo: Label
 var heading: Label
 var action: Label
 var recent=-1
@@ -56,7 +59,8 @@ func _ready():
 	var profile=OS.get_environment("APPDATA").replace("\\","/").simplify_path()
 	var isolated=profile.contains("/FloorProtocol-prepare-user-") and OS.get_user_data_dir().simplify_path().begins_with(profile+"/")
 	var start=OS.get_environment("FLOOR_PROTOCOL_INBREATH_PREVIEW")
-	if not isolated or not start.is_valid_int() or int(start)<1 or int(start)>TITLES.size():
+	var limit=Guest.CUTS.size() if "--guest-preview" in OS.get_cmdline_user_args() else TITLES.size()
+	if not isolated or not start.is_valid_int() or int(start)<1 or int(start)>limit:
 		push_error("Start with Tools/game/Start-InbreathPreview.ps1 in a disposable profile.")
 		get_tree().quit(2)
 		return
@@ -77,6 +81,11 @@ func enter(game):
 	signal_light=game.local_player.flashlight
 	menu(c)
 	var n=int(OS.get_environment("FLOOR_PROTOCOL_INBREATH_PREVIEW"))-1
+	if "--guest-preview" in OS.get_cmdline_user_args():
+		play(TITLES.size()+n)
+		if "--guest-menu" in OS.get_cmdline_user_args(): open()
+		if "--preview-check" in OS.get_cmdline_user_args(): await Guest.tour(self,n)
+		return
 	play(n)
 	if "--preview-check" in OS.get_cmdline_user_args(): await tour(n)
 
@@ -107,7 +116,7 @@ func menu(c):
 	page.offset_right=387
 	page.offset_top=-307
 	page.offset_bottom=307
-	caption(page,"回　潮",10,3,245,62,39,"f0e5cd")
+	logo=caption(page,"回　潮",10,3,245,62,39,"f0e5cd")
 	heading=caption(page,"",320,12,444,52,21,"b5cecc")
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	for i in PAGE_SIZE:
@@ -115,29 +124,54 @@ func menu(c):
 		strip.position=Vector2(0,76+i*54)
 		strip.size=Vector2(774,50)
 		page.add_child(strip)
+		strip.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		strip.mouse_entered.connect(func(): strip.self_modulate=Color(1.32,1.46,1.43,1.68))
+		strip.mouse_exited.connect(func(): strip.self_modulate=Color.WHITE)
 		caption(strip,"0"+str(i+1),12,0,50,54,21,"eda66f")
 		rows.append({"strip":strip,"mark":caption(strip,"",71,0,83,54,18,"acbdbc"),
 			"title":caption(strip,"",167,0,149,54,23,"f0e4cf"),
 			"hint":caption(strip,"",321,0,441,54,18,"e0e7e3")})
-	action=caption(page,"",12,576,486,38,19,"e1c59d")
+	action=caption(page,"",12,576,504,38,19,"e1c59d")
 	caption(page,"临时存档 · 退出即清除",508,576,252,38,18,"acbdbc").horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	chooser.hide()
 
 func open():
 	host.campaign.paused=true
 	host.ui_block=true
-	show_page(0)
+	host.pointer.suspend()
+	show_page(COPIES+int((selected-TITLES.size())/Guest.LEAVES) if selected>=TITLES.size() else 0)
 
 func show_page(index: int):
 	page_index=posmod(index,INDEX.size())
 	heading.text="%s　　 %d / %d"%[INDEX[page_index],page_index+1,INDEX.size()]
 	var extra=page_index==INDEX.size()-1
-	var contact=page_index>0 and not extra
+	var guest=page_index>=COPIES and not extra
+	var contact=page_index>0 and page_index<COPIES
+	logo.text="多 一 位" if guest else "回　潮"
 	action.text="1 – 9　选场　　←　迷路　　Tab　看袭击　　Esc　返回"
 	if contact: action.text="1 – 9　回放　　Tab　翻页　　　Esc　返回"
 	if extra: action.text="1 – 3　选场　　Tab　五日异常　　Esc　返回"
+	if guest:
+		heading.text=INDEX[page_index]
+		action.text="1 – 7　选场　　 ← →　翻页　　 Esc　返回"
 	for i in rows.size():
 		var row=rows[i]
+		row.strip.self_modulate=Color.WHITE
+		row.strip.position.y=76+i*(68 if guest else 54)
+		row.strip.size.y=62 if guest else 50
+		for label in row.strip.get_children(): label.position.y=4 if guest else -2
+		if guest:
+			if i>=Guest.LEAVES:
+				row.strip.hide()
+				continue
+			var take=(page_index-COPIES)*Guest.LEAVES+i
+			var cut=Guest.CUTS[take]
+			row.strip.show()
+			row.title.text=cut[0]
+			row.hint.text=cut[1]
+			row.mark.text=cut[3]
+			row.strip.color=Color("75422dad") if selected==TITLES.size()+take else Color("45686630")
+			continue
 		var k=(page_index-1)*PAGE_SIZE+i if contact else i+(PAGE_SIZE if extra else 0)
 		row.strip.visible=contact or k<TITLES.size()
 		if not row.strip.visible: continue
@@ -152,6 +186,9 @@ func show_page(index: int):
 func pick(i: int):
 	if page_index==INDEX.size()-1:
 		if i+PAGE_SIZE<TITLES.size(): play(i+PAGE_SIZE)
+		return
+	if page_index>=COPIES:
+		if i<Guest.LEAVES: play(TITLES.size()+(page_index-COPIES)*Guest.LEAVES+i)
 		return
 	if not page_index:
 		play(i)
@@ -184,6 +221,7 @@ func resume():
 	chooser.hide()
 	host.ui_block=false
 	host.campaign.paused=false
+	host.pointer.resume_from_ui()
 
 func _input(event):
 	if not is_instance_valid(chooser) or host.phase!="playing" or not host.campaign.active: return
@@ -194,11 +232,24 @@ func _input(event):
 	if not chooser.visible:
 		if not event is InputEventKey or not event.pressed or event.echo or event.keycode!=KEY_F9: return
 		var p=host.local_player
-		if host.ui_block or host.campaign.paused or p.restrained() or p.traversing or p.hidden or p.monitor: return
+		if selected==TITLES.size()+Guest.CUTS.size()-1 and host.campaign.modal_key=="handbook":
+			host.campaign.close_panel()
+		var riding=selected>=TITLES.size() and (not p.rail_phase.is_empty() or host.campaign.five_day.evacuation.ride.active(host.campaign.public))
+		if host.ui_block or host.campaign.paused or p.restrained() or (p.traversing and not riding) or p.hidden or p.monitor: return
 		get_viewport().set_input_as_handled()
 		open()
 		return
 	get_viewport().set_input_as_handled()
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP: show_page(page_index-1)
+		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN: show_page(page_index+1)
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			for i in rows.size():
+				var bar=rows[i].strip
+				if bar.visible and bar.get_global_rect().has_point(event.position):
+					pick(i)
+					return
+		return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	var code=event.keycode
 	if code==KEY_ESCAPE or code==KEY_F9: resume()
@@ -209,6 +260,7 @@ func _input(event):
 
 func leave(c,p):
 	var w=c.five_day
+	if selected>=TITLES.size(): Guest.clear(c)
 	if p.advert.active: p.advert.unwind(p)
 	if is_instance_valid(w.rain.weather): w.rain.weather.cancel()
 	if w.actors.has("alley_figure"):
@@ -248,12 +300,19 @@ func play(i: int):
 	if selected>=0: leave(c,p)
 	selected=i
 	resume()
-	Marks.place(c,Marks.STOPS.keys()[i])
+	var guest=i>=TITLES.size()
+	var title=Guest.CUTS[i-TITLES.size()] if guest else TITLES[i]
+	if guest: Guest.place(c,title[2])
+	else: Marks.place(c,Marks.STOPS.keys()[i])
 	c.remember_member(p.peer_id,false)
 	c.model._checkpoint()
 	c.five_day.commit()
-	get_window().title="本层须知 · 回潮　／　"+TITLES[i][0]+"　　F9 换场"
-	c.message(TITLES[i][1]+"　　F9 换场",4.3,"inbreath")
+	get_window().title="本层须知 · "+("多一位" if guest else "回潮")+"　／　"+title[0]+"　　F9 换场"
+	if guest and title[2]=="Negative":
+		c.handbook.phone.open("evidence")
+		return
+	var intro="单击画面接管视角。 " if guest and not host.pointer.gameplay() else ""
+	c.message(intro+title[1]+"　　F9 换场",5.3 if not intro.is_empty() else 4.3,"inbreath")
 
 func tap(code: int):
 	var ev=InputEventKey.new()
@@ -314,8 +373,7 @@ func tour(first: int):
 			get_tree().quit(2)
 			return
 		print("INBREATH_CONTACT_OK ",CONTACTS[i][2])
-	tap(KEY_TAB)
-	tap(KEY_TAB)
+	for i in INDEX.size()-page_index: tap(KEY_TAB)
 	tap(KEY_ESCAPE)
 	if page_index!=0 or c.paused or host.ui_block or chooser.visible:
 		push_error("Preview did not return to the street")

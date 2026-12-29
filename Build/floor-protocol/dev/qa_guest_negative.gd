@@ -3,7 +3,7 @@ extends "res://dev/qa_guest_street.gd"
 ## D and F bindings on the phone. Never write the intruder into an image.
 
 func run():
-	episode="Carton,Extension"
+	episode=",".join(Places.STOPS.keys()) if "--extra-tour" in OS.get_cmdline_user_args() else "Carton,Extension"
 	await super.run()
 
 func tap(code: int):
@@ -64,3 +64,4 @@ func extension():
 	c.close_panel()
 	await step(6)
 	check(not game.ui_block and not c.paused,"close the phone and resume")
+	if failed.is_empty(): print("PLUS_NEGATIVE_OK")

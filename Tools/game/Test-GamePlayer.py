@@ -64,7 +64,7 @@ DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
-         'lost': 'lost_street', 'lostrelay': 'lost_relay',
+         'lost': 'lost_street', 'lostrelay': 'lost_relay', 'guest': 'guest_negative',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
@@ -176,6 +176,8 @@ def arguments(options, log, side):
         args += ['--miss']
     if options.case == 'inbreath':
         args += ['--episode=' + options.episode]
+    if options.case == 'guest':
+        args += ['--extra-tour']
     if options.captures and options.case in ('rides', 'rail'):
         args += ['--photos']
     return args
@@ -192,6 +194,12 @@ def validate(options, side, code, log, folder, sent):
         return bool(re.search(r'^LOST_STREET_END checks=[1-9]\d* failures=\[\]\s*$', log, re.M))
     if options.case == 'inbreath':
         return bool(re.search(rf'^INBREATH_MAP {options.episode} [1-9]\d* failures=\[\]\s*$', log, re.M))
+    if options.case == 'guest':
+        # The log is combined from engine and process streams. Count each
+        # camera position only once, including both sides of four encounters.
+        stops = set(re.findall(r'^PLUS_STREET (\w+) checks=[1-9]\d* failures=\[\]\s*$', log, re.M))
+        return (len(stops) == 20 and 'PLUS_NEGATIVE_OK' in log and 'PLUS_OK' in log
+                and 'INBREATH_FAIL' not in log)
     if options.case == 'tunnel':
         return bool(re.search(r'^SAKURA_FRP [1-9]\d* checks; failures=0\b', log, re.M))
     if options.case == 'mapping':
@@ -392,7 +400,8 @@ def exercise(options, tmp, guest_tmp=None):
         (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         for line in log.splitlines():
             if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'FIVE_DAY_CONTINUOUS ',
-                                                   'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ')):
+                                                   'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ',
+                                                   'PLUS_STREET ', 'PLUS_NEGATIVE_', 'PLUS_OK', 'INBREATH_FAIL ')):
                 print(line[:420])
         if not valid:
             print(log[-700:])

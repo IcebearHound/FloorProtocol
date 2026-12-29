@@ -1,6 +1,30 @@
 extends "res://dev/qa_inbreath_street.gd"
 const Places=preload("res://dev/guest_cases.gd")
 
+func foley():
+	const Heard=preload("res://scripts/nearby_sounds.gd")
+	const Cues=preload("res://scripts/campaign/guest_foley.gd")
+	var sound=game.sound
+	var samples=Cues.paths()
+	if not check(samples.size()==35,"the extra passenger has all 35 cues"): return
+	for id in samples:
+		var clip=sound.samples.get(id)
+		check(clip is AudioStreamWAV and clip.mix_rate==32000 and clip.get_length()>.18 and not clip.stereo,"mono recording loaded: "+id)
+	var old=game.noise_cues
+	game.noise_cues=true
+	var eye=p.camera.global_transform
+	var right=eye.basis.x.slide(Vector3.UP).normalized()*3.6
+	var front=Vector3.UP.cross(right)
+	sound.effect("other_stub",-25)
+	check(not is_instance_valid(sound.bearings) or sound.bearings.marks.is_empty(),"the personal ticket makes no spatial marker")
+	for pair in [["other_patter",right],["other_inside",-right],["other_sheet",front],["other_extension",-front]]:
+		sound.spatial(pair[0],eye.origin+pair[1],-24.)
+	var ring=sound.bearings
+	if check(is_instance_valid(ring),"the optional bearings hear a real set of footsteps"):
+		check(ring.marks.map(func(it): return it.icon)==[Heard.TREAD,Heard.IMPACT,Heard.VOICE,Heard.BELL],"feet, impacts, whispers and calls use distinct bearings")
+		check(ring.marks.map(func(it): return ring.sector(it.dir))==[0,4,6,2],"bearings follow the camera at playback")
+	game.noise_cues=old
+
 func carton():
 	var box=w.parcel
 	var stage=w.air.other.stage
@@ -193,8 +217,9 @@ func supper():
 	key(KEY_E)
 	await step(72)
 	if not check(s.active,"can sit a second time"): return
-	c.request("five_meal_toast")
+	key(KEY_F)
 	await step(64)
+	check(not s.get("toasts",{}).is_empty(),"the ordinary F prompt raises the real glass")
 	await take("reply")
 	await step(119)
 	await take("teeth")
@@ -609,6 +634,10 @@ func run():
 	p=game.local_player
 	w=c.five_day
 	if check(c.active and is_instance_valid(p) and game.phase=="playing","campaign boot"):
+		if visual and "--extra-tour" in OS.get_cmdline_user_args():
+			await step(15)
+			foley()
+			await step(234)
 		var route=Places.STOPS.keys() if episode=="Laundry" else episode.split(",")
 		for at in route:
 			episode=at

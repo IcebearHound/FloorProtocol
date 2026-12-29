@@ -3,6 +3,7 @@ extends "res://scripts/campaign/guest_stage.gd"
 ## at the open door. A carbon copy turns up after the aisle is clear.
 const Porter=preload("res://scripts/campaign/printed_porter.gd")
 const ENDS=preload("res://scripts/campaign/last_passenger.gd").LAST
+const STOP=preload("res://scripts/campaign/five_day_train_departure.gd").DURATION
 const END_SLIP=ENDS+.65
 const SEAL=Color("9d261a")
 const COAL=Color("291a13")
@@ -22,7 +23,11 @@ static func active(f) -> bool:
 	if not f.done.has("medical") or not f.done.has("train"): return false
 	var s=f.world.get("evacuation",{})
 	if s.is_empty() or s.get("arrived",false): return false
-	return not s.get("boarded",false) or float(s.get("ride_seconds",0.))>=END_SLIP
+	if not s.get("boarded",false): return true
+	# The carriage clock stops while each passenger reads their station.
+	# Waiting for the final arrival here would leave a hand in that view.
+	var seconds=float(s.get("ride_seconds",0.))
+	return seconds>=END_SLIP and seconds<STOP
 
 # The train dispatches automatically as the last player steps inside.
 # Keep the entire exchange on the platform side of that handoff.

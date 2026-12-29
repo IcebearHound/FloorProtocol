@@ -15,6 +15,13 @@ var marks=[]
 var preview=-1
 
 static func kind(cue: String) -> int:
+	# Only spatial playback calls this. A stamp in the phone or on the
+	# ticket in your hand must never point to a person out in the world.
+	if cue.begins_with("other_"):
+		if cue in ["other_trail","other_rescue","other_patter","other_wire"]: return TREAD
+		if cue in ["other_extension","other_wake"]: return BELL
+		if cue in ["other_inside","other_jamb","other_fall","other_shutter","other_thread","other_bed","other_stamp","other_molt","other_ratchet","other_station","other_latch"]: return IMPACT
+		return VOICE
 	if cue in ["lung_shutter","lung_teeth","lung_parcel","lung_joists","lung_chest","lung_filament"]: return IMPACT
 	if cue.begins_with("lung_") or cue=="safe07_radio": return VOICE
 	if cue in ["rattle","safe07_trip","safe07_close"]: return IMPACT

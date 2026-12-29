@@ -70,6 +70,10 @@ static func dawn(w,who,aboard: bool) -> Vector3:
 	else:
 		f.done={"batch":true,"route":true,"answer":true,"terminal":true,"medical":true,"train":true}
 		s.route.crossings[who.token]=3
+		# Start after the safe door is cleared, using the same handoff as
+		# a pre-junction save. This stop rehearses the waybill, not the queue.
+		s.erase("junction")
+		e.journey.initialize(s,f)
 		e.effect("E-02","medical",who.id)
 		e.effect("E-02","train",who.id)
 		at=e.entry+Vector3(-.18,.035,1.67)

@@ -99,6 +99,10 @@ func freight(refuse: bool):
 	check(row.late and row.count==2 and row.refused==refuse,"the carbon copy reflects the actual pair and the decision")
 	check(s.manifest.size()==2 and not str(row).contains(host.member_tokens[remote]),"no third manifest entry or identity on the copy")
 	if refuse: check(row.proof=="101 第二联   /   加座单","the receipt finds both earlier sightings")
+	s.ride_seconds=35.
+	advance(1)
+	await sync()
+	check(not s.arrived and not guest.public.inbreath.has("guest"),"put away the copy before choosing a station, not after the exit")
 	s.arrived=true
 	advance(1)
 	await sync()

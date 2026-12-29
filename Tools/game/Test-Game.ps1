@@ -7,7 +7,8 @@ param(
     [ValidateRange(0,2147483647)][int]$GpuIndex,
     [switch]$Loading,
     [switch]$Mapping,
-    [switch]$HotPaths
+    [switch]$HotPaths,
+    [switch]$Guest
 )
 $ErrorActionPreference = 'Stop'
 $pinAdapter = $PSBoundParameters.ContainsKey('GpuIndex')
@@ -105,6 +106,13 @@ if ($HotPaths) {
     Test-Scene 'equipment_binding' 'BINDING_COMPLETE checks=[1-9]\d* samples=[1-9]\d* failures=0'
     Test-Scene 'replay_motion' 'REPLAY_MOTION [1-9]\d* frames 0 failures'
     Test-Scene 'skyline_lods' 'SKYLINE_LODS [1-9]\d* checks 0 failures'
+}
+if ($Guest) {
+    # One local ENet pair per case. The host must observe the gesture;
+    # the public projection must not reveal private inventory or identity.
+    foreach ($case in 'guest_enet','guest_links','guest_crease','guest_dawn') {
+        Test-Scene $case 'CLOSE_CALL_ENET [1-9]\d* checks, failures=\[\]'
+    }
 }
 if ($Mapping) {
     Test-Scene 'sakura_tunnel' 'SAKURA_FRP [1-9]\d* checks; failures=0'
