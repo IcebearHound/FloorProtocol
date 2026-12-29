@@ -27,6 +27,7 @@ var captures={}
 var voice_art: Control
 var voice_key: Button
 var on_air=false
+var developed=false
 
 func setup(owner_apps,history: bool):
 	name="RecordDesk"
@@ -98,6 +99,10 @@ func pin():
 	var list=book.reels[mode]
 	if list.size()<2: return
 	fixed=selected
+	var partner=Index.Negative.partner(book,fixed)
+	if not partner.is_empty():
+		change(partner)
+		return
 	wind(1)
 
 func toggle_zoom(id: String):
@@ -141,6 +146,8 @@ func render():
 		if child==voice: continue
 		remove_child(child); child.queue_free()
 	state[mode]=selected; state.pin=fixed; state.zoom=zoom
+	if fixed.is_empty() or selected.is_empty() or book.rows[selected].fact not in Index.Negative.FRAMES:
+		state.erase("negative")
 	if selected.is_empty():
 		var note=hint(self,"还没有留下线索。" if mode=="facts" else "还没和人说过话。",24)
 		note.custom_minimum_size.y=340; note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -171,6 +178,7 @@ func render():
 	var plate=book.rows[selected].get("plate","")=="pane"
 	if list.size()>1 or not fixed.is_empty() or plate:
 		var action="结束对照" if not fixed.is_empty() else "对照甲片" if plate else "并排对照"
+		if fixed.is_empty() and not Index.Negative.partner(book,selected).is_empty(): action="对照夹影"
 		var compare=control(tools,"PinRecord","Q    "+action,pin,184)
 		compare.theme_type_variation=&"PhonePrimary"
 	if not rack or list.size()!=book.work_orders.size(): rail(list,i)
@@ -214,6 +222,7 @@ func exhibit(host: Control,id: String,held: bool):
 		media.prepare(c,row,null if original and not row.has("plate") else picture(id))
 	media.custom_minimum_size.y=264 if pair else 456
 	media.size_flags_stretch_ratio=1.48
+	if pair: Index.Negative.develop(self,media,held)
 	var lines=VBoxContainer.new()
 	lines.add_theme_constant_override("separation",10 if pair else 16)
 	lines.size_flags_horizontal=SIZE_EXPAND_FILL

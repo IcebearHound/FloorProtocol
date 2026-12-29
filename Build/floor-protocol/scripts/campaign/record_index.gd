@@ -4,6 +4,7 @@ extends RefCounted
 const Call=preload("res://scripts/campaign/five_day_community_call.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
+const Negative=preload("res://scripts/campaign/guest_negative.gd")
 # These discoveries arrive with a source of their own. Keep a local
 # photo if one exists from an older visit, but don't render the city
 # a second time just because a resident answered their phone.
@@ -58,6 +59,9 @@ func collect(c):
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
 		if key==PRINT: kind="底片"
+		elif key in Negative.FRAMES:
+			title=Negative.FRAMES[key]
+			kind="夹影"
 		elif key.begins_with("carbon:"): kind="小票"
 		elif key in ["switchboard_leak","exchange_carbon","exchange_101"]: kind="串音"
 		elif key.begins_with("line_") and LABELS.has(key): kind="底带"
