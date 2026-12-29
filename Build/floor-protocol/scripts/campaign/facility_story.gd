@@ -85,7 +85,7 @@ func hold(p,key: String,delta: float) -> bool:
 			if ally.captured or ally.death_until>game.state.elapsed or ally.position.distance_to(TARGETS.campaign_service.pos)>7:
 				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
-		game.subway.begin(true)
+		game.subway.begin()
 		game.task_complete("从维护出口撤至站台",p.peer_id)
 	checkpoint()
 	return true
@@ -287,11 +287,15 @@ func restore() -> bool:
 		if runtime.has("rng_state"): game.rng.state=runtime.rng_state
 		game.director.automatic=runtime.get("director_automatic",not game.subway.active())
 		game.monsters.automatic=runtime.get("monsters_automatic",not game.subway.active())
-	if game.subway.active() and game.subway.truth.is_empty():
-		# Legacy 0.8.0 generated exactly one legitimate final actor. Recover
-		# that original rule instead of classifying every missing entry as fake.
-		var actors=game.state.metro.get("actors",[])
-		for actor in actors: game.subway.truth[int(actor.id)]=int(actor.id)<actors.size()-1
+	var metro=saved.get("metro",{})
+	if metro.get("stage","floor")!="floor" and not metro.has("escort"):
+		# Upgrade an in-progress campaign transfer in place. Train observations
+		# and employee stamps remain valid; nurse samples must be taken here.
+		for key in metro.verified.keys():
+			if not str(key).begins_with("p"): metro.verified.erase(key)
+		game.subway.Pulse.create(game.subway,game.players.keys())
+		game.director.automatic=false
+		game.monsters.automatic=false
 	for id in game.players:
 		var token=chapter.member_tokens.get(id,game.reconnect_token.sha256_text() if id==1 else "")
 		restore_member(id,token)

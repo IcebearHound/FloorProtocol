@@ -17,7 +17,7 @@ var p=Passenger.new()
 var car=Car.new()
 var driver=Pad.new()
 var out=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
-var state={"elapsed":3.,"remaining":148.}
+var state={"elapsed":3.,"remaining":148.,"campaign_mode":true}
 var m={"verified":{},"inspected":{},"cycle":2,"escort":-1,"stage":"docked","issued":0,
 	"reference":[8,27,41,49,71,91],"actors":[],"facts":{"destination":"回收站","red_lights":false,"window_shadow":false}}
 var heard=0
@@ -65,7 +65,7 @@ func run():
 	state.metro=m
 	car.game={"state":state,"hud":h,"phase":"playing","ui_block":false,"local_player":p,"sound":self,"campaign":null}
 	driver.game=car.game; driver.mode="desk"
-	h.canvas=Control.new(); root.add_child(h.canvas)
+	h.canvas=Paper.Frame.new(); root.add_child(h.canvas)
 	h.canvas.size=Vector2(1440,900)
 	h.canvas.scale=root.get_visible_rect().size/h.canvas.size
 	h.canvas.draw.connect(func():
@@ -147,6 +147,7 @@ func run():
 	check(not h.rules_visible and not foil.held,"pause closes a fresh ticket")
 	m.erase("escort")
 	check(driver.binding(Pad.RT)==Pad.CLICK,"unrelated desk keeps native mouse binding")
+	h.recorder.free(); h.tasks.free(); h.achievements.free()
 	h.canvas.free(); car.free(); driver.free(); h.free(); p.free()
 	print("TICKET_FOLD ",checks," checks ",failures," failures")
 	quit(1 if failures else 0)

@@ -8,7 +8,6 @@ var echo_box
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 var cooldowns={}
 var pending=[]
-var recent=[]
 var panel: Control
 var entry: LineEdit
 var draft=""
@@ -33,7 +32,7 @@ func phrases() -> Array:
 
 func reset():
 	clear_captions()
-	cooldowns.clear(); pending.clear(); recent.clear(); next_idle=10
+	cooldowns.clear(); pending.clear(); next_idle=10
 	game.state["speech"]={}
 	close(); draft=""; send_after=0; echo=""; echo_until=0
 	for bubble in bubbles.values(): bubble.queue_free()
@@ -73,14 +72,12 @@ func action(p, action_name: String, value: String) -> bool:
 	if message.is_empty(): return true
 	cooldowns[p.peer_id]=game.state.elapsed+1.2
 	emit_line("p"+str(p.peer_id),p.name_tag,message)
-	recent.append({"text":message,"name":p.name_tag,"pos":p.position})
-	if recent.size()>8: recent.pop_front()
 	# Text dialogue is heard in the game world, including by sound-sensitive foes.
 	if not game.subway.active(): game.expedition.noise(p,p.position)
 	var candidates=[]
 	if game.subway.active():
 		for actor in game.state.metro.actors:
-			if actor.mode not in ["gone","flee"] and actor.pos.distance_to(p.position)<18: candidates.append("n"+str(actor.id))
+			if actor.pos.distance_to(p.position)<18: candidates.append("n"+str(actor.id))
 	else:
 		for i in range(game.state.get("monsters",[]).size()):
 			var m=game.state.monsters[i]
@@ -96,7 +93,7 @@ func actor_info(key: String) -> Dictionary:
 		if p and not p.hidden and not p.captured: return {"pos":p.position,"name":p.name_tag}
 	elif key.begins_with("n") and game.subway.active():
 		for actor in game.state.metro.actors:
-			if actor.id==int(key.substr(1)) and actor.mode!="gone": return {"pos":actor.pos,"name":actor.name}
+			if actor.id==int(key.substr(1)): return {"pos":actor.pos,"name":actor.name}
 	elif key.begins_with("m"):
 		var index=int(key.substr(1)); var cast=game.state.get("monsters",[])
 		if index>=0 and index<cast.size():
@@ -116,14 +113,7 @@ func tick(_delta):
 		if not info.is_empty(): emit_line(line.speaker,info.name,line.text)
 	if game.state.elapsed>=next_idle:
 		next_idle=game.state.elapsed+game.rng.randf_range(12,19)
-		if game.subway.active():
-			if game.state.metro.has("escort"): return
-			var actors=game.state.metro.actors.filter(func(a): return a.mode in ["waiting","boarding","boarded"])
-			if not actors.is_empty():
-				var actor=actors[game.rng.randi_range(0,actors.size()-1)]
-				var words=recent[-1].text if not recent.is_empty() and game.rng.randf()<.65 else QUICK[game.rng.randi_range(0,QUICK.size()-1)]
-				emit_line("n"+str(actor.id),actor.name,words)
-		elif game.world.reception_npc.visible:
+		if not game.subway.active() and game.world.reception_npc.visible:
 			emit_line("visitor","来访员工","我在这层上班，你再看看，是不是见过？")
 
 func _process(_delta):

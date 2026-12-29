@@ -95,7 +95,7 @@ func tick(delta: float):
 	if s.case_carrier!=0 and game.players.has(s.case_carrier): s.case_pos=game.players[s.case_carrier].position
 	if s.elevator_called and not s.elevator_announced and s.elapsed>=s.elevator_ready_at-(Car.OPEN if Car.called(s) else 0.):
 		s.elevator_announced=true
-		if not s.get("campaign_mode",false): game.broadcast("电梯已到。行动中的员工全部进入电梯，长按 E 下行至末班地铁站。",7)
+		if not s.get("campaign_mode",false): game.broadcast("电梯已到。行动中的员工全部进入电梯，长按 E 核验撤离。",7)
 		game.broadcast_sound("bell",Vector3(0,1,16))
 	if Car.called(s): Car.board(game)
 
@@ -402,7 +402,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 			game.notify_player(p.peer_id,"电梯抵达还需 %s 秒。可离开按钮补给或救援。" % ceili(s.elevator_ready_at-s.elapsed),3)
 			return true
 		var missing=outside_lift()
-		if missing==0: game.subway.begin()
+		if missing==0: game.finish(true,"档案已入柜，电梯核验通过。夜班交接完成。")
 		else: game.notify_player(p.peer_id,"仍有 %s 名行动中的队友未进入电梯。" % missing,4)
 	return true
 

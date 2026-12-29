@@ -88,11 +88,11 @@ func run():
 	Pad.watch(tv.waiting_caption)
 	tv.waiting_caption()
 	check(tv.captions.text.begins_with("按 F "),"waiting for first bulletin")
-	check(Pass.ticket_button(false).is_empty() and Ticket.Pass==Pass,"both ticket variants retain keyboard")
+	check(Pass.ticket_button(false).is_empty() and Ticket.Pass==Pass,"the pulse ticket retains keyboard input")
 	check(Dials.panel_hint(0)=="按顺序接通" and Dials.panel_hint(0,true).begins_with("1 / 2 / 3"),"keyboard dial legends")
 	Pad.active=true
 	check(keys.accessibility_name=="RT 或 View·T  抱起包裹" and box.join_offer("[ E ] 抱起包裹") and not box.requested,"cached pickup switches without input")
-	check(Pass.ticket_button(false)=="十字↑" and Ticket.Pass.ticket_button(false)=="十字↑","both tickets open from the field")
+	check(Pass.ticket_button(false)=="十字↑" and Ticket.Pass.ticket_button(false)=="十字↑","the pulse ticket opens from the field")
 	chase()
 	var remote=Remote.new(); remote.open("field",false,false)
 	var rescue=Echo.new(); surface.add_child(rescue)

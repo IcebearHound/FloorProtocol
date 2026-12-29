@@ -4,8 +4,18 @@ extends SceneTree
 ## checks, inventories, route preconditions, train draws and final campaign persistence.
 class FloorProbe extends "res://scripts/shift_qa.gd":
 	func _ready(): pass
-class RailProbe extends "res://scripts/metro_qa.gd":
+class RailProbe extends "res://scripts/floor_qa.gd":
 	func _ready(): pass
+
+	func ready_docked():
+		game.state.elapsed+=8; game.subway.tick(8); await wait(.8)
+
+	func hold_at(key: String,pos: Vector3):
+		pose(pos,game.world.targets[key].position)
+		game.local_player.inventory.action_until=0
+		check(game.local_player.aim_target()==key,"aim_"+key,game.local_player.aim_target())
+		game.subway.hold(game.local_player,key,2.1)
+
 class TestPointer extends "res://scripts/pointer_policy.gd":
 	func _window_has_focus() -> bool: return true
 	func _desktop_capture_allowed() -> bool: return false

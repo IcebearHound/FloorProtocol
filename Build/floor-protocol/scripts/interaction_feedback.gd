@@ -231,11 +231,9 @@ static func facility(g,key: String) -> Dictionary:
 	elif key.begins_with("tape_") or key in ["valve","medical_station"]:
 		if key.begins_with("tape_") and key in s.get("tapes",[]): return {}
 		duration=1.6 if key=="valve" and p.role==2 else 2.6
-	elif key in g.subway.FACTS or key in ["metro_register","metro_skip","metro_depart"] or key.begins_with("person_"):
+	elif key.begins_with("person_p"):
 		if not g.subway.active() or s.metro.stage!="docked" or g.subway.Pass.stamp_for(s.metro,key,p)!="": return {}
-		if s.metro.has("escort"):
-			if key.begins_with("metro_") or key.begins_with("person_n"): return {}
-		duration=2.0 if key in ["metro_skip","metro_depart"] else 1.3
+		duration=1.3
 	if duration<=0 or not g.world.targets.has(key): return {}
 	var progress=p.hold_progress if p.hold_key==key else 0.
 	if key in g.facilities.VALVES:
@@ -243,9 +241,7 @@ static func facility(g,key: String) -> Dictionary:
 	if g.world.targets[key].has("reach") and status.is_empty() and not g._near(p,key):
 		status="靠近档案夹" if key=="archive" else "走到手轮正面" if key in g.facilities.VALVES else "走到闸前" if key=="relay_pump" else "靠近台灯"
 	var data=hold(key,str(g.world.targets[key].title).split(" · 按住")[0].split(" · 长按")[0],duration,progress,p.task_hold and p.task_target==key,"facility")
-	if key.begins_with("metro_"):
-		data.title={"metro_destination":"看车头终点","metro_lights":"查车内灯组","metro_window":"看空车窗","metro_register":"登记本人签章","metro_skip":"放弃本班车","metro_depart":"确认发车"}.get(key,data.title)
-	elif key.begins_with("person_"): data.title="验活体签章"
+	if key.begins_with("person_p"): data.title="验活体签章"
 	elif key.begins_with("supply_"):
 		data.title="拔出保险丝" if g.storage.sealed_fuse(key) else "打开 B-07" if key=="supply_campaign" else "翻找物资"
 	elif key.begins_with("relay_"): data.title="重启"+g.world.wing.RELAY_NAMES[key]

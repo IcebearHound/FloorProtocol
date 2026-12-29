@@ -36,7 +36,7 @@ func enter(game):
 	if facility:
 		game.state.campaign_route="maintenance"
 		c.model.data.route="maintenance"
-		game.subway.begin(true)
+		game.subway.begin()
 		get_window().title="本层须知 · 设施撤离 · 末班列车（临时体验）"
 	else:
 		place_at_dawn(c)

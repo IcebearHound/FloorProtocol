@@ -15,7 +15,7 @@ func build(owner,key: String):
 	game=owner
 	name="DeskForm"
 	size=Vector2(900,534) if key=="notice" else Vector2(756,504)
-	if key=="modes": size=Vector2(960,640)
+	if key=="modes": size=Vector2(756,548)
 	_fit()
 	get_viewport().size_changed.connect(_fit)
 	if key=="notice": _notice()
@@ -30,7 +30,7 @@ func build(owner,key: String):
 			"exit": _leave()
 			"cabinet": _archive()
 	var back_rect=Rect2(52,403,652,54)
-	if key=="modes": back_rect=Rect2(365,573,230,46)
+	if key=="modes": back_rect=Rect2(52,464,652,46)
 	if key=="notice": back_rect=Rect2(471,459,385,52)
 	if key=="exit": back_rect=Rect2(52,382,262,56)
 	var back_text="返回抽屉" if game.menu_stage.drawer_inspecting else "返回主菜单"
@@ -80,29 +80,18 @@ func _refresh_photo():
 
 func _modes():
 	var photo=preload("res://scripts/shift_posts.gd")
-	for i in range(2):
-		var button=photo.new()
-		var title=photo.TITLE[i]+" · "+photo.CAPTION[i]
-		button.install(self,"Solo" if i==0 else "Metro",Rect2(52+442*i,154,414,287),title,i)
-		button.pressed.connect(game.start_solo if i==0 else game.start_metro_demo)
-	_label("设施难度",Vector2(52,457),17,PENCIL)
-	_rule(144,472,322)
+	var button=photo.new()
+	button.install(self,"Solo",Rect2(52,154,414,287),"设施夜班 · 独自值守",0)
+	button.pressed.connect(game.start_solo)
+	_label("设施难度",Vector2(496,151),17,PENCIL)
+	_rule(584,166,120)
 	var bank=ButtonGroup.new()
 	for i in range(3):
 		var stamp=photo.new()
 		var title="%s · %d 分钟 · 检修 %s"%[photo.GRADES[i],photo.TIME[i],photo.JOBS[i]]
-		stamp.install(self,"Difficulty"+str(i),Rect2(52+i*141,490,132,70),title,i,bank)
+		stamp.install(self,"Difficulty"+str(i),Rect2(496,191+i*90,208,70),title,i,bank)
 		stamp.button_pressed=i==game.selected_difficulty
 		stamp.pressed.connect(func(): game.selected_difficulty=i)
-	_label("乘车须知",Vector2(494,457),17,PENCIL)
-	_rule(586,472,322)
-	# A five-minute transfer, unaffected by the facility grade selection.
-	_block(Rect2(494,490,414,70),Color("76532b21"))
-	_label("核对班次，查验同行者",Vector2(510,509),19,INK)
-	_block(Rect2(747,498,1,54),Color("80512f96"))
-	_label("限时",Vector2(761,512),16,PENCIL)
-	var time=_label("05:00",Vector2(807,498),32,RED)
-	time.add_theme_font_override("font",Visual.INDEX)
 
 func _leave():
 	var hour=preload("res://scripts/menu_clock.gd").display_at(game.menu_stage.time)

@@ -7,7 +7,7 @@ const SPECS=[
 	["continue","Baked_Node3D_7","封存档案","继续上次调查"],
 	["network","residential_desk_phone_with_cable","值班电话","联机值守"],
 	["identity","IdentityFrame","身份档案","身份与外观"],
-	["modes","TimetableBacking","末班时刻表","特别值班"],
+	["modes","TimetableBacking","值班安排表","特别值班"],
 	["settings","exploration_Voice_Recorder","收音机","游戏设置"],
 	["exit","CorridorEnd","楼层出口","退出游戏"],
 	["lamp","residential_circular_desklamp","台灯","关灯"],

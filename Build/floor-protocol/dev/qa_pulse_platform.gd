@@ -19,7 +19,7 @@ func drill():
 	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
 	var s=game.subway
 	game.state.campaign_route="maintenance"; c.model.data.route="maintenance"
-	s.begin(true)
+	s.begin()
 	var m=game.state.metro
 	if not check(m.has("escort") and m.escort==-1,"one unissued stub"): return
 	await floor_test.wait(.67)

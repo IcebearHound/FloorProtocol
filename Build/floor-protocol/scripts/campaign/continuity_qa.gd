@@ -35,7 +35,7 @@ func run(qa,c,story):
 		g.players[id].queue_free(); g.players.erase(id); g.roster.erase(id)
 	for id in [888,889,890,891]: c.member_tokens.erase(id)
 	host.captured=false
-	g.subway.begin(true)
+	g.subway.begin()
 	g.state.metro.verified={"p1":true,"n0":false}
 	var truth=g.subway.truth.duplicate(true); var actors=g.state.metro.actors.duplicate(true)
 	story.checkpoint(); g.subway.truth.clear(); g.monsters.automatic=true

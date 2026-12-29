@@ -3,8 +3,8 @@ extends Node3D
 const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.20.0-dev.20261229"
-# Numbered vehicles, delivery quotes and private wallet actions must agree.
-const NETWORK_PROTOCOL = 110
+# A standalone shift now closes at the lift; only campaign snapshots carry a train.
+const NETWORK_PROTOCOL = 111
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -164,7 +164,7 @@ func startup_preparation_allowed() -> bool:
 	return get_tree().current_scene==self and supports_background_loading()
 
 func supports_background_loading() -> bool:
-	return DisplayServer.get_name()!="headless" and not Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg or arg in ["--performance","--solo","--metro-demo","--facilities"])
+	return DisplayServer.get_name()!="headless" and not Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg or arg in ["--performance","--solo","--facilities"])
 
 func _ready():
 	ground.game=self
@@ -329,10 +329,6 @@ func _ready():
 		var test=load("res://scripts/shift_qa.gd").new(); test.name="ShiftQA"; test.game=self; add_child(test)
 	elif boot_args.has("--endpoint-qa"):
 		var test=load("res://scripts/endpoint_qa.gd").new(); test.name="EndpointQA"; test.game=self; add_child(test)
-	elif boot_args.has("--metro-qa") or boot_args.has("--metro-net-host") or boot_args.has("--metro-net-client"):
-		var test=load("res://scripts/metro_qa.gd").new(); test.name="MetroQA"; test.game=self; add_child(test)
-	elif boot_args.has("--metro-demo"):
-		start_metro_demo()
 	elif boot_args.has("--qa"):
 		var test=load("res://scripts/qa.gd").new()
 		test.game=self
@@ -570,7 +566,7 @@ func host_game():
 	_reset_network()
 	network_error=""
 	var peer=ENetMultiplayerPeer.new()
-	if boot_args.has("--host-test") or OS.get_environment("FLOOR_PROTOCOL_TEST_LOCAL_ONLY")=="1" and (boot_args.has("--inventory-net-host") or boot_args.has("--shift-net-host") or boot_args.has("--field-devices-net-host") or boot_args.has("--metro-net-host")):
+	if boot_args.has("--host-test") or OS.get_environment("FLOOR_PROTOCOL_TEST_LOCAL_ONLY")=="1" and (boot_args.has("--inventory-net-host") or boot_args.has("--shift-net-host") or boot_args.has("--field-devices-net-host")):
 		peer.set_bind_ip("127.0.0.1")
 	var error=peer.create_server(listen_port,7)
 	if error!=OK:
@@ -931,7 +927,6 @@ func _apply_round_start():
 	pointer.refresh()
 	if not state.get("facility_entry",false) and not state.get("campaign_mode",false):
 		sound.effect("bell",-18,.8)
-		if subway.active(): hud.notify("R 展开车票。别把签章交给和你同名的人。",9)
 	_refresh_round_navigation.call_deferred()
 	if boot_args.has("--join-test"):
 		local_player.monitor=true
@@ -1172,6 +1167,7 @@ func _physics_process(delta):
 		lockers.tick(delta)
 		expedition.tick(delta)
 	_tick_players(delta)
+	if phase!="playing": return
 	monsters.tick(delta)
 	monitoring.tick(delta)
 	_tick_mimic(delta)
@@ -1532,7 +1528,9 @@ func _tick_players(delta):
 			if is_instance_valid(campaign) and campaign.facility_hold(p,key,delta): continue
 			if facilities.hold(p,key,delta): continue
 			if world.wing.hold(p,key,delta): continue
-			if director.on_hold(p,key,delta): continue
+			if director.on_hold(p,key,delta):
+				if phase!="playing": return
+				continue
 			if expedition.on_hold(p,key,delta): continue
 			if key in ["charge","rescue"]:
 				p.hold_progress+=delta
@@ -1956,7 +1954,3 @@ func _live_entities() -> Array:
 
 func feed_entities(channel: int) -> Array:
 	return monitoring.feed(channel).entities
-
-func start_metro_demo():
-	start_solo()
-	subway.begin(true)

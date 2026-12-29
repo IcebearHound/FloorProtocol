@@ -1,14 +1,10 @@
 extends Button
-## Two stamped prints in the drawer. The entire print is a native button:
-## keyboard focus, pad clicks, the accessible label and the artwork agree.
+## The corridor print and difficulty stamps use native button focus.
 const Paper=preload("res://scripts/registry_skin.gd")
 const INK=Color("31251e")
 const RED=Color("82221b")
 const MAT=Color("f4e3bb")
 const GREEN=Color("17362d")
-const COLOR=[GREEN,Color("533829")]
-const TITLE=["设施夜班","末班列车"]
-const CAPTION=["独自值守","快速体验"]
 const GRADES=["实习","正式","封楼"]
 const TIME=[18,15,12]
 const JOBS=["2 单","4–6 单","6 单"]
@@ -42,7 +38,7 @@ func install(parent: Control,id: String,area: Rect2,caption: String,which: int,b
 	gui_input.connect(follow_pointer)
 	mouse_exited.connect(leave_print)
 	focus_exited.connect(func(): pointed=false)
-	if not grade and index==0 and parent.game.horror_fx:
+	if not grade and parent.game.horror_fx:
 		focus_entered.connect(focus_print)
 		focus_exited.connect(focus_print)
 
@@ -65,7 +61,7 @@ func _draw():
 		stamp(lit)
 		return
 	# A short lift without moving the hit test away from a stationary hand.
-	var tone=RED if lit else COLOR[index]
+	var tone=RED if lit else GREEN
 	var offset=2. if pressed_now else -4. if lit else 0.
 	draw_rect(Rect2(4,7,size.x,size.y),Color("25150d49"))
 	draw_set_transform(Vector2(0,offset))
@@ -74,12 +70,12 @@ func _draw():
 	var src=prints.get_size()
 	var half=src.y*.5
 	# Inset the crop so trilinear sampling never pulls in the adjacent print.
-	draw_texture_rect_region(prints,Rect2(11,11,392,195),Rect2(9,half*index+6,src.x-18,half-12))
+	draw_texture_rect_region(prints,Rect2(11,11,392,195),Rect2(9,6,src.x-18,half-12))
 	if ink_density>0.: double_exposure()
 	draw_rect(Rect2(11,11,392,195),Color("140e09ab"),false,2.)
 	draw_rect(Rect2(11,216,392,60),tone)
-	caption(Vector2(30,257),TITLE[index],28,MAT,Paper.DISPLAY)
-	caption(Vector2(215,254),CAPTION[index],18,MAT)
+	caption(Vector2(30,257),"设施夜班",28,MAT,Paper.DISPLAY)
+	caption(Vector2(215,254),"独自值守",18,MAT)
 	var tip=Vector2(370,246)
 	draw_line(tip-Vector2(26,0),tip,MAT,2.,true)
 	draw_polyline(PackedVector2Array([tip-Vector2(10,9),tip,tip-Vector2(10,-9)]),MAT,2.,true)

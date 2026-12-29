@@ -66,9 +66,11 @@ static func board(g):
 	if not s.has("lift_full_at"):
 		s.lift_full_at=s.elapsed
 		g.broadcast_sound("switch",DEST)
-	if close_age(s)>=CLOSE+AFTER:
+	if close_age(s)>=CLOSE+AFTER and g.objectives_done():
 		g.subway.begin()
-		if g.subway.active(): s.erase("lift_full_at")
+		if g.subway.active():
+			s.erase("lift_full_at")
+			g.task_complete("乘电梯抵达站台")
 
 var wall: MeshInstance3D
 var trim: MeshInstance3D

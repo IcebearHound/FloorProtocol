@@ -87,9 +87,10 @@ func run():
 	game.world.targets.supply_campaign={"title":"B-07 保管箱 · 按住 E 取回原物"}
 	p.hold_key="supply_campaign"; p.hold_progress=1; data=Feedback.facility(game,"supply_campaign"); check(data.get("seconds",0)==2 and is_equal_approx(data.get("progress",0),.5),"campaign storage uses expedition's real 2-second search")
 	game.subway.set_process(false); game.subway.set_enabled(true)
-	game.state.metro={"stage":"docked","at":game.state.elapsed,"verified":{},"inspected":{},"facts":{}}
+	game.state.campaign_mode=true
+	game.state.metro={"stage":"docked","escort":-1,"at":game.state.elapsed,"verified":{},"inspected":{},"facts":{}}
 	game.state.floor_stage="metro"; p.hold_key="metro_register"; p.hold_progress=.65
-	data=Feedback.facility(game,"metro_register"); check(data.get("seconds",0)==1.3 and is_equal_approx(data.get("progress",0),.5),"subway verification meter uses the real 1.3 seconds")
+	data=Feedback.facility(game,"metro_register"); check(data.is_empty(),"pulse ticket owns the registration meter")
 	indicator.reset(); indicator.present(Feedback.hold("preview","移入院内带盖容器",3,1.2,true,"preview")); await frames()
 	print("HOLD_AREA ",indicator.get_global_rect()," end=",indicator.get_global_rect().end," title=",indicator.title_label.size," status=",indicator.status_label.size," first prompt=",c.prompt.position.y)
 	check(indicator.get_global_rect().end.y<=minf(690.,c.prompt.get_global_rect().position.y),"hold card leaves room for world action prompts")

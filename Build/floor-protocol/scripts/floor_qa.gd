@@ -272,7 +272,7 @@ func objectives():
 	if approach("exit"):
 		game.director.on_hold(p,"exit",2.1); s.elapsed+=19
 		game.director.on_hold(p,"exit",2.1)
-	check(game.subway.active() and s.metro.stage=="arriving","new_floor_archive_escort_and_metro_transfer")
+	check(game.phase=="result" and s.result=="success" and not game.subway.active(),"standalone_shift_ends_at_elevator")
 
 @rpc("any_peer","call_remote","reliable")
 func acknowledge(stage: String):

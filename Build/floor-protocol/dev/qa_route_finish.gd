@@ -172,7 +172,7 @@ func run():
 		["stack",Vector3(-19.55,1.6,-15),Vector3(-21.96,1,-15.67)],
 		["exit",Vector3(0,1.62,16.8),Vector3(0.34,1.3,19.7)],
 	]: await still(cam,game.world,row[0],row[1],row[2])
-	game.subway.begin(true)
+	game.subway.begin()
 	game.state.metro.stage="docked"
 	var metro=game.subway.refs
 	fitted(game.subway.scene,["PlatformTiles","StrapsAndRails"])

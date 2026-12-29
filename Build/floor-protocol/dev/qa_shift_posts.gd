@@ -18,7 +18,6 @@ class Practice extends Node:
 		return b
 	func show_menu(): history.append("back")
 	func start_solo(): history.append("night "+str(selected_difficulty))
-	func start_metro_demo(): history.append("train")
 
 func check(valid: bool,what: String):
 	n+=1
@@ -63,32 +62,32 @@ func suite():
 	await create_timer(.37).timeout
 	var back=form.get_node("Return")
 	check(back.has_focus() and game.history.is_empty(),"neutral initial focus")
+	check(not form.has_node("Metro"),"only the facility shift is offered")
 	var cards=[]
-	for key in ["Solo","Metro","Difficulty0","Difficulty1","Difficulty2","Return"]:
+	for key in ["Solo","Difficulty0","Difficulty1","Difficulty2","Return"]:
 		var b=form.get_node(key)
 		for prev in cards: check(not b.get_rect().intersects(prev.get_rect()),"no overlapping actions "+key)
 		cards.append(b)
 		check(Rect2(Vector2.ZERO,form.size).encloses(b.get_rect()),"inside paper "+key)
 		check(b==back or not b.accessibility_name.is_empty(),"spoken name "+key)
-	check(cards[3].button_pressed,"formal assigned first")
+	check(cards[2].button_pressed,"formal assigned first")
 	await point(cards[0])
 	await shot("drawer")
 	await create_timer(1.62).timeout
 	check(cards[0].ink_density>.85 and cards[1].ink_density==0.,"second exposure only in the camera")
 	await shot("watcher")
 	for i in [0,2,1]:
-		await click(cards[2+i])
-		check(game.selected_difficulty==i and cards[2+i].button_pressed,"difficulty "+str(i))
-		check(cards.slice(2,5).filter(func(b):return b.button_pressed).size()==1,"one stamp selected")
+		await click(cards[1+i])
+		check(game.selected_difficulty==i and cards[1+i].button_pressed,"difficulty "+str(i))
+		check(cards.slice(1,4).filter(func(b):return b.button_pressed).size()==1,"one stamp selected")
 		if i==2:
 			await click(cards[0])
-			await point(cards[1]); await shot("train")
-			check(cards[1].has_focus() and not cards[0].has_focus(),"after a click a moving pointer lifts only its own photo")
+			await point(cards[1])
+			check(cards[1].has_focus() and not cards[0].has_focus(),"pointer leaves the photo for a stamp")
 			cards[0].grab_focus()
 			await settle()
 			check(cards[0].has_focus() and not cards[1].has_focus(),"keyboard takes over under a stationary cursor")
-			await click(cards[1])
-	check(game.history==["night 2","train"],"one launch per ticket")
+	check(game.history==["night 2"],"one launch with the selected difficulty")
 	await click(back)
 	check(game.history.back()=="back","return")
 	game.horror_fx=false

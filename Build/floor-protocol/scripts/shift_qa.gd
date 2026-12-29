@@ -127,12 +127,8 @@ func _ready():
 	game.state.power_done=true
 	for key in game.facilities.JOBS:
 		find_approach(key); await wait(.1); await shot("facility-"+key)
-	game.capture_player(p); ally.local=true; game.subway.begin(true); ally.local=false; await wait(.15)
-	check(game.spectator.active and game.spectator.camera.global_position.z>38,"spectator_follows_teammate_into_metro")
-	game.state.elapsed+=8; game.subway.tick(8); await wait(.1)
-	game.release_player(p); game.guidance.refresh()
-	check(game.guidance.entries.all(func(job): return job.key.begins_with("metro_") or job.key.begins_with("person_")),"metro_guidance_excludes_floor_tasks")
-	check(game.guidance.entries.filter(func(job): return job.key.begins_with("person_")).all(func(job): return not "伪人" in job.label),"guidance_does_not_reveal_impostor_identity")
+	game.subway.begin()
+	check(not game.subway.active() and not game.world.targets.has("metro_depart"),"standalone_shift_cannot_enter_campaign_platform")
 	finish("shift-report")
 
 func until_ack(label: String,seconds: float=9):

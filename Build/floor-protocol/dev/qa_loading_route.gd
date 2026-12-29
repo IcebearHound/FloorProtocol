@@ -171,7 +171,7 @@ func route(loader):
 		await RenderingServer.frame_post_draw
 	phase="metro"
 	at=Time.get_ticks_usec()
-	game.subway.begin(true)
+	game.subway.begin()
 	print("TRAVEL_COMMIT ",phase," ms=",(Time.get_ticks_usec()-at)/1000.)
 	await settle(loader)
 	check(game.subway.active() and game.subway.enabled and game.nav_subway_enabled and not game.ui_block,"arrival at the platform")

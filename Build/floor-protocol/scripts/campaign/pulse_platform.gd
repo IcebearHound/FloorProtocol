@@ -33,15 +33,18 @@ static func passenger(m: Dictionary,target: String) -> Dictionary:
 			if key(a.id)==target: return a
 	return {}
 
-static func create(s):
+static func create(s,roster: Array):
 	var m=s.game.state.metro
-	var real=s.game.rng.randi_range(0,m.actors.size()-1)
+	var count=2+mini(2,roster.size()/3)
+	var real=s.game.rng.randi_range(0,count-1)
 	m.escort=-1; m.issued=0
 	m.reference=[8,27,41,49,71,91] if s.game.rng.randf()<.5 else [7,25,45,65,73,92]
-	for a in m.actors:
-		s.truth[a.id]=a.id!=real
-		a.skin=NURSE; a.name="林护士"; a.pos=station(a.id); a.yaw=PI/2
-		a.sample=[]
+	m.actors=[]
+	s.truth.clear()
+	for i in count:
+		s.truth[i]=i!=real
+		m.actors.append({"id":i,"skin":NURSE,"name":"林护士","claim":roster[i%roster.size()],
+			"pos":station(i),"yaw":PI/2,"mode":"waiting","step":0,"sample":[]})
 
 static func signed_in(m,p) -> bool:
 	return m.verified.get("p"+str(p.peer_id),false)

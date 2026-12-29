@@ -15,7 +15,7 @@ const SCENE_SIGNS={
 	"metro":["末班车/南出口"],
 	"registry":["槐荫里/夜间登记处","本层须知","FLOORPROTOCOL","先核验，再相信。",
 		"灯还亮着。有人在等你。","入住登记","封存档案","联通同事","设备设置","身份档案",
-		"末班时刻","离开本层","末班车\n23:17\n\n禁止滞留"],
+		"特别值班","离开本层","末班车\n23:17\n\n禁止滞留"],
 }
 
 static func is_scene_sign(text: String,kind: String) -> bool:

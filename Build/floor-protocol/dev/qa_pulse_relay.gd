@@ -21,7 +21,7 @@ func play_scene():
 	p=game.local_player
 	if not await wait_for(func():return game.state.elapsed>3. and game.players.size()==2,"two on the floor",30.): return
 	if not await join_at("inside"): return
-	if host: game.subway.begin(true)
+	if host: game.subway.begin()
 	if not await wait_for(func():return game.state.get("metro",{}).get("stage")=="docked" and game.world.targets.has("person_n1"),"docked",22.): return
 	check(game.subway.truth.is_empty()==(not host),"private identity stays with host")
 	if not await stand("metro_register",Vector3(-5.91,0,60.5)): return
