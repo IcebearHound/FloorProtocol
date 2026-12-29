@@ -5,6 +5,9 @@ varying vec2 here;
 uniform vec3 wake = vec3(0.,0.,-10.);
 uniform vec3 trail = vec3(0.,0.,-10.);
 uniform float clock;
+// Left/right metre offsets, height fraction, signed door displacement.
+// Reset as soon as the passengers vanish; the physical route owns this plane.
+uniform vec4 passing=vec4(0.);
 
 void vertex() {
 	here = VERTEX.xz;
@@ -42,6 +45,24 @@ void fragment() {
 	reflection += tint * (.21 / (1. + dot(bulb,bulb)) + .61 * (1. - smoothstep(.67,1.,length(bulb))));
 	vec2 top = p + ray.xz * 3. / max(ray.y,.001);
 	reflection += vec3(.15,.19,.18) * (1. - smoothstep(.05,.38,abs(top.y))) * (1. - smoothstep(.4,1.,abs(top.x)));
+	if (passing.z>.001) {
+		float crossing=(1.134-p.y*wall)/max(.001,abs(ray.z));
+		vec2 image=vec2(p.x,0.)+ray.xy*crossing;
+		float offset=wall<0.?passing.x:passing.y;
+		float x=abs(mod(-wall*image.x-offset+3.5,7.)-3.5);
+		float open=max(.0,passing.w*wall);
+		float gap=1.-smoothstep(.0,.048,x-.476*open);
+		float hatch=x-.476*open;
+		float frame=hatch<.69?abs(hatch-.345)-.244:abs(mod(x-.69,1.405)-.7025)-.601;
+		float window=(1.-smoothstep(-.055,.039,frame))*(1.-smoothstep(.438,.525,abs(image.y-1.417)));
+		vec3 side=mix(vec3(.008,.034,.029),vec3(.206,.195,.131),smoothstep(.68,.76,image.y));
+		side+=vec3(.24,.057,.011)*(1.-smoothstep(.028,.065,abs(image.y-.63)));
+		side=mix(side,vec3(.024,.054,.056),max(window,gap));
+		side+=vec3(.233,.165,.083)*window*(1.-smoothstep(.022,.089,abs(image.y-1.91)));
+		float reveal=(1.-smoothstep(2.91,3.02,abs(image.x)))*smoothstep(.01,.1,crossing);
+		reveal*=1.-smoothstep(2.23*passing.z,2.31*passing.z+.04,image.y);
+		reflection=mix(reflection,side,reveal*passing.z);
+	}
 	float lip = smoothstep(.46,.61,abs(p.y));
 	float sheen = .27 + pow(1. - clamp(dot(NORMAL,VIEW),0.,1.),3.) * .73;
 	vec3 bottom = vec3(.013,.033,.031) * (.48 + lip * .52 + .09 * drift.y);

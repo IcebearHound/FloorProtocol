@@ -3,6 +3,8 @@ extends "res://scripts/campaign/guest_stage.gd"
 ## only the one moving resident, not a playback uploaded by another peer.
 ## It freezes at the last distinct position when the walker turns around.
 const DELAY=1.72
+const SOLE=preload("res://shaders/wet_sole.gdshader")
+const STAMPS=9
 const PRINT=preload("res://shaders/missing_frame.gdshader")
 # Use the chosen actor's original wardrobe atlas for the photographic
 # emulsion. The live version's multi-pass eyes/hair would outlast the film.
@@ -23,7 +25,8 @@ var plate
 var carrier
 var frame
 var dyes=[]
-var marks=[]
+var marks: MultiMeshInstance3D
+var film=ShaderMaterial.new()
 var count=0
 var exposed=-1.
 var snapped=false
@@ -161,28 +164,47 @@ func replace(p):
 	plate.build(false,p.role,p.avatar.appearance)
 	develop(plate,dyes)
 	last_stamp=Vector3.INF
-	for mark in marks: mark.hide()
+	marks.multimesh.visible_instance_count=0
 	snapped=false
 	count=0
 
 func mount(_w):
-	var b=Meshwork.new()
-	var ink=Color("351916")
-	b.soft(Vector3(0,0,.079),Vector3(.097,.002,.084),.011,ink,b.GLAZE)
-	for j in 8:
-		for side in [-1,1]:
-			b.soft(Vector3(.024*side,0,-.123+j*.018),Vector3(.056,.002,.012),.003,Color("482526"),b.GLAZE,Basis(Vector3.UP,.32*side))
-	var stamp=prop(b,self,"SecondSole")
-	var mat=b.surface(b.GLAZE)
-	mat.emission_enabled=true
-	mat.emission=Color("a14e39")
-	mat.emission_energy_multiplier=.36
-	stamp.material_override=mat
-	for i in 9:
-		var copy=stamp if i==0 else stamp.duplicate()
-		if i: add_child(copy)
-		copy.hide()
-		marks.append(copy)
+	var sole=PlaneMesh.new()
+	sole.size=Vector2(.171,.346)
+	film.shader=SOLE
+	sole.material=film
+	var prints=MultiMesh.new()
+	prints.transform_format=MultiMesh.TRANSFORM_3D
+	prints.use_custom_data=true
+	prints.mesh=sole
+	prints.instance_count=STAMPS
+	prints.visible_instance_count=0
+	marks=MultiMeshInstance3D.new()
+	marks.name="SecondSole"
+	marks.multimesh=prints
+	marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marks.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	marks.set_meta("optical_only",true)
+	add_child(marks)
+
+# One floor query at each new step, never per frame. The camera and the
+# copy can be on different stair treads. Airborne steps leave no paint.
+func stamp(pos: Vector3,yaw: float,age: float):
+	var side=1. if count%2==0 else -1.
+	var at=pos+Vector3(.096*side,0,0).rotated(Vector3.UP,yaw)
+	var query=PhysicsRayQueryParameters3D.create(at+Vector3.UP*.21,at-Vector3.UP*.32,9)
+	var floor_hit=get_world_3d().direct_space_state.intersect_ray(query)
+	var sole_pose=Transform3D(Basis.IDENTITY,at)
+	var on_floor=not floor_hit.is_empty() and floor_hit.normal.y>.67
+	if on_floor:
+		var n: Vector3=floor_hit.normal
+		var back=Vector3.BACK.rotated(Vector3.UP,yaw-side*.077).slide(n).normalized()
+		sole_pose=Transform3D(Basis(n.cross(back),n,back),floor_hit.position+n*.008)
+	var prints=marks.multimesh
+	var slot=count%STAMPS
+	prints.set_instance_transform(slot,marks.global_transform.affine_inverse()*sole_pose)
+	prints.set_instance_custom_data(slot,Color(.5+.5*side,fposmod(count*.618,1.),age,1. if on_floor else 0.))
+	prints.visible_instance_count=mini(count+1,STAMPS)
 
 func sample(w,s: Dictionary,dt: float):
 	var c=w.c
@@ -195,6 +217,7 @@ func sample(w,s: Dictionary,dt: float):
 		replace(p)
 		exposed=s.at
 		frame.global_position=s.pos
+		marks.global_position=s.pos
 		frame.rotation.y=s.yaw+PI
 	var gap=frame.global_position.distance_to(s.pos)
 	frame.global_position=frame.global_position.lerp(s.pos,1. if gap>1.66 else 1.-exp(-dt*17.))
@@ -215,16 +238,9 @@ func sample(w,s: Dictionary,dt: float):
 		snapped=true
 		c.game.sound.spatial("other_shutter",pos+Vector3.UP*1.42,-16)
 	if not closing and (not last_stamp.is_finite() or last_stamp.distance_to(pos)>.54):
-		var mark=marks[count%marks.size()]
-		mark.show()
-		mark.rotation.y=s.yaw
-		mark.global_position=pos+Vector3(.096 if count%2==0 else -.096,.024,0).rotated(Vector3.UP,s.yaw)
+		stamp(pos,s.yaw,age)
 		if count%2==0: c.game.sound.spatial("other_trail",pos,-16 if viewer==p else -19)
 		last_stamp=pos
 		count+=1
-	for i in marks.size():
-		var stamp=marks[i]
-		if stamp.visible:
-			var ink=1.-posmod(count-1-i,marks.size())*.083
-			stamp.scale=Vector3.ONE*maxf(.001,ink*(1.-rip))
-			if rip>.99: stamp.hide()
+	marks.visible=rip<.99 and count>0
+	if marks.visible: film.set_shader_parameter("course",Vector3((count-1)%STAMPS,1.-rip,age))

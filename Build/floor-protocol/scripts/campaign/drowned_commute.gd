@@ -2,11 +2,14 @@ extends "res://scripts/campaign/guest_stage.gd"
 ## Both sides of the real canal turn into platforms. The next stop is
 ## wherever the people on the boards put their feet together.
 const Passing=preload("res://shaders/drowned_commute.gdshader")
+const Sash=preload("res://scripts/campaign/submerged_sash.gd")
 const RIM=1.134
 const RUN=3.64
 const BRAKE=1.62
 var faces=[]
 var bars=[]
+var leaves=[]
+var water: ShaderMaterial
 var wrists=[]
 var spots=[]
 var halted=false
@@ -84,19 +87,40 @@ func guide(c,s: Dictionary) -> Array:
 	if t<.47 or t>6.31: return []
 	return ["临时停靠","两边的水都停了。","看一侧的车门，或直接过桥"]
 
+# The route owns the puddle. Give its existing material a reflection for
+# exactly as long as the stage is visible, even if the party walks away.
+func release_water():
+	if water: water.set_shader_parameter("passing",Vector4.ZERO)
+
+func conceal():
+	if not is_visible_in_tree(): release_water()
+
+func retire():
+	release_water()
+	water=null
+
 func mount(w):
 	position=w.evacuation.bridge
+	water=w.evacuation.route.water_surface
+	visibility_changed.connect(conceal)
 	var lamp=Fit.new()
+	var beam=Sash.framework()
+	var sign_box=Sash.lantern()
+	var moulding=Sash.blade()
+	var glazing=QuadMesh.new()
+	glazing.size=Vector2(6.02,2.31)
+	var sleeves=[]
 	for j in 2:
 		var side=2*j-1
 		var wall=branch(self,Vector3(0.,0.,side*RIM))
 		if side>0: wall.rotation.y=PI
 		var quad=MeshInstance3D.new()
-		quad.mesh=QuadMesh.new()
-		quad.mesh.size=Vector2(6.02,2.31)
+		quad.mesh=glazing
 		quad.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		quad.material_override=ShaderMaterial.new()
 		quad.material_override.shader=Passing
+		quad.material_override.set_shader_parameter("moisture",preload("res://assets/fieldwork/carriage_condensation.png"))
+		quad.material_override.set_shader_parameter("oxidation",preload("res://assets/fieldwork/old_zinc.png"))
 		quad.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 		quad.set_meta("optical_only",true)
 		wall.add_child(quad)
@@ -104,28 +128,19 @@ func mount(w):
 		faces.append(quad.material_override)
 		var sill=branch(wall,Vector3.ZERO)
 		bars.append(sill)
-		var b=Meshwork.new()
-		# A bronze drip rail bolted into the glazed wall. Far out of
-		# reach of both the patient's palm solver and the support grip.
-		b.soft(Vector3(0.,.174,.033),Vector3(6.04,.12,.062),.009,b.INK,b.METAL)
-		b.rod(Vector3(-3.,.218,.072),Vector3(3.,.218,.072),.016,b.BRASS)
-		for x in [-2.996,2.996]:
-			b.box(Vector3(x,1.142,.018),Vector3(.108,2.284,.092),b.INK,b.METAL)
-			for i in 8:
-				var base=Vector3(x,.161+.269*i,.058)
-				b.rod(base,base+Vector3.BACK*.031,.022,b.BRASS,b.METAL,6)
-		b.soft(Vector3(0.,2.212,.052),Vector3(6.08,.151,.093),.012,b.INK,b.METAL)
-		b.rod(Vector3(-2.974,2.14,.101),Vector3(2.974,2.14,.101),.015,Color("b87843"))
-		prop(b,sill,"Soffit")
-		var fixture=branch(wall,Vector3(0.,0.,.017))
-		var plaque=Meshwork.new()
-		plaque.soft(Vector3.ZERO,Vector3(.99,.143,.026),.011,Color("251713"),b.PAINT)
-		for s in [-1.,1.]:
-			plaque.box(Vector3(s*.465,0.,.014),Vector3(.009,.097,.006),b.BRASS,b.PAINT)
-		prop(plaque,fixture,"RunningBoard")
-		var ink=lamp.print_on(fixture,Vector3(0.,0.,.017),"101    仅供下车",.087,Color("ffbd72"))
+		Sash.fit(sill,beam,"Soffit")
+		for direction in [-1,1]:
+			var strip=Sash.fit(wall,moulding,"LeadingEdge")
+			strip.scale.x=direction
+			leaves.append(strip)
+		var fixture=branch(wall,Vector3.ZERO)
+		Sash.fit(fixture,sign_box,"RunningBoard")
+		var ink=lamp.print_on(fixture,Vector3(0.,0.,.051),"101    仅供下车",.087,Color("ffbd72"))
+		ink.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ink.shaded=false
 		var lamp_base=lamp.light(wall,Vector3(0.,1.28,.42),Color("ff8e43") if j else Color("5ca497"),.0,2.04)
+		lamp_base.shadow_enabled=false
+		lamp_base.light_cull_mask=1
 		spots.append([fixture,lamp_base])
 		for i in 4:
 			var arm=Hand.new()
@@ -136,13 +151,15 @@ func mount(w):
 			arm.scale=Vector3(-1. if i%2 else 1.,1.,1.)*(1.38+.13*(i%3))
 			# Soaked uniform sleeves vanish into the dark between faces,
 			# even at the longest reach. Four different wristband numbers.
-			var cloth=Meshwork.new()
-			cloth.turn(Vector3.ZERO,[Vector2(.081,-.38),Vector2(.066,-.25),Vector2(.071,-.209),Vector2(.054,-.173),Vector2(.057,-.153),Vector2(.043,-.1)],Color("243834"),cloth.PAINT,11)
-			cloth.turn(Vector3.ZERO,[Vector2(.046,-.116),Vector2(.052,-.103),Vector2(.05,-.078),Vector2(.038,-.073)],Color("413b2e"),cloth.PAINT)
-			for k in i+1:
-				var y=-.082-.0061*k
-				cloth.turn(Vector3.ZERO,[Vector2(.051,y-.0021),Vector2(.051,y+.0021)],Color("cd9753"),cloth.METAL)
-			prop(cloth,arm,"WornCuff")
+			if j==0:
+				var cloth=Meshwork.new()
+				cloth.turn(Vector3.ZERO,[Vector2(.081,-.38),Vector2(.066,-.25),Vector2(.071,-.209),Vector2(.054,-.173),Vector2(.057,-.153),Vector2(.043,-.1)],Color("243834"),cloth.PAINT,11)
+				cloth.turn(Vector3.ZERO,[Vector2(.046,-.116),Vector2(.052,-.103),Vector2(.05,-.078),Vector2(.038,-.073)],Color("413b2e"),cloth.PAINT)
+				for k in i+1:
+					var y=-.082-.0061*k
+					cloth.turn(Vector3.ZERO,[Vector2(.051,y-.0021),Vector2(.051,y+.0021)],Color("cd9753"),cloth.METAL)
+				sleeves.append(cloth.bake())
+			Sash.fit(arm,sleeves[i],"WornCuff")
 			wrists.append(arm)
 	lamp.free()
 
@@ -167,14 +184,24 @@ func sample(w,s: Dictionary,_dt: float):
 	var still_here=smoothstep(.37,1.63,stop)*(1.-smoothstep(7.04,7.71,stop))
 	var gap=smoothstep(.11,.59,knock)*(1.-smoothstep(6.91,7.25,stop))
 	var flash=sin(2.5*t)+sin(13.42*t)*.24
+	var passing=Vector4(0.,0.,ramp,gap*s.side)
 	for j in 2:
 		var side=j*2-1
 		var offset=-side*s.center
 		var open=gap if s.side==side else 0.
 		var across=scroll(s,stop,t*RUN,offset)
+		passing[j]=across
 		faces[j].set_shader_parameter("carriage",Vector4(t,across,open,still_here))
 		faces[j].set_shader_parameter("aperture",Vector3(ramp,offset,flash))
 		bars[j].scale.y=maxf(.002,ramp)
+		var reveal=smoothstep(.67,.987,still_here)
+		for k in 2:
+			var strip=leaves[j*2+k]
+			strip.visible=reveal>.014
+			if strip.visible:
+				var sign_x=k*2-1
+				strip.position=Vector3(offset+sign_x*open*.476,1.166,.003)
+				strip.scale=Vector3(sign_x*reveal,1.,reveal)
 		var plate=spots[j][0]
 		plate.visible=still_here>.25
 		plate.position=Vector3(offset,1.993+.137*still_here,.125)
@@ -193,6 +220,7 @@ func sample(w,s: Dictionary,_dt: float):
 			arm.position=Vector3(position_x,y+.026*sin(time*5.+i),-.39+rise*(.58+.12*reach))
 			arm.rotation=Vector3(1.71+.28*rise+.095*sin(i+time*2.13),.12*(i-1.5),.47*sin(i*11.1))
 			arm.reach(time+.57*i,.09+.61*rise+.08*sin(time*3.+i),.91,.25 if i!=0 else 1.)
+	if water: water.set_shader_parameter("passing",passing)
 	if last!=s.at:
 		last=s.at
 		rolling=-1

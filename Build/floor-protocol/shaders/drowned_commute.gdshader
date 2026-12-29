@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
+#include "res://shaders/condensed_glass.gdshaderinc"
+uniform sampler2D oxidation : source_color, repeat_enable, filter_linear_mipmap;
 
 // In metres, behind the flood mark on the flank of the footbridge.
 // Three depths for passengers, an additional one for the opposite windows.
@@ -108,66 +110,90 @@ void fragment() {
 	vec2 slant=clamp(d/max(.35,abs(camera.z)),vec2(-3.),vec2(3.));
 	float jitter=sin(t*14.71+travel*3.)*.004;
 	vec2 q=p-vec2(travel,jitter);
-	vec2 tex=q*vec2(198.,147.);
-	float sand=salt(floor(tex));
-	float bars=fract(q.x/7.+.5);
-	float joint=abs(bars-.5)*7.;
-	// The pair of closing leaves at the stop, not a hole in the level.
+	// The two .69 m sliding leaves have their own narrower windows.
+	// Fixed panels stay put when they slide. The four physical seals use
+	// this same travel distance, so they never shear across a passenger.
 	float gap=abs(p.x-aperture.y);
 	float seam=gap-open*.476;
-	float leaf=1.-smoothstep(.68,.696,seam);
 	float still=smoothstep(.61,.97,watching);
 	float hole=(1.-smoothstep(-.003,.003,seam))*still;
+	float from_door=abs(mod(q.x+3.5,7.)-3.5);
+	float leaf=1.-smoothstep(.681,.692,from_door-open*.476);
 	q.x+=sign(aperture.y-p.x)*open*.476*leaf;
-	float cell=mod(q.x+.001,1.75)-.875;
-	float strip=abs(cell);
+	float fixed_cell=mod(from_door-.69,1.405)-.7025;
+	float cell=mix(fixed_cell,from_door-open*.476-.345,leaf);
+	float half_panel=mix(.7025,.345,leaf);
 	vec2 glass=vec2(cell,p.y-1.417);
-	float seal=enamel(glass,vec2(.721,.544),.081);
-	float window=enamel(glass,vec2(.669,.495),.063);
-	float rubber=stroke(strip-.825,.013);
-	float border=stroke(p.y-1.98,.01);
-	float trim=stroke(p.y-.74,.008);
-	float roof=smoothstep(2.02,2.16,p.y);
-	float sheen=sin(q.y*73.)*.012+.01*cos(q.x*23.);
-	float light=.81+.19*cos(p.x*2.+travel*.31);
-	vec3 midnight=vec3(.009,.014,.017);
-	vec3 paint=mix(vec3(.017,.083,.085),vec3(.45,.39,.254),smoothstep(.712,.72,q.y));
-	paint=mix(paint,vec3(.58,.091,.021),stroke(q.y-.623,.056));
-	paint+=vec3(.48,.34,.12)*stroke(q.y-.521,.011);
+	vec2 pane_size=vec2(half_panel-.099,.495);
+	float seal=enamel(glass,pane_size+vec2(.042),.094);
+	float window=enamel(glass,pane_size,.066);
+	float side=abs(cell);
+	float joint=stroke(side-half_panel,.009);
+	float step_lip=stroke(side-half_panel+.012,.003);
+	float border=stroke(p.y-1.98,.007);
+	float trim=stroke(p.y-.74,.009);
+	float roof=smoothstep(2.018,2.179,p.y);
+	float age=texture(oxidation,q*vec2(.487,.625)).g;
+	if (!OUTPUT_IS_SRGB) { age=sqrt(max(age,.0)); }
+	float light=.68+.17*cos(p.x*1.93+travel*.31)+.15*clamp(age*1.57,0.,1.);
+	vec3 midnight=vec3(.008,.014,.016);
+	vec3 paint=mix(vec3(.011,.057,.06),vec3(.31,.285,.204),smoothstep(.71,.72,q.y));
+	paint=mix(paint,vec3(.34,.077,.024),stroke(q.y-.63,.036));
+	paint+=vec3(.33,.205,.081)*stroke(q.y-.568,.008);
 	paint=mix(paint,vec3(.063,.09,.083),roof*.91);
-	paint*=light*(.963+sheen+.086*sand);
-	paint=mix(paint,vec3(.047,.032,.021),max(rubber,stroke(strip-.842,.013)));
-	paint+=.082*(border+trim);
-	paint=mix(paint,vec3(.018,.018,.015),stroke(q.x-3.5,.063));
+	paint*=light*(.72+.433*age);
+	paint*=1.-.29*smoothstep(.42,.78,1.-age)*(1.-smoothstep(.29,.89,p.y));
+	// Corrugated lower kick plates, their bevels and flat steel screws.
+	float kick=smoothstep(.247,.28,p.y)*(1.-smoothstep(.455,.481,p.y));
+	float flute=fract((p.y-.253)*14.);
+	paint*=1.-.45*kick*stroke(flute-.391,.17);
+	paint+=vec3(.069,.072,.057)*kick*stroke(flute-.672,.051);
+	paint=mix(paint,midnight,joint);
+	paint+=vec3(.072,.085,.074)*(border+trim+step_lip);
 	paint=mix(paint,midnight,seal);
-	paint+=vec3(.14,.106,.058)*max(0.,enamel(glass,vec2(.688,.513),.066)-window);
-	float rivets=oval(vec2(mod(q.x,.175)-.088,abs(p.y-.259)-.053),vec2(.009,.009));
+	float edging=enamel(glass,pane_size+vec2(.028),.082)-enamel(glass,pane_size+vec2(.017),.073);
+	paint+=vec3(.179,.142,.091)*max(.0,edging)*(.68-.59*glass.y);
+	float rivets=oval(vec2(mod(q.x,.175)-.0875,p.y-.512),vec2(.008,.008));
 	paint*=1.-rivets*.73;
 	if(window>.0 || hole>0.) {
-		float flow=sin(p.y*61.+sin(p.x*21.)+t*1.91);
+		vec4 dew=condensate(q,t);
+		float flow=(1.-hole)*(dew.w+.41*(dew.x-.4));
 		// The leaves slide to the sides, but the people behind the
 		// opening must not split in half and travel with them.
-		vec2 along=p-vec2(travel,jitter)+vec2(.0027*flow,.002*sin(p.x*77.+p.y*t));
+		vec2 along=p-vec2(travel,jitter)+vec2(.006*flow,.002*(dew.x-.42)*(1.-hole));
 		vec2 far_wall=along+slant*1.72;
 		float light_box=enamel(vec2(mod(far_wall.x,1.4)-.7,far_wall.y-1.44),vec2(.602,.64),.04);
-		vec3 car=mix(vec3(.036,.082,.094),vec3(.68,.37,.109),.47+.39*sin(t*1.13+floor(q.x)*.424));
+		vec3 car=mix(vec3(.018,.067,.068),vec3(.381,.211,.092),.52+.21*sin(t*1.13+floor(q.x)*.424));
 		car*=.55+light_box*.49;
-		car+=vec3(.64,.47,.26)*stroke(p.y-1.824,.022);
+		float strip_y=along.y+slant.y*.46-1.934;
+		float tube=stroke(strip_y,.017)*(1.-stroke(mod(along.x+slant.x*.46,1.952)-.976,.067));
+		car+=vec3(.67,.573,.382)*tube+vec3(.129,.096,.071)/(1.+strip_y*strip_y*54.);
 		car=press(along+.69*slant,.92,.84,t,car,watching,0.);
 		car=press(along+.27*slant,1.0,.59,t+.77,car,watching,0.);
 		float bar=mod(along.x+slant.x*.136,.85)-.425;
 		car=mix(car,vec3(.17,.15,.087),stroke(bar,.017));
 		car+=vec3(.38,.26,.12)*stroke(bar-.011,.002);
 		car=press(along+.082*slant,1.034,.16,t+.328,car,watching,1.);
-		float streak=stroke(mod(p.x+slant.x*.08-.05*flow,1.69)-.14,.02);
-		float after=pow(abs(sin(q.x*86.+.11*sin(q.y*5.))),53.)*smoothstep(.56,1.,salt(vec2(floor(q.x*27.),1.)));
-		car+=(vec3(.057,.111,.11)*(.28+.69*sand+streak)+.166*after)*(1.-hole);
-		car=mix(car,midnight,stroke(p.y-1.73,.011)*(1.-hole));
+		// Film and reflected lamps cling to the sliding glass; there
+		// is clean air between the open leaves. No full-frame noise.
+		float rim=1.-smoothstep(.0,.099,min(pane_size.x-side,pane_size.y-abs(glass.y)));
+		float wipe=1.-smoothstep(.039,.33,length((glass+vec2(.054,.076))*vec2(1.57,.81)));
+		float haze=clamp((.14+.34*dew.x+.31*rim)*(1.-wipe*.59),.0,.73);
+		float grazing=1.-inversesqrt(1.+dot(slant,slant));
+		float rail=p.y+slant.y*.69+.004*flow;
+		float glow=1.-smoothstep(.008,.04,abs(rail-1.871));
+		vec3 reflection=vec3(.037,.069,.079)+vec3(.13,.167,.155)*(grazing+dew.z);
+		reflection+=vec3(.159,.137,.112)*glow;
+		vec3 chilled=mix(car,reflection,haze+grazing*.21);
+		chilled*=1.-dew.y*.19;
+		chilled+=vec3(.21,.291,.286)*dew.z;
+		chilled=mix(chilled,midnight,stroke(p.y-1.741,.009));
+		car=mix(chilled,car,hole);
 		paint=mix(paint,car,max(hole,window));
 	}
 	float dot_x=mod(q.x+.15,3.5)-1.75;
 	float sign_light=enamel(vec2(dot_x,q.y-2.061),vec2(.23,.043),.018);
-	paint+=vec3(1.47,.41,.071)*sign_light*(.7+.27*cos(q.x*327.));
+	paint+=vec3(.985,.32,.056)*sign_light*(.64+.24*cos(q.x*314.));
 	paint=mix(paint,midnight,stroke(seam,.017)*still);
 	paint*=smoothstep(.0,.42,p.y)*(.86+aperture.z*.137);
 	paint*=.94+.06*sin(t*5.1+floor(p.x*2.));

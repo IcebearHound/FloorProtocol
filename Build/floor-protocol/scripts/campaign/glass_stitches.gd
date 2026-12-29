@@ -69,14 +69,17 @@ func tick(w,dt: float):
 func mount(w):
 	var size=pane(w).size
 	skin.shader=Frost
+	skin.render_priority=3
 	skin.set_shader_parameter("stamp",MARK)
+	skin.set_shader_parameter("moisture",preload("res://assets/fieldwork/carriage_condensation.png"))
 	var span=Vector2(size.x-.016,size.y-.016)
 	skin.set_shader_parameter("extent",span*.5)
 	sheet=MeshInstance3D.new()
 	sheet.mesh=QuadMesh.new()
 	sheet.mesh.size=span
-	sheet.mesh.subdivide_width=139
-	sheet.mesh.subdivide_depth=236
+	# Concentrate vertices around the moving contact in breathing_frost.
+	sheet.mesh.subdivide_width=107
+	sheet.mesh.subdivide_depth=173
 	sheet.material_override=skin
 	sheet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sheet.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
