@@ -508,7 +508,7 @@ func open_notification(page_key: String,person: String,identity: String="") -> b
 		return false
 	if page_key=="messages":
 		var apps=phone.apps
-		var contact_key=identity if identity=="team" or identity.begins_with("peer:") or identity.begins_with("npc:") else str({"槐荫配送":"delivery","社区值守":"notice"}.get(person,""))
+		var contact_key=identity if identity=="team" or identity.begins_with("peer:") or identity.begins_with("npc:") else str({"槐荫配送":"delivery","社区值守":"npc:社区值守"}.get(person,""))
 		if not apps.contacts().any(func(item): return str(item.key)==contact_key): contact_key=""
 		apps.contact=contact_key
 		phone.juxin.return_tab="chat"; phone.juxin.return_offset=0
@@ -568,6 +568,7 @@ func inbox() -> Array:
 		if five and key.begins_with("notice:"): continue
 		var group=key
 		var archive=false
+		var shelter=false
 		var target=key if item.page in ["evidence","dialogue"] else ""
 		var title=str(item.title)
 		if key.begins_with("sms:"):
@@ -582,6 +583,8 @@ func inbox() -> Array:
 			group=target
 		if item.page=="evidence":
 			var source=key.trim_prefix("fact:")
+			# The station and SAFE-07 share day 6. Follow the record desk, not the handset clock.
+			shelter=Records.shelter_fact(source) or facts.get(source,{}).has("registration")
 			title=Records.LABELS.get(source,title.trim_prefix("新证据 · "))
 			archive=not facts.has(source)
 		if item.page=="wallet":
@@ -597,9 +600,10 @@ func inbox() -> Array:
 			archive=not history.rows.has(key) or history.rows[key].entry.text!=item.body
 			if not archive:
 				var reel=history.rows[key].reel
+				shelter=reel.day==0
 				group=reel.ids[0]
 				title=reel.title
-		if not groups.has(group): groups[group]={"title":title,"target":target,"items":[],"archive":archive}
+		if not groups.has(group): groups[group]={"title":title,"target":target,"items":[],"archive":archive,"shelter":shelter}
 		groups[group].items.append(item)
 		if known.has(key) and leads.has(title): groups[group]["preview"]=leads[title]
 	return groups.values()
@@ -655,11 +659,15 @@ func page(phone):
 		var title=a.text(top,thread.title,18,a.ACCENT if fresh else a.INK)
 		title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.clip_text=true
 		title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		var stamp="仅存通知" if thread.archive else "第 %d 天"%int(item.day)
-		if not thread.archive and (str(item.key).begins_with("npc-sms:") or str(item.key).begins_with("sms:")):
-			stamp=str(lead.get("time",item.get("time",""))) if int(item.day)==int(a.c.public.day) else stamp
+		var day=int(lead.get("day",item.get("day",1)))
+		var stamp="第 %d 天"%day
+		if thread.archive: stamp="仅存通知"
+		elif thread.shelter: stamp="SAFE-07"
+		elif (str(item.key).begins_with("npc-sms:") or str(item.key).begins_with("sms:")) and day==int(a.c.public.get("day",1)):
+			stamp=str(lead.get("time",item.get("time","")))
 		if thread.items.size()>1: stamp=str(thread.items.size())+(" 条   " if item.page=="messages" else " 句   ")+stamp
 		var date=a.text(top,stamp,14,a.MUTED)
+		date.name="NoticeStamp"
 		date.autowrap_mode=TextServer.AUTOWRAP_OFF; date.size_flags_horizontal=Control.SIZE_SHRINK_END
 		var preview=a.text(body,words if item.page=="wallet" else words.replace("\n"," "),16,a.INK if fresh else a.MUTED)
 		if unfolded:

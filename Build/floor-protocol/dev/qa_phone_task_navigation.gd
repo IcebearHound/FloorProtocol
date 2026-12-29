@@ -23,6 +23,20 @@ func stage(event: String,done: Dictionary={}):
 	c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
 func frames_for_layout():
 	for frame in 6: await process_frame
+
+func verify_sms_slot(incoming: Array,opened: bool):
+	var path="user://qa-sms-%s.json"%("read" if opened else "unread")
+	var restored=c.State.new()
+	var valid=c.model.save_game(path) and restored.load_game(path) and not restored.loaded_backup
+	check(valid and restored.data.five_day.get("messages",[])==incoming and restored.data.five_day.done.has("sms")==opened,"primary save preserves both threads and read progress: "+path)
+
+func notice_stamp(target: String) -> String:
+	for button in c.panel_body.find_children("Notice*","Button",true,false):
+		if button.get_meta("target","")!=target: continue
+		var label=button.find_child("NoticeStamp",true,false)
+		if is_instance_valid(label): return label.text
+	return ""
+
 func capture(tag: String):
 	await frames_for_layout()
 	if DisplayServer.get_name()=="headless": return
@@ -84,8 +98,8 @@ func run():
 	c.State.FiveDay.publish_story_sms(source,"D1-01/repair_reply","周师傅 · 通讯录",reply)
 	c.State.FiveDay.enter(source,"D1-02")
 	c.public.five_day.messages=source.data.five_day.messages.duplicate(true)
-	var letters=c.public.five_day.messages
-	check(letters.size()==4 and letters.front().text==reply,"a new sender appends instead of replacing the repair order")
+	var letters=c.public.five_day.messages.duplicate(true)
+	check(letters.size()==4 and letters.front().get("message_id","")=="D1-01/repair_reply" and letters.front().text==reply,"a new sender appends instead of replacing the repair order")
 	check(c.State.FiveDay.tasks(c.public).size()==1 and c.State.FiveDay.tasks(c.public)[0].id=="sms","aunt opening requires only the SMS")
 	check(c.handbook.destination().is_empty(),"aunt SMS has no community landline destination")
 	var markers
@@ -117,11 +131,23 @@ func run():
 	phone.open("messages",false)
 	await capture("inbox")
 	var senders=phone.apps.contacts().filter(func(person): return person.key.begins_with("npc:"))
-	check(senders.size()==2 and "张阿姨" in senders.front().name and reply in senders.back().preview,"the latest sender leads, with the old reference still in reach")
+	var aunt="npc:张阿姨 · 通讯录"
+	var zhou=c.five_day.phone_intro.CONTACT
+	check(senders.size()==2 and senders.front().key==aunt and senders.back().key==zhou and reply in senders.back().preview,"the latest sender leads, with the old reference still in reach")
+	var thread=c.panel_body.find_child(("JuxinConversation_"+aunt).validate_node_name(),true,false)
+	check(is_instance_valid(thread) and thread.size.x<=c.panel.size.x and thread.size.y>=78,"the dated preview stays inside the phone")
+	var badges=phone.juxin.unread_counts()
+	check(badges.get(aunt,0)==3 and badges.get(zhou,0)==1,"each sender owns its unread messages")
+	# The summary must leave both local badges and the host task untouched.
+	var initial=c.model.data
+	c.model.data=source.data.duplicate(true)
 	phone.apps.contact="notice"
 	phone.open("messages",false)
 	await capture("summary")
-	check(not c.public.five_day.done.has("sms") and phone.apps.chat_body.get_child_count()>=4,"the combined archive never confirms a private conversation")
+	check(is_instance_valid(phone.apps.chat_body) and phone.apps.chat_body.find_children("JuxinMessageBubble","PanelContainer",true,false).size()==4,"the combined archive shows all four originals")
+	check(phone.juxin.unread_counts()==badges and not c.model.data.five_day.done.has("sms"),"the combined archive never confirms a private conversation")
+	verify_sms_slot(letters,false)
+	c.model.data=initial
 	phone.apps.contact=""
 	phone.open("map",false)
 	var map
@@ -149,10 +175,9 @@ func run():
 	check(is_instance_valid(contact) and contact.text=="打开会话" and "张阿姨" in contact.accessibility_name,"aunt SMS task has its direct app action")
 	if is_instance_valid(contact):
 		await tap_face(contact)
-	check(c.handbook.page=="juxin" and phone.apps.contact=="npc:张阿姨 · 通讯录","aunt task opens the saved SMS conversation")
+	check(c.handbook.page=="juxin" and phone.apps.contact==aunt,"aunt task opens the saved SMS conversation")
 	# The chat's normal deferred five_sms_read republishes host truth.
 	# This second entrance uses the actual D1-02 host, not a projection.
-	var initial=c.model.data
 	c.model.data=source.data.duplicate(true)
 	c.public=c.model.public_view()
 	phone.open("map",false)
@@ -161,11 +186,28 @@ func run():
 	var link=c.panel_body.find_child("MapHandset",true,false)
 	check(link and link.text=="打开会话" and "张阿姨" in link.accessibility_name,"map offers the same conversation directly")
 	if is_instance_valid(link): await tap_face(link)
-	check(c.handbook.page=="juxin" and phone.apps.contact=="npc:张阿姨 · 通讯录","map shortcut reaches the saved thread")
+	check(c.handbook.page=="juxin" and phone.apps.contact==aunt,"map shortcut reaches the saved thread")
 	check(c.model.data.five_day.done.has("sms") and c.handbook.destination()=="parcel_desk","the real read advances to the physical parcel stop")
 	check(c.model.data.five_day.messages==letters and c.public.five_day.messages==letters,"the physical-world effect leaves both conversations intact")
+	verify_sms_slot(letters,true)
+	badges=phone.juxin.unread_counts()
+	check(not badges.has(aunt) and badges.get(zhou,0)==1,"reading the aunt's thread leaves the repair order unread")
 	await capture("aunt-conversation")
+	var header=c.panel.find_child("JuxinHeader",true,false)
+	var workspace=c.panel.find_child("JuxinChatWorkspace",true,false)
+	check(is_instance_valid(header) and is_instance_valid(workspace) and header.get_rect().end.y<=workspace.get_rect().position.y,"the chat header clears the message list")
 	c.model.data=initial
+	# Older notifications stored the day of receipt, not the sender's day.
+	c.State.FiveDay.enter(source,"D2-03")
+	var duty=source.data.five_day.messages.back()
+	c.State.FiveDay.enter(source,"D3-01")
+	c.public=source.public_view()
+	var feed=c.services.notifications
+	feed.push(feed.sms_key(duty),"新短信",duty.text,"messages",duty.from,false)
+	phone.open("notifications",false)
+	await frames_for_layout()
+	check(notice_stamp("npc:社区值守")=="第 2 天","a late notification uses the day of the SMS preview")
+	check(feed.open_notification("messages",duty.from) and phone.apps.contact=="npc:社区值守" and phone.juxin.unread_counts().get(zhou,0)==1,"a sender-only alert opens community duty without reading Zhou's order")
 	c.close_panel()
 	var mobile_count=0
 	for event in c.State.FiveDay.catalog().values():
@@ -264,10 +306,14 @@ func check_pass(phone):
 	var view=c.State.new()
 	view.begin(261016)
 	view.data.day=6
+	# Keep this projection's dialogue ids distinct from the opening on the same handset.
+	view.data.dialogue_serial=1000
+	view.fact("five_train_observed","验车记录","核对车身铭牌。")
 	view.transition("intake")
 	for task in ["register","medical"]: view.act("intake",task)
 	view.fact("meal","晚餐票 · 12","票角夹在碗沿上，印着 S-%s。和腕带上的号码一样。配餐员说，明早还得拿这张票来。"%view.data.code)
 	view.act("intake","meal"); view.act("sleep"); view.act("wake")
+	var wake="dialogue:"+str(view.data.dialogue_log.back().id)
 	var shelter={"live":{"1":{"register":true,"bed":2,"medical":true,"meal_taken":true,"meal":true}}}
 	c.safe07.c=c
 	c.public=view.public_view()
@@ -326,6 +372,10 @@ func check_pass(phone):
 		await tap_face(back)
 		check(c.handbook.page=="tasks" and c.panel_body.find_child("ResidentPass",true,false)!=null,"return to the pass without going via the launcher")
 	check(not c.model.has_fact("morning_list"),"reading never commits a meal choice to the running game")
+	phone.open("notifications",false)
+	await frames_for_layout()
+	check(notice_stamp("fact:morning_list")=="SAFE-07" and notice_stamp(wake)=="SAFE-07","morning evidence and the door voice use the same SAFE-07 stamp as the record desk")
+	check(notice_stamp("fact:five_train_observed")=="第 6 天","the station still shows the campaign day on that same handset")
 
 func finish(menu: bool,started: bool):
 	var report={"checks":checks.size(),"failures":failures,"details":checks,"menu":menu,"fiveDayMenuStart":started,"exportedFeature":OS.has_feature("five-day-original-v6-preview"),"scope":"Real menu Start, actual map/task/SMS UI and world marker control; isolated catalogue states for phone-only tasks and physical/manual navigation. No full campaign or multiplayer replay."}
