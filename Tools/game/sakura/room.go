@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +32,7 @@ type room struct {
 	selected int32
 	owned    bool
 	emit     func(string)
+	locate   locator
 }
 
 func (r *room) endpoint(t *tunnel) string {
@@ -80,35 +83,23 @@ func (r *room) match() *tunnel {
 
 func (r *room) name() string { return fmt.Sprintf("FloorProtocol_%d", r.port) }
 
-func (r *room) freeNode() int32 {
-	var best int32
+func (r *room) freeNodes() []candidate {
+	var options []candidate
 	for id, n := range r.nodes {
 		if id <= 0 || n == nil || n.Host == "" || n.VIP != 0 || n.Flags&(canCreate|udp) != canCreate|udp || n.Flags&(private|requiresAuth|offline|beta) != 0 {
 			continue
 		}
-		// Prefer nodes not requiring mainland verification. No purchases or upgrades.
-		if best == 0 || n.Flags&mainland < r.nodes[best].Flags&mainland || n.Flags&mainland == r.nodes[best].Flags&mainland && id < best {
-			best = id
-		}
+		options = append(options, candidate{id, n.Name, n.Host})
 	}
-	return best
+	// Stable snapshots; ID breaks ties only for equally distant nodes.
+	slices.SortFunc(options, func(a, b candidate) int { return cmp.Compare(a.id, b.id) })
+	return options
 }
 
 type mutate func(int32, *tunnel) (*tunnel, error)
 
-func (r *room) start(ctx context.Context, send mutate) string {
-	t := r.match()
+func (r *room) start(ctx context.Context, send mutate, t *tunnel, id int32) string {
 	if t == nil {
-		// Never repurpose a tunnel or create duplicates on a failed start.
-		for _, item := range r.tunnels {
-			if item.Name == r.name() {
-				return "PROFILE"
-			}
-		}
-		id := r.freeNode()
-		if id == 0 {
-			return "NODE"
-		}
 		r.emit("CREATE")
 		var err error
 		t, err = send(add, &tunnel{Name: r.name(), Node: id, Type: "udp", IP: "127.0.0.1", Port: r.port})
@@ -154,10 +145,15 @@ func (r *room) follow(ctx context.Context, states <-chan *state, changes <-chan 
 	loggedOut := false
 	ready := false
 	var previous string
+	var pending <-chan int32
+	var snapshot []candidate
+	var chosen int32
 	for {
 		select {
 		case <-ctx.Done():
 			return ""
+		case chosen = <-pending:
+			pending = nil
 		case s := <-states:
 			if s == nil {
 				return "SERVICE"
@@ -218,7 +214,39 @@ func (r *room) follow(ctx context.Context, states <-chan *state, changes <-chan 
 			if ctx.Err() != nil {
 				return ""
 			}
-			if code := r.start(ctx, send); code != "" || ctx.Err() != nil {
+			t := r.match()
+			if t == nil {
+				for _, item := range r.tunnels {
+					if item.Name == r.name() {
+						return "PROFILE"
+					}
+				}
+				if pending != nil {
+					continue
+				}
+				options := r.freeNodes()
+				switch len(options) {
+				case 0:
+					return "NODE"
+				case 1:
+					chosen = options[0].id
+				default:
+					// Keep consuming launcher events while locating. Recheck the
+					// login, tunnels and eligible nodes before applying a result.
+					if !slices.Equal(options, snapshot) {
+						snapshot = options
+						done := make(chan int32, 1)
+						pending = done
+						r.emit("LOCATE")
+						go func() { done <- nearest(ctx, options, r.locate) }()
+						continue
+					}
+					if chosen == 0 {
+						return "LOCATION"
+					}
+				}
+			}
+			if code := r.start(ctx, send, t, chosen); code != "" || ctx.Err() != nil {
 				return code
 			}
 		}
@@ -251,10 +279,10 @@ func (r *room) follow(ctx context.Context, states <-chan *state, changes <-chan 
 	}
 }
 
-func serve(ctx context.Context, client *grpc.ClientConn, port int32, emit func(string)) string {
+func serve(ctx context.Context, client *grpc.ClientConn, port int32, emit func(string), locate locator) string {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	r := room{port: port, tunnels: make(map[int32]*tunnel), emit: emit}
+	r := room{port: port, tunnels: make(map[int32]*tunnel), emit: emit, locate: locate}
 	return r.follow(ctx, subscribe[state](ctx, client, "StreamUpdate"), subscribe[change](ctx, client, "StreamTunnels"),
 		func(action int32, t *tunnel) (*tunnel, error) { return apply(client, action, t) })
 }

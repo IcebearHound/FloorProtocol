@@ -139,7 +139,7 @@ func connect(ctx context.Context, port int32, emit func(string)) string {
 		return "SERVICE"
 	}
 	defer client.Close()
-	return serve(ctx, client, port, emit)
+	return serve(ctx, client, port, emit, locateIP)
 }
 
 func main() {

@@ -19,8 +19,12 @@ func TestChoice(t *testing.T) {
 		2: {Flags: canCreate | udp | offline, Host: "offline.example"},
 		3: {Flags: canCreate, Host: "tcp.example"},
 		4: {Flags: canCreate | udp, Host: "room.example"},
+		5: {Flags: canCreate | udp | requiresAuth, Host: "auth.example"},
+		6: {Flags: canCreate | udp | private, Host: "private.example"},
+		7: {Flags: canCreate | udp | beta, Host: "beta.example"},
+		8: {Flags: udp, Host: "full.example"},
 	}, tunnels: map[int32]*tunnel{}}
-	if r.freeNode() != 4 {
+	if got := r.freeNodes(); len(got) != 1 || got[0].id != 4 {
 		t.Fatal("must select a free UDP node")
 	}
 	base := tunnel{ID: 8, Node: 4, Type: "udp", IP: "127.0.0.1", Port: 24572, Remote: "33301"}
@@ -50,7 +54,7 @@ func TestChoice(t *testing.T) {
 // Run the real gRPC client and its protobuf codecs on a private pipe. The
 // fixture never calls discovery, starts a launcher or opens an IP socket.
 func TestRoomPipe(t *testing.T) {
-	for _, mode := range []string{"create", "shared", "enable", "logged-out"} {
+	for _, mode := range []string{"create", "single", "unlocated", "shared", "enable", "logged-out"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer cancel()
@@ -70,7 +74,7 @@ func TestRoomPipe(t *testing.T) {
 				initial.State = running
 			}
 			changes <- &change{Action: clearList}
-			if mode != "create" {
+			if mode == "shared" || mode == "enable" {
 				changes <- &change{Action: add, Tunnel: initial}
 			}
 			srv.RegisterService(&grpc.ServiceDesc{
@@ -84,7 +88,13 @@ func TestRoomPipe(t *testing.T) {
 						if mode == "logged-out" {
 							u = &user{Status: 1}
 						}
-						if err := s.SendMsg(&state{User: u, Nodes: &nodes{Items: map[int32]*node{9: {Flags: canCreate | udp, Host: "edge.example"}}}}); err != nil {
+						items := map[int32]*node{
+							9: {Name: "四川成都电信", Flags: canCreate | udp | mainland, Host: "edge.example"},
+						}
+						if mode != "single" {
+							items[1] = &node{Name: "日本东京", Flags: canCreate | udp, Host: "far.example"}
+						}
+						if err := s.SendMsg(&state{User: u, Nodes: &nodes{Items: items}}); err != nil {
 							return err
 						}
 						<-s.Context().Done()
@@ -151,7 +161,21 @@ func TestRoomPipe(t *testing.T) {
 				if line == "ONLINE edge.example:33301" || line == "SHARED edge.example:33301" {
 					cancel()
 				}
+			}, func(_ context.Context, host string) *point {
+				if host != "" || mode != "create" && mode != "unlocated" {
+					t.Errorf("unexpected geolocation request in %s: %q", mode, host)
+				}
+				if mode == "unlocated" {
+					return nil
+				}
+				return &point{30.66, 104.07}
 			})
+			if mode == "unlocated" {
+				if code != "LOCATION" || len(calls) > 0 || !slices.Equal(lines, []string{"LOCATE"}) {
+					t.Fatalf("unexpected creation without location: %s, %v", code, lines)
+				}
+				return
+			}
 			if mode == "logged-out" {
 				if code != "LOGIN" || len(calls) > 0 {
 					t.Fatalf("logged-out: %s", code)
@@ -172,10 +196,10 @@ func TestRoomPipe(t *testing.T) {
 				got = append(got, <-calls)
 			}
 			want := []string{"start", "stop"}
-			if mode == "create" {
+			if mode == "create" || mode == "single" {
 				want = append([]string{"create"}, want...)
 			}
-			if !slices.Equal(got, want) || !slices.Contains(lines, "WAIT") {
+			if !slices.Equal(got, want) || !slices.Contains(lines, "WAIT") || slices.Contains(lines, "LOCATE") != (mode == "create") {
 				t.Fatalf("calls=%v, events=%v", got, lines)
 			}
 		})

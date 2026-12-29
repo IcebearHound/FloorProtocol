@@ -38,6 +38,7 @@ type nodes struct {
 }
 type node struct {
 	message
+	Name  string `protobuf:"bytes,2,opt,name=name"`
 	Flags int32  `protobuf:"varint,3,opt,name=flag"`
 	Host  string `protobuf:"bytes,4,opt,name=host"`
 	VIP   int32  `protobuf:"varint,6,opt,name=vip"`

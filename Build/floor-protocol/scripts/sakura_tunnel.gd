@@ -10,6 +10,7 @@ const ERRORS={
 	"LOGIN":"请先在樱花启动器登录，再点一键联机。",
 	"SERVICE":"无法连接樱花服务，请打开最新版启动器后重试。",
 	"NODE":"没有可用的免费 UDP 节点，请稍后重试。",
+	"LOCATION":"无法定位房主或节点，请检查网络后重试。",
 	"QUOTA":"无法创建 UDP 隧道，请检查樱花的隧道额度和节点。",
 	"PROFILE":"樱花隧道已变更，请检查本机 UDP 端口后重试。",
 	"START":"樱花隧道启动失败，请检查节点或剩余流量。",
@@ -189,6 +190,7 @@ func _event(line: String):
 				if validate(executable,profile,_port).error.is_empty(): start(_port)
 				else: message="旧配置不可用，请安装并登录樱花启动器。"
 		"OPEN": message="正在打开本机樱花启动器…"
+		"LOCATE": message="正在按房主公网 IP 匹配最近的节点…"
 		"CREATE": message="正在为本房间创建 UDP 隧道…"
 		"WAIT":
 			address=""; phase="starting"; message="正在等待樱花隧道上线…"

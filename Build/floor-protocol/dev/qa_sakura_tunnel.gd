@@ -57,6 +57,10 @@ func run():
 		var rejected=Tunnel.validate(client,write_ini("invalid",example),PORT)
 		check(not rejected.error.is_empty() and not str(rejected).contains("private-fixture"),"reject unsafe or incompatible profile")
 	check(not tunnel.running() and not tunnel.configured(),"no implicit start")
+	tunnel._event("LOCATE")
+	check("公网 IP" in tunnel.message and tunnel.address.is_empty(),"show nearest-node progress without an address")
+	tunnel._event("ERROR LOCATION")
+	check(tunnel.phase=="error" and "定位" in tunnel.message and tunnel.address.is_empty(),"location failure offers retry")
 	tunnel.bridge_path=client
 	OS.set_environment("FLOOR_FIXTURE_MODE","login")
 	tunnel.one_click(PORT)
