@@ -22,7 +22,8 @@ $build=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../Build')).Path
 $project=Join-Path $build 'floor-protocol'
 $engine=Get-PreviewEditor -Check:$Check
 if (!(Test-Path -LiteralPath $engine)) { throw 'Install the pinned editor per Tools/game/GodotDevelopment.md first.' }
-if (!(Test-Path -LiteralPath "$project/.godot/imported")) { throw 'Import Build/floor-protocol in the editor first.' }
+if (!$Check) { & (Join-Path $PSScriptRoot 'Import-PreviewAssets.ps1') -ProjectRoot $project -Godot $engine }
+elseif (!(Test-Path -LiteralPath "$project/.godot/imported")) { throw 'Import Build/floor-protocol in the editor first.' }
 
 # A disposable user:// also keeps the slot list, profile and settings separate.
 $profileRoot=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-'+[guid]::NewGuid().ToString('N'))

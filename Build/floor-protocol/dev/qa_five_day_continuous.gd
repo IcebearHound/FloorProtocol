@@ -2120,6 +2120,10 @@ func route():
 				key(select_key); key(select_key,false)
 			await step(18)
 			await capture_endpoint("laundry-return")
+			if DisplayServer.get_name()!="headless":
+				var drum=air.stage
+				if not check(is_instance_valid(drum) and drum.visible and drum.hatches.size()==3 and is_instance_valid(drum.water),"04 shows all three doors and the water after collection"): return
+				if not check(is_instance_valid(drum.keys) and not drum.keys.text.is_empty() and drum.keys.modulate.a>0.,"04 displays the door controls before the first push"): return
 			key(KEY_E); key(KEY_E,false)
 			await step(85)
 			if not check(not p.restrained() and p.global_position.distance_to(here)<.18 and c.public.five_day.world.get("backwash")=="dry","the silent door returns us to the dryer without moving the body"): return

@@ -15,7 +15,8 @@ if ($choose) { $Shot=1 }
 $project=(Resolve-Path -LiteralPath $ProjectRoot).Path
 if (!$PSBoundParameters.ContainsKey('Godot')) { $Godot=Get-PreviewEditor -Check:$Check }
 $engine=(Resolve-Path -LiteralPath $Godot).Path
-if (!(Test-Path -LiteralPath "$project/.godot/imported")) { throw 'Import the project in the pinned editor first.' }
+if (!$Check) { & (Join-Path $PSScriptRoot 'Import-PreviewAssets.ps1') -ProjectRoot $project -Godot $engine }
+elseif (!(Test-Path -LiteralPath "$project/.godot/imported")) { throw 'Import the project in the pinned editor first.' }
 if ($Rendered) { Wait-EngineFence }
 $profileRoot=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-'+[guid]::NewGuid().ToString('N'))
 $prior=@($env:APPDATA,$env:LOCALAPPDATA,$env:FLOOR_PROTOCOL_INBREATH_PREVIEW,$env:TEMP,$env:TMP,$env:FLOOR_PROTOCOL_TEST_LOCAL_ONLY,$env:FLOOR_PROTOCOL_QA_DIR)

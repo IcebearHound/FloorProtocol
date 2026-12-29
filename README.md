@@ -104,6 +104,8 @@ Forward+ 默认开启 **FSR 2.2 质量**。已保存的档位（包括关闭）�
 2. 把同版编辑器放到 `Build/tools/godot-4.9-dev-1d0a6fe97-fp7/`。本工程使用 [Godot 4.9.dev.1d0a6fe97 源码](https://github.com/godotengine/godot/commit/1d0a6fe97e8e19781f4915dafa6f745f795ce73e)编译，保留旧动画库兼容支持，采用上游资源加载修正、街区并行预热和脚本源码复用，FP6 让兼容模式下的点光与聚光共用阴影着色器程序，FP7 让 Forward+ 切换画质时复用管线，退出时取消未开始的编译；编译编辑器时还需加上标牌烘焙补丁。可从团队已有环境复制整个目录，或按[引擎编译与检查](Tools/game/GodotDevelopment.md)准备。
 3. 双击 **打开本层须知工程.cmd**，等待首次资源导入完成，再用开发预览启动。地图和地铁场景分别用根目录的两个编辑入口打开。
 
+更新源码后，开发预览和分场预览会检查模型、贴图等资源的导入文件。若有缺失，请先关闭旧预览和编辑器，再双击预览入口，等它自动补齐后进入游戏。导入失败会停止启动，日志在 `Build/floor-protocol/qa/preview-import/`。
+
 [操作、剧情与回归检查](Build/floor-protocol/回线开发版.md) · [工程配置](Build/floor-protocol/project.godot) · [素材来源与许可](Build/floor-protocol/ASSET_CREDITS.md)
 
 ## 开发与导出
