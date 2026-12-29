@@ -10,8 +10,10 @@ func clear(link,token: String):
 	paths.erase(token)
 	link.commands.erase(token)
 	link.velocities.erase(token)
+	link.impacts.erase(token)
 
 func begin(link,token: String,row: Dictionary,phase: String):
+	if link.impacts.has(token): link.impacts[token].settle(row)
 	clear(link,token)
 	row.phase=phase
 

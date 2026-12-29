@@ -3,6 +3,7 @@ extends RefCounted
 ## ordinary bag/ground ledger; airborne stacks are not also spendable.
 const Power=preload("res://scripts/campaign/drone_power.gd")
 const Dock=preload("res://scripts/campaign/drone_dock.gd")
+const Motion=preload("res://scripts/campaign/drone_motion.gd")
 const Rig=preload("res://scripts/campaign/airlift_rig.gd")
 const Playback=preload("res://scripts/campaign/vehicle_playback.gd")
 const Cargo=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]
@@ -11,8 +12,8 @@ const SPEED=11.
 const FAST=23.
 const CEILING=58.
 const PAN_RATE=Vector2(2.45,1.8)
-const BRAKE=96.
-const ACCEL=58.
+const BRAKE=Motion.BRAKE
+const ACCEL=Motion.ACCEL
 var c
 var rigs={}
 var tracks={}
@@ -21,6 +22,7 @@ var pad_time=0.
 var pilot=preload("res://scripts/campaign/drone_return.gd").new()
 var commands={}
 var velocities={}
+var impacts={}
 var sphere=SphereShape3D.new()
 var sweep=PhysicsShapeQueryParameters3D.new()
 var screen=preload("res://scripts/campaign/drone_screen.gd").new()
@@ -31,7 +33,7 @@ func reset():
 	for pad in pads.values():
 		if is_instance_valid(pad): pad.queue_free()
 	pads.clear(); pad_time=0.; pilot.paths.clear()
-	rigs.clear(); tracks.clear(); commands.clear(); velocities.clear()
+	rigs.clear(); tracks.clear(); commands.clear(); velocities.clear(); impacts.clear()
 	screen.reset()
 	sphere.radius=.29
 	sweep.shape=sphere; sweep.collision_mask=9
@@ -241,7 +243,6 @@ func steer(id: int,epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 
 func move(token: String,row: Dictionary,dt: float):
 	var cmd=commands.get(token,[])
-	var velocity=velocities.get(token,Vector3.ZERO)
 	var wanted=Vector3.ZERO
 	if not cmd.is_empty():
 		if cmd[3]<c.model.data.total_time or not available(cmd[4]) or c.member_tokens.get(cmd[4])!=token:
@@ -250,24 +251,47 @@ func move(token: String,row: Dictionary,dt: float):
 			row.yaw=wrapf(row.yaw+cmd[1].x*dt*PAN_RATE.x,-PI,PI)
 			row.pitch=clampf(row.pitch+cmd[1].y*dt*PAN_RATE.y,-PI*.5,1.)
 			wanted=cmd[0].rotated(Vector3.UP,row.yaw)*(FAST if cmd[2] else SPEED)
-	if wanted==Vector3.ZERO and velocity==Vector3.ZERO: return
-	# Brake across the old heading faster than we accelerate into a new one.
-	# Releasing a stick at cruise speed settles in 0.12 s instead of coasting.
-	var braking=velocity.dot(wanted-velocity)<0.
-	slide(token,row,velocity.move_toward(wanted,dt*(BRAKE if braking else ACCEL)),dt)
+	fly(token,row,wanted,dt)
 
-func slide(token: String,row: Dictionary,velocity: Vector3,dt: float):
+func fly(token: String,row: Dictionary,wanted: Vector3,dt: float):
+	var control=1.
+	var recovery=impacts.get(token)
+	if recovery!=null:
+		control=recovery.advance(row,dt)
+		wanted=recovery.steer(wanted)
+		if recovery.elapsed>=Motion.CONTACT_COOLDOWN: impacts.erase(token)
+	var previous=velocities.get(token,Vector3.ZERO)
+	if wanted==Vector3.ZERO and previous==Vector3.ZERO: return
+	var next=Motion.thrust(previous,wanted,dt*control,row.load!="")
+	var hit=slide(token,row,next,dt,previous)
+	if hit==Vector3.ZERO or impacts.has(token): return
+	# Preserve tangential travel. A ceiling already pushes down; don't add
+	# a second drop. The next sweep also limits the kick near the ground.
+	var kick=velocities[token]+hit*.27
+	kick.y=minf(kick.y,-hit.length()*.16)
+	velocities[token]=kick.limit_length(FAST)
+	impacts[token]=Motion.Impact.new(hit,row.yaw,FAST)
+
+func slide(token: String,row: Dictionary,velocity: Vector3,dt: float,previous: Vector3=Vector3.INF) -> Vector3:
 	var pos=point(row)
-	var step=velocity*dt
+	# Manual thrust changes throughout the tick. Autopilot velocities
+	# already describe the exact segment to the next waypoint.
+	if previous==Vector3.INF: previous=velocity
+	var step=(previous+velocity)*(.5*dt)
+	var strike=Vector3.ZERO
 	var end=pos
 	var space=c.game.get_world_3d().direct_space_state
 	var clear=false
 	# Spend the remaining displacement along the wall in this same tick.
 	# Sweep that tangent too: it can run into a second wall at a corner.
 	for _pass in 2:
-		step=(end+step).clamp(Vector3(-190.,.321,-190.),Vector3(190.,CEILING,190.))-end
+		var target=end+step
+		var bounded=target.clamp(Vector3(-190.,.321,-190.),Vector3(190.,CEILING,190.))
+		# A short remainder or a reversal can have zero displacement even
+		# with non-zero exit velocity. Only stop at an actual map limit.
 		for axis in 3:
-			if is_zero_approx(step[axis]): velocity[axis]=0.
+			if (target[axis]-bounded[axis])*velocity[axis]>0.: velocity[axis]=0.
+		step=bounded-end
 		if step.is_zero_approx(): break
 		sweep.transform.origin=c.ORIGIN+end
 		sweep.motion=step
@@ -291,6 +315,14 @@ func slide(token: String,row: Dictionary,velocity: Vector3,dt: float):
 		var approach=maxf(.0001,-step.dot(contact.normal))
 		var safe=clampf((gap-.008)/approach,0.,hit[0])
 		end+=step*safe
+		# Only the incoming component counts. Keep the strongest face at a
+		# corner and ignore landing surfaces, slow nudges and shallow grazes.
+		var arrival=previous.lerp(velocity,safe)
+		var closing=-arrival.dot(contact.normal)
+		var threshold=maxf(strike.length_squared(),arrival.length_squared()*.16)
+		if contact.normal.y<.6 and closing>=Motion.MIN_IMPACT and closing*closing>threshold:
+			strike=contact.normal*closing
+		previous=arrival.slide(contact.normal)
 		velocity=velocity.slide(contact.normal)
 		step=step.slide(contact.normal)*(1.-safe)
 	sweep.transform.origin=c.ORIGIN+end
@@ -299,6 +331,7 @@ func slide(token: String,row: Dictionary,velocity: Vector3,dt: float):
 		end=pos; velocity=Vector3.ZERO
 	velocities[token]=velocity
 	row.at=[end.x,end.y,end.z]
+	return strike
 
 func sync_pads(d: Dictionary,rows: Dictionary):
 	var ledger=d.get("physical_items",{})

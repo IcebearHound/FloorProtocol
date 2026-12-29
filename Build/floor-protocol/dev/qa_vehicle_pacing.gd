@@ -95,6 +95,110 @@ func fly_by():
 		check(end.x<=.66 and end.z>=-33.66 and end.z< -33.6,"tangent stops at perpendicular wall")
 		link.velocities.clear()
 
+func flight_inertia(link,hz: int) -> Vector2:
+	link.pilot.clear(link,"test")
+	var dt=1./hz
+	var row={"at":[-8.,2.,0.],"yaw":0.,"load":"bread"}
+	var dash=Vector3.FORWARD*Flight.FAST
+	var empty=Vector3.ZERO
+	for i in int(hz*.1):
+		link.fly("test",row,dash,dt)
+		empty=Flight.Motion.thrust(empty,dash,dt,false)
+	var pickup=link.velocities.test.length()
+	for i in int(hz*.1): link.fly("test",row,dash,dt)
+	check(pickup<empty.length() and link.velocities.test.length()>2.*pickup,"loaded aircraft builds thrust more gradually")
+	for i in int(hz*.4): link.fly("test",row,dash,dt)
+	var release=Flight.point(row)
+	check(-release.z>7. and link.velocities.test.is_equal_approx(dash),"loaded boost reaches 23 m/s at %d Hz"%hz)
+	for i in hz: link.fly("test",row,Vector3.ZERO,dt)
+	var carry=release.z-Flight.point(row).z
+	check(carry>2.5 and carry<4.6 and link.velocities.test==Vector3.ZERO,"boost release carries %.2f m then holds"%carry)
+	for i in int(hz*.4): link.fly("test",row,Vector3.FORWARD*Flight.SPEED*.28,dt)
+	var fine=Flight.point(row)
+	for i in ceili(.13*hz): link.fly("test",row,Vector3.ZERO,dt)
+	check(link.velocities.test==Vector3.ZERO and fine.distance_to(Flight.point(row))<.19,"short precision stop, no crawl")
+	link.velocities.test=dash
+	for i in int(hz*.1): link.fly("test",row,Vector3.RIGHT*Flight.FAST,dt)
+	var turn=link.velocities.test
+	check(turn.x>2. and turn.z< -11. and turn.length()<Flight.FAST,"turn retains the previous heading without a speed bonus")
+	return Vector2(-release.z,carry)
+
+func strike_wall(link,speed: float,hz: int) -> Vector2:
+	link.pilot.clear(link,"test")
+	var dt=1./hz
+	var heading=-PI+.005
+	var row={"at":[.5,2.,0.],"yaw":heading,"load":"bread"}
+	link.velocities.test=Vector3.RIGHT*speed
+	for i in hz:
+		link.fly("test",row,Vector3.RIGHT*speed,dt)
+		if link.impacts.has("test"): break
+	var contact=Flight.point(row)
+	check(contact.x<=.66 and link.velocities.test.x<0. and link.velocities.test.y<0.,"outward kick and descent on contact")
+	var sway=0.
+	for i in hz:
+		if i==int(hz*.2):
+			heading+=.12
+			row.yaw+=.12
+		link.fly("test",row,Vector3.ZERO,dt)
+		sway=maxf(sway,absf(angle_difference(heading,row.yaw)))
+	var shift=contact-Flight.point(row)
+	check(shift.x>.02 and shift.x<1.4 and shift.y>.01 and shift.y<.9 and sway>.01 and sway<.08,
+		"%.0f m/s at %d Hz: recoil %.3f m, sink %.3f m, yaw %.3f rad"%[speed,hz,shift.x,shift.y,sway])
+	check(absf(angle_difference(heading,row.yaw))<.001 and not link.impacts.has("test") and link.velocities.test==Vector3.ZERO and row.load=="bread","stabilises without cancelling pilot yaw or dropping freight")
+	return Vector2(shift.x,shift.y)
+
+func confined_flight(link):
+	var row={"at":[-15.,1.3,0.],"yaw":0.,"load":""}
+	link.velocities.test=Vector3.UP*Flight.FAST
+	link.fly("test",row,link.velocities.test,DT)
+	check(link.impacts.has("test") and link.velocities.test.y<0. and row.at[1]<1.47,"the underside of the canopy kicks down")
+	for i in 60: link.fly("test",row,Vector3.ZERO,DT)
+	check(row.at[1]>=.32 and row.at[1]<1.3 and link.velocities.test==Vector3.ZERO,"ceiling hit settles below the canopy")
+	row.at=[-15.,2.3,0.]
+	link.velocities.test=Vector3.DOWN*Flight.FAST
+	link.fly("test",row,link.velocities.test,DT)
+	check(not link.impacts.has("test") and row.at[1]>=2.13 and absf(link.velocities.test.y)<.01,"landing on top of the same canopy doesn't trigger a kick")
+	row.at=[.5,2.,-24.]
+	link.velocities.test=Vector3.RIGHT*Flight.FAST
+	link.fly("test",row,link.velocities.test,DT)
+	for i in 60: link.fly("test",row,Vector3.ZERO,DT)
+	check(row.at[0]>=.34 and row.at[0]<.40 and row.at[1]<2. and not link.impacts.has("test"),"opposite wall catches recoil inside the gap")
+
+func manual_flight():
+	var link=Flight.new()
+	link.c={"game":world,"ORIGIN":ORIGIN}; link.reset()
+	var baseline=flight_inertia(link,60)
+	var slow=strike_wall(link,4.,60)
+	var fast=strike_wall(link,Flight.FAST,60)
+	check(fast.x>slow.x and fast.y>slow.y,"harder impact kicks farther and loses more height")
+	for hz in [30,120]:
+		check(flight_inertia(link,hz).distance_to(baseline)<.26,"consistent flight distances at %d Hz"%hz)
+		check(strike_wall(link,Flight.FAST,hz).distance_to(fast)<.1,"consistent kick at %d Hz"%hz)
+	confined_flight(link)
+	var row={"at":[.5,2.,0.],"yaw":0.,"load":"","phase":"manual"}
+	for i in 20: link.fly("test",row,Vector3.RIGHT,DT)
+	check(not link.impacts.has("test") and row.at[0]<=.66 and absf(row.at[1]-2.)<.01,"a slow nudge does not cause a descent")
+	row.at=[.5,2.,0.]
+	var skim=Vector3(1,0,-4).normalized()*Flight.FAST
+	link.velocities.test=skim
+	for i in 30: link.fly("test",row,skim,DT)
+	check(not link.impacts.has("test") and row.at[0]<=.66 and row.at[2]< -10. and absf(row.at[1]-2.)<.01,"fast shallow graze preserves height and travel")
+	row.at=[.5,.41,0.]
+	link.velocities.test=Vector3.RIGHT*Flight.FAST
+	var kicks=0
+	for i in 120:
+		var inbound=link.velocities.test.x>0.
+		link.fly("test",row,Vector3.RIGHT*Flight.FAST,DT)
+		if inbound and link.velocities.test.x<-.4: kicks+=1
+	check(kicks==1 and row.at[0]<=.66 and row.at[1]>=.32 and row.at[1]<.41,"low flight and held stick: one impact, no ground penetration")
+	row.at=[.5,2.,0.]
+	link.velocities.test=Vector3.RIGHT*Flight.FAST
+	link.fly("test",row,link.velocities.test,DT)
+	for i in 5: link.fly("test",row,Vector3.ZERO,DT)
+	check(link.impacts.has("test") and absf(row.yaw)>.01,"recovery active before takeover")
+	link.pilot.begin(link,"test",row,"return")
+	check(not link.impacts.has("test") and not link.velocities.has("test") and absf(row.yaw)<.001,"return takes over without residual yaw or recoil")
+
 class Observer extends Node:
 	var collect: Callable
 	func _process(_dt): collect.call()
@@ -164,8 +268,11 @@ func run():
 	wall(Vector3(1,2,0),Vector3(.1,5,100))
 	wall(Vector3(0,2,-34),Vector3(20,5,.1))
 	wall(Vector3(0,2,6.25),Vector3(20,5,.1))
+	wall(Vector3(-15,1.8,0),Vector3(4,.1,4))
+	wall(Vector3(0,2,-24),Vector3(.1,4,2))
 	await physics_frame
 	fly_by()
+	manual_flight()
 	for key in ["board","motorcycle"]: await render_steps(key)
 	world.free()
 	print("VEHICLE_PACING checks=",checks," failures=",failures)
