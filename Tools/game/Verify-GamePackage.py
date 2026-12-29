@@ -83,6 +83,10 @@ def check_player_files(entries, project=None):
         'assets/library/manifest.json',
         'assets/five-day/broadcast-v19/source-manifest.json',
         'assets/menu_registry/WindowWatcher/source.json',
+        # registry_patina.gd preloads these via Godot's texture remaps, not raw PNGs.
+        'assets/menu_registry/Desk/Desk_Roughness.png.import',
+        'assets/menu_registry/Phone/PhoneBase_Roughness.png.import',
+        'assets/menu_registry/Phone/PhoneHandset_Roughness.png.import',
         'assets/voice/qwen/manifest.json',
         'assets/prepared/interactions.res',
         'assets/prepared/handset.scn',
