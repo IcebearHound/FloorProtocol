@@ -12,7 +12,7 @@ const WIDTH=1.06
 const SPAN=WIDTH*.92
 const BONE=Color("f2e2c0")
 const AMBER=Color("ffb055")
-const MINT=Color("a3edd4")
+const MINT=Color("a2d5ff")
 var handset: MeshInstance3D
 var hook: MeshInstance3D
 var cord: MeshInstance3D

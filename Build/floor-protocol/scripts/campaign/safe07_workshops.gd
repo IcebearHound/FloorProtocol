@@ -58,8 +58,8 @@ func switchroom():
 	# Grounded cooling manifold, fed from below the grating.
 	locate(Vector3(12,0,-20.6))
 	for side in [-1,1]:
-		conduit(Vector3(.431*side,0,.079),Vector3(.431*side,.73,.079),.092,ENAMEL)
-		conduit(Vector3(.434*side,2.038,.01),Vector3(.434*side,3.155,.01),.073,ENAMEL)
+		conduit(Vector3(.431*side,0,.079),Vector3(.431*side,.73,.079),.092,COBALT)
+		conduit(Vector3(.434*side,2.038,.01),Vector3(.434*side,3.155,.01),.073,COBALT)
 	box(Vector3(0,.161,.051),Vector3(1.237,.309,.412),OXIDE,GLAZED)
 	solid(Vector3(0,.337,.067),Vector3(1.12,.674,.302),"counter")
 
@@ -141,7 +141,7 @@ func pump():
 		var x=.431*s
 		box(Vector3(x,1.184,-.108),Vector3(.091,2.369,.58),ALLOY,BRUSH)
 		box(Vector3(x,1.357,.244),Vector3(.065,1.017,.129),GOLD)
-		conduit(Vector3(x*.662,2.269,0),Vector3(x*.662,3.697,0),.051,ENAMEL)
+		conduit(Vector3(x*.662,2.269,0),Vector3(x*.662,3.697,0),.051,COBALT)
 	box(Vector3(0,2.125,.199),Vector3(1.106,.089,.819),SAGE,BRUSH)
 	box(Vector3(0,2.064,.396),Vector3(.653,.027,.125),MILK,STRIP)
 	plaque(Vector3(0,1.884,.181),.801,"R维护",.175)

@@ -4,6 +4,7 @@ extends "res://scripts/campaign/route_objects.gd"
 const Steel=preload("res://scripts/campaign/casting_surface.gd")
 const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const COBALT=Color("31588c")
 const OXIDE=Color("303c50")
 const SAGE=Color("c2c6d1")
 const MILK=Color("f6f2e9")

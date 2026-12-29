@@ -1,6 +1,11 @@
 extends RefCounted
-## Refinish only the architectural skins of the bound Floor07. The actors,
-## the puzzle, cabinets, plot lights and their shared materials are untouched.
+## Finishes at the three night-shift desks and their service runs.
+## The legacy names below are also used as keys in the authored scene.
+const FITTINGS={
+	"green":"2d4d7f","trim":"74767d","black":"202430","ceiling":"d2d0ca",
+	"door":"445a7a","emit":"fff7eb","ink":"152949","paper":"ebe3cf",
+	"paper_dark":"aa9785","folder":"b88d59","wood":"73503b","floor":"bdb8b2"
+}
 const Wash=preload("res://shaders/ward_wash.gdshader")
 const Terrazzo=preload("res://shaders/ward_floor.gdshader")
 const WICK=preload("res://assets/cast_detail/night_ward/wick.res")
@@ -100,6 +105,13 @@ func surfaces(map: Node3D):
 
 static func fit(map: Node3D,world):
 	var gl=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	# Sliders, old light housings, bins and worktops use these shared
+	# resources, not the architectural surface shaders below.
+	for key in FITTINGS:
+		var enamel=world.mats.get(key) as StandardMaterial3D
+		if not enamel: continue
+		enamel.albedo_color=Color(FITTINGS[key])
+		if key=="emit": enamel.emission=enamel.albedo_color
 	var room=map.get_node("Atmosphere").environment
 	room.ambient_light_color=Color("adb0bd")
 	room.ambient_light_energy=.154 if gl else .143

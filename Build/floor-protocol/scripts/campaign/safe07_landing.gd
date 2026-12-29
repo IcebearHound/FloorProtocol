@@ -31,7 +31,7 @@ func build_frame(world,upper: bool):
 	backing=plate(self,Vector3(0,1.37,-.39),Vector3(3.05,2.74,.11),INK)
 	plate(self,Vector3(0,.025,.014),Vector3(3.14,.05,.41),TRIM)
 	for i in 4: plate(self,Vector3(0,.052,-.083+i*.071),Vector3(2.99,.007,.019),INK)
-	var jamb=world.mat("465353",.52,.55)
+	var jamb=world.mat("485065",.52,.55)
 	for side in [-1,1]:
 		var leaf=mount(self,Vector3(.69*side,1.37,.012))
 		leaves.append(leaf)
@@ -76,7 +76,7 @@ func build_frame(world,upper: bool):
 # Keep the return outboard of the fully retracted leaves (x=2.78).
 func finish_enclosure():
 	var b=preload("res://scripts/campaign/residential_mesh.gd").new()
-	var steel=Color("465353")
+	var steel=Color("485065")
 	b.box(Vector3(0,3.054,-.213),Vector3(5.88,.292,.764),CAST,b.METAL)
 	b.box(Vector3(0,3.158,.163),Vector3(5.88,.061,.05),TRIM,b.METAL)
 	b.box(Vector3(0,2.917,.159),Vector3(5.88,.039,.061),INK)

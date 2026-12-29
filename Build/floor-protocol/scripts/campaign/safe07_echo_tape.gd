@@ -27,7 +27,7 @@ func write(at: Vector2,copy: String,px: int) -> Label:
 	text.add_theme_font_override("font",FONT)
 	text.add_theme_font_size_override("font_size",px)
 	text.add_theme_constant_override("outline_size",3)
-	text.add_theme_color_override("font_outline_color",Color("0b1818"))
+	text.add_theme_color_override("font_outline_color",Color("0e192c"))
 	add_child(text)
 	return text
 

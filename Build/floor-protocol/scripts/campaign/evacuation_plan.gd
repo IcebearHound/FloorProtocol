@@ -37,7 +37,7 @@ const EAST={
 const CLERK=Color("564a3f")
 const STACKS=Color("434453")
 const CLINIC=Color("275461")
-const PLANT=Color("285149")
+const PLANT=Color("3a5278")
 const MAX_ZOOM=3.5
 var guide
 var pointing=""
@@ -106,7 +106,7 @@ func setup(g):
 		tool.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		for state in ["normal","hover","pressed","disabled"]:
 			var skin=StyleBoxFlat.new()
-			skin.bg_color=Color("315358") if state in ["hover","pressed"] else Color("152e32")
+			skin.bg_color=Color("315358") if state in ["hover","pressed"] else Color("142949")
 			skin.border_color=Sheet.BORDER if i!=3 else HONEY
 			skin.set_border_width_all(1)
 			skin.set_corner_radius_all(10)
@@ -259,7 +259,7 @@ func _process(_delta):
 		queue_redraw()
 
 func paint(id: String) -> Color:
-	if id==room_hover: return Color("3c736c")
+	if id==room_hover: return Color("4778b4")
 	if id==focus: return Color("735438")
 	match id:
 		"elevator","reception","lounge","hub": return CLERK
@@ -272,7 +272,7 @@ func diagram(layout,transform: Transform2D):
 	Sheet.grid(self,origin,plan_scale)
 	var lines=transform*drawing.shell
 	var weight=clampf(plan_scale*.21,1.6,4.)
-	if not lines.is_empty(): draw_multiline(lines,Color("07191d"),weight+5.,true)
+	if not lines.is_empty(): draw_multiline(lines,Color("081329"),weight+5.,true)
 	for corridor in layout.corridors:
 		draw_colored_polygon(transform*corridor,Sheet.PASSAGE)
 	for part in layout.passage_names:
@@ -283,7 +283,7 @@ func diagram(layout,transform: Transform2D):
 	# Zone boundaries identify missions, not walls. Drawing their outlines
 	# would put a solid bar across every new passage into the annexes.
 	FacilityDrawing.Details.draw(self,drawing.fittings,origin,plan_scale)
-	if not lines.is_empty(): draw_multiline(lines,Color("bbcec6"),weight,true)
+	if not lines.is_empty(): draw_multiline(lines,Color("c7d2df"),weight,true)
 	# Follow each sliding leaf, including the wider double entry doors.
 	for gate in layout.portals:
 		if not guide.game.world.doors.has(gate.key): continue
@@ -372,7 +372,7 @@ func leaders():
 	var target=Vector2(custody.position.x-3.,custody.get_center().y)
 	var link=Vector2(lerpf(at.x,target.x,.56),at.y)
 	draw_polyline(PackedVector2Array([at,link,target]),Color(color,.8),1.65,true)
-	Sheet.custody_tag(self,custody,Color.WHITE if key in [guide.selected,pointing,row_hover] else Color("cce1e3"))
+	Sheet.custody_tag(self,custody,Color.WHITE if key in [guide.selected,pointing,row_hover] else Color("d4dfef"))
 
 func reserved_corners() -> Array:
 	return [Rect2(0,0,89,80),Rect2(0,size.y-60,117,60),Rect2(size-Vector2(195,62),Vector2(195,62))]
@@ -409,7 +409,7 @@ func distribute(start: Vector2):
 				slot=p
 				break
 		if slot!=at:
-			var tint=HONEY if job.key==guide.selected else Color("a5c8c6af")
+			var tint=HONEY if job.key==guide.selected else Color("b2c7e0af")
 			draw_circle(at,2.3,tint)
 			draw_line(slot,at,tint,1.45,true)
 		pins[job.key]=slot
@@ -456,7 +456,7 @@ func label_rooms(start: Vector2):
 		var bounds=Rect2(here-Vector2(38,9.5),Vector2(76,19))
 		if not caption_clear(bounds,paper,blocked): continue
 		blocked.append(bounds.grow(3.))
-		Sheet.caption(self,bounds,title,Color("bbd8d1"))
+		Sheet.caption(self,bounds,title,Color("c2d3ed"))
 
 func symbol(key: String) -> String:
 	if key in guide.game.facilities.VALVES: return "water"

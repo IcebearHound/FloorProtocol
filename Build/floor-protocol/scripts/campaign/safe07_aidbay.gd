@@ -3,9 +3,9 @@ extends "res://scripts/campaign/casting_surface.gd"
 ## The local origin is the top of that insert. The clerk and doctor sit
 ## on -Z; the player sees that side from the dormitory in the morning.
 const TOP=.955
-const ENAMEL=Color("5c807c")
-const BOTTLE=Color("244946")
-const TAR=Color("232d30")
+const ENAMEL=Color("4779b0")
+const BOTTLE=Color("254579")
+const TAR=Color("283141")
 const BONE=Color("f3ecd4")
 const OCHRE=Color("d4a763")
 const RUST=Color("984635")
@@ -31,7 +31,7 @@ static func install(ward: Node3D):
 		work.attach(ward.serving,"Dressings" if medical else "StampPad").position=at
 
 func pedestals(medical: bool):
-	var shade=ENAMEL if medical else Color("5a625b")
+	var shade=ENAMEL if medical else Color("736256")
 	# Rolled return and dark gasket finish the white laminate without
 	# covering either printed mark or the plate on the visitor's side.
 	for side in [-1,1]:
@@ -66,7 +66,7 @@ func pedestals(medical: bool):
 				for j in 3:
 					var pos=Vector3(x+.009*sin(i+j),level+.039+.077*j,-.133+.018*sin(3*j+i))
 					if medical:
-						soft(pos,Vector3(.32,.077,.474),.035,BONE if j!=1 else Color("98bdb3"),CLOTH,Basis.IDENTITY,.026)
+						soft(pos,Vector3(.32,.077,.474),.035,BONE if j!=1 else Color("a8cbe6"),CLOTH,Basis.IDENTITY,.026)
 						box(pos+Vector3(0,0,-.237),Vector3(.256,.005,.003),ENAMEL)
 					else:
 						box(pos,Vector3(.33,.075,.455),OCHRE if (i+j)%2 else BONE)

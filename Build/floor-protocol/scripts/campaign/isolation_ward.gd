@@ -2,8 +2,8 @@ extends "res://scripts/campaign/casting_surface.gd"
 ## Pressed-metal hospital lights. One fixed housing and one live diffuser
 ## per original ceiling point. Rails sit above every doorway and sign.
 const OLD=Color("a79e8d")
-const RIM=Color("d2dfd8")
-const BLACK=Color("686f69")
+const RIM=Color("d8e1ef")
+const BLACK=Color("676b78")
 const DOWN=Basis(Vector3.RIGHT,PI)
 
 func drum():
@@ -86,7 +86,7 @@ static func plaster(source: Material,top: bool) -> StandardMaterial3D:
 	washed.albedo_texture=preload("res://assets/fieldwork/rain_limewash.png")
 	washed.uv1_triplanar=true
 	washed.uv1_scale=Vector3(.115,.398,.115)
-	washed.albedo_color=Color("fffef3" if top else "a6a996")
+	washed.albedo_color=Color("fffef3" if top else "b6c5d6")
 	washed.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	washed.roughness=.824
 	return washed
@@ -94,6 +94,6 @@ static func plaster(source: Material,top: bool) -> StandardMaterial3D:
 static func trim(source: Material) -> StandardMaterial3D:
 	var coating=source.duplicate()
 	coat(coating,IRON)
-	coating.albedo_color=Color(1.64,2.,1.69)
+	coating.albedo_color=Color(1.88,1.92,2.02)
 	coating.uv1_scale=Vector3.ONE*.58
 	return coating

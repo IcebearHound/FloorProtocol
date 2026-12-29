@@ -2,10 +2,10 @@ extends "res://scripts/campaign/safe07_joinery.gd"
 ## The cross-aisle in each four-bed ward ends in a private wash lobby.
 ## A fixed return hides the WC and shower from the beds. The dry side is
 ## for changing and laundry; no plumbing crosses a bedroom doorway.
-const TILE=Color("ccd9cb")
-const TOWELLING=Color("b5ccc3")
+const TILE=Color("dfdfe5")
+const TOWELLING=Color("b8cde3")
 const CERAMIC=Color("ebeadc")
-const COVE=Color("35615b")
+const COVE=Color("355a89")
 
 static func install(plant: Node3D,materials: Dictionary):
 	for side in [-1,1]:
@@ -61,7 +61,7 @@ func wash(side: int):
 		box(Vector3(x,1.596,.091),Vector3(.992,1.068,.023),ALLOY,BRUSH)
 		box(Vector3(x,1.596,.105),Vector3(.943,1.026,.009),Color("749399"),GLAZE)
 		for j in 5:
-			box(Vector3(x-.304+j*.161,1.578,.111),Vector3(.02 if j%2 else .074,.965,.003),Color("91aaa9"),SCREEN,Basis(Vector3.BACK,-.208))
+			box(Vector3(x-.304+j*.161,1.578,.111),Vector3(.02 if j%2 else .074,.965,.003),Color("9aabc6"),SCREEN,Basis(Vector3.BACK,-.208))
 		box(Vector3(x,1.071,.133),Vector3(1.047,.028,.149),ALLOY,BRUSH)
 	flask(Vector3(.047,.816,.319),MOSS,1.36,true)
 	mug(Vector3(-.927,1.089,.134),MILK)
@@ -93,7 +93,7 @@ func privy(side: int):
 	pose*=Transform3D(Basis.IDENTITY.scaled(Vector3(.748,1.,1.)),Vector3(0,0,.453))
 	turn(Vector3.ZERO,[Vector2(.206,0),Vector2(.202,.035),Vector2(.16,.17),Vector2(.173,.216),Vector2(.246,.321),Vector2(.261,.395),Vector2(.242,.407),Vector2(.193,.4),Vector2(.134,.246),Vector2(0,.228)],CERAMIC,GLAZE)
 	turn(Vector3.ZERO,[Vector2(.226,.406),Vector2(.258,.422),Vector2(.256,.444),Vector2(.244,.451),Vector2(.181,.452),Vector2(.173,.438),Vector2(.181,.41)],MILK,GLAZE)
-	rod(Vector3(0,.246,0),Vector3(0,.254,0),.13,Color("81b6ac"),GLAZE)
+	rod(Vector3(0,.246,0),Vector3(0,.254,0),.13,Color("8eb8e2"),GLAZE)
 	locate(Vector3(side*15.505,0,-7.582),-side*PI*.5)
 	solid(Vector3(0,.376,.359),Vector3(.476,.752,.716),"seat")
 	var p=Vector3(-.598*side,.688,.782)

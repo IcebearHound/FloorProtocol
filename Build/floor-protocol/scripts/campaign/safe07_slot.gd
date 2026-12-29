@@ -24,7 +24,7 @@ func build(c,f,key: String):
 	for line in 2:
 		Press.face(self,Vector3(-.099,Dorm.pilot(line,0).y,.033),Vector2(.043,.042),Print.TOKENS,Print.TAP if not line else Print.REPLY,Basis.IDENTITY,.64)
 		for i in Knock.LIMIT+1:
-			var lamp=f.painted(self,Dorm.pilot(line,i)+Vector3.BACK*.012,lens,"ffc078" if line==0 else "a0ffea",true)
+			var lamp=f.painted(self,Dorm.pilot(line,i)+Vector3.BACK*.012,lens,"ffc078" if line==0 else "a0d4ff",true)
 			lamp.scale.z=.45
 			lamp.hide(); pilots[line].append(lamp)
 	flap=f.group(self,Vector3(0,-.026,.044))
@@ -84,7 +84,7 @@ func sync(c):
 		for t in taps:
 			var at=answer+float(t)-float(taps.front())
 			if t<=now: lit[0]+=1
-			if at<=now: lit[1]+=1; color="97f6e3"
+			if at<=now: lit[1]+=1; color="9cd4ff"
 			pulse=maxf(pulse,beat(c,t,now,0))
 			pulse=maxf(pulse,beat(c,at,now,1))
 		if slipped:

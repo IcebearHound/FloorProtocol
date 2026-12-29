@@ -4,13 +4,13 @@ extends Control
 const PrintStyle=preload("res://scripts/registry_skin.gd")
 const MOVIE=preload("res://scripts/campaign/five_day_assets.gd").DEFINITIONS.safe07_arrival.video
 const GATE=Vector2(1280.,720.)
-const INK=Color("092733")
+const INK=Color("0a2346")
 const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
 const DEPARTURE=preload("res://assets/safe07/printing/entry_gate.png")
 const ARRIVAL=preload("res://assets/safe07/printing/exit_gate.png")
 const NOTICE=preload("res://assets/safe07/printing/onboard.png")
 const AMBER=Color("ffbc41")
-const MINT=Color("80cfb8")
+const MINT=Color("8fcaff")
 # In/out points on the delivered 24 fps print (Tools/game/passenger-film).
 const LENGTH=1170./24.
 const MEAL_AT=654./24.

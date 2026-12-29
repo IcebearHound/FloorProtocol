@@ -86,7 +86,7 @@ func admissions(world):
 	locate(Vector3(-6.63,0,4.591),PI*.5)
 	counter(Vector3.ZERO,2.09,.971,.665,SAGE)
 	files(Vector3(-.91,.971,.022),8,3)
-	tray(Vector3(.37,.971,-.116),.669,.37,ENAMEL)
+	tray(Vector3(.37,.971,-.116),.669,.37,COBALT)
 	for i in 3: book(Vector3(.393,.995+i*.047,-.117),[MILK,KRAFT,NAVY][i],.04*i,1.09)
 	locate(Vector3(-3.481,0,3.6))
 	box_light(Vector3(-.293,2.916,.15),1.991)

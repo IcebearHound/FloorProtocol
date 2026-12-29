@@ -81,7 +81,7 @@ void fragment(){
 	vec2 slope=(relief.xy*2.-1.)*.77;
 	vec3 base;
 	if (family==0){
-		base=paving*.865;
+		base=vec3(.94,.875,.794)*dot(paving,vec3(.299,.587,.114));
 		if (!concourse) {
 			// Ground terrazzo in 600 mm modules. The dull separators
 			// break up the wet reflections without another patterned rug.
@@ -107,7 +107,7 @@ void fragment(){
 		slope=grit*.26;
 		r=.438+.149*(1.-scuff)+.174*seam;
 	}else if(family==2){
-		base=pad*vec3(.72,.833,.87)+vec3(.047,.051,.052);
+		base=vec3(.79,.807,.844)*dot(pad,vec3(.299,.587,.114))+vec3(.05,.05,.053);
 		slope=grit*.11;
 		vec2 texel=1./vec2(textureSize(existing,0));
 		vec2 neighbour=vec2(texture(existing,plan*scale+vec2(texel.x,0.)).r,texture(existing,plan*scale+vec2(0.,texel.y)).r);

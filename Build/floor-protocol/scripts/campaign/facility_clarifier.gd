@@ -3,8 +3,8 @@ extends "res://scripts/campaign/safe07_joinery.gd"
 ## shows the impeller downstream of the original pump-room bypass.
 const CENTER=Vector3(14.56,0,-40.785)
 const RAIL=2.19
-const COOL=Color("338082")
-const INDIGO=Color("253d46")
+const COOL=Color("225ea8")
+const INDIGO=Color("22335a")
 const VERMILION=Color("bf482d")
 const Ferrule=preload("res://scripts/campaign/residential_mesh.gd")
 

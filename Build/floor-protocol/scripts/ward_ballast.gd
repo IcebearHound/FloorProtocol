@@ -19,7 +19,7 @@ class Fitting extends "res://scripts/campaign/residential_mesh.gd":
 			m.vertex_color_use_as_albedo=true
 			m.vertex_color_is_srgb=true
 			m.albedo_texture=preload("res://assets/fieldwork/old_zinc.png")
-			m.albedo_color=Color(1.27,1.32,1.29)
+			m.albedo_color=Color(1.32,1.31,1.34)
 			m.uv1_triplanar=true
 			m.uv1_scale=Vector3.ONE*2.15
 			m.metallic=.28; m.roughness=.41

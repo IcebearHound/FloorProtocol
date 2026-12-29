@@ -6,7 +6,7 @@ const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Trim=preload("res://scripts/campaign/scene_wayfinding.gd")
 const Layers=preload("res://scripts/render_layers.gd")
-const STEEL=Color("425650")
+const STEEL=Color("404862")
 const STOCK_ROWS=[0,216,434,647,857,1065,1254]
 const SECONDS=[
 	"主大门·按E抽拉开启","07/夜班入口","电梯前厅·撤离方向","前方接待台/右侧安保室",
@@ -126,7 +126,7 @@ static func refresh_stock(plate: Dictionary,opened: bool,fuses: int):
 	if plate.dim==dark: return
 	plate.dim=dark
 	var ink=plate.face.material_override as StandardMaterial3D
-	ink.albedo_color=Color("9eaba5") if dark else Color.WHITE
+	ink.albedo_color=Color("b0b0b5") if dark else Color.WHITE
 	ink.emission_energy_multiplier=.04 if dark else .31
 
 static func dropped(anchor: Label3D):

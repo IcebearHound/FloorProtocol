@@ -71,7 +71,7 @@ func build(c):
 		path_legs.append(leg)
 		seams.append(Car.tread(leg,Vector3.ZERO,.49,PI*.5))
 	beam=light(self,Vector3(-.72,2.13,1.22),STOP,.62,3.43)
-	inside=light(self,Vector3(.23,1.78,.22),Color("a0fff0"),0.,1.8)
+	inside=light(self,Vector3(.23,1.78,.22),Color("91ceff"),0.,1.8)
 	cabin.install(world,badge_frames,c)
 	contact=world.targets.exit
 	old_contact=contact.area.global_position
@@ -149,11 +149,11 @@ func dress_echo():
 	# a real call; the old cover only left 6 cm behind the actor's hips.
 	backing.position.z=-2.83
 	cabin.car_lights.emission_energy_multiplier=.19
-	cabin.car_lights.albedo_color=Color("87938c")
+	cabin.car_lights.albedo_color=Color("868c97")
 	var b=preload("res://scripts/campaign/residential_mesh.gd").new()
 	for i in 20:
-		b.box(Vector3(0,.053+i*.131,-1.904),Vector3(3.01,.124,.018),Color("263233"),b.METAL)
-		b.box(Vector3(0,.011+i*.131,-1.89),Vector3(3.01,.009,.013),Color("4d6060"),b.METAL)
+		b.box(Vector3(0,.053+i*.131,-1.904),Vector3(3.01,.124,.018),Color("242c3a"),b.METAL)
+		b.box(Vector3(0,.011+i*.131,-1.89),Vector3(3.01,.009,.013),Color("515868"),b.METAL)
 	for x in [-1.28,-.56,.56,1.28]:
 		b.box(Vector3(x,1.304,-1.882),Vector3(.048,2.62,.033),CAST,b.METAL)
 	b.mount(pocket,"ServiceShutter",1,12.)

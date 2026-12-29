@@ -1,14 +1,14 @@
 extends Node3D
 ## The counter, the duplicate ticket and the empty desk all follow the same
 ## snapshot as the door reader. There is no local second copy of the decision.
-const DARK="203435"
+const DARK="1e2c4a"
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Vfd=preload("res://scripts/campaign/safe07_display.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const IVORY="e8dec0"
-const MINT="a3ebd2"
+const MINT="a1ceff"
 const AMBER="ffba7a"
 var vacant: Node3D
 var serving: Node3D
@@ -123,7 +123,7 @@ func build(f,c):
 		# Service shutters, not blocking geometry in the walking lane.
 		f.slab(desk,Vector3(0,.48,.406),Vector3(2.13,.756,.036),DARK)
 		for j in 13:
-			f.slab(desk,Vector3(-1.018+.169*j,.487,.432),Vector3(.017,.744,.013),"4d635e")
+			f.slab(desk,Vector3(-1.018+.169*j,.487,.432),Vector3(.017,.744,.013),"435982")
 		f.slab(desk,Vector3(0,.776,.452),Vector3(2.13,.035,.012),"bfb69e")
 		var closed=f.group(vacant,Vector3(x,1.166,3.196))
 		f.slab(closed,Vector3.ZERO,Vector3(1.14,.42,.083),"322f2c")
@@ -170,10 +170,10 @@ func build(f,c):
 	for i in 3:
 		var light=OmniLight3D.new(); add_child(light)
 		light.position=Vector3((i-1)*7,2.56,-.75); light.omni_range=4.8; light.light_energy=.5
-		light.light_color=Color("a6d2cc"); morning_lamps.append(light)
+		light.light_color=Color("b5dcff"); morning_lamps.append(light)
 		var batten=f.group(self,Vector3((i-1)*7,3.131,-.75))
-		f.slab(batten,Vector3.ZERO,Vector3(2.62,.069,.22),"38413f")
-		lamps_on.append(f.slab(batten,Vector3(0,-.041,0),Vector3(2.45,.023,.12),"cbebe3",true))
+		f.slab(batten,Vector3.ZERO,Vector3(2.62,.069,.22),"3f414e")
+		lamps_on.append(f.slab(batten,Vector3(0,-.041,0),Vector3(2.45,.023,.12),"f4f5f7",true))
 	for child in get_parent().get_children():
 		if child is SpotLight3D: ward_light.append(child)
 	set_shift(c)

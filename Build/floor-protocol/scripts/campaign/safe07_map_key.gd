@@ -24,18 +24,18 @@ const DETAIL=[
 	"出库","诊疗","人事","护理","一室","二室","缓冲","泵组"
 ]
 const Ink=preload("res://scripts/registry_skin.gd")
-const PAPER=Color("e0e9e0")
-const GROUND=Color("102326")
-const FLOOR=Color("203e41")
-const PASSAGE=Color("2c4d4e")
-const STAFF=Color("172f33")
-const DIM=Color("a5c6c0")
-const GOLD=Color("ffca7b")
-const AQUA=Color("86e7e0")
+const PAPER=Color("eff2f6")
+const GROUND=Color("0e1c34")
+const FLOOR=Color("243a5d")
+const PASSAGE=Color("344e77")
+const STAFF=Color("192943")
+const DIM=Color("b3c6df")
+const GOLD=Color("ffc04b")
+const AQUA=Color("75c8ff")
 const ALERT=Color("ff8268")
 const LEAF=Color("d2ba90")
-const OPEN=Color("83c4b5")
-const BORDER=Color("537578")
+const OPEN=Color("6aaaf3")
+const BORDER=Color("526d94")
 
 # Only the legends are printed. Survey geometry, the true north reference,
 # route, moving door leaves, rescuers and metres are live on both maps.
@@ -74,16 +74,16 @@ static func grid(canvas: Control,origin: Vector2,m: float):
 	if dims<=0.: return
 	for i in range(floori(-origin.x/dims),ceili((canvas.size.x-origin.x)/dims)):
 		var x=roundf(origin.x+i*dims)
-		canvas.draw_line(Vector2(x,0),Vector2(x,canvas.size.y),Color("90bfba21" if i%5==0 else "90bfba10"))
+		canvas.draw_line(Vector2(x,0),Vector2(x,canvas.size.y),Color("90b1dd21" if i%5==0 else "90b1dd10"))
 	for i in range(floori(-origin.y/dims),ceili((canvas.size.y-origin.y)/dims)):
 		var y=roundf(origin.y+i*dims)
-		canvas.draw_line(Vector2(0,y),Vector2(canvas.size.x,y),Color("90bfba21" if i%5==0 else "90bfba10"))
+		canvas.draw_line(Vector2(0,y),Vector2(canvas.size.x,y),Color("90b1dd21" if i%5==0 else "90b1dd10"))
 
 # Chevrons are spaced on the paper, independent of how many pathfinder
 # samples happen to be in the current corridor. Don't put one on a turn.
 static func route(canvas: Control,path: PackedVector2Array):
 	if path.size()<2: return
-	canvas.draw_polyline(path,Color("081317ee"),6.6,true)
+	canvas.draw_polyline(path,Color("081021ee"),6.6,true)
 	canvas.draw_polyline(path,GOLD,3.1,true)
 	var next=44.
 	for i in range(1,path.size()):

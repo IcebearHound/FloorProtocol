@@ -3,8 +3,8 @@ extends "res://scripts/campaign/safe07_joinery.gd"
 ## line and the blind inspection side of the machinery below the archive.
 const BANK=Vector3(-11.35,0,-60.58)
 const Graph=preload("res://scripts/campaign/residential_mesh.gd")
-const BLUE=Color("315562")
-const BLACK=Color("182528")
+const BLUE=Color("35547c")
+const BLACK=Color("1f2330")
 
 class Belt extends Node3D:
 	var game

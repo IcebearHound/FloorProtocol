@@ -1,7 +1,7 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## Instruments mirror the host's actual notch and relay state. No local
 ## puzzle clock or extra input mode while the night shift is running.
-const MINT=Color("9bfbd4")
+const MINT=Color("a9d8ff")
 const RUST=Color("b44928")
 const COAL=Color("212829")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
@@ -31,7 +31,7 @@ func install_valve(root: Node3D,key: String):
 	var closing=key=="facility_inlet"
 	for old in ["Label","ProgressFront","ProgressBack","Lamp"]: root.get_node(old).hide()
 	var body=mount(root,Vector3(0,0,.08))
-	plate(body,Vector3.ZERO,Vector3(.96,.704,.098),CAST)
+	plate(body,Vector3.ZERO,Vector3(.96,.704,.098),Color("404552"))
 	plate(body,Vector3(0,.018,.055),Vector3(.904,.61,.024),COAL)
 	plate(body,Vector3(0,.31,.077),Vector3(.911,.026,.061),TRIM)
 	lit(plate(body,Vector3(0,.291,.094),Vector3(.742,.01,.023),PAPER),Color("ffe1af"))
@@ -50,7 +50,7 @@ func install_valve(root: Node3D,key: String):
 	paint.albedo_color=RUST; paint.metallic=.33; paint.roughness=.46
 	wheel.get_node("Ring").material_override=paint
 	var dial=mount(body,Vector3(.221,.052,.108))
-	plate(dial,Vector3(0,0,.006),Vector3(.352,.352,.096),CAST)
+	plate(dial,Vector3(0,0,.006),Vector3(.352,.352,.096),Color("404552"))
 	var scale_face=Rect2i(3,3,620,619) if closing else Rect2i(630,3,621,619)
 	Press.face(dial,Vector3(0,0,.056),Vector2(.345,.345),"lift/meter",scale_face,Basis.IDENTITY,.26)
 	var needle=mount(dial,Vector3(0,.002,.064))
@@ -85,7 +85,7 @@ func install_breaker(world):
 	var led=world.wing.relays.relay_pump
 	var body=mount(self,to_local(led.global_position)-Vector3(.36,.32,0))
 	# The cover stops behind the live relay lamp; its face is 12.5 mm proud of the datum.
-	plate(body,Vector3(0,0,-.004),Vector3(1.02,.872,.024),CAST)
+	plate(body,Vector3(0,0,-.004),Vector3(1.02,.872,.024),Color("404552"))
 	plate(body,Vector3(-.132,0,.031),Vector3(.611,.755,.048),INK)
 	plate(body,Vector3(.201,.305,.033),Vector3(.19,.101,.052),INK)
 	Press.face(body,Vector3(.201,.305,.061),Vector2(.183,.093),"lift/meter",Rect2i(631,943,620,308),Basis.IDENTITY,.38)
@@ -94,7 +94,7 @@ func install_breaker(world):
 		plate(body,Vector3(x,.031,.059),Vector3(.096,.621,.049),TRIM)
 		plate(body,Vector3(x,.031,.087),Vector3(.061,.58,.014),INK)
 		var y=.12-i*.19
-		var link=plate(body,Vector3(.256,y,.032),Vector3(.31,.145,.05),TEAL)
+		var link=plate(body,Vector3(.256,y,.032),Vector3(.31,.145,.05),Color("325485"))
 		Press.number(body,Vector3(.256,y,.06),Vector2(.246,.121),29+i)
 		circuits.append(lit(link,MINT))
 	plate(body,Vector3(.254,-.284,.035),Vector3(.361,.111,.056),INK)
@@ -104,7 +104,7 @@ func install_breaker(world):
 		plate(lever,Vector3(x,0,.053),Vector3(.043,.054,.188),TRIM)
 	plate(lever,Vector3(0,0,.164),Vector3(.472,.116,.121),PAINT)
 	for x in [-.145,0,.145]: plate(lever,Vector3(x,0,.227),Vector3(.043,.015,.008),INK)
-	light(body,Vector3(-.199,.049,.684),Color("cce6cf"),.78,1.83).light_specular=.21
+	light(body,Vector3(-.199,.049,.684),Color("d4e2ff"),.78,1.83).light_specular=.21
 
 func breaker_pose(game,tasks):
 	var s=game.state

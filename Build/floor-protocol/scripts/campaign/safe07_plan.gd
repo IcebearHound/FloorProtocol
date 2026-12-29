@@ -65,7 +65,7 @@ func legend(p: Vector2,caption: String,tint: Color,height=18):
 	var bounds=Rect2((p-span*.5).round(),span)
 	if tint==AMBER:
 		draw_rect(bounds.grow(2.),AMBER,false,2.,true)
-	Sheet.caption(self,bounds,caption,Color.WHITE if tint!=MINT else Color("dbebe5"))
+	Sheet.caption(self,bounds,caption,Color.WHITE if tint!=MINT else Color("e0ebff"))
 
 func bearing(me: Vector2,selected: String):
 	if not chapter.targets.has(selected): return
@@ -94,16 +94,16 @@ func beds():
 		var bed=chapter.safe07.BED_POINTS[i]
 		var p=project(bed)
 		var mine=i==pass_view.bed
-		var ink=AMBER if mine else Color("769b91")
+		var ink=AMBER if mine else Color("7b90b8")
 		var rect=Rect2(p-Vector2(.59,.99)*metres,Vector2(1.18,1.98)*metres)
-		draw_rect(rect,AMBER if mine else Color("385b56"))
+		draw_rect(rect,AMBER if mine else Color("395683"))
 		draw_rect(rect,ink,false,1.5)
 		draw_rect(Rect2(rect.position+Vector2(.11,.135)*metres,Vector2(.96,.36)*metres),NIGHT if mine else MINT)
 		# Same number dies as on the headboards. Crop off 床 at small scales.
 		var ink_area=Rect2(36+313*(i%4),51 if i<4 else 305,155,164)
 		var h=clampi(roundi(1.02*metres),14,28)
 		var badge=Rect2((p+Vector2(-.5*h,-.29*h)).round(),Vector2(h,h))
-		draw_texture_rect_region(BEDS,badge,ink_area,AMBER if mine else Color("dbebe5"))
+		draw_texture_rect_region(BEDS,badge,ink_area,AMBER if mine else Color("e0ebff"))
 	for i in 2:
 		var mine=pass_view.bed>=0 and chapter.safe07.room_for(pass_view.bed)==chapter.safe07.DOORS[i]
 		var tint=AMBER if mine else INK

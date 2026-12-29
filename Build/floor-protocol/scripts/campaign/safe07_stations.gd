@@ -26,7 +26,7 @@ func stretcher(at: Vector3,angle: float):
 			rod(grip+Vector3(-side*.123,.721,.219*end),grip+Vector3(0,.906,.219*end),.021,MOSS,GLAZED)
 		rod(grip+Vector3(0,.906,-.219),grip+Vector3(0,.906,.219),.022,MOSS,GLAZED)
 	soft(Vector3(0,.693,0),Vector3(2.023,.073,.738),.099,ALLOY,BRUSH)
-	soft(Vector3(0,.772,0),Vector3(1.98,.103,.692),.058,Color("749597"),CLOTH)
+	soft(Vector3(0,.772,0),Vector3(1.98,.103,.692),.058,Color("7897bd"),CLOTH)
 	pillowcase(Vector3(-.722,.882,0),Vector3(.397,.108,.568),MILK,.033)
 	throw_over(Vector3(.469,.83,0),.689,.619,IVORY,PI*.5)
 
@@ -37,7 +37,7 @@ func oxygen(at: Vector3,angle: float):
 	box(Vector3(0,.995,-.193),Vector3(1.539,1.911,.091),MOSS,SHEET)
 	for j in 4:
 		var center=Vector3((j-1.5)*.362,.173,.046)
-		turn(center,[Vector2(.15,0),Vector2(.15,1.151),Vector2(.142,1.213),Vector2(.097,1.258),Vector2(.041,1.27)],ENAMEL if j<3 else CLAY,GLAZED,16)
+		turn(center,[Vector2(.15,0),Vector2(.15,1.151),Vector2(.142,1.213),Vector2(.097,1.258),Vector2(.041,1.27)],COBALT if j<3 else CLAY,GLAZED,16)
 		for h in [.672,.716,1.155]:
 			rod(center+Vector3.UP*h,center+Vector3.UP*(h+.023),.151,MILK)
 		rod(center+Vector3.UP*1.238,center+Vector3.UP*1.405,.034,GOLD,BRUSH)
@@ -61,7 +61,7 @@ func wash(at: Vector3,angle: float):
 	for x in [-.311,.038]:
 		rod(Vector3(x,1.,-.217),Vector3(x,1.,-.123),.046,STEEL,BRUSH)
 		box(Vector3(x+.028,1.,-.116),Vector3(.144,.024,.036),CLAY if x<0 else NAVY)
-	flask(Vector3(.595,.813,.056),ENAMEL,1.227,true)
+	flask(Vector3(.595,.813,.056),COBALT,1.227,true)
 	box(Vector3(.42,1.602,-.258),Vector3(.887,.553,.144),MOSS,SHEET)
 	box(Vector3(.42,1.549,-.179),Vector3(.749,.031,.023),RUBBER)
 	box(Vector3(.42,1.491,-.156),Vector3(.491,.129,.019),MILK,CLOTH)
@@ -134,9 +134,9 @@ func instruments(at: Vector3,angle: float):
 	solid(Vector3(-.525,1.284,-.026),Vector3(1.31,.821,.55),"")
 	box(Vector3(-.596,1.329,.249),Vector3(1.016,.588,.027),INK)
 	for j in 13:
-		box(Vector3(-.596,1.068+j*.041,.265),Vector3(.982,.005,.004),ENAMEL)
+		box(Vector3(-.596,1.068+j*.041,.265),Vector3(.982,.005,.004),COBALT)
 	for i in 11:
-		box(Vector3(-1.055+i*.092,1.329,.265),Vector3(.005,.551,.004),ENAMEL)
+		box(Vector3(-1.055+i*.092,1.329,.265),Vector3(.005,.551,.004),COBALT)
 	for n in 3:
 		var x=-.988+n*.295
 		tube([Vector3(x,1.273,.269),Vector3(x+.061,1.279,.269),Vector3(x+.085,1.313,.269),Vector3(x+.122,1.195,.269),Vector3(x+.154,1.541,.269),Vector3(x+.182,1.277,.269),Vector3(x+.295,1.273,.269)],.005,MILK,STRIP)

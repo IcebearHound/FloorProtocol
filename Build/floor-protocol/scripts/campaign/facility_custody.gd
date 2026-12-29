@@ -7,8 +7,8 @@ const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 var monitor=preload("res://scripts/campaign/custody_monitor.gd").new()
 const BAND=Color("d27d3d")
-const SEA=Color("2a4d4e")
-const FOAM=Color("121b1a")
+const SEA=Color("233c62")
+const FOAM=Color("131725")
 var game
 var lid: Node3D
 var lock: Node3D
@@ -85,7 +85,7 @@ func build(chapter,scene):
 	plate(lock,Vector3.ZERO,Vector3(.19,.124,.045),TRIM)
 	plate(lock,Vector3(0,0,.027),Vector3(.164,.102,.018),INK)
 	lamp=lit(plate(lock,Vector3(0,0,.04),Vector3(.109,.021,.008),GOLD),GOLD)
-	light(self,Vector3(-.207,1.28,.34),Color("c2eadc"),.62,2.26)
+	light(self,Vector3(-.207,1.28,.34),Color("deedff"),.62,2.26)
 	beam=light(self,Vector3(0,1.06,.147),GREEN,0.,1.04)
 	var library=game.world.library
 	for i in Items.ITEMS.size():

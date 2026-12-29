@@ -7,7 +7,7 @@ const Rooms=preload("res://scripts/campaign/evacuation_plan.gd")
 const PAPER=preload("res://assets/safe07/printing/survey_stock.png")
 const FIELD=Rect2(91,373,833,902)
 const CREAM=Color("f6dfba")
-const INK=Color("143b39")
+const INK=Color("142f56")
 const RUST=Color("ad2316")
 # Bias the nameplates into the wide part of each irregular zone.
 const OFFSET={"reception":Vector2(-1.6,-1.2),"supply":Vector2(-1.,0.),"office":Vector2(-1.,-.8)}
@@ -74,12 +74,12 @@ func _draw():
 	for path in layout.corridors:
 		draw_colored_polygon(plan*path,Color("c1b18a"))
 	for zone in layout.zones:
-		var tint=Color("c77551") if zone.id=="elevator" else Color("7ca399")
+		var tint=Color("c77551") if zone.id=="elevator" else Color("809bc0")
 		draw_colored_polygon(plan*zone.poly,tint)
 	var building_lines=Drawing.survey(building)
 	draw_multiline(plan*building_lines.shell,INK,3.2,true)
 	if not building_lines.partitions.is_empty():
-		draw_multiline(plan*building_lines.partitions,Color("39645e"),1.5,true)
+		draw_multiline(plan*building_lines.partitions,Color("34568c"),1.5,true)
 	for door in layout.portals:
 		var p=plan*Vector2(door.pos.x,door.pos.z)
 		var side=door.normal.orthogonal()*ratio*(1.85 if door.key=="door_entry" else 1.05)

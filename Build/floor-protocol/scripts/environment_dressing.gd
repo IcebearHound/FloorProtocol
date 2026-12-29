@@ -143,7 +143,7 @@ func build():
 		var side=signf(cx)
 		world.box(Vector3(side*2.14,2.55,z),Vector3(.05,.43,1.95),world.mats.black)
 		world.text3(spec[3],Vector3(side*2.095,2.62,z),31,Color("d0d0b8"),-side*PI/2,.0055)
-		world.text3(spec[4],Vector3(side*2.094,2.4,z),17,Color("8faaa0"),-side*PI/2,.004)
+		world.text3(spec[4],Vector3(side*2.094,2.4,z),17,Color("87a2c5"),-side*PI/2,.004)
 	# Medical ward: all twenty medical models have a contextual use or shelf position.
 	surface(Vector3(8,.91,-15.28),Vector3(3.65,.12,.75))
 	for i in range(3,21):
@@ -253,7 +253,7 @@ func _process(_delta):
 		var opened=s.get("searched",{}).has(key) if key.begins_with("supply_") else s.get("tapes",[]).has(key)
 		if key.begins_with("tape_"): collected_nodes[key].visible=not opened
 		else:
-			supply_lights[key].modulate=Color("687169") if opened else Color("e3c187")
+			supply_lights[key].modulate=Color("676a78") if opened else Color("e3c187")
 			var count=0
 			for value in s.get("containers",{}).get(key,{"items":{}}).items.values(): count+=int(value)
 			var fuse=int(s.get("containers",{}).get(key,{"items":{}}).items.get("fuse",0))
@@ -261,7 +261,7 @@ func _process(_delta):
 			world.targets[key].title=(box_name+" · E 存取 · %s 份" % count) if opened else box_name+" · 按住 E 搜索"
 			if key in ["supply_6","supply_9"]:
 				supply_lights[key].text="保险丝 / FUSE"+(" · 空" if fuse==0 else " ×1")
-				supply_lights[key].modulate=Color("e3c187") if fuse>0 else Color("687169")
+				supply_lights[key].modulate=Color("e3c187") if fuse>0 else Color("676a78")
 			if stock_plates.has(key):
 				var fuses=fuse if key in ["supply_6","supply_9"] else -1
 				preload("res://scripts/campaign/safe07_floor_print.gd").refresh_stock(stock_plates[key],opened,fuses)

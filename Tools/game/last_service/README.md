@@ -48,6 +48,9 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 py -3.14 -m pip install Pillow==12.3.0
 py -3.14 .\Tools\game\last_service\check_print.py
 py -3.14 .\Tools\game\last_service\service_marks.py
+py -3.14 .\Tools\game\last_service\wayfinding.py
 $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 & $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint observation reprography
 ```
+
+导视牌、门牌和路线图图例由 wayfinding.py 从 safe07_signs.gd、safe07_print.gd 和 safe07_map_key.gd 的裁切表与词条重绘。图标以 24 格钢印绘制，编号与左右、背面的箭头分开排字。更改词条时请保持矩形顺序与交互引用一致。

@@ -133,12 +133,12 @@ func mesh_box(parent: Node3D,span: Vector3,at: Vector3,tone: Color):
 
 func ink(parent: Node3D,at: Vector3,scale_px: float) -> Label3D:
 	var line=Label3D.new(); line.font=ChartFont; line.font_size=26; line.pixel_size=scale_px
-	line.modulate=Color("263f40"); line.outline_size=0; line.rotation.x=-PI*.5; line.position=at
+	line.modulate=Color("2b3851"); line.outline_size=0; line.rotation.x=-PI*.5; line.position=at
 	parent.add_child(line); return line
 
 func make_chart():
 	chart=Node3D.new(); chart.name="Safe07TransferChart"; add_child(chart)
-	mesh_box(chart,Vector3(.50,.014,.34),Vector3.ZERO,Color("3d5f60"))
+	mesh_box(chart,Vector3(.50,.014,.34),Vector3.ZERO,Color("375889"))
 	mesh_box(chart,Vector3(.462,.007,.308),Vector3(0,.011,0),Color("e5dbc0"))
 	mesh_box(chart,Vector3(.10,.008,.023),Vector3(0,.016,-.155),Color("b0a895"))
 	chart_sheet=Press.face(chart,Vector3(0,.0155,.005),Vector2(.46,.295),Print.FORMS,Print.ROUTINE,Basis(Vector3.RIGHT,-PI*.5),.38)

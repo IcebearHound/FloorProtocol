@@ -17,7 +17,7 @@ const KEYS={
 }
 const JEWEL=Vector3(.545,.444,.19)
 const STEEL=Color("9ba19d")
-const SHADOW=Color("5b7172")
+const SHADOW=Color("506589")
 const OLD=Color("dbc095")
 
 func surface(finish: int) -> StandardMaterial3D:

@@ -74,7 +74,7 @@ void fragment(){
 		slope=grad*.149+.14*roll*clarity;
 		rough=.703;
 	}else{
-		vec3 backing=core*vec3(.79,.764,.73)+vec3(.017,.028,.024);
+		vec3 backing=core*vec3(.79,.764,.73)+vec3(.027,.024,.025);
 		color=chalk*clamp(.629+core.g*.601+.62*(small.r-.5)+.37*(pad.r-.5),.28,1.15);
 		if (finish==1){color=mix(color,backing,.31);}
 		if (finish==3 && wear>.8){

@@ -48,7 +48,7 @@ static func install(map: Node3D):
 func service(side: int):
 	var doctor=side>0
 	var x=7.*side
-	var accent=Color("407876") if doctor else Color("744733")
+	var accent=Color("2b5491") if doctor else Color("744733")
 	# A full return on the ward side. The change-of-shift board remains
 	# visible through the centre pane from the night corridor.
 	screen(Vector3(7.22*side,0,.33),PI,7.34,false,false)
@@ -103,7 +103,7 @@ func registry():
 			if i==1 and tier==1:
 				files(p-Vector3(.232,0,0),6,1)
 			elif i!=3 or tier!=2:
-				crate(p,[CLAY,KRAFT,ENAMEL,NAVY][(i+tier)%4])
+				crate(p,[CLAY,KRAFT,COBALT,NAVY][(i+tier)%4])
 			box(p+Vector3(0,.027,.295),Vector3(.131,.073,.018),OXIDE,GLAZED)
 			token(p+Vector3(0,.027,.307),.123,.067,(2-tier)*4+i)
 	for x in [.82,3.28]: box(Vector3(x,1.565,.288),Vector3(.045,1.425,.563),OXIDE,GLAZED)
@@ -134,7 +134,7 @@ func sink(p: Vector3):
 	sweep(PackedVector3Array([p+Vector3(.26,.042,-.231),p+Vector3(.26,.318,-.231),p+Vector3(.241,.354,-.215),p+Vector3(.19,.364,-.17),p+Vector3(.093,.36,-.056),p+Vector3(.08,.331,-.046),p+Vector3(.08,.298,-.046)]),.019,ALLOY,BRUSH)
 	for dx in [-.34,.34]:
 		rod(p+Vector3(dx,.05,-.231),p+Vector3(dx,.19,-.231),.025,ALLOY,BRUSH)
-		box(p+Vector3(dx,.19,-.212),Vector3(.097,.025,.04),CLAY if dx>0 else ENAMEL)
+		box(p+Vector3(dx,.19,-.212),Vector3(.097,.025,.04),CLAY if dx>0 else COBALT)
 
 func clinic():
 	sink(Vector3(-2.366,.874,.342))
@@ -142,7 +142,7 @@ func clinic():
 	# A padded examination couch, stainless frame and screened head end.
 	locate(Vector3(9.39,0,1.819),PI*.5)
 	soft(Vector3(0,.546,0),Vector3(2.06,.08,.867),.104,ALLOY,BRUSH)
-	soft(Vector3(0,.649,0),Vector3(2.012,.139,.856),.079,Color("b3ccc0"),CLOTH,Basis.IDENTITY,.039)
+	soft(Vector3(0,.649,0),Vector3(2.012,.139,.856),.079,Color("c5d1e5"),CLOTH,Basis.IDENTITY,.039)
 	soft(Vector3(.724,.744,0),Vector3(.527,.11,.678),.097,MILK,CLOTH,Basis(Vector3.BACK,.134),.038)
 	for dx in [-.838,.838]:
 		for dz in [-.326,.326]:
@@ -155,7 +155,7 @@ func clinic():
 	for i in 13:
 		var z=.86+i*.094
 		var rot=Basis(Vector3.UP,.71 if i%2 else -.71)
-		box(Vector3(0,1.433,z),Vector3(.011,2.156,.133),Color("a3c4b9"),CLOTH,rot)
+		box(Vector3(0,1.433,z),Vector3(.011,2.156,.133),Color("aec2e1"),CLOTH,rot)
 		box(Vector3(0,1.97,z),Vector3(.018,.056,.134),OXIDE,CLOTH,rot)
 		rod(Vector3(0,2.503,z),Vector3(0,2.64,z),.007,ALLOY,BRUSH)
 	locate(Vector3(8.12,1.80,.491))
@@ -209,7 +209,7 @@ func kitchen():
 			rod(Vector3(end,.022,.204*side),Vector3(end,.737,.204*side),.038,ALLOY,BRUSH)
 			rod(Vector3(end,.054,z),Vector3(end,.054,.204*side),.026,ALLOY,BRUSH)
 	solid(Vector3(0,.403,0),Vector3(2.218,.806,1.617),"seat")
-	tray(Vector3(-.592,.812,.012),.484,.337,ENAMEL)
+	tray(Vector3(-.592,.812,.012),.484,.337,COBALT)
 	mug(Vector3(-.199,.808,-.076),MILK)
 	box_light(Vector3(0,2.823,0),1.36)
 	task_light(room,Vector3(-2.5,2.73,-3.151),3.4,.72)

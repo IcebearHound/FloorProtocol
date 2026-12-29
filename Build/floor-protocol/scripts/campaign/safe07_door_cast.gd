@@ -2,7 +2,7 @@ extends "res://scripts/campaign/watch_clock.gd"
 ## Matched, through-bolted faces. Local +Z points out of each face of the
 ## existing leaf. Keep every fixed casting behind the spindle's reach.
 const BADGE=Vector3(-.344,0,.023)
-const PEACOCK=Color("538e83")
+const PEACOCK=Color("5276ad")
 
 static func socket(index: int) -> Vector3:
 	return Vector3(.008+.126*index,-.029,.023)
