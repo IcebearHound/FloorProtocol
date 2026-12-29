@@ -27,7 +27,7 @@ func transact(id: int,value: String,station: String="wardrobe"):
 		var query=p.motion_guard.query(at); query.collision_mask=11; query.exclude=[p.get_rid()]
 		if not p.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): c.send_message(id,"衣柜前有同伴，请让出一步。"); return
 		p.hidden=false; p.hide_key=""; p.collision_mask=9; p.position=at; p.target_pos=at; p.last_safe=at; p.velocity=Vector3.ZERO; door_time=.65
-		occupied_house.erase(id)
+		occupied_house.erase(id); c.five_day.Hunt.reset_cover(c,id)
 		c.send_message(id,"已离开衣柜。"); c.sync_state(); return
 	if value not in ["change","hide"] or hidden(p) or c.map_kind!="home" or c.public.stage not in ["home"]: return
 	var target=c.targets.get(station)
@@ -38,14 +38,17 @@ func transact(id: int,value: String,station: String="wardrobe"):
 	if value=="change":
 		p.home_outfit=(p.home_outfit+1)%LABELS.size(); apply_outfit(p); door_time=1.1
 		c.remember_member(id); c.model.save_game(); c.send_message(id,"已换上"+LABELS[p.home_outfit]+"。"); c.sync_state(); return
-	if c.five_day.watched_at_closet(p):
+	var hunter=c.five_day.Hunt.witness(c.five_day,p)
+	if hunter.is_empty() and c.five_day.watched_at_closet(p):
 		c.send_message(id,"它正看着你。先绕过墙角，再躲进柜子。"); return
 	p.hide_return=c.Layout.home_point(c,"WardrobeReturn",house) if c.Layout.active(c) else c.ORIGIN+EXIT; p.hide_yaw=PI/2
 	p.hide_witnessed=is_instance_valid(c.pursuer) and c.game.clear_line(c.pursuer.global_position+Vector3.UP,p.global_position+Vector3.UP)
 	p.hidden=true; p.hide_key="home_wardrobe"; p.collision_mask=0; p.velocity=Vector3.ZERO
 	p.position=c.Layout.home_point(c,"WardrobePocket",house) if c.Layout.active(c) else c.ORIGIN+POCKET; p.target_pos=p.position; p.yaw=p.hide_yaw; p.rotation.y=p.yaw
-	occupied_house[id]=house
-	c.send_message(id,"躲进衣柜。Q 离开；被目击进入时无法甩开追踪。"); c.sync_state()
+	occupied_house[id]=house; c.five_day.Hunt.reset_cover(c,id)
+	if not hunter.is_empty(): cabinets.catch_wardrobe(p,station,hunter)
+	else: c.send_message(id,"躲进衣柜。按 Q 离开。")
+	c.sync_state()
 
 func apply_outfit(p):
 	var actor=p.avatar
@@ -117,6 +120,7 @@ func tick(delta: float):
 	var cabinet=c.map.get_node_or_null("HouseWardrobe")
 	if not cabinet: return
 	var occupied=c.game.players.values().any(func(p): return hidden(p))
+	var pried=c.game.players.values().any(func(p): return hidden(p) and p.hide_cabinet.get("phase","") in cabinets.Pull.OPEN)
 	for key in ["LeftDoor","RightDoor"]:
 		var leaf=cabinet.get_node_or_null(key)
-		if leaf: leaf.position.x=move_toward(leaf.position.x,(-.72 if key=="LeftDoor" else .72) if door_time>0 and not occupied else (-.49 if key=="LeftDoor" else .49),delta*1.5)
+		if leaf: leaf.position.x=move_toward(leaf.position.x,(-.72 if key=="LeftDoor" else .72) if pried or (door_time>0 and not occupied) else (-.49 if key=="LeftDoor" else .49),delta*1.5)

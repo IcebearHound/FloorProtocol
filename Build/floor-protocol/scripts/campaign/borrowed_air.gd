@@ -51,7 +51,6 @@ func guide(c) -> Array:
 	if not lost.row.is_empty(): return lost.guide(c)
 	var hint=other.guide(c)
 	if not hint.is_empty(): return hint
-	if c.public.five_day.event=="D2-01": return delivery.guide(c.public.five_day)
 	if c.public.five_day.event=="D4-02": return wake.guide(procession(c),c.game.local_player)
 	return storm.guide(weather(c),c.game.local_player)
 

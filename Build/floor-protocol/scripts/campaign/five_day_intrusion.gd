@@ -167,6 +167,9 @@ func door_intercept(id: int,key: String) -> bool:
 func tick(delta: float):
 	var f=c.model.data.five_day
 	if f.event!="D4-03": return
+	# A closed leaf may prevent a withdrawing guard from returning to its
+	# mark. Resume the door sequence as soon as the actual pursuit is over.
+	if members().any(func(key): return f.world.actors[key].has("door_hunt")): return
 	var s=f.world.intrusion
 	s.wake_ready=float(c.model.data.total_time)>=float(s.nightmare_until)
 	if s.wake_ready: Sleeper.tick(w,s,delta)

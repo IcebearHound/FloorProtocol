@@ -14,6 +14,7 @@ var delivery: Node3D
 var delivery_label: Label3D
 const Print=preload("res://scripts/campaign/parcel_print.gd")
 var fake_box: Node3D
+var fake_grip
 var fake_label: Label3D
 var repair_phone: Node3D
 var repair_label: Node3D
@@ -33,7 +34,7 @@ func doorstep(express:=false) -> Vector3:
 
 func setup(world):
 	w=world; c=w.c
-	fake_box=null; fake_label=null; repair_phone=null; repair_label=null; repair_grip=null
+	fake_box=null; fake_grip=null; fake_label=null; repair_phone=null; repair_label=null; repair_grip=null
 	props=Node3D.new(); props.name="FiveDayDeliveries"; w.root.add_child(props)
 	peek.setup(self)
 	shop_sequence.setup(self)
@@ -75,8 +76,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 			if c.model.data.five_day.branches.get("broken_window",false) and not c.model.data.five_day.world.get("window",{}).get("boarded",false): return "先临时封住破窗。"
 	if event=="D2-01":
 		if task in ["ask","label","reject","open"] and actors.fake_courier.phase!="waiting": return "先等来人走到门外。"
-		if task=="escape" and not w.isolated():
-			return "全员退回屋里，亲手关上前门，夹断面单。" if actors.fake_courier.get("printing",false) else "先把假快递员引到屋外，再亲手关门隔断追击。"
+		if task=="escape" and actors.fake_courier.chasing: return "甩开它的视线，躲好十秒。"
 		if task in ["real_label","receive"]:
 			if actors.get("real_courier",{}).get("phase","") not in ["waiting","leaving","left"]: return "等快递员放下箱子并退开。"
 			if not c.model.data.five_day.world.get("delivery_placed",false) or c.model.data.five_day.world.get("delivery_received",false): return "门边还没有可领取的包裹。"
@@ -94,20 +94,13 @@ func effect(event: String,task: String,who: Dictionary):
 		"D1-05/store":
 			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","早上我举着手机给你看单子，门里有人照着我的敲法，回了两下。声音在门顶上。\n刚翻到你家那张旧工单。背面写着：上楼见红线，手电照脸，别晃。")
 		"D2-01/reject": actors.fake_courier.phase="leaving"
-		"D2-01/open":
-			# Only a new handoff starts on the porch. In an interrupted older
-			# pursuit the courier may already be inside, and has to walk back.
-			actors.fake_courier["printing"]=true
-			actors.fake_courier.chasing=true
-			actors.fake_courier.target=int(who.id)
-			actors.fake_courier.until=float(c.model.data.total_time)+.84
-			w.set_door("home_door",true)
+		"D2-01/open": w.Hunt.admit(w,["fake_courier"],int(who.id))
 		"D2-01/escape":
 			actors.fake_courier.chasing=false
 			actors.fake_courier.phase="leaving"
 			if actors.fake_courier.get("printing",false):
-				w.air.delivery.reset()
-				w.Rules.evidence(c.model,"cod","没有收件人的面单","他没进门。隔着门底抽回去的那张面单上，签名和我的一模一样。")
+				w.air.delivery.reset(); actors.fake_courier.erase("printing")
+				w.Rules.evidence(c.model,"cod","没有收件人的面单","脚步声远了。地上掉了一截面单，签名和我的一模一样。")
 		"D2-01/receive":
 			# Collecting the box cannot bring an already departed body back.
 			if actors.real_courier.phase=="waiting": actors.real_courier.phase="leaving"
@@ -261,8 +254,12 @@ func visuals():
 			actor.add_child(fake_box); fake_box.position=Vector3(0,1.047,.376)
 			fake_box.rotation.x=-.14
 			fake_label=Print.new().attach(fake_box,true,"")
-			var grip=preload("res://scripts/campaign/linen_grip.gd").new()
-			grip.bind(actor.avatar,Vector3(.256,1.226,.32))
+			fake_grip=preload("res://scripts/campaign/linen_grip.gd").new()
+			fake_grip.bind(actor.avatar,Vector3(.256,1.226,.32))
+	if is_instance_valid(fake_box):
+		var row=f.world.actors.get("fake_courier",{})
+		fake_box.visible=not row.has("withdraw_by") and (not row.get("chasing",false) or float(c.public.total_time)<float(row.until)-.4)
+		if is_instance_valid(fake_grip): fake_grip.active=fake_box.visible
 	if f.world.get("delivery_placed",false):
 		if not is_instance_valid(delivery):
 			delivery=preload("res://scripts/campaign/post_carton.gd").order(.65); props.add_child(delivery); delivery.position=doorstep()
@@ -272,6 +269,7 @@ func visuals():
 
 static func valid(world: Variant) -> bool:
 	if not world is Dictionary or not world.get("actors",{}) is Dictionary: return false
+	if not preload("res://scripts/campaign/door_hunt.gd").valid(world): return false
 	var fake=world.get("actors",{}).get("fake_courier",{})
 	if not fake is Dictionary or not fake.get("printing",false) is bool: return false
 	var customer=world.get("actors",{}).get("shop_customer",{})

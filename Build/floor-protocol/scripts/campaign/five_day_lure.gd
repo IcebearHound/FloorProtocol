@@ -65,6 +65,7 @@ func clear_room(room: int) -> bool:
 
 func guard(event: String,task: String,who: Dictionary) -> String:
 	if event!="D4-04": return ""
+	if w.intrusion.members().any(func(key): return c.model.data.five_day.world.actors[key].has("door_hunt")): return "先躲过门口的追击。"
 	var f=c.model.data.five_day; var s=f.world.lure; var prep=f.world.preparation
 	# Keep this isolated development entry honest until the next physical
 	# segment owns these outcomes; rules-only clicks must not destroy a bot.
@@ -120,6 +121,7 @@ func start_fixed():
 	f.world.preparation.alarm_on=true; f.world.preparation.bot_alarm=false
 	for key in w.intrusion.members():
 		var actor=f.world.actors[key]; actor.chasing=false; actor["human_target"]=0
+		actor.erase("hunt_post") # A new alarm supersedes the old guard post.
 		if is_instance_valid(w.actors.get(key)): resume_actor(w.actors[key],actor)
 
 func resume_actor(body: CharacterBody3D,state: Dictionary):

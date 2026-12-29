@@ -27,7 +27,11 @@ static func exposed(p) -> bool:
 	return is_instance_valid(p) and not p.downed and not p.captured and not p.hidden and not p.traversing and not p.lift_riding and not p.restrained()
 
 static func sees(c,body,p,alert: bool=false) -> bool:
-	if not exposed(p): return false
+	return exposed(p) and in_view(c,body,p,alert)
+
+# The cabinet reserves its occupant before the entry animation starts.
+# Until they have crossed the sill, the body can still be seen walking in.
+static func in_view(c,body,p,alert: bool=false) -> bool:
 	var diff=p.global_position-body.global_position
 	var distance=diff.length()
 	if distance>(14.0 if p.crouching else 24.0): return false
@@ -58,6 +62,7 @@ func follow(w,body,state: Dictionary,delta: float):
 		return
 	var best=INF; var target=null; var seen=false; var running=false
 	for p in c.game.players.values():
+		if state.has("door_hunt") and p.peer_id!=int(state.target): continue
 		if not exposed(p): continue
 		var distance=body.global_position.distance_to(p.global_position)
 		if distance>24: continue
@@ -101,7 +106,7 @@ func follow(w,body,state: Dictionary,delta: float):
 	if target==null and c.vitals.team_downed():
 		stop(body); return
 	var goal=trail
-	if not trail.is_finite() or age>6.8:
+	if not trail.is_finite() or (age>6.8 and not state.has("door_hunt")):
 		# Retrace to the place of contact instead of camping the hiding place.
 		goal=origin
 		if body.near(origin,.6) and not body.hopping:
@@ -132,6 +137,7 @@ func resolve(w,key: String,body,state: Dictionary):
 	if not state.chasing and origin.is_finite():
 		state.erase("listening"); reset()
 	if offer.is_empty() and swing.is_empty():
+		if state.has("door_hunt") and float(state.get("tell",{}).get("end",0))>float(w.c.model.data.total_time): return
 		state.erase("tell"); return
 	var c=w.c; var now=float(c.model.data.total_time)
 	var candidate=offer; offer={}

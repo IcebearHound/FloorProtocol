@@ -15,6 +15,7 @@ static func prepare(h) -> bool:
 	return await h.walk_target("return inside actual front entrance", "visitor",h.point("visitor"))
 static func escape(h,actor_key: String,label: String) -> bool:
 	if not h.check(not h.game.ui_block and h.c.public.five_day.world.actors.get(actor_key,{}).get("chasing",false),label+" begins with actual free movement and physical pursuer"): return false
+	if not await release_portrait(h,label): return false
 	Input.action_press("sprint")
 	if not await h.walk(label+" living room furniture detour",h.point("pantry")): return false
 	var actor=h.c.five_day.actors.get(actor_key); var entered=false
@@ -72,12 +73,24 @@ static func escape(h,actor_key: String,label: String) -> bool:
 		await h.step()
 	if not h.check(occluded,label+" actual front door separates sheltered living player and outside pursuer with physical occlusion"): return false
 	await h.capture_endpoint(label+"-door-isolation")
-	return h.check(h.c.five_day.isolated(),label+" original physical occlusion proves isolation")
+	return await wait_for_cover(h,actor_key,label)
+static func release_portrait(h,label: String) -> bool:
+	for i in 90:
+		if not h.p.restrained() or h.p.downed: break
+		await h.step()
+	return h.check(not h.p.restrained() and not h.p.downed,label+" portrait releases normal movement")
+static func wait_for_cover(h,actor_key: String,label: String) -> bool:
+	if not h.check(not h.c.five_day.isolated(),label+" the latch alone is not an escape"): return false
+	for i in 710:
+		if not h.c.model.data.five_day.world.actors[actor_key].chasing or h.p.downed: break
+		await h.step()
+	return h.check(not h.p.downed and not h.c.model.data.five_day.world.actors[actor_key].chasing,label+" ten uninterrupted seconds behind the original door end the pursuit")
 static func trace_escape(h,actor,label: String):
 	print("EARLY_ESCAPE_MOTION ",{"label":label,"time":h.c.public.total_time,"player":str(h.p.global_position-h.c.ORIGIN),"actor":str(actor.global_position-h.c.ORIGIN),"health":h.p.health,"stamina":h.p.stamina,"velocity":str(h.p.velocity),"aim":h.c.aim()})
 static func correct_front(h,actor_key: String,label: String) -> bool:
-	# A door-opening mistake can be corrected immediately using the same
-	# original leaf. Do not pre-open day-locked alternate exits for this route.
+	# Shut the real leaf after the initial contact, then stay out of sight.
+	# Do not pre-open day-locked alternate exits for this route.
+	if not await release_portrait(h,label): return false
 	var actor=h.c.five_day.actors.get(actor_key)
 	if not h.check(is_instance_valid(actor) and not h.game.ui_block and h.c.public.five_day.world.actors.get(actor_key,{}).get("chasing",false),label+" begins with actual door-open pursuit and ordinary free movement"): return false
 	var inward=h.c.Layout.home_point(h.c,"EntryInside")-h.c.Layout.home_point(h.c,"Visitor"); inward.y=0
@@ -91,7 +104,7 @@ static func correct_front(h,actor_key: String,label: String) -> bool:
 		await h.step()
 	if not h.check(h.c.five_day.interaction.closed("home_door") and not h.p.downed and h.c.five_day.sheltered_inside_home(h.p) and (not h.c.residential_space.inside_home(h.c,actor.global_position) or h.c.five_day.outside_closed_front_entry(actor)) and not h.game.clear_line(actor.global_position+Vector3.UP,h.p.global_position+Vector3.UP),label+" normal E closes the original physical leaf before intrusion and blocks actual pursuit"): return false
 	await h.capture_endpoint(label+"-front-correction")
-	return h.check(h.c.five_day.isolated(),label+" actual shelter and closed-leaf occlusion satisfy the original recovery guard")
+	return await wait_for_cover(h,actor_key,label)
 static func intact_glass(h,task_id: String) -> bool:
 	var task={}
 	for row in h.c.State.FiveDay.catalog()["D2-01"].tasks:

@@ -49,7 +49,7 @@ var submerged=false
 var lost=false
 
 func restrained() -> bool:
-	return lost or submerged or impact.left>0.
+	return lost or submerged or impact.left>0. or (hidden and hide_cabinet.has("hunter"))
 var hurt_until=0.0
 const Progression=preload("res://scripts/campaign/progression.gd")
 func stats() -> Dictionary:
@@ -350,7 +350,7 @@ func update_locomotion():
 		avatar.locomotion=game.campaign.five_day.wound_visuals.locomotion(self,avatar.locomotion)
 	if hidden and not hide_cabinet.is_empty():
 		var phase=str(hide_cabinet.get("phase","inside"))
-		avatar.locomotion="interact" if phase in ["enter_open","exit_open"] else "crouch" if phase in ["enter","exit"] else "hide_crouch" if hide_cabinet.get("crouched",false) else "hide"
+		avatar.locomotion="hurt" if phase in ["drag","blow"] else "interact" if phase in ["enter_open","exit_open"] else "crouch" if phase in ["enter","exit"] else "hide_crouch" if hide_cabinet.get("crouched",false) else "hide"
 
 func _exit_tree():
 	if local and is_instance_valid(held_arms): arm_motion.dispose()
@@ -601,6 +601,8 @@ func _physics_process(delta):
 		camera.rotation=Vector3(hide_look.y,hide_look.x,0)
 		camera.position=Vector3(lerpf(camera.position.x,float(hide_cabinet.get("lean",0)),minf(1,delta*6)),lerpf(camera.position.y,float(hide_cabinet.get("eye",1.35)),minf(1,delta*6)),0)
 		camera.near=.015; camera.fov=lerpf(camera.fov,65.0,minf(1,delta*6))
+		if hide_cabinet.has("hunter") and hide_cabinet.phase not in ["enter_open","enter","close"]:
+			preload("res://scripts/campaign/cabinet_pull.gd").view(self)
 		camera.cull_mask=1048571
 		arm_motion.conceal(); lamp.visible=false
 		return

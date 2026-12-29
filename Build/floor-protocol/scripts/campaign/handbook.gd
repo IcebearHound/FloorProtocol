@@ -39,6 +39,7 @@ func open(selected: String="home",sound: bool=true):
 
 func destination() -> String:
 	if c.five_day.enabled() and c.five_day.seventh.in_scene(): return ""
+	if c.five_day.Hunt.replaces_objective(c.public,c.game.multiplayer.get_unique_id()): return ""
 	var key=unscoped_destination()
 	if key=="five_side_window" and c.public.get("five_day",{}).get("event","")=="D1-03":
 		var boards=c.five_day.window.emergency

@@ -93,7 +93,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	var s=c.model.data.five_day.world.group_visit
 	if task in ["ask","open","reject"] and not all_phase("waiting"): return "有人往这边走，脚步声越来越近了。"
 	if task=="camera" and s.frames.size()<3: return "门前摄像头正在保存来路影像，请稍后在电脑回看。"
-	if task=="escape" and not w.isolated(): return "把三名入侵者都引到屋外，全队回屋后亲手关闭入口。"
+	if task=="escape" and members().any(func(key): return c.model.data.five_day.world.actors[key].chasing): return "避开三个人的视线，躲好十秒。"
 	if task=="slit" and (not s.slit or not all_phase("left")):
 		return "按住 E 合上侧窗观察缝。" if not s.slit else "观察缝已合上，可以松开 E；等三人沿小路离开后再出门。"
 	return ""
@@ -106,10 +106,7 @@ func effect(event: String,task: String,who: Dictionary):
 			f.world.actors.group_0.phase="persuading"; f.world.actors.group_0.until=float(c.model.data.total_time)+2
 			f.world.actors.group_1.phase="pen_stopped"; f.world.actors.group_1.until=float(c.model.data.total_time)+3
 			f.world.actors.group_2.phase="side_look"
-		"open":
-			w.set_door("home_door",true)
-			for key in members():
-				var actor=f.world.actors[key]; actor.chasing=true; actor.target=int(who.id); actor.until=float(c.model.data.total_time)+.8
+		"open": w.Hunt.admit(w,members(),int(who.id))
 		"escape":
 			for key in members(): f.world.actors[key].chasing=false; f.world.actors[key].phase="leaving"
 		"slit": f.world.group_visit.departure=true
@@ -319,7 +316,7 @@ func dialogue(task: String) -> String:
 		"callback": return "社区值班员：今天只做室外巡查，没有入户工单。你说的这三个人，不是我们派过去的。"
 		"camera": return "还没到门口，三个人就已经走在一起了。"
 		"reject": return "工作人员继续劝说，登记员忽然停笔，第三人转头看侧窗。关好观察缝，等他们走远。"
-		"open": return "门锁一开，三人同时逼近。利用屋内回环把他们引出去，重新关门。"
-		"escape": return "三名来人均已在屋外，入口重新关闭。侧边观察缝也要合好。"
+		"open": return "门锁一开，三个人同时抬头，盯住了同一个人。"
+		"escape": return "三个人的脚步声渐渐远了。去合上侧边的观察缝。"
 		"slit": return "观察缝已封住，三人沿来路离开。社区回拨确认有限采购路线开放。"
 	return ""

@@ -37,9 +37,8 @@ func route():
 	if not await separated(): return
 	check(c.public.five_day.event=="D1-04" and not c.public.five_day.branches.get("broken_window",false),"actual outside pursuer, closed entry and blocked sight complete indoor loop")
 func separated() -> bool:
-	# The outcome is automatic; a completed swing can already have ended
-	# the encounter by the time close_door returns. Never issue another E.
-	for i in 180:
+	# Keep the actual sightline interrupted for ten seconds. No second E.
+	for i in 710:
 		if c.public.five_day.event!="D1-03" or c.failure: break
 		await step()
 	var f=c.public.five_day

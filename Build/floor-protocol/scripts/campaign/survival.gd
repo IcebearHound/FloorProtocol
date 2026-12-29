@@ -11,6 +11,7 @@ var deprivation_phase=0.0
 var impact_time=0.0
 var heartbeat=0.0
 var close_call
+var hunt_warning
 var ration
 var supply_gain
 var cooldowns={}
@@ -19,6 +20,7 @@ var blood: Control
 func setup(chapter,screen: Control):
 	c=chapter
 	c.vitals.c=c
+	hunt_warning=preload("res://scripts/campaign/hunt_warning.gd").new(); hunt_warning.setup(c,screen)
 	close_call=preload("res://scripts/campaign/close_call.gd").new(); close_call.setup(c,screen)
 	deprivation_overlay=ColorRect.new(); deprivation_overlay.name="DeprivationOverlay"
 	deprivation_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -85,6 +87,9 @@ func feedback(id: int,kind: String,hit: Dictionary={}):
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p): return
 	if not hit.is_empty() and (p.local or c.game.authority):
+		if p.local and hit.get("admission",false):
+			if c.actions.talking!="": c.actions.finish(true)
+			if c.panel.visible: c.close_panel()
 		p.impact.begin(p,hit)
 	# The Unit 101 forearm solver still owns the two actors' real wrists.
 	# Do not replace their pose, report a counterstrike or draw blood.
@@ -178,6 +183,7 @@ func refresh_hud(delta: float=0.0):
 	if shown and is_instance_valid(c.handbook.phone.camera_app): shown=not c.handbook.phone.camera_app.live
 	c.vitals.view.present(c,p,shown and not c.paused and not c.failure)
 	close_call.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
+	hunt_warning.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
 	ration.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
 	supply_gain.present(delta,shown and c.active and not c.paused and not c.failure and not p.downed and not ration.visible and not close_call.visible)
 	update_deprivation(delta,shown and c.active and not c.paused and not c.failure and not p.downed)

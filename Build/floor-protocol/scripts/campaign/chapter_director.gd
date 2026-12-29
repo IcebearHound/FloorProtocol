@@ -834,7 +834,10 @@ func refresh_objective_hud(delta: float=0.0):
 		actions.textbox.field_baseline=171. if five_day.evacuation.ride.active(public) else 233. if retreat else 864. if counter else 739.
 	if retreat:
 		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
-	objective_hud.visible=camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.showing_clock() and not (home_story and is_instance_valid(game.local_player) and five_day.pizza.seated(game.local_player.peer_id)) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	# While marked, the single eye/countdown replaces the objective and
+	# the route back to the very handle the player needs to flee.
+	var marked=home_story and is_instance_valid(game.local_player) and five_day.Hunt.replaces_objective(public,game.local_player.peer_id)
+	objective_hud.visible=not marked and camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.showing_clock() and not (home_story and is_instance_valid(game.local_player) and five_day.pizza.seated(game.local_player.peer_id)) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
@@ -2336,7 +2339,9 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 	if not model.flag(key+"_open") and pivot:
 		to_angle=float(pivot.get_meta("open_angle")) if pivot.get_meta("door_motion","") in ["overhead","shutter","sliding","bath_window"] else load("res://scripts/campaign/door_swing.gd").opening_angle(pivot,targets[key],game.players[id].global_position)
 	model.data.flags[key+"_angle"]=to_angle
-	model.data.flags[key+"_open"]=not model.flag(key+"_open"); public=model.public_view(); sync_state()
+	model.data.flags[key+"_open"]=not model.flag(key+"_open")
+	if model.flag(key+"_open") and State.FiveDay.active(model.data): five_day.Hunt.opened(five_day,key)
+	public=model.public_view(); sync_state()
 	# Only a committed action emits; state loading/animation never replays it.
 	_door_cue(key,session_clock_epoch)
 	if not game.practice:
@@ -2924,7 +2929,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and not rescue_hint.is_empty(): prompt.text=rescue_hint
 	if wardrobe.hidden(game.local_player) and not panel.visible:
 		var phase=game.local_player.hide_cabinet.get("phase","inside")
-		if phase=="inside":
+		if game.local_player.hide_cabinet.has("hunter"): prompt.text=""
+		elif phase=="inside":
 			var sound=five_day.closet_sound(game.local_player)
 			prompt.text=(sound+"　" if not sound.is_empty() else "")+"[ Q ] 离开柜子"
 		else: prompt.text="正在离开柜子…" if phase in ["exit_open","exit"] else "正在进入柜子…"

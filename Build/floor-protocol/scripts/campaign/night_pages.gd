@@ -113,7 +113,7 @@ static func recollection(f: Dictionary,id: String,active: bool) -> String:
 			if d.has("paper_map"): return "许店长塞给我一张纸地图。\n上回有人怕我找不到家，还是小时候。"
 			if d.has("bag") and d.has("receipt"): return "袋子里只有电池。小票上那支手电，\n这会儿还握在我自己手里。"
 		"D2-01":
-			if not active and b.get("courier")=="open": return "我以为他是要腾出手来递箱子。\n把他挡回去才发现，货还在台阶上。"
+			if not active and b.get("courier")=="open": return "我以为他是要腾出手来递箱子。\n躲到脚步声消失，我才敢回头看。"
 			if d.has("receive"): return "两台镜头都在。如果昨天就装好了，\n我能看见她是怎么走到门前的。"
 			if (d.has("label") and d.has("station")) or not active and b.get("courier")=="reject":
 				return "驿站说是灰纸箱。门外那人怀里，\n却是一只贴着速冻披萨面单的保温箱。"

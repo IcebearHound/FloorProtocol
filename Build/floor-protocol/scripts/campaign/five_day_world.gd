@@ -88,6 +88,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Physical adapter. Host validates target reach, active peers, live input and
 ## scene outcomes. Rules is the only owner of narrative transitions.
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Hunt=preload("res://scripts/campaign/door_hunt.gd")
 const Actor=preload("res://scripts/campaign/five_day_actor.gd")
 const Assets=preload("res://scripts/campaign/five_day_assets.gd")
 const BINDINGS={"router":"five_router","visitor":"visitor","home_door":"home_door","phone":"phone","parcel_desk":"parcel_desk","aunt_junction":"five_aunt","aunt_threshold":"door_302","parcel_shelf":"five_parcel_shelf","side_window":"five_side_window","phone_shop":"phone","phone_map":"phone","shop":"shop","shop_window":"five_shop_window","shop_register":"five_shop_register","pantry":"pantry","kitchen_charge":"five_kitchen_charge","bed":"bed","camera_entry":"camera_entry","camera_backyard":"camera_backyard"}
@@ -1217,7 +1218,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 			if not isolated(): return "先与追逐者拉开距离，用关闭的门隔断追击。"
 	if event=="D1-03":
 		if task=="ask" and world.actors.get("aunt",{}).get("phase","")!="waiting": return "门外脚步正从侧路靠近。"
-		if task=="isolate" and not isolated(): return "利用客厅回环从另一出口引出它，再关闭入口。"
+		if task=="isolate" and world.actors.aunt.chasing: return "甩开它的视线，躲好十秒。"
 		if task=="window" and world.actors.aunt.phase!="crouched": return "屋外脚步正在移向侧院，留意窗边的动静。"
 		if task=="board": return window.emergency.guard(int(who.id))
 	var visitor_reason=visitors.guard(event,task,who)
@@ -1470,6 +1471,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		if c.model.data.five_day.failed:
 			if c.model.data.five_day.failure=="camp": camp.tick(delta)
 			commit(); update_visuals(delta); return
+		Hunt.tick(self,delta)
 		move_actors(delta)
 		rain.tick(minf(delta,.1))
 		air.tick(self,delta)
@@ -1545,7 +1547,9 @@ func move_actors(delta: float):
 		var body=actor_node(key,state)
 		body.can_jump=bool(state.chasing)
 		var destination=body.global_position
-		if invitation.move(key,body,state,delta): pass
+		if state.has("door_hunt"): chase(key,body,state,delta)
+		elif Hunt.returning(self,body,state,delta): pass
+		elif invitation.move(key,body,state,delta): pass
 		elif refuge.move(key,body,state,delta): pass
 		elif state.chasing:
 			chase(key,body,state,delta)
@@ -1824,13 +1828,13 @@ func watched_at_closet(p) -> bool:
 	var rows=c.model.data.five_day.get("world",{}).get("actors",{})
 	for key in rows:
 		var body=actors.get(key)
-		if is_instance_valid(body) and body.pursuit.watching(c,body,p,rows[key]): return true
+		if not rows[key].has("door_hunt") and is_instance_valid(body) and body.pursuit.watching(c,body,p,rows[key]): return true
 	return false
 
 func chase(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	if key=="fake_courier" and state.get("printing",false):
 		air.delivery.print_label(self,body,state,delta)
-		return
+	if state.has("door_hunt") and c.wardrobe.cabinets.intercept(key,body,state,delta): return
 	body.can_jump=true
 	body.pursuit.follow(self,body,state,delta)
 
@@ -1926,6 +1930,7 @@ func isolated() -> bool:
 	var world=c.model.data.five_day.world
 	for key in world.actors:
 		var state=world.actors[key]
+		if state.has("door_hunt"): return false
 		if not state.chasing: continue
 		var actor=actors.get(key)
 		if not is_instance_valid(actor): return false
@@ -1959,9 +1964,9 @@ func apply_world_effect(event: String,task: String,who: Dictionary):
 			world.cargo={"holder":id,"token":c.member_tokens.get(id,""),"position":[at.x,at.y,at.z],"stored":false}
 			# Retry starts after collection, with the real carrier and member poses.
 			c.remember_members(); c.model._checkpoint()
-		"D1-02/accuse","D1-02/speaker","D1-02/enter","D1-03/open":
+		"D1-02/accuse","D1-02/speaker","D1-02/enter":
 			world.actors.aunt.chasing=true; world.actors.aunt.target=id; world.actors.aunt.until=float(c.model.data.total_time)+1.0
-			if event=="D1-03": set_door("home_door",true,id)
+		"D1-03/open": Hunt.admit(self,["aunt"],id)
 		"D1-02/escape","D1-03/isolate": world.actors.aunt.chasing=false; world.actors.aunt.phase="waiting" if event=="D1-02" else "leaving"
 		"D1-02/store": world.cargo.holder=0; world.cargo.token=""; world.cargo.stored=true
 		"D1-03/refuse":
@@ -2081,6 +2086,8 @@ func update_visuals(delta: float):
 		var rush=key=="alley_figure" and state.phase=="pursuit"
 		if key=="alley_figure": body.avatar.locomotion="run" if rush and state.moving else "idle"
 		body.pursuit.present(c,body,state)
+		if state.has("door_hunt") or body.has_meta("closet_grip") or body.has_meta("hunt_face"):
+			c.wardrobe.cabinets.Pull.present(c,body,key,state)
 		body.visible=not departed
 		var layer=2 if body.visible else 0
 		if body.collision_layer!=layer: body.collision_layer=layer

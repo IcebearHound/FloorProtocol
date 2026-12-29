@@ -125,39 +125,31 @@ func receipt():
 	if not check(row.phase=="waiting" and not actor.moving and not row.chasing,"real visitor has arrived and planted their feet"): return
 	await take("door")
 	key(KEY_E)
-	await step(42)
-	check(feet.distance_to(actor.global_position)<.015 and not actor.moving,"opening the door never starts travel")
+	await step(20)
 	var roll=w.air.delivery
-	print("DELIVERY_SENT ",row," open=",c.model.flag("home_door_open")," printing=",roll.line," aim=",c.aim()," panel=",c.modal_key)
+	print("DELIVERY_SENT ",row," open=",c.model.flag("home_door_open")," printing=",roll.line)
 	if not check(row.get("printing",false) and c.model.flag("home_door_open"),"normal E opens the door and binds the printer"): return
-	await face(actor.global_position+Vector3.UP*1.39)
-	await take("opening")
-	for i in 250:
-		await step()
-		if i==42: await take("peel")
-		if row.get("tell",{}).get("phase","")=="windup": break
-	if not check(row.get("tell",{}).get("phase","")=="windup","receipt reaches across the open doorway"): return
-	await step(9)
-	await take("print")
-	check(feet.distance_to(actor.global_position)<.015,"he does not pursue the resident")
+	check(p.health==78 and p.impact.kind=="receipt" and p.restrained(),"a single addressed strike on admission")
+	check(roll.line.get("id",0)==p.peer_id,"the waybill tracks the same person")
 	if visual: check(is_instance_valid(roll.stage) and roll.stage.paper.mesh.get_surface_count()==4,"four moving label strips")
-	await step(33)
-	await take("mark")
-	print("DELIVERY_STRIKE ",p.health," kind=",p.impact.kind," paper=",roll.line)
-	check(p.health==78 and p.impact.kind=="receipt","a single addressed strike")
-	await step(62)
+	await take("opening")
+	await step(43)
 	await face(door.global_position)
 	await face(door.global_position)
-	print("DELIVERY_SHUT ",c.aim()," goal=",door.global_position," street=",w.outside_closed_front_entry(actor))
-	if not check(not p.restrained(),"there is time to shut it"): return
+	if not check(not p.restrained() and feet.distance_to(actor.global_position)<.1,"recovery gives the resident time to move"): return
 	key(KEY_E)
 	await step(127)
 	await take("slit")
-	print("DELIVERY_ESCAPED ",c.public.five_day.done," door=",c.model.flag("home_door_open")," isolated=",w.isolated()," position=",actor.global_position)
-	check(c.public.five_day.done.has("escape") and c.model.has_fact("five_cod"),"real latch severs the receipt")
-	check(roll.line.is_empty() and not is_instance_valid(roll.stage) and p.health>=78,"no hidden collision or second through-door attack")
+	var hunt=c.model.data.five_day.world.door_hunts.get("home_door",{})
+	print("DELIVERY_SHUT ",c.aim()," open=",c.model.flag("home_door_open")," cover=",hunt.get("mode","")," t=",hunt.get("seconds",0)," pos=",actor.global_position)
+	if not check(not c.model.flag("home_door_open") and not c.public.five_day.done.has("escape") and row.chasing and hunt.get("mode","")=="corner","a physical barrier starts cover but does not end the hunt"): return
+	check(roll.line.is_empty() and not is_instance_valid(roll.stage) and p.health>=78 and p.impact.kind.is_empty(),"paper retracts, no second contact through the door")
+	await step(438)
+	check(row.chasing and hunt.seconds<10. and hunt.seconds>=8.,"continuous clock, no early credit")
+	await step(95)
+	check(c.public.five_day.done.has("escape") and c.model.has_fact("five_cod") and not row.chasing,"ten seconds out of view receipts the story")
 	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
-	check(c.model.save_game() and copy.load_game(c.model.save_path) and copy.data.five_day.done.has("escape") and not copy.data.has("inbreath"),"escapes with no suspended arm in save")
+	check(c.model.save_game() and copy.load_game(c.model.save_path) and copy.data.five_day.done.has("escape") and not copy.data.has("inbreath"),"escape save has no suspended arm")
 
 func laundry():
 	var fittings=w.laundry.machines

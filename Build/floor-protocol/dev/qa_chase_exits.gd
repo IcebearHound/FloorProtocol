@@ -29,6 +29,10 @@ func home_escape(intrusion: bool):
 	p.global_position=w.approach("pantry")
 	actor.global_position=outside
 	w.set_door("home_door",true,p.peer_id)
+	if intrusion:
+		var before=p.health
+		w.Hunt.tick(w,0.)
+		check(row.get("door_hunt","")=="home_door" and p.health==before and not p.restrained(),"a legacy active pursuit resumes without a second admission")
 	w.interaction.tick(.12)
 	check(row.chasing,event+" open door does not protect the house")
 	w.set_door("home_door",false)
@@ -36,12 +40,17 @@ func home_escape(intrusion: bool):
 	w.interaction.tick(.12)
 	check(row.chasing and not w.isolated(),event+" closing the door on the same side does not work")
 	actor.global_position=outside
-	check(w.interaction.closed("home_door") and w.isolated(),event+" actual front leaf separates the pursuer from the kitchen")
+	check(w.interaction.closed("home_door") and not game.clear_line(actor.global_position+Vector3.UP,p.global_position+Vector3.UP),event+" actual front leaf separates the pursuer from the kitchen")
+	check(w.isolated()!=intrusion,event+" only the earlier street pursuit accepts instant isolation")
 	check(w.request_context(p.peer_id,"home_door").is_empty(),event+" player is out of handle range")
 	p.global_position=outside
 	w.interaction.tick(.12)
 	check(row.chasing,event+" the closed door alone cannot rescue someone outside")
 	p.global_position=w.approach("pantry")
+	if intrusion:
+		w.Hunt.tick(w,9.99)
+		check(row.chasing and f.event==event,"D1-03 still active just before ten seconds")
+		w.Hunt.tick(w,.02)
 	w.interaction.tick(.12)
 	check(not row.chasing and (f.event=="D1-04" if intrusion else f.done.has("escape")),event+" finishes from inside without returning to the door")
 

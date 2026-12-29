@@ -50,7 +50,8 @@ static func valid(data: Dictionary) -> bool:
 		if bool(row.downed)!=(hp==0): return false
 	return true
 func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
-	if not c.game.authority or p.downed or p.captured or c.survival.clock()<p.hurt_until: return false
+	var admission=hit.get("admission",false)
+	if not c.game.authority or p.downed or p.captured or (not admission and c.survival.clock()<p.hurt_until): return false
 	if c.five_day.night.protected_scene() or c.five_day.tv.cinematic_viewer(p.peer_id): return false
 	if not visitor.is_empty():
 		c.five_day.drop_cargo(p.peer_id)
@@ -58,7 +59,11 @@ func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 		var actor=c.model.data.five_day.world.actors.get(visitor,{})
 		var kind="alley" if visitor=="alley_figure" else "visitor"
 		if visitor=="fake_courier" and actor.get("printing",false): kind="receipt"
-		hit={"kind":kind,"skin":actor.get("skin","")}
+		# Only the admission forces a face into the lens. Subsequent melee
+		# attacks retain their ordinary tell, hurt feedback and escape window.
+		if actor.has("door_hunt") and not admission:
+			hit={}; cancel(p.peer_id); c.five_day.inputs.erase(p.peer_id)
+		else: hit={"kind":kind,"skin":actor.get("skin",""),"admission":admission}
 	p.health=maxf(0,p.health-amount); p.hurt_until=c.survival.clock()+1.5
 	c.survival.emit_feedback(p,"hurt",hit)
 	if p.health<=0:

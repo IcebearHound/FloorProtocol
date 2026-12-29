@@ -11,7 +11,6 @@ func route():
 	await exit_dialogue()
 	if not await physical("open"): return
 	if not await Interior.escape(self,"aunt","d1-open"): return
-	if current_endpoint()=="D1-03" and not await physical("isolate",false): return
 	check(current_endpoint()=="D1-04" and c.public.five_day.branches.get("door","")=="open" and not c.public.five_day.branches.get("broken_window",false),"door loop protects the glass and reaches the community call")
 	var aunt=c.public.five_day.world.actors.aunt
 	check(not p.downed and not aunt.chasing and not aunt.has("tell"),"isolation ends the pursuit without a pending attack")

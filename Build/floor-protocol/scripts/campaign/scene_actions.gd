@@ -464,6 +464,7 @@ func begin(key: String):
 			lens.enter(camera,textbox.choices,medical)
 			if medical: lens.ticket=c.five_day.hospital.carrier.label
 			refresh_choices()
+		if key=="visitor" and c.five_day.enabled(): c.five_day.visitors.peek.local_tick(0.)
 		bind_actor(); return
 	if base=="phone": return # Remain with the physical receiver, no invented remote portrait.
 	var target=c.targets.get(key)
@@ -576,6 +577,7 @@ func finish(force: bool=false):
 	talking=""
 	if is_instance_valid(camera): camera.queue_free()
 	camera=null
+	if c.five_day.enabled() and c.five_day.visitors.peek.local_open: c.five_day.visitors.peek.local_tick(0.)
 	if is_instance_valid(c.game.local_player): c.game.local_player.camera.current=true
 	if is_instance_valid(textbox):
 		textbox.choices.context_active=false; textbox.hide(); textbox.choices.set_options([])

@@ -293,7 +293,7 @@
         {
           "id": "isolate",
           "station": "home_door",
-          "title": "利用室内回环引出威胁，关门隔开",
+          "title": "避开她的视线，躲好十秒",
           "needs": [
             "open"
           ],
@@ -536,7 +536,7 @@
         {
           "id": "escape",
           "station": "home_door",
-          "title": "全员回屋，把假快递和面单关在门外",
+          "title": "甩开假快递员，躲好十秒",
           "needs": [
             "open"
           ],
@@ -1585,7 +1585,7 @@
         {
           "id": "escape",
           "station": "home_door",
-          "title": "引出入侵者，重新关闭入口",
+          "title": "避开三个人的视线，躲好十秒",
           "needs": [
             "open"
           ],

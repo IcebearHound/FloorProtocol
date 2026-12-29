@@ -19,12 +19,12 @@ const OBSERVE={
 	"D5-03/plate":.1,"D5-03/mark":.1,
 	"D5-05/inspect":1.5,"E-01/steps":.08
 }
-const OUTCOMES=["D1-01/close","D1-02/escape","D1-03/isolate","D1-05/refuse","D1-05/map","D1-05/store",
-	"D2-01/escape","D2-04/escape","D3-01/close","D3-02/lane","D4-01/escape",
+const OUTCOMES=["D1-01/close","D1-02/escape","D1-05/refuse","D1-05/map","D1-05/store",
+	"D2-04/escape","D3-01/close","D3-02/lane",
 	"D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
-const PASSIVE=["E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D3-06/chicken","D4-04/clear",
+const PASSIVE=["D1-03/isolate","D2-01/escape","D4-01/escape","E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D3-06/chicken","D4-04/clear",
 	"D2-04/seventh","D3-06/seventh","D4-04/seventh",
 	"D4-04/sweep_lower","D4-04/sweep_0","D4-04/sweep_1","D4-04/sweep_2"] # Their adapters own sight and sound evidence.
 var _world: WeakRef
@@ -114,7 +114,7 @@ func looking(p,target: Node3D,scene: bool=false,subject: Node3D=null) -> bool:
 func ready_outcome(key: String) -> bool:
 	var c=w.c
 	match key:
-		"D1-01/close","D1-02/escape","D1-03/isolate","D1-05/store","D2-01/escape","D3-01/close","D4-01/escape","D5-03/return":
+		"D1-01/close","D1-02/escape","D1-05/store","D3-01/close","D5-03/return":
 			return closed("home_door")
 		"D4-04/close":
 			return w.reinforcement.DOORS.values().all(func(door): return closed(door))
@@ -202,7 +202,7 @@ func tick(delta: float):
 			# A closed front door and actual isolation are the evidence. The
 			# household need not stay within handle reach as the leaf settles.
 			# Optical outcomes likewise use their own camera/session evidence.
-			if name in ["D1-02/escape","D1-03/isolate","D1-05/map","D4-01/escape","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			if name in ["D1-02/escape","D1-05/map","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
 					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}

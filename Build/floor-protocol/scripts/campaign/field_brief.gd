@@ -38,7 +38,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("sms"): return ["帮张阿姨取件","她在城西照顾人，今天回不来。"]
 			return ["101 的消息","昨晚有人敲过 101 的门。\n那家的张阿姨发来了三条短信。"]
 		"D1-03":
-			if d.has("open"): return ["把来人挡在屋外","她已经进屋，得把她引出去。"]
+			if d.has("open"): return ["甩掉她","避开她的视线，躲好十秒。\n别当着她的面进柜。"]
 			if d.has("board"): return ["准备更换玻璃","应急板只能暂时挡住破口，\n订玻璃还缺窗框尺寸。"]
 			if d.has("window"): return ["封住侧窗","玻璃碎了，锁门也挡不住人。"]
 			if d.has("refuse"):
@@ -54,7 +54,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if b.get("broken_window",false): return ["订玻璃和摄像头","社区确认她没回来。\n侧窗要换玻璃，还得看住两头。"]
 				return ["补上监控","张阿姨还在城西。\n下次得看清来人从哪儿绕过来。"]
 			if d.has("incoming"): return ["核实社区来电","他说自己在社区值班。\n用原号码再问一次受理号。"]
-			if b.get("door")=="open": return ["陌生来电","刚把她隔在门外，手机就响了。\n这个号码没存过。"]
+			if b.get("door")=="open": return ["陌生来电","刚甩开她，手机就响了。\n这个号码没存过。"]
 			if b.get("window_measured",false): return ["陌生来电","量完侧窗，手机响了。\n来电号码不在通讯录里。"]
 			return ["陌生来电","屋外刚静下来，手机就响了。"]
 		"D1-05":
@@ -70,7 +70,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				return ["查看店外动静","手电亮了，能看清窗外了。"]
 			return ["停电了","摄像头明早才到。\n今晚得靠便利店的手电。"]
 		"D2-01":
-			if d.has("open") and not d.has("escape"): return ["摆脱闯入者","入口还开着。"]
+			if d.has("open") and not d.has("escape"): return ["甩掉假快递员","绕过拐角，避开视线十秒。\n别当着他的面进柜。"]
 			if b.has("courier") and not d.has("station"):
 				return ["核实配送情况","门外的包裹没签收。\n问驿站：摄像头装在哪种箱里？"]
 			if d.has("receive"):
@@ -160,7 +160,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("breach"): return ["查看车库内门","后门玻璃碎了。\n车库那头也响了一声。"]
 			return ["查明夜里异响","刚加固的是门框。\n老周说能从碎玻璃旁够到锁。"]
 		"D4-01":
-			if d.has("open") and not d.has("escape"): return ["赶走闯入者","三人进了屋，入口还开着。"]
+			if d.has("open") and not d.has("escape"): return ["躲开三个人","别让任何一个人看见你。\n躲好十秒再出来。"]
 			if d.has("slit"):
 				if not d.has("callback"): return ["核实入户检查","三人已经走远。\n今天的工单，社区能查。"]
 				return ["核对三人的来路","社区没派人来。门前录像里，\n他们从哪边过来的？"]

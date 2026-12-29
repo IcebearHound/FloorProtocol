@@ -1,5 +1,6 @@
 extends RefCounted
 ## Host owns cabinet occupancy and transitions. Rigs own geometry only.
+const Pull=preload("res://scripts/campaign/cabinet_pull.gd")
 const Storage=preload("res://scripts/campaign/emergency_storage.gd")
 const Policy=preload("res://scripts/campaign/cabinet_policy.gd")
 var c
@@ -39,8 +40,16 @@ func write_state(key: String,value: Dictionary):
 	if c.Layout.base_key(key)=="bath_storage" and value.has("bath_storage"):
 		var flags=c.Domestic.flags(c.model.data,c.Layout.house_for_key(key)); flags.bath_storage=value.bath_storage.duplicate(); flags.erase("bath_cache")
 	c.model.data.revision+=1; c.public=c.model.public_view()
-func clear_exit(p,at: Vector3) -> bool:
-	var query=p.motion_guard.query(at); query.collision_mask=11; query.exclude=[p.get_rid()]
+func clear_exit(p,at: Vector3,hunter: String="") -> bool:
+	var query=p.motion_guard.query(at); query.collision_mask=11
+	var excluded=[p.get_rid()]
+	if not hunter.is_empty():
+		for hunt in c.model.data.five_day.world.door_hunts.values():
+			if int(hunt.target)!=p.peer_id: continue
+			for member in hunt.keys:
+				var body=c.five_day.actors.get(member)
+				if is_instance_valid(body): excluded.append(body.get_rid())
+	query.exclude=excluded
 	return p.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 func exit_yaw(p,cabinet) -> float:
 	# Hallway wardrobes may face a nearby wall. Pick the clearest outward
@@ -108,23 +117,42 @@ func transact(id: int,value: String,key: String):
 		return
 	if value!="hide" or not cabinet.can_hide or p.hidden: return
 	if key in storage_users.values(): c.send_message(id,"请先关闭储物界面。"); return
-	if c.five_day.watched_at_closet(p):
+	var hunter=c.five_day.Hunt.witness(c.five_day,p)
+	if hunter.is_empty() and c.five_day.watched_at_closet(p):
 		c.send_message(id,"它正看着你。先绕过墙角，再躲进柜子。"); return
 	if c.Household.carrying(c.public,id):
 		c.send_message(id,"按 G 放下包裹，再按 Q 躲进柜子。" if c.five_day.enabled() else "请先放下手提物品。"); return
-	if not clear_exit(p,cabinet.exit_position()): c.send_message(id,"柜门前空间不足，暂时不能进入。"); return
+	if not clear_exit(p,cabinet.exit_position(),hunter): c.send_message(id,"柜门前空间不足，暂时不能进入。"); return
 	p.hide_return=cabinet.exit_position(); p.hide_yaw=cabinet.view_yaw()
 	p.hide_witnessed=is_instance_valid(c.pursuer) and c.game.clear_line(c.pursuer.global_position+Vector3.UP,p.global_position+Vector3.UP)
 	p.hidden=true; p.hide_key="home_wardrobe"; p.collision_mask=0; p.velocity=Vector3.ZERO
 	p.hide_look=Vector2.ZERO
 	var session={"key":key,"phase":"enter_open","time":0.0,"start":p.position,"yaw":p.yaw,"pitch":p.pitch,"witnessed":p.hide_witnessed}
+	if not hunter.is_empty():
+		session.hunter=hunter; session.pocket=cabinet.inside_position()
 	sessions[id]=session; p.hide_witnessed=true; publish(p,session)
 	c.sync_state()
+func catch_wardrobe(p,key: String,hunter: String):
+	var session={"key":key,"phase":"caught","hunter":hunter,"time":0.,"pocket":p.position}
+	sessions[p.peer_id]=session
+	p.hide_witnessed=true; publish(p,session)
+
+func intercept(key: String,body,state: Dictionary,delta: float) -> bool:
+	return Pull.intercept(self,key,body,state,delta)
+
 func publish(p,session: Dictionary):
+	if session.phase in ["enter_open","exit_open"]: c.five_day.Hunt.reset_cover(c,p.peer_id)
 	var cabinet=rig(session.key)
-	p.hide_cabinet={"key":session.key,"phase":session.phase,"eye":cabinet.eye_height,"lean":cabinet.eye_offset(),"crouched":cabinet.crouched}
+	p.hide_cabinet={"key":session.key,"phase":session.phase,"eye":1.35,"lean":0.,"crouched":false}
+	if is_instance_valid(cabinet):
+		p.hide_cabinet.eye=cabinet.eye_height; p.hide_cabinet.lean=cabinet.eye_offset(); p.hide_cabinet.crouched=cabinet.crouched
+	if session.has("hunter"):
+		p.hide_cabinet.hunter=session.hunter
+		p.hide_cabinet.since=float(c.model.data.total_time)
+
 func tick(delta: float):
-	if not is_instance_valid(c.map) or not c.map.has_node("Cabinets"): return
+	if not is_instance_valid(c.map) or c.paused or c.failure: return
+	if not c.map.has_node("Cabinets") and sessions.is_empty(): return
 	if c.game.authority:
 		for id in storage_users.keys():
 			if c.game.players.has(id): continue
@@ -133,8 +161,13 @@ func tick(delta: float):
 		for id in sessions.keys():
 			if not c.game.players.has(id) or not c.wardrobe.hidden(c.game.players[id]): sessions.erase(id); continue
 			var p=c.game.players[id]; var s=sessions[id]; var cabinet=rig(s.key)
-			if not is_instance_valid(cabinet): sessions.erase(id); continue
+			if not is_instance_valid(cabinet) and not s.has("hunter"): sessions.erase(id); continue
 			var previous=s.phase
+			var spotted=false
+			if not s.has("hunter") and previous in ["enter_open","enter"]:
+				var hunter=c.five_day.Hunt.witness(c.five_day,p)
+				if not hunter.is_empty():
+					s.hunter=hunter; s.pocket=cabinet.inside_position(); spotted=true
 			match s.phase:
 				"enter_open":
 					if cabinet.reached_opening(1.0): s.phase="enter"; s.time=0.0
@@ -148,7 +181,11 @@ func tick(delta: float):
 				"close":
 					p.position=cabinet.inside_position()
 					if cabinet.reached_opening(cabinet.closed_gap()):
-						s.phase="inside"; p.hide_witnessed=s.witnessed
+						s.phase="caught" if s.has("hunter") else "inside"
+						s.time=0.; p.hide_witnessed=s.has("hunter") or s.witnessed
+				"caught","rattle","pry","reach","drag","blow":
+					if Pull.advance(self,p,s,cabinet,delta): continue
+					if s.phase!=previous: s.time=0.
 				"inside":
 					p.position=cabinet.inside_position()
 				"exit_open":
@@ -170,8 +207,8 @@ func tick(delta: float):
 						var data=state(s.key).duplicate(true); data.open=false; write_state(s.key,data)
 						c.sync_state(); continue
 			p.target_pos=p.position; p.rotation.y=p.yaw; p.target_yaw=p.yaw
-			if previous!=s.phase: publish(p,s); c.sync_state()
-	advance_rigs(delta)
+			if previous!=s.phase or spotted: publish(p,s); c.sync_state()
+	if c.map.has_node("Cabinets"): advance_rigs(delta)
 func advance_rigs(delta: float):
 	var current=c.map.get_node("Cabinets")
 	if rig_root!=current:
@@ -191,7 +228,7 @@ func advance_rigs(delta: float):
 			Policy.apply(cabinet); cabinet.set_chapter(c)
 			var goal=1.0 if not cabinet.can_hide and cabinet.get_meta("can_open",false) and (cabinet.get_meta("open_storage",false) or c.public.get("flags",{}).get("cabinets",{}).get(cabinet.key,{}).get("open",false)) else 0.0
 			var occupant=occupants.get(cabinet.key)
-			if is_instance_valid(occupant): goal=1.0 if occupant.hide_cabinet.phase in ["enter_open","enter","exit_open","exit"] else cabinet.closed_gap()
+			if is_instance_valid(occupant): goal=1.0 if occupant.hide_cabinet.phase in ["enter_open","enter","exit_open","exit"] or occupant.hide_cabinet.phase in Pull.OPEN else cabinet.closed_gap()
 			# Refresh once when an intent changes, including stationary hotspot
 			# state. Continue only real motion or outstanding separation work.
 			cabinet.advance(goal,delta,occupant.peer_id if is_instance_valid(occupant) else 0)

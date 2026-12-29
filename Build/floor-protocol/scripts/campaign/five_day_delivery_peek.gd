@@ -41,30 +41,43 @@ func current_task(view: Dictionary) -> String:
 		for row in ledger.get("orders",[]):
 			if int(row.id)==int(extra.order) and row.status in ["reserved","door"] and not actor.get("chasing",false) and actor.get("phase","") in ["waiting","backing","leaving","left"]: return "extra/"+str(row.id)
 	return ""
-func allowed(id: int,station: String="visitor") -> bool:
+func watching(id: int) -> bool:
+	if not can_watch(id): return false
+	var c=v.c
+	if c.game.players[id]==c.game.local_player:
+		return c.actions.talking=="visitor" and c.game.pointer.focused and c.game.ui_block and is_instance_valid(c.actions.camera) and c.actions.camera.current
+	var row=sessions.get(id,{})
+	return row.get("token","") == identity(id) and float(row.get("expires",-1))>now()
+
+# An open eye and an identifiable waybill are separate facts. An eye
+# session without an optical task can draw the attack, never earn a clue.
+func can_watch(id: int,station: String="visitor") -> bool:
 	if not v or not v.c or station!="visitor": return false
 	var c=v.c; var p=c.game.players.get(id); var view=c.model.data if c.game.authority else c.public
 	if c.paused or c.failure or view.get("stage","")!="home": return false
-	if view.get("five_day",{}).get("event","") not in ["D1-01","D2-01"] and not current_task(view).begins_with("extra/"): return false
-	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return false
+	if not is_instance_valid(p) or p.downed or p.captured or p.hidden or p.traversing or p.lift_riding or p.restrained(): return false
 	if identity(id).length()!=64: return false
 	if not c.Layout.contains_home(c,p.global_position,"HouseA"): return false
 	var target=c.targets.get("visitor")
 	if not is_instance_valid(target) or not c.Reach.accessible(p,target,2.3): return false
-	return not current_task(view).is_empty()
+	return true
+func allowed(id: int,station: String="visitor") -> bool:
+	if not can_watch(id,station): return false
+	var c=v.c
+	return not current_task(c.model.data if c.game.authority else c.public).is_empty()
 func request(id: int,action: String,station: String):
 	if not v or not v.c or not v.c.game.authority or station!="visitor": return
 	if action=="stop": remove(id); return
-	if action not in ["open","pulse"] or not allowed(id,station): remove(id); return
+	if action not in ["open","pulse"] or not can_watch(id,station): remove(id); return
 	var token=str(v.c.member_tokens.get(id,"")); var row=sessions.get(id,{}); var task=current_task(v.c.model.data)
-	if action=="pulse" and (row.get("token","")!=token or row.get("task","")!=task or float(row.get("expires",-1))<=now()): remove(id); return
+	if action=="pulse" and (row.get("token","")!=token or float(row.get("expires",-1))<=now()): remove(id); return
 	if row.get("token","")!=token or row.get("task","")!=task or float(row.get("expires",-1))<=now(): remove(id)
 	sessions[id]={"token":token,"task":task,"expires":now()+LEASE_SECONDS}
 func lens_transform() -> Transform3D:
 	return view_pose(v.c)
 
 # All callers look through the same physical aperture, even when there
-# is no ticket or delivery to verify (and so no optical network lease).
+# is no ticket or delivery to verify.
 static func view_pose(c,home: String="HouseA") -> Transform3D:
 	var at=c.Layout.home_point(c,"Peephole",home)
 	var look=c.Layout.home_point(c,"Visitor",home)+Vector3.UP*1.5
@@ -128,16 +141,16 @@ func local_tick(delta: float):
 	var c=v.c; var p=c.game.local_player
 	if c.game.authority:
 		for id in sessions.keys():
-			if not allowed(int(id)) or sessions[id].get("task","")!=current_task(c.model.data) or sessions[id].get("token","")!=c.member_tokens.get(int(id),"!") or float(sessions[id].get("expires",-1))<=now(): remove(int(id))
-	var watching=is_instance_valid(p) and c.actions.talking=="visitor" and c.game.pointer.focused and c.game.ui_block and is_instance_valid(c.actions.camera) and c.actions.camera.current and allowed(int(p.peer_id))
-	if not watching:
+			if not can_watch(int(id)) or sessions[id].get("token","")!=c.member_tokens.get(int(id),"!") or float(sessions[id].get("expires",-1))<=now(): remove(int(id))
+	if not is_instance_valid(p) or not watching(int(p.peer_id)):
 		if local_open: c.request("five_delivery_peek","stop","visitor")
 		local_open=false; pulse=0.0; reopen=0.0; return
 	# Place the actual eye outside the leaf. A player looking down at a
 	# parcel controls its viewing angle independently of this origin.
-	var eye=lens_transform()
-	if not local_open: c.actions.camera.global_transform=eye
-	else: c.actions.camera.global_position=eye.origin
+	if allowed(int(p.peer_id)):
+		var eye=lens_transform()
+		if not local_open: c.actions.camera.global_transform=eye
+		else: c.actions.camera.global_position=eye.origin
 	if not local_open:
 		local_open=true; pulse=PULSE_SECONDS; reopen=PULSE_SECONDS*2; c.request("five_delivery_peek","open","visitor")
 	else:

@@ -70,15 +70,19 @@ func wrong_door():
 	dispatched_key(KEY_SHIFT,false); await exit_dialogue()
 	if not await open_door("retry"): return
 	await capture_endpoint("ajar")
+	for tick in 85:
+		if not p.restrained(): break
+		await step()
 	dispatched_key(KEY_E); dispatched_key(KEY_E,false)
 	await step(7)
 	print("FRONT open=",c.public.flags.get("home_door_open",false)," aim=",c.aim()," notice=",c.notice.text)
-	for tick in 270:
+	if not check(not c.public.five_day.done.has("escape"),"a latch is not instant safety"): return
+	for tick in 710:
 		if c.failure or c.public.five_day.done.has("escape"): break
 		await step()
 	await capture_endpoint("shut")
 	f=c.public.five_day
-	if not check(f.done.has("escape") and not c.public.flags.get("home_door_open",false),"shutting the real door with all three outside repels the visitors"): return
+	if not check(f.done.has("escape") and not c.public.flags.get("home_door_open",false),"ten seconds behind the real closed leaf elude all three visitors"): return
 	if not check(c.five_day.Rules.primary(c.five_day.Rules.tasks(c.public)).id=="slit","shade next instead of the computer"): return
 	check(c.five_day.Rules.tasks(c.public,"phone").any(func(task):return task.id=="callback"),"the call is still available to a teammate")
 
@@ -86,11 +90,13 @@ func open_door(take: String) -> bool:
 	await aim(c.targets.home_door)
 	if not check(c.aim()=="home_door" and "让三人进屋" in c.five_day.hint("home_door"),"E names the people the player would admit"): return false
 	await capture_endpoint("answer-"+take)
+	var before=p.health
 	dispatched_key(KEY_E); dispatched_key(KEY_E,false)
 	await step(23)
 	var members=c.five_day.group_visit.members()
 	if not check(members.size()==3 and c.public.flags.get("home_door_open",false) and members.all(func(k):return c.model.data.five_day.world.actors[k].chasing),"the door opens to three actual intruders"): return false
-	if not check(c.five_day.Rules.primary(c.five_day.Rules.tasks(c.public)).id=="escape" and c.handbook.destination()=="home_door","chase takes priority over the phone and computer"): return false
+	if not check(p.impact.left>0 and p.health==before-25 and members.all(func(k):return int(c.model.data.five_day.world.actors[k].target)==p.peer_id),"one opening, one portrait, one hit for three pursuers"): return false
+	if not check(c.five_day.Rules.primary(c.five_day.Rules.tasks(c.public)).id=="escape" and c.handbook.destination().is_empty(),"no navigation back into the chase"): return false
 	return true
 
 func capture_endpoint(tag: String="endpoint"):

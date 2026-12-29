@@ -183,7 +183,10 @@ static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 	for item in goods:
 		if item=="spiderbot": cp.spiderbot.owned=true; cp.spiderbot.packed=true
 		else: cp.supplies[item]=int(cp.supplies.get(item,0))+int(goods[item])
-	if cp.five_day.get("world",{}).has("actors"): cp.five_day.world.actors.erase(ACTOR)
+	if cp.five_day.get("world",{}).has("actors"):
+		cp.five_day.world.actors.erase(ACTOR)
+		var hunts=cp.five_day.world.get("door_hunts",{})
+		if ACTOR in hunts.get("home_door",{}).get("keys",[]): hunts.erase("home_door")
 static func public_ledger(ledger: Dictionary) -> Dictionary:
 	var view=ledger.duplicate(true)
 	view.get("visit",{}).erase("mimic")
@@ -368,7 +371,7 @@ func request(id: int,value: String,station: String):
 		var retained=not visit.mimic and row.status=="door" and actor.get("phase","") in ["waiting","leaving","left"]
 		if not operating(d) or (visit.event!=d.five_day.event and not retained): c.send_message(id,"剧情与配送时段已更新，请关闭旧面板重新核对订单。"); return
 		if row.status in ["claimed","refunded"] and verb!="callback": c.send_message(id,"该订单已经完成，不能再次领取或退回驿站。"); return
-		if actor.get("chasing",false) and verb!="callback": c.send_message(id,"来人正在追逐，不能靠对话取消。请先真实退开、引出并关门隔断。"); return
+		if actor.get("chasing",false) and verb!="callback": c.send_message(id,"来人还在追。避开它的视线，躲好十秒。"); return
 		if verb!="callback" and (station not in ["visitor","home_door",PACKAGE] or not reachable(id,station)): c.send_message(id,"请到原家门内侧或实际门边包裹前操作。"); return
 		if actor.get("phase","") not in ["waiting","backing","leaving","left"]: c.send_message(id,"来人还在路上或危险尚未隔断，请先保持距离。"); return
 		match verb:
@@ -381,9 +384,13 @@ func request(id: int,value: String,station: String):
 			"reject":
 				actor.chasing=false; actor.phase="leaving"; row.status="station"; response="货留在驿站了。可自提或再约，不用再付。"; mirror_checkpoint(c.model)
 			"admit":
-				w.set_door("home_door",true,id)
-				if visit.mimic: actor.chasing=true; actor.target=id; actor.until=float(d.total_time)+.7; response="门外来人突然冲向门口。请退开，利用真实出口引出并关门隔断；原订单仍在驿站。"
-				else: response="快递员：箱子放这儿了，我往后退，你自己核对。"
+				if visit.mimic:
+					if actor.phase!="waiting" or row.status!="reserved": return
+					w.Hunt.admit(w,[ACTOR],id)
+					response="门外那人冲进来了。真货还在驿站。"
+				else:
+					w.set_door("home_door",true,id)
+					response="快递员：箱子放这儿了，我往后退，你自己核对。"
 			"door_claim":
 				if station!=PACKAGE or not reachable(id,PACKAGE): c.send_message(id,"请到门边实际灰纸箱前取件。"); return
 				if visit.mimic or row.status!="door": c.send_message(id,"包装与订单不符，无法签收。本单真实货物仍在驿站。"); return
@@ -467,6 +474,14 @@ func panel(key: String) -> bool:
 		c.option("独立回拨原快递站号码","five_delivery","callback","phone")
 		c.option("保持关门，拒收来访","five_delivery","reject",key)
 	return true
+func end_hunt():
+	var d=c.model.data; var s=state(d)
+	d.five_day.world.actors[ACTOR].phase="leaving"
+	if s.visit.is_empty(): return
+	var row=order(d,int(s.visit.order))
+	if row.status not in ["claimed","refunded"]: row.status="station"
+	mirror_checkpoint(c.model)
+
 func tick(delta: float):
 	var d=c.model.data; var s=state(d); var changed=arrive(c.model)
 	if operating(d) and Route.advance(s.orders,d.total_time):
@@ -481,7 +496,8 @@ func tick(delta: float):
 			if old.get("phase","")=="leaving" and not old.get("chasing",false): old.phase="left"; changed=true
 	if not s.visit.is_empty():
 		var row=order(d,int(s.visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
-		if not operating(d) or s.visit.event!=d.five_day.event:
+		if actor.get("chasing",false): pass # An event transition cannot cancel a live pursuit.
+		elif not operating(d) or s.visit.event!=d.five_day.event:
 			if operating(d) and not s.visit.mimic and row.status=="door" and not actor.get("chasing",false):
 				# A delivered box stays on the real porch after the daytime event.
 				if actor.get("phase","")!="left": actor.phase="left"; changed=true
@@ -489,10 +505,9 @@ func tick(delta: float):
 				if row.status not in ["claimed","refunded"]: row.status="station"
 				if not actor.is_empty(): actor.phase="left"; actor.chasing=false
 				s.visit={}; changed=true
-		elif actor.get("chasing",false):
-			if w.isolated(): actor.chasing=false; actor.phase="leaving"; row.status="station"; changed=true
 		elif actor.get("phase","")=="waiting" and s.visit.mimic and c.model.flag("home_door_open"):
-			actor.chasing=true; actor.target=int(c.game.players.keys()[0]); actor.until=float(d.total_time)+.7; changed=true
+			w.Hunt.opened(w,"home_door")
+			if actor.chasing: changed=true
 		elif actor.get("phase","")=="left":
 			if row.status!="door":
 				if row.status not in ["claimed","refunded"]: row.status="station"
@@ -589,7 +604,7 @@ func visuals():
 			if not is_instance_valid(grip) or grip.actor!=body.avatar:
 				grip=preload("res://scripts/campaign/linen_grip.gd").new()
 				grip.bind(body.avatar,Vector3(.262,1.22,.32))
-		carried.visible=not door and actor.phase not in ["leaving","left"]
+		carried.visible=not door and not actor.get("chasing",false) and actor.phase not in ["leaving","left"]
 		if is_instance_valid(grip): grip.active=carried.visible
 
 func product(apps,grid: GridContainer,item: String,data: Dictionary,count: int):
