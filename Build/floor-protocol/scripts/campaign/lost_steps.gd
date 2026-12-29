@@ -35,10 +35,12 @@ func clear():
 		traveller.lost=false
 		traveller.campaign_pose_history.clear()
 	traveller=null
-	for set_piece in [stage,witness]:
-		if is_instance_valid(set_piece):
-			set_piece.hide()
-			set_piece.queue_free()
+	if is_instance_valid(stage):
+		stage.display(false)
+		stage.queue_free()
+	if is_instance_valid(witness):
+		witness.hide()
+		witness.queue_free()
 	stage=null
 	witness=null
 	row={}
@@ -311,11 +313,7 @@ func guide(c) -> Array:
 	return [title,echo,"用手电照稳同伴"]
 
 func veil(c):
-	if not is_instance_valid(stage): return
-	var shown=not (c.paused or c.failure or c.panel.visible)
-	if stage.visible==shown: return
-	stage.visible=shown
-	stage.room.render_target_update_mode=SubViewport.UPDATE_ALWAYS if shown else SubViewport.UPDATE_DISABLED
+	if is_instance_valid(stage): stage.display(not (c.paused or c.failure or c.panel.visible))
 
 func remove_shoes():
 	if is_instance_valid(shoes): shoes.queue_free()
@@ -354,6 +352,7 @@ func present(w,dt: float):
 		return
 	if not is_instance_valid(stage):
 		stage=Passage.new()
+		stage.loading=c.game.campaign_loading
 		traveller.add_child(stage)
 		stage.install(row.kind,traveller.camera.fov,shoes.mesh if is_instance_valid(shoes) else null)
 	veil(c)

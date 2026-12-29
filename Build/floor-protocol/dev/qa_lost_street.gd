@@ -64,6 +64,8 @@ func enter(kind: int,reverse: bool=false) -> bool:
 	await step(52)
 	await take("path")
 	check(p.restrained() and lost.traveller==p and is_instance_valid(lost.stage)==visual and lost.witness==null,"private set for traveller")
+	if visual and is_instance_valid(lost.stage):
+		check(lost.stage.covered_street==root and root.disable_3d and not lost.stage.room.disable_3d,"only the hidden street rests during the loop")
 	if visual and kind==Path.STAIR:
 		check(is_instance_valid(lost.shoes) and is_instance_valid(lost.stage) and lost.stage.cells[0].pair.mesh==lost.shoes.mesh,"same red slippers on both sides of the cut")
 	check(not c.model.data.has("inbreath") and not c.model.data.five_day.world.has("lost"),"no local loop coordinates in save")
@@ -83,13 +85,17 @@ func escape():
 	await step(12)
 	check(c.paused and c.modal_key=="pause" and is_equal_approx(before,lost.row.t),"Esc freezes the private view")
 	if visual:
-		check(is_instance_valid(lost.stage) and not lost.stage.visible and lost.stage.room.render_target_update_mode==SubViewport.UPDATE_DISABLED,"paused detour stops rendering")
+		await RenderingServer.frame_post_draw
+		check(is_instance_valid(lost.stage) and not lost.stage.visible and not root.disable_3d and lost.stage.room.render_target_update_mode==SubViewport.UPDATE_DISABLED,"pause shows the street and stops drawing the detour")
 	if c.paused or c.modal_key=="pause": key(KEY_ESCAPE)
 	await step(3)
 	if visual:
-		check(is_instance_valid(lost.stage) and lost.stage.visible and lost.stage.room.render_target_update_mode!=SubViewport.UPDATE_DISABLED,"resume renders the same passage")
+		await RenderingServer.frame_post_draw
+		check(is_instance_valid(lost.stage) and lost.stage.visible and root.disable_3d and lost.stage.room.render_target_update_mode!=SubViewport.UPDATE_DISABLED,"resume renders the same passage")
 	key(KEY_Q)
-	await step(100)
+	await step(15)
+	if visual: check(not root.disable_3d and p.lost,"street is drawing before the return fade")
+	await step(85)
 	check(not p.restrained() and p.position.distance_to(original)<.15 and not c.model.has_fact("five_borrowed_floor"),"Q returns without the discovery")
 	check(not lost.available(c,Path.STAIR),"no instant retrigger after Q")
 
@@ -144,6 +150,7 @@ func run():
 			else:
 				if not await Walk.solve(self): print("LOST_UNRESOLVED ",lost.row," look=",lost.aim," actual=",p.position-c.ORIGIN)
 				check(not lost.available(c,kind) and lost.row.is_empty() and not is_instance_valid(lost.stage),"one durable discovery and cleanup")
+			if visual: check(not root.disable_3d,"street visible after "+at)
 			print("LOST_STREET ",at," checks=",checks," failures=",failed)
 	Walk.release()
 	game.return_menu()

@@ -39,6 +39,11 @@ class Corner extends RefCounted:
 class Rescue extends Lost:
 	func able(_c,p) -> bool: return not p.downed
 
+class Transition extends RefCounted:
+	var background_paused=false
+	var previous_disable_3d=false
+	var game
+
 func _initialize():
 	root.unfocusable=true
 	run.call_deferred()
@@ -271,6 +276,31 @@ func seams(stage,kind: int):
 			if relative.length()<.001: centred=part.lamps[0].visible
 		check(occupied.size()==stage.cells.size() and centred,"one lit bay at the camera after a long walk %d"%section)
 
+func coverage(stage):
+	var previous=root.disable_3d
+	var loading=Transition.new()
+	stage.loading=loading
+	root.disable_3d=true
+	stage.rest_street(true)
+	stage.restore_street()
+	check(root.disable_3d and stage.covered_street==null,"respect a viewport disabled before entry")
+	root.disable_3d=false
+	stage.rest_street(false)
+	check(not root.disable_3d,"keep the street during the crossfade")
+	stage.rest_street(true)
+	check(root.disable_3d and stage.covered_street==root and not stage.room.disable_3d,"private room has the only live view")
+	loading.background_paused=true
+	loading.previous_disable_3d=root.disable_3d
+	stage.display(false)
+	check(root.disable_3d and not loading.previous_disable_3d,"handoff gives the loader the real original flag")
+	root.disable_3d=loading.previous_disable_3d
+	loading.background_paused=false
+	stage.display(true)
+	stage.rest_street(true)
+	stage.free()
+	check(not root.disable_3d,"teardown while covered restores the street")
+	root.disable_3d=previous
+
 func render(kind: int,shots: Array,folder: String):
 	var c={"game":{"authority":true,"head_bob":true,"sound":Quiet.new()}}
 	var stage=Passage.new()
@@ -291,7 +321,8 @@ func render(kind: int,shots: Array,folder: String):
 		await process_frame
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(folder.path_join(shot[0]+".png"))==OK,"write "+shot[0])
-	stage.queue_free()
+	if kind==Path.STAIR: coverage(stage)
+	else: stage.queue_free()
 	await process_frame
 
 func run():

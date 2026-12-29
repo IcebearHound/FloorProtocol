@@ -37,8 +37,42 @@ var engine=false
 var local_age=0.
 var light=0.
 var departure=0.
+var loading
+var covered_street: Viewport
+
+func rest_street(opaque: bool):
+	# Only the traveller's main 3D pass is behind the full-screen image.
+	# Keep the listener, physics, CCTV and the passage's own world alive.
+	var view=get_viewport()
+	if not opaque or not window.is_visible_in_tree() or not window.get_rect().encloses(view.get_visible_rect()):
+		restore_street()
+		return
+	if is_instance_valid(covered_street) or not is_instance_valid(loading) or loading.background_paused: return
+	if view.disable_3d: return
+	covered_street=view
+	view.disable_3d=true
+
+func restore_street():
+	if not is_instance_valid(covered_street): return
+	# As with the monitor hood, a loading screen that arrived over this
+	# view must restore the pre-passage state, not our temporary flag.
+	if is_instance_valid(loading) and loading.background_paused:
+		loading.previous_disable_3d=false
+	elif not is_instance_valid(loading) or not is_instance_valid(loading.game) or loading.game.phase!="closing":
+		covered_street.disable_3d=false
+	covered_street=null
+
+func display(shown: bool):
+	if not shown: restore_street()
+	if visible==shown: return
+	visible=shown
+	room.render_target_update_mode=SubViewport.UPDATE_ALWAYS if shown else SubViewport.UPDATE_DISABLED
+
+func _exit_tree():
+	restore_street()
 
 func install(kind: int,fov: float,shoes_mesh: Mesh=null):
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("lost/"+Path.FACTS[kind])
 	open("LostPassage",36)
 	# A brief drop in exposure between the two images, not a black cut.
 	blink=ColorRect.new()
@@ -60,6 +94,7 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	env.fog_sky_affect=.72
 	env.fog_aerial_perspective=0.
 	env.fog_height_density=0.
+	trace.mark("viewport")
 	var architecture=Bay.new()
 	var pavement: PlaneMesh
 	var kit=Fit.new()
@@ -86,7 +121,9 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 		Path.LADDER:
 			architecture.shaft()
 			make_hands()
+	trace.mark("geometry_and_cast")
 	var mesh=architecture.bake()
+	trace.mark("surfaces")
 	var radius=[4,3,5][kind]
 	for index in range(-radius,radius+1):
 		var cell=MeshInstance3D.new()
@@ -139,6 +176,7 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	escape=line_at(.914,17,Color("bbc9c8"))
 	lens.set_shader_parameter("wet",.63 if kind==Path.ROAD else .0)
 	grade(0.,0.,0.,0.)
+	trace.mark("bays_and_lights")
 
 func line_at(y: float,size: int,dye: Color) -> Label:
 	var line=Label.new()
@@ -391,6 +429,8 @@ func play(c,row: Dictionary,view: Dictionary,aim: Vector2,delta: float):
 		eye.position.x+=cos(stride*PI)*.024
 	contacts(c.game.sound,row,view,floori(stride),dt)
 	var weight=smoothstep(.02,.69,local_age)*(1.-smoothstep(.61,Path.RETURN,departure))
+	# Wake the street at the start of the exit, while it is still covered.
+	rest_street(weight==1. and row.out<0.)
 	blink.modulate.a=sin(PI*weight)*[.47,.92,.78][row.kind]
 	var pinch=.13+.43*(1.-weight)+.08*sin(local_age*2.)
 	grade(local_age,pinch,.13,weight)

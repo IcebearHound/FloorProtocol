@@ -39,6 +39,7 @@ func owner_route():
 	write("night")
 	if not await wait_for(func():return lost.row.get("id",0)==original and lost.row.seen,"guest advanced upstairs on the server",70.): return
 	if not check(not p.restrained() and lost.stage==null and not lost.guide(c).is_empty(),"a witness, not a second victim"): return
+	if DisplayServer.get_name()!="headless" and not check(not root.disable_3d,"host still sees the guest on the real stairs"): return
 	var old=lost.row.serial
 	lost.accept(1,old,Vector2.DOWN,Vector2.ZERO,true)
 	lost.back(c,1,str(old))
@@ -138,6 +139,7 @@ func guest_route():
 	p=game.local_player
 	lost=c.five_day.air.lost
 	if not check(not p.lost and lost.row.is_empty(),"no private position restored from save"): return
+	if DisplayServer.get_name()!="headless" and not check(not root.disable_3d,"disconnect during the stairs restores the street before rejoin"): return
 	write("back")
 	if not await climb_stairs("again"): return
 	Input.action_release("forward")
@@ -171,6 +173,7 @@ func guest_route():
 	game.pointer.engaged=true
 	if not await wait_for(func():return lost.row.get("id",0)==1 and game.players[1].lost,"late arrival sees lost actor",12.): return
 	if not check(lost.row.serial==serial and lost.row.seen and not p.restrained() and lost.stage==null,"same road, newcomer not trapped"): return
+	if DisplayServer.get_name()!="headless" and not check(not root.disable_3d,"late observer keeps a real street view"): return
 	write("watching")
 	c._lost_stride.rpc_id(1,c.session_clock_epoch,lost.row.serial,Vector2.RIGHT,Vector2.ZERO,true)
 	c.request("five_wake",str(lost.row.serial))
