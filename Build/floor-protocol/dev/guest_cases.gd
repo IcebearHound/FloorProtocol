@@ -2,7 +2,8 @@ extends RefCounted
 ## Real campaign marks shared by the disposable preview and regression run.
 const Marks=preload("res://dev/inbreath_cases.gd")
 const Items=Marks.Items
-const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03"}
+const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03",
+	"Glass":"D3-05","Berth":"D4-04","Listener":"D5-05"}
 
 # Only a local, disposable preview uses a stand-in. Not a network bot.
 static func companion(c,at: Vector3,yaw: float):
@@ -45,6 +46,7 @@ static func place(c,episode: String):
 	f.world.erase("event")
 	var event=STOPS[episode]
 	w.Rules.enter(c.model,event)
+	if event=="D4-04": w.preparation.initialize("D4-02")
 	c.public=c.model.public_view()
 	w.initialize_event()
 	var here=Vector3.ZERO
@@ -97,6 +99,31 @@ static func place(c,episode: String):
 		"Supper":
 			here=w.approach("pizza_table")
 			facing=w.station_target("pizza_table").global_position
+		"Glass":
+			if "D3-01" not in f.history: f.history.append("D3-01")
+			f.done.materials=true
+			w.Rules.apply_effects(c.model,event,"materials",who)
+			w.reinforcement.effect(event,"materials",who)
+			for door in ["front","back"]:
+				var row=f.world.reinforcement.doors[door]
+				for task in [door+"_check",door+"_fit",door+"_test",door]:
+					f.done[task]=true
+					w.Rules.apply_effects(c.model,event,task,who)
+					w.reinforcement.effect(event,task,who)
+				row.tested=true
+				row.locked=true
+			here=w.approach("back_door")+Vector3(.38,0,.47)
+			facing=(w.night.pane.global_transform*w.night.pane.mesh.get_aabb()).get_center()+Vector3.UP*.24
+		"Berth":
+			f.done={"fixed":true,"clear":true,"bot":true,"handoff":true,"outside":true,"distance":true,"signal":true,"close":true,"repair_shutter":true,"repair_inner":true,"sweep_lower":true,"sweep_0":true}
+			f.world.recovery={"shutter":true,"inner":true}
+			here=w.approach("five_clear_room_0")
+			facing=c.ORIGIN+Vector3(-17.36,5.676,-23.26)
+			p.inventory.equipped="none"
+			p.flashlight=false
+		"Listener":
+			here=w.approach("wired_speaker")+Vector3(.21,0,.15)
+			facing=w.refuge_radio.washroom.to_global(Vector3(1.22,1.82,.06))
 	c.rehouse_player(p.peer_id,here)
 	aim(p,facing-here-Vector3.UP*1.57)
 	Items.reconcile(c,p.peer_id)

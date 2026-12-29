@@ -206,6 +206,101 @@ func supper():
 	await take("bill")
 	check(c.aim()=="five_pizza_table","the extra till roll is not a target")
 
+func render_sample():
+	if not visual: w.air.other.present(w,1./60.)
+
+func glass():
+	var stage=w.air.other.stage
+	if not check(is_instance_valid(stage),"the glass belongs to the four-door job"): return
+	var pane=w.night.pane
+	var center=stage.pane(w).get_center()
+	var latch=c.targets.five_frame_back
+	await face(center+Vector3.UP*.26)
+	await step(110)
+	render_sample()
+	if not check(stage.mounted and stage.visible and c.model.has_fact("five_pane_guest"),"a warm handprint on the leaves being secured"): return
+	await take("face")
+	var first=stage.shared.mark
+	game.tap_to_crouch=false
+	Input.action_press("crouch")
+	await step(51)
+	await face(center)
+	check(c.model.data.five_day.world.reinforcement.doors.back.locked and stage.shared.mark.y<first.y-.1,"the pressed face drops to head height")
+	await step(91)
+	await take("shut")
+	Input.action_release("crouch")
+	await step(33)
+	await face(latch.global_position)
+	print("PLUS_PANE ",p.position-c.ORIGIN," aimed=",c.aim()," info=",stage.shared," pose=",stage.face," image=",stage.pane(w).size)
+	check(c.aim()=="five_frame_back","the latch wins over the skin")
+	key(KEY_Q)
+	await step(102)
+	var state=c.model.data.five_day.world.reinforcement
+	check(state.get("rear_photo_pending",false) and c.model.has_fact("five_rear_detail"),"ordinary Q is still usable, before the other two leaves")
+	check(pane==w.night.pane and w.night.glass_body.collision_layer==1 and w.air.other.snapshot().is_empty(),"only the condensation evaporates")
+	await take("clear")
+
+func berth():
+	var stage=w.air.other.stage
+	if not check(is_instance_valid(stage),"recovery reached the upstairs sweep"): return
+	var f=c.model.data.five_day
+	for i in 3:
+		if i>0:
+			c.rehouse_player(1,w.approach("five_clear_room_"+str(i)))
+			f.done["sweep_"+str(i)]=true
+			c.public=c.model.public_view()
+		await step(18)
+		if not check(stage.beds.size()==3 and not stage.shared.is_empty() and not stage.shared.rooms[i].is_empty(),"three real mattresses; one wet mark can call the next"): return
+		var face_at=stage.beds[i].at-Vector3.UP*.99
+		await face(face_at)
+		await step(128)
+		render_sample()
+		await take("sleeper"+str(i))
+		check(stage.rooms.has(i),"the local upper bed")
+		print("PLUS_UP ",i," at=",p.global_position-c.ORIGIN," state=",stage.shared.rooms[i]," gaze=",stage.sees(c,p,face_at,4.7,.85))
+		await step(176)
+		render_sample()
+		await take("phone"+str(i))
+		check(stage.shared.rooms[i].heard>=0. and c.model.has_fact("five_upstairs"),"an unlit sighting wakes the receiver")
+	f.done.repair=true
+	c.public=c.model.public_view()
+	await step(9)
+	check(not is_instance_valid(w.air.other.stage) and is_instance_valid(w.station_target("bed")),"real bed retained")
+
+func listener():
+	var stage=w.air.other.stage
+	if not check(is_instance_valid(stage) and not stage.shared.is_empty(),"started the announcement in the laundry"): return
+	var room=w.refuge_radio.washroom
+	var radio=c.model.data.five_day.world.refuge_radio
+	var initial=radio.started
+	await face(room.to_global(Vector3(1.021,1.98,.14)))
+	await step(114)
+	check(stage.shared.strike<0. and not c.model.has_fact("five_earshot"),"simply looking or listening never simulates a step")
+	Input.action_press("back")
+	await step(11)
+	Input.action_release("back")
+	await step(14)
+	check(stage.shared.strike>stage.shared.at and stage.shared.look==1,"a real footfall twists the horns around")
+	await step(243)
+	render_sample()
+	await take("wall")
+	print("PLUS_WIRE initial=",stage.shared," stopped=",stage.still)
+	check(stage.horns.size()==18 and stage.horns[0].jaw.visible,"brass across all four tiled surfaces")
+	await face(room.to_global(Vector3(2.071,1.968,.53)))
+	await step(142)
+	render_sample()
+	await take("turn")
+	print("PLUS_WALL local=",room.to_local(p.global_position)," step=",stage.shared," stopped=",stage.still)
+	check(stage.shared.answer>=0. and c.model.has_fact("five_earshot"),"the array answers a motionless household")
+	c.rehouse_player(1,w.approach("wired_speaker"))
+	await step(8)
+	await face(c.targets.five_wired_speaker.global_position)
+	await take("device")
+	check(initial==radio.started and c.aim()=="five_wired_speaker","programme and device remain the same")
+	c.model.data.five_day.done.radio=true
+	await step(97)
+	check(w.air.other.snapshot().is_empty() and is_instance_valid(w.refuge_radio.speaker),"independent station silences only the phantom horns")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -236,6 +331,9 @@ func run():
 				"Collar": await collar()
 				"Witness": await witness()
 				"Supper": await supper()
+				"Glass": await glass()
+				"Berth": await berth()
+				"Listener": await listener()
 				_: check(false,"unknown episode")
 			print("PLUS_STREET ",episode," checks=",checks," failures=",failed)
 	Places.release(c)

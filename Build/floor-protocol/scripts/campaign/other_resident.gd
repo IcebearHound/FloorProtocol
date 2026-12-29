@@ -9,6 +9,9 @@ const STOPS={
 	"D2-03":preload("res://scripts/campaign/forecourt_tide.gd"),
 	"D3-01":preload("res://scripts/campaign/collar_guest.gd"),
 	"D3-03":preload("res://scripts/campaign/last_slice.gd"),
+	"D3-05":preload("res://scripts/campaign/glass_stitches.gd"),
+	"D4-04":preload("res://scripts/campaign/upper_berth.gd"),
+	"D5-05":preload("res://scripts/campaign/radio_larvae.gd"),
 }
 var current=""
 var stage

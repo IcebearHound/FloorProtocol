@@ -148,6 +148,77 @@ def shoulders(folder):
     save(folder, "bill", y, .51)
 
 
+def domestic(folder):
+    # A voice in sealed glass, a fingernail losing traction.
+    t = clock(3.79)
+    h = envelope(t, (0, 40), (.19, 61), (.64, 39), (.91, 54), (1.72, 80), (2.88, 42))
+    voice = larynx(t, h, .089, [(105, 71, .7), (303, 61, .81), (1090, 369, .21)])
+    y = voice*(pulse(t, .32, .17, .23)+.8*pulse(t, 1.01, .36, .51))
+    y += .61*air(t, 612, 320)*pulse(t, .16, .21, .53)
+    for i, at in enumerate((.06, .225, 1.01)):
+        y += .51*clack(t, at, 170-i*11, .057)+.36*clack(t, at+.002, 723, .048)
+    squeak = pipe(t, 492+127*np.sin(t*4.06)+flutter(t, 96, 39))
+    y += (squeak+.36*air(t, 921, 412))*pulse(t, 1.88, .11, .27)
+    save(folder, "glass", y, .98)
+
+    t = clock(2.44)
+    y = .61*air(t, 119, 72)*pulse(t, 0, .04, .32)
+    for i in range(6):
+        at = .256+.193*i+.014*i*i
+        y += clack(t, at, 1388-68*i, .014)+.62*clack(t, at+.023, 136+i, .061)
+        y += (air(t, 1358, 740)+.46*air(t, 195, 166))*pulse(t, at+.03, .006, .05)
+    y += larynx(t, 141-41*t,.068,[(204,77,.69),(623,201,.43)])*pulse(t, 1.07, .16, .23)
+    save(folder, "thread", y, 1.29)
+
+    # Water falls back to the ceiling. A metal bedstead wrenches free.
+    t = clock(3.21)
+    y = base["flow"](t, 67)[::-1]*pulse(t, 0, .28, .86)
+    for i in range(5):
+        at = .47+i*.142
+        y += .72*clack(t, at, 90+i*6, .093)+.34*clack(t, at+.006, 242+i*7, .044)
+    rusty = pipe(t, 118+67*np.sin(t*2.9)+flutter(t, 44, 8))
+    y += rusty*(.52+.32*air(t, 571, 337))*pulse(t,.729,.251,.37)
+    y += air(t, 75, 33)*pulse(t, 1.39,.039,.245)
+    save(folder, "bed", y, 1.02)
+
+    t = clock(2.26)
+    y = .24*air(t, 81, 32)*pulse(t, .05, .032, .65)
+    for i, at in enumerate((.03, .44, .571, 1.26)):
+        y += .23*air(t, 1462, 1090)*pulse(t, at, .069, .18)
+        y += .47*air(t, 430, 121)*pulse(t, at+.031, .089, .245)
+        y += .39*clack(t, at+.24, 83+12*i, .079)
+    y += larynx(t, 45+14*t,.117,[(299,112,.32),(489,139,.29),(862,341,.14)])*pulse(t,.71,.217,.31)
+    save(folder, "sheet", y, 1.03)
+
+    t = clock(3.83)
+    y = clack(t, .07, 501, .022)+.62*clack(t, .104, 1399, .039)
+    # A spiral uncoils. The answering end coughs right into its diaphragm.
+    wire = pipe(t, 648+135*t+flutter(t,71,13))
+    y += (wire+.39*air(t, 819, 315))*pulse(t, .29,.16,.23)
+    for i in range(15):
+        y += .48*clack(t, .44+.09*i-.0021*i*i, 526-21*i, .023)
+    y += .53*air(t, 1700, 710)*pulse(t, 1.31, .036,.23)
+    y += .64*clack(t, 1.34, 188, .035)
+    y += larynx(t, 107-19*t,.128,[(313,48,.65),(823,73,.47),(980,170,.29)])*pulse(t, 1.76, .17, .347)
+    save(folder, "wake", y, 1.36)
+
+    t = clock(1.046)
+    h = 253+57*np.sin(t*19)+flutter(t, 71, 28)
+    y = (air(t, 429, 133)+pipe(t,h))*pulse(t,.026,.041,.098)
+    for i in range(6):
+        y += .74*clack(t, .06+i*.042, 642+136*i, .023)
+    y += air(t, 90, 47)*pulse(t,.278,.023,.134)
+    save(folder, "coil", y, .71)
+
+    t = clock(2.64)
+    y = .45*air(t,114,80)*pulse(t,.018,.088,.56)
+    for i, at in enumerate((.078,.27,.93)):
+        y += .67*clack(t,at,249-i*28,.025+i*.024)
+        y += (pipe(t,132+flutter(t,61,14))+.26*air(t,639,382))*pulse(t,at,.008,.03 if i<2 else .22)
+    y += larynx(t,51+32*t,.19,[(444,94,.51),(1218,230,.3)])*pulse(t,1.47,.16,.148)
+    save(folder, "listen", y, .59)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
@@ -157,3 +228,4 @@ if __name__ == "__main__":
     corridor(args.folder)
     fuel(args.folder)
     shoulders(args.folder)
+    domestic(args.folder)
