@@ -10,7 +10,7 @@ const HALL_ART=preload("res://assets/safe07/printing/map_hall.png")
 const PLANT_ART=preload("res://assets/safe07/printing/map_facility.png")
 const DETAIL_ART=preload("res://assets/safe07/printing/map_detail.png")
 const ANNEX_ART=preload("res://assets/safe07/printing/annex.png")
-const CUTS=[0,158,314,471,628,785,940,1098,1254]
+const CUTS=[0,157,313,470,627,784,941,1097,1254]
 const HALL=[
 	"西寝室","东寝室","盥洗","更衣","七号梯","候车","行李","休息",
 	"值守","接待登记","医务检查","配餐间","门禁","餐桌","转运廊","调卷"
@@ -46,7 +46,7 @@ static func _static_init():
 		for i in set_data[0].size():
 			keys[set_data[0][i]]=[set_data[1],Rect2(Press.tile([0,627,1254],CUTS,i))]
 	for i in Signs.NEW_WINGS.size():
-		keys[Signs.NEW_WINGS[i]]=[ANNEX_ART,Rect2(Press.strip(Signs.ANNEX,i+3))]
+		keys[Signs.NEW_WINGS[i]]=[ANNEX_ART,Rect2(Signs.index_tile(i+4))]
 
 static func caption(canvas: Control,bounds: Rect2,title: String,tint: Color=Color.WHITE):
 	var label=keys[title]
@@ -58,7 +58,7 @@ static func custody_tag(canvas: Control,bounds: Rect2,tint: Color=Color.WHITE):
 static func key_badge(row: Control,player: bool):
 	var crop=AtlasTexture.new()
 	crop.atlas=KEY
-	crop.region=Rect2(629,630,623,281) if player else Rect2(629,916,623,334)
+	crop.region=Rect2(629,629,623,292) if player else Rect2(629,926,623,326)
 	crop.filter_clip=true
 	var badge=TextureRect.new()
 	badge.texture=crop

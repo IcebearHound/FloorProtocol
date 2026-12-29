@@ -125,7 +125,12 @@ func room_index(plan,guide):
 		check(sheet.encloses(nameplate) and not tabs.any(func(t):return t.intersects(nameplate)) and plan.room_at(nameplate.get_center())==id,"distinct room tab "+id)
 		tabs.append(nameplate)
 	var tracking=guide.selected
-	check(plan.floors.tabs.size()==4 and not plan.floors.tabs.any(func(button):return "B4" in button.text),"only surveyed levels have tabs")
+	if not check(plan.floors.tabs.size()==4 and not plan.floors.tabs.any(func(button):return "B4" in button.accessibility_name),"only surveyed levels have tabs"): return
+	for i in 4:
+		var tab=plan.floors.tabs[i]
+		var art=tab.get_theme_stylebox("normal")
+		check(art is StyleBoxTexture and art.texture is AtlasTexture and art.texture.region==Rect2(plan.Sheet.Signs.index_tile(i)),"survey enamel locator "+str(i))
+		check(("全图" if not i else "B%d"%i) in tab.accessibility_name,"survey locator accessible name "+str(i))
 	for index in [1,2,3,0]:
 		await click(plan.floors.tabs[index])
 		await floor_test.wait(.18)

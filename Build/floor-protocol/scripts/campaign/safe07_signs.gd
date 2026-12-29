@@ -5,7 +5,6 @@ extends RefCounted
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const DEPARTMENTS=[0,111,222,333,444,555,665,776,887]
 const PUBLIC=[0,148,286,426,561,696,832,966,1122]
-const ANNEX=[0,223,445,666,873,1065,1254]
 const NEW_WINGS=["卷宗分拣","净水机房","货运厅"]
 const ROWS={
 	"counters":Press.COUNTERS,
@@ -78,9 +77,14 @@ const CATALOGUE={
 }
 static var stock={}
 
+# Four printed floor selectors followed by the three annex plates
+# and a broken locator. This is also the key on the wall plan.
+static func index_tile(index: int) -> Rect2i:
+	return Press.tile([0,768,1536],[0,255,512,769,1024],index)
+
 static func _static_init():
 	for i in NEW_WINGS.size():
-		stock[NEW_WINGS[i]]=["annex",Press.strip(ANNEX,i)]
+		stock[NEW_WINGS[i]]=["annex",index_tile(i+4)]
 	for sheet in CATALOGUE:
 		var names=CATALOGUE[sheet]
 		for index in names.size():
@@ -134,7 +138,7 @@ static func place(host: Node3D,at: Vector3,size: Vector2,title: String,axes: Bas
 	var insert=Press.face(host,at,size,print_spec[0],print_spec[1],axes,glow)
 	# Full-face illustrations have their own type. 出楼档案 is the floating
 	# pickup marker on a dropped case, not a mounted building sign.
-	if print_spec[0] not in ["pathways","wayback","zones","lift/plant"] and key!="出楼档案":
+	if print_spec[0] not in ["pathways","wayback","zones","annex","lift/plant"] and key!="出楼档案":
 		impress(insert,key,print_spec[0],print_spec[1],glow)
 	insert.set_meta("legend",key)
 	insert.add_to_group(&"safe07_enamel")

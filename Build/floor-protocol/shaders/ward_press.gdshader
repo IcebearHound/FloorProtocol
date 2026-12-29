@@ -83,14 +83,14 @@ void fragment(){
 		vec4 crop=reverse>.5 ? back_crop : front_crop;
 		vec3 face=texture(stamps,(crop.xy+local_uv*crop.zw)/vec2(textureSize(stamps,0))).rgb;
 		if(OUTPUT_IS_SRGB) face*=face;
-		if(vestibule && swing>0.) face=transfer_at(local_uv,vec2(5.,331.));
+		if(vestibule && swing>0.) face=transfer_at(local_uv,vec2(4.,308.));
 		face*=clamp(.835+scuff.r*.38+.36*(salt.g-.5),.62,1.13);
 		coat=mix(coat,face,plate);
 		lume+=face*plate*.24;
 	}
 	vec2 onward=(plaque-vec2(.0,.244))*vec2(2.11,-8.44)+.5;
 	if(reverse>.5 && slab>.5 && !vestibule && max(abs(onward.x-.5),abs(onward.y-.5))<.5){
-		coat=transfer_at(onward,vec2(343.,646.));
+		coat=transfer_at(onward,vec2(318.,621.));
 		lume+=coat*.18;
 	}
 	// The pull's transfer follows the leaf stroke seen by this viewer;
@@ -98,7 +98,7 @@ void fragment(){
 	vec2 grip=vec2(p.x+swing*(half_width-.495),p.y+.049);
 	vec2 arrows=grip*vec2(1./.327,-1./.128)+.5;
 	if(slab>.5 && max(abs(arrows.x-.5),abs(arrows.y-.5))<.5){
-		vec2 bounds=swing>0. ? vec2(947.,1240.) : vec2(659.,934.);
+		vec2 bounds=swing>0. ? vec2(946.,1249.) : vec2(631.,936.);
 		coat=transfer_at(arrows,bounds);
 		lume+=coat*.136;
 	}

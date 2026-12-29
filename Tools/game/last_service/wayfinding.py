@@ -1,10 +1,8 @@
-"""HY-07 / lettering schedule. Draw each plate on its own die.
-The straight cuts and key order are a game contract, shared with both
-directions of the door shaders and the two scales of the survey drawings.
-Run with the same Python and Pillow as check_print.py. No source bitmaps.
+"""HY-07 / generate the letterpress masks, not the full-face enamel artwork.
+Run with the same Python and Pillow as check_print.py. The maps, door
+transfers and illustrated destination plates are source images.
 """
 from functools import lru_cache
-from math import sin, cos, tau
 import json
 import re
 from PIL import Image, ImageDraw, ImageFont
@@ -12,8 +10,7 @@ from check_print import ROOT
 
 OUT = ROOT / 'safe07/printing'
 SRC = ROOT.parent / 'scripts/campaign'
-BLUE, INK, PAPER, SILVER = '#133b79', '#112649', '#faf9f4', '#d3e1fb'
-CHALK, DARK, GOLD, ICE = '#f8f8fa', '#0e1c34', '#ffc04b', '#75c8ff'
+BLUE, INK, PAPER, GOLD = '#133b79', '#112649', '#faf9f4', '#ffc04b'
 WARD, STEEL, FILE, RUBY = '#185594', '#293343', '#743f2d', '#ad261d'
 
 
@@ -128,11 +125,6 @@ def sign(d, kind, x, y, side, color, paper):
         for a in [9,13,17]: rect(13,a-1,20,a+.5,.3,paper)
 
 
-EN = ('LIFT LOBBY', 'STAFF ONLY', 'RECEPTION', 'SECURITY', 'STAFF ROOM', 'EQUIPMENT STORE',
-      'OBSERVATION', 'RECORDS', 'IDENTITY CHECK', 'BACKUP POWER', 'COLD CHAIN', 'PERSONNEL',
-      'ISOLATION', 'CLOSED STACKS', 'PUMP ROOM', 'VISITOR REGISTRATION')
-
-
 def colors(title, motif):
     if '危险' in title or '低姿' in title or '仅限' in title:
         return RUBY, PAPER
@@ -145,27 +137,12 @@ def colors(title, motif):
     return BLUE, PAPER
 
 
-def plate(size, title, which, i):
+def plate(size, text):
     w,h = size
-    text = title.removeprefix('区/').replace('废弃办公区', '人事办公室')
     motif = icon_for(text)
     ground, ink = colors(text, motif)
-    is_map = which.startswith('map_') or which=='annex' and i>=3
-    if is_map:
-        ground, ink = DARK, CHALK
     image = Image.new('RGB',size,ground)
     d = ImageDraw.Draw(image)
-    if is_map:
-        sign(d,motif,.133*w,.5*h,min(.176*w,.71*h),ICE,DARK)
-        line(d,text,.601*w,.5*h,.706*w,h*.766,ink,tracking=True,weight=.019)
-        return image
-    if which=='zones':
-        sign(d,motif,w*.135,h*.5,h*.755,ink,ground)
-        d.line([(w*.265,h*.15),(w*.265,h*.85)],fill=ink,width=3)
-        line(d,text,w*.633,h*.375,w*.66,h*.54,PAPER,tracking=True,weight=.016)
-        level = 2 if i in (10,11,12) else 3 if i in (13,14) else 1
-        line(d,f'B{level}   /   '+EN[i],w*.633,h*.798,w*.65,h*.216,ink,latin=True,weight=0)
-        return image
     single = re.match(r'^(\d\d|A|B|DC|R|1|3)(?=[^\d])',text)
     leading = text[0] if text[0] in '↑←→' else ''
     if leading:
@@ -192,62 +169,14 @@ def plate(size, title, which, i):
     return image
 
 
-def marker():
-    out=Image.new('RGB',(1254,1254),DARK)
-    d=ImageDraw.Draw(out)
-    for i,s in enumerate(('交接层','地下设施')):
-        x=313+627*i
-        for j in range(24):
-            a=tau*j/24
-            v=sin(a),-cos(a)
-            r=146 if j%6==0 else 180
-            d.line(((x+v[0]*r,255+v[1]*r),(x+v[0]*203,255+v[1]*203)),
-                   fill=GOLD if j==0 else SILVER,width=16 if j%6==0 else 6)
-        line(d,'N',x,103,117,83,GOLD,latin=True)
-        sign(d,'↑',x,275,213,PAPER,DARK)
-        line(d,s,x,537,554,103,PAPER,tracking=True,weight=.024)
-    d.rounded_rectangle((48,669,579,1207),34,fill='#ffe4ae')
-    sign(d,'key',313,816,210,INK,PAPER)
-    line(d,'B-07',313,986,443,97,INK,latin=True)
-    line(d,'寄存箱',313,1120,466,113,INK,tracking=True)
-    d.polygon([(745,685),(829,865),(745,823),(661,865)],fill=ICE)
-    line(d,'你的位置',1031,768,372,110,PAPER,weight=.039)
-    d.ellipse((670,1003,824,1157),outline=GOLD,width=16)
-    d.ellipse((708,1041,786,1119),fill=GOLD)
-    line(d,'目的地',1031,1080,369,116,PAPER,tracking=True,weight=.039)
-    out.save(OUT/'map_key.png')
-
-
-def hazard():
-    out=Image.new('RGB',(1254,1254),STEEL)
-    d=ImageDraw.Draw(out)
-    d.rectangle((0,0,1254,337),fill=RUBY)
-    sign(d,'queue',181,169,265,PAPER,RUBY)
-    line(d,'谨防尾随',770,169,800,219,PAPER,tracking=True,weight=.024)
-    d.rectangle((0,337,1254,652),fill=BLUE)
-    line(d,'通 往',627,494,764,219,PAPER,tracking=True,weight=.024)
-    # Grip stamps are compressed to about 2.6:1 in object space.
-    for y,flip in [(796,-1),(1094,1)]:
-        for dx in [-215,145]:
-            x=627+dx*flip
-            d.polygon([(x+flip*a,y+b) for a,b in
-                       [(-179,-100),(40,-100),(223,0),(40,100),(-179,100),(4,0)]],fill=GOLD)
-    out.save(OUT/'doorway.png')
-
-
 def render():
     s=const('signs','CATALOGUE')
-    divs={k: const('signs',k) for k in ('ANNEX','DEPARTMENTS','PUBLIC')}
+    divs={k: const('signs',k) for k in ('DEPARTMENTS','PUBLIC')}
     units=(SRC/'safe07_signs.gd').read_text('utf8').split('const ROWS=')[1].split('const CATALOGUE')[0]
     units=units.replace('Press.COUNTERS',str(const('print','COUNTERS')))
     for k,rows in divs.items():
         units=units.replace(k,str(rows))
     cuts=json.loads(units)
-    s['annex']=2*const('signs','NEW_WINGS')
-    cuts['annex']=divs['ANNEX']
-    for source,atlas in [('PLANT','facility'),('HALL','hall'),('DETAIL','detail')]:
-        s['map_'+atlas]=const('map_key',source)
-        cuts['map_'+atlas]=const('map_key','CUTS')
     for which,names in s.items():
         # The enamel scans are source artwork. They share crop keys but
         # not the letterpress, and are never overwritten by a type change.
@@ -261,11 +190,9 @@ def render():
         sheet=Image.new('RGB',(width,rows[-1]))
         for i,title in enumerate(names):
             row=i//cols
-            tile=plate((cell,rows[row+1]-rows[row]),title,which,i)
+            tile=plate((cell,rows[row+1]-rows[row]),title)
             sheet.paste(tile,(cell*(i%cols),rows[row]))
         sheet.save(OUT/(which+'.png'))
-    hazard()
-    marker()
 
 
 if __name__=='__main__':

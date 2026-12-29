@@ -6,37 +6,34 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Sheet=preload("res://scripts/campaign/safe07_map_key.gd")
 const REGIONS=[Rect2(),Rect2(-35.,-23.4,66.5,44.4),Rect2(-21.,-49.1,55.,32.),Rect2(-25.,-64.4,58.9,21.8)]
 const COLORS=[Color("f4f5f9"),Color("ffdb94"),Color("9fcfff"),Color("ffac85")]
-const LABELS=["全图","B1  核验","B2  监管","B3  运维"]
 const W=84.
 var chosen=0
 var tabs=[]
-var tracked=-1
+var tracked=-2
 
 func build(plan):
 	for index in 4:
 		var b=Button.new()
 		b.name="Storey%d"%index
-		b.text=LABELS[index]
 		b.tooltip_text="恢复全图" if index==0 else L.name_of(index)+"  /  "+["","−06.30","−10.50","−14.70"][index]+" m"
 		b.accessibility_name=b.tooltip_text
 		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-		b.add_theme_font_override("font",Ink.BODY)
-		b.add_theme_font_size_override("font_size",15)
+		var plate=AtlasTexture.new()
+		plate.atlas=Sheet.ANNEX_ART
+		plate.region=Rect2(Sheet.Signs.index_tile(index))
+		plate.filter_clip=true
 		for state in ["normal","hover","pressed","hover_pressed"]:
-			var skin=StyleBoxFlat.new()
-			skin.bg_color=Color("22385b") if state=="normal" else Color("3e577c")
-			skin.set_corner_radius_all(4)
-			skin.border_color=COLORS[index]
-			if state in ["pressed","hover_pressed"]: skin.border_width_bottom=3
+			var skin=StyleBoxTexture.new()
+			skin.texture=plate
+			skin.modulate_color=Color("bccde4") if state=="normal" else Color("ffdf9c") if state in ["pressed","hover_pressed"] else Color.WHITE
 			b.add_theme_stylebox_override(state,skin)
-			b.add_theme_color_override("font_"+state+"_color",COLORS[index])
 		b.toggle_mode=true
 		b.pressed.connect(frame.bind(plan,index))
 		b.mouse_entered.connect(plan.hover.bind(""))
 		plan.add_child(b)
 		b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		b.offset_left=(index-2)*W+1.; b.offset_right=b.offset_left+W-2.
-		b.offset_top=9.; b.offset_bottom=44.
+		b.offset_left=(index-2)*W+2.; b.offset_right=b.offset_left+W-4.
+		b.offset_top=11.; b.offset_bottom=40.
 		tabs.append(b)
 	select(0)
 
@@ -53,12 +50,23 @@ func status(plan,p):
 	var current=-1 if L.private_floor(p.position) else L.number(p.position)
 	if current!=tracked:
 		tracked=current
-		for i in tabs.size(): tabs[i].text=("• " if current==i else "")+LABELS[i]
-	if current<0:
-		var label="定位中断   /   最后读数  −14.70 m"
-		var rect=Rect2(plan.size.x*.5-139.,49.,278.,29.)
-		plan.draw_rect(rect,Sheet.GROUND)
-		plan.draw_string(Ink.BODY,rect.position+Vector2(0,20),label,HORIZONTAL_ALIGNMENT_CENTER,278.,15,Sheet.ALERT)
+		for i in tabs.size():
+			tabs[i].accessibility_name=("所在楼层，" if current==i else "")+tabs[i].tooltip_text
+	# The amber latch indicates the selected view. The pale locator above
+	# it follows the player independently, even when viewing another floor.
+	var left=Vector2(plan.size.x*.5-W*2.,0.)
+	var latch=left+Vector2((chosen+.5)*W,44.)
+	plan.draw_line(latch-Vector2(30,0),latch+Vector2(30,0),Sheet.GOLD,3.,true)
+	if current>0:
+		var mid=left+Vector2((current+.5)*W,10.)
+		plan.draw_colored_polygon(PackedVector2Array([mid-Vector2(8,8),mid+Vector2(8,-8),mid]),Sheet.AQUA)
+	elif current<0:
+		var badge=Rect2(plan.size.x*.5-119.,50.,89.,29.)
+		plan.draw_texture_rect_region(Sheet.ANNEX_ART,badge,Rect2(Sheet.Signs.index_tile(7)))
+		var note="最后读数  −14.70 m"
+		var pen=badge.position+Vector2(99.,20.)
+		plan.draw_string_outline(Ink.BODY,pen,note,HORIZONTAL_ALIGNMENT_LEFT,155.,15,5,Sheet.GROUND)
+		plan.draw_string(Ink.BODY,pen,note,HORIZONTAL_ALIGNMENT_LEFT,155.,15,Sheet.ALERT)
 
 static func tint(region: int) -> Color:
 	return COLORS[clampi(region,0,3)]
