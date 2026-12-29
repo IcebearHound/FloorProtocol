@@ -142,6 +142,16 @@ $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 
 导入失败先看 `Build/floor-protocol/qa/offline-preparation/import*.log`。若受保护的纹理设置有变化，原始设置位于同目录的 `import-recovery/`；先处理差异再重试。不要跳过导入、模板选择或纹理检查。
 
+若本轮也要编译引擎，**先编完编辑器，再开始模板编译**。此时可用已经编好的同版编辑器先导入游戏，不必等模板链接结束。向 `Build-Game.ps1` 传入 `-Godot` 和 `-WaitForTemplate` 脚本块，在导入与纹理检查通过后等待本轮模板安装。脚本块失败时须抛出错误；返回后仍由原预设解析和校验模板。两个引擎目标始终串行，已有成套工具链时不传该参数。
+
+```powershell
+# $templateBuild 是本次编译并安装模板的 Start-Process -PassThru 返回值。
+./Tools/game/Build-Game.ps1 -Godot $editor -ReleaseBundle -OutputExecutable ../FloorProtocol-Windows/FloorProtocol.exe -WaitForTemplate {
+    $templateBuild.WaitForExit()
+    if ($templateBuild.ExitCode -ne 0) { throw '发布模板未能安装' }
+}
+```
+
 ## 正式发布的合并验收入口
 
 在本机完成导入后，关闭游戏和编辑器，从仓库根目录运行：

@@ -6,7 +6,8 @@ param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
     [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp7/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$ReleaseBundle,
-    [ValidateRange(0,2147483647)][int]$GpuIndex
+    [ValidateRange(0,2147483647)][int]$GpuIndex,
+    [scriptblock]$WaitForTemplate
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
@@ -24,6 +25,7 @@ if ($ReleaseBundle) {
 }
 if (Test-Path -LiteralPath $OutputExecutable) { throw 'Use a new output directory; this build command does not overwrite playable releases.' }
 $prepare = @{ ExportPreset = $ExportPreset }
+if ($WaitForTemplate) { $prepare.WaitForTemplate = $WaitForTemplate }
 if ($ReleaseBundle) {
     $source = Get-Content -LiteralPath (Join-Path $ProjectRoot 'scripts/game.gd') -Raw -Encoding UTF8
     if ($source -notmatch '(?m)^const VERSION = "((\d+\.\d+\.\d+)(?:-[a-zA-Z0-9.]+)?)"\s*$') { throw 'Missing release version in game.gd.' }

@@ -6,9 +6,11 @@ param(
     [ValidateRange(0,2147483647)][int]$GpuIndex,
     [hashtable]$ReleaseTextures,
     [ValidateNotNullOrEmpty()][string]$ExportPreset,
-    [string]$ReleaseVersion
+    [string]$ReleaseVersion,
+    [scriptblock]$WaitForTemplate
 )
 $ErrorActionPreference = 'Stop'
+if ($WaitForTemplate -and !$ExportPreset) { throw 'Waiting for a template requires an export preset.' }
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $Godot = (Resolve-Path -LiteralPath $Godot).Path
 if ($ReleaseTemplate -and $ExportPreset) { throw 'Pass an export preset or a resolved release template, not both.' }
@@ -29,6 +31,9 @@ try {
     # the project theme cannot load its font until the editor import above.
     # Resolve before scene edits and baking, using the same preset as export.
     if ($ExportPreset) {
+        # A finished editor can import while its matching template links.
+        # The caller waits for installation only; the preset remains authoritative.
+        if ($WaitForTemplate) { & $WaitForTemplate }
         . (Join-Path $PSScriptRoot 'Prepare-Game.ExportTemplate.ps1')
         Wait-EngineFence
         $ReleaseTemplate = Resolve-GameReleaseTemplate $ProjectRoot $Godot $ExportPreset -Version $ReleaseVersion
