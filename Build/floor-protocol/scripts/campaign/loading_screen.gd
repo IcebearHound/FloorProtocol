@@ -1071,11 +1071,48 @@ func asset_progress(index: int,count: int,portion: float):
 	if not preloading and plate.destination=="facility": value=62.+26.*(index+portion)/count
 	progress.value=maxf(progress.value,value)
 
+func finish_startup_media(job: ScriptBatch,files: Array,ticket: int) -> bool:
+	# The same owner that joins the story graph cancels and collects these
+	# files. A new ticket may reuse completed items, never an unfinished read.
+	script_job=job
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("startup_media")
+	var last=-1
+	while ticket==generation and not job.collect(resources):
+		job.set_paused(hold_background_read())
+		var done=mini(job.count(),files.size()-1)
+		if done!=last:
+			caption.text="槐荫里 · "+resource_label(files[done])
+			asset_progress(done+1,files.size()+1,0.)
+			last=done
+		await get_tree().process_frame
+	if ticket!=generation:
+		job.cancel()
+		while not job.collect(resources): await get_tree().process_frame
+	if script_job==job: script_job=null
+	if ticket!=generation: return false
+	trace.mark("batch")
+	if not job.fault.is_empty() or not resources.has_all(files):
+		push_error("Startup media read failed: "+job.fault)
+		finish(false); game.hud.notify("读取资源失败，请检查游戏文件。",8); return false
+	asset_progress(files.size(),files.size()+1,1.)
+	return true
+
 func read_resources(paths: Array,ticket: int) -> bool:
 	for i in range(paths.size()):
 		while ticket==generation and hold_background_read() and not pending_requests.has(paths[i]) and not resources.has(paths[i]):
 			await get_tree().process_frame
 		if ticket!=generation: return false
+		# The validated home index is already pinned. Drain its ordered list
+		# of small props in one reader instead of waiting a display frame per
+		# file. Pages and thermal templates still have separate read barriers.
+		if i==1 and preloading and runtime_ready and not startup_package_path.is_empty() and paths[0]==startup_package_path and script_job==null and pending_requests.is_empty():
+			var files=paths.slice(1).filter(func(path): return not resources.has(path))
+			if files.is_empty():
+				asset_progress(paths.size()-1,paths.size(),1.); return true
+			var job=ScriptBatch.new()
+			job.is_media_batch=true; job.set_paused(hold_background_read())
+			if job.start(files,"--profile-loading" in OS.get_cmdline_user_args())==OK:
+				return await finish_startup_media(job,files,ticket)
 		if request_resources(paths,i)!=OK:
 			push_error("Resource request failed near: "+str(paths[i])); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 		var asset=paths[i]

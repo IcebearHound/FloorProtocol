@@ -258,7 +258,8 @@ func enter(loader,ticket: int,at: int):
 		if not shared_visibility and is_instance_valid(loader.staging_view) and game.campaign.home_lighting.warming:
 			var staging=loader.staging_view
 			shared_visibility=staging.find_world_3d()==root.find_world_3d() and staging.use_occlusion_culling==root.use_occlusion_culling
-		max_requests=maxi(max_requests,loader.pending_requests.size())
+		var media_read=loader.script_job!=null and loader.script_job.is_media_batch
+		max_requests=maxi(max_requests,loader.pending_requests.size()+int(media_read))
 		if not loader.runtime_ready and (loader.pending_requests.has(loader.PACKAGE) or loader.resources.has(loader.PACKAGE)):
 			early_source=true
 		if not observed_heat and (loader.pending_requests.has(heat_path) or loader.resources.has(heat_path)):
@@ -333,6 +334,7 @@ func enter(loader,ticket: int,at: int):
 	check(loader.preparation_save_attempts==0 and loader.pending_requests.is_empty(),"no staged saves or orphan reads")
 	if "--prepared" in OS.get_cmdline_user_args():
 		check(not loader.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"paged map consumed")
+		check(loader.script_job==null and not loader.startup_media.is_empty() and loader.resources.has_all(loader.startup_media),"all startup media pinned and joined")
 		check(not early_source and not loader.resources.has(loader.PACKAGE),"prepared pages never request the source shell")
 		check(observed_heat and c.handbook.phone.camera_app.thermal_scene.prepared,"thermal map bound")
 		check(ready_floor and cuts.cache_misses==misses and game.world.dressing.lockers.size()==5,"five floor lockers use prepared geometry")

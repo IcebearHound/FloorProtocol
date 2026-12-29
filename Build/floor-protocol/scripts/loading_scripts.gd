@@ -11,6 +11,7 @@ var cancelled=false
 var completed=0
 var total=0
 var fault=""
+var is_media_batch=false
 
 func start(paths: Array,profile: bool=false) -> Error:
 	return thread.start(read.bind(paths,profile))
@@ -64,7 +65,10 @@ func read(paths: Array,profile: bool) -> Dictionary:
 			fault=path
 			break
 		loaded[path]=resource
-		if profile: print("SCRIPT_RESOURCE ",path," ",(Time.get_ticks_usec()-at)/1000.0," ms")
+		if profile:
+			var elapsed=(Time.get_ticks_usec()-at)/1000.0
+			if is_media_batch: print("LOAD_SPAN preload ",path,"/reading ",elapsed," ms")
+			else: print("SCRIPT_RESOURCE ",path," ",elapsed," ms")
 		lock.lock()
 		completed+=1
 		lock.unlock()

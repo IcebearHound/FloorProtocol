@@ -106,6 +106,8 @@ func reached(game,phase: String) -> bool:
 		return not loading.runtime_ready and not loading.pending_requests.is_empty()
 	if phase=="source":
 		return not loading.runtime_ready and loading.pending_requests.has(loading.PACKAGE)
+	if phase=="media":
+		return loading.runtime_ready and loading.script_job!=null and loading.script_job.is_media_batch
 	if not is_instance_valid(loading.prepared_map): return false
 	var progress=loading.progress.value
 	match phase:
@@ -141,6 +143,7 @@ func run():
 	var phases=["imports","pieces"]
 	var source_shell
 	if "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
+	elif prepared: phases.insert(1,"media")
 	while not phases.is_empty():
 		var phase=phases.pop_front()
 		loading.begin(false)
@@ -153,6 +156,7 @@ func run():
 		if phase=="pieces" and is_instance_valid(partial):
 			if prepared:
 				check(not loading.startup_package_path.is_empty(),"prepared route used the paged street")
+				check(loading.script_job==null and not loading.startup_media.is_empty() and loading.resources.has_all(loading.startup_media),"restart keeps or reloads every prop before attaching the street")
 			elif loading.startup_package_path.is_empty():
 				phases.append_array(["cabinets","render"])
 			else:
@@ -166,9 +170,15 @@ func run():
 				elif RenderingServer.get_current_rendering_method()=="gl_compatibility" and DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled:
 					phases.append("room_probe")
 		var work=game.render_quality_ticket if phase=="quality" else null
+		var media=loading.script_job if phase=="media" else null
+		if media:
+			check(loading.pending_requests.is_empty() and loading.resources.has(loading.startup_package_path),"one media reader after the prepared index")
+			media.set_paused(true)
 		game.return_menu()
 		await loading.drain_requests()
 		check(loading.script_job==null,"private script thread joined: "+phase)
+		if media:
+			check(media.cancelled and not media.thread.is_started() and media.fault.is_empty(),"cancel wakes and joins the paused media batch")
 		check(preload("res://scripts/campaign/startup_scene_cache.gd").task<0,"validation worker retired: "+phase)
 		for i in 4: await process_frame
 		if phase=="source":
