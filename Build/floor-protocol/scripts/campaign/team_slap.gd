@@ -134,6 +134,7 @@ func set_ready(id: int,value: bool):
 
 func participant(c,p,max_age: float=.65) -> bool:
 	if not is_instance_valid(p) or not ready.has(p.peer_id) or not c.member_tokens.has(p.peer_id): return false
+	if p.perch.active() or c.shoulders.invitation(p.peer_id): return false
 	if p.local: return listening(c)
 	if not c.ready_peers.has(p.peer_id) or p.trail_accepted_at<0. or Time.get_ticks_msec()*.001-p.trail_accepted_at>max_age: return false
 	return free_to_play(c,p)
@@ -220,6 +221,7 @@ func current(c) -> Dictionary:
 func target(c,reach: float=SLAP_REACH) -> int:
 	if not reported or not current(c).is_empty() or not listening(c): return 0
 	var a=c.game.local_player
+	if a.perch.active() or c.shoulders.invitation(a.peer_id): return 0
 	if a.shoulder.applied: return 0
 	var peers=ready if c.game.authority else c.public.get("team_slap",{}).get("peers",{})
 	var chosen=0
@@ -228,6 +230,7 @@ func target(c,reach: float=SLAP_REACH) -> int:
 	for id in peers:
 		var b=c.game.players.get(id)
 		if not is_instance_valid(b) or b==a: continue
+		if b.perch.active() or c.shoulders.invitation(id): continue
 		if not reachable(a,b,Vector2(a.yaw,a.pitch),reach): continue
 		if c.game.authority and not participant(c,b): continue
 		var gap=Ground.flat(b.global_position-a.global_position)

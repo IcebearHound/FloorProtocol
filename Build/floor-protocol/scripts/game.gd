@@ -675,6 +675,7 @@ func _peer_disconnected(id):
 	if is_instance_valid(campaign):
 		campaign.slap.set_ready(id,false)
 		campaign.slap.spent.erase(id)
+		campaign.shoulders.leave(campaign,id)
 		var facility=campaign.facility_story
 		if campaign.enabled and not campaign.active and is_instance_valid(facility) and facility.should_keep_departure_live(id):
 			facility.keep_departure_live(id)
@@ -982,6 +983,9 @@ func _input(event):
 			campaign_loading.back_out()
 		return
 	if not is_instance_valid(hud): return
+	if is_instance_valid(campaign) and campaign.active and campaign.shoulders.input(campaign,event):
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(campaign) and campaign.enabled and not campaign.active:
 		var bag=campaign.campaign_inventory
 		if is_instance_valid(bag.belt) and bag.belt.input_during_turn(bag,event):

@@ -13,6 +13,7 @@ var avatar_shadow_enabled=true
 var free_look_presented=false
 var study=preload("res://scripts/campaign/eye_focus.gd").new()
 var shoulder=preload("res://scripts/campaign/shoulder_check.gd").new()
+var perch=preload("res://scripts/campaign/shoulder_pose.gd").new()
 var advert=preload("res://scripts/campaign/advert_gaze.gd").new()
 var sidestep=preload("res://scripts/campaign/rush_line.gd").new()
 var station_latched=false
@@ -200,6 +201,7 @@ func prepare_viewmodel(node: Node):
 	for child in node.get_children(): prepare_viewmodel(child)
 
 func free_remote_walk() -> bool:
+	if perch.active() and perch.rider: return false
 	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and collision_mask==9
 
 func _process(delta):
@@ -259,6 +261,9 @@ func _process(delta):
 				# and interaction range stay at their simulation coordinates.
 				avatar_position+=basis.inverse()*(remote_walk.shown-position)
 	if avatar.position!=avatar_position: avatar.position=avatar_position
+	if perch.active() or perch.amount>0.:
+		perch.render(self,delta)
+		if perch.active(): return
 	held_item.update(self,delta)
 	update_action_presentation(delta)
 	if local and is_instance_valid(held_arms):
@@ -516,6 +521,7 @@ func _physics_process(delta):
 		if pace.latched or pace.seconds>0.:
 			if game.ui_block or not game.pointer.gameplay() or downed or hidden or captured or traversing or lift_riding: pace.reset()
 	if local and turn_phase<1. and not restrained(): step_pivot(delta)
+	if (perch.active() or perch.amount>0.) and perch.physics(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return
@@ -621,7 +627,7 @@ func _physics_process(delta):
 	var route=game.campaign.five_day.evacuation.route if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active else null
 	var guided=route!=null and route.solo_rail(self)
 	var partner=route.pair.partner(self) if route else null
-	crouching=stance.wants(self,can_move,guided,partner!=null)
+	crouching=stance.wants(self,can_move,guided,partner!=null or perch.active())
 	badge = can_move and not monitor and inventory.available("badge",self) and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
 	var input = PadMotion.walk() if can_move else Vector2.ZERO
 	var request_run=pace.wants(game.tap_to_run,can_move and not crouching and not monitor and not badge,input,delta)
@@ -668,7 +674,7 @@ func _physics_process(delta):
 		horizontal_velocity=game.campaign.access.guard_lip(self,horizontal_velocity,delta)
 	if stunned: horizontal_velocity=Vector2.ZERO
 	velocity.x=horizontal_velocity.x; velocity.z=horizontal_velocity.y
-	var skill_block=guided or partner!=null or (is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked())
+	var skill_block=perch.active() or guided or partner!=null or (is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked())
 	if trace: trace.mark("player/input_velocity")
 	step_vertical(delta,can_move and not monitor and not inventory.bag_open and not inventory.busy(self) and not skill_block,can_move and not skill_block and jump_pressed())
 	if trace: trace.mark("player/vertical")
@@ -766,6 +772,9 @@ static func steer(current: Vector2,target: Vector2,delta: float) -> Vector2:
 	return current.move_toward(target,delta*rate)
 
 func update_stamina(delta: float,running: bool):
+	# The host debits both players together. Hold the empty bar through
+	# the landing instead of recovering on the very same physics tick.
+	if perch.active() or (perch.amount>0. and sprint_exhausted): return
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): return
 	var recovery=28.0 if game.state.get("elapsed",0)<coffee_until else 19.0
 	if is_instance_valid(game.campaign) and game.campaign.active: recovery*=game.campaign.Nutrition.stamina_factor(game.campaign.public,peer_id)

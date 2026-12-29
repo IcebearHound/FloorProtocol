@@ -346,6 +346,9 @@ func edge(k: int,pressed: bool):
 			receiver.open(mode,news(),on_route(),facility(),pranks,journal)
 			if pranks and game.campaign.slap.suggested:
 				receiver.choice=receiver.HOT.find(KEY_Z)
+			elif mode=="field" and on_route() and game.campaign.active and game.campaign.shoulders.suggested:
+				receiver.page=2
+				receiver.choice=receiver.EXTRAS.find(KEY_K)
 		return
 	if receiver.opened:
 		match k:

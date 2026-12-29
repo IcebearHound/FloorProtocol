@@ -16,6 +16,7 @@ func allowed(p,permit_seat:bool=false) -> bool:
 	var g=p.game; var c=g.campaign
 	if not is_instance_valid(c) or not c.active or not c.five_day.enabled() or c.public.get("stage","")!="home": return false
 	if g.ui_block or g.phase!="playing" or not g.pointer.gameplay() or c.paused or c.failure: return false
+	if p.perch.active(): return false
 	if p.traversing:
 		# Only the ordinary eye lens can stay on the carriage camera. A
 		# rear-view turn would also turn the body out of its fixed seat.

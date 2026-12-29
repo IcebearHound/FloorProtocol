@@ -554,6 +554,10 @@ func _process_modification_with_delta(_delta: float):
 		current_item=""; carrying=false; sync_items()
 		rest_motion.apply(self)
 		return
+	if player.perch.active() or player.perch.amount>0.:
+		current_item=""; carrying=false; sync_items()
+		player.perch.pose(self)
+		return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.fence_vault.hands(self):
 		current_item=""; carrying=false; sync_items(); return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.rides.pose(self):

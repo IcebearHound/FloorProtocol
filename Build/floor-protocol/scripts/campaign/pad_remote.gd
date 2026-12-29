@@ -98,6 +98,7 @@ func extras(i: int) -> String:
 	if i==1: return "拒绝" if route else "诱饵"
 	if i in [2,3]: return "上一项" if i==2 else "下一项"
 	if i==4: return "拍摄"
+	if i==5 and mode=="field" and route and not below: return "骑肩"
 	return ""
 
 func command(i: int) -> String:

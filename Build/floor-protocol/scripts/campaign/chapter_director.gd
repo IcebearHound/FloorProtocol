@@ -15,6 +15,7 @@ var five_day:
 var access=preload("res://scripts/campaign/huaiyin_access.gd").new()
 var ready_peers={}
 var slap=preload("res://scripts/campaign/team_slap.gd").new()
+var shoulders=preload("res://scripts/campaign/shoulder_ride.gd").new()
 var boot_generation=0
 var session_clock_epoch=0
 var session_clock_sequence=0
@@ -24,7 +25,7 @@ const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
 const Rest=preload("res://scripts/campaign/rest_ballot.gd")
-const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","team_slap","inbreath"]
+const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","team_slap","shoulder_ride","inbreath"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -288,6 +289,7 @@ func _boot(view: Dictionary):
 	developer_tools.reset()
 	if not game.authority: developer_tools.shared=view.get("debug_shared",false)
 	slap.reset()
+	shoulders.reset(self)
 	rides.c=self; rides.reset()
 	fence_vault.reset()
 	milestones.reset()
@@ -445,6 +447,7 @@ func stop():
 	field_calm.clear(self)
 	model.finish_hand()
 	slap.reset()
+	shoulders.reset(self)
 	rides.reset()
 	fence_vault.reset()
 	receiving_boot=false; received_clock_sequence=-1
@@ -1322,6 +1325,10 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if action=="team_slap":
 		if epoch==session_clock_epoch: slap.receive(self,id,value,station,revision,look)
 		return
+	if action=="shoulder_ride":
+		if epoch==session_clock_epoch: shoulders.receive(self,id,value,station,revision,look)
+		return
+	if active and game.players[id].perch.active() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	if active and slap.stunned(self,id) and action not in ["save","menu","pause_vote","leave"]: return
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
@@ -1370,6 +1377,7 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if active and game.players.has(id) and game.players[id].perch.active() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	if action=="five_return":
 		if active: five_day.air.choose(five_day,id,value)
 		return
@@ -2722,6 +2730,7 @@ func _process(delta: float):
 	# Select the prompt after this frame's physics steps. Slow frames can run
 	# several fixed ticks; only the final camera pose is ever displayed.
 	slap.present(self,delta)
+	shoulders.present(self)
 	update_interaction_prompt(receipt)
 	# While the player is actually working, print the operation once,
 	# beside the key. The counter remains visible above the room.
@@ -2754,6 +2763,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.handle=null
 	# No world prompt is displayed behind a panel. Still invalidate a held
 	# action immediately, and query the live pose again as soon as it closes.
+	if is_instance_valid(game.local_player) and game.local_player.perch.active():
+		crosshair.hide()
+		five_day.refresh_hold_attempt("")
+		interaction_indicator.reset()
+		prompt.text=""
+		return
 	if panel.visible or (is_instance_valid(slap.palm) and slap.palm.stunned()):
 		five_day.refresh_hold_attempt("")
 		interaction_indicator.reset()
@@ -2963,6 +2978,7 @@ func tick(delta: float):
 	if detail: detail.mark("fixed/elevator")
 	if trace: trace.mark("doors_cameras")
 	var resolved_slap=slap.tick(self)
+	var released=shoulders.tick(self,delta)
 	if paused or failure:
 		rides.suspend()
 		if five_day.enabled():
@@ -3008,9 +3024,9 @@ func tick(delta: float):
 		if detail: detail.mark("fixed/autosave")
 	if trace: trace.mark("authoritative_state")
 	net_clock+=delta
-	if game.authority and (resolved_slap or net_clock>.1):
+	if game.authority and (resolved_slap or released or net_clock>.1):
 		net_clock=0
-		sync_state(resolved_slap)
+		sync_state(resolved_slap or released)
 	elif not game.authority and net_clock>=Walk.INTERVAL:
 		net_clock=0
 		if is_instance_valid(game.local_player): send_pose(game.local_player)
@@ -3099,7 +3115,9 @@ func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
 	if developer_tools.shared: result["debug_shared"]=true
 	result["pause_hands"]=votes.keys()
-	if State.FiveDay.active(view): result["team_slap"]=slap.snapshot(self)
+	if State.FiveDay.active(view):
+		result["team_slap"]=slap.snapshot(self)
+		result["shoulder_ride"]=shoulders.snapshot()
 	result["ride_frames"]=rides.snapshot()
 	if _five_day!=null and five_day.enabled():
 		result["exchange"]=five_day.exchange.party
@@ -3254,6 +3272,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		# baseline. Keep the inventory and interactions, not its older stride.
 		if not p.local and p.remote_walk.through>=0 and p.remote_walk.through>=received_clock_sequence and p.free_remote_walk(): continue
 		if not p.local: p.target_pos=pose[0]; p.target_yaw=pose[1]; p.pitch=pose[2]; p.flashlight=pose[3]; p.crouching=pose[4]; p.velocity=pose[5]; p.grounded=pose[6]; p.yaw=pose[1]
+	shoulders.apply_snapshot(self,positions)
 	if _five_day!=null: five_day.air.receive(five_day)
 	update_stage()
 	rides.receive(positions)
@@ -3282,6 +3301,12 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	if p.restrained(): return
 	if revision!=p.trail_revision or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var now=Time.get_ticks_msec()/1000.0
+	if p.perch.active():
+		crouch=false
+		if p.perch.rider:
+			p.trail_accepted_at=now
+			p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
+			return
 	if slap.stunned(self,id):
 		# Keep receiving heartbeats without banking travel time or steering
 		# the struck body from a packet already in flight at contact.
@@ -3516,6 +3541,7 @@ func clear_optics():
 	optical_views.clear(); optical_samples.clear(); optical_cadence=Cadence.new(); camera_view=null; cameras.clear()
 
 func enter_facility():
+	shoulders.reset(self)
 	# Build the facility's walkable grid when it first becomes the playable
 	# world, never in the residential arrival frame. Ordinary shifts are unchanged.
 	game.state.erase("facility_entry")
