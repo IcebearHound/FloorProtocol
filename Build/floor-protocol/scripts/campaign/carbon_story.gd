@@ -192,9 +192,7 @@ func panel():
 	c.panel.get_parent().add_child(veil)
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.get_parent().move_child(veil,c.panel.get_index())
-	sketch_reader=""
-	if c.public.five_day.get("world",{}).get("siege",{}).has("portraits"):
-		sketch_reader=preload("res://scripts/campaign/near_callers.gd").reader(c)
+	sketch_reader=Pages.reader_for(c)
 	page=Book.new(); c.panel_body.add_child(page)
 	page.tree_exiting.connect(remove_veil)
 	page.command.connect(command)
@@ -223,7 +221,7 @@ func refresh_book():
 	var f=data.five_day
 	var weather=c.five_day.rain.weather
 	var signal_note=weather.across.caption if is_instance_valid(weather) and is_instance_valid(weather.across) else ""
-	var signature=[state,signal_note,here,lit(p),int(data.get("revision",0)),f.event,f.done.size(),c.goal_text(),c.handbook.tracked_place,
+	var signature=[state,signal_note,here,lit(p),int(data.get("revision",0)),Pages.live_key(f,sketch_reader),c.goal_text(),c.handbook.tracked_place,
 		p.inventory.equipped,pages_minute(),c.phone_power.docked(),c.phone_power.dropped()]
 	if signature!=shown:
 		shown=signature

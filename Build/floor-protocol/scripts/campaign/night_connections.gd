@@ -1,0 +1,104 @@
+extends RefCounted
+## The two scraps on a notebook leaf. No quest state, unlocks or event queue.
+## Use the recorded wording and identifiers; never manufacture a missed clue.
+const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
+const Minutes=preload("res://scripts/campaign/crossed_minutes.gd")
+
+static func pair(title: String,first: Array,second: Array,note: String,back: String="") -> Dictionary:
+	return {"title":title,"first":first,"second":second,"note":note,"back":back}
+
+static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
+	var f: Dictionary=data.five_day
+	var d: Dictionary=f.get("done",{}) if active else {}
+	var b: Dictionary=f.get("branches",{})
+	var w: Dictionary=f.get("world",{})
+	var codes: Dictionary=f.get("codes",{})
+	var facts: Dictionary=data.get("evidence",{})
+	var history: Array=f.get("history",[])
+	match id:
+		"D1-01":
+			if facts.has("five_repair_callback") and codes.has("repair"):
+				var tail="维修单尾号　"+str(codes.repair)
+				return pair("猫眼里的四位数",["周师傅举起的手机",tail],["回拨物业",tail],"他一直举着，等我自己看清。")
+			if b.get("asked_about_knock",false):
+				return pair("第一声敲门",["我家门外","有人敲过门。"],["老周的回信","不是我。我还在路口。"],"那我刚才差点给谁开了门？")
+		"D1-02":
+			if not facts.has("five_aunt_sms"): return {}
+			if facts.has("five_aunt_callback") and d.has("question"):
+				return pair("两个张阿姨",["通讯录里拨出去的电话","我今天肯定回不来。"],["回家路上","回来了呀。来，阿姨给你开门。"],"我听了好多年，两个声音我都认得。")
+			var stamps=Minutes.stamps(f)
+			if not stamps.is_empty():
+				return pair("差了两分钟",["本机 · 收到三条短信",stamps.front()],["张阿姨 · 最后一条短信",stamps.back()],"是我的表慢了？")
+		"D1-03":
+			if facts.has("five_aunt_sms") and (d.has("ask") or b.has("door")):
+				var plea="东西给我。" if b.get("aunt_exposed",false) else "开一下门，就拿个东西。"
+				return pair("同一只箱子",["101 的短信","先放你家啊，别搁我门口。"],["我家门外",plea],"她最怕箱子留在门口。可她人呢？","D1-02")
+		"D1-04":
+			var number=str(w.get("community_call",{}).get("incident",""))
+			if facts.has("five_community_callback") and not number.is_empty():
+				return pair("挂掉，再打回去",["陌生号码来电","受理号　"+number],["通讯录 · 社区值守","受理号　"+number],"这回是对方先请我挂的。","D1-01")
+		"D1-05":
+			if not active or d.has("bag") and d.has("receipt"):
+				return pair("退的是什么",["便利店 · 小票","手电一支，在我手里。"],["来换货的人 · 袋子里","只有电池。"],"他是来换手电，还是来叫人开门？")
+		"D2-01":
+			if facts.has("five_courier_station") and (d.has("label") or b.get("saw_food_label",false) or b.get("courier")=="reject"):
+				return pair("两张面单",["驿站 · 订单尾号 "+str(codes.get("order","")),"摄像头，灰纸箱。"],["门口 · 保温箱","速冻披萨。"],"这次，门口的人连我买了什么都知道。","D1-03")
+		"D2-02":
+			if not active or d.has("voice"):
+				var line="帆布我等机器停了再取。"
+				return pair("第二遍",["04 号洗衣机旁 · 我",line],["员工间门后",line],"我说这话时，机器还在转。")
+		"D2-03":
+			if not active or d.has("empty") and d.has("tag"):
+				return pair("插头垂在半空",["三号检修位","这儿漏了！来个人！"],["人走以后 · 旧对讲器","这儿漏了！来个人！"],"在洗衣房，我听过自己的声音。","D2-02")
+		"D2-04":
+			if facts.has("five_red_cord"):
+				var wash=str(w.get("backwash",""))
+				if wash in ["wet","dry"]:
+					var line="您有一件影子留在本机。" if wash=="dry" else "您带走的不是自己的影子。"
+					return pair("回了一礼",["洗衣房 · 04 号回执",line],["楼梯转角 · 喜门","我一弯腰，腕上多了根红绸。"],"灯下，谁跟着我一起弯了腰？","D2-02")
+		"D3-01":
+			if facts.has("five_hospital_callback"):
+				return pair("淋湿的领条",["门外 · 医院后勤","领取单　H03-17"],["总机转护士站 · 林护士","H03-17，是我们派去的。"],"他也说了那两个字。等着。","D1-01")
+		"D3-02":
+			if d.has("wheelchair") or not active:
+				return pair("隔离门两边",["轮椅上的人","护士，我老婆找着没有？"],["隔离门外","护士，我老婆找着没有？"],"这次，被学去的是一句求人帮忙的话。","D2-02")
+		"D3-06":
+			if facts.has("five_hot_rice") and facts.has("five_red_cord"):
+				return pair("第七个座位",["昨夜 · 喜门","回了一礼，腕上多了一根红绸。"],["今夜 · 白门","饭还热着。席签上写着「当值人」。"],"他们等的究竟是谁？","D2-04")
+		"D4-01":
+			if facts.has("five_group_camera"):
+				return pair("谁跟谁一起来的",["门口 · 登记表","侧巷。同行：无。"],["门前 · 摄像头","三个人，走的同一条路。"],"还好，那天把镜头朝向了台阶。","D2-01")
+		"D4-02":
+			if int(f.get("local_order",{}).get("loaves_received",0))>0 and b.get("donation")=="donate":
+				return pair("一来一回",["昨天送出去的 · H03-17","绿箱子里，一块干净帆布。"],["今天捎回来的 · H03-17","林护士托人带的面包。"],"我还以为那张领条用完就作废了。","D3-01")
+		"D4-04":
+			if facts.has("five_cut_shadow") and facts.has("five_red_cord"):
+				return pair("它还记得",["喜门 · 红绸","我照着她的样子行礼。"],["戏门 · 剪线以前","我站直了，影子还在行礼。"],"在喜门前，是我学她。","D2-04")
+		"D5-03":
+			if facts.has("five_blueprint") and facts.has("five_plate") and codes.has("section"):
+				var plate="维护段　"+str(codes.section)
+				return pair("井下的路标",["车库红柜 · 原图",plate],["分隔闸旁 · 铭牌拓印",plate],"黑里摸路，手里总算有个准数。","D5-02")
+		"D5-05":
+			if not facts.has("five_wire_notice"): return {}
+			if facts.has("five_correction") and not active and "D1-02" in history and facts.has("five_aunt_sms"):
+				var stamps=Minutes.stamps(f)
+				if not stamps.is_empty():
+					return pair("又是两分钟",["第一天 · 本机和最后一条短信",stamps.front()+"     /     "+stamps.back()],["今夜 · 墙上喇叭和正式更正",Film.wire_time(codes)+"     /     "+Film.correction_time(codes)],"那天，我以为是自己的表慢了。","D1-02")
+			if facts.has("five_radio_standby"):
+				return pair("两种声音",["墙上的喇叭","免检上车，关闭其他通信设备。"],["电池收音机 · 正式频道","原地待命。"],"要是我听话关了它呢？","D5-01")
+			if (d.has("archive") or not active) and facts.has("five_tv_baseline"):
+				return pair("哪一条作准",["白天 · 电视","先核验，保持通信。"],["墙上的喇叭","免检，关闭其他通信设备。"],"总得留一个声音，听听它怎么说。","D5-01")
+		"D5-07":
+			if facts.has("five_injury_record") and "D3-02" in history:
+				var minute=int(f.get("injury",{}).get("time",-1))
+				if minute>=0:
+					return pair("留白的那一格",["第三天 · 林护士","要是真伤着了，记一下几点。"],["伤情卡 · 时间","%02d:%02d　前臂咬伤"%[minute/60,minute%60]],"这回，不用她指给我看了。","D3-02")
+		"E-01":
+			if facts.has("five_correction") and facts.has("five_dawn_broadcast") and codes.has("batch"):
+				return pair("等到了",["夜里 · 更正通告","推迟到今天六点。"],["清晨 · 正式频道","第"+str(codes.batch)+"批，黄线后核验。"],"这回终于说到我们了。","D5-05")
+		"E-02":
+			if w.get("evacuation",{}).get("card_return",{}).get("returned",false) and facts.has("five_injury_record"):
+				return pair("一张传回来的卡",["送到前排的伤情卡","林护士留下的时间格，填好了。"],["现在 · 交回手里","纸还是那张纸。"],"有人接过，有人记得还给我。","D5-07")
+			if (d.has("answer") or not active) and facts.has("five_repair_callback") and "D1-01" in history:
+				return pair("肯等的人",["第一天 · 我家门外","老周把单子举到猫眼前。"],["今天 · 黄线那边","接应员举起了证件。"],"两个都肯等我打完电话。","D1-01")
+	return {}

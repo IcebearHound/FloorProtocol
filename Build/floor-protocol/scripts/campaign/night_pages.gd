@@ -4,65 +4,66 @@ extends RefCounted
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
+const Threads=preload("res://scripts/campaign/night_connections.gd")
 const START={
-	"D1-01":"早上八点，床头的电话没响。\n信号倒是满格，一个网页也打不开。",
-	"D1-02":"周师傅走的时候，提起昨晚有人来抄表。\n楼下那位阿姨没给开门。",
-	"D1-03":"包裹放好了。我故意把面单朝下。\n她再来，我得贴着猫眼看仔细。",
-	"D1-04":"电话响了。现在连我自己报出名字，\n听起来都像在冒充谁。",
-	"D1-05":"灯灭了。窗户上只剩我的脸。\n得找个亮着灯的地方，买支手电。",
-	"D2-01":"睡前我把订单号写在手背上。\n早上一看，枕套上也印了一份，反的。",
-	"D2-02":"外套搭在胳膊上，袖子还在滴水。\n洗衣房门上写着：请勿混洗。",
-	"D2-03":"预约单上，领取地点是加油站。\n不知道那里还有没有电。",
-	"D2-04":"客厅东窗正对着职工宿舍。\n小时候停电，她闪两下手电，我回一下。",
-	"D3-01":"门把手上缠的那一圈布，夜里没动过。\n至少我这边没动过。",
-	"D3-02":"医院里连地板上都有线。\n从前来看病，从来没注意过。",
-	"D3-03":"小店里飘出一点焦面粉味。\n有一会儿，我真把今天当成了星期天。",
-	"D3-04":"街上有人在跑。有人在喊慢一点。\n我站在原地，想听清他们在喊谁。",
-	"D3-05":"东门关上那一下，我肩膀都震麻了。\n家里那几扇薄门，经得起几下？",
-	"D3-06":"屋里一静，冰箱的声音就特别大。\n刚才压缩机停了。还有一个声音。",
-	"D4-01":"我把昨天的事从头写了一遍。\n光凭一个人说的话，什么都能说通。",
-	"D4-02":"社区说还能出门一趟。\n我把要带回来的东西写在鞋盒盖上。",
-	"D4-03":"醒来以后我不敢马上转身。\n床边那块地板，平时踩上去会响。",
-	"D4-04":"我在脑子里把车库到侧院的路走了三遍。\n哪儿能拐弯，哪儿只能往前。",
-	"D5-01":"天刚亮，电视里传来一串短音。\n我把笔握得太紧，纸都扎破了。",
-	"D5-02":"住了这么久，家里的每一扇门我都认得。\n可我从来没数过脚下的。",
-	"D5-03":"纸上的线很细，画到一半还断了。\n底下的人靠什么认路？",
-	"D5-04":"这次收拾东西，我只带能用上的。\n照片背面写着日期，我又看了一眼。",
-	"D5-05":"我把收音机的音量拧小一格。\n要能听清里面的话，也要听得见门外。",
-	"D5-06":"这张纸蹭了一手灰。\n顾不上写字了。",
-	"D5-07":"还没天亮。手一直在抖。\n先把要用的东西一样样摆开。",
-	"E-01":"闹钟没响，天还是亮了。\n出发前再核一遍手里的东西。",
-	"E-02":"到了这儿，所有人都在往前挤。\n我想起第一天，周师傅还站在门外。",
+	"D1-01":"八点。我把手机举到窗边，又放下。\n信号一直是满的，网页还是一片白。",
+	"D1-02":"老周说，昨晚有人敲过 101 的门。\n他刚走，101 的张阿姨就发来了消息。",
+	"D1-03":"纸箱搁在餐桌上，还没来得及松口气，\n敲门声就跟到了我家。",
+	"D1-04":"外头刚静下来，又有电话。\n屏幕上光有一串数字，没名字。",
+	"D1-05":"订好的摄像头明天才到。\n偏偏今晚，整排房子的灯都灭了。",
+	"D2-01":"睡前把订单尾号写在了手背上。\n早上枕套上也有一份，反的。",
+	"D2-02":"刚装好镜头，社区又来托我跑一趟。\n洗一件外套，替人收一块干净帆布。",
+	"D2-03":"社区给我留了台电源。\n今晚要是再停电，门口那双眼睛还能用。",
+	"D2-04":"刚充满电，电话亮了。是老周。\n这回轮到他找我了。",
+	"D3-01":"从洗衣房带回的帆布还叠得好好的。\n门外有人。我想起社区提过的领条。",
+	"D3-02":"护士站刚托我送一车密封用品。\n不知道能不能见到接我电话的林护士。",
+	"D3-03":"小满明天歇业。店主留了靠窗那一桌。\n我已经很久没跟人好好吃过一顿饭了。",
+	"D3-04":"店主让我托住盒底，别把晚饭撒了。\n我现在只想赶在东门关上以前进去。",
+	"D3-05":"小区门那么厚，合上时还直打颤。\n家里那四扇呢？",
+	"D3-06":"我把老周看过的照片又放大了一回。\n玻璃边上那截锁舌，隔着窗都够得到。",
+	"D4-01":"昨晚还贴在窗边的气声听不见了。\n今天门前来了三个人。",
+	"D4-02":"东门是我亲手关的。\n现在要出去找吃的，得另问一条路。",
+	"D4-03":"我没敢翻身。\n床边那块地板，踩上去会响。",
+	"D4-04":"白天练习时，怕警报吵到邻居。\n现在恨不得它响到街对面。",
+	"D5-01":"北巷的画面断了一夜。\n天刚亮，电视忽然响了。",
+	"D5-02":"街上已经走不通了。社区来信说，\n我家地板底下还有一条路。",
+	"D5-03":"闸门没电，锁不住。真要从这儿走，\n谁知道会有什么先从那头过来。",
+	"D5-04":"闸门锁住了。昨晚备在卫生间的食水，\n现在倒是离退路最近的东西。",
+	"D5-05":"我把收音机的音量拧小一格。\n要听得清广播，也要听得见地板底下。",
+	"D5-06":"广播说六点才走。\n底下已经有人等不及了。",
+	"D5-07":"盖板扣住了。袖子上全是血。\n林护士给的那张卡，我收在哪儿了？",
+	"E-01":"窗口的天一点点发白。六点了。\n昨晚只改了时间，没说轮到谁。",
+	"E-02":"过了桥，我一眼就看到了地上那条黄线。\n医院里也有这么一条。",
 }
 const END={
-	"D1-01":"周师傅把钳子还给我，问昨晚有人来抄表没有。楼下那位阿姨没敢开门。",
-	"D1-02":"她用右手举起钥匙，右边衣领上别着一朵白花。我看得很清楚，有一瓣短了一截。",
-	"D1-03":"量完窗框，铅笔头断在了木头里。夜里得离那块板远点。",
-	"D1-04":"接电话和自己拨出去，原来是两件事。订单留在手机里，明天照着收。",
-	"D1-05":"我把手电放在伸手就够得着的地方。关门时，特意又往外看了一眼。",
-	"D2-01":"门口和侧院都装了摄像头。屏幕上那一小块台阶，我现在闭眼都能画。",
-	"D2-02":"机器停下来的时候，我还以为是自己耳朵聋了。门楔我收下了。",
-	"D2-03":"充电时我盯着最后一格灯。它亮起来，我才想起该眨眼。",
-	"D2-04":"三盏灯都亮了。跑到大路上，我才敢回头去数。",
-	"D3-01":"护士站的电话接通以后，我又让对方把领取单从头念了一遍。",
-	"D3-02":"我把伤情记录卡夹在医疗包里。林护士教的顺序，趁还记得先写下来。",
-	"D3-03":"纸盒底洇了一个油圈。最后一炉出炉的时候，店里谁也没催。",
-	"D3-04":"东门关上了。我贴着门喘了好一会儿才听清，另一边也有人在喘。",
-	"D3-05":"四处门都亲手试过了。我把最后一枚螺丝拧紧，又多拧了半圈。",
-	"D3-06":"天快亮的时候，后门暂时堵住了。窗边的气声还黏在我耳朵里。",
-	"D4-01":"三个人的话能对上。可一个人说完，另外两个才开口。",
-	"D4-02":"东西收进了一楼卫生间。夜里从床到门要走几步，我也试了一遍。",
-	"D4-03":"录像有尽头。切到实时画面，人还站在卧室门外。",
-	"D4-04":"机器狗的画面再没回来。屋里一间一间看过了，我还是不敢喊名字。",
-	"D5-01":"我把广播编号抄了两遍。那段声音停了很久，外面还没散。",
-	"D5-02":"房子底下藏着另一条路。纸在折痕上快断了，我拿胶带粘了一遍。",
-	"D5-03":"手摇到最后几圈，掌心磨破了。拓印和原图放在一起，回去再看。",
-	"D5-04":"横杆扣上了。浴室里每个人的呼吸声都很近。",
-	"D5-05":"更正通告到了。最早叫人往下走的，偏偏说得最像真的。",
-	"D5-06":"闩扣住了。松开手以后，还能看见把手的形状印在掌心里。",
-	"D5-07":"伤情卡上的时间是我写的。后来眯了一会儿，再睁眼，天就亮了。",
-	"E-01":"走过桥，我把拓印又摸了一遍。还在。",
-	"E-02":"登记处问住址。我差一点说成了门牌背面那个倒着的号码。",
+	"D1-01":"老周说 101 昨晚有人来抄表。\n他赶下楼的时候，走廊里已经没人了。",
+	"D1-02":"我还是把纸箱带了回来。\n取件码底下那句「别搁我门口」，我没删。",
+	"D1-03":"人总算隔在了外头。\n餐桌上那只箱子还在原处。",
+	"D1-04":"社区联系上了张阿姨。她还在城西。\n我订了两台摄像头，得看看人从哪儿来。",
+	"D1-05":"我用手电照着纸地图，一直走回家。\n躺下前，又伸手摸了一下开关。",
+	"D2-01":"门前和侧院的画面都亮了起来。\n原来从台阶绕到侧面，只用走这么几步。",
+	"D2-02":"她把门楔塞给我。临走又叮嘱了一遍，\n听见声音，先看看人在哪儿。",
+	"D2-03":"三号位隔开以后，我才敢去领电源。\n盯着最后一格灯，一直盯到它亮起来。",
+	"D2-04":"跑出后巷，老周只问人齐不齐。\n他没问我看见了什么。",
+	"D3-01":"护士站认得领条。林护士还问我，\n能不能帮忙送一车密封用品进去。",
+	"D3-02":"我把伤情卡夹在医疗包里。\n时间那格，林护士特意指给我看过。",
+	"D3-03":"热气从纸盒边上钻出来，糊了玻璃。\n我擦开一小块，街上的人都在跑。",
+	"D3-04":"侧门扣紧了。我靠在门上喘了好一阵。\n才听出来，另一头也有人在喘。",
+	"D3-05":"四道门都试过了。发了照片给老周，\n他偏偏一眼看中了玻璃旁的锁。",
+	"D3-06":"破口堵上了。刚挨着枕头，\n窗玻璃上又贴过来一口气。",
+	"D4-01":"三个人轮流替对方作证。\n我把他们的名字写成了一圈。",
+	"D4-02":"水和吃的都收进了一楼卫生间。\n关了灯，我把过去的路又走了一遍。",
+	"D4-03":"录像断在车库。切回实时画面，\n卧室外面，站着人。",
+	"D4-04":"机器狗最后传回来的是北巷的地面。\n屋里都查过了。我还给它留着充电的地方。",
+	"D5-01":"电视里说，暂定零点半撤离。\n外面挤满了人。地面上哪还有路？",
+	"D5-02":"检修图画到地铁闸那一笔，纸磨薄了。\n屋里的指示窗说，那道闸已经失电。",
+	"D5-03":"摇到最后几圈，手掌都硌麻了。\n我把拓印折好，夹回原图的同一段。",
+	"D5-04":"把门从里面锁好了。\n食水、图纸、工具，全挨在脚边。",
+	"D5-05":"收音机把出发时间改到了六点。\n催得最急的那个声音，后来一句也没再说。",
+	"D5-06":"闩扣上了。我好不容易抽回胳膊，\n袖口下多了一排牙印。",
+	"D5-07":"我把伤情卡放在最上面，给接手的人看。\n等我再抬头，天亮了。",
+	"E-01":"照着拓印选了路，一直走到桥那头。\n回头点人时，我又从头数了一遍。",
+	"E-02":"登记时，有人要我把名字再报一遍。\n这一次，我等他一笔一画写完。",
 }
 const CHOICES={
 	"invitation":{"excuse":"没跟她进门","accuse":"当面质问了她","speaker":"让她听了电话外放","enter":"跟她进了屋","retreat":"在门槛前退了回来"},
@@ -70,9 +71,169 @@ const CHOICES={
 	"courier":{"open":"放行了送货人","reject":"拒收保温箱"},
 	"donation":{"donate":"捐出了帆布","decline":"把帆布留在了家里"},
 	"visitors":{"open":"给三人开了门","reject":"没有放行"},
-	"broadcast_choice":{"wait":"等了更正通告","descend":"下去核实过"},
+	"broadcast_choice":{"wait":"留在原地等通知","descend":"打开了活地板"},
 	"power_priority":{"power_light":"把电留给了灯","power_camera":"优先保住监控"},
 }
+
+## Write from this visit, not from what the next chapter needs us to know.
+## Only durable observations and choices survive turning the page.
+static func recollection(f: Dictionary,id: String,active: bool) -> String:
+	var d: Dictionary=f.get("done",{}) if active else {}
+	var b: Dictionary=f.get("branches",{})
+	var world: Dictionary=f.get("world",{})
+	match id:
+		"D1-01":
+			if d.has("network"): return END[id]
+			if d.has("pliers"): return "老周接过钳子，顺口提起 101。\n昨晚有人敲她家门，说是来抄表的。"
+			if d.has("admit"): return "他在屋里摆弄接头，我在旁边听着。\n几声咔嗒，比他说什么都叫人放心。"
+			if d.has("callback"): return "打电话前，还怕他嫌我多事。\n隔着猫眼一看，单子还好好地举着。"
+			if d.has("slip"): return "他把单号举到猫眼前。隔着这层玻璃，\n小小几个数字，倒比脸看得清楚。"
+			if d.has("repair_sms") and b.get("asked_about_knock",false): return "老周说他还在路口。\n我把耳朵从门上挪开了。"
+		"D1-02":
+			if d.has("threshold") or b.get("saw_cup",false) or b.get("invitation")=="retreat":
+				return "我知道那阵水声哪里不对了。\n桌上就一只杯子，杯底朝上。"
+			match b.get("invitation",""):
+				"enter": return "好歹跑出来了。过门槛的时候，\n纸箱的棱在我胳膊上硌出一道印。"
+				"speaker": return "我把电话开了外放。\n她听见自己的声音，朝我扑了过来。"
+				"accuse": return "「你到底是谁？」我才问了这一句，\n她就冲了过来。"
+				"excuse": return "我随口推说一会儿再去。\n她倒像是当了真。"
+			if d.has("private_call"): return "听筒里的人还在城西。\n我没敢把电话从耳边拿下来。"
+			if d.has("question") or d.has("pressure"): return "短信说先放我家。见了面，\n她改口让我交给她。"
+			if d.has("sms"): return "我把取件码抄在手背上。\n又看了一遍她特地嘱咐的最后一句。"
+		"D1-03":
+			if d.has("open") or not active and b.get("door")=="open":
+				return "她一进来就朝人扑。\n说是来拿箱子的，连桌子都没看一眼。"
+			if not active and b.get("door")=="refuse": return "我守着前门，她去砸了侧窗。\n量完窗框，铅笔头断在了应急板上。"
+			if d.has("window"): return "我还以为她在门口。\n侧窗的碎玻璃，落了满地。"
+			if d.has("ask") and b.get("aunt_exposed",false): return "「东西给我。」\n她这次连句客套话都省了。"
+		"D1-04":
+			if d.has("callback"): return "受理号对得上。张阿姨还在城西。\n我对着餐桌上那只纸箱，站了好久。"
+			if d.has("incoming"): return "电话那头的人竟然让我挂了重打。\n上一次肯这么等我的是老周。"
+		"D1-05":
+			if d.has("paper_map"): return "许店长塞给我一张纸地图。\n上回有人怕我找不到家，还是小时候。"
+			if d.has("bag") and d.has("receipt"): return "袋子里只有电池。小票上那支手电，\n这会儿还握在我自己手里。"
+		"D2-01":
+			if not active and b.get("courier")=="open": return "我以为他是要腾出手来递箱子。\n把他挡回去才发现，货还在台阶上。"
+			if d.has("receive"): return "两台镜头都在。如果昨天就装好了，\n我能看见她是怎么走到门前的。"
+			if (d.has("label") and d.has("station")) or not active and b.get("courier")=="reject":
+				return "驿站说是灰纸箱。门外那人怀里，\n却是一只贴着速冻披萨面单的保温箱。"
+		"D2-02":
+			if d.has("voice"): return "里面那个人，连我刚才在什么地方\n停了一口气，都学得一模一样。"
+			if d.has("admin"): return "柜台那位也转过头。刚才叫我进去的，\n明明是她的声音。"
+			if d.has("load"): return "「帆布我等机器停了再取。」\n机器太响，我说得格外慢。"
+		"D2-03":
+			if d.has("empty") and d.has("tag"): return "那人已经走远了。旧对讲器还在喊。\n插头就垂在我眼前。"
+			if d.has("cart"): return "一听见有人喊，我就想过去。\n洗衣房那位临走时怎么说的来着？"
+		"D2-04":
+			if d.has("seventh"): return "我欠了欠身，算是还她一礼。\n再抬头，腕子上系了根红绸。"
+			if d.has("escape"): return END[id]
+			if d.has("call"): return "老周走不开。电话那头一句一句教我，\n这回，换我来修。"
+		"D3-01":
+			if b.get("donation")=="decline": return "我说想留着布，他就去问下一家了。\n没有追问我要留着做什么。"
+			if b.get("donation")=="donate":
+				if world.get("hospital_visit",{}).get("collected",false):
+					return "他拿走帆布的时候，我还贴着门听。\n这回，外头只剩一阵远去的脚步声。"
+				if not active or d.has("place"): return "布放进了绿箱子。\n说好了，等我把门关严他再来取。"
+			if d.has("hospital"): return "林护士认得 H03-17。\n等我挂了电话，门外的人还在等。"
+			if d.has("ask"): return "外面那个人说，可以等我打完电话。\n老周那天也是这么等着。"
+		"D3-02":
+			if d.has("record"): return "「要是真伤着了，记一下几点。」\n我把那张卡翻过来看了看。"
+			if d.has("extension"): return "他妻子在另一个区。挂了内线，\n我才发现手还按在隔离门上。"
+			if d.has("wheelchair"): return "他问护士，老婆找着没有。\n门外跟着问了一遍，一字不差。"
+			if (d.has("cargo") or d.has("lane")) and b.get("donation")=="donate":
+				return "H03-17，早上写在绿箱子上。\n这几笔，我已经认得了。"
+		"D3-03":
+			const Album=preload("res://scripts/campaign/booth_album.gd")
+			var photo=world.get("pizza",{}).get("souvenir")
+			if not active or d.has("share") and not d.has("pack"):
+				if photo==Album.EMPTY: return "有人朝空位举了杯。店主看着窗边，\n说她从前就爱坐那儿。"
+				if photo==Album.FRIENDS: return "店主说，开业那天也是我们桌最热闹。\n他记得。我自己都快忘了。"
+			if d.has("pack"): return "店主还在嘱咐我托住盒底。电话一响，\n话就变成了「你说谁进去了？」"
+			if d.has("gather"): return "汽水里的小泡挨个冒上来。\n有一会儿，我真把今天当成了星期天。"
+		"D3-05":
+			if d.has("weakness"): return END[id]
+		"D3-06":
+			if d.has("rest"): return END[id]
+			if d.has("seventh"): return "第七席还摆着一碗热饭。\n该写人名的地方，只写了「当值人」。"
+			if d.has("breach"): return "加固过的门框还好好的。\n碎的偏偏是老周指给我看的那块玻璃。"
+		"D4-01":
+			if b.get("visitors")=="open": return "开门只用了一下。等把人都隔回外面，\n我连谁先挤进来的都想不起来了。"
+			if d.has("camera") or not active and b.get("visitors")=="reject":
+				return "表上填着「同行：无」。录像停下来，\n三个人的脚都落在同一条路上。"
+			if d.has("callback"): return "门外三个人抢着答话。\n社区的回答倒很短。今天不入户。"
+		"D4-02":
+			if int(f.get("local_order",{}).get("loaves_received",0))>0:
+				return "H03-17。昨天还夹在绿箱子上，\n今天跟着一袋面包回来了。"
+			if d.has("lure"): return "试完最后一段路，机器狗回到充电座。\n这回，楼下终于静了。"
+		"D4-03":
+			if d.has("record"): return "我把车库那段倒回去又看了一遍。\n看到它断掉的地方，才想起切回实时。"
+		"D4-04":
+			if d.has("seventh"): return "谢幕了。剪刀合上以前，\n幕布上那个我，还在给人行礼。"
+			if d.has("signal"): return "我白天才带它认过那条路。\n画面一黑，我下意识去看充电座。"
+		"D5-01":
+			if d.has("broadcast"): return "我把「预计」两个字圈了起来。\n零点半。什么时候动身，还要等通知。"
+		"D5-02":
+			if d.has("indicator"): return END[id]
+			if d.has("folder"): return "图上的线一直通到地铁。\n起点就在我每天刷牙的地方。"
+		"D5-03":
+			if d.has("rubbing"): return END[id]
+		"D5-04":
+			if b.get("extra_bar",false): return "我多扣了一道横杆。\n坐下来时，后脚跟正好挨着它。"
+		"D5-05":
+			if d.has("back"): return "盖板又合上了。以前听着嫌吵的电流声，\n这会儿还好没关。"
+			if d.has("inspect"): return "白线那边一直不见动静。\n喇叭催得倒急。"
+			if d.has("radio"): return "墙上的喇叭催人走，收音机叫人等。\n两边说的都是槐荫里。"
+			if d.has("wire"): return "我听得很清楚。免检。\n那白天说的那些检查呢？"
+		"D5-07":
+			if d.has("record") or not active:
+				var minute=int(f.get("injury",{}).get("time",-1))
+				if minute>=0:
+					var line="我把时间那一格描重了一遍。"
+					match b.get("power_priority"):
+						"power_light": line="灯下看得清了。门外的事只能靠听。"
+						"power_camera": line="监控还亮着。我用手电又照了一遍卡。"
+					return "前臂，%02d:%02d。林护士教我填过这张卡。\n%s"%[minute/60,minute%60,line]
+		"E-01":
+			if d.has("radio"): return "收音机报了批次。我把手指按在拓印上，\n等它把维护段号再念一遍。"
+		"E-02":
+			if world.get("evacuation",{}).get("card_return",{}).get("returned",false):
+				return "伤情卡从前排一只手传到另一只手。\n从医院带出来时，时间那一格还是空的。"
+			if d.has("answer"): return "第一天，等我打完电话的是老周。\n今天，黄线那头也有人肯等。"
+			if d.has("batch"): return "接应员把证件举在灯下。我想起老周，\n隔着猫眼，伸直了胳膊。"
+	return START[id] if active else END[id]
+
+## Two players can finish unrelated steps in either order. The catalog (or
+## sorted keys in a restored save) cannot tell us which really happened last.
+static func last_receipt(data: Dictionary,definition: Dictionary) -> String:
+	var f=data.five_day
+	var done=f.get("done",{})
+	var receipts=[]
+	for task in definition.tasks:
+		if done.has(task.id):
+			var line=Rules.task_receipt(f.event,task,f)
+			if line!=task.title: receipts.append(line)
+	if receipts.is_empty(): return ""
+	if done.size()==1: return receipts.front()
+	var log=data.get("dialogue_log",[])
+	for i in range(log.size()-1,-1,-1):
+		var row=log[i]
+		if row.get("kind")!="activity" or int(row.get("day",-1))!=int(data.get("day",0)): continue
+		var line=str(row.get("text","")).get_slice("  ·  ",0)
+		if line in receipts: return line
+	return ""
+
+static func reader_for(c) -> String:
+	var world=c.public.five_day.get("world",{})
+	if not world.has("false_platform") and not world.get("siege",{}).has("portraits"): return ""
+	return preload("res://scripts/campaign/near_callers.gd").reader(c)
+
+static func live_key(f: Dictionary,reader: String) -> Array:
+	var w=f.get("world",{})
+	var platform=w.get("false_platform",{})
+	return [f.event,f.get("done",{}).keys(),f.get("branches",{}).duplicate(),
+		w.get("hospital_visit",{}).get("collected",false),w.get("pizza",{}).get("souvenir"),
+		w.get("evacuation",{}).get("card_return",{}).get("returned",false),
+		float(platform.get("seen",{}).get(reader,0.))>=3.,platform.get("returned",false)]
 
 static func pages(data: Dictionary,signal_note: String="",reader: String="") -> Array:
 	var f=data.five_day
@@ -89,17 +250,33 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 	var returned=Fare.sent(f.get("world",{}).get("evacuation",{}))
 	var reached=Handle.home_safe(f)
 	var scored=Handle.TOOL in f.get("injury",{}).get("used",[])
+	# At intake E-02 is still the last event, but it has already closed.
+	var history: Array=f.get("history",[])
+	var sequence=history.duplicate()
+	if f.event not in history: sequence.append(f.event)
 	var result=[]
-	for id in f.get("history",[])+[f.event]:
+	for id in sequence:
 		if not START.has(id) or not Rules.catalog().has(id): continue
 		var definition=Rules.catalog()[id]
-		var active=id==f.event
-		var entry={"id":id,"day":int(definition.day),"live":active,"choice":"",
+		var active=id==f.event and id not in history
+		var codes=f.get("codes",{})
+		var entry={"id":id,"day":Rules.event_day(definition,codes),"live":active,"choice":"",
 			"clock":Clock.text(data) if active else "%02d:%02d"%[int(definition.minute)/60,int(definition.minute)%60],
 			"heading":Rules.field_title(data) if active else Rules.field_title({"five_day":{"event":id,"done":{}}}),
-			"body":START[id] if active else END[id]}
+			"body":recollection(f,id,active)}
 		for group in definition.get("groups",[]):
-			entry.choice=CHOICES.get(group,{}).get(f.branches.get(group,""),"")
+			entry.choice=CHOICES.get(group,{}).get(f.get("branches",{}).get(group,""),"")
+		if id=="D5-05":
+			if not active: entry.clock=Rules.Film.wire_time(codes)
+			# The team can come back without everyone having looked down the tracks.
+			var back=f.get("world",{}).get("false_platform",{}).get("returned",false)
+			if back or active and f.get("done",{}).has("back"):
+				entry.choice="重新关上了活地板"
+				if again: entry.body="二号站台没有车。沿原路往回走，\n手一直没敢松开扶手。"
+			elif active and again:
+				entry.body="我顺着铁轨看到尽头。\n广播里催着上车的地方，空荡荡的。"
+		var connection=Threads.for_page(data,id,active)
+		if not connection.is_empty(): entry["thread"]=connection
 		if id=="D4-03":
 			var palm=f.get("world",{}).get("intrusion",{}).get("palm",{})
 			if palm.get("released",-1.)>=0:
@@ -127,8 +304,7 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 			if id=="D2-04" and not signal_note.is_empty(): entry.body=signal_note
 			var done=f.get("done",{})
 			entry["done"]=done.size()
-			for action in definition.tasks:
-				if done.has(action.id): entry["previous"]=str(action.title)
+			entry["previous"]=last_receipt(data,definition)
 		result.append(entry)
 	return result
 

@@ -44,6 +44,9 @@ func leaves() -> Array:
 	var sides=[]
 	if has_fare(): sides.append("fare")
 	if has_ticket() or has_sketch(): sides.append("sketch")
+	# Physical paperwork always takes the whole right page at its source.
+	if not pages.is_empty() and not nearby and not receipt() and sheet().has("thread"):
+		sides.append("thread")
 	sides.append("slip")
 	return sides
 
@@ -100,7 +103,7 @@ func entering() -> bool: return not slip.is_empty() and slip.state=="read" and n
 func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17):
 	var b=Button.new()
 	b.name="Note_"+key
-	if key in ["sketch","slip","fare"]: b.clip_text=true
+	if key in ["sketch","slip","fare","thread"]: b.clip_text=true
 	b.accessibility_name=caption
 	b.text=caption
 	b.focus_mode=FOCUS_ALL; b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
@@ -110,7 +113,7 @@ func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17)
 	b.add_theme_color_override("font_color",fg)
 	for mode in ["normal","hover","pressed","focus"]:
 		var style=StyleBoxFlat.new()
-		if key in ["sketch","slip","fare"]:
+		if key in ["sketch","slip","fare","thread"]:
 			style.content_margin_left=6.
 			style.content_margin_right=6.
 		style.set_corner_radius_all(2)
@@ -153,7 +156,10 @@ func rebuild():
 		var key=Pad.label("F")+" · "
 		var label=slip.title if slip.title.length()<=4 else "水务联单"
 		var titles={"slip":label,"sketch":"东门纸牌" if has_ticket() else "北窗速写","fare":"票根" if page.get("returned",false) else "返程票"}
-		var width=116 if inserts.size()==3 else 123
+		titles["thread"]="对照页"
+		if inserts.size()==4:
+			titles={"slip":"水务","sketch":"纸牌" if has_ticket() else "速写","fare":"票根" if page.get("returned",false) else "船票","thread":"对照"}
+		var width={4:90,3:116}.get(inserts.size(),123)
 		for i in inserts.size():
 			var side=inserts[i]
 			var box=Rect2(1012-(inserts.size()-i)*(width+6),53,width,39)
@@ -161,7 +167,16 @@ func rebuild():
 			var b=tab(side,caption,box,choose_insert.bind(side),side==insert(),16)
 			if side=="slip": b.accessibility_name=slip.title
 		var head="值夜簿，%s。%s。"%[page.heading,page.body]
-		if insert()=="fare":
+		if insert()=="thread":
+			var clue=page.thread
+			accessibility_name=head+"%s。%s：%s。%s：%s。%s"%[clue.title,clue.first[0],clue.first[1],clue.second[0],clue.second[1],clue.note]
+			if not clue.back.is_empty():
+				for i in leaf:
+					if pages[i].id==clue.back:
+						var caption="回看   第 %d 天  ·  %s"%[pages[i].day,pages[i].heading]
+						tab("recall",caption,Rect2(788,544,291,44),turn.bind(i),true,17)
+						break
+		elif insert()=="fare":
 			accessibility_name=head+load("res://scripts/campaign/ferry_counterfoil.gd").read(reverse_ticket,page.returned)
 		elif has_ticket() and show_sketch:
 			accessibility_name=head+load("res://scripts/campaign/porters_tag.gd").read(reverse_ticket,page.tooth)
@@ -409,6 +424,9 @@ func draw_insert():
 		preload("res://scripts/campaign/contact_copy.gd").draw(self,current().receipt)
 		return
 	if leaves().size()<3: letter(Vector2(663,80),"随身夹页",20,BLUE,Type.DISPLAY)
+	if insert()=="thread":
+		draw_thread(sheet().thread)
+		return
 	if insert()=="fare":
 		load("res://scripts/campaign/ferry_counterfoil.gd").draw(self,reverse_ticket,sheet().returned)
 		return
@@ -436,6 +454,44 @@ func draw_insert():
 		if state=="read": draw_meter()
 		else: draw_letter()
 	clip(Vector2(1065,108))
+
+# Two pieces of paper sewn into the fold, not another list of tasks.
+func draw_thread(clue: Dictionary):
+	plate(Vector2(657,108),506,false)
+	letter(Vector2(690,164),clue.title,28,BLUE,Type.DISPLAY,340)
+	rule(687,1081,182,BLUE,1.5); rule(687,1081,186)
+	var top=Vector2(687,217)
+	var lower=Vector2(701,346)
+	scrap(top,clue.first,-.022,Color("f7efd8"))
+	scrap(lower,clue.second,.014,Color("dbdfd1"))
+	var a=top+Vector2(21,50)
+	var b=lower+Vector2(21,51)
+	var thread=PackedVector2Array()
+	for i in 24:
+		thread.append(a.bezier_interpolate(a+Vector2(-71,30),b+Vector2(-25,-23),b,i/23.))
+	draw_polyline(thread,Color("5e291852"),5.,true)
+	draw_polyline(thread,RED,2.8,true)
+	for hole in [a,b]:
+		draw_circle(hole,5.8,Color("b29a73"),false,1.6,true)
+		draw_circle(hole,3.8,INSIDE,true,-1,true)
+		edge(hole+Vector2(-6,-7),hole+Vector2(5,7),RED,2.2)
+		edge(hole+Vector2(-6,7),hole+Vector2(5,-7),RED,2.)
+	letter(Vector2(693,508),clue.note,20,BLUE,Type.BODY,398)
+	rule(688,1082,518)
+	if not buttons.has("recall"): seal(Vector2(1008,565),"留  存",-.09)
+	clip(Vector2(1065,108))
+
+func scrap(at: Vector2,row: Array,angle: float,paper: Color):
+	draw_set_transform(at,angle)
+	draw_rect(Rect2(1,4,382,104),Color("38271033"))
+	draw_rect(Rect2(0,0,382,104),paper)
+	draw_rect(Rect2(0,0,382,104),Color("5b482037"),false,1.)
+	draw_dashed_line(Vector2(36,0),Vector2(36,104),RULE,1.,4.)
+	letter(Vector2(51,33),row[0],17,BLUE,Type.BODY,323)
+	rule(50,366,46)
+	var is_time=":" in row[1]
+	letter(Vector2(51,82),row[1],28 if is_time else 20,TEXT,Type.INDEX if is_time else Type.BODY,325)
+	draw_set_transform(Vector2.ZERO)
 
 func draw_meter():
 	letter(Vector2(690,217),slip.heading,21,TEXT,Type.DISPLAY)

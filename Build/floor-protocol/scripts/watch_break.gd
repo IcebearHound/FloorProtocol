@@ -174,9 +174,10 @@ func refresh():
 	var line=c.instrument.field_line
 	var note=""
 	if story:
-		var row=[key,f.done.size()]
+		var reader=Notes.reader_for(c)
+		var row=Notes.live_key(f,reader)
 		if entry.get("source")!=row:
-			var leaves=Notes.pages(c.public)
+			var leaves=Notes.pages(c.public,"",reader)
 			entry=leaves[-1] if not leaves.is_empty() else {}
 			entry["source"]=row
 		note=entry.get("body","")

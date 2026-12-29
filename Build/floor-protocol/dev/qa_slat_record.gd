@@ -133,7 +133,10 @@ func notebook():
 		if not item.begins_with("index"): continue
 		rows+=1
 		check(page.buttons[item].get_rect().end.y<574,"index clear of folio "+item)
-	check(rows==5,"five morning and evening leaves; two more are after midnight")
+	check(rows==4,"the four daylight leaves end before the midnight broadcast")
+	page.turn(f.history.find("D5-05"))
+	check(page.sheet().day==6 and page.sheet().clock=="00:08" and page.buttons.keys().filter(func(key): return key.begins_with("index")).size()==3,"day six begins with the wire and continues with the struggle and treatment")
+	page.turn(f.history.find("D5-01"))
 	await photo("return")
 	page.face_leaf(false)
 	check(page.has_sketch() and not page.show_sketch,"water slip remains available")
