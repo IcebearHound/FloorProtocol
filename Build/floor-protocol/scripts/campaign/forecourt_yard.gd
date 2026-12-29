@@ -17,7 +17,7 @@ class Fittings extends "res://scripts/campaign/casting_surface.gd":
 			box(at+Vector3.UP*y,Vector3(.102,.067,.102),BELT if y<.8 else LIGHT)
 		box(at+Vector3.UP*1.044,Vector3(.122,.04,.112),Color.WHITE,ZINC)
 
-	func rail(start: Vector3,end: Vector3):
+	func guardrail_span(start: Vector3,end: Vector3):
 		var axis=start.direction_to(end)
 		var span=start.distance_to(end)
 		var rot=Basis(Vector3.UP,-atan2(axis.z,axis.x))
@@ -40,7 +40,7 @@ class Fittings extends "res://scripts/campaign/casting_surface.gd":
 			var foot=north+offset
 			var centre=post.lerp(foot,.5)
 			support(centre); support(foot)
-			rail(foot,centre); rail(centre,post)
+			guardrail_span(foot,centre); guardrail_span(centre,post)
 			# Knee braces, motor rail and galvanised column shoes.
 			soft(post+Vector3.UP*.055,Vector3(.32,.11,.368),.03,Color.WHITE,IRON)
 			box(post+Vector3(0,1.591,-.133),Vector3(.12,3.16,.09),PALE,IRON)
@@ -51,7 +51,7 @@ class Fittings extends "res://scripts/campaign/casting_surface.gd":
 			soft(shoe,Vector3(.805,.088,.189),.052,Color.WHITE,RUBBER)
 			for dx in [-.21,.21]: box(shoe+Vector3(dx,.003,0),Vector3(.162,.089,.19),BELT)
 		var end=north+Vector3.RIGHT*.15
-		support(end); rail(north+Vector3.LEFT*Sheet.RAIL,end)
+		support(end); guardrail_span(north+Vector3.LEFT*Sheet.RAIL,end)
 		# Drain and flush service plates, not an unmodelled open pit.
 		var mid=Vector3(Sheet.BAY.x,.019,Sheet.BAY.z)
 		box(mid,Vector3(.876,.023,2.765),Color.WHITE,IRON)
