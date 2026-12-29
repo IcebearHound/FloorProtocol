@@ -97,3 +97,9 @@ Sound 原创无声乐录音，105 秒。工程直接使用三段 Ogg Vorbis 循�
 - `mill.py -- clinical` 加工两间隔离病房与冷链室的床、滑帘、被单、设备带和留样柜。保留原床体、冰柜的碰撞及独立校准面板。ImageGen 的 `check_units.png` 用于床号、呼叫和柜头，`check_patient.png` 是床尾夹内的空床卡、留观登记与交接单。
 - 先看一张空床，待两帘开合后确认被面起伏。两室都无人看时，邻室响铃，原床的脉搏消失；两张卡却都已签入。状态由主机记录，床单、监护与音响由同一时钟定位。
 - 统一验收入口 `qa_safe07_section.gd: bed_check`；查看 `vacant`、`curtain`、`occupied`、`chiller` 机位。联机让乙透过护士站玻璃盯住床，甲转身时不应换床；读档后两张卡和有呼吸的一侧要一致。
+
+### 进水与泄压
+
+- `mill.py -- works` 生成蓝色卧式泵组、起吊横梁、黄色备用机组。保持沿用的阀盘、表针、交互区和棘轮齿数。仪器和危险牌共用 ImageGen 绘制的 `printing/lift/plant.png`，按 `safe07_print.plant` 的实测切线取样。
+- 关闭进水，水珠朝上落，天花板的积水映出观察厅的蓝椅。泄压后湿痕从上往下退去。程序只保存关阀、开阀时刻，不传输水滴。反射像用同一版 `check_upper.glb`，以同样的 Blender 命令改用 `reflection.py` 重绘 `check_reflection.png`，不需要实时复制视口。
+- 验收 `qa_safe07_section.gd: pressure_check`，以及 `machine`、`standby`、`rain`、`pool` 机位。核对进水、泄压两个手轮仍能从走道操作，泄压中存档并重进时不要重放水声。

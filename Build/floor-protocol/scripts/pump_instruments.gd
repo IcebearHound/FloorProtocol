@@ -37,7 +37,7 @@ func install_valve(root: Node3D,key: String):
 	lit(plate(body,Vector3(0,.291,.094),Vector3(.742,.01,.023),PAPER),Color("ffe1af"))
 	var tag=mount(body,Vector3(0,.432,.015))
 	plate(tag,Vector3.ZERO,Vector3(.96,.166,.061),INK)
-	var header=Rect2i(4,365,1078,173) if closing else Rect2i(1090,365,1078,173)
+	var header=Press.plant(4 if closing else 5)
 	Press.face(tag,Vector3(0,0,.034),Vector2(.951,.158),"lift/plant",header,Basis.IDENTITY,.26)
 	var wheel=root.get_node("Wheel")
 	wheel.position=Vector3(-.179,.035,.287); wheel.scale=Vector3.ONE*1.85

@@ -6,10 +6,7 @@ const VALVES=["facility_inlet","facility_outlet"]
 const TEETH=4
 var panel
 const Press=preload("res://scripts/campaign/safe07_print.gd")
-const HEADERS={
-	"facility_office":Rect2i(4,3,1078,173),"facility_cold":Rect2i(1090,3,1078,173),
-	"facility_dense":Rect2i(4,184,1078,173),"facility_hub":Rect2i(1090,184,1078,173)
-}
+const HEADERS={"facility_office":0,"facility_cold":1,"facility_dense":2,"facility_hub":3}
 const SCREENS={
 	"facility_office":Rect2i(3,629,620,308),"facility_dense":Rect2i(631,629,620,308),
 	"facility_hub":Rect2i(3,943,620,308)
@@ -53,7 +50,7 @@ func nameplate(root: Node3D,key: String):
 	if housing.has_node("Title"): return
 	var label=root.get_node("Label")
 	label.hide()
-	Press.face(housing,label.position,Vector2(.646,.129),"lift/plant",HEADERS[key],Basis.IDENTITY,.32).name="Title"
+	Press.face(housing,label.position,Vector2(.646,.129),"lift/plant",Press.plant(HEADERS[key]),Basis.IDENTITY,.32).name="Title"
 	# Keep the live lamp above the glass, clear of the sign and progress strip.
 	root.get_node("Lamp").position=Vector3(.2,.191,.071)
 	if SCREENS.has(key):

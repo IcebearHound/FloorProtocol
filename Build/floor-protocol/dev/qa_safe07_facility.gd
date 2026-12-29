@@ -265,6 +265,10 @@ func sightlines():
 		"dense":[Vector3(-12.56,1.62,-45.635),Vector3(-10.32,1.4,-44.4)],
 		"switch":[Vector3(23.39,1.62,-14.63),Vector3(24.38,1.45,-16.4)],
 		"pump":[Vector3(7.22,1.62,-55.313),Vector3(7.77,1.39,-58.653)],
+		"machine":[Vector3(5.923,1.417,-54.258),Vector3(4.214,1.091,-56.672)],
+		"standby":[Vector3(12.246,1.582,-16.608),Vector3(16.764,1.113,-18.504)],
+		"rain":[Vector3(4.726,1.581,-55.06),Vector3(9.014,2.081,-56.371)],
+		"pool":[Vector3(6.765,1.502,-54.583),Vector3(7.808,3.526,-56.92)],
 		"vacant":[Vector3(28.87,1.61,-42.644),Vector3(32.825,1.09,-41.93)],
 		"curtain":[Vector3(28.162,1.632,-37.5),Vector3(31.19,1.28,-37.21)],
 		"occupied":[Vector3(30.63,1.516,-38.17),Vector3(31.874,.761,-36.82)],
@@ -288,6 +292,7 @@ func sightlines():
 	var observer=p.position
 	for key in frames:
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
+		if key in ["rain","pool"]: game.state.imprints={"inversion":game.state.elapsed-5.682}
 		if key in ["curtain","occupied"]: game.state.imprints={"first_bed":1,"drape":game.state.elapsed-(3.48 if key=="curtain" else 8.7)}
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
 		if key=="return_terminal": game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}

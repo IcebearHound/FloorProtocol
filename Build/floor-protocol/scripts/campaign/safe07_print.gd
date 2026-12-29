@@ -53,6 +53,11 @@ static func change(print_face: MeshInstance3D,sheet: String,region: Rect2i,glow:
 	enamel.emission_enabled=glow>0.
 	enamel.emission_energy_multiplier=glow
 
+# Pressed plates: communications, cold, stacks, cameras, the valve pair,
+# both fuse stands, two equipment hazards and both faces of the file aisle.
+static func plant(index: int) -> Rect2i:
+	return tile([0,887,1774],[0,164,325,475,622,762,887],index)
+
 static func strip(cuts: Array,index: int,width: int=1254) -> Rect2i:
 	return Rect2i(2,cuts[index]+2,width-4,cuts[index+1]-cuts[index]-4)
 

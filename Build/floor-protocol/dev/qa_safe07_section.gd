@@ -37,6 +37,7 @@ func inspect(probe):
 		q.check(port.pos.distance_to(L.seated(port.pos))<.02 and port.pos.is_equal_approx(g.world.doors[port.key].root.global_position),"walk-in sill "+port.key)
 	for r in L.RETURNS+[L.STRAIGHTS[0]]: survey(r)
 	bed_check()
+	pressure_check()
 	conjugates()
 	await wickets()
 	await staff_walk()
@@ -49,6 +50,28 @@ func inspect(probe):
 	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
 	g.world.imprint.previous=-INF
 	g.world.imprint.present(g)
+
+func pressure_check():
+	var pumps=g.world.imprint.pressure
+	var left=s.get("facility_done",{}).duplicate(true)
+	s.facility_done={}
+	q.face_at(L.ground(3.459,-54.983),g.world.targets.facility_inlet.position)
+	pumps.tick(g)
+	q.check(not s.imprints.has("inversion"),"no rain before the check valve closes")
+	s.facility_done.facility_inlet=true
+	pumps.tick(g)
+	s.elapsed+=5.79
+	pumps.present(g,s.imprints)
+	q.check(pumps.patch.visible and pumps.roof.get_shader_parameter("tide")>.99 and pumps.fall.get_shader_parameter("flow")>.99,"floor rises into the wrong ceiling reflection")
+	s.facility_done.facility_outlet=true
+	pumps.tick(g)
+	s.elapsed+=2.16
+	pumps.present(g,s.imprints)
+	q.check(pumps.fall.get_shader_parameter("flow")<.01 and pumps.ground.get_shader_parameter("tide")>.31,"vent cuts spray before the floor dries")
+	s.elapsed+=3.
+	pumps.present(g,s.imprints)
+	q.check(not pumps.patch.visible and s.imprints.has("discharge"),"vent removes the whole pool")
+	s.imprints={}; s.facility_done=left
 
 func bed_check():
 	var ward=g.world.imprint.clinical
