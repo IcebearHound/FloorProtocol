@@ -150,7 +150,12 @@ func waiting_point(index: int) -> Vector3:
 
 # Extra and recalled vehicles can occupy the footpath itself. The baked
 # street path cannot see them. Only replan a stalled walker, never a chase.
-func walk_street(key: String,body,goal: Vector3,delta: float):
+func walk_street(key: String,body,goal: Vector3,delta: float,driveway: bool=false):
+	# A resumed visitor may be beside the first board, facing another one.
+	# Keep the initial walk parallel to the driveway. A detour is keyed to
+	# the stable exit, not the changing x position as we round a corner.
+	var ahead=goal
+	if driveway: ahead.x=body.global_position.x
 	var lane=street_detours.get(key,{})
 	if not lane.is_empty():
 		var chassis=lane.chassis.get_ref()
@@ -161,6 +166,7 @@ func walk_street(key: String,body,goal: Vector3,delta: float):
 			if lane.points.is_empty(): street_detours.erase(key)
 	if street_detours.has(key):
 		body.move_direct(lane.points[0],delta,.005)
+	elif driveway: body.move_direct(ahead,delta)
 	else: body.travel(c,goal,delta)
 	if body.moving or body.near(goal,.35):
 		street_stalls.erase(key)
@@ -170,7 +176,7 @@ func walk_street(key: String,body,goal: Vector3,delta: float):
 	street_stalls.erase(key); street_detours.erase(key)
 	var at=body.global_position
 	if absf(at.y-goal.y)>.35: return
-	var rejoin=at+(goal-at).limit_length(4.)
+	var rejoin=at+(ahead-at).limit_length(4.)
 	for vehicle in c.rides.vehicles.values():
 		var chassis=vehicle.body
 		if not is_instance_valid(chassis) or chassis.global_position.distance_squared_to(at)>4.: continue
@@ -219,17 +225,14 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			# refusal retrace the porch step and turn west only on the footpath.
 			var at=body.global_position
 			var refused=c.model.data.five_day.done.has("reject")
-			if refused and at.z<path.z-.45 and not street_detours.has(key):
-				if at.x<visitor.x-1.2:
-					# An older save may already be touching a chassis in the
-					# driveway. Walk out alongside it, not back to the porch.
-					path.x=at.x
-				elif at.z<landing.z-.10:
-					path=landing
+			var before_path=refused and at.z<path.z-.45
+			var driveway=before_path and at.x<visitor.x-1.2
+			if before_path and not driveway and not street_detours.has(key):
+				if at.z<landing.z-.10: path=landing
 				body.move_direct(path,delta)
 				return
 			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-22+(index-1)*.65,.2,-13+index*.4))
-			if refused: walk_street(key,body,goal,delta)
+			if refused: walk_street(key,body,goal,delta,driveway)
 			else: body.travel(c,goal,delta)
 			if body.global_position.distance_to(goal)<.55:
 				street_stalls.erase(key); street_detours.erase(key)

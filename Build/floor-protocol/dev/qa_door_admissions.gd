@@ -317,6 +317,31 @@ func parking_drill():
 		if not check(group.all_phase(phase),"three real visitors reach "+phase+" around the overflow bay"): return
 	check(max_step<.15 and bike.body.global_transform.is_equal_approx(pose),"no teleport or moving the bike aside")
 	check(f.world.group_visit.slit and group.street_detours.is_empty(),"slit is closed and all detours retired")
+	# A separate resume fixture: a second board parked square across the
+	# registrar's way back to the footpath. A diagonal may slide by itself;
+	# this head-on contact must use the clearance route.
+	var across=c.ORIGIN+rides.Round.INFO.board.bay+Vector3(.54,0.,1.64)
+	var parked=rides.road.candidate(false,across,0.,rides.road.except(null))
+	if not check(parked.origin.is_finite(),"a second board can park across the driveway"): return
+	var board=rides.create(rides.Round.next_key(rides.vehicles,"board"),parked)
+	var walker=w.actors.group_1; var state=f.world.actors.group_1
+	walker.global_position=parked.origin+Vector3.FORWARD*.95; walker.velocity=Vector3.ZERO
+	state.position=[walker.position.x,walker.position.y,walker.position.z]; state.phase="leaving"
+	await step(2)
+	var passed_board=false; max_step=0.
+	for tick in 1800:
+		if state.phase=="left": break
+		var before=walker.global_position
+		c.model.data.total_time+=1./60.
+		w.move_actors(1./60.)
+		var lane=group.street_detours.get("group_1",{})
+		if not lane.is_empty() and lane.chassis.get_ref()==board.body: passed_board=true
+		var gap=walker.global_position-before
+		max_step=maxf(max_step,Vector2(gap.x,gap.z).length())
+		await step()
+	print("DOOR_DRIVEWAY detour=",passed_board," max_step=",max_step," position=",state.position)
+	check(passed_board and group.all_phase("left") and group.street_detours.is_empty(),"resumed registrar rounds the second board and rejoins the footpath")
+	check(max_step<.15 and board.body.global_transform.is_equal_approx(parked) and bike.body.global_transform.is_equal_approx(pose),"no forced displacement of either vehicle or walker")
 
 func receipt():
 	if "--parking" in OS.get_cmdline_user_args():
