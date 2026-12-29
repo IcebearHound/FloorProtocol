@@ -401,8 +401,9 @@ func frame_route():
 	var near_station=fuel_visit() and origin.y>=-.5 and Forecourt.local_leg(live_route,bounds,station_offset)
 	if near_station:
 		bounds=bounds.expand(Forecourt.BAY+station_offset).expand(Forecourt.CALL+station_offset)
-		if live_route.key in [Forecourt.Sheet.CLOCK_FACE,Forecourt.Sheet.DESK]:
+		if live_route.key in [Forecourt.Sheet.CLAIM,Forecourt.Sheet.CLOCK_FACE,Forecourt.Sheet.DESK]:
 			bounds=bounds.expand(Forecourt.CLOCK+station_offset)
+			bounds=bounds.expand(Forecourt.Sheet.LOUNGE.get_center()+station_offset)
 	bounds=bounds.grow(8.)
 	center=bounds.get_center()
 	var room=Vector2(size.x-138,size.y-HEADER-124)
@@ -539,6 +540,14 @@ func _draw():
 		apron=Forecourt.print_apron(self,factor(),state)
 	if apron: draw_sight(here,ahead)
 	var stop=draw_route(lower)
+	# The end of the walk is in front of the object, not inside it. Don't
+	# label a complete route to a station as a partial stage.
+	if apron and not stop.is_finite() and not route_points.is_empty() and str(live_route.get("key","")).begins_with("five_fuel_"):
+		var last=route_points[-1]
+		var feet=screen_point(Vector2(last.x,last.z))
+		if last.y>=-.5 and feet.distance_to(here)>21.:
+			draw_circle(feet,6,DEST,true,-1,true)
+			draw_circle(feet,3,PAPER,true,-1,true)
 	if apron and stop.is_finite(): occupied_labels.append(Rect2(stop-Vector2(10,10),Vector2(20,20)))
 	occupied_labels.append(Rect2(here-Vector2(15,15),Vector2(30,30)))
 	occupied_labels.append(Rect2(8,size.y-45,Print.scale_m(factor())*factor()+23,38))
@@ -559,7 +568,7 @@ func _draw():
 			title="领取窗" if key=="five_fuel_counter" else live_route.title
 			# Stand the flag clear of the handle or the two physical buttons.
 			if key=="five_fuel_cart": lead=Vector2.LEFT
-			if key==Forecourt.Sheet.CLOCK_FACE: lead=Vector2.LEFT
+			if key in [Forecourt.Sheet.CLAIM,Forecourt.Sheet.CLOCK_FACE]: lead=Vector2.LEFT
 			if key==Forecourt.Sheet.DESK: lead=Vector2.RIGHT
 		badge(point,"flag",title,true,14,DEST,false,lead)
 	for id in chapter.map_pins:

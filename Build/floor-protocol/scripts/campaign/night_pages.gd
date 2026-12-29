@@ -125,6 +125,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("load"): return "「帆布我等机器停了再取。」\n机器太响，我说得格外慢。"
 		"D2-03":
 			if facts.has("five_crew_return"):
+				if world.get("fuel",{}).has("claim_at"): return "「是我喊的。可那是一点半啊。」\n他碰翻了茶杯。墙上的钟正好两点。"
 				if Rules.Forecourt.counted(f): return "两张卡。两枚红章。十三点四十。\n签退钟的分针已经走到十二了。"
 				return "回执上印着十三点四十，两人签退。\n我看了眼手机。两点整。"
 			if facts.has("five_line_101") and "D1-03" in f.get("history",[]): return "我按了 101。\n昨天我家门外的声音，从油岛里传出来了。"
@@ -354,8 +355,7 @@ static func options(c) -> Array:
 	for task in c.task_focus.ordered(c):
 		var station=Rules.guide_station(f,task)
 		if f.event=="D2-03" and task.id=="rollcall" and c.handbook.tracked_event==f.event:
-			if c.handbook.tracked_place==Rules.Forecourt.CLOCK_FACE: station="fuel_clock"
-			elif c.handbook.tracked_place==Rules.Forecourt.DESK: station="fuel_call"
+			station=Rules.Forecourt.WITNESSES.get(c.handbook.tracked_place,station)
 		var key=c.five_day.physical_key(station) if not station in c.five_day.phone.STATIONS and station!="" else ""
 		var needed=Physical.errand_item(str(f.event),str(task.id))
 		var gear=""

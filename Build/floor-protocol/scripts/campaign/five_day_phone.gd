@@ -281,16 +281,19 @@ func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 
 func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
 	if f.event=="D2-03" and task.id=="rollcall":
-		# Two ways to check the same pair, not two errands. Pinning a route
-		# is local; it never reserves the other desk or commits the team.
+		# Only one witness is needed. A pin is local, never a team commitment.
 		var checked=Rules.Forecourt.checked(f)
-		apps.text(parent,"确认两人都已离开 · 任选一处",20)
+		apps.text(parent,"刚才是谁在喊？选一处问清楚",20)
+		route_pin(apps,parent,"等候处 · 黄车司机",Rules.Forecourt.CLAIM,"看看取车联，值班员会关闸")
 		var label="照派工单上的号码拨过去"
 		if f.get("world",{}).get("fuel",{}).has("echo_at"): label="101 没有记录，改拨 "+Rules.Forecourt.crew(f)
 		route_pin(apps,parent,"02 岛 · 值守内线",Rules.Forecourt.DESK,label)
 		label="拉开两张工卡，看签退章"
 		if not checked.is_empty(): label="还差 "+("24" if checked.has("17") else "17")+" 号的签退章"
 		route_pin(apps,parent,"01 岛 · 签退卡",Rules.Forecourt.CLOCK_FACE,label)
+		return
+	if f.event=="D2-03" and task.id=="isolate" and Rules.Forecourt.attendant(f):
+		route_pin(apps,parent,"领取窗 · 等值班员关闸","five_fuel_counter",Rules.task_instruction(c.public,task,c.game.multiplayer.get_unique_id()))
 		return
 	if (f.event=="D3-05" and task.id=="rest") or (f.event=="D3-06" and task.id=="dispose"):
 		task=task.duplicate()

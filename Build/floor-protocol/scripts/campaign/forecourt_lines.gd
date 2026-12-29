@@ -6,6 +6,45 @@ const WASH=Color("eee3c8")
 const YELLOW=Color("f4b13d")
 const BLUE=Color("446caf")
 
+# Wheel scuffs sit below the enamel. Fade at the edges and the ends;
+# do not paint a second, competing set of lines through the apron.
+class Rubber extends "res://scripts/campaign/residential_mesh.gd":
+	func surface(finish: int) -> StandardMaterial3D:
+		var mat=super.surface(finish)
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.roughness=.93; mat.metallic_specular=.0
+		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+		mat.albedo_texture=preload("res://assets/forecourt/concrete.png")
+		mat.uv1_triplanar=true; mat.uv1_scale=Vector3.ONE*1.24
+		return mat
+
+	func rubber(x: float,z: float,span: float,bend: float,wear: float):
+		for track in [-.71,.71]:
+			var old=-1
+			for i in 20:
+				var t=i/19.
+				var at=Vector3(x+track+bend*t*t,.007,z+span*t)
+				var edge=Vector3(span,0,-2.*bend*t).normalized()
+				var first=count
+				var dark=wear*smoothstep(0.,.22,t)*(1.-smoothstep(.66,1.,t))
+				for side in [-1.,-.48,.48,1.]:
+					var opacity=dark*clampf(.77+.27*sin(i*1.756+track*3.5),.26,1.) if absf(side)<.5 else .0
+					point(at+edge*(.145*side),Vector3.UP,Color(.044,.04,.04,opacity))
+				if old>=0:
+					for j in 3:
+						tri(old+j,old+j+1,first+j); tri(first+j,old+j+1,first+j+1)
+				old=first
+
+	func apply():
+		use(PAINT)
+		rubber(-122.9,28.,-11.,5.2,.21)
+		rubber(-122.94,37.4,7.52,-2.97,.23)
+		rubber(-117.17,36.8,10.2,-.77,.24)
+		rubber(-117.29,29.4,-8.,1.46,.17)
+		rubber(-108.79,37.7,9.31,2.36,.18)
+		rubber(-103.02,36.21,9.8,3.66,.22)
+		rubber(-102.94,20.19,9.3,-.28,.18)
+
 func surface(finish: int) -> StandardMaterial3D:
 	var mat=super.surface(finish)
 	mat.albedo_texture=preload("res://assets/forecourt/concrete.png")

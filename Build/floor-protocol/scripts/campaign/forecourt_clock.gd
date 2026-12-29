@@ -55,7 +55,7 @@ func setup(stage):
 	name="Island01Clock"
 	position=Sheet.CLOCK; rotation.y=PI
 	var frame=Press.new(); frame.housing(); frame.attach(self,"PunchClock")
-	print_on(self,Vector3(0,1.842,.181),"03   检修班   /   签退卡",.092)
+	print_on(self,Vector3(0,1.842,.181),"03   补胎组   /   签退卡",.092)
 	hour_hand=mount(self,Vector3(0,2.536,.146))
 	minute_hand=mount(self,Vector3(0,2.536,.157))
 	plate(hour_hand,Vector3(0,.078,0),Vector3(.047,.219,.01),INK)

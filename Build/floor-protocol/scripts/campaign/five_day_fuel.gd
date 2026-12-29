@@ -4,7 +4,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Sight=preload("res://scripts/campaign/five_day_interaction.gd")
 const Shift=preload("res://scripts/campaign/forecourt_shift.gd")
 const Story=preload("res://scripts/campaign/five_day_story_feedback.gd")
-const BINDINGS={"fuel_counter":"five_fuel_counter","fuel_cart":"five_fuel_cart","fuel_panel":"five_fuel_panel","fuel_window":"five_fuel_window","fuel_gate":"five_fuel_gate","fuel_call":Shift.DESK,"fuel_clock":Shift.CLOCK_FACE}
+const BINDINGS={"fuel_counter":"five_fuel_counter","fuel_cart":"five_fuel_cart","fuel_panel":"five_fuel_panel","fuel_window":"five_fuel_window","fuel_gate":"five_fuel_gate","fuel_call":Shift.DESK,"fuel_clock":Shift.CLOCK_FACE,"fuel_owner":Shift.CLAIM}
 var CART_START:
 	get: return Space.point(c,"B02",Shift.CART)
 var CART_END:
@@ -36,7 +36,16 @@ func setup(world):
 	w.anchor("five_fuel_cart","电源回收车",CART_START+Vector3(0,.8,.35),CART_START+Vector3(0,0,1.2))
 	w.anchor("five_fuel_panel","03 对讲机",Space.point(c,"B02",Vector3(-109.27,1.554,16.014)),Space.point(c,"B02",Shift.RADIO))
 	w.anchor("five_fuel_window","窗前观察点",Space.point(c,"B02",Vector3(-112,1.55,16.05)),Space.point(c,"B02",Shift.LOOKOUT))
-	w.anchor("five_fuel_gate","03 外闸",GATE_AT+Vector3(1.45,1.2,.38),GATE_AT+Vector3(1.4,0,1.4))
+	w.anchor(Shift.CLAIM,"黄车司机 · 取车联",Space.point(c,"B02",Shift.TICKET),Space.point(c,"B02",Shift.WAIT))
+	c.targets[Shift.CLAIM].get_child(0).shape.size=Vector3(.69,.76,.38)
+	# Address the person or read his copy. Both go through the same
+	# front-of-table reach, unobstructed ray and host evidence check.
+	var driver=CollisionShape3D.new()
+	driver.shape=BoxShape3D.new()
+	driver.shape.size=Vector3(.58,.823,.449)
+	driver.position=Shift.OWNER-Shift.TICKET+Vector3.UP*1.431
+	c.targets[Shift.CLAIM].add_child(driver)
+	w.anchor("five_fuel_gate","03 补胎位 · 手动闸",GATE_AT+Vector3(1.45,1.2,.38),GATE_AT+Vector3(1.4,0,1.4))
 	for on_clock in [true,false]:
 		var operator_at=Space.point(c,"B02",Shift.WALK_UP if on_clock else Shift.APPROACH)
 		var centre=Shift.CLOCK if on_clock else Shift.CALL
@@ -75,6 +84,20 @@ func initialize(event: String):
 	c.model.data.five_day.world.actors.fuel_staff.skin="cast/psx/Character_09"; c.model.data.five_day.world.actors.fuel_staff.yaw=0.0
 
 func align_unused_cart(f: Dictionary):
+	# The old standing mark is now inside the cab. Only re-seat a witness
+	# on that old lane, never rewind someone who already left the bay.
+	var actor=f.world.get("actors",{}).get("fuel_shadow",{})
+	if actor.get("phase","") in ["watching","crossing"]:
+		var at=actor.position
+		var spot=Space.legacy(c,"B02",Vector3(at[0],at[1],at[2]))
+		if absf(spot.x-Shift.CAB.x)<1.1 and spot.z>Shift.REAR:
+			spot.x=Shift.BAY.x
+			var migrated=Space.point(c,"B02",spot)
+			actor.position=[migrated.x,migrated.y,migrated.z]
+			actor.skin=c.RESIDENT_SKINS[Shift.DRIVER]
+			if is_instance_valid(w.actors.get("fuel_shadow")):
+				w.actors.fuel_shadow.queue_free()
+				w.actors.erase("fuel_shadow")
 	# A pre-registration checkpoint from the previous apron has the stock
 	# crate outside the canopy. Never relocate a signed-for or moved cart.
 	if f.event!="D2-03" or f.done.has("register"): return
@@ -99,7 +122,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if task=="empty":
 		var shadow=w.actors.get("fuel_shadow")
 		var phase=c.model.data.five_day.world.actors.get("fuel_shadow",{}).get("phase","")
-		if phase in ["watching","crossing"] or is_instance_valid(shadow) and shadow.position.distance_to(inspection_point()-c.ORIGIN-Vector3.UP*1.16)<3.5: return "看着北边的出口，等人影走出三号位。"
+		if phase in ["watching","crossing"] or is_instance_valid(shadow) and shadow.position.distance_to(inspection_point()-c.ORIGIN-Vector3.UP*Shift.BAY.y)<3.5: return "看着车旁的小口，等人影走出去。"
 	return ""
 
 func counter_hint(p,pickup: bool,view: Dictionary={}) -> String:
@@ -122,8 +145,9 @@ func grip_hint(key: String,p) -> String:
 func call_hint(key: String) -> String:
 	var f=c.public.five_day
 	if not Shift.calling(f): return ""
-	if key==Shift.DESK: return "派工单 · 检修班 "+Shift.crew(f)+"　对准下方按键"
-	if key==Shift.CLOCK_FACE: return "检修班 2 人　分别拉开下方两张工卡"
+	if key==Shift.CLAIM: return "[ E ] 问司机刚才是不是他在喊" if at_ticket(c.game.local_player) else "走到条纹篷下，看司机的取车联"
+	if key==Shift.DESK: return "派工单 · 补胎铺 "+Shift.crew(f)+"　对准下方按键"
+	if key==Shift.CLOCK_FACE: return "补胎师傅 2 人　分别拉开下方两张工卡"
 	var on_clock=key in Shift.CARDS
 	var index=Shift.CARDS.find(key) if on_clock else Shift.KEYS.find(key)
 	if index<0: return ""
@@ -134,13 +158,16 @@ func call_hint(key: String) -> String:
 		if Shift.checked(f).has(badge): return badge+" 号  ·  13:40 已签退"
 		return "[ E ] 抽看 "+badge+" 号工卡"
 	var number=Shift.dial(f,index)
-	if number==Shift.DECOY and f.world.fuel.has("echo_at"): return "101 不是检修班　按 "+Shift.crew(f)
+	if number==Shift.DECOY and f.world.fuel.has("echo_at"): return "101 不是补胎铺　按 "+Shift.crew(f)
 	return "[ E ] 呼叫 "+number
 
 func press(key: String) -> bool:
 	if key in ["five_fuel_cart","five_fuel_gate"] and not grip_hint(key,c.game.local_player).is_empty(): return true
 	if key=="five_fuel_counter" and not counter_hint(c.game.local_player,c.public.five_day.done.has("isolate")).is_empty(): return true
 	if not Shift.calling(c.public.five_day): return false
+	if key==Shift.CLAIM:
+		if at_ticket(c.game.local_player): c.request("five_act","D2-03/rollcall/claim","fuel_owner")
+		return true
 	# The marker and the document share a station, never a default answer.
 	if key in [Shift.DESK,Shift.CLOCK_FACE]: return true
 	var on_clock=key in Shift.CARDS
@@ -150,6 +177,13 @@ func press(key: String) -> bool:
 	if at_button(c.game.local_player,key):
 		c.request("five_act","D2-03/rollcall/"+str(index),"fuel_clock" if on_clock else "fuel_call")
 	return true
+
+func at_ticket(p) -> bool:
+	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or p.get("focus_blocked")==true: return false
+	var ticket=c.targets.get(Shift.CLAIM)
+	if not is_instance_valid(ticket): return false
+	var delta=p.global_position-ticket.global_position
+	return delta.z>.24 and delta.z<=2.36 and absf(delta.x)<1.55 and absf(delta.y+1.2)<.6 and c.Reach.accessible(p,ticket,2.5)
 
 func at_button(p,key: String) -> bool:
 	var button=c.targets.get(key)
@@ -162,11 +196,19 @@ func at_button(p,key: String) -> bool:
 # transmits a contact, never a telephone number, stamp, or success bit.
 func count_crew(who: Dictionary,value: String) -> bool:
 	var f=c.model.data.five_day
-	if not Shift.calling(f) or value not in ["D2-03/rollcall/0","D2-03/rollcall/1"]: return false
+	if not Shift.calling(f): return false
+	var p=c.game.players.get(who.id)
+	if who.station=="fuel_owner":
+		if value!="D2-03/rollcall/claim" or not at_ticket(p): return false
+		if not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[Shift.CLAIM],2.9):
+			c.send_message(who.id,"看司机桌上的取车联。")
+			return false
+		who["claim"]=Shift.PLATE
+		return true
+	if value not in ["D2-03/rollcall/0","D2-03/rollcall/1"]: return false
 	var index=int(value.right(1))
 	var on_clock=who.station=="fuel_clock"
 	var key=Shift.CARDS[index] if on_clock else Shift.KEYS[index]
-	var p=c.game.players.get(who.id)
 	if not at_button(p,key) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[key],2.9):
 		c.send_message(who.id,"站到工卡前，对准拉环。" if on_clock else "站到派工单前，按下方的号码。")
 		return false
@@ -229,7 +271,12 @@ func travel_feedback(data: Dictionary,p):
 		if at.z<.42 or at.z>1.9 or absf(at.x)>.9: data.status_text="绕到黄把手后面"
 	else:
 		data.progress=float(s.gate)
-		if data.status=="active": data.status_text="车道有人" if s.get("obstructed",false) else "正在落闸"
+		if Shift.attendant(c.public.five_day):
+			data.title="值班员在关闸"
+			data.tip=""
+			data.status="paused" if s.get("obstructed",false) else "active"
+			data.status_text="车道有人" if s.get("obstructed",false) else "正在落闸"
+		elif data.status=="active": data.status_text="车道有人" if s.get("obstructed",false) else "正在落闸"
 		elif data.progress>0.: data.status="paused"
 
 func effect(event: String,task: String,who: Dictionary):
@@ -239,14 +286,16 @@ func effect(event: String,task: String,who: Dictionary):
 		"register": state.registered=true
 		"cart":
 			state.cart_owner=0
-			w.spawn_actor("fuel_shadow",1,Space.point(c,"B02",Vector3(-102.5,.14,19.6)),"watching")
-			c.model.data.five_day.world.actors.fuel_shadow.yaw=-1.3
+			w.spawn_actor("fuel_shadow",Shift.DRIVER,Space.point(c,"B02",Vector3(Shift.BAY.x,.01,Shift.BAY.z)),"watching")
+			c.model.data.five_day.world.actors.fuel_shadow.yaw=-1.77
 		"empty":
 			c.game.sound.spatial("radio",radio.global_position,-25)
 		"rollcall":
 			if who.station=="fuel_call": state["receipt_at"]=float(c.model.data.total_time)
 		"power": state.collected=true
 		"charge": state.charged=true
+	if task in ["tag","empty"] and not state.has("echo_started"):
+		state["echo_started"]=float(c.model.data.five_day.event_seconds)
 
 func owns_actor(key: String) -> bool: return key in ["fuel_shadow","fuel_staff"]
 
@@ -305,13 +354,15 @@ func route_waypoints(key: String,start: Vector3) -> Array:
 	var offset=c.ORIGIN+Space.offset(c,"B02")
 	var goal=w.approach(BINDINGS.find_key(key) if local_key else charge_panel.STATION)
 	var last=start-offset
+	var closing=c.public.five_day.done.has("rollcall") or Shift.precleared(c.public.five_day)
 	var turns=[]
 	for next in points+[goal]:
 		var end=next-offset
-		for corner in Shift.lane_turns(last,end,float(state.gate))+[end]:
-			for bend in Shift.trolley_turns(last,corner,cart.global_position-offset): turns.append(offset+bend)
-			if corner!=end or next!=goal: turns.append(offset+corner)
-			last=corner
+		for foot in Shift.apron_turns(last,end)+[end]:
+			for corner in Shift.lane_turns(last,foot,float(state.gate),closing)+[foot]:
+				for bend in Shift.trolley_turns(last,corner,cart.global_position-offset): turns.append(offset+bend)
+				if corner!=end or next!=goal: turns.append(offset+corner)
+				last=corner
 	return turns
 
 func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
@@ -321,6 +372,9 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		var look=0.
 		if f.event=="D2-03" and f.done.has("cart") and not f.done.has("isolate"):
 			look=.67 if f.done.has("empty") else 1.23
+			if Shift.attendant(f):
+				var t=float(c.model.data.total_time)-float(f.world.fuel.claim_at)
+				look=lerpf(-.32,.59,smoothstep(1.24,1.72,t))
 		body.rotation.y=rotate_toward(body.rotation.y,look,delta*3.6)
 		return
 	if state.phase=="watching":
@@ -333,7 +387,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		if state.seen_for>=.52: state.phase="crossing"
 		return
 	if state.phase in ["crossing","behind"]:
-		var goal=c.ORIGIN+Space.point(c,"B02",Vector3(-101.06,0,17. if state.phase=="crossing" else 7.))
+		var goal=c.ORIGIN+Space.point(c,"B02",Vector3(Shift.BAY.x,0,17. if state.phase=="crossing" else 7.))
 		body.travel_speed=2.0; body.move_direct(goal,delta)
 		if body.global_position.distance_to(goal)<.4: state.phase="behind" if state.phase=="crossing" else "bypassed"
 	elif state.phase=="bypassed":
@@ -393,12 +447,21 @@ func inputs(delta: float,held: Dictionary):
 				occupant=int(id); break
 	state["inside"]=occupant
 	state["obstructed"]=occupant!=0
-	if gate_held and occupant==0 and float(state.gate)<1:
+	# The customer and the clerk can see the same ticket. The warning
+	# light gives anyone in the lane a moment before the shop motor starts.
+	var from_shop=Shift.attendant(f) and not f.done.has("isolate")
+	var motor=from_shop and float(c.model.data.total_time)-float(state.claim_at)>=Shift.SWITCH_TIME
+	if (gate_held or motor) and occupant==0 and float(state.gate)<1:
 		var next=minf(1,float(state.gate)+delta/3.0)
 		var next_position=c.ORIGIN+GATE_AT+Vector3(0,1.1+(1-next)*2.35,0)
 		gate_query.transform=Transform3D(Basis.IDENTITY,next_position)
 		state.obstructed=not gate.get_world_3d().direct_space_state.intersect_shape(gate_query,1).is_empty()
 		if not state.obstructed: state.gate=next
+	if from_shop and float(state.gate)>=1.:
+		var response=w.Rules.settle_forecourt(c.model)
+		if not response.is_empty():
+			w.publish_finished_task("D2-03","isolate",{"id":0,"station":"fuel_counter"},response)
+			return
 	# The common hold tick runs next. Its bar must follow actual travel and
 	# stop if a player blocks the trolley or the descending isolation grid.
 	for key in ["cart","isolate"]:
@@ -422,13 +485,14 @@ func contacts(f: Dictionary):
 		if d.has("cart") and not d.has("tag"): mask|=4
 		if d.has("cart") and not d.has("empty"): mask|=8
 		if Shift.calling(f): mask|=16
-		if (d.has("rollcall") or Shift.precleared(f)) and not d.has("isolate"): mask|=32
+		if (d.has("rollcall") or Shift.precleared(f)) and not d.has("isolate") and not Shift.attendant(f): mask|=32
 	if active_contacts==mask: return
 	active_contacts=mask
 	var targets=["five_fuel_counter","five_fuel_cart","five_fuel_panel","five_fuel_window",Shift.DESK,"five_fuel_gate"]
 	for i in targets.size():
 		c.targets[targets[i]].collision_layer=4 if mask & (1<<i) else 0
 	c.targets[Shift.CLOCK_FACE].collision_layer=4 if mask & 16 else 0
+	c.targets[Shift.CLAIM].collision_layer=4 if mask & 16 else 0
 	for key in Shift.KEYS+Shift.CARDS: c.targets[key].collision_layer=4 if mask & 16 else 0
 	if mask & 2: cart.set_meta("campaign_target","five_fuel_cart")
 	elif cart.has_meta("campaign_target"): cart.remove_meta("campaign_target")
@@ -455,17 +519,19 @@ func visuals():
 	var near=is_instance_valid(p) and p.global_position.distance_squared_to(c.ORIGIN+GATE_AT)<60.*60.
 	props.visible=near
 	drawer.sync(w.actors.get("fuel_staff"),c.public,c.game.players,near,c.dialogue_audio,c.game.sound)
+	stage.life.present(self,near,float(c.public.total_time))
 	if near: stage.refresh(self,state,float(c.public.total_time))
 
 func dialogue(task: String) -> String:
 	match task:
 		"register": return "员工核对社区预约：应急电源给你们留着。先帮我把外头那箱移到窗口旁。价牌屏坏了，那上面的数不对。"
-		"cart": return "检修位方向：这儿漏了！来个人！\n员工抬头：等会儿，那边谁在？"
+		"cart": return "黄出租旁边：这儿漏了！来个人！\n员工抬头：等会儿，那边谁在？"
 		"tag": return "三号对讲机的插头垂在窗外，指示灯没亮。值班员说：电都拔了啊。"
-		"empty": return "从窗口看向检修位，那里没有人。刚才的求助声仍从旧对讲器方向传来。"
+		"empty": return "黄车边只剩千斤顶。窗台上的对讲机又喊了一遍。"
 		"rollcall":
+			if Shift.attendant(c.model.data.five_day): return "司机碰翻了茶杯。「是我喊的。可那会儿才一点半。你看，我那轮子早拆了。」取车联上写着 13:40。"
 			if Shift.counted(c.model.data.five_day): return "17 号和 24 号卡片上，同一排红字：13:40，签退。"
-			return "值守台回执：三号位，派工 2 人，13:40 签退 2 人。窗口已经报险。"
+			return "补胎铺回执：两人已于 13:40 带走前胎。"
 		"isolate": return "闸底碰到地面的一刹那，价牌上的 101 灭了。"
 		"power": return "值班员递出便携电源、测电笔、固定带和备用线路模块。"
 		"charge": return "便携电源充电指示稳定，已装入家庭应急储备。"

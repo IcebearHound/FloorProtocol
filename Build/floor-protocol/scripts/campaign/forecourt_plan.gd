@@ -12,8 +12,8 @@ const BAY=Vector2(Sheet.BAY.x,Sheet.BAY.z)
 const DOCK=Vector2(Sheet.DOCK.x,Sheet.DOCK.z)
 const CALL=Vector2(Sheet.CALL.x,Sheet.CALL.z)
 const CLOCK=Vector2(Sheet.CLOCK.x,Sheet.CLOCK.z)
-const BIKE=Vector2(Sheet.PARK.x,Sheet.PARK.z)
-const PARKING=Rect2(BIKE-Vector2(2.28,2.24),Vector2(4.56,4.48))
+const PATROL=Vector2(Sheet.PARK.x,Sheet.PARK.z)
+const PARKING=Rect2(PATROL-Vector2(2.28,2.24),Vector2(4.56,4.48))
 const INK=Color("3d3e45")
 const OCHRE=Color("966442")
 const CREAM=Color("fff5db")
@@ -57,6 +57,38 @@ static func island(canvas: Control,projection: Transform2D,x: float):
 static func trolley(state: Dictionary) -> Vector2:
 	if not state.has("cart"): return Vector2.INF
 	return Vector2(state.cart[0],state.cart[2])
+
+static func parked(view,projection: Transform2D,at: Vector3,paint: Color):
+	# The windshield marks the nose. Only the taxi faces the entry.
+	var centre=Vector2(at.x,at.z)
+	var body=projection*Rect2(centre-Vector2(.81,2.13),Vector2(1.62,4.26))
+	var face=1 if at==Sheet.CAB else -1
+	var a=body.position
+	var b=body.end
+	var rim=body.size.x*.153
+	var shape=PackedVector2Array([a+Vector2(rim,0),Vector2(b.x-rim,a.y),Vector2(b.x,a.y+rim),b-Vector2(0,rim),
+		b-Vector2(rim,0),Vector2(a.x+rim,b.y),Vector2(a.x,b.y-rim),a+Vector2(0,rim)])
+	view.draw_colored_polygon(shape,paint)
+	shape.append(shape[0])
+	view.draw_polyline(shape,INK,1.35,true)
+	for side in [-1,1]:
+		for end in [-1,1]:
+			var hub=projection*(centre+Vector2(.823*side,1.34*end))
+			if at==Sheet.CAB and end==1 and side==1:
+				view.draw_circle(hub,rim*.58,CREAM,true,-1,true)
+				view.draw_circle(hub,rim*.58,RED,false,1.65,true)
+			else: view.draw_rect(Rect2(hub-Vector2(1.5,rim),Vector2(3,rim*2)),INK)
+	var screen=projection*Rect2(centre+Vector2(-.64,.9*face-.225),Vector2(1.28,.45))
+	view.draw_rect(screen,INK)
+	if at==Sheet.MILK:
+		view.draw_rect(projection*Rect2(centre+Vector2(-.72,-.01),Vector2(1.44,2.05)),CREAM)
+	else:
+		view.draw_rect(projection*Rect2(centre+Vector2(-.61,-.898*face-.15),Vector2(1.22,.3)),INK)
+		if at==Sheet.CAB: view.draw_rect(projection*Rect2(centre-Vector2(.43,.15),Vector2(.86,.3)),CREAM)
+		elif at==Sheet.FAMILY:
+			view.draw_rect(projection*Rect2(centre-Vector2(.56,.42),Vector2(1.12,.84)),OCHRE)
+			for dx in [-.34,.34]:
+				view.draw_line(projection*(centre+Vector2(dx,-.49)),projection*(centre+Vector2(dx,.49)),Color("face61"),2.)
 
 static func lane(view,projection: Transform2D,state: Dictionary):
 	var gate=float(state.get("gate",0.))
@@ -126,6 +158,9 @@ static func print_apron(view,unit: float,state: Dictionary) -> bool:
 		view.draw_line(start,end,CREAM,6.)
 		view.draw_line(start,end,RED if span.x>-112. else Color("93949d"),3.)
 	view.draw_rect(projection*Rect2(-121.031,15.791,1.967,.812),Color("847962"))
+	for i in 11:
+		var stripe=Sheet.LOUNGE.size.x/11.
+		view.draw_rect(projection*Rect2(Sheet.LOUNGE.position+Vector2(i*stripe,0),Vector2(stripe,Sheet.LOUNGE.size.y)),RED if i%2==0 else CREAM)
 	# A dashed canopy perimeter, distinct from solid kerbs and enclosed walls.
 	var cover=projection*CANOPY
 	view.draw_rect(cover,Color(RED,.075))
@@ -137,7 +172,13 @@ static func print_apron(view,unit: float,state: Dictionary) -> bool:
 	island(view,projection,Sheet.ISLAND_01)
 	island(view,projection,Sheet.ISLAND_02)
 	circulation(view,projection,state)
+	parked(view,projection,Sheet.MILK,BLUE)
+	parked(view,projection,Sheet.FAMILY,RED)
+	parked(view,projection,Sheet.FILL,CREAM)
+	view.draw_rect(projection*Sheet.OCCUPIED.front(),BLUE)
+	view.draw_rect(projection*Rect2(Sheet.AIR.x-.43,Sheet.AIR.z-1.,.86,2.1),INK)
 	lane(view,projection,state)
+	parked(view,projection,Sheet.CAB,Color("f7b634"))
 	var at=trolley(state)
 	if at.is_finite():
 		# State.cart is already in the active layout, unlike the street sheet.
@@ -181,13 +222,18 @@ static func notes(view,font,stop: Vector2,state: Dictionary):
 	if stop.is_finite(): view.map_label(font,stop,"先到这里",view.DEST,11)
 
 static func legends(view,font,state: Dictionary):
-	lettering(view,font,BAY,"03",RED)
+	var key=view.live_route.get("key","")
+	lettering(view,font,GATE+Vector2(0,1.135),"03 · 补胎",RED)
+	if key!="five_fuel_counter": lettering(view,font,Vector2(Sheet.REGISTER.x,14.447),"领取窗",RED)
+	lettering(view,font,Sheet.LOUNGE.get_center()+Vector2(-.54,1.87),"等候处",RED)
+	if state.get("obstructed",false) or int(state.get("inside",0))>0:
+		lettering(view,font,BAY+Vector2(.316,-3.234),"出口 ↑",RED)
 	if state.get("obstructed",false): lettering(view,font,GATE+Vector2(4.03,-.68),"车道有人",OCHRE)
 	elif float(state.get("gate",0))>=.99: lettering(view,font,GATE+Vector2(3.64,-.68),"已封闭",OCHRE)
 	elif view.live_route.get("key","")=="five_fuel_window": lettering(view,font,BAY+Vector2(3.75,0),"视线终点",RED)
 	var count=state.get("checked",{}).size()
 	lettering(view,font,CLOCK+Vector2(-3.12,1.1),"01 · 工卡" if count==0 else "01 · %d/2 人"%count,RED)
 	lettering(view,font,CALL+Vector2(2.83,1.1),"02 · 已签退" if state.has("receipt_at") else "02 · 内线",RED)
-	lettering(view,font,BIKE,"P 巡线",BLUE)
+	lettering(view,font,PATROL,"P 巡线",BLUE)
 	lettering(view,font,DOCK+Vector2(-2.79,0),"回收",INK)
 	lettering(view,font,CANOPY.get_center(),"加油雨棚")

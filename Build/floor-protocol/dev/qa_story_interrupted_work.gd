@@ -177,7 +177,7 @@ func run():
 	var height=float(f.world.fuel.gate)
 	check(height>0 and height<.3 and f.world.fuel.obstructed,"grid stops above a teammate after more than a full cycle of input")
 	check(is_equal_approx(float(f.holds.isolate.progress),height*float(job.seconds)),"bar stays at the real clearance while blocked")
-	partner.position=fuel.Shift.BAY-Vector3.UP*1.3
+	partner.position=fuel.Shift.BAY-Vector3.UP*fuel.Shift.BAY.y
 	await physics_frame
 	for i in 12:
 		fuel.inputs(.1,{1:who}); Rules.hold_tick(campaign.model,.1,{1:who})
@@ -195,6 +195,19 @@ func run():
 	who=claimant(job,2); who.task="isolate"; who.held=true
 	fuel.inputs(.1,{2:who}); Rules.hold_tick(campaign.model,.1,{2:who})
 	check(not f.world.fuel.obstructed and is_equal_approx(float(f.world.fuel.gate),height+.1/3.),"gate resumes from retained height once clear")
+	# Same physical interlock, this time on the clerk's remote. There is
+	# no resident hold to resume or special collision exception for the cab.
+	f.holds.clear()
+	f.world.fuel.gate=.25
+	f.world.fuel.claim_at=float(campaign.model.data.total_time)-1.
+	partner.position=fuel.Shift.BAY-Vector3.UP*fuel.Shift.BAY.y
+	await physics_frame
+	fuel.inputs(.1,{})
+	check(f.world.fuel.obstructed and is_equal_approx(f.world.fuel.gate,.25),"automatic stroke also pauses beside the cab")
+	partner.position=Vector3(fuel.Shift.BAY.x,0,fuel.Shift.REAR-.66)
+	await physics_frame
+	fuel.inputs(.1,{})
+	check(not f.world.fuel.obstructed and is_equal_approx(f.world.fuel.gate,.25+.1/3.),"the motor resumes on its own once the north exit is clear")
 	print("INTERRUPTED_STORY_WORK ",checks," checks ",failures.size()," failures; injectable reach and physical collider fixtures only")
 	scene.queue_free(); await process_frame; await process_frame
 	quit(0 if failures.is_empty() else 1)

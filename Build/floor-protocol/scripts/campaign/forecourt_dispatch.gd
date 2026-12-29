@@ -89,7 +89,7 @@ func setup(stage):
 	print_on(self,Vector3(.454,1.773,.18),"内线",.088)
 	lamp=lit(plate(self,Vector3(0,2.027,.176),Vector3(.928,.038,.021),INK),GOLD)
 	paper=mount(self,Vector3(-.191,1.727,.217))
-	print_on(paper,Vector3(0,.079,0),"派工单  /  03 检修班  2人",.061,INK)
+	print_on(paper,Vector3(0,.079,0),"派工单  /  03 补胎组  2人",.061,INK)
 	extension=print_on(paper,Vector3(0,-.113,0),"",.118,Color("923e25"))
 	var action=Phone.new(); action.paddle()
 	var mesh=action.bake()
@@ -102,7 +102,7 @@ func setup(stage):
 		keys.append({"cap":cap,"number":number})
 	slip=mount(self,Vector3(0,.957,.228)); slip.rotation.x=-.23
 	plate(slip,Vector3(0,-.192,0),Vector3(.831,.386,.008),PAPER)
-	print_on(slip,Vector3(0,-.096,.006),"03    检 修 签 退",.084,INK)
+	print_on(slip,Vector3(0,-.096,.006),"03    补 胎 签 退",.084,INK)
 	print_on(slip,Vector3(0,-.245,.006),"13:40    2 / 2 人",.112,Color("913221"))
 	status=print_on(self,Vector3(0,.843,.184),"",.053)
 	slip.hide(); paper.hide(); digits.hide()

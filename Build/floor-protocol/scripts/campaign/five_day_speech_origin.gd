@@ -36,7 +36,7 @@ static func resolve(c,entry: Dictionary) -> Dictionary:
 					return {"available":true,"remote":false,"at":fittings.knock.global_position}
 			if key=="fuel_inspection":
 				var bay=preload("res://scripts/campaign/forecourt_shift.gd").BAY
-				return {"available":true,"remote":false,"at":c.ORIGIN+Space.point(c,"B02",bay)+Vector3.UP*.24}
+				return {"available":true,"remote":false,"at":c.ORIGIN+Space.point(c,"B02",bay)}
 	if not is_instance_valid(node) or not node.is_inside_tree(): return {"available":false}
 	var avatar=Actor.find_avatar(node) if kind in ["actor","player","node"] else null
 	var at=Actor.eye(avatar) if is_instance_valid(avatar) else node.global_position+(Vector3.ZERO if kind=="device" else Vector3.UP*1.4)

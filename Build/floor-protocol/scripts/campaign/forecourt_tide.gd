@@ -31,12 +31,13 @@ func tick(w,dt: float):
 	var f=c.model.data.five_day
 	if shared.is_empty(): shared={"at":f.event_seconds}
 	if not f.done.has("tag") or c.model.has_fact("five_highway"): return
-	var above=w.fuel.inspection_point()+Vector3(-.8,2.18,0)
+	if float(f.event_seconds)-float(f.world.fuel.get("echo_started",-INF))<.7: return
+	var above=c.ORIGIN+w.fuel.GATE_AT+Vector3(-.8,3.38,-2.6)
 	for p in c.game.players.values():
 		if sees(c,p,above,14.,.977):
 			witness+=dt
 			if witness>.49:
-				remember(w,"highway","加油站 · 三号位","检修位上没有车。它们排着队挂在我们头顶，雨水从地上往车里流。三辆车的牌照都是 101。")
+				remember(w,"highway","加油站 · 三号位","黄出租少了一个轮子。抬头，三辆车倒挂着从它上面开过去。雨水往上淌。三块牌照都写着 101。")
 			return
 	witness=0.
 
@@ -68,7 +69,7 @@ func caravan(fleet,body,tyre,glass,slot: int):
 	traffic.append({"roof":roof,"tires":wheels,"front":glow,"grips":grips})
 
 func mount(w):
-	position=w.fuel.inspection_point()-w.c.ORIGIN-Vector3.UP*1.2
+	position=w.fuel.GATE_AT-Vector3(0,0,2.6)
 	asphalt=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
 	plane.size=Vector2(15.,15.)
@@ -115,7 +116,13 @@ func sample(w,state: Dictionary,dt: float):
 	var now=time-state.at
 	var push=travel(w,fuel)
 	var closing=smoothstep(.03,.98,fuel.gate)
-	tide=smoothstep(.015,.67,push)*(1.-closing)
+	# No patch of road hanging in clear daylight. Let the player see an
+	# ordinary stranded motorist before the disconnected radio brings his
+	# earlier arrival back over the same patch of road.
+	var echo=0.
+	if f.done.has("tag") or f.done.has("empty"):
+		echo=smoothstep(.06,1.24,time-float(fuel.get("echo_started",-INF)))
+	tide=smoothstep(.015,.87,push)*echo*(1.-closing)
 	if tide<.001 or w.c.game.local_player.global_position.distance_squared_to(global_position)>40.*40.:
 		hide()
 		return

@@ -2762,6 +2762,9 @@ func goal_text() -> String:
 		if is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty():
 			if five_day.phone_intro.current(public)=="wifi_check": return "取回手机，检查住处的网络"
 			return "先到%s取回手机"%phone_power.dock_location()
+		if public.five_day.event=="D2-03" and handbook.tracked_event=="D2-03" and five_day.fuel.Shift.calling(public.five_day):
+			var lead=five_day.fuel.Shift.inquiry(public.five_day,handbook.tracked_place)
+			if not lead.is_empty(): return lead
 		if public.five_day.event=="D4-02" and is_instance_valid(game.local_player):
 			var marked=five_day.preparation.surveillance.marked_goal()
 			if not marked.is_empty(): return marked

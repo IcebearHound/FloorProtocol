@@ -10,8 +10,11 @@ const OFFER=.158
 const SLIDE_TIME=.71
 const BAR=Vector3(0,.231,-.35)
 const HAND_X={"right":-.124,"left":.093}
+const Shift=preload("res://scripts/campaign/forecourt_shift.gd")
+const REMOTE=Vector3(-.525,.244,-.311)
 var base: Node3D
 var pan: MeshInstance3D
+var remote: Node3D
 var loadout: Node3D
 var duty
 var sent=-INF
@@ -24,6 +27,11 @@ class Press extends "res://scripts/campaign/casting_surface.gd":
 	const GRIP=Color("473e31")
 
 	func tracks():
+		# The short remote to the left of the tray has the same orange
+		# crossbar as the emergency lever. It is behind the glass.
+		box(REMOTE-Vector3(.028,.103,.005),Vector3(.182,.182,.118),IRONWORK,IRON)
+		box(REMOTE-Vector3(.028,.103,-.057),Vector3(.167,.166,.012),INK)
+		box(REMOTE-Vector3(0,.088,-.066),Vector3(.034,.112,.011),IRONWORK)
 		# The guide shoes fasten to the bare steel either side of the
 		# change tray. A 10 mm gap above its rim lets coins stay in it.
 		for x in [-.393,.155]:
@@ -59,6 +67,11 @@ func mount(parent: Node3D,at: Vector3):
 	var guides=Press.new(); guides.tracks()
 	base=guides.attach(parent,"CounterRails")
 	base.position=at
+	var key=Press.new()
+	key.rod(Vector3(-.085,0,0),Vector3(.084,0,0),.027,Color("ed812d"),Press.PAINT,14)
+	key.rod(Vector3(0,0,0),Vector3(0,-.026,-.066),.013,Color.WHITE,Press.ZINC)
+	remote=key.attach(base,"ShopControl03")
+	remote.position=REMOTE+Vector3.BACK*.088
 	var slide=Press.new(); slide.tray()
 	pan=slide.attach(base,"TransferPan")
 	pan.position=Vector3(0,.066,HOME)
@@ -110,6 +123,9 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 	var now=float(view.total_time)
 	if now<previous or is_instance_valid(duty) and duty.rig!=body.avatar.skeleton: dismiss()
 	var picked=f.world.fuel.collected
+	var reached=float(f.world.fuel.get("claim_at",-INF))+Shift.SWITCH_TIME
+	var key_time=now-reached
+	remote.position.y=REMOTE.y-.06*smoothstep(-.22,0.,key_time)*(1.-smoothstep(.21,.37,key_time))
 	sent=float(f.world.fuel.get("offer_at",-INF)) if f.done.has("isolate") else -INF
 	if not picked: taken=-INF
 	elif taken==-INF:
@@ -131,6 +147,7 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 	# The slide includes its own end stop. Start it under the attendant's
 	# push, not at dialogue end or when a remote player receives the item.
 	if sound and previous>=0. and now-previous<.25:
+		if previous<reached and now>=reached: sound.spatial("drawer_catch",remote.global_position,-17.)
 		if not picked and previous<sent+.34 and now>=sent+.34:
 			sound.spatial("drawer_slide",pan.global_position,-12.)
 		elif picked and previous<taken+.86 and now>=taken+.86:
@@ -141,10 +158,14 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 	if not is_instance_valid(duty):
 		duty=Attendant.new()
 		duty.attach(body.avatar,pan)
+	duty.remote=remote
+	duty.throw_switch=smoothstep(-.67,-.24,key_time)*(1.-smoothstep(.24,.66,key_time))
 	duty.read(audio)
 
 class Attendant extends "res://scripts/campaign/linen_grip.gd":
 	var drawer: Node3D
+	var remote: Node3D
+	var throw_switch=0.
 	var head=-1
 	var spine=-1
 	var chest=-1
@@ -232,7 +253,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 		orient(chest,Basis(axes.x,lean*.14)*world_pose(chest).basis.orthonormalized())
 		# The authoritative body still turns towards bay three. The eyes
 		# break first on the actual shout, then drop to the dead intercom.
-		var pitch=.07+.066*reply+(.17 if intercom else -.14)*jolt-.13*out
+		var pitch=.07+.066*reply+(.17 if intercom else -.14)*jolt-.13*out+.25*throw_switch
 		var glance=Basis.from_euler(Vector3(pitch,.17*jolt+.08*turn,-.082*turn))
 		orient(head,axes*glance*axes.inverse()*face)
 		hand_error=0.
@@ -248,4 +269,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 			var stop=actor.global_position+axes*Vector3(-.052,1.455,.374)
 			var reach=contact.interpolate_with(Transform3D(grip,stop),turn)
 			reach.origin+=axes.y*(.095*sin(PI*turn)+.033*turn*jolt)
+			if throw_switch>0.:
+				reach=reach.interpolate_with(Transform3D(contact.basis,remote.global_position),throw_switch)
+				reach.origin+=axes.y*.095*sin(PI*throw_switch)
 			wrist(side,reach,1.-.56*turn)

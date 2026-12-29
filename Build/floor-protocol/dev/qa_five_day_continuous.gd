@@ -672,12 +672,17 @@ func fuel_guidance(task_id: String) -> bool:
 		if p.global_position.z<cart.z+.7:
 			var x=-1.35 if p.global_position.x<cart.x and cart.z-p.global_position.z<5. else 1.35
 			expected.append(cart+Vector3(x,0,1.3))
+	if task_id=="rollcall" and c.handbook.destination()==c.five_day.fuel.Shift.CLAIM:
+		# Leaving the plug, the driver is across the docked cart. The route
+		# on the phone and the first step in the HUD must take the same bend.
+		expected=c.five_day.fuel.route_waypoints(c.handbook.destination(),p.global_position)
 	if not check(not map_view.route_points.is_empty() and not map_view.route_text.contains("无可行"),"actual fuel phone map finds public route"): return false
 	for at in expected:
 		if not check(Array(map_view.route_points).any(func(point):return c.map.to_global(point).distance_to(at)<.65),"actual fuel map passes surveyed side waypoint: "+str(at-c.ORIGIN)): return false
 	var destination=c.handbook.destination(); var navigation=c.handbook.navigation
 	navigation.waypoint(c,destination,c.map.to_local(p.global_position),c.targets[destination].global_position-c.ORIGIN)
 	var call="fuel_clock" if destination==c.five_day.fuel.Shift.CLOCK_FACE else "fuel_call"
+	if destination==c.five_day.fuel.Shift.CLAIM: call="fuel_owner"
 	var next_approach=expected[0] if not expected.is_empty() else point(call if task_id=="rollcall" else "fuel_cart")
 	if not check(navigation.native_reachable and c.map.to_global(navigation.last_goal).distance_to(next_approach)<.1,"actual HUD navigation directs to the next public approach"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
@@ -2183,12 +2188,14 @@ func route():
 	await fuel_route()
 func fuel_route():
 	if not await drink_water(): return
-	for task in ["register","cart","tag"]:
+	for task in ["register","cart"]:
 		if c.public.five_day.done.has(task): continue
 		if not await physical(task): return
-		if task in ["cart","tag"]: await capture_endpoint("fuel-"+task)
-	# The figure crosses only once a player looks out from the counter.
-	for task in ["empty","rollcall","isolate","power","charge"]:
+		if task=="cart": await capture_endpoint("fuel-cart")
+	# Follow the caller first on the driver's route. Keep the independent
+	# plug-first case on the desk routes (no credit for an unseen crossing).
+	var observations=["empty","tag"] if OS.get_environment("FLOOR_PROTOCOL_FORECOURT_PROOF")=="driver" else ["tag","empty"]
+	for task in observations+["rollcall","isolate","power","charge"]:
 		if c.public.five_day.done.has(task): continue
 		if task=="rollcall" and c.five_day.fuel.Shift.precleared(c.public.five_day): continue
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")

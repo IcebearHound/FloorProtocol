@@ -83,6 +83,29 @@ func solid(at: Vector3,size: Vector3):
 	shape.shape=BoxShape3D.new(); shape.shape.size=size
 	shell.add_child(shape); shape.position=at
 
+func canopy_name():
+	# Press the shop lettering and drop again on the three street-facing
+	# returns. Leave the inner hem clear above the window and time clock.
+	var sign=Livery.new()
+	sign.letters.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var font=FontVariation.new()
+	font.base_font=Livery.TYPE; font.variation_embolden=.32
+	var centre=Vector3(-110.7776,0,22.46695)+Livery.CANOPY
+	for side in [-1,0,1]:
+		var rot=Basis(Vector3.UP,side*PI*.5)
+		var width=10.83745 if side==0 else 8.363725
+		var origin=Transform3D(rot,centre+rot.z*(8.363725 if side==0 else 10.83745))
+		var nameplate=origin*Transform3D(Basis.IDENTITY,Vector3(-width+1.152,.059,.046))
+		sign.pose=nameplate*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.733),Vector3.ZERO)
+		sign.crest()
+		sign.pose=nameplate
+		sign.glyph(Vector3(2.023,.008,.018),"槐  荫  里",font,.667,.049)
+		sign.pose=origin*Transform3D(Basis.IDENTITY,Vector3(width-2.99,.052,.027))
+		sign.wing(1.)
+	var stamp=sign.mount(self,"StreetSideName",1,0.)
+	stamp.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sign.fit_letters(stamp)
+
 func install():
 	name="PublicApron"
 	shell.name="BayRails"
@@ -90,8 +113,12 @@ func install():
 	add_child(shell)
 	var paint=Lines.new(); paint.paint()
 	paint.mount(self,"TrafficPaint",1,0.).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wear=Lines.Rubber.new()
+	wear.apply()
+	wear.mount(self,"WheelScuffs",1,42.).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var yard=Fittings.new(); yard.service()
 	yard.attach(self,"InspectionLane")
+	canopy_name()
 	var gate=Sheet.GATE
 	var depth=gate.z-Sheet.REAR
 	for side in [-1,1]:
@@ -109,9 +136,18 @@ func install():
 			var metal=MeshInstance3D.new(); metal.mesh=plate_mesh
 			metal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(metal)
 			print_on(root,Vector3(0,.031,.133),"01" if x==Sheet.ISLAND_01 else "02",.986).font=NUMBERS
+			print_on(root,Vector3(0,.025,-.099),"01" if x==Sheet.ISLAND_01 else "02",.874).rotation.y=PI
 			if z<30:
 				plate(root,Vector3(0,-.758,0),Vector3(1.497,.402,.12),INK)
 				print_on(root,Vector3(0,-.754,.064),"工 卡" if x==Sheet.ISLAND_01 else "内 线",.275)
+				print_on(root,Vector3(0,-.754,-.064),"进 站 熄 火" if x==Sheet.ISLAND_01 else "严 禁 烟 火",.207).rotation.y=PI
+	# The back of the service kiosks faces approaching drivers.
+	for x in [Sheet.ISLAND_01,Sheet.ISLAND_02]:
+		var placard=mount(self,Vector3(x,1.466,26.548))
+		plate(placard,Vector3.ZERO,Vector3(1.174,.812,.042),Livery.OXIDE)
+		plate(placard,Vector3(0,-.096,.022),Vector3(1.115,.561,.013),PAPER)
+		print_on(placard,Vector3(0,.286,.022),"便   民   服   务",.131)
+		print_on(placard,Vector3(0,-.091,.034),"免费茶水\n↑ 等候处" if x==Sheet.ISLAND_01 else "补胎充气\n03  →",.202,Livery.OXIDE)
 	# Projecting blade on the shop return, readable before turning the
 	# corner from the west gate. No free-standing obstruction in the walk.
 	var arm=mount(self,Vector3(-107.41,3.118,14.57))
@@ -124,7 +160,7 @@ func install():
 	stencil.visibility_range_end=22.
 	var rule=mount(self,Vector3(gate.x-Sheet.RAIL-.074,.765,gate.z-1.235),-PI*.5)
 	plate(rule,Vector3.ZERO,Vector3(1.46,.386,.045),Livery.OXIDE)
-	print_on(rule,Vector3(0,0,.027),"检修车道   请勿入内",.133)
+	print_on(rule,Vector3(0,0,.027),"车辆架起   严禁钻入",.133)
 	var exit=mount(self,Vector3(gate.x-.78,.776,Sheet.REAR+.084))
 	plate(exit,Vector3.ZERO,Vector3(1.452,.382,.041),Livery.PLATE)
 	print_on(exit,Vector3(0,0,.025),"人员出口   →",.177)

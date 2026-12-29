@@ -18,7 +18,8 @@ const LEGACY_TASK_HISTORY={
 	"两个快递员":["查看速冻披萨旧面单与保温箱"],
 	"洗衣房：门后的人":["看见真管理员始终在柜台"],
 	"加油站：断电的声音":["查看无人检修位"],
-	"加油站：三号位":["在窗口出示预约","把电源箱推到窗口","看清对讲机的接线","转头看三号检修位","拉下三号位的隔离栅","从窗口接过应急包","在备餐台给电源充电"],
+	"加油站：三号位":["在窗口出示预约","把电源箱推到窗口","看清对讲机的接线","转头看三号检修位","拉下三号位的隔离栅","从窗口接过应急包","在备餐台给电源充电",
+		"到加油站的社区领取窗登记","在窗口看清三号位的人去了哪里","清点检修班：02 岛回拨或 01 岛查工卡","从外侧封住三号车道"],
 	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门","拍下后门玻璃边锁扣","查看外部释放机构与旧锁罩"],
 	"三人互相作证":["关闭侧边观察缝并确认他们离开"],
 	"最后采购与设备演练":["关闭并封住二楼卫生间外窗","强化后门玻璃旁锁扣防护","更换车库外部紧急释放锁罩","复核全屋封窗与两处锁扣防护","测试固定警报的声域与能耗","订购社区现货机器狗、室内监控和独立警报"],
@@ -204,6 +205,11 @@ static func available_rows(data: Dictionary,station: String="") -> Array:
 	var result=[]
 	for task in current(data).tasks:
 		if (not station.is_empty() and task.station!=station) or not available(data,task): continue
+		# Follow the shout before pointing out its impossible second source.
+		# A curious player (or a partner) can still spot the plug first.
+		if data.five_day.event=="D2-03" and task.id=="empty":
+			result.push_front(task)
+			continue
 		# Keep the call available at the handset for a second player, but
 		# never make it the escapee's next destination.
 		if task.id=="watch" or (station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]):
@@ -272,9 +278,8 @@ const ACTION_WORDS={
 	"D2-03/register":"去加油站窗口报社区预约",
 	"D2-03/cart":"从黄把手这头推到窗口白框",
 	"D2-03/tag":"看窗口右边的橙色插头",
-	"D2-03/empty":"在窗口回头，盯住黄灯下的人",
-	"D2-03/rollcall":"02 岛照单拨号，或去 01 岛查卡",
-	"D2-03/isolate":"在 03 车道外拉下橙色手柄",
+	"D2-03/empty":"从窗口看黄出租旁的人",
+	"D2-03/isolate":"在 03 闸外拉下橙色手柄",
 	"D2-03/power":"回窗口取电源和修灯工具",
 	"D2-03/charge":"在家里的备餐台给电源充电",
 	"D2-04/isolate":"去后巷，检查配电箱",
@@ -410,8 +415,8 @@ const RESULTS={
 	"D2-02/admin":"她还在柜台","D2-02/voice":"门后有人在学我说话","D2-02/latch":"门闩扣紧了",
 	"D2-02/wedge":"拿到了门楔",
 	"D2-03/register":"预约核对好了","D2-03/cart":"回收车停进了白框","D2-03/tag":"对讲机没插电",
-	"D2-03/empty":"人走了，声音还在","D2-03/rollcall":"13:40 · 两名检修员已签退",
-	"D2-03/isolate":"三号车道已封闭","D2-03/power":"电源和修灯工具已领到",
+	"D2-03/empty":"人走了，声音却到了窗口","D2-03/rollcall":"13:40 · 两位师傅早就走了",
+	"D2-03/isolate":"补胎位已落闸","D2-03/power":"电源和修灯工具已领到",
 	"D2-03/charge":"电源充满了",
 	"D2-04/call":"周师傅的来电","D2-04/isolate":"绿灯亮了","D2-04/module":"模块装好了",
 	"D2-04/cover":"盖板扣好了","D2-04/light":"灯亮了","D2-04/wedge":"门只能挡一会儿",
@@ -483,6 +488,9 @@ const RESULTS={
 }
 
 static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) -> String:
+	if event=="D2-03" and Forecourt.attendant(story):
+		if task.id=="rollcall": return "司机：「是我喊的。可那是一点半啊。」"
+		if task.id=="isolate": return "值班员关了闸，回窗口取电源"
 	if event=="D4-02" and task.id=="lure" and story.get("event","")==event:
 		var prep=story.get("world",{}).get("preparation",{})
 		if prep.get("lure_tested",false):
@@ -491,6 +499,9 @@ static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) ->
 	return RESULTS.get(event+"/"+str(task.id),task.title)
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
+	if data.five_day.event=="D2-03":
+		if task.id=="isolate" and Forecourt.attendant(data.five_day): return "回窗口等值班员关闸"
+		if task.id=="rollcall": return Forecourt.inquiry(data.five_day,Forecourt.first_contact(data.five_day))
 	if data.five_day.event=="D1-04" and task.id=="checkout":
 		return "订两台摄像头和量好的侧窗玻璃" if data.five_day.branches.get("broken_window",false) else "订两台摄像头，一台照前门，一台照侧院"
 	if data.five_day.event=="D4-02":
@@ -585,7 +596,9 @@ static func platform_sealed(f: Dictionary) -> bool:
 # A player choosing to wait should be directed to the receiver, not the
 # handle whose primary input is to open it.
 static func guide_station(f: Dictionary,task: Dictionary) -> String:
-	if f.event=="D2-03" and task.get("id","")=="rollcall" and not Forecourt.checked(f).is_empty(): return "fuel_clock"
+	if f.event=="D2-03":
+		if task.get("id","")=="rollcall": return Forecourt.WITNESSES[Forecourt.first_contact(f)]
+		if task.get("id","")=="isolate" and Forecourt.attendant(f): return "fuel_counter"
 	if task.get("id","")=="dispose" and bundle_lost(f): return "chicken"
 	if f.event=="D3-05" and task.get("id","")=="rest":
 		var leaf=Work.waiting_latch(f)
@@ -619,15 +632,12 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 				if int(fuel.cart_owner)!=peer and peer>0: return "让开白线，给同伴腾出车道"
 			"empty":
 				if f.get("world",{}).get("actors",{}).get("fuel_shadow",{}).get("phase","watching")!="watching":
-					return "留在窗口，看清 03 位还有没有人"
-			"rollcall":
-				var tags=Forecourt.checked(f)
-				if not tags.is_empty(): return "在 01 岛再查 "+("24" if tags.has("17") else "17")+" 号工卡"
-				if fuel.has("echo_at"): return "照纸单拨 "+Forecourt.crew(f)+"，或去 01 岛查卡"
+					return "留在窗口，看着黄车旁的人离开"
 			"isolate":
 				if int(fuel.get("inside",0))>0:
-					return "从北侧小口走出检修车道" if peer==int(fuel.inside) else "等同伴从北侧小口出来再落闸"
+					return "沿车身从北侧小口出去" if peer==int(fuel.inside) else "等同伴从车旁的小口出来"
 				if fuel.get("obstructed",false): return "闸下有人，先退到黄线外"
+				if Forecourt.attendant(f): return "值班员在关闸，回窗口等他"
 	if f.event=="D1-02" and f.done.has("parcel") and not f.branches.has("invitation") and not f.done.has("pressure") and not f.done.has("question"):
 		var holder=int(f.get("world",{}).get("cargo",{}).get("holder",0))
 		if holder==0: return "捡起 101 的包裹"
@@ -674,7 +684,7 @@ static func field_title(data: Dictionary) -> String:
 	var event=current(data)
 	if event.get("id","")=="D2-03":
 		var d=data.five_day.get("done",{})
-		if d.has("cart") and not d.has("isolate"): return "三号位的求救声"
+		if d.has("cart") and not d.has("isolate"): return "谁在喊漏气"
 	if event.get("id","")=="D4-04" and data.five_day.done.has("signal"):
 		return "屋里还有谁" if data.five_day.done.has("close") else "赶在它们回来前"
 	const TITLES={
@@ -717,8 +727,9 @@ static func guard(model,event_id: String,task_id: String,who: Dictionary) -> Dic
 	var task=find_task(model.data,task_id)
 	if not available(model.data,task): return result(false,"此操作已完成或前置条件尚未满足。")
 	var phone_replay=event_id=="D4-01" and task_id=="camera" and who.get("station","")=="phone"
-	var time_clock=event_id=="D2-03" and task_id=="rollcall" and who.get("station","")=="fuel_clock"
-	if int(who.get("id",0))<=0 or (who.get("station","")!=task.station and not phone_replay and not time_clock): return result(false,"请到操作位置。")
+	var proof=event_id=="D2-03" and task_id=="rollcall" and who.get("station","") in ["fuel_clock","fuel_owner"]
+	if event_id=="D2-03" and task_id=="isolate" and Forecourt.attendant(f): return result(false,"值班员正在关闸。")
+	if int(who.get("id",0))<=0 or (who.get("station","")!=task.station and not phone_replay and not proof): return result(false,"请到操作位置。")
 	var online=who.get("online",[int(who.id)])
 	if int(who.id) not in online: return result(false,"操作者已经离线。")
 	return result(true,"")
@@ -838,6 +849,19 @@ static func settle_latch(model,key: String) -> bool:
 	door.tested=true; door.locked=true; door.phase="tested"; door.erase("seating")
 	return true
 
+# The driver showed his copy at the shop. The attendant closes the shutter
+# himself. Never synthesize a player hold, require the witness to stay online,
+# or pay the optional manual-work bounty for a motor started at the window.
+static func settle_forecourt(model) -> Dictionary:
+	if not active(model.data): return {}
+	var f=model.data.five_day
+	if not Forecourt.attendant(f) or f.done.has("isolate"): return {}
+	var state=f.world.fuel
+	if float(state.get("gate",0.))<1. or state.get("obstructed",false) or int(state.get("inside",0))!=0: return {}
+	var task=find_task(model.data,"isolate")
+	if not available(model.data,task): return {}
+	return _apply_task(model,"D2-03",task,{"id":0,"station":"fuel_counter"})
+
 # The host may settle the existing report from saved, on-site team evidence
 # without pretending a connected player is standing at the frame again.
 static func settle_rear_photo(model) -> Dictionary:
@@ -859,7 +883,7 @@ const UNSAFE_CHOICES=["D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open",
 const BOUNTIES={
 	"D1-02/private_call":["回拨张阿姨的原号码",180],
 	"D2-02/wedge":["协助封住洗衣房员工间",340],
-	"D2-03/isolate":["隔开三号检修位",600],
+	"D2-03/isolate":["帮站里关上补胎位的闸",600],
 	"D3-03/window":["目击披萨店外的人群异动",240],
 	"D3-05/release":["锁罩照片稿酬",460],
 	"D4-02/lure":["远程诱离测试",780]
@@ -944,10 +968,12 @@ static func special_guard(model,event_id: String,task_id: String,who: Dictionary
 	var all_here=["D1-05/rest","D2-04/rest","D3-03/gather","D3-04/lock","D3-05/rest","D3-06/chicken","D3-06/rest","D4-02/rest","D4-04/rest","D5-04/gather","D5-05/back","D5-07/rest","E-02/medical","E-02/board"]
 	var key=event_id+"/"+task_id
 	if key=="D2-03/rollcall":
-		if who.station=="fuel_clock":
+		if who.station=="fuel_owner":
+			if not f.get("world",{}).has("fuel") or who.get("claim","")!=Forecourt.PLATE: return result(false,"看清司机递来的取车联。")
+		elif who.station=="fuel_clock":
 			if not Forecourt.counted(f): return result(false,"两个人的签退栏都要看。")
 		elif who.get("extension","")!=Forecourt.crew(f):
-			return result(false,"纸质派工单上有检修班的内线。")
+			return result(false,"派工单上有补胎师傅的内线。")
 	if key=="D1-04/checkout":
 		var quote=night_quote(model.data,task_id,int(model.data.funds))
 		if who.get("counterfoil","")!=quote.claim:
@@ -1080,12 +1106,17 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D2-02/wedge": items.cloth=true; items.wedge=true
 		"D2-03/tag","D2-03/empty":
 			if f.done.has("tag") and f.done.has("empty"):
-				publish_story_sms(model,"D2-03/check_crew","社区值守","站里已经报险，别进三号车道。检修班今天来了两人。麻烦帮我查查谁还没签退。02 岛能打内线，01 岛有纸卡。")
+				publish_story_sms(model,"D2-03/check_crew","社区值守","站里刚来电话了。你还在窗口吧？别进车道，先问问旁边喝茶的司机。")
 		"D2-03/rollcall":
-			var cards=who.station=="fuel_clock"
-			var proof="17 号和 24 号工卡，各有一枚签退章。" if cards else "检修班内线 "+Forecourt.crew(f)+"，派工两人。"
-			evidence(model,"crew_return","加油站 · 01 岛工卡" if cards else "加油站 · 02 岛回执",proof+"13:40 两人都已签退。三号位喊人的时候已经两点了。")
-			publish_story_sms(model,"D2-03/crew_return","社区值守","刚联系上，两位师傅都回值班室了。十三点四十走的。你听见喊声是两点？先帮站里从外面落闸，别让车开进去。")
+			if who.station=="fuel_owner":
+				f.world.fuel["claim_at"]=float(model.data.total_time)
+				evidence(model,"crew_return","加油站 · 司机的取车联",Forecourt.PLATE+"，左前胎扎钉，13:40 拆下外送。司机说一点半喊过一回，后来一直在喝茶。墙上的钟已经两点了。")
+				publish_story_sms(model,"D2-03/crew_return","社区值守","不用等补胎的师傅回来。值班员关好闸就把电源递给你。")
+			else:
+				var cards=who.station=="fuel_clock"
+				var proof="17 号和 24 号工卡都盖了签退章。" if cards else "补胎铺内线 "+Forecourt.crew(f)+"，回执上有两个人的工号。"
+				evidence(model,"crew_return","加油站 · 01 岛工卡" if cards else "加油站 · 02 岛回执",proof+"13:40，两位师傅已带着黄车的前胎离站。")
+				publish_story_sms(model,"D2-03/crew_return","社区值守","补胎铺回话了，两位师傅都在那边。司机说他一点半喊过这句话。你就在外头，帮忙把三号位的闸拉上吧，别让人钻进去。")
 		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true
 		"D2-03/charge": f.branches.backup_charged=true
 		"D2-04/light": effects.append("pursuit:alley")

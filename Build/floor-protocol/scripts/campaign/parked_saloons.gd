@@ -212,10 +212,11 @@ func cabin():
 		soft(Vector3(.853*x,.854,.678),Vector3(.145,.107,.081),.039,BLACK,CLOTH,Basis.IDENTITY,.026)
 		soft(Vector3(.853*x,.854,.639),Vector3(.118,.01,.078),.028,CHROME,METAL,END)
 
-func wheels(detail):
+func wheels(detail,front_left_removed:=false):
 	for x in [-1,1]:
 		var face=SIDE if x==1 else Basis(Vector3.BACK,PI*.5)
 		for z in [REAR,FRONT]:
+			if front_left_removed and x>0 and z==FRONT: continue
 			var hub=Vector3(.69*x,.264,z)
 			turn(hub,[Vector2(.154,-.094),Vector2(.236,-.086),Vector2(.264,-.064),
 				Vector2(.264,.061),Vector2(.252,.08),Vector2(.215,.098),Vector2(.171,.099),Vector2(.157,.078)],TYRE,CLOTH,28,face)
@@ -235,12 +236,13 @@ func spokes(hub: Vector3,face: Basis):
 	turn(Vector3.ZERO,[Vector2(.205,.095),Vector2(.206,.099),Vector2(.202,.1)],BLACK,CLOTH,28)
 	pose=Transform3D.IDENTITY
 
-func contact_patch():
+func contact_patch(front_left_removed:=false):
 	use(OCCLUSION)
 	# One transparent surface, feathered at the outer edge. Keep the
 	# pavement texture and any shadow from a nearby light visible through it.
 	for x in [-1,0,1]:
 		for z in ([REAR,FRONT] if x else [0.]):
+			if front_left_removed and x>0 and z==FRONT: continue
 			var center=Vector3(x*.69,.005 if x else .003,z)
 			var span=Vector3(.186,0,.274) if x else Vector3(1.035,0,2.46)
 			var base=count

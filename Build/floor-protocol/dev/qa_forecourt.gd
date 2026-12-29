@@ -13,7 +13,7 @@ var popup=false
 # on the way home the whole long route must still fit on one sheet.
 func capture_endpoint(tag: String="endpoint"):
 	await super.capture_endpoint(tag)
-	if not (tag.begins_with("fuel-leg-") and tag.ends_with("-map") or tag in ["fuel-map-cart","fuel-map-rollcall","fuel-map-cards","fuel-map-charge"]): return
+	if not (tag.begins_with("fuel-leg-") and tag.ends_with("-map") or tag in ["fuel-map-cart","fuel-map-rollcall","fuel-map-cards","fuel-map-line","fuel-map-charge"]): return
 	var view
 	for child in c.panel_body.find_children("*","Control",true,false):
 		if child.get_script()==preload("res://scripts/campaign/phone_map.gd"): view=child; break
@@ -25,9 +25,9 @@ func capture_endpoint(tag: String="endpoint"):
 	var area=Rect2(Vector2(14,view.HEADER+14),view.size-Vector2(28,view.HEADER+28))
 	print("FOREFRAME ",tag," zoom=",view.zoom," start=",here," goal=",there," separation=",here.distance_to(there))
 	check(area.has_point(here) and area.has_point(there),"both ends visible: "+tag)
-	if tag in ["fuel-map-rollcall","fuel-map-cards"]:
-		for point_on_plan in [view.Forecourt.CLOCK,view.Forecourt.CALL,view.Forecourt.BAY]:
-			check(area.has_point(view.screen_point(point_on_plan+view.station_offset)),"both islands and the lane fit together: "+tag)
+	if tag in ["fuel-map-rollcall","fuel-map-cards","fuel-map-line"]:
+		for point_on_plan in [view.Forecourt.CLOCK,view.Forecourt.CALL,view.Forecourt.BAY,view.Forecourt.Sheet.LOUNGE.get_center()]:
+			check(area.has_point(view.screen_point(point_on_plan+view.station_offset)),"waiting area, both islands and the lane fit together: "+tag)
 	if tag=="fuel-map-charge":
 		check(view.zoom<=3.25,"return trip uses the street sheet")
 	else:
@@ -56,9 +56,8 @@ func watch():
 		heard[src]=str(audio.current.text)
 	if src in ["fuel_inspection","fuel_intercom"] and not heard.has(src) and is_instance_valid(audio.current_voice) and audio.current_voice.player.playing:
 		var player=audio.current_voice.player
-		# The legacy survey puts the speaker 1.4 m above the .14 m pad.
-		# The sight ray aims lower, at the torso, not at the emitter.
-		var expected=c.ORIGIN+store.Space.point(c,"B02",Vector3(-102,1.54,19.4)) if src=="fuel_inspection" else store.radio.global_position
+		# The voice comes from the narrow open side of the yellow cab.
+		var expected=c.ORIGIN+store.Space.point(c,"B02",Vector3(-101.06,1.57,19.4)) if src=="fuel_inspection" else store.radio.global_position
 		check(player is AudioStreamPlayer3D and player.global_position.distance_to(expected)<.12,"physical voice origin: "+src)
 		if src=="fuel_intercom": check(is_zero_approx(stage.receive.emission_energy_multiplier),"the power lamp stays black while the disconnected set speaks")
 		check(box.is_visible_in_tree() and box.speaker.text==("三号位" if src=="fuel_inspection" else "对讲机"),"live subtitle gives only source: "+box.speaker.text)
@@ -68,7 +67,10 @@ func watch():
 	if f.world.actors.get("fuel_shadow",{}).get("phase","")=="watching" and store.observing_empty(p.peer_id):
 		snap("figure")
 	if f.world.fuel.gate>.36 and f.world.fuel.gate<.8 and not shots.has("lever"):
-		check(p.arm_motion.work_grip(c)==stage.slide_grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the moving yoke is in the operator's hand")
+		if store.Shift.attendant(f):
+			check(p.arm_motion.work_grip(c)!=stage.slide_grip and not f.holds.has("isolate"),"the player never grabs the shop-operated lever")
+		else:
+			check(p.arm_motion.work_grip(c)==stage.slide_grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the moving yoke is in the operator's hand")
 		snap("lever")
 	if store.charge_panel.plug.visible and store.charge_panel.last_level>.47: snap("current")
 
@@ -138,19 +140,25 @@ func fuel_dial() -> bool:
 	if not check(heard.has(sheet.DESK) and heard[sheet.DESK]==expected[1],"the actual saved voice branch answers"): return false
 	return await super.fuel_dial()
 
-# Same real post-laundry start. Choose the other desk in 邻里互助, pull
-# the right shutter first, try to double count it, then open the left.
-func read_cards() -> bool:
-	var store=c.five_day.fuel
-	var sheet=store.Shift
+# Personal directions follow the chosen pin, without committing the team.
+func pin_island(cards: bool) -> bool:
+	var sheet=c.five_day.fuel.Shift
 	if not await fuel_guidance("rollcall"): return false
 	key(KEY_TAB); key(KEY_TAB,false); await step(4)
 	if not await ready_phone() or not await phone_back_home(): return false
 	if not await actual_button("邻里互助"): return false
-	if not await actual_button("01 岛 · 签退卡"): return false
-	if not check(c.handbook.destination()==sheet.CLOCK_FACE and sheet.checked(c.public.five_day).is_empty(),"pinning 01 does not open any shutters"): return false
-	await capture_endpoint("fuel-map-cards")
+	if not await actual_button("01 岛 · 签退卡" if cards else "02 岛 · 值守内线"): return false
+	var selected=sheet.CLOCK_FACE if cards else sheet.DESK
+	if not check(c.handbook.destination()==selected and sheet.checked(c.public.five_day).is_empty() and sheet.calling(c.public.five_day),"pinning an island does not check a card or report the lane clear"): return false
+	await capture_endpoint("fuel-map-cards" if cards else "fuel-map-line")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	return check(("01 岛" if cards else "02 岛") in c.goal_text(),"heading and local route agree on the selected island")
+
+# Pull the right shutter first, try to double count it, then open the left.
+func read_cards() -> bool:
+	var store=c.five_day.fuel
+	var sheet=store.Shift
+	if not await pin_island(true): return false
 	if not await walk_target("clock",sheet.CLOCK_FACE,point("fuel_clock")): return false
 	await aim(c.targets[sheet.CLOCK_FACE])
 	key(KEY_E); key(KEY_E,false); await step(5)
@@ -167,17 +175,48 @@ func read_cards() -> bool:
 	var state=c.public.five_day.world.fuel
 	return check(sheet.counted(c.public.five_day) and c.public.five_day.done.has("rollcall") and not state.has("receipt_at") and not state.has("echo_at") and not store.stage.dispatch.slip.visible and c.public.evidence.get("five_crew_return",{}).get("source")=="加油站 · 01 岛工卡" and c.handbook.destination()=="five_fuel_gate","the cards alone clear the lane and retire the alternative pin")
 
+func ask_driver() -> bool:
+	var store=c.five_day.fuel
+	var sheet=store.Shift
+	if not await fuel_guidance("rollcall"): return false
+	if not check(c.handbook.destination()==sheet.CLAIM,"the short walk to the driver is the default"): return false
+	if not await walk_target("driver",sheet.CLAIM,point("fuel_owner")): return false
+	await aim(c.targets[sheet.CLAIM])
+	if not check(c.aim()==sheet.CLAIM and "司机" in c.five_day.hint(c.aim()),"the ticket is addressable through normal aim"): return false
+	var life=store.stage.life
+	if not check(life.ticket.is_visible_in_tree() and life.fleet.cab.is_visible_in_tree() and not life.splash.visible,"cab, witness and unspilled cup"): return false
+	await capture_endpoint("fuel-receipt")
+	key(KEY_E); key(KEY_E,false)
+	for frame in 120:
+		if sheet.attendant(c.public.five_day): break
+		await step()
+	if not check(sheet.attendant(c.public.five_day) and not c.public.five_day.done.has("isolate") and c.public.evidence.get("five_crew_return",{}).get("source")=="加油站 · 司机的取车联","statement precedes the powered stroke"): return false
+	if not check(not c.State.FiveDay.available(c.public,c.State.FiveDay.find_task(c.public,"power")) and c.handbook.destination()=="five_fuel_counter","return to the window, no early pickup"): return false
+	return true
+
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if task_id=="cart": return await push()
 	if task_id=="rollcall" and OS.get_environment("FLOOR_PROTOCOL_FORECOURT_PROOF")=="cards": return await read_cards()
-	if not await super.physical(task_id,move_to_station): return false
+	if task_id=="rollcall" and OS.get_environment("FLOOR_PROTOCOL_FORECOURT_PROOF")=="driver": return await ask_driver()
+	if task_id=="rollcall":
+		if not await pin_island(false): return false
+		if move_to_station and not await walk_target("call",c.five_day.fuel.Shift.DESK,point("fuel_call")): return false
+		return await fuel_dial()
+	if task_id=="isolate" and c.five_day.fuel.Shift.attendant(c.public.five_day):
+		for frame in 640:
+			if c.public.five_day.done.has("isolate"): break
+			await step()
+		if not check(c.public.five_day.done.has("isolate") and c.five_day.fuel.stage.life.splash.visible,"cup tipped and gate shut without E"): return false
+	elif not await super.physical(task_id,move_to_station): return false
 	print("FORECOURT ",task_id," ",c.public.total_time," at ",p.global_position-c.ORIGIN)
 	match task_id:
 		"register":
 			await step(16); await capture_endpoint("counter")
 		"tag":
 			await step(60)
-			if not check(c.public.five_day.world.actors.fuel_shadow.phase=="watching" and not c.public.five_day.done.has("empty"),"no unseen crossing or empty-bay credit behind our back"): return false
+			if OS.get_environment("FLOOR_PROTOCOL_FORECOURT_PROOF")=="driver":
+				if not check(c.public.five_day.done.has("empty") and c.handbook.destination()==c.five_day.fuel.Shift.CLAIM,"following the voice then the unplugged radio leads to the driver"): return false
+			elif not check(c.public.five_day.world.actors.fuel_shadow.phase=="watching" and not c.public.five_day.done.has("empty"),"no unseen crossing or empty-bay credit behind our back"): return false
 			await capture_endpoint("plug")
 		"empty":
 			if not check(c.aim()!="service_GasStation_Door_03" and not c.prompt.text.contains("开关门"),"no phantom door prompt over the bay"): return false

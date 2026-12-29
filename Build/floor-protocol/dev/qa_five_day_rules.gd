@@ -57,6 +57,8 @@ func inspection_clearance():
 		var gate=Rules.find_task(m.data,"isolate")
 		var contact=context(desk)
 		for step in ["register","cart",first]:
+			if step==first:
+				check(Rules.primary(Rules.available_rows(m.data)).id=="empty","the voice, not the plug, is the first lead")
 			check(execute(m,step).ok,"D2-03 first observation "+first+": "+step)
 		check(not Rules.available(m.data,desk) and not Rules.available(m.data,gate),"one observation does not clear the lane")
 		check(execute(m,"tag" if first=="empty" else "empty").ok,"both observation orders work")
@@ -86,6 +88,24 @@ func inspection_clearance():
 		f.world.fuel.checked["24" if badge=="17" else "17"]=12.2
 		check(Rules.act(m,"D2-03","rollcall",reader).ok and Rules.available(m.data,gate),"two checked cards also allow the shutter")
 		check(not Rules.act(m,"D2-03","rollcall",contact).ok and m.data.evidence.get("five_crew_return",{}).get("source")=="加油站 · 01 岛工卡","a late phone answer cannot replace physical evidence")
+		# The driver is already at the shop. Ask once; neither a missing
+		# witness nor a late manual claim can make a half-shut gate safe.
+		m.data=saved.duplicate(true); f=m.data.five_day
+		f.world.fuel={"gate":0.}
+		var visitor=context(desk); visitor.station="fuel_owner"
+		check(Rules.guide_station(f,desk)=="fuel_owner" and not Rules.act(m,"D2-03","rollcall",visitor).ok,"wait for the matching taxi receipt")
+		visitor.claim=Rules.Forecourt.PLATE
+		check(Rules.act(m,"D2-03","rollcall",visitor).ok and Rules.Forecourt.attendant(f),"the driver asks the shop to close the bay")
+		check(not Rules.start_hold(m,"D2-03","isolate",context(gate)).ok and Rules.guide_station(f,gate)=="fuel_counter","no duplicate manual shutter")
+		var funds=m.data.funds
+		f.world.fuel.gate=.62
+		m.data=m.normalize_json(JSON.parse_string(JSON.stringify(m.data))); f=m.data.five_day
+		check(Rules.Forecourt.attendant(f) and Rules.settle_forecourt(m).is_empty(),"resume a partial powered stroke after the witness leaves")
+		f.world.fuel.gate=1.; f.world.fuel.obstructed=true
+		check(Rules.settle_forecourt(m).is_empty() and not Rules.available(m.data,Rules.find_task(m.data,"power")),"no handoff while blocked")
+		f.world.fuel.obstructed=false
+		check(Rules.settle_forecourt(m).get("ok",false) and Rules.available(m.data,Rules.find_task(m.data,"power")),"fully shut unlocks the real drawer")
+		check(Rules.settle_forecourt(m).is_empty() and m.data.funds==funds and not f.holds.has("isolate"),"no double settlement or manual-work payment")
 		# The saved original task set has both observations, but no work
 		# order. Resume actual travel without fabricating the new evidence.
 		m.data=saved; f=m.data.five_day

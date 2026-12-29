@@ -707,7 +707,7 @@
         {
           "id": "register",
           "station": "fuel_counter",
-          "title": "到加油站的社区领取窗登记",
+          "title": "到加油站窗口报社区预约",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -736,7 +736,7 @@
         {
           "id": "empty",
           "station": "fuel_window",
-          "title": "在窗口看清三号位的人去了哪里",
+          "title": "从窗口看看黄出租旁的人去了哪儿",
           "needs": [
             "cart"
           ],
@@ -746,7 +746,7 @@
         {
           "id": "rollcall",
           "station": "fuel_call",
-          "title": "清点检修班：02 岛回拨或 01 岛查工卡",
+          "title": "问问等车的司机，或到油岛查证",
           "needs": [
             "tag",
             "empty"
@@ -757,7 +757,7 @@
         {
           "id": "isolate",
           "station": "fuel_gate",
-          "title": "从外侧封住三号车道",
+          "title": "等三号补胎位落闸",
           "needs": [
             "tag",
             "empty",

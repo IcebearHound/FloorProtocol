@@ -229,7 +229,7 @@ func clear_approach_intent():
 
 func task_uses_route_key(task: Dictionary,key: String) -> bool:
 	if task.get("id","")=="rollcall" and c.State.FiveDay.Forecourt.calling(c.public.five_day):
-		return key in [c.State.FiveDay.Forecourt.CLOCK_FACE,c.State.FiveDay.Forecourt.DESK]
+		return c.State.FiveDay.Forecourt.WITNESSES.has(key)
 	var station=c.State.FiveDay.guide_station(c.public.five_day,task)
 	return not station.is_empty() and station not in c.five_day.phone.STATIONS and c.five_day.physical_key(station)==key
 

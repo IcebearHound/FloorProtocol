@@ -8,6 +8,7 @@ const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
 var dispatch=preload("res://scripts/campaign/forecourt_dispatch.gd").new()
 var clock=preload("res://scripts/campaign/forecourt_clock.gd").new()
+var life=preload("res://scripts/campaign/forecourt_dayshift.gd").new()
 var limit: StandardMaterial3D
 var interlock: Label3D
 var lane_sign: Label3D
@@ -54,20 +55,22 @@ func setup(fuel):
 	var yard=preload("res://scripts/campaign/forecourt_yard.gd").new()
 	add_child(yard); yard.position=fuel.Space.offset(fuel.c,"B02")
 	yard.install()
+	fuel.w.root.add_child(life); life.position=yard.position
+	life.fit(yard)
 	yard.add_child(clock); clock.setup(self)
 	yard.add_child(dispatch); dispatch.setup(self)
 	assemble_station(fuel.radio.position)
 	bogie.fit(fuel.cart.get_child(1),"fuel")
 	assemble_cart()
 	assemble_gate(fuel.GATE_AT)
-	assemble_bay(fuel.GATE_AT+Vector3(0,0,-2.6))
+	assemble_bay(fuel.GATE_AT+Vector3(0,0,Sheet.BAY.z-Sheet.GATE.z))
 
 func assemble_station(at: Vector3):
 	var dock=mount(self,at)
 	var fixed=Iron.new()
 	fixed.open_circuit()
 	fixed.attach(dock,"OpenCircuit")
-	print_on(dock,Vector3(.066,.392,-.107),"03    检修对讲",.063)
+	print_on(dock,Vector3(.066,.392,-.107),"03    补胎对讲",.063)
 	receive=lens(dock,Vector3(.352,.394,-.086),.022,.012,GOLD,true)
 	# The unplugged power indicator must stay dark, even during the cry.
 	receive.emission_energy_multiplier=0.
@@ -106,21 +109,21 @@ func assemble_gate(at: Vector3):
 	plate(frame,Vector3(0,4.54,0),Vector3(3.68,.34,.33),Livery.RED)
 	plate(frame,Vector3(0,4.379,.166),Vector3(3.68,.043,.018),Livery.WHITE)
 	plate(frame,Vector3(0,4.326,0),Vector3(3.4,.065,.17),INK)
-	print_on(frame,Vector3(0,4.54,.17),"03     检 修 区",.222)
+	print_on(frame,Vector3(0,4.54,.17),"03    补 胎 · 充 气",.222)
 	plate(frame,Vector3(0,-.051,0),Vector3(3.34,.097,.171),CAST)
 	lip=mount(self,Vector3.ZERO)
 	# Read the clearance from the other side of the apron. The repeater
 	# rides the grille; the smaller indicator belongs to the fixed switch.
 	plate(lip,Vector3(0,-.118,.113),Vector3(2.31,.474,.108),CAST)
 	plate(lip,Vector3(0,-.118,.174),Vector3(2.224,.391,.02),INK)
-	lane_sign=print_on(lip,Vector3(0,-.118,.19),"检 修 中",.242,GOLD)
+	lane_sign=print_on(lip,Vector3(0,-.118,.19),"补 胎 中",.242,GOLD)
 	plate(lip,Vector3(0,-1.03,.018),Vector3(3.3,.14,.117),INK)
 	for i in 15:
 		plate(lip,Vector3(-1.5+i*.214,-1.031,.081),Vector3(.1,.122,.008),GOLD).rotation.z=-.39
 	var cabinet=Iron.new()
 	cabinet.switch_box()
 	cabinet.attach(frame,"SwitchBox")
-	interlock=print_on(frame,Vector3(1.448,1.55,.259),"待清点",.061)
+	interlock=print_on(frame,Vector3(1.448,1.55,.259),"店内控",.061)
 	limit=lens(frame,Vector3(1.61,1.55,.274),.027,.017,GOLD,true)
 	handle=mount(frame,Vector3(1.49,1.37,.257))
 	var yoke=Iron.new()
@@ -138,7 +141,7 @@ func assemble_bay(at: Vector3):
 	plate(post,Vector3(0,1.99,.12),Vector3(1.58,.88,.12),INK)
 	plate(post,Vector3(0,1.99,.193),Vector3(1.52,.817,.04),Livery.RED)
 	print_on(post,Vector3(-.31,2,.221),"03",.57)
-	print_on(post,Vector3(.39,2,.221),"检修",.229)
+	print_on(post,Vector3(.39,2,.221),"补胎",.229)
 	plate(post,Vector3(0,2.53,0),Vector3(.4,.18,.34),CAST)
 	var guard=Iron.new()
 	guard.warning_cage()
@@ -164,11 +167,12 @@ func refresh(fuel,state: Dictionary,now: float):
 		pulse=1.45+.64*sin(now*5.) if f.done.has("cart") else .29
 	warning.emission_energy_multiplier=pulse
 	mast.light_energy=pulse*3.
-	interlock.text="已闭锁" if locked else "有人" if blocked else "可落闸" if ready else "待清点"
+	interlock.text="已闭锁" if locked else "有人" if blocked else "店内控" if Sheet.attendant(f) else "可落闸" if ready else "待机"
 	if locked: lane_sign.text="车 道 封 闭"
 	elif blocked: lane_sign.text="车 道 有 人"
-	elif ready: lane_sign.text="2 / 2   已签退" if f.done.has("rollcall") else "可 落 闸"
-	else: lane_sign.text="等 待 清 点" if Sheet.calling(f) else "检 修 中"
+	elif Sheet.attendant(f): lane_sign.text="正 在 落 闸"
+	elif ready: lane_sign.text="可 落 闸"
+	else: lane_sign.text="请 勿 靠 近" if Sheet.calling(f) else "补 胎 中" if f.event=="D2-03" else "空 闲"
 	lane_sign.modulate=Color("ff9072") if locked or blocked else Livery.WHITE if ready else GOLD
 	limit.emission=GREEN if locked else WIRE if blocked else GOLD
 	limit.emission_energy_multiplier=1.12 if locked else pulse if ready else .0
