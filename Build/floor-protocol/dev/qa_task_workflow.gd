@@ -27,7 +27,12 @@ func check_provisions():
 	var f=data.five_day
 	var bread={"id":1,"station":"restaurant","online":[1,2]}
 	var shop={"id":1,"station":"shop","online":[1,2]}
-	data.funds=5
+	# Wallet entries are in fen. The counter spends only whole yuan.
+	var buyer="a".repeat(64)
+	var wallet=State.Accounts.ensure(data,buyer)
+	wallet.cents=537
+	var shared=data.funds
+	model.begin_wallet(buyer)
 	data.supplies.water=2; data.supplies.battery=1; data.supplies.bread=1
 	f.world.reserve={"goods":{"water":2,"bread":1,"parts":1}}
 	Rules.Run.refresh(data,2)
@@ -36,17 +41,29 @@ func check_provisions():
 	check(f.done.has("water") and not f.done.has("food") and not f.has("purchases") and data.funds==5 and data.supplies.battery==1,"stored water removes the shop, not a receipt or free grant")
 	check(not Rules.act(model,"D4-02","water",shop).ok and not f.has("counter_sale"),"no stale purchase against a satisfied list")
 	var before=data.duplicate(true)
-	var price=Rules.Run.quote(data,"food",2,5)
-	check(data==before and price.goods=={"bread":2} and price.paid==5 and price.credit==1,"read-only preview deducts loose and stored bread before splitting payment")
-	check(Rules.act(model,"D4-02","food",bread).ok and data.funds==0 and f.shopping_credit==1 and f.purchases.bread.quantity==2 and f.counter_sale.text.contains(price.price),"sale agrees with quote and exact credit")
-	check(not Rules.act(model,"D4-02","food",bread).ok and f.counter_sale.serial==1,"duplicate purchase cannot take a second credit")
+	# Pin independent prices, not the catalog or the quote under test:
+	# two loaves at ¥9, one bottle at ¥2, two replacement parts at ¥28.
+	var price=Rules.Run.quote(data,"food",2,int(data.funds))
+	check(data==before and price.goods=={"bread":2} and price.total==18 and price.paid==5
+		and price.credit==13 and price.price=="¥5 + 赊 ¥13",
+		"read-only preview deducts loose and stored bread before splitting payment")
+	check(Rules.act(model,"D4-02","food",bread).ok and data.funds==0 and f.shopping_credit==13
+		and f.purchases.bread=={"quantity":2,"paid":5,"credit":13} and f.counter_sale.text.contains(price.price),
+		"sale agrees with quote and exact credit")
+	check(data.supplies.bread==3 and f.world.reserve.goods.bread==1,"only the two missing loaves enter loose stock")
+	model.settle_wallet()
+	check(wallet.cents==37 and wallet.ledger.size()==1 and wallet.ledger[0].delta==-500 and wallet.ledger[0].balance==37,"only the five paid yuan leave the wallet; keep the 37 fen")
+	check(not Rules.act(model,"D4-02","food",bread).ok and f.counter_sale.serial==1 and f.shopping_credit==13,"duplicate purchase cannot take a second credit")
 	Rules.Run.refresh(data,3)
 	check(not f.done.has("food") and not f.done.has("water"),"a third survivor reopens both real shortages")
 	Rules.Run.refresh(data,2)
 	check(f.done.has("food") and f.done.has("water") and f.counter_sale.serial==1,"smaller team clears stops without issuing an invoice")
 	data.supplies.water-=1
 	Rules.Run.refresh(data,2)
-	check(Rules.act(model,"D4-02","water",shop).ok and f.purchases.water.quantity==1 and data.supplies.battery==1 and f.shopping_credit==3,"pay for one bottle only; batteries belong to the equipment bag")
+	var bottle={"quantity":1,"paid":0,"credit":2}
+	check(Rules.act(model,"D4-02","water",shop).ok and f.purchases.water==bottle
+		and data.supplies.battery==1 and data.funds==0 and f.shopping_credit==15,
+		"pay for one bottle only; batteries belong to the equipment bag")
 	f.done.pickup=true
 	Rules.Run.issue_cells(data)
 	check(data.supplies.battery==4,"first equipment pickup tops up to four cells")
@@ -56,8 +73,14 @@ func check_provisions():
 	data.supplies.parts=3
 	Rules.Run.refresh(data,2)
 	var refill=Rules.Run.quote(data,"water",2,0)
-	check(not f.done.has("water") and refill.goods=={"parts":2} and refill.credit==4,"later loss of repair stock reopens a parts-only buy")
-	check(Rules.act(model,"D4-02","water",shop).ok and data.supplies.water==2 and data.supplies.parts==5 and f.shopping_credit==7 and f.purchases.water.quantity==1,"only replacement parts billed; previous bottle receipt is retained")
+	check(not f.done.has("water") and refill.goods=={"parts":2} and refill.total==56
+		and refill.paid==0 and refill.credit==56,"later loss of repair stock reopens a parts-only buy")
+	check(Rules.act(model,"D4-02","water",shop).ok and data.supplies.water==2 and data.supplies.parts==5
+		and data.funds==0 and f.shopping_credit==71 and f.purchases.water==bottle
+		and f.purchases.parts=={"quantity":2,"paid":0,"credit":56},
+		"only replacement parts billed; previous bottle receipt is retained")
+	model.end_wallet()
+	check(data.funds==shared and wallet.cents==37 and wallet.ledger.size()==1,"credit-only refills neither debit the wallet again nor spend shared funds")
 	var legacy=model_for("D4-02").data
 	legacy.five_day.purchases={"water":{"quantity":0,"paid":0,"credit":0}}
 	legacy.supplies.battery=2
@@ -67,29 +90,38 @@ func check_provisions():
 func check_return_trip():
 	var reservation={"id":1,"station":"phone_shop","online":[1,2]}
 	var desk={"id":2,"station":"parcel_desk","online":[1,2]}
-	for kind in ["offered","placed","bought","late","stocked"]:
+	for kind in ["offered","placed","bought","on_credit","late","stocked"]:
 		var m=model_for("D4-02")
 		var d=m.data; var f=d.five_day
 		f.branches.donation="donate"
 		f.world.hospital_visit={"donated":kind!="offered"}
 		f.world.reserve={"goods":{"bread":1,"water":4}}
 		d.supplies.bread=3 if kind=="stocked" else 1
-		d.funds=13
+		# Buying before pickup: ¥25 pays the ¥18 in full, ¥13 leaves ¥5 on credit.
+		var bought=kind in ["bought","on_credit"]
+		var opening=25 if kind=="bought" else 13
+		var balance=7 if kind=="bought" else 0 if kind=="on_credit" else 13
+		var credit=5 if kind=="on_credit" else 0
+		d.funds=opening
 		check(Rules.act(m,"D4-02","route",{"id":1,"station":"phone","online":[1,2]}).ok,"patrol clears a new route: "+kind)
 		var prior=d.duplicate(true)
 		var expected=0 if kind in ["offered","stocked"] else 2
 		check(Rules.Run.at_desk(d,2)==expected and d==prior,"no kitchen credit before the cloth is really handed over or when already stocked: "+kind)
-		check(Rules.act(m,"D4-02","order",reservation).ok and d.funds==13 and d.supplies==prior.supplies,"reservation never grants food: "+kind)
+		check(Rules.act(m,"D4-02","order",reservation).ok and d.funds==opening and d.supplies==prior.supplies and f.get("shopping_credit",0)==0,"reservation never grants food: "+kind)
 		check(Rules.Run.waiting(f)==(expected>0) and f.get("messages",[]).filter(func(v):return v.get("message_id","")=="D4-02/linen_return").size()==int(expected>0),"notice matches the actual offer: "+kind)
 		if expected==0: continue
-		if kind=="bought":
-			check(Rules.act(m,"D4-02","food",{"id":1,"station":"restaurant","online":[1,2]}).ok and d.funds==7,"a real early purchase stays valid")
+		if bought:
+			var receipt={"quantity":2,"paid":opening-balance,"credit":credit}
+			check(Rules.act(m,"D4-02","food",{"id":1,"station":"restaurant","online":[1,2]}).ok
+				and d.funds==balance and f.shopping_credit==credit and f.purchases.bread==receipt,
+				"a real early purchase stays valid: "+kind)
 		var current=desk.duplicate(true)
 		if kind=="late": current.online.append(3)
 		check(Rules.Run.covers_food(d,current.online.size())==(kind=="placed"),"offer covers only the original shortage: "+kind)
 		check(not Rules.act(m,"D4-02","pickup",reservation).ok and Rules.Run.waiting(f),"the phone never dispenses the bag")
 		check(Rules.act(m,"D4-02","pickup",current).ok and d.supplies.bread==3 and not Rules.Run.waiting(f),"desk fills only the remaining reserved deficit: "+kind)
-		check(f.done.has("food")== (kind!="late") and d.funds==(7 if kind=="bought" else 13) and not f.get("shopping_credit",0),"team change and wallet after collection: "+kind)
+		check(f.local_order.get("loaves_received",-1)==(0 if bought else 2) and f.done.has("food")== (kind!="late")
+			and d.funds==balance and f.get("shopping_credit",0)==credit,"team change and wallet after collection: "+kind)
 		check(not Rules.act(m,"D4-02","pickup",current).ok,"no second handoff")
 		# The actual bedroom reconciliation may reopen this exact order.
 		f.done.erase("pickup"); f.done.erase("food"); f.local_order.status="reserved"
