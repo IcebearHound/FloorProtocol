@@ -270,6 +270,16 @@ func finish_services() -> bool:
 	# before building the room, and never block the card on a running thread.
 	var at=Time.get_ticks_usec()
 	caption.text="装订住户档案"
+	# All desk meshes are registered. An empty view lets Forward+ queue
+	# their material pipelines now, while service scripts are still loading.
+	if not closing and not previous_disable_3d and DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method()=="forward_plus":
+		var camera=game.preview_camera
+		var layers=camera.cull_mask
+		camera.cull_mask=0
+		get_viewport().disable_3d=false
+		await get_tree().process_frame
+		get_viewport().disable_3d=true
+		camera.cull_mask=layers
 	while not read_job.collect(resources):
 		progress.value=lerpf(DESK_END,SERVICES_END,read_job.progress())
 		await get_tree().process_frame
