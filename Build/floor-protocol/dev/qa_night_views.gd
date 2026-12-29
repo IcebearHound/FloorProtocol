@@ -54,6 +54,12 @@ func run():
 			"flood": r.t=7.277; a.d=2.24; a.yaw=-.561
 			"kiln": r.t=3.91; a.d=10.142
 		await shot(code+"-near")
+		if code=="ward":
+			# The same floor and exit are seen from a fallen teammate’s
+			# half-metre spectator camera, with the local HUD suppressed.
+			a.yaw=0.; r.d=-4.4; downed=true
+			await shot("ward-floor",true)
+			downed=false
 		Line.leave(j,"A")
 	var actual=0
 	for i in 4:
@@ -75,11 +81,11 @@ func run():
 	await process_frame
 	quit()
 
-func shot(label:String):
+func shot(label:String,observing:=false):
 	var row=j.people.A
 	row.age=1.68
 	for i in 5:
-		lens.present(self,j,"A",self,row,false,.1)
+		lens.present(self,j,"A",self,row,observing,.1)
 		await process_frame
 	if not folder.is_empty() and DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw

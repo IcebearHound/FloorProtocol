@@ -23,6 +23,7 @@ var frame=0.
 var receipt=0.
 var lens
 var consist
+var stock=preload("res://scripts/campaign/night_forge.gd").new()
 var beacon
 
 func setup(evac):
@@ -380,7 +381,7 @@ func visuals(s: Dictionary,delta: float):
 	if not e: return
 	var j=junction(c.public)
 	if j.is_empty():
-		if lens or beacon or consist: clear()
+		if lens or beacon or consist or stock.cursor: clear()
 		return
 	bind_players(j)
 	var g=c.game
@@ -390,8 +391,10 @@ func visuals(s: Dictionary,delta: float):
 	var show=not suspended and not g.ui_block
 	var dt=clampf(delta,0.,.12) if not suspended else 0.
 	var platform=choosing(c.public.five_day)
+	if show and DisplayServer.get_name()!="headless": stock.warm()
 	if platform and not consist:
 		consist=preload("res://scripts/campaign/night_train.gd").new()
+		consist.store=stock
 		e.train_frame.add_child(consist)
 		consist.install(e)
 	if consist: consist.sync(e,j,platform,dt)
@@ -417,6 +420,7 @@ func visuals(s: Dictionary,delta: float):
 		return
 	if not lens:
 		lens=preload("res://scripts/campaign/night_lens.gd").new()
+		lens.store=stock
 		c.add_child(lens)
 		lens.install()
 	if not j.film.is_empty():
@@ -451,5 +455,6 @@ func clear():
 	for object in [lens,beacon,consist]:
 		if is_instance_valid(object): object.queue_free()
 	lens=null; beacon=null; consist=null
+	stock.release()
 	controls.clear(); projection={}
 	serial=-1; cinema_id=-1

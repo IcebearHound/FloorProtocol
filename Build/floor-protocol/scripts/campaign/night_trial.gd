@@ -140,7 +140,7 @@ static func instruction(p: Dictionary,room: Dictionary) -> String:
 	var close=p.d>=LENGTH[room.kind]-2.4
 	if close and open(room): return "穿过中央的蓝灯门"
 	match room.kind:
-		"hooks": return "看地上的影子，穿过没有垂手的缺口"
+		"hooks": return "跟着蓝箭头，穿过垂手间的空隙"
 		"veil":
 			var t=lantern(room)
 			return "盖头掀起来了，别动" if t>3.21 else "铃响了，停步" if t>2.47 else "往前走，听见铃声就停"

@@ -62,6 +62,7 @@ func sync(e,j: Dictionary,platform: bool,dt: float):
 		if previous!="": sound.spatial("metro_arrival",e.props.to_global(e.entry),-14)
 		previous=kind
 	var t=time
+	pose(time*1.78,.61 if kind=="veil" else 0.)
 	if kind=="hooks":
 		for i in claws.size():
 			claws[i].rotation.z=.13*sin(t*1.04+i*2.)

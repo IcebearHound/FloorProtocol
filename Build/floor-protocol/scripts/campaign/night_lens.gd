@@ -6,6 +6,7 @@ const Cue=preload("res://scripts/campaign/night_guide.gd")
 const Cut=preload("res://scripts/campaign/night_cut.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
+var store=preload("res://scripts/campaign/night_forge.gd").new()
 var stage
 var film
 var guide
@@ -21,6 +22,9 @@ func install():
 	open("LastService",8)
 	lens.shader=preload("res://shaders/last_service.gdshader")
 	eye.near=.034
+	room.positional_shadow_atlas_size=mini(2048,get_tree().root.positional_shadow_atlas_size)
+	room.positional_shadow_atlas_16_bits=false
+	room.screen_space_aa=get_tree().root.screen_space_aa
 	guide=Cue.new()
 	add_child(guide)
 	guide.open()
@@ -35,6 +39,7 @@ func change(j: Dictionary,row: Dictionary,r: Dictionary,id: String,code: String,
 		stage.queue_free()
 	key=id
 	stage=Stage.new()
+	stage.store=store
 	set_root.add_child(stage)
 	stage.build(eye,"gate" if code=="film" else code,r,j,row)
 	film=null
@@ -43,6 +48,7 @@ func change(j: Dictionary,row: Dictionary,r: Dictionary,id: String,code: String,
 	witness=Vector3(row.x,1.579,-row.d)
 	if code=="film":
 		film=Cut.new()
+		film.store=store
 		stage.add_child(film)
 		film.setup(stage,j)
 		return

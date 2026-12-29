@@ -12,39 +12,48 @@ varying vec2 slope;
 varying float level;
 
 void vertex() {
-	float a=dot(VERTEX.xz,vec2(2.96,1.14))+tide*1.65;
-	float b=dot(VERTEX.xz,vec2(-1.19,3.36))-tide*2.07;
-	slope=.026*cos(a)*vec2(2.96,1.14)+.017*cos(b)*vec2(-1.19,3.36);
+	local=VERTEX;
 	if (wall) {
 		float crest=sin(tide*1.72+VERTEX.x*3.02)*.041+.017*sin(VERTEX.x*5.3-tide*2.86);
 		VERTEX.y+=crest*(1.-UV.y);
+		slope=vec2(0.);
 	} else {
-		VERTEX.y+=.026*sin(a)+.017*sin(b);
+		// Aisle coordinates. The wave, the fish and the reflected roof
+		// stay together as the level falls after each valve turns.
+		local.xz+=MODEL_MATRIX[3].xz;
+		float a=dot(local.xz,vec2(2.96,1.14))+tide*1.65;
+		float b=dot(local.xz,vec2(-1.19,3.36))-tide*2.07;
+		slope=.026*cos(a)*vec2(2.96,1.14)+.017*cos(b)*vec2(-1.19,3.36);
+		float d=length((local.xz-wake)*vec2(.93,1.08));
+		float rise=.047*(1.-smoothstep(.06,1.57,d))*sin(d*16.43-tide*6.11);
+		VERTEX.y+=.026*sin(a)+.017*sin(b)+rise;
 	}
-	local=VERTEX;
+	local.y=VERTEX.y;
 	level=MODEL_MATRIX[3].y+VERTEX.y;
 }
 
-// NightScenery's two fluorescent diffusers are centred at +/-1.2 m.
-// Clip them to the real 19 m aisle. Reflections move *across* the surface
-// as the viewer walks, and break behind the two rows of grab poles.
+// island.car: 3.431 m twin tubes in each 4 m bay, two windows per bench.
+// Trace in the reflected ray's direction, not in screen space. Break the
+// highlights at the end caps, hand rails and the end of the flooded car.
 vec3 return_light(vec2 p, vec3 ray) {
-	float roof=max(.12,2.80-level)/max(.065,ray.y);
+	float roof=max(.12,3.035-level)/max(.065,ray.y);
 	vec2 hit=p+ray.xz*roof;
-	float visible=smoothstep(.0,.23,ray.y)*(1.-smoothstep(10.15,10.56,abs(hit.y)));
-	float dx=abs(abs(hit.x)-1.2);
-	float bulb=1.-smoothstep(.027,.173,dx);
-	float glow=1.-smoothstep(.082,.59,dx);
+	float visible=smoothstep(.0,.23,ray.y)*(1.-smoothstep(10.15,10.51,abs(hit.y+8.5)));
+	float bay=abs(mod(hit.y+2.,4.)-2.);
+	float ballast=1.-smoothstep(1.57,1.81,bay);
+	float dx=abs(abs(hit.x)-.844);
+	float bulb=(1.-smoothstep(.013,.067,abs(dx-.062)))*ballast;
+	float glow=(1.-smoothstep(.082,.59,dx))*(.41+.59*ballast);
 	float side=ray.x<0.?-1.:1.;
-	float wall_t=(2.29-p.x*side)/max(.039,abs(ray.x));
+	float wall_t=(2.316-p.x*side)/max(.039,abs(ray.x));
 	vec2 window=vec2(p.y,level)+ray.zy*wall_t;
-	float frame=abs(mod(window.x-8.99+1.34,2.68)-1.34);
-	float pane=(1.-smoothstep(.964,1.17,frame))*(1.-smoothstep(.39,.509,abs(window.y-1.71)));
-	float rails=1.-smoothstep(.016,.071,abs(frame-1.23));
+	float frame=abs(mod(window.x+2.,4.)-2.);
+	float pane=(1.-smoothstep(.69,.82,abs(frame-.902)))*(1.-smoothstep(.49,.589,abs(window.y-1.682)));
+	float rails=1.-smoothstep(.019,.079,abs(frame-1.849));
 	vec3 flank=mix(vec3(.039,.077,.082),vec3(.005,.014,.021),pane);
 	flank+=vec3(.126,.195,.187)*rails;
-	vec3 light=vec3(.427,.551,.419)*bulb+vec3(.067,.122,.14)*glow+vec3(.016,.029,.034);
-	return mix(flank,light*visible,smoothstep(-.17,.18,wall_t-roof));
+	vec3 radiance=vec3(.427,.551,.419)*bulb+vec3(.067,.122,.14)*glow+vec3(.016,.029,.034);
+	return mix(flank,radiance*visible,smoothstep(-.17,.18,wall_t-roof));
 }
 
 void fragment() {

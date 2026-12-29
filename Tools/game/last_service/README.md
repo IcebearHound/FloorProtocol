@@ -1,0 +1,29 @@
+# 末班接应：场景与实体
+
+玩家直接用 `Build/floor-protocol/assets/last_service/` 中的 GLB 与图集。Godot 负责导入、实时光影和动作；运行和发行不需要 Blender、旧版工程或外部素材目录。
+
+## 修改模型
+
+制作工具固定为 **Blender 4.5.9 LTS** 的 Python 环境（使用随附的 mathutils 和 NumPy）。从 Blender 官方发行归档的 Blender4.5 目录取 `blender-4.5.9-windows-x64.zip`，解压到仓库根目录下的 `Build/tools/`，保留版本目录。用仓库根目录作为工作目录，例如只重做病区和倒挂乘客：
+
+```powershell
+$blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
+& $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- patients infirmary
+```
+
+`--` 后可写模块名或一个或多个 GLB 的文件名（不带扩展名），留空会重做整套模型。每次运行会从 `shop.FINISH` 写出 `scripts/campaign/night_stock.gd`，并为新资源创建导入设置；已有 UID 保留。新增模型须和对应导入设置、所用图集、制作源文件一起入库。GLB 走 Git LFS。
+
+| 制作模块 | 模型与枢轴 |
+| --- | --- |
+| patients、procession | 病患与推床、倒挂乘客、婚服和单独揭开的盖头、灯笼 |
+| boiler、fittings | 连续鱼身与鳃齿、炉眼、手轮和固定阀座、压力表与灯具 |
+| island、infirmary | 车身截段、开合门、站牌和两种灯形、病区隔帘及阅片灯箱 |
+| stockroom、concourse | 搬运工、行李牌、输送带、档案柜、铸声厂、出口 |
+| reception | 接应厅、安全闸、回执机、压印头、隔离门和晨光帐篷 |
+
+## 定位、材质与动作
+
+- 以米为单位，Y 向上，玩家向 -Z 前进。站牌名称及灯数来自 `night_junction.gd`。车道、阀门和掩体沿用 `night_trial.gd` 的坐标。两种行李架的水平占地归一为 1×1，放置时直接按同一份碰撞矩形缩放。
+- `shop.py` 在局部坐标制作曲面并将接触遮蔽烘进顶点色；`mill.py` 按材质合并零件。每个 GLB 的 `LS_材质名` 节点是运行时换材质的接口。保留名称、UV、顶点颜色和原点，不合并独立运动的门扇、手轮、印章等枢轴。
+- `night_cast.gd` 在每个可见房间内共享材质，`night_salt.gdshader` 用同一个时间参数驱动一条鱼的皮、鳃、牙齿和鳍。站台外侧的水窗与沉车内的水面共用 `black_tide`。水面按车厢的 4 米节距和两排灯管的位置计算反光；鱼头位置与水波使用同一套车厢坐标。观战也不读取屏幕或深度贴图。
+- 场景装配在 `night_scenery.gd`，动态反馈在 `night_stage.gd`，回执和接应门的镜头在 `night_cut.gd`。联机与过场的时机由原有旅客状态控制，模型不发放到站资格。
