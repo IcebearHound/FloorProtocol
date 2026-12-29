@@ -45,6 +45,7 @@ func drill():
 	check(plan.custody.has_area() and plan.pick(plan.custody.get_center())=="supply_campaign","custody callout")
 	check(desk.index.has(guide.selected) and desk.index[guide.selected].button_pressed,"selected supply reflected in the index")
 	await floor_test.shot("overview")
+	await room_index(plan,guide)
 	Pad.cursor=true; Pad.active=true
 	check(desk.instruction.text.contains(" RT ") and desk.legend.text.contains("摇杆"),"pad cursor shows the world action after closing")
 	Pad.active=false; Pad.cursor=false
@@ -112,3 +113,26 @@ func drill():
 	check(guide.selected=="reception" and not guide.prefer_maintenance and desk.instruction.text.contains("工牌"),"front desk instruction")
 	await click(desk.find_child("FacilityResumeAction",true,false))
 	check(not c.panel.visible and not game.ui_block and guide.selected=="reception","resume on the local target")
+
+func room_index(plan,guide):
+	var sheet=Rect2(Vector2.ZERO,plan.size)
+	var floor_bounds=Rect2(plan.origin+plan.drawing.extent.position*plan.plan_scale,plan.drawing.extent.size*plan.plan_scale)
+	check(sheet.encloses(floor_bounds),"north aisle and full lift fit at reset")
+	if not check(plan.banks.size()==17 and plan.banks.has("净水机房"),"all original departments and three working rooms"): return
+	var tabs=plan.reserved_corners()+[plan.custody]
+	for id in plan.banks:
+		var nameplate=plan.banks[id]
+		check(sheet.encloses(nameplate) and not tabs.any(func(t):return t.intersects(nameplate)) and plan.room_at(nameplate.get_center())==id,"distinct room tab "+id)
+		tabs.append(nameplate)
+	var tracking=guide.selected
+	await click(plan,plan.banks["净水机房"].get_center())
+	await floor_test.wait(.2)
+	var tank=preload("res://scripts/campaign/facility_clarifier.gd").CENTER
+	check(plan.zoom>1. and sheet.has_point(plan.project(tank)) and guide.selected==tracking,"room detail leaves current tracking intact")
+	await floor_test.shot("filter-detail")
+	await click(plan.controls[3]); await floor_test.wait(.2)
+	var visible=sheet.has_point(plan.project(p.global_position)) and sheet.has_point(plan.project(guide.current().pos))
+	for point in plan.stroke:
+		if not sheet.has_point(point): visible=false
+	check(visible and guide.selected==tracking,"fit route includes both ends and all turns")
+	await click(plan.controls[1]); await floor_test.wait(.2)

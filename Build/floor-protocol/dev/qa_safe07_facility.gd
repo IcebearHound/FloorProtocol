@@ -55,6 +55,7 @@ func run():
 	for at in [Vector2(-6.,14.),Vector2(10.5,10.),Vector2(-25.5,-13.),Vector2(-12.,-22.),Vector2(22.,-23.),Vector2(-7.,-54.)]:
 		var place=Vector3(at.x,0,at.y)
 		check(layout.contains(at) and walkable(place) and on_floor(place),"added floor "+str(at))
+	court_walks(layout)
 	# No interaction anchors exist in the new interior passages. Sweep
 	# an actual body across their jambs; a path via another door is not
 	# evidence that this stretcher route or staff shortcut is passable.
@@ -78,11 +79,56 @@ func run():
 		check(p.test_move(Transform3D(Basis.IDENTITY,start),booth-start),"capsule cannot enter the booth "+str(start))
 	face_at(Vector3(-3.,0,8.),game.world.targets.reception.position)
 	check(p.aim_target()=="reception" and game.reception.reachable(p),"face-to-face through service aperture")
+	await machinery()
 	if DisplayServer.get_name()!="headless": await sightlines()
 	print("SAFE07 FACILITY ",checks," checks, ",failures.size()," failures ",failures)
 	game.queue_free()
 	for i in 8: await process_frame
 	quit(0 if failures.is_empty() else 1)
+
+func court_walks(layout):
+	var runs={
+		"卷宗分拣":[Vector2(-25.7,-17.6),Vector2(-25.7,-22.),Vector2(-21.5,-22.)],
+		"货运厅":[Vector2(16.3,1.5),Vector2(17.,6.),Vector2(17.,9.)],
+		"净水机房":[Vector2(11.,-40.),Vector2(12.,-37.5),Vector2(17.,-37.5),Vector2(18.7,-43.),Vector2(18.7,-49.)],
+		"折返维修廊":[Vector2(-16.,-58.35),Vector2(-11.,-58.35),Vector2(-6.,-58.35),Vector2(-11.,-63.)]
+	}
+	for title in runs:
+		for pt in runs[title]:
+			var at=Vector3(pt.x,0,pt.y)
+			var area=layout.at(at)
+			check(area.id=="corridor" and area.title==title and layout.contains(pt) and on_floor(at) and walkable(at),title+" floor and route "+str(pt))
+	for at in [Vector2(-25.7,-15.6),Vector2(16.2,-1.6),Vector2(17.,4.5),Vector2(17.,7.5),Vector2(17.,-35.6),Vector2(18.7,-51.4),Vector2(-16.,-61.6),Vector2(-6.,-61.6)]:
+		check(passage(at,Vector3.BACK),"court threshold "+str(at))
+	for at in [Vector2(-20.4,-22.),Vector2(9.5,-40.),Vector2(-4.4,-58.35)]:
+		check(passage(at,Vector3.RIGHT),"cross-aisle "+str(at))
+	var drum=preload("res://scripts/campaign/facility_clarifier.gd").CENTER
+	for at in [drum,preload("res://scripts/campaign/facility_exhaust.gd").BANK]:
+		var restored=Plant.safe_return(at)
+		check(not free_at(at) and restored!=layout.SPAWN and walkable(restored),"resume outside new plant "+str(at))
+	for i in 12:
+		var pt=drum+Vector3.BACK.rotated(Vector3.UP,i*TAU/12.)*2.89
+		check(Plant.safe_return(pt)==pt and walkable(pt),"continuous tank gallery "+str(i))
+
+func machinery():
+	var works=game.world.get_node("Floor07/FacilityJoinery")
+	var drive=works.get_node("FilterHouse/Pressure")
+	var fans=works.get_node("FanWalk/Extractors")
+	var s=game.state
+	var before=s.power_done
+	var bypass=s.wing_relays.relay_pump
+	var fan=fans.wheels[0].basis
+	var idle=drive.paddle.basis
+	s.power_done=true
+	s.wing_relays.relay_pump=false
+	await create_timer(.36).timeout
+	check(not fan.is_equal_approx(fans.wheels[0].basis) and idle.is_equal_approx(drive.paddle.basis),"extractors run before bypass")
+	var needle=drive.needle.basis
+	s.wing_relays.relay_pump=true
+	await create_timer(.42).timeout
+	check(not idle.is_equal_approx(drive.paddle.basis) and not needle.is_equal_approx(drive.needle.basis),"bypass drives the sight glass and gauge together")
+	s.wing_relays.relay_pump=bypass
+	s.power_done=before
 
 func sightlines():
 	var out=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -92,6 +138,12 @@ func sightlines():
 	game.hud.canvas.hide(); c.ui.hide()
 	var frames={
 		"admission":[Vector3(.31,1.62,10.58),Vector3(-4.4,1.41,5.31)],
+		"counter":[Vector3(-3.735,1.62,9.96),Vector3(-4.,1.51,6.17)],
+		"rotunda":[Vector3(1.57,1.6,-.15),Vector3(-1.,2.01,-6.)],
+		"sorting":[Vector3(-24.36,1.62,-17.28),Vector3(-28.61,1.28,-20.87)],
+		"freight":[Vector3(16.4,1.62,6.45),Vector3(17.25,1.5,11.75)],
+		"water":[Vector3(17.14,1.58,-36.43),Vector3(14.56,2.01,-40.785)],
+		"blowers":[Vector3(-16.44,1.55,-63.53),Vector3(-11.82,1.36,-61.1)],
 		"transfer":[Vector3(9.23,1.62,-22.18),Vector3(18.,1.49,-24.)],
 		"ward":[Vector3(26.21,1.62,-34.51),Vector3(29.7,1.51,-40.51)],
 		"bed":[Vector3(27.37,1.62,-42.19),Vector3(31.42,1.14,-42.63)],
@@ -128,6 +180,8 @@ func record_view(eye: Camera3D,out: String,key: String):
 
 func survey_maps(layout):
 	var drawing=preload("res://scripts/campaign/safe07_facility_drawing.gd").survey(game.world)
+	for kind in ["vessel","machine","well","conveyor"]:
+		check(drawing.fittings.any(func(row):return row[2]==kind),"drawn from collision: "+kind)
 	var car_gap=true
 	for i in range(0,drawing.shell.size(),2):
 		var a=drawing.shell[i]; var b=drawing.shell[i+1]

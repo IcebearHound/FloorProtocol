@@ -5,6 +5,8 @@ const Details=preload("res://scripts/campaign/safe07_footprint.gd")
 const CACHE=&"safe07_facility_drawing"
 var lobby=PackedVector2Array()
 var fittings=[]
+var extent=Rect2()
+var landmarks: Array[Rect2]=[]
 var shell=PackedVector2Array()
 var partitions=PackedVector2Array()
 var fields={}
@@ -13,10 +15,13 @@ static func survey(world):
 	var layout=world.layout
 	var outline=layout.named("elevator").poly
 	var sheet=layout.get_meta(CACHE) if layout.has_meta(CACHE) else null
-	if sheet and sheet.lobby==outline: return sheet
+	if sheet and sheet.lobby==outline and (not sheet.fittings.is_empty() or not world.has_node("Floor07/FacilityJoinery")): return sheet
 	sheet=new()
 	sheet.lobby=outline
-	sheet.fittings=Details.scan(world.find_child("FacilityJoinery",true,false))
+	var millwork=world.find_child("FacilityJoinery",true,false)
+	sheet.fittings=Details.scan(millwork)
+	if millwork: sheet.fixed_equipment(millwork)
+	sheet.extent=Rect2(outline[0],Vector2.ZERO)
 	for run in layout.wall_segments:
 		# The campaign car replaces one uninterrupted chord with its
 		# U-shaped alcove. The independent shift has a flat rear wall.
@@ -30,15 +35,57 @@ static func survey(world):
 		else:
 			sheet.shell.append(run.a)
 			sheet.shell.append(run.b)
+	for p in sheet.shell: sheet.extent=sheet.extent.expand(p)
 	for row in sheet.fittings:
+		if row[2] in ["vessel","machine","well","conveyor"]:
+			var footprint=Rect2(row[0],row[1])
+			sheet.landmarks.append(footprint.grow(footprint.size.x*.41) if row[2]=="well" else footprint)
+		if row[2]=="vessel":
+			var center=row[0]+row[1]*.5
+			var radius=row[1].x*.5
+			for j in 24:
+				sheet.partitions.append(center+Vector2.RIGHT.rotated(j*TAU/24.)*radius)
+				sheet.partitions.append(center+Vector2.RIGHT.rotated((j+1)*TAU/24.)*radius)
+			continue
+		if row[2] in ["well","machine"]:
+			var corner=row[0]
+			var edge=row[1]
+			for side in [0,1]:
+				var tip=corner+edge*side
+				sheet.partitions.append(tip)
+				sheet.partitions.append(Vector2(tip.x,corner.y+edge.y*(1-side)))
+				sheet.partitions.append(tip)
+				sheet.partitions.append(Vector2(corner.x+edge.x*(1-side),tip.y))
+			continue
 		if row[2]!="wall": continue
-		var extent=row[1]
-		var along=Vector2(extent.x,0.) if extent.x>extent.y else Vector2(0.,extent.y)
-		var start=row[0]+(extent-along)*.5
+		var span=row[1]
+		var along=Vector2(span.x,0.) if span.x>span.y else Vector2(0.,span.y)
+		var start=row[0]+(span-along)*.5
 		sheet.partitions.append(start)
 		sheet.partitions.append(start+along)
 	layout.set_meta(CACHE,sheet)
 	return sheet
+
+# Include editor-placed plant as well as later joinery. Do not trace
+# moving door leaves as permanent walls, or copy ceiling bulkheads onto
+# the floor. Draw large fittings first so the internal walls stay crisp.
+func fixed_equipment(millwork: Node3D):
+	var frame=millwork.global_transform.affine_inverse()
+	var props=[]
+	for area in millwork.get_node("../Areas").get_children():
+		var group=area.get_node_or_null("Props")
+		if not group: continue
+		for piece in group.find_children("*","CollisionShape3D",true,false):
+			if piece.disabled or not piece.get_parent() is StaticBody3D or not piece.shape is BoxShape3D: continue
+			if str(group.get_path_to(piece).get_name(0)).begins_with("Door_"): continue
+			var size=piece.shape.size
+			var box=frame*piece.global_transform*AABB(-size*.5,size)
+			if box.end.y<.17 or box.position.y>1.72: continue
+			var rect=Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
+			if rect.get_area()<.43: continue
+			var well=area.name==&"hub" and rect.has_point(Vector2(-1.,-6.)) and rect.size.x>2.
+			props.append([rect.position,rect.size,"well" if well else "counter"])
+	fittings=props+fittings
 
 func clip(lines: PackedVector2Array,rect: Rect2,out: PackedVector2Array):
 	for i in range(0,lines.size(),2):

@@ -109,8 +109,8 @@ func setup(phone):
 	plan.chosen.connect(track)
 	plan.spotlight.connect(light_row)
 	var key=band(left)
-	var dot=label(key,"▲  你",16,TEAL)
-	dot.custom_minimum_size.x=68; dot.size_flags_horizontal=SIZE_FILL
+	Plan.Sheet.key_badge(key,true)
+	Plan.Sheet.key_badge(key,false)
 	if c.game.players.size()>1:
 		var ally=label(key,"●  同伴",16,Color("b5cff8"))
 		ally.custom_minimum_size.x=82; ally.size_flags_horizontal=SIZE_FILL
@@ -177,12 +177,16 @@ func instructions():
 	if guide: describe()
 
 func hint_for(key: String):
+	if plan.room_hover!="":
+		legend.text="放大查看  ·  "+plan.labels[plan.room_hover].title
+		legend.add_theme_color_override("font_color",TEAL)
+		return
 	for job in guide.entries:
 		if job.key!=key: continue
 		legend.text="追踪    %s   /   %s    %d m"%[name_for(job),guide.game.world.layout.at(job.pos).title,roundi(guide.game.local_player.position.distance_to(job.pos))]
 		legend.add_theme_color_override("font_color",TEAL)
 		return
-	legend.text="右摇杆缩放    按住 A 平移" if Pad.active else "滚轮缩放    拖动平移    [   ] 切换目标"
+	legend.text="右摇杆缩放    按住 A 平移" if Pad.active else "点房名放大　滚轮缩放　拖动平移　[ ] 切换"
 	legend.add_theme_color_override("font_color",DIM)
 
 func clock():

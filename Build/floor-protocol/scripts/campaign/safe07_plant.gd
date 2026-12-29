@@ -7,6 +7,7 @@ const STAFF_ONLY=Rect2(-7.14,2.,6.25,4.44)
 static var floor_layout: WeakRef
 static var changed: Array[Rect2]=[]
 static var occupied: Array[Rect2]=[]
+static var round_fittings: Array[Vector3]=[]
 
 static func install(map: Node3D,frames: Array):
 	var floor_root=Node3D.new(); floor_root.name="FacilityJoinery"; map.add_child(floor_root)
@@ -22,6 +23,7 @@ static func install(map: Node3D,frames: Array):
 			_: bay.fabricate(key)
 		bay.finish()
 	ROOMS.fit(floor_root,materials,frames)
+	preload("res://scripts/campaign/facility_courts.gd").fit(floor_root,materials)
 	record_footprints(map,floor_root)
 	# Retire the three freestanding instructions under the new fascia.
 	for tag in map.find_children("*","Label3D",true,false):
@@ -35,9 +37,17 @@ static func record_footprints(map: Node3D,fitments: Node3D):
 	floor_layout=weakref(map.get_parent().layout)
 	changed.assign([STAFF_ONLY])
 	occupied.assign([STAFF_ONLY])
+	round_fittings.clear()
 	var frame=map.global_transform.affine_inverse()
 	for col in map.find_children("*","CollisionShape3D",true,false):
-		if not col.get_parent() is StaticBody3D or not col.shape is BoxShape3D or col.disabled: continue
+		if not col.get_parent() is StaticBody3D or col.disabled: continue
+		if col.shape is CylinderShape3D and fitments.is_ancestor_of(col):
+			# Keep the walkable corners around the clarifier. A bounding
+			# square would displace valid saves on its diagonal approaches.
+			var axis=frame*col.global_position
+			round_fittings.append(Vector3(axis.x,axis.z,col.shape.radius))
+			continue
+		if not col.shape is BoxShape3D: continue
 		var size=col.shape.size
 		var bounds=frame*col.global_transform*AABB(-size*.5,size)
 		if bounds.end.y<.17 or bounds.position.y>1.72: continue
@@ -46,6 +56,8 @@ static func record_footprints(map: Node3D,fitments: Node3D):
 		if fitments.is_ancestor_of(col): changed.append(rect)
 
 static func obstructed(p: Vector2,footprints: Array[Rect2],radius: float) -> bool:
+	for disk in round_fittings:
+		if p.distance_squared_to(Vector2(disk.x,disk.y))<pow(disk.z+radius,2.): return true
 	for rect in footprints:
 		if p.distance_squared_to(p.clamp(rect.position,rect.end))<radius*radius: return true
 	return false

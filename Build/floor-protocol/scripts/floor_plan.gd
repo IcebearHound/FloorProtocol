@@ -4,6 +4,7 @@ extends Node3D
 var world: Node3D
 var zones: Array=[]
 var corridors: Array[PackedVector2Array]=[]
+var passage_names: Array[Dictionary]=[]
 var portals: Array=[]
 var routes: Array[Vector3]=[]
 var surfaces={}
@@ -113,9 +114,15 @@ func contains(point: Vector2) -> bool:
 		if point.x>=shape[0].x and point.x<=shape[2].x and point.y>=shape[0].y and point.y<=shape[2].y: return true
 	return false
 
+func name_passage(bounds: Rect2,title: String,flooring="concrete"):
+	passage_names.append({"bounds":bounds,"id":"corridor","title":title,"ch":0,"wall":"concrete","floor":flooring,"color":Color("a68b70")})
+
 func at(pos: Vector3) -> Dictionary:
+	var point=Vector2(pos.x,pos.z)
 	for z in zones:
-		if Geometry2D.is_point_in_polygon(Vector2(pos.x,pos.z),z.poly): return z
+		if Geometry2D.is_point_in_polygon(point,z.poly): return z
+	for sector in passage_names:
+		if sector.bounds.has_point(point): return sector
 	return {"id":"corridor","title":"折返维修廊","ch":0,"wall":"concrete","floor":"concrete","color":Color("a68b70")}
 
 func named(id: String) -> Dictionary:
