@@ -65,6 +65,7 @@ func check_street(lighting):
 	check(pipes.get_meta("optical_only",false) and pipes.get_aabb().position.z>=-.15 and pipes.get_aabb().end.z<=.005,"the service wall leaves the alley and line of sight open")
 	var ward=c.map.get_node("Buildings/B01/WardRails")
 	check(ward.panes.size()==22 and ward.get_child_count()==2 and ward.get_children().all(func(part):return part is MeshInstance3D and part.get_meta("optical_only",false) and part.mesh and part.get_child_count()==0),"all ward windows share two batches without extra solids")
+	check_clinic(ward,cladding)
 	var municipal=lamps.road+lamps.garden
 	var effects=c.map.get_node("Atmosphere").get_child_count()
 	check(lamps.road.size()==76 and lamps.garden.size()==24 and lamps.halos.multimesh.instance_count==municipal.size(),"one optical glow per authored road and garden lamp")
@@ -106,11 +107,46 @@ func check_street(lighting):
 			await shot("grocery-floor",home.to_local(c.ORIGIN+Vector3(11.8,2.23,-75.48)),home.to_local(c.ORIGIN+Vector3(11.6,.7,-78.25)))
 			await shot("wash-house-floor",home.to_local(c.ORIGIN+Vector3(-40.75,1.64,-70.33)),home.to_local(c.ORIGIN+Vector3(-41.47,.14,-72.01)))
 			await shot("ward-"+event,home.to_local(c.ORIGIN+Vector3(-78.4,1.46,-25.63)),home.to_local(c.ORIGIN+Vector3(-74.6,1.82,-23.17)))
+			await shot("clinic-sill",home.to_local(ward.to_global(Vector3(-3.92,1.48,-11.73))),home.to_local(ward.to_global(Vector3(-5.,1.73,-10.))))
+			await shot("clinic-entry",home.to_local(ward.to_global(Vector3(6.91,1.7,17.46))),home.to_local(ward.to_global(Vector3(.2,3.05,10.))))
+			await shot("clinic-roof",home.to_local(ward.to_global(Vector3(-22.,18.,11.7))),home.to_local(ward.to_global(Vector3(-.4,7.6,-2.))))
+			await shot("clinic-distance",home.to_local(ward.to_global(Vector3(-69.,16.9,27.))),home.to_local(ward.to_global(Vector3(0,5.1,0))))
 			await shot("turn-"+event,home.to_local(c.ORIGIN+Vector3(-8.65,1.72,44.75)),home.to_local(c.ORIGIN+Vector3(-12.5,9,67)))
 	check(directions["D1-01"].x*directions["D1-04"].x<0 and levels["D1-02"]>levels["D1-01"] and levels["D1-01"]>levels["E-01"],"daylight crosses the street, peaking near midday")
 	if not shots.is_empty():
 		check(shots["street-D3-06"]<shots["street-D1-01"]*.7,"night reads darker at the identical street viewpoint")
 	check(c.map.get_node("Atmosphere").get_child_count()==effects and c.neighborhood_environment.lamps==lamps and c.environment.sky==sky,"time changes reuse the same sky and lamp batch")
+
+func check_clinic(ward,cladding: Array):
+	var upper=ward.get_parent().get_node("HospitalUpper")
+	var shell=upper.get_node("ClinicShell")
+	var sills=upper.get_node("WardSills")
+	var far=upper.get_node("DistantWard")
+	var front=TriangleMesh.new()
+	front.create_from_faces(shell.mesh.get_faces())
+	var cover=TriangleMesh.new()
+	cover.create_from_faces(far.mesh.get_faces())
+	var hits=0
+	for i in sills.multimesh.instance_count:
+		var pose=sills.multimesh.get_instance_transform(i)
+		var a=pose.origin+pose.basis.z*.42
+		var b=pose.origin-pose.basis.z*.11
+		if front.intersect_segment(a,b).is_empty() and not cover.intersect_segment(a,b).is_empty(): hits+=1
+	check(hits==70 and sills.multimesh.instance_count==70,"22 ground-floor and 48 upper panes: real apertures near, complete street-facing panes at distance")
+	var open_entry=true
+	for x in [-1.86,0.,1.86]:
+		for h in [.16,1.72,2.31]:
+			if not front.intersect_segment(Vector3(x,h,12.),Vector3(x,h,9.5)).is_empty(): open_entry=false
+	check(open_entry,"3.76 m hospital opening clear under the original enamel sign")
+	check(shell.material_override in cladding and shell.visibility_range_end==0. and far.visibility_range_begin>=40.
+		and far.visibility_range_begin+far.visibility_range_begin_margin<55. and sills.visibility_range_end==64.
+		and [shell,sills,far].all(func(part):return part.get_meta("optical_only",false) and part.get_child_count()==0 and part.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF),"clinic roof and wall stay, original modules retire behind the far screen, no extra shadow pass")
+	var shared=ward.get_parent().get_node("Tile_Wall_Window").get_active_material(1)
+	var matched=0
+	for level in ["Floor2","Floor3"]:
+		for tile in upper.get_node(level).get_children():
+			if tile.get_meta("hospital_source_part","")=="Tile_Wall_Window" and tile.get_active_material(1)==shared: matched+=1
+	check(matched==48 and shared in cladding,"all three clinic floors use the same weathered glass")
 
 func check_optics(lighting):
 	var thermal=c.handbook.phone.camera_app.thermal_scene

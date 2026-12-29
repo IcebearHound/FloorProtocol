@@ -19,6 +19,7 @@ func mount(map: Node3D):
 	var sheets=SurfaceTool.new()
 	sheets.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var local=global_transform.affine_inverse()
+	var glass: ShaderMaterial
 	for piece in map.get_meta("transparent_building_windows",[]):
 		if not str(piece.path).begins_with("Buildings/B01/"): continue
 		var pane=map.get_node_or_null(piece.path) as MeshInstance3D
@@ -34,12 +35,14 @@ func mount(map: Node3D):
 		var frame=Transform3D(Basis(Vector3.UP.cross(outward),Vector3.UP,outward),at)
 		var width=maxf(bounds.size.x,bounds.size.z)
 		var height=bounds.size.y
+		if not glass: glass=pane.get_active_material(piece.surface) as ShaderMaterial
 		iron.pose=frame
 		panes.append([frame,width,height])
 		hang(sheets,iron,width,height,panes.size())
 	if panes.is_empty():
 		queue_free()
 		return
+	preload("res://scripts/campaign/clinic_elevation.gd").install(house,panes,glass)
 	var cloth=ShaderMaterial.new()
 	cloth.shader=preload("res://shaders/ward_veil.gdshader")
 	cloth.set_shader_parameter("roll",preload("res://assets/fieldwork/clinic_linen.png"))
