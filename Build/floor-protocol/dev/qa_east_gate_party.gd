@@ -7,6 +7,8 @@ class Idle extends RefCounted:
 	const BINDINGS={}
 	var peek:
 		get: return self
+	var journey:
+		get: return self
 	var lift:
 		get: return self
 	var repair:
