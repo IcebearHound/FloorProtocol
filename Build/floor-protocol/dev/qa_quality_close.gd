@@ -9,6 +9,31 @@ var draw_started_us=0
 var street_reader
 var held_files=0
 
+# Inspect the actual Forward+ target, not allocation counters (which also
+# include CCTV and deferred frees). Never read pixels or touch the tree here.
+class TargetProbe extends CompositorEffect:
+	var guard=Mutex.new()
+	var draws=0
+	var color=RID()
+	var extent=Vector2i.ZERO
+	var sharpness=0.
+
+	func _render_callback(_type: int,data: RenderData) -> void:
+		var buffers=data.get_render_scene_buffers() as RenderSceneBuffersRD
+		if not buffers: return
+		guard.lock()
+		draws+=1
+		color=buffers.get_color_texture()
+		extent=buffers.get_internal_size()
+		sharpness=buffers.get_fsr_sharpness()
+		guard.unlock()
+
+	func snapshot() -> Dictionary:
+		guard.lock()
+		var result={"draws":draws,"color":color,"extent":extent,"sharpness":sharpness}
+		guard.unlock()
+		return result
+
 func run():
 	if dir.is_empty() or "--development" not in OS.get_cmdline_user_args() or FileAccess.file_exists("user://preferences.cfg") or FileAccess.file_exists("user://campaign-five-day-v2-dev.json") or RenderingServer.get_current_rendering_method()!="forward_plus" or not RenderingServer.get_rendering_device():
 		quit(2); return
@@ -55,13 +80,42 @@ func close_after_entry():
 		game.campaign.paused=true
 		game.set_graphics_quality(1)
 		game.set_fsr2_mode(3)
-		await create_timer(.4).timeout
-		await sample("apartment_fsr",func(): game.set_fsr2_mode(2))
-		for tier in [2,1,2]:
-			await sample("apartment_"+str(tier),func(): game.set_graphics_quality(tier))
-			check(game.graphics_quality==tier and root.positional_shadow_atlas_size==[1024,2048,4096][tier],"apartment preset applied")
-		check(game.fsr2.mode==2 and is_equal_approx(root.scaling_3d_scale,1./1.5),"apartment retains FSR quality")
+		var camera=root.get_camera_3d()
+		if check(camera!=null,"apartment main camera available"):
+			await switch_in_apartment(camera)
 	close_and_measure()
+
+func switch_in_apartment(camera: Camera3D):
+	var original=camera.compositor
+	var probe=TargetProbe.new()
+	probe.effect_callback_type=CompositorEffect.EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
+	var effects: Array[CompositorEffect]=[probe]
+	var compositor=Compositor.new()
+	compositor.compositor_effects=effects
+	camera.compositor=compositor
+	await RenderingServer.frame_post_draw
+	await create_timer(.4).timeout
+	var before=probe.snapshot()
+	check(before.draws>0 and before.color.is_valid() and before.extent.x>0,"main view draws into a live color target")
+	var strength=game.fsr2.sharpness
+	await sample("apartment_sharpness",func():
+		game.fsr2.sharpness=.25 if strength>=.5 else .75
+		game.fsr2.apply_sharpness(root))
+	var sharp=probe.snapshot()
+	check(sharp.draws>before.draws and sharp.color==before.color and not is_equal_approx(before.sharpness,sharp.sharpness) and is_equal_approx(sharp.sharpness,root.fsr_sharpness),"sharpness reaches the renderer without replacing the target")
+	game.fsr2.sharpness=strength
+	await sample("apartment_fsr",func(): game.set_fsr2_mode(2))
+	var current=probe.snapshot()
+	check(current.draws>sharp.draws and current.color.is_valid() and current.color!=sharp.color and current.extent.x>sharp.extent.x and is_equal_approx(current.sharpness,before.sharpness),"FSR quality really increases the internal resolution")
+	for tier in [2,1,2]:
+		await sample("apartment_"+str(tier),func(): game.set_graphics_quality(tier))
+		check(game.graphics_quality==tier and root.positional_shadow_atlas_size==[1024,2048,4096][tier],"apartment preset applied")
+		var next=probe.snapshot()
+		var filtering=Viewport.ANISOTROPY_8X if tier==2 else Viewport.ANISOTROPY_4X
+		check(next.draws>current.draws and next.extent==current.extent and next.color==current.color and root.anisotropic_filtering_level==filtering,"change filtering and shadows without replacing the main target")
+		current=next
+	camera.compositor=original
+	check(game.fsr2.mode==2 and is_equal_approx(root.scaling_3d_scale,1./1.5),"apartment retains FSR quality")
 
 func device_usage() -> Dictionary:
 	# RD decrements these counters when the driver frees the allocations,

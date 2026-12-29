@@ -308,8 +308,8 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 		var strength=slider_row(g,image,"锐化强度",0.,1.,g.fsr2.sharpness,Callable())
 		resolution.strength=strength
 		strength.value_changed.connect(scope.sharpness)
-		# Changing fsr_sharpness rebuilds render buffers. Update the readout
-		# continuously but rebuild only on release (or a keyboard step).
+		# Commit on release (or a keyboard step) as advertised. Older
+		# preview editors also rebuild the targets on each change.
 		strength.on_commit=func(v):
 			g.fsr2.sharpness=v
 			if g.fsr2.mode>0: g.fsr2.apply_sharpness(g.get_viewport())

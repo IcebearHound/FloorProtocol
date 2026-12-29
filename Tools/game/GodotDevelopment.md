@@ -1,14 +1,14 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol7.1d0a6fe97
+# Windows 开发引擎 · 4.9.dev.floorprotocol8.1d0a6fe97
 
 下面的构建和验收入口供[同一轮正式发布](../../AGENTS.md)汇总使用。多个模块需要相同的启动、入住或退出记录时，复用同一候选的结果。
 
 本工程使用 [Godot master 的 1d0a6fe97 源码](https://github.com/godotengine/godot/commit/1d0a6fe97e8e19781f4915dafa6f745f795ce73e)，Windows x86-64。场景里仍有旧版动画库字段。该提交的[Windows CI](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/.github/workflows/windows_builds.yml) 中，标为 `Editor w/o deprecated code` 的 MSVC 编辑器关闭了[读取旧动画库的兼容分支](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
 
-## 已有同事编好的版本
+## 使用团队编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp7/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol7.1d0a6fe97`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp8/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol8.1d0a6fe97`。下面是首次构建方法。
 
-开发快捷方式优先找 FP7。如果本机尚未安装 FP7，但保留了 FP6，旧编辑器仍可打开项目和交互预览，并会提示缺少原生优化。这时街区预载与存档调整有效，Forward+ 管线复用和退出取消编译要安装 FP7 才生效。打包和正式验证不自动回退。
+开发快捷方式优先找 FP8。尚未安装时，交互预览可以按 FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
 
 ## 并行加载：不再应用 FP1
 
@@ -67,17 +67,25 @@ Windows 版从主场景退出时，先保存设置和进度、发出联机离开
 
 主场景创建前关窗，启动页直接停止呈现。首帧尚未绘制时，取消绘制回调即可退出；读取开始后，先收齐脚本、房间和清单核对任务。加载验收中的 `shutdown_save_guards:before-first-draw` 复现首帧前关窗，`registry_entry:close-during-read` 和 `registry_entry:close-during-preload` 分别覆盖读取房间与主场景预载。
 
+## FP8 保留画面缓冲，错开管线缓存读写
+
+Forward+ 切换各向异性过滤时只更新采样器，改变 FSR 锐化时只更新锐化参数，不丢弃颜色、深度和时域历史。实际改变渲染分辨率仍重配目标。公寓用例在主相机读取颜色目标的 RID，确认从 FSR 平衡到质量时目标随尺寸变化，调锐化或在相同分辨率回切均衡与精细时目标保持不变。
+
+工程将 `rendering/rendering_device/pipeline_cache/query_interval` 设为 32。Vulkan 每创建 32 条管线才尝试在工作线程检查一次缓存大小，仍沿用原写入阈值。关窗后不再为晚到的网格排队预编译；若没有正在处理的缓存任务，先在后台保存不足一批的增量。最终释放设备前收齐任务，再查一次是否还需写入。设为 1 可对照原来的逐条检查。
+
+### 同轮验收与耗时归因
+
 `Test-Game.ps1 -Play -Renderer forward_plus` 复用首次入住流程，在公寓内切换 FSR 平衡与质量、画质均衡与精细，再立即退出。阴影用例会固定光源、分辨率和抗锯齿，对比两档画面及回切结果。同时传入 `-Loading` 时，菜单用例改在街区预载中操作设置页，不再单跑一轮空闲菜单。比较 `QUALITY_CLOSE` 中的回调、随后 12 帧的峰值和按需编译数，以及从点退出到返回桌面、释放场景树、进程结束的 `CLOSE_DESKTOP_MS`、`CLOSE_TREE_MS`、`CLOSE_PROCESS_MS`。计时前请关闭其他渲染或烘焙任务。
 
 关窗后进程迟迟不退出时，先看同一次运行的 `CLOSE_AFTER_TREE_MS`（场景树结束到 Windows 记录的进程退出）。这段已包含在总耗时中。
 
 - 场景树结束前：`CLOSE_TREE_MS` 后的 `spans_ms` 分出存盘、等待读取、地图和资源回收等步骤。`CLOSE_DEVICE` 对比关窗前和场景树结束时的纹理及缓冲字节数。Windows 下即使 `drain_frames` 非零，`viewport_draw_calls` 也应为零。`draw_ms` 和 `peak_draw_ms` 是这些帧从渲染前信号到渲染后信号的总耗时和峰值，包含等待时间。
-- 场景树结束后：编辑器的 `CLOSE_ENGINE_CLEANUP_MS` 覆盖原生 `Main::cleanup` 主体。若隔离目录里有这一阶段更新的管线缓存，`CLOSE_PSO_STAMP` 列出场景树结束到最后写入、最后写入到进程退出的间隔。两段都不是写盘用时。
+- 场景树结束后：编辑器的 `CLOSE_ENGINE_CLEANUP_MS` 覆盖原生 `Main::cleanup` 主体。`CLOSE_NATIVE_MS` 依次给出读取收尾与场景树释放（Loop）、等待工作线程（Workers）、释放脚本（Scripts）、服务（Services）和显示设备（Display）。Vulkan 分批缓存生效时，Display 内另列设备同步（DeviceSync）、资源释放（DeviceFree）和管线缓存收尾（CacheTail），不可与外层相加。若隔离目录里有这一阶段更新的管线缓存，`CLOSE_PSO_STAMP` 列出场景树结束到最后写入、最后写入到进程退出的间隔。两段都不是写盘用时。
 - 独立包启用 `--profile-loading` 时，`CLOSE_PROFILE` 记录游戏侧各段耗时，`CLOSE_CLOCK_UNIX_MS` 给出退出开始和最后一次渲染同步完成的系统毫秒时间戳。与本端进程退出时间配对；最后同步早于场景树结束。
 
 ## 从原始源码编译
 
-在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP7 验证使用 Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
+在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP8 沿用 FP7 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
 
 从游戏仓库根目录打开 PowerShell，先保存仓库路径，再切换到新工作目录。依次执行，任何一步报错先停下来处理：
 
@@ -103,7 +111,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp6.patch"
 if ($LASTEXITCODE) { throw 'FP6 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp7.patch"
 if ($LASTEXITCODE) { throw 'FP7 补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol7'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp8.patch"
+if ($LASTEXITCODE) { throw 'FP8 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol8'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -125,7 +135,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp7/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp8/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -137,7 +147,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp7'
+$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp8'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version

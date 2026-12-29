@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp7/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp8/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$Play,
     [ValidateSet('gl_compatibility','forward_plus')][string]$Renderer = 'gl_compatibility',
     [ValidateRange(0,2147483647)][int]$GpuIndex,
@@ -97,6 +97,9 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
             Write-Host "CLOSE_AFTER_TREE_MS $($ended.exitUnixMs - $treeMs) stage=$stage"
             $cleanup = Select-String -LiteralPath $out -Pattern 'Main::Cleanup:\s+([\d.]+) msec\.' | Select-Object -Last 1
             if ($cleanup) { Write-Host "CLOSE_ENGINE_CLEANUP_MS $($cleanup.Matches[0].Groups[1].Value)" }
+            Select-String -LiteralPath $out -Pattern 'FP8::([A-Za-z]+):\s+([\d.]+) msec\.' | ForEach-Object {
+                Write-Host "CLOSE_NATIVE_MS $($_.Matches[0].Groups[1].Value)=$($_.Matches[0].Groups[2].Value)"
+            }
             # An unchanged cache need not be written. Only use the isolated
             # profile's last write as a landmark, not as a write duration.
             $cache = @(Get-ChildItem -LiteralPath (Join-Path $profileRoot "$Name/appdata") -Filter 'pipelines.forward_plus.*.cache' -File -Recurse)

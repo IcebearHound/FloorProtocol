@@ -2,11 +2,15 @@
 # explicit -Godot, an automated check, preparation or a release export.
 function Get-PreviewEditor([switch]$Check) {
     $tools = Join-Path $PSScriptRoot '../../Build/tools'
-    $editor = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp7/windows-editor/godot.windows.editor.x86_64.exe'
-    $prior = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'
-    if (!$Check -and !(Test-Path -LiteralPath $editor -PathType Leaf) -and (Test-Path -LiteralPath $prior -PathType Leaf)) {
-        Write-Warning 'Preview only: FP6 lacks the FP7 quality and shutdown fixes. See Tools/game/GodotDevelopment.md.'
-        return $prior
+    $editor = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp8/windows-editor/godot.windows.editor.x86_64.exe'
+    if (!$Check -and !(Test-Path -LiteralPath $editor -PathType Leaf)) {
+        foreach ($generation in 7,6) {
+            $prior = Join-Path $tools "godot-4.9-dev-1d0a6fe97-fp$generation/windows-editor/godot.windows.editor.x86_64.exe"
+            if (Test-Path -LiteralPath $prior -PathType Leaf) {
+                Write-Warning "Preview only: FP$generation lacks the FP8 quality and shutdown fixes. See Tools/game/GodotDevelopment.md."
+                return $prior
+            }
+        }
     }
     return $editor
 }

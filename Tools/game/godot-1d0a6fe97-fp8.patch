@@ -1,0 +1,259 @@
+diff --git a/core/config/project_settings.cpp b/core/config/project_settings.cpp
+--- a/core/config/project_settings.cpp
++++ b/core/config/project_settings.cpp
+@@ -1883,0 +1884 @@
++	GLOBAL_DEF_RST(PropertyInfo(Variant::INT, "rendering/rendering_device/pipeline_cache/query_interval", PROPERTY_HINT_RANGE, "1,256,1"), 1);
+diff --git a/servers/rendering/renderer_viewport.cpp b/servers/rendering/renderer_viewport.cpp
+--- a/servers/rendering/renderer_viewport.cpp
++++ b/servers/rendering/renderer_viewport.cpp
+@@ -1091,0 +1092,3 @@
++	if (viewport->fsr_sharpness == p_sharpness) {
++		return;
++	}
+@@ -1092,0 +1096,7 @@
++	// RD can change this independently of target extent, sample count and temporal history.
++#ifdef RD_ENABLED
++	if (RD::get_singleton() && viewport->render_buffers.is_valid()) {
++		viewport->render_buffers->set_fsr_sharpness(p_sharpness);
++		return;
++	}
++#endif
+@@ -1107,0 +1118,3 @@
++	if (viewport->anisotropic_filtering_level == p_anisotropic_filtering_level) {
++		return;
++	}
+@@ -1108,0 +1122,7 @@
++	// RD can change this independently of target extent, sample count and temporal history.
++#ifdef RD_ENABLED
++	if (RD::get_singleton() && viewport->render_buffers.is_valid()) {
++		viewport->render_buffers->set_anisotropic_filtering_level(p_anisotropic_filtering_level);
++		return;
++	}
++#endif
+diff --git a/servers/rendering/rendering_device.h b/servers/rendering/rendering_device.h
+--- a/servers/rendering/rendering_device.h
++++ b/servers/rendering/rendering_device.h
+@@ -1252 +1252,8 @@
+-	static void _save_pipeline_cache(void *p_data);
++	BinaryMutex pipeline_cache_task_mutex;
++	uint32_t pipeline_cache_query_interval = 1;
++	uint32_t pipeline_cache_updates = 0;
++	bool pipeline_cache_retiring = false;
++	bool _collect_pipeline_cache_task(bool p_wait);
++	size_t _pipeline_cache_save_size(bool p_flush);
++	void _check_pipeline_cache(bool p_flush);
++	void _save_pipeline_cache(size_t p_size);
+@@ -1308,0 +1316 @@
++	void prepare_pipeline_cache_shutdown();
+diff --git a/servers/rendering/rendering_device.cpp b/servers/rendering/rendering_device.cpp
+--- a/servers/rendering/rendering_device.cpp
++++ b/servers/rendering/rendering_device.cpp
+@@ -8863,0 +8864,4 @@
++			if (OS::get_singleton()->get_current_rendering_driver_name() == "vulkan") {
++				int interval = GLOBAL_GET("rendering/rendering_device/pipeline_cache/query_interval");
++				pipeline_cache_query_interval = CLAMP(interval, 1, 256);
++			}
+@@ -8886,0 +8891,16 @@
++// Only the scheduler takes this mutex. One task owns driver cache queries,
++// serialization and file output; the renderer can still create pipelines.
++// Never wait for the writer while holding the device-wide resource lock.
++bool RenderingDevice::_collect_pipeline_cache_task(bool p_wait) {
++	if (pipeline_cache_save_task == WorkerThreadPool::INVALID_TASK_ID) {
++		return true;
++	}
++	WorkerThreadPool *pool = WorkerThreadPool::get_singleton();
++	if (!p_wait && !pool->is_task_completed(pipeline_cache_save_task)) {
++		return false;
++	}
++	pool->wait_for_task_completion(pipeline_cache_save_task);
++	pipeline_cache_save_task = WorkerThreadPool::INVALID_TASK_ID;
++	return true;
++}
++
+@@ -8889,37 +8909,8 @@
+-
+-	_THREAD_SAFE_METHOD_
+-
+-	{
+-		bool still_saving = pipeline_cache_save_task != WorkerThreadPool::INVALID_TASK_ID && !WorkerThreadPool::get_singleton()->is_task_completed(pipeline_cache_save_task);
+-		if (still_saving) {
+-			if (p_closing) {
+-				WorkerThreadPool::get_singleton()->wait_for_task_completion(pipeline_cache_save_task);
+-				pipeline_cache_save_task = WorkerThreadPool::INVALID_TASK_ID;
+-			} else {
+-				// We can't save until the currently running save is done. We'll retry next time; worst case, we'll save when exiting.
+-				return;
+-			}
+-		}
+-	}
+-
+-	{
+-		size_t new_pipelines_cache_size = driver->pipeline_cache_query_size();
+-		ERR_FAIL_COND(!new_pipelines_cache_size);
+-		size_t difference = new_pipelines_cache_size - pipeline_cache_size;
+-
+-		bool must_save = false;
+-
+-		if (p_closing) {
+-			must_save = difference > 0;
+-		} else {
+-			float save_interval = GLOBAL_GET("rendering/rendering_device/pipeline_cache/save_chunk_size_mb");
+-			must_save = difference > 0 && difference / (1024.0f * 1024.0f) >= save_interval;
+-		}
+-
+-		if (must_save) {
+-			pipeline_cache_size = new_pipelines_cache_size;
+-		} else {
+-			return;
+-		}
+-	}
+-
++	MutexLock lock(pipeline_cache_task_mutex);
++	if (!p_closing && (pipeline_cache_retiring || ++pipeline_cache_updates < pipeline_cache_query_interval)) {
++		return;
++	}
++	pipeline_cache_updates = 0;
++	if (!_collect_pipeline_cache_task(p_closing)) {
++		return;
++	}
+@@ -8927 +8918,5 @@
+-		_save_pipeline_cache(this);
++		// Always recheck after joining. Late compiles can grow the cache
++		// after the early shutdown snapshot, even by less than one chunk.
++		_check_pipeline_cache(true);
++	} else if (pipeline_cache_query_interval > 1) {
++		pipeline_cache_save_task = WorkerThreadPool::get_singleton()->add_template_task(this, &RenderingDevice::_check_pipeline_cache, false, false, "PipelineCacheCheck");
+@@ -8929,11 +8924,48 @@
+-		pipeline_cache_save_task = WorkerThreadPool::get_singleton()->add_native_task(&_save_pipeline_cache, this, false, "PipelineCacheSave");
+-	}
+-}
+-
+-void RenderingDevice::_save_pipeline_cache(void *p_data) {
+-	RenderingDevice *self = static_cast<RenderingDevice *>(p_data);
+-
+-	self->_thread_safe_.lock();
+-	Vector<uint8_t> cache_blob = self->driver->pipeline_cache_serialize();
+-	self->_thread_safe_.unlock();
+-
++		// At the default interval keep the per-pipeline threshold check.
++		size_t size = _pipeline_cache_save_size(false);
++		if (size) {
++			pipeline_cache_save_task = WorkerThreadPool::get_singleton()->add_template_task(this, &RenderingDevice::_save_pipeline_cache, size, false, "PipelineCacheSave");
++		}
++	}
++}
++
++void RenderingDevice::prepare_pipeline_cache_shutdown() {
++	if (!pipeline_cache_enabled || pipeline_cache_query_interval == 1) {
++		return;
++	}
++	MutexLock lock(pipeline_cache_task_mutex);
++	if (pipeline_cache_retiring) {
++		return;
++	}
++	pipeline_cache_retiring = true;
++	// Overlap the last partial chunk with scene teardown. If an earlier
++	// snapshot is still running, leave the handoff to finalize(), not WM_CLOSE.
++	if (_collect_pipeline_cache_task(false)) {
++		pipeline_cache_save_task = WorkerThreadPool::get_singleton()->add_template_task(this, &RenderingDevice::_check_pipeline_cache, true, false, "PipelineCacheClose");
++	}
++}
++
++size_t RenderingDevice::_pipeline_cache_save_size(bool p_flush) {
++	size_t size = driver->pipeline_cache_query_size();
++	ERR_FAIL_COND_V(!size, 0);
++	if (size == pipeline_cache_size) {
++		return 0;
++	}
++	if (!p_flush && size > pipeline_cache_size) {
++		float chunk_mb = GLOBAL_GET("rendering/rendering_device/pipeline_cache/save_chunk_size_mb");
++		if ((size - pipeline_cache_size) / (1024.0f * 1024.0f) < chunk_mb) {
++			return 0;
++		}
++	}
++	return size;
++}
++
++void RenderingDevice::_check_pipeline_cache(bool p_flush) {
++	size_t size = _pipeline_cache_save_size(p_flush);
++	if (size) {
++		_save_pipeline_cache(size);
++	}
++}
++
++void RenderingDevice::_save_pipeline_cache(size_t p_size) {
++	Vector<uint8_t> cache_blob = driver->pipeline_cache_serialize();
+@@ -8943,5 +8975,4 @@
+-	print_verbose(vformat("Updated PSO cache (%.1f MiB)", cache_blob.size() / (1024.0f * 1024.0f)));
+-
+-	Ref<FileAccess> f = FileAccess::open(self->pipeline_cache_file_path, FileAccess::WRITE, nullptr);
+-	if (f.is_valid()) {
+-		f->store_buffer(cache_blob);
++	Ref<FileAccess> f = FileAccess::open(pipeline_cache_file_path, FileAccess::WRITE, nullptr);
++	if (f.is_valid() && f->store_buffer(cache_blob)) {
++		pipeline_cache_size = p_size;
++		print_verbose(vformat("Updated PSO cache (%.1f MiB)", cache_blob.size() / (1024.0f * 1024.0f)));
+@@ -9134,0 +9166,4 @@
++	const bool measure_exit = is_main_instance && pipeline_cache_retiring && OS::get_singleton()->is_use_benchmark_set();
++	if (measure_exit) {
++		OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::DeviceSync");
++	}
+@@ -9144,0 +9180,4 @@
++	if (measure_exit) {
++		OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::DeviceSync");
++		OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::DeviceFree");
++	}
+@@ -9221,0 +9261,4 @@
++	if (measure_exit) {
++		OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::DeviceFree");
++		OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::CacheTail");
++	}
+@@ -9224,0 +9268,3 @@
++	}
++	if (measure_exit) {
++		OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::CacheTail");
+diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
+--- a/servers/rendering/rendering_server.cpp
++++ b/servers/rendering/rendering_server.cpp
+@@ -3663,0 +3664,5 @@
++#ifdef RD_ENABLED
++	if (RenderingDevice::get_singleton()) {
++		RenderingDevice::get_singleton()->prepare_pipeline_cache_shutdown();
++	}
++#endif
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -4995,0 +4996,6 @@
++	// A late upload can still finish after begin_shutdown(). Do not request
++	// vertex input masks or enqueue new precompilations for a retired view.
++	if (RenderingServer::get_singleton()->is_shutting_down()) {
++		return;
++	}
++
+@@ -5129,0 +5136,6 @@
++	// A late upload can still finish after begin_shutdown(). Do not request
++	// vertex input masks or enqueue new precompilations for a retired view.
++	if (RenderingServer::get_singleton()->is_shutting_down()) {
++		return;
++	}
++
+diff --git a/main/main.cpp b/main/main.cpp
+--- a/main/main.cpp
++++ b/main/main.cpp
+@@ -5310,0 +5311 @@
++	OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::Loop");
+@@ -5334,0 +5336,2 @@
++	OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::Loop");
++	OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::Workers");
+@@ -5336,0 +5340,2 @@
++	OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::Workers");
++	OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::Scripts");
+@@ -5337,0 +5343,2 @@
++	OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::Scripts");
++	OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::Services");
+@@ -5411,0 +5419,2 @@
++	OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::Services");
++	OS::get_singleton()->benchmark_begin_measure("Shutdown", "FP8::Display");
+@@ -5413,0 +5423 @@
++	OS::get_singleton()->benchmark_end_measure("Shutdown", "FP8::Display");
