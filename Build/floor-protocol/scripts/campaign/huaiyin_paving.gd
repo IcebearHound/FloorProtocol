@@ -35,14 +35,24 @@ func skirt(a: Vector3,b: Vector3):
 	if a.y>BASE+.001: triangle(a,low_a,b)
 	if b.y>BASE+.001: triangle(low_a,low_b,b)
 
-func build(parent: Node3D,label: String,material: Material,convex: bool=false):
+func uv_at(p: Vector3) -> Vector2:
+	return Vector2(p.x,p.z)*.5
+
+func surface_mesh() -> ArrayMesh:
 	var st=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(0,faces.size(),3):
 		var normal=(faces[i+2]-faces[i]).cross(faces[i+1]-faces[i]).normalized()
 		for p in [faces[i],faces[i+1],faces[i+2]]:
-			st.set_normal(normal); st.set_uv(Vector2(p.x,p.z)*.5); st.add_vertex(p)
-	var node=MeshInstance3D.new(); node.name=label; node.mesh=st.commit(); node.material_override=material
+			st.set_normal(normal); st.set_uv(uv_at(p)); st.add_vertex(p)
+	return st.commit()
+
+func build(parent: Node3D,label: String,material: Material,convex: bool=false):
+	var node=MeshInstance3D.new(); node.name=label; node.mesh=surface_mesh(); node.material_override=material
 	parent.add_child(node)
+	support(node,convex)
+	return node
+
+func support(node: Node3D,convex: bool=false):
 	var body=StaticBody3D.new(); node.add_child(body)
 	var collision=CollisionShape3D.new()
 	if convex:
@@ -50,7 +60,13 @@ func build(parent: Node3D,label: String,material: Material,convex: bool=false):
 	else:
 		var surface=ConcavePolygonShape3D.new(); surface.set_faces(faces); collision.shape=surface
 	body.add_child(collision)
-	return node
+
+# The straight runs in the imported map are already in metre coordinates.
+# Keep their paths, body and visibility settings; never edit a shared shape.
+func refit(node: MeshInstance3D):
+	node.mesh=surface_mesh()
+	var surface=ConcavePolygonShape3D.new(); surface.set_faces(faces)
+	node.get_node("AssetCollision").get_child(0).shape=surface
 
 # Imported walks have separate, sometimes simplified collision triangles. Move
 # only the surveyed boundary on each copy; keep the manhole and subway cutouts.

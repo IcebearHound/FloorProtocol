@@ -3,6 +3,7 @@ render_mode specular_schlick_ggx;
 #include "res://shaders/wet_walk.gdshaderinc"
 
 uniform sampler2D source_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool crossing_strip = false;
 varying vec3 here;
 varying vec3 bearing;
 
@@ -27,6 +28,22 @@ void fragment() {
 	vec2 dy=dFdy(span);
 	vec2 uv=vec2(fract(span.x),upper_face ? .665663+fract(p.y)*.333327 : .565265+clamp(span.y,0.,.051434));
 	vec3 base=textureGrad(source_texture,uv,dx,dy).rgb;
+	if (crossing_strip && upper_face) {
+		// The relief is optical: worn brass-coloured concrete buttons on
+		// the ramp, flush curb stones elsewhere. No extra collision plane.
+		vec2 pixel=max(fwidth(UV),vec2(.0001));
+		float band=1.-smoothstep(.139-pixel.y,.14+pixel.y,UV.y);
+		float mouth=1.-smoothstep(.89-pixel.x,.9+pixel.x,UV.x);
+		float inset=abs(UV.y-.51);
+		float pad=mouth*(1.-smoothstep(.238-pixel.y,.24+pixel.y,inset));
+		vec2 d=fract((UV-vec2(0.,.27))/.06)-.5;
+		float detail=1.-smoothstep(.009,.035,max(pixel.x,pixel.y));
+		float stud=(1.-smoothstep(.18,.27,length(d)))*detail;
+		float shine=stud*(.11+.64*(d.x-d.y));
+		vec3 colour=mix(vec3(1.),vec3(.83,.86,.88),band*(1.-mouth));
+		colour=mix(colour,vec3(1.52,1.12,.55)*(1.+shine),pad);
+		base*=OUTPUT_IS_SRGB ? sqrt(colour) : colour;
+	}
 	float rough=.88;
 	if(dressed) {
 		vec2 face=textureGrad(mineral,uv,dx,dy).rg;

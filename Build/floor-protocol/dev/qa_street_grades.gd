@@ -98,8 +98,43 @@ func shop_passage():
 	line("B05 outside mat",Vector3(11.8,Shop.height_at(-72.1),-72.1),Vector3(11.8,Shop.FLOOR_Y,-73.65334))
 	line("B05 inside mat",Vector3(11.8,Shop.FLOOR_Y,-74.1),Vector3(11.8,Shop.FLOOR_Y,-75.5))
 
+func crossing_grades():
+	var paint=map.get_node("Ground/Crosswalks").get_children()
+	var roads=map.get_node("Ground/Roads")
+	var asphalt=map.get_node("Ground/StreetGrades/CornerGutters").material_override
+	var modules=roads.find_children("*","MeshInstance3D",true,false)
+	var seamless=asphalt is ShaderMaterial and asphalt.shader==preload("res://shaders/district_asphalt.gdshader")
+	for mesh in modules:
+		var surface=mesh.get_active_material(0)
+		if not surface is ShaderMaterial or surface.shader!=asphalt.shader or surface.get_shader_parameter("axes")!=asphalt.get_shader_parameter("axes"): seamless=false
+	check(seamless and modules.size()==162,"lanes, junctions and gutters have one continuous asphalt finish")
+	check(roads.find_children("*","StaticBody3D",true,false).size()==1,"only asphalt, never painted lines, carries vehicles")
+	check(paint.size()==20,"four gates and all sixteen junction crossings retained")
+	for stripe in paint:
+		var pose=Frame.relative(map,stripe)
+		var centre=pose.origin; centre.y=0
+		var axis=pose.basis.z.normalized()
+		var step=pose.basis.x.normalized()
+		var nameplate="Crossing "+str(centre)
+		check(stripe.find_children("*","StaticBody3D",true,false).is_empty(),nameplate+" paint does not block wheels")
+		line(nameplate+" asphalt",centre-axis*3,centre+axis*3,120)
+		for side in [axis,-axis]:
+			var lip=centre+side*3
+			var top=lip+side*1.65+Vector3.UP*.15
+			line(nameplate+" ramp "+str(side),lip,top)
+			line(nameplate+" stair-free width",lip-step*.88,lip+step*.88,48)
+			line(nameplate+" level bypass",top-step*1.52,top+step*1.52,60)
+			for edge in [-1.,1.]:
+				line(nameplate+" flare",lip+step*.92*edge,lip+step*1.32*edge+Vector3.UP*.15,24)
+	# Sample longitudinally on the old gate lines as well as on the paint.
+	line("North gate incline",Vector3(-30,0,-50.03),Vector3(-30,.15,-48.38))
+	line("North gate walk",Vector3(-30,.15,-48.38),Vector3(-30,.155,-47.55))
+	line("South gate walk",Vector3(0,.155,51.35),Vector3(0,.15,52.18))
+	line("South gate incline",Vector3(0,.15,52.18),Vector3(0,0,53.83))
+
 func inspect_grades():
 	shop_passage()
+	crossing_grades()
 	for x in [3.,21.8,24.]:
 		line("B05 forecourt",Vector3(x,.15,-60.9),Vector3(x,.697071,-73.65334),260)
 	line("B05 lot to entrance",Vector3(.53,.59799,-71.34364),Vector3(24.93,.59799,-71.34364),400)
@@ -138,15 +173,18 @@ func inspect_grades():
 	line("Park sidewalk",Vector3(46.085,.15,2.5),Vector3(46.085,.15,46.8),222)
 	line("West gate walk",Vector3(-67,.15,-1.34),Vector3(-64,.15,-1.34))
 	line("East gate walk",Vector3(44,.15,-1.34),Vector3(48,.15,-1.34))
-	line("North gate walk",Vector3(-30,.15,-49.9),Vector3(-30,.15,-47.55))
-	line("South gate walk",Vector3(0,.15,51.35),Vector3(0,.15,53.8))
 	for x in [-57.63,37.63]:
 		var at=Vector3(x,.075,-1.34); var side=Vector3.RIGHT*signf(x)*.3
 		var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(map.to_global(at+side),map.to_global(at-side),1))
 		check(not hit.is_empty() and absf(map.to_local(hit.position).x-x)<.002,"gate curb closed facing the road at "+str(x))
 	var paths=map.get_node("Ground/Walkways")
 	opening("North manhole",paths.get_node("PATH_2/ContinuousPaving"),Vector3(0,0,-59.7))
-	opening("Central manhole",paths.get_node("PATH_6/ContinuousPaving"),Vector3(0,0,-.54))
+	var garden=map.get_node("Ground/GardenLandscape/LevelPaving")
+	if not garden.is_visible_in_tree() and game: garden=game.campaign.five_day.root.get_node("ServiceMaintenanceWell/LevelPaving")
+	opening("Central manhole",garden,Vector3(0,0,-.54))
+	check(not paths.has_node("PATH_11") and not paths.has_node("PATH_1"),"garden owns the central cross and north gate without stacked paving")
+	line("North gate to garden",Vector3(-30.24,.155,-47.5),Vector3(-30.24,.155,-46.1))
+	line("A04 paving return",Vector3(0,.15,40.5),Vector3(0,.155,41.2))
 	opening("B02 manhole",paths.get_node("PATH_7/ContinuousPaving"),Vector3(-130.695,0,-6.75))
 	var ramp=map.get_node("Underground/MetroLayoutStudy/StreetToStairRamp")
 	opening("Stairwell",ramp,Vector3(-11,0,-62))
@@ -155,8 +193,15 @@ func inspect_grades():
 	panels.append(map.get_node("Ground/PizzaLayout/ShopSurround"))
 	panels.append(map.get_node("Buildings/B05/Parking_lot"))
 	panels.append(ramp)
-	for id in [1,2,8,9]: panels.append(paths.get_node("PATH_%d/ContinuousPaving"%id))
+	for id in [2,6,8,9]: panels.append(paths.get_node("PATH_%d/ContinuousPaving"%id))
 	var runs=map.get_node("Ground/Sidewalks")
+	var strips=map.get_node("Ground/PerimeterSidewalk").get_children()
+	for row in Grades.CORNERS:
+		for i in [1,2]:
+			var strip=runs.get_node("SIDEWALK_%d/ContinuousPaving"%row[i])
+			if not strip in strips: strips.append(strip)
+	check(strips.size()==24 and strips.all(func(strip): return strip.material_override.get_shader_parameter("crossing_strip")),"all 24 straight walks carry the matched curb treatment")
+	panels.append_array(strips)
 	for row in Grades.CORNERS:
 		panels.append(runs.get_node("SIDEWALK_%d/ContinuousPaving"%row[0]))
 		var h=runs.get_node("SIDEWALK_%d/ContinuousPaving"%row[1]).get_aabb()
@@ -176,7 +221,7 @@ func inspect_grades():
 			if n.y<.9: upward=-1; break
 			upward+=1
 		if panel.name=="FuelCurbs": check(sides==3 and upward==0,"three outer curb ends capped")
-		elif panel.name=="GateKerbs": check(sides==4 and upward==0,"two road-facing gate curbs")
+		elif panel in strips: check(sides>0 and upward>0,str(map.get_path_to(panel))+" walkable ramps and closed curbs")
 		elif panel.name=="BlockFootings": check(sides>0 and upward==0,"facade footings have no raised floor")
 		else: check(upward>0,str(map.get_path_to(panel))+" has visible, walkable top faces")
 	var shop=map.get_node("Buildings/B05")
@@ -211,6 +256,14 @@ func travel():
 	if DisplayServer.get_name()=="headless":
 		Engine.physics_ticks_per_second=240; Engine.time_scale=4
 	for route in [
+		[Vector3(-65.7,.15,0),Vector3(-55.56,.15,0)],
+		[Vector3(35.56,.15,0),Vector3(45.7,.15,0)],
+		[Vector3(-30.24,.15,-58.1),Vector3(-30.24,.15,-47.96)],
+		[Vector3(0,.15,51.76),Vector3(0,.15,61.9)],
+		[Vector3(-70.11,.15,-58.1),Vector3(-70.11,.15,-47.96)],
+		[Vector3(35.56,.15,-62.78),Vector3(45.7,.15,-62.78)],
+		[Vector3(-65.7,.15,66.58),Vector3(-55.56,.15,66.58)],
+		[Vector3(50.11,.15,51.76),Vector3(50.11,.15,61.9)],
 		[Vector3(-5.1,-.15,-68),Vector3(3,Shop.height_at(-68),-68)],
 		[Vector3(11.8,.15,-57),Vector3(11.8,.697,-76)],
 		[Vector3(24,.15,-57),Vector3(24,.15,-79)],

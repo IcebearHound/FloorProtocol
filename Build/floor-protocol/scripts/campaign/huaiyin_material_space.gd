@@ -1,7 +1,7 @@
 extends RefCounted
 ## Source v6 shaders were authored with the map at world zero. Bind the map's
 ## placement once when it loads; do not change the source distances or textures.
-const SHADERS=["backdrop_haze.gdshader","tunnel_fade.gdshader","ground_surface.gdshader","downtown_paving.gdshader"]
+const SHADERS=["backdrop_haze.gdshader","tunnel_fade.gdshader","ground_surface.gdshader","downtown_paving.gdshader","district_asphalt.gdshader"]
 static func bind(map: Node3D) -> Array:
 	var seen={}
 	var bound=[]
