@@ -306,6 +306,57 @@ def weight(folder):
     save(folder, "ratchet", y, .83)
 
 
+def terminal(folder):
+    t=clock(4.37)
+    # Axle motion muffled by a shallow flood, opposite wheel sets
+    # answering on the other side. The tunnel is part of the sound.
+    wet=base["flow"](t, 137)*.36
+    y=air(t,84,39)*(.76+.35*np.sin(13*t))+air(t,174,80)*.57+wet
+    for i in range(10):
+        for offset in [.0,.08]:
+            at=.1+i*.386+offset
+            y+=clack(t,at,205,.059)*1.34+clack(t,at+.04,76,.106)
+            y+=air(t,384,187)*pulse(t,at,.008,.114)
+    y*=np.clip(t*6.,0,1)*np.clip((4.31-t)*2.6,0,1)
+    save(folder, "commute", y, 1.44)
+    t=clock(2.19)
+    # Braking shoes slip on a wet guideway.
+    heat = 567-125*t+16*np.sin(10*t)+14*flutter(t,27,.71)
+    y=(.4*pipe(t,heat)+.11*pipe(t,heat*2.14)+.61*air(t,530,185))*pulse(t,.01,.33,.31)
+    y+=(air(t,103,87)+.55*base["flow"](t,83))*pulse(t,.011,.09,.59)
+    for at in [.84,1.13,1.81]:
+        y+=clack(t,at,114,.113)+.71*clack(t,at+.029,761,.039)
+    save(folder, "station", y, .91)
+    t=clock(2.75)
+    y=air(t,1044,786)*pulse(t,.02,.024,.145)
+    y+=(.71*clack(t,.12,61,.22)+clack(t,.47,111,.083))
+    y+=air(t,257,130)*flutter(t,62,.63)*pulse(t,.11,.075,.223)
+    for i in range(4):
+        at=.6+.091*i
+        y+=larynx(t,93+14*i+23*np.sin(t*6.), .145,[(232,54,.48),(957,186,.34),(1242,293,.23)])*pulse(t,at,.16,.37)
+        y+=.3*air(t, 1402,841)*pulse(t,at+.35,.13,.27)
+    save(folder, "release", y, 1.09)
+    t=clock(3.29)
+    y=air(t,234,162)*pulse(t,.07,.023,.6)
+    for i in range(51):
+        at=.071+.034*i+.025*np.sin(3*i)
+        y+=.41*air(t,1304+i*14,734)*pulse(t,at,.002,.046)*(.46+.44*np.cos(i*.431))
+        y+=.28*clack(t,at+.013,170+42*np.cos(i*.64),.064)
+    pitch = envelope(t,(0,66),(.56,80),(1.32,123),(1.97,51),(3.3,39))
+    y+=larynx(t,pitch,.065,[(137,56,.8),(773,123,.32),(1768,485,.18)])*pulse(t,.913,.13,.44)
+    y+=clack(t,1.31,92,.167)+clack(t,1.48,87,.112)
+    save(folder, "freight", y, 1.29)
+    t=clock(2.21)
+    y=.4*air(t,217,84)*pulse(t,.05,.018,.26)
+    for i in range(31):
+        at=.072+.014*i+i*i*.00011
+        y+=.31*clack(t,at,523+i*16,.008)+.32*air(t,2204,772)*pulse(t,at,.001,.013)
+    for at in [.831,1.06,1.77]:
+        y+=.75*clack(t,at,131,.083)+.49*clack(t,at+.011,986,.021)
+    y+=air(t,2154,1487)*pulse(t,.45,.089,.163)*.72
+    save(folder, "stub", y, .53)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
@@ -319,3 +370,4 @@ if __name__ == "__main__":
     witnesses(args.folder)
     moult(args.folder)
     weight(args.folder)
+    terminal(args.folder)

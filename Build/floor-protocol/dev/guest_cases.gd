@@ -5,7 +5,7 @@ const Items=Marks.Items
 const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03",
 	"Glass":"D3-05","Berth":"D4-04","Listener":"D5-05",
 	"Slip":"D4-01","Sign":"D4-01","Oilskin":"D5-04","Team":"D5-04",
-	"Spider":"D4-02","Well":"D5-03"}
+	"Spider":"D4-02","Well":"D5-03","Bridge":"E-01","Freight":"E-02"}
 
 # Only a local, disposable preview uses a stand-in. Not a network bot.
 static func companion(c,at: Vector3,yaw: float):
@@ -38,6 +38,43 @@ static func aim(p,v: Vector3):
 	p.rotation.y=p.yaw
 	p.pitch=atan2(v.y,Vector2(v.x,v.z).length())
 
+static func dawn(w,who,aboard: bool) -> Vector3:
+	var c=w.c
+	var f=c.model.data.five_day
+	var e=w.evacuation
+	var s=e.state()
+	f.injury={"actor":who.id,"token":who.token,"time":90,"part":"前臂","treated":true}
+	w.Rules.apply_effects(c.model,"D5-07","record",who)
+	Items.effect(w,"D5-07","record",who.id)
+	f.items.merge({"blueprint":true,"plate_rubbing":true,"well_tools":true},true)
+	f.world.well_tools={"mode":"evacuated","progress":1.,"holder":0,"token":"","blocked":false}
+	var reserve=w.preparation.reserve.state()
+	reserve.gear.blueprint=true
+	reserve.gear.plate_rubbing=true
+	reserve.radio_cell=true
+	reserve.goods.water=2
+	var tunnel=w.underground.state()
+	tunnel.metro_power=true
+	tunnel.metro_latched=true
+	tunnel.gates.municipal=0.
+	tunnel.gates.metro=0.
+	w.Rules.apply_effects(c.model,"E-01","radio",who)
+	e.route.ensure_gate_roster(s.route)
+	s.route.gate_secured=true
+	s.route.gate_passed[who.token]=true
+	var at=e.route.start+Vector3(-.47,.156,0.)
+	if not aboard:
+		f.done={"radio":true,"observe":true,"open":true,"steps":true,"sign":true}
+		s.route.crossings[who.token]=1
+	else:
+		f.done={"batch":true,"route":true,"answer":true,"terminal":true,"medical":true,"train":true}
+		s.route.crossings[who.token]=3
+		e.effect("E-02","medical",who.id)
+		e.effect("E-02","train",who.id)
+		at=e.entry+Vector3(-.18,.035,1.67)
+	s.route.cargo={"mode":"held","holder":who.token,"position":[at.x,at.y+.67,at.z],"crossed":aboard}
+	return c.ORIGIN+at
+
 static func place(c,episode: String):
 	var w=c.five_day
 	var p=c.game.local_player
@@ -47,6 +84,7 @@ static func place(c,episode: String):
 	f.world.actors={}
 	f.world.erase("event")
 	var event=STOPS[episode]
+	if event in ["E-01","E-02"]: f.world.erase("evacuation")
 	w.Rules.enter(c.model,event)
 	if event in ["D4-04","D5-04"]: w.preparation.initialize("D4-02")
 	c.public=c.model.public_view()
@@ -181,11 +219,22 @@ static func place(c,episode: String):
 			p.flashlight=false
 			here=c.ORIGIN+r.BENCH+Vector3(.318,.04,-1.48)
 			facing=c.ORIGIN+r.BENCH+Vector3(.21,1.62,-.137)
+		"Bridge","Freight":
+			here=dawn(w,who,episode=="Freight")
+			var e=w.evacuation
+			p.flashlight=false
+			p.inventory.equipped="none"
+			if episode=="Bridge":
+				facing=c.ORIGIN+e.bridge+Vector3(-.03,1.1,.056)
+			else:
+				const Seat=preload("res://scripts/campaign/return_freight.gd")
+				facing=c.ORIGIN+Seat.address(e)+Vector3.UP*.95
 	c.rehouse_player(p.peer_id,here)
 	aim(p,facing-here-Vector3.UP*1.57)
 	Items.reconcile(c,p.peer_id)
 	c.public=c.model.public_view()
 	if episode in ["Witness","Spider"]: c.campaign_inventory.equip("flashlight")
+	if episode in ["Bridge","Freight"]: c.equip_owned_item(1,"evac_toolbox")
 	c.update_stage()
 	w.update_visuals(0.)
 	return here

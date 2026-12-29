@@ -16,6 +16,8 @@ const STOPS={
 	"D5-03":preload("res://scripts/campaign/weight_of_one.gd"),
 	"D5-04":preload("res://scripts/campaign/spare_raincoat.gd"),
 	"D5-05":preload("res://scripts/campaign/radio_larvae.gd"),
+	"E-01":preload("res://scripts/campaign/drowned_commute.gd"),
+	"E-02":preload("res://scripts/campaign/return_freight.gd"),
 }
 var current=""
 var stage

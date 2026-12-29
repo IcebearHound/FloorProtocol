@@ -458,6 +458,95 @@ func well():
 	await step(20)
 	check(f.done.has("rubbing") and f.items.get("plate_rubbing",false) and c.model.has_fact("five_plate") and w.air.other.snapshot().is_empty(),"only a single authentic print can be taken")
 
+func bridge():
+	var stage=w.air.other.stage
+	var e=w.evacuation
+	var at=c.ORIGIN+e.bridge
+	var route=e.route.state()
+	var shell=e.route.case
+	var rails=e.route.rail_surfaces.size()
+	Input.action_press("forward")
+	await step(73)
+	await take("ride")
+	print("PLUS_TRAM p=",p.global_position-at," live=",stage.shared," pose=",p.velocity," grip=",p.inventory.equipped)
+	Input.action_release("forward")
+	if not check(stage.shared.get("stop",-1.)<0. and stage.on_boards(p,at),"footfalls keep both trains moving"): return
+	await step(69)
+	if not check(stage.shared.stop>=0. and stage.shared.side==0,"the center comes to rest at the stopped person"): return
+	var hit=at+Vector3(stage.shared.center,1.34,1.134)
+	await face(hit)
+	await step(47)
+	await take("halt")
+	await step(118)
+	render_sample()
+	await take("train")
+	check(c.model.has_fact("five_tram") and stage.shared.side==1 and stage.wrists.filter(func(x): return x.visible).size()==4,"only the door being watched opens")
+	await face(hit-Vector3.BACK*2.268)
+	await take("parallel")
+	check(stage.shared.side==1 and not route.cargo.crossed and not e.route.guard().is_empty(),"a false platform never assists a crossing")
+	await step(381)
+	check(stage.shared.is_empty() and e.route.case==shell and e.route.rail_surfaces.size()==rails,"original support, toolbox and step sensors remain")
+
+func freight():
+	var stage=w.air.other.stage
+	var e=w.evacuation
+	var s=e.state()
+	var item=e.route.case
+	var carrier=c.member_tokens[1]
+	var refuse=not "--carry-through" in OS.get_cmdline_user_args()
+	if not check(is_instance_valid(stage) and not stage.shared.is_empty() and not e.aboard(p),"an unclaimed parcel at the actual threshold before auto-boarding"): return
+	var address=c.ORIGIN+stage.address(e)
+	await face(address+Vector3.UP*1.07)
+	await step(49)
+	await take("carton")
+	await step(107)
+	render_sample()
+	await take("waybill")
+	print("PLUS_FREIGHT ",p.global_position-c.ORIGIN," threshold=",address-c.ORIGIN," active=",stage.shared," cargo=",s.route.cargo.mode," gear=",p.inventory.equipped)
+	check(stage.shared.seen>=0. and stage.shared.tag<0. and s.route.cargo.mode=="held","the living label is not a second physical case")
+	var center=p.yaw
+	p.yaw=center-.33
+	await step(17)
+	p.yaw=center
+	await step(12)
+	check(stage.shared.tag<0. and s.route.cargo.holder==carrier,"looking aside does not accept or refuse")
+	if refuse:
+		p.yaw=center+.33
+		await step(18)
+		p.yaw=center
+		await step(42)
+		await take("eye")
+		check(stage.shared.tag>=0. and c.model.has_fact("five_returned") and s.route.cargo.mode=="held","a shake of the head refuses without relinquishing the real case")
+		await step(117)
+		await take("return")
+	await face(c.ORIGIN+Vector3(e.entry.x,e.entry.y+1.47,e.interior.position.z))
+	Input.action_press("forward")
+	for i in 156:
+		if e.aboard(p): break
+		await step()
+	Input.action_release("forward")
+	for i in 80:
+		if s.boarded: break
+		await step()
+	await step(28)
+	print("PLUS_DEPARTURE ",s.boarded," secs=",s.ride_seconds," ground=",s.route.cargo.mode," aim=",c.aim()," note=",c.notice.text)
+	if not check(s.boarded and s.manifest.size()==1 and s.manifest.has(carrier) and s.route.cargo.mode=="packed" and e.route.case==item,"the real manifest stays at one and the real case travels"): return
+	if not check(not is_instance_valid(w.air.other.stage),"no parcel suit at medical handover"): return
+	# Seek between the scripted medical scene and the end of the
+	# in-aisle observation. Restore the actual moving seat, not a proxy.
+	s.ride_seconds=28.8
+	e.restore_passenger(1)
+	await step(39)
+	check(not is_instance_valid(w.air.other.stage),"no overlap with the person in the aisle")
+	await step(171)
+	render_sample()
+	print("PLUS_TICKET ",s.ride_seconds," view=",w.air.other.snapshot())
+	await take("stamp")
+	if not check(is_instance_valid(w.air.other.stage) and w.air.other.stage.shared.get("refused")==refuse,"paper comes back alone at the end of the ride"): return
+	var receipt=w.air.other.stage
+	check(receipt.stamp.visible==refuse and s.seats.size()==1 and s.manifest.size()==1 and s.route.cargo.stowed and c.model.has_fact("five_returned")==refuse,"the carbon copy carries the real choice; no synthetic seat")
+	check(receipt.passenger.text==("随行壹人" if refuse else "共  2  人"),"only the unrefused tag increments the printed head count")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -495,6 +584,8 @@ func run():
 				"Oilskin","Team": await oilskin(episode=="Team")
 				"Spider": await spider()
 				"Well": await well()
+				"Bridge": await bridge()
+				"Freight": await freight()
 				_: check(false,"unknown episode")
 			print("PLUS_STREET ",episode," checks=",checks," failures=",failed)
 	Places.release(c)
