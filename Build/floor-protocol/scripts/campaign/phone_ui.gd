@@ -274,6 +274,7 @@ func prepare_first_stack():
 		return
 
 func closed(teardown: bool=false):
+	juxin.outbound.clear()
 	c.aircraft.screen.leave()
 	if is_instance_valid(dividers) and is_instance_valid(dividers.scroll):
 		dividers.current=0
@@ -366,7 +367,7 @@ func open(page: String,sound: bool=true):
 	if page=="pets": apps.store_section="宠物寄养"; page="shop"
 	if page not in ["juxin","scan"]:
 		juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
-		if page not in ["lock","setup"]: juxin.book.reset()
+		if page not in ["lock","setup"] and not juxin.linked(page): juxin.book.reset()
 	page=lock.gate(page)
 	trace_response("access_gate")
 	if page!="records" or apps.records_tab!=apps.line_page.TAB: apps.line_page.confirm=""
@@ -397,6 +398,7 @@ func open(page: String,sound: bool=true):
 	var was_phone=device.raised
 	var was_open=c.panel.visible
 	var previous_page=c.handbook.page
+	if not was_open or not juxin.linked(page): juxin.outbound.clear()
 	if page=="notifications" and (not was_open or previous_page!="notifications"):
 		c.services.notifications.inbox_filter="全部"
 		c.services.notifications.expanded_notice=""
@@ -472,9 +474,13 @@ func open(page: String,sound: bool=true):
 			if page=="inventory" and exit_inspection(): return
 			if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.back(): return
 			if page=="news" and news.selected>=0: news.back(); return
-			if page=="settings" and not settings.section.is_empty(): settings.back()
-			else: open("home"),42)
-		back.name="PhoneBack"; back.set_meta("ui_cue","cancel"); UI.decorate(back,"back","返回" if page=="settings" or (page=="news" and news.selected>=0) else "主屏幕",true); apps.Glass.circle(back,"back"); top.add_child(back)
+			if page=="settings" and not settings.section.is_empty(): settings.back(); return
+			if juxin.linked(page): juxin.return_from_app(); return
+			open("home"),42)
+		var destination="返回巨信" if juxin.linked(page) else "主屏幕"
+		if page=="settings" and not settings.section.is_empty() or page=="news" and news.selected>=0: destination="返回"
+		back.name="PhoneBack"; back.set_meta("ui_cue","cancel")
+		UI.decorate(back,"back",destination,true); apps.Glass.circle(back,"back"); top.add_child(back)
 	var caption=app_title(page)
 	if bag: caption="随身背包"
 	elif page=="news": caption="槐荫日报   /   第 %d 天"%int(c.public.get("day",1))+("" if online() else "   ·   离线")

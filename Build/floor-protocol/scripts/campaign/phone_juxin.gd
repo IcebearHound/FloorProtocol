@@ -47,8 +47,8 @@ var unread_badge: Label
 var code_scroll=0
 var badge_revision=-1
 
-# The local route stack only holds identifiers and scroll offsets. It must
-# never retain a Control, trigger a story read on a profile, or outlive a save.
+# Navigation retains only data (including search snapshots), never Controls.
+# A visit to another app returns to its caller until the phone is put away.
 const Pages=preload("res://scripts/campaign/juxin_pages.gd")
 const TITLES={"chat":"巨信","contacts":"通讯录","discover":"发现","role":"我","wallet":"巨信钱包",
 	"person":"详细资料","info":"聊天信息","history":"查找聊天记录","saved":"我的收藏","character":"个人资料","training":"能力训练"}
@@ -63,8 +63,10 @@ var history=[]
 var reveal_id=""
 var restore_thread=-1
 var lookup_limit=24
+var outbound={}
 
 func clear_routes():
+	outbound.clear()
 	stack.clear(); section=""; subject=""; needle=""
 	reveal_id=""; reveal=""; restore_thread=-1; lookup_limit=24
 
@@ -81,6 +83,20 @@ func current_frame() -> Dictionary:
 	if is_instance_valid(a.chat_body): y=-1 if a.at_tail() else a.chat_scroll.scroll_vertical
 	return {"tab":tab,"contact":a.contact,"section":section,"subject":subject,
 		"query":needle,"y":y,"limit":lookup_limit,"history":history if section in ["info","history"] else []}
+
+func visit_app(destination: String):
+	if destination=="terminal" and phone.c.phone_facility.active(): destination="monitor"
+	outbound={"page":destination,"frame":current_frame()}
+	phone.open(destination)
+	if phone.c.handbook.page!=destination: outbound.clear()
+
+func linked(page: String) -> bool:
+	return outbound.get("page","")==page
+
+func return_from_app():
+	var previous=outbound.frame
+	outbound.clear()
+	restore_frame(previous)
 
 func redraw():
 	c_scroll().scroll_vertical=0

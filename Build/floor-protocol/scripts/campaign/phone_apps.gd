@@ -29,7 +29,6 @@ var jump: Button
 var delivery_signature=0
 var market_orders=false
 var market_target=""
-var market_return={}
 var market_saved={}
 var market_recent=[]
 var market_shelf: VBoxContainer
@@ -552,11 +551,10 @@ func link_order(column: Control,target: String,caption: String,goods: Array):
 func visit_orders(target: String=""):
 	store_section="商城"; market_orders=c.public.five_day.has("order")
 	market_target=target
-	market_return=phone.juxin.current_frame()
-	phone.open("shop")
+	phone.juxin.visit_app("shop")
 	# A gate (battery, SIM, first callback) may replace the destination.
 	# Never redirect a later, unrelated shop launch to this conversation.
-	market_orders=false; market_target=""; market_return={}
+	market_orders=false; market_target=""
 
 func messages():
 	var selected={}

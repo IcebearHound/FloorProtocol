@@ -103,24 +103,24 @@ func me():
 	menu(private_items,"MyFriendCode","我的二维码","share_friend",Glass.BLUE,app.show_code.bind("friend"))
 	menu(private_items,"MySaved","收藏","star",Glass.APRICOT,app.push.bind("saved"),"%d 条"%app.saved.size() if not app.saved.is_empty() else "")
 	menu(private_items,"MyTraining","能力训练","training",Glass.GREEN,app.push.bind("training"))
-	menu(private_items,"MyAlbum","相册","album",Glass.BLUE,app.phone.open.bind("gallery"))
-	menu(group(),"MyPhoneSettings","手机设置","settings",Glass.MUTED,app.phone.open.bind("settings"))
+	menu(private_items,"MyAlbum","相册","album",Glass.BLUE,app.visit_app.bind("gallery"))
+	menu(group(),"MyPhoneSettings","手机设置","settings",Glass.MUTED,app.visit_app.bind("settings"))
 
 func discover():
 	var places=group()
 	var day=int(c.public.get("day",1))
-	menu(places,"ReadCommunityNews","槐荫日报","news",Glass.GREEN,app.phone.open.bind("news"),"第 %d 天"%day)
-	menu(places,"VisitNeighborhood","邻里互助","tasks",Glass.APRICOT,app.phone.open.bind("tasks"))
-	menu(places,"OpenArchive","记录与核验","records",Glass.BLUE,app.phone.open.bind("records"))
+	menu(places,"ReadCommunityNews","槐荫日报","news",Glass.GREEN,app.visit_app.bind("news"),"第 %d 天"%day)
+	menu(places,"VisitNeighborhood","邻里互助","tasks",Glass.APRICOT,app.visit_app.bind("tasks"))
+	menu(places,"OpenArchive","记录与核验","records",Glass.BLUE,app.visit_app.bind("records"))
 	var service=group()
 	menu(service,"FindScan","扫一扫","share_scan",Glass.BLUE,app.share.bind("scan"))
 	menu(service,"FindMarket","槐荫商城","shop",Glass.APRICOT,visit_market)
 	menu(service,"FindParcel","槐荫配送","parcel",Glass.APRICOT,app.to_chat.bind("delivery"))
-	menu(group(),"FindHome","家庭设备","terminal",Glass.GREEN,app.phone.open.bind("terminal"))
+	menu(group(),"FindHome","家庭设备","terminal",Glass.GREEN,app.visit_app.bind("terminal"))
 
 func visit_market():
 	a.store_section="商城"
-	app.phone.open("shop")
+	app.visit_app("shop")
 
 func profile():
 	var key=app.subject

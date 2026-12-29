@@ -111,7 +111,11 @@ func chat() -> bool:
 	if not await tap("JuxinTab_role") or not await tap("MySaved"): return false
 	if not await tap("JuxinHit_1") or not await tap("Message_star"): return false
 	if not check(handset.juxin.saved.is_empty() and not part("JuxinHit_1"),"removing a saved reply leaves the conversation intact"): return false
-	if not await tap("JuxinBack") or not await tap("JuxinTab_contacts"): return false
+	if not await tap("JuxinBack") or not await tap("MyPhoneSettings"): return false
+	if not await tap("PhoneBack") or not check(is_instance_valid(part("JuxinPage_role")),"settings returns to the profile that opened it"): return false
+	if not await tap("JuxinTab_discover") or not await tap("FindMarket"): return false
+	if not await tap("PhoneBack") or not check(is_instance_valid(part("JuxinPage_discover")),"a shop visit from Discover returns to Discover"): return false
+	if not await tap("JuxinTab_contacts"): return false
 	await edit(part("JuxinSearch"),"配送")
 	var balance=c.social.cents()
 	if not await tap("JuxinPlus"): return false
@@ -187,9 +191,7 @@ func purchase() -> bool:
 	if not await tap("OrderFilter_配送中") or not await tap("Order_1"): return false
 	if not check(part("Waybill1").number==receipt_number(),"filtered orders reopen the exact same waybill"): return false
 	if not await tap("PhoneBack") or not await tap("PhoneBack"): return false
-	if not await tap("PhoneBack") or not await tap("Open_juxin"): return false
-	handset.juxin.open_thread("delivery")
-	await step(8)
+	if not await tap("PhoneBack") or not check(c.handbook.page=="juxin" and apps.contact=="delivery","the shopping journey returns to its actual sender"): return false
 	if not check(apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text==receipt_number()) and apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text.contains("实付 ¥101")),"delivery conversation contains the same order number and fare-inclusive amount"): return false
 	if not await tap("ParcelLink_1") or not check(apps.market_shelf.view=="tracking" and apps.market_shelf.target=="1","parcel chat links to that shipment, not to the latest order list"): return false
 	if not await tap("PhoneBack"): return false

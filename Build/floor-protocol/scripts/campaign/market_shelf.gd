@@ -32,7 +32,7 @@ var last_stamp=0
 var saved_offset=0
 var layout_version=0
 var terms=""
-var from_delivery={}
+var direct_order=false
 var quote={}
 var pending=-1
 var shown_page=""
@@ -67,7 +67,7 @@ func mount(apps):
 	catalogue.setup(self)
 	orders.setup(self)
 	if a.market_orders:
-		from_delivery=a.market_return
+		direct_order=true
 		target=a.market_target
 		if target in ["order","local_order"]: view="story"
 		elif target.is_valid_int(): view="tracking"
@@ -176,7 +176,7 @@ func remember(item: String):
 	open_page("detail",item)
 
 func show_goods():
-	trail.clear(); from_delivery={}
+	trail.clear(); direct_order=false
 	view="goods"; target=""
 	sync(true,saved_offset)
 
@@ -198,9 +198,7 @@ func back() -> bool:
 		var page=trail.pop_back()
 		view=page.view; target=page.target
 		sync(true,int(page.offset))
-	elif not from_delivery.is_empty():
-		a.phone.juxin.restore_frame(from_delivery)
-	elif view=="goods" or history_only: return false
+	elif view=="goods" or history_only or direct_order: return false
 	else: show_goods()
 	return true
 
@@ -213,9 +211,10 @@ func refresh_header(s: Dictionary):
 	var header=c.panel_body.get_node("PhoneAppHeader")
 	header.get_node("MarketTitle").text=TITLES[view]
 	header.get_node("MarketWallet").text="零钱  "+c.social.formatted()
-	var previous="主屏幕" if view=="goods" or history_only else "继续选购"
+	var previous="继续选购"
 	if not trail.is_empty(): previous="返回"+TITLES[trail.back().view]
-	elif not from_delivery.is_empty(): previous="返回巨信"
+	elif view=="goods" or history_only or direct_order:
+		previous="返回巨信" if a.phone.juxin.linked("shop") else "主屏幕"
 	var back_key=header.get_node("PhoneBack")
 	back_key.tooltip_text=previous; back_key.accessibility_name=previous
 	if not rail.visible: return
@@ -267,7 +266,7 @@ func sync(restart: bool=false,offset: int=0):
 			var placed=delivery.order(data,quote.serial+1)
 			if placed.get("goods",{})==quote.cart and placed.get("express",false)==quote.rush and placed.get("paid",0)==quote.total:
 				view="receipt"; target=str(int(placed.id))
-				trail.clear(); from_delivery={}; restart=true
+				trail.clear(); direct_order=false; restart=true
 	refresh_header(s)
 	if view=="fleet" and not restart: return # WatchDesk owns the live vehicle list.
 	var position=offset if restart else viewport.scroll_vertical

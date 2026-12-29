@@ -92,7 +92,7 @@ func build(app) -> Label:
 		button.theme_type_variation=&"PhoneMint"
 		button.disabled=not phone.online()
 	a.action(actions,"借款抵押",app.borrow_page,"wallet").name="Borrow"
-	a.action(actions,"模拟股市",phone.open.bind("stocks"),"stocks")
+	a.action(actions,"模拟股市",app.visit_app.bind("stocks"),"stocks")
 	for button in actions.get_children():
 		button.custom_minimum_size.y=70
 		button.expand_icon=true
