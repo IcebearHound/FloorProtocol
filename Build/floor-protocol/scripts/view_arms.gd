@@ -123,13 +123,16 @@ func prepare_item(item: String):
 	else: player.prepare_viewmodel(prop)
 	prop.hide(); item_models[item]=prop
 
-# Make the actual two copies (world and close-up) once. A throwaway
-# material preview does not prime the folded mesh or the player's lens.
-# Only the loading curtain sees these sheets; never touch the inventory.
+const ENTRY_PAPERS=["blueprint","medical_record"]
+func prepare_world_papers():
+	for key in ENTRY_PAPERS:
+		player.equipment.prepare_carried(key)
+
+# The close-up models live in a separate viewport. Only the loading
+# curtain sees them; priming a folded sheet never changes the inventory.
 func prepare_papers():
 	var pending=[]
-	for key in ["blueprint","medical_record"]:
-		player.equipment.prepare_carried(key)
+	for key in ENTRY_PAPERS:
 		if item_models.has(key): continue
 		prepare_item(key)
 		var model=item_models[key]

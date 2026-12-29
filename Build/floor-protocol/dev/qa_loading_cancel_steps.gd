@@ -6,9 +6,10 @@ const PLATFORM="res://scenes/metro_platform.tscn"
 var checks=[]
 var failures=[]
 func _initialize(): call_deferred("run")
-func check(ok: bool,label: String):
+func check(ok: bool,label: String) -> bool:
 	checks.append({"pass":ok,"detail":label})
 	if not ok: failures.append(label); push_error(label)
+	return ok
 
 # Use the production field sheets for both inventories. The original food
 # tiles stay in the catalog for the world, not for inventory thumbnails.
@@ -260,6 +261,9 @@ func run():
 				var heat=sensor.thermal_scene
 				check(node_added.is_connected(heat.added) and node_removed.is_connected(heat.removed),"replacement sensors observe both new and removed geometry")
 				check(game.local_player.has_node("CarriedBackpack") and game.local_player.has_node("HeldPhone") and is_instance_valid(game.campaign.elevator.carrier),"wearables and lift are ready before the first tick")
+				for key in ["blueprint","medical_record"]:
+					var sheet=game.local_player.equipment.items.get(key)
+					check(is_instance_valid(sheet) and sheet.find_children("*","MeshInstance3D",true,false).any(func(part): return heat.entries.has(part.get_instance_id())),"carried paper already registered: "+key)
 				check(heat.is_ready(),"sensor registry is complete at handoff")
 				print("CANCEL_HANDOFF pending=",heat.pending.size()," selected=",heat.selected_registry_count," registered=",heat.counters.registered," baked=",heat.counters.baked)
 				for frame in 3:

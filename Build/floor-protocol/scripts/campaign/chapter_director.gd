@@ -990,6 +990,12 @@ func prepare_field_props():
 	if enabled and is_instance_valid(social): social.attach_handsets()
 	civic_view.update(self)
 	elevator.prepare_fittings()
+	# Third-person papers are real geometry. Attach them before the
+	# thermal registry settles, not during the covered first-person draw.
+	if public.get("stage")=="home" and State.FiveDay.active(public):
+		var p=game.local_player
+		if is_instance_valid(p) and is_instance_valid(p.held_arms) and is_instance_valid(p.equipment) and p.equipment.chains.has("right"):
+			p.arm_motion.prepare_world_papers()
 
 func refresh_loaded_hud():
 	# Commit presentation before the loading curtain is removed, even when
