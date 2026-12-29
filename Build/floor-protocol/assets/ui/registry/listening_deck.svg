@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="1280" viewBox="0 0 640 640">
+  <defs>
+    <linearGradient id="wood">
+      <stop stop-color="#24140e"/><stop offset=".12" stop-color="#af7650"/><stop offset=".23" stop-color="#84492f"/>
+      <stop offset=".31" stop-color="#71351e"/><stop offset=".37" stop-color="#955131"/><stop offset=".58" stop-color="#7c4029"/>
+      <stop offset=".76" stop-color="#612a17"/><stop offset=".89" stop-color="#824428"/><stop offset="1" stop-color="#391f15"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2=".64" y2="1">
+      <stop stop-color="#c5b997"/><stop offset=".2" stop-color="#dbd2b8"/><stop offset=".5" stop-color="#b2ab92"/>
+      <stop offset=".75" stop-color="#c4bba6"/><stop offset="1" stop-color="#9d9784"/>
+    </linearGradient>
+    <linearGradient id="black" x1="0" y1="0" x2=".15" y2="1">
+      <stop stop-color="#414743"/><stop offset=".05" stop-color="#303934"/>
+      <stop offset=".7" stop-color="#1d2523"/><stop offset="1" stop-color="#111512"/>
+    </linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2=".95" y2=".27">
+      <stop stop-color="#6e6757"/><stop offset=".17" stop-color="#ded5bb"/><stop offset=".33" stop-color="#f6f2d6"/>
+      <stop offset=".58" stop-color="#8e887b"/><stop offset=".72" stop-color="#595a4f"/><stop offset="1" stop-color="#d7d3bd"/>
+    </linearGradient>
+    <radialGradient id="amber" cx=".5" cy=".74" r=".75">
+      <stop stop-color="#fff5c7"/><stop offset=".45" stop-color="#ffd881"/><stop offset=".85" stop-color="#de9650"/><stop offset="1" stop-color="#a86428"/>
+    </radialGradient>
+    <linearGradient id="key" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff9da"/><stop offset=".06" stop-color="#dbd5be"/>
+      <stop offset=".8" stop-color="#b8b5a7"/><stop offset=".93" stop-color="#ede6cd"/><stop offset=".96" stop-color="#666458"/><stop offset="1" stop-color="#393834"/>
+    </linearGradient>
+    <g id="screw">
+      <circle cy="1" r="6" fill="#e5d9b7"/><circle r="6" fill="#151614"/>
+      <circle r="4.8" fill="url(#chrome)"/><path d="M-2 -3 L2 3" stroke="#362e26" stroke-width="2"/>
+    </g>
+    <g id="spindle">
+      <circle cy="5" r="21" fill="#111210" opacity=".62"/><circle r="20" fill="#131413"/>
+      <circle r="16" fill="url(#chrome)"/><circle r="12" fill="#312f29"/><circle r="10" fill="url(#steel)"/>
+      <circle r="4" fill="#443f37"/>
+    </g>
+    <g id="meter">
+      <rect y="3" width="179" height="94" rx="7" fill="#71756a"/>
+      <rect width="179" height="94" rx="7" fill="#0c0f0d" stroke="#141711" stroke-width="2"/>
+      <rect x="6" y="7" width="167" height="80" rx="4" fill="url(#amber)"/>
+      <path d="M23 48Q86 -2 154 46" fill="none" stroke="#3e2613" stroke-width="2"/>
+      <path d="M120 29Q139 34 155 46" fill="none" stroke="#af2912" stroke-width="6"/>
+      <path d="M21 43L17 38 M35 34L32 28 M50 27L48 21 M67 22L66 16 M86 20V12 M106 22L107 16 M124 26L126 19 M140 32L144 25 M155 41L159 35" stroke="#362517" stroke-width="1.6"/>
+      <path d="M8 10H164L26 75H8Z" fill="#fff9df" opacity=".1"/>
+      <path d="M52 86L59 80H120L126 86" fill="#422b1e"/>
+    </g>
+    <g id="press">
+      <rect y="2" width="88" height="60" rx="3" fill="#4e4940"/>
+      <rect width="88" height="56" rx="3" fill="url(#key)"/>
+      <path d="M2 52V3H84" stroke="#ffedd0" fill="none"/>
+    </g>
+    <g id="recess">
+      <circle cy="1" r="138" fill="#d8d3bd"/><circle r="137" fill="#050708"/>
+      <circle r="132" fill="#272621"/><circle r="122" fill="#141716"/>
+    </g>
+  </defs>
+  <rect x="2" y="1" width="636" height="638" rx="10" fill="#1d1714"/>
+  <rect x="0" y="0" width="31" height="638" rx="6" fill="url(#wood)"/>
+  <rect x="609" y="0" width="31" height="638" rx="6" fill="url(#wood)"/>
+  <rect x="34" y="4" width="572" height="622" rx="3" fill="url(#steel)" stroke="#ede9d0"/>
+  <path d="M34 402H606V622H34Z" fill="url(#black)"/>
+  <path d="M34 400H606" stroke="#131911" stroke-width="5"/>
+  <path d="M35 403H605M35 621H605" stroke="#e5e0c1" stroke-opacity=".55"/>
+  <rect x="35" y="8" width="570" height="35" fill="url(#black)"/>
+  <path d="M48 26H276 M364 26H591" stroke="#bebeaa" stroke-width="6" stroke-dasharray="2 5" opacity=".4"/>
+  <use xlink:href="#recess" x="179" y="184"/><use xlink:href="#recess" x="461" y="184"/>
+  <g fill="#25251f">
+    <rect x="184" y="312" width="272" height="74" rx="12"/>
+    <rect x="193" y="304" width="254" height="71" rx="8" fill="url(#black)" stroke="#191717" stroke-width="3"/>
+    <path d="M206 314H434" stroke="#94958a"/>
+    <path d="M208 342H246 M394 342H432" stroke="#121611" stroke-width="19" stroke-dasharray="3 3"/>
+    <path d="M259 362H381" stroke="#b27a44" stroke-width="2"/>
+    <path d="M100 366Q100 384 116 384H524Q540 384 540 366" stroke="#36201a" stroke-width="3" fill="none"/>
+    <rect x="87" y="312" width="28" height="67" rx="14" fill="#35372d"/>
+    <rect x="525" y="312" width="28" height="67" rx="14" fill="#35372d"/>
+    <circle cx="159" cy="358" r="16"/><circle cx="481" cy="358" r="16"/>
+  </g>
+  <use xlink:href="#spindle" x="101" y="365"/><use xlink:href="#spindle" x="539" y="365"/>
+  <use xlink:href="#screw" x="159" y="358"/><use xlink:href="#screw" x="481" y="358"/>
+  <use xlink:href="#meter" x="65" y="427"/><use xlink:href="#meter" x="262" y="427"/>
+  <rect x="59" y="538" width="389" height="80" rx="4" fill="#0a0c0b" stroke="#65695e"/>
+  <use xlink:href="#press" x="66" y="545"/><use xlink:href="#press" x="162" y="545"/>
+  <use xlink:href="#press" x="258" y="545"/><use xlink:href="#press" x="354" y="545"/>
+  <rect x="468" y="430" width="114" height="50" fill="#0b0d0a" rx="4" stroke="#5a6054"/>
+  <circle cx="525" cy="550" r="48" fill="#121511" stroke="#52564f"/>
+  <circle cx="525" cy="553" r="42" fill="#080907"/>
+  <circle cx="525" cy="550" r="41" fill="url(#chrome)"/>
+  <circle cx="525" cy="550" r="37" fill="#232923" stroke="#fff5cf"/>
+  <circle cx="525" cy="550" r="31" fill="url(#chrome)"/>
+  <circle cx="525" cy="550" r="28" fill="url(#steel)" stroke="#8e8b7a"/>
+  <use xlink:href="#screw" x="51" y="57"/><use xlink:href="#screw" x="589" y="57"/>
+  <use xlink:href="#screw" x="51" y="382"/><use xlink:href="#screw" x="589" y="382"/>
+  <use xlink:href="#screw" x="49" y="416"/><use xlink:href="#screw" x="591" y="416"/>
+  <use xlink:href="#screw" x="49" y="607"/><use xlink:href="#screw" x="591" y="607"/>
+</svg>

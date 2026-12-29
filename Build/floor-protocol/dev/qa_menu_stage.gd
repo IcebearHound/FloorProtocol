@@ -3,7 +3,7 @@ extends "res://dev/qa_registry_duty.gd"
 func run():
 	await open_office()
 	var hud=game.hud
-	check(stage.active and stage.buttons.size()==21 and stage.buttons.has("achievements"),"twenty room controls and achievement index")
+	check(stage.active and stage.buttons.size()==22 and stage.buttons.has("tape") and stage.buttons.has("achievements"),"twenty-one room controls and achievement index")
 	var camera_before=stage.camera.position
 	await create_timer(.4).timeout
 	check(stage.camera.position.distance_to(camera_before)>.0001,"idle camera motion is active")
@@ -11,7 +11,7 @@ func run():
 	check(stage.buttons.new.get_node(stage.buttons.new.focus_neighbor_bottom)==(stage.buttons.network if stage.buttons.continue.disabled else stage.buttons.continue),"keyboard navigation follows menu order")
 	if is_instance_valid(game.sound.music_a):
 		check(game.sound.music_mode=="menu" and game.sound.music_a.playing,"menu BGM starts automatically")
-		check(game.sound.music_a.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD,"menu BGM loops")
+		check(game.sound.music_a.stream==game.sound.music_streams.register and game.sound.music_a.stream.loop,"menu BGM loops")
 		var music_bus=AudioServer.get_bus_index("Music")
 		var muted_before=AudioServer.is_bus_mute(music_bus)
 		hud.open_modal("settings"); await process_frame
@@ -62,7 +62,7 @@ func run():
 		await shot("05-lobby-%d"%viewport.x)
 	game.roster.clear(); game.phase="menu"
 	hud.show_menu(); await settle(.6)
-	check(stage.buttons.size()==21,"leaving the roster restores every control")
+	check(stage.buttons.size()==22,"leaving the roster restores every control")
 	for id in stage.buttons:
 		var button=stage.buttons[id]
 		if button.is_visible_in_tree(): check(root.get_visible_rect().encloses(button.get_global_rect()),"720p click target fits: "+id)

@@ -167,7 +167,7 @@ func activate(key: String) -> bool:
 	match key:
 		"new","continue","notice","identity","modes": cue="desk_paper"
 		"lamp","sign": cue="switch"
-		"settings": cue="recorder_arm"
+		"settings","tape": cue="recorder_arm"
 		"network": cue="handset"
 		"clock": cue="bell"
 		"chair","mug","pen": cue="desk_"+key

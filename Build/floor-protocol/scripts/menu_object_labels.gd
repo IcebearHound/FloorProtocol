@@ -1,10 +1,11 @@
 extends RefCounted
 ## Labels are solved in a 900-high, square-pixel coordinate space. Only
 ## the final positions are converted into the stretched HUD canvas.
-const NAMES=["tv","settings","new","continue","network","exit","identity","modes"]
+const NAMES=["tv","settings","new","continue","network","exit","identity","modes","tape"]
 const MARKERS=["lamp","mug","pen","clock","chair","cabinet","desk","notice","sign","glass","door","keys"]
-const CLEAR=["settings","tv","mug","lamp","clock","pen","network","new","continue","notice","sign","keys","chair","identity","modes"]
+const CLEAR=["settings","tv","mug","lamp","clock","pen","network","new","continue","notice","sign","keys","chair","identity","modes","tape"]
 const MARKER_POINTS={
+	"tape":Vector3(.5,.815,1.),
 	"lamp":Vector3(.5,.85,.5),"chair":Vector3(.44,.86,.5),
 	"clock":Vector3(.836,.778,.5),"notice":Vector3(.84,.15,.5),
 	"keys":Vector3(.436,.524,.99),"sign":Vector3(.918,.82,.5),
@@ -14,6 +15,7 @@ const MARKER_POINTS={
 }
 # Preferred centre of the complete printed ticket relative to its pin.
 const SIDES={
+	"tape":Vector2(0,-69),
 	"tv":Vector2(-119,-60),"settings":Vector2(-131,-63),"exit":Vector2(0,-60),
 	"new":Vector2(-59,103),"continue":Vector2(-17,113),"network":Vector2(43,119),
 	"identity":Vector2(-169,-52),"modes":Vector2(169,-52),
@@ -119,7 +121,7 @@ func arrange(stage,delta: float=1./60.):
 		var hint=item.hint
 		if key=="continue":
 			hint="尚无存档" if button.disabled else "继续调查  "+stage.buttons[key].text.get_slice("    /    ",1)
-		button.prepare(ratio,not wide or key in MARKERS,hint)
+		button.prepare(ratio,(not wide and key!="tape") or key in MARKERS,hint)
 		var pin=target.clamp(limits.position+Vector2.ONE*16,limits.end-Vector2.ONE*16)
 		if button.marker and wide:
 			var old=marker_centers.get(key,pin)
@@ -181,6 +183,9 @@ func _caption(key: String,button,pin: Vector2,blocks: Array[Rect2],surfaces: Arr
 		Vector2(-115,-51),Vector2(115,-51),Vector2(-113,65),Vector2(113,65),
 		Vector2(-142,5),Vector2(142,5),Vector2(0,-134),Vector2(-91,120),
 		Vector2(91,120),Vector2(0,138),Vector2(-122,-105),Vector2(122,-105)]
+	# On a 4:3 display the tape ticket occupies the left of the notice.
+	# The remaining gap is between the exit pin and the chair.
+	if key=="notice": candidates.append(Vector2(96,50))
 	var best=Rect2(); var minimum=INF
 	for offset in candidates:
 		var box=_fit(pin+offset,size,limits)

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="540" height="540" viewBox="-135 -135 270 270">
+  <defs>
+    <linearGradient id="alloy" x1="0" y1="0" x2="0.9" y2="0.8">
+      <stop stop-color="#787b71"/><stop offset=".22" stop-color="#e2d8ba"/>
+      <stop offset=".41" stop-color="#c6bea9"/><stop offset=".67" stop-color="#8e9085"/>
+      <stop offset=".82" stop-color="#d1c8ad"/><stop offset="1" stop-color="#747469"/>
+    </linearGradient>
+    <radialGradient id="boss" cx=".32" cy=".26" r=".8">
+      <stop stop-color="#797466"/><stop offset=".4" stop-color="#403d34"/><stop offset="1" stop-color="#171917"/>
+    </radialGradient>
+    <path id="slot" d="M-30 -46 Q-56 -74 -57 -84 C-58 -114 58 -114 57 -84 Q56 -74 30 -46 Q25 -40 17 -43 Q0 -49 -17 -43 Q-25 -40 -30 -46Z"/>
+    <g id="fastener">
+      <circle cy="-33" r="4" fill="#55554c"/><circle cy="-33" r="3" fill="#efe2c3"/>
+      <path d="M-1.8 -31.7L1.8 -34.3" stroke="#31312b" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <path fill="url(#alloy)" fill-rule="evenodd" d="M-132 0A132 132 0 1 0 132 0A132 132 0 1 0 -132 0Z
+    M-30 -46 Q-56 -74 -57 -84 C-58 -114 58 -114 57 -84 Q56 -74 30 -46 Q25 -40 17 -43 Q0 -49 -17 -43 Q-25 -40 -30 -46Z
+    M54.84 -2.98 Q92.09 -11.5 101.25 -7.36 C126.73 8.77 68.73 109.23 44.25 91.36 Q36.09 85.5 24.84 48.98 Q22.14 41.65 28.74 36.22 Q42.44 24.5 45.74 6.78 Q47.14 -1.65 54.84 -2.98Z
+    M-24.84 48.98 Q-36.09 85.5 -44.25 91.36 C-68.73 109.23 -126.73 8.77 -101.25 -7.36 Q-92.09 -11.5 -54.84 -2.98 Q-47.14 -1.65 -45.74 6.78 Q-42.44 24.5 -28.74 36.22 Q-22.14 41.65 -24.84 48.98Z"/>
+  <g fill="none" stroke-width="1.4">
+    <circle r="132" stroke="#e5deca"/><circle r="130" stroke="#776e5c"/>
+    <circle r="123" stroke="#767565"/><circle r="122" stroke="#eee1bf"/>
+    <circle r="115" stroke="#787768"/><circle r="114" stroke="#ece4cf"/>
+    <circle r="42" stroke="#726f5f"/><circle r="41" stroke="#eee1bf"/>
+    <g stroke="#575446" stroke-width="2">
+      <use xlink:href="#slot"/><use xlink:href="#slot" transform="rotate(120)"/><use xlink:href="#slot" transform="rotate(240)"/>
+    </g>
+  </g>
+  <path d="M-46 107A117 117 0 0 0 46 107" stroke="#993928" stroke-width="4" fill="none"/>
+  <use xlink:href="#fastener"/><use xlink:href="#fastener" transform="rotate(120)"/><use xlink:href="#fastener" transform="rotate(240)"/>
+  <circle r="25" fill="#181713" stroke="#ffffee" stroke-width="1.6"/>
+  <circle r="20" fill="url(#boss)" stroke="#918a72" stroke-width="1.8"/>
+  <circle r="13" fill="#131513" stroke="#59574f" stroke-width="3"/>
+  <rect x="-4" y="-15" width="8" height="30" rx="3" fill="url(#alloy)"/>
+</svg>

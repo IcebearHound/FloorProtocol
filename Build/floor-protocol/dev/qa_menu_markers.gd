@@ -11,6 +11,9 @@ func pose(id: String,pointer: Vector2,drawer: String="",sidebar: bool=false):
 		if not b.visible: continue
 		visible+=1
 		if sidebar:
+			if k=="tape":
+				check(not b.marker and stage.pointer_target(b.get_global_rect().get_center())==k,"the tape title opens the player")
+				continue
 			check(b.modulate.a==0. and b.mouse_filter==Control.MOUSE_FILTER_IGNORE,"quiet close view: "+k)
 			continue
 		var rect=b.get_global_rect()
@@ -37,7 +40,7 @@ func pose(id: String,pointer: Vector2,drawer: String="",sidebar: bool=false):
 		check(linked,id+" / connector and verb are clickable: "+k)
 		rows.append({"key":k,"pin":first,"label":ticket,"physical_target":stage.props.pick(first)})
 		stage.select(""); stage._layout_objects()
-	if not sidebar: check(visible==(2 if drawer!="" else 18),id+" / every active prop appears once")
+	if not sidebar: check(visible==(2 if drawer!="" else 19),id+" / every active prop appears once")
 	measurements.back().targets=rows
 	if not sidebar and pointer==Vector2.ZERO: arrows(id)
 

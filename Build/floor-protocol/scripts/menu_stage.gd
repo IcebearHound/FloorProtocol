@@ -222,6 +222,9 @@ func choose(key: String,hud):
 	select(key,false)
 	if key in PRIMARY: game.sound.ui("confirm")
 	match key:
+		"tape":
+			hud.open_modal("tape")
+			return
 		"tv":
 			hud.open_modal("cg")
 			return
@@ -353,7 +356,7 @@ func _process(delta: float):
 		return
 	active=game.phase in ["menu","lobby","connecting"]; visible=active
 	props.set_active(active)
-	horror_audio.set_active(active and game.hud.modal!="cg")
+	horror_audio.set_active(active and game.hud.modal not in ["cg","tape"])
 	if not active:
 		tv_gallery.close(false)
 		props.highlight("")
@@ -492,6 +495,7 @@ func input(event: InputEvent) -> bool:
 			pointer_mode=true; navigation.pending_focus=""
 	if game.hud.modal!="" and event.is_action_pressed("pause"):
 		game.hud.close_modal(); return true
+	if game.hud.modal=="tape": return game.hud.modal_controls.get_node("ListeningRoom").shortcut(event)
 	if tv_gallery.active: return tv_gallery.input(event)
 	if page=="" and game.hud.modal=="" and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		if drawer_inspecting and drawer_blend<.995:

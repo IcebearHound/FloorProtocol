@@ -10,6 +10,7 @@ var glow: ShaderMaterial
 var receiver: ShaderMaterial
 var steam: ShaderMaterial
 var autograph: Label3D
+var recorder=preload("res://scripts/listening_deck.gd").new()
 
 func top(x: float,z: float) -> Vector3:
 	return Office.DESK_AT+Vector3(x,.81,z).rotated(Vector3.UP,Office.DESK_ANGLE)
@@ -76,12 +77,13 @@ func dress(scene: Node3D,props):
 	receiver=_glow(items.network.node,Vector3(.148,.14,-.142),Vector2.ONE*.154,1)
 	steam=_glow(items.mug.node,Vector3(-.025,.25,0),Vector2(.176,.287),2)
 	_records(scene)
+	recorder.install(scene,props,top(-.352,-.212))
 	var shade=_shadow_material()
 	# Pools of darkness fasten the furniture to the same damp floor.
 	for contact in [[Office.DESK_AT,Vector2(3.52,1.9)],[Office.DRAWERS,Vector2(1.24,.97)],[items.chair.node.position,Vector2(1.075,.9)],[Vector3(2.94,0,.12),Vector2(1.55,3.26)],[Vector3(-2.38,0,-1.49),Vector2(3.86,1.87)]]:
 		var floor_shadow=_quad(scene,contact[0]+Vector3.UP*.004,contact[1],shade)
 		floor_shadow.rotation=Vector3(-PI*.5,Office.DESK_ANGLE,0)
-	for pair in [["new",.65,.5],["continue",.75,.52],["lamp",.36,.31],["network",.59,.64],["mug",.195,.175]]:
+	for pair in [["new",.65,.5],["continue",.75,.52],["lamp",.36,.31],["network",.59,.64],["mug",.195,.175],["tape",.58,.35]]:
 		var prop=items[pair[0]].node
 		var contact=_quad(scene,prop.position+Vector3.UP*.001,Vector2(pair[1],pair[2]),shade)
 		contact.rotation=Vector3(-PI*.5,prop.rotation.y,0)
@@ -109,6 +111,7 @@ func sign_log(display_name: String):
 	autograph.pixel_size=.046/64.*minf(1.,4.6/maxi(1,autograph.text.length()))
 
 func update(at: float,brightness: float,ring: bool):
+	recorder.wind(at)
 	glow.set_shader_parameter("power",brightness)
 	var beat=pow(maxf(0.,cos(at*2.4)),12.)
 	receiver.set_shader_parameter("power",.65+.35*sin(at*11.) if ring else .075+beat*.84)

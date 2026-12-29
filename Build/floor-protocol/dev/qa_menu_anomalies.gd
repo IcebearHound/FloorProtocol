@@ -31,7 +31,7 @@ func run():
 	var outage=float(events.outage_start)
 	var recovery_start=outage+stage.exit_flicker.OUTAGE_DURATION
 	stage.time=0; stage.update_clock(0); stage.update_exit_light(0); await pose()
-	check(stage.props.items.size()==20,"twenty physical interactions")
+	check(stage.props.items.size()==21,"twenty-one physical interactions")
 	var prints=stage.anomalies.find_children("Footprint_*","MeshInstance3D",false,false)
 	check(prints.size()==3,"only three unusual footprints remain")
 	check(prints.all(func(p): return absf(p.position.x-1.39)<.14 and is_equal_approx(p.position.y,.003)),"footprints lead through the aisle, clear of the door")

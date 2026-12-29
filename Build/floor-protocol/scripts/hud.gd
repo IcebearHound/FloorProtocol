@@ -175,6 +175,11 @@ func open_modal(kind: String):
 	if game.phase in ["menu","lobby","connecting"]: modal_controls.theme=menu_theme()
 	modal_controls.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(modal_controls)
+	if kind=="tape":
+		var room=preload("res://scripts/listening_room.gd").new()
+		modal_controls.add_child(room)
+		room.open(self)
+		return
 	if kind=="achievements":
 		achievements.show_album(modal_controls)
 		return
@@ -198,6 +203,8 @@ func open_modal(kind: String):
 
 func close_modal(capture_mouse: bool=true):
 	var was_open=not modal.is_empty()
+	if modal=="tape" and is_instance_valid(modal_controls):
+		modal_controls.get_node("ListeningRoom").close()
 	var television_open=modal=="cg" and is_instance_valid(game.menu_stage) and game.menu_stage.tv_gallery.active
 	if modal=="cg" and is_instance_valid(modal_controls):
 		var gallery=modal_controls.get_node_or_null("MenuCGPanel")
@@ -563,7 +570,7 @@ func _draw_game():
 	Layout.draw(self)
 
 func _draw_modal():
-	if modal in ["cg","achievements"]: return
+	if modal in ["cg","achievements","tape"]: return
 	if modal=="cast":
 		_draw_cast()
 		return

@@ -1,7 +1,7 @@
 extends "res://dev/qa_registry_duty.gd"
 ## Check actual drawn slips and their pointer targets in screen coordinates.
 var measurements=[]
-const FOREGROUND=["tv","settings","lamp","mug","pen","clock","new","continue","network","chair","notice","identity","modes","keys"]
+const FOREGROUND=["tv","settings","lamp","mug","pen","clock","new","continue","network","chair","notice","identity","modes","keys","tape"]
 
 func check(ok: bool,message: String):
 	checks.append({"label":message,"ok":ok})
@@ -55,7 +55,8 @@ func pose(id: String,pointer: Vector2,drawer: String="",sidebar: bool=false):
 		for previous in occupied: check(not rect.intersects(previous),id+" / separate names: "+k)
 		occupied.append(rect)
 		check(stage.pointer_target(rect.get_center())==k,id+" / name points to "+k)
-	check(labels.size()==(0 if sidebar else 2 if drawer!="" else 6),id+" / expected unobscured names")
+	check(labels.size()==(1 if sidebar else 2 if drawer!="" else 7),id+" / expected unobscured names")
+	if sidebar: check(labels.has("tape"),id+" / the soundtrack is visible without entering exploration")
 	var start=Time.get_ticks_usec()
 	for i in 20: stage._layout_objects()
 	measurements.append({"view":id,"layout_ms":(Time.get_ticks_usec()-start)/20000.,"labels":labels})
