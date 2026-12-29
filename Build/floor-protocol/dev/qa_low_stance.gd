@@ -25,15 +25,15 @@ func route():
 	var deck=area.find_child("KeyDeck",true,false)
 	if not check(game.tap_to_crouch and not game.tap_to_run and "点按蹲下" in deck.accessibility_name,"guide separates hold run and toggle crouch"): return
 	var area_view=area.find_child("ControlsPage",true,false).get_global_rect()
-	if not check(area_view.grow(1.).encloses(deck.get_global_rect()) and "鼠标左键 按住细看" in deck.accessibility_name,"whole active deck and mouse gesture fit"): return
+	if not check(area_view.grow(1.).encloses(deck.get_global_rect()) and "鼠标中键 按住放大" in deck.accessibility_name,"whole active deck and mouse gesture fit"): return
 	await capture_endpoint("switch")
 	var sweep=area.find_child("SightGlass",true,false)
 	var eye=sweep.get_global_rect().get_center()+Vector2(19,-16)
-	mouse(root,eye,true); await step(29)
-	if not check(sweep.holding and sweep.phase==1. and deck.held.has("鼠标左键") and not p.study.held,"try the lens on glass, not in the scene"): return
+	mouse(root,eye,true,MOUSE_BUTTON_MIDDLE); await step(29)
+	if not check(sweep.holding and sweep.phase==1. and deck.held.has("鼠标中键") and not p.study.held,"try the lens on glass, not in the scene"): return
 	await capture_endpoint("trial")
-	mouse(root,eye,false); await step(18)
-	if not check(sweep.phase==0. and not sweep.holding and not deck.held.has("鼠标左键"),"release trial and visual mouse key"): return
+	mouse(root,eye,false,MOUSE_BUTTON_MIDDLE); await step(18)
+	if not check(sweep.phase==0. and not sweep.holding and not deck.held.has("鼠标中键"),"release trial and visual mouse key"): return
 	game.tap_to_crouch=false; game._load_settings()
 	if not check(game.tap_to_crouch,"Control saved in local preferences"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(10)
@@ -46,7 +46,7 @@ func route():
 	await stroke(KEY_CTRL)
 	var phone=area.find_child("GameToggle_tap_to_crouch",true,false)
 	if not check(phone and phone.button_pressed and p.stance.low and p.crouching,"using a phone and typing do not stand the player up"): return
-	check("鼠标左键" in area.find_child("KeyDeck",true,false).accessibility_name,"phone carries the lens gesture")
+	check("鼠标中键" in area.find_child("KeyDeck",true,false).accessibility_name,"phone carries the lens gesture")
 	await capture_endpoint("handset")
 	key(KEY_TAB); key(KEY_TAB,false); await step(17)
 	if not check(p.crouching and strip.low and strip.is_visible_in_tree(),"return low to the same field strip"): return

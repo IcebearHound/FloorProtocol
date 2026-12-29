@@ -103,7 +103,7 @@ func shove():
 		check(not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),"R3 releases the counter")
 	else:
 		var event=InputEventMouseButton.new()
-		event.button_index=MOUSE_BUTTON_RIGHT
+		event.button_index=MOUSE_BUTTON_LEFT
 		for down in [true,false]:
 			event.pressed=down
 			Input.parse_input_event(event.duplicate()); Input.flush_buffered_events()

@@ -42,6 +42,7 @@ class Chapter extends Node:
 	var life_view={"sleeping":false}
 	var public={"five_day":{"event":"D1-01"}}
 	var slap={"reported":false,"suggested":false}
+	var shoulders={"suggested":false}
 	var handbook={"page":"home","phone":{"camera_app":null}}
 	var rides={"riders":{}}
 	var dialogue_audio={"replay":{"active":false}}
@@ -254,6 +255,9 @@ func run():
 	check(Input.is_physical_key_pressed(KEY_ALT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),"R3 looks back in the neighbourhood")
 	edge(JOY_BUTTON_RIGHT_STICK,false); await settle()
 	game.campaign.active=false
+	axis(JOY_AXIS_TRIGGER_LEFT,.85); await settle()
+	check(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"facility LT still uses equipment")
+	axis(JOY_AXIS_TRIGGER_LEFT,0.); await settle()
 	edge(JOY_BUTTON_RIGHT_STICK,true); await settle()
 	check(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not Input.is_physical_key_pressed(KEY_ALT),"R3 counter in the facility")
 	tap(JOY_BUTTON_BACK); await settle()
@@ -267,19 +271,19 @@ func run():
 	axis(JOY_AXIS_LEFT_X,0.); game.campaign.active=true; await settle()
 	game.campaign.dialogue_audio.replay.active=true
 	axis(JOY_AXIS_TRIGGER_LEFT,.85); await settle()
-	check(Input.is_physical_key_pressed(KEY_M) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"LT magnifies the repair recording, not the scene")
+	check(Input.is_physical_key_pressed(KEY_M) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"LT magnifies the repair recording, not the scene")
 	game.campaign.dialogue_audio.replay.active=false
 	axis(JOY_AXIS_TRIGGER_LEFT,0.); await settle()
-	check(not Input.is_physical_key_pressed(KEY_M) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"last frame cannot strand zoom or study")
+	check(not Input.is_physical_key_pressed(KEY_M) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"last frame cannot strand zoom or study")
 	axis(JOY_AXIS_TRIGGER_LEFT,.85); await settle()
-	check(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_physical_key_pressed(KEY_M),"fresh LT returns to field inspection")
+	check(Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not Input.is_physical_key_pressed(KEY_M),"fresh LT returns to field inspection")
 	game.local_player.inventory.equipped="rattle"
 	axis(JOY_AXIS_TRIGGER_RIGHT,.88); await settle()
 	check(Input.is_physical_key_pressed(KEY_T) and not Input.is_physical_key_pressed(KEY_E),"study + operate casts a drawn rattle without opening the door")
 	game.local_player.inventory.equipped="none"
 	axis(JOY_AXIS_TRIGGER_LEFT,0.)
 	axis(JOY_AXIS_TRIGGER_RIGHT,0.); await settle()
-	check(not Input.is_physical_key_pressed(KEY_T) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"changing hand in the throw releases both edges")
+	check(not Input.is_physical_key_pressed(KEY_T) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"changing hand in the throw releases both edges")
 	edge(JOY_BUTTON_Y,true); await settle()
 	check(Input.is_physical_key_pressed(KEY_F),"hold Y opens the resting player's eyes")
 	edge(JOY_BUTTON_Y,false); await settle()
@@ -364,7 +368,7 @@ func run():
 	axis(JOY_AXIS_TRIGGER_LEFT,.83)
 	tap(JOY_BUTTON_BACK); tap(JOY_BUTTON_A)
 	await settle()
-	check(pad.lids_down() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),"LT on the pillow is not a click")
+	check(pad.lids_down() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),"LT on the pillow is not a click")
 	check(not pad.receiver.visible and not Input.is_physical_key_pressed(KEY_SPACE),"bed keeps ordinary commands out")
 	axis(JOY_AXIS_TRIGGER_LEFT,.36); await settle()
 	check(pad.lids_down(),"softening a held trigger does not open the eyes")
@@ -373,7 +377,7 @@ func run():
 	axis(JOY_AXIS_TRIGGER_LEFT,.91); await settle()
 	game.ui_block=false; game.pointer.desktop=false; game.campaign.life_view.sleeping=false
 	await settle()
-	check(not pad.lids_down() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"a held trigger cannot study a wall on waking")
+	check(not pad.lids_down() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"a held trigger cannot study a wall on waking")
 	axis(JOY_AXIS_TRIGGER_LEFT,0.); await settle()
 	game.campaign.public.five_day={"event":"D5-06","world":{"hatch_struggle":{"grabbed":true}},"injury":{"actor":1}}
 	await settle()
@@ -399,10 +403,10 @@ func run():
 	axis(JOY_AXIS_TRIGGER_RIGHT,0.)
 	axis(JOY_AXIS_TRIGGER_LEFT,.64)
 	await settle()
-	check(not Input.is_physical_key_pressed(KEY_7) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"release exact key; hold lens")
+	check(not Input.is_physical_key_pressed(KEY_7) and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"release exact key; hold lens")
 	pad.connection(PORT,false)
 	await settle()
-	check(not Caps.active and not Axes.active and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"unplug releases lens")
+	check(not Caps.active and not Axes.active and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE),"unplug releases lens")
 	axis(JOY_AXIS_TRIGGER_RIGHT,.7); await settle()
 	pad.blur(); await settle()
 	axis(JOY_AXIS_LEFT_X,.95); await settle()

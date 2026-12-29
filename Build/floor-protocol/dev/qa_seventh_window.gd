@@ -49,18 +49,18 @@ func study_room():
 	var previous=game.pointer
 	game.pointer=LensPointer.new()
 	game.pointer.game=game; game.pointer.focused=true
-	left(true); await step(2); left(false); await step(4)
+	lens_button(true,MOUSE_BUTTON_LEFT); await step(2); lens_button(false,MOUSE_BUTTON_LEFT); await step(4)
 	var pose=p.camera.global_position
 	await aim(target)
 	await step(51)
 	check(room.vanished<0.,"ordinary attention never triggers the reply")
-	left(true); await step(21)
+	lens_button(true); await step(21)
 	check(p.study.held and p.camera.fov<46. and p.camera.global_position.distance_to(pose)<.055,"ordinary lens, stationary feet")
 	await capture_endpoint("visitor")
 	await step(82)
 	check(room.answered and room.vanished>0.4 and not room.lamps.slice(0,-1).any(func(l):return l.visible),"just the wet glass, the last knock behind us")
 	await capture_endpoint("print")
-	left(false); await step(15)
+	lens_button(false); await step(15)
 	game.pointer=previous
 	check(facts==c.public.evidence and done==c.public.five_day.done and is_equal_approx(p.camera.fov,game.walking_fov),"same household record and untouched errands")
 	# Inspect the installed street at the player's feet, not a material preview.

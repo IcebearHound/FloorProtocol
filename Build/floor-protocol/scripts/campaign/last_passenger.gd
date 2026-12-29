@@ -137,7 +137,7 @@ func sync(e,s: Dictionary):
 			peek=""
 			if progress<=0. and absf(angle)<1.4 and player.study.phase==0. and player.study.allowed(player):
 				var pad=c.game.field_pad
-				peek="LT  细看" if is_instance_valid(pad) and pad.pad>=0 else "左键  细看"
+				peek="LT  细看" if is_instance_valid(pad) and pad.pad>=0 else "中键  放大"
 		figure.position=at
 		figure.rotation=Vector3(0.,1.56-close*.58,.088+.07*close)
 		figure.moving=not returned and progress<=0. and close<1. and waiting==0

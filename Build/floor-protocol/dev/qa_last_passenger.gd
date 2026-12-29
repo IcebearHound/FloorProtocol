@@ -144,7 +144,7 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 
 func study(down:bool):
 	var button=InputEventMouseButton.new()
-	button.button_index=MOUSE_BUTTON_LEFT
+	button.button_index=MOUSE_BUTTON_MIDDLE
 	button.pressed=down
 	button.position=root.get_visible_rect().size*.5
 	button.global_position=button.position

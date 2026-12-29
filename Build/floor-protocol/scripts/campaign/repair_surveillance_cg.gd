@@ -14,6 +14,7 @@ var visitor: Node3D
 var material: ShaderMaterial
 var key_zoom=false
 var side_zoom=false
+var middle_zoom=false
 var active=false
 var finishing=false
 var dismissed=false
@@ -237,7 +238,7 @@ func tick():
 	behind_door(age)
 	material.set_shader_parameter("clock",clock)
 	material.set_shader_parameter("dropout",.75 if empty and age<.1 else flash)
-	overlay.advance(delta,clock,age,performer.phase=="closeup",key_zoom,side_zoom)
+	overlay.advance(delta,clock,age,performer.phase=="closeup",key_zoom,side_zoom or middle_zoom)
 	# Bound the presentation if a missing/disconnected speaker suppresses the next line.
 	if clock>18 and not finishing: finishing=true; fade=0
 
@@ -246,6 +247,9 @@ func input(event: InputEvent) -> bool:
 	if not (event is InputEventKey or event is InputEventMouseButton): return false
 	if not can_watch(): close(); return false
 	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_MIDDLE:
+			middle_zoom=event.pressed
+			return true
 		if event.button_index!=MOUSE_BUTTON_XBUTTON1 or not (event.pressed or side_zoom): return false
 		side_zoom=event.pressed
 		return true
@@ -262,7 +266,7 @@ func input(event: InputEvent) -> bool:
 
 func close():
 	if not active: return
-	active=false; finishing=false; key_zoom=false; side_zoom=false
+	active=false; finishing=false; key_zoom=false; side_zoom=false; middle_zoom=false
 	if is_instance_valid(c) and is_instance_valid(c.panel) and c.panel.visibility_changed.is_connected(guard):
 		c.panel.visibility_changed.disconnect(guard)
 	if is_instance_valid(view): view.render_target_update_mode=SubViewport.UPDATE_DISABLED

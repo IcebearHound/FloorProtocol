@@ -14,7 +14,7 @@ func aim(where: Vector3):
 
 func study(value: bool):
 	var e=InputEventMouseButton.new()
-	e.button_index=MOUSE_BUTTON_LEFT
+	e.button_index=MOUSE_BUTTON_MIDDLE
 	e.position=root.get_visible_rect().size*.5
 	e.pressed=value
 	e.global_position=e.position

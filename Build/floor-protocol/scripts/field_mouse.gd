@@ -1,5 +1,5 @@
 extends RefCounted
-## Local thumb keys. A press has exactly one owner, even if it opens a
+## Field clicks and configurable thumb keys. A press has exactly one owner, even if it opens a
 ## panel, the user changes the binding, or focus moves to another window.
 const BUTTONS=[MOUSE_BUTTON_XBUTTON1,MOUSE_BUTTON_XBUTTON2]
 const DEFAULTS=[KEY_E,KEY_Q]
@@ -28,6 +28,25 @@ func send(code: int,down: bool):
 	event.keycode=code; event.physical_keycode=code; event.pressed=down
 	Input.parse_input_event(event)
 
+# The campaign samples physical E for timed jobs as well as the InputMap
+# action. Share a single down/up pair with a thumb key or the keyboard.
+func interact():
+	press(MOUSE_BUTTON_LEFT,KEY_E)
+
+func press(button: int,code: int):
+	if active.has(button): return
+	var shared=code in active.values()
+	if not shared and Input.is_physical_key_pressed(code): return
+	active[button]=code
+	if not shared: send(code,true)
+
+func release(button: int) -> bool:
+	if not active.has(button): return false
+	var code=active[button]
+	active.erase(button)
+	if code not in active.values(): send(code,false)
+	return true
+
 func input(g,event: InputEvent) -> bool:
 	if event is InputEventKey:
 		if active.is_empty() or event.has_meta(&"field_mouse"): return false
@@ -43,20 +62,10 @@ func input(g,event: InputEvent) -> bool:
 	if not event is InputEventMouseButton: return false
 	var index=BUTTONS.find(event.button_index)
 	if index<0: return false
-	if not event.pressed:
-		if not active.has(index): return false
-		var code=active[index]
-		active.erase(index)
-		if code not in active.values(): send(code,false)
-		return true
-	if active.has(index): return true
+	if not event.pressed: return release(event.button_index)
 	if not keys[index] or not g.pointer.gameplay() or g.pointer.blocked(): return false
 	# The technician's live picture owns the side zoom until it ends.
 	if is_instance_valid(g.campaign) and g.campaign.enabled and g.campaign.dialogue_audio.replay.active: return false
 	if g.hud.grabbed() or g.hud.recorder.open: return false
-	var code=keys[index]
-	var shared=code in active.values()
-	if not shared and Input.is_physical_key_pressed(code): return true
-	active[index]=code
-	if not shared: send(code,true)
+	press(event.button_index,keys[index])
 	return true

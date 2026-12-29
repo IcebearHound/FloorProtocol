@@ -195,7 +195,7 @@ class Sweep extends Control:
 	func attach(tabs: Control,page: Control,fader: HSlider,fov: HSlider,invert: Button,default_angle: float,with_lens: bool):
 		focusable=with_lens
 		set_process(false)
-		accessibility_name="移动鼠标试瞄，按住左键细看" if focusable else "移动鼠标试瞄"
+		accessibility_name="移动鼠标试瞄，按住中键放大" if focusable else "移动鼠标试瞄"
 		mouse_entered.connect(func(): hovering=true; queue_redraw())
 		visibility_changed.connect(func():
 			if not is_visible_in_tree(): reset())
@@ -226,7 +226,7 @@ class Sweep extends Control:
 		queue_redraw()
 		if phase==0. or phase==1.: set_process(false)
 	func _gui_input(event):
-		if focusable and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if focusable and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_MIDDLE:
 			holding=event.pressed
 			set_process(true)
 			accept_event()
@@ -255,7 +255,7 @@ class Sweep extends Control:
 		draw_arc(center,11.*zoom if focusable else 22.,0.,TAU,48,Color("657064"),1.,true)
 		draw_circle(aim,1.7,MINT)
 		var label="移动鼠标试瞄"
-		if focusable and hovering: label="按住左键细看"
+		if focusable and hovering: label="按住中键放大"
 		if phase>0.: label="× %.2f"%zoom
 		draw_string(Ink.BODY,Vector2(0,124),label,HORIZONTAL_ALIGNMENT_CENTER,size.x,21,AMBER if phase>0. else Ink.MUTED)
 

@@ -25,11 +25,27 @@ func drill():
 	await button(rear,true)
 	check(driver.active.is_empty() and not Input.is_action_pressed("interact"),"a free cursor cannot operate the door")
 	await button(rear,false)
-	game.pointer.engaged=true
+	await button(MOUSE_BUTTON_LEFT,true)
+	check(game.pointer.engaged and not Input.is_action_pressed("interact"),"capture click has no world action")
+	await button(MOUSE_BUTTON_LEFT,false)
 	await aim_at(c.Layout.home_point(c,"EntryInside","HouseA"),"home_door")
 	if not check(c.aim()=="home_door" and not game.pointer.blocked(),"real door at crosshair"): return
 	var latch=c.door_pivot("home_door").get_node("Latch")
 	check(driver.keys==driver.DEFAULTS,"stable default thumb keys")
+	await print_view("door")
+	await button(MOUSE_BUTTON_MIDDLE,true)
+	await create_timer(.29).timeout
+	check(p.study.held and p.camera.fov<42. and not p.shoulder.applied and not Input.is_action_pressed("interact"),"middle magnifies the aimed door without looking back")
+	await button(MOUSE_BUTTON_MIDDLE,false)
+	await create_timer(.24).timeout
+	check(not p.study.held and is_equal_approx(p.camera.fov,game.walking_fov),"release restores field of view")
+	await button(MOUSE_BUTTON_LEFT,true)
+	check(latch.short_press and Input.is_physical_key_pressed(KEY_E) and not p.study.held,"primary presses the latch instead of zooming")
+	await button(rear,true); await button(MOUSE_BUTTON_LEFT,false)
+	check(Input.is_action_pressed("interact"),"thumb may continue a left-button hold")
+	await button(rear,false)
+	check(not Input.is_action_pressed("interact"),"shared hold ends with the last button")
+	await create_timer(.4).timeout
 	await button(rear,true)
 	check(latch.short_press and Input.is_physical_key_pressed(KEY_E) and Input.is_action_pressed("interact"),"the same bolt and held action as E")
 	await button(rear,false)
@@ -42,6 +58,11 @@ func drill():
 	await create_timer(.3).timeout
 	await tap(KEY_ESCAPE)
 	if not check(c.panel.visible and c.modal_key=="pause","pause with a real player"): return
+	await click(find("SettingsTab2"))
+	await print_view("controls")
+	var sweep=find("SightGlass")
+	await click(sweep)
+	check(not sweep.holding and sweep.phase==0. and not Input.is_action_pressed("interact"),"controls swallow the left click")
 	await click(find("SettingsTab8"))
 	var chart=find("MouseStation"); var scroll=find("MousePage")
 	var picker=find("Select_thumb_1")
@@ -59,7 +80,7 @@ func drill():
 	var stored=ConfigFile.new()
 	var ok=stored.load(game.qa_settings_path)
 	check(ok==OK and game.reverse_belt and game.tap_to_study and stored.get_value("control","reverse_belt") and stored.get_value("control","tap_to_study") and stored.get_value("control","thumb_1")==KEY_B,"local preferences survive a file round trip")
-	check("背包" in chart.accessibility_name and "点按细看" in find("KeyDeck").accessibility_name,"tester and instruction strip describe the live controls")
+	check("背包" in chart.accessibility_name and "鼠标中键 点按放大" in find("KeyDeck").accessibility_name,"tester and instruction strip describe the live controls")
 	var fresh=preload("res://scripts/field_mouse.gd").new()
 	stored.set_value("control","thumb_0",KEY_ESCAPE)
 	fresh.load_settings(stored)
@@ -78,13 +99,13 @@ func drill():
 	check(p.inventory.equipped=="aid","reversed wheel: two upward detents advance two slots")
 	await create_timer(.25).timeout
 	if not check(p.study.allowed(p),"walking lens available"): return
-	await button(MOUSE_BUTTON_LEFT,true); await button(MOUSE_BUTTON_LEFT,false)
+	await button(MOUSE_BUTTON_MIDDLE,true); await button(MOUSE_BUTTON_MIDDLE,false)
 	await create_timer(.28).timeout
 	check(p.study.held and p.study.latched and p.camera.fov<42.,"a click latches the walking lens")
-	await button(MOUSE_BUTTON_LEFT,true); await button(MOUSE_BUTTON_LEFT,false)
+	await button(MOUSE_BUTTON_MIDDLE,true); await button(MOUSE_BUTTON_MIDDLE,false)
 	await create_timer(.24).timeout
 	check(not p.study.held and p.study.phase==0. and p.camera.fov>60.,"a second click restores view")
-	await button(MOUSE_BUTTON_LEFT,true,true); await button(MOUSE_BUTTON_LEFT,false,true)
+	await button(MOUSE_BUTTON_MIDDLE,true,true); await button(MOUSE_BUTTON_MIDDLE,false,true)
 	await create_timer(.23).timeout
 	check(not p.study.held and not p.study.latched,"the pad trigger remains momentary")
 	driver.keys=[KEY_SHIFT,KEY_SHIFT]
@@ -103,3 +124,33 @@ func drill():
 	check(Input.is_action_pressed("sprint") and driver.active.is_empty(),"a physical key can finish a thumb hold")
 	await key_event(KEY_SHIFT,false)
 	check(not Input.is_action_pressed("sprint"),"no action left down")
+	await button(MOUSE_BUTTON_LEFT,true)
+	await tap(KEY_ESCAPE)
+	await button(MOUSE_BUTTON_LEFT,false)
+	check(game.ui_block and not Input.is_action_pressed("interact") and driver.active.is_empty(),"pause cannot strand a held primary")
+	await tap(KEY_ESCAPE)
+	await create_timer(.35).timeout
+	await facility_clicks()
+
+func facility_clicks():
+	game.set_physics_process(false)
+	game.director.automatic=false; game.monsters.automatic=false
+	c.model.data.stage="facility"; c.public=c.model.public_view()
+	c.enter_facility()
+	await create_timer(.5).timeout
+	game.pointer.engaged=true
+	p.inventory.equipped="detector"; p.detector=true; p.inventory.action_until=0.; p.battery=50.
+	floor_test.pose(Vector3(0,.01,-14.25),Vector3(0,1.47,-15.66))
+	await create_timer(.2).timeout
+	var enemies=game.state.monsters
+	if not check(not enemies.is_empty(),"facility patrol is live"): return
+	var enemy=enemies[0]
+	enemy.pos=Vector3(0,0,-15.66); enemy.mode="idle"; enemy.target=0; enemy.poise=60
+	await button(MOUSE_BUTTON_LEFT,true)
+	check(enemy.mode=="stun" and enemy.poise<60 and p.battery==50. and not Input.is_action_pressed("interact"),"one left click attacks without using the detector or holding E")
+	await button(MOUSE_BUTTON_LEFT,false)
+	await button(MOUSE_BUTTON_RIGHT,true); await button(MOUSE_BUTTON_RIGHT,false)
+	check(p.battery==45. and p.emf_until>0.,"right click uses the held detector")
+	if not reach("security"): return
+	await button(MOUSE_BUTTON_LEFT,true); await button(MOUSE_BUTTON_LEFT,false)
+	check(p.monitor and not Input.is_action_pressed("interact"),"primary opens the aimed station and releases through its UI")

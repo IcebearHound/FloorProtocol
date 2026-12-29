@@ -2614,9 +2614,9 @@ func open_record_print(group: bool,filed: bool) -> bool:
 	await capture_endpoint(name+("-marked" if filed else "-first"))
 	return await opening_click(button,name,find)
 
-static func mouse(root_view,at: Vector2,down: bool):
+static func mouse(root_view,at: Vector2,down: bool,button=MOUSE_BUTTON_LEFT):
 	var input=InputEventMouseButton.new()
-	input.position=at; input.global_position=at; input.button_index=MOUSE_BUTTON_LEFT; input.pressed=down
+	input.position=at; input.global_position=at; input.button_index=button; input.pressed=down
 	root_view.push_input(input,true)
 
 func tape_frame(deck,i: int) -> Vector2:

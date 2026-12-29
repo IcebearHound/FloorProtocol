@@ -396,9 +396,8 @@ func _register_inputs():
 	var glance=preload("res://scripts/campaign/shoulder_check.gd").ACTION
 	if not InputMap.has_action(glance):
 		InputMap.add_action(glance)
-		var mouse=InputEventMouseButton.new(); mouse.button_index=MOUSE_BUTTON_MIDDLE
 		var alt=InputEventKey.new(); alt.physical_keycode=KEY_ALT
-		InputMap.action_add_event(glance,mouse); InputMap.action_add_event(glance,alt)
+		InputMap.action_add_event(glance,alt)
 
 func _load_settings(path: String="user://preferences.cfg"):
 	if path=="user://preferences.cfg" and OS.has_feature("five-day-original-v6-preview"): path="user://preferences-five-day-v6-preview.cfg"
@@ -946,6 +945,10 @@ func _input(event):
 		# Returning alone still lets background events reach GUI and player nodes.
 		get_viewport().set_input_as_handled()
 		return
+	# A modal, hit or seat may have taken over since the press.
+	if event is InputEventMouseButton and not event.pressed and field_mouse.release(event.button_index):
+		get_viewport().set_input_as_handled()
+		return
 	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not ui_block and not (is_instance_valid(campaign) and campaign.paused):
 		var menu=event.is_action("pause") or event.is_action("fullscreen") or event is InputEventJoypadButton and event.button_index==JOY_BUTTON_START
 		if not menu:
@@ -1037,6 +1040,17 @@ func _input(event):
 	if hud.backpack.input(event): get_viewport().set_input_as_handled(); return
 	if phase!="playing" or ui_block or not pointer.gameplay() or not is_instance_valid(local_player): return
 	var p=local_player
+	if event is InputEventMouseButton and not pointer.blocked():
+		if p.study.press(p,event):
+			get_viewport().set_input_as_handled()
+			return
+		if event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not event.has_meta(&"field_pad"):
+			if is_instance_valid(campaign) and campaign.enabled and campaign.survival.wants_attack(p):
+				campaign.request("melee")
+			else:
+				field_mouse.interact()
+			get_viewport().set_input_as_handled()
+			return
 	if p.hidden or p.captured or p.monitor or p.death_until>state.get("elapsed",0) or hud.rules_visible: return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -1046,7 +1060,7 @@ func _input(event):
 			var index=choices.find(p.inventory.equipped)
 			request_action("inventory_equip",choices[posmod(index+(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),choices.size())])
 			get_viewport().set_input_as_handled()
-		elif event.button_index==MOUSE_BUTTON_LEFT:
+		elif event.button_index==MOUSE_BUTTON_RIGHT or (event.button_index==MOUSE_BUTTON_LEFT and event.has_meta(&"field_pad")):
 			var key=p.inventory.equipped
 			if p.inventory.USE_ACTIONS.has(key): request_action(p.inventory.USE_ACTIONS[key],key if key in ["battery","aid","lure"] else "")
 			elif key=="flashlight": p.toggle_flashlight(); sound.effect("switch",-25)

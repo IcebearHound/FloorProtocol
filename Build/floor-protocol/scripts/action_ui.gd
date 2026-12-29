@@ -175,21 +175,12 @@ static func _key_surface(horizontal: int=4,vertical: int=1) -> StyleBoxFlat:
 # Cached footers, the cup and the map's gesture legend can remain on screen
 # across a device change. Only these controls change; the cue records do not.
 class HintRow extends HBoxContainer:
-	# The rain-walk cue has two desktop shortcuts for one shoulder look.
-	# Keep both in the source and restore the pair on a device change.
-	var desktop_alias: Array[Control]=[]
 	var title: String
 	var binding: String
 	func refresh():
 		var printed=Pad.label(binding)
 		accessibility_name=printed+title.substr(binding.length()) if not binding.is_empty() and title.begins_with(binding+" ") else title
-		var field_pad=Pad.active and not Pad.cursor
-		for control in desktop_alias: control.visible=not field_pad
-		if field_pad:
-			if not desktop_alias.is_empty():
-				accessibility_name=title.replace("中键或 Alt"," R3") if "中键或 Alt" in title else "按住 R3 "+title.trim_prefix("按住")
-			elif binding=="中键" and get_meta("action_id")==&"look_back": accessibility_name="按住 R3 回望"
-			elif binding=="Ctrl": accessibility_name=Pad.instruction(accessibility_name)
+		if binding in ["Alt","Ctrl"]: accessibility_name=Pad.instruction(accessibility_name)
 		tooltip_text=accessibility_name
 
 class LiveCap extends MarginContainer:
@@ -226,13 +217,7 @@ static func hint(id: StringName,key: String="",label: String="",glyph_px: int=20
 				separator.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 				Registry.type(separator,Registry.BODY,11,GLYPH_TINT)
 				row.add_child(separator)
-			var cap=keycap(keys[index])
-			# This one action really accepts either MMB or Alt. Do not
-			# globally reinterpret MMB (e.g. a map gesture) as R3.
-			if id==&"look_back" and keys[index]=="中键": cap.binding="Alt"
-			row.add_child(cap)
-		if id==&"look_back" and key=="中键|Alt":
-			row.desktop_alias.assign([row.get_child(1),row.get_child(2)])
+			row.add_child(keycap(keys[index]))
 	row.refresh()
 	var texture=glyph(id)
 	if texture!=null:

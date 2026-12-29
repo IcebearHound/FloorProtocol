@@ -8,7 +8,14 @@ var binding=""
 var primary=false
 var reserved_width=0.
 
+# Keep E as the action identifier for animated prompts and the gamepad.
+static func legend(key: String) -> String:
+	if key=="E" and not Pad.active: return "鼠标左键 / E"
+	if key=="鼠标左键 / E" and Pad.active and not Pad.cursor: return "E"
+	return key
+
 static func key_width(key: String) -> float:
+	key=legend(key)
 	if Pad.active and Pad.label(key)!=key:
 		if key.contains(" / "): return 33.+46.*key.count(" / ")
 		if key.contains(" "):
@@ -27,7 +34,7 @@ func configure(key: String,verb: String,first: bool):
 	mouse_filter=Control.MOUSE_FILTER_IGNORE; focus_mode=Control.FOCUS_NONE
 	reserved_width=width(key,verb)
 	custom_minimum_size=Vector2(reserved_width,46)
-	accessibility_name=Pad.label(key)+"  "+verb
+	accessibility_name=Pad.label(legend(key))+"  "+verb
 	Pad.watch(refresh_caps)
 
 func refresh_caps():
@@ -35,7 +42,7 @@ func refresh_caps():
 	var next=width(binding,text)
 	custom_minimum_size.x+=next-reserved_width
 	reserved_width=next
-	accessibility_name=Pad.label(binding)+"  "+text
+	accessibility_name=Pad.label(legend(binding))+"  "+text
 	queue_redraw()
 
 func _draw(): paint(self,Vector2.ZERO,binding,text,primary)
@@ -64,6 +71,10 @@ static func paint(surface: CanvasItem,at: Vector2,key: String,verb: String,lit=t
 	var box=Rect2(at+Vector2(9,7),Vector2(key_width(key),32))
 	surface.draw_rect(Rect2(at,Vector2(width(key,verb),46)),Color("#090c0fda"))
 	surface.draw_string(Ink.BODY,box.end+Vector2(11,-9),verb,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK if enabled else Ink.MUTED)
+	paint_key(surface,box,key,tint,lit,enabled)
+
+static func paint_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit: bool,enabled=true):
+	key=legend(key)
 	if pad_key(surface,box,key,tint if enabled else Ink.MUTED,lit and enabled): return
 	if enabled and lit: surface.draw_rect(box,tint)
 	else: surface.draw_rect(box,Color(Ink.MUTED,.78 if enabled else .42),false,1.)

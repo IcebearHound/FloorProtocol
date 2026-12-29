@@ -22,7 +22,7 @@ func advance():
 	if s.elevator_called and cue.get("text","")=="推开":
 		for i in 10: await super.advance()
 		if Cue.mark(game,p).get("text","")=="推开":
-			await click(game.hud.canvas,Vector2(720,450),MOUSE_BUTTON_RIGHT)
+			await click(game.hud.canvas,Vector2(720,450),MOUSE_BUTTON_LEFT)
 			pushes+=1
 			print("LIFT PUSH ",s.elapsed," break=",p.get_meta("deflected_until",0.)," hp=",p.health)
 			await floor_test.shot("push-"+str(pushes))
@@ -83,7 +83,7 @@ func turn_away() -> bool:
 	if not check(p.camera.current and not s.elevator_called and s.case_carrier==p.peer_id and p.inventory.equipped=="case","turn retains the unfiled dossier"): return false
 	for i in 5: await super.advance()
 	if not check(Cue.mark(game,p).get("text","")=="推开","attacker is now in reach"): return false
-	await click(game.hud.canvas,Vector2(720,450),MOUSE_BUTTON_RIGHT)
+	await click(game.hud.canvas,Vector2(720,450),MOUSE_BUTTON_LEFT)
 	print("READER PUSH ",s.elapsed," break=",p.get_meta("deflected_until",0.)," hp=",p.health)
 	if not check(p.get_meta("deflected_until",0.)>s.elapsed,"turn and push before returning to the reader"): return false
 	await floor_test.shot("repel")

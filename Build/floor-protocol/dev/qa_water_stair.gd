@@ -25,7 +25,7 @@ func inspect(i: int) -> bool:
 	game.pointer=LensPointer.new()
 	game.pointer.game=game
 	game.pointer.focused=true
-	left(true); await step(2); left(false); await step(3)
+	lens_button(true,MOUSE_BUTTON_LEFT); await step(2); lens_button(false,MOUSE_BUTTON_LEFT); await step(3)
 	if i==0:
 		p.pitch=.72
 		await step(62)
@@ -49,7 +49,7 @@ func inspect(i: int) -> bool:
 		await step(22)
 	await aim(target)
 	if i==1 or i==3:
-		left(true)
+		lens_button(true)
 		await step(19)
 		if not check(p.study.held and p.camera.fov<46.,"look closer through the real walking camera"):return false
 	for j in 221:
@@ -74,7 +74,7 @@ func inspect(i: int) -> bool:
 		if not check(wet.timers[i]>4.21,"digits recede before the bedroom is left"): return false
 		await capture_endpoint("dent")
 	if p.study.held:
-		left(false)
+		lens_button(false)
 		await step(16)
 	game.pointer=prior
 	if not check(p.position.distance_to(origin)<.138 and not c.panel.visible and not c.game.ui_block and c.five_day.local_hold.is_empty(),"no camera takeover, extra menu or key hold"):return false

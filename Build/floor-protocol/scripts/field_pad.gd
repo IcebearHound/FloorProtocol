@@ -13,9 +13,11 @@ const LT=101
 const RT=102
 const GESTURE=103
 const TRIGGER_UP=.28
+const USE_ITEM=-6
 const SHUT=-5
 const SHOVE=-4
 const STUDY=-3
+const FIELD_BUTTONS={STUDY:MOUSE_BUTTON_MIDDLE,USE_ITEM:MOUSE_BUTTON_LEFT,SHOVE:MOUSE_BUTTON_RIGHT}
 const CLICK=-1
 const RIGHT_CLICK=-2
 const FIELD={
@@ -128,7 +130,7 @@ func disarm(skip=0):
 		var value=codes.pop_back()
 		if value in codes or value==skip: continue
 		if value>0: key(value,false)
-		elif value in [STUDY,SHOVE]: lens(false,value)
+		elif value in FIELD_BUTTONS: lens(false,value)
 
 func on_route() -> bool:
 	return is_instance_valid(game.campaign) and game.campaign.enabled
@@ -213,7 +215,7 @@ func input(event: InputEvent) -> bool:
 				return false
 			stop(event.physical_keycode)
 		elif event is InputEventMouseButton and event.pressed:
-			return _mouse_takeover(event,STUDY if event.button_index==MOUSE_BUTTON_LEFT else SHOVE if event.button_index==MOUSE_BUTTON_RIGHT else 0)
+			return _mouse_takeover(event,FIELD_BUTTONS.find_key(event.button_index) if event.button_index in FIELD_BUTTONS.values() else 0)
 		elif event is InputEventMouseMotion and event.screen_relative.length_squared()>=2. and Time.get_ticks_msec()-activated>100:
 			return _mouse_takeover(event)
 		return false
@@ -301,6 +303,7 @@ func binding(k: int) -> int:
 	if mode=="field" and k==RT and held.get(LT,0)==STUDY and on_route() and game.campaign.active:
 		var actor=game.local_player
 		if is_instance_valid(actor) and actor.inventory.equipped=="rattle": return KEY_T
+	if mode=="field" and k==LT and (not on_route() or not game.campaign.active): return USE_ITEM
 	if mode=="field" and k==JOY_BUTTON_RIGHT_STICK and facility(): return SHOVE
 	if mode=="pin" and k==JOY_BUTTON_Y: return KEY_H
 	return FIELD.get(k,0)
@@ -384,7 +387,7 @@ func unbind(k: int):
 func send(code: int,pressed: bool):
 	if code==SHUT: return # Sampled locally, never sent as an input event.
 	if code==CLICK or code==RIGHT_CLICK: click(code==CLICK,pressed)
-	elif code in [STUDY,SHOVE]: lens(pressed,code)
+	elif code in FIELD_BUTTONS: lens(pressed,code)
 	else: key(code,pressed)
 
 func key(code: int,pressed: bool):
@@ -402,7 +405,8 @@ func key(code: int,pressed: bool):
 func lens(pressed: bool,code: int):
 	var ev=InputEventMouseButton.new()
 	ev.set_meta(&"field_pad",true)
-	ev.device=DEVICE; ev.button_index=MOUSE_BUTTON_RIGHT if code==SHOVE else MOUSE_BUTTON_LEFT; ev.pressed=pressed
+	ev.device=DEVICE; ev.pressed=pressed
+	ev.button_index=FIELD_BUTTONS[code]
 	ev.position=game.get_viewport().get_visible_rect().size*.5; ev.global_position=ev.position
 	Input.parse_input_event(ev)
 

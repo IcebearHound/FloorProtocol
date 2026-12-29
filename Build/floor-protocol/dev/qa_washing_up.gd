@@ -14,7 +14,7 @@ func route():
 	game.pointer=LensPointer.new()
 	game.pointer.game=game
 	game.pointer.focused=true
-	left(true); await step(2); left(false); await step(3)
+	lens_button(true,MOUSE_BUTTON_LEFT); await step(2); lens_button(false,MOUSE_BUTTON_LEFT); await step(3)
 	if not await walk("kitchen doorway",point("pantry")): return
 	await aim(tap)
 	if night and not p.effective_flashlight():
@@ -24,7 +24,7 @@ func route():
 	var handset=p.arm_motion.item_models.get("phone")
 	var origin=handset.position if is_instance_valid(handset) else Vector3.ZERO
 	var hand=p.inventory.equipped
-	left(true)
+	lens_button(true)
 	var rise=false; var fall=false; var frame=false; var ripple=false
 	for i in 310:
 		var y=tap.bead.position.y
@@ -46,7 +46,7 @@ func route():
 	else:
 		check(p.effective_flashlight() and p.arm_motion.grip_error<.01,"torch remains in hand")
 	await capture_endpoint("kiln")
-	left(false)
+	lens_button(false)
 	await step(41)
 	if not night: check(handset.position.distance_to(origin)<.012 and p.inventory.equipped==hand,"letting go restores the phone without a selection change")
 	check(not tap.bead.visible and not tap.wave.visible and before==c.public.five_day.event,"dries in silence, no task or transition")

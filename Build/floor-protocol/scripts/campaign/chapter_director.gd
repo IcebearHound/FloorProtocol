@@ -1970,9 +1970,12 @@ func dispatch_input(event: InputEvent) -> bool:
 		return true
 	# Only a spare click, after cursor recapture, dialogue and field props.
 	if event is InputEventMouseButton and is_instance_valid(game.local_player):
-		if event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game.local_player.shoulder.turn(game.local_player):
+		var player=game.local_player
+		if event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game.pointer.gameplay() and not game.pointer.blocked() and not paused:
+			if not player.shoulder.turn(player): game.field_mouse.interact()
 			return true
-		return game.local_player.study.press(game.local_player,event)
+		if event.pressed and event.has_meta(&"field_pad") and event.button_index==MOUSE_BUTTON_MIDDLE and player.shoulder.turn(player): return true
+		return player.study.press(player,event)
 	return false
 
 func door_keys() -> Array:

@@ -408,7 +408,7 @@ func input(event: InputEvent) -> bool:
 			return belt.advance(self,1,1.,Time.get_ticks_msec())
 		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			return belt.turn(self,event,Time.get_ticks_msec()) or night
-		if night and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		if night and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and event.has_meta(&"field_pad"):
 			var carrier=c.game.local_player
 			if carrier.inventory.equipped=="tapes" and belt.allowed(c,carrier):
 				use("tapes")
@@ -416,6 +416,7 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not c.game.ui_block and c.game.pointer.gameplay() and is_instance_valid(c.game.local_player):
 		var held=c.game.local_player.inventory.equipped
 		if held!="none" and held!="phone" and c.game.local_player.inventory.available(held,c.game.local_player):
+			if night and not belt.allowed(c,c.game.local_player): return true
 			use(held); return true
 	if not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
@@ -513,10 +514,10 @@ func quick_cue(held: String) -> Dictionary:
 		if not c.active:
 			if not has_inventory_use(item): return Action.cue(&"held","",title,title)
 			if item=="fuse": return Action.cue(&"equip","T","T 收起保险丝","收起保险丝")
-			if item=="tapes": return Action.cue(&"use","LMB|T","左键 / T 回放原带","回放原带")
+			if item=="tapes": return Action.cue(&"use","RMB|T","右键 / T 回放原带","回放原带")
 			if item=="badge": return Action.cue(&"use","Q","按住 Q 出示工作证","出示证件")
 			if held==item and item in ["aid","lure","battery","tool","detector"]:
-				return Action.cue(&"use","LMB|T","左键 / T 使用 "+title,title)
+				return Action.cue(&"use","RMB|T","右键 / T 使用 "+title,title)
 			return Action.cue(&"use","T","T 使用 "+title,title)
 		if allows_food_right_click(item) and has_inventory_use(item):
 			var id: StringName=&"soup" if item=="food" else &"drink" if item=="water" else &"eat"

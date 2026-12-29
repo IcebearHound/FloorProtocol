@@ -111,7 +111,7 @@ func _draw():
 		Caps.glyph(self,Rect2(size.x-228,y-15,31,30),"LT",AMBER if held else LIGHT,held)
 	else:
 		keycap(size.x-274,"M",keyboard)
-		keycap(size.x-230,"侧键",mouse)
+		keycap(size.x-230,"中键",mouse)
 	draw_string(Ink.BODY,Vector2(size.x-185,y+6),"松开缩回" if held else "按住放大",HORIZONTAL_ALIGNMENT_LEFT,-1,16,AMBER if held else LIGHT)
 	if not Caps.draw(self,Rect2(size.x-95,y-14,35,28),"Esc",LIGHT): keycap(size.x-96,"Esc",false)
 	draw_string(Ink.BODY,Vector2(size.x-51,y+6),"关闭",HORIZONTAL_ALIGNMENT_LEFT,-1,16,LIGHT)

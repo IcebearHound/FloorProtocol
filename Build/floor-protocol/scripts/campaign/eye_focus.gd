@@ -14,10 +14,13 @@ var projected=0.
 
 func allowed(p) -> bool:
 	if p.traversing: return p.shoulder.allowed(p,true)
-	return p.free_look_presented and p.turn_phase>=1. and not p.view_running and not p.shoulder.applied and p.shoulder.allowed(p)
+	if not p.free_look_presented or p.turn_phase<1. or p.view_running or p.shoulder.applied: return false
+	var g=p.game
+	if is_instance_valid(g.campaign) and g.campaign.active: return p.shoulder.allowed(p)
+	return p.camera.current and g.pointer.gameplay() and not g.pointer.blocked() and not g.hud.grabbed() and not g.hud.recorder.open and not (p.hidden or p.downed or p.lift_riding or p.revive_target or p.restrained() or p.dev_third_person or p.dev_flying or p.inventory.bag_open)
 
 func press(p,event: InputEventMouseButton) -> bool:
-	if event.button_index!=MOUSE_BUTTON_LEFT: return false
+	if event.button_index!=MOUSE_BUTTON_MIDDLE: return false
 	if not event.pressed:
 		var owned=held
 		if not latched: held=false
@@ -29,7 +32,7 @@ func press(p,event: InputEventMouseButton) -> bool:
 
 func hint(p,verb="按住细看") -> String:
 	if not is_instance_valid(p) or held or phase!=0. or not allowed(p): return ""
-	return "[ 鼠标左键 ] "+(verb.replace("按住","点按") if p.game.tap_to_study else verb)
+	return "[ 鼠标中键 ] "+(verb.replace("按住","点按") if p.game.tap_to_study and not preload("res://scripts/pad_caps.gd").active else verb)
 
 # Step lightly at full magnification. Use the optical travel itself: no
 # second toggle or deceleration timer left behind on sprint or pause.
@@ -50,7 +53,7 @@ func unwind(p):
 		projected=0.
 	if not allowed(p):
 		reset(); return
-	if held and not latched and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): held=false
+	if held and not latched and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): held=false
 
 func apply(p,delta: float,running: bool):
 	if not held and phase==0.: return

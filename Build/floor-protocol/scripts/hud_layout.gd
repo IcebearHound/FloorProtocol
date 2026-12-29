@@ -192,7 +192,7 @@ static func controls_hint(g,s: Dictionary) -> Dictionary:
 	# two baselines. Backpack/journal keys remain beside their own HUD entries.
 	if Pad.active and not Pad.cursor:
 		return {"position":Vector2(440,878),"text":"LT 使用"+("   |   左摇杆移动 · A 跳跃 · RT 交互 · LB 监控" if intro else "")}
-	return {"position":Vector2(440,878),"text":"滚轮切换 · 左键使用"+("   |   WASD 移动 · 空格跳跃 · E 交互 · Tab 监控" if intro else "")}
+	return {"position":Vector2(440,878),"text":"左键交互 · 中键放大 · 右键使用 · 滚轮换手"+("   |   WASD 移动 · 空格跳跃 · Tab 监控" if intro else "")}
 
 static func objective(g,s: Dictionary) -> String:
 	if is_instance_valid(g.subway) and g.subway.active(): return g.subway.objective()

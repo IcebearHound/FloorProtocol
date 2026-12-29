@@ -4,7 +4,7 @@ extends RefCounted
 const Ink=preload("res://scripts/registry_skin.gd")
 const COMMON={"F":"Y","Q":"X","Tab":"LB","B":"RB"}
 const WORLD={
-	"E":"RT","LMB":"LT","鼠标左键":"LT","左键":"LT","Space":"A","空格":"A",
+	"E":"RT","LMB":"LT","RMB":"LT","鼠标左键":"RT","左键":"RT","鼠标中键":"LT","中键":"LT","Space":"A","空格":"A",
 	"Ctrl":"B","Shift":"L3","Alt":"R3","Esc":"Menu","WASD":"LS",
 	"W":"LS↑","A":"LS←","S":"LS↓","D":"LS→","↑":"LS↑","←":"LS←","↓":"LS↓","→":"LS→",
 	"R":"十字↑","C":"十字←","N":"十字↓","G":"十字→"

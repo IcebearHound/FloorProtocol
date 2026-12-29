@@ -256,12 +256,12 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		elif walk.mode=="rush" or walk.mode=="snatch" and walk.event==Rain.ASH:
 			context=Action.cue(&"move","A|D",warning,"向侧面闪开")
 		else:
-			context=Action.cue(&"look_back","中键|Alt",warning,"按住回望红伞")
+			context=Action.cue(&"look_back","Alt",warning,"按住回望红伞")
 		context.tint=Color("ffb781")
 	elif inv.c.active and not expanded and is_instance_valid(player) and player.shoulder.applied and player.shoulder.can_turn(player):
 		context=Action.cue(&"look_back","LMB","左键 转向身后","转身")
 	elif inv.c.active and free_hint and not expanded and is_instance_valid(player) and player.shoulder.cue(player):
-		context=Action.cue(&"look_back","中键","按住鼠标中键或 Alt 回望","按住回望")
+		context=Action.cue(&"look_back","Alt","按住 Alt 回望","按住回望")
 	if not inv.c.active and held=="detector":
 		context=Action.cue(&"")
 		if player.emf_until<=0 and player.battery>=5 and not player.inventory.busy(player):

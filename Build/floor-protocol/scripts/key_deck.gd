@@ -6,7 +6,7 @@ const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const AMBER=Color("ffc489")
 const BLACK=Color("16191b")
 const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q,"Z":KEY_Z,"J":KEY_J}
-const MOUSE={MOUSE_BUTTON_LEFT:"鼠标左键",MOUSE_BUTTON_RIGHT:"鼠标右键",MOUSE_BUTTON_WHEEL_UP:"滚轮",MOUSE_BUTTON_WHEEL_DOWN:"滚轮"}
+const MOUSE={MOUSE_BUTTON_LEFT:"鼠标左键",MOUSE_BUTTON_MIDDLE:"鼠标中键",MOUSE_BUTTON_RIGHT:"鼠标右键",MOUSE_BUTTON_WHEEL_UP:"滚轮",MOUSE_BUTTON_WHEEL_DOWN:"滚轮"}
 var game
 var handset=false
 var route=false
@@ -24,18 +24,27 @@ func attach(parent: Control,g,small=false):
 	route=is_instance_valid(g.campaign) and (g.campaign.active or g.phase=="menu")
 	entries=[
 		["WASD","移动"],["Shift","奔跑"],["Ctrl","蹲下"],
-		["E","主操作"],["Q","次操作" if route else "工作证"],["G","放下物品"],
+		["E","交互"],["Q","次操作" if route else "工作证"],["G","放下物品"],
 		["F","手电"],["B","背包"],
 		["Tab","手机" if route else "终端"],["Space","跳跃"],
 		["Alt","回头看"] if route and (not g.campaign.active or g.campaign.public.stage=="home") else (["Esc","返回"] if route else ["C","转身"])
 	]
-	if entries[-1][0]!="Esc": entries.append(["Esc","收起" if handset else "返回"])
-	if route and (not g.campaign.active or g.campaign.five_day.enabled()):
-		entries.append_array([["J","值夜簿"],["鼠标左键","按住细看"],["鼠标右键","使用物品"],["滚轮","换手"]])
-		stride=45. if handset else 42.
-		if not handset:
-			entries.append(["F1","释放鼠标"])
-		if g.campaign.slap.offered(g.campaign): entries.append(["Z","扇巴掌"])
+	var story=route and (not g.campaign.active or g.campaign.five_day.enabled())
+	var slap=story and g.campaign.slap.offered(g.campaign)
+	if entries[-1][0]!="Esc":
+		entries.append(["Z","扇巴掌"] if slap else ["Esc","收起" if handset else "返回"])
+	elif slap: entries.append(["Z","扇巴掌"])
+	# Mirror the physical buttons across one row. On the two-column
+	# handset, keep the wheel press beside the scroll gesture instead.
+	var middle=["鼠标中键","按住放大"]
+	var right=["鼠标右键","使用物品"]
+	entries.append(["鼠标左键","交互 / 攻击" if not route or g.phase=="menu" else "主交互"])
+	entries.append_array([right,middle] if handset else [middle,right])
+	entries.append(["滚轮","换手"])
+	if story:
+		entries.append(["J","值夜簿"])
+		if not handset: entries.append(["F1","释放鼠标"])
+	stride=45. if handset else 42.
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	custom_minimum_size.y=ceilf(float(entries.size())/(2. if handset else 3.))*stride
 	cap.bg_color=Color("34383d"); cap.border_color=Color("616366")
@@ -59,7 +68,7 @@ func refresh():
 	queue_redraw()
 
 func verb(pair: Array) -> String:
-	if pair[0]=="鼠标左键" and game.tap_to_study and not held.has(KEY_ALT): return "点按细看"
+	if pair[0]=="鼠标中键" and game.tap_to_study: return "点按放大"
 	if pair[0]=="Z" and not game.team_slaps: return "互坑已关"
 	if pair[0]=="鼠标左键" and held.has(KEY_ALT) and entries.has(["Alt","回头看"]): return "转向身后"
 	if pair[0]=="Ctrl": return "点按蹲下" if game.tap_to_crouch else "按住蹲下"
@@ -113,7 +122,9 @@ func mouse(mid: Vector2,part: String):
 	draw_line(p-Vector2(0,13),p,Ink.INK,1.2,true)
 	draw_line(p-Vector2(10,0),p+Vector2(10,0),Ink.INK,1.2,true)
 	var highlight=ink if active else Color(ink,.64)
-	if part=="滚轮":
+	if part=="鼠标中键":
+		draw_rect(Rect2(p-Vector2(3,11),Vector2(6,9)),highlight)
+	elif part=="滚轮":
 		draw_line(p-Vector2(0,9),p-Vector2(0,3),highlight,5.,true)
 		for sign_y in [-1,1]:
 			var tip=p+Vector2(17,sign_y*8)
@@ -134,7 +145,7 @@ func _draw():
 		var corner=Vector2((i%cols)*w,(i/cols)*stride)
 		draw_style_box(bed,Rect2(corner+Vector2(3,1),Vector2(w-6,stride-3.)))
 		var mid=corner+Vector2(37 if handset else 46,floorf(stride*.5))
-		if pair[0] in ["鼠标左键","鼠标右键","滚轮"]:
+		if pair[0] in MOUSE.values():
 			mouse(mid,pair[0])
 		elif pair[0]=="WASD":
 			for n in 4:

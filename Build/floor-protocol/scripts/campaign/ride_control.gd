@@ -257,6 +257,9 @@ func input(event: InputEvent) -> bool:
 	var p=c.game.local_player
 	if riders.has(p.peer_id):
 		var rec=riders[p.peer_id]
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			if not c.game.pointer.input(event): c.game.field_mouse.interact()
+			return true
 		if event.is_action_pressed("interact"):
 			c.request("ride_park",rec.v.key,str(rec.v.generation))
 		if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:

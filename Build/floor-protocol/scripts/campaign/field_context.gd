@@ -21,7 +21,7 @@ func configure(words: String,limit: float,key: String=""):
 	refresh_caps()
 
 func refresh_caps():
-	accessibility_name=(Pad.label(binding)+" "+text).strip_edges()
+	accessibility_name=(Pad.label(Prompt.legend(binding))+" "+text).strip_edges()
 	inset=42. if binding.is_empty() else Prompt.key_width(binding)+26.
 	copy.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
 	copy.width=available-inset-15.
@@ -36,9 +36,7 @@ func _draw():
 	var center=Vector2(22,size.y*.5)
 	if not binding.is_empty():
 		var key=Rect2(10,center.y-15,inset-24,30)
-		if not Prompt.pad_key(self,key,binding,tint,true):
-			draw_rect(key,tint)
-			draw_string(Ink.BODY,key.position+Vector2(0,21),binding,HORIZONTAL_ALIGNMENT_CENTER,key.size.x,16,Ink.BASE)
+		Prompt.paint_key(self,key,binding,tint,true)
 	else:
 		draw_arc(center,9,0,TAU,32,tint,1.6,true)
 		var sign=-1 if urgent else 1

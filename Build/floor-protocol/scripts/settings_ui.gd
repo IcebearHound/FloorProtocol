@@ -168,7 +168,7 @@ const INTRO=[
 	"室外掉帧时，先缩短阴影距离。",
 	"按键试亮。也可以用鼠标拖动摇杆。",
 	"",
-	"按侧键试灯。维修回放时，后侧键仍可放大。"
+	"左键交互或攻击，中键放大，右键使用物品。"
 ]
 
 static func selector(parent: Control,title: String,key: String,items: Array,selected: int,callback: Callable,scope: Monitor,hint: String,cost: String="") -> OptionButton:
@@ -361,7 +361,7 @@ static func mouse_page(parent: Control,g,scope: Monitor,deck: Control):
 		selector(parent,["后侧键  4","前侧键  5"][i],"thumb_"+str(i),g.field_mouse.TITLES,g.field_mouse.KEYS.find(g.field_mouse.keys[i]),change,scope,"现场按住与原键等效。提示仍显示原键。")
 	var study=toggle_row(parent,"点按细看",g,"tap_to_study")
 	study.toggled.connect(func(_on): deck.refresh())
-	scope.guide(study,"点按细看","街上点一下左键拉近，再点恢复。奔跑时自动松开。")
+	scope.guide(study,"点按细看","点一下鼠标中键放大，再点恢复。奔跑时自动松开。")
 	var reverse=toggle_row(parent,"换手反向",g,"reverse_belt")
 	scope.guide(reverse,"换手反向","只改变滚轮切换快捷格的方向。")
 
@@ -595,7 +595,7 @@ static func input_pages(tab_pages:Dictionary,g,scope:Monitor):
 	var deck=preload("res://scripts/key_deck.gd").new()
 	deck.attach(controls,g)
 	deck.bed.draw_center=false
-	Appearance.Sweep.new().attach(scope.instruments,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT,deck.entries.any(func(row): return row[0]=="鼠标左键"))
+	Appearance.Sweep.new().attach(scope.instruments,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT,deck.entries.any(func(row): return row[0]=="鼠标中键"))
 	for movement in ["Toggle_tap_to_run","Toggle_tap_to_crouch"]:
 		options.find_child(movement,true,false).toggled.connect(func(_on): deck.refresh())
 	mouse_page(tab_pages[8].get_child(0),g,scope,deck)

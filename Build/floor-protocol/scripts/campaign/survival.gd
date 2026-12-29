@@ -47,15 +47,21 @@ func input(event: InputEvent) -> bool:
 	if c.vitals.input(event): return true
 	if c.active and is_instance_valid(ration) and ration.input(c,event): return true
 	if not c.active and event.is_action_pressed("aid_item") and c.game.guidance.first_aid(): return true
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
-		var p=c.game.local_player
-		# Use a held document or food in the residential campaign; other
-		# equipment and facility melee keep their original route.
-		if is_instance_valid(p):
-			var item=p.inventory.equipped
-			if ((item in ["blueprint","rattle"] and c.active) or c.campaign_inventory.allows_food_right_click(item)) and c.campaign_inventory.input(event): return true
+	# R3 retains the dedicated counter. Physical right clicks belong to
+	# the held item or the current panel, never a second attack.
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and event.has_meta(&"field_pad"):
 		c.request("melee"); return true
 	return false
+
+func wants_attack(p) -> bool:
+	if c.active or c.paused or c.failure or p.hidden or p.downed or p.revive_target or c.vitals.target(p)!=null: return false
+	# A close threat can mask a lever or a door. The host still checks
+	# range, sight line, cooldown and damage on receipt of the request.
+	for m in c.game.state.get("monsters",[]):
+		if m.mode!="kill" and reachable(p,m.pos): return true
+	if not p.aim_target().is_empty() or not c.game.ground.target(p).is_empty(): return false
+	return preload("res://scripts/campaign/physical_items.gd").facility_give_target(p,p.inventory.equipped)==0
+
 func clock() -> float: return float(c.model.data.get("total_time",0)) if c.active and c.game.authority else float(c.public.get("total_time",0)) if c.active else float(c.game.state.get("elapsed",0))
 func usable(p) -> bool:
 	return not p.restrained() and not p.downed and p.revive_target==0 and not p.captured and not p.hidden and not p.lift_riding and p.death_until<=clock() and not p.monitor and not p.inventory.bag_open and not p.inventory.busy(p)

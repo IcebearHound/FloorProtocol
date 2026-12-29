@@ -9,14 +9,14 @@ func wait_frames(count: int):
 
 func mouse_down(down: bool):
 	var press=InputEventMouseButton.new()
-	press.button_index=MOUSE_BUTTON_LEFT
+	press.button_index=MOUSE_BUTTON_MIDDLE
 	press.position=root.get_visible_rect().size*.5
 	press.global_position=press.position
 	press.pressed=down
 	game.pointer.engaged=true
 	Input.parse_input_event(press)
 	Input.flush_buffered_events()
-	print("LENS ",down," allowed=",p.study.allowed(p)," input=",Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)," free=",p.free_look_presented," pointer=",game.pointer.engaged," held=",p.study.held)
+	print("LENS ",down," allowed=",p.study.allowed(p)," input=",Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)," free=",p.free_look_presented," pointer=",game.pointer.engaged," held=",p.study.held)
 
 func reset_walk(spot:Vector3,angle:float):
 	p.global_position=spot; p.velocity=Vector3.ZERO

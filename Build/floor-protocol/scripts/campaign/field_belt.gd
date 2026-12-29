@@ -114,7 +114,7 @@ func input_during_turn(inv,event: InputEvent) -> bool:
 		if deadline and code in [KEY_T,KEY_G]:
 			tick(inv,Time.get_ticks_msec(),true)
 			return true
-	if deadline and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+	if deadline and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 		tick(inv,Time.get_ticks_msec(),true)
 		return true
 	interrupt(event)

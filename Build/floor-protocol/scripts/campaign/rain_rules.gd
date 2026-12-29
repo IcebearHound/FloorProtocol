@@ -125,7 +125,7 @@ static func hint(s: Dictionary,peer: int) -> String:
 	if not running(s) or int(s.peer)!=peer: return ""
 	if s.mode in ["snatch","rush"]: return "向侧面闪开" if s.event==ASH or s.mode=="rush" else "回头盯住红伞"
 	if s.event==INK:
-		if s.mode in ["closing","wake"]: return "按住中键或 Alt 回望红伞"
+		if s.mode in ["closing","wake"]: return "按住 Alt 回望红伞"
 	elif s.mode in ["call","listen"]: return "铃在响，停步或按 Ctrl 蹲行"
 	return ""
 

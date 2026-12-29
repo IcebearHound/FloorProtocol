@@ -257,7 +257,18 @@ func run():
 	check(not guide.is_visible_in_tree(),"desktop legend clears on tab change")
 	var deck=panel.find_child("KeyDeck",true,false)
 	check(deck.accessibility_name.contains("J 值夜簿") and deck.accessibility_name.contains("滚轮 换手") and deck.accessibility_name.contains("鼠标右键 使用物品"),"journal and mouse controls are discoverable")
+	check("鼠标左键 交互 / 攻击" in deck.accessibility_name and "鼠标中键 按住放大" in deck.accessibility_name,"primary and zoom have distinct bindings")
 	await picture("keyboard")
+	var glass=panel.find_child("SightGlass",true,false)
+	for down in [true,false]:
+		var press=InputEventMouseButton.new()
+		press.position=glass.get_global_rect().get_center()
+		press.global_position=press.position
+		press.button_index=MOUSE_BUTTON_MIDDLE; press.pressed=down
+		root.push_input(press,true)
+		await create_timer(.32).timeout
+		check(glass.holding==down and is_equal_approx(glass.phase,float(down)) and deck.held.has("鼠标中键")==down,"middle button drives only the test lens")
+		if down: await picture("middle")
 	check(not deck.accessibility_name.contains("互坑") and not deck.accessibility_name.contains("扇巴掌"),"no prank controls in the main menu")
 	check(deck.is_visible_in_tree() and deck.accessibility_name.contains("点按蹲下") and not station.is_processing_input() and station.held.is_empty(),"old keyboard page stays live")
 	await click(panel.find_child("Toggle_tap_to_run",true,false))

@@ -177,8 +177,8 @@ static func draw(h,g,p):
 		c.draw_arc(at-Vector2(0,4),10,PI,TAU,16,PAPER,2.,true)
 		c.draw_arc(at+Vector2(0,4),10,0,PI,16,PAPER,2.,true)
 		for i in [-1,1]: h.line(at+Vector2(i*10,-4),at+Vector2(i*10,4),PAPER,2.)
-		c.draw_colored_polygon(PackedVector2Array([at+Vector2(1,-12),at+Vector2(6,-10),at+Vector2(9,-5),at+Vector2(9,-1),at+Vector2(1,-1)]),color)
-		c.draw_string(h.font,Vector2(x+44,276),"右键  推开",HORIZONTAL_ALIGNMENT_CENTER,120,19,PAPER)
+		c.draw_colored_polygon(PackedVector2Array([at+Vector2(-1,-12),at+Vector2(-6,-10),at+Vector2(-9,-5),at+Vector2(-9,-1),at+Vector2(-1,-1)]),color)
+		c.draw_string(h.font,Vector2(x+44,276),"左键  推开",HORIZONTAL_ALIGNMENT_CENTER,120,19,PAPER)
 	elif focus.kind==EYE: eye(c,at,color)
 	else:
 		for i in 7:

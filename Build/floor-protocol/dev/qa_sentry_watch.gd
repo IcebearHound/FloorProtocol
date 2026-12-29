@@ -26,21 +26,21 @@ func route():
 	var previous=game.pointer
 	game.pointer=LensPointer.new()
 	game.pointer.game=game; game.pointer.focused=true
-	left(true); await step(2); left(false); await step(4)
-	left(true); await step(18)
+	lens_button(true,MOUSE_BUTTON_LEFT); await step(2); lens_button(false,MOUSE_BUTTON_LEFT); await step(4)
+	lens_button(true); await step(18)
 	if not check(p.study.phase>.8 and card.age<0.,"lens engages first"):
-		left(false); game.pointer=previous
+		lens_button(false); game.pointer=previous
 		return
 	await capture_endpoint("two")
-	left(false); await step(16)
+	lens_button(false); await step(16)
 	check(card.dwell==0. and card.age<0.,"a glance releases the print without advancing it")
-	left(true)
+	lens_button(true)
 	for i in 120:
 		await step()
 		if card.steps>0: break
 	if not check(card.steps==1 and card.age>0.,"a sustained look sets the ink moving"):
 		print("WATCH_MISS ",card.global_position-c.ORIGIN," eye ",p.camera.global_position-c.ORIGIN," study ",p.study.phase," gaze ",card.dwell," aim ",c.aim())
-		left(false); game.pointer=previous
+		lens_button(false); game.pointer=previous
 		return
 	await capture_endpoint("stride")
 	for i in 148:
@@ -48,7 +48,7 @@ func route():
 		if card.age>=card.STEP*3.: break
 	check(card.steps==3 and card.mesh.material.get_shader_parameter(&"passing")==1.,"three audible paces and a still page")
 	await capture_endpoint("alone")
-	left(false); await step(18)
+	lens_button(false); await step(18)
 	check(held.distance_to(p.position)<.058 and is_equal_approx(p.camera.fov,game.walking_fov),"no pull or forced camera motion")
 	if check(card.trail.size()==3,"the three paces leave prints on the flat path behind the player"):
 		for i in 3:
@@ -61,7 +61,7 @@ func route():
 		await aim(card.trail[1])
 		await capture_endpoint("crossing")
 		await aim(card)
-	left(true); await step(75); left(false); await step(16)
+	lens_button(true); await step(75); lens_button(false); await step(16)
 	game.pointer=previous
 	for i in 750:
 		if not card.is_physics_processing(): break

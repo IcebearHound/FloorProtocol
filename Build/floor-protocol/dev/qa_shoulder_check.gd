@@ -28,9 +28,7 @@ func watch():
 
 
 func press_glance(down: bool):
-	var input=InputEventMouseButton.new()
-	input.button_index=MOUSE_BUTTON_MIDDLE; input.pressed=down
-	Input.parse_input_event(input); Input.flush_buffered_events()
+	key(KEY_ALT,down,true)
 
 func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:
 	if label!="run through lit alley gate":
