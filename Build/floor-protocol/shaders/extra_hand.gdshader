@@ -23,11 +23,14 @@ mat2 swing(float a) {
 void vertex() {
 	rest=VERTEX;
 	nail=step(11.,UV2.y*32.);
-	float digit=round((UV2.x-.5)*16.);
+	float joint_id=(UV2.x-.5)*16.;
+	float digit=round(joint_id);
 	vec2 pivot=(UV-vec2(.5))*.512;
 	if (digit>.5) {
 		float h=VERTEX.y-pivot.y;
-		float near_web=smoothstep(-.007,.014,h);
+		// The saddle between thumb and index shares skin with the palm.
+		// Its falloff is painted in the fractional part of the binding.
+		float near_web=clamp(1.+4.*(joint_id-digit),0.,1.);
 		float point=digit==2. ? flex.z : 0.;
 		float tremor=.043*sin(3.7*flex.w+digit*2.41)+.018*sin(11.*flex.w+digit*4.38);
 		float hold=clamp(flex.x+tremor,-.19,1.05)*near_web*(1.-point);

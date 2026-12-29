@@ -30,6 +30,10 @@ def topology(source):
         o = bpy.data.objects[key]
         for mod in o.modifiers:
             if mod.type in {"MULTIRES","SUBSURF"}: mod.levels = level
+        if name=="hand":
+            # The stored hand has only one multires level. Subdivide the
+            # sculpt once more for continuous skin at the moving webs.
+            o.modifiers.new("Knuckles","SUBSURF").levels=1
         bpy.context.view_layer.update()
         deps = bpy.context.evaluated_depsgraph_get()
         ev = o.evaluated_get(deps)

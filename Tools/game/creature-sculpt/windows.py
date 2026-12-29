@@ -206,7 +206,7 @@ def cuff(number):
                  [-168,67,64,0],[-131,64,62,-3],[-87,52,44,-6],[-58,45,39,-4]]
     else:
         profile=[[-426,82,81,-14],[-313,77,71,-8],[-268,67,64,-21],[-222,74,71,-8],
-                 [-204,79,72,-9],[-156,61,58,-11],[-134,64,57,-9],[-99,49,45,-7]]
+                 [-204,79,72,-9],[-163,65,63,-11],[-138,49,45,-7],[-116,38,34,-5]]
     coat=Bolt(profile,11.,6.4,9.,4.7,.3*number)
     coat.cut(q,cloth,36,38)
     coat.lap(q,lambda t: .72+.63*t,.068,.94,.079,cloth,kind=SACK,depth=4.,marks=True,count=29)
@@ -223,13 +223,23 @@ def cuff(number):
         q.oval(at,[16.,17.,7.],[128,33,23],LIP,15,9)
         q.oval(at+Z*5.,[11.,12.,4.],[79,28,21],LIP,14,7)
         return q
-    band=Bolt([[-137,55,48,-6],[-126,60,54,-6],[-87,56,49,-5],
-               [-74,51,48,-5],[-72,38,34,-4]],10.,2.4,2.,2.6)
-    band.cut(q,[54,46,39],36,16)
-    for j in range(number):
-        band.trim(q,.674-j*.112,2.43,[178,129,62],GOLD,lift=1.26,tilt=.027,count=41)
-    band.trim(q,.063,2.31,KELP,THREAD,count=45)
-    at=band.surface(1.04,.49,3.)
+    # Pull the gathered wool under a turned leather facing. Even the
+    # fourth tally has a bare strip of leather on either side of it.
+    band=Bolt([[-151,58,55,-8],[-145,68,65,-7],[-96,57,52,-5],
+               [-78,49,45,-5],[-73,35,32,-4]],10.,2.21,1.5,2.4)
+    rings=[.64,.50,.43,.365][:number]
+    def wear(c,a,t,p):
+        distance=np.min([abs(t-mark-.016*np.sin(a)) for mark in rings],axis=0)
+        return shade(c,.62+.34*step(.015,.06,distance)+.137*np.sin(a*17.+t*5.))
+    band.cut(q,[59,48,39],58,41,wear)
+    for mark in rings:
+        band.trim(q,mark,2.36,[178,129,62],GOLD,lift=1.14,tilt=.016,count=54)
+    band.trim(q,.212,2.35,KELP,THREAD,count=54)
+    band.trim(q,.784,1.63,TAR,THREAD,count=54)
+    for i in range(37):
+        a=i*2.*pi/37.
+        q.cord(band.surface(a+np.linspace(-.045,.045,4),.266,1.45),.75,[105,85,63],THREAD,4)
+    at=band.surface(1.04,.605,3.)
     q.oval(at,[8.,9.,7.],BRASS,GOLD,10,6)
     for j in [-1.,1.]:
         q.oval(at+[6.,j*2.4,4.],[1.3]*3,TAR,INK,5,4)

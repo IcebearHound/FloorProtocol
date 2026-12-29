@@ -16,7 +16,7 @@
 
 - `portrait.py`：沿口腔边界拆出活动下颌，眼睑沿面部网格缝合。搭肩客口中眼的中心在头颅局部坐标 `(0, -79, 80) mm`，对应 `visitor_cast.gd` 的 `MOUTH`。
 - `remains.py`：背囊、肋弓和分离的弯颈。颈根是原点，未拉伸时沿 +Y 到 270 mm。
-- `hand.py`：五指指根和指甲同属一张皮。正手沿 +Y，抓脸、袖口和打印出的手沿 −Y。转向在 `extra_hand.gdshader` 内完成，不改变手腕挂点。
+- `hand.py`：手掌、虎口和五指共用连续网格，指甲跟随末节。UV2.x 还原出的指序取最近整数，余下的四分之一格存手掌到指根的混合权重。正手沿 +Y，抓脸、袖口和打印出的手沿 −Y。转向在 `extra_hand.gdshader` 内完成，不改变手腕挂点。
 - `tailor.py`、`underseal.py`：衣片、滚边、扎带及值班员面罩下的活动器官。
 - `clay.py`：右手坐标、+Y 向上、+Z 朝人，导出时毫米转米。颜色为线性顶点色。UV、UV2.x 是第二姿态相对静态网格的三轴偏移（手掌改存指根和指序），UV2.y 标记皮肤、角质、织物等表面类型。材质见 `shaders/resident_dermis.gdshader` 与 `shaders/extra_hand.gdshader`。
 
