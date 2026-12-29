@@ -208,6 +208,7 @@ func build_plate():
 		var skin=mount(e.train_frame,e.entry+Vector3.FORWARD*.139)
 		var livery=e.Station.Mason.new()
 		livery.rolling_stock()
+		livery.end_lamps(skin,e.interior.get_center().z-skin.position.z)
 		livery.mount(skin,"SevenLocal",1,0.)
 		print_on(skin,Vector3(-.877,2.725,.084),"07",.222,INK)
 		train_arrow=print_on(skin,Vector3(.188,2.726,.082),"",.184,GOLD)

@@ -234,15 +234,9 @@ func build_train():
 	var speaker_bounds=Library.new().bounds(speaker)
 	speaker.position-=speaker_bounds.get_center()
 	pa_speaker.scale=Vector3.ONE*(.23/maxf(speaker_bounds.size.y,.001))
-	# Physical luminous wall fixtures stay outside the carriage. Their
-	# apparent speed rises naturally with the same smooth train displacement.
-	var housing_material=StandardMaterial3D.new(); housing_material.albedo_color=Color("363b40")
-	var glow_material=StandardMaterial3D.new(); glow_material.albedo_color=Color("e9dcc0"); glow_material.emission_enabled=true; glow_material.emission=Color("f4dfb0"); glow_material.emission_energy_multiplier=2.0
-	for i in ceili((b.size.x+Departure.DISTANCE+8)/4):
-		var fixture=Node3D.new(); props.add_child(fixture); fixture.position=Vector3(b.position.x-4+i*4,entry.y+1.5,b.position.z-.45); fixture.visible=false; journey_lights.append(fixture)
-		var housing=MeshInstance3D.new(); fixture.add_child(housing); housing.mesh=BoxMesh.new(); housing.mesh.size=Vector3(.48,.24,.10); housing.material_override=housing_material
-		var lens=MeshInstance3D.new(); fixture.add_child(lens); lens.mesh=BoxMesh.new(); lens.mesh.size=Vector3(.40,.16,.025); lens.position.z=.07; lens.material_override=glow_material
-		var light=OmniLight3D.new(); fixture.add_child(light); light.position.z=.15; light.light_energy=.7; light.omni_range=3.2; light.light_color=Color("f4dfb0")
+	# B10 has its own recessed lamps on the bore walls. Only the compact
+	# layout still needs the free-standing row.
+	if compact: compact_lights(b)
 	ride.setup(self)
 	var center=Vector3(b.get_center().x,entry.y,b.get_center().z)
 	preload("res://scripts/campaign/line_fittings.gd").carriage(train_frame,center,0.)
@@ -250,6 +244,16 @@ func build_train():
 	windows.install(self,center)
 	keepsake=preload("res://scripts/campaign/carriage_keepsake.gd").new()
 	keepsake.install(train_frame,center)
+
+func compact_lights(b: AABB):
+	var housing_material=StandardMaterial3D.new(); housing_material.albedo_color=Color("363b40")
+	var glow_material=StandardMaterial3D.new(); glow_material.albedo_color=Color("e9dcc0"); glow_material.emission_enabled=true; glow_material.emission=Color("f4dfb0"); glow_material.emission_energy_multiplier=2.0
+	for i in ceili((b.size.x+Departure.DISTANCE+8)/4):
+		var fixture=Node3D.new(); props.add_child(fixture); fixture.position=Vector3(b.position.x-4+i*4,entry.y+1.5,b.position.z-.45); fixture.visible=false; journey_lights.append(fixture)
+		var housing=MeshInstance3D.new(); fixture.add_child(housing); housing.mesh=BoxMesh.new(); housing.mesh.size=Vector3(.48,.24,.10); housing.material_override=housing_material
+		var lens=MeshInstance3D.new(); fixture.add_child(lens); lens.mesh=BoxMesh.new(); lens.mesh.size=Vector3(.40,.16,.025); lens.position.z=.07; lens.material_override=glow_material
+		var light=OmniLight3D.new(); fixture.add_child(light); light.position.z=.15; light.light_energy=.7; light.omni_range=3.2; light.light_color=Color("f4dfb0")
+
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); body.add_child(shape); shape.shape=mesh.mesh.create_trimesh_shape()
 	return body
@@ -557,7 +561,10 @@ func visuals(delta: float=0):
 		if body is PhysicsBody3D: layers[body]=solid_layer if retract==0. else 0
 	for body in station_solids: layers[body]=solid_layer
 	var offset=travel(s)
-	if train_frame.position.x!=offset: train_frame.position.x=offset
+	if train_frame.position.x!=offset:
+		train_frame.position.x=offset
+		# The declined train moves too, before the seated clock starts.
+		if is_instance_valid(windows): windows.glass.set_shader_parameter("metres",offset)
 	for key in BINDINGS.values(): layers[c.targets[key]]=4 if visible else 0
 	if visible:
 		var f=c.public.five_day

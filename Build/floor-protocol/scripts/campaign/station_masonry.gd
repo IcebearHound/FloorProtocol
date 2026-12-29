@@ -16,6 +16,15 @@ const FIRE=Vector3(0,1.839,.115)
 const NAMES=[20.24,49.84,65.18]
 const BORE_X=Vector2(-23.8,112.7)
 const RING_SETBACK=7.12
+const MOUTH_X=70.68
+const RIB_PITCH=3.74
+# Alternate recessed amber lamps on the close wall and long opal lenses
+# across the service ledge. The glass uses these same lens centres.
+const FIRST_LAMP=Vector3(MOUTH_X+.32,-8.288,-83.298)
+const LEDGE_LAMP=Vector3(FIRST_LAMP.x+RIB_PITCH,FIRST_LAMP.y,-78.419)
+const LAMP_COUNT=9
+const AMBER=Color("ffb568")
+const OPAL_GREEN=Color("b7e5d7")
 enum { OPAL=11, MOSAIC, BLACK, STONE, INSPECTION_GLASS }
 const DAWN=preload("res://assets/fieldwork/huaiyin_dawn.png")
 
@@ -37,7 +46,8 @@ static func structure(host: Node3D) -> MeshInstance3D:
 	for west in [false,true]:
 		var bore=new()
 		bore.tunnel(west)
-		bore.mount(host,"DepartureBore" if west else "ApproachBore",1,0.)
+		var shell=bore.mount(host,"DepartureBore" if west else "ApproachBore",1,0.)
+		if west: fit_bore(shell)
 	var leaf=new()
 	leaf.rolling_gate()
 	return leaf.mount(host,"ClosedBay",1,0.)
@@ -460,7 +470,7 @@ func tunnel(west: bool):
 	# The old 200 m cap is outside the underground lens. Overlap the
 	# original tube on all four sides, and terminate in darkness INSIDE
 	# B10_SIGHT, beyond the front of the car after its full 42 m run.
-	var mouth=70.68 if west else 6.52
+	var mouth=MOUTH_X if west else 6.52
 	var direction=1. if west else -1.
 	var end=BORE_X.y if west else BORE_X.x
 	var center=(mouth+end)*.5
@@ -478,7 +488,7 @@ func tunnel(west: bool):
 	# The lining deepens in the direction of travel. Clear the service
 	# landing, the roof and the coach's side windows.
 	for i in (10 if west else 8):
-		var x=mouth+direction*(2.19+3.74*i)
+		var x=mouth+direction*(2.19+RIB_PITCH*i)
 		var value=maxf(.025,1.-i*.112)
 		var tint=DARK*value
 		box(Vector3(x,-5.53,-80.994),Vector3(.343,.313,5.291),tint,IRON)
@@ -492,6 +502,7 @@ func tunnel(west: bool):
 				var at=Vector3(x,-6.295,z+(.052 if z< -81. else -.052))
 				box(at,Vector3(.179,.092,.022),Color("ffd69e")*value,OPAL)
 	if west:
+		departure_hardware()
 		# Bolt the access panels to the liner, behind the four existing
 		# amber reflectors and clear of the narrow maintenance ledge.
 		for i in 8:
@@ -511,6 +522,88 @@ func tunnel(west: bool):
 			var p=stop_head+Vector3(.143,.246*i,0)
 			rod(p,p+Vector3.RIGHT*.017,.106,Color("ff5636") if i==1 else INK,OPAL,18)
 			box(p+Vector3(.084,.119,0),Vector3(.194,.036,.256),DARK,IRON)
+
+static func lens_at(i: int) -> Vector3:
+	return (FIRST_LAMP if i%2==0 else LEDGE_LAMP)+Vector3.RIGHT*(i-i%2)*RIB_PITCH
+
+static func fit_bore(shell: MeshInstance3D):
+	# A short throw from the actual lamp, not a row of lights buried
+	# behind the retaining wall. Let the train move through the pools.
+	for i in LAMP_COUNT:
+		var outer=i%2==0
+		var spill=OmniLight3D.new()
+		spill.name="InspectionLamp%d"%i
+		spill.position=lens_at(i)+Vector3.BACK*(.15 if outer else -.21)
+		spill.light_color=AMBER if outer else OPAL_GREEN
+		spill.light_energy=.43 if outer else .73
+		spill.light_specular=.26
+		spill.omni_attenuation=1.12
+		spill.omni_range=2.86 if outer else 3.64
+		spill.distance_fade_enabled=true
+		spill.distance_fade_begin=14.
+		spill.distance_fade_length=5.
+		shell.add_child(spill)
+	# Three openings behind the last run of mullions look into a closed
+	# gallery. The panorama has its own depth, not a second moving station.
+	var pane=MeshInstance3D.new()
+	pane.name="ShutteredGallery"
+	pane.mesh=QuadMesh.new()
+	pane.mesh.size=Vector2(3.*RIB_PITCH,2.14)
+	pane.rotation.y=PI
+	pane.position=Vector3(lens_at(6).x,-8.48,-78.275)
+	pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var room=ShaderMaterial.new()
+	room.shader=preload("res://shaders/bore_gallery.gdshader")
+	room.set_shader_parameter("hall",preload("res://assets/fieldwork/opposite_track.png"))
+	pane.material_override=room
+	shell.add_child(pane)
+
+func departure_hardware():
+	# Wrap the three headers down the close wall. Keep every lip behind
+	# Z=-83.27 and every ledge fitting behind Z=-78.53 on the other side.
+	for i in 3:
+		var post=Vector3(MOUTH_X+.206+.69*i,-8.47,-83.337)
+		box(post,Vector3(.344,5.86,.061),DARK,IRON)
+		box(post+Vector3.BACK*.034,Vector3(.245,5.86,.013),MINT.darkened(.21*i),ZINC)
+		if i==0:
+			for j in 11:
+				if j in [5,6]: continue # Recess for the first amber lamp.
+				var band=post+Vector3(0,(j-5)*.248,.046)
+				box(band,Vector3(.263,.109,.012),STRAW,OPAL,Basis(Vector3.BACK,.41))
+	# The cable tray stops at the glazed return. The fall in the cable
+	# between clips gives a second depth cue below the horizontal bars.
+	var end=FIRST_LAMP.x+4.5*RIB_PITCH
+	for i in 8:
+		var a=Vector3(end-(8-i)*2.04,-8.834,-78.387)
+		var b=a+Vector3.RIGHT*2.04
+		box(a+Vector3.BACK*.042,Vector3(.076,.48,.229),MINT,ZINC)
+		for y in [.086,.171]:
+			rod(a+Vector3.UP*y,b+Vector3.UP*y,.033,DARK,IRON,8)
+		var middle=a+Vector3(1.02,-.107-.036*(i%3),-.029)
+		rod(a,middle,.026,STRAW.darkened(.46),PAINT,8)
+		rod(middle,b,.026,STRAW.darkened(.46),PAINT,8)
+		if i in [2,4]:
+			var relay=a+Vector3(.63,.534,.046)
+			box(relay+Vector3.BACK*.02,Vector3(.624,.813,.187),DARK,IRON)
+			box(relay+Vector3.FORWARD*.082,Vector3(.58,.761,.026),MINT,IRON)
+			for j in 5:
+				box(relay+Vector3(0,.268-j*.058,-.103),Vector3(.431,.022,.027),INK,BLACK)
+			box(relay+Vector3(-.176,-.206,-.103),Vector3(.128,.051,.022),STRAW,OPAL)
+	for y in [-9.55,-7.41]:
+		box(Vector3(lens_at(6).x,y,-78.338),Vector3(RIB_PITCH*3.,.117,.146),DARK,IRON)
+	for i in LAMP_COUNT:
+		var outer=i%2==0
+		var at=lens_at(i)
+		var face=Vector3.BACK if outer else Vector3.FORWARD
+		var width=.406 if outer else .918
+		if not outer:
+			for side in [-1,1]:
+				box(at+Vector3(side*.386,0,.113),Vector3(.076,.156,.114),DARK,IRON)
+		box(at-face*.04,Vector3(width+.164,.247,.071),DARK,IRON)
+		box(at-face*.011,Vector3(width+.083,.183,.02),MINT,ZINC)
+		box(at,Vector3(width,.106,.018),AMBER if outer else OPAL_GREEN,OPAL)
+		for j in [-1,0,1]:
+			box(at+face*.013+Vector3.RIGHT*(j*width*.39),Vector3(.018,.176,.019),DARK,IRON)
 
 # Leave the rectangular loading gauge only after the 42 m run. Three
 # full-depth iron rings catch the very last work lamp. No bright cut
@@ -537,6 +630,32 @@ func cast_throat(end: float,direction: float):
 		var crown=center+Vector3.UP*(radius-.155)
 		box(crown,Vector3(.465,.196,.56),DARK,IRON)
 		box(crown+offset+Vector3.DOWN*.087,Vector3(.204,.083,.35),Color("ffbc66").darkened(.425*i),OPAL)
+
+func end_lamps(skin: Node3D,axis_z: float):
+	# The waist below each end pane lies at X=±11.631. Keep the bezel
+	# inside the original 11.695 m half-length, even during a train change.
+	for direction in [-1.,1.]:
+		var face=Basis(Vector3.FORWARD,PI*.5*direction)
+		var lens=Color("ffe6bd") if direction>0. else Color("ff3023")
+		for side in [-1,1]:
+			var at=Vector3(direction*11.626,.846,axis_z+side*1.21)
+			turn(at,[Vector2(.155,0),Vector2(.155,.023),Vector2(.136,.043),Vector2(.107,.043)],MINT,ZINC,20,face)
+			turn(at,[Vector2(.11,.041),Vector2(.099,.055),Vector2(.072,.063),Vector2(0,.063)],lens,OPAL,20,face)
+		# One pool per end, facing away from the cabin. Pick out the rail
+		# heads and portal cheeks without throwing shadows through the seats.
+		var beam=SpotLight3D.new()
+		beam.name="Headlight" if direction>0. else "TailLight"
+		beam.position=Vector3(direction*11.694,.846,axis_z)
+		beam.rotation=Vector3(-.22,-direction*PI*.5,0)
+		beam.light_color=lens
+		beam.light_energy=2.1 if direction>0. else .59
+		beam.light_specular=.36
+		beam.spot_range=8.2 if direction>0. else 5.14
+		beam.spot_angle=39.
+		beam.distance_fade_enabled=true
+		beam.distance_fade_begin=23.
+		beam.distance_fade_length=8.
+		skin.add_child(beam)
 
 func rolling_stock():
 	# 07 enamel is fitted to the moving coach, clear of each pocket
