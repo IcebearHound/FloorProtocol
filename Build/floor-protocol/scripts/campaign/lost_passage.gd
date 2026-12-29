@@ -34,7 +34,9 @@ var foot_last=0
 var echo=0.
 var closing=false
 var engine=false
-var local_age=0.
+var cues=Path.CueClock.new()
+var crest=0.
+var response=0.
 var light=0.
 var departure=0.
 var loading
@@ -240,18 +242,18 @@ func make_hands():
 				hand.add_child(sleeve)
 			palms.append(hand)
 
-func stairs(row,view,t: float,phase: float):
+func stairs(view,t: float,phase: float):
 	var height=minf(phase/Path.GOING,8.)*Path.RISE
-	var reach=smoothstep(6.,27.,row.peak)*(1.-row.answer)
+	var reach=smoothstep(6.,27.,crest)*(1.-response)
 	var far=7.64-5.32*reach
 	var above=(Path.treads(phase+far)*Path.RISE-height)
 	eye.position=Vector3(view.side,1.59,0.)
-	var turned=smoothstep(8.1,12.1,row.peak)
+	var turned=smoothstep(8.1,12.1,crest)
 	if last_turn!=turned:
 		last_turn=turned
 		for cell in cells: cell.pair.rotation.y=PI*(1.-turned)
-	shadow.visible=row.peak>6.
-	shadow.position=Vector3(-.46+.24*reach,above+3.17+1.91*row.answer,-far)
+	shadow.visible=crest>6.
+	shadow.position=Vector3(-.46+.24*reach,above+3.17+1.91*response,-far)
 	if shadow.visible: shadow.pose(t,reach*.86,reach,view.at*.48)
 	key_light.position=eye.position+Vector3(0.,.21,-.3)
 	key_light.light_color=COOL.lerp(SUN,light)
@@ -269,17 +271,17 @@ func road(row,view,t: float,phase: float):
 	shadow.visible=row.seen and row.out<0. and near_stop>0.
 	if shadow.visible:
 		shadow.position=Vector3(3.72,.088,wait-.84)
-		shadow.pose(t,clampf(.2+row.answer,0.,1.),row.answer,t*.03)
+		shadow.pose(t,clampf(.2+response,0.,1.),response,t*.03)
 	key_light.position=eye.position+Vector3(0,.36,-1.22)
 	key_light.light_color=COOL.lerp(SUN,light)
 	key_light.light_energy=.38+light*1.94
 	far_light.position=Vector3(2.6,1.16,wait)
 	far_light.light_color=RED
 	far_light.light_energy=(.62+.21*sin(t*4.))*near_stop if row.seen else 0.
-	# Only the host can call the bus. Once it has answered, carry its
-	# headlights and windows between snapshots at the same rate as the host.
+	# Only the host can call the bus. Keep its windows moving on the
+	# same clock even if a rescue cuts the ride short mid-approach.
 	var answer=row.answer
-	if answer>=Path.BOARD and row.out<0.: answer=minf(1.,answer+(t-row.t)/Path.BUS_TIME)
+	if answer>=Path.BOARD: answer=minf(1.,answer+(t-row.t)/Path.BUS_TIME)
 	var arriving=maxf(0.,(answer-Path.BOARD)/(1.-Path.BOARD))
 	var passing=smoothstep(.025,.72,arriving)
 	if passing<=0.:
@@ -295,8 +297,8 @@ func road(row,view,t: float,phase: float):
 func shaft(row,view,t: float):
 	var sign_y=-1. if row.up else 1.
 	eye.position=Vector3.ZERO
-	var rising=smoothstep(1.3,6.7,absf(row.at))
-	var reach=rising*(1.-row.answer)
+	var rising=smoothstep(1.3,6.7,absf(view.at))
+	var reach=rising*(1.-response)
 	var distance=3.04-2.19*reach+departure*3.3
 	face.position=Vector3(.018*sin(1.5*t),sign_y*distance,-.396)
 	face.rotation=Vector3(sign_y*1.17,.044*cos(t),.19*sin(t))
@@ -387,7 +389,8 @@ func contacts(sound,row,view,foot: int,dt: float):
 	if first:
 		first=false
 		sound.effect(["lung_joists","lung_wash","lift_seal"][row.kind],-17.,.85)
-		foot_last=foot; last=lap
+	if cues.fresh:
+		foot_last=foot; last=lap; echo=0.
 	if row.out>=0. and not closing:
 		closing=true
 		sound.effect("lung_drag" if row.kind==Path.LADDER else "metro_arrival" if row.kind==Path.ROAD and row.ending=="alone" else "sleeve_swish",-14.,.89)
@@ -410,8 +413,11 @@ func contacts(sound,row,view,foot: int,dt: float):
 
 func play(c,row: Dictionary,view: Dictionary,aim: Vector2,delta: float):
 	var dt=clampf(delta,0.,.1)
-	var t=float(row.t)+maxf(row.out,0.)
-	local_age=t if c.game.authority else clampf(local_age+dt,t,t+Path.MAX_LEAD)
+	var part=cues.blend(row,dt,c.game.authority)
+	var local_age=cues.age
+	# Animate the reveal, never the puzzle state, hints or exit decision.
+	crest=lerpf(crest,row.peak,part)
+	response=lerpf(response,row.answer,part)
 	departure=clampf(local_age-row.t,0.,Path.RETURN) if row.out>=0. else 0.
 	light=lerpf(light,row.light,1.-exp(-dt*8.))
 	var period=Path.PERIOD[row.kind]
@@ -419,7 +425,7 @@ func play(c,row: Dictionary,view: Dictionary,aim: Vector2,delta: float):
 	var phase=clampf(view.at-period*section,0.,period)
 	place_bays(row.kind,section,phase,local_age)
 	match row.kind:
-		Path.STAIR: stairs(row,view,local_age,phase)
+		Path.STAIR: stairs(view,local_age,phase)
 		Path.ROAD: road(row,view,local_age,phase)
 		Path.LADDER: shaft(row,view,local_age)
 	eye.rotation=Vector3(aim.y,aim.x,0.)

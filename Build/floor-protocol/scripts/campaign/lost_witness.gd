@@ -5,11 +5,9 @@ const Guest=preload("res://scripts/campaign/airless.gd")
 const Path=preload("res://scripts/campaign/lost_stride.gd")
 var echo: Guest
 var last=0
-var sample_time=-1.
-var remaining=0.
+var cues=Path.CueClock.new()
 var at=0.
 var light=0.
-var clock=0.
 
 func fit():
 	name="OnePaceBehind"
@@ -21,31 +19,18 @@ func fit():
 
 func play(c,row: Dictionary,delta: float):
 	var dt=clampf(delta,0.,.1)
-	var t=row.t+maxf(0.,row.out)
-	var fresh=not visible or sample_time<0. or t-sample_time>Path.STALE
-	if c.game.authority or fresh:
-		at=row.at
-		light=row.light
-		clock=t
-		remaining=0.
-	else:
-		# Interpolate the signed distance, not a wrapped animation phase.
-		# A delayed witness never invents an extra footfall or keeps walking.
-		if t>sample_time: remaining=minf(t-sample_time,Path.MAX_LEAD)
-		var part=minf(dt/remaining,1.) if remaining>0. else 1.
-		at=lerpf(at,row.at,part)
-		light=lerpf(light,row.light,part)
-		remaining=maxf(0.,remaining-dt)
-		clock=clampf(clock+dt,t,t+Path.MAX_LEAD)
-	sample_time=t
+	# Interpolate the signed distance, not a wrapped animation phase.
+	var part=cues.blend(row,dt,c.game.authority,visible)
+	at=lerpf(at,row.at,part) if part<1. else row.at
+	light=lerpf(light,row.light,part)
 	visible=true
-	var departure=clock-row.t if row.out>=0. else 0.
+	var departure=cues.age-row.t if row.out>=0. else 0.
 	var amount=(1.-smoothstep(.04,.98,departure))*(1.-light*.74)
 	var walk=Path.foot_phase(row.kind,at)
 	echo.position=Vector3(.18+.156*sin(walk*PI),.02-.39*light,.28+.21*amount)
 	echo.rotation.z=-.12-.28*amount
-	echo.pose(clock,.67*amount,.33+.61*light,walk)
+	echo.pose(cues.age,.67*amount,.33+.61*light,walk)
 	var beat=floori(walk)
-	if not fresh and row.out<0. and beat!=last:
+	if not cues.fresh and row.out<0. and beat!=last:
 		c.game.sound.spatial(["step_heavy","step_wet","step_metal"][row.kind],global_position+global_basis.z*.38,-19.)
 	last=beat

@@ -26,6 +26,29 @@ const MAX_LEAD=.145
 const FACTS=["borrowed_floor","borrowed_stop","borrowed_rung"]
 const TITLES=["一楼半","下一站，槐荫里","第七根横档"]
 
+# Both sides of the veil use the same time base. The scenery may keep
+# moving briefly; a pose only ever blends towards a confirmed sample.
+class CueClock:
+	var stamp=-1.
+	var remaining=0.
+	var age=0.
+	var fresh=true
+
+	func blend(row: Dictionary,dt: float,authority: bool,was_visible: bool=true) -> float:
+		var t=row.t+maxf(0.,row.out)
+		var gap=t-stamp
+		fresh=not was_visible or stamp<0. or gap<0. or gap>STALE
+		stamp=t
+		if authority or fresh:
+			age=t
+			remaining=0.
+			return 1.
+		age=clampf(age+dt,t,t+MAX_LEAD)
+		if gap>0.: remaining=minf(gap,MAX_LEAD)
+		var part=minf(dt/remaining,1.) if remaining>0. else 1.
+		remaining=maxf(0.,remaining-dt)
+		return part
+
 static func begin(id: int,serial: int,kind: int,event: String,up: bool) -> Dictionary:
 	return {"id":id,"serial":serial,"kind":kind,"event":event,"up":up,
 		"t":0.,"at":0.,"side":0.,"peak":0.,"seen":false,"answer":0.,

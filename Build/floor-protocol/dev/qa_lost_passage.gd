@@ -301,6 +301,37 @@ func coverage(stage):
 	check(not root.disable_3d,"teardown while covered restores the street")
 	root.disable_3d=previous
 
+func guest_reveal(stage,kind: int,c):
+	c.game.authority=false
+	var row=Path.begin(7,3,kind,"test",true)
+	row.t=10.
+	row.seen=true
+	match kind:
+		Path.STAIR:
+			row.at=2.*Path.FLIGHT+.1
+			row.peak=Path.treads(row.at)
+		Path.ROAD:
+			row.at=Path.BLOCK+Path.STOP
+			row.side=3.
+			row.answer=.55
+		Path.LADDER: row.at=6.4
+	stage.play(c,row,row,Vector2.ZERO,STEP)
+	if kind==Path.ROAD:
+		stage.play(c,row,row,Vector2.ZERO,.1)
+		var window=stage.bus.position.z
+		Path.guide(row,9,Path.HELP)
+		stage.play(c,row,row,Vector2.ZERO,STEP)
+		check(stage.bus.position.z>window and row.answer==.55 and row.ending=="beam","rescue during arrival never reverses the bus or boards it")
+		return
+	var before=stage.shadow.position.z if kind==Path.STAIR else -stage.face.position.y
+	drive(row,Vector2.UP if kind==Path.STAIR else Vector2.ZERO,6,-1.15)
+	var snapshot=row.duplicate()
+	stage.play(c,row,row,Vector2.ZERO,STEP)
+	var between=stage.shadow.position.z if kind==Path.STAIR else -stage.face.position.y
+	for i in 6: stage.play(c,row,row,Vector2.ZERO,STEP)
+	var after=stage.shadow.position.z if kind==Path.STAIR else -stage.face.position.y
+	check(before<between and between<after and row==snapshot,"guest sees continuous movement between host poses, kind %d"%kind)
+
 func render(kind: int,shots: Array,folder: String):
 	var c={"game":{"authority":true,"head_bob":true,"sound":Quiet.new()}}
 	var stage=Passage.new()
@@ -321,6 +352,7 @@ func render(kind: int,shots: Array,folder: String):
 		await process_frame
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(folder.path_join(shot[0]+".png"))==OK,"write "+shot[0])
+	guest_reveal(stage,kind,c)
 	if kind==Path.STAIR: coverage(stage)
 	else: stage.queue_free()
 	await process_frame
