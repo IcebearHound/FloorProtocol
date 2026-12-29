@@ -98,4 +98,5 @@ static func place(host: Node3D,at: Vector3,size: Vector2,title: String,axes: Bas
 	var print_spec=stock[key]
 	var insert=Press.face(host,at,size,print_spec[0],print_spec[1],axes,glow)
 	insert.set_meta("legend",key)
+	insert.add_to_group(&"safe07_enamel")
 	return insert

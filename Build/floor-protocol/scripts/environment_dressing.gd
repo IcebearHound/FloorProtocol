@@ -4,6 +4,7 @@ var world: Node3D
 var library: RefCounted
 var collected_nodes={}
 var supply_lights={}
+var stock_plates={}
 var equipment={}
 var radio: Node3D
 var lockers={}
@@ -263,6 +264,9 @@ func _process(_delta):
 			if key in ["supply_6","supply_9"]:
 				supply_lights[key].text="保险丝 / FUSE"+(" · 空" if fuse==0 else " ×1")
 				supply_lights[key].modulate=Color("e3c187") if fuse>0 else Color("687169")
+			if stock_plates.has(key):
+				var fuses=fuse if key in ["supply_6","supply_9"] else -1
+				preload("res://scripts/campaign/safe07_floor_print.gd").refresh_stock(stock_plates[key],opened,fuses)
 	world.targets.valve.title="冷却阀 · 按住 E 排障" if s.get("overheat",false) else "冷却阀 · 温度正常"
 	world.targets.medical_station.title="应急稳定站 · 剩余 %s 份" % s.get("medical_uses",0)
 	for i in range(5):

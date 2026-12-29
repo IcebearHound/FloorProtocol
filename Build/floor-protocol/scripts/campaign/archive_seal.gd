@@ -2,6 +2,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The viewer and the cover of the folder share a serial. Only an actual
 ## exposure retracts the restraint, even if the rollers already line up.
 const Pair=preload("res://scripts/campaign/double_entry.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const DIALS=[Rect2i(647,1048,187,196),Rect2i(852,1048,187,196),Rect2i(1058,1048,187,196)]
 var projection=preload("res://scripts/campaign/archive_projection.gd").new()
 var screen: MeshInstance3D
 var face: Node3D
@@ -38,8 +40,8 @@ func build(g):
 	station.area.add_child(roller_band)
 	plate(face,Vector3(0,.003,.024),Vector3(.78,.906,.09),CAST)
 	plate(face,Vector3(0,0,.065),Vector3(.74,.866,.035),INK)
-	plate(face,Vector3(0,.37,.09),Vector3(.672,.083,.015),TEAL)
-	print_on(face,Vector3(0,.37,.102),"06    /    档 案 冲 印",.054)
+	plate(face,Vector3(0,.37,.09),Vector3(.632,.099,.015),TEAL)
+	Press.face(face,Vector3(0,.37,.099),Vector2(.632,.099),"records/desk",Rect2i(8,686,1237,187))
 	plate(face,Vector3(0,GATE_HEIGHT,.092),Vector3(.548,.548,.03),TRIM)
 	screen=MeshInstance3D.new(); face.add_child(screen)
 	screen.position=Vector3(0,GATE_HEIGHT,.111)
@@ -63,7 +65,8 @@ func build(g):
 		knobs.append(knob)
 		disk(knob,Vector3.ZERO,.057,CAST,.053)
 		plate(knob,Vector3(0,.041,.029),Vector3(.01,.023,.007),PAPER)
-		print_on(face,Vector3(x,-.33,.159),str(i+1),.039)
+		# Keep each number upright as the index mark rotates around it.
+		Press.face(face,Vector3(x,ROLLER_Y,.162),Vector2(.045,.047),"records/desk",DIALS[i])
 		lamps.append(lit(plate(face,Vector3(x,-.239,.103),Vector3(.13,.014,.014),WIRE),GOLD))
 	light(face,Vector3(0,.23,.49),Color("f9eacb"),.42,1.48)
 	var desk=mount(self,g.world.labels.archive_box.global_position+Vector3.DOWN*.008,PI/2)

@@ -3,6 +3,8 @@ extends Node3D
 ## remain owned by the chapter. All measurements are in intake-room metres.
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const MINT="aeefd6"
 const PAPER="eee1bf"
 const PLATE="203537"
@@ -67,16 +69,19 @@ func nameplate(c,door: String,face: Node3D,inside: bool):
 	var sign=group(face,Vector3(0,.425,.009))
 	sign.name="BedRegister"
 	fit(sign,"Enamel",func(die): die.register_plate())
-	ink(sign,Dorm.BADGE+Vector3(0,.067,.014),"SAFE",.036,"ffdc9e").font=INDEX
-	ink(sign,Dorm.BADGE+Vector3(0,-.022,.014),"07",.131).font=INDEX
-	ink(sign,Vector3(.129,.101,.024),"西寝室" if door.ends_with("left") else "东寝室",.107)
-	ink(sign,Vector3(.129,-.133,.024),"门禁独立     请勿代开" if inside else "夜间请保持安静",.046,"eed2a7")
-	ink(sign,Vector3(-.119,-.029,.024),"床号",.043)
+	Press.face(sign,Dorm.BADGE+Vector3.BACK*.014,Vector2(.146,.159),Print.TOKENS,Print.BADGE,Basis.IDENTITY,.45)
+	Press.face(sign,Vector3(.129,.101,.024),Vector2(.498,.13),Print.PLATES,Print.WEST if door.ends_with("left") else Print.EAST,Basis.IDENTITY,.44)
+	Press.face(sign,Vector3(.129,-.138,.024),Vector2(.444 if inside else .352,.073),Print.PLATES,Print.LATCH if inside else Print.QUIET,Basis.IDENTITY,.42)
+	Press.face(sign,Vector3(-.119,-.029,.024),Vector2(.104,.078),Print.TOKENS,Print.BEDS,Basis.IDENTITY,.41)
 	var column=0
 	for bed in c.safe07.BED_KEYS.size():
 		if c.safe07.room_for(bed)!=door: continue
 		var at=Dorm.socket(column)
-		var lens=slab(sign,at+Vector3.BACK*.011,Vector3(.096,.066,.002),"ffc566",true)
+		# Runtime assignment backlights the same number on both faces.
+		Print.display(sign,at+Vector3.BACK*.010,Vector2(.096,.069))
+		var lens=Press.face(sign,at+Vector3.BACK*.011,Vector2(.096,.069),Print.STOCK,Print.BAND,Basis.IDENTITY,1.)
+		lens.material_override.albedo_color=Color("ffc566")
+		lens.material_override.emission=Color("ffc566")
 		var number=ink(sign,at+Vector3(0,.003,.013),"%02d"%(bed+1),.064)
 		number.font=INDEX
 		if not bed_cards.has(bed): bed_cards[bed]=[]
@@ -101,7 +106,7 @@ func install(c):
 		var feed=group(outside,Vector3(.075,.082,.008))
 		feed.name="MealChute"
 		fit(feed,"Bezel",func(die): die.hatch(false,0))
-		ink(feed,Vector3(0,.043,.044),"配餐   /   投递口",.047)
+		Press.face(feed,Vector3(0,.043,.044),Vector2(.37,.063),Print.PLATES,Print.DELIVERY,Basis.IDENTITY,.43)
 		fit(group(feed,Vector3(0,-.026,.044)),"Shutter",func(die): die.shutter())
 		for face in [inside,outside]:
 			var side=1. if face==inside else -1.
@@ -121,29 +126,43 @@ func install(c):
 	var reader=group(self,c.targets.morning_log.position)
 	var metal=Clock.new(); metal.reader(); metal.attach(reader,"PunchClock")
 	metal=Clock.new(); metal.stamp(); hands=metal.attach(reader,"LastEntry")
-	ink(reader,Vector3(0,.222,.128),"医务门禁   /   独立记录",.044)
-	slab(reader,Vector3(-.098,.006,.145),Vector3(.428,.229,.008),"081415",true)
+	Press.face(reader,Vector3(0,.222,.128),Vector2(.428,.063),Print.PLATES,Print.READER,Basis.IDENTITY,.48)
+	Print.display(reader,Vector3(-.098,.006,.149),Vector2(.428,.229))
 	display=ink(reader,Vector3(-.099,.012,.154),"隔离区   ·   在线",.047,MINT)
 	slab(reader,Vector3(.246,-.087,.139),Vector3(.103,.013,.004),MINT,true)
 	paper=group(reader,Vector3(-.066,-.177,.155))
 	slab(paper,Vector3(0,-.108,0),Vector3(.365,.216,.004),"e2d7bf")
-	slab(paper,Vector3(-.148,-.108,.003),Vector3(.008,.216,.002),"a5442b")
-	ink(paper,Vector3(0,-.059,.005),"08:20    医务",.044,"463b31")
-	ink(paper,Vector3(.013,-.127,.005),"陈医生   /   签入",.035,"463b31")
+	Press.face(paper,Vector3(0,-.108,.003),Vector2(.364,.215),Print.FORMS,Print.PUNCH,Basis.IDENTITY,.4)
 	paper.rotation.x=-.193
 	var light=OmniLight3D.new(); reader.add_child(light); light.position=Vector3(0,.065,.19); light.light_color=Color(MINT); light.light_energy=.22; light.omni_range=1.05
 	# Hang the canteen ledger where the player can see it behind the server.
 	spare=preload("res://scripts/campaign/twelve_cups.gd").install(self,false)
-	var ledger=group(self,Vector3(0,2.255,-7.81))
-	Wayfinding.enamel(ledger,Vector3.ZERO,Vector3(3.7,.872,.038),Color("603526"))
-	Wayfinding.enamel(ledger,Vector3(0,.39,.023),Vector3(3.69,.04,.005),Color("e7b376"))
-	ink(ledger,Vector3(0,.155,.031),"03       /       集 中 配 餐",.167)
-	breakfast=ink(ledger,Vector3(0,-.163,.031),"晚餐     ·     本批 12 份",.15,"ffde9e")
+	breakfast=meal_board(self)
 	intercom=preload("res://scripts/campaign/safe07_intercom.gd").new()
 	add_child(intercom); intercom.install(self,c)
 	ward=preload("res://scripts/campaign/safe07_shift.gd").new()
 	add_child(ward); ward.build(self,c)
 	sync(c.public)
+
+func meal_board(room: Node3D) -> Label3D:
+	var ledger=group(room,Vector3(0,2.255,-7.81))
+	Wayfinding.enamel(ledger,Vector3.ZERO,Vector3(2.65,.872,.038),Color(PLATE))
+	Press.face(ledger,Vector3(0,0,.022),Vector2(2.646,.87),Print.STOCK,Print.LEDGER,Basis.IDENTITY,.48)
+	return ink(ledger,Vector3(0,-.168,.028),"",.167,"ffb586")
+
+func docket(holder: Node3D,code: String) -> Label3D:
+	slab(holder,Vector3(0,.012,.023),Vector3(.492,.358,.01),"e8dec0")
+	# Leave the heading below the spring clip and the stamp above the ticket.
+	Press.face(holder,Vector3(0,.017,.029),Vector2(.49,.299),Print.FORMS,Print.DOCKET,Basis.IDENTITY,.43)
+	return ink(holder,Vector3(-.019,.017,.031),"S-"+code,.048,PLATE)
+
+func meal_ticket(holder: Node3D,code: String) -> Node3D:
+	var ticket=group(holder,Vector3(.014,-.091,.048))
+	ticket.rotation.z=.061
+	slab(ticket,Vector3.ZERO,Vector3(.494,.117,.007),"d6ab77")
+	Press.face(ticket,Vector3(0,0,.004),Vector2(.493,.116),Print.STOCK,Print.TICKET,Basis.IDENTITY,.57)
+	ink(ticket,Vector3(.017,0,.006),"S-"+code,.055,"75291b")
+	return ticket
 
 func sync(view: Dictionary):
 	var morning=view.stage=="morning"

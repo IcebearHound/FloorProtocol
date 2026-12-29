@@ -9,7 +9,10 @@ const Signals=preload("res://scripts/facility_signals.gd")
 const BRASS=Color("ad8962")
 const PULL_SHUT=1.57
 const JAM=2.25
-const PLATFORM="B1    /    末 班 站 台"
+const RULE_MARKS={
+	"bell":Rect2i(630,212,622,205),"light":Rect2i(630,422,622,204),
+	"quiet":Rect2i(630,630,622,204),"crouch":Rect2i(630,840,622,202)
+}
 const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 var fault=Fault.new()
 var echo_time=-1.
@@ -45,9 +48,10 @@ func build(c):
 	var panel=mount(self,Vector3(-2.35,1.29,.193))
 	plate(panel,Vector3.ZERO,Vector3(1.026,1.356,.068),INK)
 	plate(panel,Vector3(0,.023,.036),Vector3(.917,1.16,.016),CAST)
-	plate(panel,Vector3(0,.256,.054),Vector3(.84,.52,.026),Color("0c1717"))
-	sign=print_on(panel,Vector3(0,.336,.074),"",.137,STOP)
-	tag=print_on(panel,Vector3(0,.127,.074),"",.072,PAPER)
+	plate(panel,Vector3(0,.277,.054),Vector3(.92,.564,.026),INK)
+	Press.face(panel,Vector3(0,.277,.069),Vector2(.914,.557),Car.READER,Car.ANNUNCIATOR,Basis.IDENTITY,.28)
+	sign=print_on(panel,Vector3(0,.358,.074),"",.137,STOP)
+	tag=print_on(panel,Vector3(0,.177,.074),"",.079,PAPER)
 	# A brass intake instead of a second "confirm" button. The six cells
 	# fill with the actual hold and empty again if the carrier looks away.
 	plate(panel,Vector3(-.18,-.26,.087),Vector3(.428,.156,.09),BRASS)
@@ -62,11 +66,10 @@ func build(c):
 		plate(panel,Vector3(.192+side*.03,-.302,.133),Vector3(.014,.085,.012),PAPER).rotation.z=side*.72
 	# A stripe leads back to the real double doors. No fake interaction area.
 	for i in 6:
-		var pair=[]
-		for side in [-1,1]:
-			var leg=plate(self,Vector3(side*.105,.012,.86+i*1.17),Vector3(.254,.005,.057),GOLD)
-			leg.rotation.y=side*.55; path_legs.append(leg); pair.append(lit(leg,GOLD))
-		seams.append(pair)
+		var leg=mount(self,Vector3(0,.015,.86+i*1.17),-PI*.5)
+		leg.hide()
+		path_legs.append(leg)
+		seams.append(Car.tread(leg,Vector3.ZERO,.49,PI*.5))
 	beam=light(self,Vector3(-.72,2.13,1.22),STOP,.62,3.43)
 	inside=light(self,Vector3(.23,1.78,.22),Color("a0fff0"),0.,1.8)
 	cabin.install(world,badge_frames,c)
@@ -107,17 +110,9 @@ func post_rules(rules: Array):
 	for height in [-.462,.462]:
 		plate(placard,Vector3(0,height,-.049),Vector3(1.03,.091,.061),TRIM)
 	plate(placard,Vector3.ZERO,Vector3(1.37,1.18,.045),INK)
-	plate(placard,Vector3(0,.556,.026),Vector3(1.342,.041,.012),BRASS)
-	print_on(placard,Vector3(0,.426,.031),"07    /    当 班 守 则",.096,PAPER)
+	Press.face(placard,Vector3(0,.433,.027),Vector2(1.297,.271),Car.PLATES,Rect2i(630,2,622,206),Basis.IDENTITY,.32)
 	for i in rules.size():
-		var key=rules[i]
-		var board=mount(placard,Vector3(0,.088-i*.423,.035))
-		plate(board,Vector3.ZERO,Vector3(1.29,.398,.024),CAST)
-		var symbol=Sprite3D.new(); board.add_child(symbol)
-		symbol.texture=icons[key]; symbol.pixel_size=.003
-		symbol.position=Vector3(-.42,0,.022); symbol.modulate=Color("ffd3a1")
-		print_on(board,Vector3(.139,.086,.021),Signals.LABELS[key][0],.081,Color("ffd3a1"))
-		print_on(board,Vector3(.139,-.065,.021),Signals.LABELS[key][1],.112,PAPER)
+		Press.face(placard,Vector3(0,.083-i*.423,.027),Vector2(1.297,.403),Car.PLATES,RULE_MARKS[rules[i]],Basis.IDENTITY,.32)
 	light(placard,Vector3(0,.416,.423),Color("ffe5c2"),.32,1.91)
 
 func update_sign(s: Dictionary):
@@ -264,7 +259,8 @@ func discharge(s: Dictionary,clock: float) -> bool:
 		serving_arrival=false
 		motor(0.,false)
 		backing.show()
-		cabin.destination.text=PLATFORM; cabin.channel.text=""; cabin.count_text.text=""
+		Press.change(cabin.destination,Car.PLATES,Car.PLATFORM,.29)
+		cabin.channel.text=""; cabin.count_text.text=""
 		cabin.marker.show(); cabin.glow.light_energy=0.
 		for led in cabin.marker.get_children(): led.hide()
 		cabin.car_lights.emission_energy_multiplier=0.
@@ -272,7 +268,9 @@ func discharge(s: Dictionary,clock: float) -> bool:
 		indicator.text="07"; indicator.modulate=STOP
 		status=""
 		return false
-	serving_arrival=true
+	if not serving_arrival:
+		serving_arrival=true
+		Press.change(cabin.destination,Car.PLATES,Car.FACILITY,.29)
 	var gap=smoothstep(UNSEAL,UNSEAL+Car.OPEN,s.elapsed)*(1.-smoothstep(0.,Car.CLOSE,closing))
 	gap+=smoothstep(-REOPEN,0.,clock)*.418/1.403
 	motor(gap,s.elapsed>=UNSEAL+Car.OPEN and closing<0.)
@@ -280,7 +278,6 @@ func discharge(s: Dictionary,clock: float) -> bool:
 	var energy=(.09+.91*smoothstep(.16,.59,s.elapsed))*(1.-smoothstep(.5,.93,closing))
 	var extra=s.elapsed<.65 or closing>1.26
 	var count=int(entry.count)
-	cabin.destination.text="07    /    地 下 设 施"
 	inbound("07   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07",count,count,extra,energy,7.)
 	indicator.text="07   地 下 设 施"
 	signal_car("07    /    核 验 层",GREEN if not extra else GOLD)
@@ -349,12 +346,12 @@ func run_strip(flow: Track,t: float):
 		for i in path_legs.size():
 			var bar=path_legs[i]
 			bar.visible=flow!=Track.DARK
-			bar.rotation.y=.55 if (i%2==0)==reverse else -.55
-			bar.material_override.emission=tint
-			bar.material_override.albedo_color=tint
+			bar.rotation.y=PI*.5 if reverse else -PI*.5
+			seams[i].emission=tint
+			seams[i].albedo_color=tint
 	if flow==Track.DARK: return
 	var travel=int(t*(7. if reverse else 5.))
 	for i in seams.size():
 		var hot=posmod(travel+i,6)<2 if reverse else posmod(travel,9)==i
 		var power=(2.2 if reverse else 1.65) if hot else (.36 if reverse else .19)
-		for material in seams[i]: material.emission_energy_multiplier=power
+		seams[i].emission_energy_multiplier=power

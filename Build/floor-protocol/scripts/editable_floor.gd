@@ -57,6 +57,7 @@ func bind(world):
 	load("res://scripts/ward_finish.gd").fit(self,world)
 	load("res://scripts/ward_service.gd").fit(self,world)
 	preload("res://scripts/campaign/safe07_plant.gd").install(self,links.frames)
+	load("res://scripts/campaign/safe07_floor_print.gd").fit(self,world.dressing,world.labels)
 	world.reception_npc=load("res://scripts/staff_avatar.gd").new(); world.add_child(world.reception_npc)
 	world.reception_npc.build(false,0); world.reception_npc.global_transform=data.reception_spawn.global_transform
 	world.spawn_threat_views()
@@ -77,3 +78,7 @@ func _ready():
 		if registry.has(path): get_node(registry[path]).set_process(false)
 	if get_parent().get_script()==load("res://scripts/world.gd"):
 		for path in ["layout","architecture","dressing","wing"]: get_node(registry[path]).set_process(true)
+	else:
+		var preview=decode(registry.dressing_data)
+		preview.stock_plates={}
+		load("res://scripts/campaign/safe07_floor_print.gd").fit(self,preview,decode(registry.labels))

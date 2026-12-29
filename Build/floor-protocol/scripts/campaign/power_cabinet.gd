@@ -5,6 +5,16 @@ const Supply=preload("res://scripts/campaign/custody_tray.gd")
 const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 const Glass=preload("res://shaders/phase_window.gdshader")
 const Paint=preload("res://shaders/worn_enamel.gdshader")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const SWITCHGEAR="lift/switchgear"
+const BEDS=[
+	Rect2i(230,265,209,234),Rect2i(448,265,209,234),Rect2i(664,265,210,234),
+	Rect2i(881,265,209,234),Rect2i(1098,265,211,234),Rect2i(1316,265,212,234),
+	Rect2i(8,519,214,235),Rect2i(230,519,209,235),Rect2i(448,519,209,235),
+	Rect2i(664,519,210,235),Rect2i(881,519,209,235),Rect2i(1098,519,211,235),
+	Rect2i(1316,519,212,235)
+]
+const BREAKERS=[Rect2i(623,773,292,241),Rect2i(924,773,295,241),Rect2i(1227,773,301,241)]
 const AMBER=Color("ffac45")
 const STEEL=Color("627269")
 const ALERT=Color("ff5430")
@@ -27,7 +37,7 @@ var load_lamp: StandardMaterial3D
 var spill: OmniLight3D
 var bench_light: OmniLight3D
 var inspection=preload("res://scripts/campaign/power_inspection.gd").new()
-var ghost: Label3D
+var ghost: MeshInstance3D
 var meter=0
 var glitch=false
 var powered_at=-1.
@@ -94,24 +104,22 @@ func install(g):
 		plate(self,Vector3(-.531,y,0),Vector3(.043,.146,.083),CAST)
 		plate(self,Vector3(-.531,y,.044),Vector3(.044,.062,.011),TRIM)
 	plate(self,Vector3(0,.483,.032),Vector3(.882,.151,.024),DARK)
-	plate(self,Vector3(-.331,.481,.046),Vector3(.19,.12,.01),PAINT)
-	print_on(self,Vector3(-.331,.483,.055),"B-07",.077,INK)
-	print_on(self,Vector3(-.065,.483,.048),"备用配电",.065,BONE)
-	status=print_on(self,Vector3(.256,.482,.049),"缺相",.053,AMBER)
+	Press.face(self,Vector3(-.051,.483,.046),Vector2(.771,.139),SWITCHGEAR,Rect2i(7,7,1522,241))
+	status=print_on(self,Vector3(.207,.483,.05),"缺相",.065,AMBER)
 	status.name="LivePowerReadout"
 	disk(self,Vector3(.381,.482,.054),.037,.024,TRIM)
 	load_lamp=lit(disk(self,Vector3(.381,.482,.071),.027,.021,PAINT),AMBER)
 	# Three banks of four beds. The unnumbered last lens is outside
 	# the factory bus, beyond the original twelve stamped positions.
 	plate(self,Vector3(0,.322,.036),Vector3(.941,.122,.021),DARK)
-	print_on(self,Vector3(-.405,.322,.051),"床位",.039,BONE)
+	Press.face(self,Vector3(-.404,.322,.05),Vector2(.108,.103),SWITCHGEAR,Rect2i(8,265,214,234))
 	for i in 13:
 		var x=-.308+i*.056+.017*int(i/4)
 		var bar=plate(self,Vector3(x,.339,.055),Vector3(.041,.036,.016),CAST)
 		bank.append(lit(bar,ON))
-		var tag=print_on(self,Vector3(x,.292,.051),"%02d"%(i+1),.033,BONE)
+		var tag=Press.face(self,Vector3(x,.292,.05),Vector2(.05,.051),SWITCHGEAR,BEDS[i],Basis.IDENTITY,1.12 if i==12 else .24)
 		if i==12:
-			ghost=tag; ghost.rotation.z=-.13
+			ghost=tag; ghost.rotation.z=-.13; ghost.hide()
 			plate(self,Vector3(x-.044,.319,.06),Vector3(.006,.09,.008),WIRE)
 	plate(self,Vector3(0,-.076,.04),Vector3(.609,.622,.032),DARK)
 	for side in [-1,1]: socket(side)
@@ -147,7 +155,8 @@ func socket(side: int):
 	sockets.append(root)
 	plate(root,Vector3.ZERO,Vector3(.146,.6,.022),CAST)
 	plate(root,Vector3(0,.007,.018),Vector3(.124,.382,.019),DARK)
-	print_on(root,Vector3(0,.241,.014),"A" if side<0 else "B",.055,PAPER)
+	var tag=Rect2i(9,773,301,241) if side<0 else Rect2i(318,773,295,241)
+	Press.face(root,Vector3(0,.241,.014),Vector2(.114,.081),SWITCHGEAR,tag)
 	var pair=[]
 	for end in [-1,1]:
 		plate(root,Vector3(0,end*.103,.045),Vector3(.094,.091,.034),STEEL)
@@ -184,8 +193,7 @@ func breaker(i: int):
 	# The three hard-wired symbols never change places. Their order
 	# is shown only on the upper, electrically interlocked windows.
 	needles.append(pane(Vector3(x-.032,-.3,.068),.104,i+1))
-	plate(self,Vector3(x+.042,-.298,.071),Vector3(.056,.073,.01),BONE)
-	print_on(self,Vector3(x+.042,-.298,.08),str(i+1),.051,INK)
+	Press.face(self,Vector3(x+.054,-.3,.069),Vector2(.065,.068),SWITCHGEAR,BREAKERS[i])
 
 func sync(g,delta: float):
 	var s=g.state
@@ -244,7 +252,6 @@ func sync(g,delta: float):
 			g.sound.spatial("locker_tap",global_position,-9.)
 	glitch=meter==13
 	ghost.visible=glitch
-	ghost.modulate=ALERT
 	for i in bank.size():
 		lamp(bank[i],ALERT if i==12 else ON,1.26 if i<meter else 0.)
 	spill.light_color=tint

@@ -3,6 +3,8 @@ extends Node3D
 ## the evidence picker remains the authority for a confirmed report.
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Parts=preload("res://scripts/campaign/safe07_watchset.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const CLICK=preload("res://assets/five-day/authored/forecourt-contact.wav")
 const CENTER=Vector3(-.244,.155,.277)
@@ -31,7 +33,7 @@ var ready_for_review=false
 var caps={}
 var legends={}
 var shuttle: MeshInstance3D
-var rail_hint: Label3D
+var rail_hint: MeshInstance3D
 var lift=0.
 var hover=""
 var pressed=""
@@ -60,8 +62,8 @@ func install(_f,c):
 	var body=Parts.new()
 	body.cabinet(CENTER); body.ticks(SPAN,Tape.LAST,Tape.RATE)
 	body.attach(self,"EnamelHousing")
-	lettering(self,Vector3(-.779,.674,.116),"07",.084)
-	lettering(self,Vector3(-.425,.674,.071),"入 口 值 守",.075)
+	Press.face(self,Vector3(-.779,.674,.116),Vector2(.117,.107),Print.TOKENS,Print.NUMBER,Basis.IDENTITY,.5)
+	Press.face(self,Vector3(-.415,.674,.071),Vector2(.462,.118),Print.PLATES,Print.CALL,Basis.IDENTITY,.52)
 	body=Parts.new(); body.phone()
 	handset=body.attach(self,"OxbloodReceiver"); handset.position=Parts.SET
 	body=Parts.new(); body.hook()
@@ -72,26 +74,26 @@ func install(_f,c):
 	var led=body.attach(self,"Pilot"); led.position=Parts.JEWEL
 	jewel=led.mesh.surface_get_material(0)
 	jewel.emission_enabled=true; jewel.roughness=.19
-	line=lettering(self,Vector3(.675,.443,.18),"",.048)
+	Print.display(self,Vector3(.684,.443,.178),Vector2(.171,.082))
+	line=lettering(self,Vector3(.684,.443,.18),"",.043)
 	body=Parts.new(); body.shuttle()
 	shuttle=body.attach(self,"Jog"); shuttle.position=Parts.RACK-Vector3.RIGHT*SPAN*.5
-	rail_hint=lettering(self,Vector3(-.795,-.255,.269),"拖动",.032)
+	rail_hint=Press.face(self,Vector3(-.795,-.255,.269),Vector2(.078,.044),Print.TOKENS,Print.SCRUB,Basis.IDENTITY,.5)
 	for id in Parts.KEYS:
 		body=Parts.new(); body.button(id)
 		var cap=body.attach(self,"Transport_"+id)
 		caps[id]=cap; cap.position=Parts.KEYS[id][0]+Vector3.BACK*.033
-		legends[id]=lettering(cap,Vector3(0,.002,.018),Parts.KEYS[id][2],.039)
+		var span=Vector2(minf(Parts.KEYS[id][1]-.038,.239),.074)
+		legends[id]=Press.face(cap,Vector3(0,.003,.018),span,Print.TOKENS,Print.keycap(Parts.KEYS[id][2]),Basis.IDENTITY,.53)
 	lamp=OmniLight3D.new(); add_child(lamp)
 	lamp.position=Vector3(.17,.434,.90); lamp.omni_range=1.9
 	lamp.light_color=Color("ffe3bc"); lamp.light_specular=.55
 	snap=AudioStreamPlayer3D.new(); add_child(snap)
 	snap.bus="SFX"; snap.stream=CLICK; snap.max_distance=9.; snap.unit_size=1.55
-	glass=MeshInstance3D.new(); add_child(glass); glass.position=CENTER+Vector3(0,0,.011)
-	var quad=QuadMesh.new(); quad.size=Vector2(WIDTH,.636); glass.mesh=quad
-	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var face=StandardMaterial3D.new()
-	face.albedo_color=Color("0b191b"); face.roughness=.24; face.metallic_specular=.21
-	quad.material=face
+	# The live tape temporarily overrides the idle glass on this same plane.
+	glass=Print.display(self,CENTER+Vector3(0,0,.011),Vector2(WIDTH,.636))
+	(glass.mesh as QuadMesh).material=glass.material_override
+	glass.material_override=null
 	idle=lettering(self,glass.position+Vector3.BACK*.002,"",.072,MINT)
 	# Update after the 8 Hz viewport advances; never drift a second clock.
 	process_priority=2; set_process(false)
@@ -113,6 +115,12 @@ func sync(c):
 	update_tape(c)
 	indicate()
 
+func tint(insert: MeshInstance3D,color: Color):
+	var enamel=insert.material_override as StandardMaterial3D
+	if enamel.albedo_color==color: return
+	enamel.albedo_color=color
+	enamel.emission=color
+
 func indicate():
 	var active=is_instance_valid(camera)
 	line.text="通话" if active else "来电" if ready_for_review else "内线"
@@ -120,8 +128,8 @@ func indicate():
 	jewel.albedo_color=enamel
 	jewel.emission=enamel if active or ready_for_review else Color.BLACK
 	for id in legends:
-		legends[id].modulate=BONE if active and (id=="end" or is_instance_valid(tape)) else Color("b7ad97")
-	rail_hint.modulate=BONE if is_instance_valid(tape) else Color("b7ad97")
+		tint(legends[id],BONE if active and (id=="end" or is_instance_valid(tape)) else Color("b7ad97"))
+	tint(rail_hint,BONE if is_instance_valid(tape) else Color("b7ad97"))
 
 func open(c,eye: Camera3D):
 	actions=c.actions
@@ -205,9 +213,9 @@ func _process(delta: float):
 		var cap=caps[id]
 		cap.position.z=move_toward(cap.position.z,Parts.KEYS[id][0].z+z,delta*.32)
 		if active and (id=="end" or is_instance_valid(tape)):
-			legends[id].modulate=AMBER if hover==id or pressed==id else BONE
+			tint(legends[id],AMBER if hover==id or pressed==id else BONE)
 	if active and is_instance_valid(tape):
-		rail_hint.modulate=AMBER if dragging or hover=="scrub" else BONE
+		tint(rail_hint,AMBER if dragging or hover=="scrub" else BONE)
 		shuttle.position.z=Parts.RACK.z+(-.0025 if dragging else .0015 if hover=="scrub" else 0.)
 	if not active and lift==0.:
 		for id in caps: caps[id].position.z=Parts.KEYS[id][0].z+.033
@@ -222,7 +230,7 @@ func strike(id: String):
 	var cap=caps[id]
 	pressed=id; dwell=.094
 	cap.position.z=Parts.KEYS[id][0].z+.021
-	legends[id].modulate=AMBER
+	tint(legends[id],AMBER)
 	if id=="end":
 		actions.finish()
 		return

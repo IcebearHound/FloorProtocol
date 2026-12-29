@@ -12,6 +12,7 @@ const COUNTER=Vector3(0,.990,-4.548)
 const FOOT=.035
 const TOP=.955
 const RADIUS=.135
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 
 static func well(slot: int) -> Vector3:
 	var x=[-.367,.367,-.725,.725][slot%4]
@@ -137,12 +138,11 @@ func install(ward,c):
 		if node is MeshInstance3D and node.position.is_equal_approx(Vector3(0,.935,-5)):
 			node.hide()
 		elif node is Label3D and node.text=="03  /  配餐台":
-			node.rotation.x=0.
-			node.position=Vector3(0,.56,-4.39)
-			node.pixel_size=.00238
+			node.hide()
 	stove()
 	var body=attach(ward,"BainMarie")
 	body.position=Vector3(0,0,-5)
+	Print.pass_plate(ward)
 	# Each indicator follows a particular physical bowl as it leaves.
 	var lens=StandardMaterial3D.new()
 	lens.albedo_color=Color("ffc26c"); lens.emission_enabled=true

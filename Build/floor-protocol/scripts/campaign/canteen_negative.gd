@@ -4,7 +4,7 @@ extends "res://scripts/campaign/shift_fittings.gd"
 const Counter=preload("res://scripts/campaign/safe07_counter_service.gd")
 const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
 const Paint=preload("res://scripts/campaign/isolation_ward.gd")
-const Signs=preload("res://scripts/campaign/scene_wayfinding.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const SERVER="cast/psx/Character_Female_03"
 static var dressing: ArrayMesh
 static var cooker: ArrayMesh
@@ -82,13 +82,11 @@ func room_slice(scene: Node3D,f):
 		joinery.threshold()
 		dressing=joinery.bake()
 	fixture(scene,"IntakeJoinery",dressing)
+	counter_medallions(scene)
 
 func breakfast(scene: Node3D,f,bowl: bool,number: String):
-	var board=f.group(scene,Vector3(0,2.255,-7.81))
-	Signs.enamel(board,Vector3.ZERO,Vector3(3.7,.872,.038),Color("603526"))
-	Signs.enamel(board,Vector3(0,.39,.023),Vector3(3.69,.04,.005),Color("e7b376"))
-	f.ink(board,Vector3(0,.155,.031),"03       /       集 中 配 餐",.167)
-	f.ink(board,Vector3(0,-.163,.031),"早餐     ·     本批 13 份" if bowl else "早餐     ·     12 份    撤 1 份",.15,"ffb586")
+	var board=f.meal_board(scene)
+	board.text="早餐     ·     本批 13 份" if bowl else "早餐     ·     12 份    撤 1 份"
 	if not cooker:
 		var hot=HotPlate.new()
 		hot.stove()
@@ -101,19 +99,13 @@ func breakfast(scene: Node3D,f,bowl: bool,number: String):
 		stand=easel.bake()
 	fixture(scene,"BainMarie",cooker,Vector3(0,0,-5))
 	fixture(scene,"Thirteen",pan,HotPlate.EXTRA-Vector3.UP*(HotPlate.FOOT+.014))
-	f.ink(scene,Vector3(0,.56,-4.39),"03  /  配餐台",.097,"f2e2b8")
+	Print.pass_plate(scene)
 	var holder=f.group(scene,Vector3(.319,1.142,-4.764),-.12)
 	holder.rotation.x=-.32
 	fixture(holder,"SpringHinge",stand)
-	f.slab(holder,Vector3(0,.012,.023),Vector3(.492,.358,.01),"e8dec0")
-	f.ink(holder,Vector3(0,.105,.03),"早餐签领     /    07",.042,"203435")
-	f.slab(holder,Vector3(0,.064,.03),Vector3(.448,.005,.002),"203435")
-	f.ink(holder,Vector3(0,.02,.03),"12    S-"+number+"     已领",.044,"203435")
+	f.docket(holder,number)
 	if bowl:
-		var ticket=f.group(holder,Vector3(.014,-.086,.048))
-		ticket.rotation.z=.061
-		f.slab(ticket,Vector3.ZERO,Vector3(.494,.117,.007),"d6ab77")
-		f.ink(ticket,Vector3(0,0,.007),"13    S-"+number+"     餐票",.049,"75291b")
+		f.meal_ticket(holder,number)
 		after_heat(scene)
 
 # Unlike the live kettle this wisp only advances when the head advances.

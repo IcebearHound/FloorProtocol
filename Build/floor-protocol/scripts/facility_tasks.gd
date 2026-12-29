@@ -5,6 +5,15 @@ var scene: Node3D
 const VALVES=["facility_inlet","facility_outlet"]
 const TEETH=4
 var panel
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const HEADERS={
+	"facility_office":Rect2i(4,3,1078,173),"facility_cold":Rect2i(1090,3,1078,173),
+	"facility_dense":Rect2i(4,184,1078,173),"facility_hub":Rect2i(1090,184,1078,173)
+}
+const SCREENS={
+	"facility_office":Rect2i(3,629,620,308),"facility_dense":Rect2i(631,629,620,308),
+	"facility_hub":Rect2i(3,943,620,308)
+}
 
 const JOBS={
 	"facility_office":{"title":"办公终端 · 提取通信授权", "pos":Vector3(-11,1.4,-33.7),"duration":5.0,"required":true},
@@ -37,6 +46,18 @@ func build():
 			panel.install_valve(root,key)
 		else:
 			preload("res://scripts/campaign/safe07_stations.gd").instrument(root,key)
+			nameplate(root,key)
+
+func nameplate(root: Node3D,key: String):
+	var housing=root.get_node("Housing")
+	if housing.has_node("Title"): return
+	var label=root.get_node("Label")
+	label.hide()
+	Press.face(housing,label.position,Vector2(.646,.129),"lift/plant",HEADERS[key],Basis.IDENTITY,.32).name="Title"
+	# Keep the live lamp above the glass, clear of the sign and progress strip.
+	root.get_node("Lamp").position=Vector3(.2,.191,.071)
+	if SCREENS.has(key):
+		Press.face(housing,Vector3(0,.035,.074),Vector2(.451,.222),"lift/meter",SCREENS[key],Basis.IDENTITY,.66)
 
 func reset():
 	game.state["facility_done"]={}

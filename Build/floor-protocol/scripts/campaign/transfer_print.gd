@@ -3,6 +3,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## No second inventory entry, cutaway, input lock, or suspension of the shift.
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Hand=preload("res://scripts/campaign/intake_band.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
 const EXPOSURE=1.85
 var still
 var hand
@@ -27,16 +28,16 @@ func install(game,folder: Node3D):
 	plate(clip,Vector3.ZERO,Vector3(.057,.028,.004),WIRE)
 	plate(clip,Vector3(0,.005,.003),Vector3(.022,.003,.002),PAPER)
 	var no="S-"+str(c.public.code)
-	serial=print_on(card,Vector3(-.102,-.101,.004),no,.024,INK)
-	print_on(card,Vector3(.057,-.101,.004),"07   /   08:20:05",.019,TEAL)
+	# Only the time is preprinted. The exposure and both identification
+	# fields still belong to this guest, including after a reconnect.
+	Press.face(card,Vector3(0,-.100,.0025),Vector2(.314,.039),"records/desk",Rect2i(6,889,1242,139))
+	serial=print_on(card,Vector3(-.091,-.100,.0035),no,.024,INK)
 	if c.public.evidence.has("morning_stub"):
-		stub=mount(card,Vector3(.065,-.141,.01))
+		stub=mount(card,Vector3(.065,-.149,.006))
 		stub.rotation.z=-.071
 		plate(stub,Vector3.ZERO,Vector3(.175,.063,.002),Color("e4b475"))
-		plate(stub,Vector3(-.064,0,.002),Vector3(.045,.063,.002),WIRE)
-		print_on(stub,Vector3(-.064,0,.004),"13",.023)
-		bed=print_on(stub,Vector3(.018,.001,.004),"",.021,INK)
-		for i in 6: plate(stub,Vector3(.086,-.026+i*.01,.003),Vector3(.004,.003,.001),INK)
+		Press.face(stub,Vector3(0,0,.0016),Vector2(.175,.063),"records/desk",Rect2i(7,1044,624,201))
+		bed=print_on(stub,Vector3(.029,0,.0026),"",.028,INK)
 	for item in card.find_children("*","GeometryInstance3D",true,false): layer_items.append(item)
 	card.hide()
 	# The desk lamp spills onto the loose print and carbon copy.

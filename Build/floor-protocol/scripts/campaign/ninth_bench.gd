@@ -2,14 +2,20 @@ extends Node3D
 ## The joint shift uses the faces of the existing eleven service blocks.
 ## Leave the targets and their labels intact for a normal inspection round.
 const Clock=preload("res://scripts/campaign/ninth_shift.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
 const PATH="res://assets/cast_detail/night_ward/"
 const INK=Color("1f2523")
-const BLOOD=Color("9a3020")
+const PUNCH="records/punch"
+const HEADERS=[0,198,398,597,794,988,1184]
+const LENSES=[2,142,282,421,559,698,837,974,1112,1253]
+const TICKETS=[Rect2i(8,244,610,255),Rect2i(637,244,610,255)]
+const SHEET=Vector2(.398,.412)
+const PROOF=Vector2(896,928)
 var pages={}
+var margins={}
 var clocks={}
 var glass=SphereMesh.new()
 var die=[]
-var digits: Font
 var body: Font
 var receipt=BoxMesh.new()
 
@@ -37,10 +43,35 @@ func type(root: Node3D,at: Vector3,line: String,height: float,ink: Color,font: F
 	root.add_child(mark)
 	return mark
 
+# Typeset the margins around the original carbon handwriting. Both the
+# physical sheet and its magnified view use these same proof coordinates.
+func page_prints(index: int) -> Array:
+	return [
+		["records/ledger",Press.strip(HEADERS,index,1105),Rect2(0,0,896,202)],
+		[PUNCH,Rect2i(6,824,610,230),Rect2(620,676,268,104)],
+		["records/ledger",Rect2i(3,1187,1099,234),Rect2(0,780,896,148)]
+	]
+
+func print_margin(board: Node3D,key: String,index: int):
+	margins[key]=[]
+	for part in page_prints(index):
+		var dest: Rect2=part[2]
+		var at=(dest.get_center()/PROOF-Vector2(.5,.5))*SHEET
+		var ink=Press.face(board,Vector3(at.x,-at.y,.0018),dest.size/PROOF*SHEET,part[0],part[1],Basis.IDENTITY,.35)
+		ink.visibility_range_end=12.
+		var mat=ink.material_override as StandardMaterial3D
+		margins[key].append({"atlas":mat.albedo_texture,"source":Rect2(part[1]),"dest":dest})
+
+func read_page(canvas: CanvasItem,key: String,paper: Rect2):
+	canvas.draw_texture_rect(pages[key],paper,false)
+	for part in margins[key]:
+		var dest: Rect2=part.dest
+		var area=Rect2(paper.position+dest.position/PROOF*paper.size,dest.size/PROOF*paper.size)
+		canvas.draw_texture_rect_region(part.atlas,area,part.source)
+
 func build(g,switches: Dictionary):
 	name="NinthShift"
 	hide()
-	digits=load("res://assets/fonts/Oswald-Variable.ttf")
 	body=load("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 	glass.radius=.044
 	glass.height=.088
@@ -66,7 +97,7 @@ func build(g,switches: Dictionary):
 		var board=mount(self,g.orders.stations.stock("record",i if i in [0,5] else 1))
 		board.global_transform=g.orders.labels[key].global_transform
 		var copy=QuadMesh.new()
-		copy.size=Vector2(.398,.412)
+		copy.size=SHEET
 		var page=load(PATH+"slip_%02d.res"%(i+1))
 		pages[key]=page
 		var paper=ShaderMaterial.new()
@@ -74,12 +105,14 @@ func build(g,switches: Dictionary):
 		paper.set_shader_parameter("page",page)
 		copy.material=paper
 		mount(board,copy,Vector3(0,0,.001),12.)
+		print_margin(board,key,i)
 	for key in Clock.PRESS:
 		install(key,switches[key].root.global_transform)
 
 func install(key: String,pose: Transform3D):
 	var face=mount(self,load(PATH+"ninth_case.res"))
 	face.global_transform=pose
+	Press.face(face,Vector3(0,.263,.054),Vector2(.467,.074),PUNCH,Rect2i(7,6,1240,221)).visibility_range_end=16.
 	var lever=mount(face,load(PATH+"ninth_press.res"),Vector3(.207,.125,.094),13.)
 	var lights=[]
 	for i in 9:
@@ -88,15 +121,20 @@ func install(key: String,pose: Transform3D):
 		lamp.scale.z=.38
 		lamp.material_override=die[0]
 		lights.append(lamp)
-		type(face,at+Vector3.BACK*.018,str(i+1),.051,INK,digits)
+		# The outer annulus is real glass. Leave it exposed to show
+		# the spring count, including the ninth bulb's release cue.
+		var numeral=Press.tile(LENSES,[512,676],i)
+		Press.face(face,at+Vector3.BACK*.018,Vector2(.041,.048),PUNCH,numeral).visibility_range_end=8.
 	var card=Node3D.new()
 	card.position=Vector3(0,-.235,.075)
 	card.rotation.x=-.35
 	face.add_child(card)
 	card.hide()
 	mount(card,receipt,Vector3(0,-.074,0),10.)
-	var stamp=type(card,Vector3(0,-.044,.003),"09   /   替 班",.035,BLOOD,body)
-	var signed_by=type(card,Vector3(0,-.101,.003),"",.032,INK,body)
+	var ticket=Press.face(card,Vector3(0,-.074,.0025),Vector2(.354,.148),PUNCH,TICKETS[0],Basis.IDENTITY,.35)
+	ticket.visibility_range_end=10.
+	var stamp={"face":ticket,"text":"09   /   替 班"}
+	var signed_by=type(card,Vector3(0,-.099,.0035),"",.032,INK,body)
 	clocks[key]={"lever":lever,"bulbs":lights,"card":card,"stamp":stamp,"signature":signed_by,
 		"step":0,"light":0,"pull":0.}
 
@@ -131,6 +169,9 @@ func sync(g,delta: float):
 		device.card.visible=printed
 		if not printed: continue
 		device.card.scale.y=clampf((s.elapsed-stub.at)*3.,.01,1.)
-		device.stamp.text="09   /   签 退" if spent else "09   /   替 班"
+		var heading="09   /   签 退" if spent else "09   /   替 班"
+		if device.stamp.text!=heading:
+			device.stamp.text=heading
+			Press.change(device.stamp.face,PUNCH,TICKETS[int(spent)],.35)
 		var name_tag=str(stub.get("taken",stub.signed)).strip_edges().replace("\n"," ").replace("\r"," ")
 		device.signature.text=name_tag.left(9)

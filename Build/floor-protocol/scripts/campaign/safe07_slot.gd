@@ -3,6 +3,8 @@ extends Node3D
 ## the two rows of pilot lights and the numbered carbon copy.
 const Knock=preload("res://scripts/campaign/safe07_knock.gd")
 const Dorm=preload("res://scripts/campaign/safe07_door_cast.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 var door: String
 var paper: Node3D
 var flap: Node3D
@@ -16,11 +18,11 @@ var runner: Node3D
 func build(c,f,key: String):
 	door=key; position=Vector3(-.075,.082,.008)
 	f.fit(self,"Receiver",func(die): die.hatch(true,Knock.LIMIT+1))
-	f.ink(self,Vector3(-.235,.043,.033),"配  餐",.05,"e2d7b8")
+	Press.face(self,Vector3(-.235,.043,.033),Vector2(.137,.091),Print.TOKENS,Print.MEAL,Basis.IDENTITY,.46)
 	var lens=SphereMesh.new()
 	lens.radius=.0165; lens.height=.033; lens.radial_segments=16; lens.rings=6
 	for line in 2:
-		f.ink(self,Vector3(-.099,Dorm.pilot(line,0).y,.033),"敲" if not line else "回",.033,"ffce8a" if not line else "bcf4e6")
+		Press.face(self,Vector3(-.099,Dorm.pilot(line,0).y,.033),Vector2(.043,.042),Print.TOKENS,Print.TAP if not line else Print.REPLY,Basis.IDENTITY,.64)
 		for i in Knock.LIMIT+1:
 			var lamp=f.painted(self,Dorm.pilot(line,i)+Vector3.BACK*.012,lens,"ffc078" if line==0 else "a0ffea",true)
 			lamp.scale.z=.45

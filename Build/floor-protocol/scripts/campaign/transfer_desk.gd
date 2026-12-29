@@ -1,6 +1,8 @@
 extends Node3D
 ## A carbon copy pulls out from under the register. The numbered meal stub
 ## appears only after the authoritative comparison, including on reconnect.
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const PAGES=[Rect2i(6,7,408,665),Rect2i(424,7,406,665)]
 var game
 var carbon: Node3D
 var photo
@@ -15,18 +17,16 @@ func build(g,scene: Node3D):
 	var folder=Node3D.new(); add_child(folder)
 	folder.position=Vector3(-17,.844,-6.44); folder.rotation.y=.19
 	var paper=w.mat("efe4c4",0,.91,.17)
-	var ink=w.mat("68574c")
+	var flat=Basis(Vector3.RIGHT,-PI/2)
 	w.box(Vector3.ZERO,Vector3(.85,.035,.55),m.green,false,folder)
-	for side in [-1,1]:
-		w.box(Vector3(.202*side,.032,0),Vector3(.373,.024,.51),paper,false,folder)
-		for i in 11:
-			w.box(Vector3(.202*side,.045,-.15+i*.034),Vector3(.315,.001,.002),ink,false,folder)
-		w.box(Vector3(.272*side,.045,.02),Vector3(.002,.001,.37),m.red,false,folder)
+	for i in 2:
+		var x=.404*i-.202
+		w.box(Vector3(x,.032,0),Vector3(.373,.024,.51),paper,false,folder)
+		Press.face(folder,Vector3(x,.045,0),Vector2(.372,.509),"records/desk",PAGES[i],flat)
 	for i in 3: w.tube(Vector3(-.045,.052,-.17+i*.17),Vector3(.045,.052,-.17+i*.17),.008,m.brass,folder)
-	w.box(Vector3(.208,.046,-.195),Vector3(.31,.003,.032),m.red,false,folder)
 	carbon=Node3D.new(); folder.add_child(carbon)
 	w.box(Vector3(0,.059,0),Vector3(.32,.009,.39),w.mat("536c71",0,.8,.14),false,carbon)
-	for i in 9: w.box(Vector3(0,.065,-.128+i*.032),Vector3(.271,.002,.003),paper,false,carbon)
+	Press.face(carbon,Vector3(0,.0645,0),Vector2(.319,.389),"records/desk",Rect2i(841,7,408,665),flat)
 	photo=preload("res://scripts/campaign/transfer_print.gd").new()
 	add_child(photo); photo.install(game,folder)
 	var lamp_at=Vector3(-17.63,.84,-6.28)
@@ -47,16 +47,10 @@ func build(g,scene: Node3D):
 	handset=w.box(bank+Vector3(-.105,.04,.19),Vector3(.079,.33,.075),m.red,false,self)
 	for side in [-1,1]: w.box(Vector3(0,.157*side,.03),Vector3(.124,.09,.105),m.red,false,handset)
 	lamp=w.box(bank+Vector3(.08,-.1,.16),Vector3(.095,.059,.023),m.red_emit,false,self)
-	mark(self,"07 / 接应",bank+Vector3(0,-.265,.12),0,.0023,Color("ffe4b0"))
-	mark(self,"B–07",Vector3(21,.47,6.44),0,.0025,Color("ffe4b0"))
+	Press.face(self,bank+Vector3(0,-.265,.112),Vector2(.458,.098),"records/emergency",Rect2i(9,1126,1006,207))
 	var phone=scene.get_node("office_desk_phone_with_cable")
 	phone.scale=Vector3.ONE*1.42
 	phone.position.y=.85
-
-func mark(parent: Node3D,word: String,at: Vector3,angle: float,scale_px: float,ink: Color):
-	var tag=Label3D.new(); parent.add_child(tag)
-	tag.position=at; tag.rotation.x=angle; tag.text=word; tag.font=game.world.font
-	tag.pixel_size=scale_px; tag.font_size=32; tag.outline_size=0; tag.modulate=ink
 
 func _process(delta):
 	if not is_visible_in_tree(): return

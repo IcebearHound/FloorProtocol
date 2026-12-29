@@ -274,6 +274,8 @@ func build():
 	if OS.has_environment("FLOOR_BAKE_MAP"):
 		load("res://dev/bake_editable_floor.gd").bake(self)
 		return
+	load("res://scripts/ward_press.gd").fit(self)
+	load("res://scripts/campaign/safe07_floor_print.gd").fit(self,dressing,labels)
 	spawn_threat_views()
 
 func spawn_threat_views():

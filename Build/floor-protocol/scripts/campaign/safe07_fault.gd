@@ -76,6 +76,14 @@ func install(chapter):
 			for i in part.mesh.get_surface_count():
 				var mat=part.get_active_material(i)
 				if mat is StandardMaterial3D and mat.emission_enabled: strips[mat]=mat.emission_energy_multiplier
+	# The fitted signs have independent lamp finishes, including the ones
+	# on the original rails outside FacilityJoinery. Don't cut the power
+	# to the public concourse or the battery-operated indicators.
+	var floor_root=bays.get_parent() if bays else game.world
+	for insert in get_tree().get_nodes_in_group(&"safe07_enamel"):
+		if not floor_root.is_ancestor_of(insert): continue
+		var lamp=insert.material_override as StandardMaterial3D
+		if lamp.emission_enabled: strips[lamp]=lamp.emission_energy_multiplier
 	var audio=game.sound
 	if not audio.spatial_pool.is_empty() and not audio.samples.has("safe07_trip"):
 		audio.samples.safe07_trip=Sound.contact(true)

@@ -9,8 +9,14 @@ const JADE=Color("175550")
 const INK=Color("203b39")
 const FADED=Color("877d66")
 const VERMILION=Color("ac3724")
+# Columns: register / exam / meal / meal collected. Rows: stamped / next / later.
+const SEAL_X=[7,319,624,930,1248]
+const SEAL_Y=[8,426,843,1249]
 const STAMPS=[["register","登记"],["medical","体检"],["meal","用餐"]]
 const RECORDS=[["morning_knock","08:20  门外的声音","notifications"],["morning_echo","投递口","juxin"],["morning_list","早餐名单","tasks"],["morning_log","医务门禁","network"]]
+# Only an opened pass needs these sheets; the field dial calls stamp() statically.
+var stock: Texture2D=load("res://assets/safe07/printing/reception/pass.png")
+var seals: Texture2D=load("res://assets/safe07/printing/reception/seals.png")
 var resident={}
 var room=""
 var serial=""
@@ -18,7 +24,7 @@ var repeated=false
 var morning=false
 var bed=-1
 
-# The field dial and paper seals use the same etched marks.
+# The field dial still needs a tintable, unlabelled mark inside its progress arc.
 static func stamp(canvas: CanvasItem,at: Vector2,kind: String,ink: Color):
 	canvas.draw_set_transform(at)
 	match kind:
@@ -48,10 +54,17 @@ func issue(c):
 	name="ResidentPass"
 	custom_minimum_size.y=(108 if morning else 218)+(55 if resident.get("meal_taken",false) else 0)+(46 if repeated else 0)
 	mouse_filter=MOUSE_FILTER_IGNORE
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	accessibility_name="SAFE-07  "+("待登记" if serial.is_empty() else serial+"  "+room)
 	for pair in STAMPS:
 		if resident.get(pair[0],false): accessibility_name+="  "+pair[1]+"完成"
 	if repeated: accessibility_name+="  12 和 13 的登记号相同"
+	accessibility_description="临时安置"
+	if room.is_empty(): accessibility_description+="，未领腕带"
+	if resident.get("meal_taken",false):
+		if not resident.get("meal",false): accessibility_description+="，已领餐"
+		accessibility_description+="，12  "+serial+("  已横筷" if resident.get("rested_sticks",false) else "  配餐联")
+		if repeated: accessibility_description+="，13  "+serial+"  早餐名单"
 	queue_redraw()
 
 func page(apps):
@@ -115,56 +128,46 @@ func reveal(scroll: ScrollContainer,column: Control,note: Label):
 func print_at(x: float,y: float,text: String,height: int,color: Color,width=-1.,font=FACE):
 	draw_string(font,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT,width,height,color)
 
-func tear(y: float):
-	draw_dashed_line(Vector2(8,y),Vector2(size.x-8,y),FADED,1.,6.)
-	for x in [0.,size.x]:
-		draw_circle(Vector2(x,y),7,Color("191a1e"),true,-1,true)
+# The phone and the map give the same pass different widths. Stretch only
+# the unprinted centre; both end labels and the perforations stay legible.
+func strip(y: float,h: float,top: int,bottom: int,header:=false):
+	var cuts=[0,353,923,1254] if header else [0,244,900,1254]
+	var left=119. if header else 65.
+	var right=96.
+	var fit=minf(1.,size.x/(left+right+76.))
+	var edges=[0.,roundf(left*fit),size.x-roundf(right*fit),size.x]
+	for i in 3:
+		var src=Rect2(cuts[i],top,cuts[i+1]-cuts[i],bottom-top)
+		draw_texture_rect_region(stock,Rect2(edges[i],y,edges[i+1]-edges[i],h),src)
 
-func coupon(y: float,number: String,ink: Color):
-	draw_rect(Rect2(15,y,49,34),ink)
-	print_at(15,y+27,number,25,PAPER,49,DIGITS)
-	print_at(82,y+26,serial,25,ink,-1,DIGITS)
-	draw_line(Vector2(81,y+31),Vector2(168,y+31),ink,1.)
-	var caption="配餐联" if number=="12" else "早餐名单"
-	if number=="12" and resident.get("rested_sticks",false):
-		for i in [0,6]:
-			draw_line(Vector2(size.x-146,y+14+i),Vector2(size.x-100,y+14+i),INK,3.,true)
-			draw_line(Vector2(size.x-145,y+14+i),Vector2(size.x-133,y+14+i),VERMILION,4.,true)
-		caption="已横筷"
-	print_at(size.x-90,y+24,caption,17,ink,78)
+func coupons(y: float):
+	strip(y,5,635,654)
+	if resident.get("rested_sticks",false):
+		strip(y+5,50,836,1027)
+	else:
+		strip(y+5,50,654,831)
+	print_at(82,y+37,serial,25,JADE,-1,DIGITS)
+	if repeated:
+		strip(y+55,46,1032,1251)
+		print_at(82,y+85,serial,25,VERMILION,-1,DIGITS)
 
 func _draw():
 	var w=size.x
-	draw_rect(Rect2(Vector2.ZERO,size),PAPER)
-	draw_rect(Rect2(0,0,w,46),JADE)
-	for i in 3:
-		var x=17.+12.*i
-		draw_polyline(PackedVector2Array([Vector2(x,15),Vector2(x+6,23),Vector2(x,31)]),PAPER,3.,true)
-	print_at(65,33,"SAFE-07",25,PAPER,-1,DIGITS)
-	print_at(w-118,30,"临时安置",18,PAPER,107)
+	strip(0,46,1,181,true)
+	draw_texture_rect_region(stock,Rect2(0,46,w,62),Rect2(1,184,1252,207))
 	print_at(19,91,serial if serial else "待登记",34 if serial else 24,INK,-1,DIGITS if serial else FACE)
 	print_at(w-178,89,room if room else "未领腕带",21,JADE if room else FADED,166)
 	if not morning: impressions(w)
 	if resident.get("meal_taken",false):
-		var edge=108 if morning else 218
-		tear(edge)
-		coupon(edge+11,"12",JADE)
-		if repeated: coupon(edge+57,"13",VERMILION)
+		coupons(108 if morning else 218)
 
 func impressions(w: float):
-	draw_line(Vector2(17,105),Vector2(w-17,105),FADED,1.)
+	draw_texture_rect_region(stock,Rect2(0,108,w,110),Rect2(1,392,1252,241))
 	var current=true
 	for i in STAMPS.size():
-		var pair=STAMPS[i]
-		var done=resident.get(pair[0],false)
-		var ink=JADE if done else VERMILION if current else FADED
-		var at=Vector2(w*(i+.5)/3.,149)
+		var done=resident.get(STAMPS[i][0],false)
+		var row=0 if done else 1 if current else 2
+		var col=3 if i==2 and not done and resident.get("meal_taken",false) else i
+		var src=Rect2(SEAL_X[col],SEAL_Y[row],SEAL_X[col+1]-SEAL_X[col],SEAL_Y[row+1]-SEAL_Y[row])
+		draw_texture_rect_region(seals,Rect2(roundf(w*(i+.5)/3.)-34,115,68,91),src)
 		if not done: current=false
-		draw_circle(at,30,ink,false,2.2,true)
-		if done:
-			draw_circle(at,26,ink,false,1.,true)
-			draw_circle(at+Vector2(24,18),11,JADE,true,-1,true)
-			draw_polyline(PackedVector2Array([at+Vector2(18,18),at+Vector2(23,23),at+Vector2(30,14)]),PAPER,2.,true)
-		stamp(self,at,pair[0],ink)
-		var label="已领餐" if i==2 and not done and resident.get("meal_taken",false) else pair[1]
-		print_at(at.x-49,204,label,18,ink,98)

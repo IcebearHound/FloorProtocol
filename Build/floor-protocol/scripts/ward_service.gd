@@ -11,7 +11,7 @@ const LAYOUT={
 }
 const EDGE=Color("514c3b")
 
-func sheet(where: Node3D,key: String):
+func sheet(where: Node3D,key: String,world):
 	var place=LAYOUT[key]
 	var plane=Node3D.new()
 	plane.name=key.to_pascal_case()
@@ -32,7 +32,13 @@ func sheet(where: Node3D,key: String):
 	var face=QuadMesh.new(); face.size=size
 	var paper=ShaderMaterial.new()
 	paper.shader=PRINT
-	paper.set_shader_parameter("print_run",load(ROOT+key+".res"))
+	var run: Texture2D
+	match key:
+		"roster": run=preload("res://assets/safe07/printing/visitor.png")
+		"return": run=preload("res://assets/safe07/printing/shutdown.png")
+		"survey":
+			run=preload("res://scripts/campaign/safe07_wall_plan.gd").issue(plane,world,place[0])
+	paper.set_shader_parameter("print_run",run)
 	paper.set_shader_parameter("damp",preload("res://assets/cast_detail/night_ward/wick.res"))
 	paper.set_shader_parameter("tooth",preload("res://assets/library/residential_surfaces/Concrete033_2K_Normal.jpg"))
 	paper.set_shader_parameter("peering",key=="roster")
@@ -77,4 +83,4 @@ static func fit(map: Node3D,world):
 	where.add_child(escapement)
 	escapement.fit(world.game)
 	for run in RUNS: part(where,run,24.)
-	for key in LAYOUT: new().sheet(where,key)
+	for key in LAYOUT: new().sheet(where,key,world)

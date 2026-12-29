@@ -11,7 +11,15 @@ void vertex(){
 }
 
 void fragment(){
-	vec3 ink=texture(print_run,UV).rgb;
+	// Register the eye cutout to the physical sight line of the old
+	// board. The outer border and all four corners remain pinned.
+	vec2 paper_uv=UV;
+	if(peering){
+		vec2 point=vec2(658.,690.)/vec2(1024.,1440.);
+		vec2 center=vec2(694.,648.)/vec2(1058.,1487.);
+		paper_uv+=(center-point)*min(UV/point,(1.-UV)/(1.-point));
+	}
+	vec3 ink=texture(print_run,paper_uv).rgb;
 	if(OUTPUT_IS_SRGB) ink*=ink;
 	vec3 humidity=texture(damp,UV*.521).rgb;
 	vec3 edges=texture(damp,UV*vec2(1.62,1.95)).rgb;
@@ -25,14 +33,14 @@ void fragment(){
 		// One print has two depths. The red portrait watches the observer,
 		// but does not report their position or respond to hidden threats.
 		vec2 at=UV*vec2(1024.,1440.)-vec2(658.,690.);
-		float aperture=abs(at.y+at.x*.05556)+.0066*at.x*at.x;
-		float envelope=1.-smoothstep(17.5,19.25,aperture);
+		float aperture=abs(at.y+at.x*.02)+.0039*at.x*at.x;
+		float envelope=1.-smoothstep(36.,41.,aperture);
 		vec2 focus=vec2(observer.x,-observer.y-.061)/max(.74,observer.z);
-		vec2 shift=vec2(14.,4.)*clamp(focus,vec2(-1.),vec2(1.));
+		vec2 shift=vec2(20.,7.)*clamp(focus,vec2(-1.),vec2(1.));
 		float softness=clamp(length(fwidth(at))*.4,.46,13.);
-		float eye=1.-smoothstep(16.2-softness,16.2+softness,length(at-shift));
+		float eye=1.-smoothstep(21.5-softness,21.5+softness,length(at-shift));
 		float reflection=1.-smoothstep(3.7-softness,3.7+softness,length(at-shift-vec2(4.,-5.)));
-		vec3 bone=vec3(.886,.761,.521);
+		vec3 bone=ink;
 		ink=mix(ink,mix(bone,vec3(.007,.033,.032),eye*(1.-reflection)),envelope);
 	}
 	ink=mix(ink,vec3(.782,.666,.427),.46*transfer);

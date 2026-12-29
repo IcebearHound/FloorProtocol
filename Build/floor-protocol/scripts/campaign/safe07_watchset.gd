@@ -8,11 +8,12 @@ const SET=Vector3(.626,.079,.288)
 const POST=Vector3(.426,-.275,.209)
 const TAIL=Vector3(0,-.266,.025)
 const RACK=Vector3(-.244,-.256,FACEPLANE)
+# Printed insert index follows the travel centre and the physical width.
 const KEYS={
-	"back":[Vector3(-.614,-.363,.261),.306,"←   上一帧"],
-	"next":[Vector3(-.276,-.363,.261),.306,"下一帧   →"],
-	"replay":[Vector3(.114,-.363,.261),.366,"R    重播"],
-	"end":[Vector3(.735,.662,.132),.267,"挂断"],
+	"back":[Vector3(-.614,-.363,.261),.306,0],
+	"next":[Vector3(-.276,-.363,.261),.306,1],
+	"replay":[Vector3(.114,-.363,.261),.366,2],
+	"end":[Vector3(.735,.662,.132),.267,3],
 }
 const JEWEL=Vector3(.545,.444,.19)
 const STEEL=Color("9ba19d")

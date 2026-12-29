@@ -1,6 +1,7 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## Held copy of the green binder. The world copy remains on the floor or
 ## in the other actor's hands; it must never cover its own reader.
+const Press=preload("res://scripts/campaign/safe07_print.gd")
 var serial: Label3D
 
 func build():
@@ -11,13 +12,9 @@ func build():
 	plate(self,Vector3(-.112,0,-.012),Vector3(.015,.301,.034),Color("183530"))
 	plate(self,Vector3(-.099,0,.003),Vector3(.003,.295,.002),INK)
 	plate(self,Vector3(.083,.153,-.015),Vector3(.05,.022,.004),PAINT)
-	plate(self,Vector3(.008,.059,.004),Vector3(.172,.122,.003),PAPER)
-	plate(self,Vector3(.008,.105,.006),Vector3(.172,.03,.002),WIRE)
-	print_on(self,Vector3(.008,.104,.0075),"07   /   隔 离 区",.016)
-	print_on(self,Vector3(.008,.065,.0065),"出楼档案",.027,INK)
-	serial=print_on(self,Vector3(-.03,.025,.0065),"07",.017,INK)
-	for i in 13:
-		plate(self,Vector3(.014+i*.0054,.025,.0065),Vector3(.0014+.0011*(i%2),.021,.001),INK)
+	plate(self,Vector3(.008,.059,.004),Vector3(.172,.112,.003),PAPER)
+	Press.face(self,Vector3(.008,.059,.0065),Vector2(.172,.112),"records/custody",Rect2i(614,840,635,409))
+	serial=print_on(self,Vector3(-.028,.026,.0075),"07",.019,INK)
 	for y in [.11,-.11]:
 		plate(self,Vector3(-.088,y,.004),Vector3(.01,.007,.002),TRIM)
 	plate(self,Vector3(0,-.064,.005),Vector3(.234,.014,.004),INK)

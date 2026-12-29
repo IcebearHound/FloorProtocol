@@ -14,6 +14,7 @@ var film: Control
 var item: Dictionary
 var caption=""
 var serial=""
+var shelter_art: Texture2D
 var crop_center=Vector2.INF
 var photo=false
 const RECEIVERS=["five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction"]
@@ -58,6 +59,11 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		var index=preload("res://scripts/campaign/record_index.gd")
 		if row.fact in index.PAPERS or row.fact in index.MARKS:
 			serial=str(c.public.get("code",""))
+			if not serial.is_empty() and SHELTER_COPIES.has(row.fact):
+				shelter_art=load("res://assets/safe07/printing/reception/archive.png")
+				texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+				var copy=SHELTER_COPIES[row.fact]
+				accessibility_name="SAFE-07  "+copy[1]+("  S-"+serial if copy[2] else "")
 		elif row.fact in ["exchange_carbon","exchange_101"]:
 			still=preload("res://assets/switchboard/extension07.png")
 			caption="分机  /  07" if row.fact=="exchange_carbon" else "分机  /  101"
@@ -230,33 +236,24 @@ func slip():
 		draw_string(Ink.BODY,Vector2(-164,16),title,HORIZONTAL_ALIGNMENT_CENTER,328,clampi(305/maxi(title.length(),1),16,32),DARK)
 		slab(Rect2(-50,-131,100,35),Color("d0b885aa"),1)
 
-# Keep the same fields in register across both slips. A claim at the
-# door is a quotation, not proof that the speaker was a doctor.
+# Trim, accessible transcript and whether the perforated stub takes a
+# session number. The claim at the door stays a quote, not a signed entry.
+const SHELTER_COPIES={
+	"meal":[Rect2(5,4,618,304),"晚餐配餐联  12",true],
+	"morning_list":[Rect2(631,4,618,304),"早餐名单  13",true],
+	"morning_echo":[Rect2(5,317,618,304),"门下的餐票  13",true],
+	"morning_stub":[Rect2(631,317,618,304),"餐票存根  13",true],
+	"medic":[Rect2(5,630,618,304),"医生排班  08:00 – 09:00  隔离区 / 陈医生",false],
+	"morning_knock":[Rect2(631,630,618,304),"寝室门外  08:20  「我是陈医生。」",false],
+	"morning_log":[Rect2(5,943,618,304),"医务门禁  08:20  隔离区签入 / 陈医生",false],
+}
+
 func shelter_copy():
-	var meal=item.fact in ["meal","morning_list","morning_echo","morning_stub"]
-	var earlier=item.fact in ["meal","medic","morning_knock"]
-	var tone=Pass.JADE if earlier else Pass.VERMILION
-	var heading={"meal":"晚餐配餐联","morning_list":"早餐名单","morning_echo":"门下的餐票","morning_stub":"餐票存根",
-		"medic":"医生排班","morning_knock":"寝室门外","morning_log":"医务门禁"}[item.fact]
-	var large="12" if item.fact=="meal" else "13"
-	var line="S-"+serial
-	if not meal:
-		large="08:00 – 09:00" if item.fact=="medic" else "08:20"
-		line={"medic":"隔离区   /   陈医生","morning_knock":"「我是陈医生。」","morning_log":"隔离区签入   /   陈医生"}[item.fact]
+	var copy=SHELTER_COPIES[item.fact]
 	slab(Rect2(-207,-116,432,252),Color("00000080"))
-	var paper=Rect2(-216,-126,432,252)
-	draw_rect(paper,Pass.PAPER)
-	draw_rect(Rect2(-216,-126,432,54),tone)
-	draw_string(Ink.INDEX,Vector2(-192,-88),"SAFE-07",HORIZONTAL_ALIGNMENT_LEFT,162,30,Pass.PAPER)
-	draw_string(Ink.BODY,Vector2(1,-89),heading,HORIZONTAL_ALIGNMENT_RIGHT,192,25,Pass.PAPER)
-	draw_string(Ink.INDEX,Vector2(-200,22),large,HORIZONTAL_ALIGNMENT_CENTER,400,77 if meal else 48 if item.fact=="medic" else 69,tone)
-	draw_dashed_line(Vector2(-209,49),Vector2(209,49),Pass.FADED,1.5,7.)
-	for x in [-216,216]: draw_circle(Vector2(x,49),10,Color("101416"),true,-1,true)
-	draw_string(Ink.INDEX if meal else Ink.BODY,Vector2(-204,100),line,HORIZONTAL_ALIGNMENT_CENTER,408,42 if meal else 27,Pass.INK)
-	var corner=Vector2(-178,-126)
-	draw_rect(Rect2(corner,Vector2(43,5)),Pass.PAPER)
-	if item.fact=="morning_stub":
-		for y in range(-119,126,15): draw_circle(Vector2(216,y),4.5,Color("101416"),true,-1,true)
+	draw_texture_rect_region(shelter_art,Rect2(-216,-126,432,252),copy[0])
+	if copy[2]:
+		draw_string(Ink.INDEX,Vector2(-204,103),"S-"+serial,HORIZONTAL_ALIGNMENT_CENTER,408,42,Pass.INK)
 
 # Bottom view, not a second photograph. Use the bowl's actual rim colour
 # and the diameter of the single pencil ring on the breakfast prop.
@@ -321,7 +318,7 @@ func _draw():
 	var k=minf(size.x/526.,size.y/354.)
 	draw_set_transform(mid,-.041,Vector2.ONE*k)
 	if item.fact=="morning_bowl": bowl_mark()
-	elif not serial.is_empty(): shelter_copy()
+	elif shelter_art: shelter_copy()
 	elif item.fact=="five_plate": rubbing()
 	elif inbox.size()==3: thread_print()
 	else: slip()

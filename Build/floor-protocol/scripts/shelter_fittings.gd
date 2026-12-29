@@ -55,7 +55,7 @@ func build(rig,world):
 			plate(panel,Vector3(0,.359+i*.049,.023),Vector3(.303,.023,.009),INK)
 		var patch=mount(panel,Vector3(-side*.096,1.18,.027))
 		if side<0:
-			print_on(patch,Vector3(0,0,.004),tag,.082,INK)
+			preload("res://scripts/campaign/safe07_print.gd").number(patch,Vector3(0,0,.004),Vector2(.147,.082),int(tag)-1)
 		else:
 			plate(patch,Vector3.ZERO,Vector3(.138,.063,.008),INK)
 			lamp=lit(plate(patch,Vector3(0,0,.005),Vector3(.103,.021,.007),IDLE),IDLE)

@@ -15,6 +15,15 @@ const JADE=Color("224744")
 const IVORY=Color("cabfa7")
 const COPPER=Color("b48a4b")
 const DARK=Color("172426")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const PLATES="lift/plates"
+const PANELS="lift/panels"
+const READER="lift/reader"
+const GLASS=Rect2i(2,897,1250,166)
+const ANNUNCIATOR=Rect2i(5,351,759,319)
+const PLATFORM=Rect2i(2,840,623,202)
+const FACILITY=Rect2i(2,1048,623,203)
+const TICKETS=[Rect2i(5,5,759,339),Rect2i(772,5,759,339)]
 
 # Advance the latch by its recorded roller run-in, not by a frame count.
 # Use the shift clock: no timers to outlive recovery or pending passengers.
@@ -75,11 +84,12 @@ static func board(g):
 
 var wall: MeshInstance3D
 var trim: MeshInstance3D
+var wall_plan
 var zone: Dictionary
 var plan: PackedVector2Array
 var fronts=[]
 var glow: OmniLight3D
-var destination: Label3D
+var destination: MeshInstance3D
 var channel: Label3D
 var board_lights=[]
 var count_text: Label3D
@@ -110,6 +120,8 @@ func install(world,badge_frames: Array[Node3D],chapter):
 	plan=zone.poly
 	build_car(false)
 	zone.poly=world.layout.poly([[-4,20],[-1.63,20],[-1.63,22.64],[1.63,22.64],[1.63,20],[4,20],[4,11],[-4,11]])
+	wall_plan=world.get_node_or_null("Floor07/WardService/Survey/Print/Map")
+	if wall_plan: wall_plan.reissue()
 	for side in [-1,1]:
 		var at=Vector3(side*2.685,1.6,-.68); var extent=Vector3(2.63,3.2,.18)
 		plate(self,at,extent,CAST).material_override=wall.material_override
@@ -131,17 +143,8 @@ func install(world,badge_frames: Array[Node3D],chapter):
 
 func stamp(parent,at: Vector3,serial: String,which: int):
 	var root=mount(parent,at); root.hide()
-	var tone=PAPER if which==0 else RUST
-	var card=plate(root,Vector3.ZERO,Vector3(.596,.256,.006),tone)
-	var mat=lit(card,tone); mat.emission_energy_multiplier=.75
-	plate(root,Vector3(-.243,0,.006),Vector3(.063,.256,.005),WIRE if which==0 else INK)
-	print_on(root,Vector3(.038,.04,.008),serial,.124,INK)
-	var ink=preload("res://scripts/campaign/residential_mesh.gd").new()
-	for i in 28:
-		ink.box(Vector3(i*.014-.152,-.068,.007),Vector3(.004+.003*(i%3),.047,.003),INK)
-	for i in 7:
-		ink.box(Vector3(.288,i*.034-.105,.006),Vector3(.021,.019,.003),DARK)
-	ink.mount(root,"Perforation",1,8.)
+	Press.face(root,Vector3(0,0,.004),Vector2(.596,.256),READER,TICKETS[which],Basis.IDENTITY,.85)
+	print_on(root,Vector3(.003,.016,.008),serial,.122,INK)
 	stamps.append([root,which])
 
 func detach():
@@ -149,6 +152,7 @@ func detach():
 	wall.position.z-=2.64; trim.position.z-=2.64
 	for face in fronts: face.show()
 	zone.poly=plan
+	if is_instance_valid(wall_plan): wall_plan.reissue()
 	car_body.collision_layer=0
 	wall=null
 
@@ -163,9 +167,15 @@ func build_car(upper: bool):
 	if upper: solid(Vector3(0,1.4,-3.257),Vector3(3.38,2.8,.16))
 	solid(Vector3(0,-.098,-1.83),Vector3(3.34,.19,2.94))
 	solid(Vector3(0,2.733,-1.78),Vector3(3.34,.18,3.))
-	fit_interior()
+	fit_interior(upper)
 
-func fit_interior():
+static func tread(host: Node3D,at: Vector3,width: float,yaw: float) -> StandardMaterial3D:
+	# The point faces +Z when flat; the doors of the car are at its +Z end.
+	var axes=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-PI*.5)
+	var arrow=Press.face(host,at,Vector2(width,width*.43),READER,Rect2i(772,351,759,319),axes,.28)
+	return arrow.material_override as StandardMaterial3D
+
+func fit_interior(upper: bool):
 	var b=preload("res://scripts/campaign/residential_mesh.gd").new()
 	# A recessed light well over enamel panels, kick plates and a continuous
 	# safety rail. The light is off behind the shutter during the first echo.
@@ -197,9 +207,8 @@ func fit_interior():
 		b.box(Vector3(side*1.197,1.29,-3.205),Vector3(.634,2.576,.058),IVORY,b.METAL)
 		b.box(Vector3(side*.884,1.29,-3.183),Vector3(.045,2.576,.072),COPPER,b.METAL)
 		b.box(Vector3(side*1.455,1.29,-3.142),Vector3(.099,2.576,.192),CAST,b.METAL)
-		for i in 3:
-			var z=-1.06-.61*i
-			b.box(Vector3(side*.181,.006,z),Vector3(.472,.009,.098),Color("d9b164"),b.PAINT,Basis(Vector3.UP,-side*.56))
+	for i in 3:
+		tread(self,Vector3(0,.011,-1.06-.61*i),.768,PI).albedo_color=Color("efc681")
 	b.rod(Vector3(-1.25,.98,-3.059),Vector3(1.25,.98,-3.059),.038,CHROME)
 	b.box(Vector3(0,1.285,-3.233),Vector3(3.18,2.63,.065),DARK)
 	b.box(Vector3(0,1.311,-3.186),Vector3(1.704,2.53,.052),JADE,b.METAL)
@@ -211,9 +220,11 @@ func fit_interior():
 	car_lights=lit(plate(self,Vector3(0,2.61,-1.8),Vector3(1.622,.046,2.795),PAPER),Color("fff0cd"))
 	glow=light(self,Vector3(0,2.084,-1.85),Color("ffe7be"),0.,4.)
 	glow.light_specular=.28
-	destination=print_on(self,Vector3(0,1.965,-3.107),"B1    /    末 班 站 台",.131,PAPER)
-	channel=print_on(self,Vector3(0,1.644,-3.107),"",.221,GREEN)
-	count_text=print_on(self,Vector3(0,2.393,-3.139),"",.099,PAPER)
+	destination=Press.face(self,Vector3(0,1.958,-3.115),Vector2(.978,.268),PLATES,FACILITY if upper else PLATFORM,Basis.IDENTITY,.29)
+	Press.face(self,Vector3(0,1.633,-3.115),Vector2(1.423,.36),PANELS,GLASS,Basis.IDENTITY,.24)
+	channel=print_on(self,Vector3(0,1.633,-3.108),"",.185,GREEN)
+	Press.face(self,Vector3(0,2.402,-3.148),Vector2(1.277,.19),PANELS,Rect2i(2,1070,1250,181),Basis.IDENTITY,.33)
+	count_text=print_on(self,Vector3(.088,2.402,-3.139),"",.099,PAPER)
 	marker=mount(self,Vector3(0,1.306,-3.125))
 	for i in 9:
 		var lamp=plate(marker,Vector3.ZERO,Vector3(.115,.039,.023),GREEN)

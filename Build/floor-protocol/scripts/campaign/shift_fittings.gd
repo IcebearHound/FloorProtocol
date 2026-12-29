@@ -1,16 +1,25 @@
 extends "res://scripts/campaign/route_objects.gd"
 ## Repeated work stations and overnight quarters. All fittings are visual;
 ## cutouts around readers, displays and sliding doors are intentional.
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+
 static func intake(parent: Node3D):
 	var hall=new()
 	hall.intake_hall()
 	hall.mount(parent,"IntakeJoinery",1,28)
+	counter_medallions(parent)
 	for east in [false,true]:
 		var b=new()
 		b.ward(east)
 		b.mount(parent,"EastDorm" if east else "WestDorm")
 		var x=7. if east else -7.
 		b.task_light(parent,Vector3(x,2.85,-5.55),4.15,1.26,false)
+
+static func counter_medallions(parent: Node3D):
+	for i in 3:
+		var desk=[Vector3(-7,.507,3),Vector3(7,.507,3),Vector3(0,.507,-5)][i]
+		var icon=Rect2i(225,Press.COUNTERS[i]+11,239,135)
+		Press.face(parent,desk+Vector3.BACK*.583,Vector2(.396,.226),"counters",icon)
 
 func intake_hall():
 	for side in [-1,1]:
@@ -31,10 +40,7 @@ func intake_hall():
 			box(Vector3(0,y,.558),Vector3(1.743,.024,.012),IVORY)
 		for x in [-.788,.788]:
 			box(Vector3(x,-.446,.563),Vector3(.052,.623,.03),STEEL,METAL)
-		if i==1:
-			for s in [Vector3(.252,.072,.021),Vector3(.072,.252,.021)]: box(Vector3(0,-.448,.574),s,PAPER)
-		else:
-			for j in 3: box(Vector3(0,-.364-.069*j,.571),Vector3(.439-j*.08,.023,.013),IVORY)
+		soft(Vector3(0,-.448,.569),Vector3(.428,.256,.022),.017,BRASS,METAL)
 		# A flat inlaid waiting line, never a physical step.
 		for side in [-1,1]:
 			box(Vector3(side*.851,-.95,1.273),Vector3(.038,.008,.814),tint)
@@ -95,15 +101,15 @@ static func facility(parent: Node3D):
 	for zone in ["Reception","Security","Stores","Elevator","Relays","Stacks"]:
 		var b=new()
 		match zone:
-			"Reception": b.reception()
+			"Reception": b.reception(parent)
 			"Security": b.security()
-			"Stores": b.stores()
+			"Stores": b.stores(parent)
 			"Elevator": b.elevator()
 			"Relays": b.relays()
-			"Stacks": b.stacks()
+			"Stacks": b.stacks(parent)
 		b.mount(parent,"Shift"+zone,1,32. if zone=="Relays" else 20.)
 
-func reception():
+func reception(parent: Node3D):
 	locate(Vector3(-4,1.37,6))
 	# Wide uninterrupted clearance directly in front of the clerk.
 	for side in [-1,1]:
@@ -111,7 +117,11 @@ func reception():
 		box(Vector3(x,.007,0),Vector3(1.122,.014,.75),ENAMEL,CLOTH)
 		for dx in [-.477,.477]:
 			box(Vector3(x+dx,.015,0),Vector3(.009,.003,.717),KRAFT)
-	clipboard(Vector3(2.32,.015,.07),-.12)
+	var board=preload("res://scripts/campaign/safe07_joinery.gd").new()
+	board.begin(parent,"RegisterLog",{})
+	board.pose=pose
+	board.day_sheet(Vector3(2.32,.015,.07),-.12,0)
+	board.finish()
 	stamp(Vector3(1.999,.015,.073))
 	files(Vector3(-2.756,.015,-.106),7,2)
 	book(Vector3(-2.032,.015,.048),CLAY,-.154,1.25)
@@ -139,7 +149,7 @@ func security():
 	files(Vector3(-.873,1.129,0),6,3)
 	crate(Vector3(.471,.422,0),JADE)
 
-func stores():
+func stores(parent: Node3D):
 	for i in 2:
 		locate(Vector3(24,0,1+3*i),-PI/2)
 		for j in 3:
@@ -151,11 +161,13 @@ func stores():
 					for k in 3: flask(at+Vector3(.158*(k-1),.018,0),IVORY,1.26)
 				else: crate(at,[ENAMEL,CLAY,NAVY][(i+j)%3])
 		crate(Vector3(-.6+i*.61,1.933,0),KRAFT)
-		for h in [.432,1.173,1.914]:
+		var cell=0
+		for h in [1.914,1.173,.432]:
 			box(Vector3(0,h,.346),Vector3(2.172,.047,.025),SAFFRON)
 			for x in [-.654,0,.654]:
-				box(Vector3(x,h,.361),Vector3(.269,.074,.015),IVORY)
-				for k in 6: box(Vector3(x-.097+.024*k,h,.371),Vector3(.011,.047,.008),RUBBER)
+				box(Vector3(x,h,.361),Vector3(.135,.074,.015),RUBBER)
+				Press.number(parent,pose*Vector3(x,h,.371),Vector2(.125,.068),cell,pose.basis)
+				cell+=1
 
 func elevator():
 	locate(Vector3(0,0,19.8),PI)
@@ -188,12 +200,14 @@ func relays():
 			rod(at_dial-Vector3.BACK*.036,at_dial,.096,tint,PAINT,18)
 			dial(at_dial,.089,-.793 if x<0 else .91)
 
-func stacks():
+func stacks(parent: Node3D):
 	# Keep the north half free for the original books on every shelf.
 	for row in [[-22,-16],[-22,-11],[-22,-53],[-18,-49],[-14,-53]]:
 		locate(Vector3(row[0],0,row[1]),PI/2)
 		files(Vector3(-.802,1.129,0),7,absi(row[1])%4)
 		crate(Vector3(-.449,.422,0),NAVY)
-		for h in [.394,1.103,1.809]:
-			box(Vector3(-.355,h,.336),Vector3(.251,.089,.02),IVORY)
-			box(Vector3(-.355,h,.349),Vector3(.196,.023,.007),CLAY)
+		var section=0
+		for h in [1.809,1.103,.394]:
+			box(Vector3(-.355,h,.336),Vector3(.192,.089,.02),RUBBER)
+			Press.number(parent,pose*Vector3(-.355,h,.349),Vector2(.184,.082),12+section if row[1]>-20 else 20+section,pose.basis)
+			section+=1

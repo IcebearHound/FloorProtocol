@@ -3,6 +3,12 @@ extends Node3D
 ## material; never modify the imported housing or another session's bank.
 const CASE=preload("res://assets/cast_detail/night_ward/relay.res")
 const ARROWS=preload("res://assets/cast_detail/night_ward/directory.res")
+const Cast=preload("res://scripts/campaign/casting_surface.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const LEGENDS=[Rect2i(6,928,405,314),Rect2i(424,928,405,314),Rect2i(841,928,405,314)]
+const ROUTES=[Rect2i(6,8,1242,453),Rect2i(6,474,1242,439)]
+const TAG_SIZE=Vector2(.269,.12)
+const WAY_SIZE=Vector2(1.544,.364)
 const STATIONS=[
 	[0.,-41.409,0.],[-1.409,-35.71,PI*.5],[1.609,-17.425,-PI*.5],
 	[6.78,-21.391,PI],[-14.,-1.309,0.],[-25.7,-15.509,0.],
@@ -23,8 +29,21 @@ func install(parent: Node3D,shape: Mesh,key: String) -> MeshInstance3D:
 	parent.add_child(unit)
 	return unit
 
+# The replaceable inserts enclose the cast letters (front z .153) and
+# raised direction arrows (z .101). Back the edges even at a grazing view.
+static func carrier(directory: bool) -> Mesh:
+	var trim=Cast.new()
+	if directory:
+		for side in [-1,1]:
+			trim.box(Vector3(side*1.485,0,.096),Vector3(WAY_SIZE.x,WAY_SIZE.y,.013),Color.WHITE,Cast.ZINC)
+	else:
+		for i in 3:
+			trim.box(Vector3(.326*(i-1),-.133,.152),Vector3(TAG_SIZE.x,TAG_SIZE.y,.009),Color.WHITE,Cast.ZINC)
+	return trim.bake()
+
 func fit(owner_game):
 	game=owner_game
+	var back=carrier(false)
 	var shape=SphereMesh.new()
 	shape.radial_segments=22; shape.rings=10; shape.radius=.101; shape.height=.202
 	for tint in GLASS:
@@ -43,8 +62,18 @@ func fit(owner_game):
 		mount.rotation.y=at[2]
 		add_child(mount)
 		install(mount,CASE,"Relay")
-		if not i: install(mount,ARROWS,"Routes")
+		var rail=install(mount,back,"Legends")
+		if not i:
+			install(mount,ARROWS,"Routes")
+			var frame=install(mount,carrier(true),"RoutePlates")
+			for k in 2:
+				var at_sign=Vector3(-1.485 if k==0 else 1.485,0,.104)
+				var sign_face=Press.face(frame,at_sign,WAY_SIZE,"lift/relay",ROUTES[k],Basis.IDENTITY,.37)
+				sign_face.visibility_range_end=frame.visibility_range_end
 		for j in 3:
+			var at_tag=Vector3(.326*(j-1),-.133,.158)
+			var tag=Press.face(rail,at_tag,TAG_SIZE,"lift/relay",LEGENDS[j],Basis.IDENTITY,.37)
+			tag.visibility_range_end=rail.visibility_range_end
 			var lens=install(mount,shape,["Blackout","Standby","Stop"][j])
 			lens.position=Vector3(.326*(j-1),.064,.166)
 			lens.scale.z=.634

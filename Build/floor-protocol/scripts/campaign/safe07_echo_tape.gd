@@ -2,6 +2,8 @@ extends SubViewport
 ## An impossible, per-observer insert. This is the story's forged camera
 ## record, not a camera into the live map. No peer or actor enters that map.
 const Counter=preload("res://scripts/campaign/safe07_counter_service.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const LAST=47
 const RATE=8
@@ -62,9 +64,8 @@ static func impostor(c,f,scene: Node3D,left: bool) -> Dictionary:
 	else:
 		item=Node3D.new(); double.add_child(item)
 		f.slab(item,Vector3.ZERO,Vector3(.333,.152,.005),"f2e4bd")
-		f.slab(item,Vector3(0,.054,.004),Vector3(.265,.012,.003),"584038")
-		f.ink(item,Vector3(0,-.019,.006),"13   S-"+str(c.public.code),.053,"241508")
-		for i in 8: f.slab(item,Vector3(.157,i*.018-.066,.001),Vector3(.007,.009,.006),"2e2824")
+		Press.face(item,Vector3(0,0,.004),Vector2(.332,.151),Print.STOCK,Print.BREAKFAST,Basis.IDENTITY,.53)
+		f.ink(item,Vector3(.05,-.02,.006),"S-"+str(c.public.code),.055,"241508")
 	return {"body":double,"hands":hands,"item":item}
 
 static func present_item(double,hands,item,left: bool,show_item: float,look: float):
@@ -95,7 +96,12 @@ func prepare(c,f):
 	double=subject.body; hands=subject.hands; item=subject.item
 	code=write(Vector2(23,12),"",27)
 	state=write(Vector2(539,12),"",24)
-	write(Vector2(25,376),"03   /   配餐口",22)
+	var channel=Sprite2D.new()
+	channel.texture=load(Press.STOCK%Print.PLATES)
+	channel.region_enabled=true; channel.region_rect=Rect2(Print.CHANNEL)
+	channel.region_filter_clip_enabled=true
+	channel.position=Vector2(114,388); channel.scale=Vector2(.236,.236)
+	add_child(channel)
 	restart()
 
 func restart():

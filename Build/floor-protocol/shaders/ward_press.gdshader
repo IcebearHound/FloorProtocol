@@ -2,7 +2,10 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 // A mobile transfer on each face. Parameter order is rail face, reverse
 // face. Local metres keep paint, punched letters and bolt holes registered.
-uniform sampler2D stamps : repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stamps : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D transfers : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform vec4 front_crop;
+uniform vec4 back_crop;
 uniform sampler2D deposit : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D metal : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -20,10 +23,11 @@ void vertex(){
 	side=NORMAL;
 }
 
-float ink_at(float image,vec2 uv){
-	vec2 cell=vec2(mod(image,4.),floor(image*.25));
-	float on=step(max(abs(uv.x-.5),abs(uv.y-.5)),.5);
-	return texture(stamps,(cell+clamp(uv,vec2(.007),vec2(.993)))*.25).r*on;
+// Four measured rows on the second sheet: caution, onward, left, right.
+vec3 transfer_at(vec2 uv, vec2 limits){
+	vec2 pixel=vec2(5.0+1244.0*uv.x, mix(limits.x,limits.y,uv.y));
+	vec3 dye=texture(transfers,pixel/1254.0).rgb;
+	return OUTPUT_IS_SRGB ? dye*dye : dye;
 }
 
 float pin(float d,float w,float aa){
@@ -72,27 +76,32 @@ void fragment(){
 	float d=length(max(q,vec2(0.)))+min(max(q.x,q.y),0.)-.024;
 	float plate=1.-smoothstep(-aa,aa,d);
 	float slot=reverse>.5 ? route.y : route.x;
-	bool library=vestibule && swing>0.;
-	if(library) slot=14.;
-	vec2 coord=plaque*vec2(1./1.044,-1./.261)+.5;
-	float transfer=ink_at(slot,coord);
-	float border=pin(d+.015,.0032,aa);
-	vec3 face=library ? vec3(.285,.046,.024) : vec3(.022,.067,.064);
-	face*=.796+scuff.r*.516+.61*(salt.g-.5);
-	float enamel=clamp(max(transfer,border)*(.857+.4*(salt.g-.46)),.0,1.);
-	face=mix(face,vec3(.935,.822,.578),enamel);
-	coat=mix(coat,face,plate*slab);
-	float extra=ink_at(15.,(plaque-vec2(.0,.244))*vec2(2.11,-8.44)+.5);
-	extra*=reverse*slab*(vestibule ? 0. : 1.);
-	coat=mix(coat,vec3(.819,.711,.477),extra);
-	// Push chevrons follow the real lateral stroke, including the pair
-	// which retreat into opposite pockets at the lift.
-	vec2 grip=vec2(p.x*swing+half_width-.495,p.y+.049);
-	float shape=grip.x+abs(grip.y)*.867;
-	float arrow=min(abs(shape-.036),abs(shape+.042));
-	float transfer2=pin(arrow,.017,aa)*(1.-smoothstep(.057-aa,.057+aa,abs(grip.y)));
-	transfer2*=slab*(1.-clamp(rust,0.,1.));
-	coat=mix(coat,vec3(.829,.515,.161),transfer2);
+	vec2 coord=plaque*vec2(1./1.078,-1./.274)+.5;
+	vec3 lume=vec3(0.);
+	if(plate>0. && slab>.5 && slot>=0.){
+		vec2 local_uv=clamp(coord,vec2(.002),vec2(.998));
+		vec4 crop=reverse>.5 ? back_crop : front_crop;
+		vec3 face=texture(stamps,(crop.xy+local_uv*crop.zw)/vec2(textureSize(stamps,0))).rgb;
+		if(OUTPUT_IS_SRGB) face*=face;
+		if(vestibule && swing>0.) face=transfer_at(local_uv,vec2(5.,331.));
+		face*=clamp(.835+scuff.r*.38+.36*(salt.g-.5),.62,1.13);
+		coat=mix(coat,face,plate);
+		lume+=face*plate*.24;
+	}
+	vec2 onward=(plaque-vec2(.0,.244))*vec2(2.11,-8.44)+.5;
+	if(reverse>.5 && slab>.5 && !vestibule && max(abs(onward.x-.5),abs(onward.y-.5))<.5){
+		coat=transfer_at(onward,vec2(343.,646.));
+		lume+=coat*.18;
+	}
+	// The pull's transfer follows the leaf stroke seen by this viewer;
+	// neither the lettering nor the back face gets mirrored.
+	vec2 grip=vec2(p.x+swing*(half_width-.495),p.y+.049);
+	vec2 arrows=grip*vec2(1./.327,-1./.128)+.5;
+	if(slab>.5 && max(abs(arrows.x-.5),abs(arrows.y-.5))<.5){
+		vec2 bounds=swing>0. ? vec2(947.,1240.) : vec2(659.,934.);
+		coat=transfer_at(arrows,bounds);
+		lume+=coat*.136;
+	}
 	vec2 n=(shot.rg*2.-1.)*(.097+.201*oxide);
 	n.x+=mirror*sign(here.z)*.18*pin(col-.117,.011,aa);
 	vec3 normal=side+slab*vec3(0.,n.y,-mirror*n.x);
@@ -101,5 +110,5 @@ void fragment(){
 	METALLIC=clamp(.164+.323*trim-.127*plate,.0,.67);
 	SPECULAR=.41;
 	ROUGHNESS=clamp(.463+.316*rust+.274*(salt.g-.5)-.214*trim-.11*plate,.246,.87);
-	EMISSION=vec3(.97,.866,.676)*(.184*enamel*plate*slab+.104*extra+.052*transfer2);
+	EMISSION=lume;
 }

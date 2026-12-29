@@ -1,6 +1,12 @@
 extends RefCounted
-## One catalogue per floor. The registry's labels remain the only source
-## of text; the actual field switches own all selector motion and colour.
+## Printed on the housings. Live values are supplied by the registry;
+## the original switches still own all selector motion and colour.
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const SERVICE="records/service"
+const PUNCH="records/punch"
+const ROWS=[0,222,432,646,853,1063,1268,1536]
+const KEYS=[1,210,420,628,837,1045,1253]
+enum { EXEMPT=6, FINISHED, PENDING, COPIED, MISSING, RESET, BLANK, DISPLAY }
 const TEAL=Color("38685f")
 const PALE=Color("ede0b8")
 const FRAME=Color("142722")
@@ -11,7 +17,7 @@ const COOL=Color("ff8350")
 const STANDBY=Color("50645c")
 var dies={}
 var lenses={}
-var indicators={}
+var panels={}
 
 func stock(part: String,variant=0) -> ArrayMesh:
 	var key=part+str(variant)
@@ -49,6 +55,9 @@ func selectors(switches: Dictionary):
 		needle.visibility_range_end=9.
 		needle.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+func stock_rect(index: int) -> Rect2i:
+	return Press.tile([0,512,1024],ROWS,index).grow(-4)
+
 func fit(label: Label3D,index: int,note: bool,switches: Dictionary):
 	var body=MeshInstance3D.new()
 	body.name="ServiceRecord" if note else "Calibration"
@@ -68,17 +77,72 @@ func fit(label: Label3D,index: int,note: bool,switches: Dictionary):
 	label.line_spacing=-2.
 	label.double_sided=false
 	label.visibility_range_end=15.
+	# Retain the complete caption as the registry's text and visibility
+	# anchor. Only the readout embedded in the panel renders its values.
+	label.layers=0
 	var lamp=MeshInstance3D.new()
 	lamp.name="Witness"
 	lamp.position=Vector3(.215,.26,.015) if note else Vector3(-.221,.26,.015)
 	lamp.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamp.visibility_range_end=14.
 	body.add_child(lamp)
-	indicators[label]=lamp
+	var panel={"lamp":lamp}
+	var ink=Label3D.new()
+	ink.font=label.font; ink.font_size=48; ink.outline_size=0
+	ink.line_spacing=-6; ink.double_sided=false
+	ink.visibility_range_end=15.
+	ink.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(ink)
+	panel.ink=ink
+	if note:
+		Press.number(body,Vector3(-.137,.145,.002),Vector2(.112,.074),index)
+		Press.face(body,Vector3(.060,.145,.002),Vector2(.261,.094),PUNCH,Rect2i(632,824,614,230))
+		panel.field=Press.face(body,Vector3(0,-.010,.001),Vector2(.389,.199),SERVICE,stock_rect(BLANK),Basis.IDENTITY,.32)
+		panel.status=Press.face(body,Vector3.ZERO,Vector2(.209,.081),SERVICE,stock_rect(PENDING))
+		ink.position=Vector3(0,-.010,.0025)
+		ink.modulate=Color("202e2b")
+		ink.pixel_size=(.049 if index%2==0 else .039)/48.
+	else:
+		Press.face(body,Vector3(0,.161,.001),Vector2(.362,.1),SERVICE,stock_rect(index))
+		for i in 3:
+			var legend=Press.tile(KEYS,[683,815],i+3*(index%2))
+			Press.face(body,Vector3((i-1)*.15,-.25,-.005),Vector2(.085,.052),PUNCH,legend)
+		panel.status=Press.face(body,Vector3(0,.047,.001),Vector2(.303,.105),SERVICE,stock_rect(MISSING))
+		panel.field=Press.face(body,Vector3(0,.047,.001),Vector2(.316,.103),SERVICE,stock_rect(DISPLAY),Basis.IDENTITY,.38)
+		panel.reset=Press.face(body,Vector3(.163,.047,.001),Vector2(.14,.059),SERVICE,stock_rect(RESET))
+		if index%2==0:
+			panel.contacts=Press.face(body,Vector3.ZERO,Vector2(.142,.047),PUNCH,Rect2i(6,1072,610,172))
+		ink.pixel_size=.043/48.
+		ink.modulate=PALE
+	for part in body.get_children():
+		if part!=lamp: part.visibility_range_end=15.
+	panels[label]=panel
 
-func update(label: Label3D,index: int,note: bool,job: Dictionary,cooling: bool,switches: Dictionary):
-	if not indicators.has(label): fit(label,index,note,switches)
-	var lamp=indicators[label]
+func readout(panel: Dictionary,note: bool,job: Dictionary,cooling: bool,value: String):
+	var active=job.active and job.seen and not job.done
+	var status=EXEMPT if not job.active else FINISHED if job.done else MISSING if not note else COPIED if job.seen else PENDING
+	panel.status.visible=note or not active
+	if panel.status.visible: Press.change(panel.status,SERVICE,stock_rect(status),.32)
+	panel.field.visible=active
+	panel.ink.text=value if active else ""
+	if note:
+		panel.status.position=Vector3(0,-.159 if active else -.045,.002)
+		panel.status.scale=Vector3.ONE*(1. if active else 1.5)
+		return
+	panel.reset.visible=active and cooling
+	var x=-.074 if cooling else 0.
+	panel.field.position.x=x
+	if panel.has("contacts"):
+		panel.contacts.visible=active
+		panel.contacts.position=Vector3(x-.065,.047,.002)
+		x+=.08
+	panel.ink.position=Vector3(x,.047,.0025)
+
+func update(label: Label3D,index: int,note: bool,job: Dictionary,cooling: bool,switches: Dictionary,value: String):
+	if not panels.has(label): fit(label,index,note,switches)
+	var panel=panels[label]
+	readout(panel,note,job,cooling,value)
+	var lamp=panel.lamp
 	var tint=STANDBY if not job.active else MINT if job.done else AMBER if not job.seen else COOL if cooling and not note else MINT
 	# A balance bank reports only actual dial positions. Never display the
 	# requested settings, or count coincidental matches as accepted progress.
@@ -87,7 +151,6 @@ func update(label: Label3D,index: int,note: bool,job: Dictionary,cooling: bool,s
 		steps=3 if job.done else job.step
 	lamp.mesh=stock("lamp",steps)
 	lamp.material_override=lens(tint)
-	label.modulate=(Color("26332e") if job.active and not job.done else Color("4b5a52")) if note else (PALE if job.active and not job.done else MINT if job.done else Color("8a998f"))
 
 class Die extends "res://scripts/campaign/casting_surface.gd":
 	const TICKET=GLAZE
@@ -95,8 +158,7 @@ class Die extends "res://scripts/campaign/casting_surface.gd":
 	func surface(finish: int) -> StandardMaterial3D:
 		var m=super.surface(finish)
 		if finish==TICKET:
-			# The pale sheet lies over a low-output reader; the lettering is
-			# still the depth-tested Sans label on the original print plane.
+			# The pale sheet lies over a low-output reader.
 			m.roughness=.86
 			m.emission_enabled=true
 			m.emission=PALE
@@ -163,25 +225,9 @@ class Die extends "res://scripts/campaign/casting_surface.gd":
 				var major=j%(4 if balance else 2)==0
 				var axis=Basis(Vector3.BACK,-a)
 				box(p+axis.y*.054+Vector3.BACK*.005,Vector3(.005 if major else .002,.012 if major else .007,.002),PALE,PAINT,axis)
-			var mark=p+Vector3(0,-.1,-.009)
-			glyph(mark,i+3 if balance else i)
 			if not balance:
 				box(Vector3((i-1)*.065,.26,.001),Vector3(.058,.03,.022),FRAME)
 		for j in 7: box(Vector3(.14+.016*j,.26,-.008),Vector3(.008,.036,.005),FRAME)
-
-	func glyph(at: Vector3,which: int):
-		# Raised enamel legends are 1,2,3 for pulses, A,B,C for dials.
-		var strokes=[
-			[[-.7,.4,0.,1.],[0.,1.,0.,-1.],[-.7,-1.,.7,-1.]],
-			[[-.8,1.,.8,1.],[.8,1.,.8,0.],[.8,0.,-.8,0.],[-.8,0.,-.8,-1.],[-.8,-1.,.8,-1.]],
-			[[-.8,1.,.8,1.],[.8,1.,.8,-1.],[.8,0.,-.6,0.],[.8,-1.,-.8,-1.]],
-			[[-.9,-1.,0.,1.],[0.,1.,.9,-1.],[-.5,-.2,.5,-.2]],
-			[[-.8,-1.,-.8,1.],[-.8,1.,.45,1.],[.45,1.,.75,.55],[.75,.55,.38,0.],[-.8,0.,.38,0.],[.38,0.,.8,-.44],[.8,-.44,.49,-1.],[.49,-1.,-.8,-1.]],
-			[[.8,1.,-.8,1.],[-.8,1.,-.8,-1.],[-.8,-1.,.8,-1.]]]
-		for line in strokes[which]:
-			var a=Vector3(line[0]*.014,line[1]*.017,0)
-			var b=Vector3(line[2]*.014,line[3]*.017,0)
-			box(at+(a+b)*.5,Vector3(a.distance_to(b)+.004,.005,.006),PALE,PAINT,Basis(Vector3.BACK,atan2(b.y-a.y,b.x-a.x)))
 
 	func rotor():
 		turn(Vector3.ZERO,[Vector2(0,-.043),Vector2(.029,-.043),Vector2(.036,-.036),Vector2(.036,-.014),Vector2(.039,-.011),Vector2(.039,.001),Vector2(0,.001)],Color.WHITE,PAINT,16)

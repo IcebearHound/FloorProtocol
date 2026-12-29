@@ -3,6 +3,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## grants stock: the player must still reach for the part after picking it.
 const KEY="supply_campaign"
 const Items=preload("res://scripts/storage.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
 var monitor=preload("res://scripts/campaign/custody_monitor.gd").new()
 const BAND=Color("d27d3d")
 const SEA=Color("2a4d4e")
@@ -19,6 +20,12 @@ var displays={}
 var battery_rack
 var stamp=""
 var inspection=preload("res://scripts/campaign/custody_inspection.gd").new()
+
+func badge(at: Vector3,yaw: float,size: Vector2):
+	var face=mount(self,at,yaw)
+	plate(face,Vector3.ZERO,Vector3(size.x,size.y,.008),INK)
+	Press.face(face,Vector3(0,0,.0055),size,"records/custody",Rect2i(6,841,597,408))
+	print_on(face,Vector3(0,-.265*size.y,.007),stamp,.235*size.y,INK)
 
 func build(chapter,scene):
 	game=chapter.game
@@ -48,10 +55,10 @@ func build(chapter,scene):
 			plate(self,Vector3(side*.372,.06,z),Vector3(.112,.11,.104),INK)
 		for x in [-.271,.271]:
 			plate(self,Vector3(x,.394,side*.299),Vector3(.041,.567,.016),BAND)
-		var face=mount(self,Vector3(0,.335,side*.312),PI if side<0 else 0.)
-		plate(face,Vector3.ZERO,Vector3(.415,.208,.008),INK)
-		print_on(face,Vector3(0,.024,.009),"B-07",.114)
-		print_on(face,Vector3(0,-.065,.009),stamp,.048,GREEN)
+		badge(Vector3(0,.335,side*.312),PI if side<0 else 0.,Vector2(.396,.244))
+	# The aisle approaches the narrow end. Seat the third plate below
+	# its carrying handle, rather than floating a number in front of it.
+	badge(Vector3(.425,.221,0),PI/2,Vector2(.274,.18))
 	plate(self,Vector3(0,.103,0),Vector3(.862,.047,.635),INK)
 	tray=mount(self,Vector3(0,.556,0))
 	plate(tray,Vector3(0,-.018,0),Vector3(.765,.037,.521),FOAM)
@@ -67,12 +74,9 @@ func build(chapter,scene):
 		plate(lid,Vector3(.284*side,.051,.605),Vector3(.177,.055,.029),BAND)
 	var cover=mount(lid,Vector3(0,.092,.306))
 	cover.rotation.x=-PI/2
-	plate(cover,Vector3.ZERO,Vector3(.316,.458,.008),PAPER)
-	plate(cover,Vector3(0,.19,.005),Vector3(.316,.077,.005),BAND)
-	print_on(cover,Vector3(0,.19,.009),"寄   存",.048,INK)
-	print_on(cover,Vector3(0,.064,.008),"B-07",.113,INK)
-	print_on(cover,Vector3(0,-.053,.008),stamp,.073,INK)
-	for i in 22: plate(cover,Vector3(-.122+i*.0116,-.155,.007),Vector3(.005+.003*(i%2),.067,.003),INK)
+	plate(cover,Vector3.ZERO,Vector3(.316,.422,.008),PAPER)
+	Press.face(cover,Vector3(0,0,.0055),Vector2(.316,.422),"records/custody",Rect2i(4,4,618,825))
+	print_on(cover,Vector3(0,-.080,.007),stamp,.052,INK)
 	var back=mount(lid,Vector3(0,-.014,.31))
 	back.rotation.x=PI/2
 	monitor.mount_lid(back,stamp)

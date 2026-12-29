@@ -2,6 +2,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Two shared dressings mounted in the original recess. The first occupied
 ## latch travels with the longest active pull. Stock always comes from the host.
 const Care=preload("res://scripts/campaign/facility_care.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const SHEET="records/emergency"
 var game
 var packs=[]
 var lamps=[]
@@ -23,31 +25,27 @@ func build(g):
 	plate(self,Vector3(0,0,.01),Vector3(1.04,1.24,.19),CAST)
 	plate(self,Vector3(0,0,.105),Vector3(.992,1.19,.068),PAPER)
 	plate(self,Vector3(0,.432,.146),Vector3(.92,.24,.04),TEAL)
-	for ext in [Vector3(.134,.042,.01),Vector3(.042,.134,.01)]:
-		lit(plate(self,Vector3(-.32,.433,.17),ext,PAPER),GREEN)
-	print_on(self,Vector3(.074,.44,.17),"共  用  急  救",.088)
+	Press.face(self,Vector3(0,.432,.168),Vector2(.916,.216),SHEET,Rect2i(10,10,1004,214),Basis.IDENTITY,.31)
 	plate(self,Vector3(0,-.01,.146),Vector3(.928,.592,.038),INK)
 	for i in 2:
 		var x=-.227+.454*i
 		plate(self,Vector3(x,-.012,.166),Vector3(.422,.547,.018),CAST)
-		print_on(self,Vector3(x,-.014,.18),"已取",.056,TRIM)
+		# The empty-slot plate stays behind the wrapper as it is drawn out.
+		Press.face(self,Vector3(x,-.014,.177),Vector2(.258,.111),SHEET,Rect2i(9,895,493,211))
 		var pack=mount(self,Vector3(x,.014,.17))
 		packs.append(pack)
 		plate(pack,Vector3(0,0,.048),Vector3(.365,.429,.092),Color("d9cdb3"))
 		for end in [-1,1]:
 			plate(pack,Vector3(0,end*.207,.05),Vector3(.38,.034,.098),PAPER)
 			plate(pack,Vector3(0,end*.192,.098),Vector3(.355,.004,.004),TRIM)
-		plate(pack,Vector3(0,.025,.098),Vector3(.36,.245,.009),TEAL)
-		for ext in [Vector3(.148,.046,.006),Vector3(.046,.148,.006)]:
-			plate(pack,Vector3(0,.023,.106),ext,PAPER)
-		print_on(pack,Vector3(0,-.144,.103),"F P    /    0%d"%(i+1),.044,INK)
+		Press.face(pack,Vector3(0,0,.0955),Vector2(.363,.368),SHEET,Rect2i(9+512*i,244,493,489))
 		lamps.append(lit(plate(self,Vector3(x,-.263,.228),Vector3(.24,.019,.028),TEAL),GREEN))
 	lever=mount(self,Vector3(0,-.422,.151))
 	for side in [-1,1]:
 		plate(lever,Vector3(side*.284,0,.059),Vector3(.066,.114,.136),TRIM)
 		plate(self,Vector3(side*.423,-.511,.143),Vector3(.025,.025,.009),CAST)
 	plate(lever,Vector3(0,0,.118),Vector3(.646,.083,.067),INK)
-	print_on(lever,Vector3(0,.003,.154),"▼    拉 下 取 用    ▼",.043,PAPER)
+	Press.face(lever,Vector3(0,0,.153),Vector2(.612,.079),SHEET,Rect2i(9,751,1006,126))
 	lamp=light(self,Vector3(0,.48,.8),Color("d3f1e1"),.88,2.5)
 
 func detach():

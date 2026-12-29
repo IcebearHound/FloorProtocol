@@ -3,6 +3,12 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## a live, outward-facing camera in the same lobby, never a threat list.
 const Folder=preload("res://scripts/facility_dossier.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Car=preload("res://scripts/campaign/dispatch_car.gd")
+const LEGENDS={
+	"保管柜":Rect2i(14,691,365,143),"交档口":Rect2i(391,691,364,143),
+	"后视":Rect2i(14,849,365,143),"已入柜":Rect2i(391,849,364,143)
+}
 const NORMAL=Color("8ee7c6")
 const DANGER=Color("ff734c")
 var sheet=Folder.new()
@@ -13,6 +19,7 @@ var watch: Camera3D
 var lens: Camera3D
 var prior: Camera3D
 var heading: Label3D
+var legend: MeshInstance3D
 var serial: Label3D
 var led: StandardMaterial3D
 var light_on: OmniLight3D
@@ -25,7 +32,7 @@ func install(panel,landing):
 	name="Reader07"
 	# The CRT occupies the same recess as the floor display; change
 	# sources only for a carrier within reach of the original contact.
-	var cradle=mount(self,Vector3(0,.253,.076))
+	var cradle=mount(self,Vector3(0,.277,.076))
 	screen=MeshInstance3D.new(); cradle.add_child(screen)
 	screen.mesh=QuadMesh.new(); screen.mesh.size=Vector2(.798,.418)
 	screen.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -33,14 +40,15 @@ func install(panel,landing):
 	film.shader=preload("res://shaders/claim_glass.gdshader")
 	screen.material_override=film
 	screen.hide()
-	for y in [-.232,.232]:
-		plate(cradle,Vector3(0,y,.003),Vector3(.823,.023,.019),TRIM)
-	for x in [-.405,.405]:
-		plate(cradle,Vector3(x,0,.005),Vector3(.014,.45,.016),TRIM)
 	plate(self,Vector3(0,-.05,.066),Vector3(.814,.084,.028),INK)
 	led=lit(plate(self,Vector3(-.354,-.05,.083),Vector3(.026,.026,.009),TRIM),NORMAL)
-	heading=print_on(self,Vector3(-.184,-.05,.084),"保管柜",.045,PAPER)
-	serial=print_on(self,Vector3(.239,-.05,.084),"07",.048,PAPER)
+	# Keep the reader's actual status as the key to the selected insert.
+	heading=print_on(self,Vector3(-.19,-.05,.083),"保管柜",.045,PAPER)
+	preload("res://scripts/render_layers.gd").set_mask(heading,0)
+	legend=Press.face(heading,Vector3.ZERO,Vector2(.223,.08),Car.READER,LEGENDS[heading.text],Basis.IDENTITY,.35)
+	Press.face(self,Vector3(.172,-.05,.083),Vector2(.45,.08),Car.PANELS,Car.GLASS,Basis.IDENTITY,.3)
+	serial=print_on(self,Vector3(.172,-.05,.087),"07",.048,PAPER)
+	Press.face(self,Vector3(-.184,-.474,.05),Vector2(.34,.149),Car.READER,Rect2i(781,686,742,321))
 	# Steel tray, two raised rails, a pair of spring-loaded brass dogs.
 	plate(self,Vector3(-.18,-.306,.276),Vector3(.35,.021,.251),CAST)
 	plate(self,Vector3(-.18,-.294,.275),Vector3(.27,.006,.213),INK)
@@ -118,7 +126,10 @@ func update(landing,s,owner,amount: float):
 	var stamp="S-"+str(landing.chapter.public.code)
 	serial.text=stamp if live or active or s.case_delivered else "07"
 	sheet.serial.text=stamp
-	heading.text="已入柜" if s.case_delivered else "后视" if live else "交档口"
+	var next="已入柜" if s.case_delivered else "后视" if live else "交档口"
+	if next!=heading.text:
+		heading.text=next
+		Press.change(legend,Car.READER,LEGENDS[heading.text],.35)
 	led.emission=NORMAL if s.case_delivered or live else GOLD if landing.working else DANGER
 	# The paper is never its own item. On interruption it goes straight
 	# back to the holder, even if a different peer is watching the slot.

@@ -3,6 +3,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## dressing and dish all follow the existing intake record, never a local flag.
 const Arm=preload("res://scripts/campaign/intake_diner.gd")
 const Layers=preload("res://scripts/render_layers.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 var arm
 var cuff: Node3D
 var number: Label3D
@@ -42,7 +44,7 @@ func setup(c):
 	place.add_child(setting)
 	setting.install(c)
 	var edge=mount(place,Vector3(0,-.072,.306))
-	print_on(edge,Vector3(0,0,.009),"用  餐",.061)
+	Press.face(edge,Vector3(0,0,.009),Vector2(.229,.094),Print.TOKENS,Print.DINING,Basis.IDENTITY,.46)
 	for i in range(3):
 		var at=[Vector3(-7.46,1.93,3.18),Vector3(6.57,1.93,3.18),Vector3(-.45,2.1,-4.83)][i]
 		lamps.append(light(self,at,Color("b7fff5") if i==1 else Color("ffdaa1"),.255,2.13))
@@ -54,7 +56,9 @@ func setup_hand(c):
 	var band=preload("res://scripts/campaign/intake_strap.gd").new()
 	band.bracelet()
 	band.attach(cuff,"Vinyl")
-	number=print_on(cuff,Vector3(.004,.001,.0526),"S-"+str(c.public.code),.024,INK)
+	# The registration window ends short of both the rivets and the latch.
+	Press.face(cuff,Vector3(.003,0,.0524),Vector2(.069,.034),Print.STOCK,Print.BAND,Basis.IDENTITY,.36)
+	number=print_on(cuff,Vector3(.003,.0005,.0528),"S-"+str(c.public.code),.021,INK)
 	reader=mount(cuff,Vector3(0,-.026,.045))
 	var edge=Castings.new()
 	edge.casting(Vector3.ZERO,Vector3(.088,.015,.014),.005,Castings.RUBBER)

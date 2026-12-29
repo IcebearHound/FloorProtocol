@@ -177,10 +177,19 @@ func _process(_delta):
 		shown[i]={"cooling":cooling,"job":job.duplicate(true)}
 		for kind in ["note","console"]:
 			var key="order_"+kind+"_"+str(i)
-			stations.update(labels[key],i,kind=="note",job,cooling,controls[device])
-			var readout="本班免检" if not job.active else "检修完成" if job.done else ("已抄录" if job.seen else "待抄录") if kind=="note" else "缺少检修记录" if not job.seen else "已接通 %s / 3"%job.step if i%2==0 else "A %s  B %s  C %s"%job.values
+			var value=""
+			if job.active and job.seen and not job.done:
+				if kind=="note": value=clue(i).replace("   ","\n")
+				else: value="%s / 3"%job.step if i%2==0 else "A %s  B %s  C %s"%job.values
+			stations.update(labels[key],i,kind=="note",job,cooling,controls[device],value)
+			var readout="本班免检"
+			if job.active:
+				if job.done: readout="检修完成"
+				elif kind=="note": readout="已抄录" if job.seen else "待抄录"
+				elif not job.seen: readout="缺少检修记录"
+				else: readout="已接通 "+value if i%2==0 else value
 			labels[key].text="%02d %s\n%s"%[i+1,"检修记录" if kind=="note" else NAMES[i],readout]
 			if job.active and not job.done:
-				if kind=="note" and job.seen: labels[key].text+="\n"+clue(i).replace("   ","\n")
+				if kind=="note" and job.seen: labels[key].text+="\n"+value
 				elif kind=="console" and cooling: labels[key].text+="\n复位中"
 			game.world.targets[key].title="%02d %s · %s" % [i+1,NAMES[i],"免检" if not job.active else "已完成" if job.done else "检修记录" if kind=="note" else "校准端"]

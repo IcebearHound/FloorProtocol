@@ -1,6 +1,7 @@
 extends "res://scripts/campaign/casting_surface.gd"
 ## Shared moving castings. Mirrored on Z for the master pair and on X for
 ## the two approach faces; no new collider, traversal or interactable.
+const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const Routes=preload("res://scripts/ward_routes.gd")
 const PRINT=preload("res://shaders/ward_press.gdshader")
 const PALETTE={
@@ -57,13 +58,21 @@ func press(half_width: float,travel: float):
 				var bolt=vent+Vector3(x,y,.0047)
 				rod(bolt,bolt+Vector3.BACK*.0065,.008,BRONZE,COPPER,6)
 
+# The route indices remain stable for gameplay; the physical enamel sheet
+# has an additional 员工通道 cell between the lift and reception.
+static func trim_box(index: int) -> Vector4:
+	var title=Routes.PLATES.values()[index][0]
+	var crop: Rect2i=Signs.stock["区/"+title][1]
+	return Vector4(crop.position.x+.5,crop.position.y+.5,crop.size.x-1,crop.size.y-1)
+
 static func fit(world):
 	var masters={}
 	var stock=StandardMaterial3D.new()
 	coat(stock,ZINC)
 	stock.albedo_color=Color("929d97")
 	stock.uv1_scale=Vector3.ONE*.89
-	var title=load("res://assets/cast_detail/night_ward/letterpress.res")
+	var title=load("res://assets/safe07/printing/zones.png")
+	var transfers=load("res://assets/safe07/printing/doorway.png")
 	for portal in world.layout.portals:
 		var frames=Routes.faces(portal)
 		if frames.x<0 or frames.y<0: continue
@@ -88,6 +97,9 @@ static func fit(world):
 			m.set_shader_parameter("paint",Color(PALETTE.get(portal.zone,"667669")))
 			m.set_shader_parameter("offset",fposmod(portal.pos.x*.423+portal.pos.z*.139+sense*.233,1.))
 			m.set_shader_parameter("stamps",title)
+			m.set_shader_parameter("front_crop",trim_box(int(frames.x)))
+			m.set_shader_parameter("back_crop",trim_box(int(frames.y)))
+			m.set_shader_parameter("transfers",transfers)
 			m.set_shader_parameter("metal",preload("res://assets/fieldwork/old_zinc.png"))
 			m.set_shader_parameter("grain",preload("res://assets/library/residential_surfaces/Concrete033_2K_Normal.jpg"))
 			m.set_shader_parameter("deposit",preload("res://assets/cast_detail/night_ward/wick.res"))

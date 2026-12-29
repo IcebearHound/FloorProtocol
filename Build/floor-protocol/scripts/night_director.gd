@@ -16,7 +16,7 @@ func build():
 	dossier=preload("res://scripts/held_prop_factory.gd").create("case",game.world.library)
 	game.world.add_child(dossier)
 	case_label=game.world.text3("出 楼 档 案",Vector3.ZERO,24,Color("e6cea0"),0,.006)
-	case_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	preload("res://scripts/campaign/safe07_floor_print.gd").dropped(case_label)
 
 func reset():
 	game.state.merge({"night_phase":"calm","phase_until":65.0 if game.selected_difficulty==0 else 45.0,"encounters":0,"blackout":false,

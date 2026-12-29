@@ -2,8 +2,11 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## A live identification screen inside B-07. Only the observer's camera
 ## sees this room. The other claimant has no world, bag or network ID.
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const IDLE=Rect2i(219,966,74,43) # dash from the B-07 plate
+const DIGITS=[Rect2i(46,16,220,143),Rect2i(361,16,220,143)]
 var film: ShaderMaterial
-var count: Label3D
+var count: MeshInstance3D
 var leds=[]
 var feed: SubViewport
 var subject
@@ -29,8 +32,8 @@ func mount_lid(back,stamp: String):
 	film=ShaderMaterial.new()
 	film.shader=preload("res://shaders/claim_glass.gdshader")
 	screen.material_override=film
-	print_on(glass,Vector3(-.122,-.146,.019),"领 取 人",.026)
-	count=print_on(glass,Vector3(.158,-.146,.019),"—",.029,GREEN)
+	Press.face(glass,Vector3(-.139,-.146,.019),Vector2(.103,.036),"records/emergency",Rect2i(516,1353,499,172))
+	count=Press.face(glass,Vector3(.158,-.146,.019),Vector2(.054,.035),"records/custody",IDLE)
 	for side in 2:
 		var indicator=lit(plate(glass,Vector3(.057+.034*side,-.146,.018),Vector3(.023,.011,.004),TEAL),GREEN)
 		indicator.emission_energy_multiplier=0.
@@ -39,12 +42,8 @@ func mount_lid(back,stamp: String):
 	ticket.rotation.z=-.032
 	plate(ticket,Vector3.ZERO,Vector3(.273,.326,.022),CAST)
 	plate(ticket,Vector3(0,0,.013),Vector3(.26,.311,.002),Color("dccda8"))
-	plate(ticket,Vector3(0,.104,.015),Vector3(.255,.049,.002),TEAL)
-	print_on(ticket,Vector3(0,.103,.017),"寄 存  /  留 底",.031)
-	print_on(ticket,Vector3(0,.026,.017),"B-07",.082,INK)
-	print_on(ticket,Vector3(0,-.053,.017),stamp,.054,Color("963723"))
-	for i in 23:
-		plate(ticket,Vector3(-.109+i*.0099,-.112,.015),Vector3(.003+.003*posmod(5*i,3),.034,.0015),INK)
+	Press.face(ticket,Vector3(0,0,.015),Vector2(.26,.311),"records/custody",Rect2i(633,4,616,825))
+	print_on(ticket,Vector3(0,-.059,.0165),stamp,.039,Color("963723"))
 	for side in [-1,1]:
 		plate(ticket,Vector3(0,.153*side,.019),Vector3(.109,.026,.01),TRIM)
 		plate(ticket,Vector3(0,.153*side,.025),Vector3(.082,.009,.004),CAST)
@@ -59,7 +58,7 @@ func prepare(c,p):
 	for side in [-1,1]:
 		plate(room,Vector3(side*.61,1.26,-1.26),Vector3(1.16,2.49,.092),CAST)
 		plate(room,Vector3(side*.61,1.72,-1.2),Vector3(1.16,.175,.03),TEAL)
-		print_on(room,Vector3(side*.61,1.72,-1.18),"07",.105)
+		Press.face(room,Vector3(side*.61,1.72,-1.181),Vector2(.436,.163),"records/emergency",Rect2i(9,1353,487,173))
 	plate(room,Vector3(0,2.217,-1.08),Vector3(1.36,.056,.21),PAPER)
 	var camera=Camera3D.new(); room.add_child(camera)
 	camera.position=Vector3(0,1.61,1.33)
@@ -102,12 +101,14 @@ func expose(g,delta: float,aim_x: float):
 	other.rotation.y=-.29+.285*lift
 	other.animation.seek(2.5+lift*.79,true)
 	Tape.present_item(other,reflection.hands,reflection.item,bowl,lift,smoothstep(2.12,2.8,t))
-	occupants=2 if t>=1.14 else 1
+	var seen=2 if t>=1.14 else 1
+	if seen!=occupants:
+		occupants=seen
+		Press.change(count,"numbers",DIGITS[occupants-1],.64)
 	if occupants==2 and not triggered:
 		triggered=true
 		g.sound.spatial("scanner",global_position,-18)
-	count.text="%02d"%occupants
-	count.modulate=Color("ff995c") if triggered else GREEN
+	count.material_override.albedo_color=Color("ff995c") if triggered else GREEN
 	leds[0].emission_energy_multiplier=1.3
 	leds[1].emission=Color("ff7738")
 	leds[1].emission_energy_multiplier=2.1 if triggered else 0.
@@ -126,6 +127,8 @@ func answer(g):
 	g.sound.spatial("supper_answer" if bowl else "cloth",behind,-13)
 
 func blackout():
-	frame=-1; occupants=0; count.text="—"
+	frame=-1; occupants=0
+	Press.change(count,"records/custody",IDLE)
+	count.material_override.albedo_color=Color.WHITE
 	for diode in leds: diode.emission_energy_multiplier=0.
 	film.set_shader_parameter("signal_level",0.)

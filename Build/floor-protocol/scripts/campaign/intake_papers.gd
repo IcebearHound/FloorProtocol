@@ -4,6 +4,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Carbon=preload("res://scripts/campaign/counterfoil_stock.gd")
 const Palm=preload("res://scripts/campaign/ward_push.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const RECEIPT=Vector2(.246,.145)
 const SLIP=Vector2(.179,.077)
 const TONGUE=Vector3(.065,.032,0)
@@ -32,8 +34,8 @@ func setup(code: String):
 	var leaves=Carbon.new()
 	leaves.build(RECEIPT,BLUE)
 	leaves.mount(copy,"Carbon",2,0.)
-	print_on(copy,Vector3(-.072,.05,.002),"B-07",.029)
-	print_on(copy,Vector3(.049,.051,.002),"保 管 副 联",.021)
+	# Leave the folded bottom corner, the bed assignment and the seal free.
+	Press.face(copy,Vector3(0,.02,.00155),Vector2(.238,.098),Print.FORMS,Print.CUSTODY,Basis.IDENTITY,.4)
 	for i in 3:
 		var x=(i-1)*.076
 		var icon=Sprite3D.new()
@@ -48,18 +50,14 @@ func setup(code: String):
 	for side in [-1,1]:
 		plate(stamp,Vector3(0,.016*side,0),Vector3(.117,.0016,.0009),SEAL)
 		plate(stamp,Vector3(.058*side,0,0),Vector3(.0016,.033,.0009),SEAL)
-	print_on(stamp,Vector3(-.037,0,.001),"已核",.017,SEAL)
+	Press.face(stamp,Vector3(-.037,0,.0006),Vector2(.04,.03),Print.TOKENS,Print.CHECKED,Basis.IDENTITY,.4)
 	plate(stamp,Vector3(-.016,0,0),Vector3(.0016,.032,.0009),SEAL)
 	print_on(stamp,Vector3(.021,0,.001),code,.024,SEAL)
 	ticket=mount(self,Vector3.ZERO)
 	ticket.name="SupperTwelve"
 	plate(ticket,Vector3.ZERO,Vector3(SLIP.x,SLIP.y,.0016),STOCK)
-	plate(ticket,Vector3(-.062,0,.001),Vector3(.05,.076,.0006),BLUE)
-	print_on(ticket,Vector3(-.062,0,.002),"12",.037)
-	print_on(ticket,Vector3(.019,.023,.002),"晚 餐   /   0 7",.013,BLUE)
-	serial=print_on(ticket,Vector3(.024,-.006,.002),code,.029,INK)
-	for i in 11:
-		plate(ticket,Vector3(-.028+.0107*i,-.031,.001),Vector3(.006,.0016,.0005),SEAL)
+	Press.face(ticket,Vector3(0,0,.001),SLIP,Print.STOCK,Print.SUPPER,Basis.IDENTITY,.46)
+	serial=print_on(ticket,Vector3(.027,-.01,.0016),code,.029,INK)
 	# Folded spring clip: the rear jaw stays inside the rim, the front
 	# jaw bites the ticket at TONGUE. Neither part sits over the serial.
 	clip=mount(self,Vector3.ZERO)

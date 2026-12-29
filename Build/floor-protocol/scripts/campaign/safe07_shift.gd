@@ -3,6 +3,8 @@ extends Node3D
 ## snapshot as the door reader. There is no local second copy of the decision.
 const DARK="203435"
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const IVORY="e8dec0"
 const MINT="a3ebd2"
 const AMBER="ffba7a"
@@ -43,6 +45,10 @@ func build(f,c):
 	var cranes=preload("res://scripts/campaign/bed_cranes.gd").new()
 	cranes.name="GoodNight"; add_child(cranes); cranes.hang(c.safe07.BED_POINTS)
 	for node in map.get_children():
+		# These baked desk labels face up, not out like the overhead boards.
+		# Hide the legacy ink (including its icon); keep the worktop itself.
+		if node is Label3D and node.text in ["01  /  接待登记","02  /  医务台"]:
+			node.hide()
 		if node is OmniLight3D:
 			bulbs.append(node)
 			diffusers.append(Piping.fit(self,node,glazing))
@@ -53,9 +59,8 @@ func build(f,c):
 	# on the beds rather than on the doorway.
 	for i in [0,2]:
 		var node=f.group(self,Vector3((i-1)*8,2.732,-1.868))
-		Wayfinding.enamel(node,Vector3.ZERO,Vector3(1.87,.325,.06),Wayfinding.LIMESTONE)
-		Wayfinding.enamel(node,Vector3(0,.136,.034),Vector3(1.84,.022,.01),Wayfinding.BRONZE)
-		f.ink(node,Vector3(0,-.012,.036),["西 寝 室","公 共 餐 厅","东 寝 室"][i],.148,"31251d")
+		Wayfinding.enamel(node,Vector3.ZERO,Vector3(1.58,.352,.06),Wayfinding.BRONZE)
+		Press.face(node,Vector3(0,0,.033),Vector2(1.576,.35),Print.PLATES,Print.WEST if i==0 else Print.EAST,Basis.IDENTITY,.49)
 	var battens=preload("res://scripts/campaign/ward_batten.gd").new()
 	var linen=preload("res://scripts/campaign/ward_linen.gd").new()
 	for i in c.safe07.BED_POINTS.size():
@@ -70,9 +75,9 @@ func build(f,c):
 		# Clip the number to the solid part of the rail facing the aisle.
 		var pin=f.group(self,bed.position+Vector3(.587,.518,.341),PI*.5)
 		pin.rotation.x=-.11
-		f.slab(pin,Vector3.ZERO,Vector3(.318,.139,.024),DARK)
-		f.ink(pin,Vector3(0,0,.014),"%02d   床"%(i+1),.076)
-		var strip=f.slab(pin,Vector3(0,.079,0),Vector3(.306,.019,.028),AMBER,true)
+		f.slab(pin,Vector3.ZERO,Vector3(.232,.139,.024),DARK)
+		Press.face(pin,Vector3(0,0,.014),Vector2(.23,.138),Print.TOKENS,Print.bedside(i),Basis.IDENTITY,.52)
+		var strip=f.slab(pin,Vector3(0,.079,0),Vector3(.226,.019,.028),AMBER,true)
 		strip.hide(); bedside.append(strip)
 		# Only the back row has a wall batten. Its spill goes out at lights-out,
 		# independently of the amber indicator for the player's assigned bed.
@@ -95,20 +100,20 @@ func build(f,c):
 		f.slab(ledger,Vector3.ZERO,Vector3(.361,.056,.46),"cbbc9d")
 		for side in [-1,1]: f.slab(ledger,Vector3(0,.028*side,0),Vector3(.373,.006,.477),DARK)
 		f.slab(ledger,Vector3(0,0,.232),Vector3(.372,.058,.019),DARK)
-		f.slab(ledger,Vector3(-.05,0,.243),Vector3(.175,.032,.004),IVORY)
+		Press.face(ledger,Vector3(-.05,0,.243),Vector2(.158,.044),Print.STOCK,Print.SPINE)
 		f.slab(ledger,Vector3(.144,0,.243),Vector3(.021,.056,.004),AMBER)
+		if i==3:
+			Press.face(ledger,Vector3(0,.032,0),Vector2(.476,.372),Print.STOCK,Print.BOOK,Basis(Vector3.RIGHT,-PI*.5)*Basis(Vector3.BACK,-PI*.5))
 	for i in 2:
 		var x=14*i-7
 		var desk=f.group(self,Vector3(x,0,3))
+		# Just in front of the signed form at its furthest travel.
+		Press.counter(desk,Vector3(0,.957,.497),Vector2(.842,.107),i,Basis(Vector3.RIGHT,-PI*.5))
 		# The enamel strip fits *between* the two mullions at x = ±1.071.
 		var hood=f.group(desk,Vector3(0,2.47,.364))
 		Wayfinding.enamel(hood,Vector3.ZERO,Vector3(2.064,.342,.217),Wayfinding.LIMESTONE if not i else Wayfinding.PORCELAIN)
-		Wayfinding.enamel(hood,Vector3(-.782,0,.115),Vector3(.496,.34,.014),Color("994628") if not i else Wayfinding.CLINIC)
-		f.ink(hood,Vector3(-.782,0,.132),"0"+str(i+1),.214)
-		var copy_color="31251d" if not i else Wayfinding.CLINIC.to_html(false)
-		f.ink(hood,Vector3(.171,0,.119),"接 待 登 记" if not i else "医 务 检 查",.164,copy_color)
-		var back=f.group(hood,Vector3(0,0,-.119),PI)
-		f.ink(back,Vector3.ZERO,"01    /   接 待 登 记" if not i else "02    /   医 务 检 查",.146,copy_color)
+		Press.counter(hood,Vector3(0,0,.111),Vector2(2.061,.34),i)
+		Press.counter(hood,Vector3(0,0,-.111),Vector2(2.061,.34),i,Basis(Vector3.UP,PI))
 		lit_strips.append(f.slab(hood,Vector3(0,-.18,0),Vector3(2.012,.021,.126),"ffeab8" if not i else "e1efff",true))
 		var lamp=SpotLight3D.new(); hood.add_child(lamp); lamp.position=Vector3(0,-.24,.32)
 		lamp.rotation_degrees.x=-99; lamp.spot_angle=57; lamp.spot_range=3.3; lamp.light_color=Color("ffdcac" if not i else "e1efff")
@@ -122,13 +127,11 @@ func build(f,c):
 		f.slab(closed,Vector3.ZERO,Vector3(1.14,.42,.083),"322f2c")
 		for side in [-1,1]:
 			var face=f.group(closed,Vector3(0,0,.046*side),PI if side<0 else 0.)
-			f.slab(face,Vector3(0,.177,.004),Vector3(1.12,.023,.012),AMBER,true)
-			f.ink(face,Vector3(0,.045,.006),"暂停接待" if not i else "陈医生   /   离岗",.113)
-			f.ink(face,Vector3(0,-.096,.006),"急事请拨值守直线" if not i else "08:00 – 09:00    隔离区",.063,AMBER)
+			Press.face(face,Vector3.ZERO,Vector2(1.136,.414),Print.PLATES,Print.AWAY[i],Basis.IDENTITY,.48)
 		var queue=f.group(serving,Vector3(x+.847,1.115,3.128),-.25)
 		var terminal=HotPlate.new(); terminal.cradle()
 		terminal.attach(queue,"Bakelite")
-		f.slab(queue,Vector3(0,0,.066),Vector3(.395,.217,.016),"101b1a")
+		Print.display(queue,Vector3(0,0,.074),Vector2(.395,.217))
 		queue_labels.append(f.ink(queue,Vector3(0,.012,.077),"请上前",.066,MINT))
 		progress.append(f.slab(queue,Vector3(0.,-.067,.079),Vector3(.375,.012,.009),MINT,true))
 		var lamp_link=f.slab(queue,Vector3(0,.172,0),Vector3(.233,.04,.061),MINT,true)
@@ -137,9 +140,9 @@ func build(f,c):
 	form=f.group(serving,Vector3(-7,.969,2.83))
 	f.slab(form,Vector3.ZERO,Vector3(.524,.009,.427),"bcb392")
 	f.slab(form,Vector3(0,.007,0),Vector3(.498,.004,.412),IVORY)
-	f.slab(form,Vector3(0,.012,-.152),Vector3(.451,.002,.031),"5f7971")
-	for i in 5: f.slab(form,Vector3(-.075,.012,-.086+i*.059),Vector3(.297,.002,.005),"756f61")
-	registered=f.ink(form,Vector3(.139,.015,.057),"",.036,"932e22"); registered.rotation.x=-PI*.5
+	# The clamp reaches z=-.133; leave the title below its lower jaw.
+	Press.face(form,Vector3(0,.01,.038),Vector2(.496,.334),Print.FORMS,Print.REGISTER,Basis(Vector3.RIGHT,-PI*.5),.31)
+	registered=f.ink(form,Vector3(.143,.012,.079),"",.04,"932e22"); registered.rotation.x=-PI*.5
 	var press=HotPlate.new(); press.jotter()
 	press.attach(form,"Clamp")
 	var tray=HotPlate.new(); tray.apothecary()
@@ -153,13 +156,8 @@ func build(f,c):
 	var easel=preload("res://scripts/campaign/folding_place.gd").new()
 	easel.docket()
 	easel.attach(holder,"SpringHinge")
-	f.slab(holder,Vector3(0,.012,.023),Vector3(.492,.358,.01),IVORY)
-	f.ink(holder,Vector3(0,.105,.03),"早餐签领     /    07",.042,DARK)
-	f.slab(holder,Vector3(0,.064,.03),Vector3(.448,.005,.002),DARK)
-	original_number=f.ink(holder,Vector3(0,.02,.03),"",.044,DARK)
-	ticket=f.group(holder,Vector3(.014,-.086,.048)); ticket.rotation.z=.061
-	f.slab(ticket,Vector3.ZERO,Vector3(.494,.117,.007),"d6ab77",true)
-	f.ink(ticket,Vector3(0,0,.007),"13    S-"+str(c.public.code)+"     餐票",.049,"75291b")
+	original_number=f.docket(holder,str(c.public.code))
+	ticket=f.meal_ticket(holder,str(c.public.code))
 	# A narrow cold light leaks under the bedroom doors at dawn.
 	for x in [-8,8]:
 		var light=OmniLight3D.new(); vacant.add_child(light); light.position=Vector3(x,.24,-2.45)
@@ -218,7 +216,7 @@ func sync(c):
 	if shift=="morning":
 		answer(view)
 		ticket.visible=not view.evidence.has("morning_stub")
-		original_number.text="12    S-"+str(view.code)+"     已领"
+		original_number.text="S-"+str(view.code)
 		return
 	if row.is_empty(): return
 	var acts=view.safe07.activities

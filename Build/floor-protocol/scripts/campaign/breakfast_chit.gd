@@ -3,7 +3,8 @@ extends RefCounted
 ## Its own arc runs through the mouth: neither the stock nor the type scales.
 const STOCK=preload("res://assets/night_round/ferry_stock.png")
 const INDEX=preload("res://assets/fonts/Oswald-Variable.ttf")
-const BODY=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const LENGTH=.228
 const HALF=.228
 const THICK=.0011
@@ -11,11 +12,9 @@ const RADIUS=1.64
 const MOUTH=Vector3(0,-.055,.041)
 const PAPER=Color("fff6df")
 const EDGE=Color("b38b65")
-const BRICK=Color("ac3628")
 const INK=Color("312220")
-const BLUE=Color("214642")
 const AXIS=Vector2(-.077,.006)
-enum { STOCK_PASS, RED_PASS, INK_PASS }
+enum { STOCK_PASS, PRINT_PASS, INK_PASS }
 var counts=[0,0,0]
 var dies=[SurfaceTool.new(),SurfaceTool.new(),SurfaceTool.new()]
 
@@ -70,8 +69,8 @@ func face(q: Array,tint: Color,layer: int,depth: float):
 	for p in q: vertex(layer,p,depth,tint)
 	for i in [0,1,2,0,2,3] if depth>0. else [0,2,1,0,3,2]: st.add_index(first+i)
 
-func sheet(q: Array,tint=PAPER,layer=STOCK_PASS):
-	face(q,tint,layer,THICK*.5)
+func sheet(q: Array):
+	face(q,Color.WHITE,PRINT_PASS,THICK*.5)
 	face(q,Color("e6c595"),STOCK_PASS,-THICK*.5)
 
 func edge(a: Vector2,b: Vector2):
@@ -88,8 +87,7 @@ func blank():
 		var top=.016*row; var end=top+.016
 		for i in cols.size()-1:
 			var l=cols[i]; var r=cols[i+1]
-			var tone=BRICK if i==1 else (Color("dac399") if i==3 else PAPER)
-			sheet([Vector2(l,top),Vector2(r,top),Vector2(r,end),Vector2(l,end)],tone,RED_PASS if i==1 else STOCK_PASS)
+			sheet([Vector2(l,top),Vector2(r,top),Vector2(r,end),Vector2(l,end)])
 		edge(Vector2(HALF,top),Vector2(HALF,end))
 		edge(Vector2(-HALF,end),Vector2(-HALF,top))
 	edge(Vector2(-HALF,0),Vector2(HALF,0))
@@ -119,45 +117,45 @@ func blank():
 		tear=next
 	edge(Vector2(HALF,.21),tear)
 
-func rule(x: float,y: float,width: float,h: float,color: Color):
-	var a=Vector2(x,y)
-	face([a,a+Vector2(width,0),a+Vector2(width,h),a+Vector2(0,h)],color,INK_PASS,.00078)
-
-func stamp(at: Vector2,copy: String,font: Font,height: float,limit: float,c: Color,layer=INK_PASS):
+func stamp(serial: String):
 	var die=TextMesh.new()
-	die.font=font; die.font_size=72; die.pixel_size=.001
-	die.curve_step=3.; die.depth=0.; die.text=copy
+	die.font=INDEX; die.font_size=72; die.pixel_size=.001
+	die.curve_step=3.; die.depth=0.; die.text=serial
 	var box=die.get_aabb()
-	var scale_by=minf(height/box.size.y,limit/box.size.x)
-	var st=dies[layer]
-	var start=counts[layer]
+	var scale_by=minf(.066/box.size.y,.242/box.size.x)
+	var st=dies[INK_PASS]
 	var data=die.surface_get_arrays(0)
 	for p in data[Mesh.ARRAY_VERTEX]:
 		var delta=p-box.get_center()
-		vertex(layer,at+Vector2(delta.x,-delta.y)*scale_by,.0008,c)
-	for i in data[Mesh.ARRAY_INDEX]: st.add_index(start+i)
+		vertex(INK_PASS,Vector2(.07,.14)+Vector2(delta.x,-delta.y)*scale_by,.0008,INK)
+	for i in data[Mesh.ARRAY_INDEX]: st.add_index(i)
 
 func print_sheet(serial: String) -> ArrayMesh:
 	for st in dies: st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	blank()
-	rule(-.055,.078,.26,.0022,BLUE)
-	rule(-.055,.083,.26,.0009,BLUE)
-	rule(-.055,.18,.26,.0015,BRICK)
-	stamp(Vector2(-.153,.106),"13",INDEX,.086,.107,Color.WHITE,STOCK_PASS)
-	stamp(Vector2(.074,.05),"早 餐    /    0 7",BODY,.026,.227,BLUE)
-	stamp(Vector2(.075,.132),serial,INDEX,.066,.242,INK)
+	stamp(serial)
 	var mesh=ArrayMesh.new()
 	for layer in dies.size():
 		var mat=StandardMaterial3D.new()
 		mat.albedo_texture=STOCK
+		if layer==PRINT_PASS:
+			# Bend the whole print with the actual paper; the open feed holes,
+			# torn edge and stock on the back remain in the same three passes.
+			mat.albedo_texture=load(Press.STOCK%Print.STOCK)
+			var sheet_size=mat.albedo_texture.get_size()
+			var start=(Vector2(Print.BREAKFAST.position)+Vector2(.5,.5))/sheet_size
+			var span=(Vector2(Print.BREAKFAST.size)-Vector2.ONE)/sheet_size
+			mat.uv1_offset=Vector3(start.x,start.y,0)
+			mat.uv1_scale=Vector3(span.x,span.y,1)
+			mat.texture_repeat=false
 		mat.vertex_color_use_as_albedo=true; mat.vertex_color_is_srgb=true
 		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mat.roughness=.9; mat.metallic_specular=.16
 		if layer!=INK_PASS:
 			# Dim stock return. Never wash out the black carbon lettering.
-			mat.emission_enabled=true; mat.emission_texture=STOCK
+			mat.emission_enabled=true; mat.emission_texture=mat.albedo_texture
 			mat.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
-			mat.emission=BRICK if layer==RED_PASS else PAPER
+			mat.emission=Color.WHITE if layer==PRINT_PASS else PAPER
 			mat.emission_energy_multiplier=.235
 		dies[layer].set_material(mat)
 		dies[layer].commit(mesh)

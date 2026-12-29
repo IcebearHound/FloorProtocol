@@ -3,6 +3,8 @@ extends Node3D
 ## identity, inventory and nutrition; these poses and props cannot grant care.
 const Motion=preload("res://scripts/actor_motion.gd")
 const ChartFont=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const CHART_AT=Vector3(6.88,.981,2.74)
 const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
 
@@ -93,7 +95,7 @@ class CounterPose extends SkeletonModifier3D:
 
 
 var chart: Node3D
-var chart_title: Label3D
+var chart_sheet: MeshInstance3D
 var chart_data: Label3D
 var tunic=preload("res://scripts/campaign/canteen_linen.gd").new()
 var poses={}
@@ -130,7 +132,7 @@ func mesh_box(parent: Node3D,span: Vector3,at: Vector3,tone: Color):
 	model.material_override=material; parent.add_child(model)
 
 func ink(parent: Node3D,at: Vector3,scale_px: float) -> Label3D:
-	var line=Label3D.new(); line.font=Font; line.font_size=26; line.pixel_size=scale_px
+	var line=Label3D.new(); line.font=ChartFont; line.font_size=26; line.pixel_size=scale_px
 	line.modulate=Color("263f40"); line.outline_size=0; line.rotation.x=-PI*.5; line.position=at
 	parent.add_child(line); return line
 
@@ -138,10 +140,9 @@ func make_chart():
 	chart=Node3D.new(); chart.name="Safe07TransferChart"; add_child(chart)
 	mesh_box(chart,Vector3(.50,.014,.34),Vector3.ZERO,Color("3d5f60"))
 	mesh_box(chart,Vector3(.462,.007,.308),Vector3(0,.011,0),Color("e5dbc0"))
-	mesh_box(chart,Vector3(.45,.002,.017),Vector3(0,.016,-.101),Color("506f68"))
 	mesh_box(chart,Vector3(.10,.008,.023),Vector3(0,.016,-.155),Color("b0a895"))
-	chart_title=ink(chart,Vector3(0,.017,-.125),.00127)
-	chart_data=ink(chart,Vector3(0,.017,.011),.00094)
+	chart_sheet=Press.face(chart,Vector3(0,.0155,.005),Vector2(.46,.295),Print.FORMS,Print.ROUTINE,Basis(Vector3.RIGHT,-PI*.5),.38)
+	chart_data=ink(chart,Vector3(0,.017,.03),.00094)
 
 func sign(actor,form: Node3D,age: float,duration: float):
 	var hands=poses.get(0)
@@ -173,10 +174,10 @@ func mark_medical(doctor,receiver,record: Dictionary,age: float,duration: float)
 	if not is_instance_valid(doctor): return
 	if not is_instance_valid(chart): make_chart()
 	var key=JSON.stringify(record)
-	if medical_key!=key or chart_title.text.is_empty():
+	if medical_key!=key:
 		medical_key=key
-		chart_title.text="到站常规检查" if record.is_empty() else "转运伤情记录"
-		if record.is_empty(): chart_data.text="问询情况\n检查 / 留观"
+		Press.change(chart_sheet,Print.FORMS,Print.ROUTINE if record.is_empty() else Print.TRANSFER,.38)
+		if record.is_empty(): chart_data.text=""
 		else:
 			var time=int(record.time)
 			chart_data.text="%s · %02d:%02d\n已用：%s"%[record.part,time/60,time%60,"、".join(record.get("used",[]))]
@@ -204,7 +205,7 @@ func mark_medical(doctor,receiver,record: Dictionary,age: float,duration: float)
 			"left":chart.to_global(Vector3(.176,.055,-.056)),
 			"right":other.lerp(indicate,turn*(1.0-recover))
 		},lerpf(.24,-.16,turn),turn*toward)
-	report["medical"]={"record":not record.is_empty(),"chart":chart_title.text,"chart_position":str(chart.position),"patient_attention":turn,"wrist_error":hands.assigned.duplicate() if is_instance_valid(hands) else {}}
+	report["medical"]={"record":not record.is_empty(),"chart":"到站常规检查" if record.is_empty() else "转运伤情记录","chart_position":str(chart.position),"patient_attention":turn,"wrist_error":hands.assigned.duplicate() if is_instance_valid(hands) else {}}
 func serve(actor,bowl_node: Node3D,slot_at: Vector3,age: float,duration: float):
 	if not is_instance_valid(actor) or not is_instance_valid(bowl_node): return
 	var t=clampf(age/duration,0.0,1.0)

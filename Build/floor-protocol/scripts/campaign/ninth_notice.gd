@@ -32,7 +32,6 @@ static func memory(view: Dictionary,key: String) -> String:
 
 static func sheet(h,key: String):
 	var g=h.game
-	var page=g.field_devices.spare.pages[key]
 	if not Input.is_action_pressed("interact"):
 		Prompt.aim(h.canvas,"E","按住细看交接簿",635.)
 		return
@@ -40,7 +39,7 @@ static func sheet(h,key: String):
 	var paper=Rect2(447,156,546,565.5)
 	h.rect(Rect2(0,0,1440,900),Color("060b0c99"))
 	h.rect(paper.grow(8),Color("0c0908a0"))
-	h.canvas.draw_texture_rect(page,paper,false)
+	g.field_devices.spare.read_page(h.canvas,key,paper)
 	if echo!="": line(h,echo,757.,Paper,19)
 
 static func draw(h,key: String):

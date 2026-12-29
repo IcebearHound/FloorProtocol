@@ -2,7 +2,11 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Both floors share the same pressed-steel doors, sill, seals and car.
 const Leaf=preload("res://scripts/campaign/dispatch_leaf.gd")
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
-const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const DOOR_SIGNS=[
+	Rect2i(2,2,623,206),Rect2i(2,212,623,205), # 交接区 / 凭证通行
+	Rect2i(2,422,623,204),Rect2i(2,630,623,204) # 隔离区 / 严禁进入
+]
 var cabin=Car.new()
 var stop=StaticBody3D.new()
 var backing: MeshInstance3D
@@ -11,7 +15,6 @@ var leaves=[]
 var badge_frames: Array[Node3D]=[]
 var lamps=[]
 var car: Label3D
-var lift_mark: Sprite3D
 var indicator: Label3D
 
 func build_frame(world,upper: bool):
@@ -37,11 +40,10 @@ func build_frame(world,upper: bool):
 		plate(holder,Vector3.ZERO,Vector3(.711,.33,.03),INK)
 		plate(holder,Vector3(0,0,.018),Vector3(.663,.295,.011),CAST)
 		badge_frames.append(holder)
-		Wayfinding.enamel(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),TEAL if upper else Color("a32f23"))
-		var warning="隔 离 区" if side<0 else "严 禁 进 入"
-		if upper: warning="交 接 区" if side<0 else "凭 证 通 行"
-		print_on(leaf,Vector3(-side*.274,-.191,.059),warning,.109,Color("e1d9b8"))
-		Wayfinding.emblem(leaf,Vector3(side*.095,-.185,.06),"lift" if upper else "lock" if side<0 else "no_entry",.161,Color("e1d9b8"))
+		# Leave the four raised brass slashes exposed on the outer edge.
+		plate(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),INK)
+		var row=(0 if upper else 2)+int(side>0)
+		Press.face(leaf,Vector3(-side*.203,-.185,.058),Vector2(.799,.227),Car.PLATES,DOOR_SIGNS[row])
 		# The sleeves occlude the sliding leaves when the cab is visible.
 		var post=plate(self,Vector3(side*1.608,1.38,.014),Vector3(.46,2.76,.34),CAST)
 		post.material_override=jamb
@@ -55,8 +57,8 @@ func build_frame(world,upper: bool):
 	Leaf.kick_grilles(self)
 	plate(self,Vector3(0,2.76,.009),Vector3(3.7,.302,.362),INK)
 	plate(self,Vector3(0,2.62,.154),Vector3(3.42,.031,.092),TRIM)
-	car=print_on(self,Vector3(.14,2.768,.203),"07",.189,STOP)
-	lift_mark=Wayfinding.emblem(self,Vector3(0,2.768,.203),"lift",.218,STOP)
+	Press.face(self,Vector3(0,2.763,.193),Vector2(1.927,.265),Car.PANELS,Rect2i(2,686,1250,205),Basis.IDENTITY,.39)
+	car=print_on(self,Vector3(.13,2.763,.199),"07",.144,STOP)
 
 	var fascia=mount(self,Vector3(0,2.459,-.585),PI)
 	plate(fascia,Vector3.ZERO,Vector3(2.77,.388,.138),INK)
@@ -64,7 +66,8 @@ func build_frame(world,upper: bool):
 	for x in [-1.275,1.275]:
 		plate(fascia,Vector3(x,0,.073),Vector3(.031,.212,.012),GOLD)
 	fit_well()
-	indicator=print_on(fascia,Vector3(0,0,.077),"07",.189,GREEN)
+	Press.face(fascia,Vector3(0,0,.072),Vector2(2.436,.343),Car.PANELS,Car.GLASS,Basis.IDENTITY,.32)
+	indicator=print_on(fascia,Vector3(0,0,.079),"07",.178,GREEN)
 
 # The 07 lift is recessed into a continuous steel portal. Each equipment
 # bay has a folded side, plinth, shallow access doors and a ventilated head.
@@ -100,8 +103,6 @@ func signal_car(text: String,color: Color):
 	if car.text==text and car.modulate==color: return
 	car.text=text
 	car.modulate=color
-	lift_mark.modulate=color
-	lift_mark.position.x=-.5*car.font.get_string_size(text,HORIZONTAL_ALIGNMENT_CENTER,-1,car.font_size).x*car.pixel_size-.073
 	for lamp in lamps:
 		lamp.emission=color; lamp.albedo_color=color
 

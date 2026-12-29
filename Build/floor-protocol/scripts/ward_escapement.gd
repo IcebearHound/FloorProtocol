@@ -2,6 +2,8 @@ extends Node3D
 ## The registrar's original timer is a single 30-minute revolution. A red
 ## carry flag shows any extra half-hour awarded through the intercom.
 const Cast=preload("res://scripts/campaign/casting_surface.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
+const DIAL="lift/countdown"
 const CLOCK=Vector3(-2.183,2.206,2.19)
 const DESK=Vector3(-4.79,1.371,6.214)
 const BELL=Vector3(-3.476,1.37,6.35)
@@ -10,7 +12,7 @@ const RED=Color("b32c18")
 var game
 var minutes: MeshInstance3D
 var seconds: MeshInstance3D
-var carry: Label3D
+var carry: MeshInstance3D
 var button: MeshInstance3D
 var stroke=0.
 var engaged=false
@@ -31,20 +33,28 @@ func hand(long: bool) -> MeshInstance3D:
 	part.visibility_range_end=20.
 	return part
 
-func fit(owner_game):
-	game=owner_game
-	minutes=hand(false)
-	seconds=hand(true)
-	carry=Label3D.new()
-	carry.pixel_size=.001
-	carry.font_size=38
-	carry.text="+30"
-	carry.modulate=RED
-	carry.outline_size=0
-	carry.position=CLOCK+Vector3(0,.105,.072)
+func dial():
+	# Preserve the sixty physical ticks. Cover only the raised type under
+	# the hands: z .0685 is the old ink, z .0805 the nearest moving blade.
+	var seats=Cast.new()
+	for i in 6:
+		var mark=CLOCK+Basis(Vector3.BACK,-i*TAU/6.).y*.197
+		seats.box(mark+Vector3.BACK*.066,Vector3(.067,.053,.008),Color.WHITE,Cast.COPPER)
+		var digits=Press.tile([0,418,836,1254],[0,444,886],i)
+		Press.face(self,mark+Vector3.BACK*.0715,Vector2(.067,.053),DIAL,digits,Basis.IDENTITY,.32).visibility_range_end=20.
+	var label=CLOCK+Vector3.DOWN*.093
+	seats.box(label+Vector3.BACK*.066,Vector3(.202,.067,.008),Color.WHITE,Cast.COPPER)
+	seats.attach(self,"DialSeats").visibility_range_end=20.
+	Press.face(self,label+Vector3.BACK*.0715,Vector2(.202,.067),DIAL,Rect2i(3,889,819,361),Basis.IDENTITY,.32).visibility_range_end=20.
+	carry=Press.face(self,CLOCK+Vector3(0,.105,.072),Vector2(.085,.058),DIAL,Rect2i(828,889,423,361),Basis.IDENTITY,.34)
 	carry.visibility_range_end=18.
 	carry.hide()
-	add_child(carry)
+
+func fit(owner_game):
+	game=owner_game
+	dial()
+	minutes=hand(false)
+	seconds=hand(true)
 	var cast=Cast.new()
 	cast.rod(Vector3.UP*.111,Vector3.UP*.152,.009,Color.WHITE,Cast.COPPER,18)
 	cast.turn(Vector3.UP*.152,[Vector2(.028,0),Vector2(.032,.003),Vector2(.03,.008),Vector2(.022,.011),Vector2(0,.012)],Color.WHITE,Cast.COPPER,32)

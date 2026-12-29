@@ -19,7 +19,6 @@ func install(c):
 	position=Hall.LIFT; rotation.y=PI
 	build_frame(c.game.world,true)
 	cabin.build_car(true)
-	cabin.destination.text="07    /    地 下 设 施"
 	motor(0.,false)
 	backing.hide()
 	# A destination for route finding, never an E button through the doors.
@@ -28,19 +27,12 @@ func install(c):
 	c.targets["transfer_lift"]=goal
 	var reed=mount(self,Vector3(2.347,1.423,.198))
 	plate(reed,Vector3.ZERO,Vector3(.862,1.322,.114),INK)
-	plate(reed,Vector3(0,.013,.059),Vector3(.782,1.171,.036),TEAL)
-	print_on(reed,Vector3(0,.458,.082),"梯 号    07",.093)
-	plate(reed,Vector3(0,.079,.092),Vector3(.715,.53,.046),INK)
-	panel=print_on(reed,Vector3(0,.169,.12),"待 机",.114,GOLD)
-	counter=print_on(reed,Vector3(0,-.034,.12),"─ ─",.084)
-	print_on(reed,Vector3(0,-.373,.082),"值 守 台 控 制",.079)
+	Press.face(reed,Vector3(0,0,.061),Vector2(.839,1.099),Car.PANELS,Rect2i(2,2,623,676),Basis.IDENTITY,.28)
+	panel=print_on(reed,Vector3(0,.026,.067),"待 机",.129,GOLD)
+	counter=print_on(reed,Vector3(0,-.18,.067),"─ ─",.091)
 	var board=mount(self,Vector3(-2.364,1.528,.202))
 	plate(board,Vector3.ZERO,Vector3(.923,1.243,.117),INK)
-	for i in 2:
-		var y=.299-.59*i
-		plate(board,Vector3(0,y,.061),Vector3(.823,.532,.019),TEAL if not i else CAST)
-		print_on(board,Vector3(0,y+.09,.074),"G" if not i else "07",.184,GOLD)
-		print_on(board,Vector3(0,y-.123,.074),"交 接 大 厅" if not i else "地 下 设 施",.091)
+	Press.face(board,Vector3(0,0,.063),Vector2(.895,1.146),Car.PANELS,Rect2i(630,2,622,676),Basis.IDENTITY,.24)
 	signal_car("07    /    内 部 转 运",GOLD)
 	indicator.text="G    /    交 接 厅"
 	well=light(self,Vector3(.043,2.397,.762),GOLD,.45,3.94)

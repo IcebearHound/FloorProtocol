@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The same ceramic cartridge as the player's hand and the two sockets.
 ## These are the two original searchable anchors, including the low one.
 const Supply=preload("res://scripts/campaign/custody_tray.gd")
+const Press=preload("res://scripts/campaign/safe07_print.gd")
 var handle: Node3D
 var tube: Node3D
 var dogs=[]
@@ -37,7 +38,8 @@ func install(world,key: String):
 		plate(dog,Vector3(0,.029,0),Vector3(.026,.059,.007),TRIM)
 		plate(dog,Vector3(0,.057,-.007),Vector3(.027,.008,.022),CAST)
 	plate(self,Vector3(0,.056,.158),Vector3(.337,.073,.008),INK)
-	print_on(self,Vector3(-.045,.058,.165),"B  /  "+key.right(1).pad_zeros(2),.049,PAPER)
+	var stock=Rect2i(1090,546,1078,173) if key=="supply_9" else Rect2i(4,546,1078,173)
+	Press.face(self,Vector3(-.046,.056,.165),Vector2(.222,.066),"lift/plant",stock)
 	tell=lit(plate(self,Vector3(.111,.059,.166),Vector3(.063,.018,.01),GOLD),GOLD)
 	handle=mount(self,Vector3(0,.202,-.018))
 	tube=Supply.new(); handle.add_child(tube)
@@ -53,8 +55,8 @@ func install(world,key: String):
 		rods.append(rod)
 	plate(self,Vector3(0,.135,.082),Vector3(.166,.022,.061),TRIM)
 	plate(self,Vector3(0,.147,.082),Vector3(.147,.004,.047),INK)
-	var stamp=print_on(self,Vector3(0,.151,.082),"B   /   07",.032,PAPER)
-	stamp.rotation.x=-PI*.5
+	# The lid records the receiving B-07 bus, not this rack's own stock code.
+	Press.number(self,Vector3(0,.151,.082),Vector2(.137,.044),26,Basis(Vector3.RIGHT,-PI*.5))
 	var lamp=light(self,Vector3(-.09,.54,.198),Color("ffe4b4"),.24,.98)
 	lamp.light_specular=.35
 	lens=Camera3D.new(); add_child(lens)
