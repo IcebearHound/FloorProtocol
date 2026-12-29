@@ -494,6 +494,8 @@ func open(page: String,sound: bool=true):
 		date.add_theme_color_override("font_shadow_color",Color.BLACK)
 		date.add_theme_constant_override("shadow_offset_y",1)
 	if page=="shop":
+		title.name="MarketTitle"
+		title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		var funds=apps.text(top,"零钱  "+c.social.formatted(),18,apps.Glass.APRICOT)
 		funds.name="MarketWallet"; funds.autowrap_mode=TextServer.AUTOWRAP_OFF
 		funds.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT

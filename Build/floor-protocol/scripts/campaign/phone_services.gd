@@ -107,6 +107,7 @@ func _process(_delta):
 		apps.record_state.clear(); apps.record_target=""
 		apps.contact=""; apps.drafts.clear(); apps.pending_drafts.clear(); apps.error_contact=""; error=""
 		apps.quotes.clear(); apps.chat_targets.clear(); apps.phone.juxin.new_session()
+		apps.market_saved.clear(); apps.market_recent.clear()
 	if not initialized:
 		album="user://evidence/"+str(c.public.get("evidence_album",c.public.get("seed",0)))
 		DirAccess.make_dir_recursive_absolute(album)

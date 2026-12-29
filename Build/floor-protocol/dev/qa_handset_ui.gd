@@ -139,19 +139,25 @@ func purchase() -> bool:
 	await edit(field,"")
 	if not await tap("ProductInfo_powerbank"): return false
 	if not check(is_instance_valid(part("ProductNotes_powerbank")) and part("ProductNotes_powerbank").is_visible_in_tree() and part("DeliveryBasket").goods=={"sandwich":1},"inspecting an item's use and capacity never adds it"): return false
-	if not await tap("ProductInfo_powerbank"): return false
-	if not await tap("Product_powerbank"): return false
+	if not await tap("MarketSave_powerbank") or not await tap("ProductZoom"): return false
+	if not check(shelf.view=="photo" and apps.market_saved.has("powerbank"),"enlarged artwork and the saved item refer to the same product"): return false
+	if not await tap("ProductFullImage") or not await tap("PhoneBack"): return false
+	if not await tap("MarketLibrary") or not check(is_instance_valid(part("MarketItem_powerbank")) and not part("MarketItem_water"),"saved list contains only the selected product"): return false
+	if not await tap("MarketLibrary_足迹") or not check(apps.market_recent.front()=="powerbank","recently viewed products retain order"): return false
+	if not await tap("PhoneBack") or not await tap("Add_powerbank"): return false
 	var basket=part("DeliveryBasket")
 	var pay=part("StandardCheckout")
 	var direct=part("ExpressCheckout")
-	if not check(c.social.cents()==cash and basket.goods.size()==2 and basket.shipping==2 and pay.accessibility_name=="支付额外订单 ¥114" and direct.accessibility_name.contains("¥200"),"two quotes include exactly one fare and no money has moved"): return false
+	if not check(c.social.cents()==cash and basket.goods.size()==2 and basket.shipping==2 and pay.accessibility_name=="次日自提结算 ¥114" and direct.accessibility_name.contains("¥200"),"two quotes include exactly one fare and no money has moved"): return false
 	if not check(scroll.scroll_vertical>0 and scroll.get_global_rect().end.y<=basket.get_global_rect().position.y and c.panel.get_global_rect().encloses(pay.get_global_rect()) and c.panel.get_global_rect().encloses(direct.get_global_rect()),"both purchase buttons stay below, not on top of, the scrolling goods"): return false
 	var offset=scroll.scroll_vertical
 	if not await tap("DeliveryBasket") or not await tap("Remove_sandwich"): return false
-	if not check(part("DeliveryBasket").goods=={"powerbank":1} and part("StandardCheckout").accessibility_name=="支付额外订单 ¥101","removing one line requotes the remaining item"): return false
+	if not check(part("DeliveryBasket").goods=={"powerbank":1} and part("StandardCheckout").accessibility_name=="次日自提结算 ¥101","removing one line requotes the remaining item"): return false
 	# Another participant may change the basket between mouse-down and
 	# mouse-up. The latter must not authorize the replacement quote.
-	var old=part("StandardCheckout")
+	if not await tap("StandardCheckout"): return false
+	if not check(shelf.view=="review" and c.social.cents()==cash and part("ConfirmOrder").accessibility_name=="支付额外订单 ¥101","the review is not payment"): return false
+	var old=part("ConfirmOrder")
 	var point_on_bill=old.get_global_transform_with_canvas()*(old.size*.5)
 	var motion=InputEventMouseMotion.new()
 	motion.position=point_on_bill; motion.global_position=point_on_bill; root.push_input(motion,true)
@@ -162,21 +168,32 @@ func purchase() -> bool:
 		root.push_input(event,true)
 		if down: c.request("five_delivery","add:water","phone_shop")
 		await step(8)
-	if not check(c.social.cents()==cash and part("StandardCheckout").accessibility_name=="支付额外订单 ¥103","a release on a replaced price cannot spend the new quote"): return false
-	if not await tap("Remove_water"): return false
+	if not check(c.social.cents()==cash and not part("ConfirmOrder") and part("RefreshOrder"),"a release on a replaced price cannot spend the new quote"): return false
+	if not await tap("RefreshOrder") or not check(part("ConfirmOrder").accessibility_name=="支付额外订单 ¥103","explicitly review the replacement cart"): return false
+	if not await tap("ReviewExpress") or not check(part("ConfirmOrder").accessibility_name=="无人机急送 共付 ¥189" and c.social.cents()==cash,"switching fares does not spend"): return false
+	if not await tap("EditOrder") or not await tap("Remove_water"): return false
 	if not await tap("DeliveryBasket"): return false
 	if not check(abs(scroll.scroll_vertical-offset)<=2,"closing the basket returns to the product position"): return false
-	if not await tap("StandardCheckout"): return false
+	if not await tap("StandardCheckout") or not await tap("ConfirmOrder"): return false
 	var ledger=c.public.five_day.delivery
-	if not check(ledger.orders.size()==1 and ledger.cart.is_empty() and c.social.cents()==cash-10100,"one click buys one shared parcel for the exact displayed price"): return false
+	if not check(ledger.orders.size()==1 and ledger.cart.is_empty() and c.social.cents()==cash-10100,"one confirmation buys one shared parcel for the exact displayed price"): return false
 	var receipt=part("Waybill1")
 	if not check(is_instance_valid(receipt) and receipt.number==ledger.orders.back().number and receipt.paid==101,"successful payment opens the corresponding original waybill"): return false
-	if not await tap("PhoneBack"): return false
+	if not await tap("TrackParcel_1") or not check(is_instance_valid(part("ParcelTracking")),"tracking uses the paid order"): return false
+	if not await tap("PhoneBack") or not await tap("PhoneBack"): return false
 	if not check(shelf.view=="goods","Back from a paid order returns to the active shelf"): return false
+	if not await tap("MarketCategory_订单") or not await tap("OrderFilter_已结束"): return false
+	if not check(not part("Order_1"),"an uncollected order is not complete"): return false
+	if not await tap("OrderFilter_配送中") or not await tap("Order_1"): return false
+	if not check(part("Waybill1").number==receipt_number(),"filtered orders reopen the exact same waybill"): return false
+	if not await tap("PhoneBack") or not await tap("PhoneBack"): return false
 	if not await tap("PhoneBack") or not await tap("Open_juxin"): return false
 	handset.juxin.open_thread("delivery")
 	await step(8)
-	return check(apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text==receipt_number()) and apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text.contains("实付 ¥101")),"delivery conversation contains the same order number and fare-inclusive amount")
+	if not check(apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text==receipt_number()) and apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text.contains("实付 ¥101")),"delivery conversation contains the same order number and fare-inclusive amount"): return false
+	if not await tap("ParcelLink_1") or not check(apps.market_shelf.view=="tracking" and apps.market_shelf.target=="1","parcel chat links to that shipment, not to the latest order list"): return false
+	if not await tap("PhoneBack"): return false
+	return check(apps.contact=="delivery" and is_instance_valid(part("ParcelLink_1")),"tracking returns to the delivery conversation")
 
 func receipt_number() -> String:
 	return c.public.five_day.delivery.orders.back().number

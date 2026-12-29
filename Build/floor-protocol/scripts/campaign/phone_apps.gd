@@ -28,6 +28,10 @@ var composer: VBoxContainer
 var jump: Button
 var delivery_signature=0
 var market_orders=false
+var market_target=""
+var market_return={}
+var market_saved={}
+var market_recent=[]
 var market_shelf: VBoxContainer
 var record_state={}
 var record_target=""
@@ -104,6 +108,7 @@ func tabs(parent: Control,items: Array,selected: String,callback: Callable,disab
 		else:
 			b.accessibility_description="已选中"
 			if "蜂窝时长" in items: b.add_theme_color_override("font_color",Glass.APRICOT)
+	return rail
 
 func heading(title: String,subtitle: String):
 	text(c.panel_body,title,28); text(c.panel_body,subtitle,16,MUTED)
@@ -248,7 +253,8 @@ func wallet():
 func shop():
 	var online=phone.online()
 	if not online and store_section!="玩家升级": store_section="蜂窝时长"
-	tabs(c.panel_body,["商城","玩家升级","宠物寄养","蜂窝时长"],store_section,func(value): store_section=value; phone.open("shop",false); c.panel_body.get_parent().set_deferred("scroll_vertical",0),["商城","宠物寄养"] if not online else [])
+	var sections=tabs(c.panel_body,["商城","玩家升级","宠物寄养","蜂窝时长"],store_section,func(value): store_section=value; phone.open("shop",false); c.panel_body.get_parent().set_deferred("scroll_vertical",0),["商城","宠物寄养"] if not online else [])
+	sections.name="StoreSections"
 	if store_section=="蜂窝时长":
 		if c.five_day.enabled() and preload("res://scripts/campaign/watch_round.gd").available(c.public,"board"):
 			preload("res://scripts/campaign/watch_desk.gd").new().setup(self)
@@ -256,7 +262,9 @@ func shop():
 	if store_section=="玩家升级": upgrades(); return
 	if not online: offline(); return
 	if store_section=="宠物寄养": pets(); return
-	if c.five_day.enabled(): c.five_day.phone.render(self,"shop"); return
+	if c.five_day.enabled():
+		c.five_day.phone.render(self,"shop")
+		return
 	heading("槐荫到家", "团队共用购物车 · 每单运费 ¥2 · 次日到驿站    钱包 ¥%s"%c.social.money())
 	if not online: text(c.panel_body,"当前配送已停止，可以查看商品与历史订单。",17,Color("f3bf85"))
 	tabs(c.panel_body,["全部","食品饮水","工具补给","团队购物车","我的订单"],shop_filter,func(value): shop_filter=value; phone.open("shop",false))
@@ -497,15 +505,58 @@ func delivery_messages():
 		var title="首单" if item=="order" else "社区预约"
 		var articles="家用摄像头 ×2" if item=="order" else str(record.get("description","社区应急设备"))
 		if record.get("glass",false): articles+="、侧窗玻璃"
-		bubble(title+"  "+str(record.get("number","")),articles+"\n"+Market.story_status(record,int(c.public.day)))
+		var column=bubble(title+"  "+str(record.get("number","")),articles+"\n"+Market.story_status(record,int(c.public.day)),"",false,0,item)
+		var goods=["camera"] if item=="order" or articles.begins_with("联防机位") else ["spiderbot","camera","fixed_alarm"]
+		if record.get("glass",false): goods.append("replacement_glass")
+		link_order(column,item,"查看预约" if item=="local_order" else "查看首单",goods)
 	for order in f.get("delivery",{}).get("orders",[]):
 		var titles=[]
 		for key in order.goods: titles.append(Catalog.title(key)+" ×"+str(order.goods[key]))
-		bubble(str(order.number),"、".join(titles)+"\n"+Market.Slip.status_text(order)+"\n实付 ¥%d（含运费）"%int(order.paid))
+		var column=bubble(str(order.number),"、".join(titles)+"\n"+Market.Slip.status_text(order)+"\n实付 ¥%d（含运费）"%int(order.paid),"",false,0,str(order.number))
+		link_order(column,str(int(order.id)),"查看物流",order.goods.keys())
 
-func visit_orders():
+func link_order(column: Control,target: String,caption: String,goods: Array):
+	if c.public.five_day.event=="D1-04" or not phone.online(): return
+	# The merchandise strip is a separate hit target from the selectable
+	# text above it. A long press on the receipt never follows the link.
+	column.add_theme_constant_override("separation",0)
+	var link=action(column,"",visit_orders.bind(target))
+	link.name="ParcelLink_"+target; link.accessibility_name=caption
+	link.custom_minimum_size=Vector2(316,54)
+	link.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	for pair in [["normal","202d38"],["hover","32424e"],["pressed","17222a"]]:
+		var paint=Glass.plate(Color(pair[1]),14).duplicate()
+		paint.corner_radius_top_left=0; paint.corner_radius_top_right=0
+		link.add_theme_stylebox_override(pair[0],paint)
+	var strip=row(link)
+	strip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strip.offset_left=12; strip.offset_right=-12
+	strip.add_theme_constant_override("separation",7)
+	for item in goods.slice(0,3):
+		var thumbnail=TextureRect.new()
+		thumbnail.texture=Catalog.ui_icon(item)
+		thumbnail.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		thumbnail.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumbnail.custom_minimum_size.x=39
+		strip.add_child(thumbnail)
+	var title=text(strip,caption,16,Glass.APRICOT)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var chevron=TextureRect.new()
+	chevron.texture=Glass.glyph("next"); chevron.modulate=Glass.APRICOT
+	chevron.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	chevron.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	chevron.custom_minimum_size.x=18
+	strip.add_child(chevron)
+	for child in link.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+func visit_orders(target: String=""):
 	store_section="商城"; market_orders=c.public.five_day.has("order")
+	market_target=target
+	market_return=phone.juxin.current_frame()
 	phone.open("shop")
+	# A gate (battery, SIM, first callback) may replace the destination.
+	# Never redirect a later, unrelated shop launch to this conversation.
+	market_orders=false; market_target=""; market_return={}
 
 func messages():
 	var selected={}
@@ -613,6 +664,10 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 	paint.content_margin_bottom=10; paint.content_margin_top=10
 	if own: paint.corner_radius_top_right=4
 	else: paint.corner_radius_top_left=4
+	if contact=="delivery" and not serial.is_empty() and c.public.five_day.event!="D1-04" and phone.online():
+		frame.custom_minimum_size.x=316
+		paint.corner_radius_bottom_left=0; paint.corner_radius_bottom_right=0
+		stamp.custom_minimum_size.y=26
 	frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var pad=PanelContainer.new()
 	pad.add_theme_stylebox_override("panel",paint); frame.add_child(pad)
@@ -639,7 +694,7 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 	if c.services.EMOJI.has(emoji): words+="["+str(c.services.EMOJI[emoji][0])+"]"
 	# Network nonces distinguish repeated identical messages. Story bubbles
 	# without a serial get their own occurrence number in this thread.
-	var base=JSON.stringify([contact,key,serial,words])
+	var base=JSON.stringify([contact,key,serial,"" if contact=="delivery" and not serial.is_empty() else words])
 	var id=base
 	var occurrence=1
 	while chat_targets.has(id):

@@ -633,6 +633,9 @@ func show_order(apps,row: Dictionary,parent: Control):
 	body.add_theme_constant_override("separation",6)
 	parent.add_child(body)
 	Market.Slip.new().stamp(body,row)
+	order_actions(apps,row,body)
+
+func order_actions(apps,row: Dictionary,body: Control):
 	if not operating(c.public): return
 	if row.status=="airborne":
 		var message=apps.text(body,"驿站无人机正在送货",16,apps.ACCENT)
@@ -652,29 +655,14 @@ func show_order(apps,row: Dictionary,parent: Control):
 		cancel.accessibility_name="取消预约，改为自提 "+row.number
 
 func render_shop(apps):
-	if operating(c.public):
-		apps.market_shelf=preload("res://scripts/campaign/market_shelf.gd").new()
-		apps.market_shelf.mount(apps)
-	else:
-		var s=c.public.five_day.get("delivery",initial())
-		if not s.orders.is_empty(): apps.text(c.panel_body,"未领取的包裹已连同运费退款。",16,apps.MUTED)
-		order_history(apps,c.panel_body,s)
+	apps.market_shelf=preload("res://scripts/campaign/market_shelf.gd").new()
+	apps.market_shelf.mount(apps)
 
-func order_history(apps,parent: Control,s: Dictionary):
-	var newest=int(s.orders[-1].id) if not s.orders.is_empty() else 0
-	var focus=int(s.visit.get("order",newest))
-	if focus>0:
-		var featured=order(c.public,focus)
-		if not featured.is_empty(): show_order(apps,featured,parent)
-	if not s.visit.is_empty():
-		var verify=apps.action(parent,"回拨原驿站核验",c.request.bind("five_delivery","callback","phone"),"call")
-		verify.accessibility_name="独立回拨本次预约的原快递站号码"
-		if s.visit.get("observed","")!="": apps.text(parent,"现场记录："+str(s.visit.observed))
-	Market.header(apps,c.public.five_day,parent)
-	if s.orders.size()>1:
-		apps.text(parent,"其他包裹",18,apps.ACCENT)
-		for i in range(s.orders.size()-1,-1,-1):
-			if int(s.orders[i].id)!=focus: show_order(apps,s.orders[i],parent)
+func order_verification(apps,parent: Control,s: Dictionary):
+	if s.visit.is_empty(): return
+	var verify=apps.action(parent,"回拨原驿站核验",c.request.bind("five_delivery","callback","phone"),"call")
+	verify.accessibility_name="独立回拨本次预约的原快递站号码"
+	if s.visit.get("observed","")!="": apps.text(parent,"现场记录："+str(s.visit.observed))
 
 static func total(cart: Dictionary,express: bool=false) -> int:
 	var cost=EXPRESS if express else SHIPPING

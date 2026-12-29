@@ -47,12 +47,7 @@ func render(apps,page: String):
 	elif page=="records":
 		records(apps,f)
 	elif page=="shop":
-		if int(c.public.day)>=5:
-			apps.heading("配送暂停","街面已被围困")
-			apps.text(c.panel_body,"社区不再接单，便利店与驿站无法正常往返。请查看屋内储备，按已确认的检修资料准备通路。")
-			c.five_day.delivery.render_shop(apps)
-			return
-		if f.event=="D1-04":
+		if int(c.public.day)<5 and f.event=="D1-04":
 			preload("res://scripts/campaign/phone_market.gd").header(apps,f)
 			equipment_order(apps,c.panel_body)
 			return

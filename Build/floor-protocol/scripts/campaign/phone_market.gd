@@ -16,8 +16,7 @@ static func story_status(record: Dictionary,day: int) -> String:
 	if record.status=="reserved": return "已预留 · 现场取"
 	return "已签收"
 
-static func header(apps,f: Dictionary,parent: Control=null):
-	if parent==null: parent=apps.c.panel_body
+static func brand(apps,parent: Control) -> HBoxContainer:
 	var owners=apps.row(parent)
 	owners.name="ParcelCounter"
 	var sign=TextureRect.new(); sign.texture=SIGN; sign.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -25,6 +24,11 @@ static func header(apps,f: Dictionary,parent: Control=null):
 	sign.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	sign.accessibility_name="槐荫到家 · 槐荫驿站"
 	owners.add_child(sign)
+	return owners
+
+static func header(apps,f: Dictionary,parent: Control=null):
+	if parent==null: parent=apps.c.panel_body
+	brand(apps,parent)
 	for key in ["order","local_order"]:
 		if not f.has(key): continue
 		var record=f[key]
@@ -51,9 +55,10 @@ class Tray extends Button:
 		for item in goods:
 			words.append(Catalog.title(item)+" ×"+str(goods[item]))
 			count+=int(goods[item])
-		disabled=count==0
+		var empty=count==0
+		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		custom_minimum_size.y=48
-		accessibility_name="全队购物车，暂未选购商品" if disabled else "全队购物车 "+", ".join(words)+"。含运费 ¥%d，共 ¥%d。"%[fare,subtotal+fare]
+		accessibility_name="全队购物车，暂未选购商品" if empty else "全队购物车 "+", ".join(words)+"。含运费 ¥%d，共 ¥%d。"%[fare,subtotal+fare]
 		theme_type_variation=&"PhoneQuiet"
 		add_theme_stylebox_override("normal",glass.plate(Color("2b2a2a"),13))
 		add_theme_stylebox_override("disabled",glass.plate(glass.SURFACE,13))
@@ -71,11 +76,11 @@ class Tray extends Button:
 		cart_icon.custom_minimum_size.x=26
 		row.add_child(cart_icon)
 		var caption=Label.new()
-		caption.text="全队购物车" if disabled else "购物车 · %d 件"%count
+		caption.text="全队购物车" if empty else "继续选购" if expanded else "购物车 · %d 件"%count
 		caption.add_theme_font_size_override("font_size",16)
 		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(caption)
-		if not disabled:
+		if not empty:
 			for item in goods.keys().slice(0,3):
 				var item_icon=TextureRect.new()
 				item_icon.texture=Catalog.ui_icon(item)
@@ -84,18 +89,19 @@ class Tray extends Button:
 				item_icon.custom_minimum_size.x=28
 				row.add_child(item_icon)
 		var amount=Label.new()
-		amount.text="次日自提 ¥%d  /  无人机 ¥%d"%[fare,rush] if disabled else "商品 ¥%d"%subtotal
-		amount.add_theme_font_size_override("font_size",15 if disabled else 17)
-		amount.add_theme_color_override("font_color",glass.MUTED if disabled else glass.APRICOT)
+		amount.text="自提运费 ¥%d  /  急送 ¥%d"%[fare,rush] if empty else "商品 ¥%d"%subtotal
+		amount.add_theme_font_size_override("font_size",15 if empty else 17)
+		amount.add_theme_color_override("font_color",glass.MUTED if empty else glass.APRICOT)
 		row.add_child(amount)
-		if not disabled:
+		if not empty:
 			var chevron=TextureRect.new()
-			chevron.texture=glass.glyph("down" if expanded else "up")
+			chevron.texture=glass.glyph("back" if expanded else "next")
 			chevron.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 			chevron.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			chevron.custom_minimum_size.x=21
 			row.add_child(chevron)
-			tooltip_text="继续选购" if expanded else "展开购物车，修改商品数量"
+			tooltip_text="返回选购" if expanded else "查看购物车，修改商品数量"
+		else: tooltip_text="查看全队购物车"
 		for child in find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 class Slip extends Control:
@@ -111,7 +117,7 @@ class Slip extends Control:
 		}[row.status]
 
 	func stamp(body: Control,row: Dictionary):
-		name="Waybill"+str(row.id)
+		name="Waybill"+str(int(row.id))
 		number=str(row.number); paid=int(row.paid)
 		status=status_text(row)
 		if row.status in ["queued","reserved","door"]: tone=RED

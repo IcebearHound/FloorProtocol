@@ -44,6 +44,9 @@ func buy() -> bool:
 	var basket=c.panel_body.find_child("DeliveryBasket",true,false)
 	if not check(is_instance_valid(basket) and int(basket.goods.get("powerbank",0))==1 and basket.shipping==2,"basket illustrates the actual goods and postage"): return false
 	await capture_endpoint("cart")
+	var offer="次日自提结算 ¥101"
+	if not await opening_click(shop_button(offer),"review the order",shop_button.bind(offer)): return false
+	if not check(c.social.money()==price and c.public.five_day.delivery.orders.is_empty(),"reviewing the displayed fare moves no funds"): return false
 	var checkout="支付额外订单 ¥101"
 	if not await opening_click(shop_button(checkout),"pay actual shipping",shop_button.bind(checkout)): return false
 	if not check(c.public.five_day.delivery.orders.size()==1 and c.social.money()==price-101 and p.inventory.amount("powerbank",p)==0,"personal wallet charged once, no premature possession"): return false

@@ -80,19 +80,22 @@ func route():
 	await step(6)
 	await press_named("DroneStore")
 	var spare=c.panel_body.find_child("Product_drone_cell",true,false)
-	if not check(is_instance_valid(spare) and spare.accessibility_name=="加入：无人机备用电池 · ¥199" and not spare.disabled,"dedicated 199-yuan battery in the shop"): return
+	var add_cell=c.panel_body.find_child("Add_drone_cell",true,false)
+	if not check(is_instance_valid(spare) and is_instance_valid(add_cell) and add_cell.accessibility_name=="加入：无人机备用电池 · ¥199" and not add_cell.disabled,"dedicated 199-yuan battery in the shop"): return
 	await photo("spare")
 	var shelf=spare.get_parent()
 	while shelf and not shelf is ScrollContainer: shelf=shelf.get_parent()
 	var visible=shelf.get_global_rect().grow(2.)
 	check(visible.encloses(spare.get_parent().get_global_rect()),"flight shortcut reveals the complete cell and price")
-	await press_named("Product_drone_cell")
+	await press_named("Add_drone_cell")
 	c.request("five_delivery","add:sandwich","phone_shop")
 	c.request("five_delivery","add:drone","phone_shop")
 	handset.open("shop",false)
 	await photo("checkout")
 	old=cash.cents
 	await press_named("ExpressCheckout")
+	if not check(cash.cents==old and f.delivery.orders.is_empty(),"express review reserves no funds"): return
+	await press_named("ConfirmOrder")
 	var box=c.five_day.delivery
 	await step(12)
 	if not check(cash.cents==old-(2699+199+13+88)*100 and not box.rush_box.visible and c.targets[box.RUSH].collision_layer==0,"one 88-yuan fee and no premature carton"): return

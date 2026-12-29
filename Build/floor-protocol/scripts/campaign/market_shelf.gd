@@ -1,74 +1,54 @@
 extends VBoxContainer
-## Only the shelf scrolls. Keep the search field, category and displayed
-## quote stable while team members edit the same basket on the host.
+## The header, search field and payment strip stay outside the scrolling page.
+## Navigating back restores that page, not a reconstructed shopping session.
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Market=preload("res://scripts/campaign/phone_market.gd")
 const Watch=preload("res://scripts/campaign/watch_desk.gd")
 const Drag=preload("res://scripts/campaign/phone_drag_scroll.gd")
-const SHORT={"powerbank":"充电宝","spiderbot":"检修机器狗","drone_cell":"无人机电池"}
-const USES={
-	"battery":"补充备用电源","parts":"修补受损的门","powerbank":"可充满手机 2 次",
-	"camera":"安装后远程查看","drone":"航拍、监控与运货","spiderbot":"移动巡查与检修",
-	"drone_cell":"飞行中也能换电","defibrillator":"紧急救援"
-}
+const TITLES={"goods":"槐荫商城","fleet":"社区用车","reservation":"社区预约","basket":"购物车",
+	"orders":"我的订单","detail":"商品详情","photo":"商品图片","library":"收藏与足迹",
+	"review":"确认订单","receipt":"订单详情","tracking":"物流详情","story":"社区订单"}
 var a
 var c
 var delivery
+var catalogue=preload("res://scripts/campaign/market_catalogue.gd").new()
+var orders=preload("res://scripts/campaign/market_orders.gd").new()
+var top: HBoxContainer
+var rail: HBoxContainer
 var search: LineEdit
 var fleet: Button
+var sorting: Button
 var nav={}
 var viewport: ScrollContainer
 var contents: VBoxContainer
 var payment: VBoxContainer
 var view="goods"
+var target=""
+var trail=[]
 var preview=false
+var history_only=false
 var last_stamp=0
 var saved_offset=0
-var expanded={}
 var layout_version=0
 var terms=""
-var from_delivery=false
+var from_delivery={}
+var quote={}
 var pending=-1
-var last_serial=0
+var shown_page=""
+var transition: Tween
 
 func mount(apps):
 	a=apps; c=a.c; delivery=c.five_day.delivery
+	history_only=not delivery.operating(c.public)
 	preview=not delivery.selling(c.public)
 	name="MarketShelf"
 	size_flags_vertical=Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation",8)
 	c.panel_body.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	c.panel_body.add_child(self)
-	var top=a.row(self)
-	top.add_theme_constant_override("separation",8)
-	search=LineEdit.new()
-	search.name="MarketSearch"
-	search.placeholder_text="搜索商品或用途"
-	search.max_length=48
-	Glass.search(search); top.add_child(search)
-	a.shop_search=search
-	search.text_changed.connect(search_for)
-	fleet=a.phone.button("社区用车",toggle_fleet,119)
-	fleet.name="WatchCatalogue"; fleet.icon=Glass.glyph("car")
-	fleet.add_theme_constant_override("icon_max_width",24)
-	fleet.add_theme_constant_override("h_separation",6)
-	fleet.add_theme_font_size_override("font_size",16)
-	top.add_child(fleet)
-	var rail=a.row(self)
-	rail.add_theme_constant_override("separation",6)
-	var tabs=delivery.AISLES.keys()
-	if c.public.five_day.event=="D4-02": tabs.append("预约")
-	tabs.append("订单")
-	for title in tabs:
-		var key=a.action(rail,title,select.bind(title))
-		key.name="MarketCategory_"+title
-		key.autowrap_mode=TextServer.AUTOWRAP_OFF
-		key.custom_minimum_size.y=37
-		if title=="订单":
-			key.icon=Glass.glyph("orders")
-			key.expand_icon=true; key.add_theme_constant_override("icon_max_width",23)
-		nav[title]=key
+	make_search()
+	make_rail()
 	viewport=ScrollContainer.new()
 	viewport.name="MarketScroll"
 	viewport.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -78,20 +58,78 @@ func mount(apps):
 	viewport.add_child(drag); drag.setup(viewport)
 	contents=VBoxContainer.new()
 	contents.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	contents.add_theme_constant_override("separation",8)
+	contents.add_theme_constant_override("separation",10)
 	viewport.add_child(contents)
 	payment=VBoxContainer.new()
 	payment.name="MarketPayment"
 	payment.add_theme_constant_override("separation",6)
 	add_child(payment)
-	last_serial=int(ledger().serial)
-	from_delivery=a.market_orders
-	if from_delivery: view="orders"
+	catalogue.setup(self)
+	orders.setup(self)
+	if a.market_orders:
+		from_delivery=a.market_return
+		target=a.market_target
+		if target in ["order","local_order"]: view="story"
+		elif target.is_valid_int(): view="tracking"
+		else: view="orders"
+	elif history_only: view="orders"
 	elif c.rides.open_desk: view="fleet"
 	elif nav.has("预约") and not c.public.five_day.has("local_order"): view="reservation"
-	c.rides.open_desk=view=="fleet"
-	a.market_orders=false
 	sync(true)
+
+func make_search():
+	top=a.row(self)
+	top.add_theme_constant_override("separation",7)
+	search=LineEdit.new(); search.name="MarketSearch"
+	search.placeholder_text="搜索商品或用途"
+	search.max_length=48
+	Glass.search(search); top.add_child(search)
+	for state in ["normal","focus"]:
+		var border=Glass.style("field",9).duplicate()
+		border.set_corner_radius_all(23)
+		border.content_margin_left=41
+		border.set_border_width_all(2 if state=="focus" else 1)
+		border.border_color=Glass.APRICOT if state=="focus" else Color("ac7450")
+		search.add_theme_stylebox_override(state,border)
+	a.shop_search=search
+	search.text_changed.connect(search_for)
+	search.text_submitted.connect(func(_text): search.release_focus())
+	fleet=a.phone.button("社区用车",toggle_fleet,115)
+	fleet.name="WatchCatalogue"; fleet.icon=Glass.glyph("car")
+	fleet.add_theme_constant_override("icon_max_width",24)
+	fleet.add_theme_constant_override("h_separation",6)
+	fleet.add_theme_font_size_override("font_size",16)
+	top.add_child(fleet)
+	var library=a.phone.button("",open_page.bind("library"),44)
+	library.name="MarketLibrary"; library.tooltip_text="收藏与足迹"; library.accessibility_name=library.tooltip_text
+	Glass.circle(library,"heart")
+	library.add_theme_color_override("icon_normal_color",Glass.APRICOT)
+	top.add_child(library)
+
+func make_rail():
+	rail=a.row(self)
+	rail.add_theme_constant_override("separation",4)
+	var tabs=delivery.AISLES.keys()
+	if c.public.five_day.event=="D4-02": tabs.append("预约")
+	tabs.append("订单")
+	for title in tabs:
+		var key=a.action(rail,title,select.bind(title))
+		key.name="MarketCategory_"+title
+		key.autowrap_mode=TextServer.AUTOWRAP_OFF
+		key.custom_minimum_size.y=37
+		key.add_theme_font_size_override("font_size",16)
+		if title=="订单":
+			key.icon=Glass.glyph("orders")
+			key.expand_icon=true; key.add_theme_constant_override("icon_max_width",21)
+			key.add_theme_constant_override("h_separation",3)
+		nav[title]=key
+	sorting=a.action(rail,"价格",cycle_price)
+	sorting.theme_type_variation=&"PhoneQuiet"; sorting.name="MarketSort"
+	sorting.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	sorting.expand_icon=true
+	sorting.add_theme_constant_override("icon_max_width",18)
+	sorting.add_theme_constant_override("h_separation",1)
+	sorting.add_theme_font_size_override("font_size",16)
 
 func ledger() -> Dictionary:
 	return c.public.five_day.get("delivery",delivery.initial())
@@ -103,42 +141,108 @@ func clear(parent: Control):
 
 func select(title: String):
 	if title=="订单":
-		go("goods" if view=="orders" else "orders")
+		if view=="orders": show_goods()
+		else: open_page("orders")
 	elif title=="预约":
-		go("reservation")
+		if view!="reservation": open_page("reservation")
 	else:
 		delivery.aisle=title
 		terms=""; search.text=""
 		saved_offset=0
-		go("goods",false)
+		show_goods()
 
-func search_for(value: String):
-	terms=value
+func cycle_price():
+	catalogue.sort_order={0:1,1:-1,-1:0}[catalogue.sort_order]
 	saved_offset=0
-	go("goods",false)
-
-func toggle_fleet():
-	go("goods" if view=="fleet" else "fleet")
-
-func toggle_basket():
-	go("goods" if view=="basket" else "basket")
-
-func back() -> bool:
-	if view=="goods": return false
-	if view=="orders" and from_delivery:
-		a.contact="delivery"
-		a.phone.open("messages")
-	else: go("goods")
-	return true
-
-func go(page: String,remember: bool=true):
-	if view=="goods" and remember: saved_offset=viewport.scroll_vertical
-	if page!="orders": from_delivery=false
-	view=page
-	c.rides.open_desk=view=="fleet"
 	sync(true)
 
-func sync(restart: bool=false):
+func search_for(value: String):
+	if history_only: return
+	terms=value
+	saved_offset=0
+	show_goods()
+
+func toggle_fleet():
+	if view=="fleet": back()
+	else: open_page("fleet")
+
+func toggle_basket():
+	if view=="basket": back()
+	else: open_page("basket")
+
+func remember(item: String):
+	a.market_recent.erase(item)
+	a.market_recent.push_front(item)
+	open_page("detail",item)
+
+func show_goods():
+	trail.clear(); from_delivery={}
+	view="goods"; target=""
+	sync(true,saved_offset)
+
+func open_page(page: String,key: String=""):
+	if view=="goods": saved_offset=viewport.scroll_vertical
+	# Reopening the basket from an item already being edited must not
+	# build a basket -> item -> basket cycle.
+	for i in range(trail.size()-1,-1,-1):
+		if trail[i].view==page and trail[i].target==key:
+			trail.resize(i+1)
+			back()
+			return
+	trail.append({"view":view,"target":target,"offset":viewport.scroll_vertical})
+	view=page; target=key
+	sync(true)
+
+func back() -> bool:
+	if not trail.is_empty():
+		var page=trail.pop_back()
+		view=page.view; target=page.target
+		sync(true,int(page.offset))
+	elif not from_delivery.is_empty():
+		a.phone.juxin.restore_frame(from_delivery)
+	elif view=="goods" or history_only: return false
+	else: show_goods()
+	return true
+
+func refresh_header(s: Dictionary):
+	var root=view in ["goods","orders","reservation","fleet"]
+	c.panel_body.get_node("StoreSections").visible=root and (view!="orders" or history_only)
+	top.visible=view in ["goods","fleet"]
+	rail.visible=root and not history_only
+	c.rides.open_desk=view=="fleet"
+	var header=c.panel_body.get_node("PhoneAppHeader")
+	header.get_node("MarketTitle").text=TITLES[view]
+	header.get_node("MarketWallet").text="零钱  "+c.social.formatted()
+	var previous="主屏幕" if view=="goods" or history_only else "继续选购"
+	if not trail.is_empty(): previous="返回"+TITLES[trail.back().view]
+	elif not from_delivery.is_empty(): previous="返回巨信"
+	var back_key=header.get_node("PhoneBack")
+	back_key.tooltip_text=previous; back_key.accessibility_name=previous
+	if not rail.visible: return
+	fleet.theme_type_variation=&"PhoneOrder" if view=="fleet" else &"Button"
+	fleet.text="收起用车" if view=="fleet" else "社区用车"
+	if search.text!=terms: search.text=terms
+	var waiting=s.orders.filter(func(item):return item.status not in ["claimed","refunded"]).size()
+	var order_key=nav["订单"]
+	order_key.text="订单" if waiting==0 or view=="orders" else "订单 "+str(waiting)
+	order_key.icon=Glass.glyph("orders") if waiting==0 or view=="orders" else null
+	sorting.visible=view=="goods"
+	var direction=catalogue.sort_order
+	sorting.icon=Glass.glyph("up" if direction>0 else "down" if direction<0 else "sort")
+	sorting.add_theme_color_override("font_color",Glass.MUTED if direction==0 else Glass.APRICOT)
+	sorting.add_theme_color_override("icon_normal_color",Glass.MUTED if direction==0 else Glass.APRICOT)
+	sorting.tooltip_text={0:"按价格从低到高",1:"按价格从高到低",-1:"恢复默认顺序"}[direction]
+	sorting.accessibility_name=sorting.tooltip_text
+	for title in nav:
+		var current=(title==delivery.aisle and view=="goods" and terms.strip_edges().is_empty()) or (title=="订单" and view=="orders") or (title=="预约" and view=="reservation")
+		var button=nav[title]
+		button.theme_type_variation=&"PhoneQuiet"
+		button.add_theme_color_override("font_color",Glass.APRICOT if current or (title=="订单" and waiting>0) else Glass.MUTED)
+		button.add_theme_color_override("icon_normal_color",Glass.APRICOT if current else Glass.MUTED)
+		button.add_theme_stylebox_override("normal",Glass.plate(Color("483025") if current else Color.TRANSPARENT,17,5))
+		button.accessibility_description="已选中" if current else ""
+
+func sync(restart: bool=false,offset: int=0):
 	var data=c.public
 	var s=ledger()
 	var f=data.five_day
@@ -147,71 +251,50 @@ func sync(restart: bool=false):
 	var loan=[]
 	if nav.has("预约"):
 		loan=[f.done.has("route"),c.game.players.size(),f.world.get("hospital_visit",{}).get("donated",false),f.world.get("preparation",{}).get("supplement",0)]
-	var stamp=hash([s,f.get("order",{}),f.get("local_order",{}),loan,data.supplies,data.spiderbot.get("owned",false),f.world.get("reserve",{}).get("goods",{}),c.social.cents()])
+	var stamp=hash([s,f.get("order",{}),f.get("local_order",{}),loan,data.supplies,data.spiderbot.get("owned",false),
+		f.world.get("reserve",{}).get("goods",{}),c.social.cents(),delivery.order_stock(data,"drone")])
 	if not restart and stamp==last_stamp: return
 	last_stamp=stamp
 	if nav.has("预约"):
 		var status=f.get("local_order",{}).get("status","")
 		nav["预约"].visible=status!="received"
 		nav["预约"].text="取件" if status=="reserved" else "预约"
-		if status=="received" and view=="reservation": view="orders"; restart=true
+		if status=="received" and view=="reservation":
+			view="orders"; trail.clear(); restart=true
 	if pending>=0 and int(s.revision)!=pending:
 		pending=-1
-		if int(s.serial)>last_serial and s.cart.is_empty() and view in ["goods","basket"]:
-			if view=="goods": saved_offset=viewport.scroll_vertical
-			view="orders"; from_delivery=false; restart=true
-	last_serial=int(s.serial)
-	if view=="basket" and s.cart.is_empty():
-		view="goods"; restart=true
-	var position=(saved_offset if view=="goods" else 0) if restart else viewport.scroll_vertical
-	var wallet=c.panel_body.get_node("PhoneAppHeader/MarketWallet")
-	wallet.text="零钱  "+c.social.formatted()
-	c.panel_body.get_node("PhoneAppHeader/PhoneBack").tooltip_text="主屏幕" if view=="goods" else "返回配送会话" if from_delivery and view=="orders" else "继续选购"
-	var visible_query=terms if view=="goods" else ""
-	if search.text!=visible_query: search.text=visible_query
-	var query=visible_query.strip_edges()
-	fleet.theme_type_variation=&"PhoneOrder" if view=="fleet" else &"Button"
-	fleet.text="收起用车" if view=="fleet" else "社区用车"
-	var waiting=s.orders.filter(func(item):return item.status not in ["claimed","refunded"]).size()
-	nav["订单"].text="订单" if waiting==0 or view=="orders" else "订单 %d"%waiting
-	for title in nav:
-		var current=(title==delivery.aisle and view=="goods" and query.is_empty()) or (title=="订单" and view=="orders") or (title=="预约" and view=="reservation")
-		var button=nav[title]
-		button.theme_type_variation=&"PhoneQuiet"
-		button.add_theme_color_override("font_color",Glass.APRICOT if current else Glass.MUTED)
-		button.add_theme_color_override("icon_normal_color",Glass.APRICOT if current or waiting else Glass.MUTED)
-		button.add_theme_stylebox_override("normal",Glass.plate(Color("483025") if current else Color.TRANSPARENT,12,6))
-		button.accessibility_description="已选中" if current else ""
-	payment.visible=view in ["goods","basket"]
-	clear(payment)
-	if view=="fleet" and not restart: return # WatchDesk owns live vehicle and seat updates.
-	clear(contents)
+		if view=="review" and int(s.serial)>quote.serial:
+			var placed=delivery.order(data,quote.serial+1)
+			if placed.get("goods",{})==quote.cart and placed.get("express",false)==quote.rush and placed.get("paid",0)==quote.total:
+				view="receipt"; target=str(int(placed.id))
+				trail.clear(); from_delivery={}; restart=true
+	refresh_header(s)
+	if view=="fleet" and not restart: return # WatchDesk owns the live vehicle list.
+	var position=offset if restart else viewport.scroll_vertical
+	clear(payment); clear(contents)
 	match view:
-		"reservation":
-			c.five_day.phone.equipment_order(a,contents)
-		"orders":
-			delivery.order_history(a,contents,s)
-			if preview:
-				a.card(contents,"等待社区来电","回拨核对后，在这里确认首单。确认前可以查看商品的价格、用途和库存。")
-			var back=a.action(contents,"浏览商品" if preview else "继续选购",go.bind("goods"),"cart")
-			back.theme_type_variation=&"PhoneOrder"
+		"reservation": c.five_day.phone.equipment_order(a,contents)
+		"orders": orders.index(s)
+		"story": orders.story(target)
+		"receipt","tracking": orders.receipt(s,delivery.order(data,int(target)),view=="tracking")
+		"review": orders.review(s)
 		"fleet": Watch.new().setup(a,contents)
-		"basket":
-			for item in s.cart: product(item,int(s.cart[item]))
-		"goods":
-			var entries=delivery.AISLES[delivery.aisle] if query.is_empty() else delivery.GOODS
-			for item in entries:
-				if not query.is_empty() and not (Catalog.title(item)+" "+SHORT.get(item,"")+" "+description(item)).containsn(query): continue
-				product(item,int(s.cart.get(item,0)))
-			if contents.get_child_count()==0:
-				var empty=a.text(contents,"没有找到相关商品",18,Glass.MUTED)
-				empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-				empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-				empty.custom_minimum_size.y=112
-				var reset=a.action(contents,"查看全部"+delivery.aisle,select.bind(delivery.aisle))
-				reset.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	if payment.visible: checkout(s)
+		"goods": catalogue.browse(s,terms.strip_edges())
+		"library": catalogue.library(s)
+		"detail": catalogue.detail(s,target)
+		"photo": catalogue.photo(target)
+		"basket": catalogue.basket(s)
+	if view in ["goods","basket","detail","library"]: checkout(s)
+	payment.visible=payment.get_child_count()>0
 	restore_offset(position)
+	# Keep the keyboard, scroll and figures steady on an incoming cart
+	# update. Only a navigation should transition to a different page.
+	if shown_page!=view:
+		if transition and transition.is_valid(): transition.kill()
+		if not shown_page.is_empty():
+			transition=contents.create_tween().set_ignore_time_scale(true)
+			transition.tween_property(contents,"modulate:a",1.,.13).from(.58)
+		shown_page=view
 
 func restore_offset(position: int):
 	# The old (short) basket still determines the scrollbar range until
@@ -226,188 +309,138 @@ func restore_offset(position: int):
 	if not is_inside_tree() or version!=layout_version or viewport.scroll_vertical!=before: return
 	viewport.scroll_vertical=position
 
-func description(item: String) -> String:
-	var info=Catalog.DEFINITIONS[item]
-	var effects=[]
-	if info.get("hunger",0)>0: effects.append("饱食 +%d"%int(info.hunger))
-	if info.get("hydration",0)>0: effects.append("解渴 +%d"%int(info.hydration))
-	if info.has("heal"): effects.append("生命 +%d"%int(info.heal))
-	return "  ".join(effects) if not effects.is_empty() else USES.get(item,"")
+func panel(parent: Control,padding: int=13,tint: Color=Glass.SURFACE) -> VBoxContainer:
+	var shell=PanelContainer.new()
+	shell.add_theme_stylebox_override("panel",Glass.plate(tint,16,padding))
+	shell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(shell)
+	var box=VBoxContainer.new()
+	box.add_theme_constant_override("separation",8)
+	shell.add_child(box)
+	return box
 
-func product(item: String,count: int):
-	var title=Catalog.title(item)
-	var price=int(Catalog.DEFINITIONS[item].price)
-	var can_add=not preview and delivery.available(c.public,item) and a.phone.online()
-	var surface=PanelContainer.new()
-	surface.name="MarketItem_"+item
-	surface.add_theme_stylebox_override("panel",Glass.plate(Glass.SURFACE,16,10))
-	contents.add_child(surface)
-	var card=VBoxContainer.new()
-	card.add_theme_constant_override("separation",8)
-	surface.add_child(card)
-	var line=a.row(card)
-	line.add_theme_constant_override("separation",12)
-	var add=c.request.bind("five_delivery","add:"+item,"phone_shop")
-	var picture=Button.new()
-	picture.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	line.add_child(picture)
-	picture.name="Product_"+item
-	picture.accessibility_name=("查看：" if preview else "加入：")+title+" · ¥"+str(price)
-	picture.tooltip_text=picture.accessibility_name if can_add or preview else "已有或待领取物资已达上限"
-	picture.icon=Catalog.ui_icon(item)
-	picture.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	picture.expand_icon=true; picture.disabled=not can_add and not preview
-	picture.custom_minimum_size=Vector2(76,76)
-	picture.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	picture.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	picture.add_theme_constant_override("icon_max_width",70)
-	for pair in [["normal","2d3b46"],["hover","405261"],["pressed","24303c"],["disabled","263038"]]:
-		picture.add_theme_stylebox_override(pair[0],Glass.plate(Color(pair[1]),12,4))
-	var inspect=info_button(line,card,item,title,price,count)
-	picture.pressed.connect(inspect if preview else add)
-	if preview: return
-	var stepper=a.row(line)
-	stepper.size_flags_horizontal=Control.SIZE_SHRINK_END
-	stepper.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	stepper.add_theme_constant_override("separation",4)
-	if count>0:
-		var less=step(stepper,"minus","移除："+title,c.request.bind("five_delivery","remove:"+item,"phone_shop"))
-		less.name="Remove_"+item
-		var number=a.text(stepper,str(count),18)
-		number.custom_minimum_size.x=24
-		number.autowrap_mode=TextServer.AUTOWRAP_OFF
-		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	if can_add or count>0:
-		var more=step(stepper,"plus",("再加一件" if count>0 else "加购")+title,add)
-		more.name="Add_"+item
-		more.disabled=not can_add
-		if not can_add: more.tooltip_text="已达上限"
-	else:
-		var sold=a.text(stepper,"已拥有" if item=="spiderbot" and c.public.spiderbot.get("owned",false) else "已达上限",16,Glass.MUTED)
-		sold.autowrap_mode=TextServer.AUTOWRAP_OFF
-
-func info_button(line: Control,card: Control,item: String,title: String,price: int,count: int) -> Callable:
-	# Leave the picture and +/- as single-tap actions. The label opens
-	# the same use instructions as the backpack, without changing a quote.
-	var tap_area=PanelContainer.new()
-	tap_area.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	tap_area.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	line.add_child(tap_area)
-	var info=Button.new()
-	info.name="ProductInfo_"+item
-	info.theme_type_variation=&"PhoneQuiet"
-	info.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	info.tooltip_text="查看用途和库存"
-	info.accessibility_name=title+"，单价 ¥%d，查看用途和库存"%price
-	tap_area.add_child(info)
-	var details=VBoxContainer.new()
-	details.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	details.add_theme_constant_override("separation",1)
-	tap_area.add_child(details)
-	var heading=a.row(details)
-	heading.add_theme_constant_override("separation",5)
-	var label=a.text(heading,SHORT.get(item,title),18)
-	label.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+func line(parent: Control,words: String,px: int=17,tone: Color=Glass.INK) -> Label:
+	var label=a.text(parent,words,px,tone)
 	label.autowrap_mode=TextServer.AUTOWRAP_OFF
-	label.add_theme_font_override("font",Glass.emphasis())
-	var mark=TextureRect.new()
-	mark.custom_minimum_size=Vector2(17,17)
-	mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mark.modulate=Glass.MUTED
-	heading.add_child(mark)
-	a.text(details,description(item),15,Glass.MUTED)
-	var cost=a.text(details,"¥%d"%price,20,Glass.APRICOT)
-	cost.autowrap_mode=TextServer.AUTOWRAP_OFF
-	details.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	for child in details.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var notes=VBoxContainer.new()
-	notes.name="ProductNotes_"+item
-	notes.add_theme_constant_override("separation",6)
-	card.add_child(notes)
-	var update=func():
-		notes.visible=expanded.has(item)
-		mark.texture=Glass.glyph("up" if notes.visible else "down")
-		info.tooltip_text="收起详情" if notes.visible else "查看用途和库存"
-		if notes.visible and not notes.get_child_count(): show_notes(notes,item,count)
-	update.call()
-	var inspect=func():
-		if expanded.has(item): expanded.erase(item)
-		else: expanded[item]=true
-		update.call()
-		if notes.visible: reveal_details(card)
-	info.pressed.connect(inspect)
-	return inspect
+	label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	return label
 
-func show_notes(notes: Control,item: String,count: int):
-	notes.add_child(HSeparator.new())
-	var owned=delivery.order_stock(c.public,item)
-	if item=="spiderbot" and c.public.spiderbot.get("owned",false): owned=1
-	var due=delivery.pending_amount(ledger(),item)
-	a.text(notes,"已有 %d    待领取 %d    车内 %d    上限 %d"%[owned,due,count,1 if item=="spiderbot" else 12],16,Glass.APRICOT)
-	var usage=""
-	match item:
-		"powerbank": usage="停电时也能用。拿到手里按 E 连接手机，可边走边充。"
-		"drone":
-			var intro=preload("res://scripts/campaign/item_introduction.gd")
-			usage=intro.DESCRIPTIONS.get(item,"签收后打开手机「无人机」，可以航拍、悬停监控，也能运送一件物品。")
-		_: usage=c.campaign_inventory.inventory_notes(item)
-	a.text(notes,usage,16)
+func glyph(parent: Control,art: Texture2D,width: int,tone: Color=Color.WHITE) -> TextureRect:
+	var image=TextureRect.new()
+	image.texture=art; image.modulate=tone
+	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.custom_minimum_size.x=width
+	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(image)
+	return image
 
-func reveal_details(card: Control):
-	await get_tree().process_frame
-	if is_instance_valid(card) and card.is_inside_tree(): viewport.ensure_control_visible(card)
-
-func step(parent: Control,icon: String,title: String,callback: Callable) -> Button:
-	var button=a.action(parent,"",callback)
-	Glass.circle(button,icon)
-	button.custom_minimum_size=Vector2(40,40)
-	button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	button.accessibility_name=title; button.tooltip_text=title
-	var plus=icon=="plus"
-	for pair in [["normal","ffb274","344454"],["hover","ffc490","45596d"],["pressed","ec915a","25313d"]]:
-		button.add_theme_stylebox_override(pair[0],Glass.plate(Color(pair[1 if plus else 2]),20,8))
-	if plus:
-		for state in ["normal","hover","pressed","focus"]: button.add_theme_color_override("icon_"+state+"_color",Color("432715"))
+func pill(parent: Control,caption: String,callback: Callable,strong=false) -> Button:
+	var button=a.action(parent,caption,callback)
+	button.theme_type_variation=&"PhoneOrder" if strong else &"Button"
+	button.custom_minimum_size.y=48
+	for state in ["normal","hover","pressed"]:
+		var color=Color("b9461a") if strong else Glass.LIFTED
+		if state=="hover": color=color.lightened(.09)
+		if state=="pressed": color=color.darkened(.16)
+		button.add_theme_stylebox_override(state,Glass.plate(color,24,7))
+	button.add_theme_stylebox_override("disabled",Glass.plate(Color("252c33"),24,7))
 	return button
+
+func strip(parent: Control,items: Array,active: String,callback: Callable,prefix: String):
+	var strip_row=a.row(parent)
+	strip_row.add_theme_constant_override("separation",4)
+	for title in items:
+		var button=a.action(strip_row,title,callback.bind(title))
+		button.name=prefix+title
+		button.theme_type_variation=&"PhoneQuiet"
+		button.add_theme_font_size_override("font_size",16)
+		if active==title:
+			button.add_theme_stylebox_override("normal",Glass.plate(Color("483025"),19,5))
+			button.add_theme_color_override("font_color",Glass.APRICOT)
+			button.accessibility_description="已选中"
+		else: button.add_theme_color_override("font_color",Glass.MUTED)
+
+func empty(message: String):
+	var hint=a.text(contents,message,17,Glass.MUTED)
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	hint.custom_minimum_size.y=112
+
+func problem(s: Dictionary,rush: bool) -> String:
+	if preview or not a.phone.online(): return "暂停接单"
+	if pending>=0: return "正在确认订单"
+	if s.cart.is_empty(): return "购物车为空"
+	if s.orders.size()>=60: return "订单记录已满"
+	for item in s.cart:
+		if not delivery.available(c.public,item,0): return "请调整数量"
+	var difference=delivery.total(s.cart,rush)*100-c.social.cents()
+	if difference>0: return "还差 "+delivery.Accounts.money(difference)
+	if delivery.needs_lamp(c.public) and difference+3900>0: return "首晚手电筒需留 ¥39"
+	return ""
 
 func checkout(s: Dictionary):
 	if preview:
-		var note=a.action(payment,"商品预览  ·  确认社区首单后可加购",go.bind("orders"),"orders")
+		var note=a.action(payment,"商品预览  ·  确认社区首单后可加购",open_page.bind("orders"),"orders")
 		note.name="MarketPreview"
 		note.add_theme_color_override("font_color",Glass.APRICOT)
 		note.custom_minimum_size.y=48
 		return
+	if view=="basket" and s.cart.is_empty():
+		pill(payment,"去逛逛",show_goods,true)
+		return
 	var subtotal=delivery.total(s.cart)-delivery.SHIPPING
 	var tray=Market.Tray.new()
 	tray.fill(payment,s.cart,delivery.SHIPPING,delivery.EXPRESS,subtotal,view=="basket")
-	if s.cart.is_empty(): return
 	tray.pressed.connect(toggle_basket)
+	if view=="detail":
+		catalogue.detail_actions(s,target)
+		return
+	if s.cart.is_empty(): return
 	var actions=a.row(payment)
 	actions.add_theme_constant_override("separation",8)
-	var valid=s.orders.size()<60 and s.cart.keys().all(func(item):return delivery.available(c.public,item,0))
 	for rush in [false,true]:
 		var total=delivery.total(s.cart,rush)
 		var fare=delivery.EXPRESS if rush else delivery.SHIPPING
-		var due=total*100
-		var difference=due-c.social.cents()
-		var reserve=delivery.needs_lamp(c.public) and difference+3900>0
 		var title="无人机急送" if rush else "次日自提"
-		var amount="支付 ¥%d"%total
-		if not valid: amount="订单记录已满" if s.orders.size()>=60 else "请调整数量"
-		elif difference>0: amount="还差 "+delivery.Accounts.money(difference)
-		elif reserve: amount="首晚手电筒需留 ¥39"
-		# The request uses the exact revision that produced these prices.
-		var button=a.action(actions,title+" · 运费 ¥%d\n"%fare+amount,pay.bind(int(s.revision),rush))
+		var issue=problem(s,rush)
+		var caption=title+" · 运费 ¥%d\n"%fare+("去结算 ¥%d"%total if issue.is_empty() else issue)
+		var button=pill(actions,caption,review_order.bind(int(s.revision),rush),not rush)
 		button.name="ExpressCheckout" if rush else "StandardCheckout"
-		button.disabled=not valid or difference>0 or reserve
-		button.accessibility_name=amount if button.disabled else ("无人机急送 共付 ¥" if rush else "支付额外订单 ¥")+str(total)
-		button.accessibility_description=title+"，运费 ¥%d，合计 ¥%d"%[fare,total]
-		button.custom_minimum_size.y=64
+		button.disabled=not issue.is_empty()
+		button.accessibility_name=issue if button.disabled else title+"结算 ¥"+str(total)
+		button.accessibility_description="运费 ¥%d，合计 ¥%d，下一步核对订单"%[fare,total]
+		button.custom_minimum_size.y=62
 		button.add_theme_font_size_override("font_size",16)
-		button.theme_type_variation=&"Button" if rush else &"PhoneOrder"
+
+# A quote is a snapshot, never a live alias for the shared cart. Even a
+# teammate removing and re-adding the same item invalidates the old consent.
+func review_order(revision: int,rush: bool):
+	var s=ledger()
+	if pending>=0 or int(s.revision)!=revision or s.cart.is_empty(): return
+	quote={"revision":revision,"serial":int(s.serial),"cart":s.cart.duplicate(),
+		"rush":rush,"total":delivery.total(s.cart,rush)}
+	if view=="review": sync(true)
+	else: open_page("review")
+
+func quote_changed(s: Dictionary) -> bool:
+	return int(s.revision)!=quote.revision or s.cart!=quote.cart or delivery.total(s.cart,quote.rush)!=quote.total
 
 func pay(revision: int,rush: bool):
+	var s=ledger()
+	if pending>=0 or view!="review" or quote.revision!=revision or quote.rush!=rush: return
+	if quote_changed(s) or not problem(s,rush).is_empty():
+		sync(true)
+		return
 	pending=revision
+	var confirm=payment.find_child("ConfirmOrder",true,false)
+	confirm.disabled=true; confirm.text="正在确认…"
 	c.request("five_delivery",("express:" if rush else "checkout:")+str(revision),"phone_shop")
+	# The local host may have synchronously delivered the waybill. On a
+	# rejected remote request a fresh ledger need not change its revision.
+	if pending==revision and is_inside_tree():
+		await get_tree().create_timer(5.,true,false,true).timeout
+		if is_inside_tree() and pending==revision:
+			pending=-1
+			sync(true,viewport.scroll_vertical)
