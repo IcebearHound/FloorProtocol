@@ -95,10 +95,11 @@ func leave_network(game):
 		transport.host.flush()
 
 func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=Node.PROCESS_MODE_INHERIT):
+	var profile="--profile-loading" in OS.get_cmdline_user_args()
+	var started_ms=int(Time.get_unix_time_from_system()*1000) if profile else 0
 	last_us=Time.get_ticks_usec()
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	var tree=get_tree()
-	var curtain=show_curtain(game.hud.theme)
 	# Capture the still-playable phase before any delayed transition or
 	# another expensive 3D frame. A failed write must leave the scene intact.
 	var error=persist(game)
@@ -106,8 +107,13 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 		await tree.process_frame
 		abort_exit(game,previous_phase,previous_process_mode,error)
 		return
-	if is_instance_valid(game.campaign) and game.campaign.enabled and game.authority:
-		curtain.caption.text="进度已保存"
+	# Windows minimizes in this callback, before a curtain could be shown.
+	# Do not keep animating a hidden CanvasLayer through the disposal frames.
+	var windows=OS.get_name()=="Windows" and DisplayServer.get_name()!="headless"
+	if not windows and DisplayServer.get_name()!="headless":
+		var curtain=show_curtain(game.hud.theme)
+		if is_instance_valid(game.campaign) and game.campaign.enabled and game.authority:
+			curtain.caption.text="进度已保存"
 	game.phase="closing"
 	leave_network(game)
 	if needs_windows_workaround():
@@ -127,12 +133,19 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 	loader.retire_requests()
 	# On Windows the root window cannot be hidden. Return the desktop after
 	# the save and network flush, before freeing the street and GPU caches.
-	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless":
+	var retiring_view=RID()
+	if windows:
 		tree.root.mode=Window.MODE_MINIMIZED
 		# The pinned renderer finishes the last submitted frame and skips
 		# unstarted 3D compilations. Never stop it on a recoverable save error.
 		if RenderingServer.has_method(&"begin_shutdown"):
 			RenderingServer.call(&"begin_shutdown")
+			# FP7 still draws non-presenting frames to retire RD resources.
+			# Removing the root from the active viewport tree also excludes
+			# its inset cameras, without walking or freeing any game nodes.
+			if RenderingServer.get_rendering_device():
+				retiring_view=tree.root.get_viewport_rid()
+				RenderingServer.viewport_set_active(retiring_view,false)
 	mark("desktop_and_render_stop")
 	# Leave the window/input callback before retiring scene and load owners.
 	await tree.process_frame
@@ -141,6 +154,13 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 	loader.finish_cancel()
 	tree.root.disable_3d=true
 	mark("cancel")
+	if retiring_view.is_valid():
+		# Use the renderer's unallocated viewport size. Queue the full-size
+		# targets, FSR history and shadow atlas for the existing drain frames,
+		# not the last device flush. Keep the window and viewport RID alive.
+		RenderingServer.viewport_set_size(retiring_view,0,0,0)
+		RenderingServer.viewport_set_positional_shadow_atlas_size(retiring_view,0)
+		mark("release_targets")
 	await loader.drain_requests()
 	var resources=loader.resources
 	mark("drain_reads")
@@ -161,5 +181,8 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 	mark("clear_resources")
 	await draw_boundary(tree)
 	mark("final_sync")
-	if "--profile-loading" in OS.get_cmdline_user_args(): print("CLOSE_PROFILE ",JSON.stringify(spans_ms))
+	if profile:
+		var synced_ms=int(Time.get_unix_time_from_system()*1000)
+		print("CLOSE_PROFILE ",JSON.stringify(spans_ms))
+		print("CLOSE_CLOCK_UNIX_MS ",started_ms," ",synced_ms)
 	tree.quit()

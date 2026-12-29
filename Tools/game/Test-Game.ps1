@@ -33,6 +33,8 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
             '--unfocusable','--windowed','--resolution','1440x900','--position','-12000,-12000')
         if ($pinAdapter) { $options += @('--gpu-index',[string]$GpuIndex) }
         if ($Name -eq 'loading_route') { $options += '--disable-vsync' }
+        # The editor reports Main::Cleanup using its internal monotonic clock.
+        if ($Name -eq 'quality_close') { $options += '--benchmark' }
     }
     $options += @('--quit-after','36000','--script',"res://dev/qa_$Name.gd")
     if ($Window) { $options += @('--','--development','--five-day-dev','--skip-helper-digest') }
@@ -82,14 +84,30 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
                 if (!$entry) { throw 'Missing successful apartment entry' }
                 Write-Host $entry.Line
             }
-            $start = Select-String -LiteralPath $out -Pattern '^CLOSE_UNIX_MS (\d+)'
-            if (!$start) { throw 'Missing close timestamp' }
+            $start = @(Select-String -LiteralPath $out -Pattern '^CLOSE_UNIX_MS (\d+)$')
+            $tree = @(Select-String -LiteralPath $out -Pattern '^CLOSE_TREE_UNIX_MS (\d+)$')
+            if ($start.Count -ne 1 -or $tree.Count -ne 1) { throw 'Missing or ambiguous close timestamps' }
             $ended = Get-Content -LiteralPath (Join-Path $bakeLogs "$Name.exit.json") -Raw | ConvertFrom-Json
-            $elapsed = $ended.exitUnixMs - [long]$start.Matches[0].Groups[1].Value
+            $beginMs = [long]$start[0].Matches[0].Groups[1].Value
+            $treeMs = [long]$tree[0].Matches[0].Groups[1].Value
+            if ($treeMs -lt $beginMs -or $treeMs -gt $ended.exitUnixMs) { throw 'Close timestamps out of order' }
+            $elapsed = $ended.exitUnixMs - $beginMs
             $stage = if ($GameArgs -contains '--apartment') { 'apartment' } elseif ($GameArgs -contains '--during-read') { 'street_read' } else { 'menu' }
             Write-Host "CLOSE_PROCESS_MS $elapsed stage=$stage"
+            Write-Host "CLOSE_AFTER_TREE_MS $($ended.exitUnixMs - $treeMs) stage=$stage"
+            $cleanup = Select-String -LiteralPath $out -Pattern 'Main::Cleanup:\s+([\d.]+) msec\.' | Select-Object -Last 1
+            if ($cleanup) { Write-Host "CLOSE_ENGINE_CLEANUP_MS $($cleanup.Matches[0].Groups[1].Value)" }
+            # An unchanged cache need not be written. Only use the isolated
+            # profile's last write as a landmark, not as a write duration.
+            $cache = @(Get-ChildItem -LiteralPath (Join-Path $profileRoot "$Name/appdata") -Filter 'pipelines.forward_plus.*.cache' -File -Recurse)
+            if ($cache.Count -eq 1) {
+                $stamp = ([DateTimeOffset]$cache[0].LastWriteTimeUtc).ToUnixTimeMilliseconds()
+                if ($stamp -gt $treeMs -and $stamp -le $ended.exitUnixMs) {
+                    Write-Host "CLOSE_PSO_STAMP since_tree_ms=$($stamp - $treeMs) until_exit_ms=$($ended.exitUnixMs - $stamp) bytes=$($cache[0].Length)"
+                }
+            }
         }
-        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_','^SKYLINE_BATCHES ','^QUALITY_CLOSE ','^CLOSE_DESKTOP_MS ' | ForEach-Object Line
+        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_','^SKYLINE_BATCHES ','^QUALITY_CLOSE ','^CLOSE_DESKTOP_MS ','^CLOSE_DEVICE ' | ForEach-Object Line
     } catch {
         Get-ChildItem -LiteralPath $bakeLogs -Filter '*.log' |
             Select-String -Pattern 'ERROR:|FAIL|Assertion failed|RID allocations|leaked at exit' |

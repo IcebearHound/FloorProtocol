@@ -60,9 +60,15 @@ FP4 合并了不带阴影的点光与聚光。FP6 沿用相同的桌面 OpenGL �
 
 Forward+ 的管线键已经包含阴影采样参数，通用管线则在绘制时接收它们。工程启用 `rendering/renderer/forward_plus/cache_pipeline_specializations`，切换预设只请求缺少的组合，保留现有通用管线及其他档位。修改着色器或释放材质时仍回收旧管线。均衡与精细分别使用原来的低、中两档柔化采样，FSR 的分辨率选择独立生效。
 
-在 Windows 上，游戏确认设置和进度都已保存、发出联机离开消息后，才调用 `RenderingServer.begin_shutdown()`。它等待上一帧提交完毕，停止呈现，并让尚未进入驱动的 Forward+ 管线任务直接返回。仍要等待已进入驱动的工作、回收资源、写入缓存。这个操作不可撤回，不用于返回菜单、切换地图或取消读档。
+在 Windows 上，游戏确认设置和进度都已保存、发出联机离开消息后，才调用 `RenderingServer.begin_shutdown()`。它等待上一帧提交完毕，停止呈现，并让尚未进入驱动的 Forward+ 管线任务直接返回。设备回收资源时仍可能触发不送屏的渲染帧。游戏把根视口从绘制列表移除，让这些帧回收主画面缓冲、FSR 历史和阴影图，不再绘制街区和监控画面。这个操作不可撤回，不用于返回菜单、切换地图或取消读档。
 
 `Test-Game.ps1 -Play -Renderer forward_plus` 复用首次入住流程，在公寓内切换 FSR 平衡与质量、画质均衡与精细，再立即退出。阴影用例会固定光源、分辨率和抗锯齿，对比两档画面及回切结果。同时传入 `-Loading` 时，菜单用例改在街区预载中操作设置页，不再单跑一轮空闲菜单。比较 `QUALITY_CLOSE` 中的回调、随后 12 帧的峰值和按需编译数，以及从点退出到返回桌面、释放场景树、进程结束的 `CLOSE_DESKTOP_MS`、`CLOSE_TREE_MS`、`CLOSE_PROCESS_MS`。计时前请关闭其他渲染或烘焙任务。
+
+关窗后进程迟迟不退出时，先看同一次运行的 `CLOSE_AFTER_TREE_MS`（场景树结束到 Windows 记录的进程退出）。这段已包含在总耗时中。
+
+- 场景树结束前：`CLOSE_TREE_MS` 后的 `spans_ms` 分出存盘、等待读取、地图和资源回收等步骤。`CLOSE_DEVICE` 对比关窗前和场景树结束时的纹理及缓冲字节数。Windows 下即使 `drain_frames` 非零，`viewport_draw_calls` 也应为零。`draw_ms` 和 `peak_draw_ms` 是这些帧从渲染前信号到渲染后信号的总耗时和峰值，包含等待时间。
+- 场景树结束后：编辑器的 `CLOSE_ENGINE_CLEANUP_MS` 覆盖原生 `Main::cleanup` 主体。若隔离目录里有这一阶段更新的管线缓存，`CLOSE_PSO_STAMP` 列出场景树结束到最后写入、最后写入到进程退出的间隔。两段都不是写盘用时。
+- 独立包启用 `--profile-loading` 时，`CLOSE_PROFILE` 记录游戏侧各段耗时，`CLOSE_CLOCK_UNIX_MS` 给出退出开始和最后一次渲染同步完成的系统毫秒时间戳。与本端进程退出时间配对；最后同步早于场景树结束。
 
 ## 从原始源码编译
 

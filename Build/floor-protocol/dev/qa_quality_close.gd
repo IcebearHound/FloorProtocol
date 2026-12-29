@@ -4,6 +4,8 @@ extends "res://dev/qa_registry_entry.gd"
 const Loading=preload("res://scripts/campaign/loading_screen.gd")
 var closing_at=0
 var close_spans={}
+var close_device={"drain_frames":0,"viewport_draw_calls":0,"draw_ms":0.,"peak_draw_ms":0.}
+var draw_started_us=0
 var street_reader
 var held_files=0
 
@@ -61,9 +63,31 @@ func close_after_entry():
 		check(game.fsr2.mode==2 and is_equal_approx(root.scaling_3d_scale,1./1.5),"apartment retains FSR quality")
 	close_and_measure()
 
+func device_usage() -> Dictionary:
+	# RD decrements these counters when the driver frees the allocations,
+	# not when the game merely queues their RIDs for disposal.
+	var rd=RenderingServer.get_rendering_device()
+	return {"texture_bytes":rd.get_memory_usage(RenderingDevice.MEMORY_TEXTURES),
+		"buffer_bytes":rd.get_memory_usage(RenderingDevice.MEMORY_BUFFERS),
+		"cached_resources":int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))}
+
+func begin_disposal_frame():
+	draw_started_us=Time.get_ticks_usec()
+
+func observe_disposal_frame():
+	# A pending frame from before the close is not a disposal frame.
+	if not draw_started_us: return
+	var elapsed=(Time.get_ticks_usec()-draw_started_us)/1000.
+	draw_started_us=0
+	close_device.drain_frames+=1
+	close_device.draw_ms+=elapsed
+	close_device.peak_draw_ms=maxf(close_device.peak_draw_ms,elapsed)
+	close_device.viewport_draw_calls+=int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+
 func close_and_measure():
 	print("QUALITY_CLOSE ",JSON.stringify({"times":measurements,"errors":failures}))
 	var generation=game.campaign_loading.generation
+	close_device.before=device_usage()
 	closing_at=Time.get_ticks_msec()
 	print("CLOSE_UNIX_MS ",int(Time.get_unix_time_from_system()*1000))
 	root.close_requested.emit()
@@ -74,6 +98,9 @@ func close_and_measure():
 	check(game.campaign_loading.generation==generation+1 and (not street_reader or street_reader.cancelled),"close retires the active loading ticket and reader once, before another frame")
 	if OS.get_name()=="Windows":
 		check(root.mode==Window.MODE_MINIMIZED,"desktop returned after persistence")
+		check(not RenderingServer.render_loop_enabled and not root.has_node("GameShutdown/ExitCurtain"),"no presentation or hidden exit animation")
+		RenderingServer.frame_pre_draw.connect(begin_disposal_frame)
+		RenderingServer.frame_post_draw.connect(observe_disposal_frame)
 	print("CLOSE_DESKTOP_MS ",Time.get_ticks_msec()-closing_at," failures=",failures.size())
 
 func exercise(area: Control):
@@ -107,6 +134,14 @@ func sample(label: String,action: Callable):
 
 func _finalize():
 	if closing_at:
+		var elapsed=Time.get_ticks_msec()-closing_at
+		print("CLOSE_TREE_UNIX_MS ",int(Time.get_unix_time_from_system()*1000))
+		close_device.at_tree=device_usage()
+		if OS.get_name()=="Windows":
+			RenderingServer.frame_pre_draw.disconnect(begin_disposal_frame)
+			RenderingServer.frame_post_draw.disconnect(observe_disposal_frame)
+			check(close_spans.has("release_targets") and close_device.viewport_draw_calls==0,"drain device resources without drawing hidden viewports")
+		print("CLOSE_DEVICE ",JSON.stringify(close_device))
 		check(not street_reader or not street_reader.thread.is_started(),"all street work joined before finalization")
 		check(close_spans.has("final_sync") and not is_instance_valid(game),"normal teardown released the game and synchronized the renderer")
-		print("CLOSE_TREE_MS ",Time.get_ticks_msec()-closing_at," failures=",failures.size()," spans_ms=",JSON.stringify(close_spans))
+		print("CLOSE_TREE_MS ",elapsed," failures=",failures.size()," spans_ms=",JSON.stringify(close_spans))
