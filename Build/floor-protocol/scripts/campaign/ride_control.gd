@@ -300,7 +300,7 @@ func sign_receipt(v):
 	if absf(v.motion.speed)>.14 or v.meters<info.distance or v.frame.origin.distance_to(c.ORIGIN+info.goal)>Round.RADIUS: return
 	var id=v.seats[0]
 	if not c.member_tokens.has(id): return
-	var pay=Round.payout(data,v.key)+(60 if v.clean else 0)
+	var pay=Round.payout(data,v.key)+(Round.CLEAN_BONUS if v.clean else 0)
 	if not Accounts.credit(data,c.member_tokens[id],pay*100,info.title+" · 巡线回执"): return
 	data.watch_round[v.key].paid=true
 	c.model.task_completed.emit(info.title,id)
@@ -313,7 +313,7 @@ func sign_receipt(v):
 	c.sync_state()
 	c.remember_members(false)
 	if not c.model.save_game(): c.send_message(id,c.model.error)
-	else: c.send_message(id,"%s · 回执已收，到账 ¥%d%s"%[info.title,pay,"（含平稳奖 ¥60）" if v.clean else ""])
+	else: c.send_message(id,"%s · 回执已收，到账 ¥%d%s"%[info.title,pay,"（含平稳奖 ¥%d）"%Round.CLEAN_BONUS if v.clean else ""])
 
 func tick(dt: float):
 	if vehicles.is_empty(): return

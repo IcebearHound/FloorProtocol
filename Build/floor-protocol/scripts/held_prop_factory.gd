@@ -73,6 +73,7 @@ static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
 	if key=="parcel":
 		holder.add_child(preload("res://scripts/campaign/post_carton.gd").aunt(.32))
 		return holder
+	if key=="drone": return preload("res://scripts/campaign/airlift_rig.gd").airframe()
 	if key=="spiderbot":
 		var model=preload("res://scripts/campaign/service_walker.gd").portable(library)
 		holder.add_child(model)

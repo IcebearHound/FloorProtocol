@@ -4,8 +4,8 @@ const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
-const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["network","联机管理"],["settings","设置"]]
-const WIDE_APPS=["map","news","records","monitor","spiderbot","gallery","network"]
+const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","无人机"],["network","联机管理"],["settings","设置"]]
+const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","network"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
 const INSPECTION_HEIGHT=222.0
 static var backpack_preview_scene: PackedScene
@@ -402,7 +402,7 @@ func open(page: String,sound: bool=true):
 	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
 	trace_response("release_previous_view")
 	c.panel.material=null
-	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot"],c.panel,c.game.campaign_loading,page=="inventory")
+	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot","drone"],c.panel,c.game.campaign_loading,page=="inventory")
 	trace_response("clear_and_show")
 	var bag=page in ["inventory","fridge"]
 	var screen=c.panel.get_parent().size
@@ -462,6 +462,7 @@ func open(page: String,sound: bool=true):
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
 		"stocks": exchange.show(apps)
+		"drone": c.aircraft.screen.show(c.aircraft,apps)
 		"records": apps.records()
 		"call":
 			if not c.five_day.enabled() or not c.five_day.phone.contact(self,true):

@@ -44,7 +44,7 @@ func run():
 		if step==1: await capture_view("washer-running")
 	check(c.model.data.funds==funds,"washer does not reward before return")
 	p.position=c.ORIGIN+return_at; c.actions.begin("neighbor_4"); c.perform(1,"job_visit","laundry","neighbor_4"); c.perform(1,"job_visit","laundry","neighbor_4")
-	check(Jobs.done(c.public,"laundry") and c.model.data.funds==funds+10 and c.model.data.supplies.aid==aid+1,"hand back clothes and pay exactly once")
+	check(Jobs.done(c.public,"laundry") and c.model.data.funds==funds+160 and c.model.data.supplies.aid==aid+1,"hand back clothes and pay exactly once")
 	check(not c.campaign_inventory.contents().has("clean_laundry"),"returned clothes removed from bag")
 	check(c.model.save_game(),"completed laundry saved")
 	var restored=c.State.new(); check(restored.load_game(c.model.save_path) and Jobs.done(restored.data,"laundry"),"completed laundry survives load")

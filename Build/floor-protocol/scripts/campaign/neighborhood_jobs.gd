@@ -3,15 +3,15 @@ const Voice=preload("res://scripts/campaign/narrative_voice.gd")
 ## Shared quest definitions; only campaign_state mutates progress and rewards.
 const ORDER=["sorting","cleaning","repair","plants","stock","tidying","radio","laundry","feeding"]
 const JOBS={
-	"sorting":{"title":"快递分拣","giver":"parcel_desk","person":-1,"door":"","reward":5,"item":"food","verb":"按面单归入货架","steps":3,"brief":"101 送到了？谢啦。我这儿还压着三箱件，照面单分到货架就行。忙完给你五块钱，再带份点心。张阿姨那儿也在找人。"},
-	"cleaning":{"title":"张阿姨的客厅","giver":"neighbor_0","person":0,"door":"npc_302","reward":6,"item":"water","verb":"清走杂物","steps":3,"brief":"想翻点旧东西出来，结果客厅堆得没法走了。101 钥匙给你，帮阿姨清掉那三处杂物吧。六块钱和水给你留着。忙完去问问周师傅，他那儿也缺人手。"},
-	"repair":{"title":"两台备用设备","giver":"neighbor_2","person":2,"door":"npc_a_401","reward":8,"item":"parts","verb":"修复备用设备接点","steps":2,"brief":"103 钥匙拿着。屋里两台备用设备，接点都检查一遍，工具和备件就在边上。楼道回路先别动。弄好给你八块钱，余料带走。林护士也找过帮手，回头去一楼问她。"},
-	"plants":{"title":"窗边的三盆花","giver":"neighbor_1","person":1,"door":"npc_303","reward":6,"item":"aid","verb":"用备好的水浇花","steps":3,"brief":"我得去值班，来不及浇花了。102 钥匙在这儿，窗边三盆，水都备好了。回来给你六块钱和急救用品。许店长那边也缺人，有空替我问一声。"},
-	"stock":{"title":"便利店新货","giver":"neighbor_3","person":3,"door":"","reward":5,"item":"battery","verb":"整理到货箱","steps":2,"brief":"两箱新货堵这儿了，帮我理上架？五块钱，外加一组电池。做完可以去二层 202，小陈刚来问过有没有人帮忙。"},
-	"tidying":{"title":"小陈的杂物篮","giver":"neighbor_4","person":4,"door":"npc_a_402","reward":6,"item":"food","verb":"收整杂物篮","steps":2,"brief":"女儿送去外婆家了，我才腾出手收拾屋子。两篮东西还堆着，能帮我归一下吗？202 钥匙给你。六块钱和吃的我备好了，忙完也帮我去二层 203 看看，老何的收音机不响了。"},
-	"radio":{"title":"老何的收音机","giver":"neighbor_5","person":5,"door":"npc_b_301","reward":8,"item":"water","verb":"安装备用电池并校准频道","steps":1,"brief":"早上没听见报时，才发现收音机没声了。203 钥匙你拿着，旁边有新电池，换上再帮我调准频道。八块钱，水也带一份回去。"},
-	"laundry":{"title":"一袋换洗衣物","giver":"neighbor_4","person":4,"door":"npc_a_402","reward":10,"item":"aid","verb":"操作洗衣机","steps":3,"brief":"还得麻烦你一趟。洗衣袋在 202 客厅，送到槐荫里路西边的洗衣店，靠街那排有台做了标记的机器，钱我付过了。洗好取出来带回给我，十块钱和急救用品算我的谢礼。"},
-	"feeding":{"title":"小黑的晚饭","giver":"pet_keeper","person":-2,"speaker":"寄养员 · 阿岚","door":"","reward":6,"item":"water","verb":"补充犬粮与清水","steps":2,"brief":"小陈跟我提过你。小黑的粮和水都备好了，能帮我添进院子里两个碗吗？添完来找我，给你六块钱和水。你要愿意一直照顾它，这次办完就能免费领养。"}}
+	"sorting":{"title":"快递分拣","giver":"parcel_desk","person":-1,"door":"","tip":5,"reward":60,"item":"food","verb":"按面单归入货架","steps":3,"brief":"101 送到了？谢啦。我这儿还压着三箱件，照面单分到货架就行。忙完给你五块钱，再带份点心。张阿姨那儿也在找人。"},
+	"cleaning":{"title":"张阿姨的客厅","giver":"neighbor_0","person":0,"door":"npc_302","tip":6,"reward":80,"item":"water","verb":"清走杂物","steps":3,"brief":"想翻点旧东西出来，结果客厅堆得没法走了。101 钥匙给你，帮阿姨清掉那三处杂物吧。六块钱和水给你留着。忙完去问问周师傅，他那儿也缺人手。"},
+	"repair":{"title":"两台备用设备","giver":"neighbor_2","person":2,"door":"npc_a_401","tip":8,"reward":120,"item":"parts","verb":"修复备用设备接点","steps":2,"brief":"103 钥匙拿着。屋里两台备用设备，接点都检查一遍，工具和备件就在边上。楼道回路先别动。弄好给你八块钱，余料带走。林护士也找过帮手，回头去一楼问她。"},
+	"plants":{"title":"窗边的三盆花","giver":"neighbor_1","person":1,"door":"npc_303","tip":6,"reward":80,"item":"aid","verb":"用备好的水浇花","steps":3,"brief":"我得去值班，来不及浇花了。102 钥匙在这儿，窗边三盆，水都备好了。回来给你六块钱和急救用品。许店长那边也缺人，有空替我问一声。"},
+	"stock":{"title":"便利店新货","giver":"neighbor_3","person":3,"door":"","tip":5,"reward":60,"item":"battery","verb":"整理到货箱","steps":2,"brief":"两箱新货堵这儿了，帮我理上架？五块钱，外加一组电池。做完可以去二层 202，小陈刚来问过有没有人帮忙。"},
+	"tidying":{"title":"小陈的杂物篮","giver":"neighbor_4","person":4,"door":"npc_a_402","tip":6,"reward":80,"item":"food","verb":"收整杂物篮","steps":2,"brief":"女儿送去外婆家了，我才腾出手收拾屋子。两篮东西还堆着，能帮我归一下吗？202 钥匙给你。六块钱和吃的我备好了，忙完也帮我去二层 203 看看，老何的收音机不响了。"},
+	"radio":{"title":"老何的收音机","giver":"neighbor_5","person":5,"door":"npc_b_301","tip":8,"reward":120,"item":"water","verb":"安装备用电池并校准频道","steps":1,"brief":"早上没听见报时，才发现收音机没声了。203 钥匙你拿着，旁边有新电池，换上再帮我调准频道。八块钱，水也带一份回去。"},
+	"laundry":{"title":"一袋换洗衣物","giver":"neighbor_4","person":4,"door":"npc_a_402","tip":10,"reward":160,"item":"aid","verb":"操作洗衣机","steps":3,"brief":"还得麻烦你一趟。洗衣袋在 202 客厅，送到槐荫里路西边的洗衣店，靠街那排有台做了标记的机器，钱我付过了。洗好取出来带回给我，十块钱和急救用品算我的谢礼。"},
+	"feeding":{"title":"小黑的晚饭","giver":"pet_keeper","person":-2,"speaker":"寄养员 · 阿岚","door":"","tip":6,"reward":80,"item":"water","verb":"补充犬粮与清水","steps":2,"brief":"小陈跟我提过你。小黑的粮和水都备好了，能帮我添进院子里两个碗吗？添完来找我，给你六块钱和水。你要愿意一直照顾它，这次办完就能免费领养。"}}
 const LAUNDRY_WAIT=20.0
 static func verb(key: String,step: int) -> String:
 	if key=="feeding": return "添入准备好的清水" if step==1 else "分装准备好的犬粮"
@@ -75,13 +75,13 @@ static func visit(s,key: String) -> String:
 	if job.is_empty():
 		job={"accepted":true,"completed":[],"paid":false}; s.data.neighbor_jobs[key]=job
 		if not j.door.is_empty(): s.data.flags[j.door+"_invited"]=true; s.data.flags[j.door+"_key"]=true
-		return j.brief+"\n[委托] 限前两天办理，所需用品由委托人提供。"
+		return Voice.offer(j)+"\n[委托] 限前两天办理，所需用品由委托人提供。"
 	if job.completed.size()<j.steps: return Voice.JOBS[key].pending%(j.steps-job.completed.size())+"\n[任务位置已标记在手机地图]"
 	job.paid=true; s.data.funds+=j.reward; s.data.supplies[j.item]+=1
 	if key=="feeding": preload("res://scripts/campaign/companion_rules.gd").grant(s.data,"dog")
 	if j.person>=0 and j.person not in s.data.saved_neighbors: s.data.saved_neighbors.append(j.person)
 	s.fact("job_"+key,"邻里委托 / "+j.title,"现场作业已核验，已支付 ¥%s 和一份%s。"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)])
-	return Voice.JOBS[key].done+"\n[获得] ¥%s · %s ×1"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)]+("\n[小黑] "+preload("res://scripts/campaign/companion_rules.gd").TAKE_HOME if key=="feeding" else "")
+	return Voice.receipt(Voice.JOBS[key].done,j,preload("res://scripts/campaign/item_catalog.gd").title(j.item))+("\n[小黑] "+preload("res://scripts/campaign/companion_rules.gd").TAKE_HOME if key=="feeding" else "")
 static func work(s,value: String,who: Dictionary={}) -> String:
 	var parsed=parse_target(value)
 	if parsed.is_empty(): return "没有这个作业点。"

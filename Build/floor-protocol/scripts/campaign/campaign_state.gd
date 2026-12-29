@@ -297,7 +297,7 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		return Voice.RESIDENTS[index].help
 	if action=="buy" and stage=="home" and data.day<=5:
 		var catalog=preload("res://scripts/campaign/item_catalog.gd").DEFINITIONS
-		if value in ["camera","spiderbot"]: return "这类设备仅支持手机网购，请加入团队购物车后结账。"
+		if value in ["camera","spiderbot","drone"]: return "这类设备仅支持手机网购，请加入团队购物车后结账。"
 		if who.get("station","")=="shop" and value not in preload("res://scripts/campaign/item_catalog.gd").SHOP_ITEMS: return "便利店不出售这种商品。"
 		if not catalog.get(value,{}).has("price"): return "货架上没有这种物品。"
 		if catalog[value].has("vendor") and catalog[value].vendor!=who.get("vendor",who.get("station","")):

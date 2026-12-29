@@ -142,9 +142,9 @@ func route():
 		check(c.handbook.destination() not in Archive.PLACES and c.field_heading.text!=Archive.TITLE,"finished detour restores main story")
 	else:
 		check(c.handbook.destination()==Archive.ROOM,"an unsolved mystery remains after taking the fee")
-	check(p.inventory.amount("medicine",p)==count+1 and c.public.funds==cash+8,"one payment to collector")
+	check(p.inventory.amount("medicine",p)==count+1 and c.public.funds==cash+120,"one payment to collector")
 	c.request("civic_visit",Archive.NAME,Archive.KEEP)
-	check(c.public.funds==cash+8 and p.inventory.amount("medicine",p)==count+1,"no repeat payment")
+	check(c.public.funds==cash+120 and p.inventory.amount("medicine",p)==count+1,"no repeat payment")
 	var carried=c.public.five_day.world.cargo.duplicate(true)
 	var pos=carried.position
 	var follows=Vector3(pos[0],pos[1],pos[2]).distance_to(p.position-c.ORIGIN+Vector3.UP*.7)<.15

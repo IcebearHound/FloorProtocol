@@ -57,7 +57,7 @@ func walk():
 	var voice=preload("res://scripts/dialogue/qwen_voice.gd")
 	var keeper=State.Civic.JOBS.abandoned.speaker
 	var offer=visit(s,7)
-	ok(offer==State.Civic.JOBS.abandoned.brief and not voice.lookup(keeper,offer).is_empty(),"keeper assigns the job in his own voice")
+	ok(voice.spoken_text(offer)==State.Civic.JOBS.abandoned.brief and offer.contains("合计 ¥120") and not voice.lookup(keeper,offer).is_empty(),"keeper assigns the job in his own voice")
 	ok(Archive.follow(s.data,7)==Archive.ROOM,"first stop")
 	s.act("civic_work",Archive.ROOM,agent(7,Archive.ROOM,false))
 	s.act("civic_work",Archive.ROOM,agent(7,Archive.DESK))
@@ -99,10 +99,10 @@ func walk():
 	var before=int(s.data.funds)
 	var meds=int(s.data.supplies.get("medicine",0))
 	var fee=visit(s,7)
-	ok(not voice.lookup(keeper,fee).is_empty(),"fee plays the original voice")
+	ok(fee.contains("¥120（含社区补贴 ¥112）") and not voice.lookup(keeper,fee).is_empty(),"fee plays the original voice")
 	ok(Archive.follow(s.data,1)==Archive.ROOM,"can collect before checking the second case")
 	visit(s,1)
-	ok(s.data.funds==before+8 and s.data.supplies.medicine==meds+1 and Shift.bag(s.data,g).medicine==1,"once only")
+	ok(s.data.funds==before+120 and s.data.supplies.medicine==meds+1 and Shift.bag(s.data,g).medicine==1,"once only")
 	for invalid in ["","a,b,c,d","-1,4,726,231","205,235,205,235","205,235,003,003","0205,235,726,231","205,235,726,1","42,42","820,235,175,9"]:
 		ok(not State.Civic.permitted(Archive.ACTION,invalid,Archive.ROOM),"refuse "+invalid)
 		s.act(Archive.ACTION,invalid,agent(1,Archive.ROOM))

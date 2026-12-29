@@ -196,7 +196,7 @@ func run_errand(key: String):
 		v.advance(rides.road,1./60)
 	v.display(false); await step(4)
 	var item=Desk.INFO[key]
-	var pay=Desk.payout(c.model.data,key)+(60 if v.clean else 0)
+	var pay=Desk.payout(c.model.data,key)+(Desk.CLEAN_BONUS if v.clean else 0)
 	check(v.meters>=item.distance and c.social.cents()==balance+100*pay and c.model.data.watch_round[key].paid,"one signed "+key+" receipt in driver's wallet")
 	check(c.public.five_day.event=="D2-03" and not c.public.five_day.done.has("power"),"riding cannot skip the station")
 	await step(14)

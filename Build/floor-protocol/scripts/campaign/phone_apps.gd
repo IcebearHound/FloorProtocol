@@ -162,6 +162,9 @@ func task_card(key: String,title: String,hint: String,icon: String,done: bool,un
 	var top=row(body); UI.image(top,icon,34); text(top,title,21)
 	text(body,"已完成" if done else "正在追踪" if c.handbook.tracked_job==key else "等待条件" if unavailable else "进行中",14,ACCENT if done else MUTED)
 	text(body,hint,17)
+	var job=c.State.Civic.JOBS.get(key.trim_prefix("civic:"),{}) if key.begins_with("civic:") else c.State.Jobs.JOBS.get(key,{})
+	if not job.is_empty(): text(body,"¥%d  ·  %s ×1"%[job.reward,Catalog.title(job.item)],16,ACCENT)
+	elif key=="spiderbot": text(body,"¥160  ·  维修材料 ×1",16,ACCENT)
 	var b=action(body,"已完成" if done else "暂不可追踪" if unavailable else "在地图中追踪",func(): c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"; c.handbook.tracked_job=key; phone.open("map",false),"save" if done else "track")
 	b.disabled=done or unavailable
 

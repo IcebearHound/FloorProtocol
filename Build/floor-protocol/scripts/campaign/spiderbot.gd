@@ -179,7 +179,7 @@ func transact(id: int,value: String,station: String):
 					var goal=practice.ROUTE[0] if c.model.data.five_day.world.get("preparation",{}).get("fetch_returned",false) else practice.FETCH
 					actor.rotation.y=atan2(at.x-goal.x,at.z-goal.z); s.yaw=actor.rotation.y
 			if c.five_day.enabled(): commit(id,""); return
-			commit(id,"手机「家庭」已接入机器狗。检修窗边和室外的继电器，再带回充电座上传报告，可得 ¥8 和维修材料。"); return
+			commit(id,"手机「家庭」已接入机器狗。检修窗边和室外的继电器，再带回充电座上传报告，可得 ¥160 和维修材料。"); return
 		"connect":
 			if not s.paired or s.packed: c.send_message(id,"先到家中的充电座配对并部署机器狗。"); return
 			if s.battery<=0 or p.position.distance_to(actor.global_position)>Rules.RANGE: c.send_message(id,"设备无电或超出 60 米连接范围。"); return
@@ -199,13 +199,13 @@ func transact(id: int,value: String,station: String):
 		"report":
 			if s.paid: c.send_message(id,"检修报告已结算，不会重复领奖。"); return
 			if s.checked.size()!=2 or s.packed or actor.position.distance_to(dock())>.85: c.send_message(id,"先检修两处继电器，再把机器狗驶回充电座。"); return
-			s.paid=true; c.model.data.funds+=8; c.model.data.supplies.parts+=1
+			s.paid=true; c.model.data.funds+=160; c.model.data.supplies.parts+=1
 			c.model.task_completed.emit("窗外检修报告已交付",id)
 			if not c.model.data.has("wallet_log"): c.model.data.wallet_log=[]
 			c.model.data.wallet_log.append({"day":c.public.day,"delta":8,"balance":c.model.data.funds,"title":"窗外检修报告"})
 			if c.model.data.wallet_log.size()>100: c.model.data.wallet_log.pop_front()
-			c.model.fact("spiderbot_report","物业检修回执","本栋窗边与室外继电器正常。已支付 ¥8 和维修材料。")
-			commit(id,"报告已上传，到账 ¥8 与维修材料一份。"); return
+			c.model.fact("spiderbot_report","物业检修回执","本栋窗边与室外继电器正常。已支付 ¥160 和维修材料。")
+			commit(id,"报告已上传，到账 ¥160 与维修材料一份。"); return
 		"jump":
 			if controls(id):
 				for entry in sessions.values(): entry.erase("pilot")

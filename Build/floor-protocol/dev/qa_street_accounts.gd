@@ -39,14 +39,14 @@ func earnings_and_training():
 	expect(Rules.act(model,"D1-02","private_call",who).ok,"original number verifies caller")
 	expect(not Rules.act(model,"D1-02","private_call",who).ok,"no repeat bounty")
 	model.end_wallet()
-	expect(a.cents==392000 and a.ledger.front().delta==12000 and other.cents==380000,"bounty to investigator")
+	expect(a.cents==398000 and a.ledger.front().delta==18000 and other.cents==380000,"bounty to investigator")
 	for tier in 3:
 		var offer="speed:"+str(tier)
 		for attempt in 2:
 			model.begin_wallet(actor)
 			Training.buy(model,offer)
 			model.end_wallet()
-	expect(a.cents==244000 and a.ledger.size()==4 and is_equal_approx(Training.speed(d),1.15),"one charge per tier, team speed raised")
+	expect(a.cents==250000 and a.ledger.size()==4 and is_equal_approx(Training.speed(d),1.15),"one charge per tier, team speed raised")
 	d.five_day.order={"status":"paid"}
 	var mark=Market.quote(d,"612")
 	Market.trade(d,actor,("市价买|612|%d|0"%((a.cents-10100)/mark)).split("|"))
@@ -58,8 +58,38 @@ func earnings_and_training():
 	model.end_wallet()
 	expect(Delivery.state(d).orders.is_empty() and a.cents==balance,"night lamp reserve wins at host")
 
+func mutual_aid():
+	var model=State.new()
+	model.begin(4193)
+	var d=model.data
+	d.erase("five_day") # Original neighbourhood and community job boards.
+	d.home_tasks.parcel_done=true
+	for key in State.Jobs.ORDER:
+		var job=State.Jobs.JOBS[key]
+		var before=d.funds
+		var count=d.supplies.get(job.item,0)
+		State.Jobs.visit(model,key)
+		d.neighbor_jobs[key].completed=range(job.steps)
+		State.Jobs.visit(model,key)
+		State.Jobs.visit(model,key)
+		expect(job.reward>=60 and d.funds==before+job.reward and d.supplies[job.item]==count+1,"one neighbour payout: "+key)
+	for key in State.Civic.JOBS:
+		var job=State.Civic.JOBS[key]
+		var before=d.funds
+		var count=d.supplies.get(job.item,0)
+		State.Civic.act(model,"civic_visit",key,{})
+		d.civic_jobs[key].step=2
+		State.Civic.act(model,"civic_visit",key,{})
+		State.Civic.act(model,"civic_visit",key,{})
+		expect(job.reward>=60 and d.funds==before+job.reward and d.supplies[job.item]==count+1,"one community payout: "+key)
+	Round.starter(d,3)
+	expect(Round.payout(d,"board")==240 and Round.payout(d,"motorcycle")==480 and Round.CLEAN_BONUS==80,"patrol rates")
+	d.watch_round.board.advance=1
+	expect(Round.payout(d,"board")==239,"legacy advance is not paid twice")
+
 func _initialize():
 	earnings_and_training()
+	mutual_aid()
 	for count in range(1,9):
 		var initial={}
 		Round.starter(initial,count)
@@ -148,13 +178,24 @@ func _initialize():
 	Delivery.checkout(model,"1",true)
 	model.end_wallet()
 	var ledger=Delivery.state(d)
-	expect(ledger.orders.size()==1 and ledger.orders[0].paid==63 and ledger.orders[0].delivery_day==2,"rush replaces station shipping once")
-	expect(Delivery.valid(ledger) and Delivery.first_express(ledger).status=="express","rush ready at door")
+	expect(ledger.orders.size()==1 and ledger.orders[0].paid==101 and ledger.orders[0].delivery_day==2,"rush replaces station shipping once")
+	expect(Delivery.valid(ledger) and Delivery.first_express(ledger).is_empty(),"no carton before landing")
+	var t=ledger.orders[0].flight_at
+	Delivery.claim(model,ledger.orders[0])
+	expect(ledger.orders[0].status=="airborne","early claim refused")
+	expect(not Delivery.Route.advance(ledger.orders,t+11.99),"no early settlement")
+	expect(Delivery.Route.advance(ledger.orders,t+12.) and not Delivery.Route.advance(ledger.orders,t+15.),"one touchdown")
+	var mat=Vector3(4,1,-8)
+	var dock=Vector3(66,2,72)
+	var high=Delivery.Route.route(dock,mat,7.8)
+	expect(high.distance_to(mat)<16. and high.y>13. and Delivery.Route.route(dock,mat,8.5).y<high.y,"overhead by 7.8 seconds then descending")
 	expect(model.valid(JSON.parse_string(JSON.stringify(d))),"market, gifts and debt round trip")
 	model.restore_checkpoint()
-	expect(Delivery.first_express(Delivery.state(model.data)).status=="express" and model.data.personal_wallets[a].cents==sender.cents,"restore keeps shipment and payment")
+	expect(Delivery.state(model.data).orders[0].status=="airborne" and model.data.personal_wallets[a].cents==sender.cents,"restore keeps shipment and payment")
 	var legacy=ledger.duplicate(true)
 	var row=legacy.orders[0]
+	row.erase("flight_at"); row.tariff=2; row.paid=63; row.status="express"
+	expect(Delivery.valid(legacy),"honour a previous 50-yuan express charge")
 	row.erase("tariff"); row.erase("express"); row.goods={"spiderbot":1}; row.paid=14; row.delivery_day=3; row.status="station"
 	expect(Delivery.valid(legacy) and Delivery.unit_price(row,"spiderbot")==12,"honor original device tariffs")
 	print("STREET_ACCOUNTS ",checks," checks, failures ",failures)

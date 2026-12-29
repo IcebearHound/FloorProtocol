@@ -646,7 +646,7 @@ static func facility_give(p,key: String) -> bool:
 static func valid(data: Dictionary) -> bool:
 	if not data.has("physical_items"): return true
 	var ledger=data.physical_items
-	if not ledger is Dictionary or not load("res://scripts/ground_items.gd").valid(ledger) or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
+	if not ledger is Dictionary or not preload("res://scripts/campaign/drone_link.gd").valid(ledger) or not load("res://scripts/ground_items.gd").valid(ledger) or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
 	for token in ledger.bags:
 		if not token is String or token.length()!=64 or not ledger.bags[token] is Dictionary or ledger.bags[token].size()>128: return false
 		for key in ledger.bags[token]:

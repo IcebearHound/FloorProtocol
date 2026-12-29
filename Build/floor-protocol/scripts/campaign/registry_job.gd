@@ -61,7 +61,7 @@ static func act(s,action: String,value: String,who: Dictionary,spec: Dictionary)
 		if job.is_empty():
 			if not data.has("civic_jobs"): data.civic_jobs={}
 			data.civic_jobs[NAME]={"step":0,"paid":false,"accepted_day":data.day}
-			return spec.brief
+			return preload("res://scripts/campaign/narrative_voice.gd").offer(spec)
 		if job.paid: return final_line(data)
 		if job.step<2: return direction(data,actor)
 		job.paid=true
@@ -72,7 +72,8 @@ static func act(s,action: String,value: String,who: Dictionary,spec: Dictionary)
 		kit[spec.item]=int(kit.get(spec.item,0))+1
 		data.supplies[spec.item]=int(data.supplies.get(spec.item,0))+1
 		s.fact("civic_"+NAME,spec.speaker+" / "+spec.title,"送回了 07 号底片箱。蜡封完好。交接款 ¥%d，恢复药一份。"%spec.reward)
-		return preload("res://scripts/campaign/narrative_voice.gd").CIVIC[NAME].done+"\n[获得] ¥%d · 恢复药 ×1"%spec.reward
+		var voice=preload("res://scripts/campaign/narrative_voice.gd")
+		return voice.receipt(voice.CIVIC[NAME].done,spec,"恢复药")
 	if job.is_empty() or not who.get("job_room_valid",false): return ""
 	if action==ACTION:
 		if not request_ok(value,place) or job.step!=2 or proven(data): return ""

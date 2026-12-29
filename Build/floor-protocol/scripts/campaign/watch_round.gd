@@ -1,10 +1,11 @@
 extends RefCounted
 ## The registry is part of the story checkpoint. Input, occupied seats,
 ## animation phase and unfinished journeys are deliberately session-only.
+const CLEAN_BONUS=80
 const KEYS=["board","motorcycle"]
 const INFO={
-	"board":{"name":"平衡车","title":"一线余光","to":"便利店前停车场","price":899,"pay":180,"distance":32.,"goal":Vector3(5.,.37,-65.),"bay":Vector3(-16.1,.165,-17.1)},
-	"motorcycle":{"name":"双座摩托车","title":"西线送电","to":"加油站外场","price":6899,"pay":360,"distance":64.,"goal":Vector3(-102.,.01,18.6),"bay":Vector3(-18.55,.165,-17.1)}
+	"board":{"name":"平衡车","title":"一线余光","to":"便利店前停车场","price":899,"pay":240,"distance":32.,"goal":Vector3(5.,.37,-65.),"bay":Vector3(-16.1,.165,-17.1)},
+	"motorcycle":{"name":"双座摩托车","title":"西线送电","to":"加油站外场","price":6899,"pay":480,"distance":64.,"goal":Vector3(-102.,.01,18.6),"bay":Vector3(-18.55,.165,-17.1)}
 }
 const YAW=PI*.87
 const RADIUS=5.8

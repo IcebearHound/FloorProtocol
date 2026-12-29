@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.20.0-dev.20261229"
-# A standalone shift now closes at the lift; only campaign snapshots carry a train.
-const NETWORK_PROTOCOL = 111
+const VERSION = "0.21.0-dev.20261229"
+# Drone flight commands require matching campaign RPCs.
+const NETWORK_PROTOCOL = 112
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")

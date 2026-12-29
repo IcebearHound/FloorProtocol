@@ -1,0 +1,65 @@
+extends "res://dev/qa_patrol_seats_relay.gd"
+## The guest owns a radio; both clients see its camera and the same delivery.
+func play_scene():
+	p=game.local_player
+	game.pointer.engaged=true
+	await step(12)
+	if not await joined("ready"): return
+	c.actions.finish(true); c.close_panel(); game.ui_block=false; c.paused=false
+	var pilot=0
+	for id in game.players:
+		if int(id)!=1: pilot=int(id)
+	var link=c.aircraft
+	if host:
+		var d=c.model.data
+		d.five_day.branches.network_repaired=true
+		d.five_day.order={"number":d.five_day.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}
+		d.five_day.history=["D1-01","D1-02","D1-03","D1-04"]
+		preload("res://scripts/campaign/five_day_rules.gd").enter(c.model,"D1-05")
+		var profile=c.phone_power.ensure(pilot)
+		profile.cellular_seconds=600.; profile.settings.airplane=false; profile.settings.cellular=true
+		var bag=d.physical_items.bags[c.member_tokens[pilot]]
+		for item in ["drone","sandwich"]:
+			bag[item]=int(bag.get(item,0))+1
+			d.supplies[item]=int(d.supplies.get(item,0))+1
+		c.phone_power.publish()
+		d.revision+=1; c.sync_state()
+	if not await wait_for(func(): return c.public.five_day.event=="D1-05","guest sees market",60.): return
+	var target=c.ORIGIN+Vector3(-13.5,.17,-9.8)
+	if host:
+		var remote=game.players[pilot]
+		remote.global_position=target; remote.last_safe=target; remote.target_pos=target; remote.velocity=Vector3.ZERO
+		remote.campaign_pose_history.clear()
+		c._restore_pose.rpc_id(pilot,target)
+	else:
+		if not await wait_for(func(): return p.global_position.distance_to(target)<.5,"guest in courtyard",30.): return
+		p.yaw=PI; p.face_yaw(PI)
+		c.request("five_delivery","add:bread","phone_shop")
+	if not await wait_for(func(): return c.public.five_day.delivery.cart.has("bread"),"guest basket",45.): return
+	if not host: c.request("five_delivery","express:1","phone_shop")
+	if not await wait_for(func(): return c.public.five_day.delivery.orders.size()==1,"guest submits airborne delivery",45.): return
+	var parcel=c.public.five_day.delivery.orders[0]
+	check(parcel.express and parcel.paid==88+link.Catalog.DEFINITIONS.bread.price,"agreed drone fee")
+	if not await joined("ordered"): return
+	if not host: c.request("drone","launch")
+	if not await wait_for(func(): return link.rigs.size()==1,"airframe replicates",35.): return
+	var owner=link.rigs.keys()[0]
+	if host:
+		c.request("drone","pack")
+		check(link.fleet(c.model.data).has(owner),"observer cannot retrieve guest aircraft")
+	else: c.request("drone","load","sandwich")
+	if not await wait_for(func():return link.fleet(c.public).get(owner,{}).get("load")=="sandwich","guest load replicated",35.): return
+	var start=link.point(link.fleet(c.public)[owner])
+	print("AIRLIFT START ",start)
+	if not await joined("packed"): return
+	if not host:
+		for i in 12:
+			c._drone_command.rpc_id(1,c.session_clock_epoch,Vector3.UP,Vector2.ZERO,true)
+			await step(3)
+	if not await wait_for(func(): return link.point(link.fleet(c.public)[owner]).y>start.y+2.,"guest steers on host",45.): return
+	if not await joined("moved"): return
+	if not host: c.request("drone","pack")
+	if not await wait_for(func():return link.rigs.is_empty(),"recall replicated",45.): return
+	check(c.public.physical_items.bags[owner].drone==1 and c.public.physical_items.bags[owner].sandwich>=1,"both items returned")
+	if not await wait_for(func(): return c.public.five_day.delivery.orders[0].status=="express" and c.five_day.delivery.rush_box.visible,"touchdown replicated",90.): return
+	await joined("finish")

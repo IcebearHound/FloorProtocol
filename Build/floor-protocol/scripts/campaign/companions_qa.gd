@@ -39,7 +39,7 @@ func run():
 		check(Jobs.state(c.public,"feeding").completed.size()==step+1,"bowl filled exactly once")
 	check(c.model.data.supplies.food==food and c.model.data.supplies.water==water,"provided pet supplies do not consume backpack")
 	p.position=c.ORIGIN+keeper_at; c.perform(1,"job_visit","feeding","pet_keeper"); c.perform(1,"job_visit","feeding","pet_keeper")
-	check(Jobs.done(c.public,"feeding") and c.model.data.funds==funds+6 and c.model.data.supplies.water==water+1,"feeding rewards exactly once")
+	check(Jobs.done(c.public,"feeding") and c.model.data.funds==funds+80 and c.model.data.supplies.water==water+1,"feeding rewards exactly once")
 	check(c.model.data.get("companions",{}).has("dog"),"feeding grants dog adoption")
 	c.actions.finish()
 	c.model.data.funds=17; refresh(); c.perform(1,"pet","buy:hound","pet_keeper")

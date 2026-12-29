@@ -143,6 +143,7 @@ var npc: Node3D
 var life_view=preload("res://scripts/campaign/life_presentation.gd").new()
 var furniture=preload("res://scripts/campaign/furniture_interaction.gd").new()
 var fence_vault=preload("res://scripts/campaign/fence_vault.gd").new()
+var aircraft=preload("res://scripts/campaign/drone_link.gd").new()
 var rides=preload("res://scripts/campaign/ride_control.gd").new()
 var camera_install=preload("res://scripts/campaign/camera_install.gd").new()
 var dialogue_times={}
@@ -292,6 +293,7 @@ func _boot(view: Dictionary):
 	slap.reset()
 	shoulders.reset(self)
 	rides.c=self; rides.reset()
+	aircraft.c=self; aircraft.reset()
 	fence_vault.reset()
 	milestones.reset()
 	game.hud.tasks.clear()
@@ -450,6 +452,7 @@ func stop():
 	slap.reset()
 	shoulders.reset(self)
 	rides.reset()
+	aircraft.reset()
 	fence_vault.reset()
 	receiving_boot=false; received_clock_sequence=-1
 	home_lighting.reset()
@@ -1397,6 +1400,9 @@ func perform(id: int,action: String,value: String,station: String):
 		return
 	if fence_vault.sessions.has(id) and action not in ["retry","save","menu","pause_vote"]: return
 	if rides.riders.has(id) and action not in ["ride_park","retry","save","menu","pause_vote","leave"]: return
+	if action=="drone":
+		if enabled: aircraft.transact(id,value,station)
+		return
 	if action in ["ride_order","ride_mount","ride_park"]:
 		rides.transact(id,action,value,station)
 		return
@@ -1840,6 +1846,9 @@ func input(event: InputEvent) -> bool:
 	return consumed
 func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
+	if modal_key=="handbook" and panel.visible and handbook.page=="drone" and event is InputEventKey:
+		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		if code in [KEY_A,KEY_D,KEY_W,KEY_S,KEY_SHIFT,KEY_CTRL,KEY_SPACE,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]: return true
 	# A settings tab owns the keyboard as well as the pointer. B, J and
 	# Tab must not replace the panel underneath a still-paused world.
 	if modal_key=="pause" and panel.visible and not failure:
@@ -2995,6 +3004,7 @@ func tick(delta: float):
 	if trace: trace.mark("doors_cameras")
 	var resolved_slap=slap.tick(self)
 	var released=shoulders.tick(self,delta)
+	aircraft.tick(delta)
 	if paused or failure:
 		rides.suspend()
 		if five_day.enabled():
@@ -3300,6 +3310,11 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 func send_pose(p):
 	if rides.riders.has(p.peer_id): return
 	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history,Engine.get_physics_frames())
+
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func _drone_command(epoch: int,motion: Vector3,pan: Vector2,boost: bool):
+	var id=multiplayer.get_remote_sender_id()
+	if active and ready_peers.has(id): aircraft.steer(id,epoch,motion,pan,boost)
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _ride_command(epoch: int,generation: int,move: Vector2,sprint: bool,brake: bool):

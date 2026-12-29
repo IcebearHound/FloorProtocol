@@ -44,7 +44,7 @@ func panel(c,key: String) -> bool:
 		var spec=Rules.JOBS[job]
 		c.heading(spec.speaker)
 		if assignment.is_empty():
-			c.paragraph(spec.brief)
+			c.paragraph(Rules.Voice.offer(spec))
 			c.option("我来帮忙  ·  ¥%d"%spec.reward,"civic_visit",job,key)
 		elif assignment.paid:
 			c.paragraph(Rules.Voice.CIVIC[job].repeat)

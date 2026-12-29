@@ -59,6 +59,14 @@ const CIVIC={
 static func speaker(key: String) -> String:
 	return {"phone":"社区值守台","records":"门卫老许","parcel_desk":"驿站小方","register":"接待员","medical":"陈医生","meal":"配餐员","alarm":"入口值守台","pet_keeper":"寄养员 · 阿岚"}.get(key,"")
 
+# NPCs voice the amount they contribute. The neighbourhood covers the rest.
+# Bracketed lines are shown with the receipt, never read as character dialogue.
+static func offer(job: Dictionary) -> String:
+	return job.brief+"\n[社区补贴] +¥%d  ·  合计 ¥%d"%[job.reward-job.tip,job.reward]
+
+static func receipt(line: String,job: Dictionary,item: String) -> String:
+	return line+"\n[到账] ¥%d（含社区补贴 ¥%d） · %s ×1"%[job.reward,job.reward-job.tip,item]
+
 static func greeting(key: String,_view: Dictionary) -> String:
 	if _view.get("stage","")=="morning":
 		var facts=_view.get("evidence",{})

@@ -35,7 +35,7 @@ func run():
 	for at in [Vector3(9.6,0,8.7)]+c.residential_life.stair_route(0,-3.2)+[Vector3(11,-3.2,8.7)]: await drive_to(at,"robot descending public stairs")
 	for at in c.residential_life.stair_route(-3.2,0)+[Vector3(8.65,0,6.6),Vector3(8.65,.05,4.8),Vector3(8.65,.05,-1.7),Vector3(8.65,.05,-5.6),Vector3(7.5,.05,-5.6),Vector3(6.5,.05,-5.6)]: await drive_to(at,"robot returning via stairs and duct")
 	p.position=c.ORIGIN+dock_at; c.perform(1,"spider","report","spider_dock"); c.perform(1,"spider","report","spider_dock")
-	check(s.paid and c.model.data.funds==original_funds+8 and c.model.data.supplies.parts==parts+1,"report pays money and item exactly once")
+	check(s.paid and c.model.data.funds==original_funds+160 and c.model.data.supplies.parts==parts+1,"report pays money and item exactly once")
 	c.close_panel(); check(s.operator==0,"closing phone releases controls")
 	var position=bot.position; c.spiderbot.submit(1,Vector3(0,-1,0)); c.spiderbot.tick(.2); check(bot.position.distance_to(position)<.05,"released input cannot move robot")
 	c.perform(1,"spider","connect",""); c.model.data.total_time+=1; c.spiderbot.tick(.016); check(s.operator==0,"missing heartbeat releases control")

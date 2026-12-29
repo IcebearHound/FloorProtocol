@@ -796,12 +796,12 @@ const UNSAFE_CHOICES=["D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open",
 
 # One-off bounties ride on existing discoveries and dangerous encounters.
 const BOUNTIES={
-	"D1-02/private_call":["核实冒名线索",120],
-	"D2-02/wedge":["寻回巷内物证",260],
-	"D2-03/isolate":["紧急隔离",480],
-	"D3-03/window":["街景目击线索",180],
-	"D3-05/release":["锁罩照片稿酬",350],
-	"D4-02/lure":["远程诱离测试",600]
+	"D1-02/private_call":["核实冒名线索",180],
+	"D2-02/wedge":["寻回巷内物证",340],
+	"D2-03/isolate":["紧急隔离",600],
+	"D3-03/window":["街景目击线索",240],
+	"D3-05/release":["锁罩照片稿酬",460],
+	"D4-02/lure":["远程诱离测试",780]
 }
 
 static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary) -> Dictionary:

@@ -89,5 +89,5 @@ func direction():
 	var arrow=Vector2.UP.rotated(dir)
 	if goal: draw_circle(dot,6,GREEN,true,-1,true)
 	else: draw_colored_polygon([dot+arrow*13.,dot-arrow*9.+arrow.orthogonal()*8.,dot-arrow*5.,dot-arrow*9.-arrow.orthogonal()*8.],AMBER)
-	caption(at+Vector2(56,21),info.title+"   /   "+("平稳奖 ¥1" if vehicle.clean else "巡线中"),DIM,13)
+	caption(at+Vector2(56,21),info.title+"   /   "+("平稳奖 ¥%d"%preload("res://scripts/campaign/watch_round.gd").CLEAN_BONUS if vehicle.clean else "巡线中"),DIM,13)
 	caption(at+Vector2(56,43),text,GREEN if goal else TEXT,17)

@@ -18,6 +18,7 @@ func press_named(label: String):
 	await step(18)
 
 func route():
+	if not OS.has_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP"): OS.set_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP","D1-05")
 	game.set_process(true); game.pointer.engaged=true
 	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
 	handset=c.handbook.phone
@@ -70,13 +71,32 @@ func route():
 	check(d.watch_round.has("motorcycle_2") and c.rides.vehicles.has("motorcycle") and cash.cents==old-5000-1379800,"same-model repeat buys")
 	c.rides.open_desk=false
 	c.request("five_delivery","add:sandwich","phone_shop")
+	c.request("five_delivery","add:drone","phone_shop")
 	handset.open("shop",false)
 	await photo("checkout")
 	old=cash.cents
 	await press_named("ExpressCheckout")
 	var box=c.five_day.delivery
 	await step(12)
-	check(cash.cents==old-6300 and box.rush_box.visible and c.targets[box.RUSH].collision_layer==4,"delivery appears at actual door immediately")
+	if not check(cash.cents==old-280000 and not box.rush_box.visible and c.targets[box.RUSH].collision_layer==0,"one 88-yuan fee and no premature carton"): return
+	var parcel=f.delivery.orders[0]
+	check(parcel.status=="airborne" and c.model.valid(JSON.parse_string(JSON.stringify(d))),"persist in-flight order")
+	c.close_panel()
+	var porch=c.targets[box.RUSH].global_position
+	print("FLIGHT ORIGIN ",box.station_parcel.position," MAT ",box.rush_box.position," player ",p.global_position-c.ORIGIN)
+	var watch=porch+Vector3(0,-.15,4.8)
+	p.global_position=watch; p.target_pos=watch; p.last_safe=watch
+	p.yaw=0.; p.face_yaw(0.); p.pitch=0.
+	while d.total_time-parcel.flight_at<8.: await step(3)
+	if not check(box.flights.fleet.has(1),"station courier arrives"): return
+	var craft=box.flights.fleet[1]
+	check(craft.position.distance_to(box.rush_box.position)<16 and craft.motor.playing and craft.parcel.visible,"courier overhead within 10 seconds with sound and payload")
+	p.pitch=-.1
+	while d.total_time-parcel.flight_at<10.31: await step(1)
+	await photo("approach")
+	check(craft.position.y<box.rush_box.position.y+2 and not box.rush_box.visible,"visible descent before release")
+	while d.total_time-parcel.flight_at<12.15: await step(2)
+	check(box.rush_box.visible and not craft.parcel.visible and c.targets[box.RUSH].collision_layer==4,"one carton becomes reachable at touchdown")
 	c.close_panel()
 	c.request("five_delivery","rush:1",box.RUSH)
 	check(not box.first_express(f.delivery).is_empty(),"remote pickup denied")
@@ -92,6 +112,8 @@ func route():
 	key(KEY_E); key(KEY_E,false)
 	await step(8)
 	check(not box.rush_box.visible and f.delivery.orders[0].status=="claimed","physical receipt into inventory")
+	await fly_cargo(watch+Vector3(0,0,2.5))
+	if not failures.is_empty(): return
 	handset.apps.store_section="玩家升级"
 	handset.open("shop",false)
 	await photo("training")
@@ -104,3 +126,58 @@ func route():
 	await photo("gift")
 	check(c.model.valid(JSON.parse_string(JSON.stringify(d))),"live economy round-trips")
 	c.close_panel()
+
+func fly_cargo(outside: Vector3):
+	var d=c.model.data
+	var token=c.member_tokens[1]
+	var link=c.aircraft
+	var bag=d.physical_items.bags[token]
+	if not check(bag.get("drone",0)==1 and bag.get("sandwich",0)>0,"signed drone and cargo in buyer's physical bag"): return
+	p.global_position=outside; p.target_pos=outside; p.last_safe=outside
+	p.yaw=0.; p.yaw=PI; p.face_yaw(PI); p.pitch=0.
+	await step(12)
+	c.campaign_inventory.use("drone")
+	await photo("radio")
+	await press_named("DroneLaunch")
+	if not check(link.fleet(d).has(token) and bag.drone==0,"launch spends one stowed airframe"): return
+	var row=link.fleet(d)[token]
+	var start=link.point(row)
+	var before=bag.sandwich
+	c.request("drone","load","sandwich")
+	c.request("drone","load","sandwich")
+	await step(6)
+	check(row.load=="sandwich" and bag.sandwich==before-1,"cargo leaves the bag once")
+	check(c.model.valid(JSON.parse_string(JSON.stringify(d))),"airborne cargo persists")
+	await photo("pilot")
+	check(link.screen.camera.is_current() and link.screen.viewport.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"live monitor camera")
+	c.close_panel()
+	await step(6)
+	for i in 18:
+		link.steer(1,c.session_clock_epoch,Vector3.UP,Vector2.ZERO,true)
+		await step(2)
+	print("AIRLIFT ",start," -> ",link.point(row)," speed ",link.velocities.get(token))
+	check(link.point(row).y>start.y+7. and link.velocities[token].length()>22.,"boosted flight at 23 m/s")
+	for i in 12:
+		link.steer(1,c.session_clock_epoch,Vector3.FORWARD,Vector2(0,-.36),true)
+		await step(2)
+	await step(62)
+	var hover=link.point(row)
+	await step(20)
+	check(link.point(row).distance_to(hover)<.03 and hover.z>start.z+7.,"cargo flown across courtyard; lost input hovers")
+	var floor_count=d.physical_items.get("ground",{}).size()
+	c.request("drone","unload")
+	check(row.load=="sandwich","no drop from high altitude")
+	handset.open("drone",false); await step(10)
+	await photo("altitude")
+	c.close_panel()
+	for i in 120:
+		if link.point(row).y<start.y+2: break
+		link.steer(1,c.session_clock_epoch,Vector3.DOWN,Vector2.ZERO,false)
+		await step(2)
+	await step(50)
+	print("LAND ",link.point(row)," origin ",start)
+	c.request("drone","unload"); c.request("drone","unload")
+	check(row.load=="" and d.physical_items.get("ground",{}).size()==floor_count+1,"one delivery to the real ground ledger")
+	c.request("drone","pack"); c.request("drone","pack")
+	check(link.fleet(d).is_empty() and bag.drone==1 and bag.sandwich==before-1,"recall returns one empty drone")
+	await step(8)

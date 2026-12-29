@@ -262,6 +262,8 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		task.station=Rules.guide_station(f,task)
 	var words=Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())
 	var notes=[]
+	var bonus=Rules.BOUNTIES.get(f.event+"/"+str(task.id),[])
+	if not bonus.is_empty(): notes.append("悬赏 ¥%d"%bonus[1])
 	var button=func(label: String,callback: Callable):
 		var tile=apps.phone.task_sheet.action(apps,parent,label,callback,"",compact)
 		if not compact: tile.name="Errand_"+str(task.id)

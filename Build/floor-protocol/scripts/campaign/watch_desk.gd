@@ -20,6 +20,7 @@ static func errands(apps_ui):
 		var text="支线 · "+item.title+"    /    "+item.name
 		var row=apps_ui.card(apps_ui.c.panel_body,text,"从北门出小区，平衡车骑到便利店前停车场，停稳回传亮灯位置。" if key=="board" else "骑摩托经西门去加油站，在外场停稳，给领取备用电源的人探路。")
 		row.name="WatchErrand_"+key
+		apps_ui.text(row,"首趟 ¥%d   ·   平稳到站另奖 ¥%d"%[item.pay,Round.CLEAN_BONUS],16,MINT)
 		apps_ui.action(row,"查看小队用车" if owned else "去商店看车",open_desk.bind(apps_ui))
 
 static func open_desk(apps_ui):
@@ -82,7 +83,7 @@ func refresh():
 		apps.text(info,"¥%d   ·   车队 %d 辆"%[item.price,fleet.keys().filter(func(k):return Round.kind(k)==key).size()],16,MINT if owned else apps.ACCENT)
 		apps.text(desk,"低速自动扶正，高速转弯先点刹。" if key=="board" else "停车后队友按 E 坐后座。双载要早刹车。",16)
 		if Round.assignment(c.public,key):
-			apps.text(desk,"%s  ·  骑满 %d m，在%s停稳。全队首趟 ¥%d，平稳到达另加 ¥60。"%[item.title,int(item.distance),item.to,item.pay],16,apps.MUTED)
+			apps.text(desk,"%s  ·  骑满 %d m，在%s停稳。全队首趟 ¥%d，平稳到达另加 ¥%d。"%[item.title,int(item.distance),item.to,item.pay,Round.CLEAN_BONUS],16,apps.MUTED)
 		var online=c.phone_power.voice_online()
 		for unit in fleet:
 			if Round.kind(unit)!=key: continue
