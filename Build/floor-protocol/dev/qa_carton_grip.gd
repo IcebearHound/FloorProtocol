@@ -26,6 +26,7 @@ class Carrier extends Node3D:
 	var velocity=Vector3.ZERO
 	var inventory={"equipped":"parcel"}
 	var held_item=preload("res://scripts/held_item_state.gd").new()
+	var perch=preload("res://scripts/campaign/shoulder_pose.gd").new()
 	var game={"campaign":Delivery.new(),"head_bob":true,"state":{}}
 	var peer_id=1
 

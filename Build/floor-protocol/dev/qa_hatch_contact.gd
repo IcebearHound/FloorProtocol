@@ -9,6 +9,7 @@ class Resident extends Node3D:
 	var inventory={"equipped":"hatch_bar"}
 	var local=false
 	var held_item=preload("res://scripts/held_item_state.gd").new()
+	var perch=preload("res://scripts/campaign/shoulder_pose.gd").new()
 	var crouching=false
 	var traversing=false
 	var hidden=false

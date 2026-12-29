@@ -22,6 +22,7 @@ class Operator extends Node3D:
 	var captured=false
 	var hidden=false
 	var held_item=preload("res://scripts/held_item_state.gd").new()
+	var perch=preload("res://scripts/campaign/shoulder_pose.gd").new()
 	var downed=false
 	var death_until=0
 	var traversing=false

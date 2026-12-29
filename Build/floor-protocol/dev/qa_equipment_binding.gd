@@ -16,6 +16,7 @@ class PlayerStub:
 	var game={"state":{},"campaign":CampaignStub.new()}
 	var inventory=InventoryStub.new()
 	var held_item=preload("res://scripts/held_item_state.gd").new()
+	var perch=preload("res://scripts/campaign/shoulder_pose.gd").new()
 	var local=false
 	var crouching=false
 	var peer_id=1
