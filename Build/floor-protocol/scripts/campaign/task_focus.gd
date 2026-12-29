@@ -72,6 +72,7 @@ func current(c) -> Dictionary:
 func preferred_row(c,id: String) -> Dictionary:
 	var f=c.public.five_day
 	var tasks=Rules.available_rows(c.public)
+	if not tasks.is_empty() and tasks[0].id=="watch": return tasks[0]
 	if c.handbook.tracked_event==id:
 		for task in tasks:
 			if c.handbook.task_uses_route_key(task,c.handbook.tracked_place): return task

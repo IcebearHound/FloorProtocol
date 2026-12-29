@@ -8,6 +8,7 @@ const Tape=preload("res://scripts/campaign/night_line.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const SkillCheck=preload("res://scripts/campaign/five_day_skill_check.gd")
 const Rite=preload("res://scripts/campaign/seventh_rite.gd")
+const Watch=preload("res://scripts/campaign/camera_watch_relay.gd")
 const CATALOG="res://data/five_day_events.json"
 const FIRST_KNOCK={1:"D1-01",2:"D2-01",3:"D3-01",4:"D4-01"}
 const OTHER_EXITS=["garden_door_left","garden_door_right","garage_front","garage_rear"]
@@ -18,7 +19,7 @@ const LEGACY_TASK_HISTORY={
 	"加油站：断电的声音":["查看无人检修位"],
 	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门","拍下后门玻璃边锁扣","查看外部释放机构与旧锁罩"],
 	"三人互相作证":["关闭侧边观察缝并确认他们离开"],
-	"最后采购与设备演练":["关闭并封住二楼卫生间外窗","强化后门玻璃旁锁扣防护","更换车库外部紧急释放锁罩","复核全屋封窗与两处锁扣防护","测试固定警报的声域与能耗"],
+	"最后采购与设备演练":["关闭并封住二楼卫生间外窗","强化后门玻璃旁锁扣防护","更换车库外部紧急释放锁罩","复核全屋封窗与两处锁扣防护","测试固定警报的声域与能耗","订购社区现货机器狗、室内监控和独立警报"],
 	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离"],
 	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
 	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
@@ -148,6 +149,9 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 	return task
 
 static func applicable(data: Dictionary,task: Dictionary) -> bool:
+	# A solo household and an older night without street lenses keep the
+	# original route. A larger daytime crew must test its additional lines.
+	if task.id=="watch": return Watch.pending(data.five_day,data.get("housing",{}).size())
 	# An older third-night save can already be awake at the window.
 	# Never send a resident back through the wall after they have slept.
 	if task.id=="seventh" and data.five_day.done.has("rest"): return false
@@ -163,11 +167,13 @@ static func applicable(data: Dictionary,task: Dictionary) -> bool:
 
 static func available(data: Dictionary,task: Dictionary) -> bool:
 	var f=data.five_day
-	if f.failed or task.is_empty() or f.done.has(task.id) or not applicable(data,task): return false
+	if f.failed or task.is_empty() or (task.id!="watch" and f.done.has(task.id)) or not applicable(data,task): return false
 	if task.id=="seventh": return hall_night(f)>0
 	if task.has("group") and f.branches.has(task.group): return false
 	for need in task.needs:
-		if str(need).begins_with("@"):
+		if need=="watch":
+			if Watch.pending(f,data.get("housing",{}).size()): return false
+		elif str(need).begins_with("@"):
 			if not f.branches.has(str(need).trim_prefix("@")): return false
 		elif not f.done.has(need): return false
 	# Real delivery waits for the wrong-door pursuit to actually be isolated.
@@ -196,7 +202,7 @@ static func available_rows(data: Dictionary,station: String="") -> Array:
 		if (not station.is_empty() and task.station!=station) or not available(data,task): continue
 		# Keep the call available at the handset for a second player, but
 		# never make it the escapee's next destination.
-		if station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]:
+		if task.id=="watch" or (station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]):
 			result.push_front(task)
 		else: result.append(task)
 	return result
@@ -303,13 +309,16 @@ const ACTION_WORDS={
 	"D4-02/order":"订购社区现货 · 手机首页免费预约",
 	"D4-02/cameras":"打开「家庭」标出空位，装好联防监控",
 	"D4-02/power":"去厨房接上备用电源",
+	"D4-02/watch":"看玻璃上的水往哪儿流",
 	"D4-02/alarm":"让楼下的警报响满三秒",
 	"D4-02/fetch":"开机器狗去取电池，带回充电座",
 	"D4-02/lure":"让机器狗在侧院试响三秒",
 	"D4-03/wake":"睁开眼睛",
 	"D4-03/record":"看看车库断线前拍到了什么",
+	"D4-03/watch":"看清方向，报给同伴",
 	"D4-03/live":"看看每间住人的卧室门外",
 	"D4-04/fixed":"留在卧室，用手机打开楼下警报",
+	"D4-04/watch":"等白环缩进金圈，合上这一路",
 	"D4-04/clear":"看清门外，听脚步有没有下楼",
 	"D4-04/bot":"留在卧室，遥控机器狗去侧院",
 	"D4-04/handoff":"关掉屋里的警报，盯住侧院",
@@ -433,10 +442,11 @@ const RESULTS={
 	"D4-02/board_north":"客厅北窗已封","D4-02/board_entry_side":"玄关侧窗已封","D4-02/board_north_room":"北卧室外窗已封",
 	"D4-02/board_bath":"二楼卫生间外窗已封","D4-02/board_latch":"后门锁片扣紧了","D4-02/board_release":"外面的锁罩换好了",
 	"D4-02/windows":"最后一处也固定好了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
+	"D4-02/watch":"雨停了，监控电流稳了下来",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座","D4-02/lure":"试响完毕，机器狗已归位",
 	"D4-02/cache":"储备箱封好了","D4-02/rest":"睡下了",
-	"D4-03/wake":"醒了，敲击声还在","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
-	"D4-04/fixed":"楼下的警报响了","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
+	"D4-03/wake":"醒了，敲击声还在","D4-03/record":"录像断在车库里","D4-03/watch":"门外的人同时抬起了头","D4-03/live":"门外有人",
+	"D4-04/fixed":"楼下的警报响了","D4-04/watch":"分流接通，警报声稳住了","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
 	"D4-04/handoff":"楼下的警报停了","D4-04/outside":"最后一个也出去了","D4-04/distance":"它们到了北巷",
 	"D4-04/signal":"机器狗失联","D4-04/close":"四道门都关上了","D4-04/repair_shutter":"卷帘已修好 · 维修材料 −1",
 	"D4-04/repair_inner":"内门已修好 · 维修材料 −1","D4-04/patch_back":"后门封板没问题了","D4-04/patch_side":"侧窗没问题了",
@@ -477,8 +487,6 @@ static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) ->
 static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if data.five_day.event=="D1-04" and task.id=="checkout":
 		return "订两台摄像头和量好的侧窗玻璃" if data.five_day.branches.get("broken_window",false) else "订两台摄像头，一台照前门，一台照侧院"
-	if task.get("id","") in ["live","clear","cache","rest"] and data.five_day.get("world",{}).has("watch_link"):
-		return "打开手机「家庭」，每人接入自己的机位"
 	if data.five_day.event=="D4-02":
 		if task.id=="pickup" and data.five_day.world.get("preparation",{}).has("supplement"):
 			return "到驿站补领摄像头 ×%d"%int(data.five_day.world.preparation.supplement)
@@ -571,7 +579,6 @@ static func platform_sealed(f: Dictionary) -> bool:
 # A player choosing to wait should be directed to the receiver, not the
 # handle whose primary input is to open it.
 static func guide_station(f: Dictionary,task: Dictionary) -> String:
-	if task.get("id","") in ["live","clear","cache","rest"] and f.get("world",{}).has("watch_link"): return "phone"
 	if task.get("id","")=="dispose" and bundle_lost(f): return "chicken"
 	if f.event=="D3-05" and task.get("id","")=="rest":
 		var leaf=Work.waiting_latch(f)
@@ -748,6 +755,7 @@ static func slit_departure_proven(data: Dictionary,event_id: String,task_id: Str
 	return visitors.size()==3 and visitors.all(func(key): return actors[key].get("phase","")=="left")
 
 static func act(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
+	if task_id=="watch": return result(false,"要看实时画面，等同伴一起确认。")
 	var checked=guard(model,event_id,task_id,who)
 	if not checked.ok: return checked
 	var f=model.data.five_day; var task=find_task(model.data,task_id)
@@ -764,6 +772,24 @@ static func act(model,event_id: String,task_id: String,who: Dictionary) -> Dicti
 	var specific=special_guard(model,event_id,task_id,who)
 	if not specific.ok: return specific
 	return _apply_task(model,event_id,task,who)
+
+# A phone tap cannot file this task. Its only source is the host's
+# simultaneous, still-live set of answers, never the replicated snapshot.
+static func settle_watch(model) -> bool:
+	var link=model.watch_link
+	var f=model.data.five_day
+	if link.get("phase","")!="sealed" or link.event!=f.event: return false
+	var task=find_task(model.data,"watch")
+	if not available(model.data,task): return false
+	var seats=model.data.housing
+	if link.posts.size()!=seats.size() or link.live.size()!=seats.size() or link.answers.size()!=seats.size(): return false
+	for peer in seats:
+		if not link.posts.has(peer) or peer not in link.live or not link.answers.has(peer): return false
+	var prep=f.world.preparation
+	if not prep.has("watch"): prep.watch={}
+	prep.watch[f.event]=seats.size()
+	_apply_task(model,f.event,task,{"id":0,"station":task.station})
+	return true
 
 # The spring catches the first time the fitted leaf comes fully home.
 # Keep both historical milestones (including saves between them) but write
@@ -920,7 +946,7 @@ static func complete(data: Dictionary) -> bool:
 	for group in event.groups:
 		if not f.branches.has(group): return false
 	for task in event.tasks:
-		if task.required and applicable(data,task) and not f.done.has(task.id): return false
+		if task.required and applicable(data,task) and (task.id=="watch" or not f.done.has(task.id)): return false
 	return true
 
 static func publish_story_sms(model,message_id: String,sender: String,body: String):
@@ -1054,6 +1080,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/pickup":
 			Run.collect_case(model.data,who.get("online",[1]).size())
 			items.spiderbot=true; items.fixed_alarm=true
+			if who.get("online",[]).size()>1:
+				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","趁还在驿站，先把雨棚底下那台装上。回家接好电，你们一人看一路。奇怪，我在屋里，怎么听见雨打在卧室门上？")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true

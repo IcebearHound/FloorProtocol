@@ -13,8 +13,9 @@ class Player extends Node3D:
 	var traversing=false
 	var inventory=Inventory.new()
 class ReachStub extends RefCounted:
+	const RANGE=preload("res://scripts/interaction_reach.gd").RANGE
 	var reachable=true
-	func accessible(_player,_target): return reachable
+	func accessible(_player,_target,reach: float=RANGE): return reachable and reach==RANGE
 class Game extends RefCounted:
 	var authority=true
 	var players={}

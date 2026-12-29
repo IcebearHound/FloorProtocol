@@ -1649,7 +1649,7 @@
         {
           "id": "order",
           "station": "phone_shop",
-          "title": "订购社区现货机器狗、室内监控和独立警报",
+          "title": "预约机器狗、联防监控和独立警报",
           "needs": [
             "route"
           ],
@@ -1816,11 +1816,23 @@
           "mode": "interact"
         },
         {
+          "id": "watch",
+          "station": "bedroom_monitor",
+          "title": "倒雨 · 看清各路玻璃上的水往哪儿流",
+          "needs": [
+            "cameras",
+            "power"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
           "id": "alarm",
           "station": "fixed_alarm",
           "title": "试响楼下警报",
           "needs": [
-            "power"
+            "power",
+            "watch"
           ],
           "required": true,
           "mode": "hold",
@@ -1831,7 +1843,8 @@
           "station": "spider_dock",
           "title": "遥控机器狗取回小件物资并返回充电座",
           "needs": [
-            "power"
+            "power",
+            "watch"
           ],
           "required": true,
           "mode": "interact"
@@ -1899,11 +1912,22 @@
           "mode": "interact"
         },
         {
+          "id": "watch",
+          "station": "bedroom_monitor",
+          "title": "隔墙报影 · 把看见的方向报给同伴",
+          "needs": [
+            "record"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
           "id": "live",
           "station": "bedroom_monitor",
           "title": "接入实时监控，确认各房门前实际威胁",
           "needs": [
-            "record"
+            "record",
+            "watch"
           ],
           "required": true,
           "mode": "interact"
@@ -1927,11 +1951,22 @@
           "mode": "interact"
         },
         {
+          "id": "watch",
+          "station": "bedroom_monitor",
+          "title": "最后一拍 · 趁警报还在响，分头合闸",
+          "needs": [
+            "fixed"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
           "id": "clear",
           "station": "bedroom_monitor",
           "title": "看清所有房门前净空，并确认威胁进入楼下",
           "needs": [
-            "fixed"
+            "fixed",
+            "watch"
           ],
           "required": true,
           "mode": "interact"

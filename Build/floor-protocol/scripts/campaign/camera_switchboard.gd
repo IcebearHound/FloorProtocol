@@ -19,6 +19,7 @@ var takeover: Button
 var receiver: Control
 var reading=[]
 var watch
+var tape
 var beat=""
 
 func build(chapter):
@@ -49,9 +50,10 @@ func _process(delta: float):
 	# is open. Present the newly available alarm on that same screen.
 	if beat=="D4-03" and c.public.five_day.event=="D4-04":
 		beat="D4-04"
-		call_deferred("refresh_alarm")
+		if is_instance_valid(hint) and hint.get_parent() is Container:
+			c.five_day.lure.controls(hint.get_parent())
 	if is_instance_valid(receiver): refresh_relay()
-	refresh_signal()
+	if not is_instance_valid(tape): refresh_signal()
 	next_sample-=delta
 	if next_sample>0: return
 	next_sample=.25
@@ -63,9 +65,23 @@ func _process(delta: float):
 	for key in switches:
 		switches[key].indicate(key==c.channel,c.Household.camera_online(c.public,key),was_seen(key))
 
-func refresh_alarm():
-	if c.switchboard==self and is_visible_in_tree() and c.handbook.page=="monitor":
-		c.handbook.open("monitor",false)
+# A story cut only switches the actual feed. Keep the shell, alarm, lens
+# selector, exposure and hand in place. A deliberate DVR seek always wins.
+func follow(key: String):
+	if c.switchboard!=self or not is_visible_in_tree() or not switches.has(key) or not is_instance_valid(c.optical_views.get(key)): return
+	var archive=c.optical_archive
+	if is_instance_valid(archive) and archive.selected>=0: return
+	if is_instance_valid(tape):
+		tape.hide(); tape.queue_free(); tape=null; stage.show()
+	if key!=c.channel:
+		c.channel=key; c.camera_view=c.optical_views[key]
+		c.camera_feed.texture=c.camera_view.get_texture()
+		if is_instance_valid(archive):
+			archive.slider.set_value_no_signal(0)
+			archive.refresh()
+		next_sample=0.
+		c.update_cameras()
+		c.game.sound.effect("switch",-19.)
 
 func refresh_signal():
 	# build_monitor attaches the feed after building the selector.
@@ -86,6 +102,30 @@ func refresh_signal():
 			watch=preload("res://scripts/campaign/camera_watch_glass.gd").new()
 			c.camera_feed.add_child(watch); watch.install(c)
 		if is_instance_valid(watch): watch.update(replay,loss)
+		var f=c.public.five_day
+		if f.event in ["D4-02","D4-03"] and world.has("watch_link"):
+			var link=world.watch_link
+			var mine=link.posts.get(str(c.game.multiplayer.get_unique_id()),"")
+			if f.event=="D4-02":
+				hint.text="门窗都关好了，卧室里哪来的雨？" if f.done.has("windows") else "周师傅说，他听见雨打在卧室门上。"
+			elif link.get("approaching",false): hint.text="卷帘不响了。声音还在往楼上走。"
+			elif link.phase=="shut": hint.text="这次封哪边，得看同伴那一路。"
+			elif mine in world.preparation.get("uphill",[]): hint.text="白天往上流的那道水痕又出现了。"
+			elif mine.begins_with("room"): hint.text="你没开门。外面的人却知道你在看。"
+			else: hint.text="纸地图背面：我一回头，红伞就停。" if f.items.get("paper_map",false) else "红伞一停，楼上的脚步也停了。"
+		elif f.event=="D4-02" and world.get("preparation",{}).has("watch"):
+			var left=c.five_day.preparation.surveillance.required().filter(func(k):return k not in world.preparation.get("viewed",[]))
+			if left.is_empty(): hint.text="画面都看清了。收起手机，试试楼下的警报。" if not f.done.has("alarm") else "各路画面正常。"
+			else: hint.text="每路画面停稳 1.5 秒，才算看清。"
+		elif f.event=="D4-03" and f.done.has("record") and world.get("intrusion",{}).has("watch_until"):
+			var seconds=ceili(float(world.intrusion.watch_until)-float(c.public.total_time))
+			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
+		elif f.event=="D4-03" and c.channel=="garage" and not f.done.has("record") and world.get("intrusion",{}).get("shutter_broken",false):
+			var s=world.intrusion
+			if s.inner_broken: hint.text="车库画面断了。"
+			elif s.phase=="inner": hint.text="它们走出了画面。内门在响。"
+			elif "garage" in s.captured: hint.text="它们进来了。别下楼。"
+			else: hint.text="有人在抬卷帘。看门底下。"
 	elif is_instance_valid(watch): watch.hide()
 
 func was_seen(key: String) -> bool:
@@ -168,9 +208,14 @@ func select(key: String):
 
 func input(event: InputEvent) -> bool:
 	if not is_visible_in_tree() or not c.game.pointer.focused or c.paused or c.failure: return false
+	if is_instance_valid(tape) and tape.key_input(event): return true
 	if not event is InputEventKey or not event.pressed: return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
 	if is_instance_valid(watch) and watch.input(key,event.echo): return true
+	if key==KEY_E and beat=="D4-04" and not c.public.five_day.done.has("fixed") and is_instance_valid(c.five_day.lure.fixed_alarm_switch) and c.five_day.lure.fixed_alarm_switch.is_visible_in_tree():
+		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return false
+		if not event.echo: c.five_day.lure.press_fixed()
+		return true
 	if key==KEY_E and is_instance_valid(takeover) and takeover.is_visible_in_tree():
 		if not event.echo: connect_driver()
 		return true

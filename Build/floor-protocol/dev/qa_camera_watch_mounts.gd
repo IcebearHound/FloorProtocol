@@ -86,11 +86,12 @@ func run():
 	check(c.model.data.supplies.camera==0 and s.guard("cameras").is_empty() and c.model.data.cameras.size()==11,"complete physical coverage without phantom stock")
 	p.position=c.five_day.approach("bed")
 	f.done.cameras=true
+	f.done.power=true
 	s.connect_power()
 	s.shift.tick(c.five_day)
 	c.public=c.model.public_view(); c.update_cameras()
 	c.refresh_loaded_hud()
-	check(c.task_progress.text=="已接岗 0 / 8" and c.objective.text.contains("接岗 · 西卧室门外"),"field guidance identifies the assigned post, not a window count")
+	check(c.task_progress.text=="已接岗 0 / 8" and c.objective.text.contains("Tab 看西卧室门外"),"field guidance identifies the assigned post, not a window count")
 	c.handbook.open("terminal")
 	for i in 12: await process_frame
 	c.refresh_loaded_hud()

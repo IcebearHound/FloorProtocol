@@ -5,6 +5,7 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const Relay=preload("res://scripts/campaign/camera_watch_relay.gd")
+const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
 const BRASS=Color("ffcf85")
 const MINT=Color("a5f5d7")
 const BONE=Color("ecf6ee")
@@ -18,7 +19,8 @@ var route=""
 var stamp=-1
 var echo=""
 var previous=""
-var previous_size=0
+var last_posts={}
+var sweep=[]
 var celebrate=""
 var until=0.
 var caption=""
@@ -93,15 +95,23 @@ func update(replay: bool,loss: String):
 	# A larger crew can retake the day shift. Its old award stays in the
 	# save, but it must not ring a victory chime on every new live frame.
 	var event=b.get("event","")
-	if not previous.is_empty() and previous!=event and int(prep.get("watch",{}).get(previous,0))>=previous_size:
-		until=now+3.; celebrate=Relay.REWARDS[previous]
-		c.game.sound.effect("skill_check_great",-14.)
-	previous=event; previous_size=b.get("posts",{}).size()
+	if not previous.is_empty() and previous!=event and int(prep.get("watch",{}).get(previous,0))>=last_posts.size():
+		until=now+1.9; celebrate=Relay.REWARDS[previous]
+		if last_posts.get(peer,"")==c.channel: sweep=Flow.sweep(c,previous,last_posts,peer)
+		c.game.sound.effect("switch",-12.)
+	previous=event; last_posts=b.get("posts",{})
+	if not duty.is_empty() or replay or not loss.is_empty(): sweep=[]
 	if duty.is_empty():
 		echo=""
 		var remaining=Shift.unchecked(c)
+		# Stay for the real dwell, never pay out for switching. A manual
+		# switch replaces this glass and cancels the rest of the sequence.
+		while not sweep.is_empty() and sweep[0] not in remaining: sweep.pop_front()
+		if now>=until and c.channel not in remaining and not sweep.is_empty():
+			c.switchboard.follow(sweep.pop_front())
 		if now<until:
 			caption=celebrate
+			if not sweep.is_empty(): caption+="　→　"+Posts.LABELS[sweep[0]]
 		elif remaining.is_empty():
 			hide(); return
 		elif c.channel in remaining and not replay and loss.is_empty():
@@ -115,7 +125,7 @@ func update(replay: bool,loss: String):
 			caption=Posts.LABELS[duty]+"失联 · 检查备用电源"; hue=BLOOD
 		else:
 			route=duty
-			actions=[[KEY_R,0,"R    接岗 · "+Posts.LABELS[duty]]]
+			actions=[[KEY_R,0,"R    回到"+Posts.LABELS[duty]]]
 			caption="回放不能值守" if replay else "每个人都要守住自己的镜头"
 	else:
 		describe(b,duty,now)
@@ -134,7 +144,7 @@ func update(replay: bool,loss: String):
 
 func describe(b: Dictionary,duty: String,now: float):
 	stamp=b.nonce
-	title=Relay.TITLES[b.event]+"    /    "+Posts.NAMES[duty]
+	title=Posts.LABELS[duty]+"    /    "+("备用供电" if b.event=="D4-02" else "车库断线" if b.event=="D4-03" else "楼下警报")
 	var total=b.posts.size()
 	var answered=b.answers.has(peer)
 	var phase=b.phase
@@ -157,7 +167,7 @@ func describe(b: Dictionary,duty: String,now: float):
 		if peer not in b.live: caption="接入中 · 保持实时画面"
 		elif not missing.is_empty():
 			caption="等"+"、".join(missing.slice(0,3))+("等机位接入" if missing.size()>3 else "接入")
-		elif b.get("approaching",false): caption="听楼梯上的脚步 · 等它们站到门前"
+		elif b.get("approaching",false): caption="听，脚步上楼了。先别开门。"
 		else: caption="全员到岗"
 		return
 	var elapsed=maxf(0.,now-b.start)
@@ -168,6 +178,9 @@ func describe(b: Dictionary,duty: String,now: float):
 	var failed=phase=="fault"
 	glass.texture=c.camera_feed.texture; glass.show()
 	var mat=glass.material
+	var world=c.public.five_day.world
+	mat.set_shader_parameter("uphill",duty in world.preparation.get("uphill",[]))
+	mat.set_shader_parameter("approach_side",int(world.get("intrusion",{}).get("prints",{}).get(duty,-1)))
 	mat.set_shader_parameter("act",int(b.event.right(1))-1)
 	mat.set_shader_parameter("elapsed",elapsed)
 	mat.set_shader_parameter("progress",fraction)
@@ -198,7 +211,7 @@ func describe(b: Dictionary,duty: String,now: float):
 		caption=Posts.NAMES[report.from]+(" 报左" if report.side==0 else " 报右")+("    /    镜像，封对侧" if peer in b.mirror else "    /    正像，封同侧")
 		actions=[[KEY_Q,0,"Q    封左"],[KEY_E,1,"E    封右"]]
 	elif b.event=="D4-03":
-		caption="红伞从哪边来？报给下一岗" if duty in Posts.STREET or duty=="yard" else "手印在哪边？报给下一岗"
+		caption="红伞从哪边来？报给同伴" if duty in Posts.STREET or duty=="yard" else "手印在哪边？报给同伴"
 		actions=[[KEY_Q,0,"Q    报左"],[KEY_E,1,"E    报右"]]
 	else:
 		caption="玻璃上的水往哪儿流？"

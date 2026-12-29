@@ -14,6 +14,15 @@ var serial=0
 var faults=0
 var rng=RandomNumberGenerator.new()
 
+# The main story and the live relay share one prerequisite. The saved
+# channel count predates the three watch rows in the chapter catalog.
+static func pending(f: Dictionary,count: int) -> bool:
+	if count<2 or f.event not in TITLES: return false
+	var awards=f.get("world",{}).get("preparation",{}).get("watch",{})
+	if f.event=="D4-02": return int(awards.get(f.event,0))<count
+	if f.get("done",{}).has("live" if f.event=="D4-03" else "clear"): return false
+	return awards.has("D4-02") and not awards.has(f.event)
+
 func reset():
 	board={}; identities={}; beats={}; faults=0
 

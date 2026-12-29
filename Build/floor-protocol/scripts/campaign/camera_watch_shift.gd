@@ -7,17 +7,11 @@ var line=Relay.new()
 var last_fault=0
 
 static func pending(f: Dictionary,count: int) -> bool:
-	if count<2 or f.event not in Relay.TITLES: return false
-	var awards=f.get("world",{}).get("preparation",{}).get("watch",{})
-	# People can still join during fitting. After lights out the original
-	# bedrooms are frozen. Don't strand a pre-relay save without street lenses.
-	if f.event=="D4-02": return int(awards.get(f.event,0))<count
-	if f.get("done",{}).has("live" if f.event=="D4-03" else "clear"): return false
-	return awards.has("D4-02") and not awards.has(f.event)
+	return Relay.pending(f,count)
 
 static func ready(f: Dictionary) -> bool:
 	match f.event:
-		"D4-02": return f.done.has("cameras") and f.world.preparation.get("backup_connected",false)
+		"D4-02": return f.done.has("cameras") and f.done.has("power") and f.world.preparation.get("backup_connected",false)
 		"D4-03": return f.done.has("record")
 		"D4-04": return f.done.has("fixed") and f.world.preparation.get("alarm_on",false) and f.world.lure.source=="fixed"
 	return false
@@ -25,7 +19,7 @@ static func ready(f: Dictionary) -> bool:
 static func guard(c) -> String:
 	var f=c.model.data.five_day
 	if not pending(f,c.game.players.size()): return ""
-	return "手机「家庭」→ 接岗。全员各守一路，完成「%s」。"%Relay.TITLES[f.event]
+	return "按 Tab 看自己的监控，等同伴也看清楚。"
 
 static func board(view: Dictionary) -> Dictionary:
 	var f=view.get("five_day",{})
@@ -68,9 +62,14 @@ static func patrol(c,remaining: Array) -> Array:
 
 static func objective(c) -> String:
 	var post=assigned(c)
-	if not post.is_empty(): return "手机「家庭」\n接岗 · "+Posts.LABELS[post]
+	if not post.is_empty(): return "Tab 看"+Posts.LABELS[post]+"\n"+Relay.TITLES[c.public.five_day.event]
+	var f=c.public.five_day
+	if f.event=="D4-03" and f.done.has("wake") and not f.done.has("record") and pending(f,c.game.players.size()):
+		return "Tab 看断线前的录像" if f.world.intrusion.inner_broken else "Tab 看车库入口"
+	if f.event=="D4-04" and not f.done.has("fixed") and f.world.get("preparation",{}).get("watch",{}).has("D4-03"):
+		return "留在卧室，按 Tab\n让楼下的警报响起来"
 	var remaining=unchecked(c)
-	if not remaining.is_empty(): return "手机「家庭」\n巡看 · "+Posts.LABELS[remaining[0]]
+	if not remaining.is_empty(): return "Tab 看"+Posts.LABELS[remaining[0]]
 	return ""
 
 static func live(c,id: int,key: String) -> bool:
@@ -147,16 +146,33 @@ func receive(c,id: int,action: String,key: String):
 
 func seal(w,now: float):
 	var c=w.c; var f=c.model.data.five_day; var prep=f.world.preparation
-	if not prep.has("watch"): prep.watch={}
-	prep.watch[f.event]=line.board.posts.size()
-	if f.event=="D4-03":
+	if not w.Rules.settle_watch(c.model):
+		reset(c); return
+	var b=line.board
+	if f.event=="D4-02":
+		# Keep the actual split, not the peers or their individual responses.
+		# At night these same panes mist over again, including after a load.
+		var uphill=[]; var downhill=[]
+		for peer in b.posts:
+			if b.clues[peer]==1: uphill.append(b.posts[peer])
+			else: downhill.append(b.posts[peer])
+		prep["uphill"]=uphill
+		w.Rules.evidence(c.model,"watch_rain","联防记录 · 两路同时拍到",
+			"%s，水往下滴。%s，水往上流。时间一秒都没差。卧室门外哪来的雨？"%[Posts.LABELS[downhill[0]],Posts.LABELS[uphill[0]]])
+	elif f.event=="D4-03":
 		f.world.intrusion["watch_until"]=now+12.
 		for key in w.intrusion.members():
 			var actor=f.world.actors[key]
 			if actor.phase in ["waiting","pounding","looking"]:
 				actor.phase="looking"; actor.look_started=now
-	var result=Relay.REWARDS[f.event]
-	c.model.record_activity(Relay.TITLES[f.event],result,0)
+		var marks={}
+		for peer in b.posts: marks[b.posts[peer]]=int(b.clues[peer])
+		f.world.intrusion["prints"]=marks
+		var side="左" if marks.post==0 else "右"
+		var line_one="驿站雨棚%s边，红伞停了。楼上的手也停了。"%side
+		if f.items.get("paper_map",false): line_one+="第一晚纸地图背后写着：我一回头，红伞就停。"
+		w.Rules.evidence(c.model,"watch_shadow","车库断线后 · 驿站与卧室",line_one)
+	else:
+		w.Rules.evidence(c.model,"watch_alarm","楼下警报 · 分流回执","警报每响一下，玻璃上的手就往中间挪一点。最后一路接通，手印都不见了。")
 	reset(c)
-	for id in c.game.players: c.send_message(id,result)
 	w.commit()

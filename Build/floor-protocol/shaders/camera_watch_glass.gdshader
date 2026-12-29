@@ -8,6 +8,8 @@ uniform int act;
 uniform float elapsed;
 uniform float progress;
 uniform bool reverse;
+uniform bool uphill;
+uniform int approach_side = -1;
 uniform bool street;
 uniform bool mirrored;
 uniform bool shutter;
@@ -35,7 +37,7 @@ void fragment(){
 	// Beads with a narrow, bright head and long translucent tail. Direction
 	// survives a low frame rate and remains visible over both sky and walls.
 	vec2 bead=st;
-	if (reverse) bead.y=1.-bead.y;
+	if (act==1 ? reverse : uphill) bead.y=1.-bead.y;
 	float column=floor(st.x*19.);
 	float seed=grain(vec2(column,5.71));
 	bead.x=fract(st.x*19.)-.5+.23*sin(column*55.);
@@ -44,7 +46,7 @@ void fragment(){
 	float r=length(bead*vec2(1.,4.6))*(1.37-.65*seed);
 	float shine=1.-smoothstep(.034,.083,r);
 	float trail=(1.-smoothstep(.004,.047,abs(bead.x)))*smoothstep(-.19-seed*.14,0.,bead.y)*step(bead.y,.003);
-	float rain=act==1 && !shock ? 1. : .08;
+	float rain=act==1 && !shock ? 1. : (act==2 && uphill && !shutter ? .36 : .08);
 	point.xy+=bead*shine*.22*rain;
 	vec3 raw=texture(TEXTURE,clamp(point,vec2(.001),vec2(.999))).rgb;
 	float light=dot(raw,vec3(.299,.587,.114));
@@ -69,9 +71,14 @@ void fragment(){
 	}
 	if (shock || act==3 || (act==2 && !street && !shutter) || (act==1 && progress>.52)) {
 		float center=act==3 || shock ? .5 : reverse ? .772 : .228;
+		// The same print that was called out on this pane crosses the
+		// contact as the siren starts. Always reach it before the first beat.
+		if (act==3 && !shock && approach_side>=0) {
+			center=mix(approach_side==0 ? .228 : .772,.5,smoothstep(.2,2.,elapsed));
+		}
 		float span=shock ? 1.85+strike*.75 : act==3 ? .53+.8*progress : .83+progress*.57;
 		vec2 hand=(st-vec2(center,.48+sin(elapsed*1.8)*.012))/vec2(span*.375,span)+.5;
-		if (reverse) hand.x=1.-hand.x;
+		if (act==3 ? approach_side==1 : reverse) hand.x=1.-hand.x;
 		float mark=texture(print_map,hand).r*edge(hand);
 		float fog=shock ? .98 : act==1 ? .22*smoothstep(.52,.74,progress) : smoothstep(0.,.32,elapsed);
 		color*=1.-.33*fog;

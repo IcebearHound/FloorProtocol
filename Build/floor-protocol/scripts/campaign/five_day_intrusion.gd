@@ -20,6 +20,7 @@ var replay_feed: TextureRect
 var replay_live: Button
 var replay_started=false
 var replay_retry_at=0.0
+var replay_cut=-1.
 var textures=[]
 var replay_sessions={}
 var view_sessions={}
@@ -274,6 +275,9 @@ func own_live_channel(state: Dictionary) -> String:
 func connect_own_live():
 	var key=own_live_channel(c.public.five_day.world.get("intrusion",{}))
 	if key.is_empty(): return
+	if is_instance_valid(c.switchboard) and c.switchboard.tape==replay_deck:
+		c.switchboard.follow(key)
+		return
 	c.channel=key
 	c.handbook.open("monitor")
 
@@ -282,20 +286,36 @@ func mark_pair(pair: String):
 
 func panel(key: String) -> bool:
 	if key!="five_intrusion_replay": return false
+	prepare_replay(false)
+	return true
+
+func play_on_monitor():
+	prepare_replay(true)
+
+func prepare_replay(inline_clip: bool):
 	replay_deck=preload("res://scripts/campaign/optical_clip.gd").new()
-	replay_deck.build(c,false)
+	if inline_clip:
+		replay_deck.returns_to_live=true
+		c.switchboard.tape=replay_deck
+		c.switchboard.stage.hide()
+		c.switchboard.hint.text="车库断线了。这是它们进来时留下的画面。"
+		replay_deck.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		replay_deck.mount(c,c.switchboard,false)
+	else: replay_deck.build(c,false)
 	replay_deck.matched.connect(mark_pair)
-	textures=[]; replay_started=false; replay_retry_at=0.
+	textures=[]; replay_started=false; replay_retry_at=0.; replay_cut=-1.
 	replay_feed=replay_deck.feed
 	replay_live=replay_deck.action(KEY_E,"E","看门外",connect_own_live)
 	replay_live.hide()
-	replay_deck.action(KEY_Q,"Q","核验记录",c.handbook.open.bind("records"))
-	replay_deck.action(KEY_ESCAPE,"Esc","收起",c.close_panel)
+	if not inline_clip:
+		replay_deck.action(KEY_Q,"Q","核验记录",c.handbook.open.bind("records"))
+		replay_deck.action(KEY_ESCAPE,"Esc","收起",c.close_panel)
 	tick_replay(c.public.five_day.world.get("intrusion",{}),0.0)
-	return true
 
 func tick_replay(state: Dictionary,delta: float):
-	if c.modal_key!="five_intrusion_replay" or not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_visible_in_tree(): return
+	if not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_visible_in_tree(): return
+	var inline_clip=is_instance_valid(c.switchboard) and c.switchboard.tape==replay_deck
+	if not inline_clip and c.modal_key!="five_intrusion_replay": return
 	var rows: Array=state.get("frames",[])
 	replay_deck.append_frames(rows,textures)
 	var f=c.public.five_day
@@ -306,7 +326,10 @@ func tick_replay(state: Dictionary,delta: float):
 		replay_started=true
 		replay_deck.restart()
 		c.request("five_intrusion_view","start","phone")
-	replay_deck.sync(can_record,f.event!="D4-03" or f.done.has("record"),state.get("pair",[]))
+	# A neighbour matching two silhouettes can verify the shared record,
+	# but must not turn everybody's running clip into a paused comparison.
+	var pair=state.get("pair",[]) if not inline_clip or replay_deck.comparing else []
+	replay_deck.sync(can_record,f.event!="D4-03" or f.done.has("record"),pair)
 	replay_deck.advance(delta)
 	if pending and not can_record:
 		replay_deck.caption.text="车库信号已断　·　画面不完整" if garage_disconnected() else "机位仍在记录…"
@@ -320,7 +343,16 @@ func tick_replay(state: Dictionary,delta: float):
 	if replay_live.visible:
 		var label="看"+c.Layout.camera_label(channel)
 		if not preload("res://scripts/campaign/camera_watch_shift.gd").assigned(c).is_empty():
-			label="接岗 · "+preload("res://scripts/campaign/camera_watch_posts.gd").NAMES[channel]
+			label="看"+preload("res://scripts/campaign/camera_watch_posts.gd").NAMES[channel]
+			# Only a newly completed, uninterrupted pass cuts to live.
+			# Pausing, comparing prints and reopening the file stay manual.
+			if replay_started and not replay_deck.playing and not replay_deck.comparing and replay_deck.index==rows.size()-1 and replay_deck.elapsed>=FRAME_SECONDS:
+				if replay_cut<0: replay_cut=float(c.public.total_time)+.7
+				replay_deck.caption.text="录像中断　·　转到"+c.Layout.camera_label(channel)+"实况"
+				if float(c.public.total_time)>=replay_cut:
+					connect_own_live()
+					return
+			else: replay_cut=-1.
 		if label!=replay_live.caption: replay_live.rename_verb(label)
 
 func visuals(delta: float):

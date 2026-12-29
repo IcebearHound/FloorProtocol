@@ -404,6 +404,10 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 		if f.done.has("bot"): action="侧院响了。关掉屋里的警报。"
 		return action if has_receiver else "固定警报 %d%%    /    "%level+action
 	if c.phone_power.level()<25: return "电量不多。先在床边给手机充电。"
+	if not f.done.has("fixed") and f.world.get("intrusion",{}).has("watch_until"):
+		var seconds=ceili(float(f.world.intrusion.watch_until)-float(c.public.total_time))
+		if seconds>0: return "它们还会盯着镜头 %d 秒。趁现在，让楼下响起来。"%seconds
+		return "又开始砸门了。快把它们引到楼下。"
 	return "车库没画面了。让楼下的警报响起来。"
 
 func controls(toolbar: Container=null):
@@ -441,7 +445,7 @@ func update_switch(f: Dictionary):
 	var recall=f.done.has("handoff") and not on
 	fixed_alarm_switch.visible=f.event=="D4-04" and not c.public.spiderbot.get("destroyed",false) and (not on or f.done.has("bot"))
 	fixed_alarm_switch.theme_type_variation="" if recall else "PhonePrimary"
-	var title="关闭固定警报" if on else "开启固定警报"
+	var title="关闭固定警报" if on else "E   开启固定警报" if not f.done.has("fixed") else "开启固定警报"
 	if recall: title="确认引回" if Time.get_ticks_msec()<recall_deadline else "重新引回屋内"
 	if fixed_alarm_switch.text!=title: fixed_alarm_switch.text=title
 

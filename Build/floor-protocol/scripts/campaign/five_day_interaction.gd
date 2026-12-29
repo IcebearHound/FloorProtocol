@@ -70,6 +70,7 @@ func spring_action(event: String,task: Dictionary) -> bool:
 	return event=="D3-05" and (str(task.id).ends_with("_test") or task.id in Workflow.DOOR_KEYS)
 
 func automatic(event: String,task: Dictionary,view: Dictionary={}) -> bool:
+	if task.id=="watch": return true
 	var key=task_key(event,task)
 	if key=="D4-01/slit":
 		var facts=w.c.public if view.is_empty() else view
@@ -190,7 +191,7 @@ func tick(delta: float):
 	var dt=minf(interval,.25); interval=0.0
 	for task in w.Rules.tasks(c.model.data):
 		var name=task_key(event,task)
-		if name in PASSIVE or w.invitation.owns(event,str(task.id)): continue
+		if task.id=="watch" or name in PASSIVE or w.invitation.owns(event,str(task.id)): continue
 		if not automatic(event,task,c.model.data): continue
 		if name in OUTCOMES and not ready_outcome(name): continue
 		if spring_action(event,task): continue # Host spring, not an observation.

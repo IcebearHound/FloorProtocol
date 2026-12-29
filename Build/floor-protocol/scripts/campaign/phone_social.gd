@@ -53,11 +53,11 @@ func request(action: String,value: String=""):
 	else: _request.rpc_id(1,action,value)
 @rpc("any_peer","call_remote","reliable")
 func _request(action: String,value: String):
-	if c.game.authority: perform(multiplayer.get_remote_sender_id(),action,value)
+	if c.game.authority: perform(multiplayer.get_remote_sender_id(),action,value,true)
 func fail(id: int,message: String):
 	c.send_message(id,message)
 	if id==c.game.multiplayer.get_unique_id(): error=message; revision+=1
-func perform(id: int,action: String,value: String):
+func perform(id: int,action: String,value: String,from_owner: bool=false):
 	if not c.enabled or not c.game.authority or c.game.phase!="playing" or not c.game.players.has(id) or token(id).is_empty() or value.length()>256: return
 	var a=account(id)
 	if action=="pose":
@@ -75,6 +75,10 @@ func perform(id: int,action: String,value: String):
 		if value.is_empty(): stowed_items.erase(id)
 		var old=views.get(id,{})
 		views[id]={"pose":value,"kind":value if value in ["friend","receive","pay"] else "","nonce":str(old.get("nonce","")) if old.get("pose")==value else Crypto.new().generate_random_bytes(6).hex_encode()}
+		# A player can close another app and lift the monitor before the
+		# reliable echo arrives. Only an independent stow (dock, gear, etc.)
+		# should take the new screen away from that player.
+		if value.is_empty() and from_owner: views[id].owner_stowed=true
 		publish(); return
 	if c.paused or c.failure or c.game.players[id].downed: return
 	if c.phone_power.docked(id): fail(id,"手机在充电座上，请先拿起。"); return
@@ -185,7 +189,8 @@ func publish():
 @rpc("authority","call_remote","reliable")
 func _view(wallet: Dictionary,presentation: Dictionary,inbound: Array):
 	var id=c.game.multiplayer.get_unique_id()
-	if not local_pose.is_empty() and not str(views.get(id,{}).get("pose","")).is_empty() and str(presentation.get(id,{}).get("pose","")).is_empty():
+	var next=presentation.get(id,{})
+	if not local_pose.is_empty() and not str(views.get(id,{}).get("pose","")).is_empty() and str(next.get("pose","")).is_empty() and not next.get("owner_stowed",false):
 		var phone=c.handbook.phone
 		phone.juxin.world_show=false; phone.juxin.showing_code=false; phone.juxin.transfer_peer=0
 		if c.panel.visible and c.modal_key=="handbook" and c.handbook.page not in ["inventory","fridge"]: c.close_panel()

@@ -4,6 +4,9 @@ const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const Relay=preload("res://scripts/campaign/camera_watch_relay.gd")
 const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Optics=preload("res://scripts/campaign/five_day_surveillance.gd")
+const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
+const State=preload("res://scripts/campaign/campaign_state.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 var checks=0
 var failures=0
 var line=Relay.new()
@@ -48,6 +51,13 @@ func _initialize():
 		for peer in posts: people[peer]="resident"+peer
 		for event in Relay.TITLES:
 			test_shift(event,n)
+			var sites=mounts if event=="D4-02" else mounts.filter(func(k):return k.begins_with("room"))
+			var seen=posts.values()
+			for peer in posts:
+				for key in Flow.distribute(event,posts,peer,sites):
+					check(key not in seen,"no duplicate handoffs")
+					seen.append(key)
+			check(sites.all(func(site):return site in seen),"sweep leaves no blind spot "+event+str(n))
 	var f={"event":"D4-02","world":{"preparation":{}}}
 	check(not Shift.pending(f,1) and Shift.pending(f,2),"single resident never needs simultaneous feeds")
 	f.event="D4-03"
@@ -128,4 +138,44 @@ func test_shift(event: String,n: int):
 				var from=line.board.clues[previous]
 				respond(peer,1-from if peer in line.board.mirror else from)
 	check(line.board.phase=="sealed","all human replies seal "+event+str(n))
+	test_story(event,n)
 	line.reset()
+
+func test_story(event: String,n: int):
+	var model=State.new()
+	model.begin_five_day(71)
+	var data=model.data; var f=data.five_day
+	f.world={"preparation":{}}
+	Rules.enter(model,event)
+	var prep=f.world.preparation
+	var before={"D4-02":"power","D4-03":"record","D4-04":"fixed"}[event]
+	var after={"D4-02":"alarm","D4-03":"live","D4-04":"clear"}[event]
+	var watch=Rules.find_task(data,"watch"); var next=Rules.find_task(data,after)
+	var first=posts.keys()[0]
+	data.housing={first:{"slot":0}}
+	if event=="D4-02": f.done.cameras=true
+	if event=="D4-03": f.done.wake=true
+	f.done[before]=true
+	check(not Rules.available(data,watch) and Rules.available(data,next),"solo stays on the same story path "+event)
+	for peer in posts: data.housing[peer]={"slot":posts.keys().find(peer)}
+	if event!="D4-02":
+		check(not Rules.available(data,watch) and Rules.available(data,next),"legacy night can continue "+event)
+		prep.watch={"D4-02":n}
+	f.done.erase(before)
+	check(not Rules.available(data,watch),"no cut before "+before)
+	f.done[before]=true
+	check(watch.required and Rules.available_rows(data)[0].id=="watch" and not Rules.available(data,next),"main objective between "+before+" and "+after)
+	if event=="D4-02": check(not Rules.available(data,Rules.find_task(data,"fetch")),"neither exercise can start early")
+	check(not Rules.act(model,event,"watch",{"id":int(first),"station":watch.station}).ok,"a plain handset tap is not evidence")
+	model.watch_link=line.board.duplicate(true)
+	model.watch_link.live.erase(first)
+	check(not Rules.settle_watch(model) and not f.done.has("watch"),"a departing peer cannot finish")
+	model.watch_link=line.board
+	check(Rules.settle_watch(model) and f.done.has("watch") and prep.watch[event]==n,"sealed relay commits a story receipt")
+	check(not Rules.settle_watch(model) and Rules.available(data,next) and not Rules.available(data,watch),"one receipt unlocks "+after)
+	f.done.erase("watch")
+	check(Rules.available(data,next) and not Rules.available(data,watch),"retained award works with a pre-catalog save")
+	if event=="D4-02" and n<8:
+		f.done.watch=true
+		data.housing["7788"]={"slot":n}
+		check(Rules.available(data,watch) and not Rules.available(data,next),"a new seat invalidates yesterday's count")

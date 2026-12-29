@@ -5,6 +5,7 @@ const Brief=preload("res://scripts/campaign/field_brief.gd")
 const Receiver=preload("res://scripts/campaign/handset_call.gd")
 const Print=preload("res://scripts/campaign/archive_print.gd")
 const WatchDesk=preload("res://scripts/campaign/watch_desk.gd")
+const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
 const STATIONS=["phone","phone_shop","phone_map","bedroom_monitor"]
 var c
 var work_zone=""
@@ -224,6 +225,9 @@ func night_notes(apps):
 func next_sheet(apps,f: Dictionary):
 	var root: Control=c.panel_body
 	var ordered=c.task_focus.ordered(c)
+	if not ordered.is_empty() and ordered[0].id=="watch":
+		task_row(apps,root,f,ordered.pop_front(),true)
+		if ordered.is_empty(): return
 	var construction=ordered.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty())
 	# Work is the page, not a list tucked behind the second action. Keep
 	# unrelated actions and record access available underneath the plan.
@@ -255,6 +259,11 @@ func next_sheet(apps,f: Dictionary):
 # The map and errand sheet are two entrances to the same app. Only
 # the destination handles read receipts, sending and purchase decisions.
 func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
+	if task.id in ["watch","record","fixed","live","clear"] and f.event in ["D4-02","D4-03","D4-04"]:
+		var lens=Flow.destination(apps.c)
+		if not lens.is_empty():
+			return {"title":"看"+Flow.Posts.LABELS[lens],"go":func():
+				if not Flow.open(apps.c): apps.phone.open("terminal")}
 	var intro=apps.c.five_day.phone_intro
 	if f.event=="D1-01" and task.id in intro.STEPS:
 		return {"title":{"wifi_check":"网络设置","data_pack":"选择流量包","repair_sms":"写短信"}[task.id],"go":intro.navigate.bind(apps.phone,str(task.id))}

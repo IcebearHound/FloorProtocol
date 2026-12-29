@@ -19,6 +19,7 @@ var track: Control
 var footer: HBoxContainer
 var bindings={}
 var group=false
+var returns_to_live=false
 var rows=[]
 var received=0
 var images=[]
@@ -40,17 +41,23 @@ var message=""
 var sound
 
 func build(c,compact: bool):
-	group=compact; period=1.3 if group else 1.5
-	sound=c.game.get("sound")
 	var box=StyleBoxFlat.new()
 	box.bg_color=BLACK; box.shadow_size=24; box.shadow_color=Color("000000aa")
 	box.set_content_margin_all(12.)
 	c.panel.theme=Registry.THEME; c.panel.add_theme_stylebox_override("panel",box)
 	# The compact visor leaves a full subtitle lane below the recording.
-	c.panel.size=Vector2(864,578) if group else Vector2(1056,736)
+	c.panel.size=Vector2(864,578) if compact else Vector2(1056,736)
 	var extent=c.panel.get_parent().size
-	c.panel.position=Vector2((extent.x-c.panel.size.x)*.5,22 if group else (extent.y-c.panel.size.y)*.5)
-	c.panel_body.size_flags_vertical=SIZE_EXPAND_FILL; c.panel_body.add_child(self)
+	c.panel.position=Vector2((extent.x-c.panel.size.x)*.5,22 if compact else (extent.y-c.panel.size.y)*.5)
+	c.panel_body.size_flags_vertical=SIZE_EXPAND_FILL
+	mount(c,c.panel_body,compact)
+
+# Playback inside the monitor uses the exact same frame stamps, mark
+# validation and watched duration as the archive, without replacing the phone.
+func mount(c,parent: Control,compact: bool):
+	group=compact; period=1.3 if group else 1.5
+	sound=c.game.get("sound")
+	parent.add_child(self)
 	size_flags_vertical=SIZE_EXPAND_FILL; add_theme_constant_override("separation",6)
 	feed=TextureRect.new(); feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; feed.size_flags_vertical=SIZE_EXPAND_FILL
@@ -170,6 +177,8 @@ func describe():
 	if text.is_empty():
 		if comparing:
 			text=("三个人，一路同行。" if group else "从侧院到车库。") if credited else "正在核对两帧…"
+		elif returns_to_live and marks.is_empty() and playing:
+			text="看完自动接回实况" if not credited else "实况已接通"
 		elif not credited and not ready_to_mark:
 			text="历史画面" if not images.is_empty() else "等候信号…"
 		elif not can_pair:

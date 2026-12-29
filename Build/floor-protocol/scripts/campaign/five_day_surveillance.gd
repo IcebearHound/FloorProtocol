@@ -4,6 +4,8 @@ const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 var shift=Shift.new()
+const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
+var flow=Flow.new()
 ## Layout offsets stay fixed for the life of one map. Sample them once,
 ## not again for each installed lens on every physics step.
 var sites_on_map={}
@@ -16,7 +18,7 @@ func site_layout() -> Dictionary:
 	"room1":[Space.point(c,"A02",Vector3(-10.4,6.938,-24.8)),Space.point(c,"A02",Vector3(-9.6,4.9,-26.2)),Space.point(c,"A02",Vector3(-10.42,3.85,-25.55)),"南卧室门外"],
 	"room2":[Space.point(c,"A02",Vector3(-10.5,6.938,-23.35)),Space.point(c,"A02",Vector3(-9.5,4.9,-22)),Space.point(c,"A02",Vector3(-10.35,3.85,-24.7)),"北卧室门外"],
 	"garage":[Space.point(c,"A02",Vector3(-16.5,3.602,-24.2)),Space.point(c,"A02",Vector3(-16.5,1,-19.1)),Space.point(c,"A02",Vector3(-16.5,.18,-23.35)),"车库与卷帘出口"],
-	"yard":[Space.point(c,"A02",Vector3(-18.6,2.65,-18.91)),Space.point(c,"A02",Vector3(-18,1,-16.5)),Space.point(c,"A02",Vector3(-19.2,.15,-17.9)),"车库外与侧院"],
+	"yard":[Space.point(c,"A02",Vector3(-18.6,2.65,-18.91)),Space.point(c,"A02",Vector3(-16.95,1,-17.05)),Space.point(c,"A02",Vector3(-19.2,.15,-17.9)),"车库外与侧院"],
 	"post":[Space.point(c,"B07",Vector3(-39.8,3.055,64.02)),Space.point(c,"B07",Vector3(-38.15,1.1,60.2)),Space.point(c,"B07",Vector3(-39.8,.19,63.35)),Posts.LABELS.post],
 	"market":[Space.point(c,"B05",Vector3(6.7,4.566,-75.25)),Space.point(c,"B05",Vector3(4.58,2.18,-77.63)),Space.point(c,"B05",Vector3(6.7,.73,-76.1)),Posts.LABELS.market],
 	"diner":[Space.point(c,"B03",Vector3(-90.5,4.084,-72.4)),Space.point(c,"B03",Vector3(-87.8,1.3,-68.2)),Space.point(c,"B03",Vector3(-90.5,.23,-71.9)),Posts.LABELS.diner],
@@ -75,6 +77,7 @@ func setup(world):
 
 func restore():
 	shift.reset(c)
+	flow=Flow.new()
 	sites_on_map={}
 	power_unit=null
 	calls.restore()
@@ -129,7 +132,7 @@ func viewed(id: int,action: String,key: String):
 	# A short inspection may finish while teammates are still looking.
 	# Don't ask the resident to switch away and break a live vote.
 	if not Shift.pending(f,c.game.players.size()):
-		c.send_message(id,"已记录"+str(SITES[key][3])+"的现场视野。墙后区域仍不可见，切换另一机位交叉确认。")
+		c.send_message(id,"已看清"+str(SITES[key][3])+"。" if state.get("watch",{}).has("D4-02") else "已记录"+str(SITES[key][3])+"的现场视野。墙后区域仍不可见，切换另一机位交叉确认。")
 	w.commit()
 
 func installing() -> bool:
@@ -180,6 +183,7 @@ static func live_channel(c) -> String:
 
 func observe_visuals():
 	sync_sites()
+	flow.present(c)
 	# Only a visible, selected live viewport sends the continuing observation.
 	# Closing the phone or switching feeds breaks the host's short heartbeat.
 	if c.public.five_day.event not in ["D4-02","D4-03"]: watch_key=""; return
@@ -203,6 +207,9 @@ func monitor_controls(toolbar: Container=null):
 		var remaining=float(state.get("backup_seconds",0))/maxf(.001,backup_load(state))
 		c.paragraph("备用电源 · 监控与手机充电座 · 约%d分%d秒"%[int(remaining)/60,int(remaining)%60])
 	if c.public.five_day.event=="D4-03":
+		if toolbar!=null and Flow.entrance(c):
+			c.switchboard.hint.text="楼下在撬卷帘。别开门，盯着入口。"
+			return
 		if c.channel.begins_with("room"):
 			if toolbar!=null: c.switchboard.hint.text="它看见镜头亮了。别开门。"
 			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")

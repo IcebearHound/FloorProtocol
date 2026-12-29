@@ -10,9 +10,9 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 	var link=f.get("world",{}).get("watch_link",{})
 	if not link.is_empty():
 		match f.event:
-			"D4-02": return ["倒雨 · 全员试线","有些镜头上，雨正往上淌。\n各守一路，别切台。"]
-			"D4-03": return ["隔墙报影","有人经过了街口。看清方向，\n把消息传给下一岗。"]
-			"D4-04": return ["最后一拍","它们在摸镜头。\n等自己的白环缩进金圈再合闸。"]
+			"D4-02": return ["备用电接通了","门外没有窗，卧室的镜头上\n怎么也有雨？"]
+			"D4-03": return ["脚步上楼了","车库的线断了。白天往上流的\n那道水痕又出现了。"]
+			"D4-04": return ["稳住楼下的警报","手印往中间挪了。\n白环缩进金圈时合闸。"]
 	match f.event:
 		"D1-01":
 			if d.has("network"): return ["送周师傅离开","网络恢复了，前门还开着。"]
@@ -184,7 +184,9 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				return ["去驿站取面包","昨天的帆布做成了担架。\n林护士把回礼捎到驿站了。"]
 			return preparation(d,focus)
 		"D4-03":
+			if d.has("record") and facts.has("five_watch_shadow"): return ["门外还有谁","红伞一停，敲门声就跟着停了。\n还有哪扇门没看过？"]
 			if d.has("record"): return ["确认卧室外情况","车库录像中断了，\n得看实时画面，才知道谁还在。"]
+			if d.has("wake") and facts.has("five_watch_rain") and f.world.get("intrusion",{}).get("inner_broken",false): return ["车库断线了","刚才的画面留在手机里。\n侧院那一路还在拍。"]
 			if d.has("wake"): return ["追查敲击声","醒来后敲击声还在，\n车库监控也许拍到了什么。"]
 			return ["床边的人","睡前封好了每一扇窗。\n屋里怎么还有人？"]
 		"D4-04":
@@ -197,6 +199,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("outside"): return ["把它们引远","它们跟着响声出去了，\n还没离开住宅附近。"]
 			if d.has("bot"): return ["把它们引出屋","侧院警报已响，\n得让它们跟着外面的声音走。"]
 			if d.has("clear"): return ["把它们引出屋","脚步声下楼了，\n机器狗能把响声带到院外。"]
+			if d.has("fixed") and facts.has("five_watch_alarm"): return ["手印没了","画面里看不见，不代表它走了。\n听听脚步停在哪一层。"]
 			if d.has("fixed"): return ["等脚步下楼","楼下警报响了。\n先看门前有没有人留下。"]
 			return ["引开卧室外的人","白天练过两种响声。\n先让他们离开卧室门口。"]
 		"D5-01":
