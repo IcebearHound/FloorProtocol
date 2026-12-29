@@ -73,6 +73,8 @@ FINISH = {
     'Furnace': ('', .61, .13, 2.8, 0., 3),
     'Dawn': ('rain_limewash', .84, .0, .63, .0, 0),
     'Cotton': ('clinic_linen', .82, .0, 0., .13, 0),
+    'Municipal': ('check_municipal', .341, .143, .365, .052, 0),
+    'Folio': ('check_folio', .61, .02, .117, .074, 0),
     'Unit': ('check_units', .337, .103, .271, .037, 0),
     'Station': ('check_survey', .36, .123, .305, .061, 0),
     'Storey': ('check_levels', .39, .103, .247, .06, 0),

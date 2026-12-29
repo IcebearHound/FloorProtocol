@@ -38,6 +38,7 @@ func inspect(probe):
 	for r in L.RETURNS+[L.STRAIGHTS[0]]: survey(r)
 	bed_check()
 	pressure_check()
+	miniature()
 	conjugates()
 	await wickets()
 	await staff_walk()
@@ -50,6 +51,28 @@ func inspect(probe):
 	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
 	g.world.imprint.previous=-INF
 	g.world.imprint.present(g)
+
+func miniature():
+	var vault=g.world.imprint.filing
+	var at=L.ground(-18.,-51.06)
+	var third=vault.cases[2]
+	q.face_at(at,third.blind.global_position-Vector3.UP*.2)
+	vault.tick(g)
+	if not q.check(s.imprints.get("call_slip",{}).get("index",-1)==2,"read through the front of the correct carriage"): return
+	s.elapsed+=3.7
+	vault.tick(g); vault.present(g,s.imprints)
+	q.check(vault.model.visible and third.blind.scale.y<.075 and vault.cases.all(func(unit):return unit.ink==3),"miniature room inside a bank of number fours")
+	q.check(vault.model.global_position.distance_to(third.body.to_global(vault.WINDOW))<.01,"recessed room follows cupboard space")
+	s.elapsed+=4.
+	vault.tick(g)
+	q.check(not s.imprints.call_slip.has("sealed"),"do not close the shutter on a witness")
+	q.face_at(at,at+Vector3.RIGHT+Vector3.UP*1.64)
+	vault.tick(g); s.elapsed+=.7
+	vault.tick(g); s.elapsed+=.95
+	vault.present(g,s.imprints)
+	q.check(not vault.model.visible and third.ink==15 and vault.cases[0].ink==0,"file the witness, not the other five boxes")
+	s.imprints={}; vault.present(g,s.imprints)
+	q.check(third.ink==2 and is_equal_approx(third.blind.scale.y,1.),"restore the actual numbers at shift change")
 
 func pressure_check():
 	var pumps=g.world.imprint.pressure

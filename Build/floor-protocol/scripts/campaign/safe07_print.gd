@@ -32,6 +32,7 @@ static func change(print_face: MeshInstance3D,sheet: String,region: Rect2i,glow:
 	var atlas: Texture2D
 	match sheet:
 		"bed_card": atlas=preload("res://assets/last_service/check_patient.png")
+		"folio": atlas=preload("res://assets/last_service/check_folio.png")
 		"unit": atlas=preload("res://assets/last_service/check_units.png")
 		"survey": atlas=preload("res://assets/last_service/check_survey.png")
 		"reverse": atlas=preload("res://assets/last_service/check_return_signs.png")

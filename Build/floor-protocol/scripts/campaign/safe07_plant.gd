@@ -18,14 +18,17 @@ static func install(map: Node3D,frames: Array):
 static func install_steps(map: Node3D,frames: Array) -> Array:
 	var jobs=[]
 	var floor_root=Node3D.new(); floor_root.name="FacilityJoinery"; map.add_child(floor_root)
-	map.get_parent().imprint=preload("res://scripts/campaign/safe07_reprises.gd").new()
+	var world=map.get_parent()
+	world.imprint=preload("res://scripts/campaign/safe07_reprises.gd").new()
 	var materials={}
 	for key in ["Admissions","Waiting","Guard","Lounge","Switchroom","Stores","Archive","Pump","Infirmary"]:
 		jobs.append(_build_bay.bind(map,floor_root,key,materials))
 	jobs.append_array(ROOMS.fit_steps(floor_root,materials,frames))
 	jobs.append_array(preload("res://scripts/campaign/facility_courts.gd").fit_steps(floor_root,materials))
-	jobs.append(map.get_parent().imprint.clinical.install.bind(map,map.get_parent()))
-	jobs.append(map.get_parent().imprint.pressure.install.bind(map,map.get_parent()))
+	jobs.append(world.imprint.clinical.install.bind(map,world))
+	jobs.append(world.imprint.pressure.install.bind(map,world))
+	jobs.append(world.imprint.filing.install.bind(map,world))
+	jobs.append(world.imprint.filing.upstairs.bind(map,world))
 	jobs.append(_retire_labels.bind(map))
 	return jobs
 

@@ -40,9 +40,9 @@ for obj in C.selected_objects:
     nodes, links = m.node_tree.nodes, m.node_tree.links
     surface = nodes['Principled BSDF']
     color = nodes.new('ShaderNodeVertexColor').outputs['Color']
-    if finish == 'Civic':
+    if finish in ('Civic','Municipal'):
         img = nodes.new('ShaderNodeTexImage')
-        img.image = D.images.load(str(FOLDER/'check_service.png'))
+        img.image = D.images.load(str(FOLDER/(FINISH[finish][0]+'.png')))
         color = img.outputs[0]
     links.new(color, surface.inputs['Base Color'])
     surface.inputs['Roughness'].default_value = FINISH[finish][1]

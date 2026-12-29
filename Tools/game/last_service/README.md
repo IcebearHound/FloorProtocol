@@ -103,3 +103,9 @@ Sound 原创无声乐录音，105 秒。工程直接使用三段 Ogg Vorbis 循�
 - `mill.py -- works` 生成蓝色卧式泵组、起吊横梁、黄色备用机组。保持沿用的阀盘、表针、交互区和棘轮齿数。仪器和危险牌共用 ImageGen 绘制的 `printing/lift/plant.png`，按 `safe07_print.plant` 的实测切线取样。
 - 关闭进水，水珠朝上落，天花板的积水映出观察厅的蓝椅。泄压后湿痕从上往下退去。程序只保存关阀、开阀时刻，不传输水滴。反射像用同一版 `check_upper.glb`，以同样的 Blender 命令改用 `reflection.py` 重绘 `check_reflection.png`，不需要实时复制视口。
 - 验收 `qa_safe07_section.gd: pressure_check`，以及 `machine`、`standby`、`rain`、`pool` 机位。核对进水、泄压两个手轮仍能从走道操作，泄压中存档并重进时不要重放水声。
+
+### 调卷区的第四架
+
+- `mill.py -- filestore` 制作手摇密集架、端头卷门、轨道、内间和备件货架。`check_folio.png` 是 ImageGen 绘制的号牌、十六种卷脊与盖印单据。`check_municipal.png` 印在观察井、来访、底片交接和复核等实体标牌上；裁切点在 `observation.py`；收据及表格仍沿用原印刷表单。
+- B3 从过道正面观察一架，六个手轮联动，柜号一齐变为 04。打开的号牌后有按 0.134 比例装配的实体候诊室和影像复核窗。等里面的访客走到窗前、所有人移开视线，交接单才会盖印。
+- 统一验收：`miniature` 与 `aisle`、`inventory` 机位，补查中途读档、两人从不同角度看同一小室、号码回落与盖印。不同玩家看到的服装取本地形象，开启的柜号与封卷时刻由主机确定。

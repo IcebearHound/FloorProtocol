@@ -344,7 +344,7 @@ func stacks():
 	threshold(Vector3(-13.42,0,-46.91),PI,2.26,"调 卷 核 准","密 集 书 库")
 	along(-16.47,-56.,-52.16,MASONRY)
 	along(-16.47,-49.94,-46.91)
-	threshold(Vector3(-16.47,0,-51.05),PI*.5,2.22,"旧 档","接 收")
+	threshold(Vector3(-16.47,0,-51.05),PI*.5,2.22,"← 封 存 区","调 卷 区 →")
 	files_chest(Vector3(-24.519,0,-51.276),PI*.5,9)
 	records_cart(Vector3(-17.489,0,-55.462),0.)
 	records_cart(Vector3(-15.866,0,-44.982),PI)

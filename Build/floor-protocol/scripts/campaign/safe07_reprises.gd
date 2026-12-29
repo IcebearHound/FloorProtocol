@@ -10,6 +10,7 @@ const FOOTFALL=[
 	Vector3(1.38,.473,4.961),Vector3(1.498,1.14,4.753),
 	Vector3(1.498,1.49,4.956),Vector3(1.498,1.871,4.748)]
 const PACE=[.064,.373,.654,.931,1.175,1.397,1.671,1.906,2.141,2.424]
+var filing=preload("res://scripts/campaign/safe07_filestore.gd").new()
 var pressure=preload("res://scripts/campaign/safe07_pressure.gd").new()
 var clinical=preload("res://scripts/campaign/safe07_clinical.gd").new()
 var blind: Node3D
@@ -54,6 +55,7 @@ func tick(game):
 	Cues.tick(game)
 	clinical.tick(game)
 	pressure.tick(game)
+	filing.tick(game)
 
 func play(game,at: float,sound: String,pos: Vector3,gain: float):
 	var now=game.state.elapsed
@@ -74,6 +76,7 @@ func present(game):
 	files(game,book)
 	clinical.present(game,book)
 	pressure.present(game,book)
+	filing.present(game,book)
 	previous=now
 
 func repeat_visit(game,pair: Dictionary):

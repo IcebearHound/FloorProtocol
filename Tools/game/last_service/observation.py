@@ -12,12 +12,27 @@ LACQUER='eae6d9'
 PANE='ecf3ff'
 
 
+PLATES=('line','return','records','compare','well','file','supply','guard',
+        'kitchen','phone','cabinet','stairs')
+
+
+def municipal(key):
+    y,x=divmod(PLATES.index(key),2)
+    rows=[0,164,324,475,619,762,887]
+    return ((x*887+4)/1774,(rows[y]+4)/887,(x*887+883)/1774,(rows[y+1]-4)/887)
+
+
 def legend(key,p,w,pad=.012):
-    _,_,sw,sh=CUT[key]
-    h=w*(sh-12)/(sw-12)
+    if key in PLATES:
+        h=w*(.171 if key!='file' else .195)
+        ink,trim='Municipal',municipal(key)
+    else:
+        _,_,sw,sh=CUT[key]
+        h=w*(sh-12)/(sw-12)
+        ink,trim='Civic',uv(key)
     if pad:
         press('Steel',ALLOY,V(p)-Z*(pad+.002),(w+pad*2,h+pad*2,2*pad),pad,pad*.3)
-    panel('Civic',WHITE,p,(w,h),uv(key),(5,2))
+    panel(ink,WHITE,p,(w,h),trim,(5,2))
 
 
 def ticket(p,w=.24,name='transfer'):
@@ -219,7 +234,7 @@ def upper():
         rod('Steel',ALLOY,(x,.01,-2.388),(x,1.27,-2.388),.037,9)
     box('Grey',DEEP,(0,1.112,-2.407),(2.77,.44,.095))
     with at(rot=(pi,0,0)):
-        panel('Civic',WHITE,(0,-1.112,2.459),(2.716,.388),uv('line'))
+        panel('Municipal',WHITE,(0,-1.112,2.459),(2.716,.388),municipal('line'))
 
 
 MODELS={'check_cell':cell, 'check_ocular':ocular, 'check_gallery':gallery,

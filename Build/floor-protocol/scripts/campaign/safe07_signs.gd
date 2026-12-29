@@ -94,6 +94,8 @@ static func _static_init():
 			else:
 				region=Press.tile([0,701,1402],ROWS[sheet],index)
 			stock[names[index]]=[sheet,region]
+	stock["←封存区"]=["lift/plant",Press.plant(11)]
+	stock["调卷区→"]=["lift/plant",Press.plant(10)]
 
 const RAIL_ENDS=[0,161,315,472,631,787,942,1098,1254]
 
@@ -132,7 +134,7 @@ static func place(host: Node3D,at: Vector3,size: Vector2,title: String,axes: Bas
 	var insert=Press.face(host,at,size,print_spec[0],print_spec[1],axes,glow)
 	# Full-face illustrations have their own type. 出楼档案 is the floating
 	# pickup marker on a dropped case, not a mounted building sign.
-	if print_spec[0] not in ["pathways","zones"] and key!="出楼档案":
+	if print_spec[0] not in ["pathways","zones","lift/plant"] and key!="出楼档案":
 		impress(insert,key,print_spec[0],print_spec[1],glow)
 	insert.set_meta("legend",key)
 	insert.add_to_group(&"safe07_enamel")

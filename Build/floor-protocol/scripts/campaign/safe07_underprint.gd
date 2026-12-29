@@ -114,6 +114,11 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
+	var slip=marks.get("call_slip",{})
+	if slip.has("seen"):
+		var film="档案架里有一间亮着灯的复核室，蓝椅子、话筒、传递槽一样不少。里面那个人穿着我的衣服。"
+		if slip.has("sealed"): film+=" 我一转身，号牌就变成了「S-07 已归档」。"
+		out["measure:pigeonhole"]={"source":"调卷单 · 第 %02d 架"%(slip.index+1),"text":film,"day":day}
 	if marks.has("inversion"):
 		var pool="泵房关了进水。地上的水珠一颗颗落到了天花板上。水里倒映着蓝色连排椅，和楼上观察厅里的一样。"
 		if marks.has("discharge"): pool+=" 泄压之后，天花板先干了。"

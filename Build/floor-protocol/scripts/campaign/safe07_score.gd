@@ -3,6 +3,7 @@ extends RefCounted
 ## not the closest player on the host. All levels are pre-fader dB.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const THEMES=["countertone","halfpitch","undercopy"]
+const VAULT=Rect2(-24.81,-54.66,14.18,7.58)
 const PUMP=Rect2(.0,-59.95,14.,6.39)
 const WARD=Rect2(24.58,-45.96,9.47,11.56)
 const ENTRY=Rect2(-7.8,-13.3,12.,25.)
@@ -18,6 +19,7 @@ static func cue(state: Dictionary,at: Vector3) -> String:
 	if L.SERVICE.has_point(point) or L.SHAFT.has_point(point): return "sounding"
 	if L.LOWER.has_point(point) or L.QUEUE.has_point(point): return "duplicate"
 	var book=state.get("imprints",{})
+	if VAULT.has_point(point) and book.has("call_slip"): return "duplicate"
 	if PUMP.has_point(point) and book.has("inversion") and state.elapsed-book.get("discharge",INF)<5.: return "sounding"
 	if WARD.has_point(point) and book.has("drape"): return "duplicate"
 	if DUCT.has_point(point): return "duplicate" if book.has("train") else "queue"
@@ -56,6 +58,9 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			retreat=maxf(retreat,swell(clock-book.get("ahead",INF)-1.37,1.83))
 		"duplicate":
 			retreat=swell(clock-book.get("train",INF),1.72)
+			if VAULT.has_point(Vector2(at.x,at.z)):
+				var record=book.get("call_slip",{})
+				retreat=maxf(swell(clock-record.get("seen",INF)-1.479,1.782),swell(clock-record.get("sealed",INF),2.13))
 			if WARD.has_point(Vector2(at.x,at.z)):
 				retreat=swell(clock-book.get("drape",INF)-3.98,2.9)
 				retreat=maxf(retreat,swell(clock-book.get("bed_shift",INF),2.27))
