@@ -14,11 +14,13 @@ const NECK={"hooks":Vector3(.048,-1.131,.123),"veil":Vector3(0,1.731,.147),
 const CLOTH={"hooks":.793,"veil":.814,"ward":.601,"claim":.574}
 const ENTRY={"hooks":Vector3(-.12,.64,-.71),"veil":Vector3(0,.13,-1.19),
 	"ward":Vector3(.44,-.11,-.84),"claim":Vector3(-.51,-.28,-.79),
-	"flood":Vector3(-.43,-1.29,-1.51),"kiln":Vector3(.09,.48,-3.41)}
+	"flood":Vector3(-.43,-1.29,-1.51),"kiln":Vector3(.09,.48,-3.41),
+	"switch":Vector3(.48,.226,-5.84),"print":Vector3(-.372,-.812,-2.14)}
 const FOLEY={"hooks":["other_ratchet","lung_tangle"],"veil":["other_sheet","strike_silk"],
 	"ward":["other_bed","lung_draw"],"claim":["other_stamp","lung_parcel"],
-	"flood":["strike_gulp","lung_spit"],"kiln":["other_bellows","strike_bolt"]}
-const COLOUR={"hooks":"b1dbcf","veil":"ffdbad","ward":"9ecedf","claim":"f7c787","flood":"7cd6cf","kiln":"ff7639"}
+	"flood":["strike_gulp","lung_spit"],"kiln":["other_bellows","strike_bolt"],
+	"switch":["spindle_stop","strike_bolt"],"print":["lung_shutter","other_sheet"]}
+const COLOUR={"hooks":"b1dbcf","veil":"ffdbad","ward":"9ecedf","claim":"f7c787","flood":"7cd6cf","kiln":"ff7639","switch":"ffe89c","print":"efba94"}
 var code=""
 var age=Trial.HOLD
 var last=0.
@@ -40,6 +42,12 @@ func install(stage,kind: String):
 	var parts=Cast.surfaces(stage.store.fetch(Forge.CONTACT))
 	if ROLES.has(code):
 		portrait(stage,parts)
+	elif code=="switch":
+		prop=stage.piece("runaway",pivot,Vector3(0,-.923,0))
+		skin=prop.find_child("LS_Enamel",true,false) as MeshInstance3D
+	elif code=="print":
+		prop=stage.piece("proof",pivot)
+		skin=prop.find_child("LS_Negative",true,false) as MeshInstance3D
 	elif code=="flood":
 		var fish=stage.piece("flood",pivot)
 		# Keep the pharynx and the snout on the same axis. Don't stop
@@ -156,7 +164,16 @@ func seize(t: float,rush: float,bite: float,tan_half: float):
 
 func strike(t: float,rush: float,bite: float,tan_half: float):
 	var end=Vector3.ZERO
-	if code=="flood":
+	if code=="switch":
+		# Rush from the broad headlights into the grille, never a furnace
+		# or a human contact model on the wrong branch.
+		end=Vector3(.037*sin(t*29.),.032,-.156-.604/tan_half+.143*bite)
+		pivot.rotation=Vector3(.064*bite,-.183*(1.-rush),.059*rush-.117*bite)
+	elif code=="print":
+		end=Vector3(.02*sin(t*13.),-.036,-.209-.236/tan_half+.064*bite)
+		pivot.rotation=Vector3(.122*bite,.43*(1.-rush),.591*(1.-rush)-.119*rush)
+		prop.scale=Vector3(1.+.21*bite,1.,1.+.53*bite)
+	elif code=="flood":
 		# The outer teeth are still turning when the inner ring fires.
 		end=Vector3(.036*sin(t*19.),-.054+.093*bite,-.452-.341/tan_half+.062*bite)
 		pivot.rotation=Vector3(-.74*(1.-rush)-.082*bite,.227*(1.-rush),-.64+.97*rush)
@@ -195,7 +212,7 @@ func advance(eye: Camera3D,hurt: float,observing: bool,dt: float,sound):
 	show()
 	var rush=smoothstep(.0,.132,age)*(1.-smoothstep(.371,Trial.HOLD,age))
 	var bite=smoothstep(.19,.262,age)*(1.-smoothstep(.303,.406,age))
-	var magnification=.56 if shell else .354 if code=="flood" else .197
+	var magnification=.56 if shell or code=="print" else .354 if code=="flood" else .197
 	global_transform=eye.global_transform*Transform3D(Basis.from_scale(Vector3.ONE*magnification),Vector3.ZERO)
 	var tan_half=tan(deg_to_rad(eye.fov*.5))
 	if shell: seize(age,rush,bite,tan_half)

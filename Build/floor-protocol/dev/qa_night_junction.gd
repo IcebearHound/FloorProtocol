@@ -25,12 +25,14 @@ func _initialize():
 		check(Line.train(plan)!=Line.SAFE,"refused a real train")
 		var ticket=Line.sign_at(plan)
 		var kinds={}
-		for i in 4:
+		for i in 6:
 			var stop=Line.stop(plan,i)
 			kinds[stop]=true
-			if stop==Line.SAFE: variants[i]=true
+			if stop==Line.SAFE:
+				variants[i]=true
+				check(i>=3,"at least three decoys before the ticket can match")
 			check((Line.sign_at(plan,stop)==ticket)==(stop==Line.SAFE),"one matching platform with visible clues")
-		check(kinds.size()==4,"three different traps, one exit")
+		check(kinds.size()==6,"five different traps, one exit")
 	check(variants.size()==3,"the true station is not a fixed ordinal")
 	for kind in Line.CARS+Line.STATIONS:
 		exercise(kind)
@@ -40,6 +42,9 @@ func _initialize():
 				Line.open_room(run,"A",kind,-1 if kind in Line.CARS else 0)
 				var failure=preload("res://dev/qa_night_walk.gd").new().complete(run,1./rate)
 				check(failure=="","walk "+kind+" layout "+str(n)+" "+failure)
+	for size in range(1,9):
+		for seed_value in [0,13,26,71,173,1091,1804]: turnback(size,seed_value)
+	interrupted()
 	crew()
 	print("NIGHT_JUNCTION checks=",count," failures=",failed)
 	quit(0 if failed.is_empty() else 1)
@@ -48,13 +53,29 @@ func exercise(kind: String):
 	var j=Line.make(29)
 	Line.register(j,["A","B"])
 	var car=kind in Line.CARS
-	Line.open_room(j,"A",kind,-1 if car else 1)
+	if not car: Line.first_stops(j,j.crew)
+	Line.open_room(j,"A",kind,-1 if car else 0)
 	var a=j.people.A
 	var r=j.rooms[a.room]
-	if not car: Line.start(j,"B",0,"stop")
 	var s={"boarded":not car,"ride_seconds":0. if car else 35.,"manifest":{} if car else j.crew,"arrived":false,"junction":j}
 	check(Line.valid(s) and Line.valid(JSON.parse_string(JSON.stringify(s))),"save "+kind)
 	match kind:
+		"switch":
+			r.t=3.
+			a.d=Trial.train_front(r); a.x=0.
+			check(Trial.threat(a,r,true,false,.03),"the front hits the centre line")
+			var safe=-Trial.rail_side(r)
+			a.x=safe
+			check(not Trial.threat(a,r,true,false,.03),"opposite lane is clear")
+			r.t+=Trial.CROSSING
+			check(Trial.rail_side(r)==safe and Trial.threat(a,r,true,false,.03),"train switches sides")
+		"print":
+			r.t=2.4; a.d=19.
+			check(Trial.threat(a,r,true,false,1.21) and not Trial.open(r),"hiding at the dark exit is not a solution")
+			var projector_time=r.t
+			Trial.repel(a,r)
+			check(Trial.inside_light(a,r) and r.t<=projector_time+.001,"repel returns the runner to the light, not vice versa")
+			r.t=12.; check(Trial.open(r),"exit follows the projector")
 		"hooks":
 			a.d=3.95; a.x=-Trial.gap(r,0) if Trial.gap(r,0)!=0. else 1.
 			check(Trial.move(a,r,Vector2.UP,false,.05),"blocked lane")
@@ -111,6 +132,14 @@ func crew():
 	var j=Line.make(55); var manifest={"A":true,"B":true}
 	var s={"boarded":true,"ride_seconds":35.,"manifest":manifest,"arrived":false,"junction":j}
 	Line.register(j,manifest.keys()); Line.first_stops(j,manifest)
+	var passenger=j.turnback.victim
+	Line.resume_trip(j,passenger,j.turnback.cue)
+	clear_branch(j,passenger)
+	var helper="B" if passenger=="A" else "A"
+	clear_branch(j,helper)
+	j.people[helper].d=3.; j.people[helper].x=1.
+	Line.pull(j,helper)
+	Line.tick_lock(j,Line.LIFT)
 	var cursor=0
 	while Line.stop(j,cursor)!=Line.SAFE: cursor+=1
 	Line.start(j,"A",cursor,"safe")
@@ -126,3 +155,110 @@ func crew():
 	check(Line.valid(saved),"save past ticket gate")
 	saved.junction.people.A.cursor=0; check(not Line.valid(saved),"forged stop")
 	j.people.A.x=NAN; check(not Line.valid(s),"non-finite movement")
+
+func clear_branch(j: Dictionary,token: String):
+	j.people[token].age=Line.GRAB
+	Line.advance_car(j,token)
+	if token!=j.turnback.victim:
+		check(Line.turn_back(j,token),"helper boards the reverse train")
+		j.people[token].age=Line.REVERSE
+		Line.advance_car(j,token)
+	Line.escaped(j,token)
+
+func turnback(size: int,seed_value: int):
+	var roster={}
+	for i in size: roster["P"+str(i)]=true
+	var j=Line.make(seed_value)
+	var s={"junction":j,"boarded":true,"ride_seconds":35.,"manifest":roster,"arrived":false}
+	Line.first_stops(j,roster)
+	var t=j.turnback
+	var lost=t.victim
+	check(Line.valid(s) and t.spurs.size()==size and t.cue<Line.correct_at(j)-1,"armed before a wrong stop")
+	for i in int(t.cue):
+		var row=j.people[lost]
+		row.phase="leaving"; row.age=Line.LEAVE
+		Line.advance_car(j,lost)
+	check(t.state=="locked" and j.people[lost].phase=="snatch","Q cannot skip the abduction")
+	check(not Line.turn_back(j,lost) and not Line.advance_car(j,lost),"a prisoner cannot be a return rider")
+	check(Line.valid(JSON.parse_string(JSON.stringify(s))),"caught mid-shot persists")
+	var different={}
+	for token in roster:
+		# Advance only the assigned passenger, never everybody else's clock.
+		j.people[token].age=Line.GRAB
+		check(Line.advance_car(j,token),"complete both angles of the abduction")
+		if token!=lost:
+			check(j.people[token].phase=="call" and Line.needs_ride(j,token),"must take the reverse service")
+			check(not Line.rendezvous(j,token,lost),"R cannot skip the assigned siding")
+			check(Line.turn_back(j,token) and not Line.turn_back(j,token),"exactly one ride")
+			j.people[token].age=Line.REVERSE-.01
+			check(Line.valid(s) and not Line.advance_car(j,token),"doors stay shut until the train brakes")
+			j.people[token].age=Line.REVERSE
+			Line.advance_car(j,token)
+		var row=j.people[token]
+		var kind=j.rooms[row.room].kind
+		check(row.duty and kind==t.spurs[token] and not different.has(kind),"exclusive rooms for up to eight")
+		different[kind]=true
+	check(Line.valid(JSON.parse_string(JSON.stringify(s))),"simultaneous trials survive a save")
+	var broken=s.duplicate(true)
+	broken.junction.people[lost].duty=false
+	check(not Line.valid(broken),"prisoner cannot erase their duty")
+	Line.escaped(j,lost)
+	var held=j.people[lost]
+	check(held.phase=="lock" and not Line.pull(j,lost),"cannot pull from the entrance")
+	for i in 50: Trial.move(held,{},Vector2(1.,-1.),true,.04)
+	check(held.x<0. and held.d<=3.31 and not Line.through_lock(j,lost),"solid divider and shutter")
+	held.x=-1.13
+	var rescuer=lost
+	if size>1:
+		check(Line.pull(j,lost) and Line.shielded(j) and t.state=="locked" and not Line.pull(j,lost),"prisoner rings for the other rooms but cannot open the gate")
+		Line.tick_lock(j,Line.SHIELD+.01)
+		check(not Line.shielded(j) and t.bell>0.,"protection is short and has a cooldown")
+		rescuer=roster.keys().filter(func(who):return who!=lost)[0]
+		Line.escaped(j,rescuer)
+		Trial.place(j.people[rescuer],Vector2(1.13,2.891))
+		var overlap=s.duplicate(true)
+		overlap.junction.turnback.spurs[rescuer]=t.spurs[lost]
+		check(not Line.valid(overlap),"reject duplicate assignments")
+	check(Line.pull(j,rescuer) and t.state=="released","solo self-release or a live helper's hand")
+	Line.tick_lock(j,Line.LIFT)
+	for token in roster:
+		if not t.passed.has(token): Line.escaped(j,token)
+		j.people[token].d=Line.PASSAGE
+		check(Line.through_lock(j,token) and j.people[token].phase=="stop" and j.people[token].cursor==t.cue+1,"walk through and still read the next station")
+	check(Line.valid(s) and not Line.gathered(j,roster,roster.keys()),"a completed rescue never counts as arrival")
+	Line.first_stops(j,roster)
+	check(t==j.turnback and t.state=="released" and t.passed.size()==size,"do not draw any passenger a second time")
+
+func interrupted():
+	var roster={"A":true,"B":true,"C":true,"D":true}
+	var j=Line.make(0)
+	var s={"junction":j,"boarded":true,"ride_seconds":35.,"manifest":roster,"arrived":false}
+	Line.first_stops(j,roster)
+	Line.disembark(j,"C")
+	var saved_room=j.people.C.room
+	Line.start(j,"B",3,Line.SAFE)
+	Line.disembark(j,"A")
+	Line.escaped(j,"A")
+	check(j.people.A.phase=="snatch" and Line.needs_ride(j,"B"),"walking off a previous wrong train still triggers the grab; an arrival must come back")
+	check(j.people.C.room==saved_room and Line.valid(s),"keep existing casualty on their actual floor")
+	Line.escaped(j,"C")
+	check(Line.needs_ride(j,"C"),"return after clearing a previous trap")
+	clear_branch(j,"A")
+	clear_branch(j,"D")
+	Line.turn_back(j,"B")
+	j.people.B.age=Line.REVERSE
+	Line.advance_car(j,"B")
+	check(Line.rendezvous(j,"D","B") and j.people.D.to_lock and Line.valid(s),"a returned helper can reach another station")
+	Line.escaped(j,"D")
+	check(j.people.D.phase=="lock" and j.people.B.phase=="escape","abandoning a rescue never moves the patient")
+	roster.E=true
+	var assignment=j.turnback.spurs.duplicate()
+	Line.first_stops(j,roster)
+	check(Line.valid(s) and j.people.E.phase=="call" and not j.turnback.spurs.E in assignment.values(),"late token gets an unused siding")
+	# Preserve the exact active ticket of a four-stop save.
+	var legacy=Line.make(0)
+	legacy.erase("turnback")
+	Line.register(legacy,["A"])
+	Line.start(legacy,"A",1,"gate")
+	s.junction=legacy; s.manifest={"A":true}
+	check(Line.valid(s) and Line.stop(legacy,1)==Line.SAFE and Line.stop(legacy,0)=="ward","do not change the active sign in a legacy save")

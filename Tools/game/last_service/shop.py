@@ -53,6 +53,8 @@ FINISH = {
     'Silk': ('passage', .47, .11, 0., .41, 0),
     'Skin': ('rain_limewash', .46, .01, 0., .43, 0),
     'Hair': ('', .34, .13, 0., 0., 1),
+    'Stamp': ('silver_halide', .41, .047, .18, .41, 0),
+    'Negative': ('silver_halide', .19, .06, .65, .11, 0),
     'Face': ('effigies', .37, .05, .069, .28, 0),
     'Mask': ('rain_veils', .56, .01, .047, .51, 0),
     'Veil': ('rain_brocade', .53, .13, 0., .45, 0),

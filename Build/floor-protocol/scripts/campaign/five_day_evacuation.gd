@@ -317,10 +317,21 @@ func restore_passenger(id: int):
 	if not c.game.authority or not state().get("boarded",false) or state().get("arrived",false): return
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p): return
-	state().manifest[c.member_tokens.get(id,"")]=true; ride.prepare()
-	var index=int(state().seats.get(c.member_tokens.get(id,""),-1))
+	var s=state()
+	var token=c.member_tokens.get(id,"")
+	if token.is_empty(): return
+	if not s.manifest.has(token):
+		s.manifest[token]=true
+		# sync_state() follows immediately: a late rider needs their own
+		# unclaimed siding before that first snapshot, not on the next tick.
+		if s.has("junction"):
+			s.junction.film={}
+			journey.Line.register(s.junction,[token])
+			if s.ride_seconds>=35.: journey.Line.first_stops(s.junction,s.manifest)
+	ride.prepare()
+	var index=int(s.seats.get(token,-1))
 	if index<0 or index>=ride.seats.size(): return
-	c.rehouse_player(id,ride.point(index,float(state().ride_seconds)))
+	c.rehouse_player(id,ride.point(index,float(s.ride_seconds)))
 func aboard(p) -> bool:
 	return not p.downed and not p.hidden and (not p.traversing or state().get("boarded",false)) and interior.has_point(p.global_position-c.ORIGIN-Vector3(travel(state()),0,0))
 func all_aboard() -> bool:

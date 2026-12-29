@@ -27,7 +27,18 @@ func route(r: Dictionary):
 	if r.kind=="kiln": stops.append(Vector2(0.,22.36))
 	stops.append(Vector2(0.,Trial.LENGTH[r.kind]+.26))
 
+static func towards(row: Dictionary,to: Vector2) -> Vector2:
+	var stick=Trial.point(row).direction_to(to).rotated(-row.yaw)
+	return Vector2(stick.x,-stick.y)
+
 func axis(row: Dictionary,r: Dictionary) -> Vector2:
+	if r.kind=="print":
+		if Trial.open(r): return towards(row,Vector2(0,Trial.LENGTH["print"]+.26))
+		var target=Trial.pool(r)
+		return Vector2.ZERO if Trial.point(row).distance_to(target)<.174 else towards(row,target)
+	if r.kind=="switch":
+		if row.d>21.7 or Trial.train_front(r)+6.43<row.d: return towards(row,Vector2(0,Trial.LENGTH["switch"]+.26))
+		return towards(row,Vector2(-Trial.rail_side(r)*1.51,row.d+1.8))
 	if stops.is_empty(): route(r)
 	if halt_until>r.t: return Vector2.ZERO
 	if r.kind=="veil" and Trial.lantern(r)>2.55: return Vector2.ZERO
@@ -40,9 +51,7 @@ func axis(row: Dictionary,r: Dictionary) -> Vector2:
 			halt_until=r.t+4.15-Trial.furnace(r)+.1
 			return Vector2.ZERO
 	if index>=stops.size(): return Vector2.ZERO
-	var world=at.direction_to(stops[index])
-	var local=world.rotated(-row.yaw)
-	return Vector2(local.x,-local.y)
+	return towards(row,stops[index])
 
 static func keys(stick: Vector2):
 	for a in ["left","right","forward","back","sprint"]: Input.action_release(a)

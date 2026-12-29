@@ -142,9 +142,10 @@ func play_scene():
 	var arrival=func():
 		trip.advance(c)
 		return c.public.stage=="intake" and not p.traversing
-	var reached=await wait_for(arrival,"both clients reach intake after walking through the right gate and viewing the handoff",85.)
+	var reached=await wait_for(arrival,"both clients clear separate sidings, walk through the right gate and view the handoff",117.)
 	trip.release()
 	if not reached: return
+	if not check(trip.turned and trip.unlatched and s().junction.turnback.passed.size()==2,"return, release and both station results survive rejoin"): return
 	if not await wait_for(func():return not game.campaign_loading.busy,"local intake film releases the registration prompt",65.): return
 	check(s().arrived and s().manifest.size()==2 and s().watch.gone>=0.,"arrival preserves the real passenger count and outcome")
 	# The first stage update already drives input, before any new peer

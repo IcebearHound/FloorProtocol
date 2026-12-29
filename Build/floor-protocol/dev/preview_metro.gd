@@ -113,6 +113,19 @@ func place_at_gate(c):
 	e.initialize()
 	var j=ride.junction
 	while Line.train(j)!=Line.SAFE: j.wave+=1
+	# This fixture starts after a solo rescue. Cross the same latch as the
+	# game; a fabricated SAFE row alone is deliberately no longer enough.
+	var token=c.member_tokens[1]
+	Line.first_stops(j,ride.manifest)
+	Line.resume_trip(j,token,j.turnback.cue)
+	j.people[token].age=Line.GRAB
+	Line.advance_car(j,token)
+	Line.escaped(j,token)
+	j.people[token].d=2.91
+	Line.pull(j,token)
+	Line.tick_lock(j,Line.LIFT)
+	j.people[token].d=Line.PASSAGE
+	Line.through_lock(j,token)
 	var cursor=0
 	while Line.stop(j,cursor)!=Line.SAFE: cursor+=1
 	Line.start(j,c.member_tokens[1],cursor,Line.SAFE)

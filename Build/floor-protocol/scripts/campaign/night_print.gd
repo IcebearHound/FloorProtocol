@@ -3,7 +3,7 @@ extends RefCounted
 ## piece of enamel by its station or berth; never add floating glyphs.
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
-const PAPERS=["metro/station_names","metro/rail_prints","numbers","metro/negative_pressure","metro/airlock_prints","metro/paper_seals"]
+const PAPERS=["metro/station_names","metro/sidings","metro/rail_prints","numbers","metro/negative_pressure","metro/airlock_prints","metro/paper_seals"]
 const BEDS=[0,212,421,630,839,1028,1217,1407,1586]
 const NAMES=[0,192,384,576,768,960,1152,1344,1536]
 const BOARDS=[0,157,314,472,633,787,941,1098,1254]
@@ -25,6 +25,10 @@ static func destination(host: Node3D,at: Vector3,title: String,size:=Vector2(3.3
 		face.set_meta("legend",title)
 		return
 	push_error("站牌图集没有“"+title+"”")
+
+static func siding(host: Node3D,at: Vector3,kind: String):
+	var face=Press.face(host,at,Vector2(3.32,.686),"metro/sidings",Press.strip(NAMES,Line.SIDINGS.find(kind),1024),Basis.IDENTITY,.76)
+	face.set_meta("legend",Line.siding(kind))
 
 static func board(host: Node3D,at: Vector3,size: Vector2,index: Board,glow:=.29) -> MeshInstance3D:
 	return Press.face(host,at,size,"metro/rail_prints",Press.strip(BOARDS,index),Basis.IDENTITY,glow)

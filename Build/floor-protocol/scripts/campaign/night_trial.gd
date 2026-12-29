@@ -2,17 +2,20 @@ extends RefCounted
 ## Coordinates are metres across the aisle (x) and towards the exit (d).
 ## The server collides the exact same gaps, pillars and luggage rendered
 ## in the visible set. Prediction uses move() but never advances a hazard.
+const Line=preload("res://scripts/campaign/night_junction.gd")
+const CROSSING=5.24
+const LIT_RADIUS=1.32
 const RUN=4.45
 const WALK=2.78
-const LENGTH={"hooks":16.,"veil":24.,"flood":19.,"ward":19.,"kiln":23.,"claim":19.}
-const WIDTH={"hooks":1.63,"veil":1.63,"flood":1.63,"ward":2.05,"kiln":3.45,"claim":3.54}
+const LENGTH={"hooks":16.,"veil":24.,"flood":19.,"ward":19.,"kiln":23.,"claim":19.,"switch":24.,"print":21.}
+const WIDTH={"hooks":1.63,"veil":1.63,"flood":1.63,"ward":2.05,"kiln":3.45,"claim":3.54,"switch":3.04,"print":2.68}
 const LANES=[-1.12,0.,1.12]
 const ARCH=[4.,8.,12.]
 const GAPS=[[0,2,1],[1,0,2],[2,1,0],[1,2,0],[2,0,1],[0,1,2]]
 const COVERS=[4.,10.,16.,20.6]
 const STACKS=[Rect2(-1.35,3.4,2.7,1.5),Rect2(.1,7.,3.4,1.8),Rect2(-3.5,11.3,3.45,1.6),Rect2(-1.22,14.7,2.44,1.5)]
 const VALVES=[Vector2(1.46,4.),Vector2(-1.46,11.)]
-const HIT={"hooks":44.,"veil":55.,"flood":36.,"ward":50.,"kiln":46.,"claim":50.}
+const HIT={"hooks":44.,"veil":55.,"flood":36.,"ward":50.,"kiln":46.,"claim":50.,"switch":53.,"print":39.}
 const BRUISE=.82
 const HOLD=.53
 
@@ -30,7 +33,21 @@ static func gap(room: Dictionary,i: int) -> float:
 static func shade(room: Dictionary,i: int) -> float:
 	return room.side*(1. if i%2==0 else -1.)*2.05
 static func key_point(room: Dictionary) -> Vector2: return Vector2(-room.side*2.61,6.03 if room.side<0. else 9.86)
+static func rail_side(r: Dictionary) -> float:
+	return r.side*(1. if floori(r.t/CROSSING)%2==0 else -1.)
+
+static func train_front(r: Dictionary) -> float:
+	return 26.74-36.42*smoothstep(.332,.838,fmod(r.t,CROSSING)/CROSSING)
+
+static func pool(r: Dictionary) -> Vector2:
+	var d=clampf((r.t-.71)*1.923,.19,LENGTH["print"]-.35)
+	return Vector2(1.702*sin(d*.509)*smoothstep(0.,2.1,d)*(1.-smoothstep(17.2,20.1,d)),d)
+
+static func inside_light(p: Dictionary,r: Dictionary) -> bool:
+	return point(p).distance_squared_to(pool(r))<=LIT_RADIUS*LIT_RADIUS
+
 static func open(room: Dictionary) -> bool:
+	if room.kind=="print": return pool(room).y>LENGTH["print"]-1.7
 	return room.kind!="flood" and room.kind!="claim" or (room.kind=="flood" and room.marks==2) or (room.kind=="claim" and room.marks==1)
 static func lantern(room: Dictionary) -> float: return fmod(room.t,5.4)
 static func furnace(room: Dictionary) -> float: return fmod(room.t,4.15)
@@ -70,13 +87,25 @@ static func contact(a: Dictionary,b: Dictionary,room: Dictionary) -> bool:
 	return true
 
 # Return a collision kind only. Authority applies hits and moves the victim.
-static func move(p: Dictionary,room: Dictionary,stick: Vector2,sprint: bool,dt: float) -> bool:
-	if p.phase in ["safe","leaving"] or caught(p) or stick.length_squared()<.001: return false
-	if p.phase=="stop" and p.age<.88: return false
+static func move(p: Dictionary,room: Dictionary,stick: Vector2,sprint: bool,dt: float,lift:=0.) -> bool:
+	if p.phase not in ["stop","escape","gate","lock"] or caught(p) or stick.length_squared()<.001: return false
+	if p.phase=="stop" and p.age<Line.OPEN: return false
 	var dir=Vector2(stick.x,-stick.y).limit_length(1.).rotated(p.yaw)
 	var speed=RUN if sprint else WALK
 	var a=point(p); var b=a+dir*dt*speed
-	if p.phase in ["stop","gate"]:
+	if p.phase=="lock":
+		# A divider separates the prisoner and rescue crew all the way to
+		# the moving shutter. Both lanes feed the same blue-lit exit.
+		b.y=clampf(b.y,-.44,Line.PASSAGE+.19 if lift>=Line.LIFT else 3.31)
+		b.x=clampf(b.x,-2.44,2.44)
+		if b.y<4.67:
+			if a.y>=4.67:
+				if absf(b.x)<.39: b.y=4.67
+			else: b.x=signf(a.x)*maxf(.39,b.x*signf(a.x))
+		if b.y>7.38 and absf(b.x)>1.03:
+			if a.y>7.38: b.x=clampf(b.x,-1.03,1.03)
+			else: b.y=7.38
+	elif p.phase in ["stop","gate"]:
 		b.y=clampf(b.y,-.42,2.36 if p.phase=="stop" else 8.4)
 		b.x=clampf(b.x,-2.84,2.84)
 		if p.phase=="stop" and b.y>1.13 and absf(b.x)>.83:
@@ -124,6 +153,12 @@ static func chase(people: Array,room: Dictionary,dt: float):
 
 static func threat(p: Dictionary,room: Dictionary,moved: bool,blocked: bool,dt: float) -> bool:
 	match room.kind:
+		"switch":
+			var head=train_front(room)
+			return p.d>=head-.75 and p.d<head+6.43 and p.x*rail_side(room)>-.31
+		"print":
+			p.noise=maxf(0.,p.noise-3.6*dt) if inside_light(p,room) else p.noise+dt
+			return p.noise>1.17
 		"hooks": return blocked
 		"veil":
 			# A small input grace covers the last footfall at the bell.
@@ -137,6 +172,14 @@ static func threat(p: Dictionary,room: Dictionary,moved: bool,blocked: bool,dt: 
 static func repel(p: Dictionary,room: Dictionary):
 	p.hurt=BRUISE; p.guard=2.4; p.noise=0.
 	match room.kind:
+		"switch":
+			p.x=-rail_side(room)*1.45
+			p.d=maxf(0.,p.d-1.35)
+		"print":
+			# Running into the dark never fast-forwards the projector.
+			p.d=minf(pool(room).y,maxf(0.,p.d-1.67))
+			room.t=.71+p.d/1.923
+			p.x=pool(room).x
 		"hooks": p.d=maxf(0.,p.d-1.7)
 		"veil": p.d=maxf(0.,p.d-2.8)
 		"flood": room.t=maxf(0.,room.t-3.6)
@@ -147,6 +190,12 @@ static func instruction(p: Dictionary,room: Dictionary) -> String:
 	var close=p.d>=LENGTH[room.kind]-2.4
 	if close and open(room): return "穿过中央的蓝灯门"
 	match room.kind:
+		"switch":
+			if train_front(room)+6.43<p.d: return "车过去了，向蓝灯门跑！"
+			return "右轨来车，走左边蓝箭头" if rail_side(room)>0. else "左轨来车，走右边蓝箭头"
+		"print":
+			if inside_light(p,room): return "跟住那束光，别让影子碰到你"
+			return "回到光圈里！" if p.d<pool(room).y else "跑过头了，退回光圈！"
 		"hooks": return "跟着蓝箭头，穿过垂手间的空隙"
 		"veil":
 			var t=lantern(room)

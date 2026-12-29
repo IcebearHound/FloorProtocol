@@ -165,7 +165,11 @@ func request(id: int,action: String,value: String,command: String):
 		c.sync_state()
 		return
 	if action!="night_step" or value!=str(int(row.serial)): return
-	if row.phase=="stop" and row.age>=Line.OPEN:
+	if command=="return":
+		if Line.turn_back(j,token): announce()
+	elif command=="pull":
+		if Line.pull(j,token): announce()
+	elif row.phase=="stop" and row.age>=Line.OPEN and not Line.needs_ride(j,token):
 		if command=="pass":
 			row.phase="leaving"; row.age=0.
 			row.d=minf(row.d,.78)
@@ -183,11 +187,14 @@ func accept(id: int,key: int,axis: Vector2,look: Vector2,run: bool):
 	var p=c.game.players.get(id)
 	var token=c.member_tokens.get(id,"")
 	var row=current().get("people",{}).get(token,{})
-	if row.get("serial",-1)!=key or row.get("phase","")==Line.SAFE or not is_instance_valid(p) or p.downed: return
+	if row.get("serial",-1)!=key or row.get("phase","") not in ["stop","gate","escape","lock"] or not is_instance_valid(p) or p.downed: return
 	if Trial.caught(row): return
 	controls[token]={"age":0.,"key":key,"axis":axis.limit_length(1.),"look":look.clamp(Vector2(-PI,-1.44),Vector2(PI,1.44)),"run":run}
 
 func simulate(j: Dictionary,dt: float) -> bool:
+	Line.tick_lock(j,dt)
+	var lift=j.get("turnback",{}).get("lift",0.)
+	var protection=Line.shielded(j)
 	var groups={}
 	var changed=false
 	var people={}
@@ -212,6 +219,9 @@ func simulate(j: Dictionary,dt: float) -> bool:
 		var p=people[token]
 		var row=j.people[token]
 		row.age+=dt
+		if row.phase in ["leaving","snatch","witness","reverse","call"]:
+			if Line.advance_car(j,token): changed=true
+			continue
 		row.guard=maxf(0.,row.guard-dt)
 		if Trial.caught(row): continue
 		var packet=controls.get(token,{})
@@ -223,12 +233,11 @@ func simulate(j: Dictionary,dt: float) -> bool:
 				row.yaw=packet.look.x; row.pitch=packet.look.y
 		var room=j.rooms.get(row.room,{})
 		var previous=row.step
-		var blocked_lane=Trial.move(row,room,axis,packet.get("run",false),dt)
-		if row.phase=="leaving":
-			if row.age>=Line.LEAVE:
-				Line.start(j,token,int(row.cursor)+1,"stop")
-				changed=true
+		var blocked_lane=Trial.move(row,room,axis,packet.get("run",false),dt,lift)
+		if row.phase=="lock":
+			if Line.through_lock(j,token): changed=true
 			continue
+		if Line.needs_ride(j,token): continue
 		if row.phase=="stop":
 			if row.d>2.:
 				Line.disembark(j,token)
@@ -239,6 +248,7 @@ func simulate(j: Dictionary,dt: float) -> bool:
 				Line.start(j,token,int(row.cursor),Line.SAFE)
 				changed=true
 			continue
+		if protection: row.guard=maxf(.12,row.guard)
 		if Trial.collect(row,room): changed=true
 		if p.revive_target:
 			row.guard=3.
@@ -299,8 +309,14 @@ func turn(delta: Vector2):
 	gaze.x=wrapf(gaze.x,-PI,PI)
 	gaze.y=clampf(gaze.y,-1.44,1.44)
 
+func passenger_name(token: String) -> String:
+	for id in c.game.players:
+		if identity(id)==token: return c.game.players[id].name_tag.left(8)
+	return "队友"
+
 func target(j: Dictionary,p):
-	if p.downed or p.revive_target or not p.rail_phase in ["","stop","gate",Line.SAFE]: return null
+	if p.downed or p.revive_target or p.rail_phase not in ["","stop","lock","gate",Line.SAFE]: return null
+	if Line.due(j,identity(p.peer_id)): return null
 	var first=null
 	for id in c.game.players:
 		var ally=c.game.players[id]
@@ -311,6 +327,9 @@ func target(j: Dictionary,p):
 	return first
 
 func rescue_hint(j: Dictionary,p) -> String:
+	var key="↑" if Motion.active else "R"
+	if Line.needs_ride(j,identity(p.peer_id)):
+		return "%s  被剪票员拖走了    ·    %s  坐返程车去救人"%[passenger_name(j.turnback.victim),key]
 	var ally=target(j,p)
 	if not ally: return ""
 	var row=j.people[identity(ally.peer_id)]
@@ -318,7 +337,6 @@ func rescue_hint(j: Dictionary,p) -> String:
 	var state="信号中断" if ally.fully_dead() else "倒地 · %d 秒"%ceili(ally.rescue_left)
 	if p.rail_phase.is_empty() and p.global_position.distance_to(c.ORIGIN+e.entry)>5.:
 		return "%s %s   ·   去 07 号门接入救援"%[ally.name_tag.left(8),state]
-	var key="↑" if Motion.active else "R"
 	return "%s %s   ·   %s 赶往%s救援"%[ally.name_tag.left(8),state,key,where]
 
 func input(event: InputEvent,p) -> bool:
@@ -328,6 +346,10 @@ func input(event: InputEvent,p) -> bool:
 	var key=(event.physical_keycode if event.physical_keycode else event.keycode) if pressed else 0
 	var j=junction(c.public)
 	if j.is_empty(): return false
+	var token=identity(p.peer_id)
+	if (key==KEY_R or (key==KEY_E and p.rail_phase=="call")) and Line.needs_ride(j,token):
+		c.request("night_step",str(int(j.people[token].serial)),"return")
+		return true
 	if key==KEY_R:
 		var ally=target(j,p)
 		if ally:
@@ -341,6 +363,7 @@ func input(event: InputEvent,p) -> bool:
 	if key in [KEY_E,KEY_Q] and not p.revive_target and c.game.pointer.gameplay():
 		var row=j.people.get(identity(p.peer_id),{})
 		if row.get("phase","")=="stop": c.request("night_step",str(int(row.serial)),"exit" if key==KEY_E else "pass")
+		elif key==KEY_E and row.get("phase","")=="lock": c.request("night_step",str(int(row.serial)),"pull")
 		elif key==KEY_E and row.get("phase","")=="escape": c.request("night_step",str(int(row.serial)),"valve")
 	return true
 
@@ -351,7 +374,7 @@ func local_tick(dt: float):
 	var p=c.game.local_player
 	if not is_instance_valid(p): return
 	var row=j.people.get(identity(p.peer_id),{})
-	if row.is_empty() or row.phase==Line.SAFE or p.downed:
+	if row.get("phase","") not in ["stop","gate","escape","lock"] or p.downed:
 		serial=-1; projection={}
 		return
 	if serial!=row.serial:
@@ -376,7 +399,7 @@ func local_tick(dt: float):
 	stick=axis
 	projection.yaw=gaze.x; projection.pitch=gaze.y; projection.age=row.age; projection.phase=row.phase
 	projection.hurt=row.hurt
-	Trial.move(projection,j.rooms.get(row.room,{}),axis,sprint,minf(.075,dt))
+	Trial.move(projection,j.rooms.get(row.room,{}),axis,sprint,minf(.075,dt),j.get("turnback",{}).get("lift",0.))
 	var from=Trial.point(projection); var to=Trial.point(row)
 	Trial.place(projection,to if from.distance_squared_to(to)>1. else from.lerp(to,minf(1.,dt*6.)))
 

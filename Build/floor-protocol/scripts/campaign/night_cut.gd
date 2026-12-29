@@ -55,7 +55,7 @@ func setup(stage,j: Dictionary):
 		light(sky,Vector3(3.211*s,2.35,-6.735),Color("ffefbe"),1.989,4.59)
 		var leaf=piece("airlock",sky,Vector3(s*.8,1.46,-3.563))
 		doors.append(leaf)
-		Print.label(leaf,Vector3(0,-.221,.174),Vector2(1.074,.264),Print.Plaque.RECEPTION if s<0 else Print.Plaque.SEVEN)
+		Print.label(leaf,Vector3(0,-.221,.194),Vector2(1.074,.264),Print.Plaque.RECEPTION if s<0 else Print.Plaque.SEVEN)
 	Print.label(sky,Vector3(0,3.477,-2.85),Vector2(2.859,.676),Print.Plaque.PORTAL,.36)
 	light(sky,Vector3(-.571,2.618,-1.247),Color("fff6cd"),2.11,6.7)
 	dawn=light(sky,Vector3(.813,2.613,-7.27),Color("ffcc9c"),5.,10.27)

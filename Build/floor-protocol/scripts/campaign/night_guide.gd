@@ -72,7 +72,7 @@ func platform(route,j,p,allowed: bool,dt: float):
 	phase="platform"
 	show(); queue_redraw()
 
-func sync(route,j: Dictionary,row: Dictionary,room: Dictionary,p,observer: bool,t: float):
+func sync(route,j: Dictionary,token: String,row: Dictionary,room: Dictionary,p,observer: bool,t: float):
 	phase=row.phase if j.film.is_empty() else "film"
 	if phase=="leaving": phase="stop"
 	cinema=t
@@ -86,26 +86,75 @@ func sync(route,j: Dictionary,row: Dictionary,room: Dictionary,p,observer: bool,
 	progress=-1.; urgent=false
 	var exit_key="RT" if Motion.active else "E"
 	var skip_key="X" if Motion.active else "Q"
+	var turn=j.get("turnback",{})
+	var return_key="↑" if Motion.active else "R"
 	if phase in ["gate","stop","safe"]:
 		var n=j.people.values().filter(func(r): return r.phase==Line.SAFE).size()
 		people="到站   %d / %d"%[n,j.crew.size()]
 		if not observer: rescue=route.rescue_hint(j,p)
+	if phase in ["lock","reverse"] or row.get("duty",false):
+		people="出站   %d / %d"%[turn.passed.size(),turn.spurs.size()]
 	match phase:
+		"snatch","witness":
+			# Leave both sides of the doorway clear until the catch.
+			title=""
+			prompt=""
+			if phase=="witness" and row.age>1.65: prompt=route.passenger_name(turn.victim)+" 被拖下车了！"
+		"call":
+			title="返程救援"
+			prompt="%s 在%s    ·    %s  坐车回去救人"%[route.passenger_name(turn.victim),Line.siding(turn.spurs[turn.victim]),return_key]
+			urgent=true
+		"reverse":
+			title=Line.siding(turn.spurs[token])
+			prompt="各自从错站逃出，在隔离闸会合" if row.age<4. else "到站了，准备下车"
+			progress=clampf(row.age/Line.REVERSE,0.,1.)
+		"lock":
+			title="隔离闸内侧" if token==turn.victim else "隔离闸外侧"
+			if not observer: rescue=route.rescue_hint(j,p)
+			if rescue=="" and Line.shielded(j) and turn.state=="locked" and turn.rang==turn.victim and token!=turn.victim:
+				rescue=route.passenger_name(turn.victim)+" 在闸内按铃求救"
+			if turn.state=="released":
+				prompt="闸门正在升起" if turn.lift<Line.LIFT else "穿过蓝灯门，上车找接应站"
+				if rescue=="" and turn.lift>=Line.LIFT and row.age<4.:
+					rescue=route.passenger_name(turn.opened_by)+" 拉开了隔离闸"
+			elif not Line.lever_near(row):
+				prompt="走近红色拉杆"
+			elif Line.can_lift(j,token):
+				prompt=exit_key+("  拉杆自救" if turn.spurs.size()==1 else "  拉杆救出 "+route.passenger_name(turn.victim))
+			elif turn.passed.size()==turn.spurs.size() and token==turn.victim:
+				prompt=exit_key+"  按铃请队友开闸" if turn.bell<=0. else "已通知队友，等外侧拉杆"
+			elif turn.bell>0.:
+				prompt="保护铃响了，站内队友暂时安全" if Line.shielded(j) else "保护铃   ·   %d 秒后可再用"%ceili(turn.bell)
+				progress=1.-turn.bell/Line.BELL
+			else:
+				var wait="等队友从外侧开闸" if token==turn.victim else "等被拖走的队友到闸内"
+				prompt="%s   ·   %s  摇铃保护闯关的队友"%[wait,exit_key]
 		"stop":
 			title="第 %02d 站"%(int(row.cursor)+1)
 			prompt="车门关闭，驶向下一站" if row.phase=="leaving" else "开门中" if row.age<Line.OPEN else "%s  下车       %s  留在车上"%[exit_key,skip_key]
 		"gate":
 			title="接应通道"
-			prompt="穿过蓝灯闸，别落下同伴"
+			prompt="接应闸已封闭" if Line.needs_ride(j,token) else "穿过蓝灯闸，别落下同伴"
 		"safe":
 			title="已到站"
 			prompt="等全队到齐"
 		"escape":
-			title=Line.TITLES[room.kind]
+			title=Line.siding(room.kind) if row.get("duty",false) else Line.TITLES[room.kind]
 			prompt=Trial.instruction(row,room)
+			if Line.shielded(j):
+				rescue="%s 摇响了保护铃   ·   %d 秒"%[route.passenger_name(turn.rang),ceili(turn.bell-Line.BELL+Line.SHIELD)]
+			elif row.get("duty",false) and row.age<3.41:
+				rescue="逃到隔离闸内侧等接应" if token==turn.victim else "穿过这站，到闸外救人"
+				if turn.spurs.size()==1: rescue="逃到隔离闸，拉杆自救"
 			if Motion.active and prompt.begins_with("E  "): prompt="RT  "+prompt.substr(3)
 			urgent=row.hurt>.04
 			match room.kind:
+				"print":
+					progress=minf(1.,row.noise/1.17)
+					urgent=urgent or not Trial.inside_light(row,room)
+				"switch":
+					var head=Trial.train_front(room)
+					urgent=urgent or (head+6.43>row.d and row.x*Trial.rail_side(room)>-.31)
 				"veil":
 					progress=minf(1.,Trial.lantern(room)/3.21)
 					urgent=urgent or Trial.lantern(room)>2.47
@@ -169,6 +218,9 @@ func _draw():
 			text_at(Vector2(0,h*.954),"SAFE-07    /    地面接应处",24,Color(WHITE,alpha),int(w))
 		return
 	if watching: return
+	if phase in ["snatch","witness"]:
+		if prompt!="": tag(h-132.,prompt,WARN)
+		return
 	if phase=="stop":
 		draw_set_transform(Vector2(38,43),-.027)
 		draw_stub()
@@ -181,7 +233,9 @@ func _draw():
 			draw_rect(Rect2(60,95,137,4),Color("394641"))
 			draw_rect(Rect2(60,95,137*health/float(limit),4),WARN if health<=45 else COOL)
 			text_at(Vector2(205,103),str(health),16,DIM,-1,Ink.INDEX)
-		else: text_at(Vector2(59,104),"SAFE-07",17,DIM,-1,Ink.INDEX)
+		else:
+			var sub="返程救援" if phase in ["lock","reverse"] else "接应中断" if phase=="call" else "SAFE-07"
+			text_at(Vector2(59,104),sub,17,DIM)
 	if people!="":
 		draw_rect(Rect2(w-216,43,178,49),BASE)
 		text_at(Vector2(w-216,75),people,19,COOL,178)

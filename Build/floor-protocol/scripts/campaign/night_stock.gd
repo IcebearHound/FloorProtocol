@@ -23,6 +23,8 @@ const TABLE={
 	"Silk":["res://assets/last_service/passage.png",0.47,0.11,0.0,0.41,0],
 	"Skin":["res://assets/fieldwork/rain_limewash.png",0.46,0.01,0.0,0.43,0],
 	"Hair":["",0.34,0.13,0.0,0.0,1],
+	"Stamp":["res://assets/last_service/silver_halide.png",0.41,0.047,0.18,0.41,0],
+	"Negative":["res://assets/last_service/silver_halide.png",0.19,0.06,0.65,0.11,0],
 	"Face":["res://assets/last_service/effigies.png",0.37,0.05,0.069,0.28,0],
 	"Mask":["res://assets/fieldwork/rain_veils.png",0.56,0.01,0.047,0.51,0],
 	"Veil":["res://assets/fieldwork/rain_brocade.png",0.53,0.13,0.0,0.45,0],

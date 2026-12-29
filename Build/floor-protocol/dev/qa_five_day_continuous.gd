@@ -3576,7 +3576,8 @@ func dawn_evacuation_route():
 		var cabin_phases=[2.5,12.,33.]
 		var card_captured=false
 		var trip=preload("res://dev/qa_night_trip.gd").new()
-		for i in 5000:
+		# Include the abduction, one timed siding and the mechanical release.
+		for i in 6600:
 			if c.public.stage=="intake" or c.failure: break
 			trip.advance(c)
 			await step()
@@ -3590,7 +3591,7 @@ func dawn_evacuation_route():
 				if not await train_ride_assertions(true): return
 				await capture_endpoint("train-card-returned")
 		trip.release()
-		if not check(c.public.stage=="intake" and c.public.five_day.world.evacuation.arrived and trip.boarded>=2,"actual ride, ticket and reception film lead to SAFE-07 with treated identity and supplies"): return
+		if not check(c.public.stage=="intake" and c.public.five_day.world.evacuation.arrived and trip.boarded>=2 and trip.turned and trip.unlatched,"actual ride, rescue, ticket and reception film lead to SAFE-07 with treated identity and supplies"): return
 		if not await wait_actual_loading(): return
 		if not await boundary_checkpoint("intake"): return
 		if wants_after("intake"): await safe_intake_route()

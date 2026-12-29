@@ -16,7 +16,7 @@ func aisle(code: String,room: Dictionary):
 	exit_sign(root,Vector3(0,2.783,-end+.194))
 	light(root,Vector3(0,1.815,-end-.996),Color("70d2e3"),3.47,4.3)
 	light(root,Vector3(-.188,1.749,-end+.617),Color("68d5ef"),2.47,5.1)
-	if code in ["claim","flood"]:
+	if code in ["claim","flood","print"]:
 		locked=piece("barricade",root,Vector3(0,1.145,-end+.261))
 	if code!="ward":
 		piece("rear",root,Vector3(0,0,1.876)).rotation.y=PI
@@ -121,22 +121,26 @@ func depot(end: float):
 	Masks.drift(root,Vector3(0,2.123,-8.713),Vector3(7.3,-4.51,20.),261,Color("e7b064af"),.044,.022)
 	finder=Masks.cone(root,Vector3(-1.72,3.571,.162),Vector3(0,1.1,-2.78),Color("ffc481"),3.219,8.08,53.)
 
-func platform(clinic: String,sign: Dictionary):
+func platform(clinic: String,sign: Dictionary,returning:=false):
 	piece("threshold",root)
 	piece("platform",root)
 	for side in [-1,1]:
-		var leaf=piece("door",root,Vector3(.534*side,0,-1.573))
+		var leaf=piece("turn_door" if returning else "door",root,Vector3(.534*side,0,-1.573))
 		doors.append(leaf)
 		Print.board(root,Vector3(2.296*side,2.471,-1.432),Vector2(1.725,.171),Print.Board.GAP)
 		Print.Press.number(root,Vector3(side*3.51,2.014,-5.258),Vector2(.494,.292),6,Basis.IDENTITY,.45)
 		var tint=Color(Masks.LIGHT[clinic])
 		light(root,Vector3(2.734*side,1.991,-3.452),tint.lightened(.22),1.471,4.375)
-	Print.board(root,Vector3(0,2.675,-1.329),Vector2(2.087,.276),Print.Board.ARRIVAL,.83)
+	Print.board(root,Vector3(0,2.675,-1.329),Vector2(2.087,.276),Print.Board.TURNBACK if returning else Print.Board.ARRIVAL,.83)
 	Print.board(root,Vector3(0,2.637,-6.284),Vector2(1.505,.197),Print.Board.RAILWAY,.52)
-	Print.destination(root,Vector3(0,2.072,-6.215),sign.name)
-	for i in int(sign.count):
-		var x=(float(i)-float(sign.count-1)*.5)*.731
-		piece("roundel" if sign.round else "delta",root,Vector3(x,1.226,-6.166))
+	if returning:
+		Print.siding(root,Vector3(0,2.072,-6.215),clinic)
+		Print.board(root,Vector3(0,1.232,-6.209),Vector2(2.544,.32),Print.Board.TURNBACK,.94)
+	else:
+		Print.destination(root,Vector3(0,2.072,-6.215),sign.name)
+		for i in int(sign.count):
+			var x=(float(i)-float(sign.count-1)*.5)*.731
+			piece("roundel" if sign.round else "delta",root,Vector3(x,1.226,-6.166))
 	light(root,Vector3(0,2.573,.254),Color("a8c8bc"),1.368,3.986)
 	light(root,Vector3(0,2.549,-5.767),Color("cadbc5"),1.133,3.871)
 	light(root,Vector3(.18,3.207,-10.121),Color("ffc779"),3.992,8.107)
@@ -162,6 +166,27 @@ func platform(clinic: String,sign: Dictionary):
 			piece("baggage",root,Vector3(-2.263,0,-4.657)).rotation.y=.487
 			piece("seat",root,Vector3(2.417,0,-5.119)).rotation.y=-.537
 			stack_tags.append(piece("bunch",root,Vector3(2.677,3.953,-5.112)))
+		"switch":
+			for s in [-1,1]:
+				piece("block_signal",root,Vector3(s*2.282,0,-4.517)).rotation.y=-s*.43
+				light(root,Vector3(s*2.17,2.226,-4.117),Color("ff411f"),1.43,2.491)
+		"print":
+			for s in [-1,1]:
+				piece("drying",root,Vector3(s*2.174,0,-4.961)).rotation.y=-s*.492
+				light(root,Vector3(s*1.857,2.842,-4.341),Color("ff432f"),2.43,3.591)
+		"veil":
+			for s in [-1,1]:
+				warmth(root,Vector3(s*2.076,2.182,-4.514),1.41)
+				light(root,Vector3(s*2.092,2.24,-3.927),Color("fe5a25"),1.897,3.142)
+		"hooks":
+			for s in [-1,1]:
+				piece("hooks",root,Vector3(s*2.286,3.709,-4.823),1.36)
+		"flood":
+			for s in [-1,1]:
+				var drain=mount(root,Vector3(s*2.271,1.273,-4.966),-s*.37)
+				piece("manifold",drain)
+				piece("valve",drain)
+				Print.label(drain,Vector3(0,.742,-.157),Vector2(.582,.15),Print.Plaque.DRAIN,.54)
 		"safe":
 			piece("seat",root,Vector3(-2.388,0,-5.091)).rotation.y=.394
 			piece("seat",root,Vector3(2.581,0,-4.786)).rotation.y=-.717

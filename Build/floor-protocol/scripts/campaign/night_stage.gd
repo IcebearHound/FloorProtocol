@@ -1,4 +1,4 @@
-extends "res://scripts/campaign/night_scenery.gd"
+extends "res://scripts/campaign/night_return.gd"
 ## One visible branch. No extra physics world, game cameras or colliders.
 const Staff=preload("res://scripts/staff_avatar.gd")
 var kind=""
@@ -15,7 +15,7 @@ var glow: OmniLight3D
 var alarm: OmniLight3D
 var people={}
 
-func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictionary):
+func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictionary,token: String,route):
 	kind=code
 	Masks.grade(eye,kind)
 	root=mount(self,Vector3.ZERO)
@@ -27,6 +27,22 @@ func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictio
 		"stop":
 			clinic=Line.stop(j,int(row.cursor))
 			platform(clinic,Line.sign_at(j,clinic))
+		"snatch","witness":
+			var actor=null
+			if code=="witness":
+				var skin="cast/psx/Character_03"
+				for id in route.c.game.players:
+					if route.identity(id)!=j.turnback.victim: continue
+					var appearance=route.c.game.players[id].avatar.appearance
+					if appearance!="": skin=appearance
+					break
+				actor=attendant(Vector3.ZERO,skin,0,true)
+			clinic=Line.stop(j,int(row.cursor))
+			abduction(clinic,Line.sign_at(j,clinic),actor)
+		"call","reverse": reverse_train(j.turnback.spurs[token])
+		"lock": interlock()
+		"switch": crossing()
+		"print": darkroom()
 		"hooks":
 			for i in Trial.ARCH.size():
 				var z=-Trial.ARCH[i]
@@ -100,12 +116,12 @@ func registry(j: Dictionary):
 	contact(guard)
 
 func companions(route,j: Dictionary,token: String,row: Dictionary,dt: float):
-	if row.phase!="escape": return
+	if row.phase not in ["escape","lock"]: return
 	var present=[]
 	for id in route.c.game.players:
 		var key=route.identity(id)
 		var r=j.people.get(key,{})
-		if key==token or r.get("room","")!=row.room: continue
+		if key==token or r.get("phase","")!=row.phase or r.room!=row.room: continue
 		var p=route.c.game.players[id]
 		present.append(key)
 		var actor
@@ -135,15 +151,20 @@ func companions(route,j: Dictionary,token: String,row: Dictionary,dt: float):
 			people[key].queue_free()
 			people.erase(key)
 
-func tick(row: Dictionary,r: Dictionary,t: float,dt: float):
+func tick(j: Dictionary,row: Dictionary,r: Dictionary,t: float,dt: float):
 	if locked: locked.visible=not Trial.open(r)
 	for i in stack_tags.size():
 		stack_tags[i].rotation.z=.067*sin(t*1.547+i*1.606)
 	if finder: finder.position.z=clampf(-row.d+.38,-Trial.LENGTH[kind]+1.2,.71)
 	match kind:
+		"snatch","witness": seize(t)
+		"call","reverse": journey_back(t if kind=="reverse" else 0.)
+		"lock": lift_gate(j.turnback,t)
+		"switch": oncoming(r)
+		"print": expose(row,r,t,dt)
 		"stop":
 			var travel=1.-smoothstep(.04,.63,t) if row.phase=="leaving" else smoothstep(.16,Line.OPEN,t)
-			for i in 2: doors[i].position.x=(i*2-1)*(.534+travel*1.074)
+			door_travel(travel)
 			for i in curtains.size():
 				curtains[i].rotation.y=(1-2*i)*(.369+.137*sin(t*.743+i))
 			if room_glint: room_glint.light_energy=1.17+.66*cos(t*2.516)

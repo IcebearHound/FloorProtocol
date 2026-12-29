@@ -6,7 +6,8 @@ const BRIGHT=Color("d9fff0")
 const LEMON=Color("ffbd38")
 const HONEY=Color("f79832")
 const PARCHMENT=Color("edce95")
-const LIGHT={"hooks":"53796e","veil":"a44d31","flood":"245962","ward":"4c7b73","kiln":"b14d2d","claim":"8e643b","stop":"497874","gate":"83b8ac","safe":"83b8ac"}
+const LIGHT={"hooks":"53796e","veil":"a44d31","flood":"245962","ward":"4c7b73","kiln":"b14d2d","claim":"8e643b",
+	"switch":"475465","print":"742b26","lock":"4d8885","snatch":"593a37","witness":"593a37","reverse":"734431","call":"734431","stop":"497874","gate":"83b8ac","safe":"83b8ac"}
 
 static func grade(eye: Camera3D,kind: String):
 	var env=eye.environment

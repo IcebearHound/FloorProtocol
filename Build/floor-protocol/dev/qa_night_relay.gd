@@ -1,5 +1,6 @@
 extends "res://dev/qa_kit_relay.gd"
-## One passenger walks out while the other misreads a name and dies.
+## Skip the decoy together. The conductor takes the host; the guest must
+## ride back, survive a different station and recover the body before release.
 ## Two real games, separate controls. The setup skips only the pre-existing
 ## desk and seated ride; platform_release and station_relay cover them.
 const Line=preload("res://scripts/campaign/night_junction.gd")
@@ -32,6 +33,9 @@ func setup_trip():
 	e.effect("E-02","train",1)
 	e.effect("E-02","medical",1)
 	e.effect("E-02","board",1)
+	# Both seeds 0 and 1 lead to the ward and kiln. Use the actual
+	# manifest order, not an assumption about ENet player insertion.
+	s.junction.seed=s.manifest.keys().find(c.member_tokens[1])
 	s.ride_seconds=34.25
 	e.initialize()
 	for id in game.players: e.restore_passenger(id)
@@ -39,7 +43,7 @@ func setup_trip():
 
 func report(reason: String):
 	print("TETHER ",side," ",reason," phase=",p.rail_phase," position=",p.position," ptr=",game.pointer.gameplay()," blocked=",game.ui_block,
-		" passenger=",row(p.peer_id)," partner=",row(guest_id if host else 1)," hp=",p.health," spectator=",game.spectator.target_id," left=",p.rescue_left,
+		" interlock=",j().get("turnback",{})," passenger=",row(p.peer_id)," partner=",row(guest_id if host else 1)," hp=",p.health," spectator=",game.spectator.target_id," left=",p.rescue_left,
 		" epoch=",c.session_clock_epoch," ready=",c.arrival_epoch," screen=",journey.lens.key if is_instance_valid(journey.lens) else "-")
 
 func until(test: Callable,label: String,sec: float=20.) -> bool:
@@ -56,12 +60,29 @@ func stride(condition: Callable,label: String,action: String="forward") -> bool:
 	return ok
 
 func retrieve() -> bool:
-	if not await until(func():return p.rail_phase=="safe" and game.spectator.target_id==1,"the arrival follows the one still in transit"): return false
-	await shot("opposite")
-	if not await until(func():return game.players[1].fully_dead() and game.spectator.target_id==1,"no substitute when only an arrival and a body are left"): return false
+	if not await until(func():return p.rail_phase=="witness","watch a real passenger being dragged off"): return false
+	if not await until(func():return row(guest_id).age>=1.73,"see the grip close"): return false
+	await shot("witness")
+	if not await until(func():return p.rail_phase=="call","return service is holding its doors"): return false
+	check(j().turnback.victim==journey.identity(1) and j().film.is_empty(),"both screens agree on the prisoner")
 	await shot("call")
 	await take(KEY_R)
-	if not await until(func():return p.rail_phase=="escape" and not game.spectator.active and game.pointer.gameplay(),"return from the safe gate to the correct branch"): return false
+	if not await until(func():return p.rail_phase=="reverse","R boards rather than teleporting to the patient"): return false
+	await shot("reverse")
+	if not await until(func():return p.rail_phase=="escape","the car opens at the other station"): return false
+	check(row(1).room!=row(guest_id).room and j().rooms[row(guest_id).room].kind=="kiln","different live rooms")
+	var other=Trip.new()
+	var kiln=func():
+		if p.rail_phase=="lock": return true
+		other.advance(c)
+		return false
+	var through=await until(kiln,"run through the kiln before looking for the body",58.)
+	other.release()
+	if not through: return false
+	if not await until(func():return game.players[1].fully_dead(),"patient chooses to give up"): return false
+	await shot("outside")
+	await take(KEY_R)
+	if not await until(func():return p.rail_phase=="escape" and row(guest_id).get("to_lock",false),"take the rescue passage to the correct branch"): return false
 	check(row(1).room==row(guest_id).room and not c.vitals.can_reach(p,game.players[1]),"start at that station, not on the body")
 	await take(KEY_E)
 	check(not p.revive_target,"cannot revive from a distant seat")
@@ -95,9 +116,10 @@ func play_scene():
 		c.perform(1,"night_step",str(int(row(guest_id).serial)),"exit")
 		journey.accept(1,row(1).serial,Vector2(INF,1),Vector2.ZERO,false)
 		check(before==row(1) and not e.guard("E-02","arrive",1).is_empty(),"foreign serial, nonfinite movement and early finish blocked")
-		if not await until(func():return row(guest_id).get("phase","")=="safe","guest is physically clear",32.): return
-		await take()
-		if not await until(func():return p.rail_phase=="escape" and journey.lens.stage.kind=="ward","misread station creates the ward"): return
+		await take(KEY_Q)
+		if not await until(func():return p.rail_phase=="snatch" and row(1).age>1.53,"a correct refusal cannot bypass the abduction"): return
+		await shot("abduction")
+		if not await until(func():return p.rail_phase=="escape" and journey.lens.stage.kind=="ward","prisoner lands in the ward"): return
 		if not await stride(func():return row(1).d>4.32,"leave the entry behind"): return
 		if not await until(func():return p.downed,"unwatched entity downs the player",18.): return
 		check(p.rescue_left>108. and p.rescue_left<=120. and not c.failure and j().film.is_empty(),"120-second window holds the transfer")
@@ -105,23 +127,38 @@ func play_scene():
 		key(KEY_X)
 		if not await until(func():return p.fully_dead() and game.spectator.active,"consent enters spectator"): return
 		key(KEY_X,false)
-		if not await until(func():return game.spectator.target_id==guest_id and not game.players[guest_id].recall_dials.is_empty(),"dead passenger watches the real rescue",42.): return
+		if not await until(func():return game.spectator.target_id==guest_id and not game.players[guest_id].recall_dials.is_empty(),"dead passenger watches the real rescue",74.): return
 		await shot("operator")
 		check(c.model.valid(c.model.data) and not e.guard("E-02","arrive",1).is_empty(),"save remains valid, gate remains shut during recall")
 	else:
-		await take(KEY_Q)
-		if not await until(func():return row(guest_id).cursor==1 and row(guest_id).age>1.,"skip the wrong station"): return
-		await take()
-		if not await until(func():return p.rail_phase=="gate","matching name and circles open the gate"): return
-		if not await stride(func():return p.rail_phase=="safe","walk to the gate"): return
 		if not await retrieve(): return
 	if not await until(func():return not game.players[1].downed and not game.spectator.active and p.camera.current,"resurrection restores both views",49.): return
 	check(p.rail_phase=="escape" and j().film.is_empty(),"revival never counts as an arrival")
+	if not await until(func():return journey.serial==row(p.peer_id).serial,"control is back on the correct patient"): return
 	p.screen_look(Vector2(-PI/game.sensitivity,0.))
-	if not await stride(func():return p.rail_phase=="stop","back away from the watcher and return to the train","back"): return
+	if not await stride(func():return p.rail_phase=="lock","back away from the watcher and return to the interlock","back"): return
+	if not await join_at("cells"): return
+	check(row(1).x<0. and row(guest_id).x>0. and j().turnback.state=="locked","different sides of the same shutter")
+	if host:
+		if not await stride(func():return Line.lever_near(row(1)),"walk up to the inside lever"): return
+		await take()
+		check(Line.shielded(j()) and j().turnback.state=="locked","the prisoner can signal but cannot release themselves")
+		await shot("inside")
+	if not await join_at("rescue"): return
+	var leave=Trip.new()
+	var crossing=func():
+		if p.rail_phase=="stop": return true
+		leave.advance(c)
+		return false
+	var out=await until(crossing,"one outside lever, two walks through the opening")
+	leave.release()
+	if not out: return
+	check(j().turnback.opened_by==journey.identity(guest_id) and j().film.is_empty(),"the guest rescued the prisoner and both still need to find the right stop")
 	if not await join_at("board-again"): return
 	if not host:
 		if not await until(func():return row(1).phase=="safe","revived passenger also has to use the right stop"): return
+		if not await until(func():return game.spectator.active and game.spectator.target_id==guest_id,"the arrival watches the member who is still aboard"): return
+		await shot("opposite")
 		await step(8)
 		check(j().film.is_empty() and c.public.stage=="home","no countdown bypass")
 		await shot("next-stop")

@@ -31,6 +31,7 @@ func effect(_key:String,_volume:float,_pitch:float=1.): pass
 func max_health() -> float: return 100.
 func busy() -> bool: return false
 func rescue_hint(_j,_p) -> String: return ""
+func passenger_name(_token: String) -> String: return "林宁"
 
 func run():
 	lens=Lens.new()
@@ -48,6 +49,8 @@ func run():
 		await shot(code)
 		match code:
 			"ward": r.d=-1.524
+			"switch": r.t=3.; a.x=-.956*Trial.rail_side(r); a.d=4.16; a.yaw=-.221*Trial.rail_side(r)
+			"print": r.t=3.422; a.d=3.06; a.x=.613
 			"claim": a.x=2.43; a.d=2.66; a.yaw=.14; r.d=6.968; r.x=1.03
 			"veil": r.t=4.112
 			"hooks": a.d=2.056
@@ -71,11 +74,32 @@ func run():
 			downed=false
 		Line.leave(j,"A")
 	var actual=0
-	for i in 4:
+	for i in 6:
 		var place=Line.stop(j,i)
 		if place==Line.SAFE: actual=i
 		Line.start(j,"A",i,"stop")
 		await shot("stop-"+place)
+	# Cover both angles and both positions on the shutter. Use a fresh
+	# serial for every set, and the same serial while a motor is running.
+	Line.leave(j,"A")
+	Line.first_stops(j,{"A":true,"B":true})
+	var turn=j.turnback
+	Line.start(j,"A",turn.cue,"snatch")
+	await shot("seized",false,false,1.693)
+	Line.start(j,"A",turn.cue,"witness")
+	await shot("pulled-away",false,false,2.31)
+	Line.start(j,"A",turn.cue,"call")
+	await shot("return-car")
+	Line.start(j,"A",turn.cue,"reverse")
+	await shot("moving-back",false,false,2.2)
+	await shot("siding",false,false,4.861)
+	turn.state="locked"
+	Line.at_lock(j,"A")
+	await shot("latch")
+	turn.opened_by="A"
+	turn.state="released"; turn.lift=.682
+	await shot("latch-lifting")
+	turn.lift=Line.LIFT
 	Line.start(j,"A",actual,"gate")
 	await shot("gate")
 	Line.start(j,"A",actual,"safe")
@@ -90,9 +114,9 @@ func run():
 	await process_frame
 	quit()
 
-func shot(label:String,observing:=false,contact:=false):
+func shot(label:String,observing:=false,contact:=false,age:=1.68):
 	var row=j.people.A
-	row.age=1.68
+	row.age=age
 	for i in 5:
 		if contact: row.hurt=Trial.BRUISE-(.028+.058*i)
 		lens.present(self,j,"A",self,row,observing,.058 if contact else .1)

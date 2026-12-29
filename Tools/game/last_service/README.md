@@ -20,11 +20,20 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 | island、infirmary | 车身截段、开合门、站牌和两种灯形、病区隔帘及阅片灯箱 |
 | stockroom、concourse | 搬运工、行李牌、输送带、档案柜、铸声厂、出口 |
 | reception | 接应厅、安全闸、回执机、压印头、隔离门和晨光帐篷 |
+| inspector、relay | 剪票员制服、独立面模和双臂，返程车的透窗门、隧道侧壁和双侧隔离闸 |
+| crossing | 双线路基、曲面隧道、信号机和有齿的列检车，车头原点与碰撞前缘重合 |
+| darkroom | 冲洗槽、晾片架、放大机、光圈、底片人和受击时裂开的相纸 |
 
 ## 定位、材质与动作
 
 - 以米为单位，Y 向上，玩家向 -Z 前进。站牌名称及灯数来自 `night_junction.gd`。车道、阀门和掩体沿用 `night_trial.gd` 的坐标。两种行李架的水平占地归一为 1×1，放置时直接按同一份碰撞矩形缩放。
 - `shop.py` 在局部坐标制作曲面并将接触遮蔽烘进顶点色；`mill.py` 按材质合并零件。每个 GLB 的 `LS_材质名` 节点是运行时换材质的接口。保留名称、UV、顶点颜色和原点，不合并独立运动的门扇、手轮、印章等枢轴。
 - `night_cast.gd` 在每个可见房间内共享材质，`night_salt.gdshader` 用同一个时间参数驱动一条鱼的皮、鳃、牙齿和鳍。站台外侧的水窗与沉车内的水面共用 `black_tide`。水面按车厢的 4 米节距和两排灯管的位置计算反光；鱼头位置与水波使用同一套车厢坐标。观战也不读取屏幕或深度贴图。
-- 场景装配在 `night_scenery.gd`，动态反馈在 `night_stage.gd`，回执和接应门的镜头在 `night_cut.gd`。联机与过场的时机由原有旅客状态控制，模型不发放到站资格。
+- 常规场景和分岔救援分别装配在 `night_scenery.gd` 与 `night_return.gd`，动态反馈在 `night_stage.gd`，回执和接应门的镜头在 `night_cut.gd`。联机与过场的时机由原有旅客状态控制，模型不发放到站资格。
 - 病区床头、门号、站名、设备铭牌及接应闸使用 `night_print.gd` 选择 ImageGen 成品牌面，复用 SAFE-07 的搪瓷印刷材质和数字图集。图集在 `assets/safe07/printing/metro/`，行距以实际接缝为准。站名按同一套正式站名和近似站名成对排印，指示灯仍是独立模型，数量和形状直接取自本局车票。
+
+## 返程与分站
+
+- 开门后的抓握、退回站台和目击者看到的拖行用同一个抓人时钟。返程列车的车窗可以看到真实侧壁，指示牌从 `metro/sidings` 取图，按分派到的错站选择整块牌面。
+- 制作错轨隧道时，保持轨道中心在 X = ±1.614 米，模型朝 +Z，车身从车头向 -Z 延伸约 6.34 米。暗房的 `halo` 以 1 米为半径，运行时按 `Trial.LIT_RADIUS` 等比缩放。`night_clinch.gd` 中的两处新受击近景使用车头和裂开的底片，其余六处沿用 `contact.glb`。
+- `dev/qa_night_views.gd` 的 `seized`、`pulled-away`、`moving-back`、`siding`、`latch` 和 `latch-lifting` 对应抓握、目击、行车、停车和开闸。`dev/qa_night_relay.gd` 走真实双人输入，含错站内放弃、观战、赶往同一站做复活任务和两侧交接。统一验收时合并看这两个入口。

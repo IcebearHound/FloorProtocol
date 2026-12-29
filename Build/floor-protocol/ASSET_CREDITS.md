@@ -526,9 +526,9 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 槐荫里站的陶板壁画《过江》、水磨石骨料与 24 款导向和设备标牌（`assets/fieldwork/huaiyin_{dawn,aggregate,signpost,services,marquee,portals,returns,fittings}.png`）由本项目使用 OpenAI ImageGen 原创生成。站厅拱肋、值班室、灯箱、屏蔽门和壁画分片按站体尺寸构造；车次与交接状态由游戏实时绘制。
 
-末班接应的岛式站台、车厢、六种异常遭遇、接应厅和地面接应处（`assets/last_service/*.glb`）由本项目在 `Tools/game/last_service/` 建模。瓷砖与锈蚀层、婚服与行李皮面、面模、阅片灯与寄存票等四张图集（`salt.png`、`passage.png`、`effigies.png`、`carbon.png`）由本项目使用 OpenAI ImageGen 原创生成。车身钢材、站内版画、纱布和旧面具复用工程已有的 `assets/fieldwork/` 素材；站名、信号、回执和人员数量由游戏按本局状态显示。
+末班接应的岛式站台、车厢、剪票员、八种异常遭遇、返程隔离闸、接应厅和地面接应处（`assets/last_service/*.glb`）由本项目在 `Tools/game/last_service/` 建模。瓷砖与锈蚀层、婚服与行李皮面、面模、阅片灯与寄存票、剪票员面模与暗房底片等五张图集（`salt.png`、`passage.png`、`effigies.png`、`carbon.png`、`silver_halide.png`）由本项目使用 OpenAI ImageGen 原创生成。车身钢材、站内版画、纱布和旧面具复用工程已有的 `assets/fieldwork/` 素材；站名、信号、回执和人员数量由游戏按本局状态显示。
 
-地铁的隔离病床牌、站名、到站与返程灯板、接应闸牌、灯笼贴花和票戳（`assets/safe07/printing/metro/`）为本项目用 OpenAI ImageGen 原创的印刷图集。病房号、站台柱号、铸声厂避险编号与 SAFE-07 导视共用数字牌。
+地铁的隔离病床牌、站名、八块错站牌、到站与返程灯板、接应闸牌、灯笼贴花和票戳（`assets/safe07/printing/metro/`）为本项目用 OpenAI ImageGen 原创的印刷图集。病房号、站台柱号、铸声厂避险编号与 SAFE-07 导视共用数字牌。
 
 槐荫里站内的江湾旅行社、槐荫家园、小满橘子汽水、双喜牌水壶广告画及屏蔽门安全贴（`assets/fieldwork/huaiyin_{ferry,daylight,homecoming,neighbours,sills}.png`）由本项目使用 OpenAI ImageGen 原创生成。旅行社和楼盘灯箱的局部动画由游戏着色器实时合成。
 

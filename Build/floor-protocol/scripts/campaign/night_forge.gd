@@ -4,8 +4,10 @@ extends RefCounted
 const Paper=preload("res://scripts/campaign/night_print.gd")
 const Stock=preload("res://scripts/campaign/night_stock.gd")
 const DIRECTORY="res://assets/last_service/"
-const READY=["Mask","Shirt","Face","Veil","Steel","Chipped","Tiles","Stone","Track","Print","Lime","Linen"]
-const FIRST=["hooks","bride","veil","lamp","flood","car","bench","doors","platform","threshold","door","exit"]
+const READY=["Mask","Shirt","Face","Veil","Steel","Chipped","Tiles","Stone","Track","Print","Lime","Linen","Stamp"]
+const FIRST=["hooks","bride","veil","lamp","flood","car","bench","doors","platform","threshold","door","exit",
+	"collector","visor","collector_arm","turn_door","duct","interlock","shutter","handle",
+	"bore","runaway","block_signal","darkroom","enlarger","drying","halo","emulsion","proof"]
 const CONTACT="res://assets/plus_one/contact.glb"
 var library={}
 var cursor=0

@@ -35,7 +35,7 @@ func suspend():
 	hide()
 	room.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
-func change(j: Dictionary,row: Dictionary,r: Dictionary,id: String,code: String,sound):
+func change(route,token: String,j: Dictionary,row: Dictionary,r: Dictionary,id: String,code: String,sound):
 	if stage:
 		set_root.remove_child(stage)
 		stage.queue_free()
@@ -43,7 +43,7 @@ func change(j: Dictionary,row: Dictionary,r: Dictionary,id: String,code: String,
 	stage=Stage.new()
 	stage.store=store
 	set_root.add_child(stage)
-	stage.build(eye,"gate" if code=="film" else code,r,j,row)
+	stage.build(eye,"gate" if code=="film" else code,r,j,row,token,route)
 	clinch=null
 	if code in Trial.HIT:
 		clinch=Clinch.new()
@@ -59,20 +59,72 @@ func change(j: Dictionary,row: Dictionary,r: Dictionary,id: String,code: String,
 		stage.add_child(film)
 		film.setup(stage,j)
 		return
-	var cue={"stop":"metro_chime","gate":"lift_chime","safe":"case_clasp","hooks":"lung_tangle","flood":"lung_wash","ward":"lung_draw","kiln":"lung_joists","claim":"lung_parcel","veil":"bell"}
+	var cue={"stop":"metro_chime","gate":"lift_chime","safe":"case_clasp","hooks":"lung_tangle","flood":"lung_wash","ward":"lung_draw","kiln":"lung_joists","claim":"lung_parcel","veil":"bell",
+		"snatch":"metro_chime","witness":"metro_chime","call":"lift_seal","reverse":"metro_depart",
+		"lock":"locker_rattle","switch":"metro_arrival","print":"lung_shutter"}
 	sound.effect(cue[code],-11.,.866 if code=="veil" else 1.)
+
+func passage_audio(sound,j: Dictionary,t: float):
+	var last=previous.get("age",0.)
+	previous.age=t
+	match stage.kind:
+		"snatch","witness":
+			if last<.684 and t>=.684: sound.effect("step_scrape",-8.,.731)
+			if last<1.472 and t>=1.472: sound.effect("attack_hit",-10.,.84)
+			if last<1.777 and t>=1.777: sound.effect("lung_filament",-11.,.71)
+			if last<3.119 and t>=3.119: sound.effect("lift_seal",-10.)
+		"reverse":
+			if last<2.941 and t>=2.941: sound.effect("metro_arrival",-17.,1.072)
+			if last<4.096 and t>=4.096: sound.effect("metro_chime",-12.)
+		"lock":
+			if last>0. and j.turnback.lift>0. and previous.get("lift",0.)==0.:
+				sound.effect("spindle_return",-7.,.835)
+			if previous.get("lift",0.)<Line.LIFT and j.turnback.lift>=Line.LIFT:
+				sound.effect("lift_chime",-13.)
+			previous.lift=j.turnback.lift
+
+func passage_camera(bob: bool,t: float) -> float:
+	match stage.kind:
+		"snatch","witness":
+			var reach=smoothstep(.68,1.587,t)
+			var grip=smoothstep(1.426,1.68,t)
+			var drag=smoothstep(1.736,3.153,t)
+			var impact=(grip-drag) if bob else 0.
+			if stage.kind=="snatch":
+				eye.position=Vector3(.042*impact,1.579-.169*drag,.071-3.371*drag)
+				eye.rotation=Vector3(-.057+.116*reach+.212*drag,.03*impact,-.143*impact)
+				eye.fov=lerpf(eye.fov,67.,reach)
+			else:
+				eye.position=Vector3(.652,1.601,.682+.09*impact)
+				eye.rotation=Vector3(-.127+.072*drag,.413-.262*drag,.057*impact)
+			return smoothstep(3.179,Line.GRAB,t)
+		"call","reverse":
+			var go=stage.kind=="reverse"
+			var step=smoothstep(4.887,Line.REVERSE,t) if go else 0.
+			var rumble=sin(t*12.83)*.017*smoothstep(0.,.85,t)*(1.-smoothstep(3.42,4.57,t)) if bob and go else 0.
+			eye.position=Vector3(.012+rumble,1.579+rumble,.414-2.248*step)
+			eye.rotation=Vector3(-.021-.069*step,rumble,.51*rumble)
+			eye.fov=76.
+			if go: return smoothstep(5.244,Line.REVERSE,t)
+	return 0.
 
 func space_audio(sound,row,r,who):
 	if not who.downed and row.step-last_step>.905:
 		last_step=row.step
 		foot+=1
-		var shoe="step_metal" if stage.kind in ["kiln","hooks"] else "lung_drip" if stage.kind=="flood" else "step"
+		var shoe="step_metal" if stage.kind in ["kiln","hooks","switch","lock"] else "lung_drip" if stage.kind=="flood" else "step"
 		sound.effect(shoe,-20.,.949 if foot%2 else 1.06)
 	if r.is_empty(): return
 	var clock=previous.get("t",0.)
 	var marks=previous.get("marks",0)
 	var close=Trial.point(row).distance_to(Trial.point(r)) if r.kind in ["ward","claim"] else 0.
 	match r.kind:
+		"switch":
+			if floori(clock/Trial.CROSSING)!=floori(r.t/Trial.CROSSING): sound.effect("metro_arrival",-13.,.92)
+			if fmod(clock,Trial.CROSSING)<1.873 and fmod(r.t,Trial.CROSSING)>=1.873: sound.effect("metro_depart",-12.,1.16)
+		"print":
+			if not Trial.inside_light(row,r) and previous.get("lit",true): sound.effect("lung_shutter",-10.,.869)
+			elif floori(clock*1.8)!=floori(r.t*1.8): sound.effect("case_clasp",-22.,.925)
 		"veil":
 			if Trial.lantern(r)>=2.41 and fmod(clock,5.4)<2.41: sound.effect("bell",-9.,.71)
 			if Trial.lantern(r)>=3.21 and fmod(clock,5.4)<3.21: sound.effect("sleeve_swish",-13.,.628)
@@ -91,7 +143,8 @@ func space_audio(sound,row,r,who):
 		"claim":
 			if marks!=r.marks: sound.effect("case_clasp",-9.)
 			elif floori(clock*1.7)!=floori(r.t*1.7): sound.effect("locker_rattle",clampf(-9.-close,-25.,-10.),.819)
-	previous={"t":r.t,"marks":r.marks}
+	previous.t=r.t; previous.marks=r.marks
+	if r.kind=="print": previous.lit=Trial.inside_light(row,r)
 
 func present(route,j: Dictionary,token: String,person,row: Dictionary,observing: bool,dt: float):
 	var g=route.c.game
@@ -102,12 +155,12 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 	if not j.film.is_empty():
 		id="film-"+str(int(j.film.serial))
 		code="film"
-	if id!=key: change(j,row,r,id,code,g.sound)
+	if id!=key: change(route,token,j,row,r,id,code,g.sound)
 	if not visible or room.render_target_update_mode!=SubViewport.UPDATE_ALWAYS:
 		show()
 		room.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	elapsed+=dt
-	guide.sync(route,j,row,r,person,observing,route.frame)
+	guide.sync(route,j,token,row,r,person,observing,route.frame)
 	var black=0.
 	var bruise=0.
 	var heat=0.
@@ -121,9 +174,13 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 			local_age=0.
 			g.sound.effect("metro_depart",-16.)
 		local_age=t if g.authority else clampf(local_age+dt,t,t+.132)
-		stage.tick(row,r,local_age,dt)
+		stage.tick(j,row,r,local_age,dt)
 		stage.companions(route,j,token,row,dt)
 		space_audio(g.sound,row,r,person)
+		passage_audio(g.sound,j,local_age)
+		var protect=Line.shielded(j)
+		if protect and not previous.get("shield",false): g.sound.effect("bell",-13.,1.113)
+		previous.shield=protect
 		var h=.493 if person.downed else 1.579
 		if g.head_bob and not person.downed: h+=sin(row.step*4.41)*.019
 		var at=Vector3(row.x,h,-row.d)
@@ -141,7 +198,8 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		if clinch:
 			clinch.advance(eye,row.hurt,observing,dt,g.sound)
 			if clinch.visible: guide.hide()
-		black=1.-smoothstep(.0,.283,elapsed)
+		black=maxf(1.-smoothstep(.0,.283,elapsed),passage_camera(g.head_bob,local_age))
+		if code=="print": black=maxf(black,.354*smoothstep(.11,1.16,row.noise))
 		if row.phase=="leaving":
 			black=maxf(black,smoothstep(.648,Line.LEAVE,local_age))
 			if g.head_bob: eye.rotation.z+=.024*smoothstep(.41,Line.LEAVE,local_age)
