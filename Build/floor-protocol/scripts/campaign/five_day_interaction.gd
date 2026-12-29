@@ -212,6 +212,7 @@ func tick(delta: float):
 			if seconds>0:
 				var visible: bool
 				if name in ["D1-01/slip","D2-01/label","D2-01/real_label"]: visible=w.visitors.peek.observing(int(id),name)
+				elif name=="D2-03/tag": visible=w.fuel.observing_plug(c.game.players[id])
 				elif name=="D2-03/empty": visible=w.fuel.observing_empty(int(id))
 				elif name=="D1-05/bag": visible=looking(c.game.players[id],target,true,w.visitors.shop_sequence.evidence_bag())
 				else: visible=looking(c.game.players[id],target,scene)

@@ -11,6 +11,7 @@ const Apartment=preload("res://scripts/campaign/huaiyin_apartment.gd")
 const Lodges=preload("res://scripts/campaign/park_lodges.gd")
 var street_blocks=[]
 var station_survey=false
+var station_offset=Vector2.ZERO
 var badges=[]
 var hover_name=""
 var pointer=Vector2.INF
@@ -135,9 +136,9 @@ func landmarks(lower: bool,apron: bool=false):
 			if b.id=="A02" and stop_marks.any(func(mark):return mark.stop=="home"): continue
 			if b.id=="B05" and stop_marks.any(func(mark):return mark.stop=="shop"): continue
 			var at=Vector2(b.bounds_min[0]+b.bounds_size[0]*.5,b.bounds_min[2]+b.bounds_size[2]*.5)
-			if apron and b.id=="B02": at=Forecourt.SHOP.get_center()
+			if apron and b.id=="B02": at=Forecourt.SHOP.get_center()+station_offset
 			var detail=b.id in ["A07","A08","BoardingHouse","PottingHouse"]
-			badge(screen_point(at),Signs.SITES[b.id],b.title,not detail or zoom>=1.5,10 if detail else 13)
+			badge(screen_point(at),Signs.SITES[b.id],b.title,not detail or zoom>=1.5,10 if detail else 13,Forecourt.RED if b.id=="B02" else Color.TRANSPARENT)
 		for key in Signs.GATES:
 			var gate=chapter.compound_gates.gates.get("compound_"+key)
 			if gate==null: continue
@@ -294,7 +295,9 @@ func _ready():
 	fit_on_open=chapter.handbook.map_frame_request
 	chapter.handbook.map_frame_request=false
 	if below() and zoom<2 and not fit_on_open: locate()
-	station_survey=Forecourt.surveyed(chapter.map)
+	var shift=preload("res://scripts/campaign/campaign_space.gd").offset(chapter,"B02")
+	station_offset=Vector2(shift.x,shift.z)
+	station_survey=Forecourt.surveyed(chapter.map,station_offset)
 	street_blocks=atlas.buildings
 	if chapter.map.has_node("Buildings/ParkLodges"):
 		street_blocks=atlas.buildings.filter(func(b):return b.id!="A05")
@@ -395,7 +398,11 @@ func frame_route():
 	# fraction of a route. Never override a subsequent manual pan or zoom.
 	# The street-scale cap hides a three-metre approach under two symbols.
 	# Only an on-site leg gets the full existing zoom; keep the homeward fit.
-	var near_station=fuel_visit() and origin.y>=-.5 and Forecourt.local_leg(live_route,bounds)
+	var near_station=fuel_visit() and origin.y>=-.5 and Forecourt.local_leg(live_route,bounds,station_offset)
+	if near_station:
+		bounds=bounds.expand(Forecourt.BAY+station_offset).expand(Forecourt.CALL+station_offset)
+		if live_route.key in [Forecourt.Sheet.CLOCK_FACE,Forecourt.Sheet.DESK]:
+			bounds=bounds.expand(Forecourt.CLOCK+station_offset)
 	bounds=bounds.grow(8.)
 	center=bounds.get_center()
 	var room=Vector2(size.x-138,size.y-HEADER-124)
@@ -527,7 +534,7 @@ func _draw():
 	var ahead=Vector2(look.x,look.z).normalized()
 	var apron=false
 	var state={}
-	if not lower and local.y>=-.5 and factor()>=10. and fuel_visit() and Forecourt.APRON.has_point(Vector2(local.x,local.z)):
+	if not lower and local.y>=-.5 and factor()>=10. and fuel_visit() and Forecourt.APRON.has_point(Vector2(local.x,local.z)-station_offset):
 		state=chapter.public.five_day.world.get("fuel",{})
 		apron=Forecourt.print_apron(self,factor(),state)
 	if apron: draw_sight(here,ahead)
@@ -549,9 +556,11 @@ func _draw():
 		var title="目标" if (goal.y<-.5)==lower else ("目标 · 地下" if goal.y<-.5 else "目标 · 地面")
 		var lead=Vector2.ZERO
 		if apron and key==live_route.get("key","") and key.begins_with("five_fuel_"):
-			title="收款窗" if key=="five_fuel_counter" else live_route.title
-			# Stand the flag west of the crate; the handle approach is east.
+			title="领取窗" if key=="five_fuel_counter" else live_route.title
+			# Stand the flag clear of the handle or the two physical buttons.
 			if key=="five_fuel_cart": lead=Vector2.LEFT
+			if key==Forecourt.Sheet.CLOCK_FACE: lead=Vector2.LEFT
+			if key==Forecourt.Sheet.DESK: lead=Vector2.RIGHT
 		badge(point,"flag",title,true,14,DEST,false,lead)
 	for id in chapter.map_pins:
 		var pin=chapter.map_pins[id]

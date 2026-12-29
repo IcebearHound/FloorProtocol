@@ -158,7 +158,7 @@ func run():
 	primary.position=fuel.cart.position+Vector3(0,0,1.2); partner.position=Vector3.ZERO
 	Rules.start_hold(campaign.model,"D2-03","cart",claimant(job,1)); who=claimant(job,1); who.task="cart"; who.held=true
 	await physics_frame; fuel.inputs(1.0/60.0,{1:who}); Rules.hold_tick(campaign.model,1.0/60.0,{1:who})
-	check(fuel.cart_arrived(f.world.fuel) and float(f.holds.cart.progress)>=float(job.seconds),"actual float-residual destination reaches completion instead of stopping at 6.99992 seconds")
+	check(fuel.cart_arrived(f.world.fuel) and float(f.holds.cart.progress)>=float(job.seconds),"a sub-millimetre gap at the cradle still completes the physical travel")
 	fuel.cart.position=fuel.CART_END+Vector3(0,0,.5); primary.position=fuel.cart.position+Vector3(0,0,1.2)
 	fuel.inputs(1.0/60.0,{1:who}); Rules.hold_tick(campaign.model,1.0/60.0,{1:who})
 	check(not fuel.cart_arrived(f.world.fuel) and float(f.holds.cart.progress)<float(job.seconds),"unfinished physical fuel route cannot complete from elapsed time")
@@ -177,8 +177,18 @@ func run():
 	var height=float(f.world.fuel.gate)
 	check(height>0 and height<.3 and f.world.fuel.obstructed,"grid stops above a teammate after more than a full cycle of input")
 	check(is_equal_approx(float(f.holds.isolate.progress),height*float(job.seconds)),"bar stays at the real clearance while blocked")
+	partner.position=fuel.Shift.BAY-Vector3.UP*1.3
+	await physics_frame
+	for i in 12:
+		fuel.inputs(.1,{1:who}); Rules.hold_tick(campaign.model,.1,{1:who})
+	check(f.world.fuel.obstructed and float(f.world.fuel.gate)==height,"teammate clear of the grid but still inside the lane stops the motor")
+	var exit=fuel.Shift.lane_turns(partner.position,fuel.Shift.APPROACH,.88)
+	check(not exit.is_empty() and exit.front().z<fuel.Shift.BAY.z and exit.back().x<fuel.Shift.GATE.x-fuel.Shift.RAIL,"a closed front leaves the north exit and guides around the outer rail")
+	var around=fuel.Shift.trolley_turns(fuel.Shift.RADIO,fuel.Shift.WALK_UP,fuel.Shift.DOCK)
+	check(not around.is_empty() and around.front().z<fuel.Shift.DOCK.z,"the alternate paper route stays on the public side of the parked cart")
 	fuel.inputs(.1,{})
 	check(not f.holds.has("isolate") and float(f.world.fuel.gate)==height,"releasing the lever keeps the actual gate height")
+	check(f.world.fuel.inside==2 and "北侧" in Rules.task_instruction(campaign.model.data,job,2),"releasing the lever leaves the exit instruction with the resident inside")
 	partner.position=fuel.GATE_AT+Vector3(1.4,0,1.4); primary.position=Vector3.ZERO
 	await physics_frame
 	check(Rules.start_hold(campaign.model,"D2-03","isolate",claimant(job,2)).ok,"former obstruction can take over at the lever")

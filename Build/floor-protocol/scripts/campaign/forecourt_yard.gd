@@ -1,0 +1,130 @@
+extends "res://scripts/campaign/field_hardware.gd"
+## Run the public walk down the side of the shop. Vehicle access to 03 is
+## from the pump end only; a 1.4 m personnel exit stays open at the back.
+const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
+const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
+const Lines=preload("res://scripts/campaign/forecourt_lines.gd")
+const NUMBERS=preload("res://assets/fonts/Oswald-Variable.ttf")
+var shell=StaticBody3D.new()
+
+class Fittings extends "res://scripts/campaign/casting_surface.gd":
+	const PALE=Color("d1cdc6")
+
+	func support(at: Vector3):
+		soft(at+Vector3.UP*.041,Vector3(.222,.075,.221),.022,PALE,IRON)
+		box(at+Vector3.UP*.542,Vector3(.096,1.012,.093),Livery.SHADE)
+		for y in [.21,.77,.925]:
+			box(at+Vector3.UP*y,Vector3(.102,.067,.102),BELT if y<.8 else LIGHT)
+		box(at+Vector3.UP*1.044,Vector3(.122,.04,.112),Color.WHITE,ZINC)
+
+	func rail(start: Vector3,end: Vector3):
+		var axis=start.direction_to(end)
+		var span=start.distance_to(end)
+		var rot=Basis(Vector3.UP,-atan2(axis.z,axis.x))
+		for y in [.48,1.055]:
+			rod(start+Vector3.UP*y,end+Vector3.UP*y,.043,Color.WHITE,ZINC)
+			for d in [.14,span-.14]:
+				var sleeve=start+axis*d+Vector3.UP*y
+				rod(sleeve-axis*.085,sleeve+axis*.085,.047,BELT)
+		box((start+end)*.5+Vector3.UP*.179,Vector3(span,.176,.069),PALE,IRON,rot)
+		for idx in 5:
+			var band=start+axis*((idx+.5)*span/5.)+Vector3.UP*.18
+			box(band,Vector3(.129,.147,.074),BELT,PAINT,rot*Basis(Vector3.BACK,-.39))
+
+	func service():
+		var front=Vector3(Sheet.GATE.x,0,Sheet.GATE.z)
+		var north=Vector3(front.x,0,Sheet.REAR)
+		for side in [-1,1]:
+			var offset=Vector3.RIGHT*Sheet.RAIL*side
+			var post=front+offset
+			var foot=north+offset
+			var centre=post.lerp(foot,.5)
+			support(centre); support(foot)
+			rail(foot,centre); rail(centre,post)
+			# Knee braces, motor rail and galvanised column shoes.
+			soft(post+Vector3.UP*.055,Vector3(.32,.11,.368),.03,Color.WHITE,IRON)
+			box(post+Vector3(0,1.591,-.133),Vector3(.12,3.16,.09),PALE,IRON)
+			rod(post+Vector3(0,3.068,-.138),centre+Vector3.UP*1.042,.058,Color.WHITE,IRON)
+			rod(post+Vector3(0,2.508,-.138),centre+Vector3.UP*.491,.033,Color.WHITE,ZINC)
+			# Shallow tyre stops, away from the open pedestrian gap.
+			var shoe=north+Vector3(side*.81,.052,.787)
+			soft(shoe,Vector3(.805,.088,.189),.052,Color.WHITE,RUBBER)
+			for dx in [-.21,.21]: box(shoe+Vector3(dx,.003,0),Vector3(.162,.089,.19),BELT)
+		var end=north+Vector3.RIGHT*.15
+		support(end); rail(north+Vector3.LEFT*Sheet.RAIL,end)
+		# Drain and flush service plates, not an unmodelled open pit.
+		var mid=Vector3(Sheet.BAY.x,.019,Sheet.BAY.z)
+		box(mid,Vector3(.876,.023,2.765),Color.WHITE,IRON)
+		box(mid+Vector3.UP*.012,Vector3(.77,.006,2.634),Color.WHITE,RUBBER)
+		for i in 27:
+			box(mid+Vector3(0,.021,(i-13)*.097),Vector3(.756,.012,.041),PALE,ZINC)
+		for i in [-1,1]:
+			box(mid+Vector3(i*.157,.023,0),Vector3(.028,.016,2.64),PALE,ZINC)
+
+	func header():
+		for x in [-.597,.597]:
+			rod(Vector3(x,.41,0),Vector3(x,1.595,0),.025,PALE,ZINC)
+			box(Vector3(x,1.54,0),Vector3(.162,.059,.171),Livery.PLATE)
+		casting(Vector3.ZERO,Vector3(1.684,1.124,.18),.126,IRON)
+		casting(Vector3(0,0,.093),Vector3(1.608,1.038,.029),.11,PAINT,Livery.WHITE)
+		casting(Vector3(0,0,.114),Vector3(1.537,.966,.023),.092,PAINT,Livery.RED)
+		box(Vector3(0,-.519,.089),Vector3(.784,.074,.085),Livery.OXIDE)
+
+	func blade():
+		for y in [.28,-.28]:
+			box(Vector3(-.91,y,0),Vector3(.388,.062,.07),Color.WHITE,IRON)
+			box(Vector3(-1.083,y,0),Vector3(.057,.26,.176),Color.WHITE,ZINC)
+		casting(Vector3.ZERO,Vector3(1.811,.765,.107),.079,PAINT,Livery.RED)
+		for z in [-.056,.056]:
+			box(Vector3(0,-.321,z),Vector3(1.684,.053,.011),Livery.WHITE)
+
+func solid(at: Vector3,size: Vector3):
+	var shape=CollisionShape3D.new()
+	shape.shape=BoxShape3D.new(); shape.shape.size=size
+	shell.add_child(shape); shape.position=at
+
+func install():
+	name="PublicApron"
+	shell.name="BayRails"
+	shell.collision_layer=1; shell.collision_mask=0
+	add_child(shell)
+	var paint=Lines.new(); paint.paint()
+	paint.mount(self,"TrafficPaint",1,0.).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var yard=Fittings.new(); yard.service()
+	yard.attach(self,"InspectionLane")
+	var gate=Sheet.GATE
+	var depth=gate.z-Sheet.REAR
+	for side in [-1,1]:
+		var x=gate.x+Sheet.RAIL*side
+		solid(Vector3(x,.542,gate.z-depth*.5),Vector3(.124,1.09,depth+.104))
+		solid(Vector3(x,2.35,gate.z),Vector3(.187,4.7,.247))
+	solid(Vector3(gate.x-.78,.542,Sheet.REAR),Vector3(1.965,1.09,.126))
+	for point in [Sheet.CALL,Sheet.CLOCK]:
+		solid(point+Vector3(0,1.13,0),Vector3(1.41,2.01,.294))
+	var island=Fittings.new(); island.header()
+	var plate_mesh=island.bake()
+	for x in [Sheet.ISLAND_01,Sheet.ISLAND_02]:
+		for z in [26.52,40.98]:
+			var root=mount(self,Vector3(x,4.974,z),PI if z<30 else 0.)
+			var metal=MeshInstance3D.new(); metal.mesh=plate_mesh
+			metal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(metal)
+			print_on(root,Vector3(0,.031,.133),"01" if x==Sheet.ISLAND_01 else "02",.986).font=NUMBERS
+			if z<30:
+				plate(root,Vector3(0,-.758,0),Vector3(1.497,.402,.12),INK)
+				print_on(root,Vector3(0,-.754,.064),"工 卡" if x==Sheet.ISLAND_01 else "内 线",.275)
+	# Projecting blade on the shop return, readable before turning the
+	# corner from the west gate. No free-standing obstruction in the walk.
+	var arm=mount(self,Vector3(-107.41,3.118,14.57))
+	var blade=Fittings.new(); blade.blade(); blade.attach(arm,"ServiceBlade")
+	print_on(arm,Vector3(0,.032,-.061),"社区领取  →",.249).rotation.y=PI
+	print_on(arm,Vector3(0,.032,.061),"←  社区领取",.249)
+	var parking=mount(self,Sheet.PARK+Vector3(0,.01,0),PI)
+	var stencil=print_on(parking,Vector3.ZERO,"P    巡线",.74,Color("d8d8bf"))
+	stencil.rotation.x=-PI*.5
+	stencil.visibility_range_end=22.
+	var rule=mount(self,Vector3(gate.x-Sheet.RAIL-.074,.765,gate.z-1.235),-PI*.5)
+	plate(rule,Vector3.ZERO,Vector3(1.46,.386,.045),Livery.OXIDE)
+	print_on(rule,Vector3(0,0,.027),"检修车道   请勿入内",.133)
+	var exit=mount(self,Vector3(gate.x-.78,.776,Sheet.REAR+.084))
+	plate(exit,Vector3.ZERO,Vector3(1.452,.382,.041),Livery.PLATE)
+	print_on(exit,Vector3(0,0,.025),"人员出口   →",.177)

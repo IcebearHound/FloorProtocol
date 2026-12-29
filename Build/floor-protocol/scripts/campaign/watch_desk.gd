@@ -18,7 +18,7 @@ static func errands(apps_ui):
 		var item=Round.INFO[key]
 		var owned=data.get("watch_round",{}).has(key)
 		var text="支线 · "+item.title+"    /    "+item.name
-		var row=apps_ui.card(apps_ui.c.panel_body,text,"从北门出小区，平衡车骑到便利店前停车场，停稳回传亮灯位置。" if key=="board" else "骑摩托经西门去加油站，在外场停稳，给领取备用电源的人探路。")
+		var row=apps_ui.card(apps_ui.c.panel_body,text,"从北门出小区，平衡车骑到便利店前停车场，停稳回传亮灯位置。" if key=="board" else "骑摩托过西门，停进加油站外场的蓝色 P 位，给来领备用电源的人探路。")
 		row.name="WatchErrand_"+key
 		apps_ui.text(row,"首趟 ¥%d   ·   平稳到站另奖 ¥%d"%[item.pay,Round.CLEAN_BONUS],16,MINT)
 		apps_ui.action(row,"查看小队用车" if owned else "去商店看车",open_desk.bind(apps_ui))

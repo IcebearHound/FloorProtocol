@@ -2,10 +2,13 @@ extends "res://scripts/campaign/route_objects.gd"
 ## B02's walk-up counter. The hatch origin is on the sill, directly behind
 ## five_fuel_counter. Keep all stock in this frame even when V8 moves the lots.
 const SILL=Vector3(-110.8,1.30,15.59)
-const LACQUER=Color("265353")
+const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
+const LACQUER=Livery.OXIDE
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 
 static func install(map: Node3D,offset: Vector3):
+	# The station is a street landmark even outside the collection shift.
+	Livery.install(map)
 	var b=new()
 	b.joinery()
 	var host=b.mount(map,"CashWindow",1,0.)
@@ -42,7 +45,7 @@ func glazing(map: Node3D,host: Node3D):
 	# Recess the two fixed panes into slim timber liners. The raised sash
 	# rides on the customer side, forward of the original glazing plane.
 	var liner=map.get_node("Buildings/B03/Window_frame_03").get_active_material(0).duplicate()
-	liner.albedo_color=Color("69909a")
+	liner.albedo_color=Color("a9a5a0")
 	for row in [
 		["Till",Vector3(-.815,.595,0),Vector2(.60,1.19)],
 		["Radio",Vector3(1.33,.595,0),Vector2(1.616,1.19)],
@@ -73,7 +76,7 @@ func counter(map: Node3D,host: Node3D):
 	stock(map,host,"B05/Payment_Terminal","CardReader",Vector3(.316,.083,.245),Vector3(.246,.025,.146),Basis(Vector3.RIGHT,.32)*Basis(Vector3.UP,PI/2))
 	var sign=Label3D.new()
 	sign.name="ServiceSign"; sign.font=FONT; sign.font_size=80; sign.pixel_size=.00116
-	sign.text="收 款 窗 口"; sign.outline_size=0; sign.modulate=PAPER
+	sign.text="值 班 窗 口"; sign.outline_size=0; sign.modulate=PAPER
 	sign.position=Vector3(0,.991,.148)
 	host.add_child(sign)
 	var lamp=task_light(host,Vector3(-.29,1.136,-.108),2.36,1.62)
@@ -112,7 +115,7 @@ func joinery():
 	# Sight stripes on the fixed panes; the forecourt intercom sits in front.
 	for span in [[-.815,.58],[1.33,1.576]]:
 		box(Vector3(span[0],.514,.009),Vector3(span[1],.037,.002),LACQUER)
-		box(Vector3(span[0],.481,.009),Vector3(span[1],.01,.002),SAFFRON)
+		box(Vector3(span[0],.481,.009),Vector3(span[1],.014,.002),Livery.WHITE)
 	# Pair of sash channels and a bent steel pull on the raised leaf.
 	for side in [-1,1]:
 		var x=.517*side
@@ -122,7 +125,7 @@ func joinery():
 		rod(Vector3(side*.197,.81,.104),Vector3(side*.197,.81,.207),.013,STEEL)
 	rod(Vector3(-.21,.81,.196),Vector3(.21,.81,.196),.015,STEEL)
 	rod(Vector3(-.147,.81,.196),Vector3(.147,.81,.196),.018,RUBBER,PAINT)
-	soft(Vector3(0,.99,.125),Vector3(.677,.03,.168),.019,LACQUER,PAINT,FACE)
+	soft(Vector3(0,.99,.125),Vector3(.677,.03,.168),.019,Livery.RED,PAINT,FACE)
 	for side in [-1,1]:
 		rod(Vector3(side*.304,.99,.078),Vector3(side*.304,.99,.145),.009,BRASS)
 	box(Vector3(.513,1.189,-.108),Vector3(3.23,.075,.149),LACQUER)

@@ -7,6 +7,7 @@ const LOWER=preload("res://scripts/held_item_state.gd").LOWER_TIME
 const DETAIL="res://assets/cast_detail/09.res"
 const HOME=-.034
 const OFFER=.158
+const SLIDE_TIME=.71
 const BAR=Vector3(0,.231,-.35)
 const HAND_X={"right":-.124,"left":.093}
 var base: Node3D
@@ -38,7 +39,7 @@ class Press extends "res://scripts/campaign/casting_surface.gd":
 		for edge in [-.471,.232]:
 			soft(Vector3(edge,.007,0),Vector3(.006,.036,.356),.003,IRONWORK,ZINC)
 		for z in [-.188,.188]:
-			soft(Vector3(middle,0,z),Vector3(.682,.024,.006),.003,Color.WHITE,JADE)
+			soft(Vector3(middle,0,z),Vector3(.682,.024,.006),.003,Color.WHITE,IRON)
 		# Tip seats for the actual red and black leads; the strap lies
 		# across a low rubber rib beside its loose end.
 		for at in [Vector3(-.066,.005,.163),Vector3(.094,.005,.153)]:
@@ -88,6 +89,19 @@ func approaching(players: Dictionary) -> bool:
 		if local.z>.32 and local.z<3.94 and absf(local.x)<2.5 and absf(local.y)<2.: return true
 	return false
 
+# One host timestamp drives the actor, the tray and the actual E prompt.
+# A client seeing it half open should neither collect early nor restart
+# the motion when the host is on the other side of the district.
+func offer(body,view: Dictionary,players: Dictionary):
+	var f=view.five_day
+	if not f.done.has("isolate") or f.done.has("power") or f.world.fuel.has("offer_at"): return
+	if is_instance_valid(body) and absf(body.rotation.y)<.08 and approaching(players):
+		f.world.fuel["offer_at"]=float(view.total_time)
+
+func ready(view: Dictionary) -> bool:
+	var state=view.five_day.world.fuel
+	return not state.collected and float(view.total_time)-float(state.get("offer_at",INF))>=SLIDE_TIME
+
 func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,sound=null):
 	var f=view.five_day
 	if not nearby or f.event!="D2-03" or not is_instance_valid(body) or not body.visible:
@@ -96,9 +110,7 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 	var now=float(view.total_time)
 	if now<previous or is_instance_valid(duty) and duty.rig!=body.avatar.skeleton: dismiss()
 	var picked=f.world.fuel.collected
-	if not f.done.has("isolate"): sent=-INF
-	elif sent==-INF and not picked and absf(body.rotation.y)<.08 and approaching(players):
-		sent=now-1. if previous<0. else now
+	sent=float(f.world.fuel.get("offer_at",-INF)) if f.done.has("isolate") else -INF
 	if not picked: taken=-INF
 	elif taken==-INF:
 		position_at_pickup=pan.position.z
@@ -115,7 +127,7 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 		pan.position.z=lerpf(start,HOME,smoothstep(.27,.92,time))
 	else:
 		loadout.show()
-		pan.position.z=lerpf(HOME,OFFER,smoothstep(.07,.71,now-sent)) if sent!=-INF else HOME
+		pan.position.z=lerpf(HOME,OFFER,smoothstep(.07,SLIDE_TIME,now-sent)) if sent!=-INF else HOME
 	# The slide includes its own end stop. Start it under the attendant's
 	# push, not at dialogue end or when a remote player receives the item.
 	if sound and previous>=0. and now-previous<.25:

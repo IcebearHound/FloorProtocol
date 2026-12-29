@@ -1,17 +1,28 @@
 extends "res://scripts/campaign/residential_mesh.gd"
-## B02, in the imported lot's metre space. Keep the original fascia, square
-## lightbox and pump canopy: the station wraps those three draws in place.
+## B02's red enamel and porcelain band. Dress only original, surveyed
+## faces in lot space: no changes to the imported atlas or nearby shops.
 const ENAMEL=preload("res://assets/night_round/petrol_enamel.png")
+const LACQUER=preload("res://shaders/petrol_lacquer.gdshader")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const TYPE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const NUMBER=preload("res://assets/fonts/Oswald-Variable.ttf")
 const FACE=Basis(Vector3.RIGHT,PI*.5)
-const PLATE=Color("263b38")
-const EDGE=Color("ada280")
-const OCHRE=Color("d79442")
-const SHADE=Color("172b2b")
+const RED=Color("ce3026")
+const OXIDE=Color("992c25")
+const WHITE=Color("f6f1e5")
+const PLATE=Color("36373a")
+const EDGE=Color("c5bfb3")
+const OCHRE=Color("ffb72c")
+const SHADE=Color("222328")
 const SIGN=Vector3(-4.00145,4.6067,-6.2131)
 const CANOPY=Vector3(-2.49718,7.06181,11.28337)
+const PYLON=Vector3(-18.024353,5.483556,23.96251)
+const PUMPS={
+	"Fuel_pump_01":Vector3(4.628128,1.5056713,8.624796),
+	"Fuel_pump":Vector3(4.628128,1.5056713,14.053255),
+	"Fuel_pump_03":Vector3(-9.390169,1.5056713,8.624796),
+	"Fuel_pump_02":Vector3(-9.390169,1.5056713,14.053257)
+}
 var letters=SurfaceTool.new()
 
 static func stock(lot: Node3D,key: String,slot: int,atlas: String,at: Vector3) -> MeshInstance3D:
@@ -24,21 +35,19 @@ static func stock(lot: Node3D,key: String,slot: int,atlas: String,at: Vector3) -
 
 # The front and returns have V downwards, U centred on .5. Retain those UVs;
 # put the small break between scans directly under a folded panel seam.
-static func sheet(repeats: float) -> StandardMaterial3D:
-	var m=StandardMaterial3D.new()
-	m.albedo_texture=ENAMEL
-	m.uv1_scale.x=repeats
-	m.uv1_offset.x=-.5*repeats
-	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.roughness=.56
-	m.metallic=.12
+static func sheet(repeats: float,scan: Texture2D=ENAMEL) -> ShaderMaterial:
+	var m=ShaderMaterial.new()
+	m.shader=LACQUER
+	m.set_shader_parameter("stock",scan)
+	m.set_shader_parameter("pigment",Vector3(RED.r,RED.g,RED.b))
+	m.set_shader_parameter("pitch",repeats)
 	return m
 
 static func install(map: Node3D):
 	var lot=map.get_node_or_null("Buildings/B02")
 	if not lot: return
 	# 6twelve_Sign is the separate tall price pylon, NOT the fascia.
-	var pylon=lot.get_node_or_null("6twelve_Sign") as MeshInstance3D
+	var pylon=stock(lot,"6twelve_Sign",0,"6twelve_Sign.png",PYLON)
 	if pylon: Street.landmark(pylon)
 	var shop=stock(lot,"6twelve",1,"Sign.jpg",Vector3(-4.66131,1.84641,-12.47252))
 	var badge=stock(lot,"6twelve_Logo",0,"6twelve.jpg",Vector3(-3.29071,4.62789,-6.21262))
@@ -50,15 +59,10 @@ static func install(map: Node3D):
 		Street.landmark(badge)
 		var eaves=Street.mount(group,lot,"OilDrop",shop.layers)
 		eaves.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var porcelain=StandardMaterial3D.new()
-		porcelain.albedo_color=Color("f4ead0"); porcelain.roughness=.47
-		porcelain.emission_enabled=true; porcelain.emission=Color("ffe6b3")
-		porcelain.emission_energy_multiplier=.14
-		group.letters.set_material(porcelain)
-		group.letters.commit(eaves.mesh)
+		group.fit_letters(eaves)
 		shop.set_surface_override_material(1,sheet(4./.840478))
 		var housing=StandardMaterial3D.new()
-		housing.albedo_color=PLATE; housing.roughness=.43; housing.metallic=.22
+		housing.albedo_color=OXIDE; housing.roughness=.43; housing.metallic=.22
 		badge.set_surface_override_material(0,housing)
 	var island=stock(lot,"The_ceiling",1,"Sign.jpg",CANOPY)
 	if island and not lot.has_node("PumpEaves"):
@@ -68,6 +72,29 @@ static func install(map: Node3D):
 		var rim=Street.mount(edge,lot,"PumpEaves",island.layers)
 		rim.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		island.set_surface_override_material(1,sheet(6./.52497))
+		var lacquer: ShaderMaterial
+		for key in PUMPS:
+			var pump=stock(lot,key,0,"Fuel_pump.png",PUMPS[key])
+			if not pump: continue
+			if not lacquer:
+				var skin=pump.get_active_material(0) as BaseMaterial3D
+				lacquer=sheet(0.,skin.albedo_texture)
+			pump.set_surface_override_material(0,lacquer)
+		if pylon and not lot.has_node("RoadPrices"):
+			var board=new()
+			board.letters.begin(Mesh.PRIMITIVE_TRIANGLES)
+			board.price_faces()
+			var prices=Street.mount(board,lot,"RoadPrices",pylon.layers)
+			prices.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			board.fit_letters(prices)
+
+func fit_letters(part: MeshInstance3D):
+	var porcelain=StandardMaterial3D.new()
+	porcelain.albedo_color=WHITE; porcelain.roughness=.47
+	porcelain.emission_enabled=true; porcelain.emission=Color("ffefd6")
+	porcelain.emission_energy_multiplier=.14
+	letters.set_material(porcelain)
+	letters.commit(part.mesh)
 
 func surface(finish: int) -> StandardMaterial3D:
 	var m=super.surface(finish)
@@ -118,17 +145,39 @@ func cashier():
 	pose=Transform3D(Basis.IDENTITY,Vector3(-3.29071,4.62789,-6.06941))
 	crest()
 
-# Thin folded zinc at the top; a single honey-coloured rolled drip bead
-# wraps from the front onto the returns. No light or transparent pass.
+# The same white belt and narrow red drip bead turn every corner. No
+# floating decals, transparent pass or self-lit paint over the street.
 func hem(width: float,half: float,pitch: float):
 	box(Vector3(0,half-.018,.029),Vector3(width+.06,.073,.091),PLATE)
 	box(Vector3(0,half+.015,.067),Vector3(width+.124,.021,.034),EDGE)
-	box(Vector3(0,.061-half,.013),Vector3(width+.021,.114,.047),SHADE)
-	box(Vector3(0,.077-half,.036),Vector3(width+.067,.059,.018),OCHRE)
-	box(Vector3(0,.003-half,.034),Vector3(width+.066,.035,.081),Color("697569"))
+	box(Vector3(0,.126-half,.027),Vector3(width+.053,.142,.052),WHITE)
+	box(Vector3(0,.047-half,.036),Vector3(width+.067,.044,.04),OXIDE)
+	box(Vector3(0,.003-half,.034),Vector3(width+.066,.035,.081),PLATE)
 	var end=floori((width*.5-.05)/pitch)
 	for i in range(-end,end+1):
-		box(Vector3(i*pitch,.035,.006),Vector3(.029,half*2.-.16,.022),PLATE)
+		box(Vector3(i*pitch,.075,.006),Vector3(.022,half*2.-.23,.022),OXIDE)
+
+# One two-sided skin over the elevated 2.48 x 6 m light boxes. Leave
+# the steel feet, collision and atlas intact. The real price windows
+# are out of service; the only lit number is on the faulty 02 repeater.
+func price_faces():
+	for side in [-1,1]:
+		var rot=Basis(Vector3.UP,side*PI*.5)
+		var root=Transform3D(rot,Vector3(PYLON.x+side*.202,7.25,PYLON.z))
+		pose=root
+		box(Vector3.ZERO,Vector3(2.553,6.009,.045),PLATE)
+		box(Vector3(0,1.462,.032),Vector3(2.513,3.01,.031),RED)
+		box(Vector3(0,-.095,.047),Vector3(2.516,.108,.022),WHITE)
+		glyph(Vector3(0,.489,.063),"槐 荫 里",TYPE,.569,.025)
+		for i in 3:
+			var y=-.66-.901*i
+			box(Vector3(0,y,.032),Vector3(2.41,.79,.037),SHADE)
+			box(Vector3(-.736,y,.056),Vector3(.901,.764,.031),OXIDE)
+			glyph(Vector3(-.736,y,.092),["92","95","0#"][i],NUMBER,.559,.026)
+			for j in 3:
+				box(Vector3(-.029+.45*j,y,.066),Vector3(.294,.07,.023),OCHRE)
+		pose=root*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*1.74),Vector3(0,1.876,.071))
+		crest()
 
 func island_rim():
 	var span=Vector2(21.6749,16.72745)
@@ -150,7 +199,7 @@ func batten(at: Vector3,live: bool):
 	for side in [-1,1]:
 		box(tube+Vector3(.626*side,.021,0),Vector3(.088,.134,.113),Color("a2987d"))
 		rod(tube+Vector3(.519*side,0,0),tube+Vector3(.586*side,0,0),.037,SHADE,PAINT,8)
-	rod(tube-Vector3.RIGHT*.524,tube+Vector3.RIGHT*.524,.033,IVORY if live else Color("64716b"),GLAZE if live else PAINT,8)
+	rod(tube-Vector3.RIGHT*.524,tube+Vector3.RIGHT*.524,.033,WHITE if live else Color("666669"),GLAZE if live else PAINT,8)
 
 # The amber petrol drop and paired pale leaves are pressed into the centre
 # of the round boss. Convex outlines are given clockwise from the street.
@@ -171,7 +220,7 @@ func inset(points: Array,c: Color):
 
 func crest():
 	turn(Vector3.ZERO,[Vector2(.508,-.008),Vector2(.508,.026),Vector2(.487,.048),Vector2(.436,.048),Vector2(.422,.036)],IVORY,PAINT,32,FACE)
-	turn(Vector3.ZERO,[Vector2(.422,.036),Vector2(0,.036)],SHADE,PAINT,32,FACE)
+	turn(Vector3.ZERO,[Vector2(.422,.036),Vector2(0,.036)],OXIDE,PAINT,32,FACE)
 	inset([Vector2(0,.357),Vector2(.143,.112),Vector2(.158,.052),Vector2(.144,-.008),Vector2(.103,-.066),Vector2(.05,-.097),Vector2(0,-.105),Vector2(-.05,-.097),Vector2(-.103,-.066),Vector2(-.144,-.008),Vector2(-.158,.052),Vector2(-.143,.112)],OCHRE)
 	for side in [-1,1]:
 		var leaf=[]

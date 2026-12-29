@@ -2,16 +2,17 @@ extends RefCounted
 ## The registry is part of the story checkpoint. Input, occupied seats,
 ## animation phase and unfinished journeys are deliberately session-only.
 const CLEAN_BONUS=80
+const MOTOR_STOP=preload("res://scripts/campaign/forecourt_shift.gd").PARK
 const KEYS=["board","motorcycle"]
 const INFO={
 	"board":{"name":"平衡车","title":"一线余光","to":"便利店前停车场","price":899,"pay":240,"distance":32.,"goal":Vector3(5.,.37,-65.),"bay":Vector3(-16.1,.165,-17.1)},
-	"motorcycle":{"name":"双座摩托车","title":"西线送电","to":"加油站外场","price":6899,"pay":480,"distance":64.,"goal":Vector3(-102.,.01,18.6),"bay":Vector3(-18.55,.165,-17.1)}
+	"motorcycle":{"name":"双座摩托车","title":"西线送电","to":"加油站外场","price":6899,"pay":480,"distance":64.,"goal":MOTOR_STOP,"bay":Vector3(-18.55,.165,-17.1)}
 }
 const YAW=PI*.87
 const RADIUS=5.8
 const ROUTES={
 	"board":[Vector2(-18.4,-14.45),Vector2(-27.1,-14.15),Vector2(-27.1,-41.),Vector2(-28.,-53.),Vector2(4.8,-54.),Vector2(5.,-65.)],
-	"motorcycle":[Vector2(-20.4,-13.9),Vector2(-26.,-9.),Vector2(-28.,-3.1),Vector2(-44.,-.3),Vector2(-61.,0.),Vector2(-86.,-1.34),Vector2(-101.,-1.34),Vector2(-102.,18.6)]
+	"motorcycle":[Vector2(-20.4,-13.9),Vector2(-26.,-9.),Vector2(-28.,-3.1),Vector2(-44.,-.3),Vector2(-61.,0.),Vector2(-86.,-1.34),Vector2(-101.,-1.34),Vector2(MOTOR_STOP.x,MOTOR_STOP.z)]
 }
 const TURNS={
 	"board":["驶出车位","前往北门路口","沿路向北","穿过北门","沿街向东","便利店前停车场"],

@@ -507,7 +507,17 @@ func _interaction_hint(key: String) -> String:
 	if key=="five_night_window" and c.public.five_day.event=="D3-06" and c.public.five_day.done.has("rest"):
 		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
 		return "[ E ] 凑近窗户  ·  也可以用手电照"
-	if key=="five_fuel_panel" and c.public.five_day.event=="D2-03" and c.public.five_day.done.has("cart") and not c.public.five_day.done.has("tag"): return "看插头"
+	if key.begins_with("five_fuel_") and c.public.five_day.event=="D2-03":
+		if key=="five_fuel_panel" and c.public.five_day.done.has("cart") and not c.public.five_day.done.has("tag"): return "看清橙色插头"
+		if fuel.Shift.panel(key): return fuel.call_hint(key)
+		if key=="five_fuel_counter":
+			var pickup=c.public.five_day.done.has("isolate")
+			var tip=fuel.counter_hint(c.game.local_player,pickup)
+			if not tip.is_empty(): return tip
+			return "[ E ] 从托盘领取" if pickup else "[ E ] 核对社区预约"
+		if key in ["five_fuel_cart","five_fuel_gate"]:
+			var grip=fuel.grip_hint(key,c.game.local_player)
+			if not grip.is_empty(): return grip
 	if key.begins_with("five_laundry_"):
 		# The seated brass bolt is the state indicator. Don't keep an Open
 		# prompt or a third completion caption over it.
@@ -765,6 +775,7 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
 		if code==KEY_E and c.aim()=="five_night_chicken" and Rules.bundle_lost(c.public.five_day): c.request("five_night_cargo","pickup"); return true
 		var aimed=c.aim()
+		if code==KEY_E and aimed.begins_with("five_fuel_") and fuel.press(aimed): return true
 		if code==KEY_Q and reinforcement.rear_photo_offered(c.public,aimed):
 			c.request("five_rear_photo","D3-05","back_door"); return true
 		if code==KEY_E and aimed=="parcel_desk" and counter_pickup.settled(c):
@@ -1027,6 +1038,8 @@ func transact(id: int,action: String,value: String,station: String):
 	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
 	var rule_check=Rules.guard(c.model,event,task,who)
 	if not rule_check.ok: task_refusal(id,action,event,task,attempt,rule_check.text); return
+	if event=="D2-03" and task=="rollcall":
+		if action!="five_act" or not fuel.count_crew(who,value): return
 	if event=="D1-04" and task=="checkout":
 		if action!="five_phone" or value.count("/")>2: return
 		if value.count("/")==2:
@@ -1040,6 +1053,9 @@ func transact(id: int,action: String,value: String,station: String):
 		return
 	if event=="D3-05" and (task.ends_with("_test") or task in reinforcement.DOORS): return
 	if action=="five_hold":
+		if event=="D2-03" and task in ["cart","isolate"]:
+			var reason=fuel.grip_hint(physical_key(station),c.game.players[id])
+			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
 		var physical_reason=preload("res://scripts/campaign/physical_items.gd").task_guard(self,event,task,id)
 		if not physical_reason.is_empty(): task_refusal(id,action,event,task,attempt,physical_reason,"activity"); return
 		if event=="D1-03" and task=="board":
@@ -1325,6 +1341,7 @@ func initialize_event():
 	medical_care.c=c; medical_care._world=weakref(self); medical_care.initialize()
 	evacuation.c=c; evacuation._world=weakref(self); evacuation.initialize()
 	if str(f.world.get("event",""))==event:
+		if event=="D2-03": fuel.align_unused_cart(f)
 		if event=="D5-01" and not f.world.has("broadcast"): tv.initialize(event)
 		if event=="D5-01": siege.initialize(event)
 		if event=="D4-04": lure.loss.initialize()

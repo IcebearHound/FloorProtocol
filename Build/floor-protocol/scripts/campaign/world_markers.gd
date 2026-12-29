@@ -156,6 +156,11 @@ func _process(_delta):
 			# Once we have seen her, the offered hands and her voice should
 			# hold our gaze, not an offscreen arrow over the number on 101.
 			if near and key=="five_aunt" and chapter.five_day.invitation.greeted: active=true
+			if near and key in ["five_fuel_call","five_fuel_clock"]:
+				# Don't cover the carbon copy while aiming at either line key.
+				var to_paper=station-camera.global_position
+				if to_paper.length_squared()<8.4 and -camera.global_basis.z.dot(to_paper.normalized())>.59 and chapter.Reach.accessible(chapter.game.local_player,target,3.):
+					active=true; contact=Vector2.INF
 			if key=="five_evac_steps" and aimed: active=true
 			if near and key in ["pipe","five_wired_speaker"] and chapter.public.get("five_day",{}).get("event","")=="D5-05":
 				# The amber/green pools already identify the two inputs here.

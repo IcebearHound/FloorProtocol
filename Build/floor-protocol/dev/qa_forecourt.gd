@@ -13,7 +13,7 @@ var popup=false
 # on the way home the whole long route must still fit on one sheet.
 func capture_endpoint(tag: String="endpoint"):
 	await super.capture_endpoint(tag)
-	if not (tag.begins_with("fuel-leg-") and tag.ends_with("-map") or tag in ["fuel-map-cart","fuel-map-charge"]): return
+	if not (tag.begins_with("fuel-leg-") and tag.ends_with("-map") or tag in ["fuel-map-cart","fuel-map-rollcall","fuel-map-cards","fuel-map-charge"]): return
 	var view
 	for child in c.panel_body.find_children("*","Control",true,false):
 		if child.get_script()==preload("res://scripts/campaign/phone_map.gd"): view=child; break
@@ -25,6 +25,9 @@ func capture_endpoint(tag: String="endpoint"):
 	var area=Rect2(Vector2(14,view.HEADER+14),view.size-Vector2(28,view.HEADER+28))
 	print("FOREFRAME ",tag," zoom=",view.zoom," start=",here," goal=",there," separation=",here.distance_to(there))
 	check(area.has_point(here) and area.has_point(there),"both ends visible: "+tag)
+	if tag in ["fuel-map-rollcall","fuel-map-cards"]:
+		for point_on_plan in [view.Forecourt.CLOCK,view.Forecourt.CALL,view.Forecourt.BAY]:
+			check(area.has_point(view.screen_point(point_on_plan+view.station_offset)),"both islands and the lane fit together: "+tag)
 	if tag=="fuel-map-charge":
 		check(view.zoom<=3.25,"return trip uses the street sheet")
 	else:
@@ -47,12 +50,17 @@ func watch():
 	if store.charge_panel.contact.playing: sounds.socket=true
 	var audio=c.dialogue_audio
 	var src=audio.current.get("source_key","")
+	if src==store.Shift.DESK and not heard.has(src) and is_instance_valid(audio.current_voice) and audio.current_voice.player.playing:
+		var voice=audio.current_voice.player
+		check(voice is AudioStreamPlayer3D and voice.global_position.distance_to(c.targets[src].global_position)<.12,"101 comes through the 02 speaker, not the house or window")
+		heard[src]=str(audio.current.text)
 	if src in ["fuel_inspection","fuel_intercom"] and not heard.has(src) and is_instance_valid(audio.current_voice) and audio.current_voice.player.playing:
 		var player=audio.current_voice.player
 		# The legacy survey puts the speaker 1.4 m above the .14 m pad.
 		# The sight ray aims lower, at the torso, not at the emitter.
 		var expected=c.ORIGIN+store.Space.point(c,"B02",Vector3(-102,1.54,19.4)) if src=="fuel_inspection" else store.radio.global_position
 		check(player is AudioStreamPlayer3D and player.global_position.distance_to(expected)<.12,"physical voice origin: "+src)
+		if src=="fuel_intercom": check(is_zero_approx(stage.receive.emission_energy_multiplier),"the power lamp stays black while the disconnected set speaks")
 		check(box.is_visible_in_tree() and box.speaker.text==("三号位" if src=="fuel_inspection" else "对讲机"),"live subtitle gives only source: "+box.speaker.text)
 		clips[src]=player.stream.resource_path
 		heard[src]=str(audio.current.text)
@@ -82,6 +90,8 @@ func push():
 	await aim(c.targets.five_fuel_cart)
 	if not check(c.aim()=="five_fuel_cart" and Input.get_vector("left","right","forward","back").is_zero_approx(),"stationary start at actual handle"): return false
 	var origin=p.global_position
+	var distance=store.remaining(c.public.five_day.world.fuel)
+	if not check(distance>10. and store.stage.dispatch.digits.is_visible_in_tree(),"returns start under the canopy beside the damaged price board"): return false
 	key(KEY_E,true,true)
 	for i in 86:
 		held_poll(KEY_E); await step()
@@ -92,19 +102,74 @@ func push():
 	var stopped=store.cart.global_position; var feet=p.global_position
 	var before=store.remaining(c.public.five_day.world.fuel)
 	await step(24)
-	if not check(origin.z-feet.z>.7 and before>1. and before<5.6,"E alone moves both feet and the crate"): return false
+	if not check(origin.z-feet.z>.7 and before>1. and distance-before>.7,"E alone moves both feet and the crate"): return false
 	if not check(stopped.distance_to(store.cart.global_position)<.02 and feet.distance_to(p.global_position)<.02 and not c.public.five_day.holds.has("cart"),"release stops both, retaining the crate position"): return false
 	if not check(p.arm_motion.shown_item==p.held_item.current and p.arm_motion.work_reach==0.,"let go to recover the original equipment"): return false
 	await capture_endpoint("released")
 	key(KEY_E,true,true)
-	for i in 600:
+	for i in 900:
 		if c.public.five_day.done.has("cart"): break
 		held_poll(KEY_E); await step()
 	key(KEY_E,false,true); await step(6)
-	return check(c.public.five_day.done.has("cart") and store.cart_arrived(c.public.five_day.world.fuel) and origin.z-p.global_position.z>5.3,"same stationary view, no W or camera tracking, physical docking completes")
+	return check(c.public.five_day.done.has("cart") and store.cart_arrived(c.public.five_day.world.fuel) and origin.z-p.global_position.z>distance-1.,"same stationary view, no W or camera tracking, physical docking completes")
+
+func fuel_dial() -> bool:
+	var store=c.five_day.fuel
+	var sheet=store.Shift
+	var f=c.public.five_day
+	await aim(c.targets[sheet.DESK])
+	if not check(c.aim()==sheet.DESK and sheet.crew(f) in c.five_day.hint(c.aim()),"work order exposes the accessible number"): return false
+	await capture_endpoint("fuel-order")
+	key(KEY_E); key(KEY_E,false); await step(6)
+	if not check(not c.public.five_day.done.has("rollcall") and not c.public.five_day.world.fuel.has("echo_at"),"paper does not auto-select a line"): return false
+	var wrong=sheet.KEYS[1-sheet.crew_key(f)]
+	await aim(c.targets[wrong])
+	if not check(c.aim()==wrong and "101" in c.five_day.hint(c.aim()),"one physical paddle offers the price number"): return false
+	key(KEY_E); key(KEY_E,false); await step(12)
+	await capture_endpoint("fuel-wrong-line")
+	if not check(c.public.evidence.has("five_line_101") and sheet.calling(c.public.five_day) and not store.stage.dispatch.slip.visible and is_zero_approx(c.public.five_day.world.fuel.gate),"101 answers, but issues no clearance"): return false
+	var stamp=c.public.five_day.world.fuel.echo_at
+	key(KEY_E); key(KEY_E,false); await step(10)
+	if not check(c.public.five_day.world.fuel.echo_at==stamp and not c.public.evidence.has("five_crew_return"),"second 101 press cannot replay the clue or unlock the shutter"): return false
+	for frame in 360:
+		if heard.has(sheet.DESK): break
+		await step()
+	var expected=store.Story.door_reply(f.branches) if "D1-03" in f.history else store.Story.SPOKEN["D2-03/empty"][0]
+	if not check(heard.has(sheet.DESK) and heard[sheet.DESK]==expected[1],"the actual saved voice branch answers"): return false
+	return await super.fuel_dial()
+
+# Same real post-laundry start. Choose the other desk in 邻里互助, pull
+# the right shutter first, try to double count it, then open the left.
+func read_cards() -> bool:
+	var store=c.five_day.fuel
+	var sheet=store.Shift
+	if not await fuel_guidance("rollcall"): return false
+	key(KEY_TAB); key(KEY_TAB,false); await step(4)
+	if not await ready_phone() or not await phone_back_home(): return false
+	if not await actual_button("邻里互助"): return false
+	if not await actual_button("01 岛 · 签退卡"): return false
+	if not check(c.handbook.destination()==sheet.CLOCK_FACE and sheet.checked(c.public.five_day).is_empty(),"pinning 01 does not open any shutters"): return false
+	await capture_endpoint("fuel-map-cards")
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	if not await walk_target("clock",sheet.CLOCK_FACE,point("fuel_clock")): return false
+	await aim(c.targets[sheet.CLOCK_FACE])
+	key(KEY_E); key(KEY_E,false); await step(5)
+	if not check(sheet.checked(c.public.five_day).is_empty(),"the header is not a shortcut"): return false
+	for index in [1,1,0]:
+		var target=sheet.CARDS[index]
+		await aim(c.targets[target])
+		if not check(c.aim()==target and sheet.BADGES[index] in c.five_day.hint(target),"ray selects "+target): return false
+		key(KEY_E); key(KEY_E,false); await step(36)
+		if not check(store.stage.clock.pockets[index].cover.position.y<.91,"shutter opens to reveal the stamped card"): return false
+		if index==1:
+			if not check(sheet.calling(c.public.five_day) and sheet.checked(c.public.five_day).size()==1 and not c.public.evidence.has("five_crew_return"),"one worker cannot be counted twice"): return false
+			await capture_endpoint("fuel-one-card")
+	var state=c.public.five_day.world.fuel
+	return check(sheet.counted(c.public.five_day) and c.public.five_day.done.has("rollcall") and not state.has("receipt_at") and not state.has("echo_at") and not store.stage.dispatch.slip.visible and c.public.evidence.get("five_crew_return",{}).get("source")=="加油站 · 01 岛工卡" and c.handbook.destination()=="five_fuel_gate","the cards alone clear the lane and retire the alternative pin")
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if task_id=="cart": return await push()
+	if task_id=="rollcall" and OS.get_environment("FLOOR_PROTOCOL_FORECOURT_PROOF")=="cards": return await read_cards()
 	if not await super.physical(task_id,move_to_station): return false
 	print("FORECOURT ",task_id," ",c.public.total_time," at ",p.global_position-c.ORIGIN)
 	match task_id:
@@ -118,11 +183,13 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(c.aim()!="service_GasStation_Door_03" and not c.prompt.text.contains("开关门"),"no phantom door prompt over the bay"): return false
 			await step(36); await capture_endpoint("reply")
 		"isolate":
+			if not check(not c.five_day.fuel.stage.dispatch.digits.visible and is_zero_approx(c.five_day.fuel.stage.mast.light_energy),"price and amber inspection light die together"): return false
 			if not check(c.public.five_day.world.fuel.gate>.99 and c.five_day.fuel.stage.handle.position.y<1.04,"the lever follows the actual closing gate"): return false
 			if not check(c.five_day.fuel.stage.limit.emission==c.five_day.fuel.stage.GREEN and c.five_day.fuel.stage.slide_grip.global_position.y<c.five_day.fuel.gate.global_position.y,"the stop lamp and grip reach the bottom with the gate"): return false
 			await capture_endpoint("seated")
 		"power":
 			await step(38)
+			if not check(c.five_day.fuel.cart.is_visible_in_tree() and c.five_day.fuel.stage.crate.visible and not c.five_day.fuel.cart.has_meta("campaign_target"),"spent crate stays at the dock, separate from the pack"): return false
 			if not check(p.inventory.equipped=="portable_power" and p.held_arms.is_visible_in_tree() and not game.ui_block,"the received pack is already on the player's hand"): return false
 			await capture_endpoint("kit")
 	return true

@@ -32,6 +32,14 @@ static func fit(model: Node3D):
 	var base=MeshInstance3D.new(); base.name="RubberFeet"
 	base.mesh=build("station_base")
 	model.add_child(base)
+	# The same scrap follows the real loan pack from tray to inspector
+	# and charging rail. Leave the display, vents and inlet unobstructed.
+	var note=model.get_node("BatteryLabel").duplicate() as Label3D
+	note.name="BellWarning"; note.text="铃一响，就别出脚步声。"
+	note.font_size=48; note.pixel_size=.016/48.; note.outline_size=0; note.modulate=Color("472417")
+	note.double_sided=false
+	note.transform=Transform3D(Basis(Vector3.UP,PI-.038)*Basis(Vector3.RIGHT,-PI*.5),Vector3(0,.3179,-.06))
+	model.add_child(note)
 
 static func kit(holder: Node3D):
 	var part=MeshInstance3D.new(); part.name="SpringKit"
@@ -110,9 +118,9 @@ func baseplate():
 func station():
 	# Front is -Z on the original metre-scale asset.
 	pose.basis=Basis(Vector3.UP,PI)
-	soft(Vector3(0,BELLY+.1405,0),Vector3(.342,.281,.224),.023,Color("b8efdc"),PAINT,Basis.IDENTITY,.011)
+	soft(Vector3(0,BELLY+.1405,0),Vector3(.342,.281,.224),.023,Color("f7b6ae"),PAINT,Basis.IDENTITY,.011)
 	soft(Vector3(0,.281,0),Vector3(.345,.019,.227),.019,DARK,GLAZE)
-	soft(Vector3(0,.299,0),Vector3(.35,.033,.232),.021,Color("b3e8db"),PAINT,Basis.IDENTITY,.008)
+	soft(Vector3(0,.299,0),Vector3(.35,.033,.232),.021,Color("faa5a0"),PAINT,Basis.IDENTITY,.008)
 	# Recessed readout, glass, engraved ID plate and cooling fins.
 	front(Vector3(.053,.217,.115),.159,.094,.013,.012,BOOT,GLAZE)
 	front(Vector3(.053,.217,.122),.147,.083,.011,.009,Color("717878"),METAL)
@@ -125,6 +133,7 @@ func station():
 	for side in [-1,1]:
 		upright(side)
 		port(.081*side)
+	box(Vector3(0,.3163,.06),Vector3(.235,.0014,.038),Color("ffedbe"),GLAZE,Basis(Vector3.UP,-.038))
 	# Dedicated side input, separate from the two capped output sockets.
 	# Station geometry faces the opposite way on the asset's local Y axis.
 	var face=Basis(Vector3.BACK,PI*.5)

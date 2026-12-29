@@ -228,6 +228,8 @@ func clear_approach_intent():
 	approach_intent.clear()
 
 func task_uses_route_key(task: Dictionary,key: String) -> bool:
+	if task.get("id","")=="rollcall" and c.State.FiveDay.Forecourt.calling(c.public.five_day):
+		return key in [c.State.FiveDay.Forecourt.CLOCK_FACE,c.State.FiveDay.Forecourt.DESK]
 	var station=c.State.FiveDay.guide_station(c.public.five_day,task)
 	return not station.is_empty() and station not in c.five_day.phone.STATIONS and c.five_day.physical_key(station)==key
 
@@ -397,7 +399,10 @@ func navigation_route() -> Dictionary:
 			# A shut door or lift is an operation point, not a walkable link.
 			# Once the front leaf is clear, show the real way around it and
 			# out to the lock cover rather than stopping the map inside.
-			if clear_exit: onward=stops.slice(1); onward.append(goal)
+			# A forecourt bend isn't a locked door. Show the whole walk
+			# around the grille and crate, not just the first two metres.
+			if clear_exit or (str(selection.key).begins_with("five_fuel_") and c.public.five_day.event=="D2-03"):
+				onward=stops.slice(1); onward.append(goal)
 			goal=stops[0]
 	output.goal=goal; output.final_goal=selection.goal
 	output.staged=not selection.pin and goal.distance_to(selection.goal)>.65

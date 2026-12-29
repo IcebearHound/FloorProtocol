@@ -48,6 +48,9 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 				var line="帆布我等机器停了再取。"
 				return pair("第二遍",["04 号洗衣机旁 · 我",line],["员工间门后",line],"我说这话时，机器还在转。")
 		"D2-03":
+			if facts.has("five_line_101") and "D1-03" in history:
+				var echo="东西给我。" if b.get("aunt_exposed",false) else "开一下门，就拿个东西。"
+				return pair("拨回我家门外",["昨天 · 门外的人",echo],["今天 · 油岛内线 101",echo],"我明明按的是加油站的内线。","D1-03")
 			if not active or d.has("empty") and d.has("tag"):
 				return pair("插头垂在半空",["三号检修位","这儿漏了！来个人！"],["人走以后 · 旧对讲器","这儿漏了！来个人！"],"在洗衣房，我听过自己的声音。","D2-02")
 		"D2-04":

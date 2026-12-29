@@ -77,10 +77,11 @@ const MIXED_ACTIVITY={
 	"D2-02/admin":"她还在柜台数零钱。员工间里也有人用她的声音叫我。",
 	"D2-02/voice":"我刚在机器前说过的话，门里一个字也没漏。",
 	"D2-02/wedge":"帆布与门楔已带出。洗衣房内传来一声拖动。",
-	"D2-03/cart":"电源箱刚到窗口，三号位有人喊救命。",
-	"D2-03/tag":"三号位的对讲机没插电。",
-	"D2-03/empty":"三号位空了。求救声又响了一遍。",
-	"D2-03/power":"领了电源、测试器和备用固定带。提手下贴着一截纸胶带，还是那种很重的笔迹：「铃一响，就别出脚步声。」",
+	"D2-03/register":"预约单压在托盘下。雨棚底下那车旧电源堵着车道，要推回窗口白框。值班员特意说，02 岛价牌上的数字不能信。",
+	"D2-03/cart":"回收车刚停稳，三号检修位就传来喊声。值班员在窗口报了险，要核实还有谁没出来。",
+	"D2-03/tag":"三号对讲机的橙色插头垂在外面。铜脚露着，电源灯是黑的。",
+	"D2-03/empty":"那人从北边的小口走了。窗台上的对讲机又喊了一遍，一个字都没变。",
+	"D2-03/power":"托盘里有便携电源、测电笔、固定带和备用线路模块。提手下贴着一截纸胶带，还是那种很重的笔迹：「铃一响，就别出脚步声。」",
 	"D2-04/call":"手机地图已标记便利店东侧巷道。",
 	"D2-04/isolate":"测试器确认断路，许可指示亮起。",
 	"D2-04/module":"封装快拆模块接口匹配，卡扣已锁定。",
@@ -112,6 +113,9 @@ const SOURCES={
 	"槐荫站接应员":["actor","evac_receiver"],"车内广播":["device","train_pa"],
 	"工作人员？":["actor","group_0"],"邻居？":["actor","group_2"],"登记员？":["actor","group_1"],"驿站员":["node","parcel_courier"]
 }
+static func door_reply(branches: Dictionary) -> Array:
+	return ["张阿姨？","东西给我。"] if branches.get("aunt_exposed",false) else SPOKEN["D1-03/ask"][0]
+
 static func handles(event: String,task: String="") -> bool:
 	return event.begins_with("D1-") or event.begins_with("D2-") or event.begins_with("D3-") or event.begins_with("D4-") or event=="E-02" and task in ["receiver_stop","receiver_id","receiver_wait","train_pa"]
 
@@ -128,7 +132,7 @@ static func record(model,event: String,task: String,narrative: String,who: Dicti
 		var album=preload("res://scripts/campaign/booth_album.gd")
 		if memory==album.EMPTY: speech=[["披萨店主","……她以前就爱坐窗边。"]]
 		elif memory==album.FRIENDS: speech=[["披萨店主","开业那天，你们这桌最热闹。"]]
-	if key=="D1-03/ask" and model.data.five_day.branches.get("aunt_exposed",false): speech=[["张阿姨？","东西给我。"]]
+	if key=="D1-03/ask": speech=[door_reply(model.data.five_day.branches)]
 	# Keep the true per-campaign identifier in the utterance and evidence.
 	if key=="D1-01/slip": speech=[["周师傅",Sequences.sentence("repair_slip",str(model.data.five_day.codes.repair))]]
 	if key=="D1-01/callback": speech=[["物业值班员 · 原号码",Sequences.sentence("repair_callback",str(model.data.five_day.codes.repair))]]

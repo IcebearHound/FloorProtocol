@@ -181,6 +181,7 @@ func observe():
 func step(t: float,yaw: float,at: float):
 	view.total_time=t; body.rotation.y=yaw
 	channel.current_voice.player.at=at
+	rack.offer(body,view,players)
 	rack.sync(body,view,players,true,channel,self)
 	var hand=rack.duty
 	if sample<0.:
@@ -228,9 +229,11 @@ func exercise(detail: bool):
 	var smooth=true
 	for i in 43:
 		await step(1.4+i*.02,0.,0.)
+		if i==15: check(not rack.ready(view) and rack.pan.position.z>Drawer.HOME,"no grant in mid-travel")
 		smooth=smooth and rack.pan.position.z>=last and rack.pan.position.z-last<.010
 		last=rack.pan.position.z
 	check(smooth and is_equal_approx(last,Drawer.OFFER),"loaded pan rolls out")
+	check(rack.ready(view) and is_equal_approx(float(state.offer_at),1.4),"actual end stop authorizes collection once")
 	check(tray_cues==["drawer_slide"],"one outward slide as the load approaches")
 	await snap("offer")
 	Items.effect(w,"D2-03","power",4)
@@ -269,6 +272,7 @@ func exercise(detail: bool):
 	rack.sync(body,view,players,true,channel,self)
 	check(rack.loadout.visible and is_equal_approx(rack.pan.position.z,Drawer.HOME),"rewound")
 	f.done.isolate=true; rack.dismiss()
+	view.total_time=float(state.offer_at)+Drawer.SLIDE_TIME+.2
 	rack.sync(body,view,players,true,channel,self)
 	rack.sync(body,view,players,true,channel,self)
 	check(is_equal_approx(rack.pan.position.z,Drawer.OFFER),"paused or loaded at counter; do not replay the offer")

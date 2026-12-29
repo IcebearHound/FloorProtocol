@@ -608,6 +608,10 @@ func fuel_follow_public_map() -> bool:
 		await capture_endpoint("fuel-leg-%s-map" % (leg + 1))
 		key(KEY_ESCAPE); key(KEY_ESCAPE, false); await step(3)
 		if not check(not game.ui_block, "closing the map restores walking for the displayed leg"): return false
+		if not is_staged:
+			for bend in c.five_day.fuel.route_waypoints("five_fuel_counter",p.global_position):
+				if not check(Array(route.path).any(func(vertex): return vertex.distance_to(bend)<.65),"full route includes each live forecourt bend"): return false
+				if not await walk("follow drawn public-side bend",bend): return false
 		if not await walk("walk advertised fuel leg %s" % (leg + 1), goal): return false
 		await aim(window)
 		await capture_endpoint("fuel-leg-%s-world" % (leg + 1))
@@ -664,17 +668,42 @@ func fuel_guidance(task_id: String) -> bool:
 	if task_id=="cart":
 		# A checkpoint already behind the public handle has a direct approach.
 		# The side detour is required only when arriving across the crate.
-		if p.position.z<c.five_day.fuel.cart.global_position.z+.7:
-			expected.append(c.five_day.fuel.cart.global_position+Vector3(1.35,0,1.3))
+		var cart=c.five_day.fuel.cart.global_position
+		if p.global_position.z<cart.z+.7:
+			var x=-1.35 if p.global_position.x<cart.x and cart.z-p.global_position.z<5. else 1.35
+			expected.append(cart+Vector3(x,0,1.3))
 	if not check(not map_view.route_points.is_empty() and not map_view.route_text.contains("无可行"),"actual fuel phone map finds public route"): return false
 	for at in expected:
 		if not check(Array(map_view.route_points).any(func(point):return c.map.to_global(point).distance_to(at)<.65),"actual fuel map passes surveyed side waypoint: "+str(at-c.ORIGIN)): return false
 	var destination=c.handbook.destination(); var navigation=c.handbook.navigation
 	navigation.waypoint(c,destination,c.map.to_local(p.global_position),c.targets[destination].global_position-c.ORIGIN)
-	var next_approach=expected[0] if not expected.is_empty() else point("fuel_cart")
+	var call="fuel_clock" if destination==c.five_day.fuel.Shift.CLOCK_FACE else "fuel_call"
+	var next_approach=expected[0] if not expected.is_empty() else point(call if task_id=="rollcall" else "fuel_cart")
 	if not check(navigation.native_reachable and c.map.to_global(navigation.last_goal).distance_to(next_approach)<.1,"actual HUD navigation directs to the next public approach"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	return check(not game.ui_block,"close fuel map restores movement")
+
+func fuel_dial() -> bool:
+	var store=c.five_day.fuel
+	var sheet=store.Shift
+	var console=store.stage.dispatch
+	var f=c.public.five_day
+	if not check(sheet.calling(f) and not c.State.FiveDay.available(c.public,c.State.FiveDay.find_task(c.public,"isolate")),"both observations lead to the phone before the gate"): return false
+	# Read the actual printed extension and select the matching physical key.
+	# Do not send an action directly or assume an invariant left/right answer.
+	if not check(console.paper.is_visible_in_tree() and sheet.crew(f) in console.extension.text,"paper work order at 02"): return false
+	var index=-1
+	for i in 2:
+		if console.keys[i].number.text in console.extension.text: index=i
+	if not check(index>=0 and console.keys[1-index].number.text=="101","one key matches the work order and one matches the price"): return false
+	await aim(c.targets[sheet.KEYS[index]])
+	if not check(c.aim()==sheet.KEYS[index] and sheet.crew(f) in c.five_day.hint(c.aim()),"ray selects the printed number"): return false
+	key(KEY_E); key(KEY_E,false)
+	for frame in 160:
+		if c.public.five_day.done.has("rollcall"): break
+		await step()
+	await step(49)
+	return check(c.public.five_day.done.has("rollcall") and c.public.evidence.has("five_crew_return") and console.slip.is_visible_in_tree() and console.slip.scale.y>.92 and not c.public.five_day.done.has("isolate"),"signed paper dispenses before the lever can move")
 func d1_tool_diagnostic(repair,rig,label: String):
 	var camera=p.camera; var eye=p.global_position+Vector3(0,1.5,0)
 	var query=PhysicsRayQueryParameters3D.create(camera.global_position,camera.global_position-camera.global_basis.z*c.Reach.RANGE,13)
@@ -927,7 +956,18 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await fuel_guidance(task_id): return false
 		# The cart itself is a dynamic obstacle absent from the baked navmesh.
 		# Approach its rear handle by walking around its actual collision box.
-		if not await walk("fuel cart side approach",c.five_day.fuel.cart.global_position+Vector3(1.35,0,1.3)): return false
+		for stop in c.five_day.fuel.route_waypoints("five_fuel_cart",p.global_position):
+			if not await walk("fuel cart side approach",stop): return false
+	if event=="D2-03" and task_id=="rollcall":
+		if not await fuel_guidance(task_id): return false
+		if move_to_station and not await walk_target(task.station,c.five_day.physical_key(task.station),point(task.station)): return false
+		return await fuel_dial()
+	if event=="D2-03" and move_to_station and task_id in ["register","tag","empty","isolate"]:
+		# A route can advance to a second corner while passing the lane.
+		for leg in 4:
+			var stops=c.five_day.fuel.route_waypoints(c.five_day.physical_key(task.station),p.global_position)
+			if stops.is_empty(): break
+			if not await walk("surveyed forecourt bend before "+task_id,stops[0]): return false
 	if event=="D2-03" and task_id=="power":
 		if not await fuel_guidance(task_id): return false
 	if event=="D2-03" and task_id=="charge":
@@ -982,6 +1022,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if event in c.five_day.preparation.boarding.HOUSE_ROUTE_EVENTS or event=="E-02":
 			if not await walk_target(task.station,c.five_day.physical_key(task.station),point(task.station)): return false
 		elif not await walk(task.station,point(task.station)): return false
+	if event=="D2-03" and task_id=="power":
+		for frame in 150:
+			if c.five_day.fuel.drawer.ready(c.public): break
+			await step()
+		if not check(c.five_day.fuel.drawer.ready(c.public),"the host releases the pack when the tray reaches the resident"): return false
 	if event=="D2-03" and task_id=="charge":
 		# The map equips the phone. Take the real item out after closing it
 		# and crossing the doorway, before aiming and using the original E.
@@ -1009,7 +1054,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	elif event=="D2-03" and task_id=="empty":
 		# The observation anchor is the window position; the subject is the
 		# actual inspection bay outside it. Match the production sight guard.
-		var bay=c.ORIGIN+c.five_day.fuel.Space.point(c,"B02",Vector3(-102,1.3,19.4))
+		var bay=c.five_day.fuel.inspection_point()
 		var delta=bay-p.camera.global_position
 		p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
 		await step(2)
@@ -2143,8 +2188,9 @@ func fuel_route():
 		if not await physical(task): return
 		if task in ["cart","tag"]: await capture_endpoint("fuel-"+task)
 	# The figure crosses only once a player looks out from the counter.
-	for task in ["empty","isolate","power","charge"]:
+	for task in ["empty","rollcall","isolate","power","charge"]:
 		if c.public.five_day.done.has(task): continue
+		if task=="rollcall" and c.five_day.fuel.Shift.precleared(c.public.five_day): continue
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")
 		var before_pickup=physical_items.owned(c.public,p.peer_id).duplicate(true) if task=="power" else {}
 		if not await physical(task): return
@@ -2163,7 +2209,7 @@ func fuel_route():
 			if not check(preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id)==owned_before,"inspecting received strap preserves all original fuel supplies"): return
 			if not check(model.has_node("FoldedFixedStrap/ShortFreeEnd") and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.002,"loose end passes through the buckle and the rolled band rests on a palm"): return
 			await capture_endpoint("fuel-held-strap")
-	if not check(c.public.five_day.event=="D2-04","continuous fuel route physically moves crate, isolates inspection area and charges received power"): return
+	if not check(c.public.five_day.event=="D2-04","continuous fuel route moves returns, verifies crew, seals lane and charges the separate loan pack"): return
 	if not await boundary_checkpoint("D2-04"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D2-04": await alley_route()
 func secure_alley() -> bool:

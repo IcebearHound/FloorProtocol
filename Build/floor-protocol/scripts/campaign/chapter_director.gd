@@ -2237,7 +2237,7 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 			nearby=(forward.y<-.2 and alignment>.5) or not State.FiveDay.tasks(public,"bed").is_empty()
 		# A spent target on this crowded bench must not hand its prompt to
 		# the next slot. These actions require a direct hit above.
-		if key in Fruit.TARGETS: continue
+		if key in Fruit.TARGETS or key.begins_with("five_fuel_line_") or key.begins_with("five_fuel_card_"): continue
 		if key in ["five_well_screen","five_well_rubbing"] or key.begins_with("five_bypass_module_"): continue
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.

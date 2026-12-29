@@ -1,12 +1,13 @@
 extends "res://scripts/campaign/casting_surface.gd"
 ## The moving pieces stay separate from the ironwork. No extra pickable
 ## surfaces or mass are attached to the shared collision bodies.
+const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
 
 func switch_box():
 	# Relative to the centre of the gate's right post, facing the window side.
 	casting(Vector3(1.49,1.26,.135),Vector3(.454,.868,.153),.039,IRON)
 	casting(Vector3(1.49,1.26,.208),Vector3(.456,.87,.021),.039,ZINC)
-	casting(Vector3(1.49,1.26,.224),Vector3(.435,.85,.034),.032,JADE)
+	casting(Vector3(1.49,1.26,.224),Vector3(.435,.85,.034),.032,PAINT,Livery.PLATE)
 	for x in [1.307,1.673]:
 		for y in [.876,1.645]: stud(Vector3(x,y,.241),1.2)
 	casting(Vector3(1.49,1.551,.243),Vector3(.349,.121,.015),.012,ZINC)
@@ -52,12 +53,12 @@ func pull_handle():
 		stud(Vector3(x,0,.193),.86)
 
 func crate():
-	soft(Vector3(0,.348,0),Vector3(.648,.445,.464),.031,Color.WHITE,JADE)
+	soft(Vector3(0,.348,0),Vector3(.648,.445,.464),.031,Livery.RED)
 	for y in [.16,.52]:
 		soft(Vector3(0,y,0),Vector3(.67,.052,.491),.026,Color.WHITE,IRON)
 		soft(Vector3(0,y+.019,0),Vector3(.672,.013,.493),.026,Color.WHITE,ZINC)
 	soft(Vector3(0,.564,0),Vector3(.671,.032,.492),.033,Color.WHITE,RUBBER)
-	soft(Vector3(0,.59,0),Vector3(.674,.045,.5),.032,Color.WHITE,JADE)
+	soft(Vector3(0,.59,0),Vector3(.674,.045,.5),.032,Livery.OXIDE)
 	for side in [-1,1]:
 		for x in [-.31,.31]:
 			casting(Vector3(x,.354,side*.218),Vector3(.028,.33,.034),.007,ZINC)
@@ -93,7 +94,7 @@ func crate():
 
 func open_circuit():
 	casting(Vector3(.12,.17,-.163),Vector3(.636,.728,.053),.027,ZINC)
-	casting(Vector3(.12,.17,-.133),Vector3(.602,.694,.019),.022,JADE)
+	casting(Vector3(.12,.17,-.133),Vector3(.602,.694,.019),.022,PAINT,Livery.PLATE)
 	soft(Vector3(.12,-.022,-.008),Vector3(.65,.044,.32),.024,Color.WHITE,IRON)
 	casting(Vector3(.12,.394,-.121),Vector3(.536,.121,.024),.017,RUBBER)
 	for x in [-.145,.385]:

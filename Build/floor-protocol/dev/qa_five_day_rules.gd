@@ -49,8 +49,54 @@ func task_receipts():
 	for key in ["alarm","list","list","log","log","alarm"]: m.act("morning",key,who)
 	check(receipts.size()==3 and m.data.stage=="facility","only first copies and successful alarm count")
 
+func inspection_clearance():
+	for first in ["tag","empty"]:
+		var m=fresh(); Rules.enter(m,"D2-03")
+		var f=m.data.five_day
+		var desk=Rules.find_task(m.data,"rollcall")
+		var gate=Rules.find_task(m.data,"isolate")
+		var contact=context(desk)
+		for step in ["register","cart",first]:
+			check(execute(m,step).ok,"D2-03 first observation "+first+": "+step)
+		check(not Rules.available(m.data,desk) and not Rules.available(m.data,gate),"one observation does not clear the lane")
+		check(execute(m,"tag" if first=="empty" else "empty").ok,"both observation orders work")
+		check(f.messages.filter(func(msg):return msg.get("message_id","")=="D2-03/check_crew").size()==1,"one work order after both clues")
+		check(Rules.available(m.data,desk) and not Rules.start_hold(m,"D2-03","isolate",context(gate)).ok,"desk before shutter")
+		check(not Rules.act(m,"D2-03","rollcall",contact).ok,"paper is not a button")
+		contact.extension=Rules.Forecourt.DECOY
+		check(not Rules.act(m,"D2-03","rollcall",contact).ok and not m.has_fact("five_crew_return"),"price cannot clear the lane")
+		var saved=m.normalize_json(JSON.parse_string(JSON.stringify(m.data)))
+		var index=Rules.Forecourt.crew_key(f)
+		contact.extension=Rules.Forecourt.dial(saved.five_day,index)
+		check(contact.extension==Rules.Forecourt.crew(f) and Rules.Forecourt.dial(f,1-index)=="101","paper and keys agree after restore")
+		check(Rules.act(m,"D2-03","rollcall",contact).ok and m.has_fact("five_crew_return") and Rules.available(m.data,gate),"signed count enables the physical gate")
+		check(not Rules.act(m,"D2-03","rollcall",contact).ok and not Rules.available(m.data,Rules.find_task(m.data,"power")),"no repeat call or early pickup")
+		check(f.messages.filter(func(msg):return msg.get("message_id","")=="D2-03/crew_return").size()==1,"one crew return receipt")
+		# The other desk can be checked by two residents, in either order.
+		# Clearing a card is a physical action, not a caller-supplied badge.
+		m.data=saved.duplicate(true); f=m.data.five_day
+		var reader=context(desk,2); reader.station="fuel_clock"
+		reader.online=[1,2]
+		var badge="17" if first=="tag" else "24"
+		f.world.fuel={"gate":0.,"checked":{}}
+		f.world.fuel.checked[badge]=7.4
+		m.data=m.normalize_json(JSON.parse_string(JSON.stringify(m.data)))
+		f=m.data.five_day
+		check(Rules.guide_station(f,desk)=="fuel_clock" and not Rules.act(m,"D2-03","rollcall",reader).ok and not Rules.available(m.data,gate),"restored one-card inspection cannot clear the lane")
+		f.world.fuel.checked["24" if badge=="17" else "17"]=12.2
+		check(Rules.act(m,"D2-03","rollcall",reader).ok and Rules.available(m.data,gate),"two checked cards also allow the shutter")
+		check(not Rules.act(m,"D2-03","rollcall",contact).ok and m.data.evidence.get("five_crew_return",{}).get("source")=="加油站 · 01 岛工卡","a late phone answer cannot replace physical evidence")
+		# The saved original task set has both observations, but no work
+		# order. Resume actual travel without fabricating the new evidence.
+		m.data=saved; f=m.data.five_day
+		f.world.fuel={"gate":.37}
+		check(not Rules.available(m.data,desk) and Rules.available(m.data,gate),"legacy gate resumes in mid-stroke")
+		for step in ["isolate","power","charge"]: check(execute(m,step).ok,"legacy closeout "+step)
+		check(f.event=="D2-04" and not m.has_fact("five_crew_return"),"no invented receipt after a legacy handoff")
+
 func run():
 	task_receipts()
+	inspection_clearance()
 	var m=fresh()
 	seventh_roll()
 	for path in Rules.ACTION_WORDS:
@@ -183,6 +229,7 @@ func golden_path(branch: String,count: int):
 				continue
 		if chosen.is_empty(): check(false,"unreachable progression "+event+" "+branch); break
 		var who=context(chosen); who.online=range(1,count+1)
+		if event=="D2-03" and chosen.id=="rollcall": who.extension=Rules.Forecourt.crew(m.data.five_day)
 		if chosen.id=="seventh": roll(m,who.online)
 		if chosen.mode!="interact":
 			Rules.start_hold(m,event,chosen.id,who)

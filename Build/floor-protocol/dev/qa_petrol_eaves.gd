@@ -87,20 +87,39 @@ func test():
 	var rim=lot.get_node("PumpEaves")
 	geometry(sign); geometry(rim)
 	check(triangles<=5600 and draws<=4,"detail budget")
+	var board=lot.get_node_or_null("RoadPrices") as MeshInstance3D
+	check(is_instance_valid(board) and board.mesh.get_surface_count()<=2 and not board.is_processing(),"both road faces share one passive assembly")
+	if board:
+		var footprint=board.transform*board.get_aabb()
+		check(footprint.position.y>4.2 and footprint.end.y<10.32 and footprint.size.z<3.01,"replacement panels stay above the road and between the feet")
+		check(footprint.position.x<Eaves.PYLON.x-.193 and footprint.end.x>Eaves.PYLON.x+.193,"the road sign is clad on both sides")
 	var opening=lot.get_node("Glass_003")
 	var sash=opening.transform*opening.get_aabb()
 	var bounds=sign.transform*sign.get_aabb()
 	check(bounds.position.y>sash.end.y+.25 and bounds.end.z< -5.96,"no hanging trim in the raised sash")
 	check((rim.transform*rim.get_aabb()).position.y>6.5,"preserve island headroom")
 	check(shop.mesh.surface_get_material(1)==skin and skin.emission_enabled and road.get_active_material(0)==price,"stock and price pylon unchanged")
+	var pigment=Vector3(Eaves.RED.r,Eaves.RED.g,Eaves.RED.b)
+	check(pigment.x>.72 and pigment.y<.25 and pigment.z<.25,"station is vermilion, not the street utility finish")
 	for item in [shop,pumps]:
-		var paint=item.get_active_material(1)
-		check(paint.albedo_texture==Eaves.ENAMEL and not paint.emission_enabled and paint.uv1_scale.y==1.,"aged, top-up original fascia")
+		var paint=item.get_active_material(1) as ShaderMaterial
+		if not paint:
+			check(false,"missing station lacquer"); continue
+		check(paint.shader==Eaves.LACQUER and paint.get_shader_parameter("stock")==Eaves.ENAMEL and paint.get_shader_parameter("pigment")==pigment,"red coat over original weathering")
 		var uv=item.mesh.surface_get_arrays(1)[Mesh.ARRAY_TEX_UV]
 		var low=1.; var high=0.
 		for p in uv:
 			low=minf(low,p.x); high=maxf(high,p.x)
-		check(absf((high-low)*paint.uv1_scale.x-(4. if item==shop else 6.))<.002,"physical sheet pitch")
+		check(absf((high-low)*float(paint.get_shader_parameter("pitch"))-(4. if item==shop else 6.))<.002,"physical sheet pitch")
+	var rack: ShaderMaterial
+	for key in Eaves.PUMPS:
+		var pump=lot.get_node(key)
+		var coat=pump.get_active_material(0) as ShaderMaterial
+		if not coat:
+			check(false,"untreated pump "+key); continue
+		if not rack: rack=coat
+		check(coat==rack and coat.shader==Eaves.LACQUER and coat.get_shader_parameter("pigment")==pigment and is_zero_approx(coat.get_shader_parameter("pitch")),"shared pump livery "+key)
+		check(coat.get_shader_parameter("stock")==pump.mesh.surface_get_material(0).albedo_texture,"pump keeps original meter and metal "+key)
 	for record in old:
 		var node=record[0]
 		check(node.mesh==record[1] and node.transform==record[2] and node.visible==record[3],"unchanged geometry "+str(node.name))
@@ -108,7 +127,7 @@ func test():
 	lot.position=Vector3(-77,0,23)
 	map.set_meta("prepared_runtime_render",true)
 	Eaves.install(map)
-	check(lot.get_child_count()==before+2 and lot.get_node("OilDrop")==sign and sign.get_parent()==lot,"cached re-entry and compact lot")
+	check(lot.get_child_count()==before+3 and lot.get_node("OilDrop")==sign and sign.get_parent()==lot and lot.get_node_or_null("RoadPrices")==board,"cached re-entry and compact lot")
 	check(lot.find_children("*","CollisionObject3D",true,false).size()==bodies,"original collision only")
 	if DisplayServer.get_name()!="headless" and not output.is_empty():
 		lot.position=Vector3.ZERO
@@ -137,5 +156,8 @@ func shoot(map: Node3D):
 	await frame(camera,"approach",APPROACH,WINDOW,75.)
 	await frame(camera,"stamp",Vector3(-3.1,1.7,1.6),Vector3(-4.,4.16,-6.2),54.)
 	await frame(camera,"island",Vector3(-1.22,1.64,-5.47),Vector3(6.8,4.7,3.),65.)
+	await frame(camera,"canopy",Vector3(-3.,1.68,-4.7),Vector3(-2.4,4.81,4.),72.)
+	await frame(camera,"pump",Vector3(.9,1.66,8.55),Vector3(4.63,1.59,8.62),49.)
+	await frame(camera,"road",Vector3(-5.2,1.66,25.55),Vector3(-18.,6.77,23.96),45.)
 	sun.hide(); sky.ambient_light_energy=.08; sky.background_color=Color("131c28")
 	await frame(camera,"night",APPROACH,Vector3(-2.1,2.9,-6.2),66.)

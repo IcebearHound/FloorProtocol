@@ -561,6 +561,7 @@ func transcript(entry: Dictionary):
 	var speaker="陌生男声" if unknown else local_speaker(entry)
 	if entry.get("source_key","")=="fuel_inspection": speaker="三号位"
 	if entry.get("source_key","")=="fuel_intercom": speaker="对讲机"
+	if entry.get("source_key","")=="five_fuel_call": speaker="02 岛 · 内线 101"
 	if entry.get("source_key","")=="five_laundry_back": speaker="门后"
 	if entry.get("station","")=="five_laundry_washer": speaker="我" if int(entry.actor)==c.game.multiplayer.get_unique_id() else "同伴"
 	textbox.present(speaker,str(entry.text),str(entry.id)); textbox.show()

@@ -124,8 +124,15 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("admin"): return "柜台那位也转过头。刚才叫我进去的，\n明明是她的声音。"
 			if d.has("load"): return "「帆布我等机器停了再取。」\n机器太响，我说得格外慢。"
 		"D2-03":
+			if facts.has("five_crew_return"):
+				if Rules.Forecourt.counted(f): return "两张卡。两枚红章。十三点四十。\n签退钟的分针已经走到十二了。"
+				return "回执上印着十三点四十，两人签退。\n我看了眼手机。两点整。"
+			if facts.has("five_line_101") and "D1-03" in f.get("history",[]): return "我按了 101。\n昨天我家门外的声音，从油岛里传出来了。"
 			if d.has("empty") and d.has("tag"): return "那人已经走远了。旧对讲器还在喊。\n插头就垂在我眼前。"
-			if d.has("cart"): return "一听见有人喊，我就想过去。\n洗衣房那位临走时怎么说的来着？"
+			if d.has("empty"): return "他出了围栏。那一声却没跟他走，\n倒像是一直在我右手边。"
+			if d.has("tag"): return "我想把音量拧大一点。\n顺着电线一看，插头就在窗外晃。"
+			if d.has("cart"): return "他一喊，我脚都迈出去了。\n值班员隔着玻璃也在找他。"
+			if d.has("register"): return "值班员指了指雨棚下的旧电源。\n又特意嘱咐我，价牌屏上的数不对。"
 		"D2-04":
 			if d.has("seventh"): return "我欠了欠身，算是还她一礼。\n再抬头，腕子上系了根红绸。"
 			if d.has("escape"): return END[id]
@@ -346,6 +353,9 @@ static func options(c) -> Array:
 	var stock=inventory.contents()
 	for task in c.task_focus.ordered(c):
 		var station=Rules.guide_station(f,task)
+		if f.event=="D2-03" and task.id=="rollcall" and c.handbook.tracked_event==f.event:
+			if c.handbook.tracked_place==Rules.Forecourt.CLOCK_FACE: station="fuel_clock"
+			elif c.handbook.tracked_place==Rules.Forecourt.DESK: station="fuel_call"
 		var key=c.five_day.physical_key(station) if not station in c.five_day.phone.STATIONS and station!="" else ""
 		var needed=Physical.errand_item(str(f.event),str(task.id))
 		var gear=""
