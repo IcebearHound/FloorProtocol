@@ -75,7 +75,7 @@ func loose(out: Array,s: Dictionary,item: String,ready:=0):
 		out.append(job)
 
 func fuse_steps(out: Array,s: Dictionary,p):
-	if s.get("power_done",false): return
+	if s.get("power_done",false) or preload("res://scripts/campaign/safe07_fault.gd").on_grid(s): return
 	if s.get("fuses_installed",false):
 		add_task(out,"power","校准主配电",false,"从左到右看上排灯窗，拨下方同图案的开关。",{"area":"主配电面板"})
 		return

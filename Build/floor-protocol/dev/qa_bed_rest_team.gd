@@ -94,7 +94,6 @@ func ward_bed(id: int):
 	var slot=int(ward.profile(id).bed)
 	var at=c.map.to_local(c.targets[ward.BED_KEYS[slot]].global_position)
 	at.y=0.
-	if ward.room_for(slot)=="safe_room_left": at.x=clampf(at.x,-10.3,-4.55)
 	var peer=game.players[id]
 	peer.global_position=c.map.to_global(at); peer.target_pos=peer.position
 	if id!=1: c.ready_peers[id]=true

@@ -3668,6 +3668,9 @@ func safe07_walk_anchor(label: String,at: Vector3) -> bool:
 		if not await walk_line("original SAFE-07 hall route: "+label,c.map.to_global(stop)): return false
 	return await walk_line("original SAFE-07 approach: "+label,c.map.to_global(at))
 
+func safe07_chart_matches(record: Dictionary,shown: Dictionary) -> bool:
+	return not record.is_empty() and shown.get("record",false)
+
 func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictionary:
 	# Sample scene and pixels at the same real rendered frame. Encoding continues
 	# on the existing isolated Image worker while native game ticks remain enabled.
@@ -3713,7 +3716,7 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 			var patient_record=safe.CounterService.record_for(c.public,token)
 			var shown=service.get("medical",{})
 			var hand_distances=shown.get("wrist_error",{})
-			valid=valid and not patient_record.is_empty() and shown.get("record",false) and hand_distances.size()==2 and hand_distances.values().all(func(distance):return distance<.12)
+			valid=valid and safe07_chart_matches(patient_record,shown) and hand_distances.size()==2 and hand_distances.values().all(func(distance):return distance<.12)
 		if phase=="take":
 			var shown=service.get("take",{})
 			safe07_serving_id=int(shown.get("bowl",0))
@@ -3836,9 +3839,7 @@ func safe_intake_route():
 	safe07_evidence["door"]=door_observation
 	var bed_key=str(safe.BED_KEYS[bed]); var target=c.targets[bed_key]
 	var bedside=c.map.to_local(target.global_position); bedside.y=0
-	# Beds 2/6 have their reach centre near the partition. Stand in the real
-	# narrow bedside lane, with original collision and target areas unchanged.
-	if door=="safe_room_left": bedside.x=clampf(bedside.x,-10.3,-4.55)
+	# The widened partition leaves a full bedside lane in both wings.
 	if not await walk_line("original front lane inside assigned SAFE-07 room",c.map.to_global(Vector3(bedside.x,0,-3.15))): return
 	if not await walk_line("original side of personally assigned SAFE-07 bed",c.map.to_global(bedside)): return
 	await aim(target)
@@ -3981,12 +3982,78 @@ func morning_to_facility():
 		if not check(c.aim()=="morning_log","reader has its own interaction, not "+c.aim()): return
 		key(KEY_E); key(KEY_E,false); await step(9)
 		if not check(c.public.evidence.has("morning_log") and not safe.serving_bowls[0].visible,"log and missing bowl visible after revisiting the counter"): return
-	if not await safe07_walk_anchor("report contradiction",Vector3(0,0,5.5)): return
-	if not await morning_conversation("alarm","alarm"): return
-	await step(28)
+	if not c.public.has("safe07_dispatch"):
+		if not await safe07_walk_anchor("report contradiction",Vector3(0,0,5.5)): return
+		if not await morning_conversation("alarm","alarm"): return
+	if not check(c.active and c.public.stage=="morning" and c.public.has("safe07_dispatch") and c.safe_guidance().key=="transfer_lift" and not game.ui_block,"the report releases the listener and calls the physical car without moving them"): return
+	await take_transfer()
+
+func take_transfer():
+	var landing=c.safe07.transfer
+	var threshold=landing.global_position
+	var waiting=threshold+Vector3.FORWARD*2.22
+	if not await safe07_walk_anchor("seven lift lobby",c.map.to_local(waiting)): return
+	await aim(c.targets.transfer_lift)
+	for tick in 190:
+		if landing.stop.collision_layer==0: break
+		await step()
+	if not check(c.active and landing.stop.collision_layer==0 and not c.public.safe07_dispatch.has("full_at"),"car waits at the landing, with a clear sill, until everyone walks in"): return
+	await capture_endpoint("lift-recalled")
+	if not await walk_line("walk into the transfer car",threshold+Vector3.BACK*1.31): return
+	await step(5)
+	if not check(c.public.safe07_dispatch.has("full_at"),"the car senses a passenger only beyond the door"): return
+	if not await walk_line("change mind before closing",threshold+Vector3.FORWARD*.95): return
+	await step(85)
+	if not check(c.active and not c.public.safe07_dispatch.has("full_at") and landing.stop.collision_layer==0,"stepping out cancels automatic departure"): return
+	if not await walk_line("walk back inside the same car",threshold+Vector3(.23,0,1.84)): return
+	for tick in 145:
+		if landing.stop.collision_layer!=0: break
+		await step()
+	if not check(c.active and landing.stop.collision_layer==1 and p.position.z>threshold.z+.6,"in-car interlock engages without trapping a body in the track"): return
+	await step(134)
+	if not check(not c.objective_hud.visible,"no walking arrow points back at a seat during descent"): return
+	await capture_endpoint("lift-descending")
+	await step(135)
+	if not check(c.active and landing.cabin.count_text.text.contains("02") and c.public.safe07_dispatch.aboard==1,"phantom second contact never changes the host roster"): return
+	await capture_endpoint("lift-extra")
+	p.yaw=0.; p.pitch=0.; await step(3)
+	var original=p.position-threshold
+	for tick in 215:
+		if not c.active: break
+		await step()
+	while game.campaign_loading.busy: await process_frame
 	if not check(not c.active and c.public.stage=="facility" and game.state.get("campaign_mode",false) and is_instance_valid(c.facility_story),"the original actor enters the active facility"): return
-	check(c.public.evidence.has("morning_return") and c.model.data.has("facility_snapshot") and game.state.containers.has("supply_campaign"),"meal decision and B-07 reach the first rolling facility save")
+	if not check(c.public.evidence.has("morning_return") and c.model.data.has("facility_snapshot") and game.state.containers.has("supply_campaign"),"meal decision and B-07 reach the first rolling facility save"): return
+	var dock=c.facility_story.landing
+	var s=game.state
+	if not check(s.has("intake_arrival") and (p.position-dock.global_position).distance_to(original)<.14 and absf(p.yaw)<.08,"same position and facing inside the lower car"): return
+	if not check(not c.actions.textbox.visible and c.actions.transcript_until==0,"the intercom caption does not cover the returning passenger"): return
+	await capture_endpoint("lift-brake")
+	await step(145)
+	if not check(not s.intake_arrival.has("trip_at") and dock.stop.collision_layer==0 and dock.visitor.is_empty(),"no incident or double in the occupied car"): return
+	check(dock.last_track==dock.Track.OFFLOAD and dock.path_legs[0].visible and dock.path_legs[0].rotation.y<0.,"the live floor strip leads out towards admissions")
+	if not check(dock.fault.on_grid(s) and not game.guidance.catalogue().any(func(job):return job.key=="power" or job.get("cue",{}).get("fuses",false)),"no repair job exists on a healthy feeder, even in the phone map"): return
+	await capture_endpoint("lift-open")
+	if not await walk_line("step into the facility lobby",Vector3(0,0,16.14)): return
+	# Turn back at eye height: the extra passenger is in the doorway,
+	# not on the overhead floor number.
+	p.yaw=PI; p.pitch=0.; await step(106)
+	if not check(s.intake_arrival.has("trip_at") and not s.power_done and dock.stop.collision_layer==1,"last exit secures the empty car before the accident"): return
+	while s.elapsed<s.intake_arrival.trip_at-1.1: await step()
+	await process_frame
+	if not check(not dock.visitor.is_empty(),"duplicate returns only after the real passenger has stepped off"): return
+	var carries_bowl=c.public.evidence.has("morning_bowl")
+	if not check(dock.visitor.body.appearance==p.avatar.appearance and dock.visitor.item.has_node("RiceAndStew")==carries_bowl,"the returning double carries the chosen bowl or the retained stub"): return
+	if not check(dock.status=="乘员超数" and dock.tag.text==c.facility_story.custody.stamp,"the duplicate wristband matches the numbered B-07 drawer"): return
+	check(dock.last_track==dock.Track.RETURN and dock.path_legs[0].rotation.y>0.,"the shut-door knock reverses the floor signal")
+	await capture_endpoint("lift-echo")
+	while s.elapsed<s.intake_arrival.trip_at+.32: await step()
+	await process_frame
+	if not check(dock.visitor.is_empty() and dock.stop.collision_layer!=0 and dock.fault.quiet(s),"the trip closes the shaft before the alarm, without an instant repair instruction"): return
+	check(dock.last_track==dock.Track.DARK and not dock.path_legs[0].visible,"the relay cuts the strip before any repair pointer appears")
+	if not check(not dock.fault.on_grid(s) and game.guidance.catalogue().any(func(job):return job.get("cue",{}).get("fuses",false)),"a real trip opens the backup path while the HUD lets the alarm play"): return
 	await capture_endpoint("facility-arrival")
+	c.facility_story.checkpoint()
 
 func refuge_device(kind: String) -> bool:
 	var station=c.five_day.refuge_radio.STATION[kind]

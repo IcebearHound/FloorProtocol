@@ -15,26 +15,13 @@ static func intake(parent: Node3D):
 func intake_hall():
 	for side in [-1,1]:
 		# Cove the public side of each opening; stop at the door leaves.
-		for span in [[4.,6.06],[9.96,1.84]]:
+		for span in [[5.52,3.01],[11.12,4.18]]:
 			var x=span[0]*side
 			box(Vector3(x,1.049,-1.875),Vector3(span[1],.102,.067),ENAMEL)
 			box(Vector3(x,1.103,-1.863),Vector3(span[1],.017,.076),STEEL,METAL)
 			box(Vector3(x,.186,-1.885),Vector3(span[1],.045,.061),JADE)
-		for x in [7.018,8.987,.992]:
+		for x in [7.018,8.987]:
 			box(Vector3(x*side,1.28,-1.881),Vector3(.064,2.56,.068),ENAMEL)
-		for z in [1.72,5.66]:
-			# Framed wall storage and supply dividers, shallow enough to
-			# leave the walking lane beside each check-in desk unobstructed.
-			locate(Vector3(10.905*side,1.536,z),-side*PI*.5)
-			box(Vector3.ZERO,Vector3(2.4,1.058,.078),NAVY)
-			for i in 4:
-				var x=-.882+i*.588
-				box(Vector3(x,0,.048),Vector3(.567,.995,.114),JADE if z<3 else ENAMEL)
-				box(Vector3(x,.281,.112),Vector3(.201,.104,.016),IVORY)
-				box(Vector3(x,.282,.122),Vector3(.137,.034,.006),ENAMEL)
-				for j in 4: box(Vector3(x,-.288-.039*j,.11),Vector3(.32,.016,.024),RUBBER)
-				tube([Vector3(x-.209,-.143,.103),Vector3(x-.209,-.143,.154),Vector3(x-.209,.049,.154),Vector3(x-.209,.049,.103)],.014,STEEL)
-			pose=Transform3D.IDENTITY
 	for i in 3:
 		var at=[Vector3(-7,.955,3),Vector3(7,.955,3),Vector3(0,.955,-5)][i]
 		var tint=[ENAMEL,CLAY,NAVY][i]
@@ -55,15 +42,15 @@ func intake_hall():
 		box(Vector3(0,-.95,1.68),Vector3(.798,.008,.038),tint)
 	pose=Transform3D.IDENTITY
 	for side in [-1,1]:
-		box(Vector3(side*1.273,.004,3.147),Vector3(.044,.006,9.866),JADE)
-		box(Vector3(side*1.341,.004,3.147),Vector3(.015,.006,9.866),IVORY)
+		box(Vector3(side*1.273,.004,2.49),Vector3(.044,.006,8.61),JADE)
+		box(Vector3(side*1.341,.004,2.49),Vector3(.015,.006,8.61),IVORY)
 	# Canteen rack on the far wall, not on the chapter's serving surface.
-	locate(Vector3(-2.345,0,-7.909))
-	for x in [-1.119,1.119]:
+	locate(Vector3(-2.254,0,-7.909))
+	for x in [-1.065,1.065]:
 		box(Vector3(x,1.79,.04),Vector3(.063,1.566,.08),STEEL,METAL)
 	for level in 2:
 		var h=1.291+.617*level
-		box(Vector3(0,h-.026,.188),Vector3(2.45,.052,.378),JADE)
+		box(Vector3(0,h-.026,.188),Vector3(2.322,.052,.378),JADE)
 		for i in 3:
 			var p=Vector3(-.743+.743*i,h,.181)
 			if i==level:
@@ -73,12 +60,12 @@ func intake_hall():
 func ward(east: bool):
 	var tint=ENAMEL if east else Color("52758a")
 	var center=7.31 if east else -7.31
-	locate(Vector3(center,0,-7.9))
+	locate(Vector3(center,0,-9.9))
 	box(Vector3(0,1.333,.038),Vector3(6.384,.237,.092),tint)
 	for y in [1.205,1.457]:
 		box(Vector3(0,y,.086),Vector3(6.37,.022,.026),STEEL,METAL)
 	for x in ([6.,8.6] if east else [-8.,-5.4]):
-		locate(Vector3(x,1.326,-7.807))
+		locate(Vector3(x,1.326,-9.807))
 		box(Vector3.ZERO,Vector3(.635,.174,.066),IVORY)
 		for j in 3:
 			var p=Vector3(-.236+.105*j,0,.034)
@@ -90,11 +77,11 @@ func ward(east: bool):
 			box(Vector3(0,.713+y,.077),Vector3(.853,.051,.292 if y else .232),tint if y else IVORY)
 	# Privacy tracks run down the side of the bunks. Gather the curtains at
 	# the back, never across a bed reach volume or through the entry door.
-	for x in ([4.39,7.296,10.44] if east else [-10.44,-6.704,-4.394]):
-		locate(Vector3(x,0,-7.82))
-		box(Vector3(0,2.858,2.228),Vector3(.054,.054,4.5),STEEL,METAL)
-		for z in [.24,2.19,4.321]: rod(Vector3(0,2.85,z),Vector3(0,3.201,z),.014,STEEL)
-		for j in 14:
+	for x in ([4.39,7.296,10.44] if east else [-10.44,-6.704,-3.854]):
+		locate(Vector3(x,0,-9.82))
+		box(Vector3(0,2.858,3.21),Vector3(.054,.054,6.42),STEEL,METAL)
+		for z in [.24,2.19,4.321,6.29]: rod(Vector3(0,2.85,z),Vector3(0,3.201,z),.014,STEEL)
+		for j in 7:
 			var k=1 if j%2 else -1
 			var at=Vector3(0,1.685,.046+j*.091)
 			var rot=Basis(Vector3.UP,.832*k)

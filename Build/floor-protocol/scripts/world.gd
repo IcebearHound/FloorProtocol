@@ -320,11 +320,11 @@ func _process(delta):
 		var flicker=1.0
 		if i==8 and sin(clock*19)>.94: flicker=.48
 		var warning=game.is_yellow() if game and game.phase=="playing" else false
-		item.light.light_color=Color("e9af57") if warning and layout.at(item.pos).ch==0 else item.color
+		item.light.light_color=Color("e9af57") if warning and layout.at(item.pos).ch==0 else item.get("backup_tint",item.color)
 		var test_camera=game.monitoring.region(item.pos) if game and is_instance_valid(game.monitoring) else -1
 		var test=game and float(game.state.get("lamp_tests",{}).get(test_camera,0))>float(game.state.get("elapsed",0))
 		if test: item.light.light_color=Color("f2f5d4")
-		item.light.light_energy=item.base*flicker*(2.2 if test else 1.0)
+		item.light.light_energy=item.base*flicker*(2.2 if test else item.get("feeder",1.))
 		if game and game.state.get("blackout",false) and layout.at(item.pos).ch==0:
 			item.light.light_color=Color("b45845")
 			item.light.light_energy=item.base*.14

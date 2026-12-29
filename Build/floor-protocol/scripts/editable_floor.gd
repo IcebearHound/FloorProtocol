@@ -39,6 +39,8 @@ func bind(world):
 		if target.has("inside"): target.inside+=delta
 	world.dressing.upgrade_baked_lockers()
 	load("res://scripts/campaign/shift_fittings.gd").facility(self)
+	var links=preload("res://scripts/campaign/safe07_annexes.gd").new()
+	links.fit(self,world)
 	for portal in world.layout.portals:
 		var door=world.doors[portal.key]
 		portal.pos=door.root.global_position
@@ -54,6 +56,7 @@ func bind(world):
 		light.omni_shadow_mode=OmniLight3D.SHADOW_CUBE if compatibility else OmniLight3D.SHADOW_DUAL_PARABOLOID
 	load("res://scripts/ward_finish.gd").fit(self,world)
 	load("res://scripts/ward_service.gd").fit(self,world)
+	preload("res://scripts/campaign/safe07_plant.gd").install(self,links.frames)
 	world.reception_npc=load("res://scripts/staff_avatar.gd").new(); world.add_child(world.reception_npc)
 	world.reception_npc.build(false,0); world.reception_npc.global_transform=data.reception_spawn.global_transform
 	world.spawn_threat_views()

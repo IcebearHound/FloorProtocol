@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The console and its optics read the shared round. No secondary
 ## combination, personal inventory or local success timer grants power.
 const Supply=preload("res://scripts/campaign/custody_tray.gd")
+const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 const Glass=preload("res://shaders/phase_window.gdshader")
 const Paint=preload("res://shaders/worn_enamel.gdshader")
 const AMBER=Color("ffac45")
@@ -15,6 +16,7 @@ var fires=[]
 var windows=[]
 var needles=[]
 var levers=[]
+var gauges=[]
 var chute=[]
 var clips=[]
 var sockets=[]
@@ -122,6 +124,21 @@ func install(g):
 	bench_light.light_specular=.26
 	spill=light(self,Vector3(.36,.4,.43),ON,0.,2.36)
 	spill.light_specular=.08
+	# Side cells are part of the fitted enclosure, not the loose legacy
+	# panel. Both inspection and first-person views see the same pointers.
+	var bays=g.world.find_child("FacilityJoinery",true,false)
+	if bays and bays.has_node("Switchroom/Millwork"):
+		var wall=bays.get_node("Switchroom/Millwork")
+		preload("res://scripts/render_layers.gd").set_mask(wall,wall.layers|HARDWARE)
+		for side in [-1,1]:
+			for x in [-.235,.235]:
+				# The inset gauge faces are behind the removable centre
+				# cassette. Reference the millwork, not its interaction ray.
+				var face=wall.to_global(Vector3(24.5-.233,1.769,-16.+1.248*side+x))
+				var pivot=mount(self,to_local(face))
+				plate(pivot,Vector3(0,.041,0),Vector3(.009,.164,.003),WIRE)
+				disk(pivot,Vector3(0,0,.002),.0176,.006,INK)
+				gauges.append(pivot)
 	add_child(inspection)
 	inspection.build(g,self)
 
@@ -174,23 +191,29 @@ func sync(g,delta: float):
 	var s=g.state
 	var installed=2 if s.fuses_installed else int(s.get("fuses_inserted",0))
 	var now=float(s.elapsed)
+	var grid=Fault.on_grid(s)
 	if s.power_done and (not prior_done or not started or powered_at>now):
 		powered_at=now if started else now-3.
 	if not s.power_done: powered_at=-1.
 	prior_done=s.power_done
 	var age=now-powered_at if s.power_done else -1.
-	var active=s.fuses_installed and not s.power_done
+	var active=s.fuses_installed and not s.power_done and not grid
 	cooling=active and now<s.repair_next
 	var trip=cooling and s.repair_step==0
 	var wave=.5+.5*sin(now*5.4)
 	hover=inspection.hover if inspection.active else -1
-	var tint=ALERT if trip else ON if s.power_done else AMBER
-	status.text="跳闸" if trip else "供电" if s.power_done else "蓄能" if cooling else "合闸" if active else "缺相"
+	var tint=ALERT if trip else ON if s.power_done or grid else AMBER
+	status.text="市电" if grid else "跳闸" if trip else "供电" if s.power_done else "蓄能" if cooling else "合闸" if active else "缺相"
 	var level=1.-clampf((s.repair_next-now)/maxf(.01,s.get("breaker_delay",.95)),0.,1.)
 	for i in charge.size():
 		lamp(charge[i],ALERT if trip else AMBER,1.2 if cooling and i<level*charge.size() else 0.)
 	status.modulate=tint
-	lamp(load_lamp,tint,.72+wave if not s.power_done else 1.12)
+	lamp(load_lamp,tint,1.12 if s.power_done or grid else .72+wave)
+	for i in gauges.size():
+		# Two incoming cartridges, then bus voltage and connected load.
+		var reading=1. if grid or s.power_done else float(installed>i) if i<2 else float(s.repair_step)/3.
+		var target=2.29-reading*(2.82+.134*i+.018*sin(now*8.4+i))
+		gauges[i].rotation.z=lerpf(gauges[i].rotation.z,target,1.-exp(-delta*9.)) if started else target
 	for i in 2:
 		var fitted=i<installed
 		var unit=chute[i]
@@ -199,7 +222,7 @@ func sync(g,delta: float):
 		unit.position.z=move_toward(unit.position.z,z,delta*.83) if started else z
 		var angle=0. if fitted and unit.position.z<.093 else -1.4
 		for dog in clips[i]: dog.rotation.y=move_toward(dog.rotation.y,angle,delta*7.) if started else angle
-		var eligible=i==installed and is_instance_valid(g.local_player) and g.local_player.inventory.amount("fuse",g.local_player)>0
+		var eligible=not grid and i==installed and is_instance_valid(g.local_player) and g.local_player.inventory.amount("fuse",g.local_player)>0
 		lamp(fires[i],ON if fitted else AMBER,1.16 if fitted else 2.1 if hover==i+3 and eligible else .69+wave if eligible else 0.)
 	for i in 3:
 		var code=int(s.sequence[i])
@@ -214,7 +237,7 @@ func sync(g,delta: float):
 		needles[i].set_shader_parameter("glow",ON if up else ALERT if hit else PAPER)
 		needles[i].set_shader_parameter("level",1.3 if hover==i and not cooling and not up else .66 if (active and not cooling) or up else .19)
 		lamp(borders[i],ALERT if hit else ON if up else AMBER,1.12 if hit or up or (hover==i and active and not cooling) else 0.)
-	meter=12 if s.power_done else int(s.repair_step)*4
+	meter=12 if s.power_done or grid else int(s.repair_step)*4
 	if age>=.84:
 		meter=13
 		if not glitch and age<1.5:

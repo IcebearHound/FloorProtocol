@@ -93,7 +93,7 @@ static func aim(h,key: String):
 static func draw(h,key: String):
 	var g=h.game; var s=g.state; var p=g.local_player
 	if key=="power":
-		if s.power_done or not g._near(p,key) or p.downed: return
+		if s.power_done or not g._near(p,key) or p.downed or preload("res://scripts/campaign/safe07_fault.gd").on_grid(s): return
 		if s.fuses_installed: Prompt.aim(h.canvas,"E","查看回路")
 		elif p.inventory.amount("fuse",p)>0 and not p.inventory.busy(p):
 			Prompt.aim(h.canvas,"E","插入保险丝" if p.inventory.equipped=="fuse" else "拿出保险丝",565.)

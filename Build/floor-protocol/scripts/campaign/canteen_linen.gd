@@ -13,8 +13,15 @@ var skirt: MeshInstance3D
 var linen: MeshInstance3D
 var torso=0.
 var brow=Basis.IDENTITY
-var fitted_hip=Vector3.INF
-var fitted_collar=Vector3.INF
+# The server can take a step between skeleton updates (several physics
+# ticks per draw). Keep both fitted landmarks on the same moving rig as
+# the fabric, but sample them from the modified bones, not the mesh.
+var hip_anchor=Vector3.INF
+var collar_anchor=Vector3.INF
+var fitted_hip: Vector3:
+	get: return hands.rig.to_global(hip_anchor) if hip_anchor.is_finite() else Vector3.INF
+var fitted_collar: Vector3:
+	get: return hands.rig.to_global(collar_anchor) if collar_anchor.is_finite() else Vector3.INF
 
 func fit(pose_driver):
 	if not pose_driver.joints.has_all(["hips","head","neck","left_arm","right_arm"]): return
@@ -40,9 +47,9 @@ func stitch():
 	if not is_instance_valid(bodice) or not hands.actor.visible: return
 	# Snapshot the fitted endpoints before SkeletonModifier3D restores
 	# the rest of the animation at the end of the rig update.
-	var hip=joint("hips")
-	fitted_hip=hip
-	fitted_collar=joint("neck")
+	hip_anchor=hands.rig.get_bone_global_pose(hands.joints.hips).origin
+	collar_anchor=hands.rig.get_bone_global_pose(hands.joints.neck).origin
+	var hip=fitted_hip
 	var axis=fitted_collar-hip
 	var up=axis.normalized()
 	var across=(joint("left_arm")-joint("right_arm")).slide(up).normalized()

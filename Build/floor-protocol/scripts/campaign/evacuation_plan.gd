@@ -4,14 +4,24 @@ extends Control
 const Ink=preload("res://scripts/registry_skin.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
-const Number=preload("res://assets/fonts/Oswald-Variable.ttf")
-const PAPER=Color("eee6d8")
-const HONEY=Color("ffc483")
-const TEAL=Color("85e6df")
-const BLUEPRINT=Color("0e1e24")
-const DIM=Color("a1bec2")
-const ALARM=Color("ff8268")
+const Sheet=preload("res://scripts/campaign/safe07_map_key.gd")
+const Number=Ink.INDEX
+const PAPER=Sheet.PAPER
+const HONEY=Sheet.GOLD
+const TEAL=Sheet.AQUA
+const BLUEPRINT=Sheet.GROUND
+const DIM=Sheet.DIM
+const ALARM=Sheet.ALERT
 const ROOMS={"pump":"循环泵房","dense":"密集库","medical":"医务","power":"配电","office":"办公区","ward":"隔离病区","archive":"档案室","supply":"设备","reception":"接待处","lounge":"休息室","security":"安保","hub":"观察厅","elevator":"电梯","holding":"核验"}
+const DETAIL_CAPTIONS={
+	"留观":Vector2(-6,14.7),"回执":Vector2(-13.67,4.44),"监控":Vector2(8.99,3.04),
+	"更衣":Vector2(11.,10.),"清点":Vector2(22.4,-.17),"茶水":Vector2(8.89,17.96),
+	"机组":Vector2(15.09,-15.),"开关柜":Vector2(22.31,-15.2),"封存":Vector2(-17.,-8.58),
+	"交收":Vector2(-25.64,-10.66),"装卸廊":Vector2(-11.67,-22.),"转运廊":Vector2(15.,-22.7),
+	"出库":Vector2(-7.,-51.88),"诊疗":Vector2(4.72,-31.92),"人事":Vector2(-17.,-34.62),
+	"护理":Vector2(22.02,-38.93),"一室":Vector2(31.36,-42.),"二室":Vector2(31.36,-37.),
+	"缓冲":Vector2(29.33,-31.24),"泵组":Vector2(7.,-56.8),"调卷":Vector2(-14.1,-44.97)
+}
 const HOME=Vector2(0.,-19.5)
 const MAX_ZOOM=3.5
 var guide
@@ -34,8 +44,12 @@ var controls=[]
 signal chosen(key: String)
 signal spotlight(key: String)
 
+const FacilityDrawing=preload("res://scripts/campaign/safe07_facility_drawing.gd")
+var drawing
+
 func setup(g):
 	guide=g.guidance
+	drawing=FacilityDrawing.survey(g.world)
 	name="EvacuationPlan"
 	clip_contents=true
 	mouse_force_pass_scroll_events=false
@@ -166,24 +180,27 @@ func _process(_delta):
 
 func diagram(layout,zone_id: String,transform: Transform2D):
 	for corridor in layout.corridors:
-		draw_colored_polygon(transform*corridor,Color("334c54"))
+		draw_colored_polygon(transform*corridor,Sheet.PASSAGE)
 	for area in layout.zones:
 		var poly: PackedVector2Array=transform*area.poly
 		var here=zone_id==area.id
-		draw_colored_polygon(poly,Color("684b31") if here else Color("24404b"))
-		poly.append(poly[0])
-		draw_polyline(poly,HONEY if here else Color("77989f"),2. if here else 1.25,true)
+		draw_colored_polygon(poly,Color("684b31") if here else Sheet.FLOOR)
+	Sheet.grid(self,origin,plan_scale)
+	# Zone boundaries identify missions, not walls. Drawing their outlines
+	# would put a solid bar across every new passage into the annexes.
+	if not drawing.shell.is_empty(): draw_multiline(transform*drawing.shell,FacilityDrawing.Details.INK.wall,maxf(1.35,plan_scale*.18),true)
+	FacilityDrawing.Details.draw(self,drawing.fittings,origin,plan_scale)
 	# Leave a gap in each real portal. Brass strokes are the actual
 	# unopened leaves; open leaves withdraw to the hinge.
 	for gate in layout.portals:
 		var at=project(gate.pos)
 		var side=gate.normal.orthogonal()*clampf(plan_scale*.85,5.,19.)
-		draw_line(at-side,at+side,Color("334c54"),4.,true)
+		draw_line(at-side,at+side,Sheet.PASSAGE,4.,true)
 		if not guide.game.world.doors.has(gate.key): continue
 		var leaf=guide.game.world.doors[gate.key]
-		var ink=ALARM if leaf.locked else Color("d2ba90")
+		var ink=ALARM if leaf.locked else Sheet.LEAF
 		if not leaf.opened: draw_line(at-side,at+side,ink,1.6,true)
-		else: draw_line(at-side,at-side+gate.normal*side.length(),Color("83c4b5"),1.4,true)
+		else: draw_line(at-side,at-side+gate.normal*side.length(),Sheet.OPEN,1.4,true)
 
 func ink_path() -> PackedVector2Array:
 	# The route solver samples every half metre. Anti-alias stair steps
@@ -207,23 +224,8 @@ func trace(start: Vector2,transform: Transform2D):
 		var path: PackedVector2Array=transform*ink_path()
 		path[0]=start
 		stroke=path
-		draw_polyline(path,Color("090e12ec"),7.,true)
-		draw_polyline(path,HONEY,3.3,true)
-		for i in range(3,path.size()-1,10):
-			var v=path[i].direction_to(path[i+1])
-			for signum in [-1.,1.]:
-				draw_line(path[i],path[i]-v*6+v.orthogonal()*5*signum,HONEY,2.4,true)
+		Sheet.route(self,path)
 		draw_dashed_line(path[-1],project(job.pos),HONEY,2.,4.,true,true)
-
-func grid():
-	draw_rect(Rect2(Vector2.ZERO,size),BLUEPRINT)
-	var dims=plan_scale*5.
-	for i in range(floori(-origin.x/dims),ceili((size.x-origin.x)/dims)):
-		var x=roundf(origin.x+i*dims)
-		draw_line(Vector2(x,0),Vector2(x,size.y),Color("779fba22" if i%4==0 else "779fba11"))
-	for i in range(floori(-origin.y/dims),ceili((size.y-origin.y)/dims)):
-		var y=roundf(origin.y+i*dims)
-		draw_line(Vector2(0,y),Vector2(size.x,y),Color("779fba22" if i%4==0 else "779fba11"))
 
 func distribute(start: Vector2):
 	# Never merge targets in a crowded room. Small displacements get a
@@ -254,7 +256,10 @@ func crosses_ink(rect: Rect2) -> bool:
 func label_rooms(start: Vector2):
 	var occupied=pins.values()
 	occupied.append(start)
-	var captions=[]
+	# When panning a detail sheet, don't leave half a place name on a
+	# cut edge or print it under the compass, scale or zoom controls.
+	var paper=Rect2(Vector2(5,6),size-Vector2(10,12))
+	var captions=[Rect2(0,0,84,77),Rect2(0,size.y-60,119,60),Rect2(size-Vector2(249,67),Vector2(249,67))]
 	for area in labels:
 		var caption=ROOMS[area.id]
 		var box=Vector2(caption.length()*16+6,21)
@@ -262,13 +267,25 @@ func label_rooms(start: Vector2):
 		for offset in [Vector2.ZERO,Vector2(0,-23),Vector2(0,23),Vector2(-26,0),Vector2(26,0),Vector2(-21,-18),Vector2(21,18),Vector2(21,-18),Vector2(-21,18),Vector2(0,35),Vector2(0,-35)]:
 			var mid=(center+offset).round()
 			var zone=Rect2(mid-box*.5,box)
+			if not paper.encloses(zone): continue
 			if not Geometry2D.is_point_in_polygon(unproject(mid),area.poly): continue
 			if occupied.any(func(point):return zone.grow(13.).has_point(point)): continue
 			if crosses_ink(zone.grow(4.)) or captions.any(func(r): return r.intersects(zone)): continue
 			captions.append(zone.grow(3.))
+			draw_rect(zone,Color(BLUEPRINT,.62))
 			draw_string_outline(Ink.BODY,zone.position+Vector2(0,17),caption,HORIZONTAL_ALIGNMENT_CENTER,box.x,16,4,BLUEPRINT)
 			draw_string(Ink.BODY,zone.position+Vector2(0,17),caption,HORIZONTAL_ALIGNMENT_CENTER,box.x,16,Color("d0e0da"))
 			break
+	if plan_scale<13.: return
+	for title in DETAIL_CAPTIONS:
+		var here=(origin+DETAIL_CAPTIONS[title]*plan_scale).round()
+		var bounds=Rect2(here-Vector2(title.length()*7,9),Vector2(title.length()*14,19))
+		if not paper.encloses(bounds): continue
+		if captions.any(func(r):return r.intersects(bounds)): continue
+		if occupied.any(func(point):return bounds.grow(14.).has_point(point)) or crosses_ink(bounds.grow(4.)): continue
+		captions.append(bounds.grow(2.))
+		draw_string_outline(Ink.BODY,bounds.position+Vector2(0,14),title,HORIZONTAL_ALIGNMENT_CENTER,bounds.size.x,14,4,BLUEPRINT)
+		draw_string(Ink.BODY,bounds.position+Vector2(0,14),title,HORIZONTAL_ALIGNMENT_CENTER,bounds.size.x,14,DIM)
 
 func symbol(key: String) -> String:
 	if key in guide.game.facilities.VALVES: return "water"
@@ -304,32 +321,13 @@ func people(p,start: Vector2):
 	for other in guide.game.players.values():
 		if p==other or other.captured or other.hidden: continue
 		var at=project(other.position)
-		var ink=ALARM if other.downed else Color("b5cff8")
-		draw_circle(at,8.,BLUEPRINT,true,-1.,true)
-		draw_circle(at,5.,ink,true,-1.,true)
-		if at.distance_to(start)>38.:
-			var who=str(other.name_tag).left(8)
-			draw_string_outline(Ink.BODY,at-Vector2(80,12),who,HORIZONTAL_ALIGNMENT_CENTER,160,16,4,BLUEPRINT)
-			draw_string(Ink.BODY,at-Vector2(80,12),who,HORIZONTAL_ALIGNMENT_CENTER,160,16,ink)
-	var facing=Vector2(-sin(p.yaw),-cos(p.yaw))
-	draw_circle(start,15.,Color("0e1e24e9"),true,-1.,true)
-	draw_arc(start,16.,0.,TAU,44,Color(TEAL,.75),1.4,true)
-	draw_colored_polygon(PackedVector2Array([start+facing*13,start+facing.rotated(2.45)*10,start-facing*4,start+facing.rotated(-2.45)*10]),TEAL)
+		Sheet.ally(self,at,other,at.distance_to(start)>38.)
+	Sheet.compass_pointer(self,start,Vector2(-sin(p.yaw),-cos(p.yaw)))
 
 func legend():
-	draw_rect(Rect2(0,0,101,92),Color("0e1e24ed"))
-	Signs.stamp(self,Vector2(34,37),"north",29,PAPER)
-	draw_string(Number,Vector2(57,47),"07",HORIZONTAL_ALIGNMENT_LEFT,-1,31,PAPER)
-	draw_string(Ink.BODY,Vector2(19,77),"设  施  层",HORIZONTAL_ALIGNMENT_LEFT,-1,16,DIM)
-	var length=plan_scale*(5 if zoom<=1.6 else 2)
-	var y=size.y-25
-	draw_rect(Rect2(0,y-45,121,70),Color("0e1e24ed"))
-	draw_string(Number,Vector2(19,y-11),"5 m" if zoom<=1.6 else "2 m",HORIZONTAL_ALIGNMENT_LEFT,-1,17,DIM)
-	draw_line(Vector2(19,y),Vector2(19+length,y),DIM,1.65,true)
-	for x in [19,19+length]: draw_line(Vector2(x,y-4),Vector2(x,y+4),DIM,1.65,true)
-	draw_rect(Rect2(size-Vector2(249,67),Vector2(249,67)),Color("0e1e24e3"))
+	draw_rect(Rect2(size-Vector2(249,67),Vector2(249,67)),Color(BLUEPRINT,.91))
+	Sheet.legend(self,false,plan_scale,5 if zoom<=1.6 else 2)
 	draw_string(Number,size-Vector2(241,30),"%.1f×"%zoom,HORIZONTAL_ALIGNMENT_CENTER,47,18,DIM)
-	draw_rect(Rect2(Vector2.ONE,size-Vector2(2,2)),Color("537580"),false,1.)
 
 func _draw():
 	var game=guide.game; var p=game.local_player
@@ -338,7 +336,7 @@ func _draw():
 	var zone_id="" if job.is_empty() else str(layout.at(job.pos).id)
 	var transform=Transform2D(0.,Vector2.ONE*plan_scale,0.,origin)
 	var start=project(p.global_position)
-	grid()
+	draw_rect(Rect2(Vector2.ZERO,size),BLUEPRINT)
 	diagram(layout,zone_id,transform)
 	trace(start,transform)
 	distribute(start)

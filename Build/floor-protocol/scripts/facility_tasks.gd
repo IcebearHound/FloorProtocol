@@ -35,6 +35,8 @@ func build():
 			game.world.targets[key]["reach"]=2.15
 			game.world.targets[key]["front"]=root.global_basis.z.normalized()
 			panel.install_valve(root,key)
+		else:
+			preload("res://scripts/campaign/safe07_stations.gd").instrument(root,key)
 
 func reset():
 	game.state["facility_done"]={}

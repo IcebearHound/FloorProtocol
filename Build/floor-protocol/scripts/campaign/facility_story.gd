@@ -185,7 +185,9 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	for key in VECTOR_FIELDS:
 		var xyz=record.get(key,[])
 		if xyz.size()==3: p.set(key,Vector3(xyz[0],xyz[1],xyz[2]))
-	if not game.subway.active(): landing.clear_threshold(p)
+	if not game.subway.active():
+		p.position=preload("res://scripts/campaign/safe07_plant.gd").safe_return(p.position)
+		landing.clear_threshold(p)
 	# Disconnect releases a locker for other players. Do not put a reconnecting
 	# player inside an occupied locker or in the obsolete region of a prior act.
 	if p.hidden: game.expedition.cabinets.restore(p,record)

@@ -16,9 +16,11 @@ func safe_intake_route():
 	if not check(is_instance_valid(slip) and slip.serial.is_empty() and not slip.repeated,"no code before the band is issued"): return
 	check(c.handbook.phone.time_text().begins_with("20:"),"arrival meal is at night, before bed")
 	await capture_endpoint("reception-slip")
-	if not await tap_label("查看接待区平面图"): return
+	if not await tap_label("查看交接区平面图"): return
 	var plan=c.panel_body.find_child("ReceptionFloorPlan",true,false)
-	if not check(is_instance_valid(plan) and plan.walls.size()>=4 and plan.is_visible_in_tree(),"native plan contains original room walls"): return
+	if not check(is_instance_valid(plan) and plan.is_visible_in_tree(),"native plan is visible on the player’s phone"): return
+	var walls=plan.details.filter(func(piece): return piece[2]=="wall")
+	if not check(walls.size()>=4 and plan.details==plan.Details.scan(c.map) and not plan.itinerary.route.is_empty(),"the displayed room walls and route match the active building"): return
 	check(plan.pass_view.bed==-1,"no bed highlighted before registration")
 	await capture_endpoint("reception-map")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
@@ -122,7 +124,7 @@ func read_pass(dawn: bool):
 		check(y>=-1 and y+note.size.y<=scroll.size.y+1,"the opened discovery fits on screen without another gesture")
 		await capture_endpoint("duplicate")
 	else:
-		if not await tap_label("查看接待区平面图"): return
+		if not await tap_label("查看交接区平面图"): return
 		var plan=c.panel_body.find_child("ReceptionFloorPlan",true,false)
 		check(is_instance_valid(plan) and plan.pass_view.bed==int(c.safe07.live_row(p.peer_id).bed),"map indicates the same assigned bunk")
 		await capture_endpoint("bed-map")

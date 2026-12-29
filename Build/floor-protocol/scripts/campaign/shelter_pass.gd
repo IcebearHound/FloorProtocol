@@ -68,7 +68,7 @@ func page(apps):
 	var action=apps.text(next,step.text,21)
 	action.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if not step.key.is_empty():
-		var map=apps.action(c.panel_body,"查看接待区平面图",apps.phone.open.bind("map"))
+		var map=apps.action(c.panel_body,"查看交接区平面图",apps.phone.open.bind("map"))
 		map.theme_type_variation="PhonePrimary"
 		map.custom_minimum_size.y=48
 	if c.public.stage=="morning":

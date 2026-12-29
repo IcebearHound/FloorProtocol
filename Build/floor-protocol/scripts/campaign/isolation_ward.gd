@@ -34,15 +34,17 @@ func lattice():
 		# Enclosed bell circuits turn along the crown of each wing.
 		var x=3.72*axis
 		for d in [-.035,.035]:
-			rod(Vector3(x+d,3.119,-7.91),Vector3(x+d,3.119,7.91),.023,IVORY,ZINC)
+			rod(Vector3(x+d,3.119,-7.91),Vector3(x+d,3.119,7.69),.023,IVORY,ZINC)
 			rod(Vector3(-10.91,3.128,1.12*axis+d),Vector3(10.92,3.128,1.12*axis+d),.017,RIM,ZINC)
-		for z in [-6.5,-4.5,-2.5,-1.12,1.12,3.35,5.5,7.7]:
+		for z in [-6.5,-4.5,-2.5,-1.12,1.12,3.35,5.5,7.68]:
 			soft(Vector3(x,3.135,z),Vector3(.194,.122,.139),.017,BLACK,IRON)
 			stud(Vector3(x,3.071,z),1.09,DOWN)
-	for i in range(-9,10):
-		box(Vector3(i*1.146,3.182,0),Vector3(.021,.038,15.93),OLD,ZINC)
-	for i in range(-7,8):
-		box(Vector3(0,3.184,i*1.053),Vector3(21.92,.033,.021),OLD,ZINC)
+	for area in preload("res://scripts/campaign/safe07_structure.gd").SLABS:
+		var mid=area.get_center()
+		for i in range(ceili(area.position.x/1.146),ceili(area.end.x/1.146)):
+			box(Vector3(i*1.146,3.182,mid.y),Vector3(.021,.038,area.size.y),OLD,ZINC)
+		for i in range(ceili(area.position.y/1.053),ceili(area.end.y/1.053)):
+			box(Vector3(mid.x,3.184,i*1.053),Vector3(area.size.x,.033,.021),OLD,ZINC)
 	for x in [-7.,0.,7.]:
 		for z in [-5.,3.]:
 			var rail=1.12*signf(z)

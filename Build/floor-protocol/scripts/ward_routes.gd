@@ -20,7 +20,8 @@ const ONWARD={
 	"medical":"hub","medical_east":"ward","medical_north":"pump",
 	"office":"archive","office_east":"medical","office_north":"dense",
 	"ward":"medical","ward_back":"pump","dense":"office","dense_back":"pump",
-	"pump":"dense","pump_east":"ward","pump_south":"medical"
+	"pump":"dense","pump_east":"ward","pump_south":"medical",
+	"staff":"lounge","custody":"holding","sterile":"medical","dispatch":"pump"
 }
 
 static func faces(portal: Dictionary) -> Vector2:

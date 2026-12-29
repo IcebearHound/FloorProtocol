@@ -212,6 +212,7 @@ func finish_effect_voice(player):
 		player.set_meta("sfx_key",""); player.set_meta("sfx_priority",-1)
 
 static func effect_priority(key: String) -> int:
+	if key.begins_with("safe07_"): return 2
 	if key=="cheek_slap": return 2
 	if key.begins_with("strike_") or key in ["lung_throat","lung_teeth","lung_squall"]: return 2
 	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
@@ -281,6 +282,8 @@ func spatial(key: String,pos: Vector3,volume: float=-10,source: Node3D=null):
 		duck_for_cue(key,samples[key].get_length())
 	p.stream=samples[key]
 	p.pitch_scale=.65 if key.begins_with("locker_") else 1.0
+	# Even directly beneath a siren, leave headroom for the lift motor.
+	p.max_db=-8. if key.begins_with("safe07_") else 3.
 	p.volume_db=volume
 	p.global_position=pos
 	if key.begins_with("enemy_"):
@@ -410,7 +413,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
-	if key=="cheek_slap" or key.begins_with("strike_"): music_duck_left=maxf(music_duck_left,duration+.25)
+	if key=="cheek_slap" or key.begins_with("strike_") or key.begins_with("safe07_"): music_duck_left=maxf(music_duck_left,duration+.25)
 	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","lift_seal","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 

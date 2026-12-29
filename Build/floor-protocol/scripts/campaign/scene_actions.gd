@@ -51,7 +51,8 @@ func setup(chapter,screen: Control):
 	screen.move_child(textbox.choices,c.panel.get_index())
 
 func conversation(key: String) -> bool:
-	if c.safe07.enabled() and key in ["register","medical","meal","alarm"]: return key in ["meal","alarm"] and c.public.stage=="morning"
+	if c.safe07.enabled() and key in ["register","medical","meal","alarm"]:
+		return c.public.stage=="morning" and (key=="meal" or (key=="alarm" and not c.public.has("safe07_dispatch")))
 	if c.five_day.enabled() and c.five_day.conversation(key): return true
 	key=c.Layout.base_key(key)
 	if c.State.Civic.SALES.has(key) or c.State.Civic.JOBS.values().any(func(j):return j.giver==key): return true

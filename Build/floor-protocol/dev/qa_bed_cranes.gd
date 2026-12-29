@@ -76,7 +76,7 @@ func run():
 			var pos=resident.camera.unproject_position(bird.global_position)
 			well_framed=well_framed and line.to_global(Vector3.UP*display.DROP).distance_to(display.anchors[i])<.0001 and (pos/size-Vector2(.5,.5)).length()<.048
 			var box=bird.global_transform*bird.get_aabb()
-			well_framed=well_framed and box.position.y>2.1 and box.end.y<2.58 and box.position.z> -7.686
+			well_framed=well_framed and box.position.y>2.1 and box.end.y<2.58 and box.position.z> -9.686
 		check(well_framed and not origin.is_equal_approx(line.global_transform),"centred sway, wall clearance and fixed hook "+str(i))
 		await still("pillow-%02d"%(i+1))
 		life.sleep_frame(scene,4.61)

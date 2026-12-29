@@ -15,6 +15,8 @@ static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 	var f=view.get("five_day",{})
 	if view.get("stage","")=="morning":
 		match key:
+			"transfer_lift":
+				return ["七号梯","值守台调回了七号梯。\n轿厢点齐人数后才会下行。"]
 			"alarm":
 				if facts.has("morning_bowl"): return ["问值守台","门禁和敲门声都在八点二十。\n那只画圈的碗，有人来领吗？"]
 				if facts.has("morning_stub"): return ["问值守台","门禁和敲门声都在八点二十。\n餐票在手里，谁还能用这个号？"]
@@ -41,7 +43,7 @@ static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 		"safe_meal_table": return ["吃完晚餐","配餐员让你把单子收好。\n明早还得用。"]
 	if view.get("sleep_scene",{}).has("safe07_points"): return ["安心过夜","门禁落锁，走廊里有人值守。"]
 	if facts.has("meal"): return ["按床号找寝室","腕带和餐票上是同一个号。\n今晚这批人，一共十二位。"]
-	return ["安顿下来","接待区按床号安排今晚的住处。"]
+	return ["安顿下来","交接区按床号安排今晚的住处。"]
 
 static func point(key: String,place: String,text: String) -> Dictionary:
 	return {"key":key,"place":place,"text":text}
@@ -49,6 +51,11 @@ static func point(key: String,place: String,text: String) -> Dictionary:
 static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 	if view.stage=="morning":
 		var facts=view.get("evidence",{})
+		if view.has("safe07_dispatch"):
+			var call=view.safe07_dispatch
+			if call.has("full_at"): return point("transfer_lift","七号梯","地下设施  ·  07")
+			if call.aboard>0: return point("transfer_lift","七号梯","已进梯    %d / %d"%[call.aboard,call.party])
+			return point("transfer_lift","七号梯","值守台旁  ·  七号梯")
 		var bed_id=int(view.get("safe07",{}).get("live",{}).get(str(peer),{}).get("bed",-1))
 		if inside and bed_id>=0 and bed_id<Intake.BED_POINTS.size():
 			var key=Intake.Knock.room_for(bed_id)
@@ -64,7 +71,7 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 		return point("","寝室","今夜门禁已锁，安心睡一觉")
 	var safe=view.get("safe07",{})
 	var row=safe.get("live",{}).get(str(peer),{})
-	if row.is_empty(): return point("","接待区","等候接待员分配床位")
+	if row.is_empty(): return point("","交接区","等候接待员分配床位")
 	if view.stage=="intake":
 		var action=safe.get("activities",{}).get(str(peer),{}).get("station","")
 		var fields=["register","medical","meal_taken","meal"]

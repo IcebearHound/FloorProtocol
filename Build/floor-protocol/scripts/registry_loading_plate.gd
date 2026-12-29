@@ -5,7 +5,7 @@ const Lookout=preload("res://scripts/registry_lookout.gd")
 const Visual=preload("res://scripts/registry_skin.gd")
 const Print=preload("res://scripts/registry_loading_print.gd")
 const STOPS={
-	"intake":["接待区","SAFE-07   /   INTAKE","登记时，请核对自己的姓名和编号。"],
+	"intake":["交接区","SAFE-07   /   INTAKE","登记时，请核对自己的姓名和编号。"],
 	"facility":["设施区","FLOOR  07   /   FACILITY","每次交班，先确认本层须知。"],
 	"metro":["地铁站台","PLATFORM   /   EXIT","上车前，核对目的地、灯组和车窗。"],
 }

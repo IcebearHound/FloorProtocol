@@ -26,7 +26,7 @@ func can_work(p) -> bool:
 func begin():
 	var p=game.local_player
 	if active or not is_instance_valid(p) or not p.camera.current or not can_work(p): return
-	if game.state.power_done: return
+	if game.state.power_done or preload("res://scripts/campaign/safe07_fault.gd").on_grid(game.state): return
 	if not game.state.fuses_installed and p.inventory.amount("fuse",p)<1: return
 	prior=p.camera
 	active=true; hover=-1; exit_at=-1.

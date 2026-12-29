@@ -42,14 +42,6 @@ func build(f,c):
 	var glazing=Piping.ceiling(self)
 	var cranes=preload("res://scripts/campaign/bed_cranes.gd").new()
 	cranes.name="GoodNight"; add_child(cranes); cranes.hang(c.safe07.BED_POINTS)
-	var skim={}
-	var band
-	for i in range(572,576):
-		var old=map.get_node_or_null("Baked_Label3D_"+str(i))
-		if old: old.hide()
-	for i in range(532,540):
-		var old=map.get_node_or_null("Baked_MeshInstance3D_"+str(i))
-		if old: old.hide()
 	for node in map.get_children():
 		if node is OmniLight3D:
 			bulbs.append(node)
@@ -57,25 +49,9 @@ func build(f,c):
 		if node.get_meta("asset_key","")=="residential/Prop_Misc_Ceiling_Light_Large": node.hide()
 		if node.get_meta("asset_key","")=="haunted/bed":
 			node.get_node("bed/Cama").hide()
-		if node is MeshInstance3D and node.mesh is BoxMesh:
-			var box=node.transform*node.get_aabb()
-			if box.size.y>.09 and box.get_center().y>3.17 and box.size.x>21. and box.size.z>15.:
-				node.material_override=Piping.plaster(node.material_override,true)
-			if box.size.y>=3 and minf(box.size.x,box.size.z)<.25:
-				var previous=node.material_override
-				if not skim.has(previous): skim[previous]=Piping.plaster(previous,false)
-				node.material_override=skim[previous]
-				# Recessed ward-colour kick panels and the steel handrail cap.
-				var span=Vector3(box.size.x+.012,.77,box.size.z+.012)
-				var mid=box.get_center(); mid.y=.54
-				var bedside_panel=f.slab(self,mid,span,"465957")
-				if not band: band=Piping.trim(bedside_panel.material_override)
-				bedside_panel.material_override=band
-				f.slab(self,mid+Vector3.UP*.427,Vector3(span.x+.04,.069,span.z+.04),"263939")
-				f.slab(self,mid+Vector3.UP*.463,Vector3(span.x+.035,.009,span.z+.035),"a69c7e")
 	# The three openings are not the room numbers. Put the bed numbers
 	# on the beds rather than on the doorway.
-	for i in 3:
+	for i in [0,2]:
 		var node=f.group(self,Vector3((i-1)*8,2.732,-1.868))
 		Wayfinding.enamel(node,Vector3.ZERO,Vector3(1.87,.325,.06),Wayfinding.LIMESTONE)
 		Wayfinding.enamel(node,Vector3(0,.136,.034),Vector3(1.84,.022,.01),Wayfinding.BRONZE)
@@ -101,7 +77,7 @@ func build(f,c):
 		# Only the back row has a wall batten. Its spill goes out at lights-out,
 		# independently of the amber indicator for the player's assigned bed.
 		if at.z< -6:
-			var fixture=Vector3(at.x,1.997,-7.706)
+			var fixture=Vector3(at.x,1.997,-9.706)
 			battens.fit(self,fixture)
 			lamps_on.append(f.slab(self,fixture,Vector3(.726,.024,.168),"fff2d8",true))
 			var light=SpotLight3D.new(); add_child(light)
@@ -124,18 +100,16 @@ func build(f,c):
 	for i in 2:
 		var x=14*i-7
 		var desk=f.group(self,Vector3(x,0,3))
-		# Cabled light canopies illuminate the worker rather than the ceiling.
-		var hood=f.group(desk,Vector3(0,2.47,.31))
-		for side in [-1,1]:
-			f.slab(hood,Vector3(1.09*side,.421,0),Vector3(.014,.71,.014),"323737")
-		Wayfinding.enamel(hood,Vector3.ZERO,Vector3(2.52,.342,.217),Wayfinding.LIMESTONE if not i else Wayfinding.PORCELAIN)
-		Wayfinding.enamel(hood,Vector3(-.965,0,.115),Vector3(.55,.34,.014),Color("994628") if not i else Wayfinding.CLINIC)
-		f.ink(hood,Vector3(-.965,0,.132),"0"+str(i+1),.214)
+		# The enamel strip fits *between* the two mullions at x = ±1.071.
+		var hood=f.group(desk,Vector3(0,2.47,.364))
+		Wayfinding.enamel(hood,Vector3.ZERO,Vector3(2.064,.342,.217),Wayfinding.LIMESTONE if not i else Wayfinding.PORCELAIN)
+		Wayfinding.enamel(hood,Vector3(-.782,0,.115),Vector3(.496,.34,.014),Color("994628") if not i else Wayfinding.CLINIC)
+		f.ink(hood,Vector3(-.782,0,.132),"0"+str(i+1),.214)
 		var copy_color="31251d" if not i else Wayfinding.CLINIC.to_html(false)
-		f.ink(hood,Vector3(.092,0,.119),"接 待 登 记" if not i else "医 务 检 查",.164,copy_color)
+		f.ink(hood,Vector3(.171,0,.119),"接 待 登 记" if not i else "医 务 检 查",.164,copy_color)
 		var back=f.group(hood,Vector3(0,0,-.119),PI)
 		f.ink(back,Vector3.ZERO,"01    /   接 待 登 记" if not i else "02    /   医 务 检 查",.146,copy_color)
-		lit_strips.append(f.slab(hood,Vector3(0,-.18,0),Vector3(2.32,.021,.126),"ffeab8" if not i else "e1efff",true))
+		lit_strips.append(f.slab(hood,Vector3(0,-.18,0),Vector3(2.012,.021,.126),"ffeab8" if not i else "e1efff",true))
 		var lamp=SpotLight3D.new(); hood.add_child(lamp); lamp.position=Vector3(0,-.24,.32)
 		lamp.rotation_degrees.x=-99; lamp.spot_angle=57; lamp.spot_range=3.3; lamp.light_color=Color("ffdcac" if not i else "e1efff")
 		lamp.light_specular=.22; desk_lights.append(lamp)

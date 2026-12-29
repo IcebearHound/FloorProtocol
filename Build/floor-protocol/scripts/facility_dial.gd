@@ -14,6 +14,7 @@ const Ink=preload("res://scripts/campaign/field_ink.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
 const Pin=preload("res://scripts/shift_strip.gd")
 const Brief=preload("res://scripts/facility_brief.gd")
+const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 const EDGE=Color("56605f")
 
 static func keycap(h,at: Vector2,key: String):
@@ -76,10 +77,19 @@ static func clock(h,remaining: float):
 		h.text(Vector2(1326,92),"应急供电",16,RED)
 	Frame.dock(c)
 
-static func summary(h,job: Dictionary,ink: Color):
-	var brief=Brief.for_job(job,h.game.state)
+static func summary(h,job: Dictionary,ink: Color,incident:=false):
+	var brief=["七号梯 · 联锁跳脱","应急灯亮了，梯门没再开。"] if incident else Brief.for_job(job,h.game.state)
 	h.text(Vector2(129,52),brief[0],19,ink)
 	h.text(Vector2(129,79),brief[1],17,PAPER)
+
+# Preserve the real bearing and the map's detailed instructions. The first
+# automatic entry is a room observation, not a repair order. A deliberate
+# map selection or the first fuse picked up by either player takes priority.
+static func incident_lead(g,job: Dictionary) -> bool:
+	var s=g.state
+	return s.has("intake_arrival") and g.guidance.manual_target.is_empty() and not s.power_done \
+		and not s.fuses_installed and s.team_fuses==0 and s.get("fuses_inserted",0)==0 \
+		and job.get("cue",{}).get("fuses",false) and g.storage.sealed_fuse(job.key)
 
 static func dispatch(h,guide,p,job: Dictionary,objective: String):
 	var g=h.game; var s=g.state; var car=g.director.Car
@@ -168,6 +178,26 @@ static func draw(h,objective: String):
 	clock(h,state.remaining)
 	var job=guide.current()
 	if job.is_empty() or p.monitor or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible: return
+	# The first warning is in the room, not in the route finder. A
+	# deliberate lookup, rescue or medical detour still takes precedence.
+	if Fault.quiet(state):
+		var age=Fault.since_trip(state)
+		var fault=g.campaign.facility_story.landing.fault
+		if age>=Fault.CALL and age<fault.heard_until:
+			var px=[25,30,35][g.subtitle_size]
+			var span=h.font.get_string_size(fault.transmission,HORIZONTAL_ALIGNMENT_CENTER,-1,px).x+44
+			h.rect(Rect2(720.-span*.5,742.-px*.5,span,px+26),Color("050708f7") if g.dark_subtitles else Color("071218c8"))
+			h.canvas.draw_string(h.font,Vector2(720.-span*.5,755.+px*.34),fault.transmission,HORIZONTAL_ALIGNMENT_CENTER,span,px,PAPER)
+		if guide.manual_target=="" and job.key not in ["rescue","medical_station"]:
+			if age<8.1 or age<fault.heard_until: return
+			Frame.dock(h.canvas,Frame.NW)
+			Ink.corner(h.canvas,Rect2(0,0,452,157))
+			Ink.shade(h.canvas,Rect2(54,41,248,41))
+			Signs.stamp(h.canvas,Vector2(64,63),"power",31,RED)
+			h.text(Vector2(97,55),"07 层    /    故障记录",17,AMBER)
+			h.text(Vector2(97,84),"东侧配电室：备用回路断开。",19,PAPER)
+			Frame.dock(h.canvas)
+			return
 	Frame.dock(h.canvas,Frame.NW)
 	if job.key=="exit" and g.director.Car.called(state):
 		dispatch(h,guide,p,job,objective)
@@ -175,6 +205,8 @@ static func draw(h,objective: String):
 		return
 	var ink=RED if job.key=="rescue" else MINT if job.key=="medical_station" else AMBER
 	var tubes=job.get("cue",{}).get("fuses",false) and not state.fuses_installed
+	var lead=incident_lead(g,job)
+	if lead: objective="应急备件 · "+job.cue.area
 	var c=h.canvas
 	var size=h.font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,21)
 	var right=roundf(132.+size.x)
@@ -183,7 +215,7 @@ static func draw(h,objective: String):
 	Ink.corner(c,Rect2(0,0,width*1.42,303 if advice or p.exposure>=20 else 261))
 	Ink.shade(c,Rect2(124,36,maxf(238.,width-146.),108))
 	needle(h,guide,p,job,ink,Vector2(77,71))
-	summary(h,job,ink)
+	summary(h,job,ink,lead)
 	h.text(Vector2(129,111),objective,21,PAPER)
 	route(h,guide,p,job,ink)
 	if tubes:

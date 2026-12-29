@@ -1,5 +1,6 @@
 extends Control
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const FacilityDrawing=preload("res://scripts/campaign/safe07_facility_drawing.gd")
 var chapter
 const PLACES=[["bed","住所 · 3F"],["parcel_desk","快递站"],["door_302","302 · 3F"],["shop","便利店"],["records","保安厅 · 1F"],["transport","公交站"],["power_home","大堂配电箱"],["journal","住所居民资料"],["laundry","洗衣店",Vector3(-52,-6.4,18)],["diner","松安餐厅",Vector3(-46,-6.4,40)],["gas","加油站",Vector3(57,-6.4,18)],["trailers","移动住宅区",Vector3(4,-6.4,-42)],["pet_keeper","宠物寄养点"]]
 func _process(_delta): queue_redraw()
@@ -24,6 +25,7 @@ func _draw():
 			var points=PackedVector2Array()
 			for v in zone.poly: points.append(origin+v*factor)
 			draw_colored_polygon(points,Color("504f52"))
+		FacilityDrawing.survey(g.world).field(self,bounds,origin,factor,Color("90a5a3"))
 		var me=origin+Vector2(g.local_player.position.x,g.local_player.position.z)*factor
 		for job in g.guidance.catalogue():
 			var goal=origin+Vector2(job.pos.x,job.pos.z)*factor

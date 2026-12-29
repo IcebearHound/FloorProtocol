@@ -6,6 +6,7 @@ var clock=0.0
 const INK=Color("c8c5c2")
 const AMBER=Color("d6b278")
 const RED=Color("e69579")
+const FacilityDrawing=preload("res://scripts/campaign/safe07_facility_drawing.gd")
 
 func _ready():
 	font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf")
@@ -42,7 +43,7 @@ func _draw():
 			var points=PackedVector2Array()
 			for v in part: points.append(origin+v*scale_p)
 			draw_colored_polygon(points,Color("2b2a2d") if z.ch==ch else Color("1a191c"))
-			points.append(points[0]); draw_polyline(points,Color("716e6b") if z.ch==ch else Color("373639"),1,true)
+	FacilityDrawing.survey(game.world).field(self,bounds,origin,scale_p,Color("716e6b"))
 	var scan=s.get("radar_scans",{}).get(ch,{})
 	var pending=not scan.is_empty() and scan.get("pending",false)
 	var live=not scan.is_empty() and not pending and t<=scan.get("expires",0)

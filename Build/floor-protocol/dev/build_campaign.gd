@@ -216,36 +216,10 @@ func build():
 	var spawn=Marker3D.new(); spawn.name="Spawn"; spawn.position=Vector3(-3,0,3.5); scene_root.add_child(spawn)
 	load("res://dev/watch_equipment.gd").install(scene_root)
 	save_scene("res://scenes/residential_block.tscn")
-	scene_root=Node3D.new(); scene_root.name="Safe07Intake"; clean=true
-	box(Vector3(0,-.15,0),Vector3(22,.3,16),mats.tile); box(Vector3(0,3.3,0),Vector3(22,.2,16),mats.paper)
-	wall(Vector2(-11,-8),Vector2(11,-8)); wall(Vector2(-11,8),Vector2(11,8)); wall(Vector2(-11,-8),Vector2(-11,8)); wall(Vector2(11,-8),Vector2(11,8))
-	wall(Vector2(-11,-2),Vector2(11,-2),[3,11,19]); wall(Vector2(-4,-8),Vector2(-4,-2)); wall(Vector2(4,-8),Vector2(4,-2))
-	for pair in [["register",Vector3(-7,0,3)],["medical",Vector3(7,0,3)],["meal",Vector3(0,0,-5)]]:
-		prop("haunted/workbench",pair[1],2,0); target(pair[0],{"register":"接待登记 / B-07 保管","medical":"陈医生 / 基础体检","meal":"热饭 / 配餐单"}[pair[0]],pair[1]+Vector3(0,1.1,1))
-	prop("haunted/bed",Vector3(-8,0,-5.3),2.2,2); prop("haunted/bed",Vector3(-5.4,0,-5.3),2.2,2)
-	prop("haunted/bed",Vector3(6,0,-5.3),2.2,2); prop("haunted/bed",Vector3(8.6,0,-5.3),2.2,2)
-	for x in [-8,-5.4,6,8.6]:
-		box(Vector3(x,.53,-5.3),Vector3(1.15,.18,1.95),mats.paper,false)
-		box(Vector3(x,.66,-6),Vector3(.65,.13,.35),mats.paint,false)
-	for pair in [[Vector3(-7,.92,3),"01  /  接待登记"],[Vector3(7,.92,3),"02  /  医务台"],[Vector3(0,.92,-5),"03  /  配餐台"]]:
-		box(pair[0]+Vector3(0,.015,0),Vector3(1.95,.04,1.13),mats.paper,false)
-		var marking=sign_text(pair[1],pair[0]+Vector3(0,.039,.36),0,32)
-		marking.rotation.x=-PI*.5; marking.pixel_size=.0028
-		marking.modulate=Color("283a36"); marking.outline_size=0
-	prop("office/paper_stack",Vector3(-7,.96,3),.3,-1,0,false)
-	prop("office/mug",Vector3(0,.96,-5),.15,-1,0,false)
-	prop("office/water_cooler",Vector3(10,0,5.8),1.3,1,PI/2)
-	prop("haunted/chest",Vector3(-9.6,0,1),.85)
-	target("sleep","你的寝室 / 安全休息",Vector3(-7,.95,-4.4))
-	target("morning_log","医务独立门禁记录",Vector3(6.1,1.44,-1.82))
-	target("alarm","值守联络 / 请求复核",Vector3(0,1.4,6.9))
-	prop("haunted/phone",Vector3(0,1.1,6.9),.35,-1)
-	for x in [-7,0,7]:
-		for z in [-5,3]: lamp(Vector3(x,2.9,z))
-	sign_text("SAFE–07  人道收容中心\n欢迎抵达。登记后请先吃一顿热饭。",Vector3(0,2.3,7.85),PI)
-	sign_text("西寝室 01",Vector3(-8,2.5,-1.85)); sign_text("公共餐厅",Vector3(0,2.5,-1.85)); sign_text("东寝室 02",Vector3(8,2.5,-1.85))
-	spawn=Marker3D.new(); spawn.name="Spawn"; spawn.position=Vector3(0,0,4); scene_root.add_child(spawn)
-	save_scene("res://scenes/safe07_intake.tscn")
+	# SAFE-07 now owns its stepped shell and services. Its editable scene
+	# stores all eight bed reaches, hinges and carrier bodies; running this
+	# legacy residential baker must not revert it to the four-bed prototype.
+	assert(ResourceLoader.exists("res://scenes/safe07_intake.tscn"))
 	scene_root=Node3D.new(); scene_root.name="CampaignFacilities"
 	var definitions=load("res://scripts/campaign/facility_story.gd").TARGETS
 	for key in definitions:

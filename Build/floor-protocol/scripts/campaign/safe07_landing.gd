@@ -1,0 +1,154 @@
+extends "res://scripts/campaign/field_hardware.gd"
+## Both floors share the same pressed-steel doors, sill, seals and car.
+const Leaf=preload("res://scripts/campaign/dispatch_leaf.gd")
+const Car=preload("res://scripts/campaign/dispatch_car.gd")
+const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
+var cabin=Car.new()
+var stop=StaticBody3D.new()
+var backing: MeshInstance3D
+const STOP=Color("ff734c")
+var leaves=[]
+var badge_frames: Array[Node3D]=[]
+var lamps=[]
+var car: Label3D
+var lift_mark: Sprite3D
+var indicator: Label3D
+
+func build_frame(world,upper: bool):
+	# Stop at the new threshold rather than clipping through the recess.
+	add_child(cabin)
+	add_child(stop)
+	stop.collision_layer=1; stop.collision_mask=2
+	var shape=CollisionShape3D.new()
+	shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(3.65,2.72,.67)
+	stop.add_child(shape); shape.position=Vector3(0,1.36,-.165)
+	# Sill, reveal, light box, alternating strips and two scuffed steel leaves.
+	backing=plate(self,Vector3(0,1.37,-.39),Vector3(3.05,2.74,.11),INK)
+	plate(self,Vector3(0,.025,.014),Vector3(3.14,.05,.41),TRIM)
+	for i in 4: plate(self,Vector3(0,.052,-.083+i*.071),Vector3(2.99,.007,.019),INK)
+	var jamb=world.mat("465353",.52,.55)
+	for side in [-1,1]:
+		var leaf=mount(self,Vector3(.69*side,1.37,.012))
+		leaves.append(leaf)
+		Leaf.fit(leaf,side)
+		# The backs of both doors stay put during the floor handover. The
+		# duplicate wristband numbers only appear later, downstairs.
+		var holder=mount(leaf,Vector3(-.317*side,.25,-.055),PI)
+		plate(holder,Vector3.ZERO,Vector3(.711,.33,.03),INK)
+		plate(holder,Vector3(0,0,.018),Vector3(.663,.295,.011),CAST)
+		badge_frames.append(holder)
+		Wayfinding.enamel(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),TEAL if upper else Color("a32f23"))
+		var warning="隔 离 区" if side<0 else "严 禁 进 入"
+		if upper: warning="交 接 区" if side<0 else "凭 证 通 行"
+		print_on(leaf,Vector3(-side*.274,-.191,.059),warning,.109,Color("e1d9b8"))
+		Wayfinding.emblem(leaf,Vector3(side*.095,-.185,.06),"lift" if upper else "lock" if side<0 else "no_entry",.161,Color("e1d9b8"))
+		# The sleeves occlude the sliding leaves when the cab is visible.
+		var post=plate(self,Vector3(side*1.608,1.38,.014),Vector3(.46,2.76,.34),CAST)
+		post.material_override=jamb
+		plate(self,Vector3(side*1.415,1.38,.199),Vector3(.063,2.73,.055),INK)
+		plate(self,Vector3(side*1.81,1.38,.193),Vector3(.048,2.73,.033),TRIM)
+		for y in [.29,1.535,2.52]:
+			var lamp=plate(self,Vector3(side*1.417,y,.223),Vector3(.022,.318,.014),PAPER)
+			lamps.append(lit(lamp,STOP))
+		plate(self,Vector3(side*2.372,1.38,.119),Vector3(1.088,2.76,.069),CAST).material_override=jamb
+	finish_enclosure()
+	Leaf.kick_grilles(self)
+	plate(self,Vector3(0,2.76,.009),Vector3(3.7,.302,.362),INK)
+	plate(self,Vector3(0,2.62,.154),Vector3(3.42,.031,.092),TRIM)
+	car=print_on(self,Vector3(.14,2.768,.203),"07",.189,STOP)
+	lift_mark=Wayfinding.emblem(self,Vector3(0,2.768,.203),"lift",.218,STOP)
+
+	var fascia=mount(self,Vector3(0,2.459,-.585),PI)
+	plate(fascia,Vector3.ZERO,Vector3(2.77,.388,.138),INK)
+	plate(fascia,Vector3(0,-.189,0),Vector3(2.787,.025,.143),TRIM)
+	for x in [-1.275,1.275]:
+		plate(fascia,Vector3(x,0,.073),Vector3(.031,.212,.012),GOLD)
+	fit_well()
+	indicator=print_on(fascia,Vector3(0,0,.077),"07",.189,GREEN)
+
+# The 07 lift is recessed into a continuous steel portal. Each equipment
+# bay has a folded side, plinth, shallow access doors and a ventilated head.
+# Keep the return outboard of the fully retracted leaves (x=2.78).
+func finish_enclosure():
+	var b=preload("res://scripts/campaign/residential_mesh.gd").new()
+	var steel=Color("465353")
+	b.box(Vector3(0,3.054,-.213),Vector3(5.88,.292,.764),CAST,b.METAL)
+	b.box(Vector3(0,3.158,.163),Vector3(5.88,.061,.05),TRIM,b.METAL)
+	b.box(Vector3(0,2.917,.159),Vector3(5.88,.039,.061),INK)
+	for side in [-1,1]:
+		var x=side*2.372
+		b.box(Vector3(side*2.905,1.463,-.218),Vector3(.069,2.923,.754),steel,b.METAL)
+		b.box(Vector3(side*2.895,1.471,.165),Vector3(.041,2.88,.036),TRIM,b.METAL)
+		b.box(Vector3(x,2.826,-.217),Vector3(1.085,.182,.741),steel,b.METAL)
+		b.box(Vector3(side*2.169,.064,.159),Vector3(1.54,.127,.056),INK)
+		b.box(Vector3(side*2.912,.064,-.208),Vector3(.054,.127,.765),INK)
+		for y in [.49,2.28]:
+			b.box(Vector3(x,y,.155),Vector3(1.005,.019,.008),INK)
+			b.box(Vector3(x,y+.014,.16),Vector3(.991,.009,.013),TRIM,b.METAL)
+			for d in [-1,1]:
+				b.box(Vector3(x+.434*d,y+.067,.162),Vector3(.027,.027,.016),Car.COPPER,b.METAL)
+		for i in 3:
+			b.box(Vector3(side*1.41,2.972+i*.047,.17),Vector3(2.745,.022,.012),INK)
+	b.mount(self,"Portal",1,0.)
+
+func motor(gap: float,can_enter: bool):
+	leaves[0].position.x=-.69-1.403*gap
+	leaves[1].position.x=.69+1.403*gap
+	stop.collision_layer=0 if can_enter else 1
+
+func signal_car(text: String,color: Color):
+	if car.text==text and car.modulate==color: return
+	car.text=text
+	car.modulate=color
+	lift_mark.modulate=color
+	lift_mark.position.x=-.5*car.font.get_string_size(text,HORIZONTAL_ALIGNMENT_CENTER,-1,car.font_size).x*car.pixel_size-.073
+	for lamp in lamps:
+		lamp.emission=color; lamp.albedo_color=color
+
+# A narrow wired inspection pane on either side. Passing floor lights
+# move up the well, not across the player's camera.
+var shaft_marks: Array[MeshInstance3D]=[]
+var shaft_glow: OmniLight3D
+
+func fit_well():
+	for side in [-1,1]:
+		var rim=mount(cabin,Vector3(1.498*side,1.805,-1.763),-side*PI*.5)
+		plate(rim,Vector3.ZERO,Vector3(1.193,.83,.053),TRIM)
+		plate(rim,Vector3(0,0,.029),Vector3(1.106,.731,.013),INK)
+		var line=plate(rim,Vector3(0,0,.042),Vector3(1.071,.075,.009),PAPER)
+		lit(line,Color("ffd7a2"))
+		line.hide()
+		shaft_marks.append(line)
+		for j in 10:
+			plate(rim,Vector3((j-4.5)*.103,0,.061),Vector3(.019,.728,.028),CAST)
+		for y in [-.301,.301]:
+			plate(rim,Vector3(0,y,.068),Vector3(1.126,.027,.041),TRIM)
+	shaft_glow=light(cabin,Vector3(1.239,1.87,-1.77),Color("ffc785"),0.,2.9)
+
+func inbound(text: String,present: int,capacity: int,ghost: bool,intensity: float,level: float):
+	var tint=STOP if ghost else GREEN
+	indicator.text=text; indicator.modulate=tint
+	cabin.channel.text=text
+	cabin.channel.modulate=tint
+	cabin.count_text.modulate=tint if ghost else PAPER
+	cabin.count_text.text="乘 员    %02d  /  %02d"%[present+int(ghost),capacity]
+	cabin.glow.light_energy=1.24*intensity
+	cabin.glow.light_color=Color("ffc691") if ghost else Color("ffe7be")
+	cabin.car_lights.albedo_color=INK.lerp(PAPER,intensity)
+	cabin.car_lights.emission_energy_multiplier=1.26*intensity
+	for i in cabin.board_lights.size():
+		var lamp=cabin.board_lights[i]
+		var here=i<present
+		lamp.emission=GREEN if here else STOP if ghost else GOLD
+		lamp.albedo_color=lamp.emission
+		lamp.emission_energy_multiplier=1.35 if here or ghost else .21
+		var led=cabin.marker.get_child(i)
+		led.visible=i<capacity+int(ghost)
+		led.position.x=(i-(capacity+int(ghost)-1)*.5)*.168
+	var position_y=fposmod(level,1.)-.5
+	var energy=1.-smoothstep(.218,.306,absf(position_y))
+	shaft_glow.light_energy=.38*energy
+	for bar in shaft_marks:
+		bar.visible=energy>.001
+		bar.position.y=position_y
+		bar.material_override.emission_energy_multiplier=energy*1.17

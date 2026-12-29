@@ -15,7 +15,9 @@ func bones() -> Dictionary:
 	return out
 
 func at(t: float,shot: String):
-	game.state.elapsed=t
+	var arrival=game.state.get("intake_arrival",{})
+	# Time the original handoff after the live party has left the cabin.
+	game.state.elapsed=float(arrival.get("trip_at",lift.JAM))-lift.JAM+t
 	for i in 4: await process_frame
 	if not shot.is_empty(): await floor_test.shot(shot)
 
@@ -55,4 +57,5 @@ func drill():
 	check(lift.visitor.hands.head_yaw-left>.33,"the neck tracks a sidestep without rotating the pelvis")
 	floor_test.pose(from,Vector3(0,1.4,19.6))
 	await at(lift.JAM+.31,"shut")
-	check(lift.status=="电梯断电" and lift.visitor.is_empty() and lift.backing.visible and not lift.inside.visible and lift.stop.collision_layer!=0,"a solid, sealed car after the echo")
+	var expected="联锁跳脱" if game.state.has("intake_arrival") else "电梯断电"
+	check(lift.status==expected and lift.visitor.is_empty() and lift.backing.visible and not lift.inside.visible and lift.stop.collision_layer!=0,"a solid, sealed car after the echo")

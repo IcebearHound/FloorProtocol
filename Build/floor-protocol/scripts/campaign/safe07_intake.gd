@@ -5,7 +5,7 @@ const Setting=preload("res://scripts/campaign/opposite_setting.gd")
 const CounterService=preload("res://scripts/campaign/safe07_counter_service.gd")
 const VERSION=1
 const BED_KEYS=["sleep","safe_bed_1","safe_bed_2","safe_bed_3","safe_bed_4","safe_bed_5","safe_bed_6","safe_bed_7"]
-const BED_POINTS=[Vector3(-8,.82,-4.7),Vector3(-5.4,.82,-4.7),Vector3(6,.82,-4.7),Vector3(8.6,.82,-4.7),Vector3(-8,.82,-6.9),Vector3(-5.4,.82,-6.9),Vector3(6,.82,-6.9),Vector3(8.6,.82,-6.9)]
+const BED_POINTS=[Vector3(-8,.82,-4.7),Vector3(-5.4,.82,-4.7),Vector3(6,.82,-4.7),Vector3(8.6,.82,-4.7),Vector3(-8,.82,-8.65),Vector3(-5.4,.82,-8.65),Vector3(6,.82,-8.65),Vector3(8.6,.82,-8.65)]
 const Knock=preload("res://scripts/campaign/safe07_knock.gd")
 const DOORS=Knock.DOORS
 const DURATIONS={"register":2.4,"medical":4.8,"take":1.48,"eat":3.4}
@@ -18,6 +18,7 @@ const LINES={
 	"medical_done":["陈医生","伤口处理好了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。"]
 }
 var c
+var transfer
 var map_id=0
 var work={}
 var ready={}
@@ -54,6 +55,13 @@ func table_lean(p) -> Vector3:
 	return (reach.normalized()+Vector3.DOWN*.29)*lean*k
 
 static func valid(data: Dictionary) -> bool:
+	if data.has("safe07_dispatch"):
+		var call=data.safe07_dispatch
+		if not call is Dictionary or typeof(data.get("total_time")) not in [TYPE_INT,TYPE_FLOAT]: return false
+		for key in ["called_at","aboard","party"]:
+			if typeof(call.get(key)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(call[key])) or call[key]<0: return false
+		if call.aboard>call.party or call.party>8 or call.called_at>data.total_time: return false
+		if call.has("full_at") and (typeof(call.full_at) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(call.full_at) or call.full_at<call.called_at or call.full_at>data.total_time): return false
 	if not data.has("safe07"): return true
 	var s=data.safe07
 	if not s is Dictionary or s.get("version")!=VERSION: return false
@@ -122,6 +130,8 @@ static func valid_mark(row: Dictionary) -> bool:
 	return not row.has("rested_sticks") or (row.rested_sticks is bool and (not row.rested_sticks or row.meal and row.meal_taken))
 
 func reset():
+	if is_instance_valid(transfer): transfer.queue_free()
+	transfer=null
 	if is_instance_valid(service_view): service_view.queue_free()
 	service_view=null
 	if is_instance_valid(fittings): fittings.queue_free()
@@ -154,6 +164,10 @@ func setup(chapter):
 			break
 	if c.game.authority:
 		migrate()
+		if c.model.data.has("safe07_dispatch"):
+			# Reports survive a restart, attendance never does.
+			var ride=c.model.data.safe07_dispatch
+			ride.erase("full_at"); ride.aboard=0; ride.party=0
 		c.model.data.safe07.activities={}; c.model.data.safe07.live={}
 		# Saved peer ids and camera positions are not valid consent in a new
 		# session. The completed safe stage survives; everyone settles again.
@@ -168,6 +182,8 @@ func setup(chapter):
 		c.public=c.model.public_view()
 	fittings=preload("res://scripts/campaign/safe07_fittings.gd").new()
 	c.map.add_child(fittings); fittings.install(c)
+	transfer=preload("res://scripts/campaign/safe07_transfer.gd").new()
+	c.map.add_child(transfer); transfer.install(c)
 	counters=CounterService.new(); c.map.add_child(counters); counters.setup(actors)
 	service_view=preload("res://scripts/campaign/intake_band.gd").new()
 	c.map.add_child(service_view); service_view.setup(c)
@@ -320,7 +336,7 @@ func room_for(bed: int) -> String:
 
 func inside_room(p,bed: int) -> bool:
 	var at=c.map.to_local(p.global_position)
-	return absf(at.y)<.65 and at.z< -2.25 and at.z> -7.85 and (at.x> -10.65 and at.x< -3.25 if room_for(bed)=="safe_room_left" else at.x>3.25 and at.x<10.65)
+	return absf(at.y)<.65 and at.z< -2.25 and at.z> -9.95 and (at.x> -15.6 and at.x< -3.55 if room_for(bed)=="safe_room_left" else at.x>4. and at.x<15.6)
 
 func door_closed(door: String) -> bool:
 	var pivot=c.door_pivot(door)
@@ -392,6 +408,7 @@ func tick(delta: float):
 				c.model.act("wake","",{}); commit(); c.update_stage()
 		elif c.model.data.stage in ["intake","safe_night"] and not c.game.players.is_empty() and c.game.players.keys().all(func(id):return ready.has(id) and c.furniture.in_bed(id,"ward")):
 			if c.model.data.flags.get("register",false) and c.model.data.flags.get("medical",false) and c.model.data.flags.get("meal",false): begin_sleep()
+	if is_instance_valid(transfer) and transfer.follow(c): return
 	visuals(delta)
 
 # The empty seat is personal. A second guest still uses the real mat and
@@ -414,7 +431,7 @@ func hint(key: String) -> String:
 			"medical": return "陈医生不在。桌上立着换班牌。"
 			"meal": return "[ E ] 看看剩下的那一份" if not c.public.evidence.has("morning_list") else "[ E ] 找配餐员"
 			"morning_log": return "[ E ] 核对门禁时间" if not c.public.evidence.has("morning_log") else "08:20    陈医生在隔离区"
-			"alarm": return "[ E ] 接听 · 查看录像" if c.public.evidence.has("morning_log") and c.public.evidence.has("morning_list") else "[ E ] 接通值守台"
+			"alarm": return "七号梯已放行" if c.public.has("safe07_dispatch") else "[ E ] 接听 · 查看录像" if c.public.evidence.has("morning_log") and c.public.evidence.has("morning_list") else "[ E ] 接通值守台"
 		return ""
 	if key not in ["register","medical","meal","safe_meal_table"] and key not in BED_KEYS: return ""
 	var id=c.game.multiplayer.get_unique_id()

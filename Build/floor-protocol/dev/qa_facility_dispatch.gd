@@ -46,9 +46,18 @@ func drill():
 		return
 	await floor_test.wait(.75)
 	if not check(guide.campaign_facility() and guide.selected=="supply_6" and game.director.automatic and game.monsters.automatic,"active facility targets the actual fuse rack"): return
-	if not check(not roof.visitor.is_empty() and roof.status=="门禁失效" and roof.tag.text==chest.stamp,"registration on the lift matches B-07"): return
 	var left=c.public.evidence.has("morning_bowl")
-	if not check(roof.visitor.body.appearance==p.avatar.appearance and roof.visitor.item.has_node("RiceAndStew")==left,"the recorded double still carries "+("the marked bowl" if left else "the matching stub")): return
+	var dial=preload("res://scripts/facility_dial.gd")
+	if game.state.has("intake_arrival"):
+		# The continuous route saved as soon as the relay tripped. It
+		# already saw the returning double; never replay that reveal here.
+		if not check(roof.visitor.is_empty() and roof.status=="联锁跳脱" and roof.tag.text==chest.stamp and roof.fault.quiet(game.state),"the live alarm and B-07 stamp survive reload without a second visitor"): return
+		await floor_test.shot("reloaded-alarm")
+		await floor_test.wait(roof.fault.GUIDE_DELAY-roof.fault.since_trip(game.state)+.18)
+		if not check(dial.incident_lead(game,guide.current()) and not guide.current().cue.area.is_empty(),"first automatic direction names the spare room before the repair order"): return
+	else:
+		if not check(not roof.visitor.is_empty() and roof.status=="门禁失效" and roof.tag.text==chest.stamp,"registration on the lift matches B-07"): return
+		if not check(roof.visitor.body.appearance==p.avatar.appearance and roof.visitor.item.has_node("RiceAndStew")==left,"the recorded double still carries "+("the marked bowl" if left else "the matching stub")): return
 	if not check(game.hud.notice.is_empty() or game.hud.notice_until<=game.hud.now,"no competing legacy shift notice"): return
 	await floor_test.shot("entry")
 	await look_at_site(Vector3(0,1.54,19.6),"reveal")
@@ -68,6 +77,7 @@ func drill():
 	await floor_test.shot("plan")
 	await click(plan,plan.custody.get_center()); await floor_test.wait(.41)
 	if not check(guide.selected=="supply_campaign","tap the B-07 callout instead of the adjacent fuse"): return
+	if not check(not dial.incident_lead(game,guide.current()),"the incident never hides an explicit route selection"): return
 	await floor_test.shot("picked")
 	await tap(KEY_R)
 	if not await travel("supply_campaign"): return
@@ -100,6 +110,7 @@ func drill():
 	if not await operate("supply_6",2.): return
 	await floor_test.wait(.42)
 	check(game.state.team_fuses==1 and guide.selected=="supply_9" and not game.hud.notice.contains("已取出保险丝"),"the first tube fills one slot without a second banner")
+	check(not dial.incident_lead(game,guide.current()),"taking the first fuse hands over to the real repair state")
 	await floor_test.shot("fuse")
 
 # Isolated pose fixture, not a source of route saves or stock.
@@ -214,6 +225,11 @@ func call_lift():
 	var s=game.state; var lift=c.facility_story.landing
 	game.director.automatic=false; game.monsters.automatic=false
 	await floor_test.wait(2.5)
+	if lift.fault.quiet(s):
+		if not check(s.intake_arrival.has("trip_at") and not lift.working,"trip disables the reader until the circuit settles"): return
+		await floor_test.wait(lift.fault.GUIDE_DELAY-lift.fault.since_trip(s)+.12)
+	var contact=game.world.targets.exit
+	if not check(contact.position.distance_to(lift.intake.global_position)<.1 and contact.area.global_position.distance_to(contact.position)<.01,"the original interaction volume is on the installed reader"): return
 	await look_at_site(game.world.targets.exit.position,"before")
 	if not check(p.aim_target()=="exit" and game.director.lift_step(p)=="off","real button in reach"): return
 	s.power_done=true; s.fuses_installed=true

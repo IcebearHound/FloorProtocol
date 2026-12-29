@@ -6,6 +6,7 @@ var route=[]
 var selected=""
 var last_goal=Vector3.INF
 var map_id=0
+const Intake=preload("res://scripts/campaign/safe07_route.gd")
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 var query_parameters=NavigationPathQueryParameters3D.new()
 var query_result=NavigationPathQueryResult3D.new()
@@ -26,13 +27,7 @@ func build(c):
 	points=[]; links=[]; route=[]; selected=""; map_id=c.map.get_instance_id()
 	last_plan_at=-1000; last_nav_iteration=0; last_navigation_map=RID(); native_reachable=false
 	if c.map_kind=="intake":
-		# SAFE-07 has three front doorways and partitions, not the old apartment
-		# stair graph. Desk visitors reach the central hall around the desks.
-		chain([Vector3(-7,0,5.25),Vector3(-4.5,0,5.25),Vector3(-4.5,0,1),Vector3(0,0,1),Vector3(4.5,0,1),Vector3(4.5,0,5.25),Vector3(7,0,5.25)])
-		# The centre aisle reaches the counter. The place setting is to its right.
-		chain([Vector3(0,0,1),Vector3(0,0,-1),Vector3(0,0,-3.15),Vector3(0,0,-3.76)])
-		chain([Vector3(0,0,-1),Vector3(-8,0,-1),Vector3(-8,0,-3.15),Vector3(-7,0,-3.15)])
-		chain([Vector3(0,0,-1),Vector3(8,0,-1),Vector3(8,0,-3.15)])
+		Intake.build(self)
 		return
 	if Layout.active(c): return
 	for offset in [Vector3.ZERO,Vector3(-24,0,-20)]:
@@ -66,7 +61,9 @@ func nearest(c,at: Vector3) -> int:
 		if absf(points[i].y-at.y)>1.8: continue
 		var distance=points[i].distance_to(at)
 		if distance>=score: continue
-		if not c.game.clear_line(c.ORIGIN+at+Vector3.UP*1.45,c.ORIGIN+points[i]+Vector3.UP*1.45): continue
+		if c.map_kind=="intake":
+			if not Intake.clear(c,at,points[i]): continue
+		elif not c.game.clear_line(c.ORIGIN+at+Vector3.UP*1.45,c.ORIGIN+points[i]+Vector3.UP*1.45): continue
 		best=i; score=distance
 	if best>=0: return best
 	for i in points.size():
@@ -89,6 +86,7 @@ func plan(c,start: Vector3,goal: Vector3):
 	while cursor!=a: cursor=previous[cursor]; route.push_front(points[cursor])
 func waypoint(c,key: String,start: Vector3,goal: Vector3) -> Vector3:
 	if map_id!=c.map.get_instance_id(): build(c)
+	if c.map_kind=="intake": return Intake.waypoint(self,c,key,start,goal)
 	if Layout.active(c): return neighborhood_waypoint(c,key,start,goal)
 	var floor_goal=Vector3(goal.x,3.2*roundf((goal.y-1.0)/3.2),goal.z)
 	if selected!=key or last_goal.distance_to(floor_goal)>2.0:

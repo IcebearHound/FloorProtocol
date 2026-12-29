@@ -6,7 +6,7 @@ const SAGE=Color("48746d")
 const DARK=Color("273534")
 const SLOT=Color("121c1e")
 const ALLOY=Color("c5d3ca")
-const WALL=-.204 # Rear face of Baked_MeshInstance3D_448 is at -8 + .09.
+const WALL=-.204 # Rear face lands on the inside of each 180 mm bedhead wall.
 var assembly: ArrayMesh
 
 func fit(ward: Node3D,fixture: Vector3) -> MeshInstance3D:

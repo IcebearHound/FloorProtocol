@@ -56,7 +56,7 @@ class Probe extends RefCounted:
 		var stock: ArrayMesh
 		var rays=TriangleMesh.new()
 		for x in [-8.,-5.4,6.,8.6]:
-			var lamp=Vector3(x,1.997,-7.706)
+			var lamp=Vector3(x,1.997,-9.706)
 			var casing=builder.fit(ward,lamp)
 			if not stock:
 				stock=casing.mesh
@@ -65,7 +65,7 @@ class Probe extends RefCounted:
 			check(casing.mesh==stock and casing.position==lamp,"single die centred over original tube")
 			check(not casing.get_child_count() and not casing.is_processing() and casing.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"no lights, interactions or updates")
 			var span=casing.transform*casing.get_aabb()
-			check(span.position.z>=-7.913 and span.position.z<=-7.91 and span.end.z< -7.59 and span.position.y>1.28,"rear wall contact and bed clearance")
+			check(span.position.z>=-9.913 and span.position.z<=-9.91 and span.end.z< -9.59 and span.position.y>1.28,"rear wall contact and bed clearance")
 			for y in [.043,-.25,-.577]:
 				var anchor=rays.intersect_segment(Vector3(-.324,y,-.6),Vector3(-.324,y,0.))
 				check(not anchor.is_empty() and absf(anchor.position.z+.204)<.002,"wall contact at "+str(y))
@@ -78,10 +78,10 @@ class Probe extends RefCounted:
 			for dx in [-.36,0.,.36]:
 				check(rays.intersect_segment(Vector3(0,-.035,.044),Vector3(dx,-.91,.24)).is_empty(),"existing downward spot")
 			# Corners of the swaying crane's envelope from the rear sleep camera.
-			var eye=Vector3(x,1.01,-7.7)-lamp
+			var eye=Vector3(x,1.01,-9.45)-lamp
 			for dx in [-.33,0.,.33]:
 				for y in [2.12,2.55]:
-					check(rays.intersect_segment(eye,Vector3(x+dx,y,-7.46)-lamp).is_empty(),"unobstructed fold from pillow")
+					check(rays.intersect_segment(eye,Vector3(x+dx,y,-9.21)-lamp).is_empty(),"unobstructed fold from pillow")
 		check(ward.get_child_count()==4,"four wall-mounted lights")
 		ward.free()
 
@@ -118,7 +118,7 @@ func photograph(audit):
 	ward.get_node("GoodNight").set_process(false)
 	var installed=ward.find_children("Batten*","MeshInstance3D",false,false)
 	audit.check(installed.size()==4,"four installed pairs")
-	var wall=c.map.get_node("Baked_MeshInstance3D_448")
+	var wall=c.map.get_node("GroundPlan/WestHead")
 	var plane=(wall.global_transform*wall.get_aabb()).end.z
 	for i in installed.size():
 		var pair=installed[i]
@@ -134,7 +134,7 @@ func photograph(audit):
 		if stage=="intake":
 			await still(audit,guest.camera,"bedhead-aisle",Vector3(-7.08,1.68,-2.85),Vector3(-6.84,1.49,-6.6),74.)
 		if stage=="morning":
-			await still(audit,guest.camera,"bedhead-ports",Vector3(7.92,1.51,-7.025),Vector3(8.38,1.43,-7.83),46.)
-		await still(audit,guest.camera,"bedhead-"+stage,Vector3(-7.45,1.65,-6.43),Vector3(-8.,1.717,-7.79),48.)
+			await still(audit,guest.camera,"bedhead-ports",Vector3(7.92,1.51,-9.025),Vector3(8.38,1.43,-9.83),46.)
+		await still(audit,guest.camera,"bedhead-"+stage,Vector3(-7.45,1.65,-8.43),Vector3(-8.,1.717,-9.79),48.)
 	c.ui.free(); c.map.free(); guest.free(); c.free()
 	await process_frame

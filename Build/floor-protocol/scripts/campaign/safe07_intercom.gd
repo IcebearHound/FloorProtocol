@@ -99,13 +99,14 @@ func install(_f,c):
 
 func sync(c):
 	var facts=c.public.evidence
-	var can_play=c.public.stage=="morning" and facts.has("morning_list") and facts.has("morning_log")
+	var running=c.public.has("safe07_dispatch")
+	var can_play=not running and c.public.stage=="morning" and facts.has("morning_list") and facts.has("morning_log")
 	if started and ready_for_review==can_play: return
 	if started and can_play and not alerted:
 		c.game.sound.spatial("bell",global_position,-17)
 		alerted=true
 	started=true; ready_for_review=can_play
-	idle.text="配餐口    /    通道 03\n08:20   收到录像" if can_play else "待机\n仅限紧急呼叫"
+	idle.text="七号梯    /    已放行\nS-"+str(c.public.code) if running else "配餐口    /    通道 03\n08:20   收到录像" if can_play else "待机\n仅限紧急呼叫"
 	if can_play and is_instance_valid(camera):
 		c.actions.textbox.present("入口值守台",c.State.Voice.greeting("alarm",c.public),"incoming_record")
 	lamp.light_energy=1.03 if can_play else .58

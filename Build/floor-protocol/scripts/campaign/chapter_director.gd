@@ -897,6 +897,12 @@ func refresh_objective_hud(delta: float=0.0):
 		if action.is_empty(): action=goal_text()
 	elif public.stage in SafeGuide.STAGES:
 		var step=safe_guidance()
+		# Once aboard, the manifest and the lights in the car take over;
+		# the bearing to the cabin floor would point behind the passenger.
+		if step.key=="transfer_lift" and is_instance_valid(safe07.transfer) and is_instance_valid(game.local_player):
+			var lift=safe07.transfer
+			if lift.aboard(game.local_player.global_position-lift.global_position,public.safe07_dispatch.has("full_at")):
+				objective_hud.hide()
 		var patient=safe07.patient_token(game.multiplayer.get_unique_id()) if step.key=="medical" and safe07.enabled() else ""
 		brief=SafeGuide.brief(public,step.key,patient)
 		action=step.text
@@ -1211,7 +1217,7 @@ func _build_content(key: String):
 		"morning_log":
 			if stage=="morning": option("查看陈医生本轮独立门禁记录","morning","log")
 		"alarm":
-			if stage=="morning" and public.evidence.has("morning_list") and public.evidence.has("morning_log"):
+			if stage=="morning" and not public.has("safe07_dispatch") and public.evidence.has("morning_list") and public.evidence.has("morning_log"):
 				option("碗不是我拿的。请封锁出口。" if public.evidence.has("morning_bowl") else "餐票还在我手上。查一下这个人。","morning","alarm")
 		"monitor": build_monitor()
 		"failure": preload("res://scripts/campaign/checkpoint_view.gd").show_in(self)
@@ -1381,6 +1387,7 @@ func permitted(action: String,value: String,station: String) -> bool:
 	if action.begins_with("job_"): return State.Jobs.permitted(action,value,station)
 	if action in ["fridge","radio","block_power"]: return Domestic.permitted(action,value,station)
 	if action.begins_with("home_"): return Household.STATIONS.get(action,"!") == station
+	if station=="alarm" and model.data.has("safe07_dispatch"): return false
 	var choices={"register":["intake:register"],"medical":["intake:medical"],"meal":["intake:meal","morning:list","morning:withdraw"],"sleep":["sleep:","wake:"],"morning_log":["morning:log"],"alarm":["morning:alarm"]}
 	if station=="shop": return action=="buy" and value in Till.Rules.Catalog.SHOP_ITEMS
 	if station.begins_with("neighbor_"): return action=="talk" and value==station.trim_prefix("neighbor_")
@@ -1810,8 +1817,14 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if is_instance_valid(household_view): household_view.update()
 	civic_view.update(self)
 	if action.begins_with("civic_"): model.save_game()
-	if before!=public.stage or action.begins_with("home_") or action.begins_with("job_") or action in ["buy","pet","install","remove","intake","fridge","radio","block_power","cache"]: model.save_game()
+	if before!=public.stage or action=="morning" or action.begins_with("home_") or action.begins_with("job_") or action in ["buy","pet","install","remove","intake","fridge","radio","block_power","cache"]: model.save_game()
 	sync_state()
+	if action=="morning" and value=="alarm" and public.has("safe07_dispatch"):
+		# The line cuts out. Put the listener back on their own feet; the
+		# handset, car indicators and the actual motor carry the reply.
+		if actions.talking=="alarm": actions.finish(true)
+		if modal_key=="alarm": close_panel()
+		return
 	if failure: open_panel("failure")
 	elif public.stage=="facility":
 		# The response remains in the phone transcript. The landing now
@@ -3060,6 +3073,7 @@ func tick(delta: float):
 	rides.tick(delta)
 	if trace: trace.mark("access")
 	safe07.c=self; safe07.tick(delta)
+	if not active: return # The transfer completed on this very tick.
 	if trace: trace.mark("safe07")
 	nutrition_view.tick(self,delta)
 	if trace: trace.mark("nutrition_view")
@@ -3624,6 +3638,18 @@ func clear_optics():
 	optical_views.clear(); optical_samples.clear(); optical_cadence=Cadence.new(); camera_view=null; cameras.clear()
 
 func enter_facility():
+	var by_lift=map_kind=="intake" and public.has("safe07_dispatch")
+	var departure={}
+	if by_lift:
+		# Lower-floor play does not tick the intake's transcript clock.
+		# Retire that overlay with the intercom; keep its phone log intact.
+		dialogue_audio.pending.clear()
+		dialogue_audio.interrupt_presentation()
+		actions.textbox.hide(); actions.transcript_until=0
+		var origin=safe07.transfer.global_position
+		for p in game.players.values():
+			var at=p.global_position if game.authority or p.local else p.target_pos
+			departure[p.peer_id]=at-origin
 	shoulders.reset(self)
 	# Build the facility's walkable grid when it first becomes the playable
 	# world, never in the residential arrival frame. Ordinary shifts are unchanged.
@@ -3634,7 +3660,7 @@ func enter_facility():
 	survival.cooldowns.clear()
 	developer_tools.reset(true)
 	active=false; paused=false; close_panel(); ui.hide()
-	if map_kind=="intake": game.campaign_loading.crossing("facility","SAFE-07 接待区")
+	if map_kind=="intake": game.campaign_loading.crossing("facility","SAFE-07 交接区",by_lift)
 	# The whole reception is retiring. Sever its thermal registry once,
 	# before node_removed would prune those sources one at a time.
 	if is_instance_valid(map) and is_instance_valid(handbook.phone.camera_app):
@@ -3646,7 +3672,20 @@ func enter_facility():
 	map=null; map_kind=""
 	clear_optics()
 	for i in range(game.players.size()):
-		var p=game.players.values()[i]; p.position=game.world.layout.SPAWN+Vector3((i%4-1.5)*.65,0,floorf(i/4.0)); p.target_pos=p.position; p.last_safe=p.position
+		var p=game.players.values()[i]
+		var row=Vector3((i%4-1.5)*.65,0,floorf(i/4.0))
+		if by_lift:
+			# Same yaw and relative footprint on both sides of the door.
+			# A lagging peer may not have the last reliable walk packet yet.
+			var at=departure[p.peer_id]
+			if not preload("res://scripts/campaign/safe07_transfer.gd").aboard(at,true): at=row+Vector3.BACK*1.32
+			p.position=preload("res://scripts/campaign/dispatch_car.gd").LANDING+at
+			p.velocity=Vector3.ZERO
+			if game.authority: p.position_revision+=1
+			p.campaign_pose_history.clear()
+			p.reset_physics_interpolation()
+		else: p.position=game.world.layout.SPAWN+row
+		p.target_pos=p.position; p.last_safe=p.position
 		p.remote_walk.reset()
 		p.motion_guard.travel_credit=0.; p.trail_rejected_at=-1.
 	if game.authority:
@@ -3655,6 +3694,10 @@ func enter_facility():
 		game.state["campaign_neighbors"]=public.saved_neighbors.duplicate()
 		game.state["campaign_evidence_count"]=public.evidence.size()
 		for p in game.players.values(): p.battery=100
+	if by_lift:
+		game.state.elapsed=0.
+		game.state["campaign_mode"]=true
+		game.state["intake_arrival"]={"count":game.players.size()}
 	if is_instance_valid(facility_story): facility_story.dispose()
 	facility_story=load("res://scripts/campaign/facility_story.gd").new(); facility_story.game=game; facility_story.chapter=self; add_child(facility_story); facility_story.setup()
 	if not facility_story.restore() and game.authority: facility_story.checkpoint()

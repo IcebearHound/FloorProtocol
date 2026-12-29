@@ -1,9 +1,12 @@
 extends RefCounted
+const Intake=preload("res://scripts/campaign/safe07_structure.gd")
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 const FLAT_HEIGHT=preload("res://scripts/player_motion_guard.gd").FLAT_MAP_TOP+.6
 ## Shared authoritative space rules for the authored apartment and street.
 func bounds(chapter) -> AABB:
-	if chapter.map_kind=="intake": return AABB(Vector3(-11,-.6,-8),Vector3(22,FLAT_HEIGHT,16))
+	if chapter.map_kind=="intake":
+		var hall=Intake.BOUNDS
+		return AABB(Vector3(hall.position.x,-.6,hall.position.y),Vector3(hall.size.x,FLAT_HEIGHT,hall.size.y))
 	if preload("res://scripts/campaign/campaign_space.gd").active(chapter):
 		return AABB(Vector3(-122,-12,-116),Vector3(244,21,232))
 	var district=chapter.map.get_node_or_null("District")
@@ -14,7 +17,8 @@ func bounds(chapter) -> AABB:
 		return area
 	return AABB(Vector3(-8,-.6,-8),Vector3(28,FLAT_HEIGHT,20))
 func contains(chapter,pos: Vector3) -> bool:
-	return pos.is_finite() and bounds(chapter).has_point(pos-chapter.ORIGIN)
+	if not pos.is_finite() or not bounds(chapter).has_point(pos-chapter.ORIGIN): return false
+	return chapter.map_kind!="intake" or Intake.on_slab(pos-chapter.ORIGIN)
 func query(at: Vector3) -> PhysicsShapeQueryParameters3D:
 	var q=PhysicsShapeQueryParameters3D.new(); q.shape=CapsuleShape3D.new()
 	q.shape.radius=.26; q.shape.height=1.68; q.transform=Transform3D(Basis.IDENTITY,at+Vector3(0,.89,0)); q.collision_mask=9; q.margin=.001
@@ -46,6 +50,10 @@ func valid_motion(chapter,from: Vector3,to: Vector3) -> bool:
 	var cast=chapter.game.get_world_3d().direct_space_state.cast_motion(q)
 	return cast.size()==2 and cast[0]>.995
 func restore_position(chapter,pos: Vector3,fallback: Vector3) -> Vector3:
+	var transfer=load("res://scripts/campaign/safe07_transfer.gd") if chapter.map_kind=="intake" else null
+	var called=transfer!=null and chapter.public.has("safe07_dispatch")
+	if transfer!=null:
+		pos=chapter.map.to_global(transfer.restore_point(chapter.map.to_local(pos),called))
 	if clear_position(chapter,pos): return pos
 	# Nearby supported positions preserve a valid saved floor without leaving
 	# players embedded in new furniture or suspended over the removed terrace.
@@ -53,6 +61,10 @@ func restore_position(chapter,pos: Vector3,fallback: Vector3) -> Vector3:
 		for radius in [.5,1.0,1.5]:
 			for angle in range(8):
 				var next=pos+Vector3(cos(angle*PI/4),0,sin(angle*PI/4))*radius
+				# A clear point through the glass may belong to staff, not the guest.
+				if transfer!=null:
+					var local=chapter.map.to_local(next)
+					if transfer.restore_point(local,called)!=local: continue
 				if clear_position(chapter,next): return next
 	return fallback
 func inside_home(chapter,pos: Vector3) -> bool:

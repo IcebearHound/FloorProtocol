@@ -104,11 +104,16 @@ var lobby_preparing=false
 
 # Live map changes commit the roster, spawn and save synchronously. Only
 # presentation may yield; never delay or repeat that authoritative commit.
-func crossing(place: String,from: String):
+func crossing(place: String,from: String,in_car: bool=false):
 	if busy or preloading or foreground_claimed or game.phase!="playing" or game.quitting: return
 	if DisplayServer.get_name()=="headless" or not RenderingServer.render_loop_enabled: return
 	generation+=1
 	busy=true; game.ui_block=true; game.pointer.suspend()
+	if in_car:
+		# The closed, dimly lit car is the visual bridge. Still apply the
+		# normal input and navigation fence; no generic travel card here.
+		complete_crossing.call_deferred(generation,place)
+		return
 	plate.present(place,from,true)
 	plate.cancel_label=""
 	caption.text={"intake":"核对接待名单","facility":"确认通行路线","metro":"开启站台照明"}[place]
@@ -918,7 +923,7 @@ func read_resources(paths: Array,ticket: int) -> bool:
 			if runtime_ready:
 				if "/thermal_" in asset: caption.text="校准现场镜头"
 				elif asset==FLOOR or asset==PLATFORM: caption.text="读取站台" if asset==PLATFORM else "读取设施"
-				elif paths[0]==SCENES[1]: caption.text="准备接待区"
+				elif paths[0]==SCENES[1]: caption.text="准备交接区"
 				elif asset==DISPATCH: caption.text="检查交班设备"
 				elif not preloading and (progress.value>=86. or plate.destination!="home"): caption.text="检查随身物品"
 				else: caption.text="槐荫里 · "+resource_label(asset)

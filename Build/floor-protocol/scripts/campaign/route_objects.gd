@@ -87,12 +87,13 @@ func conduit(a: Vector3,b: Vector3,r: float,tint: Color):
 		rod(end-axis*.046,end+axis*.046,r*1.14,STEEL,METAL,16)
 		rod(end-axis*.017,end+axis*.017,r*1.38,tint,PAINT,16)
 
-func dial(at: Vector3,r: float,angle: float):
+func dial(at: Vector3,r: float,angle: float,show_hand: bool=true):
 	turn(at,[Vector2(r,0),Vector2(r,.04),Vector2(.93*r,.051),Vector2(.85*r,.051),Vector2(.83*r,.042)],STEEL,METAL,24,FACE)
 	rod(at+Vector3(0,0,.032),at+Vector3(0,0,.043),.84*r,PAPER,PAINT,24)
 	for j in 13:
 		var rot=Basis(Vector3.FORWARD,-2.3+j*.38)
 		box(at+rot*Vector3(0,r*.68,.044),Vector3(.04*r,.18*r,.002),CLAY if j>9 else RUBBER,PAINT,rot)
+	if not show_hand: return
 	var hand=Basis(Vector3.FORWARD,angle)
 	box(at+hand*Vector3(0,r*.22,.046),Vector3(r*.049,r*.88,.003),CLAY,PAINT,hand)
 	rod(at+Vector3(0,0,.045),at+Vector3(0,0,.05),.094*r,INK,PAINT)

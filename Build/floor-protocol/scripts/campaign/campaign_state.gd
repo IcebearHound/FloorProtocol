@@ -223,6 +223,7 @@ func _record_history(kind: String,speaker: String,body: String,actor: int,statio
 	if data.dialogue_log.size()>200: data.dialogue_log.pop_front()
 
 func act(action: String,value: String="",who: Dictionary={}) -> String:
+	if action=="morning" and value=="alarm" and data.has("safe07_dispatch"): return ""
 	var before_funds=int(data.funds)
 	var job=Jobs.state(data,value) if action=="job_visit" else Civic.state(data,value) if action=="civic_visit" else {}
 	var was_paid=job.get("paid",false)
@@ -385,9 +386,10 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 			if not has_fact("morning_list") or not has_fact("morning_log"): return "先核对早餐名单与独立医务门禁。"
 			if has_fact("morning_bowl"): fact("morning_return","值守台 · 失物登记","08:20，我还在寝室。值守台的录像里，我已经端走了画着圈的碗。")
 			elif has_fact("morning_stub"): fact("morning_return","值守台 · 餐票存根","值守台把录像发了过来。08:20，有人拿着我的餐票。可它还夹在我的登记副联里。")
-			transition("facility")
+			# The recorder can call a car, but cannot put anyone in it.
+			data["safe07_dispatch"]={"called_at":float(data.total_time),"aboard":0,"party":0}
 			task_completed.emit("向值守台报告异常",int(who.get("id",0)))
-			return "收到，名单和门禁记录我都看到了。隔离区的锁已经失效，我们正组织撤离。请帮忙恢复供电，核清要走的人。你们的东西还在 B-07。"
+			return "你还在楼上？……刚才刷的是你的腕带啊。等着，我把七号梯调回来。"
 		return SAFE07_TRANSCRIBED
 	return "现在还不能这样做。"
 

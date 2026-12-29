@@ -100,13 +100,13 @@ func run():
 		check(breakfast.reels.facts.front()=="fact:morning_list" and breakfast.counterpart("fact:morning_list")=="fact:meal","pair the list with the actual dinner ticket: "+choice)
 		if left:
 			day.act("morning","alarm")
-			check(day.data.stage=="morning","meal alone cannot authorize transfer")
+			check(day.data.stage=="morning" and not day.data.has("safe07_dispatch"),"meal alone cannot authorize transfer")
 			day.data.clock=42.0
 			day.act("morning","log")
 		var desk=archive(day)
 		check(desk.reels.facts.front()==("fact:morning_log" if left else "fact:morning_list") and desk.counterpart("fact:morning_log")=="fact:morning_knock","two inquiry orders lead to the same pair of 08:20 accounts: "+choice)
 		day.act("morning","alarm")
-		check(day.data.stage=="facility" and day.has_fact("morning_return") and day.valid(day.data),"both observations reach the facility: "+choice)
+		verify_dispatch(day,choice,path)
 		var tape=archive(day)
 		check(tape.reels.facts.front()=="fact:morning_return" and tape.counterpart("fact:morning_return")==("fact:morning_bowl" if left else "fact:morning_stub"),"counter video points to the object actually kept: "+choice)
 		check(tape.reels.facts.size()==day.data.evidence.size(),"all original documents stay accessible: "+choice)
@@ -127,3 +127,18 @@ func run():
 	FileAccess.open(output.path_join("report.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))
 	print("CURRENT_STORY_ONLY_RESULT ",JSON.stringify({"checks":checks.size(),"failures":failures}))
 	quit(0 if failures.is_empty() else 1)
+
+
+func verify_dispatch(day,choice: String,path: String):
+	check(day.data.stage=="morning" and day.has_fact("morning_return") and day.data.has("safe07_dispatch") and day.valid(day.data),"both observations call the car but cannot teleport the party: "+choice)
+	var serial=day.data.dialogue_serial
+	var call=day.data.safe07_dispatch.duplicate()
+	day.data.total_time+=1.
+	day.act("morning","alarm")
+	check(day.data.safe07_dispatch==call and day.data.dialogue_serial==serial,"a repeated report neither restarts the lift nor prints a blank line")
+	var recalled=State.new()
+	var pending=path+".dispatch"
+	check(day.save_game(pending) and recalled.load_game(pending) and recalled.data.stage=="morning" and recalled.data.has("safe07_dispatch"),"pending lift and report survive restart")
+	for ext in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(pending+ext): DirAccess.remove_absolute(ProjectSettings.globalize_path(pending+ext))
+	day.transition("facility") # Actual walk and threshold are exercised by qa_safe07_transit.

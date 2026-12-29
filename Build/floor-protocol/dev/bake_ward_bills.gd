@@ -13,6 +13,7 @@ const MID=Color("e4c89e")
 const WIDTH=1024
 const SIZE=Vector2i(WIDTH,1440)
 const PLATES=["roster","survey","return"]
+const Annexes=preload("res://scripts/campaign/safe07_annexes.gd")
 
 class Body extends Node2D:
 	var subject=0
@@ -37,6 +38,8 @@ class Body extends Node2D:
 	func survey():
 		var plan=preload("res://scripts/floor_plan.gd").new()
 		plan.define()
+		for key in Annexes.DECKS:
+			plan.corridors.append(Annexes.footprint(plan,key))
 		type(67,168,794,"夜 班 值 守 分 区 图",73,INK,TYPE,1.6)
 		field(832,69,121,118,COPPER)
 		type(832,159,121,"07",74,BONE,NARROW,1.6)

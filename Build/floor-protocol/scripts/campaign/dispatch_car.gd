@@ -19,7 +19,8 @@ const DARK=Color("172426")
 # Advance the latch by its recorded roller run-in, not by a frame count.
 # Use the shift clock: no timers to outlive recovery or pending passengers.
 const CONTACT=.3434
-const THRESHOLD=Vector3(0,1.19,19.32)
+const LANDING=Vector3(0,0,19.32)
+const THRESHOLD=LANDING+Vector3.UP*1.19
 
 static func travel_sound(sound,previous: float,now: float,start: float,closing_time: float):
 	if now<=previous or now-previous>.4 or now<start: return
@@ -78,6 +79,7 @@ var zone: Dictionary
 var plan: PackedVector2Array
 var fronts=[]
 var glow: OmniLight3D
+var destination: Label3D
 var channel: Label3D
 var board_lights=[]
 var count_text: Label3D
@@ -95,10 +97,7 @@ func solid(at: Vector3,extent: Vector3):
 	hit.shape=BoxShape3D.new(); hit.shape.size=extent
 	car_body.add_child(hit); hit.position=at
 
-func install(world,leaves: Array,chapter):
-	name="TransferCar"
-	car_body=StaticBody3D.new(); add_child(car_body)
-	car_body.collision_layer=1; car_body.collision_mask=2
+func install(world,badge_frames: Array[Node3D],chapter):
 	# The baked back wall carries its own solid. Move it intact; keep the
 	# lobby and the rest of the non-campaign map reusable on leaving 07.
 	var area=world.get_node("Floor07/Areas/elevator")
@@ -109,30 +108,23 @@ func install(world,leaves: Array,chapter):
 		if face.visible: fronts.append(face); face.hide()
 	zone=world.layout.named("elevator")
 	plan=zone.poly
+	build_car(false)
 	zone.poly=world.layout.poly([[-4,20],[-1.63,20],[-1.63,22.64],[1.63,22.64],[1.63,20],[4,20],[4,11],[-4,11]])
 	for side in [-1,1]:
 		var at=Vector3(side*2.685,1.6,-.68); var extent=Vector3(2.63,3.2,.18)
 		plate(self,at,extent,CAST).material_override=wall.material_override
 		solid(at,extent)
 		plate(self,Vector3(at.x,.12,-.59),Vector3(2.63,.24,.045),INK).material_override=trim.material_override
-		solid(Vector3(side*1.6,1.38,-.184),Vector3(.46,2.76,.74))
-		solid(Vector3(side*1.665,1.45,-1.94),Vector3(.15,2.9,2.64))
 	var lintel=Vector3(2.74,.62,.18)
 	plate(self,Vector3(0,2.89,-.68),lintel,CAST).material_override=wall.material_override
 	solid(Vector3(0,2.89,-.68),lintel)
-	solid(Vector3(0,-.098,-1.83),Vector3(3.34,.19,2.94))
-	solid(Vector3(0,2.733,-1.78),Vector3(3.34,.18,3.))
-	fit_interior()
 	# Only the morning witness recognizes the duplicated registration.
 	# This is a bad *display*, never a spare place in the host manifest.
 	if chapter.public.get("evidence",{}).has("morning_return"):
 		var serial="S-"+str(chapter.public.code)
 		for i in 2:
 			var x=2*i-1
-			var inside=mount(leaves[i],Vector3(-.317*x,.25,-.055),PI)
-			plate(inside,Vector3.ZERO,Vector3(.711,.33,.03),INK)
-			plate(inside,Vector3(0,0,.018),Vector3(.663,.295,.011),CAST)
-			stamp(inside,Vector3(0,0,.029),serial,1-i)
+			stamp(badge_frames[i],Vector3(0,0,.029),serial,1-i)
 			stamp(self,Vector3(x*.332,1.665,-3.106),serial,i)
 		echo_light=light(self,Vector3(0,1.67,-1.91),RUST,0.,3.)
 		echo_light.light_specular=.16
@@ -159,6 +151,19 @@ func detach():
 	zone.poly=plan
 	car_body.collision_layer=0
 	wall=null
+
+func build_car(upper: bool):
+	name="TransferCar"
+	car_body=StaticBody3D.new(); add_child(car_body)
+	car_body.collision_layer=1; car_body.collision_mask=2
+	for side in [-1,1]:
+		solid(Vector3(side*2.37,1.38,-.22),Vector3(1.128,2.76,.75))
+		solid(Vector3(side*1.6,1.38,-.184),Vector3(.46,2.76,.74))
+		solid(Vector3(side*1.665,1.45,-1.94),Vector3(.15,2.9,2.64))
+	if upper: solid(Vector3(0,1.4,-3.257),Vector3(3.38,2.8,.16))
+	solid(Vector3(0,-.098,-1.83),Vector3(3.34,.19,2.94))
+	solid(Vector3(0,2.733,-1.78),Vector3(3.34,.18,3.))
+	fit_interior()
 
 func fit_interior():
 	var b=preload("res://scripts/campaign/residential_mesh.gd").new()
@@ -206,7 +211,7 @@ func fit_interior():
 	car_lights=lit(plate(self,Vector3(0,2.61,-1.8),Vector3(1.622,.046,2.795),PAPER),Color("fff0cd"))
 	glow=light(self,Vector3(0,2.084,-1.85),Color("ffe7be"),0.,4.)
 	glow.light_specular=.28
-	print_on(self,Vector3(0,1.965,-3.107),"B1    /    末 班 站 台",.131,PAPER)
+	destination=print_on(self,Vector3(0,1.965,-3.107),"B1    /    末 班 站 台",.131,PAPER)
 	channel=print_on(self,Vector3(0,1.644,-3.107),"",.221,GREEN)
 	count_text=print_on(self,Vector3(0,2.393,-3.139),"",.099,PAPER)
 	marker=mount(self,Vector3(0,1.306,-3.125))

@@ -16,8 +16,9 @@ var preview=-1
 
 static func kind(cue: String) -> int:
 	if cue in ["lung_shutter","lung_teeth","lung_parcel","lung_joists","lung_chest","lung_filament"]: return IMPACT
-	if cue.begins_with("lung_"): return VOICE
-	if cue=="rattle": return IMPACT
+	if cue.begins_with("lung_") or cue=="safe07_radio": return VOICE
+	if cue in ["rattle","safe07_trip","safe07_close"]: return IMPACT
+	if cue=="safe07_horn": return BELL
 	if cue=="step" or cue.begins_with("step_"): return TREAD
 	if cue in ["door","door_knock","door_pound","spindle_stop","spindle_return","locker_tap","rain_tap","locker_rattle","lift_seal","five_glass","attack_hit"]: return IMPACT
 	if cue in ["dry_cup","bed_drip","attack_breath","attack_grab","five_reverse_breath","stray_tick"] or cue.begins_with("alien_") or cue.begins_with("porter_") or cue.begins_with("enemy_"): return VOICE

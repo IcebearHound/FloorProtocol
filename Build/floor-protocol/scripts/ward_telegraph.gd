@@ -5,7 +5,7 @@ const CASE=preload("res://assets/cast_detail/night_ward/relay.res")
 const ARROWS=preload("res://assets/cast_detail/night_ward/directory.res")
 const STATIONS=[
 	[0.,-41.409,0.],[-1.409,-35.71,PI*.5],[1.609,-17.425,-PI*.5],
-	[6.78,-21.391,PI],[-14.,-1.309,0.],[-26.,-7.309,0.],
+	[6.78,-21.391,PI],[-14.,-1.309,0.],[-25.7,-15.509,0.],
 	[17.309,-3.,-PI*.5],[17.,4.591,0.],[30.,-14.309,0.],
 	[-16.06,-41.409,0.],[27.,-54.509,0.],[-20.,-64.309,0.]
 ]

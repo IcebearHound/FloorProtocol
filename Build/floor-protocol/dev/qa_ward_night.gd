@@ -29,11 +29,13 @@ func doors():
 			Slide.tick(run,.8)
 			if at_end and leaf.position.is_equal_approx(closed): strokes+=1
 			leaf.position=before
-	check(plates==34 and w.layout.portals.size()==33,"34 signed moving plates in original shutter envelope (%d)"%plates)
-	check(strokes==34,"all handles travel with their original leaf and return")
-	for k in ["entry","reception","supply_link","hub_north","medical_north","pump_south"]:
+	check(plates==38 and w.layout.portals.size()==37,"34 signed original leaves and four transfer doors (%d)"%plates)
+	check(strokes==38,"all handles travel with their leaf and return")
+	var facing={"entry":"reception","reception":"hub","supply_link":"supply","hub_north":"medical","medical_north":"pump","pump_south":"medical",
+		"staff":"lounge","custody":"holding","sterile":"medical","dispatch":"pump"}
+	for k in facing:
 		var faces=Tags.faces(w.layout.portals.filter(func(d): return d.key=="door_"+k).front())
-		check(Tags.PLATES.keys()[int(faces.y)]=={"entry":"reception","reception":"hub","supply_link":"supply","hub_north":"medical","medical_north":"pump","pump_south":"medical"}[k],"direction of travel: "+k)
+		check(Tags.PLATES.keys()[int(faces.y)]==facing[k],"direction of travel: "+k)
 
 func surfaces():
 	var floors=0; var walls=0; var roofs=0
@@ -44,7 +46,9 @@ func surfaces():
 		if m.shader==Ward.Wash:
 			if m.get_shader_parameter("finish")==4: roofs+=1
 			elif part.has_meta("wall_segment"): walls+=1
-	check(floors==60 and roofs==60 and walls==230,"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
+	# Seven new floor and ceiling pairs; 13 original wall runs now
+	# replaced by 32 shorter runs including the new corridor shell.
+	check(floors==67 and roofs==67 and walls==249 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
 
 func circuit(bank):
 	var on=0
@@ -62,8 +66,8 @@ func circuit(bank):
 			var seen=unit.bulb.emission_energy_multiplier/(1.02 if bank.gl else 2.21)
 			if unit.bulb.emission.is_equal_approx(lamp.light_color) and is_equal_approx(seen,lamp.light_energy/fixture.base):
 				if not red or is_equal_approx(seen,.14): correct+=1
-		check(correct==50,"all tubes follow their actual ballast %d / emergency=%s"%[correct,trial])
-	check(affected>20 and affected<44,"blackout follows sector circuit only (%d)"%affected)
+		check(correct==58 and bank.circuits.size()==58,"all tubes follow their actual ballast %d / emergency=%s"%[correct,trial])
+	check(affected>28 and affected<52,"blackout follows sector circuit including eight new corridor lamps (%d)"%affected)
 	check(on<=bank.maximum,"shadow budget (%d)"%on)
 
 func take(eye: Camera3D,at: Vector3,target: Vector3,title: String):

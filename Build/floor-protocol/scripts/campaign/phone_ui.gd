@@ -707,7 +707,7 @@ func app_title(page: String) -> String:
 	if page=="terminal" and c.phone_facility.active(): return "值守台"
 	if c.active and c.public.stage in c.SafeGuide.STAGES:
 		if page=="tasks": return "接待单"
-		if page=="map": return "接待区平面图"
+		if page=="map": return "交接区平面图"
 	if page=="map" and c.five_day.enabled() and c.phone_power.level()<=0: return "纸质街区简图"
 	if page=="home": return ""
 	if page=="setup": return "欢迎"

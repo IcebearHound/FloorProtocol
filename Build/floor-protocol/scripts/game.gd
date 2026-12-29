@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.22.0-dev.20261229"
-# Lifeline timers and recall dials travel with each authoritative pose.
-const NETWORK_PROTOCOL = 115
+const VERSION = "0.23.0-dev.20261229"
+# All peers board the same lift before the landing clock can start.
+const NETWORK_PROTOCOL = 116
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -1175,6 +1175,8 @@ func _physics_process(delta):
 	if campaign.vitals.team_downed():
 		send_field_snapshot(delta); return
 	state.elapsed+=delta
+	if state.has("intake_arrival") and not state.intake_arrival.has("trip_at"):
+		campaign.facility_story.landing.arrival_tick(state)
 	subway.tick(delta); speech.tick(delta)
 	if phase!="playing": return
 	state.remaining=maxf(0,state.remaining-delta)
@@ -1637,6 +1639,9 @@ func _action(id: int,action: String,value: String):
 	if reception.action(p,action,value): return
 	if monitoring.action(p,action,value): return
 	if orders.action(p,action,value): return
+	# A team-mate may already be in the plant while someone else
+	# holds the lift. The spare contactor is still locked on mains.
+	if action in ["install_fuse","repair_digit"] and preload("res://scripts/campaign/safe07_fault.gd").on_grid(state): return
 	match action:
 		"door":
 			if world.doors.has(value) and _near(p,value,4.6):

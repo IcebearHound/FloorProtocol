@@ -85,6 +85,7 @@ func nameplate(c,door: String,face: Node3D,inside: bool):
 
 func install(c):
 	preload("res://scripts/campaign/shift_fittings.gd").intake(self)
+	preload("res://scripts/campaign/safe07_concourse.gd").install(c.map)
 	for door in c.safe07.DOORS:
 		var pivot=c.door_pivot(door)
 		if not is_instance_valid(pivot): continue

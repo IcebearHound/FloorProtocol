@@ -10,6 +10,9 @@ uniform sampler2D deposit : repeat_enable, filter_linear_mipmap;
 uniform sampler2D existing : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_detail : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int family;
+// The intake is a second slab, not another sample of the basement plan.
+uniform bool concourse = false;
+uniform vec2 slab_center;
 varying vec2 plan;
 
 void vertex(){
@@ -20,9 +23,44 @@ float filament(float d, float radius, float aa){
 	return 1.-smoothstep(radius-aa,radius+aa,abs(d));
 }
 
+float edge_to(vec2 p,vec2 a,vec2 b){
+	return length(p-clamp(p,a,b));
+}
+
+// The two sleeping wings flank the kitchen yard. The other two returns
+// turn around the reception bays, never across a threshold or an aisle.
+float hall_edge(vec2 local){
+	vec2 p=vec2(abs(local.x),local.y);
+	float wing=local.x<0. ? 3.55 : 4.;
+	float outer=local.x<0. ? 17.55 : 15.6;
+	float south=local.x<0. ? 11. : 7.27;
+	float d=edge_to(p,vec2(wing,-10.),vec2(15.6,-10.));
+	d=min(d,edge_to(p,vec2(15.6,-10.),vec2(15.6,-2.)));
+	d=min(d,edge_to(p,vec2(0.,-8.),vec2(wing,-8.)));
+	d=min(d,edge_to(p,vec2(wing,-10.),vec2(wing,-2.)));
+	d=min(d,edge_to(p,vec2(10.89,-10.),vec2(10.89,-7.52)));
+	d=min(d,edge_to(p,vec2(10.89,-5.84),vec2(10.89,-2.)));
+	d=min(d,edge_to(p,vec2(wing,-2.),vec2(7.05,-2.)));
+	d=min(d,edge_to(p,vec2(8.95,-2.),vec2(15.6,-2.)));
+	d=min(d,edge_to(p,vec2(13.55,-2.),vec2(13.55,3.4)));
+	d=min(d,edge_to(p,vec2(13.55,3.4),vec2(outer,3.4)));
+	d=min(d,edge_to(p,vec2(outer,3.4),vec2(outer,7.82)));
+	d=min(d,edge_to(p,vec2(south,7.82),vec2(outer,7.82)));
+	d=min(d,edge_to(p,vec2(south,7.82),vec2(south,12.)));
+	d=min(d,edge_to(p,vec2(0.,12.),vec2(south,12.)));
+	vec2 bay=abs(p-vec2(7.22,1.847))-vec2(3.67,1.517);
+	return min(d,abs(max(bay.x,bay.y)));
+}
+
 void fragment(){
 	vec3 room=texture(floorplate,(plan+vec2(48.,68.))/96.).rgb;
 	float border=room.r*1.82;
+	if (concourse) {
+		vec2 p=plan-MODEL_MATRIX[3].xz+slab_center;
+		border=hall_edge(p);
+		room.g=smoothstep(0.,.68,border);
+		room.b=1.-smoothstep(.4,2.,min(abs(p.x),abs(p.y-5.45)));
+	}
 	float aa=clamp(.6*fwidth(border),.001,.054);
 	float wall=smoothstep(.0,.276,border);
 	float lip=smoothstep(.0,.051,border);
