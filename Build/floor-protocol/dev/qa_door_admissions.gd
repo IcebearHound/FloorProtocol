@@ -278,7 +278,49 @@ func party_drill():
 		await guarded_party(door)
 		if not failed.is_empty(): return
 
+func parking_drill():
+	# Use a real overflow motorcycle, not a wall with a matching name. Keep
+	# the street, vehicle and all three visitor capsules live for both legs.
+	await prepare("D4-01")
+	if not await at_door(): return
+	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
+	game.set_process(false); c.set_process(false)
+	var rides=c.rides
+	rides.road.setup(c)
+	var at=c.ORIGIN+rides.Round.INFO.motorcycle.bay+Vector3.BACK*3.2
+	var pose=rides.road.candidate(true,at,rides.Round.YAW,rides.road.except(null))
+	if not check(pose.origin.is_finite(),"third bay has real ground and room for the bike"): return
+	var bike=rides.create(rides.Round.next_key(rides.vehicles,"motorcycle"),pose)
+	await step(2)
+	var f=c.model.data.five_day
+	var group=w.group_visit
+	var keys=group.members()
+	for key in keys: w.actor_node(key,f.world.actors[key])
+	var max_step=0.
+	var bypasses=0
+	for phase in ["waiting","left"]:
+		if phase=="left":
+			f.done.reject=true; f.branches.visitors="reject"
+			group.effect("D4-01","reject",{"id":p.peer_id})
+		for tick in 1800:
+			if group.all_phase(phase): break
+			var previous=keys.map(func(k):return w.actors[k].global_position)
+			c.model.data.total_time+=1./60.
+			if phase=="left" and tick>=180: group.inputs(1./60.,{p.peer_id:{"task":"slit"}})
+			w.move_actors(1./60.)
+			if not group.street_detours.is_empty(): bypasses+=1
+			for i in keys.size():
+				var gap=w.actors[keys[i]].global_position-previous[i]
+				max_step=maxf(max_step,Vector2(gap.x,gap.z).length())
+			await step()
+		print("DOOR_PARKING ",phase," detour_ticks=",bypasses," max_step=",max_step," positions=",keys.map(func(k):return f.world.actors[k].position))
+		if not check(group.all_phase(phase),"three real visitors reach "+phase+" around the overflow bay"): return
+	check(max_step<.15 and bike.body.global_transform.is_equal_approx(pose),"no teleport or moving the bike aside")
+	check(f.world.group_visit.slit and group.street_detours.is_empty(),"slit is closed and all detours retired")
+
 func receipt():
+	if "--parking" in OS.get_cmdline_user_args():
+		await parking_drill(); return
 	if "--party" in OS.get_cmdline_user_args():
 		await party_drill(); return
 	await story("D1-03",["aunt"])

@@ -34,6 +34,8 @@ var privacy_leaf: Node3D
 var privacy_upper: MeshInstance3D
 var privacy_leaf_y=0.0
 var privacy_roll_top=0.0
+var street_stalls={}
+var street_detours={}
 
 func setup(world):
 	w=world; c=w.c; generation+=1
@@ -50,6 +52,7 @@ func setup(world):
 			c.CameraMount.orient(base,base.get_child(0),c.ORIGIN+CAMERA_LOOK,Vector3.BACK)
 
 func restore():
+	street_stalls.clear(); street_detours.clear()
 	generation+=1; capture_pending=false; textures=[]; replay_feed=null; replay_caption=null; replay_sessions.clear()
 	if c and not original_camera.is_empty() and is_instance_valid(c.targets.get("camera_entry")):
 		var target=c.targets.camera_entry; target.transform=original_camera.transform; target.set_meta("approach",original_camera.approach); target.set_meta("surface_normal",original_camera.normal)
@@ -59,6 +62,7 @@ func restore():
 	original_camera={}; privacy_screen=null; privacy_leaf=null; privacy_upper=null
 
 func initialize(event: String):
+	street_stalls.clear(); street_detours.clear()
 	if event!="D4-01": return
 	var f=c.model.data.five_day
 	f.world["group_visit"]={"age":0.0,"frames":[],"next_frame":0.0,"slit":false,"slit_progress":0.0,"departure":false}
@@ -144,6 +148,40 @@ func waiting_point(index: int) -> Vector3:
 	# The hinge-side visitor stands beyond the end of the swinging leaf.
 	return c.Layout.home_point(c,"Visitor")+Vector3([.44,0.0,-.56][index],0,[.52,-.06,.34][index])
 
+# Extra and recalled vehicles can occupy the footpath itself. The baked
+# street path cannot see them. Only replan a stalled walker, never a chase.
+func walk_street(key: String,body,goal: Vector3,delta: float):
+	var lane=street_detours.get(key,{})
+	if not lane.is_empty():
+		var chassis=lane.chassis.get_ref()
+		if not is_instance_valid(chassis) or chassis.global_transform!=lane.pose or lane.goal!=goal:
+			street_detours.erase(key)
+		else:
+			while not lane.points.is_empty() and body.near(lane.points[0],.02): lane.points.pop_front()
+			if lane.points.is_empty(): street_detours.erase(key)
+	if street_detours.has(key):
+		body.move_direct(lane.points[0],delta,.005)
+	else: body.travel(c,goal,delta)
+	if body.moving or body.near(goal,.35):
+		street_stalls.erase(key)
+		return
+	street_stalls[key]=float(street_stalls.get(key,0.))+delta
+	if street_stalls[key]<.30: return
+	street_stalls.erase(key); street_detours.erase(key)
+	var at=body.global_position
+	if absf(at.y-goal.y)>.35: return
+	var rejoin=at+(goal-at).limit_length(4.)
+	for vehicle in c.rides.vehicles.values():
+		var chassis=vehicle.body
+		if not is_instance_valid(chassis) or chassis.global_position.distance_squared_to(at)>4.: continue
+		# The existing door solver uses the actual rotated box, swept actor
+		# capsule and continuous ground, including a way out of initial contact.
+		if w.leaf_clearance_segment(body,at,rejoin,chassis): continue
+		var points=w.chase_door_route(body,rejoin,chassis)
+		if points.size()<2: continue
+		street_detours[key]={"chassis":weakref(chassis),"pose":chassis.global_transform,"goal":goal,"points":points}
+		return
+
 func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var index=int(key.trim_prefix("group_")); var visitor=c.Layout.home_point(c,"Visitor")
 	# The original arrival lanes take each actor through the porch step and
@@ -156,8 +194,10 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		"arriving":
 			var leg=int(state.leg)
 			var goal=path if leg==0 else landing if leg==1 else waiting
-			body.travel(c,goal,delta) if leg==0 else body.move_direct(goal,delta)
+			if leg==0: walk_street(key,body,goal,delta)
+			else: body.move_direct(goal,delta)
 			if (body.global_position.distance_to(goal)<.35 if leg<2 else body.near(goal,.10)):
+				if leg==0: street_stalls.erase(key); street_detours.erase(key)
 				if leg<2: state.leg=leg+1
 				else: state.phase="waiting"
 		"waiting":
@@ -178,7 +218,8 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			# The baked diagonal cuts through the parked patrol vehicles. On
 			# refusal retrace the porch step and turn west only on the footpath.
 			var at=body.global_position
-			if c.model.data.five_day.done.has("reject") and at.z<path.z-.45:
+			var refused=c.model.data.five_day.done.has("reject")
+			if refused and at.z<path.z-.45 and not street_detours.has(key):
 				if at.x<visitor.x-1.2:
 					# An older save may already be touching a chassis in the
 					# driveway. Walk out alongside it, not back to the porch.
@@ -188,8 +229,11 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 				body.move_direct(path,delta)
 				return
 			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-22+(index-1)*.65,.2,-13+index*.4))
-			body.travel(c,goal,delta)
-			if body.global_position.distance_to(goal)<.55: state.phase="left"
+			if refused: walk_street(key,body,goal,delta)
+			else: body.travel(c,goal,delta)
+			if body.global_position.distance_to(goal)<.55:
+				street_stalls.erase(key); street_detours.erase(key)
+				state.phase="left"
 
 func tick(delta: float):
 	var f=c.model.data.five_day

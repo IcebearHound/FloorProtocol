@@ -1290,10 +1290,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 					await capture_endpoint("closed-observation-slit")
 					if not await walk("move freely away from closed observation slit",point("home_door")+Vector3(0,0,-.9)): return false
 					if not check(not c.Reach.accessible(p,c.targets.five_side_window),"actual player leaves window interaction reach after closing slit"): return false
-					for remaining_tick in 1800:
-						if c.public.five_day.event!=event or c.public.five_day.done.has("slit") or c.failure: break
-						await step()
-					return check(c.public.five_day.event=="D4-02" and c.public.five_day.world.group_visit.slit and c.five_day.group_visit.all_phase("left"),"actual departure completes after key release and movement without reopening slit")
+					return await wait_for_departure(false)
 				if event=="D4-02" and task_id=="alarm" and not tested_beacon:
 					var kit=c.five_day.preparation
 					if kit.alarm_model.powered and kit.alarm_model.flash_level>.55 and float(c.public.five_day.holds.get("alarm",{}).get("progress",0))>.35:
@@ -2346,6 +2343,39 @@ func third_day_route():
 		if not check(c.public.five_day.event=="D4-01","actual night breach, wrapped cargo, repairs, sleep and window reveal reach fourth day"): return
 		if not await boundary_checkpoint("D4-01"): return
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D4-01": await fourth_day_visit_route()
+func wait_for_departure(resumed: bool) -> bool:
+	# Keep the resident at the actual saved position. Visiting the window
+	# again would mask any dependency on interaction reach after restoring.
+	var initial=p.global_position
+	var rows=c.model.data.five_day.world.actors
+	var trail={}
+	for key in c.five_day.group_visit.members():
+		var xyz=rows[key].position
+		trail[key]={"start":xyz.duplicate(),"last":Vector2(xyz[0],xyz[2]),"max_step":0.,"metres":0.}
+	var held=false
+	var before=steps
+	for remaining_tick in 1800:
+		if c.public.five_day.event!="D4-01" or c.public.five_day.done.has("slit") or c.failure: break
+		held=held or Input.is_physical_key_pressed(KEY_E)
+		await step()
+		for key in trail:
+			var xyz=rows[key].position
+			var at=Vector2(xyz[0],xyz[2])
+			var moved=at.distance_to(trail[key].last)
+			trail[key].max_step=maxf(trail[key].max_step,moved)
+			trail[key].metres+=moved
+			trail[key].last=at
+			trail[key].phase=rows[key].phase
+	print("CONTINUOUS_DEPARTURE resumed=",resumed," ticks=",steps-before," actors=",trail)
+	if not check(c.public.five_day.event=="D4-02" and c.public.five_day.world.group_visit.slit and c.five_day.group_visit.all_phase("left"),"actual departure completes after key release and movement without reopening slit"): return false
+	if not check(not held and initial.distance_to(p.global_position)<.35,"no input or return to the window needed while waiting for departure"): return false
+	for i in 3:
+		var key="group_"+str(i)
+		var goal=c.five_day.Space.point(c,"A02",Vector3(-22+(i-1)*.65,.2,-13+i*.4))
+		var xyz=rows[key].position
+		if not check(Vector3(xyz[0],xyz[1],xyz[2]).distance_to(goal)<.55 and trail[key].max_step<.15,key+" walks to the actual street exit without a jump"): return false
+	return true
+
 func fourth_day_visit_route():
 	if not check(DisplayServer.get_name()!="headless","fourth-day independent camera evidence requires actual rendering"): return
 	if not c.public.five_day.done.has("ask"):
@@ -2358,7 +2388,9 @@ func fourth_day_visit_route():
 	if not c.public.five_day.done.has("reject"):
 		if not await visitor("reject"): return
 		await exit_dialogue()
-	if not await physical("slit"): return
+	if c.public.five_day.world.group_visit.slit:
+		if not await wait_for_departure(true): return
+	elif not await physical("slit"): return
 	check(c.public.five_day.event=="D4-02","actual group callback, stored optical replay, rejection and physical departure unlock procurement")
 	if not await boundary_checkpoint("D4-02"): return
 	if wants_after("D4-02"): await fourth_day_procurement_route()
