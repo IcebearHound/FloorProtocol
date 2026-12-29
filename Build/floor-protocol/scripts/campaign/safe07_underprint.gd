@@ -114,6 +114,10 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
+	if marks.has("headline"):
+		var issue="1988 年 10 月 12 日，第四版。《地下三层全部贯通》。看报的人只在电视上有，翻报纸的声音倒是在我背后。"
+		if marks.has("last_copy"): issue+=" 报纸里夹着 S-07 的夜餐券，盖了已领。桌上的那张还没用。"
+		out["measure:meal"]={"source":"职工休息室 · 槐荫晚报","text":issue,"day":day}
 	var slip=marks.get("call_slip",{})
 	if slip.has("seen"):
 		var film="档案架里有一间亮着灯的复核室，蓝椅子、话筒、传递槽一样不少。里面那个人穿着我的衣服。"

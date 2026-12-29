@@ -43,6 +43,8 @@ const TABLE={
 	"Furnace":["",0.61,0.13,2.8,0.0,3],
 	"Dawn":["res://assets/fieldwork/rain_limewash.png",0.84,0.0,0.63,0.0,0],
 	"Cotton":["res://assets/fieldwork/clinic_linen.png",0.82,0.0,0.0,0.13,0],
+	"Gazette":["res://assets/last_service/check_personnel.png",0.64,0.02,0.135,0.047,0],
+	"Supper":["res://assets/last_service/check_supper.png",0.69,0.02,0.095,0.041,0],
 	"Municipal":["res://assets/last_service/check_municipal.png",0.341,0.143,0.365,0.052,0],
 	"Folio":["res://assets/last_service/check_folio.png",0.61,0.02,0.117,0.074,0],
 	"Unit":["res://assets/last_service/check_units.png",0.337,0.103,0.271,0.037,0],

@@ -265,6 +265,9 @@ func sightlines():
 		"dense":[Vector3(-12.56,1.62,-45.635),Vector3(-10.32,1.4,-44.4)],
 		"switch":[Vector3(23.39,1.62,-14.63),Vector3(24.38,1.45,-16.4)],
 		"pump":[Vector3(7.22,1.62,-55.313),Vector3(7.77,1.39,-58.653)],
+		"tea_service":[Vector3(11.701,1.575,15.22),Vector3(14.759,1.422,18.141)],
+		"tv_reader":[Vector3(15.918,1.463,17.491),Vector3(17.175,1.298,16.928)],
+		"evening":[Vector3(14.536,1.36,18.257),Vector3(14.15,1.094,19.033)],
 		"aisle":[Vector3(-20.923,1.573,-50.855),Vector3(-17.869,1.391,-51.592)],
 		"miniature":[Vector3(-17.79,1.572,-51.349),Vector3(-17.993,1.479,-52.041)],
 		"inventory":[Vector3(22.253,1.638,2.155),Vector3(24.001,1.027,4.268)],
@@ -295,6 +298,7 @@ func sightlines():
 	var observer=p.position
 	for key in frames:
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
+		if key=="evening": game.state.imprints={"edition":game.state.elapsed-4.658}
 		if key=="miniature": game.state.imprints={"call_slip":{"index":2,"at":game.state.elapsed-6.8,"seen":game.state.elapsed-2.1}}
 		if key in ["rain","pool"]: game.state.imprints={"inversion":game.state.elapsed-5.682}
 		if key in ["curtain","occupied"]: game.state.imprints={"first_bed":1,"drape":game.state.elapsed-(3.48 if key=="curtain" else 8.7)}

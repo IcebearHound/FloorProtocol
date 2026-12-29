@@ -39,6 +39,7 @@ func inspect(probe):
 	bed_check()
 	pressure_check()
 	miniature()
+	evening_edition()
 	conjugates()
 	await wickets()
 	await staff_walk()
@@ -51,6 +52,27 @@ func inspect(probe):
 	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
 	g.world.imprint.previous=-INF
 	g.world.imprint.present(g)
+
+func evening_edition():
+	var room=g.world.imprint.staff
+	var seat=Vector3(15.15,.0,16.97)
+	q.face_at(seat,room.CRT)
+	room.tick(g)
+	if not q.check(s.imprints.has("edition"),"see the reader on the actual tube"): return
+	s.elapsed+=3.6
+	room.tick(g); room.present(g,s.imprints)
+	q.check(not s.imprints.has("headline") and room.cushion.scale.y<.7,"wait for the same paper in the room")
+	q.face_at(seat,room.PAGE)
+	room.tick(g)
+	s.elapsed+=4.
+	room.tick(g); room.present(g,s.imprints)
+	q.check(s.imprints.has("headline") and not room.voucher.visible and room.paper.global_position.distance_to(room.PAGE)<.13,"a reader can study the diagram without a timeout")
+	q.face_at(seat,room.CRT)
+	room.tick(g); s.elapsed+=.7; room.tick(g)
+	s.elapsed+=1.54; room.present(g,s.imprints)
+	q.check(room.voucher.visible and is_equal_approx(room.cushion.scale.y,1.) and File.transcript(s,1).has("measure:meal"),"one stamped meal, one uncollected")
+	s.imprints={}; room.present(g,s.imprints)
+	q.check(not room.voucher.visible and room.paper.position.is_equal_approx(room.FOLDED),"turn over the lounge")
 
 func miniature():
 	var vault=g.world.imprint.filing

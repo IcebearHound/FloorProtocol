@@ -29,6 +29,7 @@ static func install_steps(map: Node3D,frames: Array) -> Array:
 	jobs.append(world.imprint.pressure.install.bind(map,world))
 	jobs.append(world.imprint.filing.install.bind(map,world))
 	jobs.append(world.imprint.filing.upstairs.bind(map,world))
+	jobs.append(world.imprint.staff.install.bind(map,world))
 	jobs.append(_retire_labels.bind(map))
 	return jobs
 
@@ -237,8 +238,4 @@ func lounge():
 	locate(Vector3(17.553,0,17),-PI*.5)
 	counter(Vector3.ZERO,1.763,.897,.652,Color("805840"))
 	solid(Vector3(0,.447,0),Vector3(1.763,.897,.652),"counter")
-	# Tables and the continuous glazing both originate upstairs.
-	locate(Vector3(13.,0,17.1))
-	tray(Vector3(.193,.737,.044),.663,.422,OXIDE)
-	flask(Vector3(.084,.762,.036),CLAY,1.71)
-	mug(Vector3(.38,.759,.054),MILK)
+	# The staff furniture and tea service join this bay after the glass.

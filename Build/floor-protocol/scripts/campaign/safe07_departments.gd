@@ -195,7 +195,7 @@ func staff():
 	threshold(Vector3(8.324,0,14.47),0.,2.12,"茶 水 储 备")
 	# Blue tile splash-back behind the sideboard.
 	wash(Vector3(7.523,0,18.621),PI*.5)
-	print_frame(Vector3(14.47,1.893,20.897),1.947,SAGE,3,PI)
+	# The clock and canteen prints travel with the night-shift settee.
 
 func power():
 	region="power"
