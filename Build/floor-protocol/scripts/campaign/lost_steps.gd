@@ -7,6 +7,9 @@ const Street=preload("res://scripts/campaign/updraft.gd")
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Passage=preload("res://scripts/campaign/lost_passage.gd")
 const Witness=preload("res://scripts/campaign/lost_witness.gd")
+const BEAM_OFFSET=Vector3.UP*1.32
+const BEAM_RANGE_SQ=7.*7.
+const IDLE_LIMIT=32.
 var row={}
 var traveller
 var serial=0
@@ -18,6 +21,7 @@ var aim=Vector2.ZERO
 var playing=false
 var age=0.
 var idle=0.
+var idle_aim=Vector2.ZERO
 var sent=0.
 var projection={}
 var stage: Passage
@@ -139,6 +143,7 @@ func attach(w,p):
 	if p.local or w.c.game.authority: p.impact.pin(p)
 	if p.local: w.clear_hold_attempt()
 	aim=Vector2(0.,[.31,-.02,.58 if row.up else -.58][row.kind])
+	idle_aim=aim
 	projection=row.duplicate()
 
 func receive(w):
@@ -197,12 +202,19 @@ func local_tick(c,dt: float):
 	projection.at=lerpf(projection.at,row.at,minf(dt*6.,1.))
 	projection.side=lerpf(projection.side,row.side,minf(dt*6.,1.))
 
+func beam_reaches(c,p,at: Vector3) -> bool:
+	if not is_instance_valid(p) or p==traveller or p.global_position.distance_squared_to(at)>BEAM_RANGE_SQ: return false
+	return p.effective_flashlight() and able(c,p) and Ground.watching(c,p,at,.936)
+
 func lit_by(c) -> int:
-	if c.game.players.size()<2 or row.t<1.2: return 0
-	var at=traveller.global_position+Vector3.UP*1.32
-	for p in c.game.players.values():
-		if p==traveller or p.global_position.distance_squared_to(at)>49. or not able(c,p): continue
-		if p.effective_flashlight() and Ground.watching(c,p,at,.936): return p.peer_id
+	var players=c.game.players
+	if row.out>=0. or row.t<1.2 or players.size()<2: return 0
+	var at=traveller.global_position+BEAM_OFFSET
+	# Keep the first unbroken beam, not the first name in the roster.
+	# Recheck sight every tick. A replacement starts their own hold.
+	if row.helper!=0 and beam_reaches(c,players.get(row.helper),at): return row.helper
+	for id in players:
+		if id!=row.helper and id!=row.id and beam_reaches(c,players[id],at): return id
 	return 0
 
 func tick(w,dt: float):
@@ -218,10 +230,13 @@ func tick(w,dt: float):
 	var live=playing and age<Path.STALE
 	Path.advance(row,axis,aim,live,dt)
 	Path.guide(row,lit_by(c),dt)
-	# An unattended client cannot hold up a group objective. Walking in a
-	# straight line, however long, will never solve or time out the loop.
-	idle=0. if live and axis.length_squared()>.01 else idle+dt
-	if idle>32.: Path.finish(row,"back")
+	# Looking around for clues counts as play. Repeated input packets
+	# alone do not. Let an uninterrupted rescue finish before returning.
+	if live and (axis.length_squared()>.01 or aim.distance_squared_to(idle_aim)>.0025):
+		idle=0.
+		idle_aim=aim
+	else: idle+=dt
+	if idle>IDLE_LIMIT and (row.helper==0 or idle>IDLE_LIMIT+Path.HELP): Path.finish(row,"back")
 	if row.out<Path.RETURN: return
 	var kind=row.kind
 	var reply=row.ending
@@ -244,7 +259,7 @@ func watching(c) -> bool:
 	if row.is_empty() or not is_instance_valid(traveller): return false
 	var p=c.game.local_player
 	if not is_instance_valid(p) or p==traveller or p.global_position.distance_squared_to(traveller.global_position)>81.: return false
-	return Ground.watching(c,p,traveller.global_position+Vector3.UP*1.32,.78)
+	return Ground.watching(c,p,traveller.global_position+BEAM_OFFSET,.78)
 
 func guide(c) -> Array:
 	if row.is_empty() or not is_instance_valid(traveller) or not is_instance_valid(c.game.local_player): return []
@@ -252,16 +267,19 @@ func guide(c) -> Array:
 	if p==traveller or row.out>=0. or p.global_position.distance_squared_to(traveller.global_position)>81.: return []
 	var who=str(traveller.name_tag).left(6)
 	var echo=["影子还在上楼。","影子还在走。","影子还在爬。"][row.kind]
-	if row.helper==p.peer_id and row.light>.61: echo="影子快松手了。"
+	if row.helper!=0 and row.light>.61: echo="影子快松手了。"
 	# Six full-width characters leave room for only half of “没动”.
 	# Keep the teammate's name intact and move the whole phrase below.
 	var title=who+"没动"
 	if who.length()==6:
 		title=who
 		echo="人没动，"+echo
-	if row.helper==p.peer_id:
-		return [title,echo,"照稳同伴　%d%%"%roundi(row.light*100.)]
-	return [title,echo,"靠近，用手电照住同伴"]
+	if row.helper!=0:
+		var action="照稳同伴" if row.helper==p.peer_id else "队友正在接应"
+		return [title,echo,action+"　%d%%"%floori(row.light*100.)]
+	if p.global_position.distance_squared_to(traveller.global_position+BEAM_OFFSET)>BEAM_RANGE_SQ:
+		return [title,echo,"再靠近些，用手电照住同伴"]
+	return [title,echo,"用手电照稳同伴"]
 
 func veil(c):
 	if is_instance_valid(stage): stage.visible=not (c.paused or c.failure or c.panel.visible)

@@ -2,6 +2,7 @@ extends SceneTree
 ## Quick deterministic checks + optional offscreen render of all three moving sets.
 const Path=preload("res://scripts/campaign/lost_stride.gd")
 const Passage=preload("res://scripts/campaign/lost_passage.gd")
+const Lost=preload("res://scripts/campaign/lost_steps.gd")
 const STEP=1./60.
 var checks=0
 var failures=0
@@ -10,6 +11,31 @@ class Quiet:
 	extends RefCounted
 	func hold_breath(_amount): pass
 	func effect(_cue,_gain,_pitch): pass
+
+class Neighbour extends Node3D:
+	var name_tag="甲乙丙丁戊己"
+	var peer_id: int
+	var flashlight=false
+	var crouching=false
+	var yaw=0.
+	var pitch=0.
+	var downed=false
+	var captured=false
+	var hidden=false
+	var impact={"left":0.}
+	func effective_flashlight() -> bool: return flashlight
+
+class Corner extends RefCounted:
+	var players={}
+	var local_player
+	var wall=false
+	var rays=0
+	func clear_line(_eye,_at) -> bool:
+		rays+=1
+		return not wall
+
+class Rescue extends Lost:
+	func able(_c,p) -> bool: return not p.downed
 
 func _initialize():
 	root.unfocusable=true
@@ -81,6 +107,67 @@ func geometry():
 		drive(rail,Vector2.ZERO,72,sign_y)
 		check(rail.ending=="alone","opposite ladder ends")
 
+func rescue():
+	var game=Corner.new()
+	var c={"game":game,"model":{"data":{"five_day":{"event":"D1-05","failed":false}}}}
+	var street=Node3D.new()
+	root.add_child(street)
+	for id in [1,7,9]:
+		var p=Neighbour.new()
+		p.peer_id=id
+		street.add_child(p)
+		game.players[id]=p
+	var lost=Rescue.new()
+	lost.traveller=game.players[7]
+	lost.row=Path.begin(7,1,Path.STAIR,"D1-05",true)
+	var first=game.players[9]
+	var second=game.players[1]
+	game.local_player=second
+	first.position=Vector3(0.,0.,3.)
+	second.position=Vector3(.35,0.,3.)
+	first.flashlight=true
+	check(lost.lit_by(c)==0,"allow time to see the shadow")
+	lost.row.t=2.
+	Path.guide(lost.row,lost.lit_by(c),1.)
+	check(lost.row.helper==9,"first light on the traveller")
+	second.flashlight=true
+	game.rays=0
+	Path.guide(lost.row,lost.lit_by(c),.3)
+	check(lost.row.helper==9 and lost.row.light>.75 and game.rays==1,"overlap preserves the steady beam without a second ray")
+	check(lost.guide(c)[2].begins_with("队友正在接应"),"other helpers see the rescue in progress")
+	first.yaw=PI
+	Path.guide(lost.row,lost.lit_by(c),.4)
+	check(lost.row.helper==1 and lost.row.light<.25 and lost.row.out<0.,"turning away requires a fresh hold")
+	first.yaw=0.
+	game.players.erase(1)
+	Path.guide(lost.row,lost.lit_by(c),.1)
+	check(lost.row.helper==9 and lost.row.light<.07,"a new helper cannot inherit a disconnected peer's progress")
+	game.wall=true
+	Path.guide(lost.row,lost.lit_by(c),STEP)
+	check(lost.row.helper==0 and lost.row.light==0.,"a wall breaks the retained beam")
+	game.wall=false
+	first.downed=true
+	check(lost.lit_by(c)==0,"a downed neighbour cannot help")
+	first.downed=false
+	first.position.z=7.2
+	check(lost.lit_by(c)==0,"the beam still has a range limit")
+	lost.idle=31.99
+	lost.accept(7,1,Vector2.ZERO,Vector2(.15,0.),true)
+	lost.tick({"c":c},STEP)
+	check(lost.idle==0. and lost.row.out<0.,"looking for a clue is not idle")
+	first.position.z=3.
+	lost.idle=31.99
+	for i in 101: lost.tick({"c":c},STEP)
+	check(lost.row.ending=="beam","an uninterrupted rescue can finish at the idle boundary")
+	game.rays=0
+	check(lost.lit_by(c)==0 and game.rays==0,"no casts on the way home")
+	lost.row=Path.begin(7,2,Path.STAIR,"D1-05",true)
+	lost.idle=31.99
+	lost.accept(7,2,Vector2.ZERO,lost.aim,true)
+	lost.tick({"c":c},STEP)
+	check(lost.row.ending=="back","packets with no movement do not prolong an unattended detour")
+	street.free()
+
 func render(kind: int,shots: Array,folder: String):
 	var c={"game":{"authority":true,"head_bob":true,"sound":Quiet.new()}}
 	var stage=Passage.new()
@@ -102,6 +189,7 @@ func render(kind: int,shots: Array,folder: String):
 
 func run():
 	geometry()
+	rescue()
 	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if DisplayServer.get_name()!="headless" and not folder.is_empty():
 		await render(Path.STAIR,[
