@@ -30,6 +30,7 @@ func setup(dvr,parent: Control):
 	ruler.reselect.connect(seek)
 	ruler.accessibility_name="回看最近一分钟"
 	live=Desk.command(self,"live","结束回看，返回当前镜头",resume)
+	live.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	live.custom_minimum_size.x=124; live.text="返回实时"
 	live.add_theme_color_override("icon_normal_color",Desk.LIVE)
 	archive.slider=ruler; archive.resume_button=live
