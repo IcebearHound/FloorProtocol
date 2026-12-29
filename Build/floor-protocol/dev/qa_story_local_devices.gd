@@ -18,6 +18,15 @@ func robot_tick(count=1,motion=Vector3.ZERO):
 	for i in count:
 		c.model.data.total_time+=1.0/60; c.spiderbot.submit(1,motion); c.spiderbot.tick(1.0/60)
 		publish(); await physics_frame
+func settle_robot_link(ticks: int):
+	var bot=c.spiderbot
+	var granted=bot.controls(1)
+	var focused=game.pointer.focused
+	await robot_tick(ticks)
+	if not bot.controls(1) or not bot.connected(1):
+		print("LOCAL_DEVICE_JOIN peer=",game.multiplayer.get_unique_id()," granted=",granted,
+			" focus=",focused,"->",game.pointer.focused," viewing=",bot.viewing()," link=",bot.local_link(1),
+			" usable=",bot.usable(1)," sessions=",bot.sessions.keys()," connected=",bot.connected(1))
 func monitor_open():
 	c.handbook.phone.open("terminal",false); await frames(2)
 	var linked=c.handbook.phone.device_online("monitor")
@@ -26,7 +35,7 @@ func monitor_open():
 	c.update_cameras(); await frames(2)
 func disconnected(label: String,mode: String):
 	phone_reset(); c.spiderbot.release(0)
-	c.request("spider","connect",""); await robot_tick()
+	c.request("spider","connect",""); await settle_robot_link(1)
 	check(c.spiderbot.controls(1),label+": live local session exists before loss")
 	var s=c.phone_power.ensure(1)
 	if mode=="wifi": s.settings.wifi=false
@@ -59,7 +68,11 @@ func run():
 	await game.campaign_loading.begin(true); await frames(15)
 	check(game.hud.is_processing() and c.vitals.target(game.local_player)==null,"startup campaign HUD and no-patient vitals remain live")
 	game.set_process(false); game.set_physics_process(false); c.set_process(false); c.social.set_process(false)
-	p=game.local_player; p.set_physics_process(false); game.pointer.focused=true; root.gui_disable_input=true
+	p=game.local_player; p.set_physics_process(false); root.gui_disable_input=true
+	# Closing settings or marking a lens rechecks focus. The hidden QA window
+	# cannot own desktop focus, so model it separately from the robot link.
+	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+	game.pointer.setup(game)
 	await fixture("D4-02"); var f=c.model.data.five_day; var prep=f.world.preparation
 	for task in ["route","order","pickup","cameras","power"]: f.done[task]=true
 	f.history=["D1-01","D2-01","D3-01","D4-01"]
@@ -86,7 +99,7 @@ func run():
 	var reachable=is_instance_valid(connect) and connect.is_visible_in_tree() and not connect.disabled
 	check(reachable,"real SpiderBot connect control is present")
 	if reachable: connect.pressed.emit()
-	await robot_tick(3)
+	await settle_robot_link(3)
 	check(c.spiderbot.controls(1) and c.spiderbot.connected(1),"phone control connects through authoritative robot request")
 	check(is_instance_valid(c.spiderbot.viewport) and c.spiderbot.viewport.render_target_update_mode==SubViewport.UPDATE_ALWAYS and c.spiderbot.viewport.world_3d==game.get_world_3d(),"SpiderBot live optical viewport does not require Internet or mains")
 	var yaw=bot.rotation.y; await robot_tick(8,Vector3(0,0,1))
