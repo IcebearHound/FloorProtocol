@@ -9,7 +9,7 @@ var roots=[]
 var pending=[]
 var entries={}
 var grid={}
-var moving=[]
+var moving={}
 var active={}
 var stage: Node3D
 var materials={}
@@ -27,6 +27,14 @@ var counters={"registered":0,"created":0,"transform_writes":0,"scans":0,"baked":
 var prepared=false
 var transfer_root: WeakRef
 var transfer_sources={}
+
+static func bind_skeleton(source: MeshInstance3D,proxy: MeshInstance3D):
+	# In-tree skin and skeleton setters each reattach the instance on the
+	# render server, even for an empty skin and path on a static prop.
+	if proxy.skin!=source.skin: proxy.skin=source.skin
+	var skeleton=source.get_node_or_null(source.skeleton) if not source.skeleton.is_empty() else null
+	var path=skeleton.get_path() if skeleton is Skeleton3D else NodePath("")
+	if proxy.skeleton!=path: proxy.skeleton=path
 
 func begin_map_transfer(source_root: Node3D):
 	# Only this synchronous reparent may retain registered sources. Real
@@ -49,9 +57,7 @@ func finish_map_transfer(source_root: Node3D):
 		# Absolute skeleton paths change with the map's parent. Keep the same
 		# mesh/proxy/skin and bind it to the skeleton at its new live path.
 		if source is MeshInstance3D and row.proxy is MeshInstance3D:
-			row.proxy.skin=source.skin
-			var skeleton=source.get_node_or_null(source.skeleton) if not source.skeleton.is_empty() else null
-			row.proxy.skeleton=skeleton.get_path() if skeleton is Skeleton3D else NodePath("")
+			bind_skeleton(source,row.proxy)
 
 func reset(next_roots: Array,from_cache: bool=false):
 	clear()
@@ -76,7 +82,7 @@ func clear(releasing_view: bool=false):
 	if not releasing_view:
 		for row in entries.values():
 			if is_instance_valid(row.proxy): row.proxy.queue_free()
-	roots.clear(); pending.clear(); entries.clear(); grid.clear(); moving.clear(); active.clear()
+	roots=[]; pending.clear(); entries.clear(); grid.clear(); moving.clear(); active.clear()
 	candidates.clear(); wanted.clear(); registry_order.clear(); candidate_at=0; materials.clear(); stage=null; selection_clock=0
 	trim_at=0; proxy_count=0
 	selected_registry_count=-1
@@ -128,7 +134,7 @@ func install_chunk(source_root: Node3D,chunk: Node3D,rows: Array) -> bool:
 			# mask and pose belong to this proxy; only geometry is shared.
 			if proxy is MeshInstance3D and source is MeshInstance3D:
 				proxy.mesh=source.mesh
-				proxy.skin=source.skin
+				bind_skeleton(source,proxy)
 			elif proxy is MultiMeshInstance3D and source is MultiMeshInstance3D:
 				proxy.multimesh=source.multimesh
 			else: return false
@@ -141,12 +147,8 @@ func install_chunk(source_root: Node3D,chunk: Node3D,rows: Array) -> bool:
 	for i in rows.size():
 		var source: Node3D=sources[i]; var baked=rows[i]; var proxy: Node3D=chunk.get_child(i)
 		var id=source.get_instance_id()
-		if proxy is MeshInstance3D:
-			if not source.skeleton.is_empty() and source.get_node_or_null(source.skeleton) is Skeleton3D:
-				proxy.skeleton=source.get_node(source.skeleton).get_path()
 		entries[id]={"source":weakref(source),"bounds":baked.bounds,"cells":baked.cells,"dynamic":baked.dynamic,"temperature":baked.temperature,"proxy":proxy,"pose":proxy.global_transform,"shown":false,"offline":true,"prepared_path":baked.path}
-		registry_order.append(id)
-		if baked.dynamic or baked.cells.is_empty(): moving.append(id)
+		if baked.dynamic or baked.cells.is_empty(): moving[id]=true
 		else:
 			for cell in baked.cells:
 				if not grid.has(cell): grid[cell]=[]
@@ -182,13 +184,18 @@ func removed(node: Node):
 func remove_entry(id: int):
 	if not entries.has(id): return
 	var row=entries[id]
-	if is_instance_valid(row.proxy): row.proxy.queue_free(); proxy_count-=1
-	for cell in row.cells:
-		if grid.has(cell):
-			grid[cell].erase(id)
-			if grid[cell].is_empty(): grid.erase(cell)
-	entries.erase(id); active.erase(id); wanted.erase(id); moving.erase(id); registry_order.erase(id)
-	trim_at=0; selected_registry_count=-1
+	if is_instance_valid(row.proxy):
+		row.proxy.hide(); row.proxy.queue_free(); proxy_count-=1
+	# Moving attachments were never put into static cells. Removing them
+	# doesn't invalidate the selection of any surviving prepared source.
+	if not moving.erase(id):
+		for cell in row.cells:
+			if grid.has(cell):
+				grid[cell].erase(id)
+				if grid[cell].is_empty(): grid.erase(cell)
+	entries.erase(id); active.erase(id); wanted.erase(id)
+	if not prepared:
+		registry_order.erase(id); trim_at=0; selected_registry_count=-1
 
 func bind(target: Node3D):
 	stage=target; selection_clock=0
@@ -233,17 +240,23 @@ func register(node: Node3D):
 	if node is OccluderInstance3D and not node.occluder: return
 	var dynamic=false; var warm=false; var parent=node
 	while parent:
+		# A live node can be detached or moved into an optical rig while its
+		# weak reference is waiting for a registration slice.
+		if parent.is_queued_for_deletion() or parent is SubViewport or parent is CanvasLayer or parent is Control: return
+		if parent.name in [&"Backdrop",&"BakedOcclusion"] or parent.get_meta(&"optical_only",false): return
 		if parent is CharacterBody3D or parent is RigidBody3D: dynamic=true; warm=true
-		if parent.get_meta("hinge",false) or parent.get_script()!=null: dynamic=true
 		var script=parent.get_script()
+		if parent.get_meta("hinge",false) or script!=null: dynamic=true
 		if script and ("staff_avatar" in script.resource_path or "companion_actor" in script.resource_path): warm=true
 		if parent in roots: break
 		parent=parent.get_parent()
-	var box=bounds_of(node); var cells=cells_for(box)
+	if parent==null: return
+	var box=bounds_of(node); var cells=[] if dynamic else cells_for(box)
 	var tint=34.0 if warm else snappedf(16.0+fposmod(node.global_position.y,7.0),.5)
 	entries[id]={"source":weakref(node),"bounds":box,"cells":cells,"dynamic":dynamic,"temperature":tint,"proxy":null,"pose":Transform3D.IDENTITY,"shown":false,"offline":false}
-	registry_order.append(id)
-	if dynamic or cells.is_empty(): moving.append(id)
+	# Only the baker and the bounded source fallback use a trim order.
+	if not prepared: registry_order.append(id)
+	if dynamic or cells.is_empty(): moving[id]=true
 	else:
 		for cell in cells:
 			if not grid.has(cell): grid[cell]=[]
@@ -261,13 +274,14 @@ func pump_registry():
 	var started=Time.get_ticks_usec()
 	while not pending.is_empty() and Time.get_ticks_usec()-started<BUDGET_US:
 		var node=pending.pop_back().get_ref()
-		if not is_instance_valid(node): continue
+		if not is_instance_valid(node) or not node.is_inside_tree() or node.is_queued_for_deletion(): continue
 		counters.visited+=1
 		if not roots.is_empty() and node==roots[0]: counters.map_walks+=1
 		if node is SubViewport or node is CanvasLayer or node is Control: continue
 		if node.name in [&"Backdrop",&"BakedOcclusion"] or node.get_meta(&"optical_only",false): continue
 		if node is GeometryInstance3D or node is OccluderInstance3D: register(node)
-		for child in node.get_children(): pending.append(weakref(child))
+		if node.get_child_count()>0:
+			for child in node.get_children(): pending.append(weakref(child))
 
 func select_nearby():
 	counters.scans+=1; wanted.clear(); candidates.clear(); candidate_at=0
@@ -309,7 +323,7 @@ func create_proxy(id: int,baking: bool=false):
 		if baking:
 			proxy.skeleton=NodePath("")
 		else:
-			proxy.mesh=source.mesh; proxy.skin=source.skin
+			proxy.mesh=source.mesh; bind_skeleton(source,proxy)
 	elif source is MultiMeshInstance3D:
 		proxy=MultiMeshInstance3D.new()
 		if not baking: proxy.multimesh=source.multimesh
@@ -325,31 +339,34 @@ func create_proxy(id: int,baking: bool=false):
 		proxy.visibility_range_end=source.visibility_range_end
 		proxy.visibility_range_end_margin=source.visibility_range_end_margin
 	stage.add_child(proxy)
-	if not baking and source is MeshInstance3D and not source.skeleton.is_empty() and source.get_node_or_null(source.skeleton) is Skeleton3D:
-		proxy.skeleton=source.get_node(source.skeleton).get_path()
 	row.proxy=proxy; row.pose=source.global_transform; proxy.global_transform=row.pose
 	row.shown=source.is_visible_in_tree(); proxy.visible=row.shown
 	active[id]=true; proxy_count+=1; counters.created+=1; counters.transform_writes+=1
 
-func update(delta: float,at: Vector3,extent: float):
+func update(delta: float,at: Vector3,extent: float,drawing: bool=true):
 	pump_registry()
 	if not is_instance_valid(stage): return
 	selection_clock-=delta
+	# Keep accepting new actors between previews, but don't walk thousands
+	# of already bound poses until the next viewfinder draw or exposure.
+	if not drawing and is_ready(): return
 	if selection_clock<=0 or center.distance_squared_to(at)>4 or radius!=extent:
 		center=at; radius=extent; selection_clock=.25; select_nearby()
 	var started=Time.get_ticks_usec()
 	while candidate_at<candidates.size() and Time.get_ticks_usec()-started<BUDGET_US:
 		create_proxy(candidates[candidate_at]); candidate_at+=1
-	for id in active.keys():
+	var expired=[]
+	for id in active:
 		var row=entries[id]; var source=row.source.get_ref()
 		if not is_instance_valid(source):
-			row.proxy.queue_free(); row.proxy=null; proxy_count-=1; active.erase(id); continue
+			expired.append(id); continue
 		var visible=source.is_visible_in_tree()
 		if row.shown!=visible: row.proxy.visible=visible; row.shown=visible
 		if row.dynamic and row.proxy is GeometryInstance3D and row.proxy.layers!=source.layers: preload("res://scripts/render_layers.gd").set_mask(row.proxy,source.layers)
 		# Static nearby objects may be moved by interactions; compare before writing.
 		var pose=source.global_transform
 		if row.pose!=pose: row.proxy.global_transform=pose; row.pose=pose; counters.transform_writes+=1
+	for id in expired: remove_entry(id)
 	# Keep reuse bounded during long walks; trim a few inactive proxies per frame.
 	if not prepared and proxy_count-active.size()>MAX_IDLE_PROXIES:
 		var retired=0

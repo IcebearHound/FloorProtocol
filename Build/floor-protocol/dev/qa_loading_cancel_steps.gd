@@ -60,13 +60,45 @@ func check_optical_probe():
 	check(sensor.pending.is_empty(),"a temporary optical rig cannot dirty a prepared thermal view")
 	var real=MeshInstance3D.new(); real.mesh=prop.mesh
 	world.add_child(real)
-	node_added.disconnect(sensor.added)
 	check(sensor.pending.size()==1 and sensor.pending[0].get_ref()==real,"a real attachment beside the probe still registers")
+	var stage=Node3D.new(); root.add_child(stage); sensor.bind(stage)
+	node_removed.connect(sensor.removed)
+	# Both objects survive the signal, but neither belongs in a later slice.
+	var detached=MeshInstance3D.new(); detached.mesh=prop.mesh
+	world.add_child(detached); world.remove_child(detached)
+	var moved=MeshInstance3D.new(); moved.mesh=prop.mesh
+	world.add_child(moved); moved.reparent(arm)
+	var actor=CharacterBody3D.new(); world.add_child(actor)
+	var bones=Skeleton3D.new(); actor.add_child(bones); bones.add_bone("Pivot")
+	var coat=MeshInstance3D.new(); coat.mesh=prop.mesh
+	coat.skin=bones.create_skin_from_rest_transforms(); coat.skeleton=NodePath(".."); bones.add_child(coat)
+	var id=coat.get_instance_id()
+	while not sensor.pending.is_empty(): sensor.pump_registry()
+	sensor.update(0.,Vector3.ZERO,40.)
+	check(sensor.entries.size()==2 and sensor.entries.has(real.get_instance_id()) and sensor.entries.has(id),"detached sources and late optical attachments stay out of live geometry")
+	check(sensor.registry_order.is_empty() and sensor.moving.has(id) and sensor.is_ready(),"prepared actors don't enter the source-only trim list")
+	var proxy=sensor.entries.get(id,{}).get("proxy")
+	var destination=Node3D.new(); root.add_child(destination)
+	if is_instance_valid(proxy):
+		actor.position.x=1.
+		sensor.update(.005,Vector3.ZERO,40.,false)
+		check(proxy.global_position.x==0.,"a skipped preview does not sweep nearby poses")
+		sensor.update(.005,Vector3.ZERO,40.,true)
+		check(proxy.global_transform==coat.global_transform,"the exposure sees the latest pose")
+		var initial_path=proxy.skeleton
+		sensor.begin_map_transfer(world); world.reparent(destination); sensor.finish_map_transfer(world)
+		check(sensor.pending.is_empty() and sensor.entries.get(id,{}).get("proxy")==proxy and proxy.skin==coat.skin and proxy.skeleton!=initial_path and proxy.get_node_or_null(proxy.skeleton)==bones,"a map transfer keeps the same proxy on the live skeleton")
+		world.remove_child(actor)
+		check(not proxy.visible and proxy.is_queued_for_deletion() and not sensor.moving.has(id) and not sensor.entries.has(id) and sensor.proxy_count==1 and sensor.is_ready(),"a departed actor retires without recalibrating the street")
+	else:
+		check(false,"prepared actor has a live proxy")
+	node_added.disconnect(sensor.added); node_removed.disconnect(sensor.removed)
+	sensor.clear(true); stage.free(); detached.free(); actor.free()
 	sensor.reset([world])
 	while not sensor.pending.is_empty(): sensor.pump_registry()
 	check(sensor.entries.size()==1 and sensor.entries.has(real.get_instance_id()),"cold traversal and live additions exclude the same optical branch")
 	sensor.clear()
-	world.free()
+	world.free(); destination.free()
 
 func reached(game,phase: String) -> bool:
 	var loading=game.campaign_loading

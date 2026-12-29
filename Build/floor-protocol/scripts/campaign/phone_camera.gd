@@ -17,23 +17,24 @@ var selected=""
 var avatar_was_visible=false
 var selfie_actor: Node3D
 var portrait=preload("res://scripts/campaign/phone_portrait.gd").new()
-var heat_pairs=[]
 var thermal_stage: Node3D
-var thermal_materials={}
 var saved_flash: ColorRect
 var live=false
 var scanning=false
 var scan_clock=0.0
 var overlay: CanvasLayer
-var heat_seen={}
-var heat_refresh=0.0
 var sensors={}
 var source_world: World3D
 var source_roots=[]
 var thermal_scene=preload("res://scripts/campaign/phone_thermal_scene.gd").new()
+# Compatibility snapshots for inspection. Rendering uses the registry directly;
+# don't allocate an array per visible object at every proximity scan.
+var heat_pairs: Array:
+	get: return thermal_scene.pairs() if thermal and is_instance_valid(view) else []
+var thermal_materials: Dictionary:
+	get: return thermal_scene.materials
 var main_suspended=false
 var previous_disable_3d=false
-var pair_revision=Vector2i(-1,-1)
 var preview_clock=0.0
 var quality_seen=-1
 var scan_ui
@@ -365,7 +366,8 @@ func _process(delta):
 	var game=phone.c.game
 	if game.get("campaign_loading")!=null and game.campaign_loading.busy: return
 	if is_instance_valid(game.local_player) and is_instance_valid(game.local_player.camera):
-		prepare_scene(); thermal_scene.pump_registry()
+		prepare_scene()
+		if not thermal or not is_instance_valid(view): thermal_scene.pump_registry()
 	if live:
 		var c=phone.c; var p=c.game.local_player
 		if not c.enabled or c.game.phase!="playing" or not is_instance_valid(p) or p.captured or p.downed or p.death_until>c.game.state.get("elapsed",0) or c.game.ui_block or not c.actions.talking.is_empty():
@@ -387,13 +389,12 @@ func _process(delta):
 					return
 		if quality_seen!=graphics_quality(): apply_sensor_quality()
 	if not is_instance_valid(view): return
-	if thermal:
-		thermal_scene.update(delta,game.local_player.camera.global_position,thermal_range())
-		camera.far=minf(game.local_player.camera.far,thermal_range())
-		var revision=Vector2i(thermal_scene.counters.scans,thermal_scene.counters.created)
-		if pair_revision!=revision:
-			pair_revision=revision; heat_pairs=thermal_scene.pairs(); thermal_materials=thermal_scene.materials
 	preview_clock-=delta
+	if thermal:
+		# A full-resolution shutter draw also needs current poses, even
+		# between two 24/30/60 Hz previews. Update pumps the registry once.
+		thermal_scene.update(delta,game.local_player.camera.global_position,thermal_range(),preview_clock<=0 or busy)
+		camera.far=minf(game.local_player.camera.far,thermal_range())
 	if preview_clock<=0:
 		preview_clock=1.0/[24.0,30.0,60.0][graphics_quality()]
 		view.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -409,7 +410,7 @@ func stop():
 	if is_instance_valid(overlay): overlay.queue_free()
 	overlay=null; finder=null; scan_ui=null; preview=null
 	if is_instance_valid(selfie_actor): selfie_actor.visible=avatar_was_visible
-	selfie_actor=null; heat_pairs.clear(); heat_refresh=0
+	selfie_actor=null
 	for sensor in sensors.values():
 		if is_instance_valid(sensor.view): sensor.view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	if main_suspended:
@@ -424,7 +425,7 @@ func release_sensors():
 	stop(); thermal_scene.clear(true)
 	for sensor in sensors.values():
 		if is_instance_valid(sensor.view): sensor.view.queue_free()
-	sensors.clear(); source_world=null; source_roots.clear(); thermal_materials.clear(); pair_revision=Vector2i(-1,-1)
+	sensors.clear(); source_world=null; source_roots.clear()
 
 func rear_frame() -> Array:
 	var frame=[]
