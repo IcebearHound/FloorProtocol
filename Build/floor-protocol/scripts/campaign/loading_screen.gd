@@ -426,6 +426,7 @@ func prepare_runtime(ticket: int) -> bool:
 	var pending=""
 	var checked_index=false
 	var queued_geometry=false
+	var queued_scenery=false
 	var queue_rooms=not preloading and not game.facility_ready
 	var success=true
 	var scale_end=15.
@@ -476,6 +477,12 @@ func prepare_runtime(ticket: int) -> bool:
 				# scripted residents to ordered assembly after compilation.
 				imports=Array(resources[startup_package_path].pages.slice(0,2))+imports
 				queued_geometry=true
+		# On a source build the gardens and outbuildings cost much more
+		# than small props. Stream them alongside the story, only after the
+		# shell and its attached scripts are resident. Keep a single reader.
+		if queued_geometry and not queued_scenery and startup_package_path.is_empty() and resources.has(PACKAGE) and job.count()>=Runtime.SHARED.size()+Runtime.NEIGHBORHOOD.size():
+			imports=source_scenery()+imports
+			queued_scenery=true
 		await get_tree().process_frame
 	if ticket!=generation or not success:
 		job.cancel()
@@ -717,6 +724,18 @@ func warm_startup_map(ticket: int) -> bool:
 	if not chapter.active: chapter.ui.hide()
 	if not complete and ticket==generation: finish(false)
 	return complete and ticket==generation
+
+func source_scenery() -> Array:
+	var paths=[]
+	paths.append(load("res://scripts/campaign/huaiyin_hospital.gd").ADDITION)
+	paths.append(load("res://scripts/campaign/huaiyin_courtyard.gd").ADDITION)
+	paths.append(load("res://scripts/campaign/park_lodges.gd").HOUSES)
+	var plot=load("res://scripts/campaign/courtyard_sedge.gd")
+	paths.append_array([plot.PARTERRE,plot.WINDROWS,plot.CEDAR])
+	paths.append_array(plot.GROVE.values())
+	paths.append(load("res://scripts/campaign/huaiyin_sewer_layout.gd").HARDWARE)
+	if RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]: paths.append(load("res://scripts/campaign/huaiyin_render_budget.gd").TREE_LOD)
+	return paths
 
 func startup_asset_paths() -> Array:
 	# The current authored asset registry follows story additions automatically.
@@ -1016,14 +1035,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			if ResourceLoader.exists(gates): paths.append(gates)
 			var cabinets=load("res://scripts/campaign/apartment_cabinet_cache.gd").PATH
 			if ResourceLoader.exists(cabinets): paths.append(cabinets)
-			paths.append(load("res://scripts/campaign/huaiyin_hospital.gd").ADDITION)
-			paths.append(load("res://scripts/campaign/huaiyin_courtyard.gd").ADDITION)
-			paths.append(load("res://scripts/campaign/park_lodges.gd").HOUSES)
-			var plot=load("res://scripts/campaign/courtyard_sedge.gd")
-			paths.append_array([plot.PARTERRE,plot.WINDROWS,plot.CEDAR])
-			paths.append_array(plot.GROVE.values())
-			paths.append(load("res://scripts/campaign/huaiyin_sewer_layout.gd").HARDWARE)
-			if RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]: paths.append(load("res://scripts/campaign/huaiyin_render_budget.gd").TREE_LOD)
+			paths.append_array(source_scenery())
 		var cuts=load("res://scripts/campaign/vent_geometry_cut.gd").CACHE_PATH
 		if ResourceLoader.exists(cuts): paths.append(cuts)
 		for monster in ["res://assets/library/cast/wrapper/MonsterPSX.fbx","res://assets/library/cast/frankie/big frankie/big frankie.glb"]: paths.append(monster)
@@ -1121,10 +1133,10 @@ func read_resources(paths: Array,ticket: int) -> bool:
 		while ticket==generation and hold_background_read() and not pending_requests.has(paths[i]) and not resources.has(paths[i]):
 			await get_tree().process_frame
 		if ticket!=generation: return false
-		# The validated home index is already pinned. Drain its ordered list
+		# The index or the source shell is pinned. Drain its ordered list
 		# of small props in one reader instead of waiting a display frame per
 		# file. Pages and thermal templates still have separate read barriers.
-		if i==1 and preloading and runtime_ready and not startup_package_path.is_empty() and paths[0]==startup_package_path and script_job==null and pending_requests.is_empty():
+		if i==1 and preloading and runtime_ready and paths[0] in [PACKAGE,startup_package_path] and script_job==null and pending_requests.is_empty():
 			var files=paths.slice(1).filter(func(path): return not resources.has(path))
 			if files.is_empty():
 				asset_progress(paths.size()-1,paths.size(),1.); return true
