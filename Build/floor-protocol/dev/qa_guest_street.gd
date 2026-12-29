@@ -365,6 +365,99 @@ func oilskin(with_peer: bool):
 	check(stage.shared.is_empty() and not p.restrained() and not p.downed,"an empty rescue line cannot prevent gathering")
 	Places.release(c)
 
+func spider():
+	var stage=w.air.other.stage
+	var unit=w.preparation.robot
+	var bot=c.spiderbot.actor
+	var pack=unit.item
+	var amount=c.model.data.supplies.battery
+	var at=c.ORIGIN+unit.FETCH+Vector3.UP*.18
+	if not check(is_instance_valid(stage) and stage.shared.mode==0 and pack.visible,"reserve pack still on floor"): return
+	game.tap_to_crouch=false
+	Input.action_press("crouch")
+	await step(58)
+	await face(at)
+	await step(51)
+	render_sample()
+	await take("legs")
+	print("PLUS_CELL lamp=",p.effective_flashlight()," body=",p.global_position-c.ORIGIN," battery=",unit.FETCH," bot=",bot.position," guide=",w.air.guide(c))
+	check(stage.ribs.size()==8 and not stage.shared.lit and stage.answer>.94 and stage.shared.shed<0.,"the casing twitches, matching receipt absent")
+	p.toggle_flashlight()
+	await step(56)
+	await take("torch")
+	check(stage.shared.lit and stage.lit_for>=.54 and pack.visible,"beam hits the physical casing")
+	p.toggle_flashlight()
+	await step(27)
+	await take("dark")
+	check(stage.shared.shed>=0. and c.model.has_fact("five_hatch"),"the light goes out before contact")
+	Input.action_release("crouch")
+	await step(27)
+	c.handbook.phone.lock.load_profile()
+	c.handbook.phone.lock.configured=true
+	c.handbook.phone.lock.unlocked=true
+	c.spiderbot.transact(1,"connect","")
+	await step(20)
+	await take("drone")
+	if not check(c.spiderbot.controls(1) and unit.can_lift(c.model.data.five_day.world.preparation,bot),"live camera is close enough for collection"): return
+	c.spiderbot.transact(1,"inspect","")
+	await step(16)
+	check(pack.get_parent()==bot and stage.shared.mode==1,"only the physical battery leaves with the robot")
+	c.spiderbot.transact(1,"inspect","")
+	for i in 620:
+		await physics_frame
+		if stage.shared.mode==2: break
+	c.close_panel()
+	await step(13)
+	await face(c.ORIGIN+unit.DOCK)
+	await step(32)
+	await take("second")
+	print("PLUS_MOULT ",stage.shared," bot=",bot.position," real=",c.model.data.supplies.battery," before=",amount)
+	check(stage.shared.mode==2 and not pack.visible and c.model.data.supplies.battery==amount+1,"the second arrival cannot add a battery")
+	await step(542)
+	check(stage.shared.is_empty() and c.model.data.supplies.battery==amount+1,"the moult cannot take the charge back")
+
+func well():
+	var stage=w.air.other.stage
+	var r=w.underground.repair
+	var f=c.model.data.five_day
+	var wheel=c.targets.five_well_crank.global_position
+	var at=c.ORIGIN+r.BENCH
+	if not check(is_instance_valid(stage) and r.operator(1) and not stage.shared.is_empty(),"the real cage has one operator at the workbench"): return
+	await step(119)
+	render_sample()
+	await take("quiet")
+	check(stage.folds.size()==12 and not r.paper.visible and stage.shared.catch<0.,"the first person alone below")
+	await face(wheel)
+	print("PLUS_WELL p=",p.global_position-at," dial=",stage.INDEX," aim=",c.aim()," gate=",w.underground.state().gates.metro)
+	var partial=0.
+	for i in 87:
+		w.transact(1,"five_hold","D5-03/crank","well_crank")
+		await physics_frame
+		partial=maxf(partial,r.state().turn)
+	await take("turn")
+	w.transact(1,"five_hold_stop","D5-03/crank","")
+	await step(61)
+	render_sample()
+	print("PLUS_CRANK released=",partial," -> ",r.state().turn," hold=",f.holds.get("crank"))
+	check(partial>.33 and absf(r.state().turn-partial)<.057 and not r.state().latched,"releasing the handwheel keeps the partial wind without latching")
+	for i in 217:
+		w.transact(1,"five_hold","D5-03/crank","well_crank")
+		await physics_frame
+		if f.done.has("crank"): break
+	await step(29)
+	render_sample()
+	if not check(f.done.has("crank") and stage.shared.catch>=0. and w.underground.state().metro_latched and r.paper.visible,"three-second physical hold and real impression"): return
+	await face(at+stage.INDEX)
+	await step(65)
+	await take("two")
+	check(stage.shared.read>=0. and c.model.has_fact("five_load"),"the dial contradicts the cabin")
+	await step(119)
+	await take("single")
+	await face(c.targets.five_well_rubbing.global_position)
+	w.transact(1,"five_act","D5-03/rubbing","well_rubbing")
+	await step(20)
+	check(f.done.has("rubbing") and f.items.get("plate_rubbing",false) and c.model.has_fact("five_plate") and w.air.other.snapshot().is_empty(),"only a single authentic print can be taken")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -400,6 +493,8 @@ func run():
 				"Listener": await listener()
 				"Slip","Sign": await slip(episode=="Sign")
 				"Oilskin","Team": await oilskin(episode=="Team")
+				"Spider": await spider()
+				"Well": await well()
 				_: check(false,"unknown episode")
 			print("PLUS_STREET ",episode," checks=",checks," failures=",failed)
 	Places.release(c)

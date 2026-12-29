@@ -11,7 +11,9 @@ const STOPS={
 	"D3-03":preload("res://scripts/campaign/last_slice.gd"),
 	"D3-05":preload("res://scripts/campaign/glass_stitches.gd"),
 	"D4-01":preload("res://scripts/campaign/visitor_carbon.gd"),
+	"D4-02":preload("res://scripts/campaign/cell_hatchling.gd"),
 	"D4-04":preload("res://scripts/campaign/upper_berth.gd"),
+	"D5-03":preload("res://scripts/campaign/weight_of_one.gd"),
 	"D5-04":preload("res://scripts/campaign/spare_raincoat.gd"),
 	"D5-05":preload("res://scripts/campaign/radio_larvae.gd"),
 }

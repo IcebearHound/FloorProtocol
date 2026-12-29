@@ -4,7 +4,8 @@ const Marks=preload("res://dev/inbreath_cases.gd")
 const Items=Marks.Items
 const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03",
 	"Glass":"D3-05","Berth":"D4-04","Listener":"D5-05",
-	"Slip":"D4-01","Sign":"D4-01","Oilskin":"D5-04","Team":"D5-04"}
+	"Slip":"D4-01","Sign":"D4-01","Oilskin":"D5-04","Team":"D5-04",
+	"Spider":"D4-02","Well":"D5-03"}
 
 # Only a local, disposable preview uses a stand-in. Not a network bot.
 static func companion(c,at: Vector3,yaw: float):
@@ -146,11 +147,45 @@ static func place(c,episode: String):
 				here=w.approach("home_door")+Vector3(2.91,0,-.44)
 				facing=here+Vector3(-1.57,1.21,0.)
 				companion(c,here+Vector3(-3.14,0.,0.),-PI*.5)
+		"Spider":
+			if "D4-01" not in f.history: f.history.append("D4-01")
+			f.done={"route":true,"food":true,"water":true,"order":true,"pickup":true,"windows":true,"cameras":true,"power":true,"alarm":true}
+			f.local_order={"status":"received","fulfillment":"community_stock","camera_count":3}
+			for site in w.preparation.surveillance.required():
+				c.model.data.cameras[site]={"battery":120.,"online":true}
+			f.world.preparation.merge({"stock_received":true,"alarm_tested":true,"backup_connected":true,"backup_seconds":1200.},true)
+			var unit=w.preparation.robot
+			var bot=c.spiderbot.actor
+			var start=unit.FETCH+unit.FETCH.direction_to(unit.DOCK)*.56
+			bot.position=start
+			bot.rotation.y=0.
+			bot.velocity=Vector3.ZERO
+			bot.safe=bot.global_position
+			c.model.data.spiderbot.merge({"owned":true,"paired":true,"packed":false,"battery":99.,"position":[start.x,start.y,start.z],"yaw":0.},true)
+			here=c.ORIGIN+unit.FETCH+Vector3(1.06,.05,.72)
+			facing=c.ORIGIN+unit.FETCH+Vector3.UP*.14
+			c.model.data.supplies.flashlight=2
+			p.inventory.equipped="none"
+			p.flashlight=false
+		"Well":
+			var u=w.underground
+			var r=u.repair
+			f.cage_claim=who.id
+			f.done={"cage":true,"plate":true,"module":true,"mark":true}
+			f.items.erase("plate_rubbing")
+			u.lift.state().merge({"owner":who.id,"token":who.token,"height":u.well.BOTTOM,"riding":false,"resetting":false,"door":1.,"door_goal":1.},true)
+			r.state().merge({"selected":r.expected(c.model.data),"inserted":true,"return_age":3.,"plate_seen":2.,"mark_seen":1.5,"latched":false,"turn":0.,"call_sent":true},true)
+			u.state().metro_power=true
+			u.state().metro_latched=false
+			p.inventory.equipped="none"
+			p.flashlight=false
+			here=c.ORIGIN+r.BENCH+Vector3(.318,.04,-1.48)
+			facing=c.ORIGIN+r.BENCH+Vector3(.21,1.62,-.137)
 	c.rehouse_player(p.peer_id,here)
 	aim(p,facing-here-Vector3.UP*1.57)
 	Items.reconcile(c,p.peer_id)
 	c.public=c.model.public_view()
-	if episode=="Witness": c.campaign_inventory.equip("flashlight")
+	if episode in ["Witness","Spider"]: c.campaign_inventory.equip("flashlight")
 	c.update_stage()
 	w.update_visuals(0.)
 	return here

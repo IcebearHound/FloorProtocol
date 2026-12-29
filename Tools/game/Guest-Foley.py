@@ -259,6 +259,53 @@ def witnesses(folder):
     save(folder, "shed", y, .92)
 
 
+def moult(folder):
+    # Bunched conductors scrabble on the concrete, paired relays close.
+    t = clock(2.11)
+    y = air(t, 160, 84)*pulse(t,.271,.19,.27)*.68
+    for j in range(4):
+        for k in range(7):
+            at=.03+.011*j*j+.38*j+.021*k+.002*np.sin(k*j)
+            y+=.45*clack(t,at,729+126*k, .012)*(.53+.38*np.sin(2*k))
+            y+=.39*air(t, 2260, 1748)*pulse(t, at, .0006, .012)
+            y+=.31*clack(t,at+.006,176+17*j,.024)
+    y+=.42*air(t, 777, 389)*flutter(t, 89, .6)*pulse(t,1.07,.09,.17)
+    save(folder, "wire", y, .44)
+
+    t = clock(1.86)
+    y = air(t, 115, 93)*pulse(t,.06,.07,.18)
+    y += larynx(t,156-98*t.clip(0,1),.16,[(574,162,.45),(928,321,.51),(1980,690,.26)])*pulse(t,.13,.067,.26)
+    for at in [.043,.211,.899]:
+        y+=clack(t,at,413,.046)+.43*clack(t,at+.011,724,.017)
+        y+=air(t, 1728, 1241)*pulse(t,at,.001,.063)
+    y += .91*base["flow"](t, 143)*pulse(t,.29,.03,.24)
+    save(folder, "molt", y, .64)
+
+
+def weight(folder):
+    # Enamel ribs unseat, one after the other. Air in the manifold
+    # escapes more slowly than the person lets go of the handle.
+    t=clock(2.71)
+    rush = air(t,219,111)+.6*air(t,430,246)+.3*air(t,1639,915)
+    y=rush*pulse(t,.12,.32,.58)*(.76+flutter(t,94,.36))
+    for j in range(7):
+        at = .037+j*.103+j*j*.019
+        y+=clack(t,at,162+17*np.sin(j),.11)+.43*clack(t,at+.019,689,.04)
+        y+=.43*clack(t,at+.033,94,.067)
+    f=envelope(t,(0,52),(.74,83),(1.3,55),(2.72,41))
+    y+=larynx(t,f,.13,[(147,59,.82),(513,149,.57)])*pulse(t,.41,.32,.51)
+    save(folder, "bellows", y, 1.23)
+    t=clock(1.73)
+    y=(pipe(t,174+8*np.sin(9*t))+air(t, 310, 161))*pulse(t,.016,.23,.37)
+    for k in range(21):
+        at=.024+k*.051+.015*np.sin(k)
+        y+=.8*clack(t,at,405,.023)+.7*clack(t,at+.008,143,.063)
+        y+=.6*air(t,1350,812)*pulse(t,at,.002,.024)
+    y+=.37*air(t,961,381)*pulse(t,.85,.044,.18)
+    y+=1.22*clack(t,1.17,133,.169)
+    save(folder, "ratchet", y, .83)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
@@ -270,3 +317,5 @@ if __name__ == "__main__":
     shoulders(args.folder)
     domestic(args.folder)
     witnesses(args.folder)
+    moult(args.folder)
+    weight(args.folder)
