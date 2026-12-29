@@ -24,6 +24,7 @@ static func install_steps(map: Node3D,frames: Array) -> Array:
 		jobs.append(_build_bay.bind(map,floor_root,key,materials))
 	jobs.append_array(ROOMS.fit_steps(floor_root,materials,frames))
 	jobs.append_array(preload("res://scripts/campaign/facility_courts.gd").fit_steps(floor_root,materials))
+	jobs.append(map.get_parent().imprint.clinical.install.bind(map,map.get_parent()))
 	jobs.append(_retire_labels.bind(map))
 	return jobs
 

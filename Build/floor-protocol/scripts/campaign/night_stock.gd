@@ -42,6 +42,8 @@ const TABLE={
 	"Wick":["",0.45,0.06,1.63,0.0,5],
 	"Furnace":["",0.61,0.13,2.8,0.0,3],
 	"Dawn":["res://assets/fieldwork/rain_limewash.png",0.84,0.0,0.63,0.0,0],
+	"Cotton":["res://assets/fieldwork/clinic_linen.png",0.82,0.0,0.0,0.13,0],
+	"Unit":["res://assets/last_service/check_units.png",0.337,0.103,0.271,0.037,0],
 	"Station":["res://assets/last_service/check_survey.png",0.36,0.123,0.305,0.061,0],
 	"Storey":["res://assets/last_service/check_levels.png",0.39,0.103,0.247,0.06,0],
 	"ReturnSign":["res://assets/last_service/check_return_signs.png",0.33,0.143,0.68,0.044,0],

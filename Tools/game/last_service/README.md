@@ -91,3 +91,9 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 Sound 原创无声乐录音，105 秒。工程直接使用三段 Ogg Vorbis 循环，不需要母带或合成服务。母带在制作者本地保留，不随游戏分发。候检、落差和留置三段由同一段录音交叉剪接，切换与监听衰减分别由 `seventh_echo.gd` 和 `sound.gd` 原有双播放器控制。音乐总线在菜单、静音、语音及终端监听时沿用原设置。
 
 如要从原始 WAV 重剪：python.org 64 位 CPython 3.14.5，`py -3.14 -m pip install numpy==2.5.3 imageio-ffmpeg==0.6.0`（Windows x64 自带 FFmpeg 7.1），然后 `py -3.14 Tools/game/last_service/countertone.py <原始双声道_48k_PCM16.wav>` 。统一验收时，`dev/qa_sound_palette.gd` 的现有 Music 总线采样用例也涵盖三条循环末端。
+
+### 两张床头卡
+
+- `mill.py -- clinical` 加工两间隔离病房与冷链室的床、滑帘、被单、设备带和留样柜。保留原床体、冰柜的碰撞及独立校准面板。ImageGen 的 `check_units.png` 用于床号、呼叫和柜头，`check_patient.png` 是床尾夹内的空床卡、留观登记与交接单。
+- 先看一张空床，待两帘开合后确认被面起伏。两室都无人看时，邻室响铃，原床的脉搏消失；两张卡却都已签入。状态由主机记录，床单、监护与音响由同一时钟定位。
+- 统一验收入口 `qa_safe07_section.gd: bed_check`；查看 `vacant`、`curtain`、`occupied`、`chiller` 机位。联机让乙透过护士站玻璃盯住床，甲转身时不应换床；读档后两张卡和有呼吸的一侧要一致。

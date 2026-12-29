@@ -114,6 +114,10 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
+	if marks.has("bed_seen"):
+		var chart="隔离 %02d 室，床尾卡从空床换成 S-07。帘子拉开后，枕头中间陷着一个窝。有人在被子底下吸气。"%(marks.first_bed+1)
+		if marks.has("bed_return"): chart="隔壁也挂上了 S-07。刚才那张床平了。护理交接单上两行“空”都划掉了，边上只写了个 1。"
+		out["measure:admission"]={"source":"隔离病区 · 护理交接","text":chart,"day":day}
 	if marks.has("negative"):
 		var note="停电复核：一人一影。关掉廊灯后会有底片垂下来。往旁边站，看清重叠的两道人影再按窗台的铜片。"
 		if marks.negative.has("clear"): note="我往旁边让了让，那只手还贴在原处。按下铜片后，玻璃里面敲了一声，墙背后又敲了一声。"

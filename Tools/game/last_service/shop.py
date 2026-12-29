@@ -72,6 +72,8 @@ FINISH = {
     'Wick': ('', .45, .06, 1.63, 0., 5),
     'Furnace': ('', .61, .13, 2.8, 0., 3),
     'Dawn': ('rain_limewash', .84, .0, .63, .0, 0),
+    'Cotton': ('clinic_linen', .82, .0, 0., .13, 0),
+    'Unit': ('check_units', .337, .103, .271, .037, 0),
     'Station': ('check_survey', .36, .123, .305, .061, 0),
     'Storey': ('check_levels', .39, .103, .247, .06, 0),
     'ReturnSign': ('check_return_signs', .33, .143, .68, .044, 0),
@@ -83,7 +85,7 @@ FINISH = {
     'Civic': ('check_service', .48, .1, .21, .06, 0),
     'Counterfoil': ('check_carbon', .44, .09, .26, .05, 0),
 }
-UVS = {'Xray': TL, 'Breath': TR, 'Parcel': BL, 'Chipped': BR, 'Linen': RIGHT,
+UVS = {'Xray': TL, 'Breath': TR, 'Parcel': BL, 'Chipped': BR, 'Linen': RIGHT, 'Cotton': LEFT,
        'Tiles': TL, 'Plaster': TR, 'Scale': BL, 'Suitcase': BL, 'Shirt': TR,
        'Silk': TL, 'Fin': BR, 'Face': LEFT, 'Mask': RIGHT, 'Veil': TL}
 

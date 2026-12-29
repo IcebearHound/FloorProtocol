@@ -3,6 +3,7 @@ extends RefCounted
 ## not the closest player on the host. All levels are pre-fader dB.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const THEMES=["countertone","halfpitch","undercopy"]
+const WARD=Rect2(24.58,-45.96,9.47,11.56)
 const ENTRY=Rect2(-7.8,-13.3,12.,25.)
 const READING=Rect2(-21.,-19.1,9.,12.3)
 const DUCT=Rect2(-21.44,-64.51,19.85,7.89)
@@ -16,6 +17,7 @@ static func cue(state: Dictionary,at: Vector3) -> String:
 	if L.SERVICE.has_point(point) or L.SHAFT.has_point(point): return "sounding"
 	if L.LOWER.has_point(point) or L.QUEUE.has_point(point): return "duplicate"
 	var book=state.get("imprints",{})
+	if WARD.has_point(point) and book.has("drape"): return "duplicate"
 	if DUCT.has_point(point): return "duplicate" if book.has("train") else "queue"
 	if TRANSPORT.has_point(point): return "duplicate" if book.has("transit") else "queue"
 	if JOINT.has_point(point) or FALL.has_point(point) or not L.flight(point).is_empty(): return "sounding"
@@ -50,6 +52,9 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			retreat=maxf(retreat,swell(clock-book.get("ahead",INF)-1.37,1.83))
 		"duplicate":
 			retreat=swell(clock-book.get("train",INF),1.72)
+			if WARD.has_point(Vector2(at.x,at.z)):
+				retreat=swell(clock-book.get("drape",INF)-3.98,2.9)
+				retreat=maxf(retreat,swell(clock-book.get("bed_shift",INF),2.27))
 			if L.LOWER.has_point(Vector2(at.x,at.z)):
 				var print_log=book.get("negative",{})
 				retreat=maxf(retreat,swell(clock-print_log.get("dark",INF),2.114))

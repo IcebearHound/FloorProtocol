@@ -31,6 +31,8 @@ static func face(host: Node3D,at: Vector3,size: Vector2,sheet: String,region: Re
 static func change(print_face: MeshInstance3D,sheet: String,region: Rect2i,glow: float=.18):
 	var atlas: Texture2D
 	match sheet:
+		"bed_card": atlas=preload("res://assets/last_service/check_patient.png")
+		"unit": atlas=preload("res://assets/last_service/check_units.png")
 		"survey": atlas=preload("res://assets/last_service/check_survey.png")
 		"reverse": atlas=preload("res://assets/last_service/check_return_signs.png")
 		"notice": atlas=preload("res://assets/last_service/check_notices.png")

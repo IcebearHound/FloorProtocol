@@ -265,6 +265,10 @@ func sightlines():
 		"dense":[Vector3(-12.56,1.62,-45.635),Vector3(-10.32,1.4,-44.4)],
 		"switch":[Vector3(23.39,1.62,-14.63),Vector3(24.38,1.45,-16.4)],
 		"pump":[Vector3(7.22,1.62,-55.313),Vector3(7.77,1.39,-58.653)],
+		"vacant":[Vector3(28.87,1.61,-42.644),Vector3(32.825,1.09,-41.93)],
+		"curtain":[Vector3(28.162,1.632,-37.5),Vector3(31.19,1.28,-37.21)],
+		"occupied":[Vector3(30.63,1.516,-38.17),Vector3(31.874,.761,-36.82)],
+		"chiller":[Vector3(11.887,1.471,-32.683),Vector3(12.8,1.241,-34.072)],
 		"going_down":[Vector3(1.64,1.64,-16.33),Vector3(6.38,1.66,-17.44)],
 		"cross_landing":[Vector3(-1.36,1.64,-43.79),Vector3(2.277,1.66,-43.94)],
 		"unit_lift":[Vector3(18.33,1.59,-44.8),Vector3(18.61,1.45,-48.45)],
@@ -284,6 +288,7 @@ func sightlines():
 	var observer=p.position
 	for key in frames:
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
+		if key in ["curtain","occupied"]: game.state.imprints={"first_bed":1,"drape":game.state.elapsed-(3.48 if key=="curtain" else 8.7)}
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
 		if key=="return_terminal": game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
 		if key in ["staff","depth"]: game.state.imprints={"sounding":{"at":game.state.elapsed-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":game.state.elapsed-2.}}}}

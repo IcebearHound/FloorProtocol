@@ -313,6 +313,11 @@ func isolation():
 	along(29.185,-45.92,-43.94,BLINDS)
 	along(29.185,-41.78,-38.59)
 	along(29.185,-36.43,-34.45,BLINDS)
+	# A metal clip across the glazing bar, with the signed sheet fitted
+	# after the room batch so its two-sided paper never catches the glass.
+	locate(Vector3(29.185,0,-40.185),EAST)
+	box(Vector3(0,1.493,.082),Vector3(.551,.387,.027),NAVY,GLAZED)
+	box(Vector3(0,1.681,.109),Vector3(.163,.04,.032),ALLOY,BRUSH)
 	cross(-39.54,29.185,34.,MASONRY)
 	cross(-34.45,29.185,34.,MASONRY)
 	threshold(Vector3(29.185,0,-42.86),EAST,2.16,"隔 离 一 室","护 理 站")

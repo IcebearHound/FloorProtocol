@@ -36,6 +36,7 @@ func inspect(probe):
 	for port in g.world.layout.portals:
 		q.check(port.pos.distance_to(L.seated(port.pos))<.02 and port.pos.is_equal_approx(g.world.doors[port.key].root.global_position),"walk-in sill "+port.key)
 	for r in L.RETURNS+[L.STRAIGHTS[0]]: survey(r)
+	bed_check()
 	conjugates()
 	await wickets()
 	await staff_walk()
@@ -48,6 +49,34 @@ func inspect(probe):
 	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
 	g.world.imprint.previous=-INF
 	g.world.imprint.present(g)
+
+func bed_check():
+	var ward=g.world.imprint.clinical
+	var visit=Vector3(28.58,-4.2,-42.67)
+	q.face_at(visit,Vector3(31.42,-3.08,-42.))
+	ward.tick(g)
+	if not q.check(s.imprints.get("first_bed",-1)==0,"ward first seen through the actual doorway"): return
+	s.elapsed+=3.1
+	ward.present(g,s.imprints)
+	q.check(ward.rooms.all(func(bay): return bay.drape.scale.x>3.2),"both isolation curtains drawn")
+	s.elapsed+=5.3
+	ward.tick(g); ward.present(g,s.imprints)
+	q.check(s.imprints.has("bed_seen") and ward.rooms[0].sheet.get_shader_parameter("weight")>.95 and not ward.rooms[1].admitted,"wake one sheet only")
+	s.elapsed+=20.
+	ward.tick(g)
+	q.check(not s.imprints.has("bed_shift"),"time alone cannot move the occupant")
+	q.face_at(visit,visit+Vector3.LEFT*2.+Vector3.UP*1.6)
+	ward.tick(g)
+	s.elapsed+=.81
+	ward.tick(g)
+	s.elapsed+=2.
+	q.face_at(Vector3(28.58,-4.2,-37.43),Vector3(31.42,-3.08,-37.))
+	ward.tick(g); ward.present(g,s.imprints)
+	q.check(s.imprints.has("bed_return") and ward.rooms[0].sheet.get_shader_parameter("weight")<.05 and ward.rooms[1].trace.get_shader_parameter("contact")>.9,"the trace crosses the dividing wall")
+	q.check(ward.rooms.all(func(bay): return bay.admitted) and File.transcript(s,1).has("measure:admission"),"two matching carbon cards remain")
+	s.imprints={}
+	ward.present(g,s.imprints)
+	q.check(ward.rooms.all(func(bay): return not bay.admitted and bay.drape.scale.x<.48),"clear both shifts at reset")
 
 func survey(r):
 	var sections=[]

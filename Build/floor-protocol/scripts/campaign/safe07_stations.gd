@@ -188,14 +188,7 @@ func console(root: Node3D,key: String):
 	label.position=Vector3(0,.308,.066); label.pixel_size=.00295
 	label.outline_size=0; label.double_sided=false; label.modulate=MILK
 	if cold:
-		# Insulated door and probe bracket on the inherited refrigerator.
-		soft(Vector3(0,-.403,-.224),Vector3(.823,1.851,.171),.041,MILK,GLAZED)
-		box(Vector3(0,-.122,-.113),Vector3(.745,1.153,.066),OXIDE,BRUSH)
-		for i in 7:
-			box(Vector3(0,-.831-.062*i,-.132),Vector3(.615,.024,.014),SAGE,SHEET)
-		for x in [-.286,.286]:
-			rod(Vector3(x,-.467,-.114),Vector3(x,-.467,.018),.027,ALLOY,BRUSH)
-		rod(Vector3(-.307,-.467,.018),Vector3(.307,-.467,.018),.03,ALLOY,BRUSH)
+		# The insulated cabinet and glass door now belong to the cold-room model.
 		dial(Vector3(-.121,.048,.057),.124,-.96)
 		token(Vector3(.127,.047,.064),.19,.101,28)
 		tube([Vector3(.242,-.232,.048),Vector3(.261,-.411,.072),Vector3(.309,-.534,.07),Vector3(.403,-.452,-.167)],.012,RUBBER,PAINT)
