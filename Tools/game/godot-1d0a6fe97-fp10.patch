@@ -1,0 +1,120 @@
+diff --git a/core/config/project_settings.cpp b/core/config/project_settings.cpp
+--- a/core/config/project_settings.cpp
++++ b/core/config/project_settings.cpp
+@@ -1884,0 +1885 @@
++	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/renderer/forward_plus/compact_color_fallback"), false);
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -337,0 +338,7 @@
++	// The compact fallback only covers common color draws. A cluster with
++	// probes or decals needs the exact material pipeline from the first draw.
++	const bool compact_fallback = p_pass_mode == PASS_MODE_COLOR && GLOBAL_GET_CACHED(bool, "rendering/renderer/forward_plus/compact_color_fallback");
++	const bool full_cluster = compact_fallback && (!current_cluster_builder ||
++			current_cluster_builder->get_cluster_count_by_type(ClusterBuilderRD::ELEMENT_TYPE_DECAL) != 0 ||
++			current_cluster_builder->get_cluster_count_by_type(ClusterBuilderRD::ELEMENT_TYPE_REFLECTION_PROBE) != 0);
++
+@@ -506 +513,5 @@
+-		const uint32_t ubershader_iterations = 2;
++		// Keep this predicate in sync with COMPACT_COLOR_FALLBACK. Never
++		// substitute a reduced shader for an effect active on this draw.
++		const bool require_exact = full_cluster || (compact_fallback && (pipeline_specialization.use_forward_gi ||
++				pipeline_specialization.use_directional_soft_shadows || pipeline_specialization.cluster_has_area_light));
++		const uint32_t ubershader_iterations = require_exact ? 1 : 2;
+@@ -533 +544 @@
+-				pipeline_rd = shader->pipeline_hash_map.get_pipeline(pipeline_key, pipeline_hash, pipeline_key.ubershader, pipeline_source);
++				pipeline_rd = shader->pipeline_hash_map.get_pipeline(pipeline_key, pipeline_hash, pipeline_key.ubershader || require_exact, pipeline_source);
+@@ -4821 +4832,3 @@
+-	p_shader->pipeline_hash_map.compile_pipeline(r_pipeline_key, r_pipeline_key.hash(), p_source, p_ubershader);
++	// Background mesh work must leave workers available to cull and
++	// present the loading screen. A draw still requests a real pipeline.
++	p_shader->pipeline_hash_map.compile_pipeline(r_pipeline_key, r_pipeline_key.hash(), p_source, p_ubershader && !overlap_mesh_pipelines);
+@@ -4873,0 +4887,6 @@
++
++				// The transparent pass clears both separate specular and motion
++				// vectors. Its color framebuffer above is the only one it uses.
++				if (alpha) {
++					continue;
++				}
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -675,0 +676 @@
++		const bool compact_color_fallback = GLOBAL_GET("rendering/renderer/forward_plus/compact_color_fallback");
+@@ -695,0 +697,4 @@
++			}
++
++			if (compact_color_fallback && (i & SHADER_COLOR_PASS_FLAG_UBERSHADER)) {
++				version += "\n#define COMPACT_COLOR_FALLBACK\n";
+diff --git a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
+--- a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
++++ b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
+@@ -39,0 +40 @@
++#include "core/templates/safe_refcount.h"
+@@ -44,0 +46,10 @@
++
++// Includes queued and running work across scene shaders. Do not count
++// specializations: a completed fallback can already draw those materials.
++struct MeshPipelineQueueRD {
++	static inline SafeNumeric<uint32_t> pending{ 0 };
++
++	static uint32_t get_pending() {
++		return pending.get();
++	}
++};
+@@ -59,0 +71,6 @@
++	void _precompile_mesh_pipeline(Key p_key) {
++		(creation_object->*creation_function)(p_key);
++		// Includes early returns when shutting down or a driver call failed.
++		MeshPipelineQueueRD::pending.decrement();
++	}
++
+@@ -151 +168,7 @@
+-		WorkerThreadPool::TaskID task_id = WorkerThreadPool::get_singleton()->add_template_task(creation_object, creation_function, p_key, p_high_priority, "PipelineCompilation");
++		WorkerThreadPool::TaskID task_id;
++		if (p_source == RSE::PIPELINE_SOURCE_MESH || p_source == RSE::PIPELINE_SOURCE_SURFACE) {
++			MeshPipelineQueueRD::pending.increment();
++			task_id = WorkerThreadPool::get_singleton()->add_template_task(this, &PipelineHashMapRD::_precompile_mesh_pipeline, p_key, p_high_priority, "PipelineCompilation");
++		} else {
++			task_id = WorkerThreadPool::get_singleton()->add_template_task(creation_object, creation_function, p_key, p_high_priority, "PipelineCompilation");
++		}
+diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+--- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+@@ -1555,0 +1556 @@
++#ifndef COMPACT_COLOR_FALLBACK
+@@ -1654,0 +1656 @@
++#endif
+@@ -2105,0 +2108 @@
++#ifndef COMPACT_COLOR_FALLBACK
+@@ -2205,0 +2209 @@
++#endif
+diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl
+--- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl
+@@ -77,0 +78,3 @@
++#ifdef COMPACT_COLOR_FALLBACK
++	return false;
++#else
+@@ -78,0 +82 @@
++#endif
+@@ -89,0 +94,3 @@
++#ifdef COMPACT_COLOR_FALLBACK
++	return false;
++#else
+@@ -90,0 +98 @@
++#endif
+@@ -145,0 +154,3 @@
++#ifdef COMPACT_COLOR_FALLBACK
++	return false;
++#else
+@@ -146,0 +158 @@
++#endif
+diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
+--- a/servers/rendering/rendering_server.cpp
++++ b/servers/rendering/rendering_server.cpp
+@@ -39,0 +40 @@
++#include "servers/rendering/renderer_rd/pipeline_hash_map_rd.h"
+@@ -3564,0 +3566,2 @@
++	ClassDB::bind_static_method("RenderingServer", D_METHOD("get_pending_mesh_pipelines"), &MeshPipelineQueueRD::get_pending);
++

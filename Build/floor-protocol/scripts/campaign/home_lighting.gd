@@ -130,10 +130,17 @@ func setup_async(chapter,loading,ticket: int) -> bool:
 	# operations used to run in a single callback outside the frame budget.
 	for phase in ["fittings","fixtures"]:
 		loading.queue_surfaces()
+		var submitted=Time.get_ticks_usec()
 		var jobs=Finish.steps(c.map,LAYER) if phase=="fittings" else fixture_steps()
 		for job in jobs:
 			job.call()
-			if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
+			var now=Time.get_ticks_usec()
+			if now-clock>=loading.FRAME_BUDGET_US:
+				# Submit new fittings during construction, not in a burst
+				# on the last frame before the first room view.
+				if now-submitted>=200000:
+					loading.queue_surfaces()
+					submitted=now
 				await chapter.get_tree().process_frame
 				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
 				clock=Time.get_ticks_usec()

@@ -412,6 +412,8 @@ func control_checks(c):
 	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
 	game.pointer.setup(game)
 	var p=game.local_player
+	var hands=p.arm_motion.view_camera
+	check(is_instance_valid(hands) and hands.current and hands.cull_mask==3,"both first-person layers restored before control")
 	var position=p.global_position
 	var serial=p.inventory.serial
 	var center=Vector2(root.size)*.5

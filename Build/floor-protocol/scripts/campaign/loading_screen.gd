@@ -573,6 +573,7 @@ func prepare_activation(ticket: int) -> bool:
 	if ticket!=generation: return false
 	chapter.furniture.c=chapter
 	if not await chapter.furniture.setup_async(self,ticket): return false
+	queue_surfaces()
 	await get_tree().process_frame
 	if ticket!=generation: return false
 	chapter.companions.setup(chapter)
@@ -581,6 +582,7 @@ func prepare_activation(ticket: int) -> bool:
 	chapter.spiderbot.setup(chapter)
 	var complete=await chapter.five_day.prepare(chapter,self,ticket)
 	if complete and ticket==generation:
+		queue_surfaces()
 		preparation_save_attempts=initial.save_attempts
 		prepared_initial=initial.data.duplicate(true)
 		staged.set_meta("startup_activation",{"five_day":true,"targets":chapter.targets,"door_nodes":chapter.door_nodes,"cameras":chapter.cameras,"npc":chapter.npc,"resident_nodes":staged.get_children().filter(func(node): return node.has_meta("resident_index")),"furniture_group":staged.get_node_or_null("FurnitureInteractions")})
@@ -652,6 +654,38 @@ func queue_surfaces(prime_visibility: bool=false):
 func lighting_progress(done: int,total: int):
 	progress.value=maxf(progress.value,94.+3.*done/total)
 
+func background_pipelines() -> bool:
+	return DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method()=="forward_plus" and RenderingServer.has_method("get_pending_mesh_pipelines")
+
+# Only outstanding mesh/surface requests count. The exact per-light shaders
+# can specialize in the background while the first views already render.
+func drain_materials(ticket: int):
+	var start=Time.get_ticks_msec()
+	var count=0
+	while ticket==generation and not game.quitting:
+		var remaining=int(RenderingServer.call("get_pending_mesh_pipelines"))
+		if remaining==0: break
+		count=maxi(count,remaining)
+		await get_tree().process_frame
+	if count and "--profile-loading" in OS.get_cmdline_user_args():
+		print("MATERIAL_QUEUE count=",count," ms=",Time.get_ticks_msec()-start)
+
+func stage_player_view(ticket: int):
+	# The hands have their own world. Submit them before showing them,
+	# otherwise their first display waits inside the render thread.
+	var camera: Camera3D
+	var layers=0
+	var player=game.local_player
+	if background_pipelines() and is_instance_valid(player) and player.arm_motion:
+		camera=player.arm_motion.view_camera
+		if is_instance_valid(camera):
+			layers=camera.cull_mask
+			camera.cull_mask=0
+	await get_tree().process_frame
+	if is_instance_valid(camera):
+		await drain_materials(ticket)
+		if is_instance_valid(camera): camera.cull_mask=layers
+
 func warm_startup_map(ticket: int) -> bool:
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("startup_lighting")
 	# Temporarily bind the staged map for presentation warmup, then restore the
@@ -699,6 +733,8 @@ func warm_startup_map(ticket: int) -> bool:
 		if setup_complete and ticket==generation and is_instance_valid(staging_view) and staging_view.render_target_update_mode==SubViewport.UPDATE_ONCE:
 			await get_tree().process_frame
 		trace.mark("final_samplers")
+	if setup_complete and ticket==generation and background_pipelines():
+		await drain_materials(ticket)
 	var complete=false
 	if setup_complete and ticket==generation:
 		caption.text="槐荫里 · 室内灯光"; progress.value=maxf(progress.value,94)
@@ -828,7 +864,7 @@ func begin(resume: bool=false):
 		# The synchronous round resets ui_block. Keep ownership until the
 		# live sensor pass draws, separately from player and world binding.
 		game.ui_block=true
-		await get_tree().process_frame
+		await stage_player_view(ticket)
 		if ticket!=generation: return
 		# The GL entry view needs the live receivers and the player's
 		# shadow atlas. Other backends already finished offscreen.
@@ -872,7 +908,7 @@ func begin(resume: bool=false):
 	game.ui_block=true; game.pointer.suspend()
 	if facility and game.subway.active(): plate.present("metro","值班室")
 	caption.text="准备随身设备"
-	await get_tree().process_frame
+	await stage_player_view(ticket)
 	if ticket!=generation: return
 	# Intake and convoy maps have no residential lighting owner to prewarm.
 	if game.campaign.map_kind=="home":
@@ -1316,7 +1352,7 @@ func prepare_neighborhood(ticket: int):
 				push_error("Invalid startup page order: "+page_paths[page_index])
 				finish(false); game.hud.notify("街区场景不完整，请重新入住。",8); return
 			if not await assemble_pieces(page,ticket,start+half,half): return
-			if page_index==floori(page_paths.size()*.5) or page_index==page_paths.size()-1:
+			if page_index%3==0 or page_index==page_paths.size()-1:
 				queue_surfaces()
 	else:
 		assembly_budget_start=Time.get_ticks_usec()

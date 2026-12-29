@@ -1,4 +1,4 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol9.1d0a6fe97
+# Windows 开发引擎 · 4.9.dev.floorprotocol10.1d0a6fe97
 
 下面的构建和验收入口供[同一轮正式发布](../../AGENTS.md)汇总使用。多个模块需要相同的启动、入住或退出记录时，复用同一候选的结果。
 
@@ -6,9 +6,9 @@
 
 ## 使用团队编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp9/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol9.1d0a6fe97`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp10/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol10.1d0a6fe97`。下面是首次构建方法。
 
-开发快捷方式优先找 FP9。尚未安装时，交互预览可以按 FP8、FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
+开发快捷方式优先找 FP10。尚未安装时，交互预览可以按 FP9、FP8、FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
 
 ## 并行加载：不再应用 FP1
 
@@ -100,9 +100,15 @@ Forward+ 切换各向异性过滤时只更新采样器，改变 FSR 锐化时只
 
 以上三个图形开关默认关闭，本工程在 `project.godot` 中开启。切换引擎后用同一版本的编辑器和模板重新预处理、导出。冷启动、画质切换与退出合用一次 `quality_close:apartment`；再用 `script_reuse`、`quality_stream` 和独立包的 `menu --optics` 检查资源复用、过滤设置和实际画面。FP8 的退出计时标记保持原名。
 
+## FP10 分批预热公寓材质
+
+- `rendering/renderer/forward_plus/compact_color_fallback` 默认关闭，本工程开启。精简版通用颜色着色器只处理普通光照。当前簇有贴花或反射探针、绘制需要前向 GI、平行光软阴影或面光源时，直接使用完整专用管线。透明通道不再预编译它不会写入的独立镜面与运动矢量组合。
+- 开启 FP8 的并行预热后，网格和表面的预编译走低优先级队列。项目把 `threading/worker_pool/low_priority_thread_ratio` 设为 0.8，为加载界面和前台工作留出线程。FP10 的 `RenderingServer.get_pending_mesh_pipelines()` 只统计排队与编译中的网格和表面请求，不等待后台专用变体。
+- 加载时先用空相机分批提交街区、室内陈设和第一人称手部，再在可取消的逐帧等待后绘制实景。`--profile-loading` 输出的 `MATERIAL_QUEUE` 记录待处理数量峰值和等待毫秒数。用同一张预处理地图分别记录首次进入、再次启动、画质切换和退出；清空游戏缓存不会清除显卡驱动缓存。
+
 ## 从原始源码编译
 
-在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP9 沿用 FP8 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
+在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP10 沿用 FP9 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
 
 从游戏仓库根目录打开 PowerShell，先保存仓库路径，再切换到新工作目录。依次执行，任何一步报错先停下来处理：
 
@@ -132,7 +138,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp8.patch"
 if ($LASTEXITCODE) { throw 'FP8 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp9.patch"
 if ($LASTEXITCODE) { throw 'FP9 补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol9'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp10.patch"
+if ($LASTEXITCODE) { throw 'FP10 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol10'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -156,7 +164,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp9/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp10/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -168,7 +176,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp9'
+$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp10'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version
