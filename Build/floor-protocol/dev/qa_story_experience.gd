@@ -42,7 +42,8 @@ func check_briefs():
 	window.world.window={"broken":true}
 	check("碎裂" in Brief.story(window)[1],"the actual break explains the inspection")
 	window.done={"ask":true,"open":true}
-	check("进屋" in Brief.story(window)[1],"alternate branch follows the intrusion instead of the window")
+	var chase=Brief.story(window)
+	check("甩掉她" in chase[0] and "十秒" in chase[1] and "侧窗" not in chase[1],"open door: break sight for ten seconds instead of fixing a window")
 	var f=view("D2-01").five_day
 	f.done.station=true
 	check("保温箱" not in Brief.story(f)[1],"the call only identifies the expected parcel")
@@ -65,6 +66,39 @@ func check_briefs():
 	check("没有接应" not in Brief.story(f)[1],"no station verdict before observation")
 	f.done.inspect=true
 	check("没有接应" in Brief.story(f)[1],"observed empty track explains the retreat")
+
+func leaving_laundry(chapter,owner: String):
+	var state=State.new(); state.begin(261025)
+	Rules.enter(state,"D2-02")
+	state.data.five_day.history.append("D2-01")
+	for key in ["ticket","load","cloth","admin","voice","latch"]: state.data.five_day.done[key]=true
+	var resident={"id":1,"station":"laundry_exit"}
+	var lines=preload("res://scripts/campaign/five_day_story_feedback.gd")
+	state.begin_wallet(owner)
+	var result=Rules.act(state,"D2-02","wedge",resident)
+	state.end_wallet()
+	check(result.ok and result.text.contains("洗衣房") and result.text.contains("+¥340") and state.data.five_day.event=="D2-03","receipt belongs to the washhouse, not the later alley")
+	lines.record(state,"D2-02","wedge","",resident,"five_laundry_exit")
+	chapter.public=state.public_view()
+	var parting=chapter.public.dialogue_log.back()
+	chapter.dialogue_audio.pending.append(parting); chapter.refresh_objective_hud(.05)
+	check(not chapter.objective_hud.visible,"no flash of the next address while the counter line is queued")
+	chapter.dialogue_audio.current=chapter.dialogue_audio.pending.pop_front()
+	chapter.refresh_objective_hud(.1)
+	check(not chapter.objective_hud.visible and parting.speaker=="洗衣房管理员","the attendant gets the last word")
+	chapter.dialogue_audio.current={}; chapter.refresh_objective_hud(.1)
+	check(chapter.objective_hud.visible and "监控" in chapter.field_heading.text and "加油站" in chapter.objective.text,"next objective returns as soon as the voice finishes or is skipped")
+	check("监控" not in Brief.story(view("D2-03").five_day)[0],"a direct start does not assume the cameras were installed")
+	chapter.dialogue_audio.current=parting
+	chapter.public.five_day.done.register=true; chapter.refresh_objective_hud(.1)
+	check(chapter.objective_hud.visible,"a teammate who has reached the next task gets their action immediately")
+	Rules.enter(state,"D3-04")
+	lines.record(state,"D3-03","window","",resident,"five_pizza_window")
+	chapter.public=state.public_view()
+	chapter.dialogue_audio.current=chapter.public.dialogue_log.back()
+	chapter.refresh_objective_hud(.1)
+	check(chapter.objective_hud.visible and "东门" in chapter.objective.text,"the urgent east gate retreat stays up over the broadcast")
+	chapter.dialogue_audio.current={}
 
 func run():
 	for arg in OS.get_cmdline_user_args():
@@ -273,6 +307,7 @@ func run():
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(output.path_join("task-card-"+RenderingServer.get_current_rendering_method()+".png"))
+	leaving_laundry(chapter,operator_token)
 	chapter.public.stage="intake"; chapter.refresh_objective_hud(.1)
 	check(not chapter.task_progress.visible and not chapter.milestone_receipt.visible,"SAFE-07 has no stale home progress")
 	check("床号" in why.text,"SAFE-07 replaces the previous reason while waiting for a bed")

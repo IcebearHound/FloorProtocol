@@ -27,12 +27,23 @@ func compare_prints(done: bool) -> bool:
 	var copy=desk.find_child("RecordMedia",true,false)
 	var optics=game.field_devices.seal.projection
 	if not check(copy.negative!=null and copy.negative==optics.source.texture and (copy.still==optics.get_texture() if done else copy.still==null),"second print visible only after exposure"): return false
+	var paired=done and c.public.evidence.has("morning_list") and game.state.double_entry.stamp=="S-"+str(c.public.code)
+	if not check(desk.find_child("PinRecord",true,false).text.contains("早餐名单")==paired,"wait for two exposed faces before suggesting the breakfast list"): return false
 	if done:
 		await tap(KEY_F); await floor_test.wait(.3)
 		desk=c.panel.find_child("RecordDesk",true,false)
 		if not check(desk.zoom==desk.selected and desk.find_child("FoldPhoto",true,false)!=null,"enlarge without a separate scene capture"): return false
 		await floor_test.shot("zoom")
 		await tap(KEY_F)
+	if paired:
+		await tap(KEY_Q); await floor_test.wait(.3)
+		desk=c.panel.find_child("RecordDesk",true,false)
+		if not check(desk.fixed=="fact:order:5" and desk.selected=="fact:morning_list","Q follows the number on both photographs"): return false
+		var film=desk.find_child("PinnedRecord",true,false).find_child("RecordMedia",true,false)
+		var ticket=desk.find_child("CurrentRecord",true,false).find_child("RecordMedia",true,false)
+		if not check(film.still==optics.get_texture() and "S-"+ticket.serial==game.state.double_entry.stamp,"the glass and the ticket show the same live registration"): return false
+		await floor_test.shot("number")
+		await tap(KEY_Q)
 	c.close_panel(); await floor_test.wait(.45)
 	return true
 

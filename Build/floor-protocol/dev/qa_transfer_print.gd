@@ -37,6 +37,7 @@ func drill():
 	if not check(print_view.still.frame==print_view.still.LAST and print_view.still.double.appearance==p.avatar.appearance and print_view.still.left==c.public.evidence.has("morning_bowl") and print_view.serial.text=="S-"+str(c.public.code) and is_instance_valid(print_view.stub)==c.public.evidence.has("morning_stub"),"printed double, stub and number match the morning decision and this avatar"): return
 	await release()
 	if not check(not game.state.campaign_manifest and not print_view.held and not print_view.hand.cuff.visible and photo.transform.is_equal_approx(print_view.home),"early release returns print and cancels the comparison"): return
+	if not check(c.facility_story.manifest_frame()==null,"letting go early cannot file a transfer photograph"): return
 	floor_test.held(KEY,2.15)
 	await floor_test.wait(.62)
 	await floor_test.shot("verified")
@@ -47,3 +48,21 @@ func drill():
 	if not check(p.hold_progress==0 and print_view.card==photo and print_view.held,"reopen the same print without restarting the job"): return
 	await release()
 	check(not print_view.held and photo.visible and not print_view.hand.arm.view_light.visible and p.hold_key.is_empty(),"the print stays on the desk without an overlay")
+	if not c.public.evidence.has("morning_return"): return
+	var phone=c.handbook.phone
+	phone.apps.record_target="fact:morning_return"
+	phone.open("evidence"); await floor_test.wait(.48)
+	var desk=c.panel.find_child("RecordDesk",true,false)
+	if not check(is_instance_valid(desk) and desk.selected=="fact:morning_return","the original control-room record is still addressable"): return
+	var pin=desk.find_child("PinRecord",true,false)
+	if not check(pin.text.contains("存根" if stub else "碗底"),"the pin offers only the object actually chosen"): return
+	await tap(KEY_Q); await floor_test.wait(.32)
+	desk=c.panel.find_child("RecordDesk",true,false)
+	if not check(desk.fixed=="fact:morning_return" and desk.selected==("fact:morning_stub" if stub else "fact:morning_bowl"),"Q puts the original mark beside the transfer frame"): return
+	var paper=desk.find_child("PinnedRecord",true,false).find_child("RecordMedia",true,false)
+	var choice=desk.find_child("CurrentRecord",true,false).find_child("RecordMedia",true,false)
+	check(paper.still==print_view.still.get_texture() and choice.serial==str(c.public.code),"a single exposure and the same resident, not a new camera or a new number")
+	await floor_test.shot("marked")
+	await tap(KEY_Q)
+	c.close_panel()
+	check(game.state.containers.supply_campaign==stock and game.state.campaign_manifest and print_view.card==photo,"reading the record leaves the actual print and inventory alone")

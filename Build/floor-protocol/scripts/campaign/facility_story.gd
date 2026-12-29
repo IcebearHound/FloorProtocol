@@ -6,6 +6,7 @@ var scene: Node3D
 var landing: Node3D
 var custody: Node3D
 var medical: Node3D
+var transfer_print: Node3D
 var save_clock=0.0
 var live_departures={}
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
@@ -26,6 +27,7 @@ func setup():
 	scene.add_child(medical); medical.build(game)
 	var desk=preload("res://scripts/campaign/transfer_desk.gd").new()
 	scene.add_child(desk); desk.build(game,scene)
+	transfer_print=desk.photo
 	for key in TARGETS:
 		var area=scene.get_node(key)
 		game.world.targets[key]={"area":area,"position":area.global_position,"title":TARGETS[key].title}
@@ -42,6 +44,13 @@ func setup():
 		game.state.loot.supply_campaign="battery"
 		game.state["campaign_neighbors"]=chapter.public.saved_neighbors.duplicate()
 		game.state["campaign_evidence_count"]=chapter.public.evidence.size()
+
+# The archive and the phone share the local observer's frame. Looking at
+# the photo, then letting go early, does not file the transfer sheet.
+func manifest_frame() -> Texture2D:
+	if not game.state.get("campaign_manifest",false) or not is_instance_valid(transfer_print): return null
+	var tape=transfer_print.still
+	return tape.get_texture() if is_instance_valid(tape) else null
 
 func dispose():
 	if is_instance_valid(landing): landing.detach()

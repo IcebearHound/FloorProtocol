@@ -143,4 +143,9 @@ static func record(model,event: String,task: String,narrative: String,who: Dicti
 		assert(source.size()==2,"Authored speech needs an explicit source: "+str(line[0]))
 		var actor=0 if str(line[0]) in ["社区广播","车内广播","槐荫站接应员"] or key=="D2-01/delivery_spoken" else int(who.id)
 		model.record_dialogue(str(line[0]),str(line[1]),actor,station,str(source[0]),str(source[1]))
+		# The rule owner advances before recording the last spoken reply.
+		# Distinguish that reply from speech inside the new assignment.
+		var next=model.data.five_day.get("event",event)
+		if next!=event:
+			model.data.dialogue_log.back()["handoff_to"]=next
 	return {"activity":activity,"speech":speech}

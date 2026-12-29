@@ -35,6 +35,15 @@ func setup(owner_apps,history: bool):
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	add_theme_constant_override("separation",16)
 	book.collect(c)
+	# After a physical handoff use the actual frame from the transfer
+	# desk. Keep the observer's original discovery photo on F.
+	if not c.active and book.rows.has("fact:morning_return") and is_instance_valid(c.facility_story):
+		var photo=c.facility_story.manifest_frame()
+		if photo:
+			var record=book.rows["fact:morning_return"]
+			record.frame=photo
+			record.source="转运名单  ·  配餐口定格"
+			record.reel.kind="转运照"
 	state=apps.record_state
 	mode="facts" if not history else "activity" if state.get("activity",false) else "speech"
 	if history and book.reels[mode].is_empty(): mode="speech" if mode=="activity" else "activity"
@@ -200,7 +209,14 @@ func render():
 	var plate=book.rows[selected].get("plate","")=="pane"
 	if list.size()>1 or not fixed.is_empty() or plate:
 		var action="结束对照" if not fixed.is_empty() else "对照甲片" if plate else "并排对照"
-		if fixed.is_empty() and not Index.Negative.partner(book,selected).is_empty(): action="对照夹影"
+		if fixed.is_empty():
+			var row=book.rows[selected]
+			if not Index.Negative.partner(book,selected).is_empty(): action="对照夹影"
+			elif row.get("paired","")=="fact:morning_list": action="对照早餐名单"
+			elif row.has("frame"):
+				match book.counterpart(selected):
+					"fact:morning_bowl": action="对照碗底"
+					"fact:morning_stub": action="对照餐票存根"
 		var compare=control(tools,"PinRecord","Q    "+action,pin,184)
 		compare.theme_type_variation=&"PhonePrimary"
 	if not rack or list.size()!=book.work_orders.size(): rail(list,i)
@@ -224,6 +240,7 @@ func picture(id: String) -> Texture2D:
 			captures[id]=c.game.field_devices.seal.projection.source.texture
 		else:
 			captures[id]=c.services.photo(key) if c.services.photos.has(key) else null
+			if not captures[id]: captures[id]=book.rows[id].get("frame")
 	return captures[id]
 
 func exhibit(host: Control,id: String,held: bool):
@@ -237,7 +254,7 @@ func exhibit(host: Control,id: String,held: bool):
 	host.add_child(sheet)
 	var media=Trace.new() if has_trace(row) else Art.new()
 	sheet.add_child(media)
-	var original=reel.kind=="底带" or row.fact in Index.ORIGINALS
+	var original=reel.kind=="底带" or row.fact in Index.ORIGINALS or row.fact in Index.MARKS or row.has("frame")
 	if media is Trace:
 		media.setup(c,row.entry)
 	else:
@@ -271,6 +288,7 @@ func exhibit(host: Control,id: String,held: bool):
 	var prefix="Left" if held else "Right"
 	if picture(id):
 		var photo_text="放大底片" if row.has("plate") else "放大小票" if row.fact.begins_with("carbon:") else "查看现场" if original or media is Trace else "放大照片"
+		if row.has("frame") and picture(id)==row.frame: photo_text="放大定格"
 		control(buttons,prefix+"Photo",photo_text if held else "F    "+photo_text,toggle_zoom.bind(id))
 	if not held and book.quotes.has(row.fact):
 		control(buttons,"FindQuote","找到原话",open_quote.bind(book.quotes[row.fact]))

@@ -396,7 +396,10 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 			# The recorder can call a car, but cannot put anyone in it.
 			data["safe07_dispatch"]={"called_at":float(data.total_time),"aboard":0,"party":0}
 			task_completed.emit("向值守台报告异常",int(who.get("id",0)))
-			return "你还在楼上？……刚才刷的是你的腕带啊。等着，我把七号梯调回来。"
+			var clue=""
+			if has_fact("morning_bowl"): clue="碗底那个圈，录像里也有。"
+			elif has_fact("morning_stub"): clue="那张票先收好。"
+			return clue+"你还在楼上？……刚才刷的是你的腕带啊。等着，我把七号梯调回来。"
 		return SAFE07_TRANSCRIBED
 	return "现在还不能这样做。"
 

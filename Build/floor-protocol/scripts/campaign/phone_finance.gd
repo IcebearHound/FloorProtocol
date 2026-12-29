@@ -91,5 +91,5 @@ static func loans(app):
 		if due>0: button.theme_type_variation="PhonePrimary"
 	if not phone.online(): apps.text(body,"连接网络后可借款、还款。",16,PAPER)
 	var tips=apps.card(body,"不想借钱？")
-	apps.text(tips,"骑车跑北门或西门巡线，平稳停靠多拿 ¥80。核实冒名线索、记录街景异常、拍下锁罩也能拿到社区悬赏。",16)
+	apps.text(tips,"骑车去北门或西门巡线，平稳停靠多拿 ¥80。也可以打开「任务」，看看哪些事标了社区悬赏。",16)
 	apps.action(tips,"查看模拟股市",phone.open.bind("stocks"))

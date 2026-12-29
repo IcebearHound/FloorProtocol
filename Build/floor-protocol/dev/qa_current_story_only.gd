@@ -10,9 +10,16 @@ func check(ok: bool,label: String):
 	checks.append({"pass":ok,"detail":label})
 	if not ok: failures.append(label); push_error(label)
 
-func archive(model):
+class ArchiveShift extends Node:
+	var state={}
+
+func archive(model,shift: Dictionary={}):
 	var chapter=Chapter.new()
-	chapter.active=true
+	chapter.active=shift.is_empty()
+	if not chapter.active:
+		chapter.game=ArchiveShift.new()
+		chapter.game.state=shift
+		chapter.add_child(chapter.game)
 	chapter.public=model.public_view()
 	chapter.services=preload("res://scripts/campaign/phone_services.gd").new()
 	chapter.services.c=chapter
@@ -21,6 +28,23 @@ func archive(model):
 	index.collect(chapter)
 	chapter.free()
 	return index
+
+func darkroom(model):
+	var lock=preload("res://scripts/campaign/double_entry.gd").LOCK
+	var id="fact:order:"+str(lock)
+	var shift={"double_entry":{"stamp":"S-"+str(model.data.code)},"orders":[]}
+	for i in lock: shift.orders.append({"active":false})
+	var film={"active":true,"seen":false,"done":false}
+	shift.orders.append(film)
+	check(not archive(model,shift).rows.has(id),"the archive is not in the phone before the visit")
+	film.seen=true
+	check(archive(model,shift).counterpart(id).is_empty(),"no suggested duplicate before exposure")
+	film.done=true
+	var developed=archive(model,shift)
+	check(developed.counterpart(id)=="fact:morning_list" and developed.rows[id].reel.day==0,"the two portraits bear the number on the breakfast list")
+	check(developed.counterpart("fact:morning_list")=="fact:meal","the earlier comparison remains available")
+	shift.double_entry.stamp="S-different"
+	check(archive(model,shift).counterpart(id).is_empty(),"a different registration cannot complete the pair")
 
 func run():
 	DirAccess.make_dir_recursive_absolute(output)
@@ -105,8 +129,10 @@ func run():
 			day.act("morning","log")
 		var desk=archive(day)
 		check(desk.reels.facts.front()==("fact:morning_log" if left else "fact:morning_list") and desk.counterpart("fact:morning_log")=="fact:morning_knock","two inquiry orders lead to the same pair of 08:20 accounts: "+choice)
-		day.act("morning","alarm")
+		var report=day.act("morning","alarm")
 		verify_dispatch(day,choice,path)
+		check(report.contains("碗底" if left else "那张票") and report.contains("七号梯") and "锁失效" not in report and day.data.dialogue_log.back().text==report,"the duty officer answers the reported discrepancy and calls the lift before the failure: "+choice)
+		darkroom(day)
 		var tape=archive(day)
 		check(tape.reels.facts.front()=="fact:morning_return" and tape.counterpart("fact:morning_return")==("fact:morning_bowl" if left else "fact:morning_stub"),"counter video points to the object actually kept: "+choice)
 		check(tape.reels.facts.size()==day.data.evidence.size(),"all original documents stay accessible: "+choice)

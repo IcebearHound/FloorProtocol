@@ -93,7 +93,7 @@ func facts() -> Dictionary:
 			if not job.active or not job.seen: continue
 			if c.game.state.has("double_entry") and i==preload("res://scripts/campaign/double_entry.gd").LOCK:
 				var serial=c.game.state.double_entry.stamp
-				var detail="两张照片背面，都是我的登记号。" if job.done else "档案室的冲印机还亮着。把三段红线接起来。"
+				var detail="左边是刚才的交档人。右边那张，是我。" if job.done else "档案室的冲印机还亮着。把三段红线接起来。"
 				result["order:"+str(i)]={"source":"06 号底片 · "+serial,"text":detail,"day":c.public.get("day",1),"registration":serial,"exposed":job.done}
 			else: result["order:"+str(i)]={"source":c.game.orders.NAMES[i],"text":c.game.orders.clue(i)+"\n操作地点："+c.game.orders.ROOMS[i],"day":c.public.get("day",1)}
 	return result

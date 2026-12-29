@@ -104,6 +104,13 @@ func signature() -> int:
 	if c.handbook.page=="shop" and apps.store_section=="玩家升级":
 		return hash([c.social.cents(),c.public.get("upgrades",{}),online()])
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
+	# The transfer print can be filed by a teammate with the desk already
+	# open. Refresh on the actual frame, not on changes to carried items.
+	if c.handbook.page=="records" and not c.active and apps.records_tab in ["线索对照","对话与通话"]:
+		var shift=c.game.state
+		var filed=is_instance_valid(c.facility_story) and c.facility_story.manifest_frame()!=null
+		return hash([c.public.get("evidence",{}),c.services.photos,c.public.get("dialogue_serial",0),
+			shift.get("dialogue_log",[]),shift.get("orders",[]),shift.get("rules",[]),shift.get("tapes",[]),filed,c.phone_power.level()>0])
 	# A read receipt, a teammate's inventory or a new text must not fold
 	# the open pass or separate the two sheets currently being compared.
 	if c.handbook.page in ["tasks","records"] and c.active and c.public.get("stage","") in c.SafeGuide.STAGES:

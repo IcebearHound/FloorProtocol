@@ -912,6 +912,14 @@ func refresh_objective_hud(delta: float=0.0):
 	field_reason.text=brief[1]
 	# Do not print the answer over the person who is about to give it.
 	field_reason.visible=not field_reason.text.is_empty() and not in_conversation()
+	# Let the departing speaker finish before naming a new destination.
+	# A skipped line, action by a teammate or urgent escape always wins.
+	if home_story and public.five_day.done.is_empty() and side_goal.is_empty() and not paused:
+		var event=public.five_day.event
+		var leaving=dialogue_audio.current.get("handoff_to","")==event
+		if not leaving and not dialogue_audio.pending.is_empty():
+			leaving=dialogue_audio.pending.front().get("handoff_to","")==event
+		if leaving and not StoryFocus.foreground_scene(public): objective_hud.hide()
 	instrument.context(self,home_story,retreat,work,not side_goal.is_empty())
 	objective.text=instrument.action_line(action)+Rest.stream(self)
 	var status=work.get("text","")

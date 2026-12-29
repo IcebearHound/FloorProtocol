@@ -14,6 +14,7 @@ const PRINT=preload("res://scripts/campaign/registry_job.gd").PROOF
 const WITNESS="plate:yard"
 const COMPARE="compare:"
 const PAPERS=["meal","medic","morning_knock","morning_echo","morning_list","morning_log"]
+const MARKS=["morning_bowl","morning_stub"]
 const ORIGINALS=CALLS+PAPERS+[PRINT,"exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
 	"five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast",
 	"five_correction","five_plate","five_aunt_sms"]
@@ -71,7 +72,9 @@ static func normalize(id: String) -> String:
 	return id
 
 func counterpart(id: String) -> String:
-	var key=rows.get(id,{}).get("fact","")
+	var row=rows.get(id,{})
+	if row.has("paired"): return row.paired
+	var key=row.get("fact","")
 	for other in RELATED.get(key,[]):
 		var target="fact:"+str(other)
 		if rows.has(target): return target
@@ -128,8 +131,12 @@ func collect(c):
 		elif key.begins_with("rule:"): kind="守则"
 		elif key.begins_with("order:"): kind="底片" if f.has("registration") else "检修"
 		var id="fact:"+key
-		var reel={"title":title,"day":0 if shelter_fact(key) else int(f.day),"kind":kind,"mode":"facts","ids":[id]}
+		var reel={"title":title,"day":0 if shelter_fact(key) or f.has("registration") else int(f.day),"kind":kind,"mode":"facts","ids":[id]}
 		rows[id]={"reel":reel,"source":source,"fact":key,"entry":f}
+		# The first print alone does not establish the duplicate. Only
+		# suggest the roll call once this shift's second print is visible.
+		if f.has("registration") and f.get("exposed",false) and f.registration=="S-"+str(c.public.get("code","")) and facts.has("morning_list"):
+			rows[id].paired="fact:morning_list"
 		if key==PRINT:
 			# Two original plates form a single piece of evidence. The earlier
 			# exposure lives only in the left-hand slot when comparing it.
