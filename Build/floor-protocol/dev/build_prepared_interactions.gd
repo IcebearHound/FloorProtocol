@@ -18,6 +18,7 @@ func run():
 	var graph=Contract.build_scene(root)
 	for key in Contract.EXPRESSIONS: Cache.data.expressions[key]=Contract.Face.build(key)
 	Cache.data.inputs=Cache.inventory()
+	Cache.data.boot_media=Contract.boot_media()
 	error=Contract.inspect(Cache.data,graph[0],graph[1])
 	if error.is_empty():
 		if ResourceSaver.save(Cache.data,plan.pending,ResourceSaver.FLAG_COMPRESS)!=OK: error="Could not save prepared menu interactions"

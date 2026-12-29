@@ -12,6 +12,7 @@ var completed=0
 var total=0
 var fault=""
 var is_media_batch=false
+var read_ahead=false
 
 func start(paths: Array,profile: bool=false) -> Error:
 	return thread.start(read.bind(paths,profile))
@@ -60,6 +61,9 @@ func read(paths: Array,profile: bool) -> Dictionary:
 		if stop: break
 		var at=Time.get_ticks_usec()
 		var resource=ResourceLoader.get_cached_ref(path)
+		# A local source edit can retire a hint between preparation and
+		# launch. Only the script that uses the asset requires it to exist.
+		if read_ahead and not resource and not ResourceLoader.exists(path): continue
 		if not resource: resource=ResourceLoader.load(path)
 		if not resource:
 			fault=path

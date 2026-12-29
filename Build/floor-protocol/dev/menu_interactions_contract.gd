@@ -3,6 +3,29 @@ const Cache=preload("res://scripts/prepared_interactions.gd")
 const Face=preload("res://scripts/campaign/face_geometry.gd")
 const EXPRESSIONS=["smile","silent"]
 
+# In this Godot revision get_dependencies() returns an empty list for
+# GDScript. Follow only literal preloads while the source is available,
+# in the order the boot compiler encounters them. These are read-ahead
+# hints, never a replacement for a preload or an export dependency.
+static func boot_media() -> PackedStringArray:
+	var boot=preload("res://scripts/startup.gd")
+	var literal=RegEx.create_from_string(r'\b(?:preload\s*\(\s*|type="Script"\s+path=)"(res://[^"]+)"')
+	var seen={}
+	var media=PackedStringArray()
+	for path in boot.SCRIPTS+boot.SERVICES:
+		collect_media(path,literal,seen,media)
+	return media
+
+static func collect_media(path: String,literal: RegEx,seen: Dictionary,media: PackedStringArray):
+	if seen.has(path): return
+	seen[path]=true
+	if path.ends_with(".gd") or path=="res://scenes/main.tscn":
+		if not FileAccess.file_exists(path): return
+		for hit in literal.search_all(FileAccess.get_file_as_string(path)):
+			collect_media(hit.get_string(1),literal,seen,media)
+	elif path.get_extension() in ["jpg","png","svg","webp","ttf","otf","wav","ogg","gdshader"] and ResourceLoader.exists(path):
+		media.append(path)
+
 static func build_scene(owner: Node) -> Array:
 	var stage=preload("res://scripts/menu_stage.gd").new()
 	owner.add_child(stage)
@@ -28,6 +51,8 @@ static func same_expression(a: ArrayMesh,b: ArrayMesh) -> bool:
 static func inspect(product: Resource,stage: Node,props: Node) -> String:
 	if product==null or product.version!=Cache.VERSION or product.inputs!=Cache.inventory():
 		return "Menu interaction inputs are stale or incomplete"
+	if product.boot_media.is_empty() or product.boot_media!=boot_media():
+		return "Boot media hints differ from the script inputs"
 	var expected={}
 	# The real menu supplies both action colliders and architectural pick
 	# blockers. Procedural label boxes are not recorded mesh intersections.
