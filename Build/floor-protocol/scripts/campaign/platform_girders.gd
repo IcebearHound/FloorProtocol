@@ -151,17 +151,20 @@ func baffles():
 		var beam=bay+Vector3(0,-.086,-.36)
 		box(beam,Vector3(.188,.206,7.011),TILE,RELIEF)
 		box(beam+Vector3.DOWN*.097,Vector3(.208,.039,6.972),Color.WHITE,ZINC)
-		for z in [-2.566,2.43]:
-			var carrier=beam+Vector3(0,-.15,z)
-			box(carrier,Vector3(2.797,.113,.249),Color.WHITE,IRON)
-			box(carrier+Vector3.DOWN*.061,Vector3(2.589,.031,.181),TILE)
+		for z in [-3.07,2.191]:
+			# The rail's lower skin is at -5.6985. Seat the channel 6 mm
+			# into it, with 42 mm of opal below the reflector. The old
+			# lenses ended exactly on the metal skin, fighting its depth.
+			var carrier=bay+Vector3(0,-.38,z)
+			box(carrier,Vector3(2.797,.111,.334),LOUVRE,IRON)
+			box(carrier+Vector3.DOWN*.058,Vector3(2.589,.018,.275),EDGING)
+			var live=(i in [1,4,7,9]) if z>0 else (i in [0,3,6,7,11])
 			for d in [-1.,1.]:
-				var hue=Color("dae7db") if z>0 else Color("e4d0a7")
-				var tube_pos=carrier+Vector3(0,-.082,d*.039)
-				box(tube_pos,Vector3(2.452,.025,.035),hue if (i+int(d)+int(z))%5!=0 else EDGING,FIXTURES)
+				var hue=Color("aecbc6") if z>0 else Color("bed8d1")
+				var tube_pos=carrier+Vector3(0,-.084,d*.067)
+				box(tube_pos,Vector3(2.452,.05,.081),hue if live else Color("435051"),FIXTURES)
 			for x in [-1.31,1.31]:
-				box(carrier+Vector3.RIGHT*x,Vector3(.054,.167,.266),Color.WHITE,ZINC)
-				rod(carrier+Vector3.RIGHT*x,carrier+Vector3(x,.258,0),.02,Color.WHITE,ZINC,8)
+				box(carrier+Vector3(x,-.028,0),Vector3(.072,.162,.349),EDGING,ZINC)
 	# Floor to roof shoes and two scribed courses on the real central column.
 	var column=Vector3(47.866,FLOOR,-76.774)
 	for y in [.183,4.294]:

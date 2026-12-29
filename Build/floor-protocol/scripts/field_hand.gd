@@ -185,7 +185,9 @@ func dress(equipment):
 			while bone!=-1 and bone!=chain.forearm and bone!=chain.hand: bone=equipment.rig.get_bone_parent(bone)
 			if bone>=0: slots[i]=0 if bone==chain.hand else 1
 		if slots.is_empty(): continue
-		for surface in node.mesh.get_surface_count():
+		# Use the same garment surfaces as the grip fitter. Do not read back
+		# the head, hair and glasses just to tint a sleeve.
+		for surface in equipment.arm_surface_count(node.mesh):
 			var mat=node.get_active_material(surface)
 			if not mat is BaseMaterial3D or not mat.albedo_texture: continue
 			var a=node.mesh.surface_get_arrays(surface)

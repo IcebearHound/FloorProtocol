@@ -73,11 +73,11 @@ func sync(e,f: Dictionary,s: Dictionary,now: float):
 	if tiles:
 		tiles.set_shader_parameter("wet",float(not phase.is_empty()))
 		tiles.set_shader_parameter("trail",float(invited))
-		tiles.set_shader_parameter("onward",float(onward))
+		tiles.set_shader_parameter("onward",float(f.done.has("terminal")))
 		tiles.set_shader_parameter("pulse",fmod(now*2.88,7.2))
 		for bay in bays:
-			bay[0].emission_energy_multiplier=1.54 if onward else .094
-			bay[1].light_energy=.93 if onward else .21
+			bay[0].emission_energy_multiplier=1.54 if f.done.has("terminal") else .034
+			bay[1].light_energy=.93 if f.done.has("terminal") else .05
 	# One figure, never a new passenger. The phone hides his departure.
 	var ghost=e.route.phantom
 	var waiting=phase=="incoming" and not (e.c.modal_key=="five_evac_record" and e.c.panel.visible and e.record_key=="five_evac_phone")

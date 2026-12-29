@@ -114,6 +114,32 @@ func execution_pose(t: float,dropped: Transform3D):
 	player.held_light.position+=Vector3(.35*falling,-.8*falling-3.5*falling*falling,.08*falling)
 	player.held_light.basis=dropped.basis*Basis.from_euler(Vector3(falling*4,falling*2,-falling*3))
 	player.held_light.visible=t<.85
+func prepare_item(item: String):
+	var prop=Props.carried(item,player.game.world.library); stage.add_child(prop)
+	if item=="phone":
+		lock_slip=preload("res://scripts/campaign/lock_slip.gd").new()
+		lock_slip.mount(prop.get_node("PhoneShell"))
+	if hand.supports(item): prepare_held(prop)
+	else: player.prepare_viewmodel(prop)
+	prop.hide(); item_models[item]=prop
+
+# Make the actual two copies (world and close-up) once. A throwaway
+# material preview does not prime the folded mesh or the player's lens.
+# Only the loading curtain sees these sheets; never touch the inventory.
+func prepare_papers():
+	var pending=[]
+	for key in ["blueprint","medical_record"]:
+		player.equipment.prepare_carried(key)
+		if item_models.has(key): continue
+		prepare_item(key)
+		var model=item_models[key]
+		Props.Docs.update(model,player.game.campaign.public)
+		model.transform=Props.Docs.first_person_pose()
+		if key=="medical_record": model.position.x=-.19
+		model.show()
+		pending.append(model)
+	return pending
+
 func update(delta: float,running: bool=false,speed: float=0):
 	if is_instance_valid(driver_hand.model): driver_hand.model.hide()
 	# Equipment belongs to the player's eyes. A fixed observation or narrative
@@ -187,13 +213,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if not fx.is_empty() and fx.station.is_empty() and fx.item!="pizza" and fx.item in chapter.Nutrition.FOODS:
 			meal=fx; item=meal.item
 	if item not in ["none","flashlight","detector","nutrition","cargo","well_bypass","window_boards"] and not item_models.has(item):
-		var prop=Props.carried(item,player.game.world.library); stage.add_child(prop)
-		if item=="phone":
-			lock_slip=preload("res://scripts/campaign/lock_slip.gd").new()
-			lock_slip.mount(prop.get_node("PhoneShell"))
-		if hand.supports(item): prepare_held(prop)
-		else: player.prepare_viewmodel(prop)
-		prop.hide(); item_models[item]=prop
+		prepare_item(item)
 	var filing=item=="cargo" and player.game.state.get("case_carrier",0)==player.peer_id
 	if filing and not item_models.has("cargo"):
 		var folder=Props.create("case",player.game.world.library)
@@ -243,6 +263,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 			if model.visible: model.pose(player,shift+lower)
 			continue
 		if preload("res://scripts/story_document_model.gd").supports(key):
+			if not model.visible: continue
 			model.transform=preload("res://scripts/story_document_model.gd").first_person_pose()
 			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach
 			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
@@ -562,10 +583,18 @@ func carry_hand(equipment,key: String,shown: Node3D):
 	grip_error=hand.carry(key,shown,player.held_item.lowered)
 	player.held_arms.show()
 
-func prepare_hand(equipment):
-	if not is_instance_valid(hand.model): hand.build(player)
-	hand.model.show()
+# Sampling the outfit reads mesh and texture data back from the GPU.
+# Fit the local sleeve behind the loading curtain, without showing a prop
+# or changing the equipped item. The costume guard also handles reconnects.
+func fit_hand(equipment):
+	if not is_instance_valid(hand.model):
+		hand.build(player)
+		hand.model.hide()
 	hand.dress(equipment)
+
+func prepare_hand(equipment):
+	fit_hand(equipment)
+	hand.model.show()
 
 func reach_hand(equipment,age: float,handle: Vector3=Vector3.INF,overhand: bool=false):
 	prepare_hand(equipment)

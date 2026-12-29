@@ -190,10 +190,10 @@ static func issue_flashlights(data: Dictionary,ledger: Dictionary):
 		var kit=ledger.bags[owner]
 		if owner.is_empty() or kit.has("flashlight"): continue
 		if mounted.get("mounted",false) and mounted.token==owner:
-			kit.flashlight=0
+			kit["flashlight"]=0
 			continue
-		kit.flashlight=1
-		data.supplies.flashlight=int(data.supplies.get("flashlight",0))+1
+		kit["flashlight"]=1
+		data.supplies["flashlight"]=int(data.supplies.get("flashlight",0))+1
 
 static func reconcile(c,actor: int=0):
 	if not c.game.authority or c.member_tokens.is_empty(): return

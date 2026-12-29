@@ -1,13 +1,14 @@
 param(
     [ValidateSet('Dawn','Facility')][string]$Stage='Dawn',
     [switch]$Check,
+    [switch]$CheckDoor,
     [switch]$CheckViews
 )
 
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
-if ($CheckViews) {
-    if ($Stage -ne 'Dawn') { throw 'The B10 sightline check requires the Dawn station.' }
+if ($CheckDoor -or $CheckViews) {
+    if ($Stage -ne 'Dawn') { throw 'The B10 platform check requires the Dawn station.' }
     $Check=$true
     Wait-EngineFence
 }
@@ -29,7 +30,7 @@ try {
     $log=Join-Path $profileRoot 'preview.log'
     $options='--windowed'
     $style='Normal'
-    if ($CheckViews) {
+    if ($CheckDoor -or $CheckViews) {
         $style='Hidden'
         $options='--windowed --unfocusable --resolution 1152x720 --position -12000,-12000 --audio-driver Dummy --max-fps 90 --quit-after 16000'
     } elseif ($Check) {
@@ -38,6 +39,7 @@ try {
     }
     $arguments='--log-file "'+$log+'" --path "'+$project+'" '+$options+' res://dev/preview_metro.tscn -- --development --five-day-dev'
     if ($Check) { $arguments+=' --preview-check' }
+    if ($CheckDoor) { $arguments+=' --preview-release' }
     if ($CheckViews) { $arguments+=' --preview-sightlines' }
     $game=Start-Process -FilePath $engine -WorkingDirectory $project -ArgumentList $arguments -WindowStyle $style -Wait -PassThru
     if ($game.ExitCode -ne 0) {
@@ -45,6 +47,10 @@ try {
         throw "Metro preview exited with code $($game.ExitCode)."
     }
     if ($Check) {
+        if ($CheckDoor -and !(Select-String -LiteralPath $log -SimpleMatch 'B10 open=true carried=evac_toolbox valid=true')) {
+            Get-Content -LiteralPath $log -Tail 30
+            throw 'The physical handoff and screen door check did not pass.'
+        }
         if ($CheckViews) {
             $report=Select-String -LiteralPath $log -Pattern '^METRO_SIGHTLINES control=true views=\d+ failures=0$'
             if (!$report) {

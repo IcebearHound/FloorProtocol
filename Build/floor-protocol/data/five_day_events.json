@@ -2697,12 +2697,12 @@
       "id": "E-02",
       "day": 6,
       "minute": 390,
-      "title": "再确认一次",
+      "title": "玻璃的另一边",
       "tasks": [
         {
           "id": "batch",
           "station": "station_receiver",
-          "title": "黄线后核对岗位、当前时间与批次",
+          "title": "在黄线后向接应员报到",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -2710,7 +2710,7 @@
         {
           "id": "route",
           "station": "station_receiver",
-          "title": "对照原图、拓印与现场维护区段",
+          "title": "向窗口出示检修图",
           "needs": [
             "batch"
           ],
@@ -2720,7 +2720,7 @@
         {
           "id": "answer",
           "station": "station_phone",
-          "title": "独立回拨，核对当次问答与队伍登记",
+          "title": "接听来电，用原号码回拨社区",
           "needs": [
             "route"
           ],
@@ -2730,7 +2730,7 @@
         {
           "id": "terminal",
           "station": "station_terminal",
-          "title": "查询列车车号、开放车厢、目的地SAFE-07",
+          "title": "接通 07 号门的应急引导灯",
           "needs": [
             "answer"
           ],
@@ -2740,7 +2740,7 @@
         {
           "id": "medical",
           "station": "station_medic",
-          "title": "交接医疗记录并核对全员人数",
+          "title": "带伤者到医务岗递交伤情卡",
           "needs": [
             "terminal"
           ],
@@ -2750,7 +2750,7 @@
         {
           "id": "train",
           "station": "train_door",
-          "title": "查看列车和车厢，与终端比对",
+          "title": "沿黄线到 07 号门，按没有掌印的一侧",
           "needs": [
             "terminal"
           ],

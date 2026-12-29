@@ -245,14 +245,18 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if f.get("world",{}).get("evacuation",{}).get("card_return",{}).get("returned",false):
 					return ["前往安全区","伤情卡从前排传回来了。\n进站别把它落在车上。"]
 				return ["前往安全区","全员到齐。到站还得逐人登记。"]
-			if d.has("medical") and d.has("train"): return ["全员登车","车厢和名单都对上了。"]
-			if d.has("medical"): return ["核对接应列车","伤情卡交了。\n车号还得跟终端对一遍。"]
-			if d.has("train"): return ["交接伤情","车厢没错。林护士嘱咐过，\n得让接手的人看到时间。"]
-			if d.has("terminal"): return ["准备登车","终端有车号和车厢号。\n还得看实车、交伤情卡。"]
-			if d.has("answer"): return ["核对接应列车","口令和人数对上了。\n还得查清该上哪节车厢。"]
-			if d.has("route"): return ["再核对一次","第一天，老周在门外等你回拨。\n这趟车也得等你打完电话。"]
-			if d.has("batch"): return ["核对维护区段","批次对了。井下带回的拓印，\n该和站里的标牌对一对了。"]
-			return ["黄线前停一下","夜里喇叭催人免检上车。\n清晨的广播却要求先核验。"]
+			var missed=f.get("world",{}).get("evacuation",{}).has("knock_at")
+			if d.has("medical") and d.has("train"):
+				return ["带上箱子，登车","你松了手。里面那只手没有松。" if missed else "绿灯亮了。等门开，带全队上车。"]
+			if d.has("medical"):
+				if missed: return ["换另一侧开门","玻璃里面，有人也按了一次。"]
+				return ["去 07 号门","敲门声是从里面传来的。"]
+			if d.has("train"): return ["接医护上车","门还锁着。带伤者回医务岗交卡。"]
+			if d.has("terminal"): return ["把伤情卡交给护士","黄线一路亮到车门。"]
+			if d.has("answer"): return ["点亮黄线","社区确认了人数。"]
+			if d.has("route"): return ["接电话","电话旁，怎么多了个人？"]
+			if d.has("batch"): return ["给接应员看图","把井下带回的检修图递到窗口。"]
+			return ["槐荫里站","检修图在工具箱里。"]
 	return ["",""]
 
 static func preparation(d: Dictionary,focus: String) -> Array:

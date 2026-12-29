@@ -5,8 +5,12 @@ const Signs=preload("res://scripts/campaign/station_signs.gd")
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
-const SHOW={"route":"取出检修图","medical":"拿出伤情卡"}
-const ACT={"batch":"核对当班证件","route":"出示检修图","answer":"接起电话","terminal":"查车次","medical":"递交伤情卡"}
+const SHOW=["route","medical"]
+const ACT={"batch":"报到，出示检修图","route":"出示检修图","answer":"接起电话","terminal":"接通应急引导灯","medical":"递交伤情卡","train":"按开门键"}
+var release=preload("res://scripts/campaign/platform_release.gd").new()
+var handing=""
+var deadline=0.
+var previous_done={}
 const LENS=["看证件","拿起听筒","看屏幕","看交接灯","看车号"]
 var _owner: WeakRef
 var e:
@@ -190,6 +194,12 @@ func build_plate():
 	hit.position.z=projection*.5
 	target.position=start+Vector3(0,1.309,.151)
 	shots.five_evac_train=[Vector3(0,1.345,.65 if compact else 1.12),Vector3(0,1.31,0),31. if compact else 18.6]
+	if not compact:
+		release.install(self,e.w.false_platform.architecture.screens)
+		# Keep the original target/approach for navigation. Project both keys
+		# and the optional close-up onto the passenger side of the glazing.
+		hit.shape.size=Vector3(1.77,1.094,.084)
+		hit.position=Vector3(e.entry.x-start.x,-.062,e.Station.Screens.EDGE+.148-target.position.z)
 	if compact:
 		var stop=mount(e.train_frame,e.entry+Vector3(0,2.37,.09))
 		plate(stop,Vector3.ZERO,Vector3(1.285,.24,.087),INK)
@@ -246,6 +256,18 @@ func sync(f: Dictionary,s: Dictionary):
 	var r=s.sources
 	var t=float(e.c.public.total_time)
 	telephone(f,t)
+	release.sync(e,f,s,t)
+	if f.event=="E-02":
+		if not previous_done.is_empty() and not s.get("boarded",false):
+			for key in ["route","answer","terminal","medical"]:
+				if f.done.has(key) and not previous_done.has(key):
+					var cue={"route":"desk_paper","answer":"handset","terminal":"switch","medical":"desk_pen"}[key]
+					e.c.game.sound.spatial(cue,e.counter.global_position+Vector3.UP,-8)
+		if previous_done.size()!=f.done.size(): previous_done=f.done.duplicate()
+		if not handing.is_empty(): pass_paper(t)
+	else:
+		previous_done.clear()
+		handing=""
 	for i in route_marks.size():
 		route_marks[i].emission_energy_multiplier=.31+.99*maxf(0.,1.-absf(fmod(t*3.,12.)-i-1.))
 	tracks.sync(e,f,s,t)
@@ -270,17 +292,10 @@ func sync(f: Dictionary,s: Dictionary):
 	code.text=r.plate.carriage
 	var boarded=s.get("boarded",false)
 	var go=e.Checks.boarding_cleared(f)
-	# The strip is mounted on the same leaf in normal view and under Q.
-	# A partial reading belongs to one observer; clearance is shared.
-	var amount=1. if f.done.has("train") or boarded else 0.
-	if amount==0. and f.done.has("terminal") and is_instance_valid(e.c.game.local_player):
-		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
-		amount=clampf(float(s.observations.get(token,{}).get("train",0.))/3.,0.,1.)
-	for i in plate_lamps.size():
-		var bulb=plate_lamps[i]
-		bulb.emission=GREEN if go else GOLD
-		bulb.emission_energy_multiplier=.09+1.69*clampf(amount*plate_lamps.size()-i,0.,1.)
-	if f.done.has("terminal") and amount==0.: plate_lamps[0].emission_energy_multiplier=.66+sin(t*5.)*.37
+	var alarm=s.has("knock_at") and t-float(s.knock_at)<1.25 and not f.done.has("train")
+	for bulb in plate_lamps:
+		bulb.emission=GREEN if go else WIRE if alarm else GOLD
+		bulb.emission_energy_multiplier=1.42 if f.done.has("terminal") else .09
 	# The door number and the carriage number are different in B10.
 	# Do not invite boarding before both interlocks have released.
 	var can_enter=go and not boarded and e.door_open>=.99
@@ -293,6 +308,8 @@ func sync(f: Dictionary,s: Dictionary):
 	else:
 		train_arrow.modulate=GREEN if can_enter else GOLD
 		var phase="请登车" if can_enter else "开门中" if go else "核验中"
+		if not go and f.done.has("terminal"):
+			phase="等医护" if f.done.has("train") else "门内有人" if alarm else "请按键"
 		train_arrow.text="%s车厢 · %s"%[r.plate.carriage,phase]
 	var target=e.c.targets.five_evac_train
 	var at=train_tag.to_global(Vector3(0,1.309,.151))
@@ -327,7 +344,9 @@ func next_step() -> String:
 		if at.x<8.: return "穿过站厅，下楼去站台"
 		if at.x<16.: return "找黄线后的接应员"
 	if f.done.has("medical") and not f.done.has("train"):
-		return "看左门上的车号" if at.x>e.entry.x-4 else "沿站台找亮着黄灯的车门"
+		if e.Space.active(c): return "对准车门，按 E 开门"
+		if at.x<e.entry.x-4: return "沿黄线去 07 号门"
+		return "按没有掌印的一侧" if f.world.evacuation.has("knock_at") else "选择一侧开门"
 	if f.done.has("medical") and f.done.has("train"):
 		return "从亮灯的车门上车"
 	return ""
@@ -336,8 +355,9 @@ func document(task: String) -> String:
 	return Items.REQUIRED.get("E-02/"+task,"") if task in SHOW else ""
 
 func verb(task: String) -> String:
-	var item=document(task)
-	if not item.is_empty() and e.c.game.local_player.inventory.equipped!=item: return SHOW[task]
+	if task=="train" and not e.Space.active(e.c):
+		var side=release.side_at(e,e.c.game.local_player)
+		return "按左侧开关" if side<0 else "按右侧开关" if side>0 else "选择一侧开门"
 	return ACT.get(task,"")
 
 func hint(key: String) -> String:
@@ -352,7 +372,6 @@ func hint(key: String) -> String:
 			_: return ""
 	var action=e.w.interaction.primary(key)
 	var tip="[ Q ] "+LENS[KEYS.find(key)]
-	if key=="five_evac_train": return tip
 	if action.is_empty(): return tip
 	var id=str(action.id)
 	var item=document(id)
@@ -361,17 +380,47 @@ func hint(key: String) -> String:
 		if int(Items.owned(c.public,p.peer_id).get(item,0))==0:
 			if id=="route" and not recover_case().is_empty(): return tip
 			return "让带图纸的队友来" if id=="route" else "让带伤情卡的队友来"
+		if not handing.is_empty(): return "正在出示检修图…" if id=="route" else "正在递交伤情卡…"
 		if p.inventory.busy(p): return tip
 	return "[ E ] "+verb(id)+"   "+tip
 
+# One press covers drawing and handing over a real document. Wait for
+# the replicated equip, not a guessed animation length. Turning away or
+# losing the item cancels the gesture; the host still checks every step.
+func pass_paper(now: float):
+	var c=e.c
+	var p=c.game.local_player
+	var key="five_evac_medic" if handing=="medical" else "five_evac_receiver"
+	if now>deadline or not Items.live(p) or c.panel.visible or c.paused or c.aim()!=key:
+		handing=""
+		return
+	var task=e.w.interaction.primary(key)
+	if handing=="batch":
+		if task.get("id")=="batch": return
+		handing=""
+		if task.get("id")=="route": use(task)
+		return
+	if task.get("id")!=handing:
+		handing=""
+		return
+	if p.inventory.equipped!=document(handing) or p.inventory.busy(p): return
+	handing=""
+	c.request("five_act","E-02/"+task.id,task.station)
+
 func use(task: Dictionary):
 	var c=e.c; var p=c.game.local_player
+	if not handing.is_empty(): return
 	var item=document(task.id)
 	if not item.is_empty():
 		if int(Items.owned(c.public,p.peer_id).get(item,0))<=0 or p.inventory.busy(p): return
 		if p.inventory.equipped!=item:
+			handing=task.id
+			deadline=float(c.public.total_time)+2.
 			c.request("equip_item",item)
 			return
+	if task.id=="batch":
+		handing="batch"
+		deadline=float(c.public.total_time)+2.
 	c.request("five_act","E-02/"+task.id,task.station)
 
 func input(code_value: int) -> bool:
@@ -384,7 +433,7 @@ func input(code_value: int) -> bool:
 	if code_value==KEY_Q or key=="five_evac_phone":
 		e.record_key=key
 		c.open_panel("five_evac_record")
-	elif key!="five_evac_train":
+	else:
 		var task=e.w.interaction.primary(key)
 		if not task.is_empty(): use(task)
 	return true

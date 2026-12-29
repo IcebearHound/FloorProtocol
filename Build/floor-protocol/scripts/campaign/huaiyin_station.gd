@@ -53,6 +53,13 @@ func install(c,station: Node3D,enclosure: Node3D,portal: MeshInstance3D):
 	for key in ["ServiceToPlatformGrade","TunnelServiceLedge","MaintenanceLanding"]:
 		finish(enclosure.get_node(key),deck)
 	var study=c.map.get_node("Underground/MetroLayoutStudy")
+	# Decommission the old floating work lamps above the new circuits.
+	for x in [28,44,60]:
+		for suffix in ["","Fixture"]:
+			var part=study.get_node_or_null("PlatformLamp"+str(x)+suffix)
+			if part:
+				lettering.append([part,part.visible])
+				part.hide()
 	# The discarded connector was sealed in the middle of the service
 	# walk. Seat its solid closure in the actual cut, flush with the liner.
 	infill=study.get_node("RetiredTrackSidePortalInfill")
@@ -175,7 +182,7 @@ func concourse():
 	Signs.fit(self,Signs.KEEP_OUT,Vector3(8.822,-8.092,-77.167),Vector2(1.642,.351),PI)
 	Signs.fit(self,Signs.MAINTENANCE,Vector3(6.606,FLOOR+1.867,-77.894),Vector2(.858,.227),PI*.5)
 	for x in [13.97,26.52]:
-		var lamp=light(self,Vector3(x,-7.46,-71.519),Color("ffe6b7"),.84,4.26)
+		var lamp=light(self,Vector3(x,-7.46,-71.519),Color("edbb85"),.41,3.96)
 		lamp.omni_attenuation=1.16; lamp.light_specular=.29
 	# The return closes the east end of the platform screen line.
 	solid(self,"EastAbutment",Vector3(6.27,-8.26,-77.99),Vector3(.42,6.16,1.998))
@@ -218,10 +225,11 @@ func luminaires():
 	# changes: the platform can be seen from the street, and vice versa.
 	for i in 8:
 		var x=13.95+i*7.99
-		var a=light(self,Vector3(x,-6.51,-75.88),Color("ffecd2") if i%3!=1 else Color("d3ebea"),1.36 if i<2 else .89,7.42)
+		var service=i in [0,1]
+		var a=light(self,Vector3(x,-6.51,-75.88),Color("b6d8d2") if service else Color("71a9aa"),.62 if service else .32,5.65)
 		a.omni_attenuation=1.15; a.light_specular=.45
 		a.distance_fade_enabled=true; a.distance_fade_begin=30.; a.distance_fade_length=10.
-		var b=light(self,Vector3(x,-7.182,-81.84),Color("bddcdb"),.73,5.65)
+		var b=light(self,Vector3(x,-7.182,-81.84),Color("719899"),.29,4.7)
 		b.omni_attenuation=1.08; b.light_specular=.29
 		b.distance_fade_enabled=true; b.distance_fade_begin=31.; b.distance_fade_length=10.
 	for x in [8.14,69.71]:

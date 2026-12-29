@@ -733,10 +733,19 @@ func first_sight(ticket: int):
 	await get_tree().process_frame
 	if ticket!=generation: return
 	var camera=get_viewport().get_camera_3d()
+	var papers=[]
 	if game.campaign.public.get("stage")=="home" and game.campaign.five_day.enabled():
 		var walk=game.campaign.five_day.rain
 		if is_instance_valid(walk): walk.prepare(camera)
+		var p=game.local_player
+		if is_instance_valid(p) and is_instance_valid(p.held_arms) and is_instance_valid(p.equipment) and p.equipment.chains.has("right"):
+			p.arm_motion.fit_hand(p.equipment)
+			await RenderingServer.frame_pre_draw
+			if ticket!=generation or not is_instance_valid(p): return
+			papers=p.arm_motion.prepare_papers()
 	await RenderingServer.frame_post_draw
+	for page in papers:
+		if is_instance_valid(page): page.hide()
 	if ticket!=generation: return
 	var openness=0.
 	var reveal=.32 if plate.transferring else .18

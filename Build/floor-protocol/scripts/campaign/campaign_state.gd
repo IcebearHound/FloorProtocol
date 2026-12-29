@@ -431,7 +431,10 @@ var _written_primary=PackedByteArray()
 
 const SaveLeaf=preload("res://scripts/campaign/save_leaf.gd")
 var pending_leaf:SaveLeaf
-var pending_task=-1
+# Equipping an item and committing a quest can be adjacent frames.
+# Never put the write that the next save must join behind the renderer's
+# queued pipeline jobs. There is at most one private writer per campaign.
+var hand_writer: Thread
 
 # Holding up the phone also changes the saved hand. Snapshot that change
 # now, but do not stall the gesture on two disk flushes. A subsequent
@@ -440,19 +443,20 @@ func save_hand():
 	finish_hand()
 	settle_wallet()
 	pending_leaf=SaveLeaf.new(save_path,data.duplicate(true),_written_primary)
-	pending_task=WorkerThreadPool.add_task(pending_leaf.write,false,"Campaign hand")
-	if pending_task<0:
+	hand_writer=Thread.new()
+	if hand_writer.start(pending_leaf.write)!=OK:
+		hand_writer=null
 		var leaf=pending_leaf
 		pending_leaf=null
 		leaf.write()
 		accept_leaf(leaf)
 
 func finish_hand(wait: bool=true):
-	if pending_task<0 or (not wait and not WorkerThreadPool.is_task_completed(pending_task)): return
-	WorkerThreadPool.wait_for_task_completion(pending_task)
+	if hand_writer==null or (not wait and hand_writer.is_alive()): return
+	hand_writer.wait_to_finish()
+	hand_writer=null
 	var leaf=pending_leaf
 	pending_leaf=null
-	pending_task=-1
 	accept_leaf(leaf)
 
 func save_game(path: String="") -> bool:

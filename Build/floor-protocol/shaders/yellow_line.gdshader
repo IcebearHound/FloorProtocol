@@ -200,7 +200,12 @@ void fragment() {
 		col *= 1.-.84*marks;
 		float chase = 1.-smoothstep(.0,1.85,abs(mod(along-pulse+3.6,7.2)-3.6));
 		light_track = onward*staffed*(arrow+rim)*(.17+.86*chase)*step(desk.x,along);
-		slip = mix(slip,.496,max(strip,hazard));
+		// The dead circuits leave long damp intervals between pools.
+		float bay = abs(mod(p.x-17.2+8.,16.)-8.);
+		float pool = 1.-smoothstep(.3,5.,bay);
+		float worn = clamp(.32+wear1*.78+wear2*.38,.08,.61);
+		col *= mix(vec3(.064,.125,.148)+pool*vec3(.12,.19,.18),vec3(.86),max(strip,hazard*.65));
+		slip = mix(mix(.225,.46,worn),.496,max(strip,hazard));
 	} else if (!top) {
 		// Vertical faces are solid honed stone, not another floor UV.
 		col = terrazzo*.64*polished;
@@ -215,6 +220,6 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = .319;
 	ROUGHNESS = mix(clamp(slip,.35,.737),.187,marks);
-	EMISSION = col*(.039+strip*.067)+vec3(.92,.48,.12)*light_track;
+	EMISSION = col*(.039+strip*.155)+vec3(.92,.48,.12)*light_track;
 	EMISSION += vec3(.956,1.,.914)*diagram_glow*(1.-max(strip,marks));
 }

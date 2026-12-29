@@ -7,8 +7,7 @@ const TYPES={"paper_map":"纸质街区简图","blueprint":"旧检修图纸","pla
 static var textures={}
 static func prepare(loading,ticket: int):
 	if ticket!=loading.generation: return
-	# Decode/upload printed surfaces while the existing loading screen owns
-	# input, yielding between documents; first equip only instantiates the asset.
+	# Decode the ink before view_arms fits the sheets in the live lens.
 	var library=preload("res://scripts/asset_library.gd").new()
 	var source="res://assets/library/office/paper_single_sheet.glb"
 	if not library.cache.has(source): library.cache[source]=load(source)

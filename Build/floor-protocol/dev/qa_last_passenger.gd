@@ -205,7 +205,7 @@ func watch_clerk(e,s:Dictionary,start:float) -> bool:
 				var held=s.watch.held
 				print("CLOCKED_OUT first=",held," time=",s.ride_seconds," yaw=",p.yaw)
 				await step(22)
-				if not check(is_equal_approx(s.watch.held,held) and cutter.snips==1,"the notch waits when the passenger turns away"): return false
+				if not check(s.watch.held>held,"the clerk keeps punching after a glance, even when the passenger turns away"): return false
 	study(false)
 	await step(15)
 	if not check(is_equal_approx(fov,p.camera.fov) and p.traversing and is_equal_approx(base,p.rotation.y),"lens returns to the same seat and projection"): return false

@@ -54,6 +54,18 @@ void fragment() {
 		ALPHA = min(haze, 0.88) * smoothstep(-1.7, 0.0, ground);
 	}
 	vec3 here = CAMERA_POSITION_WORLD - district_origin + offset;
+	// B10: a cold veil of brake dust. Use the eye AND the receiver;
+	// neither a street camera nor an upstairs window inherits station air.
+	vec3 eye = CAMERA_POSITION_WORLD - district_origin;
+	if (z > 0. && eye.y < -4. && eye.z < -68. && eye.z > -85. && eye.x > 2. && eye.x < 75. && here.y < -3.) {
+		float entry = smoothstep(2.,11.,eye.x) * smoothstep(3.,7.,-eye.y);
+		float range_m = length(offset);
+		float dust = smoothstep(3.,32.,range_m);
+		float pool = 1.-smoothstep(-10.,-7.,here.y);
+		vec3 cold = vec3(.006,.018,.021) * (.65+.49*pool);
+		ALBEDO = OUTPUT_IS_SRGB ? sqrt(cold) : cold;
+		ALPHA = entry * min(.986, .94*dust+.11*smoothstep(1.8,12.,range_m));
+	}
 	// The three solid city blocks previously had a second translucent
 	// haze pass per surface. Compose it after street air, at receiver depth.
 	if (urban_veil && z > 0. && d2 > 7225. && here.y > .1 && here.y < 32.) {

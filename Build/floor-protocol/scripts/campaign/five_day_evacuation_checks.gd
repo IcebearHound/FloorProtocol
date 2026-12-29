@@ -42,10 +42,10 @@ static func content(key: String,s: Dictionary,f: Dictionary) -> String:
 	if r.is_empty(): return "等待独立设备记录。"
 	match key:
 		"pipe": return "独立电池收音机 · 正式频道\n%s · 第 %s 批 · 维护段 %s\n当次问答：%s\n维护入口黄线后先核验；目的地 %s，开放车厢 %s。"%[r.radio.time,r.radio.batch,r.radio.section,r.radio.answer,r.radio.destination,r.radio.carriage]
-		"five_evac_receiver": return "工作人员现场登记牌\n%s · 第 %s 批\n%s · 证件 %s\n维护入口墙面段号：%s\n接应员：你们慢慢核对，让后面的队员也站到灯下来。"%[r.staff.time,r.staff.batch,r.staff.post,r.staff.credential,r.entrance.section]
+		"five_evac_receiver": return "工作人员现场登记牌\n%s · 第 %s 批\n%s · 证件 %s\n维护入口墙面段号：%s\n接应员：图纸给我。后面的人也站到灯下来。"%[r.staff.time,r.staff.batch,r.staff.post,r.staff.credential,r.entrance.section]
 		"five_evac_phone": return "拨打此前登记的社区号码\n值守回应当次问答：%s\n已登记身份：%s\n可要求重说；反复核验不消耗物资。"%[r.callback.answer,r.callback.registry.size()]
-		"five_evac_terminal": return "操作独立站内终端 · 当前停靠\n车号 %s\n开放车厢 %s\n目的地 %s\n请再到实际列车门旁读取车身铭牌。"%[r.terminal.car,r.terminal.carriage,r.terminal.destination]
-		"five_evac_train": return "实际列车车身铭牌\n车号 %s · %s 车厢\n目的地 %s\n全员现场核验并完成医务交接后开放车门。"%[r.plate.car,r.plate.carriage,r.plate.destination]
+		"five_evac_terminal": return "操作独立站内终端 · 当前停靠\n车号 %s\n开放车厢 %s\n目的地 %s\n应急供电：07 号门。若门内有人回应，立即松手。"%[r.terminal.car,r.terminal.carriage,r.terminal.destination]
+		"five_evac_train": return "实际列车车身铭牌\n车号 %s · %s 车厢\n目的地 %s\n医务岗放行后，按门上的开关登车。"%[r.plate.car,r.plate.carriage,r.plate.destination]
 		"five_evac_medic": return "医务交接岗\n%s · 已包扎\n请全员到灯下清点，交接完整医疗记录。"%[f.injury.get("part","")]
 	return ""
 static func valid(records: Variant) -> bool:

@@ -114,7 +114,9 @@ func verify(game,facility: bool):
 		await RenderingServer.frame_post_draw
 		var path=OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("preview.png")
 		ok=get_viewport().get_texture().get_image().save_png(path)==OK and ok
-	if ok and not facility:
+	if ok and not facility and "--preview-release" in OS.get_cmdline_user_args():
+		ok=await preload("res://dev/qa_platform_release.gd").new().run(game)
+	elif ok and not facility:
 		# Exercise the live first check only in the throwaway automated run.
 		var w=c.five_day
 		c.rehouse_player(1,w.approach("station_receiver"))

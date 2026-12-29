@@ -1114,6 +1114,12 @@ func finish_task(event: String,task: String,who: Dictionary):
 	if not physical_reason.is_empty(): c.send_message(int(who.id),physical_reason,"activity"); return
 	var why=world_guard(event,task,who)
 	if not why.is_empty():
+		# Record only real presses rejected by the host, never hint queries.
+		if event=="E-02" and task=="train" and why==evacuation.Release.OCCUPIED:
+			var s=evacuation.state()
+			if float(c.model.data.total_time)-float(s.get("knock_at",-1.))>.6:
+				s.knock_at=float(c.model.data.total_time)
+				commit()
 		if event!="D5-03" or not underground.repair.module_cache_pending(task,int(who.id)): c.send_message(int(who.id),why)
 		return
 	# Automatic completions run outside chapter.perform's transaction scope.

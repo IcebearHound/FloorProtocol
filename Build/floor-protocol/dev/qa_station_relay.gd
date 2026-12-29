@@ -35,10 +35,10 @@ func stage_task(id: String,station: String,target: String) -> bool:
 	mark_player(1,c.five_day.approach(station))
 	await step(22)
 	if not await focus_on(target): return false
-	if id=="medical" and p.inventory.equipped!="medical_record":
-		await take()
-		if not await wait_for(func(): return not p.inventory.busy(p),"take out medical record",4.): return false
-	if id!="train": await take()
+	if id=="train":
+		var side=e.Release.wet_side(s())
+		await point_at(e.transfer.release.switches[-side].seat)
+	await take()
 	return await wait_for(func(): return c.public.five_day.done.has(id),"real action "+id,8.)
 
 func phone_test() -> bool:

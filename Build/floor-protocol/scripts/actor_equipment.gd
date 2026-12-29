@@ -548,6 +548,14 @@ func solve(side: String,target: Vector3):
 		if finger_axis.length()>.5: orient(c.hand,Basis(Quaternion(finger_axis,aim))*hand_basis)
 	hand_error=maxf(hand_error,world_pose(c.hand).origin.distance_to(target))
 
+func prepare_carried(key: String):
+	if items.has(key): return
+	var prop=Props.carried(key,library)
+	prop.hide()
+	actor.add_child(prop)
+	items[key]=prop
+	if player.local and player.game.campaign.enabled: player.game.campaign.mesh_layers(prop,4)
+
 func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
 	if rest_motion:
@@ -592,8 +600,7 @@ func _process_modification_with_delta(_delta: float):
 	carrying=player.held_item.shows("cargo")
 	current_item=player.held_item.current if player.held_item.lowered<.999 else ""
 	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo","well_bypass"]:
-		var prop=Props.carried(current_item,library); actor.add_child(prop); prop.hide(); items[current_item]=prop
-		if player.local and player.game.campaign.enabled: player.game.campaign.mesh_layers(prop,4)
+		prepare_carried(current_item)
 	if not items.has(current_item) and not carrying: sync_items(); return
 	hand_error=0
 	if not carrying and chains.has("right") and Grip.supports(current_item):

@@ -11,7 +11,7 @@ var excerpt: Control
 func open(owner,source: String):
 	optics(owner,source)
 	var task=owner.w.interaction.primary(station)
-	if not task.is_empty():
+	if not task.is_empty() and station!="five_evac_train":
 		var b=action(KEY_E,reader.verb(task.id),submit.bind(task))
 		c.field_panel.keys[KEY_1]=b
 	if station in ["five_evac_receiver","five_evac_terminal","five_evac_train"]: show_copy()
@@ -77,6 +77,3 @@ func _process(delta: float):
 		frame_camera()
 	elif station=="five_evac_train":
 		frame_camera()
-		if not c.paused and clock<=0.:
-			c.request("five_evac_observe","plate",""); clock=.22
-		clock-=delta

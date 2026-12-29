@@ -17,8 +17,7 @@ const OBSERVE={
 	# The operator already sights the plate for 2 s and the returned mark for 1.5 s
 	# in the physical guard. Only reconfirm the line of sight on this tick.
 	"D5-03/plate":.1,"D5-03/mark":.1,
-	"D5-05/inspect":1.5,"E-01/steps":.08,
-	"E-02/train":.08
+	"D5-05/inspect":1.5,"E-01/steps":.08
 }
 const OUTCOMES=["D1-01/close","D1-02/escape","D1-03/isolate","D1-05/refuse","D1-05/map","D1-05/store",
 	"D2-01/escape","D2-04/escape","D3-01/close","D3-02/lane","D4-01/escape",
@@ -193,7 +192,6 @@ func tick(delta: float):
 				elif name=="D2-03/empty": visible=w.fuel.observing_empty(int(id))
 				elif name=="D1-05/bag": visible=looking(c.game.players[id],target,true,w.visitors.shop_sequence.evidence_bag())
 				else: visible=looking(c.game.players[id],target,scene)
-				if name=="E-02/train": visible=visible or w.evacuation.observation.observing(int(id),"plate")
 				if not visible: observed.erase(source); continue
 				observed[source]=float(observed.get(source,0))+dt
 				if observed[source]<seconds: continue

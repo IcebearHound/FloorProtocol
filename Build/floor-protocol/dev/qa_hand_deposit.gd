@@ -29,12 +29,12 @@ func run():
 	host.data.supplies.food=3
 	host.save_hand()
 	host.data.supplies.food=4
-	check(host.pending_task>=0 and receipt.size()==1,"a worker cannot publish a premature stamp")
+	check(host.hand_writer!=null and receipt.size()==1,"a worker cannot publish a premature stamp")
 	for i in 120:
 		host.finish_hand(false)
-		if host.pending_task<0: break
+		if host.hand_writer==null: break
 		await process_frame
-	check(host.pending_task<0 and receipt.size()==2 and receipt[-1]==[true,true,slot],"nonblocking completion on main thread")
+	check(host.hand_writer==null and receipt.size()==2 and receipt[-1]==[true,true,slot],"nonblocking completion on main thread")
 	check(reads(slot,3) and reads(slot+".bak",2),"nested contents captured at the key edge")
 	host.save_hand()
 	host.data.supplies.food=5
@@ -46,7 +46,7 @@ func run():
 	host.data.supplies.food=9
 	host.save_hand()
 	host.save_path=slot+".other"
-	check(host.pending_task<0 and reads(slot,9) and not FileAccess.file_exists(host.save_path),"changing books keeps the old destination")
+	check(host.hand_writer==null and reads(slot,9) and not FileAccess.file_exists(host.save_path),"changing books keeps the old destination")
 	host.begin(987)
 	host.data.supplies.food=1
 	host.save_hand()
@@ -81,7 +81,7 @@ func run():
 	host.data.supplies.food=8
 	host.save_hand()
 	host.begin(17)
-	check(host.pending_task<0 and host.deposit.is_empty() and reads(slot,8),"new game drains and clears its last receipt")
+	check(host.hand_writer==null and host.deposit.is_empty() and reads(slot,8),"new game drains and clears its last receipt")
 	for link in host.deposit_changed.get_connections(): host.deposit_changed.disconnect(link.callable)
 	for suffix in ["",".bak",".other"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(slot+suffix))

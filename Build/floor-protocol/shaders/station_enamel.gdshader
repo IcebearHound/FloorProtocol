@@ -111,6 +111,8 @@ void fragment() {
 	vec3 grad = sign(det)*(s*dFdx(relief)+t*dFdy(relief));
 	NORMAL = normalize(n-grad/max(abs(det),.000001)*(1.-smoothstep(.009,.026,aa)));
 	col *= clamp(1.+patina*.626+drip*.207,.76,1.1);
+	float platform = smoothstep(4.,12.,metres.x);
+	col *= mix(vec3(1.),lid ? vec3(.092,.158,.182) : vec3(.16,.265,.27),platform);
 	ALBEDO = OUTPUT_IS_SRGB ? sqrt(max(col,vec3(0.))) : col;
 	METALLIC = metal;
 	SPECULAR = .33;

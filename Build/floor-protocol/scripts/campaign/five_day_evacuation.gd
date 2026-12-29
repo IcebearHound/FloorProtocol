@@ -4,6 +4,7 @@ extends RefCounted
 const BINDINGS={"hatch_observation":"five_evac_view","underground_window":"five_evac_steps","underground_junction":"five_evac_sign","underground_bridge":"five_evac_bridge","station_receiver":"five_evac_receiver","station_phone":"five_evac_phone","station_terminal":"five_evac_terminal","train_door":"five_evac_train","station_medic":"five_evac_medic","train_interior":"five_evac_inside"}
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Library=preload("res://scripts/asset_library.gd")
+const Release=preload("res://scripts/campaign/platform_release.gd")
 const Checks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
 const Stranger=preload("res://scripts/campaign/last_passenger.gd")
 var stranger
@@ -212,7 +213,7 @@ func build_train():
 	if not compact: threshold.mesh=Station.Screens.tread(slab.size)
 	# Approach the real label from the public side of the closed glass.
 	var approach=entry+Vector3(0,-.04,.65 if compact else 1.96)
-	w.anchor("five_evac_train","列车车身铭牌",entry+Vector3(0,1.25,.20),approach)
+	w.anchor("five_evac_train","车门开关",entry+Vector3(0,1.25,.20),approach)
 	# A carriage-sized interaction contains the camera, so ordinary selection
 	# rays starting inside it never hit its surface. Keep passenger custody in
 	# the interior AABB and put the usable confirmation on the rear notice.
@@ -405,7 +406,7 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等下方双闸合实后，再核查通路净空。"
 	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先恢复地铁闸低压旁路并完成机械闭锁。"
 	if task=="open" and s.route.cargo.mode!="held": return "先提上储备箱旁的工具箱。"
-	if task in ["steps","train"] and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
+	if task=="steps" and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
 	if task=="sign" and section!=f.codes.section: return "对照拓印，按下同号的键。"
 	if task=="sign" and (not f.items.get("blueprint",false) or not f.items.get("plate_rubbing",false)): return "需携带原图与现场拓印，不能仅凭岔口的熟人声选择路线。"
 	if task=="steps" and not s.route.get("gate_secured",false): return "等待最后一名队员实际过闸，闭锁身后的地铁闸后再核查多余脚步。"
@@ -415,13 +416,14 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if task in ["batch","route","answer","terminal","train"]:
 		var reason=Checks.mismatch(task,s,f,c.member_tokens.values())
 		if not reason.is_empty(): return reason
+	if task=="train": return Release.check(self,id)
 	if task=="answer" and Call.phase(f,c.model.data.total_time)!="reply": return "挂断来电，用登记号码回拨社区。"
 	if task=="medical":
 		if not all_near(w.approach("station_medic")-c.ORIGIN,5): return "医务岗需要当场清点全员。"
 		if not f.items.get("medical_record",false) or not f.injury.get("treated",false): return "先交接已包扎伤者的完整医疗记录。"
 		if f.injury.get("token","") not in c.member_tokens.values(): return "伤者尚未重连，医疗人员不能代替离线伤者通过检查。"
 	if task in ["board","arrive"]:
-		if not Checks.boarding_cleared(f): return "先完成医疗交接，再核对实际列车铭牌与独立终端；两项齐全后开放车门。"
+		if not Checks.boarding_cleared(f): return "把伤情卡交给护士，再按车门上的开关。"
 		if ride.seats.size()<8: return "请等车内座位准备好。"
 		if not all_aboard(): return "等全队和伤者进入车厢后再出发。"
 		if task=="board" and not route.boarding_ready(): return "把工具箱带进车厢，放到座位下再出发。"
@@ -471,13 +473,6 @@ func tick(delta: float):
 			if is_instance_valid(lane): lane.scan(p,token,row,f,s,dt)
 			if observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01:
 				row["clear"]=minf(3.,float(row.get("clear",0))+dt)
-		elif f.event=="E-02" and f.done.has("terminal") and not f.done.has("train"):
-			# Q keeps the player's gaze fixed on the very same carriage plate.
-			# A stale close-up or an open bag cannot stand in for this ray.
-			var target=c.targets.five_evac_train
-			var focused=w.interaction.looking(p,target) or observation.observing(id,"plate")
-			var looking=focused and preload("res://scripts/campaign/physical_items.gd").aimed(p,target,4.6)
-			row.train=minf(3.,float(row.get("train",0))+dt) if looking else 0.
 	if f.event=="E-02" and s.boarded and not s.arrived:
 		ride.prepare()
 		var present={}
@@ -629,6 +624,9 @@ func restore():
 	props=null; counter=null; train_copy=null; train_source=null; pa_speaker=null; signs={}; staff=[]; train_layers={}; door_records=[]; train_parts=[]; train_doors=[]; doors_initialized=false; journey_lights=[]; station_solids=[]; platform_link=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary: return false
+	if s.has("knock_at"):
+		var at=s.knock_at
+		if not (at is int or at is float) or not is_finite(at) or at<0.: return false
 	if s.has("pa_announced") and (not s.pa_announced is bool or s.pa_announced and (not s.get("boarded",false) or float(s.get("ride_seconds",0))<Departure.PA_AT)): return false
 	if s.has("receiver") and not preload("res://scripts/campaign/five_day_station_receiver.gd").valid(s.receiver): return false
 	if not preload("res://scripts/campaign/five_day_train_ride.gd").valid(s): return false

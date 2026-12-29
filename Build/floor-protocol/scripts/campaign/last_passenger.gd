@@ -1,15 +1,14 @@
 extends Control
 ## The figure at the gate was never in the manifest. Its progress, like
-## the carriage, uses only host ride time. Looking stops it; staying on the
-## face clears the aisle for everyone. Missing it never locks the ending.
+## the carriage, uses only host ride time. One glance catches him. The
+## retreat then plays on its own; missing it never locks the ending.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Fare=preload("res://scripts/campaign/river_fare.gd")
 const Cutter=preload("res://scripts/campaign/cutters_turn.gd")
 const FIRST=11.6
 const LAST=29.5
 const HOLD=1.65
-# Keep the original normalized recognition range in the save. The clerk
-# waits between strokes, long enough to lower the lens and see the hat.
+# Keep the old save range. The punch animation, not the gaze, takes 3 s.
 const PUNCH_TIME=3.15
 const AMBER=Color("ffbd79")
 const MINT=Color("a5dac8")
@@ -63,7 +62,9 @@ static func direction(p,target: Vector3) -> Vector3:
 static func tick(e,s: Dictionary,dt: float):
 	var t=float(s.ride_seconds)
 	if t<FIRST or t>=LAST: return
-	if not s.has("watch"): s.watch={"near":0.,"held":0.,"gone":-1.}
+	if not s.has("watch"):
+		var close=s.has("knock_at") and not Fare.sent(s)
+		s.watch={"near":.58 if close else 0.,"held":0.,"gone":-1.}
 	var a=s.watch
 	if a.gone>=0.: return
 	var face=e.c.ORIGIN+feet(e,s)+Vector3.UP*1.56
@@ -72,14 +73,14 @@ static func tick(e,s: Dictionary,dt: float):
 		var p=e.c.game.players[id]
 		if id!=1 and not e.c.ready_peers.has(id): continue
 		if not s.seats.has(e.c.member_tokens.get(id,"")) or p.downed: continue
-		if gaze(p).dot(direction(p,face))>.991:
+		if gaze(p).dot(direction(p,face))>.958:
 			held=true
 			break
-	if held:
-		a.held=minf(HOLD,a.held+dt*(HOLD/PUNCH_TIME if Fare.sent(s) else 1.))
+	if held or a.held>0.:
+		var duration=PUNCH_TIME if Fare.sent(s) else .58
+		a.held=minf(HOLD,a.held+dt*HOLD/duration)
 		if a.held>=HOLD: a.gone=t
 	elif not Fare.sent(s):
-		a.held=maxf(0.,a.held-dt*1.7)
 		a.near=minf(1.,a.near+dt/10.8)
 
 func mount(e):
@@ -139,6 +140,8 @@ func sync(e,s: Dictionary):
 				var pad=c.game.field_pad
 				peek="LT  细看" if is_instance_valid(pad) and pad.pad>=0 else "中键  放大"
 		figure.position=at
+		if not returned and progress>0.:
+			figure.position.x-=smoothstep(.12,1.,progress)*1.46
 		figure.rotation=Vector3(0.,1.56-close*.58,.088+.07*close)
 		figure.moving=not returned and progress<=0. and close<1. and waiting==0
 		# The live aisle fitting behind his shoulder picks out the head;
@@ -146,7 +149,9 @@ func sync(e,s: Dictionary):
 		spill.global_position=here+Vector3(-.48,1.69,.32)
 		glow.global_position=here+Vector3(.73,1.33,-.31)
 		voice.global_position=here+Vector3.UP*1.36
-		if invited and previous>=0. and previous<FIRST: voice.play()
+		if previous>=0. and previous<FIRST:
+			if invited: voice.play()
+			if s.has("knock_at"): c.game.sound.spatial("door_pound",here+Vector3.UP,-7)
 		var index=int(close*(8. if invited else 3.))
 		if not returned and index!=previous_step and previous>=0.: c.game.sound.spatial("step_heavy",here,-7 if invited else -13)
 		previous_step=index
@@ -187,14 +192,14 @@ func _draw():
 			draw_polyline(arc,col,1.8,true)
 		draw_circle(iris,4.,col,true,-1,true)
 		draw_arc(mid,23,-PI*.5,PI*1.5,48,Color(col,.17),2.,true)
-		if progress>0.: draw_arc(mid,23,-PI*.5,TAU*progress-PI*.5,48,col,3.,true)
+		if progress>0.: draw_circle(mid,23,Color(col,.2),true,-1,true)
 	else:
 		draw_line(mid+Vector2(-14,0),mid+Vector2(14,0),col,2.)
-	var title="盯住他的脸" if progress<=0. else "别移开视线"
+	var title="回头找脚步声" if progress<=0. else "他看见你了"
 	if after: title="脚步停了" if matched else "脚步还在响"
 	if returned:
 		if after: title="他收班了" if matched else "他还在等"
-		elif progress>0.: title="看着他退回去"
+		elif progress>0.: title="他在剪票"
 	draw_string(Ink.BODY,Vector2(70,39),title,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Ink.INK)
 	draw_line(Vector2(208,15),Vector2(208,47),Color(Ink.MUTED,.33),1.)
 	if returned:

@@ -359,12 +359,13 @@ const ACTION_WORDS={
 	"E-01/steps":"停下，回头看闸后",
 	"E-01/sign":"按下拓印上的段号",
 	"E-01/bridge":"传过重物，扶伤者过桥",
-	"E-02/batch":"黄线后核对接应员和批次",
-	"E-02/answer":"打给社区，核对口令和人数",
-	"E-02/terminal":"查车次、车厢和终点",
+	"E-02/batch":"在黄线后向接应员报到",
+	"E-02/answer":"挂断来电，回拨社区",
+	"E-02/terminal":"到右侧终端接通引导灯",
 	"E-02/route":"向接应员出示检修图",
 	"E-02/medical":"交伤情卡，一起点名",
-	"E-02/board":"全员登车，等核验员点完人数"
+	"E-02/train":"按下没有掌印一侧的开门键",
+	"E-02/board":"带上工具箱，全员登车"
 }
 
 # The control prompt is a verb. A receipt should describe what changed;
@@ -459,8 +460,8 @@ const RESULTS={
 	"D5-07/power_camera":"监控有电了。床边只剩手电","D5-07/comfort":"好些了","D5-07/rest":"天亮了",
 	"E-01/radio":"记下了通行信息","E-01/observe":"双闸落锁","E-01/open":"地铁侧已放行",
 	"E-01/steps":"它没跟过来","E-01/sign":"段号对上了","E-01/bridge":"过桥了",
-	"E-02/batch":"批次相符","E-02/route":"段号对上了","E-02/answer":"社区确认了人数",
-	"E-02/terminal":"车次已记下","E-02/medical":"伤情卡已交接","E-02/train":"车厢相符",
+	"E-02/batch":"接应员认出了你的批次","E-02/route":"接应员接通了社区电话","E-02/answer":"社区确认了人数",
+	"E-02/terminal":"07 号门已通电","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
 	"E-02/board":"全员到齐","E-02/arrive":"抵达 SAFE-07"
 }
 
@@ -1072,7 +1073,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-07/dress": f.injury.treated=true; items.medical_kit=false
 		"D5-07/record": items.medical_record=true; evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d，前臂咬伤，已使用密封用品包扎；交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
 		"E-01/radio": evidence(model,"dawn_broadcast","电池收音机正式频道","06:00，第"+f.codes.batch+"批，维护段"+f.codes.section+"，黄线后先核验。当次识别信息："+f.codes.answer+"。目的地SAFE-07。")
-		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","目的地 SAFE-07。抄下车号和开放车厢，留着到站台上比对。")
+		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","开往 SAFE-07。黄线亮到了 07 号门，门内传来敲击声。")
 		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","实际列车停在轨道上，目的地与车厢编号已和终端交叉核对。")
 	return effects
 

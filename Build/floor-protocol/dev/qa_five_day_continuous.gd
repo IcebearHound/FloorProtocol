@@ -1006,13 +1006,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(int(c.five_day.evacuation.receiver.state().get("phase",0))>0,"normal approach behind the stripe triggers the actual staff greeting"): return false
 		if task_id in ["route","medical"]:
 			var document=c.five_day.evacuation.transfer.document(task_id)
-			if p.inventory.equipped!=document:
-				key(KEY_E); key(KEY_E,false); await step(4)
-				if not check(not c.panel.visible and p.inventory.equipped==document and not c.public.five_day.done.has(task_id),"E draws the original document on site without handing it over: "+document): return false
-			if not await packed_evacuation_document(document): return false
 			for i in 60:
 				if not p.inventory.busy(p): break
 				await step()
+			if not c.public.five_day.done.has(task_id) and c.five_day.evacuation.transfer.handing.is_empty():
+				key(KEY_E); key(KEY_E,false)
+			if not await packed_evacuation_document(document): return false
+			for i in 120:
+				if c.public.five_day.done.has(task_id): break
+				await step()
+			return check(c.public.five_day.done.has(task_id) and not c.panel.visible,"one gesture shows the original "+document)
 		if task_id in ["batch","terminal","medical"]: await capture_endpoint("checkpoint-"+task_id)
 		key(KEY_Q); key(KEY_Q,false); await step(6)
 		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"Q shows just this physical source: "+task_id): return false
@@ -1029,9 +1032,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("counter-pass")
 		if task_id=="train" and OS.get_environment("FLOOR_PROTOCOL_PLATE_CLOSEUP")=="1":
 			await step(195)
-			if not check(c.public.five_day.done.has("train") and c.modal_key=="five_evac_record","reading the real plate through Q is enough to verify it"): return false
-			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
-			return check(not c.panel.visible,"finishing the inspection returns to the doorway")
+			if not check(not c.public.five_day.done.has("train") and c.modal_key=="five_evac_record","Q cannot press an opening key"): return false
 		insert=task_id=="answer"
 		if not insert:
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
@@ -1043,7 +1044,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.aim()=="five_evac_sign" and lane.slot(p)==matched,"original camera ray picks the correct stamped paddle"): return false
 		key(KEY_E); key(KEY_E,false); await step(5)
 		return check(c.public.five_day.done.has("sign"),"pressing the matching plate routes the party onward")
-	if event=="E-02" and task_id=="train": await step(195)
+	if event=="E-02" and task_id=="train":
+		var e=c.five_day.evacuation
+		if not e.Space.active(c):
+			var side=e.Release.wet_side(e.state())
+			await aim(e.transfer.release.switches[-side].seat)
+		key(KEY_E); key(KEY_E,false)
+		for i in 120:
+			if c.public.five_day.done.has("train") and e.door_open>=.99: break
+			await step()
+		return check(c.public.five_day.done.has("train") and e.door_open>=.99,"a single dry-side press opens the paired leaves")
 	if c.five_day.interaction.automatic(event,task):
 		if event=="D3-05" and task_id.ends_with("_test"):
 			var frame=task_id.get_slice("_",0)

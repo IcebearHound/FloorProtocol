@@ -97,12 +97,8 @@ func aim(target: Node3D):
 		if not check(not e.state().observed_train and e.bar.collision_layer==1,"a floor stare cannot verify the carriage"): return
 		await super.aim(target)
 		if not check(c.aim()=="five_evac_train" and e.transfer.carriage.text==e.state().sources.plate.car,"the actual sliding leaf number is on the active ray"): return
-		await step(59)
-		var lamps=e.transfer.plate_lamps
-		if not check(lamps.size()==6 and lamps.front().emission_energy_multiplier>1. and lamps.back().emission_energy_multiplier<.2 and "▰" not in c.prompt.text,"progress lives on the sliding door, never in a text bar"): return
-		await capture_endpoint("plate-reading")
-		p.pitch=-1.2; await step(12)
-		if not check(e.state().observations[c.member_tokens[1]].get("train",0)==0.,"an interrupted number check restarts"): return
+		await step(198)
+		if not check(not e.state().observed_train and e.bar.collision_layer==1,"even a long stare cannot press a real release"): return
 	await super.aim(target)
 	if target==c.targets.five_evac_train: await capture_endpoint("number")
 	if target==c.targets.five_evac_phone and e.Call.phase(c.public.five_day,c.public.total_time)=="incoming":
