@@ -2,8 +2,9 @@ extends "res://scripts/campaign/guest_stage.gd"
 ## A listening array hatches from the tile joints. The scene does not read
 ## microphones or chat. The last real step in this room attracts every bell.
 const Wash=preload("res://scripts/campaign/swallow_room.gd")
-const INK=Color("1c1417")
-const BRASS=Color("bc8443")
+const Cast=preload("res://scripts/campaign/resonator_cast.gd")
+const Batch=preload("res://scripts/campaign/fixture_batch.gd")
+const BLOOM=preload("res://shaders/socket_bloom.gdshader")
 const PLACEMENT=[
 	Vector4(.89,1.834,0.,1.27),Vector4(1.14,2.35,0.,1.54),
 	Vector4(.47,2.461,0.,.81),Vector4(1.25,1.89,0.,.65),
@@ -13,7 +14,7 @@ const PLACEMENT=[
 	Vector4(1.998,1.929,1.,.82),Vector4(.918,2.64,1.,.67),
 	Vector4(.718,2.211,2.,1.57),Vector4(1.238,1.838,2.,.77),
 	Vector4(1.574,2.526,2.,1.31),Vector4(1.703,1.53,2.,.91),
-	Vector4(.384,1.413,3.,1.07),Vector4(.596,2.245,3.,1.26)
+	Vector4(.384,1.413,3.,1.07),Vector4(.396,2.245,3.,1.26)
 ]
 const VOLUME=AABB(Vector3(.014,-.15,.014),Vector3(Wash.WIDTH-.028,3.24,Wash.DEPTH-.028))
 var footsteps={}
@@ -21,6 +22,10 @@ var still=0.
 var ended=false
 var previous=0.
 var horns=[]
+var cups: MultiMesh
+var drums: MultiMesh
+var springs: MultiMesh
+var bloom=ShaderMaterial.new()
 var net
 var warm
 var relay=0
@@ -90,78 +95,56 @@ func tick(w,dt: float):
 		shared.answer=now
 		remember(w,"earshot","撤离通知 · 反向广播","我走到哪边，哪边的喇叭先转头。大家站定，瓷砖里传来两短一长。它们在听。")
 
-static func horn() -> Meshwork:
-	var b=Meshwork.new()
-	var tilt=Basis(Vector3.RIGHT,PI*.5)
-	var base=Color("48514c")
-	var brass=Color("b98242")
-	b.turn(Vector3.ZERO,[Vector2(0,-.099),Vector2(.037,-.086),Vector2(.043,-.067),Vector2(.042,-.05),Vector2(.028,-.041)],base,b.METAL,20,tilt)
-	b.turn(Vector3.ZERO,[Vector2(.025,-.049),Vector2(.036,-.021),Vector2(.066,.04),Vector2(.103,.068),Vector2(.126,.079),Vector2(.124,.087),Vector2(.122,.086),Vector2(.098,.074),Vector2(.061,.046),Vector2(.035,.004)],brass,b.METAL,36,tilt)
-	b.turn(Vector3.ZERO,[Vector2(.039,.011),Vector2(.034,-.016),Vector2(0,-.016)],INK,b.GLAZE,19,tilt)
-	b.turn(Vector3.ZERO,[Vector2(.124,.076),Vector2(.129,.082),Vector2(.128,.091),Vector2(.121,.09),Vector2(.119,.085)],Color("efc482"),b.METAL,38,tilt)
-	for i in 12:
-		var r=Basis(Vector3.BACK,i*PI/6.)
-		b.sweep([r*Vector3(.034,0,-.023),r*Vector3(.065,.003,.039),r*Vector3(.093,.004,.06),r*Vector3(.122,.006,.078)],.0027,Color("794e34"),b.METAL,5)
-	# Delicate hairs on the rim, with different lengths on each side.
-	for i in 24:
-		var r=Basis(Vector3.BACK,i*PI/12.)
-		var span=.04+.043*absf(sin(i*23.74))
-		b.sweep([r*Vector3(.12,0,.087),r*Vector3(.125,.002,.098),r*Vector3(.106,.016,.087+span*.69),r*Vector3(.088,.019,.084+span)],.00148,INK,b.GLAZE,4)
-	return b
-
-static func drum() -> Meshwork:
-	var b=Meshwork.new()
-	var tilt=Basis(Vector3.RIGHT,PI*.5)
-	b.turn(Vector3.ZERO,[Vector2(.032,-.011),Vector2(.049,.022),Vector2(.047,.036),Vector2(.035,.041),Vector2(.021,.016),Vector2(.0,.011)],Color("732d27"),b.GLAZE,20,tilt)
-	b.turn(Vector3.ZERO,[Vector2(.024,.017),Vector2(.02,.02),Vector2(.013,.036),Vector2(.0,.04)],Color("eed2a1"),b.GLAZE,13,tilt)
-	for i in 4:
-		b.rod(Vector3(-.016,.009*i-.014,.041),Vector3(.016,.009*i-.014,.041),.0019,INK,b.METAL,5)
-	return b
-
 func mount(w):
 	var room=w.refuge_radio.washroom
 	global_transform=room.global_transform
-	var brass=prop(horn(),self,"ListeningHorn",9.)
-	var moving=prop(drum(),self,"Diaphragm",9.)
-	var spring=Meshwork.new()
-	var path=PackedVector3Array()
-	for j in 75:
-		var p=j/74.
-		path.append(Vector3(cos(p*TAU*8.),sin(p*TAU*8.),0)*.024+Vector3.BACK*p)
-	spring.sweep(path,.0073,BRASS,spring.METAL,6)
-	var stem=prop(spring,self,"Neck",9.)
-	var wire=Meshwork.new()
-	for i in PLACEMENT.size():
+	var total=PLACEMENT.size()
+	var bounds=VOLUME.grow(.37)
+	cups=Batch.fit(self,"ListeningHorn",Cast.bell(),total,bounds,9.)
+	drums=Batch.fit(self,"Diaphragm",Cast.drum(),total,bounds,9.)
+	springs=Batch.fit(self,"Neck",Cast.flex(),total,bounds,9.)
+	var patch=QuadMesh.new()
+	patch.size=Vector2(.323,.493)
+	bloom.shader=BLOOM
+	bloom.set_shader_parameter("wash",preload("res://assets/fieldwork/rain_limewash.png"))
+	patch.material=bloom
+	var tiles=Batch.fit(self,"CrackedGlaze",patch,total,bounds,9.)
+	var wire=Cast.new()
+	for i in total:
 		var row=PLACEMENT[i]
 		var frame=corner(row)
 		var jaw=branch(self,Vector3.ZERO)
 		jaw.transform=frame
-		var skull=branch(jaw,Vector3.ZERO)
-		var cup=brass if i==0 else brass.duplicate()
-		var membrane=moving if i==0 else moving.duplicate()
-		var neck=stem if i==0 else stem.duplicate()
-		if i==0:
-			cup.reparent(skull,false)
-			membrane.reparent(skull,false)
-			neck.reparent(jaw,false)
-		else:
-			skull.add_child(cup)
-			skull.add_child(membrane)
-			jaw.add_child(neck)
-		neck.position.z=.025
-		horns.append({"jaw":jaw,"skull":skull,"stem":neck,"skin":membrane})
-		# Grow from a tile seam. Cables hug the wall and never cross the
-		# controls on the real device or the bathroom entrance.
-		var foot=frame*Vector3(0,0,.026)
-		var track=frame*Vector3(.12*sin(i*4.1),.17,.032)
-		var bend=frame*Vector3(.08*cos(i*6.3),2.723-row.y,.03)
-		wire.sweep([foot,track,.5*(track+bend)+frame.basis*Vector3(.047,.038,.008),bend],.006,INK,wire.GLAZE,6)
-		wire.rod(foot-frame.basis.z*.016,foot+frame.basis.z*.024,.042,BRASS,wire.METAL,9)
-	wire.sweep([Vector3(.015,2.72,2.88),Vector3(.022,2.723,.022),Vector3(2.061,2.72,.022),Vector3(2.065,2.721,2.864),Vector3(.024,2.717,2.866)],.013,INK,wire.GLAZE,8)
+		horns.append({"jaw":jaw,"skull":branch(jaw,Vector3.ZERO),"local":frame.affine_inverse()})
+		var pitch=[Wash.PITCH,Wash.DEPTH/14.,Wash.PITCH,.573/3.][int(row.z)]
+		var line=snappedf(row.x,pitch)-row.x
+		wire.socket(frame,Vector2(line,2.723-row.y))
+		tiles.set_instance_transform(i,frame*Transform3D(Basis.IDENTITY,Vector3(0.,-.078,.021)))
+	tiles.visible_instance_count=total
+	var width=Wash.WIDTH-.03
+	var depth=Wash.DEPTH-.03
+	wire.sweep([Vector3(.03,2.723,depth),Vector3(.03,2.723,.03),Vector3(width,2.723,.03),
+		Vector3(width,2.723,depth),Vector3(.03,2.723,depth)],.014,Cast.SHEATH,Cast.ZINC,10)
 	net=prop(wire,self,"ListeningCircuit",9.)
 	var kit=Fit.new()
-	warm=kit.light(self,Vector3(.81,2.04,.83),Color("ffbf6d"),.36,2.56)
+	warm=kit.light(self,Vector3(.81,2.04,.83),Color("ffca87"),.36,2.56)
+	warm.shadow_enabled=false
+	warm.light_cull_mask=1
 	kit.free()
+
+# Use both ends of the joint. A vertically stretched spring used to miss
+# its bearing as soon as the bell turned to look sideways.
+func pose_bell(index: int,bell,size: float,beat: float):
+	var swing: Transform3D=bell.skull.transform
+	var at: Transform3D=bell.jaw.transform
+	var rear=swing*Vector3(0.,0.,-.078)
+	var seat=Vector3(0.,0.,.038)
+	var run=rear-seat
+	var x=Vector3.UP.cross(run).normalized()
+	var y=run.normalized().cross(x)
+	springs.set_instance_transform(index,at*Transform3D(Basis(x*size,y*size,run),seat))
+	cups.set_instance_transform(index,at*swing)
+	drums.set_instance_transform(index,at*swing*Transform3D(Basis.IDENTITY,Vector3.BACK*beat))
 
 func sample(w,s: Dictionary,dt: float):
 	var c=w.c
@@ -182,23 +165,30 @@ func sample(w,s: Dictionary,dt: float):
 	var responding=answer>=0. and answer<1.79
 	if responding:
 		strength=(1.-smoothstep(.0,.13,minf(absf(answer-.08),absf(answer-.27))))+.85*(smoothstep(.86,.96,answer)-smoothstep(1.21,1.53,answer))
+	var shown=0
+	var follow=1.-exp(-dt*(4.7+11.4*strength))
 	for i in horns.size():
 		var bell=horns[i]
 		var start=age-.39-.169*i
 		var size=smoothstep(.0,.65,start)*PLACEMENT[i].w
-		size*=1.-smoothstep(.0,.64,cut-.023*(17-i))
+		size*=1.-smoothstep(.0,.64,cut-.023*(horns.size()-1-i))
 		bell.jaw.visible=size>.01
 		if not bell.jaw.visible: continue
 		var extension=(.096+.103*strength+.016*sin(time*3.14+i))*size
-		bell.stem.scale=Vector3(size,size,extension)
 		bell.skull.scale=Vector3.ONE*size
-		bell.skull.position.z=extension+.077*size
-		var d=bell.jaw.transform.affine_inverse()*aim-bell.skull.position
+		bell.skull.position.z=.038+extension+.078*size
+		var d=bell.local*aim-bell.skull.position
 		var swivel=clampf(atan2(d.x,d.z),-1.16,1.16)
 		var drop=clampf(-atan2(d.y,Vector2(d.x,d.z).length()),-.93,.92)
 		var answer_to=Vector3(drop+.089*sin(i+time*3.35)+.19*strength,swivel+.18*sin(i+time*2.),.075*strength*sin(i+time*7.8))
-		bell.skull.rotation=bell.skull.rotation.lerp(answer_to,1.-exp(-dt*(4.7+11.4*strength)))
-		bell.skin.position.z=(beat*.021+.006)*strength
+		bell.skull.rotation=bell.skull.rotation.lerp(answer_to,follow)
+		pose_bell(shown,bell,size,(beat*.021+.006)*strength)
+		shown+=1
+	if shown!=cups.visible_instance_count:
+		cups.visible_instance_count=shown
+		drums.visible_instance_count=shown
+		springs.visible_instance_count=shown
+	bloom.set_shader_parameter("signal_level",Vector3(age,strength,cut))
 	net.visible=age>.17 and cut<1.16
 	warm.light_energy=(.31+.23*strength)*level
 	# Keep the original announcement intelligible. Do not play over the

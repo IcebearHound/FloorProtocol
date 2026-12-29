@@ -2,17 +2,19 @@ extends "res://scripts/campaign/guest_stage.gd"
 ## One maintenance cage, one authorized hand on the wheel. The pressure
 ## line inflates around the real bench. It gives two different readings.
 const INDEX=Vector3(.182,1.957,-.064)
-const CAST=Color("27423f")
+const Die=preload("res://scripts/campaign/pressure_die.gd")
+const Batch=preload("res://scripts/campaign/fixture_batch.gd")
+const CAST=Color("365852")
 const RED=Color("a53628")
-const BONE=Color("e0cc9b")
+const BONE=Color("dacba9")
 const VOID=Color("171618")
-const COPPER=Color("ae6137")
-const PIPE=Color("564737")
+const COPPER=Color("be8953")
 const TEETH=preload("res://shaders/clock_lung.gdshader")
 var mountings
 var needle
 var needle2
-var pillars=[]
+var pillars: MultiMesh
+var ribs: MultiMesh
 var cylinder
 var heads=[]
 var folds=[]
@@ -59,47 +61,68 @@ func guide(c,s: Dictionary) -> Array:
 
 static func wheel(root: Node3D,radius: float,count: int) -> Node3D:
 	var rotor=branch(root,Vector3.ZERO)
-	var b=Meshwork.new()
-	b.turn(Vector3.ZERO,[Vector2(radius*.78,0.),Vector2(radius*.91,.004),Vector2(radius*.91,.023),Vector2(radius*.76,.023),Vector2(radius*.78,.0)],COPPER,b.METAL,count*2,Basis(Vector3.RIGHT,PI*.5))
+	var b=Die.new()
+	var axis=Die.FACE
+	b.turn(Vector3.ZERO,[Vector2(radius*.78,0.),Vector2(radius*.91,.004),Vector2(radius*.91,.023),
+		Vector2(radius*.76,.023),Vector2(radius*.78,.0)],Color.WHITE,b.COPPER,count*2,axis)
 	for i in count:
 		var a=Basis(Vector3.BACK,TAU*i/count)
-		b.box(a*Vector3.UP*radius*.925,Vector3(radius*2.44/count,radius*.163,.024),BONE,b.METAL,a)
+		b.box(a*Vector3.UP*radius*.925,Vector3(radius*2.44/count,radius*.163,.024),Color("e1c18e"),b.COPPER,a)
 	for i in 7:
 		var a=Basis(Vector3.BACK,TAU*i/7.)
-		b.rod(a*Vector3(0.,.02,.011),a*Vector3(0.,radius*.82,.011),.013,RED,b.METAL)
+		b.rod(a*Vector3(0.,.012,.011),a*Vector3(0.,radius*.82,.011),minf(.013,.084*radius),Color("92574a"),b.COPPER,8)
+	b.rod(Vector3.ZERO,Vector3.BACK*.026,radius*.192,Die.SHADE,b.COPPER,16)
 	prop(b,rotor,"DrivenGear")
 	return rotor
 
 func scale_face(root: Node3D,fit: Node3D):
-	var b=Meshwork.new()
+	var b=Die.new()
 	gear=wheel(root,.398,49)
 	gear.position.z=-.064
-	var az=Basis(Vector3.RIGHT,PI*.5)
-	b.turn(Vector3.ZERO,[Vector2(.22,-.047),Vector2(.325,-.025),Vector2(.329,.0),Vector2(.303,.037),Vector2(.269,.038),Vector2(.251,.026),Vector2(.25,-.013)],CAST,b.METAL,64,az)
-	b.turn(Vector3.ZERO,[Vector2(.31,.03),Vector2(.305,.04),Vector2(.301,.04),Vector2(.3,.03)],COPPER,b.METAL,64,az)
-	b.turn(Vector3.ZERO,[Vector2(0.,.014),Vector2(.251,.014),Vector2(.259,.021),Vector2(.256,.026),Vector2(.2,.026),Vector2(.189,.023),Vector2(0.,.023)],BONE,b.PAINT,64,az)
-	for j in 13:
-		var bolt=Vector3(.0,.282,.037).rotated(Vector3.BACK,TAU*j/13.)
-		b.rod(bolt,bolt+Vector3.BACK*.008,.009,COPPER,b.METAL,6)
-	for j in 55:
-		var rot=Basis(Vector3.BACK,(j-27)*.085)
-		b.box(rot*Vector3(0.,.233,.027),Vector3(.004,.033 if j%9==0 else .016,.001),RED if j<24 else VOID,b.PAINT,rot)
+	var az=Die.FACE
+	b.turn(Vector3.ZERO,[Vector2(.22,-.052),Vector2(.325,-.035),Vector2(.331,-.017),
+		Vector2(.326,.007),Vector2(.309,.023),Vector2(.308,.037),Vector2(.262,.038),
+		Vector2(.251,.026),Vector2(.25,-.013)],CAST,b.ZINC,56,az)
+	b.turn(Vector3.ZERO,[Vector2(.317,.017),Vector2(.318,.022),Vector2(.31,.03),
+		Vector2(.304,.043),Vector2(.301,.043),Vector2(.3,.034)],Color.WHITE,b.COPPER,56,az)
+	b.turn(Vector3.ZERO,[Vector2(.27,.032),Vector2(.267,.043),Vector2(.258,.043),Vector2(.25,.023)],
+		Color("ffe5af"),b.COPPER,56,az)
+	b.turn(Vector3.ZERO,[Vector2(0.,.014),Vector2(.253,.014),Vector2(.256,.026),
+		Vector2(.2,.026),Vector2(.189,.023),Vector2(0.,.023)],BONE,b.PAPER_DIAL,56,az)
+	b.turn(Vector3(0.,.015,.031),[Vector2(.137,-.01),Vector2(.148,-.005),Vector2(.149,.002),
+		Vector2(.146,.009),Vector2(.142,.009),Vector2(.139,-.002)],Color("d3bc95"),b.COPPER,48,az)
+	for j in 12:
+		var rot=Basis(Vector3.BACK,TAU*j/12.)
+		var bolt=rot*Vector3(.0,.284,.037)
+		b.rod(bolt,bolt+Vector3.BACK*.008,.009,Color.WHITE,b.COPPER,8)
+		b.box(bolt+Vector3.BACK*.008,Vector3(.012,.002,.001),VOID,b.PAINT,rot*Basis(Vector3.BACK,.43*j))
+	for j in 49:
+		var rot=Basis(Vector3.BACK,(j-24)*.075)
+		var out=j<16
+		var big=j%4==0
+		b.box(rot*Vector3(0.,.234,.027),Vector3(.0042 if big else .002,.029 if big else .014,.001),RED if out else VOID,b.PAINT,rot)
+		if j<15:
+			b.box(rot*Vector3(0.,.249,.028),Vector3(.018,.005,.001),RED,b.PAINT,rot)
 	for i in 3:
-		var p=Vector3(0.,.184,.029).rotated(Vector3.BACK,(1-i)*1.5)
-		fit.print_on(root,p,["零","壹","贰"][i],.047,VOID if i<2 else RED)
-	b.soft(Vector3(0.,-.14,.03),Vector3(.321,.053,.011),.01,CAST,b.PAINT)
-	fit.print_on(root,Vector3(0.,-.14,.037),"单 人 井 笼",.032,BONE)
+		var p=Vector3(0.,.181,.031).rotated(Vector3.BACK,(1-i)*1.5)
+		var label=fit.print_on(root,p,["零","壹","贰"][i],.042,VOID if i<2 else RED)
+		label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.casting(Vector3(0.,-.154,.035),Vector3(.298,.05,.018),.011,b.ZINC,CAST)
+	for k in [-1,1]:
+		var pin=Vector3(k*.132,-.154,.044)
+		b.rod(pin,pin+Vector3.BACK*.003,.005,Color.WHITE,b.COPPER,7)
+	var badge=fit.print_on(root,Vector3(0.,-.154,.046),"单 人 井 笼",.031,BONE)
+	badge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	prop(b,root,"PressureManifold")
 	for i in 2:
-		var pointer=branch(root,Vector3(0.,0.,.051+i*.023))
-		b=Meshwork.new()
-		var dye=VOID if i==0 else RED
-		for side in [-1,1]:
-			b.rod(Vector3(.014*side,-.043,0.),Vector3(0.,.202,0.),.004,dye,b.PAINT,6)
-			b.rod(Vector3.ZERO,Vector3(.015*side,-.088,.002),.007,dye,b.PAINT)
-		b.rod(Vector3(0.,0.,-.013),Vector3(0.,0.,.014),.027,COPPER)
-		b.rod(Vector3(0.,0.,.012),Vector3(0.,0.,.017),.015,dye,b.PAINT)
-		prop(b,pointer,"Pointer")
+		var pointer=MeshInstance3D.new()
+		pointer.name="Reading"+str(i)
+		pointer.mesh=Die.hand(i!=0)
+		pointer.position=Vector3(0.,0.,.054+i*.023)
+		pointer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pointer.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		pointer.set_meta("optical_only",true)
+		root.add_child(pointer)
 		if i==0: needle=pointer
 		else: needle2=pointer
 	membrane=MeshInstance3D.new()
@@ -108,44 +131,43 @@ func scale_face(root: Node3D,fit: Node3D):
 	membrane.set_meta("optical_only",true)
 	membrane.material_override=ShaderMaterial.new()
 	membrane.material_override.shader=TEETH
+	membrane.material_override.set_shader_parameter("mist",preload("res://assets/fieldwork/carriage_condensation.png"))
+	membrane.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	membrane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(membrane)
 	membrane.position=Vector3(0.,.015,.031)
 
-func accordion(side: int,j: int):
-	var pivot=branch(self,Vector3(side*1.044,.98,.08-j*.329))
-	var foot=branch(self,Vector3(pivot.position.x,0.,pivot.position.z))
-	var joint=Meshwork.new()
-	joint.rod(Vector3.ZERO,Vector3.UP*.98,.044,BONE,joint.GLAZE)
-	for i in 9:
-		var at=Vector3.UP*(.109*i)
-		joint.rod(at,at+Vector3.UP*.043,.067 if not i else .052,COPPER if i%2 else CAST,joint.METAL)
-	prop(joint,foot,"Socket")
-	pillars.append(foot)
-	var b=Meshwork.new()
-	var path=PackedVector3Array()
-	for i in 15:
-		var a=i/14.
-		var point=Vector3(-side*(.027*sin(a*16.)+.91*pow(a,2.28)),1.44*sin(a*1.48),.049*sin(a*6.+j))
-		path.append(point)
-	b.sweep(path,.042,BONE,b.GLAZE,12)
-	for i in range(1,14):
-		var at=path[i]
-		var along=at.direction_to(path[i+1])
-		b.rod(at-along*.013,at+along*.013,.054,COPPER if i%3 else CAST,b.METAL)
-		if i%3==0:
-			b.rod(at-along*.025,at+along*.025,.049,RED,b.GLAZE)
-	for k in [-1.,1.]:
-		var tube=PackedVector3Array()
-		for q in path: tube.append(q+Vector3(0.,.0,k*.042))
-		b.sweep(tube,.008,RED,b.GLAZE,6)
-	var cap=path[-1]
-	b.rod(cap,cap+Vector3(-side*.051,0.,0.),.046,RED,b.GLAZE)
-	for k in range(-3,4):
-		var start=cap+Vector3(-side*.03,.03,.009*k)
-		b.rod(start,start+Vector3(-side*(.064+.019*sin(k+j)),-.073,.01*k),.005,BONE,b.PAINT)
-	prop(b,pivot,"PorcelainRib")
-	folds.append([pivot,side,j])
+# Pairs emerge in depth order. All twelve arches share one casting and
+# all twelve shoes another. Turning the left part around (not mirroring
+# its scale) keeps the winding and highlights consistent across the batch.
+func accordion():
+	for j in 6:
+		for side in [-1,1]:
+			folds.append([Vector3(side*1.044,0.,.08-j*.329),side,j,Basis(Vector3.UP,PI if side<0 else 0.)])
+	var box=AABB(Vector3(-1.37,-.1,-1.91),Vector3(2.74,2.97,2.31))
+	pillars=Batch.fit(self,"Sockets",Die.foot(),folds.size(),box,13.)
+	ribs=Batch.fit(self,"PorcelainRibs",Die.rib(),folds.size(),box,13.)
+
+func breathe(surge: float,blink: float):
+	var raised=0
+	for part in folds:
+		var base: Vector3=part[0]
+		var side=part[1]
+		var index=part[2]
+		var alive=smoothstep(.0,.31,surge-index*.115)
+		if alive<.003: break
+		var size=maxf(.002,smoothstep(.0,.44,alive))
+		var post: Basis=part[3]
+		pillars.set_instance_transform(raised,Transform3D(post.scaled(Vector3.ONE*size),base))
+		var open=side*((1.-alive)*.32+.032*sin(time*3.9-index*.44)-.071*blink)
+		var turn=.037*cos(time*3.7+side*index)
+		var strain=Vector3(1.-.021*index,.982+.014*sin(index*3.1+side),1.)
+		var rot=Basis.from_euler(Vector3(turn,0.,open))*post.scaled(strain*alive)
+		ribs.set_instance_transform(raised,Transform3D(rot,base+Vector3.UP*(.98*size)))
+		raised+=1
+	if raised!=pillars.visible_instance_count:
+		pillars.visible_instance_count=raised
+		ribs.visible_instance_count=raised
 
 func mount(w):
 	position=w.underground.repair.BENCH
@@ -154,21 +176,24 @@ func mount(w):
 	cylinder=branch(mountings,Vector3(-INDEX.x,INDEX.y-1.386,-INDEX.z))
 	var fit=Fit.new()
 	scale_face(cylinder,fit)
-	lamp=fit.light(cylinder,Vector3(-.161,.144,.32),Color("ffb263"),.37,1.41)
-	var b=Meshwork.new()
+	lamp=fit.light(cylinder,Vector3(-.171,.149,.39),Color("ffcb91"),.18,1.29)
+	lamp.shadow_enabled=false
+	lamp.light_cull_mask=1
+	accordion()
+	var b=Die.new()
 	for side in [-1,1]:
-		for j in 6: accordion(side,j)
 		var x=side*.59
-		var stalk=PackedVector3Array([Vector3(x,-.51,0.),Vector3(x,.23,0.),Vector3(x,.49,0.),Vector3(x*.87,.6,0.),Vector3(-INDEX.x,.59,.0)])
-		b.sweep(stalk,.041,COPPER,b.METAL)
-		for j in 16:
-			var at=Vector3(x,.051*j-.252,0.)
-			b.rod(at,at+Vector3.UP*.023,.056,CAST,b.METAL)
-		b.soft(Vector3(.09+side*.48,.067,.057),Vector3(.34,.181,.091),.038,CAST,b.METAL)
+		var stalk=PackedVector3Array([Vector3(x,-.51,0.),Vector3(x,.23,0.),Vector3(x,.461,0.),
+			Vector3(x*.95,.539,0.),Vector3(x*.84,.586,0.),Vector3(x*.62,.59,0.),Vector3(-INDEX.x,.59,.0)])
+		b.sweep(stalk,.042,Color.WHITE,b.COPPER,12)
+		for y in [-.227,-.073,.27,.394]:
+			b.turn(Vector3(x,y,0.),[Vector2(.041,-.04),Vector2(.052,-.029),Vector2(.054,.018),
+				Vector2(.059,.023),Vector2(.051,.033),Vector2(.041,.036)],CAST,b.ZINC,14)
+		b.casting(Vector3(.09+side*.48,.067,.057),Vector3(.34,.181,.091),.037,b.ZINC,CAST)
 		var pin=branch(mountings,Vector3(.09+side*.48,.067,.126))
-		var port=Meshwork.new()
+		var port=Die.new()
 		var az=Basis(Vector3.RIGHT,PI*.5)
-		port.turn(Vector3.ZERO,[Vector2(0.,.0),Vector2(.105,0.),Vector2(.131,.03),Vector2(.122,.043),Vector2(.116,.043),Vector2(.105,.036),Vector2(.0,.036)],COPPER,port.METAL,25,az)
+		port.turn(Vector3.ZERO,[Vector2(0.,.0),Vector2(.105,0.),Vector2(.131,.03),Vector2(.122,.043),Vector2(.116,.043),Vector2(.105,.036),Vector2(.0,.036)],Color.WHITE,port.COPPER,28,az)
 		port.rod(Vector3(0.,0.,.036),Vector3(0.,0.,.042),.108,VOID,port.PAINT,26)
 		prop(port,pin,"Capstan")
 		var spindle=wheel(pin,.099,19)
@@ -176,15 +201,20 @@ func mount(w):
 		heads.append([spindle,side])
 	prop(b,mountings,"SteamRiser")
 	motor=branch(cylinder,Vector3(0.,-.29,.075))
-	var frame=Meshwork.new()
-	frame.soft(Vector3.ZERO,Vector3(.373,.15,.078),.026,CAST,frame.METAL)
-	frame.soft(Vector3(0.,0.,.04),Vector3(.34,.093,.01),.01,VOID,frame.PAINT)
-	for j in 18:
-		var at=Vector3(j*.019-.16,-.039,.048)
-		frame.box(at,Vector3(.009,.012,.006),RED,frame.GLAZE)
-		frame.box(at+Vector3.UP*.078,Vector3(.009,.012,.006),RED,frame.GLAZE)
+	var frame=Die.new()
+	frame.casting(Vector3.ZERO,Vector3(.381,.153,.082),.021,frame.ZINC,CAST)
+	frame.casting(Vector3(0.,0.,.042),Vector3(.352,.126,.016),.011,frame.COPPER)
+	frame.casting(Vector3(0.,0.,.052),Vector3(.33,.109,.014),.009,frame.PAINT,VOID)
+	for j in 16:
+		var at=Vector3(j*.019-.1425,-.045,.06)
+		frame.box(at,Vector3(.008,.006,.004),COPPER,frame.ZINC)
+		frame.box(at+Vector3.UP*.09,Vector3(.008,.006,.004),COPPER,frame.ZINC)
+	for k in [-1,1]:
+		var pin=Vector3(k*.178,0.,.047)
+		frame.rod(pin,pin+Vector3.BACK*.007,.008,Color.WHITE,frame.COPPER,7)
 	prop(frame,motor,"Mouth")
-	mouth=fit.print_on(motor,Vector3(0.,0.,.051),"井下  壹人",.049,BONE)
+	mouth=fit.print_on(motor,Vector3(0.,0.,.062),"井下  壹人",.052,BONE)
+	mouth.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fit.free()
 
 func sample(w,s: Dictionary,dt: float):
@@ -200,16 +230,7 @@ func sample(w,s: Dictionary,dt: float):
 	var blink=exp(-pow((read-.22)*5.6,2.))
 	var surge=order*.9+wound*.09
 	mountings.scale.y=maxf(.002,wound*(1.+.21*inhale))
-	for part in folds:
-		var hinge=part[0]
-		var j=part[2]
-		var alive=smoothstep(.0,.31,surge-j*.115)
-		var foot=pillars[j+(6 if part[1]>0 else 0)]
-		foot.scale=Vector3.ONE*maxf(.002,smoothstep(.0,.44,alive))
-		hinge.position.y=.98*foot.scale.y
-		hinge.scale=Vector3.ONE*maxf(.003,alive)
-		hinge.rotation.z=part[1]*((1.-alive)*.32+.025*sin(time*3.9-j*.44)-.071*blink)
-		hinge.rotation.x=.042*cos(time*3.7+part[1]*j)
+	breathe(surge,blink)
 	gear.rotation.z=order*TAU*1.6+time*.13
 	for pair in heads: pair[0].rotation.z=order*pair[1]*TAU*2.+time*.273
 	needle.rotation.z=(1.-wound)*1.42+inhale*.28
@@ -219,7 +240,7 @@ func sample(w,s: Dictionary,dt: float):
 	if mouth.text!=words: mouth.text=words
 	mouth.modulate=Color("ffa767") if latched>.47 else BONE
 	motor.rotation.x=.019*sin(time*12.)+.17*blink
-	lamp.light_energy=(.145+.101*surge+inhale*.66-.17*blink)*wound
+	lamp.light_energy=maxf(.0,.091+.086*surge+inhale*.38-.102*blink)*wound
 	var source=cylinder.global_position
 	if last<0. and age<.71: c.game.sound.spatial("other_bellows",source,-19)
 	if t>.027 and t<.98 and not rolling:
