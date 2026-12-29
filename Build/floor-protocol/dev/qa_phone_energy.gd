@@ -36,20 +36,20 @@ func buy() -> bool:
 	await step(6)
 	var price=c.social.money()
 	print("POWER_MARKET event=",c.public.five_day.event," online=",c.phone_power.online()," cash=",price," wallet=",c.social.formatted())
-	if not check(c.phone_power.online() and price>=10,"real receipt fixture has both signal and the full fare"): return false
+	if not check(c.phone_power.online() and price>=101,"real receipt fixture has both signal and the full fare"): return false
 	await capture_endpoint("shop")
-	var caption="加入："+Extras.Catalog.title("powerbank")+" · ¥8"
+	var caption="加入："+Extras.Catalog.title("powerbank")+" · ¥99"
 	if not await opening_click(shop_button(caption),"buy a dual charger",shop_button.bind(caption)): return false
 	if not check(int(c.public.five_day.delivery.cart.get("powerbank",0))==1,"exactly one item enters the shared basket"): return false
 	var basket=c.panel_body.find_child("DeliveryBasket",true,false)
 	if not check(is_instance_valid(basket) and int(basket.goods.get("powerbank",0))==1 and basket.shipping==2,"basket illustrates the actual goods and postage"): return false
 	await capture_endpoint("cart")
-	var checkout="支付额外订单 ¥10"
+	var checkout="支付额外订单 ¥101"
 	if not await opening_click(shop_button(checkout),"pay actual shipping",shop_button.bind(checkout)): return false
-	if not check(c.public.five_day.delivery.orders.size()==1 and c.social.money()==price-10 and p.inventory.amount("powerbank",p)==0,"personal wallet charged once, no premature possession"): return false
+	if not check(c.public.five_day.delivery.orders.size()==1 and c.social.money()==price-101 and p.inventory.amount("powerbank",p)==0,"personal wallet charged once, no premature possession"): return false
 	var parcel=c.public.five_day.delivery.orders.back()
 	var receipt=c.panel_body.find_child("Waybill"+str(parcel.id),true,false)
-	if not check(is_instance_valid(receipt) and receipt.paid==10 and receipt.number==parcel.number,"paid waybill shows the matching ledger number and balance"): return false
+	if not check(is_instance_valid(receipt) and receipt.paid==101 and receipt.number==parcel.number,"paid waybill shows the matching ledger number and balance"): return false
 	await capture_endpoint("paid")
 	await close_app()
 	await save_checkpoint("ordered")
@@ -59,19 +59,28 @@ func night_market() -> bool:
 	if not await phone_app("商店"): return false
 	await step(8)
 	var meter=c.panel_body.find_child("CellularTime",true,false)
-	if not check(is_instance_valid(meter) and meter.remaining==0 and c.social.money()==13.,"the evening ledger needs a data pack before browsing"): return false
+	var initial=c.social.cents()
+	if not check(is_instance_valid(meter) and meter.remaining==0 and initial>=10200,"the evening ledger needs a data pack before browsing"): return false
 	await capture_endpoint("no-service")
 	var buy_pack=c.panel_body.find_child("BuyDataPack_2",true,false)
 	if not await opening_click(buy_pack,"two minutes of service"): return false
 	await step(40)
 	meter=c.panel_body.find_child("CellularTime",true,false)
-	if not check(is_instance_valid(meter) and meter.active and meter.remaining>115 and meter.remaining<=120 and c.social.money()==12.,"live SIM countdown begins at the advertised price"): return false
+	if not check(is_instance_valid(meter) and meter.active and meter.remaining>115 and meter.remaining<=120 and c.social.cents()==initial-100,"live SIM countdown begins at the advertised price"): return false
 	await capture_endpoint("data")
+	# Buy whole shares to leave enough for the charger and postage, but
+	# not the mandatory lamp as well. Keep the actual first-night ledger.
+	var mark=c.social.Bank.Market.quote(c.public,"612")
+	var shares=(c.social.cents()-10100)/mark
+	if shares>0: c.social.request("trade","市价买|612|%d|0"%shares)
+	var remaining=c.social.cents()
+	if not check(remaining>=10100 and remaining<14000,"charger would spend lamp reserve"): return false
+	await step(10)
 	if not await opening_click(shop_button("商城"),"online store",shop_button.bind("商城")): return false
-	var caption="加入："+Extras.Catalog.title("powerbank")+" · ¥8"
+	var caption="加入："+Extras.Catalog.title("powerbank")+" · ¥99"
 	if not await opening_click(shop_button(caption),"quote a charger",shop_button.bind(caption)): return false
-	var lock=shop_button("首晚手电筒需留 ¥3")
-	if not check(is_instance_valid(lock) and lock.disabled and c.social.money()==12. and c.public.five_day.delivery.orders.is_empty(),"no spend button for a basket that would strand the story"): return false
+	var lock=shop_button("首晚手电筒需留 ¥39")
+	if not check(is_instance_valid(lock) and lock.disabled and c.social.cents()==remaining and c.public.five_day.delivery.orders.is_empty(),"no spend button for a basket that would strand the story"): return false
 	c.panel_body.get_parent().ensure_control_visible(lock)
 	await step(6)
 	await capture_endpoint("reserved-funds")

@@ -3,6 +3,8 @@ const Bank=preload("res://scripts/campaign/neighborhood_bank.gd")
 const Cash=Bank.Cash
 const Market=Bank.Market
 const Round=Bank.Fleet
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Training=preload("res://scripts/campaign/progression.gd")
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Delivery=preload("res://scripts/campaign/five_day_delivery.gd")
 var failures=[]
@@ -23,7 +25,41 @@ func expect(value: bool,name: String):
 	checks+=1
 	if not value: failures.append(name); push_error(name)
 
+func earnings_and_training():
+	var model=State.new()
+	model.begin_five_day(4193)
+	var d=model.data
+	var actor="1".repeat(64)
+	var other=Cash.ensure(d,"2".repeat(64))
+	var a=Cash.ensure(d,actor)
+	Rules.enter(model,"D1-02")
+	d.five_day.done={"sms":true,"parcel":true}
+	var who={"id":1,"station":"phone"}
+	model.begin_wallet(actor)
+	expect(Rules.act(model,"D1-02","private_call",who).ok,"original number verifies caller")
+	expect(not Rules.act(model,"D1-02","private_call",who).ok,"no repeat bounty")
+	model.end_wallet()
+	expect(a.cents==392000 and a.ledger.front().delta==12000 and other.cents==380000,"bounty to investigator")
+	for tier in 3:
+		var offer="speed:"+str(tier)
+		for attempt in 2:
+			model.begin_wallet(actor)
+			Training.buy(model,offer)
+			model.end_wallet()
+	expect(a.cents==244000 and a.ledger.size()==4 and is_equal_approx(Training.speed(d),1.15),"one charge per tier, team speed raised")
+	d.five_day.order={"status":"paid"}
+	var mark=Market.quote(d,"612")
+	Market.trade(d,actor,("市价买|612|%d|0"%((a.cents-10100)/mark)).split("|"))
+	var balance=a.cents
+	model.begin_wallet(actor)
+	Delivery.add(model,"powerbank")
+	expect(Delivery.total({"powerbank":1})==101 and balance>=10100 and balance<14000,"affordable charger but no room for a lamp")
+	Delivery.checkout(model,"1")
+	model.end_wallet()
+	expect(Delivery.state(d).orders.is_empty() and a.cents==balance,"night lamp reserve wins at host")
+
 func _initialize():
+	earnings_and_training()
 	for count in range(1,9):
 		var initial={}
 		Round.starter(initial,count)
