@@ -180,12 +180,16 @@ func _process(_delta):
 	queue_redraw()
 
 func guide_turn(camera: Camera3D,here: Vector3,lead: Vector3,path: PackedVector3Array):
-	var ground=lead+Vector3.UP*.18
-	if not camera.is_position_behind(ground):
-		var screen=camera.unproject_position(ground)
+	if not camera.is_position_behind(lead):
+		var screen=camera.unproject_position(lead)
 		if Rect2(size*Vector2(.1,.21),size*Vector2(.8,.57)).has_point(screen) and not reserved.has_point(screen):
-			bend=screen
-			bend_direction=project_leg(camera,ground,leg_tangent(path,here,lead))
+			if trail.badge.is_finite():
+				bend=screen
+				return
+			# A short final leg may have room for just the corner itself.
+			var stroke=trail.floor_stroke(chapter,lead,leg_tangent(path,here,lead))
+			if not stroke.is_empty() and trail.add_stroke(self,camera,stroke):
+				bend=trail.strokes.back()[1]
 			return
 	# A corner behind us or at our feet still needs a cue. Until it's in
 	# view point AT the corner, not along the leg beyond it.
@@ -228,8 +232,7 @@ static func next_leg(path: PackedVector3Array,here: Vector3) -> int:
 		index+=1
 	return index
 
-# The dial points to the corner. The two painted marks on the floor
-# face along the outgoing leg, not back along the player's approach.
+# The dial points to the corner; the paint faces along the outgoing leg.
 static func leg_tangent(path: PackedVector3Array,here: Vector3,lead: Vector3) -> Vector3:
 	var direction=lead-here
 	var index=next_leg(path,here)
@@ -240,14 +243,6 @@ static func leg_tangent(path: PackedVector3Array,here: Vector3,lead: Vector3) ->
 				direction=after; break
 	direction.y=0
 	return direction.normalized()
-
-static func project_leg(camera: Camera3D,at: Vector3,heading: Vector3) -> Vector2:
-	var end=at+heading*.4
-	if at.y<camera.global_position.y-.1 and not camera.is_position_behind(end):
-		var line=camera.unproject_position(end)-camera.unproject_position(at)
-		if line.length_squared()>.01: return line.normalized()
-	var view=camera.global_basis.z
-	return Bearing.planar(heading,atan2(view.x,view.z)) if not heading.is_zero_approx() else Vector2.UP
 
 static func detour_marker(route: Dictionary,here: Vector3,detour: Dictionary) -> Vector3:
 	var path: PackedVector3Array=route.path
@@ -419,7 +414,7 @@ func _draw():
 	if contact.is_finite():
 		draw_arc(contact,11.,0,TAU,36,Color("0b1014be"),4.,true)
 		draw_arc(contact,11.,0,TAU,36,AMBER,1.8,true)
-	if trail.badge.is_finite():
+	if trail.badge.is_finite() or not trail.strokes.is_empty():
 		trail.paint(self)
 	elif bend.is_finite():
 		var wing=bend_direction.orthogonal()*14.

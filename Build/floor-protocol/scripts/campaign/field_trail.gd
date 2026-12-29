@@ -2,12 +2,18 @@ extends RefCounted
 ## The current navigable leg only. Never connect a door, lift or detour
 ## to the next stage by a straight line through the building.
 const Bearing=preload("res://scripts/travel_bearing.gd")
+const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Ink=preload("res://scripts/campaign/field_ink.gd")
 const LIGHT=Color("bed6ff")
 const SHADOW=Color("09101c")
 const STRIDE=.76
 const PREVIEW=10.
+const HALF_WIDTH=.14
+const DEPTH=.15
+var floor_path=PackedVector3Array()
+var footprints={}
+var sampled_at=0
 var strokes: Array[PackedVector2Array]=[]
 var anchor=Vector2.INF
 var badge=Vector2.INF
@@ -79,7 +85,12 @@ func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int):
 	# Don't show a later section that happens to be in the player's field
 	# of view while the first leg is behind them.
 	if heading.y<-.24:
-		project(hud,camera,points,atan2(view.x,view.z))
+		# Keep walking distances relative to the player, but lay the paint
+		# along the actual route, not a rubber band from the camera.
+		var foot=Geometry3D.get_closest_point_to_segment(here,path[index-1],path[index])
+		var remaining=length+foot.distance_to(points[1])-here.distance_to(points[1])
+		points[0]=foot
+		project(hud,camera,points,path,remaining)
 	if not anchor.is_finite():
 		strokes.clear()
 		badge=hud.steering_edge(heading)
@@ -87,41 +98,75 @@ func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int):
 	else:
 		badge=anchor-Vector2(0,64)
 
-func project(hud,camera: Camera3D,points: PackedVector3Array,yaw: float):
+static func floor_stroke(chapter,guess: Vector3,forward: Vector3) -> PackedVector3Array:
+	# The navmesh is a walking envelope, not the pavement. Fit the whole
+	# chevron in metres on the supporting plane, including its two wings.
+	var hit=Ground.floor_hit(chapter,guess,.32,.65)
+	if hit.is_empty(): return PackedVector3Array()
+	var normal: Vector3=hit.normal
+	var toe: Vector3=hit.position
+	var along=forward.slide(normal).normalized()
+	if along.is_zero_approx(): return PackedVector3Array()
+	var base=toe-along*DEPTH
+	var side=along.cross(normal)*HALF_WIDTH
+	var stroke=PackedVector3Array([base-side,toe,base+side])
+	for i in [0,2]:
+		# Don't bridge the edge of a stair or run up a skirting board.
+		var at=Ground.floor_at(chapter,stroke[i],.08,.08)
+		if not at.is_finite() or absf(at.y-stroke[i].y)>.035: return PackedVector3Array()
+		stroke[i]=at
+	return stroke
+
+func add_stroke(hud,camera: Camera3D,stroke: PackedVector3Array) -> bool:
+	var line=PackedVector2Array()
+	for point in stroke:
+		if camera.is_position_behind(point): return false
+		var xy=camera.unproject_position(point)
+		if hud.reserved.has_point(xy): return false
+		if not hud.chapter.game.clear_line(camera.global_position,point+Vector3.UP*.025): return false
+		line.append(xy)
+	strokes.append(line)
+	return true
+
+func project(hud,camera: Camera3D,points: PackedVector3Array,path: PackedVector3Array,remaining: float):
 	var viewport: Vector2=hud.size
 	var safe=Rect2(Vector2(34,65),viewport-Vector2(68,164))
-	var along=0.; var sample=1.35
+	# Number the marks from the destination. Walking along the path or
+	# recalculating its start won't drag the pattern along with the player.
+	var step=floori((remaining-1.)/STRIDE)
+	var sample=remaining-step*STRIDE
+	var along=0.
+	var now=Time.get_ticks_msec()
+	if path!=floor_path or now-sampled_at>750:
+		footprints.clear()
+		floor_path=path
+		sampled_at=now
 	var best=INF
 	var last=Vector2.INF
 	for i in range(1,points.size()):
 		var delta=points[i]-points[i-1]
 		var length=delta.length()
+		if length<.001: continue
 		var forward=delta/length
-		var walking=Bearing.planar(forward,yaw)
-		while sample<=along+length:
+		while sample<=along+length+.0001:
 			if sample>PREVIEW: return
-			var ground=points[i-1]+forward*(sample-along)+Vector3.UP*.09
+			if not footprints.has(step):
+				footprints[step]=floor_stroke(hud.chapter,points[i-1]+forward*(sample-along),forward)
+			var stroke: PackedVector3Array=footprints[step]
 			sample+=STRIDE
+			step-=1
+			if stroke.is_empty(): continue
+			var ground=stroke[1]
 			if camera.is_position_behind(ground): continue
 			var screen=camera.unproject_position(ground)
 			if not safe.has_point(screen) or hud.reserved.has_point(screen): continue
 			if hud.clamp_marker(screen).distance_to(screen)>2.: continue
 			if last.distance_to(screen)<11.: continue
-			if not hud.chapter.game.clear_line(camera.global_position,ground): return
-			var direction=hud.project_leg(camera,ground,forward)
-			if direction.is_zero_approx(): continue
-			# Perspective alone can make a nearly straight path point
-			# sideways towards the vanishing point. Preserve its real yaw.
-			if walking.y<0.:
-				direction=direction.lerp(walking,.78*smoothstep(.45,.95,-walking.y)).normalized()
-			# Perspective shrinks both strokes with distance, but leaves
-			# enough depth to read a horizontal turn from a low camera.
-			var radius=clampf(viewport.y*.085/camera.global_position.distance_to(ground),7.,25.)
-			var wing=direction.orthogonal()*radius
-			var base=screen-direction*radius*.63
-			strokes.append(PackedVector2Array([base-wing,screen,base+wing]))
+			if not add_stroke(hud,camera,stroke): return
 			last=screen
-			var score=absf(screen.y-viewport.y*.745)+absf(screen.x-viewport.x*.50)*.13
+			# Prefer a near tip: the badge should leave the tighter grouping
+			# at the far end of the trail visible, especially around a turn.
+			var score=absf(screen.y-viewport.y*.79)+absf(screen.x-viewport.x*.50)*.13
 			if score<best and screen.y>viewport.y*.29:
 				best=score
 				anchor=screen
@@ -145,14 +190,15 @@ func place(hud):
 	baseline=label.origin.round()
 
 func paint(canvas: Control):
-	if not badge.is_finite(): return
 	for i in strokes.size():
 		var path=strokes[i]
-		var alpha=clampf(1.-.075*i,.36,.98)
+		var alpha=clampf(.84-.055*i,.38,.84)
 		if bounds.has_point(path[1]): alpha*=.32
-		var thickness=clampf(path[0].distance_to(path[2])*.07,1.8,3.4)
-		canvas.draw_polyline(path,Color(SHADOW,.86*alpha),thickness+3.,true)
+		var span=path[0].distance_to(path[1])+path[1].distance_to(path[2])
+		var thickness=clampf(span*.046,1.6,4.)
+		canvas.draw_polyline(path,Color(SHADOW,.8*alpha),thickness*1.8,true)
 		canvas.draw_polyline(path,Color(LIGHT,alpha),thickness,true)
+	if not badge.is_finite(): return
 	var edge=badge.direction_to(anchor) if anchor.is_finite() else heading
 	if anchor.is_finite():
 		var tip=anchor+Vector2.UP*5

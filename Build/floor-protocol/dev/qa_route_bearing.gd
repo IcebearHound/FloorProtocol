@@ -9,7 +9,9 @@ const Instrument=preload("res://scripts/campaign/field_instrument.gd")
 class Street:
 	var local_player
 	var hud
+	var world: World3D
 	var barrier=INF
+	func get_world_3d() -> World3D: return world
 	func clear_line(eye: Vector3,at: Vector3) -> bool:
 		return eye.distance_to(at)<barrier
 var failures=0
@@ -22,6 +24,9 @@ func check(ok: bool,label: String):
 		print("FAIL ",label)
 
 func _initialize(): call_deferred("run")
+
+func landed(camera: Camera3D,xy: Vector2,plane: Plane) -> Vector3:
+	return plane.intersects_ray(camera.project_ray_origin(xy),camera.project_ray_normal(xy))
 
 func run():
 	var view=SubViewport.new()
@@ -39,10 +44,21 @@ func run():
 	var here=Vector3(20,3,-10)
 	var player={"global_position":here,"yaw":0.}
 	var street=Street.new()
+	street.world=camera.get_world_3d()
 	street.hud={"theme":theme}
 	street.local_player=player
 	marks.chapter={"game":street}
 	camera.global_position=here+Vector3.UP*1.64
+	var deck=StaticBody3D.new()
+	var slab=CollisionShape3D.new()
+	slab.shape=BoxShape3D.new()
+	slab.shape.size=Vector3(30,.2,30)
+	slab.position.y=-.1
+	deck.add_child(slab)
+	deck.position=here
+	view.add_child(deck)
+	await physics_frame; await physics_frame
+	var pavement=Plane(Vector3.UP,here)
 	for yaw in [0.,PI*.5,-PI*.5,PI,.63,-2.41]:
 		player.yaw=yaw
 		var body=Basis(Vector3.UP,yaw)
@@ -88,6 +104,21 @@ func run():
 		var near=trail.strokes.front()
 		var far=trail.strokes.back()
 		check(near[1].y>far[1].y and near[0].distance_to(near[2])>far[0].distance_to(far[2]),"floor projection recedes in perspective")
+		for mark in [near,far]:
+			var toe=landed(camera,mark[1],pavement)
+			var left=landed(camera,mark[0],pavement)
+			var other=landed(camera,mark[2],pavement)
+			check((toe-(left+other)*.5).distance_to(front*Trail.DEPTH)<.002 and absf(left.distance_to(other)-2.*Trail.HALF_WIDTH)<.002,"unprojecting either chevron gives the same painted dimensions")
+		var next_here=here+front*.24
+		# Leave the bottom margin: the nearest mark can pass under the HUD.
+		var fixed_tip=landed(camera,trail.strokes[1][1],pavement)
+		camera.global_position+=front*.24
+		var refreshed={"path":PackedVector3Array([next_here,here+front*10]),"title":"后巷"}
+		for route in [straight,refreshed]:
+			trail.clear()
+			trail.trace(marks,camera,route,next_here,1)
+			check(trail.strokes.any(func(line): return landed(camera,line[1],pavement).distance_to(fixed_tip)<.002),"a step stays on the same paving stone during forward motion and replanning")
+		camera.global_position=here+Vector3.UP*1.64
 		street.barrier=2.
 		trail.clear()
 		trail.trace(marks,camera,straight,here,1)
@@ -109,9 +140,19 @@ func run():
 		check(shallow.x>640 and shallow.x<900 and shallow.y>500,"slight right stays in the forward lane")
 		for next in [front,right,-right]:
 			var path=PackedVector3Array([here,bend,bend+next*3])
-			var tangent=Markers.leg_tangent(path,here,bend)
-			var ink=Markers.project_leg(camera,bend+Vector3.UP*.18,tangent)
-			check(ink.dot(Bearing.planar(next,yaw))>.98,"painted chevrons follow the outgoing leg")
+			trail.clear()
+			marks.guide_turn(camera,here,bend,path)
+			var turn=trail.strokes.front()
+			var base=(landed(camera,turn[0],pavement)+landed(camera,turn[2],pavement))*.5
+			check(base.direction_to(bend).dot(next)>.99 and marks.bend.distance_to(camera.unproject_position(bend))<.1,"painted chevrons follow the outgoing leg on the floor")
+	deck.rotation.x=.23
+	await physics_frame; await physics_frame
+	var ramp=Plane(deck.global_basis.y,here)
+	var crest=here-deck.global_basis.z*4.
+	var stroke=Trail.floor_stroke(marks.chapter,crest+Vector3.UP*.19,Vector3.FORWARD)
+	check(stroke.size()==3 and stroke[1].distance_to(crest)<.002 and absf(ramp.distance_to(stroke[0]))<.002 and absf(ramp.distance_to(stroke[2]))<.002,"elevated navigation points settle onto the ramp, wings included")
+	check(Trail.floor_stroke(marks.chapter,crest+Vector3.RIGHT*14.95,Vector3.FORWARD).is_empty(),"no unsupported wing over a ledge")
+	check(Trail.floor_stroke(marks.chapter,crest+Vector3.UP*2.,Vector3.FORWARD).is_empty(),"no paint without a supporting floor")
 	# Genuine height guidance and deliberate overhead mounting retain
 	# their own semantics rather than becoming false walking directions.
 	dial.lead(player,"door",Vector3.INF,0,"楼上")
