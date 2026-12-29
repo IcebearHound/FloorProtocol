@@ -13,6 +13,7 @@ func check(ok: bool,label: String):
 # Use the production field sheets for both inventories. The original food
 # tiles stay in the catalog for the world, not for inventory thumbnails.
 class WarmupTicket extends Node:
+	const FRAME_BUDGET_US=2500
 	var game
 	var generation=1
 
@@ -32,6 +33,9 @@ func check_handset(game):
 	check(original!=null,"generic handheld texture retained")
 	if original==null: return
 	var gate=WarmupTicket.new(); gate.game=game; root.add_child(gate)
+	var frames=Engine.get_process_frames()
+	await preload("res://scripts/story_document_model.gd").prepare(gate,1)
+	check(Engine.get_process_frames()==frames,"cached printed sheets add no empty frames on re-entry")
 	var view=phone.inventory_view
 	var stock=inventory.contents().duplicate(true)
 	# Even a single missing icon must offer a cancellation point before

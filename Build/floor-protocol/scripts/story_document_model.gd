@@ -13,8 +13,14 @@ static func prepare(loading,ticket: int):
 	if not library.cache.has(source): library.cache[source]=load(source)
 	for key in TYPES:
 		if ticket!=loading.generation: return
-		if key in ["medical_card","medical_record"]: Medical.prepare_diagram()
-		else: art(key)
+		# Card and record share one diagram. Yield only for newly prepared
+		# sheets, not for a second warm pass on the way into the same map.
+		if key in ["medical_card","medical_record"]:
+			if Medical.diagram_texture!=null: continue
+			Medical.prepare_diagram()
+		else:
+			if textures.has(key): continue
+			art(key)
 		await loading.get_tree().process_frame
 static func supports(key: String) -> bool: return TYPES.has(key)
 static func label(parent: Node3D,name_tag: String,text: String,at: Vector3,pixel: float=.00023) -> Label3D:

@@ -968,6 +968,17 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	caption.text="交接钥匙" if plate.destination=="home" else "同步人员与任务"
 	progress.value=99
 	return true
+# The desk already streamed the floor on a normal launch. Let its single
+# resource reader move on to props while the main thread paints icons, but
+# join both before touching a map. A retry gets a new, ticket-local pass.
+class HandsetPass:
+	var done=false
+	func start(loading,ticket: int):
+		var trace=preload("res://scripts/campaign/loading_trace.gd").new("entry_assets")
+		await loading.game.campaign.handbook.phone.warmup(loading,ticket,true)
+		done=true
+		if loading.generation==ticket: trace.mark("handset")
+
 func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true) -> bool:
 	# Remote campaign boot and direct loader callers also enter here.
 	if (not runtime_ready or facility_runtime_only) and not await prepare_runtime(ticket): return false
@@ -976,6 +987,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 	if ticket!=generation: return false
 	if assemble_neighborhood and prepared_path==path and is_instance_valid(prepared_map): return true
 	if busy: pause_background()
+	var overlap_handset=false
 	if assemble_neighborhood:
 		# The shared roster and equipment need the floor at activation. Read
 		# the packed data during phone warmup; world.build still owns binding.
@@ -991,7 +1003,8 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			var prepare=func():
 				ground.drive_loop(false); ground.drive_loop(true); air.engine()
 			motors=WorkerThreadPool.add_task(prepare,false,"Vehicle audio")
-		await game.campaign.handbook.phone.warmup(self,ticket,preloading)
+		overlap_handset=preloading and path==SCENES[0] and resources.has(FLOOR)
+		if not overlap_handset: await game.campaign.handbook.phone.warmup(self,ticket,preloading)
 		if motors>=0:
 			while not WorkerThreadPool.is_task_completed(motors): await get_tree().process_frame
 			WorkerThreadPool.wait_for_task_completion(motors)
@@ -1048,7 +1061,13 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 				if asset not in paths: paths.append(asset)
 	# A remote state packet for an already-bound map needs only its index.
 	if not assemble_neighborhood and not startup_package_path.is_empty(): paths=[startup_package_path]
-	if not await read_resources(paths,ticket): return false
+	var handset: HandsetPass
+	if overlap_handset:
+		handset=HandsetPass.new()
+		handset.start(self,ticket)
+	var loaded=await read_resources(paths,ticket)
+	while handset and not handset.done: await get_tree().process_frame
+	if ticket!=generation or not loaded: return false
 	if assemble_neighborhood:
 		discard_map()
 		if path==SCENES[0]: await prepare_neighborhood(ticket)

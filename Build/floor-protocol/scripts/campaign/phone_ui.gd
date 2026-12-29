@@ -174,7 +174,7 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	prepare_inventory_preview()
 	# A cache hit is not a frame of work. Keep warm re-entry cheap and
 	# still yield for input between cold icon uploads on slower machines.
-	var budget_us=2500 if quiet else 8000
+	var budget_us=mini(loading.FRAME_BUDGET_US,8000) if quiet else 8000
 	var slice_start=Time.get_ticks_usec()
 	for index in Catalog.STORY_ICONS.size():
 		Catalog.icon(Catalog.STORY_ICONS[index])
