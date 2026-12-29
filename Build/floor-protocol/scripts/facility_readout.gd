@@ -65,6 +65,10 @@ static func aim(h,key: String):
 		return
 	# The cabinet shows its remaining stock on the wall. Only the hold
 	# indicator may offer E; a full or empty cabinet has no tap action.
+	if key.begins_with("bleed_"):
+		if g.local_player.station_latched: stamp(h,"松开手轮")
+		elif g._near(g.local_player,key): stamp(h,g.world.targets[key].title)
+		return
 	if key in preload("res://scripts/campaign/safe07_underprint.gd").KEYS:
 		if s.get("section_file",{}).has("choice"): stamp(h,g.world.targets[key].title)
 		return

@@ -1,13 +1,15 @@
 extends RefCounted
-## The landing happens twice. A body can only transfer to the conjugate
-## point on the open run. Everything else (height, gait and encounter
+## Both ends return to the landing until the water is released. A body
+## can only transfer to the conjugate point on the open run.
+## Everything else (height, gait and encounter
 ## protection) is ordinary host state. Witnesses never run a local warp.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
-const Guard=preload("res://scripts/player_motion_guard.gd")
+const Seam=preload("res://scripts/campaign/safe07_seam.gd")
+const Water=preload("res://scripts/campaign/safe07_relief.gd")
 const Stair=preload("res://scripts/campaign/safe07_stairs.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
-const MID=.213
+const MID=Seam.MID
 const PERIOD=1.673
 const SILL=Vector3(.5,-4.69,-43.94)
 const Avatar=preload("res://scripts/staff_avatar.gd")
@@ -17,6 +19,7 @@ var twin
 var current_plate=-1
 var levels={}
 var last_drip=-INF
+var manifold=Water.new()
 
 func fit(depth):
 	for id in depth.lamps: levels[id]=depth.lamps[id].light_energy
@@ -40,85 +43,109 @@ func fit(depth):
 	depth.riser.add_child(bead)
 
 static func blink(game) -> float:
-	if game.phase!="playing" or not is_instance_valid(game.local_player): return 0.
-	var book=game.state.get("imprints",{})
-	if not book.has("extra") or book.get("crossing",0)!=game.local_player.peer_id: return 0.
-	if game.campaign.active or game.subway.active(): return 0.
-	var t=game.state.elapsed-book.extra
-	return smoothstep(.012,.162,t)-smoothstep(.275,.483,t)
+	return Seam.blink(game)
 
-static func align(s: Dictionary,p,packet: Dictionary):
-	var b=s.get("imprints",{})
-	if not b.has("folded") or b.get("crossing",0)!=p.peer_id: return
-	if packet.get("revision",-1)!=b.get("revision",-2) or s.elapsed-b.folded>1.75: return
-	p.yaw=packet.yaw; p.target_yaw=p.yaw
-	p.face_yaw(p.yaw)
-	if p.camera: p.camera.rotation=Vector3(p.pitch,0.,0.)
-	p.reset_physics_interpolation()
+static func align(s: Dictionary,p,packet: Dictionary) -> bool:
+	return Seam.align(s,p,packet)
 
-static func clear_passage(s: Dictionary,p) -> bool:
-	return Cues.awake(s,p) and p.grounded and not (p.dev_flying or p.dev_noclip or p.focus_blocked or p.task_hold)
+static func leg(at: Vector3) -> int:
+	return L.flight(Vector2(at.x,at.z)).get("tag",-1)
 
-static func descending(p) -> int:
-	var at=p.position
-	if absf(at.y-L.height(at.x,at.z))>.18: return -1
-	# Measure beyond the midpoint before handing the runner back to
-	# the first leg. No trigger on ascent or an idle player on the turn.
-	if Rect2(3.62,-19.91,1.484,2.102).has_point(Vector2(at.x,at.z)) and p.velocity.x<-.26: return 0
-	if Rect2(-9.207,-23.26,1.556,2.52).has_point(Vector2(at.x,at.z)) and p.velocity.x>.26: return 1
-	return -1
+static func edge(at: Vector3,id: int) -> float:
+	# Distance to the outside sill. Exclude the flat part of W.
+	if id==0: return at.x-L.RETURNS[0].x
+	var r=L.STRAIGHTS[0]
+	var u=at.x-r.x-r.first
+	return minf(u,2.*L.RUN+r.mid-u)
 
-static func conjugate(at: Vector3,id: int) -> Vector3:
+static func direction(at: Vector3,id: int) -> int:
+	if id==0: return 1 if at.z<L.RETURNS[0].z else -1
+	var r=L.STRAIGHTS[0]
+	return 1 if at.x>r.x+r.first+L.RUN else -1
+
+static func conjugate(at: Vector3,id: int,way:=1) -> Vector3:
 	if id==0:
 		var r=L.RETURNS[0]
-		at.x=2.*r.x+L.RUN-at.x
+		at.x=2.*r.x+L.RUN-clampf(at.x,r.x+.31,r.x+L.RUN-.31)
 		at.z=2.*r.z-at.z
-	else: at.x-=L.RUN+L.STRAIGHTS[0].mid
+	else:
+		var r=L.STRAIGHTS[0]
+		var first=r.x+r.first
+		var low=first+(L.RUN+r.mid if way>0 else .0)
+		at.x=clampf(at.x,low+.31,low+L.RUN-.31)-way*(L.RUN+r.mid)
 	return L.seated(at)+Vector3.UP*.063
 
-static func fold(game,p,b: Dictionary):
+static func fold(game,p,b: Dictionary,id: int,way: int):
+	var next=conjugate(p.position,id,way)
+	# Do not skip a seam if another visitor is standing in the reflected
+	# lane. Offer actual free treads on the same leg before sharing space.
+	if not Seam.free_landing(game,p,next):
+		var r=L.RETURNS[0] if id==0 else L.STRAIGHTS[0]
+		var center=r.z+(way*r.span*.5 if id==0 else .0)
+		var fallback=next
+		for dx in [.0,.65,-.65]:
+			for dz in [.0,.69,-.69]:
+				var test=L.ground(next.x+dx,center+dz)+Vector3.UP*.074
+				if leg(test)!=id or direction(test,id)==way or edge(test,id)<.28 or edge(test,id)>3.37: continue
+				if not Seam.free_landing(game,p,test): continue
+				fallback=test
+				break
+			if fallback!=next: break
+		# Players don't collide with each other. The landing centreline
+		# remains a valid solution even in a completely full session.
+		if fallback==next:
+			fallback=next; fallback.z=center
+		next=fallback
+	Seam.relocate(game,p,next,id==0,true)
+	var now=game.state.elapsed
+	var w=b.water
+	w.count+=1
+	w["crossed"]=now
+	if not b.has("folded"):
+		b["folded"]=now
+		game.log_event("水准复测","中间平台  /  −08.40 → −10.50  /  下行多出十二级")
+		game.notify_player(p.peer_id,"又是这个平台。接水盘里的水正在往上滴。",3.7)
+	elif w.count==3:
+		game.notify_player(p.peer_id,"阀箱上钉着检修图。哪一根管子在倒灌？",4.1)
+
+static func turns(game,p,b: Dictionary,id: int):
 	var s=game.state
-	if not is_instance_valid(p) or not clear_passage(s,p) or not Cues.calm(s,p): return
+	p.safe_until=maxf(p.safe_until,s.elapsed+2.13)
 	var at=p.position
-	var run=L.flight(Vector2(at.x,at.z))
-	var tag=b.flight
-	if run.get("tag",-1)!=tag or absf(at.y-L.height(at.x,at.z))>.18: return
-	if tag==0 and (at.z>run.z-.24 or at.x>run.x+L.RUN or p.velocity.x>.28): return
-	if tag==1 and (at.x<run.x+run.first+L.RUN+run.mid or at.x>run.x+run.first+2.*L.RUN+run.mid or p.velocity.x<-.28): return
-	var next=conjugate(at,tag)
-	for other in game.players.values():
-		if other!=p and not other.captured and other.position.distance_squared_to(next)<.89: return
-	var query=p.motion_guard.motion_query(next,p,true)
-	if not p.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return
-	var turn=PI if tag==0 else .0
-	var velocity=p.velocity.rotated(Vector3.UP,turn)
-	Guard.place(p,next,wrapf(p.yaw+turn,-PI,PI))
-	p.face_yaw(p.yaw); p.velocity=velocity
-	if p.local: p.camera.rotation=Vector3(p.pitch,0.,0.)
-	p.position_revision+=1
-	b["revision"]=p.position_revision
-	b["folded"]=s.elapsed
-	game.log_event("水准复测","中间平台  /  −08.40 → −10.50  /  下行多出十二级")
+	var span=edge(at,id)
+	var way=direction(at,id)
+	var outward=p.velocity.x*(way if id==1 else -1)
+	var bounce=b.get("seams",{}).get(p.peer_id,{})
+	if bounce.has("rev") or not bounce.get("iris",false): bounce={}
+	if span>=3.12 or outward<-.02:
+		if not bounce.is_empty(): b.seams.erase(p.peer_id)
+		return
+	if bounce.is_empty():
+		if outward<=.0 and span>.39: return
+		bounce=Seam.reserve(s,p,true)
+	# The seam covers jumping, running backwards and very slow crouches
+	# alike. Never rely on a single round timer or a one-frame Area signal.
+	if s.elapsed-bounce.at>=MID or span<.75:
+		fold(game,p,b,id,way)
 
 func tick(game):
 	var s=game.state
 	var b=s.imprints
-	if b.has("extra") and not b.has("examined") and s.elapsed>=b.extra+MID:
-		b["examined"]=true
-		fold(game,game.players.get(b.crossing),b)
-	if b.has("folded") and not b.has("reading") and s.elapsed>=b.folded+1.43:
-		b["reading"]=true
-		var p=game.players.get(b.get("crossing",0))
-		if p and Cues.awake(s,p): game.notify_player(p.peer_id,"又是中间平台。水准点已经到 B2 了。",3.7)
+	Seam.clear(b,game)
+	for p in game.players.values():
+		if not Seam.member(game,p): continue
+		var id=leg(p.position)
+		if id!=0 and id!=1: continue
+		if not b.has("water") and not b.has("extra") and (not p.focus_blocked or p.monitor):
+			var d=edge(p.position,id)
+			if d<3.12 and d>.0 and direction(p.position,id)==1 and p.velocity.x*(1 if id else -1)>.0 and s.elapsed>=b.get("until",.0) and Cues.calm(s,p):
+				b["flight"]=id
+				Water.open(b,s.seed,id,s.elapsed)
+				Cues.enter(s,p,"extra",4.29)
+		if Water.engaged(b) and id==b.water.leg: turns(game,p,b,id)
 	if s.get("elevator_called",false) or s.elapsed<b.get("until",.0): return
 	for p in game.players.values():
 		if not Cues.awake(s,p): continue
-		if not b.has("extra") and clear_passage(s,p):
-			var id=descending(p)
-			if id>=0 and Cues.calm(s,p):
-				b["flight"]=id; b["crossing"]=p.peer_id
-				Cues.enter(s,p,"extra",4.29)
-				return
 		if b.has("ahead") or p.focus_blocked: continue
 		# Sight through two panes can't use an ordinary ray against their
 		# collision. Project both sightlines through the actual apertures.
@@ -159,14 +186,15 @@ func water(game,backward: bool):
 func display(game,depth):
 	var b=game.state.get("imprints",{})
 	var now=game.state.elapsed
-	var active=int(b.get("flight",-1)) if b.has("folded") else -1
+	manifold.display(game)
+	var active=int(b.get("flight",-1)) if Water.engaged(b) else -1
 	if active!=current_plate:
 		if current_plate>=0: Press.change(depth.datums[current_plate],"section",Stair.crop(3,1),.32)
 		if active>=0: Press.change(depth.datums[active],"section",Stair.crop(3,2),.43)
 		current_plate=active
 	water(game,active==0)
 	for id in [0,1]:
-		var blink_t=now-b.get("extra",INF)
+		var blink_t=now-b.get("water",{}).get("crossed",b.get("extra",INF))
 		var dark=smoothstep(.015,.129,blink_t)-smoothstep(.36,.854,blink_t) if b.get("flight",-1)==id else 0.
 		depth.lamps[id].light_energy=levels[id]*(1.-dark*.95)
 	if b.has("extra"):

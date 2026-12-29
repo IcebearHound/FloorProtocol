@@ -178,8 +178,9 @@ func turning(r: Dictionary):
 		box(port+Vector3(0,.359,0),Vector3(.119,.029,1.66),ALLOY,BRUSH)
 	else:
 		partition(far+Vector3.UP*1.425,Vector3(.17,height,span*2.))
-		plaque_at(far+Vector3(-.128*side,1.694,0.),-sign_yaw,1,r.tag,1.286)
-		plaque_at(far+Vector3(-.128*side,1.032,0.),-sign_yaw,2,3,1.032)
+		if r.tag!=0:
+			plaque_at(far+Vector3(-.128*side,1.694,0.),-sign_yaw,1,r.tag,1.286)
+			plaque_at(far+Vector3(-.128*side,1.032,0.),-sign_yaw,2,3,1.032)
 	var meter=plaque_at(far+Vector3(-.13*side,1.563,span*.635),-sign_yaw,3,r.upper*2-1,.619)
 	depth.datums[r.tag]=meter
 	depth.lamps[r.tag]=sconce(far+Vector3(-.091*side,2.944,0),-sign_yaw)
@@ -240,7 +241,8 @@ func straight(r: Dictionary):
 		if s>0:
 			depth.datums[r.tag]=plaque_at(stop+Vector3.UP*1.45,yaw,3,r.upper*2-1,.783)
 			depth.lamps[r.tag]=sconce(stop+Vector3.UP*2.47,yaw)
-		else: plaque_at(stop+Vector3.UP*1.681,yaw,1,r.tag,1.155)
+		elif r.tag==5: plaque_at(stop+Vector3.UP*1.681,yaw,1,r.tag,1.155)
+		else: plaque_at(stop+Vector3(-1.373,.342,0)+Vector3.UP*1.773,yaw,1,r.tag,.853)
 	if r.tag==5:
 		partition(L.corner(r,length,-.61,0.),Vector3(.194,7.39,span*2.))
 		partition(L.corner(r,length-1.66,.91,span),Vector3(3.32,4.18,.17))

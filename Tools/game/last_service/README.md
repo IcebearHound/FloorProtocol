@@ -52,7 +52,7 @@ py -3.14 .\Tools\game\last_service\wayfinding.py
 py -3.14 .\Tools\game\last_service\stair_press.py
 py -3.14 .\Tools\game\last_service\carbon_roll.py
 $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
-& $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint observation reprography stairwell induction
+& $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint observation reprography stairwell induction risers
 ```
 
 导视采用 ImageGen 为本作绘制的成品底片，直接随工程保存。`printing/zones.png` 是十六块门牌，`pathways.png` 是双向灯箱。楼层、梯号、接待、互锁、底联和空白搪瓷坯分别在 `assets/last_service/check_{levels,stair,fascia,interlock,transom,rail}.png`。接待与互锁的切线在 `checkpoint.py`；底联的切线由 `induction.py` 与 `safe07_carbon.gd` 共用。更换图版时要同步两端裁切位置。
@@ -64,6 +64,11 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 - 编辑器平面保留原有房间的局部坐标。绑定时由 `safe07_section.gd` 分开楼板，`safe07_levels.gd` 给房间、转角和楼梯唯一的标高。A、C、D、E 为双跑折返，W 为西侧直梯，每跑 12 级、踏面 290 mm、踢面 175 mm。楼梯模型只负责可见踏步，连续坡面负责角色胶囊。货梯有两扇厅门，乘员由房主决定，不纳入巡逻捷径。
 - 改过楼板或墙号时，同步核对 `safe07_levels.gd` 的 `RETURNS` 和 `safe07_section.gd` 中的切片号。B4 不属于公开导视，不能把它补入巡逻网格或疏散图。
 - 统一验收入口：`dev/qa_safe07_facility.gd` 已包含 `qa_safe07_section.gd`，共同检查营业区目标射线、逐级踏面、两组货梯、复测、检修板、底联分支与原路返回。主线与维护线分别用 `dev/qa_front_walk.gd`、`dev/qa_facility_walk.gd`，导视用 `dev/qa_evacuation_desk.gd`，光照用 `dev/qa_ward_night.gd`。
+
+### 中间平台 / 回水
+
+- A 与 W 共一组联锁。下行途中倒灌只选一处，但该处的两端都会送人回平台；上行、看监控、重走和等待均不解除。按检修纸上的管位特征关倒灌、开空管，三根齐平才复位。手轮按一次只动作一回，错序弹回。用 `check_notices.png` 左上图，管位由当班种子分配。
+- 房主保存阀位、误操作、复位记录，重连不保留旧操作者。`qa_safe07_section.gd` 的 `conjugates` 检查两个方向的重复、实物手轮射线、错序、半程恢复和解锁后的通路。多人统一验收时补查：甲在左侧操作后下线，乙从对侧完成操作；在环内全部人员的行走、伏低、监控和脚步仍可用。
 
 ### 配乐《第二张底联》
 

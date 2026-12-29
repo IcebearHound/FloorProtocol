@@ -40,7 +40,10 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			retreat=maxf(retreat,swell(clock-book.get("drawers",INF),1.59))
 			retreat=maxf(retreat,swell(clock-state.get("double_entry",{}).get("echo_at",INF),3.48))
 		"sounding":
-			retreat=swell(clock-book.get("extra",INF),1.87)
+			var water=book.get("water",{})
+			retreat=swell(clock-water.get("crossed",book.get("extra",INF)),1.87)
+			retreat=maxf(retreat,swell(clock-water.get("touch",INF),1.36))
+			retreat=maxf(retreat,swell(clock-water.get("restored",INF),2.475))
 			retreat=maxf(retreat,swell(clock-book.get("ahead",INF)-1.37,1.83))
 		"duplicate":
 			retreat=swell(clock-book.get("train",INF),1.72)

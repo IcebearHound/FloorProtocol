@@ -72,6 +72,7 @@ FINISH = {
     'Wick': ('', .45, .06, 1.63, 0., 5),
     'Furnace': ('', .61, .13, 2.8, 0., 3),
     'Dawn': ('rain_limewash', .84, .0, .63, .0, 0),
+    'Circular': ('check_notices', .64, .01, .205, .038, 0),
     'Interlock': ('check_interlock', .442, .122, .238, .073, 0),
     'Transom': ('check_transom', .38, .12, .317, .061, 0),
     'Fascia': ('check_fascia', .35, .18, .36, .056, 0),

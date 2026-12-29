@@ -198,7 +198,12 @@ static func ladder(c,p,rail: Dictionary) -> Dictionary:
 static func facility(g,key: String) -> Dictionary:
 	var p=g.local_player; var s=g.state; var duration=0.0; var status=""
 	var stub=preload("res://scripts/campaign/safe07_underprint.gd")
-	if key in stub.KEYS:
+	if key.begins_with("bleed_"):
+		var relief=preload("res://scripts/campaign/safe07_relief.gd")
+		if p.station_latched or not relief.inside(s.get("imprints",{}),p.position): return {}
+		duration=relief.HOLD
+		if not g._near(p,key): status="走到手轮正面"
+	elif key in stub.KEYS:
 		if s.get("section_file",{}).has("choice"): return {}
 		duration=stub.HOLD
 		if not g._near(p,key): status="靠近签收台"

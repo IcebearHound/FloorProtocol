@@ -19,6 +19,7 @@ func inspect(probe):
 	var snapshot=g.state.duplicate(true)
 	s=g.state
 	var safe=p.safe_until
+	var latched=p.station_latched
 	var busy=p.focus_blocked
 	p.focus_blocked=false
 	p.grounded=true
@@ -36,6 +37,7 @@ func inspect(probe):
 	for i in d.cars.size(): await freight(i)
 	await records()
 	g.state=snapshot
+	p.station_latched=latched
 	p.safe_until=safe; p.focus_blocked=busy; p.velocity=Vector3.ZERO
 	p.hold_progress=0.; p.hold_key=""
 	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
@@ -83,9 +85,31 @@ func conjugates():
 		var dest=Folds.conjugate(at,id)
 		q.check(s.imprints.has("folded") and p.position.distance_to(dest)<.01 and is_equal_approx(dest.y-at.y,L.HALF+.003),"one extra physical flight "+str(id))
 		q.check(p.last_safe==p.position and p.target_pos==p.position and Folds.blink(g)>.98,"revision and local occlusion")
+		for turn in 6:
+			s.elapsed+=5.; q.face_at(at,at+way)
+			p.velocity=way; d.folds.tick(g)
+			s.elapsed+=Folds.MID+.02; d.folds.tick(g)
+			q.check(p.position.distance_to(dest)<.01 and d.isolated(g),"repeated turn "+str(turn))
+		p.velocity=-p.velocity
+		d.folds.tick(g)
+		s.elapsed+=.37; d.folds.tick(g)
+		q.check(p.position.distance_to(at)<.02,"reverse step also returns")
+		var w=s.imprints.water
+		var invalid=3-w.high-w.empty
+		s.elapsed+=173.
+		p.velocity=Vector3.ZERO; d.folds.tick(g)
+		q.check(d.isolated(g) and w.stage==0,"no timeout or lap count clears the landing")
+		turn_cock(id,invalid)
+		q.check(w.has("recoil") and w.stage==0,"misreading springs back")
+		turn_cock(id,w.high)
+		var disk=s.duplicate(true)
+		Resume.resume(disk)
+		q.check(disk.imprints.water.stage==1 and not disk.imprints.has("seams"),"physical valve, not operator, persists")
+		turn_cock(id,w.empty)
+		q.check(w.has("restored") and not d.caught(s,p),"manual release on the two working branches")
 		s.elapsed+=5.; q.face_at(at,at+way)
-		p.velocity=way; d.folds.tick(g)
-		q.check(p.position==at,"no automatic second jump")
+		p.velocity=way; d.folds.tick(g); s.elapsed+=.38; d.folds.tick(g)
+		q.check(p.position==at,"clear in both directions only after release")
 	s.imprints={}
 	q.face_at(Vector3(-1.27,-6.3,-43.98),Folds.SILL)
 	d.folds.tick(g)
@@ -97,6 +121,21 @@ func conjugates():
 	s.elapsed+=5.; d.records.display(g)
 	q.check(d.records.cars.position.x< -5. and not d.records.curtains[0].visible,"chairs move, clerestory holds still")
 	s.elapsed+=4.; p.velocity=Vector3.ZERO
+
+func turn_cock(id: int,index: int):
+	var tap=d.folds.manifold
+	var key=tap.banks[id].valves[index].key
+	var target=g.world.targets[key]
+	var at=L.seated(target.position+target.front*1.012)
+	q.face_at(at,target.position)
+	p.station_latched=false; p.hold_progress=0.
+	s.elapsed+=.87
+	q.check(g._near(p,key) and p.aim_target()==key,"handwheel ray "+key)
+	d.hold(g,p,key,tap.HOLD-.11)
+	q.check(not p.station_latched,"do not turn partially "+key)
+	d.hold(g,p,key,.14)
+	q.check(p.station_latched,"handwheel stroke "+key)
+	p.station_latched=false
 
 func freight(index: int):
 	var machine=d.cars[index]

@@ -72,9 +72,14 @@ static func draw(h):
 		return
 	var aiming=not p.downed and not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible and s.get("grip",{}).get(p.peer_id,0.)<=0.
 	var target=p.aim_target() if aiming else ""
-	if shift: Strip.draw(h,objective(g,s),target)
+	var off_grid=g.world.depth and g.world.depth.caught(s,p)
+	if off_grid:
+		preload("res://scripts/facility_dial.gd").off_grid(h,g.world.depth.reading(s,p))
+	elif shift: Strip.draw(h,objective(g,s),target)
 	else: g.guidance.draw(h)
-	if g.guidance.campaign_facility():
+	if off_grid:
+		preload("res://scripts/facility_dial.gd").clock(h,s.remaining)
+	elif g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))
 		if aiming and not h.backpack.visible:
 			Frame.dock(h.canvas,Frame.NE)

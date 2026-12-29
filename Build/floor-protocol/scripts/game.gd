@@ -8,7 +8,8 @@ const VERSION = "0.24.0-dev.20261229"
 # Several dogs of one breed now have distinct interaction and snapshot IDs.
 # The two interlocked leaves add a door ID to the replicated floor.
 # Terraced walk samples and the two independent freight shafts.
-const NETWORK_PROTOCOL = 123
+# Two-way seams keep view and gait and carry dashboard state for each visitor.
+const NETWORK_PROTOCOL = 124
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Freight=preload("res://scripts/campaign/safe07_freight.gd")
@@ -1207,7 +1208,10 @@ func _physics_process(delta):
 		campaign.facility_story.landing.arrival_tick(state)
 	subway.tick(delta); speech.tick(delta)
 	if phase!="playing": return
-	state.remaining=maxf(0,state.remaining-delta)
+	# A clock in an unbroken circuit advances only if someone on the
+	# team is still in the ordinary building. Pausing never solves it.
+	if subway.active() or not world.depth or not world.depth.isolated(self):
+		state.remaining=maxf(0,state.remaining-delta)
 	state.pollution=state.elapsed>float(state.get("clean_until",0)) and state.elapsed>24 and fmod(state.elapsed,64.0)>20 and fmod(state.elapsed,64.0)<48
 	storage.tick()
 	if not subway.active():
@@ -1512,10 +1516,11 @@ func _apply_snapshot(payload: PackedByteArray):
 		p.safe_until=s.safe_until
 		if p.captured!=s.captured or p.position_revision!=s.get("revision",0):
 			p.remote_walk.reset()
-			p.position=s.pos; p.target_pos=s.pos; p.last_safe=s.pos; p.velocity=Vector3.ZERO
-			if p.local:
-				Folds.align(state,p,s)
-				hud.backpack.close(false); hud.close_modal(); hud.rules_visible=false; pointer.release()
+			p.position=s.pos; p.target_pos=s.pos; p.last_safe=s.pos
+			if not p.local or not Folds.align(state,p,s):
+				p.velocity=Vector3.ZERO
+				if p.local:
+					hud.backpack.close(false); hud.close_modal(); hud.rules_visible=false; pointer.release()
 		p.position_revision=s.get("revision",0)
 		p.captured=s.captured
 		p.death_until=s.get("death_until",0.0)
@@ -1573,6 +1578,7 @@ func _tick_players(delta):
 			p.battery=maxf(0,p.battery-delta*(.67 if p.role==3 else .86))
 			if p.battery<=0: p.monitor=false
 		var corridor=world.layout.at(p.position).ch==0 and world.layout.at(p.position).id not in ["elevator","counterfoil"]
+		if corridor and world.depth and world.depth.caught(state,p): corridor=false
 		var breaking=""
 		var part=fmod(state.elapsed,48.0)
 		if state.rules.has("bell") and part>=40 and part<44 and corridor and Vector2(p.velocity.x,p.velocity.z).length()>.35:

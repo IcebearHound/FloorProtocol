@@ -109,6 +109,11 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 	var marks=s.get("imprints",{})
 	if marks.has("folded"):
 		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。第一次 −08.40 米，第二次 −10.50 米。水往表里滴。","day":day}
+	var loop=marks.get("water",{})
+	if not loop.is_empty():
+		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
+		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
+		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
 	if marks.has("ahead"):
 		out["measure:well"]={"source":"防火玻璃","text":"对面那跑楼梯有人。他走到一半，停下来等了我两秒。我抬头的时候，他已经转过去了。","day":day}
 	if file.has("voice"):

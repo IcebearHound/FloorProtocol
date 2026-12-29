@@ -17,6 +17,7 @@ func fit(map: Node3D,world):
 	preload("res://scripts/campaign/safe07_section.gd").new().settle(map,world)
 	Stairs.fit(map,world)
 	folds.fit(self)
+	folds.manifold.mount(map,world)
 	records.install(map,world)
 	var metals={}
 	for i in Levels.CARS.size(): cars.append(Car.make(map,world,i,metals))
@@ -31,8 +32,25 @@ func tick(game):
 	records.tick(game)
 	File.tick(game)
 
+func caught(s: Dictionary,p) -> bool:
+	return folds.Water.inside(s.get("imprints",{}),p.position)
+
+func reading(s: Dictionary,p) -> Array:
+	var marks=s.get("imprints",{})
+	if folds.Water.inside(marks,p.position):
+		return ["中间平台  /  "+Levels.LETTERS[marks.water.leg],"回水联锁  ·  水位未齐" if marks.water.stage==0 else "回水联锁  ·  倒灌已止"]
+	return []
+
+func isolated(game) -> bool:
+	var held=false
+	for p in game.players.values():
+		if p.captured or p.downed or p.death_until>game.state.elapsed: continue
+		if not caught(game.state,p): return false
+		held=true
+	return held
+
 func hold(game,p,key: String,delta: float) -> bool:
-	return File.hold(game,p,key,delta)
+	return folds.manifold.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
 	for car in cars: car.display(game)
@@ -43,7 +61,8 @@ static func resume(s: Dictionary):
 	# Never replay motion or connect a new occupant to an old peer ID.
 	s.erase("shafts")
 	var marks=s.get("imprints",{})
-	if marks.has("extra") and not marks.has("examined"): marks.erase("extra")
+	if marks.has("extra") and not marks.has("water") and not marks.has("examined"): marks.erase("extra")
+	marks.erase("seams")
 	marks.erase("crossing"); marks.erase("revision")
 	s.get("section_file",{}).erase("knock")
 	if s.get("terraced",false): return

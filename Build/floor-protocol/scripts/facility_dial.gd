@@ -180,6 +180,15 @@ static func route(h,guide,p,job,ink):
 		Signs.stamp(c,Vector2(edge+10,135),"door",17,MINT)
 		h.text(Vector2(edge+26,141),guide.turns.passage,16,MINT)
 
+static func off_grid(h,reading: Array):
+	var p=h.game.local_player
+	if reading.is_empty() or h.game.ui_block or p.monitor or p.task_hold or h.rules_visible or h.backpack.visible or h.modal!="": return
+	Frame.dock(h.canvas,Frame.NW)
+	Ink.corner(h.canvas,Rect2(0,0,442,144))
+	h.text(Vector2(45,61),reading[0],18,AMBER)
+	h.text(Vector2(45,93),reading[1],20,PAPER)
+	Frame.dock(h.canvas)
+
 static func draw(h,objective: String):
 	var g=h.game; var guide=g.guidance; var state=g.state; var p=g.local_player
 	clock(h,state.remaining)
