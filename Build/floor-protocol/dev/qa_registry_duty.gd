@@ -201,8 +201,7 @@ func desk():
 	var relative={}
 	for id in ["mug","lamp","new","continue","tape","network","pen"]:
 		relative[id]=rest.affine_inverse()*items[id].node.global_transform
-		if id!="tape":
-			check(items[id].fittings.get_parent()==items[id].node,id+" carries its own fittings")
+		check(items[id].fittings.get_parent()==items[id].node,id+" carries its own fittings")
 	var knocks=stage.props.interactions.get("desk",0)
 	await tap(spot)
 	check(stage.props.interactions.get("desk",0)==knocks+1 and stage.feedback.contains("叩"),"a real click still sounds the desk knock")
@@ -250,6 +249,10 @@ func views():
 	await key(KEY_LEFT); await frames()
 	check(stage.hover!="door" and stage.hover!="continue" and stage.object_labels.entries[stage.hover].has_focus(),"arrows move onto a nearby unlocked label")
 	await shot("09-wide")
+	var backrest=stage.props.items.chair.fittings.to_global(Vector3(0,.856,-.24))
+	check(stage.props.pick(stage.camera.unproject_position(backrest))=="chair","clicks on the replacement slat reach the chair, not the door beyond it")
+	var plate=stage.props.items.cabinet.fittings
+	var closed=plate.global_position
 	var cabinet=stage.buttons.cabinet
 	move(cabinet.get_global_rect().get_center()); await settle(.32)
 	var action=cabinet.get_global_transform()*cabinet.detail.get_center()
@@ -257,6 +260,7 @@ func views():
 	check(stage.hover=="cabinet" and cabinet.hot,"moving onto its verb keeps the drawer selected")
 	await tap(action); await settle(1.24)
 	check(stage.drawer_inspecting and stage.props.drawer_open,"the original drawer opens")
+	check((plate.global_position-closed).distance_to(Vector3.BACK*.36)<.001,"the brass card holder travels with the open drawer")
 	check(stage.object_labels.entries.values().filter(func(b): return b.visible).size()==2,"only two files are labelled inside the drawer")
 	await shot("10-drawer")
 	move(stage.camera.unproject_position(stage.props.center("identity"))); await frames()
@@ -271,6 +275,7 @@ func views():
 			check(stage.drawer_inspecting and stage.hover==file and stage.room_buttons[file].is_visible_in_tree(),file+" still responds after the form is closed")
 	await key(KEY_ESCAPE); await settle(1.24)
 	check(not stage.drawer_inspecting and stage.navigation.exploring,"Escape backs out one level")
+	check(plate.global_position.distance_to(closed)<.001,"the card holder returns flush with the drawer")
 	await click(stage.buttons.tv); await settle(.8)
 	check(stage.tv_gallery.active and game.hud.modal=="cg","the TV still opens the gallery")
 	await key(KEY_ESCAPE); await settle(1.25)

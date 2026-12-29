@@ -125,6 +125,7 @@ func _dress_props():
 	props.add_fixture("glass",passage,passage.pane,AABB(Vector3(-1.978,-1.098,-.012),Vector3(3.956,2.21,.024)),"七楼连廊","轻敲玻璃")
 	props.add_fixture("door",door,door.face,AABB(Vector3(-.619,.03,-.09),Vector3(1.24,2.41,.222)),"07 号门","敲门")
 	props.add_fixture("keys",office.rack,office.hooks,AABB(Vector3(-.37,-.425,-.055),Vector3(.74,.85,.124)),"钥匙板","拨动红牌")
+	desk.fit_hardware(scene,props,office)
 	tv_gallery=preload("res://scripts/menu_tv_gallery.gd").new(); add_child(tv_gallery); tv_gallery.build(self)
 
 func _build_anomalies():

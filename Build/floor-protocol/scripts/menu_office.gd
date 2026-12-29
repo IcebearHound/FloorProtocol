@@ -18,7 +18,6 @@ const RACK_AT=Vector3(-3.498,2.429,-.791)
 var steel=finish("69716c",.49,.43)
 var black=finish("231e1a",.31)
 var wire=finish("181715",.07)
-var brass=finish("bf955a",.62,.32)
 var enamel=finish("33413e",.39,.56)
 var back: MeshInstance3D
 var corner: MeshInstance3D
@@ -179,12 +178,8 @@ func _key_rack():
 	bounce.light_specular=.33
 	rack.add_child(bounce); bounce.look_at(rack.global_position)
 	hooks=front(rack,Vector3(0,0,.055),Vector2(.676,.788),surface_mat)
-	# The one loose fob hangs from the empty 709 hook, off the backing.
+	# RegistryDesk fits the loose 709 tag to this pivot after picking setup.
 	tab=Node3D.new(); tab.position=Vector3(-.041,.174,.072); rack.add_child(tab)
-	pipe(tab,Vector3.ZERO,Vector3(0,-.037,.006),.004,brass)
-	var fob=box(tab,Vector3(0,-.076,.006),Vector3(.052,.096,.009),finish("f1210d",.08))
-	box(fob,Vector3(0,-.024,.005),Vector3(.039,.017,.002),brass)
-	pipe(fob,Vector3(0,.035,.004),Vector3(0,.035,.01),.006,brass)
 	for x in [-.365,.365]:
 		box(rack,Vector3(x,0,.045),Vector3(.024,.854,.042),steel)
 

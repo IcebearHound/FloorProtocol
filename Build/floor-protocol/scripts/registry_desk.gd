@@ -5,6 +5,7 @@ const NOTICE=preload("res://assets/ui/registry/rain/notice.png")
 const Office=preload("res://scripts/menu_office.gd")
 const FORM=preload("res://assets/menu_registry/ArchivePaper/Shift_Log.png")
 const FITTINGS=preload("res://assets/ui/registry/desk_fittings.tscn")
+const Patina=preload("res://scripts/registry_patina.gd")
 const LETTERS=preload("res://scripts/registry_skin.gd").DISPLAY
 const GLOW=preload("res://shaders/registry_glow.gdshader")
 var glow: ShaderMaterial
@@ -34,12 +35,6 @@ func place(scene: Node3D):
 	var table=scene.get_node("office_desk1_weathered")
 	table.position=Office.DESK_AT
 	table.rotation.y=Office.DESK_ANGLE
-	var slab=table.get_node("IndexedModel")
-	var wood=slab.material_override.duplicate()
-	wood.albedo_color=Color("a09b88")
-	wood.roughness_texture=preload("res://assets/menu_registry/Desk/Desk_Roughness.png")
-	wood.roughness=1.
-	slab.material_override=wood
 	var chair=scene.get_node("office_office_chair_black_alt")
 	chair.position=Vector3(1.604,0,-.177)
 	chair.rotation.y=-.81
@@ -63,31 +58,41 @@ func place(scene: Node3D):
 		node.rotation.y=pose.z
 	# The leather, paper and cap stand 8, 1.8 and 1.2 mm above the wood.
 	scene.get_node("office_pen").position.y+=.011
-	var phone=scene.get_node("residential_desk_phone_with_cable/IndexedModel")
-	var maps=[preload("res://assets/menu_registry/Phone/PhoneBase_Roughness.png"),preload("res://assets/menu_registry/Phone/PhoneHandset_Roughness.png")]
-	for surface in maps.size():
-		var bakelite=phone.get_active_material(surface).duplicate()
-		bakelite.albedo_color=Color("eee7cc")
-		bakelite.roughness_texture=maps[surface]
-		bakelite.roughness=1.
-		phone.set_surface_override_material(surface,bakelite)
 
-func dress(scene: Node3D,props):
+# Mount after the original colliders and the independent reel and key pivots
+# exist. Each item's added hardware travels in the frame it was modelled in.
+func fit_hardware(scene: Node3D,props,office):
 	var items=props.items
-	# Dress the original textured meshes after baking their pick surfaces.
-	# All the fittings for one moving prop share a mesh in its local frame.
+	var chair=items.chair.node.get_node("TRAPPED_chair_0")
+	var television=scene.get_node("TRAPPEDDressing/TRAPPED_CRT")
+	var drawer=items.cabinet.node.get_node("IndexedModel/FirstDrawerFront")
+	var pivots={"chair":chair,"tv":television,"cabinet":drawer}
 	var kit=FITTINGS.instantiate()
 	for part in kit.get_children():
-		var item=items[String(part.name)]
 		part.owner=null # The temporary Joinery scene won't own the live prop.
-		part.reparent(item.node,false)
+		var key=String(part.name)
+		if key=="tag709":
+			part.reparent(office.tab,false)
+			continue
+		var item=items[key]
+		part.reparent(pivots.get(key,item.node),false)
+		if key=="cabinet":
+			part.transform=drawer.global_transform.affine_inverse()*item.node.global_transform
 		item.fittings=part
 	kit.free()
 	tea=items.mug.fittings.get_active_material(0).duplicate()
 	items.mug.fittings.material_override=tea
-	# The apron and the fine nib extend beyond the indexed meshes.
+	# New silhouettes in previously open space get local, moving hit boxes.
 	props.add_pick_box("desk",items.desk.node,AABB(Vector3(-1.36,.61,.47),Vector3(2.72,.16,.14)))
 	props.add_pick_box("pen",items.pen.node,AABB(Vector3(-.09,-.001,-.011),Vector3(.202,.021,.022)))
+	props.add_pick_box("chair",chair,AABB(Vector3(-.282,.786,-.259),Vector3(.564,.14,.036)))
+	props.add_pick_box("notice",items.notice.node,AABB(Vector3(-.272,-.36,-.028),Vector3(.544,.72,.029)))
+	props.add_pick_box("settings",items.settings.node,AABB(Vector3(.093,.019,.054),Vector3(.045,.132,.023)))
+	props.add_pick_box("tv",television,AABB(Vector3(-.124,.46,.008),Vector3(.248,.065,.053)))
+
+func dress(scene: Node3D,props):
+	var items=props.items
+	Patina.apply(props)
 	var board=items.notice.node
 	var sheet=_paper("Rules",board,Vector3.ZERO,Vector2(.49,.65),"b7ad9a",NOTICE)
 	items.notice.meshes.append(sheet)
@@ -148,16 +153,14 @@ func update(at: float,brightness: float,ring: bool):
 	steam.set_shader_parameter("power",.26+.58*brightness)
 
 func _paper(label: String,parent: Node3D,pos: Vector3,dimensions: Vector2,tint: String,texture: Texture2D=null) -> MeshInstance3D:
-	var mat=StandardMaterial3D.new()
-	mat.albedo_color=Color(tint)
-	mat.albedo_texture=texture
-	mat.roughness=1.
-	mat.emission_enabled=true
-	mat.emission_texture=texture
-	mat.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
-	mat.emission=Color(tint)
-	mat.emission_energy_multiplier=.31 if texture==NOTICE else .064
+	var kind=Patina.Print.CARD
+	if texture==NOTICE: kind=Patina.Print.NOTICE
+	if texture==FORM: kind=Patina.Print.FORM
+	var mat=Patina.stock(kind,dimensions,tint,texture)
 	var part=_quad(parent,pos,dimensions,mat)
+	if kind!=Patina.Print.CARD:
+		part.mesh.subdivide_width=24 if kind==Patina.Print.NOTICE else 8
+		part.mesh.subdivide_depth=16 if kind==Patina.Print.NOTICE else 8
 	part.name=label
 	return part
 

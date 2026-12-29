@@ -1,6 +1,7 @@
 extends RefCounted
 ## The same engraved face and perforated spools are used at both distances.
 const Office=preload("res://scripts/menu_office.gd")
+const Patina=preload("res://scripts/registry_patina.gd")
 const FACE=preload("res://assets/ui/registry/listening_deck.svg")
 const REEL=preload("res://assets/ui/registry/listening_spool.svg")
 const AXLES=[Vector2(179,184),Vector2(461,184)]
@@ -9,17 +10,6 @@ const UNIT=WIDTH/640.
 # Scale the case, hardware, axes and pick box together, never the album UI.
 const DESK_SCALE=.26/WIDTH
 var spools: Array[MeshInstance3D]=[]
-
-func finish(texture: Texture2D) -> StandardMaterial3D:
-	var m=Office.finish("f6e6cb",.12,.54)
-	m.albedo_texture=texture
-	m.emission_enabled=true
-	m.emission_texture=texture
-	m.emission=Color("ffdba9")
-	m.emission_energy_multiplier=.18
-	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	return m
 
 func install(scene: Node3D,props,at: Vector3):
 	var deck=Node3D.new()
@@ -34,8 +24,9 @@ func install(scene: Node3D,props,at: Vector3):
 		Office.box(deck,Vector3(x,.008,0),Vector3(.048,.016,.18),rim)
 	var housing=Office.box(deck,Vector3(0,.214,0),Vector3(WIDTH,.4,.174),casing)
 	Office.box(deck,Vector3(0,.215,0),Vector3(.379,.403,.177),rim)
-	Office.front(deck,Vector3(0,.215,.09),Vector2.ONE*WIDTH,finish(FACE))
-	var reel=finish(REEL)
+	var panel=Patina.stock(Patina.Print.DECK,Vector2.ONE*.26,"eedebf",FACE)
+	Office.front(deck,Vector3(0,.215,.09),Vector2.ONE*WIDTH,panel)
+	var reel=Patina.stock(Patina.Print.REEL,Vector2.ONE*(270.*UNIT*DESK_SCALE),"f1dfbf",REEL)
 	for axle in AXLES:
 		var center=Vector3((axle.x-320.)*UNIT,.215+(320.-axle.y)*UNIT,.108)
 		Office.pipe(deck,center-Vector3.BACK*.019,center-Vector3.BACK*.002,.071,rim)
