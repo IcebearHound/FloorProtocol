@@ -6,6 +6,7 @@ uniform sampler2D afterprint : source_color, filter_linear_mipmap_anisotropic, r
 uniform int spot = 0;
 uniform float offset = 0.0;
 uniform float cue = -1.0;
+uniform vec3 contact_crop = vec3(0.0,0.0,1.0);
 uniform float backlight = 0.62;
 
 float patch(vec2 p, vec2 r) {
@@ -108,6 +109,7 @@ void fragment() {
 	vec2 origin = vec2(float(spot % 2),float((spot / 2) % 2)) * 0.5;
 	vec3 color = texture(paper,origin+0.5*clamp(a,vec2(0.005),vec2(0.995))).rgb;
 	if (amount > 0.0) {
+		b = contact_crop.xy + b * contact_crop.z;
 		vec3 next = texture(afterprint,origin+0.5*clamp(b,vec2(0.005),vec2(0.995))).rgb;
 		color = mix(color,next,amount);
 	}

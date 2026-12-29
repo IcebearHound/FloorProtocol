@@ -360,6 +360,7 @@ func update_locomotion():
 		avatar.locomotion="hurt" if phase in ["drag","blow"] else "interact" if phase in ["enter_open","exit_open"] else "crouch" if phase in ["enter","exit"] else "hide_crouch" if hide_cabinet.get("crouched",false) else "hide"
 
 func _exit_tree():
+	if local and advert.active: advert.release()
 	if local and is_instance_valid(held_arms): arm_motion.dispose()
 
 func effective_flashlight() -> bool:

@@ -1,11 +1,19 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Exercise the walking camera, not a second preview viewport.
+func reach_contact(gaze):
+	if not gaze.active: return
+	var target=gaze.CLICK+gaze.CUTS[gaze.sign_key].at
+	for i in 40:
+		if not gaze.active or gaze.elapsed>=target: break
+		await step()
+
 func route():
 	if not check(DisplayServer.get_name()!="headless","requires a live street render"): return
 	Engine.time_scale=1.
 	Engine.physics_ticks_per_second=60
 	var host=c.map.get_node("StreetAds")
 	var gaze=p.advert
+	check(gaze.REACH.keys().all(func(k): return gaze.CUTS.has(k) and game.sound.samples.has(gaze.CUTS[k].sound)),"every reachable print has a loaded contact sound")
 	var glass=host.get_node("Orange/Enamel")
 	var art=glass.material_override
 	gaze.wait=10.
@@ -57,11 +65,19 @@ func route():
 	var aim=eye.global_position.direction_to(glass.global_position)
 	check(-eye.global_basis.z.dot(aim)>.999 and eye.fov<field*.4,"close-up centered on actual panel")
 	check(art.get_shader_parameter("cue")>.3,"nightmare impression fully exposed")
+	var held=eye.fov
+	await reach_contact(gaze)
+	check(gaze.active and gaze.ended.get_connections().size()==3,"one prop, one thump and one glass transient at contact")
+	check((art.get_shader_parameter("contact_crop").z<.8)==game.horror_fx,"only the nightmare print pushes through the glass")
+	check((eye.fov<held*.8)==(game.head_bob and game.horror_fx),"lens kick respects motion and effects options")
+	await step(18)
+	check(gaze.ended.get_connections().size()==4,"one close breath follows the hit without retriggering it")
 	if not record: await capture_endpoint("soda")
-	await step(160)
+	await step(130)
 	if record: RenderingServer.frame_post_draw.disconnect(snapshot)
 	check(not gaze.active and eye.basis.is_equal_approx(start) and is_equal_approx(eye.fov,field),"lens and heading returned")
 	check(art.get_shader_parameter("cue")==-1. and gaze.wait>0.,"ambient animation resumed with a cooldown")
+	check(art.get_shader_parameter("contact_crop")==gaze.FULL and gaze.ended.get_connections().is_empty(),"print and sound ownership released")
 	gaze.wait=0.
 	await step(20)
 	check(not gaze.active,"same passer-by is never seized twice")
@@ -69,10 +85,15 @@ func route():
 	p.velocity=Vector3.ZERO
 	await step(94)
 	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second close-up at laundry")
+	await reach_contact(gaze)
+	var hit=game.sound.effect_pool.filter(func(v): return v.playing and v.get_meta("sfx_key","")=="strike_guywire")
+	check(hit.size()==1,"drum glass strains before the hand lands")
 	if not record: await capture_endpoint("drum")
 	c.paused=true
 	await physics_frame; await physics_frame
 	check(not gaze.active and is_equal_approx(eye.fov,field),"pause interrupts a close-up without leaving zoom behind")
+	check(host.get_node("Laundry/Enamel").material_override.get_shader_parameter("contact_crop")==gaze.FULL and gaze.ended.get_connections().is_empty(),"pause clears the contact crop and cancels the remaining breath")
+	check(hit.all(func(v):return not v.playing or v.get_meta("sfx_key","")!="strike_guywire"),"pause cuts the drum transient")
 	c.paused=false
 	for key in ["Keys","Umbrella","Parcel","Optician"]:
 		var board=host.get_node(key+"/Enamel")

@@ -243,7 +243,7 @@ func take_effect_voice(pool: Array,key: String,priority: int):
 	voices.append(selected)
 	return selected
 
-func effect(key: String,volume: float=-15,pitch: float=1.0):
+func effect(key: String,volume: float=-15,pitch: float=1.0,cut_on: Signal=Signal()):
 	var priority=effect_priority(key)
 	if key=="threat" and not sfx_ids.is_empty():
 		key="alien_%03d" % sfx_ids.pick_random()
@@ -257,6 +257,15 @@ func effect(key: String,volume: float=-15,pitch: float=1.0):
 	p.volume_db=volume
 	p.pitch_scale=pitch
 	p.play()
+	if not cut_on.is_null():
+		# A sighting can end after this slot has already been lent to a
+		# footstep or a warning. Cut only this particular play, not the slot.
+		var serial=p.get_meta("sfx_serial")
+		var cut=func():
+			if is_instance_valid(p) and p.playing and p.get_meta("sfx_serial")==serial:
+				p.stop()
+				finish_effect_voice(p)
+		cut_on.connect(cut,CONNECT_ONE_SHOT)
 
 func handset_ring():
 	effect("handset",-14)

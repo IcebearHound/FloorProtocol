@@ -7,6 +7,7 @@ uniform vec4 crop; // xy: position on press sheet, zw: panel size
 uniform int print_id = -1;
 uniform float backlight = 0.55;
 uniform float cue = -1.0; // negative: unattended; otherwise seconds since the relay clicked
+uniform vec3 contact_crop = vec3(0.0,0.0,1.0);
 
 // The type stays registered while the face pushes through the glass.
 vec2 moving_print(vec2 uv, float t) {
@@ -87,7 +88,7 @@ void fragment() {
 			float shutter = smoothstep(0.0, 0.25, t) - smoothstep(2.02, 2.22, t);
 			float line = shutter * 1.16 - 0.08 - uv.y;
 			float seam = 1.0 - smoothstep(0.0, 0.075, abs(line));
-			vec2 q = moving_print(uv, t);
+			vec2 q = moving_print(contact_crop.xy + uv * contact_crop.z, t);
 			q.x += seam * 0.06 * sin(floor(uv.y * 94.0) * 18.0);
 			vec3 other = texture(afterprint, crop.xy + clamp(q, vec2(0.009), vec2(0.991)) * crop.zw).rgb;
 			color = mix(color, other, smoothstep(-0.03, 0.03, line)) * (1.0 - 0.83 * seam);
