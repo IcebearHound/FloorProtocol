@@ -5,7 +5,8 @@ var listen_port=PORT
 const VERSION = "0.24.0-dev.20261229"
 # Passenger branches use epoch-bound input and acknowledge the reception film.
 # Separate, timestamped motion samples for occupied rides and flying drones.
-const NETWORK_PROTOCOL = 120
+# Several dogs of one breed now have distinct interaction and snapshot IDs.
+const NETWORK_PROTOCOL = 121
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")

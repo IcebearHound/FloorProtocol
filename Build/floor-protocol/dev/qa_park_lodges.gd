@@ -137,14 +137,15 @@ func check_hound_card(status: String):
 	var labels=c.panel_body.find_children("*","Label",true,false).map(func(node):return node.text)
 	var portrait=preload("res://scripts/campaign/phone_avatar.gd").pet("hound")
 	var faces=c.panel_body.find_children("*","TextureRect",true,false)
-	check("斑斑" in labels and status in labels and faces.any(func(face):return face.texture==portrait),"hound portrait and status: "+status)
+	var name_on_card="我的斑斑" if c.public.get("companions",{}).has("hound") else "斑斑"
+	check(name_on_card in labels and status in labels and faces.any(func(face):return face.texture==portrait),"hound portrait and status: "+status)
 	var width=c.panel.get_parent().size.x
 	check(c.panel.position.x>width*.6 and c.panel.get_rect().end.x<=width,"care panel leaves the dog in view")
 
 func meet_hound() -> bool:
 	if not await walk("meet the hound",approach(Jobs.target("feeding",1))) or not target("pet_hound"): return false
 	if not check(c.actions.hints("pet_hound")=="[ E ] 认识斑斑" and press(KEY_E) and c.modal_key=="field_choices","meet a dog before adoption"): return false
-	await check_hound_card("等待领养 · 照护费 ¥18")
+	await check_hound_card("等待领养 · 照护费 ¥380")
 	check(c.field_panel.keys.is_empty() and not panel_button("跟随我") and not c.public.get("companions",{}).has("hound"),"no care commands or adoption away from the keeper")
 	await capture("park-meet")
 	return check(press(KEY_ESCAPE) and not c.panel.visible,"Esc leaves introduction")
@@ -279,15 +280,15 @@ func exercise(lodges: Node3D):
 	check(not log_entries.is_empty() and log_entries.back().speaker=="寄养员 · 阿岚","keeper transcript")
 	check(not c.actions.collect("pet_keeper",true).any(func(row):return row.action=="job_visit" or "免费领养" in row.text),"five-day keeper only offers available services")
 	var wallet=c.State.Accounts.ensure(c.model.data,c.member_tokens[1])
-	wallet.cents=4000
+	wallet.cents=60000
 	var card=kennel.get_node("Record_hound")
-	check(card.text=="斑斑","boarding photograph before adoption")
+	check(card.text=="斑斑 ¥380","boarding photograph before adoption")
 	if not order("pet_keeper","pet","buy:hound"): return
-	if not check(c.public.get("companions",{}).has("hound") and wallet.cents==2200,"adopt hound at new counter"): return
+	if not check(c.public.get("companions",{}).has("hound") and wallet.cents==22000,"adopt hound at new counter"): return
 	c.civic_view.update(c)
-	check(card.text=="斑斑已回家" and kennel.get_node("Record_dog").text=="小黑" and kennel.get_node("Record_shepherd").text=="阿牧","mark just the adopted dog")
+	check(card.text=="斑斑 ¥380" and kennel.get_node("Record_dog").text=="小黑 ¥480" and kennel.get_node("Record_shepherd").text=="阿牧 ¥480","prices stay visible to other buyers")
 	var offers=c.actions.collect("pet_keeper",true).map(func(row):return row.value)
-	check("buy:hound" not in offers and "buy:dog" in offers and "buy:shepherd" in offers,"no duplicate offer for the dog we took home")
+	check("buy:hound" not in offers and "buy:dog" not in offers and "buy:shepherd" not in offers,"no second offer to the same buyer")
 	await find_hound()
 	await feeding_stations()
 	if not target("pet_hound"): return
@@ -321,7 +322,79 @@ func exercise(lodges: Node3D):
 	c.close_panel()
 	c.public=live
 	c.civic_view.update(c)
-	check(kennel.get_node("KeeperName").text=="寄养员  阿岚" and card.text=="斑斑已回家","restored household and staff plate")
+	check(kennel.get_node("KeeperName").text=="寄养员  阿岚" and card.text=="斑斑 ¥380","restored household and staff plate")
+
+func pet_party():
+	# Use the normal host handlers, both wallets and the local counter UI.
+	var pets=c.State.Companions
+	var queue=approach("pet_keeper")
+	game.roster[2]={"name":"小周","role":1}
+	game._spawn_player(2)
+	var guest=game.players[2]
+	guest.set_physics_process(false)
+	c.member_tokens[2]="b".repeat(64)
+	guest.global_position=queue
+	var first=c.social.account(2)
+	var second=c.social.account(1)
+	await physics_frame
+	c.perform(2,"pet","buy:hound","pet_keeper")
+	if not check(first.cents==342000 and second.cents==380000 and pets.mine(c.public,2)=="hound","guest registers the first hound"): return
+	guest.global_position=queue+Vector3.RIGHT*5
+	p.global_position=queue; p.velocity=Vector3.ZERO
+	await physics_frame
+	var offers=c.actions.collect("pet_keeper",true).map(func(row): return row.value)
+	check(offers.has("buy:hound") and offers.has("buy:dog") and offers.has("buy:shepherd"),"the local player can still choose any breed")
+	await register_desk()
+	if not order("pet_keeper","pet","buy:hound"): return
+	c.companions.tick(1./60.)
+	if not check(second.cents==342000 and pets.mine(c.public,1)=="hound_2" and c.targets.has("pet_hound_2"),"local player buys the same breed at the desk"): return
+	c.perform(1,"pet","buy:dog","pet_keeper")
+	check(second.cents==342000 and c.public.companions.size()==2 and not c.actions.collect("pet_keeper",true).any(func(row): return row.value.begins_with("buy:")),"second choice rejected even with enough money")
+	var mine=c.companions.animals.hound_2
+	var other=c.companions.animals.hound
+	for i in 12:
+		await physics_frame
+		c.companions.tick(1./60.)
+	check(mine.global_position.distance_to(other.global_position)>1.1 and mine.is_on_floor() and other.is_on_floor(),"two distinct grounded dogs")
+	check(not c.actions.collect("pet_hound",true).any(func(row):return row.value.begins_with("follow:")),"teammate dog does not offer a handoff")
+	p.global_position=mine.global_position+Vector3.RIGHT*1.45
+	p.velocity=Vector3.ZERO
+	await physics_frame
+	if not target("pet_hound_2"): return
+	if not check(press(KEY_Q) and c.modal_key=="field_choices","Q opens commands on the second dog"): return
+	await capture("pet-party-commands")
+	if not check(press(KEY_1) and c.model.data.companions.hound_2.leader==c.member_tokens[1] and c.model.data.companions.hound.mode=="stay","follow addresses only the second hound"): return
+	c.handbook.open("pets",false)
+	await capture("pet-party-phone")
+	var labels=c.panel_body.find_children("*","Label",true,false).map(func(node):return node.text)
+	check("我的宠物" in labels and "队友的宠物" in labels and "斑斑·2号" in labels and labels.find("斑斑·2号")<labels.find("斑斑"),"my hound is listed first")
+	var locate=panel_button("找它")
+	if not check(locate!=null,"locate the second hound"): return
+	locate.pressed.emit()
+	await capture("pet-party-map")
+	var maps=c.panel_body.find_children("*","Control",true,false).filter(func(node):return node.get_script()==Chart)
+	check(maps.size()==1 and maps[0].center.distance_to(Vector2(mine.position.x,mine.position.z))<.01,"map centers on my dog, not the first of this breed")
+	c.close_panel()
+	var original=c.public
+	c.public=original.duplicate(true)
+	c.public.companions.erase("hound_2")
+	c.companions.setup(c)
+	await process_frame
+	check(not c.targets.has("pet_hound_2") and not is_instance_valid(mine),"rewind retires the extra target")
+	c.public=original
+	c.companions.setup(c)
+	var at=original.companions.hound_2.position
+	check(c.targets.has("pet_hound_2") and c.companions.animals.hound_2.position.distance_to(Vector3(at[0],at[1],at[2]))<.01,"snapshot restores the extra actor")
+	for number in range(3,9): pets.grant(c.model.data,"hound",str(number).repeat(64))
+	c.public=c.model.public_view()
+	for i in 20:
+		await physics_frame
+		c.companions.tick(1./60.)
+	var positions=[]
+	for key in c.public.companions:
+		var dog=c.companions.animals[key]
+		check(dog.is_on_floor() and c.targets["pet_"+key]==dog.area and not positions.any(func(pos): return pos.distance_to(dog.position)<1.),"grounded with a distinct target: "+key)
+		positions.append(dog.position)
 
 func run():
 	var args=OS.get_cmdline_user_args()
@@ -352,7 +425,9 @@ func run():
 			if NavigationServer3D.map_get_closest_point(nav,p.global_position).distance_to(p.global_position)<.3: break
 	print("PARK_NAV iteration=",NavigationServer3D.map_get_iteration_id(nav)," at=",p.global_position-c.ORIGIN," closest=",NavigationServer3D.map_get_closest_point(nav,p.global_position)-c.ORIGIN)
 	var lodges=c.map.get_node_or_null("Buildings/ParkLodges")
-	if check(is_instance_valid(lodges),"park lodges loaded"): await exercise(lodges)
+	if check(is_instance_valid(lodges),"park lodges loaded"):
+		if "--pet-party" in args: await pet_party()
+		else: await exercise(lodges)
 	print("PARK_LODGES failures=",failures)
 	if failures.is_empty(): game.request_quit()
 	else: quit(1)

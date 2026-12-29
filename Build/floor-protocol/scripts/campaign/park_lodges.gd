@@ -80,12 +80,9 @@ static func notices(map: Node3D,view: Dictionary,job: Dictionary,open: bool):
 	chalk.text=chalk_message(job,open)
 	var desk=park.get_node("BoardingHouse")
 	desk.get_node("KeeperName").text="寄养员  阿岚" if Pets.on_duty(view) else "暂停寄养"
-	var owned=view.get("companions",{})
 	for kind in Pets.KINDS:
 		var slip=desk.get_node("Record_"+kind) as Label3D
-		var home=owned.has(kind)
-		var caption=Pets.NAMES[kind]+("已回家" if home else "")
+		var caption=Pets.NAMES[kind]+(" ¥%s"%Pets.PRICES[kind] if Pets.on_duty(view) else "")
 		if slip.text==caption: continue
 		slip.text=caption
-		slip.modulate=Color("ffbc55") if home else Color("ffedc9")
-		slip.pixel_size=(.047 if home else .055)/slip.font_size
+		slip.pixel_size=(.047 if Pets.on_duty(view) else .055)/slip.font_size

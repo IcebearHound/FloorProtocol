@@ -302,8 +302,8 @@ func shop():
 func filter_products():
 	for key in product_cards: product_cards[key].visible=shop_query.is_empty() or Catalog.title(key).contains(shop_query)
 
-func pet_map_button(parent: Control,caption: String,kind: String,width: int):
-	var button=action(parent,caption,locate_pet.bind(kind),"map")
+func pet_map_button(parent: Control,caption: String,pet_id: String,width: int):
+	var button=action(parent,caption,locate_pet.bind(pet_id),"map")
 	button.size_flags_horizontal=Control.SIZE_SHRINK_END
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	button.custom_minimum_size.x=width
@@ -311,39 +311,51 @@ func pet_map_button(parent: Control,caption: String,kind: String,width: int):
 func pets():
 	var rules=preload("res://scripts/campaign/companion_rules.gd")
 	var open=c.active and rules.on_duty(c.public) and is_instance_valid(c.targets.get("pet_keeper"))
+	var family=c.public.get("companions",{})
+	var mine=rules.mine(c.public,c.game.multiplayer.get_unique_id())
 	var header=row(c.panel_body)
 	var title=VBoxContainer.new(); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; header.add_child(title)
 	text(title,"毛孩子",26)
-	text(title,"中心花园 · 寄养员阿岚" if open else "暂停寄养 · 仅前两天办理",16,MUTED)
+	text(title,"中心花园 · 每人可接回一只" if open else "暂停寄养 · 仅前两天办理",16,MUTED)
 	if open: pet_map_button(header,"导航到寄养屋","",168)
-	for kind in rules.KINDS:
-		var pet=c.public.get("companions",{}).get(kind,{})
-		var line=row(card(c.panel_body))
-		line.add_child(Avatar.pet_icon(kind))
-		var details=VBoxContainer.new(); details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		details.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(details)
-		var name_row=row(details)
-		var nickname=text(name_row,rules.NAMES[kind],22)
-		nickname.autowrap_mode=TextServer.AUTOWRAP_OFF; nickname.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-		var state="已回家" if not pet.is_empty() else "等待领养" if open else "未领养"
-		text(name_row,state,16,ACCENT if not pet.is_empty() else MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		if pet.is_empty():
+	# The catalogue is per buyer. A teammate's dog is a separate map
+	# destination, never a sold-out listing for the same breed.
+	if mine.is_empty() and (open or family.is_empty()):
+		for kind in rules.KINDS:
+			var line=row(card(c.panel_body))
+			line.add_child(Avatar.pet_icon(kind))
+			var details=VBoxContainer.new(); details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			details.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(details)
+			text(details,rules.NAMES[kind],22)
+			text(details,rules.KENNEL_NOTES[kind],16,MUTED)
 			if open:
 				var price=text(line,"¥%s"%rules.PRICES[kind],22,ACCENT)
 				price.autowrap_mode=TextServer.AUTOWRAP_OFF; price.size_flags_horizontal=Control.SIZE_SHRINK_END
 				price.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-			text(details,rules.KENNEL_NOTES[kind],16,MUTED)
-			continue
+	var ids=family.keys()
+	if not mine.is_empty(): ids.erase(mine); ids.push_front(mine)
+	for pet_id in ids:
+		var pet=family[pet_id]
+		var line=row(card(c.panel_body))
+		line.add_child(Avatar.pet_icon(rules.species(pet_id)))
+		var details=VBoxContainer.new(); details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		details.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(details)
+		var name_row=row(details)
+		var nickname=text(name_row,rules.nickname(pet_id),22)
+		nickname.autowrap_mode=TextServer.AUTOWRAP_OFF; nickname.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		var state="我的宠物" if pet_id==mine else "队友的宠物" if pet.has("owner_peer") else "共同照护"
+		text(name_row,state,16,ACCENT if pet_id==mine else MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		text(details,rules.care_status(pet,c.public.day),16)
 		text(details,phone.pet_location(pet.position),16,MUTED)
-		pet_map_button(line,"找它",kind,100)
+		pet_map_button(line,"找它",pet_id,100)
 	text(c.panel_body,rules.CARE_KEYS+"（跟随、等待、喂食）",17)
 
-func locate_pet(kind: String):
-	if kind.is_empty() and c.Layout.active(c):
+func locate_pet(pet_id: String):
+	if pet_id.is_empty() and c.Layout.active(c):
 		track_place("pet_keeper",true); return
-	if not kind.is_empty():
-		var at=c.public.companions[kind].position
+	if not pet_id.is_empty():
+		if not c.public.get("companions",{}).has(pet_id): return
+		var at=c.public.companions[pet_id].position
 		if c.Layout.active(c): c.handbook.map_focus_request=Vector3(at[0],at[1],at[2])
 		else: c.handbook.map_center=Vector2(at[0],at[2]); c.handbook.map_zoom=3
 	elif c.targets.has("pet_keeper") and is_instance_valid(c.map):

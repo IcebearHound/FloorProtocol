@@ -49,11 +49,14 @@ func begin(c,key: String):
 	owner=key
 	casing(c,676,432)
 
-func companion(c,kind: String):
+func companion(c,pet_id: String):
 	# Leave the dog at the reticle visible, even while choosing a command.
 	casing(c,352,380)
 	var rules=c.State.Companions
-	var pet=c.public.get("companions",{}).get(kind,{})
+	var kind=rules.species(pet_id)
+	var pet=c.public.get("companions",{}).get(pet_id,{})
+	var peer=c.game.multiplayer.get_unique_id()
+	var eligible=rules.mine(c.public,peer).is_empty()
 	var header=HBoxContainer.new()
 	header.add_theme_constant_override("separation",16)
 	c.panel_body.add_child(header)
@@ -63,16 +66,17 @@ func companion(c,kind: String):
 	details.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	details.add_theme_constant_override("separation",2)
 	header.add_child(details)
-	var nickname=c.label(rules.NAMES[kind],27)
+	var nickname=c.label(rules.label(pet_id,pet,peer),27)
 	Ink.type(nickname,Ink.DISPLAY,27,Ink.INK)
 	details.add_child(nickname)
 	var line="等待领养 · 照护费 ¥%s"%rules.PRICES[kind] if pet.is_empty() else rules.care_status(pet,c.public.day)
+	if pet.is_empty() and not eligible: line="寄养屋 · 每人限领一只"
 	var status=c.label(line,17)
 	Ink.type(status,Ink.BODY,17,Ink.WARM)
 	details.add_child(status)
 	if pet.is_empty():
 		c.paragraph(rules.KENNEL_NOTES[kind])
-		c.paragraph("想接它回家，去柜台找阿岚。")
+		if eligible: c.paragraph("想接它回家，去柜台找阿岚。")
 
 func verb(c,caption: String,action: String,callback: Callable,container: Container=null):
 	var binding=""

@@ -175,9 +175,14 @@ func hints(key: String) -> String:
 	if key=="errand_cargo": return "[ E ] 接手现场货物"
 	if conversation(key) and talking.is_empty(): return "[ E ] 交谈"
 	var actions=collect(station); var parts=[]
-	if actions.size()>KEYS.size(): return "[ E ] "+actions[0].text+"   [ Q ] 更多操作"
+	if uses_choices(actions): return "[ E ] "+actions[0].text+"   [ Q ] 更多操作"
 	for i in range(mini(actions.size(),KEYS.size())): parts.append("[ %s ] %s"%[NAMES[i],actions[i].text])
 	return "   ".join(parts)+( "\n[ Esc ] 结束交谈" if not talking.is_empty() else "")
+
+func uses_choices(rows: Array) -> bool:
+	# Feeding a teammate's pet still needs a deliberate selection, not
+	# an immediate debit on the key that opens the care panel.
+	return rows.size()>KEYS.size() or (rows.size()==2 and rows[0].action=="pet" and rows[1].value.begins_with("feed:"))
 
 func input(event: InputEvent) -> bool:
 	if c.life_view.sleeping: return true
@@ -268,7 +273,7 @@ func input(event: InputEvent) -> bool:
 	var index=KEYS.find(code)
 	if index>=0:
 		collect(key,true)
-		if code==KEY_Q and options.size()>KEYS.size():
+		if code==KEY_Q and uses_choices(options):
 			open_choices(key,options.slice(1)); return true
 		if index<options.size(): execute(index); return true
 	return false
@@ -284,9 +289,9 @@ func door_options(key: String) -> Array:
 
 func open_choices(station: String,rows: Array):
 	c.open_panel("field_choices")
-	var kind=station.trim_prefix("pet_")
-	if station.begins_with("pet_") and kind in c.State.Companions.KINDS:
-		c.field_panel.companion(c,kind)
+	var pet_id=station.trim_prefix("pet_")
+	if station.begins_with("pet_") and c.State.Companions.valid_key(pet_id):
+		c.field_panel.companion(c,pet_id)
 	else:
 		c.heading(str(c.targets[station].get_meta("title","选择操作")))
 	for row in rows:

@@ -570,9 +570,11 @@ func _draw():
 			if label!="你": map_label(font,here,label,INK,15)
 		else: badge(screen_point(Vector2(at.x,at.z)),"person",label,true,11,Color("395c83"))
 	var pets=chapter.public.get("companions",{})
-	for kind in pets:
-		var at=pets[kind].position
-		if (at[1]<-.5)==lower: badge(screen_point(Vector2(at[0],at[2])),"dog",chapter.State.Companions.NAMES[kind],true,10,Color("764984"))
+	for pet_id in pets:
+		var at=pets[pet_id].position
+		if (at[1]<-.5)!=lower: continue
+		var caption=chapter.State.Companions.label(pet_id,pets[pet_id],chapter.game.multiplayer.get_unique_id())
+		badge(screen_point(Vector2(at[0],at[2])),"dog",caption,true,10,Color("764984"))
 	draw_alarm_coverage(font)
 	landmarks(lower,apron)
 	camera_marks(lower)

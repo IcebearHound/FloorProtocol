@@ -1,5 +1,6 @@
 extends RefCounted
 const Voice=preload("res://scripts/campaign/narrative_voice.gd")
+const Pets=preload("res://scripts/campaign/companion_rules.gd")
 ## Shared quest definitions; only campaign_state mutates progress and rewards.
 const ORDER=["sorting","cleaning","repair","plants","stock","tidying","radio","laundry","feeding"]
 const JOBS={
@@ -78,10 +79,14 @@ static func visit(s,key: String) -> String:
 		return Voice.offer(j)+"\n[委托] 限前两天办理，所需用品由委托人提供。"
 	if job.completed.size()<j.steps: return Voice.JOBS[key].pending%(j.steps-job.completed.size())+"\n[任务位置已标记在手机地图]"
 	job.paid=true; s.data.funds+=j.reward; s.data.supplies[j.item]+=1
-	if key=="feeding": preload("res://scripts/campaign/companion_rules.gd").grant(s.data,"dog")
+	var adopted=Pets.grant(s.data,"dog",s.wallet_actor) if key=="feeding" else ""
 	if j.person>=0 and j.person not in s.data.saved_neighbors: s.data.saved_neighbors.append(j.person)
 	s.fact("job_"+key,"邻里委托 / "+j.title,"现场作业已核验，已支付 ¥%s 和一份%s。"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)])
-	return Voice.receipt(Voice.JOBS[key].done,j,preload("res://scripts/campaign/item_catalog.gd").title(j.item))+("\n[小黑] "+preload("res://scripts/campaign/companion_rules.gd").TAKE_HOME if key=="feeding" else "")
+	var line=Voice.JOBS[key].done
+	if key=="feeding" and adopted.is_empty(): line="谢谢你帮我照顾小黑。你家里已经有一只了，工钱和水照样拿好。"
+	var receipt=Voice.receipt(line,j,preload("res://scripts/campaign/item_catalog.gd").title(j.item))
+	if not adopted.is_empty(): receipt+="\n["+Pets.nickname(adopted)+"] "+Pets.TAKE_HOME
+	return receipt
 static func work(s,value: String,who: Dictionary={}) -> String:
 	var parsed=parse_target(value)
 	if parsed.is_empty(): return "没有这个作业点。"

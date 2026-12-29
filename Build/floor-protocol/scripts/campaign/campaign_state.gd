@@ -58,6 +58,8 @@ func begin(seed_value: int):
 	FiveDay.begin(self)
 
 var local_wallet_token=""
+# Live connection IDs are projected for labels, never saved as pet owners.
+var connected_members={}
 var wallet_actor=""
 var wallet_baseline=0
 var wallet_legacy=0
@@ -167,7 +169,12 @@ func public_view() -> Dictionary:
 		for track in hunt.get("tracks",{}).values(): track.erase("token")
 	var repair_tool=view.get("five_day",{}).get("world",{}).get("repair_tool",{})
 	repair_tool.erase("token"); repair_tool.erase("operator_token")
-	for pet in view.get("companions",{}).values(): pet.erase("leader")
+	for pet in view.get("companions",{}).values():
+		pet.erase("leader")
+		if pet.has("owner"):
+			var peer=connected_members.find_key(pet.owner)
+			pet.owner_peer=peer if peer!=null else 0
+			pet.erase("owner")
 	if view.has("spiderbot"): view.spiderbot.erase("token")
 	if not watch_link.is_empty() and view.get("five_day",{}).get("event","")==watch_link.event:
 		view.five_day.world.watch_link=watch_link.duplicate(true)

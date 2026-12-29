@@ -229,6 +229,7 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 	elevator.c=self
 	if model.data.stage=="home": elevator.prepare()
 	member_tokens.clear(); member_tokens[1]=game.reconnect_token.sha256_text()
+	model.connected_members=member_tokens
 	model.local_wallet_token=member_tokens[1]; load("res://scripts/campaign/phone_accounts.gd").ensure(model.data,member_tokens[1],resume)
 	for id in game.connection_tokens: member_tokens[id]=game.connection_tokens[id].sha256_text()
 	if resume:
@@ -1160,26 +1161,28 @@ func _build_content(key: String):
 		option("聊聊寄养服务","pet","intro",key)
 		# The five-day story blocks the old neighbour job chain at the host.
 		if not five_day.enabled(): option("问问小黑的照护委托","job_visit","feeding",key)
+		if not State.Companions.on_duty(public) or not State.Companions.mine(public,game.multiplayer.get_unique_id()).is_empty(): return
 		for species in State.Companions.KINDS:
-			if public.get("companions",{}).has(species): continue
 			var caption="接回"+State.Companions.NAMES[species]
 			if species=="shepherd": caption+=" · 德国牧羊犬"
 			caption+=" · ¥%s"%State.Companions.PRICES[species]
 			if species=="dog" and not five_day.enabled(): caption+="（照护委托可免费领养）"
 			option(caption,"pet","buy:"+species,key)
 		return
-	if key.begins_with("pet_") and key.trim_prefix("pet_") in State.Companions.KINDS:
-		var kind=key.trim_prefix("pet_")
-		var pet=public.get("companions",{}).get(kind,{})
-		var nickname=State.Companions.NAMES[kind]
+	if key.begins_with("pet_") and State.Companions.valid_key(key.trim_prefix("pet_")):
+		var pet_id=key.trim_prefix("pet_")
+		var pet=public.get("companions",{}).get(pet_id,{})
+		var peer=game.multiplayer.get_unique_id()
+		var nickname=State.Companions.label(pet_id,pet,peer)
 		if pet.is_empty():
-			option("认识"+nickname,"pet_profile",kind,key)
+			option("认识"+nickname,"pet_profile",pet_id,key)
 			return
-		option("抚摸"+nickname,"pet","pet:"+kind,key)
-		option("跟随我","pet","follow:"+kind,key)
-		option("原地等待","pet","stay:"+kind,key)
+		option("抚摸"+nickname,"pet","pet:"+pet_id,key)
+		if pet.get("owner_peer",peer)==peer:
+			option("跟随我","pet","follow:"+pet_id,key)
+			option("原地等待","pet","stay:"+pet_id,key)
 		if not State.Companions.fed_today(pet,public.day):
-			option("喂食 · 食物 ×1","pet","feed:"+kind,key)
+			option("喂食 · 食物 ×1","pet","feed:"+pet_id,key)
 		return
 	if key.begins_with("job_"):
 		var parsed=State.Jobs.parse_target(key)

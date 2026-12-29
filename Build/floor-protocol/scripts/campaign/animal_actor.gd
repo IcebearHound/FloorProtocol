@@ -1,4 +1,6 @@
 extends CharacterBody3D
+const Rules=preload("res://scripts/campaign/companion_rules.gd")
+var pet_id="dog"
 var visual: Node3D
 var animator: AnimationPlayer
 var kind="dog"
@@ -9,8 +11,9 @@ var area: Area3D
 var gesture_until=0.0
 var needs_restore=true
 var safe_position=Vector3.ZERO
-func build(species: String):
-	kind=species; collision_layer=2; collision_mask=9; floor_snap_length=.3
+func build(key: String):
+	pet_id=key
+	kind=Rules.species(key); collision_layer=2; collision_mask=9; floor_snap_length=.3
 	var lib=preload("res://scripts/asset_library.gd").new()
 	var asset_key={"dog":"neighborhood/dog","hound":"animals/dog","shepherd":"animals/german_shepherd"}[kind]
 	visual=lib.instantiate(asset_key); visual.name="AnimalVisual"; add_child(visual)
@@ -44,8 +47,8 @@ func build(species: String):
 	var shape=CollisionShape3D.new(); shape.name="BodyShape"; shape.shape=CapsuleShape3D.new(); shape.shape.radius=.18; shape.shape.height=.52; shape.position.y=.28; add_child(shape)
 	area=Area3D.new(); area.name="Interaction"; area.collision_layer=4; area.collision_mask=0; area.position.y=.35; add_child(area)
 	shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.5,.7,1.0); area.add_child(shape)
-	area.set_meta("campaign_target","pet_"+kind)
-	area.set_meta("title",preload("res://scripts/campaign/companion_rules.gd").NAMES[kind]+(" · 德国牧羊犬" if kind=="shepherd" else " · 寄养犬"))
+	area.set_meta("campaign_target","pet_"+pet_id)
+	area.set_meta("title",Rules.nickname(pet_id)+(" · 德国牧羊犬" if kind=="shepherd" else " · 寄养犬"))
 	pose("idle",0)
 func pose(next: String,_dt: float):
 	state=next
@@ -72,7 +75,7 @@ func rest(delta: float):
 	else: move_and_slide()
 func travel(chapter,goal: Vector3,delta: float):
 	var before=global_position
-	var waypoint=chapter.ORIGIN+navigator.waypoint(chapter,"companion_"+kind,global_position-chapter.ORIGIN,goal-chapter.ORIGIN+Vector3.UP)
+	var waypoint=chapter.ORIGIN+navigator.waypoint(chapter,"companion_"+pet_id,global_position-chapter.ORIGIN,goal-chapter.ORIGIN+Vector3.UP)
 	var toward=waypoint-global_position; toward.y=0
 	var speed=3.6 if global_position.distance_to(goal)>5 else 2.1
 	speed=minf(speed,toward.length()/maxf(delta,.001))
