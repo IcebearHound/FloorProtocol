@@ -22,6 +22,7 @@ var slot=-1
 var spent=false
 var choices=[]
 var window=Vector2.ZERO
+var shared_slot=false
 var scene=""
 var still=0.
 var deal_count=0
@@ -33,6 +34,7 @@ func install(world,listener):
 	var f=c.public.five_day
 	slot=floori(f.elapsed/Score.PERIOD)
 	window=Score.window(int(c.public.seed),slot)
+	shared_slot=Score.linked(int(c.public.seed),slot)
 	spent=f.elapsed-slot*Score.PERIOD>window.x
 	world.root.add_child(self)
 
@@ -51,6 +53,7 @@ func stable(p) -> bool:
 	if p.restrained(): return false
 	if not c.five_day.air.weather(c).is_empty(): return false
 	if not c.five_day.air.procession(c).is_empty(): return false
+	if not c.five_day.air.trail(c).is_empty(): return false
 	if c.rides.riders.has(p.peer_id) or p.inventory.bag_open: return false
 	if not c.actions.talking.is_empty() or not c.five_day.local_hold.is_empty(): return false
 	if is_instance_valid(upstairs) and (upstairs.shot!=upstairs.QUIET or upstairs.rest>0.): return false
@@ -73,6 +76,7 @@ func try_card(card: String,p,inside: bool,roll):
 func deal(f: Dictionary,p):
 	var seed_value=int(c.public.seed)
 	var inside=c.residential_space.inside_home(c,p.global_position)
+	if not inside and shared_slot and f.elapsed-slot*Score.PERIOD<window.y-Score.FALLBACK: return
 	if not inside and not Ground.road(c,p.global_position).is_finite(): return
 	if not inside and p.global_position.distance_to(c.five_day.approach("home_door"))<8.: return
 	# Leave the actors at the shop and the diagnostic counter alone.
@@ -87,10 +91,7 @@ func deal(f: Dictionary,p):
 		if try_card(card,p,inside,roll): return
 
 func pursued(f: Dictionary) -> bool:
-	if f.world.get("rain",{}).get("mode","gone")!="gone": return true
-	for actor in f.world.get("actors",{}).values():
-		if actor.get("chasing",false): return true
-	return false
+	return Score.pursued(f)
 
 func _process(delta: float):
 	if not is_instance_valid(c) or not c.active:
@@ -109,6 +110,9 @@ func _process(delta: float):
 	var dt=minf(delta,.1)
 	var f=c.public.get("five_day",{})
 	var p=c.game.local_player
+	if not c.five_day.air.trail(c).is_empty():
+		spent=true
+		wait=Score.RECOVERY
 	var free=not f.is_empty() and not f.get("failed",false) and stable(p)
 	var dealing=free and Score.eligible(f)
 	if not dealing:
@@ -159,6 +163,7 @@ func _process(delta: float):
 	var beat=f.elapsed-index*Score.PERIOD
 	if slot!=index:
 		window=Score.window(int(c.public.seed),index)
+		shared_slot=Score.linked(int(c.public.seed),index)
 		spent=false
 		slot=index
 	if spent or beat<window.x or beat>window.y: return

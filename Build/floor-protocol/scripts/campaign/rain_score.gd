@@ -38,6 +38,20 @@ static func window(seed_value: int,slot: int) -> Vector2:
 	var when=rng.randf_range(5.7,12.7)
 	return Vector2(when,when+rng.randf_range(19.2,28.3))
 
+# A shared encounter takes an existing street opening, never an extra roll.
+# Keep some isolated footsteps, and leave the end of an obstructed window
+# to the ordinary local deck. The private hand must not decide the host's slot.
+const FALLBACK=3.
+static func linked(seed_value: int,slot: int) -> bool:
+	var lead=hand(seed_value,floori(float(slot)/STREET.size()),false)[slot%STREET.size()]
+	return lead=="crossing" or lead=="soles" and Rules.random_stream(seed_value,3017+slot).randf()<.56
+
+static func pursued(f: Dictionary) -> bool:
+	if f.world.get("rain",{}).get("mode","gone")!="gone": return true
+	for actor in f.world.get("actors",{}).values():
+		if actor.get("chasing",false) or actor.has("tell") or actor.get("phase")=="pursuit": return true
+	return false
+
 static func options(seed_value: int,slot: int,inside: bool,previous: String) -> Array:
 	var count=HOUSE.size() if inside else STREET.size()
 	var choices=hand(seed_value,floori(float(slot)/count),inside)

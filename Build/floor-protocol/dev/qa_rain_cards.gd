@@ -325,6 +325,10 @@ func dealer():
 		check(not rain.active,"the saved time precedes the opening")
 		f.elapsed+=.34
 		play_for(.42)
+		if Score.linked(seed_value,2):
+			check(not rain.active,"a shared opening cannot deal a second private scare")
+			f.elapsed=2.*Score.PERIOD+Score.window(seed_value,2).y-1.
+			play_for(.42)
 		if not check(is_instance_valid(rain.active),"the free period really selects an eligible event"): return
 		dealt[rain.scene]=true
 		var dealt_at=rain.deal_count

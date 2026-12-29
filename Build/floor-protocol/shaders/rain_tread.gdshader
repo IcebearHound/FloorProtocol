@@ -7,6 +7,8 @@ uniform float age = 0.;
 uniform float toe = 1.;
 uniform float beam = 0.;
 uniform float splash = 1.;
+uniform float ink = 0.;
+uniform float wetness = 1.;
 varying vec3 ground;
 
 void vertex(){
@@ -51,7 +53,14 @@ void fragment(){
 	float luster=seal*rim*(.41+.39*stain.y)*catch_light;
 	vec3 sky=mix(vec3(.326,.412,.447),vec3(.761,.702,.472),.27+.59*beam);
 	vec3 dye=mix(vec3(.005,.009,.017),vec3(.04,.063,.069),stain.g);
+	// The last pair catches the colour of the vanished canopy. The same
+	// reflection warns of the closing step on both sides of a false alarm.
+	sky=mix(sky,vec3(1.,.135,.038),ink);
+	dye+=vec3(.42,.028,.006)*ink*ink*(.72+.28*cos(age*9.));
+	// Keep the first landings legible at street distance, where the
+	// footprint itself is only a few pixels high.
+	pulse+=ink*1.42*exp(-40.*abs(stroke))*smoothstep(.0,.095,age)*(1.-smoothstep(.17,.86,age));
 	ALBEDO=dye+sky*(luster+fleck*.073+(.43+stain.r)*pulse);
 	if(OUTPUT_IS_SRGB) ALBEDO=pow(ALBEDO,vec3(.455));
-	ALPHA=wet*clamp(seal*(.81*print_mask+.48*rim)+pulse*.82,0.,.907);
+	ALPHA=wetness*wet*clamp(seal*(.81*print_mask+.48*rim)+pulse*.82,0.,.907);
 }

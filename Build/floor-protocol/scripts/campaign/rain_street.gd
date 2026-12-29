@@ -29,6 +29,9 @@ var passed=false
 var ago=0.
 var age=0.
 var nameplate=""
+var slot=-1
+var phase=""
+var sole=QuadMesh.new()
 
 func offer(chapter,p,card: String,rng: RandomNumberGenerator,inside: bool) -> bool:
 	c=chapter
@@ -57,19 +60,22 @@ func crossing(p,rng) -> bool:
 			if not point.is_finite() or not c.game.clear_line(eye,point+Vector3.UP*1.52): continue
 			if not c.game.clear_line(eye,point+Vector3.UP*.41): continue
 			side=lateral
-			coat=Keeper.new()
-			coat.set_meta("optical_only",true)
-			add_child(coat)
-			coat.dress(pale)
-			for piece in coat.draw_parts:
-				piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				piece.set_meta("optical_only",true)
-				piece.layers=1<<16
-			coat.global_position=point
-			coat.global_rotation=Vector3(0,atan2(forward.x,forward.z)+side*1.17,0)
-			coat.hide()
+			visitor(point,atan2(forward.x,forward.z)+side*1.17)
 			return true
 	return false
+
+func visitor(point: Vector3,yaw: float):
+	coat=Keeper.new()
+	coat.set_meta("optical_only",true)
+	add_child(coat)
+	coat.dress(pale)
+	for piece in coat.draw_parts:
+		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piece.set_meta("optical_only",true)
+		piece.layers=1<<16
+	coat.global_position=point
+	coat.global_rotation=Vector3(0,yaw,0)
+	coat.hide()
 
 func wait_for_eyes(p,dt: float) -> bool:
 	var point=coat.global_position
@@ -128,32 +134,80 @@ func footprints(p,rng,inside: bool) -> bool:
 		if floorplan.size()==count: break
 	if floorplan.size()<5: return false
 	floorplan.reverse()
-	var shape=QuadMesh.new()
-	shape.size=Vector2(.78,.78)
 	for i in floorplan.size():
-		var foot=MeshInstance3D.new()
-		foot.name="Afterimage%d"%i
-		foot.layers=1<<16; foot.mesh=shape
-		foot.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		foot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		foot.set_meta("optical_only",true)
 		var toe=1. if (floorplan.size()-1-i)%2 else -1.
-		var ink_wet=ShaderMaterial.new()
-		ink_wet.shader=Tread
-		ink_wet.set_shader_parameter("grain",GRAIN)
-		ink_wet.set_shader_parameter("toe",toe)
-		ink_wet.set_shader_parameter("splash",.16 if inside else 1.)
-		foot.material_override=ink_wet
-		add_child(foot)
-		# A horizontal 78 cm ripple clips the uphill side of even a gentle
-		# parking slope. Tilt both the sole and its halo onto the contact plane.
-		var normal: Vector3=floorplan[i].normal
-		var pose=Basis(Quaternion(Vector3.UP,normal))*Basis(-right,-forward,Vector3.UP)
-		foot.global_transform=Transform3D(pose.rotated(normal,toe*.118),floorplan[i].position+normal*.013)
-		steps.append(foot)
-		foot.hide()
+		impression(floorplan[i].position,floorplan[i].normal,-forward,toe,inside).hide()
 	tread=rng.randf_range(.42,.57)
 	return true
+
+func impression(point: Vector3,normal: Vector3,way: Vector3,toe: float,inside: bool) -> MeshInstance3D:
+	var foot=MeshInstance3D.new()
+	foot.name="Afterimage%d"%steps.size()
+	sole.size=Vector2(.78,.78)
+	foot.layers=1<<16; foot.mesh=sole
+	foot.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	foot.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foot.set_meta("optical_only",true)
+	var ink_wet=ShaderMaterial.new()
+	ink_wet.shader=Tread
+	ink_wet.set_shader_parameter("grain",GRAIN)
+	ink_wet.set_shader_parameter("toe",toe)
+	ink_wet.set_shader_parameter("splash",.16 if inside else 1.)
+	foot.material_override=ink_wet
+	add_child(foot)
+	# Tilt the sole and its ripple onto the actual contact plane.
+	var pose=Basis(Quaternion(Vector3.UP,normal))*Basis(way.cross(Vector3.UP),way,Vector3.UP)
+	foot.global_transform=Transform3D(pose.rotated(normal,toe*.118),point+normal*.013)
+	steps.append(foot)
+	return foot
+
+func arrival(chapter,row: Dictionary):
+	c=chapter
+	slot=row.slot
+	age=row.t
+	side=1. if slot%2 else -1.
+	visitor(row.origin,atan2(row.way.x,row.way.z)+side*1.76)
+
+func follow_trail(row: Dictionary,p,dt: float):
+	age=row.t if c.game.authority else clampf(age+dt,row.t,row.t+.12)
+	var t=age-row.since
+	var showing=row.phase=="watch" or row.phase=="fade" and t<1.
+	coat.visible=showing and age>.33 and p.global_position.distance_squared_to(row.origin)>2.4
+	if coat.visible:
+		var retreat=row.phase=="fade"
+		coat.animate(age,"retreat" if retreat else "held" if row.gaze>.68 else "listen",.41)
+		var turn=maxf(smoothstep(.08,1.13,row.gaze),smoothstep(1.46,3.,age))
+		coat.head.rotation.y-=side*.81*smoothstep(.47,1.25,age)*(1.-turn)
+		coat.global_rotation.y=atan2(row.way.x,row.way.z)+side*1.76*(1.-turn)
+		coat.dissolve(smoothstep(.09,1.,t) if retreat else 1.-smoothstep(.33,1.16,age))
+	if phase!=row.phase:
+		phase=row.phase
+		if phase=="watch" and age<.48: c.game.sound.spatial("step_water_2",row.origin,-8.)
+		if phase=="fade": c.game.sound.spatial("cloth",row.origin+Vector3.UP,-11.)
+		if phase=="draw":
+			var last=row.steps.back()[2]
+			c.game.sound.spatial("enemy_umbrella_draw",last+Vector3.UP*1.16,-7.)
+			c.game.sound.hold_breath(.86)
+		if phase=="dry" and not row.steps.is_empty(): c.game.sound.spatial("rain_tap",row.steps.back()[2],-12.)
+	for mark in row.steps:
+		if mark[0]<=footfalls: continue
+		footfalls=mark[0]
+		impression(mark[2],mark[3],mark[4],1. if footfalls%2==0 else -1.,false)
+		stamped.append(mark[1])
+		if footfalls==row.count and age-mark[1]<.26:
+			c.game.sound.spatial(Ground.splash(footfalls),mark[2],-8. if phase=="draw" else -11.)
+	var wet=1.-smoothstep(.1,2.58,t) if phase=="dry" else 1.
+	var beam=.89 if p.effective_flashlight() else .07
+	for i in steps.size():
+		var foot=steps[i]
+		if not foot.visible: continue
+		var since=age-stamped[i]
+		if since>5.72: foot.hide(); continue
+		var film=foot.material_override
+		film.set_shader_parameter("age",since)
+		film.set_shader_parameter("beam",beam)
+		film.set_shader_parameter("wetness",wet)
+		film.set_shader_parameter("ink",1. if phase=="draw" and i>=steps.size()-2 else .38)
 
 func oncoming(p) -> bool:
 	if age>=next and stamped.size()<steps.size():

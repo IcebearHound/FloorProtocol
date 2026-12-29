@@ -25,6 +25,8 @@ class Runner extends Node3D:
 	var traversing=false
 	var lift_riding=false
 	var dev_flying=false
+	var dev_noclip=false
+	var monitor=false
 	var yaw=PI
 	var pitch=0.
 	var crouching=false
@@ -37,12 +39,17 @@ class Runner extends Node3D:
 	var torch=false
 	var inventory
 	func _ready(): inventory=self
+	func restrained() -> bool: return false
 	func amount(item: String,_player) -> int: return int(torch and item=="flashlight")
 	func effective_flashlight() -> bool: return torch and lamp.visible
 
 class Block extends Node3D:
 	var ORIGIN=Vector3.ZERO
 	var authority=false
+	var paused=false
+	var rain
+	var air=preload("res://scripts/campaign/borrowed_air.gd").new()
+	var fence_vault={"sessions":{}}
 	var chase_lanes={}
 	var players={}
 	var ui_block=false
@@ -421,6 +428,108 @@ func wick_lane():
 	runner.camera.transform=Transform3D.IDENTITY
 	await physics_frame
 
+func linked_trial(control: String,seed_value: int,index: int):
+	var hunt=site.air.stalker
+	hunt.reset()
+	runner.position=Vector3(0,0,25)
+	runner.yaw=PI
+	runner.health=4. if control=="weak" else 100.
+	var hp=runner.health
+	site.hits=0
+	site.rides.riders.clear()
+	var f={"event":"D1-02","world":{"actors":{}},"done":{},"event_seconds":9.,"elapsed":index*Score.PERIOD}
+	site.model.data={"five_day":f,"seed":seed_value}
+	hunt.tick(site,DT)
+	f.elapsed+=Score.window(seed_value,index).x+.1
+	hunt.tick(site,DT)
+	if not Score.linked(seed_value,index) or hunt.row.is_empty():
+		expect(false,"shared opening on the real clock: "+control)
+		return
+	var row=hunt.row
+	var wake=row.origin
+	var wall: StaticBody3D
+	var moved=false
+	var first=false
+	var draw=false
+	var struck=false
+	var delay=0.
+	var original=runner.position
+	var phases=[]
+	for i in 1150:
+		if hunt.row.is_empty(): break
+		f.elapsed+=DT
+		if row.phase not in phases: phases.append(row.phase)
+		if row.phase=="watch" and control=="stare":
+			var dir=wake-runner.position
+			runner.yaw=atan2(-dir.x,-dir.z)
+		if row.phase=="fade": delay=hunt.next-row.since
+		if row.phase=="steps" and not first:
+			first=true
+			expect(row.steps[0][2].distance_to(wake)<.12,"first print under umbrella")
+			if control=="follow": runner.position.x+=3.4
+		if row.phase=="draw" and not draw:
+			draw=true
+			struck=hunt.danger
+			expect(hunt.lock.distance_to(runner.position)<.06,"follow until the last pair")
+			expect(site.air.guide(site).size()==3 and not site.air.snapshot().trail.has("danger"),"same tell without a verdict")
+			expect(row.steps[-1][2].distance_to(row.steps[-2][2])<.23,"paired soles")
+			site.paused=true
+			var then=row.t
+			hunt.tick(site,.1)
+			site.paused=false
+			expect(row.t==then,"the tell waits through pause")
+			match control:
+				"story": f.world.rain={"mode":"wake"}
+				"ride": site.rides.riders[runner.peer_id]={}
+				"hidden": runner.hidden=true
+				"wall":
+					var midpoint=hunt.foot.lerp(hunt.lock,.5)
+					wall=site.box(midpoint+Vector3.UP,Vector3(10,2.2,.12))
+					await physics_frame
+				"reload": hunt.reset()
+		if row.phase=="draw" and row.t-row.since>.57 and control=="dodge" and not moved:
+			runner.position.x+=1.85
+			moved=true
+		hunt.tick(site,DT)
+	expect(first and draw,"both outcomes reach the same telegraph: "+control)
+	expect(hunt.row.is_empty() and not site.air.snapshot().has("trail"),"no replay after resolution")
+	expect(struck==(control!="fake" and control!="stare"),"seeded verdict: "+control)
+	if control in ["real","follow","weak"]:
+		expect(site.hits==1 and runner.health==maxf(hp-9.,1.),"one nonlethal contact: "+control)
+	else: expect(site.hits==0 and runner.health==hp,"no damage: "+control)
+	if control=="dodge": expect(moved and original.distance_to(hunt.lock)<.06,"no last-moment retarget")
+	if control=="stare": expect(delay>1.8 and hunt.ignored[runner.peer_id]==0,"watching buys time and clears neglect")
+	if control=="real": expect(delay<1.1 and hunt.ignored[runner.peer_id]==1,"a missed look builds pressure")
+	if is_instance_valid(wall): wall.queue_free()
+	print("TRAIL ",control," ",phases," hits=",site.hits)
+	runner.hidden=false
+	site.rides.riders.clear()
+	await physics_frame
+
+func linked():
+	site.authority=true
+	var trials={}
+	for seed_value in 256:
+		if not Score.linked(seed_value,1): continue
+		var roll=Rules.random_stream(seed_value,11197+17).randf()
+		if roll>.20 and roll<.44: trials.real=seed_value
+		if roll>.76: trials.fake=seed_value
+		if roll>.60 and roll<.76: trials.risk=seed_value
+	for control in ["real","fake","stare","dodge","follow","weak","wall","ride","hidden","story","reload"]:
+		await linked_trial(control,trials.fake if control=="fake" else trials.real,1)
+	var hunt=site.air.stalker
+	site.model.data.seed=trials.risk
+	hunt.slot=1
+	hunt.ignored.clear()
+	var odds=[]
+	for n in 3:
+		hunt.row={"gaze":0.,"peer":runner.peer_id,"t":3.}
+		hunt.vanish(site)
+		odds.append(hunt.danger)
+	expect(odds==[false,false,true],"the same marginal roll turns dangerous only after repeated neglect")
+	hunt.reset()
+	site.authority=false
+
 func exercise():
 	cards(); saves(); timers()
 	site=Block.new()
@@ -434,6 +543,7 @@ func exercise():
 	guest_footing()
 	await kerb()
 	await wick_lane()
+	await linked()
 	for trial in ["walk","sprint","glance","wall","ride","resume","resume_road","buddy"]: await run(Rules.INK,trial)
 	for trial in ["walk","sprint","still","quiet","dodge"]: await run(Rules.ASH,trial)
 	site.queue_free()

@@ -9,6 +9,7 @@ var facade: Facade
 var circuit: House
 var storm=preload("res://scripts/campaign/updraft.gd").new()
 var wake=preload("res://scripts/campaign/walking_wake.gd").new()
+var stalker=preload("res://scripts/campaign/rain_stalker.gd").new()
 var delivery=preload("res://scripts/campaign/return_receipt.gd").new()
 var other=preload("res://scripts/campaign/other_resident.gd").new()
 var dip={}
@@ -26,6 +27,7 @@ func snapshot() -> Dictionary:
 	if not dip.is_empty(): live.dip=dip
 	if not storm.front.is_empty(): live.front=storm.front
 	if not wake.wave.is_empty(): live.wave=wake.wave
+	if not stalker.row.is_empty(): live.trail=stalker.row
 	if not delivery.line.is_empty(): live.receipt=delivery.line
 	var guest=other.snapshot()
 	if not guest.is_empty(): live.guest=guest
@@ -37,7 +39,13 @@ func weather(c) -> Dictionary:
 func procession(c) -> Dictionary:
 	return wake.wave if c.game.authority else c.public.get("inbreath",{}).get("wave",{})
 
+func trail(c) -> Dictionary:
+	return stalker.row if c.game.authority else c.public.get("inbreath",{}).get("trail",{})
+
 func guide(c) -> Array:
+	var steps=trail(c)
+	if steps.get("phase")=="draw" and is_instance_valid(c.game.local_player) and c.game.local_player.peer_id==steps.peer:
+		return ["湿脚印","两只脚并拢了。","往旁边闪开！"]
 	if c.public.five_day.event=="D2-01": return delivery.guide(c.public.five_day)
 	if c.public.five_day.event=="D4-02": return wake.guide(procession(c),c.game.local_player)
 	return storm.guide(weather(c),c.game.local_player)
@@ -60,6 +68,7 @@ func reset():
 	other.reset()
 	storm.reset()
 	wake.reset()
+	stalker.reset()
 	delivery.reset()
 	clear_frontage()
 	clear_circuit()
@@ -147,6 +156,7 @@ func tick(w,delta: float):
 	if not delivery.line.is_empty() and not delivery.active(w.c.model.data.five_day): delivery.reset()
 	storm.tick(w,minf(delta,.1))
 	wake.tick(w,minf(delta,.1))
+	stalker.tick(w,minf(delta,.1))
 	if dip.is_empty(): return
 	var c=w.c
 	var f=c.model.data.five_day
@@ -211,6 +221,7 @@ func present(w,delta: float):
 	var f=c.public.five_day
 	storm.present(w,weather(c),delta)
 	wake.present(w,procession(c),delta)
+	stalker.present(w,trail(c),delta)
 	delivery.present(w,delivery.line if c.game.authority else c.public.get("inbreath",{}).get("receipt",{}),delta)
 	other.present(w,delta)
 	var state=f.world.get("laundry",{})
