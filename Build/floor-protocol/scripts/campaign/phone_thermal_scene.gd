@@ -246,7 +246,7 @@ func register(node: Node3D):
 		if parent.name in [&"Backdrop",&"BakedOcclusion"] or parent.get_meta(&"optical_only",false): return
 		if parent is CharacterBody3D or parent is RigidBody3D: dynamic=true; warm=true
 		var script=parent.get_script()
-		if parent.get_meta("hinge",false) or script!=null: dynamic=true
+		if not dynamic and (script!=null or parent.get_meta("hinge",false) or parent.get_meta("gameplay_dynamic",false)): dynamic=true
 		if script and ("staff_avatar" in script.resource_path or "companion_actor" in script.resource_path): warm=true
 		if parent in roots: break
 		parent=parent.get_parent()

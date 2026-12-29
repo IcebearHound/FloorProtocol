@@ -228,6 +228,17 @@ func run_errand(key: String):
 	if not check(rides.riders.has(1),"remount after recall: "+key+" "+c.notice.text): return
 	var balance=c.social.cents()
 	var trip=Desk.ROUTES[key]
+	# Index the actual vehicle once at pickup. Exercise the phone's 40 m
+	# selection even on a headless host, without taking over a player's lens.
+	var heat=preload("res://scripts/campaign/phone_thermal_scene.gd").new()
+	heat.reset([v.body])
+	while not heat.pending.is_empty(): heat.pump_registry()
+	var lamp=v.steering.get_node("Head").get_instance_id()
+	heat.center=v.frame.origin; heat.radius=40.; heat.select_nearby()
+	check(heat.wanted.has(lamp),"thermal selects the lamp at pickup: "+key)
+	if DisplayServer.get_name()!="headless":
+		var shade=v.visuals.get_node_or_null("TyreContacts")
+		check(is_instance_valid(shade) and shade.mesh!=null and not heat.entries.has(shade.get_instance_id()),"tyre contact shadow remains optical only: "+key)
 	# Exercise the road model from the pickup pad, not a transfer to the
 	# destination. Inputs are bounded by the same turning radius and brakes.
 	for target in trip:
@@ -251,6 +262,11 @@ func run_errand(key: String):
 		v.advance(rides.road,1./60)
 	v.display(false); await step(4)
 	var item=Desk.INFO[key]
+	heat.select_nearby()
+	check(heat.center.distance_to(v.frame.origin)>heat.radius and not heat.wanted.has(lamp),"thermal leaves the old pickup cell: "+key)
+	heat.center=v.frame.origin; heat.select_nearby()
+	check(heat.wanted.has(lamp) and heat.counters.map_walks==1,"same vehicle selected at destination without re-indexing: "+key)
+	heat.clear()
 	var pay=Desk.payout(c.model.data,key)+(Desk.CLEAN_BONUS if v.clean else 0)
 	check(v.meters>=item.distance and c.social.cents()==balance+100*pay and c.model.data.watch_round[key].paid,"one signed "+key+" receipt in driver's wallet")
 	check(c.public.five_day.event=="D2-03" and not c.public.five_day.done.has("power"),"riding cannot skip the station")

@@ -56,6 +56,9 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 	if motor: seats=[0,0]
 	body=StaticBody3D.new()
 	body.name="PatrolBike" if motor else "PatrolBoard"
+	# Road contacts are static bodies, but display() and recall move the
+	# chassis between cells. Only the painted bay stays at the garage.
+	body.set_meta("gameplay_dynamic",true)
 	body.collision_mask=0; body.collision_layer=1
 	chapter.map.add_child(body)
 	var collision=CollisionShape3D.new()
@@ -155,6 +158,7 @@ func ground_shadow():
 		patch(builder,at,Vector2(.44,.65) if motor else Vector2(.29,.35),.63)
 	var shadow=MeshInstance3D.new()
 	shadow.name="TyreContacts"; shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.set_meta("optical_only",true)
 	shadow.visibility_range_end=30.; shadow.mesh=builder.commit(); shadow.material_override=mat
 	visuals.add_child(shadow)
 
