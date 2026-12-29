@@ -35,7 +35,7 @@ static func checkout(model,version: String) -> String:
 		if not available(d,item,0): return "库存或待取件数量已变化，请调整购物车。"
 		total+=int(Catalog.DEFINITIONS[item].price)*int(cart[item]); count+=int(cart[item])
 	if d.funds<total: return "余额不足，合计含运费 ¥%s。"%total
-	if model.Household.needs_flashlight(d) and d.funds-total<3: return "请预留 ¥3 购买首日任务手电筒。"
+	if model.Household.needs_flashlight(d) and d.funds-total<39: return "请预留 ¥39 购买首日任务手电筒。"
 	if not d.has("phone_orders"): d.phone_orders=[]
 	var open_count=d.phone_orders.filter(func(row):return row.get("status","")!="claimed").size()
 	if open_count+count>100: return "待取订单过多，请先签收。"

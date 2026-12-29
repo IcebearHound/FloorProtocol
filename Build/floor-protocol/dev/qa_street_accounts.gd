@@ -1,0 +1,125 @@
+extends SceneTree
+const Bank=preload("res://scripts/campaign/neighborhood_bank.gd")
+const Cash=Bank.Cash
+const Market=Bank.Market
+const Round=Bank.Fleet
+const State=preload("res://scripts/campaign/campaign_state.gd")
+const Delivery=preload("res://scripts/campaign/five_day_delivery.gd")
+var failures=[]
+var checks=0
+
+class Room:
+	var game={"players":{1:{},2:{},3:{}}}
+	var model
+	var member_tokens={}
+	func send_message(_id,_message): pass
+
+class Party:
+	var c=Room.new()
+	func token(id): return c.member_tokens[id]
+	func player_name(id): return "P"+str(id)
+
+func expect(value: bool,name: String):
+	checks+=1
+	if not value: failures.append(name); push_error(name)
+
+func _initialize():
+	for count in range(1,9):
+		var initial={}
+		Round.starter(initial,count)
+		var keys=initial.watch_round.keys()
+		expect(keys==(["board"] if count<3 else ["board","motorcycle"] if count<5 else ["motorcycle","motorcycle_2"]),"fleet "+str(count))
+		Round.starter(initial,1)
+		expect(initial.watch_round.keys()==keys and Round.valid(initial),"no respawn or rebalancing on resume")
+	var model=State.new()
+	model.begin_five_day(4193)
+	var d=model.data
+	Round.starter(d,3)
+	var hosts=Party.new()
+	hosts.c.model=model
+	var a="a".repeat(64); var b="b".repeat(64); var z="c".repeat(64)
+	hosts.c.member_tokens={1:a,2:b,3:z}
+	var sender=Cash.ensure(d,a); var one=Cash.ensure(d,b); var two=Cash.ensure(d,z)
+	expect(sender.cents==380000,"savings")
+	for test in ["0.009","3.-1","-1","0.+9","1.1.2","e10"]:
+		expect(Bank.amount(test)==0,"reject "+test)
+	expect(Bank.amount("12.30")==1230,"exact fen")
+	var left=sender.cents
+	Bank.send(hosts,1,1,400)
+	expect(sender.cents==left,"no self-gifts")
+	Bank.send(hosts,1,2,1230)
+	expect(sender.cents==left-1230 and d.gifts[0].shares.keys()==[b],"private gift debited to escrow")
+	expect(not model.public_view().has("gifts"),"no private recipients in public projection")
+	Bank.unpack(d,z,"1")
+	Bank.unpack(d,b,"1")
+	Bank.unpack(d,b,"1")
+	expect(one.cents==381230 and two.cents==380000,"recipient only and no repeat claim")
+	var hidden=two.duplicate(true)
+	Bank.view(hosts,3,hidden)
+	expect(hidden.packets.is_empty(),"nonrecipient never sees private gift")
+	Bank.send(hosts,1,0,520)
+	var gift=d.gifts[1]
+	var share=gift.shares[b]
+	expect(share>0 and gift.shares[z]>0 and gift.shares[z]+share==520,"positive exact split")
+	Bank.unpack(d,b,"2")
+	d.total_time=301
+	Bank.expire(d); Bank.expire(d)
+	expect(sender.cents==left-1230-share and one.cents==381230+share,"expiry returns only unclaimed shares once")
+	Bank.send(hosts,1,2,125)
+	d.total_time=0
+	Bank.loan(d,a,"borrow","board"); Bank.loan(d,b,"borrow","board")
+	expect(one.loans.is_empty() and sender.loans.board==50000,"shared asset cannot be pledged twice")
+	Bank.loan(d,a,"borrow","credit")
+	Bank.loan(d,a,"borrow","home")
+	var before=sender.cents
+	Bank.charge_entry(d,a)
+	expect(sender.cents==before-5000,"one charge across liens")
+	for asset in ["board","home"]: Bank.loan(d,a,"repay",asset)
+	before=sender.cents
+	Bank.charge_entry(d,a)
+	expect(sender.cents==before,"unsecured loan never charges at door")
+	Bank.loan(d,a,"repay","credit")
+	Bank.loan(d,b,"borrow","board"); one.cents=50
+	Bank.charge_entry(d,b)
+	expect(one.cents==0 and one.loans.board==54950,"unpaid entry balance is owed")
+	before=sender.cents
+	var mark=Market.quote(d,"612")
+	Market.trade(d,a,"市价买|612|10|0".split("|"))
+	expect(sender.cents==before-mark*10 and Market.shares(sender,"612")==10,"market fill")
+	Market.trade(d,a,"市价卖|612|11|0".split("|"))
+	expect(Market.shares(sender,"612")==10,"cannot short")
+	Market.trade(d,a,"限价买|612|1|1".split("|"))
+	Market.trade(d,a,"突破买|612|1|99999".split("|"))
+	expect(sender.orders.size()==2,"two pending orders")
+	Market.trade(d,a,"撤单|1".split("|"))
+	expect(sender.orders.size()==1,"cancel only one")
+	Market.trade(d,a,"清仓|612|0|0".split("|"))
+	expect(sender.cents==before and sender.stocks.is_empty() and sender.realized==0,"round trip exact")
+	Market.trade(d,a,"一键买|612|0|0".split("|"))
+	var qty=Market.shares(sender,"612")
+	var side="止损卖" if Market.price(d.seed,"612",1)<mark else "限价卖"
+	var trigger=Market.price(d.seed,"612",1)
+	Market.trade(d,a,("%s|612|%d|%d"%[side,qty,trigger]).split("|"))
+	d.total_time=5
+	Market.match_orders(d,a); Market.match_orders(d,a)
+	expect(sender.cents==before+(trigger-mark)*qty and sender.stocks.is_empty(),"automatic cross closes exactly once")
+	d.five_day.order={"status":"paid"}
+	d.day=2; d.five_day.event="D2-02"
+	model._checkpoint()
+	model.begin_wallet(a)
+	Delivery.add(model,"sandwich")
+	Delivery.checkout(model,"1",true)
+	Delivery.checkout(model,"1",true)
+	model.end_wallet()
+	var ledger=Delivery.state(d)
+	expect(ledger.orders.size()==1 and ledger.orders[0].paid==63 and ledger.orders[0].delivery_day==2,"rush replaces station shipping once")
+	expect(Delivery.valid(ledger) and Delivery.first_express(ledger).status=="express","rush ready at door")
+	expect(model.valid(JSON.parse_string(JSON.stringify(d))),"market, gifts and debt round trip")
+	model.restore_checkpoint()
+	expect(Delivery.first_express(Delivery.state(model.data)).status=="express" and model.data.personal_wallets[a].cents==sender.cents,"restore keeps shipment and payment")
+	var legacy=ledger.duplicate(true)
+	var row=legacy.orders[0]
+	row.erase("tariff"); row.erase("express"); row.goods={"spiderbot":1}; row.paid=14; row.delivery_day=3; row.status="station"
+	expect(Delivery.valid(legacy) and Delivery.unit_price(row,"spiderbot")==12,"honor original device tariffs")
+	print("STREET_ACCOUNTS ",checks," checks, failures ",failures)
+	quit(0 if failures.is_empty() else 1)

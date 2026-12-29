@@ -79,32 +79,23 @@ func refresh():
 		head.add_child(image)
 		var info=VBoxContainer.new(); info.size_flags_horizontal=Control.SIZE_EXPAND_FILL; head.add_child(info)
 		apps.text(info,item.name,19)
-		apps.text(info,"小队已购" if owned else "¥%d   /   小队价"%item.price,16,MINT if owned else apps.ACCENT)
-		if not Round.available(c.public,key):
-			apps.text(desk,"第二天到货   ·   前后双座",16,apps.MUTED)
-			continue
-		var online=c.phone_power.voice_online()
-		var detail="recall"
-		var action="免费调回车库"
-		var v=c.rides.vehicles.get(key)
-		var busy=owned and v!=null and v.seats[0]!=0
-		var due=Round.due(c.public,key,c.social.money())
-		var owing=item.price-due if not owned else int(fleet[key].advance)
-		if not owned:
-			detail="buy:"+str(due)
-			action="购买   ¥%d"%due if due>0 else "登记用车   ·   暂付 ¥0"
-		elif busy: action="小队使用中"
-		elif v!=null and v.frame.origin.distance_to(c.ORIGIN+item.bay)<1.1:
-			action="已在车库前"; busy=true
-		apps.text(desk,"低速自动扶正。高速急转时松方向或点刹。" if key=="board" else "停稳后队友按 E 坐后座。双载要早刹车。",16)
+		apps.text(info,"¥%d   ·   车队 %d 辆"%[item.price,fleet.keys().filter(func(k):return Round.kind(k)==key).size()],16,MINT if owned else apps.ACCENT)
+		apps.text(desk,"低速自动扶正，高速转弯先点刹。" if key=="board" else "停车后队友按 E 坐后座。双载要早刹车。",16)
 		if Round.assignment(c.public,key):
-			apps.text(desk,"%s  ·  骑满 %d m，在%s停稳。回执 ¥%d，平稳到达另加 ¥1。"%[item.title,int(item.distance),item.to,item.pay],16,apps.MUTED)
-		elif owned and fleet[key].paid: apps.text(desk,item.title+"   ✓  已结算",16,MINT)
-		else: apps.text(desk,"西线送电  ·  加油站开放登记后可接单",16,apps.MUTED)
-		if owing>0 and not (owned and fleet[key].paid):
-			apps.text(desk,"社区垫付 ¥%d，从首趟回执扣回。"%owing,15,apps.ACCENT)
-		var button=apps.action(desk,action if online else "请先恢复手机信号",submit.bind(key,detail))
-		button.name="RideOrder_"+key; button.disabled=not online or busy
+			apps.text(desk,"%s  ·  骑满 %d m，在%s停稳。全队首趟 ¥%d，平稳到达另加 ¥60。"%[item.title,int(item.distance),item.to,item.pay],16,apps.MUTED)
+		var online=c.phone_power.voice_online()
+		for unit in fleet:
+			if Round.kind(unit)!=key: continue
+			var v=c.rides.vehicles.get(unit)
+			var busy=v!=null and v.seats[0]!=0
+			var hint="使用中" if busy else "调出车库" if fleet[unit].park.is_empty() else "免费调回"
+			var recall=apps.action(desk,Round.label(unit)+"  ·  "+hint,submit.bind(unit,"recall"))
+			recall.name="Recall_"+unit
+			recall.disabled=busy or not online
+		var enough=c.social.cents()>=item.price*100
+		var action="再买一辆" if owned else "购买"
+		var button=apps.action(desk,action+"  ¥%d"%item.price if enough else "余额不足  ·  ¥%d"%item.price,submit.bind(key,"buy:%d:%d"%[item.price,fleet.size()]))
+		button.name="RideOrder_"+key; button.disabled=not online or not enough
 		if not button.disabled:
 			for state in ["normal","hover","pressed"]:
 				var paint=StyleBoxFlat.new()
@@ -115,3 +106,4 @@ func refresh():
 
 func submit(key: String,detail: String):
 	c.request("ride_order",key,detail)
+	if is_inside_tree() and last!=stamp(): refresh()

@@ -75,7 +75,7 @@ class Slip extends Control:
 		name="Waybill"+str(row.id)
 		number=str(row.number); paid=int(row.paid)
 		status={
-			"ordered":"已付 · 第%d天到站"%int(row.delivery_day),"station":"已到站","queued":"等门口空闲",
+			"express":"急送 · 家门口","ordered":"已付 · 第%d天到站"%int(row.delivery_day),"station":"已到站","queued":"等门口空闲",
 			"reserved":"配送中 · 原货保留","door":"门边待核验","claimed":"已领取","refunded":"已退货款与运费"
 		}[row.status]
 		if row.status in ["queued","reserved","door"]: tone=RED

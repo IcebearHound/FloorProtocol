@@ -258,7 +258,7 @@ func draw_register():
 		var x=842.-i*4.
 		draw_line(Vector2(x,0),Vector2(x,646),Color("10100b",.18-.03*i),4.)
 	line(895,57,92,"零钱",20,MINT)
-	line(955,62,174,Money.money(balance),33,MINT,HORIZONTAL_ALIGNMENT_RIGHT,Text.INDEX)
+	line(955,62,174,Money.money(balance),26 if balance>=1000000 else 30,MINT,HORIZONTAL_ALIGNMENT_RIGHT,Text.INDEX)
 
 func dot_line(y: float):
 	draw_dashed_line(Vector2(907,y),Vector2(1117,y),Color("807562e3"),1.25,6.,true)
@@ -286,7 +286,7 @@ func draw_receipt():
 		if stored:line(902,505,220,"已收入手机线索",16,INK,HORIZONTAL_ALIGNMENT_CENTER)
 		draw_set_transform(Vector2.ZERO)
 		return
-	line(900,184,224,info.name,24,INK,HORIZONTAL_ALIGNMENT_CENTER)
+	line(900,184,224,"充电宝" if key=="powerbank" else info.name,24,INK,HORIZONTAL_ALIGNMENT_CENTER)
 	dot_line(201)
 	var y=238.
 	if info.has("hunger"):
@@ -297,6 +297,7 @@ func draw_receipt():
 	elif info.has("heal"): feature(919,y,"medical","生命     +%d"%info.heal)
 	elif key=="defibrillator":feature(919,y,"medical","急救倒下的同伴")
 	elif key=="battery":feature(919,y,"power","备用电   +%d"%c.campaign_inventory.POWER_PER_CELL)
+	elif key=="powerbank":feature(919,y,"power","手机满充两次")
 	elif key=="parts":feature(919,y,"tools","维修与加固")
 	else:feature(919,y,"power","随身照明")
 	dot_line(294)

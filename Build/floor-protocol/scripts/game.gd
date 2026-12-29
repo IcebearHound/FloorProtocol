@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.19.1-dev.20261229"
-# Per-victim contacts, stair crossings and the return-room choice must agree.
-const NETWORK_PROTOCOL = 109
+const VERSION = "0.20.0-dev.20261229"
+# Numbered vehicles, delivery quotes and private wallet actions must agree.
+const NETWORK_PROTOCOL = 110
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")

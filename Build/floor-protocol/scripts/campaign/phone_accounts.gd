@@ -1,6 +1,6 @@
 extends RefCounted
 ## Integer cents, keyed by the existing reconnect identity. Only the host writes.
-const INITIAL_CENTS=1000
+const INITIAL_CENTS=380000
 const MAX_SERIAL=9223372036854775807
 static func ensure(data: Dictionary,token: String,legacy_host_resume: bool=false) -> Dictionary:
 	var legacy_cents=legacy_balance_cents(data) if legacy_host_resume and not token.is_empty() else -1
@@ -31,7 +31,7 @@ static func legacy_balance_cents(data: Dictionary) -> int:
 static func credit(data: Dictionary,token: String,cents: int,title: String) -> bool:
 	if token.is_empty() or cents==0: return false
 	var account=ensure(data,token)
-	if int(account.cents)+cents<0: return false
+	if int(account.cents)+cents<0 or int(account.cents)+cents>100000000: return false
 	# Optional legacy counters may lag behind the still-valid retained ledger.
 	var serial=0; var counters=[account.get("serial",0)]
 	for row in account.ledger:

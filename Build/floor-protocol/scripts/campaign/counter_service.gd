@@ -12,7 +12,7 @@ const SHOPS={
 	"hospital_pharmacy":["医院药房","选购药品","咨询药师"],
 	"gas_service":["加油站","挑选备件","问值班员"]
 }
-const LABELS={"medicine":"恢复药","defibrillator":"起搏器","food":"炖肉汤","sandwich":"可颂三明治","pizza":"香肠披萨"}
+const LABELS={"powerbank":"充电宝","medicine":"恢复药","defibrillator":"起搏器","food":"炖肉汤","sandwich":"可颂三明治","pizza":"香肠披萨"}
 
 static func stocked(key: String) -> Array:
 	return Catalog.SHOP_ITEMS if key=="shop" else Civic.SALES.get(key,[])
@@ -36,13 +36,13 @@ static func available(data: Dictionary,key: String) -> bool:
 	return SHOPS.has(key) and trading(data) and not interruption(data,key) and not story(data,key)
 
 static func reserve(data: Dictionary,solo: bool) -> int:
-	var total=3 if Household.needs_flashlight(data) else 0
+	var total=39 if Household.needs_flashlight(data) else 0
 	if not solo or not FiveDay.active(data) or int(data.day)!=1: return total
 	var f=data.five_day
 	if f.event=="D1-05" or f.get("order",{}).get("status","")=="paid": return total
 	# Before the visitor leaves we do not know whether the first order
 	# includes a pane. Leave enough for either choice, even on an early trip.
-	total+=FiveDay.first_order_total(data) if f.event=="D1-04" else 24
+	total+=FiveDay.first_order_total(data) if f.event=="D1-04" else 518
 	if f.event=="D1-01" and not f.done.has("network"): total-=20
 	return total
 
@@ -69,7 +69,7 @@ static func refusal(data: Dictionary,key: String,item: String,cents: int,solo: b
 	var cost=int(Catalog.DEFINITIONS[item].price)*100
 	if cents<cost: return "零钱不足"
 	var keep=0 if item=="flashlight" else reserve(data,solo)
-	if cents-cost<keep*100: return "预留手电款 ¥3" if keep==3 else "预留必需款 ¥%d"%keep
+	if cents-cost<keep*100: return "预留手电款 ¥39" if keep==39 else "预留必需款 ¥%d"%keep
 	return ""
 
 static func hint(data: Dictionary,key: String) -> String:

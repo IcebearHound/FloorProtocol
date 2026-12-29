@@ -155,10 +155,11 @@ func exercise_shop(key: String):
 	if not check(is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled,"open order survives live phone updates"): return
 	var old=c.social.cents()
 	var quoted=Desk.due(data,key,c.social.money())
+	var invoice="buy:%d:%d"%[quoted,data.watch_round.size()]
 	button.pressed.emit(); await step(22)
 	var after=c.social.cents()
 	check(old-after==quoted*100 and rides.vehicles.has(key) and Desk.valid(data),"server accepts the quoted price once · "+key)
-	c.perform(1,"ride_order",key,"buy:"+str(quoted))
+	c.perform(1,"ride_order",key,invoice)
 	check(c.social.cents()==after,"duplicate purchase cannot charge twice")
 	c.notice.text=""; c.notice_time=0
 	c.close_panel(); game.ui_block=false; c.paused=false; c.actions.finish(true); game.pointer.engaged=true
@@ -195,7 +196,7 @@ func run_errand(key: String):
 		v.advance(rides.road,1./60)
 	v.display(false); await step(4)
 	var item=Desk.INFO[key]
-	var pay=Desk.payout(c.model.data,key)+(1 if v.clean else 0)
+	var pay=Desk.payout(c.model.data,key)+(60 if v.clean else 0)
 	check(v.meters>=item.distance and c.social.cents()==balance+100*pay and c.model.data.watch_round[key].paid,"one signed "+key+" receipt in driver's wallet")
 	check(c.public.five_day.event=="D2-03" and not c.public.five_day.done.has("power"),"riding cannot skip the station")
 	await step(14)
@@ -237,7 +238,7 @@ func route():
 	shots=DisplayServer.get_name()!="headless" and "--photos" in OS.get_cmdline_user_args()
 	var data=c.model.data; var story=data.five_day
 	c.perform(1,"ride_order","board","buy:2")
-	check(not data.has("watch_round"),"protect the first story purchase")
+	check(data.watch_round.keys()==["board"],"free starter board; no forged purchase")
 	story.branches.network_repaired=true
 	story.order={"number":story.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}
 	story.history=["D1-01","D1-02","D1-03","D1-04"]
@@ -245,17 +246,18 @@ func route():
 	var power=c.phone_power.ensure(1)
 	power.settings.airplane=true; c.sync_state()
 	c.perform(1,"ride_order","board","buy:2")
-	check(not data.has("watch_round"),"airplane mode denies purchases")
+	check(data.watch_round.size()==1,"airplane mode denies purchases")
 	power.settings.airplane=false; power.settings.cellular=true; power.cellular_seconds=0.
 	c.sync_state()
 	c.perform(1,"ride_order","board","buy:0")
-	check(not data.has("watch_round"),"reject stale or forged quotes")
-	await exercise_shop("board")
+	check(data.watch_round.size()==1,"reject stale or forged quotes")
+	check(c.social.cents()==380000,"free board costs nothing")
 	if rides.vehicles.has("board"): await exercise_board()
 	if not rides.riders.is_empty(): rides.reset()
 	story.history.append_array(["D1-05","D2-01","D2-02"])
 	Events.enter(c.model,"D2-03")
 	power.cellular_seconds=600.
+	c.social.account(1).cents=800000
 	c.sync_state()
 	await exercise_shop("motorcycle")
 	if rides.vehicles.has("motorcycle"): await exercise_motorcycle()

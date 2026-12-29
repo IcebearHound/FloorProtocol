@@ -1598,7 +1598,7 @@ func phone(task_id: String) -> bool:
 		if not await opening_click(checkout_control.call(),"first order checkout",checkout_control): return false
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		var receipt=c.public.five_day.get("order",{})
-		return check(c.public.five_day.event=="D1-05" and receipt.get("status","")=="paid" and receipt.glass==with_glass and c.social.money()==funds-(24 if with_glass else 16),"real first order reaches D1-05 with one correct paid delivery")
+		return check(c.public.five_day.event=="D1-05" and receipt.get("status","")=="paid" and receipt.glass==with_glass and c.social.money()==funds-(518 if with_glass else 338),"real first order reaches D1-05 with one correct paid delivery")
 	if not via_home:
 		app_button.pressed.emit(); await step(3)
 		if page=="records" and not await actual_button("回拨与资料"): return false

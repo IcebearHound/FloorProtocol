@@ -13,7 +13,7 @@ const JOBS={
 	"park":{"title":"公园清理落叶袋","giver":"civic_park","speaker":"园艺管理员","mode":"clean","reward":5,"item":"food","parcel":"落叶袋","brief":"叶子装好了，长椅边上两袋，帮我拎进维护箱就成。从步道走，别踩花。回来拿五块钱和一份吃的。"},
 	"gas":{"title":"加油站备件入库","giver":"gas_service","speaker":"加油站值班员","mode":"carry","reward":7,"item":"parts","parcel":"泵机滤芯箱","brief":"值班台这箱是泵机滤芯，封好的。替我搬到仓储点，送到了回来领七块钱，再给你份维修材料。"}
 }
-const SALES={"hospital_pharmacy":["medicine","bandage","aid","defibrillator"],"diner_service":preload("res://scripts/campaign/food_catalog.gd").ITEMS,"gas_service":["parts","battery"]}
+const SALES={"hospital_pharmacy":["medicine","bandage","aid","defibrillator"],"diner_service":preload("res://scripts/campaign/food_catalog.gd").ITEMS,"gas_service":["parts","battery","powerbank","aid"]}
 static func state(v: Dictionary,key: String) -> Dictionary: return v.get("civic_jobs",{}).get(key,{})
 static func open(v: Dictionary) -> bool: return v.get("stage","")=="home" and int(v.get("day",8))<=5
 static func target(key: String,step: int) -> String: return "civic_work_"+key+"_"+str(step)

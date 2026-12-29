@@ -15,7 +15,7 @@ func check(ok: bool,title: String):
 func _initialize():
 	check(State.Accounts.money(-1)=="¥ -0.01" and State.Accounts.money(-109)=="¥ -1.09" and State.Accounts.money(10)=="¥ 0.10","signed cents on receipts")
 	for glass in [true,false]:
-		for cents in [0,50,250,1599,1600,2399,2400,3000]:
+		for cents in [0,50,250,33799,33800,51799,51800,60000]:
 			exercise(glass,cents)
 	check(completed==16,"all cases reached settlement")
 	print("COUNTERFOIL ",checks," checks; ",failures," failures")
@@ -33,7 +33,7 @@ func exercise(glass: bool,cents: int):
 	var owner=model.Accounts.ensure(data,"a".repeat(64))
 	var visitor=model.Accounts.ensure(data,"b".repeat(64))
 	visitor.cents=cents
-	var full=24 if glass else 16
+	var full=518 if glass else 338
 	var available=int(cents/100)
 	model.begin_wallet("b".repeat(64))
 	check(not Rules.act(model,"D1-04","checkout",person).ok,"receipt does not bypass calls")
@@ -56,7 +56,7 @@ func exercise(glass: bool,cents: int):
 	check(Rules.act(model,"D1-04","checkout",person).ok and f.event=="D1-05" and f.order.glass==glass,"complete correct order")
 	check(not Rules.act(model,"D1-04","checkout",person).ok,"order only once")
 	model.end_wallet()
-	check(visitor.cents==cents-mini(available,full)*100 and owner.cents==1000,"buyer only, fen retained")
+	check(visitor.cents==cents-mini(available,full)*100 and owner.cents==State.Accounts.INITIAL_CENTS,"buyer only, fen retained")
 	check(visitor.ledger.size()==(1 if available else 0) and (not available or "驿站" in visitor.ledger[0].title),"no cash grant, ledger labelled")
 	person.station="phone_map"
 	check(Rules.act(model,"D1-05","map",person).ok,"map still required")
@@ -65,6 +65,6 @@ func exercise(glass: bool,cents: int):
 	check(Rules.act(model,"D1-05","flashlight",person).ok,"shop accepts the actual order")
 	check(not Rules.act(model,"D1-05","flashlight",person).ok and data.supplies.flashlight==1,"no duplicate handoff")
 	model.end_wallet()
-	check(visitor.cents==cents-mini(available,full+3)*100 and owner.cents==1000,"charged once; no overdraft")
+	check(visitor.cents==cents-mini(available,full+39)*100 and owner.cents==State.Accounts.INITIAL_CENTS,"charged once; no overdraft")
 	check(model.valid(data),"result can be saved")
 	completed+=1

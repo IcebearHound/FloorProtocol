@@ -3,7 +3,9 @@ const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const QR=preload("res://scripts/campaign/phone_qr.gd")
 const PACKS={"2":{"seconds":120.0,"price":100},"3":{"seconds":180.0,"price":150},"5":{"seconds":300.0,"price":200}}
 var c
-var own={"cents":1000,"ledger":[],"friends":[]}
+const Bank=preload("res://scripts/campaign/neighborhood_bank.gd")
+var bank=Bank.new()
+var own={"cents":Accounts.INITIAL_CENTS,"ledger":[],"friends":[]}
 var views={}
 var requests={}
 var pending=[]
@@ -43,7 +45,7 @@ func cents() -> int:
 	if c.game.authority:
 		var a=account(c.game.multiplayer.get_unique_id())
 		if not a.is_empty(): return int(a.cents)
-	return int(own.get("cents",1000))
+	return int(own.get("cents",Accounts.INITIAL_CENTS))
 func money() -> float: return cents()/100.0
 func formatted() -> String: return Accounts.money(cents())
 func request(action: String,value: String=""):
@@ -91,6 +93,27 @@ func perform(id: int,action: String,value: String):
 		return
 	if not c.phone_power.online(id): fail(id,"巨信需要联网，请连接 Wi-Fi 或购买蜂窝时长包。"); return
 	var parts=value.split("|")
+	if action in ["trade","borrow","repay","packet","unpack"]:
+		if not c.active or c.game.players[id].captured or c.phone_power.dropped(id): return
+		var d=c.model.data
+		var result=""
+		if action=="trade":
+			result=Bank.Market.trade(d,token(id),parts)
+		elif action=="packet":
+			if parts.size()!=3 or not parts[0].is_valid_int() or not parts[1].is_valid_int() or parts[1].length()>9: return
+			if parts[2].length()!=24 or parts[2] in seen.get(id,[]): return
+			if not seen.has(id): seen[id]=[]
+			seen[id].append(parts[2])
+			if seen[id].size()>100: seen[id].pop_front()
+			result=Bank.send(self,id,int(parts[0]),int(parts[1]))
+		elif action=="unpack":
+			result=Bank.unpack(d,token(id),value)
+		else:
+			result=Bank.loan(d,token(id),action,value)
+		if not result.is_empty():
+			c.send_message(id,result)
+			commit()
+		return
 	if action=="friend":
 		var target=verify_code(value,"friend")
 		if target==0 or target==id or not c.phone_power.online(target): fail(id,"好友二维码已失效或对方手机离线。"); return
@@ -123,6 +146,7 @@ func perform(id: int,action: String,value: String):
 func send_money(sender: int,target: int,amount: int) -> bool:
 	if sender==target or not c.game.players.has(target) or token(target).is_empty() or not c.phone_power.online(target) or amount<=0 or amount>100000000:
 		fail(sender,"收款人离线或转账金额无效。"); return false
+	if account(target).cents+amount>100000000 or wallet_marker(account(target))>=Accounts.MAX_SERIAL: fail(sender,"对方钱包已满。"); return false
 	if not Accounts.credit(c.model.data,token(sender),-amount,"转账给 "+player_name(target)): fail(sender,"个人钱包余额不足。"); return false
 	Accounts.credit(c.model.data,token(target),amount,"收到 "+player_name(sender)+" 的转账")
 	c.send_message(sender,"已转账 "+Accounts.money(amount)); c.send_message(target,"收到 "+player_name(sender)+" 转账 "+Accounts.money(amount)); return true
@@ -140,6 +164,7 @@ func commit():
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state(); publish()
 func wallet_view(id: int) -> Dictionary:
 	var wallet=account(id).duplicate(true)
+	if not wallet.is_empty(): Bank.view(self,id,wallet)
 	for friend in wallet.get("friends",[]):
 		friend["peer"]=0; friend["online"]=false
 		for peer in c.game.players:

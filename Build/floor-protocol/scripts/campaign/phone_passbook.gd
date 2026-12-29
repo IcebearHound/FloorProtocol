@@ -90,6 +90,9 @@ func build(app) -> Label:
 		button.disabled=not phone.online()
 	if not phone.online():
 		a.text(c.panel_body,"联网后才能收付款。账单可以离线看。",15,a.MUTED)
+	var shortcuts=a.row(c.panel_body)
+	a.action(shortcuts,"借钱与抵押",app.borrow_page).name="Borrow"
+	a.action(shortcuts,"模拟股市",phone.open.bind("stocks"),"stocks")
 	for item in c.social.pending:
 		var body=a.card(c.panel_body,item.name+" 请求收款",Money.money(int(item.cents)))
 		var row=a.row(body)

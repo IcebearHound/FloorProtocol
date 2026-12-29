@@ -4,7 +4,7 @@ extends RefCounted
 ## spends the active customer's whole yuan, never the shared legacy balance.
 const Reserve=preload("res://scripts/campaign/five_day_reserve.gd")
 const NAMES={"bread":"面包","water":"水","parts":"维修件"}
-const PRICES={"bread":3,"water":2,"parts":2}
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 
 # H03-17 comes back on the parcel desk, not as a remote inventory grant.
 # Fix the kitchen's offer at reservation. A late arrival can still shop;
@@ -88,7 +88,7 @@ static func quote(data: Dictionary,task: String,people: int,wallet: int) -> Dict
 		if amount<=0: continue
 		lines.append(NAMES[item]+" ×%d"%amount)
 		goods[item]=amount
-		total+=amount*PRICES[item]
+		total+=amount*int(Catalog.DEFINITIONS[item].price)
 	var paid=clampi(wallet,0,total)
 	var price="¥%d"%paid if paid>0 else ""
 	if total>paid: price+=(" + " if paid else "")+"赊 ¥%d"%(total-paid)
@@ -104,7 +104,7 @@ static func checkout(model,task: String,people: int,buyer: int=0) -> String:
 		f.cells_issued=f.purchases.has("water")
 	for item in ticket.goods:
 		var amount=ticket.goods[item]
-		var cost=amount*PRICES[item]
+		var cost=amount*int(Catalog.DEFINITIONS[item].price)
 		var paid=mini(int(data.funds),cost)
 		data.funds-=paid
 		data.supplies[item]=int(data.supplies.get(item,0))+amount

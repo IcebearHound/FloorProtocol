@@ -37,15 +37,16 @@ func play_scene():
 		story.order={"number":story.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}
 		story.history=["D1-01","D1-02","D1-03","D1-04","D1-05","D2-01","D2-02"]
 		preload("res://scripts/campaign/five_day_rules.gd").enter(c.model,"D2-03")
+		c.social.account(guest_id).cents=800000
 		c.model.data.revision+=1
 		c.phone_power.ensure(guest_id).cellular_seconds=600.
 		c.sync_state()
 	if not await wait_for(func(): return c.public.five_day.event=="D2-03","west route available",60.): return
-	if not host: c.request("ride_order","motorcycle","buy:6")
+	if not host: c.request("ride_order","motorcycle","buy:6899:1")
 	if not await wait_for(func(): return c.rides.vehicles.has("motorcycle"),"real guest order delivered",60.): return
 	var v=c.rides.vehicles.motorcycle
 	if host:
-		check(c.social.account(guest_id).cents==400 and c.social.cents()==1000,"charged only the sender")
+		check(c.social.account(guest_id).cents==110100 and c.social.cents()==380000,"charged only the sender")
 		for id in game.players:
 			var pickup=v.frame.origin+v.frame.basis.x*(1.45 if id==1 else -1.45)+Vector3.UP*.055
 			var peer=game.players[id]

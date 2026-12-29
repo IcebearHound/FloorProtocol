@@ -21,6 +21,9 @@ var scanned_code=""
 var amount: LineEdit
 var error_label: Label
 var balance_label: Label
+const Finance=preload("res://scripts/campaign/phone_finance.gd")
+var borrowing=false
+var gifts_stamp=0
 var book=preload("res://scripts/campaign/phone_passbook.gd").new()
 var last_revision=-1
 var network_seen=false
@@ -61,10 +64,11 @@ func build_chrome():
 			if person.key==a.contact: selected=person; break
 	var back=phone.button("",func():
 		if showing_code or not unavailable_code.is_empty() or transfer_peer!=0: go(tab)
+		elif borrowing: go("wallet")
 		elif tab=="wallet" and not book.focus.is_empty(): book.back(self)
 		elif not selected.is_empty(): a.contact=""; phone.open("juxin",false)
 		else: phone.open("home"),44)
-	back.name="JuxinBack"; a.Glass.circle(back,"back"); back.tooltip_text="返回" if showing_code or not unavailable_code.is_empty() or transfer_peer!=0 or (tab=="wallet" and not book.focus.is_empty()) else "返回联系人" if not selected.is_empty() else "主屏幕"; header.add_child(back)
+	back.name="JuxinBack"; a.Glass.circle(back,"back"); back.tooltip_text="返回" if showing_code or not unavailable_code.is_empty() or transfer_peer!=0 or borrowing or (tab=="wallet" and not book.focus.is_empty()) else "返回联系人" if not selected.is_empty() else "主屏幕"; header.add_child(back)
 	if selected.is_empty():
 		var title=a.text(header,CODES[code_kind][0] if showing_code else "巨信钱包" if tab=="wallet" else "巨信",22); title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	else:
@@ -152,6 +156,7 @@ func conversation_workspace() -> VBoxContainer:
 	workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); workspace.offset_top=60; workspace.offset_bottom=-84
 	return workspace
 func go(value: String):
+	borrowing=false
 	book.reset()
 	(c_scroll() as ScrollContainer).scroll_vertical=0
 	last_contact=""
@@ -163,6 +168,7 @@ func page():
 	# Every view, including offline, QR and transfer views, consumes this revision.
 	# Otherwise tick() replaces its controls between mouse press and release.
 	last_revision=c.social.revision
+	gifts_stamp=hash(c.social.own.get("packets",[]))
 	code_texture=null
 	build_chrome()
 	if not unavailable_code.is_empty(): unavailable_code_page(); return
@@ -199,7 +205,14 @@ func page():
 			else: c.character_panel.c=c; c.character_panel.page(phone)
 		"wallet": wallet()
 func wallet():
-	balance_label=book.build(self)
+	if borrowing:
+		Finance.loans(self)
+	else: balance_label=book.build(self)
+
+func borrow_page():
+	borrowing=true
+	c_scroll().scroll_vertical=0
+	phone.open("juxin",false)
 
 func show_code(kind: String):
 	c_scroll().scroll_vertical=0
@@ -332,6 +345,11 @@ func tick():
 		refresh_code(); last_revision=phone.c.social.revision
 	if is_instance_valid(balance_label): balance_label.text=phone.c.social.formatted()
 	if tab=="chat" and not showing_code and transfer_peer==0:
+		var stamp=hash(phone.c.social.own.get("packets",[]))
+		if stamp!=gifts_stamp:
+			gifts_stamp=stamp
+			if not is_instance_valid(phone.apps.chat_body): phone.open("juxin",false); return
+			phone.apps.refresh_chat()
 		if phone.apps.chat_revision!=phone.c.services.revision: phone.apps.refresh_chat()
 		if not is_instance_valid(phone.apps.chat_body) and phone.apps.contact_signature!=phone.apps.contacts_revision(): phone.open("juxin",false); return
 	if transfer_peer!=0 and is_instance_valid(amount): return

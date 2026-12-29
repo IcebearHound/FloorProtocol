@@ -592,7 +592,7 @@ func _interaction_hint(key: String) -> String:
 		if path=="D1-05/flashlight":
 			if c.game.local_player.inventory.amount("flashlight",c.game.local_player)>0: return "[ E ] 试亮手电"
 			var quote=Rules.night_quote(c.public,"flashlight",int(c.social.money()))
-			if quote.cover==0: return "[ E ] 买手电 · ¥3"
+			if quote.cover==0: return "[ E ] 买手电 · ¥39"
 			return "[ E ] 凭单领手电" if quote.due==0 else "[ E ] 手电 · 自付 ¥%d　社区补 ¥%d"%[quote.due,quote.cover]
 		if path in ["D2-01/entry_camera","D2-01/side_camera"]:
 			c.camera_install.c=c

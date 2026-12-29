@@ -144,4 +144,4 @@ func _draw():
 		draw_rect(Rect2(tag.position,Vector2(4,tag.size.y)),CHERRY)
 		var y=tag.position.y+24.
 		draw_string(Fonts.BODY,Vector2(tag.position.x+10.,y),Rules.LABELS.get(key,item.name),HORIZONTAL_ALIGNMENT_LEFT,-1,18,INK)
-		draw_string(Fonts.INDEX,Vector2(tag.end.x-48.,y),"¥%d"%item.price,HORIZONTAL_ALIGNMENT_RIGHT,39.,20,CHERRY)
+		draw_string(Fonts.INDEX,Vector2(tag.end.x-69.,y),"¥%d"%item.price,HORIZONTAL_ALIGNMENT_RIGHT,60.,19,CHERRY)

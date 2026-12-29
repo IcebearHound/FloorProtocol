@@ -3,8 +3,8 @@ extends RefCounted
 ## animation phase and unfinished journeys are deliberately session-only.
 const KEYS=["board","motorcycle"]
 const INFO={
-	"board":{"name":"平衡车","title":"一线余光","to":"便利店前停车场","price":2,"pay":6,"distance":32.,"goal":Vector3(5.,.37,-65.),"bay":Vector3(-16.1,.165,-17.1)},
-	"motorcycle":{"name":"双座摩托车","title":"西线送电","to":"加油站外场","price":6,"pay":9,"distance":64.,"goal":Vector3(-102.,.01,18.6),"bay":Vector3(-18.55,.165,-17.1)}
+	"board":{"name":"平衡车","title":"一线余光","to":"便利店前停车场","price":899,"pay":180,"distance":32.,"goal":Vector3(5.,.37,-65.),"bay":Vector3(-16.1,.165,-17.1)},
+	"motorcycle":{"name":"双座摩托车","title":"西线送电","to":"加油站外场","price":6899,"pay":360,"distance":64.,"goal":Vector3(-102.,.01,18.6),"bay":Vector3(-18.55,.165,-17.1)}
 }
 const YAW=PI*.87
 const RADIUS=5.8
@@ -21,6 +21,7 @@ const TURNS={
 # Projection rather than a sequence of triggers also works after a detour,
 # a change of driver or a save made half way to the destination.
 static func guide(key: String,at: Vector3) -> Dictionary:
+	key=kind(key)
 	var point=Vector2(at.x,at.z)
 	var route=ROUTES[key]
 	var bay=INFO[key].bay
@@ -38,24 +39,45 @@ static func guide(key: String,at: Vector3) -> Dictionary:
 	var goal=route[next]
 	return {"text":TURNS[key][next],"offset":Vector3(goal.x-at.x,0,goal.y-at.z)}
 
+static func kind(key: String) -> String:
+	return key.get_slice("_",0)
+
+static func label(key: String) -> String:
+	return INFO[kind(key)].name+" #"+(key.get_slice("_",1) if "_" in key else "1")
+
+static func next_key(fleet: Dictionary,model: String) -> String:
+	if not fleet.has(model): return model
+	var index=2
+	while fleet.has(model+"_"+str(index)): index+=1
+	return model+"_"+str(index)
+
+static func starter(data: Dictionary,players: int):
+	if data.has("watch_round"): return
+	data.watch_round={}
+	var models=["board"] if players<=2 else ["board","motorcycle"] if players<=4 else ["motorcycle","motorcycle"]
+	for model in models:
+		var key=next_key(data.watch_round,model)
+		var at=INFO["board" if key=="motorcycle_2" else model].bay
+		data.watch_round[key]={"park":parking(at,YAW),"paid":false,"advance":0}
+
 static func available(data: Dictionary,key: String) -> bool:
-	if not INFO.has(key) or not data.has("five_day") or int(data.get("day",0)) not in [1,2,3,4]: return false
-	var f=data.five_day
-	return f.has("order") and f.event!="D1-04" and (key=="board" or int(data.day)>1)
+	return INFO.has(kind(key)) and data.has("five_day") and int(data.get("day",0)) in [1,2,3,4]
 
 static func assignment(data: Dictionary,key: String) -> bool:
 	if not available(data,key): return false
 	var f=data.five_day
-	return not data.get("watch_round",{}).get(key,{}).get("paid",false) and (key=="board" or f.event=="D2-03" or "D2-03" in f.history or int(data.day)>2)
+	var model=kind(key)
+	if not f.has("order"): return false
+	if model=="motorcycle" and f.event!="D2-03" and "D2-03" not in f.history and int(data.day)<=2: return false
+	for id in data.get("watch_round",{}):
+		if kind(id)==model and data.watch_round[id].paid: return false
+	return true
 
-static func due(data: Dictionary,key: String,balance: float) -> int:
-	# The price is fixed. The community advances any shortfall until the
-	# first signed receipt; even a broken-window run can buy the flashlight.
-	var reserve=3 if data.five_day.event=="D1-05" and not data.five_day.done.has("flashlight") else 0
-	return clampi(floori(balance)-reserve,0,INFO[key].price)
+static func due(_data: Dictionary,key: String,_balance: float) -> int:
+	return INFO[kind(key)].price
 
 static func payout(data: Dictionary,key: String) -> int:
-	return INFO[key].pay-int(data.watch_round[key].advance)
+	return INFO[kind(key)].pay-int(data.watch_round[key].advance)
 
 static func decode(value: Array) -> Vector3:
 	return Vector3(value[0],value[1],value[2])
@@ -65,13 +87,18 @@ static func parking(at: Vector3,yaw: float) -> Array:
 
 static func valid(data: Dictionary) -> bool:
 	var fleet=data.get("watch_round",{})
-	if not fleet is Dictionary or fleet.size()>2: return false
+	if not fleet is Dictionary: return false
 	for key in fleet:
-		if not INFO.has(key): return false
+		if not key is String or not INFO.has(kind(key)): return false
+		if key!=kind(key):
+			var n=key.get_slice("_",1)
+			if not n.is_valid_int() or int(n)<2 or key!=kind(key)+"_"+str(int(n)): return false
 		var rec=fleet[key]
-		if not rec is Dictionary or rec.size()!=3 or not rec.get("paid") is bool: return false
-		if not preload("res://scripts/campaign/phone_accounts.gd").integer(rec.get("advance")) or rec.advance<0 or rec.advance>INFO[key].price: return false
-		if not rec.get("park") is Array or rec.park.size()!=4: return false
+		if not rec is Dictionary or not rec.get("private",false) is bool or not rec.get("paid") is bool: return false
+		if not preload("res://scripts/campaign/phone_accounts.gd").integer(rec.get("advance")) or rec.advance<0 or rec.advance>(6 if kind(key)=="motorcycle" else 2): return false
+		if not rec.get("park") is Array: return false
+		if rec.park.is_empty() and rec.get("private",false): continue
+		if rec.park.size()!=4: return false
 		for n in rec.park:
 			if not (n is float or n is int) or not is_finite(n): return false
 		var at=decode(rec.park)

@@ -64,7 +64,7 @@ static func begin(model):
 	# Only new investigations issue personal rations, including after a checkpoint retry.
 	model.data.five_day.starter_rations=true
 	model.data.stage="home"; model.data.day=1; model.data.clock=0.0
-	model.data.funds=10
+	model.data.funds=preload("res://scripts/campaign/phone_accounts.gd").INITIAL_CENTS/100
 	model.data.home_tasks={"intro_required":false,"power_route":"balanced"}
 	model.data.visitor=2; model.data.cargo={}
 	close_other_exits(model.data)
@@ -791,6 +791,16 @@ const TASK_LABELS={
 }
 const UNSAFE_CHOICES=["D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open","D2-01/open","D4-01/open","D5-05/cross"]
 
+# One-off bounties ride on existing discoveries and dangerous encounters.
+const BOUNTIES={
+	"D1-02/private_call":["核实冒名线索",120],
+	"D2-02/wedge":["寻回巷内物证",260],
+	"D2-03/isolate":["紧急隔离",480],
+	"D3-03/window":["街景目击线索",180],
+	"D3-05/release":["锁罩照片稿酬",350],
+	"D4-02/lure":["远程诱离测试",600]
+}
+
 static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary) -> Dictionary:
 	var f=model.data.five_day; var task_id=str(task.id)
 	f.done[task_id]=true
@@ -798,6 +808,12 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	f.holds.erase(task_id)
 	var effects=apply_effects(model,event_id,task_id,who)
 	var message=task_receipt(event_id,task,f)
+	var bounty=BOUNTIES.get(event_id+"/"+task_id,[])
+	if not bounty.is_empty() and not f.failed and int(who.id)>0 and not model.wallet_actor.is_empty():
+		model.data.funds+=bounty[1]
+		if not model.data.has("wallet_log"): model.data.wallet_log=[]
+		model.data.wallet_log.append({"day":model.data.day,"delta":bounty[1],"balance":model.data.funds,"title":"社区悬赏 · "+bounty[0]})
+		message+="  ·  "+bounty[0]+" +¥"+str(bounty[1])
 	if event_id=="D4-02" and task_id in ["food","water"]:
 		message=f.counter_sale.text
 	model.record_activity(current(model.data).title,task.title,int(who.id),str(task.station))
@@ -825,14 +841,14 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	return result(true,message,effects)
 
 static func first_order_total(data: Dictionary) -> int:
-	return 24 if data.five_day.branches.get("broken_window",false) else 16
+	return 2*preload("res://scripts/campaign/item_catalog.gd").DEFINITIONS.camera.price+(180 if data.five_day.branches.get("broken_window",false) else 0)
 
 # Coverage is a direct payment to these two vendors, never a grant to a
 # wallet. The personal wallet adapter trades whole yuan and keeps the fen.
 static func night_quote(data: Dictionary,task: String,balance: int) -> Dictionary:
 	var f=data.five_day
 	var lamp=task=="flashlight"
-	var total=3 if lamp else first_order_total(data)
+	var total=preload("res://scripts/campaign/item_catalog.gd").DEFINITIONS.flashlight.price if lamp else first_order_total(data)
 	var due=clampi(balance,0,total)
 	# A callback predating the incident numbers still has the original
 	# household repair number. Never mint a new number while drawing a page.
@@ -861,7 +877,7 @@ static func special_guard(model,event_id: String,task_id: String,who: Dictionary
 		var quote=night_quote(model.data,task_id,int(model.data.funds))
 		if who.get("counterfoil","")!=quote.claim:
 			return result(false,"先在社区受理联上盖章，再确认自付金额。" if quote.cover>0 else "余额已变化，请重新核对订单。")
-	if key=="D1-05/flashlight" and not owns_flashlight(model.data,who) and int(model.data.funds)<3:
+	if key=="D1-05/flashlight" and not owns_flashlight(model.data,who) and int(model.data.funds)<39:
 		var order=f.get("order",{})
 		if order.get("status","")!="paid" or order.get("number","")!=f.codes.order:
 			return result(false,"先核对驿站的防护订单。")

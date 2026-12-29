@@ -6,21 +6,21 @@ static var icon_cache: Dictionary={}
 const STORY_ICONS=["portable_power","tester","strap","alley_module","repair_stock","evac_toolbox","window_boards","well_bypass","well_toolbox","hatch_brace","hatch_bar","contaminated_parcel","cloth","paper_map","wedge","medical_kit","medical_card","medical_record","blueprint","plate_rubbing","replacement_glass","fixed_alarm","care_kit","care_dressing","care_water","dirty_canvas"]
 static func survival_icon(key: String) -> Texture2D:
 	return Icons.survival_texture(key)
-const SHOP_ITEMS=["flashlight","food","water","bread","sandwich","muffin","battery","bandage"]
+const SHOP_ITEMS=["flashlight","food","water","bread","sandwich","muffin","battery","bandage","powerbank"]
 const DEFINITIONS={
 	"phone":{"name":"手机","icon":"phone"},
-	"powerbank":{"name":"充电宝 · 两次满充","icon":"powerbank","price":8},
-	"flashlight":{"name":"手电筒","icon":"flashlight","price":3,"vendor":"shop"},
-	"medicine":{"name":"生命恢复药","icon":"aid","price":6,"heal":55,"vendor":"pharmacy"},
-	"defibrillator":{"name":"便携起搏器","icon":"aid","price":18,"vendor":"pharmacy"},
-	"spiderbot":{"name":"SpiderBot 检修机器狗","icon":"spiderbot","price":12},
+	"powerbank":{"name":"充电宝 · 两次满充","icon":"powerbank","price":99},
+	"flashlight":{"name":"手电筒","icon":"flashlight","price":39,"vendor":"shop"},
+	"medicine":{"name":"生命恢复药","icon":"aid","price":36,"heal":55,"vendor":"pharmacy"},
+	"defibrillator":{"name":"便携起搏器","icon":"aid","price":4980,"vendor":"pharmacy"},
+	"spiderbot":{"name":"SpiderBot 检修机器狗","icon":"spiderbot","price":2980},
 	"food":Food.DEFINITIONS.food,
 	"water":Food.DEFINITIONS.water,
 	"rattle":{"name":"响瓶","icon":"rattle"},
-	"parts":{"name":"维修材料","icon":"parts","price":2},
-	"battery":{"name":"电池","icon":"battery","price":2},
-	"aid":{"name":"急救用品","icon":"aid","price":2,"heal":35},
-	"camera":{"name":"摄像头","icon":"terminal","price":3},
+	"parts":{"name":"维修材料","icon":"parts","price":28},
+	"battery":{"name":"电池","icon":"battery","price":8},
+	"aid":{"name":"急救用品","icon":"aid","price":25,"heal":35},
+	"camera":{"name":"摄像头","icon":"terminal","price":169},
 	"bread":Food.DEFINITIONS.bread,
 	"dumplings":Food.DEFINITIONS.dumplings,
 	"noodle_soup":Food.DEFINITIONS.noodle_soup,
@@ -28,7 +28,7 @@ const DEFINITIONS={
 	"sandwich":Food.DEFINITIONS.sandwich,
 	"muffin":Food.DEFINITIONS.muffin,
 	"curry":Food.DEFINITIONS.curry,
-	"bandage":{"name":"绷带","icon":"aid","price":3,"heal":22},
+	"bandage":{"name":"绷带","icon":"aid","price":6,"heal":22},
 	"radio":{"name":"电池收音机","icon":"radio"},
 	"dirty_laundry":{"name":"202 待洗衣物","icon":"dirty_laundry"},
 	"clean_laundry":{"name":"202 洗净衣物","icon":"clean_laundry"},

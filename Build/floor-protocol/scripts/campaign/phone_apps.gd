@@ -78,6 +78,10 @@ func tabs(parent: Control,items: Array,selected: String,callback: Callable,disab
 	var flow=HFlowContainer.new(); flow.add_theme_constant_override("h_separation",10); parent.add_child(flow)
 	for item in items:
 		var b=action(flow,item,callback.bind(item)); b.custom_minimum_size.x=105; b.disabled=item in disabled
+		if "蜂窝时长" in items:
+			flow.add_theme_constant_override("h_separation",5)
+			b.custom_minimum_size.x=90
+			b.add_theme_font_size_override("font_size",15)
 		if item==selected: b.add_theme_stylebox_override("normal",box(Color("28514f"),ACCENT,10))
 
 func heading(title: String,subtitle: String):
@@ -177,7 +181,7 @@ func upgrades():
 		var price=c.Progression.PRICES[tier] if tier<3 else 0
 		var b=action(body,"已达最高等级" if tier==3 else "训练 · ¥%s"%price,func(): c.request("upgrade",key+":"+str(tier)),"upgrades")
 		b.disabled=tier==3 or c.social.money()<price or c.paused or c.failure or not c.active
-		if tier<3 and c.social.money()<price: text(body,"还差 ¥%s，可通过邻里委托获得。"%(price-c.social.money()),14,MUTED)
+		if tier<3 and c.social.money()<price: text(body,"还差 ¥%s，可通过巡线、发现线索或交易赚取。"%(price-c.social.money()),14,MUTED)
 
 func wallet():
 	var balance=card(c.panel_body,"槐荫钱包","我的零钱")
@@ -200,12 +204,13 @@ func wallet():
 
 func shop():
 	var online=phone.online()
-	if not online: store_section="蜂窝时长"
-	tabs(c.panel_body,["商城","宠物寄养","蜂窝时长"],store_section,func(value): store_section=value; phone.open("shop",false),["商城","宠物寄养"] if not online else [])
+	if not online and store_section!="玩家升级": store_section="蜂窝时长"
+	tabs(c.panel_body,["商城","玩家升级","宠物寄养","蜂窝时长"],store_section,func(value): store_section=value; phone.open("shop",false); c.panel_body.get_parent().set_deferred("scroll_vertical",0),["商城","宠物寄养"] if not online else [])
 	if store_section=="蜂窝时长":
 		if c.five_day.enabled() and preload("res://scripts/campaign/watch_round.gd").available(c.public,"board"):
 			preload("res://scripts/campaign/watch_desk.gd").new().setup(self)
 		cellular_store(); return
+	if store_section=="玩家升级": upgrades(); return
 	if not online: offline(); return
 	if store_section=="宠物寄养": pets(); return
 	if c.five_day.enabled(): c.five_day.phone.render(self,"shop"); return
@@ -422,6 +427,7 @@ func messages():
 	for person in contacts():
 		if person.key==contact: selected=person
 	if selected.is_empty():
+		phone.juxin.Finance.packets(self,c.panel_body,true)
 		for person in contacts():
 			contact_row(c.panel_body,person)
 		return
@@ -440,6 +446,7 @@ func messages():
 		entry.text_submitted.connect(func(value): send_message(value))
 		var send=action(compose,"发送",func(): send_message(entry.text)); send.name="JuxinSend"; send.autowrap_mode=TextServer.AUTOWRAP_OFF; send.size_flags_horizontal=Control.SIZE_SHRINK_END; send.custom_minimum_size.x=64
 		entry.editable=phone.online(); send.disabled=not phone.online()
+		phone.juxin.Finance.composer(self,right,compose)
 		entry.tooltip_text="Enter 发送；私聊发给所选玩家，群聊发给在线队伍。"
 		var quick=HFlowContainer.new(); extras.add_child(quick)
 		for value in c.services.QUICK: action(quick,value,func(): send_message(value))
@@ -516,6 +523,7 @@ func refresh_chat():
 				if drafts.get(contact,"")==pending_message: drafts[contact]=""
 				if is_instance_valid(entry) and entry.text==pending_message: entry.text=""
 				pending_message=""
+		phone.juxin.Finance.packets(self,chat_body,false)
 	if chat_body.get_child_count()==0: text(chat_body,"暂无消息，向对方打个招呼吧。",17,MUTED)
 	if not c.services.error.is_empty(): text(chat_body,c.services.error,15,Color("f3bf85"))
 	chat_revision=c.services.revision

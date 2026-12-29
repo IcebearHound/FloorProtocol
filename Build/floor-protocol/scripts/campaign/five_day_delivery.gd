@@ -6,13 +6,23 @@ const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Market=preload("res://scripts/campaign/phone_market.gd")
 const SHIPPING=2
+const EXPRESS=50
+const RUSH="five_express_box"
+# v1 orders retain their original unit prices, including equipment refunds.
+const LEGACY={"water":2,"food":2,"bread":3,"battery":2,"parts":2,"aid":2,"camera":3,"powerbank":8,"spiderbot":12}
 const ACTOR="optional_courier"
 const PICKUP="five_extra_pickup"
 const PACKAGE="five_extra_package"
 const WAIT_SECONDS=18.0
 const OBSERVE_SECONDS=1.2
 const WINDOWS=["D2-02","D2-03","D3-02","D3-03","D4-02"]
-const GOODS=["water","food","bread","battery","parts","aid","camera","powerbank","spiderbot"]
+const AISLES={"补给":["water","bread","battery","parts","powerbank","camera","spiderbot"],
+	"餐食":["food","dumplings","noodle_soup","pizza","sandwich","muffin","curry"],
+	"医护":["bandage","aid","medicine","defibrillator"]}
+const GOODS=AISLES["补给"]+AISLES["餐食"]+AISLES["医护"]
+var aisle="补给"
+var rush_box: Node3D
+var rush_label: Label3D
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -58,26 +68,27 @@ static func remove(model,item: String) -> String:
 	s.cart[item]-=1
 	if s.cart[item]<=0: s.cart.erase(item)
 	s.revision+=1; return "已移除一件。"
-static func checkout(model,revision: String) -> String:
+static func checkout(model,revision: String,express: bool=false) -> String:
 	var d=model.data; var s=state(d)
 	if not selling(d): return "现在不再接普通外地订单；已付货物与社区现货记录仍保留。"
 	if not revision.is_valid_int() or int(revision)!=int(s.revision): return "队友已修改购物车，请核对后再付款。"
 	if s.cart.is_empty(): return "购物车为空。"
 	if s.orders.size()>=60: return "订单记录已满，请使用已有物资。"
-	var cost=total(s.cart)
+	var cost=total(s.cart,express)
 	for item in s.cart:
 		if not available(d,item,0): return "已有物资或待取货数量已变化，请调整购物车。"
 	# The first torch and fixed camera/glass order remain affordable.
-	if int(d.funds)-cost<3 and needs_lamp(d): return "请留出首晚手电筒的 ¥3。"
+	if int(d.funds)-cost<39 and needs_lamp(d): return "请留出首晚手电筒的 ¥39。"
 	if int(d.funds)<cost: return "余额不足，含运费合计 ¥%s。"%cost
 	s.serial+=1; d.funds-=cost
 	var number="HY-EX-%s-%03d"%[str(d.five_day.codes.order),int(s.serial)]
-	s.orders.append({"id":s.serial,"number":number,"day":int(d.day),"delivery_day":int(d.day)+1,"goods":s.cart.duplicate(),"paid":cost,"status":"ordered","attempts":0,"payer_wallet":model.wallet_actor})
+	s.orders.append({"id":s.serial,"number":number,"day":int(d.day),"delivery_day":int(d.day)+(0 if express else 1),"goods":s.cart.duplicate(),"paid":cost,"tariff":2,"express":express,"status":"express" if express else "ordered","attempts":0,"payer_wallet":model.wallet_actor})
 	s.cart={}; s.revision+=1
 	if not d.has("wallet_log"): d.wallet_log=[]
-	d.wallet_log.append({"day":d.day,"title":"额外网购 "+number+"（含运费）","delta":-cost,"balance":d.funds})
+	d.wallet_log.append({"day":d.day,"title":("同城急送 · " if express else "网购 · ")+number+"（含运费）","delta":-cost,"balance":d.funds})
 	if d.wallet_log.size()>100: d.wallet_log.pop_front()
 	mirror_checkpoint(model,-cost)
+	if express: return "已付 ¥%d（含急送 ¥50）· %s 已放在自家门口，靠近纸箱按 E 取件。"%[cost,number]
 	return "订单 "+number+" 已付款 ¥%s；第%s天到驿站，默认自提。需送到门口请用原通讯录预约，来访仍需核验。"%[cost,int(d.day)+1]
 static func order(data: Dictionary,id: int) -> Dictionary:
 	for row in state(data).orders:
@@ -94,11 +105,11 @@ static func describe(goods: Dictionary) -> String:
 	return "、".join(names)
 static func claim(model,row: Dictionary) -> String:
 	if not operating(model.data): return "当前配送与驿站领取已停止。未领取的额外订单含运费退款。"
-	if row.is_empty() or row.status not in ["station","door"]: return "没有可以领取的订单；无需重复付款。"
+	if row.is_empty() or row.status not in ["station","door","express"]: return "没有可以领取的订单；无需重复付款。"
 	var d=model.data; var equipment_credit=0; var granted=row.goods.duplicate()
 	for item in row.goods:
 		if item=="spiderbot" and d.spiderbot.get("owned",false):
-			equipment_credit=int(Catalog.DEFINITIONS.spiderbot.price); granted.erase(item)
+			equipment_credit=unit_price(row,"spiderbot"); granted.erase(item)
 		if item!="spiderbot" and total_owned(d,item)+int(row.goods[item])>12: return "共用库存已满，订单原样保留，腾出空间后再领取。"
 		var cp=d.get("checkpoint",{})
 		if item!="spiderbot" and cp.has("five_day") and total_owned(cp,item)+int(row.goods[item])>12: return "这批物资暂无法全部收妥，请先完成当前行动再来领取；货物继续为你保留。"
@@ -148,9 +159,13 @@ static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 	var cp=model.data.get("checkpoint",{})
 	if not cp.has("five_day"): return
 	model.settle_wallet()
+	# Money can cross wallets via gifts, shared collateral or a transfer.
+	# A paid checkpoint must not restore one half of that transaction.
 	if not model.wallet_actor.is_empty():
-		if not cp.has("personal_wallets"): cp.personal_wallets={}
-		cp.personal_wallets[model.wallet_actor]=preload("res://scripts/campaign/phone_accounts.gd").ensure(model.data,model.wallet_actor).duplicate(true)
+		for key in ["personal_wallets","watch_round","gifts","gift_serial","upgrades"]:
+			if model.data.has(key):
+				var value=model.data[key]
+				cp[key]=value.duplicate(true) if value is Array or value is Dictionary else value
 	var ledger=state(model.data).duplicate(true); ledger.visit={}
 	for row in ledger.orders:
 		if row.status in ["queued","reserved","door"]: row.status="station"
@@ -169,6 +184,8 @@ static func public_ledger(ledger: Dictionary) -> Dictionary:
 	view.get("visit",{}).erase("mimic")
 	for row in view.get("orders",[]): row.erase("payer_wallet")
 	return view
+static func unit_price(row: Dictionary,item: String) -> int:
+	return int(LEGACY.get(item,-1)) if not row.has("tariff") else int(Catalog.DEFINITIONS[item].price)
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary or not value.get("cart") is Dictionary or not value.get("orders") is Array or not value.get("visit") is Dictionary: return false
 	if value.orders.size()>60: return false
@@ -180,14 +197,21 @@ static func valid(value: Variant) -> bool:
 		if not row is Dictionary or not integer(row.get("id"),1,100000) or row.id in seen or row.id>value.serial: return false
 		seen.append(row.id)
 		if not row.get("number") is String or not row.number.begins_with("HY-EX-") or not valid_goods(row.get("goods"),false): return false
-		if row.get("status") not in ["ordered","station","queued","reserved","door","claimed","refunded"]: return false
-		if not integer(row.get("day"),1,4) or row.get("delivery_day")!=row.day+1 or not integer(row.get("attempts"),0,10000): return false
-		if not integer(row.get("paid"),2,10000): return false
-		var paid=SHIPPING
-		for item in row.goods: paid+=int(Catalog.DEFINITIONS[item].price)*int(row.goods[item])
+		if row.has("tariff") and row.tariff!=2: return false
+		var express=row.get("express",false)
+		if not express is bool or (express and not row.has("tariff")): return false
+		if express:
+			if row.get("status") not in ["express","claimed","refunded"]: return false
+		elif row.get("status") not in ["ordered","station","queued","reserved","door","claimed","refunded"]: return false
+		if not integer(row.get("day"),1,4) or row.get("delivery_day")!=row.day+(0 if express else 1) or not integer(row.get("attempts"),0,10000): return false
+		if not integer(row.get("paid"),2,1000000): return false
+		var paid=EXPRESS if express else SHIPPING
+		for item in row.goods:
+			if unit_price(row,item)<0: return false
+			paid+=unit_price(row,item)*int(row.goods[item])
 		if int(row.paid)!=paid: return false
 		if row.has("payer_wallet") and (not row.payer_wallet is String or row.payer_wallet.length() not in [0,64]): return false
-		if row.has("equipment_credit") and (row.status!="claimed" or row.equipment_credit!=Catalog.DEFINITIONS.spiderbot.price or not row.goods.has("spiderbot")): return false
+		if row.has("equipment_credit") and (row.status!="claimed" or row.equipment_credit!=unit_price(row,"spiderbot") or not row.goods.has("spiderbot")): return false
 		if row.has("station_examined") and not row.station_examined is bool: return false
 	var visit=value.visit
 	if not visit.is_empty():
@@ -208,6 +232,14 @@ func setup(world):
 	var approach=desk.get_parent().to_global(desk.get_meta("approach",desk.position))-c.ORIGIN
 	w.anchor(PICKUP,"额外订单 · 驿站自提",at,approach)
 	var doorstep=w.visitors.doorstep()
+	# Separate from both the mandatory delivery and a possibly hostile visitor.
+	var rush=doorstep+Vector3(-1.34,0,0)
+	w.anchor(RUSH,"同城急送",rush-Vector3.UP*.19,rush+Vector3(0,-.3,1))
+	c.targets[RUSH].get_child(0).shape.size=Vector3(.52,.4,.35)
+	rush_box=Carton.order(.5); w.root.add_child(rush_box)
+	rush_box.position=rush-Vector3.UP*.259
+	rush_box.rotation.y=PI
+	rush_label=Print.new().attach(rush_box,false,"同城急送",.5)
 	w.anchor(PACKAGE,"预约包裹",doorstep-Vector3.UP*.19,doorstep+Vector3(0,-.3,1))
 	c.targets[PACKAGE].get_child(0).shape.size=Vector3(.52,.4,.35)
 	parcel=Carton.order(.5); w.root.add_child(parcel)
@@ -220,7 +252,7 @@ func setup(world):
 	station_parcel.rotation.y=atan2(-toward.x,-toward.z)
 	station_label=Print.new().attach(station_parcel,false,"HY-EX-0000-000",.45)
 	if c.game.authority: state(c.model.data)
-func restore(): reader=null; parcel=null; label=null; grip=null; carried=null; carried_id=""; carried_label=null; station_parcel=null; station_label=null; observed.clear()
+func restore(): rush_box=null; rush_label=null; reader=null; parcel=null; label=null; grip=null; carried=null; carried_id=""; carried_label=null; station_parcel=null; station_label=null; observed.clear()
 func safe_window(data: Dictionary) -> bool:
 	if not operating(data) or data.five_day.event not in WINDOWS: return false
 	for key in data.five_day.get("world",{}).get("actors",{}):
@@ -254,7 +286,7 @@ func phone_allowed(id: int) -> bool:
 	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and c.phone_power.online(id)
 func reachable(id: int,key: String) -> bool:
 	var p=c.game.players.get(id); var target=c.targets.get(key)
-	var reach=2.2 if key in [PICKUP,PACKAGE] else c.Reach.RANGE
+	var reach=2.2 if key in [PICKUP,PACKAGE,RUSH] else c.Reach.RANGE
 	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and is_instance_valid(target) and c.Reach.accessible(p,target,reach)
 func optical_props() -> Dictionary:
 	var s=c.public.five_day.get("delivery",initial()); var visit=s.visit
@@ -298,9 +330,15 @@ func observe(delta: float) -> bool:
 	return changed
 func request(id: int,value: String,station: String):
 	var d=c.model.data; var s=state(d); var verb=value.get_slice(":",0); var argument=value.get_slice(":",1); var response=""; var title="预约包裹"
-	if verb in ["add","remove","checkout","dispatch","cancel","callback"] and not phone_allowed(id): c.send_message(id,"请用有电且联网的随身手机联系原站点。"); return
-	if verb in ["add","remove","checkout"]:
-		response=add(c.model,argument) if verb=="add" else remove(c.model,argument) if verb=="remove" else checkout(c.model,argument)
+	if verb in ["add","remove","checkout","express","dispatch","cancel","callback"] and not phone_allowed(id): c.send_message(id,"请用有电且联网的随身手机联系原站点。"); return
+	if verb in ["add","remove","checkout","express"]:
+		response=add(c.model,argument) if verb=="add" else remove(c.model,argument) if verb=="remove" else checkout(c.model,argument,verb=="express")
+	elif verb=="rush":
+		if station!=RUSH or not reachable(id,RUSH): c.send_message(id,"请到自家门外，靠近同城急送纸箱。"); return
+		var row=first_express(s)
+		if row.is_empty() or str(int(row.id))!=argument: return
+		title="急送签收 · "+str(row.number)
+		response=claim(c.model,row)
 	elif verb=="dispatch":
 		arrive(c.model); response=dispatch(c.model,int(argument))
 	elif verb=="cancel":
@@ -359,13 +397,22 @@ func request(id: int,value: String,station: String):
 		c.send_message(id,response,"activity")
 		c.model.record_activity(title,response,id,station)
 	w.commit()
+	if verb in ["express","rush"] and is_instance_valid(rush_box): refresh_express(state(d))
 	if c.panel.visible and c.modal_key in [PICKUP,"visitor",PACKAGE]: c.open_panel(c.modal_key)
 	elif c.panel.visible and c.modal_key=="handbook": c.handbook.open(c.handbook.page,false)
 func clue(data: Dictionary) -> String:
 	var s=state(data); var row=order(data,int(s.visit.get("order",0)))
 	if row.is_empty(): return "暂无包裹。"
 	return "门外保温箱：旧食品面单，速冻披萨。来人：借个箱子装的，你先开门。\n你的订单："+describe(row.goods)+"；单号 "+row.number if s.visit.mimic else "灰纸箱：House · "+row.number+"。\n面单货物："+describe(row.goods)+"。快递员愿意放下箱子，退到门外小路等候。"
+static func first_express(s: Dictionary) -> Dictionary:
+	for row in s.get("orders",[]):
+		if row.status=="express": return row
+	return {}
+
 func hint(key: String) -> String:
+	if key==RUSH and operating(c.public):
+		var row=first_express(c.public.five_day.get("delivery",{}))
+		if not row.is_empty(): return "[ E ] 取同城急送  ·  "+str(row.number)
 	if key==PICKUP and operating(c.public):
 		var boxes=c.public.five_day.get("delivery",initial()).orders.filter(func(row):return row.status=="station")
 		if boxes.is_empty(): return "[ Q ] 查待取件"
@@ -377,7 +424,11 @@ func input(event: InputEvent) -> bool:
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code not in [KEY_E,KEY_Q]: return false
 	var key=c.aim()
-	if key not in [PICKUP,PACKAGE] or hint(key).is_empty(): return false
+	if key not in [PICKUP,PACKAGE,RUSH] or hint(key).is_empty(): return false
+	if key==RUSH:
+		if code!=KEY_E: return false
+		c.request("five_delivery","rush:"+str(int(first_express(c.public.five_day.delivery).id)),RUSH)
+		return true
 	if code==KEY_E:
 		if key==PACKAGE: c.request("five_delivery","door_claim",PACKAGE)
 		else:
@@ -462,10 +513,17 @@ func move(body: CharacterBody3D,actor: Dictionary,delta: float):
 		if actor.phase=="waiting" and not visit.mimic:
 			actor["delivery_wait_seconds"]=minf(WAIT_SECONDS,float(actor.get("delivery_wait_seconds",0))+clampf(delta,0,.25))
 			if float(actor.delivery_wait_seconds)>=WAIT_SECONDS: actor.phase="leaving"
+func refresh_express(s: Dictionary):
+	var rush=first_express(s)
+	rush_box.visible=operating(c.public) and not rush.is_empty()
+	c.targets[RUSH].collision_layer=4 if rush_box.visible else 0
+	if rush_box.visible: rush_label.text="急送 "+str(rush.number).right(8)
+
 func visuals():
 	if not is_instance_valid(parcel): return
 	var s=c.public.five_day.get("delivery",initial()); var station=s.orders.filter(func(row):return row.status=="station")
 	var visit=s.visit; var actor=c.public.five_day.world.actors.get(ACTOR,{})
+	refresh_express(s)
 	var door=not visit.is_empty() and s.orders.any(func(row):return int(row.id)==int(visit.order) and row.status=="door")
 	c.targets[PICKUP].collision_layer=4 if operating(c.public) and not station.is_empty() else 0
 	c.targets[PACKAGE].collision_layer=4 if operating(c.public) and door else 0
@@ -549,7 +607,9 @@ func show_order(apps,row: Dictionary):
 	c.panel_body.add_child(body)
 	Market.Slip.new().stamp(body,row)
 	if not operating(c.public): return
-	if row.status=="station":
+	if row.status=="express":
+		apps.text(body,"已到家门口  ·  对准急送箱按 E 取件",16,apps.ACCENT)
+	elif row.status=="station":
 		var choices=apps.row(body)
 		var track=apps.action(choices,"导航自提",func():c.handbook.tracked_place=PICKUP; c.handbook.map_route_mode="task"; apps.phone.open("map",false),"map")
 		track.accessibility_name="地图追踪自提 "+row.number
@@ -570,16 +630,20 @@ func render_shop(apps):
 		Market.Tray.new().fill(c.panel_body,s.cart,SHIPPING,cost)
 		var available_cents=c.social.cents()
 		var hold=needs_lamp(data)
-		var enough=available_cents>=cost*100+(300 if hold else 0)
-		var text="支付 ¥%d"%cost
+		var enough=available_cents>=cost*100+(3900 if hold else 0)
+		var text="次日自提   ·   支付 ¥%d"%cost
 		if not enough:
-			text="首晚手电筒需留 ¥3" if hold and available_cents>=cost*100 else "还差 "+Accounts.money(cost*100-available_cents)
+			text="首晚手电筒需留 ¥39" if hold and available_cents>=cost*100 else "还差 "+Accounts.money(cost*100-available_cents)
 		# Bind the revision shown in THIS tray. A later remote edit must not
 		# silently retarget the click to a different team order.
 		var button=apps.action(c.panel_body,text,c.request.bind("five_delivery","checkout:"+str(s.revision),"phone_shop"))
 		button.accessibility_name="支付额外订单 ¥%s"%cost if enough else text
 		button.theme_type_variation="PhonePrimary"
 		button.disabled=not apps.phone.online() or not enough
+		var rush_cost=total(s.cart,true)
+		var express=apps.action(c.panel_body,"同城急送 ¥50   ·   立即到家门口   ¥%d"%rush_cost,c.request.bind("five_delivery","express:"+str(s.revision),"phone_shop"))
+		express.name="ExpressCheckout"
+		express.disabled=not apps.phone.online() or available_cents<rush_cost*100+(3900 if hold else 0)
 	if focus>0:
 		var featured=order(data,focus)
 		if not featured.is_empty(): show_order(apps,featured)
@@ -591,12 +655,13 @@ func render_shop(apps):
 		if s.cart.is_empty():
 			var head=apps.row(c.panel_body)
 			apps.text(head,"全队购物车",18,apps.ACCENT)
-			var fare=apps.text(head,"明早到站  ·  运费 ¥%s"%SHIPPING,15,apps.MUTED)
+			var fare=apps.text(head,"自提 ¥%s  /  急送 ¥50"%SHIPPING,15,apps.MUTED)
 			fare.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		apps.tabs(c.panel_body,AISLES.keys(),aisle,func(value): aisle=value; apps.phone.open("shop",false))
 		var grid=GridContainer.new(); grid.columns=3
 		grid.add_theme_constant_override("h_separation",7); grid.add_theme_constant_override("v_separation",7)
 		c.panel_body.add_child(grid)
-		for item in GOODS: product(apps,grid,item,data,int(s.cart.get(item,0)))
+		for item in AISLES[aisle]: product(apps,grid,item,data,int(s.cart.get(item,0)))
 	elif operating(data):
 		apps.text(c.panel_body,"首单核验后，可加购补给。",16,apps.MUTED)
 	elif not s.orders.is_empty():
@@ -606,8 +671,8 @@ func render_shop(apps):
 		for i in range(s.orders.size()-1,-1,-1):
 			if int(s.orders[i].id)!=focus: show_order(apps,s.orders[i])
 
-static func total(cart: Dictionary) -> int:
-	var cost=SHIPPING
+static func total(cart: Dictionary,express: bool=false) -> int:
+	var cost=EXPRESS if express else SHIPPING
 	for item in cart: cost+=int(Catalog.DEFINITIONS[item].price)*int(cart[item])
 	return cost
 

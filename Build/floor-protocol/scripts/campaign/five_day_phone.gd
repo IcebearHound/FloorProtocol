@@ -50,8 +50,8 @@ func render(apps,page: String):
 				apps.text(c.panel_body,"先给社区回个电话" if f.event=="D1-04" else "先确认巡查路线",17,apps.MUTED)
 		actions(apps,c.panel_body,"phone_shop")
 		if f.event=="D1-04": return
-		if not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
 		WatchDesk.new().setup(apps)
+		if not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
 		c.five_day.delivery.render_shop(apps)
 
 func records(apps,f: Dictionary):

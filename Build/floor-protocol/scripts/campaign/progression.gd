@@ -1,6 +1,6 @@
 extends RefCounted
 ## Shared campaign purchases. The expected tier makes repeated/stale clicks idempotent.
-const PRICES=[6,10,16]
+const PRICES=[180,420,880]
 const NAMES={"speed":"步伐训练","health":"身体韧性","stamina":"耐力训练","attack":"反击力量","sense":"危险感知"}
 static func level(data: Dictionary,key: String) -> int:
 	return clampi(int(data.get("upgrades",{}).get(key,0)),0,3)
@@ -30,7 +30,7 @@ static func buy(model,offer: String) -> String:
 	if tier>=3: return "此项能力已满级。"
 	if parts[1]!=str(tier): return "等级已更新，请查看最新价格。"
 	var price=PRICES[tier]
-	if model.data.funds<price: return "余额不足，完成邻里委托可获得报酬。"
+	if model.data.funds<price: return "余额不足，试试巡线或从巨信钱包借款。"
 	if not model.data.has("upgrades"): model.data.upgrades={}
 	model.data.funds-=price; model.data.upgrades[key]=tier+1
 	if not model.data.has("wallet_log"): model.data.wallet_log=[]

@@ -47,7 +47,7 @@ func reconcile():
 	if not c.game.authority: return
 	road.setup(c)
 	for key in fleet:
-		if vehicles.has(key): continue
+		if vehicles.has(key) or fleet[key].park.is_empty(): continue
 		var at=road.restore(key,fleet[key].park)
 		if not at.origin.is_finite(): continue
 		var v=create(key,at)
@@ -134,31 +134,39 @@ func transact(id: int,action: String,key: String,detail: String):
 
 func order(id: int,key: String,detail: String):
 	var data=c.model.data
-	var owned=data.get("watch_round",{}).has(key)
+	var fleet=data.watch_round
+	var buying=detail.begins_with("buy:")
+	if buying:
+		if key not in Round.KEYS or detail!="buy:%d:%d"%[Round.INFO[key].price,fleet.size()]:
+			c.send_message(id,"车库或报价已更新，请核对后购买。"); return
+		key=Round.next_key(fleet,key)
+	elif detail!="recall" or not fleet.has(key): return
 	var v=vehicles.get(key)
-	if owned and detail!="recall": c.send_message(id,"小队已经有这辆车了。"); return
-	if owned and v!=null and v.seats[0]!=0: c.send_message(id,"有人在车上，暂时不能调回。"); return
+	if v!=null and v.seats[0]!=0: c.send_message(id,"有人在车上，暂时不能调回。"); return
 	road.setup(c)
 	var at=road.bay(key,v)
-	if not at.origin.is_finite(): c.send_message(id,"车库前有障碍，腾出车位再试。"); return
-	var info=Round.INFO[key]
-	if not owned:
+	var stored=not at.origin.is_finite()
+	var title=Round.label(key)
+	if buying:
 		var token=c.member_tokens[id]
-		var due=Round.due(data,key,Accounts.ensure(data,token).cents/100.)
-		if detail!="buy:"+str(due):
-			c.send_message(id,"价格或余额有变，请重新打开商店核对。"); return
-		if due>0 and not Accounts.credit(data,token,-100*due,"槐荫值守 · "+info.name):
-			c.send_message(id,"扣款未完成，车辆尚未发出。"); return
-		if not data.has("watch_round"): data.watch_round={}
-		data.watch_round[key]={"advance":info.price-due,"paid":false,"park":[]}
-	if v!=null: v.relocate(at)
-	else: v=create(key,at)
-	park_record(v)
+		var due=Round.INFO[Round.kind(key)].price
+		if not Accounts.credit(data,token,-100*due,"社区购车 · "+title):
+			c.send_message(id,"余额不足，车辆尚未发出。"); return
+		var a=Accounts.ensure(data,token)
+		if not a.has("garage"): a.garage=[]
+		a.garage.append(key)
+		fleet[key]={"advance":0,"paid":false,"park":[],"private":true}
+	elif stored:
+		c.send_message(id,"车库前有障碍，腾出车位再试。"); return
+	if not stored:
+		if v!=null: v.relocate(at)
+		else: v=create(key,at)
+		park_record(v)
 	data.revision+=1
 	c.sync_state()
 	c.remember_members(false)
 	if not c.model.save_game(): c.send_message(id,c.model.error)
-	else: c.send_message(id,"%s已停在 101 车库前。靠近按 E 上车。"%info.name)
+	else: c.send_message(id,title+(" 已入库。车位腾空后可免费调出。" if stored else " 已停在 101 车库前。靠近按 E 上车。"))
 
 func nearest(p):
 	if vehicles.is_empty() or p.traversing or p.hidden or p.lift_riding or p.dev_flying or p.downed or p.captured: return null
@@ -191,7 +199,7 @@ func hint(p) -> String:
 	var why=blocked(p,v)
 	if not why.is_empty(): return why
 	if v.seats[0]!=0: return "[ E ] 坐上摩托车后座"
-	return "[ E ] 驾驶"+Round.INFO[v.key].name
+	return "[ E ] 驾驶"+Round.INFO[Round.kind(v.key)].name
 
 func attach(p,v,seat: int):
 	var rec=Rider.start(p,v,seat)
@@ -285,11 +293,11 @@ func drive(p,rec,dt: float):
 func sign_receipt(v):
 	var data=c.model.data
 	if not Round.assignment(data,v.key): return
-	var info=Round.INFO[v.key]
+	var info=Round.INFO[Round.kind(v.key)]
 	if absf(v.motion.speed)>.14 or v.meters<info.distance or v.frame.origin.distance_to(c.ORIGIN+info.goal)>Round.RADIUS: return
 	var id=v.seats[0]
 	if not c.member_tokens.has(id): return
-	var pay=Round.payout(data,v.key)+(1 if v.clean else 0)
+	var pay=Round.payout(data,v.key)+(60 if v.clean else 0)
 	if not Accounts.credit(data,c.member_tokens[id],pay*100,info.title+" · 巡线回执"): return
 	data.watch_round[v.key].paid=true
 	c.model.task_completed.emit(info.title,id)
@@ -302,7 +310,7 @@ func sign_receipt(v):
 	c.sync_state()
 	c.remember_members(false)
 	if not c.model.save_game(): c.send_message(id,c.model.error)
-	else: c.send_message(id,"%s · 回执已收，到账 ¥%d%s"%[info.title,pay,"（含平稳奖 ¥1）" if v.clean else ""])
+	else: c.send_message(id,"%s · 回执已收，到账 ¥%d%s"%[info.title,pay,"（含平稳奖 ¥60）" if v.clean else ""])
 
 func tick(dt: float):
 	if vehicles.is_empty(): return

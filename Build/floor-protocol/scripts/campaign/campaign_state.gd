@@ -62,7 +62,7 @@ var wallet_log_start=0
 const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 func begin_wallet(token: String):
 	if token.is_empty() or not wallet_actor.is_empty(): return
-	wallet_actor=token; wallet_legacy=int(data.get("funds",0)); wallet_log_start=data.get("wallet_log",[]).size()
+	wallet_actor=token; wallet_legacy=int(data.get("funds",0)); wallet_log_start=mini(99,data.get("wallet_log",[]).size())
 	data.funds=int(Accounts.ensure(data,token).cents/100); wallet_baseline=int(data.funds)
 func settle_wallet():
 	if wallet_actor.is_empty(): return
@@ -134,7 +134,7 @@ func public_view() -> Dictionary:
 	# Select before copying: private histories/checkpoints can grow throughout
 	# the campaign and used to be deep-copied then discarded every fixed tick.
 	var view=data.duplicate(false)
-	for key in ["personal_wallets","phone_profiles","replaced","checkpoint","members","nutrition_profiles","vitals_profiles","facility_snapshot","facility_players","facility_peers","facility_runtime","convoy_seats"]: view.erase(key)
+	for key in ["personal_wallets","gifts","gift_serial","phone_profiles","replaced","checkpoint","members","nutrition_profiles","vitals_profiles","facility_snapshot","facility_players","facility_peers","facility_runtime","convoy_seats"]: view.erase(key)
 	# Large, mostly stable branches use independent read-only copies. Everything
 	# else keeps the existing mutable deep-copy contract and refreshes every call.
 	var history=data.get("dialogue_log")
@@ -307,11 +307,11 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 			Household.ready(self)
 			if int(data.supplies.get(value,0))>0: return "背包里已经有手电筒，无需重复购买。"
 			if data.day==1 and not Household.evening(data): return "许店长正在整理照明用品。先替张阿姨送完包裹，傍晚再来。"
-			if data.funds<price: return "手电筒 ¥3；先完成 101 的代收包裹，可领取 ¥3 跑腿费。"
+			if data.funds<price: return "手电筒 ¥39；零钱不足，请先在巨信钱包周转。"
 			data.funds-=price; data.supplies[value]=1; data.home_tasks.flashlight_bought=true
-			fact("flashlight_receipt","便利店 / 首日照明采购","许店长当面试亮手电并装好电池，收款 ¥3。手电已放进背包；从快捷格或背包拿出，F 开关。")
+			fact("flashlight_receipt","便利店 / 首日照明采购","许店长当面试亮手电并装好电池，收款 ¥39。手电已放进背包；从快捷格或背包拿出，F 开关。")
 			return "手电筒已放入背包，夜间准备完成。按对应快捷格数字键拿出，或 B 打开背包装备；F 开关灯。"
-		if Household.needs_flashlight(data) and data.funds-price<3: return "先预留 ¥3 购买首日任务的手电筒，再采购其他用品。"
+		if Household.needs_flashlight(data) and data.funds-price<39: return "先预留 ¥39 购买首日任务的手电筒，再采购其他用品。"
 		if data.funds<price: return "余额不足。可查看家中储备，或完成委托赚取报酬。"
 		if value=="spiderbot":
 			if not data.has("spiderbot"): data.spiderbot=preload("res://scripts/campaign/spiderbot_rules.gd").initial()
@@ -509,7 +509,7 @@ func load_game(path: String="") -> bool:
 func valid(value: Variant) -> bool:
 	if not value is Dictionary or value.get("schema",0)!=SCHEMA or value.get("stage","") not in STAGES: return false
 	if not preload("res://scripts/campaign/physical_items.gd").valid(value): return false
-	if not Accounts.valid(value): return false
+	if not Accounts.valid(value) or not preload("res://scripts/campaign/neighborhood_bank.gd").valid(value): return false
 	if not preload("res://scripts/campaign/watch_round.gd").valid(value): return false
 	if not value.has("five_day") or not FiveDay.valid(value.five_day): return false
 	if not preload("res://scripts/campaign/river_fare.gd").valid(value): return false

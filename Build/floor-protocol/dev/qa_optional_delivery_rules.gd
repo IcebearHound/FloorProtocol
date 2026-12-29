@@ -39,15 +39,15 @@ func run():
 	var m=model(); var s=Delivery.state(m.data); var old=m.data.funds
 	Delivery.add(m,"battery"); Delivery.add(m,"camera")
 	var rev=str(s.revision); Delivery.checkout(m,rev)
-	check(s.orders.size()==1 and m.data.funds==old-7,"cart charges exact goods plus one shipping fee")
-	Delivery.checkout(m,rev); check(s.orders.size()==1 and m.data.funds==old-7,"stale and repeated checkout cannot charge twice")
+	check(s.orders.size()==1 and m.data.funds==old-179,"cart charges exact goods plus one shipping fee")
+	Delivery.checkout(m,rev); check(s.orders.size()==1 and m.data.funds==old-179,"stale and repeated checkout cannot charge twice")
 	check(s.orders[0].status=="ordered" and s.orders[0].delivery_day==3,"extra order is next-day station pickup, separate from fixed order")
 	Delivery.arrive(m); check(s.orders[0].status=="ordered","no early ordinary arrival")
 	m.data.day=3; Delivery.arrive(m); check(s.orders[0].status=="station","ordinary shipment arrives on next event day")
 	var before=m.data.supplies.battery; Delivery.claim(m,s.orders[0]); Delivery.claim(m,s.orders[0])
 	check(m.data.supplies.battery==before+1 and s.orders[0].status=="claimed","actual goods handed off once")
-	m.restore_checkpoint(); check(m.data.five_day.delivery.orders[0].status=="claimed" and m.data.funds==old-7 and m.data.supplies.battery==before+1,"story retry conserves paid ledger, money and one delivery")
-	check(m.data.wallet_log[-1].delta==-7,"story retry retains the payment receipt")
+	m.restore_checkpoint(); check(m.data.five_day.delivery.orders[0].status=="claimed" and m.data.funds==old-179 and m.data.supplies.battery==before+1,"story retry conserves paid ledger, money and one delivery")
+	check(m.data.wallet_log[-1].delta==-179,"story retry retains the payment receipt")
 	m=model(); m.data.funds=6; m.data.day=1; m.data.supplies.flashlight=0
 	Delivery.add(m,"water"); Delivery.checkout(m,str(Delivery.state(m.data).revision))
 	check(m.data.funds==6 and Delivery.state(m.data).orders.is_empty(),"optional checkout reserves first-night torch money even with explicit zero torch")
@@ -55,12 +55,12 @@ func run():
 	Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.data.day=3; Delivery.arrive(m)
 	Delivery.claim(m,Delivery.state(m.data).orders[0])
 	check(m.data.supplies.battery==10 and Delivery.state(m.data).orders[0].status=="station","checkpoint capacity cannot turn 12 restored stock into 13 through retry")
-	m=model(); m.data.funds=14; m._checkpoint() # ¥12 device + ¥2 freight; a fresh run has only ¥10.
+	m=model(); m.data.funds=2982; m._checkpoint() # ¥2980 device + ¥2 freight.
 	Delivery.add(m,"spiderbot"); Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.data.day=3; Delivery.arrive(m)
 	check(Delivery.state(m.data).orders.size()==1 and m.data.funds==0,"paid for one device and freight before the community grant")
 	m.data.spiderbot.owned=true; m.data.spiderbot.paired=true; m.data.spiderbot.packed=false
 	old=m.data.funds; Delivery.claim(m,Delivery.state(m.data).orders[0]); Delivery.claim(m,Delivery.state(m.data).orders[0])
-	check(m.data.funds==old+12 and m.data.spiderbot.paired and not m.data.spiderbot.packed,"community device acquired before old paid delivery receives one equipment credit without resetting device")
+	check(m.data.funds==old+2980 and m.data.spiderbot.paired and not m.data.spiderbot.packed,"community device acquired before old paid delivery receives one equipment credit without resetting device")
 	check(m.valid(m.data),"equipment credit and private optional ledger validate")
 	m=model(); Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.data.day=3; Delivery.arrive(m)
 	var host=Context.new(); host.model=m; var world=World.new(); world.c=host
@@ -111,7 +111,7 @@ func refund_to_absent_buyer():
 	var buyer="b".repeat(64); var collector="c".repeat(64)
 	for device in [true,false]:
 		var m=model(); m.local_wallet_token=collector
-		var account=Delivery.Accounts.ensure(m.data,buyer); account.cents=1800
+		var account=Delivery.Accounts.ensure(m.data,buyer); account.cents=300000
 		Delivery.Accounts.ensure(m.data,collector); m._checkpoint()
 		m.begin_wallet(buyer)
 		Delivery.add(m,"spiderbot" if device else "battery")
@@ -129,7 +129,7 @@ func refund_to_absent_buyer():
 			var host=Context.new(); host.model=m; var world=World.new(); world.c=host
 			var module=LocalDelivery.new(); module.w=world; module.c=host
 			m.data.day=5; module.tick(.1); module.tick(.1)
-		var expected=1600 if device else 1800
+		var expected=299800 if device else 300000
 		for state in [m.data,m.data.checkpoint]:
 			var balances=state.personal_wallets
-			check(balances[buyer].cents==expected and balances[buyer].ledger.size()==2 and balances[collector].cents==1000,"refund stays with the buyer in play and on retry; only freight retained for a claimed shipment")
+			check(balances[buyer].cents==expected and balances[buyer].ledger.size()==2 and balances[collector].cents==Delivery.Accounts.INITIAL_CENTS,"refund stays with the buyer in play and on retry; only freight retained for a claimed shipment")

@@ -43,7 +43,7 @@ static func kit_path() -> String:
 	return HERITAGE if ResourceLoader.exists(HERITAGE) else FLEET
 
 func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
-	key=kind; motor=kind=="motorcycle"; motion.motor=motor
+	key=kind; motor=kind.get_slice("_",0)=="motorcycle"; motion.motor=motor
 	if motor: seats=[0,0]
 	body=StaticBody3D.new()
 	body.name="PatrolBike" if motor else "PatrolBoard"
@@ -117,7 +117,7 @@ func mark_bay(chapter):
 	pad.mesh=builder.commit(); pad.material_override=paint
 	chapter.map.add_child(pad)
 	var route=preload("res://scripts/campaign/watch_round.gd")
-	pad.global_transform=Transform3D(Basis(Vector3.UP,route.YAW),chapter.ORIGIN+route.INFO[key].bay)
+	pad.global_transform=Transform3D(Basis(Vector3.UP,route.YAW),chapter.ORIGIN+route.INFO[route.kind(key)].bay)
 
 static func stroke(builder: SurfaceTool,from: Vector2,to: Vector2):
 	var line=(to-from).normalized().orthogonal()*.026

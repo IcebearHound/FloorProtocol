@@ -1,6 +1,6 @@
 extends "res://dev/qa_handset.gd"
 ## Normal D1-04 resume, recorded calls and real wallet purchases. Spend
-## whole yuan through the carrier, never edit a balance, order or task.
+## whole yuan on shares and carrier service, without editing balances.
 func opening_click(control: Control,label: String,refresh: Callable=Callable()) -> bool:
 	if control.name!="StoryFirstOrderCheckout":
 		return await super.opening_click(control,label,refresh)
@@ -9,6 +9,10 @@ func opening_click(control: Control,label: String,refresh: Callable=Callable()) 
 	var reference=c.public.five_day.world.community_call.incident
 	var available=c.social.cents()
 	var purchases=[]
+	if available>3000:
+		var mark=c.social.Bank.Market.quote(c.public,"612")
+		c.social.request("trade","市价买|612|%d|0"%((available-250)/mark))
+		available=c.social.cents()
 	for i in 18:
 		if available<250: break
 		var package="5" if available>=350 else "2"

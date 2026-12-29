@@ -24,6 +24,7 @@ const PATHS={
 	"shop":"M10 17h28l3 23H7z M18 19v-6a6 6 0 0 1 12 0v6",
 	"inventory":"M12 19q0-9 12-9t12 9v21H12z M18 10V7h12v3 M17 25h14v10H17z M18 18h12",
 	"notifications":"M11 33h26l-4-7v-7a9 9 0 0 0-18 0v7z M20 38q4 6 8 0",
+	"stocks":"M6 7v34h36 M10 29l10-11 7 6L41 8m-11 0h11v11 M15 36v-4m10 4v-6m10 6V24",
 	"network":"M18 6h12v9H18z M6 32h12v9H6z M30 32h12v9H30z M24 15v9m-12 8v-8h24v8",
 	"settings":"M8 13h11m7 0h14 M8 24h21m7 0h4 M8 35h5m7 0h20 M19 8h7v10h-7z M29 19h7v10h-7z M13 30h7v10h-7z"
 }
@@ -34,7 +35,7 @@ static var themes={}
 const TILES={
 	"juxin":"34866f","camera":"485777","news":"b75241","map":"3e7396",
 	"tasks":"bd7435","records":"806c9d","terminal":"3e7780","shop":"9f5348",
-	"inventory":"856a4e","notifications":"ad5045","network":"416897","settings":"646c7f"
+	"inventory":"856a4e","notifications":"ad5045","stocks":"156359","network":"416897","settings":"646c7f"
 }
 static func glyph(key: String,tile: bool=false) -> Texture2D:
 	var id=key+("/tile" if tile else "")

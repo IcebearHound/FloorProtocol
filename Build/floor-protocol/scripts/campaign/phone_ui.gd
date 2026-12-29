@@ -4,7 +4,7 @@ const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
-const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["network","联机管理"],["settings","设置"]]
+const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["network","联机管理"],["settings","设置"]]
 const WIDE_APPS=["map","news","records","monitor","spiderbot","gallery","network"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
 const INSPECTION_HEIGHT=222.0
@@ -17,6 +17,7 @@ var settings=preload("res://scripts/campaign/phone_settings.gd").new()
 var network=preload("res://scripts/campaign/phone_network.gd").new()
 var juxin=preload("res://scripts/campaign/phone_juxin.gd").new()
 var lock=preload("res://scripts/campaign/phone_lock.gd").new()
+var exchange=preload("res://scripts/campaign/phone_exchange.gd").new()
 var app_icons={}
 var debug_money: Label
 var debug_count: Label
@@ -94,6 +95,8 @@ func dispose():
 
 func signature() -> int:
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
+	if c.handbook.page=="shop" and apps.store_section=="玩家升级":
+		return hash([c.social.cents(),c.public.get("upgrades",{}),online()])
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
 	# A hand changing from torch to phone, hunger ticking, or another
 	# player's movement must not destroy the active still or tape player.
@@ -329,6 +332,7 @@ func open(page: String,sound: bool=true):
 	if page=="terminal" and c.phone_facility.active(): page="monitor"
 	elif page=="monitor" and c.active and (c.public.get("cameras",{}).is_empty() or not c.public.flags.get("terminal_unlocked",false)): page="terminal"
 	if page in ["messages","wallet","character","upgrades"]:
+		juxin.borrowing=false
 		if page!="wallet": juxin.book.reset()
 		juxin.tab={"messages":"chat","wallet":"wallet","character":"role","upgrades":"role"}[page]
 		if page=="upgrades": juxin.role_page="training"
@@ -455,6 +459,7 @@ func open(page: String,sound: bool=true):
 		"home": home()
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
+		"stocks": exchange.show(apps)
 		"records": apps.records()
 		"call":
 			if not c.five_day.enabled() or not c.five_day.phone.contact(self,true):
@@ -1190,6 +1195,7 @@ func tick():
 	if c.modal_key!="handbook" or not c.panel.visible: return
 	if c.handbook.page in ["setup","lock"]: lock.tick(); return
 	if c.handbook.page=="juxin": juxin.tick(); return
+	if c.handbook.page=="stocks": exchange.update(apps); return
 	if c.handbook.page in ["news","terminal","monitor","spiderbot"] and network_seen!=device_online(c.handbook.page):
 		if c.handbook.page=="spiderbot" and not device_online("spiderbot"): c.spiderbot.leave()
 		open(c.handbook.page,false); return

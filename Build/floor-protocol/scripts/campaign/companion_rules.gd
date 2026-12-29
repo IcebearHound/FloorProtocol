@@ -1,7 +1,7 @@
 extends RefCounted
 const KINDS=["dog","hound","shepherd"]
 const NAMES={"dog":"小黑","hound":"斑斑","shepherd":"阿牧"}
-const PRICES={"dog":24,"hound":18,"shepherd":24}
+const PRICES={"dog":480,"hound":380,"shepherd":480}
 const KENNEL_NOTES={
 	"dog":"最喜欢那只黄白相间的小球。",
 	"hound":"总把红圈藏在自己的小床里。",

@@ -15,15 +15,15 @@ func _initialize():
 	var f=data.five_day
 	expect(Rules.available(data,"shop") and "flashlight" not in Rules.goods(data,"shop"),"D1 no early flashlight")
 	expect(not Rules.refusal(data,"shop","flashlight",3000,true).is_empty(),"stale sale cannot bypass test")
-	expect(not Rules.refusal(data,"shop","bread",999,true).is_empty(),"no rounding cents into the spare money")
-	expect(Rules.refusal(data,"shop","bread",1000,true).is_empty(),"spare before repairs")
+	expect(not Rules.refusal(data,"shop","bread",54599,true).is_empty(),"no rounding cents into the spare money")
+	expect(Rules.refusal(data,"shop","bread",54600,true).is_empty(),"spare before repairs")
 	expect(not Rules.refusal(data,"gas_service","food",50000,true).is_empty(),"station catalogue")
 	f.event="D1-04"
 	for broken in [true,false]:
 		f.branches.broken_window=broken
-		var exact=300+100*Rules.FiveDay.first_order_total(data)
-		expect(not Rules.refusal(data,"diner_service","food",exact+199,true).is_empty(),"protect first order, broken window "+str(broken))
-		expect(Rules.refusal(data,"diner_service","food",exact+200,true).is_empty(),"allow surplus")
+		var exact=3900+100*Rules.FiveDay.first_order_total(data)
+		expect(not Rules.refusal(data,"diner_service","food",exact+2199,true).is_empty(),"protect first order, broken window "+str(broken))
+		expect(Rules.refusal(data,"diner_service","food",exact+2200,true).is_empty(),"allow surplus")
 	f.event="D1-05"; f.done={"map":true}
 	expect(not Rules.available(data,"shop"),"mission takes precedence")
 	f.done.flashlight=true; data.supplies.flashlight=1

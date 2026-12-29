@@ -241,6 +241,10 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 		preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
 	trace.mark("state")
 	game.start_round(int(model.data.seed),model.data.stage not in ["facility","complete"],model.data.stage=="facility")
+	if model.data.stage=="home":
+		rides.Round.starter(model.data,game.players.size())
+		if model.data.get("checkpoint",{}).has("five_day") and not model.data.checkpoint.has("watch_round"):
+			model.data.checkpoint.watch_round=model.data.watch_round.duplicate(true)
 	trace.mark("start_round")
 	enabled=true
 	_boot(model.public_view())
@@ -1495,7 +1499,7 @@ func release_fridges(id: int):
 	for station in fridge_users.keys(): close_fridge(id,station)
 
 func _perform_action(id: int,action: String,value: String,station: String):
-	if enabled and game.authority and game.players.has(id) and (action in ["phone_buy","cart_checkout","delivery_send"] or (action=="five_phone" and station in ["phone","phone_shop"]) or (action=="five_delivery" and value.get_slice(":",0) in ["add","checkout","dispatch","cancel","callback"])):
+	if enabled and game.authority and game.players.has(id) and (action in ["phone_buy","cart_checkout","delivery_send"] or (action=="five_phone" and station in ["phone","phone_shop"]) or (action=="five_delivery" and value.get_slice(":",0) in ["add","checkout","express","dispatch","cancel","callback"])):
 		phone_power.ensure(id)
 		if phone_power.docked(id): send_message(id,"手机在充电座上，请先拿起。"); return
 		var voice=(action=="five_phone" and station=="phone") or (action=="five_delivery" and value.get_slice(":",0)=="callback")
@@ -2971,6 +2975,7 @@ func tick(delta: float):
 	if game.authority:
 		detail=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if trace and get_meta("profile_fixed_detail",false) else null
 		model.data.clock+=delta; model.data.total_time+=delta; game.state.elapsed+=delta
+		social.bank.step(social)
 		if detail: detail.mark("fixed/time")
 		Nutrition.tick(model.data,delta,game.players,vitals.nutrition_protected_ids())
 		if detail: detail.mark("fixed/nutrition")

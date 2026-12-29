@@ -132,6 +132,7 @@ func separating(travel: Vector3,straight: bool) -> bool:
 	return escape
 
 func bay(key: String,vehicle=null) -> Transform3D:
+	key=Round.kind(key)
 	var info=Round.INFO[key]
 	var result=Transform3D(Basis.IDENTITY,Vector3.INF)
 	for offset in [Vector3.ZERO,Vector3.BACK*1.64,Vector3.BACK*3.2,Vector3.BACK*4.7]:
@@ -140,7 +141,7 @@ func bay(key: String,vehicle=null) -> Transform3D:
 	return result
 
 func restore(key: String,park: Array) -> Transform3D:
-	var start=candidate(key=="motorcycle",c.ORIGIN+Round.decode(park),park[3],except(null))
+	var start=candidate(Round.kind(key)=="motorcycle",c.ORIGIN+Round.decode(park),park[3],except(null))
 	if not start.origin.is_finite(): start=bay(key)
 	return start
 

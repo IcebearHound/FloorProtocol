@@ -72,7 +72,7 @@ func _draw():
 	if Round.assignment(c.public,vehicle.key): direction()
 
 func direction():
-	var info=Round.INFO[vehicle.key]
+	var info=Round.INFO[Round.kind(vehicle.key)]
 	var here=vehicle.frame.origin-c.ORIGIN
 	var guide=Round.guide(vehicle.key,here)
 	var diff=guide.offset
