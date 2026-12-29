@@ -10,9 +10,10 @@ const CREAM=Color("fff5d9")
 const AMBER=Color("ffbc41")
 const MINT=Color("80cfb8")
 # In/out points on the delivered 24 fps print (Tools/game/passenger-film).
-const LENGTH=1042./24.
+const LENGTH=1170./24.
 const MEAL_AT=654./24.
 const MEAL_LENGTH=166./24.
+const BEDSIDE_TICKET=Vector2(1057.,1142.)/24.
 const NOTICE_SECONDS=10.
 enum { APPROACH, LATCHED, SHOWING, CLOSING, CLOSED, REVEAL }
 var phase=APPROACH
@@ -186,10 +187,12 @@ func paint():
 			for i in lines.size(): text_at(lines[i],640,261+i*79,1220,32,CREAM)
 		else:
 			# Both slips carry this run's actual public wristband, before it
-			# has been issued. Never use a name, a network id or a save token.
+			# has been issued. The extra one comes back in the dark.
 			var at=(position_s-MEAL_AT)/MEAL_LENGTH*6.8
 			if at>3.61 and at<6.67: overprint(302)
 			if at>5.17 and at<5.86: overprint(476)
+			if position_s>=BEDSIDE_TICKET.x and position_s<BEDSIDE_TICKET.y:
+				overprint(476,Color("948f6c"))
 		if hint>0.:
 			text_at("A   跳过" if pad else "空格   跳过",1180,666,178,23,Color(CREAM,minf(hint*2.,.86)))
 	if aperture<1.:
@@ -199,8 +202,8 @@ func paint():
 			glass.draw_set_transform(edge,0.,Vector2.ONE*zoom)
 			door(side,half)
 
-func overprint(y: float):
-	glass.draw_rect(Rect2(224,y+1,125,40),Color("eadfbd"))
+func overprint(y: float,stock: Color=Color("eadfbd")):
+	glass.draw_rect(Rect2(224,y+1,125,40),stock)
 	text_at(serial,287,y+21,120,31,INK,PrintStyle.INDEX)
 
 func door(side: float,half: Vector2):

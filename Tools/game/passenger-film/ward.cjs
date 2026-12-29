@@ -136,7 +136,18 @@ module.exports = function ward(a) {
       box(379,18,345,448,gradient(0,464,night,'#518a86'));
       for(let i=0;i<6;i++)line(376+78*i,0,376+78*i,476,'#95d5cb49',3);
       line(360,258,763,258,mid,5);
-      fade(.51,()=>group(851-411*ramp(t,.14,3.18),253+5*sin(t*10),()=>a.staff('doctor',t+1.3),.88));
+      fade(.57,()=>group(851-544*ramp(t,.09,2.72),253+5*sin(t*10),()=>a.staff('doctor',t+1.3),.88));
+      // Someone is higher than the lintel. The head turns through the
+      // wrong quarter-circle as the doctor's hand leaves the dressing.
+      const near=ramp(t,1.73,2.45);
+      if(near>0){
+        fade(.73*near,()=>box(379,10,344,453,'#010a12'));
+        const hinge=ramp(t,2.17,3.5);
+        group(497+63*near,239*near-82,()=>a.visitor({
+          look:6*(1-ramp(t,2.62,2.68)),smile:.06+.52*hinge,open:.81,air:3*sin(9*t)
+        }),1.01+.24*hinge,2.78-1.39*hinge);
+        group(651,51*near-28,()=>a.hook(.83),-.83,0,1.24);
+      }
       box(379,19,345,444,'#09414c44');
       for(let i=0;i<3;i++)line(316+i*130,514,542+i*130,-10,'#eafff820',35);
       box(379,329,345,14,teal);
@@ -185,7 +196,7 @@ module.exports = function ward(a) {
     // A gloved hand presses the gauze down, then lifts clear.
     group(505+415*(1-bump(t,.83,1.68,2.15,3.08)),487-144*(1-bump(t,1,1.75,2.13,2.96)),()=>{
       p('M530 -110L150 -77L89 -26L136 53L533 32Q633 4 598 -88Z','#c2e2da');
-      p('M564 -175Q608 -101 585 -73L158 -84L124 6L520 -25Q610 -44 564 -175Z',pale);
+      p('M525 -114Q589 -112 595 -76L158 -84L124 6L520 -25Q578 -43 563 -97Z',pale);
       p('M165 -60L78 -58Q42 -75 -2 -50L-69 8Q-77 29 -54 26L-11 -2L-45 34Q-53 51 -32 50L13 26Q69 53 125 29L166 17Z','#77bdcd');
       p('M-29 30L13 -4M-8 28L26 0M53 28Q88 19 87 -6',blue,3.5);
       line(149,-75,169,27,teal,11);
@@ -319,9 +330,12 @@ module.exports = function ward(a) {
       });
       bowl(t);
     });
-    // The top ticket stays put; a second coupon slides out and back under the first.
-    if(extra>0)coupon(57,225+174*extra,1);
+    // The original stays put. The other gets collected from the wrong side.
+    const pulled=ramp(t,5.96,6.48);
+    if(extra>0)coupon(57-25*pulled,225+174*ramp(t,4.55,5.08)+255*pulled,1);
     coupon(57-488*(1-ramp(t,2.76,3.5)),225,0);
+    if(t>4.87&&t<6.56)group(204-25*pulled,585+243*(1-ramp(t,4.88,5.66))+255*pulled,
+      ()=>a.reach(sin(t*12)),.94,-.16);
     group(821,527,()=>{
       box(-160,-38,320,76,sea,38);
       center('每人一份',0,0,36,paper,1.4,'Hei',7);
@@ -336,6 +350,48 @@ module.exports = function ward(a) {
       box(-78,16,154,18,ink,6);
       lamp(-51,-42,10,lit);
     },s);
+  }
+  function hall(t) {
+    // One failed fluorescent tube. The stranger has her back to the room;
+    // it is the shoulder strap and the two slides that identify the coat.
+    const failing=ramp(t,1.63,1.85);
+    if(!failing)return;
+    fade(.48*failing,()=>box(611,-5,590,576,'#332e27'));
+    if(t>1.84){
+      const near=ramp(t,1.85,3.48), crane=ramp(t,2.23,3.08);
+      group(777-17*near,158+54*near,()=>{
+        p('M-48 405L-119 569L-8 529L40 397Z','#452f2d76');
+        for(let i of [-1,1]){
+          group(i*36,0,()=>{
+            p('M-37 178L26 190Q40 224 24 290L19 408L-17 410L-22 277Z',ink);
+            p('M-14 199L-32 204L-22 277L-17 410L-6 410L-7 274L-2 266Z',night);
+            box(-26,394,54,31,night,9);
+            box(-21,417,45,5,blue,2);
+          });
+        }
+        p('M-97 196Q-112 229 -101 289L-89 259L-86 297L-79 248L-72 270L-70 209ZM82 191Q83 249 95 283L96 252L110 305L109 264L123 286L116 211Z','#322526');
+        p('M-85 215L-64 124L-79 61Q-97 27 -31 13H30Q83 17 82 64L69 123L86 218Q27 236 -85 215Z',gradient(5,221,'#dda441','#bc752c','#804729'));
+        p('M-85 215L-66 126L-67 81L-37 170L-45 187L-12 217ZM68 79L68 137L17 154L39 130Z','#8a4727');
+        p('M-71 33Q-93 44 -96 97L-109 214L-71 222L-59 104L-60 57ZM76 34Q91 43 102 119L118 222L86 227L70 134L56 97Z','#995521');
+        p('M-72 39L-87 102L-83 182L-103 191L-97 113L-99 91Q-95 45 -72 39ZM83 54L94 172L111 190L102 117Z','#c58f30');
+        p('M-104 209L-72 216M83 217L116 212','#e9b974',4);
+        line(-57,30,72,204,night,19);
+        line(-51,36,65,194,blue,5);
+        p('M-47 6L-39 38L-4 52L43 10Z','#e7ba6b');
+        p('M-32 11L-27 -67H26L27 15L12 34H-30Z',night);
+        group(-18*crane,-56-27*crane,()=>{
+          p('M-90 82Q-67 32 -78 -32Q-72 -100 0 -100Q77 -93 79 -23Q78 40 94 72L64 87L56 67L47 91L-19 94L-63 87L-72 66L-77 85Z',night);
+          p('M-63 -69Q-89 -20 -72 51L-51 63Q-70 -4 -40 -82Z',blue);
+          for(let j=0;j<14;j++){
+            let x=j*9-58;
+            p('M'+x+' -66Q'+(x-15)+' -4 '+(x+4)+' '+(86-j%3*8),'#38606082',1.1);
+          }
+          line(41,-40,68,-16,gold,6);line(46,-53,74,-28,warm,5);
+        },.85,-1.54*crane);
+        for(let i=0;i<6;i++)p('M-65 -47 Q-84 7 '+(-55-crane*41)+' '+(13+i*5+19*crane),night,2);
+      },.64+.61*near);
+    }
+    fade(bump(t,1.63,1.85,1.9,2.08)*.89,()=>box(610,0,589,580,night));
   }
   function dorm(u) {
     const t=5.36*u, shut=ramp(t,2.18,3.99);
@@ -360,10 +416,11 @@ module.exports = function ward(a) {
       line(611,386,1186,386,'#ef9661',11);
       line(615,433,1181,433,'#ffe89d',8);
       line(615,496,1181,496,'#ffe89d',8);
+      hall(t);
     });
     box(618,547,566,49,gold);
     p('M622 568L1176 572L1320 632H148Z','#ffbe4a45');
-    // Two sets of shoes outside an empty corridor.
+    // Two sets of shoes stop outside the room.
     for(let i=0;i<4;i++){
       const x=749+i*66+(i>1?100:0);
       group(x,636-69*ramp(t,4.04+(i%2)*.18,4.55+(i%2)*.23),()=>{
@@ -422,8 +479,16 @@ module.exports = function ward(a) {
       line(80,517,487,517,teal,4);
     });
   }
+  const afterHours=require('./bedside.cjs')(a,coupon);
+  const endCard=require('./cut.json').at(-1);
+  const [cutIn,cutOut]=endCard.insert;
   function nightfall(u) {
-    const t=u*3.48;
+    const frame=Math.round(u*endCard.frames);
+    if(frame>=cutIn&&frame<cutOut)return afterHours.paint((frame-cutIn)/24);
+    // Hold the identical station card across the insert. When it comes
+    // back, the thirteenth light is still on but the window is empty.
+    const returned=frame>=cutOut;
+    const t=returned?3.45:frame*3.48/91;
     box(0,0,1280,720,gradient(0,612,ink,sea));
     dot(1065,147,124,'#ffe08a15'); dot(1065,147,101,'#ffe08a20'); dot(1065,147,85,paper);
     dot(1032,121,76,'#164d52');
@@ -456,7 +521,7 @@ module.exports = function ward(a) {
       box(x-46,507,92,73,ink);
       box(x-45,502,90,6,night);
       box(x-33,523,64,43,i===12?(t>2.42?gold:blue):t>(i%6)*.34+.36?blue:paper,5);
-      if(i===12&&t>2.42) {
+      if(i===12&&t>2.42&&!returned) {
         dot(x,538,7,night);
         p('M1197 564Q1194 544 1211 544Q1227 544 1224 564Z',night);
       }
@@ -474,5 +539,9 @@ module.exports = function ward(a) {
       for(const x of [-246,246])for(const y of [-51,84])rivet(x,y,4);
     });
   }
+  nightfall.front=u=>{
+    const frame=Math.round(u*endCard.frames);
+    if(frame>=cutIn&&frame<cutOut)afterHours.front((frame-cutIn)/24);
+  };
   return [desk,exam,meal,dorm,nightfall];
 };

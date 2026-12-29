@@ -12,6 +12,7 @@ const [project,command,source,out]=process.argv.slice(2);
 const fps=24;
 const a=press(project);
 Object.assign(a,require('./cast.cjs')(a));
+Object.assign(a,require('./visitor.cjs')(a));
 const draw=[...require('./commute.cjs')(a),...require('./ward.cjs')(a)];
 const {frame,c,mask,box,center,mark}=a;
 const start=[0];
@@ -49,6 +50,8 @@ function expose(frameNumber) {
     box(edge+48,0,3,614,index===3?sea:mint);
   } else next();
   caption(index,n);
+  // The last plate has ink on both sides of the subtitle bar.
+  if(draw[index].front) draw[index].front(n/duration);
 }
 
 async function bake() {

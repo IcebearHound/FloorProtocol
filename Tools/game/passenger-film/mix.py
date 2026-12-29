@@ -1,5 +1,5 @@
-"""Mix a mono car loudspeaker into a stereo train, desk, dining hall and room.
-All incidental sounds are original noise, impacts and decays. No score.
+"""The station PA, original foley and the bedroom's own knock recordings.
+The voice at the bedside is clipped from the instruction to close the door.
 """
 import argparse
 import json
@@ -14,6 +14,7 @@ CUT = json.loads(Path(__file__).with_name("cut.json").read_text("utf-8"))
 EDGES = np.cumsum([0] + [shot["frames"] for shot in CUT]) / FPS
 RNG = np.random.default_rng(7020)
 MIX = np.zeros((round(EDGES[-1] * RATE), 2), "float32")
+IN, OUT = EDGES[7] + np.array(CUT[7]["insert"]) / FPS
 
 
 def seconds(duration):
@@ -48,7 +49,71 @@ def knock(at, hz, gain, pan=0, life=.065):
     stamp(at, hit * np.minimum(1, t/.0014), gain, pan)
 
 
-def room():
+def insert(at, clip, gain, pan, speed=1., reverse=False):
+    src = clip[::-1] if reverse else clip
+    t = seconds((len(src) - 1) / speed / RATE)
+    sampled = np.interp(t * RATE * speed, np.arange(len(src)), src)
+    edge = np.minimum(1, np.minimum(t/.003, (t[-1]-t)/.026))
+    stamp(at, sampled * edge, gain, pan)
+
+
+def bedroom_sounds(project):
+    # The five taps have to be identifiable the next morning, not just
+    # a similar cadence played on another surface. Use the very same takes.
+    tracks = {}
+    for key in ["room_knock", "room_answer", "room_extra", "paper_throat",
+                "drawer_catch", "foil_press", "attack_breath", "cloth"]:
+        folder = "audio" if key in ("attack_breath", "cloth") else "night_round"
+        src = project / "assets" / folder / (key + ".wav")
+        with wave.open(str(src), "rb") as file:
+            if file.getsampwidth() != 2 or file.getnchannels() != 1 or file.getframerate() != RATE:
+                raise ValueError(f"Expect mono 48 kHz PCM16: {src}")
+            sound = np.frombuffer(file.readframes(file.getnframes()), "<i2").astype("float32")
+        tracks[key] = sound / max(1., np.abs(sound).max())
+    return tracks
+
+
+def whisper(line):
+    # Keep the exact syllables of '从里面'. Replace the periodic source
+    # with air, following the local spectral envelope of the PA recording.
+    syllables = line[round(4.053 * RATE):round(4.51 * RATE)]
+    span, stride = 1536, 240
+    win = np.hanning(span)
+    pad = np.pad(syllables, span//2)
+    duration = .78
+    layer = np.zeros(round(duration*RATE) + span)
+    kernel = np.hanning(13)
+    kernel /= kernel.sum()
+    rng = np.random.default_rng(13)
+    for pos in range(0, round(duration * RATE), stride):
+        source = int(pos * len(syllables) / (duration * RATE))
+        segment = pad[source:source+span] * win
+        power = np.abs(np.fft.rfft(segment))**2
+        tube = np.sqrt(np.convolve(power, kernel, mode="same"))
+        air = np.fft.rfft(win * rng.normal(size=span))
+        air /= np.sqrt(np.sum(win**2))
+        layer[pos:pos+span] += win * np.fft.irfft(tube * air)
+    layer = layer[span//2:-span//2]
+    voice = np.interp(np.linspace(0, len(syllables)-1, len(layer)), np.arange(len(syllables)), syllables)
+    tail = np.minimum(1., np.minimum(seconds(duration)/.019, (duration-seconds(duration))/.044))
+    layer = (layer + .39*voice) * tail
+    layer = .31 * np.tanh(layer*.246/np.sqrt(np.mean(layer**2)))
+    stamp(IN+2.866, layer, 1., .59)
+    stamp(IN+2.893, layer, .29, -.86)
+
+
+def strain(start, length, level, pan):
+    # Weight shifting on a cot: aperiodic stick/slip, then the slats settling.
+    t = seconds(length)
+    tension = noise(t, 15)
+    phase = np.cumsum((113 + tension * 34 + 23*t) / RATE * (2*np.pi))
+    strain = np.sin(phase) + .46*np.sin(2.18*phase) + .27*np.sin(4.3*phase)
+    shape = np.sin(t*np.pi/length)**1.6
+    rub = np.maximum(0., .37 + noise(t, 76) + tension*.21)
+    stamp(start, (strain + .13*noise(t, 3500))*shape*rub, level, pan)
+
+
+def room(tracks):
     # Blower/fan. Two dim reflections of the PA break up the dead center.
     duration = EDGES[-1]
     for x in [-.85, .85]:
@@ -99,15 +164,48 @@ def room():
     hush(at(6, .417), 1.6, 221, .038, .55)
     knock(at(6, 3.99/5.36), 102, .129, .53, .108)
     knock(at(6, 4.12/5.36), 334, .079, .59, .027)
-    # The dormitory answers exactly as safe07_knock.gd does: wait .96 s,
-    # repeat both taps at the same spacing, then add one after another .64 s.
-    # Let the extra knock light the thirteenth window.
-    second = at(7, 2.42/3.48) - (.96+.35+.64)
-    for tap in [second-.35, second]:
-        knock(tap, 184, .106, -.49, .052)
-    for offset in [.96, .96+.35, .96+.35+.64]:
-        knock(second+offset, 159, .106 if offset<1.9 else .125, .6, .085)
-    knock(duration-.59, 432, .045, -.2, .021)
+
+    # The next breath gets closer every time the glass goes dark.
+    breath = tracks["attack_breath"]
+    hush(at(1, .54), 2.98, 84, .098, -.11)
+    insert(at(1, .627), breath, .102, -.42, .72, True)
+    insert(at(1, .762), tracks["room_knock"], .069, -.29, .85)
+    for i in range(3):
+        insert(at(2, .75)+.119*i, tracks["drawer_catch"], .079, .56, 1.27-.18*i)
+    insert(at(2, .854), tracks["cloth"], .083, .55, .88)
+    insert(at(4, .51), tracks["room_answer"], .193, -.21, .77)
+    insert(at(4, .556), breath, .121, -.32, .61)
+    strain(at(4, .545), 1.27, .021, -.21)
+    insert(at(5, .875), tracks["paper_throat"], .194, -.72, 1.03)
+    insert(at(6, .318), tracks["drawer_catch"], .136, .75, 1.16)
+    hush(at(6, .3), 2.4, 135, .094, .42)
+    strain(at(6, .391), 1.45, .032, .57)
+    insert(at(6, .74), tracks["drawer_catch"], .136, .51)
+    # Match safe07_knock.gd: wait .96 s, copy the two taps, add an extra
+    # after .64 s. The last hit is on our side of the locked door.
+    second = EDGES[7] + 63/FPS - (.96+.35+.64)
+    for i in range(2):
+        insert(second-.35+i*.35, tracks["room_knock"], .35, -.63, 1.-.036*i)
+        insert(second+.96+i*.35, tracks["room_answer"], .365, .64, .99+.025*i)
+    insert(second+1.95, tracks["room_extra"], .419, -.09, .88)
+
+    insert(IN+.155, tracks["drawer_catch"], .182, -.68, .62)
+    insert(IN+.604, tracks["paper_throat"], .196, -.33, .726)
+    insert(IN+.922, tracks["cloth"], .091, -.52, .91)
+    strain(IN+.69, 1.85, .081, .48)
+    insert(IN+.96, breath, .166, .8, .63, True)
+    insert(IN+1.93, tracks["foil_press"], .135, .55, .62)
+    hush(IN+1.045, 2.18, 140, .045, .64)
+    knock(IN+2.095, 72, .153, .47, .11)
+    insert(IN+3.643, tracks["cloth"], .19, .29, 1.27)
+    insert(IN+3.819, tracks["room_extra"], .341, .2, .64)
+    insert(IN+3.784, breath, .374, -.51, .79)
+    strain(IN+3.702, .61, .127, .08)
+    # Hard edit back to the undamaged public address card.
+    left, right = round((OUT-.14)*RATE), round(OUT*RATE)
+    MIX[left:right] *= np.linspace(1, 0, right-left)[:, None]
+    knock(OUT+.115, 476, .062, -.24, .022)
+    knock(OUT+.185, 274, .04, .24, .019)
 
 
 def narration(ffmpeg, takes):
@@ -134,6 +232,8 @@ def narration(ffmpeg, takes):
             raise ValueError(f"Voice crosses cut {i}")
         sample = sample / np.sqrt(np.mean(sample**2))
         sample = np.tanh(sample * .219) * .58
+        if i == 6:
+            whisper(sample)
         stamp(at, sample, 1.)
         for delay, gain, pan in [(.026, .097, -.68), (.049, .084, .73), (.081, .048, .35), (.122, .03, -.3)]:
             stamp(at+delay, sample, gain, pan)
@@ -144,9 +244,10 @@ def main():
     ap.add_argument("ffmpeg")
     ap.add_argument("takes", type=Path)
     ap.add_argument("output", type=Path)
+    ap.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[3] / "Build/floor-protocol")
     args = ap.parse_args()
     narration(args.ffmpeg, args.takes)
-    room()
+    room(bedroom_sounds(args.project))
     peak = float(np.abs(MIX).max())
     print("peak", round(peak, 3), "RMS dBFS", round(10*np.log10(np.mean(MIX**2)), 1))
     if not .18 < peak < .96:

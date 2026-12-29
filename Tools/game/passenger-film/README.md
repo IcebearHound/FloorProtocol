@@ -9,11 +9,11 @@
 - `-Stage Arrival -CheckSkip` 在放映约一秒后跳过。接待区就绪且街区清理完毕才开门。日志中的 `after_skip_ms` 包括收拢车门、剩余清理和开门动画。
 - 单独检查焦点、跳过、断开、无片提示和非列车转场：用同一编辑器在独立的测试配置目录运行 `--path Build/floor-protocol --windowed --audio-driver Dummy --script res://dev/qa_safe07_film.gd -- --full-reel`。去掉 `--full-reel` 可只查控制。成功输出 `SAFE07_FILM_OK`。
 
-`scripts/campaign/safe07_film.gd` 只负责画面、声音和本机操作。名单、床位、伤情和物资仍由章节在到站时一次交接。加载器先让旧街区退出物理世界，放映时再逐帧释放旧节点。视频自带字幕，单独看时餐票号码打码；游戏在两张票停稳时印上本局的腕带号。
+`scripts/campaign/safe07_film.gd` 只负责画面、声音和本机操作。名单、床位、伤情和物资仍由章节在到站时一次交接。加载器先让旧街区退出物理世界，放映时再逐帧释放旧节点。视频自带字幕，单独看时餐票号码打码。游戏在配餐台的两张票上印出同一个本局腕带号；片尾第 13 张票回到床边时，号码不变。
 
 ## 重制短片
 
-游戏只需要 `Build/floor-protocol/assets/five-day/arrival/safe07.ogv` 和工程内的脚本。制作使用工程字体、原始分镜及本目录 `voice/` 中的八段干声。无需模型或网络服务。
+游戏只需要 `Build/floor-protocol/assets/five-day/arrival/safe07.ogv` 和工程内的脚本。重制使用工程字体、原始分镜和本目录 `voice/` 中的八段干声。混音复用游戏 `assets/night_round/` 下的 `room_knock`、`room_answer`、`room_extra`、`drawer_catch`、`paper_throat`、`foil_press` 以及 `assets/audio/` 下的 `attack_breath`、`cloth` 原始 WAV。无需模型或网络服务。
 
 在已拉取 Git LFS 资源的工程根目录，使用 Windows x64、Node.js 24.16.0、Python 3.10.20 和下面锁定的包。FFmpeg 7.1 沿用 `Prepare-CGMedia.ps1` 的工具版本。示例把制作依赖和混音放在独立临时目录，不写入游戏。
 
@@ -27,12 +27,14 @@ $python = "$work/py/Scripts/python.exe"
 $ff = & $python -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())"
 npm install --prefix $work --no-audit --no-fund --no-save '@napi-rs/canvas@1.2.1'
 $env:NODE_PATH = "$work/node_modules"
-& $python "$tool/mix.py" $ff "$tool/voice" "$work/mix.wav"
+& $python "$tool/mix.py" $ff "$tool/voice" "$work/mix.wav" --project $game
 if ($LASTEXITCODE -ne 0) { throw 'Check the last take and caption timing.' }
 node "$tool/bake.cjs" $game $ff "$work/mix.wav"
 ```
 
-`press.cjs` 和 `cast.cjs` 提供制版、人物和字体，`commute.cjs`、`ward.cjs` 分别画车程与入住。`cut.json` 按镜头记录帧数、旁白起点（秒）和字幕切点（镜头内秒）。可用 `node "$tool/bake.cjs" $game --frame 53 "$work/check.png"` 单看一帧。改时长时把烘焙输出的总帧、配餐起帧和配餐帧数同步到 `safe07_film.gd` 的三个放映时间，并查两张票的位置。拟音跟随镜头时间，门外的回应沿用 `safe07_knock.gd` 的停顿。
+`press.cjs` 和 `cast.cjs` 提供制版、人物和字体，`commute.cjs`、`ward.cjs` 分别画车程与入住。`visitor.cjs` 画车窗、隔离窗和寝室里反复出现的乘客，`bedside.cjs` 画床边的主观镜头。可用 `node "$tool/bake.cjs" $game --frame 1120 "$work/check.png"` 单看一帧。
+
+`cut.json` 按镜头记录帧数、旁白起点（秒）和字幕切点（镜头内秒）。末镜 `insert` 给出床边镜头在该镜内的起止帧（含起、不含止），画面和混音共用。改时长时把烘焙输出的总帧、配餐起帧和配餐帧数同步到 `safe07_film.gd`，并按票面停稳和离开画面的时刻更新 `BEDSIDE_TICKET`。敲门回应沿用 `safe07_knock.gd` 的停顿；重录第 6 段后，按新干声调整 `mix.py` 中 `whisper` 截取「从里面」的起止秒数。
 
 ### 只在重录时使用
 

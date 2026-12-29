@@ -181,12 +181,15 @@ module.exports = function commute(a) {
   function mobile(u) {
     const t=6*u;
     box(0,0,1280,720,gradient(0,612,'#f7eed8','#d9ddc9'));
+    const tunnel=bump(t,3.46,4.07,5.34,5.84);
     for(const x of [-424,274,972]){
       box(x-9,56,656,369,mid,40);
       mask(x,65,638,351,32,()=>{
         box(x,65,638,351,gradient(93,405,ink,mid));
         town(422,180-t*63,1.9,'#316f72','#9ed1b8');
         for(let i=0;i<5;i++)box(x+((t*151+i*237)%850)-200,163+i*15,170,3,mint);
+        // A tunnel kills the view beyond the glass, not the reflection.
+        fade(tunnel,()=>box(x,65,638,351,gradient(65,416,'#020f19',night)));
         for(let i=0;i<3;i++)line(x+52+i*240,348,x+200+i*240,98,'#ceeeda25',44);
       });
     }
@@ -198,7 +201,16 @@ module.exports = function commute(a) {
     },1,sin(t*3+x)*.034);
     box(0,0,1280,26,sea); box(0,27,1280,6,teal);
     // Glass eyes stay open when the commuter blinks.
-    fade(.38,()=>group(628,241,()=>a.face('resident',t,true),-.82,-.13,.82));
+    fade(.38*(1-tunnel),()=>group(628,241,()=>a.face('resident',t,true),-.82,-.13,.82));
+    mask(274,65,638,351,32,()=>{
+      const close=ramp(t,3.9,5.32), find=ramp(t,4.41,4.53), scale=.86+close*.34;
+      fade(tunnel*.87,()=>group(614-16*close,252-9*close,()=>{
+        p('M-152 268L-130 119L-37 80H37L116 105L166 233Z','#453f2e');
+        p('M-23 133L-82 100L-49 79L7 104L49 72L81 100L21 144Z','#536c65');
+        a.visitor({look:7*(1-find),down:3.4*(1-find),smile:-.33+.39*close,open:.78+.16*close});
+      },-scale,-.13+.09*close,scale));
+      for(let i=0;i<2;i++)line(370+i*228,434,586+i*228,48,'#d0f8ea16',i?63:21);
+    });
     line(1205,0,1205,618,ink,19); line(1202,0,1202,610,paper,6);
     group(340,305+sin(t*2)*3,()=>{
       p('M-214 355L-196 141Q-178 64 -49 58L49 58Q155 63 175 176L211 342Z',warm);
@@ -219,6 +231,7 @@ module.exports = function commute(a) {
       },1,-.08+.05*sin(t*2));
       group(-4,-42+4*sin(t*2),()=>a.face('resident',t),1.27,.08+.07*sin(t*2));
     });
+    fade(.28*tunnel,()=>box(0,0,1280,620,'#091521'));
     handset(t);
     enamel(36,42,461,95,sea);
     center('手机请随身保管',267,91,43,paper,1.5,'Hei',4);
@@ -321,6 +334,12 @@ module.exports = function commute(a) {
       });
       box(1651,512,549,61,night,8);
       const count=ramp(t,4.22,4.64);
+      // A hand tests the shutter from inside, with one last small tug.
+      const grip=bump(t,3.75,4.18,4.65,5.08);
+      if(grip>0)mask(1695,476,375,68,0,()=>{
+        box(1700,476,355,13*grip,night,6);
+        group(1852,478-64*(1-grip),()=>a.hook(sin(12*t)),1.71,.015,1.09);
+      });
       type('入库',1690,543,25,mint);
       center('物品    02',1876,542,26,paper,1);
       center('人员    0'+(count>.5?'1':'0'),2087,542,26,paper,1);
