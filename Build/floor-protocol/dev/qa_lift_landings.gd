@@ -35,6 +35,13 @@ func install(ctx) -> Node3D:
 	ctx.map.add_child(rig)
 	return rig
 
+func partition_ready(rig: Node3D,ctx: Context) -> bool:
+	var partition=rig.get_node_or_null("Landing6/NightShift")
+	if not is_instance_valid(partition) or not is_instance_valid(partition.door): return false
+	var door=partition.door
+	if not is_instance_valid(door.face) or door.chain.size()!=24 or partition.telltales.size()!=3: return false
+	return is_instance_valid(partition.target) and ctx.targets.get("duty_partition")==partition.target
+
 func aligned(rig: Node3D,at: int,opening: float) -> bool:
 	for index in range(-1,7):
 		var row=rig.get_node("Car" if index<0 else "Landing"+str(index))
@@ -58,6 +65,7 @@ func run():
 			lift.tick(.016)
 			check(aligned(rig,floor_id,amount),"cabin and exactly one landing follow the door threshold")
 			check(lift.carrier.face.at==floor_id and is_equal_approx(rig.get_node("Car").position.y,s.y),"display and car follow floor snapshot")
+	check(partition_ready(rig,ctx),"seventh landing installs Door 07, its chain, knock lights and target")
 	s.queue=[2]; s.intercom=1.
 	lift.tick(.016)
 	check(lift.carrier.face.busy and lift.carrier.face.lit==4,"cabin controls stay live at a stationary stop")
@@ -76,6 +84,7 @@ func run():
 	check(aligned(rig,0,1.),"reset restores the current landing without a state change")
 	rig.free(); rig=install(ctx); lift.tick(0.)
 	check(aligned(rig,0,1.),"replacement rig receives an identical snapshot")
+	check(partition_ready(rig,ctx),"replacement rig installs a complete Door 07 and rebinds the knock target")
 	ctx.map.free()
 	await process_frame
 	print("LIFT_LANDINGS ",checks," checks ",failures," failures")

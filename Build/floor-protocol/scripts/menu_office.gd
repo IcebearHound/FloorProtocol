@@ -18,6 +18,8 @@ const RACK_AT=Vector3(-3.498,2.429,-.791)
 var steel=finish("69716c",.49,.43)
 var black=finish("231e1a",.31)
 var wire=finish("181715",.07)
+# Door 07 needs brass here and on the seventh landing, which skips build_steps().
+var brass=finish("bf955a",.62,.32)
 var enamel=finish("33413e",.39,.56)
 var back: MeshInstance3D
 var corner: MeshInstance3D
