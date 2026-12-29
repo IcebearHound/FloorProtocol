@@ -104,6 +104,8 @@ Forward+ 默认开启 **FSR 2.2 质量**。已保存的档位（包括关闭）�
 
 ## 开发与导出
 
+**多会话协作时，以下验证和出包命令只在正式发布时集中执行一次。** 各模块提交源码和用例，列出待验收项。发布负责人固定候选提交，合并重复检查，遇到失败再把复现步骤和日志交给相应模块。修复后由同一负责人复测受影响的项目。详见[项目工作约定](AGENTS.md)。
+
 工程根目录是 `Build/floor-protocol/`，入口场景是 `scenes/startup.tscn`。请保留 `.uid`、`.import`、场景包和项目内的转换资源。仓库只收录游戏工程使用的资源，不含独立素材库、引擎、个人存档、旧试玩包或本机验收目录。第三方素材的使用和再分发遵循各自许可。请勿将它们另打包成素材库分发。
 
 编辑器和 Windows 发布模板都应报告 `4.9.dev.floorprotocol6.1d0a6fe97`。不要用官方 CI 标为 `Editor w/o deprecated code` 的编辑器替换，它关闭了旧动画兼容支持。首次导入完成后，关掉编辑器，在仓库根目录用 PowerShell 运行：
@@ -184,9 +186,9 @@ python Tools/game/Pack-GameRelease.py ../FloorProtocol-Windows --project Build/f
 python Tools/game/Verify-GamePackage.py ../FloorProtocol/FloorProtocol.pck --expected-feature five-day-original-v6-preview --installed
 ```
 
-## 发布大版本
+## 正式发布
 
-用 **GitHub CLI** 登录有发布权限的账号。大版本从同一份验收成品发布 ZIP 和[冰熊启动器渠道](Tools/game/icebear/README.md)；小改动正常推送，不重复打包。先把本次分卷解到空目录，复测解压出的 EXE。ZIP 更新说明第一行是标题（含版本号），正文附完整提交号、改动与解压步骤，不要放入测试存档或本机路径。
+用 **GitHub CLI** 登录有发布权限的账号。从同一份验收成品发布 ZIP 和[冰熊启动器渠道](Tools/game/icebear/README.md)。先把本次分卷解到空目录，复测解压出的 EXE。ZIP 更新说明第一行是标题（含版本号），正文附完整提交号、改动与解压步骤，不要放入测试存档或本机路径。
 
 ```powershell
 python Tools/game/Test-GamePlayer.py ../FloorProtocol/FloorProtocol.exe --case boot --output ../fp-check/installed
