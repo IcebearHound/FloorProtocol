@@ -134,7 +134,8 @@ func play_scene():
 	await shot("stamp")
 	if not await until(func():return journey.frame>=10.33,"see both leaves open"): return
 	await shot("opening")
-	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"controls back at reception",96.): return
+	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"reception committed after both gate receipts",96.): return
+	if not await wait_for(func():return not game.campaign_loading.busy,"controls back after the local intake film",65.): return
 	var trip_state=c.public.five_day.world.evacuation
 	check(trip_state.arrived and Line.projected(trip_state.junction,trip_state.manifest),"all original tickets and both film receipts")
 	check(p.rail_phase=="" and not is_instance_valid(journey.lens) and p.collision_mask==9 and p.camera.current,"free walking camera, no film over reception")

@@ -409,6 +409,9 @@ func visuals(s: Dictionary,delta: float):
 		beacon.open()
 	if beacon:
 		beacon.platform(self,j,p,show and not on_stage and not p.downed and not observing and not s.boarded,dt)
+	if cinema_id!=-1 and (not show or not on_stage or j.film.is_empty()):
+		# A pause or a missing passenger must never hide a live platform.
+		g.campaign_loading.gate_approach(0.,true)
 	if not on_stage or not show:
 		if lens: lens.suspend()
 		return
@@ -422,6 +425,14 @@ func visuals(s: Dictionary,delta: float):
 			frame=0.; receipt=0.
 		frame=minf(Line.MOVIE,frame+dt)
 		receipt-=dt
+		# The last shot of the receipt sequence is the only safe cut.
+		# The end of the seated ride still has interactive stops ahead.
+		var remaining=Line.MOVIE-frame
+		if remaining<=4.:
+			if not e.sound_arrived:
+				e.sound_arrived=true
+				g.sound.effect("metro_arrival",-19.)
+			g.campaign_loading.gate_approach(remaining)
 		# A late peer actually watches the ending, rather than joining the
 		# host's last frame. Wait for both the screen and the authority clock.
 		if frame>=Line.MOVIE and j.film.t>=Line.MOVIE and receipt<=0. and not j.film.seen.has(token):

@@ -3,11 +3,12 @@ extends Node
 ## No menu, release scene or player's campaign file is changed.
 
 const Items=preload("res://scripts/campaign/physical_items.gd")
+const Line=preload("res://scripts/campaign/night_junction.gd")
 
 func _ready():
 	var profile=OS.get_environment("APPDATA").replace("\\","/").simplify_path()
 	var isolated=profile.contains("/FloorProtocol-prepare-user-") and OS.get_user_data_dir().simplify_path().begins_with(profile+"/")
-	if not isolated or OS.get_environment("FLOOR_PROTOCOL_METRO_PREVIEW") not in ["Dawn","Facility"]:
+	if not isolated or OS.get_environment("FLOOR_PROTOCOL_METRO_PREVIEW") not in ["Dawn","Arrival","Facility"]:
 		push_error("Run Tools/game/Start-MetroPreview.ps1 to get a temporary profile.")
 		get_tree().quit(2)
 		return
@@ -41,6 +42,10 @@ func enter(game):
 	else:
 		place_at_dawn(c)
 		get_window().title="本层须知 · 五日末 · 槐荫里站 → SAFE-07（临时体验）"
+		if OS.get_environment("FLOOR_PROTOCOL_METRO_PREVIEW")=="Arrival":
+			place_at_gate(c)
+			if "--preview-check" in OS.get_cmdline_user_args(): await verify_arrival(game)
+			return
 	if "--preview-check" in OS.get_cmdline_user_args():
 		await verify(game,facility)
 
@@ -93,6 +98,139 @@ func place_at_dawn(c):
 	c.public=c.model.public_view()
 	c.equip_owned_item(1,"evac_toolbox")
 	w.update_visuals(0)
+
+func place_at_gate(c):
+	# One passenger has just walked through the correct gate. Leave the
+	# receipt shot, its acknowledgement and all of intake to the campaign.
+	var f=c.model.data.five_day
+	var e=c.five_day.evacuation
+	for key in ["batch","route","answer","terminal","medical","train","board"]: f.done[key]=true
+	var ride=e.state()
+	ride.pa_announced=true
+	ride.ride_seconds=e.Departure.DURATION
+	e.sound_boarded=true; e.sound_departed=true
+	for key in ["train","medical","board"]: e.effect("E-02",key,1)
+	e.initialize()
+	var j=ride.junction
+	while Line.train(j)!=Line.SAFE: j.wave+=1
+	var cursor=0
+	while Line.stop(j,cursor)!=Line.SAFE: cursor+=1
+	Line.start(j,c.member_tokens[1],cursor,Line.SAFE)
+	c.public=c.model.public_view()
+	e.restore_passenger(1)
+	Items.reconcile(c,1)
+	c.public=c.model.public_view()
+	c.five_day.update_visuals(0)
+
+var last_sample=0
+var sample_phase=""
+
+func profile_seam(label: String):
+	var now=Time.get_ticks_msec()
+	if last_sample and now-last_sample>160:
+		print("ARRIVAL_SEAM ",sample_phase," -> ",label," ms=",now-last_sample," nodes=",get_tree().get_node_count())
+	sample_phase=label
+	last_sample=now
+
+func verify_arrival(game):
+	var c=game.campaign
+	var before=weakref(c.map)
+	var loader=game.campaign_loading
+	var ok=c.five_day.evacuation.all_aboard() and c.model.valid(c.model.data)
+	print("ARRIVAL_BOARD aboard=",c.five_day.evacuation.all_aboard()," valid=",c.model.valid(c.model.data))
+	var start=Time.get_ticks_msec()
+	var last=start
+	var longest=0
+	var crossing=0
+	var covered=false
+	var revealed=false
+	var last_frame=-1.
+	var frames=0
+	var gap=0
+	var latched_at=0
+	var projection_at=0
+	var graphics=DisplayServer.get_name()!="headless"
+	var early=graphics and "--preview-skip" in OS.get_cmdline_user_args()
+	var skipped_at=0
+	var take_pictures=graphics and "--captures" in OS.get_cmdline_user_args() and OS.has_environment("FLOOR_PROTOCOL_QA_DIR")
+	var marks=[2.1,8.7,26.8,33.,38.]
+	var movie_time=-1.
+	var profile=graphics and "--profile-loading" in OS.get_cmdline_user_args()
+	if profile:
+		get_tree().physics_frame.connect(profile_seam.bind("physics"))
+		RenderingServer.frame_pre_draw.connect(profile_seam.bind("draw"))
+		RenderingServer.frame_post_draw.connect(profile_seam.bind("present"))
+	while c.map_kind=="home" or loader.busy:
+		await get_tree().process_frame
+		if profile: profile_seam("process")
+		var now=Time.get_ticks_msec()
+		var film=loader.arrival_film
+		if is_instance_valid(film):
+			if c.map_kind=="home" and film.is_visible_in_tree() and film.aperture<=.001: covered=true
+			if loader.busy:
+				if not latched_at: latched_at=last
+				longest=maxi(longest,now-last)
+				if now-last>180: print("ARRIVAL_GAP ms=",now-last," phase=",film.phase," position=",film.position_s)
+				if film.phase==film.SHOWING and film.has_picture():
+					if movie_time<0.:
+						movie_time=c.public.total_time
+						projection_at=now
+					if last_frame>.04: gap=maxi(gap,now-last)
+					ok=ok and (not before.get_ref() or not before.get_ref().is_inside_tree())
+					ok=ok and movie_time==c.public.total_time and film.player.bus==&"Voice" and film.serial=="S-"+str(c.public.code)
+					if int(film.position_s*24)>int(last_frame*24): frames+=1
+					last_frame=film.position_s
+					if take_pictures and not marks.is_empty() and last_frame>marks[0]:
+						arrival_still("frame-"+str(marks.pop_front()))
+					if early and last_frame>1.:
+						film.skip()
+						skipped_at=now
+						ok=ok and film.skipped and loader.busy
+				if film.phase==film.REVEAL and film.aperture>.3 and not revealed:
+					revealed=true
+					if take_pictures: arrival_still("reveal")
+		last=now
+		if loader.busy:
+			crossing+=1
+			ok=ok and game.ui_block and loader.visible
+		if now-start>180000: ok=false; break
+	if profile:
+		get_tree().physics_frame.disconnect(profile_seam.bind("physics"))
+		RenderingServer.frame_pre_draw.disconnect(profile_seam.bind("draw"))
+		RenderingServer.frame_post_draw.disconnect(profile_seam.bind("present"))
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	if graphics:
+		var end=skipped_at>0 if early else frames>100 and last_frame>preload("res://scripts/campaign/safe07_film.gd").LENGTH-.8
+		# A complete file is not a working transition if a frame sticks on
+		# screen. The seven-second brake cue starts four seconds before arrival.
+		var lead=projection_at-latched_at
+		var reel=covered and revealed and end and projection_at>0 and lead<4000 and gap<1000
+		print("ARRIVAL_FILM ok=",reel," pre_roll=",covered," reveal=",revealed," seconds=",last_frame," frames=",frames," lead_ms=",lead," max_frame_ms=",gap," after_skip_ms=",Time.get_ticks_msec()-skipped_at if early else 0)
+		ok=ok and reel and not is_instance_valid(loader.arrival_film)
+		if take_pictures: await arrival_still("landing")
+	else: ok=ok and crossing==0
+	var snapshot=c.State.new()
+	var saved=snapshot.load_game(c.model.save_path) and snapshot.data.stage=="intake"
+	var ride=c.public.five_day.world.evacuation
+	ok=ok and ride.arrived and Line.projected(ride.junction,ride.manifest) and game.local_player.rail_phase==""
+	print("ARRIVAL_STATE cover=",ok," saved=",saved," old=",before.get_ref()!=null," target=",c.targets.has("register")," ready=",c.safe07.enabled()," block=",game.ui_block," traversing=",game.local_player.traversing," goal=",c.safe_guidance().key," phone=",c.campaign_inventory.contents().get("phone")," cargo=",c.public.flags.get("custody_receipt",false)," history=",c.public.five_day.history.count("E-02"))
+	ok=ok and saved
+	ok=ok and not before.get_ref() and c.map_kind=="intake" and c.safe07.enabled() and c.targets.has("register")
+	ok=ok and not loader.visible and not game.ui_block and not game.local_player.traversing
+	ok=ok and c.safe_guidance().key=="register" and c.campaign_inventory.contents().get("phone")==1
+	ok=ok and c.public.flags.get("custody_receipt",false) and c.public.five_day.history.count("E-02")==1
+	c.update_stage()
+	ok=ok and not loader.busy
+	print("ARRIVAL_HANDOFF ok=",ok," ms=",Time.get_ticks_msec()-start," longest_ms=",longest," covered_frames=",crossing)
+	if ok: print("METRO_PREVIEW_OK")
+	else: push_error("Train failed to deliver the resident to reception")
+	game.request_quit()
+
+func arrival_still(tag: String):
+	await RenderingServer.frame_post_draw
+	var path=OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("arrival-"+tag+".png")
+	get_viewport().get_texture().get_image().save_png(path)
 
 func verify(game,facility: bool):
 	while game.campaign_loading.busy: await get_tree().process_frame

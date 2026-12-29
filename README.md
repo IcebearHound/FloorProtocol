@@ -62,6 +62,8 @@ GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试�
 
 只看五日末的末班车，双击 **本层须知五日末地铁.cmd**。你会带着工具箱站在槐荫里站接应处前，靠近并对准接应员，按 **E** 报到，**Q** 只看特写。运行 `./Tools/game/Start-MetroPreview.ps1 -CheckDoor` 可自动检查交图、回拨、送电、递卡和两侧开门键。这个入口只用临时存档，退出即清除。要看后续的设施撤离列车，运行 `./Tools/game/Start-MetroPreview.ps1 -Stage Facility`。
 
+想直接看进站后的交接，运行 `./Tools/game/Start-MetroPreview.ps1 -Stage Arrival`。全员过闸，转运回执盖章后，接着放映《SAFE-07 入住须知》。等短片放完，或按**空格**、**Esc** 或手柄 **A** 跳过，车门打开后就能去接待台签收。这个入口也用临时存档。
+
 跨网联机时，房主在 Windows 登录樱花启动器，建房后点 [樱花一键联机](Build/floor-protocol/回线开发版.md#房主用-sakurafrp-邀请外网同伴)。出现「外网地址与端口」后点「复制」，私发给队友。游戏不需要你选文件或输入密钥。源码预览首次使用前需[构建本地联机组件](Tools/game/sakura/README.md)。
 
 第一次选「开始调查」。如果已有调查记录，可以换一本空白卷。按 **Esc** 查看当前卷号和存入时间，绿色印章表示写入成功。联机时由房主保存。
@@ -119,6 +121,8 @@ Forward+ 默认开启 **FSR 2.2 质量**。已保存的档位（包括关闭）�
 这会检查动画和场景切换、试存档案、模拟备份写入失败，再开一局走到第一天取件前。每项测试退出后都会清理临时存档、截图和着色器缓存。只检查动画和加载时，去掉 `-Play`。
 
 检查槐荫里站时，`./Tools/game/Start-MetroPreview.ps1 -Check` 会进站并核验一次证件。改动站体、材质或视距后用 `-CheckViews`，它会额外用显卡渲染站台、车门和隧道的 66 个视角。若画面透出测试用的紫色天空，`METRO_LEAK` 会给出位置、朝向、远裁剪距离和漏色像素数。
+
+正式发布时检查到站交接用 `./Tools/game/Start-MetroPreview.ps1 -Stage Arrival -CheckViews`，从接应闸回执到交接区恢复操作。把 `-CheckViews` 换成 `-Check` 则只检查无窗口的进度交接与存档。[短片制作与放映检查](Tools/game/passenger-film/README.md)。
 
 改动交互、场景绘制、手机、背包、手持物或维修回放后，运行 `./Tools/game/Test-Game.ps1 -HotPaths`。这组无窗口检查会比对瞄准顺序、任务提示、搜索结果、物品归属、手持物绑定、回放姿态和各档画质的街景几何。
 

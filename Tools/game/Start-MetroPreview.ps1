@@ -1,14 +1,20 @@
 param(
-    [ValidateSet('Dawn','Facility')][string]$Stage='Dawn',
+    [ValidateSet('Dawn','Arrival','Facility')][string]$Stage='Dawn',
     [switch]$Check,
     [switch]$CheckDoor,
-    [switch]$CheckViews
+    [switch]$CheckViews,
+    [switch]$CheckSkip
 )
 
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+if ($CheckSkip) {
+    if ($Stage -ne 'Arrival') { throw 'Use -Stage Arrival to test skipping the film.' }
+    $CheckViews=$true
+}
 if ($CheckDoor -or $CheckViews) {
-    if ($Stage -ne 'Dawn') { throw 'The B10 platform check requires the Dawn station.' }
+    if ($CheckDoor -and $Stage -ne 'Dawn') { throw 'The B10 platform check requires the Dawn station.' }
+    if ($Stage -eq 'Facility') { throw 'Use Dawn for B10 sightlines or Arrival for the SAFE-07 film.' }
     $Check=$true
     Wait-EngineFence
 }
@@ -26,7 +32,7 @@ $oldStage=$env:FLOOR_PROTOCOL_METRO_PREVIEW
 try {
     $env:APPDATA=[IO.Directory]::CreateDirectory((Join-Path $profileRoot 'appdata')).FullName
     $env:LOCALAPPDATA=[IO.Directory]::CreateDirectory((Join-Path $profileRoot 'localappdata')).FullName
-    $env:FLOOR_PROTOCOL_METRO_PREVIEW=if ($Stage -eq 'Facility') { 'Facility' } else { 'Dawn' }
+    $env:FLOOR_PROTOCOL_METRO_PREVIEW=@{ Dawn='Dawn'; Arrival='Arrival'; Facility='Facility' }[$Stage]
     $log=Join-Path $profileRoot 'preview.log'
     $options='--windowed'
     $style='Normal'
@@ -40,7 +46,8 @@ try {
     $arguments='--log-file "'+$log+'" --path "'+$project+'" '+$options+' res://dev/preview_metro.tscn -- --development --five-day-dev'
     if ($Check) { $arguments+=' --preview-check' }
     if ($CheckDoor) { $arguments+=' --preview-release' }
-    if ($CheckViews) { $arguments+=' --preview-sightlines' }
+    if ($CheckSkip) { $arguments+=' --preview-skip' }
+    if ($CheckViews -and $Stage -eq 'Dawn') { $arguments+=' --preview-sightlines' }
     $game=Start-Process -FilePath $engine -WorkingDirectory $project -ArgumentList $arguments -WindowStyle $style -Wait -PassThru
     if ($game.ExitCode -ne 0) {
         if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 20 }
@@ -51,7 +58,7 @@ try {
             Get-Content -LiteralPath $log -Tail 30
             throw 'The physical handoff and screen door check did not pass.'
         }
-        if ($CheckViews) {
+        if ($CheckViews -and $Stage -eq 'Dawn') {
             $report=Select-String -LiteralPath $log -Pattern '^METRO_SIGHTLINES control=true views=\d+ failures=0$'
             if (!$report) {
                 Get-Content -LiteralPath $log -Tail 30
@@ -59,9 +66,17 @@ try {
             }
             Write-Host $report.Line
         }
+        if ($CheckViews -and $Stage -eq 'Arrival') {
+            $report=Select-String -LiteralPath $log -Pattern '^ARRIVAL_FILM ok=true '
+            if (!$report) {
+                Get-Content -LiteralPath $log -Tail 30
+                throw 'The arrival film did not cover the map change and return control.'
+            }
+            Write-Host $report.Line
+        }
         if (!(Select-String -LiteralPath $log -SimpleMatch 'METRO_PREVIEW_OK') -or (Select-String -LiteralPath $log -Pattern 'ERROR:|SCRIPT ERROR|leaked at exit')) {
             Get-Content -LiteralPath $log -Tail 30
-            throw "Failed to enter the $Stage platform."
+            throw "Metro preview failed: $Stage."
         }
         Write-Host "METRO_PREVIEW_OK $Stage"
     }

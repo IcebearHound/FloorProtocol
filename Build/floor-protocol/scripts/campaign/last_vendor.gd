@@ -8,7 +8,16 @@ const CREAM=Color("f8e1b7")
 const GRILLE=Color("537076")
 enum { BULB=20, PANE, FAILED }
 
+# The cabinet has a fixed palette. Reuse it across visits: releasing
+# the last copy of a Forward+ material during the film can synchronously
+# wait for its pending pipelines. Never cache the machine or its stock.
+static var finishes={}
+
 func surface(finish: int) -> StandardMaterial3D:
+	if not finishes.has(finish): finishes[finish]=make_finish(finish)
+	return finishes[finish]
+
+func make_finish(finish: int) -> StandardMaterial3D:
 	if finish==PANE:
 		var m=StandardMaterial3D.new()
 		m.albedo_texture=MIST

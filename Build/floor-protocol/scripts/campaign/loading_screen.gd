@@ -122,6 +122,66 @@ const SCENES=["res://scenes/neighborhood/huaiyin_v6.scn","res://scenes/safe07_in
 const LOBBY_SCENES={"loading_home":SCENES[0],"loading_intake":SCENES[1]}
 var lobby_destination=""
 var lobby_preparing=false
+var arrival_film
+var departing_street: Node3D
+
+func project_arrival():
+	if is_instance_valid(arrival_film): return
+	arrival_film=load("res://scripts/campaign/safe07_film.gd").new()
+	add_child(arrival_film)
+	arrival_film.mount(game)
+	panel.hide()
+
+func gate_approach(remaining: float,waiting: bool=false):
+	if busy or preloading or foreground_claimed or game.phase!="playing" or game.quitting: return
+	if DisplayServer.get_name()=="headless" or not RenderingServer.render_loop_enabled: return
+	if waiting:
+		if is_instance_valid(arrival_film):
+			arrival_film.hide()
+			hide()
+		return
+	project_arrival()
+	arrival_film.approach(remaining)
+	show()
+
+func leave_street(previous: Node3D):
+	crossing("intake","槐荫里")
+	if is_instance_valid(arrival_film) and arrival_film.phase==arrival_film.LATCHED:
+		departing_street=previous
+	else: previous.queue_free()
+
+# The retired map leaves the physics world in one piece. Destroying the
+# entire district in one delete-queue flush can stall the projector for
+# seconds. Walk the detached tree from the leaves up, on the main thread.
+func clear_street_slice(profile: bool):
+	var until=Time.get_ticks_usec()+(3200 if arrival_film.phase==arrival_film.SHOWING else 11000)
+	var node: Node=departing_street
+	while is_instance_valid(node):
+		while node.get_child_count()>0: node=node.get_child(-1)
+		var parent=null if node==departing_street else node.get_parent()
+		var label=str(node.name,"/",node.get_class()) if profile else ""
+		var start=Time.get_ticks_usec() if profile else 0
+		node.free()
+		if profile and Time.get_ticks_usec()-start>50000:
+			print("ARRIVAL_DRAIN ",label," parent=",parent," ms=",(Time.get_ticks_usec()-start)/1000.)
+		node=parent
+		if Time.get_ticks_usec()>=until: break
+
+func discard_street():
+	if not is_instance_valid(departing_street): return
+	if departing_street.is_inside_tree(): departing_street.queue_free()
+	else: departing_street.free()
+	departing_street=null
+
+func _exit_tree():
+	discard_street()
+
+func retire_arrival():
+	discard_street()
+	if not is_instance_valid(arrival_film): return
+	arrival_film.retire()
+	arrival_film=null
+	panel.show()
 
 # Live map changes commit the roster, spawn and save synchronously. Only
 # presentation may yield; never delay or repeat that authoritative commit.
@@ -138,6 +198,14 @@ func crossing(place: String,from: String,in_car: bool=false):
 	plate.present(place,from,true)
 	plate.cancel_label=""
 	caption.text={"intake":"核对接待名单","facility":"确认通行路线","metro":"开启站台照明"}[place]
+	# Only home -> intake via a completed train trip. Continue, joining
+	# mid-round and the other live transfers use their normal sheets.
+	var view=game.campaign.public
+	if place=="intake" and view.get("stage")=="intake" and "E-02" in view.get("five_day",{}).get("history",[]):
+		project_arrival()
+		arrival_film.latch()
+		pause_background()
+	else: retire_arrival()
 	show()
 	# Modal teardown and navigation refresh can run in this same tick.
 	complete_crossing.call_deferred(generation,place)
@@ -145,17 +213,34 @@ func crossing(place: String,from: String,in_car: bool=false):
 func complete_crossing(ticket: int,place: String):
 	if ticket!=generation: return
 	game.ui_block=true
+	var timing=preload("res://scripts/campaign/loading_trace.gd").new("arrival") if is_instance_valid(departing_street) else null
+	if is_instance_valid(departing_street):
+		# A final deferred skeleton update can still fire after tree exit.
+		defer_prepared_signals(departing_street)
+		departing_street.get_parent().remove_child(departing_street)
+		timing.mark("detach")
 	await get_tree().process_frame
 	if ticket!=generation: return
 	if place=="facility" and game.authority:
 		while ticket==generation and game.phase=="playing" and (not game.nav_ready or game.nav_subway_enabled!=game.subway.enabled):
 			await get_tree().process_frame
 	elif place=="intake":
+		if timing: timing.mark("settle")
 		await finish_sensors(ticket)
+		if ticket!=generation: return
+		if timing: timing.mark("sensors")
+		if is_instance_valid(arrival_film): arrival_film.roll()
+		while ticket==generation and is_instance_valid(arrival_film):
+			if is_instance_valid(departing_street):
+				clear_street_slice(timing.enabled)
+				if timing and not is_instance_valid(departing_street): timing.mark("retired")
+			elif arrival_film.phase==arrival_film.CLOSED: break
+			await get_tree().process_frame
 	if ticket!=generation: return
 	await first_sight(ticket)
 	if ticket!=generation: return
 	hide(); panel.modulate.a=1.
+	retire_arrival()
 	busy=false
 	var chapter=game.campaign
 	game.ui_block=chapter.active and is_instance_valid(chapter.panel) and chapter.panel.visible
@@ -789,11 +874,13 @@ func first_sight(ticket: int):
 	if ticket!=generation: return
 	var openness=0.
 	var reveal=.32 if plate.transferring else .18
+	if is_instance_valid(arrival_film): reveal=.82
 	while openness<1.:
 		await get_tree().process_frame
 		if ticket!=generation: return
 		openness=minf(1.,openness+minf(.05,get_process_delta_time())/reveal)
-		panel.modulate.a=1.-smoothstep(0.,1.,openness)
+		if is_instance_valid(arrival_film): arrival_film.reveal(smoothstep(0.,1.,openness))
+		else: panel.modulate.a=1.-smoothstep(0.,1.,openness)
 
 func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	# The shared session needs equipment and facility state even for residents.
@@ -1344,6 +1431,7 @@ func discard_map():
 	prepared_path=""
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func finish(playing: bool,keep_prepared: bool=false):
+	retire_arrival()
 	if is_instance_valid(panel): panel.modulate.a=1.
 	if is_instance_valid(plate): plate.cancel_label=""
 	if not lobby_destination.is_empty():

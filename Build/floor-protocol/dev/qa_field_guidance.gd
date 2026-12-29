@@ -44,6 +44,8 @@ func run():
 	repair.five_day.done.pliers=true
 	check(Rules.objective(repair,1).contains("Wi-Fi"),"next check replaces repair status")
 	var view={"stage":"intake","flags":{"register":false,"medical":false,"meal":false},"safe07":{"live":{},"activities":{}}}
+	var receipt=Guide.brief({"stage":"intake","five_day":{"history":["E-02"]}},"register")[1]
+	check(receipt.contains("B-07") and receipt.contains("副联"),"retain the luggage destination if the resident skips the train film")
 	for bed in 8:
 		var id=bed+1
 		var row={"bed":bed,"register":false,"medical":false,"meal_taken":false,"meal":false,"ready":false}
@@ -94,6 +96,9 @@ class LookGame extends Node:
 	var invert_y=false
 	var campaign
 
+class TaskPeer extends Node3D:
+	var peer_id=1
+
 class MapProbe extends "res://scripts/campaign/phone_ui.gd":
 	var opened=""
 	func open(page: String,_sound: bool=true): opened=page
@@ -101,6 +106,7 @@ class MapProbe extends "res://scripts/campaign/phone_ui.gd":
 func decision_test():
 	var chapter=preload("res://scripts/campaign/chapter_director.gd").new()
 	var shell=LookGame.new(); root.add_child(shell); chapter.game=shell
+	shell.local_player=TaskPeer.new(); shell.add_child(shell.local_player)
 	var handset=MapProbe.new(); var apps=handset.apps; apps.phone=handset; apps.c=chapter
 	chapter.five_day.c=chapter; chapter.model.begin(18)
 	for e in ["D3-01","D1-02","D1-03"]:

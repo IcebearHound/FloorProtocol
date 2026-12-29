@@ -142,9 +142,10 @@ func play_scene():
 	var arrival=func():
 		trip.advance(c)
 		return c.public.stage=="intake" and not p.traversing
-	var reached=await wait_for(arrival,"both clients recover controls after walking through the right gate and viewing the handoff",85.)
+	var reached=await wait_for(arrival,"both clients reach intake after walking through the right gate and viewing the handoff",85.)
 	trip.release()
 	if not reached: return
+	if not await wait_for(func():return not game.campaign_loading.busy,"local intake film releases the registration prompt",65.): return
 	check(s().arrived and s().manifest.size()==2 and s().watch.gone>=0.,"arrival preserves the real passenger count and outcome")
 	# The first stage update already drives input, before any new peer
 	# motion or a second action can refresh it.

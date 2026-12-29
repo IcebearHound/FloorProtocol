@@ -71,6 +71,7 @@ const DEFINITIONS={
 	"broadcast_voice":{"audio":"res://assets/five-day/broadcast-v19/main.wav","source":"User-approved Build/broadcast-video-v19/main.wav; exact supplied PCM, not regenerated"},
 	"broadcast_test_tone":{"audio":"res://assets/five-day/authored/broadcast-test-tone.wav","source":"Original exact-script Mandarin synthesis / original procedural foley; speech-plan.json, dev/build_five_day_audio.py, dev/build_five_day_speech.ps1"},
 	"siege_mouth_animation":{"scene":"res://assets/five-day/authored/siege_mouth_animation.tscn","source":"Original procedural lip deformation / indexed chicken with authored injury movement; dev/build_five_day_motion_assets.gd"},
+	"safe07_arrival":{"video":"res://assets/five-day/arrival/safe07.ogv","source":"Original onboard film: Tools/game/passenger-film; carriage PA, printed captions and foley"},
 	"broadcast_video_master":{"video":"res://assets/five-day/broadcast-v19/main_godot.ogv","source":"User-approved Build/broadcast-video-v19/main_godot.ogv; unchanged supplied film; legacy saves retain their original recording"},
 	"false_broadcast_video":{"video":"res://assets/five-day/broadcast-v19/night_godot.ogv","source":"User-approved Build/broadcast-video-v19/night_godot.ogv; wired speaker audio and record playback"},
 	"correction_broadcast_video":{"video":"res://assets/five-day/broadcast-v19/correction_godot.ogv","source":"User-approved Build/broadcast-video-v19/correction_godot.ogv; independent radio audio and record playback"},

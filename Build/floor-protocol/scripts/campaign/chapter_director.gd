@@ -2480,8 +2480,8 @@ func update_stage(force: bool=false):
 				if _five_day!=null:
 					five_day.evacuation.journey.clear()
 					five_day.evacuation.release_passengers()
-				game.campaign_loading.crossing("intake","槐荫里")
-			map.queue_free()
+				game.campaign_loading.leave_street(map)
+			else: map.queue_free()
 		var path="res://scenes/safe07_intake.tscn" if kind=="intake" else home_scene
 		map=game.campaign_loading.take_map(path)
 		var packed=load(path) if not is_instance_valid(map) else null

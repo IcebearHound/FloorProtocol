@@ -31,7 +31,7 @@ static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 		return ["听听门外的动静","有人自称陈医生，想让你开门。"]
 	match key:
 		"register":
-			if "E-02" in f.get("history",[]): return ["抵达 SAFE-07","清晨上的车，下车时天都黑了。\n签收时，给自己留一份清单。"]
+			if "E-02" in f.get("history",[]): return ["抵达 SAFE-07","清晨上的车，下车时天都黑了。\n物资在 B-07，签收后留好副联。"]
 			return ["办理入住","行李要寄存，凭清单才能取回。"]
 		"medical":
 			if not Intake.CounterService.record_for(view,patient).is_empty():

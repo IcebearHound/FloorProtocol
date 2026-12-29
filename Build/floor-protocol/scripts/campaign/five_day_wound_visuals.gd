@@ -27,6 +27,9 @@ var source_rig: Skeleton3D
 var meshes := []
 var bend_bones := []
 var pad_profiles := {}
+# Reuse only the program across the train handoff. Coverage and the fitted
+# geometry are specific to this arm and must not follow the next patient.
+static var gauze_program: Shader
 var local_cloth: MeshInstance3D
 var local_pad: MeshInstance3D
 var local_layers := false
@@ -427,8 +430,9 @@ func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool
 		pad_profiles[mode]={"cloth":gauze,"seam":outside,"bite":create_wound_patch(profile.foreground,center),"center":box.get_center(),"edge":box.end.z,"width":box.size.x,"tilt":atan2(front.end.z-back.end.z,.094)}
 	if not is_instance_valid(local_cloth):
 		local_cloth=MeshInstance3D.new(); local_cloth.name="FittedCloth"; dressing.add_child(local_cloth)
-		var cloth:=ShaderMaterial.new(); cloth.shader=Shader.new()
-		cloth.shader.code="""shader_type spatial;
+		if not gauze_program:
+			gauze_program=Shader.new()
+			gauze_program.code="""shader_type spatial;
 render_mode cull_disabled;
 uniform float wound_coverage = 1.0;
 uniform sampler2D weave : source_color, repeat_disable, filter_linear_mipmap;
@@ -450,6 +454,8 @@ void fragment() {
 	SPECULAR = .12;
 }
 """
+		var cloth:=ShaderMaterial.new()
+		cloth.shader=gauze_program
 		cloth.set_shader_parameter("weave",preload("res://assets/fieldwork/clinic_linen.png"))
 		local_cloth.material_override=cloth
 		local_pad=dressing.get_node("SealedPad").duplicate() as MeshInstance3D
