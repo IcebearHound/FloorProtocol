@@ -188,6 +188,16 @@ func courtyard_joins():
 	line("A04 western flare",Vector3(22.54,.15,38.2),Vector3(23.184,.3531,38.2))
 	line("A04 eastern flare",Vector3(24.404,.3531,38.2),Vector3(25.048,.15,38.2))
 	line("A07 to the switchyard",Vector3(-49,.155,37.4),Vector3(-49,.155,36.72))
+	var power=map.get_node("Buildings/A07")
+	for i in 3:
+		var y=.158+.214*i
+		var x=2.3096-.12321*i
+		for at in [Vector3(x,y,2.695),Vector3(-x,y,2.695),Vector3(-2.395,y,-2.46458+.12321*i)]:
+			var tread=map.to_local(power.to_global(at))
+			check(absf(support(tread)-tread.y)<.002,"A07 support at rung "+str(at))
+	for at in [Vector3(-1.79,.805,2.695),Vector3(1.79,.805,2.695),Vector3(-2.395,.805,-1.89)]:
+		var top=map.to_local(power.to_global(at))
+		check(absf(support(top)-top.y)<.002,"A07 support on landing "+str(at))
 	line("A08 west apron",Vector3(-53,.155,44),Vector3(-51.68,0,44))
 	line("A08 east apron",Vector3(-46.32,0,44),Vector3(-45,.155,44))
 	line("A09 north return",Vector3(-16,.155,43.4),Vector3(-16,.1434,44.6))

@@ -44,6 +44,7 @@ func check_street(lighting):
 		and home_finishes.any(func(m):return m.shader==preload("res://shaders/river_clapboard.gdshader"))
 		and home_finishes.any(func(m):return m.shader==preload("res://shaders/threshold.gdshader")),"paint, threshold and slate follow the real house datum")
 	check_roofs(cladding)
+	check_services(cladding)
 	var entrance=c.map.get_node("Ground/SiteLandscape/AccessRoutes/A02_DoorWalk")
 	var plaza=c.map.get_node("Ground/GardenLandscape/LevelPaving")
 	if not plaza.is_visible_in_tree(): plaza=c.five_day.root.get_node("ServiceMaintenanceWell/LevelPaving")
@@ -109,6 +110,9 @@ func check_street(lighting):
 		if event in ["D1-02","D1-04","D3-06"]:
 			await shot("post-"+event,home.to_local(c.ORIGIN+Vector3(-13.3,1.72,-.4)),home.to_local(c.ORIGIN+Vector3(-13.25,6,78)))
 		if event=="D1-02":
+			await shot("yard-east",home.to_local(c.ORIGIN+Vector3(-44.59,1.77,38.1)),home.to_local(c.ORIGIN+Vector3(-47.36,1.23,35.03)))
+			await shot("yard-braces",home.to_local(c.ORIGIN+Vector3(-45.22,1.67,48.4)),home.to_local(c.ORIGIN+Vector3(-48.89,2.21,44.9)))
+			await shot("yard-distant",home.to_local(c.ORIGIN+Vector3(37.,23.,48.8)),home.to_local(c.ORIGIN+Vector3(-49.,5.78,44.)))
 			await shot("grocery-floor",home.to_local(c.ORIGIN+Vector3(11.8,2.23,-75.48)),home.to_local(c.ORIGIN+Vector3(11.6,.7,-78.25)))
 			await shot("wash-house-floor",home.to_local(c.ORIGIN+Vector3(-40.75,1.64,-70.33)),home.to_local(c.ORIGIN+Vector3(-41.47,.14,-72.01)))
 			await shot("ward-"+event,home.to_local(c.ORIGIN+Vector3(-78.4,1.46,-25.63)),home.to_local(c.ORIGIN+Vector3(-74.6,1.82,-23.17)))
@@ -146,6 +150,31 @@ func check_roofs(cladding: Array):
 		check(count==5 and slate in cladding and slate.shader==roofs.SLATE and slate.get_shader_parameter("lodgings")==(key=="A03")
 			and metal.mesh==shared and shared.get_surface_count()==1 and metal.get_child_count()==0
 			and metal.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,key+" five weathered roof planes, one shared set of receding caps")
+
+func check_services(cladding: Array):
+	var utility=preload("res://scripts/campaign/service_corner.gd")
+	var booth=c.map.get_node("Buildings/A07")
+	var tower=c.map.get_node("Buildings/A08")
+	var west=booth.get_node("SideWall_002")
+	var east=booth.get_node("EastFlutes")
+	var panel=west.get_active_material(0)
+	check(east.mesh==west.mesh and east.get_active_material(0)==panel and panel in cladding
+		and east.transform.is_equal_approx(Transform3D(Basis.from_scale(Vector3(-1,1,1)),Vector3.ZERO)*west.transform)
+		and not east.has_node("AssetCollision"),"A07 folded sides share the pressing, with no second collision in the service opening")
+	var platform=booth.get_node("FrontPlatform").get_active_material(0)
+	check(platform==booth.get_node("SidePlatform").get_active_material(0) and platform in cladding
+		and platform.get_shader_parameter("finish")==utility.DECK and platform.get_shader_parameter("relief")!=null
+		and booth.get_node("Base_002").visibility_range_end==0.,"A07 fronts, three flights and side landing share the measured wet tread; the solid backing never drops")
+	var stand=tower.get_node("Standpipe")
+	var stock=tower.get_children().filter(func(piece):return piece is MeshInstance3D and piece.has_meta("source_node"))
+	check(stock.size()==38 and stock.all(func(piece):return not piece.visible and piece.has_node("AssetCollision"))
+		and stand.is_visible_in_tree() and stand.visibility_range_end==0. and stand.mesh.get_surface_count()==1
+		and stand.mesh.surface_get_array_index_len(0)==5034 and stand.get_aabb().end.y>11.52
+		and stand.material_override in cladding and utility.NAMES.all(func(key):return stand.material_override.get_shader_parameter(key)!=null),
+		"A08 keeps the original six sheets and all 1,678 triangles together from the feet to the roof")
+	for piece in [booth.get_node("RoofReturns"),tower.get_node("TiePlates")]:
+		check(piece.get_meta("optical_only",false) and piece.mesh.get_surface_count()==1 and piece.visibility_range_end<50.
+			and piece.get_child_count()==0,"one receding service trim without extra bodies: "+str(piece.name))
 
 func check_clinic(ward,cladding: Array):
 	var upper=ward.get_parent().get_node("HospitalUpper")
