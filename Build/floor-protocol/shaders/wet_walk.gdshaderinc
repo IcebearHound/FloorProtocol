@@ -1,6 +1,4 @@
 #include "res://shaders/puddle.gdshaderinc"
-uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D mineral : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D flecks : filter_linear_mipmap, repeat_enable;
 uniform sampler2D exposed : filter_nearest, repeat_disable, hint_default_black;
 uniform sampler2D posts : filter_nearest, repeat_disable, hint_default_black;
@@ -11,12 +9,34 @@ uniform float street = 0.;
 uniform float lantern_height;
 uniform bool dressed = false;
 
+// Sample into the same basins on either side of a change of material.
+// The finer of the two fields breaks up the reflection near the listener.
+float water_table(vec2 p, out vec2 grain) {
+	grain=texture(flecks,p*.632).rg-vec2(.608,.641);
+	return texture(flecks,p.yx*vec2(.083,.071)).r-.608;
+}
+
+vec2 joint_profile(vec2 part, vec2 pixel, out float seam, out float rim, out float wear) {
+	// A narrow recessed bed with a light-catching arris on each side.
+	// Fade the two directions independently when looking along a joint.
+	vec2 gap=.5-abs(part-.5);
+	vec2 near_joint=1.-smoothstep(vec2(.006),vec2(.034),pixel);
+	vec2 cut=(1.-smoothstep(vec2(.0006),.0038+pixel*.5,gap))*near_joint;
+	vec2 lip=(1.-smoothstep(vec2(.002),.011+pixel*.45,gap))*near_joint*(1.-cut);
+	seam=max(cut.x,cut.y);
+	rim=max(lip.x,lip.y);
+	vec2 edges=(1.-smoothstep(vec2(.004),vec2(.036),gap))*(1.-smoothstep(vec2(.018),vec2(.086),pixel));
+	wear=max(edges.x,edges.y);
+	return (2.*step(.5,part)-1.)*lip*.095;
+}
+
 // The same physical depth of surface water drives roughness, darkening,
 // the drops and the broken reflection, even on a remote camera.
 vec4 rain_pool(vec3 at, vec3 eye, vec2 grain, float level) {
 	vec3 delta=at-eye;
 	float d2=dot(delta,delta);
-	if(wetness<=.01 || at.y<=-.22 || at.y>=.24 || d2>=3600.) return vec4(0.);
+	// The shop forecourt rises continuously to the door at +.697 m.
+	if(wetness<=.01 || at.y<=-.22 || at.y>=.74 || d2>=3600.) return vec4(0.);
 	vec2 city=vec2(420.,300.);
 	float sky_view=textureLod(exposed,at.xz/city+.5,0.).r;
 	if(sky_view<.1) return vec4(0.);

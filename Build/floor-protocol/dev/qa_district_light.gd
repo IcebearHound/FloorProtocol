@@ -35,6 +35,7 @@ func check_street(lighting):
 	var sky=c.environment.sky
 	var lamps=c.neighborhood_environment.lamps
 	var paving=c.neighborhood_environment.weather.paving
+	var outdoors=c.neighborhood_environment.weather.outdoors
 	var cladding=c.neighborhood_environment.weather.cladding
 	var gallery=home.get_node("RainGallery")
 	check(gallery.get_meta("optical_only",false) and gallery.find_children("*","CollisionObject3D",true,false).is_empty() and gallery.mesh.get_surface_count()<=5,"batched porch fittings leave the active approach clear")
@@ -44,6 +45,15 @@ func check_street(lighting):
 	if not plaza.is_visible_in_tree(): plaza=c.five_day.root.get_node("ServiceMaintenanceWell/LevelPaving")
 	check(plaza.is_visible_in_tree() and plaza.get_active_material(0) in paving,"weather reaches the actual court after the maintenance cut")
 	check(entrance.material_override in paving and paving.all(func(m): return m.get_shader_parameter("dressed") and m.get_shader_parameter("relief")!=null and m.get_shader_parameter("mineral")!=null),"the entrance and cell meshes use the concrete atlas and both of its surface maps")
+	var aggregate=plaza.get_active_material(0).get_shader_parameter("aggregate")
+	check(aggregate!=null and paving.all(func(m):return m.get_shader_parameter("aggregate")==aggregate and m.get_shader_parameter("map_origin")==c.map.global_position),"court, ramps and pavement use one aggregate in the same survey frame")
+	for pair in [["B02/AsphaltDamaged","FuelApron"],["B03/Asphalt","DinerVerge"]]:
+		var pad=c.map.get_node("Buildings/"+pair[0]).get_active_material(0)
+		var verge=c.map.get_node("Ground/StreetGrades/"+pair[1]).get_active_material(0)
+		check(pad in outdoors and verge in outdoors and pad.get_shader_parameter("source_texture")==verge.get_shader_parameter("source_texture") and pad.get_shader_parameter("meters_per_repeat")==verge.get_shader_parameter("meters_per_repeat"),pair[1]+" has no change of grain at the original pad edge")
+	var parking=c.map.get_node("Buildings/B05/Parking_lot").get_active_material(0)
+	check(parking in outdoors and parking.get_shader_parameter("finish")==5 and parking.get_shader_parameter("source_texture")==preload("res://huaiyin_v6/assets/store/Parking_lot.png"),"B05 retains its original bay and oil markings under the rain")
+	check(c.map.get_node("Ground/ShopForecourt/SideLane").get_active_material(0) in outdoors and not c.map.get_node("Ground/ShopForecourt/PlantingShoulder").get_active_material(0) in outdoors,"rain stops at the planted edge, not at the end of the paving")
 	var goods=c.map.get_node("Buildings").find_children("RainGoods","MultiMeshInstance3D",true,false)
 	check(goods.size()==18 and goods.all(func(g):return g.get_parent() in lamps.towers and g.get_parent().material_override.shader==preload("res://shaders/tenement.gdshader")),"only the eighteen sealed blocks carry the new skins and fittings")
 	var pipes=c.map.get_node("Buildings/T18/flat_square_concrete/Discharge")
@@ -63,9 +73,9 @@ func check_street(lighting):
 		var weather=c.neighborhood_environment.weather
 		var front=weather.forecast()
 		check(cladding.all(func(m):return is_equal_approx(m.get_shader_parameter("wetness"),front.y)),at+" sills and step are on the same rain front")
-		check(paving.all(func(m):return is_equal_approx(m.get_shader_parameter("wetness"),front.y) and is_equal_approx(m.get_shader_parameter("shower"),front.x)),at+" paving follows the weather, including a dry save after a wet one")
+		check(outdoors.all(func(m):return is_equal_approx(m.get_shader_parameter("wetness"),front.y) and is_equal_approx(m.get_shader_parameter("shower"),front.x)),at+" paving and forecourts follow the weather, including a dry save after a wet one")
 		if front.y>0.:
-			check(weather.lanterns!=null and weather.lanterns!=weather.pools and paving.all(func(m):return m.get_shader_parameter("posts")==weather.lanterns and m.get_shader_parameter("exposed")==weather.surface),"low courtyard lamps share the rain mask but not the road height")
+			check(weather.lanterns!=null and weather.lanterns!=weather.pools and outdoors.all(func(m):return m.get_shader_parameter("posts")==weather.lanterns and m.get_shader_parameter("exposed")==weather.surface),"low courtyard lamps share the rain mask but not the road height")
 		var direction=sun.global_basis.z
 		directions[event]=direction
 		levels[event]=sun.light_energy
@@ -82,6 +92,10 @@ func check_street(lighting):
 			var camera_env=c.device_optical_environment()
 			check(camera_env!=c.environment and camera_env.sky==sky and camera_env.ambient_light_energy>c.environment.ambient_light_energy,"remote low-light optics share the sky but not the gain")
 		await shot("street-"+event,home.to_local(c.ORIGIN+STREET_EYE),home.to_local(c.ORIGIN+STREET_AIM))
+		if event in ["D1-01","D1-05"]:
+			await shot("station-shop-"+event,home.to_local(c.ORIGIN+Vector3(-3.8,1.45,-67.6)),home.to_local(c.ORIGIN+Vector3(7.2,.94,-71.1)))
+			await shot("gate-kerb-"+event,home.to_local(c.ORIGIN+Vector3(-30.9,1.41,-51.7)),home.to_local(c.ORIGIN+Vector3(-30.2,.06,-48.9)))
+			await shot("bay-joint-"+event,home.to_local(c.ORIGIN+Vector3(11.72,1.86,-69.52)),home.to_local(c.ORIGIN+Vector3(11.9,.63,-72.45)))
 		if event in ["D1-02","D1-04","D3-06"]:
 			await shot("post-"+event,home.to_local(c.ORIGIN+Vector3(-13.3,1.72,-.4)),home.to_local(c.ORIGIN+Vector3(-13.25,6,78)))
 		if event=="D1-02":

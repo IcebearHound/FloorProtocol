@@ -4,6 +4,7 @@ extends RefCounted
 const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 const Crossings=preload("res://scripts/campaign/huaiyin_crossings.gd")
 const Outer=preload("res://scripts/campaign/huaiyin_outer_walks.gd")
+const Materials=preload("res://scripts/campaign/huaiyin_material_space.gd")
 const Garden=preload("res://scripts/campaign/garden_plan.gd")
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const WALK=Paving.WALK
@@ -32,6 +33,7 @@ static func apply(map: Node3D):
 	ground.get_node("NorthManholeApron").free()
 	sidewalks(ground,grades,tile)
 	Outer.east(map,grades,tile)
+	Materials.forecourt(map.get_node("Buildings/B05/Parking_lot"),true)
 	fuel_station(map,grades)
 	diner(map,grades,tile)
 	laundry(map,grades,tile,concrete)
@@ -160,7 +162,7 @@ static func diner(map: Node3D,grades: Node3D,tile: Material):
 	verge.along_x(-79.4178,-77.8178,-102.2185,-97.8936,Y,BASE)
 	verge.triangle(Vector3(-79.655,Y,-71.744),Vector3(E,BASE,-71.744),Vector3(E,Y,Z))
 	verge.triangle(Vector3(-79.655,BASE,-73.34),Vector3(E,BASE,-71.744),Vector3(-79.655,Y,-71.744))
-	verge.build(grades,"DinerVerge",map.get_node("Ground/Ground_CommercialAsphalt").material_override)
+	verge.build(grades,"DinerVerge",Materials.forecourt(pad,false))
 
 static func laundry(map: Node3D,grades: Node3D,tile: Material,concrete: Material):
 	# Match the tile threshold and support the vending machine. Wrap the

@@ -33,6 +33,7 @@ var exposed: Image
 var surface: Texture2D
 var pools: Texture2D
 var paving=[]
+var outdoors=[]
 var cladding=[]
 var glazing: Array[ShaderMaterial]=[]
 var lanterns: Texture2D
@@ -75,8 +76,11 @@ func mount(chapter):
 	if level and level.material_override is ShaderMaterial and level.material_override.shader==preload("res://shaders/courtyard_slab.gdshader"):
 		paving.append(level.material_override)
 	for tile in paving:
+		tile.set_shader_parameter("aggregate",preload("res://assets/forecourt/concrete.png"))
 		tile.set_shader_parameter("relief",load("res://huaiyin_v6/assets/downtown/T_MetalConcrete_Normal.png"))
 		tile.set_shader_parameter("mineral",load("res://huaiyin_v6/assets/downtown/T_MetalConcrete_ORM.png"))
+	outdoors=paving+c.map.get_meta("hardscape_materials",[])
+	for tile in outdoors:
 		tile.set_shader_parameter("flecks",load("res://assets/fieldwork/old_zinc.png"))
 		tile.set_shader_parameter("map_origin",origin)
 		tile.set_shader_parameter("dressed",true)
@@ -106,6 +110,10 @@ func rooflines():
 			shelter(place.transform*place.get_meta("home_bounds"))
 		for node in place.find_children("*","MeshInstance3D",true,false):
 			if not node.mesh: continue
+			# A few upright faces in the same mesh as the parking surface,
+			# and an L-shaped wall, are not roofs over the adjoining lots.
+			if place.name==&"B03" and node.name==&"Asphalt": continue
+			if place.name==&"B05" and node.name==&"Wall": continue
 			var box=node.global_transform*node.get_aabb()
 			box.position-=origin
 			shelter(box)
@@ -137,7 +145,7 @@ func install(air: ShaderMaterial,lights):
 	air.set_shader_parameter("lamp_height",lamp_height)
 	# The low court lights and tall road poles sit at different heights.
 	# Store the former only on the concrete, never mirror them in the turf.
-	if not paving.is_empty() and not lights.garden.is_empty():
+	if not outdoors.is_empty() and not lights.garden.is_empty():
 		bulbs.fill(Color(0.,0.,0.,0.))
 		var height=0.
 		for lamp in lights.garden:
@@ -145,7 +153,7 @@ func install(air: ShaderMaterial,lights):
 			height+=point.y
 			mark(bulbs,Rect2(point.x,point.z,0.,0.).grow(4.),Color(point.x,point.z,point.y,1.),1.)
 		lanterns=ImageTexture.create_from_image(bulbs)
-		for tile in paving:
+		for tile in outdoors:
 			tile.set_shader_parameter("exposed",surface)
 			tile.set_shader_parameter("posts",lanterns)
 			tile.set_shader_parameter("lantern_height",height/lights.garden.size())
@@ -194,7 +202,7 @@ func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
 	for skin in glazing: skin.set_shader_parameter("storm",Vector3(conditions.x,conditions.y,street))
 	c.map.set_meta("wall_wet",conditions.y)
 	if c.map.has_meta("kiln_wall"): c.map.get_meta("kiln_wall").set_shader_parameter("wetness",conditions.y)
-	for tile in paving:
+	for tile in outdoors:
 		tile.set_shader_parameter("wetness",conditions.y)
 		tile.set_shader_parameter("shower",conditions.x)
 		tile.set_shader_parameter("street",street)
