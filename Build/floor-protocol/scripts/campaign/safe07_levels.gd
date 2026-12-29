@@ -40,6 +40,9 @@ const LIP=Vector3(-35.6,-12.6,-60.)
 const INTERVAL=Vector3(-SHAFT_SPAN,-HALF,0.)
 const SHAFT=Rect2(LIP.x-SHAFT_RUNS*SHAFT_SPAN,-61.55,SHAFT_RUNS*SHAFT_SPAN,3.10)
 
+static func on_site(s: Dictionary) -> bool:
+	return s.get("terraced",false) and s.get("metro",{}).get("stage","floor")=="floor"
+
 static func datum(floor_number: int) -> float:
 	return -float(floor_number-1)*RISE
 

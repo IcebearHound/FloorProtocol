@@ -2,6 +2,7 @@ extends RefCounted
 ## Bound-floor extension of qa_safe07_facility. Use the actual imported
 ## geometry, the same simulated peer, and the host's interaction methods.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
+const Ground=preload("res://scripts/ground_items.gd")
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
@@ -264,6 +265,52 @@ func turn_cock(id: int,index: int):
 	q.check(p.station_latched,"handwheel stroke "+key)
 	p.station_latched=false
 
+func return_dossier():
+	var point=p.position
+	var expected=L.public_pin(point) if L.private_floor(point) else Car.safe_landing(point)
+	var shift=s.duplicate(true)
+	shift.case_carrier=p.peer_id; shift.case_ground=false
+	g.state=shift
+	g.director.drop_case(p)
+	q.check(not shift.case_carrier and shift.case_ground and shift.case_pos.is_equal_approx(expected) and not L.private_floor(expected),"a disconnected carrier leaves one bag at a permanent reader")
+	q.check(q.on_floor(expected) and q.free_at(expected+Vector3.UP*.052) and g.world.targets.dossier.position.is_equal_approx(expected+Vector3.UP*.48),"recovery stop, aim and floor "+str(expected))
+	var orphan={"case_carrier":376,"case_pos":point,"case_ground":false}
+	g.campaign.facility_story.remap_peers(orphan,{1:1})
+	q.check(orphan.case_ground and not orphan.case_carrier and orphan.case_pos.is_equal_approx(expected),"offline handover after peer remap")
+	g.state=s
+	g.director.update_case_target()
+
+func leave_effects() -> Dictionary:
+	return_dossier()
+	var at=p.position
+	s["ground_serial"]=int(s.get("ground_serial",0))+3
+	s["ground"]={
+		"1":{"item":"powerbank","region":"facility","at":[at.x,at.y,at.z],"owner":"a".repeat(64),"charge":1,"yaw":.89},
+		"2":{"item":"tapes","region":"facility","at":[at.x,at.y,at.z+.47],"tape":"tape_0","yaw":1.9},
+		"3":{"item":"battery","region":"facility","at":[-3.,.014,8.]}}
+	g.ground.sync()
+	var prop=g.ground.visuals["1"]
+	return {"serial":s.ground_serial,"model":prop,"offset":prop.global_position-at}
+
+func returned(stub: Dictionary,tag: String):
+	var rows=s.ground
+	var one=Ground.position(rows["1"])
+	var two=Ground.position(rows["2"])
+	q.check(s.imprints[tag].get("returned",0)==2 and s.ground_serial==stub.serial+1 and rows.size()==3 and Ground.valid(s),"one transfer, no duplicate stock "+tag)
+	q.check(rows["1"].charge==1 and rows["1"].owner=="a".repeat(64) and rows["1"].yaw==.89 and rows["2"].tape=="tape_0" and rows["3"].at==[-3.,.014,8.],"unchanged charge, owner, evidence and other rooms")
+	for at in [one,two]:
+		var survived=at.x<Refund.END.x and at.x>Refund.START.x if tag=="refund" else at.x>L.LIP.x and L.unlisted(at)
+		q.check(survived and q.on_floor(at) and q.free_at(at+Vector3.UP*.035),"belongings within reach "+str(at))
+	g.ground.sync()
+	q.check(one.distance_to(two)>.58 and g.ground.visuals["1"]==stub.model and stub.model.global_position.distance_to(one+stub.offset)<.001,"client model follows the same ledger key")
+	var disk=s.duplicate(true)
+	Resume.resume(disk)
+	g.state=disk
+	if tag=="refund": d.refund.tick(g)
+	else: d.sounding.tick(g)
+	q.check(disk.ground_serial==stub.serial+1 and disk.ground==rows,"resume does not send stock twice")
+	g.state=s
+
 func freight(index: int):
 	var machine=d.cars[index]
 	var stop=machine.base
@@ -279,6 +326,7 @@ func freight(index: int):
 		s.elapsed+=Car.CLOSE+Car.TRAVEL*.5
 		Car.ride(p); machine.display(g)
 		q.check(absf(p.position.y-stop.y+L.HALF)<.035 and absf(p.position.y-machine.cabin.position.y)<.035,"occupant follows cabin")
+		return_dossier()
 		var disk=s.duplicate(true)
 		Resume.resume(disk)
 		q.check(not disk.has("shafts") and L.in_car(Vector2(Car.safe_landing(p.position).x,Car.safe_landing(p.position).z))<0,"resume outside moving shaft")
@@ -328,13 +376,16 @@ func wickets():
 	Resume.resume(saved)
 	q.check(saved.imprints.refund.step==2 and not saved.imprints.has("seams"),"counterfoils survive without the person or a stale position packet")
 	s=saved; g.state=s
+	var stub=leave_effects()
 	at_window(15)
 	s.elapsed+=Refund.CUT+.04
 	d.refund.tick(g)
 	await q.physics_frame; await q.physics_frame
 	q.check(not d.caught(s,p) and not d.refund.bulkhead.disabled and q.free_at(p.position) and p.position.is_equal_approx(Refund.place(3)+Refund.MARK),"the fourth office closes the eastern end")
 	q.check(g.clear_line(p.position+Vector3.UP,mouth+Vector3.UP) and not g.clear_line(p.position+Vector3.UP,Refund.END+Vector3(2,1,0)),"only the original transfer corridor is open")
+	returned(stub,"refund")
 	g.state=before; s=before
+	g.ground.sync()
 	d.refund.tick(g)
 
 func contact(flight: int,dist: float,up: bool):
@@ -374,12 +425,15 @@ func staff_walk():
 	contact(8,4.89,true)
 	for j in 12: contact(9,.29*j,true)
 	q.check(d.caught(s,p) and s.imprints.sounding.readers[p.peer_id].steps==11,"eleven contacts are not twelve")
+	var stub=leave_effects()
 	contact(9,L.RUN,true)
 	s.elapsed+=Staff.CUT+.07
 	d.sounding.tick(g)
 	await q.physics_frame; await q.physics_frame
 	q.check(not d.caught(s,p) and q.on_floor(p.position) and Staff.phase(p.position)<1. and not d.sounding.gate.disabled,"closed wall, open uphill route after twelve contacts")
+	returned(stub,"sounding")
 	g.state=before; s=before
+	g.ground.sync()
 	d.sounding.tick(g)
 
 func cover(key: String):

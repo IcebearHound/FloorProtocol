@@ -1,4 +1,5 @@
 extends Node
+const Returns=preload("res://scripts/campaign/safe07_lost_property.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
 # All threat, custody and visitor decisions run on the host. Clients draw state.
@@ -302,8 +303,14 @@ func drop_case(p):
 	if s.case_carrier!=p.peer_id: return
 	s.case_carrier=0
 	s.case_ground=true
-	s.case_pos=p.position
-	game.broadcast("档案遗落在"+room_name(s.case_pos)+"。按住 E 可重新接手。",5)
+	var address=Returns.address(p.position) if Levels.on_site(s) else ""
+	s.case_pos=p.position if address.is_empty() else Returns.case_stop(p.position)
+	if address.is_empty():
+		game.broadcast("档案遗落在"+room_name(s.case_pos)+"。按住 E 可重新接手。",5)
+	else:
+		game.log_event("失物收转","交接袋先一步送到"+address+"。领取人一栏还是空的。")
+		game.broadcast("出楼档案已退到"+address+"。按住 E 重新接手。",5)
+		game.broadcast_sound("case_clasp",s.case_pos+Vector3.UP*.48)
 	update_case_target()
 
 func update_case_target():

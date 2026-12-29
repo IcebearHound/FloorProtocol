@@ -1,6 +1,7 @@
 extends RefCounted
 ## A drop is custody, not a second copy of an item. Only the host moves
 ## stock; the world meshes, aim hint and pickup use the same saved records.
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Props=preload("res://scripts/held_prop_factory.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
@@ -80,7 +81,17 @@ func sync():
 	rendered=version
 	for id in rows:
 		var row=rows[id]
-		if row.region!=region() or visuals.has(id): continue
+		if row.region!=region(): continue
+		if visuals.has(id):
+			# Contraction of an unlisted flight moves the floor, not the item
+			# identity. Retain the existing centred, yawed visual on all peers.
+			var prop=visuals[id]
+			var next=position(row)
+			var old: Vector3=prop.get_meta("landing")
+			if next!=old:
+				prop.global_position+=next-old
+				prop.set_meta("landing",next)
+			continue
 		if not library: library=preload("res://scripts/asset_library.gd").new()
 		var body=Props.create(row.item,library)
 		# Stand bottles upright, but lay printed faces and screens face-up.
@@ -100,6 +111,7 @@ func sync():
 		body.basis=facing*body.basis.scaled(Vector3.ONE*scale_by)
 		parent.add_child(body)
 		body.global_position=position(row)-facing*Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*scale_by
+		body.set_meta("landing",position(row))
 		visuals[id]=body
 
 func line(p,from: Vector3,to: Vector3) -> Dictionary:
@@ -112,6 +124,7 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 	var start=p.global_position+Vector3.UP*.65
 	# The centre ray alone can land a key halfway through a skirting board.
 	# Reserve this item at its rendered yaw, just off the floor.
+	var fixed_floor=not story() and Levels.on_site(game.state)
 	var width=span(item)
 	var space=p.get_world_3d().direct_space_state
 	var shape=BoxShape3D.new()
@@ -127,6 +140,7 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 			var hit=line(p,above,above-Vector3.UP*1.15)
 			if hit.is_empty() or hit.normal.y<.72: continue
 			var at=hit.position+Vector3.UP*.014
+			if fixed_floor and Levels.in_car(Vector2(at.x,at.z),width*.5+.083)>=0: continue
 			if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
 			test.transform=Transform3D(facing,at+Vector3.UP*(width*.5+.012))
 			if not space.intersect_shape(test,1).is_empty(): continue
@@ -253,6 +267,9 @@ func transact(p,action: String,value: String):
 		if not story() and item=="case":
 			game.director.drop_case(p)
 			if p.inventory.equipped==item: p.inventory.equipped="none"
+			return
+		if not story() and Levels.on_site(game.state) and Levels.in_car(Vector2(p.position.x,p.position.z))>=0:
+			notify(id,"轿厢里放不稳。走出货梯再放。")
 			return
 		var at=landing(p,rows,item)
 		if at.is_empty() or rows.size()>=LIMIT:

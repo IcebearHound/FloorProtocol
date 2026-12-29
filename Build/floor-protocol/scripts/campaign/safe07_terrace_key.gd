@@ -63,7 +63,7 @@ func status(plan,p):
 	elif current<0:
 		var badge=Rect2(plan.size.x*.5-119.,50.,89.,29.)
 		plan.draw_texture_rect_region(Sheet.ANNEX_ART,badge,Rect2(Sheet.Signs.index_tile(7)))
-		var note="最后读数  −14.70 m"
+		var note="最后读数  −14.70 m" if L.unlisted(p.position) else "最后读数  −10.50 m"
 		var pen=badge.position+Vector2(99.,20.)
 		plan.draw_string_outline(Ink.BODY,pen,note,HORIZONTAL_ALIGNMENT_LEFT,155.,15,5,Sheet.GROUND)
 		plan.draw_string(Ink.BODY,pen,note,HORIZONTAL_ALIGNMENT_LEFT,155.,15,Sheet.ALERT)

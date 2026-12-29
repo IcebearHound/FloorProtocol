@@ -83,9 +83,12 @@ static func resume(s: Dictionary):
 	if marks.has("sounding"): marks.sounding["readers"]={}
 	marks.erase("crossing"); marks.erase("revision")
 	s.get("section_file",{}).erase("knock")
-	if s.get("terraced",false): return
+	var moved=s.get("terraced",false)
 	s["terraced"]=true
 	if s.get("metro",{}).get("stage","floor")!="floor": return
+	if moved:
+		preload("res://scripts/campaign/safe07_lost_property.gd").settle_cars(s)
+		return
 	for actor in s.get("monsters",[]):
 		actor.pos=Car.safe_landing(Levels.seated(actor.pos))
 	for key in ["case_pos","noise_pos","mimic"]:

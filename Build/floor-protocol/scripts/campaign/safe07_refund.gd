@@ -4,6 +4,7 @@ extends "res://scripts/campaign/safe07_stairs.gd"
 ## offices, never a camera or the visitor's clock. A held stamp belongs to
 ## the shift; a person deciding whether to stand still belongs to this peer.
 const Carbon=preload("res://scripts/campaign/safe07_carbon.gd")
+const Returns=preload("res://scripts/campaign/safe07_lost_property.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Avatar=preload("res://scripts/staff_avatar.gd")
 const START=Vector3(25.7,-4.2,-23.01)
@@ -103,12 +104,13 @@ static func wrap(game,p,shortened: bool) -> int:
 	var u=phase(p.position)
 	var cells=0
 	if shortened:
-		if u>=5.984: cells=-3*floori((u-2.984)/3.)
+		if u>=5.93: cells=-3*floori((u-2.93)/3.)
 	elif u>=20.: cells=-3
 	elif u>=3. and u<9.: cells=12
 	elif u>=9. and u<14.: cells=3
 	if not cells: return 0
 	var at=p.position+Vector3.RIGHT*(PITCH*cells)
+	if shortened: at.x=minf(at.x,END.x-.43)
 	if not Seam.free_landing(game,p,at):
 		# Three more offices preserve the number, room and footprints.
 		var spare=at+Vector3.RIGHT*PITCH*(-3 if phase(at)>=17. else 3)
@@ -126,6 +128,12 @@ func tick(game):
 	var b=s.imprints
 	var trimmed=s.elapsed-b.get("refund",{}).get("released",INF)>=CUT
 	close_end(trimmed)
+	if trimmed and not b.refund.has("returned"):
+		var folded=Rect2(END.x-.24,L.QUEUE.position.y,L.QUEUE.end.x-END.x+.24,L.QUEUE.size.y)
+		var n=Returns.collect(s,b.refund,folded,START+Vector3(.87,.032,.035),13)
+		if n:
+			game.log_event("失物收转","退号廊缩回去时，前三扇窗下多了 %d 件失物。"%n)
+			game.broadcast("退号廊的失物已送回 01 至 03 窗口。",4.)
 	for id in waiting.keys():
 		if not game.players.has(id): waiting.erase(id)
 	for p in game.players.values():

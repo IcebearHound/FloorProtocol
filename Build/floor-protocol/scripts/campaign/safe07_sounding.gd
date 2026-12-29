@@ -2,6 +2,7 @@ extends "res://scripts/campaign/safe07_stairs.gd"
 ## The levelling flight beyond the unmarked turn. The benchmark loses
 ## 2.10 m on EVERY new landing, even if you are climbing. A single person
 ## has to walk a complete flight under the twelve handrail contacts.
+const Returns=preload("res://scripts/campaign/safe07_lost_property.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const JUMP=.834
 const CUT=.411
@@ -98,6 +99,13 @@ func tick(game):
 	var finished=dial.has("restored")
 	var cut=now-dial.get("restored",INF)>=CUT
 	trim(cut)
+	if cut and not dial.has("returned"):
+		var folded=L.SHAFT
+		folded.size.x-=L.SHAFT_SPAN-.43
+		var n=Returns.collect(s,dial,folded,L.LIP+Vector3(.583,.027,0),5)
+		if n:
+			game.log_event("失物收转","接点闭合时，%d 件失物落在上行转角。"%n)
+			game.broadcast("观测梯的失物已退到上面，留置室转角。",4.)
 	for id in dial.get("readers",{}).keys():
 		if not game.players.has(id): dial.readers.erase(id)
 	for p in game.players.values():
@@ -112,7 +120,7 @@ func tick(game):
 			book["sounding"]=dial
 			game.log_event("沉降观测","下面又是 B4。那块铜钉没有挪过，水准数倒又低了两米一。")
 		if cut:
-			if u>=1.: fold(game,p,-floori(u),true)
+			if u>.925: fold(game,p,-floori(u),true)
 			continue
 		if not dial.readers.has(p.peer_id):
 			dial.readers[p.peer_id]={"landings":0,"last":-1,"arm":-1,"steps":0}
@@ -167,7 +175,8 @@ static func footfall(game,p,record: Dictionary,dial: Dictionary):
 	# or a countdown. You may pause at any step. You cannot turn around
 	# halfway, run up, jump from the landing, or start on the last step.
 	var above=p.position.y-L.height(p.position.x,p.position.z)
-	if -sin(p.yaw)<.72 or absf(above)>.342 or p.monitor or p.focus_blocked:
+	var airborne=not p.grounded and (p.velocity.y>.4 or absf(above)>.185)
+	if -sin(p.yaw)<.72 or absf(above)>.342 or airborne or p.monitor or p.focus_blocked:
 		disarm(record,t)
 		return
 	if record.arm==i:

@@ -227,6 +227,10 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 		var token=old.get(str(carrier),"")
 		var xyz=chapter.model.data.get("facility_players",{}).get(token,{}).get("position",[])
 		if xyz.size()==3: saved.case_pos=Vector3(xyz[0],xyz[1],xyz[2])
+	# Remapping may have just turned a missing carrier into a ground
+	# dossier. Resolve its stop after, not before, restoring that position.
+	if saved.get("case_ground",false) and saved.get("case_pos") is Vector3 and saved.get("metro",{}).get("stage","floor")=="floor":
+		saved.case_pos=preload("res://scripts/campaign/safe07_lost_property.gd").case_stop(saved.case_pos)
 	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target"]:
 		if saved.has(key): saved[key]=mapping.get(int(saved[key]),0)
 	for key in ["monitor_marks","monitor_ping_next","lamp_tests","grip"]:
