@@ -150,11 +150,12 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	# posts. Only fan out on the supported slab beyond those original landings.
 	var landing=visitor+Vector3([.1,0,-.1][index],0,[1.8,0,.9][index])
 	var waiting=waiting_point(index)
+	var path=c.ORIGIN+Space.point(c,"A02",Vector3(-13+(index-1)*.65,.2,-13.8))
 	body.travel_speed=1.5; body.max_step=.38; body.moving=false
 	match str(state.phase):
 		"arriving":
 			var leg=int(state.leg)
-			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-13+(index-1)*.65,.2,-13.8)) if leg==0 else landing if leg==1 else waiting
+			var goal=path if leg==0 else landing if leg==1 else waiting
 			body.travel(c,goal,delta) if leg==0 else body.move_direct(goal,delta)
 			if (body.global_position.distance_to(goal)<.35 if leg<2 else body.near(goal,.10)):
 				if leg<2: state.leg=leg+1
@@ -174,6 +175,18 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			body.rotation.y=rotate_toward(body.rotation.y,atan2(window.x,window.z),delta*1.65)
 			if c.model.data.five_day.world.group_visit.slit: state.phase="leaving"
 		"leaving":
+			# The baked diagonal cuts through the parked patrol vehicles. On
+			# refusal retrace the porch step and turn west only on the footpath.
+			var at=body.global_position
+			if c.model.data.five_day.done.has("reject") and at.z<path.z-.45:
+				if at.x<visitor.x-1.2:
+					# An older save may already be touching a chassis in the
+					# driveway. Walk out alongside it, not back to the porch.
+					path.x=at.x
+				elif at.z<landing.z-.10:
+					path=landing
+				body.move_direct(path,delta)
+				return
 			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-22+(index-1)*.65,.2,-13+index*.4))
 			body.travel(c,goal,delta)
 			if body.global_position.distance_to(goal)<.55: state.phase="left"
