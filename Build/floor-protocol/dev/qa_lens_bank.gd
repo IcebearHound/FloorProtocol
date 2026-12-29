@@ -120,6 +120,7 @@ func mount(screen: Vector2,event: String,count: int,selected: String):
 	for i in 5: await process_frame
 	var rail=board.bank.get_parent()
 	print(event," ",screen," slots=",count," rail=",rail.size," keys=",board.bank.size," feed=",feed.size)
+	check(board.switches[selected].preview.image.texture==c.still and board.switches[selected].preview.mouse_filter==Control.MOUSE_FILTER_IGNORE,"the selected preview borrows the camera texture, not a second viewport")
 	check(board.channels==ORDER.slice(0,count) and board.switches.size()==count,"ordered selectors")
 	check(panel.get_global_rect().end.x<=screen.x and panel.get_global_rect().encloses(feed.get_global_rect()),"feed inside panel")
 	check(board.size.x<=scroll.size.x and feed.size.x>=screen.x-448 and board.power.get_line_count()==1,"rail budget and power")
@@ -155,6 +156,15 @@ func interruption():
 	await photo("freeze")
 	tape.slider.value=0; await process_frame; await process_frame
 	check(tape.replay_mark.visible and not board.dropout.visible and tape.selected==0,"archive takes precedence")
+	var controls=tape.controls
+	check(not controls.following.disabled and not controls.play.disabled and controls.previous.disabled,"history starts at the first real exposure")
+	controls.following.pressed.emit()
+	check(tape.selected==1 and not controls.live.disabled and tape.replay_mark.visible,"last recorded frame is not a live watch")
+	controls.previous.pressed.emit()
+	controls.play.pressed.emit()
+	check(controls.running and tape.selected==0,"replay starts without a live transition")
+	controls.play.pressed.emit()
+	check(not controls.running and tape.selected==0,"pause holds the chosen frame")
 	await photo("recording")
 	tape.resume_button.pressed.emit(); await process_frame; await process_frame
 	check(board.dropout.visible and not tape.replay_mark.visible,"resume still disconnected")
@@ -203,6 +213,23 @@ func run():
 	await photo("refuge")
 	release()
 	await mount(Vector2(1440,810),"D4-02",11,"elevator")
+	board.overview.pressed.emit()
+	board._process(.26)
+	for i in 3: await process_frame
+	check(board.mosaic.visible and not c.camera_feed.is_visible_in_tree() and board.tiles.size()==11 and c.opened.is_empty(),"overview cannot register or switch a live lens")
+	check(board.tiles.entry.preview.image.texture==c.still and board.tiles.garage.preview.image.texture==null,"real optical sample only on connected tile")
+	await photo("overview")
+	board.overview.pressed.emit()
+	check(not board.mosaic.visible and c.camera_feed.is_visible_in_tree() and c.channel=="elevator","closing overview keeps the original glass")
+	board.widen.pressed.emit()
+	check(not board.rail.visible and c.camera_feed.texture==c.still,"collapse only the channel bank")
+	board.widen.pressed.emit()
+	c.public.five_day.world.watch_link={"posts":{"1":"entry"}}
+	board.update_console()
+	check(not board.overview.visible and board.switches.entry.preview.image.texture==null,"assigned watch never exposes another raw thumbnail")
+	c.public.five_day.world.erase("watch_link")
+	board.update_console()
+	for i in 3: await process_frame
 	check(board.switches.entry.seen and key(KEY_9) and c.channel=="west","ninth key")
 	board.switches.entry.grab_focus()
 	for i in 3: await process_frame

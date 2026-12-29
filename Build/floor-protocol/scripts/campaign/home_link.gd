@@ -4,6 +4,7 @@ extends VBoxContainer
 const Ink=preload("res://scripts/registry_skin.gd")
 const Items=preload("res://scripts/item_icons.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
+const Desk=preload("res://scripts/campaign/camera_desk.gd")
 const GREEN=Color("97e2d0")
 const AMBER=Color("f6c285")
 const COLD=Color("94b8d6")
@@ -12,6 +13,8 @@ const SITE_NAMES={"room0":"西卧室","room1":"南卧室","room2":"北卧室","g
 	"entry":"门前","living":"客厅","backyard":"后院","elevator":"北侧","south":"西南侧","west":"西侧"}
 var c
 var phone
+var previews=[]
+var preview_timer=0.
 
 static func short_name(key: String) -> String:
 	var site=key.trim_prefix("b_")
@@ -107,7 +110,21 @@ func lens_grid(sockets: Array) -> GridContainer:
 	for slot in sockets:
 		var camera=Socket.new(); row.add_child(camera); camera.setup(slot)
 		camera.pressed.connect(choose.bind(slot[0],slot[2]))
+		if slot[3] and c.public.get("flags",{}).get("terminal_unlocked",false):
+			camera.attach(Desk.sample(c,slot[0]))
+			previews.append(camera)
 	return row
+
+func _process(delta: float):
+	if previews.is_empty() or not is_visible_in_tree(): return
+	preview_timer-=delta
+	if preview_timer>0: return
+	preview_timer=.35
+	var access=phone.device_online("monitor") and c.public.get("flags",{}).get("terminal_unlocked",false)
+	for item in previews:
+		if not is_instance_valid(item): continue
+		var id=item.status[0]
+		item.attach(Desk.sample(c,id) if access else null)
 
 func network():
 	phone.settings.navigate("network")
@@ -174,6 +191,18 @@ class Charge extends Control:
 
 class Socket extends Button:
 	var status
+	var preview: Desk.Preview
+	func attach(texture: Texture2D):
+		if not is_instance_valid(preview):
+			preview=Desk.Preview.new()
+			add_child(preview)
+			preview.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+			preview.offset_top=5; preview.offset_bottom=41
+			preview.offset_left=3; preview.offset_right=-3
+		var was_on=preview.visible
+		preview.visible=texture!=null
+		preview.display(texture,true)
+		if was_on!=preview.visible: queue_redraw()
 	func setup(slot: Array):
 		status=slot
 		name="Lens_"+slot[0]
@@ -187,13 +216,10 @@ class Socket extends Button:
 		var fit=status[2]; var live=status[3]; var marked=not fit and status[4]
 		var tint=GREEN if live else Ink.RED if fit else AMBER if marked else Ink.MUTED
 		var center=Vector2(size.x*.5,22)
-		draw_rect(Rect2(1,1,size.x-2,size.y-2),Color(tint,.16 if is_hovered() or has_focus() else .06))
+		draw_style_box(Glass.plate(Color(tint,.17 if is_hovered() or has_focus() else .07),10),Rect2(1,1,size.x-2,size.y-2))
 		if fit:
-			draw_circle(center,14,Color("131b22"),true,-1,true)
-			draw_arc(center,14,0,TAU,36,tint,1.6,true)
-			draw_circle(center,7,tint,true,-1,true)
-			draw_circle(center+Vector2(-4,-4),2.4,Ink.INK,true,-1,true)
-			if not live: draw_line(center-Vector2(13,13),center+Vector2(13,13),tint,3.,true)
+			if not is_instance_valid(preview) or not preview.visible:
+				draw_texture_rect(Desk.Symbols.glyph("camera" if live else "lost"),Rect2(center-Vector2(16,16),Vector2(32,32)),false,tint)
 		else:
 			for j in 9: draw_arc(center,13,j*TAU/9.,(j+.62)*TAU/9.,4,tint,1.6,true)
 			if marked: draw_circle(center,6,tint,true,-1,true)

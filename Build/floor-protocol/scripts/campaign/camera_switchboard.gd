@@ -1,8 +1,10 @@
 extends HBoxContainer
-## These are switches, not thumbnails. Only looking through the selected
-## *live* lens can register a visitor, a clear room or a crossing.
+## Only the large live lens can register a visitor or a crossing. Directory
+## previews and multi-view use the recorder's existing background cadence.
 const Registry=preload("res://scripts/registry_skin.gd")
 const Bank=preload("res://scripts/campaign/lens_bank.gd")
+const Desk=Bank.Desk
+const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const ONLINE=Color("9fdfcc")
 const OFFLINE=Color("e49576")
 var c
@@ -21,28 +23,149 @@ var reading=[]
 var watch
 var tape
 var beat=""
+var rail: VBoxContainer
+var channel_title: Label
+var source: Label
+var overview: Button
+var widen: Button
+var mosaic: GridContainer
+var tiles={}
+var previous_source=""
+var previous_title=""
 
 func build(chapter):
 	c=chapter; name="CameraSwitchboard"
 	beat=c.public.get("five_day",{}).get("event","")
 	size_flags_vertical=SIZE_EXPAND_FILL; custom_minimum_size.y=535
-	add_theme_constant_override("separation",18)
-	var rail=VBoxContainer.new(); rail.custom_minimum_size.x=250; add_child(rail)
+	add_theme_constant_override("separation",14)
+	rail=VBoxContainer.new(); rail.custom_minimum_size.x=250; add_child(rail)
 	var scroll=ScrollContainer.new(); scroll.size_flags_vertical=SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.follow_focus=true; rail.add_child(scroll)
-	bank=Bank.new(); scroll.add_child(bank)
+	bank=Bank.new(); bank.compact=Desk.shared_shift(c); scroll.add_child(bank)
 	scroll.resized.connect(bank.fit.bind(scroll))
+	var drag=preload("res://scripts/campaign/phone_drag_scroll.gd").new()
+	scroll.add_child(drag); drag.setup(scroll)
 	for key in c.public.cameras:
 		var title=c.Layout.camera_label(key) if c.Layout.active(c) else {"entry":"玄关","elevator":"楼道","living":"客厅"}.get(key,key)
 		var b=Bank.Switch.new(title,channels.size()+1); b.name="Lens_"+key
 		b.pressed.connect(select.bind(key))
 		channels.append(key); switches[key]=b; bank.add_child(b)
-		if key==c.channel: scroll.ensure_control_visible.call_deferred(b)
+		if key==c.channel: show_selection.call_deferred(b)
 	power=Bank.Supply.new(); rail.add_child(power)
 	stage=VBoxContainer.new(); stage.size_flags_horizontal=SIZE_EXPAND_FILL; add_child(stage)
-	hint=c.label("",19); hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; hint.size_flags_horizontal=SIZE_EXPAND_FILL
-	hint.custom_minimum_size.x=420
+	build_console()
+	hint=c.label("",18); hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; hint.size_flags_horizontal=SIZE_EXPAND_FILL
+	hint.custom_minimum_size.x=320
 	_process(0.)
+
+func show_selection(item: Button):
+	if not is_inside_tree(): return
+	await get_tree().process_frame
+	if not is_inside_tree() or not is_instance_valid(item) or not item.is_visible_in_tree(): return
+	var scroll=bank.get_parent() as ScrollContainer
+	scroll.ensure_control_visible(item)
+
+func build_console():
+	stage.add_theme_constant_override("separation",7)
+	var bar=HBoxContainer.new(); bar.add_theme_constant_override("separation",9)
+	bar.name="CameraConsoleBar"; stage.add_child(bar)
+	var logo=TextureRect.new()
+	logo.texture=Desk.Symbols.glyph("lens"); logo.modulate=Desk.LIVE
+	logo.custom_minimum_size.x=32; logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bar.add_child(logo)
+	channel_title=c.label("",20)
+	channel_title.name="ChannelTitle"
+	channel_title.add_theme_font_override("font",Desk.Glass.emphasis())
+	channel_title.size_flags_horizontal=SIZE_EXPAND_FILL
+	source=c.label("",16); source.name="CameraSource"
+	for part in [channel_title,source]:
+		part.autowrap_mode=TextServer.AUTOWRAP_OFF
+		part.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		bar.add_child(part)
+	channel_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	overview=Desk.command(bar,"wall","查看各路最近采样",toggle_wall)
+	overview.text="多路预览"; overview.custom_minimum_size.x=119
+	widen=Desk.command(bar,"wide","收起通道栏",toggle_rail)
+	mosaic=GridContainer.new(); mosaic.name="ChannelOverview"
+	mosaic.columns=2 if channels.size()<=4 else 3 if channels.size()<=9 else 4
+	mosaic.size_flags_vertical=SIZE_EXPAND_FILL
+	mosaic.add_theme_constant_override("h_separation",9)
+	mosaic.add_theme_constant_override("v_separation",9)
+	stage.add_child(mosaic)
+	mosaic.hide()
+
+func toggle_rail():
+	# The latch meter on the shelter shift must remain in view.
+	if not rail.visible or rail.get_child_count()<=2:
+		rail.visible=not rail.visible
+		widen.icon=Desk.Symbols.glyph("wide" if rail.visible else "compact")
+		widen.tooltip_text="收起通道栏" if rail.visible else "显示通道栏"
+		widen.accessibility_name=widen.tooltip_text
+		if rail.visible and switches.has(c.channel): show_selection(switches[c.channel])
+
+func toggle_wall():
+	if not mosaic.visible and not can_preview(): return
+	wall(not mosaic.visible)
+
+func can_preview() -> bool:
+	if channels.size()<2 or Desk.shared_shift(c) or is_instance_valid(tape): return false
+	if c.public.get("five_day",{}).get("event","") in ["D4-03","D4-04","D5-04"]: return false
+	return not is_instance_valid(c.optical_archive) or c.optical_archive.selected<0
+
+func wall(opened: bool):
+	if opened and tiles.is_empty():
+		for key in channels:
+			var tile=Desk.Tile.new()
+			mosaic.add_child(tile)
+			tile.setup(key,switches[key].accessibility_name,select.bind(key))
+			tiles[key]=tile
+	# Hiding the actual glass (not covering it) suspends the existing
+	# live-channel predicate. A preview is not a set of simultaneous watches.
+	mosaic.visible=opened
+	for index in range(mosaic.get_index()+1,stage.get_child_count()):
+		stage.get_child(index).visible=not opened
+	overview.text="单路画面" if opened else "多路预览"
+	overview.icon=Desk.Symbols.glyph("single" if opened else "wall")
+	overview.tooltip_text="返回当前镜头" if opened else "查看各路最近采样"
+	overview.accessibility_name=overview.tooltip_text
+	next_sample=0.
+
+func update_console():
+	var replay=is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0
+	var show_wall=can_preview()
+	var compact=Desk.shared_shift(c)
+	if bank.compact!=compact:
+		bank.compact=compact
+		bank.fit(bank.get_parent())
+	if mosaic.visible and not show_wall: wall(false)
+	overview.visible=show_wall
+	if rail.get_child_count()>2 and not rail.visible: toggle_rail()
+	widen.visible=rail.get_child_count()<=2
+	var ready=0
+	for key in switches:
+		var on=c.public.cameras.has(key) and c.Household.camera_online(c.public,key)
+		if on: ready+=1
+		var texture=Desk.sample(c,key)
+		var stamp=Desk.age(c,key)
+		switches[key].indicate(key==c.channel,on,was_seen(key),texture,stamp)
+		if mosaic.visible: tiles[key].indicate(texture,on,stamp)
+	if not switches.has(c.channel): return
+	var lens=switches[c.channel]
+	var title="CH %02d    %s"%[lens.number,lens.accessibility_name]
+	var color=Desk.HISTORY if replay else Desk.LIVE if lens.online else Desk.LOSS
+	var info="录像回放" if replay else "正在监看" if lens.online else "信号中断"
+	if mosaic.visible:
+		title="通道预览    ·    最近采样"
+		info="%d / %d 路在线"%[ready,channels.size()]
+		color=Desk.COLD
+	elif not replay and lens.online and c.public.has("clock"):
+		info+="     "+Clock.text(c.public)
+	if previous_source!=info:
+		previous_source=info
+		source.text=info; source.add_theme_color_override("font_color",color)
+	if previous_title!=title:
+		previous_title=title; channel_title.text=title
 
 func _process(delta: float):
 	if not is_visible_in_tree(): return
@@ -62,8 +185,7 @@ func _process(delta: float):
 	if power.visible:
 		power.read(float(state.get("backup_seconds",0)),c.five_day.preparation.surveillance.backup_load(state))
 	else: power.text=""
-	for key in switches:
-		switches[key].indicate(key==c.channel,c.Household.camera_online(c.public,key),was_seen(key))
+	update_console()
 
 # A story cut only switches the actual feed. Keep the shell, alarm, lens
 # selector, exposure and hand in place. A deliberate DVR seek always wins.
@@ -71,6 +193,7 @@ func follow(key: String):
 	if c.switchboard!=self or not is_visible_in_tree() or not switches.has(key) or not is_instance_valid(c.optical_views.get(key)): return
 	var archive=c.optical_archive
 	if is_instance_valid(archive) and archive.selected>=0: return
+	if mosaic.visible: wall(false)
 	if is_instance_valid(tape):
 		tape.hide(); tape.queue_free(); tape=null; stage.show()
 	if key!=c.channel:
@@ -80,6 +203,7 @@ func follow(key: String):
 			archive.slider.set_value_no_signal(0)
 			archive.refresh()
 		next_sample=0.
+		show_selection(switches[key])
 		c.update_cameras()
 		c.game.sound.effect("switch",-19.)
 
@@ -96,6 +220,9 @@ func refresh_signal():
 		if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("care_camera_paused",false):
 			loss="暂停"
 	dropout.indicate(loss,c.optical_samples.has(c.channel))
+	if mosaic.visible:
+		if can_preview(): return
+		wall(false)
 	if c.five_day.enabled() and c.public.five_day.event in ["D4-02","D4-03","D4-04"]:
 		var world=c.public.five_day.world
 		if not is_instance_valid(watch) and (world.has("watch_link") or world.get("preparation",{}).has("watch")):
@@ -211,6 +338,9 @@ func input(event: InputEvent) -> bool:
 	if is_instance_valid(tape) and tape.key_input(event): return true
 	if not event is InputEventKey or not event.pressed: return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
+	if mosaic.visible and key==KEY_ESCAPE:
+		if not event.echo: wall(false)
+		return true
 	if is_instance_valid(watch) and watch.input(key,event.echo): return true
 	if key==KEY_E and beat=="D4-04" and not c.public.five_day.done.has("fixed") and is_instance_valid(c.five_day.lure.fixed_alarm_switch) and c.five_day.lure.fixed_alarm_switch.is_visible_in_tree():
 		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return false

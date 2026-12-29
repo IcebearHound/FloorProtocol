@@ -1,4 +1,6 @@
 extends Node
+const Transport=preload("res://scripts/campaign/camera_transport.gd")
+var controls: Transport
 ## Local optical frames, never inferred actor coordinates or hidden identities.
 class GpuFrameRequest extends RefCounted:
 	# Only RenderingDevice work runs on the render thread. A weak receiver and
@@ -52,11 +54,10 @@ class ReplayMark extends Control:
 	func _draw():
 		var height=minf(size.y,size.x*9./16.)
 		var start=(size-Vector2(height*16./9.,height))*.5+Vector2(16,16)
-		draw_rect(Rect2(start,Vector2(148,46)),Color("171410f8"))
-		for x in [14,24]:
-			var tip=start+Vector2(x,23)
-			draw_colored_polygon([tip,tip+Vector2(9,8),tip+Vector2(9,-8)],AMBER)
-		draw_string(Ink.BODY,start+Vector2(49,30),"录像回放",HORIZONTAL_ALIGNMENT_LEFT,-1,19,AMBER)
+		var desk=preload("res://scripts/campaign/camera_desk.gd")
+		draw_style_box(desk.Glass.plate(Color("201e19ed"),20),Rect2(start,Vector2(143,40)))
+		draw_texture_rect(desk.Symbols.glyph("history"),Rect2(start+Vector2(11,7),Vector2(26,26)),false,AMBER)
+		draw_string(Ink.BODY,start+Vector2(45,26),"录像回放",HORIZONTAL_ALIGNMENT_LEFT,-1,18,AMBER)
 
 const LIMIT=60
 const PhoneClock=preload("res://scripts/campaign/phone_clock.gd")
@@ -89,7 +90,8 @@ func clear():
 	if is_instance_valid(feed): feed.texture=null
 	if is_instance_valid(slider):
 		slider.set_value_no_signal(0); slider.max_value=0; slider.editable=false
-	if is_instance_valid(caption): caption.text="LIVE / 等待录像"
+	if is_instance_valid(controls): controls.sync([])
+	if is_instance_valid(caption): caption.text="等待录像"
 
 func reset_replay():
 	if is_instance_valid(replay_mark): replay_mark.hide()
@@ -178,11 +180,17 @@ func build(parent: VBoxContainer,texture: TextureRect,status: Label=null):
 		labels.add_theme_constant_override("separation",12)
 		parent.add_child(labels)
 		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		caption.size_flags_stretch_ratio=1.65
 		status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		labels.add_child(caption)
 		labels.add_child(status)
-	else: parent.add_child(caption)
+		controls=Transport.new()
+		controls.setup(self,parent)
+		refresh()
+		return
+	controls=null
+	parent.add_child(caption)
 	var row=HBoxContainer.new(); parent.add_child(row)
 	resume_button=Button.new(); resume_button.text="返回实时"; resume_button.custom_minimum_size=Vector2(130,36); row.add_child(resume_button)
 	resume_button.pressed.connect(func(): selected=-1; refresh())
@@ -195,19 +203,22 @@ func build(parent: VBoxContainer,texture: TextureRect,status: Label=null):
 func refresh():
 	if not is_instance_valid(feed) or not is_instance_valid(slider) or chapter.modal_key not in ["monitor","computer","handbook"]: return
 	var list=frames.get(chapter.channel,[])
-	slider.max_value=maxi(0,list.size()-1); slider.editable=not list.is_empty()
+	var latest=maxi(0,list.size()-1)
+	if slider.value>latest: slider.set_value_no_signal(latest)
+	slider.max_value=latest; slider.editable=not list.is_empty()
+	if list.is_empty() and selected>=0: reset_replay()
+	elif selected>latest: selected=latest
 	resume_button.disabled=selected<0
-	if is_instance_valid(replay_mark): replay_mark.visible=selected>=0 and not list.is_empty()
+	if is_instance_valid(replay_mark): replay_mark.visible=selected>=0
+	if is_instance_valid(controls): controls.sync(list)
 	if selected<0:
 		shown=null; shown_image=null
 		feed.texture=chapter.optical_views[chapter.channel].get_texture() if chapter.optical_views.has(chapter.channel) else null
 		slider.set_value_no_signal(slider.max_value)
 		if chapter.Household.camera_online(chapter.public,chapter.channel):
-			caption.text="LIVE    /    "+("拖动回看" if not list.is_empty() else "等待录像")
-		else: caption.text="OFF    /    "+("拖动回看" if not list.is_empty() else "无录像")
+			caption.text="实时画面    ·    "+("拖动时间轴回看" if not list.is_empty() else "等待录像")
+		else: caption.text="信号中断    ·    "+("可回看已录画面" if not list.is_empty() else "无录像")
 		return
-	if list.is_empty(): return
-	selected=clampi(selected,0,list.size()-1)
 	var frame=list[selected]
 	# Capturing another channel must not re-upload an unchanged replay frame.
 	if shown_image!=frame.image:
@@ -219,4 +230,4 @@ func refresh():
 	var recorded=""
 	if int(frame.get("story_day",0))>0 and not str(frame.get("story_clock","")).is_empty():
 		recorded="第 %s 天 %s · "%[frame.story_day,frame.story_clock]
-	caption.text="REPLAY    /    "+recorded+"%s 秒前"%maxi(0,int(float(chapter.public.total_time)-frame.total))
+	caption.text="回放    /    "+recorded+"%s 秒前"%maxi(0,int(float(chapter.public.total_time)-frame.total))
