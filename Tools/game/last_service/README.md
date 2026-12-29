@@ -62,3 +62,9 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 - 编辑器平面保留原有房间的局部坐标。绑定时由 `safe07_section.gd` 分开楼板，`safe07_levels.gd` 给房间、转角和楼梯唯一的标高。A、C、D、E 为双跑折返，W 为西侧直梯，每跑 12 级、踏面 290 mm、踢面 175 mm。楼梯模型只负责可见踏步，连续坡面负责角色胶囊。货梯有两扇厅门，乘员由房主决定，不纳入巡逻捷径。
 - 改过楼板或墙号时，同步核对 `safe07_levels.gd` 的 `RETURNS` 和 `safe07_section.gd` 中的切片号。B4 不属于公开导视，不能把它补入巡逻网格或疏散图。
 - 统一验收入口：`dev/qa_safe07_facility.gd` 已包含 `qa_safe07_section.gd`，共同检查营业区目标射线、逐级踏面、两组货梯、复测、检修板、底联分支与原路返回。主线与维护线分别用 `dev/qa_front_walk.gd`、`dev/qa_facility_walk.gd`，导视用 `dev/qa_evacuation_desk.gd`，光照用 `dev/qa_ward_night.gd`。
+
+### 配乐《第二张底联》
+
+Sound 原创无声乐录音，105 秒。工程直接使用三段 Ogg Vorbis 循环，不需要母带或合成服务。母带在制作者本地保留，不随游戏分发。候检、落差和留置三段由同一段录音交叉剪接，切换与监听衰减分别由 `seventh_echo.gd` 和 `sound.gd` 原有双播放器控制。音乐总线在菜单、静音、语音及终端监听时沿用原设置。
+
+如要从原始 WAV 重剪：python.org 64 位 CPython 3.14.5，`py -3.14 -m pip install numpy==2.5.3 imageio-ffmpeg==0.6.0`（Windows x64 自带 FFmpeg 7.1），然后 `py -3.14 Tools/game/last_service/countertone.py <原始双声道_48k_PCM16.wav>` 。统一验收时，`dev/qa_sound_palette.gd` 的现有 Music 总线采样用例也涵盖三条循环末端。

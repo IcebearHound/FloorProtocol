@@ -116,6 +116,13 @@ func catalogue():
 	for key in Sound.Echo.TEXTURES:
 		var clip=sound.samples.get(key)
 		check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>1. and clip.resource_path in warmed,"incident cut: "+key)
+	var section=Sound.Echo.Section
+	var shift={"terraced":true,"elapsed":74.,"section_file":{},"imprints":{}}
+	var wall=Vector3(-20.52,-8.4,-60.)
+	check(section.cue(shift,Vector3(0,0,5))=="queue" and section.cue(shift,Vector3(3,-1,-16.1))=="sounding","ordinary office into the extra flight")
+	check(section.cue(shift,Vector3(-33.89,-12.6,-41.))=="duplicate","off-map return has its own bed")
+	shift.section_file["knock"]=shift.elapsed
+	check(section.adjustment(shift,"queue",wall)<=-12. and section.adjustment(shift,"queue",Vector3.ZERO)==0.,"leave silence around the witness only")
 	for key in Sound.Echo.CUES:
 		var cue=Sound.Echo.CUES[key]
 		check(sound.music_streams.has(cue[0]) and (cue[2]=="" or cue[2] in Sound.Echo.TEXTURES),"incident sources: "+key)

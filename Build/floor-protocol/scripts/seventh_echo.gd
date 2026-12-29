@@ -2,8 +2,9 @@ extends RefCounted
 ## Local score for witnessed incidents. Nothing here rolls a story event,
 ## reads a puzzle answer or writes to a snapshot. The chapter still owns
 ## its logical mood, including the shared tune for real and false callers.
+const Section=preload("res://scripts/campaign/safe07_score.gd")
 const ROOT="res://assets/audio/seventh_echo/"
-const THEMES=["procession","undertow","negative","carrier","peristalsis","rail","suture"]
+const THEMES=["procession","undertow","negative","carrier","peristalsis","rail","suture"]+Section.THEMES
 const TEXTURES=["lintel","siphon","crease","splice","rend","cable"]
 # Recording, mix level, optional cut-in foley. Empty cuts leave the first
 # beat to a physical knock, the handbell, a voice or a contact animation.
@@ -41,6 +42,9 @@ const CUES={
 	"claim":["carrier",-16.,"crease"],
 	"film":["suture",-19.,""],
 	"stop":["rail",-21.,""],
+	"queue":["countertone",-20.,""],
+	"sounding":["halfpitch",-14.5,""],
+	"duplicate":["undercopy",-15.5,""],
 }
 const DETOURS=["shadow","quarry","current"]
 const RAIN={"dial":"receiver","climb":"glass","sill":"glass","wick":"silk",
@@ -233,6 +237,9 @@ static func facility(g,p,selection: Dictionary) -> String:
 	var arrival=s.get("intake_arrival",{})
 	if arrival.has("trip_at") and float(s.elapsed)-float(arrival.trip_at)<10.: return "outage"
 	if is_instance_valid(g.reception) and g.reception.talking: return "listen"
+	if not selection.get("metro",false) and s.has("terraced"):
+		var spatial=Section.cue(s,p.position)
+		if spatial!="": return spatial
 	match selection.get("area",""):
 		"ward","medical": return "eaves"
 		"holding","dense": return "locked"
@@ -289,6 +296,9 @@ func advance(g,selection: Dictionary,delta: float):
 	var spec=CUES[cue]
 	selection.recording=spec[0]
 	selection.level=spec[1]
+	if spec[0] in Section.THEMES:
+		selection["hy07"]=true
+		selection.level+=Section.adjustment(g.state,cue,g.local_player.position)
 	if fresh and cue!=previous and cooldown<=0. and spec[2]!="" and not g.ui_block:
 		selection.cut=spec[2]
 		cooldown=7.

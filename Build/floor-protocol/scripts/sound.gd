@@ -34,6 +34,10 @@ var ui_audio: Node
 var pending_music=""
 var pending_time=0.0
 var music_context=""
+# Levels sampled when the two existing decks cross into/out of the shaft.
+var room_fade=0.
+var room_in=0.
+var room_out=0.
 const MIX_BUSES=["Music","SFX","UI","Voice"]
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 var voices: Array=[]
@@ -527,6 +531,12 @@ func update_music(delta: float):
 			music_a.stream=music_streams[desired]
 			music_a.volume_db=-70
 			music_a.play()
+		room_fade=0.
+		var was_section=previous in ["sounding","duplicate","queue"]
+		if selection.has("hy07") or (was_section and not incident and mode not in ["tense","lockdown"] and game.phase=="playing"):
+			room_fade=1.
+			room_in=db_to_linear(music_a.volume_db)
+			room_out=db_to_linear(music_b.volume_db)
 	if music_a.stream==music_streams[desired]: music_mode=mode
 	music_context=selection.context
 	var c=game.campaign
@@ -562,6 +572,18 @@ func update_music(delta: float):
 	echo.accent(self,selection,attenuation,delta)
 	if incident and not (chapter and c.paused): target=float(selection.level)+attenuation
 	if quiet and not c.paused: target+=gain
+	# Ordinary events and danger keep their rapid attack. Only the three
+	# sustained tapes use a power crossfade, starting at the actual mix
+	# when the listener turns back halfway across a threshold.
+	if room_fade>0. and mode not in ["tense","lockdown"] and (not incident or selection.has("hy07")):
+		room_fade=maxf(.0,room_fade-delta/1.92)
+		var blend=smoothstep(.0,1.,1.-room_fade)
+		var level=db_to_linear(target)
+		music_a.volume_db=linear_to_db(maxf(.000317,sqrt(lerpf(room_in*room_in,level*level,blend))))
+		music_b.volume_db=linear_to_db(maxf(.000317,room_out*sqrt(1.-blend)))
+		if room_fade<=0.: music_b.stop()
+		return
+	room_fade=0.
 	# Short apparitions can end before a normal room fade has opened.
 	var attack=184. if incident else 120. if mode=="tense" else 48.
 	music_a.volume_db=move_toward(music_a.volume_db,target,delta*attack)
