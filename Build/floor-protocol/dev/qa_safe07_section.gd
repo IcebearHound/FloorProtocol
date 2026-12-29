@@ -65,10 +65,15 @@ func correspondence():
 	var pass1=relay.paper.get_shader_parameter("paper_metres")
 	q.check(relay.feed.visible and pass1>2. and pass1<relay.metres and not s.imprints.has("payee"),"phone feeds a partial strip, not the clerk's identity")
 	q.check(is_equal_approx(relay.feed.global_position.y,L.datum(2)) and is_equal_approx(relay.ROLL[20].z,-31.918),"form travels through the existing HR door on B2")
-	s.elapsed+=7.
+	s.elapsed+=27.
+	relay.tick(g); relay.present(g,s.imprints)
+	q.check(not relay.badge.visible and not s.imprints.has("payee"),"finishing the form alone cannot issue the card")
 	q.face_at(L.ground(-18.101,-33.677),L.place(relay.END))
 	relay.tick(g); relay.present(g,s.imprints)
-	q.check(relay.paper.get_shader_parameter("paper_metres")>=relay.metres and relay.badge.visible and s.imprints.has("payee"),"read the name only at the other end of the paper")
+	q.check(relay.paper.get_shader_parameter("paper_metres")>=relay.metres and not relay.badge.visible and s.imprints.has("payee"),"read the name only at the other end of the paper")
+	s.elapsed+=1.8
+	relay.present(g,s.imprints)
+	q.check(relay.badge.visible and relay.badge.scale.y>.99,"the typewriter triggers the punch clock")
 	s.imprints={}; relay.present(g,s.imprints)
 	s.facility_done=done
 	q.check(not relay.feed.visible,"stock returns to the line printer")

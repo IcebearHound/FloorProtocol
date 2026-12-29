@@ -36,7 +36,7 @@ var roller: Node3D
 var pilot: OmniLight3D
 var lamp: OmniLight3D
 var metres=0.
-var done=false
+var finished_at=-INF
 
 func desks(map: Node3D,world):
 	var stock=world.checkpoint.stock
@@ -137,22 +137,26 @@ func present(game,book: Dictionary):
 			pilot.light_energy=0.
 			roller.rotation.x=0.
 			lamp.light_energy=.926
-		done=false
+		finished_at=-INF
 		return
 	var reel=book.payroll
 	var t=game.state.elapsed-reel
-	if done and t>SECONDS+2.1: return
-	done=t>SECONDS+2.1
+	# Reading the typewriter (not the end of the paper animation)
+	# wakes the punch clock. A late witness still sees the card come out.
+	var seen=book.get("payee",INF)
+	var wait=game.state.elapsed-seen
+	if wait>2.1 and finished_at==seen: return
+	finished_at=seen if wait>2.1 else -INF
 	feed.show()
 	var progress=clampf((t-.37)/(SECONDS-.37),.0,1.)
 	var teeth=progress*223.
 	var drawn=metres*(floorf(teeth)+smoothstep(.33,.975,fposmod(teeth,1.)))/223.
 	paper.set_shader_parameter("paper_metres",drawn+.001)
 	paper.set_shader_parameter("travel",drawn)
-	badge.visible=t>SECONDS+.653
+	badge.visible=wait>.653
 	if badge.visible:
 		# A cancelled night card comes out of a clock with no attendant.
-		badge.scale.y=.013+.987*smoothstep(.65,1.36,t-SECONDS)
+		badge.scale.y=.013+.987*smoothstep(.65,1.36,wait)
 		badge.position=Vector3(0,-.034-.33*badge.scale.y,.326+.024*badge.scale.y)
 		badge.rotation.x=-.072
 	roller.rotation.x=-drawn/.045
@@ -167,4 +171,4 @@ func present(game,book: Dictionary):
 		show.play(game,reel+edge*.74,"desk_paper",point,-6.)
 		show.play(game,reel+edge*.74+.227,"desk_pen",point,-10.)
 	show.play(game,reel+SECONDS,"drawer_catch",L.place(END),-6.)
-	show.play(game,reel+SECONDS+.694,"foil_press",badge.global_position,-6.)
+	if badge.visible: show.play(game,seen+.694,"foil_press",badge.global_position,-6.)

@@ -65,7 +65,8 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			if TEA.has_point(Vector2(at.x,at.z)):
 				retreat=maxf(swell(clock-book.get("edition",INF)-.573,3.02),swell(clock-book.get("last_copy",INF),1.848))
 			if OFFICE.has_point(Vector2(at.x,at.z)):
-				retreat=maxf(swell(clock-book.get("payroll",INF),3.67),swell(clock-book.get("payroll",INF)-8.22,1.872))
+				retreat=maxf(swell(clock-book.get("payroll",INF),3.67),swell(clock-book.get("payroll",INF)-8.22,1.621))
+				retreat=maxf(retreat,swell(clock-book.get("payee",INF)-.448,1.954))
 			if VAULT.has_point(Vector2(at.x,at.z)):
 				var record=book.get("call_slip",{})
 				retreat=maxf(swell(clock-record.get("seen",INF)-1.479,1.782),swell(clock-record.get("sealed",INF),2.13))

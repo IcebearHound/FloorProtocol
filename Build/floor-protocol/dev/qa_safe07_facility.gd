@@ -302,7 +302,7 @@ func sightlines():
 	var observer=p.position
 	for key in frames:
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
-		if key in ["timeclock","office_switchboard","form","personnel"]: game.state.imprints={"payroll":game.state.elapsed-10.}
+		if key in ["timeclock","office_switchboard","form","personnel"]: game.state.imprints={"payroll":game.state.elapsed-10.,"payee":game.state.elapsed-1.6}
 		if key=="evening": game.state.imprints={"edition":game.state.elapsed-4.658}
 		if key=="miniature": game.state.imprints={"call_slip":{"index":2,"at":game.state.elapsed-6.8,"seen":game.state.elapsed-2.1}}
 		if key in ["rain","pool"]: game.state.imprints={"inversion":game.state.elapsed-5.682}
