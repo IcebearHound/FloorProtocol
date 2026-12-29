@@ -2173,7 +2173,7 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 			# Direct hits have already won. Don't reach through a closer counter
 			# or let a door three metres away win a 24 degree near miss.
 			if distance>=1.9:
-				if alignment<.996 or (not hit.is_empty() and eye.distance_to(hit.position)+.16<distance): continue
+				if not hit.is_empty() and eye.distance_to(hit.position)+.16<distance: continue
 			elif public.flags.get(key+"_open",false):
 				# Pull a leaf from the side, or behind you *while escaping*.
 				# A stationary player looking into a room isn't facing the exit.
@@ -2189,9 +2189,6 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
-		# A switch is thumb-sized. Beyond the actual hit area let the reticle
-		# miss by at most a palm, not by 24 degrees across a wall corner.
-		if key.begins_with("home_light_") and (alignment<.982 or forward.cross(at-eye).length_squared()>.024): continue
 		# Don't pull E down to the switch or handset while reading the clock.
 		# A direct hit on either has already won above.
 		if key in ["home_light_living","phone"] and is_instance_valid(home_lighting.memory):
@@ -2200,9 +2197,14 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# a nearer but off-axis station. Keep the broad cone out of the small
 		# gaps around the telephone, screen, receiver and seat.
 		var compact: bool=base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("furniture_")
-		var pad:=clampf(.115+.03*distance,.14,.21)
-		if compact: pad=minf(pad,.135)
+		var pad:=Focus.margin(distance,compact)
+		# Measure a small switch from the edges of its plate. No attraction
+		# across a wall corner, or from a broad story cone on a missed switch.
+		if key.begins_with("home_light_"):
+			compact=true; pad=.18
+		if door_nodes.has(key): pad=.24
 		var cost:=Focus.surface(target,eye,edge,pad)
+		if door_nodes.has(key) and distance>=1.9 and alignment<.996 and not is_finite(cost): continue
 		var actor:=Focus.attendant(self,key,target)
 		if actor: cost=minf(cost,Focus.person(p,actor,eye,edge))
 		if not is_finite(cost) and (physical_only or compact or not (nearby or alignment>.91)): continue

@@ -6,9 +6,23 @@ const Reach=preload("res://scripts/interaction_reach.gd")
 static func active(target: Node3D) -> bool:
 	return is_instance_valid(target) and target.is_visible_in_tree() and not (target is Area3D and target.collision_layer==0)
 
+# World-space margin beyond the silhouette. Keep a useful margin at arm's
+# length, let it grow with distance, and cap it in dense domestic layouts.
+static func margin(distance: float,compact:=false) -> float:
+	if compact: return clampf(.17+.06*distance,.21,.33)
+	return clampf(.23+.08*distance,.28,.51)
+
 # Measure misses against the live surface, not the angle to the nearest
 # corner. A few millimetres of depth bias break ties in favour of the front.
 static func surface(target: Node3D,eye: Vector3,stop: Vector3,pad: float) -> float:
+	var best:=box_miss(target,eye,stop,pad)
+	if target.has_meta(&"interaction_peers"):
+		for path in target.get_meta(&"interaction_peers"):
+			var peer:=target.get_node_or_null(path) as Node3D
+			if active(peer): best=minf(best,box_miss(peer,eye,stop,pad))
+	return best
+
+static func box_miss(target: Node3D,eye: Vector3,stop: Vector3,pad: float) -> float:
 	var best:=INF
 	for child in target.get_children():
 		if not child is CollisionShape3D or child.disabled or not child.shape is BoxShape3D: continue
@@ -37,12 +51,13 @@ static func person(p,actor: Node3D,eye: Vector3,stop: Vector3) -> float:
 	if (feet+Vector3.UP-eye).dot(stop-eye)<=0.: return INF
 	var points:=Geometry3D.get_closest_points_between_segments(eye,stop,feet+Vector3.UP*.22,feet+Vector3.UP*1.63)
 	var miss:=points[0].distance_to(points[1])
-	if miss>.43: return INF
+	var depth:=eye.distance_to(points[1])
+	if miss>.30+margin(depth,true): return INF
 	# A visible counter doesn't imply the clerk is visible around a corner.
 	var ray:=PhysicsRayQueryParameters3D.create(eye,points[1],9,[p.get_rid()])
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty() and hit.collider!=actor and not actor.is_ancestor_of(hit.collider): return INF
-	return maxf(0.,miss-.30)+.006*eye.distance_to(points[1])
+	return maxf(0.,miss-.30)+.006*depth
 
 # Only explicit work assignments, never the nearest passer-by. A station
 # and its attendant have the same key, so they cannot compete for input.
@@ -81,7 +96,7 @@ static func facility(p,eye: Vector3,stop: Vector3,reach: float) -> String:
 	for key in world.targets:
 		var area=world.targets[key].get("area")
 		if not active(area) or not Reach.may_be_near(area,eye,reach): continue
-		var cost:=surface(area,eye,stop,.16)
+		var cost:=surface(area,eye,stop,margin(eye.distance_to(area.global_position)))
 		if key=="reception":
 			cost=minf(cost,person(p,world.reception_npc,eye,stop))
 		elif key.begins_with("person_"):

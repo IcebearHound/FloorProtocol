@@ -157,6 +157,7 @@ func target(p) -> String:
 	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 	var best=""; var d=INF
+	var nearby=""; var miss=INF
 	for id in rows:
 		var row=rows[id]
 		# Old saves can have a teammate's private prop on top of shared loot.
@@ -165,9 +166,21 @@ func target(p) -> String:
 		var to=point-eye
 		if to.dot(aim)<=0 or to.length_squared()>REACH*REACH: continue
 		var off=to.cross(aim).length()
-		if off<d and off<=maxf(.22,span(row.item)*.60) and line(p,eye,point).is_empty():
+		var radius=maxf(.22,span(row.item)*.60)
+		if off<d and off<=radius and line(p,eye,point).is_empty():
 			best=id; d=off
-	return best
+		elif best.is_empty() and off>radius and off-radius<minf(.18,miss) and line(p,eye,point).is_empty():
+			nearby=id; miss=off-radius
+	if not best.is_empty() or nearby.is_empty(): return best
+	# A loose item's expanded margin never takes the click from a station,
+	# door or teammate under the reticle. Only a near miss needs this ray.
+	var ray=PhysicsRayQueryParameters3D.create(eye,eye+aim*4.6,15,[p.get_rid()])
+	ray.collide_with_areas=true
+	var hit=p.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty():
+		var body=hit.collider
+		if body is Area3D or body is CharacterBody3D or body.has_meta("campaign_target") or body.has_meta("door_target") or body.has_meta("interaction"): return ""
+	return nearby
 
 func title(item: String) -> String:
 	return Catalog.title(item) if story() else game.local_player.inventory.NAMES.get(item,item)

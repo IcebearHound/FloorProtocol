@@ -13,10 +13,14 @@ class Operator extends CharacterBody3D:
 	var hidden:=false
 	var traversing:=false
 	var captured:=false
+	var monitor:=false
+	var lift_riding:=false
 
 class Field extends Node:
 	var campaign
 	var world
+	var authority=true
+	var state={}
 	func _near(p,key,reach):
 		return campaign.Reach.accessible(p,world.targets[key].area,reach)
 
@@ -63,6 +67,8 @@ func run():
 	a.set_meta("interaction_peers",[a.get_path_to(leaf)])
 	var eye=Vector3(2,0,0)
 	check(chapter.Reach.may_be_near(a,eye,2.) and chapter.Reach.nearest(a,eye)==Vector3(.5,0,0),"the nearby leaf beats its distant fixed frame")
+	var focus=preload("res://scripts/interaction_focus.gd")
+	check(is_finite(focus.surface(a,Vector3(.7,0,2),Vector3(.7,0,-2),.24)),"a glance just outside the moving leaf finds its real door")
 	var extra=Node3D.new(); leaf.add_child(extra); leaf.move_child(extra,0)
 	leaf.get_child(1).shape.size=Vector3(2,1,1)
 	check(chapter.Reach.nearest(a,eye)==Vector3(1,0,0),"live box size and child order are not cached")
@@ -121,11 +127,31 @@ func exercise_focus(chapter):
 	tray.position.x=40
 	await physics_frame
 	check(physical.aimed(p,tray,2.5) and not physical.aimed(p,face,2.5),"a direct hit beats the person")
+	face.position.x=41.
+	worker.position.x=40.56
+	tray.position.x=40.75
+	await physics_frame; await physics_frame
+	check(physical.aimed(p,face,2.5),"a near miss beyond the attendant's shoulder finds the workstation")
+	worker.position.x=40.9
+	check(not physical.aimed(p,face,2.5),"an unrelated glance cannot reach the attendant")
+	worker.position.x=40
 	tray.position.x=40.21
 	worker.hide()
 	face.collision_layer=0
 	await physics_frame
 	check(physical.aimed(p,tray,2.5) and not physical.aimed(p,face,2.5),"11 cm past the edge selects the tray after the handoff closes")
+	tray.position.x=40.39
+	await physics_frame; await physics_frame
+	check(physical.aimed(p,tray,2.5),"a 29 cm miss at arm's length works for the host too")
+	var phone=area("phone",eye+Vector3(-.32,0,-1.5))
+	phone.get_child(0).shape.size=Vector3(.2,.2,.2)
+	chapter.targets.phone=phone
+	await physics_frame; await physics_frame
+	check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},4.6)=="phone" and physical.aimed(p,phone,2.5),"the closer edge wins when two expanded margins overlap")
+	phone.position.x=39.40
+	await physics_frame; await physics_frame
+	check(physical.aimed(p,tray,2.5) and not physical.aimed(p,phone,2.5),"compact objects stop attracting beyond their own margin")
+	chapter.targets.erase("phone"); phone.free()
 	p.yaw=PI
 	check(not physical.aimed(p,tray,2.5),"no assistance behind the operator")
 	p.yaw=0.
@@ -133,6 +159,9 @@ func exercise_focus(chapter):
 	floor_space.add_child(floor_space.reception_npc); floor_space.reception_npc.position=worker.position
 	tray.remove_meta("campaign_target"); tray.set_meta("interaction","reception")
 	floor_space.targets.reception={"area":tray}
+	floor_space.reception_npc.hide()
+	check(physical.aimed(p,tray,4.6),"a near miss works on an unstaffed facility counter too")
+	floor_space.reception_npc.show()
 	tray.position.x=40.8
 	await physics_frame
 	check(physical.aimed(p,tray,4.6),"the night shift visitor also represents the counter")
@@ -140,4 +169,17 @@ func exercise_focus(chapter):
 	var slab=CollisionShape3D.new(); slab.shape=BoxShape3D.new(); slab.shape.size=Vector3(3,3,.1); wall.add_child(slab)
 	await physics_frame; await physics_frame
 	check(not physical.aimed(p,tray,4.6),"a visible desk cannot borrow the body of a visitor behind a wall")
-	wall.free(); worker.free(); face.free(); tray.free(); p.free(); floor_space.free(); field.free()
+	wall.free(); worker.free(); face.free(); tray.free()
+	var ground=preload("res://scripts/ground_items.gd").new()
+	ground.game=field
+	p.pitch=-PI*.25
+	field.state.ground={"cell":{"at":[40.35,0,-1.55],"region":"facility","item":"battery"}}
+	await physics_frame; await physics_frame
+	check(ground.target(p)=="cell","a small loose cell can be picked up from a 35 cm miss")
+	field.state.ground.case={"at":[40.,0,-1.55],"region":"facility","item":"case"}
+	check(ground.target(p)=="case","a directly aimed case beats a nearby cell")
+	field.state.ground.erase("case")
+	var button=area("terminal",eye+Vector3(0,-.7,-.7))
+	await physics_frame; await physics_frame
+	check(ground.target(p).is_empty(),"the cell's margin cannot steal a direct terminal click")
+	button.free(); p.free(); floor_space.free(); field.free()

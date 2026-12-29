@@ -99,7 +99,7 @@ func offer_peephole(key: String,for_hint=false) -> bool:
 	if -eye.global_basis.z.y<-.68: return false
 	if key=="home_door": return true
 	if not key.is_empty(): return false
-	return -eye.global_basis.z.dot(eye.global_position.direction_to(c.targets.visitor.global_position))>.982
+	return -eye.global_basis.z.dot(eye.global_position.direction_to(c.targets.visitor.global_position))>.94
 
 func context_hints(key: String) -> String:
 	if c.public.stage=="intake" and c.safe07.enabled():

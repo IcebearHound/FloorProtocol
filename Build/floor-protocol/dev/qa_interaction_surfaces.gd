@@ -38,6 +38,14 @@ func drill():
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
 	var w=c.five_day; var visits=w.visitors; var orders=w.delivery
 	var vis=c.Layout.home_point(c,"Visitor")
+	var memory=c.home_lighting.memory
+	if is_instance_valid(memory):
+		p.global_position=c.Layout.house_node(c,"HouseA").to_global(Vector3(2.65,.51,1.474))
+		p.camera.global_position=p.global_position+Vector3.UP*1.64
+		p.camera.look_at(memory.second_hand.global_position)
+		check(c.aim().is_empty(),"the clock face is still clear of the switch and telephone")
+		p.camera.look_at(c.Reach.nearest(c.targets.home_light_living,p.camera.global_position))
+		check(c.aim()=="home_light_living","the switch plate itself remains operable")
 	c.public.five_day.world.delivery_placed=true
 	visits.visuals()
 	clearance(visits.delivery,"five_delivered_parcel")
@@ -53,6 +61,9 @@ func drill():
 	look(desk.get_parent().to_global(desk.get_meta("approach")),host.global_position+Vector3.UP*1.67,"diner_service")
 	c.update_interaction_prompt()
 	check("点餐" in c.prompt.text,"the vendor's face shows the order action")
+	look(p.global_position,host.global_position+Vector3.UP*1.55+p.camera.global_basis.x*.52,"diner_service")
+	c.update_interaction_prompt()
+	check("点餐" in c.prompt.text,"the order prompt persists beside the vendor's shoulder")
 	await tap(KEY_E)
 	check(c.panel.visible and is_instance_valid(c.counter) and c.counter.station=="diner_service","E opens the same vendor")
 	c.close_panel()
@@ -70,6 +81,7 @@ func drill():
 	var stand=vis+Vector3(0,-.1,2.1)
 	look(stand,carton.global_position+Vector3(-.415,0,0),"five_delivered_parcel")
 	look(stand,orders.rush_box.global_position,orders.RUSH)
+	look(stand,orders.rush_box.global_position-Vector3.RIGHT*.56,orders.RUSH)
 	if DisplayServer.get_name()!="headless":
 		var cam=Camera3D.new(); root.add_child(cam); cam.current=true; cam.fov=67; cam.environment=p.camera.environment
 		cam.global_position=vis+Vector3(-1.8,1.4,2.64)
