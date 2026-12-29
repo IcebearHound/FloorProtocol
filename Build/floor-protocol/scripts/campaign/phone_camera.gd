@@ -228,7 +228,10 @@ func ensure_sensor(heat: bool,world: World3D):
 func prime_direct_map(map: Node3D,scene_path: String):
 	# Synchronous chapter transitions already assemble their scene in one step.
 	# Reuse the same authored cache there; ordinary boots use chunked loading.
-	if DisplayServer.get_name()=="headless" or source_roots.size()>0 and source_roots[0]==map: return
+	if DisplayServer.get_name()=="headless": return
+	if source_roots.size()>0 and source_roots[0]==map:
+		sync_refits(map)
+		return
 	if preload("res://scripts/campaign/offline_preparation.gd").recording or preload("res://scripts/campaign/thermal_preparation.gd").recording: return
 	var entry=preload("res://scripts/campaign/thermal_preparation.gd").entry(scene_path)
 	if entry.is_empty(): return
@@ -238,6 +241,19 @@ func prime_direct_map(map: Node3D,scene_path: String):
 		var chunk=item.scene.instantiate()
 		if not thermal_scene.install_chunk(map,chunk,item.rows):
 			chunk.free(); release_sensors(); push_error("Prepared thermal map binding differs"); return
+	sync_refits(map)
+
+func sync_refits(map: Node3D):
+	# The static capture precedes the final room fittings. Share their
+	# replacement meshes once at handover, never rescan the district or
+	# rebuild a thermal proxy each time the phone is raised.
+	if not thermal_scene.prepared: return
+	for source in map.get_meta("thermal_refits",[]):
+		var row=thermal_scene.entries.get(source.get_instance_id())
+		if not row:
+			thermal_scene.register(source)
+		elif row.proxy.mesh!=source.mesh:
+			row.proxy.mesh=source.mesh
 
 func begin_prepared(map: Node3D,entry: Dictionary):
 	release_sensors()

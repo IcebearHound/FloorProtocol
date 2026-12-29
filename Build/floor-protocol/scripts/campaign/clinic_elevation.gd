@@ -1,14 +1,16 @@
 extends "res://scripts/campaign/residential_mesh.gd"
-## The double-sided ward modules have a crash rail on BOTH faces. Return
-## the porcelain rain screen into their existing openings, not across the
-## glass. B01 local metres throughout, after the turn to the north road.
+## Both sides of B01 are set out from the same measured window and door
+## openings. All positions in hospital metres, after the turn to the road.
 const Street=preload("res://scripts/campaign/street_visibility.gd")
+const Lining=preload("res://scripts/campaign/clinic_lining.gd")
 const PORCELAIN=preload("res://shaders/clinic_ceramic.gdshader")
 const GLASS=preload("res://shaders/building_window.gdshader")
 const STOREY=3.2
 const FACE=.12
 const SET=.043
 const TILE=Color(1,1,1,0)
+const PIER=Color(.86,.85,.77,.21)
+const FASCIA=Color(.49,.65,.62,.35)
 const ROOF=Color(.48,.53,.51,.5)
 const FOG=Color("cbd5ca")
 const SHADE=Color("738582")
@@ -19,13 +21,51 @@ const STEEL=Color("889798")
 const FLINT=Color("445357")
 const WALLS=[Vector3.BACK,Vector3.FORWARD,Vector3.RIGHT,Vector3.LEFT]
 
-static func install(house: Node3D,ground: Array,glass: ShaderMaterial):
-	var upper=house.get_node_or_null("HospitalUpper")
-	if not upper or upper.has_node("ClinicShell"): return
-	var windows=ground.duplicate()
+var windows=[]
+var casings={}
+
+# The cloth, weather screen and each floor are separate loading-budget
+# boundaries. Complete them before shadow batching on both loading paths.
+static func steps(map: Node3D) -> Array:
+	var house=map.get_node_or_null("Buildings/B01")
+	if not house or not house.has_node("HospitalUpper") or house.has_node("WardWalls"): return []
+	var site=new()
+	var jobs=[]
+	if not house.has_node("WardRails"): jobs.append(rail.bind(map))
+	# A bare method Callable does not own its RefCounted target. Keep the
+	# survey and the casing cache alive until the last floor is dressed.
+	jobs.append(func(): site.install(house))
+	for level in 3: jobs.append(func(): site.line_floor(map,house,level))
+	return jobs
+
+static func rail(map: Node3D):
+	preload("res://scripts/campaign/ward_veil.gd").new().mount(map)
+
+func line_floor(map: Node3D,house: Node3D,level: int):
+	if windows.is_empty(): return
+	var floor_node=house if level==0 else house.get_node("HospitalUpper/Floor"+str(level+1))
+	# Only the casings and the three permanent liners are physical in
+	# infrared. The prepared camera still knows the pre-fit tile meshes.
+	var refits=map.get_meta("thermal_refits",[])
+	refits.append(Lining.new().install(house,floor_node,level,windows,casings))
+	if level==2:
+		for row in windows: refits.append(row[3])
+	map.set_meta("thermal_refits",refits)
+
+func install(house: Node3D):
+	var upper=house.get_node("HospitalUpper")
+	var rails=house.get_node_or_null("WardRails")
+	# The liner replaces entire runs. A partial source cannot safely
+	# supply its openings: leave the authored geometry intact instead.
+	if not rails or rails.panes.size()!=22 or not house.has_node("HospitalArchitecture"):
+		push_error("B01: the fitted partitions and 22 ground panes must precede the wall finish.")
+		return
+	var ground=rails.panes
+	var glass=ground[0][3].get_active_material(1)
+	windows=ground.duplicate()
 	# The upper modules use the same tile centred at its AABB. Transfer
 	# the measured daylight opening from ground level without reading back
-	# 48 identical packed arrays. Keep all authored walls and their TBN.
+	# 48 identical packed arrays. The pane and its collision stay in place.
 	var local=house.global_transform.affine_inverse()
 	for story in ["Floor2","Floor3"]:
 		for tile in upper.get_node(story).get_children():
@@ -35,15 +75,20 @@ static func install(house: Node3D,ground: Array,glass: ShaderMaterial):
 			at.y=bounds.position.y+ground[0][0].origin.y
 			var out=Vector3.BACK*signf(at.z) if bounds.size.x>bounds.size.z else Vector3.RIGHT*signf(at.x)
 			var frame=Transform3D(Basis(Vector3.UP.cross(out),Vector3.UP,out),at)
-			windows.append([frame,ground[0][1],ground[0][2]])
-			var sheet=tile.get_active_material(1) as ShaderMaterial
-			if glass and sheet and sheet.shader==GLASS: tile.set_surface_override_material(1,glass)
-	var shell=new()
+			windows.append([frame,ground[0][1],ground[0][2],tile])
+	if windows.size()!=70:
+		push_error("B01: expected 48 glazed upper openings, found %d."%(windows.size()-ground.size()))
+		windows.clear()
+		return
+	for i in range(ground.size(),windows.size()):
+		var tile=windows[i][3]
+		var sheet=tile.get_active_material(1) as ShaderMaterial
+		if glass and sheet and sheet.shader==GLASS: tile.set_surface_override_material(1,glass)
 	var far=new()
-	shell.use(PAINT); far.use(PAINT)
-	shell.envelope(windows,far)
-	shell.canopy()
-	shell.extracts()
+	use(PAINT); far.use(PAINT)
+	envelope(far)
+	canopy()
+	extracts()
 	var skin=ShaderMaterial.new()
 	skin.shader=PORCELAIN
 	skin.set_shader_parameter("lime",preload("res://assets/fieldwork/rain_limewash.png"))
@@ -51,7 +96,7 @@ static func install(house: Node3D,ground: Array,glass: ShaderMaterial):
 	var finishes=house.get_meta("rain_finishes",[])
 	finishes.append(skin)
 	house.set_meta("rain_finishes",finishes)
-	var front=Street.mount(shell,upper,"ClinicShell")
+	var front=Street.mount(self,upper,"ClinicShell")
 	front.material_override=skin
 	# Source tiles are 2.5 m high and retire at 75 m. Cover the farthest
 	# corner before its wall is culled, even on GL's hysteresis path.
@@ -83,7 +128,7 @@ func jambs(left: float,right: float,base: float,head: float,door: bool):
 		var back=Vector3.FORWARD*(FACE-SET)
 		face(a,b,b+back,a+back,SHADE if i==1 else FOG)
 
-func envelope(windows: Array,far):
+func envelope(far):
 	var spans={}
 	for row in windows:
 		var frame: Transform3D=row[0]
@@ -120,11 +165,61 @@ func envelope(windows: Array,far):
 				far.field(cut.x-.032,cut.y+.032,cut.z-.03,cut.w+.03,INK if portal else tone,-.023)
 				left=cut.y
 			field(left,length,foot,head,TILE)
-			# Keep the original slab edge and the 12 m porcelain sign clear.
+			# Rebated spandrel, behind the unmodified enamel fascia at
+			# z=10.2275. Fold over the original structural floor band.
+			var width=22.-radius+.194
+			field(-width,width,y+2.52,y+3.19,FASCIA,.194)
 			rim(i,y+2.529,.183,.073,.065,ENAMEL)
 			rim(i,y+3.18,.178,.037,.05,FOG)
-		rim(i,10.187,.006,.062,.302,STEEL)
+			piers(i,level,y,foot)
+		field(-length-.044,length+.044,9.688,10.166,PIER,.164)
+		rim(i,10.187,.026,.062,.326,STEEL)
+		if i>=2: intake()
+		if i==0: stair_front()
 	pose=Transform3D.IDENTITY
+
+func piers(side: int,level: int,y: float,foot: float):
+	# The dense ground-level row has no blind bays. Return the arris
+	# around both corners but never across an existing window or stool.
+	for s in [-1.,1.]:
+		if side<2:
+			box(Vector3(12.049*s,(y+2.5+foot)*.5,.049),Vector3(.236,y+2.5-foot,.236),PIER)
+			if level==0: continue
+		for j in (3 if side<2 else 2):
+			var x=(3.+4.*j)*s
+			var top=y+2.498
+			var a=Vector3(x-.253,foot,FACE)
+			var b=Vector3(x-.214,foot,.174)
+			var c=Vector3(x+.214,foot,.174)
+			var d=Vector3(x+.253,foot,FACE)
+			var rise=Vector3.UP*(top-foot)
+			face(a,a+rise,b+rise,b,PIER)
+			face(b,b+rise,c+rise,c,PIER)
+			face(c,c+rise,d+rise,d,PIER)
+			face(a,b,c,d,SHADE)
+
+func stair_front():
+	# The paired central lights above the existing hospital lettering
+	# form a single blue bay. All projections clear the top of the canopy.
+	for s in [-1.,1.]:
+		box(Vector3(s*2.067,6.48,.177),Vector3(.137,6.18,.16),FOG)
+		box(Vector3(s*2.006,6.48,.261),Vector3(.029,6.18,.025),STEEL)
+	for level in [1,2]:
+		var y=STOREY*level
+		box(Vector3(0,y+2.414,.259),Vector3(4.018,.073,.302),FOG,PAINT,Basis(Vector3.RIGHT,.081))
+		box(Vector3(0,y+2.398,.408),Vector3(4.032,.081,.029),BLUE)
+		box(Vector3(0,y+1.564,.146),Vector3(.127,1.596,.099),MINT)
+
+func intake():
+	# Paired rain cowls on the two windowless service walls. A dark
+	# backing keeps these legible when the slots are below a pixel.
+	for s in [-1.,1.]:
+		var centre=Vector3(s*5.,1.858,.146)
+		box(centre,Vector3(1.434,.691,.067),MINT)
+		box(centre+Vector3.BACK*.036,Vector3(1.33,.596,.024),FLINT)
+		box(centre+Vector3(0,.35,.065),Vector3(1.504,.042,.212),FOG,PAINT,Basis(Vector3.RIGHT,.122))
+		for j in 6:
+			box(centre+Vector3(0,.245-.096*j,.071),Vector3(1.321,.036,.091),STEEL,PAINT,Basis(Vector3.RIGHT,.52))
 
 func rim(side: int,y: float,z: float,h: float,depth: float,paint: Color):
 	var span=12.+z+depth*.5 if side<2 else 10.+z-depth*.5
@@ -171,7 +266,7 @@ func extracts():
 			box(centre+Vector3(0,.732,.914*d),Vector3(2.438,.714,.062),FLINT)
 			for i in 5: box(centre+Vector3(0,.432+i*.152,.97*d),Vector3(2.486,.061,.096),MINT)
 
-func surrounds(upper: Node3D,windows: Array) -> MultiMeshInstance3D:
+func surrounds(upper: Node3D,panes: Array) -> MultiMeshInstance3D:
 	# The folded aluminium trim is shared, including the sloping stone
 	# stool and its drip. No crossbar through the condensation interaction.
 	box(Vector3(0,-.544,.168),Vector3(1.596,.079,.274),FOG,PAINT,Basis(Vector3.RIGHT,.093))
@@ -192,10 +287,14 @@ func surrounds(upper: Node3D,windows: Array) -> MultiMeshInstance3D:
 	profile.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,tool.commit_to_arrays(),[],{.041:simple})
 	profile.surface_set_material(0,surface(PAINT))
 	batch.mesh=profile
-	batch.instance_count=windows.size()
-	for i in windows.size(): batch.set_instance_transform(i,windows[i][0])
+	batch.instance_count=panes.size()
+	for i in panes.size(): batch.set_instance_transform(i,panes[i][0])
 	var node=MultiMeshInstance3D.new()
 	node.name="WardSills"; node.multimesh=batch
-	upper.add_child(node)
+	# These transforms belong to B01 (including the original ground
+	# storey), not the four tile batches owned by the upper-floor scene.
+	upper.get_parent().add_child(node)
+	node.visible=upper.visible
+	upper.visibility_changed.connect(func(): node.visible=upper.visible)
 	Street.detail(node,64.)
 	return node

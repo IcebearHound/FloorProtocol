@@ -54,7 +54,6 @@ func install(map: Node3D,indoor_layer: int):
 	map.get_node("Atmosphere").add_child(halos)
 	# The T blocks are sealed scenery. Never project a false window onto
 	# HouseA, A01's walkable apartments or the shops on the blackout circuit.
-	preload("res://scripts/campaign/ward_veil.gd").new().mount(map)
 	var roof=preload("res://scripts/campaign/tenement_roof.gd").new()
 	for block in map.get_node("Buildings").get_children():
 		if not str(block.get_meta("building_id","")).begins_with("T"): continue

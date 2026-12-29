@@ -114,6 +114,12 @@ func check_street(lighting):
 			await shot("ward-"+event,home.to_local(c.ORIGIN+Vector3(-78.4,1.46,-25.63)),home.to_local(c.ORIGIN+Vector3(-74.6,1.82,-23.17)))
 			await shot("clinic-sill",home.to_local(ward.to_global(Vector3(-3.92,1.48,-11.73))),home.to_local(ward.to_global(Vector3(-5.,1.73,-10.))))
 			await shot("clinic-entry",home.to_local(ward.to_global(Vector3(6.91,1.7,17.46))),home.to_local(ward.to_global(Vector3(.2,3.05,10.))))
+			await shot("clinic-ferry",home.to_local(ward.to_global(Vector3(-4.9,1.61,6.45))),home.to_local(ward.to_global(Vector3(-4.9,1.72,2.02))))
+			await shot("clinic-doors",home.to_local(ward.to_global(Vector3(.07,1.54,2.83))),home.to_local(ward.to_global(Vector3(2.,1.32,.98))))
+			await shot("clinic-stair-edge",home.to_local(ward.to_global(Vector3(-.62,2.97,-3.7))),home.to_local(ward.to_global(Vector3(-1.83,3.33,-9.5))))
+			await shot("clinic-second-landing",home.to_local(ward.to_global(Vector3(.13,4.77,4.63))),home.to_local(ward.to_global(Vector3(0,4.94,9.9))))
+			await shot("clinic-diagnostics",home.to_local(ward.to_global(Vector3(1.21,4.83,3.31))),home.to_local(ward.to_global(Vector3(4.17,4.55,5.16))))
+			await shot("clinic-ward",home.to_local(ward.to_global(Vector3(-5.4,7.96,-3.22))),home.to_local(ward.to_global(Vector3(-10.8,7.61,-.29))))
 			await shot("clinic-roof",home.to_local(ward.to_global(Vector3(-22.,18.,11.7))),home.to_local(ward.to_global(Vector3(-.4,7.6,-2.))))
 			await shot("clinic-distance",home.to_local(ward.to_global(Vector3(-69.,16.9,27.))),home.to_local(ward.to_global(Vector3(0,5.1,0))))
 			await shot("turn-"+event,home.to_local(c.ORIGIN+Vector3(-8.65,1.72,44.75)),home.to_local(c.ORIGIN+Vector3(-12.5,9,67)))
@@ -142,7 +148,7 @@ func check_roofs(cladding: Array):
 func check_clinic(ward,cladding: Array):
 	var upper=ward.get_parent().get_node("HospitalUpper")
 	var shell=upper.get_node("ClinicShell")
-	var sills=upper.get_node("WardSills")
+	var sills=ward.get_parent().get_node("WardSills")
 	var far=upper.get_node("DistantWard")
 	var front=TriangleMesh.new()
 	front.create_from_faces(shell.mesh.get_faces())
@@ -169,9 +175,81 @@ func check_clinic(ward,cladding: Array):
 		for tile in upper.get_node(level).get_children():
 			if tile.get_meta("hospital_source_part","")=="Tile_Wall_Window" and tile.get_active_material(1)==shared: matched+=1
 	check(matched==48 and shared in cladding,"all three clinic floors use the same weathered glass")
+	check_ward_walls(ward.get_parent(),sills.multimesh,shared)
+
+func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
+	var decks=[house,house.get_node("HospitalUpper/Floor2"),house.get_node("HospitalUpper/Floor3")]
+	var panels=[]
+	var replaced=0
+	var frames=0
+	var signs=0
+	for i in decks.size():
+		var run=decks[i].get_node("WardWalls")
+		var skin=run.material_override
+		var faces=TriangleMesh.new()
+		faces.create_from_faces(run.mesh.get_faces())
+		panels.append(faces)
+		check(run.visible and run.mesh.get_surface_count()==1 and run.get_child_count()==0
+			and skin.shader==preload("res://shaders/clinic_lining.gdshader") and skin.get_shader_parameter("floor_number")==i
+			and run.visibility_range_end==74. and run.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED,
+			"one shadow-tight, dry lining for hospital floor "+str(i+1))
+		if i==0:
+			var river=skin.get_shader_parameter("river")
+			check(river and river.get_width()==1536 and river.get_height()==384,"waiting-hall tile painting uses its full 4:1 plate")
+		else:
+			for board in decks[i].get_children():
+				var plate=board.get_node_or_null("Backing") as MeshInstance3D
+				if not plate or not plate.mesh is BoxMesh: continue
+				var bounds=board.transform*plate.transform*plate.get_aabb()
+				if absf(board.position.z)>9.:
+					if absf(board.position.x)-bounds.size.x*.5>1.78 and absf(board.position.x)+bounds.size.x*.5<3.95: signs+=1
+				elif bounds.position.y>=2.14 and bounds.end.y<=2.5: signs+=1
+		var tiles=decks[i].get_children()
+		if i==0: tiles.append_array(house.get_node("HospitalArchitecture").get_children())
+		for tile in tiles:
+			var source=tile.get_meta("source_node",tile.get_meta("hospital_source_part",""))
+			if source in ["Tile_Wall","Tile_Wall_Doorway_1","Pillar"] and not tile.visible: replaced+=1
+			if source=="Tile_Wall_Window" and tile.visible and tile.mesh.get_surface_count()==2 and tile.get_active_material(1)==glass:
+				if tile.mesh.surface_get_array_index_len(0)==240 and not tile.find_children("*","CollisionShape3D",true,false).is_empty(): frames+=1
+	check(replaced==132 and frames==70,"42 lobby tiles, two piers and 88 upper tiles retired; all 70 glazed openings retain physical support")
+	check(signs==12,"eight room plaques above clear height and four landing signs beside, not covering, the panes")
+	var clear=0
+	for i in sills.instance_count:
+		var pose=sills.get_instance_transform(i)
+		var level=floori(pose.origin.y/3.2)
+		var at=pose.origin-Vector3.UP*(level*3.2)
+		var out=pose.basis.z*.28
+		var below=at-Vector3.UP*.9
+		if panels[level].intersect_segment(at-out,at+out).is_empty() and not panels[level].intersect_segment(below-out,below+out).is_empty(): clear+=1
+	check(clear==70,"lining stops at each pane and closes under every sill")
+	var open=true
+	for side in [-1.,1.]:
+		for z in [-5.,1.]:
+			open=open and aperture(panels[0],Vector3(2.*side,0,z),Vector3.RIGHT,.48)
+		open=open and aperture(panels[0],Vector3(8.7*side,0,1.97),Vector3.BACK,.99)
+		for level in [1,2]:
+			for z in [-5.,5.]:
+				open=open and aperture(panels[level],Vector3(side*4.,0,z),Vector3.RIGHT,.85)
+	check(open and aperture(panels[0],Vector3(0,0,10.),Vector3.BACK,1.86),"skirting, ward rails and new jambs leave all 15 portal widths clear")
+
+func aperture(faces: TriangleMesh,centre: Vector3,axis: Vector3,reach: float) -> bool:
+	for x in [-reach,0.,reach]:
+		for h in [.063,.996,1.979]:
+			var at=centre+Vector3.UP*h+Vector3.UP.cross(axis)*x
+			if not faces.intersect_segment(at-axis*.29,at+axis*.29).is_empty(): return false
+	return true
 
 func check_optics(lighting):
 	var thermal=c.handbook.phone.camera_app.thermal_scene
+	if thermal.prepared:
+		var surfaces=c.map.get_meta("thermal_refits",[])
+		var house=c.map.get_node("Buildings/B01")
+		var current=0
+		for node in surfaces:
+			if not house.is_ancestor_of(node): continue
+			var row=thermal.entries.get(node.get_instance_id())
+			if row and is_instance_valid(row.proxy) and row.proxy.mesh==node.mesh: current+=1
+		check(current==73,"prepared thermal camera sees all three wall runs and 70 replacement casings, not stale tile geometry")
 	var lamps=c.neighborhood_environment.lamps
 	var optics=[c.map.get_node("Atmosphere/StreetAir"),lamps.halos]+lighting.memory.dust.values()
 	optics.append_array(c.map.get_node("Buildings/B01/WardRails").get_children())

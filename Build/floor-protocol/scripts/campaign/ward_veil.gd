@@ -19,13 +19,15 @@ func mount(map: Node3D):
 	var sheets=SurfaceTool.new()
 	sheets.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var local=global_transform.affine_inverse()
-	var glass: ShaderMaterial
+	var corners_by_mesh={}
 	for piece in map.get_meta("transparent_building_windows",[]):
 		if not str(piece.path).begins_with("Buildings/B01/"): continue
 		var pane=map.get_node_or_null(piece.path) as MeshInstance3D
 		if not pane or not pane.mesh: continue
 		var pose=local*pane.global_transform
-		var corners=pane.mesh.surface_get_arrays(piece.surface)[Mesh.ARRAY_VERTEX]
+		if not corners_by_mesh.has(pane.mesh):
+			corners_by_mesh[pane.mesh]=pane.mesh.surface_get_arrays(piece.surface)[Mesh.ARRAY_VERTEX]
+		var corners=corners_by_mesh[pane.mesh]
 		var bounds=AABB(pose*corners[0],Vector3.ZERO)
 		for q in corners: bounds=bounds.expand(pose*q)
 		var at=bounds.get_center()
@@ -35,14 +37,17 @@ func mount(map: Node3D):
 		var frame=Transform3D(Basis(Vector3.UP.cross(outward),Vector3.UP,outward),at)
 		var width=maxf(bounds.size.x,bounds.size.z)
 		var height=bounds.size.y
-		if not glass: glass=pane.get_active_material(piece.surface) as ShaderMaterial
 		iron.pose=frame
-		panes.append([frame,width,height])
+		panes.append([frame,width,height,pane])
+		# The rear corner piers stand in front of the outermost strip of
+		# these two panes. Shorten the track only; glass and palm stay put.
+		if at.z< -9.9 and absf(at.x)>10.8:
+			iron.pose.origin.x-=.15*signf(at.x)
+			width-=.3
 		hang(sheets,iron,width,height,panes.size())
 	if panes.is_empty():
 		queue_free()
 		return
-	preload("res://scripts/campaign/clinic_elevation.gd").install(house,panes,glass)
 	var cloth=ShaderMaterial.new()
 	cloth.shader=preload("res://shaders/ward_veil.gdshader")
 	cloth.set_shader_parameter("roll",preload("res://assets/fieldwork/clinic_linen.png"))
