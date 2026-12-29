@@ -54,6 +54,8 @@ func mount(chapter):
 	paving=c.map.get_meta("paving_materials",[]).duplicate()
 	var home=c.map.get_node_or_null("Buildings/HouseA")
 	if home: cladding=home.get_meta("rain_finishes",[]).duplicate()
+	var flats=c.map.get_node_or_null("Buildings/NPCResidence")
+	if flats: cladding.append_array(flats.get_meta("rain_finishes",[]))
 	var garden=c.map.get_node_or_null("Ground/GardenLandscape")
 	if garden: preload("res://scripts/campaign/courtyard_sedge.gd").in_season(garden,cladding)
 	# Prepared pages may have distinct copies. Resolve each source sheet

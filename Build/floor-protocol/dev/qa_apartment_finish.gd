@@ -5,6 +5,11 @@ const Glaze=preload("res://shaders/apartment_glaze.gdshader")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const VIEWS=[
+	["sill-return",Vector3(-3.91,1.64,14.92),Vector3(-2.52,1.59,13.31),59],
+	["south-wash",Vector3(-8.24,1.66,29.6),Vector3(.59,11.8,13.48),68],
+	["east-stair",Vector3(19.82,2.83,4.22),Vector3(10.48,7.6,-2.974),63],
+	["overrun",Vector3(55.,15.,52.),Vector3(0.,18.9,1.2),39],
+	["apartment-horizon",Vector3(108.,23.,35.),Vector3(2.9,15.,3.7),28],
 	["front",Vector3(6.18,1.74,19.15),Vector3(6.095,2.12,13.3),55],
 	["street",Vector3(2.61,1.64,17.61),Vector3(5.82,1.82,13.6),64],
 	["lobby",Vector3(6.22,1.66,10.05),Vector3(4.83,1.33,13.2),69],
@@ -35,6 +40,40 @@ const VIEWS=[
 	["kitchen",Vector3(-5.54,1.64,-.38),Vector3(-5.16,1.12,3.21),59],
 ]
 var lift: Node3D
+
+func check_elevations():
+	var kit=apartments.get_node("Casements")
+	var frames=kit.get_node("Reveals").multimesh
+	var distance=kit.get_node("Distance")
+	var originals={}
+	for pane in apartments.find_children("*","MeshInstance3D",true,false):
+		if not pane.has_meta("apartment_window"): continue
+		var at=apartments.to_local(pane.global_position)
+		var safe=pane.find_children("*","CollisionShape3D",true,false).any(func(s): return not s.disabled)
+		if not pane.visible and safe: originals[Vector3i((at*1000.).round())]=pane
+	var count=0
+	var planes=kit.find_children("Glass*","MultiMeshInstance3D",false,false)
+	for group in planes:
+		for i in group.multimesh.instance_count:
+			var xf=group.multimesh.get_instance_transform(i)
+			var key=Vector3i((xf.origin*1000.).round())
+			if not originals.has(key): continue
+			var inward=originals[key].global_basis.z
+			if inward.dot(apartments.global_basis*xf.basis.z)<-.999:
+				count+=1
+				originals.erase(key)
+	check(planes.size()==12 and count==223 and originals.is_empty(),"12 coplanar batches match the 223 protected openings")
+	var joined=frames.instance_count==223 and distance.multimesh.instance_count==223
+	if joined:
+		for i in frames.instance_count:
+			var seat=frames.get_instance_transform(i)
+			var insert=distance.multimesh.get_instance_transform(i)
+			if (seat.origin-insert.origin).distance_to(seat.basis.z*.256)>.001: joined=false
+	var surface=frames.mesh.get("_surfaces")[0]
+	check(joined and surface.has("lods") and surface.lods[1].size()<surface.index_data.size()/2,"full-depth frame with lighter projection and aligned far insert")
+	check(kit.get_children().all(func(g):return g.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and g.get_child_count()==0)
+		and distance.visibility_range_begin<30. and distance.visibility_range_end>=350. and apartments.get_node("LiftOverrun").visibility_range_end>=350.,
+		"glass and frames add no lights, blockers or shadow pass; skyline persists")
 
 func has_emblem(parent: Node3D,ink: String,kind: String) -> bool:
 	for plate in parent.get_children():
@@ -147,6 +186,7 @@ func run():
 	if not await prepare_residence(): return
 	lift=c.map.get_node("ResidentialElevator")
 	check(Finish.apartment_steps(apartments,lift).is_empty(),"no duplicate apartment fitting")
+	check_elevations()
 	check_apartments()
 	for level in Layout.FLOORS: inspect_level(level)
 	p.inventory.equipped="none"

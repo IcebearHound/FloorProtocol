@@ -7,7 +7,6 @@ uniform sampler2D oxide : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform mat4 block_from_world;
 uniform bool paving;
 uniform bool tread;
-uniform bool exterior;
 varying vec3 local;
 varying vec3 face;
 
@@ -103,21 +102,6 @@ void fragment() {
 		tint = mix(tint,vec3(.3,.25,.19) + .27*flake, chips);
 		if (abs(face.y)>.6) tint = vec3(.62,.59,.53)*(1.+.19*dust);
 		else tint *= 1.-stain;
-		if (exterior) {
-			// Washed render on the original surveyed shell. A sill leaves
-			// twin runs of rain below its horns; slabs darken at their lips.
-			float bay = abs(mod(p.x + 1.5,3.)-1.5);
-			float sill = (1. - smoothstep(.65,.86,bay)) * (1. - smoothstep(1.14,1.25,h));
-			float rain = texture(lime, p * vec2(1.27,.128)).r;
-			if (OUTPUT_IS_SRGB) rain *= rain;
-			float runoff = (1. - smoothstep(.0,.13,abs(bay-.675))) * smoothstep(.18,.47,rain);
-			float belt = 1. - smoothstep(.09,.24,abs(h-3.765));
-			float upper = smoothstep(3.62,3.83,local.y);
-			tint *= mix(vec3(.94,.95,.93),vec3(.8,.81,.76),upper);
-			tint *= 1.+.49*dust+.37*(rain-.45);
-			tint *= 1.-sill*(.12+.29*runoff)*smoothstep(.1,1.21,h+grain)-.28*belt;
-			if (local.y>27.82) tint *= .65;
-		}
 		if (tread) tint *= .56;
 		ROUGHNESS = .89;
 		depth = .00065*flake + .00128*dust - .001*chips;

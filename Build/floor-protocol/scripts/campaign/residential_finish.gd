@@ -85,8 +85,11 @@ static func apartment_steps(block: Node3D,lift: Node3D) -> Array:
 	var front_101=block.get_node("Floor1/Unit101/DoorFrame")
 	if not front_101.has_node("ReturnLanding"):
 		jobs.append_array(preload("res://scripts/campaign/swallow_landing.gd").steps(front_101))
-	if not block.has_node("Sills") and block.has_node("../A01/flat_Lshape_large_alt"):
+	if not block.has_node("Casements") and block.has_node("../A01/flat_Lshape_large_alt"):
 		jobs.append(Portico.elevations.bind(block))
+		jobs.append(Portico.Elevation.glazing.bind(block))
+		jobs.append(Portico.Elevation.shades.bind(block))
+		jobs.append(Portico.Elevation.skyline.bind(block))
 	if not block.has_node("Canopy"): jobs.append(Portico.street.bind(block))
 	if not block.has_node("WestGrille"): jobs.append(Portico.grille.bind(block,-1))
 	if not block.has_node("EastGrille"): jobs.append(Portico.grille.bind(block,1))

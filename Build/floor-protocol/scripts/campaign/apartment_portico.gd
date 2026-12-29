@@ -5,43 +5,37 @@ extends "res://scripts/campaign/apartment_print.gd"
 const Joinery=preload("res://scripts/campaign/apartment_joinery.gd")
 const Tiling=preload("res://scripts/campaign/apartment_tiling.gd")
 const Bracket=preload("res://scripts/campaign/swallow_landing.gd")
+const Elevation=preload("res://scripts/campaign/apartment_elevation.gd")
 const OPENING=Vector3(6.095,0,13.50)
 const PARCHMENT=Color("efe0be")
 const BRONZE_PIPE=Color("948e7b")
 const COOL=Color("929da2")
 
 static func elevations(block: Node3D):
-	# Only change the instance of the cut A01 shell. Reusing the actual
-	# openings leaves the 223 window panes and the roof profile intact.
-	var skin=block.get_node("../A01/flat_Lshape_large_alt")
-	var render=Tiling.stone(block)
-	render.set_shader_parameter("exterior",true)
-	skin.material_override=render
-	var ledges=new()
+	Elevation.coat(block)
 	var drains=new()
 	for i in Tiling.CORNERS.size():
 		var a=Tiling.CORNERS[i]; var b=Tiling.CORNERS[(i+1)%Tiling.CORNERS.size()]
 		var right=Vector3(b.x-a.x,0,b.y-a.y).normalized()
-		var along=Transform3D(Basis(right,Vector3.UP,right.cross(Vector3.UP)),Vector3(a.x,0,a.y))
-		ledges.pose=along; drains.pose=along
-		var span=a.distance_to(b)
-		# The only missing bay is the gate on the ground floor.
-		for level in Tiling.Plan.FLOORS:
-			var base=level*Tiling.Plan.STOREY
-			for bay in int(span/3.):
-				if i==0 and level==0 and bay==5: continue
-				ledges.box(Vector3(1.5+bay*3.,base+1.164,.036),Vector3(1.485,.087,.194),Color.WHITE)
-			ledges.box(Vector3(span*.5,base+3.743,.032),Vector3(span+.131,.082,.092),Color.WHITE)
-		var offset=.326 if i%2==0 else span-.31
-		drains.leader(offset)
-	var concrete=ledges.mount(block,"Sills",1,67.)
-	concrete.material_override=render
-	drains.mount(block,"Downpipes",1,53.)
+		drains.pose=Transform3D(Basis(right,Vector3.UP,right.cross(Vector3.UP)),Vector3(a.x,0,a.y))
+		drains.leader(Elevation.LEADER)
+	var pipes=block.get_node_or_null("Downpipes")
+	if pipes:
+		pipes.mesh=drains.bake()
+	else:
+		pipes=drains.mount(block,"Downpipes")
+	pipes.visibility_range_end=61.
+	pipes.visibility_range_end_margin=3.
+	pipes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func leader(x: float):
 	# A stand-off, swaged joint and retaining strap at each floor.
 	var base=Vector3(x,.14,.15)
 	rod(base,Vector3(x,28.35,.15),.057,BRONZE_PIPE,ZINC,10)
+	# A turned shoe feeds the tiled plinth instead of ending in midair.
+	sweep(PackedVector3Array([Vector3(x,.162,.15),Vector3(x,.111,.15),Vector3(x,.084,.122),
+		Vector3(x,.084,.072),Vector3(x,.084,.005)]),.055,BRONZE_PIPE,ZINC)
+	rod(Vector3(x,.084,.027),Vector3(x,.084,.062),.078,LIGHT,IRON,10)
 	for i in Tiling.Plan.FLOORS:
 		var p=Vector3(x,.438+i*Tiling.Plan.STOREY,.15)
 		rod(p,p+Vector3.UP*.096,.065,LIGHT,ZINC,10)
