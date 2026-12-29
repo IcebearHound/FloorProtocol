@@ -107,14 +107,12 @@ func build():
 	b.rod(Vector3(0.,.37,0.),Vector3(0.,.712,0.),.059,EDGE,b.GLAZE)
 	Stage.prop(b,chest,"FoldedUniform")
 	cloak()
+	var parts=Cast.reflections()
 	for side in [-1,1]:
 		var sleeve=Stage.branch(chest,Vector3(.182*side,.354,.049))
-		var roll=T.new()
-		roll.turn(Vector3.ZERO,[Vector2(.067,-.049),Vector2(.083,.03),Vector2(.071,.093),Vector2(.051,.23),Vector2(.039,.24)],BROWN,roll.PAINT,11)
-		for i in 10:
-			var r=.081-.003*i
-			roll.turn(Vector3.UP*(.005+i*.023),[Vector2(r,.0),Vector2(r+.002,.013),Vector2(r,.017)],WHITE if i%5 else SEAL,roll.PAINT,11)
-		Stage.prop(roll,sleeve,"Sleeve")
+		var roll=Cast.part(sleeve,"Cuff0",Vector3.UP*.289,parts)
+		roll.name="Sleeve"
+		Cast.pose(roll,0.,0.,.107)
 		var wrist=Stage.Hand.new()
 		sleeve.add_child(wrist)
 		wrist.position.y=.289
@@ -175,6 +173,7 @@ func pose(t: float,unseal: float,age: float,attention: Vector3):
 		var hand_t=t+side
 		row[0].rotation=Vector3(.84+.19*sin(hand_t*2.2)+.46*cough,-side*.23,side*(.73+breath+.19*turn))
 		row[1].rotation.x=-.77-.133*sin(hand_t*4.1)
+		row[1].position=Vector3.UP*.232+row[1].basis.y*.051
 		row[1].reach(hand_t,.32+.26*sin(hand_t*4.31)+.25*cough,.77,turn)
 	loose.material_override.set_shader_parameter("unpack",Vector3(t,lifted,cough))
 	pool.light_energy=lifted*(.27+breath+.21*cough)

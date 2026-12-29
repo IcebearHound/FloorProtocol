@@ -2,6 +2,9 @@ extends "res://scripts/campaign/guest_stage.gd"
 ## Both sides of the real canal turn into platforms. The next stop is
 ## wherever the people on the boards put their feet together.
 const Passing=preload("res://shaders/drowned_commute.gdshader")
+const Press=preload("res://shaders/pressing_in.gdshader")
+const Mist=preload("res://assets/fieldwork/carriage_condensation.png")
+const Cast=preload("res://scripts/campaign/visitor_cast.gd")
 const Sash=preload("res://scripts/campaign/submerged_sash.gd")
 const RIM=1.134
 const RUN=3.64
@@ -99,6 +102,34 @@ func retire():
 	release_water()
 	water=null
 
+# A single car repeats every seven metres. Seven copies per bust alternate
+# down the front row. No per-passenger scripts, physics or camera passes.
+func front_row(wall: Node3D,parts: Dictionary,side: int) -> ShaderMaterial:
+	var glass=ShaderMaterial.new()
+	glass.shader=Press
+	glass.set_shader_parameter("moisture",Mist)
+	for kind in 3:
+		var group=MultiMesh.new()
+		group.transform_format=MultiMesh.TRANSFORM_3D
+		group.use_custom_data=true
+		group.mesh=parts["Window"+str(kind)]
+		group.instance_count=7
+		group.custom_aabb=AABB(Vector3(-3.012,0.,-.01),Vector3(6.024,2.31,.06))
+		for j in 7:
+			var seat=3*j+kind
+			var seed=seat+side*17
+			group.set_instance_transform(j,Transform3D.IDENTITY)
+			group.set_instance_custom_data(j,Color(seat/20.,fposmod(seed*.618,1.),fposmod(seed*.461,1.),fposmod(seed*.353,1.)))
+		var rank=MultiMeshInstance3D.new()
+		rank.name="Passengers"+str(kind)
+		rank.multimesh=group
+		rank.material_override=glass
+		rank.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rank.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		rank.set_meta("optical_only",true)
+		wall.add_child(rank)
+	return glass
+
 func mount(w):
 	position=w.evacuation.bridge
 	water=w.evacuation.route.water_surface
@@ -109,7 +140,7 @@ func mount(w):
 	var moulding=Sash.blade()
 	var glazing=QuadMesh.new()
 	glazing.size=Vector2(6.02,2.31)
-	var sleeves=[]
+	var parts=Cast.reflections()
 	for j in 2:
 		var side=2*j-1
 		var wall=branch(self,Vector3(0.,0.,side*RIM))
@@ -119,13 +150,13 @@ func mount(w):
 		quad.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		quad.material_override=ShaderMaterial.new()
 		quad.material_override.shader=Passing
-		quad.material_override.set_shader_parameter("moisture",preload("res://assets/fieldwork/carriage_condensation.png"))
+		quad.material_override.set_shader_parameter("moisture",Mist)
 		quad.material_override.set_shader_parameter("oxidation",preload("res://assets/fieldwork/old_zinc.png"))
 		quad.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 		quad.set_meta("optical_only",true)
 		wall.add_child(quad)
 		quad.position.y=1.155
-		faces.append(quad.material_override)
+		faces.append([quad.material_override,front_row(wall,parts,side)])
 		var sill=branch(wall,Vector3.ZERO)
 		bars.append(sill)
 		Sash.fit(sill,beam,"Soffit")
@@ -151,15 +182,9 @@ func mount(w):
 			arm.scale=Vector3(-1. if i%2 else 1.,1.,1.)*(1.38+.13*(i%3))
 			# Soaked uniform sleeves vanish into the dark between faces,
 			# even at the longest reach. Four different wristband numbers.
-			if j==0:
-				var cloth=Meshwork.new()
-				cloth.turn(Vector3.ZERO,[Vector2(.081,-.38),Vector2(.066,-.25),Vector2(.071,-.209),Vector2(.054,-.173),Vector2(.057,-.153),Vector2(.043,-.1)],Color("243834"),cloth.PAINT,11)
-				cloth.turn(Vector3.ZERO,[Vector2(.046,-.116),Vector2(.052,-.103),Vector2(.05,-.078),Vector2(.038,-.073)],Color("413b2e"),cloth.PAINT)
-				for k in i+1:
-					var y=-.082-.0061*k
-					cloth.turn(Vector3.ZERO,[Vector2(.051,y-.0021),Vector2(.051,y+.0021)],Color("cd9753"),cloth.METAL)
-				sleeves.append(cloth.bake())
-			Sash.fit(arm,sleeves[i],"WornCuff")
+			var cloth=Cast.part(arm,"Cuff"+str(i+1),Vector3.ZERO,parts)
+			cloth.name="WornCuff"
+			Cast.pose(cloth,0.,0.,.233,.64)
 			wrists.append(arm)
 	lamp.free()
 
@@ -191,8 +216,9 @@ func sample(w,s: Dictionary,_dt: float):
 		var open=gap if s.side==side else 0.
 		var across=scroll(s,stop,t*RUN,offset)
 		passing[j]=across
-		faces[j].set_shader_parameter("carriage",Vector4(t,across,open,still_here))
-		faces[j].set_shader_parameter("aperture",Vector3(ramp,offset,flash))
+		for material in faces[j]:
+			material.set_shader_parameter("carriage",Vector4(t,across,open,still_here))
+			material.set_shader_parameter("aperture",Vector3(ramp,offset,flash))
 		bars[j].scale.y=maxf(.002,ramp)
 		var reveal=smoothstep(.67,.987,still_here)
 		for k in 2:

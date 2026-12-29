@@ -378,11 +378,11 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 五张虚构成年人物面部图集（plates_0、1、4、5、6）和三张服装图集（plates_2、3、7）由 OpenAI ImageGen 生成，保存为带 mipmap 的 Godot 纹理。游戏直接读取拟合后的网格和纹理；标定、重建及选人头像的更新步骤见[人物制作说明](dev/cast/README.md)。
 
-### 异常住客 · assets/plus_one/remnants.glb、contact.glb
+### 异常住客 · assets/plus_one/remnants.glb、contact.glb、reflections.glb
 
-搭肩客、纸人、箱中客、回潮客、异手、值班员面罩内的活动部件和末班车的四个受击人像，使用 [Blender Studio Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip) 的成人头部、牙列、手、躯干及骨骼参考（Dan Ulrich、Paul Kotelevets，CC0）。工程重塑面部并制作眼球、缝线、发束、扭颈、衣物、指甲和可动的口腔。
+搭肩客、纸人、箱中客、回潮客、异手、值班员面罩内的活动部件、末班车的四个受击人像、分机 101 接线员和浅水桥车窗里的乘客使用 [Blender Studio Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip) 的成人头部、牙列、手、躯干及骨骼参考（Dan Ulrich、Paul Kotelevets，CC0）。工程重塑面部并制作眼球、缝线、发束、扭颈、衣物、指甲和可动的口腔。
 
-末班车特写中的分片面壳、吊环、金钗、呼吸管、检票签、七鳃鳗的第二副咽齿及炉眼叶片由本项目制作。面壳沿用工程的 `assets/last_service/effigies.png` 和 `assets/fieldwork/rain_veils.png`，与对应乘客共用服饰。制作与动作支点见[异常住客造型](../../Tools/game/creature-sculpt/README.md)。
+末班车特写中的分片面壳、吊环、金钗、呼吸管、检票签、七鳃鳗的第二副咽齿及炉眼叶片由本项目制作。面壳沿用工程的 `assets/last_service/effigies.png` 和 `assets/fieldwork/rain_veils.png`，与对应乘客共用服饰。接线员的口含话筒、卷线、胸牌以及车窗乘客的帽、眼镜和袖箍由本项目制作。制作与动作支点见[异常住客造型](../../Tools/game/creature-sculpt/README.md)。
 
 ### 第一人称持物 · assets/fieldwork/field_hand.glb
 

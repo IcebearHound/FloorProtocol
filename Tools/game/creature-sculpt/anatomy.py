@@ -7,6 +7,7 @@ import numpy as np
 
 PARTS = {
     "bust": ("GEO-head_animation_realistic", 1),
+    "crowd": ("GEO-head_animation_realistic", 0),
     "hand": ("Hand  - Realistic", 1),
     "teeth": ("Jaw - Realistic", 0),
     "ribs": ("GEO-skeletion.ripcage", 1),
@@ -17,7 +18,7 @@ PARTS = {
 def topology(source):
     data = {}
     with bpy.data.libraries.load(str(source), link=False) as (library, out):
-        out.objects = [key for key, level in PARTS.values()]
+        out.objects = list(dict.fromkeys(key for key, level in PARTS.values()))
         out.objects += ["GEO-head_animation_realistic.sclera.L", "GEO-head_animation_realistic.iris.L"]
     for obj in out.objects:
         if obj is None:

@@ -130,6 +130,9 @@ func extension():
 		await step(41)
 		await take("return"+str(i))
 		check(stage.shared.depth==i,"returns one landing closer")
+		if visual:
+			var caller=stage.get_node_or_null("Caller")
+			check(caller is MeshInstance3D and caller.mesh!=null and caller.material_override.get_shader_parameter("call")==stage.ink.get_shader_parameter("call"),"caller and hallway share the same landing")
 	check(c.model.has_fact("five_extension"),"final approach leaves a record")
 	key(KEY_E)
 	await step(57)
@@ -571,6 +574,10 @@ func bridge():
 	await take("train")
 	check(c.model.has_fact("five_tram") and stage.shared.side==1 and stage.wrists.filter(func(x): return x.visible).size()==4,"only the door being watched opens")
 	if visual:
+		var rows=stage.find_children("Passengers*","MultiMeshInstance3D",true,false)
+		check(rows.size()==6 and rows.all(func(batch): return batch.multimesh.mesh!=null and batch.multimesh.instance_count==7),"three faces in each car, one front rank each side")
+		for pair in stage.faces:
+			check(pair[0].get_shader_parameter("carriage")==pair[1].get_shader_parameter("carriage"),"passengers remain behind the moving leaves")
 		var gleam=e.route.water_surface.get_shader_parameter("passing")
 		check(gleam is Vector4 and gleam.w>.9 and stage.leaves[2].position.distance_to(stage.leaves[3].position)>.9,"open leaves agree with the reflection on the chosen side")
 	await face(hit-Vector3.BACK*2.268)

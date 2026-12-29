@@ -332,7 +332,9 @@ def phoenix(q):
 
 def head(data,mode):
     q=Clay()
-    p,faces,sets=data["bust"]
+    commuter=mode=="commuter"
+    switch=mode=="caller"
+    p,faces,sets=data["crowd" if commuter else "bust"]
     inner=np.intersect1d(faces[sets==7],faces[sets!=7])
     # Stop at the collar seam; retain the whole jaw, including its underside.
     keep=(sets!=7)&(sets!=36)&(sets!=35)
@@ -423,12 +425,19 @@ def head(data,mode):
         v+=6.*frown*signed+9.*corners-8.*hinge
         depth+=3.*crease*fold
         u-=4.*signed*mask
+    if switch:
+        depth+=4.2*frown-6.*hollow-5.*nose
+        v+=4.*cheek-7.6*hinge
+        u-=signed*(5.1*mask+6.3*hollow+3.*corners)
+        delta[:,0]*=.6
     skin=np.column_stack([u,v,depth])
     hairline=y-(383.-37.*(a/82.)**2+3.*np.sin(x*.13)+.18*x)-np.minimum(z-92.,0.)*.93
     complexion=[182,174,153] if sealed else [187,171,145] if bride else [139,154,143]
     if ward: complexion=[150,143,116]
     if porter: complexion=[103,85,65]
     if rider: complexion=[145,136,117]
+    if switch: complexion=[185,174,149]
+    if commuter: complexion=[146,146,123]
     c=shade(complexion,1.+tint(p,.083)+.035*np.cos(z*.1+y*.37))
     c=mix(c,[75,72,78],np.clip(.65*hollow+.39*fold+.33*frown+.15*mask,0.,.96))
     c=mix(c,[97,48,45],np.clip(.23*nose+.29*cheek+.58*mask+.74*nostril,0.,1.))
@@ -450,6 +459,11 @@ def head(data,mode):
         cap=shade([131.,116.,89.],.93+.12*np.sin(.38*y+x*.11)+tint(p,.15))
         c=mix(c,cap,step(312.,333.,y))
     if porter: c=mix(c,[26,24,28],np.clip(.91*hollow+.65*mask+.84*a_lip,0.,1.))
+    if switch:
+        bruised=step(58.,121.,z)*step(89.,9.,a)
+        dent=blot(x,eye,71.,15.)+blot(x,eye+6.,9.,62.)
+        c=mix(c,[50,25,22],np.minimum(1.,bruised*dent*3.))
+        c=mix(c,[45,29,27],np.minimum(1.,.88*hollow+.54*mask+.81*fold+.57*a_lip))
     # A contact shadow follows every fold and nostril even in flashlight.
     c=shade(c,occlusion(skin+.35*delta,f,29.))
     q.add(skin,f,c,SKIN,delta)
@@ -457,13 +471,17 @@ def head(data,mode):
     # Seal the back and walls of the aperture in both poses.
     loop=contour(f,rim)
     mouth=skin[loop]; d=delta[loop]
-    rings=np.linspace(0.,1.,11)
+    rings=np.linspace(0.,1.,4 if commuter else 11)
     dest=np.array([0.,-74.,29.])
     wall=(mouth[None]-dest)*(1.-rings[:,None,None]**3)+dest
     wall[:,:,2]-=14.*np.sin(rings[:,None]*pi)
     extension=mix(d[None,:,:],[0.,-27.,-9.] if wide else [0.,0.,0.],rings[:,None]**3)
     colour=shade([67.,22.,28.],.11+.8*(1.-rings)**4)
     q.add(wall,grid(len(rings),len(loop)),colour.repeat(len(loop),axis=0),PITH,extension.reshape(-1,3))
+    if commuter:
+        # The front rank needs its own identities, at a fraction of the
+        # cost of the close-ups. windows.py fits the eyes, teeth and dress.
+        return q
     dentition(q,data,wide,feral or porter)
     for s in [-1.,1.]:
         if sealed:

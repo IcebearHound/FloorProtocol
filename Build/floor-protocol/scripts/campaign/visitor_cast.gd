@@ -19,6 +19,9 @@ static func shape(key: String) -> Mesh:
 	if moulds.is_empty(): moulds=surfaces(RESIDENTS)
 	return moulds[key]
 
+static func reflections() -> Dictionary:
+	return surfaces(load("res://assets/plus_one/reflections.glb"))
+
 static func part(parent: Node3D,key: String,at:=Vector3.ZERO,stock: Dictionary={}) -> MeshInstance3D:
 	if not patina:
 		patina=ShaderMaterial.new()

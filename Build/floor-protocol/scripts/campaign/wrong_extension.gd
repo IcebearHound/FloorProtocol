@@ -4,10 +4,13 @@ extends "res://scripts/campaign/guest_stage.gd"
 ## turn of the handle breaks the connection rather than teleporting anyone.
 const Paint=preload("res://assets/library/residential_surfaces/Concrete033_2K_Color.jpg")
 const Hall=preload("res://shaders/unlisted_extension.gdshader")
+const Caller=preload("res://shaders/extension_caller.gdshader")
+const Cast=preload("res://scripts/campaign/visitor_cast.gd")
 const DEPTH=[10.87,5.3,1.83,.19]
 var panel: MeshInstance3D
 var lining: MeshInstance3D
 var ink=ShaderMaterial.new()
+var coat=ShaderMaterial.new()
 var light: OmniLight3D
 var arms=[]
 var away=0.
@@ -92,6 +95,11 @@ func mount(w):
 	panel.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	panel.set_meta("optical_only",true)
 	add_child(panel)
+	var resident=Cast.part(self,"Caller",Vector3.ZERO,Cast.reflections())
+	coat.shader=Caller
+	coat.set_shader_parameter("extent",size*.5)
+	resident.material_override=coat
+	resident.custom_aabb=AABB(Vector3(-size.x*.5,-size.y*.5,-.01),Vector3(size.x,size.y,.07))
 	var kit=Fit.new()
 	light=kit.light(self,Vector3(0,-.46,.33),Color("ffad69"),.38,2.37)
 	light.shadow_enabled=false
@@ -124,7 +132,9 @@ func sample(w,s: Dictionary,_dt: float):
 	var drop=1.-smoothstep(0.,.29,since)
 	lining.visible=exposed>.88
 	lining.position.z=-.062*(1.-smoothstep(.88,1.,exposed))
-	ink.set_shader_parameter("call",Vector4(time,exposed,DEPTH[i]+.165*drop,drop))
+	var cue=Vector4(time,exposed,DEPTH[i]+.165*drop,drop)
+	ink.set_shader_parameter("call",cue)
+	coat.set_shader_parameter("call",cue)
 	light.light_energy=exposed*(.26+.27*drop+.12*i)
 	light.light_color=Color("ffba85").lerp(Color("df4836"),i/3.)
 	for j in 2:

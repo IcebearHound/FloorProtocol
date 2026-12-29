@@ -16,12 +16,6 @@ void vertex() {
 	opening=vec2(VERTEX.x,VERTEX.y+extent.y);
 }
 
-float hash(vec2 p) {
-	vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));
-	q+=dot(q,q.yzx+19.19);
-	return fract((q.x+q.y)*q.z);
-}
-
 float number(vec2 sign_uv) {
 	vec2 uv=sign_uv*12.;
 	vec2 p=abs(uv);
@@ -29,46 +23,6 @@ float number(vec2 sign_uv) {
 	one=max(one,1.-smoothstep(.105,.143,length(vec2(abs(uv.x+.112)-.67,uv.y-.361))));
 	float zero=1.-smoothstep(.12,.17,abs(length(vec2(uv.x,max(0.,p.y-.23)))-.238));
 	return max(one,zero)*(1.-smoothstep(.51,.56,p.y));
-}
-
-float line_distance(vec2 p, vec2 a, vec2 b) {
-	vec2 v=b-a;
-	return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));
-}
-
-// A person with their head pinned to their shoulder. Hanging straight down
-// are wet strips of a form, not a second pair of normal arms.
-vec3 tenant(vec2 p,vec3 wall,float z) {
-	p.x-=sin(call.x*1.69)*.025;
-	float wander=sin(call.x*2.2)*.012+call.w*.018;
-	vec2 h=p-vec2(.094+wander,1.657);
-	h=mat2(vec2(.878,-.479),vec2(.479,.878))*h;
-	float hair=hash(vec2(floor(h.x*270.),5.));
-	float head=length(h*vec2(.96,.698))-.133;
-	float coat=abs(p.x)-.18-.071*smoothstep(.4,1.44,p.y)+.034*cos(p.y*5.);
-	coat=max(coat,max(p.y-1.527+.13*abs(p.x),.27+.19*hair-p.y));
-	float shoulder=line_distance(p,vec2(.005,1.39),vec2(.022,1.63))-.076;
-	float fore=abs(p.x)+wander*sign(p.x);
-	float arm=line_distance(vec2(fore,p.y),vec2(.193,1.402),vec2(.284,.772))-.057;
-	arm=min(arm,line_distance(vec2(fore,p.y),vec2(.284,.78),vec2(.332,.26+.14*hair))-.033);
-	float leg=line_distance(vec2(abs(p.x),p.y),vec2(.093,.53),vec2(.129,.041))-.051;
-	float d=min(min(min(head,shoulder),coat),min(leg,arm));
-	vec3 black=vec3(.011,.014,.016)+vec3(.032,.014,.01)*hair;
-	black+=vec3(.201,.076,.031)*smoothstep(-.023,.004,d);
-	float face=length(h*vec2(1.,.69));
-	if (face<.109) {
-		vec3 paper=vec3(.62,.57,.475)*(.78+.22*hair);
-		float slope=1.-smoothstep(.045,.115,face);
-		paper*=slope*(.36+smoothstep(-.041,.11,h.x));
-		float hollow=length(vec2(h.x*1.9,h.y+.063));
-		paper*=.096+.904*smoothstep(.042,.054,hollow);
-		paper*=.14+.86*smoothstep(-.019,.013,abs(h.x)-.012+.011*sin(h.y*28.));
-		paper*=.25+.75*smoothstep(.008,.023,abs(h.y-.037)+.32*abs(abs(h.x)-.045));
-		black+=paper;
-	}
-	float slip=max(abs(p.x+.126+.009*sin(p.y*18.+call.x))-.028,abs(p.y-1.323)-.083);
-	black=mix(black,vec3(.84,.63,.414)*(.67+.25*sin(p.y*242.)),1.-smoothstep(-.002,.003,slip));
-	return mix(wall,black,1.-smoothstep(-.004*z,.004*z,d));
 }
 
 float stripe(float d, float half_width, float aa) {
@@ -190,7 +144,6 @@ void fragment() {
 	paint*=patina;
 	vec3 mist=vec3(.424,.163,.081);
 	paint=mix(paint,mist,smoothstep(.7,14.,z)*.68);
-	if (call.z<z) { paint=tenant(p+ray*call.z,paint,call.z); }
 	paint*=.982+.014*sin(call.x*16.)+.046*call.w;
 	paint*=smoothstep(0.,.018,edge)*smoothstep(0.,.035,reveal);
 	ALBEDO=OUTPUT_IS_SRGB?paint:pow(max(paint,vec3(0.)),vec3(2.2));
