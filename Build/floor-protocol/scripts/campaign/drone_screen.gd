@@ -28,7 +28,8 @@ class FlightLens extends Camera3D:
 	func _process(_dt: float):
 		if tick!=Engine.get_physics_frames(): return
 		var fraction=clampf(Engine.get_physics_interpolation_fraction(),0.,1.)
-		global_transform=before.interpolate_with(target,fraction)
+		if before!=target: global_transform=before.interpolate_with(target,fraction)
+		elif global_transform!=target: global_transform=target
 		if fov!=target_fov: fov=lerpf(before_fov,target_fov,fraction)
 
 var hud: Control
@@ -107,7 +108,10 @@ func lower(active: bool):
 func stop():
 	if descent>0.: lower(false)
 	if is_instance_valid(hud):
-		hud.release_stick(); hud.boosted=false
+		hud.release_stick()
+		if hud.boosted:
+			hud.boosted=false
+			hud.queue_redraw()
 	if moving and is_instance_valid(c) and c.active and is_instance_valid(c.game) and c.game.phase=="playing":
 		send(Vector3.ZERO,Vector2.ZERO,false)
 	drag=Vector2.ZERO; gimbal=NAN
@@ -292,7 +296,10 @@ func control(rows: Dictionary,dt: float):
 		send_in=.04
 		if not active: stop_packets-=1
 		last_motion=motion; last_boost=boost; last_pan=pan
-	hud.boosted=boost and motion!=Vector3.ZERO
+	var boosted=boost and motion!=Vector3.ZERO
+	if hud.boosted!=boosted:
+		hud.boosted=boosted
+		hud.queue_redraw()
 
 func optics(craft,dt: float):
 	var fresh=not is_instance_valid(camera)
@@ -331,12 +338,16 @@ func tick(link,rows: Dictionary,dt: float):
 	var row=rows[watch]
 	var old_yaw=hud.yaw; var old_pitch=hud.pitch
 	optics(craft,dt)
-	if absf(hud.yaw-old_yaw)+absf(hud.pitch-old_pitch)>.0001: hud.queue_redraw()
+	if not hud.clear_view and absf(hud.yaw-old_yaw)+absf(hud.pitch-old_pitch)>.0001: hud.queue_redraw()
 	sample_in-=dt
 	if sample_in>0.: return
 	sample_in=.1
 	var eye=craft.global_position
 	var player=c.game.local_player
+	# Keep sampling the real ground under a hovering aircraft. Only the
+	# drawing can be reused: a moving prop or teammate can change the HUD.
+	var instruments=Vector4(hud.speed,hud.climb,hud.height,hud.distance)
+	var home=hud.home; var pad=hud.pad_offset; var range_to_pad=hud.pad_distance
 	var hit=c.game.ground.line(player,eye,eye-Vector3.UP*70.)
 	hud.height=-1. if hit.is_empty() else eye.y-hit.position.y
 	var offset=player.global_position-eye
@@ -351,4 +362,5 @@ func tick(link,rows: Dictionary,dt: float):
 	hud.climb=velocity.y
 	if hud.own and hud.phase=="manual" and ((hud.pitch< -1.2)!=hud.looking_down or (hud.load_key!="" and hud.drop_ready!=(hud.height>=0. and hud.height<=6.))):
 		hud.update_tools()
-	else: hud.queue_redraw()
+	elif not hud.clear_view and (home!=hud.home or pad!=hud.pad_offset or range_to_pad!=hud.pad_distance or instruments!=Vector4(hud.speed,hud.climb,hud.height,hud.distance)):
+		hud.queue_redraw()

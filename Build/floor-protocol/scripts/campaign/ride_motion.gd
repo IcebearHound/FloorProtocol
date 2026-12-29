@@ -9,6 +9,7 @@ var motor=false
 var speed=0.
 var acceleration=0.
 var yaw=0.
+var turn=preload("res://scripts/campaign/turn_inertia.gd").new()
 var tilt=0.
 var steer=0.
 var bank=0.
@@ -18,6 +19,7 @@ var brake=false
 var roll=0.
 
 func stop():
+	turn.rate=0.
 	speed=0.; acceleration=0.; steer=0.; bank=0.; pitch=0.; tilt=0.; cut=0.; brake=true
 
 func traction(dt: float,demand: float,throttle: float,mass: float):
@@ -78,17 +80,23 @@ func integrate(dt: float,stick: Vector2,boost: bool,holding: bool,loaded: bool) 
 	traction(dt,demand,throttle,mass)
 	var v=absf(speed)
 	var fast=smoothstep(CRUISE[kind]*.68,SPRINT[kind],v)
-	# Quick take-up in a courtyard, progressive turn-in at speed. Unwind
-	# faster on release or countersteer so a short tap doesn't keep turning.
-	var response=lerpf(6.6,4.2,fast) if motor else lerpf(8.4,6.8,fast)
-	if steer*stick.x<=0. or absf(stick.x)<absf(steer): response*=1.65
+	# The bars follow the stick before the chassis leans into the turn.
+	# Keep parking manoeuvres direct; a passenger adds yaw inertia at speed.
+	var pace=smoothstep(2.4,SPRINT[kind]*.94,v)
+	var response=lerpf(10.6,4.9,pace) if motor else lerpf(13.2,7.3,pace)
+	if steer*stick.x<0.: response*=2.25
+	elif absf(stick.x)<absf(steer): response*=1.65
 	steer=move_toward(steer,stick.x,response*dt/mass)
-	var arc=lerpf(1.63,.86,fast)/mass if motor else lerpf(2.45,1.55,fast)
+	var slow=1.-smoothstep(1.2,CRUISE[kind]*.74,v)
+	var arc=lerpf(1.63+.18*slow,.82,fast)/mass if motor else lerpf(2.45+.32*slow,1.45,fast)
 	# Feet down: walk the bike around with the bars before applying power.
 	# Braking to a stop still holds the chassis, including a passenger stop.
-	if motor: arc*=lerpf(0. if brake else .57,1.,smoothstep(0.,1.7,v))
+	if motor: arc*=lerpf(0. if brake else .63,1.,smoothstep(0.,1.7,v))
 	var backwards=previous<0. or (previous==0. and throttle<0.)
-	yaw=wrapf(yaw-steer*arc*dt*(-1. if backwards else 1.),-PI,PI)
+	var target=steer*arc*(1. if backwards else -1.)
+	var lag=(.105 if motor else .074)*pace*mass
+	if brake: lag*=.22
+	yaw=wrapf(yaw+turn.advance(target,dt,lag),-PI,PI)
 	var load=steer*fast*(1.44 if motor else 1.58)*mass
 	var relief=2.9 if brake else 1.05
 	if steer*tilt<-.03: relief+=1.3

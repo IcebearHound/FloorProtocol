@@ -4,6 +4,7 @@ extends RefCounted
 const Power=preload("res://scripts/campaign/drone_power.gd")
 const Dock=preload("res://scripts/campaign/drone_dock.gd")
 const Motion=preload("res://scripts/campaign/drone_motion.gd")
+const Turn=preload("res://scripts/campaign/turn_inertia.gd")
 const Rig=preload("res://scripts/campaign/airlift_rig.gd")
 const Playback=preload("res://scripts/campaign/vehicle_playback.gd")
 const Cargo=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]
@@ -11,7 +12,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SPEED=11.
 const FAST=23.
 const CEILING=58.
-const PAN_RATE=Vector2(2.45,1.8)
+const PAN_RATE=Vector2(2.68,1.8)
 const BRAKE=Motion.BRAKE
 const ACCEL=Motion.ACCEL
 var c
@@ -22,6 +23,7 @@ var pad_time=0.
 var pilot=preload("res://scripts/campaign/drone_return.gd").new()
 var commands={}
 var velocities={}
+var turns={}
 var impacts={}
 var sphere=SphereShape3D.new()
 var sweep=PhysicsShapeQueryParameters3D.new()
@@ -33,7 +35,7 @@ func reset():
 	for pad in pads.values():
 		if is_instance_valid(pad): pad.queue_free()
 	pads.clear(); pad_time=0.; pilot.paths.clear()
-	rigs.clear(); tracks.clear(); commands.clear(); velocities.clear(); impacts.clear()
+	rigs.clear(); tracks.clear(); commands.clear(); velocities.clear(); turns.clear(); impacts.clear()
 	screen.reset()
 	sphere.radius=.29
 	sweep.shape=sphere; sweep.collision_mask=9
@@ -241,16 +243,29 @@ func steer(id: int,epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 		return
 	commands[token]=[motion.limit_length(),pan.limit_length(),boost,float(c.model.data.total_time)+.21,id]
 
+func turn(token: String,row: Dictionary,axis: float,dt: float):
+	var swivel=turns.get(token)
+	if axis==0. and (swivel==null or swivel.rate==0.): return
+	if swivel==null:
+		swivel=Turn.new()
+		turns[token]=swivel
+	# Hover and vertical flight keep direct yaw. At speed the same input
+	# turns through a short arc, without filtering the gimbal or zoom.
+	var velocity=velocities.get(token,Vector3.ZERO)
+	var pace=smoothstep(3.2,FAST,Vector2(velocity.x,velocity.z).length())
+	var angle=swivel.advance(axis*PAN_RATE.x,dt,.082*pace)
+	row.yaw=wrapf(row.yaw+angle,-PI,PI)
+
 func move(token: String,row: Dictionary,dt: float):
-	var cmd=commands.get(token,[])
+	var cmd=commands.get(token)
+	if cmd!=null and (cmd[3]<c.model.data.total_time or not available(cmd[4]) or c.member_tokens.get(cmd[4])!=token):
+		commands.erase(token); turns.erase(token)
+		cmd=null
+	turn(token,row,cmd[1].x if cmd!=null else 0.,dt)
 	var wanted=Vector3.ZERO
-	if not cmd.is_empty():
-		if cmd[3]<c.model.data.total_time or not available(cmd[4]) or c.member_tokens.get(cmd[4])!=token:
-			commands.erase(token)
-		else:
-			row.yaw=wrapf(row.yaw+cmd[1].x*dt*PAN_RATE.x,-PI,PI)
-			row.pitch=clampf(row.pitch+cmd[1].y*dt*PAN_RATE.y,-PI*.5,1.)
-			wanted=cmd[0].rotated(Vector3.UP,row.yaw)*(FAST if cmd[2] else SPEED)
+	if cmd!=null:
+		row.pitch=clampf(row.pitch+cmd[1].y*dt*PAN_RATE.y,-PI*.5,1.)
+		wanted=cmd[0].rotated(Vector3.UP,row.yaw)*(FAST if cmd[2] else SPEED)
 	fly(token,row,wanted,dt)
 
 func fly(token: String,row: Dictionary,wanted: Vector3,dt: float):
@@ -325,10 +340,11 @@ func slide(token: String,row: Dictionary,velocity: Vector3,dt: float,previous: V
 		previous=arrival.slide(contact.normal)
 		velocity=velocity.slide(contact.normal)
 		step=step.slide(contact.normal)*(1.-safe)
-	sweep.transform.origin=c.ORIGIN+end
-	sweep.motion=Vector3.ZERO
-	if not clear and not space.intersect_shape(sweep,1).is_empty():
-		end=pos; velocity=Vector3.ZERO
+	if not clear:
+		sweep.transform.origin=c.ORIGIN+end
+		sweep.motion=Vector3.ZERO
+		if not space.intersect_shape(sweep,1).is_empty():
+			end=pos; velocity=Vector3.ZERO
 	velocities[token]=velocity
 	row.at=[end.x,end.y,end.z]
 	return strike
@@ -354,8 +370,10 @@ func sync_pads(d: Dictionary,rows: Dictionary):
 			var dock=Dock.new()
 			dock.mount(c.game)
 			pads[id]=dock
-		pads[id].global_position=c.ORIGIN+Dock.touchdown(unit)+Vector3.UP*(Dock.BASE-Dock.LOCK)
-		pads[id].update_status(powered,stationed.has(id),unit.charge>=100.)
+		var pad=pads[id]
+		var location=c.ORIGIN+Dock.touchdown(unit)+Vector3.UP*(Dock.BASE-Dock.LOCK)
+		if pad.global_position!=location: pad.global_position=location
+		pad.update_status(powered,stationed.has(id),unit.charge>=100.)
 
 func tick(dt: float):
 	if c.map_kind!="home" or not c.five_day.enabled():
@@ -364,7 +382,7 @@ func tick(dt: float):
 	if c.paused or c.failure:
 		if c.failure or not viewing(): screen.leave()
 		else: screen.stop()
-		commands.clear(); velocities.clear()
+		commands.clear(); velocities.clear(); turns.clear()
 		for craft in rigs.values(): craft.motor.stream_paused=true
 		return
 	c.five_day.delivery.flight_tick(dt)
@@ -400,12 +418,17 @@ func tick(dt: float):
 			rigs[token]=drone
 		var craft=rigs[token]
 		if stopped: tracks.erase(token)
-		var pose=Transform3D(Basis(Vector3.UP,row.yaw),point(row))
-		craft.gimbal=row.pitch
-		if not c.game.authority and not stopped:
+		var pose: Transform3D
+		if c.game.authority or stopped:
+			pose=Transform3D(Basis(Vector3.UP,row.yaw),point(row))
+			craft.gimbal=row.pitch
+		else:
 			if not tracks.has(token): tracks[token]=Playback.new()
 			var track=tracks[token]
-			track.push(c.public.session_clock.elapsed,pose,Vector4(row.pitch,0,0,0))
+			# Don't rebuild an older chapter pose between fast radio samples.
+			var stamp=c.public.session_clock.elapsed
+			if track.samples.is_empty() or stamp>track.samples.back().time:
+				track.push(stamp,Transform3D(Basis(Vector3.UP,row.yaw),point(row)),Vector4(row.pitch,0,0,0))
 			var prior=track.frame.origin
 			track.advance(dt)
 			pose=track.frame; craft.gimbal=track.controls.x
@@ -417,16 +440,15 @@ func tick(dt: float):
 		if stopped:
 			if row.load=="": pose.origin.y-=.15
 			if row.phase=="grounded": pose.origin.y-=.055
-		craft.global_transform=pose
+		if craft.global_transform!=pose: craft.global_transform=pose
 		if stopped:
 			if craft.beacon.visible or craft.parcel.visible!=(row.load!=""): craft.park(row.load!="")
 			velocities.erase(token)
 			continue
 		var velocity=velocities.get(token,Vector3.ZERO)
-		var body=pose.basis.inverse()*velocity
-		var tilt=Vector3(body.z,0,-body.x)*.011
+		var tilt=Vector3(pose.basis.z.dot(velocity),0,-pose.basis.x.dot(velocity))*.011
 		craft.show_charge(row.unit.charge)
-		craft.motor.stream_paused=false
+		if craft.motor.stream_paused: craft.motor.stream_paused=false
 		craft.animate(dt,velocity.length(),row.load!="",row.phase=="emergency",tilt)
 	if changed: c.five_day.commit()
 	screen.tick(self,rows,dt)

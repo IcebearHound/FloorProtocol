@@ -118,10 +118,40 @@ func flight_inertia(link,hz: int) -> Vector2:
 	for i in ceili(.13*hz): link.fly("test",row,Vector3.ZERO,dt)
 	check(link.velocities.test==Vector3.ZERO and fine.distance_to(Flight.point(row))<.19,"short precision stop, no crawl")
 	link.velocities.test=dash
-	for i in int(hz*.1): link.fly("test",row,Vector3.RIGHT*Flight.FAST,dt)
+	var slow=Vector3.FORWARD*Flight.SPEED*.28
+	for i in int(hz*.1):
+		link.fly("test",row,Vector3.RIGHT*Flight.FAST,dt)
+		slow=Flight.Motion.thrust(slow,Vector3.RIGHT*Flight.SPEED*.28,dt,true)
 	var turn=link.velocities.test
 	check(turn.x>2. and turn.z< -11. and turn.length()<Flight.FAST,"turn retains the previous heading without a speed bonus")
+	check(slow.x>absf(slow.z) and turn.x<absf(turn.z),"precision strafing changes course before the full-speed pass")
 	return Vector2(-release.z,carry)
+
+func flight_turn(link,hz: int):
+	link.pilot.clear(link,"test")
+	var dt=1./hz
+	var heading=PI-.02
+	var row={"yaw":heading,"phase":"manual"}
+	link.velocities.test=Vector3.UP*Flight.FAST
+	for i in int(hz*.1): link.turn("test",row,1.,dt)
+	var direct=angle_difference(heading,row.yaw)
+	link.turn("test",row,0.,dt)
+	check(absf(direct-Flight.PAN_RATE.x*.1)<.001 and link.turns.test.rate==0.,"vertical-only flight keeps direct yaw")
+	row.yaw=heading
+	link.velocities.test=Vector3.FORWARD*Flight.FAST
+	for i in int(hz*.1): link.turn("test",row,1.,dt)
+	var entry=angle_difference(heading,row.yaw)
+	for i in int(hz*.2): link.turn("test",row,1.,dt)
+	var release=row.yaw
+	for i in hz: link.turn("test",row,0.,dt)
+	var tail=angle_difference(release,row.yaw)
+	check(entry>0. and entry<direct*.65 and tail>.1 and tail<.24,"high-speed yaw carries %.3f rad at %d Hz"%[tail,hz])
+	check(absf(angle_difference(heading,row.yaw)-Flight.PAN_RATE.x*.3)<.001 and link.turns.test.rate==0.,"shortest arc keeps total stick travel and settles")
+	for i in int(hz*.2): link.turn("test",row,1.,dt)
+	for i in int(hz*.1): link.turn("test",row,-1.,dt)
+	check(link.turns.test.rate<0.,"opposite stick catches yaw")
+	link.pilot.begin(link,"test",row,"return")
+	check(not link.turns.has("test"),"autopilot never inherits a pending manual turn")
 
 func strike_wall(link,speed: float,hz: int) -> Vector2:
 	link.pilot.clear(link,"test")
@@ -167,6 +197,7 @@ func confined_flight(link):
 func manual_flight():
 	var link=Flight.new()
 	link.c={"game":world,"ORIGIN":ORIGIN}; link.reset()
+	for hz in [30,60,120]: flight_turn(link,hz)
 	var baseline=flight_inertia(link,60)
 	var slow=strike_wall(link,4.,60)
 	var fast=strike_wall(link,Flight.FAST,60)

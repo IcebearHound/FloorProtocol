@@ -11,6 +11,10 @@ var c
 var vehicle
 var passenger=false
 var hud=StyleBoxFlat.new()
+var readout=[]
+var trip=false
+var goal=false
+var more=0
 
 func prepare(chapter):
 	c=chapter
@@ -25,7 +29,19 @@ func prepare(chapter):
 func present(rec: Dictionary):
 	vehicle=rec.v; passenger=rec.seat==1
 	visible=not c.game.ui_block and c.game.pointer.gameplay() and c.actions.talking.is_empty()
-	if visible: queue_redraw()
+	if not visible: return
+	# No need to rebuild the 33 ticks and shape every caption while
+	# cruising straight. Stop prompts still change at the exact metre.
+	var m=vehicle.motion
+	trip=Round.assignment(c.public,vehicle.key)
+	goal=trip and Round.at_stop(vehicle.key,vehicle.frame.origin-c.ORIGIN)
+	more=maxi(0,ceili(Round.INFO[Round.kind(vehicle.key)].distance-vehicle.meters)) if goal else 0
+	var next=[vehicle.key,passenger,vehicle.motor and vehicle.seats[1]>0,Caps.active,Caps.cursor,
+		m.speed,roundi(m.tilt*1760.),absf(m.tilt)>=m.WARNING,m.cut>0.,vehicle.bump>0.,
+		vehicle.parking,vehicle.clean,trip,goal,more]
+	if next!=readout:
+		readout=next
+		queue_redraw()
 
 func caption(at: Vector2,value: String,tone: Color,px=16,span=-1.):
 	draw_string(get_theme_default_font(),at,value,HORIZONTAL_ALIGNMENT_CENTER if span>0 else HORIZONTAL_ALIGNMENT_LEFT,span,px,tone)
@@ -37,7 +53,6 @@ func _draw():
 	var fill=absf(m.tilt)
 	var ink=ALERT if fill>=m.WARNING or m.cut>0. else GREEN
 	var base=Vector2(roundf(size.x*.5-263.),size.y-106.)
-	var trip=Round.assignment(c.public,vehicle.key)
 	var extra=27. if trip else 0.
 	draw_style_box(hud,Rect2(base-Vector2(0,extra),Vector2(526,89+extra)))
 	if trip: receipt(base)
@@ -77,10 +92,8 @@ func _draw():
 # the controls instead of running a second compass above the road.
 func receipt(base: Vector2):
 	var info=Round.INFO[Round.kind(vehicle.key)]
-	var goal=Round.at_stop(vehicle.key,vehicle.frame.origin-c.ORIGIN)
 	var text=info.title+"  ·  "+("平稳奖 ¥%d"%Round.CLEAN_BONUS if vehicle.clean else "巡线中")
 	if goal:
-		var more=ceili(info.distance-vehicle.meters)
 		if more>0: text+="    /    巡线还差 %d 米"%more
 		elif passenger: text+="    /    等驾驶员停稳签收"
 		else: text+="    /    "+Caps.label("空格")+" 刹车停稳签收"

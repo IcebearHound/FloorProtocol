@@ -138,28 +138,35 @@ func animate(dt: float,speed: float,loaded: bool,landing=false,bank=Vector3.ZERO
 	# The pilot and courier set an absolute pose on every simulation tick.
 	# Never read a partially drawn frame back into flight or navigation.
 	var now=Engine.get_physics_frames()
+	if tick<0: set_process(true)
 	var snap=tick!=now-1 or target.origin.distance_squared_to(position)>1.
 	previous=transform if snap else target
 	target=transform; tick=now
 	previous_tilt=tilt
-	tilt=tilt.lerp(bank,1.-exp(-dt*10.))
+	tilt=bank if tilt.is_equal_approx(bank) else tilt.lerp(bank,1.-exp(-dt*10.))
 	previous_phase=phase
-	set_process(true)
-	beacon.visible=true
-	parcel.visible=loaded
+	if not beacon.visible: beacon.visible=true
+	if parcel.visible!=loaded: parcel.visible=loaded
 	elapsed+=dt
 	var rpm=.89+minf(.41,speed*.017)+.018*sin(elapsed*11.)
 	motor.pitch_scale=rpm
 	phase=fmod(phase+dt*rpm*47.,TAU)
+	# Keep the hidden pilot's rotor clock and sound running, not the
+	# lights. Each side flashes together; only touch nodes at a transition.
+	if not visible: return
 	var beat=fmod(elapsed,.68)
-	for i in 4:
-		markers[i].visible=fmod(beat+(i%2)*.34,.68)<.38
-	beacon.light_energy=(1.2 if landing else .18)+(1.4 if beat<.09 or beat>.16 and beat<.24 else 0.)
+	for i in 2:
+		var lit=fmod(beat+i*.34,.68)<.38
+		if markers[i].visible!=lit:
+			markers[i].visible=lit; markers[i+2].visible=lit
+	var power=(1.2 if landing else .18)+(1.4 if beat<.09 or beat>.16 and beat<.24 else 0.)
+	if not is_equal_approx(beacon.light_energy,power): beacon.light_energy=power
 
 func _process(_dt: float):
 	if not visible or tick!=Engine.get_physics_frames(): return
 	var fraction=clampf(Engine.get_physics_interpolation_fraction(),0.,1.)
 	if previous!=target: transform=previous.interpolate_with(target,fraction)
-	frame.rotation=previous_tilt.lerp(tilt,fraction)
+	if previous_tilt!=tilt: frame.rotation=previous_tilt.lerp(tilt,fraction)
+	elif not frame.rotation.is_equal_approx(tilt): frame.rotation=tilt
 	var spin=lerp_angle(previous_phase,phase,fraction)
-	for i in 4: blades[i].rotation.y=spin*(1 if i in [0,3] else -1)
+	for i in 4: blades[i].rotation.y=spin if i==0 or i==3 else -spin

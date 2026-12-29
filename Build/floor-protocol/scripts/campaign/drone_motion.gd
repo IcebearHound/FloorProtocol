@@ -18,9 +18,18 @@ static func thrust(velocity: Vector3,wanted: Vector3,dt: float,loaded: bool) -> 
 	else:
 		# Build thrust as the rotors tip in. A deliberate reversal applies
 		# more braking than a turn, without snapping off sideways drift.
-		var opposition=(1.-velocity.normalized().dot(wanted.normalized()))*.5
+		var distance=velocity.distance_to(wanted)
+		var alignment=velocity.dot(wanted)/maxf(.0001,speed*wanted.length())
+		var opposition=(1.-clampf(alignment,-1.,1.))*.5
 		rate=lerpf(ACCEL*.57,lerpf(ACCEL,BRAKE,opposition),smoothstep(0.,5.,speed))
-		rate*=lerpf(.32,1.,smoothstep(0.,3.4,velocity.distance_to(wanted)))
+		rate*=lerpf(.32,1.,smoothstep(0.,3.4,distance))
+		# Only sideways corrections get the wider high-speed arc. Keep
+		# forward acceleration, braking and vertical manoeuvres independent.
+		var cross=absf(velocity.x*wanted.z-velocity.z*wanted.x)
+		if cross>.0001:
+			var lateral=minf(1.,cross/maxf(.0001,speed*distance))
+			var grip=lerpf(1.28,.72,smoothstep(3.1,22.,speed))
+			rate*=lerpf(1.,grip,lateral)
 	var step=dt/(1.06 if loaded else 1.)
 	var next=velocity.move_toward(wanted,rate*step)
 	# Altitude hold has its own authority. A large sideways command must

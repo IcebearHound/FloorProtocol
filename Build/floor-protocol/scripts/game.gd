@@ -106,6 +106,7 @@ var walk_clock=0.0
 var input_clock=0.0
 var history_clock=0.0
 var history: Array = []
+var _sight_ray=PhysicsRayQueryParameters3D.create(Vector3.ZERO,Vector3.ZERO,9)
 var rng=RandomNumberGenerator.new()
 var nav=AStarGrid2D.new()
 var nav_ready=false
@@ -1612,9 +1613,11 @@ func is_yellow() -> bool:
 	return not state.is_empty() and not state.get("blackout",false) and state.get("rules",[]).has("light") and fmod(float(state.get("elapsed",0)),48.0)>=30 and fmod(float(state.get("elapsed",0)),48.0)<39
 
 func clear_line(from: Vector3,to: Vector3) -> bool:
-	if from.distance_to(to)<.015: return true
-	var q=PhysicsRayQueryParameters3D.create(from,to,9)
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	# The AR trail checks all three points of every arrow every frame.
+	# Reuse only the query, never the visibility result or world state.
+	if from.distance_squared_to(to)<.015*.015: return true
+	_sight_ray.from=from; _sight_ray.to=to
+	return get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty()
 
 func within_reach(at: Vector3,key: String,distance: float=4.6) -> bool:
 	var item=world.targets[key]

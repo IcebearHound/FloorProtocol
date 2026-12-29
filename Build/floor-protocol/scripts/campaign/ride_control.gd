@@ -316,10 +316,11 @@ func drive(p,rec,dt: float):
 		c._ride_command.rpc_id(1,c.session_clock_epoch,rec.v.generation,move,sprint,braking)
 
 func sign_receipt(v):
+	if absf(v.motion.speed)>.14: return
 	var data=c.model.data
 	if not Round.assignment(data,v.key): return
 	var info=Round.INFO[Round.kind(v.key)]
-	if absf(v.motion.speed)>.14 or v.meters<info.distance or not Round.at_stop(v.key,v.frame.origin-c.ORIGIN): return
+	if v.meters<info.distance or not Round.at_stop(v.key,v.frame.origin-c.ORIGIN): return
 	var id=v.seats[0]
 	if not c.member_tokens.has(id): return
 	var pay=Round.payout(data,v.key)+(Round.CLEAN_BONUS if v.clean else 0)
@@ -340,6 +341,9 @@ func sign_receipt(v):
 func tick(dt: float):
 	if vehicles.is_empty(): return
 	if not ready(): reset(); return
+	if c.game.authority and riders.is_empty():
+		if is_instance_valid(gauge) and gauge.visible: gauge.hide()
+		return
 	var local_id=c.game.multiplayer.get_unique_id()
 	for id in riders.keys():
 		if not riders.has(id): continue
@@ -349,7 +353,8 @@ func tick(dt: float):
 			if c.game.authority: leave(id)
 			continue
 		if p.local and rec.seat==0: drive(p,rec,dt)
-	for v in vehicles.values():
+	for key in vehicles:
+		var v=vehicles[key]
 		if v.seats[0]==0: continue
 		if c.game.authority:
 			for id in v.seats:

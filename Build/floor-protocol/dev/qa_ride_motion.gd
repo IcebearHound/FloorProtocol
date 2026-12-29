@@ -43,6 +43,36 @@ func handling(hz: int,motor: bool,loaded: bool) -> Vector3:
 	check(is_equal_approx(ride.speed,pickup),"no residual effort after a hard stop")
 	return Vector3(pickup,travel.x,travel.y)
 
+func corner(hz: int,motor: bool,loaded: bool) -> Vector3:
+	var ride=Motion.new(); ride.motor=motor
+	var dt=1./hz
+	var throttle=.18
+	var penalty=.8 if loaded else 0.
+	ride.speed=throttle*(Motion.CRUISE[int(motor)]-penalty)
+	for i in int(hz*.2): ride.integrate(dt,Vector2(1,throttle),false,false,loaded)
+	var tight=-ride.yaw
+	for i in int(hz*.3): ride.integrate(dt,Vector2(0,throttle),false,false,loaded)
+	var slow_tail=-ride.yaw-tight
+	ride.stop()
+	ride.speed=Motion.SPRINT[int(motor)]-penalty
+	var heading=-PI+.01
+	ride.yaw=heading
+	for i in int(hz*.2): ride.integrate(dt,Vector2(1,1),true,false,loaded)
+	var entry=-angle_difference(heading,ride.yaw)
+	for i in int(hz*.2): ride.integrate(dt,Vector2(1,1),true,false,loaded)
+	heading=ride.yaw
+	for i in int(hz*.3): ride.integrate(dt,Vector2(0,1),true,false,loaded)
+	var tail=-angle_difference(heading,ride.yaw)
+	check(entry>0. and tight>entry*2. and tail>slow_tail+.03 and tail<.28,
+		"%d Hz: parking %.3f rad, fast entry %.3f, release carries %.3f"%[hz,tight,entry,tail])
+	for i in int(hz*.2): ride.integrate(dt,Vector2(1,1),true,false,loaded)
+	for i in int(hz*.3): ride.integrate(dt,Vector2(-1,1),true,false,loaded)
+	check(ride.turn.rate>0.,"countersteer catches the fast turn")
+	ride.stop(); heading=ride.yaw
+	ride.integrate(dt,Vector2.ZERO,false,true,loaded)
+	check(absf(angle_difference(ride.yaw,heading))<.000001 and ride.turn.rate==0.,"hard stop clears angular momentum")
+	return Vector3(tight,entry,tail)
+
 func simulation(hz: int,motor: bool,loaded: bool) -> float:
 	var ride=Motion.new(); ride.motor=motor
 	var dt=1./hz
@@ -73,8 +103,10 @@ func _initialize():
 	for config in [[false,false],[true,false],[true,true]]:
 		var profile=handling(30,config[0],config[1])
 		profiles.append(profile)
+		var arc=corner(30,config[0],config[1])
 		var start=simulation(30,config[0],config[1])
 		for hz in [60,120]:
+			check(corner(hz,config[0],config[1]).distance_to(arc)<.06,"comparable turns at %d Hz"%hz)
 			check(handling(hz,config[0],config[1]).distance_to(profile)<.1,"comparable take-up and stopping distances at %d Hz"%hz)
 			check(absf(simulation(hz,config[0],config[1])-start)<.06,"comparable challenge across tick rates")
 		var ride=Motion.new(); ride.motor=config[0]

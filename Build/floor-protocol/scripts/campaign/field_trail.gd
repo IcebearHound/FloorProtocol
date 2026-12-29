@@ -135,14 +135,20 @@ static func floor_stroke(chapter,guess: Vector3,forward: Vector3,scale=1.) -> Pa
 		stroke[i]=at
 	return stroke
 
-func add_stroke(hud,camera: Camera3D,stroke: PackedVector3Array) -> bool:
+func add_stroke(hud,camera: Camera3D,stroke: PackedVector3Array,tip: Vector2=Vector2.INF) -> bool:
 	var line=PackedVector2Array()
-	for point in stroke:
-		if camera.is_position_behind(point): return false
-		var xy=camera.unproject_position(point)
-		if hud.reserved.has_point(xy): return false
-		if not hud.chapter.game.clear_line(camera.global_position,point+Vector3.UP*.025): return false
-		line.append(xy)
+	line.resize(stroke.size())
+	var eye=camera.global_position
+	var game=hud.chapter.game
+	for i in stroke.size():
+		var point=stroke[i]
+		# project() already checked and projected the tip for spacing.
+		if i==1 and tip.is_finite(): line[i]=tip
+		else:
+			if camera.is_position_behind(point): return false
+			line[i]=camera.unproject_position(point)
+			if hud.reserved.has_point(line[i]): return false
+		if not game.clear_line(eye,point+Vector3.UP*.025): return false
 	strokes.append(line)
 	return true
 
@@ -194,7 +200,7 @@ func project(hud,camera: Camera3D,points: PackedVector3Array,path: PackedVector3
 			if not safe.has_point(screen) or hud.reserved.has_point(screen): continue
 			if hud.clamp_marker(screen).distance_to(screen)>2.: continue
 			if last.distance_to(screen)<11.: continue
-			if not add_stroke(hud,camera,stroke):
+			if not add_stroke(hud,camera,stroke,screen):
 				# A close helmet view can see the bike's nose between
 				# the lens and the first mark. Later marks still test LOS.
 				if riding and sample-stride<4.5: continue

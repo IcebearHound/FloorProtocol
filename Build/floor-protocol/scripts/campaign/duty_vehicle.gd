@@ -34,11 +34,13 @@ var pad: MeshInstance3D
 var head: StandardMaterial3D
 var tail: StandardMaterial3D
 var engine: AudioStreamPlayer3D
+var engine_speed=-1.
 var front: MeshInstance3D
 var rear: MeshInstance3D
 var steering: Node3D
 var stand: Node3D
 var parts=Vector4.ZERO
+var drawn_parts=Vector4.INF
 var wheel_yaw=0.
 var differential=0.
 var warm=-1
@@ -203,9 +205,10 @@ func advance(road,dt: float) -> float:
 	var forced=parking or input_age>.34
 	var count=maxi(1,ceili(dt*60.-.0001))
 	var step=dt/count
-	var ignore=road.except(self)
+	var ignore=null
 	for i in count:
 		if rebound_left>0.:
+			if ignore==null: ignore=road.except(self)
 			bounce(road,step,ignore)
 			continue
 		var old_speed=absf(motion.speed)
@@ -214,9 +217,12 @@ func advance(road,dt: float) -> float:
 		var distance=motion.integrate(step,Vector2.ZERO if forced else stick,boost,forced or holding,motor and seats[1]!=0)
 		if motion.cut>0.: clean=false
 		if absf(distance)<.000001 and yaw==motion.yaw: continue
+		if ignore==null: ignore=road.except(self)
 		var travel=Vector3.FORWARD.rotated(Vector3.UP,motion.yaw)*distance
 		var result=road.candidate(motor,frame.origin+travel,motion.yaw,ignore,frame.origin,frame.basis)
 		if not result.origin.is_finite():
+			# Never store up a turn against a gate or a wall.
+			motion.turn.rate=0.
 			# With feet down the corner of the box needs a few centimetres
 			# of room to rotate away from a flush wall. Walk it out by at most
 			# the tip's angular travel, without adding mileage or wheel spin.
@@ -319,12 +325,14 @@ func interpolate(dt: float):
 # Wheel phases, lean and fork angle are sampled with the chassis. Interpolate
 # phases around the short arc, including when the odometer wraps.
 func pose_parts(pose: Vector4):
-	front.rotation.x=pose.x; rear.rotation.x=pose.y
+	if drawn_parts==pose: return
+	if drawn_parts.x!=pose.x: front.rotation.x=pose.x
+	if drawn_parts.y!=pose.y: rear.rotation.x=pose.y
 	if motor:
-		model.rotation.z=pose.z
-		steering.basis=Basis(Vector3(0,.86,.51).normalized(),pose.w)
-	else:
-		model.rotation.x=pose.z
+		if drawn_parts.z!=pose.z: model.rotation.z=pose.z
+		if drawn_parts.w!=pose.w: steering.basis=Basis(Vector3(0,.86,.51).normalized(),pose.w)
+	elif drawn_parts.z!=pose.z: model.rotation.x=pose.z
+	drawn_parts=pose
 
 func display(suspended: bool):
 	if body.global_transform!=frame: body.global_transform=frame
@@ -352,9 +360,12 @@ func display(suspended: bool):
 	if not is_instance_valid(engine): return
 	if not active or suspended:
 		if engine.playing: engine.stop()
+		engine_speed=-1.
 		return
 	if not engine.playing: engine.play()
-	var rate=clampf(absf(motion.speed)/Motion.SPRINT[int(motor)],0.,1.)
+	if engine_speed==absf(motion.speed): return
+	engine_speed=absf(motion.speed)
+	var rate=clampf(engine_speed/Motion.SPRINT[int(motor)],0.,1.)
 	engine.pitch_scale=.82+rate*1.35 if motor else .67+rate*.79
 	engine.volume_db=(-25. if motor else -42.)+rate*8.
 
