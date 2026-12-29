@@ -11,12 +11,16 @@ const STRIDE=.76
 const PREVIEW=10.
 const HALF_WIDTH=.14
 const DEPTH=.15
+enum Mode { WALK, HELMET, CHASE }
+var mode=Mode.WALK
+var sampled_mode=Mode.WALK
 var floor_path=PackedVector3Array()
 var footprints={}
 var sampled_at=0
 var strokes: Array[PackedVector2Array]=[]
 var anchor=Vector2.INF
 var badge=Vector2.INF
+var previous_badge=Vector2.INF
 var heading=Vector2.ZERO
 var bounds=Rect2()
 var caption=""
@@ -30,6 +34,8 @@ func _init():
 	face.variation_embolden=.5
 
 func clear():
+	previous_badge=badge if mode==Mode.CHASE and anchor.is_finite() else Vector2.INF
+	mode=Mode.WALK
 	strokes.clear()
 	anchor=Vector2.INF
 	badge=Vector2.INF
@@ -59,7 +65,7 @@ static func next_turn(points: PackedVector3Array) -> String:
 		return metres(distance)+" 后"+turn if distance>=.6 else "现在"+turn
 	return ""
 
-func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int):
+func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int,street: String=""):
 	var path: PackedVector3Array=route.path
 	if index>=path.size(): return
 	var points=PackedVector3Array([here])
@@ -71,34 +77,46 @@ func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int):
 		points.append(path[i])
 	if length<1.65: return
 	var view=camera.global_basis.z
-	heading=Bearing.planar(points[1]-here,atan2(view.x,view.z))
+	var foot=Geometry3D.get_closest_point_to_segment(here,path[index-1],path[index])
+	var rejoin=not street.is_empty() and foot.distance_squared_to(here)>16.
+	heading=Bearing.planar((foot if rejoin else points[1])-here,atan2(view.x,view.z))
 	if heading.is_zero_approx(): return
 	var destination=str(route.title).strip_edges()
 	if route.get("pin",false): destination="我的标点"
 	if not route.get("detour",{}).is_empty(): destination=route.detour.title
 	caption=destination if route.has("recover") or destination.begins_with("前往") else "前往"+destination
 	instruction=next_turn(points)
+	if instruction.is_empty() and not street.is_empty() and street!=destination:
+		instruction=street+"  ·  "+metres(here.distance_to(points[1]))
 	if instruction.is_empty():
 		var climb=points[-1].y-here.y
 		var verb="上楼" if climb>2.5 else "下楼" if climb< -2.5 else "沿路" if route.get("staged",false) else "剩余"
 		instruction=verb+" "+metres(length)
 	# Don't show a later section that happens to be in the player's field
 	# of view while the first leg is behind them.
-	if heading.y<-.24:
+	if heading.y<-.24 and not rejoin:
 		# Keep walking distances relative to the player, but lay the paint
 		# along the actual route, not a rubber band from the camera.
-		var foot=Geometry3D.get_closest_point_to_segment(here,path[index-1],path[index])
 		var remaining=length+foot.distance_to(points[1])-here.distance_to(points[1])
 		points[0]=foot
 		project(hud,camera,points,path,remaining)
 	if not anchor.is_finite():
 		strokes.clear()
 		badge=hud.steering_edge(heading)
-		instruction=Bearing.instruction(Bearing.turn(heading))+"  ·  "+metres(length)
+		instruction=Bearing.instruction(Bearing.turn(heading))+"  ·  "+("回到巡线路段" if rejoin else metres(length))
 	else:
 		badge=anchor-Vector2(0,64)
+		# Keep the instruction beside the rider rather than on their helmet.
+		if mode==Mode.CHASE:
+			var side=1. if anchor.x<hud.size.x*.72 else -1.
+			badge.x=clampf(anchor.x+side*46.,60.,hud.size.x-60.)
+			badge.y=maxf(90.,badge.y)
+			# At speed the nearest tip changes several times a second.
+			# Ease just the words, never slide the paint off the pavement.
+			if previous_badge.distance_squared_to(badge)<120.*120.:
+				badge=previous_badge.lerp(badge,1.-exp(-8.*hud.get_process_delta_time()))
 
-static func floor_stroke(chapter,guess: Vector3,forward: Vector3) -> PackedVector3Array:
+static func floor_stroke(chapter,guess: Vector3,forward: Vector3,scale=1.) -> PackedVector3Array:
 	# The navmesh is a walking envelope, not the pavement. Fit the whole
 	# chevron in metres on the supporting plane, including its two wings.
 	var hit=Ground.floor_hit(chapter,guess,.32,.65)
@@ -107,8 +125,8 @@ static func floor_stroke(chapter,guess: Vector3,forward: Vector3) -> PackedVecto
 	var toe: Vector3=hit.position
 	var along=forward.slide(normal).normalized()
 	if along.is_zero_approx(): return PackedVector3Array()
-	var base=toe-along*DEPTH
-	var side=along.cross(normal)*HALF_WIDTH
+	var base=toe-along*DEPTH*scale
+	var side=along.cross(normal)*HALF_WIDTH*scale
 	var stroke=PackedVector3Array([base-side,toe,base+side])
 	for i in [0,2]:
 		# Don't bridge the edge of a stair or run up a skirting board.
@@ -133,13 +151,19 @@ func project(hud,camera: Camera3D,points: PackedVector3Array,path: PackedVector3
 	var safe=Rect2(Vector2(34,65),viewport-Vector2(68,164))
 	# Number the marks from the destination. Walking along the path or
 	# recalculating its start won't drag the pattern along with the player.
-	var step=floori((remaining-1.)/STRIDE)
-	var sample=remaining-step*STRIDE
+	# Look farther down the road without doing more ground probes per
+	# frame. The wider spacing also keeps the marks distinct at speed.
+	var riding=mode!=Mode.WALK
+	var stride=1.6 if riding else STRIDE
+	var preview=20. if riding else PREVIEW
+	var step=floori((remaining-(2.2 if riding else 1.))/stride)
+	var sample=remaining-step*stride
 	var along=0.
 	var now=Time.get_ticks_msec()
-	if path!=floor_path or now-sampled_at>750:
+	if mode!=sampled_mode or path!=floor_path or now-sampled_at>750:
 		footprints.clear()
 		floor_path=path
+		sampled_mode=mode
 		sampled_at=now
 	var best=INF
 	var last=Vector2.INF
@@ -149,11 +173,19 @@ func project(hud,camera: Camera3D,points: PackedVector3Array,path: PackedVector3
 		if length<.001: continue
 		var forward=delta/length
 		while sample<=along+length+.0001:
-			if sample>PREVIEW: return
+			if sample>preview: return
 			if not footprints.has(step):
-				footprints[step]=floor_stroke(hud.chapter,points[i-1]+forward*(sample-along),forward)
+				var offset=sample-along
+				var at=points[i-1]+forward*offset
+				# In third person the centreline runs straight through the
+				# rider. Pull a single ribbon to the right, tapering back to
+				# each bend, and keep both wings on supported pavement.
+				if mode==Mode.CHASE:
+					var shift=.95*smoothstep(0.,1.4,minf(offset,length-offset))
+					at+=forward.cross(Vector3.UP)*shift
+				footprints[step]=floor_stroke(hud.chapter,at,forward,2.2 if riding else 1.)
 			var stroke: PackedVector3Array=footprints[step]
-			sample+=STRIDE
+			sample+=stride
 			step-=1
 			if stroke.is_empty(): continue
 			var ground=stroke[1]
@@ -162,7 +194,11 @@ func project(hud,camera: Camera3D,points: PackedVector3Array,path: PackedVector3
 			if not safe.has_point(screen) or hud.reserved.has_point(screen): continue
 			if hud.clamp_marker(screen).distance_to(screen)>2.: continue
 			if last.distance_to(screen)<11.: continue
-			if not add_stroke(hud,camera,stroke): return
+			if not add_stroke(hud,camera,stroke):
+				# A close helmet view can see the bike's nose between
+				# the lens and the first mark. Later marks still test LOS.
+				if riding and sample-stride<4.5: continue
+				return
 			last=screen
 			# Prefer a near tip: the badge should leave the tighter grouping
 			# at the far end of the trail visible, especially around a turn.
@@ -217,7 +253,7 @@ func paint(canvas: Control):
 	canvas.draw_colored_polygon(rim,Color("101929de"))
 	canvas.draw_polyline(rim,Color(SHADOW,.8),4.,true)
 	canvas.draw_polyline(rim,LIGHT,1.6,true)
-	Signs.stamp(canvas,badge,"steps",19,LIGHT)
+	Signs.stamp(canvas,badge,"steps" if mode==Mode.WALK else "route",19,LIGHT)
 	for row in 2:
 		var text=instruction if row else caption
 		var pos=baseline+Vector2.DOWN*22*row

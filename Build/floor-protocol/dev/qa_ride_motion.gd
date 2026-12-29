@@ -53,11 +53,16 @@ func _initialize():
 	for key in Round.KEYS:
 		var item=Round.INFO[key]
 		var route=Round.ROUTES[key]
+		var origin=Vector3(3000,0,0)
+		var street=Round.street_route(key+"_2",origin)
+		check(street.path.size()==route.size()+1 and street.path[0]==origin+item.bay and street.path[-1]==origin+item.goal and street.title==item.to,"same road and stop for duplicate "+key)
 		var first=Round.guide(key,item.bay).offset
 		check(first.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP,Round.YAW))>.9,"guidance starts along the exit, not through the garage")
 		for i in route.size()-1:
 			var at=Vector3(route[i].x,.15,route[i].y)
 			var turn=Round.guide(key,at)
 			check(turn.text==Round.TURNS[key][i+1] and turn.offset.length()>1.,"arrow advances at "+str(at))
+			var aim=street.path[turn.index]-origin
+			check(Vector2(aim.x,aim.z).distance_to(route[i+1])<.001,"AR advances to the next street without resetting the path")
 		check(Round.guide(key,item.goal).offset.length()<.01,"guidance ends at the receipt stop")
 	quit(1 if failures else 0)

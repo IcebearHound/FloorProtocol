@@ -55,9 +55,43 @@ func cross_banks(v,hz: int,reverse: bool,z=12.):
 	check(end.x>=-7.44 and absf(end.y-.159)<.005 and peak>.33 and v.clean and v.bump==0. and minimum>1.,
 		"%s garden both curbs %d Hz reverse=%s peak=%.3f end=%s min=%.2f"%[v.key,hz,reverse,peak,end,minimum])
 
+func rebound(v,speed: float,hz: int) -> float:
+	var nose=1.15 if v.motor else .29
+	var start=ORIGIN+LANE+Vector3(-nose-.06,.004,0)
+	v.relocate(Transform3D(Basis(Vector3.UP,-signf(speed)*PI*.5),start))
+	v.motion.speed=speed
+	var hit=0.
+	for i in hz:
+		v.command(Vector2(0,signf(speed)),false,false)
+		hit=v.advance(road,1./hz)
+		if v.bump>0.: break
+	var stop=v.frame.origin
+	var before=v.meters
+	for i in ceili(hz*v.REBOUND_TIME)+1:
+		v.command(Vector2.ZERO,false,true)
+		v.advance(road,1./hz)
+	var shift=stop.x-v.frame.origin.x
+	check(hit>0. and shift>0. and shift<=.401 and not v.rolling() and v.meters==before,"%s kick %.3f m at %.1f m/s, %d Hz, no odometer credit"%[v.key,shift,hit,hz])
+	return shift
+
 func contacts(v):
 	var at=ORIGIN+LANE+Vector3.UP*.004
 	var nose=1.13 if v.motor else .28
+	var slow=rebound(v,3.,60)
+	var fast=rebound(v,8.,60)
+	check(fast>slow and rebound(v,-2.4,60)<slow,"speed-scaled response in both directions")
+	for hz in [30,120]:
+		check(absf(rebound(v,8.,hz)-fast)<.01,"consistent rebound at %d Hz"%hz)
+	var hits=0
+	for i in 120:
+		v.command(Vector2(0,1),false,false)
+		if v.advance(road,1./60.)>0.: hits+=1
+	check(hits==0 and v.motion.speed==0.,"holding throttle against the wall does not chain impacts")
+	# The return sweep must stop short of another wall in a narrow gap.
+	var rear=fixture(Vector3(-2.*(1.15 if v.motor else .29)-.19,1.,0),Vector3(.04,2.,2.))
+	await physics_frame
+	check(rebound(v,8.,60)<.12,"second wall limits recoil without a second impact")
+	rear.free()
 	# Keep the approach oblique: a running scrape should retain progress,
 	# not kill all speed and award a crash on the first wing mirror.
 	v.relocate(Transform3D(Basis(Vector3.UP,-.28),at+Vector3.LEFT*1.1))
@@ -97,7 +131,7 @@ func contacts(v):
 	person.free()
 	v.relocate(Transform3D(Basis.IDENTITY,at+Vector3.LEFT*6.+Vector3.FORWARD*8.))
 	drive(v,Vector2(0,1),90)
-	check(v.frame.origin.z>=at.z-12. and v.motion.speed==0.,"no unsupported drop")
+	check(v.frame.origin.z>=at.z-12. and v.motion.speed==0. and v.rebound_left==0.,"no unsupported drop or phantom wall kick")
 	if v.motor:
 		drive(v,Vector2(1,0),45)
 		check(absf(v.motion.yaw)>.36 and v.motion.speed==0.,"walk handlebars around at rest")

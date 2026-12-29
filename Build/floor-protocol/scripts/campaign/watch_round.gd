@@ -38,7 +38,21 @@ static func guide(key: String,at: Vector3) -> Dictionary:
 	var margin=2.8 if key=="motorcycle" else 1.46
 	if next<route.size()-1 and point.distance_to(route[next])<margin: next+=1
 	var goal=route[next]
-	return {"text":TURNS[key][next],"offset":Vector3(goal.x-at.x,0,goal.y-at.z)}
+	return {"index":next+1,"text":TURNS[key][next],"offset":Vector3(goal.x-at.x,0,goal.y-at.z)}
+
+# Keep the paint fixed to the street, even when a rider joins halfway or
+# changes seats. The bay is vertex zero; guide() selects the next vertex.
+static func street_route(key: String,origin: Vector3) -> Dictionary:
+	key=kind(key)
+	var info=INFO[key]
+	var path=PackedVector3Array([origin+info.bay])
+	for point in ROUTES[key]:
+		path.append(origin+Vector3(point.x,.16,point.y))
+	path[-1]=origin+info.goal
+	return {"path":path,"title":info.to,"goal":path[-1]}
+
+static func at_stop(key: String,at: Vector3) -> bool:
+	return at.distance_squared_to(INFO[kind(key)].goal)<=RADIUS*RADIUS
 
 static func kind(key: String) -> String:
 	return key.get_slice("_",0)

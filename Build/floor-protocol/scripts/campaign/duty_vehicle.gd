@@ -4,6 +4,8 @@ extends RefCounted
 const Motion=preload("res://scripts/campaign/ride_motion.gd")
 const FLEET="res://assets/rides/community_set.scn"
 const HERITAGE="res://assets/rides/watch_round.scn"
+const REBOUND_TIME=.16
+const MIN_IMPACT=1.25
 static var motors={}
 var key=""
 var motor=false
@@ -24,6 +26,8 @@ var parking=false
 var meters=0.
 var clean=true
 var bump=0.
+var rebound=Vector3.ZERO
+var rebound_left=0.
 var light: SpotLight3D
 var reflection: OmniLight3D
 var pad: MeshInstance3D
@@ -182,13 +186,18 @@ func relocate(at: Transform3D):
 func park_inputs():
 	stick=Vector2.ZERO; boost=false; input_age=1.; holding=true
 	parking=false; bump=0.; dismount=[false,false]
+	rebound=Vector3.ZERO; rebound_left=0.
 
 func command(move: Vector2,sprinting: bool,braking: bool):
 	input_age=0.; stick=move.clamp(Vector2(-1,-1),Vector2.ONE)
 	boost=sprinting; holding=braking
 
-func advance(road,dt: float):
-	if dt<=0.: return
+func rolling() -> bool:
+	return rebound_left>0. or absf(motion.speed)>.15
+
+# Return the closing speed once, not on every tick of the warning light.
+func advance(road,dt: float) -> float:
+	if dt<=0.: return 0.
 	bump=maxf(0.,bump-dt)
 	input_age+=dt
 	var forced=parking or input_age>.34
@@ -196,6 +205,9 @@ func advance(road,dt: float):
 	var step=dt/count
 	var ignore=road.except(self)
 	for i in count:
+		if rebound_left>0.:
+			bounce(road,step,ignore)
+			continue
 		var old_speed=absf(motion.speed)
 		var yaw=motion.yaw
 		var roll=motion.roll
@@ -222,19 +234,43 @@ func advance(road,dt: float):
 				motion.yaw=yaw
 				travel=Vector3.FORWARD.rotated(Vector3.UP,yaw)*distance
 				result=road.candidate(motor,frame.origin+travel,yaw,ignore,frame.origin,frame.basis)
-			if not result.origin.is_finite() and road.normal!=Vector3.ZERO:
+			# Glide runs more road queries and can overwrite this normal.
+			var normal=road.normal
+			if not result.origin.is_finite() and normal!=Vector3.ZERO:
 				result=glide(road,travel,signf(distance),step,ignore)
 			if not result.origin.is_finite():
 				if old_speed>3.: clean=false
+				var closing=old_speed*maxf(0.,-travel.normalized().dot(normal))
+				var fresh=bump<=0.
 				motion.stop(); motion.roll=roll; bump=.64
-				break
+				# No kick on a missing floor, a parking nudge or repeated
+				# throttle into the same wall. Reverse impacts work too.
+				if not fresh or closing<MIN_IMPACT: return 0.
+				rebound=normal*minf(.40,closing*.026)
+				rebound_left=REBOUND_TIME
+				return closing
 			# Never credit blocked throttle or the outward correction as travel.
 			var progress=(result.origin-frame.origin).dot(travel.normalized())
 			distance=signf(distance)*clampf(progress,0.,absf(distance))
 			motion.roll=fposmod(roll+distance,TAU*10.56)
 		frame=result
 		meters=minf(9999.,meters+absf(distance))
-		if absf(motion.speed)>1.: bump=0.
+	return 0.
+
+# Decelerate to rest over the same short interval at any tick rate.
+# Check the whole hull again: another wall or a pedestrian may be behind
+# us. Never bounce off the rebound itself or award patrol mileage for it.
+func bounce(road,step: float,ignore: Array[RID]):
+	var before=rebound_left/REBOUND_TIME
+	rebound_left=maxf(0.,rebound_left-step)
+	var after=rebound_left/REBOUND_TIME
+	var travel=rebound*(before*before-after*after)
+	var next=road.candidate(motor,frame.origin+travel,motion.yaw,ignore,frame.origin,frame.basis)
+	if not next.origin.is_finite():
+		rebound_left=0.
+		return
+	motion.roll=fposmod(motion.roll-(next.origin-frame.origin).dot(frame.basis.z),TAU*10.56)
+	frame=next
 
 func glide(road,travel: Vector3,direction: float,step: float,ignore: Array[RID]) -> Transform3D:
 	var normal=road.normal

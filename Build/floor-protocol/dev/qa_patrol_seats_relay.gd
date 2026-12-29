@@ -66,6 +66,8 @@ func play_scene():
 	if not await wait_for(func(): return v.seats==[guest_id,1],"host is passenger",34.): return
 	if not host and not await wait_for(func(): return ahead_of_chapter(v.playback),"fast poses between snapshots with neither player walking",10.): return
 	await step(32)
+	var trail=c.handbook.markers.trail
+	check(trail.badge.is_finite() and "加油站外场" in trail.caption and c.instrument.mode!="walk","driver and passenger share the street route at "+side)
 	for id in [guest_id,1]:
 		var passenger=game.players[id]
 		var role=c.rides.riders[id]
@@ -91,6 +93,8 @@ func play_scene():
 	if not host: await take()
 	if not await wait_for(func(): return v.seats==[0,0] and c.rides.riders.is_empty(),"client steps down",24.): return
 	check(not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571,"walking view restored")
+	await process_frame; await process_frame
+	check(trail.mode==trail.Mode.WALK,"street guidance clears on dismount at "+side)
 	if not await joined("walking"): return
 	var end=game.players[guest_id].global_position
 	if not host: key(KEY_S)

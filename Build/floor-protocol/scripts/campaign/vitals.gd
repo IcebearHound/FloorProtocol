@@ -59,6 +59,23 @@ static func valid(data: Dictionary) -> bool:
 		if not row.downed and left!=Life.WINDOW: return false
 	return true
 func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
+	if not _damage(p,amount,visitor,hit): return false
+	c.model.save_game()
+	return true
+
+# A two-seat impact is one save, not two synchronous disk writes in
+# the driving tick. Use the same protection window and identity records
+# as other injuries, but a minor collision cannot knock a rider out.
+func ride_impact(seats: Array,loss: int):
+	if not c.game.authority or loss<=0: return
+	var changed=false
+	for id in seats:
+		var p=c.game.players.get(id)
+		if not is_instance_valid(p) or p.health<=1.: continue
+		if _damage(p,minf(loss,p.health-1.),"",{"kind":"ride"}): changed=true
+	if changed: c.model.save_hand()
+
+func _damage(p,amount: float,visitor: String,hit: Dictionary) -> bool:
 	var admission=hit.get("admission",false)
 	if not c.game.authority or p.downed or p.captured or (not admission and c.survival.clock()<p.hurt_until): return false
 	if c.five_day.night.protected_scene() or c.five_day.tv.cinematic_viewer(p.peer_id): return false
@@ -78,7 +95,8 @@ func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 	if p.health<=0:
 		down(p)
 		if team_downed(): last_contact=visitor
-	remember(p); c.model.save_game(); return true
+	remember(p)
+	return true
 func deprivation_tick(delta: float):
 	if delta<=0 or not c.enabled or not c.active or c.game.phase!="playing" or not c.game.authority or c.paused or c.failure: return
 	if c.map_kind=="intake" and c.public.get("stage","") in ["intake","safe_night"]: return

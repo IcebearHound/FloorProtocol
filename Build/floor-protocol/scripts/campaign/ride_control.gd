@@ -134,7 +134,7 @@ func transact(id: int,action: String,key: String,detail: String):
 		var rec=riders[id]
 		var v=rec.v
 		if key!=v.key or detail!=str(v.generation): return
-		if absf(v.motion.speed)>.15:
+		if v.rolling():
 			v.parking=true; v.dismount[rec.seat]=true
 			c.send_message(v.seats[0],"同伴要下车，正在减速。" if rec.seat==1 else "正在靠停，停稳后下车。")
 		else:
@@ -206,7 +206,7 @@ func nearest(p):
 func blocked(p,v) -> String:
 	if v.seats[0]!=0:
 		if not v.motor or v.seats[1]!=0: return "座位已满"
-		if absf(v.motion.speed)>.15 or v.parking: return "等驾驶员停稳再坐后座"
+		if v.rolling() or v.parking: return "等驾驶员停稳再坐后座"
 	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return "先放下货物再上车"
 	if p.inventory.busy(p) or p.revive_target!=0 or not c.furniture.session(p.peer_id).is_empty() or not p.hold_key.is_empty() or is_instance_valid(c.five_day.clinic.pushed_by(p.peer_id)): return "先结束手上的操作"
 	for hold in c.public.five_day.get("holds",{}).values():
@@ -226,6 +226,7 @@ func attach(p,v,seat: int):
 	var rec=Rider.start(p,v,seat)
 	riders[p.peer_id]=rec
 	if p.local:
+		rec.patrol=Round.street_route(v.key,c.ORIGIN)
 		p.update_avatar_shadows()
 		timer=0.
 		c.game.sound.effect("step_metal",-18.,.93 if v.motor else 1.3)
@@ -318,7 +319,7 @@ func sign_receipt(v):
 	var data=c.model.data
 	if not Round.assignment(data,v.key): return
 	var info=Round.INFO[Round.kind(v.key)]
-	if absf(v.motion.speed)>.14 or v.meters<info.distance or v.frame.origin.distance_to(c.ORIGIN+info.goal)>Round.RADIUS: return
+	if absf(v.motion.speed)>.14 or v.meters<info.distance or not Round.at_stop(v.key,v.frame.origin-c.ORIGIN): return
 	var id=v.seats[0]
 	if not c.member_tokens.has(id): return
 	var pay=Round.payout(data,v.key)+(Round.CLEAN_BONUS if v.clean else 0)
@@ -353,8 +354,11 @@ func tick(dt: float):
 		if c.game.authority:
 			for id in v.seats:
 				if riders.has(id) and riders[id].time<.39: v.command(Vector2.ZERO,false,true)
-			v.advance(road,dt)
+			var impact=v.advance(road,dt)
 			v.display(false)
+			if impact>=2.:
+				c.vitals.ride_impact(v.seats,clampi(roundi(impact*.28),1,4))
+			if v.rebound_left>0.: continue
 			sign_receipt(v)
 			if v.parking and absf(v.motion.speed)<.1:
 				var seat=0 if v.dismount[0] else 1

@@ -65,10 +65,33 @@ func exercise_board():
 	var saved=c.model.data.members[c.member_tokens[1]]
 	check(Desk.decode(saved.position).distance_to(at)>.72,"save while riding projects player to an exit")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	await exercise_trail(v)
 	await bank_camera(v)
 	tap_e(); await step(6)
 	check(not rides.riders.has(1) and not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571 and c.residential_space.clear_position(c,p.position),"safe step off and first-person restore")
 	check(is_equal_approx(p.camera.fov,game.walking_fov),"restore walking FOV")
+	check(c.handbook.markers.trail.mode==c.handbook.markers.trail.Mode.WALK,"release the street overlay on dismount")
+
+func exercise_trail(v):
+	var parked=v.frame
+	var lane=rides.road.candidate(false,c.ORIGIN+Vector3(-27.1,.159,-20.5),0.,rides.road.except(v))
+	if not check(lane.origin.is_finite(),"clear approach to the north gate"): return
+	var rec=rides.riders[1]
+	var marks=c.handbook.markers
+	var trail=marks.trail
+	var original=[rec.orbit,rec.delay]
+	v.relocate(lane)
+	rec.orbit=0.; rec.delay=10.
+	await step(6); await process_frame
+	check(trail.mode==trail.Mode.CHASE and trail.strokes.size()>=2 and trail.anchor.is_finite() and Desk.INFO.board.to in trail.caption,"road chevrons follow the northbound pavement")
+	check(not trail.bounds.intersects(marks.reserved) and trail.bounds.end.y<marks.size.y-133. and c.instrument.mode!="walk","one AR route clear of the objective and gauges")
+	await photo("street-ar")
+	rec.orbit=PI
+	await step(6); await process_frame
+	check(trail.strokes.is_empty() and trail.badge.is_finite() and "回头" in trail.instruction,"orbiting behind the board gives a single turn-back cue")
+	await photo("street-behind")
+	rec.orbit=original[0]; rec.delay=original[1]
+	v.relocate(parked); await step(3)
 
 func bank_camera(v):
 	# Both board wheels reach the rim together. Measure the worst vertical
@@ -107,7 +130,8 @@ func exercise_motorcycle():
 	await step(30)
 	if not check(v.seats==[1,2],"second player occupies only the rear seat"): return
 	inspect_pose(p,0); inspect_pose(guest,1)
-	check(not c.campaign_inventory.slots.visible and not c.handbook.quickbar.visible and c.instrument.mode!="walk","pedestrian hints yield to the ride dial")
+	check(not c.campaign_inventory.slots.visible and not c.handbook.quickbar.visible and c.instrument.mode!="walk","pedestrian hints yield to the street route")
+	check(Desk.INFO.motorcycle.to in c.handbook.markers.trail.caption,"two-up motorcycle shows the western route")
 	check(p.camera.global_position.distance_to(v.frame.origin)>3.15,"chase view clears both riders at the garage")
 	await photo("pair",1.46,-.1)
 	await photo("front",2.51,-.086)
@@ -129,8 +153,39 @@ func exercise_motorcycle():
 	await approach(guest,v,-1.)
 	c.perform(2,"ride_mount",v.key,str(v.generation)); await step(12)
 	check(v.seats==[1,2],"passenger can remount")
+	if v.seats==[1,2]: await exercise_impact(v)
 	tap_e(); await step(10)
 	check(not p.traversing and not guest.traversing and p.position.distance_to(guest.position)>.6 and v.seats==[0,0],"driver parks and both avatars return to distinct ground positions")
+
+func exercise_impact(v):
+	# Use the chapter's actual two-seat driving tick, not a direct call
+	# to the health system. The passenger has only one spare hit point.
+	var parked=v.frame
+	var lane=rides.road.candidate(true,c.ORIGIN+Vector3(-27.1,.159,-20.5),0.,rides.road.except(v))
+	if not check(lane.origin.is_finite(),"clear two-seat impact lane"): return
+	v.relocate(lane)
+	var wall=StaticBody3D.new()
+	var box=CollisionShape3D.new()
+	box.shape=BoxShape3D.new(); box.shape.size=Vector3(3.,2.,.1)
+	wall.add_child(box); c.map.add_child(wall)
+	wall.global_position=lane*Vector3(0,1.,-1.54)
+	await step(20)
+	var health=p.health
+	p.hurt_until=0.; guest.hurt_until=0.; guest.health=2.
+	v.motion.speed=v.motion.SPRINT[1]-.8
+	Input.action_press("forward")
+	for i in 18:
+		await step()
+		if v.bump>0.: break
+	Input.action_release("forward")
+	var hit=v.frame.origin
+	var meters=v.meters
+	await step(15)
+	check(v.frame.origin.z>hit.z+.2 and not v.rolling() and v.meters==meters,"bike rolls back and settles without extra route credit")
+	check(p.health==health-4. and guest.health==1. and not guest.downed and v.seats==[1,2],"single small impact charge per occupant, never lethal")
+	check(p.impact.left==0. and guest.impact.left==0. and c.model.data.vitals_profiles[c.member_tokens[1]].health==p.health,"impact persists without a grab or input lock")
+	wall.free()
+	v.relocate(parked); await step(4)
 
 func exercise_shop(key: String):
 	var data=c.model.data

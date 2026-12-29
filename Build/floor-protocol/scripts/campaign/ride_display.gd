@@ -37,7 +37,10 @@ func _draw():
 	var fill=absf(m.tilt)
 	var ink=ALERT if fill>=m.WARNING or m.cut>0. else GREEN
 	var base=Vector2(roundf(size.x*.5-263.),size.y-106.)
-	draw_style_box(hud,Rect2(base,Vector2(526,89)))
+	var trip=Round.assignment(c.public,vehicle.key)
+	var extra=27. if trip else 0.
+	draw_style_box(hud,Rect2(base-Vector2(0,extra),Vector2(526,89+extra)))
+	if trip: receipt(base)
 	var dial=base+Vector2(54,47)
 	var theta=-PI*1.23
 	draw_arc(dial,35,theta,theta+PI*1.46,48,Color("394844"),4,true)
@@ -50,7 +53,7 @@ func _draw():
 	if absf(m.speed)>m.CRUISE[int(motor)]+.3: hint="高速 · 弯前收速"
 	if fill>=m.WARNING: hint="向左压或收油" if m.tilt>0 else "向右压或收油"
 	if m.cut>0.: hint="正在扶正 · 松开转向"
-	elif vehicle.bump>0.: hint="前路受阻 · 退一点再转向"
+	elif vehicle.bump>0. and absf(m.speed)<1.: hint="道路受阻 · 调整方向" if not passenger else "道路受阻"
 	elif vehicle.parking: hint="减速靠停"
 	elif passenger: hint="驾驶员控制方向"
 	elif absf(m.speed)<.12: hint="停稳后可原地转向"
@@ -69,25 +72,17 @@ func _draw():
 	if Caps.active:
 		keys="右摇杆环顾   ·   RT 请驾驶员靠停并下车" if passenger else "左摇杆行驶与转向    L3 加速    A 刹车    RT 下车"
 	caption(base+Vector2(95,76),keys,DIM,15,423)
-	if Round.assignment(c.public,vehicle.key): direction()
 
-func direction():
+# WorldMarkers owns steering. Keep the fare and the stop action with
+# the controls instead of running a second compass above the road.
+func receipt(base: Vector2):
 	var info=Round.INFO[Round.kind(vehicle.key)]
-	var here=vehicle.frame.origin-c.ORIGIN
-	var guide=Round.guide(vehicle.key,here)
-	var diff=guide.offset
-	var goal=here.distance_to(info.goal)<=Round.RADIUS
-	var more=ceili(info.distance-vehicle.meters)
-	var text=guide.text+"  %d m"%roundi(diff.length())
-	if goal: text=Caps.label("空格")+" 停稳 · 签收回执" if more<=0 else "巡线还差 %d 米"%more
-	var view=c.game.local_player.camera.global_basis.inverse()*diff
-	var dir=atan2(view.x,-view.z)
-	var at=Vector2(size.x*.5-144.,35.)
-	draw_style_box(hud,Rect2(at,Vector2(288,54)))
-	var dot=at+Vector2(28,27)
-	draw_arc(dot,17,0,TAU,40,Color("71877f"),1.5,true)
-	var arrow=Vector2.UP.rotated(dir)
-	if goal: draw_circle(dot,6,GREEN,true,-1,true)
-	else: draw_colored_polygon([dot+arrow*13.,dot-arrow*9.+arrow.orthogonal()*8.,dot-arrow*5.,dot-arrow*9.-arrow.orthogonal()*8.],AMBER)
-	caption(at+Vector2(56,21),info.title+"   /   "+("平稳奖 ¥%d"%preload("res://scripts/campaign/watch_round.gd").CLEAN_BONUS if vehicle.clean else "巡线中"),DIM,13)
-	caption(at+Vector2(56,43),text,GREEN if goal else TEXT,17)
+	var goal=Round.at_stop(vehicle.key,vehicle.frame.origin-c.ORIGIN)
+	var text=info.title+"  ·  "+("平稳奖 ¥%d"%Round.CLEAN_BONUS if vehicle.clean else "巡线中")
+	if goal:
+		var more=ceili(info.distance-vehicle.meters)
+		if more>0: text+="    /    巡线还差 %d 米"%more
+		elif passenger: text+="    /    等驾驶员停稳签收"
+		else: text+="    /    "+Caps.label("空格")+" 刹车停稳签收"
+	draw_line(base+Vector2(16,0),base+Vector2(510,0),Color("766e54"),1.)
+	caption(base+Vector2(8,-7),text,GREEN if goal else DIM,15,510)

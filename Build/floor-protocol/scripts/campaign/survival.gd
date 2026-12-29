@@ -86,6 +86,13 @@ func clear_impact():
 func feedback(id: int,kind: String,hit: Dictionary={}):
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p): return
+	# A bump must not trigger a monster close-up or lock the controls.
+	if hit.get("kind","")=="ride":
+		if p.local:
+			c.game.sound.effect("step_metal",-10.,.68)
+			impact_time=.12
+			impact.color=Color(.62,.12,.05,.10)
+		return
 	if not hit.is_empty() and (p.local or c.game.authority):
 		if p.local and hit.get("admission",false):
 			if c.actions.talking!="": c.actions.finish(true)

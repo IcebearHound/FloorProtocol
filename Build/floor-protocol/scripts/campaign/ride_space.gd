@@ -100,7 +100,16 @@ func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vect
 		query.transform.origin=from+LIFT
 		query.motion=at-from
 		var sweep=space.cast_motion(query)
-		if sweep.size()!=2 or sweep[0]<.999: return BLOCKED
+		if sweep.size()!=2: return BLOCKED
+		if sweep[0]<.999:
+			# A thin obstacle may be hit in transit but not overlap the
+			# final box. Only a real contact supplies an impact normal.
+			query.transform.origin+=query.motion*sweep[1]
+			query.motion=Vector3.ZERO
+			var contact_info=space.get_rest_info(query)
+			normal=contact_info.get("normal",Vector3.ZERO)
+			normal.y=0.; normal=normal.normalized()
+			return BLOCKED
 	var slope=atan2(back.y-front.y,axle.length()*2.)
 	var slope_axis=Vector3.LEFT if motor else Vector3.BACK
 	return Transform3D(facing*Basis(slope_axis,slope),at)

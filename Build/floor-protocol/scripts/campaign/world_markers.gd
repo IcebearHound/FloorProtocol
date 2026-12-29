@@ -72,10 +72,22 @@ func _process(_delta):
 		# A clue on the far side of the glass should not have a flag
 		# printed on top. Teammates' explicit pins still paint below.
 		if chapter.detail_focus>.5 or (is_instance_valid(cue) and cue.visible and cue.current.has("crossing")): busy=true
-		# The trip dial points to the next rideable street. Do not also
-		# draw the pedestrian shortcut, but keep explicit teammate pins.
+		# Same paint as a walking task, but follow the rideable street,
+		# not a pedestrian shortcut. Both seats use the drawn chassis.
 		var rider=chapter.rides.riders.get(chapter.game.local_player.peer_id)
-		if rider!=null and chapter.rides.Round.assignment(chapter.public,rider.v.key): busy=true
+		var here=chapter.game.local_player.global_position
+		if rider!=null:
+			here=rider.v.visuals.global_position
+			trail.mode=trail.Mode.HELMET if rider.eye else trail.Mode.CHASE
+			if not busy and chapter.rides.Round.assignment(chapter.public,rider.v.key):
+				busy=true
+				if not chapter.rides.Round.at_stop(rider.v.key,rider.v.frame.origin-chapter.ORIGIN):
+					var leg=chapter.rides.Round.guide(rider.v.key,here-chapter.ORIGIN)
+					trail.trace(self,camera,rider.patrol,here,leg.index,leg.text)
+					if leg.index==rider.patrol.path.size()-1:
+						var stop=rider.patrol.goal+Vector3.UP*.48
+						if chapter.game.clear_line(camera.global_position,stop):
+							marker(stop,rider.patrol.title,AMBER,camera,Vector2.ZERO,"flag",false,Guide.BEYOND_TURN)
 		var story=chapter.public.get("five_day",{})
 		if not busy and (story.get("event","")=="D3-02" or not story.get("delivery",{}).get("orders",[]).is_empty()) and chapter.five_day.enabled():
 			var aimed_key=chapter.presentation_aim()
@@ -95,7 +107,6 @@ func _process(_delta):
 		if key=="five_evac_support" and chapter.game.players.size()>1 and chapter.five_day.evacuation.route.pair.near(chapter.game.local_player):
 			busy=true; key=""
 		var route={} if busy else chapter.handbook.navigation_route()
-		var here=chapter.game.local_player.global_position
 		var detour: Dictionary=route.get("detour",{})
 		if route.get("key","")!=key: detour={}
 		var active=false
@@ -334,6 +345,7 @@ func label_layout(edge: Vector2,title: String,suffix: String,font: Font) -> Dict
 	return {"text":label,"origin":at,"width":width}
 func clamp_marker(point: Vector2) -> Vector2:
 	var edge=point.clamp(Vector2(60,90),size-Vector2(60,110))
+	if trail.mode!=trail.Mode.WALK: edge.y=minf(edge.y,size.y-174.)
 	# Reserve the two bottom corners for personal status and quick slots.
 	if edge.x<330: edge.y=minf(edge.y,size.y-244)
 	if edge.x>size.x-470: edge.y=minf(edge.y,size.y-164)
@@ -363,7 +375,7 @@ func free_row(box: Rect2,sign_y: int) -> float:
 					break
 		if not obstacle.has_area(): return box.position.y
 		box.position.y=ceilf(obstacle.end.y+3.) if sign_y>0 else floorf(obstacle.position.y-box.size.y-3.)
-		if box.position.y<28. or box.end.y>size.y-95.: break
+		if box.position.y<28. or box.end.y>size.y-(144. if trail.mode!=trail.Mode.WALK else 95.): break
 	return INF
 
 func place_label(edge: Vector2,label: Dictionary,arrow: bool) -> Vector2:
