@@ -110,9 +110,9 @@ func page():
 		else: pin_pad(false)
 		return
 	if phase=="pin":
-		a.text(c.panel_body,"密码与安全",20,a.MUTED)
-		a.text(c.panel_body,"创建六位密码",24)
-		a.text(c.panel_body,"设置后，每次打开手机都需要解锁。请勿使用真实密码。",15,a.MUTED); pin_pad(true)
+		a.text(c.panel_body,"密码与安全",16,a.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		a.text(c.panel_body,"创建六位密码",27).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		a.text(c.panel_body,"每次打开手机时用它解锁。请勿使用真实密码。",15,a.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; pin_pad(true)
 	else:
 		a.text(c.panel_body,"设置人脸识别",24)
 		a.text(c.panel_body,"围绕人脸中心移动鼠标一圈即可录入，框内框外均可。",16,a.MUTED)
@@ -228,13 +228,24 @@ func build_pin_pad(parent: Control,callback: Callable):
 			if ch in "0123456789": clean+=ch
 		set_pin_text(clean.left(6)))
 	field.text_submitted.connect(func(_value): callback.call())
-	var keys=GridContainer.new(); keys.columns=3; keys.add_theme_constant_override("h_separation",10); keys.add_theme_constant_override("v_separation",10); parent.add_child(keys)
-	for key in ["1","2","3","4","5","6","7","8","9","删除","0"]:
+	var keys=GridContainer.new()
+	keys.columns=3; keys.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	keys.add_theme_constant_override("h_separation",22)
+	keys.add_theme_constant_override("v_separation",9)
+	parent.add_child(keys)
+	for key in ["1","2","3","4","5","6","7","8","9","","0","删除"]:
+		if key.is_empty():
+			keys.add_child(Control.new())
+			continue
 		var button=a.action(keys,key,func():
 			if key=="删除": edit_pin(field.text.left(maxi(0,field.text.length()-1)))
 			elif field.text.length()<6: edit_pin(field.text+key))
 		button.set_meta("ui_cue","")
-		button.custom_minimum_size=Vector2(110,50); button.add_theme_font_size_override("font_size",23)
+		button.custom_minimum_size=Vector2(88,57)
+		button.add_theme_font_size_override("font_size",18 if key=="删除" else 26)
+		button.autowrap_mode=TextServer.AUTOWRAP_OFF
+		for pair in [["normal",Color.TRANSPARENT if key=="删除" else a.Glass.LIFTED],["hover",Color("3e5263")],["pressed",Color("23668c")]]:
+			button.add_theme_stylebox_override(pair[0],a.Glass.plate(pair[1],29,4))
 		button.focus_mode=Control.FOCUS_NONE
 	message=a.text(parent,"",15,Color("ffb5ae"))
 func pin_pad(enroll: bool): build_pin_pad(phone.c.panel_body,func(): submit(enroll))

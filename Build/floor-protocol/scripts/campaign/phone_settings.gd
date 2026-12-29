@@ -49,6 +49,7 @@ func pin_debug():
 
 func navigate(value: String,focus_title: String=""):
 	if section=="security" and value!="security": phone.lock.security.reset()
+	phone.c.panel_body.get_parent().scroll_vertical=0
 	section=value; target_title=focus_title; version_taps.reset(); phone.open("settings")
 	if not focus_title.is_empty(): reveal_setting(focus_title)
 func reveal_setting(title: String):
@@ -96,7 +97,7 @@ func link(parent: Control,title: String,value: String,callback: Callable,summary
 	var r=HBoxContainer.new(); r.add_theme_constant_override("separation",12); margin.add_child(r); icon(r,title)
 	var label=text(r,title,16); label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var detail=text(r,value,13,MUTED); detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL; detail.size_flags_stretch_ratio=.75; detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; detail.autowrap_mode=TextServer.AUTOWRAP_OFF; detail.clip_text=true; detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var chevron=text(r,"›",24,Color("636366")); chevron.size_flags_horizontal=Control.SIZE_SHRINK_END; chevron.autowrap_mode=TextServer.AUTOWRAP_OFF; chevron.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var chevron=text(r,"›",24,Color("90a2b4")); chevron.size_flags_horizontal=Control.SIZE_SHRINK_END; chevron.autowrap_mode=TextServer.AUTOWRAP_OFF; chevron.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	for child in b.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	b.tooltip_text=title+(" · "+value if not value.is_empty() else "")
 	if summary:
@@ -195,10 +196,9 @@ func search_home(search: LineEdit):
 func page():
 	skin(); summaries={}; groups=[]; bindings=[]; energy=null; circuit=null; probe=null; primary=null; primary_action=""
 	var c=phone.c; var g=c.game; var p=c.panel_body
-	if section not in ["","network"]: text(p,TITLES.get(section,"设置"),26)
 	match section:
 		"":
-			var search=LineEdit.new(); search.name="PhoneSettingsSearch"; search.placeholder_text="搜索设置"; search.custom_minimum_size.y=44; search.clear_button_enabled=true; p.add_child(search)
+			var search=LineEdit.new(); search.name="PhoneSettingsSearch"; search.placeholder_text="搜索设置"; Glass.search(search); p.add_child(search)
 			link(group(),"槐荫居民",str(g.display_name),func(): phone.open("character"))
 			link(group(),"网络与连接","",navigate.bind("network"),true)
 			var hardware=group(); link(hardware,"电池","",navigate.bind("battery"),true); link(hardware,"显示与亮度","",navigate.bind("display")); link(hardware,"声音","",navigate.bind("sound"))

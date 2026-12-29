@@ -54,11 +54,15 @@ static func operating(data: Dictionary) -> bool:
 	return data.get("stage","")=="home" and int(data.day)<5
 static func total_owned(data: Dictionary,item: String) -> int:
 	return int(data.supplies.get(item,0))+int(data.five_day.get("world",{}).get("reserve",{}).get("goods",{}).get(item,0))
-static func available(data: Dictionary,item: String,extra: int=1) -> bool:
-	if item not in GOODS: return false
-	var s=state(data); var count=total_owned(data,item)+int(s.cart.get(item,0))+extra
+static func pending_amount(s: Dictionary,item: String) -> int:
+	var count=0
 	for row in s.orders:
 		if row.status not in ["claimed","refunded"]: count+=int(row.goods.get(item,0))
+	return count
+static func available(data: Dictionary,item: String,extra: int=1) -> bool:
+	if item not in GOODS: return false
+	var s=data.five_day.get("delivery",initial())
+	var count=total_owned(data,item)+int(s.cart.get(item,0))+pending_amount(s,item)+extra
 	if item=="spiderbot": return not data.spiderbot.get("owned",false) and count<=1
 	return count<=12
 static func add(model,item: String) -> String:
@@ -415,7 +419,12 @@ func request(id: int,value: String,station: String):
 	w.commit()
 	if verb in ["express","rush"] and is_instance_valid(rush_box): refresh_express(state(d))
 	if c.panel.visible and c.modal_key in [PICKUP,"visitor",PACKAGE]: c.open_panel(c.modal_key)
-	elif c.panel.visible and c.modal_key=="handbook": c.handbook.open(c.handbook.page,false)
+	elif c.panel.visible and c.modal_key=="handbook":
+		# The host also sees remote basket edits. Never replace the active
+		# search, IME composition or pressed control on an unrelated phone.
+		var shelf=c.handbook.phone.apps.market_shelf
+		if c.handbook.page=="shop" and is_instance_valid(shelf): shelf.sync()
+		elif c.handbook.page in ["shop","inventory","fridge"]: c.handbook.open(c.handbook.page,false)
 func clue(data: Dictionary) -> String:
 	var s=state(data); var row=order(data,int(s.visit.get("order",0)))
 	if row.is_empty(): return "暂无包裹。"
@@ -558,7 +567,7 @@ func flight_tick(dt: float):
 			flight_status.text="驿站起飞   →   住宅上空   ·   约 %d 秒"%ceili(Route.OVERHEAD-t) if t<Route.OVERHEAD else "正在降落   ·   约 %d 秒后可取"%maxi(1,ceili(Route.TOUCHDOWN-t))
 		elif current.get("status")=="express" and c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="shop":
 			flight_status=null
-			c.handbook.open("shop",false)
+			if not is_instance_valid(c.handbook.phone.apps.market_shelf): c.handbook.open("shop",false)
 
 func visuals():
 	if not is_instance_valid(parcel): return
@@ -607,45 +616,10 @@ func visuals():
 		carried.visible=not door and not actor.get("chasing",false) and actor.phase not in ["leaving","left"]
 		if is_instance_valid(grip): grip.active=carried.visible
 
-func product(apps,grid: GridContainer,item: String,data: Dictionary,count: int):
-	var slot=VBoxContainer.new(); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	slot.add_theme_constant_override("separation",1); grid.add_child(slot)
-	var title=Catalog.title(item)
-	var price=Catalog.DEFINITIONS[item].price
-	var button=apps.action(slot,"",c.request.bind("five_delivery","add:"+item,"phone_shop"))
-	button.accessibility_name="加入："+title+" · ¥"+str(price)
-	button.tooltip_text=button.accessibility_name
-	button.icon=Catalog.ui_icon(item); button.expand_icon=true
-	button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	button.add_theme_constant_override("icon_max_width",62)
-	button.custom_minimum_size=Vector2(0,78)
-	button.disabled=not apps.phone.online() or not available(data,item)
-	if count>0: button.add_theme_stylebox_override("normal",apps.Glass.style("selected",8))
-	var short_name={"powerbank":"充电宝","spiderbot":"检修机器狗"}.get(item,title)
-	var caption=apps.text(slot,short_name,15); caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var controls=HBoxContainer.new(); slot.add_child(controls)
-	controls.add_theme_constant_override("separation",2)
-	if count>0:
-		var less=apps.action(controls,"−",c.request.bind("five_delivery","remove:"+item,"phone_shop"))
-		less.accessibility_name="移除："+title
-		less.disabled=not apps.phone.online()
-		less.custom_minimum_size=Vector2(32,34); less.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	var amount=apps.text(controls,"×%s"%count if count>0 else "¥%s"%price,16,apps.ACCENT)
-	amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var more=apps.action(controls,"+",c.request.bind("five_delivery","add:"+item,"phone_shop"))
-	more.custom_minimum_size=Vector2(32,34); more.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	more.accessibility_name="再加一件"+title if count>0 else "加购"+title
-	more.disabled=button.disabled
-	if count>0:
-		caption.text+="  ¥%s"%price
-	elif item=="powerbank":
-		caption.text+=" · 2 次"
-
-func show_order(apps,row: Dictionary):
+func show_order(apps,row: Dictionary,parent: Control):
 	var body=VBoxContainer.new()
 	body.add_theme_constant_override("separation",6)
-	c.panel_body.add_child(body)
+	parent.add_child(body)
 	Market.Slip.new().stamp(body,row)
 	if not operating(c.public): return
 	if row.status=="airborne":
@@ -666,57 +640,29 @@ func show_order(apps,row: Dictionary):
 		cancel.accessibility_name="取消预约，改为自提 "+row.number
 
 func render_shop(apps):
-	var data=c.public; var s=data.five_day.get("delivery",initial())
-	var live=selling(data)
+	if operating(c.public):
+		apps.market_shelf=preload("res://scripts/campaign/market_shelf.gd").new()
+		apps.market_shelf.mount(apps)
+	else:
+		var s=c.public.five_day.get("delivery",initial())
+		if not s.orders.is_empty(): apps.text(c.panel_body,"未领取的包裹已连同运费退款。",16,apps.MUTED)
+		order_history(apps,c.panel_body,s)
+
+func order_history(apps,parent: Control,s: Dictionary):
 	var newest=int(s.orders[-1].id) if not s.orders.is_empty() else 0
 	var focus=int(s.visit.get("order",newest))
-	if live and not s.cart.is_empty():
-		var cost=total(s.cart)
-		Market.Tray.new().fill(c.panel_body,s.cart,SHIPPING,cost)
-		var available_cents=c.social.cents()
-		var hold=needs_lamp(data)
-		var enough=available_cents>=cost*100+(3900 if hold else 0)
-		var text="次日自提   ·   支付 ¥%d"%cost
-		if not enough:
-			text="首晚手电筒需留 ¥39" if hold and available_cents>=cost*100 else "还差 "+Accounts.money(cost*100-available_cents)
-		# Bind the revision shown in THIS tray. A later remote edit must not
-		# silently retarget the click to a different team order.
-		var button=apps.action(c.panel_body,text,c.request.bind("five_delivery","checkout:"+str(s.revision),"phone_shop"))
-		button.accessibility_name="支付额外订单 ¥%s"%cost if enough else text
-		button.theme_type_variation="PhonePrimary"
-		button.disabled=not apps.phone.online() or not enough
-		var rush_cost=total(s.cart,true)
-		var express=apps.action(c.panel_body,"无人机急送 ¥%d   ·   共付 ¥%d"%[EXPRESS,rush_cost],c.request.bind("five_delivery","express:"+str(s.revision),"phone_shop"))
-		express.name="ExpressCheckout"
-		express.disabled=not apps.phone.online() or available_cents<rush_cost*100+(3900 if hold else 0)
 	if focus>0:
-		var featured=order(data,focus)
-		if not featured.is_empty(): show_order(apps,featured)
+		var featured=order(c.public,focus)
+		if not featured.is_empty(): show_order(apps,featured,parent)
 	if not s.visit.is_empty():
-		var verify=apps.action(c.panel_body,"回拨原驿站核验",c.request.bind("five_delivery","callback","phone"),"call")
+		var verify=apps.action(parent,"回拨原驿站核验",c.request.bind("five_delivery","callback","phone"),"call")
 		verify.accessibility_name="独立回拨本次预约的原快递站号码"
-		if s.visit.get("observed","")!="": apps.text(c.panel_body,"现场记录："+str(s.visit.observed))
-	if live:
-		if s.cart.is_empty():
-			var head=apps.row(c.panel_body)
-			apps.text(head,"全队购物车",18,apps.ACCENT)
-			var fare=apps.text(head,"自提 ¥%s  /  无人机 ¥%d"%[SHIPPING,EXPRESS],15,apps.MUTED)
-			fare.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		apps.tabs(c.panel_body,AISLES.keys(),aisle,func(value): aisle=value; apps.phone.open("shop",false))
-		if aisle=="补给":
-			apps.text(c.panel_body,"飞行无人机  ·  快速航拍、悬停监控、运货。签收后打开手机「无人机」。",15,apps.MUTED)
-		var grid=GridContainer.new(); grid.columns=3
-		grid.add_theme_constant_override("h_separation",7); grid.add_theme_constant_override("v_separation",7)
-		c.panel_body.add_child(grid)
-		for item in AISLES[aisle]: product(apps,grid,item,data,int(s.cart.get(item,0)))
-	elif operating(data):
-		apps.text(c.panel_body,"首单核验后，可加购补给。",16,apps.MUTED)
-	elif not s.orders.is_empty():
-		apps.text(c.panel_body,"未领取的包裹已连同运费退款。",16,apps.MUTED)
+		if s.visit.get("observed","")!="": apps.text(parent,"现场记录："+str(s.visit.observed))
+	Market.header(apps,c.public.five_day,parent)
 	if s.orders.size()>1:
-		apps.text(c.panel_body,"其他包裹",18,apps.ACCENT)
+		apps.text(parent,"其他包裹",18,apps.ACCENT)
 		for i in range(s.orders.size()-1,-1,-1):
-			if int(s.orders[i].id)!=focus: show_order(apps,s.orders[i])
+			if int(s.orders[i].id)!=focus: show_order(apps,s.orders[i],parent)
 
 static func total(cart: Dictionary,express: bool=false) -> int:
 	var cost=EXPRESS if express else SHIPPING

@@ -11,6 +11,8 @@ const ENTER_SECONDS=.14
 const EXIT_SECONDS=.12
 var services
 var entries=[]
+# Session-scoped peer IDs must never reopen another player’s private chat after reconnecting.
+var live_threads={}
 var inbox_filter="全部"
 var expanded_notice=""
 var seen={}
@@ -47,7 +49,7 @@ const FIELD_RECORDS=[
 	"morning_bowl","morning_stub","receipt","medic","meal"]
 const CALL_FACTS=["exchange_carbon","exchange_101","five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback","five_rear_detail","five_release_detail"]
 func reset():
-	inbox_filter="全部"; expanded_notice=""; entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
+	inbox_filter="全部"; expanded_notice=""; entries.clear(); live_threads.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
 	next_toast_at=0
 	waiting=""; ring_event=""; ring_count=0; ring_next=0
 	clear_toast()
@@ -164,7 +166,7 @@ func push(key: String,title: String,body: String,page: String,person: String="�
 	seen[key]=true; serial+=1
 	var c=services.c
 	entries.push_front({"key":key,"title":title,"body":body,"page":page,"person":person,"read":false,"day":c.public.get("day",1),"time":Time.get_time_string_from_system().left(5)})
-	if entries.size()>150: entries.pop_back()
+	if entries.size()>150: live_threads.erase(entries.pop_back().key)
 	services.revision+=1
 	if primed and banner and not c.phone_power.preference("quiet"):
 		# Keep all receipts in history, but do not read obsolete balances
@@ -350,6 +352,30 @@ func sms_key(item:Dictionary) -> String:
 	dirty=true
 	return key
 
+func post_chat(entry: Dictionary,thread: String,preview: String,banner: bool):
+	# A restored save can repeat the game clock and the sending peer's
+	# sequence. Never attach its archived alert to a different chat.
+	var base="sms:%s:%s:%s"%[entry.from,entry.get("nonce",0),entry.time]
+	var key=base
+	var suffix=seen.size()
+	while seen.has(key):
+		suffix+=1; key=base+":"+str(suffix)
+	live_threads[key]=thread
+	var title="队伍群聊 · " if thread=="team" else "新消息 · "
+	push(key,title+str(entry.name),preview,"messages",str(entry.name),banner,thread)
+	entries.front().time=str(entry.time)
+
+func mark_thread_read(thread: String):
+	services.unread.erase(thread)
+	var changed=false
+	for entry in entries:
+		if not entry.read and live_threads.get(entry.key,"")==thread:
+			entry.read=true
+			changed=true
+	if toast_page=="messages" and toast_sender==thread: dismiss_toast()
+	pending=pending.filter(func(row): return row[2]!="messages" or row[4]!=thread)
+	if changed: save(); services.revision+=1
+
 func mark_npc_sms_read(messages: Array):
 	var changed=false
 	var senders={}
@@ -482,9 +508,10 @@ func open_notification(page_key: String,person: String,identity: String="") -> b
 		return false
 	if page_key=="messages":
 		var apps=phone.apps
-		var contact_key=identity if identity.begins_with("npc:") else str({"槐荫配送":"delivery","社区值守":"notice"}.get(person,""))
+		var contact_key=identity if identity=="team" or identity.begins_with("peer:") or identity.begins_with("npc:") else str({"槐荫配送":"delivery","社区值守":"notice"}.get(person,""))
 		if not apps.contacts().any(func(item): return str(item.key)==contact_key): contact_key=""
 		apps.contact=contact_key
+		phone.juxin.return_tab="chat"; phone.juxin.return_offset=0
 		phone.juxin.showing_code=false; phone.juxin.world_show=false; phone.juxin.unavailable_code=""; phone.juxin.transfer_peer=0
 	if page_key=="wallet":
 		var app=phone.juxin
@@ -511,7 +538,7 @@ func add_source_icon(parent: Control,page_key: String,person: String,identity: S
 func visit(thread: Dictionary):
 	var item=thread.items[0]
 	# Only the conversation on screen can mark a burst as read.
-	if not thread.archive and thread.target.begins_with("npc:"):
+	if not thread.archive and item.page=="messages" and not thread.target.is_empty():
 		expanded_notice=""
 		open_notification("messages",str(item.person),thread.target)
 		return
@@ -543,6 +570,11 @@ func inbox() -> Array:
 		var archive=false
 		var target=key if item.page in ["evidence","dialogue"] else ""
 		var title=str(item.title)
+		if key.begins_with("sms:"):
+			archive=not live_threads.has(item.key)
+			target=key if archive else str(live_threads[item.key])
+			group=target
+			if target=="team": title="队伍群聊"
 		if key.begins_with("npc-sms:"):
 			title=str(item.person)
 			archive=not known.has(key)
@@ -575,30 +607,37 @@ func inbox() -> Array:
 func page(phone):
 	var a=phone.apps; var root=a.c.panel_body
 	var nav=a.row(root); nav.add_theme_constant_override("separation",6)
-	var filters={"全部":"","线索":"evidence","对话":"dialogue"}
+	var filters={"全部":"","未读":"","线索":"evidence","对话":"dialogue"}
 	for title in filters:
 		var b=a.action(nav,title,func():
 			inbox_filter=title; expanded_notice=""
 			phone.open("notifications",false)
 			root.get_parent().set_deferred("scroll_vertical",0))
-		b.custom_minimum_size.x=62
-		if title==inbox_filter: b.theme_type_variation=&"PhonePrimary"
+		b.custom_minimum_size.x=59
+		b.add_theme_font_size_override("font_size",16)
+		b.theme_type_variation=&"PhoneTab" if title==inbox_filter else &"PhoneQuiet"
+		if title==inbox_filter: b.add_theme_color_override("font_color",a.ACCENT)
 	var mark=a.action(nav,"全部已读",func():
 		for item in entries: item.read=true
+		services.unread.clear()
+		pending=pending.filter(func(row): return row[2]!="messages")
+		if toast_page=="messages": dismiss_toast()
 		save(); services.revision+=1; phone.open("notifications",false))
-	mark.custom_minimum_size.x=110; mark.disabled=unread()==0
+	mark.name="MarkAllNotices"
+	mark.custom_minimum_size.x=99; mark.disabled=unread()==0; mark.add_theme_font_size_override("font_size",16)
 	var count=0
 	for thread in inbox():
 		var item=thread.items[0]
 		var lead=thread.get("preview",{})
 		var words=str(lead.get("text",item.body))
-		if inbox_filter!="全部" and item.page!=filters[inbox_filter]: continue
-		count+=1
 		var fresh=thread.items.any(func(entry):return not entry.read)
+		if inbox_filter=="未读" and not fresh: continue
+		if inbox_filter not in ["全部","未读"] and item.page!=filters[inbox_filter]: continue
+		count+=1
 		var unfolded=thread.archive and expanded_notice==thread.target
 		var button=phone.button("",visit.bind(thread))
 		button.icon=null; button.name="Notice"+str(count)
-		button.custom_minimum_size.y=94; button.set_meta("target",thread.target)
+		button.custom_minimum_size.y=100; button.set_meta("target",thread.target)
 		button.accessibility_name=thread.title+"  "+words
 		button.tooltip_text=button.accessibility_name+("\n本机记录  " if lead.is_empty() else "\n短信时间  ")+str(lead.get("time",item.get("time","")))
 		button.add_theme_stylebox_override("normal",a.Glass.style("notification" if fresh else "panel",5))
@@ -616,7 +655,9 @@ func page(phone):
 		var title=a.text(top,thread.title,18,a.ACCENT if fresh else a.INK)
 		title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.clip_text=true
 		title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		var stamp="仅存通知" if thread.archive else "D%02d"%int(item.day)
+		var stamp="仅存通知" if thread.archive else "第 %d 天"%int(item.day)
+		if not thread.archive and (str(item.key).begins_with("npc-sms:") or str(item.key).begins_with("sms:")):
+			stamp=str(lead.get("time",item.get("time",""))) if int(item.day)==int(a.c.public.day) else stamp
 		if thread.items.size()>1: stamp=str(thread.items.size())+(" 条   " if item.page=="messages" else " 句   ")+stamp
 		var date=a.text(top,stamp,14,a.MUTED)
 		date.autowrap_mode=TextServer.AUTOWRAP_OFF; date.size_flags_horizontal=Control.SIZE_SHRINK_END
@@ -627,4 +668,9 @@ func page(phone):
 			preview.max_lines_visible=2; preview.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		for node in row.find_children("*","Control",true,false): node.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	if count==0: a.text(root,"暂时没有通知。" if inbox_filter=="全部" else "还没有"+inbox_filter+"。",18,a.MUTED)
+	if count==0:
+		var caption={"全部":"暂时没有通知","未读":"通知已全部读完"}.get(inbox_filter,"还没有"+inbox_filter+"记录")
+		var empty=a.text(root,caption,17,a.MUTED)
+		empty.custom_minimum_size.y=150
+		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER

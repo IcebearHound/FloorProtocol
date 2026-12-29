@@ -20,9 +20,13 @@ func setup(target: ScrollContainer):
 func point_at(position: Vector2) -> Vector2:
 	return scroll.get_global_transform_with_canvas().affine_inverse()*position
 func over_content(position: Vector2) -> bool:
-	return Rect2(Vector2.ZERO,scroll.size).has_point(point_at(position)) and not scroll.get_v_scroll_bar().get_global_rect().has_point(position)
+	var bar=scroll.get_v_scroll_bar()
+	if bar.max_value<=bar.page: return false
+	return Rect2(Vector2.ZERO,scroll.size).has_point(point_at(position)) and not (bar.visible and bar.get_global_rect().has_point(position))
 func restore_button():
-	if is_instance_valid(pressed_button): pressed_button.action_mode=restore_mode; pressed_button.disabled=false
+	if is_instance_valid(pressed_button) and pressed_button.action_mode==BaseButton.ACTION_MODE_BUTTON_PRESS and restore_mode!=pressed_button.action_mode:
+		pressed_button.action_mode=restore_mode
+		pressed_button.disabled=false
 	pressed_button=null
 func cancel():
 	pressed=false; dragging=false; velocity=0; restore_button()
@@ -37,12 +41,17 @@ func _input(event):
 		if event.pressed:
 			if not over_content(event.position): return
 			var hovered=get_viewport().gui_get_hovered_control()
-			if hovered is LineEdit or hovered is TextEdit or hovered is Range: return
+			# Neither a second scroller nor a sheet over the app should
+			# start a second drag on the page below it.
+			var node=hovered
+			while node!=scroll:
+				if not node or node is LineEdit or node is TextEdit or node is Range or node is ScrollContainer: return
+				node=node.get_parent()
 			origin=point_at(event.position); initial_scroll=scroll.scroll_vertical; scroll_position=initial_scroll
 			pressed=true; dragging=false; velocity=0; last_msec=Time.get_ticks_msec()
 			pressed_button=hovered as BaseButton
 			if is_instance_valid(pressed_button):
-				if pressed_button.disabled: pressed_button=null
+				if pressed_button.disabled or pressed_button.action_mode==BaseButton.ACTION_MODE_BUTTON_PRESS: pressed_button=null
 				else: restore_mode=pressed_button.action_mode
 		else:
 			if not pressed: return

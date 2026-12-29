@@ -2,12 +2,38 @@ extends RefCounted
 ## Handset controls share the registry's inks, with softer corners and a
 ## smaller type scale than the non-diegetic HUD. Resources are reused on open.
 const Registry=preload("res://scripts/registry_skin.gd")
-const BACKGROUND=Color("#191a1e")
-const INK=Registry.INK
-const MUTED=Registry.MUTED
-const BLUE=Color("#ecb59b")
-const GREEN=Color("#aec5da")
+const LaunchArt=preload("res://scripts/campaign/phone_launch_art.gd")
+const BACKGROUND=Color("10161d")
+const INK=Color("f4f7fb")
+const MUTED=Color("acb9c7")
+const BLUE=Color("99caff")
+const GREEN=Color("81eac4")
+const APRICOT=Color("ffb274")
+const RULE=Color("ffffff1d")
+const SURFACE=Color("1c252f")
+const LIFTED=Color("293541")
+const DANGER=Color("ff796e")
 const PATHS={
+	"search":"M32 20a13 13 0 1 1-26 0 13 13 0 0 1 26 0 M29 30l12 12",
+	"bookmark":"M11 7h26v35L24 33l-13 9Z",
+	"minus":"M10 24h28",
+	"down":"M11 18l13 13 13-13",
+	"up":"M11 30l13-13 13 13",
+	"next":"M18 10l14 14-14 14",
+	"cart":"M4 8h6l5 23h22l5-16H12 M21 39a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M37 39a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+	"orders":"M10 6h28v36l-7-4-7 4-7-4-7 4Z M17 16h14m-14 8h14m-14 8h7",
+	"smile":"M42 24a18 18 0 1 1-36 0 18 18 0 0 1 36 0 M18 18v3m12-3v3 M16 28q8 10 16 0",
+	"packet":"M12 4h24q3 0 3 3v34q0 3-3 3H12q-3 0-3-3V7q0-3 3-3 M9 16q15 13 30 0 M20 27l4 5 4-5 M24 32v5 M20 33h8",
+	"wallet":"M8 15V9l27-4v9H8v26h33V15H25 M41 24H29v8h12 M33 28h1",
+	"users":"M24 14a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M4 39v-4q0-9 13-9t13 9v4Z M31 8a7 7 0 0 1 0 13 M35 26q9 2 9 10v3h-8",
+	"contact":"M14 6h24v36H10V6h4 M6 14h7M6 24h7M6 34h7 M29 18a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M16 34q1-7 8-7t8 7",
+	"person":"M32 15a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M8 41q0-12 16-12t16 12H8",
+	"talk":"M14 7h20a9 9 0 0 1 9 9v11a9 9 0 0 1-9 9H22l-11 7v-8q-6-2-6-8V16q0-9 9-9z M14 22h1m8 0h1m8 0h1",
+	"signal":"M5 16q19-16 38 0M12 24q12-10 24 0M18 31q6-5 12 0M24 38v1",
+	"car":"M6 22h36v13H6z M9 22l5-11h20l5 11 M10 35v5m28-5v5 M12 28h5m14 0h5",
+	"archive":"M5 10h38v9H5z M9 19v20h30V19 M19 26h10",
+	"parcel":"M6 14L24 5l18 9v21l-18 9-18-9Z M6 14l18 9 18-9 M24 23v21 M15 10l18 9v6",
+	"lock":"M10 19h28v23H10Z M15 19v-6a9 9 0 0 1 18 0v6 M24 28v5",
 	"debug":"M7 10h34v28H7z M14 18l6 6-6 6 M25 30h9",
 	"share_scan":"M6 17V7h11 M31 7h11v10 M6 31v10h11 M42 31v10H31 M5 24h38 M15 15h6v4m6-4h6v4 M15 29v4h6m6-4h6v4",
 	"share_friend":"M5 5h11v11H5z M32 5h11v11H32z M5 32h11v11H5z M5 23h7 M23 6v6 M31 22a5 5 0 1 0 .1 10 5 5 0 0 0-.1-10 M21 43q0-8 10-8t10 8",
@@ -34,59 +60,123 @@ static var textures={}
 static var styles={}
 static var themes={}
 
-const TILES={
-	"debug":"397875",
-	"juxin":"34866f","camera":"485777","news":"b75241","map":"3e7396",
-	"tasks":"bd7435","records":"806c9d","terminal":"3e7780","shop":"9f5348",
-	"inventory":"856a4e","notifications":"ad5045","drone":"276375","stocks":"156359","network":"416897","settings":"646c7f"
-}
+static var semibold: WeakRef
+
+static func emphasis() -> FontVariation:
+	var font=semibold.get_ref() if semibold else null
+	if font==null:
+		font=FontVariation.new()
+		font.base_font=Registry.BODY
+		font.variation_embolden=.38
+		semibold=weakref(font)
+	return font
+
 static func glyph(key: String,tile: bool=false) -> Texture2D:
 	var id=key+("/tile" if tile else "")
 	if textures.has(id): return textures[id]
+	if tile and LaunchArt.MARKS.has(key):
+		textures[id]=LaunchArt.raster(key)
+		return textures[id]
 	if not PATHS.has(key): return null
-	var surface=""
-	if tile:
-		var ink=Color(TILES.get(key,"393d45"))
-		surface='<defs><linearGradient id="t" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient></defs>'%[ink.lightened(.16).to_html(false),ink.darkened(.18).to_html(false)]
-		surface+='<rect x="1" y="1" width="46" height="46" rx="12" fill="url(#t)" stroke="#ffe9d3" stroke-opacity=".19" stroke-width=".7"/>'
-	var shape='<path d="%s" fill="none" stroke="#f3eee6" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>'%PATHS[key]
-	if tile: shape='<g transform="translate(6 6) scale(.75)">'+shape+'</g>'
-	var image=Image.new(); image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">'+surface+shape+'</svg>')
-	textures[id]=ImageTexture.create_from_image(image); return textures[id]
+	var stroke=3.5 if key in ["close","back","down","up","plus","minus","next","search"] else 2.8
+	var shape='<path d="%s" fill="none" stroke="white" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"/>'%[PATHS[key],stroke]
+	var image=Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">'+shape+'</svg>')
+	textures[id]=ImageTexture.create_from_image(image)
+	return textures[id]
 
 static func icon(key: String) -> Texture2D: return glyph(key)
+
+static func plate(color: Color,radius: int,padding: int=0) -> StyleBoxFlat:
+	var id=[color,radius,padding]
+	if styles.has(id): return styles[id]
+	var s=StyleBoxFlat.new()
+	s.bg_color=color
+	s.set_content_margin_all(padding)
+	s.set_corner_radius_all(radius)
+	styles[id]=s
+	return s
 
 static func style(key: String,padding: int=12) -> StyleBoxFlat:
 	var id=key+str(padding)
 	if styles.has(id): return styles[id]
-	var s=StyleBoxFlat.new(); s.set_content_margin_all(padding); s.set_corner_radius_all(8)
-	s.bg_color=Color("#292a2e")
-	if key=="base": s.bg_color=BACKGROUND; s.set_corner_radius_all(22)
-	elif key in ["selected","primary","confirm"]: s.bg_color=Color("#683e34"); s.border_width_left=2; s.border_color=BLUE
-	elif key=="notification":
-		s.bg_color=Color("#28282bf9"); s.border_width_left=3; s.border_color=BLUE
-	elif key=="focus":
-		s.bg_color=Color.TRANSPARENT; s.border_color=BLUE; s.set_border_width_all(2)
-	elif key=="field": s.bg_color=Color("#101114")
-	elif key=="hover": s.bg_color=Color("#454044")
-	elif key=="disabled": s.bg_color=Color("#232327")
-	styles[id]=s; return s
+	var s=StyleBoxFlat.new()
+	s.set_content_margin_all(padding)
+	s.set_corner_radius_all(12)
+	s.bg_color=SURFACE
+	match key:
+		"base":
+			s.bg_color=BACKGROUND; s.set_corner_radius_all(22)
+		"button": s.bg_color=LIFTED
+		"selected": s.bg_color=Color("29496a")
+		"primary","confirm": s.bg_color=Color("225e96")
+		"notification":
+			s.bg_color=Color("202e3afc")
+			s.border_width_left=3; s.border_color=BLUE
+		"focus":
+			s.bg_color=Color.TRANSPARENT
+			s.border_color=BLUE; s.set_border_width_all(2)
+		"field":
+			s.bg_color=Color("1e2934")
+			s.set_border_width_all(1); s.border_color=Color("ffffff14")
+			s.content_margin_left=13; s.content_margin_right=13
+		"hover": s.bg_color=Color("374957")
+		"disabled": s.bg_color=Color("1c232a")
+		"panel": s.set_corner_radius_all(16)
+	styles[id]=s
+	return s
 
 static func base() -> StyleBoxFlat: return style("base",14)
 
 static func create(font: Font) -> Theme:
 	var id=font.get_instance_id()
 	if themes.has(id): return themes[id]
-	var theme=Registry.THEME.duplicate(); theme.default_font=font
+	var theme=Registry.THEME.duplicate()
+	theme.default_font=font
+	theme.set_color("font_color","Label",INK)
 	for type in ["Button","MenuButton","OptionButton"]:
 		for pair in [["normal","button"],["hover","hover"],["pressed","selected"],["hover_pressed","selected"],["disabled","disabled"],["focus","focus"]]:
 			theme.set_stylebox(pair[0],type,style(pair[1],8))
-	for type in ["PhonePrimary","PhoneConfirm"]:
-		theme.set_type_variation(type,"Button"); theme.set_stylebox("normal",type,style("primary",8))
+		theme.set_color("font_color",type,INK)
+		theme.set_color("font_disabled_color",type,Color("92a0ad"))
+		theme.set_color("icon_disabled_color",type,Color("768591"))
+	for type in ["PhonePrimary","PhoneConfirm","PhoneMint","PhoneOrder","PhoneQuiet","PhoneTab"]:
+		theme.set_type_variation(type,"Button")
+		var fill=Color("225e96")
+		match type:
+			"PhoneMint": fill=Color("08735b")
+			"PhoneOrder": fill=Color("ab4825")
+			"PhoneQuiet": fill=Color.TRANSPARENT
+			"PhoneTab": fill=Color("364756")
+		theme.set_stylebox("normal",type,plate(fill,12,7))
+		theme.set_stylebox("hover",type,style("hover",7) if type=="PhoneQuiet" else plate(fill.lightened(.1),12,7))
+		theme.set_stylebox("pressed",type,style("selected",7) if type=="PhoneQuiet" else plate(fill.darkened(.21),12,7))
+		theme.set_color("font_color",type,INK if type=="PhoneQuiet" else Color.WHITE)
+		if type!="PhoneQuiet": theme.set_font("font",type,emphasis())
 	for type in ["PanelContainer","PopupMenu"]: theme.set_stylebox("panel",type,style("panel",12))
-	theme.set_stylebox("normal","LineEdit",style("field",10))
+	for type in ["LineEdit","TextEdit"]:
+		theme.set_stylebox("normal",type,style("field",9))
+		theme.set_stylebox("focus",type,style("focus",9))
+		theme.set_color("font_color",type,INK)
+		theme.set_color("font_placeholder_color",type,MUTED)
+		theme.set_color("caret_color",type,BLUE)
+		theme.set_color("selection_color",type,Color("275986"))
+	theme.set_stylebox("separator","HSeparator",plate(RULE,0))
+	theme.set_constant("separation","HSeparator",1)
+	for type in ["VScrollBar","HScrollBar"]:
+		var track=plate(Color.TRANSPARENT,3,3)
+		theme.set_stylebox("scroll",type,track)
+		theme.set_stylebox("grabber",type,plate(Color("a3b5c94f"),3,3))
+		theme.set_stylebox("grabber_highlight",type,plate(MUTED,3,3))
+		theme.set_stylebox("grabber_pressed",type,plate(BLUE,3,3))
+	for type in ["HSlider","VSlider"]:
+		theme.set_stylebox("grabber_area",type,plate(BLUE,4,3))
+		theme.set_stylebox("grabber_area_highlight",type,plate(INK,4,3))
+	theme.set_stylebox("background","ProgressBar",plate(Color("384958"),5))
+	theme.set_stylebox("fill","ProgressBar",plate(GREEN,5))
 	launcher_styles(theme)
-	themes[id]=theme; return theme
+	themes[id]=theme
+	return theme
 
 # All launchers use the same metrics. A focused tile needs a visible
 # edge even over a lit window or on a display with weak colour separation.
@@ -94,10 +184,10 @@ static func launcher_styles(theme: Theme):
 	var kind=&"HandsetApp"
 	theme.set_type_variation(kind,&"Button")
 	theme.set_font_size(&"font_size",kind,16)
-	theme.set_constant(&"icon_max_width",kind,51)
-	theme.set_constant(&"outline_size",kind,3)
+	theme.set_constant(&"icon_max_width",kind,58)
+	theme.set_constant(&"outline_size",kind,4)
 	theme.set_color(&"font_color",kind,Color.WHITE)
-	theme.set_color(&"font_outline_color",kind,Color("0d1323bd"))
+	theme.set_color(&"font_outline_color",kind,Color("0d1323d6"))
 	for state in [&"font_hover_color",&"font_focus_color",&"font_pressed_color",&"font_hover_pressed_color"]:
 		theme.set_color(state,kind,BLUE)
 	var tile=StyleBoxFlat.new()
@@ -110,7 +200,7 @@ static func launcher_styles(theme: Theme):
 	hover.bg_color=Color("abbfda25")
 	theme.set_stylebox(&"hover",kind,hover)
 	var down=tile.duplicate()
-	down.bg_color=Color("bf826852")
+	down.bg_color=Color("6698bc52")
 	for state in [&"pressed",&"hover_pressed"]: theme.set_stylebox(state,kind,down)
 	var focus=tile.duplicate()
 	focus.border_color=BLUE; focus.set_border_width_all(2)
@@ -121,6 +211,44 @@ static func apply_notification(panel: PanelContainer,padding: int=18):
 	panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 
 static func circle(button: Button,key: String):
-	button.icon=glyph(key); button.expand_icon=true; button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; button.add_theme_constant_override("icon_max_width",24)
+	button.icon=glyph(key)
+	button.expand_icon=true
+	button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width",30)
 	button.custom_minimum_size=Vector2(44,44)
-	button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	button.theme_type_variation=&"PhoneQuiet"
+	for pair in [["normal","ffffff0e"],["hover","ffffff24"],["pressed","ffffff32"]]:
+		button.add_theme_stylebox_override(pair[0],plate(Color(pair[1]),22,6))
+
+static func search(field: LineEdit):
+	field.clear_button_enabled=true
+	field.custom_minimum_size.y=44
+	field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	field.add_theme_font_size_override("font_size",16)
+	var inset=style("field",9).duplicate()
+	inset.content_margin_left=41
+	field.add_theme_stylebox_override("normal",inset)
+	var magnifier=TextureRect.new()
+	magnifier.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	magnifier.texture=glyph("search"); magnifier.modulate=MUTED
+	magnifier.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	field.add_child(magnifier)
+	magnifier.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	magnifier.offset_left=11; magnifier.offset_right=33
+	magnifier.offset_top=-11; magnifier.offset_bottom=11
+
+static func badge(parent: Control,value: int) -> Label:
+	var counter=Label.new()
+	counter.name="UnreadCount"
+	counter.text="99+" if value>99 else str(value)
+	counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	counter.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	counter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	counter.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	counter.custom_minimum_size=Vector2(23,23)
+	counter.add_theme_color_override("font_color",Color.WHITE)
+	counter.add_theme_font_size_override("font_size",14)
+	counter.add_theme_font_override("font",emphasis())
+	counter.add_theme_stylebox_override("normal",plate(Color("df4149"),13))
+	parent.add_child(counter)
+	return counter

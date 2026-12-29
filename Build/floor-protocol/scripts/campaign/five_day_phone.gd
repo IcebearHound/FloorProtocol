@@ -51,8 +51,9 @@ func render(apps,page: String):
 			apps.text(c.panel_body,"社区不再接单，便利店与驿站无法正常往返。请查看屋内储备，按已确认的检修资料准备通路。")
 			c.five_day.delivery.render_shop(apps)
 			return
-		preload("res://scripts/campaign/phone_market.gd").header(apps,f)
-		if f.event=="D1-04" or (f.event=="D4-02" and not f.has("local_order")):
+		var story_checkout=f.event=="D1-04" or (f.event=="D4-02" and not f.has("local_order"))
+		if story_checkout:
+			preload("res://scripts/campaign/phone_market.gd").header(apps,f)
 			var sheet=preload("res://scripts/campaign/handset_order.gd").new()
 			sheet.prepare(c)
 			c.panel_body.add_child(sheet)
@@ -60,8 +61,6 @@ func render(apps,page: String):
 				apps.text(c.panel_body,"先给社区回个电话" if f.event=="D1-04" else "先确认巡查路线",17,apps.MUTED)
 		actions(apps,c.panel_body,"phone_shop")
 		if f.event=="D1-04": return
-		WatchDesk.new().setup(apps)
-		if not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
 		c.five_day.delivery.render_shop(apps)
 
 func records(apps,f: Dictionary):
@@ -418,7 +417,7 @@ func actions(apps,parent: Control,station: String):
 		if station=="phone_shop":
 			button.disabled=not apps.phone.online()
 			button.accessibility_name=title
-			button.theme_type_variation=&"PhonePrimary"; button.custom_minimum_size.y=54
+			button.theme_type_variation=&"PhoneOrder"; button.custom_minimum_size.y=54
 			if slip:
 				slip.disabled=button.disabled
 				slip.connect_payment(button)

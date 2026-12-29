@@ -18,7 +18,7 @@ func sync(value: bool):
 	set_pressed_no_signal(value); queue_redraw()
 func _draw():
 	var area=Rect2((size-Vector2(48,25))*.5,Vector2(48,25))
-	track.bg_color=Color("#8c5848") if button_pressed else Color("#4a4a50")
+	track.bg_color=Color("138765") if button_pressed else Color("4a5666")
 	draw_style_box(track,area)
 	draw_circle(area.position+Vector2(35.5 if button_pressed else 12.5,12.5),8.5,Glass.INK,true,-1,true)
 	if has_focus():

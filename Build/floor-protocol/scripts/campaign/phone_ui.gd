@@ -6,6 +6,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
 const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","无人机"],["network","联机管理"],["settings","设置"]]
 const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","network"]
+const DOCK=["juxin","shop","map","camera"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
 const INSPECTION_HEIGHT=222.0
 static var backpack_preview_scene: PackedScene
@@ -97,6 +98,9 @@ func signature() -> int:
 	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
 		return hash([c.session_clock_epoch,c.public.get("five_day",{}).get("event","")])
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
+	if c.handbook.page=="shop" and is_instance_valid(apps.market_shelf):
+		var f=c.public.five_day
+		return hash([online(),c.public.stage,c.public.day,f.event,f.has("order"),f.has("local_order")])
 	if c.handbook.page=="shop" and apps.store_section=="玩家升级":
 		return hash([c.social.cents(),c.public.get("upgrades",{}),online()])
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
@@ -387,6 +391,7 @@ func open(page: String,sound: bool=true):
 	if page=="notifications" and (not was_open or previous_page!="notifications"):
 		c.services.notifications.inbox_filter="全部"
 		c.services.notifications.expanded_notice=""
+	if page=="settings" and not settings.section.is_empty(): previous_scroll=0
 	if page=="records":
 		if not was_open or previous_page!="records": apps.record_state.clear()
 		previous_scroll=0
@@ -407,7 +412,7 @@ func open(page: String,sound: bool=true):
 		camera_app.thermal=true; camera_app.front=false
 		camera_app.zoom=1.; camera_app.bearing=Vector2.ZERO
 	juxin.clear_chrome()
-	apps.entry=null; apps.chat_body=null; apps.shop_search=null
+	apps.entry=null; apps.chat_body=null; apps.composer=null; apps.shop_search=null; apps.market_shelf=null
 	lock.field=null; lock.dots=null; lock.message=null; lock.pin_submit=Callable()
 	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
 	trace_response("release_previous_view")
@@ -445,16 +450,55 @@ func open(page: String,sound: bool=true):
 		if sound and previous_page!="drone": c.game.sound.ui("tab" if was_open else "open")
 		response_mark=0
 		return
+	var handheld=not wide and not bag and page!="camera"
+	if handheld and page!="juxin":
+		var drag=juxin.Drag.new()
+		c.panel_body.add_child(drag)
+		drag.setup(scroll)
 	var top=HBoxContainer.new(); top.name="PhoneAppHeader"; top.add_theme_constant_override("separation",10)
 	if bag: InventorySkin.apply(top)
 	c.panel_body.add_child(top)
 	if page!="home":
 		var back=button("",func():
 			if page=="inventory" and exit_inspection(): return
+			if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.back(): return
+			if page=="news" and news.selected>=0: news.back(); return
 			if page=="settings" and not settings.section.is_empty(): settings.back()
 			else: open("home"),42)
-		back.name="PhoneBack"; back.set_meta("ui_cue","cancel"); UI.decorate(back,"back","返回" if page=="settings" else "主屏幕",true); apps.Glass.circle(back,"back"); top.add_child(back)
-	var title=c.label("随身背包" if bag else "槐荫里" if page=="home" else settings.TITLES.network if page=="settings" and settings.section=="network" else app_title(page),32 if bag else 24); title.add_theme_color_override("font_color",apps.INK); title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; top.add_child(title)
+		back.name="PhoneBack"; back.set_meta("ui_cue","cancel"); UI.decorate(back,"back","返回" if page=="settings" or (page=="news" and news.selected>=0) else "主屏幕",true); apps.Glass.circle(back,"back"); top.add_child(back)
+	var caption=app_title(page)
+	if bag: caption="随身背包"
+	elif page=="news": caption="槐荫日报   /   第 %d 天"%int(c.public.get("day",1))+("" if online() else "   ·   离线")
+	elif page=="settings": caption=settings.TITLES.get(settings.section,"设置")
+	elif page=="home": caption="槐荫里" if not c.phone_facility.active() else "SAFE-07"
+	var title=c.label(caption,32 if bag else 24)
+	title.add_theme_color_override("font_color",apps.INK)
+	title.add_theme_font_override("font",apps.Glass.emphasis())
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	top.add_child(title)
+	if page=="home" and c.phone_power.level()>0:
+		title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		var date=apps.text(top,"第 %d 天"%int(c.public.get("day",1)) if c.five_day.enabled() else "值守中",16)
+		date.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		date.add_theme_color_override("font_shadow_color",Color.BLACK)
+		date.add_theme_constant_override("shadow_offset_y",1)
+	if page=="shop":
+		var funds=apps.text(top,"零钱  "+c.social.formatted(),18,apps.Glass.APRICOT)
+		funds.name="MarketWallet"; funds.autowrap_mode=TextServer.AUTOWRAP_OFF
+		funds.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		funds.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		funds.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		funds.size_flags_stretch_ratio=2
+		funds.tooltip_text="巨信零钱"
+	if wide and app_icons.has(page):
+		var mark=TextureRect.new()
+		mark.texture=app_icons[page]; mark.custom_minimum_size=Vector2(36,36)
+		mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		top.add_child(mark); top.move_child(mark,title.get_index())
 	if page=="records" and c.phone_facility.route_tasks_active():
 		title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		var back_actions=apps.action_detached("返回行动",open.bind("tasks")); back_actions.custom_minimum_size.x=132
@@ -468,7 +512,12 @@ func open(page: String,sound: bool=true):
 		wide_clock=c.label(time_text(),16); wide_clock.autowrap_mode=TextServer.AUTOWRAP_OFF; wide_clock.custom_minimum_size.x=54; wide_clock.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; wide_clock.add_theme_color_override("font_color",apps.INK); top.add_child(wide_clock)
 		wide_status=preload("res://scripts/campaign/phone_status.gd").new(); wide_status.phone=self; wide_status.light=true; top.add_child(wide_status)
 	var close_button=button("",c.close_panel,42); apps.Glass.circle(close_button,"close"); close_button.tooltip_text="收起背包" if bag else "收起手机"; top.add_child(close_button)
-	var divider=HSeparator.new(); c.panel_body.add_child(divider)
+	if page in ["lock","setup"]:
+		# There is no page behind the passcode until the phone is unlocked.
+		top.get_node("PhoneBack").hide()
+		title.text=""
+	if not handheld:
+		var divider=HSeparator.new(); c.panel_body.add_child(divider)
 	trace_response("layout_skin_header")
 	match page:
 		"network": network.page()
@@ -487,9 +536,7 @@ func open(page: String,sound: bool=true):
 			if online(): camera_app.page(true)
 			else: apps.offline()
 		"gallery": camera_app.gallery()
-		"news":
-			if online(): news.page()
-			else: apps.offline()
+		"news": news.page()
 		"character": c.character_panel.c=c; c.character_panel.page(self)
 		"messages": messages()
 		"tasks": tasks()
@@ -497,7 +544,11 @@ func open(page: String,sound: bool=true):
 		"notifications": c.services.notifications.page(self)
 		"wallet": wallet()
 		"upgrades": upgrades()
-		"shop": shop()
+		"shop":
+			shop()
+			if was_open and previous_page=="drone" and is_instance_valid(apps.market_shelf):
+				apps.market_shelf.search.text="无人机"
+				apps.market_shelf.search_for("无人机")
 		"pets": pets()
 		"inventory": inventory()
 		"terminal": apps.family()
@@ -680,34 +731,97 @@ func home():
 		if not c.five_day.phone.contact(self) and c.public.five_day.event=="D4-02":
 			preload("res://scripts/campaign/supply_pass.gd").mount(self)
 	trace_response("first_step")
-	var count=c.services.notifications.unread()
-	var grid=GridContainer.new(); grid.columns=4; grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",14); c.panel_body.add_child(grid)
-	var tiles=APPS
+	var body=c.panel_body
+	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var grid=GridContainer.new()
+	grid.name="HomeGrid"; grid.columns=4
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	body.add_child(grid)
+	for item in APPS:
+		var key=item[0]
+		if key not in DOCK and key not in ["settings","notifications"]: launcher_icon(grid,key)
+	var quick=apps.row(body)
+	quick.add_theme_constant_override("separation",10)
+	var unread=c.services.notifications.unread()
+	launcher_link(quick,"notifications","%d 条未读"%unread if unread else "全部已读",unread)
+	launcher_link(quick,"settings",settings.network_text())
 	if c.game.debug_on_home:
-		tiles=APPS+[["debug",app_title("debug")]]
 		app_icons.debug=apps.Glass.glyph("debug",true)
-	for app in tiles:
-		var caption=app_title(app[0]) if app[0] in ["tasks","terminal"] else str(app[1])
-		var b=Button.new(); b.theme_type_variation=&"HandsetApp"
-		if app[0]=="debug": b.name="DebugApp"
-		b.text=caption; b.tooltip_text=caption; b.icon=app_icons[app[0]]
-		b.custom_minimum_size=Vector2(88,92); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		b.expand_icon=true; b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
-		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-		b.pressed.connect(open.bind(app[0])); grid.add_child(b)
-		if app[0]=="notifications" and count>0:
-			var unread=Label.new(); b.add_child(unread)
-			unread.text="99+" if count>99 else str(count)
-			unread.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; unread.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-			unread.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			unread.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-			unread.offset_left=-31; unread.offset_top=2; unread.offset_right=-2; unread.offset_bottom=23
-			unread.add_theme_font_size_override("font_size",13)
-			var badge=StyleBoxFlat.new(); badge.set_corner_radius_all(11); badge.bg_color=Color("ab4a3d")
-			unread.add_theme_stylebox_override("normal",badge)
-			b.accessibility_description="%d 条未读"%count
-	trace_response("app_grid")
+		var debug=launcher_icon(quick,"debug")
+		debug.custom_minimum_size.x=96; debug.size_flags_horizontal=Control.SIZE_SHRINK_END
+		debug.name="DebugApp"
 	if c.five_day.enabled(): apps.line_page.shortcut(apps)
+	body.add_spacer(false)
+	var tray=PanelContainer.new()
+	tray.name="HomeDock"
+	tray.add_theme_stylebox_override("panel",apps.Glass.plate(Color("293344c9"),26,6))
+	body.add_child(tray)
+	var dock=apps.row(tray)
+	dock.add_theme_constant_override("separation",4)
+	for key in DOCK: launcher_icon(dock,key,juxin.unread_total() if key=="juxin" else 0)
+	trace_response("app_grid")
+
+func launcher_icon(parent: Control,key: String,unread: int=0) -> Button:
+	var b=Button.new()
+	b.name="Open_"+key
+	b.theme_type_variation=&"HandsetApp"
+	b.text=app_title(key); b.accessibility_name=b.text
+	b.custom_minimum_size=Vector2(88,96)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.icon=app_icons[key]
+	b.expand_icon=true
+	b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.pressed.connect(open.bind(key))
+	parent.add_child(b)
+	if unread>0:
+		var badge=apps.Glass.badge(b,unread)
+		badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_left=-33; badge.offset_top=1
+		badge.offset_right=-4; badge.offset_bottom=24
+		b.accessibility_description="%d 条未读"%unread
+	return b
+
+func launcher_link(parent: Control,key: String,detail: String,unread: int=0):
+	var b=button(app_title(key),open.bind(key))
+	b.name="Open_"+key
+	b.icon=app_icons[key]
+	b.add_theme_constant_override("icon_max_width",44)
+	b.add_theme_constant_override("h_separation",10)
+	b.add_theme_font_override("font",apps.Glass.emphasis())
+	b.add_theme_font_size_override("font_size",16)
+	b.autowrap_mode=TextServer.AUTOWRAP_OFF
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size.y=72
+	b.add_theme_stylebox_override("normal",apps.Glass.plate(Color("192434dc"),19,10))
+	b.tooltip_text=b.text+" · "+detail
+	parent.add_child(b)
+	# Keep the button's own caption for keyboard activation, accessibility
+	# and story guidance. Only the live secondary line is a child.
+	if c.game.debug_on_home:
+		b.add_theme_constant_override("icon_max_width",30)
+		return
+	b.icon=null
+	var art=TextureRect.new()
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.texture=app_icons[key]; art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	b.add_child(art); art.position=Vector2(12,16); art.size=Vector2(40,40)
+	b.add_theme_stylebox_override("normal",launcher_link_style("192434dc"))
+	b.add_theme_stylebox_override("hover",launcher_link_style("3c4e60ed"))
+	b.add_theme_stylebox_override("pressed",launcher_link_style("233f58ed"))
+	var subtitle=apps.text(b,detail,14,Color("ffafb2") if unread else Color("c9d9e8"))
+	subtitle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	subtitle.offset_left=64; subtitle.offset_right=-8; subtitle.offset_top=35
+	subtitle.autowrap_mode=TextServer.AUTOWRAP_OFF
+	subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+
+func launcher_link_style(color: String) -> StyleBoxFlat:
+	var skin=apps.Glass.plate(Color(color),19,10).duplicate()
+	skin.content_margin_bottom=32; skin.content_margin_left=64
+	return skin
+
 func messages():
 	apps.messages()
 
@@ -1228,6 +1342,7 @@ func tick():
 	if c.handbook.page in ["setup","lock"]: lock.tick(); return
 	if c.handbook.page=="juxin": juxin.tick(); return
 	if c.handbook.page=="stocks": exchange.update(apps); return
+	if c.handbook.page=="news" and news.edition!=int(c.public.get("day",1)): open("news",false); return
 	if c.handbook.page in ["news","terminal","monitor","spiderbot"] and network_seen!=device_online(c.handbook.page):
 		if c.handbook.page=="spiderbot" and not device_online("spiderbot"): c.spiderbot.leave()
 		open(c.handbook.page,false); return
@@ -1237,13 +1352,9 @@ func tick():
 	if c.handbook.page=="network": network.tick(); return
 	# Do not rebuild a focused text field (including an unfinished IME composition)
 	# when a network log, clock, or inventory update arrives.
-	if c.handbook.page=="messages":
-		if c.five_day.enabled() and apps.contact.is_empty():
-			if content_signature!=signature(): open("messages",false)
-			return
-		if apps.chat_revision!=c.services.revision or content_signature!=signature(): apps.refresh_chat(); content_signature=signature()
-		if is_instance_valid(apps.entry) and apps.entry.has_focus(): return
-		if apps.contact_signature!=hash([apps.contacts(),c.services.unread]): open("messages",false)
+	if c.handbook.page=="shop" and is_instance_valid(apps.market_shelf):
+		if content_signature!=signature(): open("shop",false)
+		else: apps.market_shelf.sync()
 		return
 	if c.handbook.page=="shop" and is_instance_valid(apps.shop_search) and apps.shop_search.has_focus(): return
 	if c.handbook.page=="debug":

@@ -1,0 +1,218 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Run against an isolated, fresh five-day host. Test both sides of the
+## camera order; navigation, message acknowledgement, prices and receipts
+## then use the actual controls, chapter clock, shared basket and wallet.
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+var handset
+var apps
+
+func part(key: String) -> Control:
+	return c.panel.find_child(key,true,false)
+
+func tap(key: String) -> bool:
+	return await opening_click(part(key),key,part.bind(key))
+
+func edit(field: LineEdit,value: String):
+	field.grab_focus()
+	field.text=value
+	field.caret_column=value.length()
+	field.text_changed.emit(value)
+	await process_frame
+	await step(4)
+
+func receive(nonce: int,body: String,to: int=0):
+	c.services.delivered({"from":729,"to":to,"nonce":nonce,"name":"林宁","body":body,"emoji":"","time":handset.time_text()})
+
+func chat() -> bool:
+	if not await tap("Open_juxin"): return false
+	if not check(handset.juxin.tab=="chat" and is_instance_valid(part("JuxinSearch")),"launcher opens the conversation index"): return false
+	var search=part("JuxinSearch")
+	await edit(search,"队伍")
+	receive(1,"收到")
+	await step(8)
+	var tile=part("JuxinConversation_team")
+	if not check(search==part("JuxinSearch") and search.has_focus() and search.text=="队伍","incoming mail preserves the active search and focus"): return false
+	if not check(tile.is_visible_in_tree() and tile.find_child("UnreadCount",true,false).text=="1","new team message is unread on the filtered row"): return false
+	if not await tap("JuxinUnread") or not await tap("JuxinConversation_team"): return false
+	if not check(not c.services.unread.has("team") and c.services.notifications.entries.any(func(e):return e.key.begins_with("sms:729:1:") and e.read),"only the displayed chat and its matching notice have been read"): return false
+	var first=apps.chat_body.get_child(0).find_child("JuxinMessageBubble",true,false)
+	if not check(first.size.x<100 and first.size.y>30 and part("JuxinSend").disabled,"short replies hug their content; blank messages cannot be submitted"): return false
+	await edit(apps.entry,"我去取件")
+	if not await tap("JuxinSend"): return false
+	if not check(c.services.messages.back().body=="我去取件","Send routes the exact text to the host"): return false
+	if not check(apps.entry.text.is_empty() and not apps.drafts.has("team"),"authoritative local delivery clears just the submitted draft"): return false
+	await edit(apps.entry,"还没发的草稿")
+	if not await tap("JuxinEmojiToggle") or not await tap("GivePacket"): return false
+	if not check(part("GiftSheet").is_visible_in_tree() and not part("JuxinQuickReplies").visible and apps.entry.text=="还没发的草稿","gift and quick replies share one drawer without consuming text"): return false
+	if not await tap("GivePacket") or not await tap("JuxinBack"): return false
+	if not check(part("JuxinSearch").text=="队伍" and apps.drafts.team=="还没发的草稿","Back restores the original inbox search and the draft"): return false
+	if handset.juxin.unread_only and not await tap("JuxinUnread"): return false
+	if not await tap("JuxinConversation_team"): return false
+	if not check(apps.entry.text=="还没发的草稿","draft belongs to its original team conversation"): return false
+	for i in range(2,12): receive(i,"我在北门等你。".repeat(7))
+	await step(12)
+	await process_frame
+	var scroller=apps.chat_scroll
+	var row=apps.chat_body.get_child(-1)
+	var bubble=row.find_child("JuxinMessageBubble",true,false)
+	if not check(bubble.size.y>60 and bubble.size.x<=320 and row.size.x<=scroller.size.x,"long messages wrap inside the phone without widening the viewport"): return false
+	if not await opening_click(handset.device.clock_tap,"tap the clock to reach the oldest message"): return false
+	if not check(scroller.scroll_vertical==0 and part("JuxinLatest").visible,"status bar reaches history without losing the latest shortcut"): return false
+	receive(12,"记得带水")
+	await step(8)
+	if not check(scroller.scroll_vertical<20 and part("JuxinLatest").visible,"reading history stays put when new messages arrive"): return false
+	if not await tap("JuxinLatest"): return false
+	if not check(apps.at_tail() and not part("JuxinLatest").visible,"the latest control returns to the actual end"): return false
+	receive(13,"等一下",1)
+	await step(8)
+	var inbox=c.services.notifications.inbox()
+	var dm=inbox.filter(func(thread):return thread.target=="peer:729")
+	if not check(dm.size()==1 and int(c.services.unread.get("peer:729",0))==1,"private and team notifications resolve to different threads"): return false
+	c.services.notifications.visit(dm[0])
+	await step(10)
+	if not check(apps.contact=="peer:729" and apps.chat_body.get_child_count()==1 and not c.services.unread.has(apps.contact),"private notice opens only the sender’s conversation"): return false
+	if not await tap("JuxinBack"): return false
+	await edit(part("JuxinSearch"),"我去取件")
+	if not check(part("JuxinConversation_team").is_visible_in_tree() and not part(("JuxinConversation_peer:729").validate_node_name()).is_visible_in_tree(),"an older message remains searchable behind a different preview and draft"): return false
+	if not await tap("JuxinConversation_team"): return false
+	if not check(not apps.at_tail() and apps.entry.text=="还没发的草稿","search opens at the matched historical reply and keeps the draft"): return false
+	if not await tap("JuxinBack"): return false
+	await edit(part("JuxinSearch"),"")
+	var top=part("JuxinSearch").get_global_rect().position.y
+	for peer in range(730,736):
+		c.services.delivered({"from":peer,"to":1,"nonce":peer,"name":"邻居"+str(peer),"body":"稍后见","emoji":"","time":handset.time_text()})
+	await step(12)
+	var scroll=handset.juxin.c_scroll()
+	scroll.scroll_vertical=int(scroll.get_v_scroll_bar().max_value)
+	await process_frame
+	var offset=scroll.scroll_vertical
+	if not check(offset>100 and absf(part("JuxinSearch").get_global_rect().position.y-top)<1,"inbox search remains in reach while scrolling longer histories"): return false
+	if not await tap("JuxinConversation_notice") or not await tap("JuxinBack"): return false
+	if not check(abs(scroll.scroll_vertical-offset)<=2,"returning to the inbox restores the last visible rows"): return false
+	if not await tap("JuxinTab_contacts"): return false
+	await edit(part("JuxinSearch"),"配送")
+	var balance=c.social.cents()
+	if not await tap("JuxinPlus"): return false
+	await step(15)
+	if not await tap("Juxin_friend"): return false
+	var show=part("ShowHandset")
+	if not check(is_instance_valid(show) and not show.disabled and handset.juxin.chrome.get_global_rect().encloses(show.get_global_rect()) and part("JuxinQRCode").texture!=null,"the host-issued friend code and presentation button both fit the glass"): return false
+	if not await tap("JuxinBack"): return false
+	if not check(part("JuxinSearch").text=="配送" and c.social.cents()==balance,"dismissing a code restores the filtered address book without a transaction"): return false
+	if not await tap("JuxinConversation_delivery") or not await tap("JuxinBack"): return false
+	if not check(handset.juxin.tab=="contacts" and part("JuxinSearch").text=="配送","a contact returns to the address book instead of the chat index"): return false
+	if not await tap("JuxinConversation_delivery") or not await tap("JuxinOrders"): return false
+	return check(handset.apps.market_shelf.view=="orders" and is_instance_valid(part("ParcelCounter")),"parcel chat deep-links to real orders")
+
+func purchase() -> bool:
+	var cash=c.social.cents()
+	if not await tap("MarketCategory_补给"): return false
+	var shelf=apps.market_shelf
+	var scroll=shelf.viewport
+	var field=apps.shop_search
+	await edit(field,"可颂")
+	if not check(is_instance_valid(part("MarketItem_sandwich")) and not is_instance_valid(part("MarketItem_water")),"search reaches other aisles without losing the selected category"): return false
+	if not await tap("Add_sandwich"): return false
+	if not check(apps.shop_search==field and field.text=="可颂" and part("DeliveryBasket").goods=={"sandwich":1},"adding from search keeps the field and one actual item"): return false
+	await edit(field,"")
+	if not await tap("ProductInfo_powerbank"): return false
+	if not check(is_instance_valid(part("ProductNotes_powerbank")) and part("ProductNotes_powerbank").is_visible_in_tree() and part("DeliveryBasket").goods=={"sandwich":1},"inspecting an item's use and capacity never adds it"): return false
+	if not await tap("ProductInfo_powerbank"): return false
+	if not await tap("Product_powerbank"): return false
+	var basket=part("DeliveryBasket")
+	var pay=part("StandardCheckout")
+	var direct=part("ExpressCheckout")
+	if not check(c.social.cents()==cash and basket.goods.size()==2 and basket.shipping==2 and pay.accessibility_name=="支付额外订单 ¥114" and direct.accessibility_name.contains("¥200"),"two quotes include exactly one fare and no money has moved"): return false
+	if not check(scroll.scroll_vertical>0 and scroll.get_global_rect().end.y<=basket.get_global_rect().position.y and c.panel.get_global_rect().encloses(pay.get_global_rect()) and c.panel.get_global_rect().encloses(direct.get_global_rect()),"both purchase buttons stay below, not on top of, the scrolling goods"): return false
+	var offset=scroll.scroll_vertical
+	if not await tap("DeliveryBasket") or not await tap("Remove_sandwich"): return false
+	if not check(part("DeliveryBasket").goods=={"powerbank":1} and part("StandardCheckout").accessibility_name=="支付额外订单 ¥101","removing one line requotes the remaining item"): return false
+	# Another participant may change the basket between mouse-down and
+	# mouse-up. The latter must not authorize the replacement quote.
+	var old=part("StandardCheckout")
+	var point_on_bill=old.get_global_transform_with_canvas()*(old.size*.5)
+	var motion=InputEventMouseMotion.new()
+	motion.position=point_on_bill; motion.global_position=point_on_bill; root.push_input(motion,true)
+	for down in [true,false]:
+		var event=InputEventMouseButton.new()
+		event.position=point_on_bill; event.global_position=point_on_bill
+		event.button_index=MOUSE_BUTTON_LEFT; event.pressed=down
+		root.push_input(event,true)
+		if down: c.request("five_delivery","add:water","phone_shop")
+		await step(8)
+	if not check(c.social.cents()==cash and part("StandardCheckout").accessibility_name=="支付额外订单 ¥103","a release on a replaced price cannot spend the new quote"): return false
+	if not await tap("Remove_water"): return false
+	if not await tap("DeliveryBasket"): return false
+	if not check(abs(scroll.scroll_vertical-offset)<=2,"closing the basket returns to the product position"): return false
+	if not await tap("StandardCheckout"): return false
+	var ledger=c.public.five_day.delivery
+	if not check(ledger.orders.size()==1 and ledger.cart.is_empty() and c.social.cents()==cash-10100,"one click buys one shared parcel for the exact displayed price"): return false
+	var receipt=part("Waybill1")
+	if not check(is_instance_valid(receipt) and receipt.number==ledger.orders.back().number and receipt.paid==101,"successful payment opens the corresponding original waybill"): return false
+	if not await tap("PhoneBack"): return false
+	if not check(shelf.view=="goods","Back from a paid order returns to the active shelf"): return false
+	if not await tap("PhoneBack") or not await tap("Open_juxin"): return false
+	handset.juxin.open_thread("delivery")
+	await step(8)
+	return check(apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text==receipt_number()) and apps.chat_body.find_children("*","Label",true,false).any(func(node):return node.text.contains("实付 ¥101")),"delivery conversation contains the same order number and fare-inclusive amount")
+
+func receipt_number() -> String:
+	return c.public.five_day.delivery.orders.back().number
+
+func other_apps() -> bool:
+	handset.open("home",false)
+	await step(10)
+	if not await opening_click(handset.device.clock_tap,"clock opens notification center") or not await tap("MarkAllNotices"): return false
+	if not check(c.services.notifications.unread()==0 and handset.juxin.unread_total()==0,"mark-all reconciles badges in the notification center and messenger"): return false
+	if not await tap("PhoneBack") or not await tap("Open_news"): return false
+	await edit(part("NewsSearch"),"103")
+	if not check(part("ReadNews_1").is_visible_in_tree() and not part("ReadNews_0").is_visible_in_tree() and not is_instance_valid(part("ReadNews_2")),"search returns the matching story and no future issues"): return false
+	if not await tap("ReadNews_1") or not await tap("SaveNews_1"): return false
+	if not check(handset.news.selected==1 and 1 in handset.news.read_ids and 1 in handset.news.bookmarks,"opening and saving a report keep the selected article"): return false
+	if not await tap("PhoneBack"): return false
+	if not check(part("NewsSearch").text=="103" and part("SaveNews_1").text.begins_with("已收藏"),"back restores the filter and bookmark"): return false
+	if not await tap("PhoneBack") or not await opening_click(handset.device.network_tap,"home network indicator"): return false
+	if not check(handset.settings.section=="network","signal bars open Wi-Fi and cellular settings"): return false
+	if not await tap("PhoneBack") or not await tap("PhoneBack"): return false
+	if not await opening_click(handset.device.battery_tap,"home battery indicator"): return false
+	if not check(handset.settings.section=="battery" and part("EnergyGauge").amount==c.phone_power.shown_percent(),"battery indicator opens the live power reading"): return false
+	if not await tap("PhoneBack") or not await tap("PhoneBack"): return false
+	if not await tap("Open_drone"): return false
+	var aircraft=c.aircraft.screen.hud
+	if not await opening_click(aircraft.find_child("DroneStore",true,false),"shop from the aircraft app"): return false
+	if not check(apps.shop_search.text=="无人机" and part("MarketItem_drone") and not part("MarketItem_water"),"the aircraft app brings the right goods into view"): return false
+	if not await tap("PhoneBack") or not await tap("Open_settings"): return false
+	await edit(part("PhoneSettingsSearch"),"电池")
+	var results=handset.settings.groups.back()[1]
+	if not await opening_click(results.find_child("Settings_电池",true,false),"open battery from settings search"): return false
+	return check(is_instance_valid(part("EnergyGauge")) and part("EnergyGauge").amount==c.phone_power.shown_percent(),"battery search opens the live gauge")
+
+func route():
+	game.set_process(true); game.pointer.engaged=true
+	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
+	var f=c.model.data.five_day
+	f.branches.network_repaired=true
+	f.history=["D1-01"]
+	Rules.enter(c.model,"D1-02")
+	var power=c.phone_power.ensure(1)
+	power.settings.airplane=false; power.settings.cellular=true; power.cellular_seconds=600.
+	c.phone_power.publish(); c.sync_state()
+	handset=c.handbook.phone; apps=handset.apps
+	handset.open("home",false)
+	await step(12)
+	if not await ready_phone(): return
+	var initial=c.social.cents()
+	if not await tap("Open_shop") or not await tap("Product_water"): return
+	if not check(is_instance_valid(part("MarketPreview")) and is_instance_valid(part("ProductNotes_water")) and part("ProductNotes_water").visible and not part("Add_water") and not part("StandardCheckout"),"before the original equipment order, product pictures open information only"): return
+	if not await tap("MarketPreview"): return
+	if not check(part("ParcelCounter") and not f.has("order") and f.get("delivery",{}).get("cart",{}).is_empty() and initial==c.social.cents(),"browsing does not place a story order, mutate the cart or spend"): return
+	c.close_panel()
+	f.order={"number":f.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}
+	f.history=["D1-01","D1-02","D1-03","D1-04"]
+	Rules.enter(c.model,"D1-05")
+	c.sync_state()
+	handset.open("home",false)
+	await step(12)
+	if not await chat() or not await purchase() or not await other_apps(): return
+	c.close_panel()
+	await step(8)

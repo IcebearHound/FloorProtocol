@@ -28,13 +28,15 @@ static func open_desk(apps_ui):
 	if apps_ui.phone.online(): apps_ui.store_section="商城"
 	apps_ui.phone.open("shop")
 
-func setup(ui):
+func setup(ui,parent: Control=null):
 	apps=ui; c=apps.c
 	name="WatchDesk"; size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation",9)
-	c.panel_body.add_child(self)
-	tab=apps.action(self,"",toggle)
-	tab.name="WatchCatalogue"
+	if parent==null:
+		c.panel_body.add_child(self)
+		tab=apps.action(self,"",toggle)
+		tab.name="WatchCatalogue"
+	else: parent.add_child(self)
 	rows=VBoxContainer.new(); rows.add_theme_constant_override("separation",12)
 	add_child(rows); rows.visible=c.rides.open_desk
 	refresh()
@@ -60,7 +62,7 @@ func refresh():
 	var fleet=c.public.get("watch_round",{})
 	var wallet=c.panel_body.find_child("MarketWallet",true,false)
 	if wallet: wallet.text="零钱  "+c.social.formatted()
-	tab.text="社区用车   ·   收起   −" if rows.visible else "社区用车   ·   平衡车 / 双座摩托   ＋"
+	if tab: tab.text="社区用车   ·   收起   −" if rows.visible else "社区用车   ·   平衡车 / 双座摩托   ＋"
 	for child in rows.get_children():
 		rows.remove_child(child); child.queue_free()
 	if not rows.visible: return

@@ -57,7 +57,11 @@ static func readout(chapter) -> Dictionary:
 	if prep.get("stock_received",false):
 		var status="响铃中" if prep.get("alarm_on",false) else "待机" if prep.get("alarm_tested",false) else "待测试"
 		alarm=[status,roundi(float(prep.get("alarm_energy",100))),chapter.targets.has("five_fixed_alarm")]
-	return {"link":power.wifi_status(),"wire":power.household_link(),"wan":power.wifi_online(),
+	var shipment=""
+	var order=view.get("five_day",{}).get("order",{})
+	if slots.is_empty() and order.get("status","")=="paid":
+		shipment=preload("res://scripts/campaign/phone_market.gd").story_status(order,int(view.day))
+	return {"link":power.wifi_status(),"wire":power.household_link(),"wan":power.wifi_online(),"shipment":shipment,
 		"connected":connected,"wifi":power.wifi_connected(),
 		"cell":power.cellular_in_use(),"supply":supply,"router":available,
 		"sockets":sockets,"fitted":cameras.size(),"live":live,"work":work,"coverage":coverage,
@@ -75,6 +79,8 @@ func setup(handset):
 	circuit.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	circuit.accessibility_name=view.supply+"，"+("路由器通电" if view.router else "路由器断电")+"，"+("家庭网络已连接" if view.wire else "家庭网络未连接")
 	rail.add_child(circuit)
+	if not view.shipment.is_empty():
+		device("camera","家用摄像头 ×2",view.shipment,-1,"配送进度",delivery_chat)
 	if not view.sockets.is_empty():
 		var feeds="%d 路在线   /   %d 个镜头"%[view.live,view.fitted]
 		if not view.coverage.is_empty(): feeds=view.coverage
@@ -105,6 +111,11 @@ func lens_grid(sockets: Array) -> GridContainer:
 
 func network():
 	phone.settings.navigate("network")
+
+func delivery_chat():
+	phone.apps.contact="delivery"
+	phone.juxin.return_tab="chat"; phone.juxin.return_offset=0
+	phone.open("messages")
 
 func locate():
 	phone.apps.track_place("five_fixed_alarm",true)

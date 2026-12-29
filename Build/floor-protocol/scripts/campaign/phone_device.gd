@@ -11,6 +11,9 @@ var motion: Tween
 var status: Label
 var clock_label: Label
 var signal_label: Control
+var clock_tap: Button
+var network_tap: Button
+var battery_tap: Button
 var island: Control
 var viewport: SubViewport
 var handset: Node3D
@@ -43,11 +46,49 @@ func setup(owner_phone):
 	island=preload("res://scripts/campaign/phone_island.gd").new(); island.phone=phone; island.position=Vector2(192,68); island.z_index=3; add_child(island)
 	var time_font=SystemFont.new(); time_font.font_names=PackedStringArray(["Arial"]); time_font.font_weight=600; clock_label.add_theme_font_override("font",time_font)
 	clock_label.add_theme_font_size_override("font_size",18); clock_label.add_theme_color_override("font_color",Color("e8f4ff")); clock_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	clock_tap=status_key("PhoneClock",76,85,clock_pressed)
+	network_tap=status_key("PhoneSignal",380,75,phone.settings.navigate.bind("network"))
+	battery_tap=status_key("PhoneBattery",456,50,phone.settings.navigate.bind("battery"))
+	for key in [network_tap,battery_tap]:
+		key.mouse_entered.connect(func():
+			key.tooltip_text=("电池设置" if key==battery_tap else "网络与连接")+"\n"+signal_label.tooltip_text)
 	var home=Button.new(); home.name="PhoneHomeGesture"; home.position=Vector2(215,790); home.size=Vector2(150,32); home.flat=true; home.tooltip_text="返回主屏幕"; home.pressed.connect(func(): phone.open("home")); add_child(home)
 	var gesture=StyleBoxFlat.new(); gesture.bg_color=Color("e1e3e6"); gesture.set_corner_radius_all(3)
 	home.draw.connect(func():home.draw_style_box(gesture,Rect2(9,15,132,5)))
 	var power=Button.new(); power.position=Vector2(548,200); power.size=Vector2(25,90); power.flat=true; power.tooltip_text="收起手机 · Tab / Esc"; power.pressed.connect(phone.c.close_panel); add_child(power)
 	hide()
+
+func status_key(id: String,x: int,width: int,action: Callable) -> Button:
+	var key=Button.new()
+	key.name=id
+	key.position=Vector2(x,64)
+	key.size=Vector2(width,44)
+	key.focus_mode=Control.FOCUS_NONE
+	key.flat=true
+	key.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	var hover=StyleBoxFlat.new()
+	hover.bg_color=Color("a2d7ff18"); hover.set_corner_radius_all(18)
+	key.add_theme_stylebox_override("hover",hover)
+	key.add_theme_stylebox_override("pressed",hover)
+	key.accessibility_name="电池设置" if id=="PhoneBattery" else "网络与连接" if id=="PhoneSignal" else "回到顶部"
+	key.pressed.connect(func():
+		if raised and phone.c.modal_key=="handbook" and phone.c.panel.visible: action.call())
+	add_child(key)
+	return key
+
+func clock_pressed():
+	if phone.c.handbook.page=="home":
+		phone.open("notifications")
+		return
+	var scroll=phone.c.panel_body.get_parent()
+	if phone.c.handbook.page=="juxin":
+		if phone.juxin.close_tools(): return
+		if is_instance_valid(phone.apps.chat_body):
+			scroll=phone.apps.chat_scroll
+			if scroll.scroll_vertical>0: phone.apps.jump.show()
+	elif phone.c.handbook.page=="shop" and is_instance_valid(phone.apps.market_shelf):
+		phone.apps.market_shelf.viewport.scroll_vertical=0
+	scroll.scroll_vertical=0
 
 static func material(color: Color,metallic: float=0.0) -> StandardMaterial3D:
 	var mat=StandardMaterial3D.new(); mat.albedo_color=color; mat.metallic=metallic; mat.roughness=.28; return mat
@@ -177,6 +218,10 @@ func present(animate: bool):
 	var start=lift if ongoing and visible else 0.0
 	if motion and not refresh: motion.kill()
 	var home=phone.c.handbook.page=="home" and phone.c.phone_power.level()>0
+	network_tap.visible=home; battery_tap.visible=home
+	clock_tap.visible=phone.c.handbook.page not in ["lock","setup","call","scan"] and phone.c.phone_power.level()>0
+	clock_tap.tooltip_text="通知中心" if home else "回到顶部"
+	clock_tap.accessibility_name=clock_tap.tooltip_text
 	set_display(handset,Display.HOME if home else Display.SLEEP)
 	var background=screen_background.get_theme_stylebox("panel")
 	background.bg_color=Color(0,0,0,.08) if home else preload("res://scripts/campaign/phone_glass_theme.gd").BACKGROUND

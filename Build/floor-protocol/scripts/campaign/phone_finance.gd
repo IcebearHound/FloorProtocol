@@ -19,9 +19,13 @@ static func composer(apps,right: Control,row: Control):
 	var target=0 if group else int(apps.contact.trim_prefix("peer:"))
 	var tray=VBoxContainer.new()
 	tray.name="GiftSheet"; tray.hide(); right.add_child(tray)
-	var toggle=red(apps,row,"红包",func(): tray.visible=not tray.visible)
+	var toggle=red(apps,row,"",func(): tray.visible=not tray.visible)
 	toggle.name="GivePacket"; toggle.size_flags_horizontal=Control.SIZE_SHRINK_END
-	toggle.custom_minimum_size.x=64
+	toggle.custom_minimum_size=Vector2(44,46)
+	toggle.icon=apps.Glass.glyph("packet")
+	toggle.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	toggle.expand_icon=true; toggle.add_theme_constant_override("icon_max_width",27)
+	toggle.tooltip_text="发红包"; toggle.accessibility_name="发红包"
 	toggle.autowrap_mode=TextServer.AUTOWRAP_OFF
 	toggle.disabled=not apps.phone.online() or (not group and not c.game.players.has(target))
 	var count=c.game.players.size()-1 if group else 1
@@ -43,6 +47,7 @@ static func composer(apps,right: Control,row: Control):
 	button.disabled=count<=0
 	button.size_flags_horizontal=Control.SIZE_SHRINK_END
 	button.custom_minimum_size.x=132
+	return tray
 
 static func packets(apps,parent: Control,inbox: bool):
 	var c=apps.c

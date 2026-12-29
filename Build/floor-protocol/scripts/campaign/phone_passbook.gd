@@ -68,8 +68,10 @@ func build(app) -> Label:
 			receipt(app,item)
 			return null
 		focus=""
-	var cover=Control.new()
-	cover.name="Passbook"; cover.custom_minimum_size.y=138
+	var cover=Panel.new()
+	cover.add_theme_stylebox_override("panel",a.Glass.plate(Color("0b3c33"),20))
+	cover.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
+	cover.name="Passbook"; cover.custom_minimum_size.y=114
 	c.panel_body.add_child(cover)
 	var art=TextureRect.new()
 	art.texture=load("res://assets/ui/registry/juxin_balcony.png")
@@ -78,28 +80,39 @@ func build(app) -> Label:
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	cover.add_child(art); art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var heading=a.text(cover,"我的零钱",18,Color("eed9a6"))
-	heading.position=Vector2(22,18); heading.size=Vector2(170,31)
+	heading.position=Vector2(22,12); heading.size=Vector2(170,31)
 	var balance=a.text(cover,c.social.formatted(),41 if c.social.formatted().length()<10 else 31,Color("fff8e0"))
-	balance.position=Vector2(20,48); balance.size=Vector2(240,65)
+	balance.position=Vector2(20,38); balance.size=Vector2(360,62)
 	balance.autowrap_mode=TextServer.AUTOWRAP_OFF
 	var actions=a.row(c.panel_body)
+	actions.add_theme_constant_override("separation",8)
 	for kind in ["pay","receive"]:
 		var button=a.action(actions,"支付" if kind=="pay" else "收款",app.show_code.bind(kind),"share_"+kind)
 		button.name="Passbook_"+kind
-		button.expand_icon=true; button.add_theme_constant_override("icon_max_width",24)
+		button.theme_type_variation=&"PhoneMint"
 		button.disabled=not phone.online()
+	a.action(actions,"借款抵押",app.borrow_page,"wallet").name="Borrow"
+	a.action(actions,"模拟股市",phone.open.bind("stocks"),"stocks")
+	for button in actions.get_children():
+		button.custom_minimum_size.y=70
+		button.expand_icon=true
+		button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		button.add_theme_constant_override("icon_max_width",27)
+		button.add_theme_font_size_override("font_size",16)
+		button.add_theme_constant_override("v_separation",3)
 	if not phone.online():
 		a.text(c.panel_body,"联网后才能收付款。账单可以离线看。",15,a.MUTED)
-	var shortcuts=a.row(c.panel_body)
-	a.action(shortcuts,"借钱与抵押",app.borrow_page).name="Borrow"
-	a.action(shortcuts,"模拟股市",phone.open.bind("stocks"),"stocks")
 	for item in c.social.pending:
 		var body=a.card(c.panel_body,item.name+" 请求收款",Money.money(int(item.cents)))
 		var row=a.row(body)
 		a.action(row,"确认支付",func(): c.social.request("approve",str(item.id)))
 		a.action(row,"拒绝",func(): c.social.request("decline",str(item.id)))
 	if ledger.is_empty():
-		a.text(c.panel_body,"暂无交易记录",17,a.MUTED)
+		var empty=a.text(c.panel_body,"暂无交易记录",16,a.MUTED)
+		empty.custom_minimum_size.y=90
+		empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		return balance
 	var strip=a.row(c.panel_body); strip.add_theme_constant_override("separation",3)
 	for i in 3:
@@ -134,7 +147,7 @@ func line(app,list,item: Dictionary):
 	var balance=Money.money(int(item.balance))
 	var button=Button.new()
 	button.name="Receipt_"+key.trim_prefix("wallet:")
-	button.custom_minimum_size.y=75
+	button.custom_minimum_size.y=69
 	button.tooltip_text=title+"\n"+amount+"  ·  余额 "+balance
 	button.accessibility_name=day_text(item)+"，"+button.tooltip_text
 	list.add_child(button)
@@ -147,7 +160,7 @@ func line(app,list,item: Dictionary):
 	var lines=VBoxContainer.new()
 	lines.mouse_filter=Control.MOUSE_FILTER_IGNORE; lines.add_theme_constant_override("separation",3)
 	button.add_child(lines); lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lines.offset_left=13; lines.offset_right=-13; lines.offset_top=10
+	lines.offset_left=13; lines.offset_right=-13; lines.offset_top=7
 	var top=a.row(lines)
 	top.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var nameplate=a.text(top,title,18)

@@ -2,22 +2,46 @@ extends RefCounted
 var c
 func page(phone):
 	var p=c.game.local_player
-	phone.line("姓名与服饰",23)
-	var preview=build_preview(p)
-	phone.line("姓名",16)
-	var name_field=LineEdit.new(); name_field.name="CharacterName"; name_field.text=p.name_tag; name_field.max_length=16; name_field.custom_minimum_size=Vector2(0,44); name_field.placeholder_text="请输入姓名"; c.panel_body.add_child(name_field)
-	phone.line("衣着",16)
-	var clothes=OptionButton.new(); clothes.name="CharacterOutfit"; clothes.custom_minimum_size=Vector2(0,44)
+	var a=phone.apps
+	var columns=a.row(c.panel_body)
+	var stage=PanelContainer.new()
+	stage.custom_minimum_size.x=146
+	stage.add_theme_stylebox_override("panel",a.Glass.plate(Color("233844"),20,5))
+	columns.add_child(stage)
+	var preview=build_preview(p,stage)
+	var fields=VBoxContainer.new()
+	fields.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	fields.add_theme_constant_override("separation",9); columns.add_child(fields)
+	a.text(fields,"姓名",16,a.MUTED)
+	var name_field=LineEdit.new()
+	name_field.name="CharacterName"; name_field.text=p.name_tag
+	name_field.max_length=16; name_field.custom_minimum_size.y=46
+	name_field.placeholder_text="请输入姓名"; fields.add_child(name_field)
+	a.text(fields,"衣着",16,a.MUTED)
+	var clothes=OptionButton.new()
+	clothes.name="CharacterOutfit"; clothes.custom_minimum_size.y=46
 	for name in c.wardrobe.LABELS: clothes.add_item(name)
-	clothes.select(p.home_outfit); c.panel_body.add_child(clothes)
+	clothes.select(p.home_outfit); fields.add_child(clothes)
 	clothes.item_selected.connect(func(index): preview.home_outfit=index; c.wardrobe.apply_outfit(preview))
 	var save=func(): c.request("character",JSON.stringify({"name":name_field.text,"outfit":clothes.selected}))
-	var button=phone.button("保存姓名与服饰",save); button.name="SaveCharacter"; c.panel_body.add_child(button)
+	fields.add_spacer(false)
+	var button=a.action(fields,"保存姓名与服饰",save)
+	button.name="SaveCharacter"; button.theme_type_variation=&"PhoneMint"
+	button.custom_minimum_size.y=48
 	name_field.text_submitted.connect(func(_text): save.call())
-	phone.line("姓名和衣着属于自己的角色，保存后同步给队友。",16)
+	var turn=a.row(c.panel_body)
+	var rotate=func(angle: float):
+		var tween=stage.create_tween()
+		tween.tween_property(preview.avatar,"rotation:y",angle,.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for direction in [["正面",-.2],["侧面",PI*.5],["背面",PI]]:
+		var option=a.action(turn,direction[0],rotate.bind(direction[1]))
+		option.tooltip_text="查看"+direction[0]
+	var detail=a.text(c.panel_body,"保存后，队友会看到新的姓名和衣着。",16,a.MUTED)
+	detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-func build_preview(p) -> Dictionary:
-	var box=SubViewportContainer.new(); box.name="CharacterPreview"; box.custom_minimum_size=Vector2(0,240); box.stretch=true; box.mouse_filter=Control.MOUSE_FILTER_IGNORE; c.panel_body.add_child(box)
+func build_preview(p,parent: Control=null) -> Dictionary:
+	if parent==null: parent=c.panel_body
+	var box=SubViewportContainer.new(); box.name="CharacterPreview"; box.custom_minimum_size=Vector2(0,240); box.stretch=true; box.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(box)
 	var view=SubViewport.new(); view.size=Vector2i(430,240); view.own_world_3d=true; view.transparent_bg=true; box.add_child(view)
 	var stage=Node3D.new(); view.add_child(stage)
 	var actor=load("res://scripts/staff_avatar.gd").new(); actor.name="PreviewActor"; stage.add_child(actor); actor.build(false,p.role,p.avatar.appearance)

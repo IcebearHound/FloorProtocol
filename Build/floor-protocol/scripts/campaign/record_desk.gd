@@ -154,8 +154,25 @@ func render():
 	if fixed.is_empty() or selected.is_empty() or book.rows[selected].fact not in Index.Negative.FRAMES:
 		state.erase("negative")
 	if selected.is_empty():
-		var note=hint(self,"还没有留下线索。" if mode=="facts" else "还没和人说过话。",24)
-		note.custom_minimum_size.y=340; note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var center=VBoxContainer.new()
+		center.custom_minimum_size.y=456
+		center.alignment=BoxContainer.ALIGNMENT_CENTER
+		center.add_theme_constant_override("separation",15)
+		add_child(center)
+		var icon=TextureRect.new()
+		icon.texture=apps.Glass.glyph("records" if mode=="facts" else "talk")
+		icon.modulate=apps.ACCENT
+		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size.y=68
+		center.add_child(icon)
+		var note=hint(center,"还没有留下线索" if mode=="facts" else "还没有对话记录",24,apps.INK)
+		note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var tip="核验过的线索会收在这里，可以并排对照。" if mode=="facts" else "与邻居交谈或通话后，可以在这里回看原话。"
+		hint(center,tip,17,apps.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var next=apps.action(center,"查看"+apps.phone.app_title("tasks"),apps.phone.open.bind("tasks"),"tasks")
+		next.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		next.custom_minimum_size=Vector2(194,48); next.theme_type_variation=&"PhonePrimary"
 		return
 	for id in captures.keys():
 		if id not in [selected,fixed]: captures.erase(id)

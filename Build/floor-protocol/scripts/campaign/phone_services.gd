@@ -47,7 +47,7 @@ func route(sender: int,to: int,body: String,emoji: String,nonce: int):
 	var now=Time.get_ticks_msec()
 	if now<int(cooldowns.get(sender,0)): reject(sender,"发送太快，请稍后重试。"); return
 	cooldowns[sender]=now+600
-	var entry={"from":sender,"to":to,"nonce":nonce,"name":str(c.game.roster.get(sender,{}).get("name",c.game.players[sender].name_tag)).left(24),"body":clean,"emoji":emoji,"time":Time.get_time_string_from_system().left(5)}
+	var entry={"from":sender,"to":to,"nonce":nonce,"name":str(c.game.roster.get(sender,{}).get("name",c.game.players[sender].name_tag)).left(24),"body":clean,"emoji":emoji,"time":c.handbook.phone.time_text()}
 	for id in c.game.players:
 		if to!=0 and id not in [sender,to]: continue
 		if not c.phone_power.online(id): continue
@@ -66,15 +66,22 @@ func rejected(reason: String):
 func delivered(entry: Dictionary):
 	notifications.services=self
 	messages.append(entry)
-	if int(entry.from)!=multiplayer.get_unique_id():
+	var own=int(entry.from)==multiplayer.get_unique_id()
+	var thread="team" if int(entry.to)==0 else "peer:"+str(entry.to if own else entry.from)
+	var phone=c.handbook.phone
+	if own:
+		# Local host delivery is synchronous; wait until send() has returned
+		# its nonce. A new draft, quick reply or another thread is unrelated.
+		phone.apps.acknowledge.call_deferred(thread,int(entry.get("nonce",0)))
+		error=""
+	else:
+		var reading=c.panel.visible and c.handbook.page=="juxin" and phone.juxin.tab=="chat" and is_instance_valid(phone.apps.chat_body) and phone.apps.contact==thread
 		var preview=str(entry.body)
 		if preview.is_empty() and EMOJI.has(str(entry.emoji)): preview="["+str(EMOJI[str(entry.emoji)][0])+"]"
-		notifications.push("sms:%s:%s:%s"%[entry.from,entry.get("nonce",0),entry.time],"新短信 · "+str(entry.name),preview,"messages",str(entry.name),true,"peer:"+str(entry.from))
+		notifications.post_chat(entry,thread,preview,not reading)
+		if not reading: unread[thread]=int(unread.get(thread,0))+1
 	if messages.size()>300: messages.pop_front()
-	var key="team" if int(entry.to)==0 else "peer:"+str(entry.to if int(entry.from)==multiplayer.get_unique_id() else entry.from)
-	var phone=c.handbook.phone
-	if int(entry.from)!=multiplayer.get_unique_id() and not (c.panel.visible and c.handbook.page=="juxin" and phone.juxin.tab=="chat" and not phone.juxin.showing_code and phone.apps.contact==key): unread[key]=int(unread.get(key,0))+1
-	error=""; revision+=1
+	revision+=1
 
 func facts() -> Dictionary:
 	var result=c.public.get("evidence",{}).duplicate(true)
@@ -98,7 +105,8 @@ func _process(_delta):
 		session=c.boot_generation; notifications.reset(); messages.clear(); unread.clear(); cooldowns.clear(); revision+=1; initialized=false
 		var apps=c.handbook.phone.apps
 		apps.record_state.clear(); apps.record_target=""
-		apps.contact=""; apps.drafts.clear(); apps.pending_message=""; error=""
+		apps.contact=""; apps.drafts.clear(); apps.pending_drafts.clear(); apps.error_contact=""; error=""
+		apps.phone.juxin.queries.clear(); apps.phone.juxin.unread_only=false
 	if not initialized:
 		album="user://evidence/"+str(c.public.get("evidence_album",c.public.get("seed",0)))
 		DirAccess.make_dir_recursive_absolute(album)
