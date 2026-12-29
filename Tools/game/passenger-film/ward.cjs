@@ -493,10 +493,10 @@ module.exports = function ward(a) {
   function nightfall(u) {
     const frame=Math.round(u*endCard.frames);
     if(frame>=cutIn&&frame<cutOut)return afterHours(frame-cutIn);
-    // Hold the identical station card across the insert. When it comes
-    // back, the thirteenth light is still on but the window is empty.
+    // The station card resumes after the hit. The thirteenth light is
+    // still on but the window is empty.
     const returned=frame>=cutOut;
-    const t=returned?3.45:frame*3.48/91;
+    const t=returned?3.45+(frame-cutOut)/48:frame*3.48/91;
     box(0,0,1280,720,gradient(0,612,ink,sea));
     dot(1065,147,124,'#ffe08a15'); dot(1065,147,101,'#ffe08a20'); dot(1065,147,85,paper);
     dot(1032,121,76,'#164d52');
@@ -547,8 +547,7 @@ module.exports = function ward(a) {
       for(const x of [-246,246])for(const y of [-51,84])rivet(x,y,4);
     });
   }
-  // The line has finished before we cut to the bunk. No graphics or
-  // captions are interposed between the first touch and contact.
+  // The line has finished. The empty room and the hit share one full frame.
   nightfall.fullFrame=u=>{
     const frame=Math.round(u*endCard.frames);
     return frame>=cutIn&&frame<cutOut;

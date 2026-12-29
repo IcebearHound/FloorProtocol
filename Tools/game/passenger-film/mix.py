@@ -1,6 +1,4 @@
-"""The station PA, original foley and the bedroom's own knock recordings.
-The voice at the bedside is clipped from the instruction to close the door.
-"""
+"""The station PA, original foley and the bedroom's own knock recordings."""
 import argparse
 import json
 import subprocess
@@ -15,7 +13,6 @@ EDGES = np.cumsum([0] + [shot["frames"] for shot in CUT]) / FPS
 RNG = np.random.default_rng(7020)
 MIX = np.zeros((round(EDGES[-1] * RATE), 2), "float32")
 IN, OUT = EDGES[7] + np.array(CUT[7]["insert"]) / FPS
-RIGHT, LEFT = EDGES[7] + np.array(CUT[7]["brace"]) / FPS
 LAUNCH = EDGES[7] + CUT[7]["launch"] / FPS
 STRIKE = EDGES[7] + CUT[7]["contact"] / FPS
 
@@ -74,7 +71,7 @@ def bedroom_sounds(project, ffmpeg):
     tracks = {}
     folders = {
         project / "assets/night_round": ["room_knock", "room_answer", "room_extra",
-                                         "paper_throat", "drawer_catch", "foil_press"],
+                                         "paper_throat", "drawer_catch"],
         project / "assets/audio": ["attack_breath", "attack_hit", "cloth"],
         Path(__file__).with_name("plates"): ["intake"],
     }
@@ -88,67 +85,28 @@ def bedroom_sounds(project, ffmpeg):
     return tracks
 
 
-def whisper(line):
-    # Keep the exact syllables of '从里面'. Replace the periodic source
-    # with air, following the local spectral envelope of the PA recording.
-    syllables = line[round(4.053 * RATE):round(4.467 * RATE)]
-    span, stride = 1536, 240
-    win = np.hanning(span)
-    pad = np.pad(syllables, span//2)
-    duration = .716
-    layer = np.zeros(round(duration*RATE) + span)
-    kernel = np.hanning(13)
-    kernel /= kernel.sum()
-    rng = np.random.default_rng(13)
-    for pos in range(0, round(duration * RATE), stride):
-        source = int(pos * len(syllables) / (duration * RATE))
-        segment = pad[source:source+span] * win
-        power = np.abs(np.fft.rfft(segment))**2
-        tube = np.sqrt(np.convolve(power, kernel, mode="same"))
-        air = np.fft.rfft(win * rng.normal(size=span))
-        air /= np.sqrt(np.sum(win**2))
-        layer[pos:pos+span] += win * np.fft.irfft(tube * air)
-    layer = layer[span//2:-span//2]
-    voice = np.interp(np.linspace(0, len(syllables)-1, len(layer)), np.arange(len(syllables)), syllables)
-    tail = np.minimum(1., np.minimum(seconds(duration)/.019, (duration-seconds(duration))/.044))
-    layer = (layer + .39*voice) * tail
-    layer = .31 * np.tanh(layer*.246/np.sqrt(np.mean(layer**2)))
-    stamp(IN+2.234, layer, 1., .59)
-    stamp(IN+2.261, layer, .29, -.86)
-
-
 def impact(tracks):
-    # The ticket falls. Everything, including the carriage fan, holds
-    # still while she draws back her shoulders. No cut to the card.
-    quiet = round((LAUNCH-.23)*RATE)
-    cut = round((LAUNCH-.057)*RATE)
-    MIX[quiet:cut] *= np.linspace(1, 0, cut-quiet)[:, None]
-    MIX[cut:round(OUT*RATE)] = 0.
+    # Room tone continues right up to the first frame of the attack. The
+    # rasp, sleeves and springs all arrive together, without a warning cue.
+    start = round(LAUNCH * RATE)
+    insert(LAUNCH, tracks["cloth"], .135, .64, 1.19)
+    wire = tracks["wire"][round(.154*RATE):round(.976*RATE)]
+    insert(LAUNCH, wire, .353, .18, 1.11)
+    intake = tracks["intake"][round(.208*RATE):round(.935*RATE)]
+    insert(LAUNCH, intake, .388, -.27, .89, True)
+    insert(LAUNCH, intake, .265, .47, .613, True)
+    hush(LAUNCH, .266, 212, .112)
 
-    # Her hands let go of the quilt three frames apart. The springs
-    # unload on the way in, before the weight hits the pillow.
-    insert(LAUNCH+.035, tracks["cloth"], .162, .63, 1.21)
-    insert(LAUNCH+.17, tracks["cloth"], .137, -.76, 1.08)
-    wire = tracks["wire"][round(.112*RATE):round(1.19*RATE)]
-    insert(LAUNCH+.14, wire, .37, .22, .82)
-    hush(LAUNCH+.052, .466, 212, .111)
-    insert(STRIKE-.027, tracks["attack_hit"], .36, -.06, .79)
-    insert(STRIKE+.014, tracks["room_extra"], .255, .34, .87)
-    knock(STRIKE, 65, .18, 0, .14)
-    # Reverse the wet intake so it catches at the teeth on contact. The two
-    # speeds drift apart on the way in; a second dry rasp follows the lens.
-    intake = tracks["intake"][round(.208*RATE):round(.984*RATE)]
-    insert(STRIKE-.119, intake, .406, -.31, .883, True)
-    insert(STRIKE+.013, intake, .29, .46, .587, True)
-    insert(STRIKE+.056, tracks["attack_breath"], .228, -.16, 1.1)
-    insert(STRIKE+.396, tracks["cloth"], .174, .42, 1.20)
-    strain(STRIKE+.23, .47, .095, .04)
-
-    # The image closes over the lens two frames before the card comes back.
-    left, right = round((OUT-6/FPS)*RATE), round((OUT-2/FPS)*RATE)
+    # The pillow gives way four frames later. Carry the same breath
+    # through the hit, then cut it off as the frame goes black.
+    insert(LAUNCH, tracks["attack_hit"][round(.021*RATE):], .298, -.06, .765)
+    knock(STRIKE, 65, .192, 0, .134)
+    insert(STRIKE, tracks["room_extra"], .255, .34, .87)
+    insert(STRIKE, tracks["attack_breath"], .228, -.16, 1.1)
+    strain(STRIKE+.12, .43, .088, .04)
+    left, right = round((OUT-7/FPS)*RATE), round((OUT-5/FPS)*RATE)
     MIX[left:right] *= np.linspace(1, 0, right-left)[:, None]
-    # Round off coincident transients locally. Do not duck the instructions.
-    hit = MIX[cut:right]
+    hit = MIX[start:right]
     hit[:] = .78*np.tanh(hit/.847)
     MIX[right:] = 0.
     knock(OUT+.07, 476, .052, -.24, .025)
@@ -239,15 +197,6 @@ def room(tracks):
     insert(IN+.155, tracks["drawer_catch"], .182, -.68, .62)
     insert(IN+.604, tracks["paper_throat"], .196, -.33, .726)
     insert(IN+.922, tracks["cloth"], .091, -.52, .91)
-    insert(RIGHT-.55, tracks["attack_breath"], .103, .8, .83, True)
-    insert(RIGHT-.042, tracks["foil_press"], .078, .51, .74)
-    for grab, pan, pitch in [(RIGHT, .52, 73), (LEFT, -.36, 62)]:
-        insert(grab-.142, tracks["cloth"], .106, pan, .84)
-        knock(grab+.022, pitch, .112, pan, .092)
-        strain(grab, .58, .068, pan)
-    hush(RIGHT-.46, 1.81, 140, .04, .64)
-    insert(LAUNCH-.708, tracks["paper_throat"], .173, -.63, 1.21)
-    strain(LAUNCH-.79, .62, .039, .11)
     impact(tracks)
 
 
@@ -271,8 +220,6 @@ def narration(ffmpeg, takes):
             raise ValueError(f"Voice crosses cut {i}")
         sample = sample / np.sqrt(np.mean(sample**2))
         sample = np.tanh(sample * .219) * .58
-        if i == 6:
-            whisper(sample)
         stamp(at, sample, 1.)
         for delay, gain, pan in [(.026, .097, -.68), (.049, .084, .73), (.081, .048, .35), (.122, .03, -.3)]:
             stamp(at+delay, sample, gain, pan)

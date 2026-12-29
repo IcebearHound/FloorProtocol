@@ -3,14 +3,16 @@
 const {createCanvas}=require('@napi-rs/canvas');
 const {sin,cos,ramp,bump}=require('./press.cjs');
 module.exports=function bedside(a,coupon,cut) {
-  const {c,frame,box,line,group,p,oval,dot,fade,mask,gradient,center,num,rivet}=a;
+  const {c,frame,box,line,group,p,dot,fade,mask,gradient,center,num,rivet}=a;
   const lunge=require('./lunge.cjs')(a,cut);
   const black='#02080d',iron='#142832',edge='#254048',aqua='#52716e',wet='#091820';
   const gleam='#c6a05d';
-  const grit=createCanvas(640,360),surface=grit.getContext('2d');
-  for(let i=0;i<20500;i++){
+  // Keep the film grain moving even when the bedding is still. A run of
+  // duplicate Theora frames can hold the first *following* pose in a player.
+  const grit=createCanvas(704,424),surface=grit.getContext('2d');
+  for(let i=0;i<26500;i++){
     surface.fillStyle=i%6?'#0307124c':'#c8d1a21d';
-    surface.fillRect((i*53.61)%640,(Math.sin(i*151.11)+1)*563%360,1.15,.71);
+    surface.fillRect((i*53.61)%704,(Math.sin(i*151.11)+1)*563%424,1.15,.71);
   }
 
   // The familiar amber latch and mail slot, seen from the pillow.
@@ -50,14 +52,9 @@ module.exports=function bedside(a,coupon,cut) {
       box(-44,115,142,9,edge);
       box(-156,202,310,5,edge);
       box(-166,234,330,6,gleam);
-      // The feet do not move past the door. They are gone on the third beat.
-      if(t<1.32){
-        for(const x of [-59,5])box(x,234,47,6,black);
-      }
       box(-169,-232,2,472,'#987345');
       box(165,-232,1,472,'#987345');
       p('M-168 242H166L219 296H-316Z','#d7a4674c');
-      if(t<1.32)p('M-23 241H55L90 297H-13ZM-69 241H-25L-53 293H-158Z','#08111aca');
       for(let i=0;i<5;i++)box(-219,243+i*8,395+i*16,2,'#dec08319');
     },.935,0,.938);
     // The empty bunk opposite. A silhouette must break these straight lines.
@@ -93,7 +90,7 @@ module.exports=function bedside(a,coupon,cut) {
   }
 
   function sheets(time) {
-    // The same quilt edge drives the fold, palm shadows and wrist anchors.
+    // No grip marks or other movement before the hit.
     const seam=offset=>lunge.seam(time,offset);
     p(seam(0)+'V800H-90Z',gradient(410,724,'#345552','#16313b','#05141e'));
     p(seam(59)+'V820H-90Z',gradient(452,706,'#1e3c43','#0a202d','#07121c'));
@@ -106,20 +103,11 @@ module.exports=function bedside(a,coupon,cut) {
         p('M3 9Q-11 52 7 94L-2 157L18 231','#6b938640',1.6);
       },1,-.082*i);
     }
-    for(const [i,x] of lunge.holds.entries()){
-      const y=lunge.hem(x,time);
-      fade(time.weight[i],()=>group(x,y,()=>{
-        oval(1,27,78,27,'#020c1491');
-        p('M-84 47L-50 21L-110 41L-34 8L1 31L54 3L111 41L42 24L93 65L22 36L26 151L-5 42L-76 102L-43 41Z','#061926b9');
-        p('M-65 42L-109 94L-54 49M37 32L76 87L44 40','#3d5f5d');
-      }));
-    }
   }
   function ticket(t,drop) {
     const lift=ramp(t,.61,1.34);
     if(!lift||drop>=1)return;
-    // Pivot into reading position from the left. When the head clears
-    // the hem the hand gives way, tilting the slip in the other direction.
+    // Hold the slip in reading position right up to the first attack frame.
     group(-198*(1-lift)-128*drop,551*(1-lift)+366*drop,()=>{
       p('M-66 556L36 470L145 496L177 522Q138 568 111 581L56 673H-51Z','#996940');
       p('M46 474L55 545L111 556L46 623L11 603Z','#ae8052');
@@ -167,24 +155,31 @@ module.exports=function bedside(a,coupon,cut) {
   const shutter=createCanvas(frame.width,frame.height),gate=shutter.getContext('2d');
   return function bedsideFrame(n) {
     const time=lunge.pose(n);
-    const interval=.18*bump(time.k,-17,-15,-12,-10)
-      +.32*bump(time.k,1,5,9,12)+.24*bump(time.h,1,3,5,8)
-      +.3*bump(time.h,10,13,15,17);
+    // Never expose the empty bedroom and the onrushing face together.
+    const interval=.18*bump(time.k,-1,0,2,4)+.19*bump(time.h,1,3,5,8);
     if(interval>0) {
       const samples=7;
       for(let i=0;i<samples;i++) {
-        expose(lunge.pose(n+interval*(i/(samples-1)-.5)));
+        const dt=interval*(i/(samples-1)-(time.k===0?0:.5));
+        expose(lunge.pose(n+dt));
         gate.globalAlpha=1/(i+1);
         gate.drawImage(frame,0,0);
       }
       c.drawImage(shutter,0,0,1280,720);
     }else expose(time);
-    c.drawImage(grit,0,0,1280,720);
+    const dim=1-ramp(n,0,5)+time.dark;
+    fade(dim,()=>box(0,0,1280,720,black));
+    c.drawImage(grit,n*29%64,n*17%64,640,360,0,0,1280,720);
+    // A few flecks crossing the projector aperture, not silhouettes in the room.
+    for(let i=0;i<23;i++){
+      const x=18+(i*53+17*sin(i*42+n*.038)+138*n*.003)%1244;
+      const y=16+(i*233+n*(1.3+.23*(i%6)))%689;
+      dot(x,y,i%3===0?1.61:.96,i%5?'#afc6a632':'#d2e1b54d');
+    }
     const shade=c.createRadialGradient(666,336,161,651,331,775);
     shade.addColorStop(0,'#00000000');
     shade.addColorStop(.59,'#00040823');
     shade.addColorStop(1,'#00030ab5');
     box(0,0,1280,720,shade);
-    fade(1-ramp(n,0,5)+time.dark,()=>box(0,0,1280,720,black));
   };
 };

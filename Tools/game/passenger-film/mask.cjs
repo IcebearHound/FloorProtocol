@@ -11,7 +11,6 @@ module.exports=function mask(a,project){
   return function head(pose,time){
     const [cx,cy,cz,yaw,pitch,roll]=pose;
     const {k,h}=time;
-    if(k<-39)return;
     const scale=775/cz;
     const sy=sin(yaw),cyaw=cos(yaw),sp=sin(pitch),cp=cos(pitch),sr=sin(roll),cr=cos(roll);
     // Turn about the ear plane. A foreground nose leads; the open chin
@@ -21,13 +20,14 @@ module.exports=function mask(a,project){
       const Y=cp*y-sp*D;
       return project([cx+cr*X-sr*Y,cy+sr*X+cr*Y,cz+sp*y+cp*D+48]);
     }
-    const whisper=.12*bump(k,-35,-31,-29,-27)+.18*bump(k,-26,-24,-22,-19);
-    const jaw=whisper+.059*bump(k,-12,-7,-5,2)+.12*ramp(k,0,4)
-      +.88*ramp(k,4,10)-.58*bump(h,2,6,6,10);
-    const back=29*jaw*jaw,fall=95*jaw,open=ramp(k,0,8);
-    const backSwing=bump(k,0,7,11,18),spill=ramp(h,0,7);
+    // She enters mid-scream. The jaw drops on the same stroke as the
+    // shoulders; after impact the hair catches up, but the jaw stays open.
+    const open=ramp(k,-1,3);
+    const jaw=.27+.73*open-.14*ramp(h,2,9);
+    const back=29*jaw*jaw,fall=95*jaw;
+    const backSwing=bump(k,-2,1,3,9),spill=ramp(h,0,6);
     const air=backSwing*1.1-spill*.47;
-    const sheer=54*backSwing-29*spill+12*bump(k,-18,-15,-12,-5);
+    const sheer=59*backSwing-33*spill;
     const chin=99+fall;
     const depth=(x,y)=>.0044*x*x+Math.max(0,-y-48)*.23
       +Math.max(0,y-69)*.13+back*ramp(y,53,chin)-5;
@@ -55,7 +55,7 @@ module.exports=function mask(a,project){
       }
       return {fill,line,oval,path};
     }
-    const {fill,line,oval,path}=brush();
+    const {fill,line,path}=brush();
     // Hair is anchored at the scalp. Its tips stay behind when the
     // shoulders launch, then come past the cheeks when the head stops.
     const cap=brush((x,y)=>54+Math.max(y,0)*(.11+.84*air));
@@ -115,24 +115,13 @@ module.exports=function mask(a,project){
       line('#183d409e',.64,[-15,-14],[-15,-27],[-24,-34],[-22,-44]);
       line('#173334ba',.45,[-36,13],[-36,26],[-42,31],[-38,41],[-39,53+fall*.14]);
       mouth();
-      // Light reaches her in a narrow stripe. At first the only things
-      // readable under the fringe are the pins and the slits of the eyes.
-      fade(.56*(1-ramp(k,-15,-7))+.33*(1-open),()=>p(contour,'#020b13'));
       fill('#01081073',[3,-121],[46,51],[25,chin],[83,chin],[119,-114]);
-      // She looks up through the shadow of the bunk before her chin clears
-      // it. The bare eye catches the light a beat before the rest of her.
-      const rim=10+open*177;
-      fade(.81*(1-open),()=>fill('#03121b',[-90,rim+29],[-24,rim],[58,rim-4],[114,rim-13],
-        [123,chin+12],[-112,chin+12]));
-      fade(bump(k,-9,-6,-1,4),()=>oval(wax,-36,-1.4,2.21,2.36));
     });
 
     function socket(s){
       const q=brush(0,s),near=s<0;
-      const lift=ramp(k,-12+(near?0:4),-9+(near?0:4));
-      const wide=bump(k,2,8,12,18)+.71*ramp(h,6,10);
-      const lid=lift*(.35+.58*wide-.08*bump(k,-4,-1,0,3))*(near?1:.73);
-      const find=ramp(k,-8+(near?0:1),-6+(near?0:1));
+      const find=ramp(k,near?-.5:0,near?1.65:2.2);
+      const lid=(.42+.57*find-.20*ramp(h,2,7))*(near?1:.73);
       const y=near?0:-1.8;
       q.fill(blue,[4,-18],[14,-25,42,-37,79,-36],[74,-2],[58,18,37,32],[16,18]);
       q.fill(ink,[7,-6],[14,-21,55,-31,77,-17],[69,11,46,19],[19,17,13,8]);
@@ -141,27 +130,23 @@ module.exports=function mask(a,project){
       q.line(blue,1.21,[20,20],[38,33,58,16]);
       q.fill(ink,[11,-21],[26,-26,52,-36,76,-30],[49,-33,36,-23,11,-16]);
       q.line(shade,1.2,[12,-24],[26,-31,50,-34]);
-      // A pale sliver surfaces in each socket, asymmetrically. The gaze
-      // finds the viewer before the shoulders move. On contact the last
-      // of the light is sucked out of the sclera, leaving its reflection.
+      // The eyes find us in flight. The pupils dilate on contact.
       const top=y-10.7*lid,base=y+13.4*lid;
       const rim=q.path([[17,y+2],[32,top+2,49,top-6,58,y-4],[50,base-1,31,base+2,17,y+2]]);
-      if(lid>.02){
-        const x=36+lerp(11,0,find)+s*7*yaw,py=y-6*(1-find)-1.1+1.4*cos(h*.51)*open;
-        const iris=5.3-2.57*ramp(k,1,7)+9.34*ramp(h,0,5);
-        p(rim,near?'#c6d2b2':'#869e98');
-        clip(rim,()=>{
-          q.oval(jade,x,py,iris+3.4,iris+3.8);
-          q.oval(blue,x,py,iris+1.4,iris+1.8);
-          q.oval('#6a8879',x,py+.35,iris+.87,iris+.91);
-          q.oval(voidInk,x,py,iris,iris);
-          q.line('#41605eae',.48,[18,y+1],[24,y],[25,y-1],[27,y]);
-          q.line('#41605e94',.41,[58,y-3],[50,y],[46,y+4],[44,y+4]);
-          q.fill('#05181c68',[11,y],[24,top-7,58,top-11,68,y-7],[57,y-2],[46,top+6,31,top+4,16,y+2]);
-          fade(ramp(h,3,7),()=>p(rim,voidInk));
-          q.oval(wax,x+.99*s,py-1,.86+.61*spill,1.37+.87*spill);
-        });
-      }
+      const x=36+lerp(11,0,find)+s*7*yaw,py=y-6*(1-find)-1.1+1.4*cos(h*.51)*open;
+      const iris=5.3-2.57*find+9.34*ramp(h,0,5);
+      p(rim,near?'#c6d2b2':'#869e98');
+      clip(rim,()=>{
+        q.oval(jade,x,py,iris+3.4,iris+3.8);
+        q.oval(blue,x,py,iris+1.4,iris+1.8);
+        q.oval('#6a8879',x,py+.35,iris+.87,iris+.91);
+        q.oval(voidInk,x,py,iris,iris);
+        q.line('#41605eae',.48,[18,y+1],[24,y],[25,y-1],[27,y]);
+        q.line('#41605e94',.41,[58,y-3],[50,y],[46,y+4],[44,y+4]);
+        q.fill('#05181c68',[11,y],[24,top-7,58,top-11,68,y-7],[57,y-2],[46,top+6,31,top+4,16,y+2]);
+        fade(ramp(h,3,7),()=>p(rim,voidInk));
+        q.oval(wax,x+.99*s,py-1,.86+.61*spill,1.37+.87*spill);
+      });
       q.line(voidInk,1.61,[16,y+3],[31,top+2,49,top-6,60,y-5]);
       q.line(near?shade:blue,.77,[23,y+5],[44,base+6,57,y-.4]);
       q.fill(ink,[14,3],[22,10,46,19,62,4],[46,30,23,19,14,3]);
@@ -187,7 +172,7 @@ module.exports=function mask(a,project){
         [15,top-9,x,top+2,x+2,corner],[x-8,67+fall*.76,twist+22,end+6,twist,end+7],
         [twist-19,end+6,-x-3,62+fall*.43,-x-1,corner]);
       p(opening,voidInk);
-      if(gape>.15)clip(opening,()=>{
+      clip(opening,()=>{
         lip.fill('#15141a',[-39,top+2],[-13,top+9,36,top+1],[41,top+29],
           [27,top+16,24,top+15,18,top+30],[16,top+14,-26,top+5,-33,top+32]);
         lip.fill('#15141a',[twist-31,end+7],[twist-21,end-20,twist+5,end-31,twist+29,end+6]);
@@ -218,9 +203,9 @@ module.exports=function mask(a,project){
     }
 
     // The two hair slides are the only warm highlights as she comes forward.
-    // Long locks uncover the eyes on the lift, then whip back into frame.
+    // Long locks blow away from the eyes in flight, then whip back into frame.
     const fringe=brush((x,y)=>-16+.003*x*x+Math.max(0,y+37)*(.087+.43*backSwing));
-    const veil=1-.68*ramp(k,-16,-8)-.32*ramp(k,0,4),spread=36*backSwing+4*spill;
+    const veil=.18*(1-open),spread=36*backSwing+4*spill;
     fringe.fill(ink,[-115,77],[-127,-79,-94,-129,-5,-132],
       [74,-142,112,-62,99,36],[74,7],[63,-32],[23,-41,17,-69],
       [13,-51,30,-34],[-6,-46,-14,-68],[-29,-42,-65,-35],[-81,-20]);

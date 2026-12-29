@@ -107,7 +107,7 @@ func run():
 		film=await play(500)
 		if "--full-reel" in OS.get_cmdline_user_args():
 			var marks=[2.3,9.98,26.8,Movie.MEAL_AT+Movie.MEAL_LENGTH*.82,44.,Movie.BEDSIDE_TICKET.y-.3,
-				46.2,46.6,46.83,47.19,Movie.LENGTH-1.]
+				45.625,45.8,46.12,46.83,Movie.LENGTH-1.]
 			var shots=marks.size()
 			var frames=0
 			var start=Time.get_ticks_msec()
