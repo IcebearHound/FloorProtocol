@@ -45,9 +45,45 @@ static func inspect_entry(entry: Dictionary) -> String:
 		for j in rows.size():
 			var row=rows[j]; var expected=SHAPE_PROPERTIES.get(str(row.get("class","")),&"") if row is Dictionary else &""
 			if expected==&"" or not row.get("path") is NodePath or row.path.is_empty() or not row.get("address") is Array or row.address.is_empty() or not row.get("name") is String or row.name.is_empty(): return "Invalid source in chunk %s row %s"%[i,j]
-			if str(scene.get_node_type(j+1))!=row["class"] or str(scene.get_node_name(j+1))!="Proxy"+str(j) or not property_value(scene,j+1,expected) is Resource: return "Wrong or empty proxy in chunk %s row %s"%[i,j]
+			if str(scene.get_node_type(j+1))!=row["class"] or str(scene.get_node_name(j+1))!="Proxy"+str(j): return "Wrong proxy in chunk %s row %s"%[i,j]
+			var shape=property_value(scene,j+1,expected)
+			if expected==&"occluder":
+				if not shape is Occluder3D: return "Missing occluder: "+str(row.path)
+				continue
+			if shape!=null or property_value(scene,j+1,&"skin")!=null:
+				return "Thermal template duplicates source geometry: "+str(row.path)
+			if not row.get("layout") is Vector2i or row.layout.x<0 or (row.layout.y!=-1 if expected==&"mesh" else row.layout.y<0):
+				return "Invalid thermal mesh layout: "+str(row.path)
+			if not property_value(scene,j+1,&"material_override") is ShaderMaterial:
+				return "Missing thermal material: "+str(row.path)
 		count+=rows.size()
 	return "" if count==entry.count else "Recorded header does not count all proxies"
+
+# Check the actual geometry after loading, not just the shape of a template.
+# Buffer readback belongs to offline acceptance, never the first camera frame.
+static func binding_error(registry,entry: Dictionary) -> String:
+	if registry.entries.size()!=entry.count or registry.proxy_count!=entry.count:
+		return "Thermal bindings do not cover the entire map"
+	for id in registry.entries:
+		var row=registry.entries[id]
+		var source=row.source.get_ref(); var proxy=row.proxy
+		if not row.offline or not is_instance_valid(source) or source.get_instance_id()!=id or not is_instance_valid(proxy):
+			return "Unbound thermal source: "+str(id)
+		if source is MeshInstance3D:
+			if not source.mesh or proxy.mesh!=source.mesh or proxy.skin!=source.skin:
+				return "Mesh or skin not shared: "+str(row.prepared_path)
+			var skeleton=source.get_node_or_null(source.skeleton) if not source.skeleton.is_empty() else null
+			if skeleton is Skeleton3D and proxy.get_node_or_null(proxy.skeleton)!=skeleton:
+				return "Skeleton not bound: "+str(row.prepared_path)
+		elif source is MultiMeshInstance3D:
+			var batch=source.multimesh
+			if not batch or not batch.mesh or proxy.multimesh!=batch:
+				return "MultiMesh not shared: "+str(row.prepared_path)
+			if batch.instance_count>0 and batch.buffer.is_empty():
+				return "Empty thermal instance buffer: "+str(row.prepared_path)
+		elif not source is OccluderInstance3D or not same_occluder(source.occluder,proxy.occluder):
+			return "Wrong thermal occluder: "+str(row.prepared_path)
+	return ""
 
 static func same_serialized_rows(original: Resource,reloaded: Resource) -> bool:
 	# Compare real Variant values, not Variant binary representation/padding.

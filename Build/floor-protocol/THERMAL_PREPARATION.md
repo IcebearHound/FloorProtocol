@@ -1,12 +1,12 @@
 # 开发阶段热成像准备
 
-下表为 `playable-v0.9.44-thermal-prepared/FloorProtocol.exe` 的历史数据。各固定战役地图的热成像几何、温度材质、世界包围盒、空间网格和代理场景由工具预生成。普通启动使用 Forward+，兼容启动使用单独的 Compatibility 缓存。
+## 当前格式：热像与实景共用几何
 
-| 地图 | Forward+ 对象 / 场景块 | Compatibility 对象 / 场景块 |
-|---|---:|---:|
-| 街区 / House | 16,656 / 174 | 16,481 / 172 |
-| SAFE-07 收容区 | 67 / 1 | 67 / 1 |
-| 转运车 | 160 / 2 | 160 / 2 |
+住宅和 SAFE-07 接待区都用第 3 版热像缓存。Forward+ 和 Compatibility 分别随本轮街区分页重新生成，不能只换脚本后沿用旧缓存。旧版把分页内部的网格再次写进热像文件，恢复接待区存档也会连带读取街区贴图。现在场景块只记录热像材质、位置、图层、包围盒、空间索引和网格布局。遮挡体保留原始三角形，供逐项核对。
+
+入场时先核对源节点、表面数和批量实例数，再将整块代理绑定到当前地图的 Mesh、Skin 和 MultiMesh。场景块有重复绑定、缺失几何或布局不一致时，整块不进视口。烘焙重读和发布模板重开均检查代理与源对象是否共用资源、骨骼绑定及实例缓冲是否有效。读取实例缓冲只发生在离线检查中。
+
+统一验收时，对照同一轮 `--profile-loading` 中的 `preload …/thermal_<renderer>.res/reading` 和 `thermal/bind`，分别看读取和绑定。沿用菜单进屋、拍摄热像、取消加载、SAFE-07 读档和双端进屋用例；拍照前仍需完成预热，不能把开销推到第一次开镜头。
 
 运行时不再为这些地图递归登记静态对象，也不再在第一次开镜头时逐个生成附近代理。入住界面以时间预算分批装载场景块，绑定当前源对象和骨骼；启用控制前完成附近选择及一次真实渲染。门、柜门、人物的位置和显隐仍从游戏对象更新。新生成的随身物件及人物在出现时准备代理，关闭手机期间也处理这类小队列，保留缓存直到对象删除或地图卸载。
 
@@ -16,10 +16,10 @@ GPU 对象装载、当前骨骼和动态状态绑定、设备驱动的管线编�
 
 ## 只准备资源，无需出包
 
-结束正在运行的游戏和 Godot 编辑器后，可用原开发入口。普通准备无需 Windows release 模板：
+由统一验收负责人从仓库根目录执行。普通准备无需 Windows release 模板：
 
 ```powershell
-& E:/GameDevelop/Tools/game/Prepare-Game.ps1 -ProjectRoot E:/GameDevelop/Build/floor-protocol
+./Tools/game/Prepare-Game.ps1
 ```
 
 既有导入、门碰撞、柜体和 UI 等前置完成后，工具在系统临时目录为 Forward+ 和 Compatibility 各自按静态世界 → 分页启动 → 热成像的顺序生成。当前严格核验住宅和 SAFE-07，地图集合取自加载器与热成像记录器；烘焙需要真实 GPU。工具检查磁盘重读、材质、MultiMesh 和实际场景绑定；两套及退出日志都通过才采用。采用失败时恢复上次的固定文件路径；此前已使用的分页目录仍可用。以日志指示的前驱备份路径为准。旧的导入、所有权修复和其他前置不在这组文件的回滚范围内。
@@ -29,16 +29,20 @@ GPU 对象装载、当前骨骼和动态状态绑定、设备驱动的管线编�
 ## 明确发布时核对所选 Windows 模板
 
 ```powershell
-& E:/GameDevelop/Tools/game/Build-Game.ps1 `
-  -ProjectRoot E:/GameDevelop/Build/floor-protocol `
-  -OutputExecutable E:/GameDevelop/Build/floor-protocol/playable-v新版本/FloorProtocol.exe
+./Tools/game/Build-Game.ps1 -ReleaseBundle -OutputExecutable ./Build/新版本/FloorProtocol.exe
 ```
 
-`Build-Game.ps1` 与旧的 `Tools/map-v6/export-game.ps1` 按实际选用的发布预设定位模板。两套资源分别经该 release 模板用普通加载器独立重开两图，且进程正常退出之后才允许导出。代码或固定场景有变动时，平时可只重做准备；需要发布时再运行构建并在验收后写清单。
-
-下列历史实测所用试玩包来自固定源码快照 `Build/thermal-v0944-source`、Godot 4.5.1、协议 62。
+`Build-Game.ps1` 按发布预设定位模板，已包含预处理。将示例中的「新版本」换成工程外的空输出目录。两套资源分别经该 release 模板用普通加载器独立重开两图，且进程正常退出之后才允许导出。
 
 ## 历史包实测（0.9.44）
+
+下列历史实测所用试玩包来自固定源码快照 `Build/thermal-v0944-source`、Godot 4.5.1、协议 62。当时的热像缓存内嵌地图几何，覆盖三张地图。
+
+| 地图 | Forward+ 对象 / 场景块 | Compatibility 对象 / 场景块 |
+|---|---:|---:|
+| 街区 / House | 16,656 / 174 | 16,481 / 172 |
+| SAFE-07 收容区 | 67 / 1 | 67 / 1 |
+| 转运车 | 160 / 2 | 160 / 2 |
 
 最终包与 0.9.41、Radeon 860M、Vulkan、低档、House 二楼、1440×900 显式离屏绘制。窗口最小化并禁止获取焦点，未清空文件和驱动缓存，其他开发进程仍可能影响墙钟时间；结果不能换算为前台 FPS，也不是用户历史十秒卡顿的精确复现。
 

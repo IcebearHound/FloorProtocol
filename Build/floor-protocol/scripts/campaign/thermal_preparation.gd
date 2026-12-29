@@ -1,7 +1,8 @@
 extends RefCounted
-## Geometry, materials, bounds and proxy scenes are authored by the GPU bake.
-## Loading only instantiates chunks and binds them to the current live map.
-const VERSION=2
+## Bake the thermal appearance and spatial index, not another copy of the
+## map's meshes. Occluders retain their triangle data for strict verification.
+const VERSION=3
+const Registry=preload("res://scripts/campaign/phone_thermal_scene.gd")
 const CHUNK_SIZE=96
 const MAPS=["res://scenes/neighborhood/huaiyin_v6.scn","res://scenes/safe07_intake.tscn"]
 static var recording=false
@@ -40,7 +41,7 @@ static func entry(scene_path: String) -> Dictionary:
 
 static func bake(map: Node3D,scene_path: String):
 	assert(DisplayServer.get_name()!="headless","Thermal MultiMesh baking requires a real renderer")
-	var manager=preload("res://scripts/campaign/phone_thermal_scene.gd").new()
+	var manager=Registry.new()
 	manager.reset([map])
 	while not manager.pending.is_empty(): manager.pump_registry()
 	var holder=Node3D.new(); map.get_parent().add_child(holder); manager.bind(holder)
@@ -48,22 +49,22 @@ static func bake(map: Node3D,scene_path: String):
 	manager.material(34.0)
 	var chunks=[]; var rows=[]; var chunk=Node3D.new(); holder.add_child(chunk)
 	for id in manager.registry_order:
-		manager.create_proxy(id)
+		manager.create_proxy(id,true)
 		var row=manager.entries[id]; var source=row.source.get_ref(); var proxy: Node3D=row.proxy
 		proxy.reparent(chunk,true); proxy.owner=chunk; proxy.name="Proxy"+str(rows.size())
-		# Absolute skeleton paths belong to a live instance, never to the file.
-		if proxy is MeshInstance3D: proxy.skeleton=NodePath("")
 		proxy.hide()
 		var address=[]; var ancestor=source
 		while ancestor!=map:
 			address.push_front(ancestor.get_index()); ancestor=ancestor.get_parent()
-		rows.append({"path":map.get_path_to(source),"address":address,"name":str(source.name),"class":source.get_class(),"bounds":row.bounds,"cells":row.cells,"dynamic":row.dynamic,"temperature":row.temperature})
+		var record={"path":map.get_path_to(source),"address":address,"name":str(source.name),"class":source.get_class(),"bounds":row.bounds,"cells":row.cells,"dynamic":row.dynamic,"temperature":row.temperature}
+		if proxy is GeometryInstance3D: record.layout=Registry.mesh_layout(source)
+		rows.append(record)
 		if rows.size()==CHUNK_SIZE:
 			chunks.append(pack_chunk(chunk,rows)); rows=[]; chunk=Node3D.new(); holder.add_child(chunk)
 	if not rows.is_empty(): chunks.append(pack_chunk(chunk,rows))
 	data.maps[scene_path]={"origin":map.global_transform,"chunks":chunks,"count":manager.entries.size(),"materials":manager.materials.duplicate()}
 	print("THERMAL_MAP_BUILT ",scene_path," objects=",manager.entries.size()," chunks=",chunks.size())
-	manager.clear(); holder.free()
+	manager.clear(true); holder.free()
 
 static func pack_chunk(chunk: Node3D,rows: Array) -> Dictionary:
 	var scene=PackedScene.new(); var error=scene.pack(chunk)

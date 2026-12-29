@@ -59,6 +59,8 @@ func verify_maps(loading) -> bool:
 		var entry=Thermal.data.maps[scene]; var map=loading.prepared_map
 		if not is_instance_valid(camera) or not camera.thermal_scene.prepared or camera.source_roots.is_empty() or camera.source_roots[0]!=map or camera.thermal_scene.entries.size()!=entry.count:
 			return reject("Normal camera did not strictly bind all rows in "+scene)
+		error=Contract.binding_error(camera.thermal_scene,entry)
+		if not error.is_empty(): return reject(scene+": "+error)
 		error=Contract.occluder_error(map,entry)
 		if not error.is_empty(): return reject(scene+": "+error)
 		print("THERMAL_REOPEN_MAP ",scene," objects=",entry.count," strict_binding=true geometry=true")

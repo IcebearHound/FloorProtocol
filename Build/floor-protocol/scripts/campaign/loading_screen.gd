@@ -970,14 +970,13 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 	if path==SCENES[0] and not startup_package_path.is_empty(): paths[0]=startup_package_path
 	var thermal_cache=load("res://scripts/campaign/thermal_preparation.gd")
 	var thermal=DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").skip_thermal and ResourceLoader.exists(thermal_cache.path()) and not thermal_cache.recording and not load("res://scripts/campaign/offline_preparation.gd").recording
-	# Thermal proxies reference thousands of meshes in the startup pages.
-	# Read those pages first so the sensor can reuse the resident objects.
+	# Install the lightweight thermal templates only once the live map owns
+	# every mesh. Keep a single resource reader and a separate timing span.
 	var defer_heat=thermal and assemble_neighborhood and path==SCENES[0] and not startup_package_path.is_empty()
 	if thermal and not defer_heat: paths.append(thermal_cache.path())
 	if path==SCENES[0] or thermal:
-		# The two-map thermal bundle references street foliage even when
-		# resuming in intake. 4.9.dev f2547cfee leaks one RefCounted when
-		# a worker first resolves the include. Stream the meshes as usual.
+		# Older editor caches can still reference street foliage on intake.
+		# Resolve its include on the main thread before any legacy read.
 		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	if path==SCENES[0]:
 		# The first repair recording uses a separate skinned face, not part
@@ -1147,7 +1146,11 @@ func prepare_sensors(scene_path: String,ticket: int) -> bool:
 		cache.bake(prepared_map,scene_path); return true
 	var entry=cache.entry(scene_path)
 	if entry.is_empty() and OS.has_feature("editor"): return true # Source-edit fallback only.
-	if not entry.is_empty() and await game.campaign.handbook.phone.prepare_camera(game.campaign).load_prepared(prepared_map,entry,self,ticket): return true
+	if not entry.is_empty():
+		var trace=load("res://scripts/campaign/loading_trace.gd").new("thermal")
+		var bound=await game.campaign.handbook.phone.prepare_camera(game.campaign).load_prepared(prepared_map,entry,self,ticket)
+		trace.mark("bind")
+		if bound: return true
 	if ticket==generation:
 		push_error("Missing or incompatible prepared thermal map: "+scene_path)
 		finish(false); game.hud.notify("现场镜头资源不完整，请重新安装游戏包。",8)

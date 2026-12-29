@@ -76,6 +76,8 @@ func verify_map(map: Node3D,scene_path: String,ticket: int,loading,output: Resou
 	var c=loading.game.campaign; var camera=c.handbook.phone.prepare_camera(c)
 	var bound=await camera.load_prepared(map,entry,loading,ticket)
 	if not bound: return reject("Reloaded heat proxies do not bind to "+scene_path)
+	error=Contract.binding_error(camera.thermal_scene,entry)
+	if not error.is_empty(): return reject(scene_path+": "+error)
 	print("THERMAL_MAP_REBOUND ",scene_path," objects=",entry.count)
 	camera.discard_prepared(map)
 	return true

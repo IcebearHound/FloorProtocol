@@ -79,7 +79,10 @@ func run():
 				for node in branch.get_children():
 					if node.get_script()!=null: failures.append("Gameplay script in thermal cache")
 					if node is GeometryInstance3D and not node.material_override is ShaderMaterial: failures.append("Missing thermal material")
-					if node is MultiMeshInstance3D and node.multimesh.instance_count>0 and node.multimesh.buffer.is_empty(): failures.append("Empty thermal instance buffer")
+					# The two GPU binding passes verify nonempty live buffers.
+					# There must be no second buffer in the template itself.
+					if node is MultiMeshInstance3D and node.multimesh!=null: failures.append("Duplicated thermal instance buffer")
+					if node is MeshInstance3D and (node.mesh!=null or node.skin!=null): failures.append("Duplicated thermal mesh or skin")
 				count+=item.rows.size(); branch.free()
 			if count!=entry.count or count==0: failures.append("Incomplete thermal geometry "+scene_path)
 		await flush_uploads()
