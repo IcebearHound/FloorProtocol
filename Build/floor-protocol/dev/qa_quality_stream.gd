@@ -74,6 +74,21 @@ func run():
 	var cancelled=Jobs.scene_deferred(street,1,1)
 	cancelled.cancel()
 	check(cancelled.report.status=="cancelled" and not street.has_meta(Jobs.JOB_META),"explicit cancellation releases owner")
+	# Rebuilding a menu can remove an earlier sibling while a later one
+	# still needs its own material. Use distinct materials so a skipped
+	# mesh cannot inherit the right setting from a neighbour.
+	var aisle=Node3D.new(); street.add_child(aisle)
+	for i in 32:
+		var panel=MeshInstance3D.new(); panel.mesh=first.mesh
+		panel.material_override=StandardMaterial3D.new()
+		aisle.add_child(panel)
+	var moving=Jobs.scene_deferred(aisle,2,1)
+	while not moving.done and not moving.report.get("work_started",false): await process_frame
+	check(not moving.done and aisle.get_child(0).material_override.texture_filter==ANISO,"pause inside a live row")
+	aisle.get_child(0).free()
+	if not moving.done: await moving.finished
+	check(moving.report.materials_changed==32 and moving.report.retained_nodes==0,"a retiring sibling cannot skip the next mesh")
+	await process_frame # The final ticket emits from inside its worker.
 	street.free()
 	print("QUALITY_STREAM checks=",checks," failures=",failures)
 	quit(1 if failures else 0)

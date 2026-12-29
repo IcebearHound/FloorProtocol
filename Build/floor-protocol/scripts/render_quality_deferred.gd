@@ -31,6 +31,7 @@ var geometry_count := 0
 var edits_count := 0
 var walk_nodes: Array[Node] = []
 var walk_indices: Array[int] = []
+var resume_children: Array[Node] = []
 var discovered := 0
 var thermal_branches := 0
 var environments := {}
@@ -79,6 +80,14 @@ func _process(_delta: float):
 		finish("superseded")
 		return
 	var slice_start := Time.get_ticks_usec()
+	# The settings panel or a moving prop can disappear between frames.
+	# Resume at the same next sibling even when its index shifted to the
+	# left. No rescan or signal connections on the thousands of leaves.
+	for i in resume_children.size():
+		var child := resume_children[i]
+		if is_instance_valid(child) and is_instance_valid(walk_nodes[i]) and child.get_parent() == walk_nodes[i]:
+			walk_indices[i] = child.get_index(true)
+	resume_children.clear()
 	var previous_edits := edits_count
 	var previous_visits := visited
 	ticket.report["work_started"] = true
@@ -99,6 +108,10 @@ func _process(_delta: float):
 			visited += 1
 			if ticket.done: return
 		if Time.get_ticks_usec() - slice_start >= budget_usec: break
+	for i in walk_nodes.size():
+		var parent := walk_nodes[i]
+		var index := walk_indices[i]
+		resume_children.append(parent.get_child(index,true) if is_instance_valid(parent) and index < parent.get_child_count(true) else null)
 	var elapsed := Time.get_ticks_usec() - slice_start
 	work_usec += elapsed
 	ticket.report["materials_seen"] = seen.size()
@@ -157,6 +170,7 @@ func finish(status: String):
 	# Only IDs and the current path survive between slices.
 	walk_nodes.clear()
 	walk_indices.clear()
+	resume_children.clear()
 	ticket.report["thermal_branches"] = thermal_branches
 	ticket.report["environments"] = environments.size()
 	environments.clear()
@@ -169,7 +183,7 @@ func finish(status: String):
 		"world_environments":world_count,"cameras":camera_count,"geometry":geometry_count}
 	ticket.report.merge({"status":status,"elapsed_usec":Time.get_ticks_usec()-started_usec,
 		"preparation_usec":preparation_usec,"apply_usec":apply_usec,"work_usec":work_usec,"visited":visited,"materials":materials,
-		"collections":[walk],"slices":slices,"retained_nodes":walk_nodes.size(),
+		"collections":[walk],"slices":slices,"retained_nodes":walk_nodes.size()+resume_children.size(),
 		"retained_materials":seen.size(),"cleanup_usec":Time.get_ticks_usec()-cleanup_started})
 	ticket.done = true
 	ticket.worker = null
