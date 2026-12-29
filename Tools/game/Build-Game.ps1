@@ -7,7 +7,8 @@ param(
     [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp9/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$ReleaseBundle,
     [ValidateRange(0,2147483647)][int]$GpuIndex,
-    [scriptblock]$WaitForTemplate
+    [scriptblock]$WaitForTemplate,
+    [switch]$CopyStageInputs
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
@@ -24,7 +25,7 @@ if ($ReleaseBundle) {
     }
 }
 if (Test-Path -LiteralPath $OutputExecutable) { throw 'Use a new output directory; this build command does not overwrite playable releases.' }
-$prepare = @{ ExportPreset = $ExportPreset }
+$prepare = @{ ExportPreset = $ExportPreset; CopyStageInputs = $CopyStageInputs }
 if ($WaitForTemplate) { $prepare.WaitForTemplate = $WaitForTemplate }
 if ($ReleaseBundle) {
     $source = Get-Content -LiteralPath (Join-Path $ProjectRoot 'scripts/game.gd') -Raw -Encoding UTF8

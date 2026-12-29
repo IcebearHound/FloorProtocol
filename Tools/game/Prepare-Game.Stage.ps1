@@ -158,21 +158,48 @@ function Assert-ReleaseTextures([hashtable]$Plan) {
     if ($invalid.Count) { throw "Invalid BPTC import. Check the editor CVTT module and reimport these textures: $($invalid -join ', ')" }
 }
 
-function New-PreparedAssetStage([string]$SourceRoot) {
+# Some Windows accounts can create junctions but cannot read through
+# them. In copy mode use ordinary files with their original timestamps;
+# never descend into a link or silently substitute a different input.
+function Add-StageDirectory([string]$Source,[string]$Destination,[switch]$CopyInputs) {
+    if (!$CopyInputs) {
+        $null=New-Item -ItemType Junction -Path $Destination -Target $Source
+        return
+    }
+    $dir=[IO.DirectoryInfo]::new($Source)
+    if (!$dir.Exists -or $dir.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Copy mode requires a local directory: $Source"
+    }
+    $null=New-Item -ItemType Directory -Path $Destination -ErrorAction Stop
+    foreach ($file in $dir.EnumerateFileSystemInfos()) {
+        if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked staging input: $($file.FullName)" }
+        $out=[IO.Path]::Combine($Destination,$file.Name)
+        if ($file -is [IO.DirectoryInfo]) { Add-StageDirectory $file.FullName $out -CopyInputs }
+        else { [IO.File]::Copy($file.FullName,$out) }
+    }
+}
+
+function New-PreparedAssetStage([string]$SourceRoot,[switch]$CopyInputs) {
     $temp=[IO.Path]::GetFullPath([IO.Path]::GetTempPath())
     $stage=Join-Path $temp ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))
     $view=Join-Path $stage 'project'
     $prepared=Join-Path $view 'assets/prepared'
     $null=New-Item -ItemType Directory -Path @($prepared,(Join-Path $view '.godot'))
     try {
+        if ($CopyInputs) {
+            foreach ($path in 'assets','assets/prepared','.godot') {
+                $dir=Get-Item -LiteralPath (Join-Path $SourceRoot $path) -Force -ErrorAction Stop
+                if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Copy mode requires a local directory: $($dir.FullName)" }
+            }
+        }
         Copy-Item -LiteralPath (Join-Path $SourceRoot 'project.godot') -Destination $view
         foreach ($path in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot/imported') {
-            $null=New-Item -ItemType Junction -Path (Join-Path $view $path) -Target (Join-Path $SourceRoot $path)
+            Add-StageDirectory (Join-Path $SourceRoot $path) (Join-Path $view $path) -CopyInputs:$CopyInputs
         }
         foreach ($file in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'assets') -Force) {
             if ($file.Name -eq 'prepared') { continue }
             if ($file.PSIsContainer) {
-                $null=New-Item -ItemType Junction -Path (Join-Path $view ('assets/'+$file.Name)) -Target $file.FullName
+                Add-StageDirectory $file.FullName (Join-Path $view ('assets/'+$file.Name)) -CopyInputs:$CopyInputs
             } else {
                 Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $view 'assets')
             }
@@ -186,7 +213,7 @@ function New-PreparedAssetStage([string]$SourceRoot) {
         foreach ($name in 'handset.scn','interactions.res','portraits.res') {
             Copy-Item -LiteralPath (Join-Path $SourceRoot "assets/prepared/$name") -Destination $prepared
         }
-        return @{Root=$stage; Project=$view; Prepared=$prepared; Recovery=(Join-Path $stage 'previous-products')}
+        return @{Root=$stage; Project=$view; Prepared=$prepared; CopyInputs=[bool]$CopyInputs; Recovery=(Join-Path $stage 'previous-products')}
     } catch {
         Remove-PreparationTemp $stage
         throw
@@ -197,12 +224,18 @@ function New-PreparedAssetStage([string]$SourceRoot) {
 # --path or --script. Share the private bake's data, including the exact
 # project.godot used for cache validation, but keep QA entry settings local.
 function Initialize-ReleaseProbe([hashtable]$Stage,[string]$Template) {
-    $probe=Join-Path $Stage.Root 'native-probe'
-    $null=New-Item -ItemType Directory -Path $probe -ErrorAction Stop
-    foreach ($name in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot','assets') {
-        $null=New-Item -ItemType Junction -Path (Join-Path $probe $name) -Target (Join-Path $Stage.Project $name)
+    if ($Stage.CopyInputs) {
+        # All invocations are serial. Reuse the one private snapshot so the
+        # native reader sees the exact pages written by the editor.
+        $probe=$Stage.Project
+    } else {
+        $probe=Join-Path $Stage.Root 'native-probe'
+        $null=New-Item -ItemType Directory -Path $probe -ErrorAction Stop
+        foreach ($name in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot','assets') {
+            $null=New-Item -ItemType Junction -Path (Join-Path $probe $name) -Target (Join-Path $Stage.Project $name)
+        }
+        Copy-Item -LiteralPath (Join-Path $Stage.Project 'project.godot') -Destination $probe
     }
-    Copy-Item -LiteralPath (Join-Path $Stage.Project 'project.godot') -Destination $probe
     Copy-Item -LiteralPath $Template -Destination (Join-Path $probe 'FloorProtocolReleaseProbe.exe')
     @('[gd_scene format=3]','[node name="NativeProbe" type="Node"]') | Set-Content -LiteralPath (Join-Path $probe 'NativeProbe.tscn') -Encoding ascii
     $Stage.Probe=$probe
@@ -214,8 +247,15 @@ function Invoke-StagedReleaseProbe(
     [string[]]$Arguments,[string]$Marker
 ) {
     $root=$Stage.Probe
-    @('[application]',('run/main_loop_type="'+$Loop+'"'),'run/main_scene="res://NativeProbe.tscn"') | Set-Content -LiteralPath (Join-Path $root 'override.cfg') -Encoding ascii
-    Invoke-Preparation $Name $Arguments $Marker $root (Join-Path $root 'FloorProtocolReleaseProbe.exe') -ProjectEntry
+    $override=Join-Path $root 'override.cfg'
+    if (Test-Path -LiteralPath $override) { throw "Unexpected probe override: $override" }
+    try {
+        @('[application]',('run/main_loop_type="'+$Loop+'"'),'run/main_scene="res://NativeProbe.tscn"') | Set-Content -LiteralPath $override -Encoding ascii
+        Invoke-Preparation $Name $Arguments $Marker $root (Join-Path $root 'FloorProtocolReleaseProbe.exe') -ProjectEntry
+    } finally {
+        # Never let a native main loop override the next editor bake.
+        if ([IO.File]::Exists($override)) { [IO.File]::Delete($override) }
+    }
 }
 
 function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$Template,[string[]]$ForwardArgs=@()) {

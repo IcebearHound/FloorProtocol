@@ -7,7 +7,8 @@ param(
     [hashtable]$ReleaseTextures,
     [ValidateNotNullOrEmpty()][string]$ExportPreset,
     [string]$ReleaseVersion,
-    [scriptblock]$WaitForTemplate
+    [scriptblock]$WaitForTemplate,
+    [switch]$CopyStageInputs
 )
 $ErrorActionPreference = 'Stop'
 if ($WaitForTemplate -and !$ExportPreset) { throw 'Waiting for a template requires an export preset.' }
@@ -45,7 +46,7 @@ try {
     Invoke-Preparation 'interactions' @('--rendering-method','gl_compatibility','--audio-driver','Dummy','--minimized','--script','res://dev/build_prepared_interactions.gd') 'PREPARED_INTERACTIONS collisions=\d+ expressions=\d+ exact_sources=true result=0'
     Invoke-Preparation 'ui' @('--rendering-method','gl_compatibility','--audio-driver','Dummy','--minimized','--script','res://dev/build_prepared_ui.gd') 'PREPARED_UI portraits=10'
 
-    $stage=New-PreparedAssetStage $ProjectRoot
+    $stage=New-PreparedAssetStage $ProjectRoot -CopyInputs:$CopyStageInputs
     Write-Host "Isolated world/startup/thermal pairs: $($stage.Root)"
     if ($ReleaseTemplate) {
         Initialize-ReleaseProbe $stage $ReleaseTemplate

@@ -184,6 +184,8 @@ $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 
 导入失败先看 `Build/floor-protocol/qa/offline-preparation/import*.log`。若受保护的纹理设置有变化，原始设置位于同目录的 `import-recovery/`；先处理差异再重试。不要跳过导入、模板选择或纹理检查。
 
+如果 Windows 允许创建目录联接、读取时却提示“不受信任的装入点”，请在**拥有普通本地目录和独立导入缓存的检出**中，给 `Build-Game.ps1` 或 `Prepare-Game.ps1` 加 `-CopyStageInputs`。临时盘需额外容纳一份素材、脚本和 `.godot/imported`。编辑器与模板依次使用同一份临时副本，仍按原流程重开验证；不会更改原工程的联接或系统策略。默认使用目录联接，不额外复制。
+
 若本轮也要编译引擎，**先编完编辑器，再开始模板编译**。此时可用已经编好的同版编辑器先导入游戏，不必等模板链接结束。向 `Build-Game.ps1` 传入 `-Godot` 和 `-WaitForTemplate` 脚本块，在导入与纹理检查通过后等待本轮模板安装。脚本块失败时须抛出错误；返回后仍由原预设解析和校验模板。两个引擎目标始终串行，已有成套工具链时不传该参数。
 
 ```powershell

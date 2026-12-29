@@ -51,6 +51,40 @@ function New-TestFolder {
     $path=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))
     return [IO.Directory]::CreateDirectory($path).FullName
 }
+# A plain local snapshot must not change when the original is edited.
+# Run a stub probe in the snapshot and check cleanup on a failed reopen.
+& {
+    $source=New-TestFolder
+    $stage=$null
+    try {
+        foreach ($folder in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot/imported','assets/prepared','assets/nested/art') {
+            $null=[IO.Directory]::CreateDirectory("$source/$folder")
+        }
+        foreach ($file in 'project.godot','scripts/test.gd','.godot/.gdignore','.godot/uid_cache.bin','.godot/global_script_class_cache.cfg','.godot/extension_list.cfg','.godot/imported/test.ctex','assets/prepared/handset.scn','assets/prepared/interactions.res','assets/prepared/portraits.res','assets/nested/art/test.png','assets/prepared/obsolete.res') {
+            [IO.File]::WriteAllText("$source/$file",'original')
+        }
+        $stage=New-PreparedAssetStage $source -CopyInputs
+        $project=$stage.Project
+        $stamp=[IO.File]::GetLastWriteTimeUtc("$source/scripts/test.gd")
+        [IO.File]::WriteAllText("$source/scripts/test.gd",'edited')
+        if ([IO.File]::ReadAllText("$project/scripts/test.gd") -ne 'original' -or
+            [IO.File]::GetLastWriteTimeUtc("$project/scripts/test.gd") -ne $stamp -or
+            !(Test-Path -LiteralPath "$project/.godot/imported/test.ctex") -or
+            !(Test-Path -LiteralPath "$project/assets/nested/art/test.png") -or
+            (Test-Path -LiteralPath "$project/assets/prepared/obsolete.res")) { throw 'Invalid staging snapshot' }
+        Initialize-ReleaseProbe $stage "$source/project.godot"
+        function Invoke-Preparation {
+            if (!(Test-Path -LiteralPath "$project/override.cfg")) { throw 'Missing private probe override' }
+            throw 'Simulated reopen failure'
+        }
+        try { Invoke-StagedReleaseProbe $stage test FloorThermalReopenProbe @() ''; throw 'Expected failure' }
+        catch { if ($_.Exception.Message -ne 'Simulated reopen failure') { throw } }
+        if ((Test-Path -LiteralPath "$project/override.cfg") -or (Test-Path -LiteralPath "$source/override.cfg")) { throw 'Probe override leaked' }
+    } finally {
+        if ($stage) { Remove-PreparationTemp $stage.Root }
+        Remove-PreparationTemp $source
+    }
+}
 $root=New-TestFolder
 $work=New-TestFolder
 try {
