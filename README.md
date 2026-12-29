@@ -120,6 +120,15 @@ Forward+ 默认开启 **FSR 2.2 质量**。已保存的档位（包括关闭）�
 
 这会检查动画和场景切换、试存档案、模拟备份写入失败，再开一局走到第一天取件前。每项测试退出后都会清理临时存档、截图和着色器缓存。只检查动画和加载时，去掉 `-Play`。
 
+**集中验收与定点复测。** 把本轮要用的开关放在一次调用中。保留相同开关与渲染器，加 `-List` 只列出检查名，不启动引擎。中断后用 `-From` 从指定项（含该项）继续；已跑过的部分只有受修复影响时才用 `-Only` 复测。以下为三种用法，不是要依次执行的三轮：
+
+```powershell
+$checks = @{ Play=$true; Loading=$true; Renderer='forward_plus' }
+./Tools/game/Test-Game.ps1 @checks
+./Tools/game/Test-Game.ps1 @checks -From 'loading_route:prepared:grid'
+./Tools/game/Test-Game.ps1 @checks -Only 'quality_close:apartment','quality_close:during-read'
+```
+
 检查槐荫里站时，`./Tools/game/Start-MetroPreview.ps1 -Check` 会进站并核验一次证件。改动站体、材质或视距后用 `-CheckViews`，它会额外用显卡渲染站台、车门和隧道的 66 个视角。若画面透出测试用的紫色天空，`METRO_LEAK` 会给出位置、朝向、远裁剪距离和漏色像素数。
 
 正式发布时检查到站交接用 `./Tools/game/Start-MetroPreview.ps1 -Stage Arrival -CheckViews`，从接应闸回执到交接区恢复操作。把 `-CheckViews` 换成 `-Check` 则只检查无窗口的进度交接与存档。[短片制作与放映检查](Tools/game/passenger-film/README.md)。

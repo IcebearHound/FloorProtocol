@@ -8,7 +8,10 @@ param(
     [switch]$Loading,
     [switch]$Mapping,
     [switch]$HotPaths,
-    [switch]$Guest
+    [switch]$Guest,
+    [ValidateNotNullOrEmpty()][string[]]$Only,
+    [ValidateNotNullOrEmpty()][string]$From,
+    [switch]$List
 )
 $ErrorActionPreference = 'Stop'
 $pinAdapter = $PSBoundParameters.ContainsKey('GpuIndex')
@@ -16,7 +19,6 @@ if ($pinAdapter -and ((!$Play -and !$Loading) -or $Renderer -ne 'forward_plus'))
     throw 'Use -GpuIndex only with -Play or -Loading and -Renderer forward_plus.'
 }
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
-$Godot = (Resolve-Path -LiteralPath $Godot).Path
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
 
 # Each check receives a private user://, including the simulated save failure.
@@ -97,73 +99,100 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
     }
 }
 
-Test-Scene 'animation_import' 'ANIMATION_IMPORT sampled=8 failures=\[\]'
-Test-Scene 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
-Test-Scene 'route_bearing' 'ROUTE_BEARING [1-9]\d* checks; failures=0'
+# Build the list first so a typo never launches the wrong tests. Arguments
+# distinguish variants that share a driver, e.g. quality_close:apartment.
+$checks = [ordered]@{}
+function Add-Check([string]$Name, [string]$Expected, [switch]$Window, [string[]]$GameArgs = @()) {
+    $id = (@($Name) + ($GameArgs -replace '^--','')) -join ':'
+    $checks.Add($id, @{ Name=$Name; Expected=$Expected; Window=$Window; GameArgs=$GameArgs })
+}
+
+Add-Check 'animation_import' 'ANIMATION_IMPORT sampled=8 failures=\[\]'
+Add-Check 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
+Add-Check 'route_bearing' 'ROUTE_BEARING [1-9]\d* checks; failures=0'
 if ($HotPaths) {
-    Test-Scene 'remote_walk' 'REMOTE_WALK checks=[1-9]\d* failures=0'
-    Test-Scene 'support_order' 'MOVING_JUMP checks=[1-9]\d* failures=0'
+    Add-Check 'remote_walk' 'REMOTE_WALK checks=[1-9]\d* failures=0'
+    Add-Check 'support_order' 'MOVING_JUMP checks=[1-9]\d* failures=0'
     # Verify the work we can skip without relying on machine-specific clocks.
-    Test-Scene 'script_reuse' 'SCRIPT_REUSE passes=2 failures=0'
-    Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
-    Test-Scene 'second_wind' 'SECOND_WIND [1-9]\d* checks 0 failures'
-    Test-Scene 'slat_record' 'SLAT_RECORD [1-9]\d* checks 0 failures'
-    Test-Scene 'team_slap' 'TEAM_SLAP [1-9]\d* checks 0 failures'
-    Test-Scene 'slap_pose' 'SLAP_POSE [1-9]\d* checks 0 failures'
-    Test-Scene 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'
-    Test-Scene 'east_gate_party' 'EAST_GATE_PARTY [1-9]\d* checks 0 failures'
-    Test-Scene 'static_shadow_batches' 'SHADOW_BATCH_QA checks=[1-9]\d* failures=0'
-    Test-Scene 'lift_landings' 'LIFT_LANDINGS [1-9]\d* checks 0 failures'
-    Test-Scene 'well_idle' 'WELL_IDLE [1-9]\d* checks 0 failures'
-    Test-Scene 'board_idle' 'BOARD_IDLE [1-9]\d* checks 0 failures'
-    Test-Scene 'task_workflow' 'TASK_WORKFLOW_RESULT [1-9]\d* checks; 0 failures'
-    Test-Scene 'settings_search' 'SETTINGS_SEARCH [1-9]\d* checks 0 failures'
-    Test-Scene 'inventory_projection' 'INVENTORY_PROJECTION [1-9]\d* checks 0 failures'
-    Test-Scene 'equipment_binding' 'BINDING_COMPLETE checks=[1-9]\d* samples=[1-9]\d* failures=0'
-    Test-Scene 'replay_motion' 'REPLAY_MOTION [1-9]\d* frames 0 failures'
-    Test-Scene 'skyline_lods' 'SKYLINE_LODS [1-9]\d* checks 0 failures'
+    Add-Check 'script_reuse' 'SCRIPT_REUSE passes=2 failures=0'
+    Add-Check 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
+    Add-Check 'second_wind' 'SECOND_WIND [1-9]\d* checks 0 failures'
+    Add-Check 'slat_record' 'SLAT_RECORD [1-9]\d* checks 0 failures'
+    Add-Check 'team_slap' 'TEAM_SLAP [1-9]\d* checks 0 failures'
+    Add-Check 'slap_pose' 'SLAP_POSE [1-9]\d* checks 0 failures'
+    Add-Check 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'
+    Add-Check 'east_gate_party' 'EAST_GATE_PARTY [1-9]\d* checks 0 failures'
+    Add-Check 'static_shadow_batches' 'SHADOW_BATCH_QA checks=[1-9]\d* failures=0'
+    Add-Check 'lift_landings' 'LIFT_LANDINGS [1-9]\d* checks 0 failures'
+    Add-Check 'well_idle' 'WELL_IDLE [1-9]\d* checks 0 failures'
+    Add-Check 'board_idle' 'BOARD_IDLE [1-9]\d* checks 0 failures'
+    Add-Check 'task_workflow' 'TASK_WORKFLOW_RESULT [1-9]\d* checks; 0 failures'
+    Add-Check 'settings_search' 'SETTINGS_SEARCH [1-9]\d* checks 0 failures'
+    Add-Check 'inventory_projection' 'INVENTORY_PROJECTION [1-9]\d* checks 0 failures'
+    Add-Check 'equipment_binding' 'BINDING_COMPLETE checks=[1-9]\d* samples=[1-9]\d* failures=0'
+    Add-Check 'replay_motion' 'REPLAY_MOTION [1-9]\d* frames 0 failures'
+    Add-Check 'skyline_lods' 'SKYLINE_LODS [1-9]\d* checks 0 failures'
 }
 if ($Guest) {
     # One local ENet pair per case. The host must observe the gesture;
     # the public projection must not reveal private inventory or identity.
     foreach ($case in 'guest_enet','guest_links','guest_crease','guest_dawn') {
-        Test-Scene $case 'CLOSE_CALL_ENET [1-9]\d* checks, failures=\[\]'
+        Add-Check $case 'CLOSE_CALL_ENET [1-9]\d* checks, failures=\[\]'
     }
 }
 if ($Mapping) {
-    Test-Scene 'sakura_tunnel' 'SAKURA_FRP [1-9]\d* checks; failures=0'
-    Test-Scene 'sakura_desk' 'RELAY_END side=host checks=[1-9]\d* failures=0' -Window -GameArgs '--relay-host'
+    Add-Check 'sakura_tunnel' 'SAKURA_FRP [1-9]\d* checks; failures=0'
+    Add-Check 'sakura_desk' 'RELAY_END side=host checks=[1-9]\d* failures=0' -Window -GameArgs '--relay-host'
 }
 if ($Play) {
     if ($Renderer -eq 'gl_compatibility') {
-        Test-Scene 'local_light_sets' 'LOCAL_LIGHT_SETS 200 checks 0 failures' -Window
-        Test-Scene 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
+        Add-Check 'local_light_sets' 'LOCAL_LIGHT_SETS 200 checks 0 failures' -Window
+        Add-Check 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
     } else {
-        Test-Scene 'shadow_reuse' 'SHADOW_REUSE 11 checks 0 failures' -Window
-        if (!$Loading) { Test-Scene 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window }
+        Add-Check 'shadow_reuse' 'SHADOW_REUSE 11 checks 0 failures' -Window
+        if (!$Loading) { Add-Check 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window }
         # Extend the existing real entry rather than loading the apartment twice.
-        Test-Scene 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--apartment'
+        Add-Check 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--apartment'
     }
-    Test-Scene 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window
-    Test-Scene 'five_day_continuous' 'FIVE_DAY_CONTINUOUS \d+ checks 0 failures event=D1-02' -Window
+    Add-Check 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window
+    Add-Check 'five_day_continuous' 'FIVE_DAY_CONTINUOUS \d+ checks 0 failures event=D1-02' -Window
 }
 if ($Loading) {
     # Each call has its own user directory; no screenshot readback in timings.
-    Test-Scene 'shutdown_save_guards' 'EXIT_NETWORK_LEAVE_GUARD passed=true'
-    Test-Scene 'street_read' 'STREET_RESTART true'
+    Add-Check 'shutdown_save_guards' 'EXIT_NETWORK_LEAVE_GUARD passed=true'
+    Add-Check 'street_read' 'STREET_RESTART true'
     if (Test-Path -LiteralPath (Join-Path $ProjectRoot 'assets/prepared/startup_forward_plus.res')) {
-        Test-Scene 'street_read' 'STREET_RESTART true' -GameArgs '--prepared'
+        Add-Check 'street_read' 'STREET_RESTART true' -GameArgs '--prepared'
     }
     if ($Renderer -eq 'forward_plus') {
-        Test-Scene 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--during-read'
+        Add-Check 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--during-read'
     }
-    Test-Scene 'night_windows' 'PASS loading sheet size and input' -Window
-    Test-Scene 'registry_entry' 'PASS close before Main while room worker is active' -Window -GameArgs '--close-during-read'
-    Test-Scene 'registry_entry' 'PASS closing during shared preload' -Window -GameArgs '--close-during-preload'
-    Test-Scene 'loading_cancel_steps' 'CANCEL_STEPS checks=\d+ failures=0' -Window -GameArgs '--prepared'
-    Test-Scene 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared','--grid'
+    Add-Check 'night_windows' 'PASS loading sheet size and input' -Window
+    Add-Check 'registry_entry' 'PASS close before Main while room worker is active' -Window -GameArgs '--close-during-read'
+    Add-Check 'registry_entry' 'PASS closing during shared preload' -Window -GameArgs '--close-during-preload'
+    Add-Check 'loading_cancel_steps' 'CANCEL_STEPS checks=\d+ failures=0' -Window -GameArgs '--prepared'
+    Add-Check 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared','--grid'
     foreach ($destination in 'intake','facility') {
-        Test-Scene 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared',"--from-$destination"
+        Add-Check 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared',"--from-$destination"
     }
 }
-Write-Host 'Floor Protocol checks passed.'
+
+if ($Only -and $From) { throw 'Choose either -Only or -From.' }
+$ids = @($checks.Keys)
+foreach ($id in @($Only) + @($From)) {
+    if ($id -and $id -notin $ids) { throw "Unknown check: $id. Use -List with the same switches and renderer." }
+}
+if ($Only) { $ids = @($ids | Where-Object { $_ -in $Only }) }
+if ($From) {
+    $first = $ids.IndexOf(($ids -eq $From)[0])
+    $ids = @($ids[$first..($ids.Count - 1)])
+}
+if ($List) { $ids; return }
+$Godot = (Resolve-Path -LiteralPath $Godot).Path
+foreach ($id in $ids) {
+    Write-Host "CHECK $id"
+    $check = $checks[$id]
+    Test-Scene @check
+}
+if ($Only -or $From) { Write-Host "Selected checks passed: $($ids.Count) of $($checks.Count)." }
+else { Write-Host 'Floor Protocol checks passed.' }
