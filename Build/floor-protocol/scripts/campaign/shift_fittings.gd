@@ -18,8 +18,8 @@ static func intake(parent: Node3D):
 static func counter_medallions(parent: Node3D):
 	for i in 3:
 		var desk=[Vector3(-7,.507,3),Vector3(7,.507,3),Vector3(0,.507,-5)][i]
-		var icon=Rect2i(4,Press.COUNTERS[i]+5,168,144)
-		Press.face(parent,desk+Vector3.BACK*.583,Vector2(.396,.226),"counters",icon)
+		var icon=Rect2i(34,Press.COUNTERS[i]+11,204,Press.COUNTERS[i+1]-Press.COUNTERS[i]-18)
+		Press.face(parent,desk+Vector3.BACK*.583,Vector2(.359,.249),"counters",icon)
 
 func intake_hall():
 	for side in [-1,1]:

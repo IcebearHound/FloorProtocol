@@ -131,5 +131,5 @@ static func refresh_stock(plate: Dictionary,opened: bool,fuses: int):
 
 static func dropped(anchor: Label3D):
 	mute(anchor)
-	var beacon=Signs.place(anchor,Vector3.ZERO,Vector2(.8,.158),"出楼档案",Basis.IDENTITY,.55)
+	var beacon=Signs.place(anchor,Vector3.ZERO,Vector2(.97,.137),"出楼档案",Basis.IDENTITY,.55)
 	beacon.material_override.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED

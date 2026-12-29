@@ -1,23 +1,14 @@
-"""HY-07 / generate the letterpress masks, not the full-face enamel artwork.
-Run with the same Python and Pillow as check_print.py. The maps, door
-transfers and illustrated destination plates are source images.
+"""Lettering for the three paper forms in carbon_roll.py.
+
+The enamel faces in safe07/printing are finished artwork. Never overwrite
+them when typesetting the separate survey and receipt documents.
 """
 from functools import lru_cache
-import json
-import re
 from PIL import Image, ImageDraw, ImageFont
 from check_print import ROOT
 
-OUT = ROOT / 'safe07/printing'
-SRC = ROOT.parent / 'scripts/campaign'
 BLUE, INK, PAPER, GOLD = '#133b79', '#112649', '#faf9f4', '#ffc04b'
 WARD, STEEL, FILE, RUBY = '#185594', '#293343', '#743f2d', '#ad261d'
-
-
-def const(script, name):
-    source = (SRC / ('safe07_' + script + '.gd')).read_text('utf8')
-    at = source.index('const ' + name + '=') + len('const ' + name + '=')
-    return json.JSONDecoder().raw_decode(source[at:].lstrip())[0]
 
 
 @lru_cache(180)
@@ -42,158 +33,3 @@ def line(d, s, x, y, w, h, ink, *, latin=False, tracking=False, weight=.026):
     for g in glyphs:
         d.text((anchor, y-(t+b)*.5), g, font=f, fill=ink, stroke_width=round(size*weight))
         anchor += f.getlength(g)+gap
-
-
-def icon_for(title):
-    for motif, words in [
-            ('eye','观察 监控 安保 值守 留观 监管'), ('lift','梯'), ('power','配电 机组 充电 进线 母联 开关'),
-            ('case','行李 货运 装卸 设备仓 物资 转运库 清点 备件 接收 出库'), ('cup','茶 咖啡 休息'),
-            ('bed','病室 病床 寝室 隔离一 隔离二 一室 二室 病区'), ('medical','医 冷链 诊疗 护理 急救'),
-            ('drop','泵 水 冷却 盥洗 洗涤 回流'), ('food','厨 配餐 餐桌 餐厅'), ('phone','机房 通信 内线'),
-            ('key','门禁 凭证 身份 封存 复核'), ('file','档 卷 库 房 交收 存根 办公 人事 回执'),
-            ('staff','员工 内勤 维修 更衣'), ('rail','担架 转运 通道 走廊 接驳 入口 出口 等候 候车')]:
-        if any(a in title for a in words.split()):
-            return motif
-    return 'card'
-
-
-def sign(d, kind, x, y, side, color, paper):
-    """An original family of pictographs drawn on a 24-unit grid."""
-    k = side/24
-    def pt(u,v):
-        return round(x+(u-12)*k), round(y+(v-12)*k)
-    def rule(*p, width=2, tint=color):
-        d.line([pt(*a) for a in p], fill=tint, width=max(2,round(k*width)), joint='curve')
-    def poly(*p, tint=color):
-        d.polygon([pt(*a) for a in p], fill=tint)
-    def rect(a,b,c,e,r=1,tint=color):
-        d.rounded_rectangle([pt(a,b),pt(c,e)], radius=round(r*k), fill=tint)
-    def disc(u,v,r,tint=color):
-        d.ellipse([pt(u-r,v-r),pt(u+r,v+r)], fill=tint)
-    if kind in ('←','→','↑','↓'):
-        p = [(2,10),(15,10),(9,4),(12,1),(23,12),(12,23),(9,20),(15,14),(2,14)]
-        poly(*{'→':p,'←':[(24-a,b) for a,b in p],'↑':[(b,24-a) for a,b in p],'↓':[(b,a) for a,b in p]}[kind])
-    elif kind=='eye':
-        poly((0,12),(5,6),(10,4),(14,4),(19,6),(24,12),(19,18),(14,20),(10,20),(5,18))
-        disc(12,12,6,paper); disc(12,12,3.8); disc(13.7,10.3,1.2,paper)
-    elif kind=='lift':
-        rect(2,8,22,23); rect(4,10,20,21,0,paper)
-        rule((4,5),(8,1),(12,5)); rule((13,1),(17,5),(21,1))
-        for i in [9,15]:
-            disc(i,13,1.7); rect(i-1.7,15.3,i+1.7,21)
-    elif kind=='power':
-        poly((12,0),(19,0),(14,9),(21,9),(7,24),(10,14),(4,14))
-    elif kind=='case':
-        rect(7,2,17,10,2); rect(9,4,15,8,.3,paper); rect(1,7,23,21,2)
-        for a in (6,17): rect(a,7,a+1.45,21,0,paper)
-    elif kind=='cup':
-        disc(18.5,13,5); disc(18.5,13,2.7,paper)
-        rect(2,8,18,19,4); rect(2,8,18,12,.1); rect(1,21,22,22.7)
-        for a in (7,13): rule((a-1,0),(a+1,3),(a,6),width=1.5)
-    elif kind=='bed':
-        rect(0,3,2.5,21); rect(1,14,24,17); rect(21.4,11,24,21); rect(10,8,23,15,2.4); disc(6.3,10.3,2.7)
-    elif kind=='medical':
-        rect(8,1,16,23,.3); rect(1,8,23,16,.3)
-    elif kind=='drop':
-        poly((12,0),(20,12),(4,12)); disc(12,14.9,8.5)
-        rule((7,13),(7,16),(9,19),(12,20),width=1.5,tint=paper)
-    elif kind=='food':
-        rect(16,2,19,22); rect(13,2,19,14,3); rect(6,7,8,22)
-        for a in (4,7,10): rect(a-.78,2,a+.78,9)
-        rect(3.2,8,10.8,11,1.2)
-    elif kind=='phone':
-        poly((7,1),(4,2),(2,5),(3,10),(7,16),(13,21),(19,22),(23,19),(23,17),(16,14),(14,17),(10,14),(7,10),(10,8))
-        rule((14,2),(18,3),(21,6),(22,10)); rule((13,7),(16,8),(17,11))
-    elif kind=='key':
-        disc(12,9,7.5); disc(12,9,4.8,paper); rect(2,9,22,23,2); disc(12,15,2.3,paper)
-        rect(11,15,13,20,0,paper)
-    elif kind=='file':
-        rect(1,4,10,20,1.6); rect(1,7,23,21,1.6)
-        rect(5,11,19,14,.6,paper); rect(7,12,17,13,.3)
-    elif kind=='staff':
-        disc(12,6,5.1); rect(2,13,22,22,4)
-        poly((9,12),(15,12),(12,20),tint=paper)
-    elif kind=='rail':
-        rule((2,19),(22,19)); rule((3,15),(12,6),(21,15),width=3)
-    elif kind=='queue':
-        for i in (6,18):
-            disc(i,5,3.4); rect(i-4,10,i+4,19,1.5); rect(i-2,15,i+2,23)
-        rule((1,23),(23,1),width=5,tint=paper)
-        rule((1,23),(23,1),width=2.1)
-    else:
-        rect(1,4,23,21,2); disc(7,10,3,paper); rect(3.2,14,10.8,18,1.5,paper)
-        for a in [9,13,17]: rect(13,a-1,20,a+.5,.3,paper)
-
-
-def colors(title, motif):
-    if '危险' in title or '低姿' in title or '仅限' in title:
-        return RUBY, PAPER
-    if motif in ('medical','bed') or '隔离' in title:
-        return WARD, PAPER
-    if motif in ('power','drop') or '机组' in title:
-        return STEEL, GOLD
-    if motif in ('file','cup','food'):
-        return FILE, PAPER
-    return BLUE, PAPER
-
-
-def plate(size, text):
-    w,h = size
-    motif = icon_for(text)
-    ground, ink = colors(text, motif)
-    image = Image.new('RGB',size,ground)
-    d = ImageDraw.Draw(image)
-    single = re.match(r'^(\d\d|A|B|DC|R|1|3)(?=[^\d])',text)
-    leading = text[0] if text[0] in '↑←→' else ''
-    if leading:
-        text=text[1:]
-    tail = text[-1] if text[-1] in '↑←→' else ''
-    if tail:
-        text=text[:-1]
-    if single:
-        text=text[single.end():]
-    # Number first, then destination. An arrow consumes its own end bay.
-    x0 = h*1.33
-    x1 = w-h*(1.06 if tail else .18)
-    if single:
-        d.rectangle((0,0,x0*.86,h),fill=ink)
-        line(d,single.group(),x0*.43,h*.49,h*.86,h*.79,ground,latin=True,weight=.008)
-    else:
-        sign(d,leading or motif,.58*h,h*.50,h*.73,ink,ground)
-        d.rectangle((h*1.12,h*.123,h*1.12+3,h*.877),fill=ink)
-    if tail:
-        sign(d,tail,w-.574*h,h*.50,h*.74,ink,ground)
-    if '/' in text:
-        text=text.replace('/','  /  ')
-    line(d,text,(x0+x1)*.5,h*.49,x1-x0,h*.718,PAPER,tracking=len(text)<7,weight=.018)
-    return image
-
-
-def render():
-    s=const('signs','CATALOGUE')
-    divs={k: const('signs',k) for k in ('DEPARTMENTS','PUBLIC')}
-    units=(SRC/'safe07_signs.gd').read_text('utf8').split('const ROWS=')[1].split('const CATALOGUE')[0]
-    units=units.replace('Press.COUNTERS',str(const('print','COUNTERS')))
-    for k,rows in divs.items():
-        units=units.replace(k,str(rows))
-    cuts=json.loads(units)
-    for which,names in s.items():
-        # The enamel scans are source artwork. They share crop keys but
-        # not the letterpress, and are never overwritten by a type change.
-        if which in ('zones','pathways','wayback'):
-            continue
-        rows=cuts[which]
-        cols=len(names)//(len(rows)-1)
-        width={887:1774,1122:1402,1254:1254}[rows[-1]]
-        cell=width//cols
-        assert cols*(len(rows)-1)==len(names)
-        sheet=Image.new('RGB',(width,rows[-1]))
-        for i,title in enumerate(names):
-            row=i//cols
-            tile=plate((cell,rows[row+1]-rows[row]),title)
-            sheet.paste(tile,(cell*(i%cols),rows[row]))
-        sheet.save(OUT/(which+'.png'))
-
-
-if __name__=='__main__':
-    render()

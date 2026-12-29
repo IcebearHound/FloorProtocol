@@ -3,18 +3,23 @@ extends RefCounted
 ## Direction is part of the artwork: a door seen from the other side has
 ## a second print, never a mirrored one. The text below indexes the ink.
 const Press=preload("res://scripts/campaign/safe07_print.gd")
-const DEPARTMENTS=[0,111,222,333,444,555,665,776,887]
-const PUBLIC=[0,148,286,426,561,696,832,966,1122]
 const NEW_WINGS=["卷宗分拣","净水机房","货运厅"]
+# Cut along the physical seams. No stencil, font or mirrored backplate:
+# the icon, arrows, type and weathering were printed as a single image.
 const ROWS={
 	"counters":Press.COUNTERS,
-	"concourse":[0,171,339,505,670,817,963,1105,1254],
+	"concourse":[0,161,319,475,630,787,944,1098,1254],
 	"pathways":[0,160,315,474,634,787,944,1096,1254],
 	"wayback":[0,161,318,474,631,786,944,1096,1254],
-	"domestic":PUBLIC,"zones":PUBLIC,
-	"crossings":[0,148,292,437,579,720,844,972,1122],
-	"portals":DEPARTMENTS,"care":DEPARTMENTS,"wards":DEPARTMENTS,"service":DEPARTMENTS
+	"domestic":[0,114,225,336,446,557,666,778,887],
+	"zones":[0,157,314,471,627,783,939,1097,1254],
+	"crossings":[0,139,275,415,545,671,793,909,1024],
+	"portals":[0,113,224,336,446,557,666,777,887],
+	"care":[0,113,225,335,446,557,667,778,887],
+	"wards":[0,113,224,335,445,557,666,778,887],
+	"service":[0,119,238,357,470,582,689,792,887]
 }
+const WIDTHS={"zones":627,"crossings":768}
 const CATALOGUE={
 	"counters":[
 		"01接待登记","02医务检查","03集中配餐","03餐厅/住宿区",
@@ -91,55 +96,17 @@ static func _static_init():
 			var region: Rect2i
 			if names.size()==8:
 				region=Press.strip(ROWS[sheet],index)
-			elif sheet=="zones":
-				region=Press.tile([0,627,1254],[0,157,314,471,627,783,939,1097,1254],index)
-			elif ROWS[sheet]==DEPARTMENTS:
-				region=Press.tile([0,887,1774],DEPARTMENTS,index)
 			else:
-				region=Press.tile([0,701,1402],ROWS[sheet],index)
+				var w=int(WIDTHS.get(sheet,887))
+				region=Press.tile([0,w,w*2],ROWS[sheet],index)
 			stock[names[index]]=[sheet,region]
 	stock["←封存区"]=["lift/plant",Press.plant(11)]
 	stock["调卷区→"]=["lift/plant",Press.plant(10)]
-
-const RAIL_ENDS=[0,161,315,472,631,787,942,1098,1254]
-
-static func line_colour(title: String,sheet: String) -> int:
-	for tag in ["危险","低姿","仅限","静默","负压"]:
-		if tag in title: return 2
-	for tag in ["机组","配电","进线","泵","机房","维修","冷却","母联","充电"]:
-		if tag in title: return 5 if "泵" in title or "机组" in title else 6
-	for tag in ["档","库","回执","交收","核准","封存","卷"]:
-		if tag in title: return 3
-	for tag in ["隔离","护理","病","医","观察","缓冲","诊","救","冷链"]:
-		if tag in title: return 4
-	if sheet=="domestic" or "休息" in title: return 7
-	return 1 if sheet in ["concourse","crossings"] else 0
-
-static func impress(insert: MeshInstance3D,lettering: String,stock_name: String,region: Rect2i,glow: float):
-	var ink=insert.material_override as StandardMaterial3D
-	var die=ShaderMaterial.new()
-	die.shader=preload("res://shaders/check_legend.gdshader")
-	var colour=line_colour(lettering,stock_name)
-	var a=RAIL_ENDS[colour]
-	var b=RAIL_ENDS[colour+1]
-	die.set_shader_parameter("rail",preload("res://assets/last_service/check_rail.png"))
-	die.set_shader_parameter("trim",Vector2((a+2.5)/1254.,(b-a-5.)/1254.))
-	die.set_shader_parameter("pale_leaf",colour in [3,4,5])
-	die.set_shader_parameter("stencil",ink.albedo_texture)
-	die.set_shader_parameter("crop",Vector4(ink.uv1_offset.x,ink.uv1_offset.y,ink.uv1_scale.x,ink.uv1_scale.y))
-	die.set_shader_parameter("unit",float(region.size.y+4)/(region.size.x+4))
-	die.set_shader_parameter("positive",lettering.left(1) not in ["A","B","R","D","0","1","3"])
-	die.set_shader_parameter("backlight",glow)
-	insert.material_override=die
 
 static func place(host: Node3D,at: Vector3,size: Vector2,title: String,axes: Basis=Basis.IDENTITY,glow: float=.39) -> MeshInstance3D:
 	var key=title.replace(" ","")
 	var print_spec=stock[key]
 	var insert=Press.face(host,at,size,print_spec[0],print_spec[1],axes,glow)
-	# Full-face illustrations have their own type. 出楼档案 is the floating
-	# pickup marker on a dropped case, not a mounted building sign.
-	if print_spec[0] not in ["pathways","wayback","zones","annex","lift/plant"] and key!="出楼档案":
-		impress(insert,key,print_spec[0],print_spec[1],glow)
 	insert.set_meta("legend",key)
 	insert.add_to_group(&"safe07_enamel")
 	return insert

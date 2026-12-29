@@ -83,8 +83,7 @@ func install(chapter):
 	for insert in get_tree().get_nodes_in_group(&"safe07_enamel"):
 		if not floor_root.is_ancestor_of(insert): continue
 		var lamp=insert.material_override
-		if lamp is ShaderMaterial: strips[lamp]=lamp.get_shader_parameter("backlight")
-		elif lamp.emission_enabled: strips[lamp]=lamp.emission_energy_multiplier
+		if lamp.emission_enabled: strips[lamp]=lamp.emission_energy_multiplier
 	var audio=game.sound
 	if not audio.spatial_pool.is_empty() and not audio.samples.has("safe07_trip"):
 		audio.samples.safe07_trip=Sound.contact(true)
@@ -111,9 +110,7 @@ func _exit_tree():
 	dim_rails(1.)
 
 func dim_rails(factor: float):
-	for mat in strips:
-		if mat is ShaderMaterial: mat.set_shader_parameter("backlight",strips[mat]*factor)
-		else: mat.emission_energy_multiplier=strips[mat]*factor
+	for mat in strips: mat.emission_energy_multiplier=strips[mat]*factor
 
 func crossed(age: float,at: float) -> bool:
 	# Don't drain a queue of historic cues after a late packet or load.

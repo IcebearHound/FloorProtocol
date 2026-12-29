@@ -2,7 +2,7 @@ extends RefCounted
 ## Printed faces are metre-sized inserts on the actual casings, not billboards.
 ## Sheets live in the texture cache only while there are prints using them.
 const STOCK="res://assets/safe07/printing/%s.png"
-const COUNTERS=[0,158,314,471,627,785,941,1098,1254]
+const COUNTERS=[0,161,322,481,639,794,948,1102,1254]
 const N_COLUMNS=[0,314,628,941,1254]
 const N_ROWS=[0,174,349,523,669,820,958,1100,1254]
 
