@@ -40,7 +40,10 @@ func check_street(lighting):
 	var gallery=home.get_node("RainGallery")
 	check(gallery.get_meta("optical_only",false) and gallery.find_children("*","CollisionObject3D",true,false).is_empty() and gallery.mesh.get_surface_count()<=5,"batched porch fittings leave the active approach clear")
 	var home_finishes=home.get_meta("rain_finishes",[])
-	check(home_finishes.size()==2 and home_finishes.all(func(m):return m in cladding and m.get_shader_parameter("home").is_equal_approx(home.global_position)),"paint and threshold follow the real house datum")
+	check(home_finishes.size()==3 and home_finishes.all(func(m):return m in cladding and m.get_shader_parameter("home").is_equal_approx(home.global_position))
+		and home_finishes.any(func(m):return m.shader==preload("res://shaders/river_clapboard.gdshader"))
+		and home_finishes.any(func(m):return m.shader==preload("res://shaders/threshold.gdshader")),"paint, threshold and slate follow the real house datum")
+	check_roofs(cladding)
 	var entrance=c.map.get_node("Ground/SiteLandscape/AccessRoutes/A02_DoorWalk")
 	var plaza=c.map.get_node("Ground/GardenLandscape/LevelPaving")
 	if not plaza.is_visible_in_tree(): plaza=c.five_day.root.get_node("ServiceMaintenanceWell/LevelPaving")
@@ -98,6 +101,8 @@ func check_street(lighting):
 			check(camera_env!=c.environment and camera_env.sky==sky and camera_env.ambient_light_energy>c.environment.ambient_light_energy,"remote low-light optics share the sky but not the gain")
 		await shot("street-"+event,home.to_local(c.ORIGIN+STREET_EYE),home.to_local(c.ORIGIN+STREET_AIM))
 		if event in ["D1-01","D1-05"]:
+			await shot("porch-gable-"+event,Vector3(-4.62,2.07,15.74),Vector3(-.27,5.89,6.83))
+			await shot("valley-"+event,Vector3(-6.64,11.23,7.85),Vector3(-3.44,6.11,2.418))
 			await shot("station-shop-"+event,home.to_local(c.ORIGIN+Vector3(-3.8,1.45,-67.6)),home.to_local(c.ORIGIN+Vector3(7.2,.94,-71.1)))
 			await shot("gate-kerb-"+event,home.to_local(c.ORIGIN+Vector3(-30.9,1.41,-51.7)),home.to_local(c.ORIGIN+Vector3(-30.2,.06,-48.9)))
 			await shot("bay-joint-"+event,home.to_local(c.ORIGIN+Vector3(11.72,1.86,-69.52)),home.to_local(c.ORIGIN+Vector3(11.9,.63,-72.45)))
@@ -116,6 +121,23 @@ func check_street(lighting):
 	if not shots.is_empty():
 		check(shots["street-D3-06"]<shots["street-D1-01"]*.7,"night reads darker at the identical street viewpoint")
 	check(c.map.get_node("Atmosphere").get_child_count()==effects and c.neighborhood_environment.lamps==lamps and c.environment.sky==sky,"time changes reuse the same sky and lamp batch")
+
+func check_roofs(cladding: Array):
+	var roofs=preload("res://scripts/campaign/river_roofs.gd")
+	var shared=c.map.get_node("Buildings/A02/SlateWork").mesh
+	for key in ["A02","A03"]:
+		var house=c.map.get_node("Buildings/"+key)
+		var metal=house.get_node("SlateWork")
+		var slate=metal.material_override
+		var count=0
+		for path in roofs.SHEETS:
+			var part=house.get_node_or_null(path)
+			if not part: continue
+			for i in part.mesh.get_surface_count():
+				if part.get_active_material(i)==slate and part.visibility_range_end==0.: count+=1
+		check(count==5 and slate in cladding and slate.shader==roofs.SLATE and slate.get_shader_parameter("lodgings")==(key=="A03")
+			and metal.mesh==shared and shared.get_surface_count()==1 and metal.get_child_count()==0
+			and metal.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,key+" five weathered roof planes, one shared set of receding caps")
 
 func check_clinic(ward,cladding: Array):
 	var upper=ward.get_parent().get_node("HospitalUpper")

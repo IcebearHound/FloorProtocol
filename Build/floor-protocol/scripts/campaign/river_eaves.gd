@@ -33,7 +33,7 @@ func preserve_cladding(home: Node3D,visual: Node3D,quarters=false):
 	# HomeLighting has already separated the outside from the plaster.
 	# Override only these two scans. Never edit the shared street prefab.
 	var coatings={}
-	var parts=["Home_016/OutdoorShell","Home_004/OutdoorShell","Home_001","Home_005","Home_016"]
+	var parts=["Home_016/OutdoorShell","Home_004/OutdoorShell","Home_001","Home_005","Home_016","Home","Home/OutdoorShell"]
 	if quarters: parts.append("Home_004")
 	for name in parts:
 		var part=visual.get_node_or_null(name) as MeshInstance3D

@@ -86,7 +86,10 @@ float smudge(vec2 p) {
 }
 void fragment() {
 	float grazing = pow(1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 5.0);
-	float dust = smoothstep(0.45, 0.9, smudge(UV * vec2(13.0, 9.0)));
+	float pixel=max(fwidth(pane.x),fwidth(pane.y));
+	float fine=1.-smoothstep(.018,.052,pixel);
+	float dust=.263;
+	if(fine>0.) dust=mix(dust,smoothstep(.45,.9,smudge(UV*vec2(13.,9.))),fine);
 	ALBEDO = mix(vec3(0.66, 0.79, 0.80), vec3(0.79, 0.77, 0.68), dust * 0.06);
 	// Soften near-lamp highlights without whitening the transparent pane.
 	ROUGHNESS = 0.28 + dust * 0.035;
@@ -94,12 +97,16 @@ void fragment() {
 	METALLIC = 0.0;
 	ALPHA = 0.11 + grazing * 0.25 + dust * 0.006;
 	if (storm.y>0.) {
-		float pixel=max(fwidth(pane.x),fwidth(pane.y));
 		float mist=storm.y*smoothstep(.44,.96,dust)*.042;
-		float path=0.;
-		vec4 flow=stream(pane,pixel,TIME,path);
-		vec4 pool=seeds(pane,pixel,1.) + seeds(pane+vec2(1.714,0.351),pixel,1.9)*.75;
-		vec4 bead=pool*(1.-path)+flow;
+		vec4 bead=vec4(0.);
+		// The widest droplet is 4.27 mm and its kernel is already zero
+		// at 3.5 radii. A zoom lens uses its own pixel footprint.
+		if(pixel<.015) {
+			float path=0.;
+			vec4 flow=stream(pane,pixel,TIME,path);
+			vec4 pool=seeds(pane,pixel,1.) + seeds(pane+vec2(1.714,0.351),pixel,1.9)*.75;
+			bead=pool*(1.-path)+flow;
+		}
 		// When the eye presses up to the slat and focuses on someone
 		// several metres away, a 3 mm bead should not eclipse their face.
 		float near_pane=1.-smoothstep(.16,.43,abs(VERTEX.z));

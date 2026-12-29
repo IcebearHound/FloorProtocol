@@ -30,12 +30,27 @@ void fragment(){
 	vec3 original=texture(boards,UV).rgb;
 	vec2 wall=vec2(abs(face.x)>.6 ? at.z : at.x,at.y);
 	float course=UV.y*15.;
-	float band=fract(floor(course)*.61803+.167);
+	float d=length(VERTEX);
+	float broad=1.-smoothstep(47.,86.,d);
+	float fine=(1.-smoothstep(14.,39.,d))*(1.-smoothstep(.26,.88,fwidth(course)));
+	float band=mix(.5,fract(floor(course)*.61803+.167),1.-smoothstep(.21,1.04,fwidth(course)));
 	vec2 knot=UV*vec2(1.81,3.37);
-	vec3 grain=textureGrad(ash,knot+band*vec2(.83,.38),dFdx(knot),dFdy(knot)).rgb;
-	vec2 pore=texture(fibres,knot.yx).rg*2.-1.;
-	vec3 marks=texture(lime,wall*vec2(.247,.313)).rgb-vec3(.68,.728,.7);
-	float streak=texture(lime,wall*vec2(1.27,.085)).r-.681;
+	vec2 dx=dFdx(knot),dy=dFdy(knot);
+	vec2 wx=dFdx(wall),wy=dFdy(wall);
+	vec3 grain=vec3(.39);
+	vec2 pore=vec2(0.);
+	vec3 marks=vec3(0.);
+	float streak=0.;
+	if(broad>0.) {
+		vec2 scale=vec2(.247,.313);
+		marks=(textureGrad(lime,wall*scale,wx*scale,wy*scale).rgb-vec3(.68,.728,.7))*broad;
+	}
+	if(fine>0.) {
+		grain=mix(grain,textureGrad(ash,knot+band*vec2(.83,.38),dx,dy).rgb,fine);
+		pore=(textureGrad(fibres,knot.yx,dx.yx,dy.yx).rg*2.-1.)*fine;
+		vec2 scale=vec2(1.27,.085);
+		streak=(textureGrad(lime,wall*scale,wx*scale,wy*scale).r-.681)*fine;
+	}
 	float broken=(grain.r-.39)*.46+marks.g*.67+streak*.34;
 	float upright=1.-smoothstep(.3,.88,abs(face.y));
 	float lip=1.-smoothstep(.0,.113+fwidth(course)*.55,fract(course));
@@ -46,7 +61,7 @@ void fragment(){
 	float darken=0.;
 	float drain=0.;
 	float reveal=0.;
-	if(face.z>.8 && at.z>5.) {
+	if(broad>0. && face.z>.8 && at.z>5.) {
 		float service=lodgings ? 0. : 1.-smoothstep(5.35,5.6,at.z);
 		vec2 meter=wall-vec2(-2.593,1.339);
 		float pipes=1.-smoothstep(.025,.082,abs(abs(meter.x)-.251));
@@ -81,7 +96,10 @@ void fragment(){
 		reveal+=sill(wall,-4.851,1.192,.298)*.8;
 		drain=1.-smoothstep(.03,.22,min(abs(wall.x+5.814),abs(wall.x-4.527)));
 	}
-	float seep=clamp(base*.86+.36*drain+.26*reveal+darken,0.,1.)*upright;
+	drain*=broad;
+	plumbing*=broad;
+	reveal*=broad;
+	float seep=clamp(base*.86+.36*drain+.26*reveal+darken*broad,0.,1.)*upright;
 	float exposed=1.-smoothstep(.0,.53,abs(at.z-5.25))*(1.-smoothstep(.85,1.24,abs(at.x+1.655)));
 	float wet=wetness*upright*clamp(seep+.53*exposed,0.,1.);
 	vec3 colour=mix(vec3(.748,.836,.781),vec3(.94,.916,.791),band);
@@ -91,8 +109,13 @@ void fragment(){
 		colour*=mix(vec3(1.),vec3(.18,.436,.401),apron*upright);
 		if(mark){
 			vec2 st=vec2((wall.x+1.417)/5.964,(2.185-wall.y)/1.739)+.5;
-			vec2 ink=texture(stamp,st).rg;
-			float salt=texture(lime,wall*vec2(.573,.95)).g-.727;
+			vec2 step_uv=vec2(1./5.964,-1./1.739);
+			vec2 ink=textureGrad(stamp,st,wx*step_uv,wy*step_uv).rg;
+			float salt=0.;
+			if(fine>0.) {
+				vec2 scale=vec2(.573,.95);
+				salt=(textureGrad(lime,wall*scale,wx*scale,wy*scale).g-.727)*fine;
+			}
 			float exposed_wood=grain.r+.039*lip-broken*.16+marks.g*1.74+salt*1.64;
 			float chips=smoothstep(.419,.463,exposed_wood);
 			float coverage=clamp(.927-.72*chips-.34*lip-band*.11+streak*1.79,.03,.93);
