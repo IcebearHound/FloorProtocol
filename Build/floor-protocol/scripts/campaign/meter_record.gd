@@ -11,6 +11,10 @@ const TAPS=[.8,1.23,2.1,3.6,4.03,4.9,5.89]
 const TITLE="门缝来信"
 const DOOR="slot"
 const METER="dial"
+const APPROACH={
+	"letter":["在屋内靠近前门","对准信纸"],
+	"read":["出门找 A02 信箱","对准下方水表"],
+}
 
 static func digits(view: Dictionary) -> String:
 	# Four black cubic-metre drums and a permanently excluded red tenth.
@@ -60,9 +64,8 @@ static func marker(state: String) -> String:
 	return ""
 
 static func next_step(state: String) -> String:
+	if APPROACH.has(state): return "，".join(APPROACH[state])
 	match state:
-		"letter": return "在家中面向前门投信口"
-		"read": return "出门看 A02 信箱下的水表"
 		"listen": return "在门内关掉手电，贴近投信口"
 		"decide": return "回到前门内侧，查看夹在纸里的铜片"
 		"wait": return "等次日门前的快递核实完毕"
@@ -72,9 +75,11 @@ static func next_step(state: String) -> String:
 		"gone": return "投信口里没有下一封信了"
 	return ""
 
-static func page(view: Dictionary,state: String) -> Dictionary:
+static func page(view: Dictionary,state: String,blocked: String="") -> Dictionary:
 	var number=digits(view)
 	var slip={"state":state,"title":TITLE,"hint":next_step(state),"number":"","tenth":0,"edition":"01","heading":"","stamp":"","body":""}
+	if not blocked.is_empty(): slip.hint=blocked
+	elif APPROACH.has(state): slip["guide"]=APPROACH[state]
 	if state in ["decide","sealed","salvaged"]: slip.title="多出来的一户"
 	match state:
 		"blank":
@@ -83,9 +88,9 @@ static func page(view: Dictionary,state: String) -> Dictionary:
 			slip.body="先问来意，再看凭据。\n回拨自己存的电话，不拨对方给的号。\n\n能对上名字，别的未必也对得上。"
 			slip.hint="信件和新线索，夹在这一页。"
 		"letter":
-			slip.heading="自抄通知"
-			slip.stamp="未拆"
-			slip.body="有张纸卡在门内，露出窄窄的一截。\n\n那人递进来时，没按门铃。"
+			slip.heading="前门投信口"
+			slip.stamp="未取"
+			slip.body="那人递进来时，没按门铃。"
 		"read":
 			slip.heading="住户自抄联"
 			slip.stamp="不入户"

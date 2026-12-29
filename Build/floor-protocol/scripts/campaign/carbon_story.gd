@@ -171,7 +171,12 @@ func open(from_phone=false) -> bool:
 	if listening():
 		c.request(ACTION,"stop")
 		return true
+	# If J is advertised for the mail, open that insert even on a day
+	# with a comparison sheet. Ordinary journal visits keep their default.
+	var notice=from_phone or (is_instance_valid(cue) and cue.visible and cue.caption in [Record.marker("letter"),Record.marker("read")])
 	c.open_panel(MODAL)
+	if notice and is_instance_valid(page) and page.slip.get("state") in ["letter","read"]:
+		page.choose_insert("slip")
 	return true
 
 func open_errand(id: String):
@@ -225,10 +230,11 @@ func refresh_book():
 		p.inventory.equipped,pages_minute(),c.phone_power.docked(),c.phone_power.dropped()]
 	if signature!=shown:
 		shown=signature
-		var slip=Record.page(data,state)
-		if waiting_for_visitor(f) and not Record.place(state).is_empty(): slip.hint="等门前的来访处理完"
-		elif Record.place(state)==Record.DOOR and data.flags.get("home_door_open",false): slip.hint="回到屋里，合上前门再靠近投信口"
-		elif not session().is_empty(): slip.hint="同伴正在门边听"
+		var blocked=""
+		if waiting_for_visitor(f) and not Record.place(state).is_empty(): blocked="先处理门口的来访"
+		elif Record.place(state)==Record.DOOR and data.flags.get("home_door_open",false): blocked="回到屋里，先关好前门"
+		elif not session().is_empty(): blocked="同伴正在门边听"
+		var slip=Record.page(data,state,blocked)
 		page.bind(Pages.pages(data,signal_note,sketch_reader),Pages.options(c),slip,here,not lit(p),not c.phone_power.docked() and not c.phone_power.dropped())
 	if page.waiting and Time.get_ticks_msec()>deadline and state==page.slip.state:
 		page.waiting=false

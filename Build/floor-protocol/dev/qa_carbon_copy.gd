@@ -40,6 +40,18 @@ func route():
 	var money=c.public.funds
 	var leaf=carbon.slot.fitting
 	var meter=carbon.meter.assembly
+	await aim(leaf)
+	p.yaw+=PI
+	await step(16)
+	await press(KEY_J)
+	if not check(c.modal_key==carbon.MODAL and is_instance_valid(carbon.page),"read the guide without facing the door"): return
+	var guide=carbon.page
+	if guide.insert()!="slip":
+		if not await button("slip"): return
+	check(guide.showing_notice() and guide.slip.has("guide") and not guide.nearby,"letter explains the indoor approach")
+	check(not guide.buttons.has("take") and not guide.buttons.has("paper"),"no remote pickup through either control")
+	await capture_endpoint("letter-guide")
+	await press(KEY_ESCAPE)
 	await turn_to(leaf)
 	await capture_endpoint("first-letter")
 	c.request(carbon.ACTION,"heard")
@@ -51,8 +63,11 @@ func route():
 	if not await button("prev"): return
 	check(carbon.page.sheet().id=="D1-01" and not carbon.page.sheet().live,"yesterday's work is not an active job")
 	if not await button("last"): return
-	if not await button("take"): return
+	if not check(carbon.page.buttons.has("take") and carbon.page.buttons.has("paper"),"the printed bill and the take button are available at the slot"): return
+	if not await button("paper"): return
 	if not check(c.model.has_fact(Record.SLIP) and not c.model.flag("home_door_open"),"retrieving the sheet cannot admit a visitor"): return
+	check(carbon.page.showing_notice() and carbon.page.slip.state=="read" and not carbon.page.entering(),"show the outdoor locator, not the drums")
+	check(not carbon.page.buttons.has("take") and not carbon.page.buttons.has("paper"),"no stale pickup after detaching the bill")
 	await capture_endpoint("detached")
 	c.request(carbon.ACTION,"copy",Record.digits(c.public))
 	check(not c.model.has_fact(Record.COPY),"cannot read through the front wall")

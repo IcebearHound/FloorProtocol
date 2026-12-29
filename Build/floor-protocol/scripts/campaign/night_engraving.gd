@@ -132,7 +132,32 @@ func plate(base: Vector2,height: float,water: bool):
 		rule(12,446,height*.57+1.5,Color("fff4de8f"))
 	draw_set_transform(Vector2.ZERO)
 
-func entry(at: Vector2):
+func door_symbol(at: Vector2,inside: bool):
+	draw_set_transform(at)
+	if inside:
+		draw_rect(Rect2(-13,-18,26,36),BLUE,false,2.)
+		draw_rect(Rect2(-10,-15,20,30),Color(BLUE,.12))
+		draw_circle(Vector2(9,1),1.9,BLUE)
+		rule(-7,6,-3,BLUE,3.)
+		draw_rect(Rect2(-5,-2,9,9),RED)
+		rule(-18,18,18,BLUE,2.)
+	else:
+		# Match the box above the two downpipes on the porch engraving.
+		draw_rect(Rect2(-16,-17,32,21),BLUE,false,2.)
+		rule(-19,19,-20,BLUE,2.)
+		rule(-10,10,-11,BLUE,3.)
+		draw_circle(Vector2(0,13),6.,RED,false,2.,true)
+		for dir in [-1,1]:
+			path([Vector2(7*dir,13),Vector2(11*dir,13),Vector2(11*dir,20)],BLUE,2.)
+	draw_set_transform(Vector2.ZERO)
+
+func sight_symbol(at: Vector2):
+	draw_circle(at,13.,BLUE,false,2.,true)
+	draw_circle(at,3.5,RED,true,-1,true)
+	for d in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+		edge(at+d*8.,at+d*19.,BLUE,2.)
+
+func entry(at: Vector2,locate_meter=false):
 	# An elevation traced from the porch: timber post, cage light, A02 box,
 	# five-panel leaf, camera and the return that hides the front window.
 	draw_set_transform(at,-.012)
@@ -188,7 +213,11 @@ func entry(at: Vector2):
 	for j in 2:
 		draw_arc(dial+Vector2(j*2,j),24.+j,.37,6.51+j*.4,41,RED,1.+j*.4,true)
 	path([Vector2(145,142),Vector2(70,165),Vector2(38,165)],RED)
-	letter(Vector2(25,154),"?",21,RED,Type.INDEX)
+	if locate_meter:
+		draw_rect(Rect2(10,126,55,35),Color("e6dfc7"))
+		letter(Vector2(15,153),"水表",22,RED,Type.DISPLAY)
+	else:
+		letter(Vector2(25,154),"?",21,RED,Type.INDEX)
 	draw_set_transform(Vector2.ZERO)
 
 func dial_face(at: Vector2,number: String,red: int,mini=false):

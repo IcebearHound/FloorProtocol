@@ -5,6 +5,10 @@ signal command(verb: String,value: String)
 const Pad=preload("res://scripts/pad_caps.gd")
 const EXTENT=Vector2(1200,714)
 const LIVE=Color("853422")
+const NOTICE=preload("res://assets/ui/registry/incoming_water_notice.png")
+const PRINT=Rect2(685,185,396,264)
+# Only the loose bill, not the handle or the rest of the door, can be picked up.
+const BILL=Rect2(724,265,184,152)
 var pages=[]
 var jobs=[]
 var slip={}
@@ -82,6 +86,9 @@ func bind(entries: Array,options: Array,note: Dictionary,at_source: bool,dark: b
 	var fresh=pages.is_empty() or entries.back().id!=pages.back().id
 	var changed=fresh or note.state!=slip.state
 	var focus="" if jobs.is_empty() or fresh else jobs[job].id
+	if not fresh and nearby and slip.state=="letter" and note.state=="read":
+		# Other inserts become available again once the door is no longer the target.
+		selected_insert="slip"
 	pages=entries; jobs=options; slip=note
 	if fresh:
 		leaf=pages.size()-1
@@ -135,6 +142,23 @@ func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17)
 func mark(text: String,box: Rect2,id: String,accent=false,pt=17):
 	tab(id,text,box,send.bind(id,""),accent,pt)
 
+func take_tabs():
+	mark("取下通知",Rect2(857,534,216,52),"take",true,20)
+	var bill=tab("paper","",BILL,send.bind("take",""))
+	bill.accessibility_name="取下通知"
+	bill.focus_mode=FOCUS_NONE
+	for mode in ["normal","hover","pressed"]:
+		bill.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
+	bill.draw.connect(pull_arrow.bind(bill))
+
+func pull_arrow(bill: Button):
+	# A red pencil mark in the blank grid follows the direction of the pull.
+	var active=bill.is_hovered() or bill.is_pressed()
+	var at=Vector2(78,100 if active else 93)
+	var ink=LIVE if active else RED
+	bill.draw_line(at-Vector2(0,36),at,ink,3.5,true)
+	bill.draw_polyline(PackedVector2Array([at-Vector2(13,14),at,at+Vector2(13,-14)]),ink,3.5,true)
+
 func send(verb: String,argument=""):
 	if not is_visible_in_tree() or (waiting and verb!="close"): return
 	if verb in ["copy","take","seal","strip","listen"]: waiting=true
@@ -185,7 +209,16 @@ func rebuild():
 			tab("reverse",Pad.label("R")+(" · 看正面" if reverse_ticket else " · 看背面"),Rect2(951,565,146,43),turn_ticket,true)
 	if receipt():
 		accessibility_name="值夜簿，%s。%s。槐荫照相馆，交接凭条。%s"%[current().side,current().receipt.body,current().receipt.postscript]
-		if nearby: accessibility_name+="。"+slip.heading+"。"+slip.hint
+		if nearby and not showing_notice(): accessibility_name+="。"+slip.heading+"。"+slip.hint
+	if showing_notice():
+		if not receipt(): accessibility_name="值夜簿，第 %d 天，%s。%s。"%[page.day,page.heading,page.body]
+		accessibility_name+="支线，"+slip.title+"。"
+		if slip.state=="letter": accessibility_name+="前门内侧的投信口夹着一张槐荫水务通知。"
+		accessibility_name+=slip.body
+		if not nearby:
+			accessibility_name+=slip.hint
+			if slip.has("guide"): accessibility_name+="，按 "+journal_key()+" 再打开值夜簿"
+		elif slip.state=="letter": accessibility_name+="不用开门，可以取下通知"
 	if page.live and not jobs.is_empty(): accessibility_name+="。眼下要做："+current().title
 	if entering(): accessibility_name+="。水表黑字："+"，".join(slip.number.split(""))+"。红字："+str(slip.tenth)
 	# Only live leaves and already reached days get a tab.
@@ -211,7 +244,7 @@ func rebuild():
 	else: index_tabs()
 	match slip.state:
 		"letter":
-			if nearby: mark("取下通知",Rect2(827,542,200,46),"take",true,19)
+			if nearby: take_tabs()
 		"listen":
 			if nearby and not torch: mark("合上本子，贴门听",Rect2(786,542,282,46),"listen",true,18)
 		"read":
@@ -397,7 +430,9 @@ func draw_leaf():
 func draw_tasks():
 	var page=sheet()
 	var task=current()
-	letter(Vector2(85,305),"支线  /  旧屋看护人" if receipt() else ("支线  /  "+task.side) if task.has("side") else "眼下要做",21,LIVE,Type.DISPLAY)
+	var heading="主线任务" if showing_notice() else "眼下要做"
+	if task.has("side"): heading="支线  /  "+("旧屋看护人" if receipt() else task.side)
+	letter(Vector2(85,305),heading,21,LIVE,Type.DISPLAY)
 	if jobs.size()>1: letter(Vector2(439,305),"%d / %d"%[job+1,jobs.size()],17,BLUE,Type.INDEX,53,HORIZONTAL_ALIGNMENT_CENTER)
 	if task.is_empty():
 		letter(Vector2(86,369),"听听周围的动静。",22)
@@ -419,11 +454,14 @@ func draw_tasks():
 		path([Vector2(83,546),Vector2(88,552),Vector2(100,538)],BLUE,2.)
 		letter(Vector2(113,553),saved,16,PALE,Type.BODY,412)
 
+func showing_notice() -> bool:
+	return slip.state in ["letter","read"] and insert()=="slip" and (not receipt() or nearby)
+
 func draw_insert():
 	if receipt() and not nearby:
 		preload("res://scripts/campaign/contact_copy.gd").draw(self,current().receipt)
 		return
-	if leaves().size()<3: letter(Vector2(663,80),"随身夹页",20,BLUE,Type.DISPLAY)
+	if leaves().size()<3: letter(Vector2(663,80),"支 线" if showing_notice() else "随身夹页",20,BLUE,Type.DISPLAY)
 	if insert()=="thread":
 		draw_thread(sheet().thread)
 		return
@@ -437,9 +475,11 @@ func draw_insert():
 		Sketch.draw(self,sheet().portraits,sheet().again)
 		return
 	var state=slip.state
-	if leaves().size()==1: letter(Vector2(784,80),slip.title,17,PALE)
+	if leaves().size()==1: letter(Vector2(735 if showing_notice() else 784,80),slip.title,17,PALE)
 	plate(Vector2(657,108),506,state!="blank")
-	if state=="blank":
+	if state=="letter":
+		draw_notice()
+	elif state=="blank":
 		entry(Vector2(680,146))
 		letter(Vector2(699,417),"前门   /   A02",24,TEXT,Type.DISPLAY)
 		rule(695,1070,435)
@@ -493,6 +533,44 @@ func scrap(at: Vector2,row: Array,angle: float,paper: Color):
 	letter(Vector2(51,82),row[1],28 if is_time else 20,TEXT,Type.INDEX if is_time else Type.BODY,325)
 	draw_set_transform(Vector2.ZERO)
 
+func draw_notice():
+	letter(Vector2(690,161),slip.heading,29,TEXT,Type.DISPLAY)
+	seal(Vector2(987,149),slip.stamp)
+	draw_rect(Rect2(PRINT.position+Vector2(2,4),PRINT.size).grow(5),Color("30241940"))
+	draw_rect(PRINT.grow(5),Color("fff6dc"))
+	draw_texture_rect(NOTICE,PRINT,false)
+	draw_rect(PRINT,Color("34261077"),false,1.)
+	letter(Vector2(691,490),slip.body,21,BLUE,Type.DISPLAY)
+	rule(688,1079,507)
+	if nearby:
+		letter(Vector2(706,568),"不用开门",20,BLUE)
+	else:
+		draw_approach()
+
+func journal_key() -> String:
+	# The indicated action happens back in the world, outside cursor mode.
+	return "View·J" if Pad.active else "J"
+
+func draw_approach():
+	if not slip.has("guide"):
+		letter(Vector2(690,568),slip.hint,21,RED,Type.BODY,386,HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	# Same three landmarks on both sides: where to stand, what to face, which key.
+	door_symbol(Vector2(749,545),slip.state=="letter")
+	sight_symbol(Vector2(883,545))
+	var cap=Rect2(999,527,36,36)
+	if Pad.active:
+		Pad.glyph(self,cap,journal_key(),BLUE,true)
+	else:
+		draw_rect(cap,BLUE)
+		rule(1002,1032,559,Color("fbf3cf7f"),1.5)
+		letter(Vector2(999,553),"J",24,PAPER,Type.INDEX,36,HORIZONTAL_ALIGNMENT_CENTER)
+	for x in [816,950]:
+		edge(Vector2(x-18,545),Vector2(x+18,545),RED,1.8)
+		path([Vector2(x+9,538),Vector2(x+18,545),Vector2(x+9,552)],RED,1.8)
+	var labels=[slip.guide[0],slip.guide[1],"再打开值夜簿"]
+	for i in 3: letter(Vector2(682+i*134,593),labels[i],17,TEXT,Type.BODY,134,HORIZONTAL_ALIGNMENT_CENTER)
+
 func draw_meter():
 	letter(Vector2(690,217),slip.heading,21,TEXT,Type.DISPLAY)
 	seal(Vector2(1008,219),slip.stamp)
@@ -507,9 +585,10 @@ func draw_meter():
 		letter(Vector2(700,561),correction if correction!="" else slip.body,17,RED if correction!="" else BLUE)
 		letter(Vector2(700,594),"点击数字格调整读数" if Pad.active else "数字键填表，回车确认   /   也可点击调数",16,PALE)
 	else:
-		dial_face(Vector2(881,349),"",0)
-		letter(Vector2(694,514),slip.body,20,TEXT)
-		letter(Vector2(694,563),slip.hint,18,BLUE)
+		entry(Vector2(676,247),true)
+		letter(Vector2(691,490),slip.body,20,BLUE)
+		rule(688,1079,507)
+		draw_approach()
 
 func draw_letter():
 	letter(Vector2(692,243),slip.heading,29,TEXT,Type.DISPLAY)
@@ -518,16 +597,15 @@ func draw_letter():
 	var lines=slip.body.split("\n")
 	for i in lines.size():
 		letter(Vector2(695,303+34*i),lines[i],19,BLUE if i!=lines.size()-1 else TEXT)
-	if nearby and slip.state in ["decide","listen","letter"]:
+	if nearby and slip.state in ["decide","listen"]:
 		if slip.state=="decide":
 			if pending=="":
 				letter(Vector2(698,595),"头一次多挡三下",16,PALE,Type.BODY,174,HORIZONTAL_ALIGNMENT_CENTER)
 				letter(Vector2(906,595),"维修材料  ×1",16,PALE,Type.BODY,174,HORIZONTAL_ALIGNMENT_CENTER)
 			else: letter(Vector2(700,506),"只这一片。用掉就不能换了。",17,RED)
-		elif slip.state=="listen":
+		else:
 			letter(Vector2(700,514),"先合上本子，按 "+Pad.label("F")+" 关掉手电。" if torch else "听完再动。转身或走开就会中断。",17,RED)
-		else: letter(Vector2(697,573),"不用开门。",16,PALE)
 	else:
 		rule(693,1075,519)
 		letter(Vector2(695,559),slip.hint,18,RED)
-		if slip.state in ["letter","read","listen","decide"]: letter(Vector2(695,594),"在门边看向它，再按 "+Pad.label("J")+" 翻到这里。",16,PALE)
+		if slip.state in ["listen","decide"]: letter(Vector2(695,594),"在门边看向它，再按 "+Pad.label("J")+" 翻到这里。",16,PALE)
