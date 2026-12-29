@@ -74,7 +74,8 @@ func baffle():
 	box(WEST+Vector3(.106,2.727,0),Vector3(.313,.248,3.224),OXIDE,BRUSH)
 	box(WEST+Vector3(.245,2.597,0),Vector3(.072,.023,2.49),MILK,STRIP)
 	box(WEST+Vector3(.034,.006,0),Vector3(.329,.012,2.978),ALLOY,BRUSH)
-	plaque_at(WEST+Vector3(.157,2.256,1.044),PI*.5,3,4,.488)
+	plaque_at(WEST+Vector3(.157,2.256,.562),PI*.5,3,4,.735)
+	plaque_at(WEST+Vector3(.157,2.256,-.428),PI*.5,2,4,1.082)
 	task_light(room,WEST+Vector3(.633,2.475,0),3.36,1.649)
 
 func module(parent: Node3D,at: Vector3,angle: float,index: int,reverse:=false) -> Node3D:

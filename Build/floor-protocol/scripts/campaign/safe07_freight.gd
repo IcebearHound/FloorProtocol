@@ -95,8 +95,8 @@ func build_car(mark: Dictionary):
 				box(edge+Vector3(0,.119+.201*j,.113*s),Vector3(.081,.085,.013),INK)
 			rod(base+Vector3(1.187*dx,-4.18,.85*s),base+Vector3(1.187*dx,2.827,.85*s),.041,ALLOY,BRUSH)
 		partition(face+Vector3.UP*2.683,Vector3(2.63,.613,.294),OXIDE,"")
-		plaque_at(face+Vector3(0,2.614,.187*s),yaw,1,mark.tag,1.062)
-		plaque_at(face+Vector3(-.842*s,2.602,.188*s),yaw,0,mark.upper-1 if s>0 else mark.upper,.346)
+		plaque_at(face+Vector3(0,2.613,.187*s),yaw,1,mark.tag,.482)
+		plaque_at(face+Vector3(-.611*s,2.613,.188*s),yaw,0,mark.upper-1 if s>0 else mark.upper,.346)
 		box(face+Vector3(0,.006,0),Vector3(2.112,.013,.222),ALLOY,BRUSH)
 		var gate=stock.piece("check_shutter",room,face)
 		slab_collider(gate,Vector3.UP*1.188,Vector3(2.172,2.376,.099))
@@ -106,7 +106,7 @@ func build_car(mark: Dictionary):
 		var bulb=StandardMaterial3D.new()
 		bulb.emission_enabled=true; bulb.emission_energy_multiplier=1.52
 		lens.mesh=housing; lens.material_override=bulb
-		lens.position=face+Vector3(.824*s,2.606,.171*s)
+		lens.position=face+Vector3(.611*s,2.613,.171*s)
 		room.add_child(lens)
 		if s>0:
 			gates.push_front(gate); lenses.push_front(bulb)
@@ -117,13 +117,13 @@ func build_car(mark: Dictionary):
 	slab_collider(cabin,Vector3(0,2.541,0),Vector3(2.49,.152,2.55))
 	for s in [-1,1]:
 		slab_collider(cabin,Vector3(1.176*s,1.218,0),Vector3(.147,2.464,2.448))
-		Press.face(cabin,Vector3(1.054*s,1.618,0.),Vector2(.84,.28),"section",crop(2,0),Basis(Vector3.UP,-PI*.5*s),.37)
+		Press.face(cabin,Vector3(1.054*s,1.618,0.),Vector2(.84,.213),"landing",crop(2,0),Basis(Vector3.UP,-PI*.5*s),.37)
 	task_light(cabin,Vector3(0,2.211,0.),3.54,1.57)
 	box(base+Vector3.UP*3.147,Vector3(2.69,.106,2.737),OXIDE,BRUSH)
 	present(parked(),0.)
 
 func plaque_in_gate(gate: Node3D,side: int):
-	Press.face(gate,Vector3(0,1.,.078*side),Vector2(.796,.259),"section",crop(2,1),Basis(Vector3.UP,0. if side>0 else PI),.23)
+	Press.face(gate,Vector3(0,1.,.078*side),Vector2(.796,.203),"landing",crop(2,1),Basis(Vector3.UP,0. if side>0 else PI),.23)
 
 func present(car: Dictionary,now: float):
 	var t=now-car.depart

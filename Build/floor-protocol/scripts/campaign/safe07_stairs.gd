@@ -7,8 +7,7 @@ const CONCRETE=Color("aaa7a2")
 const TREAD=Color("c1bdb9")
 const SLATE=Color("495975")
 const TONES=[Color("2a5092"),Color("95b3db"),Color("e9a82d"),Color("824633")]
-const PRINT_ROWS=[0,512,896,1600]
-const PRINT_HEIGHT=[512,192,176,224]
+const PLATES=["storeys","staircases","landing","section"]
 const RISE=L.HALF
 const COVER=2.85
 const SOLE=.18
@@ -35,20 +34,15 @@ static func fit(map: Node3D,world):
 	shaft.finish()
 
 static func crop(section: int,index: int) -> Rect2i:
-	var h=PRINT_HEIGHT[section]
-	return Rect2i(512*(index%4)+4,PRINT_ROWS[section]+h*floori(index/4.)+4,504,h-8)
+	match section:
+		0: return Press.tile([0,627,1254],[0,627,1254],index)
+		1: return Press.tile([0,512,1024],[0,384,768,1152,1536],index)
+		_: return Press.tile([0,887,1774],[0,222,443,665,887],index)
 
 func plaque_at(p: Vector3,yaw: float,section: int,index: int,width: float) -> MeshInstance3D:
 	var die=crop(section,index)
 	var size=Vector2(width,width*die.size.y/die.size.x)
-	var sheet="section"
-	if section==0:
-		sheet="storeys"
-		die=Press.tile([0,627,1254],[0,627,1254],index)
-	elif section==1:
-		sheet="staircases"
-		die=Press.tile([0,512,1024],[0,384,768,1152,1536],index)
-		size.y=width*(.383 if index>=6 else .435)
+	var sheet=PLATES[section]
 	var axes=Basis(Vector3.UP,yaw)
 	box(p,Vector3(size.x+.043,size.y+.043,.045),ALLOY,BRUSH,axes)
 	var plate=Press.face(room,p+axes.z*.024,size,sheet,die,axes,.32)
@@ -128,8 +122,14 @@ func turning(r: Dictionary):
 		box(p+Vector3.UP*1.139,Vector3(back,.083,.026),tint,GLAZED)
 		box(p+Vector3.UP*.074,Vector3(back,.148,.036),OXIDE)
 		var yaw=0. if s==1 else PI
-		plaque_at(L.corner(r,-back*.5,base+1.755,.137*s),yaw,0,r.upper-1 if s==1 else r.upper,.735)
-		plaque_at(L.corner(r,-back*.5,base+2.392,.137*s),yaw,1,r.tag,.987)
+		# Paired directory: level and flight over the legal depth and its
+		# reference. The stamp halfway down should be between the two.
+		var floor_index=r.upper-1 if s==1 else r.upper
+		var board=L.corner(r,-back*.5,base+1.92,.137*s)
+		plaque_at(board+Vector3(-.429*s,0,0),yaw,0,floor_index,.587)
+		plaque_at(board+Vector3(.33*s,0,0),yaw,1,r.tag,.785)
+		plaque_at(board+Vector3(-.378*s,-.466,0),yaw,3,floor_index*2,.679)
+		plaque_at(board+Vector3(.378*s,-.466,0),yaw,2,2 if s==1 else 3,.679)
 		var mouth=L.corner(r,.0,base+1.18,s*off)
 		for e in [-1,1]:
 			box(mouth+Vector3(0,.09,e*(width*.5+.016)),Vector3(.18,2.54,.064),OXIDE,BRUSH)
@@ -182,7 +182,7 @@ func turning(r: Dictionary):
 	else:
 		partition(far+Vector3.UP*1.425,Vector3(.17,height,span*2.))
 		if r.tag!=0:
-			plaque_at(far+Vector3(-.128*side,1.694,0.),-sign_yaw,1,r.tag,1.286)
+			plaque_at(far+Vector3(-.128*side,1.694,0.),-sign_yaw,1,r.tag,.996)
 			plaque_at(far+Vector3(-.128*side,1.032,0.),-sign_yaw,2,3,1.032)
 	var meter=plaque_at(far+Vector3(-.13*side,1.563,span*.635),-sign_yaw,3,r.upper*2-1,.619)
 	depth.datums[r.tag]=meter
@@ -244,7 +244,9 @@ func straight(r: Dictionary):
 		if s>0:
 			depth.datums[r.tag]=plaque_at(stop+Vector3.UP*1.45,yaw,3,r.upper*2-1,.783)
 			depth.lamps[r.tag]=sconce(stop+Vector3.UP*2.47,yaw)
-		elif r.tag==5: plaque_at(stop+Vector3.UP*1.681,yaw,1,r.tag,1.155)
+		elif r.tag==5:
+			plaque_at(stop+Vector3.UP*1.795,yaw,1,r.tag,.938)
+			plaque_at(stop+Vector3.UP*1.227,yaw,2,5,.938)
 		else: plaque_at(stop+Vector3(-1.373,.342,0)+Vector3.UP*1.773,yaw,1,r.tag,.853)
 	if r.tag==5:
 		partition(L.corner(r,length-1.66,.91,span),Vector3(3.32,4.18,.17))

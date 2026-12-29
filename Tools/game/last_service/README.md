@@ -49,13 +49,12 @@ py -3.14 -m pip install Pillow==12.3.0
 py -3.14 .\Tools\game\last_service\check_print.py
 py -3.14 .\Tools\game\last_service\service_marks.py
 py -3.14 .\Tools\game\last_service\wayfinding.py
-py -3.14 .\Tools\game\last_service\stair_press.py
 py -3.14 .\Tools\game\last_service\carbon_roll.py
 $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 & $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint observation reprography stairwell induction risers
 ```
 
-导视采用 ImageGen 为本作绘制的成品底片，直接随工程保存。`printing/zones.png` 是十六块门牌，`pathways.png` 是双向灯箱。楼层、梯号、接待、互锁、底联和空白搪瓷坯分别在 `assets/last_service/check_{levels,stair,fascia,interlock,transom,rail}.png`。接待与互锁的切线在 `checkpoint.py`；底联的切线由 `induction.py` 与 `safe07_carbon.gd` 共用。更换图版时要同步两端裁切位置。
+导视采用 ImageGen 为本作绘制的成品底片，直接随工程保存。`printing/zones.png` 是十六块门牌，`pathways.png` 是双向灯箱。`section.png` 是八个水准点；与货梯、平台告示 `check_landings.png` 都是两列四行，裁切在 `safe07_stairs.gd`。楼层、梯号、接待、互锁、底联和空白搪瓷坯分别在 `assets/last_service/check_{levels,stair,fascia,interlock,transom,rail}.png`。接待与互锁的切线在 `checkpoint.py`；底联的切线由 `induction.py` 与 `safe07_carbon.gd` 共用。更换图版时要同步两端裁切位置。
 
 其余房间吊牌用 `check_legend.gdshader` 把分开的字模和图标印在八款搪瓷坯上，左右、背面的箭头分别排字。`wayfinding.py` 只印字模与图例，不覆盖上述底片。换字时保留原来的交互键和图集顺序。
 
