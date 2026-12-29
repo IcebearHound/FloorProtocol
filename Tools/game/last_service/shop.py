@@ -85,6 +85,7 @@ FINISH = {
     'Circular': ('check_notices', .64, .01, .205, .038, 0),
     'Interlock': ('check_interlock', .442, .122, .238, .073, 0),
     'Transom': ('check_transom', .38, .12, .317, .061, 0),
+    'Instructions': ('check_instructions', .363, .135, .293, .056, 0),
     'Fascia': ('check_fascia', .35, .18, .36, .056, 0),
     'Registry': ('check_print', .45, .13, .26, .08, 0),
     'Civic': ('check_service', .48, .1, .21, .06, 0),

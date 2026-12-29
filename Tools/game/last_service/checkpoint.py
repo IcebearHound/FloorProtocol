@@ -51,6 +51,17 @@ def sign(key, p, width, backing=True):
         panel('Registry', WHITE, p, (width, height), uv(key), (4, 2))
 
 
+def instruction(index, p, width, backing=True):
+    # Small equipment enamel; the pictographs stay readable at hand height.
+    x=(index%2)*887
+    y=[0,444,887]
+    t,b=y[index//2:index//2+2]
+    uv_box=((x+3)/1774,(t+3)/887,(x+884)/1774,(b-3)/887)
+    if backing:
+        press('Steel',ALLOY,V(p)-Z*.013,(width+.016,width*.5+.016,.025),.016,.004)
+    panel('Instructions',WHITE,p,(width,width*.5),uv_box,(4,2))
+
+
 def rim(m, c, sections, n=5, uv_box=None):
     """Sweep a sequence of rounded-rectangle sections, from the throat out.
     Apertures are hollow throughout, including where the carriage is parked.
@@ -418,7 +429,7 @@ def recorder():
         # Speaker and a small VU meter beside the archive telephone.
         with at((-.293,0,.095),scale=1.28):
             talk()
-        sign('seal',(.234,.122,.096),.552,False)
+        instruction(0,(.234,.102,.096),.552,False)
         press('Rubber',INK,(.238,-.156,.096),(.531,.104,.036),.022)
         for i in range(17):
             box('Dial',('ffca47' if i<13 else 'e06a43') if i<5 else '232327',
@@ -525,7 +536,7 @@ def registry():
     press('Steel',ALLOY,(-2.925,.785,6.627),(.538,.282,.148),.04)
     press('Rubber',INK,(-2.925,.817,6.704),(.312,.043,.033),.019)
     box('Dial','78ccff',(-2.925,.737,6.709),(.094,.013,.016))
-    sign('seal',(-4.217,.633,6.626),1.136)
+    instruction(1,(-4.064,.613,6.626),1.112)
     parking()
     with at((-2.485,2.404,6.097),(0,.233,0)):
         camera()
@@ -554,6 +565,8 @@ def parking():
     box('Grey',BLUE,(x,.576,8.033),(.048,.434,1.412))
     for s in BOTH:
         box('Oil',YELLOW,(x+s*.026,.764,8.033),(.006,.024,1.363))
+        with at((x,.555,8.033),(0,s*Q,0)):
+            instruction(2 if s<0 else 3,(0,0,.049),.615)
     for a,b in [(-6.148,1.885),(-3.644,2.796)]:
         box('Rubber','2c2c34',(a,.004,7.711),(b,.008,2.114))
         for i in range(38):

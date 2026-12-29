@@ -55,6 +55,7 @@ const TABLE={
 	"Circular":["res://assets/last_service/check_notices.png",0.64,0.01,0.205,0.038,0],
 	"Interlock":["res://assets/last_service/check_interlock.png",0.442,0.122,0.238,0.073,0],
 	"Transom":["res://assets/last_service/check_transom.png",0.38,0.12,0.317,0.061,0],
+	"Instructions":["res://assets/last_service/check_instructions.png",0.363,0.135,0.293,0.056,0],
 	"Fascia":["res://assets/last_service/check_fascia.png",0.35,0.18,0.36,0.056,0],
 	"Registry":["res://assets/last_service/check_print.png",0.45,0.13,0.26,0.08,0],
 	"Civic":["res://assets/last_service/check_service.png",0.48,0.1,0.21,0.06,0],

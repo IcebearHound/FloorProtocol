@@ -11,7 +11,7 @@ const ROWS={
 	"counters":Press.COUNTERS,
 	"concourse":[0,171,339,505,670,817,963,1105,1254],
 	"pathways":[0,160,315,474,634,787,944,1096,1254],
-	"wayback":[0,161,318,474,630,786,940,1091,1254],
+	"wayback":[0,161,318,474,631,786,944,1096,1254],
 	"domestic":PUBLIC,"zones":PUBLIC,
 	"crossings":[0,148,292,437,579,720,844,972,1122],
 	"portals":DEPARTMENTS,"care":DEPARTMENTS,"wards":DEPARTMENTS,"service":DEPARTMENTS
@@ -109,7 +109,7 @@ static func line_colour(title: String,sheet: String) -> int:
 	for tag in ["隔离","护理","病","医","观察","缓冲","诊","救","冷链"]:
 		if tag in title: return 4
 	if sheet=="domestic" or "休息" in title: return 7
-	return 1 if sheet in ["wayback","concourse","crossings"] else 0
+	return 1 if sheet in ["concourse","crossings"] else 0
 
 static func impress(insert: MeshInstance3D,lettering: String,stock_name: String,region: Rect2i,glow: float):
 	var ink=insert.material_override as StandardMaterial3D
@@ -134,7 +134,7 @@ static func place(host: Node3D,at: Vector3,size: Vector2,title: String,axes: Bas
 	var insert=Press.face(host,at,size,print_spec[0],print_spec[1],axes,glow)
 	# Full-face illustrations have their own type. 出楼档案 is the floating
 	# pickup marker on a dropped case, not a mounted building sign.
-	if print_spec[0] not in ["pathways","zones","lift/plant"] and key!="出楼档案":
+	if print_spec[0] not in ["pathways","wayback","zones","lift/plant"] and key!="出楼档案":
 		impress(insert,key,print_spec[0],print_spec[1],glow)
 	insert.set_meta("legend",key)
 	insert.add_to_group(&"safe07_enamel")
