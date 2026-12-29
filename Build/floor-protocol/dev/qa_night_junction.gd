@@ -251,10 +251,17 @@ func interrupted():
 	check(Line.rendezvous(j,"D","B") and j.people.D.to_lock and Line.valid(s),"a returned helper can reach another station")
 	Line.escaped(j,"D")
 	check(j.people.D.phase=="lock" and j.people.B.phase=="escape","abandoning a rescue never moves the patient")
-	roster.E=true
+	# Match restore_passenger(): a new dot key would be a StringName,
+	# but member tokens in the manifest and live crew are Strings.
+	var late: String="E"
+	roster[late]=true
 	var assignment=j.turnback.spurs.duplicate()
 	Line.first_stops(j,roster)
-	check(Line.valid(s) and j.people.E.phase=="call" and not j.turnback.spurs.E in assignment.values(),"late token gets an unused siding")
+	check(Line.valid(s),"late rider has a valid live manifest")
+	check(j.people[late].phase=="call" and Line.needs_ride(j,late),"late rider must take the reverse train")
+	check(j.turnback.spurs[late] not in assignment.values(),"late token gets an unused siding")
+	check(assignment.keys().all(func(key): return j.turnback.spurs[key]==assignment[key]),"late rider leaves existing sidings unchanged")
+	check(Line.valid(JSON.parse_string(JSON.stringify(s))),"save with a late rider stays valid")
 	# Preserve the exact active ticket of a four-stop save.
 	var legacy=Line.make(0)
 	legacy.erase("turnback")
