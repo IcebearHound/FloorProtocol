@@ -37,10 +37,17 @@ static func path() -> String:
 	return "res://assets/prepared/startup_"+RenderingServer.get_current_rendering_method()+".res"
 static func manifest_path() -> String: return path()+".json"
 static func validate(cache_path: String,result: Dictionary):
-	if OS.has_feature("editor"):
-		result.inputs=preload("res://scripts/campaign/offline_preparation.gd").inventory("res://",{})
 	var manifest=cache_path+".json"
-	if not FileAccess.file_exists(manifest) or not FileAccess.file_exists(cache_path): result.valid=false; return
+	var has_pages=FileAccess.file_exists(manifest) and FileAccess.file_exists(cache_path)
+	# A fresh source checkout may have none of the three derived products.
+	# Don't walk the entire asset library just to discover that. A partial
+	# bake still needs the same input check before loading world or heat.
+	if OS.has_feature("editor"):
+		var offline=preload("res://scripts/campaign/offline_preparation.gd")
+		var thermal=preload("res://scripts/campaign/thermal_preparation.gd")
+		if has_pages or FileAccess.file_exists(offline.path()) or FileAccess.file_exists(thermal.path()):
+			result.inputs=offline.inventory("res://",{})
+	if not has_pages: result.valid=false; return
 	var data=JSON.parse_string(FileAccess.get_file_as_string(manifest))
 	result.valid=data is Dictionary and int(data.get("version",0))==VERSION
 	if result.valid and OS.has_feature("editor"):

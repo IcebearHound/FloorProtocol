@@ -362,6 +362,12 @@ func enter(loader,ticket: int,at: int):
 	# A blocking final draw can overshoot the deadline after the last poll.
 	check(measurements.start_ms<=ENTRY_BUDGET_MS,"first playable draw within the entry budget")
 	measurements.cache=loader.startup_package_path
+	if OS.has_feature("editor"):
+		var world_path=preload("res://scripts/campaign/offline_preparation.gd").path()
+		var pages=FileAccess.file_exists(loader.Cache.path()) and FileAccess.file_exists(loader.Cache.manifest_path())
+		var needs_inputs=pages or FileAccess.file_exists(world_path) or FileAccess.file_exists(heat_path)
+		var scanned=not loader.Cache.result.get("inputs",{}).is_empty()
+		check(scanned==needs_inputs,"scan source inputs only for existing derived resources")
 	measurements.thermal_read=observed_heat
 	measurements.early_source=early_source
 	if "--stale-pages" in OS.get_cmdline_user_args():
