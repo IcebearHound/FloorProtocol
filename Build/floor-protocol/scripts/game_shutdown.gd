@@ -94,6 +94,20 @@ func leave_network(game):
 		for id in game.multiplayer.get_peers(): transport.disconnect_peer(id)
 		transport.host.flush()
 
+# Only before Main exists or once persistence and network departure succeeded.
+static func retire_windows_view(window: Window) -> RID:
+	window.mode=Window.MODE_MINIMIZED
+	if not RenderingServer.has_method(&"begin_shutdown"): return RID()
+	# Finish the last submitted frame and skip unstarted 3D compilations.
+	RenderingServer.call(&"begin_shutdown")
+	if not RenderingServer.get_rendering_device(): return RID()
+	# FP7 still draws non-presenting frames to retire RD resources.
+	# Removing the root from the active viewport tree also excludes
+	# its inset cameras, without walking or freeing any game nodes.
+	var view=window.get_viewport_rid()
+	RenderingServer.viewport_set_active(view,false)
+	return view
+
 func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=Node.PROCESS_MODE_INHERIT):
 	var profile="--profile-loading" in OS.get_cmdline_user_args()
 	var started_ms=int(Time.get_unix_time_from_system()*1000) if profile else 0
@@ -133,19 +147,7 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 	loader.retire_requests()
 	# On Windows the root window cannot be hidden. Return the desktop after
 	# the save and network flush, before freeing the street and GPU caches.
-	var retiring_view=RID()
-	if windows:
-		tree.root.mode=Window.MODE_MINIMIZED
-		# The pinned renderer finishes the last submitted frame and skips
-		# unstarted 3D compilations. Never stop it on a recoverable save error.
-		if RenderingServer.has_method(&"begin_shutdown"):
-			RenderingServer.call(&"begin_shutdown")
-			# FP7 still draws non-presenting frames to retire RD resources.
-			# Removing the root from the active viewport tree also excludes
-			# its inset cameras, without walking or freeing any game nodes.
-			if RenderingServer.get_rendering_device():
-				retiring_view=tree.root.get_viewport_rid()
-				RenderingServer.viewport_set_active(retiring_view,false)
+	var retiring_view=retire_windows_view(tree.root) if windows else RID()
 	mark("desktop_and_render_stop")
 	# Leave the window/input callback before retiring scene and load owners.
 	await tree.process_frame

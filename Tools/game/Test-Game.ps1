@@ -189,6 +189,7 @@ if ($Loading) {
         Add-Check 'street_read' 'STREET_RESTART true' -GameArgs '--prepared'
     }
     if ($Renderer -eq 'forward_plus') {
+        Add-Check 'shutdown_save_guards' 'EXIT_BEFORE_FIRST_DRAW passed=true' -Window -GameArgs '--before-first-draw'
         Add-Check 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--during-read'
     }
     Add-Check 'night_windows' 'PASS loading sheet size and input' -Window

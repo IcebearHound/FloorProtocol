@@ -60,7 +60,9 @@ FP4 合并了不带阴影的点光与聚光。FP6 沿用相同的桌面 OpenGL �
 
 Forward+ 的管线键已经包含阴影采样参数，通用管线则在绘制时接收它们。工程启用 `rendering/renderer/forward_plus/cache_pipeline_specializations`，切换预设只请求缺少的组合，保留现有通用管线及其他档位。修改着色器或释放材质时仍回收旧管线。均衡与精细分别使用原来的低、中两档柔化采样，FSR 的分辨率选择独立生效。
 
-在 Windows 上，游戏确认设置和进度都已保存、发出联机离开消息后，才调用 `RenderingServer.begin_shutdown()`。它等待上一帧提交完毕，停止呈现，并让尚未进入驱动的 Forward+ 管线任务直接返回。设备回收资源时仍可能触发不送屏的渲染帧。游戏把根视口从绘制列表移除，让这些帧回收主画面缓冲、FSR 历史和阴影图，不再绘制街区和监控画面。这个操作不可撤回，不用于返回菜单、切换地图或取消读档。
+Windows 版从主场景退出时，先保存设置和进度、发出联机离开消息，再调用 `RenderingServer.begin_shutdown()`。它等待上一帧提交完毕，停止呈现，并让尚未进入驱动的 Forward+ 管线任务直接返回。设备回收资源时仍可能触发不送屏的渲染帧。游戏把根视口从绘制列表移除，让这些帧回收主画面缓冲、FSR 历史和阴影图，不再绘制街区和监控画面。这个操作不可撤回，不用于返回菜单、切换地图或取消读档。
+
+主场景创建前关窗，启动页直接停止呈现。首帧尚未绘制时，取消绘制回调即可退出；读取开始后，先收齐脚本、房间和清单核对任务。加载验收中的 `shutdown_save_guards:before-first-draw` 复现首帧前关窗，`registry_entry:close-during-read` 和 `registry_entry:close-during-preload` 分别覆盖读取房间与主场景预载。
 
 `Test-Game.ps1 -Play -Renderer forward_plus` 复用首次入住流程，在公寓内切换 FSR 平衡与质量、画质均衡与精细，再立即退出。阴影用例会固定光源、分辨率和抗锯齿，对比两档画面及回切结果。同时传入 `-Loading` 时，菜单用例改在街区预载中操作设置页，不再单跑一轮空闲菜单。比较 `QUALITY_CLOSE` 中的回调、随后 12 帧的峰值和按需编译数，以及从点退出到返回桌面、释放场景树、进程结束的 `CLOSE_DESKTOP_MS`、`CLOSE_TREE_MS`、`CLOSE_PROCESS_MS`。计时前请关闭其他渲染或烘焙任务。
 

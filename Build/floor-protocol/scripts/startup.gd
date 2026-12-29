@@ -8,6 +8,7 @@ const MAIN="res://scenes/main.tscn"
 # Room and audio stream through one IO request while a dedicated thread
 # prepares the script graph. Only the main thread builds the scene tree.
 const ScriptBatch=preload("res://scripts/loading_scripts.gd")
+const Shutdown=preload("res://scripts/game_shutdown.gd")
 const ROOM="res://scenes/night_registry_menu.tscn"
 # The first completed type publishes the clip list for the IO lane.
 const SOUND="res://scripts/sound.gd"
@@ -51,6 +52,8 @@ var previous_fullscreen_shortcut: bool
 var caption: Label
 var progress: ProgressBar
 var closing=false
+var first_frame: Signal
+var read_job: ScriptBatch
 var game: Node
 var previous_disable_3d=false
 var profiling="--profile-loading" in OS.get_cmdline_user_args()
@@ -82,7 +85,7 @@ func _ready():
 	card=Card.new()
 	panel.add_child(card)
 	caption=card.caption; progress=card.progress; caption.text="预加载值班室"
-	start.call_deferred()
+	wait_for_card.call_deferred()
 
 func claim_instance() -> bool:
 	# Godot's Windows named pipe allows one server and one client. Hold both
@@ -130,11 +133,19 @@ func preload_input(event: InputEvent):
 
 func close():
 	if closing: return
-	if card.error: get_tree().quit(); return
 	closing=true
-	# Let the in-flight worker finish before releasing its dependencies.
-	# Godot's main Window cannot be hidden; minimize it while the read drains.
-	if DisplayServer.get_name()!="headless": get_window().mode=Window.MODE_MINIMIZED
+	# A minimized window may never emit frame_post_draw. If the card has
+	# not drawn, disarm the read instead of waiting for an invisible frame.
+	if not first_frame.is_null() and first_frame.is_connected(start): first_frame.disconnect(start)
+	if read_job: read_job.cancel()
+	if DisplayServer.get_name()!="headless":
+		if not game and OS.get_name()=="Windows":
+			card.set_process(false)
+			Shutdown.retire_windows_view(get_window())
+		else: get_window().mode=Window.MODE_MINIMIZED
+	# Once started, read_content owns the script, room and validation jobs
+	# through their joins. Main, if present, owns the normal saving path.
+	if not read_job and not game: get_tree().quit()
 
 func step(text: String,value: float):
 	# The existing desk builders report milestones 85..99. Leave space
@@ -143,8 +154,7 @@ func step(text: String,value: float):
 	progress.value=remap(value,85.,99.,READ_END,LIGHTS_START)
 	await get_tree().process_frame
 
-func read_content() -> String:
-	var scripts=ScriptBatch.new()
+func read_content(scripts: ScriptBatch) -> String:
 	if scripts.start(SCRIPTS,profiling)!=OK: return MAIN
 	preload("res://scripts/render_quality.gd").Fsr2.warm_up(self)
 	var media_done=0
@@ -158,7 +168,7 @@ func read_content() -> String:
 		var compiled=scripts.collect(resources)
 		if compiled and not scripts.fault.is_empty(): fault=scripts.fault
 		if closing or not fault.is_empty():
-			scripts.cancel()
+			if not closing: scripts.cancel()
 			if compiled and pending.is_empty(): break
 		elif pending.is_empty():
 			if not queued_streams and scripts.count()>0:
@@ -198,6 +208,9 @@ func read_content() -> String:
 				if profiling: print("BOOT_RESOURCE ",pending," ",(Time.get_ticks_usec()-requested_at)/1000.0," ms")
 				pending=""; media_done+=1
 				continue
+		if closing:
+			await get_tree().process_frame
+			continue
 		var done=scripts.count()
 		if media_done==0: caption.text="预加载值班室"
 		elif done==0: caption.text="读取声音和广播"
@@ -209,17 +222,23 @@ func read_content() -> String:
 		progress.value=maxf(progress.value,(READ_END-12.)*done/SCRIPTS.size()+6.*room+6.*media)
 		await get_tree().process_frame
 	if validation>=0:
-		caption.text="核对物件清单"; progress.value=READ_END
+		if not closing:
+			caption.text="核对物件清单"; progress.value=READ_END
 		while not WorkerThreadPool.is_task_completed(validation): await get_tree().process_frame
 		WorkerThreadPool.wait_for_task_completion(validation)
 	return fault
 
+func wait_for_card():
+	if closing: return
+	var drawing=DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled
+	first_frame=RenderingServer.frame_post_draw if drawing else get_tree().process_frame
+	first_frame.connect(start,CONNECT_ONE_SHOT)
+
 func start():
-	if DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled:
-		await RenderingServer.frame_post_draw
-	else: await get_tree().process_frame
-	if closing: get_tree().quit(); return
-	var fault=await read_content()
+	if closing: return
+	read_job=ScriptBatch.new()
+	var fault=await read_content(read_job)
+	read_job=null
 	if closing: get_tree().quit(); return
 	if not fault.is_empty(): failed(fault); return
 	await step("打开值班室",86)

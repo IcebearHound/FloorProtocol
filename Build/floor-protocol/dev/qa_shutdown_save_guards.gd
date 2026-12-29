@@ -68,10 +68,34 @@ func saved_on_exit() -> bool:
 	shutdown.free()
 	return ok
 
+func close_before_first_draw(boot):
+	# Queued just after wait_for_card, in the same message queue flush.
+	# Closing even earlier would miss the stuck signal subscription.
+	if not RenderingServer.frame_post_draw.is_connected(boot.start) or boot.read_job or boot.game:
+		push_error("Missed the first card draw wait"); quit(1); return
+	var frame=Engine.get_process_frames()
+	root.close_requested.emit()
+	root.close_requested.emit()
+	var stopped=boot.closing and not RenderingServer.frame_post_draw.is_connected(boot.start) and not boot.read_job and not boot.game
+	if OS.get_name()=="Windows": stopped=stopped and root.mode==Window.MODE_MINIMIZED and not RenderingServer.render_loop_enabled
+	if not stopped:
+		push_error("Close did not disarm startup before the first draw"); quit(1); return
+	# Allow the current loop to finish, but never count --quit-after as success.
+	process_frame.connect(func():
+		if Engine.get_process_frames()>frame+1:
+			push_error("Waiting for a frame after closing the launch card"); quit(1))
+	print("EXIT_BEFORE_FIRST_DRAW passed=true")
+
 func _initialize(): call_deferred("run")
 func run():
 	if OS.get_environment("FLOOR_PROTOCOL_QA_DIR").is_empty() or FileAccess.file_exists(SLOT) or FileAccess.file_exists(SLOT+".bak"):
 		quit(2); return
+	if "--before-first-draw" in OS.get_cmdline_user_args():
+		if DisplayServer.get_name()=="headless" or not RenderingServer.render_loop_enabled: quit(2); return
+		var boot=load("res://scenes/startup.tscn").instantiate()
+		root.add_child(boot); current_scene=boot
+		close_before_first_draw.call_deferred(boot)
+		return
 	if not saved_on_exit():
 		push_error("Final campaign or preceding hand save lost"); quit(1); return
 	print("EXIT_ARCHIVE_READBACK_PASSED")
