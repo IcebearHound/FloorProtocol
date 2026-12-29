@@ -1,25 +1,31 @@
 extends SceneTree
 func _initialize(): call_deferred("run")
+func points(count: int) -> ArrayMesh:
+	var mesh=ArrayMesh.new()
+	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+	var vertices=PackedVector3Array(); vertices.resize(count)
+	for i in vertices.size(): vertices[i]=Vector3(i,0,0)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS,arrays)
+	mesh.surface_set_material(0,StandardMaterial3D.new())
+	return mesh
+
 func sharing_checks(failures: Array):
 	var writer=preload("res://dev/startup_page_writer.gd").new()
 	var shell=BoxShape3D.new()
 	var repeated=SphereShape3D.new()
 	var local=BoxShape3D.new()
-	var mesh=ArrayMesh.new()
-	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
-	var vertices=PackedVector3Array(); vertices.resize(writer.SENSOR_MESH_VERTICES)
-	for i in vertices.size(): vertices[i]=Vector3(i,0,0)
-	arrays[Mesh.ARRAY_VERTEX]=vertices
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS,arrays)
-	var material=StandardMaterial3D.new()
-	mesh.surface_set_material(0,material)
+	var prop=points(1024)
+	var common=points(1024)
+	var large=points(writer.LARGE_MESH_VERTICES)
 	writer.collect(shell,-1)
-	writer.collect([shell,local,repeated,mesh],0)
-	writer.collect(repeated,1)
-	writer.share_sensor_meshes()
-	for resource in [shell,repeated,mesh,material]:
+	writer.collect([shell,local,repeated,prop,common,large],0)
+	writer.collect([repeated,common],1)
+	writer.split_large_meshes()
+	for resource in [shell,repeated,common,common.surface_get_material(0),large,large.surface_get_material(0)]:
 		if not writer.shared.has(resource): failures.append("Lost shared dependency: "+resource.get_class())
-	if writer.shared.has(local): failures.append("Page-local shape escaped to a separate file")
+	for resource in [local,prop,prop.surface_get_material(0)]:
+		if writer.shared.has(resource): failures.append("Page-local resource escaped to a separate file: "+resource.get_class())
 
 func run():
 	var failures=[]; var count=0

@@ -5,7 +5,9 @@ extends RefCounted
 # Keep each read bounded too: combining both wings in a single resource
 # stalls input during finalization even with a threaded loader.
 const PAGE_SIZE=1536
-const SENSOR_MESH_VERTICES=1024
+# Thermal v3 binds the live mesh. Keep single-page props in their page;
+# split only the large vertex payloads to bound individual page reads.
+const LARGE_MESH_VERTICES=16*1024
 var seen={}
 var directory=""
 var saved=0
@@ -28,16 +30,15 @@ func collect(value,owner: int):
 		for child in value: collect(child,owner)
 	elif value is Dictionary:
 		for child in value.values(): collect(child,owner)
-# The sensor bake also serializes street geometry. Count it as another
-# owner for heavy meshes so their vertices and dependencies are shared
-# rather than uploaded twice. Leave small local props in their page.
-func share_sensor_meshes():
+# A large standalone mesh can still share a material with a page-local
+# sibling. Give it its own owner so both see the exact same dependencies.
+func split_large_meshes():
 	for value in owners.keys():
-		if not value is ArrayMesh: continue
+		if not value is ArrayMesh or shared.has(value): continue
 		var vertices=0
 		for i in value.get_surface_count():
 			vertices+=value.surface_get_array_len(i)
-		if vertices>=SENSOR_MESH_VERTICES: collect(value,-2)
+		if vertices>=LARGE_MESH_VERTICES: collect(value,-2)
 
 func externalize(value):
 	if failed: return
@@ -66,7 +67,7 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 		push_error("Cannot create startup page directory: "+directory); return {}
 	for value in [package.shell,package.motion_libraries,package.cast_profiles,package.geometry_cuts,package.geometry_inputs]: collect(value,-1)
 	for i in package.pieces.size(): collect(package.pieces[i],i/PAGE_SIZE)
-	share_sensor_meshes()
+	split_large_meshes()
 	externalize(package)
 	if failed: discard_unpublished(); return {}
 	var count=package.pieces.size(); var pages=PackedStringArray()
