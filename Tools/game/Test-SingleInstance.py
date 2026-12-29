@@ -10,7 +10,7 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2] / 'Build'
-GODOT = ROOT / 'tools/godot-4.9-dev-1d0a6fe97-fp8/windows-editor/godot.windows.editor.x86_64.exe'
+GODOT = ROOT / 'tools/godot-4.9-dev-1d0a6fe97-fp9/windows-editor/godot.windows.editor.x86_64.exe'
 UI = ct.WinDLL('user32', use_last_error=True)
 UI.FindWindowExW.argtypes = [win.HWND, win.HWND, win.LPCWSTR, win.LPCWSTR]
 UI.FindWindowExW.restype = win.HWND

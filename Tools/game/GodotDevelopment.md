@@ -1,4 +1,4 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol8.1d0a6fe97
+# Windows 开发引擎 · 4.9.dev.floorprotocol9.1d0a6fe97
 
 下面的构建和验收入口供[同一轮正式发布](../../AGENTS.md)汇总使用。多个模块需要相同的启动、入住或退出记录时，复用同一候选的结果。
 
@@ -6,9 +6,9 @@
 
 ## 使用团队编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp8/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol8.1d0a6fe97`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp9/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol9.1d0a6fe97`。下面是首次构建方法。
 
-开发快捷方式优先找 FP8。尚未安装时，交互预览可以按 FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
+开发快捷方式优先找 FP9。尚未安装时，交互预览可以按 FP8、FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
 
 ## 并行加载：不再应用 FP1
 
@@ -91,9 +91,18 @@ Forward+ 切换各向异性过滤时只更新采样器，改变 FSR 锐化时只
 
 用同轮 `--case route` 到达设施后生成的 `transition.json` 作 `--save`。用 `--case compass` 跟随罗盘取货，`ward` 核对门窗和灯具，`stamp` 点击柜台两次核验，`counter` 验证真实双端核验、过期选择和房主持久化。每项使用不同的输出目录，均从未接待第一名来客的副本开始。
 
+## FP9 减少首次加载和退出时的着色器开销
+
+- `rendering/renderer/forward_plus/base_motion_vectors` 把单视图运动矢量的普通管线和通用管线放在基础组。开启 FSR2 不再同时请求光照贴图、独立镜面反射等组合。用到这些特性或多视图时仍会启用相应的着色器组。
+- `rendering/renderer/forward_plus/viewport_material_filtering` 让标准材质的线性 mipmap 和各向异性线性 mipmap 共用着色器，实际采样按视口设置。在编辑器烘焙和游戏中使用相同的键。材质的原始属性、点采样、非 mipmap、ORM 和自定义着色器不改。
+- `rendering/rendering_device/vulkan/defer_specialization_ir` 只为实际需要专门化的管线展开着色器，工作线程复用各自的临时空间。不同线程只读取共享的 SPIR-V。通用管线、驱动回退和设备释放流程仍保留。
+- FP5 的脚本开关同时允许直接识别已确认存在的项目内独立脚本，并从已加载的非脚本资源取得类型。资源仍经原加载器读取或等待，脚本仍登记依赖并支持显式重载。
+
+以上三个图形开关默认关闭，本工程在 `project.godot` 中开启。切换引擎后用同一版本的编辑器和模板重新预处理、导出。冷启动、画质切换与退出合用一次 `quality_close:apartment`；再用 `script_reuse`、`quality_stream` 和独立包的 `menu --optics` 检查资源复用、过滤设置和实际画面。FP8 的退出计时标记保持原名。
+
 ## 从原始源码编译
 
-在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP8 沿用 FP7 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
+在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP9 沿用 FP8 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
 
 从游戏仓库根目录打开 PowerShell，先保存仓库路径，再切换到新工作目录。依次执行，任何一步报错先停下来处理：
 
@@ -121,7 +130,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp7.patch"
 if ($LASTEXITCODE) { throw 'FP7 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp8.patch"
 if ($LASTEXITCODE) { throw 'FP8 补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol8'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp9.patch"
+if ($LASTEXITCODE) { throw 'FP9 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol9'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -143,7 +154,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp8/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp9/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -155,7 +166,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp8'
+$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp9'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version

@@ -1,0 +1,161 @@
+diff --git a/core/config/project_settings.cpp b/core/config/project_settings.cpp
+--- a/core/config/project_settings.cpp
++++ b/core/config/project_settings.cpp
+@@ -1882,0 +1883,3 @@
++	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/rendering_device/vulkan/defer_specialization_ir"), false);
++	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/renderer/forward_plus/base_motion_vectors"), false);
++	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/renderer/forward_plus/viewport_material_filtering"), false);
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.cpp b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+--- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
++++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+@@ -4432,5 +4432,5 @@
+-#if RECORD_PIPELINE_STATISTICS
+-	shader_info.spirv_stage_bytes.reserve(stage_count);
+-#endif
+-
+-	if (store_respv) {
++	shader_info.defer_respv = store_respv && GLOBAL_GET_CACHED(bool, "rendering/rendering_device/vulkan/defer_specialization_ir");
++	if (shader_info.defer_respv || RECORD_PIPELINE_STATISTICS) {
++		shader_info.spirv_stage_bytes.reserve(stage_count);
++	}
++	if (store_respv && !shader_info.defer_respv) {
+@@ -4472 +4472 @@
+-		if (use_respv) {
++		if (use_respv && !shader_info.defer_respv) {
+@@ -4500,3 +4500,3 @@
+-#if RECORD_PIPELINE_STATISTICS
+-		shader_info.spirv_stage_bytes.push_back(decoded_spirv);
+-#endif
++		if (shader_info.defer_respv || RECORD_PIPELINE_STATISTICS) {
++			shader_info.spirv_stage_bytes.push_back(decoded_spirv);
++		}
+@@ -6225 +6225,14 @@
+-			if ((i < shader_info->respv_stage_shaders.size()) && !shader_info->respv_stage_shaders[i].empty()) {
++			const respv::Shader *parsed_stage = nullptr;
++			if (i < shader_info->respv_stage_shaders.size()) {
++				parsed_stage = &shader_info->respv_stage_shaders[i];
++			} else if (shader_info->defer_respv) {
++				// Base/depth passes often never need specialization. Keep SPIR-V
++				// immutable on ShaderInfo and expand only on the pipeline worker.
++				// Each worker reuses its private scratch across stages and jobs.
++				thread_local respv::Shader scratch_stage;
++				const Vector<uint8_t> &code = shader_info->spirv_stage_bytes[i];
++				if (scratch_stage.parse(code.ptr(), code.size(), true)) {
++					parsed_stage = &scratch_stage;
++				}
++			}
++			if (parsed_stage && !parsed_stage->empty()) {
+@@ -6241 +6254 @@
+-				if (respv::Optimizer::run(shader_info->respv_stage_shaders[i], respv_spec_constants.ptr(), respv_spec_constants.size(), respv_optimized_data, respv_options)) {
++				if (respv::Optimizer::run(*parsed_stage, respv_spec_constants.ptr(), respv_spec_constants.size(), respv_optimized_data, respv_options)) {
+@@ -6251 +6264 @@
+-					print_line(vformat("re-spirv transformed the shader from %d bytes to %d bytes with constants %s (%d).", shader_info->respv_stage_shaders[i].inlinedSpirvWords.size() * sizeof(uint32_t), respv_optimized_data.size(), spec_constants, p_shader.id));
++					print_line(vformat("re-spirv transformed the shader from %d bytes to %d bytes with constants %s (%d).", parsed_stage->inlinedSpirvWords.size() * sizeof(uint32_t), respv_optimized_data.size(), spec_constants, p_shader.id));
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.h b/drivers/vulkan/rendering_device_driver_vulkan.h
+--- a/drivers/vulkan/rendering_device_driver_vulkan.h
++++ b/drivers/vulkan/rendering_device_driver_vulkan.h
+@@ -492,0 +493 @@
++		bool defer_respv = false;
+diff --git a/modules/gdscript/gdscript.cpp b/modules/gdscript/gdscript.cpp
+--- a/modules/gdscript/gdscript.cpp
++++ b/modules/gdscript/gdscript.cpp
+@@ -1140 +1140 @@
+-	if (p_path.is_empty() || p_path.begins_with("gdscript://") || ResourceLoader::get_resource_type(p_path.get_slice("::", 0)) == "PackedScene") {
++	if (p_path.is_empty() || p_path.begins_with("gdscript://") || (!GDScriptCache::can_reuse_source(p_path) && ResourceLoader::get_resource_type(p_path.get_slice("::", 0)) == "PackedScene")) {
+diff --git a/modules/gdscript/gdscript_analyzer.cpp b/modules/gdscript/gdscript_analyzer.cpp
+--- a/modules/gdscript/gdscript_analyzer.cpp
++++ b/modules/gdscript/gdscript_analyzer.cpp
+@@ -4729,4 +4729,6 @@
+-		// Keep get_depended_shallow_script() below: even on a hit the
+-		// current owner must record its dependency on the loaded script.
+-		const bool loaded_script = GDScriptCache::get_reusable_script(p_preload->resolved_path).is_valid();
+-		if (!loaded_script && !ResourceLoader::exists(p_preload->resolved_path)) {
++		// Standalone project scripts have a known loader. Look up the actual
++		// remap before bypassing format detection. Missing files still reach
++		// the normal diagnostics, and every owner registers its dependency.
++		const String &path = p_preload->resolved_path;
++		const bool project_script = GDScriptCache::can_reuse_source(path) && (GDScriptCache::get_cached_script(path).is_valid() || FileAccess::exists(ResourceLoader::path_remap(path)));
++		if (!project_script && !ResourceLoader::exists(path)) {
+@@ -4745 +4747,12 @@
+-			const String res_type = loaded_script ? String("GDScript") : ResourceLoader::get_resource_type(p_preload->resolved_path);
++			String res_type;
++			if (project_script) {
++				res_type = "GDScript";
++			} else {
++				// Re-reading a texture's import sidecar on every preload is
++				// expensive. Still join any in-flight ResourceLoader task below.
++				Ref<Resource> cached;
++				if (GDScriptCache::can_reuse_resource(path)) {
++					cached = ResourceCache::get_ref(path);
++				}
++				res_type = cached.is_valid() && !Object::cast_to<Script>(cached.ptr()) ? cached->get_class() : ResourceLoader::get_resource_type(path);
++			}
+diff --git a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
+--- a/modules/gdscript/gdscript_cache.cpp
++++ b/modules/gdscript/gdscript_cache.cpp
+@@ -218,2 +218,6 @@
+-bool GDScriptCache::_can_reuse_source(const String &p_path) {
+-	return singleton->reuse_loaded_sources && !Engine::get_singleton()->is_editor_hint() && p_path.begins_with("res://") && p_path.ends_with(".gd") && !p_path.contains("::");
++bool GDScriptCache::can_reuse_resource(const String &p_path) {
++	return singleton->reuse_loaded_sources && !Engine::get_singleton()->is_editor_hint() && p_path.begins_with("res://") && !p_path.contains("::");
++}
++
++bool GDScriptCache::can_reuse_source(const String &p_path) {
++	return p_path.ends_with(".gd") && can_reuse_resource(p_path);
+@@ -223 +227 @@
+-	if (_can_reuse_source(p_path)) {
++	if (can_reuse_source(p_path)) {
+@@ -356 +360 @@
+-	const bool reuse = _can_reuse_source(p_path) && (remapped_path.ends_with(".gd") || remapped_path.ends_with(".gdc"));
++	const bool reuse = can_reuse_source(p_path) && (remapped_path.ends_with(".gd") || remapped_path.ends_with(".gdc"));
+diff --git a/modules/gdscript/gdscript_cache.h b/modules/gdscript/gdscript_cache.h
+--- a/modules/gdscript/gdscript_cache.h
++++ b/modules/gdscript/gdscript_cache.h
+@@ -105 +104,0 @@
+-	static bool _can_reuse_source(const String &p_path);
+@@ -130,0 +130,2 @@
++	static bool can_reuse_resource(const String &p_path);
++	static bool can_reuse_source(const String &p_path);
+diff --git a/scene/resources/material.cpp b/scene/resources/material.cpp
+--- a/scene/resources/material.cpp
++++ b/scene/resources/material.cpp
+@@ -562,0 +563,2 @@
++static bool viewport_material_filtering = false;
++
+@@ -563,0 +566 @@
++	viewport_material_filtering = RS::get_singleton()->get_current_rendering_method() == "forward_plus" && GLOBAL_GET("rendering/renderer/forward_plus/viewport_material_filtering");
+@@ -664,0 +668,5 @@
++	// StandardMaterial3D uses the viewport sampler. Preserve the
++	// authored property and all point, non-mipmapped and custom filters.
++	if (viewport_material_filtering && !orm && mk.texture_filter == TEXTURE_FILTER_LINEAR_WITH_MIPMAPS) {
++		mk.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC;
++	}
+@@ -705 +713 @@
+-	switch (texture_filter) {
++	switch (mk.texture_filter) {
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -1954 +1954,6 @@
+-			scene_shader.enable_advanced_shader_group();
++			// Motion alone does not need lightmaps, SDF or separate specular.
++			if (!GLOBAL_GET_CACHED(bool, "rendering/renderer/forward_plus/base_motion_vectors")) {
++				scene_shader.enable_advanced_shader_group();
++			} else if (p_render_data->scene_data->view_count > 1) {
++				scene_shader.enable_advanced_shader_group(true);
++			}
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -675,0 +676 @@
++		const bool base_motion_vectors = GLOBAL_GET("rendering/renderer/forward_plus/base_motion_vectors");
+@@ -686 +687,2 @@
+-			bool advanced_group = (i & SHADER_COLOR_PASS_FLAG_SEPARATE_SPECULAR) || (i & SHADER_COLOR_PASS_FLAG_LIGHTMAP) || (i & SHADER_COLOR_PASS_FLAG_MOTION_VECTORS);
++			const bool advanced_motion = !base_motion_vectors || (i & SHADER_COLOR_PASS_FLAG_MULTIVIEW);
++			bool advanced_group = (i & SHADER_COLOR_PASS_FLAG_SEPARATE_SPECULAR) || (i & SHADER_COLOR_PASS_FLAG_LIGHTMAP) || (advanced_motion && (i & SHADER_COLOR_PASS_FLAG_MOTION_VECTORS));
+diff --git a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+--- a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+@@ -2754 +2754 @@
+-					sampler_state.use_anisotropy = true;
++					sampler_state.use_anisotropy = anisotropy_max > 1.0f || !GLOBAL_GET_CACHED(bool, "rendering/renderer/forward_plus/viewport_material_filtering");
