@@ -134,6 +134,7 @@ static func prepare_world(c,data: Dictionary):
 	for key in w.preparation.boarding.TASKS: screens[key]=true
 	world.preparation={"stock_received":true,"ordered_cameras":sites.size(),"installed":sites,"viewed":sites,"boarding":screens,"board_kits":0,"alarm_tested":true,"alarm_energy":100.0,"alarm_seconds":3.0,"alarm_on":false,"backup_connected":true,"backup_seconds":1200.0,"fetch_returned":true,"lure_tested":true}
 	data.flags.radio_location="bathroom"
+	if c.game.players.size()>1: world.preparation.watch={"D4-02":c.game.players.size()}
 	var portions=2*c.game.players.size()
 	world.reserve={"gear":{"portable_power":true,"medical_kit":true},"goods":{"bread":portions,"water":portions,"parts":6,"battery":4},"radio_cell":true}
 	if f.event in ["D4-03","D4-04"]:

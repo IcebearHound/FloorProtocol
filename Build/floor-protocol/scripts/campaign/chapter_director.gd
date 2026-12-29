@@ -841,6 +841,10 @@ func refresh_objective_hud(delta: float=0.0):
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
+	if home_story and public.five_day.get("world",{}).has("watch_link"):
+		var link=public.five_day.world.watch_link
+		var present=link.live.size(); var total=link.posts.size()
+		work={"text":"已接岗 %d / %d"%[present,total],"fraction":float(present)/total,"bars":[[present,total]]}
 	var side_goal=""
 	var brief=[]
 	if home_story and not retreat and State.Civic.Archive.pinned(self) and is_instance_valid(game.local_player):
@@ -860,6 +864,7 @@ func refresh_objective_hud(delta: float=0.0):
 		if not coverage.is_empty():
 			work=coverage
 			brief=FieldBrief.story(public.five_day,"cameras",public.get("evidence",{}))
+			brief[0]="联防机位 · %d/%d"%coverage.bars[0]
 			# At the tester the socket diagram is already beside the keys.
 			# Keep the heading and bearing; take the strip along when leaving.
 			on_tester=is_instance_valid(icon_hints) and icon_hints.is_visible_in_tree() and not icon_hints.drawn_sites.is_empty()
@@ -1418,6 +1423,13 @@ func perform(id: int,action: String,value: String,station: String):
 		return
 	if action=="five_exchange":
 		if _five_day!=null and active and enabled and game.authority: five_day.transact(id,action,value,station)
+		return
+	# Up to eight live lenses send short pulses together. An observation
+	# cannot transfer an item or spend money; use the same world guards
+	# without taking two inventory snapshots for every optical sample.
+	if action=="five_view" and model.data.get("five_day",{}).get("event","") in ["D4-02","D4-03","D4-04"]:
+		if active and enabled and game.authority and game.players.has(id) and State.FiveDay.active(model.data):
+			five_day.transact(id,action,value,station)
 		return
 	# Heartbeats only steer a live hold. Do not rebuild the entire wallet,
 	# roster and receipt history ten times a second. Vitals settles once.
@@ -2709,6 +2721,9 @@ func goal_text() -> String:
 		if public.five_day.event=="D4-02" and is_instance_valid(game.local_player):
 			var marked=five_day.preparation.surveillance.marked_goal()
 			if not marked.is_empty(): return marked
+		if public.five_day.event in ["D4-02","D4-03","D4-04"]:
+			var duty=preload("res://scripts/campaign/camera_watch_shift.gd").objective(self)
+			if not duty.is_empty(): return duty
 		if str(public.five_day.event) in Workflow.WORK_EVENTS:
 			var task=task_focus.current(self)
 			return State.FiveDay.action_words(public,task) if not task.is_empty() else ""

@@ -114,7 +114,7 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary,detour=fal
 	if frames!=next_frames or jobs!=next_jobs:
 		frames=next_frames
 		jobs=next_jobs
-		scale_bar.custom_minimum_size.y=34 if has_diagram() else 6
+		scale_bar.custom_minimum_size.y=68 if Jobs.two_rows(jobs) else 34 if has_diagram() else 6
 		scale_bar.accessibility_name=FrameGauge.reading(frames) if jobs.is_empty() else Jobs.reading(jobs)
 		scale_bar.queue_redraw()
 	var bars=work.get("bars",[])

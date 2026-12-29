@@ -1,13 +1,26 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
-## Camera inventory, native live optics and portable power share authoritative state.
+const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
+const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
+const Household=preload("res://scripts/campaign/household_tasks.gd")
+var shift=Shift.new()
+## Layout offsets stay fixed for the life of one map. Sample them once,
+## not again for each installed lens on every physics step.
+var sites_on_map={}
 var SITES:
-	get: return {
-	"room0":[Space.point(c,"A02",Vector3(-11.1,6.5,-24.6)),Space.point(c,"A02",Vector3(-12.1,4.9,-25.4)),Space.point(c,"A02",Vector3(-11.1,3.85,-24.6)),"西卧室门外"],
-	"room1":[Space.point(c,"A02",Vector3(-10.4,6.5,-24.8)),Space.point(c,"A02",Vector3(-9.6,4.9,-26.2)),Space.point(c,"A02",Vector3(-10.4,3.85,-24.8)),"南卧室门外"],
-	"room2":[Space.point(c,"A02",Vector3(-10.5,6.5,-23.35)),Space.point(c,"A02",Vector3(-9.5,4.9,-22)),Space.point(c,"A02",Vector3(-10.5,3.85,-23.35)),"北卧室门外"],
-	"garage":[Space.point(c,"A02",Vector3(-16.5,2.9,-24.2)),Space.point(c,"A02",Vector3(-16.5,1,-19.1)),Space.point(c,"A02",Vector3(-16.5,.15,-24.2)),"车库与卷帘出口"],
-	"yard":[Space.point(c,"A02",Vector3(-18.6,2.65,-19.0)),Space.point(c,"A02",Vector3(-18,1,-16.5)),Space.point(c,"A02",Vector3(-19.2,.15,-17.9)),"车库外与侧院"]
+	get: return sites_on_map if not sites_on_map.is_empty() else site_layout()
+
+func site_layout() -> Dictionary:
+	return {
+	"room0":[Space.point(c,"A02",Vector3(-11.1,6.938,-24.6)),Space.point(c,"A02",Vector3(-11.94,5.22,-25.27)),Space.point(c,"A02",Vector3(-10.65,3.85,-25.35)),"西卧室门外"],
+	"room1":[Space.point(c,"A02",Vector3(-10.4,6.938,-24.8)),Space.point(c,"A02",Vector3(-9.6,4.9,-26.2)),Space.point(c,"A02",Vector3(-10.42,3.85,-25.55)),"南卧室门外"],
+	"room2":[Space.point(c,"A02",Vector3(-10.5,6.938,-23.35)),Space.point(c,"A02",Vector3(-9.5,4.9,-22)),Space.point(c,"A02",Vector3(-10.35,3.85,-24.7)),"北卧室门外"],
+	"garage":[Space.point(c,"A02",Vector3(-16.5,3.602,-24.2)),Space.point(c,"A02",Vector3(-16.5,1,-19.1)),Space.point(c,"A02",Vector3(-16.5,.18,-23.35)),"车库与卷帘出口"],
+	"yard":[Space.point(c,"A02",Vector3(-18.6,2.65,-18.91)),Space.point(c,"A02",Vector3(-18,1,-16.5)),Space.point(c,"A02",Vector3(-19.2,.15,-17.9)),"车库外与侧院"],
+	"post":[Space.point(c,"B07",Vector3(-39.8,3.055,64.02)),Space.point(c,"B07",Vector3(-38.15,1.1,60.2)),Space.point(c,"B07",Vector3(-39.8,.19,63.35)),Posts.LABELS.post],
+	"market":[Space.point(c,"B05",Vector3(6.7,4.566,-75.25)),Space.point(c,"B05",Vector3(4.58,2.18,-77.63)),Space.point(c,"B05",Vector3(6.7,.73,-76.1)),Posts.LABELS.market],
+	"diner":[Space.point(c,"B03",Vector3(-90.5,4.084,-72.4)),Space.point(c,"B03",Vector3(-87.8,1.3,-68.2)),Space.point(c,"B03",Vector3(-90.5,.23,-71.9)),Posts.LABELS.diner],
+	"booth":[Space.point(c,"A09",Vector3(-17.6,2.6,45.55)),Space.point(c,"A09",Vector3(-20.5,1.1,49.6)),Space.point(c,"A09",Vector3(-18.4,.16,45.55)),Posts.LABELS.booth]
 }
 var _world: WeakRef
 var w:
@@ -30,12 +43,16 @@ var suggested=""
 
 func setup(world):
 	w=world; c=w.c; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
-	for key in SITES:
-		var row=SITES[key]; var at=row[0]; var normal=Vector3.DOWN
+	sites_on_map=site_layout()
+	var sites=sites_on_map
+	for key in sites:
+		var row=sites[key]; var at=row[0]; var normal=Vector3.DOWN
 		var ray: PhysicsRayQueryParameters3D
 		if key=="yard":
 			normal=Vector3.BACK
 			ray=PhysicsRayQueryParameters3D.create(c.ORIGIN+at+normal*.4,c.ORIGIN+at-normal*.4,1)
+		elif key in Posts.STREET:
+			ray=PhysicsRayQueryParameters3D.create(c.ORIGIN+at-Vector3.UP*.55,c.ORIGIN+at+Vector3.UP*.55,1)
 		else: ray=PhysicsRayQueryParameters3D.create(c.ORIGIN+row[2]+Vector3.UP*1.6,c.ORIGIN+row[2]+Vector3.UP*3.6,1)
 		var hit=c.game.get_world_3d().direct_space_state.intersect_ray(ray)
 		# The vendor plate is already offset to seat its back on this surface.
@@ -50,22 +67,21 @@ func setup(world):
 		# removable work ring legible even during a mains outage.
 		rings[key].set_surface_override_material(1,rings[key].mesh.surface_get_material(1))
 	# Stand on the original hallway floor outside the stairwell parapet.
-	w.anchor("five_camera_console","室内监控 · 核对已入住卧室",Space.point(c,"A02",Vector3(-10.8,5,-24.2)),Space.point(c,"A02",Vector3(-10.8,3.85,-25.35)))
+	w.anchor("five_camera_console","监控总机 · 住宅与街面",Space.point(c,"A02",Vector3(-10.8,5,-24.2)),Space.point(c,"A02",Vector3(-10.8,3.85,-25.35)))
 
 	active_sites=null; channels=null
 	calls.bind(c,mounts)
 	sync_sites()
 
 func restore():
+	shift.reset(c)
+	sites_on_map={}
 	power_unit=null
 	calls.restore()
 	active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
 
 func required() -> Array:
-	var keys=[]
-	for room in w.preparation.rooms(): keys.append("room"+str(room))
-	keys.append_array(["garage","yard"])
-	return keys
+	return Posts.required(w.preparation.rooms(),c.game.players.size())
 
 func views() -> Dictionary:
 	var result={}
@@ -75,7 +91,7 @@ func views() -> Dictionary:
 func install(id: int,key: String) -> bool:
 	if key not in SITES: return false
 	var f=c.model.data.five_day; var p=c.game.players.get(id)
-	if f.event!="D4-02" or not f.done.has("pickup") or key not in required(): c.send_message(id,"先领取社区设备，只需布置已入住卧室及车库、侧院。"); return true
+	if f.event!="D4-02" or not f.done.has("pickup") or key not in required(): c.send_message(id,"先到驿站领设备。手机「家庭」里有本队要装的机位。"); return true
 	if not is_instance_valid(p) or not c.Reach.accessible(p,c.targets["camera_"+key]): return true
 	if c.model.data.cameras.has(key): return true
 	if not c.model.spend("camera"): c.send_message(id,"摄像头库存不足，回驿站补领本次队伍所需设备。"); return true
@@ -86,7 +102,13 @@ func install(id: int,key: String) -> bool:
 
 func viewed(id: int,action: String,key: String):
 	if c.model.data.five_day.event=="D5-04": w.refuge.viewed(id,action,key); return
+	shift.receive(c,id,action,key)
+	if action.begins_with("signal:"): return
 	if c.model.data.five_day.event=="D4-04": w.lure.viewed(id,action,key); return
+	if action=="stop":
+		if sessions.get(id,{}).get("key","")==key: sessions.erase(id)
+		if w.intrusion.view_sessions.get(id,{}).get("key","")==key: w.intrusion.view_sessions.erase(id)
+		return
 	if c.model.data.five_day.event=="D4-03": w.intrusion.viewed(id,action,key); return
 	var p=c.game.players.get(id); var f=c.model.data.five_day
 	if f.event!="D4-02" or not f.world.get("preparation",{}).get("backup_connected",false): return
@@ -104,7 +126,11 @@ func viewed(id: int,action: String,key: String):
 	if not state.has("viewed"): state["viewed"]=[]
 	if key in state.viewed: return
 	state.viewed.append(key)
-	c.send_message(id,"已记录"+str(SITES[key][3])+"的现场视野。墙后区域仍不可见，切换另一机位交叉确认。"); w.commit()
+	# A short inspection may finish while teammates are still looking.
+	# Don't ask the resident to switch away and break a live vote.
+	if not Shift.pending(f,c.game.players.size()):
+		c.send_message(id,"已记录"+str(SITES[key][3])+"的现场视野。墙后区域仍不可见，切换另一机位交叉确认。")
+	w.commit()
 
 func installing() -> bool:
 	var f=c.public.five_day
@@ -138,24 +164,34 @@ func sync_sites():
 
 func coverage() -> Array:
 	var result=[]
-	var names={"room0":"西卧室","room1":"南卧室","room2":"北卧室","garage":"车库卷帘","yard":"侧院"}
 	for key in required():
 		var installed=c.public.cameras.has(key)
 		var marked=not installed and c.handbook.tracked_place=="camera_"+key
-		result.append([key,names[key],installed,marked])
+		result.append([key,Posts.NAMES[key],installed,marked])
 	return result
+
+static func live_channel(c) -> String:
+	if c.modal_key!="handbook" or not c.panel.visible or c.handbook.page!="monitor" or not is_instance_valid(c.camera_feed) or not c.camera_feed.is_visible_in_tree(): return ""
+	if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return ""
+	var view=c.optical_views.get(c.channel)
+	if not is_instance_valid(view) or view.render_target_update_mode!=SubViewport.UPDATE_ALWAYS or c.camera_feed.texture!=view.get_texture(): return ""
+	if not c.public.cameras.has(c.channel) or not Household.camera_online(c.public,c.channel) or not c.handbook.phone.device_online("monitor"): return ""
+	return c.channel
 
 func observe_visuals():
 	sync_sites()
 	# Only a visible, selected live viewport sends the continuing observation.
 	# Closing the phone or switching feeds breaks the host's short heartbeat.
-	var f=c.public.five_day
-	if f.event not in ["D4-02","D4-03"] or c.modal_key!="handbook" or not c.panel.visible or c.handbook.page!="monitor" or c.channel not in SITES or not is_instance_valid(c.camera_feed) or not c.camera_feed.is_visible_in_tree(): watch_key=""; return
-	var view=c.optical_views.get(c.channel)
-	if not is_instance_valid(view) or view.render_target_update_mode!=SubViewport.UPDATE_ALWAYS or not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.public,c.channel): watch_key=""; return
+	if c.public.five_day.event not in ["D4-02","D4-03"]: watch_key=""; return
+	var key=live_channel(c)
+	if key not in mounts: key=""
+	if key!=watch_key and not watch_key.is_empty():
+		var previous=watch_key
+		watch_key=""; c.request("five_view","stop",previous)
+	if key.is_empty(): return
 	var now=float(c.public.total_time)
-	if watch_key==c.channel and now-watch_at<.25: return
-	watch_key=c.channel; watch_at=now; c.request("five_view","watch",c.channel)
+	if watch_key==key and now-watch_at<.22 and now>=watch_at: return
+	watch_key=key; watch_at=now; c.request("five_view","watch",key)
 
 func monitor_controls(toolbar: Container=null):
 	if c.public.five_day.event=="D5-04":
@@ -168,12 +204,12 @@ func monitor_controls(toolbar: Container=null):
 		c.paragraph("备用电源 · 监控与手机充电座 · 约%d分%d秒"%[int(remaining)/60,int(remaining)%60])
 	if c.public.five_day.event=="D4-03":
 		if c.channel.begins_with("room"):
-			if toolbar!=null: c.switchboard.hint.text="镜头通电时，会响一声。"
+			if toolbar!=null: c.switchboard.hint.text="它看见镜头亮了。别开门。"
 			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")
 			c.request("five_view","start",c.channel)
 		return
 	if c.channel not in SITES or c.public.five_day.event!="D4-02": return
-	if toolbar!=null: c.switchboard.hint.text="每个镜头都停一会儿，看看门外。"
+	if toolbar!=null: c.switchboard.hint.text="停留 1.5 秒记录画面。回放不算值守。"
 	else: c.paragraph("检查门前与通道。镜头看不到墙后。")
 	c.request("five_view","start",c.channel)
 
@@ -189,7 +225,9 @@ func guard(task: String) -> String:
 		# pre-existing blackout would deadlock cameras -> power prerequisites.
 	if task in ["cache","rest"]:
 		if not s.get("backup_connected",false): return "请先将便携电源接回监控备用线路。"
-		if float(s.get("backup_seconds",0))<180*(.3+.08*c.model.data.cameras.size()): return "监控备用电量不足三分钟。请取一节储备电池，到厨房物资台按 Q 补电后再休息。"
+		if float(s.get("backup_seconds",0))<180*monitor_load(s,c.model.data.cameras.size()): return "监控备用电量不足三分钟。请取一节储备电池，到厨房物资台按 Q 补电后再休息。"
+		var relay=Shift.guard(c)
+		if not relay.is_empty(): return relay
 		for key in required():
 			if not c.model.data.cameras.has(key) or key not in s.get("viewed",[]): return "请在监控中逐一查看"+str(SITES[key][3])+"的真实画面。"
 			var why=installation_guard(key)
@@ -255,28 +293,41 @@ func connect_power():
 		s["backup_connected"]=true; s["backup_seconds"]=float(s.get("backup_seconds",1200.0))
 		c.model.record_activity("备用供电","便携电源已接通监控和手机充电座。",0)
 
+static func monitor_load(s: Dictionary,count: int) -> float:
+	return .3+count*(.06 if s.get("watch",{}).has("D4-02") else .08)
+
 func backup_load(s: Dictionary) -> float:
-	var load=.3+.08*c.public.cameras.size() if not s.get("care_camera_paused",false) else 0.0
+	var load=monitor_load(s,c.public.cameras.size()) if not s.get("care_camera_paused",false) else 0.0
 	for phone in c.phone_power.peers.values():
 		if str(phone.get("source","")).begins_with("charger_"): load+=.08
 	return load
 
 func tick(delta: float):
 	var f=c.model.data.five_day; var s=f.world.get("preparation",{})
+	shift.tick(w)
 	if s.get("backup_connected",false) and not c.phone_power.mains(c.model.data):
 		s["backup_seconds"]=maxf(0,float(s.get("backup_seconds",0))-delta*backup_load(s))
 	if f.event!="D4-02": return
 	if f.done.has("cameras") and not guard("cameras").is_empty(): f.done.erase("cameras")
-	# Late joiners need one extra physical camera per newly occupied room.
-	if s.get("stock_received",false):
-		var absent=0
-		for key in required():
-			if not c.model.data.cameras.has(key): absent+=1
-		if absent>int(c.model.data.supplies.get("camera",0)):
-			f.done.erase("pickup"); f.local_order.status="reserved"; s.stock_received=false
-			s["supplement"]=absent-int(c.model.data.supplies.get("camera",0))
-			f.local_order["description"]="新增入住卧室 · 补领摄像头 ×"+str(s.supplement)
-			c.send_message(0,"新入住卧室还缺摄像头。已为本队保留社区现货，请到驿站补领%s台。"%s.supplement)
+	# Keep a single outstanding supplement. Another arrival may enlarge it;
+	# a departure or a recovered camera can cancel it without a second parcel.
+	if not f.has("local_order"): return
+	var count=required().size()
+	if s.get("ordered_cameras",0)!=count:
+		s["ordered_cameras"]=count
+		f.local_order["camera_count"]=count
+	if not s.get("stock_received",false) and not s.has("supplement"): return
+	var missing=maxi(0,count-w.preparation.owned_cameras())
+	if missing==int(s.get("supplement",0)): return
+	if missing>0:
+		f.done.erase("pickup"); f.local_order.status="reserved"; s.stock_received=false
+		s["supplement"]=missing
+		f.local_order["description"]="联防机位 · 补领摄像头 ×"+str(missing)
+		for id in c.game.players:
+			c.send_message(id,"联防需要 %d 台镜头。驿站已留好缺的 %d 台。"%[count,missing])
+	else:
+		s.erase("supplement"); f.local_order.status="received"; s.stock_received=true
+		f.done.pickup=true; f.local_order["description"]="联防机位 · 设备已领齐"
 
 func hint(key: String) -> String:
 	if key=="five_camera_console":
@@ -349,6 +400,7 @@ func marked_goal() -> String:
 	var delta=target.get_parent().to_global(target.get_meta("approach"))-player.global_position
 	if absf(delta.y)<1. and Vector2(delta.x,delta.z).length()<1.85:
 		if c.presentation_aim()==key: return "安装镜头 · "+str(SITES[site][3])
+		if site in Posts.STREET: return "抬头找黄圈 · "+Posts.LABELS[site]
 		return "抬头找墙上的黄圈" if site=="yard" else "抬头找天花板上的黄圈"
 	return "装镜头 · "+str(SITES[site][3])
 

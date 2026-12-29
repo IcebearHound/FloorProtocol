@@ -222,16 +222,20 @@ func camera_marks(lower: bool):
 	if not camera_layer(): return
 	var views=chapter.Layout.camera_views(chapter)
 	var cameras=chapter.public.get("cameras",{})
+	var fitting=chapter.five_day.enabled() and chapter.five_day.preparation.surveillance.installing()
+	var required=chapter.five_day.preparation.surveillance.required() if fitting else []
 	var cluster=Vector2.ZERO
 	var count=0
 	var fitted=0
 	for key in views:
+		var street=key in preload("res://scripts/campaign/camera_watch_posts.gd").STREET
+		if (street or fitting) and not cameras.has(key) and key not in required: continue
 		var view=views[key]
 		var at=chapter.map.to_local(view[0])
 		if (at.y<-.5)!=lower: continue
 		var point=screen_point(Vector2(at.x,at.z))
 		var installed=cameras.has(key)
-		if zoom<4.:
+		if zoom<4. and not street:
 			# At district scale all the mounts on the house share one symbol.
 			cluster+=point
 			count+=1

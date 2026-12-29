@@ -27,7 +27,7 @@ func fix_to(parent: Area3D) -> MultiMeshInstance3D:
 	cells.transform_format=MultiMesh.TRANSFORM_3D
 	cells.use_colors=true
 	cells.mesh=lens
-	cells.instance_count=15
+	cells.instance_count=3*preload("res://scripts/campaign/camera_watch_posts.gd").NAMES.size()
 	cells.visible_instance_count=0
 	indicators.multimesh=cells
 	tester.add_child(indicators)
@@ -41,9 +41,10 @@ static func show_channels(indicators: MultiMeshInstance3D,rows: Array):
 		var bars=3 if row[2] else 2 if row[3] else 1
 		var tint=Color("75ffd2") if row[2] else Color("ffb648") if row[3] else Color("92a2b0")
 		for level in bars:
-			var x=(i-(rows.size()-1)*.5)*.052
+			var spacing=minf(.052,.26/rows.size())
+			var x=(i-(rows.size()-1)*.5)*spacing
 			var pos=SCREEN+Vector3(x,-.008+.016*level,0)
-			cells.set_instance_transform(index,Transform3D(Basis.IDENTITY,pos))
+			cells.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3(spacing/.052,1,1)),pos))
 			cells.set_instance_color(index,tint)
 			index+=1
 	cells.visible_instance_count=index

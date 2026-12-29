@@ -145,7 +145,8 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		"looking":
 			var toward=c.ORIGIN+w.preparation.surveillance.mounts["room"+str(room)]-body.global_position
 			body.rotation.y=lerp_angle(body.rotation.y,atan2(toward.x,toward.z),minf(1,delta*1.8))
-			if float(c.model.data.total_time)-float(state.look_started)>=2.4: state.phase="pounding"; s.tense=true
+			if float(c.model.data.total_time)>=maxf(float(state.look_started)+2.4,float(s.get("watch_until",0))):
+				state.phase="pounding"; s.tense=true
 
 func break_door(key: String):
 	var f=c.model.data.five_day
@@ -205,6 +206,8 @@ func guard(event: String,task: String) -> String:
 	if task=="record" and not c.model.data.five_day.world.intrusion.inner_broken: return "车库画面仍在记录，入口破坏过程尚未结束。可继续查看实时机位。"
 	if task=="record" and c.model.data.five_day.world.intrusion.frames.size()<3: return "入口录像尚未完整留存，请查看现场摄像头供电与记录。"
 	if task=="live":
+		var relay=preload("res://scripts/campaign/camera_watch_shift.gd").guard(c)
+		if not relay.is_empty(): return relay
 		for room in c.model.data.five_day.world.intrusion.rooms:
 			if "room"+str(room) not in c.model.data.five_day.world.intrusion.viewed: return "请先逐一查看已入住卧室的真实门外画面。"
 	return ""
@@ -216,7 +219,9 @@ func viewed(id: int,action: String,key: String):
 	if not c.phone_power.household_link(id) and not c.phone_power.online(id): view_sessions.erase(id); return
 	if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): return
 	var actor=f.world.actors.get("intruder_"+key.trim_prefix("room"),{})
-	if actor.get("phase","") not in ["waiting","looking","pounding"]: c.send_message(id,"此机位门前尚未出现来客，继续观察入口与楼梯的声音。"); return
+	if actor.get("phase","") not in ["waiting","looking","pounding"]:
+		if action=="start": c.send_message(id,"门前还没人。听听楼梯上的声音。")
+		return
 	if action not in ["start","watch"]: return
 	var now=float(c.model.data.total_time); var token=c.member_tokens.get(id,"")
 	var session=view_sessions.get(id,{})
@@ -260,6 +265,8 @@ func own_live_channel(state: Dictionary) -> String:
 	var home=c.public.get("housing",{}).get(str(player.peer_id),{})
 	if not c.Layout.valid_night_home(home,state.get("rooms",[])): return ""
 	var key="room"+str(int(home.room))
+	var post=preload("res://scripts/campaign/camera_watch_shift.gd").assigned(c)
+	if not post.is_empty(): key=post
 	# Signal status alone does not prove the channel has an installed lens.
 	if not c.public.cameras.has(key) or not Household.camera_online(c.public,key) or not is_instance_valid(c.optical_views.get(key)) or not is_instance_valid(c.cameras.get(key)): return ""
 	return key
@@ -312,6 +319,8 @@ func tick_replay(state: Dictionary,delta: float):
 	replay_live.visible=not channel.is_empty()
 	if replay_live.visible:
 		var label="看"+c.Layout.camera_label(channel)
+		if not preload("res://scripts/campaign/camera_watch_shift.gd").assigned(c).is_empty():
+			label="接岗 · "+preload("res://scripts/campaign/camera_watch_posts.gd").NAMES[channel]
 		if label!=replay_live.caption: replay_live.rename_verb(label)
 
 func visuals(delta: float):

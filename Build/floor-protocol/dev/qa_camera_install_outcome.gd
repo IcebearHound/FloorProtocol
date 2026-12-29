@@ -129,9 +129,12 @@ func run():
 	c.game.authority=true
 	for prop in ["downed","hidden","traversing"]:
 		p.set(prop,true); w.interaction.tick(.1); check(not done(),prop+" player cannot submit outcome"); p.set(prop,false)
-	c.game.players[2]=p; c.model.data.supplies.camera=1; w.commit(); w.interaction.tick(.1)
+	c.game.players[2]=p; c.model.data.supplies.camera=2; w.commit(); w.interaction.tick(.1)
 	check(not done(),"new occupied bedroom must have its own actual camera")
 	p.position=c.targets.camera_room1.position; s.install(1,"room1"); rebuild("room1"); p.position=Vector3(100,100,100); w.commit()
+	w.interaction.tick(.1)
+	check(not done() and c.model.data.supplies.camera==1,"a pair must mount the street lens too; bedroom coverage alone fails")
+	p.position=c.targets.camera_post.position; s.install(1,"post"); rebuild("post"); p.position=Vector3(100,100,100); w.commit()
 	var before=w.commits; w.interaction.tick(.1)
 	check(done() and w.effects==1 and w.commits==before+1,"last actual mount naturally commits once from away from console")
 	check(c.model.wallet_actor.is_empty(),"automatic completion releases wallet scope")
@@ -168,6 +171,24 @@ func run():
 	check(not s.guard("cache").is_empty(),"previously viewed but now offline individual camera still blocks cache")
 	c.model.data.cameras.yard.online=true; c.model.data.five_day.world.preparation.backup_seconds=0
 	check(not s.guard("cache").is_empty(),"exhausted backup remains a real refusal")
+	reset_fixture(); install_all(); w.interaction.tick(.1)
+	c.game.players[2]=p; s.tick(.1)
+	var order=c.model.data.five_day.local_order
+	var prep=c.model.data.five_day.world.preparation
+	check(prep.supplement==2 and order.camera_count==5,"second resident reserves their bedroom plus one street lens")
+	c.game.players[3]=p; s.tick(.1)
+	check(prep.supplement==3 and order.camera_count==6,"a second late arrival grows the same parcel")
+	c.game.players.erase(3); s.tick(.1)
+	check(prep.supplement==2,"a smaller roster only needs two cameras again")
+	c.game.players.erase(2); s.tick(.1); w.commit(); w.interaction.tick(.1)
+	check(not prep.has("supplement") and order.status=="received" and c.model.data.five_day.done.has("pickup") and done(),"departure cancels a surplus parcel and restores real coverage")
+	c.game.players[2]=p
+	var physical=c.model.data.get("physical_items",{})
+	physical.ground={"1":{"item":"camera","region":"home"}}
+	c.model.data.physical_items=physical
+	c.model.data.supplies.camera=1
+	s.tick(.1)
+	check(not prep.has("supplement") and not done(),"a dropped camera stays in circulation but never counts as a fitted lens")
 	reset_fixture(); install_all()
 	for key in c.model.data.cameras:
 		c.model.data.cameras[key].erase("installed_at"); c.model.data.cameras[key].erase("yaw")

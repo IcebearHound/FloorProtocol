@@ -7,6 +7,7 @@ const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const GREEN=Color("97e2d0")
 const AMBER=Color("f6c285")
 const COLD=Color("94b8d6")
+const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const SITE_NAMES={"room0":"西卧室","room1":"南卧室","room2":"北卧室","garage":"车库","yard":"侧院",
 	"entry":"门前","living":"客厅","backyard":"后院","elevator":"北侧","south":"西南侧","west":"西侧"}
 var c
@@ -14,7 +15,7 @@ var phone
 
 static func short_name(key: String) -> String:
 	var site=key.trim_prefix("b_")
-	return ("B·" if site!=key else "")+SITE_NAMES.get(site,site)
+	return ("B·" if site!=key else "")+SITE_NAMES.get(site,Posts.NAMES.get(site,site))
 
 static func readout(chapter) -> Dictionary:
 	var power=chapter.phone_power
@@ -30,6 +31,11 @@ static func readout(chapter) -> Dictionary:
 		work=fittings.installing()
 		if work: slots=fittings.required()
 	var cameras=view.get("cameras",{})
+	# Keep old cameras on the switchboard, not on today's installation bill.
+	var coverage=""
+	if work:
+		var installed=slots.filter(func(key): return cameras.has(key)).size()
+		if installed<slots.size(): coverage="已装 %d / %d  ·  点空位标记"%[installed,slots.size()]
 	for key in cameras:
 		if key not in slots: slots.append(key)
 	var sockets=[]
@@ -54,7 +60,8 @@ static func readout(chapter) -> Dictionary:
 	return {"link":power.wifi_status(),"wire":power.household_link(),"wan":power.wifi_online(),
 		"connected":connected,"wifi":power.wifi_connected(),
 		"cell":power.cellular_in_use(),"supply":supply,"router":available,
-		"sockets":sockets,"fitted":cameras.size(),"live":live,"work":work,
+		"sockets":sockets,"fitted":cameras.size(),"live":live,"work":work,"coverage":coverage,
+		"duty":preload("res://scripts/campaign/camera_watch_shift.gd").assigned(chapter),
 		"bot":controller,"alarm":alarm,"unlocked":view.get("flags",{}).get("terminal_unlocked",false)}
 
 func setup(handset):
@@ -70,11 +77,14 @@ func setup(handset):
 	rail.add_child(circuit)
 	if not view.sockets.is_empty():
 		var feeds="%d 路在线   /   %d 个镜头"%[view.live,view.fitted]
-		if view.work and view.fitted<view.sockets.size():
-			feeds="已装 %d / %d   ·   点空位标记"%[view.fitted,view.sockets.size()]
+		if not view.coverage.is_empty(): feeds=view.coverage
 		var enabled=view.fitted>0 and view.unlocked
 		var action="打开实时画面" if view.live>0 else "查看监控" if view.connected else "检查连接"
-		var bar=device("camera","住宅监控",feeds,-1,action if enabled else "",phone.open.bind("monitor"))
+		var connect_feed=phone.open.bind("monitor")
+		if not view.duty.is_empty() and view.connected:
+			action="接岗 · "+short_name(view.duty)
+			connect_feed=choose.bind(view.duty,true)
+		var bar=device("camera","联防监控" if view.sockets.any(func(s):return s[0] in Posts.STREET) else "住宅监控",feeds,-1,action if enabled else "",connect_feed)
 		bar.add_child(lens_grid(view.sockets))
 	if not view.bot.is_empty():
 		device("spiderbot","SpiderBot",view.bot[0],view.bot[1],"查看设备",phone.open.bind("spiderbot"))
@@ -82,8 +92,7 @@ func setup(handset):
 		device("fixed_alarm","独立警报器",view.alarm[0],view.alarm[1],"定位设备" if view.alarm[2] else "",locate)
 
 func lens_grid(sockets: Array) -> GridContainer:
-	# One row for two residents. With three rooms in use, keep the seven
-	# plates balanced 4+3 instead of pushing the last one off the glass.
+	# Balance up to eleven sockets (nine new, two from the previous nights).
 	var row=GridContainer.new()
 	var span=5 if sockets.any(func(s):return str(s[0]).begins_with("b_")) else 6
 	row.columns=ceili(float(sockets.size())/maxi(1,ceili(float(sockets.size())/span)))

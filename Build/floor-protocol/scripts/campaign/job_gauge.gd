@@ -2,7 +2,7 @@ extends RefCounted
 ## One glance: which storey, which lock, which camera? Read the same
 ## public counts as the phone. No route choices or room clues live here.
 const Frame=preload("res://scripts/campaign/frame_gauge.gd")
-const ROOMS={"room0":"西卧","room1":"南卧","room2":"北卧","garage":"车库","yard":"侧院"}
+const ROOMS=preload("res://scripts/campaign/camera_watch_posts.gd").NAMES
 const BACK=Color("0f161ae0")
 const REST=Color("b3bab7")
 const DIM=Color("56605f")
@@ -40,7 +40,20 @@ static func glyph(c: Control,kind: String,at: Vector2,tone: Color):
 			c.draw_line(at,at+Vector2(-6,6),tone,3.,true)
 			c.draw_circle(at+Vector2(-6,6),2.4,tone)
 
+static func two_rows(groups: Array) -> bool:
+	return groups.size()>6 and groups[0][0]=="lens"
+
 static func draw(c: Control,face: Font,groups: Array):
+	if two_rows(groups):
+		# Three bedroom doors, garage and yard above; street sites below.
+		# Nine switches squeezed into one row would truncate their names.
+		draw_row(c,face,groups.slice(0,5))
+		c.draw_set_transform(Vector2(0,34))
+		draw_row(c,face,groups.slice(5))
+		c.draw_set_transform(Vector2.ZERO)
+	else: draw_row(c,face,groups)
+
+static func draw_row(c: Control,face: Font,groups: Array):
 	var span=c.size.x/groups.size()
 	for i in groups.size():
 		var item=groups[i]
@@ -60,12 +73,15 @@ static func draw(c: Control,face: Font,groups: Array):
 			c.draw_string(face,Vector2(x,21),"%d/%d"%[item[2],total],HORIZONTAL_ALIGNMENT_RIGHT,w-4,15,tone)
 		else:
 			var title=ROOMS[item[1]]
+			if title.length()>2 and w<80.: title={"market":"小店","booth":"岗亭"}.get(item[1],title)
 			if w>=58.:
-				glyph(c,"lens",Vector2(center-18,16),tone)
-				c.draw_string(face,Vector2(center-7,21),title,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tone)
-			else:
+				var left=center-title.length()*8
+				glyph(c,"lens",Vector2(left-2,16),tone)
+				c.draw_string(face,Vector2(left+9,21),title,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tone)
+			elif w>=46.:
 				c.draw_circle(Vector2(center-17,16),3.,tone,complete or marked,-1. if complete or marked else 1.6,true)
 				c.draw_string(face,Vector2(center-11,21),title,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tone)
+			else: c.draw_string(face,Vector2(x,21),title,HORIZONTAL_ALIGNMENT_CENTER,w,16,tone)
 		var pip=(w-3.*(total-1))/total
 		for n in total:
 			var left=x+roundf(n*(pip+3.))

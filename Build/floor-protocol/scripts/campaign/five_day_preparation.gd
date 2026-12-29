@@ -143,14 +143,14 @@ func effect(event: String,task: String,_who: Dictionary):
 		if brace.get("mode","")=="carried": brace.mode="ready"; brace.holder=0; brace.token=""
 	if event!="D4-02": return
 	var f=c.model.data.five_day; var s=f.world.preparation
-	if task=="order":
-		s.ordered_cameras=rooms().size()+2
-		f.local_order["number"]="LOCAL-"+str(f.codes.order); f.local_order["camera_count"]=s.ordered_cameras
-		f.local_order["description"]="一台SpiderBot、卧室门外/车库/侧院摄像头、独立电池警报器（含服务侧外放端）、侧院导索工具箱及前门/车库可复位止挡；备用电池补至四节，维修材料免费补至六组"
+	if task in ["order","pickup"]:
+		s.ordered_cameras=surveillance.required().size()
+		f.local_order["camera_count"]=s.ordered_cameras
 		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(s.ordered_cameras,owned_cameras())}
+	if task=="order":
+		f.local_order["number"]="LOCAL-"+str(f.codes.order)
+		f.local_order["description"]="一台 SpiderBot、联防摄像头、独立电池警报器（含服务侧外放端）、侧院导索工具箱及前门/车库可复位止挡；备用电池补至四节，维修材料免费补至六组"
 	if task=="pickup":
-		f.local_order["camera_count"]=surveillance.required().size()
-		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(surveillance.required().size(),owned_cameras())}
 		boarding.grant()
 		Rules.Run.issue_cells(c.model.data)
 		if not s.get("repair_granted",false):
@@ -158,7 +158,7 @@ func effect(event: String,task: String,_who: Dictionary):
 		s.stock_received=true; c.model.data.spiderbot.owned=true
 		# Count live required sites and available stock at handoff, including a
 		# teammate arriving after reservation. Existing devices are never erased.
-		c.model.data.supplies.camera=int(c.model.data.supplies.get("camera",0))+maxi(0,surveillance.required().size()-owned_cameras()); s.erase("supplement")
+		c.model.data.supplies.camera=int(c.model.data.supplies.get("camera",0))+maxi(0,s.ordered_cameras-owned_cameras()); s.erase("supplement")
 		c.model.data.five_day.items.fixed_alarm=true
 	if task=="alarm": s.alarm_tested=true; s.alarm_on=false
 	if task=="power": surveillance.connect_power()
@@ -166,6 +166,10 @@ func effect(event: String,task: String,_who: Dictionary):
 
 func owned_cameras() -> int:
 	var count=int(c.model.data.supplies.get("camera",0))
+	# A handoff via the ground leaves the shared supply total until the
+	# next pickup. Don't open another parcel while a teammate picks it up.
+	for row in c.model.data.get("physical_items",{}).get("ground",{}).values():
+		if row.item=="camera" and row.region=="home": count+=1
 	for key in surveillance.required():
 		if c.model.data.cameras.has(key): count+=1
 	return count
@@ -255,6 +259,8 @@ func dialogue(task: String) -> String:
 		"route": return "社区值班员：早上的三名来人已经离开。饭店、便利店和驿站这条有限路线可通行，办好就回家。主折叠门保持关闭，巡查已开放南侧人行门，夜间收回。现货当天自取，外地订单明早才到。"
 		"food","water": return str(c.model.data.five_day.counter_sale.text)
 		"order": return "驿站取件码　"+str(c.model.data.five_day.local_order.number)
-		"pickup": return "驿站员：设备都在这儿，单子对一下。折叠木帘也装好了。检修工具箱在车库西侧，沿导索能送到井口。"
+		"pickup":
+			if c.game.players.size()>1: return "驿站员：先把门口雨棚那台装上。其余机位看手机「家庭」，点空位就能认路。工具箱在车库西侧。"
+			return "驿站员：设备都在这儿，单子对一下。折叠木帘也装好了。检修工具箱在车库西侧，沿导索能送到井口。"
 		"alarm": return "固定警报独立电池测试完成。停电后仍能发声，松开测试键后恢复待机。"
 	return ""

@@ -33,6 +33,8 @@ func owner_route():
 	if not check(c.model.load_game(file) and c.model.data.five_day.event==expected_event(),"real camera shift"): return
 	var household=c.model.data
 	if not check(household.five_day.done.has("alarm") and household.cameras.size()==5 and not household.cameras.has("room1") and household.supplies.get("camera",0)==0,"one bedroom and four existing lenses, no spare"): return
+	# A previous street crew left its relay installed before this resident joined.
+	household.cameras.post=household.cameras.yard.duplicate(true)
 	household.supplies.camera=1
 	if not check(household.members.has(game.reconnect_token.sha256_text()) and c.model.save_game(),"isolated copy with one spare"): return
 	game.listen_port=port
@@ -51,7 +53,7 @@ func open_home() -> bool:
 	if not c.panel.visible: await take(KEY_TAB)
 	if not await ready_phone(): return false
 	if c.handbook.page!="terminal" and not await actual_button("家庭"): return false
-	if not await wait_for(func():return c.handbook.page=="terminal" and lens()!=null,"six lenses on the same handset",8.): return false
+	if not await wait_for(func():return c.handbook.page=="terminal" and lens()!=null,"seven lenses on the same handset",8.): return false
 	await step(21)
 	var row=lens().get_parent()
 	var first=row.get_child(0)
@@ -64,7 +66,7 @@ func open_home() -> bool:
 		var short=button.status[1]
 		if not check(not labels.has(short) and preload("res://scripts/registry_skin.gd").BODY.get_string_size(short,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<button.size.x and button.accessibility_name.begins_with(c.Layout.camera_label(button.status[0])),"distinct readable lens: "+short): return false
 		labels[short]=true
-	return check(row.get_child_count()==6 and panel.has_point(first.get_global_rect().position) and panel.has_point(right) and not lens().status[2],"five cameras and one empty mount fit the phone")
+	return check(row.get_child_count()==7 and panel.has_point(first.get_global_rect().position) and panel.has_point(right) and not lens().status[2],"six cameras and one empty mount fit the phone")
 
 func install_lens() -> bool:
 	var target=c.targets.camera_room1
@@ -103,7 +105,7 @@ func play_scene():
 	if not await join_at("marked"): return
 	if host:
 		if not await install_lens(): return
-		check(c.model.data.supplies.get("camera",0)==0 and c.model.data.cameras.size()==6,"only one camera spent")
+		check(c.model.data.supplies.get("camera",0)==0 and c.model.data.cameras.size()==7,"only one camera spent")
 		await shot("installed")
 	else:
 		if not await wait_for(func():return is_instance_valid(lens()) and lens().status[3],"host installation lights the guest phone without a refresh",64.): return

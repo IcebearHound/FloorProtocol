@@ -20,11 +20,13 @@ func prepare(c):
 	mouse_filter=MOUSE_FILTER_IGNORE
 	local=f.event=="D4-02"
 	if local:
-		var coverage=c.five_day.preparation.rooms().size()+2
+		var coverage=c.five_day.preparation.surveillance.required().size()
 		goods=[["spiderbot","机器狗"],["camera","监控 × %d"%coverage],["fixed_alarm","警报器"]]
 		caption="社区应急借用"
 		stamp="免费"
 		footer="驿站自取　·　补齐四节电池、六组维修件"
+		if c.game.players.size()>1:
+			footer="%d 人各守一路　·　先装驿站雨棚，车库另作录像"%c.game.players.size()
 		var loaves=preload("res://scripts/campaign/last_supply_run.gd").at_desk(c.public,c.game.players.size())
 		if loaves>0: goods.append(["bread","面包 × %d"%loaves])
 	else:

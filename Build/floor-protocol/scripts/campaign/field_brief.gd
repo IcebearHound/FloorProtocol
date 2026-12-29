@@ -7,6 +7,12 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 	var d: Dictionary=f.done
 	var b: Dictionary=f.get("branches",{})
+	var link=f.get("world",{}).get("watch_link",{})
+	if not link.is_empty():
+		match f.event:
+			"D4-02": return ["倒雨 · 全员试线","有些镜头上，雨正往上淌。\n各守一路，别切台。"]
+			"D4-03": return ["隔墙报影","有人经过了街口。看清方向，\n把消息传给下一岗。"]
+			"D4-04": return ["最后一拍","它们在摸镜头。\n等自己的白环缩进金圈再合闸。"]
 	match f.event:
 		"D1-01":
 			if d.has("network"): return ["送周师傅离开","网络恢复了，前门还开着。"]
@@ -262,7 +268,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 static func preparation(d: Dictionary,focus: String) -> Array:
 	if focus=="route" or d.is_empty(): return ["确认补给路线","昨夜封了东门。要出去取货，\n得先问清今天哪条路能走。"]
 	match focus:
-		"cameras": return ["补齐监控盲区","夜里不开门，也得看清门外。"]
+		"cameras": return ["补齐监控盲区","手机「家庭」列出了本队机位。\n点空位就能标出安装点。"]
 		"power": return ["保障监控供电","停电时也得看得见门外。"]
 		"alarm","fetch","lure": return ["演练声响诱导","人跟着响声走。先在家里试试，\n能不能把声音送到院外。"]
 		"cache": return ["备好过夜物资","一楼卫生间有内锁。\n万一出不去，得在那里过夜。"]

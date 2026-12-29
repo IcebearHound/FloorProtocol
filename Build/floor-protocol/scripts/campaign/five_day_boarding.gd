@@ -159,7 +159,7 @@ func home_to_garage(start: Vector3,destination: Vector3) -> bool:
 func route_waypoints(key: String,start: Vector3) -> Array:
 	if c.public.five_day.event not in HOUSE_ROUTE_EVENTS: return []
 	var entry=w.approach("home_door")
-	var outside=key in ["five_board_release","camera_yard","diner_service","shop","parcel_desk"]
+	var outside=key in ["five_board_release","camera_yard","diner_service","shop","parcel_desk"] or key.trim_prefix("camera_") in preload("res://scripts/campaign/camera_watch_posts.gd").STREET
 	var target=c.targets.get(key)
 	var goal=target.get_parent().to_global(target.get_meta("approach",target.position)) if is_instance_valid(target) else start
 	if not outside and garage_to_home(start,goal):

@@ -3,8 +3,8 @@ extends Node3D
 const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.22.0-dev.20261229"
-# Lost-step passengers send only their own stick and gaze to the host.
-const NETWORK_PROTOCOL = 113
+# All members need personal camera posts and the same live signal controls.
+const NETWORK_PROTOCOL = 114
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")

@@ -1798,7 +1798,7 @@
         {
           "id": "cameras",
           "station": "indoor_camera",
-          "title": "覆盖每间已入住卧室门外、室外和车库",
+          "title": "按手机「家庭」的清单装齐卧室、车库和户外镜头",
           "needs": [
             "pickup"
           ],

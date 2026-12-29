@@ -85,6 +85,8 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 		if not fixed_audible(): return "有来客已超出固定警报覆盖范围。接回机器狗继续引导，不要切断唯一可听见的声源。"
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: return "固定警报没有可用电量，需要到警报器旁更换一节电池；也可从本夜检查点重试。"
 	if task=="clear":
+		var relay=preload("res://scripts/campaign/camera_watch_shift.gd").guard(c)
+		if not relay.is_empty(): return relay
 		for room in f.world.intrusion.rooms:
 			if "room"+str(room) not in s.clear_views or not clear_room(int(room)): return "逐个查看门前的实时画面，确认没人留下。"
 		if not downstairs() or not s.heard_lower: return "留在卧室，听清楼下警报旁的脚步与拍击。"
@@ -281,7 +283,8 @@ func tick(delta: float):
 	if prep.get("bot_alarm",false) and is_instance_valid(bot) and bot.position.distance_to(w.preparation.robot.ROUTE[-1])<=1.5 and downstairs(): s["bot_sound_seconds"]=float(s.get("bot_sound_seconds",0))+delta
 	elif not f.done.has("bot"): s["bot_sound_seconds"]=0.0
 	if prep.get("alarm_on",false):
-		prep.alarm_energy=maxf(0,float(prep.alarm_energy)-delta*w.preparation.ALARM_DRAIN)
+		var load=.5 if prep.get("watch",{}).has("D4-04") else 1.
+		prep.alarm_energy=maxf(0,float(prep.alarm_energy)-delta*w.preparation.ALARM_DRAIN*load)
 		if prep.alarm_energy<=0:
 			prep.alarm_on=false; s.source="none"; s.heard_lower=false
 			for key in w.intrusion.members(): f.world.actors[key].phase="lure_return"
@@ -394,6 +397,7 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 		return "别出声。等最后一个也跟出去。"
 	if prep.get("alarm_on",false):
 		var level=ceili(float(prep.alarm_energy))
+		if f.world.has("watch_link"): return "保持楼下警报响着，先在各自机位合闸。"
 		var action="看卧室门外，听楼梯上的脚步。"
 		if f.done.has("clear"): action="门外空了。去侧院接替警报。"
 		elif f.world.lure.get("heard_lower",false): action="脚步声在楼下。再看一眼卧室门外。"
@@ -442,12 +446,9 @@ func update_switch(f: Dictionary):
 	if fixed_alarm_switch.text!=title: fixed_alarm_switch.text=title
 
 func live_monitor_channel() -> String:
-	if c.modal_key!="handbook" or c.handbook.page!="monitor" or not c.panel.visible or not is_instance_valid(c.camera_feed) or not c.camera_feed.is_visible_in_tree(): return ""
-	if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return ""
-	var key: String=c.channel
-	if key!="yard" and key not in c.public.five_day.world.intrusion.rooms.map(func(room): return "room"+str(room)): return ""
-	var view=c.optical_views.get(key)
-	if not is_instance_valid(view) or view.render_target_update_mode!=SubViewport.UPDATE_ALWAYS or not HOUSEHOLD.camera_online(c.public,key): return ""
+	var key=w.preparation.surveillance.live_channel(c)
+	if key.is_empty(): return ""
+	if key!="yard" and not key.begins_with("room") and key!=preload("res://scripts/campaign/camera_watch_shift.gd").assigned(c): return ""
 	return key
 
 func observe_monitor():

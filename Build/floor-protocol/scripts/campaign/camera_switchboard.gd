@@ -18,9 +18,12 @@ var robot_view: Button
 var takeover: Button
 var receiver: Control
 var reading=[]
+var watch
+var beat=""
 
 func build(chapter):
 	c=chapter; name="CameraSwitchboard"
+	beat=c.public.get("five_day",{}).get("event","")
 	size_flags_vertical=SIZE_EXPAND_FILL; custom_minimum_size.y=535
 	add_theme_constant_override("separation",18)
 	var rail=VBoxContainer.new(); rail.custom_minimum_size.x=250; add_child(rail)
@@ -42,6 +45,11 @@ func build(chapter):
 
 func _process(delta: float):
 	if not is_visible_in_tree(): return
+	# The last bedroom confirmation advances the story while the handset
+	# is open. Present the newly available alarm on that same screen.
+	if beat=="D4-03" and c.public.five_day.event=="D4-04":
+		beat="D4-04"
+		call_deferred("refresh_alarm")
 	if is_instance_valid(receiver): refresh_relay()
 	refresh_signal()
 	next_sample-=delta
@@ -54,6 +62,10 @@ func _process(delta: float):
 	else: power.text=""
 	for key in switches:
 		switches[key].indicate(key==c.channel,c.Household.camera_online(c.public,key),was_seen(key))
+
+func refresh_alarm():
+	if c.switchboard==self and is_visible_in_tree() and c.handbook.page=="monitor":
+		c.handbook.open("monitor",false)
 
 func refresh_signal():
 	# build_monitor attaches the feed after building the selector.
@@ -68,6 +80,13 @@ func refresh_signal():
 		if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("care_camera_paused",false):
 			loss="暂停"
 	dropout.indicate(loss,c.optical_samples.has(c.channel))
+	if c.five_day.enabled() and c.public.five_day.event in ["D4-02","D4-03","D4-04"]:
+		var world=c.public.five_day.world
+		if not is_instance_valid(watch) and (world.has("watch_link") or world.get("preparation",{}).has("watch")):
+			watch=preload("res://scripts/campaign/camera_watch_glass.gd").new()
+			c.camera_feed.add_child(watch); watch.install(c)
+		if is_instance_valid(watch): watch.update(replay,loss)
+	elif is_instance_valid(watch): watch.hide()
 
 func was_seen(key: String) -> bool:
 	if not c.five_day.enabled(): return false
@@ -151,9 +170,11 @@ func input(event: InputEvent) -> bool:
 	if not is_visible_in_tree() or not c.game.pointer.focused or c.paused or c.failure: return false
 	if not event is InputEventKey or not event.pressed: return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
+	if is_instance_valid(watch) and watch.input(key,event.echo): return true
 	if key==KEY_E and is_instance_valid(takeover) and takeover.is_visible_in_tree():
 		if not event.echo: connect_driver()
 		return true
-	if key<KEY_1 or key>KEY_9 or key-KEY_1>=channels.size(): return false
-	if not event.echo: select(channels[key-KEY_1])
+	var index=9 if key==KEY_0 else 10 if key==KEY_MINUS else key-KEY_1 if key>=KEY_1 and key<=KEY_9 else -1
+	if index<0 or index>=channels.size(): return false
+	if not event.echo: select(channels[index])
 	return true

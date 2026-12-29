@@ -7,6 +7,7 @@ const SHELL=Color("335760")
 const FOAM=Color("252c30")
 const EDGE=Color("527678")
 var ticket: Label3D
+var coverage: Label3D
 var beacon: Node3D
 
 static func block(s,x,y,z,width,height,depth,tint):
@@ -64,6 +65,7 @@ func build():
 	beacon.position=Vector3(-.11,.185,.004)
 	light(self,Vector3(.04,.39,.53),Color("ffefd8"),.63,1.06)
 	ticket=print_on(self,Vector3(.014,.091,.173),"",.067,INK)
+	coverage=print_on(self,Vector3(-.103,.339,-.115),"",.028,PAPER)
 	print_on(self,Vector3(.103,.333,-.115),"槐荫里",.038,PAPER)
 	print_on(self,Vector3(.103,.287,-.115),"应 急 借 用",.021,Color("ffd090"))
 
@@ -71,5 +73,8 @@ func show_order(order: Dictionary,supplement: int):
 	visible=order.get("status","")=="reserved"
 	if not visible: return
 	beacon.visible=supplement==0
+	var count=supplement if supplement>0 else int(order.get("camera_count",0))
+	var label=("补领 × " if supplement>0 else "机位 × ")+str(count) if count>0 else ""
+	if coverage.text!=label: coverage.text=label
 	var code=str(order.get("number","")).trim_prefix("LOCAL-")
 	if ticket.text!=code: ticket.text=code

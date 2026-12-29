@@ -39,10 +39,13 @@ var save_path=SAVE:
 var projection_cache={}
 # Lights on the current tuner are session state, not evidence or a saved vote.
 var tv_lamps=[]
+# A live watch belongs to these current connections, never to a checkpoint.
+var watch_link={}
 
 func begin(seed_value: int):
 	finish_hand()
 	tv_lamps=[]
+	watch_link={}
 	deposit={}
 	var rng=RandomNumberGenerator.new(); rng.seed=seed_value
 	var candidates=[0,1,2,3,4,5]; var replaced=[]
@@ -164,6 +167,8 @@ func public_view() -> Dictionary:
 	repair_tool.erase("token"); repair_tool.erase("operator_token")
 	for pet in view.get("companions",{}).values(): pet.erase("leader")
 	if view.has("spiderbot"): view.spiderbot.erase("token")
+	if not watch_link.is_empty() and view.get("five_day",{}).get("event","")==watch_link.event:
+		view.five_day.world.watch_link=watch_link.duplicate(true)
 	if not tv_lamps.is_empty() and view.get("five_day",{}).get("event","")=="D5-01":
 		var live_set=view.five_day.world.get("broadcast",{})
 		if not live_set.get("finished",true): live_set.lamps=tv_lamps.duplicate()
@@ -506,6 +511,7 @@ func load_game(path: String="") -> bool:
 		if not loaded_backup: _written_primary=bytes
 		error=""
 		data=normalize_json(parsed)
+		watch_link={}
 		# Later-day saves retain their previous torch as an owned inventory item.
 		if int(data.day)>1 and not data.supplies.has("flashlight"): data.supplies["flashlight"]=1
 		return true

@@ -41,10 +41,14 @@ static func reclaim_story_items(c,returned=null) -> bool:
 	var bags=data.physical_items.bags
 	var destination=bags[host]
 	var moved=false
+	# During the D4 loan a departing installer must not strand the team's
+	# remaining cameras in an offline bag. Never issue replacements for them.
+	var loan=day.event=="D4-02" and day.get("done",{}).has("order")
+	var custody=STORY_CUSTODY+["camera"] if loan else STORY_CUSTODY
 	for owner in bags:
 		if owner in online: continue
 		var source=bags[owner]
-		for item in STORY_CUSTODY:
+		for item in custody:
 			var count=int(source.get(item,0))
 			if count<=0: continue
 			destination[item]=int(destination.get(item,0))+count

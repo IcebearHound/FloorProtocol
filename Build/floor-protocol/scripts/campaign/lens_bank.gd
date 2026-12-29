@@ -13,8 +13,10 @@ func _init():
 	add_theme_constant_override("separation",0)
 
 func fit(scroll: ScrollContainer):
-	# Keep all seven household stops in reach when the door module docks.
-	var pitch=clampf(floorf(scroll.size.y/maxi(1,get_child_count())),56.,78.)
+	# Eleven switches plus the battery meter can share the same handset.
+	# Scale the fittings but keep the labels and a 44 px touch target.
+	var minimum=44. if get_child_count()>7 else 56.
+	var pitch=clampf(floorf(scroll.size.y/maxi(1,get_child_count())),minimum,78.)
 	for key in get_children(): key.custom_minimum_size.y=pitch
 
 func _draw():
@@ -39,6 +41,9 @@ class Switch extends Button:
 	func _init(title: String,index: int):
 		number=index
 		accessibility_name=title
+		if index<=11:
+			var shortcut="0" if index==10 else "-" if index==11 else str(index)
+			tooltip_text="按 "+shortcut+" 切到"+title
 		custom_minimum_size.y=68
 		mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		flat=true
@@ -71,7 +76,8 @@ class Switch extends Button:
 			draw_line(Vector2(10,1),Vector2(size.x-10,1),Color("55605d"))
 		if hot: draw_rect(body,Color(Color.WHITE,.08))
 		if has_focus(): draw_rect(body,Ink.INK,false,2.)
-		var slot=Rect2(59,mid-19,size.x-74,38)
+		var height=minf(38.,size.y-12.)
+		var slot=Rect2(59,mid-height*.5,size.x-74,height)
 		draw_rect(Rect2(slot.position+Vector2.DOWN,slot.size).grow(2),Color("606c69"))
 		draw_rect(slot.grow(2),SOCKET)
 		draw_rect(slot,accent if latched else Color("192121") if hot else Color("141a1b"))
@@ -95,9 +101,10 @@ class Switch extends Button:
 
 	func cap(at: Vector2,accent: Color):
 		var down=latched or button_pressed
-		draw_circle(at+Vector2(0,2),24,Color("61706c"),true,-1,true)
-		draw_circle(at,24,SOCKET,true,-1,true)
-		if down: draw_circle(at,21,accent,false,3,true)
+		var scale_factor=minf(1.,(size.y-6.)/48.)
+		draw_circle(at+Vector2(0,2),24*scale_factor,Color("61706c"),true,-1,true)
+		draw_circle(at,24*scale_factor,SOCKET,true,-1,true)
+		if down: draw_circle(at,21*scale_factor,accent,false,3,true)
 		# Reuse the two machined buttons, excluding the plate around them.
 		var center=Vector2(350 if number%2 else 672,594)
 		var points=PackedVector2Array()
@@ -105,13 +112,13 @@ class Switch extends Button:
 		var key=at+Vector2.DOWN*(1 if down else -1)
 		for i in 36:
 			var v=Vector2.from_angle(TAU*i/36.)
-			points.append(key+v*(18.5 if down else 22.))
+			points.append(key+v*(18.5 if down else 22.)*scale_factor)
 			uv.append((center+v*104.)/Vector2(1024,1536))
 		draw_polygon(points,[Color.WHITE],uv,PLATE)
 		draw_circle(key,14,Color("ffeace66"),true,-1,true)
 		draw_string(Ink.INDEX,key+Vector2(-14,7),"%02d"%number,HORIZONTAL_ALIGNMENT_CENTER,28,18,SOCKET)
 		if seen:
-			var tick=at+Vector2(16,15)
+			var tick=at+Vector2(16,15*scale_factor)
 			draw_circle(tick,10,SOCKET,true,-1,true)
 			draw_polyline([tick+Vector2(-6,0),tick+Vector2(-2,4),tick+Vector2(6,-5)],MINT,2.5,true)
 

@@ -301,7 +301,7 @@ const ACTION_WORDS={
 	"D4-02/route":"对照巡查消息和监控，确认出门的路",
 	"D4-02/food":"去饭店买今晚的面包",
 	"D4-02/order":"订购社区现货 · 手机首页免费预约",
-	"D4-02/cameras":"装好卧室门外、车库和侧院的镜头",
+	"D4-02/cameras":"打开「家庭」标出空位，装好联防监控",
 	"D4-02/power":"去厨房接上备用电源",
 	"D4-02/alarm":"让楼下的警报响满三秒",
 	"D4-02/fetch":"开机器狗去取电池，带回充电座",
@@ -476,7 +476,11 @@ static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) ->
 static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if data.five_day.event=="D1-04" and task.id=="checkout":
 		return "订两台摄像头和量好的侧窗玻璃" if data.five_day.branches.get("broken_window",false) else "订两台摄像头，一台照前门，一台照侧院"
+	if task.get("id","") in ["live","clear","cache","rest"] and data.five_day.get("world",{}).has("watch_link"):
+		return "打开手机「家庭」，每人接入自己的机位"
 	if data.five_day.event=="D4-02":
+		if task.id=="pickup" and data.five_day.world.get("preparation",{}).has("supplement"):
+			return "到驿站补领摄像头 ×%d"%int(data.five_day.world.preparation.supplement)
 		if task.id=="pickup" and Run.waiting(data.five_day) and not data.five_day.done.has("food"):
 			return "到驿站领设备包和面包"
 		if task.id=="fetch" and data.get("spiderbot",{}).get("packed",false): return "到车库充电座放下机器狗"
@@ -566,6 +570,7 @@ static func platform_sealed(f: Dictionary) -> bool:
 # A player choosing to wait should be directed to the receiver, not the
 # handle whose primary input is to open it.
 static func guide_station(f: Dictionary,task: Dictionary) -> String:
+	if task.get("id","") in ["live","clear","cache","rest"] and f.get("world",{}).has("watch_link"): return "phone"
 	if task.get("id","")=="dispose" and bundle_lost(f): return "chicken"
 	if f.event=="D3-05" and task.get("id","")=="rest":
 		var leaf=Work.waiting_latch(f)

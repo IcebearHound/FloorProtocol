@@ -188,7 +188,8 @@ static func job_space(c,key: String,at: Vector3) -> bool:
 	var building=c.map.get_node_or_null(target.get_meta("work_building"))
 	return building!=null and target.get_meta("work_bounds").has_point(building.to_local(at))
 static func camera_label(key: String) -> String:
-	if key in ["room0","room1","room2","garage","yard"]: return {"room0":"西卧室门外","room1":"南卧室门外","room2":"北卧室门外","garage":"车库出口","yard":"侧院"}[key]
+	const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
+	if key in Posts.LABELS: return Posts.LABELS[key]
 	var home="B 栋" if key.begins_with("b_") else "A 栋"
 	var location=key.trim_prefix("b_")
 	return home+" · "+str(CAMERA_NAMES.get(location,location))

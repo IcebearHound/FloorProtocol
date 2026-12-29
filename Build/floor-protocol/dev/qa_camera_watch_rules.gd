@@ -1,0 +1,131 @@
+extends SceneTree
+## Deterministic host-side exercise; no graphics, saves or player profiles.
+const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
+const Relay=preload("res://scripts/campaign/camera_watch_relay.gd")
+const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
+const Optics=preload("res://scripts/campaign/five_day_surveillance.gd")
+var checks=0
+var failures=0
+var line=Relay.new()
+var now=0.
+var people={}
+var posts={}
+
+func check(ok: bool,title: String):
+	checks+=1
+	if not ok:
+		failures+=1; print("FAIL ",title)
+
+func _initialize():
+	line.rng.seed=1157
+	var ids=[4273,14,81,5221,7,9,133,72]
+	var housing={}
+	for i in ids.size(): housing[str(ids[i])]={"slot":i,"room":i%3}
+	var totals=[0,3,5,6,7,7,8,8,9]
+	for n in range(1,9):
+		var mounts=Posts.required(range(mini(3,n)),n)
+		check(mounts.size()==totals[n] and mounts.has("garage") and mounts.has("yard"),"required seats for %d"%n)
+		var surviving=mounts.duplicate()
+		surviving.erase("garage")
+		check(surviving.size()>=n,"distinct survivors for %d"%n)
+		# Every combination of disconnects after a night's beds were frozen.
+		for mask in range(1,1<<n):
+			var present=[]
+			for i in n:
+				if mask&(1<<i): present.push_front(ids[i])
+			var assigned=Posts.assign(housing,present)
+			check(assigned.size()==present.size(),"full party")
+			var taken=[]
+			for seat in assigned.values():
+				check(seat not in taken and seat in surviving,"distinct installed online feed")
+				taken.append(seat)
+			if present.size()>1: check(taken.has("post"),"outdoor post never drops off the watch")
+			present.reverse()
+			check(assigned.keys()==Posts.assign(housing,present).keys(),"order follows bed slots, not arrival")
+		if n<2: continue
+		posts=Posts.assign(housing,ids.slice(0,n))
+		people={}
+		for peer in posts: people[peer]="resident"+peer
+		for event in Relay.TITLES:
+			test_shift(event,n)
+	var f={"event":"D4-02","world":{"preparation":{}}}
+	check(not Shift.pending(f,1) and Shift.pending(f,2),"single resident never needs simultaneous feeds")
+	f.event="D4-03"
+	check(not Shift.pending(f,2),"old night without street mounts keeps its prior objective")
+	f.world.preparation.watch={"D4-02":2}
+	check(Shift.pending(f,2),"new night uses the installed lenses")
+	check(is_equal_approx(Optics.monitor_load(f.world.preparation,9),.84) and is_equal_approx(Optics.monitor_load({},9),1.02),"per-device 25 percent power saving")
+	f.event="D4-02"
+	check(not Shift.pending(f,2) and Shift.pending(f,3),"new day arrival must also take a shift")
+	var joined={"public":{"five_day":f},"game":{"players":{1:{},2:{},3:{}}}}
+	check(Shift.unchecked(joined).is_empty(),"an old award cannot direct the bigger party to inspect unfitted lenses")
+	line.bind("D4-03",posts,people)
+	line.board.approaching=true
+	pulse(2.)
+	check(line.board.phase=="waiting" and line.board.live.size()==8,"the diversion cannot be spent while visitors are on the stairs")
+	line.board.approaching=false; pulse(.6)
+	check(line.board.phase=="read","last arrival arms the watch")
+	var last=line.board.nonce
+	people[posts.keys()[0]]="replacement"
+	line.bind("D4-03",posts,people)
+	check(line.board.phase=="waiting" and line.beats.is_empty(),"a reused network id does not inherit a live pulse")
+	pulse(1.6)
+	check(line.board.nonce!=last,"a roster change also invalidates in-flight answers")
+	pulse(14.)
+	check(line.board.phase=="fault","doing nothing triggers the host deadline")
+	print("WATCH RELAY ",checks," assertions, ",failures," failures")
+	quit(1 if failures else 0)
+
+func pulse(seconds: float,skip=""):
+	for step in ceili(seconds/.2):
+		now+=.2
+		for peer in posts:
+			if peer!=skip: line.heartbeat(peer,posts[peer],people[peer],now)
+		line.advance(now)
+
+func respond(peer: String,side: int):
+	line.answer(peer,posts[peer],people[peer],line.board.nonce,side,now)
+
+func test_shift(event: String,n: int):
+	line.bind(event,posts,people)
+	var first=posts.keys()[0]; var other=posts.keys()[1]
+	pulse(1.4,first)
+	line.heartbeat(first,posts[other],people[first],now)
+	line.advance(now)
+	check(line.board.phase=="waiting","cannot borrow a teammate's feed")
+	pulse(1.5)
+	var old=line.board.nonce
+	check(line.board.phase=="read","all posts staffed "+event+str(n))
+	line.answer(first,posts[first],"new occupant",old,1,now)
+	check(line.board.answers.is_empty(),"identity bound")
+	pulse(1.2,first)
+	check(line.board.phase=="waiting","stale watch cannot complete")
+	pulse(1.6)
+	line.answer(first,posts[first],people[first],old,1,now)
+	check(line.board.phase=="read" and line.board.answers.is_empty(),"stale round input rejected")
+	respond(first,1 if event=="D4-04" else 1-line.board.clues[first])
+	check(line.board.phase=="fault","wrong answer produces shared interruption")
+	check(line.board.reason.begins_with(Posts.NAMES[posts[first]]),"the team can locate the failed station")
+	pulse(3.4)
+	check(line.board.phase=="read","retry without opening another phone")
+	if event=="D4-04":
+		pulse(3.)
+		for peer in posts:
+			respond(peer,1)
+	else:
+		for peer in posts:
+			respond(peer,line.board.clues[peer])
+			if peer==first:
+				respond(peer,1-line.board.clues[peer])
+				check(line.board.answers.size()==1 and line.board.phase=="read","one report per station")
+		if event=="D4-03":
+			check(line.board.phase=="shut" and line.board.incoming.size()==n,"report is only half the night watch")
+			pulse(.6)
+			for i in n:
+				var peer=posts.keys()[i]
+				var previous=posts.keys()[i-1]
+				check(line.board.incoming[peer].from==posts[previous],"every post receives a different station's sighting")
+				var from=line.board.clues[previous]
+				respond(peer,1-from if peer in line.board.mirror else from)
+	check(line.board.phase=="sealed","all human replies seal "+event+str(n))
+	line.reset()

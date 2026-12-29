@@ -1,12 +1,12 @@
 extends Control
-## One socket per occupied room plus the shutter and yard. Installation
+## Occupied rooms, the shutter, the yard and the street posts. Installation
 ## means a fitted camera; power and live image are checked in the monitor.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Key=preload("res://scripts/field_prompt.gd")
 const FIT=Color("98dfc8")
 const MUTED=Color("a5abb2")
 const LIT=Color("ffbf86")
-const SLOT=118
+const SLOT=86
 var sites=[]
 var commands=[]
 
@@ -28,7 +28,7 @@ func _draw():
 	var count=sites.filter(func(row): return row[2]).size()
 	draw_rect(Rect2(0,0,size.x,111),Color("090e13ee"))
 	camera(Vector2(32,22),LIT)
-	draw_string(Ink.BODY,Vector2(58,29),"住宅监控",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK)
+	draw_string(Ink.BODY,Vector2(58,29),"联防监控",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK)
 	draw_string(Ink.BODY,Vector2(size.x-161,29),"已安装   %d / %d"%[count,sites.size()],HORIZONTAL_ALIGNMENT_RIGHT,143,17,FIT if count==sites.size() else LIT)
 	var start=(size.x-SLOT*(sites.size()-1))*.5
 	draw_line(Vector2(start,59),Vector2(size.x-start,59),Color("48505b"),2.)
