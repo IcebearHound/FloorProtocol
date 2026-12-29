@@ -254,6 +254,7 @@ func prepare_first_stack():
 		return
 
 func closed(teardown: bool=false):
+	c.aircraft.screen.leave()
 	if is_instance_valid(dividers) and is_instance_valid(dividers.scroll):
 		dividers.current=0
 		dividers.scroll.scroll_vertical=0
@@ -430,6 +431,11 @@ func open(page: String,sound: bool=true):
 	c.panel.modulate=Color.WHITE
 	if not bag: settings.apply_screen()
 	trace_response("brightness")
+	if page=="drone" and c.active and c.map_kind=="home" and c.five_day.enabled():
+		c.aircraft.screen.show(c.aircraft)
+		if sound and previous_page!="drone": c.game.sound.ui("tab" if was_open else "open")
+		response_mark=0
+		return
 	var top=HBoxContainer.new(); top.name="PhoneAppHeader"; top.add_theme_constant_override("separation",10)
 	if bag: InventorySkin.apply(top)
 	c.panel_body.add_child(top)
@@ -462,7 +468,7 @@ func open(page: String,sound: bool=true):
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
 		"stocks": exchange.show(apps)
-		"drone": c.aircraft.screen.show(c.aircraft,apps)
+		"drone": apps.text(c.panel_body,"无人机仅在住宅街区可用。",18)
 		"records": apps.records()
 		"call":
 			if not c.five_day.enabled() or not c.five_day.phone.contact(self,true):

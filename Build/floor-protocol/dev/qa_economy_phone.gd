@@ -12,7 +12,8 @@ func photo(label: String):
 	image.save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("money-"+label+".png"))
 
 func press_named(label: String):
-	var b=c.panel_body.find_child(label,true,false)
+	var parent=c.aircraft.screen.hud if label.begins_with("Drone") else c.panel_body
+	var b=parent.find_child(label,true,false)
 	if not check(b is Button and not b.disabled and b.is_visible_in_tree(),"live button "+label): return
 	b.pressed.emit()
 	await step(18)
@@ -149,7 +150,7 @@ func fly_cargo(outside: Vector3):
 	check(row.load=="sandwich" and bag.sandwich==before-1,"cargo leaves the bag once")
 	check(c.model.valid(JSON.parse_string(JSON.stringify(d))),"airborne cargo persists")
 	await photo("pilot")
-	check(link.screen.camera.is_current() and link.screen.viewport.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"live monitor camera")
+	check(link.screen.camera.is_current() and root.get_camera_3d()==link.screen.camera,"live monitor camera")
 	c.close_panel()
 	await step(6)
 	for i in 18:

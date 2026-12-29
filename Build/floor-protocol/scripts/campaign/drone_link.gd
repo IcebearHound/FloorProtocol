@@ -7,11 +7,15 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SPEED=11.
 const FAST=23.
 const CEILING=58.
+const PAN_RATE=Vector2(2.45,1.8)
+const BRAKE=96.
+const ACCEL=58.
 var c
 var rigs={}
 var commands={}
 var velocities={}
 var sphere=SphereShape3D.new()
+var sweep=PhysicsShapeQueryParameters3D.new()
 var screen=preload("res://scripts/campaign/drone_screen.gd").new()
 
 func reset():
@@ -20,6 +24,7 @@ func reset():
 	rigs.clear(); commands.clear(); velocities.clear()
 	screen.reset()
 	sphere.radius=.29
+	sweep.shape=sphere; sweep.collision_mask=9
 
 static func fleet(d: Dictionary) -> Dictionary:
 	return d.get("physical_items",{}).get("airlift",{})
@@ -120,7 +125,10 @@ func steer(id: int,epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 	if epoch!=c.session_clock_epoch or not available(id) or not motion.is_finite() or not pan.is_finite(): return
 	var token=c.member_tokens[id]
 	if not fleet(c.model.data).has(token): return
-	commands[token]=[motion.limit_length(),pan.limit_length(),boost,float(c.model.data.total_time)+.28,id]
+	if motion==Vector3.ZERO and pan==Vector2.ZERO:
+		commands.erase(token)
+		return
+	commands[token]=[motion.limit_length(),pan.limit_length(),boost,float(c.model.data.total_time)+.21,id]
 
 func move(token: String,row: Dictionary,dt: float):
 	var cmd=commands.get(token,[])
@@ -130,35 +138,51 @@ func move(token: String,row: Dictionary,dt: float):
 		if cmd[3]<c.model.data.total_time or not available(cmd[4]) or c.member_tokens.get(cmd[4])!=token:
 			commands.erase(token)
 		else:
-			row.yaw=wrapf(row.yaw+cmd[1].x*dt*2.2,-PI,PI)
-			row.pitch=clampf(row.pitch+cmd[1].y*dt*1.55,-1.52,1.)
+			row.yaw=wrapf(row.yaw+cmd[1].x*dt*PAN_RATE.x,-PI,PI)
+			row.pitch=clampf(row.pitch+cmd[1].y*dt*PAN_RATE.y,-PI*.5,1.)
 			wanted=cmd[0].rotated(Vector3.UP,row.yaw)*(FAST if cmd[2] else SPEED)
 	if wanted==Vector3.ZERO and velocity==Vector3.ZERO: return
-	velocity=velocity.move_toward(wanted,dt*56.)
-	var pos=point(row); var end=pos+velocity*dt
-	end.y=clampf(end.y,.32,CEILING)
-	end.x=clampf(end.x,-190.,190.); end.z=clampf(end.z,-190.,190.)
-	var test=query(pos+c.ORIGIN); test.motion=end-pos
+	# Brake across the old heading faster than we accelerate into a new one.
+	# Releasing a stick at cruise speed settles in 0.12 s instead of coasting.
+	var braking=velocity.dot(wanted-velocity)<0.
+	velocity=velocity.move_toward(wanted,dt*(BRAKE if braking else ACCEL))
+	var pos=point(row)
+	var step=velocity*dt
+	var end=(pos+step).clamp(Vector3(-190.,.32,-190.),Vector3(190.,CEILING,190.))
+	for axis in 3:
+		if is_equal_approx(end[axis],pos[axis]): velocity[axis]=0.
 	var space=c.game.get_world_3d().direct_space_state
-	var fraction=space.cast_motion(test)[0]
-	if fraction<1.:
-		end=pos+(end-pos).normalized()*maxf(0.,pos.distance_to(end)*fraction-.01)
-		velocity=Vector3.ZERO
-	if not space.intersect_shape(query(c.ORIGIN+end),1).is_empty():
+	# Sweep the full displacement, including sprint and diagonal wall approaches.
+	sweep.transform.origin=c.ORIGIN+pos
+	sweep.motion=end-pos
+	var hit=space.cast_motion(sweep)
+	if hit[0]<1.:
+		end=pos+sweep.motion.normalized()*maxf(0.,sweep.motion.length()*hit[0]-.01)
+		sweep.transform.origin=c.ORIGIN+pos+sweep.motion*hit[1]
+		sweep.motion=Vector3.ZERO
+		var contact=space.get_rest_info(sweep)
+		velocity=velocity.slide(contact.normal) if not contact.is_empty() else Vector3.ZERO
+	sweep.transform.origin=c.ORIGIN+end
+	sweep.motion=Vector3.ZERO
+	if not space.intersect_shape(sweep,1).is_empty():
 		end=pos; velocity=Vector3.ZERO
 	velocities[token]=velocity
 	row.at=[end.x,end.y,end.z]
 
 func tick(dt: float):
 	if c.map_kind!="home" or not c.five_day.enabled():
-		if not rigs.is_empty(): reset()
+		if not rigs.is_empty() or is_instance_valid(screen.hud): reset()
 		return
 	if c.paused or c.failure:
+		if c.failure or not viewing(): screen.leave()
+		else: screen.stop()
 		commands.clear(); velocities.clear()
 		for craft in rigs.values(): craft.motor.stream_paused=true
 		return
 	c.five_day.delivery.flight_tick(dt)
 	var rows=fleet(c.model.data if c.game.authority else c.public)
+	if rows.is_empty() and rigs.is_empty() and not is_instance_valid(screen.hud): return
+	screen.control(rows,dt)
 	for token in rigs.keys():
 		if rows.has(token): continue
 		rigs[token].queue_free(); rigs.erase(token); velocities.erase(token); commands.erase(token)
@@ -171,11 +195,16 @@ func tick(dt: float):
 			drone.global_position=end; drone.rotation.y=row.yaw; rigs[token]=drone
 		var craft=rigs[token]
 		var pos=craft.global_position
-		craft.global_position=end if c.game.authority else pos.lerp(end,minf(1.,dt*16.))
-		craft.rotation.y=lerp_angle(craft.rotation.y,row.yaw,minf(1.,dt*20.))
-		if not c.game.authority: velocities[token]=(craft.global_position-pos)/maxf(dt,.001)
-		var speed=velocities.get(token,Vector3.ZERO).length()
-		craft.frame.rotation.x=-minf(.18,speed*.009)
+		craft.global_position=end if c.game.authority else pos.lerp(end,1.-exp(-dt*17.))
+		craft.rotation.y=lerp_angle(craft.rotation.y,row.yaw,1.-exp(-dt*21.))
+		if not c.game.authority:
+			var instant=(craft.global_position-pos)/maxf(dt,.001)
+			velocities[token]=velocities.get(token,Vector3.ZERO).lerp(instant,1.-exp(-dt*12.))
+		var velocity=velocities.get(token,Vector3.ZERO)
+		if craft.visible:
+			var body=velocity.rotated(Vector3.UP,-craft.rotation.y)
+			var tilt=Vector3(body.z,0,-body.x)*.011
+			craft.frame.rotation=craft.frame.rotation.lerp(tilt,1.-exp(-dt*10.))
 		craft.motor.stream_paused=false
-		craft.animate(dt,speed,row.load!="")
+		craft.animate(dt,velocity.length(),row.load!="")
 	screen.tick(self,rows,dt)

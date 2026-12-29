@@ -50,16 +50,31 @@ func play_scene():
 	else: c.request("drone","load","sandwich")
 	if not await wait_for(func():return link.fleet(c.public).get(owner,{}).get("load")=="sandwich","guest load replicated",35.): return
 	var start=link.point(link.fleet(c.public)[owner])
-	print("AIRLIFT START ",start)
+	c.handbook.phone.open("drone",false)
+	await step(8)
+	var deck=link.screen.hud
+	if not check(is_instance_valid(deck),"flight controls open"): return
+	if host:
+		if not check(deck.buttons.has("Channel"),"guest channel listed"): return
+		deck.buttons.Channel.pressed.emit()
+		deck.popup.get_node("Feed1").pressed.emit()
+		await step(6)
+	check(deck.live and link.screen.watch==owner and link.screen.camera.is_current(),"both view guest lens")
+	check(deck.own!=host and deck.buttons.has("DronePack")!=host,"only guest has controls")
 	if not await joined("packed"): return
 	if not host:
-		for i in 12:
-			c._drone_command.rpc_id(1,c.session_clock_epoch,Vector3.UP,Vector2.ZERO,true)
-			await step(3)
+		var stick=InputEventKey.new()
+		stick.physical_keycode=KEY_SPACE; stick.keycode=KEY_SPACE; stick.pressed=true
+		Input.parse_input_event(stick); Input.flush_buffered_events()
+		await step(45)
+		stick.pressed=false
+		Input.parse_input_event(stick); Input.flush_buffered_events()
 	if not await wait_for(func(): return link.point(link.fleet(c.public)[owner]).y>start.y+2.,"guest steers on host",45.): return
 	if not await joined("moved"): return
-	if not host: c.request("drone","pack")
+	if not host: deck.buttons.DronePack.pressed.emit()
 	if not await wait_for(func():return link.rigs.is_empty(),"recall replicated",45.): return
+	if not await wait_for(func():return not deck.live and link.screen.camera==null,"both leave guest lens",10.): return
+	c.close_panel()
 	check(c.public.physical_items.bags[owner].drone==1 and c.public.physical_items.bags[owner].sandwich>=1,"both items returned")
 	if not await wait_for(func(): return c.public.five_day.delivery.orders[0].status=="express" and c.five_day.delivery.rush_box.visible,"touchdown replicated",90.): return
 	await joined("finish")

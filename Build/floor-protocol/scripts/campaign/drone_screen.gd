@@ -1,145 +1,282 @@
 extends RefCounted
-## One live render target per handset. Switching to a teammate never grants
-## control of their aircraft. Flight is local radio, not a cellular purchase.
-const Catalog=preload("res://scripts/campaign/item_catalog.gd")
-const MINT=Color("89e1c9")
-var viewport: SubViewport
+## The handset remains the modal owner. Only the selected local lens takes
+## over the main viewport, using the same world and resolution as gameplay.
+const Deck=preload("res://scripts/campaign/drone_hud.gd")
+const ZOOM_FOV={1:74.,2:41.3,4:21.35}
+var hud: Control
+var c
 var camera: Camera3D
-var status: Label
+var previous: Camera3D
+var airframe: Node3D
 var watch=""
-var fingerprint=""
-var delay=0.
+var mine=""
+var sample_in=0.
+var refresh_in=0.
 var drag=Vector2.ZERO
-var cargo=""
+var gimbal=NAN
+var descent=0.
+var send_in=0.
+var last_motion=Vector3.ZERO
+var last_pan=Vector2.ZERO
+var last_boost=false
+var moving=false
+var stop_packets=0
+var last_notice=""
+var was_live=false
 
 func reset():
-	if is_instance_valid(viewport): viewport.queue_free()
-	viewport=null; camera=null; status=null; watch=""; fingerprint=""; drag=Vector2.ZERO; cargo=""
+	leave()
+	watch=""
 
-func local_token(c) -> String:
-	return c.public.get("physical_items",{}).get("members",{}).get(str(c.game.multiplayer.get_unique_id()),"")
+func local_token(chapter) -> String:
+	return chapter.public.get("physical_items",{}).get("members",{}).get(str(chapter.game.multiplayer.get_unique_id()),"")
 
-func signature(c,rows: Dictionary) -> String:
-	var result=""
-	for key in rows: result+=key+rows[key].load
-	return result+str(c.public.get("physical_items",{}).get("bags",{}).get(local_token(c),{}))
-
-func select_channel(phone,token: String):
-	watch=token; phone.open("drone",false)
-
-func overlay(frame: Control,text: String,at: Vector2,align=HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var label=Label.new()
-	frame.add_child(label); label.position=at
-	label.text=text; label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	label.horizontal_alignment=align
-	label.add_theme_font_size_override("font_size",17)
-	label.add_theme_color_override("font_color",MINT)
-	label.add_theme_color_override("font_outline_color",Color("182322"))
-	label.add_theme_constant_override("outline_size",6)
-	return label
-
-func show(link,apps):
-	var c=apps.c; var parent=c.panel_body
-	if not c.active or c.map_kind!="home" or not c.five_day.enabled():
-		apps.text(parent,"无人机仅在住宅街区可用。",18); return
+func show(link):
+	c=link.c
+	mine=local_token(c)
 	var rows=link.fleet(c.public)
-	var mine=local_token(c)
 	if not rows.has(watch): watch=mine
-	var bag=c.public.get("physical_items",{}).get("bags",{}).get(mine,{})
-	fingerprint=signature(c,rows)
-	var top=apps.row(parent)
-	var own=apps.action(top,"我的无人机",select_channel.bind(apps.phone,mine))
-	own.disabled=watch==mine
-	for peer in c.game.players:
-		var token=c.public.physical_items.members.get(str(peer),"")
-		if token==mine or not rows.has(token): continue
-		var other=apps.action(top,"监看 · "+c.social.player_name(peer),select_channel.bind(apps.phone,token))
-		other.disabled=watch==token
-	if watch==mine and not rows.has(mine):
-		var card=apps.card(parent)
-		var icon=TextureRect.new(); icon.texture=Catalog.ui_icon("drone")
-		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size.y=170; card.add_child(icon)
-		var title=apps.text(card,"四旋翼无人机    /    图传遥控",24)
-		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		var tip=apps.text(card,"巡航 11 米/秒   ·   加速 23 米/秒   ·   单件运货",17,MINT)
-		tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		if bag.get("drone",0)>0:
-			apps.text(card,"面向空地起飞。在身边装货，飞到目的地低空卸货。收起手机后悬停，队友可从「无人机」监看。",17)
-			var launch=apps.action(card,"起飞   ·   背包内 %d 架"%int(bag.drone),c.request.bind("drone","launch",""))
-			launch.name="DroneLaunch"; launch.theme_type_variation="PhonePrimary"
-		else:
-			apps.text(card,"完成首单后，在「商店 → 商城 → 补给」购买无人机。签收人可以驾驶，队友可看实时画面。",17)
-			apps.action(card,"去商店  ·  ¥%d"%Catalog.DEFINITIONS.drone.price,func(): apps.store_section="商城"; c.five_day.delivery.aisle="补给"; apps.phone.open("shop"))
-		return
-	if not is_instance_valid(viewport):
-		viewport=SubViewport.new(); viewport.name="QuadOptics"; viewport.size=Vector2i(1024,480)
-		viewport.world_3d=c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		c.add_child(viewport)
-		camera=Camera3D.new(); camera.fov=79.; camera.near=.04; camera.far=240.
-		camera.cull_mask=5; viewport.add_child(camera)
-	var feed=TextureRect.new(); feed.name="DroneLive"; parent.add_child(feed)
-	feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	feed.custom_minimum_size.y=clampf(c.panel.size.y-308.,200.,505.)
-	feed.texture=viewport.get_texture(); feed.mouse_filter=Control.MOUSE_FILTER_STOP
-	feed.mouse_default_cursor_shape=Control.CURSOR_CROSS
-	feed.gui_input.connect(func(event):
-		if event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_LEFT: drag-=event.relative*.016)
-	status=overlay(feed,"●  实时图传",Vector2(16,12))
-	var reticle=overlay(feed,"＋",Vector2.ZERO,HORIZONTAL_ALIGNMENT_CENTER)
-	reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	if watch!=mine:
-		apps.text(parent,"队友画面  ·  仅监看，驾驶权留在机主手中。",16,apps.MUTED); return
-	var row=rows[mine]
-	var actions=apps.row(parent)
-	if row.load=="":
-		var goods=link.Cargo.filter(func(key): return bag.get(key,0)>0)
-		if not goods.is_empty():
-			var select=OptionButton.new(); select.name="DroneFreight"
-			select.size_flags_horizontal=Control.SIZE_EXPAND_FILL; actions.add_child(select)
-			for key in goods: select.add_item("%s ×%d"%[Catalog.title(key),bag[key]])
-			if cargo not in goods: cargo=goods[0]
-			select.select(goods.find(cargo))
-			select.item_selected.connect(func(i): cargo=goods[i])
-			apps.action(actions,"装货",func(): c.request("drone","load",cargo)).name="DroneLoad"
-		else: apps.text(actions,"货架空闲 · 背包暂无可运物品",16,apps.MUTED)
-	else:
-		apps.text(actions,"机腹  ·  "+Catalog.title(row.load),17,MINT)
-		apps.action(actions,"放下货物",c.request.bind("drone","unload","")).name="DroneUnload"
-	apps.action(actions,"收回背包",c.request.bind("drone","pack","")).name="DronePack"
-	apps.text(parent,"WASD 飞行   ·   Shift 加速   ·   空格上升 / Ctrl 下降   ·   方向键或拖动画面转向   ·   松开悬停",16)
-	apps.text(parent,"距机主 2.8 米内可装货，离地 6 米内可卸货。货物落地后，任何队友都能按 E 拾取。",15,apps.MUTED)
+	var root=c.panel.get_parent()
+	c.panel.modulate.a=0.
+	hud=Deck.new()
+	root.add_child(hud)
+	hud.action.connect(handle)
+	hud.dragged.connect(aim)
+	root.resized.connect(fit)
+	fit()
+	last_notice=c.notice.text
+	sample_in=0.; refresh_in=0.
+	refresh(link,rows,true)
+
+func fit():
+	if is_instance_valid(hud): hud.fit(hud.get_parent().size.max(Vector2(1,1)))
+
+func release_lens():
+	if is_instance_valid(airframe): airframe.show()
+	airframe=null
+	if is_instance_valid(camera):
+		if camera.is_current() and is_instance_valid(previous) and previous.is_inside_tree():
+			previous.make_current()
+		camera.queue_free()
+	camera=null; previous=null
+
+func leave():
+	if not is_instance_valid(hud): return
+	stop()
+	release_lens()
+	var root=hud.get_parent()
+	if root and root.resized.is_connected(fit): root.resized.disconnect(fit)
+	if is_instance_valid(c) and is_instance_valid(c.panel): c.panel.modulate.a=1.
+	hud.hide(); hud.queue_free(); hud=null
+	c=null; mine=""; was_live=false
+
+func lower(active: bool):
+	descent=10. if active else 0.
+	if is_instance_valid(hud) and hud.buttons.has("DroneLow"):
+		hud.buttons.DroneLow.text="停止下降" if active else "降至 6 m"
+
+func stop():
+	if descent>0.: lower(false)
+	if is_instance_valid(hud): hud.release_stick()
+	if moving and is_instance_valid(c) and c.active and is_instance_valid(c.game) and c.game.phase=="playing":
+		send(Vector3.ZERO,Vector2.ZERO,false)
+	drag=Vector2.ZERO; gimbal=NAN
+	last_pan=Vector2.ZERO; last_motion=Vector3.ZERO; last_boost=false
+	moving=false; send_in=0.; stop_packets=0
+
+func select_feed(token: String):
+	stop(); release_lens()
+	watch=token
+	refresh(c.aircraft,c.aircraft.fleet(c.public),true)
+
+func handle(action: String,value: String):
+	if not is_instance_valid(hud): return
+	match action:
+		"home": c.handbook.open("home")
+		"close": c.close_panel()
+		"watch": select_feed(value)
+		"shop":
+			c.handbook.phone.apps.store_section="商城"
+			c.five_day.delivery.aisle="补给"
+			c.handbook.open("shop")
+		"lower":
+			if watch==mine and hud.height>6.: lower(descent<=0.)
+			elif hud.height<0.: hud.toast("未测到地面，请手动下降")
+		"mode":
+			hud.precision=not hud.precision
+			hud.update_tools()
+		"gimbal":
+			gimbal=0. if hud.pitch< -1.2 else -PI*.5
+			drag=Vector2.ZERO
+		"launch","load","unload","pack":
+			if watch!=mine: return
+			if action=="pack": stop()
+			if action=="unload" and not hud.drop_ready:
+				hud.toast("请降到空地上方 6 米以内"); return
+			c.request("drone",action,value)
+			refresh_in=0.
+
+func key_event(event: InputEventKey,code: Key) -> bool:
+	if not is_instance_valid(hud): return false
+	if code==KEY_ESCAPE and hud.page=="":
+		return false
+	if code not in [KEY_ESCAPE,KEY_H,KEY_X,KEY_G,KEY_C,KEY_F,KEY_V,KEY_Q,KEY_E,KEY_SPACE]: return false
+	if event.echo or not event.pressed or not c.game.pointer.focused: return true
+	if code==KEY_H: hud.menu("help")
+	elif code==KEY_ESCAPE: hud.menu("")
+	elif code==KEY_SPACE and not hud.live and hud.ready_count>0 and hud.page=="": handle("launch","")
+	elif hud.live and hud.page=="":
+		if code==KEY_V: hud.toggle_clear()
+		elif code==KEY_X: hud.toggle_grid()
+		elif hud.own:
+			if code==KEY_C: handle("mode","")
+			if code==KEY_G: handle("gimbal","")
+			if code==KEY_F:
+				if hud.load_key=="": hud.menu("cargo")
+				else: handle("unload","")
+	return true
+
+func refresh(link,rows: Dictionary,force=false):
+	var channels={mine:"我的无人机"}
+	for id in c.game.players:
+		var token=c.public.physical_items.members.get(str(id),"")
+		if token!=mine and rows.has(token): channels[token]=c.social.player_name(id)
+	if not channels.has(watch):
+		stop(); release_lens(); watch=mine; force=true
+	var live=rows.has(watch)
+	var payload=rows[watch].load if live else ""
+	var bag=c.public.physical_items.bags.get(mine,{})
+	var goods={}
+	for item in link.Cargo:
+		if bag.get(item,0)>0: goods[item]=bag[item]
+	var count=int(bag.get("drone",0))
+	if force or live!=hud.live or hud.load_key!=payload or count!=hud.ready_count or channels!=hud.channels or hud.goods!=goods:
+		hud.channels=channels; hud.goods=goods
+		# Keep the existing hood's 3D suspension on the opaque preflight page.
+		# The live lens needs the main world, not a second render target.
+		c.handbook.phone.backdrop.visible=not live
+		hud.configure(live,watch==mine,channels[watch],payload,count)
+		if live: sample_in=0.
+		if not live: stop(); release_lens()
+		elif not was_live and watch==mine: hud.toast("WASD 移动    ·    拖动转向    ·    H 查看操控")
+		was_live=live
+	var charge=c.phone_power.shown_percent()
+	if hud.battery!=charge:
+		hud.battery=charge; hud.queue_redraw()
+	if is_instance_valid(camera): camera.environment=c.device_optical_environment()
+
+func aim(delta: Vector2):
+	if not hud.live or not hud.own: return
+	gimbal=NAN
+	# Accumulate distance, not mouse events. Distribute a flick over several
+	# ticks instead of clipping the whole stroke to one command at 20 Hz.
+	drag=(drag-delta*.0042/hud.zoom).limit_length(PI*.65)
 
 func key(code: Key) -> float:
 	return 1. if Input.is_physical_key_pressed(code) else 0.
 
+func send(motion: Vector3,pan: Vector2,boost: bool):
+	if c.game.authority:
+		c.aircraft.steer(c.game.multiplayer.get_unique_id(),c.session_clock_epoch,motion,pan,boost)
+	elif c.multiplayer.has_multiplayer_peer() and c.multiplayer.multiplayer_peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
+		c._drone_command.rpc_id(1,c.session_clock_epoch,motion,pan,boost)
+
+func control(rows: Dictionary,dt: float):
+	if not is_instance_valid(hud): return
+	if not c.aircraft.viewing(): leave(); return
+	if watch!=mine or not rows.has(mine): return
+	if not c.game.pointer.focused or hud.page!="":
+		stop(); return
+	var motion=Vector3(key(KEY_D)-key(KEY_A),key(KEY_SPACE)-key(KEY_CTRL),key(KEY_S)-key(KEY_W)).limit_length()
+	var boost=Input.is_key_pressed(KEY_SHIFT)
+	if hud.precision and not boost: motion*=.28
+	if descent>0.:
+		# Pilot movement always wins. Approach slowly and leave the final
+		# release to the pilot and the host's existing ground/clearance test.
+		if motion!=Vector3.ZERO or hud.height<=6. or hud.load_key=="" or descent<=dt:
+			lower(false)
+		else:
+			descent-=dt; boost=false
+			motion.y=-clampf((hud.height-5.4)*1.8,1.,7.)/c.aircraft.SPEED
+	var pan=Vector2(key(KEY_LEFT)-key(KEY_RIGHT)+key(KEY_Q)-key(KEY_E),key(KEY_UP)-key(KEY_DOWN)).limit_length()
+	if hud.orbit:
+		# The right-button stick keeps turning even at the edge of the screen.
+		var amount=maxf(0.,hud.stick.length()-.055)/.945
+		pan=(pan-hud.stick.normalized()*pow(amount,1.45)).limit_length()
+	if pan.y!=0.: gimbal=NAN
+	pan*=(.55 if hud.precision and not boost else 1.)/hud.zoom
+	var rate=c.aircraft.PAN_RATE
+	if is_finite(gimbal):
+		var error=gimbal-float(rows[mine].pitch)
+		if absf(error)<.014: gimbal=NAN
+		else: pan.y=clampf(error*6.,-1.,1.)
+	var impulse=(drag/rate/maxf(dt,.001)).limit_length()
+	drag-=impulse*rate*dt
+	if drag.length_squared()<.0000001: drag=Vector2.ZERO
+	pan=(pan+impulse).limit_length()
+	var active=motion!=Vector3.ZERO or pan!=Vector2.ZERO
+	var edge=active!=moving or boost!=last_boost or motion!=last_motion or pan.is_zero_approx()!=last_pan.is_zero_approx()
+	if moving and not active: stop_packets=3
+	moving=active
+	send_in-=dt
+	if (active or stop_packets>0) and (edge or send_in<=0 or c.game.authority and pan!=last_pan):
+		send(motion,pan,boost)
+		send_in=.04
+		if not active: stop_packets-=1
+		last_motion=motion; last_boost=boost; last_pan=pan
+	hud.boosted=boost and motion!=Vector3.ZERO
+
+func optics(craft: Node3D,row: Dictionary,dt: float):
+	var fresh=not is_instance_valid(camera)
+	if fresh:
+		previous=c.get_viewport().get_camera_3d()
+		camera=Camera3D.new(); camera.name="FlightLens"
+		camera.near=.045; camera.far=240.; camera.cull_mask=5
+		camera.environment=c.device_optical_environment()
+		c.add_child(camera)
+		airframe=craft; airframe.hide()
+		camera.make_current()
+	# A level optical axis, independent of the body bank. Blend across north
+	# along the shortest arc, including when remote snapshots wrap at +/- pi.
+	var weight=1. if fresh else 1.-exp(-dt*(32. if c.game.authority else 18.))
+	hud.yaw=lerp_angle(hud.yaw,row.yaw,weight)
+	hud.pitch=lerpf(hud.pitch,row.pitch,weight)
+	var basis=Basis(Vector3.UP,hud.yaw)*Basis(Vector3.RIGHT,hud.pitch)
+	camera.global_transform=Transform3D(basis,craft.global_position-basis.z*.12)
+	var goal=float(ZOOM_FOV[hud.zoom])
+	if fresh or absf(camera.fov-goal)>.01: camera.fov=goal if fresh else lerpf(camera.fov,goal,1.-exp(-dt*16.))
+
 func tick(link,rows: Dictionary,dt: float):
-	var c=link.c
-	if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
-	if not link.viewing():
-		drag=Vector2.ZERO; return
-	if signature(c,rows)!=fingerprint:
-		c.handbook.open("drone",false)
-		return
-	if not rows.has(watch) or not is_instance_valid(status) or not is_instance_valid(viewport) or not link.rigs.has(watch): return
+	if not is_instance_valid(hud): return
+	if not link.viewing(): leave(); return
+	refresh_in-=dt
+	if refresh_in<=0. or hud.live!=rows.has(watch):
+		refresh_in=.2
+		refresh(link,rows)
+	if c.notice.text!=last_notice:
+		last_notice=c.notice.text
+		if last_notice!="" and last_notice.length()<48 and not last_notice.begins_with("无人机起飞"): hud.toast(last_notice)
+	if hud.note_time>0:
+		hud.note_time-=dt
+		if hud.note_time<=0.: hud.queue_redraw()
+	if not rows.has(watch) or not link.rigs.has(watch): return
 	var craft=link.rigs[watch]
 	var row=rows[watch]
-	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	camera.environment=c.device_optical_environment()
-	camera.global_transform=Transform3D(Basis(Vector3.UP,row.yaw)*Basis(Vector3.RIGHT,row.pitch),craft.to_global(Vector3(0,.008,-.178)))
-	var speed=link.velocities.get(watch,Vector3.ZERO).length()
+	var old_yaw=hud.yaw; var old_pitch=hud.pitch
+	optics(craft,row,dt)
+	if absf(hud.yaw-old_yaw)+absf(hud.pitch-old_pitch)>.0001: hud.queue_redraw()
+	sample_in-=dt
+	if sample_in>0.: return
+	sample_in=.1
 	var eye=craft.global_position
-	var hit=c.game.ground.line(c.game.local_player,eye,eye-Vector3.UP*70.)
-	var height="—" if hit.is_empty() else "%.1f m"%(eye.y-hit.position.y)
-	status.text="●  LIVE    /    %s     离地 %s     %.1f m/s     距离 %d m"%["悬停" if speed<.1 else "飞行",height,speed,roundi(eye.distance_to(c.game.local_player.global_position))]
-	if watch!=local_token(c) or not c.game.pointer.focused: return
-	delay-=dt
-	if delay>0: return
-	delay=.05
-	var turn=Vector2(key(KEY_LEFT)-key(KEY_RIGHT),key(KEY_UP)-key(KEY_DOWN))+drag
-	drag=Vector2.ZERO
-	var motion=Vector3(key(KEY_D)-key(KEY_A),key(KEY_SPACE)-key(KEY_CTRL),key(KEY_S)-key(KEY_W))
-	var fast=Input.is_key_pressed(KEY_SHIFT)
-	if c.game.authority: link.steer(c.game.multiplayer.get_unique_id(),c.session_clock_epoch,motion,turn,fast)
-	else: c._drone_command.rpc_id(1,c.session_clock_epoch,motion,turn,fast)
+	var player=c.game.local_player
+	var hit=c.game.ground.line(player,eye,eye-Vector3.UP*70.)
+	hud.height=-1. if hit.is_empty() else eye.y-hit.position.y
+	var offset=player.global_position-eye
+	hud.home=Vector2(offset.x,offset.z); hud.distance=offset.length()
+	var velocity=link.velocities.get(watch,Vector3.ZERO)
+	hud.speed=Vector2(velocity.x,velocity.z).length()
+	hud.climb=velocity.y
+	if hud.own and ((hud.pitch< -1.2)!=hud.looking_down or (hud.load_key!="" and hud.drop_ready!=(hud.height>=0. and hud.height<=6.))):
+		hud.update_tools()
+	else: hud.queue_redraw()

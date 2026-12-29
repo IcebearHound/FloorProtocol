@@ -1,0 +1,443 @@
+extends Control
+## The cockpit is a single canvas over the game camera. No off-screen world,
+## no viewport texture copies. Only transient menus allocate extra controls.
+const Art=preload("res://scripts/campaign/drone_art.gd")
+const Items=preload("res://scripts/campaign/item_catalog.gd")
+const Gauge=preload("res://assets/fonts/Oswald-Variable.ttf")
+const Mint=Color("61f2c1")
+const Amber=Color("ffc263")
+const Night=Color("07161d")
+const Glass=Color(.023,.054,.074,.78)
+const Pale=Color("d3e1e7")
+const Shadow=Color(0,.025,.04,.58)
+const White=Color("f8fcff")
+signal action(key: String, value: String)
+signal dragged(delta: Vector2)
+
+var buttons={}
+var channels={}
+var goods={}
+var own=true
+var live=false
+var ready_count=0
+var load_key=""
+var page=""
+var popup: Control
+var note=""
+var note_time=0.
+var grid=false
+var clear_view=false
+var zoom=1
+var precision=false
+var boosted=false
+var yaw=0.
+var pitch=0.
+var speed=0.
+var climb=0.
+var height=-1.
+var distance=0.
+var home=Vector2.ZERO
+var battery=100
+var backdrop: TextureRect
+var dragging=false
+var orbit=false
+var origin=Vector2.ZERO
+var stick=Vector2.ZERO
+var drop_ready=false
+var looking_down=false
+var telemetry_shade=box(Color(.02,.05,.07,.4),17)
+var note_shade=box(Glass,12)
+var light_font: Font
+
+func _ready():
+	mouse_filter=MOUSE_FILTER_STOP
+	name="FlightDeck"
+	light_font=get_theme_default_font()
+	backdrop=TextureRect.new()
+	backdrop.mouse_filter=MOUSE_FILTER_IGNORE
+	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	backdrop.show_behind_parent=true
+	add_child(backdrop)
+	resized.connect(layout)
+
+func fit(bounds: Vector2):
+	var k=minf(1.0,minf(bounds.x/1152.,bounds.y/696.))
+	scale=Vector2.ONE*k
+	size=bounds/k
+
+func shade():
+	var ramp=GradientTexture2D.new()
+	ramp.width=128; ramp.height=256
+	ramp.gradient=Gradient.new()
+	if live:
+		ramp.fill_to=Vector2.DOWN
+		ramp.gradient.offsets=PackedFloat32Array([0.,.14,.68,.89,1.])
+		ramp.gradient.colors=PackedColorArray([Color(.005,.015,.03,.8),Color(.005,.015,.03,0),Color(.005,.015,.03,0),Color(.005,.015,.03,.36),Color(.005,.015,.03,.82)])
+	else:
+		ramp.fill=GradientTexture2D.FILL_RADIAL
+		ramp.fill_from=Vector2(.5,.45); ramp.fill_to=Vector2(.5,1.1)
+		ramp.gradient.colors=PackedColorArray([Color("193441"),Color("050d15")])
+	backdrop.texture=ramp
+	backdrop.visible=not clear_view
+
+static func box(color: Color,r: int,border=Color.TRANSPARENT) -> StyleBoxFlat:
+	var style=StyleBoxFlat.new()
+	style.bg_color=color; style.set_corner_radius_all(r)
+	if border.a>0:
+		style.set_border_width_all(1); style.border_color=border
+	return style
+
+func button(parent: Control,id: String,symbol: String,caption: String,tip: String,extent: Vector2,callback: Callable,primary=false) -> Button:
+	var b=Button.new()
+	b.name=id; b.text=caption; b.tooltip_text=tip
+	b.size=extent; b.focus_mode=FOCUS_NONE; b.flat=false
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size",18)
+	b.add_theme_constant_override("h_separation",10)
+	b.add_theme_constant_override("icon_max_width",25)
+	b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER if caption=="" else HORIZONTAL_ALIGNMENT_LEFT
+	if symbol!="": b.icon=Art.icon(symbol)
+	var radius=int(extent.y*.5) if extent.x==extent.y else 13
+	for state in ["normal","hover","pressed"]:
+		var color=Mint if primary else Glass
+		if state=="hover": color=Color("98ffda") if primary else Color("25414b")
+		if state=="pressed": color=Color("48c8a1") if primary else Color("375c66")
+		var style=box(color,radius,Color(1,1,1,.24) if not primary else Color.TRANSPARENT)
+		var margin=16 if caption!="" and symbol!="" else 0
+		style.content_margin_left=margin; style.content_margin_right=margin
+		b.add_theme_stylebox_override(state,style)
+		var tint=Night if primary else Mint if state=="hover" else White
+		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",tint)
+		b.add_theme_color_override("icon_"+state+"_color",tint)
+	b.pressed.connect(callback)
+	parent.add_child(b)
+	if parent==self: buttons[id]=b
+	return b
+
+func command(key: String,value=""):
+	action.emit(key,value)
+
+func tool(id: String,symbol: String,tip: String,callback: Callable,diameter=50.):
+	return button(self,id,symbol,"",tip,Vector2.ONE*diameter,callback)
+
+func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: int):
+	menu("")
+	for b in buttons.values():
+		remove_child(b); b.queue_free()
+	buttons.clear()
+	live=in_air; own=pilot; load_key=loaded; ready_count=count
+	if not live: clear_view=false; zoom=1; precision=false
+	shade()
+	tool("Back","back","返回手机主页",command.bind("home"))
+	if channels.size()>1:
+		var selector=button(self,"Channel","quad",channel.left(7),"切换图传",Vector2(204,50),menu.bind("channels"))
+		selector.clip_text=true
+	tool("Guide","help","操控指南  ·  H",menu.bind("help"))
+	tool("Exit","close","关闭遥控器  ·  Esc",command.bind("close"))
+	if live:
+		tool("Clean","hide","隐藏或显示仪表  ·  V",toggle_clear)
+		tool("Grid","grid","构图辅助线  ·  X",toggle_grid)
+		button(self,"Zoom","","%d×"%zoom,"滚轮变焦  ·  1× / 2× / 4×",Vector2(56,56),change_zoom.bind(1,true))
+		if own:
+			tool("Gimbal","gimbal","垂直俯视 / 回正  ·  G",command.bind("gimbal"))
+			tool("Mode","mode","切换精细操控  ·  C",command.bind("mode"))
+			if loaded=="":
+				button(self,"DroneLoad","cargo","装货","选择一件背包物品  ·  F",Vector2(128,56),menu.bind("cargo"))
+			else:
+				drop_ready=height>=0. and height<=6.
+				button(self,"DroneUnload","down","放下货物","在空地上方卸货  ·  F",Vector2(162,56),command.bind("unload"),true)
+				button(self,"DroneLow","down","降至 6 m","降到卸货高度，再次点击或用方向控制取消",Vector2(162,56),command.bind("lower")).self_modulate=Amber
+			button(self,"DronePack","pack","回收","连同剩余货物收回背包",Vector2(128,56),command.bind("pack"))
+	else:
+		if count>0:
+			button(self,"DroneLaunch","launch","起飞   ·   空格","面向空地起飞",Vector2(204,60),command.bind("launch"),true)
+		else:
+			button(self,"DroneStore","shop","前往商城","购买飞行无人机",Vector2(204,60),command.bind("shop"),true)
+	layout()
+	update_tools()
+
+func update_tools():
+	for id in buttons:
+		buttons[id].visible=not clear_view or id=="Clean"
+	buttons.Guide.visible=not clear_view
+	if live:
+		buttons.Clean.modulate.a=.45 if clear_view else 1.
+		buttons.Grid.self_modulate=Mint if grid else White
+		buttons.Zoom.text="%d×"%zoom
+		if own:
+			buttons.Mode.self_modulate=Mint if precision else White
+			looking_down=pitch< -1.2
+			buttons.Gimbal.icon=Art.icon("level" if looking_down else "gimbal")
+			if buttons.has("DroneUnload"):
+				drop_ready=height>=0. and height<=6.
+				buttons.DroneUnload.visible=drop_ready and not clear_view
+				buttons.DroneLow.visible=not drop_ready and not clear_view
+	backdrop.visible=not clear_view
+	queue_redraw()
+
+func place(id: String,x: float,y: float):
+	if buttons.has(id): buttons[id].position=Vector2(x,y).round()
+
+func layout():
+	place("Back",28,23)
+	place("Channel",250 if live and size.x>=1300 else 28 if live else 94,85 if live and size.x<1300 else 23)
+	place("Guide",size.x-144,23)
+	place("Exit",size.x-78,23)
+	place("Clean",size.x-210,23)
+	var middle=roundf(size.y*.5)
+	place("Zoom",size.x-90,middle-28)
+	place("Grid",size.x-87,middle-98)
+	place("Gimbal",size.x-87,middle+48)
+	place("Mode",size.x-87,middle+116)
+	place("DroneLoad",size.x-308,size.y-94)
+	place("DroneUnload",size.x-342,size.y-94)
+	place("DroneLow",size.x-342,size.y-94)
+	place("DronePack",size.x-164,size.y-94)
+	place("DroneLaunch",size.x*.5-102,size.y*.5+211)
+	place("DroneStore",size.x*.5-102,size.y*.5+211)
+	if is_instance_valid(popup):
+		match page:
+			"cargo": popup.position=Vector2(size.x-36-popup.size.x,size.y-112-popup.size.y)
+			"channels": popup.position=buttons.Channel.position+Vector2(0,62)
+			_: popup.position=(size-popup.size)*.5
+	queue_redraw()
+
+func toggle_clear():
+	menu("")
+	clear_view=not clear_view
+	update_tools()
+
+func toggle_grid():
+	grid=not grid; update_tools()
+
+func change_zoom(direction: int,cycle=false):
+	if not live: return
+	var value=zoom*2 if direction>0 else zoom>>1
+	zoom=1 if cycle and value>4 else clampi(value,1,4)
+	update_tools()
+
+func toast(text: String):
+	note=text; note_time=2.4; queue_redraw()
+
+func release_stick():
+	if orbit: queue_redraw()
+	stick=Vector2.ZERO; dragging=false; orbit=false
+
+func _gui_input(event: InputEvent):
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		release_stick()
+		if event.pressed:
+			if page!="": menu("")
+			elif live and own:
+				dragging=true; origin=event.position
+				orbit=event.button_index==MOUSE_BUTTON_RIGHT
+				queue_redraw()
+		accept_event()
+	elif event is InputEventMouseMotion and dragging and live and own and page=="":
+		if orbit and event.button_mask&MOUSE_BUTTON_MASK_RIGHT:
+			stick=((event.position-origin)/74.).limit_length()
+			queue_redraw()
+		elif event.button_mask&MOUSE_BUTTON_MASK_LEFT:
+			dragged.emit(event.relative)
+		else: release_stick()
+	if event is InputEventMouseButton and event.pressed and live and page=="" and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		change_zoom(1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1)
+		accept_event()
+
+func choose(key: String,value: String):
+	menu("")
+	command(key,value)
+
+func menu(next: String):
+	if is_instance_valid(popup):
+		remove_child(popup); popup.queue_free(); popup=null
+	if page==next: next=""
+	page=next; release_stick()
+	if page=="": queue_redraw(); return
+	if page=="cargo" and goods.is_empty():
+		page=""; toast("背包里没有可装载的物品"); return
+	popup=Panel.new()
+	popup.name="FlightMenu"
+	popup.add_theme_stylebox_override("panel",box(Color(.025,.068,.084,.97),17,Color(1,1,1,.23)))
+	add_child(popup)
+	if page=="help":
+		popup.size=Vector2(468,436)
+		button(popup,"Dismiss","close","","关闭",Vector2(38,38),menu.bind("")).position=Vector2(409,15)
+		popup.draw.connect(draw_help)
+		popup.queue_redraw()
+	elif page=="channels":
+		popup.size=Vector2(234,channels.size()*52+20)
+		var i=0
+		for token in channels:
+			var b=button(popup,"Feed"+str(i),"quad",str(channels[token]).left(8),"切换图传",Vector2(214,46),choose.bind("watch",token))
+			b.position=Vector2(10,10+i*52)
+			i+=1
+	else:
+		var columns=mini(5,goods.size())
+		popup.size=Vector2(24+columns*82,24+ceili(float(goods.size())/columns)*76)
+		var i=0
+		for item in goods:
+			var b=button(popup,"Load_"+item,"","",Items.title(item)+"  ×"+str(goods[item]),Vector2(76,70),choose.bind("load",item))
+			b.position=Vector2(14+(i%columns)*82,14+floori(float(i)/columns)*76)
+			b.icon=Items.ui_icon(item)
+			b.add_theme_constant_override("icon_max_width",52)
+			i+=1
+	layout()
+
+func draw_help():
+	if not is_instance_valid(popup): return
+	popup.draw_string(light_font,Vector2(26,43),"飞行操控",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Mint)
+	var y=85
+	for pair in [["W A S D","前后与横移"],["空格  /  Ctrl","上升与下降"],["Shift  /  C","按住加速  /  切换精细模式"],["左拖  /  右拖","转动镜头  /  持续转向"],["滚轮  /  G","变焦  /  俯视与回正"],["F","装货 2.8 m 内，卸货 6 m 内"],["V  /  X","收起仪表  /  构图线"],["Esc","退出图传，自动悬停"]]:
+		popup.draw_string(light_font,Vector2(26,y),pair[0],HORIZONTAL_ALIGNMENT_LEFT,-1,17,White)
+		popup.draw_string(light_font,Vector2(217,y),pair[1],HORIZONTAL_ALIGNMENT_LEFT,-1,16,Pale)
+		y+=44
+
+func label(at: Vector2,text: String,point=17,color=White,center=false,font: Font=null):
+	if not font: font=light_font
+	if center: at.x-=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x*.5
+	at=at.round()
+	draw_string(font,at+Vector2(1,2),text,HORIZONTAL_ALIGNMENT_LEFT,-1,point,Shadow)
+	draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,point,color)
+
+func icon(key: String,at: Vector2,color=White,span=24.):
+	draw_texture_rect(Art.icon(key),Rect2(at-Vector2.ONE*span*.5,Vector2.ONE*span),false,color)
+
+func stroke(a: Vector2,b: Vector2,color=White,width=1.5):
+	draw_line(a,b,color,width,true)
+
+func crosshair(at: Vector2):
+	for dir in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+		stroke(at+dir*6.,at+dir*17.,Shadow,4.)
+		stroke(at+dir*6.,at+dir*17.,White,1.8)
+	draw_circle(at,2.2,Mint,true,-1,true)
+
+func compass():
+	var center=Vector2(size.x*.5,28)
+	var heading=fposmod(-rad_to_deg(yaw),360.)
+	var tick=roundi(heading/5.)
+	for i in range(tick-10,tick+11):
+		var diff=float(i*5)-heading
+		var x=diff*3.7
+		if absf(x)<36: continue
+		var major=i%6==0
+		var a=center+Vector2(x,0)
+		var tone=Color(White,clampf((194.-absf(x))/46.,0.,.94))
+		stroke(a,a+Vector2(0,12 if major else 6),tone,2. if major else 1.3)
+		if major:
+			var n=posmod(i*5,360)
+			label(a+Vector2(0,31),{0:"N",90:"E",180:"S",270:"W"}.get(n,str(n)),14,tone,true,Gauge)
+	draw_colored_polygon(PackedVector2Array([center+Vector2(-5,-11),center+Vector2(5,-11),center+Vector2(0,-5)]),Mint)
+	label(center+Vector2(0,23),"%03d°"%posmod(roundi(heading),360),23,Mint,true,Gauge)
+	var direction=posmod(roundi(heading/45.),8)
+	label(center+Vector2(0,44),["N","NE","E","SE","S","SW","W","NW"][direction],14,White,true,Gauge)
+
+func scope():
+	var y=size.y*.5
+	var degrees=rad_to_deg(pitch)
+	for mark in range(-90,61,5):
+		var a=Vector2(32,y+(degrees-mark)*3.4)
+		if absf(a.y-y)>131 or absf(a.y-y)<28: continue
+		var heavy=mark%30==0
+		stroke(a,a+Vector2(25 if heavy else 12 if mark%10==0 else 6,0),Color(White,.94 if heavy else .64),1.7 if heavy else 1.2)
+		if heavy: label(a+Vector2(36,5),str(mark)+"°",14,Pale,false,Gauge)
+	draw_rect(Rect2(26,y-17,63,34),Glass)
+	draw_rect(Rect2(26,y-17,3,34),Mint)
+	label(Vector2(57,y+7),"%d°"%roundi(degrees),18,White,true,Gauge)
+
+func radar(at: Vector2):
+	draw_circle(at,71,Glass,true,-1,true)
+	draw_arc(at,70,0,TAU,72,Color(White,.48),1.4,true)
+	draw_arc(at,40,0,TAU,48,Color(Pale,.3),1.,true)
+	for i in 24:
+		var axis=Vector2.UP.rotated(yaw+i*TAU/24.)
+		stroke(at+axis*61,at+axis*67,Color(Pale,.55))
+	var north=Vector2.UP.rotated(yaw)
+	draw_circle(at+north*61,9,Night,true,-1,true)
+	label(at+north*61+Vector2(0,5),"N",14,White,true,Gauge)
+	var cone=PackedVector2Array([at])
+	for i in 17: cone.append(at+Vector2.UP.rotated((i-8)*.094/zoom)*56)
+	draw_colored_polygon(cone,Color(Mint,.2))
+	if home.length()>.8:
+		var marker=at+home.normalized().rotated(yaw)*clampf(home.length()*1.4,23.,49.)
+		stroke(at,marker,Color(Amber,.7),1.2)
+		draw_circle(marker,10,Amber,true,-1,true)
+		draw_string(Gauge,marker+Vector2(-4,5),"H",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Night)
+	draw_colored_polygon(PackedVector2Array([at+Vector2(0,-12),at+Vector2(10,9),at+Vector2(0,5),at+Vector2(-10,9)]),Mint)
+
+func value(at: Vector2,symbol: String,number: String,unit: String):
+	icon(symbol,at+Vector2(0,-9),Mint,22.)
+	label(at+Vector2(21,0),number,28,White,false,Gauge)
+	var w=Gauge.get_string_size(number,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
+	label(at+Vector2(49+w,0),unit,16,Pale,true)
+
+func flight():
+	if grid:
+		for i in [1.,2.]:
+			stroke(Vector2(size.x*i/3.,0),Vector2(size.x*i/3.,size.y),Color(1,1,1,.36),1.)
+			stroke(Vector2(0,size.y*i/3.),Vector2(size.x,size.y*i/3.),Color(1,1,1,.36),1.)
+	var color=Amber if boosted else Mint
+	var mode="S" if boosted else "C" if precision else "N"
+	draw_circle(Vector2(114,48),20,color,true,-1,true)
+	draw_string(Gauge,Vector2(97,56),mode,HORIZONTAL_ALIGNMENT_CENTER,34,23,Night)
+	label(Vector2(148,55),"监看" if not own else "极速" if boosted else "精细" if precision else "悬停中" if speed<.12 and absf(climb)<.12 else "飞行中",20,White)
+	compass()
+	scope()
+	crosshair(size*.5)
+	radar(Vector2(107,size.y-107))
+	draw_style_box(telemetry_shade,Rect2(191,size.y-146,342,118))
+	var at=Vector2(221,size.y-101)
+	value(at,"vertical","%+.1f"%climb if absf(climb)>.05 else "0.0","m/s")
+	value(at+Vector2(171,0),"horizontal","%.1f"%speed,"m/s")
+	value(at+Vector2(0,53),"height","%.1f"%height if height>=0 else "—","m")
+	value(at+Vector2(171,53),"distance","%.1f"%distance,"m")
+	if not own:
+		label(size-Vector2(135,62),"队友图传  /  只读",17,Pale,true)
+	elif load_key!="":
+		var cargo_name=Items.title(load_key)
+		var text_width=light_font.get_string_size(cargo_name,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+		var point=size-Vector2(262,123)
+		draw_style_box(note_shade,Rect2(point-Vector2(text_width*.5+30,18),Vector2(text_width+60,36)))
+		draw_texture_rect(Items.ui_icon(load_key),Rect2(point-Vector2(text_width*.5+21,13),Vector2(26,26)),false)
+		label(point+Vector2(15,6),cargo_name,16,White,true)
+	if orbit:
+		draw_circle(origin,43,Color(Night,.46),true,-1,true)
+		draw_arc(origin,43,0,TAU,48,Color(White,.55),1.5,true)
+		draw_circle(origin+stick*38,10,Mint,true,-1,true)
+
+func pad():
+	var center=size*.5
+	for x in range(-18,19):
+		for y in range(-7,8):
+			if abs(x)>9: draw_circle(center+Vector2(x*30,y*30),1,Color(.62,.82,.9,.15))
+	draw_texture_rect(Art.blueprint(),Rect2(center-Vector2(238,207),Vector2(476,384)),false)
+	var title="飞行准备" if ready_count>0 else "尚未配备无人机"
+	label(center+Vector2(0,-223),title,31,White,true)
+	for i in [-1,1]:
+		var at=center+Vector2(i*373,-12)
+		var tint=Color(.48,.8,.86,.52)
+		stroke(at-Vector2(i*74,0),center+Vector2(i*238,-12),tint)
+		draw_circle(center+Vector2(i*238,-12),3,Mint)
+		icon("mode" if i<0 else "cargo",at-Vector2(0,38),Mint,30.)
+		label(at+Vector2(0,17),"23 m/s" if i<0 else "1",30,White,true,Gauge)
+		label(at+Vector2(0,51),"最高速度" if i<0 else "载货件数",16,Pale,true)
+	label(center+Vector2(0,193),"可用 %d 架  ·  面向空地起飞"%ready_count if ready_count else "商城  /  补给   ·   ¥%d"%Items.DEFINITIONS.drone.price,18,Pale,true)
+
+func _draw():
+	if buttons.is_empty(): return
+	if not clear_view:
+		if live: flight()
+		else: pad()
+		var at=Vector2(size.x-247 if live else size.x-181,48)
+		icon("radio",at-Vector2(98,0),Mint,26.)
+		var tint=Mint if battery>20 else Amber
+		draw_rect(Rect2(at-Vector2(74,9),Vector2(33,18)),White,false,2.)
+		draw_rect(Rect2(at-Vector2(39,3),Vector2(3,6)),White)
+		draw_rect(Rect2(at-Vector2(71,6),Vector2(27*battery*.01,12)),tint)
+		label(at+Vector2(-9,7),str(battery)+"%",17,White,true,Gauge)
+	if note_time>0 and page=="":
+		var pos=Vector2(size.x*.5,116 if live else size.y-42)
+		var w=light_font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+48
+		draw_style_box(note_shade,Rect2(pos-Vector2(w*.5,22),Vector2(w,44)))
+		label(pos+Vector2(0,6),note,17,White,true)

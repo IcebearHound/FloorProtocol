@@ -1021,6 +1021,7 @@ func option(text: String,action: String,value: String="",station: String=""):
 	else: field_panel.verb(self,text,action,submit)
 
 func clear_panel():
+	aircraft.screen.leave()
 	counter=null
 	field_panel.clear()
 	panel_body.size_flags_vertical=Control.SIZE_FILL
@@ -1854,6 +1855,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
 	if modal_key=="handbook" and panel.visible and handbook.page=="drone" and event is InputEventKey:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		if aircraft.screen.key_event(event,code): return true
 		if code in [KEY_A,KEY_D,KEY_W,KEY_S,KEY_SHIFT,KEY_CTRL,KEY_SPACE,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]: return true
 	# A settings tab owns the keyboard as well as the pointer. B, J and
 	# Tab must not replace the panel underneath a still-paused world.
