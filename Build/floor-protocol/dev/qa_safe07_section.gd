@@ -6,6 +6,7 @@ const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Seal=preload("res://scripts/campaign/double_entry.gd")
+const Refund=preload("res://scripts/campaign/safe07_refund.gd")
 const Resume=preload("res://scripts/campaign/safe07_vertical.gd")
 var q
 var g
@@ -34,6 +35,7 @@ func inspect(probe):
 		q.check(port.pos.distance_to(L.seated(port.pos))<.02 and port.pos.is_equal_approx(g.world.doors[port.key].root.global_position),"walk-in sill "+port.key)
 	for r in L.RETURNS+[L.STRAIGHTS[0]]: survey(r)
 	conjugates()
+	await wickets()
 	for i in d.cars.size(): await freight(i)
 	await records()
 	g.state=snapshot
@@ -162,6 +164,53 @@ func freight(index: int):
 		q.face_at(p.position+Vector3.FORWARD*(1.35 if side==0 else -1.35),stop)
 		s.elapsed+=1.3; machine.tick(g)
 		q.check(not s.shafts[index].unload and s.shafts[index].ready<0.,"blocked sill cannot depart")
+
+func at_window(i: int,face: bool=true):
+	var at=Refund.place(i)+Refund.MARK
+	q.face_at(at,at+Vector3.UP*1.56+(Vector3.FORWARD if face else Vector3.BACK))
+	p.grounded=true
+	p.velocity=Vector3.ZERO
+	d.refund.tick(g)
+	s.elapsed+=Refund.SETTLE+.1
+	d.refund.tick(g)
+
+func wickets():
+	var before=s.duplicate(true)
+	s.imprints={}
+	var mouth=Refund.START
+	q.check(q.on_floor(mouth+Vector3.RIGHT*.11) and q.free_at(mouth+Vector3.UP*.055),"transfer return replaces the end wall")
+	var pose=Refund.place(3)
+	q.face_at(pose,pose+Vector3(1,1.64,0))
+	p.velocity=Vector3.RIGHT*2.2
+	d.refund.tick(g)
+	if not q.check(d.caught(s,p) and p.position.is_equal_approx(Refund.place(15)),"twelve new windows behind the exit"): return
+	for i in 14:
+		var id=13 if i%2 else 20
+		p.position=Refund.place(id)
+		p.velocity=Vector3.LEFT if i%2 else Vector3.RIGHT
+		s.elapsed+=4.
+		d.refund.tick(g)
+		q.check(d.caught(s,p) and p.position.is_equal_approx(Refund.place(16 if i%2 else 17)) and q.on_floor(p.position),"no time or reverse release "+str(i))
+	at_window(17,false)
+	q.check(s.imprints.refund.step==0,"yellow box alone does not stamp")
+	at_window(17)
+	q.check(s.imprints.refund.step==1,"03 dispatch")
+	at_window(15)
+	q.check(s.imprints.refund.step==0 and d.caught(s,p),"out of order returns a blank strip")
+	at_window(17)
+	at_window(16)
+	var saved=s.duplicate(true)
+	Resume.resume(saved)
+	q.check(saved.imprints.refund.step==2 and not saved.imprints.has("seams"),"counterfoils survive without the person or a stale position packet")
+	s=saved; g.state=s
+	at_window(15)
+	s.elapsed+=Refund.CUT+.04
+	d.refund.tick(g)
+	await q.physics_frame; await q.physics_frame
+	q.check(not d.caught(s,p) and not d.refund.bulkhead.disabled and q.free_at(p.position) and p.position.is_equal_approx(Refund.place(3)+Refund.MARK),"the fourth office closes the eastern end")
+	q.check(g.clear_line(p.position+Vector3.UP,mouth+Vector3.UP) and not g.clear_line(p.position+Vector3.UP,Refund.END+Vector3(2,1,0)),"only the original transfer corridor is open")
+	g.state=before; s=before
+	d.refund.tick(g)
 
 func records():
 	s.power_done=true; s.reception_done=true; s.orders[Seal.LOCK].done=true

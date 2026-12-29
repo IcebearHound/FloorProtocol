@@ -83,7 +83,10 @@ func fit(floor07: Node3D,building):
 	wall(8.7,-25.74,20,-25.74)
 	wall(20,-30,20,-25.74)
 	wall(8.7,-21.3,25.7,-21.3)
-	wall(25.7,-30,25.7,-21.3)
+	# The north pier terminates the ward lock. The lit passage through
+	# the two returns is absent from the posted evacuation plan.
+	wall(25.7,-30,25.7,-24.53)
+	wall(25.7,-21.49,25.7,-21.3)
 	door("sterile","ward",96,24.,-30.,Vector2.DOWN,"隔离转运")
 	lamp(12.8,-23.33)
 	lamp(19.11,-23.33)

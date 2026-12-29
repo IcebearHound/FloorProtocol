@@ -95,6 +95,7 @@ func stair_shell():
 	# Neither the travelling-office screen nor the inspection shutter
 	# appears as a doorway on the municipal plan.
 	shell.append_array(PackedVector2Array([Vector2(-21.4,-61.55),Vector2(-21.4,-58.45),Vector2(-17.92,-64.4),Vector2(-4.18,-64.4)]))
+	shell.append_array(PackedVector2Array([L.QUEUE.position,Vector2(L.QUEUE.position.x,L.QUEUE.end.y)]))
 	for run in L.RETURNS:
 		var a=Vector2(run.x,run.z-run.span)
 		var b=a+Vector2.RIGHT*L.DEPTH*run.sign

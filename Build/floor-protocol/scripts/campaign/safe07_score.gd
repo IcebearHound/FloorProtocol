@@ -14,7 +14,7 @@ static func cue(state: Dictionary,at: Vector3) -> String:
 	if not state.has("terraced"): return ""
 	var point=Vector2(at.x,at.z)
 	if L.SERVICE.has_point(point): return "sounding"
-	if L.LOWER.has_point(point): return "duplicate"
+	if L.LOWER.has_point(point) or L.QUEUE.has_point(point): return "duplicate"
 	var book=state.get("imprints",{})
 	if DUCT.has_point(point): return "duplicate" if book.has("train") else "queue"
 	if TRANSPORT.has_point(point): return "duplicate" if book.has("transit") else "queue"
@@ -47,6 +47,10 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			retreat=maxf(retreat,swell(clock-book.get("ahead",INF)-1.37,1.83))
 		"duplicate":
 			retreat=swell(clock-book.get("train",INF),1.72)
+			if L.QUEUE.has_point(Vector2(at.x,at.z)):
+				var counter=book.get("refund",{})
+				retreat=swell(clock-counter.get("ink",INF),.94)
+				retreat=maxf(retreat,swell(clock-counter.get("released",INF)-1.07,2.13))
 			retreat=maxf(retreat,swell(clock-file.get("filed",INF),4.57))
 	# Nearly drop to room tone for both taps. Only the player at the
 	# panel should hear the gap, not a teammate still at the file desk.

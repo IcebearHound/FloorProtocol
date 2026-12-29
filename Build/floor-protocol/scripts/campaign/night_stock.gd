@@ -42,6 +42,7 @@ const TABLE={
 	"Wick":["",0.45,0.06,1.63,0.0,5],
 	"Furnace":["",0.61,0.13,2.8,0.0,3],
 	"Dawn":["res://assets/fieldwork/rain_limewash.png",0.84,0.0,0.63,0.0,0],
+	"ReturnSign":["res://assets/last_service/check_return_signs.png",0.33,0.143,0.68,0.044,0],
 	"Circular":["res://assets/last_service/check_notices.png",0.64,0.01,0.205,0.038,0],
 	"Interlock":["res://assets/last_service/check_interlock.png",0.442,0.122,0.238,0.073,0],
 	"Transom":["res://assets/last_service/check_transom.png",0.38,0.12,0.317,0.061,0],

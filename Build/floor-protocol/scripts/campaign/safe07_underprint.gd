@@ -67,7 +67,7 @@ static func tick(game):
 	if file.has("opened"):
 		for p in game.players.values():
 			if not Cues.awake(s,p): continue
-			if not L.private_floor(p.position): continue
+			if not L.unlisted(p.position): continue
 			# No timed chase in the unrecorded corridor. The ordinary clock
 			# still runs. A single allowance covers the first optional detour.
 			p.safe_until=maxf(p.safe_until,s.elapsed+2.25)
@@ -114,6 +114,10 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
+	if marks.has("refund"):
+		var ink="出口灯箱挂在能滑动的吊轨上。背后的窗口和前面一样多。旧须知上画了三组脚印，最后一个人站回了登记窗。"
+		if marks.refund.has("released"): ink="退掉了交接、问询、登记。三下落章以后，还有第四声。最后那张纸从值班员那边退了回来。"
+		out["measure:refund"]={"source":"隔离转运 · 退号联","text":ink,"day":day}
 	if marks.has("ahead"):
 		out["measure:well"]={"source":"防火玻璃","text":"对面那跑楼梯有人。他走到一半，停下来等了我两秒。我抬头的时候，他已经转过去了。","day":day}
 	if file.has("voice"):

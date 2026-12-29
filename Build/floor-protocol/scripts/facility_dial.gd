@@ -199,7 +199,10 @@ static func draw(h,objective: String):
 		Ink.corner(h.canvas,Rect2(0,0,424,154))
 		h.text(Vector2(45,61),"07  /  信标中断",19,AMBER)
 		var back=state.get("section_file",{}).has("choice")
-		h.text(Vector2(45,96),"沿原梯返回西干管" if back else "最后读数   −14.70 m",20,PAPER)
+		var line="沿原梯返回西干管" if back else "最后读数   −14.70 m"
+		if not Levels.unlisted(p.position):
+			line="退号完毕  ·  西侧通转运廊" if state.get("imprints",{}).get("refund",{}).has("released") else "最后读数   −10.50 m"
+		h.text(Vector2(45,96),line,20,PAPER)
 		Frame.dock(h.canvas)
 		return
 	if job.is_empty() or p.monitor or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible: return

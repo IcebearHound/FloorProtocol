@@ -268,15 +268,21 @@ func sightlines():
 		"going_down":[Vector3(1.64,1.64,-16.33),Vector3(6.38,1.66,-17.44)],
 		"cross_landing":[Vector3(-1.36,1.64,-43.79),Vector3(2.277,1.66,-43.94)],
 		"unit_lift":[Vector3(18.33,1.59,-44.8),Vector3(18.61,1.45,-48.45)],
+		"return_counter":[Vector3(74.684,1.612,-22.192),Vector3(78.149,1.473,-23.643)],
+		"return_terminal":[Vector3(40.23,1.61,-23.726),Vector3(45.038,1.492,-22.896)],
 		"carriage":[Vector3(-16.41,1.62,-62.33),Vector3(-11.47,1.4,-64.933)],
 		"stubs":[Vector3(-33.929,1.61,-57.693),Vector3(-33.617,1.453,-45.326)],
 		"carbon":[Vector3(-30.77,1.615,-33.877),Vector3(-30.611,1.473,-30.80)]
 	}
 	var trace=game.world.imprint
 	var stored=game.state.get("imprints",{}).duplicate(true)
+	var observer=p.position
 	for key in frames:
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
+		if key=="return_terminal": game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
+		if key.begins_with("return_"): p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
+		else: p.position=observer
 		trace.previous=-INF
 		trace.present(game)
 		eye.position=Levels.place(frames[key][0]); eye.look_at(Levels.place(frames[key][1]))
@@ -309,7 +315,7 @@ func survey_maps(layout):
 		var a=drawing.shell[i]; var b=drawing.shell[i+1]
 		if Geometry2D.segment_intersects_segment(a,b,Vector2(0.,18.),Vector2(0.,21.))!=null:
 			car_gap=false
-	check(car_gap and drawing.shell.size()==(layout.wall_segments.size()+28)*2,"lift alcove replaces the old wall on all plans")
+	check(car_gap and drawing.shell.size()==(layout.wall_segments.size()+29)*2,"lift alcove replaces the old wall on all plans")
 	var bounds=game.monitoring.AREAS[1].grow(3.)
 	var ink=PackedVector2Array()
 	drawing.clip(drawing.partitions,bounds,ink)

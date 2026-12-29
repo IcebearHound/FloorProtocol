@@ -399,7 +399,7 @@ func draw(h):
 	if game.ui_block or p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
 	if selected=="" or not game.world.targets.has(selected): return
 	if Levels.private_floor(p.position):
-		h.text(Vector2(55,172),"定位中断  ·  原路上行至西干管",17,Color("efc398"))
+		h.text(Vector2(55,172),"定位中断  ·  原路上行至西干管" if Levels.unlisted(p.position) else "退号复核  ·  西侧通转运廊",17,Color("efc398"))
 		return
 	if campaign_facility(): return # The field instrument draws an occlusion-safe marker.
 	var job={}

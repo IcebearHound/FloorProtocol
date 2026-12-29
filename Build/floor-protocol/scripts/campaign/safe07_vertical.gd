@@ -10,6 +10,7 @@ var datums={}
 var lamps={}
 var cars=[]
 var folds=preload("res://scripts/campaign/safe07_folds.gd").new()
+var refund=preload("res://scripts/campaign/safe07_refund.gd").new()
 var records=preload("res://scripts/campaign/safe07_carbon.gd").new()
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 
@@ -19,6 +20,7 @@ func fit(map: Node3D,world):
 	folds.fit(self)
 	folds.manifold.mount(map,world)
 	records.install(map,world)
+	refund.install(map,world)
 	var metals={}
 	for i in Levels.CARS.size(): cars.append(Car.make(map,world,i,metals))
 	Plant.record_footprints(map,map.get_node("FacilityJoinery"))
@@ -29,14 +31,17 @@ func tick(game):
 	for car in cars: car.tick(game)
 	if not s.has("imprints"): return
 	folds.tick(game)
+	refund.tick(game)
 	records.tick(game)
 	File.tick(game)
 
 func caught(s: Dictionary,p) -> bool:
-	return folds.Water.inside(s.get("imprints",{}),p.position)
+	var b=s.get("imprints",{})
+	return folds.Water.inside(b,p.position) or refund.inside(b,p.position)
 
 func reading(s: Dictionary,p) -> Array:
 	var marks=s.get("imprints",{})
+	if refund.inside(marks,p.position): return refund.reading(marks)
 	if folds.Water.inside(marks,p.position):
 		return ["中间平台  /  "+Levels.LETTERS[marks.water.leg],"回水联锁  ·  水位未齐" if marks.water.stage==0 else "回水联锁  ·  倒灌已止"]
 	return []
@@ -55,6 +60,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 func display(game):
 	for car in cars: car.display(game)
 	folds.display(game,self)
+	refund.display(game)
 	records.display(game)
 
 static func resume(s: Dictionary):

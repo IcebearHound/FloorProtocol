@@ -112,7 +112,7 @@ func transfer():
 	stretcher(Vector3(12.33,0,-24.95),0.)
 	notice(Vector3(9.52,0,-23.71),EAST,2.58,"转 运 廊    /    隔 离  ↑","医 务   /   观 察 厅")
 	oxygen(Vector3(20.47,0,-27.72),PI*.5)
-	wash(Vector3(24.82,0,-24.9),EAST)
+	wash(Vector3(25.238,0,-26.1),EAST)
 	along(17.83,-25.74,-24.75,MASONRY)
 	along(17.83,-22.24,-21.3,MASONRY)
 	threshold(Vector3(17.83,0,-23.495),EAST,2.51,"隔 离 转 运","医 务 冷 链")
