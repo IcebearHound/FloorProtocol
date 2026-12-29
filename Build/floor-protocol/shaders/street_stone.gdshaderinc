@@ -26,7 +26,7 @@ vec3 street_stone(vec2 p, out vec2 slope, out float rough, out vec2 grain, out f
 	if (OUTPUT_IS_SRGB) stone*=stone;
 
 	float seam,rim,seam_wear;
-	slope=joint_profile(part,pixel,seam,rim,seam_wear);
+	slope=joint_profile(part,pixel,vec2(1.),seam,rim,seam_wear);
 	rough=.76+.07*seam-.04*rim;
 	grain=vec2(0.);
 	level=0.;

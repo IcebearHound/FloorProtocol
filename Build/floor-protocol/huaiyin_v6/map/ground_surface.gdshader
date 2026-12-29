@@ -49,7 +49,7 @@ void fragment() {
 		base=textureGrad(source_texture,sheet,dx*scale,dy*scale).rgb;
 		vec3 honed=textureGrad(source_texture,sheet,dx*scale*5.,dy*scale*5.).rgb;
 		base=mix(base,honed,.59);
-		slope=joint_profile(part,fwidth(grid),seam,rim,wear);
+		slope=joint_profile(part,fwidth(p),vec2(meters_per_repeat*.5),seam,rim,wear);
 		rough=.68+.09*seam;
 	} else if (finish==5 || (finish==4 && here.y>.9)) {
 		// Do not project metre UVs over the bay paint or over the

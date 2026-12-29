@@ -1,7 +1,8 @@
 extends RefCounted
 ## Resolve the source sheets once, after the render cells have been built.
 ## The ramp and the pad on either side of a mesh boundary share one finish.
-const SHADERS=["backdrop_haze.gdshader","tunnel_fade.gdshader","ground_surface.gdshader","downtown_paving.gdshader","district_asphalt.gdshader","courtyard_slab.gdshader"]
+const SHADERS=["backdrop_haze.gdshader","tunnel_fade.gdshader","ground_surface.gdshader","downtown_paving.gdshader",
+	"district_asphalt.gdshader","courtyard_slab.gdshader","district_rooms.gdshader"]
 const GROUND=preload("res://huaiyin_v6/map/ground_surface.gdshader")
 # Matches the branches in ground_surface. Both plantings use 0.
 const FINISH={"ResidentialBrick":1,"CivicStone":2,"ServiceConcrete":3,"CommercialAsphalt":4,"Parking_lot":5}
@@ -18,6 +19,8 @@ static func forecourt(node: MeshInstance3D,painted: bool) -> Material:
 	return coat
 
 static func bind(map: Node3D) -> Array:
+	# Do this after the pizza building's opaque triangle deduplication.
+	preload("res://scripts/campaign/huaiyin_floor_finish.gd").apply(map)
 	var seen={}
 	var bound=[]
 	for node in map.find_children("*","GeometryInstance3D",true,false):

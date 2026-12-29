@@ -199,7 +199,23 @@ func courtyard_joins():
 		var box=mesh.get_aabb()
 		check(cut.grow(.001).encloses(Rect2(box.position.x,box.position.z,box.size.x,box.size.z)),path+" stops inside the garden cut")
 
+func room_finishes():
+	const Rooms=preload("res://scripts/campaign/huaiyin_floor_finish.gd")
+	for path in Rooms.FLOORS:
+		var node=map.get_node("Buildings/"+path)
+		var expected=Rooms.FLOORS[path]
+		var floor_slot=0
+		for i in node.mesh.get_surface_count():
+			var mat=node.get_active_material(i)
+			if not mat is ShaderMaterial or mat.shader!=Rooms.ROOM: continue
+			if mat.resource_name!=expected[0] or mat.get_shader_parameter("map_origin")!=map.global_position: continue
+			if mat.get_shader_parameter("source_texture")==null or not mat.get_shader_parameter("sill").is_equal_approx(expected[1]): continue
+			floor_slot+=1
+		check(floor_slot==1,path+" has one sealed floor registered to the doorway")
+	check(map.get_node("Buildings/B04/TilesPlain").get_active_material(1).resource_name=="Metal","laundry threshold retains its metal edge")
+
 func inspect_grades():
+	if game: room_finishes()
 	shop_passage()
 	shop_thresholds()
 	courtyard_joins()
