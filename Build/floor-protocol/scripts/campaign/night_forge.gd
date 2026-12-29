@@ -6,6 +6,7 @@ const Stock=preload("res://scripts/campaign/night_stock.gd")
 const DIRECTORY="res://assets/last_service/"
 const READY=["Mask","Shirt","Face","Veil","Steel","Chipped","Tiles","Stone","Track","Print","Lime","Linen"]
 const FIRST=["hooks","bride","veil","lamp","flood","car","bench","doors","platform","threshold","door","exit"]
+const CONTACT="res://assets/plus_one/contact.glb"
 var library={}
 var cursor=0
 var pending=""
@@ -25,9 +26,10 @@ func warm():
 		if ResourceLoader.load_threaded_get_status(pending)==ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
 		collect()
 	var insert=cursor-READY.size()-FIRST.size()
-	if insert>=Paper.PAPERS.size(): return
+	if insert>Paper.PAPERS.size(): return
 	var path: String
-	if insert>=0: path=Paper.Press.STOCK%Paper.PAPERS[insert]
+	if insert==Paper.PAPERS.size(): path=CONTACT
+	elif insert>=0: path=Paper.Press.STOCK%Paper.PAPERS[insert]
 	elif cursor>=READY.size(): path=file(FIRST[cursor-READY.size()])
 	else: path=Stock.TABLE[READY[cursor]][0]
 	cursor+=1

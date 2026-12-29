@@ -6,6 +6,8 @@ const Cue=preload("res://scripts/campaign/night_guide.gd")
 const Cut=preload("res://scripts/campaign/night_cut.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Clinch=preload("res://scripts/campaign/night_clinch.gd")
+var clinch: Clinch
 var store=preload("res://scripts/campaign/night_forge.gd").new()
 var stage
 var film
@@ -42,6 +44,11 @@ func change(j: Dictionary,row: Dictionary,r: Dictionary,id: String,code: String,
 	stage.store=store
 	set_root.add_child(stage)
 	stage.build(eye,"gate" if code=="film" else code,r,j,row)
+	clinch=null
+	if code in Trial.HIT:
+		clinch=Clinch.new()
+		stage.add_child(clinch)
+		clinch.install(stage,code)
 	film=null
 	local_age=0.; previous={}
 	last_step=row.step; foot=0; elapsed=0.
@@ -65,7 +72,6 @@ func space_audio(sound,row,r,who):
 	var clock=previous.get("t",0.)
 	var marks=previous.get("marks",0)
 	var close=Trial.point(row).distance_to(Trial.point(r)) if r.kind in ["ward","claim"] else 0.
-	if row.hurt>previous.get("hurt",0.)+.22: sound.effect("attack_hit",-12.,.941)
 	match r.kind:
 		"veil":
 			if Trial.lantern(r)>=2.41 and fmod(clock,5.4)<2.41: sound.effect("bell",-9.,.71)
@@ -85,7 +91,7 @@ func space_audio(sound,row,r,who):
 		"claim":
 			if marks!=r.marks: sound.effect("case_clasp",-9.)
 			elif floori(clock*1.7)!=floori(r.t*1.7): sound.effect("locker_rattle",clampf(-9.-close,-25.,-10.),.819)
-	previous={"t":r.t,"marks":r.marks,"hurt":row.hurt}
+	previous={"t":r.t,"marks":r.marks}
 
 func present(route,j: Dictionary,token: String,person,row: Dictionary,observing: bool,dt: float):
 	var g=route.c.game
@@ -132,6 +138,9 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 			heat=smoothstep(3.48,3.59,Trial.furnace(r))
 			if g.head_bob: eye.rotation.z+=.018*heat*sin(local_age*57.)
 		if row.hurt>0. and g.head_bob: eye.rotation.z+=.052*row.hurt*sin(local_age*31.)
+		if clinch:
+			clinch.advance(eye,row.hurt,observing,dt,g.sound)
+			if clinch.visible: guide.hide()
 		black=1.-smoothstep(.0,.283,elapsed)
 		if row.phase=="leaving":
 			black=maxf(black,smoothstep(.648,Line.LEAVE,local_age))

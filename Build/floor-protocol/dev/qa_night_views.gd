@@ -54,6 +54,15 @@ func run():
 			"flood": r.t=7.277; a.d=2.24; a.yaw=-.561
 			"kiln": r.t=3.91; a.d=10.142
 		await shot(code+"-near")
+		await shot(code+"-contact",false,true)
+		assert(lens.clinch.visible and lens.clinch.skin.is_visible_in_tree())
+		a.hurt=Trial.BRUISE-Trial.HOLD
+		lens.present(self,j,"A",self,a,false,.016)
+		assert(not lens.clinch.visible)
+		a.hurt=Trial.BRUISE
+		lens.present(self,j,"A",self,a,true,.016)
+		assert(not lens.clinch.visible)
+		a.hurt=0.
 		if code=="ward":
 			# The same floor and exit are seen from a fallen teammate’s
 			# half-metre spectator camera, with the local HUD suppressed.
@@ -81,11 +90,12 @@ func run():
 	await process_frame
 	quit()
 
-func shot(label:String,observing:=false):
+func shot(label:String,observing:=false,contact:=false):
 	var row=j.people.A
 	row.age=1.68
 	for i in 5:
-		lens.present(self,j,"A",self,row,observing,.1)
+		if contact: row.hurt=Trial.BRUISE-(.028+.058*i)
+		lens.present(self,j,"A",self,row,observing,.058 if contact else .1)
 		await process_frame
 	if not folder.is_empty() and DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw

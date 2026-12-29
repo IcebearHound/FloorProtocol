@@ -1,5 +1,5 @@
 """Write game-ready glTF props from the original CC0 studies.
-Blender 4.5.9 --background --factory-startup --disable-autoexec --python cast.py -- <bundle.blend>
+Blender 4.5.9 --background --factory-startup --disable-autoexec --python cast.py -- <bundle.blend> [remnants|contact]
 """
 import sys
 from pathlib import Path
@@ -33,8 +33,24 @@ def residents(data):
     return cast
 
 
+def junction(data):
+    from splints import visitor
+    from pressure import grinder,papilla,damper
+    cast=Glb()
+    for mode,role in (("hooks","Strap"),("veil","Bride"),("ward","Patient"),("claim","Bearer")):
+        skull,cover=visitor(data,mode)
+        cast.insert(role,skull)
+        cast.insert(role+"Shell",cover)
+    cast.insert("Grinder",grinder())
+    cast.insert("Papilla",papilla())
+    cast.insert("Damper",damper())
+    return cast
+
+
 if __name__=="__main__":
     args=sys.argv[sys.argv.index("--")+1:]
     directory=here.parents[2]/"Build/floor-protocol/assets/plus_one"
     source=topology(Path(args[0]))
-    residents(source).write(directory/"remnants.glb")
+    for name,sculpt in (("remnants",residents),("contact",junction)):
+        if len(args)==1 or name in args[1:]:
+            sculpt(source).write(directory/(name+".glb"))

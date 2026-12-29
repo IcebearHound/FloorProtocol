@@ -82,10 +82,27 @@ func exercise(kind: String):
 			check(not Trial.open(r) and Trial.wall(r,Vector2(0,4)),"baggage blocks shortcut")
 			r.marks=1; check(Trial.open(r),"ticket opens gate")
 	Trial.repel(a,r)
+	var recoil=Trial.point(a)
+	check(Trial.caught(a) and a.guard>Trial.BRUISE,"repel begins one hold "+kind)
+	check(not Trial.move(a,r,Vector2.UP,true,.12) and Trial.point(a)==recoil,"no movement during contact "+kind)
+	if kind=="flood":
+		var valve_user=a.duplicate()
+		Trial.place(valve_user,Trial.VALVES[0])
+		check(not Trial.valve(valve_user,{"kind":kind,"marks":0}),"no valve through the bite")
+	if kind=="claim":
+		var buyer=a.duplicate()
+		Trial.place(buyer,Trial.key_point(r))
+		var cargo=r.duplicate(); cargo.marks=0
+		check(not Trial.collect(buyer,cargo) and cargo.marks==0,"no pickup through the ticket")
 	check(Line.rendezvous(j,"B","A") and j.people.B.room==a.room,"same live rescue branch")
 	var b=j.people.B; b.d=a.d-1.; b.x=a.x
 	if kind=="claim" or kind=="kiln": b.d=0.; a.d=1.; b.x=0.; a.x=0.
 	check(Trial.contact(b,a,r),"aid proximity "+kind)
+	var helper=b.duplicate()
+	helper.hurt=Trial.BRUISE
+	check(not Trial.contact(helper,a,r),"only the free passenger can assist "+kind)
+	helper.hurt=Trial.BRUISE-Trial.HOLD
+	check(not Trial.caught(helper) and Trial.contact(helper,a,r),"steering returns before bruise clears "+kind)
 	b.d=a.d+4.; check(not Trial.contact(b,a,r),"no seat-to-seat rescue")
 	Line.escaped(j,"A"); check(j.rooms.size()==1,"room stays for helper")
 	Line.escaped(j,"B"); check(j.rooms.is_empty() and not Line.cleared(j,"B"),"escape returns to decisions")

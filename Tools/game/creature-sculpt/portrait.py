@@ -345,6 +345,9 @@ def head(data,mode):
     sealed=mode=='votive'
     bride=mode=='veil'
     feral=mode=='gasp'
+    ward=mode=='ward'
+    porter=mode=='claim'
+    rider=mode=='hooks'
     wide=not sealed
     rng=np.random.default_rng(411 if sealed else 173 if bride else 951)
     forward=step(56.,117.,z)
@@ -406,9 +409,26 @@ def head(data,mode):
         v+=4.5*corners+3.1*signed*cheek
         u*=.95
         depth-=4.*nose
+    if ward:
+        v-=13.*hinge+2.8*cheek
+        depth-=8.2*hollow+3.6*socket_mask
+        u-=5.8*hollow*signed
+        delta[:,1]*=1.14
+    if porter:
+        u+=signed*(6.8*cheek+8.3*corners)
+        v-=6.*nose
+        depth+=5.3*frown-5.2*mask
+        delta[:,0]+=5.*signed*corners
+    if rider:
+        v+=6.*frown*signed+9.*corners-8.*hinge
+        depth+=3.*crease*fold
+        u-=4.*signed*mask
     skin=np.column_stack([u,v,depth])
     hairline=y-(383.-37.*(a/82.)**2+3.*np.sin(x*.13)+.18*x)-np.minimum(z-92.,0.)*.93
     complexion=[182,174,153] if sealed else [187,171,145] if bride else [139,154,143]
+    if ward: complexion=[150,143,116]
+    if porter: complexion=[103,85,65]
+    if rider: complexion=[145,136,117]
     c=shade(complexion,1.+tint(p,.083)+.035*np.cos(z*.1+y*.37))
     c=mix(c,[75,72,78],np.clip(.65*hollow+.39*fold+.33*frown+.15*mask,0.,.96))
     c=mix(c,[97,48,45],np.clip(.23*nose+.29*cheek+.58*mask+.74*nostril,0.,1.))
@@ -425,6 +445,11 @@ def head(data,mode):
     if bride:
         c=mix(c,[134,36,29],.9*blot(x,y-354.,3.3,7.)*forward)
         c=mix(c,[92,29,36],.7*blot(a-42.,eye-10.,20.,6.6)*forward)
+    if ward:
+        c=mix(c,[62,50,51],np.clip(.71*a_lip+1.35*mask+.8*fold,0.,1.))
+        cap=shade([131.,116.,89.],.93+.12*np.sin(.38*y+x*.11)+tint(p,.15))
+        c=mix(c,cap,step(312.,333.,y))
+    if porter: c=mix(c,[26,24,28],np.clip(.91*hollow+.65*mask+.84*a_lip,0.,1.))
     # A contact shadow follows every fold and nostril even in flashlight.
     c=shade(c,occlusion(skin+.35*delta,f,29.))
     q.add(skin,f,c,SKIN,delta)
@@ -439,7 +464,7 @@ def head(data,mode):
     extension=mix(d[None,:,:],[0.,-27.,-9.] if wide else [0.,0.,0.],rings[:,None]**3)
     colour=shade([67.,22.,28.],.11+.8*(1.-rings)**4)
     q.add(wall,grid(len(rings),len(loop)),colour.repeat(len(loop),axis=0),PITH,extension.reshape(-1,3))
-    dentition(q,data,wide,feral)
+    dentition(q,data,wide,feral or porter)
     for s in [-1.,1.]:
         if sealed:
             sewing(q,sampler,s,rng)
@@ -447,8 +472,8 @@ def head(data,mode):
         else:
             # Whites are clouded, the catchlight is a physical meniscus.
             centre=[38.*s if not bride else 36.*s,25.2,65.9 if not bride else 66.]
-            socket(q,np.array(centre),18.72,blind=s<0. and not bride and not feral,roll=-s*.094,
-                   tone=(127,64,38) if bride else (151,89,48) if feral else (77,86,72),lacquer=feral)
+            socket(q,np.array(centre),18.72,blind=ward or rider and s<0.,roll=-s*.094,
+                   tone=(127,64,38) if bride else (151,89,48) if feral else (77,86,72),lacquer=feral or porter)
             eyelid(q,s,np.array(centre),bride,sampler)
         for i in range(13):
             a=np.linspace(0.,1.,6)
@@ -456,6 +481,8 @@ def head(data,mode):
             y0=46.-.023*(x0-34.)**2+1.64*cos(i*4.)
             path=[sampler(s*(x0+6.*k),y0+3.7*sin(2.16*k),.56) for k in a]
             q.cord(path,.47*(1.-.82*a),[47.,31.,27.],HAIR,4)
-    comb(q,sampler,BVHTree.FromPolygons(skin.tolist(),f.tolist(),all_triangles=True),mode,432)
+    if not ward and not porter:
+        comb(q,sampler,BVHTree.FromPolygons(skin.tolist(),f.tolist(),all_triangles=True),
+             "votive" if rider else mode,432)
     if bride: phoenix(q)
     return q

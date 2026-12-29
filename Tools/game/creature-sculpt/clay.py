@@ -154,7 +154,7 @@ class Glb:
 
     def insert(self,name,part):
         p,f,c,kind,d=part.layers()
-        normals=norms(p if name=="Wrist" else p+.38*d,f)
+        normals=norms(p if name=="Wrist" or getattr(part,"transfer",False) else p+.38*d,f)
         # UV channels store a three-axis corrective pose and surface family.
         # Keep the vertex colour stride four-byte aligned, as required by glTF.
         rgba=np.column_stack((np.rint(255.*np.clip(c/255.,0.,1.)**2.2),np.full(len(c),255)))

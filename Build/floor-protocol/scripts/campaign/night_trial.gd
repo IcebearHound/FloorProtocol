@@ -13,6 +13,13 @@ const COVERS=[4.,10.,16.,20.6]
 const STACKS=[Rect2(-1.35,3.4,2.7,1.5),Rect2(.1,7.,3.4,1.8),Rect2(-3.5,11.3,3.45,1.6),Rect2(-1.22,14.7,2.44,1.5)]
 const VALVES=[Vector2(1.46,4.),Vector2(-1.46,11.)]
 const HIT={"hooks":44.,"veil":55.,"flood":36.,"ward":50.,"kiln":46.,"claim":50.}
+const BRUISE=.82
+const HOLD=.53
+
+# Steering, the close-up and predicted movement all read the same
+# countdown. The last .29 s of the bruise are free movement again.
+static func caught(p: Dictionary) -> bool:
+	return p.get("phase","")=="escape" and float(p.get("hurt",0.))>BRUISE-HOLD
 
 static func point(p: Dictionary) -> Vector2: return Vector2(p.x,p.d)
 static func place(p: Dictionary,at: Vector2):
@@ -30,11 +37,11 @@ static func furnace(room: Dictionary) -> float: return fmod(room.t,4.15)
 static func depth(room: Dictionary) -> float:
 	return clampf(.18+room.t*.151-room.marks*.98,.12,1.94) if room.marks<2 else .12
 static func valve(p: Dictionary,room: Dictionary) -> bool:
-	return room.kind=="flood" and room.marks<2 and point(p).distance_to(VALVES[int(room.marks)])<=1.65
+	return room.kind=="flood" and room.marks<2 and not caught(p) and point(p).distance_to(VALVES[int(room.marks)])<=1.65
 # The metal tag briefly pins the porter to the far stack. Without that
 # breathing space it can intercept the only aisle as the tag is touched.
 static func collect(p: Dictionary,r: Dictionary) -> bool:
-	if r.kind!="claim" or r.marks or point(p).distance_to(key_point(r))>=1.03: return false
+	if r.kind!="claim" or r.marks or caught(p) or point(p).distance_to(key_point(r))>=1.03: return false
 	r.marks=1; r.t=0.
 	return true
 
@@ -55,7 +62,7 @@ static func wall(room: Dictionary,pos: Vector2) -> bool:
 	return false
 
 static func contact(a: Dictionary,b: Dictionary,room: Dictionary) -> bool:
-	if a.get("phase","")!="escape" or a.room!=b.get("room",""): return false
+	if a.get("phase","")!="escape" or a.room!=b.get("room","") or caught(a): return false
 	var offset=point(b)-point(a)
 	if offset.length()>2.3 or (offset.length()>.26 and view(a).dot(offset.normalized())<.55): return false
 	for n in 10:
@@ -64,7 +71,7 @@ static func contact(a: Dictionary,b: Dictionary,room: Dictionary) -> bool:
 
 # Return a collision kind only. Authority applies hits and moves the victim.
 static func move(p: Dictionary,room: Dictionary,stick: Vector2,sprint: bool,dt: float) -> bool:
-	if p.phase in ["safe","leaving"] or stick.length_squared()<.001: return false
+	if p.phase in ["safe","leaving"] or caught(p) or stick.length_squared()<.001: return false
 	if p.phase=="stop" and p.age<.88: return false
 	var dir=Vector2(stick.x,-stick.y).limit_length(1.).rotated(p.yaw)
 	var speed=RUN if sprint else WALK
@@ -128,7 +135,7 @@ static func threat(p: Dictionary,room: Dictionary,moved: bool,blocked: bool,dt: 
 	return false
 
 static func repel(p: Dictionary,room: Dictionary):
-	p.hurt=.82; p.guard=2.4; p.noise=0.
+	p.hurt=BRUISE; p.guard=2.4; p.noise=0.
 	match room.kind:
 		"hooks": p.d=maxf(0.,p.d-1.7)
 		"veil": p.d=maxf(0.,p.d-2.8)

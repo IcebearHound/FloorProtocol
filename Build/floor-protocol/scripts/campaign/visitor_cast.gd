@@ -7,23 +7,25 @@ const MOUTH=Vector3(0.,-.079,.08)
 static var moulds={}
 static var patina: ShaderMaterial
 
-static func load_parts(source: PackedScene):
+static func surfaces(source: PackedScene) -> Dictionary:
 	var root=source.instantiate()
+	var parts={}
 	for child in root.find_children("*","MeshInstance3D",true,false):
-		moulds[str(child.name)]=child.mesh
+		parts[str(child.name)]=child.mesh
 	root.free()
+	return parts
 
 static func shape(key: String) -> Mesh:
-	if not moulds.has(key): load_parts(RESIDENTS)
+	if moulds.is_empty(): moulds=surfaces(RESIDENTS)
 	return moulds[key]
 
-static func part(parent: Node3D,key: String,at:=Vector3.ZERO) -> MeshInstance3D:
+static func part(parent: Node3D,key: String,at:=Vector3.ZERO,stock: Dictionary={}) -> MeshInstance3D:
 	if not patina:
 		patina=ShaderMaterial.new()
 		patina.shader=SKIN
 	var figure=MeshInstance3D.new()
 	figure.name=key
-	figure.mesh=shape(key)
+	figure.mesh=shape(key) if stock.is_empty() else stock[key]
 	figure.material_override=patina
 	figure.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	figure.gi_mode=GeometryInstance3D.GI_MODE_DISABLED

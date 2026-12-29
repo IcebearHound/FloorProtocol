@@ -55,6 +55,9 @@ func initialize(s: Dictionary,f: Dictionary):
 	if first_load:
 		first_load=false
 		if not s.arrived: j.film={}
+		# Keep the knockback and grace saved by damage(), not a second
+		# strike in the player's face when that save is loaded.
+		for passenger in j.people.values(): passenger.hurt=0.
 	if s.boarded:
 		Line.register(j,s.manifest.keys())
 		if float(s.ride_seconds)>=35. and not s.arrived and j.people.is_empty(): Line.first_stops(j,s.manifest)
@@ -181,6 +184,7 @@ func accept(id: int,key: int,axis: Vector2,look: Vector2,run: bool):
 	var token=c.member_tokens.get(id,"")
 	var row=current().get("people",{}).get(token,{})
 	if row.get("serial",-1)!=key or row.get("phase","")==Line.SAFE or not is_instance_valid(p) or p.downed: return
+	if Trial.caught(row): return
 	controls[token]={"age":0.,"key":key,"axis":axis.limit_length(1.),"look":look.clamp(Vector2(-PI,-1.44),Vector2(PI,1.44)),"run":run}
 
 func simulate(j: Dictionary,dt: float) -> bool:
@@ -192,7 +196,9 @@ func simulate(j: Dictionary,dt: float) -> bool:
 		var token=c.member_tokens.get(id,"")
 		var row=j.people.get(token,{})
 		var p=c.game.players[id]
-		if row.is_empty() or p.downed or row.phase==Line.SAFE: continue
+		if row.is_empty() or row.phase==Line.SAFE: continue
+		row.hurt=maxf(0.,row.hurt-dt)
+		if p.downed: continue
 		people[token]=p
 		if row.room!="":
 			if not groups.has(row.room): groups[row.room]=[]
@@ -206,8 +212,8 @@ func simulate(j: Dictionary,dt: float) -> bool:
 		var p=people[token]
 		var row=j.people[token]
 		row.age+=dt
-		row.hurt=maxf(0.,row.hurt-dt)
 		row.guard=maxf(0.,row.guard-dt)
+		if Trial.caught(row): continue
 		var packet=controls.get(token,{})
 		var axis=Vector2.ZERO
 		if packet.get("key",-1)==row.serial:
@@ -243,7 +249,13 @@ func simulate(j: Dictionary,dt: float) -> bool:
 				room.x=row.x
 		if Trial.threat(row,room,row.step>previous,blocked_lane,dt) and row.guard<=0.:
 			Trial.repel(row,room)
-			c.vitals.damage(p,Trial.HIT[room.kind])
+			if c.vitals.damage(p,Trial.HIT[room.kind]):
+				controls.erase(token)
+				# Down already publishes. Otherwise send the remote victim
+				# the leading edge now, not on a later unreliable stride.
+				if not p.downed and not p.local: c.sync_state()
+			else:
+				row.hurt=0.
 		elif not p.downed and row.d>=Trial.LENGTH[room.kind] and Trial.open(room):
 			Line.escaped(j,token)
 			changed=true
@@ -323,7 +335,7 @@ func input(event: InputEvent,p) -> bool:
 			c.request("night_rescue",str(ally.peer_id),str(int(row.serial)))
 			return true
 	if p.rail_phase in ["",Line.SAFE]: return false
-	if p.rail_phase=="film": return true
+	if p.rail_phase=="film" or Trial.caught(j.people.get(identity(p.peer_id),{})): return true
 	if c.vitals.input(event): return true
 	if event is InputEventMouseMotion and c.game.pointer.gameplay(): p.screen_look(event.screen_relative)
 	if key in [KEY_E,KEY_Q] and not p.revive_target and c.game.pointer.gameplay():
@@ -345,6 +357,12 @@ func local_tick(dt: float):
 	if serial!=row.serial:
 		serial=int(row.serial); gaze=Vector2(row.yaw,row.pitch)
 		sent=0.; projection=row.duplicate()
+	if Trial.caught(row):
+		gaze=Vector2(row.yaw,row.pitch)
+		sent=0.; stick=Vector2.ZERO
+		if not c.game.authority:
+			Trial.place(projection,Trial.point(row))
+		return
 	var active=c.game.pointer.gameplay() and not c.game.ui_block and not p.revive_target
 	var axis=Motion.walk() if active else Vector2.ZERO
 	var sprint=Input.is_action_pressed("sprint") and active
@@ -357,6 +375,7 @@ func local_tick(dt: float):
 		sent=.05
 	stick=axis
 	projection.yaw=gaze.x; projection.pitch=gaze.y; projection.age=row.age; projection.phase=row.phase
+	projection.hurt=row.hurt
 	Trial.move(projection,j.rooms.get(row.room,{}),axis,sprint,minf(.075,dt))
 	var from=Trial.point(projection); var to=Trial.point(row)
 	Trial.place(projection,to if from.distance_squared_to(to)>1. else from.lerp(to,minf(1.,dt*6.)))
@@ -443,7 +462,7 @@ func visuals(s: Dictionary,delta: float):
 			c.request.call_deferred("night_seen",str(cinema_id))
 			receipt=.65
 	var camera=row.duplicate()
-	if not observing and not p.downed and serial==row.serial:
+	if not observing and not p.downed and serial==row.serial and not Trial.caught(row):
 		camera.yaw=gaze.x; camera.pitch=gaze.y
 		if not g.authority and not projection.is_empty():
 			Trial.place(camera,Trial.point(projection))
