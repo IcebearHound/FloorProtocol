@@ -47,7 +47,7 @@ func _initialize():
 	check(Round.valid(data) and Round.available(data,"board") and Round.available(data,"motorcycle"),"legacy saves and chapter gating")
 	check(Round.due(data,"board",4.)==899 and Round.due(data,"board",2.)==899,"fixed quote even with low funds")
 	data.watch_round={"board":{"park":[2.,.01,1.,0.],"advance":1,"paid":false}}
-	check(Round.valid(data) and Round.payout(data,"board")==179,"advance comes out of first pay")
+	check(Round.valid(data) and Round.payout(data,"board")==239,"advance comes out of first pay")
 	data.watch_round.board.park[2]=NAN
 	check(not Round.valid(data),"reject invalid parked coordinates")
 	for key in Round.KEYS:

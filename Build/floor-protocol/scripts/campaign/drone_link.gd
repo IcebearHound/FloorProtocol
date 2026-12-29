@@ -4,6 +4,7 @@ extends RefCounted
 const Power=preload("res://scripts/campaign/drone_power.gd")
 const Dock=preload("res://scripts/campaign/drone_dock.gd")
 const Rig=preload("res://scripts/campaign/airlift_rig.gd")
+const Playback=preload("res://scripts/campaign/vehicle_playback.gd")
 const Cargo=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SPEED=11.
@@ -14,6 +15,7 @@ const BRAKE=96.
 const ACCEL=58.
 var c
 var rigs={}
+var tracks={}
 var pads={}
 var pad_time=0.
 var pilot=preload("res://scripts/campaign/drone_return.gd").new()
@@ -29,7 +31,7 @@ func reset():
 	for pad in pads.values():
 		if is_instance_valid(pad): pad.queue_free()
 	pads.clear(); pad_time=0.; pilot.paths.clear()
-	rigs.clear(); commands.clear(); velocities.clear()
+	rigs.clear(); tracks.clear(); commands.clear(); velocities.clear()
 	screen.reset()
 	sphere.radius=.29
 	sweep.shape=sphere; sweep.collision_mask=9
@@ -39,6 +41,27 @@ static func fleet(d: Dictionary) -> Dictionary:
 
 static func point(row: Dictionary) -> Vector3:
 	return Vector3(row.at[0],row.at[1],row.at[2])
+
+func motion_samples() -> Array:
+	var out=[]
+	var rows=fleet(c.model.data)
+	for id in c.game.players:
+		var row=rows.get(c.member_tokens.get(id,""))
+		if row==null or row.phase not in Power.FLIGHT: continue
+		out.append([id,point(row),Vector2(row.yaw,row.pitch)])
+	return out
+
+func receive_motion(at: float,poses: Array):
+	if tracks.is_empty(): return
+	# Only the ledger can create a radio channel. A stray pose after
+	# packing or disconnecting cannot recreate it or modify a cargo row.
+	var members=c.public.physical_items.members
+	for pose in poses:
+		if not pose is Array or pose.size()!=3: continue
+		var track=tracks.get(members.get(str(pose[0])))
+		if track==null: continue
+		var aim=pose[2]
+		track.push(at,Transform3D(Basis(Vector3.UP,aim.x),pose[1]),Vector4(aim.y,0,0,0))
 
 static func valid(ledger: Dictionary) -> bool:
 	var rows=ledger.get("airlift",{})
@@ -236,23 +259,43 @@ func move(token: String,row: Dictionary,dt: float):
 func slide(token: String,row: Dictionary,velocity: Vector3,dt: float):
 	var pos=point(row)
 	var step=velocity*dt
-	var end=(pos+step).clamp(Vector3(-190.,.321,-190.),Vector3(190.,CEILING,190.))
-	for axis in 3:
-		if is_equal_approx(end[axis],pos[axis]): velocity[axis]=0.
+	var end=pos
 	var space=c.game.get_world_3d().direct_space_state
-	# Sweep the full displacement, including sprint and diagonal wall approaches.
-	sweep.transform.origin=c.ORIGIN+pos
-	sweep.motion=end-pos
-	var hit=space.cast_motion(sweep)
-	if hit[0]<1.:
-		end=pos+sweep.motion.normalized()*maxf(0.,sweep.motion.length()*hit[0]-.01)
-		sweep.transform.origin=c.ORIGIN+pos+sweep.motion*hit[1]
+	var clear=false
+	# Spend the remaining displacement along the wall in this same tick.
+	# Sweep that tangent too: it can run into a second wall at a corner.
+	for _pass in 2:
+		step=(end+step).clamp(Vector3(-190.,.321,-190.),Vector3(190.,CEILING,190.))-end
+		for axis in 3:
+			if is_zero_approx(step[axis]): velocity[axis]=0.
+		if step.is_zero_approx(): break
+		sweep.transform.origin=c.ORIGIN+end
+		sweep.motion=step
+		var hit=space.cast_motion(sweep)
+		sweep.transform.origin=c.ORIGIN+end+step*hit[1]
 		sweep.motion=Vector3.ZERO
+		# A grazing cast can miss contact at the start. Check the end
+		# sphere even for a clear cast, and recover its contact if needed.
+		if hit[0]>=1. and space.intersect_shape(sweep,1).is_empty():
+			end+=step; clear=true
+			break
+		sweep.margin=.002
 		var contact=space.get_rest_info(sweep)
-		velocity=velocity.slide(contact.normal) if not contact.is_empty() else Vector3.ZERO
+		sweep.margin=0.
+		if contact.is_empty():
+			velocity=Vector3.ZERO
+			break
+		# Keep clearance along the normal, not the flight path. At a
+		# glancing angle the latter rounds away near the map's x=3000.
+		var gap=(c.ORIGIN+end-contact.point).dot(contact.normal)-sphere.radius
+		var approach=maxf(.0001,-step.dot(contact.normal))
+		var safe=clampf((gap-.008)/approach,0.,hit[0])
+		end+=step*safe
+		velocity=velocity.slide(contact.normal)
+		step=step.slide(contact.normal)*(1.-safe)
 	sweep.transform.origin=c.ORIGIN+end
 	sweep.motion=Vector3.ZERO
-	if not space.intersect_shape(sweep,1).is_empty():
+	if not clear and not space.intersect_shape(sweep,1).is_empty():
 		end=pos; velocity=Vector3.ZERO
 	velocities[token]=velocity
 	row.at=[end.x,end.y,end.z]
@@ -309,6 +352,7 @@ func tick(dt: float):
 	var changed=false
 	for token in rigs.keys():
 		if rows.has(token): continue
+		tracks.erase(token)
 		rigs[token].queue_free(); rigs.erase(token); pilot.clear(self,token)
 	for token in rows:
 		var row=rows[token]
@@ -318,33 +362,38 @@ func tick(dt: float):
 			if before!=row.phase:
 				changed=true; pad_time=0.
 		var stopped=row.phase in Power.STOPPED
-		var end=c.ORIGIN+point(row)
+		if not rigs.has(token):
+			var drone=Rig.new(); drone.mount(c.game,false)
+			rigs[token]=drone
+		var craft=rigs[token]
+		if stopped: tracks.erase(token)
+		var pose=Transform3D(Basis(Vector3.UP,row.yaw),point(row))
+		craft.gimbal=row.pitch
+		if not c.game.authority and not stopped:
+			if not tracks.has(token): tracks[token]=Playback.new()
+			var track=tracks[token]
+			track.push(c.public.session_clock.elapsed,pose,Vector4(row.pitch,0,0,0))
+			var prior=track.frame.origin
+			track.advance(dt)
+			pose=track.frame; craft.gimbal=track.controls.x
+			var instant=(pose.origin-prior)/maxf(dt,.001)
+			velocities[token]=velocities.get(token,Vector3.ZERO).lerp(instant,1.-exp(-dt*12.))
+		pose.origin+=c.ORIGIN
 		# The collision sphere stays above the ground. Rest the struts (or
 		# freight box) on the physical pad without sinking the next launch.
 		if stopped:
-			if row.load=="": end.y-=.15
-			if row.phase=="grounded": end.y-=.055
-		if not rigs.has(token):
-			var drone=Rig.new(); drone.mount(c.game,false)
-			drone.global_position=end; drone.rotation.y=row.yaw; rigs[token]=drone
-		var craft=rigs[token]
-		var pos=craft.global_position
-		craft.global_position=end if c.game.authority else pos.lerp(end,1.-exp(-dt*17.))
-		craft.rotation.y=lerp_angle(craft.rotation.y,row.yaw,1.-exp(-dt*21.))
+			if row.load=="": pose.origin.y-=.15
+			if row.phase=="grounded": pose.origin.y-=.055
+		craft.global_transform=pose
 		if stopped:
 			if craft.beacon.visible or craft.parcel.visible!=(row.load!=""): craft.park(row.load!="")
 			velocities.erase(token)
 			continue
-		if not c.game.authority:
-			var instant=(craft.global_position-pos)/maxf(dt,.001)
-			velocities[token]=velocities.get(token,Vector3.ZERO).lerp(instant,1.-exp(-dt*12.))
 		var velocity=velocities.get(token,Vector3.ZERO)
-		if craft.visible:
-			var body=velocity.rotated(Vector3.UP,-craft.rotation.y)
-			var tilt=Vector3(body.z,0,-body.x)*.011
-			craft.frame.rotation=craft.frame.rotation.lerp(tilt,1.-exp(-dt*10.))
+		var body=pose.basis.inverse()*velocity
+		var tilt=Vector3(body.z,0,-body.x)*.011
 		craft.show_charge(row.unit.charge)
 		craft.motor.stream_paused=false
-		craft.animate(dt,velocity.length(),row.load!="",row.phase=="emergency")
+		craft.animate(dt,velocity.length(),row.load!="",row.phase=="emergency",tilt)
 	if changed: c.five_day.commit()
 	screen.tick(self,rows,dt)

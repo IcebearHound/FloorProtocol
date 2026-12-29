@@ -5,6 +5,7 @@ extends RefCounted
 static func start(p,v,seat: int) -> Dictionary:
 	var rec={"v":v,"seat":seat,"start":p.global_position,"time":0.,"orbit":0.,"pitch":-.268,"delay":0.,"brake":false,"bones":{},"foot_error":0.,"view_mask":0,"avatar":p.avatar.visible,"flash":p.flashlight}
 	var approach=v.frame.affine_inverse()*p.global_position
+	rec.sample=v.frame; rec.parts=v.parts; rec.heading=v.motion.yaw
 	rec.side=-1. if approach.x<0. else 1.
 	rec.approach=clampf(absf(approach.x),.46,1.15)*rec.side
 	p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO
@@ -18,7 +19,7 @@ static func start(p,v,seat: int) -> Dictionary:
 		rec.ray.collision_mask=9
 		rec.ray.exclude=[v.body.get_rid()]
 		rec.gap=0.; rec.eye=false; rec.height=v.frame.origin.y
-		rec.chase=p.camera.global_transform; rec.sample=v.frame
+		rec.chase=p.camera.global_transform
 		rec.input=Vector2.ZERO; rec.sprint=false
 		if v.motor: rec.pitch=-.36
 		p.arm_motion.conceal(); p.lamp.visible=false; p.pace.reset()
@@ -51,16 +52,27 @@ static func place(p,rec: Dictionary,dt: float):
 	p.target_pos=p.position; p.yaw=v.motion.yaw; p.target_yaw=p.yaw
 	p.face_yaw(p.yaw); p.velocity=Vector3.ZERO; p.collision_mask=0
 	p.traversing=true; p.avatar.visible=true
+	# One set of samples per chassis. A passenger shares the driver's
+	# assembly but keeps an independent, obstruction-tested camera.
+	var snap=dt<=0. or rec.sample.origin.distance_squared_to(v.frame.origin)>1.
+	rec.previous_sample=v.frame if snap else rec.sample
+	rec.sample=v.frame
+	if rec.seat==0:
+		rec.previous_parts=v.parts if snap else rec.parts
+		rec.parts=v.parts
 	if not p.local: return
 	p.update_stamina(dt,false)
 	rec.delay=maxf(0.,rec.delay-dt)
-	if rec.delay<=0. and absf(v.motion.speed)>1.:
-		rec.orbit=lerp_angle(rec.orbit,0.,1.-exp(-4.6*dt))
-		rec.pitch=lerpf(rec.pitch,-.345 if v.motor else -.268,1.-exp(-2.5*dt))
-	var face=Basis(Vector3.UP,p.yaw+rec.orbit)*Basis(Vector3.RIGHT,rec.pitch)
+	if rec.delay<=0.:
+		# Ease out of the shoulder view as we clear the garage rather
+		# than whipping the whole boom back at the first metre/second.
+		var follow=smoothstep(.8,5.,absf(v.motion.speed))*dt
+		rec.orbit=lerp_angle(rec.orbit,0.,1.-exp(-4.6*follow))
+		rec.pitch=lerpf(rec.pitch,-.345 if v.motor else -.268,1.-exp(-2.5*follow))
+	rec.heading=p.yaw if snap else lerp_angle(rec.heading,p.yaw,1.-exp(-17.*dt))
+	var face=Basis(Vector3.UP,rec.heading+rec.orbit)*Basis(Vector3.RIGHT,rec.pitch)
 	# The wheels follow the actual contact plane. The boom absorbs vertical
 	# steps, not throttle or steering; a relocation starts a fresh sample.
-	var snap=dt<=0. or rec.sample.origin.distance_squared_to(v.frame.origin)>1.
 	rec.height=v.frame.origin.y if snap else lerpf(rec.height,v.frame.origin.y,1.-exp(-10.*dt))
 	var anchor=v.frame.origin
 	anchor.y=rec.height+(1.31 if v.motor else 1.13)
@@ -80,7 +92,9 @@ static func place(p,rec: Dictionary,dt: float):
 	# Fold immediately in front of a wall, ease back out past a post. A
 	# dead band prevents alternating between helmet and chase every tick.
 	var close=gap<=(1.58 if rec.eye else 1.14)
-	var retract=gap<rec.gap-.04
+	# A continuous wall approach fits inside the probe's safety margin.
+	# Only a sudden occluder needs to bypass sub-frame interpolation.
+	var retract=gap<rec.gap-.15
 	if snap or gap<rec.gap: rec.gap=gap
 	elif rec.eye and not close: rec.gap=1.58
 	else: rec.gap=lerpf(rec.gap,gap,1.-exp(-6.*dt))
@@ -94,8 +108,6 @@ static func place(p,rec: Dictionary,dt: float):
 	var chase=Transform3D(face,eye if close else anchor+face.z*rec.gap)
 	rec.previous_chase=chase if snap or retract or close!=rec.eye else rec.chase
 	rec.chase=chase; rec.eye=close
-	rec.previous_sample=v.frame if snap else rec.sample
-	rec.sample=v.frame
 	p.camera.global_transform=chase
 
 # The avatar solver reads the visual assembly after the player's render
@@ -103,11 +115,15 @@ static func place(p,rec: Dictionary,dt: float):
 static func render(p,rec: Dictionary):
 	if p.game.campaign.paused or p.game.campaign.failure: return
 	var fraction=clampf(Engine.get_physics_interpolation_fraction(),0.,1.)
-	if rec.previous_sample!=rec.sample:
-		rec.v.visuals.global_transform=rec.previous_sample.interpolate_with(rec.sample,fraction)
-	elif rec.v.visuals.transform!=Transform3D.IDENTITY:
-		rec.v.visuals.transform=Transform3D.IDENTITY
-	if rec.previous_chase!=rec.chase:
+	if rec.seat==0:
+		if rec.previous_sample!=rec.sample:
+			rec.v.visuals.global_transform=rec.previous_sample.interpolate_with(rec.sample,fraction)
+		elif rec.v.visuals.transform!=Transform3D.IDENTITY:
+			rec.v.visuals.transform=Transform3D.IDENTITY
+		var a=rec.previous_parts; var b=rec.parts
+		if a!=b:
+			rec.v.pose_parts(Vector4(lerp_angle(a.x,b.x,fraction),lerp_angle(a.y,b.y,fraction),lerpf(a.z,b.z,fraction),lerpf(a.w,b.w,fraction)))
+	if p.local and rec.previous_chase!=rec.chase:
 		p.camera.global_transform=rec.previous_chase.interpolate_with(rec.chase,fraction)
 
 static func clearance(space,q,anchor: Vector3,face: Basis,gap: float) -> float:

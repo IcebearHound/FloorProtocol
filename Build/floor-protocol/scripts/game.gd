@@ -4,7 +4,8 @@ const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.24.0-dev.20261229"
 # Passenger branches use epoch-bound input and acknowledge the reception film.
-const NETWORK_PROTOCOL = 118
+# Separate, timestamped motion samples for occupied rides and flying drones.
+const NETWORK_PROTOCOL = 120
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -1273,8 +1274,8 @@ func _test_monitor_ack(ch: int,mark_seen: bool,result: String):
 	if mark_seen and result=="live" and state.monitor_marks.has(id) and probe.get("by",0)==id and probe.get("result","")=="live":
 		net_monitor_acks[id]=true
 
-# One small datagram for the entire team. No inventories, story, compression
-# or reliable backlog. Preserve the guest's sample spacing across both hops.
+# Send only motion at this cadence. Walking and ridden vehicles each fit
+# in a single datagram and neither waits for a reliable story update.
 func _tick_walk(delta: float,residential: bool):
 	walk_clock+=delta
 	if walk_clock<Walk.INTERVAL: return
@@ -1295,12 +1296,25 @@ func _tick_walk(delta: float,residential: bool):
 		poses.append(p.position if p.local else p.target_pos)
 		var flags=int(p.grounded)+2*int(p.crouching)+4*int(p.flashlight)
 		poses.append(Vector3(p.yaw,p.pitch,flags))
-	if keys.is_empty(): return
+	var riding=campaign.rides.motion_samples() if residential and not campaign.rides.riders.is_empty() else []
+	var flying=campaign.aircraft.motion_samples() if residential and not campaign.aircraft.rigs.is_empty() else []
+	var vehicles=not riding.is_empty() or not flying.is_empty()
+	if keys.is_empty() and not vehicles: return
 	var epoch=campaign.session_clock_epoch if residential else -1
 	var sequence=campaign.session_clock_sequence if residential else snapshot_sequence
 	for id in peers:
 		if not residential or campaign.ready_peers.has(id):
-			_walk_frame.rpc_id(id,state.seed,epoch,sequence,keys,poses)
+			if not keys.is_empty(): _walk_frame.rpc_id(id,state.seed,epoch,sequence,keys,poses)
+			if vehicles: _vehicle_frame.rpc_id(id,state.seed,epoch,sequence,state.elapsed,riding,flying)
+
+@rpc("authority","call_remote","unreliable_ordered",6)
+func _vehicle_frame(round_seed: int,epoch: int,sequence: int,elapsed: float,riding: Array,flying: Array):
+	if authority or phase!="playing" or state.get("seed")!=round_seed: return
+	if not is_instance_valid(campaign) or not campaign.active or campaign.receiving_boot or campaign.paused or campaign.failure: return
+	if epoch!=campaign.session_clock_epoch or sequence<campaign.received_clock_sequence or not is_finite(elapsed) or elapsed<0.: return
+	if riding.size()>8 or flying.size()>8: return
+	campaign.rides.receive_motion(elapsed,riding)
+	campaign.aircraft.receive_motion(elapsed,flying)
 
 @rpc("authority","call_remote","unreliable_ordered",5)
 func _walk_frame(round_seed: int,epoch: int,sequence: int,keys: PackedInt32Array,poses: PackedVector3Array):

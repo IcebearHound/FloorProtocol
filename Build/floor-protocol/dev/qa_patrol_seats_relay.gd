@@ -23,6 +23,9 @@ func joined(label: String) -> bool:
 	write(side+"-"+label)
 	return await wait_for(func(): return marked(("guest-" if host else "host-")+label),"both: "+label,105.)
 
+func ahead_of_chapter(track) -> bool:
+	return track!=null and not track.samples.is_empty() and track.samples.back().time>c.public.session_clock.elapsed+.001
+
 func play_scene():
 	p=game.local_player; game.pointer.engaged=true
 	await step(14)
@@ -61,6 +64,7 @@ func play_scene():
 	if not await wait_for(func(): return v.seats[0]==guest_id,"guest drives",34.): return
 	if host: await take()
 	if not await wait_for(func(): return v.seats==[guest_id,1],"host is passenger",34.): return
+	if not host and not await wait_for(func(): return ahead_of_chapter(v.playback),"fast poses between snapshots with neither player walking",10.): return
 	await step(32)
 	for id in [guest_id,1]:
 		var passenger=game.players[id]

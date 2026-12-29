@@ -58,6 +58,26 @@ func snapshot() -> Dictionary:
 	for key in vehicles: out[key]=vehicles[key].snapshot()
 	return out
 
+func motion_samples() -> Array:
+	var out=[]
+	for id in riders:
+		var rec=riders[id]
+		if rec.seat!=0: continue
+		var v=rec.v; var m=v.motion
+		# A quaternion preserves the contact slope without shipping the
+		# full basis in every packet, even with eight pilots in the room.
+		out.append([id,v.generation,v.frame.origin,v.frame.basis.get_rotation_quaternion(),Vector4(m.steer,m.bank,m.pitch,m.tilt),m.speed])
+	return out
+
+func receive_motion(at: float,rows: Array):
+	# Only the ordinary chapter snapshot can create a vehicle or assign a
+	# seat. A delayed fast packet must not revive an old trip or driver.
+	for row in rows:
+		if not row is Array or row.size()!=6: continue
+		var rec=riders.get(row[0])
+		if rec==null or rec.seat!=0 or rec.v.generation!=row[1]: continue
+		rec.v.playback.push(at,Transform3D(Basis(row[3]),row[2]),row[4],row[5])
+
 func receive(positions: Dictionary):
 	if c.game.authority: return
 	var rows=c.public.get("ride_frames",{})
@@ -66,11 +86,12 @@ func receive(positions: Dictionary):
 		return
 	road.setup(c)
 	var occupied={}
+	var at=float(c.public.session_clock.elapsed)
 	for key in rows:
 		var row=rows[key]
 		var v=vehicles.get(key)
 		if v==null: v=create(key,row[0])
-		v.receive(row)
+		v.receive(row,at)
 		for i in v.seats.size():
 			var id=int(v.seats[i])
 			if id>0 and c.game.players.has(id): occupied[id]=[v,i]

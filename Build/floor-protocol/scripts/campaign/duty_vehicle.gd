@@ -4,6 +4,7 @@ extends RefCounted
 const Motion=preload("res://scripts/campaign/ride_motion.gd")
 const FLEET="res://assets/rides/community_set.scn"
 const HERITAGE="res://assets/rides/watch_round.scn"
+static var motors={}
 var key=""
 var motor=false
 var body: StaticBody3D
@@ -11,8 +12,7 @@ var footprint: AABB
 var visuals: Node3D
 var model: Node3D
 var frame: Transform3D
-var next_frame: Transform3D
-var target_age=0.
+var playback=preload("res://scripts/campaign/vehicle_playback.gd").new()
 var motion=Motion.new()
 var seats=[0]
 var generation=0
@@ -34,6 +34,9 @@ var front: MeshInstance3D
 var rear: MeshInstance3D
 var steering: Node3D
 var stand: Node3D
+var parts=Vector4.ZERO
+var wheel_yaw=0.
+var differential=0.
 var warm=-1
 var dismount=[false,false]
 
@@ -89,7 +92,7 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 		mark_bay(chapter)
 		ground_shadow()
 		engine=AudioStreamPlayer3D.new()
-		engine.stream=drive_loop(); engine.bus="SFX"
+		engine.stream=drive_loop(motor); engine.bus="SFX"
 		engine.max_distance=32. if motor else 10.
 		engine.unit_size=3.5; engine.attenuation_filter_cutoff_hz=3500
 		body.add_child(engine)
@@ -166,8 +169,9 @@ func under_gate(leaf: Transform3D,size: Vector3) -> bool:
 	return AABB(-size*.5,size).intersects(box)
 
 func relocate(at: Transform3D):
-	frame=at; next_frame=at; target_age=0.
+	frame=at; playback.samples.clear()
 	motion.yaw=atan2(frame.basis.z.x,frame.basis.z.z); motion.stop()
+	wheel_yaw=motion.yaw
 	# Opening a gate on foot must not reset the odometer or clear a
 	# collision. A new trip begins at delivery, recovery or recall.
 	meters=0.; clean=true
@@ -251,36 +255,56 @@ func glide(road,travel: Vector3,direction: float,step: float,ignore: Array[RID])
 func snapshot() -> Array:
 	return [frame,seats.duplicate(),generation,motion.speed,motion.steer,motion.bank,motion.pitch,motion.tilt,motion.brake,motion.cut,meters,clean,bump,parking]
 
-func receive(row: Array):
-	next_frame=row[0]; target_age=0.
-	if generation!=row[2] or frame.origin.distance_to(next_frame.origin)>4. or row[1][0]==0: frame=next_frame
+func receive(row: Array,at: float):
+	# Seat ownership and transaction flags are immediate, even if the
+	# authority published them in the very same tick as a motion sample.
+	if generation!=row[2] or seats[0]!=row[1][0] or row[1][0]==0: playback.samples.clear()
 	seats=row[1].duplicate(); generation=row[2]
-	motion.speed=row[3]; motion.steer=row[4]; motion.bank=row[5]; motion.pitch=row[6]
-	motion.tilt=row[7]; motion.brake=row[8]; motion.cut=row[9]
+	motion.brake=row[8]; motion.cut=row[9]
 	meters=row[10]; clean=row[11]; bump=row[12]; parking=row[13]
+	playback.push(at,row[0],Vector4(row[4],row[5],row[6],row[7]),row[3])
+	if playback.samples.size()==1: apply_motion()
+
+func apply_motion():
+	frame=playback.frame
+	motion.yaw=atan2(frame.basis.z.x,frame.basis.z.z)
+	motion.speed=playback.speed
+	motion.steer=playback.controls.x; motion.bank=playback.controls.y
+	motion.pitch=playback.controls.z; motion.tilt=playback.controls.w
 
 func interpolate(dt: float):
-	# Follow the existing ordered campaign clock. Allow at most one small
-	# extrapolation step on a lost packet, then hold the last contact plane.
-	target_age+=dt
-	var sample=next_frame
-	sample.origin-=sample.basis.z*motion.speed*minf(.073,target_age)
-	frame=frame.interpolate_with(sample,1.-exp(-17.*dt))
-	motion.yaw=atan2(frame.basis.z.x,frame.basis.z.z)
-	motion.roll+=motion.speed*dt
+	var previous=playback.frame
+	playback.advance(dt)
+	apply_motion()
+	var travel=frame.origin-previous.origin
+	var distance=-travel.dot((previous.basis.z+frame.basis.z).normalized())
+	motion.roll=fposmod(motion.roll+distance,TAU*10.56)
+
+# Wheel phases, lean and fork angle are sampled with the chassis. Interpolate
+# phases around the short arc, including when the odometer wraps.
+func pose_parts(pose: Vector4):
+	front.rotation.x=pose.x; rear.rotation.x=pose.y
+	if motor:
+		model.rotation.z=pose.z
+		steering.basis=Basis(Vector3(0,.86,.51).normalized(),pose.w)
+	else:
+		model.rotation.x=pose.z
 
 func display(suspended: bool):
 	if body.global_transform!=frame: body.global_transform=frame
 	var active=seats[0]!=0
 	if not active or suspended: visuals.transform=Transform3D.IDENTITY
 	if motor:
-		model.rotation.z=-motion.bank
-		steering.basis=Basis(Vector3(0,.86,.51).normalized(),-motion.steer*lerpf(.36,.065,smoothstep(0.,10.,absf(motion.speed))))
+		var fork=-motion.steer*lerpf(.36,.065,smoothstep(0.,10.,absf(motion.speed)))
+		parts=Vector4(-motion.roll/.33,-motion.roll/.32,-motion.bank,fork)
 		stand.visible=not active
-		front.rotation.x=-motion.roll/.33; rear.rotation.x=-motion.roll/.32
 	else:
-		model.rotation.x=-motion.pitch*.75
-		front.rotation.x=-motion.roll/.132+motion.yaw*2.55; rear.rotation.x=-motion.roll/.132-motion.yaw*2.55
+		# Integrate the wheel difference across north; multiplying the
+		# wrapped absolute heading makes both wheels kick at +/- pi.
+		differential=fposmod(differential+angle_difference(wheel_yaw,motion.yaw)*2.55,TAU)
+		wheel_yaw=motion.yaw
+		parts=Vector4(-motion.roll/.132+differential,-motion.roll/.132-differential,-motion.pitch*.75,0.)
+	pose_parts(parts)
 	var brightness=1 if active else 0
 	if active and (motion.brake or parking): brightness=2
 	if brightness!=warm:
@@ -300,14 +324,15 @@ func display(suspended: bool):
 
 # A seamless mechanical loop: uneven exhaust pulses or an electric whine,
 # pitched by wheel speed and spatialized at the chassis through the SFX bus.
-func drive_loop() -> AudioStreamWAV:
+static func drive_loop(bike: bool) -> AudioStreamWAV:
+	if motors.has(bike): return motors[bike]
 	var sound=AudioStreamWAV.new()
 	var rate=16000
 	var samples=PackedByteArray(); samples.resize(rate*2)
 	for i in rate:
 		var t=TAU*i/rate
 		var wave=0.
-		if motor:
+		if bike:
 			var pulse=fposmod(t*31.,TAU)
 			var beat=sin(t*62.+.31*sin(t*31.))
 			wave=beat*.58+sin(t*124.)*.21+sin(t*188.)*.08+exp(-pulse)*sin(t*310.)*.13
@@ -316,4 +341,5 @@ func drive_loop() -> AudioStreamWAV:
 		samples.encode_s16(i*2,roundi(wave*30000.))
 	sound.data=samples; sound.mix_rate=rate; sound.format=AudioStreamWAV.FORMAT_16_BITS
 	sound.loop_mode=AudioStreamWAV.LOOP_FORWARD; sound.loop_end=rate
+	motors[bike]=sound
 	return sound

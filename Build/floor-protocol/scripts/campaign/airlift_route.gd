@@ -6,6 +6,7 @@ const OVERHEAD=7.8
 const TOUCHDOWN=12.0
 const DEPARTED=20.0
 var fleet={}
+var flight_time=0.
 
 static func dispatch(row: Dictionary,now: float):
 	row.status="airborne"; row["flight_at"]=now
@@ -52,11 +53,19 @@ func draw(delivery,dt: float):
 	if not delivery.operating(state) or not is_instance_valid(delivery.rush_box):
 		if not fleet.is_empty(): clear()
 		return
+	# The route is deterministic. Between host clocks advance its visual
+	# time, not a fresh chase towards the last reported position. Only
+	# the host's order status can release the parcel at touchdown.
+	var now=float(state.total_time)
+	if c.game.authority or fleet.is_empty() or absf(now-flight_time)>.4:
+		flight_time=now
+	else:
+		flight_time=minf(now+.2,flight_time+dt)
 	var live={}
 	for row in state.five_day.get("delivery",{}).get("orders",[]):
 		if not row.has("flight_at") or row.status=="refunded": continue
-		var t=progress(row,float(state.total_time))
-		if t>=DEPARTED: continue
+		if progress(row,now)>=DEPARTED: continue
+		var t=progress(row,flight_time)
 		var key=int(row.id)
 		live[key]=true
 		var start=delivery.station_parcel.position+Vector3.UP*2.
@@ -74,8 +83,7 @@ func draw(delivery,dt: float):
 		var angle=lerp_angle(heading,0.,smoothstep(7.7,9.8,t))+PI*smoothstep(13.9,15.7,t)
 		if t>15.7: angle=lerp_angle(PI,heading+PI,smoothstep(15.7,16.5,t))
 		craft.rotation=Vector3(-.18*clampf(Vector2(motion.x,motion.z).length()/10.,0.,1.),angle,0.)
-		craft.position=pos if c.game.authority or not craft.has_meta("seen") else craft.position.lerp(pos,minf(1.,dt*21.))
-		craft.set_meta("seen",true)
+		craft.position=pos
 		craft.animate(dt,motion.length(),row.status=="airborne",t>=OVERHEAD and t<14.)
 		craft.motor.volume_db=-8.-36.*smoothstep(18.8,DEPARTED,t)
 	for key in fleet.keys():

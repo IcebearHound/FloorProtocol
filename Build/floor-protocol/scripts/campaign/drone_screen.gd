@@ -5,9 +5,35 @@ const Power=preload("res://scripts/campaign/drone_power.gd")
 const Dock=preload("res://scripts/campaign/drone_dock.gd")
 const Deck=preload("res://scripts/campaign/drone_hud.gd")
 const ZOOM_FOV={1:74.,2:41.3,4:21.35}
+
+# The lens uses the same two ticks as the visible airframe, but remains
+# level when it banks. Only the selected feed owns a render callback.
+class FlightLens extends Camera3D:
+	var tick=-1
+	var before: Transform3D
+	var target: Transform3D
+	var before_fov=0.
+	var target_fov=0.
+
+	func follow(pose: Transform3D,zoom_fov: float,dt: float):
+		var now=Engine.get_physics_frames()
+		var snap=tick!=now-1 or target.origin.distance_squared_to(pose.origin)>1.
+		before=pose if snap else target
+		target=pose; tick=now
+		before_fov=zoom_fov if snap else target_fov
+		target_fov=lerpf(before_fov,zoom_fov,1.-exp(-dt*16.)) if absf(before_fov-zoom_fov)>.01 else zoom_fov
+		if snap:
+			global_transform=target; fov=target_fov
+
+	func _process(_dt: float):
+		if tick!=Engine.get_physics_frames(): return
+		var fraction=clampf(Engine.get_physics_interpolation_fraction(),0.,1.)
+		global_transform=before.interpolate_with(target,fraction)
+		if fov!=target_fov: fov=lerpf(before_fov,target_fov,fraction)
+
 var hud: Control
 var c
-var camera: Camera3D
+var camera: FlightLens
 var previous: Camera3D
 var airframe: Node3D
 var watch=""
@@ -268,11 +294,11 @@ func control(rows: Dictionary,dt: float):
 		last_motion=motion; last_boost=boost; last_pan=pan
 	hud.boosted=boost and motion!=Vector3.ZERO
 
-func optics(craft: Node3D,row: Dictionary,dt: float):
+func optics(craft,dt: float):
 	var fresh=not is_instance_valid(camera)
 	if fresh:
 		previous=c.get_viewport().get_camera_3d()
-		camera=Camera3D.new(); camera.name="FlightLens"
+		camera=FlightLens.new(); camera.name="FlightLens"
 		camera.near=.045; camera.far=240.; camera.cull_mask=5
 		camera.environment=c.device_optical_environment()
 		c.add_child(camera)
@@ -280,13 +306,11 @@ func optics(craft: Node3D,row: Dictionary,dt: float):
 		camera.make_current()
 	# A level optical axis, independent of the body bank. Blend across north
 	# along the shortest arc, including when remote snapshots wrap at +/- pi.
-	var weight=1. if fresh else 1.-exp(-dt*(32. if c.game.authority else 18.))
-	hud.yaw=lerp_angle(hud.yaw,row.yaw,weight)
-	hud.pitch=lerpf(hud.pitch,row.pitch,weight)
+	var weight=1. if fresh else 1.-exp(-dt*32.)
+	hud.yaw=lerp_angle(hud.yaw,craft.rotation.y,weight)
+	hud.pitch=lerpf(hud.pitch,craft.gimbal,weight)
 	var basis=Basis(Vector3.UP,hud.yaw)*Basis(Vector3.RIGHT,hud.pitch)
-	camera.global_transform=Transform3D(basis,craft.global_position-basis.z*.12)
-	var goal=float(ZOOM_FOV[hud.zoom])
-	if fresh or absf(camera.fov-goal)>.01: camera.fov=goal if fresh else lerpf(camera.fov,goal,1.-exp(-dt*16.))
+	camera.follow(Transform3D(basis,craft.global_position-basis.z*.12),ZOOM_FOV[hud.zoom],dt)
 
 func tick(link,rows: Dictionary,dt: float):
 	if not is_instance_valid(hud): return
@@ -306,7 +330,7 @@ func tick(link,rows: Dictionary,dt: float):
 	var craft=link.rigs[watch]
 	var row=rows[watch]
 	var old_yaw=hud.yaw; var old_pitch=hud.pitch
-	optics(craft,row,dt)
+	optics(craft,dt)
 	if absf(hud.yaw-old_yaw)+absf(hud.pitch-old_pitch)>.0001: hud.queue_redraw()
 	sample_in-=dt
 	if sample_in>0.: return

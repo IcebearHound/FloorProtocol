@@ -16,6 +16,13 @@ var phase=0.
 var elapsed=0.
 var courier=false
 var warning=0
+var gimbal=0.
+var tilt=Vector3.ZERO
+var tick=-1
+var previous: Transform3D
+var target: Transform3D
+var previous_tilt=Vector3.ZERO
+var previous_phase=0.
 
 static func engine() -> AudioStreamWAV:
 	if motor_sound: return motor_sound
@@ -85,6 +92,7 @@ static func airframe() -> Node3D:
 
 func mount(parent: Node3D,delivery: bool):
 	courier=delivery
+	set_process(false)
 	parent.add_child(self)
 	frame=airframe()
 	add_child(frame)
@@ -117,13 +125,26 @@ func show_charge(charge: float):
 	beacon.light_color=Color("ff4d33") if band==2 else Color("ffae36") if band==1 else Color("8defff")
 
 func park(loaded: bool):
+	set_process(false)
+	tick=-1
 	motor.stream_paused=true
 	beacon.visible=false
 	parcel.visible=loaded
+	tilt=Vector3.ZERO
 	frame.rotation=Vector3.ZERO
 	for lamp in markers: lamp.visible=false
 
-func animate(dt: float,speed: float,loaded: bool,landing=false):
+func animate(dt: float,speed: float,loaded: bool,landing=false,bank=Vector3.ZERO):
+	# The pilot and courier set an absolute pose on every simulation tick.
+	# Never read a partially drawn frame back into flight or navigation.
+	var now=Engine.get_physics_frames()
+	var snap=tick!=now-1 or target.origin.distance_squared_to(position)>1.
+	previous=transform if snap else target
+	target=transform; tick=now
+	previous_tilt=tilt
+	tilt=tilt.lerp(bank,1.-exp(-dt*10.))
+	previous_phase=phase
+	set_process(true)
 	beacon.visible=true
 	parcel.visible=loaded
 	elapsed+=dt
@@ -132,6 +153,13 @@ func animate(dt: float,speed: float,loaded: bool,landing=false):
 	phase=fmod(phase+dt*rpm*47.,TAU)
 	var beat=fmod(elapsed,.68)
 	for i in 4:
-		blades[i].rotation.y=phase*(1 if i in [0,3] else -1)
 		markers[i].visible=fmod(beat+(i%2)*.34,.68)<.38
 	beacon.light_energy=(1.2 if landing else .18)+(1.4 if beat<.09 or beat>.16 and beat<.24 else 0.)
+
+func _process(_dt: float):
+	if not visible or tick!=Engine.get_physics_frames(): return
+	var fraction=clampf(Engine.get_physics_interpolation_fraction(),0.,1.)
+	if previous!=target: transform=previous.interpolate_with(target,fraction)
+	frame.rotation=previous_tilt.lerp(tilt,fraction)
+	var spin=lerp_angle(previous_phase,phase,fraction)
+	for i in 4: blades[i].rotation.y=spin*(1 if i in [0,3] else -1)

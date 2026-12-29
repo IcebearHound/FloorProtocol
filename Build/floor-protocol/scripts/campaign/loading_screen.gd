@@ -812,7 +812,19 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		var warm_floor=not game.facility_ready and ResourceLoader.exists(FLOOR)
 		if warm_floor and request_resources([FLOOR],0)!=OK:
 			finish(false); game.hud.notify("读取设施失败，请重新入住。",8); return false
+		# Build the three immutable motor loops alongside phone warmup,
+		# not in the input tick that buys a bike or launches a drone.
+		var motors=-1
+		if path==SCENES[0]:
+			var ground=load("res://scripts/campaign/duty_vehicle.gd")
+			var air=load("res://scripts/campaign/airlift_rig.gd")
+			var prepare=func():
+				ground.drive_loop(false); ground.drive_loop(true); air.engine()
+			motors=WorkerThreadPool.add_task(prepare,false,"Vehicle audio")
 		await game.campaign.handbook.phone.warmup(self,ticket,preloading)
+		if motors>=0:
+			while not WorkerThreadPool.is_task_completed(motors): await get_tree().process_frame
+			WorkerThreadPool.wait_for_task_completion(motors)
 		if ticket!=generation: return false
 		if warm_floor and not await read_resources([FLOOR],ticket): return false
 	if ticket!=generation: return false
@@ -841,6 +853,9 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		if assemble_neighborhood:
 			var portrait=load("res://scripts/campaign/surveillance_impostor.gd").PORTRAIT_PATH
 			if ResourceLoader.exists(portrait): paths.append(portrait)
+			paths.append(load("res://scripts/campaign/duty_vehicle.gd").kit_path())
+			var airframe=load("res://scripts/campaign/airlift_rig.gd").SKIN
+			if ResourceLoader.exists(airframe): paths.append(airframe)
 		var prepared=load("res://scripts/campaign/offline_preparation.gd").path()
 		if startup_package_path.is_empty() and ResourceLoader.exists(prepared): paths.append(prepared)
 		# The paged shell already contains the gate shapes, fitted cabinets,

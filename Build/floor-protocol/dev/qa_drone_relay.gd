@@ -63,6 +63,7 @@ func play_scene():
 		await step(6)
 	check(deck.live and link.screen.watch==owner and link.screen.camera.is_current(),"both view guest lens")
 	check(deck.own!=host and deck.buttons.has("DronePack")!=host,"only guest has controls")
+	if not host and not await wait_for(func(): return ahead_of_chapter(link.tracks.get(owner)),"fast flight poses between snapshots",10.): return
 	check(deck.energy>45. and deck.energy<=53.5 and deck.seconds>0 and deck.serial==1,"both receivers read the same airframe")
 	check(deck.battery<70 if host else deck.battery>70,"the phone meter belongs to the viewer")
 	if host:
@@ -92,6 +93,7 @@ func play_scene():
 	if not await joined("docked"): return
 	if not host: deck.buttons.DronePack.pressed.emit()
 	if not await wait_for(func():return link.rigs.is_empty(),"recall replicated",45.): return
+	check(link.tracks.is_empty(),"recall retires flight playback")
 	if not await wait_for(func():return not deck.live and link.screen.camera==null,"both leave guest lens",10.): return
 	c.close_panel()
 	check(link.Power.selected(c.public.physical_items,owner).charge<20.,"flat battery survives guest recovery")
