@@ -72,6 +72,8 @@ FINISH = {
     'Wick': ('', .45, .06, 1.63, 0., 5),
     'Furnace': ('', .61, .13, 2.8, 0., 3),
     'Dawn': ('rain_limewash', .84, .0, .63, .0, 0),
+    'Station': ('check_survey', .36, .123, .305, .061, 0),
+    'Storey': ('check_levels', .39, .103, .247, .06, 0),
     'ReturnSign': ('check_return_signs', .33, .143, .68, .044, 0),
     'Circular': ('check_notices', .64, .01, .205, .038, 0),
     'Interlock': ('check_interlock', .442, .122, .238, .073, 0),

@@ -108,7 +108,7 @@ func define():
 # corridor schedule, patrol routes, printed maps and evacuation mesh.
 const Section=preload("res://scripts/campaign/safe07_levels.gd")
 func contains(point: Vector2) -> bool:
-	if Section.QUEUE.has_point(point) or Section.SERVICE.has_point(point) or Section.LOWER.has_point(point): return true
+	if Section.SHAFT.has_point(point) or Section.QUEUE.has_point(point) or Section.SERVICE.has_point(point) or Section.LOWER.has_point(point): return true
 	for z in zones:
 		if Geometry2D.is_point_in_polygon(point,z.poly): return true
 	# corridor() always emits axis-aligned rectangles, in min/max order.
@@ -124,6 +124,8 @@ func name_passage(bounds: Rect2,title: String,flooring="concrete"):
 func at(pos: Vector3) -> Dictionary:
 	if Section.QUEUE.has_point(Vector2(pos.x,pos.z)):
 		return {"id":"refund","title":"退号复核","ch":0,"wall":"plaster","floor":"tile","color":Color("31588c")}
+	if Section.SHAFT.has_point(Vector2(pos.x,pos.z)):
+		return {"id":"sounding","title":"沉降观测梯","ch":0,"wall":"concrete","floor":"concrete","color":Color("9e5f42")}
 	if Section.unlisted(pos):
 		return {"id":"counterfoil","title":"留置底联" if Section.LOWER.has_point(Vector2(pos.x,pos.z)) else "西干管","ch":0,"wall":"concrete","floor":"tile","color":Color("985332")}
 	var point=Vector2(pos.x,pos.z)

@@ -70,6 +70,9 @@ func ramp(p: Vector3,side: float,w: float):
 	var piece=stock.piece("check_flight",room,p)
 	piece.rotation.y=0. if side>0. else PI
 	piece.scale.z=w/2.16
+	ramp_support(p,side,w)
+
+func ramp_support(p: Vector3,side: float,w: float):
 	var length=Vector2(L.RUN,RISE).length()
 	var angle=-side*atan(RISE/L.RUN)
 	var center=p+Vector3(side*L.RUN*.5,-RISE*.5,0.)
@@ -244,18 +247,43 @@ func straight(r: Dictionary):
 		elif r.tag==5: plaque_at(stop+Vector3.UP*1.681,yaw,1,r.tag,1.155)
 		else: plaque_at(stop+Vector3(-1.373,.342,0)+Vector3.UP*1.773,yaw,1,r.tag,.853)
 	if r.tag==5:
-		partition(L.corner(r,length,-.61,0.),Vector3(.194,7.39,span*2.))
 		partition(L.corner(r,length-1.66,.91,span),Vector3(3.32,4.18,.17))
 	for i in 2:
 		var x=r.first*.5 if not i else end+.549
 		var c=L.corner(r,x,-i*L.RISE,0.)
 		plaque_at(c+Vector3(0,1.706,-span+.133),0.,0,r.upper+i-1,.611)
 		sconce(c+Vector3(0,2.363,-span+.121),0.)
+		if r.tag==5 and i:
+			var point=L.corner(r,length-.13,-L.RISE+2.557,.011)
+			box(point,Vector3(.126,.431,1.625),OXIDE,BRUSH)
+			for side in [-1,1]:
+				rod(point+Vector3(0,.201,side*.613),point+Vector3(0,.397,side*.613),.014,ALLOY,BRUSH)
+			# Looking east from the survey flight, +Z is on the right.
+			Press.face(room,point+Vector3.LEFT*.065,Vector2(1.568,.387),"survey",Press.tile([0,887,1774],[0,222,444,665,887],7),Basis(Vector3.UP,-PI*.5),.32)
+			Press.face(room,point+Vector3.RIGHT*.065,Vector2(1.569,.389),"reverse",Press.tile([0,887,1774],[0,223,444,665,887],2),Basis(Vector3.UP,PI*.5),.29)
 		var high=.0 if not i else L.RISE
 		if high:
 			partition(L.corner(r,length,COVER-RISE,0),Vector3(.11,high,span*2.),CONCRETE,"")
 		else:
 			partition(L.corner(r,0.,-RISE,0),Vector3(.11,L.RISE,span*2.),CONCRETE,"")
+
+func series(model: String,frames: Array):
+	var pilot=stock.piece(model,room)
+	for sheet in pilot.find_children("*","MeshInstance3D",true,false):
+		var local=pilot.global_transform.affine_inverse()*sheet.global_transform
+		var repeated=MultiMesh.new()
+		repeated.transform_format=MultiMesh.TRANSFORM_3D
+		repeated.mesh=sheet.mesh
+		repeated.instance_count=frames.size()
+		for i in frames.size():
+			repeated.set_instance_transform(i,frames[i]*local)
+		var layer=MultiMeshInstance3D.new()
+		layer.multimesh=repeated
+		layer.material_override=sheet.material_override
+		layer.cast_shadow=sheet.cast_shadow
+		layer.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		room.add_child(layer)
+	pilot.free()
 
 func light_well():
 	var c=Vector3(.50,-4.69,-43.94)

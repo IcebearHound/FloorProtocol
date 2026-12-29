@@ -268,6 +268,8 @@ func sightlines():
 		"going_down":[Vector3(1.64,1.64,-16.33),Vector3(6.38,1.66,-17.44)],
 		"cross_landing":[Vector3(-1.36,1.64,-43.79),Vector3(2.277,1.66,-43.94)],
 		"unit_lift":[Vector3(18.33,1.59,-44.8),Vector3(18.61,1.45,-48.45)],
+		"staff":[Vector3(-71.4,1.597,-60.657),Vector3(-66.4,1.614,-59.653)],
+		"depth":[Vector3(-71.62,1.609,-59.08),Vector3(-71.247,1.535,-61.30)],
 		"return_counter":[Vector3(74.684,1.612,-22.192),Vector3(78.149,1.473,-23.643)],
 		"return_terminal":[Vector3(40.23,1.61,-23.726),Vector3(45.038,1.492,-22.896)],
 		"carriage":[Vector3(-16.41,1.62,-62.33),Vector3(-11.47,1.4,-64.933)],
@@ -281,7 +283,8 @@ func sightlines():
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
 		if key=="return_terminal": game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
-		if key.begins_with("return_"): p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
+		if key in ["staff","depth"]: game.state.imprints={"sounding":{"at":game.state.elapsed-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":game.state.elapsed-2.}}}}
+		if key.begins_with("return_") or key in ["staff","depth"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
 		else: p.position=observer
 		trace.previous=-INF
 		trace.present(game)

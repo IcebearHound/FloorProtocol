@@ -33,6 +33,12 @@ const CARS=[
 const QUEUE=Rect2(25.7,-24.53,112.,3.04)
 const LOWER=Rect2(-35.6,-58.45,9.88,32.45)
 const SERVICE=Rect2(-35.6,-61.55,14.2,3.10)
+const TREADS=12
+const SHAFT_SPAN=RUN+1.74
+const SHAFT_RUNS=16
+const LIP=Vector3(-35.6,-12.6,-60.)
+const INTERVAL=Vector3(-SHAFT_SPAN,-HALF,0.)
+const SHAFT=Rect2(LIP.x-SHAFT_RUNS*SHAFT_SPAN,-61.55,SHAFT_RUNS*SHAFT_SPAN,3.10)
 
 static func datum(floor_number: int) -> float:
 	return -float(floor_number-1)*RISE
@@ -87,6 +93,10 @@ static func terrace(x: float,z: float) -> int:
 
 static func height(x: float,z: float) -> float:
 	if z> -14.97: return 0.
+	if x<LIP.x and SHAFT.has_point(Vector2(x,z)):
+		var gap=LIP.x-x
+		var n=floori(gap/SHAFT_SPAN)
+		return LIP.y-HALF*(n+clampf((gap-n*SHAFT_SPAN)/RUN,0.,1.))
 	var run=flight(Vector2(x,z))
 	if run.is_empty(): return datum(terrace(x,z))
 	var along=(x-run.x)*run.sign
@@ -121,13 +131,13 @@ static func private_floor(at: Vector3) -> bool:
 	return QUEUE.has_point(Vector2(at.x,at.z)) or unlisted(at)
 
 static func unlisted(at: Vector3) -> bool:
-	return at.x< -21.48 and at.z< -25.97 and (LOWER.has_point(Vector2(at.x,at.z)) or SERVICE.has_point(Vector2(at.x,at.z)))
+	return at.x< -21.48 and at.z< -25.97 and (LOWER.has_point(Vector2(at.x,at.z)) or SERVICE.has_point(Vector2(at.x,at.z)) or SHAFT.has_point(Vector2(at.x,at.z)))
 
 static func survey(point: Vector2) -> bool:
 	# Passenger-only hydraulic cars are never a short A* link across an
 	# open shaft. All three departments have fixed, step-only alternatives.
 	if in_car(point,.07)!=-1: return false
-	if QUEUE.has_point(point) or LOWER.has_point(point) or SERVICE.has_point(point): return false
+	if SHAFT.has_point(point) or QUEUE.has_point(point) or LOWER.has_point(point) or SERVICE.has_point(point): return false
 	for run in RETURNS:
 		if absf(point.y-run.z)>.27: continue
 		var x=(point.x-run.x)*run.sign
@@ -142,5 +152,5 @@ static func within_band(from: Vector3,to: Vector3,top: float) -> bool:
 		base=ceiling if from.y>ceiling-HALF else ceiling-RISE
 	# Jumping down a run is legal. The existing motion guard still checks
 	# takeoff, travel, air time, pitch and the complete swept body.
-	var extra=1.8 if not flight(Vector2(to.x,to.z)).is_empty() else 0.
+	var extra=1.8 if SHAFT.has_point(Vector2(to.x,to.z)) or not flight(Vector2(to.x,to.z)).is_empty() else 0.
 	return to.y>=base-.5 and to.y<=base+top+extra

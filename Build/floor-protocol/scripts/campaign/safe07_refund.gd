@@ -61,7 +61,9 @@ func install(map: Node3D,world):
 		var rail=stock.piece("check_exitbox",room,START+Vector3(HORIZON,2.512,0))
 		rail.rotation.y=side*PI*.5
 		rails.append(rail)
-	office_shell()
+	var bays=[]
+	for i in COUNT: bays.append(Transform3D(Basis.IDENTITY,place(i)))
+	series("check_wicket",bays)
 	stop=stock.piece("check_stop",room,END+Vector3.LEFT*1.22)
 	stop.rotation.y=-PI*.5
 	var shade=bulb(stop,Vector3(0,2.224,-2.321),2.457,"ffe0bb")
@@ -82,24 +84,7 @@ func install(map: Node3D,world):
 		counters.append({"rig":booth,"die":die,"paid":paid,"top":top,"rear":rear,"id":-1})
 		booth.hide()
 	finish()
-
-func office_shell():
-	var pilot=stock.piece("check_wicket",room)
-	for sheet in pilot.find_children("*","MeshInstance3D",true,false):
-		var local=pilot.global_transform.affine_inverse()*sheet.global_transform
-		var repeated=MultiMesh.new()
-		repeated.transform_format=MultiMesh.TRANSFORM_3D
-		repeated.mesh=sheet.mesh
-		repeated.instance_count=COUNT
-		for i in COUNT:
-			repeated.set_instance_transform(i,Transform3D(Basis.IDENTITY,place(i))*local)
-		var layer=MultiMeshInstance3D.new()
-		layer.multimesh=repeated
-		layer.material_override=sheet.material_override
-		layer.cast_shadow=sheet.cast_shadow
-		layer.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		room.add_child(layer)
-	pilot.free()
+	room.get_node("Millwork").visibility_range_end=0.
 
 static func bulb(parent: Node3D,at: Vector3,radius: float,tint: String) -> OmniLight3D:
 	var source=OmniLight3D.new()

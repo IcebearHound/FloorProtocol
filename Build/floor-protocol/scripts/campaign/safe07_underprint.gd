@@ -114,6 +114,11 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
+	if marks.has("sounding"):
+		var dial=marks.sounding
+		var text="一层记两跑，每跑十二级。往上走也在下沉，水准数最深到了 −%.2f 米。鞋印全朝上。"%(.1*(189+21*dial.deepest))
+		if dial.has("restored"): text+=" 我学着鞋印倒了十二步。灯再亮时，尽头的铁板那边还多走了一步。"
+		out["measure:sounding"]={"source":"B4 · 铜钉读数","text":text,"day":day}
 	if marks.has("refund"):
 		var ink="出口灯箱挂在能滑动的吊轨上。背后的窗口和前面一样多。旧须知上画了三组脚印，最后一个人站回了登记窗。"
 		if marks.refund.has("released"): ink="退掉了交接、问询、登记。三下落章以后，还有第四声。最后那张纸从值班员那边退了回来。"

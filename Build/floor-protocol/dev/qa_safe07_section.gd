@@ -6,6 +6,7 @@ const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Seal=preload("res://scripts/campaign/double_entry.gd")
+const Staff=preload("res://scripts/campaign/safe07_sounding.gd")
 const Refund=preload("res://scripts/campaign/safe07_refund.gd")
 const Resume=preload("res://scripts/campaign/safe07_vertical.gd")
 var q
@@ -36,6 +37,7 @@ func inspect(probe):
 	for r in L.RETURNS+[L.STRAIGHTS[0]]: survey(r)
 	conjugates()
 	await wickets()
+	await staff_walk()
 	for i in d.cars.size(): await freight(i)
 	await records()
 	g.state=snapshot
@@ -211,6 +213,51 @@ func wickets():
 	q.check(g.clear_line(p.position+Vector3.UP,mouth+Vector3.UP) and not g.clear_line(p.position+Vector3.UP,Refund.END+Vector3(2,1,0)),"only the original transfer corridor is open")
 	g.state=before; s=before
 	d.refund.tick(g)
+
+func contact(flight: int,dist: float,up: bool):
+	var x=L.LIP.x-flight*L.SHAFT_SPAN-dist
+	var place=L.ground(x,L.LIP.z)
+	q.face_at(place,place+Vector3.UP*1.64+(Vector3.RIGHT if up else Vector3.LEFT))
+	s.elapsed+=.16
+	d.sounding.tick(g)
+
+func staff_walk():
+	var before=s.duplicate(true)
+	s.imprints={}
+	for i in [0,7,15]:
+		for j in range(13):
+			var at=L.LIP+i*L.INTERVAL+Vector3(-L.RUN,-L.HALF,0)*j/12.
+			q.check(absf(L.height(at.x,at.z)-at.y)<.008 and q.free_at(at+Vector3.UP*.075) and q.on_floor(at),"survey flight %d step %d"%[i,j])
+	contact(0,4.53,false)
+	if not q.check(d.caught(s,p) and absf(Staff.phase(p.position)-6.-4.53/L.SHAFT_SPAN)<.01,"enter on the apron, keep the exact pitch"): return
+	for i in 6:
+		contact(9,4.615,false)
+		q.check(d.caught(s,p) and floori(Staff.phase(p.position))==6,"no bottom by going down")
+		contact(5,4.166,true)
+		q.check(d.caught(s,p) and floori(Staff.phase(p.position))==8,"no top by going up")
+	s.elapsed+=310.
+	d.sounding.tick(g)
+	q.check(d.caught(s,p) and s.imprints.sounding.deepest>6,"no timeout or fixed lap count")
+	contact(6,4.78,true)
+	for j in range(1,13): contact(7,.29*j,j!=8)
+	q.check(d.caught(s,p) and s.imprints.sounding.readers[p.peer_id].steps==0,"looking away breaks a partial circuit")
+	for j in range(1,6): contact(8,.29*j,true)
+	var saved=s.duplicate(true)
+	Resume.resume(saved)
+	q.check(saved.imprints.sounding.readers.is_empty() and saved.imprints.sounding.deepest>6,"no inherited gait on resume")
+	s=saved; g.state=s
+	for j in range(6,13): contact(8,.29*j,true)
+	q.check(d.caught(s,p),"resumed on a slope; no shortcut")
+	contact(8,4.89,true)
+	for j in 12: contact(9,.29*j,true)
+	q.check(d.caught(s,p) and s.imprints.sounding.readers[p.peer_id].steps==11,"eleven contacts are not twelve")
+	contact(9,L.RUN,true)
+	s.elapsed+=Staff.CUT+.07
+	d.sounding.tick(g)
+	await q.physics_frame; await q.physics_frame
+	q.check(not d.caught(s,p) and q.on_floor(p.position) and Staff.phase(p.position)<1. and not d.sounding.gate.disabled,"closed wall, open uphill route after twelve contacts")
+	g.state=before; s=before
+	d.sounding.tick(g)
 
 func records():
 	s.power_done=true; s.reception_done=true; s.orders[Seal.LOCK].done=true

@@ -13,7 +13,7 @@ const FALL=Rect2(-1.7,-21.31,8.87,8.44)
 static func cue(state: Dictionary,at: Vector3) -> String:
 	if not state.has("terraced"): return ""
 	var point=Vector2(at.x,at.z)
-	if L.SERVICE.has_point(point): return "sounding"
+	if L.SERVICE.has_point(point) or L.SHAFT.has_point(point): return "sounding"
 	if L.LOWER.has_point(point) or L.QUEUE.has_point(point): return "duplicate"
 	var book=state.get("imprints",{})
 	if DUCT.has_point(point): return "duplicate" if book.has("train") else "queue"
@@ -41,6 +41,9 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			retreat=maxf(retreat,swell(clock-state.get("double_entry",{}).get("echo_at",INF),3.48))
 		"sounding":
 			var water=book.get("water",{})
+			if L.SHAFT.has_point(Vector2(at.x,at.z)):
+				var staff=book.get("sounding",{})
+				return -13.*maxf(swell(clock-staff.get("at",INF),1.66),swell(clock-staff.get("restored",INF),3.09))
 			retreat=swell(clock-water.get("crossed",book.get("extra",INF)),1.87)
 			retreat=maxf(retreat,swell(clock-water.get("touch",INF),1.36))
 			retreat=maxf(retreat,swell(clock-water.get("restored",INF),2.475))
