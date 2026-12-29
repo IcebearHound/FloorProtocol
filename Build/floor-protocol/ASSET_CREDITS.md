@@ -240,6 +240,12 @@ HUD 的鸡腿、水滴、闪电为本工程自制 SVG 像素图标，与原包�
 训练与导航复用资产索引中的 Prinbles YetAnotherIcons（`Library/AssetPack/Inventory_Phone/Prinbles_YetAnotherIcons (beta) (9_7_2023)/RESOURCE_INDEX.md`），使用既有 `assets/ui/library_icons/` 中的 Player、Levels、SolidArrow-Right、Exclamation、Star、Podium 等；许可允许游戏内使用及修改，禁止独立再分发原素材。商品、宠物和任务图标延续各自既有来源与授权。评估了 Smart UI 与 Adwit 血条索引，本轮训练面板使用容器布局及可伸缩绘制的进度条，未引入额外图集切片。
 
 
+## 隔墙 · 槐荫里声场
+
+`assets/audio/through_wall/` 中的《值夜簿》（register）、《墙皮下》（plaster）、《空腔》（hollow）、《抽筋》（tendon）、《分诊》（triage）和《下行线》（downline）由本项目使用 OpenAI Sound 原创生成。六段配乐经均衡、低频声像校正与循环交叠剪辑，以 32 kHz 立体声 Ogg Vorbis 收录。
+
+同目录的楼板拖响、管道吞水、瓷杯震颤、刮墙、窗玻璃摩擦、电弧、钢丝颤响、搪瓷盘、推床轮和隧道风压由 OpenAI Sound 生成，经裁切、变速与动态调整，制成 24 kHz 单声道定位音效。
+
 ## 门外与停电配乐
 
 `assets/audio/behind07/` 中的《门外》（at_the_door）、《断路》（dead_circuit）和危险转场短音《崩弦》（bow_snap）由本项目使用 OpenAI Sound 原创生成。两段配乐经均衡、立体声调整和循环衔接处理，短音保留自然混响尾声，均以 32 kHz 立体声 Ogg Vorbis 收录。

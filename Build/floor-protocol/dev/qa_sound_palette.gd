@@ -9,6 +9,8 @@ const Hearing=preload("res://scripts/nearby_sounds.gd")
 
 class Room extends Node3D:
 	var sound: Node
+	var hud: Node
+	var campaign_loading={"busy":false}
 	var phase="playing"
 	var noise_cues=false
 	var campaign: Node
@@ -17,12 +19,26 @@ class Room extends Node3D:
 	var local_player: Node3D
 
 class Chapter extends Node:
+	const ORIGIN=Vector3.ZERO
+	var map_kind="home"
+	var map: Node3D
+	var targets={}
+	var life_view={"sleeping":false}
+	var five_day={"local_hold":"","exchange":self}
+	var c=self
 	var game: Node
 	var active=true
 	var paused=false
 	var failure=false
 	var public={}
 	var actions={"talking":{}}
+	func line() -> Dictionary: return {}
+
+class Listener extends Node3D:
+	var monitor=false
+	var hidden=false
+	var downed=false
+	var captured=false
 
 var room=Room.new()
 var sound=Sound.new()
@@ -43,7 +59,7 @@ func run():
 	root.audio_listener_enable_3d=true
 	root.add_child(room)
 	room.sound=sound; sound.game=room
-	room.local_player=Node3D.new(); room.add_child(room.local_player)
+	room.local_player=Listener.new(); room.add_child(room.local_player)
 	var camera=Camera3D.new(); room.local_player.add_child(camera); camera.make_current()
 	var listener=AudioListener3D.new(); room.local_player.add_child(listener); listener.make_current()
 	chapter.game=room; room.add_child(chapter)
@@ -51,7 +67,7 @@ func run():
 	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"):
 		sound.skill_check_sound("warning")
 		sound.handset_ring()
-		check(sound.samples.is_empty() and sound.effect_pool.is_empty() and sound.ui_audio.pool.is_empty(),"ordinary headless sessions must not open the audio bank")
+		check(sound.samples.is_empty() and sound.effect_pool.is_empty() and sound.ui_audio.pool.is_empty() and not sound.wall,"ordinary headless sessions must not open the audio bank")
 	else:
 		sound.drone.stop()
 		catalogue()
@@ -59,6 +75,7 @@ func run():
 			await mix()
 			interactions()
 			feedback()
+			await rooms()
 			await score()
 	room.free()
 	await process_frame
@@ -85,7 +102,10 @@ func catalogue():
 		check(sound.samples[key] is AudioStreamWAV and not sound.samples[key].stereo,"landing/tea cue: "+key)
 	for path in ["res://assets/steep/dry_cup.wav","res://assets/five-day/reversed_breath.wav","res://assets/audio/robot_break.wav"]:
 		check(load(path).get_length()>0.,"story cue: "+path)
-	for key in ["at_the_door","dead_circuit"]:
+	for key in Sound.Wall.LEVELS:
+		var clip=sound.samples["wall_"+key]
+		check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>2.,"isolated one shot: "+key)
+	for key in ["at_the_door","dead_circuit"]+Sound.Wall.THEMES:
 		var loop=sound.music_streams.get(key)
 		check(loop is AudioStreamOggVorbis and loop.loop and loop.get_length()>40. and loop.resource_path in warmed,"prewarmed music loop: "+key)
 	var accent=sound.music_sting.stream
@@ -176,6 +196,64 @@ func mix():
 	print("SOUND_MIX frames=",frames.size()," peak_db=",linear_to_db(peak)," discarded=",tap.get_discarded_frames())
 	check(frames.size()>1000 and tap.get_discarded_frames()==0 and peak>.002 and peak<.98,"mixed output silent, clipped or incomplete")
 
+func rooms():
+	var wall=sound.wall
+	wall.rng.seed=1229
+	room.campaign=chapter
+	var p=room.local_player
+	chapter.map=Node3D.new(); chapter.add_child(chapter.map)
+	chapter.map.set_meta("layout_revision","huaiyin-v6")
+	var buildings=Node3D.new(); buildings.name="Buildings"; chapter.map.add_child(buildings)
+	var house=Node3D.new(); house.name="HouseA"; buildings.add_child(house)
+	var desk=Node3D.new(); chapter.map.add_child(desk); desk.position=Vector3(38,1,0)
+	chapter.targets.five_medical_table=desk
+	check(wall.palette(chapter,Vector3.ZERO)==Sound.Wall.HOME and wall.palette(chapter,Vector3(20,0,0))==Sound.Wall.STREET,"home bounds separate the street")
+	check(wall.palette(chapter,desk.position)==Sound.Wall.WARD and wall.palette(chapter,Vector3.DOWN*4)==Sound.Wall.BELOW,"use the actual ward and underground positions")
+	var f={"event":"D1-01","done":{},"version":preload("res://scripts/campaign/five_day_rules.gd").VERSION}
+	chapter.public={"stage":"home","five_day":f}
+	room.phase="menu"
+	sound.update_music(.1)
+	check(sound.music_mode=="menu" and sound.music_a.stream==sound.music_streams.register,"menu uses the register theme")
+	room.phase="playing"
+	sound.music_duck_left=0.
+	sound.update_music(.1)
+	check(not wall.playing and wall.delay>=7. and sound.music_a.stream==sound.music_streams.plaster,"no load-time scare")
+	wall.delay=0.
+	room.ui_block=true; sound.update_music(.1)
+	room.ui_block=false; sound.update_music(.1)
+	check(not wall.playing and wall.delay>2.,"no catch-up after a popup")
+	var bus=AudioServer.get_bus_index("SFX")
+	var tap=AudioEffectCapture.new()
+	var slot=AudioServer.get_bus_effect_count(bus)
+	AudioServer.add_bus_effect(bus,tap)
+	for voice in sound.voices.duplicate(): voice.stop(); sound.finish_effect_voice(voice)
+	var last=""
+	for i in 3:
+		wall.delay=0.
+		sound.update_music(.12)
+		check(wall.playing and wall.previous in Sound.Wall.HOME and wall.previous!=last and wall.bus=="SFX" and wall.delay>=24.,"independent, spaced positional sounds without a repeat")
+		last=wall.previous
+		var start=wall.global_position
+		p.position.x+=.4; sound.update_music(.1)
+		check(wall.global_position==start,"the room, not the listener, holds the sound")
+		if i==0:
+			tap.clear_buffer()
+			await mixed(tap,.70)
+			var peak=0.
+			for frame in tap.get_buffer(tap.get_frames_available()): peak=maxf(peak,maxf(absf(frame.x),absf(frame.y)))
+			print("THROUGH_WALL ",last," peak_db=",linear_to_db(peak))
+			check(peak>.0001 and peak<.5,"spatial channel audible without clipping")
+		sound.duck_for_cue("door_knock",.5); sound.update_music(.22)
+		check(not wall.playing,"give a real knock the floor")
+		sound.music_duck_left=0.
+	AudioServer.remove_bus_effect(bus,slot)
+	f.done.repair_sms=true; wall.delay=0.; sound.update_music(.1)
+	check(not wall.playing,"a caller owns the listening window")
+	f.event="D1-02"; f.done={}; sound.update_music(.1); wall.delay=0.; sound.update_music(.1)
+	room.phase="menu"; sound.update_music(.1)
+	check(not wall.playing and wall.episode.is_empty(),"return to menu clears the room")
+	room.phase="playing"
+
 func score():
 	room.campaign=chapter
 	room.local_player=null
@@ -188,7 +266,7 @@ func score():
 	tap.buffer_length=1.
 	var slot=AudioServer.get_bus_effect_count(bus)
 	AudioServer.add_bus_effect(bus,tap)
-	for pair in [["D1-03","at_the_door"],["D2-04","dead_circuit"]]:
+	for pair in [["D1-01","plaster"],["D3-02","triage"],["D3-06","hollow"],["D3-04","tendon"],["E-02","downline"],["D1-03","at_the_door"],["D2-04","dead_circuit"]]:
 		f.event=pair[0]
 		sound.update_music(.01); sound.update_music(2.6)
 		check(sound.music_a.stream==sound.music_streams[pair[1]] and sound.music_a.bus=="Music" and not accent.playing,"ambient deck: "+pair[1])
