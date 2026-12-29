@@ -60,6 +60,7 @@ func install(map: Node3D,indoor_layer: int):
 		if not str(block.get_meta("building_id","")).begins_with("T"): continue
 		for facade in block.find_children("flat_*","MeshInstance3D",false,false):
 			roof.fit(facade,int(str(block.get_meta("building_id")).trim_prefix("T")))
+			if facade.has_node("RainGoods"): block.set_meta("rain_finishes",[facade.material_override])
 			towers.append(facade)
 	# Farther away the same facade atlas already has a distance pass.
 	# Reuse it, rather than redrawing the entire distant neighbourhood.

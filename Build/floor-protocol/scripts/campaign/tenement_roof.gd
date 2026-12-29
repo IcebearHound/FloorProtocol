@@ -17,7 +17,9 @@ var kit: BoxMesh
 var seed_value: int
 var poses: Array[Transform3D]=[]
 var tints: PackedColorArray
-var detail: PackedByteArray
+var detail: PackedColorArray
+var against=Vector3.ZERO
+var plane=0.
 
 func _init():
 	var enamel=ShaderMaterial.new()
@@ -39,6 +41,12 @@ func fit(facade: MeshInstance3D,number: int):
 	coat.set_shader_parameter("height",height)
 	coat.set_shader_parameter("elbow",elbow)
 	coat.set_shader_parameter("block",float(number))
+	var kind=str(facade.name)
+	var profile=1 if "brick" in kind else (2 if "vertical_stripes" in kind else 0)
+	coat.set_shader_parameter("frontage",profile)
+	if profile==1:
+		coat.set_shader_parameter("clay",load("res://assets/cast_detail/registry/clay.res"))
+		coat.set_shader_parameter("pointing",load("res://assets/cast_detail/registry/mortar.res"))
 	coat.set_shader_parameter("wash",Color(PAINT[number%PAINT.size()]))
 	coat.set_shader_parameter("band",Color(SKIRT[number%SKIRT.size()]))
 	facade.material_override=coat
@@ -70,19 +78,24 @@ func fit(facade: MeshInstance3D,number: int):
 	for i in poses.size():
 		batch.set_instance_transform(i,poses[i])
 		batch.set_instance_color(i,tints[i])
-		batch.set_instance_custom_data(i,Color(float(detail[i])*.333,0,0))
+		batch.set_instance_custom_data(i,detail[i])
 	var goods=MultiMeshInstance3D.new()
 	goods.name="RainGoods"
 	goods.multimesh=batch
 	goods.layers=facade.layers
 	goods.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	goods.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	goods.visibility_range_end=facade.visibility_range_end
+	goods.visibility_range_end_margin=facade.visibility_range_end_margin
 	facade.add_child(goods)
 	if number==18 and str(facade.name)=="flat_square_concrete": service_lane(facade)
 
 func box(center: Vector3,size: Vector3,paint: Color,style:=0):
 	poses.append(Transform3D(Basis.from_scale(size),center))
 	tints.append(paint)
-	detail.append(style)
+	# Encode the wall normal and stand-off in the existing instance
+	# stream. The kit folds back against the wall per view, not per tick.
+	detail.append(Color(.25*style,.5+.5*against.x,.5+.5*against.z,(center.dot(against)-plane)/1.2))
 
 func run(start: Vector3,width: float,outside: Vector3,first: float,step_m: float,top: float):
 	var along=Vector3.RIGHT if outside.z!=0. else Vector3.BACK
@@ -90,16 +103,24 @@ func run(start: Vector3,width: float,outside: Vector3,first: float,step_m: float
 	var middle=start+along*width*.5
 	box(middle+Vector3.UP*top,along*(width+.24)+front*.37+Vector3.UP*.19,SILL)
 	box(middle+Vector3.UP*(top-.25)+outside*.08,along*width+front*.19+Vector3.UP*.16,STEEL)
+	against=outside
+	plane=start.dot(outside)
 	# No freestanding pieces at pedestrian height. Ends terminate in a
 	# collector above the existing shop lintels.
-	var pipe=start+along*(width-.35)+outside*.084
+	# On short L returns the last bay is only 1.5 m off the corner.
+	# Keep the leader clear of its sill and the balcony end cheeks.
+	var inset=3. if step_m==6. and fmod(width-first,step_m)<1.8 else .35
+	var pipe=start+along*(width-inset)+outside*.084
 	box(pipe+Vector3.UP*(top+3.7)*.5,front*.18+along*.16+Vector3.UP*(top-3.94),RUST)
 	box(pipe+Vector3.UP*3.78,front*.28+along*.3+Vector3.UP*.42,STEEL)
 	var bay=first
 	while bay<width:
 		for floor_no in range(1,roundi((top-1.)*.25)):
 			var pos=start+along*bay+Vector3.UP*(floor_no*4.+1.27)
-			box(pos+outside*.108,along*(2.28 if step_m>3. else 1.96)+front*.41+Vector3.UP*.14,SILL)
+			box(pos+outside*.108,along*(2.28 if step_m==6. else 1.96)+front*.41+Vector3.UP*.14,SILL)
+			# Adjacent bays at the one concave corner can take stools, not
+			# two balconies occupying each other's washing line.
+			if step_m==6. and absf(pos.x-9.)<1.6 and absf(pos.z)<1.6: continue
 			var key=pos.x*9.1+pos.z*5.2+seed_value*18.13+floor_no*7.
 			var r=posmod(int(round(key)),17)
 			if r<6:
@@ -113,7 +134,7 @@ func run(start: Vector3,width: float,outside: Vector3,first: float,step_m: float
 			if r in [2,4,8,13] and step_m>=6.:
 				var ledge=pos+outside*.47
 				box(ledge,along*2.5+front*1.+Vector3.UP*.17,SILL)
-				box(ledge+outside*.45+Vector3.UP*.55,along*2.5+front*.095+Vector3.UP*.88,SLATE if r!=4 else RUST)
+				box(ledge+outside*.45+Vector3.UP*.55,along*2.5+front*.095+Vector3.UP*.88,SLATE if r!=4 else RUST,2)
 				box(ledge+outside*.45+Vector3.UP*1.02,along*2.56+front*.11+Vector3.UP*.08,STEEL)
 				if r==4 or r==8:
 					var cloth=Color("acc4c2") if r==4 else Color("ab7254")
@@ -122,6 +143,8 @@ func run(start: Vector3,width: float,outside: Vector3,first: float,step_m: float
 				for sign_value in [-1.,1.]:
 					box(ledge+along*sign_value*1.19+Vector3.UP*.56,front*.94+along*.097+Vector3.UP*.94,SILL)
 		bay+=step_m
+	against=Vector3.ZERO
+	plane=0.
 
 func roof(height: float,elbow: bool):
 	var origin=Vector3(13. if elbow else 6.,height,-5. if elbow and seed_value%2==0 else 5.+seed_value%5)
@@ -140,7 +163,7 @@ func roof(height: float,elbow: bool):
 		var boom=foot+Vector3.UP*(mast-.24)
 		box(boom,Vector3(2.34,.072,.072),STEEL)
 		for i in 5:
-			box(boom+Vector3(.98-i*.5,0,0),Vector3(.047,.048,1.4-i*.17),STEEL)
+			box(boom+Vector3(.98-i*.5,0,0),Vector3(.058,.052,1.4-i*.17),STEEL,4)
 	if seed_value%4!=1:
 		var stack=Vector3(2.6,height,12. if elbow else 14.)
 		for i in 2+seed_value%2:

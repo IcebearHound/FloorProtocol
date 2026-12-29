@@ -64,10 +64,20 @@ func run():
 		check(s is ShaderMaterial and s.shader==Roof.WALL and s.get_shader_parameter("atlas")==originals[i].albedo_texture and facade.mesh.surface_get_material(0)==originals[i],"preserve source and doors "+SHAPES[i])
 		if not kit or not s: continue
 		check(s.get_shader_parameter("elbow")==SHAPES[i].begins_with("flat_Lshape"),"use own floor plan "+SHAPES[i])
+		var profile=1 if "brick" in SHAPES[i] else (2 if "vertical_stripes" in SHAPES[i] else 0)
+		check(s.get_shader_parameter("frontage")==profile and (profile!=1 or (s.get_shader_parameter("clay") and s.get_shader_parameter("pointing"))),"distinct finish "+SHAPES[i])
 		var aligned=kit.multimesh.instance_count>40
+		var retracting=0
+		var fixed=0
 		for part in kit.multimesh.instance_count:
 			var xf=kit.multimesh.get_instance_transform(part)
+			var anchor=kit.multimesh.get_instance_custom_data(part)
+			if absf(anchor.g-.5)+absf(anchor.b-.5)>.2:
+				retracting+=1
+				if anchor.a<0. or anchor.a>1.: aligned=false
+			else: fixed+=1
 			if xf.origin.y-xf.basis.y.y*.5<3.45: aligned=false
+		check(fixed>=8 and retracting>20 and kit.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"persistent roof, retractable fittings "+SHAPES[i])
 		roof.fit(facade,18 if i==2 else i+8)
 		check(aligned and kit==facade.get_node("RainGoods") and s==facade.material_override and facade.find_children("*","MultiMeshInstance3D",false,false).size()==1,"one batch above the street "+SHAPES[i])
 	var service=row[2].get_node("Discharge")
@@ -78,6 +88,12 @@ func run():
 	await photo("street",Vector3(14,1.65,-76),Vector3(14,11,0))
 	await photo("sill",Vector3(23,4,-17),Vector3(18,8,-9))
 	await photo("side",Vector3(104,1.6,-13),Vector3(120,11,3))
+	await photo("end-wall",Vector3(34.3,1.63,-4.2),Vector3(32.54,2.43,0.))
+	await photo("jamb",Vector3(21.34,1.69,6.93),Vector3(24.08,1.71,8.47))
+	await photo("skyline",Vector3(41.,8.,-146.),Vector3(67.,11.,2.))
+	for facade in row: facade.material_override.set_shader_parameter("wetness",1.)
+	await photo("shower",Vector3(21.83,1.57,8.29),Vector3(24.01,1.88,9.67))
+	for facade in row: facade.material_override.set_shader_parameter("wetness",0.)
 	# Compare the same pixel in two exposures. A light painted onto
 	# the original atlas instead of the replacement frame fails this.
 	env.ambient_light_energy=.075

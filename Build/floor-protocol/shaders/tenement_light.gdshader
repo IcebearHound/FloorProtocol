@@ -18,35 +18,43 @@ void vertex() {
 
 void fragment() {
 	bool elbow=floor_plan.z>.5;
+	vec2 wall=vec2(abs(bearing.x)>.7 ? here.z : here.x,here.y);
+	vec2 px=clamp(fwidth(wall)*.55,vec2(.001),vec2(.29));
+	float d=length(VERTEX);
+	if (d>201. || abs(bearing.y)>.1 || here.y<4. || here.y>floor_plan.y-.94) discard;
 	vec3 seed;
 	bool glazed;
 	vec2 pane=locate_bay(here,bearing,elbow,floor_plan.x,seed,glazed);
-	vec2 wall=vec2(abs(bearing.x)>.7 ? here.z : here.x,here.y);
-	vec2 px=clamp(fwidth(wall)*.55,vec2(.004),vec2(.18));
 	float glass=fill(pane,vec2(elbow ? .948 : .758,.94),px);
-	bool upstairs=abs(bearing.y)<.1 && here.y>4. && here.y<floor_plan.y-.94;
 	// The seventh window belongs to the return signal, even at dusk.
 	bool reserved=floor_plan.x==8. && bearing.z<-.7 && here.z< -8. && abs(here.x-16.5)<1.4 && abs(here.y-10.38)<1.2;
 	float meter=fract(seed.x*1.37+seed.y*7.11+seed.z*3.8);
-	if(!glazed || !upstairs || reserved || glass<.001 || (meter>=lit_fraction && roll_call.y<.001)) discard;
-	float d=length(VERTEX);
+	if(!glazed || reserved || glass<.001 || (meter>=lit_fraction && roll_call.y<.001)) discard;
 	float warmth=seed.y;
 	vec3 tube=vec3(.33,.64,.74);
 	vec3 bulb=mix(vec3(1.,.41,.105),vec3(1.,.77,.45),seed.z);
 	vec3 tint=mix(tube,bulb,smoothstep(.17,.21,warmth));
 	// High kitchen light, the cord of a roller blind and a stack of
 	// books against the sill. Vary the silhouette, not just the colour.
-	vec2 lamp=pane-vec2(seed.x-.5,.61);
 	float ceiling=.46+.54*smoothstep(-.84,.76,pane.y);
-	float hot=exp(-dot(lamp,lamp)*4.);
-	float cord=fill(pane-vec2(.24,.26),vec2(.012,.84),px)*step(.61,seed.z);
-	float shelf=fill(pane+vec2(.36,-.05),vec2(.48,.03),px)*step(.7,seed.y);
-	float ledge=-.87+seed.z*.19+.16*step(.57,seed.z)*step(.05,pane.x);
-	float shape=smoothstep(ledge-px.y,ledge+px.y,pane.y);
-	float curtain=drape(pane,seed);
-	float shade=mix(1.,pleat_at(pane,px)*.55,curtain);
-	float strength=shade*shape*ceiling*(.25+.52*seed.x+.38*hot);
-	strength*=1.-.76*max(shelf,cord);
+	float detail=1.-smoothstep(30.,69.,d);
+	float strength=ceiling*(.24+.45*seed.x);
+	if(detail>0.) {
+		vec3 eye=transpose(mat3(MODEL_MATRIX))*(mat3(INV_VIEW_MATRIX)*VIEW);
+		vec2 ray=room_ray(eye,bearing,detail);
+		vec2 inside=pane-ray*.165;
+		vec2 lamp=inside-vec2(seed.x-.5,.61);
+		float hot=exp(-dot(lamp,lamp)*4.);
+		float cord=fill(inside-vec2(.24,.26),vec2(.012,.84),px)*step(.61,seed.z);
+		float shelf=fill(inside+vec2(.36,-.05),vec2(.48,.03),px)*step(.7,seed.y);
+		float ledge=-.87+seed.z*.19+.16*step(.57,seed.z)*step(.05,inside.x);
+		float shape=smoothstep(ledge-px.y,ledge+px.y,inside.y);
+		float shade=mix(1.,pleat_at(inside,px)*.55,drape(inside,seed));
+		float reveal=fill(pane-ray*.089,vec2(elbow ? .948 : .758,.94),px);
+		float room=shade*shape*ceiling*(.25+.52*seed.x+.38*hot);
+		room*=1.-.76*max(shelf,cord);
+		strength=mix(strength,room*reveal,detail);
+	}
 	strength*=.93-.93*sash_at(pane,px);
 	// Air is drawn earlier. Lose the glow with distance as well.
 	strength*=1.-smoothstep(28.,201.,d);
