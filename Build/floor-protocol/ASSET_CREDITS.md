@@ -402,6 +402,10 @@ assets/after_hours/ 的便利店与披萨店台词用原创文本和虚构人物
 
 assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-TTS VoiceDesign 离线合成（版本同上），另制按键音、听筒落座和线路底噪。车窗的回忆与物件重新使用 exchange_night、behind_glass、carriage_condensation、night_seats、clinic_linen、folded_linen、shelter_tag、vulcanite 与 old_brass 等原画。
 
+### SAFE-07 交接区、七号梯与地下设施
+
+`assets/safe07/printing/` 根目录及 `reception/`、`lift/`、`records/` 中的搪瓷牌、告示、车门、地图图签、票据、印章、仪表和点阵字版由本项目用 OpenAI ImageGen 原创生成。游戏按实际门向选取正反面图稿，按当前楼层、供电和登记状态换片。墙图和随身地图的房间轮廓取自场景，腕带、餐票和交档口共用本局登记号。七号梯的曳引声、断路器分合闸声与警号由工程在运行时合成。
+
 ### SAFE-07 车载《入住须知》
 
 `assets/five-day/arrival/safe07.ogv` 由本项目的 [分镜、动画合成和拟音程序](../../Tools/game/passenger-film/README.md) 制作，字形沿用工程内的思源系 Noto Sans CJK SC、Noto Serif SC 与 Oswald。车内广播用原创台词和既有的 Qwen3-TTS-12Hz-1.7B-CustomVoice（Serena）预设离线录制。车窗与床边的虚构乘客面部底片用 OpenAI ImageGen 生成，近场吸气声用 OpenAI Sound 生成，混音复用工程内的敲门、玻璃摩擦和钢丝颤响等音效。游戏只播放成片。
