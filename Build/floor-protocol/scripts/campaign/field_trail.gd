@@ -15,9 +15,13 @@ var heading=Vector2.ZERO
 var bounds=Rect2()
 var caption=""
 var instruction=""
-var shows_total=false
+var face=FontVariation.new()
 var baseline=Vector2.ZERO
 var width=0.
+
+func _init():
+	face.base_font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+	face.variation_embolden=.5
 
 func clear():
 	strokes.clear()
@@ -25,7 +29,6 @@ func clear():
 	badge=Vector2.INF
 	bounds=Rect2()
 	caption=""; instruction=""
-	shows_total=false
 
 static func metres(length: float) -> String:
 	# Rotating the same ten-metre leg can produce 9.999999 at world scale.
@@ -70,7 +73,6 @@ func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int):
 	caption=destination if route.has("recover") or destination.begins_with("前往") else "前往"+destination
 	instruction=next_turn(points)
 	if instruction.is_empty():
-		shows_total=true
 		var climb=points[-1].y-here.y
 		var verb="上楼" if climb>2.5 else "下楼" if climb< -2.5 else "沿路" if route.get("staged",false) else "剩余"
 		instruction=verb+" "+metres(length)
@@ -80,7 +82,6 @@ func trace(hud,camera: Camera3D,route: Dictionary,here: Vector3,index: int):
 		project(hud,camera,points,atan2(view.x,view.z))
 	if not anchor.is_finite():
 		strokes.clear()
-		shows_total=true
 		badge=hud.steering_edge(heading)
 		instruction=Bearing.instruction(Bearing.turn(heading))+"  ·  "+metres(length)
 	else:
@@ -126,14 +127,14 @@ func project(hud,camera: Camera3D,points: PackedVector3Array,yaw: float):
 				anchor=screen
 		along+=length
 
-func place(hud,font: Font):
+func place(hud):
 	if not badge.is_finite(): return
 	var limit=minf(270.,hud.size.x*.37)
 	var line=caption
-	while line.length()>1 and font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x>limit:
+	while line.length()>1 and face.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x>limit:
 		line=line.left(-1)
 	if line!=caption: caption=line+"…"
-	width=ceilf(maxf(font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x,font.get_string_size(instruction,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x))
+	width=ceilf(maxf(face.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x,face.get_string_size(instruction,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x))
 	var at=badge+Vector2(29,-3)
 	if at.x+width>hud.size.x-26 or (not anchor.is_finite() and heading.x>.55):
 		at.x=badge.x-29-width
@@ -143,7 +144,7 @@ func place(hud,font: Font):
 	bounds=label.bounds.grow(6.)
 	baseline=label.origin.round()
 
-func paint(canvas: Control,font: Font):
+func paint(canvas: Control):
 	if not badge.is_finite(): return
 	for i in strokes.size():
 		var path=strokes[i]
@@ -174,8 +175,8 @@ func paint(canvas: Control,font: Font):
 	for row in 2:
 		var text=instruction if row else caption
 		var pos=baseline+Vector2.DOWN*22*row
-		canvas.draw_string_outline(font,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,17-row,4,Color("070c16ca"))
-		canvas.draw_string(font,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,17-row,LIGHT if row else Color("fff3da"))
+		canvas.draw_string_outline(face,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,17-row,4,Color("070c16ca"))
+		canvas.draw_string(face,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,17-row,LIGHT if row else Color("fff3da"))
 
 static func diamond(center: Vector2,r: float) -> PackedVector2Array:
 	return PackedVector2Array([center+Vector2.UP*r,center+Vector2.RIGHT*r,center+Vector2.DOWN*r,center+Vector2.LEFT*r,center+Vector2.UP*r])

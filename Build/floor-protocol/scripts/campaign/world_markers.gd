@@ -166,8 +166,8 @@ func _process(_delta):
 				var rise=route.goal.y-here.y
 				if absf(rise)>2.5:
 					via=("上楼" if rise>0 else "下楼")+("  ·  "+via if not via.is_empty() else "")
-			dial.lead(chapter.game.local_player,str(route.get("key",key)),aim,float(route.get("distance",0)),via,manual,active,trail.shows_total)
-		trail.place(self,chapter.instrument.action_face)
+			dial.lead(chapter.game.local_player,str(route.get("key",key)),aim,float(route.get("distance",0)),via,manual,active)
+		trail.place(self)
 		for id in chapter.map_pins:
 			# A saved pin stays on the map. Only show its bearing when it
 			# actually leads along our route. Other players keep their calls.
@@ -420,7 +420,7 @@ func _draw():
 		draw_arc(contact,11.,0,TAU,36,Color("0b1014be"),4.,true)
 		draw_arc(contact,11.,0,TAU,36,AMBER,1.8,true)
 	if trail.badge.is_finite():
-		trail.paint(self,chapter.instrument.action_face)
+		trail.paint(self)
 	elif bend.is_finite():
 		var wing=bend_direction.orthogonal()*14.
 		for offset in [0,11]:

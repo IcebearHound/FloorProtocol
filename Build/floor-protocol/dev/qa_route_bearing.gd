@@ -83,8 +83,8 @@ func run():
 		var trail=marks.trail
 		trail.clear()
 		trail.trace(marks,camera,straight,here,1)
-		trail.place(marks,Instrument.FACE)
-		check(trail.strokes.size()>=3 and trail.anchor.is_finite() and trail.badge.y<trail.anchor.y and trail.shows_total and trail.instruction=="剩余 10 m","steps follow a straight route under the footprint sign")
+		trail.place(marks)
+		check(trail.strokes.size()>=3 and trail.anchor.is_finite() and trail.badge.y<trail.anchor.y and trail.instruction=="剩余 10 m","steps follow a straight route under the footprint sign")
 		var near=trail.strokes.front()
 		var far=trail.strokes.back()
 		check(near[1].y>far[1].y and near[0].distance_to(near[2])>far[0].distance_to(far[2]),"floor projection recedes in perspective")
