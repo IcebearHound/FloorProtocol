@@ -5,6 +5,7 @@ const Contact=preload("res://scripts/campaign/hatch_contact.gd")
 const PIN=Vector3(-.10,.22,-.17)
 class Resident extends Node3D:
 	var avatar
+	var equipment: SkeletonModifier3D
 	var game={"campaign":null,"state":{}}
 	var inventory={"equipped":"hatch_bar"}
 	var local=false
@@ -51,6 +52,7 @@ func run():
 		a.build(false,3,label); a.set_process(false); a.animation.pause()
 		a.animation.play("motion/hatch_trapped"); a.animation.pause(); a.animation.seek(.4,true)
 		var eq=preload("res://scripts/actor_equipment.gd").new()
+		p.equipment=eq
 		a.skeleton.add_child(eq); eq.build(p,a.skeleton)
 		var bag=preload("res://scripts/carried_backpack.gd").new()
 		bag.player=p; p.add_child(bag)
