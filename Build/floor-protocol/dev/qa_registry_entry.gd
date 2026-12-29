@@ -171,6 +171,9 @@ func run():
 		if warm_room: check(loader.resources.get(loader.FLOOR)==warm_room,"entry reuses the exact floor from preload")
 	RenderingServer.frame_post_draw.disconnect(observe_draw)
 	print("REGISTRY_ENTRY ",JSON.stringify({"times":measurements,"errors":failures,"regressions":backwards.slice(0,5)}))
+	await close_after_entry()
+
+func close_after_entry():
 	game.request_quit()
 
 func try_exits(loader,ticket: int,button: Button) -> bool:

@@ -2,11 +2,12 @@ param(
     [ValidateSet(2,3,4)][int]$Night=2,
     [switch]$Check,
     [string]$ProjectRoot=(Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot=(Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe')
+    [string]$Godot
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
 $project=(Resolve-Path -LiteralPath $ProjectRoot).Path
+if (!$PSBoundParameters.ContainsKey('Godot')) { $Godot=Get-PreviewEditor -Check:$Check }
 $engine=(Resolve-Path -LiteralPath $Godot).Path
 if (!(Test-Path -LiteralPath "$project/.godot/imported")) { throw 'Import the project in the pinned editor first.' }
 $profileRoot=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-'+[guid]::NewGuid().ToString('N'))

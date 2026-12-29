@@ -1,4 +1,6 @@
 @echo off
+setlocal EnableExtensions DisableDelayedExpansion
+call "%~dp0Tools\game\Select-PreviewEditor.cmd" || exit /b 1
 pushd "%~dp0Build\floor-protocol"
-start "" "..\tools\godot-4.9-dev-1d0a6fe97-fp6\windows-editor\godot.windows.editor.x86_64.exe" --path . -- --development --five-day-dev
+start "" "%FLOOR_EDITOR%" --path . -- --development --five-day-dev
 popd

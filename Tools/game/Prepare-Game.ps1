@@ -1,14 +1,18 @@
 [CmdletBinding()]
 param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp7/windows-editor/godot.windows.editor.x86_64.exe'),
     [string]$ReleaseTemplate,
     [ValidateRange(0,2147483647)][int]$GpuIndex,
-    [hashtable]$ReleaseTextures
+    [hashtable]$ReleaseTextures,
+    [ValidateNotNullOrEmpty()][string]$ExportPreset,
+    [string]$ReleaseVersion
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $Godot = (Resolve-Path -LiteralPath $Godot).Path
+if ($ReleaseTemplate -and $ExportPreset) { throw 'Pass an export preset or a resolved release template, not both.' }
+if ($ReleaseVersion -and !$ExportPreset) { throw 'Checking a release version requires an export preset.' }
 if ($ReleaseTemplate) { $ReleaseTemplate = (Resolve-Path -LiteralPath $ReleaseTemplate).Path }
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
 $bakeLogs = Join-Path $ProjectRoot 'qa/offline-preparation'
@@ -21,6 +25,14 @@ $stage=$null
 try {
     try { Invoke-Preparation 'import' @('--headless','--editor','--import') '' }
     finally { if ($ReleaseTextures) { Assert-ReleaseTextures $ReleaseTextures } }
+    # The resolver starts a game script. On an LFS checkout without .godot,
+    # the project theme cannot load its font until the editor import above.
+    # Resolve before scene edits and baking, using the same preset as export.
+    if ($ExportPreset) {
+        . (Join-Path $PSScriptRoot 'Prepare-Game.ExportTemplate.ps1')
+        Wait-EngineFence
+        $ReleaseTemplate = Resolve-GameReleaseTemplate $ProjectRoot $Godot $ExportPreset -Version $ReleaseVersion
+    }
     Invoke-Preparation 'scene-ownership' @('--headless','--script','res://dev/repair_scene_ownership.gd') 'SCENE_OWNERSHIP_COMPLETE.*failures=0'
     Invoke-Preparation 'gate' @('--headless','--script','res://dev/build_gate_collision.gd') ''
     Invoke-Preparation 'cuts' @('--headless','--script','res://dev/build_cabinet_cut_cache.gd') 'CUT_CACHE_BUILT.*result=0'

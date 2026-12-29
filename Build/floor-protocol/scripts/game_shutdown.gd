@@ -69,9 +69,15 @@ func persist(game) -> String:
 	if settings_result is int and settings_result!=OK: return "设置保存失败，退出已取消。"
 	var chapter=game.campaign
 	if is_instance_valid(chapter) and chapter.enabled and game.authority:
-		if chapter.active: chapter.remember_members()
-		elif is_instance_valid(chapter.facility_story): chapter.facility_story.checkpoint()
-		if not chapter.model.save_game(): return chapter.model.error+" 退出已取消，请重试保存。"
+		# Snapshot every participant before a single atomic write. A live
+		# facility checkpoint already saves the world and its players together.
+		var saved: bool
+		if not chapter.active and is_instance_valid(chapter.facility_story) and chapter.facility_story.can_write_rolling_checkpoint():
+			saved=chapter.facility_story.checkpoint()
+		else:
+			if chapter.active: chapter.remember_members(false)
+			saved=chapter.model.save_game()
+		if not saved: return chapter.model.error+" 退出已取消，请重试保存。"
 	return ""
 
 func leave_network(game):
@@ -84,13 +90,16 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	var tree=get_tree()
 	var curtain=show_curtain(game.hud.theme)
-	await draw_boundary(tree)
+	# Capture the still-playable phase before any delayed transition or
+	# another expensive 3D frame. A failed write must leave the scene intact.
 	var error=persist(game)
 	if not error.is_empty():
+		await tree.process_frame
 		abort_exit(game,previous_phase,previous_process_mode,error)
 		return
 	if is_instance_valid(game.campaign) and game.campaign.enabled and game.authority:
 		curtain.caption.text="进度已保存"
+	game.phase="closing"
 	leave_network(game)
 	if needs_windows_workaround():
 		# Godot 4.5.1's RD material/shader destruction can race and crash or spin
@@ -104,9 +113,23 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 		if result!=OK:
 			abort_exit(game,previous_phase,previous_process_mode,"无法结束游戏进程，退出已取消。")
 		return
+	# On Windows the root window cannot be hidden. Return the desktop after
+	# the save and network flush, before freeing the street and GPU caches.
+	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless":
+		tree.root.mode=Window.MODE_MINIMIZED
+		# The pinned renderer finishes the last submitted frame and skips
+		# unstarted 3D compilations. Never stop it on a recoverable save error.
+		if RenderingServer.has_method(&"begin_shutdown"):
+			RenderingServer.call(&"begin_shutdown")
+	# Leave the window/input callback before retiring scene and load owners.
+	await tree.process_frame
+	if game.render_quality_ticket!=null: game.render_quality_ticket.cancel()
 	game.campaign_loading.cancel()
+	# A cancelled foreground transition may have re-enabled the desk.
+	# Only the 2D curtain needs to draw while outstanding reads finish.
+	tree.root.disable_3d=true
 	await game.campaign_loading.drain_requests()
-	var resources=game.campaign_loading.resources.duplicate()
+	var resources=game.campaign_loading.resources
 	await tree.process_frame
 	if is_instance_valid(game.campaign) and game.campaign.enabled: game.campaign.stop()
 	await tree.process_frame

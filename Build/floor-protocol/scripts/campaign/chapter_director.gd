@@ -1609,7 +1609,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if not enabled or not active or not game.players.has(id): return
 	if action in ["save","menu"]:
 		if id!=1: send_message(id,"战役由房主保存；离开后请联系原房主继续。"); return
-		remember_members()
+		remember_members(false)
 		var saved=model.save_game()
 		# While the host has pause open the archive owns this cue. A notice
 		# behind the menu should not turn into stale text on unpausing.

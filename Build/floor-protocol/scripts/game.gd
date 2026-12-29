@@ -147,11 +147,11 @@ func request_quit():
 	field_mouse.clear()
 	var previous_phase=phase
 	var previous_process_mode=process_mode
-	quitting=true; phase="closing"; process_mode=Node.PROCESS_MODE_DISABLED
+	quitting=true; process_mode=Node.PROCESS_MODE_DISABLED
 	pointer.suspend()
 	# The coordinator outlives this scene so deferred deletion and renderer
 	# updates can finish before shared caches and engine servers are released.
-	var shutdown=load("res://scripts/game_shutdown.gd").new()
+	var shutdown=preload("res://scripts/game_shutdown.gd").new()
 	shutdown.name="GameShutdown"
 	get_tree().root.add_child(shutdown)
 	shutdown.finish(self,previous_phase,previous_process_mode)
@@ -520,11 +520,6 @@ func set_fsr2_mode(mode: int):
 func set_graphics_detail(key: String,value):
 	RenderQuality.edit(graphics_quality,graphics_detail,key,value)
 	if key in ["ao","indirect","glow","fog","filter"]:
-		# Show the current camera immediately while other environments and
-		# imported material samplers catch up in the budgeted traversal.
-		var camera=get_viewport().get_camera_3d()
-		if camera: RenderQuality.environment(camera.environment,graphics_quality,graphics_detail)
-		RenderQuality.environment(get_viewport().find_world_3d().environment,graphics_quality,graphics_detail)
 		apply_render_quality(true)
 	else:
 		apply_viewport_quality(get_viewport())
@@ -535,6 +530,11 @@ func apply_render_quality(defer_scene: bool=false):
 		render_quality_ticket=null
 	apply_viewport_quality(get_viewport())
 	if defer_scene:
+		# Show the current camera immediately while other environments and
+		# imported material samplers catch up in the budgeted traversal.
+		var camera=get_viewport().get_camera_3d()
+		if camera: RenderQuality.environment(camera.environment,graphics_quality,graphics_detail)
+		RenderQuality.environment(get_viewport().find_world_3d().environment,graphics_quality,graphics_detail)
 		render_quality_ticket=DeferredQuality.scene_deferred(self,graphics_quality,2500,graphics_detail)
 	else:
 		RenderQuality.scene(self,graphics_quality,graphics_detail)
@@ -647,7 +647,9 @@ func _network_failed(message: String):
 	if startup_preparation_allowed(): campaign_loading.startup.call_deferred()
 
 func _server_disconnected():
-	if phase=="menu": return
+	# Acknowledging our own departure must not reopen the desk and start
+	# another street preload after the renderer has stopped.
+	if phase in ["menu","closing"]: return
 	if "--profile-loading" in boot_args: print("NETWORK_SERVER_DISCONNECTED phase=",phase," loading=",campaign_loading.busy)
 	if is_instance_valid(campaign): campaign.stop()
 	if boot_args.has("--join-test"):
@@ -664,7 +666,8 @@ func _peer_connected(id):
 		multiplayer.multiplayer_peer.get_peer(id).set_timeout(32,120000,120000)
 
 func _peer_disconnected(id):
-	if not authority: return
+	# The host's final save already includes the whole party.
+	if phase=="closing" or not authority: return
 	if not roster.has(id) and not players.has(id): return
 	if is_instance_valid(campaign) and campaign.active: campaign.furniture.release(id,false)
 	if is_instance_valid(campaign): campaign.release_fridges(id)

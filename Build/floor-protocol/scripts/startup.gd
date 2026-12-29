@@ -225,6 +225,7 @@ func start():
 	if closing: get_tree().quit(); return
 	if not fault.is_empty(): failed(fault); return
 	await step("打开值班室",86)
+	if closing: get_tree().quit(); return
 	game=resources[MAIN].instantiate()
 	game.set_meta("boot_loader",self)
 	game.display_settings.defer_window=splash!=null
@@ -239,6 +240,7 @@ func start():
 	if game.phase=="menu" and game.supports_background_loading():
 		game.campaign_loading.preload_common()
 	await step("点亮值班室",99)
+	if closing: close_game(); return
 	await warm_menu()
 	if closing: close_game(); return
 	if splash:

@@ -1,3 +1,5 @@
 @echo off
+setlocal EnableExtensions DisableDelayedExpansion
+call "%~dp0Tools\game\Select-PreviewEditor.cmd" || exit /b 1
 cd /d "%~dp0Build\floor-protocol"
-start "" "%~dp0Build\tools\godot-4.9-dev-1d0a6fe97-fp6\windows-editor\godot.windows.editor.x86_64.exe" --editor --path "%~dp0Build\floor-protocol" res://scenes/metro_platform.tscn
+start "" "%FLOOR_EDITOR%" --editor --path "%~dp0Build\floor-protocol" res://scenes/metro_platform.tscn

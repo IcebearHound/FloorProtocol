@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp7/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$Play,
     [ValidateSet('gl_compatibility','forward_plus')][string]$Renderer = 'gl_compatibility',
     [ValidateRange(0,2147483647)][int]$GpuIndex,
@@ -34,6 +34,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
     }
     $options += @('--quit-after','36000','--script',"res://dev/qa_$Name.gd")
     if ($Window) { $options += @('--','--development','--five-day-dev','--skip-helper-digest') }
+    elseif ($GameArgs) { $options += '--' }
     $options += $GameArgs
     $settings = @{
         FLOOR_PROTOCOL_TEST_LOCAL_ONLY = '1'
@@ -65,7 +66,22 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
             [Environment]::SetEnvironmentVariable($key,$settings[$key])
         }
         Invoke-Preparation $Name $options $Expected
-        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_','^SKYLINE_BATCHES ' | ForEach-Object Line
+        if ($Name -eq 'quality_close') {
+            # _finalize() precedes engine and driver teardown. Use the real process exit.
+            $out = Join-Path $bakeLogs "$Name.stdout.log"
+            if ($GameArgs -contains '--apartment') {
+                $entry = Select-String -LiteralPath $out -Pattern 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]'
+                if (!$entry) { throw 'Missing successful apartment entry' }
+                Write-Host $entry.Line
+            }
+            $start = Select-String -LiteralPath $out -Pattern '^CLOSE_UNIX_MS (\d+)'
+            if (!$start) { throw 'Missing close timestamp' }
+            $ended = Get-Content -LiteralPath (Join-Path $bakeLogs "$Name.exit.json") -Raw | ConvertFrom-Json
+            $elapsed = $ended.exitUnixMs - [long]$start.Matches[0].Groups[1].Value
+            $stage = if ($GameArgs -contains '--apartment') { 'apartment' } elseif ($GameArgs -contains '--during-read') { 'street_read' } else { 'menu' }
+            Write-Host "CLOSE_PROCESS_MS $elapsed stage=$stage"
+        }
+        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_','^SKYLINE_BATCHES ','^QUALITY_CLOSE ','^CLOSE_DESKTOP_MS ' | ForEach-Object Line
     } catch {
         Get-ChildItem -LiteralPath $bakeLogs -Filter '*.log' |
             Select-String -Pattern 'ERROR:|FAIL|Assertion failed|RID allocations|leaked at exit' |
@@ -121,17 +137,29 @@ if ($Mapping) {
 if ($Play) {
     if ($Renderer -eq 'gl_compatibility') {
         Test-Scene 'local_light_sets' 'LOCAL_LIGHT_SETS 200 checks 0 failures' -Window
+        Test-Scene 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
     } else {
-        Test-Scene 'shadow_reuse' 'SHADOW_REUSE 7 checks 0 failures' -Window
+        Test-Scene 'shadow_reuse' 'SHADOW_REUSE 11 checks 0 failures' -Window
+        if (!$Loading) { Test-Scene 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window }
+        # Extend the existing real entry rather than loading the apartment twice.
+        Test-Scene 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--apartment'
     }
-    Test-Scene 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
     Test-Scene 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window
     Test-Scene 'five_day_continuous' 'FIVE_DAY_CONTINUOUS \d+ checks 0 failures event=D1-02' -Window
 }
 if ($Loading) {
     # Each call has its own user directory; no screenshot readback in timings.
+    Test-Scene 'shutdown_save_guards' 'EXIT_NETWORK_LEAVE_GUARD passed=true'
+    Test-Scene 'street_read' 'STREET_RESTART true'
+    if (Test-Path -LiteralPath (Join-Path $ProjectRoot 'assets/prepared/startup_forward_plus.res')) {
+        Test-Scene 'street_read' 'STREET_RESTART true' -GameArgs '--prepared'
+    }
+    if ($Renderer -eq 'forward_plus') {
+        Test-Scene 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--during-read'
+    }
     Test-Scene 'night_windows' 'PASS loading sheet size and input' -Window
     Test-Scene 'registry_entry' 'PASS close before Main while room worker is active' -Window -GameArgs '--close-during-read'
+    Test-Scene 'registry_entry' 'PASS closing during shared preload' -Window -GameArgs '--close-during-preload'
     Test-Scene 'loading_cancel_steps' 'CANCEL_STEPS checks=\d+ failures=0' -Window -GameArgs '--prepared'
     Test-Scene 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared','--grid'
     foreach ($destination in 'intake','facility') {

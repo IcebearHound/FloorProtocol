@@ -1,3 +1,16 @@
+# Interactive preview only. Never substitute a different editor for an
+# explicit -Godot, an automated check, preparation or a release export.
+function Get-PreviewEditor([switch]$Check) {
+    $tools = Join-Path $PSScriptRoot '../../Build/tools'
+    $editor = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp7/windows-editor/godot.windows.editor.x86_64.exe'
+    $prior = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'
+    if (!$Check -and !(Test-Path -LiteralPath $editor -PathType Leaf) -and (Test-Path -LiteralPath $prior -PathType Leaf)) {
+        Write-Warning 'Preview only: FP6 lacks the FP7 quality and shutdown fixes. See Tools/game/GodotDevelopment.md.'
+        return $prior
+    }
+    return $editor
+}
+
 # On a shared build machine, let a running game finish between the
 # preparation passes. Opt in per shell, e.g. $env:FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS='900'.
 # This never extends the short retirement check for our own wrapper.
@@ -74,7 +87,7 @@ function Invoke-Preparation([string]$Name,[string[]]$EngineArguments,[string]$Su
     }
     $proc.WaitForExit()
     $exitCode=$proc.ExitCode
-    @{name=$Name;processExit=$exitCode;log=$log;stdout=$stdout;stderr=$stderr} |
+    @{name=$Name;processExit=$exitCode;exitUnixMs=([DateTimeOffset]$proc.ExitTime).ToUnixTimeMilliseconds();log=$log;stdout=$stdout;stderr=$stderr} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $bakeLogs "$Name.exit.json") -Encoding utf8
     Wait-EngineFence $log $proc.Id
     $bakeText=(@($log,$stdout,$stderr) | Where-Object {Test-Path -LiteralPath $_} | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join "`n"

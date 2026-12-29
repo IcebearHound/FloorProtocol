@@ -81,8 +81,8 @@ static func read(config: ConfigFile, level: int) -> Dictionary:
 			edit(level, edits, key, config.get_value("detail", key))
 	return edits
 
-# The renderer owns one global shadow kernel. In Forward+, even setting
-# the current filter again waits for and clears every scene pipeline.
+# Shadow filters are global. A second viewport only needs its own atlas;
+# the Forward+ renderer retains pipelines for genuine kernel changes.
 static var forward_shadow_filter := -1
 
 # Keep Forward+ on the single sample used by CCTV. Switching MSAA on

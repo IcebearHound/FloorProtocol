@@ -1,10 +1,14 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol6.1d0a6fe97
+# Windows 开发引擎 · 4.9.dev.floorprotocol7.1d0a6fe97
+
+下面的构建和验收入口供[同一轮正式发布](../../AGENTS.md)汇总使用。多个模块需要相同的启动、入住或退出记录时，复用同一候选的结果。
 
 本工程使用 [Godot master 的 1d0a6fe97 源码](https://github.com/godotengine/godot/commit/1d0a6fe97e8e19781f4915dafa6f745f795ce73e)，Windows x86-64。场景里仍有旧版动画库字段。该提交的[Windows CI](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/.github/workflows/windows_builds.yml) 中，标为 `Editor w/o deprecated code` 的 MSVC 编辑器关闭了[读取旧动画库的兼容分支](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
 
 ## 已有同事编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp6/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol6.1d0a6fe97`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp7/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol7.1d0a6fe97`。下面是首次构建方法。
+
+开发快捷方式优先找 FP7。如果本机尚未安装 FP7，但保留了 FP6，旧编辑器仍可打开项目和交互预览，并会提示缺少原生优化。这时街区预载与存档调整有效，Forward+ 管线复用和退出取消编译要安装 FP7 才生效。打包和正式验证不自动回退。
 
 ## 并行加载：不再应用 FP1
 
@@ -12,7 +16,7 @@
 
 ## 导出 3D 标牌时只读取材质属性
 
-`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。标牌和 FP2 补丁沿用首次引入时的文件名。六份补丁均须在下方锁定的提交上应用。编辑器和模板要成套更新。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
+`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。标牌和 FP2 补丁沿用首次引入时的文件名。按下方顺序将全部补丁应用到锁定的提交。编辑器和模板要成套更新。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
 
 ## FP2 同时准备街区分页和图形管线
 
@@ -52,9 +56,17 @@ FP4 合并了不带阴影的点光与聚光。FP6 沿用相同的桌面 OpenGL �
 
 用 `./Tools/game/Test-Game.ps1 -Play -Renderer gl_compatibility` 验证普通网格和实例化网格。分别开关红色点光与蓝色聚光，同时打开后再逐一遮挡。切换绿色方向光照射的图层，检查三个通道及无光区域。随后用真实菜单测量首次入户。
 
+## FP7 切换画质与退出
+
+Forward+ 的管线键已经包含阴影采样参数，通用管线则在绘制时接收它们。工程启用 `rendering/renderer/forward_plus/cache_pipeline_specializations`，切换预设只请求缺少的组合，保留现有通用管线及其他档位。修改着色器或释放材质时仍回收旧管线。均衡与精细分别使用原来的低、中两档柔化采样，FSR 的分辨率选择独立生效。
+
+在 Windows 上，游戏确认设置和进度都已保存、发出联机离开消息后，才调用 `RenderingServer.begin_shutdown()`。它等待上一帧提交完毕，停止呈现，并让尚未进入驱动的 Forward+ 管线任务直接返回。仍要等待已进入驱动的工作、回收资源、写入缓存。这个操作不可撤回，不用于返回菜单、切换地图或取消读档。
+
+`Test-Game.ps1 -Play -Renderer forward_plus` 复用首次入住流程，在公寓内切换 FSR 平衡与质量、画质均衡与精细，再立即退出。阴影用例会固定光源、分辨率和抗锯齿，对比两档画面及回切结果。同时传入 `-Loading` 时，菜单用例改在街区预载中操作设置页，不再单跑一轮空闲菜单。比较 `QUALITY_CLOSE` 中的回调、随后 12 帧的峰值和按需编译数，以及从点退出到返回桌面、释放场景树、进程结束的 `CLOSE_DESKTOP_MS`、`CLOSE_TREE_MS`、`CLOSE_PROCESS_MS`。计时前请关闭其他渲染或烘焙任务。
+
 ## 从原始源码编译
 
-在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP6 验证使用 Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
+在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP7 验证使用 Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
 
 从游戏仓库根目录打开 PowerShell，先保存仓库路径，再切换到新工作目录。依次执行，任何一步报错先停下来处理：
 
@@ -78,7 +90,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp5.patch"
 if ($LASTEXITCODE) { throw 'FP5 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp6.patch"
 if ($LASTEXITCODE) { throw 'FP6 补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol6'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp7.patch"
+if ($LASTEXITCODE) { throw 'FP7 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol7'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -90,7 +104,7 @@ Set-Location godot
 & $python misc/scripts/install_d3d12_sdk_windows.py
 ```
 
-编译两个目标。内存吃紧可减小 `-j` 后面的并行数。
+按顺序编译两个目标，前一个成功后再切换。两个目标共享自动生成的模块清单，不要并发编译。如果上次异常中断，先恢复并完成原目标，再切换，以免把编辑器专用模块链接进发布模板。内存吃紧可减小 `-j` 后面的并行数。
 
 ```powershell
 $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','angle=yes','d3d12=yes','accesskit=yes','use_static_cpp=yes','extra_suffix=w64v14'
@@ -100,7 +114,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp6/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp7/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -112,7 +126,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp6'
+$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp7'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version
@@ -122,15 +136,20 @@ $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 
 动画用例应能加载并推进蝴蝶、门和人物的关键帧。还可在同一工程运行 `--headless --script res://dev/qa_loader_handoff.gd`，检查图标与地图冷读并行时资源是否复用、加载后的通知是否正常。应输出 `LOADER_HANDOFF stages=8` 和 `failures=0`。按[根目录说明](../../README.md)启动或打包。要做引擎比较，可用 `Install-GodotDevelopment.ps1 -Latest` 或 `-RunId <编号>` 在另一目录下载官方 CI 二进制；不带参数仍是历史版本 `f2547cfee`，不是本工程的编译版。
 
-## 一条命令复查，退出即清理
+## 首次导入与正式导出
+
+全新检出先拉齐 Git LFS 文件，再安装同版编辑器与发布模板。正式导出从 `Build-Game.ps1 -ReleaseBundle` 进入即可，不要求预先拷贝或生成 `.godot`。脚本先记录纹理导入设置，由 `Prepare-Game.ps1` 做一次 `--headless --editor --import`，核对纹理后再解析导出预设和版本，最后才生成场景缓存。首次导入前直接运行模板解析脚本会让主题 `night_registry.tres` 找不到 `NotoSansCJKsc-Regular.otf` 对应的 `.fontdata`。
+
+导入失败先看 `Build/floor-protocol/qa/offline-preparation/import*.log`。若受保护的纹理设置有变化，原始设置位于同目录的 `import-recovery/`；先处理差异再重试。不要跳过导入、模板选择或纹理检查。
+
+## 正式发布的合并验收入口
 
 在本机完成导入后，关闭游戏和编辑器，从仓库根目录运行：
 
 ```powershell
-./Tools/game/Test-Game.ps1
-./Tools/game/Test-Game.ps1 -Play -Renderer forward_plus
+./Tools/game/Test-Game.ps1 -Play -Loading -Renderer forward_plus
 ```
 
-第一条检查 8 个动画和后台场景加载交接。第二条还会在有图形设备的桌面上从值班室入户，模拟写入失败和重试，再从新档办完第一张报修单，走到 D1-02。省略 `-Renderer` 使用 Compatibility。双显卡电脑如果想指定 Forward+ 使用的设备，可在第二条命令后加 `-GpuIndex 1`；索引从 0 起，按该机的 Vulkan 枚举顺序填写。每项测试单独使用临时存档，结束后输出结果并移除测试配置、缓存、截图和存档。
+同一轮检查 8 个动画和后台场景加载交接，并在有图形设备的桌面上从值班室入户，模拟写入失败和重试，再从新档办完第一张报修单，走到 D1-02。省略 `-Renderer` 使用 Compatibility。双显卡电脑如果想指定 Forward+ 使用的设备，可在命令后加 `-GpuIndex 1`；索引从 0 起，按该机的 Vulkan 枚举顺序填写。每项测试单独使用临时存档，结束后输出结果并移除测试配置、缓存、截图和存档。
 
 `Prepare-Game.ps1` 在安装两套新场景后复查，复查通过才移除上次生成的街区分页。失败时恢复之前的资源；如果回滚本身失败，按报错给出的目录手动恢复。

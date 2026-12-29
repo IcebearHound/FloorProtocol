@@ -1,4 +1,6 @@
 @echo off
+setlocal EnableExtensions DisableDelayedExpansion
+call "%~dp0..\..\Tools\game\Select-PreviewEditor.cmd" || exit /b 1
 pushd "%~dp0"
-start "" "..\tools\godot-4.9-dev-1d0a6fe97-fp6\windows-editor\godot.windows.editor.x86_64.exe" --editor --path "%~dp0."
+start "" "%FLOOR_EDITOR%" --editor --path "%~dp0."
 popd

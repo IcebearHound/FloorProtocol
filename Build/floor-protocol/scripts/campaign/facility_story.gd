@@ -142,8 +142,8 @@ func can_write_rolling_checkpoint() -> bool:
 	# belongs in the save if a teammate can continue or come to their aid.
 	return game.authority and game.phase=="playing" and not game.subway.frozen() and can_record_rolling_party()
 
-func checkpoint():
-	if not can_write_rolling_checkpoint(): return
+func checkpoint() -> bool:
+	if not can_write_rolling_checkpoint(): return false
 	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(game.state))
 	chapter.model.data["facility_peers"]={}
 	for id in chapter.member_tokens:
@@ -156,7 +156,9 @@ func checkpoint():
 	if not live_departures.is_empty():
 		if not chapter.model.data.has("facility_players"): chapter.model.data.facility_players={}
 		for token in live_departures: chapter.model.data.facility_players[token]=live_departures[token]
-	if chapter.model.save_game(): live_departures.clear()
+	if not chapter.model.save_game(): return false
+	live_departures.clear()
+	return true
 
 func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	if not game.authority or not game.players.has(id): return false

@@ -14,8 +14,8 @@ if ($CheckDoor -or $CheckViews) {
 }
 $build=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../Build')).Path
 $project=Join-Path $build 'floor-protocol'
-$engine=Join-Path $build 'tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'
-if (!(Test-Path -LiteralPath $engine)) { throw 'Install the pinned editor with Tools/game/Install-GodotDevelopment.ps1 first.' }
+$engine=Get-PreviewEditor -Check:$Check
+if (!(Test-Path -LiteralPath $engine)) { throw 'Install the pinned editor per Tools/game/GodotDevelopment.md first.' }
 if (!(Test-Path -LiteralPath "$project/.godot/imported")) { throw 'Import Build/floor-protocol in the editor first.' }
 
 # A disposable user:// also keeps the slot list, profile and settings separate.

@@ -94,6 +94,27 @@ func resume_background():
 	paused_menu_views.clear()
 	background_paused=false
 const PACKAGE="res://scenes/neighborhood/huaiyin_v6_package.res"
+# The shell pulls in hundreds of textures or shared prepared resources.
+# A single threaded request leaves no cancellation point until the dependency
+# graph has been uploaded. Keep one reader and pin each dependency until
+# the shell has reused it. ScriptBatch checks cancellation between files.
+class StreetRead extends ScriptBatch:
+	func read(paths: Array,profile: bool) -> Dictionary:
+		var shell=paths[0]
+		var files=[]
+		for dependency in ResourceLoader.get_dependencies(shell):
+			var path=dependency.split("::")[-1]
+			if not path.begins_with("res://") or ResourceLoader.has_cached(path): continue
+			var shared=path.begins_with("res://assets/prepared/startup_") and "/shared_" in path
+			if shared or path.get_extension().to_lower() in ["png","jpg","jpeg"]:
+				files.append(path)
+		files.append(shell)
+		var result=super.read(files,profile)
+		# The loaded shell owns its textures. Keep partial results for the
+		# main thread to retire on cancellation, just like a cancelled read.
+		if result.has(shell): return {shell:result[shell]}
+		return result
+
 const SCENES=["res://scenes/neighborhood/huaiyin_v6.scn","res://scenes/safe07_intake.tscn"]
 # The host advertises a destination, never a client-supplied resource path.
 # Until the actual round arrives this is only a static, disabled scene. It
@@ -240,6 +261,16 @@ func resume_reader():
 	var saved=game.campaign.State.new()
 	saved.save_path=game.campaign.model.save_path
 	return saved
+
+# A threaded scene read cannot be cancelled once submitted. Give the desk
+# its first interaction before starting the street, and keep the GPU free
+# while editing graphics or confirming exit. Start claims the job instantly.
+func hold_background_read() -> bool:
+	if not preloading: return false
+	if game.quitting: return true
+	if foreground_claimed or busy or game.phase!="menu": return false
+	return game.hud.modal=="settings" or game.menu_stage.page=="exit" or Time.get_ticks_usec()-early_started_us<2500000
+
 func startup(force_residential: bool=false) -> bool:
 	if busy or preloading or startup_complete or game.campaign.active or game.phase!="menu": return false
 	if not force_residential:
@@ -256,6 +287,7 @@ func startup(force_residential: bool=false) -> bool:
 	# inventory is independent: prepare_runtime polls the same job while
 	# compiling the story, before it chooses either source or prepared data.
 	if script_job!=null or not pending_requests.is_empty(): await _collect_reads()
+	while ticket==generation and hold_background_read(): await get_tree().process_frame
 	if ticket!=generation: return false
 	var complete=await prepare_runtime(ticket)
 	if complete: complete=await prepare_startup(ticket)
@@ -314,8 +346,11 @@ func prepare_runtime(ticket: int) -> bool:
 	if not preloading and plate.destination=="intake": scale_end=48.
 	if not preloading and plate.destination=="facility": scale_end=62.
 	while ticket==generation and not job.collect(resources):
+		# A late settings/exit click can arrive after both lanes started.
+		# Finish the current file, then yield until the desk releases them.
+		if preloading: job.set_paused(hold_background_read())
 		progress.value=maxf(progress.value,scale_end*job.count()/scripts.size())
-		if not pending.is_empty() and ResourceLoader.load_threaded_get_status(pending)!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if not pending.is_empty() and not read_in_progress(pending):
 			if not await read_resources([pending],ticket):
 				success=false; break
 			pending=""
@@ -333,7 +368,7 @@ func prepare_runtime(ticket: int) -> bool:
 			if ResourceLoader.exists(FLOOR): imports.append(FLOOR)
 			imports.append(PLATFORM)
 			if plate.destination=="facility": imports.append(DISPATCH)
-		if pending.is_empty() and not imports.is_empty():
+		if pending.is_empty() and not imports.is_empty() and not hold_background_read():
 			pending=imports.pop_front()
 			if request_resources([pending],0)!=OK:
 				finish(false); game.hud.notify("读取资源失败，请重新入住。",8)
@@ -902,6 +937,13 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		prepared_path=path
 	return ticket==generation
 
+func read_in_progress(asset: String) -> bool:
+	var reader=pending_requests.get(asset)
+	if reader is StreetRead:
+		reader.set_paused(hold_background_read())
+		return reader.thread.is_alive()
+	return ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
 func request_resources(paths: Array,start: int) -> Error:
 	# Bounded look-ahead overlaps I/O without saturating all CPU/disk workers.
 	for index in range(start,mini(paths.size(),start+RESOURCE_CONCURRENCY)):
@@ -914,6 +956,11 @@ func request_resources(paths: Array,start: int) -> Error:
 			if cached:
 				resources[asset]=cached
 				continue
+			if preloading and (asset==PACKAGE or asset==startup_package_path):
+				var reader=StreetRead.new()
+				if reader.start([asset])==OK:
+					pending_requests[asset]=reader
+					continue
 			var error=ResourceLoader.load_threaded_request(asset)
 			if error!=OK: return error
 		pending_requests[asset]=true
@@ -930,10 +977,24 @@ func asset_progress(index: int,count: int,portion: float):
 
 func read_resources(paths: Array,ticket: int) -> bool:
 	for i in range(paths.size()):
+		while ticket==generation and hold_background_read() and not pending_requests.has(paths[i]) and not resources.has(paths[i]):
+			await get_tree().process_frame
 		if ticket!=generation: return false
 		if request_resources(paths,i)!=OK:
 			push_error("Resource request failed near: "+str(paths[i])); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 		var asset=paths[i]
+		var reader=pending_requests.get(asset)
+		if reader is StreetRead:
+			if runtime_ready: caption.text="槐荫里 · "+resource_label(asset)
+			while not reader.collect(resources):
+				reader.set_paused(hold_background_read())
+				asset_progress(i,paths.size(),reader.progress())
+				await get_tree().process_frame
+				if ticket!=generation: return false
+			pending_requests.erase(asset)
+			if not resources.has(asset):
+				push_error("Street read failed: "+reader.fault)
+				finish(false); game.hud.notify("读取街区失败，请重新入住。",8); return false
 		if not resources.has(asset):
 			if runtime_ready:
 				if "/thermal_" in asset: caption.text="校准现场镜头"
@@ -1168,9 +1229,16 @@ func finish_neighborhood(ticket: int,trace):
 func _collect_reads():
 	var job=script_job
 	if job:
+		job.set_paused(false)
 		while not job.collect(resources): await get_tree().process_frame
 		if script_job==job: script_job=null
 	for asset in pending_requests.keys():
+		var reader=pending_requests.get(asset)
+		if reader is StreetRead:
+			reader.set_paused(false)
+			while not reader.collect(resources): await get_tree().process_frame
+			pending_requests.erase(asset)
+			continue
 		while ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
 		var status=ResourceLoader.load_threaded_get_status(asset)
@@ -1214,6 +1282,12 @@ func back_out():
 
 func cancel():
 	if script_job: script_job.cancel()
+	for reader in pending_requests.values():
+		if reader is StreetRead:
+			# Returning to the desk keeps the in-flight shell for the next
+			# entry. Only a committed exit can discard unfinished work.
+			if game.quitting: reader.cancel()
+			else: reader.set_paused(false)
 	# Synchronous cancellation must suspend partial callbacks before model/public
 	# revert. Deferred tree/skin work may still arrive before queue_free flushes.
 	if activation_model!=null and is_instance_valid(prepared_map): defer_prepared_signals(prepared_map)

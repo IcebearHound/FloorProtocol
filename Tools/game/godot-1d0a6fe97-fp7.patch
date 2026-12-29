@@ -1,0 +1,70 @@
+diff --git a/core/config/project_settings.cpp b/core/config/project_settings.cpp
+index e26f2b9..b26856d 100644
+--- a/core/config/project_settings.cpp
++++ b/core/config/project_settings.cpp
+@@ -1881,0 +1882 @@ ProjectSettings::ProjectSettings() {
++	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/renderer/forward_plus/cache_pipeline_specializations"), false);
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+index 2535bd7..6f1f9fc 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -636,0 +637,5 @@ void RenderForwardClustered::_render_list(RenderingDevice::DrawListID p_draw_lis
++	// Pending uploads can still request a non-presenting frame.
++	if (RenderingServer::get_singleton()->is_shutting_down()) {
++		return;
++	}
++
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+index 148c63b..2f21b2d 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -37,0 +38 @@
++#include "servers/rendering/rendering_server.h"
+@@ -331,0 +333,5 @@ void SceneShaderForwardClustered::ShaderData::_create_pipeline(PipelineKey p_pip
++	// Jobs already in the driver still finish normally and are joined.
++	if (RenderingServer::get_singleton()->is_shutting_down()) {
++		return;
++	}
++
+@@ -1033,0 +1040,6 @@ void SceneShaderForwardClustered::set_default_specialization(const ShaderSpecial
++	// All specialization words are in PipelineKey::hash(). Ubershaders
++	// use push constants instead and stay valid across quality changes.
++	if (GLOBAL_GET("rendering/renderer/forward_plus/cache_pipeline_specializations")) {
++		return;
++	}
++
+diff --git a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
+index 18a5ef6..6cca98f 100644
+--- a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
++++ b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
+@@ -223,0 +224 @@ public:
++		compilation_tasks.clear(); // Joined jobs discarded at shutdown did not enqueue a RID.
+diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
+index ffe7a3f..2ca7e38 100644
+--- a/servers/rendering/rendering_server.cpp
++++ b/servers/rendering/rendering_server.cpp
+@@ -33,0 +34 @@
++#include "core/config/engine.h"
+@@ -3551,0 +3553 @@ void RenderingServer::_bind_methods() {
++	ClassDB::bind_method(D_METHOD("begin_shutdown"), &RenderingServer::begin_shutdown);
+@@ -3654,0 +3657,9 @@ void RenderingServer::set_render_loop_enabled(bool p_enabled) {
++void RenderingServer::begin_shutdown() {
++	ERR_FAIL_COND(!Thread::is_main_thread() || Engine::get_singleton()->is_editor_hint());
++	// Only after committing to exit. Finish the last draw before workers
++	// can discard queued pipelines that would otherwise be required by it.
++	set_render_loop_enabled(false);
++	sync();
++	shutting_down.set();
++}
++
+diff --git a/servers/rendering/rendering_server.h b/servers/rendering/rendering_server.h
+index d2491d2..3c7c58e 100644
+--- a/servers/rendering/rendering_server.h
++++ b/servers/rendering/rendering_server.h
+@@ -34,0 +35 @@
++#include "core/templates/safe_refcount.h"
+@@ -70,0 +72 @@ class RenderingServer : public Object {
++	SafeFlag shutting_down;
+@@ -1051,0 +1054,2 @@ public:
++	void begin_shutdown();
++	bool is_shutting_down() const { return shutting_down.is_set(); }

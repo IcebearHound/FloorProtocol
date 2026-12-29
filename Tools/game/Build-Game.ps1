@@ -4,7 +4,7 @@ param(
     [string]$ExportPreset = 'Five Day Original v6 Preview',
     [string]$Python = 'python',
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp7/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$ReleaseBundle,
     [ValidateRange(0,2147483647)][int]$GpuIndex
 )
@@ -23,22 +23,18 @@ if ($ReleaseBundle) {
     }
 }
 if (Test-Path -LiteralPath $OutputExecutable) { throw 'Use a new output directory; this build command does not overwrite playable releases.' }
-. (Join-Path $PSScriptRoot 'Prepare-Game.ExportTemplate.ps1')
-$identity = @{}
+$prepare = @{ ExportPreset = $ExportPreset }
 if ($ReleaseBundle) {
     $source = Get-Content -LiteralPath (Join-Path $ProjectRoot 'scripts/game.gd') -Raw -Encoding UTF8
     if ($source -notmatch '(?m)^const VERSION = "((\d+\.\d+\.\d+)(?:-[a-zA-Z0-9.]+)?)"\s*$') { throw 'Missing release version in game.gd.' }
-    $identity.Version = $Matches[1]
+    $prepare.ReleaseVersion = $Matches[1]
     $windowsVersion = $Matches[2]+'.0'
-}
-$releaseTemplate=Resolve-GameReleaseTemplate $ProjectRoot $Godot $ExportPreset @identity
-$prepare = @{}
-if ($ReleaseBundle) {
+    # Capture the original settings before even the first import on a new checkout.
     . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
     $prepare.ReleaseTextures = Get-ReleaseTextures $ProjectRoot
 }
 if ($PSBoundParameters.ContainsKey('GpuIndex')) { $prepare.GpuIndex = $GpuIndex }
-& (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot -ReleaseTemplate $releaseTemplate @prepare
+& (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot @prepare
 # Prepare-Game only retires the previous pages after the new pair works.
 # A clean workspace can be reused for a retry. Mixed directories are never
 # removed here or silently bundled by the all-resources export.

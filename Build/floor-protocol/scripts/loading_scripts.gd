@@ -5,8 +5,11 @@ extends RefCounted
 ## results. Never instantiate a scene or access a live Node on this thread.
 var thread=Thread.new()
 var lock=Mutex.new()
+var resume_read=Semaphore.new()
+var paused=false
 var cancelled=false
 var completed=0
+var total=0
 var fault=""
 
 func start(paths: Array,profile: bool=false) -> Error:
@@ -15,6 +18,16 @@ func start(paths: Array,profile: bool=false) -> Error:
 func cancel():
 	lock.lock()
 	cancelled=true
+	if paused:
+		paused=false
+		resume_read.post()
+	lock.unlock()
+
+func set_paused(value: bool):
+	lock.lock()
+	if not cancelled and paused!=value:
+		paused=value
+		if not paused: resume_read.post()
 	lock.unlock()
 
 func count() -> int:
@@ -23,10 +36,24 @@ func count() -> int:
 	lock.unlock()
 	return done
 
+func progress() -> float:
+	lock.lock()
+	var fraction=float(completed)/maxi(1,total)
+	lock.unlock()
+	return fraction
+
 func read(paths: Array,profile: bool) -> Dictionary:
 	var loaded={}
+	lock.lock()
+	total=paths.size()
+	lock.unlock()
 	for path in paths:
 		lock.lock()
+		# Never block the main thread or hold a resource lock while paused.
+		while paused and not cancelled:
+			lock.unlock()
+			resume_read.wait()
+			lock.lock()
 		var stop=cancelled
 		lock.unlock()
 		if stop: break
