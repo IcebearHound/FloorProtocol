@@ -25,20 +25,19 @@ var edits: Dictionary
 var filtering := 0
 var budget_usec := 2500
 var started_usec := 0
-var phase := 0
-var cursor := 0
-var nodes: Array = []
-var queues: Array = [[],[],[]]
+var world_count := 0
+var camera_count := 0
+var geometry_count := 0
+var edits_count := 0
 var walk_nodes: Array[Node] = []
 var walk_indices: Array[int] = []
 var discovered := 0
 var thermal_branches := 0
 var environments := {}
 var seen: Dictionary = {}
-var preparation_usec := 0
 var work_usec := 0
+var apply_usec := 0
 var visited := 0
-var collection_rows: Array = []
 var slices: Array = []
 
 static func scene_deferred(owner: Node, quality_level: int, slice_budget_usec: int = 2500, detail: Dictionary = {}) -> Ticket:
@@ -80,43 +79,33 @@ func _process(_delta: float):
 		finish("superseded")
 		return
 	var slice_start := Time.get_ticks_usec()
-	var previous_materials := seen.size()
+	var previous_edits := edits_count
+	var previous_visits := visited
 	ticket.report["work_started"] = true
-	var slice_visited := 0
-	while phase < 4:
-		if phase == 0:
-			var found := next_walk_node(owner)
-			if found == null:
-				preparation_usec += Time.get_ticks_usec() - slice_start
-				collection_rows.append({"type":"incremental_tree_walk","nodes":discovered,"usec":preparation_usec,"world_environments":queues[0].size(),"cameras":queues[1].size(),"geometry":queues[2].size()})
-				phase = 1
-				nodes = queues[0]
-			else:
-				discovered += 1
-				if found is WorldEnvironment: queues[0].append(found)
-				elif found is Camera3D: queues[1].append(found)
-				elif found is GeometryInstance3D: queues[2].append(found)
-		else:
-			if cursor >= nodes.size():
-				nodes.clear()
-				phase += 1
-				cursor = 0
-				if phase < 4: nodes = queues[phase-1]
-				continue
-			var node = nodes[cursor]
-			cursor += 1
-			if is_instance_valid(node) and not node.is_queued_for_deletion() and owner.is_ancestor_of(node):
-				apply_node(node)
-				visited += 1
-				slice_visited += 1
+	# The active camera and world were updated by the settings callback.
+	# Apply the rest as we find them; never retain the whole city between
+	# frames or drain a list of thousands of nodes on the next click.
+	var complete := false
+	while true:
+		var node := next_walk_node(owner)
+		if not node:
+			complete = true
+			break
+		discovered += 1
+		if node is GeometryInstance3D or node is WorldEnvironment or node is Camera3D:
+			var action_start := Time.get_ticks_usec()
+			apply_node(node)
+			apply_usec += Time.get_ticks_usec() - action_start
+			visited += 1
+			if ticket.done: return
 		if Time.get_ticks_usec() - slice_start >= budget_usec: break
 	var elapsed := Time.get_ticks_usec() - slice_start
-	if phase == 0: preparation_usec += elapsed
 	work_usec += elapsed
 	ticket.report["materials_seen"] = seen.size()
-	slices.append({"usec":elapsed,"visited":slice_visited,"phase":phase,"frame":Engine.get_process_frames()})
-	if seen.size() > previous_materials: ticket.material_batch.emit()
-	if phase == 4: finish("completed")
+	ticket.report["materials_changed"] = edits_count
+	slices.append({"usec":elapsed,"visited":visited-previous_visits,"phase":"stream","frame":Engine.get_process_frames()})
+	if edits_count > previous_edits: ticket.material_batch.emit()
+	if complete: finish("completed")
 	var callback_usec := Time.get_ticks_usec() - slice_start
 	slices.back()["callback_usec"] = callback_usec
 	ticket.report["callback_max_usec"] = maxi(int(ticket.report.get("callback_max_usec", 0)), callback_usec)
@@ -142,27 +131,30 @@ func next_walk_node(owner: Node) -> Node:
 		if parent is SubViewport and child.has_meta(Quality.THERMAL_PROXIES):
 			thermal_branches += 1
 			continue
-		walk_nodes.append(child)
-		walk_indices.append(0)
+		if child.is_queued_for_deletion(): continue
+		if child.get_child_count(true) > 0:
+			walk_nodes.append(child)
+			walk_indices.append(0)
 		return child
 	return null
 
 func apply_node(node: Node):
-	if node is WorldEnvironment or node is Camera3D:
-		var env: Environment = node.environment
-		if env and not environments.has(env):
-			environments[env] = true
-			Quality.environment(env, level, edits)
-	elif node is GeometryInstance3D:
-		Quality.geometry(node, filtering, seen)
+	if node is GeometryInstance3D:
+		geometry_count += 1
+		edits_count += Quality.geometry(node, filtering, seen)
+		return
+	if node is WorldEnvironment: world_count += 1
+	else: camera_count += 1
+	var env: Environment = node.environment
+	if not env or environments.has(env.get_instance_id()): return
+	environments[env.get_instance_id()] = true
+	Quality.environment(env, level, edits)
 
 func finish(status: String):
 	if ticket == null or ticket.done: return
 	var cleanup_started := Time.get_ticks_usec()
 	var materials := seen.size()
-	# Release all strong Resource references before signalling or waiting for deletion.
-	nodes.clear()
-	for queue in queues: queue.clear()
+	# Only IDs and the current path survive between slices.
 	walk_nodes.clear()
 	walk_indices.clear()
 	ticket.report["thermal_branches"] = thermal_branches
@@ -172,7 +164,13 @@ func finish(status: String):
 	var owner = owner_ref.get_ref() if owner_ref != null else null
 	if is_instance_valid(owner) and int(owner.get_meta(GENERATION_META, 0)) == generation:
 		owner.remove_meta(JOB_META)
-	ticket.report.merge({"status":status,"elapsed_usec":Time.get_ticks_usec()-started_usec,"preparation_usec":preparation_usec,"work_usec":work_usec,"visited":visited,"materials":materials,"collections":collection_rows,"slices":slices,"retained_nodes":nodes.size()+walk_nodes.size()+queues[0].size()+queues[1].size()+queues[2].size(),"retained_materials":seen.size(),"cleanup_usec":Time.get_ticks_usec()-cleanup_started})
+	var preparation_usec := work_usec - apply_usec
+	var walk := {"type":"streaming_tree_walk","nodes":discovered,"usec":preparation_usec,
+		"world_environments":world_count,"cameras":camera_count,"geometry":geometry_count}
+	ticket.report.merge({"status":status,"elapsed_usec":Time.get_ticks_usec()-started_usec,
+		"preparation_usec":preparation_usec,"apply_usec":apply_usec,"work_usec":work_usec,"visited":visited,"materials":materials,
+		"collections":[walk],"slices":slices,"retained_nodes":walk_nodes.size(),
+		"retained_materials":seen.size(),"cleanup_usec":Time.get_ticks_usec()-cleanup_started})
 	ticket.done = true
 	ticket.worker = null
 	ticket.finished.emit()

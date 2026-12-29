@@ -664,17 +664,27 @@ func warm_startup_map(ticket: int) -> bool:
 		if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless" and not Cache.recording:
 			# Submit changed receivers before the first real room view.
 			queue_surfaces()
-			if game.render_quality_ticket==null or game.render_quality_ticket.done:
+			static_quality=game.render_quality_ticket
+			if static_quality==null or static_quality.done:
 				static_quality=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000,game.graphics_detail)
 				game.render_quality_ticket=static_quality
-				static_quality.material_batch.connect(queue_surfaces)
+			static_quality.material_batch.connect(queue_surfaces)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
 	trace.mark("shadow_batches")
 	if static_quality:
-		# The shadow pass can finish first on a baked street. Submit the last
-		# sampler changes with the empty mask before removing its camera.
-		while setup_complete and ticket==generation and not static_quality.done: await get_tree().process_frame
-		static_quality.material_batch.disconnect(queue_surfaces)
+		# A preset click can supersede the first ticket during shadow setup.
+		# Follow the latest pass before handing this camera to the room views.
+		while setup_complete and ticket==generation:
+			if game.render_quality_ticket!=static_quality:
+				static_quality.material_batch.disconnect(queue_surfaces)
+				static_quality=game.render_quality_ticket
+				if static_quality==null: break
+				static_quality.material_batch.connect(queue_surfaces)
+				# Include any changes made before we switched listeners.
+				if static_quality.report.get("materials_changed",0)>0: queue_surfaces()
+			if static_quality.done: break
+			await get_tree().process_frame
+		if static_quality: static_quality.material_batch.disconnect(queue_surfaces)
 		if setup_complete and ticket==generation and is_instance_valid(staging_view) and staging_view.render_target_update_mode==SubViewport.UPDATE_ONCE:
 			await get_tree().process_frame
 		trace.mark("final_samplers")

@@ -149,6 +149,7 @@ if ($HotPaths) {
     Add-Check 'slap_pose' 'SLAP_POSE [1-9]\d* checks 0 failures'
     Add-Check 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'
     Add-Check 'east_gate_party' 'EAST_GATE_PARTY [1-9]\d* checks 0 failures'
+    Add-Check 'quality_stream' 'QUALITY_STREAM checks=[1-9]\d* failures=0'
     Add-Check 'static_shadow_batches' 'SHADOW_BATCH_QA checks=[1-9]\d* failures=0'
     Add-Check 'lift_landings' 'LIFT_LANDINGS [1-9]\d* checks 0 failures'
     Add-Check 'well_idle' 'WELL_IDLE [1-9]\d* checks 0 failures'

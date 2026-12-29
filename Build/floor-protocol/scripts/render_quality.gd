@@ -143,40 +143,57 @@ static func environment(env: Environment, level: int, edits: Dictionary = {}):
 	var glow: int = value(level, edits, "glow")
 	if not env.has_meta("quality_volumetric_source"):
 		env.set_meta("quality_volumetric_source", env.volumetric_fog_enabled)
-	env.ssao_enabled = forward and ao > 0
-	env.ssao_radius = .45 if ao == 1 else .60
-	env.ssao_intensity = .85 if ao == 1 else 1.1
-	env.ssao_light_affect = .08
-	env.ssao_detail = .5
-	env.ssil_enabled = forward and value(level, edits, "indirect") == 1
-	env.ssil_radius = 2.0
-	env.ssil_intensity = .45
-	env.ssil_sharpness = .8
-	env.glow_enabled = forward and glow > 0
-	env.glow_intensity = .22 if glow == 1 else .35
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.6
-	env.volumetric_fog_enabled = forward and value(level, edits, "fog") == 1 and bool(env.get_meta("quality_volumetric_source"))
-	if env.get_meta("district_lighting",false):
-		# Keep short creases under feet, chair legs and countertop objects
-		# even on a directly lit surface. Avoid a broad dark halo on walls.
-		env.ssao_radius = .35 if ao == 1 else .44
-		env.ssao_intensity = 1.32 if ao == 1 else 1.48
-		env.ssao_detail = .78
-		env.ssao_light_affect = .32
-	if env.get_meta("menu_lighting",false):
-		# Small props need tight contact shading; broad AO muddies the wall joints.
-		env.ssao_radius = .30 if ao == 1 else .42
-		env.ssao_intensity = .75 if ao == 1 else .95
-		env.ssao_light_affect = .02
-		env.ssil_radius = 1.2
-		env.ssil_intensity = .28
-		env.glow_intensity = .18 if glow == 1 else .24
-		env.glow_hdr_threshold = 1.8
+	# The Environment setters submit a whole block to the renderer, even
+	# on identical values. Resolve the authored profile before setting it.
+	var district := bool(env.get_meta("district_lighting", false))
+	var menu := bool(env.get_meta("menu_lighting", false))
+	var radius := .45 if ao == 1 else .60
+	var intensity := .85 if ao == 1 else 1.1
+	var affect := .08
+	var detail := .5
+	var bloom := .22 if glow == 1 else .35
+	if district:
+		# Short creases under feet and on worktops, no broad halo on walls.
+		radius = .35 if ao == 1 else .44
+		intensity = 1.32 if ao == 1 else 1.48
+		detail = .78
+		affect = .32
+	if menu:
+		# Small props need tighter contact shading around their edges.
+		radius = .30 if ao == 1 else .42
+		intensity = .75 if ao == 1 else .95
+		affect = .02
+		bloom = .18 if glow == 1 else .24
+	var ssao := forward and ao > 0
+	var ssil: bool = forward and value(level, edits, "indirect") == 1
+	var glow_on := forward and glow > 0
+	var fog: bool = forward and value(level, edits, "fog") == 1 and bool(env.get_meta("quality_volumetric_source"))
+	var ssil_radius := 1.2 if menu else 2.
+	var ssil_intensity := .28 if menu else .45
+	var threshold := 1.8 if menu else 1.6
+	if env.ssao_enabled != ssao: env.ssao_enabled = ssao
+	if not is_equal_approx(env.ssao_radius, radius): env.ssao_radius = radius
+	if not is_equal_approx(env.ssao_intensity, intensity): env.ssao_intensity = intensity
+	if not is_equal_approx(env.ssao_light_affect, affect): env.ssao_light_affect = affect
+	if not is_equal_approx(env.ssao_detail, detail): env.ssao_detail = detail
+	if env.ssil_enabled != ssil: env.ssil_enabled = ssil
+	if not is_equal_approx(env.ssil_radius, ssil_radius): env.ssil_radius = ssil_radius
+	if not is_equal_approx(env.ssil_intensity, ssil_intensity): env.ssil_intensity = ssil_intensity
+	if not is_equal_approx(env.ssil_sharpness, .8): env.ssil_sharpness = .8
+	if env.glow_enabled != glow_on: env.glow_enabled = glow_on
+	if not is_equal_approx(env.glow_intensity, bloom): env.glow_intensity = bloom
+	if not is_zero_approx(env.glow_bloom): env.glow_bloom = 0.
+	if not is_equal_approx(env.glow_hdr_threshold, threshold): env.glow_hdr_threshold = threshold
+	if env.volumetric_fog_enabled != fog: env.volumetric_fog_enabled = fog
 
-static func material(mat: Material, level: int, seen: Dictionary):
-	if not mat or seen.has(mat): return
-	seen[mat] = true
+# Count actual edits, not visits. A batch containing only shared or already
+# prepared materials must not wake the offscreen surface camera.
+static func material(mat: Material, level: int, seen: Dictionary) -> int:
+	if not mat: return 0
+	var id := mat.get_instance_id()
+	if seen.has(id): return 0
+	seen[id] = true
+	var changed := 0
 	if mat is StandardMaterial3D:
 		# These imported leaf cards are opaque cutouts. Alpha prepass used to
 		# draw their dark fringes over the atmospheric perspective a second time.
@@ -184,41 +201,59 @@ static func material(mat: Material, level: int, seen: Dictionary):
 			if (mat.resource_name.begins_with("Tree") or mat.resource_name in ["Branches", "fence"]) and mat.albedo_texture and mat.albedo_texture.resource_path.begins_with("res://huaiyin_v6/assets/"):
 				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				mat.alpha_scissor_threshold = .38
+				changed = 1
 			elif mat.resource_name in ["MI_Glass", "MI_StreetDecals"] and mat.next_pass:
 				# These belong to the distant city, behind street air, unlike
 				# the transparent doors and windows in the playable district.
-				if mat.render_priority != STREET_AIR_PRIORITY - 1: mat.render_priority = STREET_AIR_PRIORITY - 1
+				if mat.render_priority != STREET_AIR_PRIORITY - 1:
+					mat.render_priority = STREET_AIR_PRIORITY - 1
+					changed = 1
 		# Correct known wood/fabric imports, preserving actual metal and pixel art.
 		if mat.resource_name in DIELECTRICS:
 			var roughness := .82 if "Wood" in mat.resource_name else .94
-			if mat.metallic != 0.0: mat.metallic = 0.0
-			if not is_equal_approx(mat.roughness, roughness): mat.roughness = roughness
+			if mat.metallic != 0.0:
+				mat.metallic = 0.0
+				changed = 1
+			if not is_equal_approx(mat.roughness, roughness):
+				mat.roughness = roughness
+				changed = 1
 		if mat.albedo_texture and mat.albedo_texture.resource_path.begins_with("res://huaiyin_v6/assets/"):
 			if mat.resource_name.begins_with("Tree") or mat.resource_name in ["Branches", "Grass"]:
-				if mat.metallic != 0.: mat.metallic = 0.
-				if not is_equal_approx(mat.metallic_specular, .14): mat.metallic_specular = .14
-				if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+				if mat.metallic != 0.:
+					mat.metallic = 0.
+					changed = 1
+				if not is_equal_approx(mat.metallic_specular, .14):
+					mat.metallic_specular = .14
+					changed = 1
+				if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and mat.diffuse_mode != BaseMaterial3D.DIFFUSE_LAMBERT_WRAP:
 					mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-		if not mat.has_meta("quality_source_filter"):
-			mat.set_meta("quality_source_filter", mat.texture_filter)
-		var original: int = mat.get_meta("quality_source_filter")
+					changed = 1
+		var original: int = mat.get_meta(&"quality_source_filter", -1)
+		if original < 0:
+			original = mat.texture_filter
+			mat.set_meta(&"quality_source_filter", original)
 		# Balanced and Quality normally select the same sampler. Setting it
 		# even to itself queues a shader update on every StandardMaterial3D.
 		var desired: int = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC if level > 0 and original == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS else original
-		if mat.texture_filter != desired: mat.texture_filter = desired
-	material(mat.next_pass, level, seen)
+		if mat.texture_filter != desired:
+			mat.texture_filter = desired
+			changed = 1
+	if mat.next_pass: changed += material(mat.next_pass, level, seen)
+	return changed
 
-static func geometry(node: GeometryInstance3D, filtering: int, seen: Dictionary):
+static func geometry(node: GeometryInstance3D, filtering: int, seen: Dictionary) -> int:
+	var changed := 0
 	var replacement := node.material_override
-	if replacement: material(replacement, filtering, seen)
-	if node.material_overlay: material(node.material_overlay, filtering, seen)
+	if replacement: changed += material(replacement, filtering, seen)
+	if node.material_overlay: changed += material(node.material_overlay, filtering, seen)
 	# MeshInstance3D.get_active_material returns the same override for
 	# every surface. MultiMesh, in contrast, exposes the underlying mesh.
 	if node is MeshInstance3D and not replacement and node.mesh:
-		for surface in node.mesh.get_surface_count(): material(node.get_active_material(surface), filtering, seen)
+		for surface in node.mesh.get_surface_count(): changed += material(node.get_active_material(surface), filtering, seen)
 	elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
 		var mesh: Mesh = node.multimesh.mesh
-		for surface in mesh.get_surface_count(): material(mesh.surface_get_material(surface), filtering, seen)
+		for surface in mesh.get_surface_count(): changed += material(mesh.surface_get_material(surface), filtering, seen)
+	return changed
 
 static func scene(owner: Node, level: int, edits: Dictionary = {}):
 	var filtering: int = value(level, edits, "filter")

@@ -108,7 +108,10 @@ func switch_in_apartment(camera: Camera3D):
 	var current=probe.snapshot()
 	check(current.draws>sharp.draws and current.color.is_valid() and current.color!=sharp.color and current.extent.x>sharp.extent.x and is_equal_approx(current.sharpness,before.sharpness),"FSR quality really increases the internal resolution")
 	for tier in [2,1,2]:
-		await sample("apartment_"+str(tier),func(): game.set_graphics_quality(tier))
+		# Let the first full pass finish. Keep both rapid reversals and the
+		# immediate close, including cancellation of any work still running.
+		var full_pass=not measurements.has("apartment_2")
+		await sample("apartment_"+str(tier),func(): game.set_graphics_quality(tier),full_pass)
 		check(game.graphics_quality==tier and root.positional_shadow_atlas_size==[1024,2048,4096][tier],"apartment preset applied")
 		var next=probe.snapshot()
 		var filtering=Viewport.ANISOTROPY_8X if tier==2 else Viewport.ANISOTROPY_4X
@@ -170,7 +173,7 @@ func exercise(area: Control):
 		await sample("preset_"+str(tier),func(): press(area.find_child("Quality"+str(tier),true,false)))
 		check(game.graphics_quality==tier and root.positional_shadow_atlas_size==[1024,2048,4096][tier] and game.menu_stage.camera.environment.ssil_enabled==(tier==2),"preset updates atlas and indirect light")
 
-func sample(label: String,action: Callable):
+func sample(label: String,action: Callable,follow_job: bool=false):
 	await process_frame
 	var before=Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)
 	var at=Time.get_ticks_usec()
@@ -183,8 +186,24 @@ func sample(label: String,action: Callable):
 		peak=maxi(peak,now-at)
 		at=now
 	var stalls=Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)-before
-	measurements.get_or_add(label,[]).append({"callback_ms":callback/1000.,"peak_ms":peak/1000.,"draw_compiles":stalls})
+	var row={"callback_ms":callback/1000.,"peak_ms":peak/1000.,"draw_compiles":stalls}
+	measurements.get_or_add(label,[]).append(row)
 	check(stalls==0 and peak<1000000,"no pipeline rebuild or multi-second stall: "+label)
+	if not follow_job: return
+	var task=game.render_quality_ticket
+	if not check(task!=null,"preset has a scene pass"): return
+	var tail_peak=0
+	for i in 600:
+		if task.done: break
+		await RenderingServer.frame_post_draw
+		var now=Time.get_ticks_usec()
+		tail_peak=maxi(tail_peak,now-at)
+		at=now
+	if check(task.done and task.report.status=="completed","preset reaches the entire apartment"):
+		row.job={"slices":task.report.slices.size(),"work_ms":task.report.work_usec/1000.,
+			"callback_max_ms":task.report.callback_max_usec/1000.,"materials":task.report.materials,
+			"changed":task.report.materials_changed,"tail_peak_ms":tail_peak/1000.}
+		check(tail_peak<1000000 and Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)==before,"no delayed shader stall on the full pass")
 
 func _finalize():
 	if closing_at:
