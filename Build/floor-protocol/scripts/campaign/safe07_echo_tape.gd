@@ -3,6 +3,8 @@ extends SubViewport
 ## record, not a camera into the live map. No peer or actor enters that map.
 const Counter=preload("res://scripts/campaign/safe07_counter_service.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const LAST=47
@@ -12,7 +14,8 @@ var double
 var hands
 var item: Node3D
 var code: Label
-var state: Label
+var state: Sprite2D
+var counter: Label
 var time=0.0
 var frame=-1
 var rolling=false
@@ -65,7 +68,7 @@ static func impostor(c,f,scene: Node3D,left: bool) -> Dictionary:
 		item=Node3D.new(); double.add_child(item)
 		f.slab(item,Vector3.ZERO,Vector3(.333,.152,.005),"f2e4bd")
 		Press.face(item,Vector3(0,0,.004),Vector2(.332,.151),Print.STOCK,Print.BREAKFAST,Basis.IDENTITY,.53)
-		f.ink(item,Vector3(.05,-.02,.006),"S-"+str(c.public.code),.055,"241508")
+		Digits.put(item,Vector3(.05,-.02,.006),"S-"+str(c.public.code),.041,Color("241508"))
 	return {"body":double,"hands":hands,"item":item}
 
 static func present_item(double,hands,item,left: bool,show_item: float,look: float):
@@ -95,7 +98,14 @@ func prepare(c,f):
 	var subject=impostor(c,f,scene,left)
 	double=subject.body; hands=subject.hands; item=subject.item
 	code=write(Vector2(23,12),"",27)
-	state=write(Vector2(539,12),"",24)
+	state=Sprite2D.new()
+	state.texture=Prompts.STOCK; state.region_enabled=true
+	state.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	state.region_filter_clip_enabled=true
+	state.position=Vector2(621,32); state.scale=Vector2(.211,.2)
+	add_child(state)
+	counter=write(Vector2(642,14),"",24)
+	counter.modulate=Color("ffeaba")
 	var channel=Sprite2D.new()
 	channel.texture=load(Press.STOCK%Print.PLATES)
 	channel.region_enabled=true; channel.region_rect=Rect2(Print.CHANNEL)
@@ -120,7 +130,8 @@ func _process(delta):
 
 func draw_frame():
 	frame=int(time*RATE)
-	state.text="回放   ×1" if rolling else "定格  %02d"%frame
+	state.region_rect=Rect2(Prompts.plate(Prompts.PLAY if rolling else Prompts.STILL))
+	counter.text="" if rolling else "%02d"%frame
 	code.text="08:20:%02d  /  %02d"%[int(time),frame%RATE]
 	# Fractional transport time selects the frame; it cannot alter the pose.
 	kitchen.expose(frame)

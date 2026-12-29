@@ -5,6 +5,8 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Carbon=preload("res://scripts/campaign/counterfoil_stock.gd")
 const Palm=preload("res://scripts/campaign/ward_push.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const RECEIPT=Vector2(.246,.145)
 const SLIP=Vector2(.179,.077)
@@ -15,11 +17,12 @@ const SEAL=Color("962f22")
 const BLUE=Color("184144")
 const STOCK=Color("e5c890")
 var copy: Node3D
-var serial: Label3D
+var serial: Digits
 var ticket: Node3D
 var clip: Node3D
 var counts=[]
 var assigned: Label3D
+var pending: MeshInstance3D
 var stamp: Node3D
 var slip_home: Transform3D
 var clipped=false
@@ -45,6 +48,7 @@ func setup(code: String):
 		copy.add_child(icon)
 		counts.append(print_on(copy,Vector3(x+.019,.002,.002),"",.026,INK))
 	assigned=print_on(copy,Vector3(-.054,-.048,.002),"",.021,INK)
+	pending=Press.face(copy,assigned.position,Vector2(.082,.024),"actions",Prompts.plate(Prompts.PENDING))
 	stamp=mount(copy,Vector3(.05,-.047,.002))
 	stamp.rotation.z=.049
 	for side in [-1,1]:
@@ -57,7 +61,7 @@ func setup(code: String):
 	ticket.name="SupperTwelve"
 	plate(ticket,Vector3.ZERO,Vector3(SLIP.x,SLIP.y,.0016),STOCK)
 	Press.face(ticket,Vector3(0,0,.001),SLIP,Print.STOCK,Print.SUPPER,Basis.IDENTITY,.46)
-	serial=print_on(ticket,Vector3(.027,-.01,.0016),code,.029,INK)
+	serial=Digits.put(ticket,Vector3(.027,-.01,.0016),code,.0202,INK)
 	# Folded spring clip: the rear jaw stays inside the rim, the front
 	# jaw bites the ticket at TONGUE. Neither part sits over the serial.
 	clip=mount(self,Vector3.ZERO)
@@ -146,6 +150,7 @@ func registration(c,arm,row: Dictionary,offer:=0.,since:=-1.):
 		counts[i].pixel_size=minf(.026,.055/amount.length())/56.
 	var done=row.get("register",false)
 	stamp.visible=done
+	assigned.visible=done; pending.visible=not done
 	assigned.text="%02d  床"%(int(row.bed)+1) if done else "待 核"
 	# The signed return is already cued by the host. Let the free corner
 	# spring back once at that click, without re-timing the receipt or arm.

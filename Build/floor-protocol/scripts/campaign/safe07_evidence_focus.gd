@@ -1,7 +1,7 @@
 extends Control
 ## Pick the evidence, not a line of dialogue. The existing choice model still
 ## owns the selected ID, shortcuts and authority checks. No extra inventory.
-const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const GOLD=Color("ffc186")
 const WHITE=Color("f1ede2")
@@ -23,6 +23,7 @@ var captions=[]
 
 func _ready():
 	name="CounterEvidence"
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	Pad.watch(queue_redraw)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	process_priority=6
@@ -129,15 +130,14 @@ static func badge_key(key: String) -> String:
 	return "鼠标左键" if Pad.active and Pad.cursor and key!="Esc" else key
 
 func label_box(center: Vector2,cap: String,copy: String,selected: bool) -> Rect2:
-	var width=FONT.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+70.
+	var width=maxf(144.,copy.length()*23.+70.)
 	var box=Rect2(Vector2(clampf(center.x-width*.5,18.,size.x-width-18.),center.y-24.),Vector2(width,48.))
-	var accent=GOLD if selected else WHITE
-	draw_rect(box,Color("101611eb"))
-	var badge=Rect2(box.position+Vector2(8,8),Vector2(34,32))
-	if not Pad.draw(self,badge,badge_key(cap),accent,selected):
-		draw_rect(badge,accent,selected,-1. if selected else 1.)
-		draw_string(FONT,badge.position+Vector2(0,24),cap,HORIZONTAL_ALIGNMENT_CENTER,34,20,SHADOW if selected else WHITE)
-	draw_string(FONT,box.position+Vector2(52,32),copy,HORIZONTAL_ALIGNMENT_LEFT,-1,23,accent)
+	var tint=Color("ffce85") if selected else Color("e8eee7")
+	Prompts.show_print(self,box,Prompts.CHOICES.find(copy),tint)
+	var key=Pad.label(badge_key(cap))
+	var extent=minf(width*.192,34.)
+	var badge=Rect2(box.position+Vector2(width*.128,24)-Vector2.ONE*extent*.5,Vector2.ONE*extent)
+	Prompts.keycap(self,badge,key,Color.WHITE if selected else tint)
 	return box
 
 func _draw():

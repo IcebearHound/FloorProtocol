@@ -4,8 +4,8 @@ extends Node3D
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Parts=preload("res://scripts/campaign/safe07_watchset.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Vfd=preload("res://scripts/campaign/safe07_display.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
-const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const CLICK=preload("res://assets/five-day/authored/forecourt-contact.wav")
 const CENTER=Vector3(-.244,.155,.277)
 const WIDTH=1.06
@@ -21,14 +21,15 @@ var glass: MeshInstance3D
 var tape
 var camera: Camera3D
 var actions
-var idle: Label3D
-var line: Label3D
+var idle: Vfd
+var line: Vfd
 var lamp: OmniLight3D
 var jewel: StandardMaterial3D
 var snap: AudioStreamPlayer3D
 var dragging=false
 var alerted=false
 var started=false
+var dispatched=false
 var ready_for_review=false
 var caps={}
 var legends={}
@@ -39,15 +40,6 @@ var hover=""
 var pressed=""
 var dwell=0.
 var shown=-1
-
-func lettering(host: Node3D,at: Vector3,copy: String,h: float,color:=BONE) -> Label3D:
-	var label=Label3D.new()
-	label.font=FONT; label.font_size=56; label.pixel_size=h/56.
-	label.outline_size=2; label.outline_modulate=Color("101818")
-	label.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	label.modulate=color; label.text=copy
-	host.add_child(label); label.position=at
-	return label
 
 func install(_f,c):
 	name="CallBox07"
@@ -75,7 +67,7 @@ func install(_f,c):
 	jewel=led.mesh.surface_get_material(0)
 	jewel.emission_enabled=true; jewel.roughness=.19
 	Print.display(self,Vector3(.684,.443,.178),Vector2(.171,.082))
-	line=lettering(self,Vector3(.684,.443,.18),"",.043)
+	line=Vfd.fit(self,Vector3(.684,.443,.18),Vector2(.15,.066),"内线",BONE)
 	body=Parts.new(); body.shuttle()
 	shuttle=body.attach(self,"Jog"); shuttle.position=Parts.RACK-Vector3.RIGHT*SPAN*.5
 	rail_hint=Press.face(self,Vector3(-.795,-.255,.269),Vector2(.078,.044),Print.TOKENS,Print.SCRUB,Basis.IDENTITY,.5)
@@ -94,7 +86,7 @@ func install(_f,c):
 	glass=Print.display(self,CENTER+Vector3(0,0,.011),Vector2(WIDTH,.636))
 	(glass.mesh as QuadMesh).material=glass.material_override
 	glass.material_override=null
-	idle=lettering(self,glass.position+Vector3.BACK*.002,"",.072,MINT)
+	idle=Vfd.fit(self,glass.position+Vector3.BACK*.002,Vector2(WIDTH,.636),"",MINT)
 	# Update after the 8 Hz viewport advances; never drift a second clock.
 	process_priority=2; set_process(false)
 	sync(c)
@@ -103,11 +95,11 @@ func sync(c):
 	var facts=c.public.evidence
 	var running=c.public.has("safe07_dispatch")
 	var can_play=not running and c.public.stage=="morning" and facts.has("morning_list") and facts.has("morning_log")
-	if started and ready_for_review==can_play: return
+	if started and ready_for_review==can_play and dispatched==running: return
 	if started and can_play and not alerted:
 		c.game.sound.spatial("bell",global_position,-17)
 		alerted=true
-	started=true; ready_for_review=can_play
+	started=true; ready_for_review=can_play; dispatched=running
 	idle.text="七号梯    /    已放行\nS-"+str(c.public.code) if running else "配餐口    /    通道 03\n08:20   收到录像" if can_play else "待机\n仅限紧急呼叫"
 	if can_play and is_instance_valid(camera):
 		c.actions.textbox.present("入口值守台",c.State.Voice.greeting("alarm",c.public),"incoming_record")
@@ -124,6 +116,7 @@ func tint(insert: MeshInstance3D,color: Color):
 func indicate():
 	var active=is_instance_valid(camera)
 	line.text="通话" if active else "来电" if ready_for_review else "内线"
+	line.modulate=MINT if active else AMBER if ready_for_review else BONE
 	var enamel=MINT if active else AMBER if ready_for_review else Color("443934")
 	jewel.albedo_color=enamel
 	jewel.emission=enamel if active or ready_for_review else Color.BLACK

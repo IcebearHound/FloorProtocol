@@ -18,14 +18,14 @@ var fault=Fault.new()
 var echo_time=-1.
 var serving_arrival=false
 var chapter
-var sign: Label3D
+var sign: Vfd
 var status=""
 var beam: OmniLight3D
 var inside: OmniLight3D
 var rear: OmniLight3D
 var visitor={}
 var elapsed=-1.
-var tag: Label3D
+var tag: Vfd
 var pocket
 var seams=[]
 var path_legs=[]
@@ -50,8 +50,8 @@ func build(c):
 	plate(panel,Vector3(0,.023,.036),Vector3(.917,1.16,.016),CAST)
 	plate(panel,Vector3(0,.277,.054),Vector3(.92,.564,.026),INK)
 	Press.face(panel,Vector3(0,.277,.069),Vector2(.914,.557),Car.READER,Car.ANNUNCIATOR,Basis.IDENTITY,.28)
-	sign=print_on(panel,Vector3(0,.358,.074),"",.137,STOP)
-	tag=print_on(panel,Vector3(0,.177,.074),"",.079,PAPER)
+	sign=Vfd.fit(panel,Vector3(0,.358,.074),Vector2(.665,.154),"电梯断电",STOP)
+	tag=Vfd.fit(panel,Vector3(0,.177,.074),Vector2(.47,.111),"备用配电   /   B",PAPER)
 	# A brass intake instead of a second "confirm" button. The six cells
 	# fill with the actual hold and empty again if the carrier looks away.
 	plate(panel,Vector3(-.18,-.26,.087),Vector3(.428,.156,.09),BRASS)
@@ -128,8 +128,7 @@ func update_sign(s: Dictionary):
 	var color=GOLD if called and not doors else GREEN if working else GOLD if s.get("power_done",false) else STOP
 	sign.text=next; sign.modulate=color
 	signal_car("07    /    下行站台" if doors else "上 行     %02d"%Car.floor_number(s) if called else "07    /    交档" if working else "07    /    隔离区",color)
-	tag.text="S-"+str(chapter.public.code) if not visitor.is_empty() else "走入轿厢" if doors else "前往  07" if called else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
-	if Fault.quiet(s): tag.text="S-"+str(chapter.public.code)
+	tag.text="S-"+str(chapter.public.code) if Fault.quiet(s) or not visitor.is_empty() else "走入轿厢" if doors else "前往  07" if called else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
 	beam.light_color=color
 
 func clear_threshold(p):
@@ -278,8 +277,7 @@ func discharge(s: Dictionary,clock: float) -> bool:
 	var energy=(.09+.91*smoothstep(.16,.59,s.elapsed))*(1.-smoothstep(.5,.93,closing))
 	var extra=s.elapsed<.65 or closing>1.26
 	var count=int(entry.count)
-	inbound("07   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07",count,count,extra,energy,7.)
-	indicator.text="07   地 下 设 施"
+	inbound("07   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07",count,count,extra,energy,7.,"07   地 下 设 施")
 	signal_car("07    /    核 验 层",GREEN if not extra else GOLD)
 	sign.text="到 站"; sign.modulate=GREEN; tag.text="S-"+str(chapter.public.code)
 	beam.light_color=GREEN; beam.light_energy=.34

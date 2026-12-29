@@ -4,6 +4,8 @@ extends Node3D
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Vfd=preload("res://scripts/campaign/safe07_display.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const MINT="aeefd6"
 const PAPER="eee1bf"
@@ -11,15 +13,14 @@ const PLATE="203537"
 const EDGE="b3ac97"
 const Clock=preload("res://scripts/campaign/watch_clock.gd")
 const Dorm=preload("res://scripts/campaign/safe07_door_cast.gd")
-const INDEX=preload("res://scripts/registry_skin.gd").INDEX
 var hands: MeshInstance3D
 var paper: Node3D
 var levers={}
 var slots={}
 var bed_cards={}
 var castings={}
-var display: Label3D
-var breakfast: Label3D
+var display
+var breakfast
 var spare: MeshInstance3D
 var intercom
 var ward
@@ -82,8 +83,7 @@ func nameplate(c,door: String,face: Node3D,inside: bool):
 		var lens=Press.face(sign,at+Vector3.BACK*.011,Vector2(.096,.069),Print.STOCK,Print.BAND,Basis.IDENTITY,1.)
 		lens.material_override.albedo_color=Color("ffc566")
 		lens.material_override.emission=Color("ffc566")
-		var number=ink(sign,at+Vector3(0,.003,.013),"%02d"%(bed+1),.064)
-		number.font=INDEX
+		var number=Digits.put(sign,at+Vector3(0,0,.013),"%02d"%(bed+1),.043,Color(PAPER))
 		if not bed_cards.has(bed): bed_cards[bed]=[]
 		bed_cards[bed].append([number,lens])
 		column+=1
@@ -127,8 +127,7 @@ func install(c):
 	var metal=Clock.new(); metal.reader(); metal.attach(reader,"PunchClock")
 	metal=Clock.new(); metal.stamp(); hands=metal.attach(reader,"LastEntry")
 	Press.face(reader,Vector3(0,.222,.128),Vector2(.428,.063),Print.PLATES,Print.READER,Basis.IDENTITY,.48)
-	Print.display(reader,Vector3(-.098,.006,.149),Vector2(.428,.229))
-	display=ink(reader,Vector3(-.099,.012,.154),"隔离区   ·   在线",.047,MINT)
+	display=Vfd.fit(reader,Vector3(-.098,.006,.149),Vector2(.428,.229),"隔离区   ·   在线",Color(MINT))
 	slab(reader,Vector3(.246,-.087,.139),Vector3(.103,.013,.004),MINT,true)
 	paper=group(reader,Vector3(-.066,-.177,.155))
 	slab(paper,Vector3(0,-.108,0),Vector3(.365,.216,.004),"e2d7bf")
@@ -144,24 +143,24 @@ func install(c):
 	add_child(ward); ward.build(self,c)
 	sync(c.public)
 
-func meal_board(room: Node3D) -> Label3D:
+func meal_board(room: Node3D) -> Vfd:
 	var ledger=group(room,Vector3(0,2.255,-7.81))
 	Wayfinding.enamel(ledger,Vector3.ZERO,Vector3(2.65,.872,.038),Color(PLATE))
 	Press.face(ledger,Vector3(0,0,.022),Vector2(2.646,.87),Print.STOCK,Print.LEDGER,Basis.IDENTITY,.48)
-	return ink(ledger,Vector3(0,-.168,.028),"",.167,"ffb586")
+	return Vfd.fit(ledger,Vector3(0,-.159,.028),Vector2(2.312,.345),"",Color("ffb586"))
 
-func docket(holder: Node3D,code: String) -> Label3D:
+func docket(holder: Node3D,code: String) -> Digits:
 	slab(holder,Vector3(0,.012,.023),Vector3(.492,.358,.01),"e8dec0")
 	# Leave the heading below the spring clip and the stamp above the ticket.
 	Press.face(holder,Vector3(0,.017,.029),Vector2(.49,.299),Print.FORMS,Print.DOCKET,Basis.IDENTITY,.43)
-	return ink(holder,Vector3(-.019,.017,.031),"S-"+code,.048,PLATE)
+	return Digits.put(holder,Vector3(-.019,.017,.031),"S-"+code,.035,Color(PLATE))
 
 func meal_ticket(holder: Node3D,code: String) -> Node3D:
 	var ticket=group(holder,Vector3(.014,-.091,.048))
 	ticket.rotation.z=.061
 	slab(ticket,Vector3.ZERO,Vector3(.494,.117,.007),"d6ab77")
 	Press.face(ticket,Vector3(0,0,.004),Vector2(.493,.116),Print.STOCK,Print.TICKET,Basis.IDENTITY,.57)
-	ink(ticket,Vector3(.017,0,.006),"S-"+code,.055,"75291b")
+	Digits.put(ticket,Vector3(.017,0,.006),"S-"+code,.041,Color("75291b"))
 	return ticket
 
 func sync(view: Dictionary):

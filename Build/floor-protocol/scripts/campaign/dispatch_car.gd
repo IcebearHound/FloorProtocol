@@ -16,6 +16,8 @@ const IVORY=Color("cabfa7")
 const COPPER=Color("b48a4b")
 const DARK=Color("172426")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Vfd=preload("res://scripts/campaign/safe07_display.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const PLATES="lift/plates"
 const PANELS="lift/panels"
 const READER="lift/reader"
@@ -90,9 +92,9 @@ var plan: PackedVector2Array
 var fronts=[]
 var glow: OmniLight3D
 var destination: MeshInstance3D
-var channel: Label3D
+var channel
 var board_lights=[]
-var count_text: Label3D
+var count_text
 var marker: Node3D
 var car_body: StaticBody3D
 var car_lights: StandardMaterial3D
@@ -144,7 +146,7 @@ func install(world,badge_frames: Array[Node3D],chapter):
 func stamp(parent,at: Vector3,serial: String,which: int):
 	var root=mount(parent,at); root.hide()
 	Press.face(root,Vector3(0,0,.004),Vector2(.596,.256),READER,TICKETS[which],Basis.IDENTITY,.85)
-	print_on(root,Vector3(.003,.016,.008),serial,.122,INK)
+	Digits.put(root,Vector3(.003,.016,.008),serial,.085,INK)
 	stamps.append([root,which])
 
 func detach():
@@ -222,9 +224,9 @@ func fit_interior(upper: bool):
 	glow.light_specular=.28
 	destination=Press.face(self,Vector3(0,1.958,-3.115),Vector2(.978,.268),PLATES,FACILITY if upper else PLATFORM,Basis.IDENTITY,.29)
 	Press.face(self,Vector3(0,1.633,-3.115),Vector2(1.423,.36),PANELS,GLASS,Basis.IDENTITY,.24)
-	channel=print_on(self,Vector3(0,1.633,-3.108),"",.185,GREEN)
+	channel=Vfd.fit(self,Vector3(0,1.633,-3.108),Vector2(1.015,.216),"",GREEN)
 	Press.face(self,Vector3(0,2.402,-3.148),Vector2(1.277,.19),PANELS,Rect2i(2,1070,1250,181),Basis.IDENTITY,.33)
-	count_text=print_on(self,Vector3(.088,2.402,-3.139),"",.099,PAPER)
+	count_text=Vfd.fit(self,Vector3(-.102,2.402,-3.139),Vector2(.35,.098),"",PAPER)
 	marker=mount(self,Vector3(0,1.306,-3.125))
 	for i in 9:
 		var lamp=plate(marker,Vector3.ZERO,Vector3(.115,.039,.023),GREEN)

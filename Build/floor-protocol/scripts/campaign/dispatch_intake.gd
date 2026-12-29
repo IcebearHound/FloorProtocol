@@ -4,6 +4,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 const Folder=preload("res://scripts/facility_dossier.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
 const LEGENDS={
 	"保管柜":Rect2i(14,691,365,143),"交档口":Rect2i(391,691,364,143),
@@ -20,7 +21,7 @@ var lens: Camera3D
 var prior: Camera3D
 var heading: Label3D
 var legend: MeshInstance3D
-var serial: Label3D
+var serial: Digits
 var led: StandardMaterial3D
 var light_on: OmniLight3D
 var clips=[]
@@ -47,7 +48,7 @@ func install(panel,landing):
 	preload("res://scripts/render_layers.gd").set_mask(heading,0)
 	legend=Press.face(heading,Vector3.ZERO,Vector2(.223,.08),Car.READER,LEGENDS[heading.text],Basis.IDENTITY,.35)
 	Press.face(self,Vector3(.172,-.05,.083),Vector2(.45,.08),Car.PANELS,Car.GLASS,Basis.IDENTITY,.3)
-	serial=print_on(self,Vector3(.172,-.05,.087),"07",.048,PAPER)
+	serial=Digits.put(self,Vector3(.172,-.05,.087),"07",.043,PAPER)
 	Press.face(self,Vector3(-.184,-.474,.05),Vector2(.34,.149),Car.READER,Rect2i(781,686,742,321))
 	# Steel tray, two raised rails, a pair of spring-loaded brass dogs.
 	plate(self,Vector3(-.18,-.306,.276),Vector3(.35,.021,.251),CAST)

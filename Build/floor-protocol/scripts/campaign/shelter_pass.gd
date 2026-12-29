@@ -2,6 +2,7 @@ extends Control
 ## Same number and colours as the wrist band and the counterfoil. The
 ## host's live row owns each impression. Never infer one from party flags.
 const Registry=preload("res://scripts/registry_skin.gd")
+const Tags=preload("res://scripts/campaign/safe07_route_tags.gd")
 const FACE=Registry.BODY
 const DIGITS=Registry.INDEX
 const PAPER=Color("f1e1bd")
@@ -24,22 +25,10 @@ var repeated=false
 var morning=false
 var bed=-1
 
-# The field dial still needs a tintable, unlabelled mark inside its progress arc.
+# The dial and the map use the same printed department symbols.
 static func stamp(canvas: CanvasItem,at: Vector2,kind: String,ink: Color):
-	canvas.draw_set_transform(at)
-	match kind:
-		"register":
-			canvas.draw_rect(Rect2(-12,-15,24,31),ink,false,2.3,true)
-			canvas.draw_rect(Rect2(-6,-18,12,6),ink)
-			canvas.draw_polyline(PackedVector2Array([Vector2(-7,2),Vector2(-2,7),Vector2(8,-4)]),ink,2.6,true)
-		"medical":
-			canvas.draw_polyline(PackedVector2Array([Vector2(-20,0),Vector2(-12,0),Vector2(-7,-9),Vector2(0,15),Vector2(6,-15),Vector2(11,0),Vector2(20,0)]),ink,2.6,true)
-		"take","eat","meal":
-			canvas.draw_arc(Vector2(0,-3),16,0,PI,28,ink,2.4,true)
-			canvas.draw_line(Vector2(-19,-3),Vector2(19,-3),ink,2.4,true)
-			canvas.draw_line(Vector2(-7,15),Vector2(7,15),ink,2.4,true)
-			for i in [0,6]: canvas.draw_line(Vector2(-5,-4),Vector2(13+i,-18+i),ink,2.2,true)
-	canvas.draw_set_transform(Vector2.ZERO)
+	var title="接待台" if kind=="register" else "医务台" if kind=="medical" else "配餐台"
+	Tags.emblem(canvas,at,title,32,ink)
 
 func issue(c):
 	resident=c.safe07.live_row(c.game.multiplayer.get_unique_id())
@@ -155,8 +144,13 @@ func _draw():
 	var w=size.x
 	strip(0,46,1,181,true)
 	draw_texture_rect_region(stock,Rect2(0,46,w,62),Rect2(1,184,1252,207))
-	print_at(19,91,serial if serial else "待登记",34 if serial else 24,INK,-1,DIGITS if serial else FACE)
-	print_at(w-178,89,room if room else "未领腕带",21,JADE if room else FADED,166)
+	if serial: print_at(19,91,serial,34,INK,-1,DIGITS)
+	else: Tags.tag(self,Rect2(16,60,122,34),"待登记")
+	if room.is_empty():
+		Tags.tag(self,Rect2(w-165,60,147,34),"未领腕带")
+	else:
+		Tags.tag(self,Rect2(w-172,60,108,34),room.get_slice(" ",0))
+		draw_texture_rect_region(Tags.BEDS,Rect2(w-61,60,45,34),Rect2(Tags.Rooms.bedside(bed)))
 	if not morning: impressions(w)
 	if resident.get("meal_taken",false):
 		coupons(108 if morning else 218)

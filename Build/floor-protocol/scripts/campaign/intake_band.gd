@@ -4,17 +4,18 @@ extends "res://scripts/campaign/field_hardware.gd"
 const Arm=preload("res://scripts/campaign/intake_diner.gd")
 const Layers=preload("res://scripts/render_layers.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 var arm
 var cuff: Node3D
-var number: Label3D
+var number: Digits
 var papers
 var pulse=[]
 var seal: Node3D
 var reader: Node3D
 var settled_action=""
 var ticket: Node3D
-var serial: Label3D
+var serial: Digits
 var place: Node3D
 var setting: Node3D
 var lamps=[]
@@ -58,7 +59,7 @@ func setup_hand(c):
 	band.attach(cuff,"Vinyl")
 	# The registration window ends short of both the rivets and the latch.
 	Press.face(cuff,Vector3(.003,0,.0524),Vector2(.069,.034),Print.STOCK,Print.BAND,Basis.IDENTITY,.36)
-	number=print_on(cuff,Vector3(.003,.0005,.0528),"S-"+str(c.public.code),.021,INK)
+	number=Digits.put(cuff,Vector3(.003,.0005,.0528),"S-"+str(c.public.code),.0132,INK)
 	reader=mount(cuff,Vector3(0,-.026,.045))
 	var edge=Castings.new()
 	edge.casting(Vector3.ZERO,Vector3(.088,.015,.014),.005,Castings.RUBBER)

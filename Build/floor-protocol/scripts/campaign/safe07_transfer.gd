@@ -7,8 +7,8 @@ const RUN=5.54
 const CAB_OFFSET=Vector3(0,1.1,-1.77)
 const MOTOR_RATE=12000
 static var traction: AudioStreamWAV
-var panel: Label3D
-var counter: Label3D
+var panel: Vfd
+var counter: Digits
 var prior=-1.
 var prior_close=-100.
 var engine: AudioStreamPlayer3D
@@ -28,8 +28,8 @@ func install(c):
 	var reed=mount(self,Vector3(2.347,1.423,.198))
 	plate(reed,Vector3.ZERO,Vector3(.862,1.322,.114),INK)
 	Press.face(reed,Vector3(0,0,.061),Vector2(.839,1.099),Car.PANELS,Rect2i(2,2,623,676),Basis.IDENTITY,.28)
-	panel=print_on(reed,Vector3(0,.026,.067),"待 机",.129,GOLD)
-	counter=print_on(reed,Vector3(0,-.18,.067),"─ ─",.091)
+	panel=Vfd.fit(reed,Vector3(0,.026,.067),Vector2(.592,.151),"待 机",GOLD)
+	counter=Digits.put(reed,Vector3(0,-.18,.067),"─ ─",.084,PAPER)
 	var board=mount(self,Vector3(-2.364,1.528,.202))
 	plate(board,Vector3.ZERO,Vector3(.923,1.243,.117),INK)
 	Press.face(board,Vector3(0,0,.063),Vector2(.895,1.146),Car.PANELS,Rect2i(630,2,622,676),Basis.IDENTITY,.24)

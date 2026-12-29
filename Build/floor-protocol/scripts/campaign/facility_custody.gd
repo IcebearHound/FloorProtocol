@@ -4,6 +4,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 const KEY="supply_campaign"
 const Items=preload("res://scripts/storage.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 var monitor=preload("res://scripts/campaign/custody_monitor.gd").new()
 const BAND=Color("d27d3d")
 const SEA=Color("2a4d4e")
@@ -25,7 +26,7 @@ func badge(at: Vector3,yaw: float,size: Vector2):
 	var face=mount(self,at,yaw)
 	plate(face,Vector3.ZERO,Vector3(size.x,size.y,.008),INK)
 	Press.face(face,Vector3(0,0,.0055),size,"records/custody",Rect2i(6,841,597,408))
-	print_on(face,Vector3(0,-.265*size.y,.007),stamp,.235*size.y,INK)
+	Digits.put(face,Vector3(0,-.265*size.y,.007),stamp,.171*size.y,INK)
 
 func build(chapter,scene):
 	game=chapter.game
@@ -76,7 +77,7 @@ func build(chapter,scene):
 	cover.rotation.x=-PI/2
 	plate(cover,Vector3.ZERO,Vector3(.316,.422,.008),PAPER)
 	Press.face(cover,Vector3(0,0,.0055),Vector2(.316,.422),"records/custody",Rect2i(4,4,618,825))
-	print_on(cover,Vector3(0,-.080,.007),stamp,.052,INK)
+	Digits.put(cover,Vector3(0,-.080,.007),stamp,.037,INK)
 	var back=mount(lid,Vector3(0,-.014,.31))
 	back.rotation.x=PI/2
 	monitor.mount_lid(back,stamp)

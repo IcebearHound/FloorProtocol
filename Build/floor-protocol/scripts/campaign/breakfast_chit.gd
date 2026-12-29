@@ -2,7 +2,7 @@ extends RefCounted
 ## A carbon counterfoil in the interior shutter. Build once per registration.
 ## Its own arc runs through the mouth: neither the stock nor the type scales.
 const STOCK=preload("res://assets/night_round/ferry_stock.png")
-const INDEX=preload("res://assets/fonts/Oswald-Variable.ttf")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const LENGTH=.228
@@ -118,17 +118,10 @@ func blank():
 	edge(Vector2(HALF,.21),tear)
 
 func stamp(serial: String):
-	var die=TextMesh.new()
-	die.font=INDEX; die.font_size=72; die.pixel_size=.001
-	die.curve_step=3.; die.depth=0.; die.text=serial
-	var box=die.get_aabb()
-	var scale_by=minf(.066/box.size.y,.242/box.size.x)
-	var st=dies[INK_PASS]
-	var data=die.surface_get_arrays(0)
-	for p in data[Mesh.ARRAY_VERTEX]:
-		var delta=p-box.get_center()
-		vertex(INK_PASS,Vector2(.07,.14)+Vector2(delta.x,-delta.y)*scale_by,.0008,INK)
-	for i in data[Mesh.ARRAY_INDEX]: st.add_index(i)
+	# Set the same registration dies directly on this slip's arc. Leave
+	# the perforation row clear even when printing a wide serial.
+	Digits.typeset(dies[INK_PASS],serial,.052,.242,func(p: Vector3):
+		return stock(Vector2(.07,.14)+Vector2(p.x,-p.y),.00086))
 
 func print_sheet(serial: String) -> ArrayMesh:
 	for st in dies: st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -136,6 +129,10 @@ func print_sheet(serial: String) -> ArrayMesh:
 	stamp(serial)
 	var mesh=ArrayMesh.new()
 	for layer in dies.size():
+		if layer==INK_PASS:
+			dies[layer].set_material(Digits.material(INK))
+			dies[layer].commit(mesh)
+			continue
 		var mat=StandardMaterial3D.new()
 		mat.albedo_texture=STOCK
 		if layer==PRINT_PASS:
@@ -151,12 +148,11 @@ func print_sheet(serial: String) -> ArrayMesh:
 		mat.vertex_color_use_as_albedo=true; mat.vertex_color_is_srgb=true
 		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		mat.roughness=.9; mat.metallic_specular=.16
-		if layer!=INK_PASS:
-			# Dim stock return. Never wash out the black carbon lettering.
-			mat.emission_enabled=true; mat.emission_texture=mat.albedo_texture
-			mat.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
-			mat.emission=Color.WHITE if layer==PRINT_PASS else PAPER
-			mat.emission_energy_multiplier=.235
+		# Dim stock return. Never wash out the black carbon lettering.
+		mat.emission_enabled=true; mat.emission_texture=mat.albedo_texture
+		mat.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
+		mat.emission=Color.WHITE if layer==PRINT_PASS else PAPER
+		mat.emission_energy_multiplier=.235
 		dies[layer].set_material(mat)
 		dies[layer].commit(mesh)
 	mesh.surface_set_name(INK_PASS,serial)

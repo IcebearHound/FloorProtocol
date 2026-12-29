@@ -6,6 +6,7 @@ const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 const Glass=preload("res://shaders/phase_window.gdshader")
 const Paint=preload("res://shaders/worn_enamel.gdshader")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Vfd=preload("res://scripts/campaign/safe07_display.gd")
 const SWITCHGEAR="lift/switchgear"
 const BEDS=[
 	Rect2i(230,265,209,234),Rect2i(448,265,209,234),Rect2i(664,265,210,234),
@@ -21,7 +22,7 @@ const ALERT=Color("ff5430")
 const BONE=Color("ddd1ad")
 const ON=Color("8dffca")
 const DARK=Color("101716")
-var status: Label3D
+var status: Vfd
 var fires=[]
 var windows=[]
 var needles=[]
@@ -105,7 +106,7 @@ func install(g):
 		plate(self,Vector3(-.531,y,.044),Vector3(.044,.062,.011),TRIM)
 	plate(self,Vector3(0,.483,.032),Vector3(.882,.151,.024),DARK)
 	Press.face(self,Vector3(-.051,.483,.046),Vector2(.771,.139),SWITCHGEAR,Rect2i(7,7,1522,241))
-	status=print_on(self,Vector3(.207,.483,.05),"缺相",.065,AMBER)
+	status=Vfd.fit(self,Vector3(.207,.483,.05),Vector2(.213,.062),"缺相",AMBER)
 	status.name="LivePowerReadout"
 	disk(self,Vector3(.381,.482,.054),.037,.024,TRIM)
 	load_lamp=lit(disk(self,Vector3(.381,.482,.071),.027,.021,PAINT),AMBER)

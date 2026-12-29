@@ -1,7 +1,7 @@
 extends Node
 ## Scene devices use discrete keys; the phone only keeps their records.
 var game
-var power_display: Label3D
+var power_display: Node3D
 var switches={}
 var seal
 var spare

@@ -4,6 +4,8 @@ extends Node3D
 const DARK="203435"
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Vfd=preload("res://scripts/campaign/safe07_display.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const IVORY="e8dec0"
 const MINT="a3ebd2"
@@ -11,7 +13,7 @@ const AMBER="ffba7a"
 var vacant: Node3D
 var serving: Node3D
 var ticket: Node3D
-var original_number: Label3D
+var original_number: Digits
 var desk_lights=[]
 var lit_strips=[]
 const Piping=preload("res://scripts/campaign/isolation_ward.gd")
@@ -28,7 +30,7 @@ var assigned_slot=-1
 var lamps_on=[]
 var shift=""
 var form: Node3D
-var registered: Label3D
+var registered: Digits
 var queue_lights=[]
 var queue_labels=[]
 const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
@@ -132,7 +134,7 @@ func build(f,c):
 		var terminal=HotPlate.new(); terminal.cradle()
 		terminal.attach(queue,"Bakelite")
 		Print.display(queue,Vector3(0,0,.074),Vector2(.395,.217))
-		queue_labels.append(f.ink(queue,Vector3(0,.012,.077),"请上前",.066,MINT))
+		queue_labels.append(Vfd.fit(queue,Vector3(0,.012,.077),Vector2(.324,.093),"请上前",Color(MINT)))
 		progress.append(f.slab(queue,Vector3(0.,-.067,.079),Vector3(.375,.012,.009),MINT,true))
 		var lamp_link=f.slab(queue,Vector3(0,.172,0),Vector3(.233,.04,.061),MINT,true)
 		queue_lights.append(lamp_link)
@@ -142,7 +144,7 @@ func build(f,c):
 	f.slab(form,Vector3(0,.007,0),Vector3(.498,.004,.412),IVORY)
 	# The clamp reaches z=-.133; leave the title below its lower jaw.
 	Press.face(form,Vector3(0,.01,.038),Vector2(.496,.334),Print.FORMS,Print.REGISTER,Basis(Vector3.RIGHT,-PI*.5),.31)
-	registered=f.ink(form,Vector3(.143,.012,.079),"",.04,"932e22"); registered.rotation.x=-PI*.5
+	registered=Digits.put(form,Vector3(.143,.012,.079),"",.028,Color("932e22")); registered.rotation.x=-PI*.5
 	var press=HotPlate.new(); press.jotter()
 	press.attach(form,"Clamp")
 	var tray=HotPlate.new(); tray.apothecary()

@@ -5,8 +5,10 @@ const PrintStyle=preload("res://scripts/registry_skin.gd")
 const MOVIE=preload("res://scripts/campaign/five_day_assets.gd").DEFINITIONS.safe07_arrival.video
 const GATE=Vector2(1280.,720.)
 const INK=Color("092733")
-const JADE=Color("00716b")
-const CREAM=Color("fff5d9")
+const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
+const DEPARTURE=preload("res://assets/safe07/printing/entry_gate.png")
+const ARRIVAL=preload("res://assets/safe07/printing/exit_gate.png")
+const NOTICE=preload("res://assets/safe07/printing/onboard.png")
 const AMBER=Color("ffbc41")
 const MINT=Color("80cfb8")
 # In/out points on the delivered 24 fps print (Tools/game/passenger-film).
@@ -47,6 +49,7 @@ func mount(owner):
 			player.finished.connect(close_shutters)
 	glass=Control.new(); glass.mouse_filter=MOUSE_FILTER_IGNORE; add_child(glass)
 	glass.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	glass.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	glass.draw.connect(paint)
 	resized.connect(fit)
 	fit()
@@ -171,21 +174,13 @@ func _process(delta: float):
 func _draw():
 	if phase in [SHOWING,CLOSING,CLOSED]: draw_rect(Rect2(Vector2.ZERO,size),INK)
 
-func text_at(value: String,x: float,y: float,span: float,px: int,color: Color,face: Font=PrintStyle.BODY):
-	glass.draw_string(face,Vector2(x-span*.5,y+(face.get_ascent(px)-face.get_descent(px))*.5),value,HORIZONTAL_ALIGNMENT_CENTER,span,px,color)
-
 func paint():
 	if picture.size.x<=0.: return
 	var zoom=picture.size.x/GATE.x
 	glass.draw_set_transform(picture.position,0.,Vector2.ONE*zoom)
 	if phase in [SHOWING,CLOSING]:
 		if not has_picture():
-			text_at("SAFE-07   入住须知",640,136,1150,55,AMBER)
-			var lines=["手机请随身保管，离线也能在「任务」里查看入住流程。",
-				"工具箱和随车物资寄存于设备仓 B-07，凭清单取回。",
-				"先去接待台签收并留好副联，再到右侧找陈医生体检。",
-				"领餐后在绿色餐垫上用餐，留好餐票。按腕带就寝，从里面关门。"]
-			for i in lines.size(): text_at(lines[i],640,261+i*79,1220,32,CREAM)
+			glass.draw_texture_rect(NOTICE,Rect2(Vector2.ZERO,GATE),false)
 		else:
 			# Both slips carry this run's actual public wristband, before it
 			# has been issued. The extra one comes back in the dark.
@@ -193,9 +188,9 @@ func paint():
 			if at>3.61 and at<6.67: overprint(302)
 			if at>5.17 and at<5.86: overprint(476)
 			if position_s>=BEDSIDE_TICKET.x and position_s<BEDSIDE_TICKET.y:
-				overprint(476,Color("948f6c"))
+				overprint(476,true)
 		if hint>0.:
-			text_at("A   跳过" if pad else "空格   跳过",1180,666,178,23,Color(CREAM,minf(hint*2.,.86)))
+			Prompts.show_print(glass,Rect2(1100,640,138,45),Prompts.SKIP_PAD if pad else Prompts.SKIP,Color(Color.WHITE,minf(hint*2.,1.)))
 	if aperture<1.:
 		var half=size*.5/zoom
 		for side in [-1.,1.]:
@@ -203,41 +198,40 @@ func paint():
 			glass.draw_set_transform(edge,0.,Vector2.ONE*zoom)
 			door(side,half)
 
-func overprint(y: float,stock: Color=Color("eadfbd")):
-	glass.draw_rect(Rect2(224,y+1,125,40),stock)
-	text_at(serial,287,y+21,120,31,INK,PrintStyle.INDEX)
+func overprint(y: float,underexposed: bool=false):
+	# Match the two exposure levels in the film. Only the serial varies.
+	var tint=Color("a4a991") if underexposed else Color.WHITE
+	Prompts.show_print(glass,Rect2(224,y+1,125,40),Prompts.PAPER,tint)
+	var font=PrintStyle.INDEX
+	var baseline=y+21.+(font.get_ascent(29)-font.get_descent(29))*.5
+	glass.draw_string(font,Vector2(228,baseline),serial,HORIZONTAL_ALIGNMENT_CENTER,117,29,INK)
 
 func door(side: float,half: Vector2):
-	var x=side*320.
 	var left=side<0.
-	var width=half.x+2.
-	var start=-width if left else 0.
-	glass.draw_rect(Rect2(start,-half.y,width,half.y*2.),Color("145158"))
-	glass.draw_rect(Rect2(start,-half.y,width,half.y+111.),JADE)
-	for y in [116,137]:
-		glass.draw_rect(Rect2(start,y,width,11.),AMBER if y==116 else MINT)
-	glass.draw_rect(Rect2(-14 if left else 0,-half.y,14,half.y*2.),INK)
-	glass.draw_line(Vector2(22.*side,-half.y),Vector2(22.*side,half.y),MINT,3.)
-	var pane=Rect2(x-239,-204,478,250)
-	glass.draw_rect(pane.grow(11),INK)
-	glass.draw_rect(pane.grow(6),MINT,false,3.)
-	glass.draw_rect(pane,Color("163b47"))
-	for i in 2:
-		var origin=Vector2(x-212+i*52,20)
-		glass.draw_line(origin,origin+Vector2(117,-197),Color("c8f9dc13"),33. if not i else 10.)
+	var print_run=ARRIVAL if phase in [CLOSED,REVEAL] else DEPARTURE
+	var span=print_run.get_size()
+	var pane=Rect2(0. if left else span.x*.5,0.,span.x*.5,span.y)
+	var start=-640. if left else -.5
+	# At wide and tall aspects extend the outside rails only. Names and
+	# the central rubber seal stay in register with the 1280 x 720 film.
+	if half.x>640.:
+		var width=half.x-640.+1.
+		var strip=Rect2(span.x*(.025 if left else .97),0.,span.x*.005,span.y)
+		glass.draw_texture_rect_region(print_run,Rect2(-half.x if left else 639.,-360,width,720),strip)
+	if half.y>360.:
+		var height=half.y-360.+1.
+		for above in [true,false]:
+			var bar=Rect2(pane.position.x,span.y*(.022 if above else .969),pane.size.x,span.y*.007)
+			glass.draw_texture_rect_region(print_run,Rect2(start,-half.y if above else 359.,640.5,height),bar)
+	glass.draw_texture_rect_region(print_run,Rect2(start,-360,640.5,720),pane)
+	var x=side*320.
 	var moving=phase in [LATCHED,CLOSED] or phase==APPROACH and aperture<=0.
 	var progress=fposmod(platform/2.8+(.5 if left else 0.),1.)
 	if moving:
-		var shine=Vector2(x+170.-370.*progress,-189)
-		glass.draw_line(shine,shine+Vector2(35.,216.),Color(MINT,.13*sin(PI*progress)),36.)
-	var landing=phase in [CLOSED,REVEAL]
-	text_at(("接待台" if left else "医务台") if landing else ("槐荫里" if left else "SAFE-07"),x,-85,430,74,CREAM,PrintStyle.INDEX if not landing and not left else PrintStyle.BODY)
+		var shine=Vector2(x+156.-337.*progress,-266)
+		glass.draw_line(shine,shine+Vector2(32.,207.),Color(MINT,.105*sin(PI*progress)),32.)
 	for i in 6:
-		var lamp=Vector2(x-100+i*40,-6)
+		var lamp=Vector2(x-100+i*40,-71)
 		var light=1.-smoothstep(0.,2.,absf(i-6.+8.*progress)) if moving else 1.
 		if moving: glass.draw_circle(lamp,13.,Color(AMBER,.15*light))
-		glass.draw_circle(lamp,6.,Color(AMBER,.48+.52*light))
-	text_at(("先登记" if left else "后体检") if landing else ("转运专列" if left else "终点站"),x,223,440,31,CREAM)
-	for y in [-265.,275.]:
-		glass.draw_circle(Vector2(59.*side,y),8.,INK)
-		glass.draw_circle(Vector2(57.*side,y-2.),4.,MINT)
+		glass.draw_circle(lamp,5.,Color(AMBER,.46+.54*light))

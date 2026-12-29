@@ -3,7 +3,7 @@ extends Control
 ## all use room metres, including the live door leaves and the lift sill.
 const PASS=preload("res://scripts/campaign/shelter_pass.gd")
 const BEDS=preload("res://assets/safe07/printing/reception/tokens.png")
-const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const Tags=preload("res://scripts/campaign/safe07_route_tags.gd")
 const Details=preload("res://scripts/campaign/safe07_footprint.gd")
 const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
 const Shell=preload("res://scripts/campaign/safe07_structure.gd")
@@ -131,12 +131,12 @@ func rooms(selected: String):
 			var mark=project(target(key))
 			var tint=AMBER if key==selected else INK
 			draw_circle(mark,12,NIGHT)
-			Signs.stamp(self,mark,Signs.symbol(key),18,tint)
+			Tags.emblem(self,mark,"入口值守台" if key=="alarm" else "东侧医务门禁",18,tint)
 			if key=="morning_log": legend(mark+Vector2(0,24),"门禁",tint,16)
 	else:
 		var mat=project(target("safe_meal_table"))
 		draw_circle(mat,12,NIGHT)
-		Signs.stamp(self,mat,"meal",18,INK)
+		Tags.emblem(self,mat,"餐桌",18,INK)
 		legend(at(2.862,-3.223),"餐桌",AMBER if selected=="safe_meal_table" else INK,16)
 
 func _draw():
@@ -182,8 +182,7 @@ func page(apps):
 	key.add_child(pass_view)
 	key.add_child(HSeparator.new())
 	var destination=apps.row(key)
-	var symbol=Signs.image(destination,"register",27,AMBER)
-	var caption=apps.text(destination,"",24,AMBER)
+	var set_caption=Tags.destination(destination)
 	var place=apps.text(key,"",19,INK)
 	var legend_row=apps.row(key)
 	Sheet.key_badge(legend_row,true)
@@ -191,7 +190,6 @@ func page(apps):
 	# A team-mate can check the other record while this map remains open.
 	var refresh=func():
 		var now=c.safe_guidance()
-		caption.text=now.place; place.text=now.text
-		var icon="lift" if now.key=="transfer_lift" else "bed" if now.key.is_empty() else Signs.symbol(now.key)
-		symbol.texture=Signs.icon(icon)
+		set_caption.call(now.place)
+		place.text=now.text
 	refresh.call(); draw.connect(refresh)

@@ -3,6 +3,7 @@ extends RefCounted
 ## travel. A corridor and a locked service bay should read differently even
 ## before their names have been printed.
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Tags=preload("res://scripts/campaign/safe07_route_tags.gd")
 const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const KEY=preload("res://assets/safe07/printing/map_key.png")
 const HALL_ART=preload("res://assets/safe07/printing/map_hall.png")
@@ -113,12 +114,11 @@ static func compass_pointer(canvas: Control,at: Vector2,v: Vector2):
 	canvas.draw_colored_polygon(PackedVector2Array([at+v*12.5,at+v.rotated(2.45)*10,at-v*4,at+v.rotated(-2.45)*10]),AQUA)
 
 static func legend(canvas: Control,upper: bool,m: float,units: int):
-	var mask=Color(GROUND,.94)
 	canvas.draw_texture_rect_region(KEY,Rect2(6,6,69,69),Rect2(2 if upper else 629,2,622,622))
 	var length=m*units
 	var y=canvas.size.y-21.
-	canvas.draw_rect(Rect2(0,y-39,maxf(79,length+36),60),mask)
-	canvas.draw_string(Ink.INDEX,Vector2(18,y-10),"%d m"%units,HORIZONTAL_ALIGNMENT_LEFT,-1,17,DIM)
+	Tags.tag(canvas,Rect2(12,y-31,78,23),"%d m"%units)
+	canvas.draw_line(Vector2(18,y),Vector2(18+length,y),GROUND,4.5,true)
 	canvas.draw_line(Vector2(18,y),Vector2(18+length,y),DIM,1.65,true)
 	for x in [18,18+length]:
 		canvas.draw_line(Vector2(x,y-4),Vector2(x,y+4),DIM,1.65,true)

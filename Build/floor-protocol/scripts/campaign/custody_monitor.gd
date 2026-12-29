@@ -3,6 +3,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## sees this room. The other claimant has no world, bag or network ID.
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const IDLE=Rect2i(219,966,74,43) # dash from the B-07 plate
 const DIGITS=[Rect2i(46,16,220,143),Rect2i(361,16,220,143)]
 var film: ShaderMaterial
@@ -43,7 +44,7 @@ func mount_lid(back,stamp: String):
 	plate(ticket,Vector3.ZERO,Vector3(.273,.326,.022),CAST)
 	plate(ticket,Vector3(0,0,.013),Vector3(.26,.311,.002),Color("dccda8"))
 	Press.face(ticket,Vector3(0,0,.015),Vector2(.26,.311),"records/custody",Rect2i(633,4,616,825))
-	print_on(ticket,Vector3(0,-.059,.0165),stamp,.039,Color("963723"))
+	Digits.put(ticket,Vector3(0,-.059,.0165),stamp,.029,Color("963723"))
 	for side in [-1,1]:
 		plate(ticket,Vector3(0,.153*side,.019),Vector3(.109,.026,.01),TRIM)
 		plate(ticket,Vector3(0,.153*side,.025),Vector3(.082,.009,.004),CAST)

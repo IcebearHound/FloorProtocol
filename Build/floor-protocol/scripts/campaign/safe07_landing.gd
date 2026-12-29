@@ -3,6 +3,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 const Leaf=preload("res://scripts/campaign/dispatch_leaf.gd")
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
+const Vfd=preload("res://scripts/campaign/safe07_display.gd")
+const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const DOOR_SIGNS=[
 	Rect2i(2,2,623,206),Rect2i(2,212,623,205), # 交接区 / 凭证通行
 	Rect2i(2,422,623,204),Rect2i(2,630,623,204) # 隔离区 / 严禁进入
@@ -14,8 +16,8 @@ const STOP=Color("ff734c")
 var leaves=[]
 var badge_frames: Array[Node3D]=[]
 var lamps=[]
-var car: Label3D
-var indicator: Label3D
+var car: Vfd
+var indicator: Vfd
 
 func build_frame(world,upper: bool):
 	# Stop at the new threshold rather than clipping through the recess.
@@ -58,7 +60,7 @@ func build_frame(world,upper: bool):
 	plate(self,Vector3(0,2.76,.009),Vector3(3.7,.302,.362),INK)
 	plate(self,Vector3(0,2.62,.154),Vector3(3.42,.031,.092),TRIM)
 	Press.face(self,Vector3(0,2.763,.193),Vector2(1.927,.265),Car.PANELS,Rect2i(2,686,1250,205),Basis.IDENTITY,.39)
-	car=print_on(self,Vector3(.13,2.763,.199),"07",.144,STOP)
+	car=Vfd.fit(self,Vector3(.13,2.763,.199),Vector2(.856,.163),"07",STOP)
 
 	var fascia=mount(self,Vector3(0,2.459,-.585),PI)
 	plate(fascia,Vector3.ZERO,Vector3(2.77,.388,.138),INK)
@@ -67,7 +69,7 @@ func build_frame(world,upper: bool):
 		plate(fascia,Vector3(x,0,.073),Vector3(.031,.212,.012),GOLD)
 	fit_well()
 	Press.face(fascia,Vector3(0,0,.072),Vector2(2.436,.343),Car.PANELS,Car.GLASS,Basis.IDENTITY,.32)
-	indicator=print_on(fascia,Vector3(0,0,.079),"07",.178,GREEN)
+	indicator=Vfd.fit(fascia,Vector3(0,0,.079),Vector2(.992,.206),"07",GREEN)
 
 # The 07 lift is recessed into a continuous steel portal. Each equipment
 # bay has a folded side, plinth, shallow access doors and a ventilated head.
@@ -126,9 +128,10 @@ func fit_well():
 			plate(rim,Vector3(0,y,.068),Vector3(1.126,.027,.041),TRIM)
 	shaft_glow=light(cabin,Vector3(1.239,1.87,-1.77),Color("ffc785"),0.,2.9)
 
-func inbound(text: String,present: int,capacity: int,ghost: bool,intensity: float,level: float):
+func inbound(text: String,present: int,capacity: int,ghost: bool,intensity: float,level: float,landing_title: String=""):
 	var tint=STOP if ghost else GREEN
-	indicator.text=text; indicator.modulate=tint
+	indicator.text=text if landing_title.is_empty() else landing_title
+	indicator.modulate=tint
 	cabin.channel.text=text
 	cabin.channel.modulate=tint
 	cabin.count_text.modulate=tint if ghost else PAPER
