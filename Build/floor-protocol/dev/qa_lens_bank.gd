@@ -21,6 +21,9 @@ class Handset extends Node:
 	var modal_key="handbook"
 	var handbook=self
 	var five_day=self
+	var lure=preload("res://scripts/campaign/five_day_lure.gd").new()
+	var switchboard
+	var phone_power=self
 	var preparation=self
 	var surveillance=self
 	var spiderbot=self
@@ -42,6 +45,7 @@ class Handset extends Node:
 	var still: ImageTexture
 	func get_texture(): return still
 	func enabled(): return true
+	func level(): return 80.
 	func link_ready(): return true
 	func usable(_id): return true
 	func request(verb,action,_value): requests.append([verb,action])
@@ -98,7 +102,8 @@ func mount(screen: Vector2,event: String,count: int,selected: String):
 	var title=c.label("家庭 · 监控",24); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; header.add_child(title)
 	var close=Button.new(); Glass.circle(close,"close"); header.add_child(close)
 	body.add_child(HSeparator.new())
-	board=Board.new(); body.add_child(board); board.build(c)
+	board=Board.new(); c.switchboard=board; c.lure.c=c
+	body.add_child(board); board.build(c)
 	var toolbar=HBoxContainer.new(); toolbar.add_theme_constant_override("separation",12); body.add_child(toolbar); toolbar.add_child(board.hint)
 	board.robot_view=Button.new(); board.robot_view.text="机器狗镜头"; board.robot_view.custom_minimum_size=Vector2(174,42); toolbar.add_child(board.robot_view)
 	var feed=TextureRect.new(); c.camera_feed=feed
@@ -110,7 +115,9 @@ func mount(screen: Vector2,event: String,count: int,selected: String):
 	for name in c.public.cameras: tape.frames[name]=[{"image":sample,"total":112.},{"image":sample,"total":117.}]
 	tape.build(playback,feed,c.status)
 	if event=="D4-04":
-		board.hint.text="门外空了。去侧院接替警报。"; f.done.clear=true; board.build_relay(toolbar)
+		# Reopening after the all-clear uses the same alarm controls as the live transition.
+		f.done.fixed=true; f.done.clear=true
+		c.lure.controls(toolbar)
 	elif event=="D5-04":
 		var receiver=Receiver.new(); board.power.get_parent().add_child(receiver); receiver.install(feed)
 		var door={"hit_at":0.,"charge":20.,"uses":1,"fraction":1.,"breached":false}
@@ -183,6 +190,14 @@ func interruption():
 	c.pointer.focused=true
 	check(key(KEY_1,true) and not key(KEY_6) and c.opened.size()==1,"ignore repeat or missing channel")
 	check(key(KEY_5) and c.channel=="room0" and c.opened.size()==2,"number keys")
+	# The handset can stay open when the last bedroom is confirmed.
+	cells.care_camera_paused=false; cells.alarm_on=false
+	c.public.five_day.event="D4-04"; board._process(.26)
+	check(is_instance_valid(c.lure.fixed_alarm_switch) and c.lure.fixed_alarm_switch.is_visible_in_tree() and not board.takeover.visible,"the open monitor gains the fixed alarm before robot takeover")
+	tape.slider.value=0; board._process(.26)
+	check(tape.selected==0 and key(KEY_E)==false and c.requests.is_empty(),"recording cannot sound the fixed alarm")
+	tape.resume_button.pressed.emit(); board._process(.26)
+	check(key(KEY_E) and c.requests==[["five_lure","alarm"]],"live E starts the fixed alarm before the all-clear")
 	release()
 
 func run():
@@ -199,13 +214,14 @@ func run():
 	await photo("handover")
 	c.public.spiderbot.battery=18.; board._process(.1)
 	check(board.reading==[96,18],"a stationary wall reading does not freeze the moving source")
-	prep.alarm_on=false; board._process(.1)
+	prep.alarm_on=false; c.lure.update_switch(c.public.five_day); board._process(.1)
 	check(board.receiver.accessibility_name=="机载警报 18%","cutting the house speaker only retires that source")
 	prep.bot_alarm=false; board._process(.1)
 	check(not board.receiver.visible,"no source, no alarm display")
 	c.optical_archive.slider.value=0; board._process(.26)
-	check(not board.takeover.visible and board.robot_view.visible and not key(KEY_E),"recording cannot take over")
+	check(not board.takeover.visible and board.robot_view.visible and key(KEY_E)==false and c.requests.is_empty(),"recording cannot take over")
 	c.optical_archive.resume_button.pressed.emit(); board._process(.26)
+	check(c.lure.fixed_alarm_switch.is_visible_in_tree() and board.takeover.is_visible_in_tree() and key(KEY_E,true) and c.requests.is_empty(),"holding E cannot repeat a command while both controls are visible")
 	check(key(KEY_E) and c.requests==[["spider","connect"]],"live relay")
 	release()
 	await mount(Vector2(1440,900),"D5-04",7,"entry")

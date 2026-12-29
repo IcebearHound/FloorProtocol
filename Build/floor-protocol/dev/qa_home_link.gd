@@ -13,8 +13,8 @@ func photograph(label: String):
 	image.save_webp(output.path_join(label+".webp"),false,.96)
 	print("LINK_VIEW ",label," ",c.panel.size," ",c.panel_body.size)
 
-func fixture(event: String):
-	await super.fixture(event)
+func fixture(event: String,done: Array=[]):
+	await super.fixture(event,done)
 	if event!="D4-02": return
 	phone_reset()
 	var lock=c.handbook.phone.lock
