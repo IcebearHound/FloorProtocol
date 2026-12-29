@@ -1,6 +1,7 @@
 extends Control
 ## The ink on the fixed lobby map is registered to the same floor survey
 ## as the handheld map, not to a screenshot of the building before fitting.
+const Section=preload("res://scripts/campaign/safe07_terrace_key.gd")
 const Sheet=preload("res://scripts/campaign/safe07_map_key.gd")
 const Drawing=preload("res://scripts/campaign/safe07_facility_drawing.gd")
 const Rooms=preload("res://scripts/campaign/evacuation_plan.gd")
@@ -74,7 +75,7 @@ func _draw():
 	for path in layout.corridors:
 		draw_colored_polygon(plan*path,Color("c1b18a"))
 	for zone in layout.zones:
-		var tint=Color("c77551") if zone.id=="elevator" else Color("809bc0")
+		var tint=[Color("c9a27f"),Color("809bc0"),Color("a07168")][Section.L.department(zone.id)-1]
 		draw_colored_polygon(plan*zone.poly,tint)
 	var building_lines=Drawing.survey(building)
 	draw_multiline(plan*building_lines.shell,INK,3.2,true)
@@ -85,8 +86,9 @@ func _draw():
 		var side=door.normal.orthogonal()*ratio*(1.85 if door.key=="door_entry" else 1.05)
 		draw_line(p-side,p+side,CREAM,5.5,true)
 		draw_line(p-side,p+side,INK,1.5,true)
+	Section.stairs(self,start,ratio,true)
 	var here=plan*pin
-	var occupied=[Rect2(here-Vector2(17,17),Vector2(34,34))]
+	var occupied=[Rect2(here-Vector2(17,17),Vector2(34,34))]+Section.stamps(start,ratio)
 	for zone in layout.zones:
 		var center=bounds(zone.poly).get_center()+OFFSET.get(zone.id,Vector2.ZERO)
 		var title=Rooms.ROOMS[zone.id]
@@ -98,6 +100,7 @@ func _draw():
 	if passages:
 		var chosen={}
 		for part in passages:
+			if not Sheet.keys.has(part.title): continue
 			if not chosen.has(part.title) or part.bounds.get_area()>chosen[part.title].get_area():
 				chosen[part.title]=part.bounds
 		for title in chosen:

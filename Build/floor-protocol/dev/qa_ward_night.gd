@@ -51,9 +51,11 @@ func surfaces():
 		if m.shader==Ward.Wash:
 			if m.get_shader_parameter("finish")==4: roofs+=1
 			elif part.has_meta("wall_segment"): walls+=1
-	# 60 + 15 slab pairs, including the surveyed (hidden) well cap.
-	# 230 original runs, 22 cut, 26 returns and 33 new outer walls.
-	check(floors==75 and roofs==75 and walls==267 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
+	# Replace the west link and waterway with stair and car thresholds.
+	# Four folded decks split in two; three cargo sheets become four.
+	# Ten cuts produce twenty wall returns. Two W walls move into its
+	# stair casing; the water lift splits each side wall in two.
+	check(floors==80 and roofs==80 and walls==277 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
 
 func circuit(bank):
 	var on=0
@@ -71,8 +73,8 @@ func circuit(bank):
 			var seen=unit.bulb.emission_energy_multiplier/(1.02 if bank.gl else 2.21)
 			if unit.bulb.emission.is_equal_approx(lamp.light_color) and is_equal_approx(seen,lamp.light_energy/fixture.base):
 				if not red or is_equal_approx(seen,.14): correct+=1
-		check(correct==69 and bank.circuits.size()==69,"all tubes follow their actual ballast %d / emergency=%s"%[correct,trial])
-	check(affected==44,"blackout follows sector circuit including nineteen annex lamps (%d)"%affected)
+		check(correct==68 and bank.circuits.size()==68,"all tubes follow their actual ballast %d / emergency=%s"%[correct,trial])
+	check(affected==43,"blackout follows sector circuit including eighteen annex lamps (%d)"%affected)
 	check(on<=bank.maximum,"shadow budget (%d)"%on)
 
 func take(eye: Camera3D,at: Vector3,target: Vector3,title: String):
@@ -114,7 +116,7 @@ func drill():
 		await take(eye,Vector3(.617,1.58,12.14),Vector3(.786,1.346,10.78),"jamb")
 		await take(eye,Vector3(.74,1.59,7.4),Vector3(3.1,1.34,4.1),"crossing")
 		await take(eye,Vector3(8.43,1.55,6.33),Vector3(11.12,1.3,.25),"security")
-		await take(eye,Vector3(3.5,1.55,-50.75),Vector3(7.1,1.3,-55.23),"pressure")
+		await take(eye,Vector3(3.5,-6.85,-50.75),Vector3(7.1,-7.1,-55.23),"pressure")
 		var from=Vector3(.21,1.624,16.8)
 		var to=Vector3(0,1.42,10.9)
 		var ordinary=exposure(await take(eye,from,to,"day"))

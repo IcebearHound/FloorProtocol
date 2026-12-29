@@ -7,6 +7,7 @@ var targets = {}
 var doors = {}
 var checkpoint
 var imprint
+var depth
 const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
 var fixtures: Array = []
 var reception_npc: Node3D

@@ -1,6 +1,7 @@
 extends RefCounted
 ## A single seal authorizes the front lift. The pump is the alternative,
 ## not a second full set of compulsory jobs. Preserve shifts already in play.
+const Depth=preload("res://scripts/campaign/safe07_underprint.gd")
 const LOCK=5
 const STATION="order_console_5"
 const DESK=1 # 072 / 档案移交
@@ -50,7 +51,13 @@ static func advance(s: Dictionary,accepted: bool,correct: bool):
 	issue(s)
 
 static func sealed(s: Dictionary) -> bool:
-	return s.power_done and s.reception_done and s.orders[LOCK].done
+	return s.power_done and s.reception_done and s.orders[LOCK].done and Depth.signed(s)
+
+static func next_line(s: Dictionary) -> String:
+	if not Depth.active(s): return "去档案室。把 06 号底片洗出来。"
+	if not Depth.witness(s,Depth.SECOND): return "B2 内线里有人在用他的名字。去值班室，或者查医务冷柜。"
+	if not Depth.witness(s,Depth.THIRD): return "查西干管的标高。B3 密档或泵房都有记录。"
+	return "履历齐了。回 B1 冲印 06 号底片。"
 
 static func label(s: Dictionary) -> String:
 	if s.visitor_index==0: return "接待台 · 核对交档人"

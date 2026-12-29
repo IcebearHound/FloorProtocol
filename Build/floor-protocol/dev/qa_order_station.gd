@@ -1,6 +1,7 @@
 extends SceneTree
 ## The editable room itself, without main.gd, a player, HUD or saved game.
 ## A display and FLOOR_PROTOCOL_QA_DIR add close-ups to the same run.
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Orders=preload("res://scripts/work_orders.gd")
 const Devices=preload("res://scripts/field_devices.gd")
 const Slide=preload("res://scripts/sliding_door.gd")
@@ -81,12 +82,12 @@ func passage(layout):
 		await physics_frame
 		for side in [-1,1]:
 			for x in [7.4,8.,8.6]:
-				var p=Vector3(x,1.46,-36.)
+				var p=Levels.place(Vector3(x,1.46,-36.))
 				var offset=Vector3(0,0,1.25*side)
 				check((ray(p-offset,p+offset,9)==null)==away,"travel through medical doorway "+str(away))
 		for key in [COLD,"order_note_2"]:
 			var at=g.targets[key].position
-			var eye=Vector3(at.x+.56,1.61,-34.25)
+			var eye=Levels.place(Vector3(at.x+.56,1.61,-34.25))
 			check(ray(eye,at,13)==g.targets[key].area,"medical aim "+key)
 			var mount=g.order_labels[key].get_child(0)
 			check((mount.global_transform*mount.get_aabb()).end.x<6.8,"fixture outside passage")
@@ -103,6 +104,7 @@ func capture(key: String,target: Vector3,offset: Vector3,fov=53.):
 func test():
 	root.add_child(g)
 	var layout=load("res://scenes/floor_07.tscn").instantiate()
+	layout.get_node("Areas/medical").position.y=Levels.datum(2)
 	g.bind(layout)
 	g.add_child(camera)
 	camera.current=true
@@ -114,7 +116,7 @@ func test():
 	check(g.targets[COLD].position.x==at.x,"respect an edited mount")
 	plate.position.x-=.04
 	g.orders.build()
-	var station=g.orders.CONSOLES[3]
+	var station=Levels.place(g.orders.CONSOLES[3])
 	check(plate.global_position.is_equal_approx(station),"cold chain moved to wall")
 	check(g.targets[COLD].position.is_equal_approx(station+Vector3.BACK*.1) and g.targets[COLD].position==g.targets[COLD].area.global_position,"actual ray and target agree")
 	g.switches()
@@ -176,7 +178,7 @@ func test():
 	await capture("slip-read",screen.global_position,Vector3(-.14,.082,-.87))
 	await capture("pulse-02",g.field_devices.switches.order_console_0.root.position,Vector3(.28,.102,.89))
 	await capture("rotary",cold.position,Vector3(-.23,.11,.91))
-	await capture("north-door",Vector3(6.68,1.53,-35.7),Vector3(-.28,.09,2.33),66.)
+	await capture("north-door",Levels.place(Vector3(6.68,1.53,-35.7)),Vector3(-.28,.09,2.33),66.)
 	var original=cold.transform
 	g.state.orders[3].done=true
 	g.refresh()

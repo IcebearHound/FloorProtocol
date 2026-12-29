@@ -4,6 +4,8 @@ extends Control
 const Ink=preload("res://scripts/registry_skin.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
+const Section=preload("res://scripts/campaign/safe07_terrace_key.gd")
+const Levels=Section.L
 const Sheet=preload("res://scripts/campaign/safe07_map_key.gd")
 const PAPER=Sheet.PAPER
 const HONEY=Sheet.GOLD
@@ -16,7 +18,7 @@ const DETAIL_CAPTIONS={
 	"留观":Vector2(-6,14.7),"回执":Vector2(-13.67,4.44),"监控":Vector2(8.99,3.04),
 	"更衣":Vector2(11.,10.),"清点":Vector2(22.4,-.17),"茶水":Vector2(8.89,17.96),
 	"机组":Vector2(15.09,-15.),"开关柜":Vector2(22.31,-15.2),"封存":Vector2(-17.,-8.58),
-	"交收":Vector2(-25.64,-10.66),"装卸廊":Vector2(-11.67,-22.),"转运廊":Vector2(15.,-22.7),
+	"交收":Vector2(-25.64,-10.66),"转运廊":Vector2(15.,-22.7),
 	"出库":Vector2(-7.,-51.88),"诊疗":Vector2(4.72,-31.92),"人事":Vector2(-17.,-34.62),
 	"护理":Vector2(22.02,-38.93),"一室":Vector2(31.36,-42.),"二室":Vector2(31.36,-37.),
 	"缓冲":Vector2(29.33,-31.24),"泵组":Vector2(7.,-56.8),"调卷":Vector2(-14.1,-44.97)
@@ -36,7 +38,7 @@ const EAST={
 }
 const CLERK=Color("564a3f")
 const STACKS=Color("434453")
-const CLINIC=Color("275461")
+const CLINIC=Color("315a86")
 const PLANT=Color("3a5278")
 const MAX_ZOOM=3.5
 var guide
@@ -65,6 +67,7 @@ signal spotlight(key: String)
 
 const FacilityDrawing=preload("res://scripts/campaign/safe07_facility_drawing.gd")
 var drawing
+var floors=Section.new()
 
 func setup(g):
 	guide=g.guidance
@@ -77,7 +80,7 @@ func setup(g):
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	size_flags_vertical=SIZE_EXPAND_FILL
 	custom_minimum_size=Vector2(560,560)
-	accessibility_name="设施层平面图。点图标追踪，点房名放大，滚轮缩放，按住左键平移。"
+	accessibility_name="三层设施剖面图。选楼层定位，点图标追踪，点房名放大，滚轮缩放，按住左键平移。"
 	mouse_exited.connect(hover.bind(""))
 	guide.update_route()
 	for area in g.world.layout.zones:
@@ -86,6 +89,7 @@ func setup(g):
 		for point in area.poly: bounds=bounds.expand(point)
 		labels[area.id]={"title":ROOMS[area.id],"poly":area.poly,"bounds":bounds,"frame":bounds}
 	for area in g.world.layout.passage_names:
+		if not Sheet.keys.has(area.title): continue
 		var b=area.bounds
 		# Print once on the main bay, but frame all its connected spans,
 		# including the hoist and the passage to the north pump return.
@@ -106,7 +110,7 @@ func setup(g):
 		tool.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		for state in ["normal","hover","pressed","disabled"]:
 			var skin=StyleBoxFlat.new()
-			skin.bg_color=Color("315358") if state in ["hover","pressed"] else Color("142949")
+			skin.bg_color=Color("31548c") if state in ["hover","pressed"] else Color("142949")
 			skin.border_color=Sheet.BORDER if i!=3 else HONEY
 			skin.set_border_width_all(1)
 			skin.set_corner_radius_all(10)
@@ -122,6 +126,7 @@ func setup(g):
 		tool.offset_top=-53; tool.offset_bottom=-14
 		tool.offset_left=left; tool.offset_right=left+39.
 		controls.append(tool)
+	floors.build(self)
 	last_target=guide.selected
 	resized.connect(frame)
 	frame()
@@ -131,10 +136,11 @@ func bank_width() -> float:
 
 func base_scale() -> float:
 	# Fit the real outline, including the car and the northern bypass.
-	var available=size-Vector2(2.*(bank_width()+8.),30.)
+	var available=size-Vector2(2.*(bank_width()+8.),102.)
 	return minf(available.x/drawing.extent.size.x,available.y/drawing.extent.size.y)
 
 func project(point: Vector3) -> Vector2:
+	point=Levels.public_pin(point)
 	return origin+Vector2(point.x,point.z)*plan_scale
 
 func unproject(at: Vector2) -> Vector2:
@@ -159,6 +165,7 @@ func magnify(step: float,anchor:=Vector2.INF):
 		var job=guide.current()
 		anchor=project(job.pos) if not job.is_empty() else size*.5
 		if not Rect2(Vector2.ZERO,size).has_point(anchor): anchor=size*.5
+	floors.select(0)
 	var before=unproject(anchor)
 	zoom=clampf(zoom*pow(1.32,step),1.,MAX_ZOOM) if step!=0 else 1.
 	hover("")
@@ -166,7 +173,8 @@ func magnify(step: float,anchor:=Vector2.INF):
 	frame()
 
 func frame_region(bounds: Rect2):
-	var usable=size-Vector2(148,166)
+	floors.select(0)
+	var usable=size-Vector2(72,119)
 	var fit=usable/bounds.size.max(Vector2.ONE)
 	zoom=clampf(minf(fit.x,fit.y)/base_scale(),1.,MAX_ZOOM)
 	pan=(home-bounds.get_center())*base_scale()*zoom
@@ -176,7 +184,8 @@ func frame_region(bounds: Rect2):
 func frame_route():
 	var player=guide.game.local_player
 	if not is_instance_valid(player): return
-	var bounds=Rect2(Vector2(player.global_position.x,player.global_position.z),Vector2.ZERO)
+	var person=Levels.public_pin(player.global_position)
+	var bounds=Rect2(Vector2(person.x,person.z),Vector2.ZERO)
 	var job=guide.current()
 	if not job.is_empty():
 		bounds=bounds.expand(Vector2(job.pos.x,job.pos.z))
@@ -189,6 +198,7 @@ func reveal_target():
 	var key=guide.selected
 	if key==last_target: return
 	last_target=key
+	floors.select(0)
 	if zoom<=1. or guide.current().is_empty(): return
 	var at=project(guide.current().pos)
 	if not Rect2(Vector2(60,67),size-Vector2(154,159)).has_point(at):
@@ -259,6 +269,7 @@ func _process(_delta):
 		queue_redraw()
 
 func paint(id: String) -> Color:
+	if floors.chosen and ROOMS.has(id) and Levels.department(id)!=floors.chosen: return Color("18263f")
 	if id==room_hover: return Color("4778b4")
 	if id==focus: return Color("735438")
 	match id:
@@ -283,6 +294,7 @@ func diagram(layout,transform: Transform2D):
 	# Zone boundaries identify missions, not walls. Drawing their outlines
 	# would put a solid bar across every new passage into the annexes.
 	FacilityDrawing.Details.draw(self,drawing.fittings,origin,plan_scale)
+	Section.stairs(self,origin,plan_scale)
 	if not lines.is_empty(): draw_multiline(lines,Color("c7d2df"),weight,true)
 	# Follow each sliding leaf, including the wider double entry doors.
 	for gate in layout.portals:
@@ -344,7 +356,7 @@ func compose_bank(shore: Dictionary,right: bool):
 		box.position.y=minf(box.position.y,end-box.size.y)
 		end=box.position.y-7.
 		entries[i].box=box
-	var top=15. if right else 83.
+	var top=53. if right else 83.
 	for entry in entries:
 		var box: Rect2=entry.box
 		box.position.y=roundf(maxf(top,box.position.y))
@@ -364,7 +376,10 @@ func leaders():
 		draw_circle(tip,2.5,tint,true,-1.,true)
 		if id in [room_hover,focus]:
 			draw_line(edge-Vector2(0,box.size.y*.45),edge+Vector2(0,box.size.y*.45),tint,3.,true)
-		Sheet.caption(self,box,labels[id].title)
+		var pos=WEST.get(id,EAST.get(id,Vector2.ZERO))
+		var number=Levels.terrace(pos.x,pos.y)
+		Sheet.caption(self,box,labels[id].title,Section.tint(number))
+		draw_line(box.position+Vector2(2,0),box.position+Vector2(box.size.x-2,0),Section.tint(number),2.)
 	if not custody.has_area(): return
 	var key="supply_campaign"
 	var at=pins[key]
@@ -375,7 +390,7 @@ func leaders():
 	Sheet.custody_tag(self,custody,Color.WHITE if key in [guide.selected,pointing,row_hover] else Color("d4dfef"))
 
 func reserved_corners() -> Array:
-	return [Rect2(0,0,89,80),Rect2(0,size.y-60,117,60),Rect2(size-Vector2(195,62),Vector2(195,62))]
+	return [Rect2(0,0,89,80),Rect2(0,size.y-60,117,60),Rect2(size-Vector2(195,62),Vector2(195,62)),Rect2(size.x*.5-172.,0.,344.,50.)]+Section.stamps(origin,plan_scale)
 
 func distribute(start: Vector2):
 	# Resolve a busy desk from the target outwards. A short hairline
@@ -439,6 +454,7 @@ func label_rooms(start: Vector2):
 	if labels.has(focus): order.erase(focus); order.push_front(focus)
 	for id in order:
 		var area=labels[id]
+		if floors.chosen and ROOMS.has(id) and Levels.department(id)!=floors.chosen: continue
 		var span=Vector2(clampf(plan_scale*6.2,80.,116.),0.)
 		span.y=span.x*.25
 		var center=origin+area.bounds.get_center()*plan_scale
@@ -509,3 +525,4 @@ func _draw():
 	markers()
 	people(p,start)
 	Sheet.legend(self,false,plan_scale,5 if zoom<=1.6 else 2)
+	floors.status(self,p)

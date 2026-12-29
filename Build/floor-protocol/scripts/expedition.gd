@@ -1,4 +1,5 @@
 extends Node
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
 var game: Node
 const Care=preload("res://scripts/campaign/facility_care.gd")
@@ -213,7 +214,7 @@ func action(p,action_name: String,key: String) -> bool:
 
 func noise(p,where: Vector3):
 	game.director.add_pressure(4)
-	game.state.noise_pos=Vector3(where.x,0,where.z)
+	game.state.noise_pos=Levels.seated(where)
 	game.state.noise_at=game.state.elapsed+3
 	game.state.noise_active=false
 	if game.state.rules.has("quiet") and fmod(game.state.elapsed,72)>=52:

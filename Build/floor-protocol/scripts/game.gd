@@ -7,7 +7,11 @@ const VERSION = "0.24.0-dev.20261229"
 # Separate, timestamped motion samples for occupied rides and flying drones.
 # Several dogs of one breed now have distinct interaction and snapshot IDs.
 # The two interlocked leaves add a door ID to the replicated floor.
-const NETWORK_PROTOCOL = 122
+# Terraced walk samples and the two independent freight shafts.
+const NETWORK_PROTOCOL = 123
+const Folds=preload("res://scripts/campaign/safe07_folds.gd")
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
+const Freight=preload("res://scripts/campaign/safe07_freight.gd")
 const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
@@ -858,7 +862,7 @@ func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facili
 		var index=rng.randi_range(0,rule_pool.size()-1)
 		selected.append(rule_pool.pop_at(index))
 	var sequences=[[1,3,2],[2,1,3],[3,2,1],[2,3,1]]
-	state={"seed":seed_value,"elapsed":0.0,"remaining":720.0,"rules":selected,"power_done":false,"archive_done":false,"reception_done":false,"repair_step":0,"sequence":sequences[rng.randi_range(0,3)],"repair_next":0.0,"visitor_index":0,"visitor_checked":false,"visitor_number":rng.randi_range(170,990),"parity":rng.randi_range(0,1),"warden":Vector3(0,-100,0),"warden_yaw":0.0,"warden_moving":false,"mimic":Vector3(0,0,-7),"mimic_yaw":0.0,"mimic_active":false,"polluted_channel":rng.randi_range(0,7),"pollution":false,"lamp_tests":{},"replay_entities":[],"result":"","captures":0,"violations":0,"verified":0,"doors":{"door_archive":false,"door_power":false}}
+	state={"terraced":true,"section_file":{},"seed":seed_value,"elapsed":0.0,"remaining":720.0,"rules":selected,"power_done":false,"archive_done":false,"reception_done":false,"repair_step":0,"sequence":sequences[rng.randi_range(0,3)],"repair_next":0.0,"visitor_index":0,"visitor_checked":false,"visitor_number":rng.randi_range(170,990),"parity":rng.randi_range(0,1),"warden":Vector3(0,-100,0),"warden_yaw":0.0,"warden_moving":false,"mimic":Vector3(0,0,-7),"mimic_yaw":0.0,"mimic_active":false,"polluted_channel":rng.randi_range(0,7),"pollution":false,"lamp_tests":{},"replay_entities":[],"result":"","captures":0,"violations":0,"verified":0,"doors":{"door_archive":false,"door_power":false}}
 	state.doors.clear()
 	# The shared round still owns the roster, equipment, doors and legacy
 	# state, but a residential arrival is not a facility shift announcement.
@@ -1153,6 +1157,9 @@ func toggle_monitor():
 	sound.ui("open" if local_player.monitor else "close")
 
 func _physics_process(delta):
+	# A blackout is local to the human crossing the extra flight. Never
+	# leave it on the train or main menu if the shift ends mid-step.
+	if film: film.set_shader_parameter("blink",Folds.blink(self))
 	if phase=="connecting" and connection_deadline>0 and Time.get_ticks_msec()>=connection_deadline:
 		_network_failed("呼叫超时。请核对房主地址和 UDP 端口。")
 		return
@@ -1193,7 +1200,9 @@ func _physics_process(delta):
 		send_field_snapshot(delta); return
 	state.elapsed+=delta
 	Airlock.tick(self)
-	if world.imprint and not subway.active(): world.imprint.tick(self)
+	if not subway.active():
+		if world.imprint: world.imprint.tick(self)
+		if world.depth: world.depth.tick(self)
 	if state.has("intake_arrival") and not state.intake_arrival.has("trip_at"):
 		campaign.facility_story.landing.arrival_tick(state)
 	subway.tick(delta); speech.tick(delta)
@@ -1364,6 +1373,15 @@ func _accept_input(id: int,packet: Dictionary):
 	if subway.frozen(): return
 	var now=Time.get_ticks_msec()/1000.0
 	if not p.local and int(packet.get("revision",p.position_revision))!=p.position_revision: return
+	if Freight.aboard(state,id):
+		if not p.local:
+			p.target_yaw=float(packet.get("yaw",p.yaw))
+			if is_finite(p.target_yaw): p.yaw=p.target_yaw
+			else: p.target_yaw=p.yaw
+			var look=float(packet.get("pitch",p.pitch))
+			if is_finite(look): p.pitch=clampf(look,-1.4,1.4)
+			p.last_packet=now
+		return
 	if not p.local and not p.downed and not p.captured and not p.hidden and p.death_until<=state.elapsed:
 		var candidate=packet.get("pos",p.last_safe)
 		if not candidate is Vector3 or not candidate.is_finite(): return
@@ -1373,7 +1391,7 @@ func _accept_input(id: int,packet: Dictionary):
 		var accepted=false
 		if p.dev_flying or p.dev_noclip:
 			accepted=p.accept_debug_motion(p.last_safe,candidate,dt)
-		elif candidate.y>=-.5 and candidate.y<=p.motion_guard.FLAT_MAP_TOP:
+		elif Levels.within_band(p.last_safe,candidate,p.motion_guard.FLAT_MAP_TOP):
 			var speed=5.2*p.speed_multiplier()*p.dev_speed
 			var window=p.motion_guard.travel_window(elapsed,.35)
 			var distance=Vector2(candidate.x-p.last_safe.x,candidate.z-p.last_safe.z).length()
@@ -1496,6 +1514,7 @@ func _apply_snapshot(payload: PackedByteArray):
 			p.remote_walk.reset()
 			p.position=s.pos; p.target_pos=s.pos; p.last_safe=s.pos; p.velocity=Vector3.ZERO
 			if p.local:
+				Folds.align(state,p,s)
 				hud.backpack.close(false); hud.close_modal(); hud.rules_visible=false; pointer.release()
 		p.position_revision=s.get("revision",0)
 		p.captured=s.captured
@@ -1544,7 +1563,7 @@ func _tick_players(delta):
 			RosterClock.reset(p)
 		if p.captured: continue
 		alive+=1
-		if p.death_until>state.elapsed or p.hidden or p.downed: continue
+		if p.death_until>state.elapsed or p.hidden or p.downed or Freight.aboard(state,id): continue
 		if not p.local and Time.get_ticks_msec()/1000.0-p.last_packet>.5:
 			p.task_hold=false
 			p.monitor=false
@@ -1553,7 +1572,7 @@ func _tick_players(delta):
 		if p.monitor and not p.stationary_monitor:
 			p.battery=maxf(0,p.battery-delta*(.67 if p.role==3 else .86))
 			if p.battery<=0: p.monitor=false
-		var corridor=world.layout.at(p.position).ch==0 and world.layout.at(p.position).id!="elevator"
+		var corridor=world.layout.at(p.position).ch==0 and world.layout.at(p.position).id not in ["elevator","counterfoil"]
 		var breaking=""
 		var part=fmod(state.elapsed,48.0)
 		if state.rules.has("bell") and part>=40 and part<44 and corridor and Vector2(p.velocity.x,p.velocity.z).length()>.35:
@@ -1582,6 +1601,7 @@ func _tick_players(delta):
 				p.hold_key=key
 			if subway.hold(p,key,delta): continue
 			if is_instance_valid(campaign) and campaign.facility_hold(p,key,delta): continue
+			if world.depth and world.depth.hold(self,p,key,delta): continue
 			if facilities.hold(p,key,delta): continue
 			if world.wing.hold(p,key,delta): continue
 			if director.on_hold(p,key,delta):
@@ -1627,7 +1647,7 @@ func clear_line(from: Vector3,to: Vector3) -> bool:
 func within_reach(at: Vector3,key: String,distance: float=4.6) -> bool:
 	var item=world.targets[key]
 	var target=item.position
-	var gap=at.distance_to(target-Vector3(0,target.y,0))
+	var gap=at.distance_to(Levels.seated(target))
 	if gap>minf(distance,item.get("reach",distance)): return false
 	# Face-mounted panels are operated from the aisle, not through the
 	# generator or from the narrow gap between it and the wall.
@@ -1798,7 +1818,8 @@ func _build_navigation():
 	var space=get_world_3d().direct_space_state
 	for cell in cells:
 		var point=Vector2(cell)*nav.cell_size
-		query.transform=Transform3D(Basis.IDENTITY,Vector3(point.x,.85,point.y))
+		if not Levels.survey(point): continue
+		query.transform=Transform3D(Basis.IDENTITY,Levels.ground(point.x,point.y)+Vector3.UP*.85)
 		if space.intersect_shape(query,1).is_empty(): nav.set_point_solid(cell,false)
 	nav_ready=true
 	nav_subway_enabled=subway.enabled
@@ -1833,7 +1854,7 @@ func try_ai_door(from: Vector3,to: Vector3):
 	for key in world.doors:
 		var d=world.doors[key]
 		if d.locked or d.opened or state.elapsed<float(d.ai_next): continue
-		var center=world.targets[key].position; center.y=0
+		var center=Levels.seated(world.targets[key].position)
 		if center.distance_to(from)>2.5: continue
 		var toward=to-from
 		if toward.dot(center-from)<0: continue

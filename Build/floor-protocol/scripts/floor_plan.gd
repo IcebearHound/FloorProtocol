@@ -15,7 +15,7 @@ const SPAWN=Vector3(0,0,16)
 const CUSTODY=Vector3(-32,0,-4)
 const RELEASE=Vector3(-26,0,-3)
 const GATE=Vector3(0,0,-16)
-const MONSTER_SPAWNS=[Vector3(-17,0,-33),Vector3(28,0,-39),Vector3(8,0,-54)]
+const MONSTER_SPAWNS=[Vector3(-17,-4.2,-33),Vector3(28,-4.2,-39),Vector3(8,-8.4,-54)]
 
 func poly(points: Array) -> PackedVector2Array:
 	var out=PackedVector2Array()
@@ -104,7 +104,11 @@ func define():
 	corridor([[-20,-56],[-20,-63],[-3,-63],[-3,-51],[0,-51]],2.8)
 	corridor([[0,-32],[0,-40],[8,-40],[8,-46]])
 
+# The unrecorded passage has real footing but is absent from the public
+# corridor schedule, patrol routes, printed maps and evacuation mesh.
+const Section=preload("res://scripts/campaign/safe07_levels.gd")
 func contains(point: Vector2) -> bool:
+	if Section.SERVICE.has_point(point) or Section.LOWER.has_point(point): return true
 	for z in zones:
 		if Geometry2D.is_point_in_polygon(point,z.poly): return true
 	# corridor() always emits axis-aligned rectangles, in min/max order.
@@ -118,6 +122,8 @@ func name_passage(bounds: Rect2,title: String,flooring="concrete"):
 	passage_names.append({"bounds":bounds,"id":"corridor","title":title,"ch":0,"wall":"concrete","floor":flooring,"color":Color("a68b70")})
 
 func at(pos: Vector3) -> Dictionary:
+	if Section.private_floor(pos):
+		return {"id":"counterfoil","title":"留置底联" if Section.LOWER.has_point(Vector2(pos.x,pos.z)) else "西干管","ch":0,"wall":"concrete","floor":"tile","color":Color("985332")}
 	var point=Vector2(pos.x,pos.z)
 	for z in zones:
 		if Geometry2D.is_point_in_polygon(point,z.poly): return z

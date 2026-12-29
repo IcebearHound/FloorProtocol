@@ -117,7 +117,9 @@ func hold(p,key: String,delta: float) -> bool:
 		s.clean_until=maxf(s.clean_until,s.elapsed+120)
 		for ch in range(8): s.monitor_clean[ch]=s.elapsed+120
 		reward=" · 监控线路净化 120 秒"
+	var found=preload("res://scripts/campaign/safe07_underprint.gd").evidence(game,key)
 	if key=="facility_inlet": game.broadcast("进水已关。去 02 号阀泄压。",2.6)
+	elif found: pass
 	elif key=="facility_outlet": game.broadcast("压力归零。可以合闸了。",2.6)
 	elif not reward.is_empty(): game.broadcast(JOBS[key].title+"完成"+reward,5)
 	game.log_event("设施任务",key)

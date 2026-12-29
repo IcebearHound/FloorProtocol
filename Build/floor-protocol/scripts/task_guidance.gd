@@ -1,4 +1,5 @@
 extends Node
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const ShiftLog=preload("res://scripts/shift_log.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
 
@@ -184,10 +185,17 @@ func catalogue() -> Array:
 	if expedition: campaign_alternatives(out,s)
 	return extras(out,s,p)
 
+const File=preload("res://scripts/campaign/safe07_underprint.gd")
+
 func handover(out: Array,s: Dictionary) -> Array:
 	var pair=preload("res://scripts/campaign/double_entry.gd")
 	if not s.reception_done: add_task(out,"reception",pair.label(s))
-	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"档案室 · 拼合 06 号底片")
+	elif File.active(s) and not File.witness(s,File.SECOND):
+		add_task(out,"facility_office","B2 · 听值班内线",false,"有人还没下楼，却已经在 B1 签收。按住 E 调取内线，或查医务冷柜。")
+		add_task(out,"facility_cold","B2 · 改查冷链留存",true,"按住 E 校准温控，读出同号手环的记录。可替代值班内线。")
+	elif File.active(s) and not File.witness(s,File.THIRD):
+		add_task(out,"facility_dense","B3 · 查封存目录",false,"按住 E 翻出封存目录，查西干管的标高。也可以去泵房做压力复测。")
+	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"B1 · 拼合 06 号底片")
 	elif not s.archive_done: add_task(out,"archive","取走出楼档案")
 	elif s.case_ground: add_task(out,"dossier","找回遗落档案")
 	elif game.objectives_done(): add_task(out,"exit","送档案到电梯")
@@ -203,7 +211,8 @@ func handover(out: Array,s: Dictionary) -> Array:
 func extras(out: Array,s: Dictionary,p) -> Array:
 	if s.overheat: add_task(out,"valve","故障 · 冷却回路过热")
 	for key in game.facilities.JOBS:
-		if not game.facilities.JOBS[key].required and not s.facility_done.get(key,false): add_task(out,key,game.facilities.JOBS[key].title,true)
+		if game.facilities.JOBS[key].required or s.facility_done.get(key,false): continue
+		if not out.any(func(job): return job.key==key): add_task(out,key,game.facilities.JOBS[key].title,true)
 	for i in range(5):
 		var key="tape_"+str(i)
 		if not s.tapes.has(key): add_task(out,key,"可选 · 封存原始录音 %02d" % (i+1),true)
@@ -353,6 +362,7 @@ func update_route():
 	var target=mark.position; waypoint=target
 	if game.subway.active() or not game.nav_ready: return
 	var p=game.local_player
+	if Levels.private_floor(p.position) or Levels.private_floor(target): return
 	if selected=="exit" and game.director.Car.called(game.state) and game.world.layout.at(p.position).id=="elevator":
 		waypoint=game.director.Car.DEST
 		return
@@ -365,18 +375,18 @@ func update_route():
 		for z in range(-4,5):
 			var cell=Vector2i(roundi(target.x*2)+x,roundi(target.z*2)+z)
 			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
-			var pos=Vector3(cell.x*.5,0,cell.y*.5)
+			var pos=Levels.ground(cell.x*.5,cell.y*.5)
 			if game.world.layout.at(pos).id=="holding": continue
 			if mark.has("reach") and not game.within_reach(pos,selected): continue
 			if not game.clear_line(pos+Vector3(0,1.45,0),target): continue
 			var gap=Vector2(pos.x-target.x,pos.z-target.z).length()
-			if mark.has("pickup") and pos.distance_to(Vector3(target.x,0,target.z))>1.94: continue
+			if mark.has("pickup") and pos.distance_to(Levels.seated(target))>1.94: continue
 			var score=absf(gap-1.55)+pos.distance_to(p.position)*.12
 			if selected=="power": score+=absf(pos.z-target.z)+maxf(0,pos.x-target.x)
 			candidates.append({"cell":cell,"score":score})
 	candidates.sort_custom(func(a,b): return a.score<b.score)
 	for candidate in candidates.slice(0,8):
-		if campaign_facility() and not can_aim(Vector3(candidate.cell.x*.5,0,candidate.cell.y*.5),selected): continue
+		if campaign_facility() and not can_aim(Levels.ground(candidate.cell.x*.5,candidate.cell.y*.5),selected): continue
 		var path=preload("res://scripts/campaign/safe07_airlock.gd").route(game,from,candidate.cell)
 		if path.is_empty(): continue
 		turns.build(game,path,target)
@@ -388,6 +398,9 @@ func draw(h):
 	var p=game.local_player
 	if game.ui_block or p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
 	if selected=="" or not game.world.targets.has(selected): return
+	if Levels.private_floor(p.position):
+		h.text(Vector2(55,172),"定位中断  ·  原路上行至西干管",17,Color("efc398"))
+		return
 	if campaign_facility(): return # The field instrument draws an occlusion-safe marker.
 	var job={}
 	for entry in entries:
@@ -399,7 +412,7 @@ func draw(h):
 	var direction=Bearing.planar(delta,p.yaw)
 	var bearing=Bearing.instruction(Bearing.turn(direction)) if direction!=Vector2.ZERO else "已到达"
 	if not campaign_facility() and not game.state.get("metro",{}).has("escort"):
-		h.text(Vector2(55,172),bearing+"  "+job.label.left(27),17,ink)
+		h.text(Vector2(55,172),bearing+"  B%d · "%Levels.number(Levels.public_pin(job.pos))+job.label.left(27),17,ink)
 		h.text(Vector2(55,197),"%dm  ·  %s  ·  [ / ] 切换目标" % [int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"],13,Color("b7b2ad"))
 	var camera=p.camera
 	if p.hold_key!="campaign_manifest" and not camera.is_position_behind(waypoint):

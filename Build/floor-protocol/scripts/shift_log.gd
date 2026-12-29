@@ -457,6 +457,9 @@ static func routes(h,g,p,mouse: Vector2):
 			h.canvas.draw_colored_polygon(PackedVector2Array([at+dir*12,at-dir*9+side,at-dir*5,at-dir*9-side]),tint)
 		else: h.canvas.draw_circle(at,4.,tint)
 		number(h,941,y+8,"%d m"%roundi(delta.length()),19,tint,65)
+		if not g.subway.active():
+			var levels=preload("res://scripts/campaign/safe07_levels.gd")
+			number(h,1014,y+8,"B%d"%levels.number(levels.public_pin(job.pos)),18,tint,45)
 		var ink=LIVE if chosen else PAPER if over else DIM
 		icon(h,"track" if chosen else "next",1087,y,21,ink)
 		label(h,1113,y+6,"追踪中" if chosen else "追踪",17,ink)

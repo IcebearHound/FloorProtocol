@@ -17,6 +17,8 @@ func setup():
 	if DisplayServer.get_name()!="headless":
 		preload("res://scripts/campaign/night_uniform.gd").prepare()
 	scene=load("res://scenes/campaign_facilities.tscn").instantiate(); game.world.add_child(scene)
+	for prop in scene.get_children():
+		if prop is Node3D: prop.position=preload("res://scripts/campaign/safe07_levels.gd").place(prop.position)
 	# No floating instruction over the desk, phone or hatch.
 	for label in scene.find_children("*","Label3D",true,false): label.hide()
 	landing=preload("res://scripts/campaign/facility_dispatch.gd").new()
@@ -91,7 +93,7 @@ func hold(p,key: String,delta: float) -> bool:
 	elif key=="campaign_service":
 		if not route_ready(): game.notify_player(p.peer_id,"维护路线需要：恢复主配电、完成泵房隔离与泄压并重启旁路、在档案室核对转运名单。",8); return true
 		for ally in game.players.values():
-			if ally.captured or ally.downed or ally.death_until>game.state.elapsed or ally.position.distance_to(TARGETS.campaign_service.pos)>7:
+			if ally.captured or ally.downed or ally.death_until>game.state.elapsed or ally.position.distance_to(game.world.targets.campaign_service.position)>7:
 				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
 		game.subway.begin()
@@ -197,7 +199,9 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 		var xyz=record.get(key,[])
 		if xyz.size()==3: p.set(key,Vector3(xyz[0],xyz[1],xyz[2]))
 	if not game.subway.active():
-		p.position=preload("res://scripts/campaign/safe07_plant.gd").safe_return(p.position)
+		var plant=preload("res://scripts/campaign/safe07_plant.gd")
+		if p.hidden: p.hide_return=plant.safe_return(p.hide_return)
+		p.position=plant.safe_return(p.position)
 		landing.clear_threshold(p)
 	# Disconnect releases a locker for other players. Do not put a reconnecting
 	# player inside an occupied locker or in the obsolete region of a prior act.
@@ -297,6 +301,7 @@ func restore() -> bool:
 	# a late autosave can knock the player down before the first input tick.
 	# A single peer rejoining a running shift must not reset anyone's grip.
 	saved["grip"]={}
+	preload("res://scripts/campaign/safe07_vertical.gd").resume(saved)
 	remap_peers(saved)
 	game.state=saved
 	saved.erase("lift_full_at")

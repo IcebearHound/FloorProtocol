@@ -18,7 +18,7 @@ func decode(value):
 
 # Progress belongs to the hidden floor, not the current loading ticket.
 # Backing out can suspend binding; a synchronous round packet may finish it.
-enum Binding { REGISTRY, LOCKERS, FITTINGS, ANNEXES, FINISH, SERVICE, PLANT, SIGNS, RECEPTION, THREATS, DONE }
+enum Binding { REGISTRY, LOCKERS, FITTINGS, ANNEXES, FINISH, SERVICE, PLANT, SIGNS, SECTION, RECEPTION, THREATS, DONE }
 var binding=Binding.REGISTRY
 var _frames: Array=[]
 var _reception_spawn: Node3D
@@ -42,6 +42,9 @@ func bind_step(world) -> bool:
 			preload("res://scripts/campaign/safe07_plant.gd").install(self,_frames)
 			_frames=[]
 		Binding.SIGNS: load("res://scripts/campaign/safe07_floor_print.gd").fit(self,world.dressing,world.labels)
+		Binding.SECTION:
+			world.depth=preload("res://scripts/campaign/safe07_vertical.gd").new()
+			world.depth.fit(self,world)
 		Binding.RECEPTION:
 			world.reception_npc=load("res://scripts/staff_avatar.gd").new()
 			world.add_child(world.reception_npc)

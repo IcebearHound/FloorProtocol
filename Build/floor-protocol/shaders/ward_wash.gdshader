@@ -12,11 +12,13 @@ uniform vec3 rail : source_color;
 uniform float wear = .65;
 uniform bool service = false;
 uniform float height;
+uniform float datum = 0.;
 varying vec3 p;
 varying vec3 face;
 
 void vertex(){
 	p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	p.y-=datum;
 	face=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 

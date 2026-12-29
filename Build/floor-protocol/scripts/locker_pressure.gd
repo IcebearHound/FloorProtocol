@@ -1,4 +1,5 @@
 extends Node
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
 var game: Node
 var passes={}
@@ -59,7 +60,7 @@ func witness(p,key: String) -> String:
 
 func start_check(id: String,p,saw: bool) -> Dictionary:
 	var s=game.state; var key=p.hide_key
-	var door=game.world.targets[key].position; door.y=0
+	var door=Levels.seated(game.world.targets[key].position)
 	var c={"peer":p.peer_id,"key":key,"stage":"approach","until":s.elapsed+(10. if saw else 6.),"door":door,"front":door+Vector3(0,0,-1.05),"witness":saw}
 	s.locker_checks[id]=c
 	p.hide_check_after=s.elapsed+25
@@ -120,7 +121,7 @@ func review(id: String,pos: Vector3,delta: float,paused: bool=false,interrupted:
 	if not passes.has(id): passes[id]={}
 	for key in game.world.targets:
 		if not key.begins_with("hide_"): continue
-		var door=game.world.targets[key].position; door.y=0
+		var door=Levels.seated(game.world.targets[key].position)
 		if pos.distance_to(door)>5.5: passes[id].erase(key)
 		if not sight(pos,door) or passes[id].has(key): continue
 		passes[id][key]=true # One roll per genuine pass, never one roll per frame.

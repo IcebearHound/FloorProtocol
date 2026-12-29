@@ -1,4 +1,5 @@
 extends Node
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
 var game: Node
 var checks: Array=[]
@@ -53,13 +54,13 @@ func _ready():
 	check(game.world.doors.size()>=30,"all_area_thresholds_have_doors",game.world.doors.size())
 	var origin=game.reachable_cell(game.world.layout.SPAWN)
 	for key in game.world.targets:
-		if key=="dossier": continue
+		if key=="dossier" or key in preload("res://scripts/campaign/safe07_underprint.gd").KEYS: continue
 		var target=game.world.targets[key]; var candidates: Array=[]
 		for x in range(-5,6):
 			for z in range(-5,6):
 				var cell=Vector2i(roundi(target.position.x*2)+x,roundi(target.position.z*2)+z)
 				if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
-				var pos=Vector3(cell.x*.5,0,cell.y*.5)
+				var pos=Levels.ground(cell.x*.5,cell.y*.5)
 				if game.world.layout.at(pos).id=="holding": continue
 				var distance=Vector2(pos.x-target.position.x,pos.z-target.position.z).length()
 				if distance<.70 or distance>2.65: continue
@@ -224,7 +225,7 @@ func visual_review():
 		["13-dense-records",Vector3(-11.5,0,-46),Vector3(-21,1.4,-51)],
 		["14-pump",Vector3(14,0,-50),Vector3(6,1.5,-56)]]
 	for item in views:
-		pose(item[1],item[2]); await wait(.22); await shot(item[0])
+		pose(Levels.place(item[1]),Levels.place(item[2])); await wait(.22); await shot(item[0])
 	pose(Vector3(9,0,4.5),game.world.targets.security.position)
 	game.local_player.monitor=true; game.local_player.channel=0
 	game.hud.monitor_panel.radar_mode=true; await wait(.25); await shot("17-floor-plan")

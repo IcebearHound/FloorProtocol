@@ -22,6 +22,7 @@ static func sanitize(raw: Variant) -> Dictionary:
 			receipt.ninth_start=start
 			if end>=0: receipt.ninth_end=end
 	if raw.get("grade") in GRADES: receipt.grade=raw.grade
+	if raw.get("counterfoil") in ["sign","withdraw"]: receipt.counterfoil=raw.counterfoil
 	return receipt
 
 static func at_completion(departure: Dictionary,state: Dictionary) -> Dictionary:
@@ -33,6 +34,7 @@ static func at_completion(departure: Dictionary,state: Dictionary) -> Dictionary
 	var supplies=count(state.get("supplies_used"))
 	if supplies>=0: receipt.supplies_used=supplies
 	receipt.grade=state.get("shift_grade")
+	receipt.counterfoil=state.get("section_file",{}).get("choice")
 	if state.has("spare_09"):
 		var stub: Dictionary=state.spare_09
 		receipt.ninth_start=floor(stub.at)
@@ -56,6 +58,8 @@ static func present(data: Dictionary) -> Dictionary:
 	if receipt.get("signature_refused",0)>0: details.append(["签章异常拒乘","%d 人"%receipt.signature_refused])
 	if receipt.has("trains_declined"): details.append(["放弃班次","%d 班"%receipt.trains_declined])
 	if receipt.has("supplies_used"): details.append(["设施补给使用","%d 次"%receipt.supplies_used])
+	if receipt.has("counterfoil"):
+		details.append(["B4 · 留置底联","已抽回  /  查无此人" if receipt.counterfoil=="withdraw" else "已代签  /  一人两份"])
 	var archived=[]
 	var neighbors=count(data.get("rescues"))
 	if neighbors>=0: archived.append("互助邻居 %d 位"%neighbors)
@@ -79,5 +83,8 @@ static func present(data: Dictionary) -> Dictionary:
 			page["keepsake"]="stub"
 			page["serial"]=str(data.get("code",""))
 			note="车停了。有人从座椅背后递来半张餐票，撕口跟我手上的严丝合缝。"
+	if receipt.has("counterfoil") and note.is_empty():
+		page["chapter"]="第二份签名"
+		note="检票员把空白的底联还给我。我的名字没了，压在下一张纸上的笔画还在。" if receipt.counterfoil=="withdraw" else "到站时，玻璃里的人还坐着。他把手表拨慢了两分钟，等下一班。"
 	if not note.is_empty(): page["postscript"]=note
 	return page

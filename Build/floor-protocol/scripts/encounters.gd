@@ -1,4 +1,5 @@
 extends Node
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
 const Timeline=preload("res://scripts/execution_timeline.gd")
 var game: Node
@@ -41,9 +42,9 @@ func spawn_slot(slot: int):
 	var s=game.state
 	var key=deck[cursor%deck.size()]
 	cursor+=1
-	var pos=SPAWNS[slot]
+	var pos=Levels.seated(SPAWNS[slot])
 	if game.nav_ready:
-		var c=game.reachable_cell(pos); pos=Vector3(c.x*.5,0,c.y*.5)
+		var c=game.reachable_cell(pos); pos=Levels.ground(c.x*.5,c.y*.5)
 	var item={"key":key,"kind":kind_for(key),"pos":pos,"yaw":0.0,"mode":"idle","until":s.elapsed+5,"target":0,"home":slot,"spawned":s.elapsed,"seen":s.elapsed,"serial":cursor,"heading":Vector3.ZERO,"hit":false,"patrol":slot*17,"patrol_until":s.elapsed+25}
 	if s.monsters.size()<=slot: s.monsters.append(item)
 	else: s.monsters[slot]=item
@@ -69,7 +70,7 @@ func borrow_face(m,victim):
 	m.disguise_target=victim.peer_id
 
 func eligible(p) -> bool:
-	if game.director.Car.aboard(game.state,p): return false
+	if game.director.Car.aboard(game.state,p) or Levels.private_floor(p.position): return false
 	return not p.downed and not p.captured and not p.hidden and p.death_until<=game.state.elapsed and p.safe_until<=game.state.elapsed
 
 func visible_to(m,p) -> bool:
@@ -123,7 +124,7 @@ func move_actor(slot: int,m,destination: Vector3,speed: float,delta: float):
 		paths[slot]=game.nav.get_point_path(start,goal,true)
 	var path=paths.get(slot,PackedVector2Array())
 	if path.size()<2: return
-	var target=Vector3(path[1].x,0,path[1].y)
+	var target=Levels.ground(path[1].x,path[1].y)
 	game.try_ai_door(m.pos,target)
 	var next=m.pos.move_toward(target,speed*delta)
 	if game.clear_line(m.pos+Vector3(0,.9,0),next+Vector3(0,.9,0)):
@@ -176,7 +177,7 @@ func recoil(m: Dictionary,delta: float):
 	# Stay on this corridor's walk grid. A closed door or the wall behind
 	# the actor catches the shove, without shortening the stagger.
 	var step=m.recoil.limit_length(4.2*delta)
-	var to=m.pos+step
+	var to=Levels.seated(m.pos+step)
 	var cell=Vector2i(roundi(to.x*2),roundi(to.z*2))
 	if game.nav.is_in_boundsv(cell) and not game.nav.is_point_solid(cell) and game.clear_line(m.pos+Vector3.UP,to+Vector3.UP+step.normalized()*.25):
 		m.pos=to
@@ -214,7 +215,7 @@ func tick(delta: float):
 			m.hit=false
 		if m.mode in ["attack","charge"]:
 			if m.mode=="charge":
-				var next=m.pos+m.heading*7.0*delta
+				var next=Levels.seated(m.pos+m.heading*7.0*delta)
 				var c=Vector2i(roundi(next.x*2),roundi(next.z*2))
 				if not game.nav.is_in_boundsv(c) or game.nav.is_point_solid(c) or not game.clear_line(m.pos+Vector3(0,1,0),next+Vector3(0,1,0)):
 					m.mode="recover"; m.until=s.elapsed+3

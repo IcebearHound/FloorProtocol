@@ -13,6 +13,7 @@ const NUM=preload("res://assets/fonts/Oswald-Variable.ttf")
 const Ink=preload("res://scripts/campaign/field_ink.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
 const Pin=preload("res://scripts/shift_strip.gd")
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Brief=preload("res://scripts/facility_brief.gd")
 const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 const EDGE=Color("56605f")
@@ -161,7 +162,13 @@ static func route(h,guide,p,job,ink):
 	var c=h.canvas
 	var door=guide.turns.threshold
 	var show_gate=not door.is_empty() and not h.game.world.doors[door].opened
-	var label=mode(guide,job)
+	var source=Levels.number(p.position)
+	var dest=Levels.number(Levels.public_pin(job.pos))
+	var label="B%d"%source if source==dest else "B%d → B%d"%[source,dest]
+	if not show_gate and source!=dest:
+		var stair=guide.turns.stair()
+		if not stair.is_empty(): label+=" · "+stair
+	if source==dest: label+=" · "+mode(guide,job)
 	Signs.stamp(c,Vector2(138,135),Signs.symbol(job.key),19,ink)
 	h.text(Vector2(155,141),label,16,DIM)
 	var edge=168+h.font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
@@ -177,6 +184,15 @@ static func draw(h,objective: String):
 	var g=h.game; var guide=g.guidance; var state=g.state; var p=g.local_player
 	clock(h,state.remaining)
 	var job=guide.current()
+	if Levels.private_floor(p.position):
+		if p.monitor or g.ui_block or h.modal!="" or p.task_hold: return
+		Frame.dock(h.canvas,Frame.NW)
+		Ink.corner(h.canvas,Rect2(0,0,424,154))
+		h.text(Vector2(45,61),"07  /  信标中断",19,AMBER)
+		var back=state.get("section_file",{}).has("choice")
+		h.text(Vector2(45,96),"沿原梯返回西干管" if back else "最后读数   −14.70 m",20,PAPER)
+		Frame.dock(h.canvas)
+		return
 	if job.is_empty() or p.monitor or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible: return
 	# The first warning is in the room, not in the route finder. A
 	# deliberate lookup, rescue or medical detour still takes precedence.

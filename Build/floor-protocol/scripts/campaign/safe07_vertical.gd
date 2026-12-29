@@ -1,0 +1,60 @@
+extends RefCounted
+## Section binding, hydraulic cars and durable grade migration. All
+## dimensions are local metres. The visitor elevator is a separate system.
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
+const Car=preload("res://scripts/campaign/safe07_freight.gd")
+const Stairs=preload("res://scripts/campaign/safe07_stairs.gd")
+const Plant=preload("res://scripts/campaign/safe07_plant.gd")
+var riser: Node3D
+var datums={}
+var lamps={}
+var cars=[]
+var folds=preload("res://scripts/campaign/safe07_folds.gd").new()
+var records=preload("res://scripts/campaign/safe07_carbon.gd").new()
+const File=preload("res://scripts/campaign/safe07_underprint.gd")
+
+func fit(map: Node3D,world):
+	preload("res://scripts/campaign/safe07_section.gd").new().settle(map,world)
+	Stairs.fit(map,world)
+	folds.fit(self)
+	records.install(map,world)
+	var metals={}
+	for i in Levels.CARS.size(): cars.append(Car.make(map,world,i,metals))
+	Plant.record_footprints(map,map.get_node("FacilityJoinery"))
+
+func tick(game):
+	var s=game.state
+	if not s.has("shafts"): s["shafts"]=[Car.parked(),Car.parked()]
+	for car in cars: car.tick(game)
+	if not s.has("imprints"): return
+	folds.tick(game)
+	records.tick(game)
+	File.tick(game)
+
+func hold(game,p,key: String,delta: float) -> bool:
+	return File.hold(game,p,key,delta)
+
+func display(game):
+	for car in cars: car.display(game)
+	folds.display(game,self)
+	records.display(game)
+
+static func resume(s: Dictionary):
+	# Never replay motion or connect a new occupant to an old peer ID.
+	s.erase("shafts")
+	var marks=s.get("imprints",{})
+	if marks.has("extra") and not marks.has("examined"): marks.erase("extra")
+	marks.erase("crossing"); marks.erase("revision")
+	s.get("section_file",{}).erase("knock")
+	if s.get("terraced",false): return
+	s["terraced"]=true
+	if s.get("metro",{}).get("stage","floor")!="floor": return
+	for actor in s.get("monsters",[]):
+		actor.pos=Car.safe_landing(Levels.seated(actor.pos))
+	for key in ["case_pos","noise_pos","mimic"]:
+		if s.get(key) is Vector3: s[key]=Car.safe_landing(Levels.seated(s[key]))
+	for row in s.get("ground",{}).values():
+		if row.region!="facility": continue
+		var xyz=row.at
+		var at=Car.safe_landing(Levels.place(Vector3(xyz[0],xyz[1],xyz[2])))
+		row.at=[at.x,at.y,at.z]

@@ -29,7 +29,7 @@ static func face(host: Node3D,at: Vector3,size: Vector2,sheet: String,region: Re
 # Each insert has its own finish so a power failure, light strip or proximity
 # indicator cannot change the other prints which share its source texture.
 static func change(print_face: MeshInstance3D,sheet: String,region: Rect2i,glow: float=.18):
-	var atlas: Texture2D=load(STOCK%sheet)
+	var atlas: Texture2D=preload("res://assets/last_service/check_carbon.png") if sheet=="counterfoil" else load(STOCK%sheet)
 	var enamel=print_face.material_override as StandardMaterial3D
 	var stock=atlas.get_size()
 	# Half a texel inside each trim edge. Never flip the type on a reverse face.

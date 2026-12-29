@@ -12,6 +12,11 @@ static func for_job(job: Dictionary,s: Dictionary) -> Array:
 		if s.get("campaign_mode",false) and preload("res://scripts/campaign/safe07_fault.gd").since_trip(s)>=0.:
 			return ["恢复供电","七号梯联锁跳脱，得接通备用电。"]
 		return ["恢复供电","配电柜需要两枚保险丝。"]
+	var file=preload("res://scripts/campaign/safe07_underprint.gd")
+	if file.active(s):
+		if key=="facility_office": return ["核对到场时间","同一个人在 B1 签了两次名。"]
+		if key=="facility_cold": return ["核对到场时间","医务室也留着手环记录。"]
+		if key=="facility_dense": return ["复测地下标高","图纸只到 −14.70 米。"]
 	match key:
 		"reception":
 			if s.has("double_entry"):

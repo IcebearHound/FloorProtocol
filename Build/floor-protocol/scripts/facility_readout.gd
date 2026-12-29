@@ -65,6 +65,9 @@ static func aim(h,key: String):
 		return
 	# The cabinet shows its remaining stock on the wall. Only the hold
 	# indicator may offer E; a full or empty cabinet has no tap action.
+	if key in preload("res://scripts/campaign/safe07_underprint.gd").KEYS:
+		if s.get("section_file",{}).has("choice"): stamp(h,g.world.targets[key].title)
+		return
 	if key=="medical_station" and g.guidance.campaign_facility(): return
 	if key=="campaign_manifest" and s.get("campaign_manifest",false):
 		if g._near(g.local_player,key):
@@ -80,7 +83,8 @@ static func aim(h,key: String):
 		if not s.reception_done and g.reception.reachable(g.local_player): Prompt.aim(h.canvas,"E","核对工牌" if s.has("double_entry") else "核验证件")
 		return
 	if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s):
-		stamp(h,"底片尚未冲印",DIM)
+		var mark=preload("res://scripts/campaign/safe07_underprint.gd").unaccounted(s)
+		stamp(h,mark if not mark.is_empty() and s.reception_done else "底片尚未冲印",DIM)
 		return
 	if key=="archive" and s.archive_done or key in s.get("tapes",[]): stamp(h,"已封存"); return
 	if key=="rescue": stamp(h,"收容室无人",DIM); return

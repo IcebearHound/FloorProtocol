@@ -62,6 +62,7 @@ func present(game):
 	if previous==now:
 		if out_of_sight: game.world.reception_npc.hide()
 		return
+	if game.world.depth: game.world.depth.display(game)
 	var book=s.get("imprints",{})
 	repeat_visit(game,s.get("double_entry",{}))
 	condensation(game,book)

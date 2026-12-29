@@ -86,6 +86,7 @@ func delivered(entry: Dictionary):
 func facts() -> Dictionary:
 	var result=c.public.get("evidence",{}).duplicate(true)
 	if not c.active:
+		result.merge(preload("res://scripts/campaign/safe07_underprint.gd").transcript(c.game.state,int(c.public.get("day",1))))
 		for key in c.game.state.get("rules",[]): result["rule:"+str(key)]={"source":c.game.RULES[key][0],"text":c.game.RULES[key][1],"day":c.public.get("day",1)}
 		for key in c.game.state.get("tapes",[]): result["tape:"+str(key)]={"source":"录音线索","text":c.game.expedition.RECORDS[int(str(key).trim_prefix("tape_"))],"day":c.public.get("day",1)}
 		for i in range(c.game.state.get("orders",[]).size()):

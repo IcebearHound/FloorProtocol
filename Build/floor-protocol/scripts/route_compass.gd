@@ -1,4 +1,5 @@
 extends RefCounted
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 ## Keep the destination solve independent of steering. A new A* path and
 ## 81 candidate sight lines are expensive; a leg of the existing path is
 ## cheap. Never aim at the far wall through a closed, operable shutter.
@@ -59,9 +60,16 @@ func build(game,path:Array[Vector2i],target: Vector3):
 			break
 	gates.sort_custom(func(a,b): return a.index<b.index)
 
+func stair() -> String:
+	for i in range(start,mini(start+22,steps.size())):
+		var step=Levels.flight(steps[i])
+		if not step.is_empty() and step.upper<3: return Levels.LETTERS[step.tag]+" 梯"
+	return ""
+
 func walkable(space,from: Vector3,to: Vector2) -> bool:
-	query.transform=Transform3D(Basis.IDENTITY,Vector3(from.x,.915,from.z))
-	query.motion=Vector3(to.x-from.x,0,to.y-from.z)
+	var feet=Levels.seated(from)
+	query.transform=Transform3D(Basis.IDENTITY,feet+Vector3.UP*.915)
+	query.motion=Levels.ground(to.x,to.y)-feet
 	var result=space.cast_motion(query)
 	return result.size()==2 and result[0]>=.999
 
@@ -109,7 +117,7 @@ func steer(guide,p,now: float) -> bool:
 		var cell=steps[i]
 		if here.distance_squared_to(cell)>RANGE*RANGE: continue
 		if i!=start+1 and not walkable(space,p.position,cell): continue
-		guide.waypoint=Vector3(cell.x,1.25,cell.y)
+		guide.waypoint=Levels.ground(cell.x,cell.y)+Vector3.UP*1.25
 		guide.routed=true
 		return true
 	return false

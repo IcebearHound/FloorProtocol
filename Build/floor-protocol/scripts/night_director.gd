@@ -1,4 +1,5 @@
 extends Node
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
 # All threat, custody and visitor decisions run on the host. Clients draw state.
 var game: Node
@@ -61,7 +62,7 @@ func cue(reason: String):
 	s.phase_until=s.elapsed+7
 	s.blackout=false
 	if not s.get("campaign_mode",false): game.broadcast(reason+" / 听到第三次敲击后，检查身后。",7)
-	game.broadcast_sound("door",Vector3(0,1,-21))
+	game.broadcast_sound("door",Levels.place(Vector3(0,1,-21)))
 	game.log_event("异常前兆",reason)
 
 func tick(delta: float):
@@ -89,7 +90,7 @@ func tick(delta: float):
 	if s.night_phase=="omen":
 		var previous=int(ceil(s.phase_until-s.elapsed+delta))
 		var current=int(ceil(s.phase_until-s.elapsed))
-		if current!=previous and current in [4,1]: game.broadcast_sound("door",Vector3(0,1,-21))
+		if current!=previous and current in [4,1]: game.broadcast_sound("door",Levels.place(Vector3(0,1,-21)))
 	if s.night_phase=="hunt" and not s.mimic_active and s.elapsed>=s.mimic_repel_until and automatic:
 		spawn_mimic()
 	if s.case_carrier!=0 and game.players.has(s.case_carrier): s.case_pos=game.players[s.case_carrier].position
@@ -120,6 +121,7 @@ func choose_target():
 	return chosen
 
 func spawn_mimic() -> bool:
+	if preload("res://scripts/campaign/safe07_underprint.gd").quiet(game.state): return false
 	var s=game.state
 	var target=choose_target()
 	if target==null or not game.nav_ready: return false
@@ -142,7 +144,7 @@ func spawn_mimic() -> bool:
 		var score=18-distance+(6 if not observing(target,candidate) else 0)
 		if score>best:
 			best=score
-			chosen=Vector3(start.x*.5,0,start.y*.5)
+			chosen=Levels.ground(start.x*.5,start.y*.5)
 	if best==-INF:
 		s.mimic_repel_until=s.elapsed+2
 		return false
@@ -242,7 +244,7 @@ func tick_mimic(delta: float):
 			path_clock=0
 			path=game.nav.get_point_path(game.reachable_cell(s.mimic),game.reachable_cell(destination),true)
 		if path.size()>1:
-			var goal=Vector3(path[1].x,0,path[1].y)
+			var goal=Levels.ground(path[1].x,path[1].y)
 			game.try_ai_door(s.mimic,goal)
 			var next=s.mimic.move_toward(goal,delta*(3.5 if game.monitoring.mimic_cloaked() else 4.4))
 			if game.clear_line(s.mimic+Vector3(0,.9,0),next+Vector3(0,.9,0)):

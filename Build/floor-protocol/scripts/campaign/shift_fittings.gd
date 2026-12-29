@@ -18,7 +18,7 @@ static func intake(parent: Node3D):
 static func counter_medallions(parent: Node3D):
 	for i in 3:
 		var desk=[Vector3(-7,.507,3),Vector3(7,.507,3),Vector3(0,.507,-5)][i]
-		var icon=Rect2i(225,Press.COUNTERS[i]+11,239,135)
+		var icon=Rect2i(4,Press.COUNTERS[i]+5,168,144)
 		Press.face(parent,desk+Vector3.BACK*.583,Vector2(.396,.226),"counters",icon)
 
 func intake_hall():
@@ -176,8 +176,8 @@ func relays():
 	for at in [Vector3(-9,1.4,-37.39),Vector3(23,1.4,-45.39),Vector3(12,1.4,-59.39),Vector3(24.35,1.4,-16)]:
 		var power=at.x>24
 		var half=.55 if power else .65
-		locate(at,-PI*.5 if power else 0.)
-		var tint=CLAY if power else ENAMEL
+		locate(preload("res://scripts/campaign/safe07_levels.gd").place(at),-PI*.5 if power else 0.)
+		var tint=CLAY if power else Color("315987")
 		# Retain every live indicator, lever and its existing reader aperture.
 		for side in [-1,1]:
 			var x=side*(half-.038)
@@ -195,7 +195,7 @@ func relays():
 func stacks(parent: Node3D):
 	# Keep the north half free for the original books on every shelf.
 	for row in [[-22,-16],[-22,-11],[-22,-53],[-18,-49],[-14,-53]]:
-		locate(Vector3(row[0],0,row[1]),PI/2)
+		locate(preload("res://scripts/campaign/safe07_levels.gd").ground(row[0],row[1]),PI/2)
 		files(Vector3(-.802,1.129,0),7,absi(row[1])%4)
 		crate(Vector3(-.449,.422,0),NAVY)
 		var section=0

@@ -282,7 +282,7 @@ func action(p,action_name: String,value: String) -> bool:
 		var decision="对上了，请进。" if accepted else "这份登记有出入，先在外面等复核。"
 		if Pair.active(s) and accepted==valid:
 			if s.visitor_index==0: respond(p,decision,"你","……门没响。")
-			else: respond(p,decision,"值班登记","去档案室。把 06 号底片洗出来。")
+			else: respond(p,decision,"值班登记",Pair.next_line(s))
 		else: respond(p,decision,"来访员工","好，谢谢。我进去了。" if accepted else "那我在这儿等。查好了叫我。")
 		if accepted!=valid:
 			s.visitor_errors+=1; game.violate(p,27,"错误放行：对方抄下了你的名字。" if accepted else "误拒有效访客：交接时间被扣减。")
@@ -297,6 +297,7 @@ func action(p,action_name: String,value: String) -> bool:
 		if Pair.active(s):
 			Pair.advance(s,accepted,accepted==valid)
 			if s.reception_done:
+				game.log_event("交档人",Pair.next_line(s))
 				game.broadcast_sound("click",game.world.targets.reception.position)
 			elif accepted==valid:
 				game.broadcast_sound("case_clasp",game.world.targets.reception.position)

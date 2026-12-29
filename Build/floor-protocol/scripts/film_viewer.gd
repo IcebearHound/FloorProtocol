@@ -63,7 +63,8 @@ static func draw(h,job: Dictionary):
 	if job.done:
 		h.line(Vector2(976,573),Vector2(1276,573),RED,2.)
 		word(h,955,619,"登 记 留 样",22,PAPER,342)
-		word(h,955,670,"档案夹已松开",19,SKY,342)
+		var missing=Pair.Depth.unaccounted(s)
+		word(h,955,670,"档案夹已松开" if missing.is_empty() else missing,18,SKY if missing.is_empty() else AMBER,342)
 		return
 	var offset=rig.projection.film.get_shader_parameter("advance")
 	for i in 3:

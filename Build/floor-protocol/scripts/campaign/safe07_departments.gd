@@ -5,7 +5,7 @@ const GLAZING=0
 const MASONRY=1
 const BLINDS=2
 const EAST=-PI*.5
-const SUITES=["Transfer","Intake","Security","Staff","Power","Records","Observation","Clinic","Offices","Isolation","Stacks","Waterworks"]
+const SUITES=["Transfer","DispatchDock","UpperDock","Intake","Security","Staff","Power","Records","Observation","Clinic","Offices","Isolation","Stacks","Waterworks"]
 var ceiling=3.2
 var region="corridor"
 
@@ -28,7 +28,9 @@ static func fit(at: Node3D,materials: Dictionary,frames: Array):
 		var section=new()
 		section.begin(at,key,materials)
 		match key:
-			"Transfer": section.transfer(frames)
+			"Transfer": section.transfer()
+			"DispatchDock": section.dispatch_dock(frames)
+			"UpperDock": section.upper_dock(frames)
 			"Intake": section.intake()
 			"Security": section.security()
 			"Staff": section.staff()
@@ -93,8 +95,7 @@ func threshold(at: Vector3,yaw: float,w: float,title: String,reverse=""):
 		locate(at,yaw if side==1 else yaw+PI)
 		plaque(Vector3(0,2.724,.092),minf(w-.11,2.29),label,.305)
 
-func transfer(frames: Array):
-	for item in frames: threshold(item[0],item[1],item[2],item[3],"")
+func transfer():
 	# Service hatches on the stretcher route keep a cart on the clean
 	# side of the line while another passes under the lighted transom.
 	cross(-23.99,11.05,14.65,BLINDS)
@@ -106,12 +107,16 @@ func transfer(frames: Array):
 	along(17.83,-25.74,-24.75,MASONRY)
 	along(17.83,-22.24,-21.3,MASONRY)
 	threshold(Vector3(17.83,0,-23.495),EAST,2.51,"隔 离 转 运","医 务 冷 链")
-	along(-8.41,-23.4,-23.)
-	along(-8.41,-21.,-20.6)
-	threshold(Vector3(-8.41,0,-22),PI*.5,2.,"档 案 装 卸","医 务 转 运")
-	records_cart(Vector3(-12.23,0,-20.99),PI)
+
+func upper_dock(frames: Array):
+	for item in frames:
+		if item[0].z> -30.: threshold(item[0],item[1],item[2],item[3],"")
 	files_chest(Vector3(-26.97,0,-9.161),PI*.5,4)
 	notice(Vector3(-25.72,0,-7.61),0.,2.33,"复 核 交 收","收 容 区")
+
+func dispatch_dock(frames: Array):
+	for item in frames:
+		if item[0].z<= -30.: threshold(item[0],item[1],item[2],item[3],"")
 	records_cart(Vector3(-6.23,0,-54.927),0.)
 	files_chest(Vector3(-7.46,0,-50.44),PI,7)
 

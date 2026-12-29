@@ -1,6 +1,7 @@
 extends "res://scripts/campaign/safe07_joinery.gd"
 ## Floor 07. The original targets, locks and tabletop mechanisms stay at
 ## their editor positions. All the load-bearing additions are solid.
+const L=preload("res://scripts/campaign/safe07_levels.gd")
 const WORKS=preload("res://scripts/campaign/safe07_workshops.gd")
 const ROOMS=preload("res://scripts/campaign/safe07_departments.gd")
 const STAFF_ONLY=Rect2(-7.14,2.,5.62,4.44)
@@ -25,7 +26,6 @@ static func install(map: Node3D,frames: Array):
 		bay.finish()
 	ROOMS.fit(floor_root,materials,frames)
 	preload("res://scripts/campaign/facility_courts.gd").fit(floor_root,materials)
-	record_footprints(map,floor_root)
 	# Retire the three freestanding instructions under the new fascia.
 	for tag in map.find_children("*","Label3D",true,false):
 		for at in [Vector3(8.2,1.84,20.5),Vector3(9.7,1.84,20.5),Vector3(5.4,1.84,-1.5)]:
@@ -51,10 +51,14 @@ static func record_footprints(map: Node3D,fitments: Node3D):
 		if not col.shape is BoxShape3D: continue
 		var size=col.shape.size
 		var bounds=frame*col.global_transform*AABB(-size*.5,size)
-		if bounds.end.y<.17 or bounds.position.y>1.72: continue
+		if col.has_meta("stair_run"): continue
+		var midpoint=bounds.get_center()
+		var base=L.height(midpoint.x,midpoint.z)
+		if bounds.end.y<base+.17 or bounds.position.y>base+1.72: continue
 		var rect=Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z)
 		occupied.append(rect)
-		if fitments.is_ancestor_of(col) or col.get_parent().has_meta("airlock"): changed.append(rect)
+		if fitments.is_ancestor_of(col) or col.get_parent().has_meta("airlock") or col.find_parent("Staircases")!=null:
+			changed.append(rect)
 
 static func obstructed(p: Vector2,footprints: Array[Rect2],radius: float) -> bool:
 	for disk in round_fittings:
@@ -64,6 +68,9 @@ static func obstructed(p: Vector2,footprints: Array[Rect2],radius: float) -> boo
 	return false
 
 static func safe_return(at: Vector3) -> Vector3:
+	at=preload("res://scripts/campaign/safe07_freight.gd").safe_landing(at)
+	var floor_y=L.height(at.x,at.z)
+	if absf(at.y-floor_y)>2.85 or at.y<floor_y: at.y=floor_y
 	var p=Vector2(at.x,at.z)
 	if not floor_layout or not obstructed(p,changed,.272): return at
 	var layout=floor_layout.get_ref()
@@ -72,7 +79,8 @@ static func safe_return(at: Vector3) -> Vector3:
 	for ring in range(1,21):
 		for i in (8*ring):
 			var point=p+Vector2.DOWN.rotated(TAU*i/(8.*ring))*(ring*.25)
-			var place=Vector3(point.x,0.,point.y)
+			var place=L.ground(point.x,point.y)
+			if absf(place.y-floor_y)>1.35 or not L.survey(point): continue
 			if not layout.contains(point) or layout.at(place).id!=zone: continue
 			if not obstructed(point,occupied,.35): return place
 	return layout.SPAWN

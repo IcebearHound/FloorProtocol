@@ -1,0 +1,177 @@
+extends RefCounted
+## Bound-floor extension of qa_safe07_facility. Use the actual imported
+## geometry, the same simulated peer, and the host's interaction methods.
+const L=preload("res://scripts/campaign/safe07_levels.gd")
+const File=preload("res://scripts/campaign/safe07_underprint.gd")
+const Car=preload("res://scripts/campaign/safe07_freight.gd")
+const Folds=preload("res://scripts/campaign/safe07_folds.gd")
+const Seal=preload("res://scripts/campaign/double_entry.gd")
+const Resume=preload("res://scripts/campaign/safe07_vertical.gd")
+var q
+var g
+var p
+var d
+var s
+
+func inspect(probe):
+	q=probe
+	g=q.game; p=q.p; d=g.world.depth
+	var snapshot=g.state.duplicate(true)
+	s=g.state
+	var safe=p.safe_until
+	var busy=p.focus_blocked
+	p.focus_blocked=false
+	p.grounded=true
+	s.night_phase="calm"
+	s.mimic_active=false; s.monsters=[]; s.rules=[]
+	s.elapsed=21.; s.imprints={}; s.section_file={}
+	s.shafts=[Car.parked(),Car.parked()]
+	for key in ["office","medical","ward","pump","dense","archive","power"]:
+		var region=g.world.get_node("Floor07/Areas/"+key)
+		q.check(is_equal_approx(region.global_position.y,L.datum(L.department(key))),"department height "+key)
+	for port in g.world.layout.portals:
+		q.check(port.pos.distance_to(L.seated(port.pos))<.02 and port.pos.is_equal_approx(g.world.doors[port.key].root.global_position),"walk-in sill "+port.key)
+	for r in L.RETURNS+[L.STRAIGHTS[0]]: survey(r)
+	conjugates()
+	for i in d.cars.size(): await freight(i)
+	await records()
+	g.state=snapshot
+	p.safe_until=safe; p.focus_blocked=busy; p.velocity=Vector3.ZERO
+	p.hold_progress=0.; p.hold_key=""
+	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
+	g.world.imprint.previous=-INF
+	g.world.imprint.present(g)
+
+func survey(r):
+	var sections=[]
+	for leg in 2:
+		var reversed_leg=leg==1 and r.has("jamb")
+		var x=.0 if r.has("jamb") else r.first+(L.RUN+r.mid)*leg
+		var z=r.span*.5*(1.-leg*2.) if r.has("jamb") else 0.
+		for step in 13:
+			var u=(12-step if reversed_leg else step)/12.
+			var at=L.corner(r,x+u*L.RUN,-L.HALF*(leg+step/12.),z)
+			sections.append(at)
+	if r.has("jamb"):
+		var top=L.corner(r,-.676,0.,r.span*.5)
+		var low=L.corner(r,-.676,-L.RISE,-r.span*.5)
+		sections.insert(13,L.corner(r,L.RUN+.889,-L.HALF,0.))
+		q.check(q.walkable(top) and q.walkable(low) and not g.clear_line(top+Vector3.UP,low+Vector3.UP),"no straight shortcut "+str(r.tag))
+	else:
+		sections.insert(13,L.corner(r,r.first+L.RUN+r.mid*.5,-L.HALF,0.))
+	var misses=[]
+	for at in sections:
+		var sample=at+Vector3.UP*.073
+		if not q.on_floor(at) or not q.free_at(sample) or not L.seated(at).is_equal_approx(at): misses.append(at)
+		if not L.private_floor(at) and not q.walkable(sample): misses.append(at)
+	q.check(misses.is_empty(),"actual landings, pitches and headroom "+str(r.tag)+" / "+str(misses))
+
+func conjugates():
+	for point in [Vector2(4.28,-18.79),Vector2(-8.78,-22.)]:
+		var id=0 if point.x>0 else 1
+		var at=L.ground(point.x,point.y)+Vector3.UP*.06
+		var way=Vector3.LEFT if not id else Vector3.RIGHT
+		s.imprints={}; s.elapsed+=5.
+		q.face_at(at,at+way+Vector3.UP*1.64)
+		p.grounded=true; p.velocity=-way
+		d.folds.tick(g)
+		q.check(not s.imprints.has("extra"),"ascent does not repeat a landing")
+		p.velocity=way
+		d.folds.tick(g)
+		s.elapsed+=Folds.MID+.01
+		d.folds.tick(g)
+		var dest=Folds.conjugate(at,id)
+		q.check(s.imprints.has("folded") and p.position.distance_to(dest)<.01 and is_equal_approx(dest.y-at.y,L.HALF+.003),"one extra physical flight "+str(id))
+		q.check(p.last_safe==p.position and p.target_pos==p.position and Folds.blink(g)>.98,"revision and local occlusion")
+		s.elapsed+=5.; q.face_at(at,at+way)
+		p.velocity=way; d.folds.tick(g)
+		q.check(p.position==at,"no automatic second jump")
+	s.imprints={}
+	q.face_at(Vector3(-1.27,-6.3,-43.98),Folds.SILL)
+	d.folds.tick(g)
+	q.check(s.imprints.get("other",-1)==3 and s.imprints.get("owner","")==p.avatar.appearance,"the other staircase leads the witness")
+	s.elapsed+=6.
+	q.face_at(L.ground(-13.,-63.),Vector3(-13.,-6.75,-64.4))
+	p.velocity=Vector3.RIGHT; d.records.tick(g)
+	q.check(s.imprints.has("train"),"travelling admission windows")
+	s.elapsed+=5.; d.records.display(g)
+	q.check(d.records.cars.position.x< -5. and not d.records.curtains[0].visible,"chairs move, clerestory holds still")
+	s.elapsed+=4.; p.velocity=Vector3.ZERO
+
+func freight(index: int):
+	var machine=d.cars[index]
+	var stop=machine.base
+	for side in 2:
+		var at=stop-Vector3.UP*(side*L.RISE-.016)
+		q.face_at(at,at+Vector3.UP*1.64+Vector3.FORWARD)
+		p.grounded=true
+		s.elapsed+=2.
+		machine.tick(g)
+		s.elapsed+=.61
+		machine.tick(g)
+		if not q.check(Car.aboard(s,p.peer_id),"light curtain released car "+str(index)): return
+		s.elapsed+=Car.CLOSE+Car.TRAVEL*.5
+		Car.ride(p); machine.display(g)
+		q.check(absf(p.position.y-stop.y+L.HALF)<.035 and absf(p.position.y-machine.cabin.position.y)<.035,"occupant follows cabin")
+		var disk=s.duplicate(true)
+		Resume.resume(disk)
+		q.check(not disk.has("shafts") and L.in_car(Vector2(Car.safe_landing(p.position).x,Car.safe_landing(p.position).z))<0,"resume outside moving shaft")
+		s.elapsed+=Car.TRAVEL*.5+Car.OPEN+.03
+		machine.tick(g); machine.display(g)
+		await q.physics_frame; await q.physics_frame
+		q.check(not Car.aboard(s,p.peer_id) and s.shafts[index].dock!=side and q.on_floor(p.position),"unload onto real deck")
+		q.face_at(p.position+Vector3.FORWARD*(1.35 if side==0 else -1.35),stop)
+		s.elapsed+=1.3; machine.tick(g)
+		q.check(not s.shafts[index].unload and s.shafts[index].ready<0.,"blocked sill cannot depart")
+
+func records():
+	s.power_done=true; s.reception_done=true; s.orders[Seal.LOCK].done=true
+	s.facility_done={}
+	var legacy=s.duplicate(true)
+	legacy.erase("section_file")
+	q.check(not Seal.sealed(s) and Seal.sealed(legacy),"new chain only on fresh admissions")
+	for a in File.SECOND:
+		for b in File.THIRD:
+			var alternate=s.duplicate(true)
+			alternate.facility_done[b]=true
+			q.check(not Seal.sealed(alternate),"depth alone does not authenticate a caller")
+			alternate.facility_done[a]=true
+			q.check(Seal.sealed(alternate),"independent evidence "+a+" / "+b)
+	var west=L.ground(-19.81,-60.)
+	q.face_at(west,File.END+Vector3.UP*1.6)
+	File.tick(g)
+	q.check(not s.section_file.has("knock"),"panel silent without witnesses")
+	for job in ["facility_office","facility_dense"]:
+		s.facility_done[job]=true
+		File.evidence(g,job)
+	File.tick(g)
+	s.elapsed+=2.
+	File.tick(g)
+	q.check(s.section_file.has("knock") and not s.section_file.has("opened") and not g.clear_line(west+Vector3.UP,west+Vector3(-3,1,0)),"a watched wall is still solid")
+	q.face_at(west,west+Vector3(2,1.6,0))
+	File.tick(g); s.elapsed+=2.; d.records.display(g)
+	await q.physics_frame; await q.physics_frame
+	if not q.check(s.section_file.has("opened") and g.clear_line(west+Vector3.UP,west+Vector3(-3,1,0)),"back to wall opens the actual passage"): return
+	survey(L.STRAIGHTS[1])
+	var inside=L.ground(-33.89,-54.)
+	q.face_at(inside,inside+Vector3.UP*1.6+Vector3.BACK)
+	var time=s.remaining
+	File.tick(g); File.tick(g)
+	q.check(s.section_file.has("entered") and is_equal_approx(s.remaining,time+64.) and g.monitoring.region(inside)==-1,"hidden floor is off-grid, allowance once")
+	for key in File.KEYS:
+		var mark=g.world.targets[key].position
+		q.face_at(L.ground(mark.x,mark.z-1.41),mark)
+		File.tick(g)
+		q.check(p.aim_target()==key and g._near(p,key,File.REACH),"real glass service slot "+key)
+		var before=s.duplicate(true)
+		p.hold_progress=0.
+		File.hold(g,p,key,File.HOLD-.16)
+		q.check(not s.section_file.has("choice"),"no partial receipt")
+		File.hold(g,p,key,.18)
+		var withdraw=key==File.KEYS[0]
+		var choice="withdraw" if withdraw else "sign"
+		File.hold(g,p,File.KEYS[1 if withdraw else 0],File.HOLD+.1)
+		q.check(s.section_file.get("choice","")==choice and is_equal_approx(s.remaining,before.remaining+(.0 if withdraw else 120.)),"mutually exclusive, persistent return "+key)
+		s.elapsed+=8.; d.records.display(g)
+		q.check(d.records.shafts.all(func(bay):return bay.get_child(1).visible) and g.clear_line(west+Vector3.UP,west+Vector3(-3,1,0)),"reversed windows leave egress open")
+		g.state=before; s=before

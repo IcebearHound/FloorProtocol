@@ -99,6 +99,10 @@ func drill():
 	print("PLAN ",s.difficulty," visitors=",s.visitor_required," orders=",s.orders_required," kit=",game.local_player.supplies)
 	if not await reach_power(false): return
 	if not await reception(): return
+	if preload("res://scripts/campaign/safe07_underprint.gd").active(s):
+		for job in ["facility_office","facility_dense"]:
+			if not await operate(job,game.facilities.JOBS[job].duration): return
+		if not check(s.section_file.has("matched"),"same file follows us down two storeys"): return
 	for i in s.orders.size():
 		if s.orders[i].active and not s.orders[i].done:
 			if not await work(i): return

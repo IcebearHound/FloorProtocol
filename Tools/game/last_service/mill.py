@@ -98,9 +98,11 @@ def main():
     selected = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
     for img in sorted(FOLDER.glob('*.png')):
         import_card(img)
+    if 'stairwell' in selected or not selected:
+        import_card(GAME/'assets/safe07/printing/section.png')
     finishes()
     found = set()
-    for atelier in ('patients','procession','boiler','stockroom','island','infirmary','concourse','reception','inspector','relay','crossing','darkroom','checkpoint','observation','reprography'):
+    for atelier in ('patients','procession','boiler','stockroom','island','infirmary','concourse','reception','inspector','relay','crossing','darkroom','checkpoint','observation','reprography','stairwell','induction'):
         for name, form in importlib.import_module(atelier).MODELS.items():
             if selected and atelier not in selected and name not in selected:
                 continue

@@ -4,7 +4,7 @@ func find_approach(key: String) -> bool:
 	var at=game.world.targets[key].position
 	for x in range(-5,6):
 		for z in range(-5,6):
-			var pos=Vector3(roundf(at.x*2)*.5+x*.5,0,roundf(at.z*2)*.5+z*.5)
+			var pos=Levels.ground(roundf(at.x*2)*.5+x*.5,roundf(at.z*2)*.5+z*.5)
 			var cell=game.reachable_cell(pos)
 			if Vector2(pos.x,pos.z).distance_to(Vector2(cell)*.5)>.1: continue
 			if game.world.layout.at(pos).id=="holding": continue

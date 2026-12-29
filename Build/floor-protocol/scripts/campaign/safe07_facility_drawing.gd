@@ -1,6 +1,7 @@
 extends RefCounted
 ## All three facility instruments use the same physical survey.
 ## Clip the radar's eight fields once per floor, not on every sweep.
+const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Details=preload("res://scripts/campaign/safe07_footprint.gd")
 const CACHE=&"safe07_facility_drawing"
 var lobby=PackedVector2Array()
@@ -35,6 +36,7 @@ static func survey(world):
 		else:
 			sheet.shell.append(run.a)
 			sheet.shell.append(run.b)
+	sheet.stair_shell()
 	for p in sheet.shell: sheet.extent=sheet.extent.expand(p)
 	for row in sheet.fittings:
 		if row[2] in ["vessel","machine","well","conveyor"]:
@@ -80,12 +82,34 @@ func fixed_equipment(millwork: Node3D):
 			if str(group.get_path_to(piece).get_name(0)).begins_with("Door_"): continue
 			var size=piece.shape.size
 			var box=frame*piece.global_transform*AABB(-size*.5,size)
-			if box.end.y<.17 or box.position.y>1.72: continue
+			var center=box.get_center()
+			var base=L.height(center.x,center.z)
+			if box.end.y<base+.17 or box.position.y>base+1.72: continue
 			var rect=Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
 			if rect.get_area()<.43: continue
 			var well=area.name==&"hub" and rect.has_point(Vector2(-1.,-6.)) and rect.size.x>2.
 			props.append([rect.position,rect.size,"well" if well else "counter"])
 	fittings=props+fittings
+
+func stair_shell():
+	# Neither the travelling-office screen nor the inspection shutter
+	# appears as a doorway on the municipal plan.
+	shell.append_array(PackedVector2Array([Vector2(-21.4,-61.55),Vector2(-21.4,-58.45),Vector2(-17.92,-64.4),Vector2(-4.18,-64.4)]))
+	for run in L.RETURNS:
+		var a=Vector2(run.x,run.z-run.span)
+		var b=a+Vector2.RIGHT*L.DEPTH*run.sign
+		var c=b+Vector2.DOWN*2.*run.span
+		var d=Vector2(run.x,run.z+run.span)
+		var back=3.4 if run.tag==0 else 3.2 if run.tag==4 else 3.
+		shell.append_array(PackedVector2Array([a,b,b,c,c,d,Vector2(run.x-back*run.sign,run.z),Vector2(run.x+L.RUN*run.sign,run.z)]))
+	var deck=L.region(L.STRAIGHTS[0])
+	for y in [deck.position.y,deck.end.y]:
+		shell.append(Vector2(deck.position.x,y))
+		shell.append(Vector2(deck.end.x,y))
+	for car in L.CARS:
+		for sign in [-1,1]:
+			var x=car.x+1.27*sign
+			shell.append_array(PackedVector2Array([Vector2(x,car.z-1.29),Vector2(x,car.z+1.29)]))
 
 func clip(lines: PackedVector2Array,rect: Rect2,out: PackedVector2Array):
 	for i in range(0,lines.size(),2):

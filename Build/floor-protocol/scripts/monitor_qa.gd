@@ -1,4 +1,5 @@
 extends Node
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 
 var game: Node
 var checks: Array=[]
@@ -58,11 +59,11 @@ func _ready():
 	for ch in range(8): check(m.region(m.ANCHORS[ch])==ch,"coverage_anchor_"+str(ch))
 	# The new office extends to z=-38; the southern link connects the
 	# security room and the supply room. Exercise both sides of each wall.
-	check(m.region(Vector3(-14.5,0,-40))==0 and m.region(Vector3(-14.5,0,-35))==4,"west_loop_not_confused_with_office")
+	check(m.region(Levels.ground(-14.5,-40))==0 and m.region(Levels.ground(-14.5,-35))==4,"west_loop_not_confused_with_office")
 	check(m.region(Vector3(17,0,6))==0 and m.region(Vector3(11.7,0,7))==1,"south_loop_not_confused_with_reception")
 	check(m.region(Vector3(6.6,0,8))==1,"security_room_has_monitor_coverage")
 	check(m.region(Vector3(0,-100,0))==-1,"out_of_floor_entity_not_visible")
-	check(game.world.targets.values().all(func(target): return target.position.y< -2 or m.region(target.position)>=0),"all_facilities_have_a_covered_channel")
+	check(game.world.targets.values().all(func(target): return (m.region(target.position)==-1 if Levels.private_floor(target.position) else target.position.y<Levels.height(target.position.x,target.position.z)-2. or m.region(target.position)>=0)),"all_facilities_have_a_covered_channel")
 	p.battery=100
 	p.channel=1
 	var desk=game.world.targets.security.position*Vector3(1,0,1)+Vector3(0,0,1.6)
@@ -162,7 +163,7 @@ func _ready():
 	check(s.noise_active,"delayed_lure_starts_playback")
 	# An actual listener follows the navigation path toward the remote source.
 	var listener=s.monsters[0]
-	listener.kind="listener"; listener.pos=Vector3(-6,0,-35); listener.home=0; listener.mode="walk"
+	listener.kind="listener"; listener.pos=Levels.ground(-6,-35); listener.home=0; listener.mode="walk"
 	var old_position=listener.pos
 	var old_distance=listener.pos.distance_to(s.noise_pos)
 	game.monsters.automatic=true

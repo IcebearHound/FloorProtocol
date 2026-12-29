@@ -125,9 +125,14 @@ func room_index(plan,guide):
 		check(sheet.encloses(nameplate) and not tabs.any(func(t):return t.intersects(nameplate)) and plan.room_at(nameplate.get_center())==id,"distinct room tab "+id)
 		tabs.append(nameplate)
 	var tracking=guide.selected
+	check(plan.floors.tabs.size()==4 and not plan.floors.tabs.any(func(button):return "B4" in button.text),"only surveyed levels have tabs")
+	for index in [1,2,3,0]:
+		await click(plan.floors.tabs[index])
+		await floor_test.wait(.18)
+		check(plan.floors.chosen==index and guide.selected==tracking,"storey focus preserves selected task "+str(index))
 	await click(plan,plan.banks["净水机房"].get_center())
 	await floor_test.wait(.2)
-	var tank=preload("res://scripts/campaign/facility_clarifier.gd").CENTER
+	var tank=plan.Levels.place(preload("res://scripts/campaign/facility_clarifier.gd").CENTER)
 	check(plan.zoom>1. and sheet.has_point(plan.project(tank)) and guide.selected==tracking,"room detail leaves current tracking intact")
 	await floor_test.shot("filter-detail")
 	await click(plan.controls[3]); await floor_test.wait(.2)

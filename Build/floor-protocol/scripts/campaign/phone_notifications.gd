@@ -236,7 +236,7 @@ func observe():
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
 		# The station's physical display and the HUD have already given
 		# the result. Keep the transcript, not a third, full-width popup.
-		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in FIELD_RECORDS
+		var quiet=fact.has("registration") or key.begins_with("measure:") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in FIELD_RECORDS
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	var home_visible=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="terminal"
 	for key in d.get("cameras",{}):

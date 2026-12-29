@@ -67,14 +67,11 @@ func fit(floor07: Node3D,building):
 	# the archives' north loading dock, not another hole in the gate.
 	# The film comparison bay has a sealed viewing light, not a doorway.
 	cut("archive",51,-18.61,-15.17)
-	slab("loading")
+	plan.corridors.append(footprint(plan,"loading"))
 	cut("corridor",178,-23.4,-20.6)
 	cut("corridor",166,-21.7,-20.6)
 	cut("corridor",169,-23.4,-21.7)
 	for x in [-15.6,-4.7]: soffit(x,-23.4,x,-20.6)
-	wall(-15.6,-23.4,-4.7,-23.4)
-	wall(-15.6,-20.6,-4.7,-20.6)
-	lamp(-10.35,-22.)
 	# A full-width stretcher route from the clean side of the medical
 	# station to the south isolation lock. Keep infected traffic off
 	# the old west door, which now opens to the nursing station.
@@ -110,6 +107,7 @@ func fit(floor07: Node3D,building):
 	fan_walk()
 	# Existing east-west neck between the security and stores doors.
 	plan.name_passage(Rect2(15.,4.5,4.,3.),"货运厅")
+	preload("res://scripts/campaign/safe07_section.gd").cut(self)
 	# All original indexes must survive until the last bevel is cut.
 	opened.sort()
 	opened.reverse()
@@ -158,12 +156,14 @@ func freight():
 func waterworks():
 	slab("water","grating",4.6)
 	slab("water_lock","tile")
-	slab("water_return")
+	plan.corridors.append(footprint(plan,"water_return"))
+	plan.name_passage(Rect2(17.4,-51.4,2.6,5.8),"净水机房")
 	cut("corridor",206,-41.28,-38.72)
 	cut("corridor",191,15.4,18.6)
 	cut("corridor",215,17.4,20.)
-	wall(17.4,-51.4,17.4,-45.6)
-	wall(20.,-51.4,20.,-46.)
+	for x in [17.4,20.]:
+		wall(x,-51.4,x,-49.78)
+		wall(x,-47.22,x,-45.6 if x<20. else -46.)
 	wall(9.5,-45.6,17.4,-45.6)
 	wall(9.5,-36.1,9.5,-36.)
 	wall(15.,-36.,15.4,-36.)
@@ -180,8 +180,8 @@ func waterworks():
 	lamp(11.44,-40.14,4.6)
 	lamp(17.93,-42.44,4.6)
 	lamp(16.57,-37.51,4.6)
-	lamp(18.7,-48.42)
-	for at in [Vector3(11.,0,-40.),Vector3(12.,0,-37.5),Vector3(17.,0,-37.5),Vector3(18.7,0,-43.),Vector3(18.7,0,-49.)]:
+	lamp(18.7,-50.54,2.85)
+	for at in [Vector3(11.,0,-40.),Vector3(12.,0,-37.5),Vector3(17.,0,-37.5),Vector3(18.7,0,-43.),Vector3(18.7,0,-50.55)]:
 		plan.routes.append(at)
 
 # On the long north run, the lights and original overhead return stay

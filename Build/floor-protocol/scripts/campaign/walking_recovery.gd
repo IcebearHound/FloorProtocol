@@ -56,7 +56,7 @@ static func landing(c,p) -> Vector3:
 			var at=Ground.floor_at(c,start+offset,.16,1.4)
 			if not at.is_finite(): continue
 			if c.active and not c.residential_space.contains(c,at): continue
-			if not c.active and (at.y<-.5 or at.y>p.motion_guard.FLAT_MAP_TOP): continue
+			if not c.active and not preload("res://scripts/campaign/safe07_levels.gd").within_band(start,at,p.motion_guard.FLAT_MAP_TOP): continue
 			# Clear the starting obstruction, not the wall, door or fence beyond
 			# it. Sweep horizontally before stepping down off a cushion.
 			var base=Vector3(start.x,maxf(start.y,at.y),start.z)

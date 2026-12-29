@@ -74,6 +74,7 @@ FINISH = {
     'Dawn': ('rain_limewash', .84, .0, .63, .0, 0),
     'Registry': ('check_print', .45, .13, .26, .08, 0),
     'Civic': ('check_service', .48, .1, .21, .06, 0),
+    'Counterfoil': ('check_carbon', .44, .09, .26, .05, 0),
 }
 UVS = {'Xray': TL, 'Breath': TR, 'Parcel': BL, 'Chipped': BR, 'Linen': RIGHT,
        'Tiles': TL, 'Plaster': TR, 'Scale': BL, 'Suitcase': BL, 'Shirt': TR,

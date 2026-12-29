@@ -5,7 +5,7 @@ extends Node
 const TITLES=["折返环廊 / 观察厅","接待 / 安保 / 设备仓","配电 / 医务冷链","授权档案 / 收容区","废弃办公区","隔离病区","密集档案库","循环泵房"]
 const SHORT=["折返环廊","值班前区","机电冷链","档案收容","旧办公区","隔离病区","密档库","循环泵房"]
 var AREAS: Array[Rect2]=[]
-const ANCHORS=[Vector3(0,0,-19),Vector3(9,0,5),Vector3(17,0,-12),Vector3(-17,0,-12),Vector3(-16,0,-32),Vector3(26,0,-38),Vector3(-17,0,-51),Vector3(8,0,-52)]
+const ANCHORS=[Vector3(0,-4.2,-19),Vector3(9,0,5),Vector3(17,0,-12),Vector3(-17,0,-12),Vector3(-16,-4.2,-32),Vector3(26,-4.2,-38),Vector3(-17,-8.4,-51),Vector3(8,-8.4,-52)]
 var game: Node
 var cache: Array=[]
 var sample_clock=0.0
@@ -33,8 +33,9 @@ func reset():
 	cache.clear()
 	sample_clock=0
 
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 func region(pos: Vector3) -> int:
-	if pos.y< -2 or not game.world.layout.contains(Vector2(pos.x,pos.z)): return -1
+	if Levels.private_floor(pos) or pos.y<Levels.height(pos.x,pos.z)-2. or not game.world.layout.contains(Vector2(pos.x,pos.z)): return -1
 	return game.world.layout.at(pos).ch
 
 func mimic_cloaked() -> bool:
@@ -247,7 +248,9 @@ func tasks(ch: int) -> Array:
 	if is_instance_valid(game.facilities):
 		for key in game.facilities.JOBS:
 			if not s.get("facility_done",{}).get(key,false): add_task(result,ch,key,game.facilities.JOBS[key].title,"先恢复主配电" if not s.power_done else "现场长按 E 完成检修")
-	if not s.get("archive_done",false): add_task(result,ch,"archive","封存出楼档案","携带者不能奔跑 · G 放下交接")
+	if not s.get("archive_done",false):
+		var trace=preload("res://scripts/campaign/safe07_underprint.gd").unaccounted(s)
+		add_task(result,ch,"archive","取出出楼档案" if s.has("double_entry") else "封存出楼档案",trace if trace!="" else "携带者不能奔跑 · G 放下交接")
 	if s.get("case_ground",false): add_task(result,ch,"dossier","回收遗落档案","按住 E 取回")
 	if game.players.values().any(func(p): return p.captured): add_task(result,ch,"rescue","营救被收容同事","到门外长按 E 复核")
 	if game.objectives_done():

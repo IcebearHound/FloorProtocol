@@ -2,6 +2,8 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Exercise the bound Floor07 with the real campaign objects, character
 ## capsule and input ray. Start after loading the basement; do not rely on
 ## test-only doorway visibility, the legacy procedural plan, or designer pins.
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
+const SectionTest=preload("res://dev/qa_safe07_section.gd")
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const Plant=preload("res://scripts/campaign/safe07_plant.gd")
 const EXTRA=["door_screening","door_reception","door_staff","door_sterile","door_dispatch","door_custody"]
@@ -55,9 +57,9 @@ func run():
 		if id in EXTRA: check(not blocked(game.world.doors[id]),"body crosses "+id)
 	# Do not re-bake a new graph for QA. Use the one players actually have.
 	for id in game.world.targets:
-		if id!="dossier": check(approach(id),"routed, in reach and aimed "+id)
-	for at in [Vector2(-6.,14.),Vector2(10.5,10.),Vector2(-25.5,-13.),Vector2(-12.,-22.),Vector2(22.,-23.),Vector2(-7.,-54.)]:
-		var place=Vector3(at.x,0,at.y)
+		if id!="dossier" and id not in SectionTest.File.KEYS: check(approach(id),"routed, in reach and aimed "+id)
+	for at in [Vector2(-6.,14.),Vector2(10.5,10.),Vector2(-25.5,-13.),Vector2(-10.25,-22.),Vector2(22.,-23.),Vector2(-7.,-54.)]:
+		var place=Levels.ground(at.x,at.y)
 		check(layout.contains(at) and walkable(place) and on_floor(place),"added floor "+str(at))
 	court_walks(layout)
 	# No interaction anchors exist in the new interior passages. Sweep
@@ -65,11 +67,11 @@ func run():
 	# evidence that this stretcher route or staff shortcut is passable.
 	for at in [Vector2(-6.06,11.),Vector2(-5.015,16.38),Vector2(12.8,12.),Vector2(-25.75,-7.4),Vector2(26.68,-32.64),Vector2(3.415,-53.73),Vector2(7.655,-53.73)]:
 		check(passage(at,Vector3.BACK),"through opening "+str(at))
-	for at in [Vector2(-4.,14.58),Vector2(-15.6,-22.),Vector2(-8.41,-22.),Vector2(-4.7,-22.),Vector2(8.7,-23.),Vector2(17.83,-23.495),Vector2(-4.4,-53.075),Vector2(29.185,-42.86),Vector2(29.185,-37.51),Vector2(6.77,-34.195),Vector2(6.77,-29.96)]:
+	for at in [Vector2(-4.,14.58),Vector2(-15.6,-22.),Vector2(-4.7,-22.),Vector2(8.7,-23.),Vector2(17.83,-23.495),Vector2(-4.4,-53.075),Vector2(29.185,-42.86),Vector2(29.185,-37.51),Vector2(6.77,-34.195),Vector2(6.77,-29.96)]:
 		check(passage(at,Vector3.RIGHT),"through opening "+str(at))
 	# A login or a monster spawn must not start inside any new furniture.
 	for at in layout.MONSTER_SPAWNS+[Vector3(-22,0,-13),layout.CUSTODY,layout.RELEASE,layout.SPAWN]:
-		check(walkable(at),"clear spawn "+str(at))
+		check(walkable(Levels.seated(at)),"clear spawn "+str(at))
 	for i in 8:
 		var at=layout.SPAWN+Vector3((i%4-1.5)*.65,0,floorf(i/4.)*1.1)
 		check(walkable(at),"clear teammate "+str(i))
@@ -85,6 +87,7 @@ func run():
 	check(p.aim_target()=="reception" and game.reception.reachable(p),"face-to-face through service aperture")
 	await machinery()
 	impressions()
+	await SectionTest.new().inspect(self)
 	if DisplayServer.get_name()!="headless": await sightlines()
 	print("SAFE07 FACILITY ",checks," checks, ",failures.size()," failures ",failures)
 	game.queue_free()
@@ -193,12 +196,12 @@ func court_walks(layout):
 	var runs={
 		"卷宗分拣":[Vector2(-25.7,-17.6),Vector2(-25.7,-22.),Vector2(-21.5,-22.)],
 		"货运厅":[Vector2(16.3,1.5),Vector2(17.,6.),Vector2(17.,9.)],
-		"净水机房":[Vector2(11.,-40.),Vector2(12.,-37.5),Vector2(17.,-37.5),Vector2(18.7,-43.),Vector2(18.7,-49.)],
+		"净水机房":[Vector2(11.,-40.),Vector2(12.,-37.5),Vector2(17.,-37.5),Vector2(18.7,-43.),Vector2(18.7,-50.54)],
 		"折返维修廊":[Vector2(-16.,-58.35),Vector2(-11.,-58.35),Vector2(-6.,-58.35),Vector2(-11.,-63.)]
 	}
 	for title in runs:
 		for pt in runs[title]:
-			var at=Vector3(pt.x,0,pt.y)
+			var at=Levels.ground(pt.x,pt.y)
 			var area=layout.at(at)
 			check(area.id=="corridor" and area.title==title and layout.contains(pt) and on_floor(at) and walkable(at),title+" floor and route "+str(pt))
 	for at in [Vector2(-25.7,-15.6),Vector2(16.2,-1.6),Vector2(17.,4.5),Vector2(17.,7.5),Vector2(17.,-35.6),Vector2(18.7,-51.4),Vector2(-16.,-61.6),Vector2(-6.,-61.6)]:
@@ -208,9 +211,9 @@ func court_walks(layout):
 	var drum=preload("res://scripts/campaign/facility_clarifier.gd").CENTER
 	for at in [drum,preload("res://scripts/campaign/facility_exhaust.gd").BANK]:
 		var restored=Plant.safe_return(at)
-		check(not free_at(at) and restored!=layout.SPAWN and walkable(restored),"resume outside new plant "+str(at))
+		check(not free_at(Levels.seated(at)) and restored!=layout.SPAWN and walkable(restored),"resume outside new plant "+str(at))
 	for i in 12:
-		var pt=drum+Vector3.BACK.rotated(Vector3.UP,i*TAU/12.)*2.89
+		var pt=Levels.seated(drum)+Vector3.BACK.rotated(Vector3.UP,i*TAU/12.)*2.89
 		check(Plant.safe_return(pt)==pt and walkable(pt),"continuous tank gallery "+str(i))
 
 func machinery():
@@ -261,15 +264,22 @@ func sightlines():
 		"hub":[Vector3(-3.52,1.62,-10.33),Vector3(-4.6,1.32,-12.7)],
 		"dense":[Vector3(-12.56,1.62,-45.635),Vector3(-10.32,1.4,-44.4)],
 		"switch":[Vector3(23.39,1.62,-14.63),Vector3(24.38,1.45,-16.4)],
-		"pump":[Vector3(7.22,1.62,-55.313),Vector3(7.77,1.39,-58.653)]
+		"pump":[Vector3(7.22,1.62,-55.313),Vector3(7.77,1.39,-58.653)],
+		"going_down":[Vector3(1.64,1.64,-16.33),Vector3(6.38,1.66,-17.44)],
+		"cross_landing":[Vector3(-1.36,1.64,-43.79),Vector3(2.277,1.66,-43.94)],
+		"unit_lift":[Vector3(18.33,1.59,-44.8),Vector3(18.61,1.45,-48.45)],
+		"carriage":[Vector3(-16.41,1.62,-62.33),Vector3(-11.47,1.4,-64.933)],
+		"stubs":[Vector3(-33.929,1.61,-57.693),Vector3(-33.617,1.453,-45.326)],
+		"carbon":[Vector3(-30.77,1.615,-33.877),Vector3(-30.611,1.473,-30.80)]
 	}
 	var trace=game.world.imprint
 	var stored=game.state.get("imprints",{}).duplicate(true)
 	for key in frames:
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
+		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
 		trace.previous=-INF
 		trace.present(game)
-		eye.position=frames[key][0]; eye.look_at(frames[key][1])
+		eye.position=Levels.place(frames[key][0]); eye.look_at(Levels.place(frames[key][1]))
 		eye.make_current()
 		for i in 5: await process_frame
 		await record_view(eye,out,key)
@@ -299,7 +309,7 @@ func survey_maps(layout):
 		var a=drawing.shell[i]; var b=drawing.shell[i+1]
 		if Geometry2D.segment_intersects_segment(a,b,Vector2(0.,18.),Vector2(0.,21.))!=null:
 			car_gap=false
-	check(car_gap and drawing.shell.size()==(layout.wall_segments.size()+4)*2,"lift alcove replaces the old wall on all plans")
+	check(car_gap and drawing.shell.size()==(layout.wall_segments.size()+28)*2,"lift alcove replaces the old wall on all plans")
 	var bounds=game.monitoring.AREAS[1].grow(3.)
 	var ink=PackedVector2Array()
 	drawing.clip(drawing.partitions,bounds,ink)
@@ -320,14 +330,14 @@ func walkable(place: Vector3) -> bool:
 func on_floor(place: Vector3) -> bool:
 	var probe=PhysicsRayQueryParameters3D.create(place+Vector3.UP*.24,place-Vector3.UP*.12,1)
 	var hit=game.get_world_3d().direct_space_state.intersect_ray(probe)
-	return not hit.is_empty() and absf(hit.position.y)<.035
+	return not hit.is_empty() and absf(hit.position.y-place.y)<.035
 
 func blocked(door) -> bool:
 	var from=door.root.to_global(Vector3(1.25,.01,0.))
 	return p.test_move(Transform3D(Basis.IDENTITY,from),door.root.to_global(Vector3(-1.25,.01,0.))-from)
 
 func passage(at: Vector2,axis: Vector3) -> bool:
-	var center=Vector3(at.x,.01,at.y)
+	var center=Levels.ground(at.x,at.y)+Vector3.UP*.01
 	var from=center-axis*.52
 	return walkable(center) and not p.test_move(Transform3D(Basis.IDENTITY,from),axis*1.04)
 
@@ -343,7 +353,7 @@ func approach(id: String) -> bool:
 	for dx in range(-5,6):
 		for dz in range(-5,6):
 			var cell=center+Vector2i(dx,dz)
-			var place=Vector3(cell.x*.5,0,cell.y*.5)
+			var place=Levels.ground(cell.x*.5,cell.y*.5)
 			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
 			if game.world.layout.at(place).id=="holding": continue
 			var gap=Vector2(place.x-target.x,place.z-target.z).length()

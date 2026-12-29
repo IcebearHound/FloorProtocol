@@ -10,7 +10,7 @@ const ROUTES=[Rect2i(6,8,1242,453),Rect2i(6,474,1242,439)]
 const TAG_SIZE=Vector2(.269,.12)
 const WAY_SIZE=Vector2(1.544,.364)
 const STATIONS=[
-	[0.,-41.409,0.],[-1.409,-35.71,PI*.5],[1.609,-17.425,-PI*.5],
+	[0.,-41.409,0.],[-1.409,-35.71,PI*.5],[-1.609,-16.421,PI*.5],
 	[6.78,-21.391,PI],[-14.,-1.309,0.],[-25.7,-15.509,0.],
 	[17.309,-3.,-PI*.5],[17.,4.591,0.],[30.,-14.309,0.],
 	[-16.06,-41.409,0.],[27.,-54.509,0.],[-20.,-64.309,0.]
@@ -58,7 +58,7 @@ func fit(owner_game):
 		var mount=Node3D.new()
 		var at=STATIONS[i]
 		mount.name="Call%02d"%(i+1)
-		mount.position=Vector3(at[0],1.904,at[1])
+		mount.position=preload("res://scripts/campaign/safe07_levels.gd").place(Vector3(at[0],1.904,at[1]))
 		mount.rotation.y=at[2]
 		add_child(mount)
 		install(mount,CASE,"Relay")

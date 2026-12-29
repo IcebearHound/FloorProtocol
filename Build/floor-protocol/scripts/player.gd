@@ -552,6 +552,7 @@ func _physics_process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.pizza.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.life_view.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.fence_vault.pose(self): return
+	if game.phase=="playing" and is_instance_valid(game.world) and game.world.depth and not game.campaign.active and preload("res://scripts/campaign/safe07_freight.gd").ride(self): return
 	if trace: trace.mark("player/pose_guards")
 	if restrained() and not downed and not captured and not hidden and not traversing and not lift_riding and (local or game.authority):
 		# Keep gravity and an existing crouch. No steering, buffered jump,

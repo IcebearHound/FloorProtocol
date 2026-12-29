@@ -236,7 +236,7 @@ func describe():
 		room.text="暂时没有目标"; goal.text=""; instruction.text=""
 		return
 	var s=guide.game.state
-	var area=guide.game.world.layout.at(job.pos).title
+	var area="B%d · "%preload("res://scripts/campaign/safe07_levels.gd").number(job.pos)+guide.game.world.layout.at(job.pos).title
 	var dist=roundi(guide.game.local_player.position.distance_to(job.pos))
 	var step=job.get("cue",{}).get("progress","")
 	var task=Mode.mode(guide,job)
@@ -277,14 +277,18 @@ func steps():
 	var s=g.state
 	for b in checklist.get_children():
 		checklist.remove_child(b); b.queue_free()
-	var set=[["供电",s.power_done]]
+	var milestones=[["供电",s.power_done]]
 	if guide.prefer_maintenance:
-		set.append_array([["名单",s.get("campaign_manifest",false)],["隔离",s.facility_done.get("facility_inlet",false)],["泄压",s.facility_done.get("facility_outlet",false)],["旁路",s.wing_relays.get("relay_pump",false)]])
+		milestones.append_array([["名单",s.get("campaign_manifest",false)],["隔离",s.facility_done.get("facility_inlet",false)],["泄压",s.facility_done.get("facility_outlet",false)],["旁路",s.wing_relays.get("relay_pump",false)]])
+	elif Pair.Depth.active(s):
+		var second=Pair.Depth.witness(s,Pair.Depth.SECOND)
+		var third=Pair.Depth.witness(s,Pair.Depth.THIRD)
+		milestones.append_array([["核验",s.reception_done],["复测" if second else "内线",second and third],["取档" if s.orders[Pair.LOCK].done else "底片",s.archive_done],["叫梯",g.director.Car.called(s)]])
 	else:
-		set.append_array([["接待",s.reception_done],["底片" if Pair.active(s) else "工单",s.orders[Pair.LOCK].done if Pair.active(s) else s.orders_done>=s.orders_required],["取档",s.archive_done],["叫梯",g.director.Car.called(s)]])
+		milestones.append_array([["接待",s.reception_done],["底片" if Pair.active(s) else "工单",s.orders[Pair.LOCK].done if Pair.active(s) else s.orders_done>=s.orders_required],["取档",s.archive_done],["叫梯",g.director.Car.called(s)]])
 	var pending=true
-	for i in set.size():
-		var part=set[i]
+	for i in milestones.size():
+		var part=milestones[i]
 		var on=pending and not part[1]
 		if on: pending=false
 		var tint=TEAL if part[1] else AMBER if on else Color("96a5aa")

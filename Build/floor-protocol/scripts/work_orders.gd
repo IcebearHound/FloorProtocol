@@ -6,6 +6,7 @@ var stations=preload("res://scripts/campaign/order_station.gd").new()
 var shown={}
 var covered=[]
 const Pair=preload("res://scripts/campaign/double_entry.gd")
+const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const NAMES=["旁路信号", "安保频段", "接待电锁", "医疗冷链", "物资通风", "档案气压"]
 const ROOMS=["配电室", "安保室", "接待处", "医务室", "设备间", "档案室"]
@@ -22,7 +23,7 @@ func build():
 		return
 	for i in range(6):
 		for kind in ["note","console"]:
-			var pos=NOTES[i] if kind=="note" else CONSOLES[i]
+			var pos=Levels.place(NOTES[i] if kind=="note" else CONSOLES[i])
 			var rotation=NOTE_ROT[i] if kind=="note" else CONSOLE_ROT[i]
 			var normal=Vector3(sin(rotation),0,cos(rotation))
 			var panel=game.world.box(pos,Vector3(.58,.58,.065),game.world.mats.black)
@@ -115,7 +116,7 @@ func complete(index: int,p):
 	job.done=true
 	game.state.orders_done+=1
 	game.task_complete("还原 06 号底片" if Pair.active(game.state) else NAMES[index],p.peer_id)
-	game.broadcast_sound("click",CONSOLES[index])
+	game.broadcast_sound("click",game.world.targets["order_console_"+str(index)].position)
 	game.log_event("底片冲印" if Pair.active(game.state) else "工单完成",("06 / "+game.state.double_entry.stamp if Pair.active(game.state) else NAMES[index])+" / "+p.name_tag)
 	game.director.add_pressure(7)
 
@@ -125,7 +126,7 @@ func mistake(index: int,p):
 	job.next=game.state.elapsed+2.5
 	game.state.order_errors+=1
 	game.violate(p,18,"校准失败，设备发出警报。")
-	game.expedition.noise(p,CONSOLES[index])
+	game.expedition.noise(p,game.world.targets["order_console_"+str(index)].position)
 	game.director.add_pressure(16)
 
 func clue(index: int) -> String:
@@ -139,7 +140,7 @@ func clue(index: int) -> String:
 # An editor-moved label, target or plate is no longer the stock triplet.
 func _align_cold_chain():
 	const key="order_console_3"
-	const original=Vector3(8,1.5,-35.7)
+	var original=Levels.place(Vector3(8,1.5,-35.7))
 	var label=labels[key]
 	var target=game.world.targets[key]
 	var plate=label.get_node_or_null("../../Props/MeshInstance3D_027")
@@ -149,7 +150,7 @@ func _align_cold_chain():
 	if not label.global_position.is_equal_approx(original+Vector3.BACK*.045): return
 	if not target.area.global_position.is_equal_approx(original+Vector3.BACK*.1): return
 	for part in [plate,label,target.area]:
-		part.global_position+=CONSOLES[3]-original
+		part.global_position+=Levels.place(CONSOLES[3])-original
 	target.position=target.area.global_position
 
 func _process(_delta):

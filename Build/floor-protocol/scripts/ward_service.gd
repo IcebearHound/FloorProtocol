@@ -15,7 +15,7 @@ func sheet(where: Node3D,key: String,world):
 	var place=LAYOUT[key]
 	var plane=Node3D.new()
 	plane.name=key.to_pascal_case()
-	plane.position=place[0]; plane.rotation.y=place[1]
+	plane.position=preload("res://scripts/campaign/safe07_levels.gd").place(place[0]); plane.rotation.y=place[1]
 	where.add_child(plane)
 	var width=place[2]
 	var size=Vector2(width,width*1440./1024.)
@@ -68,5 +68,11 @@ static func fit(map: Node3D,world):
 	escapement.name="Countdown"
 	where.add_child(escapement)
 	escapement.fit(world.game)
-	for run in RUNS: part(where,run,24.)
+	for run in RUNS:
+		# The old east drain combined pipes in different storeys. Its
+		# two branches now terminate at the east stair and the lift.
+		if run=="east_drain": continue
+		var pipe=part(where,run,24.)
+		if run in ["pump_room","west_drain"]: pipe.position.y=-8.4
+		if run in ["backbone","crossover"]: pipe.position.y=-4.2
 	for key in LAYOUT: new().sheet(where,key,world)

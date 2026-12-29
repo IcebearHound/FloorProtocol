@@ -49,7 +49,7 @@ func approach(key: String) -> bool:
 				print("STUCK ",key," ",p.position," nav ",direction," head ",guide.route_points.slice(0,6)," aim ",p.aim_target()," blocked ",game.ui_block)
 				break
 			next=now+.16
-		face(Vector3(direction.x,1.3,direction.y))
+		face(preload("res://scripts/campaign/safe07_levels.gd").ground(direction.x,direction.y)+Vector3.UP*1.3)
 		await advance()
 		var door=p.aim_target()
 		if door.begins_with("door_") and not game.world.doors[door].opened and p.position.distance_to(game.world.targets[door].position)<3.55:

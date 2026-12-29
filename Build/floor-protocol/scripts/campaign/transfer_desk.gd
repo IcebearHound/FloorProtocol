@@ -40,7 +40,7 @@ func build(g,scene: Node3D):
 	light.position=head-Vector3.UP*.14; light.light_color=Color("ffd196")
 	light.omni_range=1.55; light.light_energy=.85
 	# An actual call station beside the escape ladder.
-	var bank=Vector3(9,1.3,-58.64)
+	var bank=preload("res://scripts/campaign/safe07_levels.gd").place(Vector3(9,1.3,-58.64))
 	w.box(bank,Vector3(.51,.73,.22),m.trim,false,self)
 	w.box(bank+Vector3(0,.06,.12),Vector3(.43,.48,.04),m.black,false,self)
 	for i in 6: w.box(bank+Vector3(.085,.18-i*.032,.15),Vector3(.165,.018,.01),m.trim,false,self)

@@ -197,7 +197,12 @@ static func ladder(c,p,rail: Dictionary) -> Dictionary:
 
 static func facility(g,key: String) -> Dictionary:
 	var p=g.local_player; var s=g.state; var duration=0.0; var status=""
-	if g.facilities.JOBS.has(key):
+	var stub=preload("res://scripts/campaign/safe07_underprint.gd")
+	if key in stub.KEYS:
+		if s.get("section_file",{}).has("choice"): return {}
+		duration=stub.HOLD
+		if not g._near(p,key): status="靠近签收台"
+	elif g.facilities.JOBS.has(key):
 		if s.get("facility_done",{}).get(key,false): return {}
 		duration=float(g.facilities.JOBS[key].duration); status=g.facilities.blocked_reason(key)
 	elif key.begins_with("relay_"):
@@ -250,6 +255,10 @@ static func facility(g,key: String) -> Dictionary:
 	data.tip=""
 	data.show_progress=false
 	if data.status=="active": data.status_text="按住不放"
+	if key in stub.KEYS:
+		data.title="抽回底联" if key==stub.KEYS[0] else "替他签收"
+		data.tip="清除身份暴露 · 凝视客离场 90 秒" if key==stub.KEYS[0] else "保留重号 · 延迟封楼 120 秒"
+		data.show_progress=true
 	if key in g.facilities.VALVES:
 		data.title="关进水阀" if key=="facility_inlet" else "开泄压阀"
 		var teeth=g.facilities.notch(s,key)

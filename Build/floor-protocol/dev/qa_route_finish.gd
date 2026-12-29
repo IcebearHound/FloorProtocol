@@ -166,7 +166,7 @@ func run():
 	for row in [
 		["desk",Vector3(-3.26,1.63,8.5),Vector3(-3,1.41,6)],
 		["security",Vector3(9,1.68,4.3),Vector3(9,1.22,2.61)],
-		["relay",Vector3(12.16,1.63,-57.99),Vector3(12,1.37,-59.2)],
+		["relay",Vector3(12.16,-6.77,-57.99),Vector3(12,-7.03,-59.2)],
 		["power",Vector3(22.42,1.58,-16),Vector3(24.32,1.26,-16)],
 		["supply",Vector3(21,1.63,7.86),Vector3(22,1.16,4)],
 		["stack",Vector3(-19.55,1.6,-15),Vector3(-21.96,1,-15.67)],
