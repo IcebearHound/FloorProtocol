@@ -12,6 +12,8 @@ const EAST=24.94047
 const KERB=EAST+.18
 const SIDE_WALL=23.052
 const RETURN_Z=-78.25
+const STATION_X=-3.5
+const WALL_X=-1.172
 const TREES=28.1
 const WALK=Paving.WALK
 
@@ -21,21 +23,21 @@ static func height_at(z: float) -> float:
 static func apply(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6" or map.has_meta("shop_finish_revision"): return
 	var shop=map.get_node("Buildings/B05")
+	open_frontage(map,shop)
 	var old=map.get_node_or_null("District/ShopEntryRamp")
 	if old: old.free()
 	var ground=Node3D.new(); ground.name="ShopForecourt"; map.get_node("Ground").add_child(ground)
 	var paving=map.get_node("Ground/Sidewalks/SIDEWALK_2/ContinuousPaving").get_active_material(0)
 	var walk=Paving.new()
 	walk.along_z(WEST,EAST,DOOR_Z,PARKING_END,FLOOR_Y,height_at(PARKING_END))
-	walk.along_z(WEST_BED,WEST,DOOR_Z,STREET_Z,FLOOR_Y,WALK)
 	walk.along_z(EAST,KERB,DOOR_Z,STREET_Z,FLOOR_Y,WALK)
 	# Insets of the two shop windows stop short of the doorway.
 	walk.along_z(5.22,9.43,-73.866,DOOR_Z,FLOOR_Y,FLOOR_Y)
 	walk.along_z(14.14,18.36,-73.884,DOOR_Z,FLOOR_Y,FLOOR_Y)
 	walk.along_z(SIDE_WALL,KERB,RETURN_Z,DOOR_Z,WALK,FLOOR_Y)
-	walk.along_z(WEST_BED,WEST,RETURN_Z,DOOR_Z,WALK,FLOOR_Y)
 	walk.along_z(30.65,30.83,-95.23,STREET_Z,WALK,WALK)
 	walk.build(ground,"EntranceWalk",paving)
+	station_walk(ground,paving)
 
 	# Keep a level passage through the fuse box and gate. The tree bed, not
 	# the parking bays or the alley floor, absorbs the crossfall.
@@ -44,41 +46,87 @@ static func apply(map: Node3D):
 	lane.along_z(SIDE_WALL,TREES,-95.23,RETURN_Z,WALK,WALK)
 	lane.along_z(WEST_BED,WEST,-95.23,RETURN_Z,WALK,WALK)
 	lane.along_z(WEST,SIDE_WALL,-95.23,-91.606,WALK,WALK)
-	lane.along_z(-1.172,35.2,-96.53,-95.23,WALK,WALK)
-	lane.along_z(-1.172,35.2,-99,-96.53,Paving.BASE,WALK)
+	lane.along_z(WALL_X,35.2,-96.53,-95.23,WALK,WALK)
+	lane.along_z(WALL_X,35.2,-99,-96.53,Paving.BASE,WALK)
 	lane.build(ground,"SideLane",map.get_node("Ground/Ground_ResidentialBrick").material_override)
 	# The boundary wall itself stops above the raw lot. Continue the grade
 	# under its foot and feather the outer edge into the station yard.
 	var edge=Paving.new()
-	edge.along_z(-1.172,-.896,-95.23,STREET_Z,WALK,WALK)
-	edge.along_x(-3.5,-1.172,-96.53,-63.4,Paving.BASE,WALK)
-	edge.triangle(Vector3(-3.5,Paving.BASE,-96.53),Vector3(-1.172,Paving.BASE,-99),Vector3(-1.172,WALK,-96.53))
-	edge.quad(Vector3(-3.5,Paving.BASE,-63.4),Vector3(-1.172,WALK,-63.4),Vector3(-1.172,WALK,STREET_Z),Vector3(-3.5,WALK,STREET_Z))
+	edge.along_z(WALL_X,-.896,-95.23,RETURN_Z,WALK,WALK)
+	edge.along_x(STATION_X,WALL_X,-96.53,RETURN_Z,Paving.BASE,WALK)
+	edge.triangle(Vector3(STATION_X,Paving.BASE,-96.53),Vector3(WALL_X,Paving.BASE,-99),Vector3(WALL_X,WALK,-96.53))
 	edge.build(ground,"WallFoot",map.get_node("Ground/Ground_ServiceConcrete").material_override)
 	var bed=Paving.new()
-	bed.along_z(-.896,WEST_BED,DOOR_Z,STREET_Z,FLOOR_Y,WALK)
-	bed.along_z(-.896,WEST_BED,RETURN_Z,DOOR_Z,WALK,FLOOR_Y)
 	bed.along_z(-.896,WEST_BED,-95.23,RETURN_Z,WALK,WALK)
 	bed.along_z(TREES,30.65,-95.23,STREET_Z,WALK,WALK)
 	for end in [STREET_Z,RETURN_Z]:
-		# Short panels give the planting a gradual twist down to both walks.
-		for i in 8:
-			var z0=lerpf(minf(DOOR_Z,end),maxf(DOOR_Z,end),i/8.0)
-			var z1=lerpf(minf(DOOR_Z,end),maxf(DOOR_Z,end),(i+1)/8.0)
-			var a=lerpf(FLOOR_Y,WALK,inverse_lerp(DOOR_Z,end,z0))
-			var b=lerpf(FLOOR_Y,WALK,inverse_lerp(DOOR_Z,end,z1))
-			bed.quad(Vector3(KERB,a,z0),Vector3(TREES,WALK,z0),Vector3(TREES,WALK,z1),Vector3(KERB,b,z1))
+		var n=minf(DOOR_Z,end); var s=maxf(DOOR_Z,end)
+		var a=FLOOR_Y if n==DOOR_Z else WALK
+		var b=FLOOR_Y if s==DOOR_Z else WALK
+		bed.ribbon(Vector3(KERB,a,n),Vector3(TREES,WALK,n),Vector3(TREES,WALK,s),Vector3(KERB,b,s),8)
 	bed.build(ground,"PlantingShoulder",map.get_node("Ground/Ground_Lawn").material_override)
 	var soil=TriangleMesh.new(); soil.create_from_faces(bed.faces)
 	reshape(map,shop.get_node("Parking_lot"),soil)
 	Paving.lap_support(map,shop.get_node("Parking_lot"))
+	reshape(map,shop.get_node("Tiles"),soil)
+	Paving.lap_support(map,shop.get_node("Tiles"))
 	reshape(map,shop.get_node("Grass"),soil)
 	reshape(map,shop.get_node("Plants"),soil)
+	reshape(map,shop.get_node("Rug_002"),soil)
 	reshape(map,shop.get_node("Rug_003"),soil)
 	for child in shop.get_children():
 		if str(child.name).begins_with("Dry_leaves"): reshape(map,child,soil)
 	freezer_glass(shop)
-	map.set_meta("shop_finish_revision",2)
+	map.set_meta("shop_finish_revision",3)
+
+static func open_frontage(map: Node3D,shop: Node3D):
+	# The storefront divider and the rear service wall are one L-shaped
+	# asset. Pull back only its free end, including the brick and coping UVs;
+	# the alley, end cap and gate remain intact.
+	shop.get_node("guard_rails").free()
+	var wall=shop.get_node("Wall")
+	var pose=Frame.relative(map,wall); var inverse=pose.affine_inverse()
+	var front=(pose*wall.get_aabb()).end.z
+	var mesh=ArrayMesh.new()
+	for s in wall.mesh.get_surface_count():
+		var arrays=wall.mesh.surface_get_arrays(s)
+		var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+		var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		for i in vertices.size():
+			var at=pose*vertices[i]
+			if at.z<=RETURN_Z: continue
+			# Only the long faces have another vertex on the same rail.
+			for j in vertices.size():
+				var rear=pose*vertices[j]
+				if rear.z>=RETURN_Z or normals[i].dot(normals[j])<.99: continue
+				if absf(at.x-rear.x)>.001 or absf(at.y-rear.y)>.001: continue
+				uv[i]=uv[i].lerp(uv[j],inverse_lerp(at.z,rear.z,RETURN_Z))
+				break
+			at.z=RETURN_Z
+			vertices[i]=inverse*at
+		arrays[Mesh.ARRAY_VERTEX]=vertices; arrays[Mesh.ARRAY_TEX_UV]=uv
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		mesh.surface_set_material(s,wall.mesh.surface_get_material(s))
+	wall.mesh=mesh
+	Paving.align_support(map,wall,{},{front:RETURN_Z})
+
+static func station_walk(ground: Node3D,paving: Material):
+	# Start exactly on the remaining wall foot, then follow each change of
+	# pitch on the station and parking sides. Nothing sits over the stairs.
+	var walk=Paving.new()
+	var west=Vector3(STATION_X,-.15,-74)
+	var east=Vector3(WEST,lerpf(WALK,FLOOR_Y,inverse_lerp(RETURN_Z,DOOR_Z,-74)),-74)
+	var mid=west.lerp(east,inverse_lerp(STATION_X,WEST,WALL_X))
+	var foot=Vector3(WALL_X,WALK,RETURN_Z)
+	walk.ribbon(Vector3(STATION_X,Paving.BASE,RETURN_Z),foot,mid,west,8)
+	walk.ribbon(foot,Vector3(WEST,WALK,RETURN_Z),east,mid,8)
+	for z in [DOOR_Z,-63.4,STREET_Z]:
+		var left=Vector3(STATION_X,WALK if z==STREET_Z else -.15,z)
+		var right=Vector3(WEST,height_at(z),z)
+		walk.ribbon(west,east,right,left,ceili((z-west.z)/.5))
+		west=left; east=right
+	Paving.lap_support(ground,walk.build(ground,"StationWalk",paving))
 
 static func reshape(map: Node3D,node: MeshInstance3D,soil: TriangleMesh):
 	var pose=Frame.relative(map,node); var mesh=ArrayMesh.new()
@@ -86,6 +134,14 @@ static func reshape(map: Node3D,node: MeshInstance3D,soil: TriangleMesh):
 	for s in node.mesh.get_surface_count():
 		var arrays=node.mesh.surface_get_arrays(s); var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 		var roots={}
+		if node.name=="Tiles":
+			# The interior floor also contains two remnants of the old
+			# divider footing. Do not lift those fragments into the passage.
+			var floor_faces=PackedInt32Array()
+			var source: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+			for i in range(0,source.size(),3):
+				if (pose*vertices[source[i]]).y>.6: floor_faces.append_array(source.slice(i,i+3))
+			arrays[Mesh.ARRAY_INDEX]=floor_faces
 		if planting:
 			var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
 			if indices.is_empty():
@@ -104,6 +160,9 @@ static func reshape(map: Node3D,node: MeshInstance3D,soil: TriangleMesh):
 		for i in vertices.size():
 			var at=pose*vertices[i]
 			match str(node.name):
+				"Tiles":
+					at.y=FLOOR_Y
+					if absf(at.z-DOOR_Z)<.01: at.z=DOOR_Z
 				"Parking_lot":
 					# Preserve the authored bay UVs; stretch the front row to
 					# the walk instead of inserting a second, bevelled strip.
@@ -111,18 +170,19 @@ static func reshape(map: Node3D,node: MeshInstance3D,soil: TriangleMesh):
 					if absf(at.x-EAST)<.01: at.x=EAST
 					at.z=PARKING_END if at.z<pose.origin.z else STREET_Z
 					at.y=height_at(at.z)
-				"Rug_003":
-					at.y+=height_at(at.z)-FLOOR_Y
+				"Rug_002","Rug_003":
+					# Six millimetres of matting, not two extra stair treads.
+					at.y=height_at(at.z)+(at.y-FLOOR_Y)*.18
 				"Grass","Plants":
 					var center: Vector3=roots[i]
 					if node.name=="Grass":
 						at=center+(at-center)*.30
 						at.x+=3.1
 					else:
-						# The west shrubs came with no planter and a head-high
-						# collider. Seat them between the brick wall and rail.
+						# Keep each tuft intact in the remaining rear bed.
 						at=center+(at-center)*.64
 						at.x+=clampf(center.x,-.55,0)-center.x
+						at.z+=remap(center.z,-94.1,-61.9,-94.1,RETURN_Z-.65)-center.z
 					var support=soil.intersect_segment(Vector3(at.x,1,at.z),Vector3(at.x,0,at.z))
 					at.y+=support.position.y-center.y-.008
 				_:
@@ -150,7 +210,7 @@ static func reshape(map: Node3D,node: MeshInstance3D,soil: TriangleMesh):
 	node.transform=Frame.relative(map,node.get_parent()).affine_inverse()
 	node.mesh=mesh
 	if planting: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if node.name in [&"Parking_lot",&"Rug_003"]: node.create_trimesh_collision()
+	if node.name in [&"Parking_lot",&"Tiles"]: node.create_trimesh_collision()
 	node.set_meta("shop_ground_conformed",true)
 
 static func freezer_glass(shop: Node3D):

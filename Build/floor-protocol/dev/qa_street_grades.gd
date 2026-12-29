@@ -81,7 +81,25 @@ func opening(label: String,panel: MeshInstance3D,at: Vector3):
 		if not solid.intersect_segment(at+Vector3.UP,at-Vector3.UP).is_empty(): clear=false
 	check(clear and not shapes.is_empty(),label+" open in both mesh and collision")
 
+func shop_passage():
+	var shop=map.get_node("Buildings/B05")
+	var wall=shop.get_node("Wall")
+	var bounds=Frame.relative(map,wall)*wall.get_aabb()
+	check(bounds.end.z<=-78.24 and bounds.position.z< -95 and bounds.end.x>30 and not shop.has_node("guard_rails"),"B05 divider and rail gone, rear service wall retained")
+	for z in [-65.,-68.,-71.8]:
+		var start=Vector3(-3.5,-.15,z)
+		var end=Vector3(Shop.WEST,Shop.height_at(z),z)
+		line("Station to B05",start,end,128)
+		line("Former rail to parking",end,Vector3(2,end.y,z))
+		var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(map.to_global(Vector3(-4,1.2,z)),map.to_global(Vector3(2,1.2,z)),1))
+		check(hit.is_empty(),"B05 has no invisible wall at z="+str(z))
+	var rear=space.intersect_ray(PhysicsRayQueryParameters3D.create(map.to_global(Vector3(25,1.2,-94)),map.to_global(Vector3(25,1.2,-96)),1))
+	check(not rear.is_empty() and wall.is_ancestor_of(rear.collider),"B05 fuse-box alley still enclosed")
+	line("B05 outside mat",Vector3(11.8,Shop.height_at(-72.1),-72.1),Vector3(11.8,Shop.FLOOR_Y,-73.65334))
+	line("B05 inside mat",Vector3(11.8,Shop.FLOOR_Y,-74.1),Vector3(11.8,Shop.FLOOR_Y,-75.5))
+
 func inspect_grades():
+	shop_passage()
 	for x in [3.,21.8,24.]:
 		line("B05 forecourt",Vector3(x,.15,-60.9),Vector3(x,.697071,-73.65334),260)
 	line("B05 lot to entrance",Vector3(.53,.59799,-71.34364),Vector3(24.93,.59799,-71.34364),400)
@@ -193,6 +211,7 @@ func travel():
 	if DisplayServer.get_name()=="headless":
 		Engine.physics_ticks_per_second=240; Engine.time_scale=4
 	for route in [
+		[Vector3(-5.1,-.15,-68),Vector3(3,Shop.height_at(-68),-68)],
 		[Vector3(11.8,.15,-57),Vector3(11.8,.697,-76)],
 		[Vector3(24,.15,-57),Vector3(24,.15,-79)],
 		[Vector3(-88,.15,-1.34),Vector3(-101,0,-1.34)],
@@ -217,6 +236,11 @@ func travel():
 		check(ok,("motorcycle" if motor else "board")+" crosses the station entrance to "+str(map.to_local(at)))
 	var nav=preload("res://scripts/campaign/residential_navigation.gd").new()
 	var c=game.campaign
+	var crossing=NavigationServer3D.map_get_path(map.get_node("Navigation").neighborhood_map,map.to_global(Vector3(-5,-.11,-68)),map.to_global(Vector3(3,.495,-68)),true)
+	var direct=not crossing.is_empty() and map.to_local(crossing[-1]).x>2.6
+	for at in crossing:
+		if absf(map.to_local(at).z+68)>2.: direct=false
+	check(direct,"station route uses the open shop passage instead of doubling back via the street")
 	nav.waypoint(c,"shop",c.Layout.home_point(c,"Visitor")-c.ORIGIN,map.get_node("Buildings/SixTwelve/Shopkeeper").global_position-c.ORIGIN)
 	check(nav.native_reachable,"house-to-shop route remains connected")
 	var trail=shop_footprints()

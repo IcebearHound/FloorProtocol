@@ -37,6 +37,14 @@ static func apply(map: Node3D):
 	hospital(map,grades,tile)
 	parcel(map,grades,tile)
 	prepare_navigation(map)
+	# The two baked walkable islands still end at the former shop divider
+	# and guard rail. Land inside the station and parking polygons, away
+	# from the lamp and the small disconnected planting-bed polygons.
+	var passage=NavigationLink3D.new(); passage.name="StationToShop"
+	passage.start_position=Vector3(-2.55,.10,-68)
+	passage.end_position=Vector3(2.25,.495,-68)
+	passage.bidirectional=true; ground.add_child(passage)
+	passage.set_navigation_map(map.get_node("Navigation").neighborhood_map)
 
 static func sidewalks(ground: Node3D,grades: Node3D,tile: Material,concrete: Material):
 	# Both gate paths have a disconnected stub on the far side of the
@@ -301,7 +309,7 @@ static func prepare_navigation(map: Node3D):
 	for i in vertices.size():
 		var at=vertices[i]
 		if at.y<-.22 or at.y>.95: continue
-		if at.y>.3 and not (at.x>=-1 and at.x<=30 and at.z<=-60.9 and at.z>=-96): continue
+		if at.y>.3 and not (at.x>=-3.5 and at.x<=30 and at.z<=-60.9 and at.z>=-96): continue
 		var hit=surface.intersect_segment(Vector3(at.x,1,at.z),Vector3(at.x,-.3,at.z))
 		if not hit.is_empty():
 			at.y=hit.position.y+.04; vertices[i]=at

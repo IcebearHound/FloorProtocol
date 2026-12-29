@@ -19,6 +19,16 @@ func along_z(x0: float,x1: float,z0: float,z1: float,north: float,south: float):
 func along_x(x0: float,x1: float,z0: float,z1: float,west: float,east: float):
 	quad(Vector3(x0,west,z0),Vector3(x1,east,z0),Vector3(x1,east,z1),Vector3(x0,west,z1))
 
+# Between two independently pitched walks a single diagonal makes a ridge.
+# Sample both edges at the same stations, sharing the intervening crossfalls.
+func ribbon(nw: Vector3,ne: Vector3,se: Vector3,sw: Vector3,steps: int):
+	var a=nw; var b=ne
+	for i in steps:
+		var t=float(i+1)/steps
+		var c=ne.lerp(se,t); var d=nw.lerp(sw,t)
+		quad(a,b,c,d)
+		a=d; b=c
+
 func skirt(a: Vector3,b: Vector3):
 	var low_a=Vector3(a.x,BASE,a.z)
 	var low_b=Vector3(b.x,BASE,b.z)
