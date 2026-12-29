@@ -11,7 +11,7 @@ const FLOORS={
 	"B02/Tiles_01":["Tiles_01",Vector2(-98.119,9.344),.38,6,.18,.49],
 	"B03/Tiles":["Tiles",Vector2(-92.19,-77.143),.56,5,.24,.59],
 	"B03/Tiles_01":["Tiles_01",Vector2(-92.19,-89.088),.4,7,.20,.52],
-	"B04/TilesPlain":["TilesPlain",Vector2(-40.779,-69.176),.56,4,.65,.57,SPECKLED],
+	"B04/TilesPlain":["TilesPlain",Vector2(-47.2448,-68.91146),.56,4,.65,.57,SPECKLED],
 	"B05/Tiles":["Tiles",Vector2(11.785,-73.65334),.55,4,.28,.51],
 	"B06/building_01_001":["Tiles_0",Vector2(59.969,-61.833),.41,4,.36,.58],
 	"A04/Piso_Baño_001":["Piso2",Vector2(4.248,20.707),.3,6,.16,.63],

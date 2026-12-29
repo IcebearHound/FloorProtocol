@@ -55,6 +55,18 @@ func mount(chapter):
 	paving=c.map.get_meta("paving_materials",[]).duplicate()
 	for place in c.map.get_node("Buildings").get_children():
 		if place.has_meta("rain_finishes"): cladding.append_array(place.get_meta("rain_finishes"))
+	# Use the three existing pane materials, including the two movable
+	# pizza doors after reparenting. The below-grade sheets stay dry.
+	for row in c.map.get_meta("transparent_building_windows",[]):
+		if not str(row.path).begins_with("Buildings/"): continue
+		var pane=c.map.get_node_or_null(row.path) as MeshInstance3D
+		if not pane: continue
+		var finish=pane.get_active_material(row.surface) as ShaderMaterial
+		if not finish or finish.shader!=preload("res://shaders/building_window.gdshader") or finish in cladding: continue
+		finish.set_shader_parameter("district_origin",origin)
+		finish.set_shader_parameter("zinc",preload("res://assets/fieldwork/old_zinc.png"))
+		finish.set_shader_parameter("street",true)
+		cladding.append(finish)
 	var garden=c.map.get_node_or_null("Ground/GardenLandscape")
 	if garden: preload("res://scripts/campaign/courtyard_sedge.gd").in_season(garden,cladding)
 	# Prepared pages may have distinct copies. Resolve each source sheet

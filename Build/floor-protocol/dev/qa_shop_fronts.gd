@@ -2,6 +2,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Independent inspection lens over the live district. D1 for open shops,
 ## D3-03 for the last invitation and D3-06 for the evening power cut.
 const Signs=preload("res://scripts/campaign/shop_signs.gd")
+const Joinery=preload("res://scripts/campaign/shop_joinery.gd")
 var eye: Camera3D
 
 func aim_at(tag: String,center: Vector3,step_back: Vector3,angle: float):
@@ -11,10 +12,34 @@ func aim_at(tag: String,center: Vector3,step_back: Vector3,angle: float):
 	await process_frame; await process_frame
 	await capture_endpoint(tag)
 
+func inspect_street(map: Node3D):
+	var weather=c.neighborhood_environment.weather
+	check(Joinery.steps(map).is_empty(),"shop window kits are idempotent")
+	for key in Joinery.LOTS:
+		var lot=map.get_node("Buildings/"+key)
+		var kit=lot.get_node("StreetFlashings")
+		var mesh=kit.multimesh.mesh if kit is MultiMeshInstance3D else kit.mesh
+		check(mesh.get_surface_count()==1 and kit.get_child_count()==0 and kit.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and kit.visibility_range_end>=50. and kit.visibility_range_end<100.,key+" single receding batch; no light, collision or extra shadow")
+		if key=="B06": check(kit.multimesh.instance_count==24,"one archivolt kit for all 24 window pairs")
+		for info in Joinery.LOTS[key]:
+			var node=lot.get_node(info[0])
+			var matches=0
+			for i in node.mesh.get_surface_count():
+				var mat=node.get_active_material(i)
+				if not mat is ShaderMaterial or mat.shader not in [Joinery.COAT,Joinery.TWO_SIDED]: continue
+				if key in ["B06","B07"]: check(mat.shader==Joinery.TWO_SIDED,key+" single skin keeps its inside face")
+				if not mat in weather.cladding or not info[3].has(mat.resource_name): continue
+				if mat.get_shader_parameter("finish")==info[3][mat.resource_name][0]: matches+=1
+			check(matches==info[3].size(),key+"/"+info[0]+" only the designated cladding takes rain")
+	var glass=map.get_node("Buildings/B05/Glasses").get_active_material(0)
+	check(glass.shader==preload("res://shaders/building_window.gdshader") and glass.get_shader_parameter("street") and glass in weather.cladding,"grocery sightline uses the weathered transparent pane")
+
 func route():
 	if not check(DisplayServer.get_name()!="headless","requires live shop facades"):return
 	await step(12)
 	var map=c.map
+	inspect_street(map)
 	var shop=map.get_node_or_null("Shopfronts")
 	if not check(shop!=null and ["Diner","Noodles","WashHouse","SixTwelve","Spin","Oven","Studio","Posters","Album","Shutter"].all(func(n):return shop.has_node(n)),"fronts, lightbox and closed studio fitted"):return
 	var count=shop.get_child_count()
@@ -58,6 +83,10 @@ func route():
 		var at=shop.get_node(row[0]).global_position
 		await aim_at(row[0],at-Vector3.UP*.84,Vector3(row[2],map.global_position.y+2.46-at.y,row[1]),43.)
 	await aim_at("hours",display.global_position,Vector3(-.25,-.1,2.17),39.)
+	await aim_at("market-corner",map.to_global(Vector3(4.22,2.67,-73.65)),Vector3(-5.45,-.67,4.27),55.)
+	await aim_at("laundry-joint",map.to_global(Vector3(-47.2448,.92,-68.91)),Vector3(.64,.7,2.08),59.)
+	await aim_at("arch",map.to_global(Vector3(61.113,7.94,-61.83)),Vector3(-6.91,-5.46,8.44),49.)
+	await aim_at("dispatch",map.to_global(Vector3(-38.8,2.52,64.76)),Vector3(-2.54,-.72,-6.1),54.)
 	var menu=map.to_global(Signs.bounds(map,board).get_center())
 	await aim_at("pizza",menu+Vector3(2.45,0,9.24),Vector3(1.35,-1.42,8.86),47.)
 	await aim_at("chalk",menu-Vector3.UP*.71,Vector3(.32,-.73,4.6),47.)

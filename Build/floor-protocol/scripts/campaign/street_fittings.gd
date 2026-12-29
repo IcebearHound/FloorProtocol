@@ -21,6 +21,8 @@ static func steps(map: Node3D) -> Array:
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and map.has_node("Underground/B10/Vending_machine") and not map.has_node("B10Concourse"):
 		jobs.append(preload("res://scripts/campaign/old_station.gd").install.bind(map))
 	if not map.has_node("Shopfronts"): jobs.append(preload("res://scripts/campaign/shop_signs.gd").install.bind(map))
+	if map.get_meta("layout_revision","")=="huaiyin-v6":
+		jobs.append_array(preload("res://scripts/campaign/shop_joinery.gd").steps(map))
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and not map.has_node("StreetAds"):
 		jobs.append(preload("res://scripts/campaign/street_ads.gd").install.bind(map))
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and not map.has_node("DistrictScreens"):

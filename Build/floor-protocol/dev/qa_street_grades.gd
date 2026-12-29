@@ -213,6 +213,10 @@ func room_finishes():
 			floor_slot+=1
 		check(floor_slot==1,path+" has one sealed floor registered to the doorway")
 	check(map.get_node("Buildings/B04/TilesPlain").get_active_material(1).resource_name=="Metal","laundry threshold retains its metal edge")
+	var door=map.get_node("Buildings/B04/frame_door")
+	var jamb=Frame.relative(map,door)*door.get_aabb()
+	var anchor=map.get_node("Buildings/B04/TilesPlain").get_active_material(0).get_shader_parameter("sill")
+	check(absf(anchor.x-jamb.get_center().x)<.002 and absf(anchor.y+68.91146)<.002,"B04 tile joint meets the rotated front door and the exterior landing")
 
 func inspect_grades():
 	if game: room_finishes()

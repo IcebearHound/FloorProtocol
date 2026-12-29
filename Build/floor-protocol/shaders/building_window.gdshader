@@ -5,6 +5,20 @@ uniform vec4 glass_tint : source_color = vec4(0.66, 0.78, 0.79, 1.0);
 uniform float weathering : hint_range(0.0, 1.0) = 0.25;
 uniform float opacity : hint_range(0.0, 1.0) = 0.145;
 uniform bool single_surface = false;
+uniform bool street = false;
+uniform vec3 district_origin;
+uniform float wetness;
+uniform sampler2D zinc : source_color, repeat_enable, filter_linear_mipmap;
+varying vec3 pane;
+
+void vertex() {
+	vec3 at=mat3(MODEL_MATRIX)*VERTEX;
+	vec3 normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+	// Dirt remains attached to a moving door; only the height is read in
+	// the district frame, so the two station panes sharing this glass stay dry.
+	vec2 face=vec2(dot(vec2(normal.z,-normal.x),at.xz),at.y);
+	pane=vec3(face,at.y+(MODEL_MATRIX[3].y-district_origin.y));
+}
 
 // Existing pane geometry and UVs; no screen texture, refraction or extra camera.
 float grain(vec2 p) {
@@ -18,18 +32,37 @@ float smudge(vec2 p) {
 		mix(grain(cell + vec2(0.0, 1.0)), grain(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 void fragment() {
+	vec2 dx=dFdx(pane.xy);
+	vec2 dy=dFdy(pane.xy);
 	// Most imported panes already have opposing physical faces. Shade only
 	// the visible face; hospital quads explicitly opt into both directions.
 	if (!FRONT_FACING && !single_surface) discard;
 	vec3 n = normalize(NORMAL);
 	if (!FRONT_FACING) n = -n;
 	float grazing = pow(1.0 - abs(dot(n, normalize(VIEW))), 5.0);
-	float dust = smoothstep(0.40, 0.92, smudge(UV * 19.0));
-	float streak = smoothstep(0.58, 0.88, smudge(UV * vec2(47.0, 3.0)));
-	float dirt = weathering * (dust * 0.65 + streak * 0.35);
-	ALBEDO = mix(glass_tint.rgb, vec3(0.52, 0.49, 0.40), dirt * 0.45);
-	ROUGHNESS = 0.14 + dirt * 0.30;
+	float d=length(VERTEX);
+	float near_view=street && pane.z>-.32 ? 1.-smoothstep(9.,32.,d) : 1.;
+	float dirt=0.;
+	float rain=0.;
+	if(street && pane.z>-.32) {
+		float film=.31;
+		if(near_view>0.) {
+			vec2 scale=vec2(1.48,.219);
+			vec3 trails=textureGrad(zinc,pane.xy*scale,dx*scale,dy*scale).rgb;
+			if(OUTPUT_IS_SRGB) trails*=trails;
+			film=mix(film,smoothstep(.287,.512,trails.g),near_view);
+		}
+		float low=1.-smoothstep(.31,1.12,pane.z+.14*film);
+		dirt=weathering*(.088+.357*film+.22*low);
+		rain=wetness*(.197+.643*film+.16*low);
+	} else if(near_view>0.) {
+		float dust=smoothstep(.40,.92,smudge(UV*19.));
+		float streak=smoothstep(.58,.88,smudge(UV*vec2(47.,3.)));
+		dirt=near_view*weathering*(dust*.65+streak*.35);
+	}
+	ALBEDO=mix(glass_tint.rgb,vec3(.52,.49,.40),dirt*.45)*(1.-.14*rain);
+	ROUGHNESS=.14+dirt*.30+.102*(1.-near_view)-.066*rain;
 	SPECULAR = 0.55;
 	METALLIC = 0.0;
-	ALPHA = opacity + grazing * 0.36 + dirt * 0.24;
+	ALPHA = opacity + grazing * .36 + dirt * .24 + rain * .061;
 }
