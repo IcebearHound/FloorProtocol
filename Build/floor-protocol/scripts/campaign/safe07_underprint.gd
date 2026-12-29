@@ -118,6 +118,12 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var issue="1988 年 10 月 12 日，第四版。《地下三层全部贯通》。看报的人只在电视上有，翻报纸的声音倒是在我背后。"
 		if marks.has("last_copy"): issue+=" 报纸里夹着 S-07 的夜餐券，盖了已领。桌上的那张还没用。"
 		out["measure:meal"]={"source":"职工休息室 · 槐荫晚报","text":issue,"day":day}
+	if marks.has("payroll"):
+		var order="电话挂断，针式打印机往外吐纸。纸头绕出了门，往人事科去了。"
+		if marks.has("payee"):
+			order="纸头钻进了对面那台打字机。整条纸上只印了一个人：赵建新，行政科副科长，1988 年 10 月调往办公室。每份都盖了注销。墙上的考勤钟又吐出一张他的卡。"
+			if marks.has("last_copy"): order+=" 他的档号和那两张夜餐券一样，都是 S-07。"
+		out["measure:personnel"]={"source":"人事科 · 调动记录","text":order,"day":day}
 	var slip=marks.get("call_slip",{})
 	if slip.has("seen"):
 		var film="档案架里有一间亮着灯的复核室，蓝椅子、话筒、传递槽一样不少。里面那个人穿着我的衣服。"

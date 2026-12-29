@@ -73,6 +73,7 @@ FINISH = {
     'Furnace': ('', .61, .13, 2.8, 0., 3),
     'Dawn': ('rain_limewash', .84, .0, .63, .0, 0),
     'Cotton': ('clinic_linen', .82, .0, 0., .13, 0),
+    'Rota': ('check_timecards', .492, .065, .212, .047, 0),
     'Gazette': ('check_personnel', .64, .02, .135, .047, 0),
     'Supper': ('check_supper', .69, .02, .095, .041, 0),
     'Municipal': ('check_municipal', .341, .143, .365, .052, 0),

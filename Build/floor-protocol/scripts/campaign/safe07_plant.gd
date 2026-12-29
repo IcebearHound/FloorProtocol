@@ -30,6 +30,7 @@ static func install_steps(map: Node3D,frames: Array) -> Array:
 	jobs.append(world.imprint.filing.install.bind(map,world))
 	jobs.append(world.imprint.filing.upstairs.bind(map,world))
 	jobs.append(world.imprint.staff.install.bind(map,world))
+	jobs.append(world.imprint.copies.desks.bind(map,world))
 	jobs.append(_retire_labels.bind(map))
 	return jobs
 

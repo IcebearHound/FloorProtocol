@@ -40,6 +40,7 @@ func inspect(probe):
 	pressure_check()
 	miniature()
 	evening_edition()
+	correspondence()
 	conjugates()
 	await wickets()
 	await staff_walk()
@@ -52,6 +53,25 @@ func inspect(probe):
 	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
 	g.world.imprint.previous=-INF
 	g.world.imprint.present(g)
+
+func correspondence():
+	var relay=g.world.imprint.copies
+	var done=s.get("facility_done",{}).duplicate(true)
+	s.facility_done={"facility_office":true}
+	q.face_at(L.ground(-11.41,-32.43),g.world.targets.facility_office.position)
+	relay.tick(g)
+	s.elapsed+=3.6
+	relay.present(g,s.imprints)
+	var pass1=relay.paper.get_shader_parameter("paper_metres")
+	q.check(relay.feed.visible and pass1>2. and pass1<relay.metres and not s.imprints.has("payee"),"phone feeds a partial strip, not the clerk's identity")
+	q.check(is_equal_approx(relay.feed.global_position.y,L.datum(2)) and is_equal_approx(relay.ROLL[20].z,-31.918),"form travels through the existing HR door on B2")
+	s.elapsed+=7.
+	q.face_at(L.ground(-18.101,-33.677),L.place(relay.END))
+	relay.tick(g); relay.present(g,s.imprints)
+	q.check(relay.paper.get_shader_parameter("paper_metres")>=relay.metres and relay.badge.visible and s.imprints.has("payee"),"read the name only at the other end of the paper")
+	s.imprints={}; relay.present(g,s.imprints)
+	s.facility_done=done
+	q.check(not relay.feed.visible,"stock returns to the line printer")
 
 func evening_edition():
 	var room=g.world.imprint.staff

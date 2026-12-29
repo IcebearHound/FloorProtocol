@@ -136,29 +136,18 @@ func security():
 	tube([Vector3(.609,.037,.36),Vector3(.72,.016,.315),Vector3(.775,.018,.204),Vector3(.721,.021,-.055),Vector3(.683,.058,-.19)],.009,RUBBER,PAINT)
 	for side in [-1,1]:
 		for j in 11: box(Vector3(.653*side,.382+j*.038,.23),Vector3(.055,.009,.016),INK)
-	mug(Vector3(-.817,0,.043),KRAFT)
-	locate(Vector3(13,0,6.6),PI)
-	files(Vector3(-.873,1.129,0),6,3)
-	crate(Vector3(.471,.422,0),JADE)
 
 func stores(parent: Node3D):
+	# Keep the numbered rails; each of the original crates and bottles
+	# now lives in the physical stock rack, not in a second floating set.
 	for i in 2:
 		locate(Vector3(24,0,1+3*i),-PI/2)
-		for j in 3:
-			for h in [.444,1.189]:
-				if j==1 and i==0: continue
-				var at=Vector3((j-1)*.65,h,0)
-				if j==i and h>1:
-					tray(at,.552,.366,ENAMEL)
-					for k in 3: flask(at+Vector3(.158*(k-1),.018,0),IVORY,1.26)
-				else: crate(at,[ENAMEL,CLAY,NAVY][(i+j)%3])
-		crate(Vector3(-.6+i*.61,1.933,0),KRAFT)
 		var cell=0
-		for h in [1.914,1.173,.432]:
-			box(Vector3(0,h,.346),Vector3(2.172,.047,.025),SAFFRON)
-			for x in [-.654,0,.654]:
-				box(Vector3(x,h,.361),Vector3(.135,.074,.015),RUBBER)
-				Press.number(parent,pose*Vector3(x,h,.371),Vector2(.125,.068),cell,pose.basis)
+		for h in [1.906,1.042,.178]:
+			box(Vector3(0,h,.351),Vector3(2.172,.047,.025),SAFFRON)
+			for x in [-.654,0.,.654]:
+				box(Vector3(x,h,.368),Vector3(.135,.074,.015),RUBBER)
+				Press.number(parent,pose*Vector3(x,h,.379),Vector2(.125,.068),cell,pose.basis)
 				cell+=1
 
 func elevator():
@@ -193,13 +182,11 @@ func relays():
 			dial(at_dial,.089,-.793 if x<0 else .91)
 
 func stacks(parent: Node3D):
-	# Keep the north half free for the original books on every shelf.
+	# The drawer count belongs on the front of the new zinc shelf, not among the moving cases.
 	for row in [[-22,-16],[-22,-11],[-22,-53],[-18,-49],[-14,-53]]:
 		locate(preload("res://scripts/campaign/safe07_levels.gd").ground(row[0],row[1]),PI/2)
-		files(Vector3(-.802,1.129,0),7,absi(row[1])%4)
-		crate(Vector3(-.449,.422,0),NAVY)
 		var section=0
-		for h in [1.809,1.103,.394]:
-			box(Vector3(-.355,h,.336),Vector3(.192,.089,.02),RUBBER)
-			Press.number(parent,pose*Vector3(-.355,h,.349),Vector2(.184,.082),12+section if row[1]>-20 else 20+section,pose.basis)
+		for h in [1.86,.849,.194]:
+			box(Vector3(.749,h,.35),Vector3(.192,.089,.02),RUBBER)
+			Press.number(parent,pose*Vector3(.749,h,.364),Vector2(.184,.082),12+section if row[1]>-20 else 20+section,pose.basis)
 			section+=1

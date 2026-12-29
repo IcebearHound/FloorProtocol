@@ -10,6 +10,7 @@ const FOOTFALL=[
 	Vector3(1.38,.473,4.961),Vector3(1.498,1.14,4.753),
 	Vector3(1.498,1.49,4.956),Vector3(1.498,1.871,4.748)]
 const PACE=[.064,.373,.654,.931,1.175,1.397,1.671,1.906,2.141,2.424]
+var copies=preload("res://scripts/campaign/safe07_correspondence.gd").new()
 var staff=preload("res://scripts/campaign/safe07_nightstaff.gd").new()
 var filing=preload("res://scripts/campaign/safe07_filestore.gd").new()
 var pressure=preload("res://scripts/campaign/safe07_pressure.gd").new()
@@ -58,6 +59,7 @@ func tick(game):
 	pressure.tick(game)
 	filing.tick(game)
 	staff.tick(game)
+	copies.tick(game)
 
 func play(game,at: float,sound: String,pos: Vector3,gain: float):
 	var now=game.state.elapsed
@@ -80,6 +82,7 @@ func present(game):
 	pressure.present(game,book)
 	filing.present(game,book)
 	staff.present(game,book)
+	copies.present(game,book)
 	previous=now
 
 func repeat_visit(game,pair: Dictionary):

@@ -30,8 +30,6 @@ static func _clear_screens(at: Node3D):
 				part.hide()
 			elif part is MeshInstance3D and part.mesh is CylinderMesh:
 				if absf(pos.z-z)<.001 or absf(absf(pos.z-z)-1.5)<.001: part.hide()
-	var monitor=at.get_node_or_null("../Areas/office/Props/haunted_monitor_032")
-	if monitor and monitor.position.is_equal_approx(Vector3(-11,.94,-34)): monitor.hide()
 
 static func _build_suite(at: Node3D,key: String,materials: Dictionary,frames: Array):
 	var section=new()
@@ -296,10 +294,7 @@ func offices():
 	# in place and run the teletype cabling down behind the bench.
 	counter(Vector3(-1.423,0,0),.863,.887,1.196,OXIDE)
 	solid(Vector3(-1.423,.443,0),Vector3(.863,.886,1.196),"counter")
-	soft(Vector3(-1.422,1.049,-.145),Vector3(.741,.326,.653),.042,ALLOY,GLAZED)
-	box(Vector3(-1.424,1.215,-.03),Vector3(.537,.021,.327),RUBBER)
-	box(Vector3(-1.424,1.225,.048),Vector3(.438,.009,.207),IVORY)
-	for i in 7: box(Vector3(-1.423,1.231,-.016+.021*i),Vector3(.283+.061*(i%3),.002,.007),INK)
+	# The tractor mouth and blank feed leader belong to the printer model.
 	tube([Vector3(-1.42,1.026,-.454),Vector3(-1.412,.92,-.655),Vector3(-.056,.889,-.654),Vector3(-.057,.961,-.41)],.017,RUBBER,PAINT)
 	files(Vector3(.447,.884,-.309),7,4)
 	day_sheet(Vector3(.644,.884,.192),.146,3)
