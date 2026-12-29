@@ -52,7 +52,7 @@ func build(eye: Camera3D,code: String,room: Dictionary,j: Dictionary,row: Dictio
 				piece("manifold",anchor)
 				valves.append(piece("valve",anchor))
 				gauges.append(light(anchor,Vector3(0,.279,.364),Color("ffd354"),1.07,2.78))
-				print_on(anchor,Vector3(0,.742,-.145),"泄 水",.123,Masks.LEMON)
+				Print.label(anchor,Vector3(0,.742,-.157),Vector2(.582,.15),Print.Plaque.DRAIN,.54)
 			creature=piece("flood",root,Vector3(0,.63,-6.81))
 			glow=light(root,Vector3(0,.88,-5.34),Color("54efff"),.94,3.72)
 		"ward":
@@ -81,9 +81,13 @@ func attendant(at: Vector3,key: String,role: int=0,animated:=false):
 func registry(j: Dictionary):
 	piece("intake",root)
 	piece("press",root,Vector3(0,1.43,-9.864))
-	print_on(root,Vector3(0,3.132,-7.111),"SAFE-07    /    接 应",.383,Masks.BRIGHT)
-	print_on(root,Vector3(0,2.695,-7.121),Line.ticket(j),.143,Masks.PARCHMENT)
-	print_on(root,Vector3(0,2.049,-9.838),"领   取   回   执",.143)
+	Print.label(root,Vector3(0,3.124,-7.126),Vector2(2.773,.566),Print.Plaque.SAFE,.55)
+	var stub=Line.sign_at(j)
+	Print.destination(root,Vector3(-.279,2.694,-7.159),stub.name,Vector2(1.181,.205))
+	for i in int(stub.count):
+		var x=.596+(i-(stub.count-1)*.5)*.185
+		piece("roundel",root,Vector3(x,2.692,-7.141),.292)
+	Print.board(root,Vector3(0,2.049,-9.85),Vector2(1.216,.163),Print.Board.RECEIPT,.49)
 	for s in [-1,1]:
 		for i in 4: light(root,Vector3(s*1.721,3.456,.899-i*2.716),Color("cee3de"),2.44,5.371)
 	Masks.cone(root,Vector3(-.216,3.341,-6.876),Vector3(.481,.152,-5.79),Color("a3eeff"),2.41,6.32,61.)

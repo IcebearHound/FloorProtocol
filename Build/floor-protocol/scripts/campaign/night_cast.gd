@@ -1,5 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## The props seen from the yellow line reappear at full size inside.
+const Print=preload("res://scripts/campaign/night_print.gd")
 const Masks=preload("res://scripts/campaign/night_masks.gd")
 const Trial=preload("res://scripts/campaign/night_trial.gd")
 const Line=preload("res://scripts/campaign/night_junction.gd")
@@ -74,16 +75,14 @@ func water(parent: Node3D,at: Vector3,size: Vector2,pane: bool) -> MeshInstance3
 	tank.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return tank
 
-func exit_sign(parent: Node3D,at: Vector3,words: String):
+func exit_sign(parent: Node3D,at: Vector3):
 	plate(parent,at,Vector3(1.76,.415,.055),INK)
-	var face=print_on(parent,at+Vector3(0,.023,.034),words,.182,Masks.COLD)
-	face.shaded=false
+	Print.board(parent,at+Vector3(0,.019,.033),Vector2(1.694,.28),Print.Board.EXIT,.82)
 	lit(plate(parent,at+Vector3(0,-.161,.031),Vector3(1.55,.018,.009),PAPER),Masks.COLD)
 
 func warmth(parent: Node3D,at: Vector3,height:=1.) -> Node3D:
 	var side=piece("lamp",parent,at,height)
-	var label=print_on(side,Vector3(0,0,.244),"囍",.184,Color("5f100e"))
-	label.shaded=false
+	Print.seal(side,Vector3(0,0,.241),.186,Print.Seal.MARRIAGE,.84)
 	return side
 
 func contact(parent: Node3D):

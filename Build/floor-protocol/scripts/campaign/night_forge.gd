@@ -1,6 +1,7 @@
 extends RefCounted
 ## One store per journey. The platform, every spectator camera and the
 ## cut share imported assets, never mutable poses, surfaces or crew.
+const Paper=preload("res://scripts/campaign/night_print.gd")
 const Stock=preload("res://scripts/campaign/night_stock.gd")
 const DIRECTORY="res://assets/last_service/"
 const READY=["Mask","Shirt","Face","Veil","Steel","Chipped","Tiles","Stone","Track","Print","Lime","Linen"]
@@ -23,8 +24,12 @@ func warm():
 	if not pending.is_empty():
 		if ResourceLoader.load_threaded_get_status(pending)==ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
 		collect()
-	if cursor>=READY.size()+FIRST.size(): return
-	var path=Stock.TABLE[READY[cursor]][0] if cursor<READY.size() else file(FIRST[cursor-READY.size()])
+	var insert=cursor-READY.size()-FIRST.size()
+	if insert>=Paper.PAPERS.size(): return
+	var path: String
+	if insert>=0: path=Paper.Press.STOCK%Paper.PAPERS[insert]
+	elif cursor>=READY.size(): path=file(FIRST[cursor-READY.size()])
+	else: path=Stock.TABLE[READY[cursor]][0]
 	cursor+=1
 	if not library.has(path) and ResourceLoader.load_threaded_request(path)==OK:
 		pending=path

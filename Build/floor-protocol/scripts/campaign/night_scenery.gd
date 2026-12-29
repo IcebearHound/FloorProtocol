@@ -13,7 +13,7 @@ var room_glint: OmniLight3D
 func aisle(code: String,room: Dictionary):
 	var end=Trial.LENGTH[code]
 	piece("exit",root,Vector3(0,0,-end))
-	exit_sign(root,Vector3(0,2.783,-end+.194),"出 口     》")
+	exit_sign(root,Vector3(0,2.783,-end+.194))
 	light(root,Vector3(0,1.815,-end-.996),Color("70d2e3"),3.47,4.3)
 	light(root,Vector3(-.188,1.749,-end+.617),Color("68d5ef"),2.47,5.1)
 	if code in ["claim","flood"]:
@@ -64,14 +64,15 @@ func infirmary(end: float):
 			bulbs.append(light(root,Vector3(0,2.859,z),Color("a9dac6"),1.955,5.38))
 		for side in [-1,1]:
 			var bay=sequence[(i+2*int(side>0))%8]
-			piece(bay,root,Vector3(2.453*side,0,z)).rotation.y=-side*PI*.5
-			var number=8-i if side<0 else i+1
+			var unit=piece(bay,root,Vector3(2.453*side,0,z))
+			unit.rotation.y=-side*PI*.5
+			var number=8-i if side>0 else i+1
 			if bay=="isolation":
-				print_on(root,Vector3(2.526*side,2.247,z+.894*side),"07-%02d"%number,.125,Masks.BRIGHT).rotation.y=-side*PI*.5
+				Print.Press.number(unit,Vector3(.894,2.247,-.079),Vector2(.543,.207),11+number,Basis.IDENTITY,.38)
 			elif bay=="xray":
 				light(root,Vector3(1.972*side,1.87,z-.319*side),Color("8ed6dd"),.674,2.91)
 			else:
-				print_on(root,Vector3(2.269*side,2.913,z),"隔 离     /     %02d"%number,.174,Masks.PARCHMENT).rotation.y=-side*PI*.5
+				Print.bed(unit,Vector3(0,2.913,.161),number)
 				light(root,Vector3(3.242*side,1.787,z),Color("ec6940"),.994,2.41)
 		if i%3!=1:
 			piece("papers",root,Vector3(0,0,z)).rotation.y=PI if i%2 else 0.
@@ -92,9 +93,9 @@ func foundry(room: Dictionary,end: float):
 		var z=-Trial.COVERS[i]
 		var shelter=piece("shelter",root,Vector3(signf(x)*.76,0,z))
 		shelter.scale.x=signf(x)
-		print_on(root,Vector3(shelter.position.x,1.531,z+1.403),"0%d"%(i+1),.19,Masks.PARCHMENT)
+		Print.Press.number(root,Vector3(shelter.position.x,1.531,z+1.397),Vector2(.431,.241),i)
 		light(root,Vector3(x,1.397,z),Color("47d5ff"),3.85,3.57)
-		print_on(root,Vector3(x,2.51,z-.87),"0%d"%(i+1),.36,Color("9fe7ff"))
+		Print.Press.number(root,Vector3(x,2.536,z-.885),Vector2(1.08,.577),i,Basis.IDENTITY,.55)
 		Masks.drift(root,Vector3(-signf(x)*3.38,1.717,z-.444),Vector3(.594,4.275,2.732),65,Color("ff874ab3"),.144,.021,3.52)
 	Masks.drift(root,Vector3(0,1.372,-10.441),Vector3(2.401,3.16,22.),249,Color("ffbb67bb"),.301,.017,3.465)
 	Masks.cone(root,Vector3(.035,5.047,-19.178),Vector3(0,.041,-14.37),Color("ff6f35"),6.87,10.827,51.)
@@ -116,7 +117,7 @@ func depot(end: float):
 		var cases=piece("belt" if i in [0,3] else "freight",root,Vector3(p.x,0,-p.y))
 		cases.scale=Vector3(footprint.size.x,1.,footprint.size.y)
 	for side in [-1,1]:
-		print_on(root,Vector3(side*2.856,2.241,-end+.141),"无 主 行 李    /    暂 存",.202,Masks.PARCHMENT)
+		Print.board(root,Vector3(side*2.88,2.242,-end+.134),Vector2(3.235,.448),Print.Board.LUGGAGE)
 	Masks.drift(root,Vector3(0,2.123,-8.713),Vector3(7.3,-4.51,20.),261,Color("e7b064af"),.044,.022)
 	finder=Masks.cone(root,Vector3(-1.72,3.571,.162),Vector3(0,1.1,-2.78),Color("ffc481"),3.219,8.08,53.)
 
@@ -126,13 +127,13 @@ func platform(clinic: String,sign: Dictionary):
 	for side in [-1,1]:
 		var leaf=piece("door",root,Vector3(.534*side,0,-1.573))
 		doors.append(leaf)
-		print_on(root,Vector3(2.285*side,2.471,-1.411),"请 留 意 站 台 空 隙",.116,Masks.PARCHMENT)
-		print_on(root,Vector3(side*3.51,2.014,-5.257),"07",.241,Masks.BRIGHT)
+		Print.board(root,Vector3(2.296*side,2.471,-1.432),Vector2(1.725,.171),Print.Board.GAP)
+		Print.Press.number(root,Vector3(side*3.51,2.014,-5.258),Vector2(.494,.292),6,Basis.IDENTITY,.45)
 		var tint=Color(Masks.LIGHT[clinic])
 		light(root,Vector3(2.734*side,1.991,-3.452),tint.lightened(.22),1.471,4.375)
-	print_on(root,Vector3(0,2.675,-1.328),"列 车 到 站    /    07",.152,Masks.HONEY)
-	print_on(root,Vector3(0,2.637,-6.266),"槐 荫 地 铁   ·   07",.115,Masks.BRIGHT)
-	print_on(root,Vector3(0,2.077,-6.205),sign.name,.56,Color("fff4dc"))
+	Print.board(root,Vector3(0,2.675,-1.329),Vector2(2.087,.276),Print.Board.ARRIVAL,.83)
+	Print.board(root,Vector3(0,2.637,-6.284),Vector2(1.505,.197),Print.Board.RAILWAY,.52)
+	Print.destination(root,Vector3(0,2.072,-6.215),sign.name)
 	for i in int(sign.count):
 		var x=(float(i)-float(sign.count-1)*.5)*.731
 		piece("roundel" if sign.round else "delta",root,Vector3(x,1.226,-6.166))
