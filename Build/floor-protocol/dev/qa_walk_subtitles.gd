@@ -10,7 +10,8 @@ func options() -> bool:
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(9)
 	var area=c.panel_body
 	var footer=area.find_child("SettingsActions",true,false)
-	if not check(is_instance_valid(footer) and area.get_parent().get_global_rect().encloses(footer.get_global_rect()),"four tabs leave save and exit visible"): return false
+	if not check(is_instance_valid(footer) and area.get_parent().get_global_rect().encloses(footer.get_global_rect()),"pause menu fits save and exit"): return false
+	if not await opening_click(area.find_child("PauseSettings",true,false),"game settings"): return false
 	if not await opening_click(area.find_child("SettingsTab3",true,false),"caption tab"): return false
 	if not await opening_click(area.find_child("SubtitleSize1",true,false),"middle type size"): return false
 	if not await opening_click(area.find_child("Toggle_dark_subtitles",true,false),"dark backing"): return false

@@ -112,6 +112,7 @@ func campaign():
 	await click(map); check(c.handbook.page=="map","map is reachable from the home grid")
 	await shot("09-map"); c.close_panel()
 	c.open_panel("pause"); await frames()
+	await click(c.panel_body.find_child("PauseSettings",true,false)); await frames()
 	var back=c.panel_body.find_child("SettingsBack",true,false)
 	check(is_instance_valid(back) and back.is_visible_in_tree(),"campaign pause uses the same settings")
 	await click(back); await frames()

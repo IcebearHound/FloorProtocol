@@ -16,6 +16,7 @@ func route():
 	if not check(held and not p.crouching and p.camera.position.y>1.57 and not strip.low,"hold has a low silhouette only while pressed"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
 	var area=c.panel_body
+	if not await opening_click(area.find_child("PauseSettings",true,false),"game settings"): return
 	if not await opening_click(area.find_child("SettingsTab2",true,false),"controls"): return
 	await step(6)
 	var button=area.find_child("Toggle_tap_to_crouch",true,false)

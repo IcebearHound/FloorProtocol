@@ -190,7 +190,7 @@ func exercise():
 	c.open_panel("pause")
 	area=c.panel_body
 	await frames()
-	await click(find_item("SettingsTab4"))
+	await click(find_item("PauseSettings"))
 	await frames()
 	check(c.panel.get_global_rect().encloses(find_item("SettingsActions").get_global_rect()),"co-op controls fit")
 	check(root.get_visible_rect().encloses(c.panel.get_global_rect()),"pause fits at 720p")

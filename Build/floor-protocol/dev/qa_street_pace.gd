@@ -12,6 +12,7 @@ func exercise_settings() -> bool:
 	var area=c.panel_body
 	var footer=area.find_child("SettingsActions",true,false)
 	if not check(area.get_parent().get_global_rect().encloses(footer.get_global_rect()),"pause actions fit without scrolling"): return false
+	if not await opening_click(area.find_child("PauseSettings",true,false),"game settings"): return false
 	if not await opening_click(area.find_child("SettingsTab0",true,false),"pause sound"): return false
 	await step(5)
 	var captions=area.find_child("Toggle_noise_cues",true,false)

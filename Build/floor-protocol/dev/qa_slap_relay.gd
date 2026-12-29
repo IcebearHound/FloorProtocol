@@ -45,6 +45,7 @@ func preferences():
 		if not await wait_for(func():return marked("not-targetable"),"server noticed opt-out",14.): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(22)
 		if not check(c.modal_key=="pause" and toggle_button().text=="参加互坑","pause reflects phone preference"): return
+		if not await opening_click(c.panel_body.find_child("PauseSettings",true,false),"game settings"): return
 		if not await opening_click(c.panel_body.find_child("SettingsTab2",true,false),"controls page"): return
 		var deck=c.panel_body.find_child("KeyDeck",true,false)
 		check(deck.accessibility_name.contains("Z 互坑已关"),"disabled shortcut marked")

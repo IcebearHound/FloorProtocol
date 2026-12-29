@@ -42,6 +42,10 @@ func drill():
 		await press(stroke.bind(KEY_ESCAPE),"enter"+str(index))
 		if not check(c.paused and at("WatchBreak").is_visible_in_tree() and not at("AudioPage").visible,"duty page active on first frame"): return
 		if not check(root.gui_get_focus_owner() is Button and root.gui_get_focus_owner().text=="继续游戏","safe first Enter"): return
+		if not check(not at("SettingsTabs").is_visible_in_tree() and at("PauseSettings").is_visible_in_tree(),"only the settings entry appears on the landing"): return
+		var menu=at("SettingsActions")
+		if not check(at("PauseResume").get_global_rect().end.y<=at("PauseSettings").global_position.y and menu.get_global_rect().end.y<=at("WatchBreak").global_position.y,"vertical commands above the log"): return
+		if not check(c.panel_body.get_parent().get_global_rect().encloses(menu.get_global_rect()) and not c.panel_body.get_parent().get_v_scroll_bar().visible,"pause fits without scrolling"): return
 		if index==0:
 			await plate(7)
 			await press(stroke.bind(KEY_ESCAPE),"resume")
@@ -62,6 +66,10 @@ func drill():
 				check(at("SettingsActions").is_visible_in_tree(),"footer kept")
 			for id in [4,1,5,0,2,8,6,3,7]:
 				if not await turn(id,KEY_E): return
+			await click(at("PauseSettings"))
+			if not check(at("DetailPage").is_visible_in_tree() and not at("PauseSettings").is_visible_in_tree(),"open settings with the mouse"): return
+			await click(at("SettingsTab7"))
+			if not check(at("WatchBreak").is_visible_in_tree() and root.gui_get_focus_owner()==at("PauseResume"),"return restores safe focus"): return
 			var holder=at("SettingsContent")
 			for n in ["ResetGrade","RevertDetail","KeyDeck","Slider_游戏亮度","Slider_震动强度"]:
 				check(holder.find_children(n,"",true,false).size()==1,"built only once: "+n)

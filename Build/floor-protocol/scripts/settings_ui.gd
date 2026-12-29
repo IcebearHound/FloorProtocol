@@ -5,6 +5,7 @@ const Speech=preload("res://scripts/speech.gd")
 const Action=preload("res://scripts/action_ui.gd")
 
 const Caps=preload("res://scripts/pad_caps.gd")
+const Break=preload("res://scripts/watch_break.gd")
 
 class ReturnKey extends Button:
 	func _ready():
@@ -157,7 +158,7 @@ static func display_rows(parent: Control,g,compact=false):
 	if not compact: label(parent,"窗口化全屏使用桌面分辨率 · F11 切换全屏 / 窗口",14,true)
 
 const Monitor=preload("res://scripts/settings_monitor.gd")
-const TABS=["声音","显示","控制","字幕","画面","光影","手柄","现场","鼠标"]
+const TABS=["声音","显示","控制","字幕","画面","光影","手柄","暂停菜单","鼠标"]
 const PAGES=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage","DetailPage","LightingPage","PadPage","DutyPage","MousePage"]
 const INTRO=[
 	"试听只在本机播放。",
@@ -399,6 +400,14 @@ static func pad_page(scroll: ScrollContainer,instruments: VBoxContainer,options:
 		original.toggled.connect(sync)
 		sync.call(original.button_pressed)
 
+static func achievements(parent: Control,g) -> Button:
+	var stamps=action(parent,"夜班成就",Callable())
+	stamps.name="PauseAchievements"
+	stamps.pressed.connect(func():
+		g.sound.ui("open")
+		g.hud.achievements.show_album(stamps))
+	return stamps
+
 static func content(parent: Control,g,close: Callable,subtitle: String,chapter=null) -> VBoxContainer:
 	var root=VBoxContainer.new()
 	root.name="SettingsContent"
@@ -409,21 +418,17 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	root.add_theme_constant_override("separation",6 if in_game else 25)
 	root.alignment=BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(root)
-	var header=Appearance.Masthead.new()
+	var header=Break.Heading.new() if chapter else Appearance.Masthead.new()
 	header.title_font=Appearance.bold()
 	if not in_game: header.custom_minimum_size.y=144
 	root.add_child(header)
-	if in_game:
-		var stamps=action(header,"夜班成就",Callable())
-		stamps.name="PauseAchievements"
+	if in_game and not chapter:
+		var stamps=achievements(header,g)
 		stamps.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		stamps.offset_left=-211; stamps.offset_right=-22
 		stamps.offset_top=34; stamps.offset_bottom=92
-		stamps.pressed.connect(func():
-			g.sound.ui("open")
-			g.hud.achievements.show_album(stamps))
 	var context: Label
-	if not subtitle.is_empty():
+	if chapter or not subtitle.is_empty():
 		context=label(header,subtitle,22)
 		context.position=Vector2(290,11)
 	var tabs=HBoxContainer.new()
@@ -451,9 +456,10 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	var group=ButtonGroup.new()
 	var order=[4,1,5,0,2,8,6,3]
 	var landing=7 if chapter else 0
+	var sheet=Break.new() if chapter else null
 	if chapter: order.push_front(landing)
-	# A field pause opens on the duty slip. Do not construct eight hidden
-	# menus and connect their devices to every short glance at that slip.
+	# The pause menu owns the landing page. Do not construct eight hidden
+	# menus and connect their devices to every short glance at the watch.
 	# Leave the standalone settings entry point fully populated.
 	var space=Control.new()
 	var prepare=func(index:int):
@@ -491,6 +497,9 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 				tab_pages[j].visible=i==j
 				tab_buttons[j].set_pressed_no_signal(i==j)
 			scope.page(i,INTRO[i],pages)
+			if sheet:
+				sheet.show_page(i)
+				if i!=landing: tab_buttons[i].grab_focus()
 			for child in tab_pages[i].get_child(0).get_children():
 				if child is Appearance.SettingLine:
 					child.mark()
@@ -512,8 +521,9 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	footer.name="SettingsActions"
 	root.add_child(footer)
 	if chapter:
-		var sheet=preload("res://scripts/watch_break.gd").new()
-		sheet.mount(chapter,tab_pages[landing].get_child(0),header,context,scope,done,bar)
+		sheet.mount(chapter,tab_pages[landing].get_child(0),header,context,tabs,pages,bar,footer)
+		campaign_actions(sheet,close,tab_buttons[4])
+		sheet.bind_actions()
 	if not chapter: tab_buttons[landing].grab_focus.call_deferred()
 	return footer
 
@@ -640,16 +650,20 @@ static func campaign(c):
 	var footer=content(c.panel_body,c.game,resume,context,c)
 	var scope=footer.get_parent().find_child("SettingsGuide",true,false)
 	scope.fit_panel(c.panel,true)
-	var actions=HBoxContainer.new()
-	actions.add_theme_constant_override("separation",10)
-	footer.add_child(actions)
+
+static func campaign_actions(sheet: Break,resume: Callable,graphics: Button):
+	var c=sheet.c
+	var actions=sheet.actions
+	sheet.resume_key=action(actions,"继续游戏",resume,true)
+	sheet.resume_key.name="PauseResume"
 	if c.game.authority:
+		sheet.save=action(actions,"保存进度",func(): c.request("save","","pause"))
 		var stamp=preload("res://scripts/deposit_imprint.gd").new()
-		actions.add_child(stamp)
+		sheet.save.add_child(stamp)
 		stamp.listen(c)
-	var resume_key=action(actions,"继续游戏",resume,true)
-	resume_key.grab_focus.call_deferred()
-	if c.game.authority: action(actions,"保存进度",func(): c.request("save","","pause"))
+	sheet.settings=action(actions,"游戏设置",func(): graphics.pressed.emit())
+	sheet.settings.name="PauseSettings"
+	sheet.stamps=achievements(actions,c.game)
 	# Consent must remain reachable when the handset is on a charger or on the floor.
 	if c.slap.offered(c):
 		var prank=action(actions,c.slap.option_label(c.game),Callable())
@@ -658,9 +672,11 @@ static func campaign(c):
 		prank.pressed.connect(func():
 			c.slap.toggle(c.game)
 			prank.text=c.slap.option_label(c.game)
-			var deck=footer.get_parent().find_child("KeyDeck",true,false)
+			var deck=c.panel_body.find_child("KeyDeck",true,false)
 			if deck: deck.refresh())
-	footer.get_parent().find_child("WatchBreak",true,false).place_buttons(resume_key,actions)
+	if not c.game.practice:
+		sheet.vote=action(actions,Break.Rest.button(c),sheet.cast_vote)
+		sheet.vote.name="RestBallot"
 	action(actions,"保存并返回主菜单" if c.game.authority else "离开房间",func(): c.request("menu" if c.game.authority else "leave","","pause"))
 
 static func build(h):

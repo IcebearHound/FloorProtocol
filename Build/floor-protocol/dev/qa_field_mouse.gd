@@ -58,6 +58,7 @@ func drill():
 	await create_timer(.3).timeout
 	await tap(KEY_ESCAPE)
 	if not check(c.panel.visible and c.modal_key=="pause","pause with a real player"): return
+	await click(find("PauseSettings"))
 	await click(find("SettingsTab2"))
 	await print_view("controls")
 	var sweep=find("SightGlass")
