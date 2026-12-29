@@ -70,9 +70,11 @@ CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
          'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
          'daily': 'daily_relay', 'echo': 'echo_relay', 'junction': 'night_relay',
+         'watch': 'camera_watch_party', 'juxin': 'juxin_relay', 'drone': 'drone_relay',
          'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'slap': 'slap_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay',
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
+RELAY_CASES = {name for name, driver in CASES.items() if driver.endswith(('_relay', '_party'))}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
         for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
 
@@ -291,7 +293,7 @@ def exercise(options, tmp, guest_tmp=None):
     output = tmp / 'report'
     output.mkdir()
     case = CASES.get(options.case, '')
-    relay = case.endswith('_relay')
+    relay = options.case in RELAY_CASES
     link = None
     environment = {k: v for k, v in os.environ.items()
                    if not k.startswith(('FLOOR_', 'FIVE_DAY_', 'FP_ISOLATED_'))}
@@ -457,12 +459,12 @@ def main():
         parser.error('--case inbreath requires --episode and vice versa')
     if options.danger_choice and options.case != 'danger':
         parser.error('--danger-choice requires --case danger')
-    if options.guest_player and not CASES.get(options.case, '').endswith('_relay'):
+    if options.guest_player and options.case not in RELAY_CASES:
         parser.error('--guest-player requires a multiplayer case')
     if options.gpu is not None and (options.renderer != 'forward_plus' or options.gpu < 0):
         parser.error('--gpu requires Forward+ and a nonnegative adapter index')
     if options.guest_gpu is not None and (options.renderer != 'forward_plus' or options.guest_gpu < 0
-                                          or not CASES.get(options.case, '').endswith('_relay')):
+                                          or options.case not in RELAY_CASES):
         parser.error('--guest-gpu requires Forward+, a nonnegative index and a multiplayer case')
     if options.scopes:
         if options.case != 'route' or not options.output:
@@ -478,7 +480,9 @@ def main():
         parser.error('--lag-third requires --case crew or kit')
     if options.headless_host and options.case == 'digest':
         parser.error('The two TVs in digest both need a renderer')
-    if options.headless_host and not CASES.get(options.case, '').endswith('_relay'):
+    if options.headless_host and options.case == 'watch':
+        parser.error('Use a rendered host for the full fourth-night camera handoff')
+    if options.headless_host and options.case not in RELAY_CASES:
         parser.error('--headless-host requires a multiplayer case')
     if options.captures and not options.output:
         parser.error('Select a new --output directory for captured frames')

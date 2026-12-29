@@ -179,6 +179,8 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 
 用 `--case echo` 检查双人唤回、起搏器、复活补给和全队重试。用 `--case daily` 检查隔天在同一台饮水机再次取水，以及两人同时举灯、各自开关。
 
+第四天的两人监控用 `--case watch`，从厨房接电、隔墙报影、启动警报一直到机器狗接手和返回菜单；房主和队员都需渲染。巨信扫码、私聊和回执用 `--case juxin`，双端无人机图传和投送用 `--case drone`。按改动范围选用，不必为每个模块重走整条主线。
+
 用 `--case pad` 和 `--case night` 分别检查手柄接管及特别值班。要查五天流程的耗时，在 `--case route` 命令末尾加 `--scopes`，与帧表一起查看 `scopes.tsv`。
 
 启动器导入后，用 ZIP 解压版开房、同版本启动器安装版加入并重连。把下面两条路径换成各自的 EXE；两个游戏目录都不写入测试文件。
