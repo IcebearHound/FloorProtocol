@@ -17,7 +17,6 @@ const GLAND=Color("202e2f")
 const RAILS=[Color("39786e"),Color("507999"),Color("ab8157")]
 const SHOES=[Color("315852"),Color("405d71"),Color("53645a")]
 const PORTALS=[Color("4b7975"),Color("4b718d"),Color("66847a")]
-const LETTERING=[Color("265f5b"),Color("284d67"),Color("355b4d")]
 const WALL_SOURCES=["Tile_Wall","Tile_Wall_Doorway_1","Pillar"]
 var deck=0
 var guard: Color
@@ -270,20 +269,19 @@ func directory(floor_node: Node3D):
 		for s in [-1.,1.]:
 			level_plate(Vector3(s*1.95,1.804,-2.07),-s*Vector3.RIGHT)
 		return
-	var paint=StandardMaterial3D.new()
-	paint.albedo_color=LETTERING[deck]
-	paint.roughness=.372
+	# SceneWayfinding supplies the deep blue ink, its matching pictogram
+	# and the white enamel panel. It may run either before or after this
+	# fit. Shape the folded rim, leaving its face and lower stripe intact.
 	for board in floor_node.get_children():
 		var backing=board.get_node_or_null("Backing") as MeshInstance3D
 		if not backing or not backing.mesh is BoxMesh: continue
 		var size: Vector3=backing.mesh.size
 		if not is_equal_approx(size.y,.38) or not is_equal_approx(size.z,.055): continue
-		backing.material_override=paint
 		if is_equal_approx(size.x,1.85):
 			board.position.y=2.337
 			backing.scale.y=.298/size.y
 			pose=board.transform
-			box(Vector3(0,-.136,.028),Vector3(1.84,.012,.004),WARM)
+			box(Vector3(0,.006,-.018),Vector3(1.892,.31,.014),ANODISED)
 		else:
 			var side=signf(board.position.z)
 			board.position=Vector3(side*2.854,1.79,side*9.919)
