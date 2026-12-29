@@ -547,6 +547,51 @@ func freight():
 	check(receipt.stamp.visible==refuse and s.seats.size()==1 and s.manifest.size()==1 and s.route.cargo.stowed and c.model.has_fact("five_returned")==refuse,"the carbon copy carries the real choice; no synthetic seat")
 	check(receipt.passenger.text==("随行壹人" if refuse else "共  2  人"),"only the unrefused tag increments the printed head count")
 
+func plan(outside: bool):
+	var stage=w.air.other.stage
+	if not check(is_instance_valid(stage) and p.inventory.amount("blueprint",p)>0,"original drawing on file"): return
+	var person=2 if outside else 1
+	var actor=c.game.players[person]
+	var u=w.underground
+	if not outside:
+		if not check(p.inventory.equipped=="blueprint" and stage.shared.is_empty(),"the folded survey is quiet until read"): return
+		c.campaign_inventory.use("blueprint")
+		await step(32)
+		if not check(c.modal_key=="five_archive" and stage.shared.is_empty(),"no house on a glance"): return
+		await step(95)
+		if not check(stage.shared.get("open",0.)<0. and u.read_seconds()>=1.25,"the actual drawing owns the reading time"): return
+		c.close_panel()
+	await step(105)
+	var target=stage.page(actor)+Vector3.UP*.107
+	await face(target)
+	await step(19)
+	render_sample()
+	print("PLUS_FOLD ",actor.global_position-c.ORIGIN," at=",target-c.ORIGIN," gate=",stage.shared," angle=",p.pitch," active=",u.focus_sessions.keys())
+	if not check(stage.shared.get("holder")==person and stage.shared.open>=0. and stage.visible,"a paper room where the diagram was folded"): return
+	await take("room")
+	check(not c.model.has_fact("five_scale_room") and not u.knows_route(),"seeing a miniature cannot mark the route")
+	var at=p.global_position
+	Input.action_press("back")
+	for i in 72:
+		await step()
+		if stage.shared.get("escape",-1.)>=0.: break
+	Input.action_release("back")
+	print("PLUS_KNOCK walked=",p.global_position-at," view=",stage.shared)
+	if not check(stage.shared.get("passer")==1 and stage.shared.escape>=0. and c.model.has_fact("five_scale_room"),"take a backward step while looking at the model"): return
+	await step(57)
+	render_sample()
+	await take("crossing")
+	var figure=stage.miniature
+	check(figure.lives[1].body.visible and figure.latch.rotation.y<-1.2,"someone comes out of the back of the room")
+	await step(38)
+	render_sample()
+	await take("tenant")
+	var gap=figure.lives[1 if outside else 0].head.global_position.distance_to(p.camera.global_position)
+	check(gap>.23 and gap<.31 and not p.restrained() and p.health==100,"the model breaks scale and stops short of the observer's face")
+	await step(144)
+	await take("shut")
+	check(stage.shared.is_empty() and not c.model.data.five_day.done.has("route") and p.inventory.amount("blueprint",p)==1,"close the paper theatre, keep one original plan")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -586,6 +631,7 @@ func run():
 				"Well": await well()
 				"Bridge": await bridge()
 				"Freight": await freight()
+				"Plan","Visitor": await plan(episode=="Visitor")
 				_: check(false,"unknown episode")
 			print("PLUS_STREET ",episode," checks=",checks," failures=",failed)
 	Places.release(c)

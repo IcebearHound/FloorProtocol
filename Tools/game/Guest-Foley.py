@@ -357,6 +357,40 @@ def terminal(folder):
     save(folder, "stub", y, .53)
 
 
+def scale_room(folder):
+    # A drawing opens into a little room. Wooden pins popping under the
+    # card; three very small soles; one latch too big for the model.
+    t = clock(1.83)
+    y = .24 * air(t, 226, 101) * pulse(t, .064, .083, .28)
+    for n in range(4):
+        at = .01 + n*.184 + n*n*.013
+        rustle = air(t, 1790+n*356, 1231) * (.68 + flutter(t, 52, .8))
+        y += (.33 + n*.09) * rustle * pulse(t, at, .017, .062+n*.014)
+        for j in range(10):
+            jolt = at + .059 + j*.017 + .006*np.sin(n-j*3.1)
+            y += .31*clack(t, jolt, 2154+521*np.cos(j+n), .008)
+        y += .75*clack(t, at+.131, 503-n*44, .036)
+    y += clack(t, 1.021, 121, .14) + .39*air(t, 271, 97)*pulse(t, 1.07, .017, .079)
+    save(folder, "fold", y, .66)
+
+    t = clock(.49)
+    y = .54*clack(t, .014, 1783, .031)+.74*clack(t, .026, 831, .023)
+    y += .11*air(t, 836, 671)*pulse(t, .03, .013, .042)
+    y += .52*clack(t, .106, 967, .04)+.32*clack(t, .122, 319, .029)
+    save(folder, "patter", y, .16)
+
+    t = clock(3.17)
+    y = .61*clack(t, .05, 671, .021)+.49*clack(t, .067, 2802, .018)
+    y += .38*clack(t, .247, 401, .042)+.32*clack(t, .284, 1413, .013)
+    y += .45*pipe(t, 350+flutter(t, 67, 14.)+t*373)*pulse(t, .268, .146, .092)
+    y += .51*air(t, 210, 85)*pulse(t, .53, .21, .28)
+    pitch = envelope(t, (0, 117), (.58, 154), (.92, 61), (1.09, 26), (1.53, 46), (2.62, 30))
+    y += larynx(t, pitch, .181, [(181, 64, .77), (740, 123, .69), (1583, 327, .36)])*pulse(t, .54, .19, .33)
+    y += 1.1*clack(t, 2.184, 82, .17)+clack(t, 2.203, 336, .057)
+    y += air(t, 123, 76)*pulse(t, 2.171, .012, .117)
+    save(folder, "latch", y, 1.32)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
@@ -371,3 +405,4 @@ if __name__ == "__main__":
     moult(args.folder)
     weight(args.folder)
     terminal(args.folder)
+    scale_room(args.folder)

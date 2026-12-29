@@ -5,7 +5,8 @@ const Items=Marks.Items
 const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03",
 	"Glass":"D3-05","Berth":"D4-04","Listener":"D5-05",
 	"Slip":"D4-01","Sign":"D4-01","Oilskin":"D5-04","Team":"D5-04",
-	"Spider":"D4-02","Well":"D5-03","Bridge":"E-01","Freight":"E-02"}
+	"Spider":"D4-02","Plan":"D5-02","Visitor":"D5-02",
+	"Well":"D5-03","Bridge":"E-01","Freight":"E-02"}
 
 # Only a local, disposable preview uses a stand-in. Not a network bot.
 static func companion(c,at: Vector3,yaw: float):
@@ -84,6 +85,7 @@ static func place(c,episode: String):
 	f.world.actors={}
 	f.world.erase("event")
 	var event=STOPS[episode]
+	w.underground.focus_sessions.clear()
 	if event in ["E-01","E-02"]: f.world.erase("evacuation")
 	w.Rules.enter(c.model,event)
 	if event in ["D4-04","D5-04"]: w.preparation.initialize("D4-02")
@@ -205,6 +207,23 @@ static func place(c,episode: String):
 			c.model.data.supplies.flashlight=2
 			p.inventory.equipped="none"
 			p.flashlight=false
+		"Plan","Visitor":
+			c.model.data.evidence.erase("five_scale_room")
+			f.done.folder=true
+			w.Rules.apply_effects(c.model,event,"folder",who)
+			if Items.bag(c.model.data,who.token).get("blueprint",0)==0:
+				Items.effect(w,event,"folder",who.id)
+			here=c.ORIGIN+w.preparation.robot.FETCH+Vector3(.86,.07,3.62)
+			facing=here+Vector3(.0,.95,-.76)
+			p.inventory.equipped="none"
+			p.flashlight=false
+			if episode=="Visitor":
+				var other=companion(c,here+Vector3(0.,0.,-2.21),PI)
+				facing=other.global_position+Vector3(0.,1.18,.47)
+				# Only the stand-in in a disposable rehearsal can start
+				# mid-reading. In the campaign this is an actual peer.
+				w.underground.state().route_read[c.member_tokens[2]]=1.37
+				w.underground.request(2,"read")
 		"Well":
 			var u=w.underground
 			var r=u.repair
@@ -234,6 +253,7 @@ static func place(c,episode: String):
 	Items.reconcile(c,p.peer_id)
 	c.public=c.model.public_view()
 	if episode in ["Witness","Spider"]: c.campaign_inventory.equip("flashlight")
+	if episode=="Plan": c.campaign_inventory.equip("blueprint")
 	if episode in ["Bridge","Freight"]: c.equip_owned_item(1,"evac_toolbox")
 	c.update_stage()
 	w.update_visuals(0.)

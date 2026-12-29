@@ -6,7 +6,7 @@ const FRAMES={
 	"five_box_guest":"第二联","five_extension":"分机 101","five_exposure":"重曝",
 	"five_highway":"三号位","five_hitcher":"衣领","five_hungry_table":"加座单",
 	"five_pane_guest":"夹层","five_carbon":"第四位","five_hatch":"负极",
-	"five_upstairs":"上铺","five_load":"超载","five_coat":"湿靴",
+	"five_upstairs":"上铺","five_scale_room":"一比十","five_load":"超载","five_coat":"湿靴",
 	"five_earshot":"反向广播","five_tram":"临时停靠","five_returned":"拒收",
 }
 const Ink=preload("res://scripts/registry_skin.gd")
@@ -33,6 +33,8 @@ static func inscription(a: String,b: String,who: String) -> Array:
 		return ["退件地址　槐荫里 101","收件人　"+who]
 	if "five_carbon" in pair:
 		return ["屋内证人　"+who,"门外来人　"+who]
+	if "five_scale_room" in pair:
+		return ["走廊长一米。","走到底，你正好到家。"]
 	if "five_hungry_table" in pair and "five_box_guest" in pair:
 		return ["随行壹人　不另收费","餐费已含在运费里"]
 	if "five_load" in pair or "five_tram" in pair:
