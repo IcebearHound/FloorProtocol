@@ -10,6 +10,7 @@ var datums={}
 var lamps={}
 var cars=[]
 var folds=preload("res://scripts/campaign/safe07_folds.gd").new()
+var contact=preload("res://scripts/campaign/safe07_contact.gd").new()
 var sounding=preload("res://scripts/campaign/safe07_sounding.gd").new()
 var refund=preload("res://scripts/campaign/safe07_refund.gd").new()
 var records=preload("res://scripts/campaign/safe07_carbon.gd").new()
@@ -21,6 +22,7 @@ func fit(map: Node3D,world):
 	folds.fit(self)
 	folds.manifold.mount(map,world)
 	records.install(map,world)
+	contact.install(map,world,records)
 	refund.install(map,world)
 	sounding.install(map,world)
 	var metals={}
@@ -36,14 +38,16 @@ func tick(game):
 	refund.tick(game)
 	sounding.tick(game)
 	records.tick(game)
+	contact.tick(game)
 	File.tick(game)
 
 func caught(s: Dictionary,p) -> bool:
 	var b=s.get("imprints",{})
-	return folds.Water.inside(b,p.position) or refund.inside(b,p.position) or sounding.inside(b,p.position)
+	return folds.Water.inside(b,p.position) or refund.inside(b,p.position) or sounding.inside(b,p.position) or contact.inside(b,p.position)
 
 func reading(s: Dictionary,p) -> Array:
 	var marks=s.get("imprints",{})
+	if contact.inside(marks,p.position): return contact.reading(marks)
 	if sounding.inside(marks,p.position): return sounding.reading(marks,p)
 	if refund.inside(marks,p.position): return refund.reading(marks)
 	if folds.Water.inside(marks,p.position):
@@ -59,7 +63,7 @@ func isolated(game) -> bool:
 	return held
 
 func hold(game,p,key: String,delta: float) -> bool:
-	return folds.manifold.hold(game,p,key,delta) or File.hold(game,p,key,delta)
+	return folds.manifold.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
 	for car in cars: car.display(game)
@@ -67,6 +71,7 @@ func display(game):
 	refund.display(game)
 	sounding.display(game)
 	records.display(game)
+	contact.display(game)
 
 static func resume(s: Dictionary):
 	# Never replay motion or connect a new occupant to an old peer ID.
@@ -74,6 +79,7 @@ static func resume(s: Dictionary):
 	var marks=s.get("imprints",{})
 	if marks.has("extra") and not marks.has("water") and not marks.has("examined"): marks.erase("extra")
 	marks.erase("seams")
+	if marks.has("negative"): marks.negative.erase("aisle")
 	if marks.has("sounding"): marks.sounding["readers"]={}
 	marks.erase("crossing"); marks.erase("revision")
 	s.get("section_file",{}).erase("knock")

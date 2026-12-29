@@ -57,7 +57,7 @@ func run():
 		if id in EXTRA: check(not blocked(game.world.doors[id]),"body crosses "+id)
 	# Do not re-bake a new graph for QA. Use the one players actually have.
 	for id in game.world.targets:
-		if id!="dossier" and id not in SectionTest.File.KEYS: check(approach(id),"routed, in reach and aimed "+id)
+		if id!="dossier" and id not in SectionTest.File.KEYS and not id.begins_with(SectionTest.Contact.KEY): check(approach(id),"routed, in reach and aimed "+id)
 	for at in [Vector2(-6.,14.),Vector2(10.5,10.),Vector2(-25.5,-13.),Vector2(-10.25,-22.),Vector2(22.,-23.),Vector2(-7.,-54.)]:
 		var place=Levels.ground(at.x,at.y)
 		check(layout.contains(at) and walkable(place) and on_floor(place),"added floor "+str(at))
@@ -273,6 +273,9 @@ func sightlines():
 		"return_counter":[Vector3(74.684,1.612,-22.192),Vector3(78.149,1.473,-23.643)],
 		"return_terminal":[Vector3(40.23,1.61,-23.726),Vector3(45.038,1.492,-22.896)],
 		"carriage":[Vector3(-16.41,1.62,-62.33),Vector3(-11.47,1.4,-64.933)],
+		"breaker":[Vector3(-33.029,1.613,-52.029),Vector3(-35.424,1.498,-50.451)],
+		"shadow":[Vector3(-35.026,1.638,-53.119),Vector3(-32.14,1.554,-47.943)],
+		"extra_shadow":[Vector3(-34.619,1.622,-47.184),Vector3(-32.389,1.532,-46.07)],
 		"stubs":[Vector3(-33.929,1.61,-57.693),Vector3(-33.617,1.453,-45.326)],
 		"carbon":[Vector3(-30.77,1.615,-33.877),Vector3(-30.611,1.473,-30.80)]
 	}
@@ -284,7 +287,8 @@ func sightlines():
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
 		if key=="return_terminal": game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
 		if key in ["staff","depth"]: game.state.imprints={"sounding":{"at":game.state.elapsed-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":game.state.elapsed-2.}}}}
-		if key.begins_with("return_") or key in ["staff","depth"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
+		if key in ["shadow","extra_shadow"]: game.state.imprints={"negative":{"index":2,"dark":game.state.elapsed-4.5}}
+		if key.begins_with("return_") or key in ["staff","depth","shadow","extra_shadow"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
 		else: p.position=observer
 		trace.previous=-INF
 		trace.present(game)

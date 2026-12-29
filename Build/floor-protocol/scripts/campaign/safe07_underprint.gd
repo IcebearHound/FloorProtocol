@@ -114,6 +114,10 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
+	if marks.has("negative"):
+		var note="停电复核：一人一影。关掉廊灯后会有底片垂下来。往旁边站，看清重叠的两道人影再按窗台的铜片。"
+		if marks.negative.has("clear"): note="我往旁边让了让，那只手还贴在原处。按下铜片后，玻璃里面敲了一声，墙背后又敲了一声。"
+		out["measure:negative"]={"source":"留置室 · 显影记录","text":note,"day":day}
 	if marks.has("sounding"):
 		var dial=marks.sounding
 		var text="一层记两跑，每跑十二级。往上走也在下沉，水准数最深到了 −%.2f 米。鞋印全朝上。"%(.1*(189+21*dial.deepest))
@@ -146,6 +150,10 @@ static func hold(game,p,key: String,delta: float) -> bool:
 	if key not in KEYS: return false
 	var s=game.state
 	var file=s.get("section_file",{})
+	var exposure=s.get("imprints",{}).get("negative",{})
+	if not exposure.is_empty() and not exposure.has("clear"):
+		p.hold_progress=0.
+		return true
 	if not file.has("entered") or file.has("choice") or p.focus_blocked or not game._near(p,key,REACH):
 		p.hold_progress=0.
 		return true

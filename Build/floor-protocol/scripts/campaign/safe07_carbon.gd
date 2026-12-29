@@ -19,6 +19,7 @@ var cars: Node3D
 var curtains=[]
 var shafts=[]
 var windows=[]
+var frames=[]
 var keys=[]
 var trays=[]
 var slip: MeshInstance3D
@@ -40,7 +41,7 @@ func install(map: Node3D,world):
 	lower.undercroft()
 	lower.reclaim(world)
 	lower.finish()
-	shafts=lower.shafts; windows=lower.windows
+	shafts=lower.shafts; windows=lower.windows; frames=lower.frames
 	keys=lower.keys; trays=lower.trays; slip=lower.slip
 	# Do not let a thin ray skirt one side of the automatic machinery.
 	# These shells deliberately carry no public plan marks.
@@ -143,7 +144,7 @@ func undercroft():
 	# the manual route out is always 2.94 m clear between the stiles.
 	for j in BAYS+1:
 		var threshold=GALLERY+Vector3.BACK*(j*PITCH)
-		stock.piece("check_turn",room,threshold)
+		frames.append(stock.piece("check_turn",room,threshold))
 		var lamp=task_light(room,threshold+Vector3.UP*2.263,4.09,2.39)
 		lamp.spot_angle=62.
 		windows.append(lamp)
@@ -170,8 +171,9 @@ func undercroft():
 		for side in [-1,1]:
 			box(p+Vector3(.33,1.426,PITCH*.5*side),Vector3(.492,2.865,.129),OXIDE,SHEET)
 			box(p+Vector3(.33,1.426+1.421*side,0),Vector3(.495,.138,PITCH),OXIDE,SHEET)
+		if j in [1,3]: continue # contact printer lighting controls
 		var left=threshold+Vector3(-1.573,1.718,2.291)
-		plaque_at(left,PI*.5,3,6 if j!=3 else 7,.776)
+		plaque_at(left,PI*.5,3,6,.776)
 		# One more observation at depth than the inspection report allows.
 		box(left+Vector3(0,.506,0),Vector3(.069,.051,1.214),ALLOY,BRUSH)
 		for e in [-1,1]:

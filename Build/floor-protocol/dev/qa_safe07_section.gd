@@ -6,6 +6,7 @@ const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Seal=preload("res://scripts/campaign/double_entry.gd")
+const Contact=preload("res://scripts/campaign/safe07_contact.gd")
 const Staff=preload("res://scripts/campaign/safe07_sounding.gd")
 const Refund=preload("res://scripts/campaign/safe07_refund.gd")
 const Resume=preload("res://scripts/campaign/safe07_vertical.gd")
@@ -259,6 +260,57 @@ func staff_walk():
 	g.state=before; s=before
 	d.sounding.tick(g)
 
+func cover(key: String):
+	var item=g.world.targets[key]
+	var spot=L.seated(item.position)+item.front*1.203
+	q.face_at(spot,item.position)
+	var aimed=p.aim_target()==key and g._near(p,key,Contact.REACH)
+	q.check(aimed and q.on_floor(spot) and q.free_at(spot+Vector3.UP*.05),"contact face, reach and clear floor "+key)
+
+func press_contact(key: String):
+	cover(key)
+	p.station_latched=false; p.hold_progress=0.
+	s.elapsed+=.67
+	d.contact.hold(g,p,key,Contact.HOLD+.04)
+	p.station_latched=false
+
+func projections():
+	var t=Contact.THRESHOLD
+	p.focus_blocked=false
+	q.face_at(t+Vector3.BACK*1.818,t+Vector3(0,1.45,5.139))
+	d.contact.tick(g)
+	if not q.check(d.caught(s,p) and s.imprints.has("negative"),"gallery demands a manual check"): return
+	for key in d.contact.targets: cover(key)
+	for i in 16:
+		var z=.132 if i%2 else Contact.ROWS-.132
+		p.position=t+Vector3.BACK*Contact.WIDTH*z
+		s.elapsed+=2.713
+		d.contact.tick(g)
+		q.check(d.caught(s,p) and absf(Contact.phase(p.position)-z)>3.98,"both stiles repeat "+str(i))
+	var id=s.imprints.negative.index
+	var correct=Contact.RELEASE+str(id)
+	press_contact(correct)
+	q.check(d.caught(s,p),"cannot clear a film with the lamps on")
+	press_contact(Contact.SHUNT+"1")
+	if not q.check(s.imprints.negative.has("dark"),"break circuit in front of actual switch"): return
+	s.elapsed+=Contact.DEVELOP+.11
+	d.contact.display(g)
+	q.check(d.contact.panes.all(func(row):return row.sheet.visible) and d.contact.panes[id].film.get_shader_parameter("residual")>.9,"develop five films, one duplicate")
+	press_contact(Contact.RELEASE+str((id+1)%Contact.ROWS))
+	q.check(d.caught(s,p) and s.imprints.negative.index==id,"reject a clean exposed negative, no re-roll")
+	var saved=s.duplicate(true)
+	Resume.resume(saved)
+	s=saved; g.state=s
+	q.check(s.imprints.negative.has("dark") and not s.imprints.negative.has("aisle"),"readable after a change of operator")
+	press_contact(correct)
+	s.elapsed+=4.
+	d.contact.display(g)
+	q.check(not d.caught(s,p) and d.contact.panes.all(func(row):return not row.sheet.visible),"clear the travelling print before the desk")
+	var exit_point=t+Vector3.BACK*(Contact.ROWS*Contact.WIDTH-.4)
+	p.position=exit_point
+	d.contact.tick(g)
+	q.check(p.position.is_equal_approx(exit_point) and q.free_at(exit_point+Vector3.UP*.05),"last stile no longer repeats")
+
 func records():
 	s.power_done=true; s.reception_done=true; s.orders[Seal.LOCK].done=true
 	s.facility_done={}
@@ -293,6 +345,7 @@ func records():
 	var time=s.remaining
 	File.tick(g); File.tick(g)
 	q.check(s.section_file.has("entered") and is_equal_approx(s.remaining,time+64.) and g.monitoring.region(inside)==-1,"hidden floor is off-grid, allowance once")
+	projections()
 	for key in File.KEYS:
 		var mark=g.world.targets[key].position
 		q.face_at(L.ground(mark.x,mark.z-1.41),mark)

@@ -50,6 +50,10 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			retreat=maxf(retreat,swell(clock-book.get("ahead",INF)-1.37,1.83))
 		"duplicate":
 			retreat=swell(clock-book.get("train",INF),1.72)
+			if L.LOWER.has_point(Vector2(at.x,at.z)):
+				var print_log=book.get("negative",{})
+				retreat=maxf(retreat,swell(clock-print_log.get("dark",INF),2.114))
+				retreat=maxf(retreat,swell(clock-print_log.get("press",INF),1.891))
 			if L.QUEUE.has_point(Vector2(at.x,at.z)):
 				var counter=book.get("refund",{})
 				retreat=swell(clock-counter.get("ink",INF),.94)
