@@ -194,6 +194,12 @@ func _caption(key: String,button,pin: Vector2,blocks: Array[Rect2],surfaces: Arr
 		if cost<minimum:
 			minimum=cost; best=box
 		if cost==0.: break
+	# On narrow views the record book and tape can leave no clear pen
+	# slot. Fit the slip beside the live lamp pin, between the TV and mug.
+	if key=="pen" and marker_centers.has("lamp") and _cost(best,blocks)>0.:
+		var gap=(size.x+entries.lamp.size.x)*.5+8.
+		var beside=_fit(marker_centers.lamp-Vector2(gap,0),size,limits)
+		if _cost(beside,blocks)==0.: best=beside
 	offsets[key]=best.get_center()-pin
 	return best
 
