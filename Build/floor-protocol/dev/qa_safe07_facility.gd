@@ -84,6 +84,7 @@ func run():
 	face_at(Vector3(-3.,0,8.),game.world.targets.reception.position)
 	check(p.aim_target()=="reception" and game.reception.reachable(p),"face-to-face through service aperture")
 	await machinery()
+	impressions()
 	if DisplayServer.get_name()!="headless": await sightlines()
 	print("SAFE07 FACILITY ",checks," checks, ",failures.size()," failures ",failures)
 	game.queue_free()
@@ -95,6 +96,9 @@ func pressure_cycle():
 	# are driven by World. No test override in the playable airlock.
 	var s=game.state
 	var start=s.elapsed
+	var saved=s.duplicate(true)
+	var safety=p.safe_until
+	s.monsters=[]; s.night_phase="calm"
 	var doors=game.world.doors
 	for key in [Air.A,Air.B]:
 		var other=Air.other(key)
@@ -118,10 +122,17 @@ func pressure_cycle():
 		Air.tick(game)
 		await create_timer(.71).timeout
 		Air.tick(game)
-		s.elapsed+=Air.SEALED*.8
+		var sight=game.world.imprint
+		sight.tick(game)
+		var duration=s.airlock.get("hold",Air.SEALED)
+		check(duration==(sight.Cues.PATTERN if key==Air.A else Air.SEALED),"only the first crossing leaves prints")
+		s.elapsed+=duration*.81
 		Air.tick(game)
+		sight.present(game)
+		if key==Air.A:
+			check(sight.tracks[0].visible and sight.tracks[7].visible and not sight.tracks[9].visible,"floor then glass, in the shut chamber")
 		check(s.get("airlock",{}).get("phase")==Air.BALANCE and not doors[other].opened and rays(doors[key],false) and rays(doors[other],false),"sealed pressure interval "+key)
-		s.elapsed+=Air.SEALED*.3
+		s.elapsed+=duration*.3
 		Air.tick(game)
 		await create_timer(.78).timeout
 		check(doors[other].opened and rays(doors[other],true) and rays(doors[key],false),"release opposite side "+other)
@@ -134,6 +145,49 @@ func pressure_cycle():
 	Air.resume(old)
 	check(not old.doors[Air.A] and old.doors[Air.B] and old.airlock.entry==Air.B,"legacy conflicting resume keeps original gate only")
 	s.elapsed=start
+	game.state=saved; p.safe_until=safety
+	game.world.imprint.present(game)
+
+func impressions():
+	var trace=game.world.imprint
+	var saved=game.state.duplicate(true)
+	var s=game.state
+	var safety=p.safe_until
+	var focus=p.focus_blocked
+	p.focus_blocked=false
+	s.night_phase="calm"; s.monsters=[]
+	s.elapsed=6.; s.imprints={}
+	s.double_entry.echo_at=5.37
+	trace.present(game)
+	check(trace.blind.visible and not game.world.reception_npc.visible and trace.carbon.visible,"second carbon under closed shutter")
+	face_at(Vector3(.5,0,-1.57),Vector3(-1,1.46,-6.))
+	trace.tick(game)
+	if check(s.imprints.has("well"),"occupied gallery triggers from the real south sightline"):
+		s.elapsed+=6.
+		trace.tick(game); trace.present(game)
+		check(not s.imprints.has("turned") and trace.well.visible and absf(trace.blades[5].position.z)>3.,"shaft open but chair cannot move in view")
+		check(not game.world.get_node("Floor07/Areas/hub/Props/MeshInstance3D_027").visible and is_instance_valid(trace.chair),"neither original slab nor old grille obscures gallery")
+		face_at(p.position,Vector3(0.,1.57,2.))
+		s.elapsed+=.2
+		trace.tick(game); trace.present(game)
+		check(s.imprints.has("turned") and absf(trace.chair.rotation.y)<.01,"chair moved after losing sight")
+	s.reception_done=true
+	face_at(Vector3(-14.21,0,-16.38),Vector3(-12.21,1.62,-16.89))
+	s.elapsed+=1.
+	trace.tick(game)
+	s.elapsed+=2.6
+	trace.present(game)
+	check(trace.copy.visible and trace.screen.scale.y<.04 and is_instance_valid(trace.applicant),"second staffed window at a different address")
+	check(p.test_move(Transform3D(Basis.IDENTITY,p.position),Vector3.RIGHT*2.6),"archive view cannot become a shortcut")
+	face_at(Vector3(-14.141,0,-14.116),Vector3(-14.155,1.09,-12.47))
+	s.elapsed+=2.
+	trace.tick(game)
+	s.elapsed+=2.36
+	trace.present(game)
+	check(trace.drawers.all(func(drawer): return drawer.position.z>.38),"cabinet travels on real slides")
+	game.state=saved; p.safe_until=safety; p.focus_blocked=focus
+	trace.present(game)
+	check(not trace.well.visible and not trace.copy.visible and not trace.carbon.visible,"shift reset parks all effects")
 
 func court_walks(layout):
 	var runs={
@@ -187,7 +241,11 @@ func sightlines():
 	game.hud.canvas.hide(); c.ui.hide()
 	var frames={
 		"admission":[Vector3(.31,1.62,10.58),Vector3(-4.4,1.41,5.31)],
-		"counter":[Vector3(-3.735,1.62,9.96),Vector3(-4.,1.51,6.17)],
+		"counter":[Vector3(-3.283,1.62,8.31),Vector3(-3.287,1.51,5.92)],
+		"pressure":[Vector3(.432,1.55,6.226),Vector3(-.272,1.421,2.87)],
+		"threshold":[Vector3(-6.031,1.657,11.67),Vector3(-2.159,1.487,6.79)],
+		"shaft":[Vector3(1.939,1.579,-3.8),Vector3(-1.,5.985,-6.49)],
+		"other_side":[Vector3(-15.014,1.62,-16.286),Vector3(-12.031,1.576,-16.88)],
 		"rotunda":[Vector3(1.57,1.6,-.15),Vector3(-1.,2.01,-6.)],
 		"sorting":[Vector3(-24.36,1.62,-17.28),Vector3(-28.61,1.28,-20.87)],
 		"freight":[Vector3(16.4,1.62,6.45),Vector3(17.25,1.5,11.75)],
@@ -205,7 +263,12 @@ func sightlines():
 		"switch":[Vector3(23.39,1.62,-14.63),Vector3(24.38,1.45,-16.4)],
 		"pump":[Vector3(7.22,1.62,-55.313),Vector3(7.77,1.39,-58.653)]
 	}
+	var trace=game.world.imprint
+	var stored=game.state.get("imprints",{}).duplicate(true)
 	for key in frames:
+		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
+		trace.previous=-INF
+		trace.present(game)
 		eye.position=frames[key][0]; eye.look_at(frames[key][1])
 		eye.make_current()
 		for i in 5: await process_frame

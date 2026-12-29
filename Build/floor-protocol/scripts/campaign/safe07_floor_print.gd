@@ -57,7 +57,7 @@ static func fit(map: Node3D,dressing,labels: Dictionary):
 			framed(anchor,text,Vector2(1.263,.256),Vector3(0,.061,.015))
 			straps(anchor,.43,.185,.244,-.011)
 		elif text=="观察对象：空置":
-			framed(anchor,text,Vector2(1.21,.214),Vector3(0,0,-.07))
+			framed(anchor,text,Vector2(1.16,.201),Vector3(0,-.05,-.082))
 		elif text=="请等待复核":
 			framed(anchor,text,Vector2(1.46,.289),Vector3(0,0,.012))
 		elif text in ["西区通信","隔离区负压","泵房旁路"]:

@@ -108,7 +108,7 @@ func present(game,delta: float):
 	var cycle=s.get("airlock",{})
 	var phase=cycle.get("phase",Air.IDLE)
 	var pressure=0.
-	if phase==Air.BALANCE: pressure=sin(PI*clampf((cycle.until-s.elapsed)/Air.SEALED,0.,1.))
+	if phase==Air.BALANCE: pressure=sin(PI*clampf((cycle.until-s.elapsed)/cycle.get("hold",Air.SEALED),0.,1.))
 	for key in signals:
 		var gear=signals[key]
 		var door=game.world.doors[key]

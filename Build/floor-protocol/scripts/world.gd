@@ -6,6 +6,7 @@ var font: Font
 var targets = {}
 var doors = {}
 var checkpoint
+var imprint
 const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
 var fixtures: Array = []
 var reception_npc: Node3D
@@ -380,6 +381,7 @@ func _process(delta):
 				mimic.weapon.sync(); mimic.weapon.execution_time(game.state.elapsed-victim.death_started)
 				if victim.local: mimic.visible=false
 		reception_npc.visible=not game.state.get("reception_done",false)
+		if imprint: imprint.present(game)
 		if is_instance_valid(game.local_player) and reception_npc.visible:
 			var p=game.local_player.position
 			if p.distance_to(reception_npc.position)<6:

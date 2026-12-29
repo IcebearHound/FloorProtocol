@@ -11,6 +11,7 @@ static var round_fittings: Array[Vector3]=[]
 
 static func install(map: Node3D,frames: Array):
 	var floor_root=Node3D.new(); floor_root.name="FacilityJoinery"; map.add_child(floor_root)
+	map.get_parent().imprint=preload("res://scripts/campaign/safe07_reprises.gd").new()
 	var materials={}
 	for key in ["Admissions","Waiting","Guard","Lounge","Switchroom","Stores","Archive","Pump","Infirmary"]:
 		var bay=new() if key in ["Admissions","Waiting","Guard","Lounge"] else WORKS.new()

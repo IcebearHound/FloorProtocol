@@ -258,6 +258,7 @@ func action(p,action_name: String,value: String) -> bool:
 		last_talk[p.peer_id]=s.elapsed+.8
 		if Pair.active(s):
 			var again=not s.double_entry.first.is_empty()
+			if again: s.double_entry["spoken"]=true
 			respond(p,"你刚才来过。" if again else "你约了谁？","来访员工","我才刚到。你手里怎么有我的回执？" if again else "档案室约我交接。别让后面那个人跟进来。")
 		else: respond(p,"请说明来访事由，并出示证件。","来访员工","我约的是"+game.director.APPOINTMENTS[s.visitor_claim]+"。证件在这儿，你查吧。")
 	elif verb=="check":
@@ -280,7 +281,7 @@ func action(p,action_name: String,value: String) -> bool:
 		var accepted=verb=="admit"; var valid=game.director.visitor_valid()
 		var decision="对上了，请进。" if accepted else "这份登记有出入，先在外面等复核。"
 		if Pair.active(s) and accepted==valid:
-			if s.visitor_index==0: respond(p,decision,"你","……门又开了。")
+			if s.visitor_index==0: respond(p,decision,"你","……门没响。")
 			else: respond(p,decision,"值班登记","去档案室。把 06 号底片洗出来。")
 		else: respond(p,decision,"来访员工","好，谢谢。我进去了。" if accepted else "那我在这儿等。查好了叫我。")
 		if accepted!=valid:
@@ -298,7 +299,7 @@ func action(p,action_name: String,value: String) -> bool:
 			if s.reception_done:
 				game.broadcast_sound("click",game.world.targets.reception.position)
 			elif accepted==valid:
-				game.broadcast_sound("door",game.world.reception_npc.global_position)
+				game.broadcast_sound("case_clasp",game.world.targets.reception.position)
 			game.campaign.facility_story.checkpoint()
 		else: game.director.roll_visitor()
 	return true

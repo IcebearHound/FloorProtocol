@@ -51,9 +51,9 @@ func surfaces():
 		if m.shader==Ward.Wash:
 			if m.get_shader_parameter("finish")==4: roofs+=1
 			elif part.has_meta("wall_segment"): walls+=1
-	# Seven new floor and ceiling pairs; 13 original wall runs now
-	# replaced by 32 shorter runs including the new corridor shell.
-	check(floors==67 and roofs==67 and walls==249 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
+	# 60 + 15 slab pairs, including the surveyed (hidden) well cap.
+	# 230 original runs, 22 cut, 26 returns and 33 new outer walls.
+	check(floors==75 and roofs==75 and walls==267 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
 
 func circuit(bank):
 	var on=0
@@ -71,8 +71,8 @@ func circuit(bank):
 			var seen=unit.bulb.emission_energy_multiplier/(1.02 if bank.gl else 2.21)
 			if unit.bulb.emission.is_equal_approx(lamp.light_color) and is_equal_approx(seen,lamp.light_energy/fixture.base):
 				if not red or is_equal_approx(seen,.14): correct+=1
-		check(correct==58 and bank.circuits.size()==58,"all tubes follow their actual ballast %d / emergency=%s"%[correct,trial])
-	check(affected>28 and affected<52,"blackout follows sector circuit including eight new corridor lamps (%d)"%affected)
+		check(correct==69 and bank.circuits.size()==69,"all tubes follow their actual ballast %d / emergency=%s"%[correct,trial])
+	check(affected==44,"blackout follows sector circuit including nineteen annex lamps (%d)"%affected)
 	check(on<=bank.maximum,"shadow budget (%d)"%on)
 
 func take(eye: Camera3D,at: Vector3,target: Vector3,title: String):

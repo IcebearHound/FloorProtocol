@@ -1,6 +1,7 @@
 extends "res://dev/qa_maintenance.gd"
 ## Start with a real rolling save. Drive the local controller through the
 ## facility: no teleports, modified stock, free gates or paused threats.
+const Interlock=preload("res://scripts/campaign/safe07_airlock.gd")
 var guide
 var meters=0.
 var start=0.
@@ -44,7 +45,7 @@ func approach(key: String) -> bool:
 			else: direction=Vector2(point.x,point.z)
 			if marker.distance_to(here())>.25: stuck=now; marker=here()
 			if stuck==0: stuck=now
-			if now-stuck>3.0:
+			if now-stuck>(5.8 if game.state.has("airlock") else 3.):
 				print("STUCK ",key," ",p.position," nav ",direction," head ",guide.route_points.slice(0,6)," aim ",p.aim_target()," blocked ",game.ui_block)
 				break
 			next=now+.16
@@ -53,6 +54,12 @@ func approach(key: String) -> bool:
 		var door=p.aim_target()
 		if door.begins_with("door_") and not game.world.doors[door].opened and p.position.distance_to(game.world.targets[door].position)<3.55:
 			Input.action_release("forward")
+			var relay=game.state.get("airlock",{})
+			if door in Interlock.RAIL and not relay.is_empty():
+				# A parked observer can see the other pair before equalisation.
+				# Let the active stroke finish; E here requests a reversal.
+				if relay.phase!=Interlock.LEAVE:
+					continue
 			await tap(KEY_E)
 			print("DOOR ",door," ",game.world.doors[door].opened)
 			for i in 24: await advance()

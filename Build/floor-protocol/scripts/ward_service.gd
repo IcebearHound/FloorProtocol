@@ -56,28 +56,14 @@ static func part(parent: Node3D,key: String,distance: float) -> MeshInstance3D:
 	parent.add_child(shell)
 	return shell
 
-# Make space around the clerk's new nameplate, but only reposition the
-# unmodified sign. A relocated sign in an edited scene keeps its location.
-static func clearance(map: Node3D):
-	var props=map.get_node_or_null("Areas/reception/Props")
-	if not props: return
-	var old=Vector3(-6.5,2.22,2.16)
-	for node in props.get_children():
-		if node is MeshInstance3D and node.global_position.distance_to(old)<.002:
-			node.global_position.x-=1.09
-	for signboard in map.find_children("*","Label3D",true,false):
-		if signboard.global_position.distance_to(old)<.225: signboard.global_position.x-=1.09
-
 static func fit(map: Node3D,world):
 	var where=Node3D.new()
 	where.name="WardService"
 	map.add_child(where)
-	clearance(map)
 	var relay=preload("res://scripts/ward_telegraph.gd").new()
 	relay.name="Telegraph"
 	where.add_child(relay)
 	relay.fit(world.game)
-	part(where,"registration",21.)
 	var escapement=preload("res://scripts/ward_escapement.gd").new()
 	escapement.name="Countdown"
 	where.add_child(escapement)

@@ -1192,6 +1192,7 @@ func _physics_process(delta):
 		send_field_snapshot(delta); return
 	state.elapsed+=delta
 	Airlock.tick(self)
+	if world.imprint and not subway.active(): world.imprint.tick(self)
 	if state.has("intake_arrival") and not state.intake_arrival.has("trip_at"):
 		campaign.facility_story.landing.arrival_tick(state)
 	subway.tick(delta); speech.tick(delta)

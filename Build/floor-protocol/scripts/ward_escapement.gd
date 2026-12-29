@@ -62,9 +62,9 @@ func fit(owner_game):
 	button.position=BELL
 	button.visibility_range_end=17.
 	var lamp=OmniLight3D.new()
-	lamp.name="GreenHood"
+	lamp.name="InspectionLight"
 	lamp.position=DESK+Vector3(0,.368,.048)
-	lamp.light_color=Color("ffdc9e")
+	lamp.light_color=Color("ffe5bd")
 	lamp.light_energy=.264 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else .563
 	lamp.light_volumetric_fog_energy=.06
 	lamp.omni_range=2.41; lamp.omni_attenuation=1.16

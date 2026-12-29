@@ -40,7 +40,9 @@ static func issue(s: Dictionary):
 	s.visitor_crosschecked=false
 
 static func advance(s: Dictionary,accepted: bool,correct: bool):
-	if correct and s.visitor_index==1: s.double_entry.first="已放行" if accepted else "已拒绝"
+	if correct and s.visitor_index==1:
+		s.double_entry.first="已放行" if accepted else "已拒绝"
+		s.double_entry["echo_at"]=s.elapsed
 	s.visitor_serial+=1
 	if s.reception_done:
 		s.orders[LOCK].seen=true

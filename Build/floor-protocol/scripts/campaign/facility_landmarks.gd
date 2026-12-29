@@ -1,149 +1,128 @@
 extends "res://scripts/campaign/safe07_joinery.gd"
-## Public face of the municipal night office. The existing worktop, brass
-## plates, bell, tape, observation subject and their sightlines stay live.
-const CELADON=Color("8cafa1")
-const EBONY=Color("352928")
-const TEAK=Color("844e31")
-const HORN=Color("d6b677")
-const FLINT=Color("284348")
+## The same public counter can be seen from two addresses. The second
+## room is physical scenery behind glass, never another target or portal.
 
-func night_hall():
-	# The lip of the original slab projects 100 mm past the carcase.
-	# Keep the middle bay flush for the registration plate on the fascia.
-	locate(Vector3(-4.,0,6.425))
-	box(Vector3(0,.634,.006),Vector3(6.036,1.239,.019),OXIDE,SHEET)
-	for edge in [[.068,.136,.127,EBONY],[.158,.06,.089,BRASS],[.205,.036,.071,MOSS],[1.183,.078,.083,TEAK],[1.24,.029,.148,BRASS]]:
-		box(Vector3(0,edge[0],edge[2]*.5-.019),Vector3(6.078,edge[1],edge[2]),edge[3],BRUSH)
-	box(Vector3(0,1.31,.105),Vector3(6.146,.031,.019),HORN,METAL)
-	# Curved apron ventilators with pressed louvres and through-fasteners.
-	for side in [-1.,1.]:
-		var center=Vector3(side*2.069,.69,.031)
-		soft(center,Vector3(1.513,.041,.852),.087,MOSS,SHEET,FACE)
-		soft(center+Vector3.BACK*.021,Vector3(1.436,.013,.772),.068,OXIDE,GLAZED,FACE)
-		grille(center+Vector3.BACK*.029)
-		for j in [-1.,1.]:
-			for i in 4:
-				var x=j*(.411+i*.068)
-				var h=.483-i*.073
-				rod(center+Vector3(x,-h*.5,.027),center+Vector3(x,h*.5,.027),.015,HORN if i==0 else SAGE,BRUSH,8)
-			for y in [-.332,.332]:
-				var pin=center+Vector3(j*.652,y,.025)
-				rod(pin,pin+Vector3.BACK*.019,.023,BRASS,METAL,6)
-		for x in [1.141,2.944]:
-			flute(side*x,.679,.043,1.019)
-		# Rolled corner capping on the two supporting posts.
-		flute(side*3.094,1.969,.074,1.186)
-		var bracket=PackedVector3Array()
-		for i in 11:
-			var angle=PI*.05*i
-			bracket.append(Vector3(side*(2.513+.524*cos(angle)),2.061+.524*sin(angle),.101))
-		sweep(bracket,.032,BRASS,METAL)
-		box(Vector3(side*3.086,2.541,.088),Vector3(.198,.093,.281),TEAK,WOOD)
-	# Recessed return slot under the central brass registration badge.
-	soft(Vector3(0,.454,.038),Vector3(1.432,.043,.253),.055,TEAK,WOOD,FACE)
-	soft(Vector3(0,.459,.064),Vector3(1.348,.022,.192),.034,BRASS,BRUSH,FACE)
-	box(Vector3(0,.462,.077),Vector3(1.237,.121,.012),RUBBER)
-	box(Vector3(0,.498,.086),Vector3(1.205,.065,.011),EBONY,BRUSH,Basis(Vector3.RIGHT,-.17))
-	box(Vector3(0,.397,.092),Vector3(1.255,.021,.055),HORN,BRUSH)
-	for x in [-2.771,-.921,.921,2.771]:
-		rod(Vector3(x,.254,.019),Vector3(x,.254,.148),.023,BRASS,BRUSH)
-	rod(Vector3(-2.819,.254,.146),Vector3(2.819,.254,.146),.029,HORN,BRUSH,12)
-	pediment()
-	# The queue end repeats the compass rose in the observation floor.
-	locate(Vector3(-4.,0,9.629))
-	rose(.728,16)
-	# Coffers carry the counter cornice out over the waiting line. They
-	# stop short of the entry door track, lamps and east route board.
-	for x in [-3.116,3.116]:
-		box(Vector3(x,3.073,-1.056),Vector3(.183,.252,3.911),OXIDE,GLAZED)
-		box(Vector3(x,2.938,-1.056),Vector3(.221,.028,3.911),BRASS,BRUSH)
-	for z in [-2.459,-.641,.721]:
-		box(Vector3(0,3.122,z),Vector3(6.139,.151,.181),MOSS,SHEET)
-		for d in [-1.,1.]:
-			box(Vector3(0,3.045,z+d*.092),Vector3(6.139,.044,.037),HORN,METAL)
-			for i in 3:
-				box(Vector3(d*(2.857-i*.221),3.016+i*.023,z),Vector3(.247,.13-i*.044,.223),OXIDE,GLAZED)
+func night_hall(world):
+	var stock=world.checkpoint.stock
+	var trace=world.imprint
+	stock.piece("check_clerk",room)
+	stock.piece("check_board",room,Vector3(-1.51,2.754,13.378))
+	var station=Vector3(-9.47,0,6.387)
+	stock.piece("check_issuer",room,station)
+	locate(station)
+	solid(Vector3(0,.89,.04),Vector3(.674,1.78,.643),"counter")
+	# Folded floor channel and the ticket unit's wall spur.
+	box(Vector3(-.533,.033,-.189),Vector3(.584,.066,.094),ALLOY,BRUSH)
+	box(Vector3(-.93,.146,-.188),Vector3(.134,.289,.212),SAGE,SHEET)
+	task_light(room,station+Vector3(0,2.694,.588),2.46,.68,false)
+	trace.blind=stock.piece("check_roll",room,Vector3(-3.674,2.464,5.796))
+	trace.blind.scale=Vector3(2.83,.019,1.)
+	trace.blind.hide()
+	# A second strip of carbon stays caught on the lip, even after the
+	# original receipt has been withdrawn.
+	trace.carbon=stock.piece("check_receipt",room,Vector3(-2.972,.813,6.744))
+	trace.carbon.rotation.z=-.19
+	trace.carbon.hide()
+	trace.fit_tracks(room,world.checkpoint.passage)
 
-func grille(p: Vector3):
-	rod(p,p+Vector3.BACK*.009,.331,RUBBER,PAINT,32)
-	turn(p,[Vector2(.358,-.006),Vector2(.358,.025),Vector2(.343,.042),Vector2(.298,.042),Vector2(.294,.03)],HORN,BRUSH,36,FACE)
-	for i in range(-5,6):
-		var y=i*.05
-		var w=2.*sqrt(.287*.287-y*y)
-		box(p+Vector3(0,y,.023),Vector3(w,.021,.027),ALLOY,BRUSH,Basis(Vector3.RIGHT,.35))
-	for j in [-1.,1.]:
-		box(p+Vector3(.119*j,0,.016),Vector3(.023,.536,.026),BRASS,METAL)
-
-func flute(x: float,y: float,z: float,height: float):
-	box(Vector3(x,y,z),Vector3(.152,height,.097),TEAK,WOOD)
-	for j in [-1.,0.,1.]:
-		rod(Vector3(x+j*.046,y-height*.5,z+.048),Vector3(x+j*.046,y+height*.5,z+.048),.014,BRASS if j==0. else EBONY,BRUSH,8)
-	for side in [-1.,1.]:
-		box(Vector3(x,y+side*(height*.5-.033),z),Vector3(.183,.066,.149),HORN,BRUSH)
-
-func pediment():
-	# Set the two lightboxes into a dark projecting pelmet rather than
-	# leaving a pair of thin, brightly lit plates floating above the glass.
-	box(Vector3(0,2.982,.105),Vector3(6.227,.443,.374),EBONY,WOOD)
-	box(Vector3(0,3.115,.191),Vector3(6.392,.171,.411),MOSS,SHEET)
-	for y in [2.999,3.051]:
-		rod(Vector3(-3.18,y,.332),Vector3(3.18,y,.332),.022,HORN,BRUSH,10)
+func rotunda(world):
+	var props=room.get_node("../../Areas/hub/Props")
+	var trace=world.imprint
+	var stock=world.checkpoint.stock
+	# Keep the four original collision rails and the concrete pad. The
+	# ceiling mesh was a single octagon, not the adjacent tunnel roofs.
+	for part in props.get_children():
+		if not part is Node3D: continue
+		if part is MeshInstance3D:
+			var bounds=part.transform*part.get_aabb()
+			if bounds.position.is_equal_approx(Vector3(-8,4.3,-13)) and bounds.size.distance_to(Vector3(14,0,14))<.001: part.hide()
+			if part.position.is_equal_approx(Vector3(-1,.18,-6)) and part.mesh is BoxMesh: part.hide()
+		elif part.position.is_equal_approx(Vector3(-1,.36,-6)) and part.get_meta("asset_key","")=="haunted/chair":
+			trace.chair=part
+			part.position.y=.409
+		else:
+			for pos in [Vector3(-1.,.36,-7.25),Vector3(-1.,.36,-4.75),Vector3(-2.25,.36,-6.),Vector3(.25,.36,-6.)]:
+				if part.position.is_equal_approx(pos) and part.get_child_count()>12: part.hide()
+	var origin=Vector3(-1.,0,-6.)
+	stock.piece("check_cell",room,origin)
+	locate(origin)
 	for i in 4:
-		var x=(i-1.5)*1.555
-		for j in range(-3,4):
-			var slat=Vector3(x+j*.166,2.429,-.777)
-			box(slat,Vector3(.021,.277,.032),BRASS,BRUSH)
-		box(Vector3(x,2.284,-.774),Vector3(1.54,.031,.046),OXIDE,GLAZED)
-		box(Vector3(x,2.321,-.774),Vector3(1.54,.012,.046),HORN,METAL)
-	# A cast sunburst in the unlettered space between the two lightboxes.
-	var peak=Vector3(-.508,2.649,.307)
-	for j in range(-4,5):
-		var d=Vector3.UP.rotated(Vector3.BACK,j*.32)
-		rod(peak+d*.086,peak+d*(.32 if j%2==0 else .258),.019,BRASS,BRUSH,8)
-	rod(peak,peak+Vector3.BACK*.038,.089,HORN,BRUSH,20)
+		var frame=Basis(Vector3.UP,i*PI*.5)
+		for x in [-1.,1.]:
+			box(frame*Vector3(x*1.478,.007,1.289),Vector3(.073,.009,.369),Color("235393"),PAINT,frame)
+			for j in 3:
+				box(frame*Vector3(x*(1.146+j*.123),.008,1.644),Vector3(.057,.01,.145),GOLD,PAINT,frame*Basis(Vector3.UP,.56*x))
+	var roof=stock.piece("check_ocular",room,origin+Vector3.UP*4.3)
+	trace.well=stock.piece("check_gallery",roof)
+	stock.piece("check_upper",trace.well,Vector3.UP*3.21).rotation.x=PI
+	for x in [-1.756,1.756]:
+		light_in(trace.well,Vector3(x,1.466,-.11),"ffe2bc",4.35,1.74)
+	trace.well.hide()
+	for i in 12:
+		var z=(i-5.5)*.58
+		var blade=stock.piece("check_louvre",roof,Vector3(0,.311,z))
+		blade.scale.x=2.*minf(3.48,4.922-absf(z)+.303)
+		trace.blades.append(blade)
 
-func rose(radius: float,n: int):
-	for r in [radius,radius*.913]:
-		turn(Vector3.ZERO,[Vector2(r,.002),Vector2(r,.007),Vector2(r-.026,.007)],BRASS,METAL,48)
-	for i in n:
-		var rot=Basis(Vector3.UP,i*TAU/n)
-		var d=rot.z
-		var len=radius*(.153 if i%4 else .278)
-		box(d*(radius*1.061)+Vector3.UP*.005,Vector3(.053,.008,len),BRASS if i%4 else HORN,BRUSH,rot)
-
-func rotunda():
-	locate(Vector3(-1.,0,-6.))
-	rose(2.225,32)
-	# The chair and cage are not rebuilt. The suspended octagonal plenum
-	# is on four legs, contained within the footprint of the old plinth.
-	for x in [-1.167,1.167]:
-		for z in [-1.167,1.167]:
-			rod(Vector3(x,.343,z),Vector3(x,3.129,z),.079,OXIDE,BRUSH,12)
-			for h in [.381,.666,2.716,2.939]:
-				rod(Vector3(x,h-.035,z),Vector3(x,h+.044,z),.112,BRASS,BRUSH,12)
+func comparison(world):
+	var trace=world.imprint
+	var stock=world.checkpoint.stock
+	var station=Vector3(-12.,0,-16.89)
+	var window=stock.piece("check_window",room,station)
+	window.rotation.y=-PI*.5
+	locate(station,-PI*.5)
+	solid(Vector3(0,1.6,0),Vector3(3.44,3.2,.18))
+	trace.screen=stock.piece("check_roll",window,Vector3(0,2.562,-.156))
+	trace.screen.scale=Vector3(3.249,1.697,1.)
+	# Recessed comparison lights have their own battery. No light is
+	# attached to the master outage circuit across the wall.
+	box(Vector3(0,2.593,.243),Vector3(2.991,.119,.283),OXIDE,SHEET)
+	box(Vector3(0,2.526,.271),Vector3(2.744,.018,.133),IVORY,STRIP)
+	task_light(room,Vector3(-12.286,2.491,-16.89),2.699,.8)
+	var cabinet=Vector3(-14.155,0,-12.214)
+	var chest=stock.piece("check_index",room,cabinet)
+	chest.rotation.y=PI
+	locate(cabinet,PI)
+	solid(Vector3(0,.68,-.175),Vector3(2.473,1.36,.944),"counter")
 	for i in 4:
-		var face=Basis(Vector3.UP,i*PI*.5)
-		for h in [.124,.294,2.694]:
-			box(face*Vector3(0,h,1.26),Vector3(2.531,.044,.061),BRASS,BRUSH,face)
-		for end in [-1.,1.]:
-			var p=face*Vector3(end*1.183,2.887,1.181)
-			rod(p,face*Vector3(end*1.533,3.286,1.534),.047,ALLOY,BRUSH,8)
-	# Section changes from an open lantern to a bank of canted extractor
-	# blades. Keep the centre open around the original suspended lamp.
-	var oct=Basis(Vector3.UP,PI/8.)
-	turn(Vector3.ZERO,[Vector2(1.196,3.233),Vector2(1.196,3.057),Vector2(1.841,2.903),Vector2(1.923,2.903),Vector2(1.923,3.117),Vector2(2.332,3.31),Vector2(2.332,3.492)],FLINT,SHEET,8,oct)
-	turn(Vector3.ZERO,[Vector2(1.768,2.901),Vector2(1.951,2.901),Vector2(1.951,2.951),Vector2(1.914,2.973)],BRASS,BRUSH,8,oct)
-	turn(Vector3.ZERO,[Vector2(1.953,3.104),Vector2(2.319,3.265),Vector2(2.319,3.333)],MILK,STRIP,8,oct)
-	turn(Vector3.ZERO,[Vector2(2.317,3.312),Vector2(2.462,3.312),Vector2(2.462,3.412),Vector2(2.197,3.47),Vector2(2.099,3.823),Vector2(1.463,4.101),Vector2(1.463,4.298)],OXIDE,GLAZED,8,oct)
-	for j in 5:
-		turn(Vector3.UP*(3.466+j*.081),[Vector2(2.16,.014),Vector2(2.369-j*.015,-.035),Vector2(2.369-j*.015,-.008)],ALLOY if j==4 else CELADON,BRUSH,8,oct)
-	for i in 8:
-		var side=Basis(Vector3.UP,i*PI*.25)
-		box(side*Vector3(0,3.269,2.146),Vector3(1.78,.076,.091),HORN,BRUSH,side)
-		for j in [-1.,1.]:
-			var hanger=side*Vector3(j*.714,3.339,2.184)
-			rod(hanger,hanger+Vector3.UP*.949,.028,ALLOY,BRUSH,8)
-			box(hanger+Vector3.UP*.888,Vector3(.193,.133,.193),OXIDE,GLAZED,side)
-			rod(side*Vector3(j*.672,2.954,1.766),hanger,.033,BRASS,BRUSH,8)
-		for j in range(-3,4):
-			box(side*Vector3(.227*j,3.613,2.165),Vector3(.034,.498,.09),FLINT,BRUSH,side)
+		var slide=stock.piece("check_drawer",chest,Vector3((i-1.5)*.597,.258+.291*(3-i),.032))
+		trace.drawers.append(slide)
+	var dryer=Vector3(-12.758,0,-9.742)
+	stock.piece("check_dryer",room,dryer).rotation.y=-PI*.5
+	locate(dryer,-PI*.5)
+	solid(Vector3(0,.453,-.191),Vector3(1.73,.906,.869),"counter")
+	task_light(room,Vector3(-12.655,2.163,-9.742),1.987,.59)
+	# Dead space between the north loading aisle and the observation
+	# shell. Force perspective by 13%, never mirroring Chinese text.
+	var alcove=Node3D.new()
+	alcove.name="UnlistedOffice"
+	room.add_child(alcove)
+	trace.copy=alcove
+	var paper=world.mat("d7cbbd")
+	var blue=world.mat("314269")
+	world.box(Vector3(-8.83,-.041,-16.827),Vector3(6.482,.08,7.224),world.mat("89868b"),false,alcove)
+	world.box(Vector3(-8.83,3.174,-16.827),Vector3(6.482,.144,7.224),paper,false,alcove)
+	for z in [-20.436,-13.223]:
+		world.box(Vector3(-8.83,1.55,z),Vector3(6.453,3.12,.083),blue,false,alcove)
+	world.box(Vector3(-5.69,1.56,-16.827),Vector3(.12,3.13,7.224),paper,false,alcove)
+	world.box(Vector3(-5.78,.526,-16.827),Vector3(.105,1.059,7.224),blue,false,alcove)
+	var lens=Node3D.new()
+	lens.name="Duplicate"
+	alcove.add_child(lens)
+	lens.transform=Transform3D(Basis(Vector3.UP,-PI*.5).scaled(Vector3.ONE*.872),Vector3(-3.99,0,-13.956))
+	stock.piece("check_office",lens)
+	stock.piece("check_clerk",lens)
+	stock.piece("check_tray",lens,Vector3(-2.931,1.096,6.246))
+	stock.piece("check_receipt",lens,Vector3(-2.925,.817,6.727))
+	world.box(Vector3(-4.11,.419,2.507),Vector3(2.881,.84,.543),world.mat("765641"),false,lens)
+	light_in(alcove,Vector3(-7.381,2.241,-16.502),"ffe5bc",3.42,1.362)
+	light_in(alcove,Vector3(-10.221,2.388,-16.91),"d6e1ff",2.873,.774)
+	alcove.hide()
+
+func light_in(where: Node3D,at: Vector3,tint: String,radius: float,power: float):
+	var lamp=OmniLight3D.new()
+	lamp.position=at; lamp.omni_range=radius
+	lamp.light_color=Color(tint); lamp.light_energy=power
+	lamp.distance_fade_enabled=true; lamp.distance_fade_begin=15.; lamp.distance_fade_length=4.
+	lamp.light_volumetric_fog_energy=.08
+	where.add_child(lamp)

@@ -65,6 +65,8 @@ func fit(floor07: Node3D,building):
 	lamp(-25.75,-11.2)
 	# A transversal between the existing low-clearance checkpoint and
 	# the archives' north loading dock, not another hole in the gate.
+	# The film comparison bay has a sealed viewing light, not a doorway.
+	cut("archive",51,-18.61,-15.17)
 	slab("loading")
 	cut("corridor",178,-23.4,-20.6)
 	cut("corridor",166,-21.7,-20.6)

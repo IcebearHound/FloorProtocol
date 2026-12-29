@@ -47,6 +47,7 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 ```powershell
 py -3.14 -m pip install Pillow==12.3.0
 py -3.14 .\Tools\game\last_service\check_print.py
+py -3.14 .\Tools\game\last_service\service_marks.py
 $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
-& $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint
+& $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint observation reprography
 ```

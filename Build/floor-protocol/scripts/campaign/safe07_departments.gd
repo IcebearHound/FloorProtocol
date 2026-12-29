@@ -212,7 +212,6 @@ func records():
 	along(-14.29,-9.88,-7.36)
 	along(-14.29,-5.12,-3.,MASONRY)
 	threshold(Vector3(-14.29,0,-6.24),PI*.5,2.24,"转 运 核 对","观 察 厅")
-	files_chest(Vector3(-14.155,0,-12.001),PI,4)
 	records_cart(Vector3(-21.052,0,-10.031),EAST)
 	files_chest(Vector3(-17.498,0,-3.508),PI,6)
 	# Numbered receiving bench across from the loading door. Leave the

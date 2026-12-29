@@ -9,18 +9,20 @@ const REEL=Color("b7bdaf")
 const LACQUER=Color("563329")
 
 static func fit(root: Node3D,materials: Dictionary):
-	var game=root.get_parent().get_parent().game
-	for key in ["NightHall","Rotunda","Sorting","Freight","FilterHouse","FanWalk"]:
+	var world=root.get_parent().get_parent()
+	var game=world.game
+	for key in ["NightHall","Rotunda","Comparison","Sorting","Freight","FilterHouse","FanWalk"]:
 		var section
 		match key:
-			"NightHall","Rotunda": section=Hall.new()
+			"NightHall","Rotunda","Comparison": section=Hall.new()
 			"FilterHouse": section=Water.new()
 			"FanWalk": section=Air.new()
 			_: section=new()
 		section.begin(root,key,materials)
 		match key:
-			"NightHall": section.night_hall()
-			"Rotunda": section.rotunda()
+			"NightHall": section.night_hall(world)
+			"Rotunda": section.rotunda(world)
+			"Comparison": section.comparison(world)
 			"Sorting": section.sorting()
 			"Freight": section.freight()
 			"FilterHouse": section.filter_house(game)

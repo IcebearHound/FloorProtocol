@@ -48,7 +48,8 @@ func approach(key: String) -> bool:
 		var gate=guide.turns.threshold
 		if not gate.is_empty() and p.position.distance_to(leg)<3.58 and not game.world.doors[gate].opened and p.aim_target()==gate:
 			release()
-			if gate in preload("res://scripts/campaign/safe07_airlock.gd").RAIL and game.state.has("airlock"):
+			if gate in Interlock.RAIL and game.state.has("airlock"):
+				if game.state.airlock.phase==Interlock.BALANCE: until=maxf(until,game.state.airlock.until+1.28)
 				await advance() # pressure relay operates the second pair
 				continue
 			if gates.size()==1: await floor_test.shot("threshold")

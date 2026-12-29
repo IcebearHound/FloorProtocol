@@ -13,7 +13,7 @@ func play_scene():
 	if not await join_at("start"): return
 	if host:
 		game.monsters.automatic=false; game.director.automatic=false
-		var at=Vector3(-.45,.01,6.65)
+		var at=Vector3(-3.,.01,8.03)
 		guest.position=at; guest.target_pos=at; guest.last_safe=at; guest.position_revision+=1
 	if not await wait_for(func():return game.reception.reachable(guest),"guest reaches counter",10.): return
 	if not host:
