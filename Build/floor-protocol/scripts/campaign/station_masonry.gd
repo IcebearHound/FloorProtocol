@@ -163,6 +163,9 @@ func stair_edges():
 	var lower=Vector3(9.96548,FLOOR,-73.615)
 	var upper=Vector3(-11.223,-5.88637,-71.18994)
 	var gallery=Vector3(-28.6,-9.305532,-74.)
+	# Stairs and St_03 meet edge to edge, short of PlatformBed. Lap the
+	# full toe joint from below, 6 mm clear of the finished landing.
+	box(lower+Vector3.DOWN*.096,Vector3(.48,.18,4.98),DARK,STONE)
 	edge_flight(lower,30,.237687,4.19002/30.,4.561,0.)
 	edge_flight(upper,41,.237682,5.72638/41.,4.726,PI*.5)
 	edge_flight(gallery,24,.5,3.419162/24.,2.795,PI)
