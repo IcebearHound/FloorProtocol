@@ -71,6 +71,9 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 		"D4-02":
 			if int(f.get("local_order",{}).get("loaves_received",0))>0 and b.get("donation")=="donate":
 				return pair("一来一回",["昨天送出去的 · H03-17","绿箱子里，一块干净帆布。"],["今天捎回来的 · H03-17","林护士托人带的面包。"],"我还以为那张领条用完就作废了。","D3-01")
+		"D4-03":
+			if facts.has("five_watch_shadow") and f.get("items",{}).get("paper_map",false) and "D1-05" in history:
+				return pair("同一把伞？",["第一晚 · 纸地图背面","我一回头，红伞就停。"],["今夜 · 驿站和卧室的监控","伞停了，门上的手也停了。"],"我摸到那行铅笔字。纸都快划破了。","D1-05")
 		"D4-04":
 			if facts.has("five_cut_shadow") and facts.has("five_red_cord"):
 				return pair("它还记得",["喜门 · 红绸","我照着她的样子行礼。"],["戏门 · 剪线以前","我站直了，影子还在行礼。"],"在喜门前，是我学她。","D2-04")
@@ -98,7 +101,7 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 				return pair("等到了",["夜里 · 更正通告","推迟到今天六点。"],["清晨 · 正式频道","第"+str(codes.batch)+"批，黄线后核验。"],"这回终于说到我们了。","D5-05")
 		"E-02":
 			if w.get("evacuation",{}).get("card_return",{}).get("returned",false) and facts.has("five_injury_record"):
-				return pair("一张传回来的卡",["送到前排的伤情卡","林护士留下的时间格，填好了。"],["现在 · 交回手里","纸还是那张纸。"],"有人接过，有人记得还给我。","D5-07")
+				return pair("一张传回来的卡",["送到前排的伤情卡","林护士留下的时间格，填好了。"],["车上 · 交回手里","纸还是那张纸。"],"有人接过，有人记得还给我。","D5-07")
 			if (d.has("answer") or not active) and facts.has("five_repair_callback") and "D1-01" in history:
 				return pair("肯等的人",["第一天 · 我家门外","老周把单子举到猫眼前。"],["今天 · 黄线那边","接应员举起了证件。"],"两个都肯等我打完电话。","D1-01")
 	return {}

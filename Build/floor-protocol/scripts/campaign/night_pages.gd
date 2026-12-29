@@ -40,7 +40,7 @@ const END={
 	"D1-02":"我还是把纸箱带了回来。\n取件码底下那句「别搁我门口」，我没删。",
 	"D1-03":"脚步声终于停了。\n餐桌上那只箱子还在原处。",
 	"D1-04":"社区联系上了张阿姨。她还在城西。\n我订了两台摄像头，得看看人从哪儿来。",
-	"D1-05":"我用手电照着纸地图，一直走回家。\n躺下前，又伸手摸了一下开关。",
+	"D1-05":"我打着手电，沿着一排黑窗走回家。\n躺下前，又伸手摸了一下开关。",
 	"D2-01":"门前和侧院的画面都亮了起来。\n原来从台阶绕到侧面，只用走这么几步。",
 	"D2-02":"她把门楔塞给我。临走又叮嘱了一遍，\n听见声音，先看看人在哪儿。",
 	"D2-03":"三号位隔开以后，我才敢去领电源。\n盯着最后一格灯，一直盯到它亮起来。",
@@ -63,7 +63,7 @@ const END={
 	"D5-06":"闩扣上了。我好不容易抽回胳膊，\n袖口下多了一排牙印。",
 	"D5-07":"我把伤情卡放在最上面，给接手的人看。\n等我再抬头，天亮了。",
 	"E-01":"照着拓印选了路，一直走到桥那头。\n回头点人时，我又从头数了一遍。",
-	"E-02":"登记时，有人要我把名字再报一遍。\n这一次，我等他一笔一画写完。",
+	"E-02":"下车以后，我又点了一遍人。\n和过桥那回一样，一个没少。",
 }
 const CHOICES={
 	"invitation":{"excuse":"没跟她进门","accuse":"当面质问了她","speaker":"让她听了电话外放","enter":"跟她进了屋","retreat":"在门槛前退了回来"},
@@ -77,7 +77,7 @@ const CHOICES={
 
 ## Write from this visit, not from what the next chapter needs us to know.
 ## Only durable observations and choices survive turning the page.
-static func recollection(f: Dictionary,id: String,active: bool) -> String:
+static func recollection(f: Dictionary,id: String,active: bool,reader: String="",facts: Dictionary={}) -> String:
 	var d: Dictionary=f.get("done",{}) if active else {}
 	var b: Dictionary=f.get("branches",{})
 	var world: Dictionary=f.get("world",{})
@@ -110,6 +110,8 @@ static func recollection(f: Dictionary,id: String,active: bool) -> String:
 			if d.has("callback"): return "受理号对得上。张阿姨还在城西。\n我对着餐桌上那只纸箱，站了好久。"
 			if d.has("incoming"): return "电话那头的人竟然让我挂了重打。\n上一次肯这么等我的是老周。"
 		"D1-05":
+			if not active and f.get("items",{}).get("paper_map",false):
+				return "我拿手电照着许店长给的地图。背面写着：\n「我一回头，红伞就停。再转回去，它又走了。」"
 			if d.has("paper_map"): return "许店长塞给我一张纸地图。\n上回有人怕我找不到家，还是小时候。"
 			if d.has("bag") and d.has("receipt"): return "袋子里只有电池。小票上那支手电，\n这会儿还握在我自己手里。"
 		"D2-01":
@@ -164,14 +166,20 @@ static func recollection(f: Dictionary,id: String,active: bool) -> String:
 				return "表上填着「同行：无」。录像停下来，\n三个人的脚都落在同一条路上。"
 			if d.has("callback"): return "门外三个人抢着答话。\n社区的回答倒很短。今天不入户。"
 		"D4-02":
+			if active and facts.has("five_watch_rain") and not d.has("lure"):
+				return "两路画面的钟，一秒也没差。\n雨点却朝两个方向走。"
 			if int(f.get("local_order",{}).get("loaves_received",0))>0:
 				return "H03-17。昨天还夹在绿箱子上，\n今天跟着一袋面包回来了。"
 			if d.has("lure"): return "试完最后一段路，机器狗回到充电座。\n这回，楼下终于静了。"
 		"D4-03":
+			if facts.has("five_watch_shadow"):
+				return "红伞停在了雨棚底下。\n我等着门上再响一声。没等到。"
 			if d.has("record"): return "我把车库那段倒回去又看了一遍。\n看到它断掉的地方，才想起切回实时。"
 		"D4-04":
 			if d.has("seventh"): return "谢幕了。剪刀合上以前，\n幕布上那个我，还在给人行礼。"
 			if d.has("signal"): return "我白天才带它认过那条路。\n画面一黑，我下意识去看充电座。"
+			if active and facts.has("five_watch_alarm") and not d.has("clear"):
+				return "最后一枚手印也淡了。\n我贴着门听，没急着开。"
 		"D5-01":
 			if d.has("broadcast"): return "我把「预计」两个字圈了起来。\n零点半。什么时候动身，还要等通知。"
 		"D5-02":
@@ -186,7 +194,17 @@ static func recollection(f: Dictionary,id: String,active: bool) -> String:
 			if d.has("inspect"): return "白线那边一直不见动静。\n喇叭催得倒急。"
 			if d.has("radio"): return "墙上的喇叭催人走，收音机叫人等。\n两边说的都是槐荫里。"
 			if d.has("wire"): return "我听得很清楚。免检。\n那白天说的那些检查呢？"
+		"D5-06":
+			if active and d.has("release"): return "手抽出来了。横杆还在颤。\n门闩只差那么一点。"
+			if active and d.has("pin"):
+				if companion(f,reader): return "盖板下伸出一只手，扣住了同伴的胳膊。\n横杆还压着，怎么伸上来的？"
+				return "横杆压进去了。\n我往回抽手，底下也在往回拉。"
+			if not active and companion(f,reader):
+				return "闩扣上了。同伴卷起袖子。\n我看见一排牙印。"
 		"D5-07":
+			if d.has("dress") and not d.has("record"): return "纱布上没再渗血。我摊开那张卡，\n找到林护士指给我看的那一格。"
+			if active and not d.has("record") and companion(f,reader):
+				return "同伴的袖口还在滴血。\n我记得那张卡，夹在医疗包里。"
 			if d.has("record") or not active:
 				var minute=int(f.get("injury",{}).get("time",-1))
 				if minute>=0:
@@ -198,8 +216,12 @@ static func recollection(f: Dictionary,id: String,active: bool) -> String:
 		"E-01":
 			if d.has("radio"): return "收音机报了批次。我把手指按在拓印上，\n等它把维护段号再念一遍。"
 		"E-02":
+			if not active: return END[id]
 			if world.get("evacuation",{}).get("card_return",{}).get("returned",false):
 				return "伤情卡从前排一只手传到另一只手。\n从医院带出来时，时间那一格还是空的。"
+			if d.has("board"): return "工具箱塞进了座位底下。\n我还在看前排，等那张卡传回来。"
+			if d.has("medical"): return "我正要报受伤时间，护士低下了头。\n她已经在看那一格了。"
+			if d.has("train"): return "开关亮了。另一边玻璃上，\n那枚掌印还在。"
 			if d.has("answer"): return "第一天，等我打完电话的是老周。\n今天，黄线那头也有人肯等。"
 			if d.has("batch"): return "接应员把证件举在灯下。我想起老周，\n隔着猫眼，伸直了胳膊。"
 	return START[id] if active else END[id]
@@ -224,9 +246,14 @@ static func last_receipt(data: Dictionary,definition: Dictionary) -> String:
 		if line in receipts: return line
 	return ""
 
+static func companion(f: Dictionary,reader: String) -> bool:
+	var patient=f.get("injury",{}).get("token","")
+	return not reader.is_empty() and not patient.is_empty() and reader!=patient
+
 static func reader_for(c) -> String:
-	var world=c.public.five_day.get("world",{})
-	if not world.has("false_platform") and not world.get("siege",{}).has("portraits"): return ""
+	var f=c.public.five_day
+	var world=f.get("world",{})
+	if not world.has("false_platform") and not world.get("siege",{}).has("portraits") and f.get("injury",{}).get("token","").is_empty(): return ""
 	return preload("res://scripts/campaign/near_callers.gd").reader(c)
 
 static func live_key(f: Dictionary,reader: String) -> Array:
@@ -234,7 +261,7 @@ static func live_key(f: Dictionary,reader: String) -> Array:
 	var platform=w.get("false_platform",{})
 	return [f.event,f.get("done",{}).keys(),f.get("branches",{}).duplicate(),
 		w.get("hospital_visit",{}).get("collected",false),w.get("pizza",{}).get("souvenir"),
-		w.get("evacuation",{}).get("card_return",{}).get("returned",false),
+		companion(f,reader),w.get("evacuation",{}).get("card_return",{}).get("returned",false),
 		float(platform.get("seen",{}).get(reader,0.))>=3.,platform.get("returned",false)]
 
 static func pages(data: Dictionary,signal_note: String="",reader: String="") -> Array:
@@ -265,7 +292,7 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 		var entry={"id":id,"day":Rules.event_day(definition,codes),"live":active,"choice":"",
 			"clock":Clock.text(data) if active else "%02d:%02d"%[int(definition.minute)/60,int(definition.minute)%60],
 			"heading":Rules.field_title(data) if active else Rules.field_title({"five_day":{"event":id,"done":{}}}),
-			"body":recollection(f,id,active)}
+			"body":recollection(f,id,active,reader,data.get("evidence",{}))}
 		for group in definition.get("groups",[]):
 			entry.choice=CHOICES.get(group,{}).get(f.get("branches",{}).get(group,""),"")
 		if id=="D5-05":

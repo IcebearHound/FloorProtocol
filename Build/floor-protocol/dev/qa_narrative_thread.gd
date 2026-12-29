@@ -150,6 +150,65 @@ func coverage():
 	m.record_activity(Rules.field_title(data),Rules.task_receipt(f.event,task,f))
 	check(Pages.last_receipt(data,Rules.current(data))==Rules.task_receipt(f.event,task,f),"actual last repair, not file order")
 
+func paired_witnesses():
+	var m=fresh()
+	var data=m.data; var f=data.five_day
+	f.history=["D1-05","D4-02"]
+	Rules.enter(m,"D4-03")
+	f.done.record=true
+	f.items.paper_map=true
+	check(not leaf(data,"D4-03").has("thread"),"an old map alone cannot identify the umbrella")
+	Rules.evidence(m,"watch_shadow","车库断线后 · 驿站与卧室","红伞停了。楼上的手也停了。")
+	var page=leaf(data,"D4-03")
+	check(printed(page.body) and page.has("thread") and page.thread.back=="D1-05","only the two feeds explain the pencil marks")
+	if page.has("thread"):
+		check_thread(page.thread)
+		var source=leaf(data,page.thread.back).body
+		check(printed(source) and page.thread.first[1] in source,"the clipped quote is on the page it points to")
+	f.items.erase("paper_map")
+	check(not leaf(data,"D4-03").has("thread") and "红伞" not in leaf(data,"D1-05").body,"no quotation from a map never taken")
+	f.history.append("D4-03")
+	Rules.enter(m,"D5-06")
+	f.injury={"token":"patient","time":32,"actor":1}
+	f.done.pin=true
+	check("同伴" in leaf(data,"D5-06","helper").body and "牙印" not in leaf(data,"D5-06","helper").body,"other perspective while still trapped")
+	f.history.append("D5-06")
+	Rules.enter(m,"D5-07")
+	f.injury.actor=7
+	check("抽回胳膊" in leaf(data,"D5-06","patient").body and "同伴" in leaf(data,"D5-06","helper").body,"the injury stays with the patient after reconnect")
+	check("同伴" in leaf(data,"D5-07","helper").body and "同伴" not in leaf(data,"D5-07","patient").body,"only the uninjured see their companion bleed")
+	var key=Pages.live_key(f,"helper")
+	check(key!=Pages.live_key(f,"patient"),"a cached bedside note cannot cross identities")
+	f.done.dress=true
+	check("00:32" not in leaf(data,"D5-07","helper").body,"bandaging is not the time entry")
+	f.done.record=true
+	for reader in ["patient","helper"]:
+		check("00:32" in leaf(data,"D5-07",reader).body,"shared time after writing it down: "+reader)
+
+func station_handoff():
+	const Brief=preload("res://scripts/campaign/field_brief.gd")
+	var m=fresh()
+	Rules.enter(m,"E-02")
+	var f=m.data.five_day
+	f.done={"batch":true,"route":true}
+	check("多了个人" not in Brief.story(f)[1],"a ringing phone does not establish another passenger")
+	f.done.merge({"answer":true,"terminal":true,"train":true})
+	var early=Brief.story(f)
+	check("医务岗" in early[0] and "门还锁着" not in early[1],"the unlocked plunger does not supply the medical record")
+	f.done.erase("train")
+	f.done.medical=true
+	f.world.evacuation={}
+	check("空车" in Brief.story(f)[1] and "按了一次" not in Brief.story(f)[1],"judge the carriage before referring to any touch")
+	f.world.evacuation.knock_at=32.
+	check("按了一次" in Brief.story(f)[1],"the print answered only after a wrong touch")
+	f.done.train=true
+	f.done.board=true
+	check("等那张卡" in leaf(m.data,"E-02").body,"the nurse still holds the card")
+	f.world.evacuation.card_return={"returned":true}
+	check("传到" in leaf(m.data,"E-02").body,"the card changes hands aboard")
+	f.history.append("E-02")
+	check("下车" in leaf(m.data,"E-02").body and "登记" not in leaf(m.data,"E-02").body,"the reception desk comes after the blue gate")
+
 func press_key(book,code):
 	var tap=InputEventKey.new(); tap.keycode=code; tap.pressed=true
 	check(book.key_input(tap),"book key "+str(code))
@@ -226,6 +285,8 @@ func run():
 	root.unfocusable=true
 	coverage()
 	paper_trail()
+	paired_witnesses()
+	station_handoff()
 	walkthrough()
 	await notebook()
 	print("NARRATIVE_THREAD ",checks," checks; ",failures.size()," failures")
