@@ -13,6 +13,7 @@ func tick(_w,_delta: float): pass
 func mount(_w): pass
 func sample(_w,_state: Dictionary,_delta: float): pass
 func retire(): pass
+func guide(_c,_s: Dictionary) -> Array: return []
 
 func present(w,state: Dictionary,dt: float):
 	var c=w.c

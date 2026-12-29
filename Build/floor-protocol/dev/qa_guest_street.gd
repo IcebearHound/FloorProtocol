@@ -96,6 +96,116 @@ func convoy():
 	await step(12)
 	check(not is_instance_valid(stage) and w.fuel.gate.collision_layer!=0,"invisible procession gone, sliding barrier stays physical")
 
+func exposure():
+	await step(27)
+	# Other independent street events (notably the garden advertising
+	# shutter) can own the camera for a few seconds. Walk after release.
+	for i in 235:
+		if not p.advert.active: break
+		await physics_frame
+	var source=p.global_position
+	var stage=w.air.other.stage
+	await take("start")
+	for i in 154:
+		Input.action_press("forward")
+		await physics_frame
+	Input.action_release("forward")
+	await step(9)
+	print("PLUS_EXPOSURE ",source-c.ORIGIN," walked=",p.global_position-source," state=",stage.shared," ui=",game.ui_block," panel=",c.modal_key," hold=",p.restrained()," info=",[game.phase,p.is_physics_processing(),game.pointer.gameplay(),p.captured,p.grounded,p.stamina])
+	if not check(not stage.shared.is_empty(),"real steps start the copy"): return
+	check(stage.shared.walker==p.peer_id and not stage.shared.paired and stage.shared.pos.distance_to(p.global_position)>1.1,"a lone walker has a physical interval")
+	var look_at=stage.shared.pos+Vector3.UP*1.16
+	await face(look_at)
+	await step(19)
+	await take("behind")
+	if visual:
+		check(stage.frame.visible and stage.plate.appearance==p.avatar.appearance and not stage.dyes.is_empty(),"same wardrobe but not an extra player")
+		check(not stage.plate.is_in_group("dialogue_actors"),"no phantom dialogue target")
+	await step(39)
+	await take("turn")
+	await step(29)
+	await take("fail")
+	check(c.model.has_fact("five_exposure") and game.players.size()==1,"one human, one fact")
+	await step(87)
+	check(w.air.other.snapshot().is_empty(),"exposure retires")
+
+func collar():
+	var stage=w.air.other.stage
+	await step(129)
+	if not check(is_instance_valid(stage) and not stage.shared.is_empty(),"courier asks about linen at the door"): return
+	await take("hands")
+	check(stage.shared.id==1 and not w.air.guide(c).is_empty(),"personal cue")
+	game.tap_to_crouch=false
+	Input.action_press("crouch")
+	await step(38)
+	check(p.crouching and stage.tension==0.,"not a forced stun or a crouch toggle")
+	p.pitch=-.78
+	await step(54)
+	check(stage.tension>.19 and stage.tension<.9,"bowing loosens fingers")
+	await step(46)
+	Input.action_release("crouch")
+	if not check(stage.shared.fall>=0. and c.model.has_fact("five_hitcher"),"one resident can also part with the passenger"): return
+	await step(36)
+	await face(stage.shared.floor+Vector3.UP*.151)
+	await step(26)
+	await take("floor")
+	check(not p.restrained() and p.health==p.max_health(),"no hidden hit")
+	await step(164)
+	check(w.air.other.snapshot().is_empty() and w.air.guide(c).is_empty(),"passenger withdrawn")
+
+func witness():
+	var peer=game.players.get(2)
+	var stage=w.air.other.stage
+	await step(137)
+	if not check(is_instance_valid(peer) and is_instance_valid(stage) and stage.shared.get("id")==2,"stand-in was closer to the threshold"): return
+	await face(stage.shoulder(peer))
+	await step(8)
+	await take("shoulder")
+	if visual:
+		check(stage.creature.is_visible_in_tree() and not stage.pads[0].is_visible_in_tree(),"a witness sees the parasite, not sleeves")
+	p.toggle_flashlight()
+	await step(36)
+	await take("beam")
+	print("PLUS_LIGHT owner=",stage.shared," from=",p.position-c.ORIGIN," to=",peer.position-c.ORIGIN," lamp=",[p.flashlight,p.effective_flashlight(),p.inventory.equipped,p.held_item.current,p.inventory.amount("flashlight",p),p.focus_blocked]," sees=",stage.sees(c,p,stage.shoulder(peer),8.6,.938))
+	check(stage.shared.struggle>.29 and stage.shared.fall<0. and stage.shared.torch==1,"lamp is helping the other player")
+	await step(40)
+	if check(stage.shared.fall>=0.,"another person can pry it off"):
+		await face(stage.shared.floor+Vector3.UP*.139)
+		await step(65)
+		await take("dropped")
+	p.flashlight=false
+	p.inventory.equipped="none"
+	Places.release(c)
+	await step(5)
+
+func supper():
+	var goal=w.station_target("pizza_table")
+	await face(goal.global_position)
+	if not check(c.aim()=="five_pizza_table","seated dinner still reachable"): return
+	key(KEY_E)
+	await step(30)
+	var s=c.model.data.five_day.world.pizza
+	if not check(s.active,"sitting together starts the meal"): return
+	key(KEY_SPACE)
+	await step(34)
+	check(not s.active and not is_instance_valid(w.air.other.stage) and not c.model.has_fact("five_hungry_table"),"standing early leaves neither receipt nor occupant")
+	await face(goal.global_position)
+	key(KEY_E)
+	await step(72)
+	if not check(s.active,"can sit a second time"): return
+	c.request("five_meal_toast")
+	await step(64)
+	await take("reply")
+	await step(119)
+	await take("teeth")
+	if visual: check(w.air.other.stage.jaws.size()==1,"the other three tables are quiet")
+	await step(246)
+	print("PLUS_MEAL share=",c.model.data.five_day.done," cups=",s.get("souvenir")," covers=",s.get("covers"))
+	check(s.eaten and not s.active and s.covers==1 and c.model.has_fact("five_hungry_table"),"one meal, one responding guest")
+	await face(goal.global_position)
+	await take("bill")
+	check(c.aim()=="five_pizza_table","the extra till roll is not a target")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -122,8 +232,13 @@ func run():
 				"Carton": await carton()
 				"Extension": await extension()
 				"Convoy": await convoy()
+				"Exposure": await exposure()
+				"Collar": await collar()
+				"Witness": await witness()
+				"Supper": await supper()
 				_: check(false,"unknown episode")
 			print("PLUS_STREET ",episode," checks=",checks," failures=",failed)
+	Places.release(c)
 	game.return_menu()
 	game.queue_free()
 	await process_frame

@@ -5,7 +5,10 @@ const STOPS={
 	"D1-02":preload("res://scripts/campaign/parcel_tenant.gd"),
 	"D1-04":preload("res://scripts/campaign/wrong_extension.gd"),
 	"D1-05":preload("res://scripts/campaign/wrong_extension.gd"),
+	"D2-01":preload("res://scripts/campaign/second_exposure.gd"),
 	"D2-03":preload("res://scripts/campaign/forecourt_tide.gd"),
+	"D3-01":preload("res://scripts/campaign/collar_guest.gd"),
+	"D3-03":preload("res://scripts/campaign/last_slice.gd"),
 }
 var current=""
 var stage
@@ -38,11 +41,18 @@ func snapshot() -> Dictionary:
 	if not is_instance_valid(stage) or stage.shared.is_empty(): return {}
 	return {"event":current,"view":stage.shared}
 
+func view(c) -> Dictionary:
+	if c.game.authority: return stage.shared
+	var frame=c.public.get("inbreath",{}).get("guest",{})
+	return frame.view if frame.get("event","")==current else {}
+
+func guide(c) -> Array:
+	if not is_instance_valid(stage) or current!=c.public.five_day.event: return []
+	var state=view(c)
+	if state.is_empty() or not is_instance_valid(c.game.local_player): return []
+	return stage.guide(c,state)
+
 func present(w,dt: float):
 	var c=w.c
 	if not select(w,c.public.five_day): return
-	var row=stage.shared
-	if not c.game.authority:
-		var frame=c.public.get("inbreath",{}).get("guest",{})
-		row=frame.view if frame.get("event","")==current else {}
-	stage.present(w,row,clampf(dt,0.,.1))
+	stage.present(w,view(c),clampf(dt,0.,.1))

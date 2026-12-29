@@ -2,7 +2,33 @@ extends RefCounted
 ## Real campaign marks shared by the disposable preview and regression run.
 const Marks=preload("res://dev/inbreath_cases.gd")
 const Items=Marks.Items
-const STOPS={"Carton":"D1-02","Extension":"D1-04","Convoy":"D2-03"}
+const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03"}
+
+# Only a local, disposable preview uses a stand-in. Not a network bot.
+static func companion(c,at: Vector3,yaw: float):
+	var g=c.game
+	assert(g.practice and g.players.size()==1)
+	g.roster[2]=g.roster[1].duplicate(true)
+	g.roster[2].name="同行人"
+	g._spawn_player(2)
+	var body=g.players[2]
+	body.set_physics_process(false)
+	c.member_tokens[2]="b".repeat(64)
+	# Deliberately not in ready_peers: no remote recipient for RPCs.
+	body.global_position=at
+	body.rotation.y=yaw
+	body.yaw=yaw
+	body.target_yaw=yaw
+	body.set_meta("guest_rehearsal",true)
+	return body
+
+static func release(c):
+	var body=c.game.players.get(2)
+	if not is_instance_valid(body) or not body.has_meta("guest_rehearsal"): return
+	c.member_tokens.erase(2)
+	c.game.roster.erase(2)
+	c.game.players.erase(2)
+	body.queue_free()
 
 static func aim(p,v: Vector3):
 	p.yaw=atan2(-v.x,-v.z)
@@ -14,7 +40,9 @@ static func place(c,episode: String):
 	var p=c.game.local_player
 	var f=c.model.data.five_day
 	w.air.reset()
+	release(c)
 	f.world.actors={}
+	f.world.erase("event")
 	var event=STOPS[episode]
 	w.Rules.enter(c.model,event)
 	c.public=c.model.public_view()
@@ -35,6 +63,16 @@ static func place(c,episode: String):
 			f.done.incoming=true
 			here=w.approach("home_door")+Vector3.FORWARD*.63
 			facing=c.targets.home_door.global_position
+		"Exposure":
+			f.done={"ask":true,"label":true,"station":true,"reject":true,"real_label":true,"receive":true}
+			f.order={"number":f.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"received"}
+			f.world.delivery_received=true
+			f.world.delivery_placed=true
+			for actor in f.world.actors.values(): actor.phase="left"
+			w.Rules.apply_effects(c.model,event,"receive",who)
+			var path=c.targets.home_door.global_position+Vector3.BACK*4.31
+			here=Marks.Ground.floor_at(c,path,.31,3.6)+Vector3.UP*.023
+			facing=here+Vector3(-5.,1.12,-.78)
 		"Convoy":
 			f.done={"register":true,"cart":true,"tag":true}
 			var finish=w.fuel.CART_END
@@ -42,10 +80,28 @@ static func place(c,episode: String):
 			for task in ["register","cart","tag"]: w.fuel.effect(event,task,who)
 			here=w.approach("fuel_window")
 			facing=w.fuel.inspection_point()+Vector3.UP*1.94
+		"Collar","Witness":
+			c.model.data.evidence.erase("five_hitcher")
+			f.done.ask=true
+			f.world.actors.hospital_logistics.phase="waiting"
+			f.items.cloth=true
+			here=w.approach("home_door")+Vector3.FORWARD*.51
+			facing=here+Vector3(3.5,1.35,0.)
+			if episode=="Witness":
+				var other=companion(c,here,PI*.5)
+				here+=Vector3.RIGHT*1.91
+				facing=other.global_position+Vector3.UP*1.46
+				c.model.data.supplies.flashlight=2
+				p.inventory.equipped="none"
+				p.flashlight=false
+		"Supper":
+			here=w.approach("pizza_table")
+			facing=w.station_target("pizza_table").global_position
 	c.rehouse_player(p.peer_id,here)
 	aim(p,facing-here-Vector3.UP*1.57)
 	Items.reconcile(c,p.peer_id)
 	c.public=c.model.public_view()
+	if episode=="Witness": c.campaign_inventory.equip("flashlight")
 	c.update_stage()
 	w.update_visuals(0.)
 	return here

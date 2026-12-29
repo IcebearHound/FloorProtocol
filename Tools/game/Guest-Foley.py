@@ -96,6 +96,58 @@ def fuel(folder):
     save(folder, "convoy", y, 1.47)
 
 
+def shoulders(folder):
+    t = clock(2.87)
+    throat = larynx(t, 53+36*np.sin(t*1.33)**2, .166,
+                    [(143, 61, .81), (550, 127, .56), (1165, 241, .39), (2825, 532, .17)])
+    y = throat * envelope(t, (0, .0), (.32, .28), (.72, .73), (.89, .06), (1.11, .13), (1.9, .49), (2.74, .0))
+    y += .86*air(t, 1091, 556)*pulse(t, .4, .08, .19)
+    for at in [.04, .34, .86, 2.01, 2.09]:
+        y += clack(t, at, 236, .031) + .58*clack(t, at+.028, 1722, .022)
+    save(folder, "collar", y, .2)
+
+    t = clock(2.68)
+    pitch = envelope(t, (0., 196), (.113, 89), (.472, 49), (.71, 118), (1.17, 53), (2.4, 32))
+    y = larynx(t, pitch, .054, [(197, 93, .65), (875, 163, .81), (1178, 71, .33)]) * pulse(t, .0, .048, .263)
+    y += air(t, 89, 61)*pulse(t, .602, .012, .347)
+    y += base["flow"](t, 163)*pulse(t, .685, .033, .22)
+    for i in range(11):
+        y += clack(t, .679+.007*i*i, 317+150*np.cos(i), .039)*.91**i
+    save(folder, "fall", y, 1.08)
+
+    t = clock(.88)
+    y = air(t, 480, 272)*pulse(t, 0, .038, .054)
+    for at in [.011, .426]:
+        y += .69*clack(t, at, 108, .079)+.37*clack(t, at+.065, 659)
+        y += (air(t, 92, 43)+.76*base["flow"](t, 57))*pulse(t, at, .015, .085)
+    save(folder, "trail", y, .79)
+
+    t = clock(1.45)
+    y = air(t, 177, 69)*pulse(t, .12, .073, .17)
+    y += air(t, 2033, 965)*pulse(t, .014, .027, .069)
+    for i in range(11):
+        y += clack(t, .04+.028*i, 892-i*48, .02)
+    y += larynx(t, 98-t*24, .12, [(187, 79, .72), (918, 136, .62)])[::-1]*pulse(t, .057, .21, .23)
+    save(folder, "shutter", y, 1.12)
+
+    t = clock(.726)
+    y = air(t, 332, 127)*pulse(t, .0, .032, .12)
+    for i in range(16):
+        at = .132+i*.009
+        y += .54*clack(t, at, 718+403*np.cos(13.7*i), .011)
+        y += .41*air(t, 1482, 912)*pulse(t, at, .001, .013)
+    y += base["flow"](t, 63)*pulse(t, .126, .045, .114)+clack(t, .207, 128)
+    save(folder, "crust", y, .37)
+
+    t = clock(1.38)
+    power = envelope(t, (0, 73), (.21, 123), (.73, 124), (.93, 61), (1.18, 0))
+    y = (.27*pipe(t, power*2.1)+air(t, 371, 172)) * pulse(t, .082, .036, .42)
+    for i in range(24):
+        y += .41*clack(t, .119+i*.03, 691+39*np.sin(i*6.87), .016)
+    y += air(t, 1284, 566)*pulse(t, .823, .017, .106)
+    save(folder, "bill", y, .51)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
@@ -104,3 +156,4 @@ if __name__ == "__main__":
     carton(args.folder)
     corridor(args.folder)
     fuel(args.folder)
+    shoulders(args.folder)
