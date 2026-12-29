@@ -1,8 +1,8 @@
 # 本层须知 · FLOOR PROTOCOL
 
-**Windows · 楼梯转角的第七席**　[0.18.0 下载](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.18.0-dev.20261229) · [白熊启动器分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/floor-2026.12.29.19) · 联机协议 **108**
+**Windows · 回潮**　[0.19.1 下载](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.19.1-dev.20261229) · [白熊启动器分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/floor-2026.12.29.21) · 联机协议 **109**
 
-**07 回线 · 回潮** · 源码预览 `0.19.1-dev.20261229` · 联机协议 **109**
+## 07 回线 · 回潮
 
 停电那晚，从屋外看窗户。第四天回来拉折帘时，留意它们在看哪一边。等最后一扇窗也封死了，屋里还有东西在呼吸。
 
@@ -10,13 +10,13 @@
 
 **不是每次都要跑。** 后巷可以用手电烧断牵线。雨往天上落时，蹲下或找屋檐。地上的影子比人先到，试试站住，让他们过去。[回潮 · 九处异常与应对](Build/floor-protocol/回线开发版.md#回潮)
 
+看到「闪开」时还有机会侧移。怪物真正命中才会扑到眼前，短暂扣住受击者的动作和视角，队友仍能行动。18 种袭击各有动作和声响，听得见门闩弹开、听筒啸叫和面单撕裂。
+
 **楼梯转角的第七席**
 
 第二晚从后巷回来，楼梯转角多了一扇门。门联一边写着「恭迎新人」，另一边写着「恭送故人」。等门合上，再按 **E** 把它推开。第三晚修好门窗、第四晚清点完储备，再来看看这面墙。
 
 三晚都得亲自进门。可以中途退回楼梯，回来接着做。联机时，最后一个人出来才轮到全队休息。
-
-怪物真正命中时才会扑到眼前，短暂扣住受击者的动作与视角。队友仍能行动。联机请使用同一版本，协议 **109** 不能与旧版混连。
 
 游戏仅授权个人非商业游玩。商用、重分发和修改须事先取得书面许可。详见[游戏许可](LICENSE)。
 
@@ -44,11 +44,11 @@
 
 ## 在 Windows 上试玩
 
-三扇门都在 Windows 开发预览版 `0.18.0-dev.20261229` 中。联机时请全队使用这一版（协议 **108**），不能与「回潮」源码预览混连。
+Windows 开发预览版 `0.19.1-dev.20261229` 已包含「回潮」的九处异常和楼梯转角的三扇门。联机请全队一起更新到协议 **109**，不能与 0.18.0 混连。
 
-在[白熊启动器](https://github.com/IcebearHound/icebear-launcher/releases/latest)选择《本层须知》，点「安装游戏」或「更新游戏」。0.18.0 对应启动器版本 `2026.12.29.19`。若只看到旧版或提示「部分来源不可用」，请按[离线更新步骤](Tools/game/icebear/README.md#离线更新)导入。
+在[白熊启动器](https://github.com/IcebearHound/icebear-launcher/releases/latest)选择《本层须知》，点「安装游戏」或「更新游戏」。0.19.1 对应启动器版本 `2026.12.29.21`。若只看到旧版或提示「部分来源不可用」，请按[离线更新步骤](Tools/game/icebear/README.md#离线更新)导入。
 
-也可以下载 [Windows 版的六个 ZIP 分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.18.0-dev.20261229)，把 `.zip.001` 到 `.zip.006` 放在同一目录。用 7-Zip 打开第一卷，完整解压到新目录，运行 `FloorProtocol/FloorProtocol.exe`。启动器和解压版共用游戏存档，不用另装引擎。更新前请先保存并退出。
+也可以下载 [Windows 版的六个 ZIP 分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.19.1-dev.20261229)，把 `.zip.001` 到 `.zip.006` 放在同一目录。用 7-Zip 打开第一卷，完整解压到新目录，运行 `FloorProtocol/FloorProtocol.exe`。启动器和解压版共用游戏存档，不用另装引擎。更新前请先保存并退出。
 
 GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试玩时，本机配好下方的引擎后，双击 **本层须知开发预览.cmd**，开发预览的存档与发行包分开。联机时请使用同一个游戏版本，点值班桌上的电话创建或加入房间。
 
