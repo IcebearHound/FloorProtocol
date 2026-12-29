@@ -72,12 +72,30 @@ try {
     }
     $art=[IO.Directory]::CreateDirectory((Join-Path $root 'textures')).FullName
     $plate=Join-Path $art 'platform [7].png.import'
-    $before='importer="texture"'+[Environment]::NewLine+'uid="uid://abc"'+"`nmipmaps/generate=true`n"
+    $before='importer="texture"'+[Environment]::NewLine+'uid="uid://abc"'+"`nmipmaps/generate=true`ncompress/high_quality=false`n"
     [IO.File]::WriteAllText($plate,$before)
+    $cache=[IO.Directory]::CreateDirectory((Join-Path $root '.godot/imported')).FullName
+    $bptc=Join-Path $cache 'sheet.bptc.ctex'
+    $sheet=Join-Path $art 'sheet.png.import'
+    [IO.File]::WriteAllText($sheet,'importer="texture"'+[Environment]::NewLine+'path.bptc="res://.godot/imported/sheet.bptc.ctex"')
     $plan=Get-ReleaseTextures $root
+    $texture=[byte[]]::new(68)
+    [Text.Encoding]::ASCII.GetBytes('GST2').CopyTo($texture,0)
+    $texture[4]=1
+    foreach ($format in 4,22,23,24) {
+        $texture[48]=$format
+        [IO.File]::WriteAllBytes($bptc,$texture)
+        $accepted=$true
+        try { Assert-ReleaseTextures $plan } catch {
+            if ($_.Exception.Message -notlike 'Invalid BPTC import*') { throw }
+            $accepted=$false
+        }
+        if ($accepted -ne ($format -ne 4)) { throw "Unexpected BPTC check for format $format" }
+    }
+    'PREPARATION_BPTC raw_rejected=true bc7=true bc6=true'
     [IO.File]::WriteAllText($plate,$before+"compress/high_quality_mode=0`n")
     Assert-ReleaseTextures $plan
-    foreach ($bad in $before.Replace('true','false'), $before.Replace('abc','def'), '') {
+    foreach ($bad in $before.Replace('true','false'), $before.Replace('abc','def'), $before.Replace('high_quality=false','high_quality=true'), '') {
         [IO.File]::WriteAllText($plate,$bad)
         $rejected=$false
         try { Assert-ReleaseTextures $plan } catch {

@@ -116,15 +116,36 @@ function Get-ReleaseTextures([string]$Root) {
     return @{ Root=$Root; Recovery=$recovery; Files=$files }
 }
 
+# A missing CVTT module can leave a correctly named .bptc.ctex containing
+# raw RGB after a failed import. The next --import may reuse that file.
+# Pinned Godot 1d0a6fe97: GST2 v1 header (36 bytes), DATA_FORMAT_IMAGE
+# followed by dimensions, mip count and Image::FORMAT_BPTC_RGBA/RGBF/RGBFU.
+function Test-BptcImport([string]$Path) {
+    $header=[byte[]]::new(52)
+    $file=[IO.File]::OpenRead($Path)
+    try {
+        if ($file.Read($header,0,$header.Length) -ne $header.Length -or $file.Length -le $header.Length) { return $false }
+    } finally { $file.Dispose() }
+    return [Text.Encoding]::ASCII.GetString($header,0,4) -ceq 'GST2' -and
+        [BitConverter]::ToUInt32($header,4) -eq 1 -and
+        [BitConverter]::ToUInt32($header,36) -eq 0 -and
+        [BitConverter]::ToUInt32($header,48) -in 22,23,24
+}
+
 function Assert-ReleaseTextures([hashtable]$Plan) {
     $lost=0
+    $invalid=[Collections.Generic.List[string]]::new()
     foreach ($file in $Plan.Files.Keys) {
         $before=$Plan.Files[$file]
         $after=if ([IO.File]::Exists($file)) { [IO.File]::ReadAllText($file) } else { '' }
+        if ($after -cmatch '(?m)^path\.bptc="res://\.godot/imported/([^"/\\:]+\.bptc\.ctex)"\r?$') {
+            $texture=Join-Path $Plan.Root ('.godot/imported/'+$Matches[1])
+            if ([IO.File]::Exists($texture) -and !(Test-BptcImport $texture)) { $invalid.Add($texture) }
+        }
         if ($before -ceq $after) { continue }
         $lines=$after -split '\r?\n'
         foreach ($line in $before -split '\r?\n') {
-            if ($line -cnotmatch '^(importer|uid|compress/mode|compress/normal_map|mipmaps/generate|detect_3d/compress_to)=' -or $lines -ccontains $line) { continue }
+            if ($line -cnotmatch '^(importer|uid|compress/mode|compress/high_quality|compress/high_quality_mode|compress/normal_map|mipmaps/generate|detect_3d/compress_to)=' -or $lines -ccontains $line) { continue }
             $relative=$file.Substring($Plan.Root.Length).TrimStart('\','/')
             $backup=Join-Path $Plan.Recovery ($relative+'.before')
             $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($backup))
@@ -134,6 +155,7 @@ function Assert-ReleaseTextures([hashtable]$Plan) {
         }
     }
     if ($lost) { throw "Import changed $lost protected texture(s). Do not ship. Compare originals in $($Plan.Recovery)." }
+    if ($invalid.Count) { throw "Invalid BPTC import. Check the editor CVTT module and reimport these textures: $($invalid -join ', ')" }
 }
 
 function New-PreparedAssetStage([string]$SourceRoot) {

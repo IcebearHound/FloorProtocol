@@ -146,6 +146,8 @@ Set-Location godot
 
 按顺序编译两个目标，前一个成功后再切换。两个目标共享自动生成的模块清单，不要并发编译。如果上次异常中断，先恢复并完成原目标，再切换，以免把编辑器专用模块链接进发布模板。内存吃紧可减小 `-j` 后面的并行数。
 
+若导入报 `_image_compress_bptc_func` 为空，哪怕版本号正确，也要检查编辑器目标的 `modules/modules_enabled.gen.h` 是否定义了 `MODULE_CVTT_ENABLED`。若中断后切换过目标，使用独立干净的引擎源码树按上方步骤重建编辑器。导入失败可能在 `.godot/imported` 留下扩展名正确但实际未压缩的文件，后续导入会误用它们。使用修正后的编辑器重新导入检查列出的原图，保留原图和 `.import` 的压缩、mipmap 等设置。
+
 ```powershell
 $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','angle=yes','d3d12=yes','accesskit=yes','use_static_cpp=yes','extra_suffix=w64v14'
 & $python -m SCons @common target=editor windows_subsystem=console -j6
