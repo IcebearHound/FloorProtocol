@@ -1,11 +1,12 @@
 param(
     [ValidateSet(2,3,4)][int]$Night=2,
     [switch]$Check,
-    [string]$ProjectRoot=(Join-Path $PSScriptRoot '../../Build/floor-protocol'),
+    [string]$ProjectRoot,
     [string]$Godot
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+if (!$PSBoundParameters.ContainsKey('ProjectRoot')) { $ProjectRoot=Join-Path $PSScriptRoot '../../Build/floor-protocol' }
 $project=(Resolve-Path -LiteralPath $ProjectRoot).Path
 if (!$PSBoundParameters.ContainsKey('Godot')) { $Godot=Get-PreviewEditor -Check:$Check }
 $engine=(Resolve-Path -LiteralPath $Godot).Path

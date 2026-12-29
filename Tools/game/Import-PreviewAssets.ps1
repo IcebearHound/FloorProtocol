@@ -2,9 +2,11 @@
 # imported script graph: a failed preload can leave callable but broken scripts.
 param(
     [Parameter(Mandatory)][string]$Godot,
-    [string]$ProjectRoot=(Join-Path $PSScriptRoot '../../Build/floor-protocol')
+    [string]$ProjectRoot
 )
 $ErrorActionPreference='Stop'
+# Windows PowerShell 5.1 -File sets PSScriptRoot after binding script parameters.
+if (!$PSBoundParameters.ContainsKey('ProjectRoot')) { $ProjectRoot=Join-Path $PSScriptRoot '../../Build/floor-protocol' }
 $ProjectRoot=(Resolve-Path -LiteralPath $ProjectRoot).Path
 $Godot=(Resolve-Path -LiteralPath $Godot).Path
 

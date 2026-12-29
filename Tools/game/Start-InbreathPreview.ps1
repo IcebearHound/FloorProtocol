@@ -1,7 +1,7 @@
 param(
     [ValidateRange(1,21)][int]$Shot=3,
     [switch]$Check,
-    [string]$ProjectRoot=(Join-Path $PSScriptRoot '../../Build/floor-protocol'),
+    [string]$ProjectRoot,
     [string]$Godot,
     [switch]$Guest,
     [switch]$Rendered
@@ -12,6 +12,7 @@ if ($Rendered -and !($Check -and $Guest)) { throw 'Use -Rendered with -Guest -Ch
 $choose=$Guest -and !$PSBoundParameters.ContainsKey('Shot')
 if ($choose) { $Shot=1 }
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+if (!$PSBoundParameters.ContainsKey('ProjectRoot')) { $ProjectRoot=Join-Path $PSScriptRoot '../../Build/floor-protocol' }
 $project=(Resolve-Path -LiteralPath $ProjectRoot).Path
 if (!$PSBoundParameters.ContainsKey('Godot')) { $Godot=Get-PreviewEditor -Check:$Check }
 $engine=(Resolve-Path -LiteralPath $Godot).Path

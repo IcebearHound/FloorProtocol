@@ -54,6 +54,22 @@ function New-TestFolder {
 $root=New-TestFolder
 $work=New-TestFolder
 try {
+    # Match the shortcut's host and -File binding. Invoking with & in pwsh
+    # would miss the empty PSScriptRoot in Windows PowerShell 5.1 defaults.
+    if ($IsWindows) {
+        $scripts=[IO.Directory]::CreateDirectory("$root/Tools/game").FullName
+        $preview=[IO.Directory]::CreateDirectory("$root/Build/floor-protocol").FullName
+        $null=[IO.Directory]::CreateDirectory("$preview/.godot/imported")
+        $null=[IO.Directory]::CreateDirectory("$preview/assets")
+        [IO.File]::WriteAllText("$preview/assets/plate.png.import",'path="res://.godot/imported/plate.ctex"')
+        [IO.File]::WriteAllText("$preview/.godot/imported/plate.ctex",'cached')
+        [IO.File]::WriteAllText("$root/unused-editor.cmd",'@exit /b 1')
+        Copy-Item -LiteralPath "$PSScriptRoot/Import-PreviewAssets.ps1" -Destination $scripts
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$scripts/Import-PreviewAssets.ps1" -Godot "$root/unused-editor.cmd"
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath "$preview/.godot/preview-remaps.txt")) {
+            throw 'Preview shortcut failed to find the default project.'
+        }
+    }
     $art=[IO.Directory]::CreateDirectory((Join-Path $root 'textures')).FullName
     $plate=Join-Path $art 'platform [7].png.import'
     $before='importer="texture"'+[Environment]::NewLine+'uid="uid://abc"'+"`nmipmaps/generate=true`n"
