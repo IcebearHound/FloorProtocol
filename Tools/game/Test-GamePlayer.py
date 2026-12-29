@@ -3,6 +3,12 @@
 The direct boot has no overrides. Further cases use a disposable sibling of
 the executable's folder, hard links to just its binaries, and an external
 SceneTree driver. Never put override.cfg or test saves in the distribution.
+
+PLAYER_TIMING uses Windows process timestamps for each side. The original
+seconds field also includes waiting for peers and collecting their reports.
+Use boot for WM_CLOSE to exit, or menu for the split at final render sync.
+The optional CPU sample starts delayMs after sync; it totals all threads
+over wallMs, so CPU time may exceed wall time. See processTiming in --output.
 """
 import argparse
 import ctypes as ct
@@ -78,6 +84,54 @@ RELAY_CASES = {name for name, driver in CASES.items() if driver.endswith(('_rela
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
         for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
 
+if os.name == 'nt':
+    _get_process_times = ct.WinDLL('kernel32').GetProcessTimes
+    _get_process_times.argtypes = [wintypes.HANDLE] + [wintypes.LPFILETIME] * 4
+    _get_process_times.restype = wintypes.BOOL
+
+
+def process_times(proc):
+    # Use Popen's retained handle, not a PID lookup that could find a later player.
+    fields = [wintypes.FILETIME() for _ in range(4)]
+    if not _get_process_times(int(proc._handle), *(ct.byref(field) for field in fields)):
+        return None
+    created, exited, kernel, user = [((f.dwHighDateTime << 32) | f.dwLowDateTime) // 10_000 for f in fields]
+    # Only the first two FILETIMEs measure time since 1601. CPU times are durations.
+    epoch = 11_644_473_600_000
+    return created - epoch, exited - epoch, kernel, user
+
+
+def process_timing(times, log, posted=None, samples=()):
+    if times is None:
+        return {'error': 'GetProcessTimes failed'}
+    created, exited, kernel, user = times
+    if exited < created:
+        return {'error': 'Process clock moved backwards'}
+    result = dict(createdUnixMs=created, exitUnixMs=exited, durationMs=exited - created)
+    if posted is not None and created <= posted <= exited:
+        result['wmCloseToExitMs'] = exited - posted
+    # A profiled close is printed to both stdout and the engine log. Never
+    # substitute the last line's file time or a different close for this pair.
+    clocks = set(re.findall(r'^CLOSE_CLOCK_UNIX_MS (\d+) (\d+)\r?$', log, re.M))
+    if not clocks:
+        return result
+    if len(clocks) != 1:
+        result['error'] = 'Ambiguous close timestamps'
+        return result
+    begin, synced = map(int, clocks.pop())
+    if not created <= begin <= synced <= exited:
+        result['error'] = 'Close timestamps outside process lifetime or out of order'
+        return result
+    result.update(closeToSyncMs=synced - begin, afterFinalSyncMs=exited - synced, closeToExitMs=exited - begin)
+    # Sampled CPU covers only the observed suffix, summed across all threads.
+    # A fast close can have no sample at all; that does not mean zero CPU work.
+    for at, k, u in samples:
+        if synced < at < exited and k <= kernel and u <= user:
+            result['afterSyncSample'] = dict(delayMs=at - synced, wallMs=exited - at,
+                                             kernelCpuMs=kernel - k, userCpuMs=user - u)
+            break
+    return result
+
 
 def link_driver(exe, folder, dev, name):
     for source in exe.parent.rglob('*'):
@@ -106,26 +160,28 @@ def link_driver(exe, folder, dev, name):
 
 
 def request_close(proc):
-    """WM_CLOSE, like the title bar. Never force shutdown or target another program."""
+    """Time the successful WM_CLOSE post to this player only; never force shutdown."""
     user = ct.WinDLL('user32')
     visit = ct.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     user.EnumWindows.argtypes = [visit, wintypes.LPARAM]
     user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ct.POINTER(wintypes.DWORD)]
     user.GetWindowTextLengthW.argtypes = [wintypes.HWND]
     user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-    sent = False
+    posted = None
 
     @visit
     def close(window, _):
-        nonlocal sent
+        nonlocal posted
         pid = wintypes.DWORD()
         user.GetWindowThreadProcessId(window, ct.byref(pid))
         if pid.value == proc.pid and proc.poll() is None and user.GetWindowTextLengthW(window):
-            sent = bool(user.PostMessageW(window, 0x0010, 0, 0))
-        return not sent
+            now = time.time_ns() // 1_000_000
+            if user.PostMessageW(window, 0x0010, 0, 0):
+                posted = now
+        return posted is None
 
     user.EnumWindows(close, 0)
-    return sent
+    return posted
 
 
 def clean_boot(proc, output):
@@ -135,7 +191,7 @@ def clean_boot(proc, output):
             time.sleep(8)
             return request_close(proc)
         time.sleep(0.4)
-    return False
+    return None
 
 
 def arguments(options, log, side):
@@ -362,8 +418,17 @@ def exercise(options, tmp, guest_tmp=None):
                                         stdout=out, stderr=err, startupinfo=startup)
                 jobs[side] = (started, proc, args)
                 print(options.case, side, 'pid', proc.pid, 'log', output / (side + '.log'), flush=True)
-        sent = clean_boot(proc, tmp / 'run' / 'stdout') if not case else False
+        posted = clean_boot(proc, tmp / 'run' / 'stdout') if not case else None
+        sent = posted is not None
+        samples = []
         while any(proc.poll() is None for _, proc, _ in jobs.values()):
+            if options.case == 'menu':
+                # Reuse this single player's existing 500 ms wait, with no
+                # extra renderer, log polling or profiler process.
+                at = time.time_ns() // 1_000_000
+                times = process_times(jobs['run'][1])
+                if times and jobs['run'][1].poll() is None:
+                    samples.append((at, times[2], times[3]))
             if relay and any(proc.poll() not in (None, 0) for _, proc, _ in jobs.values()):
                 (output / 'abort').touch(exist_ok=True)
             if link:
@@ -389,7 +454,8 @@ def exercise(options, tmp, guest_tmp=None):
         log = channels[1] or channels[0]
         for source in [channels[0], channels[2]]:
             for line in source.splitlines():
-                if (BAD.search(line) or 'WARNING:' in line) and line not in log:
+                if (BAD.search(line) or 'WARNING:' in line or
+                        line.startswith(('CLOSE_PROFILE ', 'CLOSE_CLOCK_UNIX_MS '))) and line not in log:
                     log += '\n' + line
         path.write_text(log, encoding='utf8')
         valid = validate(options, side, proc.returncode, combined, output, sent)
@@ -397,8 +463,10 @@ def exercise(options, tmp, guest_tmp=None):
         result = dict(side=side, started=start.isoformat(), case='qa_' + case if case else '',
                       player=str(guest if other else options.player), binaries=guest_stamp if other else stamp,
                       seconds=round((datetime.now(timezone.utc) - start).total_seconds(), 3),
+                      processTiming=process_timing(process_times(proc), combined, posted, samples),
                       code=proc.returncode, runner=str(peer if other else exe), args=args, closeRequested=sent, passed=valid)
         print(side, 'passed' if valid else 'FAILED', 'exit', proc.returncode, 'elapsed', result['seconds'])
+        print('PLAYER_TIMING', side, json.dumps(result['processTiming']))
         (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         for line in log.splitlines():
             if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'FIVE_DAY_CONTINUOUS ',

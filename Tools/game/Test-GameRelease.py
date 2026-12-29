@@ -16,6 +16,42 @@ spec = importlib.util.spec_from_file_location("deliver", HERE / "Publish-GameRel
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 pack = runpy.run_path(str(HERE / "Pack-GameRelease.py"))
+player = runpy.run_path(str(HERE / "Test-GamePlayer.py"))
+
+
+class PlayerTimingTests(unittest.TestCase):
+    def test_profiled_close(self):
+        marker = 'CLOSE_CLOCK_UNIX_MS 11000 12600\r\n'
+        samples = [(12400, 100, 1500), (12900, 180, 1900), (13400, 200, 2700)]
+        result = player['process_timing']((1000, 15000, 240, 4800), marker * 2, samples=samples)
+        self.assertEqual(result['durationMs'], 14000)
+        self.assertEqual(result['closeToSyncMs'], 1600)
+        self.assertEqual(result['afterFinalSyncMs'], 2400)
+        self.assertEqual(result['closeToExitMs'], 4000)
+        self.assertEqual(result['afterSyncSample'], dict(delayMs=300, wallMs=2100,
+                                                        kernelCpuMs=60, userCpuMs=2900))
+
+    def test_direct_boot_and_independent_peers(self):
+        timing = player['process_timing']
+        boot = timing((1000, 15000, 240, 4800), 'FLOOR_PROTOCOL_READY ', posted=13250)
+        self.assertEqual(boot['wmCloseToExitMs'], 1750)
+        self.assertNotIn('afterFinalSyncMs', boot)
+        for exit_ms in (4100, 9800):
+            result = timing((1000, exit_ms, 0, 0), 'RELAY_END')
+            self.assertEqual(result['durationMs'], exit_ms - 1000)
+            self.assertNotIn('closeToExitMs', result)
+
+    def test_never_invent_a_tail(self):
+        self.assertIn('error', player['process_timing'](None, ''))
+        times = (1000, 5000, 80, 600)
+        marker = 'CLOSE_CLOCK_UNIX_MS 4730 4980\n'
+        short = player['process_timing'](times, marker, samples=[(4620, 60, 510)])
+        self.assertEqual(short['afterFinalSyncMs'], 20)
+        self.assertNotIn('afterSyncSample', short)
+        for bad in ('4200 5190', '4840 4800', '900 3500', '4300 4600\n' + marker):
+            result = player['process_timing'](times, 'CLOSE_CLOCK_UNIX_MS ' + bad)
+            self.assertIn('error', result)
+            self.assertNotIn('afterFinalSyncMs', result)
 
 
 class ReleaseTests(unittest.TestCase):
