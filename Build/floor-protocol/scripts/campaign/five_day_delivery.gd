@@ -426,7 +426,10 @@ func hint(key: String) -> String:
 		var boxes=c.public.five_day.get("delivery",initial()).orders.filter(func(row):return row.status=="station")
 		if boxes.is_empty(): return "[ Q ] 查待取件"
 		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ Q ] 看取件联"
-	if key==PACKAGE and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): return "[ E ] 取门边包裹   [ Q ] 核对面单"
+	if key==PACKAGE:
+		var visit=c.public.five_day.get("delivery",{}).get("visit",{})
+		if not visit.is_empty():
+			return ("[ E ] 取门边包裹" if visit.get("examined",false) else "看清纸箱面单")+"   [ Q ] 核对面单"
 	return ""
 func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo: return false

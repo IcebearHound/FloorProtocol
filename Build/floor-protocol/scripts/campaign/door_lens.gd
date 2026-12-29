@@ -3,12 +3,20 @@ extends Control
 ## disabled entries and submission stay with the same dialogue choices.
 const GOLD=Color("ffcf91")
 const Pad=preload("res://scripts/pad_caps.gd")
+const Point=preload("res://scripts/campaign/inspection_point.gd")
+const INSPECT=-5
 const WHITE=Color("f1ecdf")
 const QUIET=Color("b8b6ac")
 var camera: Camera3D
 var choices
 var phone=false
-var zoom=false
+var holds={}
+var pinned=false
+var zoom: bool:
+	get: return not holds.is_empty() or pinned
+var paper: Node3D
+var pin=Vector2.INF
+var print_hit=Rect2()
 var ticket: Node3D
 var counterfoil=""
 var caller: Node3D
@@ -47,7 +55,7 @@ func enter(view: Camera3D,picker,medical: bool):
 	close_fov=49. if medical else 69.
 	normal=camera.quaternion
 	camera.fov=resting_fov
-	zoom=false; phone=false; entry=0.; hovered=-1; primary=-1
+	holds.clear(); pinned=false; phone=false; entry=0.; hovered=-1; primary=-1
 	choices.scroll.hide()
 	show(); queue_redraw()
 
@@ -56,7 +64,13 @@ func leave():
 		choices.optic=null; choices.scroll.show()
 	camera=null; choices=null; ticket=null; counterfoil=""; register=null; waybill=false; primary=-1
 	caller=null; still=0.
-	zoom=false; phone=false; hitboxes.clear(); hide()
+	paper=null; pin=Vector2.INF; print_hit=Rect2()
+	holds.clear(); pinned=false; phone=false; hitboxes.clear(); hide()
+
+func hold_zoom(source: int,pressed: bool):
+	if pressed: holds[source]=true
+	else: holds.erase(source)
+	queue_redraw()
 
 func hint_callback(available: bool):
 	if available!=phone:
@@ -77,6 +91,37 @@ func service_visit(face: Node3D,story: Dictionary):
 func parcel(face: Label3D):
 	waybill=true
 	ticket=face
+
+func pin_text() -> String:
+	if pinned: return "收起"
+	if paper==register: return "看登记表"
+	if waybill: return "看面单"
+	return "看工单" if paper is Marker3D else "看箱签"
+
+func follow_paper():
+	var face=register if is_instance_valid(register) else ticket
+	if not is_instance_valid(face): face=null
+	var next=Vector2.INF
+	if face and entry>=1.:
+		var distance=camera.global_position.distance_to(face.global_position)
+		if distance<(3.6 if waybill or face==register else 2.5):
+			next=Point.project(self,camera,face)
+			# The physical peephole masks the corners and the subtitle band.
+			if next.is_finite() and (next.distance_to(size*Vector2(.5,.445))>size.y*.432 or next.y>size.y*.64):
+				next=Vector2.INF
+	if paper==face and pin==next: return
+	if paper!=face or not next.is_finite():
+		pinned=false
+		if hovered==INSPECT: hovered=-1
+	paper=face; pin=next
+	if pin.is_finite():
+		var center=get_global_transform_with_canvas().affine_inverse()*camera.unproject_position(face.global_position)
+		print_hit=Rect2(center-Vector2(104,44),Vector2(208,182)).expand(pin) if waybill else Rect2(center-Vector2(55,40),Vector2(110,94)).expand(pin)
+	queue_redraw()
+
+func on_paper(at: Vector2) -> bool:
+	if not pin.is_finite() or not holds.is_empty(): return false
+	return pin.distance_squared_to(at)<34.*34. or Point.tag(pin,pin_text()).grow(7).has_point(at) or print_hit.has_point(at)
 
 func _process(delta):
 	if not visible or not is_instance_valid(camera): return
@@ -117,6 +162,7 @@ func _process(delta):
 	if entry<1.:
 		entry=minf(1.,entry+delta*6.)
 		frame.material.set_shader_parameter("aperture",entry)
+	follow_paper()
 
 func response_cap(index: int) -> String:
 	if not Pad.active: return "E" if choices.rows.size()==2 else str(index+1)
@@ -149,6 +195,7 @@ func _draw():
 	var font=get_theme_default_font()
 	hitboxes.clear()
 	var y=size.y-63.
+	if pin.is_finite() and holds.is_empty(): Point.paint(self,pin,pin_text(),hovered==INSPECT,pinned)
 	var comparing=is_instance_valid(ticket) and ticket.is_visible_in_tree() and not counterfoil.is_empty() and not waybill
 	if comparing and zoom:
 		preload("res://scripts/campaign/repair_ticket.gd").remembered(self,counterfoil,Vector2(50,size.y*.41))
@@ -190,7 +237,7 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key==KEY_SHIFT:
-			zoom=event.pressed; queue_redraw(); return true
+			hold_zoom(KEY_SHIFT,event.pressed); return true
 		if not event.pressed or event.echo: return false
 		hovered=-1
 		if key==KEY_Q: activate(-2); return true
@@ -206,12 +253,16 @@ func input(event: InputEvent) -> bool:
 		var index=-1
 		for hit in hitboxes:
 			if hit[0].has_point(at): index=hit[1]; break
+		if event is InputEventMouseButton and event.pressed: follow_paper()
+		if index==-1 and on_paper(at): index=INSPECT
 		if index!=hovered:
 			hovered=index; queue_redraw()
 			if index>=0: choices.select(index)
 		if event is InputEventMouseButton:
-			if event.button_index==MOUSE_BUTTON_RIGHT or (event.button_index==MOUSE_BUTTON_LEFT and (index==-3 or not event.pressed)):
-				zoom=event.pressed; queue_redraw()
+			if event.button_index==MOUSE_BUTTON_LEFT and index==INSPECT and event.pressed:
+				pinned=not pinned; queue_redraw()
+			elif event.button_index==MOUSE_BUTTON_RIGHT or (event.button_index==MOUSE_BUTTON_LEFT and (index==-3 or not event.pressed)):
+				hold_zoom(event.button_index,event.pressed)
 			elif event.button_index==MOUSE_BUTTON_LEFT and event.pressed: activate(index)
 		return true
 	return false

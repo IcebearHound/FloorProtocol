@@ -23,6 +23,7 @@ var navigation=preload("res://scripts/campaign/residential_navigation.gd").new()
 var phone=preload("res://scripts/campaign/phone_ui.gd").new()
 var quickbar: Label
 var stamina: TextureProgressBar
+var markers: Control
 
 
 func setup(chapter,screen: Control):
@@ -30,7 +31,7 @@ func setup(chapter,screen: Control):
 	quickbar=c.label("",16); quickbar.position=Vector2(390,852); quickbar.size=Vector2(1000,40); quickbar.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; screen.add_child(quickbar)
 	stamina=preload("res://scripts/campaign/pixel_status_bar.gd").create("stamina")
 	stamina.max_value=140; screen.add_child(stamina)
-	var markers=preload("res://scripts/campaign/world_markers.gd").new(); markers.chapter=c; markers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); screen.add_child(markers)
+	markers=preload("res://scripts/campaign/world_markers.gd").new(); markers.chapter=c; markers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); screen.add_child(markers)
 
 func open(selected: String="home",sound: bool=true):
 	if c.actions.mandatory(): return

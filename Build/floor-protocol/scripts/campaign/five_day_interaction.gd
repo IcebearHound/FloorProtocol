@@ -133,6 +133,28 @@ func examine(verb: String) -> String:
 	var p=w.c.game.local_player
 	return p.study.hint(p,verb) if is_instance_valid(p) else ""
 
+# Only a pending, readable print may borrow the field click from E. Once
+# examined, the same click belongs to pickup again.
+func field_paper(key: String) -> Label3D:
+	var delivery=w.delivery
+	if key not in [delivery.PACKAGE,delivery.PICKUP,"five_medical_table"]: return null
+	var p=w.c.game.local_player
+	if p.study.phase>0. or p.study.held or not p.study.allowed(p): return null
+	var f=w.c.public.five_day
+	if key=="five_medical_table":
+		if f.event=="D3-02" and is_instance_valid(w.clinic.fittings) and w.tasks_for(key).any(func(task): return task.id=="label") and looking(p,w.c.targets[key]):
+			return w.clinic.fittings.clinic_card
+		return null
+	var ledger=f.get("delivery",{})
+	if key==delivery.PACKAGE:
+		if not ledger.get("visit",{}).get("examined",true) and delivery.seeing_label(p.peer_id,key,delivery.label): return delivery.label
+	else:
+		for row in ledger.get("orders",[]):
+			if row.status!="station": continue
+			if not row.get("station_examined",false) and delivery.seeing_label(p.peer_id,key,delivery.station_label): return delivery.station_label
+			break
+	return null
+
 func hint(key: String) -> String:
 	var event=str(w.c.public.five_day.event)
 	for task in w.tasks_for(key):

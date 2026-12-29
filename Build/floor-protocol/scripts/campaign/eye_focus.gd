@@ -1,6 +1,6 @@
 extends RefCounted
 ## A resident peering at a distant detail. Project through the *same*
-## walking camera: no second view, auto-aim, marked evidence or extra reach.
+## walking camera: no second view, auto-aim or extra reach.
 const POWER=2.75
 const STUDY_PACE=.54
 const IN_TIME=.24
@@ -11,6 +11,7 @@ var phase=0.
 var scale=1.
 var plain=0.
 var projected=0.
+var inspection_time=0.
 
 func allowed(p) -> bool:
 	if p.traversing: return p.shoulder.allowed(p,true)
@@ -26,6 +27,7 @@ func press(p,event: InputEventMouseButton) -> bool:
 		if not latched: held=false
 		return owned
 	if not allowed(p): return false
+	inspection_time=0.
 	latched=not held and p.game.tap_to_study and not event.has_meta(&"field_pad")
 	held=latched or not p.game.tap_to_study or event.has_meta(&"field_pad")
 	return true
@@ -41,6 +43,7 @@ func footing() -> float:
 
 func reset():
 	held=false; latched=false
+	inspection_time=0.
 	phase=0.; scale=1.; projected=0.
 
 # Undo only this lens before a scripted pose (chair, cabinet, rescue,
@@ -56,10 +59,12 @@ func unwind(p):
 	if held and not latched and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): held=false
 
 func apply(p,delta: float,running: bool):
-	if not held and phase==0.: return
+	if not held and phase==0. and inspection_time<=0.: return
 	if running or not allowed(p):
 		reset(); return
-	phase=move_toward(phase,1. if held else 0.,delta/(IN_TIME if held else OUT_TIME))
+	inspection_time=maxf(0.,inspection_time-delta)
+	var studying=held or inspection_time>0.
+	phase=move_toward(phase,1. if studying else 0.,delta/(IN_TIME if studying else OUT_TIME))
 	# Linear travel in log magnification; the same screen motion produces
 	# the same displacement near the reticle at every configured FOV.
 	scale=pow(POWER,-smoothstep(0.,1.,phase))

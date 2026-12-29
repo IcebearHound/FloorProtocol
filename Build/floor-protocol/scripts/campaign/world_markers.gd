@@ -5,6 +5,7 @@ const AMBER=Color("ffd184")
 const INK=Color("0b1014")
 const TEXT_SIZE=16
 const Ink=preload("res://scripts/campaign/field_ink.gd")
+const Point=preload("res://scripts/campaign/inspection_point.gd")
 var trail=preload("res://scripts/campaign/field_trail.gd").new()
 enum Guide { DIRECT, BEYOND_TURN, LOOK }
 var chapter
@@ -14,6 +15,19 @@ var reserved=Rect2()
 var bend=Vector2.INF
 var bend_direction=Vector2.UP
 var contact=Vector2.INF
+var paper_pin=Vector2.INF
+var reading=""
+
+func inspect() -> bool:
+	if reading.is_empty() or not is_visible_in_tree() or not available() or chapter.aim()!=reading: return false
+	var face=chapter.five_day.interaction.field_paper(reading)
+	var p=chapter.game.local_player
+	if not Point.project(self,p.camera,face,p).is_finite(): return false
+	# One short look, then release the walking lens even if the player
+	# turned away. Only the ordinary host observation tick awards a clue.
+	p.study.inspection_time=p.study.IN_TIME+chapter.five_day.delivery.OBSERVE_SECONDS+.2
+	return true
+
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	# Dynamic props (the bag, the lever and the camera) apply their pose
@@ -37,6 +51,8 @@ func _process(_delta):
 	visible=available()
 	bend=Vector2.INF
 	contact=Vector2.INF
+	paper_pin=Vector2.INF
+	reading=""
 	trail.clear()
 	marker_labels.clear()
 	if not visible:
@@ -61,6 +77,12 @@ func _process(_delta):
 		var rider=chapter.rides.riders.get(chapter.game.local_player.peer_id)
 		if rider!=null and chapter.rides.Round.assignment(chapter.public,rider.v.key): busy=true
 		var story=chapter.public.get("five_day",{})
+		if not busy and (story.get("event","")=="D3-02" or not story.get("delivery",{}).get("orders",[]).is_empty()) and chapter.five_day.enabled():
+			var aimed_key=chapter.presentation_aim()
+			var paper=chapter.five_day.interaction.field_paper(aimed_key)
+			if is_instance_valid(paper):
+				paper_pin=Point.project(self,camera,paper,chapter.game.local_player)
+				if paper_pin.is_finite(): reading=aimed_key
 		var reveal=not busy and story.get("event","")=="D2-04" and story.get("world",{}).get("actors",{}).get("alley_figure",{}).get("phase","") in ["wall","turn"]
 		if reveal and not chapter.five_day.alley.running_out(chapter.game.local_player):
 			# Look towards the third pool of light, don't walk into it.
@@ -413,7 +435,9 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 func _draw():
 	if not is_instance_valid(chapter) or not is_instance_valid(chapter.game.local_player): return
 	if not available(): return
-	if contact.is_finite():
+	if paper_pin.is_finite():
+		Point.paint(self,paper_pin,"看箱签" if reading=="five_medical_table" else "看面单",true)
+	elif contact.is_finite():
 		draw_arc(contact,11.,0,TAU,36,Color("0b1014be"),4.,true)
 		draw_arc(contact,11.,0,TAU,36,AMBER,1.8,true)
 	if trail.badge.is_finite() or not trail.strokes.is_empty():
