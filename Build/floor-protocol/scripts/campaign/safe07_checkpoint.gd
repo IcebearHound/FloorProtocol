@@ -8,7 +8,7 @@ const Layers=preload("res://scripts/render_layers.gd")
 const AMBER=Color("ffaf34")
 const STOP=Color("ff3824")
 const PASS=Color("28e476")
-var stock=Cast.new()
+var stock: Cast
 var signals={}
 var tray: Node3D
 var slip: Node3D
@@ -22,6 +22,10 @@ var passage: Node3D
 var chamber_light: SpotLight3D
 
 func fit(bay,world):
+	# Cast is a Node3D, not a RefCounted resource. The shared lamp materials
+	# are still used after fitting, so retain it for exactly this world's life.
+	stock=Cast.new()
+	world.add_child(stock,false,Node.INTERNAL_MODE_BACK)
 	var glass=ShaderMaterial.new()
 	glass.shader=Glass
 	glass.set_shader_parameter("wash",Cast.BEADS)

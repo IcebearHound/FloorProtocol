@@ -8,6 +8,7 @@ var close_device={"drain_frames":0,"viewport_draw_calls":0,"draw_ms":0.,"peak_dr
 var draw_started_us=0
 var street_reader
 var held_files=0
+var checkpoint_stock: WeakRef
 
 # Inspect the actual Forward+ target, not allocation counters (which also
 # include CCTV and deferred frees). Never read pixels or touch the tree here.
@@ -75,6 +76,8 @@ func run():
 
 func close_after_entry():
 	if check(game.phase=="playing" and is_instance_valid(game.local_player),"apartment ready for quality switches"):
+		if check(game.world.checkpoint and is_instance_valid(game.world.checkpoint.stock),"checkpoint cast ready"):
+			checkpoint_stock=weakref(game.world.checkpoint.stock)
 		game.set_physics_process(false)
 		game.local_player.set_physics_process(false)
 		game.campaign.paused=true
@@ -216,5 +219,6 @@ func _finalize():
 			check(close_spans.has("release_targets") and close_device.viewport_draw_calls==0,"drain device resources without drawing hidden viewports")
 		print("CLOSE_DEVICE ",JSON.stringify(close_device))
 		check(not street_reader or not street_reader.thread.is_started(),"all street work joined before finalization")
+		if checkpoint_stock: check(checkpoint_stock.get_ref()==null,"checkpoint cast released with the world")
 		check(close_spans.has("final_sync") and not is_instance_valid(game),"normal teardown released the game and synchronized the renderer")
 		print("CLOSE_TREE_MS ",elapsed," failures=",failures.size()," spans_ms=",JSON.stringify(close_spans))
