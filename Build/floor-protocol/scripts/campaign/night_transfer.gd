@@ -1,0 +1,444 @@
+extends RefCounted
+## E-02 has one real platform and multiple passenger views. The world keeps
+## custody of the toolbox, cards and seats; the host keeps each journey.
+const Line=preload("res://scripts/campaign/night_junction.gd")
+const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Motion=preload("res://scripts/pad_motion.gd")
+const Items=preload("res://scripts/campaign/physical_items.gd")
+const SURVIVAL=["revive_hold","offer_echo","answer_echo","release_life","recall","retry","save","menu","pause_vote","leave"]
+var _owner: WeakRef
+var e:
+	get: return _owner.get_ref() if _owner else null
+var c:
+	get: return e.c
+var controls={}
+var first_load=true
+var serial=-1
+var gaze=Vector2.ZERO
+var sent=0.
+var stick=Vector2.ZERO
+var projection={}
+var cinema_id=-1
+var frame=0.
+var receipt=0.
+var lens
+var consist
+var beacon
+
+func setup(evac):
+	_owner=weakref(evac)
+	controls.clear()
+	serial=-1; cinema_id=-1; projection={}; first_load=true
+
+static func junction(view: Dictionary) -> Dictionary:
+	if view.get("stage","")!="home" or view.get("five_day",{}).get("event","")!="E-02": return {}
+	return view.five_day.world.get("evacuation",{}).get("junction",{})
+
+static func choosing(f: Dictionary) -> bool:
+	return f.event=="E-02" and f.done.has("terminal") and not f.done.has("train") and f.world.evacuation.has("junction")
+
+func current() -> Dictionary:
+	return junction(c.model.data if c.game.authority else c.public)
+
+func identity(id: int) -> String:
+	return e.identity(c.public,id)
+
+func initialize(s: Dictionary,f: Dictionary):
+	if f.event!="E-02": return
+	if not s.has("junction"):
+		s.junction=Line.make(int(c.model.data.seed))
+		# A save already past the dry plunger retains its door and seat.
+		if s.observed_train or f.done.has("train"):
+			while Line.train(s.junction)!=Line.SAFE: s.junction.wave+=1
+	var j=s.junction
+	if first_load:
+		first_load=false
+		if not s.arrived: j.film={}
+	if s.boarded:
+		Line.register(j,s.manifest.keys())
+		if float(s.ride_seconds)>=35. and not s.arrived and j.people.is_empty(): Line.first_stops(j,s.manifest)
+	elif f.done.has("terminal"): Line.register(j,s.live.values())
+
+func roster_ready(s: Dictionary) -> bool:
+	if not s.has("junction"): return true
+	return s.junction.people.is_empty() and s.junction.crew.keys().all(func(key): return key in s.live.values())
+
+func guard(task: String,s: Dictionary) -> String:
+	var j=s.get("junction",{})
+	if task=="train":
+		if j.is_empty() or j.delay>0.: return "黄线后等车停稳。"
+		if Line.train(j)!=Line.SAFE: return "车里不对劲，先别开门。"
+	if task in ["board","medical"] and not roster_ready(s):
+		return "还有人没回站台。等队友回来再点名。"
+	if task=="arrive" and (not Line.projected(j,s.manifest) or not Line.gathered(j,s.manifest,alive())):
+		return "还有人没通过接应闸。"
+	return ""
+
+func alive() -> Array:
+	var result=[]
+	for id in c.game.players:
+		if id!=1 and not c.ready_peers.has(id): continue
+		var p=c.game.players[id]
+		if not p.downed and not p.captured and p.health>0: result.append(c.member_tokens.get(id,""))
+	return result
+
+func set_phase(p,phase: String):
+	if phase==p.rail_phase: return
+	p.rail_phase=phase
+	p.velocity=Vector3.ZERO; p.target_pos=p.position
+	p.campaign_pose_history.clear()
+	if phase=="":
+		p.trail_accepted_at=-1.
+		if p.local: p.consume_jump()
+	else:
+		p.inventory.bag_open=false
+		p.avatar.moving=false
+		if p.local: p.pace.reset()
+
+func bind_players(j: Dictionary):
+	for id in c.game.players:
+		var row=j.get("people",{}).get(identity(id),{})
+		var phase="film" if not j.get("film",{}).is_empty() else row.get("phase","")
+		set_phase(c.game.players[id],phase)
+
+func blocked(p,action: String) -> bool:
+	if action in SURVIVAL: return false
+	return not p.rail_phase.is_empty() or (e and current().get("people",{}).has(identity(p.peer_id)))
+
+func announce():
+	bind_players(current())
+	e.w.commit()
+
+func train_input(code: int) -> bool:
+	if not choosing(c.public.five_day): return false
+	var j=junction(c.public)
+	if j.delay<=0. and code in [KEY_E,KEY_Q]:
+		c.request("night_train",str(int(j.wave)),"open" if code==KEY_E else "pass")
+	return true
+
+func train_action(id: int,p,j: Dictionary,token: String,value: String,command: String):
+	if not choosing(c.model.data.five_day) or j.delay>0. or value!=str(int(j.wave)): return
+	if j.people.has(token) or p.traversing or p.hidden or p.lift_riding or p.monitor: return
+	if not Items.aimed(p,c.targets.get("five_evac_train"),4.6): return
+	var who=e.w.request_context(id,"train_door")
+	if who.is_empty(): return
+	var kind=Line.train(j)
+	if command=="pass":
+		Line.roll(j,Line.rejection(kind))
+	elif command=="open":
+		if kind==Line.SAFE:
+			e.w.finish_task("E-02","train",who)
+			return
+		Line.open_room(j,token,kind,-1)
+		Line.roll(j,"车门关了。%s 没回来。"%p.name_tag.left(10))
+	else: return
+	announce()
+
+func request(id: int,action: String,value: String,command: String):
+	if not e or not c.game.authority or not c.active or c.paused or c.failure or c.game.phase!="playing": return
+	var j=current()
+	var token=c.member_tokens.get(id,"")
+	var p=c.game.players.get(id)
+	if j.is_empty() or not j.crew.has(token) or not is_instance_valid(p) or p.downed or p.captured or p.revive_target: return
+	var s=e.state()
+	if action=="night_train":
+		train_action(id,p,j,token,value,command)
+		return
+	if action=="night_rescue":
+		var patient=c.game.players.get(int(value))
+		if not is_instance_valid(patient) or not patient.downed or p.hidden or p.lift_riding or p.monitor: return
+		var target=c.member_tokens.get(patient.peer_id,"")
+		if str(int(j.people.get(target,{}).get("serial",-1)))!=command: return
+		if not s.boarded and (p.traversing or p.global_position.distance_to(c.ORIGIN+e.entry)>5.): return
+		if Line.rendezvous(j,token,target): announce()
+		return
+	var row=j.people.get(token,{})
+	if row.is_empty(): return
+	if action=="night_seen":
+		var film=j.film
+		if film.is_empty() or value!=str(int(film.serial)) or film.t<Line.MOVIE or film.seen.has(token): return
+		film.seen[token]=true
+		c.sync_state()
+		return
+	if action!="night_step" or value!=str(int(row.serial)): return
+	if row.phase=="stop" and row.age>=Line.OPEN:
+		if command=="pass":
+			row.phase="leaving"; row.age=0.
+			row.d=minf(row.d,.78)
+		elif command=="exit": Line.disembark(j,token)
+		else: return
+		announce()
+	elif row.phase=="escape" and command=="valve":
+		var room=j.rooms[row.room]
+		if Trial.valve(row,room):
+			room.marks+=1
+			announce()
+
+func accept(id: int,key: int,axis: Vector2,look: Vector2,run: bool):
+	if not e or not axis.is_finite() or not look.is_finite(): return
+	var p=c.game.players.get(id)
+	var token=c.member_tokens.get(id,"")
+	var row=current().get("people",{}).get(token,{})
+	if row.get("serial",-1)!=key or row.get("phase","")==Line.SAFE or not is_instance_valid(p) or p.downed: return
+	controls[token]={"age":0.,"key":key,"axis":axis.limit_length(1.),"look":look.clamp(Vector2(-PI,-1.44),Vector2(PI,1.44)),"run":run}
+
+func simulate(j: Dictionary,dt: float) -> bool:
+	var groups={}
+	var changed=false
+	var people={}
+	for id in c.game.players:
+		if id!=1 and not c.ready_peers.has(id): continue
+		var token=c.member_tokens.get(id,"")
+		var row=j.people.get(token,{})
+		var p=c.game.players[id]
+		if row.is_empty() or p.downed or row.phase==Line.SAFE: continue
+		people[token]=p
+		if row.room!="":
+			if not groups.has(row.room): groups[row.room]=[]
+			groups[row.room].append(row)
+	# A branch with nobody conscious cannot run away during rescue or load.
+	for key in groups:
+		var r=j.rooms[key]
+		r.t+=dt
+		Trial.chase(groups[key],r,dt)
+	for token in people:
+		var p=people[token]
+		var row=j.people[token]
+		row.age+=dt
+		row.hurt=maxf(0.,row.hurt-dt)
+		row.guard=maxf(0.,row.guard-dt)
+		var packet=controls.get(token,{})
+		var axis=Vector2.ZERO
+		if packet.get("key",-1)==row.serial:
+			packet.age+=dt
+			if packet.age<=.31 and not p.revive_target:
+				axis=packet.axis
+				row.yaw=packet.look.x; row.pitch=packet.look.y
+		var room=j.rooms.get(row.room,{})
+		var previous=row.step
+		var blocked_lane=Trial.move(row,room,axis,packet.get("run",false),dt)
+		if row.phase=="leaving":
+			if row.age>=Line.LEAVE:
+				Line.start(j,token,int(row.cursor)+1,"stop")
+				changed=true
+			continue
+		if row.phase=="stop":
+			if row.d>2.:
+				Line.disembark(j,token)
+				changed=true
+			continue
+		if row.phase=="gate":
+			if row.d>7.68:
+				Line.start(j,token,int(row.cursor),Line.SAFE)
+				changed=true
+			continue
+		if Trial.collect(row,room): changed=true
+		if p.revive_target:
+			row.guard=3.
+			# A close pursuer cannot stay inside the helper during the
+			# contact animation and down both people on the first step.
+			if room.kind in ["ward","claim"]:
+				room.d=maxf(-4.4,row.d-3.68)
+				room.x=row.x
+		if Trial.threat(row,room,row.step>previous,blocked_lane,dt) and row.guard<=0.:
+			Trial.repel(row,room)
+			c.vitals.damage(p,Trial.HIT[room.kind])
+		elif not p.downed and row.d>=Trial.LENGTH[room.kind] and Trial.open(room):
+			Line.escaped(j,token)
+			changed=true
+	return changed
+
+func tick(s: Dictionary,dt: float):
+	var j=s.junction
+	j.delay=maxf(0.,j.delay-dt)
+	var reached=s.boarded and float(s.ride_seconds)>=35.
+	var changed=false
+	if reached and j.people.size()!=s.manifest.size():
+		Line.first_stops(j,s.manifest)
+		changed=true
+	if not j.people.is_empty():
+		# Don't tunnel through a hook or a stack during a slow load frame.
+		var steps=maxi(1,ceili(dt/.04))
+		for i in steps:
+			if simulate(j,dt/steps): changed=true
+	if reached:
+		var gathered=Line.gathered(j,s.manifest,alive())
+		if not gathered and not j.film.is_empty():
+			j.film={}; changed=true
+		elif gathered and j.film.is_empty():
+			j.film={"serial":Line.next(j),"t":0.,"seen":{}}
+			changed=true
+		elif gathered:
+			j.film.t=minf(Line.MOVIE,j.film.t+dt)
+			if Line.projected(j,s.manifest):
+				var id=int(c.game.players.keys()[0])
+				var who={"id":id,"station":"train_interior","token":identity(id),"online":c.game.players.keys(),"all_here":true}
+				c.model.data.five_day.holds.arrive={"actor":id,"station":"train_interior","progress":35.0}
+				e.w.finish_task("E-02","arrive",who)
+				return
+	if changed: announce()
+	else: bind_players(j)
+
+# The local aim is immediate. Translation is only predicted between two
+# host updates; no collision, trigger, clock or damage comes from a client.
+func turn(delta: Vector2):
+	gaze-=delta
+	gaze.x=wrapf(gaze.x,-PI,PI)
+	gaze.y=clampf(gaze.y,-1.44,1.44)
+
+func target(j: Dictionary,p):
+	if p.downed or p.revive_target or not p.rail_phase in ["","stop","gate",Line.SAFE]: return null
+	var first=null
+	for id in c.game.players:
+		var ally=c.game.players[id]
+		if not ally.downed or j.people.get(identity(id),{}).get("phase","")!="escape": continue
+		if c.vitals.caller(ally): continue
+		if is_instance_valid(c.game.spectator) and id==c.game.spectator.target_id: return ally
+		if not first or (not ally.fully_dead() and (first.fully_dead() or ally.rescue_left<first.rescue_left)): first=ally
+	return first
+
+func rescue_hint(j: Dictionary,p) -> String:
+	var ally=target(j,p)
+	if not ally: return ""
+	var row=j.people[identity(ally.peer_id)]
+	var where=Line.TITLES[j.rooms[row.room].kind]
+	var state="信号中断" if ally.fully_dead() else "倒地 · %d 秒"%ceili(ally.rescue_left)
+	if p.rail_phase.is_empty() and p.global_position.distance_to(c.ORIGIN+e.entry)>5.:
+		return "%s %s   ·   去 07 号门接入救援"%[ally.name_tag.left(8),state]
+	var key="↑" if Motion.active else "R"
+	return "%s %s   ·   %s 赶往%s救援"%[ally.name_tag.left(8),state,key,where]
+
+func input(event: InputEvent,p) -> bool:
+	if not e or c.paused or c.failure or not e.active(c.public): return false
+	if p.downed or event.is_action("pause") or event.is_action("fullscreen"): return false
+	var pressed=event is InputEventKey and event.pressed and not event.echo
+	var key=(event.physical_keycode if event.physical_keycode else event.keycode) if pressed else 0
+	var j=junction(c.public)
+	if j.is_empty(): return false
+	if key==KEY_R:
+		var ally=target(j,p)
+		if ally:
+			var row=j.people[identity(ally.peer_id)]
+			c.request("night_rescue",str(ally.peer_id),str(int(row.serial)))
+			return true
+	if p.rail_phase in ["",Line.SAFE]: return false
+	if p.rail_phase=="film": return true
+	if c.vitals.input(event): return true
+	if event is InputEventMouseMotion and c.game.pointer.gameplay(): p.screen_look(event.screen_relative)
+	if key in [KEY_E,KEY_Q] and not p.revive_target and c.game.pointer.gameplay():
+		var row=j.people.get(identity(p.peer_id),{})
+		if row.get("phase","")=="stop": c.request("night_step",str(int(row.serial)),"exit" if key==KEY_E else "pass")
+		elif key==KEY_E and row.get("phase","")=="escape": c.request("night_step",str(int(row.serial)),"valve")
+	return true
+
+func local_tick(dt: float):
+	if not e: return
+	var j=junction(c.public)
+	if j.is_empty(): return
+	var p=c.game.local_player
+	if not is_instance_valid(p): return
+	var row=j.people.get(identity(p.peer_id),{})
+	if row.is_empty() or row.phase==Line.SAFE or p.downed:
+		serial=-1; projection={}
+		return
+	if serial!=row.serial:
+		serial=int(row.serial); gaze=Vector2(row.yaw,row.pitch)
+		sent=0.; projection=row.duplicate()
+	var active=c.game.pointer.gameplay() and not c.game.ui_block and not p.revive_target
+	var axis=Motion.walk() if active else Vector2.ZERO
+	var sprint=Input.is_action_pressed("sprint") and active
+	if c.game.authority:
+		accept(p.peer_id,serial,axis,gaze,sprint)
+		return
+	sent-=dt
+	if sent<=0. or stick!=axis:
+		c._night_stride.rpc_id(1,c.session_clock_epoch,serial,axis,gaze,sprint)
+		sent=.05
+	stick=axis
+	projection.yaw=gaze.x; projection.pitch=gaze.y; projection.age=row.age; projection.phase=row.phase
+	Trial.move(projection,j.rooms.get(row.room,{}),axis,sprint,minf(.075,dt))
+	var from=Trial.point(projection); var to=Trial.point(row)
+	Trial.place(projection,to if from.distance_squared_to(to)>1. else from.lerp(to,minf(1.,dt*6.)))
+
+func contact(p,patient) -> bool:
+	if not e: return false
+	var j=current()
+	if j.is_empty(): return false
+	var a=j.people.get(identity(p.peer_id),{})
+	var b=j.people.get(identity(patient.peer_id),{})
+	return Trial.contact(a,b,j.rooms.get(a.get("room",""),{}))
+
+func difference(p,ally) -> Vector3:
+	if not e: return Vector3.INF
+	var j=current()
+	var a=j.get("people",{}).get(identity(p.peer_id),{})
+	var b=j.get("people",{}).get(identity(ally.peer_id),{})
+	if a.get("phase","")!="escape" or a.room!=b.get("room",""): return Vector3.INF
+	return Vector3(b.x-a.x,0,a.d-b.d).rotated(Vector3.UP,p.yaw-a.yaw)
+
+func visuals(s: Dictionary,delta: float):
+	if not e: return
+	var j=junction(c.public)
+	if j.is_empty():
+		if lens or beacon or consist: clear()
+		return
+	bind_players(j)
+	var g=c.game
+	var p=g.local_player
+	if not is_instance_valid(p): return
+	var suspended=c.paused or c.failure or g.phase!="playing" or g.campaign_loading.busy
+	var show=not suspended and not g.ui_block
+	var dt=clampf(delta,0.,.12) if not suspended else 0.
+	var platform=choosing(c.public.five_day)
+	if platform and not consist:
+		consist=preload("res://scripts/campaign/night_train.gd").new()
+		e.train_frame.add_child(consist)
+		consist.install(e)
+	if consist: consist.sync(e,j,platform,dt)
+	var observing=p.rail_phase==Line.SAFE or p.fully_dead()
+	var person=p
+	if observing and is_instance_valid(g.spectator):
+		var tracked=g.players.get(g.spectator.target_id)
+		if tracked: person=tracked
+	var token=identity(person.peer_id)
+	var row=j.people.get(token,{})
+	var on_stage=not row.is_empty()
+	if not s.boarded and not beacon and (platform or not j.people.is_empty()):
+		beacon=preload("res://scripts/campaign/night_guide.gd").new()
+		c.ui.add_child(beacon)
+		beacon.open()
+	if beacon:
+		beacon.platform(self,j,p,show and not on_stage and not p.downed and not observing and not s.boarded,dt)
+	if not on_stage or not show:
+		if lens: lens.suspend()
+		return
+	if not lens:
+		lens=preload("res://scripts/campaign/night_lens.gd").new()
+		c.add_child(lens)
+		lens.install()
+	if not j.film.is_empty():
+		if cinema_id!=j.film.serial:
+			cinema_id=int(j.film.serial)
+			frame=0.; receipt=0.
+		frame=minf(Line.MOVIE,frame+dt)
+		receipt-=dt
+		# A late peer actually watches the ending, rather than joining the
+		# host's last frame. Wait for both the screen and the authority clock.
+		if frame>=Line.MOVIE and j.film.t>=Line.MOVIE and receipt<=0. and not j.film.seen.has(token):
+			c.request.call_deferred("night_seen",str(cinema_id))
+			receipt=.65
+	var camera=row.duplicate()
+	if not observing and not p.downed and serial==row.serial:
+		camera.yaw=gaze.x; camera.pitch=gaze.y
+		if not g.authority and not projection.is_empty():
+			Trial.place(camera,Trial.point(projection))
+	lens.present(self,j,token,person,camera,observing,dt)
+
+func clear():
+	if e and is_instance_valid(e.c) and is_instance_valid(e.c.game):
+		for p in e.c.game.players.values(): set_phase(p,"")
+	for object in [lens,beacon,consist]:
+		if is_instance_valid(object): object.queue_free()
+	lens=null; beacon=null; consist=null
+	controls.clear(); projection={}
+	serial=-1; cinema_id=-1

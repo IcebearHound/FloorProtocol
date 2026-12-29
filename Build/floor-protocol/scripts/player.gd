@@ -47,6 +47,7 @@ var health=100.0
 var impact=preload("res://scripts/campaign/impact_hold.gd").new()
 var submerged=false
 var lost=false
+var rail_phase=""
 
 func restrained() -> bool:
 	return lost or submerged or impact.left>0. or (hidden and hide_cabinet.has("hunter"))
@@ -208,7 +209,7 @@ func prepare_viewmodel(node: Node):
 	for child in node.get_children(): prepare_viewmodel(child)
 
 func free_remote_walk() -> bool:
-	if lost: return false
+	if lost or rail_phase!="": return false
 	if perch.active() and perch.rider: return false
 	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and collision_mask==9
 
@@ -469,6 +470,9 @@ func step_pivot(delta: float):
 # cabinet slot. Scripted camera moves and UI dragging are not mouse input.
 func screen_look(motion: Vector2):
 	if game.invert_y: motion.y=-motion.y
+	if rail_phase!="":
+		if not downed and not revive_target: game.campaign.five_day.evacuation.journey.turn(motion*game.sensitivity)
+		return
 	if lost:
 		game.campaign.five_day.air.lost.turn(motion*game.sensitivity)
 		return
@@ -532,6 +536,11 @@ func _physics_process(delta):
 		shoulder.unwind(self)
 		if pace.latched or pace.seconds>0.:
 			if game.ui_block or not game.pointer.gameplay() or downed or hidden or captured or traversing or lift_riding: pace.reset()
+	# The body stays at its doorway/seat. Only the branch accepts steps.
+	if rail_phase!="":
+		velocity=Vector3.ZERO
+		if local: consume_jump()
+		return
 	if local and turn_phase<1. and not restrained(): step_pivot(delta)
 	if (perch.active() or perch.amount>0.) and perch.physics(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self,delta): return

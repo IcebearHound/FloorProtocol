@@ -364,7 +364,8 @@ const ACTION_WORDS={
 	"E-02/terminal":"到右侧终端接通引导灯",
 	"E-02/route":"向接应员出示检修图",
 	"E-02/medical":"交伤情卡，一起点名",
-	"E-02/train":"按下没有掌印一侧的开门键",
+	"E-02/train":"放走异常车，按接应车上没有掌印的开门键",
+	"E-02/arrive":"凭票下车，全员通过蓝灯闸",
 	"E-02/board":"带上工具箱，全员登车"
 }
 
@@ -905,6 +906,12 @@ static func special_guard(model,event_id: String,task_id: String,who: Dictionary
 	if key=="D5-05/correction" and f.branches.get("broadcast_choice")=="descend" and not f.done.has("back"): return result(false,"正式频道已更新：车站未开放。请从未封锁的路线返回卫生间。")
 	if key=="D5-06/bar" and not who.get("pressure_held",false): return result(false,"先压稳盖板，单人可踩住止挡再取横杆。")
 	if key=="D5-06/release" and int(who.id)!=int(f.injury.get("actor",0)) and not who.get("assisting",false): return result(false,"靠近伤者肩侧才能协助挣脱。")
+	if event_id=="E-02" and f.world.get("evacuation",{}).has("junction"):
+		var trip=f.world.evacuation
+		var line=preload("res://scripts/campaign/night_junction.gd")
+		if task_id=="train" and (trip.junction.delay>0. or line.train(trip.junction)!=line.SAFE): return result(false,"接应车还没停稳。")
+		if task_id=="board" and not trip.junction.people.is_empty(): return result(false,"等队员回站台。")
+		if task_id=="arrive" and not line.projected(trip.junction,trip.manifest): return result(false,"等全员通过接应闸。")
 	if key=="E-02/board" and not f.items.get("medical_record",false): return result(false,"先将伤情记录交给医务人员。")
 	return result(true,"")
 
@@ -1078,8 +1085,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-07/dress": f.injury.treated=true; items.medical_kit=false
 		"D5-07/record": items.medical_record=true; evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d，前臂咬伤，已使用密封用品包扎；交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
 		"E-01/radio": evidence(model,"dawn_broadcast","电池收音机正式频道","06:00，第"+f.codes.batch+"批，维护段"+f.codes.section+"，黄线后先核验。当次识别信息："+f.codes.answer+"。目的地SAFE-07。")
-		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","开往 SAFE-07。黄线亮到了 07 号门，门内传来敲击声。")
-		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","实际列车停在轨道上，目的地与车厢编号已和终端交叉核对。")
+		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门。接应车里不该有人、积水或红灯笼。按没有掌印的开门键。")
+		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","开关压了下去。手印还留在另一边的玻璃上。")
 	return effects
 
 static func owns_flashlight(data: Dictionary,who: Dictionary) -> bool:

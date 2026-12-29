@@ -12,6 +12,7 @@ const Call=preload("res://scripts/campaign/yellow_line_call.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
 var lane
 var transfer
+var journey=preload("res://scripts/campaign/night_transfer.gd").new()
 var route=preload("res://scripts/campaign/five_day_evacuation_route.gd").new()
 var observation=preload("res://scripts/campaign/five_day_evacuation_observation.gd").new()
 var receiver=preload("res://scripts/campaign/five_day_station_receiver.gd").new()
@@ -121,6 +122,7 @@ func setup(world):
 	lane.build(self,steps,junction)
 	transfer=preload("res://scripts/campaign/transfer_station.gd").new()
 	transfer.build(self,counter.position)
+	journey.setup(self)
 	observation.setup(self)
 func build_checkpoint():
 	# The two desk lamps wash the staff and the actual phone and terminal.
@@ -271,6 +273,7 @@ func initialize():
 	for id in c.game.players:
 		var token=c.member_tokens.get(id,"")
 		if not token.is_empty(): state().live[str(id)]=token
+	journey.initialize(state(),f)
 func identity(view: Dictionary,id: int) -> String:
 	if c.member_tokens.has(id): return c.member_tokens[id]
 	if is_instance_valid(c.game.local_player) and c.game.local_player.peer_id==id: return c.game.reconnect_token.sha256_text()
@@ -307,7 +310,9 @@ func input(event: InputEvent) -> bool:
 		else: c._access_request.rpc_id(1,"access_A02_Bathroom_down")
 		return true
 	return false
-func travel(s: Dictionary) -> float: return Departure.displacement(float(s.get("ride_seconds",0)))
+func travel(s: Dictionary) -> float:
+	if not s.get("boarded",false) and s.has("junction"): return journey.Line.displacement(s.junction)
+	return Departure.displacement(float(s.get("ride_seconds",0)))
 func restore_passenger(id: int):
 	if not c.game.authority or not state().get("boarded",false) or state().get("arrived",false): return
 	var p=c.game.players.get(id)
@@ -320,6 +325,7 @@ func aboard(p) -> bool:
 	return not p.downed and not p.hidden and (not p.traversing or state().get("boarded",false)) and interior.has_point(p.global_position-c.ORIGIN-Vector3(travel(state()),0,0))
 func all_aboard() -> bool:
 	if c.game.players.is_empty(): return false
+	if not state().get("boarded",false) and not journey.roster_ready(state()): return false
 	for p in c.game.players.values():
 		if not aboard(p): return false
 	var injured=c.model.data.five_day.injury.get("token","")
@@ -416,6 +422,9 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if task in ["batch","route","answer","terminal","train"]:
 		var reason=Checks.mismatch(task,s,f,c.member_tokens.values())
 		if not reason.is_empty(): return reason
+	if task in ["train","board","medical","arrive"]:
+		var why=journey.guard(task,s)
+		if why!="": return why
 	if task=="train": return Release.check(self,id)
 	if task=="answer" and Call.phase(f,c.model.data.total_time)!="reply": return "挂断来电，用登记号码回拨社区。"
 	if task=="medical":
@@ -442,12 +451,12 @@ func effect(event: String,task: String,id: int):
 			s.boarded=true; s.departed=true
 			for peer in c.game.players: s.manifest[c.member_tokens.get(peer,"")]=true
 			ride.prepare(); route.stow()
-		"arrive": s.arrived=true; release_passengers()
+		"arrive": s.arrived=true; journey.clear(); release_passengers()
 	if task in ["batch","route","answer","terminal","train"]:
 		var source={"batch":"five_evac_receiver","route":"five_evac_receiver","answer":"five_evac_phone","terminal":"five_evac_terminal","train":"five_evac_train"}[task]
 		var title={"batch":"接应员证件","route":"入口段号","answer":"社区回电","terminal":"站内终端","train":"车身铭牌"}[task]
 		w.Rules.evidence(c.model,"evac_"+task,title,Checks.content(source,s,f))
-func release_passengers():
+func release_passengers(notify:=true):
 	if not is_instance_valid(c) or not is_instance_valid(c.game):
 		transit_masks={}; return
 	for p in c.game.players.values(): ride.release(p)
@@ -455,7 +464,7 @@ func release_passengers():
 		var p=c.game.players.get(id)
 		if not is_instance_valid(p): continue
 		p.traversing=false; p.collision_mask=transit_masks[id]; p.velocity=Vector3.ZERO; p.campaign_pose_history.clear()
-		if c.game.authority and id!=1 and c.game.multiplayer.has_multiplayer_peer(): c._evacuation_release.rpc_id(id)
+		if notify and c.game.authority and id!=1 and c.game.multiplayer.has_multiplayer_peer() and id in c.game.multiplayer.get_peers(): c._evacuation_release.rpc_id(id)
 	transit_masks={}
 func tick(delta: float):
 	if not active(c.model.data): return
@@ -473,6 +482,7 @@ func tick(delta: float):
 			if is_instance_valid(lane): lane.scan(p,token,row,f,s,dt)
 			if observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01:
 				row["clear"]=minf(3.,float(row.get("clear",0))+dt)
+	if f.event=="E-02" and not s.boarded: journey.tick(s,dt)
 	if f.event=="E-02" and s.boarded and not s.arrived:
 		ride.prepare()
 		var present={}
@@ -484,8 +494,12 @@ func tick(delta: float):
 			if signature!=waiting_signature:
 				waiting_signature=signature
 				for peer in c.game.players: c.send_message(int(peer),"转运暂停：等待已登记队员用原身份重连。伤情、座位与物资均保留，不会将伤势转给替代队员。")
+			if s.ride_seconds>=35: journey.tick(s,dt)
 			return
 		waiting_signature=""
+		if s.ride_seconds>=35:
+			journey.tick(s,dt)
+			return
 		if not all_aboard(): return
 		s.ride_seconds=minf(35,float(s.ride_seconds)+dt)
 		Stranger.tick(self,s,dt)
@@ -500,10 +514,7 @@ func tick(delta: float):
 			p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO; p.position=ride.point(index,float(s.ride_seconds)); p.target_pos=p.position; p.last_safe=p.position
 			if peer!=1 and c.game.multiplayer.has_multiplayer_peer() and transit_pulse<=0: c._evacuation_pose.rpc_id(peer,p.position)
 		if transit_pulse<=0: transit_pulse=.1
-		if s.ride_seconds>=35:
-			var id=int(c.game.players.keys()[0]); var who={"id":id,"station":"train_interior","token":c.member_tokens.get(id,""),"online":c.game.players.keys(),"all_here":true}
-			f.holds.arrive={"actor":id,"station":"train_interior","progress":35.0}
-			w.finish_task("E-02","arrive",who)
+		if s.ride_seconds>=35: journey.tick(s,dt)
 func visuals(delta: float=0):
 	if not is_instance_valid(props): return
 	var visible=active(c.public); var s=c.public.get("five_day",{}).get("world",{}).get("evacuation",{})
@@ -544,7 +555,7 @@ func visuals(delta: float=0):
 		if f.event!="E-01": layers[c.targets.five_evac_sign]=0
 	for body in train_frame.find_children("*","PhysicsBody3D",true,false): layers[body]=solid_layer
 	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
-	if not visible or offset>0.: door_open=0.; doors_initialized=false
+	if not visible or offset!=0.: door_open=0.; doors_initialized=false
 	elif not doors_initialized: door_open=opening; doors_initialized=true
 	elif not c.paused: door_open=move_toward(door_open,opening,maxf(0,delta)*1.25)
 	if visible: keepsake.sync(float(s.get("ride_seconds",0.)),door_open)
@@ -563,6 +574,9 @@ func visuals(delta: float=0):
 		for record in train_parts:
 			record.source.hide()
 			for body in record.layers: layers[body]=0
+	# Keep a real stop in the gap between trains, even at the compact stop.
+	var relative=entry.x-offset if not s.get("boarded",false) else entry.x
+	if bar.position.x!=relative: bar.position.x=relative
 	layers[bar]=1 if visible and (door_open<.99 or s.get("boarded",false)) else 0
 	for body in layers:
 		if body.collision_layer!=layers[body]: body.collision_layer=layers[body]
@@ -594,7 +608,9 @@ func visuals(delta: float=0):
 	else:
 		if is_instance_valid(stranger): stranger.hide()
 		if is_instance_valid(windows): windows.stop()
+	journey.visuals(s,delta)
 func restore():
+	journey.clear()
 	visuals_initialized=false; visuals_active=false
 	route.clear_hands()
 	if is_instance_valid(lane) and is_instance_valid(lane.gate_mark): lane.gate_mark.show()
@@ -605,7 +621,9 @@ func restore():
 	lane=null; transfer=null
 	receiver.restore()
 	ride.restore()
-	release_passengers()
+	# On unload the transport may already be closed. The next location
+	# owns its own baseline, even when the old peer ids were retained.
+	release_passengers(false)
 	observation.sessions={}
 	for viewport in observation.views:
 		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -662,4 +680,4 @@ static func valid(s: Variant) -> bool:
 	if s.car!="HY-07-"+s.batch or s.boarded!=s.departed: return false
 	if s.boarded and (s.manifest.is_empty() or s.medical.is_empty() or not s.observed_train): return false
 	if not s.boarded and (seconds!=0 or not s.manifest.is_empty()): return false
-	return not s.arrived or (s.boarded and seconds>=35)
+	return (not s.arrived or (s.boarded and seconds>=35)) and preload("res://scripts/campaign/night_junction.gd").valid(s)

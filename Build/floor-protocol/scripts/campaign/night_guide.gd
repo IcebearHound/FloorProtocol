@@ -1,0 +1,196 @@
+extends Control
+## One small paper transfer, one current action. The player reads the
+## actual name and lamps outside; the HUD never labels a candidate true.
+const Line=preload("res://scripts/campaign/night_junction.gd")
+const Trial=preload("res://scripts/campaign/night_trial.gd")
+const Ink=preload("res://scripts/registry_skin.gd")
+const Motion=preload("res://scripts/pad_motion.gd")
+const BASE=Color("071417e8")
+const PAPER=Color("ecdcac")
+const DARK=Color("182828")
+const JADE=Color("186663")
+const WHITE=Color("fff5db")
+const DIM=Color("b2c9bc")
+const WARN=Color("ff9371")
+const COOL=Color("99eadd")
+const GOLD=Color("fdc36e")
+var phase=""
+var title=""
+var prompt=""
+var rescue=""
+var ticket={}
+var urgent=false
+var wave=-1
+var due=0.
+var time=0.
+var hud=true
+var watching=false
+var people=""
+var health=0
+var limit=100
+var progress=-1.
+var field=""
+var cinema=0.
+
+func open():
+	mouse_filter=MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hide()
+
+func platform(route,j,p,allowed: bool,dt: float):
+	time+=dt
+	if not allowed: hide(); return
+	rescue=route.rescue_hint(j,p)
+	if not rescue.is_empty():
+		title="紧急呼叫"
+		prompt=rescue
+		urgent=true
+	else:
+		var e=route.e
+		var s=route.c.public.five_day.world.evacuation
+		var missing=j.crew.keys().filter(func(t): return not t in s.get("live",{}).values()).size()
+		var near=p.global_position.distance_squared_to(route.c.ORIGIN+e.entry)<46.
+		if not near: hide(); return
+		if missing:
+			title="等候重连"; prompt="缺少 %d 位原队员，不能代替他们登车。"%missing
+			urgent=true
+		elif not j.people.is_empty():
+			var names=[]
+			for key in j.people:
+				var room=j.rooms.get(j.people[key].room,{})
+				if not room.is_empty(): names.append(Line.TITLES[room.kind])
+			title="等候归队"
+			prompt="队友正在"+ "、".join(names.slice(0,2))+"找出口"
+			urgent=false
+		elif route.choosing(route.c.public.five_day):
+			if wave!=j.wave:
+				wave=int(j.wave); due=time+Line.CHANGE
+			title="07 号门   /   第 %02d 班"%(wave+1)
+			prompt=j.notice if j.notice!="" and time<due and j.delay>0. else "X  放走这班   ·   RT  按没有掌印的一侧" if Motion.active else "Q  放走这班   ·   E  按没有掌印的一侧"
+			urgent=j.delay>0.
+		else: hide(); return
+	phase="platform"
+	show(); queue_redraw()
+
+func sync(route,j: Dictionary,row: Dictionary,room: Dictionary,p,observer: bool,t: float):
+	phase=row.phase if j.film.is_empty() else "film"
+	if phase=="leaving": phase="stop"
+	cinema=t
+	watching=observer
+	time=row.age
+	ticket=Line.sign_at(j)
+	people=""
+	rescue=""
+	hud=not p.downed and not p.revive_target and not route.c.vitals.view.busy()
+	health=ceili(p.health); limit=ceili(p.max_health())
+	progress=-1.; urgent=false
+	var exit_key="RT" if Motion.active else "E"
+	var skip_key="X" if Motion.active else "Q"
+	if phase in ["gate","stop","safe"]:
+		var n=j.people.values().filter(func(r): return r.phase==Line.SAFE).size()
+		people="到站   %d / %d"%[n,j.crew.size()]
+		if not observer: rescue=route.rescue_hint(j,p)
+	match phase:
+		"stop":
+			title="第 %02d 站"%(int(row.cursor)+1)
+			prompt="车门关闭，驶向下一站" if row.phase=="leaving" else "开门中" if row.age<Line.OPEN else "%s  下车       %s  留在车上"%[exit_key,skip_key]
+		"gate":
+			title="接应通道"
+			prompt="穿过蓝灯闸，别落下同伴"
+		"safe":
+			title="已到站"
+			prompt="等全队到齐"
+		"escape":
+			title=Line.TITLES[room.kind]
+			prompt=Trial.instruction(row,room)
+			if Motion.active and prompt.begins_with("E  "): prompt="RT  "+prompt.substr(3)
+			urgent=row.hurt>.04
+			match room.kind:
+				"veil":
+					progress=minf(1.,Trial.lantern(room)/3.21)
+					urgent=urgent or Trial.lantern(room)>2.47
+				"flood":
+					progress=minf(1.,Trial.depth(room)/1.59)
+					urgent=urgent or progress>.74
+				"kiln":
+					progress=minf(1.,Trial.furnace(room)/3.56)
+					urgent=urgent or Trial.furnace(room)>2.2 and not Trial.shelter(row,room)
+				"ward":
+					urgent=urgent or not Trial.watched([row],room)
+	show(); queue_redraw()
+
+func text_at(at: Vector2,words: String,px: int,col: Color,width: int=-1,face=Ink.BODY):
+	draw_string(face,at,words,HORIZONTAL_ALIGNMENT_CENTER if width>=0 else HORIZONTAL_ALIGNMENT_LEFT,width,px,col)
+
+func tag(y: float,label: String,accent: Color):
+	var span=ceili(Ink.BODY.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x)+58
+	var x=(size.x-span)*.5
+	draw_rect(Rect2(x,y,span,52),BASE)
+	draw_rect(Rect2(x,y,4,52),accent)
+	text_at(Vector2(x,y+34),label,21,accent,span)
+
+func draw_stub():
+	var right=289.
+	var path=PackedVector2Array([Vector2(0,0)])
+	for n in 13: path.append(Vector2(right-5.*(n%2),n*9.))
+	path.append(Vector2(0,108))
+	draw_colored_polygon(path,PAPER)
+	draw_rect(Rect2(0,0,6,108),JADE)
+	draw_rect(Rect2(8,0,2,108),JADE)
+	for n in 7: draw_line(Vector2(222,5+n*15),Vector2(222,13+n*15),JADE,1.)
+	text_at(Vector2(26,26),"接 应 票     /     下 车 站",15,JADE)
+	text_at(Vector2(24,64),ticket.name,30,DARK)
+	text_at(Vector2(26,93),"%s盏圆灯"%["两" if ticket.count==2 else "三"],18,DARK)
+	for n in ticket.count:
+		draw_arc(Vector2(123+n*28,86),8,0.,TAU,32,JADE,3.,true)
+	draw_rect(Rect2(233,10,37,37),JADE)
+	text_at(Vector2(233,37),"07",21,PAPER,37,Ink.INDEX)
+	for n in 11:
+		draw_rect(Rect2(233+n*3.6,57,1. if n%3 else 2.,36),DARK)
+
+func _draw():
+	var w=size.x
+	var h=size.y
+	if phase=="platform":
+		var accent=WARN if urgent else GOLD
+		var span=maxf(478.,Ink.BODY.get_string_size(prompt,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+54.)
+		draw_set_transform(Vector2((w-span)*.5,99))
+		draw_rect(Rect2(0,0,span,83),BASE)
+		draw_rect(Rect2(0,0,4,83),accent)
+		text_at(Vector2(0,28),title,17,accent,int(span))
+		text_at(Vector2(0,62),prompt,19,WHITE,int(span))
+		return
+	if phase=="film":
+		draw_rect(Rect2(0,0,w,h*.106),Color.BLACK)
+		draw_rect(Rect2(0,h*.894,w,h*.107),Color.BLACK)
+		if cinema>7.82:
+			var alpha=smoothstep(7.82,8.63,cinema)*(1.-smoothstep(9.39,10.24,cinema))
+			text_at(Vector2(1,h*.954+2),"SAFE-07    /    地面接应处",24,Color(Color.BLACK,alpha),int(w))
+			text_at(Vector2(0,h*.954),"SAFE-07    /    地面接应处",24,Color(WHITE,alpha),int(w))
+		return
+	if watching: return
+	if phase=="stop":
+		draw_set_transform(Vector2(38,43),-.027)
+		draw_stub()
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_rect(Rect2(38,43,238,76),BASE)
+		draw_rect(Rect2(38,43,4,76),WARN if urgent else COOL)
+		text_at(Vector2(59,76),title,23,WHITE)
+		if phase=="escape":
+			draw_rect(Rect2(60,95,137,4),Color("394641"))
+			draw_rect(Rect2(60,95,137*health/float(limit),4),WARN if health<=45 else COOL)
+			text_at(Vector2(205,103),str(health),16,DIM,-1,Ink.INDEX)
+		else: text_at(Vector2(59,104),"SAFE-07",17,DIM,-1,Ink.INDEX)
+	if people!="":
+		draw_rect(Rect2(w-216,43,178,49),BASE)
+		text_at(Vector2(w-216,75),people,19,COOL,178)
+	if rescue!="": tag(h*.224,rescue,WARN)
+	if not hud: return
+	var y=h-132.
+	if phase=="stop": tag(y,"%s   ·   %s"%[title,prompt],WHITE)
+	elif phase!="safe": tag(y,prompt,WARN if urgent else WHITE)
+	if progress>=0.:
+		draw_rect(Rect2(w*.5-129,y+58,258,4),BASE)
+		draw_rect(Rect2(w*.5-129,y+58,258*progress,4),WARN if urgent else GOLD)
+	draw_circle(Vector2(w*.5,h*.5),1.75,Color(1,1,.85,.68))

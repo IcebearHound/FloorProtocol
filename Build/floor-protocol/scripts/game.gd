@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.23.0-dev.20261229"
-# All peers board the same lift before the landing clock can start.
-const NETWORK_PROTOCOL = 116
+const VERSION = "0.24.0-dev.20261229"
+# Passenger branches use epoch-bound input and acknowledge the reception film.
+const NETWORK_PROTOCOL = 118
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -750,6 +750,12 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 	if resume_token==reconnect_token or resume_token in connection_tokens.values() or (is_instance_valid(campaign) and campaign.enabled and not campaign.token_available(id,resume_token)):
 		_message.rpc_id(id,"该战役身份仍在线，或缺少有效重连凭证。请使用独立客户端身份。",8)
 		return
+	if is_instance_valid(campaign) and campaign.enabled and campaign.model.data.get("stage","")=="home" and campaign.model.data.get("five_day",{}).get("event","")=="E-02":
+		var transfer=campaign.model.data.five_day.world.get("evacuation",{})
+		var reserved=transfer.get("manifest",{}) if transfer.get("boarded",false) else transfer.get("junction",{}).get("crew",{})
+		if (transfer.get("boarded",false) or reserved.size()>=8) and not reserved.has(resume_token.sha256_text()):
+			_message.rpc_id(id,"接应车已经点名。请用原身份重连，或等全员到达 SAFE-07 后加入。",12)
+			return
 	if is_instance_valid(campaign) and campaign.enabled and not load("res://scripts/campaign/neighborhood_layout.gd").night_admission(campaign,resume_token):
 		_message.rpc_id(id,"正在夜袭，入口修复后可加入。本夜已参加的身份可使用原凭证重连。",12)
 		return
@@ -972,6 +978,8 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if phase=="playing" and is_instance_valid(local_player) and not ui_block and not campaign_loading.busy:
+		if campaign.active and campaign.public.get("five_day",{}).get("event","")=="E-02" and campaign.five_day.evacuation.journey.input(event,local_player):
+			get_viewport().set_input_as_handled(); return
 		if is_instance_valid(spectator) and spectator.input(event):
 			get_viewport().set_input_as_handled(); return
 		if not campaign.paused and not campaign.failure:

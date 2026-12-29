@@ -37,6 +37,8 @@ func stage_task(id: String,station: String,target: String) -> bool:
 	if not await focus_on(target): return false
 	if id=="train":
 		var side=e.Release.wet_side(s())
+		var trip=preload("res://dev/qa_night_trip.gd")
+		if not check(await trip.pass_impostors(c),"only the empty train releases"): return false
 		await point_at(e.transfer.release.switches[-side].seat)
 	await take()
 	return await wait_for(func(): return c.public.five_day.done.has(id),"real action "+id,8.)
@@ -95,7 +97,7 @@ func play_scene():
 		var car=c.ORIGIN+Vector3(e.entry.x,e.entry.y,e.interior.get_center().z)
 		mark_player(c.ready_peers.keys()[0],car+Vector3(-.75,.04,0))
 		mark_player(1,car+Vector3(.42,.04,0))
-	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",50.): return
+	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",85.): return
 	if not check(s().manifest.size()==2 and s().seats.size()==2 and same_call(),"actual pair assigned two seats, no extra seat"): return
 	var index=e.ride.slot(c.public,p.peer_id)
 	if not await wait_for(func():return s().ride_seconds>=6.,"card reaches patient",12.): return
@@ -136,7 +138,13 @@ func play_scene():
 	if return_trip:
 		if not check(s().watch.near==0. and e.stranger.returned,"the ticket clerk never approached the two seats"): return
 	await shot("clear")
-	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"both clients recover controls on arrival",55.): return
+	var trip=preload("res://dev/qa_night_trip.gd").new()
+	var arrival=func():
+		trip.advance(c)
+		return c.public.stage=="intake" and not p.traversing
+	var reached=await wait_for(arrival,"both clients recover controls after walking through the right gate and viewing the handoff",85.)
+	trip.release()
+	if not reached: return
 	check(s().arrived and s().manifest.size()==2 and s().watch.gone>=0.,"arrival preserves the real passenger count and outcome")
 	# The first stage update already drives input, before any new peer
 	# motion or a second action can refresh it.

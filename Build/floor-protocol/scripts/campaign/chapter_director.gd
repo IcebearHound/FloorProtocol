@@ -1366,11 +1366,12 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
-	if action in ["five_letter","five_cast","five_seventh"] and epoch<0: return
+	if (action in ["five_letter","five_cast","five_seventh"] or action.begins_with("night_")) and epoch<0: return
+	if active and game.players[id].rail_phase!="" and action not in ["retry","save","menu","pause_vote","leave"] and epoch<0: return
 	if epoch>=0:
 		var p=game.players[id]
 		if epoch!=session_clock_epoch or not ready_peers.has(id) or not look.is_finite(): return
-		if active and not paused and not failure and not p.restrained() and not p.downed and not p.hidden and not p.traversing and not p.lift_riding and not life_view.sleeping and furniture.session(id).is_empty():
+		if active and not paused and not failure and p.rail_phase=="" and not p.restrained() and not p.downed and not p.hidden and not p.traversing and not p.lift_riding and not life_view.sleeping and furniture.session(id).is_empty():
 			if revision!=p.trail_revision: return
 			p.yaw=look.x; p.target_yaw=p.yaw; p.pitch=clampf(look.y,-1.4,1.4); p.crouching=crouch
 	perform(id,action,value,station)
@@ -1411,6 +1412,12 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if active and _five_day!=null and game.players.has(id) and model.data.get("five_day",{}).get("event","")=="E-02":
+		var journey=five_day.evacuation.journey
+		if action in ["night_train","night_rescue","night_step","night_seen"]:
+			journey.request(id,action,value,station)
+			return
+		if journey.blocked(game.players[id],action): return
 	if active and game.players.has(id) and game.players[id].perch.active() and action not in ["retry","save","menu","pause_vote","leave"]: return
 	if action=="five_wake":
 		if active: five_day.air.lost.back(self,id,value)
@@ -2455,7 +2462,13 @@ func update_stage(force: bool=false):
 		access.c=self; access.reset()
 		var trace=load("res://scripts/campaign/loading_trace.gd").new("map")
 		if is_instance_valid(map):
-			if map_kind=="home" and kind=="intake": game.campaign_loading.crossing("intake","槐荫里")
+			if map_kind=="home" and kind=="intake":
+				# Clients receive the new map, not the authority's arrive effect.
+				# Retire the optical stage and the seat before replacing that map.
+				if _five_day!=null:
+					five_day.evacuation.journey.clear()
+					five_day.evacuation.release_passengers()
+				game.campaign_loading.crossing("intake","槐荫里")
 			map.queue_free()
 		var path="res://scenes/safe07_intake.tscn" if kind=="intake" else home_scene
 		map=game.campaign_loading.take_map(path)
@@ -3368,13 +3381,19 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key not in ["handbook","pause"]: open_panel(modal_key)
 
 func send_pose(p):
-	if p.lost or rides.riders.has(p.peer_id): return
+	if p.lost or p.rail_phase!="" or rides.riders.has(p.peer_id): return
 	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history,Engine.get_physics_frames())
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _drone_command(epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 	var id=multiplayer.get_remote_sender_id()
 	if active and ready_peers.has(id): aircraft.steer(id,epoch,motion,pan,boost)
+
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func _night_stride(epoch: int,serial: int,axis: Vector2,gaze: Vector2,sprint: bool):
+	var id=multiplayer.get_remote_sender_id()
+	if not game.authority or not active or paused or failure or epoch!=session_clock_epoch or not ready_peers.has(id): return
+	if _five_day!=null: five_day.evacuation.journey.accept(id,serial,axis,gaze,sprint)
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _lost_stride(epoch: int,serial: int,axis: Vector2,gaze: Vector2,playing: bool):
@@ -3395,7 +3414,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	var id=multiplayer.get_remote_sender_id()
 	if epoch!=session_clock_epoch or not ready_peers.has(id) or not game.players.has(id): return
 	var p=game.players[id]
-	if p.restrained(): return
+	if p.restrained() or p.rail_phase!="": return
 	if revision!=p.trail_revision or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var now=Time.get_ticks_msec()/1000.0
 	if p.perch.active():

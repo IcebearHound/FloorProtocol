@@ -92,10 +92,11 @@ func present(c,p):
 		observed=0; mode="wipe" if v.team_downed() else "down"
 		var closest=null
 		for ally in g.players.values():
-			if ally.downed: continue
-			if not closest or p.position.distance_to(ally.position)<p.position.distance_to(closest.position): closest=ally
+			if ally.downed or not v.offset(p,ally).is_finite(): continue
+			if not closest or v.offset(p,ally).length()<v.offset(p,closest).length(): closest=ally
 		if closest:
-			other=closest.name_tag; distance=p.position.distance_to(closest.position)
+			other=closest.name_tag; distance=v.offset(p,closest).length()
+		else: distance=-1.
 	elif patient:
 		observed=0; mode="recall" if spent else "choice"; other=patient.name_tag
 		can_offer=v.can_offer(p); cost=int(v.LOAN)
@@ -105,12 +106,12 @@ func present(c,p):
 	elif mode!="safe" or now>=receipt_until:
 		var nearest=null
 		for ally in g.players.values():
-			if not ally.downed: continue
-			if not nearest or p.position.distance_to(ally.position)<p.position.distance_to(nearest.position): nearest=ally
+			if not ally.downed or not v.offset(p,ally).is_finite(): continue
+			if not nearest or v.offset(p,ally).length()<v.offset(p,nearest).length(): nearest=ally
 		if not nearest:
 			if visible: clear()
 			return
-		var diff=nearest.position-p.position
+		var diff=v.offset(p,nearest)
 		mode="find"; observed=0; other=nearest.name_tag
 		spent=nearest.fully_dead(); left=ceili(nearest.rescue_left)
 		distance=diff.length(); elevation=diff.y
@@ -194,6 +195,8 @@ func _draw():
 		plus(Vector2(46,39),CORAL)
 		if mode=="wipe":
 			text_at("无人可救援  ·  放弃后可重试",89,47,19,WHITE)
+		elif distance<0.:
+			text_at("已向其他站台发出救援信号",89,47,19,WHITE)
 		else:
 			text_at("最近的同伴",89,32,21,WHITE)
 			text_at(short(other),89,61,17,DIM)

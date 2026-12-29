@@ -1,0 +1,159 @@
+extends RefCounted
+## Coordinates are metres across the aisle (x) and towards the exit (d).
+## The server collides the exact same gaps, pillars and luggage rendered
+## in the visible set. Prediction uses move() but never advances a hazard.
+const RUN=4.45
+const WALK=2.78
+const LENGTH={"hooks":16.,"veil":24.,"flood":19.,"ward":19.,"kiln":23.,"claim":19.}
+const WIDTH={"hooks":1.63,"veil":1.63,"flood":1.63,"ward":2.05,"kiln":3.45,"claim":3.54}
+const LANES=[-1.12,0.,1.12]
+const ARCH=[4.,8.,12.]
+const GAPS=[[0,2,1],[1,0,2],[2,1,0],[1,2,0],[2,0,1],[0,1,2]]
+const COVERS=[4.,10.,16.,20.6]
+const STACKS=[Rect2(-1.35,3.4,2.7,1.5),Rect2(.1,7.,3.4,1.8),Rect2(-3.5,11.3,3.45,1.6),Rect2(-1.22,14.7,2.44,1.5)]
+const VALVES=[Vector2(1.46,4.),Vector2(-1.46,11.)]
+const HIT={"hooks":44.,"veil":55.,"flood":36.,"ward":50.,"kiln":46.,"claim":50.}
+
+static func point(p: Dictionary) -> Vector2: return Vector2(p.x,p.d)
+static func place(p: Dictionary,at: Vector2):
+	p.x=at.x; p.d=at.y
+static func view(p: Dictionary) -> Vector2: return Vector2.UP.rotated(float(p.yaw)+PI)
+static func gap(room: Dictionary,i: int) -> float:
+	return LANES[GAPS[int(room.variant)][i]]
+static func shade(room: Dictionary,i: int) -> float:
+	return room.side*(1. if i%2==0 else -1.)*2.05
+static func key_point(room: Dictionary) -> Vector2: return Vector2(-room.side*2.61,6.03 if room.side<0. else 9.86)
+static func open(room: Dictionary) -> bool:
+	return room.kind!="flood" and room.kind!="claim" or (room.kind=="flood" and room.marks==2) or (room.kind=="claim" and room.marks==1)
+static func lantern(room: Dictionary) -> float: return fmod(room.t,5.4)
+static func furnace(room: Dictionary) -> float: return fmod(room.t,4.15)
+static func depth(room: Dictionary) -> float:
+	return clampf(.18+room.t*.151-room.marks*.98,.12,1.94) if room.marks<2 else .12
+static func valve(p: Dictionary,room: Dictionary) -> bool:
+	return room.kind=="flood" and room.marks<2 and point(p).distance_to(VALVES[int(room.marks)])<=1.65
+# The metal tag briefly pins the porter to the far stack. Without that
+# breathing space it can intercept the only aisle as the tag is touched.
+static func collect(p: Dictionary,r: Dictionary) -> bool:
+	if r.kind!="claim" or r.marks or point(p).distance_to(key_point(r))>=1.03: return false
+	r.marks=1; r.t=0.
+	return true
+
+static func pinned(r: Dictionary) -> bool:
+	return r.kind=="claim" and r.marks and r.t<1.91
+
+static func shelter(p: Dictionary,room: Dictionary) -> bool:
+	for i in COVERS.size():
+		if absf(p.d-COVERS[i])<1.42 and absf(p.x-shade(room,i))<1.18: return true
+	return false
+static func wall(room: Dictionary,pos: Vector2) -> bool:
+	if room.kind=="claim":
+		for rect in STACKS:
+			if rect.grow(.225).has_point(pos): return true
+	elif room.kind=="kiln":
+		for i in COVERS.size():
+			if absf(pos.y-COVERS[i])<1.28 and absf(pos.x-signf(shade(room,i))*.76)<.39: return true
+	return false
+
+static func contact(a: Dictionary,b: Dictionary,room: Dictionary) -> bool:
+	if a.get("phase","")!="escape" or a.room!=b.get("room",""): return false
+	var offset=point(b)-point(a)
+	if offset.length()>2.3 or (offset.length()>.26 and view(a).dot(offset.normalized())<.55): return false
+	for n in 10:
+		if wall(room,point(a)+offset*(n*.1)): return false
+	return true
+
+# Return a collision kind only. Authority applies hits and moves the victim.
+static func move(p: Dictionary,room: Dictionary,stick: Vector2,sprint: bool,dt: float) -> bool:
+	if p.phase in ["safe","leaving"] or stick.length_squared()<.001: return false
+	if p.phase=="stop" and p.age<.88: return false
+	var dir=Vector2(stick.x,-stick.y).limit_length(1.).rotated(p.yaw)
+	var speed=RUN if sprint else WALK
+	var a=point(p); var b=a+dir*dt*speed
+	if p.phase in ["stop","gate"]:
+		b.y=clampf(b.y,-.42,2.36 if p.phase=="stop" else 8.4)
+		b.x=clampf(b.x,-2.84,2.84)
+		if p.phase=="stop" and b.y>1.13 and absf(b.x)>.83:
+			if a.y>1.13: b.x=clampf(b.x,-.83,.83)
+			else: b.y=1.13
+		if p.phase=="gate" and b.y>6.5: b.x=clampf(b.x,-.95,.95)
+	else:
+		var k=room.kind
+		b.y=clampf(b.y,-.45,LENGTH[k]+.12)
+		b.x=clampf(b.x,-WIDTH[k],WIDTH[k])
+		if k=="flood" and room.marks<2:
+			b.y=minf(b.y,VALVES[int(room.marks)].y+1.32)
+		if k=="hooks":
+			for i in ARCH.size():
+				if a.y<=ARCH[i] and b.y>ARCH[i] and absf(b.x-gap(room,i))>.51: return true
+		if wall(room,Vector2(b.x,a.y)): b.x=a.x
+		if wall(room,b): b.y=a.y
+		if b.y>LENGTH[k]-.6 and (absf(b.x)>1.05 or not open(room)): b.y=LENGTH[k]-.6
+	p.step+=a.distance_to(b)
+	place(p,b)
+	return false
+
+static func watched(people: Array,room: Dictionary) -> bool:
+	for person in people:
+		var offset=point(room)-point(person)
+		if view(person).dot(offset.normalized())>.81 and absf(person.pitch)<.88: return true
+	return false
+
+static func chase(people: Array,room: Dictionary,dt: float):
+	var k=room.kind
+	if k not in ["ward","claim"] or people.is_empty(): return
+	var target=people[0]; var at=point(room)
+	for p in people:
+		if point(p).distance_to(at)<point(target).distance_to(at): target=p
+	if k=="ward" and watched(people,room): return
+	if pinned(room):
+		place(room,at.move_toward(Vector2(-2.53,15.64),dt*9.4))
+		return
+	# The porter is made of torn baggage tags. It can pass through the
+	# luggage, unlike the owner of the ticket. Sprint and circle it.
+	var speed=5.65 if k=="ward" else 3.24 if room.marks else 1.38
+	if room.t>.95:
+		if target.guard>.35 and point(target).distance_to(at)<1.72: return
+		place(room,at.move_toward(point(target),speed*dt))
+
+static func threat(p: Dictionary,room: Dictionary,moved: bool,blocked: bool,dt: float) -> bool:
+	match room.kind:
+		"hooks": return blocked
+		"veil":
+			# A small input grace covers the last footfall at the bell.
+			p.noise=p.noise+dt if moved and lantern(room)>3.21 else maxf(0.,p.noise-dt*3.)
+			return p.noise>.23
+		"flood": return depth(room)>1.59
+		"kiln": return furnace(room)>3.56 and not shelter(p,room)
+		"ward","claim": return not pinned(room) and point(room).distance_to(point(p))<.85
+	return false
+
+static func repel(p: Dictionary,room: Dictionary):
+	p.hurt=.82; p.guard=2.4; p.noise=0.
+	match room.kind:
+		"hooks": p.d=maxf(0.,p.d-1.7)
+		"veil": p.d=maxf(0.,p.d-2.8)
+		"flood": room.t=maxf(0.,room.t-3.6)
+		"ward": room.d=p.d-4.6
+		"claim": room.d=maxf(-4.,p.d-4.2); room.x=-p.x
+
+static func instruction(p: Dictionary,room: Dictionary) -> String:
+	var close=p.d>=LENGTH[room.kind]-2.4
+	if close and open(room): return "穿过中央的蓝灯门"
+	match room.kind:
+		"hooks": return "看地上的影子，穿过没有垂手的缺口"
+		"veil":
+			var t=lantern(room)
+			return "盖头掀起来了，别动" if t>3.21 else "铃响了，停步" if t>2.47 else "往前走，听见铃声就停"
+		"flood":
+			if room.marks==2: return "水在退，冲向蓝灯门"
+			if valve(p,room): return "E  打开泄水阀"
+			return "找右手边的黄阀，别让水漫过头" if room.marks==0 else "再开前面左手边的黄阀"
+		"ward": return "盯住它，倒退到蓝灯门" if watched([p],room) else "回头！看着它，它才会停"
+		"kiln":
+			if furnace(room)>2.2: return "别出蓝光" if shelter(p,room) else "汽笛！快躲进柱后的蓝光"
+			return "沿蓝光穿过厂房，汽笛响时躲到柱后"
+		"claim":
+			if pinned(room): return "它被行李牌弹开了，快跑！"
+			if room.marks: return "甩开搬运工，带着行李牌冲向蓝灯门"
+			return "绕开搬运工，碰到悬空的金色行李牌"
+	return ""

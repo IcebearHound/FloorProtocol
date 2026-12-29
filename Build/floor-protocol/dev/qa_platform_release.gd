@@ -79,6 +79,16 @@ func run(game) -> bool:
 	var s=e.state()
 	var side=e.Release.wet_side(s)
 	var switches=tr.release.switches
+	await aim(switches[side].seat.global_position+Vector3.UP*.498)
+	var trip=preload("res://dev/qa_night_trip.gd")
+	if "--preview-trials" in OS.get_cmdline_user_args():
+		var focus=game.pointer
+		game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+		game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
+		var ok=await trials(s,switches[-side].seat)
+		game.pointer=focus
+		if not ok: return false
+	elif not await trip.pass_impostors(c,shot,true): return false
 	await aim(switches[side].seat.global_position)
 	await frames(8)
 	await shot("knock")
@@ -99,3 +109,42 @@ func run(game) -> bool:
 	if not tr.release.print_node.visible or c.notice.text==e.Release.OCCUPIED: return false
 	print("B10 open=",clear," carried=",p.inventory.equipped," valid=",c.model.valid(c.model.data))
 	return clear and s.observed_train and p.inventory.equipped=="evac_toolbox" and c.model.valid(c.model.data)
+
+func trials(s: Dictionary,switch: Node3D) -> bool:
+	var line=e.journey.Line
+	var token=c.member_tokens[1]
+	var trip=preload("res://dev/qa_night_trip.gd")
+	# Force a three-car rotation in the disposable preview. No player
+	# coordinates, injuries, switches or encounter clocks are written.
+	s.junction.seed=1
+	c.five_day.commit()
+	var j=s.junction
+	for kind in line.CARS:
+		var walker=preload("res://dev/qa_night_walk.gd").new()
+		await aim(switch.global_position+Vector3.UP*.479)
+		await frames(7)
+		if c.aim()!="five_evac_train" or line.train(j)!=kind or j.delay>0.: return false
+		await shot("waiting-"+kind)
+		var health=p.health
+		trip.key(c,KEY_E)
+		await frames(3)
+		if p.rail_phase!="escape" or s.observed_train or s.boarded or c.panel.visible:
+			print("B10 wrong door ",kind," aim=",c.aim()," ptr=",c.game.pointer.gameplay()," msg=",c.notice.text)
+			return false
+		var row=j.people[token]; var r=j.rooms[row.room]
+		if r.kind!=kind or not c.model.valid(c.model.data) or e.guard("E-02","board",1)=="": return false
+		await shot("trapped-"+kind)
+		for tick in 2400:
+			if p.downed or c.failure or not j.people.has(token): break
+			if e.journey.Trial.valve(row,r): trip.key(c,KEY_E)
+			walker.keys(walker.axis(row,r))
+			await c.get_tree().physics_frame
+		walker.keys(Vector2.ZERO)
+		await frames(7)
+		var ok=not p.downed and p.health>=health and not j.people.has(token) and j.rooms.is_empty() and p.rail_phase.is_empty() and not s.observed_train and e.bar.collision_layer==1
+		print("PASS " if ok else "FAIL ","walk through ",kind," using real switches, room=",row," health=",p.health)
+		if not ok: return false
+		for i in 310:
+			if j.delay<=0.: break
+			await c.get_tree().physics_frame
+	return line.train(j)==line.SAFE and c.model.valid(c.model.data)

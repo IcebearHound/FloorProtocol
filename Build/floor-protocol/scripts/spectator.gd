@@ -9,16 +9,23 @@ var ribbon
 var remote_feed=false
 
 func observing(p) -> bool:
-	return p.fully_dead()
+	return p.fully_dead() or p.rail_phase=="safe"
 
 func candidates() -> Array:
-	var ids=[]; var fallen=[]
+	var ids=[]; var fallen=[]; var reserve=[]
 	for id in game.players:
 		var p=game.players[id]
-		if p==game.local_player or p.captured or observing(p) or p.death_until>game.state.get("elapsed",0): continue
+		if p==game.local_player or p.captured or p.death_until>game.state.get("elapsed",0): continue
+		if observing(p):
+			# With one person through the gate and one body outside, keep
+			# both cameras useful. These are the physical poses, never
+			# another copy of the observer's own feed.
+			if p.rail_phase=="safe" and game.local_player.fully_dead(): reserve.append(id)
+			elif game.local_player.rail_phase=="safe" and p.fully_dead(): reserve.append(id)
+			continue
 		if p.downed: fallen.append(id)
 		else: ids.append(id)
-	if ids.is_empty(): ids=fallen
+	if ids.is_empty(): ids=fallen if not fallen.is_empty() else reserve
 	ids.sort()
 	return ids
 

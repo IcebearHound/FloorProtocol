@@ -309,7 +309,7 @@ func sync(f: Dictionary,s: Dictionary):
 		train_arrow.modulate=GREEN if can_enter else GOLD
 		var phase="请登车" if can_enter else "开门中" if go else "核验中"
 		if not go and f.done.has("terminal"):
-			phase="等医护" if f.done.has("train") else "门内有人" if alarm else "请按键"
+			phase="等医护" if f.done.has("train") else "门内有人" if alarm else "换车中" if s.get("junction",{}).get("delay",0.)>0. else "选择车次"
 		train_arrow.text="%s车厢 · %s"%[r.plate.carriage,phase]
 	var target=e.c.targets.five_evac_train
 	var at=train_tag.to_global(Vector3(0,1.309,.151))
@@ -344,9 +344,9 @@ func next_step() -> String:
 		if at.x<8.: return "穿过站厅，下楼去站台"
 		if at.x<16.: return "找黄线后的接应员"
 	if f.done.has("medical") and not f.done.has("train"):
-		if e.Space.active(c): return "对准车门，按 E 开门"
+		if e.Space.active(c): return "放走异常车，只上干净的空车"
 		if at.x<e.entry.x-4: return "沿黄线去 07 号门"
-		return "按没有掌印的一侧" if f.world.evacuation.has("knock_at") else "选择一侧开门"
+		return "放走异常车，只上干净的空车"
 	if f.done.has("medical") and f.done.has("train"):
 		return "从亮灯的车门上车"
 	return ""
@@ -370,6 +370,9 @@ func hint(key: String) -> String:
 			"accepted","returned": return "[ E ] 拿起听筒"
 			"reply","redial": return "[ E ] 听社区回电"
 			_: return ""
+	if key=="five_evac_train" and e.journey.choosing(c.public.five_day):
+		if c.public.five_day.world.evacuation.junction.delay>0.: return "等下一列车停稳"
+		return "[ E ] "+verb("train")+"   [ Q ] 放行这班"
 	var action=e.w.interaction.primary(key)
 	var tip="[ Q ] "+LENS[KEYS.find(key)]
 	if action.is_empty(): return tip
@@ -428,6 +431,7 @@ func input(code_value: int) -> bool:
 	var c=e.c
 	var key=c.aim()
 	if key not in KEYS: return false
+	if key=="five_evac_train" and e.journey.train_input(code_value): return true
 	if key=="five_evac_phone":
 		if e.Call.phase(c.public.five_day,c.public.total_time)=="" or (c.public.five_day.done.has("answer") and code_value!=KEY_Q): return true
 	if code_value==KEY_Q or key=="five_evac_phone":

@@ -86,7 +86,7 @@ func deprivation_tick(delta: float):
 	var now=c.survival.clock()
 	for p in c.game.players.values():
 		if p.downed or p.captured or p.death_until>now: continue
-		if c.five_day.tv.cinematic_viewer(p.peer_id): continue
+		if rail_protected(p) or c.five_day.tv.cinematic_viewer(p.peer_id): continue
 		var change=c.Nutrition.health_rate(c.model.data,p.peer_id)*delta
 		if change==0.0: continue
 		# Hit protection delays recovery, never starvation. The regular
@@ -100,10 +100,13 @@ func deprivation_tick(delta: float):
 			p.health=maxf(0.0,p.health+change)
 		if p.health<=0: down(p)
 		remember(p)
+func rail_protected(p) -> bool:
+	return p.rail_phase!="" or (c.active and p.traversing and c.five_day.evacuation.ride.active(c.public))
+
 func nutrition_protected_ids() -> Array:
 	var ids=[]
 	for p in c.game.players.values():
-		if c.five_day.tv.cinematic_viewer(p.peer_id): ids.append(p.peer_id)
+		if rail_protected(p) or c.five_day.tv.cinematic_viewer(p.peer_id): ids.append(p.peer_id)
 	return ids
 func team_downed() -> bool:
 	return not c.game.players.is_empty() and c.game.players.values().all(func(ally): return ally.downed)
@@ -143,11 +146,17 @@ func heal(p,item: String) -> String:
 	if not c.model.spend(item): return "背包里没有这份补给。"
 	p.health=minf(p.max_health(),p.health+catalog.DEFINITIONS[item].heal); remember(p)
 	return "已使用"+catalog.title(item)+"，生命恢复到 %s。"%roundi(p.health)
+func offset(p,ally) -> Vector3:
+	if p.rail_phase=="" and ally.rail_phase=="": return ally.position-p.position
+	return c.five_day.evacuation.journey.difference(p,ally)
+
 func can_reach(p,patient) -> bool:
 	if not is_instance_valid(patient) or patient==p or not patient.downed or p.downed or p.captured or p.hidden or p.lift_riding: return false
 	if c.active and c.five_day.enabled():
 		var f=c.public.five_day
 		if f.event=="D5-06" and f.world.get("hatch_struggle",{}).get("grabbed",false) and int(f.injury.get("actor",0))==p.peer_id: return false
+	if p.rail_phase!="" or patient.rail_phase!="":
+		return c.active and c.five_day.evacuation.journey.contact(p,patient)
 	if p.traversing or p.monitor or p.death_until>c.survival.clock() or p.carrying_cargo() or c.nutrition_view.effects.has(p.peer_id) or p.inventory.bag_open: return false
 	if p.position.distance_to(patient.position)>2.3: return false
 	var direction=patient.position-p.position; direction.y=0
@@ -157,7 +166,7 @@ func target(p):
 	if not is_instance_valid(c) or not is_instance_valid(p): return null
 	var nearest=null; var distance=INF
 	for ally in c.game.players.values():
-		if can_reach(p,ally) and p.position.distance_to(ally.position)<distance: nearest=ally; distance=p.position.distance_to(ally.position)
+		if can_reach(p,ally) and offset(p,ally).length()<distance: nearest=ally; distance=offset(p,ally).length()
 	return nearest
 func reset_actions():
 	for id in attempts.keys(): cancel(id)
@@ -260,7 +269,7 @@ func answer(id: int,from_peer: int,index: int):
 	var p=c.game.players.get(from_peer)
 	var a=attempts[from_peer]
 	if not a.get("loan",false) or a.target!=id or not p or index!=beat(p) or p.revive_echo>=index: return
-	if not can_reach(p,c.game.players.get(id)) or not can_offer(p) or not p.held_item.shows("revival"): return
+	if not can_reach(p,c.game.players.get(id)) or not can_offer(p) or (p.rail_phase=="" and not p.held_item.shows("revival")): return
 	a.progress=minf(a.progress+1.,index*ECHO_TIME/3.)
 	p.revive_echo=index; p.revive_progress=a.progress/ECHO_TIME
 
@@ -290,7 +299,7 @@ func advance(id: int,delta: float):
 	var bare=a.source==Life.COMPRESS
 	if (a.loan and not can_offer(helper)) or (not bare and not a.loan and device_source(c.model.data,helper,patient)!=a.source):
 		cancel(id); return
-	if not helper.held_item.shows("revival" if a.loan or bare else "defibrillator"): return
+	if helper.rail_phase=="" and not helper.held_item.shows("revival" if a.loan or bare else "defibrillator"): return
 	var duration=ECHO_TIME if a.loan else Life.COMPRESS_TIME if bare else REVIVE_TIME
 	a.progress+=delta
 	helper.revive_progress=minf(1.,a.progress/duration)
@@ -311,6 +320,10 @@ func recover(id: int,patient):
 	patient.rescue_left=Life.WINDOW; patient.release_progress=0.
 	if c.enabled: c.Nutrition.revive(c.Nutrition.state(c.model.data,patient.peer_id))
 	patient.downed=false; patient.hurt_until=c.survival.clock()+3; patient.safe_until=c.game.state.elapsed+3
+	if patient.rail_phase=="escape":
+		var journey=c.five_day.evacuation.journey
+		var row=journey.current().people.get(journey.identity(patient.peer_id),{})
+		if not row.is_empty(): row.guard=3.
 	cancel(id)
 	if not c.enabled:
 		c.game.state.rescues+=1

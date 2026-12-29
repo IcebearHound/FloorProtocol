@@ -1018,7 +1018,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step()
 		if not check(float(c.five_day.underground.repair.state().return_age)>=3 and float(c.five_day.underground.repair.state().mark_seen)>=1.5,"actual mechanism completes return and observed marking before certification"): return false
 	var insert=false
-	if event=="E-02" and task_id in ["batch","route","answer","terminal","train","medical"]:
+	if event=="E-02" and task_id=="train":
+		var trip=preload("res://dev/qa_night_trip.gd")
+		if not check(await trip.pass_impostors(c,capture_endpoint,false,step),"send two or three anomalous trains past the actual numbered door"): return false
+	if event=="E-02" and task_id in ["batch","route","answer","terminal","medical"]:
 		var target_id=c.aim()
 		if task_id=="batch":
 			if not check(int(c.five_day.evacuation.receiver.state().get("phase",0))>0,"normal approach behind the stripe triggers the actual staff greeting"): return false
@@ -1048,9 +1051,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step(42)
 			if not check(desk.credential.is_visible_in_tree() and desk.credential.text==c.public.five_day.world.evacuation.sources.staff.credential and c.modal_key=="five_evac_record","readable credential shares the source without auto-accepting"): return false
 			await capture_endpoint("counter-pass")
-		if task_id=="train" and OS.get_environment("FLOOR_PROTOCOL_PLATE_CLOSEUP")=="1":
-			await step(195)
-			if not check(not c.public.five_day.done.has("train") and c.modal_key=="five_evac_record","Q cannot press an opening key"): return false
 		insert=task_id=="answer"
 		if not insert:
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
@@ -3571,8 +3571,10 @@ func dawn_evacuation_route():
 		var cabin_inspect=OS.get_environment("FLOOR_PROTOCOL_QA_CARRIAGE")=="1"
 		var cabin_phases=[2.5,12.,33.]
 		var card_captured=false
-		for i in 2400:
+		var trip=preload("res://dev/qa_night_trip.gd").new()
+		for i in 5000:
 			if c.public.stage=="intake" or c.failure: break
+			trip.advance(c)
 			await step()
 			if cabin_inspect and c.public.stage=="home" and not cabin_phases.is_empty() and float(c.public.five_day.world.evacuation.ride_seconds)>=cabin_phases[0]:
 				var mark=cabin_phases.pop_front()
@@ -3583,7 +3585,8 @@ func dawn_evacuation_route():
 				card_captured=true
 				if not await train_ride_assertions(true): return
 				await capture_endpoint("train-card-returned")
-		if not check(c.public.stage=="intake" and c.public.five_day.world.evacuation.arrived,"actual 35-second moving train reaches SAFE-07 with treated identity and supplies"): return
+		trip.release()
+		if not check(c.public.stage=="intake" and c.public.five_day.world.evacuation.arrived and trip.boarded>=2,"actual ride, ticket and reception film lead to SAFE-07 with treated identity and supplies"): return
 		if not await wait_actual_loading(): return
 		if not await boundary_checkpoint("intake"): return
 		if wants_after("intake"): await safe_intake_route()

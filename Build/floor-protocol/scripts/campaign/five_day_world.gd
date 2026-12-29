@@ -1397,6 +1397,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		tv.cinema.finish(); siege.close_peek(); underground.watch.clear(); return
 	clinks.tick(self,delta)
 	air.lost.local_tick(c,delta)
+	evacuation.journey.local_tick(delta)
 	underground.lift.local_tick(delta)
 	hatch_struggle.local_tick(delta)
 	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and Input.is_physical_key_pressed(KEY_E)

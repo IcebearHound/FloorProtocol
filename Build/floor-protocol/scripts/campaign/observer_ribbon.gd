@@ -36,13 +36,24 @@ func present(s):
 	channel="%02d / %02d"%[ids.find(s.target_id)+1,ids.size()]
 	if person:
 		target=person.name_tag.left(18)
-		if person.downed: line="倒地  ·  还剩 %d 秒"%ceili(person.rescue_left)
+		if person.fully_dead(): line="信号中断  ·  等待复活"
+		elif person.downed: line="倒地  ·  还剩 %d 秒"%ceili(person.rescue_left)
 		elif not person.recall_dials.is_empty():
 			line="正在接通生命信号  ·  %d / 3"%person.recall_dials[3]
 			progress=person.revive_progress
 		elif person.revive_target:
 			line="正在抢救  ·  %d%%"%roundi(person.revive_progress*100.)
 			progress=person.revive_progress
+	if g.local_player.rail_phase=="safe":
+		var route=g.campaign.five_day.evacuation.journey
+		var j=route.junction(g.campaign.public)
+		if not j.is_empty():
+			var n=j.people.values().filter(func(row): return row.phase=="safe").size()
+			badge="已到接应闸  ·  等待队友"
+			location="到站   %d / %d"%[n,j.crew.size()]
+			if not person: target="等待队友重连" if g.players.size()<j.crew.size() else "接应闸正在开启"
+			instruction=route.rescue_hint(j,g.local_player)
+			if instruction.is_empty(): instruction="全员活着到达接应闸后，一起前往 SAFE-07。"
 	var operator=g.campaign.vitals.caller(g.local_player)
 	if operator and not operator.recall_dials.is_empty():
 		instruction="%s 正在为你接通信号    %d / 3"%[operator.name_tag.left(12),operator.recall_dials[3]]

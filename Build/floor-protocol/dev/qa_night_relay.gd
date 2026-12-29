@@ -1,0 +1,144 @@
+extends "res://dev/qa_kit_relay.gd"
+## One passenger walks out while the other misreads a name and dies.
+## Two real games, separate controls. The setup skips only the pre-existing
+## desk and seated ride; platform_release and station_relay cover them.
+const Line=preload("res://scripts/campaign/night_junction.gd")
+const Trip=preload("res://dev/qa_night_trip.gd")
+var guest_id:int
+var e
+var journey
+
+func wait_for(condition: Callable,label: String,seconds: float=120.) -> bool:
+	# Two cold editor processes may each build the whole city. Only
+	# extend the lobby timeout, never gameplay or the film barrier.
+	if label in ["guest sees saved scene","both players in a new game"]: seconds=600.
+	return await super.wait_for(condition,label,seconds)
+
+func j() -> Dictionary:
+	return c.public.five_day.world.get("evacuation",{}).get("junction",{})
+
+func row(id: int) -> Dictionary:
+	return j().get("people",{}).get(journey.identity(id),{})
+
+func setup_trip():
+	var setup=preload("res://dev/preview_metro.gd").new()
+	setup.place_at_dawn(c)
+	setup.free()
+	var s=e.state()
+	var f=c.model.data.five_day
+	for id in ["batch","route","answer","terminal","train","medical","board"]: f.done[id]=true
+	s.junction=Line.make(0)
+	s.sources.callback.registry[c.member_tokens[guest_id]]=true
+	e.effect("E-02","train",1)
+	e.effect("E-02","medical",1)
+	e.effect("E-02","board",1)
+	s.ride_seconds=34.25
+	e.initialize()
+	for id in game.players: e.restore_passenger(id)
+	c.five_day.commit()
+
+func report(reason: String):
+	print("TETHER ",side," ",reason," phase=",p.rail_phase," position=",p.position," ptr=",game.pointer.gameplay()," blocked=",game.ui_block,
+		" passenger=",row(p.peer_id)," partner=",row(guest_id if host else 1)," hp=",p.health," spectator=",game.spectator.target_id," left=",p.rescue_left,
+		" epoch=",c.session_clock_epoch," ready=",c.arrival_epoch," screen=",journey.lens.key if is_instance_valid(journey.lens) else "-")
+
+func until(test: Callable,label: String,sec: float=20.) -> bool:
+	if await wait_for(test,label,sec): return true
+	report(label)
+	return false
+
+func stride(condition: Callable,label: String,action: String="forward") -> bool:
+	var tick=func():
+		Input.action_press(action)
+		return condition.call()
+	var ok=await until(tick,label,24.)
+	Input.action_release(action)
+	return ok
+
+func retrieve() -> bool:
+	if not await until(func():return p.rail_phase=="safe" and game.spectator.target_id==1,"the arrival follows the one still in transit"): return false
+	await shot("opposite")
+	if not await until(func():return game.players[1].fully_dead() and game.spectator.target_id==1,"no substitute when only an arrival and a body are left"): return false
+	await shot("call")
+	await take(KEY_R)
+	if not await until(func():return p.rail_phase=="escape" and not game.spectator.active and game.pointer.gameplay(),"return from the safe gate to the correct branch"): return false
+	check(row(1).room==row(guest_id).room and not c.vitals.can_reach(p,game.players[1]),"start at that station, not on the body")
+	await take(KEY_E)
+	check(not p.revive_target,"cannot revive from a distant seat")
+	if not await stride(func():return c.vitals.can_reach(p,game.players[1]),"reach the patient by walking down the corridor"): return false
+	await shot("body")
+	await take()
+	if not await until(func():return not p.recall_dials.is_empty(),"start actual revival task"): return false
+	await shot("revival")
+	for i in 3:
+		var n=p.recall_dials[i]
+		for k in mini(n,8-n): await take(KEY_A if n<=4 else KEY_D)
+		if not await until(func():return not p.recall_dials.is_empty() and p.recall_dials[i]==0,"align ring "+str(i)): return false
+		await take()
+		if not await until(func():return p.recall_dials.is_empty() or p.recall_dials[3]==i+1,"lock "+str(i)): return false
+	return true
+
+func play_scene():
+	if not await wait_for(func():return game.players.size()==2 and (host or c.arrival_epoch==c.session_clock_epoch),"two local games ready",45.): return
+	guest_id=game.players.keys().filter(func(id):return id!=1)[0]
+	p=game.local_player; game.pointer.engaged=true
+	e=c.five_day.evacuation; journey=e.journey
+	if not await join_at("ready"): return
+	if host: setup_trip()
+	if not await until(func():return p.rail_phase=="stop" and row(p.peer_id).get("age",0.)>1.07,"both see the first station",120.): return
+	await shot("first")
+	write(side+"-first")
+	if not await until(func():return marked(("guest-" if host else "host-")+"first"),"both displays drew the sign",120.): return
+	if host:
+		check(c.model.valid(c.model.data),"save valid at first stop")
+		var before=row(1).duplicate()
+		c.perform(1,"night_step",str(int(row(guest_id).serial)),"exit")
+		journey.accept(1,row(1).serial,Vector2(INF,1),Vector2.ZERO,false)
+		check(before==row(1) and not e.guard("E-02","arrive",1).is_empty(),"foreign serial, nonfinite movement and early finish blocked")
+		if not await until(func():return row(guest_id).get("phase","")=="safe","guest is physically clear",32.): return
+		await take()
+		if not await until(func():return p.rail_phase=="escape" and journey.lens.stage.kind=="ward","misread station creates the ward"): return
+		if not await stride(func():return row(1).d>4.32,"leave the entry behind"): return
+		if not await until(func():return p.downed,"unwatched entity downs the player",18.): return
+		check(p.rescue_left>108. and p.rescue_left<=120. and not c.failure and j().film.is_empty(),"120-second window holds the transfer")
+		await shot("down")
+		key(KEY_X)
+		if not await until(func():return p.fully_dead() and game.spectator.active,"consent enters spectator"): return
+		key(KEY_X,false)
+		if not await until(func():return game.spectator.target_id==guest_id and not game.players[guest_id].recall_dials.is_empty(),"dead passenger watches the real rescue",42.): return
+		await shot("operator")
+		check(c.model.valid(c.model.data) and not e.guard("E-02","arrive",1).is_empty(),"save remains valid, gate remains shut during recall")
+	else:
+		await take(KEY_Q)
+		if not await until(func():return row(guest_id).cursor==1 and row(guest_id).age>1.,"skip the wrong station"): return
+		await take()
+		if not await until(func():return p.rail_phase=="gate","matching name and circles open the gate"): return
+		if not await stride(func():return p.rail_phase=="safe","walk to the gate"): return
+		if not await retrieve(): return
+	if not await until(func():return not game.players[1].downed and not game.spectator.active and p.camera.current,"resurrection restores both views",49.): return
+	check(p.rail_phase=="escape" and j().film.is_empty(),"revival never counts as an arrival")
+	p.screen_look(Vector2(-PI/game.sensitivity,0.))
+	if not await stride(func():return p.rail_phase=="stop","back away from the watcher and return to the train","back"): return
+	if not await join_at("board-again"): return
+	if not host:
+		if not await until(func():return row(1).phase=="safe","revived passenger also has to use the right stop"): return
+		await step(8)
+		check(j().film.is_empty() and c.public.stage=="home","no countdown bypass")
+		await shot("next-stop")
+	var trip=Trip.new()
+	if not await until(func():trip.advance(c); return p.rail_phase=="film","only the last walk through starts the film",41.): return
+	trip.release()
+	if not await until(func():return journey.frame>=1.23,"watch the actual gate pan"): return
+	await shot("film")
+	if not await until(func():return journey.frame>=6.36,"watch through the name stamp"): return
+	await shot("stamp")
+	if not await until(func():return journey.frame>=10.33,"see both leaves open"): return
+	await shot("opening")
+	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"controls back at reception",96.): return
+	var trip_state=c.public.five_day.world.evacuation
+	check(trip_state.arrived and Line.projected(trip_state.junction,trip_state.manifest),"all original tickets and both film receipts")
+	check(p.rail_phase=="" and not is_instance_valid(journey.lens) and p.collision_mask==9 and p.camera.current,"free walking camera, no film over reception")
+	check(c.public.safe07.live.size()==2 and game.players[1].health>0 and not game.spectator.active,"two living residents, both beds present")
+	if host: check(c.model.valid(c.model.data),"save valid after reception")
+	await shot("safe07")
+	await join_at("exit")
