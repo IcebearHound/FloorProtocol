@@ -268,8 +268,7 @@ func build_session():
 		var session=game.network_session
 		if not game.boot_args.has("--host-test"): local_addresses=local_endpoints(game.listen_port)
 		local_addresses.append("127.0.0.1:"+str(game.listen_port))
-		map_key=key("NetworkMap","",Rect2(610,44,177,44),session.toggle_mapping,"ivory",16)
-		key("NetworkMapSetup","配置",Rect2(796,44,55,44),session.setup_mapping,"dark",16)
+		map_key=key("NetworkMap","",Rect2(610,44,241,44),session.toggle_mapping,"ivory",18)
 		key("NetworkStartCampaign","新剧情",Rect2(462,520,190,56),func(): hud.request_new_campaign(func(): game.campaign_loading.begin()),"amber")
 		var resume=key("NetworkResume","继续存档",Rect2(661,520,188,56),hud.request_resume_campaign)
 		resume.disabled=not preload("res://scripts/shift_archive.gd").scan(game).any(func(r):return r.ready)
@@ -312,11 +311,13 @@ func sync_mapping():
 	if not tunnel.address.is_empty():
 		endpoints.push_front(tunnel.address)
 		selected=0
-	get_node("NetworkCycle").visible=endpoints.size()>1
-	map_key.text="SakuraFrp  "+tunnel.button_text()
-	map_key.tooltip_text=tunnel.message if not tunnel.message.is_empty() else "把本房间的 UDP 端口映射到公网"
-	coat(map_key,"amber" if tunnel.running() else "ivory")
-	get_node("NetworkMapSetup").disabled=tunnel.running()
+	var waiting=tunnel.phase in ["starting","stopping"]
+	get_node("NetworkCycle").visible=not waiting and endpoints.size()>1
+	map_key.text=tunnel.button_text()
+	map_key.disabled=tunnel.phase=="stopping"
+	map_key.tooltip_text=tunnel.message if tunnel.running() else "使用本机 SakuraFrp，自动匹配或创建本房间的 UDP 隧道"
+	coat(map_key,"dark" if tunnel.running() else "ivory")
+	copy_key.disabled=waiting
 	show_address()
 
 func cycle():
@@ -333,15 +334,23 @@ func show_address():
 	if game.authority:
 		kind="本机测试" if endpoint.text.begins_with("127.") else "局域网  /  复制给同网段的同伴"
 		var tunnel=game.network_session.tunnel
-		if endpoint.text==tunnel.address: kind="SakuraFrp 已连接  /  复制公网地址给同伴"
+		if endpoint.text==tunnel.address: kind="外网地址与端口  /  仅发给同伴"
 		if endpoints.size()>1: kind+="      %s / %s"%[selected+1,endpoints.size()]
-		if tunnel.phase in ["starting","error"]: kind=tunnel.message
-		get_node("LineType").add_theme_color_override("font_color",STOP if tunnel.phase=="error" else BONE)
+		if copy_key.disabled:
+			kind="外网联机  /  SakuraFrp"
+			endpoint.text=tunnel.message; endpoint.tooltip_text=""
+		elif tunnel.phase=="error":
+			kind=tunnel.message
+			endpoint.text=("本机  " if endpoint.text.begins_with("127.") else "局域网  ")+endpoint.text
+		get_node("LineType").add_theme_color_override("font_color",STOP if tunnel.phase=="error" else LIME if endpoint.text==tunnel.address else BONE)
+		endpoint.add_theme_color_override("font_color",LIME if endpoint.text==tunnel.address else Color("b1d9ff"))
+		coat(copy_key,"green" if endpoint.text==tunnel.address else "ivory")
 	get_node("LineType").text=kind
 	copied=0; copy_key.text="复制"
 
 func copy_address():
-	DisplayServer.clipboard_set(endpoint.text)
+	if copy_key.disabled: return
+	game.network_session.copy_invitation.call(endpoints[selected])
 	copy_key.text="已复制"; copied=1.85
 
 func on_bell():

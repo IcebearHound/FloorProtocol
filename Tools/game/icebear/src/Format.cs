@@ -67,7 +67,7 @@ namespace Ice {
     public static void Distribution(string id,string path){
         Safe(path);
         if(!Regex.IsMatch(path,id=="floor" ?
-           @"\A(FloorProtocol\.(exe|pck)|[A-Za-z0-9_.-]+\.dll|ASSET_CREDITS\.md|build-manifest\.json|licenses/.+)\z":
+           @"\A(FloorProtocol\.(exe|pck)|FloorSakura\.exe|[A-Za-z0-9_.-]+\.dll|ASSET_CREDITS\.md|build-manifest\.json|licenses/.+)\z":
            @"\A(NewYearFailed\.(exe|pck)|开始游戏\.txt|素材来源\.md|许可/[^/]+\.txt)\z"))
             throw new InvalidDataException("清单中包含非发行文件 "+path);
     }

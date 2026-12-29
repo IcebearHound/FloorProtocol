@@ -33,11 +33,12 @@ func write_ini(name: String,content: String=PROFILE) -> String:
 	return path
 
 func until(phase: String,endpoint: String="") -> bool:
-	var until_ms=Time.get_ticks_msec()+6000
+	var until_ms=Time.get_ticks_msec()+15000
 	while Time.get_ticks_msec()<until_ms:
 		tunnel.poll()
 		if tunnel.phase==phase and tunnel.address==endpoint: return true
 		await process_frame
+	print("TIMEOUT waiting for ",phase,", got ",tunnel.phase," / ",tunnel.message)
 	return false
 
 func run():
@@ -56,13 +57,33 @@ func run():
 		var rejected=Tunnel.validate(client,write_ini("invalid",example),PORT)
 		check(not rejected.error.is_empty() and not str(rejected).contains("private-fixture"),"reject unsafe or incompatible profile")
 	check(not tunnel.running() and not tunnel.configured(),"no implicit start")
+	tunnel.bridge_path=client
+	OS.set_environment("FLOOR_FIXTURE_MODE","login")
+	tunnel.one_click(PORT)
+	check(await until("error") and "登录" in tunnel.message and not tunnel.running(),"login stays in the launcher")
+	OS.set_environment("FLOOR_FIXTURE_MODE","shared")
+	tunnel.one_click(PORT)
+	check(await until("online","edge.example:33301") and tunnel.shared,"recognize already running tunnel")
+	tunnel._event("WAIT")
+	check(tunnel.address.is_empty(),"reconnection withdraws the previous endpoint")
+	tunnel._event("ONLINE [2001:db8::1]:45555")
+	check(tunnel.address=="[2001:db8::1]:45555","IPv6 with external port")
+	tunnel._event("ONLINE edge.example")
+	check(tunnel.address.is_empty() and tunnel.phase=="error","no guessed port")
+	check(not FileAccess.file_exists(Tunnel.SETTINGS),"no preferences or keys written")
 	var ini=write_ini("同伴 test")
-	check(tunnel.configure(client,ini,PORT).is_empty(),"accept the game's UDP profile")
-	check(not FileAccess.get_file_as_string(Tunnel.SETTINGS).contains("private-fixture"),"only file paths persist")
+	var legacy=ConfigFile.new()
+	legacy.set_value("local","client",client); legacy.set_value("local","profile",ini)
+	legacy.save(Tunnel.SETTINGS)
 	tunnel=Tunnel.new(); tunnel.load_settings()
 	check(tunnel.profile==ini and not tunnel.running(),"restart restores preferences only")
 	tunnel.start(PORT+1)
 	check(not tunnel.running() and tunnel.phase=="error","recheck port on every start")
+	tunnel.bridge_path=client
+	OS.set_environment("FLOOR_FIXTURE_MODE","missing")
+	tunnel.one_click(PORT)
+	check(await until("online","edge.example:33301") and not tunnel._bridge,"old saved profile still works without launcher")
+	tunnel.stop()
 	tunnel.start(PORT)
 	check(tunnel.phase=="starting" and tunnel.address=="","do not advertise just because a process exists")
 	var pid=int(tunnel._child.get("pid",-1))

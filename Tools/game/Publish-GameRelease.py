@@ -114,6 +114,8 @@ def inspect_local(root, boot, folder):
     require(f'const VERSION = "{version}"' in source.splitlines() and
             f'const NETWORK_PROTOCOL = {data["protocol"]}' in source.splitlines(), "Wrong source or protocol")
     binaries = [exe, pack, *root.glob("*.dll")]
+    if (root / "FloorSakura.exe").is_file():
+        binaries.append(root / "FloorSakura.exe")
     stamp = {p.name: [p.stat().st_size, p.stat().st_mtime_ns] for p in binaries}
     log = checks["require_pass"](boot, "run", "", exe, stamp)
     require(f'Godot Engine v{data["engine"]} ' in log and "FLOOR_PROTOCOL_READY " in log,

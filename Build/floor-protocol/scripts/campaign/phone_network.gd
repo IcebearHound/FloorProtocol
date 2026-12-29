@@ -13,7 +13,7 @@ var pending_ban=false
 var invite_field: LineEdit
 var address_choice: OptionButton
 var map_key: Button
-var settings_key: Button
+var manual_row: HBoxContainer
 var mapping_state=[]
 
 func signature() -> int:
@@ -172,16 +172,14 @@ func invitation(parent: Control):
 	if not g.authority:
 		fill_addresses()
 	else:
-		var controls=ui.row(invite)
-		map_key=action_key(controls,"",session.toggle_mapping)
+		map_key=action_key(invite,"",session.toggle_mapping)
 		map_key.name="NetworkMap"
-		settings_key=action_key(controls,"配置",session.setup_mapping)
-		settings_key.name="NetworkMapSetup"; settings_key.size_flags_horizontal=Control.SIZE_SHRINK_END
-		var remote_row=ui.row(invite)
+		map_key.tooltip_text="使用本机 SakuraFrp，自动匹配或创建本房间的 UDP 隧道"
+		manual_row=ui.row(invite)
 		invite_field=LineEdit.new(); invite_field.name="NetworkPublicAddress"; invite_field.placeholder_text="UDP 域名:外网端口"
 		invite_field.custom_minimum_size.y=42; invite_field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		invite_field.text=session.invitation_address; remote_row.add_child(invite_field)
-		var public_copy=action_key(remote_row,"复制",copy_public)
+		invite_field.text=session.invitation_address; manual_row.add_child(invite_field)
+		var public_copy=action_key(manual_row,"复制",copy_public)
 		public_copy.name="NetworkCopyPublicInvite"; public_copy.size_flags_horizontal=Control.SIZE_SHRINK_END; public_copy.custom_minimum_size.x=86
 		remote_hint=ui.text(invite,"",15,ui.MUTED)
 		mapping_state=[]
@@ -195,9 +193,10 @@ func sync_mapping():
 	var state=tunnel.ui_state()
 	if mapping_state==state: return
 	mapping_state=state
-	map_key.text="SakuraFrp  "+tunnel.button_text()
-	settings_key.disabled=tunnel.running()
-	remote_hint.text=tunnel.message if not tunnel.message.is_empty() else "也可以手动填写已有的公网地址"
+	map_key.text=tunnel.button_text()
+	map_key.disabled=tunnel.phase=="stopping"
+	manual_row.visible=not tunnel.running()
+	remote_hint.text=tunnel.message if not tunnel.message.is_empty() else "使用其他穿透软件时，可在上方填写外网地址"
 	remote_hint.add_theme_color_override("font_color",Color("ff9e89") if tunnel.phase=="error" else phone.apps.MUTED)
 	fill_addresses()
 
@@ -213,8 +212,9 @@ func hint(index: int):
 	var address=address_choice.get_item_text(index)
 	address_choice.tooltip_text=address
 	local_hint.text="仅供本机测试" if address.begins_with("127.") else "房主地址" if not phone.c.game.authority else "远程地址" if address==phone.c.game.network_session.invitation_address else "局域网地址"
-	if address==phone.c.game.network_session.tunnel.address: local_hint.text="SakuraFrp  /  公网地址"
-	local_hint.add_theme_color_override("font_color",phone.apps.MUTED)
+	var online=address==phone.c.game.network_session.tunnel.address
+	if online: local_hint.text="外网地址与端口  /  仅发给同伴"
+	local_hint.add_theme_color_override("font_color",MINT if online else phone.apps.MUTED)
 
 func confirm(id: int,ban: bool):
 	if not phone.c.game.authority or not phone.c.game.roster.has(id) or id<=1: return
@@ -233,7 +233,7 @@ func apply_moderation():
 func copy_invite():
 	if not is_instance_valid(address_choice) or address_choice.item_count==0: return
 	var address=address_choice.get_item_text(address_choice.selected)
-	DisplayServer.clipboard_set(address)
+	phone.c.game.network_session.copy_invitation.call(address)
 	hint(address_choice.selected)
 	local_hint.text+="    /    已复制"
 	local_hint.add_theme_color_override("font_color",MINT)
@@ -245,7 +245,7 @@ func copy_public():
 		remote_hint.add_theme_color_override("font_color",Color("ff9e89"))
 		return
 	g.network_session.invitation_address=endpoint.display
-	DisplayServer.clipboard_set(endpoint.display)
+	g.network_session.copy_invitation.call(endpoint.display)
 	remote_hint.text="远程地址已复制"
 	remote_hint.add_theme_color_override("font_color",MINT)
 

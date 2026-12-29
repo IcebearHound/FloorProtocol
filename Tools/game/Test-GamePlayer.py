@@ -264,6 +264,8 @@ class ThirdLink:
 def player_stamp(exe):
     # Retain the installed source of each side, not just its disposable links.
     files = [exe, exe.with_suffix('.pck'), *exe.parent.glob('*.dll')]
+    if (exe.parent / 'FloorSakura.exe').is_file():
+        files.append(exe.parent / 'FloorSakura.exe')
     return {p.name: [p.stat().st_size, p.stat().st_mtime_ns] for p in files}
 
 

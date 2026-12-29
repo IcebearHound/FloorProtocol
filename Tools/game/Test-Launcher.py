@@ -46,7 +46,7 @@ class LauncherTests(unittest.TestCase):
         notes = self.root / "说明.md"
         notes.write_bytes(NOTES.replace("\n", "\r\n").encode("utf-8-sig"))
         inventory = {}
-        for name in ["FloorProtocol.exe", "FloorProtocol.pck", "ASSET_CREDITS.md", "licenses/许可.txt"]:
+        for name in ["FloorProtocol.exe", "FloorProtocol.pck", "FloorSakura.exe", "ASSET_CREDITS.md", "licenses/许可.txt"]:
             path = source / name
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(bytes(range(256)) * (18000 if name.endswith("pck") else 1))

@@ -1,10 +1,21 @@
 extends RefCounted
-## A host may start one dedicated SakuraFrp UDP profile. Paths are local
-## preferences; credentials, raw client output and commands never enter RPCs.
+## The host connects to the local signed launcher through FloorSakura.
+## A previously configured standalone frpc remains usable without the launcher.
 const Endpoint=preload("res://scripts/join_endpoint.gd")
 const SETTINGS="user://sakura-frp.cfg"
 const CLIENT_NAMES=["frpc.exe","frpc_windows_amd64.exe","frpc_windows_arm64.exe","frpc_windows_386.exe","frpc_windows_amd64_noupx.exe"]
 const WAIT_MS=30000
+const ERRORS={
+	"MISSING":"请安装并登录 Windows 版樱花启动器后重试。",
+	"LOGIN":"请先在樱花启动器登录，再点一键联机。",
+	"SERVICE":"无法连接樱花服务，请打开最新版启动器后重试。",
+	"NODE":"没有可用的免费 UDP 节点，请稍后重试。",
+	"QUOTA":"无法创建 UDP 隧道，请检查樱花的隧道额度和节点。",
+	"PROFILE":"樱花隧道已变更，请检查本机 UDP 端口后重试。",
+	"START":"樱花隧道启动失败，请检查节点或剩余流量。",
+	"CLOSED":"樱花隧道已关闭，可重新连接。",
+	"STOP":"未确认停止，请在樱花启动器检查此房间的隧道。"
+}
 var executable=""
 var profile=""
 var phase="idle"
@@ -14,23 +25,16 @@ var _child={}
 var _expected={}
 var _deadline=0
 var _buffers={}
+var _bridge=false
+var _port=0
+var shared=false
+var bridge_path=ProjectSettings.globalize_path("res://../tools/FloorSakura.exe").simplify_path() if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join("FloorSakura.exe")
 
 func load_settings():
 	var config=ConfigFile.new()
 	if config.load(SETTINGS)!=OK: return
 	executable=str(config.get_value("local","client",""))
 	profile=str(config.get_value("local","profile",""))
-
-func configure(client: String,path: String,port: int) -> String:
-	if running(): return "请先停止映射。"
-	var parsed=validate(client,path,port)
-	if not parsed.error.is_empty(): return parsed.error
-	var config=ConfigFile.new()
-	config.set_value("local","client",client)
-	config.set_value("local","profile",path)
-	if config.save(SETTINGS)!=OK: return "无法保存映射设置，请检查本机存储。"
-	executable=client; profile=path
-	return ""
 
 func configured() -> bool:
 	return not executable.is_empty() and not profile.is_empty()
@@ -84,12 +88,32 @@ func running() -> bool:
 	return not _child.is_empty()
 
 func ui_state() -> Array:
-	return [phase,message,address,configured()]
+	return [phase,message,address,shared]
 
 func button_text() -> String:
-	if phase=="online": return "停止映射"
-	if phase=="starting": return "取消映射"
-	return "启动映射" if configured() else "设置映射"
+	if phase=="online": return "停止共享地址" if shared else "停止外网联机"
+	if phase=="starting": return "取消连接"
+	if phase=="stopping": return "正在停止…"
+	return "樱花一键联机"
+
+func one_click(port: int):
+	if running(): return
+	if not local_file(bridge_path):
+		if configured(): start(port)
+		else: stop("缺少樱花联机组件，请更新游戏。")
+		return
+	_port=port
+	_bridge=true
+	_child=OS.execute_with_pipe(bridge_path,PackedStringArray([str(port)]),false)
+	if int(_child.get("pid",-1))<=0:
+		_finish("无法启动樱花联机组件，请检查游戏文件。"); return
+	_watch("正在匹配本机樱花启动器…")
+
+func _watch(hint: String):
+	address=""; shared=false
+	_buffers={"stdio":PackedByteArray(),"stderr":PackedByteArray()}
+	_deadline=Time.get_ticks_msec()+WAIT_MS
+	phase="starting"; message=hint
 
 func start(port: int):
 	if running(): return
@@ -105,19 +129,26 @@ func start(port: int):
 	_child=OS.execute_with_pipe(executable,PackedStringArray(["-c",profile,"-n","--disable_log_color","--log_level","info"]),false)
 	if int(_child.get("pid",-1))<=0:
 		stop("无法启动 frpc，请检查客户端及运行权限。"); return
-	_buffers={"stdio":PackedByteArray(),"stderr":PackedByteArray()}
-	_deadline=Time.get_ticks_msec()+WAIT_MS
-	phase="starting"; message="正在连接 SakuraFrp…"
+	_watch("正在连接 SakuraFrp…")
 
 func stop(reason: String=""):
-	# Never enumerate, restart or stop the player's launcher/other tunnels.
 	var pid=int(_child.get("pid",-1))
 	if pid>0 and OS.is_process_running(pid):
+		if _bridge:
+			if phase!="stopping": _child.stdio.store_8(10)
+			if reason.is_empty():
+				address=""; phase="stopping"; message="正在停止…"
+				return
+			_finish(reason); return
 		var error=OS.kill(pid)
 		if error!=OK and OS.is_process_running(pid):
 			message="停止失败，请在本机关闭本房间的 frpc。"
 			return
+	_finish(reason)
+
+func _finish(reason: String=""):
 	_child={}; _buffers.clear(); _expected={}; _deadline=0
+	_bridge=false; shared=false
 	address=""; message=reason; phase="idle" if reason.is_empty() else "error"
 
 func poll():
@@ -125,7 +156,9 @@ func poll():
 	for stream in ["stdio","stderr"]:
 		# On Windows a pipe whose child has exited cannot be peeked.
 		if not OS.is_process_running(_child.pid):
-			stop("frpc 已退出。请检查隧道配置和节点状态。"); return
+			if phase=="stopping": _finish()
+			else: _finish(ERRORS.SERVICE if _bridge else "frpc 已退出。请检查隧道配置和节点状态。")
+			return
 		var pipe: FileAccess=_child[stream]
 		# Bound the cost per frame. UTF-8 may split across reads.
 		var count=mini(16384,pipe.get_length())
@@ -135,12 +168,37 @@ func poll():
 		var offset=0
 		for i in buffer.size():
 			if buffer[i]!=10 and buffer[i]!=13: continue
-			if i>offset: _line(buffer.slice(offset,i).get_string_from_utf8())
-			if not running(): return
+			if i>offset:
+				var line=buffer.slice(offset,i).get_string_from_utf8()
+				if not _bridge: _line(line)
+				elif stream=="stdio": _event(line)
+			if not running() or _child[stream]!=pipe: return
 			offset=i+1
 		_buffers[stream]=buffer.slice(offset) if buffer.size()-offset<8192 else PackedByteArray()
 	if phase=="starting" and Time.get_ticks_msec()>=_deadline:
 		stop("未收到隧道启动确认，请检查节点或重试。")
+
+func _event(line: String):
+	if phase=="stopping" and line!="ERROR STOP": return
+	var kind=line.get_slice(" ",0)
+	var value=line.get_slice(" ",1)
+	match kind:
+		"ERROR":
+			stop(ERRORS.get(value,ERRORS.SERVICE))
+			if value=="MISSING" and configured():
+				if validate(executable,profile,_port).error.is_empty(): start(_port)
+				else: message="旧配置不可用，请安装并登录樱花启动器。"
+		"OPEN": message="正在打开本机樱花启动器…"
+		"CREATE": message="正在为本房间创建 UDP 隧道…"
+		"WAIT":
+			address=""; phase="starting"; message="正在等待樱花隧道上线…"
+			_deadline=Time.get_ticks_msec()+WAIT_MS
+		"ONLINE","SHARED":
+			var parsed=Endpoint.parse(value,0)
+			if not parsed.error.is_empty() or parsed.port==0 or parsed.display!=value or line!=kind+" "+value:
+				stop(ERRORS.PROFILE); return
+			address=parsed.display; phase="online"; shared=kind=="SHARED"
+			message="沿用已开启的隧道，退房后仍在线" if shared else "樱花已连接，退房时停止映射"
 
 func _line(line: String):
 	var lower=line.to_lower()

@@ -88,5 +88,6 @@ if ($ReleaseBundle) {
     & $Python (Join-Path $PSScriptRoot 'Write-GameNotices.py') $ProjectRoot $engineRoot $outputDir
     if ($LASTEXITCODE -ne 0) { throw 'Cannot assemble the player notices.' }
 }
+& (Join-Path $PSScriptRoot 'sakura/Build.ps1') -OutputDirectory $outputDir -Notices:$ReleaseBundle
 Write-Host 'Export ready for verification. Write build-manifest.json only after package tests pass.'
 

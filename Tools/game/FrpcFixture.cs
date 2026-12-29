@@ -6,6 +6,21 @@ using System.Text;
 using System.Threading;
 public class FrpcFixture {
     public static int Main(string[] args) {
+        // Launcher bridge contract: one numeric port in, only status lines out.
+        ushort port;
+        if (args.Length == 1 && ushort.TryParse(args[0], out port) && port > 0) {
+            if (Environment.GetEnvironmentVariable("FLOOR_PROTOCOL_TEST_LOCAL_ONLY") != "1") return 2;
+            string mode = Environment.GetEnvironmentVariable("FLOOR_FIXTURE_MODE");
+            if (mode == "missing") Console.WriteLine("ERROR MISSING");
+            else if (mode == "login") Console.WriteLine("ERROR LOGIN");
+            else {
+                Console.WriteLine("WAIT");
+                Thread.Sleep(450);
+                Console.WriteLine(mode == "shared" ? "SHARED edge.example:33301" : "ONLINE edge.example:33301");
+            }
+            Console.Read();
+            return 0;
+        }
         if (args.Length != 6 || args[0] != "-c" || !File.Exists(args[1]) ||
             args[2] != "-n" || args[3] != "--disable_log_color" ||
             args[4] != "--log_level" || args[5] != "info") return 2;

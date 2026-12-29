@@ -112,6 +112,9 @@ def assemble(options, limit=DEFAULT_PART_BYTES):
     if 'five-day-original-v6-preview' not in features:
         raise ValueError('Wrong campaign preset')
     pages = verify['check_player_files'](entries, project)
+    bridge = player / 'FloorSakura.exe'
+    if not bridge.is_file() or not (player / 'licenses/FloorSakura/Go.txt').is_file():
+        raise ValueError('Missing SakuraFrp bridge or notices; build the Windows bundle with Build-Game.ps1')
     files = []
     for path in sorted(player.rglob('*')):
         if path.resolve() != path:
@@ -119,7 +122,7 @@ def assemble(options, limit=DEFAULT_PART_BYTES):
         if path.is_dir():
             continue
         name = path.relative_to(player).as_posix()
-        if not (path in (exe, pack, player / 'ASSET_CREDITS.md') or name.startswith('licenses/')
+        if not (path in (exe, bridge, pack, player / 'ASSET_CREDITS.md') or name.startswith('licenses/')
                 or (path.parent == player and path.suffix.lower() == '.dll')):
             raise ValueError(f'Unexpected file in export: {name}')
         files.append(path)

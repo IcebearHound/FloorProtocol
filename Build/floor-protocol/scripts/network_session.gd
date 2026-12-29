@@ -9,6 +9,7 @@ var generation=0
 var removing={}
 var invitation_address=""
 var local_choice=""
+var copy_invitation: Callable=DisplayServer.clipboard_set
 var tunnel=preload("res://scripts/sakura_tunnel.gd").new()
 var revision=0
 # A voluntary roll call, scoped to one lobby. Never part of a saved member
@@ -27,24 +28,16 @@ func setup(owner):
 func can_map() -> bool:
 	return is_instance_valid(game) and game.authority and not game.practice and game.phase in ["lobby","playing"] and multiplayer.get_remote_sender_id()==0 and multiplayer.multiplayer_peer is ENetMultiplayerPeer
 
-func setup_mapping():
-	if not can_map() or tunnel.running() or has_node("SakuraSetup"): return
-	var dialog=preload("res://scripts/sakura_setup.gd").new()
-	dialog.theme=game.hud.theme
-	add_child(dialog); dialog.open(self)
-
 func toggle_mapping():
 	if not can_map(): return
 	if tunnel.running(): tunnel.stop()
-	elif not tunnel.configured(): setup_mapping()
-	else: tunnel.start(game.listen_port)
+	else: tunnel.one_click(game.listen_port)
 
 func _exit_tree():
 	tunnel.stop()
 
 func reset():
 	tunnel.stop()
-	if has_node("SakuraSetup"): get_node("SakuraSetup").queue_free()
 	generation+=1; statuses.clear(); removing.clear(); invitation_address=""; local_choice=""; clock=0; revision+=1
 	checked.clear(); changed=false
 

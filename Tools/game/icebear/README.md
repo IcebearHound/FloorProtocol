@@ -18,6 +18,8 @@
 
 ## 发布同版游戏文件
 
+含「樱花一键联机」的版本还须带上游戏同目录的 `FloorSakura.exe` 和 `licenses/FloorSakura/`。打包工具的 `src/Format.cs` 已单独允许这个文件名。首次发布前，在白熊启动器客户端同步该规则，并用整包验证导入和启动；不支持该文件名的旧启动器会拒绝新清单。游戏入口仍为 `FloorProtocol.exe`。
+
 保留原 ZIP 分卷，将同版 ZIP 解压到独立目录，让 `FloorProtocol.exe`、`FloorProtocol.pck`、运行时 DLL、`build-manifest.json`、`ASSET_CREDITS.md` 和 `licenses/` 位于同一层。
 
 用 [Publish-Launcher.py](../Publish-Launcher.py) 将该目录打包到游戏目录之外，生成 `floor.json` 和全部 `part-XXXX.ibp` 分卷。
