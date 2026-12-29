@@ -183,9 +183,26 @@ func outer_joins():
 		line("West road end",Vector3(-133.56,0,z),Vector3(-136.03,-.16,z))
 		line("East road end",Vector3(151.36,0,z),Vector3(153.83,-.16,z))
 
+func courtyard_joins():
+	line("A04 stone nose to garden",Vector3(23.794,.51,35.903),Vector3(23.794,.155,41.1),160)
+	line("A04 western flare",Vector3(22.54,.15,38.2),Vector3(23.184,.3531,38.2))
+	line("A04 eastern flare",Vector3(24.404,.3531,38.2),Vector3(25.048,.15,38.2))
+	line("A07 to the switchyard",Vector3(-49,.155,37.4),Vector3(-49,.155,36.72))
+	line("A08 west apron",Vector3(-53,.155,44),Vector3(-51.68,0,44))
+	line("A08 east apron",Vector3(-46.32,0,44),Vector3(-45,.155,44))
+	line("A09 north return",Vector3(-16,.155,43.4),Vector3(-16,.1434,44.6))
+	var booth=map.get_node("Buildings/SecurityBooth")
+	check(booth.has_node("OfficeFloor") and not booth.has_node("EntryLanding") and not booth.has_node("SideEntryLanding") and not booth.has_node("DoorThreshold"),"guard room and side door no longer have overlapping box tops")
+	for path in ["ApartmentSouthForecourt","A01_Foundation_LevelCourt","A04_WorkingApron_LevelCourt"]:
+		var mesh=map.get_node(Grades.CourtJoins.ROUTES+path)
+		var cut=Grades.Garden.OLD_HOUSE if path.begins_with("A04") else Grades.Garden.APARTMENT
+		var box=mesh.get_aabb()
+		check(cut.grow(.001).encloses(Rect2(box.position.x,box.position.z,box.size.x,box.size.z)),path+" stops inside the garden cut")
+
 func inspect_grades():
 	shop_passage()
 	shop_thresholds()
+	courtyard_joins()
 	crossing_grades()
 	outer_joins()
 	for x in [3.,21.8,24.]:
@@ -246,6 +263,8 @@ func inspect_grades():
 	panels.append(map.get_node("Ground/PizzaLayout/ShopWalkRamp"))
 	panels.append(map.get_node("Ground/PizzaLayout/ShopSurround"))
 	panels.append(map.get_node("Buildings/B05/Parking_lot"))
+	for path in [Grades.CourtJoins.PORCH,Grades.CourtJoins.LANDING,"Buildings/SecurityBooth/OfficeFloor","Ground/CommunityLandscape/ServiceYard"]:
+		panels.append(map.get_node(path))
 	panels.append(ramp)
 	for key in ["PATH_2","PATH_6","PATH_8","PATH_9","PATH_10","PARK_PATH_1","PARK_PATH_2"]:
 		panels.append(paths.get_node(key+"/ContinuousPaving"))
@@ -312,6 +331,8 @@ func travel():
 	if DisplayServer.get_name()=="headless":
 		Engine.physics_ticks_per_second=240; Engine.time_scale=4
 	for route in [
+		[Vector3(23.794,.155,41.44),Vector3(23.794,.51,35.34)],
+		[Vector3(-53.24,.155,44),Vector3(-51.25,0,44)],
 		[Vector3(78,.15,61),Vector3(78,0,76)],
 		[Vector3(73.5,0,91),Vector3(73.5,0,103)],
 		[Vector3(60.6,.15,52),Vector3(60.6,0,40)],

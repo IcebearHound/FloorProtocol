@@ -17,11 +17,7 @@ static func fit(map: Node3D,grades: Node3D,tile: Material):
 	refit(map,map.get_node("Buildings/"+RIMS[1]),[wash])
 	refit(map,map.get_node("Buildings/"+RIMS[2]),[])
 	var walk=ramps.build(grades,"FuelDoorways",tile)
-	var xs={}; var zs={}
-	for slot in [shop,side,wash]:
-		xs[slot.position.x]=slot.position.x-.0005; xs[slot.end.x]=slot.end.x+.0005
-		zs[slot.position.y]=slot.position.y-.0005; zs[slot.end.y]=slot.end.y+.0005
-	Paving.align_support(map,walk,xs,zs)
+	Paving.lap_support(map,walk,[shop,side,wash])
 	diner_support(map,map.get_node("Buildings/B03/Asphalt"))
 	# The small door mat lies on the shop tiles. Carpet_001 in the back
 	# room, by contrast, is the load-bearing floor and keeps its body.

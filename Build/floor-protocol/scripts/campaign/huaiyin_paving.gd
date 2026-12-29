@@ -102,11 +102,16 @@ static func align_support(map: Node3D,paving: MeshInstance3D,x_edges: Dictionary
 # Even when two vertices coincide in the source mesh, separately quantised
 # collision bodies can miss a ray right on the seam. Lap just the outside
 # edges by half a millimetre. Never grow the visible tile or close a cutout.
-static func lap_support(map: Node3D,paving: MeshInstance3D):
+static func lap_support(map: Node3D,paving: MeshInstance3D,panels: Array=[]):
 	const LAP=.0005
-	var box=Frame.relative(map,paving)*paving.get_aabb()
-	var a=box.position; var b=box.end
-	align_support(map,paving,{a.x:a.x-LAP,b.x:b.x+LAP},{a.z:a.z-LAP,b.z:b.z+LAP})
+	if panels.is_empty():
+		var box=Frame.relative(map,paving)*paving.get_aabb()
+		panels=[Rect2(box.position.x,box.position.z,box.size.x,box.size.z)]
+	var xs={}; var zs={}
+	for rect in panels:
+		xs[rect.position.x]=rect.position.x-LAP; xs[rect.end.x]=rect.end.x+LAP
+		zs[rect.position.y]=rect.position.y-LAP; zs[rect.end.y]=rect.end.y+LAP
+	align_support(map,paving,xs,zs)
 
 static func snap_edges(pose: Transform3D,points: PackedVector3Array,x_edges: Dictionary,z_edges: Dictionary) -> PackedVector3Array:
 	var inverse=pose.affine_inverse()

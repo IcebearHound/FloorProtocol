@@ -60,13 +60,7 @@ static func apply(map: Node3D):
 	var restored=install_ground(map)
 	var addition=Node3D.new(); addition.name="CommunityLandscape"; map.get_node("Ground").add_child(addition)
 	var paving=map.get_node("Ground/SiteLandscape/Ground_CompoundPaving").material_override
-	slab(addition,"ServiceYard",Rect2(-54,28.5,15,21),paving)
-	slab(addition,"NorthServiceWalk",Rect2(-49.8,27,10.8,1.5),paving)
-	slab(addition,"GardenCrossWalk",Rect2(-39,27,22.8,2.4),paving)
-	slab(addition,"GardenNorthWalk",Rect2(-16.2,4.43,2.4,24.97),paving)
-	slab(addition,"ParkLink",Rect2(-49.8,25.9,2.4,1.1),paving)
-	# Link the level maintenance apron to the existing 15cm public paving.
-	ramp_prism(addition,paving)
+	preload("res://scripts/campaign/huaiyin_court_joins.gd").yard(addition,paving)
 	var grass=[]
 	for mesh in map.get_node("Ground/OriginalLawnPatches").get_children():
 		if not mesh is MeshInstance3D or Frame.relative(map,mesh).origin.x>0: continue
@@ -81,14 +75,6 @@ static func apply(map: Node3D):
 		for body in mesh.find_children("*","StaticBody3D",true,false): body.free()
 	map.set_meta("landscape_revision",1)
 	map.set_meta("landscape_refinement",{"moves":records,"retired_routes":retired,"ground_restored":restored,"grass_groups":grass.size(),"power_materials":materials,"assembly_ms":(Time.get_ticks_usec()-started)/1000.0})
-static func ramp_prism(parent: Node3D,material: Material):
-	var st=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var a=Vector3(-16.2,.15,2.43); var b=Vector3(-13.8,.15,2.43); var c=Vector3(-13.8,0,4.43); var d=Vector3(-16.2,0,4.43)
-	var low=[Vector3(a.x,-.16,a.z),Vector3(b.x,-.16,b.z),Vector3(c.x,-.16,c.z),Vector3(d.x,-.16,d.z)]
-	for quad in [[a,b,c,d],[a,low[0],low[1],b],[b,low[1],low[2],c],[c,low[2],low[3],d],[d,low[3],low[0],a]]:
-		for i in [0,1,2,0,2,3]: st.add_vertex(quad[i])
-	st.generate_normals(); var mesh=MeshInstance3D.new(); mesh.name="MainWalkRamp"; mesh.mesh=st.commit(); mesh.material_override=material; parent.add_child(mesh)
-	var body=StaticBody3D.new(); mesh.add_child(body); var collider=CollisionShape3D.new(); collider.shape=mesh.mesh.create_trimesh_shape(); body.add_child(collider)
 static func prepare_navigation(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	var node=map.get_node_or_null("Navigation")

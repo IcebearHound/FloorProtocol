@@ -6,6 +6,7 @@ const Crossings=preload("res://scripts/campaign/huaiyin_crossings.gd")
 const Outer=preload("res://scripts/campaign/huaiyin_outer_walks.gd")
 const Materials=preload("res://scripts/campaign/huaiyin_material_space.gd")
 const Thresholds=preload("res://scripts/campaign/huaiyin_shop_thresholds.gd")
+const CourtJoins=preload("res://scripts/campaign/huaiyin_court_joins.gd")
 const Garden=preload("res://scripts/campaign/garden_plan.gd")
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const WALK=Paving.WALK
@@ -33,6 +34,7 @@ static func apply(map: Node3D):
 	for key in ["PATH_1","PATH_3","PATH_4","PATH_5","PATH_11"]: ground.get_node("Walkways/"+key).free()
 	ground.get_node("NorthManholeApron").free()
 	sidewalks(ground,grades,tile)
+	CourtJoins.fit(map)
 	Outer.east(map,grades,tile)
 	Materials.forecourt(map.get_node("Buildings/B05/Parking_lot"),true)
 	fuel_station(map,grades)
@@ -310,6 +312,8 @@ static func prepare_navigation(map: Node3D):
 	if grades:
 		panels.append_array(grades.get_children())
 		for key in Thresholds.RIMS: panels.append(map.get_node("Buildings/"+key))
+		for path in [CourtJoins.PORCH,CourtJoins.LANDING,"Buildings/SecurityBooth/OfficeFloor","Ground/CommunityLandscape/ServiceYard"]:
+			panels.append(map.get_node(path))
 		panels.append_array(map.get_node("Ground/PerimeterSidewalk").get_children())
 		panels.append_array(map.get_node("Ground/Sidewalks").find_children("ContinuousPaving","MeshInstance3D",true,false))
 		for key in ["PATH_6","PATH_8","PATH_9","PATH_10","PARK_PATH_1","PARK_PATH_2"]:
@@ -326,7 +330,10 @@ static func prepare_navigation(map: Node3D):
 	for i in vertices.size():
 		var at=vertices[i]
 		if at.y<-.22 or at.y>.95: continue
-		if at.y>.3 and not (at.x>=-3.5 and at.x<=30 and at.z<=-60.9 and at.z>=-96): continue
+		if at.y>.3:
+			var shop=at.x>=-3.5 and at.x<=30 and at.z<=-60.9 and at.z>=-96
+			var porch=at.x>=22.544 and at.x<=25.044 and at.z>=35.903 and at.z<=41.1
+			if not shop and not porch: continue
 		var hit=surface.intersect_segment(Vector3(at.x,1,at.z),Vector3(at.x,-.3,at.z))
 		if not hit.is_empty():
 			at.y=hit.position.y+.04; vertices[i]=at

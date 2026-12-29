@@ -18,7 +18,12 @@ const PLOTS=[
 	Rect2(-24,-32.8,4.9,17.3), Rect2(-4,-32.8,4.7,17.3), Rect2(7.5,-32.8,4.7,17.3), Rect2(27.8,-32.8,6.4,17.3)
 ]
 # Core building interiors, garden ponds and known underground access openings.
-const CUTS=[Rect2(-54,-34.2,20.7,27.6),Rect2(-13.83,-30.91,8.45,14.03),Rect2(17.76,-30.91,8.45,14.03),Rect2(-3.8,12.8,37.3,28.3),Rect2(-52,30,6,7),Rect2(-53,40.5,8,7),Rect2(-18.8,43.4,7.6,8),Rect2(-21.7,-45.5,9.7,5.9),Rect2(9.89,-45.5,9.7,5.9)]
+const APARTMENT=Rect2(-54,-34.2,20.7,27.6)
+const OLD_HOUSE=Rect2(-3.8,12.8,37.3,28.3)
+const POWER=Rect2(-52,30,6,7)
+const TOWER=Rect2(-53,40.5,8,7)
+const BOOTH=Rect2(-18.8,43.4,7.6,8)
+const CUTS=[APARTMENT,Rect2(-13.83,-30.91,8.45,14.03),Rect2(17.76,-30.91,8.45,14.03),OLD_HOUSE,POWER,TOWER,BOOTH,Rect2(-21.7,-45.5,9.7,5.9),Rect2(9.89,-45.5,9.7,5.9)]
 const CLEARINGS=[Rect2(-55,16,14.5,10),Rect2(-54,28,15.5,22),Rect2(-3.5,-3.5,7,7),Rect2(-2.5,8.5,7,6)]
 const DRIVES=[Rect2(-18.85,-31.12,4.51,22.36),Rect2(12.74,-31.12,4.51,22.36)]
 const PORCHES=[Rect2(-14,-18,9.7,2.3),Rect2(17.59,-18,9.7,2.3),Rect2(-11.5,-35.8,6.3,4.5),Rect2(20.09,-35.8,6.3,4.5)]

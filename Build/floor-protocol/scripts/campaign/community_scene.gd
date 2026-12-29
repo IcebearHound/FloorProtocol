@@ -48,9 +48,12 @@ static func apply_geometry(map: Node3D):
 	var light=OmniLight3D.new(); light.position=Vector3(-4,2.5,1.4); light.light_color=Color("b9ece6"); light.light_energy=1.4; light.omni_range=5; booth.add_child(light)
 	booth.get_node("EntryOutside").position=Vector3(-4.2,.16,.905)
 	booth.get_node("EntryInside").position=Vector3(-2.55,.16,.905)
-	booth.get_node("DoorThreshold").position=Vector3(-3.4,.09,.905); booth.get_node("DoorThreshold").rotation.y=PI*.5
-	var landing=box(booth,"EntryLanding",Vector3(-2.46,.08,1.65),Vector3(1.75,.12,2.3),Color("777f7d")); landing.create_trimesh_collision()
-	box(booth,"SideEntryLanding",Vector3(-3.6,.08,.905),Vector3(1.9,.12,1.6),Color("777f7d")).create_trimesh_collision()
+	if map.get_meta("layout_revision","")=="huaiyin-v6":
+		preload("res://scripts/campaign/huaiyin_court_joins.gd").guard_room(map,booth)
+	else:
+		booth.get_node("DoorThreshold").position=Vector3(-3.4,.09,.905); booth.get_node("DoorThreshold").rotation.y=PI*.5
+		var landing=box(booth,"EntryLanding",Vector3(-2.46,.08,1.65),Vector3(1.75,.12,2.3),Color("777f7d")); landing.create_trimesh_collision()
+		box(booth,"SideEntryLanding",Vector3(-3.6,.08,.905),Vector3(1.9,.12,1.6),Color("777f7d")).create_trimesh_collision()
 	var guard=booth.get_node("门卫老许"); guard.position=Vector3(-1.55,.16,1.25); guard.rotation.y=-PI*.5
 	booth.get_node("Staff").position=guard.position
 	for key in ["Interact_records","CivicContact"]:
