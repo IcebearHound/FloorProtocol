@@ -374,11 +374,11 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 				task_completed.emit("核对早餐名单",int(who.get("id",0)))
 				var left=value=="list"
 				var note="第十三份留在台上。我在碗底画了一个圈。" if left else "我请她收走第十三份，把那张餐票夹进登记副联。"
-				fact("morning_list","早餐纸质名单","配餐数从 12 改为 13，新增的人却使用了你的登记号 S-%s。"%data.code+note)
+				fact("morning_list","早餐纸质名单","昨晚 12 份，今早 13 份。最后两行都是我的登记号 S-%s。"%data.code+note)
 				fact("morning_bowl" if left else "morning_stub","第十三份",note)
 		elif value=="log":
 			if not has_fact("morning_log"): task_completed.emit("核对医务门禁记录",int(who.get("id",0)))
-			fact("morning_log","独立医务门禁记录","08:20 陈医生正在隔离区内签入，与寝区门外的自我介绍冲突。")
+			fact("morning_log","独立医务门禁记录","08:20，陈医生在隔离区内刷卡签入。")
 		elif value=="alarm":
 			if not has_fact("morning_list") or not has_fact("morning_log"): return "先核对早餐名单与独立医务门禁。"
 			if has_fact("morning_bowl"): fact("morning_return","值守台 · 失物登记","08:20，我还在寝室。值守台的录像里，我已经端走了画着圈的碗。")

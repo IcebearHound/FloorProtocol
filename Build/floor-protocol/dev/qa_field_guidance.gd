@@ -60,6 +60,13 @@ func run():
 		row.ready=true
 		check(Guide.step(view,id,true).key.is_empty(),"settled peer isn't sent back to a desk %d"%id)
 	check(Guide.step(view,25,false).key.is_empty(),"unassigned peer cannot inherit host's task")
+	var ride={"arrived":true,"card_return":{"returned":true,"token":"A"},
+		"medical":{"token":"A","treated":true,"part":"前臂","time":33}}
+	view.five_day={"items":{"medical_record":true},"injury":{"token":"A"},"world":{"evacuation":ride}}
+	check(Guide.brief(view,"medical","A")[1].contains("还给你"),"the patient's card came back on the train")
+	check(not Guide.brief(view,"medical","B")[1].contains("被咬"),"a teammate gets a routine check, not the patient's story")
+	ride.card_return.returned=false
+	check(Guide.brief(view,"medical","A")[0]=="接受入区体检","old arrival without a returned card stays a routine check")
 	view.stage="safe_night"; view.sleep_scene={"safe07_points":{}}
 	check(Guide.step(view,1,false).key.is_empty(),"sleep camera has no waypoint")
 	view.stage="morning"; view.evidence={}
@@ -112,9 +119,14 @@ func decision_test():
 			var tasks=Rules.tasks(chapter.public).filter(func(t):return t.has("group"))
 			var titles=card.find_children("*","Label",true,false).map(func(l):return l.text)
 			var preview=" ".join(titles)
-			var captions={"excuse":"借口离开","accuse":"当面质问","speaker":"电话外放","enter":"进屋","retreat":"退开","donate":"交出帆布","decline":"留住帆布，接医院求助","open":"开门","refuse":"留着门锁"}
+			var captions={"excuse":"借口离开","accuse":"当面质问","speaker":"电话外放","enter":"进屋","retreat":"退开","donate":"交出帆布","decline":"留下帆布自用","open":"开门","refuse":"留着门锁"}
 			check(not tasks.is_empty() and tasks.all(func(t):return preview.contains(captions[t.id])),"all currently available responses shown: "+e)
 			check(buttons.size()==(2 if e=="D1-02" else 1),"one navigation link per location: "+e)
+			if e=="D1-02":
+				check(preview.contains("跨进去，还是往后退？") and not buttons.is_empty() and buttons[0].text.contains("101"),"after seeing the overturned cup, lead with the threshold even without a local avatar")
+				var partner=chapter.public.duplicate(true)
+				partner.five_day.world={"invitation":{"observer":2}}
+				check(Rules.task_instruction(partner,{},1)=="在 101 门外接应同伴" and Rules.task_instruction(partner,{},2)=="跨进去，还是往后退？","only the witness receives the doorstep decision")
 			for b in buttons:
 				b.pressed.emit()
 				var expected=tasks[0].station if e!="D1-02" else "aunt_threshold" if b.text.contains("101") else "aunt_junction"

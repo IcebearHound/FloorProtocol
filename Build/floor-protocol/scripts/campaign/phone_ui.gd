@@ -100,6 +100,15 @@ func signature() -> int:
 	if c.handbook.page=="shop" and apps.store_section=="玩家升级":
 		return hash([c.social.cents(),c.public.get("upgrades",{}),online()])
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
+	# A read receipt, a teammate's inventory or a new text must not fold
+	# the open pass or separate the two sheets currently being compared.
+	if c.handbook.page in ["tasks","records"] and c.active and c.public.get("stage","") in c.SafeGuide.STAGES:
+		var facts=c.public.get("evidence",{})
+		if c.handbook.page=="tasks":
+			var row=c.public.get("safe07",{}).get("live",{}).get(str(c.game.multiplayer.get_unique_id()),{})
+			return hash([c.public.stage,c.public.code,row,c.safe_guidance(),facts.size(),c.phone_power.level()>0])
+		if apps.records_tab in ["线索对照","对话与通话"]:
+			return hash([c.public.stage,facts,c.services.photos,c.public.get("dialogue_serial",0),c.phone_power.level()>0])
 	# A hand changing from torch to phone, hunger ticking, or another
 	# player's movement must not destroy the active still or tape player.
 	if c.handbook.page=="records" and apps.records_tab==apps.line_page.TAB and c.five_day.enabled():

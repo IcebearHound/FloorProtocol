@@ -58,7 +58,10 @@ func run():
 	while (not c.active or game.campaign_loading.busy) and Time.get_ticks_msec()<deadline: await process_frame
 	var started=menu and c.active and not game.campaign_loading.busy and is_instance_valid(game.local_player) and c.public.get("five_day",{}).get("event","")=="D1-01"
 	check(started,"production menu Start reaches five-day opening")
-	if not started: finish(menu,started); return
+	if not started:
+		print("START_STATE phase=",game.phase," active=",c.active," loading=",game.campaign_loading.busy," player=",is_instance_valid(game.local_player)," event=",c.public.get("five_day",{}).get("event","")," ms=",Time.get_ticks_msec())
+		await finish(menu,started)
+		return
 	# Freeze simulation, not the handset's raise animation and layout.
 	game.set_physics_process(false)
 	c.set_physics_process(false)
@@ -252,7 +255,78 @@ func run():
 	check(c.State.FiveDay.tasks(c.public).is_empty(),"all applicable actions finished after politely declining")
 	check(c.handbook.destination().is_empty(),"event with no pending tasks creates no landline marker")
 	check(mobile_count>10,"catalogue covers mobile actions across all five days")
+	await check_pass(phone)
 	finish(menu,started)
+
+func check_pass(phone):
+	# Project a later public state onto the same handset; don't move the
+	# player or fill in a breakfast choice on their campaign save.
+	var view=c.State.new()
+	view.begin(261016)
+	view.data.day=6
+	view.transition("intake")
+	for task in ["register","medical"]: view.act("intake",task)
+	view.fact("meal","晚餐票 · 12","票角夹在碗沿上，印着 S-%s。和腕带上的号码一样。配餐员说，明早还得拿这张票来。"%view.data.code)
+	view.act("intake","meal"); view.act("sleep"); view.act("wake")
+	var shelter={"live":{"1":{"register":true,"bed":2,"medical":true,"meal_taken":true,"meal":true}}}
+	c.safe07.c=c
+	c.public=view.public_view()
+	c.public.safe07=shelter
+	phone.open("tasks",false)
+	await frames_for_layout()
+	check(c.panel_body.find_child("morning_knock",true,false)!=null and c.panel_body.find_child("morning_list",true,false)==null and c.panel_body.find_children("Compare_*","Button",true,false).is_empty(),"before breakfast the handset only has the knock")
+	view.act("morning","withdraw")
+	view.act("morning","log")
+	for pair in [["morning_list","meal"],["morning_log","morning_knock"]]:
+		c.public=view.public_view()
+		c.public.safe07=shelter
+		var notices=c.services.notifications
+		notices.observe()
+		phone.open("tasks",false)
+		await frames_for_layout()
+		var note=c.panel_body.find_child(pair[0],true,false)
+		var button=c.panel_body.find_child("Compare_"+pair[0],true,false)
+		check(is_instance_valid(note) and is_instance_valid(button) and not button.visible,"a folded note stays quiet: "+pair[0])
+		if not is_instance_valid(note) or not is_instance_valid(button): return
+		c.panel_body.get_parent().ensure_control_visible(note)
+		await frames_for_layout()
+		await tap_face(note)
+		await capture("open-"+pair[0])
+		var key_read="fact:"+pair[0]
+		check(notices.entries.any(func(item): return item.key==key_read and item.read) and notices.toast_sender!=key_read and not notices.pending.any(func(row): return row.size()>4 and row[4]==key_read),"withdraw only the transcript now on screen: "+pair[0])
+		if pair[0]=="morning_list":
+			check(notices.entries.any(func(item): return item.key=="fact:morning_log" and not item.read),"the second discovery remains unread")
+		var signature=phone.signature()
+		c.services.revision+=1
+		check(signature==phone.signature(),"another notification cannot fold a slip the player is reading")
+		check(button.is_visible_in_tree() and note.get_parent().get_child(1).text==view.data.evidence[pair[0]].text,"open the complete discovery without replacing its text")
+		await tap_face(button)
+		await capture("pair-"+pair[0])
+		var desk=c.panel_body.find_child("RecordDesk",true,false)
+		check(c.handbook.page=="records" and is_instance_valid(desk),"the slip leads to the comparison desk")
+		if not is_instance_valid(desk): return
+		check(desk.selected=="fact:"+pair[0] and desk.fixed=="fact:"+pair[1],"earlier source on the left, new evidence on the right: "+pair[0])
+		for side in ["CurrentRecord","PinnedRecord"]:
+			var sheet=desk.find_child(side,true,false)
+			var source=sheet.find_child("SourceMark",true,false)
+			var material=sheet.find_child("RecordMedia",true,false)
+			check(source.text.contains("SAFE-07") and material.serial==str(view.data.code),"form follows the current save: "+side)
+		for pinned in [false,true]:
+			for down in [true,false]:
+				var key=InputEventKey.new(); key.keycode=KEY_Q; key.pressed=down
+				root.push_input(key,true)
+			await frames_for_layout()
+			check(desk.fixed==("fact:"+pair[0] if pinned else "") and desk.selected=="fact:"+(pair[1] if pinned else pair[0]),"Q releases or starts a fresh comparison: "+str(pinned))
+		desk.wind(1)
+		check(desk.fixed=="fact:"+pair[0] and desk.selected!="fact:"+pair[1],"manual selection still works after a suggested match")
+		var back=c.panel_body.find_child("BackToPass",true,false)
+		if not is_instance_valid(back):
+			check(false,"the desk offers a return to the pass")
+			return
+		await tap_face(back)
+		check(c.handbook.page=="tasks" and c.panel_body.find_child("ResidentPass",true,false)!=null,"return to the pass without going via the launcher")
+	check(not c.model.has_fact("morning_list"),"reading never commits a meal choice to the running game")
+
 func finish(menu: bool,started: bool):
 	var report={"checks":checks.size(),"failures":failures,"details":checks,"menu":menu,"fiveDayMenuStart":started,"exportedFeature":OS.has_feature("five-day-original-v6-preview"),"scope":"Real menu Start, actual map/task/SMS UI and world marker control; isolated catalogue states for phone-only tasks and physical/manual navigation. No full campaign or multiplayer replay."}
 	FileAccess.open(output.path_join("report.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))

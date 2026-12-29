@@ -38,7 +38,7 @@ const START={
 const END={
 	"D1-01":"老周说 101 昨晚有人来抄表。\n他赶下楼的时候，走廊里已经没人了。",
 	"D1-02":"我还是把纸箱带了回来。\n取件码底下那句「别搁我门口」，我没删。",
-	"D1-03":"人总算隔在了外头。\n餐桌上那只箱子还在原处。",
+	"D1-03":"脚步声终于停了。\n餐桌上那只箱子还在原处。",
 	"D1-04":"社区联系上了张阿姨。她还在城西。\n我订了两台摄像头，得看看人从哪儿来。",
 	"D1-05":"我用手电照着纸地图，一直走回家。\n躺下前，又伸手摸了一下开关。",
 	"D2-01":"门前和侧院的画面都亮了起来。\n原来从台阶绕到侧面，只用走这么几步。",
@@ -157,7 +157,9 @@ static func recollection(f: Dictionary,id: String,active: bool) -> String:
 			if d.has("seventh"): return "第七席还摆着一碗热饭。\n该写人名的地方，只写了「当值人」。"
 			if d.has("breach"): return "加固过的门框还好好的。\n碎的偏偏是老周指给我看的那块玻璃。"
 		"D4-01":
-			if b.get("visitors")=="open": return "开门只用了一下。等把人都隔回外面，\n我连谁先挤进来的都想不起来了。"
+			if b.get("visitors")=="open":
+				if active and not d.has("escape"): return "门闩才拨开，三个人就挤了进来。\n我听见自己的呼吸，太响了。"
+				return "我在心里数到十，又多等了一会儿。\n谁先挤进来的？我居然记不起来了。"
 			if d.has("camera") or not active and b.get("visitors")=="reject":
 				return "表上填着「同行：无」。录像停下来，\n三个人的脚都落在同一条路上。"
 			if d.has("callback"): return "门外三个人抢着答话。\n社区的回答倒很短。今天不入户。"

@@ -12,19 +12,53 @@ const CALLS=["five_repair_callback","five_aunt_callback","five_community_callbac
 	"five_group_callback","five_hospital_callback","five_courier_station","five_evac_answer"]
 const PRINT=preload("res://scripts/campaign/registry_job.gd").PROOF
 const WITNESS="plate:yard"
-const ORIGINALS=CALLS+[PRINT,"exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
+const COMPARE="compare:"
+const PAPERS=["meal","medic","morning_knock","morning_echo","morning_list","morning_log"]
+const ORIGINALS=CALLS+PAPERS+[PRINT,"exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
 	"five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast",
 	"five_correction","five_plate","five_aunt_sms"]
+# Within a day every scene can restart the clock. Use the route of the
+# paper through the world, not JSON key order, to put the latest item first.
 const LABELS={
-	"line_parcel":"门牌","line_waybill":"签收人","line_canvas":"隔帘","line_visit":"多出来的一双鞋","line_carrier":"空频",
-	"exchange_carbon":"总机报号","exchange_101":"101 回声","five_dead_line":"断线回声","five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
-	"five_community_callback":"社区回电","five_courier_station":"快递站","five_hospital_callback":"护士站",
-	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩",
-	"five_group_callback":"入户工单","five_group_camera":"门前录像","five_tv_baseline":"电视通告",
-	"five_blueprint":"旧图纸","five_bypass_indicator":"指示窗","five_plate":"铭牌拓印",
-	"five_wire_notice":"有线扩音端","five_radio_standby":"收音机","switchboard_leak":"07 回线","five_correction":"更正广播",
-	"five_dawn_broadcast":"清晨报时","five_evac_batch":"接应员证件","five_evac_route":"入口段号",
-	"five_evac_answer":"社区回电","five_evac_terminal":"站内终端","five_evac_train":"车身铭牌"
+	"five_dead_line":"断线回声","five_repair_callback":"物业回拨","exchange_carbon":"总机报号",
+	"five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话","exchange_101":"101 回声",
+	"five_parcel_recovered":"包裹退回驿站","line_parcel":"门牌","five_community_callback":"社区受理号",
+	"five_courier_station":"驿站回拨","line_waybill":"签收人","five_laundry_escape":"员工间门后",
+	"five_fourth_drum":"负一层的门","five_red_cord":"腕上的红绸",
+	"five_hospital_callback":"帆布领条","line_canvas":"隔帘","east_winch":"护腕纸牌",
+	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩","five_hot_rice":"第七席的饭",
+	"five_group_callback":"巡查安排","five_group_camera":"门前录像","line_visit":"多出的一双鞋",
+	"ferry_return":"四号返程票","five_cut_shadow":"剪断的红线",
+	"five_tv_baseline":"电视通告","five_blueprint":"检修原图","five_bypass_indicator":"指示窗",
+	"five_filament":"图外的线","five_plate":"铭牌拓印","five_wire_notice":"有线广播",
+	"five_radio_standby":"电台待命","switchboard_leak":"07 回线","line_carrier":"空频","five_correction":"更正通告",
+	"line_brake":"下层制动杆","five_care_guidance":"包扎图示","five_injury_record":"伤情卡",
+	"five_dawn_broadcast":"六点广播","five_evac_batch":"接应员证件","five_evac_route":"入口段号",
+	"five_evac_answer":"接应口令","five_train_terminal":"终端摘记","five_evac_terminal":"站内终端",
+	"five_train_observed":"验车记录","five_evac_train":"车身铭牌",
+	"line_receipt":"交班簿","receipt":"登记副联","medic":"体检签名","meal":"晚餐票",
+	"morning_knock":"门外的声音","morning_echo":"门下的餐票","morning_bowl":"碗底的圈",
+	"morning_stub":"餐票存根","morning_list":"早餐名单","morning_log":"医务门禁","morning_return":"值守台录像"
+}
+# Q still pins the selected record. Suggest a source only if the player
+# has actually found it. A/D and the strip remain free after that first turn.
+const RELATED={
+	"five_aunt_sms":["five_aunt_callback","five_community_callback"],
+	"five_aunt_callback":["five_aunt_sms"], "five_community_callback":["five_aunt_callback","five_aunt_sms"],
+	"five_red_cord":["five_cut_shadow","five_hot_rice"],"five_hot_rice":["five_red_cord"],
+	"five_cut_shadow":["five_red_cord","five_hot_rice"],
+	"five_group_callback":["five_group_camera"],"five_group_camera":["five_group_callback"],
+	"five_blueprint":["five_plate","five_bypass_indicator"],"five_plate":["five_blueprint"],
+	"five_tv_baseline":["five_wire_notice"],"five_wire_notice":["five_tv_baseline","five_radio_standby"],
+	"five_radio_standby":["five_wire_notice"],"five_correction":["five_wire_notice"],
+	"five_dawn_broadcast":["five_correction"],"five_evac_batch":["five_dawn_broadcast"],
+	"five_evac_route":["five_plate"],"five_evac_answer":["five_dawn_broadcast"],
+	"five_evac_terminal":["five_evac_train"],"five_evac_train":["five_evac_terminal"],
+	"medic":["morning_log","five_injury_record"],"meal":["morning_list","morning_echo"],
+	"morning_knock":["morning_log","medic"],"morning_echo":["meal"],
+	"morning_log":["morning_knock","medic"],"morning_list":["meal","morning_echo"],
+	"morning_bowl":["morning_return","morning_list"],"morning_stub":["morning_return","morning_list"],
+	"morning_return":["morning_bowl","morning_stub","morning_list"]
 }
 var rows={}
 var reels={"facts":[],"speech":[],"activity":[]}
@@ -36,19 +70,37 @@ static func normalize(id: String) -> String:
 	if id.begins_with("dialogue:") and id.ends_with(".0"): return id.trim_suffix(".0")
 	return id
 
+func counterpart(id: String) -> String:
+	var key=rows.get(id,{}).get("fact","")
+	for other in RELATED.get(key,[]):
+		var target="fact:"+str(other)
+		if rows.has(target): return target
+	return ""
+
+# The station and the shelter share day 6 in the save. Zero is already
+# the desk's SAFE-07 heading, not a new date in the campaign.
+static func shelter_fact(key: String) -> bool:
+	return key in ["receipt","medic","meal","line_receipt"] or key.begins_with("morning_")
+
 func collect(c):
 	var facts=c.services.facts()
-	var order=LABELS.keys()
+	var rank={}
+	for key in LABELS: rank[key]=rank.size()
 	var keys=facts.keys()
-	# Saves can be serialized alphabetically; the event clock restarts
-	# at scene changes and is not a reliable ordering within a day.
-	keys.reverse()
 	keys.sort_custom(func(a,b):
 		var day_a=int(facts[a].day); var day_b=int(facts[b].day)
 		if day_a!=day_b: return day_a>day_b
 		if a.begins_with("order:") and b.begins_with("order:"): return a<b
 		if a.begins_with("order:")!=b.begins_with("order:"): return a.begins_with("order:")
-		return order.find(a)>order.find(b))
+		if a.begins_with("morning_")!=b.begins_with("morning_"): return a.begins_with("morning_")
+		# The knock is recorded before the clock resets. Only compare
+		# times within the new morning; either counter can be visited first.
+		if a.begins_with("morning_"):
+			if a=="morning_knock" or b=="morning_knock": return a!="morning_knock"
+			var ta=float(facts[a].get("time",0.)); var tb=float(facts[b].get("time",0.))
+			if ta!=tb: return ta>tb
+		var left=int(rank.get(a,-1)); var right=int(rank.get(b,-1))
+		return left>right if left!=right else a<b)
 	for key in keys:
 		var f=facts[key]
 		var source=str(f.source)
@@ -64,7 +116,7 @@ func collect(c):
 			kind="夹影"
 		elif key.begins_with("carbon:"): kind="小票"
 		elif key in ["switchboard_leak","exchange_carbon","exchange_101"]: kind="串音"
-		elif key.begins_with("line_") and LABELS.has(key): kind="底带"
+		elif key.begins_with("line_") and preload("res://scripts/campaign/night_line.gd").ROLLS.has(key.trim_prefix("line_")): kind="底带"
 		elif key=="five_plate": kind="拓印"
 		elif key=="five_blueprint": kind="图纸"
 		elif key in ["five_rear_detail","five_release_detail"]: kind="照片"
@@ -76,7 +128,7 @@ func collect(c):
 		elif key.begins_with("rule:"): kind="守则"
 		elif key.begins_with("order:"): kind="底片" if f.has("registration") else "检修"
 		var id="fact:"+key
-		var reel={"title":title,"day":int(f.day),"kind":kind,"mode":"facts","ids":[id]}
+		var reel={"title":title,"day":0 if shelter_fact(key) else int(f.day),"kind":kind,"mode":"facts","ids":[id]}
 		rows[id]={"reel":reel,"source":source,"fact":key,"entry":f}
 		if key==PRINT:
 			# Two original plates form a single piece of evidence. The earlier
@@ -95,12 +147,14 @@ func collect(c):
 func add_log(log: Array,facility: bool):
 	var previous={}; var current={}
 	var leg=""
+	var at_shelter=facility
 	for i in log.size():
 		var entry=log[i]
 		var source=Textbox.display_name(str(entry.speaker))
 		var id="facility:"+str(i) if facility else "dialogue:"+str(int(entry.get("id",i)))
-		var day=0 if facility else int(entry.get("day",1))
 		var station=entry.get("station","")
+		if station in ["register","medical","safe_wake","safe_meal_table","morning_log","alarm"]: at_shelter=true
+		var day=0 if at_shelter else int(entry.get("day",1))
 		var audible=entry.get("voice_source","")
 		var activity=not facility and Rules.procedural_history(entry)
 		var mode="activity" if activity else "speech"

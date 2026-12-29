@@ -93,7 +93,7 @@ const Household=preload("res://scripts/campaign/household_tasks.gd")
 const ORIGIN=Vector3(3000,0,0)
 const ResidentialCast=preload("res://scripts/campaign/residential_cast.gd")
 const RESIDENT_SKINS=ResidentialCast.SKINS
-const TITLES={"home":"熟人","intake":"SAFE-07","safe_night":"安稳的一夜","morning":"次日 · 第十三人","facility":"本层失守","complete":"南出口"}
+const TITLES={"home":"熟人","intake":"SAFE-07","safe_night":"安稳的一夜","morning":"次日 · 八点二十","facility":"本层失守","complete":"南出口"}
 var game
 var model=State.new()
 var enabled=false
@@ -897,7 +897,8 @@ func refresh_objective_hud(delta: float=0.0):
 		if action.is_empty(): action=goal_text()
 	elif public.stage in SafeGuide.STAGES:
 		var step=safe_guidance()
-		brief=SafeGuide.brief(public,step.key)
+		var patient=safe07.patient_token(game.multiplayer.get_unique_id()) if step.key=="medical" and safe07.enabled() else ""
+		brief=SafeGuide.brief(public,step.key,patient)
 		action=step.text
 	else: brief=["",""]
 	field_heading.text=brief[0]

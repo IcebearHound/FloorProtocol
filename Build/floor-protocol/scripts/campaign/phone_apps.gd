@@ -355,7 +355,9 @@ func cellular_store():
 	text(c.panel_body,"暂停、断网或连上可用 Wi-Fi 时不扣时。",15,MUTED)
 
 func records():
-	var sections=["线索对照","对话与通话","回拨与资料"]
+	var sections=["线索对照","对话与通话"]
+	if c.five_day.enabled(): sections.append("回拨与资料")
+	elif c.active and c.public.stage in c.SafeGuide.STAGES: sections.append("回接待单")
 	var rolls=line_page.Tape.available(c.public) if c.public.has("five_day") else []
 	if not rolls.is_empty(): sections.append(line_page.TAB)
 	if records_tab not in sections: records_tab=sections[0]
@@ -367,8 +369,12 @@ func records():
 	nav.add_theme_constant_override("separation",8)
 	for title in sections:
 		var b=action(nav,title,func():
+			if title=="回接待单":
+				phone.open("tasks",false)
+				return
 			records_tab=title; line_page.confirm=""; record_state.erase("zoom")
 			phone.open("records",false))
+		if title=="回接待单": b.name="BackToPass"
 		b.custom_minimum_size.x=128
 		b.autowrap_mode=TextServer.AUTOWRAP_OFF
 		var normal=StyleBoxFlat.new(); normal.bg_color=Color.TRANSPARENT
@@ -378,8 +384,7 @@ func records():
 		b.add_theme_color_override("font_color",ACCENT if records_tab==title else MUTED)
 	if records_tab==line_page.TAB: line_page.render(self,rolls); return
 	if records_tab=="回拨与资料":
-		if c.five_day.enabled(): c.five_day.phone.render(self,"records")
-		else: text(c.panel_body,"现场电话的回拨记录保存在这里。",17,MUTED)
+		c.five_day.phone.render(self,"records")
 		return
 	var desk=preload("res://scripts/campaign/record_desk.gd").new()
 	c.panel_body.add_child(desk); desk.setup(self,records_tab=="对话与通话")

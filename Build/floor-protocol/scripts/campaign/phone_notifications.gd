@@ -61,6 +61,7 @@ func clear_toast():
 func reading_scene() -> bool:
 	var c=services.c
 	if urgent_scene(c.public): return true
+	if c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="tasks" and c.public.get("stage","")=="morning": return true
 	if not c.actions.talking.is_empty(): return true
 	var box=c.actions.textbox
 	if is_instance_valid(box) and box.is_visible_in_tree() and not c.dialogue_audio.current.is_empty() and str(box.identity)==str(c.dialogue_audio.current.id): return true
@@ -365,6 +366,18 @@ func mark_npc_sms_read(messages: Array):
 	if not pending.is_empty():
 		pending=pending.filter(func(row): return row[2]!="messages" or not senders.has(row[4]))
 	if changed: save(); services.revision+=1
+func read_transcript(fact: String):
+	# Expanding one slip should not dismiss a different resident's call,
+	# or read the other branch of the investigation for the player.
+	var key="fact:"+fact
+	if toast_page=="evidence" and toast_sender==key: clear_toast()
+	if not pending.is_empty():
+		pending=pending.filter(func(row): return row[2]!="evidence" or row.size()<5 or row[4]!=key)
+	for entry in entries:
+		if entry.key==key and not entry.read:
+			entry.read=true; save(); services.revision+=1
+			break
+
 func read_receipt(row: Dictionary):
 	var key=Passbook.receipt_key(row)
 	if key.is_empty(): return

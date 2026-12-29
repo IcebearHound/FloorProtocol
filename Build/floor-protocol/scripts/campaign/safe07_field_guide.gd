@@ -5,19 +5,19 @@ const Intake=preload("res://scripts/campaign/safe07_intake.gd")
 const STAGES=["intake","safe_night","morning"]
 const CARE=[
 	["register","接待台","到接待台签收保管清单","接待员在核对清单"],
-	["medical","医务台","去医务台找陈医生做体检","陈医生在检查你的手臂"],
+	["medical","医务台","去医务台找陈医生做体检","陈医生正在给你做检查"],
 	["meal","配餐台","到配餐台领取你的热饭","配餐员正在递给你热饭"],
 	["safe_meal_table","餐桌","把碗放上右侧的绿餐垫","趁热吃"]
 ]
 
-static func brief(view: Dictionary,key: String) -> Array:
+static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 	var facts=view.get("evidence",{})
 	var f=view.get("five_day",{})
 	if view.get("stage","")=="morning":
 		match key:
 			"alarm":
-				if facts.has("morning_bowl"): return ["问值守台","陈医生没离开隔离区。\n那只画圈的碗，有人来领吗？"]
-				if facts.has("morning_stub"): return ["问值守台","陈医生没离开隔离区。\n餐票在手里，谁还能用这个号？"]
+				if facts.has("morning_bowl"): return ["问值守台","门禁和敲门声都在八点二十。\n那只画圈的碗，有人来领吗？"]
+				if facts.has("morning_stub"): return ["问值守台","门禁和敲门声都在八点二十。\n餐票在手里，谁还能用这个号？"]
 				return ["联系值守台","敲门时陈医生在隔离区。\n早餐名单上又多了一个你。"]
 			"morning_log":
 				return ["查清八点二十的事","第十三份早餐用了你的号。\n那时，陈医生真在门外吗？"]
@@ -32,7 +32,8 @@ static func brief(view: Dictionary,key: String) -> Array:
 			if "E-02" in f.get("history",[]): return ["抵达 SAFE-07","清晨上的车，下车时天都黑了。\n签收时，给自己留一份清单。"]
 			return ["办理入住","行李要寄存，凭清单才能取回。"]
 		"medical":
-			if f.get("items",{}).get("medical_record",false): return ["让陈医生看伤","车站收了伤情记录。\n进寝室前，医生还得逐人检查。"]
+			if not Intake.CounterService.record_for(view,patient).is_empty():
+				return ["让陈医生看伤","车上还给你的那张卡，\n记着你被咬的时间。"]
 			return ["接受入区体检","去寝室前，陈医生要逐人检查。"]
 		"meal":
 			if facts.has("medic"): return ["先吃口热饭","明早八点陈医生去隔离区。\n有事还能找林护士。"]

@@ -82,9 +82,23 @@ func add_record(apps,entry: Array,transcript: String):
 	apps.c.panel_body.add_child(column)
 	var note=apps.text(column,transcript,18)
 	note.hide()
+	# Offer the two original documents only after both have been found.
+	# Keep these actions inside the unfolded transcript, never over a scene.
+	var match_key={"morning_list":"meal","morning_log":"morning_knock"}.get(entry[0],"")
+	var compare: Button
+	if not match_key.is_empty() and apps.c.public.evidence.has(match_key):
+		var label="对照昨晚的餐票" if match_key=="meal" else "对照门外的声音"
+		compare=apps.action(column,label,func():
+			apps.record_target=preload("res://scripts/campaign/record_index.gd").COMPARE+"fact:"+entry[0]
+			apps.phone.open("evidence"))
+		compare.name="Compare_"+entry[0]
+		compare.hide()
 	var toggle=apps.action(column,entry[1],func():
 		note.visible=not note.visible
-		if note.visible: reveal(scroll,column,note)
+		if compare: compare.visible=note.visible
+		if note.visible:
+			apps.c.services.notifications.read_transcript(entry[0])
+			reveal(scroll,column,note)
 	,entry[2])
 	column.move_child(toggle,0)
 	toggle.name=entry[0]

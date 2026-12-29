@@ -38,13 +38,16 @@ func setup(owner_apps,history: bool):
 	state=apps.record_state
 	mode="facts" if not history else "activity" if state.get("activity",false) else "speech"
 	if history and book.reels[mode].is_empty(): mode="speech" if mode=="activity" else "activity"
-	var target=Index.normalize(apps.record_target)
+	var compare=apps.record_target.begins_with(Index.COMPARE)
+	var target=Index.normalize(apps.record_target.trim_prefix(Index.COMPARE))
 	apps.record_target=""
 	if book.rows.has(target) and history==(book.rows[target].reel.mode!="facts"):
 		mode=book.rows[target].reel.mode
 		state[mode]=target
 		state.erase("zoom")
 		state.activity=mode=="activity"
+		if compare and not history:
+			state.pin=book.counterpart(target)
 	select_mode()
 	render()
 
@@ -103,7 +106,9 @@ func pin():
 	if not partner.is_empty():
 		change(partner)
 		return
-	wind(1)
+	var source=book.counterpart(selected)
+	if not source.is_empty(): change(source)
+	else: wind(1)
 
 func toggle_zoom(id: String):
 	zoom="" if zoom==id else id

@@ -9,6 +9,19 @@ func _initialize(): call_deferred("run")
 func check(ok: bool,label: String):
 	checks.append({"pass":ok,"detail":label})
 	if not ok: failures.append(label); push_error(label)
+
+func archive(model):
+	var chapter=Chapter.new()
+	chapter.active=true
+	chapter.public=model.public_view()
+	chapter.services=preload("res://scripts/campaign/phone_services.gd").new()
+	chapter.services.c=chapter
+	chapter.add_child(chapter.services)
+	var index=preload("res://scripts/campaign/record_index.gd").new()
+	index.collect(chapter)
+	chapter.free()
+	return index
+
 func run():
 	DirAccess.make_dir_recursive_absolute(output)
 	for source in ["game","player","sound","held_item_state","campaign/chapter_director","campaign/loading_screen","campaign/life_presentation","campaign/scene_actions","campaign/household_tasks","campaign/household_view","campaign/handbook","campaign/phone_clock","campaign/horror_presentation","campaign/home_lighting","campaign/neighborhood_environment","campaign/huaiyin_access","campaign/nutrition_rules","campaign/thermal_preparation"]:
@@ -50,29 +63,61 @@ func run():
 	check(loaded.data.is_empty(),"failed legacy load leaves state untouched")
 	check(model.save_game(path),"current campaign saves atomically")
 	check(loaded.load_game(path) and loaded.data.five_day.event=="D1-01","current save resumes through disk loader")
+	model.data.day=6
+	model.fact("five_evac_terminal","站内终端","07")
+	check(archive(model).counterpart("fact:five_evac_terminal").is_empty(),"no comparison with an unseen train")
+	model.fact("five_evac_train","车身铭牌","07")
 	model.transition("intake")
 	check(model.act("sleep").contains("先完成"),"SAFE-07 keeps admission prerequisites")
 	for item in ["register","medical","meal"]: model.act("intake",item)
 	model.act("sleep")
 	check(model.data.stage=="safe_night","SAFE-07 still reaches safe sleep")
+	model.data.clock=210.0 # The first knock belongs to the outgoing clock.
 	model.act("wake")
 	check(model.data.stage=="morning","SAFE-07 still reaches next morning")
 	check(model.valid(model.data),"next-morning current save remains valid")
 	check(model.save_game(path) and loaded.load_game(path) and loaded.data.stage=="morning","next morning round-trips through actual save file")
 	check(loaded.has_fact("morning_knock") and loaded.data.dialogue_log.back().station=="safe_wake","door claim reaches the transcript before the morning checkpoint")
+	var wake=archive(loaded)
+	check(wake.reels.facts.slice(0,5)==["fact:morning_knock","fact:meal","fact:medic","fact:receipt","fact:five_evac_train"],"newest first even after JSON sorts the evidence keys")
+	check(wake.rows["fact:morning_knock"].reel.day==0 and wake.rows[wake.reels.speech.front()].reel.day==0,"both the note and the actual door line have a SAFE-07 heading")
+	check(wake.rows["fact:five_evac_train"].reel.day==6 and wake.counterpart("fact:five_evac_train")=="fact:five_evac_terminal","the train still belongs to day six")
+	check(not wake.rows.has("fact:morning_list") and wake.counterpart("fact:meal").is_empty() and wake.counterpart("fact:morning_knock")=="fact:medic","only the doctor’s earlier note is visible at wakeup")
 	for choice in ["list","withdraw"]:
 		var day=State.new()
 		if not day.load_game(path): check(false,"restore morning"); continue
 		var left=choice=="list"
+		if not left:
+			day.act("morning","log")
+			check(archive(day).reels.facts.front()=="fact:morning_log","medical door can be read before breakfast")
+			day.act("morning","alarm")
+			check(day.data.stage=="morning","medical log alone cannot authorize transfer")
+		day.data.clock=18.0
 		day.act("morning",choice)
 		day.act("morning","withdraw" if left else "list")
 		check(day.has_fact("morning_list") and day.has_fact("morning_bowl")==left and day.has_fact("morning_stub")!=left,"one shared meal decision: "+choice)
+		var breakfast=archive(day)
+		check(breakfast.reels.facts.front()=="fact:morning_list" and breakfast.counterpart("fact:morning_list")=="fact:meal","pair the list with the actual dinner ticket: "+choice)
+		if left:
+			day.act("morning","alarm")
+			check(day.data.stage=="morning","meal alone cannot authorize transfer")
+			day.data.clock=42.0
+			day.act("morning","log")
+		var desk=archive(day)
+		check(desk.reels.facts.front()==("fact:morning_log" if left else "fact:morning_list") and desk.counterpart("fact:morning_log")=="fact:morning_knock","two inquiry orders lead to the same pair of 08:20 accounts: "+choice)
 		day.act("morning","alarm")
-		check(day.data.stage=="morning","meal alone cannot authorize transfer")
-		day.act("morning","log"); day.act("morning","alarm")
 		check(day.data.stage=="facility" and day.has_fact("morning_return") and day.valid(day.data),"both observations reach the facility: "+choice)
+		var tape=archive(day)
+		check(tape.reels.facts.front()=="fact:morning_return" and tape.counterpart("fact:morning_return")==("fact:morning_bowl" if left else "fact:morning_stub"),"counter video points to the object actually kept: "+choice)
+		check(tape.reels.facts.size()==day.data.evidence.size(),"all original documents stay accessible: "+choice)
 		var receipt=preload("res://scripts/campaign/facility_closeout.gd").present(day.public_view())
 		check(receipt.get("postscript","").contains("圈" if left else "餐票"),"the meal choice survives in the ending")
+		# The optional phone line has its own ending. Test it after the
+		# ordinary one, without putting it into either morning save.
+		day.fact("line_receipt","上一位值班员","交班")
+		var extra=archive(day)
+		check(extra.rows["fact:line_receipt"].reel.kind=="记录" and extra.reels.facts.find("fact:receipt") < extra.reels.facts.find("fact:line_receipt"),"the shift ledger precedes registration and is not an audio tape")
+		check(preload("res://scripts/campaign/facility_closeout.gd").present(day.public_view()).keepsake=="voicemail","unanswered line keeps its own ending")
 	for retired in ["door_encounter","watch_rules","watch_view","convoy_rules","convoy_view","convoy_driver","neighborhood_story_view"]:
 		check(not FileAccess.file_exists("res://scripts/campaign/"+retired+".gd"),"retired script removed: "+retired)
 	check(not FileAccess.file_exists("res://scenes/rescue_convoy.tscn"),"retired rescue convoy scene removed")

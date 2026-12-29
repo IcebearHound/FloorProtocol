@@ -348,7 +348,7 @@ const ROUTE_LABELS={
 	"invitation":{"excuse":"借口离开","accuse":"当面质问","speaker":"电话外放","enter":"进屋","retreat":"退开"},
 	"door":{"refuse":"留着门锁","open":"开门"},
 	"courier":{"reject":"拒收","open":"让他进来"},
-	"donation":{"donate":"交出帆布","decline":"留住帆布，接医院求助"},
+	"donation":{"donate":"交出帆布","decline":"留下帆布自用"},
 	"visitors":{"reject":"隔门拒绝","open":"让三人进屋"},
 	"power_priority":{"power_light":"照亮床边","power_camera":"保持监控"}
 }
@@ -367,7 +367,7 @@ func decision_card(apps,group: String,options: Array):
 	c.panel_body.add_child(body)
 	var question=Rules.DECISIONS.get(group,"现场决定")
 	if group=="invitation" and f.done.has("threshold"):
-		question=Rules.task_instruction(c.public,{},c.game.local_player.peer_id)
+		question=Rules.task_instruction(c.public,{},c.game.multiplayer.get_unique_id())
 		options=options.filter(func(t): return t.station=="aunt_threshold")+options.filter(func(t): return t.station!="aunt_threshold")
 	apps.text(body,question,20)
 	if group=="broadcast_choice":

@@ -2,6 +2,7 @@ extends Control
 ## Original covers for material without a local photograph. Actual photos,
 ## camera frames and session-specific TV artwork are never re-created.
 const Ink=preload("res://scripts/registry_skin.gd")
+const Pass=preload("res://scripts/campaign/shelter_pass.gd")
 const Print=preload("res://scripts/campaign/archive_print.gd")
 const PAPER=Color("e3dcc7")
 const DARK=Color("171b1b")
@@ -12,6 +13,7 @@ var negative: Texture2D
 var film: Control
 var item: Dictionary
 var caption=""
+var serial=""
 var crop_center=Vector2.INF
 var photo=false
 const RECEIVERS=["five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction"]
@@ -51,7 +53,9 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		caption="现场近照" if row.reel.kind=="照片" else "发现时的视角"
 	else:
 		var f=c.public.get("five_day",{})
-		if row.fact in ["exchange_carbon","exchange_101"]:
+		if row.fact in preload("res://scripts/campaign/record_index.gd").PAPERS:
+			serial=str(c.public.get("code",""))
+		elif row.fact in ["exchange_carbon","exchange_101"]:
 			still=preload("res://assets/switchboard/extension07.png")
 			caption="分机  /  07" if row.fact=="exchange_carbon" else "分机  /  101"
 		elif row.fact=="switchboard_leak":
@@ -223,6 +227,32 @@ func slip():
 		draw_string(Ink.BODY,Vector2(-164,16),title,HORIZONTAL_ALIGNMENT_CENTER,328,clampi(305/maxi(title.length(),1),16,32),DARK)
 		slab(Rect2(-50,-131,100,35),Color("d0b885aa"),1)
 
+# Keep the same fields in register across both slips. A claim at the
+# door is a quotation, not proof that the speaker was a doctor.
+func shelter_copy():
+	var meal=item.fact in ["meal","morning_list","morning_echo"]
+	var earlier=item.fact in ["meal","medic","morning_knock"]
+	var tone=Pass.JADE if earlier else Pass.VERMILION
+	var heading={"meal":"晚餐配餐联","morning_list":"早餐名单","morning_echo":"门下的餐票",
+		"medic":"医生排班","morning_knock":"寝室门外","morning_log":"医务门禁"}[item.fact]
+	var large="12" if item.fact=="meal" else "13"
+	var line="S-"+serial
+	if not meal:
+		large="08:00 – 09:00" if item.fact=="medic" else "08:20"
+		line={"medic":"隔离区   /   陈医生","morning_knock":"「我是陈医生。」","morning_log":"隔离区签入   /   陈医生"}[item.fact]
+	slab(Rect2(-207,-116,432,252),Color("00000080"))
+	var paper=Rect2(-216,-126,432,252)
+	draw_rect(paper,Pass.PAPER)
+	draw_rect(Rect2(-216,-126,432,54),tone)
+	draw_string(Ink.INDEX,Vector2(-192,-88),"SAFE-07",HORIZONTAL_ALIGNMENT_LEFT,162,30,Pass.PAPER)
+	draw_string(Ink.BODY,Vector2(1,-89),heading,HORIZONTAL_ALIGNMENT_RIGHT,192,25,Pass.PAPER)
+	draw_string(Ink.INDEX,Vector2(-200,22),large,HORIZONTAL_ALIGNMENT_CENTER,400,77 if meal else 48 if item.fact=="medic" else 69,tone)
+	draw_dashed_line(Vector2(-209,49),Vector2(209,49),Pass.FADED,1.5,7.)
+	for x in [-216,216]: draw_circle(Vector2(x,49),10,Color("101416"),true,-1,true)
+	draw_string(Ink.INDEX if meal else Ink.BODY,Vector2(-204,100),line,HORIZONTAL_ALIGNMENT_CENTER,408,42 if meal else 27,Pass.INK)
+	var corner=Vector2(-178,-126)
+	draw_rect(Rect2(corner,Vector2(43,5)),Pass.PAPER)
+
 func contact_sheet():
 	var w=minf((size.x-40.)*.5,size.y-90.)
 	var center=size*.5
@@ -269,7 +299,8 @@ func _draw():
 		return
 	var k=minf(size.x/526.,size.y/354.)
 	draw_set_transform(mid,-.041,Vector2.ONE*k)
-	if item.fact=="five_plate": rubbing()
+	if not serial.is_empty(): shelter_copy()
+	elif item.fact=="five_plate": rubbing()
 	elif inbox.size()==3: thread_print()
 	else: slip()
 	draw_set_transform(Vector2.ZERO,0)
