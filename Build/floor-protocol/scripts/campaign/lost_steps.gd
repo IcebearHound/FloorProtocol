@@ -311,7 +311,11 @@ func guide(c) -> Array:
 	return [title,echo,"用手电照稳同伴"]
 
 func veil(c):
-	if is_instance_valid(stage): stage.visible=not (c.paused or c.failure or c.panel.visible)
+	if not is_instance_valid(stage): return
+	var shown=not (c.paused or c.failure or c.panel.visible)
+	if stage.visible==shown: return
+	stage.visible=shown
+	stage.room.render_target_update_mode=SubViewport.UPDATE_ALWAYS if shown else SubViewport.UPDATE_DISABLED
 
 func remove_shoes():
 	if is_instance_valid(shoes): shoes.queue_free()
@@ -331,7 +335,8 @@ func fourth_tread(w):
 		# Match the real stair nosings in home_memory. No collision, and
 		# the same mesh turns around on the fourth tread when we return.
 		shoes.position=Vector3(.891-3.5*Path.GOING,.474+4.*Path.RISE+.032,-.137)
-	shoes.rotation.y=PI*.5 if view.evidence.has("five_borrowed_floor") else -PI*.5
+	var heading=PI*.5 if view.evidence.has("five_borrowed_floor") else -PI*.5
+	if not is_equal_approx(shoes.rotation.y,heading): shoes.rotation.y=heading
 
 func present(w,dt: float):
 	fourth_tread(w)
@@ -350,6 +355,6 @@ func present(w,dt: float):
 	if not is_instance_valid(stage):
 		stage=Passage.new()
 		traveller.add_child(stage)
-		stage.install(row.kind,traveller.camera.fov)
+		stage.install(row.kind,traveller.camera.fov,shoes.mesh if is_instance_valid(shoes) else null)
 	veil(c)
 	if stage.visible: stage.play(c,row,row if c.game.authority else projection,aim,dt)

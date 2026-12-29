@@ -242,11 +242,41 @@ func witness_motion():
 	check(shadow.at==row.at and sound.audible==1,"no catch-up sound on returning to earshot")
 	shadow.free()
 
+func seams(stage,kind: int):
+	var period=Path.PERIOD[kind]
+	var positions={}
+	stage.place_bays(kind,0,period-.01,0.)
+	var before=stage.set_root.position
+	for part in stage.cells: positions[part.node]=part.node.position
+	stage.place_bays(kind,1,.01,0.)
+	var moved=0
+	for part in stage.cells:
+		if positions[part.node]!=part.node.position: moved+=1
+	var travel=stage.set_root.position-before
+	var rise=.01*Path.RISE/Path.GOING if kind==Path.STAIR else 0.
+	var expected=Vector3.UP*.02 if kind==Path.LADDER else Vector3(0.,rise,-.02)
+	check(moved==1 and travel.distance_to(expected)<.0001,"one far bay recycled, no jump at the seam")
+	stage.place_bays(kind,0,period-.01,0.)
+	var restored=true
+	for part in stage.cells:
+		if positions[part.node]!=part.node.position: restored=false
+	check(restored and stage.set_root.position==before,"backtracking restores the same bays")
+	for section in [-1,-84,83,0]:
+		stage.place_bays(kind,section,0.,0.)
+		var occupied={}
+		var centred=false
+		for part in stage.cells:
+			var relative=part.node.global_position-stage.set_root.global_position
+			occupied[relative]=true
+			if relative.length()<.001: centred=part.lamps[0].visible
+		check(occupied.size()==stage.cells.size() and centred,"one lit bay at the camera after a long walk %d"%section)
+
 func render(kind: int,shots: Array,folder: String):
 	var c={"game":{"authority":true,"head_bob":true,"sound":Quiet.new()}}
 	var stage=Passage.new()
 	root.add_child(stage)
 	stage.install(kind,72.)
+	seams(stage,kind)
 	var row=Path.begin(1,1,kind,"test",true)
 	for shot in shots:
 		if kind==Path.LADDER: row.up=shot[1]>=0.
@@ -255,6 +285,9 @@ func render(kind: int,shots: Array,folder: String):
 		row.side=shot[4]; row.answer=shot[5]; row.out=shot[6]
 		if row.out>=0.: row.ending="alone"
 		stage.play(c,row,row,Vector2(shot[2],shot[3]),STEP)
+		if kind==Path.ROAD and row.out>=0.:
+			var relative=stage.bus.global_position-stage.eye.global_position
+			check(stage.bus.visible and absf(relative.z)<1.,"bus stops beside the traveller, not the origin")
 		await process_frame
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(folder.path_join(shot[0]+".png"))==OK,"write "+shot[0])

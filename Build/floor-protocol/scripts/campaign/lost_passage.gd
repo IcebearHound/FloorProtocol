@@ -12,7 +12,11 @@ const RED=Color("fc5327")
 const COOL=Color("9bd3cc")
 const SUN=Color("ffb45e")
 const H=Path.RISE*8.
+const SPAN=[Vector3(0.,H,-Path.FLIGHT),Vector3(0.,0.,-Path.BLOCK),Vector3(0.,Path.SHAFT,0.)]
 var cells=[]
+var base_section=0
+var last_power=-1.
+var last_turn=-1.
 var blink: ColorRect
 var street: ShaderMaterial
 var shadow: Guest
@@ -26,7 +30,6 @@ var caption: Label
 var escape: Label
 var first=true
 var last=0
-var lead=0.
 var foot_last=0
 var echo=0.
 var closing=false
@@ -35,7 +38,7 @@ var local_age=0.
 var light=0.
 var departure=0.
 
-func install(kind: int,fov: float):
+func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	open("LostPassage",36)
 	# A brief drop in exposure between the two images, not a black cut.
 	blink=ColorRect.new()
@@ -58,14 +61,15 @@ func install(kind: int,fov: float):
 	env.fog_aerial_perspective=0.
 	env.fog_height_density=0.
 	var architecture=Bay.new()
-	var shoes_mesh: ArrayMesh
+	var pavement: PlaneMesh
 	var kit=Fit.new()
 	match kind:
 		Path.STAIR:
 			architecture.flight()
-			var felt=Bay.new()
-			felt.slippers()
-			shoes_mesh=felt.bake()
+			if shoes_mesh==null:
+				var felt=Bay.new()
+				felt.slippers()
+				shoes_mesh=felt.bake()
 			shadow=Guest.new()
 			set_root.add_child(shadow)
 			shadow.build(3)
@@ -73,6 +77,8 @@ func install(kind: int,fov: float):
 			shadow.scale=Vector3.ONE*.82
 		Path.ROAD:
 			architecture.street()
+			pavement=PlaneMesh.new()
+			pavement.size=Vector2(4.46,Path.BLOCK)
 			street=ShaderMaterial.new()
 			street.shader=preload("res://shaders/lost_road.gdshader")
 			street.set_shader_parameter("stone",Bay.CONCRETE)
@@ -86,7 +92,8 @@ func install(kind: int,fov: float):
 		var cell=MeshInstance3D.new()
 		cell.mesh=mesh
 		cell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		set_root.add_child(cell)
+		cell.position=SPAN[kind]*index
+		room.add_child(cell)
 		var lamps=[]
 		var pair: MeshInstance3D
 		match kind:
@@ -102,8 +109,7 @@ func install(kind: int,fov: float):
 				lamps.append(kit.light(cell,Vector3(-1.16,H+1.26,-2.37),COOL,.65,2.56))
 			Path.ROAD:
 				var road=MeshInstance3D.new()
-				road.mesh=PlaneMesh.new()
-				road.mesh.size=Vector2(4.46,Path.BLOCK)
+				road.mesh=pavement
 				road.material_override=street
 				road.position.z=-Path.BLOCK*.5
 				cell.add_child(road)
@@ -123,8 +129,9 @@ func install(kind: int,fov: float):
 				kit.print_on(cell,Vector3(.056,-.141,-.797),"−07 m",.104,Bay.SOOT)
 				lamps.append(kit.light(cell,Vector3(-.28,.98,-.68),COOL,.49,1.59))
 				lamps.append(kit.light(cell,Vector3(.31,1.03,-.67),RED,.39,1.51))
-		for bulb in lamps: bulb.set_meta("base_energy",bulb.light_energy)
-		cells.append({"node":cell,"index":index,"lamps":lamps,"pair":pair})
+		var energy=PackedFloat32Array()
+		for bulb in lamps: energy.append(bulb.light_energy)
+		cells.append({"node":cell,"index":index,"lamps":lamps,"pair":pair,"energy":energy,"gain":-1.})
 	kit.free()
 	key_light=lamp(Vector3.ZERO,PALE,0.,[3.9,6.,2.6][kind])
 	far_light=lamp(Vector3.ZERO,SUN,0.,[4.7,8.,2.9][kind])
@@ -151,7 +158,7 @@ func line_at(y: float,size: int,dye: Color) -> Label:
 
 func make_bus(kit):
 	bus=Node3D.new()
-	set_root.add_child(bus)
+	room.add_child(bus)
 	var shell=Bay.new()
 	shell.night_bus()
 	shell.mount(bus,"LastBus",1,54.)
@@ -202,11 +209,12 @@ func stairs(row,view,t: float,phase: float):
 	var above=(Path.treads(phase+far)*Path.RISE-height)
 	eye.position=Vector3(view.side,1.59,0.)
 	var turned=smoothstep(8.1,12.1,row.peak)
-	for cell in cells: cell.pair.rotation.y=PI*(1.-turned)
+	if last_turn!=turned:
+		last_turn=turned
+		for cell in cells: cell.pair.rotation.y=PI*(1.-turned)
 	shadow.visible=row.peak>6.
 	shadow.position=Vector3(-.46+.24*reach,above+3.17+1.91*row.answer,-far)
-	shadow.pose(t,reach*.86,reach,view.at*.48)
-	lead=height
+	if shadow.visible: shadow.pose(t,reach*.86,reach,view.at*.48)
 	key_light.position=eye.position+Vector3(0.,.21,-.3)
 	key_light.light_color=COOL.lerp(SUN,light)
 	key_light.light_energy=.44+light*2.1
@@ -216,30 +224,37 @@ func stairs(row,view,t: float,phase: float):
 
 func road(row,view,t: float,phase: float):
 	eye.position=Vector3(view.side,1.62+smoothstep(2.,2.28,absf(view.side))*.082,0.)
-	lead=0.
-	var wait=wrapf(phase-Path.STOP,-Path.BLOCK+3.07,3.07)
-	shadow.position=Vector3(3.72,.088,wait-.84)
-	shadow.visible=absf(row.at)>8.95 and row.out<0.
-	shadow.pose(t,clampf(.2+row.answer,0.,1.),row.answer,t*.03)
+	# Switch to the next stop midway between shelters, behind both
+	# windbreaks. This also works when approaching the stop backwards.
+	var wait=Path.stop_offset(phase)
+	var near_stop=1.-smoothstep(4.6,Path.BLOCK*.5,absf(wait))
+	shadow.visible=row.seen and row.out<0. and near_stop>0.
+	if shadow.visible:
+		shadow.position=Vector3(3.72,.088,wait-.84)
+		shadow.pose(t,clampf(.2+row.answer,0.,1.),row.answer,t*.03)
 	key_light.position=eye.position+Vector3(0,.36,-1.22)
 	key_light.light_color=COOL.lerp(SUN,light)
 	key_light.light_energy=.38+light*1.94
 	far_light.position=Vector3(2.6,1.16,wait)
 	far_light.light_color=RED
-	far_light.light_energy=(.62+.21*sin(t*4.)) if row.seen else 0.
+	far_light.light_energy=(.62+.21*sin(t*4.))*near_stop if row.seen else 0.
 	# Only the host can call the bus. Once it has answered, carry its
 	# headlights and windows between snapshots at the same rate as the host.
 	var answer=row.answer
 	if answer>=Path.BOARD and row.out<0.: answer=minf(1.,answer+(t-row.t)/Path.BUS_TIME)
 	var arriving=maxf(0.,(answer-Path.BOARD)/(1.-Path.BOARD))
 	var passing=smoothstep(.025,.72,arriving)
-	bus.visible=passing>0.
-	bus.position=Vector3(-.18,0.,-33.+31.7*passing+departure*departure*9.)
+	if passing<=0.:
+		if bus.visible:
+			bus.hide()
+			street.set_shader_parameter("passing",0.)
+		return
+	bus.show()
+	bus.position=set_root.position+Vector3(-.18,0.,-33.+31.7*passing+departure*departure*9.)
 	for head in headlights: head.light_energy=passing*1.43
 	street.set_shader_parameter("passing",passing*(1.-smoothstep(.05,.59,departure)))
 
-func shaft(row,view,t: float,phase: float):
-	lead=phase
+func shaft(row,view,t: float):
 	var sign_y=-1. if row.up else 1.
 	eye.position=Vector3.ZERO
 	var rising=smoothstep(1.3,6.7,absf(row.at))
@@ -271,18 +286,33 @@ func shaft(row,view,t: float,phase: float):
 	far_light.light_color=Color("ff6439")
 	far_light.light_energy=.26+.41*reach
 
-func place_bays(kind: int,phase: float,t: float):
+func place_bays(kind: int,section: int,phase: float,t: float):
+	# Walk the private camera rig through static bays. At a seam only
+	# the farthest bay moves; keep the whole ring near the origin on long walks.
+	if absi(section-base_section)>32: base_section=section
+	var here=section-base_section
+	var offset=Vector3(0.,0.,-phase)
+	if kind==Path.STAIR: offset.y=minf(phase/Path.GOING,8.)*Path.RISE
+	elif kind==Path.LADDER: offset=Vector3(0.,phase,0.)
+	var anchor=SPAN[kind]*here+offset
 	var power=1.-smoothstep(.74,1.,sin(t*1.32))*smoothstep(.67,1.,sin(t*4.75))*.54
+	if anchor==set_root.position and power==last_power: return
+	if anchor!=set_root.position: set_root.position=anchor
+	last_power=power
+	var low=here-(cells.size()>>1)
+	var centre=here+phase/Path.PERIOD[kind]
 	for part in cells:
-		var n=part.index
-		match kind:
-			Path.STAIR: part.node.position=Vector3(0.,n*H-lead,phase-n*Path.FLIGHT)
-			Path.ROAD: part.node.position=Vector3(0.,0.,phase-n*Path.BLOCK)
-			Path.LADDER: part.node.position=Vector3(0.,n*Path.SHAFT-phase,0.)
-		var fade=1.-smoothstep(1.76,2.93,absf(n+.5-phase/Path.PERIOD[kind]))
-		for lamp_node in part.lamps:
-			lamp_node.visible=fade>.001
-			if lamp_node.visible: lamp_node.light_energy=lamp_node.get_meta("base_energy")*power*fade
+		if part.index<low or part.index>=low+cells.size():
+			part.index=low+posmod(part.index-low,cells.size())
+			part.node.position=SPAN[kind]*part.index
+		var fade=1.-smoothstep(1.76,2.93,absf(part.index+.5-centre))
+		var gain=power*fade if fade>.001 else 0.
+		if part.gain==gain: continue
+		part.gain=gain
+		for i in part.lamps.size():
+			var bulb=part.lamps[i]
+			if bulb.visible!=(gain>0.): bulb.visible=gain>0.
+			if gain>0.: bulb.light_energy=part.energy[i]*gain
 
 func instructions(row) -> String:
 	if row.out>=0.:
@@ -346,12 +376,14 @@ func play(c,row: Dictionary,view: Dictionary,aim: Vector2,delta: float):
 	local_age=t if c.game.authority else clampf(local_age+dt,t,t+Path.MAX_LEAD)
 	departure=clampf(local_age-row.t,0.,Path.RETURN) if row.out>=0. else 0.
 	light=lerpf(light,row.light,1.-exp(-dt*8.))
-	var phase=fposmod(view.at,Path.PERIOD[row.kind])
+	var period=Path.PERIOD[row.kind]
+	var section=floori(view.at/period)
+	var phase=clampf(view.at-period*section,0.,period)
+	place_bays(row.kind,section,phase,local_age)
 	match row.kind:
 		Path.STAIR: stairs(row,view,local_age,phase)
 		Path.ROAD: road(row,view,local_age,phase)
-		Path.LADDER: shaft(row,view,local_age,phase)
-	place_bays(row.kind,phase,local_age)
+		Path.LADDER: shaft(row,view,local_age)
 	eye.rotation=Vector3(aim.y,aim.x,0.)
 	var stride=Path.foot_phase(row.kind,view.at)
 	if c.game.head_bob:

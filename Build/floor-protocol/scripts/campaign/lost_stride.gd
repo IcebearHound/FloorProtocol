@@ -38,8 +38,11 @@ static func foot_phase(kind: int,at: float) -> float:
 	if kind==STAIR: return treads(at)
 	return at/RUNG if kind==LADDER else at/.676
 
+static func stop_offset(at: float) -> float:
+	return wrapf(at-STOP,-BLOCK*.5,BLOCK*.5)
+
 static func shelter(at: float) -> bool:
-	return absf(wrapf(at-STOP,-BLOCK*.5,BLOCK*.5))<=BAY
+	return absf(stop_offset(at))<=BAY
 
 static func step(kind: int,walk: Vector2,yaw: float) -> Vector2:
 	var stride=walk.limit_length(1.)
@@ -53,8 +56,9 @@ static func move(row: Dictionary,stride: Vector2,dt: float):
 	if row.kind==ROAD:
 		# There is room to wait under the canopy, not to pass through
 		# the windbreak panels at either end.
-		if row.side>LANE and not shelter(next): next=row.at
-		if not shelter(next): width=LANE
+		if not shelter(next):
+			if row.side>LANE: next=row.at
+			else: width=LANE
 	row.side=clampf(row.side+stride.x*dt,-minf(width,2.14),width)
 	row.at=next
 
