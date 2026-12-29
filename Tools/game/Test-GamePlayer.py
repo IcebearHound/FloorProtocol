@@ -90,6 +90,40 @@ if os.name == 'nt':
     _get_process_times.restype = wintypes.BOOL
 
 
+class ProcessMemory(ct.Structure):
+    _fields_ = [('cb', wintypes.DWORD), ('faults', wintypes.DWORD)] + [
+        (key, ct.c_size_t) for key in ('peakWorking', 'working', 'peakPagedPool', 'pagedPool',
+                                       'peakNonpagedPool', 'nonpagedPool', 'pagefile', 'peakPagefile', 'private')]
+
+
+class SystemMemory(ct.Structure):
+    _fields_ = [('cb', wintypes.DWORD)] + [
+        (key, ct.c_size_t) for key in ('committed', 'limit', 'peak', 'total', 'available', 'cache',
+                                       'kernel', 'paged', 'nonpaged', 'pageSize')
+    ] + [(key, wintypes.DWORD) for key in ('handles', 'processes', 'threads')]
+
+
+def memory_sample(jobs):
+    # Same process handles and cadence as the player wait loop. Commit and
+    # available counts are system-wide pages; the per-process counts are bytes.
+    system = SystemMemory()
+    system.cb = ct.sizeof(system)
+    if not ct.windll.kernel32.K32GetPerformanceInfo(ct.byref(system), system.cb):
+        raise ct.WinError()
+    at = time.time_ns() // 1_000_000
+    for side, (_, proc, _) in jobs.items():
+        if proc.poll() is not None:
+            continue
+        data = ProcessMemory()
+        data.cb = ct.sizeof(data)
+        if not ct.windll.kernel32.K32GetProcessMemoryInfo(wintypes.HANDLE(int(proc._handle)), ct.byref(data), data.cb):
+            if proc.poll() is not None:
+                continue
+            raise ct.WinError()
+        yield (at, side, data.working, data.peakWorking, data.private, data.faults,
+               system.committed * system.pageSize, system.limit * system.pageSize, system.available * system.pageSize)
+
+
 def process_times(proc):
     # Use Popen's retained handle, not a PID lookup that could find a later player.
     fields = [wintypes.FILETIME() for _ in range(4)]
@@ -421,7 +455,12 @@ def exercise(options, tmp, guest_tmp=None):
         posted = clean_boot(proc, tmp / 'run' / 'stdout') if not case else None
         sent = posted is not None
         samples = []
+        memory = []
+        next_sample = 0.
         while any(proc.poll() is None for _, proc, _ in jobs.values()):
+            if options.memory and time.monotonic() >= next_sample:
+                next_sample = time.monotonic() + .5
+                memory.extend(memory_sample(jobs))
             if options.case == 'menu':
                 # Reuse this single player's existing 500 ms wait, with no
                 # extra renderer, log polling or profiler process.
@@ -445,6 +484,13 @@ def exercise(options, tmp, guest_tmp=None):
                 request_close(proc)
                 proc.wait()
 
+    if options.memory:
+        # Faults include soft faults. This is not a count of disk reads.
+        with (output / 'memory.tsv').open('w', encoding='utf8') as stream:
+            print('unix_ms', 'side', 'working_bytes', 'peak_working_bytes', 'private_bytes', 'page_faults',
+                  'system_commit_bytes', 'system_limit_bytes', 'available_bytes', sep='\t', file=stream)
+            for row in memory:
+                print(*row, sep='\t', file=stream)
     for side, (start, proc, args) in jobs.items():
         path = output / (side + '.log')
         # Stdout includes early boot messages and runs past the last log flush.
@@ -511,6 +557,7 @@ def main():
     parser.add_argument('--profile-loading', action='store_true', help='Record asset and activation spans')
     parser.add_argument('--optics', action='store_true', help='In menu case, also exercise album, sensors and quality profiles')
     parser.add_argument('--quality', type=int, choices=range(3), help='Test a saved quality preset on a route (default: first launch)')
+    parser.add_argument('--memory', action='store_true', help='Sample Windows memory counters every 500 ms into --output/memory.tsv')
     parser.add_argument('--headless-host', action='store_true')
     parser.add_argument('--lag-third', action='store_true',
                         help='Crew/kit: simulate 30-60 ms one-way delay and 2%% packet loss for the third player')
@@ -552,6 +599,8 @@ def main():
         parser.error('Use a rendered host for the full fourth-night camera handoff')
     if options.headless_host and options.case not in RELAY_CASES:
         parser.error('--headless-host requires a multiplayer case')
+    if options.memory and not options.output:
+        parser.error('--memory requires --output')
     if options.captures and not options.output:
         parser.error('Select a new --output directory for captured frames')
     if options.save:

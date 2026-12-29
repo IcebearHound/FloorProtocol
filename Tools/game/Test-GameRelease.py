@@ -3,6 +3,9 @@ import argparse
 import contextlib
 import importlib.util
 import io
+import os
+import subprocess
+import sys
 from pathlib import Path
 import runpy
 import tempfile
@@ -20,6 +23,24 @@ player = runpy.run_path(str(HERE / "Test-GamePlayer.py"))
 
 
 class PlayerTimingTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt', 'Windows process memory')
+    def test_peer_memory_samples(self):
+        # Keep the child alive with stdin; do not look it up again by PID.
+        with subprocess.Popen([sys.executable, '-c', 'input()'], stdin=subprocess.PIPE) as child:
+            peers = {'guest': (None, child, [])}
+            try:
+                row, = player['memory_sample'](peers)
+                stamp, side, working, peak, private, faults, committed, limit, available = row
+                self.assertEqual(side, 'guest')
+                self.assertGreater(stamp, 0)
+                self.assertGreaterEqual(peak, working)
+                self.assertGreater(min(working, private, committed, limit, available), 0)
+                self.assertGreaterEqual(faults, 0)
+                self.assertLessEqual(committed, limit)
+            finally:
+                child.communicate(b'\n', timeout=10)
+            self.assertEqual(list(player['memory_sample'](peers)), [])
+
     def test_profiled_close(self):
         marker = 'CLOSE_CLOCK_UNIX_MS 11000 12600\r\n'
         samples = [(12400, 100, 1500), (12900, 180, 1900), (13400, 200, 2700)]

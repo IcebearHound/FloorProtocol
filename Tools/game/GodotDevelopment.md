@@ -45,6 +45,8 @@
 - `handoff_surface_compiles` 统计从准备设施（98%）到首个可操作画面新增的表面管线编译。Forward+ 在街区提交第一批表面前就请求设施灯的阴影模式，避免交接时重新扫描整张地图。
 - `cache` 为空表示现场组装街区。`thermal_read` 表示加载器是否读取了热成像预处理文件。开发预览发现已校验的街区清单与静态输入不符时，会使用现场生成的热成像数据，不再上传依赖旧街区的网格。可在保留旧预处理文件的源码工程中给 `qa_registry_entry.gd` 追加 `--stale-pages` 检查这条路径。
 
+开启 `--profile-loading` 时，`ENTRY_FRAME` 最多列出八个超过或等于 100 毫秒的慢帧，按耗时降序排列。进度 98% 的 `LOAD_SPAN entry_facility/…` 记录每次装配调用的耗时，不包括让出主线程之后的帧间等待。取消用例在服务台装好、部门家具未装时返回，再用原场景完成装配。
+
 住宅分页索引就绪后，剩余的人物、道具和音视频由同一个线程按顺序读取，暂停或取消在文件之间生效。使用 `--profile-loading` 时，看 `LOAD_SPAN startup_media/batch` 了解整批等待时间，逐文件的 `preload …/reading` 记录工作线程用时。街区分页和热像仍单独计时。`qa_loading_cancel_steps.gd -- --prepared` 中的 `media` 阶段检查暂停、取消及重进。
 
 ## FP5 减少菜单和入住前的脚本读取
@@ -82,6 +84,10 @@ Forward+ 切换各向异性过滤时只更新采样器，改变 FSR 锐化时只
 - 场景树结束前：`CLOSE_TREE_MS` 后的 `spans_ms` 分出存盘、等待读取、地图和资源回收等步骤。`CLOSE_DEVICE` 对比关窗前和场景树结束时的纹理及缓冲字节数。Windows 下即使 `drain_frames` 非零，`viewport_draw_calls` 也应为零。`draw_ms` 和 `peak_draw_ms` 是这些帧从渲染前信号到渲染后信号的总耗时和峰值，包含等待时间。
 - 场景树结束后：编辑器的 `CLOSE_ENGINE_CLEANUP_MS` 覆盖原生 `Main::cleanup` 主体。`CLOSE_NATIVE_MS` 依次给出读取收尾与场景树释放（Loop）、等待工作线程（Workers）、释放脚本（Scripts）、服务（Services）和显示设备（Display）。Vulkan 分批缓存生效时，Display 内另列设备同步（DeviceSync）、资源释放（DeviceFree）和管线缓存收尾（CacheTail），不可与外层相加。若隔离目录里有这一阶段更新的管线缓存，`CLOSE_PSO_STAMP` 列出场景树结束到最后写入、最后写入到进程退出的间隔。两段都不是写盘用时。
 - 独立包启用 `--profile-loading` 时，`CLOSE_PROFILE` 记录游戏侧各段耗时，`CLOSE_CLOCK_UNIX_MS` 给出退出开始和最后一次渲染同步完成的系统毫秒时间戳。与本端进程退出时间配对；最后同步早于场景树结束。
+
+独立包用 `Test-GamePlayer.py <EXE> --case menu --optics --output <新目录>`。在同一次入户里检查相册、热像以及关闭 FSR 后的低、中、高三档。看 `thermal_ready_draw_ms`（点热像到数据就绪后的首次绘制）和 `PRESET_FRAMES`（每档至少 12 帧，覆盖场景更新后的三次绘制）。与上面的 FSR 固定分辨率用例分开比较。
+
+测同机双端用 `--case lobby --memory --output <新目录>`，不传 `--headless-host`。等待玩家进程时每约 500 毫秒向 `memory.tsv` 采一组数据。以 `unix_ms` 对齐主客机，在同一时点相加私有提交量，不把各自的峰值相加。系统提交量、限额和可用物理内存为两行共享的整机数值。容量以字节计；各进程的累计缺页包括软缺页，不能直接换算成磁盘换页量。
 
 ## 从原始源码编译
 

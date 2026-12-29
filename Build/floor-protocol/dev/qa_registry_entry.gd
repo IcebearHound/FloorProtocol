@@ -465,10 +465,14 @@ func camera_checks(c):
 	await shot("self")
 	await key(KEY_C)
 	check(sensor.zoom==1 and not sensor.front,"keyboard zoom and flip")
+	var thermal_started=Time.get_ticks_usec()
 	check(press(sensor.finder.buttons[KEY_T]) and sensor.thermal,"thermal control")
 	if not sensor.thermal: await key(KEY_T)
 	var deadline=Time.get_ticks_msec()+40000
 	while not sensor.thermal_scene.is_ready() and Time.get_ticks_msec()<deadline: await process_frame
+	if profile_entry and sensor.thermal_scene.is_ready():
+		await RenderingServer.frame_post_draw
+		measurements.thermal_ready_draw_ms=(Time.get_ticks_usec()-thermal_started)/1000.
 	for n in 6: await process_frame
 	await shot("heat")
 	check(sensor.thermal and sensor.view.own_world_3d and sensor.thermal_scene.is_ready(),"thermal is live")
@@ -547,11 +551,34 @@ func graphics_checks(c):
 		# Inspect the separate scales and edge filters that FSR normally replaces.
 		game.set_fsr2_mode(0)
 	for tier in [0,1,2]:
+		# Isolate a real preset change: exclude the prior screenshot, or
+		# the initial change from temporal reconstruction to native output.
+		if profile_entry: await RenderingServer.frame_post_draw
+		var before=pipelines()
+		var started_us=Time.get_ticks_usec()
 		game.set_graphics_quality(tier)
+		var callback=Time.get_ticks_usec()-started_us
 		var task=game.render_quality_ticket
-		while is_instance_valid(task) and not task.done: await process_frame
+		if profile_entry:
+			var last=started_us
+			var intervals=[]
+			var tail=0
+			for i in 600:
+				await RenderingServer.frame_post_draw
+				var now=Time.get_ticks_usec()
+				intervals.append((now-last)/1000.)
+				last=now
+				if not is_instance_valid(task) or task.done: tail+=1
+				if intervals.size()>=12 and tail>=3: break
+			var delta=pipelines()
+			for kind in delta: delta[kind]-=before[kind]
+			print("PRESET_FRAMES ",JSON.stringify({"tier":tier,"callback_ms":callback/1000.,
+				"frames":intervals.size(),"first_ms":intervals[0],"peak_ms":intervals.max(),
+				"peak_frame":intervals.find(intervals.max())+1,"pipeline_delta":delta}))
+		else:
+			while is_instance_valid(task) and not task.done: await process_frame
 		for i in 3: await process_frame
-		check(is_instance_valid(task) and task.report.status=="completed","quality pass finished for tier "+str(tier))
+		if not check(is_instance_valid(task) and task.done and task.report.status=="completed","quality pass finished for tier "+str(tier)): return
 		var app=c.handbook.phone.camera_app
 		if app.sensors.has(true) and is_instance_valid(task):
 			check(task.report.get("thermal_branches",0)==1 and task.report.materials>0,"only the heat proxy tree is skipped "+str(tier))
