@@ -1,5 +1,5 @@
 extends RefCounted
-const CUES=["inside","peel","extension","jamb","axle","convoy","collar","fall","trail","shutter","crust","bill","glass","thread","bed","sheet","wake","coil","listen"]
+const CUES=["inside","peel","extension","jamb","axle","convoy","collar","fall","trail","shutter","crust","bill","glass","thread","bed","sheet","wake","coil","listen","pen","stamp","rescue","shed"]
 const DIR="res://assets/plus_one/"
 
 static func paths() -> Dictionary:

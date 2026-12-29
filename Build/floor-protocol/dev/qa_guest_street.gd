@@ -301,6 +301,70 @@ func listener():
 	await step(97)
 	check(w.air.other.snapshot().is_empty() and is_instance_valid(w.refuge_radio.speaker),"independent station silences only the phantom horns")
 
+func slip(with_peer: bool):
+	var stage=w.air.other.stage
+	var target=c.targets.five_side_window
+	await face(target.global_position)
+	await step(122)
+	if not check(is_instance_valid(stage) and not stage.shared.is_empty(),"the roller blind receives the wrong registration"): return
+	render_sample()
+	var s=stage.shared
+	print("PLUS_FORM ",p.global_position-c.ORIGIN," eye=",target.global_position-c.ORIGIN," state=",s," aim=",c.aim())
+	await take("eye")
+	check(s.answer<0. and s.lower==1 and s.upper.size()==int(with_peer),"one first witness and only a live second reader")
+	if with_peer:
+		check(stage.role(2,s)=="upper" and stage.role(1,s)=="lower","two different parts of the form")
+	game.tap_to_crouch=false
+	Input.action_press("crouch")
+	await step(34)
+	await face(target.global_position)
+	await step(72)
+	await take("signature")
+	check(c.model.has_fact("five_carbon") and s.answer>=0.,"kneel for the counterfoil")
+	Input.action_release("crouch")
+	await step(24)
+	await face(target.global_position)
+	await step(86)
+	await take("one")
+	check(stage.role(1,s)=="same" and c.aim()=="five_side_window","one ink mark, the original slit target")
+	var f=c.model.data.five_day
+	for i in range(1,47):
+		f.world.group_visit.slit_progress=i/46.
+		await step(1)
+	f.world.group_visit.slit=true
+	f.done.slit=true
+	await step(9)
+	check(not is_instance_valid(w.air.other.stage),"closing the real blind ends the registration")
+	Places.release(c)
+
+func oilskin(with_peer: bool):
+	var stage=w.air.other.stage
+	await step(119)
+	if not check(is_instance_valid(stage) and not stage.shared.is_empty(),"the rescue line finds a clear floor"): return
+	var s=stage.shared
+	print("PLUS_COAT p=",p.global_position-c.ORIGIN," midpoint=",s.point-c.ORIGIN," id=",s.b," members=",game.players.size())
+	await face(s.point+Vector3.UP*1.21)
+	await step(24)
+	render_sample()
+	await take("coat")
+	if not check((s.b!=0)==with_peer and s.tied<0.,"one endpoint per real person"): return
+	var dest=game.players[2].global_position if with_peer else s.point
+	await face(dest+Vector3.UP*1.17)
+	Input.action_press("forward")
+	for i in 108:
+		await physics_frame
+		if p.global_position.distance_to(dest)<(1.47 if with_peer else 1.14): break
+	Input.action_release("forward")
+	await step(51)
+	print("PLUS_COAT return=",p.global_position-c.ORIGIN," gap=",p.global_position.distance_to(dest)," position=",stage.shared)
+	check(c.model.has_fact("five_coat") and s.tied>=0.,"walk together rather than looking away")
+	await step(55)
+	await face(s.point+Vector3.UP*.24)
+	await take("boots")
+	await step(161)
+	check(stage.shared.is_empty() and not p.restrained() and not p.downed,"an empty rescue line cannot prevent gathering")
+	Places.release(c)
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -334,6 +398,8 @@ func run():
 				"Glass": await glass()
 				"Berth": await berth()
 				"Listener": await listener()
+				"Slip","Sign": await slip(episode=="Sign")
+				"Oilskin","Team": await oilskin(episode=="Team")
 				_: check(false,"unknown episode")
 			print("PLUS_STREET ",episode," checks=",checks," failures=",failed)
 	Places.release(c)

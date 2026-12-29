@@ -219,6 +219,46 @@ def domestic(folder):
     save(folder, "listen", y, .59)
 
 
+def witnesses(folder):
+    # A pen riding across coarse paper. The cap is also an ink stamp.
+    t = clock(1.76)
+    y = .43*clack(t, .012, 410)+.38*clack(t, .033, 948)
+    grain = air(t, 1414, 931)+.51*air(t, 3213, 1968)
+    for i, at in enumerate((.023,.127,.192,.274,.429,.51,.652,.726,1.12)):
+        y += grain*(.67+.19*np.sin(81*t)+flutter(t, 64, .12))*pulse(t, at, .002,.045)
+        y += .53*clack(t,at,490+237*np.sin(i*1.34),.013)
+    y += .43*air(t, 82, 49)*pulse(t, .52, .17, .27)
+    save(folder, "pen", y, 1.06)
+
+    t = clock(1.73)
+    y = .49*air(t,716,340)*pulse(t,0,.053,.069)
+    y += 1.26*clack(t,.17,95,.127)+clack(t,.179,512,.029)+.55*clack(t,.206,223,.083)
+    y += .48*air(t,2210,1752)*pulse(t,.38,.015,.059)
+    y += larynx(t,114-53*t,.182,[(122,76,.79),(487,124,.41),(1444,731,.23)])*pulse(t,.21,.074,.26)
+    save(folder, "stamp", y, 1.1)
+
+    # A safety line pulled out through a rusty eye, a heavy oilskin drying.
+    t = clock(2.471)
+    y = .49*air(t,139,57)*pulse(t,.0,.017,.21)+.51*air(t,312,135)*pulse(t,.21,.11,.45)
+    for i in range(31):
+        at = .027+i*.014+.00068*i*i
+        y += .44*clack(t,at,1173-19*i,.017)
+    y += .66*clack(t,1.096,66,.095)+.49*clack(t,1.13,409,.047)
+    y += .44*pipe(t,93+48*np.sin(t*2.5)+flutter(t,66,12))*pulse(t,.81,.12,.36)
+    y += .41*base["flow"](t,48)*pulse(t,.98,.11,.51)
+    save(folder, "rescue", y, .89)
+
+    t = clock(3.31)
+    y = .49*larynx(t, 87-19*t,.23,[(275,77,.67),(714,246,.52)])*pulse(t,.017,.083,.29)
+    y += .54*air(t, 1270, 802)*pulse(t,.18,.144,.32)
+    y += base["flow"](t,99)*pulse(t,.34,.063,.43)
+    y += .54*clack(t,.65,113,.094)+.58*clack(t,.74,87,.16)
+    for j in range(5):
+        at = .83+j*.187
+        y += .35*clack(t, at, 1267+j*47,.014)+.51*clack(t,at+.014,383,.035)
+    save(folder, "shed", y, .92)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
@@ -229,3 +269,4 @@ if __name__ == "__main__":
     fuel(args.folder)
     shoulders(args.folder)
     domestic(args.folder)
+    witnesses(args.folder)

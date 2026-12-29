@@ -3,7 +3,8 @@ extends RefCounted
 const Marks=preload("res://dev/inbreath_cases.gd")
 const Items=Marks.Items
 const STOPS={"Carton":"D1-02","Extension":"D1-04","Exposure":"D2-01","Convoy":"D2-03","Collar":"D3-01","Witness":"D3-01","Supper":"D3-03",
-	"Glass":"D3-05","Berth":"D4-04","Listener":"D5-05"}
+	"Glass":"D3-05","Berth":"D4-04","Listener":"D5-05",
+	"Slip":"D4-01","Sign":"D4-01","Oilskin":"D5-04","Team":"D5-04"}
 
 # Only a local, disposable preview uses a stand-in. Not a network bot.
 static func companion(c,at: Vector3,yaw: float):
@@ -46,7 +47,7 @@ static func place(c,episode: String):
 	f.world.erase("event")
 	var event=STOPS[episode]
 	w.Rules.enter(c.model,event)
-	if event=="D4-04": w.preparation.initialize("D4-02")
+	if event in ["D4-04","D5-04"]: w.preparation.initialize("D4-02")
 	c.public=c.model.public_view()
 	w.initialize_event()
 	var here=Vector3.ZERO
@@ -124,6 +125,27 @@ static func place(c,episode: String):
 		"Listener":
 			here=w.approach("wired_speaker")+Vector3(.21,0,.15)
 			facing=w.refuge_radio.washroom.to_global(Vector3(1.22,1.82,.06))
+		"Slip","Sign":
+			c.model.data.evidence.erase("five_carbon")
+			f.done={"ask":true,"camera":true,"callback":true,"reject":true}
+			w.group_visit.effect(event,"reject",who)
+			here=w.approach("side_window")+Vector3(-.56,0,0)
+			facing=c.targets.five_side_window.global_position
+			if episode=="Sign":
+				var helper=companion(c,here+Vector3(-.12,0,.7),-PI*.5)
+				aim(helper,facing-helper.global_position-Vector3.UP*1.64)
+				helper.target_yaw=helper.yaw
+				here.z-=.39
+		"Oilskin","Team":
+			c.model.data.evidence.erase("five_coat")
+			f.done.delay=true
+			f.world.actors.clear()
+			here=w.approach("home_door")+Vector3(2.3,0,-.79)
+			facing=here+Vector3(0.,1.16,-3.1)
+			if episode=="Team":
+				here=w.approach("home_door")+Vector3(2.91,0,-.44)
+				facing=here+Vector3(-1.57,1.21,0.)
+				companion(c,here+Vector3(-3.14,0.,0.),-PI*.5)
 	c.rehouse_player(p.peer_id,here)
 	aim(p,facing-here-Vector3.UP*1.57)
 	Items.reconcile(c,p.peer_id)
