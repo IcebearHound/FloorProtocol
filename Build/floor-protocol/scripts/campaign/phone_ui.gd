@@ -94,6 +94,8 @@ func dispose():
 	device=null; camera_app=null; backdrop=null; c=null
 
 func signature() -> int:
+	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
+		return hash([c.session_clock_epoch,c.public.get("five_day",{}).get("event","")])
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
 	if c.handbook.page=="shop" and apps.store_section=="玩家升级":
 		return hash([c.social.cents(),c.public.get("upgrades",{}),online()])
@@ -664,10 +666,14 @@ func home():
 	trace_response("first_step")
 	var count=c.services.notifications.unread()
 	var grid=GridContainer.new(); grid.columns=4; grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",14); c.panel_body.add_child(grid)
-	for app in APPS:
-		if app[0]=="debug" and not c.developer_tools.available(): continue
+	var tiles=APPS
+	if c.game.debug_on_home:
+		tiles=APPS+[["debug",app_title("debug")]]
+		app_icons.debug=apps.Glass.glyph("debug",true)
+	for app in tiles:
 		var caption=app_title(app[0]) if app[0] in ["tasks","terminal"] else str(app[1])
 		var b=Button.new(); b.theme_type_variation=&"HandsetApp"
+		if app[0]=="debug": b.name="DebugApp"
 		b.text=caption; b.tooltip_text=caption; b.icon=app_icons[app[0]]
 		b.custom_minimum_size=Vector2(88,92); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.expand_icon=true; b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
@@ -1068,7 +1074,10 @@ func debug_page():
 		var toggle=apps.action(room,"关闭队员调试" if tools.shared else "允许队员调试",tools.toggle_share)
 		toggle.name="DebugShare"
 	var tabs=apps.row(c.panel_body)
-	for section in ["补给","传送","角色"]:
+	var sections=["补给","传送","角色"]
+	if c.five_day.enabled(): sections.append("任务")
+	if tools.section not in sections: tools.section="补给"
+	for section in sections:
 		var tab=apps.action(tabs,section,debug_section.bind(section))
 		tab.name="DebugTab"+section
 		if section==tools.section: tab.theme_type_variation="PhonePrimary"
@@ -1076,6 +1085,7 @@ func debug_page():
 		"补给": debug_supplies()
 		"传送": debug_travel()
 		"角色": debug_character()
+		"任务": preload("res://scripts/campaign/phone_debug_story.gd").new().mount(self)
 
 func debug_section(section: String):
 	c.developer_tools.section=section
@@ -1216,6 +1226,9 @@ func tick():
 	if c.handbook.page=="shop" and is_instance_valid(apps.shop_search) and apps.shop_search.has_focus(): return
 	if is_instance_valid(status): status.text=time_text()
 	if c.handbook.page=="debug":
+		if c.developer_tools.section=="任务" and content_signature!=signature():
+			open("debug",false)
+			return
 		debug_values()
 		return
 	if c.handbook.page=="inventory":

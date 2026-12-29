@@ -1,0 +1,117 @@
+extends "res://dev/qa_debug_tools_relay.gd"
+## Same isolated development profiles as qa_debug_tools_relay. --debug-solo
+## tests phone taps and both entry points; add --debug-all for every mission.
+const Jump=preload("res://scripts/campaign/developer_story.gd")
+const Plot=preload("res://scripts/campaign/five_day_rules.gd")
+
+func tap_version():
+	var row=control("Settings_系统版本号")
+	var at=row.get_global_transform_with_canvas()*(row.size*.5)
+	var motion=InputEventMouseMotion.new()
+	motion.position=at; motion.global_position=at; root.push_input(motion,true)
+	for down in [true,false]:
+		var ev=InputEventMouseButton.new()
+		ev.position=at; ev.global_position=at; ev.pressed=down; ev.button_index=MOUSE_BUTTON_LEFT
+		root.push_input(ev,true)
+
+func pick(item: OptionButton,key):
+	for index in item.item_count:
+		var option=item.get_item_id(index) if key is int else item.get_item_metadata(index)
+		if option==key:
+			item.select(index)
+			item.item_selected.emit(index)
+			return true
+	return check(false,"missing option "+str(key))
+
+func owner_route():
+	if "--debug-solo" not in OS.get_cmdline_user_args():
+		await super.owner_route()
+		return
+	await game.campaign_loading.begin(false)
+	if not await wait_for(ready,"solo game",180.): return
+	p=game.local_player
+	var phone=c.handbook.phone
+	var money=c.social.cents()
+	phone.open("home")
+	await step(36)
+	check(not game.debug_on_home and control("DebugApp")==null,"hidden on a new profile")
+	phone.settings.navigate("about")
+	await step(12)
+	for i in 4: tap_version()
+	if not check(not game.debug_on_home and phone.settings.version_taps.interaction_count==4,"four real taps"): return
+	phone.settings.version_taps.last_interaction-=1600
+	tap_version()
+	check(phone.settings.version_taps.interaction_count==1,"slow tap reset")
+	phone.open("home")
+	check(phone.settings.version_taps.interaction_count==0,"page reset")
+	for cycle in 2:
+		phone.settings.navigate("about")
+		await step(12)
+		for i in 5: tap_version()
+		await step(12)
+		if not check(c.handbook.page=="home" and c.panel_body.find_children("DebugApp","Button",true,false).size()==1,"fifth tap returns to one pinned tile"): return
+	await shot("pinned")
+	game.debug_on_home=false
+	game._load_settings()
+	check(game.debug_on_home,"persisted locally")
+	if not await press("DebugApp") or not await press("DebugTab任务"): return
+	await shot("missions")
+	if not await press("DebugSkip") or not await press("DebugCancel"): return
+	check(current_endpoint()=="D1-01","cancel does not advance")
+	if not await press("DebugSkip") or not await press("DebugConfirm"): return
+	if not check(current_endpoint()=="D1-02" and not c.panel.visible,"skip exactly one mission"): return
+	var copy=c.State.new()
+	check(copy.load_game(c.model.save_path+".before-jump") and copy.data.five_day.event=="D1-01","recoverable backup")
+	await f10()
+	var epoch=c.session_clock_epoch
+	c.model.data.flags.fridge_open=true
+	if not await press("DebugJump") or not await press("DebugConfirm"): return
+	if not check(current_endpoint()=="D1-02" and c.session_clock_epoch>epoch and c.model.flag("fridge_open"),"restart preserves unrelated household state"): return
+	await f10()
+	if not pick(control("DebugDay"),5) or not pick(control("DebugMission"),"D5-03"): return
+	await step(6)
+	await shot("selection")
+	if not await press("DebugJump"): return
+	await shot("confirm")
+	if not await press("DebugConfirm"): return
+	if not check(current_endpoint()=="D5-03" and Stock.owned(c.public,1).get("blueprint",0)==1,"jump across days with blueprint"): return
+	check(not Jump.jump(c,"D1-02","D2-01",c.session_clock_epoch).is_empty() and not Jump.jump(c,"D5-03","bogus",c.session_clock_epoch).is_empty() and current_endpoint()=="D5-03","stale and unknown targets rejected")
+	if "--debug-all" in OS.get_cmdline_user_args():
+		for mission in Plot.catalog():
+			var reason=Jump.jump(c,current_endpoint(),mission,c.session_clock_epoch)
+			if not check(reason.is_empty(),"jump "+mission+" "+reason): continue
+			await step(5)
+			var f=c.public.five_day
+			if not check(current_endpoint()==mission and f.history==Plot.catalog().keys().slice(0,Plot.catalog().keys().find(mission)) and not Plot.tasks(c.public).is_empty() and not c.failure,"playable "+mission): return
+			check(copy.load_game(c.model.save_path) and not copy.loaded_backup and copy.data.five_day.event==mission,"readback "+mission)
+			if mission=="D4-03":
+				if not await wait_for(func():return c.public.five_day.world.intrusion.wake_ready and not c.life_view.sleeping,"wake from the actual nightmare",50.): return
+			if mission=="D2-04": check(Stock.owned(c.public,1).get("alley_module",0)==1,"alley module")
+			if mission=="D4-04":
+				check(c.five_day.lure.bedroom(1) and c.five_day.lure.fixed_audible() and not c.five_day.intrusion.members().is_empty(),"intruders at occupied rooms")
+				c.five_day.transact(1,"five_phone","D4-04/fixed","bedroom_monitor")
+				check(c.public.five_day.done.has("fixed"),"activate the alarm")
+			if mission in ["D5-05","D5-06","D5-07","E-01"]: check(c.Layout.in_bathroom(c,p.position) and c.five_day.refuge_radio.powered(c.public),"inside refuge with working radio")
+			if mission=="E-02":
+				check(c.five_day.evacuation.route.carrying(c.public,1) and Stock.owned(c.public,1).get("medical_record",0)==1,"station custody")
+				c.rehouse_player(1,c.five_day.approach("station_receiver"))
+				await step(3)
+				c.five_day.transact(1,"five_act","E-02/batch","station_receiver")
+				check(c.public.five_day.done.has("batch"),"live station check")
+		check(c.social.cents()==money,"no replayed personal receipts")
+		check(Jump.jump(c,"E-02","intake",c.session_clock_epoch).is_empty() and c.public.stage=="intake" and c.public.flags.custody_receipt,"final skip uses reception handoff")
+
+func play_scene():
+	if not await join_at("arrived"): return
+	var before=c.session_clock_epoch
+	if host: c.developer_tools.toggle_share()
+	if not await wait_for(func():return c.developer_tools.shared,"access granted"): return
+	if not host:
+		await f10()
+		if not await press("DebugTab任务"): return
+		check(control("DebugSkip")==null and not Jump.jump(c,"D1-01","D2-01",before).is_empty(),"guest cannot move story even with permission")
+	if not await join_at("permission"): return
+	if host: check(Jump.jump(c,"D1-01","D2-01",before).is_empty(),"host skip")
+	if not await wait_for(func():return c.session_clock_epoch>before and current_endpoint()=="D2-01" and not c.receiving_boot and not game.campaign_loading.busy and (not host or c.ready_peers.size()==1),"both peers ready at new mission"): return
+	check(c.developer_tools.shared and c.public.five_day.order.status=="paid","shared tools and story order")
+	await join_at("done")

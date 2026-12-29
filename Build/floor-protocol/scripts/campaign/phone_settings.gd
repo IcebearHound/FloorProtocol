@@ -34,7 +34,19 @@ var pressed_action=""
 var target_title=""
 var version_taps=preload("res://scripts/campaign/phone_version_taps.gd").new()
 func setup(owner_phone):
-	phone=owner_phone; version_taps.secret_spam_triggered.connect(func(): phone.c.game.sound.ui("confirm"); phone.open("debug"))
+	phone=owner_phone
+	version_taps.secret_spam_triggered.connect(pin_debug)
+
+func pin_debug():
+	var game=phone.c.game
+	if not game.debug_on_home:
+		game.debug_on_home=true
+		game.save_settings()
+	game.sound.ui("confirm")
+	phone.open("home",false)
+	var tile=phone.c.panel_body.find_child("DebugApp",true,false)
+	if tile: tile.grab_focus.call_deferred()
+
 func navigate(value: String,focus_title: String=""):
 	if section=="security" and value!="security": phone.lock.security.reset()
 	section=value; target_title=focus_title; version_taps.reset(); phone.open("settings")
@@ -288,6 +300,7 @@ func page():
 			version.gui_input.connect(func(event):
 				if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed: version_taps.interact(Time.get_ticks_msec()); version.accept_event())
 			value_row(body,"游戏版本",g.VERSION); value_row(body,"机型","槐荫 Phone Pro"); note("居民随身终端 · 本地资料在离线时可用。")
+			if g.debug_on_home: note("「开发者调试」已添加到主屏幕。")
 	update()
 func network_text() -> String:
 	var power=phone.c.phone_power

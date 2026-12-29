@@ -1,0 +1,191 @@
+extends RefCounted
+## Host-local only. Never accept a mission or a snapshot through the shared
+## supply / motion RPC. Build the new story off-line before retiring the old one.
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Physical=preload("res://scripts/campaign/physical_items.gd")
+const CHOICES={"invitation":"excuse","door":"refuse","courier":"reject","donation":"donate","visitors":"reject","broadcast_choice":"wait","power_priority":"power_light"}
+
+static func jump(c,source: String,target: String,epoch: int) -> String:
+	if not c.game.authority or not c.developer_tools.available(): return "只有房主可以调整主线。"
+	if not c.active or not Rules.active(c.model.data) or c.game.phase!="playing" or c.failure or c.receiving_boot or c.game.campaign_loading.busy: return "当前不能调整主线。"
+	if epoch!=c.session_clock_epoch or c.model.data.five_day.event!=source: return "任务已变化，请重新选择。"
+	if not Rules.catalog().has(target) and not (target=="intake" and Rules.current(c.model.data).next==target): return "没有这个任务。"
+	for id in c.game.players:
+		if id!=1 and not c.ready_peers.has(id): return "请等队员加载完成。"
+		if c.developer_tools.teleport.busy(c,c.game.players[id]): return "请先让全队结束乘坐、躲藏或受困状态。"
+	var model=c.model
+	model.finish_hand()
+	c.remember_members(false)
+	var next=build(c,target)
+	# Save validation is defined on decoded JSON: live stock dictionaries
+	# can also contain StringName keys (e.g. the day-two flashlight).
+	if next.is_empty() or not model.valid(JSON.parse_string(JSON.stringify(next,"",true,true))): return "目标检查点未通过验证，已保留原进度。"
+	if not model.save_game(model.save_path+".before-jump"): return "无法备份存档，未跳转。"
+	var shared=c.developer_tools.shared
+	model.data=next
+	model.tv_lamps=[]
+	for id in c.game.players:
+		c.phone_power.ensure(id)
+		var p=c.game.players[id]
+		p.inventory.equipped="none"
+		p.velocity=Vector3.ZERO
+	# Use the same scene reset, party clock and reliable arrival handshake as
+	# retry. This clears active holds, cutscenes, actors and stale map targets.
+	c._boot(model.public_view())
+	c.developer_tools.shared=shared
+	if target!="intake":
+		c.developer_tools.section="任务"
+		place_party(c,target)
+	c.public=model.public_view()
+	c.remember_members(false)
+	model._checkpoint()
+	c._send_boot()
+	if not model.save_game():
+		c.message(model.error)
+	else:
+		c.message("已跳转至 "+("SAFE-07" if target=="intake" else Rules.current(model.data).title))
+	return ""
+
+static func build(c,target: String) -> Dictionary:
+	var previous=c.model.data
+	var sim=c.State.new()
+	sim.begin_five_day(int(previous.seed))
+	var data=sim.data
+	var f=data.five_day
+	f.codes=previous.five_day.codes.duplicate()
+	f.world={"actors":{},"cargo":{},"serial":0}
+	var who={"id":1,"token":c.member_tokens[1],"online":c.game.players.keys()}
+	# Only plot effects are projected. No task-completed signals, achievement
+	# receipts, hold inputs or personal wallet payments are replayed.
+	while f.event!=target and not (target=="intake" and Rules.current(data).next=="intake"):
+		if f.event in f.history or not Rules.catalog().has(Rules.current(data).next): return {}
+		for task in Rules.current(data).tasks:
+			if task.has("group"):
+				if CHOICES.get(task.group)!=task.id: continue
+				f.branches[task.group]=task.id
+			elif not task.required or not Rules.applicable(data,task): continue
+			f.done[task.id]=true
+			if f.event=="D4-02" and task.id in ["route","food","water"]: continue
+			Rules.apply_effects(sim,f.event,task.id,who)
+		if not Rules.complete(data): return {}
+		Rules.advance_event(sim)
+	prepare_world(c,data)
+	# Retain independent progress (residents, wallets, side jobs, phone,
+	# nutrition, home contents). Replace only the main story and its proofs.
+	var result=previous.duplicate(false)
+	result.erase("checkpoint")
+	result=result.duplicate(true)
+	result.checkpoint={}
+	result.erase("sleep_scene")
+	for key in ["stage","day","clock","five_day","home_tasks","cameras","spiderbot","power"]:
+		result[key]=data[key]
+	for key in ["terminal_unlocked","five_bath_locked"]: result.flags.erase(key)
+	# Close only the doors controlled by this story. A fridge or an unrelated
+	# resident's apartment also uses the _open / _angle convention.
+	var doors=Rules.OTHER_EXITS+["home_door","hall_door","bath_door","bath_window"]+c.five_day.intrusion.DOORS
+	for door in doors:
+		result.flags.erase(door+"_open")
+		result.flags.erase(door+"_angle")
+	result.flags.merge(data.flags,true)
+	for key in result.evidence.keys():
+		if key.begins_with("five_"): result.evidence.erase(key)
+	if not world_has_ferry(f): result.evidence.erase("ferry_return")
+	result.evidence.merge(data.evidence,true)
+	result.revision=int(previous.get("revision",0))+1
+	prepare_items(result,who.token)
+	if target=="intake":
+		sim.data=result
+		Rules.advance_event(sim)
+	return result
+
+static func world_has_ferry(f: Dictionary) -> bool:
+	return f.world.get("preparation",{}).get("boarding",{}).get("west_front",false)
+
+static func prepare_items(data: Dictionary,owner: String):
+	var f=data.five_day
+	var ledger=data.physical_items
+	# Let the usual one-time flag migration reissue exactly one copy of
+	# each plot prop, excluding installed and stored gear.
+	var props=Physical.STORY_CUSTODY+["paper_map","tester","strap","repair_pliers"]
+	for bag in ledger.bags.values():
+		for item in props: bag.erase(item)
+	var dropped=ledger.get("ground",{})
+	for key in dropped.keys():
+		if dropped[key].item in props: dropped.erase(key)
+	ledger.erase("migrated")
+	if f.event=="D2-04": Physical.bag(data,owner).alley_module=1
+	if f.event in ["E-01","E-02"]:
+		for item in ["blueprint","plate_rubbing"]: Physical.bag(data,owner)[item]=1
+
+static func prepare_world(c,data: Dictionary):
+	var w=c.five_day
+	var f=data.five_day
+	var world=f.world
+	if "D1-03" in f.history:
+		var size=w.window.frame_bounds.size
+		world.window={"broken":true,"boarded":true,"measurement":[snappedf(size.z,.01),snappedf(size.y,.01)],"clean":"D2-01" in f.history}
+	if "D3-01" in f.history:
+		world.hospital_visit={"verified":true,"placed":true,"collected":true,"donated":true}
+	if "D4-02" not in f.history: return
+	var sites=w.preparation.surveillance.required()
+	for key in sites:
+		data.cameras[key]={"battery":120.0,"online":key!="garage" or f.event=="D4-03","installed_at":0.0}
+	var screens={}
+	for key in w.preparation.boarding.TASKS: screens[key]=true
+	world.preparation={"stock_received":true,"ordered_cameras":sites.size(),"installed":sites,"viewed":sites,"boarding":screens,"board_kits":0,"alarm_tested":true,"alarm_energy":100.0,"alarm_seconds":3.0,"alarm_on":false,"backup_connected":true,"backup_seconds":1200.0,"fetch_returned":true,"lure_tested":true}
+	data.flags.radio_location="bathroom"
+	var portions=2*c.game.players.size()
+	world.reserve={"gear":{"portable_power":true,"medical_kit":true},"goods":{"bread":portions,"water":portions,"parts":6,"battery":4},"radio_cell":true}
+	if f.event in ["D4-03","D4-04"]:
+		var dock=w.preparation.robot.DOCK
+		data.spiderbot.merge({"owned":true,"paired":true,"packed":false,"position":[dock.x,dock.y,dock.z]},true)
+		if f.event=="D4-04": prepare_intruders(c,data)
+	if "D5-01" in f.history and f.event in ["D5-02","D5-03","D5-04"]: world.siege={"deployed":false,"observed":{}}
+	if "D5-03" not in f.history: return
+	f.items.well_tools=true
+	world.well_tools={"mode":"stored","progress":1.0,"holder":0,"token":"","blocked":false}
+	world.reserve.gear.well_tools=true
+	world.underground={"metro_power":true,"metro_latched":true,"gates":{"metro":0.0,"municipal":0.0},"locks":[0,1,2],"route_read":{}}
+	if "D5-04" in f.history:
+		data.flags.five_bath_locked=f.event!="E-02"
+		if "D5-07" in f.history:
+			world.reserve.gear.erase("medical_kit")
+			f.items.medical_card=false
+		else: world.reserve.gear.merge({"blueprint":true,"plate_rubbing":true,"medical_card":true})
+	if "D5-05" in f.history: f.correction_published=true
+
+static func prepare_intruders(c,data: Dictionary):
+	var w=c.five_day
+	var f=data.five_day
+	var rooms=w.preparation.rooms()
+	var housing={}
+	for id in c.game.players: housing[c.member_tokens[id]]=c.Layout.assignment(c,id).duplicate()
+	f.world.intrusion={"phase":"bedrooms","rooms":rooms,"night_housing":housing,"frames":[],"captured":[],"shutter_broken":true,"inner_broken":true,"wake_ready":true,"tense":true,"viewed":[],"activated":[]}
+	for key in ["shutter","inner"]:
+		f.doors[key].damage="forced_frame"
+		data.flags[w.reinforcement.DOORS[key]+"_open"]=true
+	for room in rooms:
+		var at=w.intrusion.POSTS[room]
+		f.world.actors["intruder_"+str(room)]={"room":room,"skin":c.RESIDENT_SKINS[room],"position":[at.x,at.y,at.z],"yaw":PI,"phase":"pounding","moving":false,"chasing":false,"target":0,"hit_at":-100.0,"until":0.0}
+
+static func place_party(c,target: String):
+	var w=c.five_day
+	if target in ["D4-03","D4-04"]:
+		for id in c.game.players:
+			var bed=w.preparation.sleep.target(id)
+			c.rehouse_player(id,bed.get_parent().to_global(bed.get_meta("approach",bed.position)))
+	if target!="E-02": return
+	var route=w.evacuation.route.state()
+	route.gate_secured=true
+	var start=w.approach("station_receiver")+Vector3(-2.85,0,-1.37)
+	var i=0
+	for id in c.game.players:
+		var token=c.member_tokens[id]
+		route.crossings[token]=3
+		route.gate_passed[token]=true
+		c.rehouse_player(id,start+Vector3(i%4*.75,0,-floori(i/4.)*.85))
+		i+=1
+	var pos=start-c.ORIGIN+Vector3.UP*.65
+	route.cargo={"mode":"held","holder":c.member_tokens[1],"position":[pos.x,pos.y,pos.z],"crossed":true}
+	c.public=c.model.public_view()
+	c.equip_owned_item(1,"evac_toolbox")

@@ -60,6 +60,7 @@ var pad_speed=1.0
 var pad_rumble=.65
 var noise_cues=false
 var auto_watch=false
+var debug_on_home=false
 var team_slaps=true
 signal captions_changed
 var subtitle_size=0:
@@ -416,6 +417,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		pad_rumble=clampf(float(config.get_value("control","pad_rumble",.65)),0.,1.)
 		noise_cues=bool(config.get_value("control","noise_cues",false))
 		auto_watch=bool(config.get_value("accessibility","auto_watch",false))
+		debug_on_home=bool(config.get_value("phone","debug_on_home",false))
 		team_slaps=bool(config.get_value("network","team_slaps",config.get_value("network","paper_pranks",true)))
 		subtitle_size=int(config.get_value("accessibility","subtitle_size",0))
 		dark_subtitles=bool(config.get_value("accessibility","dark_subtitles",false))
@@ -465,6 +467,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("control","pad_rumble",pad_rumble)
 	config.set_value("control","noise_cues",noise_cues)
 	config.set_value("accessibility","auto_watch",auto_watch)
+	config.set_value("phone","debug_on_home",debug_on_home)
 	config.set_value("network","team_slaps",team_slaps)
 	config.set_value("accessibility","subtitle_size",subtitle_size)
 	config.set_value("accessibility","dark_subtitles",dark_subtitles)

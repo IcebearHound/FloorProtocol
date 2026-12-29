@@ -8,6 +8,7 @@ const MUTED=Registry.MUTED
 const BLUE=Color("#ecb59b")
 const GREEN=Color("#aec5da")
 const PATHS={
+	"debug":"M7 10h34v28H7z M14 18l6 6-6 6 M25 30h9",
 	"share_scan":"M6 17V7h11 M31 7h11v10 M6 31v10h11 M42 31v10H31 M5 24h38 M15 15h6v4m6-4h6v4 M15 29v4h6m6-4h6v4",
 	"share_friend":"M5 5h11v11H5z M32 5h11v11H32z M5 32h11v11H5z M5 23h7 M23 6v6 M31 22a5 5 0 1 0 .1 10 5 5 0 0 0-.1-10 M21 43q0-8 10-8t10 8",
 	"share_receive":"M7 29v10h34V29 M24 5v24 M15 20l9 9 9-9 M9 10H5v6 M39 10h4v6",
@@ -33,6 +34,7 @@ static var styles={}
 static var themes={}
 
 const TILES={
+	"debug":"397875",
 	"juxin":"34866f","camera":"485777","news":"b75241","map":"3e7396",
 	"tasks":"bd7435","records":"806c9d","terminal":"3e7780","shop":"9f5348",
 	"inventory":"856a4e","notifications":"ad5045","stocks":"156359","network":"416897","settings":"646c7f"
@@ -85,7 +87,7 @@ static func create(font: Font) -> Theme:
 	launcher_styles(theme)
 	themes[id]=theme; return theme
 
-# All twelve launchers use the same metrics. A focused tile needs a visible
+# All launchers use the same metrics. A focused tile needs a visible
 # edge even over a lit window or on a display with weak colour separation.
 static func launcher_styles(theme: Theme):
 	var kind=&"HandsetApp"

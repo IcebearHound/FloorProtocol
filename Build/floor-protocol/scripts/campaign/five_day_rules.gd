@@ -819,18 +819,7 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	model.record_activity(current(model.data).title,task.title,int(who.id),str(task.station))
 	var finished=not f.failed and complete(model.data)
 	if finished:
-		var next=str(current(model.data).next)
-		f.history.append(event_id)
-		if next=="intake":
-			# The staged bathroom reserve travels with the manifest, retaining all
-			# unspent quantities and gear for reception custody and later reclaim.
-			var reserve=f.get("world",{}).get("reserve",{})
-			for key in reserve.get("goods",{}):
-				model.data.supplies[key]=int(model.data.supplies.get(key,0))+int(reserve.goods[key]); reserve.goods[key]=0
-			model.data.custody=model.data.supplies.duplicate(true)
-			model.data.flags.custody_receipt=true
-			model.transition("intake")
-		else: enter(model,next)
+		var next=advance_event(model)
 		effects.append("event:"+next)
 	# Commit, not the HUD snapshot, is the common edge for phone, physical
 	# and automatic tasks. An unsafe choice starts a chase, not a success.
@@ -839,6 +828,22 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 		var title=catalog()[event_id].title if finished else task.title
 		model.task_completed.emit(TASK_LABELS.get(path,title),int(who.id))
 	return result(true,message,effects)
+
+static func advance_event(model) -> String:
+	var f=model.data.five_day
+	var next=str(current(model.data).next)
+	f.history.append(f.event)
+	if next=="intake":
+		# The staged bathroom reserve travels with the manifest, retaining all
+		# unspent quantities and gear for reception custody and later reclaim.
+		var reserve=f.get("world",{}).get("reserve",{})
+		for key in reserve.get("goods",{}):
+			model.data.supplies[key]=int(model.data.supplies.get(key,0))+int(reserve.goods[key]); reserve.goods[key]=0
+		model.data.custody=model.data.supplies.duplicate(true)
+		model.data.flags.custody_receipt=true
+		model.transition("intake")
+	else: enter(model,next)
+	return next
 
 static func first_order_total(data: Dictionary) -> int:
 	return 2*preload("res://scripts/campaign/item_catalog.gd").DEFINITIONS.camera.price+(180 if data.five_day.branches.get("broken_window",false) else 0)
@@ -911,11 +916,14 @@ static func publish_story_sms(model,message_id: String,sender: String,body: Stri
 	messages.append({"day":int(model.data.day),"from":sender,"message_id":message_id,"published_at_ms":int(roundf(maxf(0,float(model.data.total_time))*1000)),"text":body,"time":"%02d:%02d"%[at/60,at%60]})
 	f["messages"]=messages
 
+static func event_day(event: Dictionary,codes: Dictionary) -> int:
+	return 6 if event.id=="D5-05" and load("res://scripts/campaign/five_day_broadcast_media.gd").matches(codes) else int(event.day)
+
 static func enter(model,event_id: String):
 	var f=model.data.five_day; var event=catalog()[event_id]
 	f.get("world",{}).erase("seventh")
 	f.event=event_id; f.done={}; f.holds={}; f.event_seconds=0.0; f.gate_remaining=-1.0
-	model.data.day=6 if event_id=="D5-05" and load("res://scripts/campaign/five_day_broadcast_media.gd").matches(model.data.five_day.codes) else int(event.day); model.data.clock=0.0
+	model.data.day=event_day(event,f.codes); model.data.clock=0.0
 	# Only event-specific choice names are cleared; durable damage survives days.
 	for group in event.groups: f.branches.erase(group)
 	if event_id=="D5-05" and model.data.day==6:
