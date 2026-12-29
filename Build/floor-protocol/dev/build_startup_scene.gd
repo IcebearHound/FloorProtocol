@@ -105,6 +105,8 @@ func capture(map: Node3D):
 		var key=str(rig.get_meta("cabinet_key",""))
 		if key.begins_with("cabinet_housea_") or key in ["wardrobe","bath_storage"]:
 			lighting.prepare_surfaces(rig,materials,meshes)
+	var shared=preload("res://dev/startup_page_writer.gd").share_geometry(map)
+	print("STARTUP_SHARED_GEOMETRY ",JSON.stringify(shared))
 	var shadows=preload("res://scripts/campaign/static_shadow_batches.gd").record_inputs(map)
 	print("STARTUP_SHADOW_INPUTS ",JSON.stringify(shadows))
 	var centers={}; var home=map.get_node("Buildings/HouseA")

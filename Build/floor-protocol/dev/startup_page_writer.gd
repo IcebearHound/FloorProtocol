@@ -15,6 +15,76 @@ var failed=false
 var owners={}
 var shared={}
 var last_owner={}
+
+# Run on the final static tree, BEFORE recording per-mesh shadow streams.
+# Different doors and floors keep their own instances, masks, materials,
+# transforms and colliders. Only the immutable geometry is interchangeable.
+static func plain_geometry(mesh: Mesh) -> bool:
+	return mesh.is_built_in() and not mesh.resource_local_to_scene and mesh.resource_name.is_empty() and mesh.get_script()==null and mesh.get_meta_list().is_empty()
+
+static func share_boxes(root: Node3D) -> int:
+	var boxes={}; var reused=0
+	for node in root.find_children("*","MeshInstance3D",true,false):
+		var box=node.mesh
+		if not box is BoxMesh or box.material or not node.material_override or not plain_geometry(box): continue
+		if node.skin or node.get_script()!=null or node.get_surface_override_material(0): continue
+		var key=[box.size,box.subdivide_width,box.subdivide_height,box.subdivide_depth,box.flip_faces,
+			box.add_uv2,box.uv2_padding,box.lightmap_size_hint,box.custom_aabb]
+		var prototype=boxes.get_or_add(key,box)
+		if box==prototype: continue
+		node.mesh=prototype
+		reused+=1
+	return reused
+
+static func share_shadows(root: Node3D) -> int:
+	var groups={}; var visited={}; var reused=0
+	for node in root.find_children("*","MeshInstance3D",true,false):
+		var mesh=node.mesh
+		if not mesh is ArrayMesh or node.skin or not mesh.shadow_mesh or visited.has(mesh): continue
+		visited[mesh]=true
+		if mesh.get_script()!=null or not mesh.is_built_in() or mesh.resource_local_to_scene or mesh.get_blend_shape_count(): continue
+		var shadow: ArrayMesh=mesh.shadow_mesh
+		if not plain_geometry(shadow) or shadow.shadow_mesh or shadow.get_blend_shape_count() or not shadow.get_surface_count(): continue
+		var immutable=true
+		for i in shadow.get_surface_count():
+			if shadow.surface_get_material(i) or shadow.surface_get_format(i)&Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE:
+				immutable=false; break
+		if not immutable: continue
+		# Cheap buckets avoid a GPU readback for each unique silhouette. For
+		# collisions compare complete packed surfaces, including LOD indices,
+		# format, winding and vertex bytes, never just bounds or counts.
+		var key=[shadow.get_aabb(),shadow.custom_aabb,shadow.lightmap_size_hint,shadow.blend_shape_mode,
+			shadow.get_surface_count(),shadow.surface_get_array_len(0),shadow.surface_get_array_index_len(0)]
+		groups.get_or_add(key,{}).get_or_add(shadow,[]).append(mesh)
+	for shadows in groups.values():
+		if shadows.size()<2: continue
+		var originals=[]
+		for shadow in shadows:
+			var surfaces=shadow.get("_surfaces")
+			if surfaces.size()!=shadow.get_surface_count(): continue
+			var prototype: ArrayMesh=null
+			for row in originals:
+				if row[0]==surfaces:
+					prototype=row[1]; break
+			if not prototype:
+				originals.append([surfaces,shadow]); continue
+			for owner in shadows[shadow]:
+				owner.shadow_mesh=prototype
+				reused+=1
+	return reused
+
+static func share_geometry(map: Node3D) -> Dictionary:
+	var boxes=0; var shadows=0
+	for path in ["Buildings/NPCResidence","ResidentialElevator"]:
+		var branch=map.get_node_or_null(path)
+		if branch: boxes+=share_boxes(branch)
+	# Scope to the static imported buildings. In particular, leave B01's
+	# repair pieces and their authored stock/shadow associations untouched.
+	for code in ["A02","A03","A04","A08","B02","B03","B04","B05","B06","B09"]:
+		var branch=map.get_node_or_null("Buildings/"+code)
+		if branch: shadows+=share_shadows(branch)
+	return {"box_rebindings":boxes,"shadow_rebindings":shadows}
+
 func collect(value,owner: int):
 	if typeof(value)==TYPE_OBJECT and not is_instance_valid(value): return
 	if value is Resource:

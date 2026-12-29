@@ -10,6 +10,46 @@ func points(count: int) -> ArrayMesh:
 	mesh.surface_set_material(0,StandardMaterial3D.new())
 	return mesh
 
+func triangle(reversed: bool=false) -> ArrayMesh:
+	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.RIGHT,Vector3.UP])
+	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,2,1] if reversed else [0,1,2])
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	return mesh
+
+func geometry_checks(failures: Array):
+	var writer=preload("res://dev/startup_page_writer.gd")
+	var map=Node3D.new()
+	var buildings=Node3D.new(); buildings.name="Buildings"; map.add_child(buildings)
+	var flats=Node3D.new(); flats.name="NPCResidence"; buildings.add_child(flats)
+	var shop=Node3D.new(); shop.name="B02"; buildings.add_child(shop)
+	var panels=[]; var props=[]
+	for i in 5:
+		var panel=MeshInstance3D.new(); var box=BoxMesh.new()
+		if i==2: box.flip_faces=true
+		if i==3: box.material=StandardMaterial3D.new()
+		if i==4: box.resource_local_to_scene=true
+		panel.mesh=box; panel.material_override=StandardMaterial3D.new()
+		panel.position.x=i; flats.add_child(panel); panels.append(panel)
+		var prop=MeshInstance3D.new()
+		prop.mesh=triangle(); prop.mesh.shadow_mesh=triangle(i==2)
+		if i==3: prop.mesh.shadow_mesh.set_meta("owner_only",true)
+		if i==4: prop.mesh.shadow_mesh.custom_aabb=AABB(Vector3.ZERO,Vector3.ONE)
+		shop.add_child(prop); props.append(prop)
+	var before=panels[1].material_override
+	var report=writer.share_geometry(map)
+	if report.box_rebindings!=1 or panels[1].mesh!=panels[0].mesh or panels[1].material_override!=before or panels[1].position.x!=1.:
+		failures.append("Apartment boxes share only the underlying geometry")
+	if report.shadow_rebindings!=1 or props[1].mesh.shadow_mesh!=props[0].mesh.shadow_mesh or props[1].mesh==props[0].mesh:
+		failures.append("Only identical static shadow streams may be shared")
+	for i in range(2,5):
+		if panels[i].mesh==panels[0].mesh or props[i].mesh.shadow_mesh==props[0].mesh.shadow_mesh:
+			failures.append("Distinct winding, bounds, metadata, material or local owner lost")
+	var again=writer.share_geometry(map)
+	if again.box_rebindings or again.shadow_rebindings: failures.append("Sharing is not idempotent")
+	map.free()
+
 func sharing_checks(failures: Array):
 	var writer=preload("res://dev/startup_page_writer.gd").new()
 	var shell=BoxShape3D.new()
@@ -29,6 +69,7 @@ func sharing_checks(failures: Array):
 
 func run():
 	var failures=[]; var count=0
+	geometry_checks(failures)
 	sharing_checks(failures)
 	for renderer in ["forward_plus","gl_compatibility"]:
 		var path="res://assets/prepared/startup_"+renderer+".res"
