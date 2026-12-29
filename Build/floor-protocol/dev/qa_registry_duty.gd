@@ -196,6 +196,27 @@ func desk():
 	move(spot); await settle(.65)
 	check(stage.hover=="desk" and stage.props.highlights.get_shader_parameter("cursor_uv").is_equal_approx(spot/root.get_visible_rect().size),"moving over the desk places the glint under the pointer")
 	await shot("05-lamplight")
+	var items=stage.props.items
+	var rest=items.desk.node.global_transform
+	var relative={}
+	for id in ["mug","lamp","new","continue","tape","network","pen"]:
+		relative[id]=rest.affine_inverse()*items[id].node.global_transform
+		if id!="tape":
+			check(items[id].fittings.get_parent()==items[id].node,id+" carries its own fittings")
+	var knocks=stage.props.interactions.get("desk",0)
+	await tap(spot)
+	check(stage.props.interactions.get("desk",0)==knocks+1 and stage.feedback.contains("叩"),"a real click still sounds the desk knock")
+	# Catch the old transient lift, not just the final resting transform.
+	var planted=true
+	var until=stage.time+.55
+	while stage.time<until:
+		var table=items.desk.node.global_transform
+		planted=planted and table.is_equal_approx(rest)
+		for id in relative:
+			var pose=table.affine_inverse()*items[id].node.global_transform
+			planted=planted and pose.is_equal_approx(relative[id])
+		await process_frame
+	check(planted and not stage.props.tweens.has("desk"),"the slab stays planted and its contents stay seated throughout a knock")
 	for prop in ["lamp","mug","pen","clock","keys","notice"]:
 		var marker=stage.buttons[prop]
 		var pos=marker.get_global_rect().get_center()

@@ -6,6 +6,8 @@ const REEL=preload("res://assets/ui/registry/listening_spool.svg")
 const AXLES=[Vector2(179,184),Vector2(461,184)]
 const WIDTH=.402
 const UNIT=WIDTH/640.
+# Scale the case, hardware, axes and pick box together, never the album UI.
+const DESK_SCALE=.26/WIDTH
 var spools: Array[MeshInstance3D]=[]
 
 func finish(texture: Texture2D) -> StandardMaterial3D:
@@ -14,7 +16,7 @@ func finish(texture: Texture2D) -> StandardMaterial3D:
 	m.emission_enabled=true
 	m.emission_texture=texture
 	m.emission=Color("ffdba9")
-	m.emission_energy_multiplier=.37
+	m.emission_energy_multiplier=.18
 	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	return m
@@ -25,6 +27,7 @@ func install(scene: Node3D,props,at: Vector3):
 	scene.add_child(deck)
 	deck.position=at
 	deck.rotation.y=.155
+	deck.scale=Vector3.ONE*DESK_SCALE
 	var casing=Office.finish("472b1d",.06,.58)
 	var rim=Office.finish("242824",.48,.47)
 	for x in [-.158,.158]:

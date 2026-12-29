@@ -7,6 +7,10 @@ func run():
 	await shot("start")
 	var music=game.sound.music_a
 	var menu_stream=music.stream
+	var tape=stage.props.items.tape
+	var width=tape.meshes[0].get_aabb().size.x*tape.node.global_basis.x.length()
+	check(absf(width-.26)<.001,"the recorder is a 26 cm desktop unit")
+	check(stage.buttons.tape.visible and stage.buttons.tape.size.x<90.,"the title view uses a compact soundtrack label")
 	var center=stage.camera.unproject_position(stage.props.center("tape"))
 	check(stage.props.pick(center)=="tape","the physical reels take a ray from the title view")
 	await tap(center); await settle(.85)

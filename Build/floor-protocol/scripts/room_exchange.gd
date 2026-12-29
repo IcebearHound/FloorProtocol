@@ -96,7 +96,8 @@ func _draw():
 	stamp("2 — 8   人协作",269,587,15,BONE)
 
 func mount_set():
-	var source=game.menu_stage.props.items.network.meshes[0]
+	var set_pieces=game.menu_stage.props.items.network
+	var source=set_pieces.meshes[0]
 	display=SubViewport.new(); display.size=Vector2i(760,580)
 	display.transparent_bg=true; display.own_world_3d=true
 	preload("res://scripts/render_quality.gd").closeup(display,Viewport.MSAA_2X)
@@ -107,6 +108,11 @@ func mount_set():
 	for i in phone.mesh.get_surface_count():
 		phone.set_surface_override_material(i,source.get_active_material(i))
 	cradle.add_child(phone)
+	# The close-up is framed in the original model's unscaled coordinates.
+	var keys=MeshInstance3D.new()
+	keys.mesh=set_pieces.fittings.mesh
+	keys.transform=source.transform.affine_inverse()*set_pieces.fittings.transform
+	cradle.add_child(keys)
 	var camera=Camera3D.new(); display.add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL; camera.size=.381
 	camera.look_at_from_position(Vector3(.18,.56,.5),Vector3(-.016,.06,.031))

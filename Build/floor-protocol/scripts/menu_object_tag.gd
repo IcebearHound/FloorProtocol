@@ -11,6 +11,7 @@ var key=""
 var command=""
 var marker=true
 var title_width=0.
+var small_plate=false
 var command_width=0.
 var anchor=Vector2.ZERO
 var slip=Rect2()
@@ -33,20 +34,26 @@ func setup(id: String,title: String):
 		add_theme_color_override(state,Color.TRANSPARENT)
 	hide()
 
-func prepare(ratio: float,compact: bool,action: String):
+func prepare(ratio: float,compact: bool,action: String,small: bool=false):
 	marker=compact
 	scale.x=ratio
+	if small!=small_plate:
+		small_plate=small
+		title_width=ceilf(Type.DISPLAY.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18 if small else TITLE).x)+(28. if small else 36.)
 	if command!=action:
 		command=action; accessibility_description=action
 		command_width=ceilf(Type.BODY.get_string_size(command,HORIZONTAL_ALIGNMENT_LEFT,-1,BODY).x)+39.
-	var target=Vector2.ONE*PIN if marker else Vector2(_name_width(),HEIGHT)
+	var target=Vector2.ONE*PIN if marker else Vector2(_name_width(),_height())
 	if size!=target: size=target
 
 func _name_width() -> float:
 	return title_width+(18. if disabled else 0.)
 
+func _height() -> float:
+	return 32. if small_plate else HEIGHT
+
 func ticket_size() -> Vector2:
-	return Vector2(maxf(_name_width(),command_width),HEIGHT+ACTION)
+	return Vector2(maxf(_name_width(),command_width),_height()+ACTION)
 
 func light(value: bool):
 	if hot==value: return
@@ -70,8 +77,8 @@ func place(pin: Vector2,rect: Rect2,ticket: Rect2,focused: bool,alpha: float):
 	slip=Rect2(Vector2.ZERO,size)
 	detail=Rect2()
 	if hot:
-		slip=Rect2((ticket.position-position)/scale,Vector2(ticket.size.x/scale.x,HEIGHT))
-		detail=Rect2(slip.position+Vector2.DOWN*HEIGHT,Vector2(slip.size.x,ACTION))
+		slip=Rect2((ticket.position-position)/scale,Vector2(ticket.size.x/scale.x,_height()))
+		detail=Rect2(slip.position+Vector2.DOWN*slip.size.y,Vector2(slip.size.x,ACTION))
 	if modulate.a!=alpha: modulate.a=alpha
 	mouse_filter=MOUSE_FILTER_IGNORE if alpha<.04 else MOUSE_FILTER_STOP
 	if old_pin!=anchor or old_slip!=slip or old_detail!=detail or not visible: queue_redraw()
@@ -118,6 +125,7 @@ func _draw():
 	if not named: return
 	var pos=slip.position
 	var w=slip.size.x
+	var h=slip.size.y
 	var paper=Color("101919eb")
 	var paint=ink
 	var stamp=Color("e0724e") if not disabled else Color("938e81")
@@ -125,12 +133,13 @@ func _draw():
 		paper=Color("f4e4c4") if not disabled else Color("d5cfc0")
 		paint=Color("271e16") if not disabled else Color("45433f")
 		stamp=Color("ab2815") if not disabled else paint
-	var quad=PackedVector2Array([pos,pos+Vector2(w-7,0),pos+Vector2(w,7),pos+Vector2(w,HEIGHT),pos+Vector2(0,HEIGHT)])
+	var quad=PackedVector2Array([pos,pos+Vector2(w-7,0),pos+Vector2(w,7),pos+Vector2(w,h),pos+Vector2(0,h)])
 	draw_rect(Rect2(pos+Vector2(1,3),slip.size-Vector2(2,2)),Color("07040370"))
 	draw_colored_polygon(quad,paper)
-	draw_line(pos+Vector2(1,HEIGHT-1),pos+Vector2(w-1,HEIGHT-1),line,1.,true)
-	draw_rect(Rect2(pos+Vector2(8,10),Vector2(3,19)),stamp)
-	draw_string(Type.DISPLAY,pos+Vector2(19,27),text,HORIZONTAL_ALIGNMENT_LEFT,-1,TITLE,paint)
+	draw_line(pos+Vector2(1,h-1),pos+Vector2(w-1,h-1),line,1.,true)
+	draw_rect(Rect2(pos+Vector2(8,roundf(h*.25)),Vector2(3,floorf(h*.5))),stamp)
+	var origin=Vector2(15+(w-title_width)*.5,22) if small_plate else Vector2(19,27)
+	draw_string(Type.DISPLAY,pos+origin,text,HORIZONTAL_ALIGNMENT_LEFT,-1,18 if small_plate else TITLE,paint)
 	if disabled:
 		var lock=pos+Vector2(w-24.,17.)
 		draw_rect(Rect2(lock,Vector2(10,9)),paint,false,1.5,true)

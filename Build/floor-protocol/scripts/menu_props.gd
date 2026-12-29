@@ -78,12 +78,15 @@ func build(owner):
 # The moving hardware is made in the room, not baked into the old shell.
 # A slim pick box can cover a key ring or the door as well as its frame.
 func add_fixture(key: String,root: Node3D,face: MeshInstance3D,bounds: AABB,title: String,hint: String):
+	add_pick_box(key,root,bounds)
+	items[key]={"node":root,"meshes":[face],"title":title,"hint":hint,"origin":root.transform,"center":bounds.get_center(),"label_bounds":bounds}
+
+func add_pick_box(key: String,root: Node3D,bounds: AABB):
 	var body=StaticBody3D.new(); body.collision_layer=LAYER; body.collision_mask=0
 	body.set_meta("menu_prop",key); root.add_child(body); colliders.append(body)
 	var shape=CollisionShape3D.new(); var box=BoxShape3D.new()
 	box.size=bounds.size; shape.shape=box; shape.position=bounds.get_center()
 	body.add_child(shape)
-	items[key]={"node":root,"meshes":[face],"title":title,"hint":hint,"origin":root.transform,"center":bounds.get_center(),"label_bounds":bounds}
 
 func _collect(node: Node,out: Array):
 	if node is MeshInstance3D and node.mesh: out.append(node)
@@ -116,14 +119,21 @@ func drawer_contains(screen: Vector2) -> bool:
 func highlight(key: String):
 	if selected==key: return
 	if items.has(selected):
-		for mesh in items[selected].meshes: mesh.material_overlay=null
+		_overlay(items[selected],null)
 	selected=key
 	# On the glass the highlight is a moving clearing in the condensation.
 	if items.has(selected) and selected!="glass":
-		for mesh in items[selected].meshes: mesh.material_overlay=highlights
+		_overlay(items[selected],highlights)
+
+func _overlay(item: Dictionary,material: Material):
+	for mesh in item.meshes: mesh.material_overlay=material
+	if item.has("fittings"): item.fittings.material_overlay=material
 
 func animate(key: String):
 	if not items.has(key): return
+	# Fixed furniture and wired appliances respond with sound, light or
+	# their own moving parts. Never run the loose-object lift on the desk.
+	if key in ["desk","lamp","network","tape"]: return
 	var data=items[key]; var node=data.node
 	if tweens.has(key) and tweens[key].is_valid(): tweens[key].kill()
 	var rest=data.origin
@@ -140,7 +150,7 @@ func animate(key: String):
 		"mug":
 			tween.tween_property(node,"position",node.position+Vector3(0,.22,.03),.35)
 			tween.tween_interval(.3)
-		"new","continue","network","settings":
+		"new","continue","settings":
 			tween.tween_property(node,"position",node.position+Vector3(0,.10,.04),duration)
 		"exit","keys":
 			tween.tween_interval(.35) # The rack and the far wall stay fixed.

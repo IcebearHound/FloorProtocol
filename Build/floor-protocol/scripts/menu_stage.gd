@@ -243,7 +243,11 @@ func choose(key: String,hud):
 			hud.achievements.ledger.desk("pen",props.lamp_on)
 			feedback="你没握笔。纸上却多了你的签名。"
 		"clock": feedback=preload("res://scripts/menu_clock.gd").display_at(time)+"。末班车已经驶离，值班室的灯还亮着。"
-		"desk": feedback="叩、叩。木桌的回声在空房间里散开。"; shake=.22
+		"desk":
+			feedback="叩、叩。木桌的回声在空房间里散开。"
+			if game.horror_fx:
+				shake=.22
+				desk.knock(time)
 		"sign": feedback="灯还亮着。登记簿上，离岗那一栏却是空的。"; sign_flash=1.1
 		_:
 			transition_busy=true

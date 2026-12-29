@@ -5,7 +5,7 @@ const NAMES=["tv","settings","new","continue","network","exit","identity","modes
 const MARKERS=["lamp","mug","pen","clock","chair","cabinet","desk","notice","sign","glass","door","keys"]
 const CLEAR=["settings","tv","mug","lamp","clock","pen","network","new","continue","notice","sign","keys","chair","identity","modes","tape"]
 const MARKER_POINTS={
-	"tape":Vector3(.5,.815,1.),
+	"tape":Vector3(.5,.92,1.),
 	"lamp":Vector3(.5,.85,.5),"chair":Vector3(.44,.86,.5),
 	"clock":Vector3(.836,.778,.5),"notice":Vector3(.84,.15,.5),
 	"keys":Vector3(.436,.524,.99),"sign":Vector3(.918,.82,.5),
@@ -15,7 +15,7 @@ const MARKER_POINTS={
 }
 # Preferred centre of the complete printed ticket relative to its pin.
 const SIDES={
-	"tape":Vector2(0,-69),
+	"tape":Vector2(0,-59),
 	"tv":Vector2(-119,-60),"settings":Vector2(-131,-63),"exit":Vector2(0,-60),
 	"new":Vector2(-59,103),"continue":Vector2(-17,113),"network":Vector2(43,119),
 	"identity":Vector2(-169,-52),"modes":Vector2(169,-52),
@@ -121,7 +121,7 @@ func arrange(stage,delta: float=1./60.):
 		var hint=item.hint
 		if key=="continue":
 			hint="尚无存档" if button.disabled else "继续调查  "+stage.buttons[key].text.get_slice("    /    ",1)
-		button.prepare(ratio,(not wide and key!="tape") or key in MARKERS,hint)
+		button.prepare(ratio,(not wide and key!="tape") or key in MARKERS,hint,not wide and key=="tape")
 		var pin=target.clamp(limits.position+Vector2.ONE*16,limits.end-Vector2.ONE*16)
 		if button.marker and wide:
 			var old=marker_centers.get(key,pin)
