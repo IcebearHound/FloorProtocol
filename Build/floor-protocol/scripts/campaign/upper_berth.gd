@@ -5,6 +5,10 @@ const Weave=preload("res://shaders/upper_quilt.gdshader")
 const Cotton=preload("res://assets/after_hours/eider.png")
 const Flower=preload("res://assets/fieldwork/forget_me_not.png")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Beads=preload("res://scripts/campaign/reverse_beads.gd")
+const Cast=preload("res://scripts/campaign/exchange_cast.gd")
+# Cover height above the feet of the three actual frames, not world Y.
+const TOP=[.794,.806,.755]
 const NAMES=["西卧","南卧","北卧"]
 const COLORS=[Color("649d98"),Color("be7242"),Color("446888")]
 const HEIGHT=6.93
@@ -12,6 +16,9 @@ var beds=[]
 var check_in=0.
 var dark=[0.,0.,0.]
 var rooms={}
+var sheet=QuadMesh.new()
+var socket: ArrayMesh
+var coil: ArrayMesh
 
 static func active(f) -> bool:
 	return f.done.has("sweep_lower") and not f.done.has("repair")
@@ -25,7 +32,8 @@ func locate(w):
 		var box=frame.global_transform*frame.mesh.get_aabb()
 		var at=box.get_center()
 		at.y=base.y
-		beds.append({"source":frame,"at":at,"low":box.position.y})
+		var span=Vector2(box.size.x*.5-.13,box.size.z*.5-.06).clamp(Vector2(.96,.718),Vector2(1.18,.956))
+		beds.append({"source":frame,"at":at,"low":box.position.y,"span":span})
 
 func tick(w,dt: float):
 	check_in-=dt
@@ -73,9 +81,9 @@ func guide(c,s: Dictionary) -> Array:
 			return [NAMES[i]+" · 上铺","水滴在往上落。","抬头，别开手电"]
 	return []
 
-static func echo(parent: Node3D,source: MeshInstance3D) -> MeshInstance3D:
+static func apparition(parent: Node3D,mesh: Mesh) -> MeshInstance3D:
 	var node=MeshInstance3D.new()
-	node.mesh=source.mesh
+	node.mesh=mesh
 	node.visibility_range_end=13.
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
@@ -83,44 +91,44 @@ static func echo(parent: Node3D,source: MeshInstance3D) -> MeshInstance3D:
 	parent.add_child(node)
 	return node
 
-func rain(frame):
-	var water=MultiMeshInstance3D.new()
-	water.multimesh=MultiMesh.new()
-	var batch=water.multimesh
-	batch.transform_format=MultiMesh.TRANSFORM_3D
-	batch.mesh=SphereMesh.new()
-	batch.mesh.radius=.006
-	batch.mesh.height=.018
-	batch.mesh.radial_segments=7
-	batch.mesh.rings=3
-	var shine=StandardMaterial3D.new()
-	shine.albedo_color=Color("95c6cd")
-	shine.roughness=.06
-	shine.emission_enabled=true
-	shine.emission=Color("82d9f9")
-	shine.emission_energy_multiplier=.45
-	batch.mesh.material=shine
-	batch.instance_count=57
-	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	water.set_meta("optical_only",true)
-	frame.add_child(water)
-	return batch
-
-func telephone(w,model):
-	var tether=branch(model,Vector3(.81,.63,.65))
-	var receiver=w.c.map.get_node("Buildings/HouseA/BedsideTelephone/Receiver")
-	var handset=echo(tether,receiver)
-	handset.basis=receiver.global_basis
-	var offset=handset.basis*receiver.get_aabb().get_center()
+# A turned cord bush clamped through the edge of the cover. Both the
+# strain relief and the handset jack meet the centreline, even at full swing.
+func fittings():
+	var ring=Meshwork.new()
+	ring.turn(Vector3.ZERO,[Vector2(.041,-.165),Vector2(.044,-.047),Vector2(.053,-.045),
+		Vector2(.053,-.038),Vector2(.046,-.034),Vector2(.026,-.034),Vector2(.022,-.03),
+		Vector2(.017,-.03)],Color("bf9354"),ring.METAL,24)
+	for side in [-1,1]:
+		var screw=Vector3(.036*side,-.034,0)
+		ring.rod(screw,screw+Vector3.UP*.002,.005,Color("816648"),ring.METAL,10)
+		ring.box(screw+Vector3.UP*.002,Vector3(.007,.0008,.0015),Color("372b25"),ring.METAL,Basis(Vector3.UP,.7*side))
+	ring.turn(Vector3.ZERO,[Vector2(.019,-.039),Vector2(.019,-.023),Vector2(.012,-.019),
+		Vector2(.012,-.016),Vector2(.008,-.01),Vector2(.006,0),Vector2.ZERO],Cast.BLACK,ring.GLAZE,16)
+	socket=ring.bake()
 	var rubber=Meshwork.new()
 	var path=PackedVector3Array()
-	for i in 217:
-		var t=i/216.
-		path.append(Vector3(.0115*cos(t*TAU*29.)+.071*sin(t*PI),t,.0115*sin(t*TAU*29.)-.106*t))
-	rubber.sweep(path,.0038,Color("2b1d17"),rubber.GLAZE,5)
-	return {"root":tether,"cable":prop(rubber,tether,"Coil",12.),"handset":handset,"offset":offset}
+	for i in 241:
+		var t=i/240.
+		var r=.0112*smoothstep(.025,.09,minf(t,1.-t))
+		var turn=t*TAU*20.
+		path.append(Vector3(r*cos(turn)+.043*sin(t*PI),t,r*sin(turn)))
+	rubber.sweep(path,.0034,Color("362922"),rubber.GLAZE,6)
+	coil=rubber.bake()
 
-func mount(w): locate(w)
+func telephone(w,model,span: Vector2,index: int):
+	if not coil: fittings()
+	var at=Vector3(.67*span.x,TOP[index]+.095,span.y*.956)
+	apparition(model,socket).position=at
+	var tether=branch(model,at)
+	var receiver=w.c.map.get_node("Buildings/HouseA/BedsideTelephone/Receiver")
+	var handset=apparition(tether,receiver.mesh)
+	return {"root":tether,"cable":apparition(tether,coil),"handset":handset,"rest":receiver.global_basis}
+
+func mount(w):
+	locate(w)
+	sheet.size=Vector2(2.,2.)
+	sheet.subdivide_width=95
+	sheet.subdivide_depth=63
 
 func room(w,index: int) -> Dictionary:
 	var bed=beds[index]
@@ -130,33 +138,33 @@ func room(w,index: int) -> Dictionary:
 	var mirror=Basis.IDENTITY.scaled(Vector3(1.,-1.,1.))
 	var assembly=branch(model,Vector3.ZERO)
 	assembly.basis=mirror
-	var copy=echo(assembly,bed.source)
+	var copy=apparition(assembly,bed.source.mesh)
 	copy.transform=Transform3D(bed.source.global_basis,bed.source.global_position-Vector3(bed.at.x,bed.low,bed.at.z))
 	if index==0:
 		var linen=w.c.map.get_node("Buildings/HouseA/PrintedCotton")
-		var drape=echo(assembly,linen)
+		var drape=apparition(assembly,linen.mesh)
 		drape.transform=Transform3D(linen.global_basis,linen.global_position-Vector3(bed.at.x,bed.low,bed.at.z))
 	var print_material=ShaderMaterial.new()
 	print_material.shader=Weave
 	print_material.set_shader_parameter("cotton",Flower if index==0 else Cotton)
 	print_material.set_shader_parameter("fabric",COLORS[index])
-	var blanket=MeshInstance3D.new()
-	blanket.mesh=QuadMesh.new()
-	blanket.mesh.size=Vector2(2.194,1.438)
-	blanket.mesh.subdivide_width=107
-	blanket.mesh.subdivide_depth=69
+	print_material.set_shader_parameter("weft",Meshwork.Surfaces.WEAVE)
+	print_material.set_shader_parameter("span",bed.span)
+	var blanket=apparition(assembly,sheet)
 	blanket.material_override=print_material
-	blanket.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	blanket.extra_cull_margin=.71
-	blanket.set_meta("optical_only",true)
-	assembly.add_child(blanket)
-	blanket.position=Vector3(0,.732 if index==0 else .696,0)
+	blanket.extra_cull_margin=.54
+	blanket.position=Vector3(0,TOP[index],0)
 	blanket.rotation=Vector3(-PI*.5,PI if index==1 else 0.,0.)
-	var receiver=telephone(w,assembly)
+	var water=Beads.new()
+	frame.add_child(water)
+	water.linen(index,bed.span,bed.low+TOP[index]-bed.at.y,-TOP[index]-.04,print_material)
+	var receiver=telephone(w,assembly,bed.span,index)
 	var kit=Fit.new()
-	var lamp=kit.light(assembly,Vector3(.37,1.55,.62),Color("94d3d1"),.74,2.74)
+	var lamp=kit.light(assembly,Vector3(.61,1.46,.74),Color("b2d6d4"),.62,2.64)
+	lamp.shadow_enabled=false
+	lamp.light_cull_mask=1
 	kit.free()
-	return {"base":frame,"model":model,"print":print_material,"water":rain(frame),"phone":receiver,"lamp":lamp,"took":false,"beat":-1,"value":0.,"woke":false}
+	return {"base":frame,"model":model,"print":print_material,"water":water,"phone":receiver,"lamp":lamp,"took":false,"beat":-1,"value":0.,"woke":false}
 
 func animate(w,i,r,entry,dt):
 	var age=time-entry.at
@@ -167,30 +175,26 @@ func animate(w,i,r,entry,dt):
 	var amp=r.value
 	var tau=time*1.72+float(i)*2.62
 	var deep=sin(tau+.17*cos(tau*3.))
-	r.model.position.y=1.64*(1.-up)+.019*deep
-	r.model.rotation.z=.035*deep+.17*(1.-up)
+	r.model.position.y=1.64*(1.-up)+.009*deep
+	r.model.rotation.z=.009*deep+.11*(1.-up)
 	r.model.visible=up>.019
-	r.lamp.light_energy=up*(.84+deep*.14)
-	r.print.set_shader_parameter("slumber",Vector3(time+float(i),amp,float(i+1)))
+	r.lamp.light_energy=up*(.68+deep*.082)
+	r.print.set_shader_parameter("slumber",Vector4(time+float(i),amp,float(i+1),age))
 	var phone=r.phone
-	var length=.12+.87*smoothstep(.17,1.82,answer)
-	var fall=Vector3(0,length,0)
-	phone.root.rotation=Vector3(.17*sin(tau),.39*sin(tau*2.39),.22*sin(tau*1.18))
+	var drop=smoothstep(.17,1.82,answer)
+	var sway=sin(tau*1.13)
+	var length=.17+.69*drop+.018*drop*sin(tau*2.2)
+	phone.root.rotation=Vector3(.12*sway,.32*sin(tau*.83),.147*sin(tau*1.18))
 	phone.cable.scale.y=length
-	phone.handset.position=fall-phone.offset
-	for j in r.water.instance_count:
-		var a=sin(j*41.39)*6.3
-		var dist=.35+.87*absf(sin(j*14.))
-		var phase=fposmod(age*(.31+.28*absf(cos(j*67.1)))+.1751*j,1.)
-		var at=Vector3(cos(a+.6*phase)*dist,-2.55+1.91*phase,sin(a+.6*phase)*dist*.71)
-		var width=(.024+(1.01+.39*sin(j*17.1))*sin(PI*phase))*sleepiness+.001
-		r.water.set_instance_transform(j,Transform3D(Basis.IDENTITY.scaled(Vector3(1.,1.7,1.)*width),at))
+	phone.handset.basis=phone.rest*Basis(Vector3.BACK,.13+.96*drop+.09*sway)
+	phone.handset.position=Vector3.UP*length-phone.handset.basis*Cast.JACK
+	r.water.ascend(age,sleepiness)
 	if age>.58 and not r.took:
 		r.took=true
 		if age<1.48: w.c.game.sound.spatial("other_bed",beds[i].at,-15)
 	if answer>=0. and not r.woke:
 		r.woke=true
-		if answer<.8: w.c.game.sound.spatial("other_wake",phone.root.global_position,-15)
+		if answer<.8: w.c.game.sound.spatial("other_wake",phone.handset.global_position,-15)
 	var beat=floori(age/8.34)
 	if beat!=r.beat and age>2.48 and amp>.72 and answer<0.:
 		r.beat=beat
