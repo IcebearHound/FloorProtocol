@@ -6,6 +6,9 @@ const Strings=preload("res://scripts/campaign/lamp_strings.gd")
 const PAD="five_alley_pad"
 const ONSITE="D2-04/onsite"
 const TIP_ID="D2-04/zhou_fence"
+# Street navigation starts here, beyond the forecourt and shop corner.
+const ROAD_Z=-63.
+const CLEAR_SECONDS=1.5
 var pad: MeshInstance3D
 var focus: Area3D
 ## One host clock owns the reveal, collision gate and pursuit. All transforms
@@ -152,7 +155,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 		return gate_warning(f.world.get("actors",{}))
 	if task=="escape":
 		if not f.world.actors.has("alley_figure") or f.world.actors.alley_figure.phase not in ["pursuit","leaving"]: return "灯正在依次亮起，留意巷道尽头。"
-		if float(s.clear_seconds)<1.5: return "全队到便利店大路，离开巷道并拉开与追击者的距离。"
+		if float(s.clear_seconds)<CLEAR_SECONDS: return "全员跑到便利店外的大路上。"
 	return ""
 
 func prepare_hold(event: String,task: String,who: Dictionary):
@@ -214,16 +217,24 @@ func in_gate_sweep(body,gate: Vector3,closed: float=0.) -> bool:
 	var nearest=axis*clampf(local.dot(axis),0.,3.35)
 	return nearest.distance_squared_to(local)<.52*.52
 
+func on_road(p) -> bool:
+	var at=Space.legacy(c,"B05",p.global_position-c.ORIGIN)
+	return (at.z>=ROAD_Z and absf(at.y)<=.9) or c.residential_space.inside_home(c,p.global_position)
+
+func chaseable(body,p) -> bool:
+	return body.pursuit.exposed(p) and not on_road(p)
+
 func safe_team() -> bool:
 	var body=w.actors.get("alley_figure")
 	if not is_instance_valid(body): return false
 	if c.model.data.five_day.world.actors.get("alley_figure",{}).get("phase","") not in ["pursuit","leaving"]: return false
 	for p in c.game.players.values():
-		var at=Space.legacy(c,"B05",p.global_position-c.ORIGIN)
-		# The forecourt fans out on both sides of the corner. A runner
-		# taking the kerb or cutting across the shop front is already out.
 		if p.downed or p.traversing: return false
-		if not c.residential_space.inside_home(c,p.global_position) and (at.z< -69.5 or absf(at.y)>.9): return false
+		if on_road(p): continue
+		# A lead can still earn an early escape on the forecourt. Once on
+		# the road, a close pursuer can neither reset the clock nor hit.
+		var at=Space.legacy(c,"B05",p.global_position-c.ORIGIN)
+		if at.z< -69.5 or absf(at.y)>.9: return false
 		if p.global_position.distance_to(body.global_position)<11: return false
 	return not c.game.players.is_empty()
 
@@ -240,7 +251,7 @@ func tick(delta: float):
 		if not gate_occupied(): s.gate=maxf(0,float(s.gate)-delta*1.3)
 	if f.event=="D2-04" and not s.escaped:
 		s.clear_seconds=float(s.clear_seconds)+delta if safe_team() else 0.0
-		if float(s.clear_seconds)>=1.5 and w.Rules.available(c.model.data,w.Rules.find_task(c.model.data,"escape")):
+		if float(s.clear_seconds)>=CLEAR_SECONDS and w.Rules.available(c.model.data,w.Rules.find_task(c.model.data,"escape")):
 			# The outcome is the team's physical escape, even when nobody stays
 			# within interaction reach of the convenience-store rendezvous marker.
 			for id in c.game.players:
@@ -303,13 +314,13 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		if body.position.z>=GATE.z-.6: s["loose"]=true
 		if not s.get("loose",false) and Strings.tick(self,body,s,now,delta): return
 		var p=c.game.players.get(int(state.target))
-		if not body.pursuit.exposed(p):
+		if not chaseable(body,p):
+			p=null
 			for candidate in c.game.players.values():
-				if body.pursuit.exposed(candidate): p=candidate; state.target=candidate.peer_id; break
-		if not body.pursuit.exposed(p) or now<float(state.until): body.moving=false; return
+				if chaseable(body,candidate): p=candidate; state.target=candidate.peer_id; break
+		if p==null or now<float(state.until): return
 		var target=p.global_position
-		# The open shortcut buys one hesitation under the sign, not a
-		# permanent barrier. The actual gap on the road still decides escape.
+		# The open shortcut buys one hesitation under the sign.
 		if not s.has("glare_at") and not s.closing and float(s.wedged_until)<0 and body.position.z>=GATE.z-1.4 and target.z>c.ORIGIN.z+GATE.z+1.0:
 			s["glare_at"]=now
 		if s.has("glare_at") and now-float(s.glare_at)<1.35:
@@ -341,7 +352,6 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		# so using z < -73 alone would aim here forever after arrival.
 		if body.near(corner,.4) or Space.legacy(c,"B05",body.position).z>= -73: state["exit_corner_passed"]=true
 		if not state.get("exit_corner_passed",false) and Space.legacy(c,"B05",body.position).z< -73 and Space.legacy(c,"B05",p.position-c.ORIGIN).z> -73: target=corner
-		elif Space.legacy(c,"B05",body.position).z< -63 and Space.legacy(c,"B05",p.position-c.ORIGIN).z> -63: target=c.ORIGIN+Space.point(c,"B05",Vector3(24,.16,-62))
 		body.travel_speed=3.85 if s.get("loose",false) else Strings.speed(s,now)
 		if body.travel_speed<.05:
 			body.pursuit.present_target(c,body,p,1.4)
@@ -349,7 +359,7 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		if not s.get("calling",false):
 			s["calling"]=true
 			preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,"D2-04","chase_call","",{"id":int(state.target)},"alley_light")
-		if Space.legacy(c,"B05",body.position).z< -63: body.move_direct(target,delta)
+		if Space.legacy(c,"B05",body.position).z<ROAD_Z: body.move_direct(target,delta)
 		else: body.travel(c,target,delta)
 		body.pursuit.present_target(c,body,p,1.4)
 	elif state.phase=="leaving":

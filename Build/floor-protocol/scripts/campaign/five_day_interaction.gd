@@ -178,9 +178,10 @@ func tick(delta: float):
 		for id in c.game.players:
 			var source=name+"/"+str(c.member_tokens.get(id,""))
 			var who=w.station_context(int(id),str(task.station),SCENE_RANGE) if scene else w.request_context(int(id),str(task.station))
-			# Optical outcomes use their authoritative camera/session evidence,
-			# including the broadcast's fixed window shot away from the avatar.
-			if name in ["D1-05/map","D4-01/escape","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			# A closed front door and actual isolation are the evidence. The
+			# household need not stay within handle reach as the leaf settles.
+			# Optical outcomes likewise use their own camera/session evidence.
+			if name in ["D1-02/escape","D1-03/isolate","D1-05/map","D4-01/escape","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
 					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}

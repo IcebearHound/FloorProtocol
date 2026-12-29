@@ -271,7 +271,7 @@ const ACTION_WORDS={
 	"D2-04/cover":"扣紧盖板",
 	"D2-04/light":"推上黄开关",
 	"D2-04/wedge":"通过铁门，拉下黄绳",
-	"D2-04/escape":"穿过铁门，往便利店跑！",
+	"D2-04/escape":"穿过铁门，跑上便利店外的大路！",
 	"D2-04/seventh":"回家，看看楼梯转角的喜门",
 	"D2-04/rest":"上楼，躺到自己的床上",
 	"D3-01/ask":"去前门，隔门问他找谁",
@@ -531,7 +531,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		if contact.get("contact_phase","")=="approach" and int(contact.get("pending",0))>0:
 			return "快退到门外"
 		if scene.get("actors",{}).get("aunt",{}).get("chasing",false):
-			return "甩开她，回家关门\n拐弯后用 Ctrl 蹲行"
+			return "回家关上前门，把她挡在屋外\n拐弯后用 Ctrl 蹲行"
 		var holder=int(scene.get("cargo",{}).get("holder",0))
 		if holder==0 or (peer>0 and holder!=peer): return "先回家，关好前门"
 		return "带包裹回家，关好前门"
@@ -611,7 +611,7 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 		if int(f.get("world",{}).get("alley",{}).get("cut",0))>=3: return "全员到便利店外的大路集合"
 		if actor.get("phase","") in ["wall","turn"]: return "看巷子尽头的第三盏灯"
 		if float(f.get("world",{}).get("alley",{}).get("burn",0.))>.02 and not f.world.alley.get("loose",false): return "别挪开光束！"
-		if f.done.has("wedge"): return "别停，跑到便利店外！"
+		if f.done.has("wedge"): return "别停，跑上便利店外的大路！"
 	if f.event=="D5-05":
 		var platform=f.get("world",{}).get("false_platform",{})
 		if platform_sealed(f): return "栅栏落下了"

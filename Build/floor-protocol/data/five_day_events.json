@@ -231,7 +231,7 @@
         {
           "id": "escape",
           "station": "home_door",
-          "title": "沿可行道路回家，隔断追逐",
+          "title": "回家，关好前门",
           "needs": [
             "@invitation"
           ],
