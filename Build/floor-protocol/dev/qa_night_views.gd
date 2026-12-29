@@ -21,6 +21,11 @@ var folder=""
 var lens
 var j=Line.make(1337)
 var shots=0
+var model
+var data={}
+var member_tokens={1:"A"}
+var local=true
+var hits=0
 
 func _initialize():
 	c=self; game=self; sound=self; vitals=self; view=self
@@ -32,11 +37,26 @@ func max_health() -> float: return 100.
 func busy() -> bool: return false
 func rescue_hint(_j,_p) -> String: return ""
 func passenger_name(_token: String) -> String: return "林宁"
+func identity(id: int) -> String: return member_tokens[id]
+
+# Only the health ledger is local. The actual host simulation must detect
+# contact, repel the patient, lock controls and expire the bruise on its own.
+func damage(_patient,amount: float) -> bool:
+	hits+=1; health-=amount
+	return true
 
 func run():
 	lens=Lens.new()
 	root.add_child(lens)
 	lens.install()
+	if "--ward-motion" in OS.get_cmdline_user_args():
+		var failure=await ward_motion()
+		if not failure.is_empty(): push_error(failure)
+		else: print("PASS WARD_MOTION shots=",shots)
+		lens.queue_free()
+		await process_frame
+		quit(0 if failure.is_empty() else 1)
+		return
 	Line.register(j,["A","B"])
 	for code in Line.CARS+Line.STATIONS:
 		Line.open_room(j,"A",code,-1 if code in Line.CARS else 0)
@@ -126,3 +146,68 @@ func shot(label:String,observing:=false,contact:=false,age:=1.68):
 		var error=root.get_texture().get_image().save_webp(folder.path_join(label+".webp"),true,.91)
 		if error!=OK: push_error("Cannot capture "+label)
 	shots+=1
+
+func ward_motion() -> String:
+	if DisplayServer.get_name()=="headless" or folder.is_empty() or not DirAccess.dir_exists_absolute(folder):
+		return "Ward motion needs a rendered viewport and a test output directory"
+	model=self; players[1]=self
+	data={"stage":"home","five_day":{"event":"E-02","world":{"evacuation":{"junction":j}}}}
+	Line.register(j,["A"])
+	for angle in ["forward","face","tilt","low"]:
+		Line.open_room(j,"A","ward",0)
+		var problem=await ward_chase(angle)
+		if not problem.is_empty(): return angle+": "+problem
+		Line.leave(j,"A")
+	return ""
+
+func ward_chase(angle: String) -> String:
+	var trip=preload("res://scripts/campaign/night_transfer.gd").new()
+	trip.setup(self)
+	var dt=1./60.
+	var row=j.people.A
+	var room=j.rooms[row.room]
+	var impact=-1; var release=-1
+	var at_hit=Vector2.ZERO
+	var trace=[]
+	var turned=false
+	var pitch={"forward":-.055,"face":-.055,"tilt":-.37,"low":-.94}[angle]
+	health=83.; hits=0
+	for tick in 300:
+		await process_frame
+		var gap=Trial.point(row).distance_to(Trial.point(room))
+		# Leave the spawn grace behind. Looking level freezes the pursuer,
+		# so in that view the passenger must walk into contact instead.
+		if angle!="forward" and gap<2. and row.guard<=0.: turned=true
+		var look=Vector2(PI if turned else 0.,pitch if turned else -.055)
+		var axis=Vector2.UP if row.age<1.8 or (turned and angle in ["face","tilt"]) else Vector2.ZERO
+		if impact>=0: axis=Vector2.DOWN if turned else Vector2.UP
+		trip.accept(1,int(row.serial),axis,look,false)
+		trip.simulate(j,dt)
+		lens.present(self,j,"A",self,row,false,dt)
+		var distance=Trial.point(row).distance_to(Trial.point(room))
+		if impact<0 and hits>0:
+			impact=tick; at_hit=Trial.point(row)
+			if gap>1.01 or not is_equal_approx(distance,4.6) or not Trial.caught(row): return "hit without approach and full knockback"
+			if (angle!="forward")!=turned: return "missed the turn before impact"
+		if Trial.caught(row)!=lens.clinch.visible: return "portrait does not match the control lock at tick "+str(tick)
+		if lens.clinch.visible and (not lens.clinch.skin.is_visible_in_tree() or lens.guide.visible): return "missing face or overlapping guide"
+		if not is_equal_approx(lens.lens.get_shader_parameter("bruise"),row.hurt): return "lens tint differs from the hit countdown"
+		if Trial.caught(row) and not Trial.point(row).is_equal_approx(at_hit): return "movement during the hold"
+		if impact>=0 and release<0 and not Trial.caught(row): release=tick
+		if gap>1.25 and impact<0: continue
+		await RenderingServer.frame_post_draw
+		var name="ward-"+angle+"-%03d.webp"%tick
+		if root.get_texture().get_image().save_webp(folder.path_join(name),true,.91)!=OK: return "cannot capture "+name
+		shots+=1
+		var actor=lens.stage.creature.position
+		var shown=Trial.point(row).distance_to(Vector2(actor.x,-actor.z))
+		trace.append({"image":name,"tick":tick,"gap_m":distance,"drawn_gap_m":shown,"hurt":row.hurt,"clinch":lens.clinch.visible,"pitch":row.pitch,"yaw":row.yaw})
+		if impact>=0 and tick-impact>=54: break
+	if impact<0 or hits!=1 or not is_equal_approx(health,83.-Trial.HIT.ward): return "expected exactly one ordinary ward hit"
+	if release!=impact+ceili(Trial.HOLD/dt) or row.hurt>0. or row.d<=at_hit.y: return "control or red fade did not recover"
+	var file=FileAccess.open(folder.path_join("ward-"+angle+".json"),FileAccess.WRITE)
+	if not file: return "cannot write the frame index"
+	file.store_string(JSON.stringify({"hz":60,"impact_tick":impact,"release_tick":release,"frames":trace},"\t"))
+	file.close()
+	print("WARD_MOTION ",angle," impact=",impact," release=",release," frames=",trace.size())
+	return ""
