@@ -3,7 +3,14 @@ extends RefCounted
 ## via the campaign ledger and enter the real task, not a second test level.
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
-const STOPS={"Blackout":"D1-05","Receipt":"D2-01","Laundry":"D2-02","Alley":"D2-04","Storm":"D3-02","Ward":"D3-02","Procession":"D4-02","Windows":"D4-02","Pulse":"D5-02"}
+const STOPS={"Blackout":"D1-05","Receipt":"D2-01","Laundry":"D2-02","Alley":"D2-04","Storm":"D3-02","Ward":"D3-02","Procession":"D4-02","Windows":"D4-02","Pulse":"D5-02","Stairs":"D1-05","Road":"D3-03","Ladder":"D5-05"}
+
+static func foot(w) -> Vector3:
+	var at=w.seventh.house.to_global(Vector3(1.68,.486,.15))
+	return w.c.residential_space.restore_position(w.c,at,w.seventh.landing())
+
+static func upstairs(c):
+	return c.targets["access_"+c.five_day.underground.SHAFT+"_up"]
 
 static func dark_street(w) -> Vector3:
 	var board=w.preparation.boarding.boards.north
@@ -43,6 +50,22 @@ static func place(c,episode: String):
 			f.done.map=true
 			here=dark_street(w)
 			facing=w.preparation.boarding.boards.north.global_position
+		"Stairs":
+			for key in ["map","flashlight","bag","receipt","refuse","paper_map","store"]: f.done[key]=true
+			here=foot(w)
+			facing=here-w.seventh.house.global_basis.x*3.+Vector3.UP*2.31
+		"Road":
+			var guess=w.approach("shop_safe")+Vector3(-20.,0,4.)
+			here=Ground.floor_at(c,guess)+Vector3.UP*.028
+			facing=here+Vector3(12,1.27,0)
+		"Ladder":
+			f.done={"wire":true,"descend":true}
+			f.world.underground.metro_power=true
+			f.world.underground.gates.metro=0.
+			f.world.false_platform.opened=true
+			var entry=c.map.get_node("Entrances/"+w.underground.SHAFT)
+			here=c.map.to_global(entry.get_meta("tunnel_position"))+Vector3.RIGHT*.84
+			facing=upstairs(c).global_position+Vector3.UP*.24
 		"Receipt":
 			f.done.ask=true
 			f.order={"number":f.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}

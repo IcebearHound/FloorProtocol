@@ -46,9 +46,10 @@ var stamina = MAX_STAMINA
 var health=100.0
 var impact=preload("res://scripts/campaign/impact_hold.gd").new()
 var submerged=false
+var lost=false
 
 func restrained() -> bool:
-	return submerged or impact.left>0.
+	return lost or submerged or impact.left>0.
 var hurt_until=0.0
 const Progression=preload("res://scripts/campaign/progression.gd")
 func stats() -> Dictionary:
@@ -201,6 +202,7 @@ func prepare_viewmodel(node: Node):
 	for child in node.get_children(): prepare_viewmodel(child)
 
 func free_remote_walk() -> bool:
+	if lost: return false
 	if perch.active() and perch.rider: return false
 	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and collision_mask==9
 
@@ -459,8 +461,11 @@ func step_pivot(delta: float):
 # One physical-pixel conversion shared by free look, the phone and the
 # cabinet slot. Scripted camera moves and UI dragging are not mouse input.
 func screen_look(motion: Vector2):
-	if restrained(): return
 	if game.invert_y: motion.y=-motion.y
+	if lost:
+		game.campaign.five_day.air.lost.turn(motion*game.sensitivity)
+		return
+	if restrained(): return
 	if not hidden: apply_mouse_look(motion)
 	elif not hide_cabinet.is_empty():
 		hide_look=(hide_look-motion*game.sensitivity).clamp(Vector2(-.44,-.26),Vector2(.44,.26))

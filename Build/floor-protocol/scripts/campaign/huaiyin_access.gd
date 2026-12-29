@@ -14,7 +14,7 @@ func reset():
 func request(id: int,key: String):
 	if not c.game.authority or not c.active or c.paused or c.failure or not c.targets.has(key) or not c.game.players.has(id): return
 	var p=c.game.players[id]; var target=c.targets[key]
-	if not target.has_meta("shaft") or p.downed or p.captured or p.hidden or p.lift_riding or p.traversing or c.Household.carrying(c.public,id): return
+	if not target.has_meta("shaft") or p.downed or p.captured or p.hidden or p.lift_riding or p.traversing or p.restrained() or c.Household.carrying(c.public,id): return
 	if not c.Reach.accessible(p,target,2.3): return
 	if c.five_day.enabled():
 		var reason=c.five_day.underground.access_reason(key)
@@ -154,5 +154,11 @@ func tick(delta: float):
 					s.distance=clampf(s.distance+axis*SPEED*delta,0,s.lengths[-1])
 					p.position=rail_position(s,s.distance); p.target_pos=p.position
 					if s.distance<=.0001 or s.distance>=s.lengths[-1]-.0001: s.phase="closing"; s.clock=0; s.input=0.0
-			elif s.phase=="closing" and s.clock>=OPEN_TIME: finish(id); continue
+			elif s.phase=="closing" and s.clock>=OPEN_TIME:
+				finish(id)
+				# A reversal to the mounting end is always an ordinary return.
+				var down=bool(c.targets[s.key].get_meta("descending"))
+				if (down==(s.distance<=.0001)) and c.five_day.enabled():
+					c.five_day.air.lost.landing(c.five_day,p,s.shaft,down)
+				continue
 		cover_pose(s)

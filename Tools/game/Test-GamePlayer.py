@@ -64,6 +64,7 @@ DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
+         'lost': 'lost_street', 'lostrelay': 'lost_relay',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
@@ -187,6 +188,8 @@ def validate(options, side, code, log, folder, sent):
         return sent and 'FLOOR_PROTOCOL_READY ' in log
     if 'RELEASE_ENTRY true true ' not in log:
         return False
+    if options.case == 'lost':
+        return bool(re.search(r'^LOST_STREET_END checks=[1-9]\d* failures=\[\]\s*$', log, re.M))
     if options.case == 'inbreath':
         return bool(re.search(rf'^INBREATH_MAP {options.episode} [1-9]\d* failures=\[\]\s*$', log, re.M))
     if options.case == 'tunnel':

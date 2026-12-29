@@ -48,6 +48,8 @@ func _process(_delta):
 		# Taking the rod means stepping off the pedal. Guide the free
 		# partner to it without hiding explicit teammate pins.
 		var busy=chapter.public.get("five_day",{}).get("event","")=="D5-06" and chapter.five_day.hatch_struggle.holding_for_crew()
+		# Keep the torch beam clear. Looking away restores the route immediately.
+		if chapter.five_day.enabled() and chapter.five_day.air.lost.watching(chapter): busy=true
 		# The paired dots show both feet and the remaining span. Don't put
 		# a second "support" target on the patient's own shoulder.
 		var cue=chapter.interaction_indicator

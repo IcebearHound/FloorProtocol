@@ -12,6 +12,7 @@ var wake=preload("res://scripts/campaign/walking_wake.gd").new()
 var stalker=preload("res://scripts/campaign/rain_stalker.gd").new()
 var delivery=preload("res://scripts/campaign/return_receipt.gd").new()
 var other=preload("res://scripts/campaign/other_resident.gd").new()
+var lost=preload("res://scripts/campaign/lost_steps.gd").new()
 var dip={}
 var occupant
 var stage: Stage
@@ -24,6 +25,7 @@ var age=0.
 
 func snapshot() -> Dictionary:
 	var live={}
+	if not lost.row.is_empty(): live.lost=lost.row
 	if not dip.is_empty(): live.dip=dip
 	if not storm.front.is_empty(): live.front=storm.front
 	if not wake.wave.is_empty(): live.wave=wake.wave
@@ -46,6 +48,7 @@ func guide(c) -> Array:
 	var steps=trail(c)
 	if steps.get("phase")=="draw" and is_instance_valid(c.game.local_player) and c.game.local_player.peer_id==steps.peer:
 		return ["湿脚印","两只脚并拢了。","往旁边闪开！"]
+	if not lost.row.is_empty(): return lost.guide(c)
 	if c.public.five_day.event=="D2-01": return delivery.guide(c.public.five_day)
 	if c.public.five_day.event=="D4-02": return wake.guide(procession(c),c.game.local_player)
 	return storm.guide(weather(c),c.game.local_player)
@@ -65,6 +68,7 @@ func end_dip():
 	stage=null
 
 func reset():
+	lost.reset()
 	other.reset()
 	storm.reset()
 	wake.reset()
@@ -97,6 +101,7 @@ func start(w,id: int):
 func receive(w):
 	var c=w.c
 	if c.game.authority: return
+	lost.receive(w)
 	var row=c.public.get("inbreath",{}).get("dip",{})
 	var p=c.game.local_player
 	if not is_instance_valid(p) or int(row.get("id",-1))!=p.peer_id or c.failure or p.downed or c.public.get("five_day",{}).get("event","")!="D2-02":
@@ -152,6 +157,7 @@ func input(c,event: InputEvent):
 	if push: c.request("five_return",str(desired))
 
 func tick(w,delta: float):
+	lost.tick(w,minf(delta,.1))
 	other.tick(w,delta)
 	if not delivery.line.is_empty() and not delivery.active(w.c.model.data.five_day): delivery.reset()
 	storm.tick(w,minf(delta,.1))
@@ -179,6 +185,7 @@ func tick(w,delta: float):
 	w.commit()
 
 func veil(c):
+	lost.veil(c)
 	if is_instance_valid(stage): stage.visible=not (c.paused or c.failure or c.panel.visible)
 
 func clear_frontage():
@@ -224,6 +231,7 @@ func present(w,delta: float):
 	stalker.present(w,trail(c),delta)
 	delivery.present(w,delivery.line if c.game.authority else c.public.get("inbreath",{}).get("receipt",{}),delta)
 	other.present(w,delta)
+	lost.present(w,delta)
 	var state=f.world.get("laundry",{})
 	var here=f.event=="D2-02" and float(state.get("loaded_at",-1))>=0. and not state.latched and is_instance_valid(w.laundry.machines) and is_instance_valid(p.camera) and is_instance_valid(w.laundry.fittings)
 	if here:

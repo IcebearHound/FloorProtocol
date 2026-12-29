@@ -1328,6 +1328,9 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
+	if action=="five_wake":
+		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.lost.back(self,id,value)
+		return
 	if action=="five_return":
 		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.choose(five_day,id,value)
 		return
@@ -1391,6 +1394,9 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 
 func perform(id: int,action: String,value: String,station: String):
 	if active and game.players.has(id) and game.players[id].perch.active() and action not in ["retry","save","menu","pause_vote","leave"]: return
+	if action=="five_wake":
+		if active: five_day.air.lost.back(self,id,value)
+		return
 	if action=="five_return":
 		if active: five_day.air.choose(five_day,id,value)
 		return
@@ -3308,13 +3314,19 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key not in ["handbook","pause"]: open_panel(modal_key)
 
 func send_pose(p):
-	if rides.riders.has(p.peer_id): return
+	if p.lost or rides.riders.has(p.peer_id): return
 	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history,Engine.get_physics_frames())
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _drone_command(epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 	var id=multiplayer.get_remote_sender_id()
 	if active and ready_peers.has(id): aircraft.steer(id,epoch,motion,pan,boost)
+
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func _lost_stride(epoch: int,serial: int,axis: Vector2,gaze: Vector2,playing: bool):
+	var id=multiplayer.get_remote_sender_id()
+	if not game.authority or not active or paused or failure or epoch!=session_clock_epoch or not ready_peers.has(id): return
+	if _five_day!=null: five_day.air.lost.accept(id,serial,axis,gaze,playing)
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _ride_command(epoch: int,generation: int,move: Vector2,sprint: bool,brake: bool):

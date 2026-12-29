@@ -1,10 +1,11 @@
 extends Node
-## F9 is local to this disposable source preview. All nine stops share
+## F9 is local to this disposable source preview. All stops share
 ## the real loaded neighbourhood. No player profile or shipped menu entry.
 const Marks=preload("res://dev/inbreath_cases.gd")
 const Portrait=preload("res://scripts/campaign/impact_portrait.gd")
 const Skins=preload("res://scripts/campaign/residential_cast.gd").SKINS
-const INDEX=["槐荫里　／　五日异常","近身袭击　／　街坊","近身袭击　／　夜班"]
+const INDEX=["槐荫里　／　五日异常","近身袭击　／　街坊","近身袭击　／　夜班","迷路　／　走不完的路"]
+const PAGE_SIZE=9
 const CONTACTS=[
 	["门缝","她只抓住了你的袖子。","wrist",Skins[1]],
 	["熟人","那张脸你在楼里见过。","visitor",Skins[0]],
@@ -33,7 +34,10 @@ const TITLES=[
 	["空床调拨","担架经过时，试试移开视线再转回来。"],
 	["让路","向前走几步。看见队伍以后，试试停下。"],
 	["封窗","按住 E 拉下折帘。留意它旁边的玻璃。"],
-	["心室","用手电照住垂下的灯，跟着脉搏走。"]]
+	["心室","用手电照住垂下的灯，跟着脉搏走。"],
+	["一楼半","上楼回家。记住门前那双红拖鞋。"],
+	["下一站","沿大路往前走，看看下一站叫什么。"],
+	["第七根横档","按 E 握住梯子，按住 W 爬回卫生间。"]]
 var host
 var chooser: ColorRect
 var rows=[]
@@ -52,7 +56,7 @@ func _ready():
 	var profile=OS.get_environment("APPDATA").replace("\\","/").simplify_path()
 	var isolated=profile.contains("/FloorProtocol-prepare-user-") and OS.get_user_data_dir().simplify_path().begins_with(profile+"/")
 	var start=OS.get_environment("FLOOR_PROTOCOL_INBREATH_PREVIEW")
-	if not isolated or start not in ["1","2","3","4","5","6","7","8","9"]:
+	if not isolated or not start.is_valid_int() or int(start)<1 or int(start)>TITLES.size():
 		push_error("Start with Tools/game/Start-InbreathPreview.ps1 in a disposable profile.")
 		get_tree().quit(2)
 		return
@@ -106,7 +110,7 @@ func menu(c):
 	caption(page,"回　潮",10,3,245,62,39,"f0e5cd")
 	heading=caption(page,"",320,12,444,52,21,"b5cecc")
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	for i in TITLES.size():
+	for i in PAGE_SIZE:
 		var strip=ColorRect.new()
 		strip.position=Vector2(0,76+i*54)
 		strip.size=Vector2(774,50)
@@ -127,19 +131,28 @@ func open():
 func show_page(index: int):
 	page_index=posmod(index,INDEX.size())
 	heading.text="%s　　 %d / %d"%[INDEX[page_index],page_index+1,INDEX.size()]
-	action.text="1 – 9　选场　　Tab　看袭击　　Esc　返回" if not page_index else "1 – 9　回放　　Tab　翻页　　　Esc　返回"
+	var extra=page_index==INDEX.size()-1
+	var contact=page_index>0 and not extra
+	action.text="1 – 9　选场　　←　迷路　　Tab　看袭击　　Esc　返回"
+	if contact: action.text="1 – 9　回放　　Tab　翻页　　　Esc　返回"
+	if extra: action.text="1 – 3　选场　　Tab　五日异常　　Esc　返回"
 	for i in rows.size():
 		var row=rows[i]
-		var k=(page_index-1)*rows.size()+i
-		var item=CONTACTS[k] if page_index else TITLES[i]
-		row.mark.text="%.2f 秒"%Portrait.duration(item[2]) if page_index else "第"+Marks.STOPS.values()[i].substr(1,1)+"天"
+		var k=(page_index-1)*PAGE_SIZE+i if contact else i+(PAGE_SIZE if extra else 0)
+		row.strip.visible=contact or k<TITLES.size()
+		if not row.strip.visible: continue
+		var item=CONTACTS[k] if contact else TITLES[k]
+		row.mark.text="%.2f 秒"%Portrait.duration(item[2]) if contact else "第"+Marks.STOPS.values()[k].substr(1,1)+"天"
 		row.title.text=item[0]
 		row.hint.text=item[1]
-		var current=k==recent if page_index else i==selected
+		var current=k==recent if contact else k==selected
 		row.strip.color=Color("75422dad") if current else Color("45686630")
 	chooser.show()
 
 func pick(i: int):
+	if page_index==INDEX.size()-1:
+		if i+PAGE_SIZE<TITLES.size(): play(i+PAGE_SIZE)
+		return
 	if not page_index:
 		play(i)
 		return
@@ -266,7 +279,8 @@ func tour(first: int):
 			if photo and n==1:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(captures.path_join("stops.png"))
-			tap(KEY_1+i)
+			if i>=PAGE_SIZE: tap(KEY_LEFT)
+			tap(KEY_1+i%PAGE_SIZE)
 		for frame in 51: await get_tree().physics_frame
 		var p=host.local_player
 		var k=Marks.STOPS.keys()[i]
@@ -300,6 +314,7 @@ func tour(first: int):
 			get_tree().quit(2)
 			return
 		print("INBREATH_CONTACT_OK ",CONTACTS[i][2])
+	tap(KEY_TAB)
 	tap(KEY_TAB)
 	tap(KEY_ESCAPE)
 	if page_index!=0 or c.paused or host.ui_block or chooser.visible:

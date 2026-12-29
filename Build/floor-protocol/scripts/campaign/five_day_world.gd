@@ -1295,6 +1295,8 @@ func commit():
 	# Failure suspends subsequent fixed ticks. The final reliable packet
 	# must include the failure flag; the motion stream may never run again.
 	if c.model.data.five_day.failed: c.failure=true
+	if not air.lost.row.is_empty() and (c.failure or c.model.data.five_day.event!=air.lost.row.event):
+		air.lost.clear()
 	c.public=c.model.public_view()
 	# Reception allocates the live roster and beds in setup(). The first
 	# reliable arrival packet must include them and the landing poses;
@@ -1393,6 +1395,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		clear_hold_attempt()
 		tv.cinema.finish(); siege.close_peek(); underground.watch.clear(); return
 	clinks.tick(self,delta)
+	air.lost.local_tick(c,delta)
 	underground.lift.local_tick(delta)
 	hatch_struggle.local_tick(delta)
 	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and Input.is_physical_key_pressed(KEY_E)

@@ -367,6 +367,9 @@ func walk(label: String,to: Vector3) -> bool:
 		return true
 	var index=1; var still=0; var previous=p.position; var count=0; var night_scene_captured=false
 	while index<path.size() and count<12000:
+		if p.lost:
+			if not await preload("res://dev/lost_walk.gd").solve(self): return false
+			still=0; previous=p.position; continue
 		if p.advert.active:
 			if not await watch_advert(): return false
 			still=0; previous=p.position; continue
@@ -485,6 +488,9 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	var count=0; var still=0; var previous=p.position; var ran=false
 	var bridge_sample=-1
 	while count<1800:
+		if p.lost:
+			if not await preload("res://dev/lost_walk.gd").solve(self): return false
+			still=0; previous=p.position; continue
 		if p.advert.active:
 			if not await watch_advert(): return false
 			still=0; previous=p.position; continue

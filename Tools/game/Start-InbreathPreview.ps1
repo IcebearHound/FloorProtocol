@@ -1,5 +1,5 @@
 param(
-    [ValidateRange(1,9)][int]$Shot=3,
+    [ValidateRange(1,12)][int]$Shot=3,
     [switch]$Check,
     [string]$ProjectRoot=(Join-Path $PSScriptRoot '../../Build/floor-protocol'),
     [string]$Godot=(Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe')
@@ -22,11 +22,11 @@ try {
     $argsLine='--log-file "'+$log+'" --path "'+$project+'" '+$display+' res://dev/preview_inbreath.tscn -- --development --five-day-dev'
     if ($Check) { $argsLine+=' --preview-check' }
     $game=Start-Process -FilePath $engine -WorkingDirectory $project -ArgumentList $argsLine -WindowStyle $style -Wait -PassThru
-    if ($game.ExitCode -ne 0 -or ($Check -and (@(Select-String -LiteralPath $log -SimpleMatch 'INBREATH_PREVIEW_OK').Count -ne 10 -or
+    if ($game.ExitCode -ne 0 -or ($Check -and (@(Select-String -LiteralPath $log -SimpleMatch 'INBREATH_PREVIEW_OK').Count -ne 13 -or
         @(Select-String -LiteralPath $log -SimpleMatch 'INBREATH_CONTACT_OK').Count -ne 18 -or
         (Select-String -LiteralPath $log -Pattern 'ERROR:|SCRIPT ERROR|leaked at exit')))) {
         if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding UTF8 -Tail 35 }
-        throw 'Could not visit all nine stops and replay all 18 attacks.'
+        throw 'Could not visit all 12 stops and replay all 18 attacks.'
     }
     if ($Check) { Select-String -LiteralPath $log -Pattern 'INBREATH_(PREVIEW|CONTACT)_OK' | ForEach-Object Line }
 } finally {

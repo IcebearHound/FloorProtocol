@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.21.0-dev.20261229"
-# Drone flight commands require matching campaign RPCs.
-const NETWORK_PROTOCOL = 112
+const VERSION = "0.22.0-dev.20261229"
+# Lost-step passengers send only their own stick and gaze to the host.
+const NETWORK_PROTOCOL = 113
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -944,7 +944,7 @@ func _input(event):
 	if event is InputEventMouseButton and not event.pressed and field_mouse.release(event.button_index):
 		get_viewport().set_input_as_handled()
 		return
-	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not ui_block and not (is_instance_valid(campaign) and campaign.paused):
+	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not local_player.lost and not ui_block and not (is_instance_valid(campaign) and campaign.paused):
 		var menu=event.is_action("pause") or event.is_action("fullscreen") or event is InputEventJoypadButton and event.button_index==JOY_BUTTON_START
 		if not menu:
 			if local_player.submerged: campaign.five_day.air.input(campaign,event)
@@ -970,6 +970,11 @@ func _input(event):
 	if field_pad and field_pad.input(event):
 		get_viewport().set_input_as_handled()
 		return
+	if phase=="playing" and is_instance_valid(local_player) and local_player.lost and not ui_block and not campaign.paused:
+		if not event.is_action("pause") and not event.is_action("fullscreen"):
+			campaign.five_day.air.lost.input(campaign,event)
+			get_viewport().set_input_as_handled()
+			return
 	if field_mouse.input(self,event):
 		get_viewport().set_input_as_handled()
 		return

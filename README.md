@@ -52,7 +52,7 @@ Windows 开发预览版 `0.19.1-dev.20261229` 已包含「回潮」的九处异�
 
 GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试玩时，本机配好下方的引擎后，双击 **本层须知开发预览.cmd**，开发预览的存档与发行包分开。联机时请使用同一个游戏版本，点值班桌上的电话创建或加入房间。
 
-想直接试九处异常，双击 **本层须知回潮预览.cmd**，按 **1–9** 进场，游戏里按 **F9** 换场或重玩。推荐从 **3 · 负一层** 开始。临时进度随游戏退出清除。
+想直接试[三条走不完的路](Build/floor-protocol/回线开发版.md#迷路)，双击 **本层须知回潮预览.cmd**，选 **A · 一楼半**、**B · 下一站** 或 **C · 第七根横档**。**1–9** 仍是原来的九处异常。回到街区按 **F9** 换场，按 **←** 翻到「迷路」。退出即清除临时进度。
 
 想单看某次袭击，在 **F9** 菜单里按 **Tab** 翻到「街坊」或「夜班」，再按 **1–9** 回放。可以在当前街景里反复听、看，不扣血。按 **Esc** 返回游戏。
 
@@ -147,6 +147,8 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 ```
 
 验收回潮时，给 `Test-GamePlayer.py` 传入玩家包的 EXE 和 `--case inbreath --episode Laundry`。依次可选 `Blackout`、`Receipt`、`Laundry`、`Alley`、`Storm`、`Ward`、`Procession`、`Windows`、`Pulse`。加 `--captures --output` 并指定空目录可以查看关键帧。源码快速换场检查用 `./Tools/game/Start-InbreathPreview.ps1 -Check`。
+
+验收迷路用 `--case lost`。走真实的楼梯、街道和活地板梯道，检查两种攀爬方向、原端折返、暂停和主动挣脱。联机用 `--case lostrelay`，由两名玩家分别迷路，检查断线重连、手电接应、同一架梯子的交接和操控权限。
 
 设施袭击用上面实机路线生成的 `--save ../fp-check/route/transition.json`。搭配 `--case locker`，不屏息，检查破柜后扑过来的是开柜的巡逻者；搭配 `--case retry`，让凝视客在播放录音时抓住你，检查猫眼里睁开的第二只眼、读档后按 C 回头脱身和正常退出。
 

@@ -401,7 +401,7 @@ static func effect(w,event: String,task: String,id: int):
 		if is_instance_valid(player) and player.inventory.equipped==item and int(owned(c.model.data,id).get(item,0))==0:
 			player.inventory.equipped="none"
 static func peer_target(c,p) -> int:
-	if not live(p): return 0
+	if not live(p) or p.lost: return 0
 	var eye=p.camera.global_position if p.local else p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*2.5,15); query.collide_with_areas=true; query.exclude=[p.get_rid()]
@@ -409,7 +409,7 @@ static func peer_target(c,p) -> int:
 	if hit.is_empty(): return 0
 	for id in c.game.players:
 		var other=c.game.players[id]
-		if other!=p and live(other) and (hit.collider==other or other.is_ancestor_of(hit.collider)): return int(id)
+		if other!=p and live(other) and not other.lost and (hit.collider==other or other.is_ancestor_of(hit.collider)): return int(id)
 	return 0
 static func transfer(c,id: int,to: int,key: String) -> bool:
 	if not c.game.authority or id==to or key in ["none","phone","repair_pliers"] or not c.member_tokens.has(id) or not c.member_tokens.has(to): return false

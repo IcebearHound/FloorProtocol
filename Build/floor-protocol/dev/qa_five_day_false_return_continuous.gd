@@ -19,6 +19,7 @@ func rail(up: bool) -> bool:
 		await step()
 	key(code,false,true)
 	Input.action_release(action); await step(3)
+	if p.lost and not await preload("res://dev/lost_walk.gd").solve(self): return false
 	return check(not p.traversing and (c.Layout.in_bathroom(c,p.position) if up else p.position.y-c.ORIGIN.y< -9),"normal held movement completes original ladder "+name)
 func metro_gate() -> bool:
 	await aim(c.targets.five_gate_metro_near)
