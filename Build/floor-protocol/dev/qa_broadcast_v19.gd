@@ -5,6 +5,7 @@ const Approved=preload("res://scripts/campaign/five_day_broadcast_media.gd")
 class Context extends RefCounted:
 	var model
 	var game={"authority":false}
+	var home_lighting={"memory":null}
 	var public={}
 	var modal_key=""
 	var paused=false
@@ -85,6 +86,26 @@ func run():
 		media.play_section(pair[0],Vector3(1,0,0),model.data.five_day.codes,1.0)
 		check(speaker.playing and speaker.stream.resource_path==Approved.audio(pair[1]) and media.queued.is_empty(),"spatial "+pair[0]+" uses unchanged supplied PCM, with no duplicate synthesized voice")
 		speaker.stop()
+	# Use the actual plan and the reloaded IDs. HY-816 and 青灯 231 have
+	# silent separators; the prefix is playing, so only its tail is queued.
+	var plan=JSON.parse_string(FileAccess.get_file_as_string(media.DIR+"speech-plan.json"))
+	check(plan is Dictionary and plan.has("sections"),"packaged legacy broadcast plan")
+	if plan is Dictionary and plan.has("sections"):
+		media.plan=plan
+		var tails={
+			"correction":["token-72.wav","token-89.wav","token-56.wav","token-49.wav","token-54.wav","correction-02.wav"],
+			"dawn":["token-49.wav","token-52.wav","dawn-02.wav","token-38738.wav","token-28783.wav","token-50.wav","token-51.wav","token-49.wav","dawn-04.wav"]
+		}
+		for bulletin in tails:
+			media.play_section(bulletin,Vector3(1,0,0),legacy.data.five_day.codes)
+			check(speaker.playing and speaker.stream.resource_path==media.DIR+bulletin+"-00.wav" and media.queued==tails[bulletin],"legacy "+bulletin+" queues the saved identifiers in spoken order")
+			speaker.stop()
+			var playable=true
+			for part in tails[bulletin]:
+				media.next_clip()
+				playable=playable and speaker.playing and speaker.stream.resource_path==media.DIR+part and speaker.stream.get_length()>0.
+				speaker.stop()
+			check(playable and media.queued.is_empty(),"legacy "+bulletin+" plays each imported clip through the final phrase")
 	for kind in ["night","correction","morning"]:
 		var video=VideoStreamPlayer.new(); video.stream=load(Approved.path(kind)); video.volume_db=-80; video.expand=true; video.size=Vector2(640,480); root.add_child(video); video.play()
 		await create_timer(.6).timeout; texture=video.get_video_texture()
