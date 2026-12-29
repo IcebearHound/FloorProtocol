@@ -56,12 +56,23 @@ func shot(label: String):
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(dir.path_join(label+".png"))
 
+func check_only_window(stage: String):
+	var ids=Array(DisplayServer.get_window_list())
+	ids.erase(DisplayServer.INVALID_WINDOW_ID)
+	check(ids==[root.get_window_id()] and root.visible and root.mouse_passthrough_polygon.is_empty(),
+		"one visible, unclipped game window at %s: %s"%[stage,ids])
+
 func capture_preload(boot,label: String):
 	await RenderingServer.frame_post_draw
-	var image=boot.card.get_viewport().get_texture().get_image()
+	var image=root.get_texture().get_image()
 	image.save_png(dir.path_join(label+".png"))
-	if boot.splash:
-		check(image.get_size()==boot.card.DESKTOP_SIZE and image.get_pixel(0,0).a<.01 and image.get_pixel(48,37).r>.68,"no matte outside the native card")
+	if OS.get_name()=="Windows":
+		check_only_window(label)
+		# Offscreen route probes can override the native desktop resolution.
+		var area=Vector2(root.size)
+		var scale=minf(area.x/boot.card.CARD.x,area.y/boot.card.CARD.y)
+		var bear=(area-boot.card.CARD*scale)*.5+Vector2(60,46)*scale
+		check(image.get_size()==root.size and image.get_pixel(0,0).a<.01 and image.get_pixelv(Vector2i(bear)).r>.68,"no matte or room behind the card: "+label)
 
 func press(button: Button) -> bool:
 	var at=button.get_global_transform_with_canvas()*(button.size*.5)
@@ -89,6 +100,9 @@ func run():
 		if native.save("user://preferences.cfg")!=OK: quit(2); return
 	var desktop="--desktop-preload" in args
 	if not desktop: root.unfocusable=true
+	var title=root.title
+	var shortcut=root.fullscreen_shortcut_enabled
+	var fixed_size=root.unresizable
 	started=Time.get_ticks_msec()
 	var boot=load("res://scenes/startup.tscn").instantiate()
 	if desktop:
@@ -105,10 +119,8 @@ func run():
 	check(not boot.game and boot.card.is_visible_in_tree() and boot.card.progress==boot.progress and boot.progress.value==0.,"launcher card draws before the first read")
 	check(boot.progress.size==boot.card.TRACK.size,"preload track keeps its height above the hint")
 	if OS.get_name()=="Windows":
-		var splash=boot.splash
-		check(splash!=null and splash.visible and splash.get_window_id()!=root.get_window_id() and splash.get_window_id()>=0 and splash.borderless and splash.unresizable and splash.transparent and splash.transparent_bg and boot.card.get_window()==splash,"separate frameless native splash")
-		var mask=root.mouse_passthrough_polygon
-		check(mask.size()>=3 and Array(mask).all(func(p):return p.x<0 and p.y<0),"game window clipped during reads")
+		check_only_window("first draw")
+		check(boot.card.get_window()==root and root.borderless and root.unresizable and root.transparent and root.transparent_bg and not root.fullscreen_shortcut_enabled,"frameless card in the engine window")
 	if "--capture-preload" in args:
 		while boot.progress.value<28.: await process_frame
 		await capture_preload(boot,"preload")
@@ -118,11 +130,15 @@ func run():
 		check(boot.card.is_visible_in_tree() and not boot.game.campaign.active,"closing during shared preload")
 		boot.card.get_window().close_requested.emit()
 		return
+	if desktop and "--capture-preload" in args:
+		while root.disable_3d: await process_frame
+		check(root.size==boot.Card.DESKTOP_SIZE and boot.card.is_visible_in_tree(),"card stays small during room warm-up")
+		await capture_preload(boot,"preload-room")
 	game=await boot.completed
 	measurements.menu_ms=Time.get_ticks_msec()-started
 	check(not root.disable_3d and game.boot_ready and game.menu_stage.camera.current and current_scene==game,"menu owns the rendered scene")
 	check(backwards.is_empty() and last_value==100.,"boot progress completes without a jump back")
-	check(root.mouse_passthrough_polygon.is_empty() and not root.transparent and (not boot.splash or not boot.splash.visible),"splash retired and main window revealed")
+	check(not boot.card.is_visible_in_tree() and not root.transparent and not root.transparent_bg and root.title==title and root.unresizable==fixed_size and root.fullscreen_shortcut_enabled==shortcut,"card removed and game window settings restored")
 	if "--fsr-switch" in args:
 		await profile_fsr_switch()
 		print("FSR_SWITCH ",JSON.stringify({"times":measurements,"errors":failures}))
@@ -136,11 +152,7 @@ func run():
 		if tween.is_running(): await tween.finished
 		await shot("desk")
 		var rail=game.hud.menu_controls.get_node("BloodlinesMenu")
-		# The Windows backend can include INVALID_WINDOW_ID (-1) after
-		# native teardown. Only valid IDs represent desktop windows.
-		var ids=Array(DisplayServer.get_window_list())
-		ids.erase(DisplayServer.INVALID_WINDOW_ID)
-		check(ids==[root.get_window_id()],"only the main window remains: %s"%str(ids))
+		check_only_window("desk")
 		check(rail.modulate.a>.99,"desk rail fade finished: %s"%rail.modulate.a)
 		check(game.menu_stage.buttons.new.is_visible_in_tree(),"start action visible")
 		print("DESKTOP_PRELOAD ",root.size," failures=",failures.size())

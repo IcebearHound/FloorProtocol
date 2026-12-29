@@ -1,4 +1,4 @@
-"""Run the Windows game twice with one disposable profile and check its native alert."""
+"""Check the single Windows HWND through startup and the duplicate-instance alert."""
 import argparse
 import ctypes as ct
 from ctypes import wintypes as win
@@ -20,13 +20,23 @@ UI.IsWindowVisible.argtypes = [win.HWND]
 UI.PostMessageW.argtypes = [win.HWND, win.UINT, win.WPARAM, win.LPARAM]
 
 
-def window(proc, kind, title=None):
+def windows(proc, kind, title=None):
     hwnd = None
     pid = win.DWORD()
     while hwnd := UI.FindWindowExW(None, hwnd, kind, title):
         UI.GetWindowThreadProcessId(hwnd, ct.byref(pid))
         if pid.value == proc.pid and proc.poll() is None and UI.IsWindowVisible(hwnd):
-            return hwnd
+            yield hwnd
+
+
+def window(proc, kind, title=None):
+    return next(windows(proc, kind, title), None)
+
+
+def check_game_window(proc, expected, stage):
+    handles = list(windows(proc, 'Engine'))
+    if handles != [expected]:
+        raise RuntimeError(f'{stage}: expected only HWND {expected}, found {handles}')
 
 
 def wait_for(proc, check, description, timeout=45):
@@ -71,7 +81,8 @@ def exercise(tmp, command):
         print(text.value, flush=True)
 
     def splash(proc):
-        return window(proc, 'Engine', '本层须知')
+        # Godot adds a suffix to the main window in editor builds.
+        return window(proc, 'Engine', '本层须知') or window(proc, 'Engine', '本层须知 (DEBUG)')
 
     def close(proc):
         hwnd = window(proc, 'Engine')
@@ -80,10 +91,13 @@ def exercise(tmp, command):
 
     try:
         first = launch('first')
-        wait_for(first, lambda: splash(first), 'loading window')
+        hwnd = wait_for(first, lambda: splash(first), 'loading window')
+        check_game_window(first, hwnd, 'preload')
         duplicate(launch('during-boot'))
         wait_for(first, lambda: b'FLOOR_PROTOCOL_READY' in jobs[first].read_bytes() and not splash(first),
-                 'menu after splash teardown', 180)
+                 'menu after preload', 180)
+        check_game_window(first, hwnd, 'menu')
+        print(f'PASS: preload and menu share one visible HWND {hwnd}', flush=True)
         duplicate(launch('in-menu'), close_box=True)
         close(first)
         a, b = launch('race-a'), launch('race-b')

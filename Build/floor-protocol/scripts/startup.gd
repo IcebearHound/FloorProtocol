@@ -44,7 +44,10 @@ const MEDIA=[
 ]
 var resources={}
 var card
-var splash: Window
+var desktop_window: Window
+var previous_title: String
+var previous_unresizable: bool
+var previous_fullscreen_shortcut: bool
 var caption: Label
 var progress: ProgressBar
 var closing=false
@@ -69,13 +72,15 @@ func _ready():
 	get_viewport().disable_3d=true
 	get_tree().set_auto_accept_quit(false)
 	get_window().close_requested.connect(close)
-	card=Card.new()
-	if OS.get_name()=="Windows" and DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS):
-		open_splash()
+	var panel=ColorRect.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless":
+		prepare_desktop(panel)
 	else:
-		var panel=ColorRect.new(); panel.color=Card.BACK
-		panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
-		panel.add_child(card)
+		panel.color=Card.BACK
+	add_child(panel)
+	card=Card.new()
+	panel.add_child(card)
 	caption=card.caption; progress=card.progress; caption.text="预加载值班室"
 	start.call_deferred()
 
@@ -95,38 +100,31 @@ func claim_instance() -> bool:
 		OS.delay_msec(randi_range(5,25))
 	return false
 
-func open_splash():
-	var root=get_window()
-	splash=Window.new()
-	splash.name="BootSplash"
-	splash.title="本层须知"
-	splash.visible=false
-	splash.force_native=true
-	splash.transient=true
-	splash.borderless=true
-	splash.unresizable=true
-	splash.unfocusable=root.unfocusable
-	splash.transparent=true
-	splash.transparent_bg=true
-	splash.disable_3d=true
-	splash.size=Card.DESKTOP_SIZE
-	splash.position=root.position+(root.size-splash.size)/2
-	splash.close_requested.connect(close)
-	splash.window_input.connect(splash_input)
-	add_child(splash)
-	splash.add_child(card)
-	# Leave the identical static print in place while Windows creates
-	# the live surface, so a slow swapchain setup won't flash the desktop.
-	splash.show()
-	# Godot's main Window cannot hide. On Windows this polygon sets the
-	# native region: clip all pixels and clicks outside the client area
-	# while the real desk renders behind the splash.
-	root.mouse_passthrough_polygon=PackedVector2Array([Vector2(-102,-102),Vector2(-100,-102),Vector2(-102,-100)])
-	root.transparent=false
+func prepare_desktop(panel: ColorRect):
+	# The engine already opened the frameless card at its native size.
+	# A second Window would leave the original in Windows taskbar previews.
+	desktop_window=get_window()
+	previous_title=desktop_window.title
+	previous_unresizable=desktop_window.unresizable
+	previous_fullscreen_shortcut=desktop_window.fullscreen_shortcut_enabled
+	desktop_window.title="本层须知"
+	desktop_window.unresizable=true
+	desktop_window.fullscreen_shortcut_enabled=false
+	desktop_window.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
+	desktop_window.window_input.connect(preload_input)
+	# Replace the desk pixels with transparent black before painting the
+	# card. Ordinary alpha blending would show the room through its corners.
+	var clear=Shader.new()
+	clear.code="""shader_type canvas_item;
+render_mode unshaded, blend_disabled;
+void fragment() { COLOR = vec4(0.0); }"""
+	var ink=ShaderMaterial.new()
+	ink.shader=clear
+	panel.material=ink
 
-func splash_input(event: InputEvent):
+func preload_input(event: InputEvent):
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-		splash.start_drag()
+		desktop_window.start_drag()
 	elif event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 		close()
 
@@ -228,7 +226,7 @@ func start():
 	if closing: get_tree().quit(); return
 	game=resources[MAIN].instantiate()
 	game.set_meta("boot_loader",self)
-	game.display_settings.defer_window=splash!=null
+	game.display_settings.defer_window=desktop_window!=null
 	# _ready still runs; partial services must not process input/ticks.
 	game.process_mode=Node.PROCESS_MODE_DISABLED
 	get_tree().root.add_child(game)
@@ -243,22 +241,23 @@ func start():
 	if closing: close_game(); return
 	await warm_menu()
 	if closing: close_game(); return
-	if splash:
-		# Only now may a saved fullscreen mode take over the monitor.
-		game.display_settings.defer_window=false
-		game.display_settings.apply(get_window())
-	# Keep the curtain until the final batch has actually drawn.
+	# Draw the final batch under the card before resizing the same window.
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if closing: close_game(); return
+	progress.value=100
+	hide()
+	if desktop_window:
+		desktop_window.window_input.disconnect(preload_input)
+		desktop_window.title=previous_title
+		desktop_window.unresizable=previous_unresizable
+		desktop_window.fullscreen_shortcut_enabled=previous_fullscreen_shortcut
+		game.display_settings.defer_window=false
+		game.display_settings.apply(desktop_window)
 	game.process_mode=Node.PROCESS_MODE_INHERIT
 	game.remove_meta("boot_loader")
 	get_tree().current_scene=game
 	get_window().close_requested.disconnect(close)
-	progress.value=100
-	if splash:
-		get_window().mouse_passthrough_polygon=PackedVector2Array()
-		splash.hide()
 	completed.emit(game)
 	if game.phase=="menu" and game.startup_preparation_allowed():
 		game.campaign_loading.prime(game)
