@@ -100,7 +100,7 @@ func signature() -> int:
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
 	if c.handbook.page=="shop" and is_instance_valid(apps.market_shelf):
 		var f=c.public.five_day
-		return hash([online(),c.public.stage,c.public.day,f.event,f.has("order"),f.has("local_order")])
+		return hash([online(),c.public.stage,c.public.day,f.event,f.has("order")])
 	if c.handbook.page=="shop" and apps.store_section=="玩家升级":
 		return hash([c.social.cents(),c.public.get("upgrades",{}),online()])
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()

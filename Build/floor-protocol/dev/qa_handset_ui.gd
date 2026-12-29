@@ -181,11 +181,67 @@ func other_apps() -> bool:
 	var aircraft=c.aircraft.screen.hud
 	if not await opening_click(aircraft.find_child("DroneStore",true,false),"shop from the aircraft app"): return false
 	if not check(apps.shop_search.text=="无人机" and part("MarketItem_drone") and not part("MarketItem_water"),"the aircraft app brings the right goods into view"): return false
+	await edit(apps.shop_search,"无人机电池")
+	if not check(is_instance_valid(part("MarketItem_drone_cell")) and not part("MarketItem_drone"),"the visible battery name finds the spare, not the aircraft"): return false
+	var fleet={"supplies":{"drone":10},"five_day":{},"physical_items":{"airlift":{"1":{}},"ground":{"2":{"item":"drone"},"3":{"item":"water"}}}}
+	var market=c.five_day.delivery
+	if not check(market.order_stock(fleet,"drone")==12 and not market.available(fleet,"drone"),"the stock displayed on the shelf and the host limit both count deployed and dropped aircraft"): return false
 	if not await tap("PhoneBack") or not await tap("Open_settings"): return false
 	await edit(part("PhoneSettingsSearch"),"电池")
 	var results=handset.settings.groups.back()[1]
 	if not await opening_click(results.find_child("Settings_电池",true,false),"open battery from settings search"): return false
 	return check(is_instance_valid(part("EnergyGauge")) and part("EnergyGauge").amount==c.phone_power.shown_percent(),"battery search opens the live gauge")
+
+# D4-02 has two distinct transactions: a free loan from the local
+# counter and a paid, shared basket. Neither one may cover the other.
+func equipment(f: Dictionary):
+	c.close_panel()
+	f.history=["D1-01","D1-02","D1-03"]
+	Rules.enter(c.model,"D1-04")
+	f.branches.broken_window=true
+	f.world.window={"measurement":[1.45,1.18]}
+	c.sync_state()
+	handset.open("shop",false)
+	await step(10)
+	if not check(not part("StoryFirstOrderCheckout") and not part("MarketShelf"),"neither a payment nor ordinary goods bypass the first callback"): return
+	if not await tap("EquipmentCall"): return
+	if not check(part("HandsetCall").key=="D1-04/incoming" and not f.done.has("incoming"),"the blocked first order opens the real receiver without taking the call"): return
+	c.close_panel()
+	f.done={"incoming":true,"callback":true}
+	c.sync_state()
+	handset.open("shop",false)
+	await step(10)
+	var first=part("StoryFirstOrderCheckout")
+	if not check(is_instance_valid(first) and first.text.contains("518") and part("EquipmentTicket").goods.size()==3 and c.panel.get_global_rect().encloses(first.get_global_rect()),"the measured side pane stays on the original, single-screen camera order"): return
+	c.close_panel()
+	f.order={"number":f.codes.order,"camera":2,"glass":true,"due_day":2,"delivery":"door","status":"received"}
+	f.history.append("D1-04")
+	Rules.enter(c.model,"D4-02")
+	c.five_day.initialize_event()
+	f.world.hospital_visit={"donated":true}
+	c.sync_state()
+	handset.open("shop",false)
+	await step(12)
+	var shelf=apps.market_shelf
+	var cash=c.social.cents()
+	if not check(is_instance_valid(part("EquipmentCall")) and not part("ReserveToday"),"a community loan waits for the patrol response"): return
+	f.done.route=true
+	c.sync_state()
+	await step(16)
+	var reserve=part("ReserveToday")
+	if not check(shelf==apps.market_shelf and is_instance_valid(reserve) and shelf.viewport.get_global_rect().encloses(reserve.get_global_rect()) and part("EquipmentTicket").goods.back()[0]=="bread","patrol confirmation and today's donated bread appear without reopening the store"): return
+	if not await tap("MarketCategory_补给") or not await tap("Add_water"): return
+	if not check(not part("ReserveToday") and c.panel.get_global_rect().encloses(part("StandardCheckout").get_global_rect()) and part("DeliveryBasket").goods=={"water":1},"a normal parcel retains a fully visible checkout without the loan sheet"): return
+	if not await tap("MarketCategory_预约"): return
+	if not check(not part("StandardCheckout") and part("ReserveToday").accessibility_name==Rules.find_task(c.public,"order").title,"free reservation is the only action on the borrowing ticket"): return
+	if not await tap("ReserveToday"): return
+	if not check(f.get("local_order",{}).get("status","")=="reserved" and c.social.cents()==cash and f.delivery.cart=={"water":1} and f.delivery.orders.is_empty(),"reserving does not purchase, empty or charge the shared cart"): return
+	var code=part("LocalPickupCode")
+	if not check(is_instance_valid(code) and code.text.ends_with(str(f.local_order.number).trim_prefix("LOCAL-")) and not part("ReserveToday"),"the same page switches to the issued pickup code, without a second booking action"): return
+	if not await tap("LocalPickupMap"): return
+	check(c.handbook.page=="map" and c.handbook.tracked_place==c.five_day.physical_key("parcel_desk") and c.social.cents()==cash,"pickup shortcut tracks the real counter without collecting the equipment")
+	c.close_panel()
+	await step(6)
 
 func route():
 	game.set_process(true); game.pointer.engaged=true
@@ -201,6 +257,9 @@ func route():
 	handset.open("home",false)
 	await step(12)
 	if not await ready_phone(): return
+	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D4-02":
+		await equipment(f)
+		return
 	var initial=c.social.cents()
 	if not await tap("Open_shop") or not await tap("Product_water"): return
 	if not check(is_instance_valid(part("MarketPreview")) and is_instance_valid(part("ProductNotes_water")) and part("ProductNotes_water").visible and not part("Add_water") and not part("StandardCheckout"),"before the original equipment order, product pictures open information only"): return

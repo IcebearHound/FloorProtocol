@@ -57,7 +57,10 @@ func mount(apps):
 	top.add_child(fleet)
 	var rail=a.row(self)
 	rail.add_theme_constant_override("separation",6)
-	for title in delivery.AISLES.keys()+["订单"]:
+	var tabs=delivery.AISLES.keys()
+	if c.public.five_day.event=="D4-02": tabs.append("预约")
+	tabs.append("订单")
+	for title in tabs:
 		var key=a.action(rail,title,select.bind(title))
 		key.name="MarketCategory_"+title
 		key.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -83,7 +86,9 @@ func mount(apps):
 	add_child(payment)
 	last_serial=int(ledger().serial)
 	from_delivery=a.market_orders
-	view="orders" if a.market_orders else "fleet" if c.rides.open_desk else "goods"
+	if from_delivery: view="orders"
+	elif c.rides.open_desk: view="fleet"
+	elif nav.has("预约") and not c.public.five_day.has("local_order"): view="reservation"
 	c.rides.open_desk=view=="fleet"
 	a.market_orders=false
 	sync(true)
@@ -99,6 +104,8 @@ func clear(parent: Control):
 func select(title: String):
 	if title=="订单":
 		go("goods" if view=="orders" else "orders")
+	elif title=="预约":
+		go("reservation")
 	else:
 		delivery.aisle=title
 		terms=""; search.text=""
@@ -126,7 +133,7 @@ func back() -> bool:
 
 func go(page: String,remember: bool=true):
 	if view=="goods" and remember: saved_offset=viewport.scroll_vertical
-	if page=="goods": from_delivery=false
+	if page!="orders": from_delivery=false
 	view=page
 	c.rides.open_desk=view=="fleet"
 	sync(true)
@@ -135,9 +142,19 @@ func sync(restart: bool=false):
 	var data=c.public
 	var s=ledger()
 	var f=data.five_day
-	var stamp=hash([s,f.get("order",{}),f.get("local_order",{}),data.supplies,data.spiderbot.get("owned",false),f.world.get("reserve",{}).get("goods",{}),c.social.cents()])
+	# The community loan is independent of paid deliveries. A teammate can
+	# confirm the route or collect the equipment with this tab already open.
+	var loan=[]
+	if nav.has("预约"):
+		loan=[f.done.has("route"),c.game.players.size(),f.world.get("hospital_visit",{}).get("donated",false),f.world.get("preparation",{}).get("supplement",0)]
+	var stamp=hash([s,f.get("order",{}),f.get("local_order",{}),loan,data.supplies,data.spiderbot.get("owned",false),f.world.get("reserve",{}).get("goods",{}),c.social.cents()])
 	if not restart and stamp==last_stamp: return
 	last_stamp=stamp
+	if nav.has("预约"):
+		var status=f.get("local_order",{}).get("status","")
+		nav["预约"].visible=status!="received"
+		nav["预约"].text="取件" if status=="reserved" else "预约"
+		if status=="received" and view=="reservation": view="orders"; restart=true
 	if pending>=0 and int(s.revision)!=pending:
 		pending=-1
 		if int(s.serial)>last_serial and s.cart.is_empty() and view in ["goods","basket"]:
@@ -158,7 +175,7 @@ func sync(restart: bool=false):
 	var waiting=s.orders.filter(func(item):return item.status not in ["claimed","refunded"]).size()
 	nav["订单"].text="订单" if waiting==0 or view=="orders" else "订单 %d"%waiting
 	for title in nav:
-		var current=(title==delivery.aisle and view=="goods" and query.is_empty()) or (title=="订单" and view=="orders")
+		var current=(title==delivery.aisle and view=="goods" and query.is_empty()) or (title=="订单" and view=="orders") or (title=="预约" and view=="reservation")
 		var button=nav[title]
 		button.theme_type_variation=&"PhoneQuiet"
 		button.add_theme_color_override("font_color",Glass.APRICOT if current else Glass.MUTED)
@@ -170,6 +187,8 @@ func sync(restart: bool=false):
 	if view=="fleet" and not restart: return # WatchDesk owns live vehicle and seat updates.
 	clear(contents)
 	match view:
+		"reservation":
+			c.five_day.phone.equipment_order(a,contents)
 		"orders":
 			delivery.order_history(a,contents,s)
 			if preview:
@@ -182,7 +201,7 @@ func sync(restart: bool=false):
 		"goods":
 			var entries=delivery.AISLES[delivery.aisle] if query.is_empty() else delivery.GOODS
 			for item in entries:
-				if not query.is_empty() and not (Catalog.title(item)+" "+description(item)).containsn(query): continue
+				if not query.is_empty() and not (Catalog.title(item)+" "+SHORT.get(item,"")+" "+description(item)).containsn(query): continue
 				product(item,int(s.cart.get(item,0)))
 			if contents.get_child_count()==0:
 				var empty=a.text(contents,"没有找到相关商品",18,Glass.MUTED)
@@ -323,7 +342,7 @@ func info_button(line: Control,card: Control,item: String,title: String,price: i
 
 func show_notes(notes: Control,item: String,count: int):
 	notes.add_child(HSeparator.new())
-	var owned=delivery.total_owned(c.public,item)
+	var owned=delivery.order_stock(c.public,item)
 	if item=="spiderbot" and c.public.spiderbot.get("owned",false): owned=1
 	var due=delivery.pending_amount(ledger(),item)
 	a.text(notes,"已有 %d    待领取 %d    车内 %d    上限 %d"%[owned,due,count,1 if item=="spiderbot" else 12],16,Glass.APRICOT)

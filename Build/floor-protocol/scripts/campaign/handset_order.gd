@@ -23,12 +23,17 @@ func prepare(c):
 		var coverage=c.five_day.preparation.surveillance.required().size()
 		goods=[["spiderbot","机器狗"],["camera","监控 × %d"%coverage],["fixed_alarm","警报器"]]
 		caption="社区应急借用"
-		stamp="免费"
+		stamp="已预留" if f.has("local_order") else "免费"
 		footer="驿站自取　·　补齐四节电池、六组维修件"
 		if c.game.players.size()>1:
 			footer="%d 人各守一路　·　先装驿站雨棚，车库另作录像"%c.game.players.size()
 		var loaves=preload("res://scripts/campaign/last_supply_run.gd").at_desk(c.public,c.game.players.size())
 		if loaves>0: goods.append(["bread","面包 × %d"%loaves])
+		var extra=int(f.world.get("preparation",{}).get("supplement",0))
+		if extra>0:
+			caption="联防设备补领"
+			goods=[["camera","监控 × %d"%extra]]
+			footer="驿站自取　·　按新增机位补领"
 	else:
 		goods=[["camera","门前"],["camera","侧院"]]
 		caption="家用摄像头 × 2"

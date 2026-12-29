@@ -51,17 +51,37 @@ func render(apps,page: String):
 			apps.text(c.panel_body,"社区不再接单，便利店与驿站无法正常往返。请查看屋内储备，按已确认的检修资料准备通路。")
 			c.five_day.delivery.render_shop(apps)
 			return
-		var story_checkout=f.event=="D1-04" or (f.event=="D4-02" and not f.has("local_order"))
-		if story_checkout:
+		if f.event=="D1-04":
 			preload("res://scripts/campaign/phone_market.gd").header(apps,f)
-			var sheet=preload("res://scripts/campaign/handset_order.gd").new()
-			sheet.prepare(c)
-			c.panel_body.add_child(sheet)
-			if Rules.tasks(c.public,"phone_shop").is_empty():
-				apps.text(c.panel_body,"先给社区回个电话" if f.event=="D1-04" else "先确认巡查路线",17,apps.MUTED)
-		actions(apps,c.panel_body,"phone_shop")
-		if f.event=="D1-04": return
+			equipment_order(apps,c.panel_body)
+			return
 		c.five_day.delivery.render_shop(apps)
+
+func equipment_order(apps,parent: Control):
+	var f=apps.c.public.five_day
+	var sheet=preload("res://scripts/campaign/handset_order.gd").new()
+	sheet.prepare(apps.c)
+	parent.add_child(sheet)
+	if f.event=="D4-02" and f.has("local_order"):
+		var code=str(f.local_order.number).trim_prefix("LOCAL-")
+		var row=apps.row(parent)
+		var number=apps.text(row,"取件码  "+code,22,apps.Glass.APRICOT)
+		number.name="LocalPickupCode"
+		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var station=apps.c.five_day.physical_key("parcel_desk")
+		var direction=apps.action(row,"标出驿站",track.bind(apps,station,str(f.event)),"map")
+		direction.name="LocalPickupMap"
+		direction.theme_type_variation=&"PhoneOrder"
+		return
+	if not Rules.tasks(apps.c.public,"phone_shop").is_empty():
+		actions(apps,parent,"phone_shop")
+		return
+	var label="先核对社区巡查路线"
+	if f.event=="D1-04": label="回拨社区登记号码" if f.done.has("incoming") else "查看来电"
+	var contact_button=apps.action(parent,label,func():
+		apps.records_tab="回拨与资料"
+		apps.phone.open("records"),"call")
+	contact_button.name="EquipmentCall"
 
 func records(apps,f: Dictionary):
 	var root: Control=c.panel_body
@@ -416,7 +436,8 @@ func actions(apps,parent: Control,station: String):
 		if first_order: button.name="StoryFirstOrderCheckout"
 		if station=="phone_shop":
 			button.disabled=not apps.phone.online()
-			button.accessibility_name=title
+			if reserve: button.name="ReserveToday"
+			button.accessibility_name=task.title if reserve else title
 			button.theme_type_variation=&"PhoneOrder"; button.custom_minimum_size.y=54
 			if slip:
 				slip.disabled=button.disabled
