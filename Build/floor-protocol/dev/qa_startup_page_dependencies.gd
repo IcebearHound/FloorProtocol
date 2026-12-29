@@ -67,10 +67,51 @@ func sharing_checks(failures: Array):
 	for resource in [local,prop,prop.surface_get_material(0)]:
 		if writer.shared.has(resource): failures.append("Page-local resource escaped to a separate file: "+resource.get_class())
 
+func piece(mesh: Mesh,offset: float) -> PackedScene:
+	var visual=MeshInstance3D.new()
+	visual.mesh=mesh
+	visual.position.x=offset
+	var packed=PackedScene.new()
+	packed.pack(visual)
+	visual.free()
+	return packed
+
+func page_checks(failures: Array):
+	var writer=preload("res://dev/startup_page_writer.gd")
+	var mesh=triangle()
+	var a=piece(mesh,1.)
+	var b=piece(triangle(),2.)
+	var c=piece(mesh,3.)
+	var slots=writer.page_layout([a,b,c])
+	if slots.size()!=1 or slots[0]!=PackedInt32Array([0,2,1]):
+		failures.append("Only identical mesh references should be paged together")
+	var index=preload("res://scripts/campaign/startup_scene_data.gd").new()
+	index.pages=PackedStringArray(["first","second"])
+	index.page_slots.assign([PackedInt32Array([0,2]),PackedInt32Array([1])])
+	var first=preload("res://scripts/campaign/neighborhood_package.gd").new()
+	first.pieces.assign([a,c]); first.parents.assign([NodePath("A"),NodePath("C")])
+	var second=preload("res://scripts/campaign/neighborhood_package.gd").new()
+	second.pieces.assign([b]); second.parents.assign([NodePath("B")])
+	var stream=index.page_reader()
+	var start=stream.ordered(first,0)
+	var retry=index.page_reader()
+	retry.ordered(first,0)
+	var tail=retry.ordered(second,1)
+	if not start or start.pieces!=[a] or not tail or tail.pieces!=[b,c] or tail.parents!=[NodePath("B"),NodePath("C")]:
+		failures.append("Page retry must restore the original scenes and parents")
+	for broken in [PackedInt32Array([2]),PackedInt32Array([3]),PackedInt32Array()]:
+		index.page_slots[1]=broken
+		var bad=index.page_reader()
+		bad.ordered(first,0)
+		if bad.ordered(second,1)!=null: failures.append("Accepted duplicate, missing or truncated page slots")
+	index.page_slots.clear()
+	if index.page_reader().ordered(first,0)!=first: failures.append("Legacy sequential pages must stay readable")
+
 func run():
 	var failures=[]; var count=0
 	geometry_checks(failures)
 	sharing_checks(failures)
+	page_checks(failures)
 	for renderer in ["forward_plus","gl_compatibility"]:
 		var path="res://assets/prepared/startup_"+renderer+".res"
 		var package=load(path)

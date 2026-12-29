@@ -47,9 +47,12 @@ func run():
 			await flush_uploads()
 			valid_static_scene(startup.shell,"startup shell "+renderer,failures)
 			for i in startup.pieces.size(): valid_static_scene(startup.pieces[i],"startup piece "+str(i),failures)
-			for page_path in startup.pages:
+			var reader=startup.page_reader()
+			for number in startup.pages.size():
+				var page_path=startup.pages[number]
 				if not ResourceLoader.exists(page_path): failures.append("Missing startup page "+page_path); continue
-				var page=load(page_path)
+				var page=reader.ordered(load(page_path),number)
+				if not page: failures.append("Invalid piece order at "+page_path); break
 				await flush_uploads()
 				for i in page.pieces.size(): valid_static_scene(page.pieces[i],page_path+"/"+str(i),failures)
 		var path=cache.DIRECTORY+"world_"+renderer+".res"

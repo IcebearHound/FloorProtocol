@@ -8,6 +8,7 @@ const PAGE_SIZE=1536
 # Thermal v3 binds the live mesh. Keep single-page props in their page;
 # split only the large vertex payloads to bound individual page reads.
 const LARGE_MESH_VERTICES=16*1024
+const SHARED_VERTICES_PER_PAGE=256*1024
 var seen={}
 var directory=""
 var saved=0
@@ -85,6 +86,49 @@ static func share_geometry(map: Node3D) -> Dictionary:
 		if branch: shadows+=share_shadows(branch)
 	return {"box_rebindings":boxes,"shadow_rebindings":shadows}
 
+# Keep repeated geometry together without changing the order nodes enter
+# the tree. In particular, the two apartment blocks and the four gates
+# share thousands of meshes, shapes and materials across distant branches.
+
+static func affinity(scene: PackedScene):
+	var geometry=null
+	for item in scene.get("_bundled").variants:
+		# Never pull an attached script into an earlier loading phase.
+		if item is Script: return null
+		if not geometry and (item is ArrayMesh or item is Shape3D): geometry=item
+	return geometry
+
+static func page_layout(pieces: Array) -> Array[PackedInt32Array]:
+	# A Dictionary preserves first encounter order. Matching by resource
+	# identity (not by name or dimensions) can't merge distinct geometry.
+	var batches={}
+	for i in pieces.size():
+		var key=affinity(pieces[i])
+		if key==null: key=i
+		if not batches.has(key): batches[key]=[]
+		batches[key].append(i)
+	var layout: Array[PackedInt32Array]=[]
+	var slots=PackedInt32Array()
+	var vertices=0
+	for key in batches:
+		var batch=batches[key]
+		var cost=0
+		if batch.size()>1 and key is ArrayMesh:
+			for surface in key.get_surface_count(): cost+=key.surface_get_array_len(surface)
+		if not slots.is_empty() and (slots.size()+batch.size()>PAGE_SIZE or vertices+cost>SHARED_VERTICES_PER_PAGE):
+			layout.append(slots)
+			slots=PackedInt32Array()
+			vertices=0
+		for i in batch:
+			if slots.size()==PAGE_SIZE:
+				layout.append(slots)
+				slots=PackedInt32Array()
+				vertices=0
+			slots.append(i)
+		vertices+=cost
+	if not slots.is_empty(): layout.append(slots)
+	return layout
+
 func collect(value,owner: int):
 	if typeof(value)==TYPE_OBJECT and not is_instance_valid(value): return
 	if value is Resource:
@@ -136,15 +180,18 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(directory)) or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))!=OK:
 		push_error("Cannot create startup page directory: "+directory); return {}
 	for value in [package.shell,package.motion_libraries,package.cast_profiles,package.geometry_cuts,package.geometry_inputs]: collect(value,-1)
-	for i in package.pieces.size(): collect(package.pieces[i],i/PAGE_SIZE)
+	package.page_slots=page_layout(package.pieces)
+	for number in package.page_slots.size():
+		for i in package.page_slots[number]: collect(package.pieces[i],number)
 	split_large_meshes()
 	externalize(package)
 	if failed: discard_unpublished(); return {}
 	var count=package.pieces.size(); var pages=PackedStringArray()
-	for start in range(0,count,PAGE_SIZE):
+	for slots in package.page_slots:
 		var page=preload("res://scripts/campaign/neighborhood_package.gd").new()
-		page.pieces.assign(package.pieces.slice(start,mini(count,start+PAGE_SIZE)))
-		page.parents.assign(package.parents.slice(start,mini(count,start+PAGE_SIZE)))
+		for i in slots:
+			page.pieces.append(package.pieces[i])
+			page.parents.append(package.parents[i])
 		var page_path=directory+"/page_%04d.res"%pages.size()
 		if ResourceSaver.save(page,page_path,ResourceSaver.FLAG_COMPRESS)!=OK:
 			push_error("Cannot save startup page: "+page_path); discard_unpublished(); return {}

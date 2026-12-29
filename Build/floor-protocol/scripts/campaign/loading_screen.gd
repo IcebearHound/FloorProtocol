@@ -1290,6 +1290,7 @@ func prepare_neighborhood(ticket: int):
 	if not startup_package_path.is_empty() and not package.pages.is_empty():
 		assembly_budget_start=Time.get_ticks_usec()
 		var page_paths=Array(package.pages)
+		var reader=package.page_reader()
 		for page_index in page_paths.size():
 			if ticket!=generation: return
 			# One page worker at a time avoids Godot 4.5 racing while two pages
@@ -1308,7 +1309,13 @@ func prepare_neighborhood(ticket: int):
 			if page_index+1<page_paths.size() and request_resources([page_paths[page_index+1]],0)!=OK:
 				finish(false); return
 			caption.text="槐荫里 · 街道"
-			if not await assemble_pieces(resources[page_paths[page_index]],ticket,start+half,half): return
+			# The file groups shared geometry; restore the authored parent and
+			# sibling order before any nodes are instantiated.
+			var page=reader.ordered(resources[page_paths[page_index]],page_index)
+			if not page:
+				push_error("Invalid startup page order: "+page_paths[page_index])
+				finish(false); game.hud.notify("街区场景不完整，请重新入住。",8); return
+			if not await assemble_pieces(page,ticket,start+half,half): return
 			if page_index==floori(page_paths.size()*.5) or page_index==page_paths.size()-1:
 				queue_surfaces()
 	else:
