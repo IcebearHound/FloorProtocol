@@ -4,6 +4,7 @@ const NAMES = ["低", "中", "高"]
 const DESCRIPTIONS = ["优先流畅 · 精简远景城市，保留手电阴影", "均衡表现 · 原生清晰度与柔和接触阴影", "细腻光影 · 更平滑的边缘与间接光层次"]
 const DIELECTRICS = ["Dark_Wood", "Medium_Wood", "Fabric_3", "Fabric_5", "Fabric_6"]
 const STREET_AIR_PRIORITY = -80
+const THERMAL_PROXIES = &"phone_thermal_proxies"
 
 # The temporal reconstruction choice is independent of scene quality. Keep
 # it even on a Compatibility launch, without touching that renderer's scale.
@@ -186,7 +187,7 @@ static func material(mat: Material, level: int, seen: Dictionary):
 			elif mat.resource_name in ["MI_Glass", "MI_StreetDecals"] and mat.next_pass:
 				# These belong to the distant city, behind street air, unlike
 				# the transparent doors and windows in the playable district.
-				mat.render_priority = STREET_AIR_PRIORITY - 1
+				if mat.render_priority != STREET_AIR_PRIORITY - 1: mat.render_priority = STREET_AIR_PRIORITY - 1
 		# Correct known wood/fabric imports, preserving actual metal and pixel art.
 		if mat.resource_name in DIELECTRICS:
 			var roughness := .82 if "Wood" in mat.resource_name else .94
@@ -207,15 +208,22 @@ static func material(mat: Material, level: int, seen: Dictionary):
 		if mat.texture_filter != desired: mat.texture_filter = desired
 	material(mat.next_pass, level, seen)
 
+static func geometry(node: GeometryInstance3D, filtering: int, seen: Dictionary):
+	var replacement := node.material_override
+	if replacement: material(replacement, filtering, seen)
+	if node.material_overlay: material(node.material_overlay, filtering, seen)
+	# MeshInstance3D.get_active_material returns the same override for
+	# every surface. MultiMesh, in contrast, exposes the underlying mesh.
+	if node is MeshInstance3D and not replacement and node.mesh:
+		for surface in node.mesh.get_surface_count(): material(node.get_active_material(surface), filtering, seen)
+	elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
+		var mesh: Mesh = node.multimesh.mesh
+		for surface in mesh.get_surface_count(): material(mesh.surface_get_material(surface), filtering, seen)
+
 static func scene(owner: Node, level: int, edits: Dictionary = {}):
 	var filtering: int = value(level, edits, "filter")
 	var seen := {}
 	for node in owner.find_children("*", "WorldEnvironment", true, false): environment(node.environment, level, edits)
 	for node in owner.find_children("*", "Camera3D", true, false): environment(node.environment, level, edits)
 	for node in owner.find_children("*", "GeometryInstance3D", true, false):
-		material(node.material_override, filtering, seen)
-		material(node.material_overlay, filtering, seen)
-		if node is MeshInstance3D and node.mesh:
-			for surface in node.mesh.get_surface_count(): material(node.get_active_material(surface), filtering, seen)
-		elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
-			for surface in node.multimesh.mesh.get_surface_count(): material(node.multimesh.mesh.surface_get_material(surface), filtering, seen)
+		geometry(node, filtering, seen)

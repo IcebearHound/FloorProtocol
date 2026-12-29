@@ -217,7 +217,11 @@ func ensure_sensor(heat: bool,world: World3D):
 		var holder: Node3D
 		if heat:
 			var env=Environment.new(); env.background_mode=Environment.BG_COLOR; env.background_color=Color("060a24"); lens.environment=env
-			holder=Node3D.new(); sensor.add_child(holder); thermal_scene.bind(holder)
+			# Only the unlit thermal proxies are independent of the optical
+			# material pass. Keep the viewport and its lens in the traversal.
+			holder=Node3D.new()
+			holder.set_meta(preload("res://scripts/render_quality.gd").THERMAL_PROXIES,true)
+			sensor.add_child(holder); thermal_scene.bind(holder)
 		sensors[heat]={"view":sensor,"camera":lens,"stage":holder}
 
 func prime_direct_map(map: Node3D,scene_path: String):

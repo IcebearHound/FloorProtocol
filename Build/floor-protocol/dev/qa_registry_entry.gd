@@ -510,6 +510,12 @@ func graphics_checks(c):
 		while is_instance_valid(task) and not task.done: await process_frame
 		for i in 3: await process_frame
 		check(is_instance_valid(task) and task.report.status=="completed","quality pass finished for tier "+str(tier))
+		var app=c.handbook.phone.camera_app
+		if app.sensors.has(true) and is_instance_valid(task):
+			check(task.report.get("thermal_branches",0)==1 and task.report.materials>0,"only the heat proxy tree is skipped "+str(tier))
+			var lens=app.sensors[true].camera
+			check(lens.environment.ssao_enabled==(forward and tier>0) and lens.environment.ssil_enabled==(forward and tier==2),"thermal lens still follows the preset "+str(tier))
+			check(task.report.retained_nodes==0 and task.report.retained_materials==0,"quality pass releases all nodes and materials "+str(tier))
 		var expected=Viewport.SCREEN_SPACE_AA_DISABLED
 		if forward: expected=Viewport.SCREEN_SPACE_AA_FXAA if tier==0 else Viewport.SCREEN_SPACE_AA_SMAA
 		var samples=Viewport.MSAA_DISABLED if forward else [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][tier]

@@ -22,6 +22,7 @@ var ticket: Ticket
 var generation := 0
 var level := 0
 var edits: Dictionary
+var filtering := 0
 var budget_usec := 2500
 var started_usec := 0
 var phase := 0
@@ -31,6 +32,8 @@ var queues: Array = [[],[],[]]
 var walk_nodes: Array[Node] = []
 var walk_indices: Array[int] = []
 var discovered := 0
+var thermal_branches := 0
+var environments := {}
 var seen: Dictionary = {}
 var preparation_usec := 0
 var work_usec := 0
@@ -53,6 +56,7 @@ static func scene_deferred(owner: Node, quality_level: int, slice_budget_usec: i
 	job.ticket = receipt
 	job.level = clampi(quality_level, 0, 2)
 	job.edits = detail.duplicate()
+	job.filtering = Quality.value(job.level, job.edits, "filter")
 	job.budget_usec = maxi(1, slice_budget_usec)
 	job.started_usec = requested_at
 	job.generation = int(owner.get_meta(GENERATION_META, 0)) + 1
@@ -81,9 +85,9 @@ func _process(_delta: float):
 	var slice_visited := 0
 	while phase < 4:
 		if phase == 0:
-			var before := Time.get_ticks_usec()
 			var found := next_walk_node(owner)
 			if found == null:
+				preparation_usec += Time.get_ticks_usec() - slice_start
 				collection_rows.append({"type":"incremental_tree_walk","nodes":discovered,"usec":preparation_usec,"world_environments":queues[0].size(),"cameras":queues[1].size(),"geometry":queues[2].size()})
 				phase = 1
 				nodes = queues[0]
@@ -92,7 +96,6 @@ func _process(_delta: float):
 				if found is WorldEnvironment: queues[0].append(found)
 				elif found is Camera3D: queues[1].append(found)
 				elif found is GeometryInstance3D: queues[2].append(found)
-			preparation_usec += Time.get_ticks_usec() - before
 		else:
 			if cursor >= nodes.size():
 				nodes.clear()
@@ -108,6 +111,7 @@ func _process(_delta: float):
 				slice_visited += 1
 		if Time.get_ticks_usec() - slice_start >= budget_usec: break
 	var elapsed := Time.get_ticks_usec() - slice_start
+	if phase == 0: preparation_usec += elapsed
 	work_usec += elapsed
 	ticket.report["materials_seen"] = seen.size()
 	slices.append({"usec":elapsed,"visited":slice_visited,"phase":phase,"frame":Engine.get_process_frames()})
@@ -135,6 +139,9 @@ func next_walk_node(owner: Node) -> Node:
 			continue
 		walk_indices[top] = child_index+1
 		var child := parent.get_child(child_index,true)
+		if parent is SubViewport and child.has_meta(Quality.THERMAL_PROXIES):
+			thermal_branches += 1
+			continue
 		walk_nodes.append(child)
 		walk_indices.append(0)
 		return child
@@ -142,15 +149,12 @@ func next_walk_node(owner: Node) -> Node:
 
 func apply_node(node: Node):
 	if node is WorldEnvironment or node is Camera3D:
-		Quality.environment(node.environment, level, edits)
+		var env: Environment = node.environment
+		if env and not environments.has(env):
+			environments[env] = true
+			Quality.environment(env, level, edits)
 	elif node is GeometryInstance3D:
-		var filtering: int = Quality.value(level, edits, "filter")
-		Quality.material(node.material_override, filtering, seen)
-		Quality.material(node.material_overlay, filtering, seen)
-		if node is MeshInstance3D and node.mesh:
-			for surface in node.mesh.get_surface_count(): Quality.material(node.get_active_material(surface), filtering, seen)
-		elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
-			for surface in node.multimesh.mesh.get_surface_count(): Quality.material(node.multimesh.mesh.surface_get_material(surface), filtering, seen)
+		Quality.geometry(node, filtering, seen)
 
 func finish(status: String):
 	if ticket == null or ticket.done: return
@@ -161,6 +165,9 @@ func finish(status: String):
 	for queue in queues: queue.clear()
 	walk_nodes.clear()
 	walk_indices.clear()
+	ticket.report["thermal_branches"] = thermal_branches
+	ticket.report["environments"] = environments.size()
+	environments.clear()
 	seen.clear()
 	var owner = owner_ref.get_ref() if owner_ref != null else null
 	if is_instance_valid(owner) and int(owner.get_meta(GENERATION_META, 0)) == generation:
