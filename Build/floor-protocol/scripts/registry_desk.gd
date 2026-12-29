@@ -79,6 +79,7 @@ func dress(scene: Node3D,props):
 	var kit=FITTINGS.instantiate()
 	for part in kit.get_children():
 		var item=items[String(part.name)]
+		part.owner=null # The temporary Joinery scene won't own the live prop.
 		part.reparent(item.node,false)
 		item.fittings=part
 	kit.free()

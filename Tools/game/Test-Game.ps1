@@ -68,6 +68,12 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
             [Environment]::SetEnvironmentVariable($key,$settings[$key])
         }
         Invoke-Preparation $Name $options $Expected
+        if ($Name -in 'registry_entry','quality_close') {
+            # Joinery is freed after dressing the desk, so checking owner then is too late.
+            $warning=Get-ChildItem -LiteralPath $bakeLogs -Filter '*.log' |
+                Select-String -SimpleMatch "will make owner 'Joinery' inconsistent" | Select-Object -First 1
+            if ($warning) { throw $warning.Line }
+        }
         if ($Name -eq 'quality_close') {
             # _finalize() precedes engine and driver teardown. Use the real process exit.
             $out = Join-Path $bakeLogs "$Name.stdout.log"
