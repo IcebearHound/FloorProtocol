@@ -8,13 +8,17 @@ const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const TYPE=preload("res://assets/fonts/Oswald-Variable.ttf")
 const FACE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const INK=Color("0c1012")
-const BONE=Color("f6eddc")
-const WARM=Color("ffc185")
+const BONE=Color("fff3d9")
+const WARM=Color("ffcf82")
 const BRASS=Color("bc9f79")
 const COOL=Color("86ded2")
 const RED=Color("ff8263")
-const MID=Vector2(45,36)
+const SKY=Color("c3d8ff")
+const MID=Vector2(21,19)
+const INDEX=Vector2(211,19)
 const FieldInk=preload("res://scripts/campaign/field_ink.gd")
+var headline=FontVariation.new()
+var action_face=FontVariation.new()
 var clock_line: Label
 var last_goal=""
 var last_prompt=""
@@ -39,6 +43,7 @@ var target=""
 var minutes=0
 var remaining=-1
 var meters=-1
+var range_on_trail=false
 var pin=false
 var heading=0.
 var turn=""
@@ -55,15 +60,18 @@ var progress=0
 func _init():
 	name="TaskPanel"
 	custom_minimum_size.y=85
-	add_theme_constant_override("margin_left",94)
+	headline.base_font=preload("res://assets/fonts/NotoSerifSC-Variable.ttf")
+	headline.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("weight"):700}
+	action_face.base_font=FACE
+	action_face.variation_embolden=.5
+	add_theme_constant_override("margin_left",12)
 	add_theme_constant_override("margin_top",6)
 	add_theme_constant_override("margin_right",11)
 	add_theme_constant_override("margin_bottom",7)
 	add_child(needle)
-	needle.position=MID+Vector2.UP*10
+	needle.position=INDEX
 	needle.draw.connect(draw_needle)
 	needle.hide()
-	# Plate stays above the moving index, even when the route doubles back.
 	add_child(readout)
 	readout.draw.connect(draw_readout)
 	via.name="RouteLeg"
@@ -84,10 +92,9 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary,detour=fal
 			line.add_theme_color_override("font_outline_color",Color("0a10138a"))
 			line.add_theme_color_override("font_shadow_color",Color("05090bbf"))
 			line.add_theme_constant_override("shadow_offset_y",1)
-		chapter.objective.add_theme_font_size_override("font_size",21)
 	if (remaining>=0)!=retreat:
-		clock_line.add_theme_color_override("font_color",RED if retreat else BONE)
-		clock_line.add_theme_font_size_override("font_size",19 if retreat else 17)
+		clock_line.add_theme_color_override("font_color",RED if retreat else WARM)
+		clock_line.add_theme_font_size_override("font_size",17)
 	var data=chapter.public
 	var event=data.five_day.event if residential else str(data.stage)
 	if event!=stage:
@@ -127,19 +134,19 @@ func action_line(goal: String) -> String:
 	if last_goal==goal and last_prompt==prompt: return field_line
 	last_goal=goal
 	last_prompt=prompt
-	field_line=wrap_action(goal,prompt)
+	field_line=wrap_action(goal,prompt,306.,18)
 	queue_redraw()
 	return field_line
 
-# Match the 253 px column at 21 px, not a count of Unicode codepoints.
+# Preserve the narrow measure for callers on the handheld display.
 # Retain the source line for the journal, action reconciliation and speech.
-static func wrap_action(goal: String,phone_step="") -> String:
+static func wrap_action(goal: String,phone_step="",width: float=253.,px: int=21) -> String:
 	# Tab is a key on the receiver, never part of the sentence.
 	if phone_step=="wifi_check": return "打开手机设置，检查网络"
 	if phone_step=="data_pack": return "在手机商店买蜂窝时长包"
 	if phone_step=="repair_sms": return "在巨信里给周师傅报修"
 	if " · 维修材料 ×" in goal: return goal.replace(" · 维修材料 ×","\n需要维修材料 ×")
-	return balance(goal.trim_prefix("Tab　"))
+	return balance(goal.trim_prefix("Tab　"),width,px)
 
 static func balance(line: String,limit: float=253.,font_size: int=21) -> String:
 	if line.length()<=11 or "\n" in line: return line
@@ -166,8 +173,9 @@ func clear_leg(on_phone=false):
 	target=""; meters=-1; pin=false; active_key=""; place=""
 	refresh()
 
-func lead(player,key: String,next: Vector3,range_m: float,caption: String,custom=false,at_device=false):
+func lead(player,key: String,next: Vector3,range_m: float,caption: String,custom=false,at_device=false,trail_range=false):
 	mobile=false
+	range_on_trail=trail_range
 	level_only=not next.is_finite() and not caption.is_empty()
 	target=key
 	pin=custom
@@ -187,13 +195,13 @@ func refresh():
 	turn=Bearing.instruction(heading) if mode=="walk" else ""
 	needle.visible=mode=="walk" and turn!="直行"
 	readout.visible=mode=="walk"
-	var state=[stage,mode,target,pin,meters,remaining,minutes,place,prompt,service,progress,turn,Pad.active]
+	var state=[stage,mode,target,pin,meters,range_on_trail,remaining,minutes,place,prompt,service,progress,turn,Pad.active]
 	if state==previous: return
 	previous=state
 	via.visible=not sealed and mode!="service" and not place.is_empty()
 	via.text=place
 	via.tooltip_text=place
-	via.add_theme_color_override("font_color",COOL if pin else WARM)
+	via.add_theme_color_override("font_color",COOL if pin else SKY)
 	accessibility_name=Pad.label("Tab")+" 打开手机" if mode=="phone" else ("%s，沿路 %d 米"%[turn,meters] if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
 	if mode=="sealed": accessibility_name="栅栏已封闭"
 	if mode=="level": accessibility_name=place
@@ -226,31 +234,22 @@ func draw_scale():
 		x+=9
 
 func draw_needle():
-	var color=RED if remaining>=0 else COOL if pin else WARM
-	var tip=Vector2(0,-12)
-	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(9,9),Vector2(0,5),Vector2(-9,9)]),color)
-	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(9,9),Vector2(0,5)]),color.lightened(.36))
+	var color=RED if remaining>=0 else SKY
+	needle.draw_colored_polygon(PackedVector2Array([Vector2(0,-9),Vector2(7,7),Vector2(0,4),Vector2(-7,7)]),color)
 
 func draw_readout():
-	var text="%d m"%meters
-	var tint=RED if remaining>=0 else COOL if pin else WARM
-	# A vertical pointer is ambiguous in first person. Show a lane in
-	# perspective and the actual instruction when W takes the next leg.
-	if turn=="直行":
-		for side in [-1,1]:
-			readout.draw_line(MID+Vector2(7*side,-17),MID+Vector2(15*side,-6),tint,2.,true)
-		readout.draw_line(MID+Vector2(0,-16),MID+Vector2(0,-12),tint,1.6,true)
-		readout.draw_line(MID+Vector2(0,-10),MID+Vector2(0,-5),tint,1.8,true)
-	# The needle carries the exact angle. Name the turn as well so a
-	# shallow correction can't be mistaken for a right angle or U-turn.
-	readout.draw_string(FACE,MID+Vector2(-28,18),turn,HORIZONTAL_ALIGNMENT_CENTER,56,16,tint)
-	var x=maxf(30,TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x*.5+16)
-	FieldInk.shade(readout,Rect2(MID.x-x+3,68,x*2-6,13))
-	Signs.stamp(readout,Vector2(MID.x-x+11,75),"pin" if pin else Signs.symbol(target),18,tint)
-	readout.draw_string(TYPE,Vector2(MID.x-x+20,82),text,HORIZONTAL_ALIGNMENT_CENTER,x*2-21,18,tint)
+	var tint=RED if remaining>=0 else SKY
+	if turn=="直行": Signs.stamp(readout,INDEX,"steps",19,tint)
+	# A turn distance on the floor is not the remaining route length.
+	var line=turn if range_on_trail else "%s  ·  %d m"%[turn,meters]
+	var pos=INDEX+Vector2(15,6)
+	readout.draw_string_outline(action_face,pos,line,HORIZONTAL_ALIGNMENT_LEFT,-1,16,3,Color("080d1588"))
+	readout.draw_string(action_face,pos,line,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
+
+func draw_action(line: Label):
+	Signs.stamp(line,Vector2(11,14),"bearing",18,WARM)
 
 func draw_caption_shadow():
-	# The time now occupies the right edge, even for a short objective.
 	if not is_instance_valid(clock_line): return
 	var origin=get_parent().position+position
 	var right=origin.x+size.x-7.
@@ -258,66 +257,25 @@ func draw_caption_shadow():
 	FieldInk.corner(self,Rect2(-origin,Vector2(right+115.,end_y+(55. if compact else 94.))))
 
 func _draw():
-	var tint=RED if remaining>=0 or sealed else COOL if pin or mode in ["aim","service"] else WARM
 	draw_caption_shadow()
-	var full=mode in ["clock","service","aim","level","sealed"]
-	draw_circle(MID+Vector2.DOWN*1.5,35.,Color("05080a80"),true,-1,true)
-	draw_circle(MID,34.,Color("10191ce0"),true,-1,true)
-	draw_arc(MID,34.,PI*.95,PI*1.79,36,Color("fff0d338"),1.25,true)
-	var gap=0. if full else .82
-	draw_arc(MID,32,PI*.5+gap,2.5*PI-gap,66,Color(tint,.7),1.4,true)
-	var ticks=60 if mode=="clock" else 16
-	var step=5 if mode=="clock" else 4
-	for i in ticks:
-		var n=Vector2.UP.rotated(i*TAU/ticks)
-		if not full and n.y>.67: continue
-		var major=i%step==0
-		draw_line(MID+n*29,MID+n*(24 if major else 27),Color("d2b994") if major else Color("758181"),1.6 if major else 1.,true)
-	if mode=="service":
-		draw_arc(MID,32,-PI*.5,-PI*.5+TAU*progress*.01,84,COOL,4.,true)
-		preload("res://scripts/campaign/shelter_pass.gd").stamp(self,MID,service,COOL)
-	elif remaining>=0:
-		draw_arc(MID,35,-PI*.5,-PI*.5+TAU*clampf(remaining/45.,0.,1.),72,RED,3.,true)
-	if mode=="phone":
-		var body=StyleBoxFlat.new()
-		body.bg_color=Color("141e24")
-		body.set_corner_radius_all(5)
-		body.set_border_width_all(2); body.border_color=BONE
-		draw_style_box(body,Rect2(MID.x-13,16,26,39))
-		draw_line(MID+Vector2(-4,-15),MID+Vector2(4,-15),BRASS,2.)
-		if prompt=="data_pack":
-			for i in 4: draw_rect(Rect2(MID.x-7+i*4,MID.y+5-i*3,2.3,3+i*3),tint)
-		elif prompt=="wifi_check":
-			for r in [7,12]: draw_arc(MID+Vector2(0,5),r,-2.38,-.76,16,tint,2.2,true)
-			draw_circle(MID+Vector2(0,4),2,tint,true,-1,true)
-		else:
-			draw_rect(Rect2(MID-Vector2(8,8),Vector2(16,12)),tint,false,1.6,true)
-			draw_polyline(PackedVector2Array([MID-Vector2(8,8),MID-Vector2(0,1),MID+Vector2(8,-8)]),tint,1.6,true)
-		body.bg_color=tint; body.border_color=INK
-		draw_style_box(body,Rect2(MID.x-20,58,40,26))
-		draw_string(TYPE,Vector2(MID.x-18,77),Pad.label("Tab"),HORIZONTAL_ALIGNMENT_CENTER,36,16,INK)
-	elif mode=="sealed":
-		# The crossbar sits where the pointer and phone key used to be.
-		for i in [-2,-1,0,1,2]:
-			var x=MID.x+7*i
-			draw_line(Vector2(x,22),Vector2(x,51),Color(tint,.77),2.,true)
-			draw_line(Vector2(x,49),Vector2(x,53),tint,2.,true)
-		for y in [22,44]:
-			draw_rect(Rect2(MID.x-17,y-1,34,3),tint)
-		draw_rect(Rect2(MID.x-6,30,12,10),INK)
-		draw_rect(Rect2(MID.x-6,30,12,10),BONE,false,2.)
-		draw_circle(MID-Vector2(0,1),1.6,tint,true,-1,true)
-	elif mode=="level":
-		Signs.stamp(self,MID,Signs.symbol(target),32,tint)
-	elif mode=="aim":
-		draw_arc(MID,15,0,TAU,32,COOL,1.6,true)
-		for side in 4:
-			var n=Vector2.UP.rotated(side*PI*.5)
-			draw_line(MID+n*15,MID+n*21,COOL,2,true)
-		Signs.stamp(self,MID,Signs.symbol(target),20,COOL)
-	elif mode=="clock":
-		var hour=Vector2.UP.rotated(minutes*TAU/720.)
-		var minute=Vector2.UP.rotated(minutes*TAU/60.)
-		draw_line(MID-hour*4,MID+hour*16,BONE,3.2,true)
-		draw_line(MID-minute*5,MID+minute*25,tint,2.,true)
-		draw_circle(MID,3.1,tint,true,-1,true)
+	var tint=RED if remaining>=0 or sealed else WARM
+	var rule=Color(tint,.65)
+	draw_line(Vector2(0,10),Vector2(0,62),rule,1.3,true)
+	draw_circle(Vector2(0,10),2.,tint,true,-1,true)
+	var end=188 if mode in ["walk","phone"] else 294
+	draw_line(Vector2(149,MID.y),Vector2(end,MID.y),rule,1.,true)
+	draw_circle(Vector2(149,MID.y),1.6,tint,true,-1,true)
+	match mode:
+		"phone":
+			Signs.stamp(self,MID,"phone",18,tint)
+			var key=Pad.label("Tab")
+			draw_string(action_face,INDEX+Vector2(-9,6),key+"  打开手机",HORIZONTAL_ALIGNMENT_LEFT,-1,16,BONE)
+		"service":
+			draw_arc(MID,10,-PI*.5,-PI*.5+TAU*progress*.01,32,COOL,2.5,true)
+			preload("res://scripts/campaign/shelter_pass.gd").stamp(self,Vector2(325,25),service,COOL)
+		"sealed": Signs.stamp(self,MID,"lock",19,tint)
+		"clock":
+			draw_arc(MID,8.,0.,TAU,28,tint,1.5,true)
+			draw_line(MID,MID+Vector2.UP.rotated(minutes*TAU/720.)*4.,BONE,2.,true)
+			draw_line(MID,MID+Vector2.UP.rotated(minutes*TAU/60.)*6.,tint,1.6,true)
+		_: Signs.stamp(self,MID,"pin" if pin else Signs.symbol(target),20,tint)

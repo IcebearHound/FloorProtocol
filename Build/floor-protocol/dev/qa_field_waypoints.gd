@@ -16,7 +16,7 @@ func pose(at: Vector3,towards: Vector3,offset: float=0.):
 func snap(tag: String):
 	for i in 8: await process_frame
 	var route=c.handbook.navigation_route()
-	print("GUIDE ",tag," key=",c.handbook.destination()," status=",route.status," goal=",c.objective.text," turn=",c.instrument.turn," aim=",c.aim()," bend=",marks.bend," labels=",marks.marker_labels)
+	print("GUIDE ",tag," key=",c.handbook.destination()," status=",route.status," turn=",c.instrument.turn," arrows=",marks.trail.strokes.size()," cue=",marks.trail.caption," ",marks.trail.instruction," aim=",c.aim())
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
@@ -61,6 +61,7 @@ func shop():
 	at.z=window.global_position.z-.72
 	pose(at,bag.global_position)
 	await snap("shop")
+	print("BAG contact=",marks.contact," current=",p.camera.unproject_position(bag.global_position))
 	check(anchored(bag.global_position) or marks.contact.distance_to(p.camera.unproject_position(bag.global_position))<1.,"the tip follows the bag, not the window")
 	check(seq.bag_lit(p) and w.interaction.looking(p,window,true,bag),"aiming the torch at the marked bag is valid")
 	p.flashlight=false
@@ -99,6 +100,16 @@ func drill():
 	game.set_physics_process(false)
 	p.set_physics_process(false)
 	c.set_physics_process(false)
+	await snap("opening")
+	check(not marks.trail.badge.is_finite(),"phone tasks have no walking directions")
+	c.handbook.tracked_place="home_door"
+	var route=c.handbook.navigation_route()
+	if check(route.status=="ready" and route.path.size()>2,"indoor route to the entrance"):
+		var facing=route.path[Markers.next_leg(route.path,p.global_position)]
+		pose(p.global_position,facing+Vector3.UP*1.25)
+		await snap("bedroom")
+		check(marks.trail.badge.is_finite() and not marks.trail.bounds.intersects(marks.reserved),"indoor direction stays clear of the objective")
+	c.handbook.tracked_place=""
 	await shop()
 	await forecourt()
 	var w=c.five_day
@@ -106,16 +117,24 @@ func drill():
 	var panel=c.targets.five_alley_panel.global_position
 	stage("D2-04",["call"])
 	check(c.handbook.destination()=="five_alley_panel","automatic guidance leads to the breaker")
+	var corner=c.ORIGIN+alley.GATE+Vector3(-7.5,0.,8.4)
+	pose(corner,corner+Vector3(5.,.65,-4.8))
+	await snap("corner")
 	pose(c.ORIGIN+alley.GATE+Vector3(-2.,0.,13.),panel,-.11)
 	await snap("approach")
 	check(anchored(alley.fittings.scanner.global_position),"pin stays on the tester rather than its walking position")
 	check(marks.bend.is_finite(),"first corner and exact target coexist")
+	check(marks.trail.strokes.size()>=3 and marks.trail.anchor.is_finite() and "配电箱" in marks.trail.caption,"walkable trail under the labelled approach")
+	pose(p.global_position,panel,PI)
+	await snap("back")
+	check(marks.trail.strokes.is_empty() and "回头" in marks.trail.instruction and marks.marker_labels.is_empty(),"one turn-back instruction, no mirrored floor arrows")
 	pose(c.ORIGIN+alley.GATE+Vector3(0.,0.,-1.),panel,-.18)
 	await snap("panel")
 	check(anchored(alley.panel_point()),"physical fuse box marked in the lane")
 	var at=w.approach("alley_panel")
 	pose(at,panel)
 	await snap("contact")
+	check(not marks.trail.badge.is_finite(),"no footsteps over the hands")
 	check(marks.contact.distance_to(p.camera.unproject_position(alley.panel_point()))<1. and marks.marker_labels.is_empty(),"the live tool stays marked without a second caption")
 	var hands=alley.fittings
 	for step in [1,2,3]:
@@ -129,6 +148,7 @@ func drill():
 	c.public=c.model.public_view()
 	w.update_visuals(0.)
 	await snap("glance")
+	check(not marks.trail.badge.is_finite(),"no footsteps into the reveal")
 	check(marks.visible and not marks.marker_labels.is_empty() and not marks.bend.is_finite(),"lamp reveal directs the gaze, not a walk towards the exit")
 	pose(at,alley.figure_point(),.12)
 	await snap("figure")
@@ -155,7 +175,7 @@ func drill():
 	actor.global_position=saved
 	for i in 16: alley.tick(.1)
 	check(f.done.has("escape") and not f.done.has("wedge"),"settled escape is awarded without standing on a single point")
-	check(c.handbook.destination().begins_with("bed"),"escape advances the destination")
+	check(c.handbook.destination()=="five_seventh_door","escape leads to the stair landing for the required visit before bed")
 	c.handbook.open("map",false)
 	await process_frame; await process_frame
 	check(not marks.is_visible_in_tree(),"phone hides the guide")

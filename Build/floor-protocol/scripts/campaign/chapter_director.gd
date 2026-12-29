@@ -756,7 +756,7 @@ func build_ui():
 func build_objective_hud(screen: Control):
 	objective_hud=VBoxContainer.new()
 	objective_hud.name="DayAndTask"
-	objective_hud.position=Vector2(36,32)
+	objective_hud.position=Vector2(26,22)
 	objective_hud.size.x=358
 	objective_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	objective_hud.add_theme_constant_override("separation",0)
@@ -765,30 +765,34 @@ func build_objective_hud(screen: Control):
 	objective_hud.add_child(instrument)
 	var body=VBoxContainer.new()
 	body.alignment=BoxContainer.ALIGNMENT_CENTER
-	body.add_theme_constant_override("separation",4)
+	body.add_theme_constant_override("separation",2)
 	instrument.add_child(body)
-	var heading=HBoxContainer.new()
-	heading.add_theme_constant_override("separation",10)
-	body.add_child(heading)
-	field_heading=label("",19)
-	field_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	preload("res://scripts/registry_skin.gd").type(field_heading,instrument.FACE,19,instrument.WARM)
-	heading.add_child(field_heading)
+	var clock_row=MarginContainer.new()
+	clock_row.add_theme_constant_override("margin_left",28)
+	body.add_child(clock_row)
 	title=label("",17)
 	title.autowrap_mode=TextServer.AUTOWRAP_OFF
-	preload("res://scripts/registry_skin.gd").type(title,instrument.TYPE,17,instrument.BONE)
-	heading.add_child(title)
+	title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	preload("res://scripts/registry_skin.gd").type(title,instrument.TYPE,17,instrument.WARM)
+	clock_row.add_child(title)
+	field_heading=label("",24)
+	field_heading.name="TaskHeading"
+	preload("res://scripts/registry_skin.gd").type(field_heading,instrument.headline,24,instrument.BONE)
+	body.add_child(field_heading)
 	field_reason=label("",17)
 	field_reason.name="TaskReason"
 	preload("res://scripts/registry_skin.gd").type(field_reason,instrument.FACE,17,Color("ded5c8"))
 	field_reason.add_theme_constant_override("line_spacing",0)
 	body.add_child(field_reason)
-	objective=label("",20)
-	objective.add_theme_font_override("font",instrument.FACE)
-	objective.add_theme_color_override("font_color",Color("fff6e9"))
+	objective=label("",18)
+	var indent=StyleBoxEmpty.new()
+	indent.content_margin_left=27
+	objective.add_theme_stylebox_override("normal",indent)
+	preload("res://scripts/registry_skin.gd").type(objective,instrument.action_face,18,instrument.WARM)
+	objective.draw.connect(instrument.draw_action.bind(objective))
 	objective.add_theme_constant_override("shadow_offset_y",1)
 	objective.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	objective.add_theme_constant_override("line_spacing",2)
+	objective.add_theme_constant_override("line_spacing",0)
 	body.add_child(objective)
 	body.add_child(instrument.via)
 	task_progress=label("",16)

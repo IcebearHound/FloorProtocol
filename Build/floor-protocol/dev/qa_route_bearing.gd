@@ -3,7 +3,15 @@ extends SceneTree
 ## forward conventions. No map fixture, network, save or window required.
 const Bearing=preload("res://scripts/travel_bearing.gd")
 const Markers=preload("res://scripts/campaign/world_markers.gd")
+const Trail=preload("res://scripts/campaign/field_trail.gd")
 const Instrument=preload("res://scripts/campaign/field_instrument.gd")
+
+class Street:
+	var local_player
+	var hud
+	var barrier=INF
+	func clear_line(eye: Vector3,at: Vector3) -> bool:
+		return eye.distance_to(at)<barrier
 var failures=0
 var checks=0
 
@@ -30,7 +38,10 @@ func run():
 	theme.default_font=ThemeDB.fallback_font
 	var here=Vector3(20,3,-10)
 	var player={"global_position":here,"yaw":0.}
-	marks.chapter={"game":{"hud":{"theme":theme},"local_player":player}}
+	var street=Street.new()
+	street.hud={"theme":theme}
+	street.local_player=player
+	marks.chapter={"game":street}
 	camera.global_position=here+Vector3.UP*1.64
 	for yaw in [0.,PI*.5,-PI*.5,PI,.63,-2.41]:
 		player.yaw=yaw
@@ -62,6 +73,27 @@ func run():
 				var arrow=ring.get_child(0)
 				check(arrow.visible and Vector2.from_angle(arrow.rotation).is_equal_approx(Vector2.RIGHT*side),"pitch cannot flip a lateral pin")
 		camera.global_basis=body
+		var corner=here+front*2.6
+		for sign_x in [-1,1]:
+			var way=PackedVector3Array([here,here+front*1.3,corner,corner+right*sign_x*3.])
+			var instruction=Trail.next_turn(way)
+			check(instruction==("2.6 m 后左转" if sign_x<0 else "2.6 m 后右转"),"walking distance and turn do not depend on the compass")
+			check(Trail.next_turn(way.slice(2)).is_empty(),"no old turn after passing a corner")
+		var straight={"path":PackedVector3Array([here,here+front*5,here+front*10]),"title":"后巷"}
+		var trail=marks.trail
+		trail.clear()
+		trail.trace(marks,camera,straight,here,1)
+		trail.place(marks,Instrument.FACE)
+		check(trail.strokes.size()>=3 and trail.anchor.is_finite() and trail.badge.y<trail.anchor.y and trail.shows_total and trail.instruction=="剩余 10 m","steps follow a straight route under the footprint sign")
+		var near=trail.strokes.front()
+		var far=trail.strokes.back()
+		check(near[1].y>far[1].y and near[0].distance_to(near[2])>far[0].distance_to(far[2]),"floor projection recedes in perspective")
+		street.barrier=2.
+		trail.clear()
+		trail.trace(marks,camera,straight,here,1)
+		check(trail.strokes.is_empty() and not trail.anchor.is_finite() and trail.badge.is_finite(),"a closed door blocks the floor trail but not the instruction")
+		street.barrier=INF
+		trail.clear()
 		var bend=here+front*4
 		var behind=here-front*4
 		marks.marker_labels.clear()

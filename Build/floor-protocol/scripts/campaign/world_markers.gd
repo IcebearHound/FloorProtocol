@@ -1,9 +1,11 @@
 extends Control
 const Bearing=preload("res://scripts/travel_bearing.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
-const AMBER=Color("ffca7e")
+const AMBER=Color("ffd184")
 const INK=Color("0b1014")
 const TEXT_SIZE=16
+const Ink=preload("res://scripts/campaign/field_ink.gd")
+var trail=preload("res://scripts/campaign/field_trail.gd").new()
 enum Guide { DIRECT, BEYOND_TURN, LOOK }
 var chapter
 var marker_shapes=[]
@@ -12,7 +14,11 @@ var reserved=Rect2()
 var bend=Vector2.INF
 var bend_direction=Vector2.UP
 var contact=Vector2.INF
-func _ready(): mouse_filter=Control.MOUSE_FILTER_IGNORE
+func _ready():
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# Dynamic props (the bag, the lever and the camera) apply their pose
+	# at the normal priority. Project the final pose of this very frame.
+	process_priority=10
 func available() -> bool:
 	if is_instance_valid(chapter) and is_instance_valid(chapter.actions.textbox) and chapter.actions.textbox.is_visible_in_tree(): return false
 	if is_instance_valid(chapter):
@@ -31,6 +37,7 @@ func _process(_delta):
 	visible=available()
 	bend=Vector2.INF
 	contact=Vector2.INF
+	trail.clear()
 	marker_labels.clear()
 	if not visible:
 		if is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter): chapter.instrument.clear_leg()
@@ -72,6 +79,7 @@ func _process(_delta):
 		var station=Vector3.INF
 		var manual=bool(route.get("pin",false))
 		var ready=route.get("status")=="ready"
+		if manual and ready: trail.trace(self,camera,route,here,next_leg(route.path,here))
 		var lead=detour_marker(route,here,detour) if not detour.is_empty() else road_marker(route,here)
 		if not lead.is_finite():
 			var approach=staged_road_marker(route,here)
@@ -130,10 +138,11 @@ func _process(_delta):
 				level_hint="楼上" if endpoint.y>here.y else "楼下"
 				if not title.is_empty() and not title in chapter.objective.text: level_hint+="  ·  "+title
 			elif not active:
+				if ready and not bay: trail.trace(self,camera,route,here,next_leg(route.path,here))
 				var via_bend=lead.is_finite() or (ready and route.get("staged",false))
 				var rise=endpoint.y-here.y
 				if via_bend and absf(rise)>2.5: title=("楼上" if rise>0 else "楼下")+(" · "+title if not title.is_empty() else "")
-				var guide=Guide.LOOK if bay else Guide.BEYOND_TURN if via_bend else Guide.DIRECT
+				var guide=Guide.LOOK if bay else Guide.BEYOND_TURN if via_bend or trail.badge.is_finite() else Guide.DIRECT
 				marker(station,title,AMBER,camera,Vector2.ZERO,Signs.symbol(key),not ready and not bay,guide)
 			if bay: ready=false # this is a gaze, not a walk back to the window
 		var dial=chapter.instrument
@@ -157,12 +166,13 @@ func _process(_delta):
 				var rise=route.goal.y-here.y
 				if absf(rise)>2.5:
 					via=("上楼" if rise>0 else "下楼")+("  ·  "+via if not via.is_empty() else "")
-			dial.lead(chapter.game.local_player,str(route.get("key",key)),aim,float(route.get("distance",0)),via,manual,active)
+			dial.lead(chapter.game.local_player,str(route.get("key",key)),aim,float(route.get("distance",0)),via,manual,active,trail.shows_total)
+		trail.place(self,chapter.instrument.action_face)
 		for id in chapter.map_pins:
 			# A saved pin stays on the map. Only show its bearing when it
 			# actually leads along our route. Other players keep their calls.
 			var own=str(id)==str(chapter.game.multiplayer.get_unique_id())
-			if own and (not manual or lead.is_finite()): continue
+			if own and (not manual or lead.is_finite() or trail.badge.is_finite()): continue
 			var pin=chapter.map_pins[id]
 			var point=chapter.handbook.map_pin_position(pin)
 			if point.is_finite(): marker(point+Vector3.UP*.55,"我的标点" if own else str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera,Vector2.ZERO,"pin")
@@ -277,16 +287,15 @@ func shape(index: int,pin: bool=false) -> Node2D:
 			ring.draw_circle(Vector2.ZERO,16,INK,true,-1,true)
 			ring.draw_arc(Vector2.ZERO,15,0,TAU,36,Color.WHITE,1.8,true)
 		else:
-			var rim=PackedVector2Array([Vector2(0,-21),Vector2(21,0),Vector2(0,21),Vector2(-21,0),Vector2(0,-21)])
-			ring.draw_colored_polygon(rim,Color("0f1821ed"))
-			ring.draw_polyline(rim,INK,4.5,true)
-			ring.draw_polyline(rim,Color.WHITE,2.,true))
+			ring.draw_circle(Vector2.ZERO,14,Color("131419bd"),true,-1,true)
+			ring.draw_arc(Vector2.ZERO,13,0,TAU,40,INK,4.,true)
+			ring.draw_arc(Vector2.ZERO,13,0,TAU,40,Color.WHITE,1.8,true))
 	var arrow=Node2D.new(); ring.add_child(arrow)
 	arrow.draw.connect(func():
 		var path=PackedVector2Array([Vector2(21,-9),Vector2(31,0),Vector2(21,9)])
 		arrow.draw_polyline(path,INK,7,true)
 		arrow.draw_polyline(path,Color.WHITE,3.5,true))
-	var glyph=Sprite2D.new(); glyph.scale=Vector2.ONE*(20./96.)
+	var glyph=Sprite2D.new(); glyph.scale=Vector2.ONE*(17./96.)
 	glyph.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ring.add_child(glyph)
 	marker_shapes.append(ring)
@@ -300,8 +309,8 @@ func label_layout(edge: Vector2,title: String,suffix: String,font: Font) -> Dict
 			title=title.left(title.length()-1)
 		label=title+"…"+suffix
 	var width=minf(limit,ceilf(font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,TEXT_SIZE).x))
-	var at=edge+Vector2(34,6)
-	if at.x+width>size.x-32: at.x=edge.x-34-width
+	var at=edge+Vector2(25,6)
+	if at.x+width>size.x-32: at.x=edge.x-25-width
 	at.x=clampf(at.x,32,maxf(32,size.x-32-width))
 	return {"text":label,"origin":at,"width":width}
 func clamp_marker(point: Vector2) -> Vector2:
@@ -322,10 +331,12 @@ func reserve_panel(panel: Control):
 # Keep the bearing and avoid changing sides as neighbouring pins enter
 # the frame. Try the nearest free row above and below the projected one.
 func free_row(box: Rect2,sign_y: int) -> float:
-	for attempt in marker_labels.size()+2:
+	for attempt in marker_labels.size()+3:
 		var obstacle=Rect2()
 		if reserved.has_area() and box.intersects(reserved):
 			obstacle=reserved
+		elif trail.bounds.has_area() and box.intersects(trail.bounds):
+			obstacle=trail.bounds
 		else:
 			for other in marker_labels:
 				if box.intersects(other.bounds):
@@ -377,6 +388,15 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 		elif heading.y<0. and absf(heading.x)>.85: direction_to_point=Vector2(signf(heading.x),0)
 		elif guide==Guide.LOOK and heading.y>.86: text="回头看 · "+text
 	var anchored=not offscreen and kind!="pin"
+	# When the path already names the goal, just stamp the actual object.
+	# Do not float a second destination caption above it.
+	if anchored and trail.badge.is_finite():
+		var ring=shape(marker_labels.size())
+		ring.position=point; ring.modulate=color
+		ring.get_child(0).hide()
+		ring.get_child(1).texture=Signs.icon(kind)
+		marker_labels.append({"text":text,"anchor":point,"compact":true,"bounds":Rect2(point-Vector2.ONE*16,Vector2.ONE*32),"origin":edge,"width":0})
+		return
 	if anchored: edge.y=maxf(52.,edge.y-52.)
 	# The instrument already gives walking metres. Only show a direct
 	# range on free pins or when no route to this destination is ready.
@@ -397,31 +417,33 @@ func _draw():
 	if not is_instance_valid(chapter) or not is_instance_valid(chapter.game.local_player): return
 	if not available(): return
 	if contact.is_finite():
-		var rim=PackedVector2Array([contact+Vector2.UP*12,contact+Vector2.RIGHT*12,contact+Vector2.DOWN*12,contact+Vector2.LEFT*12,contact+Vector2.UP*12])
-		draw_polyline(rim,Color("0b1014be"),4.,true)
-		draw_polyline(rim,Color("86ded2"),1.8,true)
-	if bend.is_finite():
+		draw_arc(contact,11.,0,TAU,36,Color("0b1014be"),4.,true)
+		draw_arc(contact,11.,0,TAU,36,AMBER,1.8,true)
+	if trail.badge.is_finite():
+		trail.paint(self,chapter.instrument.action_face)
+	elif bend.is_finite():
 		var wing=bend_direction.orthogonal()*14.
 		for offset in [0,11]:
 			var pos=bend-bend_direction*offset
 			var base=pos-bend_direction*9.
 			var path=PackedVector2Array([base-wing,pos,base+wing])
 			draw_polyline(path,Color("090e13e8"),7.,true)
-			var tint=Color("86ded2") if chapter.instrument.pin else AMBER
+			var tint=trail.LIGHT
 			draw_polyline(path,tint if offset==0 else Color(tint,.76),3.6,true)
 	var font=chapter.game.hud.theme.default_font
 	for label in marker_labels:
+		if label.get("compact",false): continue
 		if label.has("anchor"):
 			var tip: Vector2=label.anchor
 			var axis: Vector2=label.badge.direction_to(tip)
 			if label.badge.distance_to(tip)>29.:
-				var start=label.badge+axis*21.
+				var start=label.badge+axis*14.
 				draw_line(start,tip-axis*6.,INK,3.5,true)
 				draw_line(start,tip-axis*6.,label.color,1.5,true)
 			draw_circle(tip,4.5,INK,true,-1,true)
 			draw_circle(tip,3.,label.color,true,-1,true)
 		if label.text.is_empty(): continue
 		var at: Vector2=label.origin.round()
-		var plate=Rect2(at-Vector2(9,20),Vector2(label.width+18,29))
-		draw_rect(plate,Color("0c1218ed"))
+		Ink.shade(self,Rect2(at-Vector2(3,14),Vector2(label.width+6,17)))
+		draw_string_outline(font,at,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,TEXT_SIZE,4,Color("080d12d8"))
 		draw_string(font,at,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,TEXT_SIZE,Color("fff4de") if label.color==AMBER else label.color)
