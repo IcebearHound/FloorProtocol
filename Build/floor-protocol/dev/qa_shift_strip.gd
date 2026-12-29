@@ -65,6 +65,15 @@ func run():
 	p.game={"state":state}
 	check(Strip.Brief.for_job(MAIN,state)[0]=="恢复供电","a fuse pickup explains the power objective")
 	var panel={"key":"power"}
+	var arrival={"campaign_mode":true,"elapsed":8.,"intake_arrival":{"trip_at":9.}}
+	var rack={"key":"supply_2","cue":{"fuses":true}}
+	check("两枚" in Strip.Brief.for_job(panel,state)[1] and "联锁" not in Strip.Brief.for_job(rack,arrival)[1],"neither independent duty nor a scheduled trip is a lift failure")
+	arrival.elapsed=10.
+	check("联锁跳脱" in Strip.Brief.for_job(rack,arrival)[1] and "备用电" in Strip.Brief.for_job(panel,arrival)[1],"the lower landing explains the reserve circuit")
+	var claim=Strip.Brief.for_job({"key":"supply_campaign"},arrival)[1]
+	check("B-07" in claim and "清单" in claim,"the tracked cabinet matches the intake receipt")
+	arrival.fuses_inserted=1
+	check("还差一枚" in Strip.Brief.for_job(panel,arrival)[1],"installation progress takes over from the incident")
 	check("还差一枚" in Strip.Brief.for_job(panel,{"fuses_inserted":1})[1],"one socket left")
 	check("装好了" in Strip.Brief.for_job(panel,{"fuses_installed":true})[1],"switch to calibration after fitting both fuses")
 	var desk={"key":"reception"}

@@ -9,6 +9,8 @@ static func for_job(job: Dictionary,s: Dictionary) -> Array:
 	if key=="power" or fuse_job:
 		if s.get("fuses_installed",false): return ["恢复供电","保险丝装好了，回路还没接通。"]
 		if s.get("fuses_inserted",0)==1: return ["恢复供电","还差一枚保险丝才能接通回路。"]
+		if s.get("campaign_mode",false) and preload("res://scripts/campaign/safe07_fault.gd").since_trip(s)>=0.:
+			return ["恢复供电","七号梯联锁跳脱，得接通备用电。"]
 		return ["恢复供电","配电柜需要两枚保险丝。"]
 	match key:
 		"reception":
@@ -38,7 +40,7 @@ static func for_job(job: Dictionary,s: Dictionary) -> Array:
 		"facility_hub": return ["清除监控干扰","校准后监控能清晰两分钟。" if s.power_done else "监控断电了，得先恢复供电。"]
 		"facility_dense": return ["争取时间","核对目录能多争取一分钟。" if s.power_done else "密集库断电了，得先恢复供电。"]
 		"rescue": return ["救回同伴","同伴被困在收容室。"]
-		"supply_campaign": return ["取回补给","入住时的寄存物资留在这里。"]
+		"supply_campaign": return ["取回补给","寄存清单上的箱号是 B-07。"]
 		"campaign_neighbor": return ["联系后援","同车邻居能让接应多等一会儿。"]
 		"medical_station": return ["接受急救","能恢复生命，降低身份暴露。" if s.get("campaign_mode",false) else "急救站能降低身份暴露。"]
 		"valve": return ["排除过热","冷却回路的温度过高。"]
