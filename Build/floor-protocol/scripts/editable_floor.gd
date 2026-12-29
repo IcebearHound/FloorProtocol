@@ -16,7 +16,44 @@ func decode(value):
 		return result
 	return value
 
+# Progress belongs to the hidden floor, not the current loading ticket.
+# Backing out can suspend binding; a synchronous round packet may finish it.
+enum Binding { REGISTRY, LOCKERS, FITTINGS, ANNEXES, FINISH, SERVICE, PLANT, SIGNS, RECEPTION, THREATS, DONE }
+var binding=Binding.REGISTRY
+var _frames: Array=[]
+var _reception_spawn: Node3D
+
 func bind(world):
+	while binding!=Binding.DONE: bind_step(world)
+
+func bind_step(world) -> bool:
+	match binding:
+		Binding.REGISTRY: _bind_registry(world)
+		Binding.LOCKERS: world.dressing.upgrade_baked_lockers()
+		Binding.FITTINGS: load("res://scripts/campaign/shift_fittings.gd").facility(self)
+		Binding.ANNEXES:
+			var links=preload("res://scripts/campaign/safe07_annexes.gd").new()
+			links.fit(self,world)
+			_frames=links.frames
+			_bind_fixtures(world)
+		Binding.FINISH: load("res://scripts/ward_finish.gd").fit(self,world)
+		Binding.SERVICE: load("res://scripts/ward_service.gd").fit(self,world)
+		Binding.PLANT:
+			preload("res://scripts/campaign/safe07_plant.gd").install(self,_frames)
+			_frames=[]
+		Binding.SIGNS: load("res://scripts/campaign/safe07_floor_print.gd").fit(self,world.dressing,world.labels)
+		Binding.RECEPTION:
+			world.reception_npc=load("res://scripts/staff_avatar.gd").new()
+			world.add_child(world.reception_npc)
+			world.reception_npc.build(false,0)
+			world.reception_npc.global_transform=_reception_spawn.global_transform
+			_reception_spawn=null
+		Binding.THREATS: world.spawn_threat_views()
+		Binding.DONE: return true
+	binding+=1
+	return binding==Binding.DONE
+
+func _bind_registry(world):
 	var data=decode(registry)
 	for key in ["mats","targets","doors","fixtures","labels","layout","architecture","dressing","wing"]: world.set(key,data[key])
 	world.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf")
@@ -37,30 +74,22 @@ func bind(world):
 		var delta=target.area.global_position-target.position
 		target.position=target.area.global_position
 		if target.has("inside"): target.inside+=delta
-	world.dressing.upgrade_baked_lockers()
-	load("res://scripts/campaign/shift_fittings.gd").facility(self)
-	var links=preload("res://scripts/campaign/safe07_annexes.gd").new()
-	links.fit(self,world)
+	_reception_spawn=data.reception_spawn
+
+func _bind_fixtures(world):
 	for portal in world.layout.portals:
 		var door=world.doors[portal.key]
 		portal.pos=door.root.global_position
 		portal.angle=door.root.global_rotation.y
 		portal.normal=Vector2(cos(portal.angle),-sin(portal.angle))
 	# Designer-adjusted fixture energy/color/position are the runtime defaults.
+	var compatibility=RenderingServer.get_current_rendering_method()=="gl_compatibility"
 	for i in range(world.fixtures.size()):
 		var fixture=world.fixtures[i]; var light=fixture.light
 		fixture.pos=light.global_position+Vector3(0,.27,0)
 		fixture.base=light.light_energy; fixture.color=light.light_color
-		var compatibility=RenderingServer.get_current_rendering_method()=="gl_compatibility"
 		light.shadow_enabled=i in ([0,6] if compatibility else [0,3,6,12,20,26])
 		light.omni_shadow_mode=OmniLight3D.SHADOW_CUBE if compatibility else OmniLight3D.SHADOW_DUAL_PARABOLOID
-	load("res://scripts/ward_finish.gd").fit(self,world)
-	load("res://scripts/ward_service.gd").fit(self,world)
-	preload("res://scripts/campaign/safe07_plant.gd").install(self,links.frames)
-	load("res://scripts/campaign/safe07_floor_print.gd").fit(self,world.dressing,world.labels)
-	world.reception_npc=load("res://scripts/staff_avatar.gd").new(); world.add_child(world.reception_npc)
-	world.reception_npc.build(false,0); world.reception_npc.global_transform=data.reception_spawn.global_transform
-	world.spawn_threat_views()
 
 func _ready():
 	if registry.is_empty(): return

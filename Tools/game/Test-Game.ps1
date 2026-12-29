@@ -40,6 +40,12 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
     if ($Window) { $options += @('--','--development','--five-day-dev','--skip-helper-digest') }
     elseif ($GameArgs) { $options += '--' }
     $options += $GameArgs
+    if ($Name -eq 'quality_close' -and $GameArgs -contains '--apartment') {
+        $options += '--profile-loading'
+        if (Test-Path -LiteralPath (Join-Path $ProjectRoot "assets/prepared/startup_$Renderer.res")) {
+            $options += '--prepared'
+        }
+    }
     $settings = @{
         FLOOR_PROTOCOL_TEST_LOCAL_ONLY = '1'
         FLOOR_PROTOCOL_QA_DIR = $bakeLogs
@@ -82,6 +88,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
             if ($GameArgs -contains '--apartment') {
                 $entry = Select-String -LiteralPath $out -Pattern 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]'
                 if (!$entry) { throw 'Missing successful apartment entry' }
+                Select-String -LiteralPath $out -Pattern '^ENTRY_FRAME ','^FIRST_SIGHT ','^LOAD_SPAN (entry_facility|startup_lighting|startup_media|home_fit|stage_setup|thermal|boot)/' | ForEach-Object Line
                 Write-Host $entry.Line
             }
             $start = @(Select-String -LiteralPath $out -Pattern '^CLOSE_UNIX_MS (\d+)$')

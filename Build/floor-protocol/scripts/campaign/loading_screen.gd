@@ -23,6 +23,7 @@ var progress: ProgressBar
 var prepared_map: Node3D
 var prepared_path=""
 var startup_complete=false
+var facility_slice=""
 var early_started_us=0
 var prepared_initial={}
 var activating_prepared=false
@@ -933,10 +934,18 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	await get_tree().process_frame
 	if ticket!=generation: return false
 	while not game.facility_ready:
-		game.prepare_facility_step()
+		# Only a staged scene needs incremental binding. Keep the synchronous
+		# build path for maps without a baked floor and for direct round boots.
+		var staged=game.world.staged_floor
+		facility_slice=staged.Binding.keys()[staged.binding] if is_instance_valid(staged) else "step_"+str(game.facility_step)
+		var trace=preload("res://scripts/campaign/loading_trace.gd").new("entry_facility")
+		if not is_instance_valid(staged) or staged.bind_step(game.world):
+			game.prepare_facility_step()
+		trace.mark(facility_slice)
 		progress.value=maxf(progress.value,98.+.9*game.facility_step/game.FACILITY_STEPS)
 		await get_tree().process_frame
 		if ticket!=generation: return false
+	facility_slice=""
 	caption.text="交接钥匙" if plate.destination=="home" else "同步人员与任务"
 	progress.value=99
 	return true
@@ -1501,6 +1510,7 @@ func discard_map():
 	prepared_path=""
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func finish(playing: bool,keep_prepared: bool=false):
+	facility_slice=""
 	retire_arrival()
 	if is_instance_valid(panel): panel.modulate.a=1.
 	if is_instance_valid(plate): plate.cancel_label=""

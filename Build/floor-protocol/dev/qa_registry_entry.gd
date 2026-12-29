@@ -20,10 +20,13 @@ var previous_pipelines={}
 var capture_ms=0
 var entry_draw_at=0
 var entry_starts=0
+var profile_entry="--profile-loading" in OS.get_cmdline_user_args()
+var slow_draws=[]
 
 func entry_stage() -> String:
 	var loader=game.campaign_loading
-	return "%s/%s/%d"%[game.phase,loader.caption.text,int(loader.progress.value)]
+	var detail="/"+loader.facility_slice if not loader.facility_slice.is_empty() else ""
+	return "%s/%s/%d%s"%[game.phase,loader.caption.text,int(loader.progress.value),detail]
 
 func pipelines() -> Dictionary:
 	return {"mesh":int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
@@ -45,7 +48,8 @@ func observe_draw():
 	var lighting=game.campaign.home_lighting
 	var key="entry_light" if game.phase=="playing" else "room_lights"
 	var light_peak=lighting.warming and elapsed>measurements.get(key+"_peak_ms",-1)
-	if elapsed>longest_draw or light_peak:
+	var slow=profile_entry and elapsed>=100 and (slow_draws.size()<8 or elapsed>slow_draws.back().elapsed_ms)
+	if elapsed>longest_draw or light_peak or slow:
 		var change={}
 		for kind in counts: change[kind]=counts[kind]-previous_pipelines[kind]
 		var sample={"from":previous_stage,"to":stage,"pipeline_delta":change,"capture_ms":capture_ms,"end_ms":now-started,"elapsed_ms":elapsed}
@@ -63,6 +67,10 @@ func observe_draw():
 				sample.shadow_calls=target.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 			measurements[key+"_peak"]=sample
 			measurements[key+"_peak_ms"]=elapsed
+		if slow:
+			slow_draws.append(sample)
+			slow_draws.sort_custom(func(a,b): return a.elapsed_ms>b.elapsed_ms)
+			if slow_draws.size()>8: slow_draws.pop_back()
 		if elapsed>longest_draw:
 			longest_draw=elapsed
 			measurements.longest_frame=sample
@@ -236,6 +244,7 @@ func run():
 	RenderingServer.frame_pre_draw.disconnect(entry_before_draw)
 	RenderingServer.frame_post_draw.disconnect(observe_draw)
 	loader.progress.value_changed.disconnect(measure)
+	for sample in slow_draws: print("ENTRY_FRAME ",JSON.stringify(sample))
 	if entered:
 		await shot("apartment")
 		if "--controls" in args: await control_checks(game.campaign)

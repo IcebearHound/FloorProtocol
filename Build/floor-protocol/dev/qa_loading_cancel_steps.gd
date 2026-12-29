@@ -201,6 +201,8 @@ func run():
 		if not failures.is_empty(): break
 	if failures.is_empty():
 		var warm_map
+		var paused_floor
+		var fittings
 		if prepared and not game.facility_ready:
 			# The last cancellable frames build the shared equipment, after
 			# the street is ready but before the game has created the roster.
@@ -210,10 +212,22 @@ func run():
 				await process_frame
 			warm_map=loading.prepared_map
 			check(loading.startup_complete and is_instance_valid(warm_map) and loading.busy and not game.facility_ready,"reached the final entry handoff")
+			paused_floor=game.world.staged_floor
+			if check(is_instance_valid(paused_floor),"floor attached before binding"):
+				while loading.busy and paused_floor.binding<paused_floor.Binding.PLANT and Time.get_ticks_msec()<deadline:
+					await process_frame
+				fittings=paused_floor.get_node_or_null("WardService")
+				check(paused_floor.binding==paused_floor.Binding.PLANT and is_instance_valid(fittings) and not paused_floor.has_node("FacilityJoinery"),"interrupt after fittings, before department joinery")
 			loading.back_out()
 			await process_frame
 			check(not loading.busy and not loading.visible and not game.ui_block and game.players.is_empty() and not FileAccess.file_exists(game.campaign.model.save_path),"leaving the handoff creates no player or save")
+			if is_instance_valid(paused_floor):
+				check(paused_floor.binding==paused_floor.Binding.PLANT and not paused_floor.is_visible_in_tree() and not paused_floor.can_process(),"retired entry leaves the staged floor dormant")
 		await loading.begin(false)
+		if is_instance_valid(paused_floor):
+			check(game.facility_ready and game.world.staged_floor==null and paused_floor.binding==paused_floor.Binding.DONE,"restart finishes the interrupted binding")
+			check(paused_floor.get_node_or_null("WardService")==fittings and paused_floor.has_node("FacilityJoinery") and game.world.dressing.lockers.size()==5,"resume preserves fittings and completes the floor")
+		elif warm_map!=null: check(false,"restart lost the staged floor")
 		if source_shell!=null:
 			check(loading.resources.get(loading.PACKAGE)==source_shell,"restart reuses the drained source shell")
 		if warm_map!=null: check(game.campaign.map==warm_map,"restart uses the same warmed map")
