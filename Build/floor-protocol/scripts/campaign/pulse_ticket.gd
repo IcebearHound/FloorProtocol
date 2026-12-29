@@ -380,7 +380,11 @@ static func strip(h,s,m,p):
 		h.rect(Rect2(42,152,382*clampf((s.game.state.elapsed-m.at)/7.,0,1),2),Sun)
 		if m.cycle==1:
 			h.rect(Rect2(458,659,524,76),Night)
-			center(h,Vector2(720,688),"「我只有一个人。别信另一张脸。」",20,Milk)
+			# The first train brought us to the shelter. This ticket is the
+			# return favour, not another invitation to board the same train.
+			var helped=s.game.campaign.public.get("five_day",{}).get("items",{}).get("medical_card",false)
+			var memory="那天她递给我一张伤情卡。这次，换我递票。" if helped else "「我只有一个人。别信另一张脸。」"
+			center(h,Vector2(720,688),memory,20,Milk)
 			center(h,Vector2(720,718),"102   /   林护士",16,Mint)
 
 static func cancelled(h,m):

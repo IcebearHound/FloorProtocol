@@ -11,19 +11,35 @@ const CARE=[
 ]
 
 static func brief(view: Dictionary,key: String) -> Array:
+	var facts=view.get("evidence",{})
+	var f=view.get("five_day",{})
 	if view.get("stage","")=="morning":
-		if key=="alarm": return ["追查冒名者","敲门时陈医生在隔离区，\n早餐名单上却多了一个你。"]
-		if key=="morning_log": return ["核实医生行踪","有人冒用你的登记号。\n门外自称陈医生的又是谁？"]
-		if key=="meal":
-			if view.evidence.has("morning_echo"): return ["核实餐票","昨晚只有十二人，\n门下却塞进了你的十三号票。"]
-			return ["核对早餐人数","昨晚登记了十二人，\n今早也该按同一份名单配餐。"]
-		return ["辨认门外的人","陈医生这时应该在隔离区，\n门外却有人自称是他。"]
+		match key:
+			"alarm":
+				if facts.has("morning_bowl"): return ["问值守台","陈医生没离开隔离区。\n那只画圈的碗，有人来领吗？"]
+				if facts.has("morning_stub"): return ["问值守台","陈医生没离开隔离区。\n餐票在手里，谁还能用这个号？"]
+				return ["联系值守台","敲门时陈医生在隔离区。\n早餐名单上又多了一个你。"]
+			"morning_log":
+				return ["查清八点二十的事","第十三份早餐用了你的号。\n那时，陈医生真在门外吗？"]
+			"meal":
+				if facts.has("morning_echo"): return ["核对餐票","昨晚只有十二份。\n门下这张却是你的十三号票。"]
+				if facts.has("morning_log"): return ["回配餐台","陈医生在隔离区。昨晚那张票\n还在，先去对一对名字。"]
+				return ["核对早餐名单","昨晚是十二份。配餐员说，\n早饭还按同一张单子领。"]
+		if facts.has("medic"): return ["认一认门外的人","陈医生说过，八点去隔离区。\n现在八点二十，门外却是他的声音。"]
+		return ["听听门外的动静","有人自称陈医生，想让你开门。"]
 	match key:
-		"register": return ["办理入住","行李要寄存，凭清单才能取回。"]
-		"medical": return ["接受入区体检","撤离途中有人受伤，\n医生要检查伤口。"]
-		"meal": return ["领取晚餐","体检结束了，先吃饭再去寝室。"]
-		"safe_meal_table": return ["吃完晚餐","饭领到了，吃完就能去寝室。"]
-	if view.get("sleep_scene",{}).has("safe07_points"): return ["安心过夜","门禁已锁，走廊有人值守。"]
+		"register":
+			if "E-02" in f.get("history",[]): return ["抵达 SAFE-07","清晨上的车，下车时天都黑了。\n签收时，给自己留一份清单。"]
+			return ["办理入住","行李要寄存，凭清单才能取回。"]
+		"medical":
+			if f.get("items",{}).get("medical_record",false): return ["让陈医生看伤","车站收了伤情记录。\n进寝室前，医生还得逐人检查。"]
+			return ["接受入区体检","去寝室前，陈医生要逐人检查。"]
+		"meal":
+			if facts.has("medic"): return ["先吃口热饭","明早八点陈医生去隔离区。\n有事还能找林护士。"]
+			return ["领取晚餐","体检结束了，先吃饭再去寝室。"]
+		"safe_meal_table": return ["吃完晚餐","配餐员让你把单子收好。\n明早还得用。"]
+	if view.get("sleep_scene",{}).has("safe07_points"): return ["安心过夜","门禁落锁，走廊里有人值守。"]
+	if facts.has("meal"): return ["按床号找寝室","腕带和餐票上是同一个号。\n今晚这批人，一共十二位。"]
 	return ["安顿下来","接待区按床号安排今晚的住处。"]
 
 static func point(key: String,place: String,text: String) -> Dictionary:

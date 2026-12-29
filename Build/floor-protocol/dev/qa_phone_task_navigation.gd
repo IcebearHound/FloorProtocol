@@ -1,5 +1,5 @@
 extends SceneTree
-## Diagnostic scenarios use isolated saves and never complete story actions.
+## A disposable host and actual handset. Reading the conversation is an action.
 class IsolatedGame extends "res://scripts/game.gd":
 	func _load_settings(_path: String="user://preferences.cfg"): super._load_settings("user://qa-phone-task-navigation.cfg")
 	func save_settings(_path: String="user://preferences.cfg"): super.save_settings("user://qa-phone-task-navigation.cfg")
@@ -77,8 +77,12 @@ func run():
 	stage("D1-02")
 	var source=c.State.new()
 	source.data=c.model.data.duplicate(true)
+	var reply="维修单尾号 "+source.data.five_day.codes.repair
+	c.State.FiveDay.publish_story_sms(source,"D1-01/repair_reply","周师傅 · 通讯录",reply)
 	c.State.FiveDay.enter(source,"D1-02")
 	c.public.five_day.messages=source.data.five_day.messages.duplicate(true)
+	var letters=c.public.five_day.messages
+	check(letters.size()==4 and letters.front().text==reply,"a new sender appends instead of replacing the repair order")
 	check(c.State.FiveDay.tasks(c.public).size()==1 and c.State.FiveDay.tasks(c.public)[0].id=="sms","aunt opening requires only the SMS")
 	check(c.handbook.destination().is_empty(),"aunt SMS has no community landline destination")
 	var markers
@@ -106,6 +110,16 @@ func run():
 	await capture("home")
 	var inbox=c.panel_body.find_child("AuntThread",true,false)
 	check(is_instance_valid(inbox) and "11:02" in inbox.text and phone.time_text()=="11:00","same latest stamp on home and thread even when the clock disagrees")
+	phone.apps.contact=""
+	phone.open("messages",false)
+	await capture("inbox")
+	var senders=phone.apps.contacts().filter(func(person): return person.key.begins_with("npc:"))
+	check(senders.size()==2 and "张阿姨" in senders.front().name and reply in senders.back().preview,"the latest sender leads, with the old reference still in reach")
+	phone.apps.contact="notice"
+	phone.open("messages",false)
+	await capture("summary")
+	check(not c.public.five_day.done.has("sms") and phone.apps.chat_body.get_child_count()>=4,"the combined archive never confirms a private conversation")
+	phone.apps.contact=""
 	phone.open("map",false)
 	var map
 	for node in c.panel.find_children("*","Control",true,false):
@@ -146,6 +160,8 @@ func run():
 	if is_instance_valid(link): await tap_face(link)
 	check(c.handbook.page=="juxin" and phone.apps.contact=="npc:张阿姨 · 通讯录","map shortcut reaches the saved thread")
 	check(c.model.data.five_day.done.has("sms") and c.handbook.destination()=="parcel_desk","the real read advances to the physical parcel stop")
+	check(c.model.data.five_day.messages==letters and c.public.five_day.messages==letters,"the physical-world effect leaves both conversations intact")
+	await capture("aunt-conversation")
 	c.model.data=initial
 	c.close_panel()
 	var mobile_count=0
@@ -204,6 +220,8 @@ func run():
 	await capture("choice")
 	var pins=c.panel_body.find_children("Pin_*","Button",true,false)
 	check(pins.size()==2,"two actual locations rather than one button for every possible reply")
+	var threshold=c.panel_body.find_child("Decision_invitation",true,false)
+	check(is_instance_valid(threshold) and threshold.get_child(0).text=="跨进去，还是往后退？" and not pins.is_empty() and pins[0].name=="Pin_door_302","at the threshold, lead with the way in or out rather than following her there again")
 	if not pins.is_empty():
 		var before=c.public.five_day.branches.duplicate(true)
 		await tap_face(pins[0])

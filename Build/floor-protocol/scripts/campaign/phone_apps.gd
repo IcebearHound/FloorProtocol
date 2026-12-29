@@ -311,9 +311,17 @@ func locate_pet(kind: String):
 	c.handbook.map_focus_request=Vector3.INF
 
 func contacts() -> Array:
-	var result=[{"key":"team","name":"队伍群聊","note":"%s 人在线"%c.game.players.size()},{"key":"notice","name":"社区值守","note":"社区通知与停供提醒"},{"key":"delivery","name":"槐荫配送","note":"订单与送达回执"}]
+	var result=[{"key":"team","name":"队伍群聊","note":"%s 人在线"%c.game.players.size()}]
+	var letters=c.public.get("five_day",{}).get("messages",[])
+	var leads=preload("res://scripts/campaign/phone_notifications.gd").sms_previews(letters)
 	if c.five_day.enabled() and c.public.five_day.event=="D1-01":
 		result.append({"key":c.five_day.phone_intro.CONTACT,"name":"周师傅 · 通讯录","note":"103 · 网络维修"})
+		leads.erase(c.five_day.phone_intro.CONTACT.trim_prefix("npc:"))
+	for name in leads:
+		var last=leads[name]
+		var time_label="第 %d 天  %s"%[int(last.get("day",1)),last.get("time","")]
+		result.append({"key":"npc:"+name,"name":name,"note":time_label,"preview":time_label+"　"+str(last.text).replace("\n"," ")})
+	result.append({"key":"delivery","name":"槐荫配送","note":"订单与送达回执"})
 	for peer in c.game.players:
 		if peer==c.game.multiplayer.get_unique_id(): continue
 		result.append({"key":"peer:"+str(peer),"name":str(c.game.roster.get(peer,{}).get("name",c.game.players[peer].name_tag)),"note":"在线 · 玩家"})
@@ -322,9 +330,7 @@ func contacts() -> Array:
 		var peer=int(message.to) if int(message.from)==c.game.multiplayer.get_unique_id() else int(message.from)
 		var key="peer:"+str(peer)
 		if not result.any(func(item): return item.key==key): result.append({"key":key,"name":str(message.name) if int(message.from)==peer else "玩家 "+str(peer),"note":"离线"})
-	for item in c.public.get("five_day",{}).get("messages",[]):
-		var key="npc:"+str(item.from)
-		if not result.any(func(person): return person.key==key): result.append({"key":key,"name":str(item.from),"note":"短信"})
+	if not letters.is_empty(): result.append({"key":"notice","name":"全部短信","note":"按收到的先后翻看"})
 	for friend in c.social.own.get("friends",[]):
 		var peer=int(friend.get("peer",0))
 		var key="peer:"+str(peer) if peer>0 else "friend:"+str(friend.token)
@@ -410,8 +416,9 @@ func contact_row(parent: Control,person: Dictionary,highlight: bool=false) -> Bu
 	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(summary)
 	var title=text(summary,person.name,19)
-	var subtitle=text(summary,person.note,15,ACCENT if highlight else MUTED)
+	var subtitle=text(summary,person.get("preview",person.note),15,ACCENT if highlight else MUTED)
 	for line in [title,subtitle]:
+		line.clip_text=true
 		line.autowrap_mode=TextServer.AUTOWRAP_OFF
 		line.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	if count>0:
@@ -469,7 +476,7 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 	var key="peer:"+str(peer) if peer>0 else contact
 	if not own: Avatar.add(line,c,key,speaker,38)
 	var column=VBoxContainer.new(); column.size_flags_horizontal=Control.SIZE_EXPAND_FILL; column.add_theme_constant_override("separation",4); line.add_child(column)
-	var stamp=text(column,speaker if contact=="team" else speaker.get_slice(" · ",speaker.get_slice_count(" · ")-1) if speaker.contains(" · ") else speaker,12,MUTED)
+	var stamp=text(column,speaker if contact in ["team","notice"] else speaker.get_slice(" · ",speaker.get_slice_count(" · ")-1) if speaker.contains(" · ") else speaker,12,MUTED)
 	stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if own else HORIZONTAL_ALIGNMENT_LEFT
 	var frame=PanelContainer.new(); frame.name="JuxinMessageBubble"; frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL; column.add_child(frame)
 	var style=StyleBoxFlat.new(); style.bg_color=Color("#694b40") if own else Color("#303136"); style.set_corner_radius_all(16); style.set_content_margin_all(12); frame.add_theme_stylebox_override("panel",style)
@@ -481,7 +488,10 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 	return column
 
 func incoming_sms(item: Dictionary):
-	var column=bubble(str(item.from)+" · "+str(item.time),str(item.text))
+	var stamp=str(item.time)
+	if contact=="notice" or int(item.get("day",1))!=int(c.public.get("day",1)):
+		stamp="第 %d 天  %s"%[int(item.get("day",1)),stamp]
+	var column=bubble(str(item.from).get_slice(" · ",0)+" · "+stamp,str(item.text))
 	if item.get("message_id","")==Prints.KEY: Prints.new().attach(column,c)
 	return column
 
@@ -492,7 +502,6 @@ func refresh_chat():
 	if contact=="notice":
 		var messages=c.public.get("five_day",{}).get("messages",[])
 		for item in messages: incoming_sms(item)
-		c.services.notifications.mark_npc_sms_read(messages)
 	elif contact=="delivery":
 		for order in c.public.get("phone_orders",[]): bubble("槐荫配送",Catalog.title(order.item)+" ×1\n"+c.Delivery.status(order)+" · 实付 ¥%s"%order.price)
 	elif contact.begins_with("npc:"):

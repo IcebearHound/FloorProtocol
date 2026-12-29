@@ -62,6 +62,24 @@ static func undisturbed(view: Dictionary) -> bool:
 		if actor.get("chasing",false) or actor.has("tell") or actor.get("phase")=="pursuit": return false
 	return true
 
+# The sound of a door, a meal shared in silence and the hand on the hatch
+# each need the same space. Keep directions, input cues and danger visible.
+# This is presentation only: do not change availability, timing or saves.
+static func foreground_scene(view: Dictionary) -> bool:
+	if not Rules.active(view): return false
+	var f=view.five_day
+	var world=f.get("world",{})
+	match f.event:
+		"D3-04","D4-03","D5-06": return true
+		"D4-04":
+			if not f.done.has("close"): return true
+		"D3-03":
+			if world.get("pizza",{}).get("active",false) or f.done.has("pack"): return true
+		"D2-02":
+			if not view.get("inbreath",{}).get("dip",{}).is_empty(): return true
+	if not world.get("seventh",{}).is_empty() and not f.done.has("seventh"): return true
+	return not undisturbed(view)
+
 static func progress(view: Dictionary) -> Dictionary:
 	if not Rules.active(view): return {}
 	var f=view.five_day; var event=Rules.current(view)

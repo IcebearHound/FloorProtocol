@@ -1,6 +1,7 @@
 extends RefCounted
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const Brief=preload("res://scripts/campaign/field_brief.gd")
 const Receiver=preload("res://scripts/campaign/handset_call.gd")
 const Print=preload("res://scripts/campaign/archive_print.gd")
 const WatchDesk=preload("res://scripts/campaign/watch_desk.gd")
@@ -17,12 +18,21 @@ func render(apps,page: String):
 	if page in ["messages","shop"] and not apps.phone.online(): apps.text(c.panel_body,"手机离线 · 可以查看已有记录；联网操作需在设置中恢复连接。",15,apps.MUTED)
 	if page=="tasks" and str(f.event) in Workflow.WORK_EVENTS:
 		next_sheet(apps,f)
-		WatchDesk.errands(apps)
 		night_notes(apps)
+		WatchDesk.errands(apps)
 	elif page=="tasks":
-		apps.heading(Rules.field_title(c.public),"第 %d 天 · 行动记录"%int(c.public.day))
-		var choices={}
 		var ordered=c.task_focus.ordered(c)
+		var focus=str(ordered.front().id) if not ordered.is_empty() else ""
+		var brief=Brief.story(f,focus,c.public.get("evidence",{}))
+		# Opening the phone mid-call must not reveal the reply first.
+		apps.heading(brief[0],"第 %d 天 · 行动记录"%int(c.public.day))
+		if not c.in_conversation() and not brief[1].is_empty():
+			apps.text(c.panel_body,brief[1],17,apps.INK)
+		# The threshold changes the decision. Do not bury the way back
+		# below an optional follow-up question that may still be available.
+		if f.event=="D1-02" and f.done.has("threshold"):
+			ordered=ordered.filter(func(t): return t.has("group"))+ordered.filter(func(t): return not t.has("group"))
+		var choices={}
 		for task in ordered:
 			if task.has("group"):
 				if not choices.has(task.group):
@@ -30,9 +40,9 @@ func render(apps,page: String):
 					decision_card(apps,task.group,ordered.filter(func(t): return t.get("group","")==task.group))
 				continue
 			task_row(apps,c.panel_body,f,task,false)
+		night_notes(apps)
 		apps.line_page.shortcut(apps)
 		WatchDesk.errands(apps)
-		night_notes(apps)
 	elif page=="records":
 		records(apps,f)
 	elif page=="shop":
@@ -353,7 +363,11 @@ func decision_card(apps,group: String,options: Array):
 	body.name="Decision_"+group
 	body.add_theme_constant_override("separation",10)
 	c.panel_body.add_child(body)
-	apps.text(body,Rules.DECISIONS.get(group,"现场决定"),20)
+	var question=Rules.DECISIONS.get(group,"现场决定")
+	if group=="invitation" and f.done.has("threshold"):
+		question=Rules.task_instruction(c.public,{},c.game.local_player.peer_id)
+		options=options.filter(func(t): return t.station=="aunt_threshold")+options.filter(func(t): return t.station!="aunt_threshold")
+	apps.text(body,question,20)
 	if group=="broadcast_choice":
 		if not f.done.has("archive"):
 			route_pin(apps,body,"有线扩音端","five_wired_speaker","按 Q 对照白天的通告")

@@ -133,6 +133,10 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 		var physical=task.duplicate(true); var night=data.five_day.get("world",{}).get("night",{})
 		physical.title=("查看后门玻璃与加固框" if night.get("broken",false) else "留意后门附近的动静") if task_id=="breach" else "留意车库内的动静" if night.get("started",false) else "和队友留在屋内，查看车库内门"
 		return physical
+	if event=="D3-06" and task_id=="wrap":
+		var wrap=task.duplicate()
+		wrap.title=ACTION_WORDS["D3-06/wrap"]
+		return wrap
 	if event=="D4-02" and task_id=="water":
 		var shortage=Run.parts_missing(data)
 		if shortage<=0: return task
@@ -190,9 +194,9 @@ static func available_rows(data: Dictionary,station: String="") -> Array:
 	var result=[]
 	for task in current(data).tasks:
 		if (not station.is_empty() and task.station!=station) or not available(data,task): continue
-		# A teammate can still make the call. Don't send someone who has
-		# just opened the door upstairs to the computer during the chase.
-		if station.is_empty() and data.five_day.event=="D4-01" and task.id in ["escape","slit"]:
+		# Keep the call available at the handset for a second player, but
+		# never make it the escapee's next destination.
+		if station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]:
 			result.push_front(task)
 		else: result.append(task)
 	return result
@@ -242,12 +246,11 @@ const ACTION_WORDS={
 	"D1-03/window":"看看侧窗的玻璃碎在哪一边",
 	"D1-04/incoming":"Tab　查看陌生来电",
 	"D1-04/callback":"挂断，用通讯录里的社区号码回拨",
-	"D1-04/checkout":"核对两台摄像头的订单，缺玻璃就一起订",
 	"D1-05/map":"标出便利店和回家的路",
 	"D1-05/rest":"回自己的卧室上床休息",
 	"D2-01/station":"自己拨快递站，问包装和单号",
-	"D2-01/escape":"全员回屋，把假快递关在门外",
-	"D2-01/real_label":"核对灰纸箱上的单号",
+	"D2-01/escape":"全员回屋，把来人关在门外",
+	"D2-01/real_label":"到台阶上，核对箱子的单号",
 	"D2-01/glass":"拆下木板，换上新玻璃",
 	"D2-02/ticket":"去洗衣房接过外套和取衣票",
 	"D2-02/load":"把外套放进 04 号洗衣机",
@@ -284,9 +287,10 @@ const ACTION_WORDS={
 	"D3-02/kit":"收好医疗包、图示卡和护士站频道",
 	"D3-03/gather":"去小满披萨，找个靠窗的座位",
 	"D3-03/pack":"店主给你留了一盒披萨",
-	"D3-03/window":"门口有脚步声，去看看",
+	"D3-03/window":"到窗边看看街口",
 	"D3-04/arrive":"跟着人群跑回东门","D3-04/track":"从黄把手这头推开车",
 	"D3-04/close":"转动门内的绞盘","D3-04/lock":"关紧绞盘旁的小门",
+	"D3-06/wrap":"用车库的包装布裹紧污染物",
 	"D3-06/dispose":"把包裹放进院里的铁桶",
 	"D3-06/seventh":"去楼梯转角，推开白门",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
@@ -386,8 +390,8 @@ const RESULTS={
 	"D2-01/reject":"没接他的保温箱","D2-01/open":"门开了","D2-01/escape":"隔在门外了",
 	"D2-01/real_label":"灰纸箱，尾号对上了","D2-01/receive":"纸箱拿回来了","D2-01/entry_camera":"门前有画面了",
 	"D2-01/side_camera":"侧院有画面了","D2-01/shards":"碎玻璃扫干净了","D2-01/glass":"新玻璃装好了",
-	"D2-02/ticket":"04 号 · 外套在手里","D2-02/load":"滚筒转起来了","D2-02/cloth":"拿到了帆布",
-	"D2-02/admin":"她还在柜台","D2-02/voice":"刚才那句话……","D2-02/latch":"门闩扣紧了",
+	"D2-02/ticket":"04 号 · 外套在手里","D2-02/load":"滚筒转起来了","D2-02/cloth":"04 号帆布，蓝边缝歪了",
+	"D2-02/admin":"她还在柜台","D2-02/voice":"门后有人在学我说话","D2-02/latch":"门闩扣紧了",
 	"D2-02/wedge":"拿到了门楔",
 	"D2-03/register":"窗口留了电源","D2-03/cart":"电源箱送到了","D2-03/tag":"插头没接上",
 	"D2-03/empty":"人走了，声音还在","D2-03/isolate":"隔离栅已落下","D2-03/power":"电源和配件到手了",
@@ -403,7 +407,7 @@ const RESULTS={
 	"D3-02/cargo":"绑带扣好了","D3-02/trolley":"车已停稳","D3-02/lane":"担架过去了",
 	"D3-02/label":"签收号和箱签对上了","D3-02/wheelchair":"病人已到观察区","D3-02/door":"隔离门关好了",
 	"D3-02/extension":"家属在另一个区","D3-02/surface":"桌子清好了","D3-02/supplies":"密封袋拆开了",
-	"D3-02/record":"已记下时间","D3-02/kit":"护士站留了联络方式",
+	"D3-02/record":"学会了填受伤时间","D3-02/kit":"收好医疗包和护士站的图示卡",
 	"D3-03/gather":"坐下了","D3-03/share":"体力恢复了","D3-03/pack":"披萨装好了",
 	"D3-03/window":"看清了街上的动静",
 	"D3-04/survivor":"她站起来了","D3-04/arrive":"他们来了","D3-04/track":"门轨空了",
@@ -415,7 +419,7 @@ const RESULTS={
 	"D3-05/shutter":"卷帘门锁好了","D3-05/inner_check":"内门框查过了","D3-05/inner_fit":"内门螺栓装好了",
 	"D3-05/inner_test":"内门插销弹回来了","D3-05/inner":"车库内门锁好了","D3-05/weakness":"拍下了玻璃旁的锁扣",
 	"D3-05/release":"锁罩锈穿了，留了张照片","D3-05/rest":"躺下了",
-	"D3-06/breach":"后门那边有响动","D3-06/chicken":"插销断了，只出来一只鸡","D3-06/wrap":"帆布裹严了",
+	"D3-06/breach":"后门那边有响动","D3-06/chicken":"插销断了，只出来一只鸡","D3-06/wrap":"用车库的包装布裹好了",
 	"D3-06/dispose":"容器盖紧了","D3-06/shutter":"卷帘门抵住了","D3-06/glass":"后门破口暂时封住了",
 	"D3-06/bolt":"断插销换好了","D3-06/rest":"重新躺下了","D3-06/face":"玻璃上留了道擦痕",
 	"D4-01/ask":"门口有三个人","D4-01/callback":"接通了社区","D4-01/camera":"核对了门前录像",
@@ -428,7 +432,7 @@ const RESULTS={
 	"D4-02/board_bath":"二楼卫生间外窗已封","D4-02/board_latch":"后门锁片扣紧了","D4-02/board_release":"外面的锁罩换好了",
 	"D4-02/windows":"最后一处也固定好了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座","D4-02/lure":"试响完毕，机器狗已归位",
-	"D4-02/cache":"封好储备箱","D4-02/rest":"睡下了",
+	"D4-02/cache":"储备箱封好了","D4-02/rest":"睡下了",
 	"D4-03/wake":"醒了，敲击声还在","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
 	"D4-04/fixed":"楼下的警报响了","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
 	"D4-04/handoff":"楼下的警报停了","D4-04/outside":"最后一个也出去了","D4-04/distance":"它们到了北巷",
@@ -469,6 +473,8 @@ static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) ->
 	return RESULTS.get(event+"/"+str(task.id),task.title)
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
+	if data.five_day.event=="D1-04" and task.id=="checkout":
+		return "订两台摄像头和量好的侧窗玻璃" if data.five_day.branches.get("broken_window",false) else "订两台摄像头，一台照前门，一台照侧院"
 	if data.five_day.event=="D4-02":
 		if task.id=="pickup" and Run.waiting(data.five_day) and not data.five_day.done.has("food"):
 			return "到驿站领设备包和面包"
@@ -633,11 +639,11 @@ static func field_title(data: Dictionary) -> String:
 	const TITLES={
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
-		"D3-01":"染血的领条","D3-02":"门的两边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
-		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"侧院引导",
+		"D3-01":"门外的领条","D3-02":"门的两边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
+		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"楼下的铃声",
 		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"失电区段","D5-04":"最后一间房",
-		"D5-05":"提前到站","D5-06":"脚下的敲门声","D5-07":"等天亮",
-		"E-01":"黄线以外","E-02":"末班车"
+		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
+		"E-01":"清晨六点","E-02":"黄线那边"
 	}
 	return TITLES.get(event.get("id",""),event.get("title",""))
 
@@ -785,9 +791,6 @@ static func settle_rear_photo(model) -> Dictionary:
 # particular a tick confirms a question was asked, not a caller's identity.
 const TASK_LABELS={
 	"D1-01/wifi_check":"检查住宅网络","D1-01/data_pack":"开通报修流量","D1-01/repair_sms":"联系周师傅报修",
-	"D1-02/question":"询问张阿姨的返程时间","D1-02/pressure":"追问短信中的交代","D1-02/excuse":"婉拒进屋邀请",
-	"D2-04/call":"接听周师傅的电话","D4-02/route":"核对巡查记录和现场监控","D4-02/lure":"试响警报，收回机器狗",
-	"D4-04/signal":"把来客引离住宅","E-02/arrive":"抵达 SAFE-07"
 }
 const UNSAFE_CHOICES=["D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open","D2-01/open","D4-01/open","D5-05/cross"]
 
@@ -807,7 +810,8 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	if task.has("group"): f.branches[task.group]=task_id
 	f.holds.erase(task_id)
 	var effects=apply_effects(model,event_id,task_id,who)
-	var message=task_receipt(event_id,task,f)
+	var outcome=task_receipt(event_id,task,f)
+	var message=outcome
 	var bounty=BOUNTIES.get(event_id+"/"+task_id,[])
 	if not bounty.is_empty() and not f.failed and int(who.id)>0 and not model.wallet_actor.is_empty():
 		model.data.funds+=bounty[1]
@@ -816,7 +820,7 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 		message+="  ·  "+bounty[0]+" +¥"+str(bounty[1])
 	if event_id=="D4-02" and task_id in ["food","water"]:
 		message=f.counter_sale.text
-	model.record_activity(current(model.data).title,task.title,int(who.id),str(task.station))
+	model.record_activity(field_title(model.data),message,int(who.id),str(task.station))
 	var finished=not f.failed and complete(model.data)
 	if finished:
 		var next=advance_event(model)
@@ -824,9 +828,9 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	# Commit, not the HUD snapshot, is the common edge for phone, physical
 	# and automatic tasks. An unsafe choice starts a chase, not a success.
 	var path=event_id+"/"+task_id
+	# Send the actual outcome before a new beat can replace its context.
 	if not f.failed and path not in UNSAFE_CHOICES:
-		var title=catalog()[event_id].title if finished else task.title
-		model.task_completed.emit(TASK_LABELS.get(path,title),int(who.id))
+		model.task_completed.emit(TASK_LABELS.get(path,message if bounty.is_empty() else outcome),int(who.id))
 	return result(true,message,effects)
 
 static func advance_event(model) -> String:
@@ -931,19 +935,31 @@ static func enter(model,event_id: String):
 	if event_id=="D5-06":
 		f.pressure=0.0; f.grace=5.0+(Tape.EXTRA_SECONDS if Tape.rescued(f) else 0.0)
 	if event_id=="D1-05": model.data.home_tasks.evening_blackout=true; model.data.home_tasks.blackout_at=model.data.total_time
-	if event_id=="D1-02":
-		f["messages"]=[{"from":"张阿姨 · 通讯录","day":1,"time":"11:00","text":"在家吗？帮阿姨拿个快递好不好，我还在城西这边照顾人，今天回不去了"},{"from":"张阿姨 · 通讯录","day":1,"time":"11:01","text":"取件码 "+f.codes.parcel},{"from":"张阿姨 · 通讯录","day":1,"time":"11:02","text":"先放你家啊，别搁我门口。谢谢啦"}]
 	match event_id:
+		"D1-02":
+			# Append to the original exchange with Zhou. These are the three
+			# sender stamps, not the time the messages arrived on this handset.
+			var inbox: Array=f.get("messages",[])
+			var sender="张阿姨 · 通讯录"
+			if not inbox.any(func(note): return note.get("from","")==sender):
+				inbox.append_array([
+					{"from":sender,"day":1,"time":"11:00","text":"在家吗？帮阿姨拿个快递好不好，我还在城西这边照顾人，今天回不去了"},
+					{"from":sender,"day":1,"time":"11:01","text":"取件码 "+f.codes.parcel},
+					{"from":sender,"day":1,"time":"11:02","text":"先放你家啊，别搁我门口。谢谢啦"}
+				])
+				f.messages=inbox
 		"D1-05":
-			if "D1-04" in f.history and model.data.home_tasks.get("evening_blackout",false): publish_story_sms(model,"D1-05/zhou_blackout","周师傅 · 通讯录","街区低压线路出了故障，抢修时间还没定。便利店正用应急电源营业，需要照明可以去那里。")
-			publish_story_sms(model,"D1-05/watch_light","社区值守","想请你顺路看看，北门外还有哪盏灯亮着。商店里点「社区用车」，到 101 车库前取平衡车，骑到便利店前停稳。回执算一趟巡线费。")
+			if "D1-04" in f.history: publish_story_sms(model,"D1-05/zhou_blackout","周师傅 · 通讯录","别摸电闸，咱这一排都黑了。北门外许店长那儿还有电。趁他没打烊，去备支手电吧。")
+			publish_story_sms(model,"D1-05/watch_light","社区值守","巡线招募 · 自愿。商店「社区用车」订平衡车，到 101 车库前取车。出北门，在便利店前停稳，凭回执领巡线费。")
+		"D2-02":
+			if "D2-01" in f.history: publish_story_sms(model,"D2-02/laundry","社区值守","洗衣房缺人，能帮忙洗件外套吗？还有一块干净帆布，想请你先收着。医院也在找布，愿意给的话，记得先看领条。")
 		"D2-03":
-			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚可能再次停电。加油站设有临时应急用品领取点，凭社区预约登记领取便携电源。")
-			publish_story_sms(model,"D2-03/watch_power","社区值守","西门到加油站这段还没人跑过。商店有双座摩托车，愿意探路的话在外场停稳回个信。单人也能走，有同伴就捎一程。")
+			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚可能还要停电。你家新装的监控别断了，给你留了台便携电源。去加油站窗口领，回来先充满。")
+			publish_story_sms(model,"D2-03/watch_power","社区值守","巡线招募 · 自愿。商店「社区用车」有双座摩托，走西门，到加油站外场停稳，凭回执领巡线费。")
 		"D3-05":
-			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","明日可预约领取本地应急设备")
+			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","东门今晚不开了。请先守好自家的门。明早驿站能留货，等社区确认哪条路能走，再出门。")
 		"D5-02":
-			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","你家底下那条检修道，能通到地铁。蓝图在车库的红柜子里。拉最底下那层。")
+			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","刚查了旧图，你家脚下就有条检修道通地铁。车库红柜子最底下有份蓝图。先把路认清，等正式通知。")
 	close_other_exits(model.data)
 	model._checkpoint()
 
@@ -962,6 +978,10 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D1-02/sms":
 			evidence(model,"aunt_sms","通讯录：张阿姨 · 三条带时间戳短信","我在城西，今天回不去。取件码 "+f.codes.parcel+"。先放你家，别放101门口。")
 		"D1-02/parcel": items.parcel=true
+		# The optional inspection can precede several different choices.
+		# A later journal entry must not infer what we saw from how we left.
+		"D1-02/threshold": f.branches.saw_cup=true
+		"D2-01/label": f.branches.saw_food_label=true
 		"D1-02/private_call": evidence(model,"aunt_callback","拨打原通讯录号码","张阿姨在城西，今天回不来。她让你先把包裹放在自己家。")
 		"D1-02/accuse","D1-02/speaker","D1-02/enter": f.branches.aunt_exposed=true; effects.append("pursuit:aunt")
 		"D1-02/store": items.parcel_stored=true
@@ -989,9 +1009,11 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true
 		"D2-03/charge": f.branches.backup_charged=true
 		"D2-04/light": effects.append("pursuit:alley")
-		"D2-04/seventh": evidence(model,"red_cord","楼梯转角 · 喜门","她先低的头。我回了礼，抬头时，她已经站在我面前。手腕上多了一根红绸。")
-		"D3-06/seventh": evidence(model,"hot_rice","第七席 · 白门","两碗饭，只一碗冒着热气。把那双筷子横放回去，才看清席签上写着「当值人」。")
-		"D4-04/seventh": evidence(model,"cut_shadow","灯影戏 · 戏门","我走开以后，影子还在幕上行礼。剪断那根红线，它才跟我回了家。")
+		"D2-04/seventh": evidence(model,"red_cord","楼梯转角 · 喜门","她先低头。我学着她的样子，弯腰回了一礼。再抬头，她已经站在面前了。手腕上多了一根红绸。")
+		"D3-06/seventh": evidence(model,"hot_rice","第七席 · 白门","两碗饭，一碗还是热的。把筷子横放回去，我才看清第七席的席签。没写名字，只写了「当值人」。")
+		"D4-04/seventh":
+			var bow="和我在喜门回的那一礼，一模一样。" if model.has_fact("five_red_cord") else ""
+			evidence(model,"cut_shadow","灯影戏 · 戏门","我走开以后，影子还在幕上行礼。"+bow+"剪断红线，它才肯走。")
 		"D3-01/hospital": evidence(model,"hospital_callback","医院总机转护士站","林护士认得 H03-17。来人早上搬过伤员，白衣服还没换。她说，只收干净帆布，放在门外就行。")
 		"D3-01/place": items.cloth=false
 		"D3-02/kit": items.medical_kit=true; items.medical_card=true; items.nurse_channel=true
@@ -1050,7 +1072,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-07/dress": f.injury.treated=true; items.medical_kit=false
 		"D5-07/record": items.medical_record=true; evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d，前臂咬伤，已使用密封用品包扎；交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
 		"E-01/radio": evidence(model,"dawn_broadcast","电池收音机正式频道","06:00，第"+f.codes.batch+"批，维护段"+f.codes.section+"，黄线后先核验。当次识别信息："+f.codes.answer+"。目的地SAFE-07。")
-		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","当前停靠列车，目的地SAFE-07，开放车厢与现场一致。")
+		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","目的地 SAFE-07。抄下车号和开放车厢，留着到站台上比对。")
 		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","实际列车停在轨道上，目的地与车厢编号已和终端交叉核对。")
 	return effects
 

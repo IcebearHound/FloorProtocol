@@ -1132,7 +1132,7 @@ func settle_rear_photo():
 	if not response.is_empty():
 		publish_finished_task("D3-05","weakness",{"id":0,"station":"back_door"},response)
 
-func publish_finished_task(event: String,task: String,who: Dictionary,response: Dictionary):
+func publish_finished_task(event: String,task: String,who: Dictionary,_response: Dictionary):
 	if task=="rest" and not preparation.sleep.pending().is_empty():
 		c.model.data.five_day.world.preparation.sleep={}
 	if who.has("optical_pair"):
@@ -1150,19 +1150,13 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		var routed=feedback.record(c.model,event,task,line,who,physical_key(str(who.station)))
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
-		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		# In the opening, the milestone and live reply already acknowledge
-		# these actions. A separate seven-second toast outlives the question
-		# and can contradict the next instruction after the call.
-		var opening_receipt=event in ["D1-01","D1-02","D1-03"]
-		if actor>0 and not spoken_call and not opening_receipt and not (event=="D4-04" and task.begins_with("sweep_")) and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken","D4-02/food","D4-02/water","D4-02/pickup","D4-02/order","D4-02/fetch","D4-02/lure"]:
-			c.send_message(int(who.id),response.text,"activity")
+		# Feedback belongs to the scene. A second seven-second toast would
+		# follow the player across the cut, on top of the next instruction.
 	else:
 		c.model.data.five_day["last_line"]=line
 		c.model.data.five_day["last_line_kind"]="dialogue" if not line.is_empty() else "activity"
 		if not line.is_empty():
 			c.model.record_dialogue(speaker(event),line,int(who.id),physical_key(str(who.station))); c.send_message(int(who.id),line)
-		else: c.send_message(int(who.id),response.text,"activity")
 	initialize_event()
 	if event in ["D5-06","D5-07"] and c.model.data.five_day.event!=event:
 		c.remember_members(); c.model._checkpoint()
@@ -1968,8 +1962,6 @@ func apply_world_effect(event: String,task: String,who: Dictionary):
 		"D1-03/measure":
 			world.window["measurement"]=[snappedf(window.frame_bounds.size.z,.01),snappedf(window.frame_bounds.size.y,.01)]
 		"D2-01/shards": world.window.clean=true
-		"D1-02/sms":
-			f["messages"]=[{"from":"张阿姨 · 通讯录","day":1,"time":"11:00","text":"在家吗？帮阿姨拿个快递好不好，我还在城西这边照顾人，今天回不去了"},{"from":"张阿姨 · 通讯录","day":1,"time":"11:01","text":"取件码 "+f.codes.parcel},{"from":"张阿姨 · 通讯录","day":1,"time":"11:02","text":"先放你家啊，别搁我门口。谢谢啦"}]
 	if event=="D1-02" and task!="parcel": invitation.effect(task,who)
 	visitors.effect(event,task,who)
 	laundry.effect(event,task,who)
@@ -2250,6 +2242,6 @@ func dialogue(event: String,task: String) -> String:
 		"D2-01/ask": return "快递。开下门。摄像头，两个。"+("还有块玻璃，都这儿了。" if c.model.data.five_day.order.glass else "都这儿了。")
 		"D2-01/label": return "旧食品面单：速冻披萨。\n门外：箱子是借的。隔着门哪看得清，你开一下。"
 		"D2-01/station": return "到你门口了？不对吧，送件的刚走。你那件是个灰纸箱，尾号 "+codes.order+"。你再看看。"
-		"D2-01/real_label": return "灰纸箱 · House · 尾号 "+codes.order+"。包装、单号与原站点记录一致。"
+		"D2-01/real_label": return "台阶上的灰纸箱，尾号 "+codes.order+"。昨晚的订单上也是这个号。"
 		"D2-01/receive": return "配送箱已收好，摄像头与订购物资已入库。"
 	return ""

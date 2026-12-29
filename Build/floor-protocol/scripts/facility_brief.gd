@@ -22,11 +22,12 @@ static func for_job(job: Dictionary,s: Dictionary) -> Array:
 			if s.get("elevator_called",false): return ["乘电梯撤离","所有人进轿厢后才能出发。"]
 			if s.get("case_delivered",false): return ["乘电梯撤离","读卡器已收下出楼档案。"]
 			return ["办理撤离","读卡器收到档案才会放行。"]
-		"campaign_manifest": return ["核实撤离名单","走维护道要先核对转运名单。"]
+		"campaign_manifest": return ["核实转运名单","早餐单上多了一个人。\n谁能走维护道，得看原件。"]
 		"campaign_service":
 			if not s.power_done: return ["打通维护道","主配电还没恢复。"]
 			if not s.wing_relays.get("relay_pump",false): return ["打通维护道","泵房旁路还没接通。"]
-			return ["从维护道撤离","名单已核对，泵房旁路已接通。"]
+			if not s.get("campaign_manifest",false): return ["核实转运名单","泵房通了，还差档案室的原件。"]
+			return ["从维护道撤离","原件对过了，泵房旁路也通了。"]
 		"facility_inlet","facility_outlet","relay_pump":
 			if not s.get("power_done",false): return ["重启泵房","水泵和阀门需要先恢复供电。"]
 			if not s.facility_done.get("facility_inlet",false): return ["重启泵房","进水没关，管道就没法泄压。"]

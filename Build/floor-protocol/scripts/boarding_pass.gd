@@ -41,7 +41,7 @@ static func brief(m: Dictionary,key: String) -> Array:
 		if m.has("escort"): return ["登记本人脉搏","得先有自己的脉搏才能比对。"]
 		return ["办理登车许可","发车前每位员工都要有签章。"]
 	if m.has("escort") and (key.begins_with("person_n") or key=="choose_nurse"):
-		return ["辨认林护士","几个人长得一样，副票只有一张。"]
+		return ["辨认林护士","脸都一样。手里的副票只有一张。"]
 	if key.begins_with("person_"): return ["核实同行者","同名的人未必有活体签章。"]
 	return ["核对列车","终点、灯组、车窗都要和票面对上。"]
 

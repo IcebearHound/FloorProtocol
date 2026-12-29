@@ -14,6 +14,7 @@ var failures=[]
 var output="user://experience-qa"
 class Runtime extends Node:
 	var practice=true
+	var authority=false
 	var ui_block=false
 	var local_player: Node3D
 func _initialize(): call_deferred("run")
@@ -131,7 +132,12 @@ func run():
 	data.five_day.done.erase("ask")
 	check(receipt.tick(data,.1,true)=="","rollback clears stale completion")
 	data.five_day.history.append("D1-01"); data.five_day.event="D1-02"; data.five_day.done={}
-	check(receipt.tick(data,.1,true).contains("周师傅修网络"),"confirmed transition acknowledges completed event")
+	check(receipt.tick(data,.1,true).is_empty() and "张阿姨" in Brief.story(data.five_day)[1],"the new request replaces the old event title after a cut")
+	data=view("D3-02"); receipt.reset(); receipt.tick(data,0,true)
+	data.five_day.history.append("D3-02"); data.five_day.event="D3-03"; data.five_day.done={}
+	data.five_day.items.medical_kit=true; data.five_day.items.nurse_channel=true
+	var carry=receipt.tick(data,.1,true)
+	check("医疗包" in carry and "护士站" in carry and "门的两边" not in carry,"physical handover survives the cut without a chapter title")
 	receipt.reset()
 	check(receipt.tick(data,.1,true)=="","resume rebaselines without rewards")
 	data.seed+=1; data.five_day.done.sms=true

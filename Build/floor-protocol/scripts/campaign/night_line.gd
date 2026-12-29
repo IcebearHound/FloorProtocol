@@ -88,7 +88,7 @@ static func keepsake(data: Dictionary) -> String:
 
 static func postscript(data: Dictionary) -> String:
 	match keepsake(data):
-		"seam": return "下车时，夏禾把帆布还给了我。红线底下缝着一张小纸条：明天不用来接班了。"
+		"seam": return "下车前，夏禾把那截帆布塞回我手里。挑开红线，里面缝着一张纸条：明天不用来接班了。"
 		"window": return "车窗起雾了。夏禾伸出手，在玻璃上写下自己的名字。这一次，倒影没跟着写。"
 		"office": return "到站后，一〇一又打来电话。我没接。隔着车窗，我看见自己在值班室里拿起了听筒。"
 		"voicemail": return "末班车开出去很久，手机才响。是我自己的号码。留言只有一句：怎么还没来换我？"
@@ -101,7 +101,7 @@ static func register(model):
 	if rescued(f):
 		ending="我划掉了交班簿上冒用我名字的那一行。接待台下钻出个光脚的姑娘。她把笔接过去，签了夏禾。"
 		if f.branches.get("donation")=="donate":
-			ending+=" 脚上裹的帆布，有我家窗帘上那道歪歪扭扭的红线。"
+			ending+=" 她脚上裹着一截帆布。04 号那道缝歪的蓝边上，多了一排红线。"
 	elif f.night_line.get("parcel","")==channel(f,"parcel"):
 		ending="簿上有两个签名，一个是我，一个是夏禾。接待员说昨晚来签字的是同一个人。她没穿鞋。"
 	model.fact("line_receipt","SAFE-07 · 上一位值班员",ending)

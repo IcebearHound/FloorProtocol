@@ -807,6 +807,14 @@ func build_objective_hud(screen: Control):
 
 const FieldBrief=preload("res://scripts/campaign/field_brief.gd")
 
+const StoryFocus=preload("res://scripts/campaign/five_day_experience.gd")
+
+func in_conversation() -> bool:
+	return not actions.talking.is_empty() or not dialogue_audio.current.is_empty() or not dialogue_audio.pending.is_empty()
+
+func scene_has_floor() -> bool:
+	return in_conversation() or StoryFocus.foreground_scene(public) or (State.FiveDay.active(public) and five_day.seventh.in_scene())
+
 func refresh_objective_hud(delta: float=0.0):
 	var home_story=State.FiveDay.active(public)
 	var dial=home_lighting.dial
@@ -844,7 +852,7 @@ func refresh_objective_hud(delta: float=0.0):
 		var coverage=five_day.preparation.surveillance.marked_progress()
 		if not coverage.is_empty():
 			work=coverage
-			brief=FieldBrief.story(public.five_day,"cameras")
+			brief=FieldBrief.story(public.five_day,"cameras",public.get("evidence",{}))
 			# At the tester the socket diagram is already beside the keys.
 			# Keep the heading and bearing; take the strip along when leaving.
 			on_tester=is_instance_valid(icon_hints) and icon_hints.is_visible_in_tree() and not icon_hints.drawn_sites.is_empty()
@@ -872,7 +880,7 @@ func refresh_objective_hud(delta: float=0.0):
 			side_goal=""; work={}
 		if brief.is_empty():
 			var focus=task_focus.current(self).get("id","") if public.five_day.event in Workflow.WORK_EVENTS else ""
-			brief=FieldBrief.story(public.five_day,focus)
+			brief=FieldBrief.story(public.five_day,focus,public.get("evidence",{}))
 		if action.is_empty(): action=goal_text()
 	elif public.stage in SafeGuide.STAGES:
 		var step=safe_guidance()
@@ -881,7 +889,8 @@ func refresh_objective_hud(delta: float=0.0):
 	else: brief=["",""]
 	field_heading.text=brief[0]
 	field_reason.text=brief[1]
-	field_reason.visible=not field_reason.text.is_empty()
+	# Do not print the answer over the person who is about to give it.
+	field_reason.visible=not field_reason.text.is_empty() and not in_conversation()
 	instrument.context(self,home_story,retreat,work,not side_goal.is_empty())
 	objective.text=instrument.action_line(action)+Rest.stream(self)
 	var status=work.get("text","")
@@ -900,7 +909,7 @@ func refresh_objective_hud(delta: float=0.0):
 	task_progress.visible=task_progress_bar.visible and not instrument.has_diagram()
 	task_progress.text=status
 	if task_progress_bar.visible: task_progress_bar.value=100.0*work.fraction
-	var can_present=objective_hud.visible and not paused and not failure and not game.ui_block
+	var can_present=objective_hud.visible and not paused and not failure and not game.ui_block and not scene_has_floor()
 	var wallet=social.wallet_receipt_context() if is_instance_valid(social) else {}
 	var lines=milestones.tick(public,0.0 if paused else delta,can_present,wallet)
 	milestone_receipt.present(lines,milestones)

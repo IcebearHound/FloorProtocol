@@ -281,8 +281,20 @@ func guide() -> Array:
 		return ["楼梯转角","回到家的人  %d / %d"%[count,c.game.players.size()],"等同伴从门里回来"]
 	var title={2:"喜门 · 回礼",3:"白门 · 撤席",4:"戏门 · 还影"}[night]
 	if not inside(p.global_position):
-		var lines={2:"门上写着「恭迎新人」。",3:"昨晚的红绸，今天全白了。",4:"门后有台戏，还差一个人。"}
-		var action="到家中楼梯转角，进"+Rite.NAMES[night]
+		if not in_scene():
+			var facts=c.public.get("evidence",{})
+			var why="后巷安静了。该回家了。"
+			if night==2:
+				match f.get("world",{}).get("backwash",""):
+					"dry": why="回执说影子落在了 04 号机里。\n一路上，我总忍不住低头。"
+					"wet": why="回执说我带错了影子。\n那脚下跟着的是谁？"
+			elif night==3:
+				why="昨晚那根红绸还在腕上。\n转角又亮了。" if facts.has("five_red_cord") else "门刚修好，楼梯上又亮了灯。"
+			elif night==4:
+				why="昨晚那席留给了「当值人」。\n今晚，又轮到谁？" if facts.has("five_hot_rice") else "屋里查过了，只剩楼梯转角。"
+			return ["楼梯转角",why,"回家，去楼梯转角" if night==2 else "查看楼梯转角"]
+		var lines={2:"门上写着「恭迎新人」。",3:"挂红绸的地方，换上了白布。",4:"门后有台戏，还差一个人。"}
+		var action="推开"+Rite.NAMES[night]
 		if at_door(p) and not closed(): action="看着她走到门前"
 		return [title,lines[night],action]
 	var at=room.to_local(p.global_position)
@@ -297,7 +309,9 @@ func guide() -> Array:
 	if night==3:
 		if beat==Rite.ANSWER: return [title,"第七席在来时的门边。","回到门边，横放这双筷子"]
 		return [title,"冷饭留给故人。","取走热饭里的那双筷子"]
-	if beat==Rite.CLAIM: return [title,"我一走，它还在行礼。","走到幕前，剪断红线"]
+	if beat==Rite.CLAIM:
+		var bow="我站直了。它还在回喜门的礼。" if c.public.get("evidence",{}).has("five_red_cord") else "我一走，它还在行礼。"
+		return [title,bow,"走到幕前，剪断红线"]
 	if beat!=Rite.ANSWER: return [title,"幕上空了一个人。","站到灯下正中，面向戏幕"]
 	if not Rite.on_strip(at): return [title,"灯照不到我了。","回到灯下，面向戏幕"]
 	var miss=Rite.mark(f)-at.x

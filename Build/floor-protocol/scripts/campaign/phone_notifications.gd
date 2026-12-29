@@ -3,6 +3,8 @@ const Passbook=preload("res://scripts/campaign/phone_passbook.gd")
 const Records=preload("res://scripts/campaign/record_index.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 const Caps=preload("res://scripts/pad_caps.gd")
+const Experience=preload("res://scripts/campaign/five_day_experience.gd")
+const OPTIONAL_RIDES=["D1-05/watch_light","D2-03/watch_power"]
 const TOAST_MSEC=2800
 const TOAST_GAP_MSEC=600
 const ENTER_SECONDS=.14
@@ -37,6 +39,12 @@ var ring_count=0
 var ring_next=0
 # Keep the record and its captured photograph, but let the voice give away
 # the answer. A fact can be available before the corresponding audio starts.
+const FIELD_RECORDS=[
+	"east_winch","five_aunt_sms","five_dead_line","five_plate","five_blueprint","five_bypass_indicator",
+	"five_laundry_escape","five_fourth_drum","five_red_cord","five_hot_rice","five_cut_shadow","five_filament",
+	"five_tv_baseline","five_wire_notice","five_radio_standby","five_correction","five_dawn_broadcast",
+	"five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return",
+	"morning_bowl","morning_stub","receipt","medic","meal"]
 const CALL_FACTS=["exchange_carbon","exchange_101","five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback","five_rear_detail","five_release_detail"]
 func reset():
 	inbox_filter="全部"; expanded_notice=""; entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
@@ -52,6 +60,7 @@ func clear_toast():
 
 func reading_scene() -> bool:
 	var c=services.c
+	if urgent_scene(c.public): return true
 	if not c.actions.talking.is_empty(): return true
 	var box=c.actions.textbox
 	if is_instance_valid(box) and box.is_visible_in_tree() and not c.dialogue_audio.current.is_empty() and str(box.identity)==str(c.dialogue_audio.current.id): return true
@@ -60,6 +69,9 @@ func reading_scene() -> bool:
 	if c.dialogue_audio.current.get("source_key","") in ["camp_survivor","camp_pursuer_1"]: return true
 	if is_instance_valid(c.game.get("reception")) and c.game.reception.talking: return true
 	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.phone.reserves_header(c.handbook.page))
+
+static func urgent_scene(view: Dictionary) -> bool:
+	return Experience.foreground_scene(view)
 
 func advance_pending():
 	var c=services.c
@@ -207,7 +219,8 @@ func ring(c):
 func observe():
 	var c=services.c; var d=c.public
 	if primed: ring(c)
-	if c.phone_power.preference("quiet"):
+	var busy=urgent_scene(d)
+	if busy or c.phone_power.preference("quiet"):
 		pending.clear()
 		dismiss_toast()
 	var facts=services.facts()
@@ -220,11 +233,11 @@ func observe():
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
 		# The station's physical display and the HUD have already given
 		# the result. Keep the transcript, not a third, full-width popup.
-		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in ["east_winch","five_aunt_sms","five_dead_line","five_plate","five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return","morning_bowl","morning_stub","receipt","medic","meal"]
+		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in FIELD_RECORDS
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	var home_visible=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="terminal"
 	for key in d.get("cameras",{}):
-		push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已安装，打开「家庭」查看状态。","terminal","设备管家",not home_visible)
+		push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已安装，打开「家庭」查看状态。","terminal","设备管家",not home_visible and d.get("five_day",{}).get("event","")!="D2-01")
 	for row in d.get("phone_orders",[]):
 		var status=str(row.get("status","claimed")); var id=str(row.get("id",hash(row)))
 		push("order:"+id+":"+status,"新物品送达" if status in ["station","door"] else "配送进度",preload("res://scripts/campaign/item_catalog.gd").title(row.item)+" · "+c.Delivery.status(row),"messages","槐荫配送")
@@ -267,11 +280,46 @@ func observe():
 		# History can arrive several utterances ahead of the audible caption queue.
 		# Once audible, that line has a single presentation in the scene.
 		push("dialogue:"+str(line.get("id",index)),str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
-	for item in d.get("five_day",{}).get("messages",[]): push(sms_key(item),"新短信 · "+str(item.from),str(item.text),"messages",str(item.from),c.phone_power.level()>0,"npc:"+str(item.from))
+	observe_sms(d.get("five_day",{}).get("messages",[]))
+	# A fresh message can arrive in the very snapshot that starts a chase.
+	# Keep it unread, not queued for a belated interruption on escape.
+	if busy: pending.clear()
 	if c.phone_power.level()<=0: clear_toast()
 	if is_instance_valid(toast) and Time.get_ticks_msec()>toast_until: dismiss_toast()
 	advance_pending()
 	if dirty: dirty=false; save()
+# Choose the lead of a conversation without changing its timeline. A
+# voluntary run is delivered alongside, never instead of, the main request.
+static func sms_previews(messages: Array) -> Dictionary:
+	var leads={}
+	for index in range(messages.size()-1,-1,-1):
+		var note=messages[index]
+		var sender=str(note.from)
+		if leads.has(sender):
+			var latest=leads[sender]
+			if latest.get("message_id","") not in OPTIONAL_RIDES: continue
+			if latest.get("day")!=note.get("day") or latest.get("time")!=note.get("time"): continue
+		leads[sender]=note
+	return leads
+
+func store_sms(note: Dictionary,key: String,preview: bool):
+	if seen.has(key): return
+	var sender=str(note.from)
+	push(key,"新短信 · "+sender,str(note.text),"messages",sender,preview,"npc:"+sender)
+	var entry=entries.front()
+	entry.day=int(note.get("day",entry.day))
+	entry.time=str(note.get("time",entry.time))
+
+func observe_sms(messages: Array):
+	var announced={}
+	for note in messages:
+		var key=sms_key(note)
+		if seen.has(key): continue
+		var sender=str(note.from)
+		var lead=not announced.has(sender) and note.get("message_id","") not in OPTIONAL_RIDES
+		if lead: announced[sender]=true
+		store_sms(note,key,lead and services.c.phone_power.level()>0)
+
 # The three original 101 texts predate message IDs. Their live dictionary
 # order differs from JSON's sorted order, so one read receipt used to become
 # two notifications after reloading. Keep the already saved, sorted key.
@@ -308,7 +356,7 @@ func mark_npc_sms_read(messages: Array):
 		senders["npc:"+str(item.from)]=true
 		var key=sms_key(item)
 		# Reconcile an already stored record before marking the displayed chat read.
-		push(key,"新短信 · "+str(item.from),str(item.text),"messages",str(item.from),false)
+		store_sms(item,key,false)
 		for entry in entries:
 			if str(entry.get("key",""))==key and not entry.get("read",false): entry.read=true; changed=true
 	# The thread is already on screen. Withdraw only those invitations,
@@ -449,6 +497,11 @@ func add_source_icon(parent: Control,page_key: String,person: String,identity: S
 	parent.add_child(icon); return icon
 func visit(thread: Dictionary):
 	var item=thread.items[0]
+	# Only the conversation on screen can mark a burst as read.
+	if not thread.archive and thread.target.begins_with("npc:"):
+		expanded_notice=""
+		open_notification("messages",str(item.person),thread.target)
+		return
 	for row in thread.items: row.read=true
 	save(); services.revision+=1
 	if thread.archive:
@@ -466,6 +519,10 @@ func inbox() -> Array:
 	var groups={}
 	var facts=services.facts()
 	var five=five_day_route()
+	var messages=services.c.public.get("five_day",{}).get("messages",[])
+	var leads=sms_previews(messages)
+	var known={}
+	for note in messages: known[sms_key(note)]=true
 	for item in entries:
 		var key=Records.normalize(str(item.key))
 		if five and key.begins_with("notice:"): continue
@@ -474,8 +531,10 @@ func inbox() -> Array:
 		var target=key if item.page in ["evidence","dialogue"] else ""
 		var title=str(item.title)
 		if key.begins_with("npc-sms:"):
-			target="npc:"+str(item.person)
 			title=str(item.person)
+			archive=not known.has(key)
+			target=key if archive else "npc:"+title
+			group=target
 		if item.page=="evidence":
 			var source=key.trim_prefix("fact:")
 			title=Records.LABELS.get(source,title.trim_prefix("新证据 · "))
@@ -497,6 +556,7 @@ func inbox() -> Array:
 				title=reel.title
 		if not groups.has(group): groups[group]={"title":title,"target":target,"items":[],"archive":archive}
 		groups[group].items.append(item)
+		if known.has(key) and leads.has(title): groups[group]["preview"]=leads[title]
 	return groups.values()
 
 func page(phone):
@@ -517,6 +577,8 @@ func page(phone):
 	var count=0
 	for thread in inbox():
 		var item=thread.items[0]
+		var lead=thread.get("preview",{})
+		var words=str(lead.get("text",item.body))
 		if inbox_filter!="全部" and item.page!=filters[inbox_filter]: continue
 		count+=1
 		var fresh=thread.items.any(func(entry):return not entry.read)
@@ -524,8 +586,8 @@ func page(phone):
 		var button=phone.button("",visit.bind(thread))
 		button.icon=null; button.name="Notice"+str(count)
 		button.custom_minimum_size.y=94; button.set_meta("target",thread.target)
-		button.accessibility_name=thread.title+"  "+str(item.body)
-		button.tooltip_text=button.accessibility_name+"\n本机记录  "+str(item.get("time",""))
+		button.accessibility_name=thread.title+"  "+words
+		button.tooltip_text=button.accessibility_name+("\n本机记录  " if lead.is_empty() else "\n短信时间  ")+str(lead.get("time",item.get("time","")))
 		button.add_theme_stylebox_override("normal",a.Glass.style("notification" if fresh else "panel",5))
 		root.add_child(button)
 		var row=a.row(button); row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -542,10 +604,10 @@ func page(phone):
 		title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.clip_text=true
 		title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		var stamp="仅存通知" if thread.archive else "D%02d"%int(item.day)
-		if thread.items.size()>1: stamp=str(thread.items.size())+" 句   "+stamp
+		if thread.items.size()>1: stamp=str(thread.items.size())+(" 条   " if item.page=="messages" else " 句   ")+stamp
 		var date=a.text(top,stamp,14,a.MUTED)
 		date.autowrap_mode=TextServer.AUTOWRAP_OFF; date.size_flags_horizontal=Control.SIZE_SHRINK_END
-		var preview=a.text(body,str(item.body) if item.page=="wallet" else str(item.body).replace("\n"," "),16,a.INK if fresh else a.MUTED)
+		var preview=a.text(body,words if item.page=="wallet" else words.replace("\n"," "),16,a.INK if fresh else a.MUTED)
 		if unfolded:
 			button.custom_minimum_size.y=70+ceilf(str(item.body).length()/16.)*26
 		else:

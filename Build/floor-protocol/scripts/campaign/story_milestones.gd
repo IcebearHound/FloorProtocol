@@ -5,6 +5,14 @@ const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const UNLOCKS={"paper_map":"纸质地图","medical_kit":"应急医疗包","portable_power":"便携电源","tester":"测试器","wedge":"门楔","blueprint":"检修图纸","nurse_channel":"护士站频道","medical_record":"伤情记录卡","plate_rubbing":"铭牌拓印"}
 const SUPPLIES={"flashlight":"手电筒","camera":"摄像头","pizza":"留餐"}
 const FIRST_VISIBLE_SECONDS=2.0
+# A check mark beside an unverified claim looks like proof. These beats
+# answer in the room, on the handset or on the broadcast receiver itself.
+const SCENE_ANSWERS=[
+	"D1-01/ask","D1-01/slip","D1-01/callback","D1-02/question","D1-02/pressure","D1-02/private_call",
+	"D1-03/ask","D1-04/incoming","D1-04/callback","D2-01/ask","D2-01/station",
+	"D2-02/admin","D2-02/voice","D2-03/cart","D2-04/call","D3-01/ask","D3-01/hospital",
+	"D3-02/wheelchair","D3-02/extension","D4-01/ask","D4-01/callback","D4-02/route",
+	"D5-01/broadcast","D5-05/wire","D5-05/archive","D5-05/radio","E-01/radio"]
 var previous={}
 var text=""
 var remaining=0.0
@@ -35,7 +43,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 	money_remaining=maxf(0.0,money_remaining-delta)
 	if not Rules.active(view): reset(); return ""
 	var f=view.five_day
-	var snapshot={"seed":view.get("seed",0),"event":str(f.event),"done":f.done.duplicate(),"history":f.history.duplicate(),"elapsed":float(f.get("elapsed",0)),"items":f.get("items",{}).duplicate(),"supplies":view.get("supplies",{}).duplicate(),"evidence":view.get("evidence",{}).size()}
+	var snapshot={"seed":view.get("seed",0),"event":str(f.event),"done":f.done.duplicate(),"history":f.history.duplicate(),"elapsed":float(f.get("elapsed",0)),"items":f.get("items",{}).duplicate(),"supplies":view.get("supplies",{}).duplicate()}
 	var sale=f.get("counter_sale",{})
 	snapshot["sale"]=int(sale.get("serial",0))
 	var committed=false
@@ -64,7 +72,9 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 					committed=true
 			else: text=""; remaining=0.0; rebaseline_wallet=true
 		elif snapshot.history.size()==previous.history.size()+1 and snapshot.history.slice(0,-1)==previous.history and snapshot.history.back()==previous.event:
-			text="✓ 完成 · "+str(Rules.catalog()[previous.event].title); remaining=5.0
+			# The next scene introduces itself; only carry a tangible gain
+			# such as the nurse's kit across the cut.
+			text=""; remaining=0.
 			committed=true
 		else:
 			text=""; remaining=0.0
@@ -87,8 +97,12 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 			if quantity>0:
 				gains.append(SUPPLIES[key]+" +%s"%quantity)
 				if artwork.is_empty(): artwork=key
-		if gains.is_empty() and snapshot.evidence>previous.evidence: gains.append("新记录 +%s"%(snapshot.evidence-previous.evidence))
-		if not gains.is_empty(): text+="\n"+" · ".join(gains.slice(0,3))
+		if not single.is_empty() and single.event+"/"+single.id in SCENE_ANSWERS:
+			text=""; remaining=0.
+		if not gains.is_empty():
+			if text.is_empty():
+				text="✓ 已收好"; remaining=4.5
+			text+="\n"+" · ".join(gains.slice(0,3))
 	# An unsafe choice is not an accomplishment. Leave the chase objective
 	# visible and only acknowledge getting everyone back behind the door.
 	if committed and not single.is_empty() and single.event+"/"+single.id in Rules.UNSAFE_CHOICES:
