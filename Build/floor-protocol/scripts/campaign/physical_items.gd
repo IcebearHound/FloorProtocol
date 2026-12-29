@@ -1,5 +1,6 @@
 extends RefCounted
 ## Custody adapters share the existing quest objects; loose items use saved token bags.
+const AirPower=preload("res://scripts/campaign/drone_power.gd")
 const CatalogPath="res://scripts/campaign/item_catalog.gd"
 const STARTER_RATIONS={"food":2,"water":2}
 const TITLES={"sealed_file":"封存档案箱","evac_toolbox":"撤离工具箱","clinic_crate":"密封医疗用品箱","repair_pliers":"电线钳","window_boards":"应急板束","well_bypass":"低压旁路模块","well_toolbox":"侧院工具箱","hatch_brace":"备用横杆","hatch_bar":"最终横杆","contaminated_parcel":"封好的污染包","cloth":"干净帆布","laundry_ticket":"4号取衣票","dirty_sheet":"待洗外套","paper_map":"纸质地图","portable_power":"便携电源","tester":"测电笔","strap":"固定带","wedge":"门楔","medical_kit":"密封医疗包","medical_card":"医疗记录卡","medical_record":"已填写伤情记录","blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","repair_stock":"四门固定配件","alley_module":"备用线路模块","replacement_glass":"替换玻璃","fixed_alarm":"固定警报器","care_kit":"床边医疗包","care_dressing":"密封敷料","care_water":"床边饮水","dirty_canvas":"污染帆布"}
@@ -242,6 +243,7 @@ static func reconcile(c,actor: int=0):
 			var remaining=-delta
 			for owner in [token]+ledger.bags.keys().filter(func(x): return x!=token):
 				var items=ledger.bags[owner]; var take=mini(remaining,int(items.get(key,0))); items[key]=int(items.get(key,0))-take; remaining-=take
+	if data.supplies.has("drone") or ledger.has("airlift") or ledger.has("hangars"): AirPower.reconcile(ledger)
 	issue_flashlights(data,ledger)
 	# Migrate already acquired flag-only objects once, without duplicating them.
 	if not ledger.has("migrated"):
@@ -459,7 +461,13 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 				c.phone_power.publish()
 			elif key in ["blueprint","plate_rubbing","medical_card"] and owned(c.model.data,id).get("evac_toolbox",0)>0 and world.get("reserve",{}).get("gear",{}).get(key,false): world.reserve.gear.erase(key)
 			else: return false
-		else: from[key]-=1
+		else:
+			if key=="drone":
+				var ledger=c.model.data.physical_items
+				var unit=AirPower.take(ledger,c.member_tokens[id])
+				if unit.is_empty(): return false
+				AirPower.stow(ledger,c.member_tokens[to],unit)
+			from[key]-=1
 		if not moved_bank: destination[key]=int(destination.get(key,0))+1
 	# Receiving never equips automatically. Old held-work ownership is released.
 	p.inventory.equipped="none"; p.inventory.begin(p,"interact")
@@ -650,7 +658,7 @@ static func facility_give(p,key: String) -> bool:
 static func valid(data: Dictionary) -> bool:
 	if not data.has("physical_items"): return true
 	var ledger=data.physical_items
-	if not ledger is Dictionary or not preload("res://scripts/campaign/drone_link.gd").valid(ledger) or not load("res://scripts/ground_items.gd").valid(ledger) or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
+	if not ledger is Dictionary or not load("res://scripts/ground_items.gd").valid(ledger) or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
 	for token in ledger.bags:
 		if not token is String or token.length()!=64 or not ledger.bags[token] is Dictionary or ledger.bags[token].size()>128: return false
 		for key in ledger.bags[token]:
@@ -658,4 +666,4 @@ static func valid(data: Dictionary) -> bool:
 			if not key is String or not (amount is int or amount is float) or not is_finite(float(amount)) or amount!=floor(amount) or amount<0 or amount>10000: return false
 	for id in ledger.members:
 		if not id is String or not id.is_valid_int() or not ledger.members[id] is String or not ledger.bags.has(ledger.members[id]): return false
-	return true
+	return preload("res://scripts/campaign/drone_link.gd").valid(ledger)

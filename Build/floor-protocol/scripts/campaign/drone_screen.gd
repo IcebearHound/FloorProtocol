@@ -1,6 +1,8 @@
 extends RefCounted
 ## The handset remains the modal owner. Only the selected local lens takes
 ## over the main viewport, using the same world and resolution as gameplay.
+const Power=preload("res://scripts/campaign/drone_power.gd")
+const Dock=preload("res://scripts/campaign/drone_dock.gd")
 const Deck=preload("res://scripts/campaign/drone_hud.gd")
 const ZOOM_FOV={1:74.,2:41.3,4:21.35}
 var hud: Control
@@ -23,6 +25,7 @@ var moving=false
 var stop_packets=0
 var last_notice=""
 var was_live=false
+var estimate_speed=0.
 
 func reset():
 	leave()
@@ -77,7 +80,8 @@ func lower(active: bool):
 
 func stop():
 	if descent>0.: lower(false)
-	if is_instance_valid(hud): hud.release_stick()
+	if is_instance_valid(hud):
+		hud.release_stick(); hud.boosted=false
 	if moving and is_instance_valid(c) and c.active and is_instance_valid(c.game) and c.game.phase=="playing":
 		send(Vector3.ZERO,Vector2.ZERO,false)
 	drag=Vector2.ZERO; gimbal=NAN
@@ -96,9 +100,20 @@ func handle(action: String,value: String):
 		"close": c.close_panel()
 		"watch": select_feed(value)
 		"shop":
-			c.handbook.phone.apps.store_section="商城"
-			c.five_day.delivery.aisle="补给"
-			c.handbook.open("shop")
+			# Switching pages releases this screen. Keep only the destination
+			# panel while its grid is laid out, then reveal the entire price row.
+			var chapter=c
+			chapter.handbook.phone.apps.store_section="商城"
+			chapter.five_day.delivery.aisle="补给"
+			chapter.rides.open_desk=false
+			chapter.handbook.open("shop")
+			var spare=chapter.panel_body.find_child("Product_drone_cell",true,false)
+			if spare:
+				await chapter.get_tree().process_frame
+				if is_instance_valid(spare) and spare.is_visible_in_tree():
+					var shelf=spare.get_parent()
+					while shelf and not shelf is ScrollContainer: shelf=shelf.get_parent()
+					if shelf: shelf.ensure_control_visible(spare.get_parent())
 		"lower":
 			if watch==mine and hud.height>6.: lower(descent<=0.)
 			elif hud.height<0.: hud.toast("未测到地面，请手动下降")
@@ -108,9 +123,13 @@ func handle(action: String,value: String):
 		"gimbal":
 			gimbal=0. if hud.pitch< -1.2 else -PI*.5
 			drag=Vector2.ZERO
-		"launch","load","unload","pack":
+		"cycle":
+			var units=Power.packed(c.public.physical_items,mine)
+			if watch==mine and units.size()>1:
+				handle("select",str(units[1 if value=="next" else -1].id))
+		"launch","load","unload","pack","return","resume","place","site","swap","select":
 			if watch!=mine: return
-			if action=="pack": stop()
+			if action in ["pack","return","resume","swap"]: stop()
 			if action=="unload" and not hud.drop_ready:
 				hud.toast("请降到空地上方 6 米以内"); return
 			c.request("drone",action,value)
@@ -120,15 +139,18 @@ func key_event(event: InputEventKey,code: Key) -> bool:
 	if not is_instance_valid(hud): return false
 	if code==KEY_ESCAPE and hud.page=="":
 		return false
-	if code not in [KEY_ESCAPE,KEY_H,KEY_X,KEY_G,KEY_C,KEY_F,KEY_V,KEY_Q,KEY_E,KEY_SPACE]: return false
+	if code not in [KEY_ESCAPE,KEY_H,KEY_X,KEY_G,KEY_C,KEY_F,KEY_V,KEY_Q,KEY_E,KEY_SPACE,KEY_R]: return false
 	if event.echo or not event.pressed or not c.game.pointer.focused: return true
 	if code==KEY_H: hud.menu("help")
 	elif code==KEY_ESCAPE: hud.menu("")
-	elif code==KEY_SPACE and not hud.live and hud.ready_count>0 and hud.page=="": handle("launch","")
+	elif code==KEY_SPACE and not hud.live and hud.serial>0 and hud.page=="": handle("launch","")
 	elif hud.live and hud.page=="":
 		if code==KEY_V: hud.toggle_clear()
 		elif code==KEY_X: hud.toggle_grid()
-		elif hud.own:
+		elif hud.own and code==KEY_R:
+			if hud.phase=="manual": handle("return","")
+			elif hud.phase=="return": handle("resume","")
+		elif hud.own and hud.phase=="manual":
 			if code==KEY_C: handle("mode","")
 			if code==KEY_G: handle("gimbal","")
 			if code==KEY_F:
@@ -140,12 +162,35 @@ func refresh(link,rows: Dictionary,force=false):
 	var channels={mine:"我的无人机"}
 	for id in c.game.players:
 		var token=c.public.physical_items.members.get(str(id),"")
-		if token!=mine and rows.has(token): channels[token]=c.social.player_name(id)
+		if token!=mine and rows.get(token,{}).get("phase") in Power.FLIGHT: channels[token]=c.social.player_name(id)
 	if not channels.has(watch):
 		stop(); release_lens(); watch=mine; force=true
-	var live=rows.has(watch)
-	var payload=rows[watch].load if live else ""
-	var bag=c.public.physical_items.bags.get(mine,{})
+	var ledger=c.public.physical_items
+	var row=rows.get(watch,{})
+	var unit=row.get("unit",{}) if not row.is_empty() else Power.selected(ledger,watch)
+	var phase=str(row.get("phase","packed"))
+	var live=phase in Power.FLIGHT
+	var serial=int(unit.get("id",0))
+	var site=str(unit.get("site","door"))
+	var cells=int(ledger.bags.get(mine,{}).get("drone_cell",0))
+	var energy=float(unit.get("charge",0.))
+	var charge_rate=Power.rate(c.phone_power,c.public)
+	var payload=str(row.get("load",""))
+	var bag=ledger.bags.get(mine,{})
+	if phase!=hud.phase:
+		hud.note_time=0.
+	if phase!=hud.phase or serial!=hud.serial or cells!=hud.cells or site!=hud.site or (hud.energy>Power.RETURN)!=(energy>Power.RETURN) or (hud.rate>0.)!=(charge_rate>0.):
+		force=true
+		if phase!="manual": stop()
+	if not live: estimate_speed=link.SPEED
+	elif force or not was_live: estimate_speed=link.velocities.get(watch,Vector3.ZERO).length()
+	var seconds=Power.duration(energy,estimate_speed,payload!="")
+	var charge=c.phone_power.shown_percent()
+	if hud.battery!=charge or Power.percent(energy)!=Power.percent(hud.energy) or hud.seconds!=seconds or hud.rate!=charge_rate or phase=="docked" and energy!=hud.energy:
+		hud.queue_redraw()
+	hud.energy=energy; hud.seconds=seconds; hud.battery=charge; hud.rate=charge_rate
+	hud.phase=phase; hud.cells=cells; hud.serial=serial; hud.site=site
+	if hud.buttons.has("DroneSwap"): hud.buttons.DroneSwap.self_modulate=hud.Amber if energy<=Power.WARNING else hud.White
 	var goods={}
 	for item in link.Cargo:
 		if bag.get(item,0)>0: goods[item]=bag[item]
@@ -158,15 +203,12 @@ func refresh(link,rows: Dictionary,force=false):
 		hud.configure(live,watch==mine,channels[watch],payload,count)
 		if live: sample_in=0.
 		if not live: stop(); release_lens()
-		elif not was_live and watch==mine: hud.toast("WASD 移动    ·    拖动转向    ·    H 查看操控")
+		elif not was_live and watch==mine and phase=="manual" and energy>Power.WARNING: hud.toast("WASD 移动    ·    拖动转向    ·    H 查看操控")
 		was_live=live
-	var charge=c.phone_power.shown_percent()
-	if hud.battery!=charge:
-		hud.battery=charge; hud.queue_redraw()
 	if is_instance_valid(camera): camera.environment=c.device_optical_environment()
 
 func aim(delta: Vector2):
-	if not hud.live or not hud.own: return
+	if not hud.live or not hud.own or hud.phase!="manual": return
 	gimbal=NAN
 	# Accumulate distance, not mouse events. Distribute a flick over several
 	# ticks instead of clipping the whole stroke to one command at 20 Hz.
@@ -185,7 +227,7 @@ func control(rows: Dictionary,dt: float):
 	if not is_instance_valid(hud): return
 	if not c.aircraft.viewing(): leave(); return
 	if watch!=mine or not rows.has(mine): return
-	if not c.game.pointer.focused or hud.page!="":
+	if not c.game.pointer.focused or hud.page!="" or rows[mine].phase!="manual":
 		stop(); return
 	var motion=Vector3(key(KEY_D)-key(KEY_A),key(KEY_SPACE)-key(KEY_CTRL),key(KEY_S)-key(KEY_W)).limit_length()
 	var boost=Input.is_key_pressed(KEY_SHIFT)
@@ -250,16 +292,17 @@ func tick(link,rows: Dictionary,dt: float):
 	if not is_instance_valid(hud): return
 	if not link.viewing(): leave(); return
 	refresh_in-=dt
-	if refresh_in<=0. or hud.live!=rows.has(watch):
+	if refresh_in<=0. or hud.phase!=rows.get(watch,{}).get("phase","packed"):
 		refresh_in=.2
 		refresh(link,rows)
 	if c.notice.text!=last_notice:
 		last_notice=c.notice.text
-		if last_notice!="" and last_notice.length()<48 and not last_notice.begins_with("无人机起飞"): hud.toast(last_notice)
+		var covered=last_notice.begins_with("无人机起飞") or last_notice.begins_with("无人机已着陆") or last_notice.begins_with("无人机已就地降落")
+		if last_notice!="" and last_notice.length()<48 and not covered: hud.toast(last_notice)
 	if hud.note_time>0:
 		hud.note_time-=dt
 		if hud.note_time<=0.: hud.queue_redraw()
-	if not rows.has(watch) or not link.rigs.has(watch): return
+	if not hud.live or not rows.has(watch) or not link.rigs.has(watch): return
 	var craft=link.rigs[watch]
 	var row=rows[watch]
 	var old_yaw=hud.yaw; var old_pitch=hud.pitch
@@ -274,9 +317,14 @@ func tick(link,rows: Dictionary,dt: float):
 	hud.height=-1. if hit.is_empty() else eye.y-hit.position.y
 	var offset=player.global_position-eye
 	hud.home=Vector2(offset.x,offset.z); hud.distance=offset.length()
+	var to_pad=c.ORIGIN+Dock.touchdown(row.unit)-eye
+	hud.pad_offset=Vector2(to_pad.x,to_pad.z)
+	hud.pad_distance=to_pad.length()
 	var velocity=link.velocities.get(watch,Vector3.ZERO)
+	estimate_speed=lerpf(estimate_speed,velocity.length(),.22)
+	if estimate_speed<.05: estimate_speed=0.
 	hud.speed=Vector2(velocity.x,velocity.z).length()
 	hud.climb=velocity.y
-	if hud.own and ((hud.pitch< -1.2)!=hud.looking_down or (hud.load_key!="" and hud.drop_ready!=(hud.height>=0. and hud.height<=6.))):
+	if hud.own and hud.phase=="manual" and ((hud.pitch< -1.2)!=hud.looking_down or (hud.load_key!="" and hud.drop_ready!=(hud.height>=0. and hud.height<=6.))):
 		hud.update_tools()
 	else: hud.queue_redraw()

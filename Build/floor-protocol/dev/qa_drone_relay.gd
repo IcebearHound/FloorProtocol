@@ -17,11 +17,13 @@ func play_scene():
 		d.five_day.history=["D1-01","D1-02","D1-03","D1-04"]
 		preload("res://scripts/campaign/five_day_rules.gd").enter(c.model,"D1-05")
 		var profile=c.phone_power.ensure(pilot)
-		profile.cellular_seconds=600.; profile.settings.airplane=false; profile.settings.cellular=true
+		profile.level=84.; profile.cellular_seconds=600.; profile.settings.airplane=false; profile.settings.cellular=true
 		var bag=d.physical_items.bags[c.member_tokens[pilot]]
-		for item in ["drone","sandwich"]:
+		for item in ["drone","sandwich","drone_cell"]:
 			bag[item]=int(bag.get(item,0))+1
 			d.supplies[item]=int(d.supplies.get(item,0))+1
+		link.Power.reconcile(d.physical_items)
+		link.Power.selected(d.physical_items,c.member_tokens[pilot]).charge=53.5
 		c.phone_power.publish()
 		d.revision+=1; c.sync_state()
 	if not await wait_for(func(): return c.public.five_day.event=="D1-05","guest sees market",60.): return
@@ -61,6 +63,12 @@ func play_scene():
 		await step(6)
 	check(deck.live and link.screen.watch==owner and link.screen.camera.is_current(),"both view guest lens")
 	check(deck.own!=host and deck.buttons.has("DronePack")!=host,"only guest has controls")
+	check(deck.energy>45. and deck.energy<=53.5 and deck.seconds>0 and deck.serial==1,"both receivers read the same airframe")
+	check(deck.battery<70 if host else deck.battery>70,"the phone meter belongs to the viewer")
+	if host:
+		c.request("drone","swap","1")
+		c.request("drone","return")
+		check(link.fleet(c.model.data)[owner].phase=="manual" and not deck.buttons.has("DroneSwap") and c.model.data.physical_items.bags[owner].drone_cell==1,"observer cannot command return or consume cells")
 	if not await joined("packed"): return
 	if not host:
 		var stick=InputEventKey.new()
@@ -71,10 +79,22 @@ func play_scene():
 		Input.parse_input_event(stick); Input.flush_buffered_events()
 	if not await wait_for(func(): return link.point(link.fleet(c.public)[owner]).y>start.y+2.,"guest steers on host",45.): return
 	if not await joined("moved"): return
+	if not host:
+		deck.buttons.DroneSwap.pressed.emit()
+		deck.popup.get_node("SwapCell").pressed.emit()
+	if not await wait_for(func(): return deck.energy>95. and c.public.physical_items.bags[owner].drone_cell==0,"guest changes battery once on both clients",30.): return
+	if not await joined("swapped"): return
+	if host:
+		link.fleet(c.model.data)[owner].unit.charge=9.98
+		c.sync_state()
+	if not await wait_for(func(): return link.fleet(c.public)[owner].phase in ["return","docked"],"failsafe state replicates",35.): return
+	if not await wait_for(func(): return link.fleet(c.public)[owner].phase=="docked" and not deck.live and link.screen.camera==null,"both lenses release at the pad",75.): return
+	if not await joined("docked"): return
 	if not host: deck.buttons.DronePack.pressed.emit()
 	if not await wait_for(func():return link.rigs.is_empty(),"recall replicated",45.): return
 	if not await wait_for(func():return not deck.live and link.screen.camera==null,"both leave guest lens",10.): return
 	c.close_panel()
+	check(link.Power.selected(c.public.physical_items,owner).charge<20.,"flat battery survives guest recovery")
 	check(c.public.physical_items.bags[owner].drone==1 and c.public.physical_items.bags[owner].sandwich>=1,"both items returned")
 	if not await wait_for(func(): return c.public.five_day.delivery.orders[0].status=="express" and c.five_day.delivery.rush_box.visible,"touchdown replicated",90.): return
 	await joined("finish")

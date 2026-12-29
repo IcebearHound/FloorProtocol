@@ -100,7 +100,7 @@ func has_inventory_use(key: String,after_handling: bool=false) -> bool:
 		return true
 	# For hands-only equipment, the old Use path merely printed a sentence.
 	# Keep all actual Use/equip entry points; surface the actual action here.
-	if key in ["phone","blueprint","flashlight","powerbank","drone"]: return true
+	if key in ["phone","blueprint","flashlight","powerbank","drone","drone_cell"]: return true
 	if c.public.get("stage","")!="home": return false
 	var p=c.game.local_player
 	if not is_instance_valid(p) or p.downed or c.Household.carrying(c.public,p.peer_id): return false
@@ -170,7 +170,7 @@ func item_icon(key: String) -> Texture2D:
 	icon_cache[cache_key]=load(path) if not c.active and ResourceLoader.exists(path) else Catalog.icon(key)
 	return icon_cache[cache_key]
 func use(key: String):
-	if key=="drone" and c.active: c.handbook.open("drone"); return
+	if key in ["drone","drone_cell"] and c.active: c.handbook.open("drone"); return
 	if not c.active and not has_inventory_use(key): return
 	if key=="phone": c.handbook.phone.select_phone(); return
 	if key=="rattle" and c.active:
@@ -538,7 +538,7 @@ func attach_backpacks():
 static func use_item(model,key: String) -> String:
 	if preload("res://scripts/campaign/nutrition_rules.gd").FOODS.has(key): return preload("res://scripts/campaign/nutrition_rules.gd").consume(model,1,key)
 	if key=="defibrillator": return "面向倒地同伴，按住 E 三秒。你没带起搏器时，可以用对方随身的那台。"
-	if key=="drone": return "使用或打开手机「无人机」起飞，悬停监控、装货和投递。"
+	if key in ["drone","drone_cell"]: return load("res://scripts/campaign/item_introduction.gd").description(key,model.data)
 	if key=="spiderbot": return "到充电座部署机器狗，然后通过手机遥控。"
 	if key in ["dirty_laundry","clean_laundry"]: return "待洗衣物在洗衣店机器前按 E 使用；洗净衣物请面对面交还 202 小陈。"
 	if key not in Catalog.DEFINITIONS: return "这个物品需要在对应地点使用。"

@@ -1,6 +1,7 @@
 extends Node3D
 ## Shared visuals for the courier and the player aircraft. The licensed frame
 ## is packed locally; source-only builds use the same axes and mounting points.
+const Power=preload("res://scripts/campaign/drone_power.gd")
 const SKIN="res://assets/rides/airlift.scn"
 const PINS=["FL","FR","BL","BR"]
 static var motor_sound: AudioStreamWAV
@@ -14,6 +15,7 @@ var frame: Node3D
 var phase=0.
 var elapsed=0.
 var courier=false
+var warning=0
 
 static func engine() -> AudioStreamWAV:
 	if motor_sound: return motor_sound
@@ -47,6 +49,18 @@ static func block(parent: Node3D,at: Vector3,size: Vector3,color: Color,lit=fals
 	box.material=mat; node.position=at
 	parent.add_child(node)
 	return node
+
+static func cell() -> Node3D:
+	var pack=Node3D.new()
+	block(pack,Vector3.ZERO,Vector3(.122,.081,.077),Color("2b3b44"))
+	block(pack,Vector3(0,0,.041),Vector3(.113,.067,.008),Color("17232c"))
+	for i in 4:
+		block(pack,Vector3(.02,.015-i*.01,.046),Vector3(.033,.005,.002),Color("62f3b8"),true)
+		block(pack,Vector3(-.023+i*.015,.042,0),Vector3(.008,.004,.021),Color("ffca63"))
+	for side in [-1,1]:
+		block(pack,Vector3(-.024,.01*side,.046),Vector3(.009,.026,.002),Color("62f3b8"),true).rotation.z=-.57
+	block(pack,Vector3(-.024,0,.046),Vector3(.024,.006,.002),Color("62f3b8"),true)
+	return pack
 
 static func utility() -> Node3D:
 	var body=Node3D.new()
@@ -96,7 +110,21 @@ func mount(parent: Node3D,delivery: bool):
 	if AudioServer.get_bus_index("SFX")>=0: motor.bus="SFX"
 	add_child(motor); motor.play()
 
+func show_charge(charge: float):
+	var band=2 if charge<=Power.RETURN else 1 if charge<=Power.WARNING else 0
+	if band==warning: return
+	warning=band
+	beacon.light_color=Color("ff4d33") if band==2 else Color("ffae36") if band==1 else Color("8defff")
+
+func park(loaded: bool):
+	motor.stream_paused=true
+	beacon.visible=false
+	parcel.visible=loaded
+	frame.rotation=Vector3.ZERO
+	for lamp in markers: lamp.visible=false
+
 func animate(dt: float,speed: float,loaded: bool,landing=false):
+	beacon.visible=true
 	parcel.visible=loaded
 	elapsed+=dt
 	var rpm=.89+minf(.41,speed*.017)+.018*sin(elapsed*11.)

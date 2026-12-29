@@ -1,11 +1,13 @@
 extends Control
 ## The cockpit is a single canvas over the game camera. No off-screen world,
 ## no viewport texture copies. Only transient menus allocate extra controls.
+const Power=preload("res://scripts/campaign/drone_power.gd")
 const Art=preload("res://scripts/campaign/drone_art.gd")
 const Items=preload("res://scripts/campaign/item_catalog.gd")
 const Gauge=preload("res://assets/fonts/Oswald-Variable.ttf")
 const Mint=Color("61f2c1")
 const Amber=Color("ffc263")
+const Coral=Color("ff786a")
 const Night=Color("07161d")
 const Glass=Color(.023,.054,.074,.78)
 const Pale=Color("d3e1e7")
@@ -37,7 +39,17 @@ var climb=0.
 var height=-1.
 var distance=0.
 var home=Vector2.ZERO
-var battery=100
+var battery=100 # local phone, even while monitoring a teammate
+var energy=0.
+var seconds=0
+var cells=0
+var serial=0
+var phase="packed"
+var site="door"
+var rate=0.
+var pad_offset=Vector2.ZERO
+var pad_distance=0.
+var strip=box(Color(.014,.043,.062,.65),14,Color(1,1,1,.14))
 var backdrop: TextureRect
 var dragging=false
 var orbit=false
@@ -128,6 +140,7 @@ func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: in
 	buttons.clear()
 	live=in_air; own=pilot; load_key=loaded; ready_count=count
 	if not live: clear_view=false; zoom=1; precision=false
+	elif phase!="manual": clear_view=false
 	shade()
 	tool("Back","back","返回手机主页",command.bind("home"))
 	if channels.size()>1:
@@ -140,20 +153,35 @@ func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: in
 		tool("Grid","grid","构图辅助线  ·  X",toggle_grid)
 		button(self,"Zoom","","%d×"%zoom,"滚轮变焦  ·  1× / 2× / 4×",Vector2(56,56),change_zoom.bind(1,true))
 		if own:
-			tool("Gimbal","gimbal","垂直俯视 / 回正  ·  G",command.bind("gimbal"))
-			tool("Mode","mode","切换精细操控  ·  C",command.bind("mode"))
-			if loaded=="":
-				button(self,"DroneLoad","cargo","装货","选择一件背包物品  ·  F",Vector2(128,56),menu.bind("cargo"))
-			else:
-				drop_ready=height>=0. and height<=6.
-				button(self,"DroneUnload","down","放下货物","在空地上方卸货  ·  F",Vector2(162,56),command.bind("unload"),true)
-				button(self,"DroneLow","down","降至 6 m","降到卸货高度，再次点击或用方向控制取消",Vector2(162,56),command.bind("lower")).self_modulate=Amber
+			if phase=="manual":
+				tool("Gimbal","gimbal","垂直俯视 / 回正  ·  G",command.bind("gimbal"))
+				tool("Mode","mode","切换精细操控  ·  C",command.bind("mode"))
+				if loaded=="":
+					button(self,"DroneLoad","cargo","装货","选择一件背包物品  ·  F",Vector2(128,56),menu.bind("cargo"))
+				else:
+					drop_ready=height>=0. and height<=6.
+					button(self,"DroneUnload","down","放下货物","在空地上方卸货  ·  F",Vector2(162,56),command.bind("unload"),true)
+					button(self,"DroneLow","down","降至 6 m","降到卸货高度，再次点击或用方向控制取消",Vector2(162,56),command.bind("lower")).self_modulate=Amber
+				button(self,"DroneHome","rth","返航","飞回充电底座  ·  R",Vector2(128,56),command.bind("return")).self_modulate=Mint
+			elif phase=="return" and energy>Power.RETURN:
+				button(self,"DroneResume","manual","接管","退出返航，恢复手动飞行  ·  R",Vector2(128,56),command.bind("resume"))
 			button(self,"DronePack","pack","回收","连同剩余货物收回背包",Vector2(128,56),command.bind("pack"))
-	else:
-		if count>0:
-			button(self,"DroneLaunch","launch","起飞   ·   空格","面向空地起飞",Vector2(204,60),command.bind("launch"),true)
+	elif serial>0:
+		if phase=="packed":
+			button(self,"DroneSite","dock",Power.SITES[site],"选择充电底座位置",Vector2(168,50),menu.bind("site"))
+			button(self,"DronePlace","bolt","停靠充电" if rate>0. else "停靠底座","将这架无人机放在底座上",Vector2(174,60),command.bind("place"),energy<=Power.RETURN)
+			if count>1:
+				tool("Previous","back","上一架",command.bind("cycle","prev"),42.)
+				tool("Next","next","下一架",command.bind("cycle","next"),42.)
 		else:
-			button(self,"DroneStore","shop","前往商城","购买飞行无人机",Vector2(204,60),command.bind("shop"),true)
+			button(self,"DronePack","pack","收回背包","连同货物一起回收",Vector2(174,60),command.bind("pack"))
+		if energy>Power.RETURN:
+			button(self,"DroneLaunch","launch","起飞   ·   空格","面向空地起飞" if phase=="packed" else "从停机处起飞",Vector2(204,60),command.bind("launch"),true)
+	else:
+		button(self,"DroneStore","shop","前往商城","购买飞行无人机",Vector2(204,60),command.bind("shop"),true)
+	if own and serial>0:
+		var swap=button(self,"DroneSwap","cell","换电  ×%d"%cells if cells else "备用电池","更换无人机备用电池",Vector2(148 if live else 168,48 if live else 50),menu.bind("swap"))
+		swap.self_modulate=Amber if energy<=Power.WARNING else White
 	layout()
 	update_tools()
 
@@ -165,7 +193,7 @@ func update_tools():
 		buttons.Clean.modulate.a=.45 if clear_view else 1.
 		buttons.Grid.self_modulate=Mint if grid else White
 		buttons.Zoom.text="%d×"%zoom
-		if own:
+		if own and phase=="manual":
 			buttons.Mode.self_modulate=Mint if precision else White
 			looking_down=pitch< -1.2
 			buttons.Gimbal.icon=Art.icon("level" if looking_down else "gimbal")
@@ -181,10 +209,10 @@ func place(id: String,x: float,y: float):
 
 func layout():
 	place("Back",28,23)
-	place("Channel",250 if live and size.x>=1300 else 28 if live else 94,85 if live and size.x<1300 else 23)
+	place("Channel",256 if live and size.x>=1340 else 28 if live else 94,85 if live and size.x<1340 else 23)
 	place("Guide",size.x-144,23)
 	place("Exit",size.x-78,23)
-	place("Clean",size.x-210,23)
+	place("Clean",size.x-210 if size.x>=1340 else size.x-78,23 if size.x>=1340 else 88)
 	var middle=roundf(size.y*.5)
 	place("Zoom",size.x-90,middle-28)
 	place("Grid",size.x-87,middle-98)
@@ -193,9 +221,23 @@ func layout():
 	place("DroneLoad",size.x-308,size.y-94)
 	place("DroneUnload",size.x-342,size.y-94)
 	place("DroneLow",size.x-342,size.y-94)
-	place("DronePack",size.x-164,size.y-94)
-	place("DroneLaunch",size.x*.5-102,size.y*.5+211)
-	place("DroneStore",size.x*.5-102,size.y*.5+211)
+	var mid=size.x*.5
+	if live:
+		place("DronePack",size.x-164,size.y-94)
+		place("DroneHome",size.x-486 if load_key!="" else size.x-452,size.y-94)
+		place("DroneResume",size.x-308,size.y-94)
+		place("DroneSwap",size.x-192,94)
+		if size.x<1340: place("DroneSwap",size.x-244,90)
+	else:
+		place("Previous",mid-169,middle-257)
+		place("Next",mid+127,middle-257)
+		place("DroneSite",mid-457,middle+78)
+		place("DroneSwap",mid+289,middle+78)
+		var left=mid-197 if buttons.has("DroneLaunch") else mid-87
+		place("DronePack",left,middle+211)
+		place("DronePlace",left,middle+211)
+		place("DroneLaunch",mid-7,middle+211)
+		place("DroneStore",mid-102,middle+211)
 	if is_instance_valid(popup):
 		match page:
 			"cargo": popup.position=Vector2(size.x-36-popup.size.x,size.y-112-popup.size.y)
@@ -229,7 +271,7 @@ func _gui_input(event: InputEvent):
 		release_stick()
 		if event.pressed:
 			if page!="": menu("")
-			elif live and own:
+			elif live and own and phase=="manual":
 				dragging=true; origin=event.position
 				orbit=event.button_index==MOUSE_BUTTON_RIGHT
 				queue_redraw()
@@ -261,8 +303,24 @@ func menu(next: String):
 	popup.name="FlightMenu"
 	popup.add_theme_stylebox_override("panel",box(Color(.025,.068,.084,.97),17,Color(1,1,1,.23)))
 	add_child(popup)
-	if page=="help":
-		popup.size=Vector2(468,436)
+	if page in ["swap","site"]:
+		popup.size=Vector2(436,238)
+		button(popup,"Dismiss","close","","关闭",Vector2(38,38),menu.bind("")).position=Vector2(381,16)
+		if page=="site":
+			var x=22
+			for key in Power.SITES:
+				button(popup,"Site_"+key,"dock",Power.SITES[key],"将底座放在"+Power.SITES[key],Vector2(188,55),choose.bind("site",key),key==site).position=Vector2(x,151)
+				x+=204
+		elif cells==0:
+			button(popup,"BuyCell","shop","前往商城  ·  ¥%d"%Items.DEFINITIONS.drone_cell.price,"购买无人机备用电池",Vector2(244,55),choose.bind("shop",""),true).position=Vector2(96,151)
+		elif energy<99.:
+			button(popup,"SwapCell","cell","换上满电电池","消耗一块备用电池",Vector2(244,55),choose.bind("swap",str(serial)),true).position=Vector2(96,151)
+		else:
+			button(popup,"KeepCell","","继续","关闭",Vector2(200,55),menu.bind("")).position=Vector2(118,151)
+		popup.draw.connect(draw_setting)
+		popup.queue_redraw()
+	elif page=="help":
+		popup.size=Vector2(468,480)
 		button(popup,"Dismiss","close","","关闭",Vector2(38,38),menu.bind("")).position=Vector2(409,15)
 		popup.draw.connect(draw_help)
 		popup.queue_redraw()
@@ -285,11 +343,23 @@ func menu(next: String):
 			i+=1
 	layout()
 
+func draw_setting():
+	if not is_instance_valid(popup): return
+	var title="底座位置" if page=="site" else "无人机备用电池"
+	var detail="随飞机附赠，返航后自动停靠充电。"
+	if page=="swap":
+		detail="背包里没有备用电池，可在商城补给区购买。" if cells==0 else "电量充足，无需更换。" if energy>=99. else "消耗 1 块备用电池，旧电池将被回收。"
+	popup.draw_string(light_font,Vector2(26,45),title,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Mint)
+	popup.draw_string(light_font,Vector2(26,86),detail,HORIZONTAL_ALIGNMENT_LEFT,-1,17,White)
+	var line="市电供电" if rate>100./Power.BACKUP_SECONDS else "住宅备用供电" if rate>0. else "底座停电，请接通住宅备用电源"
+	if page=="swap": line="%02d 号机   ·   %d%%   →   100%%"%[serial,Power.percent(energy)]
+	popup.draw_string(light_font,Vector2(26,119),line,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Pale)
+
 func draw_help():
 	if not is_instance_valid(popup): return
 	popup.draw_string(light_font,Vector2(26,43),"飞行操控",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Mint)
 	var y=85
-	for pair in [["W A S D","前后与横移"],["空格  /  Ctrl","上升与下降"],["Shift  /  C","按住加速  /  切换精细模式"],["左拖  /  右拖","转动镜头  /  持续转向"],["滚轮  /  G","变焦  /  俯视与回正"],["F","装货 2.8 m 内，卸货 6 m 内"],["V  /  X","收起仪表  /  构图线"],["Esc","退出图传，自动悬停"]]:
+	for pair in [["W A S D","前后与横移"],["空格  /  Ctrl","上升与下降"],["Shift  /  C","按住加速  /  切换精细模式"],["左拖  /  右拖","转动镜头  /  持续转向"],["滚轮  /  G","变焦  /  俯视与回正"],["F","装货 2.8 m 内，卸货 6 m 内"],["R","返航或接管  ·  H 标记底座"],["V  /  X","收起仪表  /  构图线"],["Esc","退出图传，自动悬停"]]:
 		popup.draw_string(light_font,Vector2(26,y),pair[0],HORIZONTAL_ALIGNMENT_LEFT,-1,17,White)
 		popup.draw_string(light_font,Vector2(217,y),pair[1],HORIZONTAL_ALIGNMENT_LEFT,-1,16,Pale)
 		y+=44
@@ -317,13 +387,14 @@ func compass():
 	var center=Vector2(size.x*.5,28)
 	var heading=fposmod(-rad_to_deg(yaw),360.)
 	var tick=roundi(heading/5.)
+	var edge=clampf(size.x*.5-(534 if size.x>=1340 else 468),96.,194.)
 	for i in range(tick-10,tick+11):
 		var diff=float(i*5)-heading
 		var x=diff*3.7
-		if absf(x)<36: continue
+		if absf(x)<36 or absf(x)>edge: continue
 		var major=i%6==0
 		var a=center+Vector2(x,0)
-		var tone=Color(White,clampf((194.-absf(x))/46.,0.,.94))
+		var tone=Color(White,clampf((edge-absf(x))/38.,0.,.94))
 		stroke(a,a+Vector2(0,12 if major else 6),tone,2. if major else 1.3)
 		if major:
 			var n=posmod(i*5,360)
@@ -360,7 +431,11 @@ func radar(at: Vector2):
 	for i in 17: cone.append(at+Vector2.UP.rotated((i-8)*.094/zoom)*56)
 	draw_colored_polygon(cone,Color(Mint,.2))
 	if home.length()>.8:
-		var marker=at+home.normalized().rotated(yaw)*clampf(home.length()*1.4,23.,49.)
+		var operator=at+home.normalized().rotated(yaw)*clampf(home.length()*1.4,17.,45.)
+		draw_circle(operator,5.,Night,true,-1,true)
+		draw_circle(operator,3.4,White,true,-1,true)
+	if pad_offset.length()>.35:
+		var marker=at+pad_offset.normalized().rotated(yaw)*clampf(pad_offset.length()*1.4,30.,49.)
 		stroke(at,marker,Color(Amber,.7),1.2)
 		draw_circle(marker,10,Amber,true,-1,true)
 		draw_string(Gauge,marker+Vector2(-4,5),"H",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Night)
@@ -377,11 +452,19 @@ func flight():
 		for i in [1.,2.]:
 			stroke(Vector2(size.x*i/3.,0),Vector2(size.x*i/3.,size.y),Color(1,1,1,.36),1.)
 			stroke(Vector2(0,size.y*i/3.),Vector2(size.x,size.y*i/3.),Color(1,1,1,.36),1.)
-	var color=Amber if boosted else Mint
-	var mode="S" if boosted else "C" if precision else "N"
+	var color=Coral if phase=="emergency" else Amber if boosted or phase=="return" else Mint
+	var mode="!" if phase=="emergency" else "R" if phase=="return" else "S" if boosted else "C" if precision else "N"
 	draw_circle(Vector2(114,48),20,color,true,-1,true)
 	draw_string(Gauge,Vector2(97,56),mode,HORIZONTAL_ALIGNMENT_CENTER,34,23,Night)
-	label(Vector2(148,55),"监看" if not own else "极速" if boosted else "精细" if precision else "悬停中" if speed<.12 and absf(climb)<.12 else "飞行中",20,White)
+	var status="监看" if not own else "极速" if boosted else "精细" if precision else "悬停中" if speed<.12 and absf(climb)<.12 else "飞行中"
+	if phase=="return": status="自动返航"
+	if phase=="emergency": status="紧急降落"
+	label(Vector2(148,55),status,20,White)
+	if (phase=="return" or energy<=Power.WARNING) and (note_time<=0 or page!=""):
+		var alert="电量偏低  ·  10% 自动返航" if phase=="manual" else "紧急降落  ·  保留货物" if phase=="emergency" else "返航至%s    %.1f m"%[Power.SITES[site],pad_distance]
+		var pos=Vector2(size.x*.5,111)
+		draw_style_box(note_shade,Rect2(pos-Vector2(139,21),Vector2(278,42)))
+		label(pos+Vector2(0,6),alert,17,Coral if phase=="emergency" else Amber,true)
 	compass()
 	scope()
 	crosshair(size*.5)
@@ -397,7 +480,7 @@ func flight():
 	elif load_key!="":
 		var cargo_name=Items.title(load_key)
 		var text_width=light_font.get_string_size(cargo_name,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-		var point=size-Vector2(262,123)
+		var point=size-Vector2(262 if phase=="manual" or buttons.has("DroneResume") else 104,123)
 		draw_style_box(note_shade,Rect2(point-Vector2(text_width*.5+30,18),Vector2(text_width+60,36)))
 		draw_texture_rect(Items.ui_icon(load_key),Rect2(point-Vector2(text_width*.5+21,13),Vector2(26,26)),false)
 		label(point+Vector2(15,6),cargo_name,16,White,true)
@@ -406,38 +489,89 @@ func flight():
 		draw_arc(origin,43,0,TAU,48,Color(White,.55),1.5,true)
 		draw_circle(origin+stick*38,10,Mint,true,-1,true)
 
+func cell_color(level: float) -> Color:
+	return Coral if level<=Power.RETURN else Amber if level<=Power.WARNING else Mint
+
 func pad():
 	var center=size*.5
 	for x in range(-18,19):
 		for y in range(-7,8):
 			if abs(x)>9: draw_circle(center+Vector2(x*30,y*30),1,Color(.62,.82,.9,.15))
 	draw_texture_rect(Art.blueprint(),Rect2(center-Vector2(238,207),Vector2(476,384)),false)
-	var title="飞行准备" if ready_count>0 else "尚未配备无人机"
-	label(center+Vector2(0,-223),title,31,White,true)
+	var title="飞行准备" if serial>0 else "尚未配备无人机"
+	var caption="商城  /  补给   ·   ¥%d   ·   含充电底座"%Items.DEFINITIONS.drone.price
+	var tone=Pale
+	if serial>0:
+		caption="面向空地起飞  ·  底座在"+Power.SITES[site]
+		if rate==0.:
+			caption="底座停电  ·  接通住宅备用电源后可充电"; tone=Amber
+		if phase=="docked":
+			title="已停靠" if energy>=100. or rate==0. else "正在充电"
+			if energy>=100.: caption=Power.SITES[site]+"  ·  电量已满"
+			elif rate==0.:
+				caption=Power.SITES[site]+"  ·  底座停电，请接通住宅备用电源"; tone=Amber
+			else:
+				var source="市电" if rate>100./Power.BACKUP_SECONDS else "备用电源"
+				caption="%s  ·  %s  ·  %s 后充满"%[Power.SITES[site],source,Power.clock(ceili((100.-energy)/rate))]
+				tone=Mint
+		elif phase=="grounded":
+			title="就地降落"
+			caption="可直接换电，或收回背包后放上底座"
+		elif energy<=Power.RETURN:
+			caption="底座停电，请接通住宅备用电源或换电" if rate==0. else "电量需超过 10% 才能起飞，请充电或换电"
+			tone=Amber
+		if load_key!="": caption+="  ·  携带"+Items.title(load_key)
+		title="%02d  /  "%serial+title
+	label(center+Vector2(0,-223),title,29,White,true)
 	for i in [-1,1]:
 		var at=center+Vector2(i*373,-12)
 		var tint=Color(.48,.8,.86,.52)
 		stroke(at-Vector2(i*74,0),center+Vector2(i*238,-12),tint)
 		draw_circle(center+Vector2(i*238,-12),3,Mint)
-		icon("mode" if i<0 else "cargo",at-Vector2(0,38),Mint,30.)
-		label(at+Vector2(0,17),"23 m/s" if i<0 else "1",30,White,true,Gauge)
-		label(at+Vector2(0,51),"最高速度" if i<0 else "载货件数",16,Pale,true)
-	label(center+Vector2(0,193),"可用 %d 架  ·  面向空地起飞"%ready_count if ready_count else "商城  /  补给   ·   ¥%d"%Items.DEFINITIONS.drone.price,18,Pale,true)
+		var symbol="mode" if i<0 else "cargo"
+		var value_text="23 m/s" if i<0 else "1"
+		var name_text="最高速度" if i<0 else "载货件数"
+		var accent=Mint
+		if serial>0:
+			symbol="bolt" if i<0 and phase=="docked" and rate>0. else "quad" if i<0 else "timer"
+			value_text=str(Power.percent(energy))+"%" if i<0 else Power.clock(seconds)
+			name_text="无人机电量" if i<0 else "预计巡航时间"
+			accent=cell_color(energy)
+		icon(symbol,at-Vector2(0,51),accent,30.)
+		label(at+Vector2(0,7),value_text,34,White,true,Gauge)
+		label(at+Vector2(0,43),name_text,16,Pale,true)
+		if serial>0 and i<0:
+			draw_rect(Rect2(at+Vector2(-60,59),Vector2(120,4)),Color(Pale,.24))
+			draw_rect(Rect2(at+Vector2(-60,59),Vector2(1.2*energy,4)),accent)
+	label(center+Vector2(0,193),caption,18,tone,true)
+
+func meter(at: Vector2,symbol: String,caption: String,number: String,tint: Color,level=-1.):
+	icon(symbol,at+Vector2(10,0),tint,23.)
+	label(at+Vector2(30,-6),caption,14,Pale)
+	label(at+Vector2(30,17),number,20,White,false,Gauge)
+	if level>=0.:
+		draw_rect(Rect2(at+Vector2(0,17),Vector2(20,3)),Color(White,.32))
+		draw_rect(Rect2(at+Vector2(0,17),Vector2(level*.2,3)),tint)
+
+func power_strip():
+	var right=size.x-(224 if live and size.x>=1340 else 158)
+	var origin=Vector2(right,48)
+	if live:
+		draw_style_box(strip,Rect2(origin-Vector2(297,32),Vector2(297,64)))
+		meter(origin-Vector2(282,0),"quad","无人机",str(Power.percent(energy))+"%",cell_color(energy),energy)
+		meter(origin-Vector2(183,0),"timer","续航",Power.clock(seconds),cell_color(energy))
+		stroke(origin-Vector2(94,18),origin+Vector2(-94,18),Color(White,.23),1.)
+	meter(origin-Vector2(78,0),"phone","手机",str(battery)+"%",cell_color(battery),battery)
 
 func _draw():
 	if buttons.is_empty(): return
 	if not clear_view:
 		if live: flight()
 		else: pad()
-		var at=Vector2(size.x-247 if live else size.x-181,48)
-		icon("radio",at-Vector2(98,0),Mint,26.)
-		var tint=Mint if battery>20 else Amber
-		draw_rect(Rect2(at-Vector2(74,9),Vector2(33,18)),White,false,2.)
-		draw_rect(Rect2(at-Vector2(39,3),Vector2(3,6)),White)
-		draw_rect(Rect2(at-Vector2(71,6),Vector2(27*battery*.01,12)),tint)
-		label(at+Vector2(-9,7),str(battery)+"%",17,White,true,Gauge)
+	if not clear_view or energy<=Power.WARNING: power_strip()
 	if note_time>0 and page=="":
-		var pos=Vector2(size.x*.5,116 if live else size.y-42)
+		var y=111 if live else size.y-42
+		var pos=Vector2(size.x*.5,y)
 		var w=light_font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+48
 		draw_style_box(note_shade,Rect2(pos-Vector2(w*.5,22),Vector2(w,44)))
-		label(pos+Vector2(0,6),note,17,White,true)
+		label(pos+Vector2(0,6),note,17,cell_color(energy) if live and energy<=Power.WARNING else White,true)

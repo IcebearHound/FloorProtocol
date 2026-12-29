@@ -71,6 +71,22 @@ func route():
 	print("FLEET ",d.watch_round," cash ",cash.cents," expected ",old-5000-1379800)
 	check(d.watch_round.has("motorcycle_2") and c.rides.vehicles.has("motorcycle") and cash.cents==old-5000-1379800,"same-model repeat buys")
 	c.rides.open_desk=false
+	var open_bays=true
+	for serial in range(1,13):
+		var pad=c.aircraft.Dock.touchdown({"id":serial,"site":"garage"})
+		if not c.aircraft.pilot.corridor(c.aircraft,pad+Vector3.UP*20.,pad): open_bays=false
+	check(open_bays,"extra motorcycle parking remains clear of all garage charge pads")
+	handset.open("drone",false)
+	await step(6)
+	await press_named("DroneStore")
+	var spare=c.panel_body.find_child("Product_drone_cell",true,false)
+	if not check(is_instance_valid(spare) and spare.accessibility_name=="加入：无人机备用电池 · ¥199" and not spare.disabled,"dedicated 199-yuan battery in the shop"): return
+	await photo("spare")
+	var shelf=spare.get_parent()
+	while shelf and not shelf is ScrollContainer: shelf=shelf.get_parent()
+	var visible=shelf.get_global_rect().grow(2.)
+	check(visible.encloses(spare.get_parent().get_global_rect()),"flight shortcut reveals the complete cell and price")
+	await press_named("Product_drone_cell")
 	c.request("five_delivery","add:sandwich","phone_shop")
 	c.request("five_delivery","add:drone","phone_shop")
 	handset.open("shop",false)
@@ -79,7 +95,7 @@ func route():
 	await press_named("ExpressCheckout")
 	var box=c.five_day.delivery
 	await step(12)
-	if not check(cash.cents==old-280000 and not box.rush_box.visible and c.targets[box.RUSH].collision_layer==0,"one 88-yuan fee and no premature carton"): return
+	if not check(cash.cents==old-(2699+199+13+88)*100 and not box.rush_box.visible and c.targets[box.RUSH].collision_layer==0,"one 88-yuan fee and no premature carton"): return
 	var parcel=f.delivery.orders[0]
 	check(parcel.status=="airborne" and c.model.valid(JSON.parse_string(JSON.stringify(d))),"persist in-flight order")
 	c.close_panel()
@@ -113,6 +129,10 @@ func route():
 	key(KEY_E); key(KEY_E,false)
 	await step(8)
 	check(not box.rush_box.visible and f.delivery.orders[0].status=="claimed","physical receipt into inventory")
+	var saved=c.State.new()
+	if check(saved.load_game(c.model.save_path) and not saved.loaded_backup,"read receipt from disk before launch"):
+		var store=saved.data.physical_items
+		check(store.bags[c.member_tokens[1]].get("drone_cell",0)==1 and c.aircraft.Power.selected(store,c.member_tokens[1]).get("charge")==100.,"the receipt snapshot includes the signed battery and serial")
 	await fly_cargo(watch+Vector3(0,0,2.5))
 	if not failures.is_empty(): return
 	handset.apps.store_section="玩家升级"
@@ -133,7 +153,8 @@ func fly_cargo(outside: Vector3):
 	var token=c.member_tokens[1]
 	var link=c.aircraft
 	var bag=d.physical_items.bags[token]
-	if not check(bag.get("drone",0)==1 and bag.get("sandwich",0)>0,"signed drone and cargo in buyer's physical bag"): return
+	if not check(bag.get("drone",0)==1 and bag.get("drone_cell",0)==1 and bag.get("sandwich",0)>0,"signed drone, battery and cargo in buyer's physical bag"): return
+	check(link.Power.selected(d.physical_items,token).charge==100. and link.pads.size()==1,"delivery includes a new pad and a full independent battery")
 	p.global_position=outside; p.target_pos=outside; p.last_safe=outside
 	p.yaw=0.; p.yaw=PI; p.face_yaw(PI); p.pitch=0.
 	await step(12)

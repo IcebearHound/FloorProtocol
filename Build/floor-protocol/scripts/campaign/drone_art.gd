@@ -1,6 +1,14 @@
 extends RefCounted
 ## Stroke icons are rasterized once, in white, so selected states only tint them.
 const PATHS={
+	"phone":"M15 4h18q4 0 4 4v32q0 4-4 4H15q-4 0-4-4V8q0-4 4-4Z M20 38h8 M20 5h8",
+	"timer":"M43 25a19 19 0 1 1-38 0a19 19 0 1 1 38 0 M24 13v12l9 5",
+	"bolt":"M29 3 9 28h13l-3 17 20-26H26Z",
+	"cell":"M7 13h32v22H7q-3 0-3-3V16q0-3 3-3Z M44 20v8 M23 18l-5 6h7l-5 6",
+	"dock":"M4 33 11 20h5 M32 20h5l7 13v6H4Z M5 33h38 M18 5v20M30 5v20 M18 15h12",
+	"rth":"M9 20v-9H1 M9 11l9 9 M13 38a18 18 0 1 0-4-27 M24 15v18 M17 22l7-7 7 7",
+	"manual":"M9 33 6 20q-1-5 3-5t7 8V8q0-5 5-4t3 6 M24 20V7q1-5 5-4t3 6v13 M32 23V13q1-5 5-4t3 6v14q-1 8-7 14H19Z",
+	"next":"M19 9 34 24 19 39",
 	"back":"M29 9 14 24 29 39",
 	"close":"M12 12 36 36 M36 12 12 36",
 	"help":"M44 24A20 20 0 1 1 4 24A20 20 0 1 1 44 24 M17 18a7 7 0 1 1 10 6q-3 2-3 4 M24 34v1",

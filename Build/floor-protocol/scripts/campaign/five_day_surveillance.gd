@@ -298,6 +298,8 @@ static func monitor_load(s: Dictionary,count: int) -> float:
 
 func backup_load(s: Dictionary) -> float:
 	var load=monitor_load(s,c.public.cameras.size()) if not s.get("care_camera_paused",false) else 0.0
+	for aircraft in c.public.get("physical_items",{}).get("airlift",{}).values():
+		if aircraft.get("phase")=="docked" and aircraft.unit.charge<100.: load+=.2
 	for phone in c.phone_power.peers.values():
 		if str(phone.get("source","")).begins_with("charger_"): load+=.08
 	return load

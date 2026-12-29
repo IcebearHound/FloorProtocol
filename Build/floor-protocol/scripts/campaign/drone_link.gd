@@ -1,8 +1,10 @@
 extends RefCounted
 ## One live radio channel per resident. Stowed airframes and freight use the
 ## ordinary bag/ground ledger; airborne stacks are not also spendable.
+const Power=preload("res://scripts/campaign/drone_power.gd")
+const Dock=preload("res://scripts/campaign/drone_dock.gd")
 const Rig=preload("res://scripts/campaign/airlift_rig.gd")
-const Cargo=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","parts","bandage","aid","medicine","defibrillator","camera"]
+const Cargo=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SPEED=11.
 const FAST=23.
@@ -12,6 +14,9 @@ const BRAKE=96.
 const ACCEL=58.
 var c
 var rigs={}
+var pads={}
+var pad_time=0.
+var pilot=preload("res://scripts/campaign/drone_return.gd").new()
 var commands={}
 var velocities={}
 var sphere=SphereShape3D.new()
@@ -21,6 +26,9 @@ var screen=preload("res://scripts/campaign/drone_screen.gd").new()
 func reset():
 	for craft in rigs.values():
 		if is_instance_valid(craft): craft.queue_free()
+	for pad in pads.values():
+		if is_instance_valid(pad): pad.queue_free()
+	pads.clear(); pad_time=0.; pilot.paths.clear()
 	rigs.clear(); commands.clear(); velocities.clear()
 	screen.reset()
 	sphere.radius=.29
@@ -43,16 +51,19 @@ static func valid(ledger: Dictionary) -> bool:
 		for n in row.at+[row.get("yaw"),row.get("pitch")]:
 			if not (n is int or n is float) or not is_finite(n) or absf(n)>300: return false
 		if row.at[1]<.32 or row.at[1]>CEILING: return false
+	if not Power.valid(ledger): return false
+	for row in rows.values():
+		if row.get("phase")=="docked" and point(row).distance_to(Dock.touchdown(row.unit))>.05: return false
 	return true
 
 func viewing() -> bool:
 	return c.active and c.modal_key=="handbook" and c.handbook.page=="drone" and c.panel.visible
 
-func available(id: int) -> bool:
+func available(id: int,radio=true) -> bool:
 	if not c.game.authority or not c.active or c.map_kind!="home" or c.paused or c.failure or not c.five_day.enabled(): return false
 	if not c.game.players.has(id) or not c.member_tokens.has(id) or c.rides.riders.has(id): return false
 	var p=c.game.players[id]
-	return not (p.downed or p.captured or p.hidden or p.restrained() or p.perch.active() or p.traversing) and c.phone_power.carried(id) and c.phone_power.level_for(id)>0
+	return not (p.downed or p.captured or p.hidden or p.restrained() or p.perch.active() or p.traversing) and (not radio or c.phone_power.carried(id) and c.phone_power.level_for(id)>0)
 
 func query(at: Vector3) -> PhysicsShapeQueryParameters3D:
 	var test=PhysicsShapeQueryParameters3D.new()
@@ -60,28 +71,102 @@ func query(at: Vector3) -> PhysicsShapeQueryParameters3D:
 	test.collision_mask=9
 	return test
 
+func touch(p) -> String:
+	if c.map_kind!="home" or not c.five_day.enabled() or p.monitor or p.lift_riding: return ""
+	var ledger=(c.model.data if c.game.authority else c.public).get("physical_items",{})
+	if not ledger.has("hangars"): return ""
+	var token=ledger.members.get(str(p.peer_id),"")
+	var unit=Power.selected(ledger,token)
+	if unit.is_empty(): return ""
+	var row=ledger.get("airlift",{}).get(token,{})
+	if not row.is_empty() and row.phase not in Power.STOPPED: return ""
+	var dest=point(row) if not row.is_empty() else Dock.touchdown(unit)-Vector3.UP*.2
+	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
+	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+	var to=c.ORIGIN+dest-eye
+	if to.length_squared()>6.76 or to.dot(aim)<=0. or to.cross(aim).length()>.44: return ""
+	if not c.game.ground.line(p,eye,c.ORIGIN+dest).is_empty(): return ""
+	return "place" if row.is_empty() else "pack"
+
+func hint(p) -> String:
+	var cmd=touch(p)
+	if cmd=="": return ""
+	var ledger=c.public.physical_items
+	var unit=Power.selected(ledger,ledger.members.get(str(p.peer_id),""))
+	if unit.is_empty(): return ""
+	var verb="放上充电底座" if cmd=="place" else "收回无人机"
+	return "[ E ] %s  ·  %d%%"%[verb,Power.percent(unit.charge)]
+
 func transact(id: int,action: String,item: String):
-	if not available(id): return
+	var local=action=="touch"
+	if not available(id,not local): return
 	var p=c.game.players[id]; var d=c.model.data
 	var token=c.member_tokens[id]; var ledger=d.physical_items
+	if local:
+		if item not in ["place","pack"] or touch(p)!=item or p.revive_target or c.life_view.sleeping or not c.furniture.session(id).is_empty(): return
+		action=item
 	var row=fleet(d).get(token,{})
+	var unit=Power.selected(ledger,token)
 	var ground=c.game.ground
-	var space=p.get_world_3d().direct_space_state
 	var message=""
 	match action:
-		"launch":
-			if not row.is_empty(): return
+		"select":
+			var units=Power.packed(ledger,token)
+			if not row.is_empty() or units.size()<2: return
+			for i in range(1,units.size()):
+				if str(units[i].id)==item:
+					units.push_front(units.pop_at(i))
+					message="已切换至 %02d 号机"%units.front().id
+					break
+			if message=="": return
+		"site":
+			if not row.is_empty() or unit.is_empty() or item not in Power.SITES or item==unit.site: return
+			unit.site=item
+			message="充电底座已移至"+Power.SITES[item]
+		"swap":
+			if unit.is_empty() or item!=str(unit.id): return
+			if unit.charge>=99.: c.send_message(id,"电量充足，无需换电。"); return
+			if not ground.remove(p,{"item":"drone_cell"}): c.send_message(id,"请先在商城购买无人机备用电池。"); return
+			unit.charge=100.
+			if row.get("phase") in ["return","emergency"]: pilot.begin(self,token,row,"manual")
+			message="已换上满电电池 · 旧电池已回收"
+		"return":
+			if row.get("phase")!="manual": return
+			pilot.begin(self,token,row,"return")
+			message="正在返航 · "+Power.SITES[unit.site]
+		"resume":
+			if row.get("phase")!="return": return
+			if unit.charge<=Power.RETURN: c.send_message(id,"低电量保护中，换电后可接管。"); return
+			pilot.begin(self,token,row,"manual")
+			message="已接管飞行"
+		"launch","place":
+			if unit.is_empty(): c.send_message(id,"先从背包取出无人机。"); return
+			var place=action=="place"
+			if not row.is_empty() and (place or row.phase not in Power.STOPPED): return
+			if not place and unit.charge<=Power.RETURN: c.send_message(id,"电量需超过 10% 才能起飞，请充电或换电。"); return
 			var origin=p.global_position+1.45*Vector3.UP
 			var aim=origin+Vector3.FORWARD.rotated(Vector3.UP,p.yaw)*.88
-			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin,aim,9,[p.get_rid()])).is_empty() or not space.intersect_shape(query(aim),1).is_empty():
-				c.send_message(id,"机臂展开需要空间，请面向空旷处起飞。"); return
-			if not ground.remove(p,{"item":"drone"}): c.send_message(id,"先从背包取出无人机。"); return
-			if not ledger.has("airlift"): ledger.airlift={}
+			if place:
+				aim=c.ORIGIN+Dock.touchdown(unit)
+				origin=aim
+			elif not row.is_empty():
+				origin=c.ORIGIN+point(row)
+				aim=origin+Vector3.UP*minf(1.25,CEILING-origin.y)
+			if not pilot.corridor(self,origin-c.ORIGIN,aim-c.ORIGIN):
+				c.send_message(id,"底座上方有遮挡。" if place else "机臂展开需要空间，请面向空旷处起飞。"); return
+			if row.is_empty():
+				var box={"item":"drone"}
+				if not ground.remove(p,box): return
+				if not ledger.has("airlift"): ledger.airlift={}
+				row={"unit":box.unit,"load":"","yaw":wrapf(p.yaw,-PI,PI)}
+				ledger.airlift[token]=row
 			var at=aim-c.ORIGIN
-			ledger.airlift[token]={"at":[at.x,at.y,at.z],"yaw":wrapf(p.yaw,-PI,PI),"pitch":-.18,"load":""}
-			message="无人机起飞 · 收起手机后自动悬停"
+			row["at"]=[at.x,at.y,at.z]; row["pitch"]=-.18
+			pilot.begin(self,token,row,"docked" if place else "manual")
+			message="无人机起飞 · 退出图传后自动悬停" if not place else "无人机已停靠 · "+Power.SITES[unit.site]
 		"load":
-			if row.is_empty() or item not in Cargo or row.load!="": return
+			if row.get("phase")!="manual" or item not in Cargo or row.load!="": return
+			var space=p.get_world_3d().direct_space_state
 			var start=p.global_position+Vector3.UP*1.35
 			var end=c.ORIGIN+point(row)
 			if start.distance_to(end)>2.8 or not space.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,9,[p.get_rid()])).is_empty():
@@ -90,18 +175,19 @@ func transact(id: int,action: String,item: String):
 			row.load=item
 			message="已装载 · "+Catalog.title(item)
 		"unload":
-			if row.is_empty() or row.load=="": return
+			if row.get("phase")!="manual" or row.load=="": return
 			if not deposit(p,row,ledger): c.send_message(id,"请降到空地上方 6 米内，再放下货物。"); return
 			message=Catalog.title(row.load)+" 已落地 · 靠近按 E 拾取"
 			row.load=""
 		"pack":
 			if row.is_empty(): return
 			if row.load!="": ground.restore(p,{"item":row.load})
-			ground.restore(p,{"item":"drone"})
+			ground.restore(p,{"item":"drone","unit":row.unit})
 			ledger.airlift.erase(token)
-			velocities.erase(token); commands.erase(token)
+			pilot.clear(self,token)
 			message="无人机与剩余货物已回收至背包"
 		_: return
+	pad_time=0.
 	c.send_message(id,message)
 	c.five_day.commit()
 
@@ -124,7 +210,7 @@ func deposit(p,row: Dictionary,ledger: Dictionary) -> bool:
 func steer(id: int,epoch: int,motion: Vector3,pan: Vector2,boost: bool):
 	if epoch!=c.session_clock_epoch or not available(id) or not motion.is_finite() or not pan.is_finite(): return
 	var token=c.member_tokens[id]
-	if not fleet(c.model.data).has(token): return
+	if fleet(c.model.data).get(token,{}).get("phase")!="manual": return
 	if motion==Vector3.ZERO and pan==Vector2.ZERO:
 		commands.erase(token)
 		return
@@ -145,10 +231,12 @@ func move(token: String,row: Dictionary,dt: float):
 	# Brake across the old heading faster than we accelerate into a new one.
 	# Releasing a stick at cruise speed settles in 0.12 s instead of coasting.
 	var braking=velocity.dot(wanted-velocity)<0.
-	velocity=velocity.move_toward(wanted,dt*(BRAKE if braking else ACCEL))
+	slide(token,row,velocity.move_toward(wanted,dt*(BRAKE if braking else ACCEL)),dt)
+
+func slide(token: String,row: Dictionary,velocity: Vector3,dt: float):
 	var pos=point(row)
 	var step=velocity*dt
-	var end=(pos+step).clamp(Vector3(-190.,.32,-190.),Vector3(190.,CEILING,190.))
+	var end=(pos+step).clamp(Vector3(-190.,.321,-190.),Vector3(190.,CEILING,190.))
 	for axis in 3:
 		if is_equal_approx(end[axis],pos[axis]): velocity[axis]=0.
 	var space=c.game.get_world_3d().direct_space_state
@@ -169,9 +257,33 @@ func move(token: String,row: Dictionary,dt: float):
 	velocities[token]=velocity
 	row.at=[end.x,end.y,end.z]
 
+func sync_pads(d: Dictionary,rows: Dictionary):
+	var ledger=d.get("physical_items",{})
+	var units={}
+	for bag in ledger.get("hangars",{}).values():
+		for unit in bag: units[unit.id]=unit
+	for drop in ledger.get("ground",{}).values():
+		if drop.item=="drone" and drop.has("unit"): units[drop.unit.id]=drop.unit
+	var stationed={}
+	for row in rows.values():
+		units[row.unit.id]=row.unit
+		if row.phase=="docked": stationed[row.unit.id]=true
+	for id in pads.keys():
+		if not units.has(id):
+			pads[id].queue_free(); pads.erase(id)
+	var powered=c.phone_power.chargers_powered(d)
+	for id in units:
+		var unit=units[id]
+		if not pads.has(id):
+			var dock=Dock.new()
+			dock.mount(c.game)
+			pads[id]=dock
+		pads[id].global_position=c.ORIGIN+Dock.touchdown(unit)+Vector3.UP*(Dock.BASE-Dock.LOCK)
+		pads[id].update_status(powered,stationed.has(id),unit.charge>=100.)
+
 func tick(dt: float):
 	if c.map_kind!="home" or not c.five_day.enabled():
-		if not rigs.is_empty() or is_instance_valid(screen.hud): reset()
+		if not rigs.is_empty() or not pads.is_empty() or is_instance_valid(screen.hud): reset()
 		return
 	if c.paused or c.failure:
 		if c.failure or not viewing(): screen.leave()
@@ -180,16 +292,38 @@ func tick(dt: float):
 		for craft in rigs.values(): craft.motor.stream_paused=true
 		return
 	c.five_day.delivery.flight_tick(dt)
-	var rows=fleet(c.model.data if c.game.authority else c.public)
+	var d=c.model.data if c.game.authority else c.public
+	var ledger=d.get("physical_items",{})
+	var rows=fleet(d)
+	if not rows.is_empty() and not ledger.has("hangars"):
+		if not c.game.authority: return
+		Power.reconcile(ledger)
+	if ledger.has("air_serial") or not pads.is_empty():
+		pad_time-=dt
+		if pad_time<=0.:
+			pad_time=.25
+			sync_pads(d,rows)
+		for id in pads: pads[id].pulse(float(d.total_time))
 	if rows.is_empty() and rigs.is_empty() and not is_instance_valid(screen.hud): return
 	screen.control(rows,dt)
+	var changed=false
 	for token in rigs.keys():
 		if rows.has(token): continue
-		rigs[token].queue_free(); rigs.erase(token); velocities.erase(token); commands.erase(token)
+		rigs[token].queue_free(); rigs.erase(token); pilot.clear(self,token)
 	for token in rows:
 		var row=rows[token]
-		if c.game.authority: move(token,row,dt)
+		if c.game.authority:
+			var before=row.phase
+			pilot.advance(self,token,row,dt)
+			if before!=row.phase:
+				changed=true; pad_time=0.
+		var stopped=row.phase in Power.STOPPED
 		var end=c.ORIGIN+point(row)
+		# The collision sphere stays above the ground. Rest the struts (or
+		# freight box) on the physical pad without sinking the next launch.
+		if stopped:
+			if row.load=="": end.y-=.15
+			if row.phase=="grounded": end.y-=.055
 		if not rigs.has(token):
 			var drone=Rig.new(); drone.mount(c.game,false)
 			drone.global_position=end; drone.rotation.y=row.yaw; rigs[token]=drone
@@ -197,6 +331,10 @@ func tick(dt: float):
 		var pos=craft.global_position
 		craft.global_position=end if c.game.authority else pos.lerp(end,1.-exp(-dt*17.))
 		craft.rotation.y=lerp_angle(craft.rotation.y,row.yaw,1.-exp(-dt*21.))
+		if stopped:
+			if craft.beacon.visible or craft.parcel.visible!=(row.load!=""): craft.park(row.load!="")
+			velocities.erase(token)
+			continue
 		if not c.game.authority:
 			var instant=(craft.global_position-pos)/maxf(dt,.001)
 			velocities[token]=velocities.get(token,Vector3.ZERO).lerp(instant,1.-exp(-dt*12.))
@@ -205,6 +343,8 @@ func tick(dt: float):
 			var body=velocity.rotated(Vector3.UP,-craft.rotation.y)
 			var tilt=Vector3(body.z,0,-body.x)*.011
 			craft.frame.rotation=craft.frame.rotation.lerp(tilt,1.-exp(-dt*10.))
+		craft.show_charge(row.unit.charge)
 		craft.motor.stream_paused=false
-		craft.animate(dt,velocity.length(),row.load!="")
+		craft.animate(dt,velocity.length(),row.load!="",row.phase=="emergency")
+	if changed: c.five_day.commit()
 	screen.tick(self,rows,dt)

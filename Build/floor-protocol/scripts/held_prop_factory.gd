@@ -69,11 +69,12 @@ static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
 	if key=="cloth": return preload("res://scripts/linen_bundle.gd").create()
 	if key=="dirty_sheet": return preload("res://scripts/laundry_coat.gd").create()
 	if key=="powerbank": return preload("res://scripts/powerbank_model.gd").create()
+	if key=="drone": return preload("res://scripts/campaign/airlift_rig.gd").airframe()
+	if key=="drone_cell": return preload("res://scripts/campaign/airlift_rig.gd").cell()
 	var holder=Node3D.new(); holder.name="Held_"+key
 	if key=="parcel":
 		holder.add_child(preload("res://scripts/campaign/post_carton.gd").aunt(.32))
 		return holder
-	if key=="drone": return preload("res://scripts/campaign/airlift_rig.gd").airframe()
 	if key=="spiderbot":
 		var model=preload("res://scripts/campaign/service_walker.gd").portable(library)
 		holder.add_child(model)

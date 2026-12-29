@@ -14,6 +14,7 @@ const DEFINITIONS={
 	"medicine":{"name":"生命恢复药","icon":"aid","price":36,"heal":55,"vendor":"pharmacy"},
 	"defibrillator":{"name":"便携起搏器","icon":"aid","price":4980,"vendor":"pharmacy"},
 	"drone":{"name":"飞行无人机","icon":"drone","price":2699},
+	"drone_cell":{"name":"无人机备用电池","icon":"drone_cell","price":199},
 	"spiderbot":{"name":"SpiderBot 检修机器狗","icon":"spiderbot","price":2980},
 	"food":Food.DEFINITIONS.food,
 	"water":Food.DEFINITIONS.water,
@@ -100,6 +101,7 @@ static func ui_icon(key: String) -> Texture2D:
 
 static func icon(key: String) -> Texture2D:
 	if key=="drone": return preload("res://scripts/campaign/airlift_icon.gd").texture()
+	if key=="drone_cell": return preload("res://scripts/campaign/airlift_icon.gd").cell()
 	if key=="sealed_file": return preload("res://scripts/campaign/sealed_file.gd").icon()
 	if key=="rattle": return preload("res://scripts/campaign/rattle_bottle.gd").stamp_icon()
 	if key in STORY_ICONS:

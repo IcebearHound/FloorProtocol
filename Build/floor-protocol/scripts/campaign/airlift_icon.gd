@@ -1,5 +1,24 @@
 extends RefCounted
 static var cached: Texture2D
+static var cell_icon: Texture2D
+
+static func cell() -> Texture2D:
+	if cell_icon: return cell_icon
+	var svg="""<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 192 160">
+	<g transform="rotate(-12 96 80)" stroke-linejoin="round">
+	<path d="M47 132 29 114V34L44 23H137L158 43V119L144 132Z" stroke="#121f2b" stroke-width="7" fill="#304855"/>
+	<path d="M32 34 47 25H135L151 39 133 47H47Z" fill="#7c9ba8"/>
+	<path d="M32 34 50 49V127L32 111Z" fill="#11202a"/>
+	<path d="M49 46H144Q155 46 155 57V118Q155 130 144 130H51Z" fill="#263541" stroke="#a8bcc3" stroke-width="3"/>
+	<rect x="58" y="55" width="88" height="65" rx="7" fill="#10232c"/>
+	<path d="M89 63 70 89H84L77 109 103 81H89L98 63Z" fill="#67ffc1"/>
+	<path d="M112 70h24m-24 11h24m-24 11h24m-24 11h24" stroke="#67ffc1" stroke-width="6"/>
+	<path d="M61 32l9 7m7-7 9 7m7-7 9 7m7-7 9 7" stroke="#ffca62" stroke-width="6"/>
+	</g></svg>"""
+	var image=Image.new()
+	image.load_svg_from_string(svg)
+	cell_icon=ImageTexture.create_from_image(image)
+	return cell_icon
 
 static func texture() -> Texture2D:
 	if cached: return cached

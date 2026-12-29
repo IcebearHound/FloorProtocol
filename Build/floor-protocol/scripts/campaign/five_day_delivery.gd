@@ -20,7 +20,7 @@ const PACKAGE="five_extra_package"
 const WAIT_SECONDS=18.0
 const OBSERVE_SECONDS=1.2
 const WINDOWS=["D2-02","D2-03","D3-02","D3-03","D4-02"]
-const AISLES={"补给":["water","bread","battery","drone","parts","powerbank","camera","spiderbot"],
+const AISLES={"补给":["water","bread","battery","drone","drone_cell","parts","powerbank","camera","spiderbot"],
 	"餐食":["food","dumplings","noodle_soup","pizza","sandwich","muffin","curry"],
 	"医护":["bandage","aid","medicine","defibrillator"]}
 const GOODS=AISLES["补给"]+AISLES["餐食"]+AISLES["医护"]
@@ -64,6 +64,12 @@ static func available(data: Dictionary,item: String,extra: int=1) -> bool:
 	var s=data.five_day.get("delivery",initial())
 	var count=total_owned(data,item)+int(s.cart.get(item,0))+pending_amount(s,item)+extra
 	if item=="spiderbot": return not data.spiderbot.get("owned",false) and count<=1
+	if item=="drone":
+		# Deploying or dropping an aircraft does not free a new pad slot.
+		var ledger=data.get("physical_items",{})
+		count+=ledger.get("airlift",{}).size()
+		for drop in ledger.get("ground",{}).values():
+			if drop.item=="drone": count+=1
 	return count<=12
 static func add(model,item: String) -> String:
 	if not selling(model.data): return "普通网购次晨到驿站；首单核验后可下单，第五天停供。已付订单与停供退款记录保留。"
@@ -416,6 +422,9 @@ func request(id: int,value: String,station: String):
 		# Shopping confirmations are receipts, not another actor's spoken line.
 		c.send_message(id,response,"activity")
 		c.model.record_activity(title,response,id,station)
+	# Commit saves before the network sync. Persist the recipient and new
+	# airframe serial in the same snapshot as the claimed parcel.
+	if verb in ["rush","pickup","door_claim"]: preload("res://scripts/campaign/physical_items.gd").reconcile(c,id)
 	w.commit()
 	if verb in ["express","rush"] and is_instance_valid(rush_box): refresh_express(state(d))
 	if c.panel.visible and c.modal_key in [PICKUP,"visitor",PACKAGE]: c.open_panel(c.modal_key)

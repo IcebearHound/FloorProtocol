@@ -187,7 +187,7 @@ func title(item: String) -> String:
 
 func hint(p) -> String:
 	var id=target(p)
-	if id.is_empty(): return ""
+	if id.is_empty(): return game.campaign.aircraft.hint(p) if story() else ""
 	return "[ E ] 捡起"+title(ledger(game.authority).ground[id].item)
 
 func input(event: InputEvent) -> bool:
@@ -208,7 +208,11 @@ func input(event: InputEvent) -> bool:
 		if item!="none": send("ground_drop",item)
 		return true
 	var id=target(p)
-	if id.is_empty(): return false
+	if id.is_empty():
+		var touch=game.campaign.aircraft.touch(p) if story() else ""
+		if touch=="": return false
+		game.campaign.request("drone","touch",touch)
+		return true
 	send("ground_take",id)
 	return true
 
@@ -303,9 +307,12 @@ func remove(p,row: Dictionary) -> bool:
 	if int(bag.get(item,0))<=0:
 		if item not in ["blueprint","plate_rubbing","medical_card"] or not Physical.owned(data,id).has("evac_toolbox"): return false
 		return data.five_day.world.reserve.gear.erase(item)
-	if data.supplies.has(item):
-		if data.supplies[item]<1: return false
-		data.supplies[item]-=1
+	if data.supplies.has(item) and data.supplies[item]<1: return false
+	if item=="drone":
+		var unit=Physical.AirPower.take(data.physical_items,token)
+		if unit.is_empty(): return false
+		row["unit"]=unit
+	if data.supplies.has(item): data.supplies[item]-=1
 	bag[item]-=1
 	return true
 
@@ -337,6 +344,9 @@ func restore(p,row: Dictionary) -> bool:
 		c.phone_power.publish()
 		return true
 	var bag=Physical.bag(data,token)
+	if item=="drone":
+		if not row.has("unit"): return false
+		Physical.AirPower.stow(data.physical_items,token,row.unit)
 	bag[item]=int(bag.get(item,0))+1
 	if data.supplies.has(item): data.supplies[item]+=1
 	return true
