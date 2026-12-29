@@ -110,7 +110,7 @@ static func ramp(parent: Node3D,material: Material,brick: Material):
 	edge.quad(Vector3(46.06,Paving.WALK,TOP),Vector3(49,STORE,TOP),Vector3(49,Paving.WALK,ROAD),Vector3(46.06,Paving.WALK,ROAD))
 	edge.along_z(49,W,TOP,ROAD,STORE,Paving.WALK)
 	edge.quad(Vector3(E,STORE,TOP),Vector3(70.3,Paving.BASE,TOP),Vector3(70.3,Paving.WALK,ROAD),Vector3(E,Paving.WALK,ROAD))
-	edge.quad(Vector3(46.06,Paving.BASE,BACK-2),Vector3(49,Paving.BASE,BACK-2),Vector3(49,STORE,BACK),Vector3(46.06,Paving.WALK,BACK))
+	edge.patch(46.06,49,BACK-2,BACK,Paving.WALK,Paving.BASE,STORE,Paving.WALK)
 	edge.along_z(49,E,BACK-2,BACK,Paving.BASE,STORE)
 	edge.triangle(Vector3(E,Paving.BASE,BACK-2),Vector3(70.3,Paving.BASE,BACK),Vector3(E,STORE,BACK))
 	edge.build(parent,"ShopSurround",brick)

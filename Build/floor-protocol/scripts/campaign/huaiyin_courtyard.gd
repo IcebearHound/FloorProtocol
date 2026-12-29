@@ -5,6 +5,7 @@ const NAVIGATION="res://assets/huaiyin-v6-navigation-lodges.res"
 const BOUNDS=Rect2(-55.2,-47.6,90.4,99.0)
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const Plan=preload("res://scripts/campaign/garden_plan.gd")
+const Outer=preload("res://scripts/campaign/huaiyin_outer_walks.gd")
 static func inside(map: Node3D,node: Node3D) -> bool:
 	var p=Frame.relative(map,node).origin
 	return BOUNDS.has_point(Vector2(p.x,p.z))
@@ -21,10 +22,12 @@ static func trim_legacy_grass(map: Node3D,group: Node3D):
 		var source=node.multimesh; var pose=Frame.relative(map,node); var kept=[]
 		for i in source.instance_count:
 			var instance=source.get_instance_transform(i); var at=pose*instance.origin
-			if BOUNDS.has_point(Vector2(at.x,at.z)): removed+=1
-			else: kept.append(instance)
+			if BOUNDS.has_point(Vector2(at.x,at.z)) or not Outer.lawn_at(at):
+				removed+=1; continue
+			instance.origin.y-=at.y+.006
+			kept.append(instance)
 		if kept.is_empty(): retire(node)
-		elif kept.size()!=source.instance_count:
+		else:
 			var trimmed=MultiMesh.new(); trimmed.transform_format=MultiMesh.TRANSFORM_3D; trimmed.mesh=source.mesh; trimmed.instance_count=kept.size()
 			for i in kept.size(): trimmed.set_instance_transform(i,kept[i])
 			node.multimesh=trimmed

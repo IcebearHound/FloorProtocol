@@ -3,6 +3,7 @@ extends RefCounted
 ## Heights are in the map frame: base soil -16 cm, road 0, sidewalks +15 cm.
 const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 const Crossings=preload("res://scripts/campaign/huaiyin_crossings.gd")
+const Outer=preload("res://scripts/campaign/huaiyin_outer_walks.gd")
 const Garden=preload("res://scripts/campaign/garden_plan.gd")
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const WALK=Paving.WALK
@@ -29,10 +30,9 @@ static func apply(map: Node3D):
 		ground.get_node("CompactOuterFrontages/"+key).free()
 	for key in ["PATH_1","PATH_3","PATH_4","PATH_5","PATH_11"]: ground.get_node("Walkways/"+key).free()
 	ground.get_node("NorthManholeApron").free()
-	Paving.align_edges(map,ground.get_node("Walkways/PARK_PATH_1/ContinuousPaving"),{},{51.2:51.4})
-	Paving.align_edges(map,ground.get_node("CompactOuterFrontages/NorthwestRearLane/ContinuousPaving"),{-66.11:-66.06,-68.51:-68.56},{})
 	sidewalks(ground,grades,tile)
-	fuel_station(map,grades,tile)
+	Outer.east(map,grades,tile)
+	fuel_station(map,grades)
 	diner(map,grades,tile)
 	laundry(map,grades,tile,concrete)
 	courts(map,grades)
@@ -53,9 +53,7 @@ static func sidewalks(ground: Node3D,grades: Node3D,tile: ShaderMaterial):
 	# Retain only the outside arms and the strip inside the A04 cutout.
 	var arms=Paving.new()
 	arms.along_z(-91.31,-66.06,-2.43,2.43,WALK,WALK)
-	arms.along_z(46.06,48.56,-2.43,2.43,WALK,WALK)
-	arms.skirt(Vector3(46.06,WALK,-2.43),Vector3(48.56,WALK,-2.43))
-	arms.skirt(Vector3(48.56,WALK,-2.43),Vector3(48.56,WALK,2.43))
+	arms.along_x(46.06,48.56,-2.43,2.43,WALK,0)
 	var cross=ground.get_node("Walkways/PATH_6/ContinuousPaving")
 	arms.refit(cross); Paving.lap_support(ground,cross)
 	var inner=Paving.new()
@@ -68,14 +66,6 @@ static func sidewalks(ground: Node3D,grades: Node3D,tile: ShaderMaterial):
 		inner.along_z(-2.43,2.43,s-.5,s,WALK,Garden.LEVEL)
 	var approach=ground.get_node("Walkways/PATH_9/ContinuousPaving")
 	inner.refit(approach); Paving.lap_support(ground,approach)
-	var path=ground.get_node("Walkways/PATH_8")
-	path.get_node("ContinuousPaving").free()
-	var park=Paving.new()
-	park.along_z(46.06,48.56,2.43,46.91689,WALK,WALK)
-	for ends in [[2.43,38.92],[41.32,46.91689]]:
-		park.skirt(Vector3(48.56,WALK,ends[0]),Vector3(48.56,WALK,ends[1]))
-	park.skirt(Vector3(48.56,WALK,46.91689),Vector3(46.06,WALK,46.91689))
-	Paving.lap_support(ground,park.build(path,"ContinuousPaving",tile))
 	var gutter=Paving.new()
 	var runs={}
 	for row in CORNERS:
@@ -89,8 +79,9 @@ static func sidewalks(ground: Node3D,grades: Node3D,tile: ShaderMaterial):
 		bend.build(corner,"ContinuousPaving",tile)
 	var asphalt=Crossings.fit(ground,runs.keys(),tile)
 	gutter.build(grades,"CornerGutters",asphalt)
+	Outer.ends(ground,grades,tile,asphalt)
 
-static func fuel_station(map: Node3D,grades: Node3D,tile: Material):
+static func fuel_station(map: Node3D,grades: Node3D):
 	# Keep the pumps, raised islands and shop on the original level pad.
 	# Terminate the L walk at PATH_6 instead of crossing it; the resulting
 	# straight 1.25 m bevel replaces a 5 cm slot at the motorcycle entrance.
@@ -123,17 +114,20 @@ static func fuel_station(map: Node3D,grades: Node3D,tile: Material):
 	apron.quad(Vector3(WEST,BASE,S),Vector3(W,0,S),Vector3(W,WALK,51.4),Vector3(WEST,WALK,51.4))
 	apron.quad(Vector3(E,0,S),Vector3(EAST,BASE,S),Vector3(EAST,WALK,51.4),Vector3(E,WALK,51.4))
 	apron.build(grades,"FuelApron",pad.get_active_material(0))
-	# Cap only the ends against exposed grass, not the traversable joints.
-	var curbs=Paving.new()
-	curbs.skirt(Vector3(WEST,BASE,N),Vector3(WEST,WALK,-5.55))
-	curbs.skirt(Vector3(EAST,BASE,S),Vector3(EAST,WALK,51.4))
-	curbs.skirt(Vector3(WEST,WALK,51.4),Vector3(WEST,BASE,S))
-	curbs.build(grades,"FuelCurbs",tile)
+	# Continue onto soil instead of closing the three corners with walls.
 	var verge=Paving.new()
+	const PATH_END=-131.9952
+	verge.along_x(PATH_END-2.47,PATH_END,-7.95,-5.55,BASE,WALK)
+	verge.triangle(Vector3(PATH_END-2.47,BASE,-7.95),Vector3(PATH_END,BASE,-10.42),Vector3(PATH_END,WALK,-7.95))
+	verge.triangle(Vector3(PATH_END-2.47,BASE,-5.55),Vector3(PATH_END,WALK,-5.55),Vector3(PATH_END,BASE,N))
+	verge.along_z(PATH_END,WEST,-5.55,N,WALK,BASE)
+	verge.along_z(PATH_END,-90.11,-10.42,-7.95,BASE,WALK)
+	verge.triangle(Vector3(-90.11,BASE,-10.42),Vector3(-88.11,BASE,-7.95),Vector3(-90.11,WALK,-7.95))
+	verge.along_z(-133.56,WEST,S,51.4,BASE,WALK)
+	verge.along_z(EAST,-85.56,S,51.4,BASE,WALK)
 	verge.triangle(Vector3(JOIN,WALK,2.43),Vector3(EAST,WALK,2.43),Vector3(EAST,0,COURT_N))
 	verge.along_z(EAST,-80.56,2.43,COURT_N,WALK,0)
 	verge.along_x(-90.11,-88.11,-7.95,-4.53,WALK,BASE)
-	verge.skirt(Vector3(-90.11,WALK,-7.95),Vector3(-88.11,BASE,-7.95))
 	verge.quad(Vector3(-90.11,WALK,-4.53),Vector3(-88.11,BASE,-4.53),Vector3(-88.11,WALK,-2.43),Vector3(-90.11,WALK,-2.43))
 	verge.along_z(-88.11,-70.2484,-4.53,-2.43,BASE,WALK)
 	verge.build(grades,"FuelVerge",map.get_node("Ground/Ground_Lawn").material_override)
@@ -147,12 +141,12 @@ static func diner(map: Node3D,grades: Node3D,tile: Material):
 	const Y=-.0033
 	var pad=map.get_node("Buildings/B03/Asphalt")
 	Paving.align_edges(map,pad,{W:W,E:E},{Z:Z})
+	Outer.northwest(map.get_node("Ground"),Y)
 	var walk=Paving.new()
 	walk.along_z(W,E,Z,-58.46,Y,WALK)
 	walk.quad(Vector3(W-1.6,BASE,Z),Vector3(W,Y,Z),Vector3(W,WALK,-58.46),Vector3(W-1.6,WALK,-58.46))
-	walk.along_z(E,-66.06,-59.7,-58.46,WALK,WALK)
-	walk.skirt(Vector3(W-1.6,WALK,-58.46),Vector3(W-1.6,BASE,Z))
-	walk.skirt(Vector3(E,WALK,-58.46),Vector3(E,WALK,-59.7))
+	walk.along_z(-133.56,W-1.6,Z,-58.46,BASE,WALK)
+	walk.patch(E,-66.06,Z,-58.46,Y,WALK,WALK,WALK)
 	walk.build(grades,"DinerApproach",tile)
 	# Follow the two diagonal cuts of the imported pad. A rectangular fill
 	# here would leave the west edge floating, or cover the parking stripes.
@@ -187,7 +181,8 @@ static func laundry(map: Node3D,grades: Node3D,tile: Material,concrete: Material
 	apron.along_z(-39.14,-37.9,BACK,FRONT,FLOOR,FLOOR)
 	apron.along_x(-37.9,-35.9,BACK,-67,FLOOR,BED)
 	apron.quad(Vector3(-37.9,FLOOR,-67),Vector3(-35.9,BED,-67),Vector3(-35.9,WALK,-60.9),Vector3(-37.9,WALK,-60.9))
-	apron.quad(Vector3(-55.2,BASE,BACK-2.5),Vector3(-53.49,BASE,BACK-2.5),Vector3(-53.49,FLOOR,BACK),Vector3(-55.2,WALK,BACK))
+	apron.along_x(-55.2,-53.49,-96.53,BACK-2.5,WALK,BASE)
+	apron.patch(-55.2,-53.49,BACK-2.5,BACK,WALK,BASE,FLOOR,WALK)
 	apron.along_z(-53.49,-37.9,BACK-2.5,BACK,BASE,FLOOR)
 	apron.quad(Vector3(-37.9,BASE,BACK-2.5),Vector3(-35.9,BASE,BACK-2.5),Vector3(-35.9,BED,BACK),Vector3(-37.9,FLOOR,BACK))
 	apron.build(grades,"LaundryCourt",concrete)
@@ -207,14 +202,12 @@ static func courts(map: Node3D,grades: Node3D):
 	# with brick paving between the sidewalk and the row of facades.
 	var brick=Paving.new()
 	# T05–06 continue the pizza shop's east wing.
-	brick.along_z(70.3,111,-61.64,-58.46,BASE,WALK)
-	brick.skirt(Vector3(111,BASE,-61.64),Vector3(111,WALK,-58.46))
+	brick.along_z(70.3,151.36,-61.64,-58.46,BASE,WALK)
 	# T18 meets the hospital walk and turns up to the west gate path.
-	brick.along_x(-70.2484,-68.6484,-26.412,-4.53,BASE,0)
+	brick.along_x(-70.2484,-68.6484,-24.812,-4.53,BASE,0)
 	brick.along_x(-68.6484,-66.06,-26.412,-4.53,0,WALK)
 	brick.quad(Vector3(-70.2484,BASE,-4.53),Vector3(-68.6484,0,-4.53),Vector3(-68.6484,WALK,-2.43),Vector3(-70.2484,WALK,-2.43))
 	brick.quad(Vector3(-68.6484,0,-4.53),Vector3(-66.06,WALK,-4.53),Vector3(-66.06,WALK,-2.43),Vector3(-68.6484,WALK,-2.43))
-	brick.skirt(Vector3(-70.2484,BASE,-26.412),Vector3(-68.6484,0,-26.412))
 	# Follow the recess of T16, including the inset service entrance.
 	brick.along_z(-80.56,-68.56,2.43,COURT_N,WALK,0)
 	brick.quad(Vector3(-68.56,WALK,2.43),Vector3(-66.06,WALK,2.43),Vector3(-66.06,WALK,COURT_N),Vector3(-68.56,0,COURT_N))
@@ -223,27 +216,11 @@ static func courts(map: Node3D,grades: Node3D):
 	brick.along_z(COURT_X,-68.56,31,COURT_S,0,0)
 	brick.along_z(COURT_X,-70.16,COURT_S,COURT_END,0,BASE)
 	brick.quad(Vector3(-70.16,0,COURT_S),Vector3(-68.56,0,COURT_S),Vector3(-68.56,0,COURT_END),Vector3(-70.16,BASE,COURT_END))
-	brick.along_x(-70.16,-68.56,COURT_END,51.4,BASE,0)
-	brick.along_x(-68.56,-66.06,COURT_N,51.4,0,WALK)
-	# T07, relocated T04 and T11. The L-shaped courtyards continue past
-	# the facade line (64.76); taper back to the existing paving there.
-	for row in [[-90.8,-68.56],[48.56,70.8],[97.7,121.3]]:
-		var w=row[0]; var e=row[1]
-		brick.along_z(w,e,62.26,64.76,WALK,0)
-		brick.along_z(w,e,64.76,66.36,0,BASE)
-		if w!=48.56:
-			brick.skirt(Vector3(w,BASE,66.36),Vector3(w,0,64.76))
-			brick.skirt(Vector3(w,0,64.76),Vector3(w,WALK,62.26))
-		if e!=-68.56:
-			brick.skirt(Vector3(e,WALK,62.26),Vector3(e,0,64.76))
-			brick.skirt(Vector3(e,0,64.76),Vector3(e,BASE,66.36))
-	for pair in [[-68.56,-66.06],[48.56,46.06]]:
-		var a=pair[0]; var b=pair[1]
-		for interval in [[62.26,64.76,WALK,0],[64.76,66.36,0,BASE]]:
-			var n=interval[0]; var s=interval[1]
-			var points=[Vector3(a,interval[2],n),Vector3(b,WALK,n),Vector3(b,WALK,s),Vector3(a,interval[3],s)]
-			if a>b: points.reverse()
-			brick.quad(points[0],points[1],points[2],points[3])
+	brick.along_x(-70.16,-68.56,COURT_END,34,BASE,0)
+	brick.along_x(-68.56,-66.06,COURT_N,51,0,WALK)
+	brick.patch(-68.56,-66.06,51,51.4,0,WALK,WALK,WALK)
+	brick.patch(-85.56,-68.56,51,51.4,lerpf(BASE,WALK,inverse_lerp(48.934,51.4,51)),0,WALK,WALK)
+	Outer.south(map,brick)
 	brick.build(grades,"BlockCourts",map.get_node("Ground/Ground_ResidentialBrick").material_override)
 
 	# The imported blocks end at road zero, above the surrounding soil.
@@ -268,18 +245,53 @@ static func hospital(map: Node3D,grades: Node3D,tile: Material):
 	walk.along_z(-92.6484,-68.6484,-47.6,-46.412,WALK,0)
 	walk.along_x(-68.6484,-66.06,-46.412,-26.412,0,WALK)
 	walk.quad(Vector3(-68.6484,WALK,-47.6),Vector3(-66.06,WALK,-47.6),Vector3(-66.06,WALK,-46.412),Vector3(-68.6484,0,-46.412))
-	walk.skirt(Vector3(-92.6484,0,-46.412),Vector3(-92.6484,WALK,-47.6))
-	walk.skirt(Vector3(-66.06,WALK,-26.412),Vector3(-68.6484,0,-26.412))
+	walk.along_z(-133.56,-94.2484,-47.6,-45.1,WALK,BASE)
+	walk.patch(-94.2484,-92.6484,-47.6,-46.412,WALK,WALK,0,lerpf(WALK,BASE,1.188/2.5))
+	walk.patch(-94.2484,-92.6484,-46.412,-45.1,lerpf(WALK,BASE,1.188/2.5),0,0,BASE)
+	walk.along_x(-94.2484,-92.6484,-45.1,-26.412,BASE,0)
+	walk.triangle(Vector3(-94.2484,BASE,-26.412),Vector3(-92.6484,0,-26.412),Vector3(-92.6484,BASE,-24.812))
+	walk.along_z(-92.6484,-70.2484,-26.412,-24.812,0,BASE)
+	walk.patch(-70.2484,-68.6484,-26.412,-24.812,0,0,0,BASE)
 	walk.build(grades,"HospitalApproach",tile)
 
 static func parcel(map: Node3D,grades: Node3D,tile: Material):
-	# Drop inside the opening, not through the sidewalk. The mail trucks,
-	# packages and sorting shelves all use the original warehouse floor.
 	map.get_node("Buildings/B07/PostalEntrance/ParcelThreshold").free()
+	# Keep the mailboxes and emergency shelter level. Recess the loading
+	# bay between them, ending just before the first truck tyre.
+	const BAY=-31.7
+	const BAY_END=-28.9
+	const BACK=64.76
+	const LOW=65.5
+	const EDGE=-33.015
+	const BLOCK=-27.75
+	var sill=lerpf(WALK,BASE,inverse_lerp(63.5,LOW,BACK))
+	var stop=Paving.new()
+	stop.along_z(-55.2,EDGE,62.26,BACK,WALK,WALK)
+	stop.along_z(EDGE,BLOCK,62.26,63.5,WALK,WALK)
+	stop.patch(EDGE,BAY,63.5,BACK,WALK,WALK,sill,WALK)
+	stop.along_z(BAY,BAY_END,63.5,BACK,WALK,sill)
+	stop.patch(BAY_END,BLOCK,63.5,BACK,WALK,WALK,WALK,sill)
+	stop.along_z(BLOCK,35.2,62.26,BACK,WALK,WALK)
+	Outer.refit(map.get_node("Ground"),"Walkways/PATH_10",stop)
+
 	var ramp=Paving.new()
-	ramp.along_z(-40.2,-37.4,64.76,66.76,WALK,BASE)
-	ramp.triangle(Vector3(-41.8,BASE,64.76),Vector3(-40.2,WALK,64.76),Vector3(-40.2,BASE,66.76))
-	ramp.triangle(Vector3(-37.4,WALK,64.76),Vector3(-35.8,BASE,64.76),Vector3(-37.4,BASE,66.76))
+	ramp.patch(-55.2,-52.7,BACK,66.76,WALK,WALK,BASE,WALK)
+	ramp.along_z(-52.7,EDGE,BACK,66.76,WALK,BASE)
+	var jamb=lerpf(WALK,BASE,inverse_lerp(BACK,66.76,LOW))
+	var flat=lerpf(WALK,0,inverse_lerp(BACK,66.76,LOW))
+	ramp.patch(EDGE,BAY,BACK,LOW,WALK,sill,BASE,jamb)
+	ramp.patch(EDGE,BAY,LOW,66.76,jamb,BASE,BASE,BASE)
+	ramp.along_z(BAY,BAY_END,BACK,LOW,sill,BASE)
+	ramp.patch(BAY_END,BLOCK,BACK,LOW,sill,WALK,flat,BASE)
+	ramp.patch(BAY_END,BLOCK,LOW,66.76,BASE,flat,0,BASE)
+	ramp.along_x(BAY_END,BLOCK,66.76,73.76,BASE,0)
+	ramp.along_z(BLOCK,-18.75,BACK,66.76,WALK,0)
+	ramp.along_z(BLOCK,-18.75,66.76,73.76,0,0)
+	# Both passages behind the shelter used to drop by 31 cm.
+	for x in [-6.75,13.25]: ramp.along_z(x,x+3,BACK,67.26,WALK,BASE)
+	ramp.patch(33.25,35.2,BACK,66.76,WALK,WALK,WALK,0)
+	ramp.along_x(33.25,35.2,66.76,81.76,0,WALK)
+	ramp.patch(33.25,35.2,81.76,83.36,0,WALK,WALK,BASE)
 	ramp.build(grades,"ParcelThreshold",tile)
 
 static func prepare_navigation(map: Node3D):
@@ -295,7 +307,11 @@ static func prepare_navigation(map: Node3D):
 		panels.append_array(grades.get_children())
 		panels.append_array(map.get_node("Ground/PerimeterSidewalk").get_children())
 		panels.append_array(map.get_node("Ground/Sidewalks").find_children("ContinuousPaving","MeshInstance3D",true,false))
-		panels.append(map.get_node("Ground/Walkways/PATH_9/ContinuousPaving"))
+		for key in ["PATH_6","PATH_8","PATH_9","PATH_10","PARK_PATH_1","PARK_PATH_2"]:
+			panels.append(map.get_node("Ground/Walkways/"+key+"/ContinuousPaving"))
+		panels.append(map.get_node("Ground/MetroEntrancePlaza/ContinuousPaving"))
+		panels.append(map.get_node("Ground/CompactOuterFrontages/StationRearLane/ContinuousPaving"))
+		panels.append(map.get_node("Ground/CompactOuterFrontages/NorthwestRearLane/ContinuousPaving"))
 		panels.append(map.get_node("Ground/PizzaLayout/ShopWalkRamp"))
 		panels.append(map.get_node("Ground/PizzaLayout/ShopSurround"))
 		panels.append(map.get_node("Underground/MetroLayoutStudy/StreetToStairRamp"))

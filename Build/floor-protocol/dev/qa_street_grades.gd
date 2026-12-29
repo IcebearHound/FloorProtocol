@@ -132,9 +132,42 @@ func crossing_grades():
 	line("South gate walk",Vector3(0,.155,51.35),Vector3(0,.15,52.18))
 	line("South gate incline",Vector3(0,.15,52.18),Vector3(0,0,53.83))
 
+func outer_joins():
+	line("T01–03 lane to diner",Vector3(-96,0,-104.9),Vector3(-96,-.0033,-102.2185))
+	line("Diner rear shelf",Vector3(-96,-.0033,-102.2185),Vector3(-96,-.0033,-101.88))
+	line("Hospital west return",Vector3(-94.2484,-.16,-34),Vector3(-92.6484,0,-34))
+	line("B02 north footpath end",Vector3(-134.4652,-.16,-6.75),Vector3(-131.98,.15,-6.75))
+	line("B02 north shoulder",Vector3(-131.5,-.16,-4),Vector3(-131.5,.15,-5.55))
+	for x in [-132.,-88.]: line("B02 rear shoulder",Vector3(x,-.16,48.934),Vector3(x,.15,51.4))
+	line("B07 loading bay",Vector3(-30.3,.15,63.5),Vector3(-30.3,-.16,65.5))
+	line("B07 mailbox return",Vector3(-46,.15,64.76),Vector3(-46,-.16,66.76))
+	for x in [-5.25,14.75]: line("Bus stop to service alley",Vector3(x,.15,64.76),Vector3(x,-.16,67.26))
+	line("Former southeast entrance",Vector3(78,.15,62.26),Vector3(78,0,64.76))
+	line("Retired stair cut",Vector3(78,0,64.76),Vector3(78,0,75.1))
+	line("Plaza through T12/T13",Vector3(73.5,0,64.76),Vector3(73.5,0,121.76),285)
+	line("T12 rear garden",Vector3(73.5,0,121.76),Vector3(73.5,-.16,123.36))
+	check(not map.has_node("Underground/MetroLayoutStudy/OldEntranceInfill"),"old subway entrance is part of one plaza surface")
+	line("B08 west approach",Vector3(46.06,.15,40),Vector3(48.56,0,40))
+	line("B08 play area",Vector3(48.56,0,40),Vector3(60.6,0,40))
+	line("B08 turn",Vector3(60.6,0,40),Vector3(60.6,0,50.0142))
+	line("B08 south approach",Vector3(60.6,0,50.0142),Vector3(60.6,.15,51.4))
+	line("Camp tree wells",Vector3(79.9,0,30.65),Vector3(133.2,0,30.65),320)
+	line("Camp east lane",Vector3(131.8,0,-10),Vector3(131.8,0,30.65),240)
+	for x in [68.65,90.15]:
+		var first=support(Vector3(x+.13,.104,13.18))
+		var foot=support(Vector3(x-.13,0,13.18))
+		check(absf(foot)<.005 and absf(first-.104)<.006,"camp stair foot and first tread at "+str(x))
+	for x in [-60.63,40.63]:
+		line("North road end",Vector3(x,0,-96.53),Vector3(x,-.16,-99))
+		line("South road end",Vector3(x,0,105.19),Vector3(x,-.16,107.66))
+	for z in [-53.03,56.83]:
+		line("West road end",Vector3(-133.56,0,z),Vector3(-136.03,-.16,z))
+		line("East road end",Vector3(151.36,0,z),Vector3(153.83,-.16,z))
+
 func inspect_grades():
 	shop_passage()
 	crossing_grades()
+	outer_joins()
 	for x in [3.,21.8,24.]:
 		line("B05 forecourt",Vector3(x,.15,-60.9),Vector3(x,.697071,-73.65334),260)
 	line("B05 lot to entrance",Vector3(.53,.59799,-71.34364),Vector3(24.93,.59799,-71.34364),400)
@@ -172,7 +205,8 @@ func inspect_grades():
 	line("Northwest lane",Vector3(-66.085,.15,-96),Vector3(-66.085,.15,-60),180)
 	line("Park sidewalk",Vector3(46.085,.15,2.5),Vector3(46.085,.15,46.8),222)
 	line("West gate walk",Vector3(-67,.15,-1.34),Vector3(-64,.15,-1.34))
-	line("East gate walk",Vector3(44,.15,-1.34),Vector3(48,.15,-1.34))
+	line("East gate walk",Vector3(44,.15,-1.34),Vector3(46.06,.15,-1.34))
+	line("East gate to camp",Vector3(46.06,.15,-1.34),Vector3(48.56,0,-1.34))
 	for x in [-57.63,37.63]:
 		var at=Vector3(x,.075,-1.34); var side=Vector3.RIGHT*signf(x)*.3
 		var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(map.to_global(at+side),map.to_global(at-side),1))
@@ -193,7 +227,10 @@ func inspect_grades():
 	panels.append(map.get_node("Ground/PizzaLayout/ShopSurround"))
 	panels.append(map.get_node("Buildings/B05/Parking_lot"))
 	panels.append(ramp)
-	for id in [2,6,8,9]: panels.append(paths.get_node("PATH_%d/ContinuousPaving"%id))
+	for key in ["PATH_2","PATH_6","PATH_8","PATH_9","PATH_10","PARK_PATH_1","PARK_PATH_2"]:
+		panels.append(paths.get_node(key+"/ContinuousPaving"))
+	for key in ["MetroEntrancePlaza","CompactOuterFrontages/StationRearLane","CompactOuterFrontages/NorthwestRearLane"]:
+		panels.append(map.get_node("Ground/"+key+"/ContinuousPaving"))
 	var runs=map.get_node("Ground/Sidewalks")
 	var strips=map.get_node("Ground/PerimeterSidewalk").get_children()
 	for row in Grades.CORNERS:
@@ -220,8 +257,7 @@ func inspect_grades():
 				continue
 			if n.y<.9: upward=-1; break
 			upward+=1
-		if panel.name=="FuelCurbs": check(sides==3 and upward==0,"three outer curb ends capped")
-		elif panel in strips: check(sides>0 and upward>0,str(map.get_path_to(panel))+" walkable ramps and closed curbs")
+		if panel in strips: check(sides>0 and upward>0,str(map.get_path_to(panel))+" walkable ramps and closed curbs")
 		elif panel.name=="BlockFootings": check(sides>0 and upward==0,"facade footings have no raised floor")
 		else: check(upward>0,str(map.get_path_to(panel))+" has visible, walkable top faces")
 	var shop=map.get_node("Buildings/B05")
@@ -256,6 +292,12 @@ func travel():
 	if DisplayServer.get_name()=="headless":
 		Engine.physics_ticks_per_second=240; Engine.time_scale=4
 	for route in [
+		[Vector3(78,.15,61),Vector3(78,0,76)],
+		[Vector3(73.5,0,91),Vector3(73.5,0,103)],
+		[Vector3(60.6,.15,52),Vector3(60.6,0,40)],
+		[Vector3(83,0,30.65),Vector3(93,0,30.65)],
+		[Vector3(131.8,0,30.65),Vector3(131.8,0,21)],
+		[Vector3(-5.25,.15,62),Vector3(-5.25,-.16,68)],
 		[Vector3(-65.7,.15,0),Vector3(-55.56,.15,0)],
 		[Vector3(35.56,.15,0),Vector3(45.7,.15,0)],
 		[Vector3(-30.24,.15,-58.1),Vector3(-30.24,.15,-47.96)],

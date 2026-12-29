@@ -19,6 +19,9 @@ func along_z(x0: float,x1: float,z0: float,z1: float,north: float,south: float):
 func along_x(x0: float,x1: float,z0: float,z1: float,west: float,east: float):
 	quad(Vector3(x0,west,z0),Vector3(x1,east,z0),Vector3(x1,east,z1),Vector3(x0,west,z1))
 
+func patch(x0: float,x1: float,z0: float,z1: float,nw: float,ne: float,se: float,sw: float):
+	quad(Vector3(x0,nw,z0),Vector3(x1,ne,z0),Vector3(x1,se,z1),Vector3(x0,sw,z1))
+
 # Between two independently pitched walks a single diagonal makes a ridge.
 # Sample both edges at the same stations, sharing the intervening crossfalls.
 func ribbon(nw: Vector3,ne: Vector3,se: Vector3,sw: Vector3,steps: int):
