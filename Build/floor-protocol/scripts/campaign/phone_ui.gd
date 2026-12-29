@@ -1188,6 +1188,11 @@ static func ending_controller_pending(view: Dictionary) -> bool:
 func device_offline():
 	HomeLink.disconnected(self)
 func time_text() -> String:
+	var dial=c.home_lighting.dial
+	if dial.moving and not c.phone_facility.active(): return dial.format_time(dial.minute_now())
+	return story_time()
+
+func story_time() -> String:
 	return preload("res://scripts/campaign/phone_clock.gd").text(c.public,c.phone_facility.active(),float(c.game.state.get("elapsed",0)))
 
 func device_status_text() -> String:
@@ -1203,6 +1208,7 @@ func tick():
 	news.sync()
 	if is_instance_valid(wide_clock): wide_clock.text=time_text()
 	if c.modal_key!="handbook" or not c.panel.visible: return
+	if is_instance_valid(status): status.text=time_text()
 	if c.handbook.page in ["setup","lock"]: lock.tick(); return
 	if c.handbook.page=="juxin": juxin.tick(); return
 	if c.handbook.page=="stocks": exchange.update(apps); return
@@ -1224,7 +1230,6 @@ func tick():
 		if apps.contact_signature!=hash([apps.contacts(),c.services.unread]): open("messages",false)
 		return
 	if c.handbook.page=="shop" and is_instance_valid(apps.shop_search) and apps.shop_search.has_focus(): return
-	if is_instance_valid(status): status.text=time_text()
 	if c.handbook.page=="debug":
 		if c.developer_tools.section=="任务" and content_signature!=signature():
 			open("debug",false)

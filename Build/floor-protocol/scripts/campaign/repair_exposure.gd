@@ -33,7 +33,7 @@ func develop(c,key: String,picture: Image,problem: String):
 	owner_view=weakref(c)
 	session=c.boot_generation
 	site=LABELS[key]
-	stamp=c.handbook.phone.time_text()
+	stamp=c.handbook.phone.story_time()
 	warning=problem
 	still=ImageTexture.create_from_image(picture) if picture and not picture.is_empty() else null
 	mouse_filter=MOUSE_FILTER_IGNORE

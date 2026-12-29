@@ -92,10 +92,13 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary,detour=fal
 	var event=data.five_day.event if residential else str(data.stage)
 	if event!=stage:
 		stage=event
+		# Oswald's 1 is narrow. Keep DAY and the objective still as the
+		# adjacent minutes roll, even through 11:11.
+		clock_line.custom_minimum_size.x=100. if residential else 0.
 		clear_leg()
 	remaining=ceili(data.five_day.gate_remaining) if retreat else -1
 	sealed=stage=="D5-05" and chapter.State.FiveDay.platform_sealed(data.five_day)
-	minutes=CLOCK.minutes(data)
+	minutes=chapter.home_lighting.dial.minute_now() if residential and chapter.home_lighting.dial.moving else CLOCK.minutes(data)
 	var intro_step=chapter.five_day.phone_intro.current(data) if residential and not detour else ""
 	prompt=intro_step if not is_instance_valid(chapter.phone_power) or chapter.phone_power.needed_dock().is_empty() else ""
 	service=""; progress=0

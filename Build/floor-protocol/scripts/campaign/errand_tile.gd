@@ -77,7 +77,7 @@ func mount(button: Button,apps,task: Dictionary,words: String,notes: Array):
 		apps.text(lines,person,24,Glass.INK)
 		if sender:
 			stamps=aunt_times(f)
-			phone_time=apps.phone.time_text()
+			phone_time=apps.phone.story_time()
 			var early=stamps.size()==3 and stamps[-1]>phone_time
 			apps.text(lines,"手机上才 "+phone_time+"……" if early else "留意三条短信的时间",17,LATE if early else accent)
 			if stamps.size()==3:

@@ -58,7 +58,7 @@ static func aim(light: SpotLight3D,origin: Vector3,target: Vector3,tint: Color,e
 	light.look_at(light.get_parent().to_global(target))
 	light.light_color=tint
 
-func sync(room: Node3D,quality: int,hour: float,night: bool,clear: float,tint: Color,rain: float):
+func sync(room: Node3D,quality: int,hour: float,dark: float,clear: float,tint: Color,rain: float):
 	# Never pay for a second contact pass when the viewport uses native AO.
 	var gl=RenderingServer.get_current_rendering_method()=="gl_compatibility"
 	contact.visible=quality==0 or gl
@@ -68,13 +68,13 @@ func sync(room: Node3D,quality: int,hour: float,night: bool,clear: float,tint: C
 	# Match the sunlit surfaces, not the ambient exposure. The linear
 	# renderer needs more direct light for the same relief on dark timber.
 	var direct=clear*(1.-.83*rain)*(1. if gl else 1.85)
-	var paint=tint.lerp(Color("feefdc"),.27) if not night else tint
-	var north_level=.085 if night else direct*(.60+.17*overhead)
+	var paint=tint.lerp(Color("feefdc"),.27*(1.-dark))
+	var north_level=.085*dark+direct*(.60+.17*overhead)
 	# Near noon the eaves shade both side windows. Let one direction
 	# fade before the other catches, including in continuous free play.
-	var east_level=0. if night else direct*(.58+.55*late)*smoothstep(12.,12.69,hour)
-	var west_level=.082 if night else direct*(1.07-.67*late)*(1.-smoothstep(11.31,12.,hour))
-	var patio_level=0. if night or quality==0 else direct*(.52 if gl else .86)
+	var east_level=direct*(.58+.55*late)*smoothstep(12.,12.69,hour)
+	var west_level=.082*dark+direct*(1.07-.67*late)*(1.-smoothstep(11.31,12.,hour))
+	var patio_level=0. if quality==0 else direct*(.52 if gl else .86)
 	# The north bay plus one side of the house. Drop the third, shaded
 	# patio lens on low. Never reassign by player position: two live
 	# cameras may see opposite bays.
@@ -86,5 +86,5 @@ func sync(room: Node3D,quality: int,hour: float,night: bool,clear: float,tint: C
 		0. if room.screens.get("west",false) else west_level)
 	aim(patio,Vector3(2.52,2.86,-7.71),Vector3(3.27,1.34,-4.),paint.lerp(Color("d6eeff"),.23),
 		patio_level*room.transmission("patio"))
-	landing.light_color=Color("afcbf0") if night else Color("ffddbb").lerp(Color("e0ebff"),overhead*.66)
-	landing.light_energy=(.047 if night else clear*.32)*room.transmission("east")
+	landing.light_color=Color("ffddbb").lerp(Color("e0ebff"),overhead*.66).lerp(Color("afcbf0"),dark)
+	landing.light_energy=(.047*dark+clear*.32)*room.transmission("east")

@@ -10,6 +10,7 @@ var salt=""
 var face=""
 var phase="pin"
 var field: LineEdit
+var lock_clock: Label
 var pin_submit: Callable
 var dots: Control
 var message: Label
@@ -99,7 +100,8 @@ func page():
 	var a=phone.apps; var c=phone.c
 	if c.handbook.page=="lock":
 		use_pin=use_pin or not has_face()
-		a.text(c.panel_body,phone.time_text(),48).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		lock_clock=a.text(c.panel_body,phone.time_text(),48)
+		lock_clock.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		a.text(c.panel_body,"输入密码" if use_pin else "人脸识别",24).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if not use_pin:
 			var state=a.card(c.panel_body,"手机已锁定","看向手机，灵动岛正在验证你的身份。")
@@ -263,6 +265,7 @@ func face_preview():
 	ring=preload("res://scripts/campaign/phone_face_ring.gd").new(); container.add_child(ring); ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 func tick():
 	var c=phone.c
+	if is_instance_valid(lock_clock): lock_clock.text=phone.time_text()
 	var now=Time.get_ticks_msec(); var delta=clampf((now-last_tick)/1000.0,0,.12); last_tick=now
 	if is_instance_valid(field) and is_instance_valid(dots): dots.filled=field.text.length()
 	if c.handbook.page=="lock" and c.panel.visible and not use_pin and not unlocked:

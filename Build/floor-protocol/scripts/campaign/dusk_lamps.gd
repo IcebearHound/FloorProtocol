@@ -67,10 +67,11 @@ func install(map: Node3D,indoor_layer: int):
 		var atlas=haze.get_shader_parameter("alpha_texture")
 		if atlas and atlas.resource_path.ends_with("_houses.png"): residences.append(haze)
 
-func windows(hour: float,night: bool):
+func windows(hour: float,night: bool,level: float=1.):
 	var fraction=0.
 	if night:
 		fraction=lerpf(.23,.065,smoothstep(19.,24.,hour)) if hour>=18. else .045
+		fraction*=level
 	for facade in towers:
 		if night==(facade.material_overlay==flats): continue
 		facade.material_overlay=flats if night else null

@@ -3,7 +3,6 @@ extends RefCounted
 const LAYER=1<<19
 const PREFIX="home_light_"
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
-const Tasks=preload("res://scripts/campaign/household_tasks.gd")
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const StableMesh=preload("res://scripts/campaign/foliage_stability.gd")
 const PatioReceivers=preload("res://scripts/campaign/home_patio_receivers.gd")
@@ -58,6 +57,7 @@ var map_id=0
 var fixtures={}
 var windows=[]
 var memory: Node3D
+var dial=Clock.new()
 var receivers: Moving
 var environment_signature=[]
 var circuit_signature=[]
@@ -529,8 +529,9 @@ func include_home(reference: WeakRef,epoch: int=-1):
 
 func tick():
 	if warming or not is_instance_valid(c) or not Layout.active(c) or c.map.get_instance_id()!=map_id: return
-	var night=Tasks.evening(c.public)
-	var minute=Clock.minutes(c.public)
+	dial.observe(c.public)
+	var night=dial.night_now(c.public)
+	var minute=dial.minute_now()
 	var signature=[minute,night,c.environment.get_instance_id() if c.environment else 0]
 	if signature!=environment_signature:
 		environment_signature=signature
@@ -539,7 +540,7 @@ func tick():
 	# Release all daylight slots after sunset, including on Compatibility.
 	var supply=powered(c.public)
 	if is_instance_valid(memory):
-		memory.sync(c.public,minute,night,supply,windows,c.game.local_player,c.game.graphics_quality)
+		memory.sync(c.public,minute,night,supply,windows,c.game.local_player,c.game.graphics_quality,dial)
 	# Clocks, shutter and flashlight above stay live. Only a change to the
 	# switches or supply affects the fixed paddles, pilots, bulbs and shadows.
 	var circuits=[supply,c.public.get("flags",{}).get("home_lights",{})]
@@ -608,6 +609,7 @@ func reset():
 	if is_instance_valid(receivers): receivers.free()
 	receivers=null
 	fixtures.clear(); windows.clear(); memory=null; c=null; map_id=0
+	dial=Clock.new()
 	environment_signature=[]; circuit_signature=[]; shadow_signature=[]; shadow_order=[]
 	warming=false; warmed_map_id=0; entry_pending=false; warmup_draws=0
 

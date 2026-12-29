@@ -1,7 +1,6 @@
 extends RefCounted
 ## The public story clock owns daylight. Optical cameras share the same sky;
 ## the phone's thermal scene has no atmospheric overlay.
-const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const SKY=preload("res://shaders/district_sky.gdshader")
 const AIR=preload("res://shaders/district_air.gdshader")
 const Lamps=preload("res://scripts/campaign/dusk_lamps.gd")
@@ -74,7 +73,7 @@ func update_v6(c):
 		for key in ["cloud_tex_01","cloud_tex_02","wind_speed"]:
 			day_sky.set_shader_parameter(key,source.get_shader_parameter(key))
 		night_sky=day_sky.duplicate()
-		night_sky.set_shader_parameter("night",true)
+		night_sky.set_shader_parameter("night",1.)
 		c.environment.sky=c.environment.sky.duplicate(false)
 		# The reflection pass contains only broad lighting, not the visible
 		# disc or animated clouds. Dark varnish can pick up a window without
@@ -98,7 +97,9 @@ func update_v6(c):
 			preload("res://scripts/campaign/seventh_window.gd").new().mount(c,tower)
 	# update_environment and district_view can reset energy on stage changes.
 	last_minute=-1
-	sync_clock(c,Clock.minutes(c.public),c.Household.evening(c.public))
+	var dial=c.home_lighting.dial
+	dial.observe(c.public)
+	sync_clock(c,dial.minute_now(),dial.night_now(c.public))
 	c.game.local_player.camera.environment=c.environment
 
 func install_air(map: Node3D) -> ShaderMaterial:
@@ -163,14 +164,34 @@ func sync_clock(c,minute: int,night: bool):
 		c.environment.ambient_light_color=Color("c3d6eb").lerp(Color("adc0e2"),low)
 		c.environment.ambient_light_energy=.055
 		c.environment.ambient_light_sky_contribution=.25
-	var front=weather.forecast()
+	# The sun sets in the west; the moon rises on the other side. Fade
+	# their shared shadow caster out at the handoff rather than sweeping
+	# it backwards across every roof. Sky and fog meet at one horizon.
+	var dial=c.home_lighting.dial
+	var dark=dial.darkness(night)
+	var twilight=1.-absf(2.*dark-1.)
+	var key_strength=1.-smoothstep(.12,1.,twilight)
+	if twilight>0.:
+		var sunset=hour>=12.
+		zenith=zenith.lerp(Color("314166"),twilight)
+		horizon=horizon.lerp(Color("ca8582") if sunset else Color("ac9fa8"),twilight)
+		clouds=clouds.lerp(Color("d79789") if sunset else Color("b3a9b2"),twilight)
+		afterglow=lerpf(afterglow,.53 if sunset else 0.,twilight)
+		density=lerpf(density,.0072,twilight)
+		sun.light_energy*=key_strength
+		c.environment.ambient_light_color=c.environment.ambient_light_color.lerp(Color("b2cae7"),twilight)
+		c.environment.ambient_light_energy=lerpf(c.environment.ambient_light_energy,.03,twilight)
+		c.environment.ambient_light_sky_contribution=lerpf(c.environment.ambient_light_sky_contribution,.32,twilight)
+	material_now.set_shader_parameter("night",dark)
+	material_now.set_shader_parameter("key_strength",key_strength)
+	var front=dial.weather(weather.FRONT) if dial.moving else weather.forecast()
 	weather.set_front(air,lamps,front,street)
 	var shower=front.x
 	material_now.set_shader_parameter("storm",shower)
 	if shower>0.:
-		density+=shower*(.006 if night else .0039)
-		var sky_tone=Color("263c50") if night else Color("758798")
-		var rain_line=Color("506674") if night else Color("b5c3c9")
+		density+=shower*lerpf(.0039,.006,dark)
+		var sky_tone=Color("758798").lerp(Color("263c50"),dark)
+		var rain_line=Color("b5c3c9").lerp(Color("506674"),dark)
 		zenith=zenith.lerp(sky_tone,shower*.65)
 		horizon=horizon.lerp(rain_line,shower*.6)
 		clouds=clouds.lerp(rain_line,shower*.65)
@@ -178,27 +199,27 @@ func sync_clock(c,minute: int,night: bool):
 		sun.light_energy*=1.-shower*(.08 if night else .46)
 		# Overcast daylight scatters. After dark, wet windows and streets
 		# reflect the lamps locally; rain must not light sealed bedrooms.
-		if not night: c.environment.ambient_light_energy+=shower*.032
+		c.environment.ambient_light_energy+=shower*.032*(1.-dark)
 	var direction=sun.global_basis.z.normalized()
 	material_now.set_shader_parameter("disc_color",sun.light_color)
 	material_now.set_shader_parameter("key_direction",direction)
 	material_now.set_shader_parameter("zenith",zenith)
 	material_now.set_shader_parameter("cloud_light",clouds)
 	air.set_shader_parameter("density",density)
-	var glow_direction=Vector3(.88,0,.475) if night else direction
+	var glow_direction=Vector3(.88,0,.475) if night else direction.lerp(Vector3(.88,0,.475),twilight)
 	for surface in [material_now,air]:
 		surface.set_shader_parameter("glow_direction",glow_direction)
 		surface.set_shader_parameter("horizon",horizon)
 		surface.set_shader_parameter("afterglow",afterglow)
-	c.environment.sky.sky_material=material_now
+	if c.environment.sky.sky_material!=material_now: c.environment.sky.sky_material=material_now
 	lamps.set_level(street)
-	lamps.windows(hour,night)
+	lamps.windows(hour,night,1.-twilight)
 	preload("res://scripts/campaign/park_lodges.gd").set_time(c.map,minute)
 	var city=c.map.get_node("Backdrop/DistantCity").material_override
-	city.set_shader_parameter("daylight",0.0 if night else 1.0)
+	city.set_shader_parameter("daylight",1.-dark)
 	city.set_shader_parameter("air_horizon",horizon)
 	for haze in c.map.get_node("Backdrop").get_meta("distance_materials",[]):
-		haze.set_shader_parameter("daylight",0.0 if night else 1.0)
+		haze.set_shader_parameter("daylight",1.-dark)
 		haze.set_shader_parameter("air_horizon",horizon)
 
 func noise(seed_value: int,frequency: float,size: int) -> NoiseTexture2D:

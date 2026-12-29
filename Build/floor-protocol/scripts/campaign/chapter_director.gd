@@ -806,7 +806,12 @@ const FieldBrief=preload("res://scripts/campaign/field_brief.gd")
 
 func refresh_objective_hud(delta: float=0.0):
 	var home_story=State.FiveDay.active(public)
-	title.text="DAY %02d    %s"%[int(public.day),preload("res://scripts/campaign/phone_clock.gd").text(public)] if home_story else "SAFE-07"
+	var dial=home_lighting.dial
+	if home_story:
+		var day=dial.shown/1440 if dial.moving else int(public.day)
+		var minute=dial.minute_now() if dial.moving else State.FiveDay.minute(public)
+		title.text="DAY %02d    %s"%[day,dial.format_time(minute)]
+	else: title.text="SAFE-07"
 	var retreat=home_story and public.five_day.event=="D3-04" and float(public.five_day.gate_remaining)>=0
 	# The resident can still be speaking when the player takes the trolley.
 	if is_instance_valid(actions.textbox):
@@ -2685,6 +2690,10 @@ func _process(delta: float):
 		field_calm.clear(self)
 		if _five_day!=null: _five_day.clear_hold_attempt()
 		return
+	# Advance once per rendered frame, not once per physics catch-up tick.
+	if home_lighting.dial.moving and not paused and not failure:
+		home_lighting.dial.advance(delta)
+		home_lighting.tick()
 	handbook.tick()
 	if trace: trace.mark("presentation/handbook")
 	campaign_inventory.tick()

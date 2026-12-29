@@ -9,7 +9,8 @@ uniform vec4 horizon : source_color;
 uniform vec4 cloud_light : source_color;
 uniform vec4 disc_color : source_color;
 uniform float afterglow;
-uniform bool night;
+uniform float night = 0.0;
+uniform float key_strength = 1.0;
 uniform float storm = 0.0;
 uniform sampler2D cloud_tex_01 : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cloud_tex_02 : repeat_enable, filter_linear_mipmap;
@@ -28,15 +29,15 @@ float stars(vec3 ray) {
 // Indirect light, in linear radiance. Cool upper hemisphere, muted ground
 // return and one broad key reflection. No noise lookups in the cube pass.
 vec3 irradiance(vec3 ray) {
-	vec3 ground = night ? vec3(0.016, 0.017, 0.022) : vec3(0.097, 0.076, 0.061);
-	vec3 dome = night ? vec3(0.050, 0.087, 0.145) : vec3(0.188, 0.284, 0.426);
+	vec3 ground = mix(vec3(0.097, 0.076, 0.061), vec3(0.016, 0.017, 0.022), night);
+	vec3 dome = mix(vec3(0.188, 0.284, 0.426), vec3(0.050, 0.087, 0.145), night);
 	float high = smoothstep(-0.42, 0.92, ray.y);
 	vec3 indirect = mix(ground, dome, high);
 	float facing = max(0.0, dot(ray, key_direction));
-	vec3 key = night ? vec3(0.078, 0.138, 0.205) : vec3(0.55, 0.46, 0.35);
+	vec3 key = mix(vec3(0.55, 0.46, 0.35), vec3(0.078, 0.138, 0.205), night);
 	float west = max(dot(ray, glow_direction), 0.0);
-	indirect += (night ? 0.08 : 0.28) * vec3(1.0, 0.38, 0.13) * afterglow * west * west;
-	indirect += key * pow(facing, 13.0);
+	indirect += mix(0.28, 0.08, night) * vec3(1.0, 0.38, 0.13) * afterglow * west * west;
+	indirect += key_strength * key * pow(facing, 13.0);
 	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		indirect = pow(indirect, vec3(1.0 / 2.2));
 	#endif
@@ -51,8 +52,8 @@ vec3 visible_sky(vec3 ray) {
 	// The last warm light sits at the western horizon even after the moon rises.
 	float band = pow(max(0.0, dot(ray, glow_direction)), 3.0) * exp(-4.0 * y);
 	sky_tint += vec3(1.0, 0.29, 0.085) * afterglow * band;
-	vec3 aureole = disc_color.rgb * (0.22 * pow(facing, 9.0) + 0.38 * exp(-dist * 10.0));
-	sky_tint += aureole * (night ? 0.09 : 1.0);
+	vec3 aureole = key_strength * disc_color.rgb * (0.22 * pow(facing, 9.0) + 0.38 * exp(-dist * 10.0));
+	sky_tint += aureole * mix(1.0, 0.09, night);
 
 	// Two seamless, differently advected noise fields. Bending the near-
 	// horizon projection avoids the singularity of a ray/plane intersection.
@@ -65,14 +66,14 @@ vec3 visible_sky(vec3 ray) {
 	float cover = smoothstep(0.463, 0.645, density + storm * 0.239) * smoothstep(0.014, 0.18, y);
 	float body = smoothstep(0.52, 0.76, density + storm * 0.105);
 	vec3 cloud = mix(cloud_light.rgb, mix(zenith.rgb, horizon.rgb, 0.49), body * 0.86);
-	cloud += aureole * (1.0 - body) * (night ? 0.13 : 1.45);
-	if (night && ray.y > 0.06) {
-		sky_tint += vec3(0.14, 0.18, 0.21) * stars(ray) * smoothstep(0.1, 0.52, y);
+	cloud += aureole * (1.0 - body) * mix(1.45, 0.13, night);
+	if (night > 0.0 && ray.y > 0.06) {
+		sky_tint += night * vec3(0.14, 0.18, 0.21) * stars(ray) * smoothstep(0.1, 0.52, y);
 	}
-	float radius = night ? 0.021 : 0.016;
+	float radius = mix(0.016, 0.021, night);
 	float disc = 1.0 - smoothstep(radius - 0.0015, radius + 0.0015, dist);
 	float glow = exp(-abs(dist - radius) * 54.0);
-	sky_tint += disc_color.rgb * (disc * (night ? 1.8 : 5.0) + glow * (night ? 0.11 : 0.48));
+	sky_tint += key_strength * disc_color.rgb * (disc * mix(5.0, 1.8, night) + glow * mix(0.48, 0.11, night));
 	return mix(sky_tint, cloud, cover * (0.88 + 0.12 * storm)) * (1.0 + 0.62 * min(ray.y, 0.0));
 }
 

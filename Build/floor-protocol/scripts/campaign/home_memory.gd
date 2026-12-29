@@ -375,59 +375,61 @@ func transmission(screen: String) -> float:
 	if screen=="patio": return .54 if patio_patched else 1.
 	return .09 if screens.get(screen,false) else 1.
 
-func daylight(night: bool,hour: float,windows: Array,quality: int,rain: float):
+func daylight(dark: float,hour: float,windows: Array,quality: int,rain: float):
 	var morning=1.-smoothstep(8.,13.,hour)
 	var late=smoothstep(14.,18.,hour)
-	var clear=0. if night else lerpf(.32,1.,smoothstep(6.,8.,hour))*(1.-.6*late)
+	var clear=(1.-dark)*lerpf(.32,1.,smoothstep(6.,8.,hour))*(1.-.6*late)
 	var tint=Color("e2edff").lerp(Color("ffcf9e"),morning).lerp(Color("ffa367"),late)
-	var twilight=1.-smoothstep(18.,20.5,hour) if hour>=18. else 0.
+	var twilight=1.-smoothstep(18.,20.5,hour) if hour>=12. else 0.
 	var moon=Color("84afed").lerp(Color("e7bcc9"),twilight)
-	apertures.sync(self,quality,hour,night,clear,tint if not night else moon,rain)
+	var key_color=tint.lerp(moon,dark)
+	apertures.sync(self,quality,hour,dark,clear,key_color,rain)
 	# The interior cone is diffuse skylight, not the solar disc. Reserve
 	# the warm key for surfaces actually facing the bright part of the sky.
 	var diffuse=tint.lerp(Color("c8e2ff"),.56+rain*.36)
-	var sky=moon if night else diffuse
-	sky_in_glass=Vector3(sky.r,sky.g,sky.b)*(.074 if night else (.17+.245*clear)*(1.-.28*rain))
+	var sky=diffuse.lerp(moon,dark)
+	sky_in_glass=Vector3(sky.r,sky.g,sky.b)*lerpf((.17+.245*clear)*(1.-.28*rain),.074,dark)
 	sky_revision+=1
 	for light in windows:
-		light.visible=not night
+		light.visible=clear>0.
 		light.light_energy=clear*transmission(light.get_meta("screen"))*(1.08 if light.position.y>4 else .85)
 		light.light_color=diffuse
 	# After dark the exit, dining chairs and counter catch grazing light.
 	# Keep it local: deep rooms and the garage still need their switches.
-	west.position=Vector3(-6.97,5.76,-.81) if night else Vector3(-5.81,5.98,-1.064)
-	west.look_at(to_global(Vector3(-6.32,5.18,-1.79) if night else Vector3(-7.23,5.05,.674)))
-	west.spot_range=2.75 if night else 4.07
-	west.light_energy=transmission("west")*(.135 if night else clear*(.75+.45*morning))
-	west.light_color=moon if night else diffuse
-	dining.position=Vector3(5.45,2.57,.86) if night else Vector3(4.08,1.39,1.08)
-	dining.look_at(to_global(Vector3(3.23,1.32,2.8) if night else Vector3(1.03,1.89,2.35)))
-	dining.light_energy=transmission("east")*(.36 if night else clear*.52)
-	dining.light_color=moon if night else tint
-	patio.light_energy=transmission("patio")*(.28 if night else clear*1.52)
-	patio.light_color=moon if night else diffuse
-	garage.light_color=moon if night else tint
-	spill=.44 if night else .59*clear
+	west.position=Vector3(-5.81,5.98,-1.064).lerp(Vector3(-6.97,5.76,-.81),dark)
+	west.look_at(to_global(Vector3(-7.23,5.05,.674).lerp(Vector3(-6.32,5.18,-1.79),dark)))
+	west.spot_range=lerpf(4.07,2.75,dark)
+	west.light_energy=transmission("west")*(.135*dark+clear*(.75+.45*morning))
+	west.light_color=sky
+	dining.position=Vector3(4.08,1.39,1.08).lerp(Vector3(5.45,2.57,.86),dark)
+	dining.look_at(to_global(Vector3(1.03,1.89,2.35).lerp(Vector3(3.23,1.32,2.8),dark)))
+	dining.light_energy=transmission("east")*(.36*dark+clear*.52)
+	dining.light_color=key_color
+	patio.light_energy=transmission("patio")*(.28*dark+clear*1.52)
+	patio.light_color=sky
+	garage.light_color=key_color
+	spill=.44*dark+.59*clear
 	opened=-1.
 	for screen in linen:
-		linen[screen].set_shader_parameter("night",night)
-		linen[screen].set_shader_parameter("daylight",transmission(screen)*(1. if night else clear*(.41+.24*morning)))
+		linen[screen].set_shader_parameter("night",dark>.5)
+		var strength=2.*dark-1. if dark>.5 else clear*(.41+.24*morning)*(1.-2.*dark)
+		linen[screen].set_shader_parameter("daylight",transmission(screen)*strength)
 	var direct=clear*(.34+.66*maxf(morning,late))*(1.-rain*.8)
 	for screen in dust:
-		dust[screen].visible=not night and not screens.get(screen,false)
+		dust[screen].visible=clear>0. and not screens.get(screen,false)
 		dust[screen].material_override.set_shader_parameter("strength",direct)
 		dust[screen].material_override.set_shader_parameter("light_tint",tint)
 	for item in pools:
 		item.mesh.visible=not screens.get(item.screen,false)
 		var material=item.mesh.material_override
-		material.set_shader_parameter("light_tint",moon if night else tint)
+		material.set_shader_parameter("light_tint",key_color)
 		var key=apertures.get(item.screen)
 		var leaf_light=.20 if key.visible else 1.
-		material.set_shader_parameter("strength",item.amount*transmission(item.screen)*leaf_light*(.102 if night else direct))
-		material.set_shader_parameter("hour",.72 if night else 1.-morning+.5*late)
+		material.set_shader_parameter("strength",item.amount*transmission(item.screen)*leaf_light*(.102*dark+direct))
+		material.set_shader_parameter("hour",lerpf(1.-morning+.5*late,.72,dark))
 
-func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,player,quality: int):
-	var day=clampi(int(view.get("day",1)),1,NOTES.size())
+func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,player,quality: int,dial):
+	var day=clampi(dial.shown/1440,1,NOTES.size())
 	var saved=view.get("evidence",{}).has("line_brake")
 	var gave=view.get("five_day",{}).get("branches",{}).get("donation","")=="donate"
 	if day!=previous_day or gave!=donated or saved!=answered:
@@ -464,15 +466,15 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		kitchen.visible=powered
 		for led in clocks:
 			led.text=time; led.visible=powered
-		var weather=preload("res://scripts/campaign/street_weather.gd").FRONT.get(event,Vector2.ZERO)
-		daylight(night,minute/60.,windows,quality,weather.x)
+		var weather=dial.weather(preload("res://scripts/campaign/street_weather.gd").FRONT)
+		daylight(dial.darkness(night),minute/60.,windows,quality,weather.x)
 	var gap=float(shutter.get_meta("opening",0.))
 	if not is_equal_approx(gap,opened):
 		opened=gap
 		var entry=smoothstep(0.,.93,gap)
 		garage.position=Vector3(-6.90,1.57,3.28).lerp(Vector3(-5.36,1.85,5.13),entry)
 		garage.look_at(to_global(Vector3(-4.50,1.43,4.68).lerp(Vector3(-5.22,.64,1.74),entry)))
-		garage.light_energy=spill+(.15 if night else .87)*entry
+		garage.light_energy=spill+lerpf(.87,.15,dial.darkness(night))*entry
 	var strength=0.0
 	if day>=4 and not answered and is_instance_valid(player) and is_instance_valid(player.lamp) and player.lamp.is_visible_in_tree():
 		var to_picture=picture.global_position-player.lamp.global_position

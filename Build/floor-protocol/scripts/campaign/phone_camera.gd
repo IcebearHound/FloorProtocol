@@ -457,7 +457,7 @@ func store_picture(picture: Image,lens: String,infrared: bool=false,magnificatio
 	if picture==null or picture.is_empty() or picture.save_png(album+"/"+filename)!=OK:
 		return "照片保存失败，请检查磁盘空间。"
 	var at=phone.c.game.local_player.global_position
-	photos.push_front({"file":filename,"day":phone.c.public.get("day",1),"time":phone.time_text(),"lens":lens,"thermal":infrared,"zoom":magnification,"position":[at.x,at.y,at.z]})
+	photos.push_front({"file":filename,"day":phone.c.public.get("day",1),"time":phone.story_time(),"lens":lens,"thermal":infrared,"zoom":magnification,"position":[at.x,at.y,at.z]})
 	if not frame.is_empty():
 		photos.front().frame=frame
 		photos.front().scene=phone.c.public.get("stage","home")
