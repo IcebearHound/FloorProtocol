@@ -1,6 +1,49 @@
 extends "res://dev/qa_inbreath_street.gd"
 const Places=preload("res://dev/guest_cases.gd")
 
+# Observe the existing rendered tour, with no added frames, second play or
+# changes to game quality. Numbers include the entire frame (including the
+# 60 Hz player cap), not GPU time or an isolated cost for the apparition.
+const SCENERY=["Extension","Convoy","Exposure","Glass","Berth","Listener","Well","Bridge"]
+var intervals=[]
+var prior_us=0
+var prior_draw=-1
+var peak_draws=0
+var peak_primitives=0
+
+func observe_draw():
+	var drawn=Engine.get_frames_drawn()
+	if prior_draw==drawn: return
+	prior_draw=drawn
+	var now=Time.get_ticks_usec()
+	var stage=w.air.other.stage
+	if prior_us>0 and is_instance_valid(stage) and stage.mounted and stage.is_visible_in_tree():
+		intervals.append(now-prior_us)
+		peak_draws=maxi(peak_draws,int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+		peak_primitives=maxi(peak_primitives,int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	prior_us=now
+
+func take(label: String):
+	await super.take(label)
+	# Readback and PNG encoding are synchronous QA work. Do not attribute
+	# the resulting delay to the next visible frame.
+	if visual and not OS.get_environment("FLOOR_PROTOCOL_QA_DIR").is_empty(): prior_us=0
+
+func report_draws():
+	process_frame.disconnect(observe_draw)
+	intervals.sort()
+	var n=intervals.size()
+	if n>0:
+		print("PLUS_SCENERY ",episode," rendered=",n," median_ms=",intervals[n>>1]*.001,
+			" p95_ms=",intervals[ceili(n*.95)-1]*.001," max_ms=",intervals[-1]*.001,
+			" peak_draws=",peak_draws," peak_primitives=",peak_primitives," viewport=",root.size)
+	else: print("PLUS_SCENERY ",episode," rendered=0")
+	intervals.clear()
+	prior_us=0
+	prior_draw=-1
+	peak_draws=0
+	peak_primitives=0
+
 func foley():
 	const Heard=preload("res://scripts/nearby_sounds.gd")
 	const Cues=preload("res://scripts/campaign/guest_foley.gd")
@@ -105,6 +148,12 @@ func convoy():
 	check(c.model.has_fact("five_highway"),"real window sightline sees the traffic")
 	if visual:
 		check(stage.traffic.size()==3 and stage.traffic[0].tires.size()==4 and stage.tide>.94,"wheels, roof and rain all present")
+		var drops=stage.drizzle.multimesh
+		check(drops.mesh is QuadMesh and drops.instance_count<=512 and stage.drizzle.is_visible_in_tree(),"one bounded field of upward rain")
+		for i in stage.traffic.size():
+			var front=stage.eclipse.get_shader_parameter(stage.LIGHTS[i])
+			var body=stage.traffic[i].roof
+			check(front is Vector4 and Vector2(front.x,front.y).distance_to(Vector2(body.position.x,body.position.z))<.003,"puddle follows car "+str(i))
 	await take("window")
 	c.rehouse_player(1,w.approach("fuel_gate")+Vector3(-1.08,.03,3.73))
 	await step(12)
@@ -145,6 +194,11 @@ func exposure():
 	if visual:
 		check(stage.frame.visible and stage.plate.appearance==p.avatar.appearance and not stage.dyes.is_empty(),"same wardrobe but not an extra player")
 		check(not stage.plate.is_in_group("dialogue_actors"),"no phantom dialogue target")
+		var prints=stage.marks.multimesh
+		var grounded=0
+		for i in prints.visible_instance_count:
+			if prints.get_instance_custom_data(i).a>.5: grounded+=1
+		check(grounded>0 and prints.instance_count==9 and prints.mesh is PlaneMesh,"the trail has floor contact and one nine-print batch")
 	await step(39)
 	await take("turn")
 	await step(29)
@@ -286,6 +340,12 @@ func berth():
 		await step(176)
 		render_sample()
 		await take("phone"+str(i))
+		if visual and stage.rooms.has(i):
+			var room=stage.rooms[i]
+			var drops=room.water.multimesh
+			check(drops.mesh is QuadMesh and drops.instance_count<=72 and drops.instance_count>=3,"bounded counterflow at bed "+str(i))
+			var jack=room.phone.handset.to_global(stage.Cast.JACK)
+			check(jack.distance_to(room.phone.cable.to_global(Vector3.UP))<.002,"cord still attached after the receiver pivots "+str(i))
 		check(stage.shared.rooms[i].heard>=0. and c.model.has_fact("five_upstairs"),"an unlit sighting wakes the receiver")
 	f.done.repair=true
 	c.public=c.model.public_view()
@@ -311,6 +371,9 @@ func listener():
 	await take("wall")
 	print("PLUS_WIRE initial=",stage.shared," stopped=",stage.still)
 	check(stage.horns.size()==18 and stage.horns[0].jaw.visible,"brass across all four tiled surfaces")
+	if visual:
+		var bells=stage.horns.filter(func(h): return h.jaw.visible).size()
+		check(stage.cups.visible_instance_count==bells and stage.drums.visible_instance_count==bells and stage.springs.visible_instance_count==bells,"every live bell has its flex and diaphragm")
 	await face(room.to_global(Vector3(2.071,1.968,.53)))
 	await step(142)
 	render_sample()
@@ -475,6 +538,7 @@ func well():
 	await face(at+stage.INDEX)
 	await step(65)
 	await take("two")
+	if visual: check(stage.ribs.visible_instance_count==12 and stage.pillars.visible_instance_count==12,"full travel raises all six socketed pairs")
 	check(stage.shared.read>=0. and c.model.has_fact("five_load"),"the dial contradicts the cabin")
 	await step(119)
 	await take("single")
@@ -506,11 +570,15 @@ func bridge():
 	render_sample()
 	await take("train")
 	check(c.model.has_fact("five_tram") and stage.shared.side==1 and stage.wrists.filter(func(x): return x.visible).size()==4,"only the door being watched opens")
+	if visual:
+		var gleam=e.route.water_surface.get_shader_parameter("passing")
+		check(gleam is Vector4 and gleam.w>.9 and stage.leaves[2].position.distance_to(stage.leaves[3].position)>.9,"open leaves agree with the reflection on the chosen side")
 	await face(hit-Vector3.BACK*2.268)
 	await take("parallel")
 	check(stage.shared.side==1 and not route.cargo.crossed and not e.route.guard().is_empty(),"a false platform never assists a crossing")
 	await step(381)
 	check(stage.shared.is_empty() and e.route.case==shell and e.route.rail_surfaces.size()==rails,"original support, toolbox and step sensors remain")
+	if visual: check(e.route.water_surface.get_shader_parameter("passing")==Vector4.ZERO,"the moving reflection leaves the real canal")
 
 func freight():
 	var stage=w.air.other.stage
@@ -642,6 +710,8 @@ func run():
 		for at in route:
 			episode=at
 			Places.place(c,episode)
+			var observe=visual and episode in SCENERY
+			if observe: process_frame.connect(observe_draw)
 			await step(14)
 			match episode:
 				"Carton": await carton()
@@ -662,6 +732,7 @@ func run():
 				"Freight": await freight()
 				"Plan","Visitor": await plan(episode=="Visitor")
 				_: check(false,"unknown episode")
+			if observe: report_draws()
 			print("PLUS_STREET ",episode," checks=",checks," failures=",failed)
 	Places.release(c)
 	game.return_menu()

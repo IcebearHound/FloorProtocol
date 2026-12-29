@@ -10,9 +10,13 @@ uniform vec3 surge;
 uniform vec4 head_0;
 uniform vec4 head_1;
 uniform vec4 head_2;
+varying float cover;
+varying vec3 from_bay;
 
 void vertex() {
-	POSITION=vec4(VERTEX.xy,1.,1.);
+	from_bay=CAMERA_POSITION_WORLD-bay;
+	cover=surge.y*(1.-smoothstep(12.,20.,length(from_bay)));
+	POSITION=cover>.003?vec4(VERTEX.xy,1.,1.):vec4(2.,2.,1.,1.);
 }
 
 // Project each pair of lamps into the puddle. A broken, elongated return
@@ -30,9 +34,6 @@ vec2 reflection(vec2 p, vec4 car, float blur) {
 }
 
 void fragment() {
-	vec3 from=CAMERA_POSITION_WORLD-bay;
-	float cover=surge.y*(1.-smoothstep(12.,20.,length(from)));
-	if (cover<.003) { discard; }
 	float d=textureLod(depth,SCREEN_UV,0.).r;
 	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		vec3 ndc=vec3(SCREEN_UV,d)*2.-1.;
@@ -42,7 +43,7 @@ void fragment() {
 	vec4 eye=INV_PROJECTION_MATRIX*vec4(ndc,1.);
 	vec3 rel=mat3(INV_VIEW_MATRIX)*(eye.xyz/max(eye.w,.00001));
 	float dist=length(rel);
-	vec3 there=from+rel;
+	vec3 there=from_bay+rel;
 	float ground=1.-smoothstep(.064,.212,abs(there.y));
 	float r=length(there.xz);
 	float skyline=1.-step(.000001,d);

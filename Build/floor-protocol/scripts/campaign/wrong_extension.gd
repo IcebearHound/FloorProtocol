@@ -6,6 +6,7 @@ const Paint=preload("res://assets/library/residential_surfaces/Concrete033_2K_Co
 const Hall=preload("res://shaders/unlisted_extension.gdshader")
 const DEPTH=[10.87,5.3,1.83,.19]
 var panel: MeshInstance3D
+var lining: MeshInstance3D
 var ink=ShaderMaterial.new()
 var light: OmniLight3D
 var arms=[]
@@ -54,6 +55,25 @@ func tick(w,delta: float):
 	if shared.depth==3 and now-shared.next>.39:
 		remember(w,"extension","社区回拨 · 分机 101","每次移开视线，我们之间就少隔几扇门。最后那个人用两只手抵住了门框，手指在屋里。")
 
+# A thin return on the inside of the real leaf. The latch and peephole
+# belong to the house; the apparition never creates a replacement target.
+func fit_reveal(half: Vector2):
+	var b=Meshwork.new()
+	var walnut=Color("845138")
+	var copper=Color("b89761")
+	for side in [-1.,1.]:
+		var x=side*(half.x-.005)
+		b.box(Vector3(x,0.,-.016),Vector3(.037,half.y*2.+.039,.052),walnut,b.WOOD)
+		b.box(Vector3(x-side*.015,0.,.008),Vector3(.007,half.y*2.,.012),Color("372a23"),b.METAL)
+		b.rod(Vector3(x,-half.y,.011),Vector3(x,half.y,.011),.0042,copper,b.METAL,8)
+		for y in [-.69,-.184,.44,.793]:
+			var pin=Vector3(x+side*.011,y*half.y,.009)
+			b.rod(pin,pin+Vector3.BACK*.005,.006,copper,b.METAL,7)
+	b.box(Vector3(0.,half.y,-.016),Vector3(half.x*2.,.032,.052),walnut,b.WOOD)
+	b.rod(Vector3(-half.x,half.y-.011,.01),Vector3(half.x,half.y-.011,.01),.005,copper,b.METAL,8)
+	b.box(Vector3(0.,-half.y,.003),Vector3(half.x*2.,.021,.046),Color("7a6046"),b.METAL)
+	lining=prop(b,self,"InsideReturn",12.)
+
 func mount(w):
 	var pivot=w.c.door_pivot("home_door")
 	var leaf=pivot.get_node("Door")
@@ -61,7 +81,9 @@ func mount(w):
 	var size=Vector2(bounds.size.x-.095,bounds.size.y-.093)
 	ink.shader=Hall
 	ink.set_shader_parameter("plaster",Paint)
+	ink.set_shader_parameter("timber",Meshwork.OAK)
 	ink.set_shader_parameter("extent",size*.5)
+	fit_reveal(size*.5)
 	panel=MeshInstance3D.new()
 	panel.mesh=QuadMesh.new()
 	panel.mesh.size=size
@@ -72,6 +94,8 @@ func mount(w):
 	add_child(panel)
 	var kit=Fit.new()
 	light=kit.light(self,Vector3(0,-.46,.33),Color("ffad69"),.38,2.37)
+	light.shadow_enabled=false
+	light.light_cull_mask=1
 	kit.free()
 	for s in [-1,1]:
 		var wrist=Hand.new()
@@ -98,6 +122,8 @@ func sample(w,s: Dictionary,_dt: float):
 		hide()
 		return
 	var drop=1.-smoothstep(0.,.29,since)
+	lining.visible=exposed>.88
+	lining.position.z=-.062*(1.-smoothstep(.88,1.,exposed))
 	ink.set_shader_parameter("call",Vector4(time,exposed,DEPTH[i]+.165*drop,drop))
 	light.light_energy=exposed*(.26+.27*drop+.12*i)
 	light.light_color=Color("ffba85").lerp(Color("df4836"),i/3.)

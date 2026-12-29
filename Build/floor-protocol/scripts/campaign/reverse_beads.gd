@@ -29,7 +29,7 @@ func prepare(count: int,box: AABB):
 
 func linen(room: int,span: Vector2,base: float,top: float,cloth: ShaderMaterial):
 	lift=top-base
-	prepare(BED_COUNT,AABB(Vector3(-1.56,base-.15,-1.29),Vector3(3.12,lift+.31,2.58)))
+	prepare(BED_COUNT,AABB(Vector3(-1.56,base-.15,-1.29),Vector3(3.12,lift+1.29,2.58)))
 	var rng=RandomNumberGenerator.new()
 	rng.seed=44701+room*83
 	var direction=-1. if room==1 else 1.
@@ -59,6 +59,6 @@ func forecourt():
 		multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(circle.x,.017,circle.y+.73)))
 		multimesh.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf_range(.08,1.)))
 
-func ascend(clock: float,weight: float):
+func ascend(clock: float,weight: float,extra_height:=0.):
 	visible=weight>.008
-	if visible: lens.set_shader_parameter("flow",Vector4(clock,weight,lift,1. if fuel else 0.))
+	if visible: lens.set_shader_parameter("flow",Vector4(clock,weight,lift+extra_height,1. if fuel else 0.))

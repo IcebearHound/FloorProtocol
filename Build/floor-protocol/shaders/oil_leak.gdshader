@@ -19,7 +19,7 @@ void vertex() {
 	vec3 drift=vec3(curl.x,0.,curl.y)*(bend*(1.-rise));
 	vec3 at=MODELVIEW_MATRIX[3].xyz+mat3(VIEW_MATRIX)*(drift+vec3(0.,rise*flow.z,0.));
 	float z=max(.01,-at.z);
-	float pixel=2.*z/max(1.,VIEWPORT_SIZE.y*PROJECTION_MATRIX[1][1]);
+	float pixel=2.*z/max(1.,VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]));
 	float physical=mix(.0015,.0066,seed.z*seed.z)*mix(1.,.82,oily);
 	float r=max(pixel*.67,physical);
 	float present=flow.y*smoothstep(.15,.41,z)*smoothstep(.0,.083,phase)*(1.-smoothstep(.921,1.,phase));
@@ -32,7 +32,9 @@ void vertex() {
 	float tail=mix(1.,line,min(1.,facing));
 	// +Y here is the leading edge, even when the camera is pitched up.
 	local=vec2((UV.x*2.-1.)*1.26,mix(1.24,-tail-.4,UV.y));
-	at.xy+=r*(local.x*across+local.y*axis);
+	// The water can pass through a camera. Collapse before the near clip
+	// instead of shading a screen-sized transparent card at zero alpha.
+	at.xy+=r*smoothstep(.13,.24,z)*(local.x*across+local.y*axis);
 	detail=vec4(present,tail,seed.z,clamp(pixel/max(r,.0001),.04,1.4));
 	POSITION=PROJECTION_MATRIX*vec4(at,1.);
 }

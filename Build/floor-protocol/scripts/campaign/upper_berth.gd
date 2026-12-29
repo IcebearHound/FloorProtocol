@@ -188,7 +188,7 @@ func animate(w,i,r,entry,dt):
 	phone.cable.scale.y=length
 	phone.handset.basis=phone.rest*Basis(Vector3.BACK,.13+.96*drop+.09*sway)
 	phone.handset.position=Vector3.UP*length-phone.handset.basis*Cast.JACK
-	r.water.ascend(age,sleepiness)
+	r.water.ascend(age,sleepiness,minf(.96,r.model.position.y))
 	if age>.58 and not r.took:
 		r.took=true
 		if age<1.48: w.c.game.sound.spatial("other_bed",beds[i].at,-15)
@@ -205,8 +205,15 @@ func sample(w,s: Dictionary,dt: float):
 	for i in 3:
 		var item=s.rooms[i]
 		if item.is_empty(): continue
+		# A temporary distance cull can be undone. Once the call is over,
+		# retire that room's light, emitter and props even during a long sweep.
+		if item.heard>=0. and time-item.heard>8.96:
+			if rooms.has(i):
+				rooms[i].base.hide()
+				rooms[i].base.queue_free()
+				rooms.erase(i)
+			continue
 		var here=viewer.distance_squared_to(beds[i].at)<6.*6. and viewer.y>beds[i].at.y-3.31
-		if item.heard>=0. and time-item.heard>8.96: here=false
 		if not here:
 			if rooms.has(i): rooms[i].base.hide()
 			continue
