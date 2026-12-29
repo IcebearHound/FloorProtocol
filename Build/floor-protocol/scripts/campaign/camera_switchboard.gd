@@ -85,6 +85,7 @@ func build_console():
 		bar.add_child(part)
 	channel_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	overview=Desk.command(bar,"wall","查看各路最近采样",toggle_wall)
+	overview.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	overview.text="多路预览"; overview.custom_minimum_size.x=119
 	widen=Desk.command(bar,"wide","收起通道栏",toggle_rail)
 	mosaic=GridContainer.new(); mosaic.name="ChannelOverview"
