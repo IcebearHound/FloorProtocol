@@ -100,8 +100,56 @@ func run():
 	c.Nutrition.tick(c.model.data,300.,game.players); v.deprivation_tick(300.)
 	check(friend.health==40 and needs.hunger==20. and needs.hydration==15.,"five minutes after rescue, no starvation damage")
 	friend.hurt_until=0; v.damage(friend,200)
+	check(friend.rescue_left==120. and not friend.fully_dead(),"first down gets a full two minutes")
+	c.paused=true; v.tick(4.); c.paused=false
+	check(friend.rescue_left==120.,"paused time is not borrowed from a rescue")
+	v.tick(119.75)
+	var identity=c.member_tokens[2]
+	v.bind(friend,identity)
+	check(friend.downed and not friend.fully_dead() and is_equal_approx(friend.rescue_left,.25),"rejoin resumes the same last quarter second")
+	v.request(1,2,true); v.tick(.25)
+	check(friend.fully_dead() and p.revive_target==0 and v.attempts.is_empty(),"timeout interrupts a rescue without billing")
+	var saved=game.campaign_loading.resume_reader(); saved.save_path=c.model.save_path
+	check(saved.load_game() and saved.data.vitals_profiles[identity].rescue_left==0,"death saved by stable identity")
+	v.request(1,2,true); v.request(1,2,false,v.Life.COMPRESS)
+	check(not p.revive_target and friend.fully_dead(),"a corpse cannot take ordinary aid")
+	var hp=p.health
+	c.perform(1,"recall","2","start")
+	check(p.recall_dials.size()==6 and p.revive_target==2,"manual recall starts near a corpse")
+	if p.recall_dials.size()!=6: quit(1); return
+	var first=p.recall_dials[5]
+	c.perform(1,"recall","2",str(first)+":lock")
+	check(friend.fully_dead() and p.recall_dials[4]==1 and p.revive_progress==0.,"locking an open circuit gives feedback, no progress")
+	p.position.x+=4; v.tick(.02)
+	check(p.recall_dials.is_empty() and not p.revive_target and friend.fully_dead(),"leaving the body interrupts recall")
+	p.position.x-=4; c.perform(1,"recall","2","start")
+	var before=p.recall_dials.duplicate()
+	c.perform(1,"recall","2",str(first)+":-")
+	check(before==p.recall_dials,"a stale command cannot turn the next operator's ring")
+	for ring in 3:
+		var nonce=str(p.recall_dials[5])+":"
+		for n in p.recall_dials[ring]: c.perform(1,"recall","2",nonce+"-")
+		c.perform(1,"recall","2",nonce+"lock")
+		check(friend.fully_dead()==(ring!=2),"three aligned circuits required: "+str(ring+1))
+	check(not friend.downed and friend.health==40 and p.recall_dials.is_empty() and p.health==hp,"recall restores a living identity without an inventory loan")
+	friend.hurt_until=0; v.damage(friend,200)
+	p.health=10
+	for i in 90:
+		v.request(1,2,false,v.Life.COMPRESS)
+		advance(6,false)
+	check(not friend.downed and p.health==10,"empty-handed rescue works even for a wounded teammate")
+	friend.hurt_until=0; v.damage(friend,200)
 	p.hurt_until=0; v.damage(p,200)
 	advance(315,false)
+	check(not c.failure and p.rescue_left>114.,"no automatic five-second wipe")
+	v.line.give_up(v,1,true); advance(35,false)
+	check(not p.fully_dead() and p.release_progress==0.,"interrupted surrender is cancelled")
+	for i in 16:
+		v.line.give_up(v,1,true)
+		advance(6,false)
+	check(p.fully_dead() and not friend.fully_dead() and not c.failure,"only the consenting peer is dead")
+	v.tick(friend.rescue_left)
+	advance(90,false)
 	check(c.failure and c.modal_key=="failure","full wipe still opens retry")
 	await shot("wipe")
 	print("TETHER_LIMITS checks=",checks.size()," failures=",failures)

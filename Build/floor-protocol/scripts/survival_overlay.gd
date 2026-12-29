@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 	if game.phase != "playing" or not is_instance_valid(p):
 		reset()
 		return
-	if p.captured or p.death_until > float(game.state.get("elapsed", 0.0)):
+	if p.captured or (is_instance_valid(game.spectator) and game.spectator.active) or p.death_until > float(game.state.get("elapsed", 0.0)):
 		reset() # Execution and spectator views own their effects.
 		return
 	if is_instance_valid(game.campaign_loading) and game.campaign_loading.busy:

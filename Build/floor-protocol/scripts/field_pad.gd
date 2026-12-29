@@ -271,6 +271,17 @@ func optical_key(k: int) -> int:
 	return 0
 
 func binding(k: int) -> int:
+	if game.phase=="playing" and not game.ui_block and is_instance_valid(game.local_player):
+		var person=game.local_player
+		if is_instance_valid(game.spectator) and game.spectator.active:
+			if k==JOY_BUTTON_LEFT_SHOULDER: return KEY_LEFT
+			if k==JOY_BUTTON_RIGHT_SHOULDER: return KEY_RIGHT
+		if person.downed and k==JOY_BUTTON_Y: return KEY_X
+		if not person.recall_dials.is_empty():
+			if k in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_LEFT_SHOULDER]: return KEY_LEFT
+			if k in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_RIGHT_SHOULDER]: return KEY_RIGHT
+			if k==JOY_BUTTON_A: return KEY_E
+			if k==JOY_BUTTON_B: return KEY_Q
 	if mode=="sleep": return SHUT if k==LT else KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="wait": return KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="desk":

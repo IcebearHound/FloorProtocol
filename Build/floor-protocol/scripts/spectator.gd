@@ -5,12 +5,20 @@ var camera: Camera3D
 var lamp: SpotLight3D
 var target_id=0
 var active=false
+var ribbon
+var remote_feed=false
+
+func observing(p) -> bool:
+	return p.fully_dead()
 
 func candidates() -> Array:
-	var ids=[]
+	var ids=[]; var fallen=[]
 	for id in game.players:
 		var p=game.players[id]
-		if p!=game.local_player and not p.captured and p.death_until<=game.state.get("elapsed",0): ids.append(id)
+		if p==game.local_player or p.captured or observing(p) or p.death_until>game.state.get("elapsed",0): continue
+		if p.downed: fallen.append(id)
+		else: ids.append(id)
+	if ids.is_empty(): ids=fallen
 	ids.sort()
 	return ids
 
@@ -29,6 +37,12 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key in [KEY_LEFT,KEY_RIGHT]: cycle(-1 if key==KEY_LEFT else 1); return true
+	if remote_feed and not event.is_action("pause") and not event.is_action("fullscreen"):
+		if event is InputEventKey and event.physical_keycode in [KEY_F1,KEY_J]: return false
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			var cursor=event.position
+			if cursor.y>=ribbon.size.y-92: cycle(-1 if cursor.x<ribbon.size.x*.5 else 1)
+		return true
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var point=game.hud.local_point(event.position)
 		if Rect2(430,795,90,60).has_point(point): cycle(-1); return true
@@ -40,25 +54,45 @@ func stop():
 	restore_target(); target_id=0; active=false
 	camera.current=false; lamp.visible=false
 	if is_instance_valid(game.local_player): game.local_player.camera.make_current()
-	game.pointer.release()
+	if ribbon: ribbon.hide()
+	camera.environment=null
+	if remote_feed:
+		if is_instance_valid(game.local_player) and not game.campaign.active: game.local_player.avatar.hide()
+		game.pointer.resume_from_ui()
+	else: game.pointer.release()
+	remote_feed=false
 
 func _process(_delta):
 	var p=game.local_player
-	if game.phase!="playing" or not is_instance_valid(p) or not p.captured:
+	if game.phase!="playing" or not is_instance_valid(p) or not (p.captured or observing(p)) or game.campaign_loading.busy:
 		stop(); return
 	if not camera:
 		camera=Camera3D.new(); camera.near=.06; camera.far=90; camera.fov=79; add_child(camera)
 		lamp=SpotLight3D.new(); lamp.light_energy=2.65; lamp.spot_range=19; lamp.spot_angle=38; lamp.shadow_enabled=true
 		lamp.light_color=Color("e4e3c7"); camera.add_child(lamp)
 	if not active:
-		active=true; game.pointer.release(); game.hud.rules_visible=false
-		game.hud.close_modal(); game.hud.backpack.close(false)
+		active=true; game.hud.rules_visible=false
+		remote_feed=observing(p)
+		if not game.ui_block:
+			game.hud.close_modal(); game.hud.backpack.close(false)
+		if remote_feed:
+			if not ribbon:
+				var layer=CanvasLayer.new(); layer.layer=10; layer.name="Relay"; add_child(layer)
+				ribbon=preload("res://scripts/campaign/observer_ribbon.gd").new()
+				layer.add_child(ribbon); ribbon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			game.pointer.suspend()
+		else: game.pointer.release()
 	var ids=candidates()
 	if not ids.has(target_id): cycle(1)
+	if remote_feed:
+		if not game.campaign.active: p.avatar.visible=target_id!=0
+		ribbon.present(self)
 	if target_id==0:
 		camera.current=false; lamp.visible=false; p.camera.make_current(); return
 	var target=game.players[target_id]
-	camera.global_position=target.global_position+Vector3(0,1.35 if target.hidden else 1.04 if target.crouching else 1.64,0)
+	camera.environment=p.camera.environment
+	camera.far=p.camera.far
+	camera.global_position=target.global_position+Vector3(0,.4 if target.downed else 1.35 if target.hidden else 1.04 if target.crouching else 1.64,0)
 	camera.global_rotation=Vector3(0 if target.hidden else target.pitch,target.hide_yaw if target.hidden else target.rotation.y,0)
 	camera.cull_mask=1048571 if target.hidden else 1048573 # Never render the captive's viewmodel.
 	camera.make_current()

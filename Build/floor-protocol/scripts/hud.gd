@@ -398,7 +398,7 @@ func _process(_delta):
 	sync_interaction_indicator()
 	backpack.sync_storage()
 	if (game.ui_block or backpack.visible) and grabbed(): game.campaign.phone_facility.break_away()
-	if backpack.visible and (game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.local_player.death_until>game.state.get("elapsed",0)): backpack.close(false)
+	if backpack.visible and (game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.local_player.downed or game.local_player.death_until>game.state.get("elapsed",0)): backpack.close(false)
 	now=Time.get_ticks_msec()/1000.0
 	if rules_until>0 and now>rules_until:
 		rules_visible=false

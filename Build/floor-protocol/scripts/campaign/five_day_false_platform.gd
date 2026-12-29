@@ -22,7 +22,6 @@ var screen: Node3D
 var near_line={}
 var cues=preload("res://scripts/campaign/false_platform_cues.gd").new()
 var crowd=[]
-var prompted=false
 const Ballot=preload("res://scripts/campaign/retry_face.gd")
 var retry_status: Ballot
 var retry_confirm: Button
@@ -50,7 +49,7 @@ func state() -> Dictionary: return c.model.data.five_day.world.get("false_platfo
 func active(view: Dictionary) -> bool: return view.five_day.event=="D5-05"
 func setup(world):
 	visuals_initialized=false
-	_world=weakref(world); c=w.c; train=[]; targets=[]; labels=[]; crowd=[]; prompted=false
+	_world=weakref(world); c=w.c; train=[]; targets=[]; labels=[]; crowd=[]
 	var station=c.map.get_node("Underground/B10"); var lib=Library.new()
 	# Keep the imported geometry intact for teardown. On the long B10
 	# platform a single de-partitioned bay remains in place in every phase;
@@ -278,7 +277,7 @@ func safe_group_can_close(s: Dictionary) -> bool:
 		if token.is_empty() or online.has(token) or not s.cohort.has(token): return false
 		online[token]=c.game.players[id]
 	for token in s.cohort:
-		if not online.has(token) or s.danger.get(token,{}).get("phase","")=="caught": return false
+		if not online.has(token) or s.danger.get(token,{}).get("phase","")=="caught" or online[token].hurt_until>c.survival.clock(): return false
 		if not whole_body_past_closed_gate(online[token],box,closed): return false
 	# Query the existing original box in its proposed closed transform. All
 	# bodies selected by the actual gate mask must be clear, not only centers.
@@ -501,7 +500,8 @@ func tick(delta: float):
 		if row.phase=="chase":
 			var contact=crowd.find_custom(func(actor): return actor.global_position.distance_to(p.global_position)<1.05 and c.game.clear_line(actor.global_position+Vector3.UP,p.global_position+Vector3.UP))
 			# Online bodies are caught by the actual crowd, never a remote timer.
-			if row.elapsed>=2.5 and contact>=0:
+			var helping=p.revive_target!=0 and caught(p.revive_target)
+			if row.elapsed>=2.5 and contact>=0 and not helping and c.survival.clock()>=p.hurt_until:
 				row.phase="caught"
 				c.vitals.down(p,{"kind":"platform","skin":crowd[contact].avatar.appearance})
 				s.votes.clear()
@@ -533,14 +533,16 @@ func tick(delta: float):
 				# room to reconsider. Facing is replicated through the crowd row.
 				actor.rotation.y=rotate_toward(actor.rotation.y,-PI*.5,dt*2.35)
 		var at=actor.position; s.crowd[i]={"position":[at.x,at.y,at.z],"yaw":actor.rotation.y,"moving":actor.moving}
-	# The correction deadline is owned by Rules and keeps advancing during this scene.
-	# An empty table or an escaped survivor is not a whole-party death.
-	var all_caught=not s.cohort.is_empty() and s.cohort.keys().all(func(token): return s.danger.get(token,{}).get("phase","")=="caught")
-	var gate_closed=is_instance_valid(gate) and gate.collision_layer!=0 and gate.position.y<=FLOOR+.025
-	if s.group and all_caught and gate_closed:
-		w.Rules.fail(c.model,"栅栏已经合实，深入站台的队员在追逐中遇难。可恢复至假广播前。","false_platform"); w.commit()
-	elif new_loss:
-		for peer in c.game.players: c.send_message(int(peer),"假站台内已有队员遇难，按 J 选择全队统一恢复。")
+	if new_loss:
+		for peer in c.game.players: c.send_message(int(peer),"队员倒在白线内。靠近救援；按 J 可发起统一重试。")
+
+func rescued(p):
+	var s=state()
+	s.danger.erase(c.member_tokens.get(p.peer_id,"")); s.votes.clear()
+	# A hand brought back from beyond the line buys a retreat, not a
+	# completed objective. The original gate can actually open again.
+	s.group=false
+	p.hurt_until=c.survival.clock()+7.
 
 func pursue(index: int,actor,target,count: int,dt: float):
 	var goal=containment.chase_goal(index,actor,target)
@@ -598,10 +600,6 @@ func visuals():
 			actor.avatar.locomotion="run" if row.moving else "idle"
 	if visible: cues.present(self,s)
 	else: cues.reset()
-	var local_failed=visible and s.get("danger",{}).values().any(func(row): return row.phase=="caught") and not s.get("group",false)
-	if local_failed and not prompted and not c.failure:
-		prompted=true; c.open_panel("five_false_retry")
-	if not local_failed: prompted=false
 	refresh_retry_panel()
 	if visible and s.get("opened",false) and f.world.get("hatch_brace",{}).get("mode","")=="installed":
 		var rod=w.underground.brace.body; rod.position=w.underground.brace.STOCK; rod.rotation.z=0; rod.collision_layer=0
@@ -620,7 +618,7 @@ func restore():
 		if is_instance_valid(record.node): record.node.visible=record.visible
 		for body in record.layers:
 			if is_instance_valid(body): body.collision_layer=record.layers[body]
-	train=[]; targets=[]; labels=[]; gate=null; screen=null; crowd=[]; prompted=false; portal=null; portal_original={}; platform_support=null
+	train=[]; targets=[]; labels=[]; gate=null; screen=null; crowd=[]; portal=null; portal_original={}; platform_support=null
 
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("opened") is bool or not s.get("returned") is bool or not s.get("seen") is Dictionary or s.seen.size()>128: return false

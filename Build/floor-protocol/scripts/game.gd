@@ -3,8 +3,8 @@ extends Node3D
 const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.22.0-dev.20261229"
-# All members need personal camera posts and the same live signal controls.
-const NETWORK_PROTOCOL = 114
+# Lifeline timers and recall dials travel with each authoritative pose.
+const NETWORK_PROTOCOL = 115
 const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
@@ -900,6 +900,7 @@ func _round_boot(data: Dictionary,initial: Dictionary,is_practice: bool):
 	_apply_round_start()
 
 func _apply_round_start():
+	campaign.vitals.reset_actions()
 	guidance.prefer_maintenance=false; guidance.manual_target=""
 	guidance.point_at(""); guidance.page=0; guidance.refresh_at=0.; guidance.had_rescue=false
 	hud.journal_page=0
@@ -970,6 +971,12 @@ func _input(event):
 	if field_pad and field_pad.input(event):
 		get_viewport().set_input_as_handled()
 		return
+	if phase=="playing" and is_instance_valid(local_player) and not ui_block and not campaign_loading.busy:
+		if is_instance_valid(spectator) and spectator.input(event):
+			get_viewport().set_input_as_handled(); return
+		if not campaign.paused and not campaign.failure:
+			if (local_player.downed or not local_player.recall_dials.is_empty() or (not campaign.enabled and pointer.gameplay())) and campaign.vitals.input(event):
+				get_viewport().set_input_as_handled(); return
 	if phase=="playing" and is_instance_valid(local_player) and local_player.lost and not ui_block and not campaign.paused:
 		if not event.is_action("pause") and not event.is_action("fullscreen"):
 			campaign.five_day.air.lost.input(campaign,event)
@@ -1033,7 +1040,6 @@ func _input(event):
 	if is_instance_valid(speech):
 		if speech.input(event): get_viewport().set_input_as_handled(); return
 		if speech.is_open(): return
-	if is_instance_valid(spectator) and spectator.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(guidance) and pointer.focused and guidance.input(event): get_viewport().set_input_as_handled(); return
 	if pointer.input(event): get_viewport().set_input_as_handled(); return
 	if not pointer.focused: return
@@ -1137,7 +1143,12 @@ func _physics_process(delta):
 	if is_instance_valid(campaign_loading) and campaign_loading.busy: return
 	ground.sync()
 	var campaign_trace=preload("res://scripts/campaign/loading_trace.gd").new("game_fixed_tick") if is_instance_valid(campaign) and campaign.loading_trace_ticks>0 else null
-	if is_instance_valid(campaign) and campaign.enabled: campaign.survival.tick(delta)
+	if campaign.enabled: campaign.survival.tick(delta)
+	else:
+		campaign.vitals.tick(delta)
+		if is_instance_valid(local_player):
+			campaign.vitals.view.present(campaign,local_player,phase=="playing" and not ui_block and not local_player.fully_dead() and not local_player.captured and not hud.rules_visible and not local_player.monitor)
+	if phase!="playing": return
 	if campaign_trace: campaign_trace.mark("survival")
 	if is_instance_valid(campaign) and campaign.active:
 		campaign.tick(delta)
@@ -1161,6 +1172,8 @@ func _physics_process(delta):
 				_input_packet.rpc_id(1,packet)
 		film.set_shader_parameter("danger",local_player.exposure/100.0)
 	if not authority: return
+	if campaign.vitals.team_downed():
+		send_field_snapshot(delta); return
 	state.elapsed+=delta
 	subway.tick(delta); speech.tick(delta)
 	if phase!="playing": return
@@ -1186,22 +1199,7 @@ func _physics_process(delta):
 			state.replay_time=history[history.size()-29].time
 	if state.remaining<=0 and not subway.frozen(): finish(false,"末班车停运。站台广播开始点你的名字。" if subway.active() else "封楼时间已到。所有临时身份已失效。")
 	if not practice and not subway.frozen(): _tick_walk(delta,false)
-	net_clock+=delta
-	if net_clock>=.066:
-		net_clock=0
-		var recipients=room_peers()
-		if not recipients.is_empty():
-			var raw=var_to_bytes([state,_player_snapshots()])
-			var payload=PackedByteArray()
-			payload.resize(8)
-			snapshot_sequence+=1
-			payload.encode_u32(0,raw.size())
-			payload.encode_u32(4,snapshot_sequence)
-			payload.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
-			snapshot_max_bytes=maxi(snapshot_max_bytes,payload.size())
-			for peer in recipients:
-				if payload.size()<1150: _snapshot.rpc_id(peer,payload)
-				else: _snapshot_reliable.rpc_id(peer,payload)
+	send_field_snapshot(delta)
 	if boot_args.has("--host-test") and state.elapsed>3 and not state.get("net_supply_check",false):
 		state["net_supply_check"]=true
 		state.blackout=true
@@ -1232,6 +1230,24 @@ func _physics_process(delta):
 		get_tree().quit(0 if ok else 1)
 
 @rpc("any_peer","call_remote","reliable")
+func send_field_snapshot(delta: float):
+	net_clock+=delta
+	if net_clock>=.066:
+		net_clock=0
+		var recipients=room_peers()
+		if not recipients.is_empty():
+			var raw=var_to_bytes([state,_player_snapshots()])
+			var payload=PackedByteArray()
+			payload.resize(8)
+			snapshot_sequence+=1
+			payload.encode_u32(0,raw.size())
+			payload.encode_u32(4,snapshot_sequence)
+			payload.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+			snapshot_max_bytes=maxi(snapshot_max_bytes,payload.size())
+			for peer in recipients:
+				if payload.size()<1150: _snapshot.rpc_id(peer,payload)
+				else: _snapshot_reliable.rpc_id(peer,payload)
+
 func _test_cast_ack(skin: String,monster_keys: Array,ground: bool,blackout: bool):
 	if not authority or not boot_args.has("--host-test"): return
 	var id=multiplayer.get_remote_sender_id()
@@ -1382,7 +1398,7 @@ func _player_snapshots() -> Dictionary:
 		data[id]={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"pitch":p.pitch,"flashlight":p.flashlight,"yaw":p.rotation.y,"exposure":p.exposure,"battery":p.battery,"captured":p.captured,"hold_key":p.hold_key,"hold_progress":p.hold_progress,"station_latched":p.station_latched,"badge":p.badge,"crouch":p.crouching,"inventory":p.inventory.snapshot(),"hidden":p.hidden,"hide_yaw":p.hide_yaw,"hide_return":p.hide_return,"hide_key":p.hide_key,"hide_cabinet":p.hide_cabinet,"emf_signal":p.emf_signal,"emf_until":p.emf_until,"coffee_until":p.coffee_until,"death_until":p.death_until,"death_source":p.death_source}
 		data[id].merge({"death_started":p.death_started,"death_actor":p.death_actor,"death_style":p.death_style,"death_serial":p.death_serial})
 		if p.has_meta("physical_container"): data[id]["storage_intent"]=p.get_meta("physical_container")
-		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress,"revive_echo":p.revive_echo})
+		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress,"revive_echo":p.revive_echo,"life":campaign.vitals.Life.snapshot(p)})
 		data[id].merge({"gaze":p.gaze,"safe_until":p.safe_until,"hide_pressure":p.hide_pressure})
 		if id==1 and is_instance_valid(campaign) and campaign.enabled and campaign.developer_tools.shared: data[id]["debug_shared"]=true
 	return data
@@ -1416,6 +1432,7 @@ func _apply_snapshot(payload: PackedByteArray):
 		var s=poses[id]
 		if id==1 and is_instance_valid(campaign) and campaign.enabled and not campaign.active: campaign.developer_tools.receive_access(s.get("debug_shared",false))
 		p.exposure=s.exposure
+		campaign.vitals.Life.apply(p,s.get("life",[]))
 		p.downed=bool(s.get("downed",false)); p.revive_target=int(s.get("revive_target",0)); p.revive_progress=float(s.get("revive_progress",0)); p.revive_echo=int(s.get("revive_echo",-1)); p.health=float(s.get("health",p.max_health())); p.hurt_until=float(s.get("hurt_until",0))
 		p.battery=s.battery
 		p.hold_progress=s.hold_progress
@@ -1493,7 +1510,7 @@ func _tick_players(delta):
 			RosterClock.reset(p)
 		if p.captured: continue
 		alive+=1
-		if p.death_until>state.elapsed or p.hidden: continue
+		if p.death_until>state.elapsed or p.hidden or p.downed: continue
 		if not p.local and Time.get_ticks_msec()/1000.0-p.last_packet>.5:
 			p.task_hold=false
 			p.monitor=false

@@ -83,7 +83,7 @@ func reset():
 func begin():
 	if not game.authority or game.phase!="playing" or not game.state.get("campaign_mode",false) or active(): return
 	var roster=game.players.keys().filter(func(id): return not game.players[id].captured)
-	if roster.is_empty(): return
+	if roster.is_empty() or roster.any(func(id): return game.players[id].downed): return
 	game.state.rules=[]; game.state.mimic_active=false; game.state.blackout=false; game.state.night_phase="calm"
 	game.director.automatic=false; game.monsters.automatic=false
 	game.state.remaining=clampf(game.state.remaining,180,300)
@@ -122,7 +122,7 @@ func _notification(what: int):
 func ticket_input(event: InputEvent) -> bool:
 	if not active() or frozen() or game.phase!="playing" or game.ui_block or game.hud.modal!="" or game.hud.backpack.visible: return false
 	var p=game.local_player
-	if not is_instance_valid(p) or p.captured or p.monitor or p.death_until>game.state.elapsed: return false
+	if not is_instance_valid(p) or p.captured or p.downed or p.monitor or p.death_until>game.state.elapsed: return false
 	if not game.hud.rules_visible and Pulse.input(self,p,event): return true
 	if event.is_action_pressed("rules") or game.hud.rules_visible and event.is_action_pressed("pause"):
 		game.hud.toggle_rules()
@@ -187,7 +187,7 @@ func verify(p,speaker: String):
 	var m=game.state.metro
 	if speaker.begins_with("p"):
 		var peer=int(speaker.substr(1)); var other=game.players.get(peer)
-		if not other or other.captured or other.hidden: return
+		if not other or other.captured or other.downed or other.hidden: return
 		m.verified[speaker]=true
 		game.task_complete("核验队友签章",p.peer_id)
 		game.speech.emit_line(speaker,other.name_tag,"对，是我。名单和签章都在这儿，看清了再走。")
@@ -201,6 +201,8 @@ func request_depart(p):
 	var missing=0; var unverified=0
 	for ally in game.players.values():
 		if ally.captured: continue
+		if ally.downed:
+			game.notify_player(p.peer_id,"先救回 "+ally.name_tag+"，所有人都要活着上车。",5); return
 		if not onboard(ally.position): missing+=1
 		if not m.verified.get("p"+str(ally.peer_id),false): unverified+=1
 	if missing>0 or unverified>0:

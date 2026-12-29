@@ -54,6 +54,9 @@ func drill():
 	await floor_test.wait(.26)
 	await floor_test.shot("knockdown")
 	await floor_test.wait(5.)
+	if not check(game.phase=="playing" and p.downed and p.rescue_left>110.,"not cut off at five seconds"): return
+	await key_event(KEY_X,true); await floor_test.wait(1.8); await key_event(KEY_X,false)
+	await floor_test.wait(1.6)
 	if not check(game.phase=="result","loss screen"): return
 	await floor_test.shot("result")
 	var button=null

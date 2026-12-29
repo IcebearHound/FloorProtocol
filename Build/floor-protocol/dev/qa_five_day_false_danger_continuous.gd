@@ -37,7 +37,7 @@ func finish_platform():
 	p.yaw=-PI*.5; await step(3)
 	var raised=false; var reached=false; var captured=false
 	for i in 900:
-		if c.failure: break
+		if c.failure or p.downed: break
 		if a.crowd.any(func(actor): return actor.avatar.action=="windup"): raised=true
 		if raised and not captured and a.state().danger[token].elapsed>=1.46:
 			captured=true
@@ -46,7 +46,9 @@ func finish_platform():
 		if not reached and a.crowd.any(func(actor): return actor.avatar.action=="attack"): reached=true
 		await step()
 	if not check(raised and captured and reached and cues.next_step>0,"real moving pursuers step, raise their arms and strike before contact failure"): return
-	if not check(c.failure and p.downed and c.public.five_day.failure=="false_platform","real sealed pursuit ends with checkpoint failure"): return
+	if not check(not c.failure and p.downed and p.rescue_left>118.,"even the last victim receives the rescue window"): return
+	await abandon_downed()
+	if not check(c.failure and p.fully_dead() and c.public.five_day.failure=="false_platform","real sealed pursuit ends with checkpoint failure"): return
 	await step(60); await capture_endpoint("platform-loss")
 	var retry=c.panel.find_children("*","Button",true,false).filter(func(button):
 		return button.get_script()==preload("res://scripts/field_key.gd") and button.legend=="Enter" and button.is_visible_in_tree() and not button.disabled and button.size.x>0 and button.size.y>0)

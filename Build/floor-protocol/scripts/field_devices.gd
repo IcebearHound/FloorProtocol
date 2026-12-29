@@ -54,7 +54,7 @@ func build_switches(key: String,at: Vector3,angle: float):
 
 func available() -> bool:
 	var p=game.local_player
-	return game.phase=="playing" and is_instance_valid(p) and not game.ui_block and game.pointer.gameplay() and not game.hud.rules_visible and not p.hidden and not p.captured and not p.monitor and p.death_until<=game.state.get("elapsed",0) and not (is_instance_valid(game.campaign) and game.campaign.active)
+	return game.phase=="playing" and is_instance_valid(p) and not game.ui_block and game.pointer.gameplay() and not game.hud.rules_visible and not p.hidden and not p.captured and not p.downed and not p.monitor and p.death_until<=game.state.get("elapsed",0) and not (is_instance_valid(game.campaign) and game.campaign.active)
 
 func handles(key: String) -> bool:
 	return key=="power" or key.begins_with("order_note_") or key.begins_with("order_console_")

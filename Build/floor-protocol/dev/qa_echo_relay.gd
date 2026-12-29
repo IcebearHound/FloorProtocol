@@ -172,6 +172,44 @@ func play_scene():
 		var saved=game.campaign_loading.resume_reader()
 		check(saved.load_game() and saved.data.supplies.defibrillator==0 and Stock.owned(saved.data,1).get("defibrillator",0)==0,"patient stack and aggregate debited in same save")
 	if not await join_at("both_saved"): return
+	if host:
+		if not await wait_for(func():return source.hurt_until<=c.survival.clock(),"recover before next injury",8.): return
+		vit.damage(source,200)
+	if not await wait_for(func():return source.downed and not source.fully_dead(),"second down",10.): return
+	check(source.rescue_left>104 and source.rescue_left<=120,"fresh rescue window on both peers")
+	if host:
+		key(KEY_X); await step(20); key(KEY_X,false)
+		await step(10)
+		check(not p.fully_dead() and p.release_progress==0.,"release X before consent")
+		key(KEY_X)
+		if not await wait_for(func():return p.fully_dead() and game.spectator.active and game.spectator.target_id==guest,"watch survivor",10.): return
+		key(KEY_X,false)
+		check(game.spectator.camera.current and not p.camera.current,"real camera switched")
+		await shot("relay")
+	else:
+		face(source,true)
+		if not await wait_for(func():return source.fully_dead() and strip.mode=="recall","a task instead of ordinary aid",10.): return
+		await shot("departed")
+	if not await join_at("recall"): return
+	if not host:
+		await take()
+		if not await wait_for(func():return not p.recall_dials.is_empty() and strip.mode=="tune","operator sees three dials",6.): return
+		await shot("tuner")
+		await take()
+		if not await wait_for(func():return not p.recall_dials.is_empty() and p.recall_dials[4]>0,"misaligned pulse rejected",6.): return
+		for ring in 3:
+			var start=p.recall_dials[ring]
+			var clockwise=start>4
+			for n in (8-start if clockwise else start): await take(KEY_D if clockwise else KEY_A)
+			if not await wait_for(func():return p.recall_dials[ring]==0,"turned native dial",6.): return
+			await take()
+			if not await wait_for(func():return p.recall_dials.is_empty() or p.recall_dials[3]==ring+1,"locked one contact",6.): return
+	else:
+		if not await wait_for(func():return game.spectator.active and not resident.recall_dials.is_empty(),"spectator sees operator",10.): return
+		await step(10); await shot("link")
+	if not await wait_for(func():return not source.downed and not game.spectator.active and p.camera.current and resident.recall_dials.is_empty(),"own eyes after the task",25.): return
+	check(source.health==40 and resident.health==40,"no loan or device charge for recall")
+	if not await join_at("recalled"): return
 	var generation=c.boot_generation
 	if host:
 		if not await wait_for(func():return source.hurt_until<=c.survival.clock() and resident.hurt_until<=c.survival.clock(),"protection expires",8.): return
@@ -179,6 +217,10 @@ func play_scene():
 	if not await wait_for(func():return strip.mode=="wipe" and not c.failure,"last call",8.): return
 	await step(35)
 	await shot("silence")
+	if not await join_at("wipe"): return
+	key(KEY_X)
+	if not await wait_for(func():return p.fully_dead(),"both peers give up",10.): return
+	key(KEY_X,false)
 	if not await wait_for(func():return c.failure and c.modal_key=="failure" and c.panel.visible,"team retry",10.): return
 	await step(14)
 	await shot("retry")

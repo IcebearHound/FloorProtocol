@@ -32,7 +32,6 @@ const HANDLE=Vector3(.672673,0,.73994)
 const WINCH_SIDE=Vector3(33.49,.14,2.47)
 const SILL=Vector3(34.75,1.11,4.63)
 var original_gate={}
-var failure_age=0.0
 
 func setup(world):
 	w=world; c=w.c; props=Node3D.new(); props.name="CampRetreat"; w.root.add_child(props)
@@ -82,7 +81,7 @@ func restore():
 	if is_instance_valid(relief): relief.queue_free()
 	if is_instance_valid(double_grip): double_grip.queue_free()
 	relief=null; double_grip=null; rise=0.; reach_time=0.
-	original_gate={}; props=null; cart=null; pedestrian=null; pedestrian_body=null; wedge=null; wedge_body=null; fittings=null; failure_age=0.0
+	original_gate={}; props=null; cart=null; pedestrian=null; pedestrian_body=null; wedge=null; wedge_body=null; fittings=null
 
 func initialize(event: String):
 	if event!="D3-04": return
@@ -406,8 +405,6 @@ func tick(delta: float):
 						nearest=distance
 						skin=w.actors[key].avatar.appearance
 				c.vitals.down(p,{"kind":"camp","skin":skin})
-		failure_age+=delta
-		if failure_age>1.6: w.commit()
 		return
 	if f.event!="D3-04": return
 	for key in f.world.actors:

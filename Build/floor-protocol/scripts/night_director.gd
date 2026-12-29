@@ -108,7 +108,7 @@ func choose_target():
 	var chosen=null
 	var best=-INF
 	for p in game.players.values():
-		if p.captured or p.hidden or p.death_until>game.state.elapsed or p.safe_until>game.state.elapsed: continue
+		if p.captured or p.downed or p.hidden or p.death_until>game.state.elapsed or p.safe_until>game.state.elapsed: continue
 		var separation=12.0
 		for ally in game.players.values():
 			if ally==p or ally.captured or ally.hidden: continue
@@ -164,7 +164,7 @@ func spawn_mimic() -> bool:
 	return true
 
 func observing(p,position: Vector3) -> bool:
-	if p.captured or p.hidden or p.monitor or p.focus_blocked or (p.local and game.ui_block): return false
+	if p.captured or p.downed or p.hidden or p.monitor or p.focus_blocked or (p.local and game.ui_block): return false
 	var eye=p.position+Vector3(0,1.04 if p.crouching else 1.64,0)
 	var offset=position+Vector3(0,1.55,0)-eye
 	if offset.length()>14 or offset.length()<.01: return false
@@ -318,7 +318,7 @@ func outside_lift() -> int:
 		return n.y-n.x
 	var missing=0
 	for ally in game.players.values():
-		if not ally.captured and game.world.layout.at(ally.position).id!="elevator": missing+=1
+		if not ally.captured and (ally.downed or game.world.layout.at(ally.position).id!="elevator"): missing+=1
 	return missing
 
 func lift_step(p) -> String:

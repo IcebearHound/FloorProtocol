@@ -189,7 +189,9 @@ func tick(delta: float):
 	for p in game.players.values():
 		if p.death_until>0 and s.elapsed>=p.death_until:
 			p.death_until=0
-			game.capture_player(p)
+			# A lethal execution leaves the body where the attack ended.
+			# Administrative detention is a separate, non-lethal state.
+			game.campaign.vitals.down(p)
 	if not automatic or not game.nav_ready: return
 	var forced_still=s.rules.has("bell") and fmod(s.elapsed,48)>=40 and fmod(s.elapsed,48)<44
 	for slot in range(s.monsters.size()):

@@ -8,7 +8,7 @@ var lowered=0.0
 var phase="ready"
 func desired(p) -> String:
 	if p.downed or p.hidden or p.captured or p.death_until>p.game.state.get("elapsed",0) or p.inventory.bag_open: return "none"
-	if p.revive_target!=0: return "revival" if p.revive_echo>=0 else "defibrillator"
+	if p.revive_target!=0: return "defibrillator" if p.revive_echo==-1 else "revival"
 	if p.hold_key in ["campaign_manifest","facility_inlet","facility_outlet","relay_pump"]: return "none"
 	# Free the line of sight without unequipping the handset. The real
 	# inventory selection and the shared flashlight state stay untouched.

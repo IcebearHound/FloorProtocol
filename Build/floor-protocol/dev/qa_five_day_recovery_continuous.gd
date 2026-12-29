@@ -11,7 +11,7 @@ func route():
 		if not check(p.downed or c.failure,"actual exposed night save reaches normal pursuit failure"): return
 	if p.downed:
 		var token=c.member_tokens[1]
-		await step(6*60)
+		await abandon_downed()
 		if not check(c.failure and c.modal_key=="failure","actual all-down save offers normal checkpoint recovery"): return
 		if not await actual_button("从本阶段检查点恢复"): return
 		await step(180); p=game.local_player

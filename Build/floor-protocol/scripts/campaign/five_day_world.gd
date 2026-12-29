@@ -1469,7 +1469,8 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		Rules.tick(c.model,0. if waiting else delta,pressure_members,hatch_struggle.count())
 		if trace: trace.mark("world/rules")
 		if c.model.data.five_day.failed:
-			if c.model.data.five_day.failure=="camp": camp.tick(delta)
+			if c.model.data.five_day.failure=="camp":
+				camp.tick(delta); update_visuals(delta); return
 			commit(); update_visuals(delta); return
 		Hunt.tick(self,delta)
 		move_actors(delta)

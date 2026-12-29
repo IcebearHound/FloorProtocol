@@ -29,7 +29,7 @@ func finish(name: String="execution-report"):
 
 func reset_player():
 	var p=game.local_player
-	p.death_until=0; p.captured=false; p.safe_until=0; p.hidden=false
+	p.death_until=0; p.captured=false; p.downed=false; p.health=p.max_health(); p.safe_until=0; p.hidden=false
 	p.position=Vector3(0,0,16); p.last_safe=p.position; p.target_pos=p.position
 	p.yaw=0; p.pitch=0; p.rotation=Vector3.ZERO
 	p.camera.position=Vector3(0,1.64,0); p.camera.rotation=Vector3.ZERO
@@ -123,7 +123,7 @@ func _ready():
 		await shot("cast-%02d" % i)
 		check(p.camera.global_position.distance_to(p.position+Vector3(0,1.64,0))<.001,"camera_does_not_lunge_through_walls_"+str(i))
 		s.elapsed=begin+Timeline.DURATION+.01; game.monsters.tick(.02); p.execution.update(.02)
-		check(p.captured and not p.execution.active and not actor.visible,"capture_and_proxy_cleanup_"+str(i))
+		check(p.downed and p.rescue_left==120. and not p.execution.active and not actor.visible,"down_and_proxy_cleanup_"+str(i))
 	# Full continuous playback, with frames at the contact and each later attack.
 	for kind in ["listener","watcher","brute"]:
 		reset_player(); s.elapsed+=5
@@ -172,9 +172,9 @@ func network():
 				check(is_equal_approx(p.death_started,s.execution_test_start) and absf(p.death_until-p.death_started-Timeline.DURATION)<.001,"remote_server_timeline_matches")
 				check(p.execution.actor.visible and not p.held_arms.visible and not p.monitor,"remote_cinematic_active")
 				acknowledge.rpc_id(1,"attack"); stage=1
-			elif stage==1 and p.captured:
-				check(not p.execution.active and not p.execution.actor.visible,"remote_capture_cleans_up"); acknowledge.rpc_id(1,"captured"); stage=2
-			elif stage==2 and not p.captured:
+			elif stage==1 and p.downed:
+				check(not p.execution.active and not p.execution.actor.visible and p.rescue_left>110.,"remote_down_cleans_up"); acknowledge.rpc_id(1,"downed"); stage=2
+			elif stage==2 and not p.downed:
 				check(p.camera.fov==79 and p.held_light.visible,"remote_release_restores_controls_and_hands"); acknowledge.rpc_id(1,"released"); stage=3
 		if not done: check(false,"network_timeout")
 		finish("execution-client-report"); return
@@ -194,9 +194,9 @@ func network():
 	game.state.execution_test_actor=m.key; game.state.execution_test_start=game.state.elapsed
 	check(game.monsters.begin_execution(p,m.pos,m),"host_starts_remote_execution")
 	deadline=Time.get_ticks_msec()+10000
-	while not net_acks.has("captured") and Time.get_ticks_msec()<deadline: await wait(.05)
-	check(net_acks.has("attack") and net_acks.has("captured"),"remote_received_attack_then_capture")
-	game.release_player(p)
+	while not net_acks.has("downed") and Time.get_ticks_msec()<deadline: await wait(.05)
+	check(net_acks.has("attack") and net_acks.has("downed"),"remote_received_attack_then_down")
+	p.health=40; game.campaign.vitals.recover(1,p)
 	while not net_acks.has("released") and Time.get_ticks_msec()<deadline: await wait(.05)
 	check(net_acks.has("released"),"remote_release_acknowledged")
 	stop_client.rpc_id(p.peer_id); await wait(.3)

@@ -186,6 +186,7 @@ var safe07=preload("res://scripts/campaign/safe07_intake.gd").new()
 var district_view=preload("res://scripts/campaign/district_view.gd").new()
 
 func _init():
+	vitals.c=self; survival.c=self
 	developer_tools.c=self; developer_tools.name="DeveloperTools"; add_child(developer_tools)
 	aim_near_query.shape=aim_near_shape
 	aim_near_query.collision_mask=0xffffffff
@@ -1433,9 +1434,11 @@ func perform(id: int,action: String,value: String,station: String):
 		return
 	# Heartbeats only steer a live hold. Do not rebuild the entire wallet,
 	# roster and receipt history ten times a second. Vitals settles once.
-	if action in ["revive_hold","offer_echo","answer_echo"]:
-		if not enabled or not game.authority or not game.players.has(id): return
-		if action=="answer_echo": vitals.answer(id,int(value),int(station))
+	if action in ["revive_hold","offer_echo","answer_echo","release_life","recall"]:
+		if not game.authority or not game.players.has(id) or game.phase!="playing": return
+		if action=="release_life": vitals.line.give_up(vitals,id,value=="1")
+		elif action=="recall": vitals.line.tune(vitals,id,int(value),station)
+		elif action=="answer_echo": vitals.answer(id,int(value),int(station))
 		else: vitals.request(id,int(value),action=="offer_echo",int(station))
 		return
 	load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
@@ -3007,6 +3010,13 @@ func tick(delta: float):
 	loading_trace_ticks=maxi(0,loading_trace_ticks-1)
 	if active: civic_view.update(self)
 	if not active: return
+	# No live hands remain. Keep the rescue clock and poses in sync, but do
+	# not let an unrelated story timer terminate a downed player's window.
+	if game.authority and vitals.team_downed() and not failure and not paused:
+		net_clock+=delta
+		if net_clock>=.1:
+			net_clock=0.; sync_state(false)
+		return
 	companions.tick(delta)
 	spiderbot.tick(delta)
 	compound_gates.c=self; compound_gates.tick(delta)
@@ -3205,6 +3215,7 @@ func sync_state(reliable: bool=true):
 		var p=game.players[id]; positions[id]=[p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.velocity,p.grounded,-1,wardrobe.hidden(p),p.hide_return,p.hide_yaw,p.home_outfit,p.lift_riding,p.lift_offset,p.health,p.downed,p.revive_target,p.revive_progress,access.snapshot(id),p.inventory.snapshot(),wardrobe.cabinets.snapshot(id),p.revive_echo]
 		positions[id].append(fence_vault.sessions.get(id,{}))
 		positions[id].append(p.trail_revision)
+		positions[id].append(vitals.Life.snapshot(p))
 	# Each peer receives a baseline in _campaign_ready. If a revision
 	# changed outside an explicit action, publish that baseline first too.
 	if reliable or published_revision!=int(public.get("revision",0)):
@@ -3311,6 +3322,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 			if p.downed!=bool(pose[15]): p.position=pose[0]; p.velocity=Vector3.ZERO
 			p.health=pose[14]; p.downed=pose[15]; p.revive_target=int(pose[16]); p.revive_progress=pose[17]
 			p.revive_echo=int(pose[21]) if pose.size()>21 else -1
+			vitals.Life.apply(p,pose[24] if pose.size()>24 else [])
 		if p.lift_riding!=bool(pose[12]): p.position=pose[0]; p.target_pos=pose[0]; p.velocity=Vector3.ZERO
 		var was_riding=p.lift_riding
 		p.lift_riding=bool(pose[12])

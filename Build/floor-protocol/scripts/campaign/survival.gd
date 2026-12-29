@@ -179,7 +179,7 @@ func refresh_hud(delta: float=0.0):
 	if not is_instance_valid(health_bar): return
 	var p=c.game.local_player
 	var shown=c.enabled and c.game.phase=="playing" and is_instance_valid(p) and not c.game.ui_block and c.actions.talking.is_empty()
-	if shown: shown=not p.captured and p.death_until<=clock() and not p.monitor
+	if shown: shown=not p.captured and not p.fully_dead() and p.death_until<=clock() and not p.monitor
 	if shown and is_instance_valid(c.handbook.phone.camera_app): shown=not c.handbook.phone.camera_app.live
 	c.vitals.view.present(c,p,shown and not c.paused and not c.failure)
 	close_call.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
@@ -193,7 +193,7 @@ func refresh_hud(delta: float=0.0):
 		needs_bars[key].visible=shown and c.active
 		if shown and c.active:
 			var value=c.Nutrition.state(c.public,p.peer_id)[key]; needs_bars[key].value=value
-	blood.visible=not c.failure and not (c.modal_key=="handbook" and c.handbook.page=="inventory")
+	blood.visible=not c.failure and not (is_instance_valid(p) and p.fully_dead()) and not (c.modal_key=="handbook" and c.handbook.page=="inventory")
 	impact_time=maxf(0,impact_time-delta); impact.visible=shown and impact_time>0
 	if not shown: return
 	health_bar.max_value=Stats.health(c.public); health_bar.value=p.health

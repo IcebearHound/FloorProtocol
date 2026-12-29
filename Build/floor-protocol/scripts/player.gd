@@ -134,6 +134,12 @@ var held_detector: Node3D
 var held_arms: Node3D
 var arm_motion=preload("res://scripts/view_arms.gd").new()
 var downed=false
+var rescue_left=120.
+var release_progress=0.
+var recall_dials=[]
+func fully_dead() -> bool:
+	return downed and rescue_left<=0.
+
 var revive_target=0
 var revive_progress=0.0
 # -1: no offer; 0..3: last pulse answered during a voluntary life transfer.
@@ -402,6 +408,7 @@ func toggle_flashlight(from_bag=false):
 func _unhandled_input(event):
 	if restrained(): return
 	if captured or not local or not game.pointer.owns_focus() or game.phase != "playing" or death_until>game.state.get("elapsed",0): return
+	if not recall_dials.is_empty(): return
 	if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		screen_look(event.screen_relative)
 	if downed: return
@@ -629,7 +636,7 @@ func _physics_process(delta):
 	if camera.rotation!=view_rotation: camera.rotation=view_rotation
 	if trace: trace.mark("player/mode_camera")
 	var can_move = (game.pointer.gameplay() or (game.pointer.owns_focus() and monitor)) and game.phase=="playing" and not game.ui_block and not captured and death_until<=game.state.get("elapsed",0) and not hidden
-	if stunned or advert.active or (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
+	if stunned or not recall_dials.is_empty() or advert.active or (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): can_move=false
 	var route=game.campaign.five_day.evacuation.route if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active else null
 	var guided=route!=null and route.solo_rail(self)

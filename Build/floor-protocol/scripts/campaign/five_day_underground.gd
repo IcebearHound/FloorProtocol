@@ -279,7 +279,6 @@ func guard(task: String,id: int) -> String:
 	return ""
 
 func tick(delta: float):
-	if excursion_failure(): return
 	lift.tick(delta)
 	repair.tick(delta)
 	aid.tick(delta)
@@ -292,23 +291,16 @@ func tick(delta: float):
 		if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or session.token!=c.member_tokens.get(id,"!") or float(c.model.data.total_time)-float(session.at)>.65: focus_sessions.erase(id); continue
 		s.route_read[session.token]=minf(5,float(s.route_read.get(session.token,0))+clampf(delta,0,.25))
 
-func excursion_failure() -> bool:
-	var f=c.model.data.five_day
-	if f.event!="D5-03": return false
-	if f.failed: return true
-	var baseline=c.model.data.get("checkpoint",{}).get("vitals_profiles",{})
-	for id in c.game.players:
-		var p=c.game.players[id]
-		if not p.downed: continue
-		var token=c.member_tokens.get(id,""); var s=lift.state(); var at=p.position-c.ORIGIN
-		var owner=s.get("owner",0)==id and s.get("token","")==token
-		at=Space.legacy(c,"A02",at)
-		var approach=at.x> -21.8 and at.x< -19.2 and at.z> -29.2 and at.z< -17 and at.y> -1 and at.y<3 and not baseline.get(token,{"downed":true}).downed
-		if not owner and not approach: continue
-		lift.release(int(id))
-		w.Rules.fail(c.model,"检修人员倒地。本次检修中止，可从离屋前恢复人员、模块、工具和警报电量。","well")
-		w.commit(); return true
-	return false
+# The maintenance cabin is too narrow for two people. Its rescue winch
+# brings the operator to the outdoor sill, never to the next objective.
+func recover_operator(p):
+	if c.model.data.five_day.event!="D5-03": return
+	var s=lift.state()
+	if s.get("owner",0)!=p.peer_id or s.get("token","")!=c.member_tokens.get(p.peer_id,"!"): return
+	var point=lift.surface_position()
+	lift.abandon_claim()
+	c.rehouse_player(p.peer_id,point)
+	for peer in c.game.players: c.send_message(peer,"检修舱已回收。到井口救人。")
 
 func access_reason(key: String) -> String:
 	if not key.ends_with("_down"): return ""

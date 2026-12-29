@@ -17,7 +17,7 @@ func tick(c,delta: float):
 			motion[p.peer_id]=1.
 
 func present(c,p,show: bool):
-	if not show or not c.game.pointer.gameplay():
+	if not show or (not p.downed and not c.game.pointer.gameplay()):
 		if is_instance_valid(strip): strip.clear()
 		return
 	if not is_instance_valid(strip):
@@ -30,7 +30,7 @@ func present(c,p,show: bool):
 	strip.present(c,p)
 
 func busy() -> bool:
-	return is_instance_valid(strip) and strip.visible and strip.mode in ["choice","active","down","wipe","watch"]
+	return is_instance_valid(strip) and strip.visible and strip.mode in ["choice","active","down","wipe","watch","tune","recall"]
 
 func reset():
 	motion.clear()

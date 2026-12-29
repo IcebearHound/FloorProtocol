@@ -219,6 +219,18 @@ func key(code: int,pressed: bool=true,poll: bool=false):
 		Input.parse_input_event(event); Input.flush_buffered_events()
 	if pressed: print("ROUTE_KEY ",code," ui=",game.ui_block," modal=",c.modal_key," aim=",c.aim()," focus=",game.pointer.focused," talking=",c.actions.talking," gear=",p.inventory.equipped)
 	game._input(event)
+func abandon_downed():
+	if not p.downed or c.failure: return
+	if not p.fully_dead():
+		await step(105)
+		key(KEY_X,true,true)
+		for i in 150:
+			if p.fully_dead(): break
+			held_poll(KEY_X)
+			await step()
+		key(KEY_X,false,true)
+	await step(100)
+
 func held_poll(code: int):
 	# Offscreen rendered windows can lose a synthetic held-key state when
 	# desktop focus changes. Maintain the intended hardware hold through echo

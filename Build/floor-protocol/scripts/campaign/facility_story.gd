@@ -82,7 +82,7 @@ func hold(p,key: String,delta: float) -> bool:
 	elif key=="campaign_service":
 		if not route_ready(): game.notify_player(p.peer_id,"维护路线需要：恢复主配电、完成泵房隔离与泄压并重启旁路、在档案室核对转运名单。",8); return true
 		for ally in game.players.values():
-			if ally.captured or ally.death_until>game.state.elapsed or ally.position.distance_to(TARGETS.campaign_service.pos)>7:
+			if ally.captured or ally.downed or ally.death_until>game.state.elapsed or ally.position.distance_to(TARGETS.campaign_service.pos)>7:
 				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
 		game.subway.begin()
@@ -92,7 +92,7 @@ func hold(p,key: String,delta: float) -> bool:
 
 # Only durable, token-owned records survive a process restart. In-flight UI
 # commands and input packets are intentionally never restored.
-const PLAYER_FIELDS=["downed","health","hurt_until","battery","exposure","yaw","pitch","stamina","captured","hidden","hide_key","hide_yaw","hide_pressure","hide_check_after","hide_witnessed","safe_until","coffee_until","death_until","death_started","death_actor","death_style","death_serial","flashlight","crouching"]
+const PLAYER_FIELDS=["downed","rescue_left","health","hurt_until","battery","exposure","yaw","pitch","stamina","captured","hidden","hide_key","hide_yaw","hide_pressure","hide_check_after","hide_witnessed","safe_until","coffee_until","death_until","death_started","death_actor","death_style","death_serial","flashlight","crouching"]
 const VECTOR_FIELDS=["position","hide_return","last_safe","death_source"]
 
 func can_record_rolling_party() -> bool:
@@ -179,6 +179,7 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	if not p.inventory.available(p.inventory.equipped,p): p.inventory.equipped="none"
 	p.remove_meta("physical_container")
 	p.storage_key=""
+	p.rescue_left=chapter.vitals.Life.WINDOW; p.release_progress=0.
 	for key in PLAYER_FIELDS:
 		if record.has(key): p.set(key,record[key])
 	for key in VECTOR_FIELDS:

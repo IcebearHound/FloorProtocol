@@ -134,9 +134,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if DisplayServer.get_name()!="headless":
 		check(c.survival.blood.stains.size()==3 and c.survival.blood.stains[0].node.size.x>0.,"the first real attack deposits peripheral droplets")
 	for i in 2400:
-		if c.failure: break
+		if c.failure or p.downed: break
 		await step()
-	if not check(c.failure and p.downed and c.modal_key=="failure","repeated actual attacks reach the normal local failure panel"): return false
+	if not check(not c.failure and p.downed,"real hit starts the rescue window"): return false
+	await abandon_downed()
+	if not check(c.failure and p.fully_dead() and c.modal_key=="failure","repeated actual attacks reach the normal local failure panel"): return false
 	await capture_endpoint("danger-failure")
 	var retry: Button
 	for button in c.panel_body.find_children("*","Button",true,false):

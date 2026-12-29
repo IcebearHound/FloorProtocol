@@ -38,9 +38,7 @@ static func draw(h):
 		g.spectator.draw(h)
 		return
 	if g.reception.talking or (g.ui_block and is_instance_valid(g.campaign) and g.campaign.enabled and g.campaign.panel.visible): return
-	if p.downed and g.guidance.campaign_facility():
-		preload("res://scripts/pursuit_cue.gd").down(h,g,p)
-		return
+	if p.downed: return
 	if p.hidden:
 		preload("res://scripts/shelter_view.gd").draw(h,g,p)
 		return

@@ -188,8 +188,8 @@ func locker_test():
 	s.elapsed+=3; l.review("probe",front,.1)
 	check(not p.hidden and p.death_until>s.elapsed,"ignoring_door_warning_starts_execution")
 	s.elapsed= p.death_until+.05; game.monsters.tick(.1)
-	check(p.captured and s.hide_spots.is_empty(),"execution_cleans_locker_and_captures_player")
-	game.release_player(p); p.safe_until=0; p.hide_pressure=0; p.death_until=0
+	check(p.downed and p.rescue_left==120. and s.hide_spots.is_empty(),"execution_cleans_locker_and_starts_rescue")
+	p.health=40; p.downed=false; p.safe_until=0; p.hide_pressure=0; p.death_until=0
 	# An intervening wall must prevent a pass detection.
 	pose(Vector3(20.3,0,7.1),game.world.targets.hide_supply.position); game.request_action("extra","hide_supply")
 	p.hide_pressure=120; p.hide_check_after=0; l.passes.clear()
