@@ -1,5 +1,13 @@
 extends Node
 ## Own the exit UI outside the game being closed.
+var spans_ms={}
+var last_us: int
+
+func mark(stage: String):
+	var now=Time.get_ticks_usec()
+	spans_ms[stage]=(now-last_us)/1000.
+	last_us=now
+
 class ExitCurtain extends CanvasLayer:
 	# The game scene and its clocks can be gone before the renderer is
 	# drained. Keep the closing doors and their indicator on this layer.
@@ -87,6 +95,7 @@ func leave_network(game):
 		transport.host.flush()
 
 func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=Node.PROCESS_MODE_INHERIT):
+	last_us=Time.get_ticks_usec()
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	var tree=get_tree()
 	var curtain=show_curtain(game.hud.theme)
@@ -113,6 +122,9 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 		if result!=OK:
 			abort_exit(game,previous_phase,previous_process_mode,"无法结束游戏进程，退出已取消。")
 		return
+	mark("persist_and_leave")
+	var loader=game.campaign_loading
+	loader.retire_requests()
 	# On Windows the root window cannot be hidden. Return the desktop after
 	# the save and network flush, before freeing the street and GPU caches.
 	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless":
@@ -121,23 +133,33 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 		# unstarted 3D compilations. Never stop it on a recoverable save error.
 		if RenderingServer.has_method(&"begin_shutdown"):
 			RenderingServer.call(&"begin_shutdown")
+	mark("desktop_and_render_stop")
 	# Leave the window/input callback before retiring scene and load owners.
 	await tree.process_frame
 	if game.render_quality_ticket!=null: game.render_quality_ticket.cancel()
-	game.campaign_loading.cancel()
-	# A cancelled foreground transition may have re-enabled the desk.
-	# Only the 2D curtain needs to draw while outstanding reads finish.
+	var staged=is_instance_valid(loader.prepared_map)
+	loader.finish_cancel()
 	tree.root.disable_3d=true
-	await game.campaign_loading.drain_requests()
-	var resources=game.campaign_loading.resources
+	mark("cancel")
+	await loader.drain_requests()
+	var resources=loader.resources
+	mark("drain_reads")
+	# Keep the disposal barrier for a cancelled staged map. In live play
+	# there is no staged tree to retire before stopping the chapter.
+	if staged: await tree.process_frame
+	if is_instance_valid(game.campaign) and game.campaign.enabled: game.campaign.stop(true)
+	mark("stop_chapter")
 	await tree.process_frame
-	if is_instance_valid(game.campaign) and game.campaign.enabled: game.campaign.stop()
-	await tree.process_frame
+	mark("retire_world")
 	game.queue_free()
 	await tree.process_frame
 	await tree.physics_frame
 	await draw_boundary(tree)
+	mark("retire_game")
 	preload("res://scripts/resource_cache_lifecycle.gd").release()
 	resources.clear()
+	mark("clear_resources")
 	await draw_boundary(tree)
+	mark("final_sync")
+	if "--profile-loading" in OS.get_cmdline_user_args(): print("CLOSE_PROFILE ",JSON.stringify(spans_ms))
 	tree.quit()

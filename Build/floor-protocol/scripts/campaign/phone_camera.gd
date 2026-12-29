@@ -40,16 +40,21 @@ var scan_ui
 
 func _ready():
 	process_priority=10
-	get_tree().node_added.connect(thermal_scene.added)
-	get_tree().node_removed.connect(thermal_scene.removed)
+	if not source_roots.is_empty(): watch_sources()
 	# Skeleton modifiers move the held phone after ordinary _process calls.
 	RenderingServer.frame_pre_draw.connect(update_camera)
 
 func _exit_tree():
 	if RenderingServer.frame_pre_draw.is_connected(update_camera): RenderingServer.frame_pre_draw.disconnect(update_camera)
-	if get_tree().node_added.is_connected(thermal_scene.added): get_tree().node_added.disconnect(thermal_scene.added)
-	if get_tree().node_removed.is_connected(thermal_scene.removed): get_tree().node_removed.disconnect(thermal_scene.removed)
 	release_sensors()
+
+func watch_sources():
+	# Only a bound scene can consume these events. Before installation and
+	# after release, avoid a callback for every node in the whole street.
+	if not is_inside_tree(): return
+	var tree=get_tree()
+	if not tree.node_added.is_connected(thermal_scene.added): tree.node_added.connect(thermal_scene.added)
+	if not tree.node_removed.is_connected(thermal_scene.removed): tree.node_removed.connect(thermal_scene.removed)
 
 func storage():
 	var path="user://phone/"+str(phone.c.public.get("evidence_album",phone.c.public.get("seed",0)))
@@ -186,6 +191,7 @@ func prepare_scene():
 	if source_roots.is_empty() or next.is_empty() or source_roots[0]!=next[0]:
 		release_sensors()
 		source_roots=next; thermal_scene.reset(next)
+		watch_sources()
 	else:
 		source_roots=next; thermal_scene.replace_roots(next)
 
@@ -232,6 +238,7 @@ func begin_prepared(map: Node3D,entry: Dictionary):
 	release_sensors()
 	source_roots=[map]; source_world=map.get_world_3d()
 	thermal_scene.reset(source_roots,true)
+	watch_sources()
 	ensure_sensor(false,source_world); ensure_sensor(true,source_world)
 	thermal_scene.materials=entry.materials.duplicate()
 	apply_sensor_quality()
@@ -406,6 +413,10 @@ func stop():
 	view=null; camera=null; thermal_stage=null
 
 func release_sensors():
+	if is_inside_tree():
+		var tree=get_tree()
+		if tree.node_added.is_connected(thermal_scene.added): tree.node_added.disconnect(thermal_scene.added)
+		if tree.node_removed.is_connected(thermal_scene.removed): tree.node_removed.disconnect(thermal_scene.removed)
 	stop(); thermal_scene.clear(true)
 	for sensor in sensors.values():
 		if is_instance_valid(sensor.view): sensor.view.queue_free()

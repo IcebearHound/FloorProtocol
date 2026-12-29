@@ -67,6 +67,7 @@ var warming=false
 var warmed_map_id=0
 var entry_pending=false
 var warmup_draws=0
+var prepared_bulbs=0
 var lifecycle_epoch=0
 var warmup_generation=0
 var tree_reference: WeakRef
@@ -110,11 +111,12 @@ func setup(chapter):
 	var materials={}; var meshes={}
 	for group in surface_groups(): prepare_surfaces(group[0],materials,meshes,group[1])
 	for job in Finish.steps(c.map,LAYER): job.call()
-	finish_setup()
+	for job in fixture_steps(): job.call()
 
 func setup_async(chapter,loading,ticket: int) -> bool:
 	if not begin_setup(chapter): return c==chapter and is_instance_valid(c) and map_id==c.map.get_instance_id()
 	var epoch=lifecycle_epoch; var instance=map_id
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("home_fit")
 	var materials={}; var meshes={}; var clock=Time.get_ticks_usec()
 	for group in surface_groups():
 		for mesh in group[0].find_children("*","MeshInstance3D",true,false):
@@ -123,24 +125,35 @@ func setup_async(chapter,loading,ticket: int) -> bool:
 				await chapter.get_tree().process_frame
 				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
 				clock=Time.get_ticks_usec()
-	for job in Finish.steps(c.map,LAYER):
-		job.call()
-		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
-			await chapter.get_tree().process_frame
-			if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
-			clock=Time.get_ticks_usec()
-	finish_setup()
+	trace.mark("receivers")
+	# Keep authored fittings in their original order. The last lighting
+	# operations used to run in a single callback outside the frame budget.
+	for phase in ["fittings","fixtures"]:
+		loading.queue_surfaces()
+		var jobs=Finish.steps(c.map,LAYER) if phase=="fittings" else fixture_steps()
+		for job in jobs:
+			job.call()
+			if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
+				await chapter.get_tree().process_frame
+				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
+				clock=Time.get_ticks_usec()
+		trace.mark(phase)
 	return ticket==loading.generation
 
-func finish_setup():
-	circuit_signature=[]
+func fixture_steps() -> Array:
 	var home=c.map.get_node("Buildings/HouseA"); var visual=c.map.get_node("Buildings/A02")
 	var holder=home.get_node("HomeLighting")
+	return [fit_ceilings.bind(holder,visual),bind_authored_bulbs.bind(holder,home,visual),
+		fit_controls.bind(holder,home,visual),fit_receivers.bind(holder,home,visual)]
+
+func fit_ceilings(holder: Node3D,visual: Node3D):
+	circuit_signature=[]
 	preload("res://scripts/campaign/washing_up.gd").fit(c,visual,LAYER)
 	# Retire the two permanent fill lights: they previously survived all switches.
 	for light in visual.find_children("*","Light3D",true,false): light.hide()
 	for row in ROOMS: ceiling(holder,row)
-	bind_authored_bulbs(holder,home,visual)
+
+func fit_controls(holder: Node3D,home: Node3D,visual: Node3D):
 	fixtures[PREFIX+"garage"].bench=preload("res://scripts/campaign/bench_wall.gd").strip(holder,LAYER)
 	bind_wall_switches(holder,home,visual)
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
@@ -153,6 +166,8 @@ func finish_setup():
 		if name.begins_with("Window_frame"):
 			var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
 			window_light(holder,box,WINDOW_SCREENS[name])
+
+func fit_receivers(holder: Node3D,home: Node3D,visual: Node3D):
 	memory=preload("res://scripts/campaign/home_memory.gd").new()
 	memory.name="HomeMemory"; holder.add_child(memory)
 	# The garage is a step below the house. Limit the continuous driveway
@@ -368,15 +383,27 @@ func peer(row: Dictionary,area: Area3D):
 	var paths=row.target.get_meta("interaction_peers",[])
 	paths.append(row.target.get_path_to(area)); row.target.set_meta("interaction_peers",paths)
 
-func bulb_center(mesh: MeshInstance3D,home: Node3D,cache: Dictionary) -> Vector3:
+func bulb_input(mesh: MeshInstance3D) -> Array:
+	var key=[mesh.mesh]
+	for i in mesh.mesh.get_surface_count():
+		var material=mesh.get_active_material(i)
+		key.append(material.emission_texture if material is BaseMaterial3D else null)
+	return key
+
+func bulb_center(mesh: MeshInstance3D,home: Node3D,cache: Dictionary,record: bool=false) -> Vector3:
 	# The imported fixture includes the ceiling rose and socket. Locate the
 	# emitting geometry in mesh space so rotated fixtures use the same rule.
-	if not cache.has(mesh.mesh):
+	var key=bulb_input(mesh)
+	var saved=mesh.get_meta("startup_bulb",{})
+	if saved.get("inputs")==key:
+		prepared_bulbs+=1
+		return home.to_local(mesh.to_global(saved.center))
+	if not cache.has(key):
 		var bounds=AABB(); var found=false
 		for surface in mesh.mesh.get_surface_count():
-			var material=mesh.get_active_material(surface)
-			if not material is BaseMaterial3D or not material.emission_texture: continue
-			var image=material.emission_texture.get_image()
+			var texture=key[surface+1]
+			if not texture: continue
+			var image=texture.get_image()
 			if image==null or (image.is_compressed() and image.decompress()!=OK): continue
 			var arrays=mesh.mesh.surface_get_arrays(surface)
 			var vertices=arrays[Mesh.ARRAY_VERTEX]; var uvs=arrays[Mesh.ARRAY_TEX_UV]
@@ -387,13 +414,18 @@ func bulb_center(mesh: MeshInstance3D,home: Node3D,cache: Dictionary) -> Vector3
 				var y=clampi(int(uv.y*image.get_height()),0,image.get_height()-1)
 				if image.get_pixel(x,y).r<.5: continue
 				bounds=AABB(vertices[i],Vector3.ZERO) if not found else bounds.expand(vertices[i]); found=true
-		cache[mesh.mesh]=bounds.get_center() if found else mesh.get_aabb().get_center()
-	return home.to_local(mesh.to_global(cache[mesh.mesh]))
+		# Only bake an actual match. A failed read must not turn the
+		# fallback centre into a permanent measurement.
+		if not found: return home.to_local(mesh.to_global(mesh.get_aabb().get_center()))
+		cache[key]=bounds.get_center()
+	if record: mesh.set_meta("startup_bulb",{"inputs":key,"center":cache[key]})
+	return home.to_local(mesh.to_global(cache[key]))
 
 func bind_authored_bulbs(holder: Node3D,home: Node3D,visual: Node3D):
+	prepared_bulbs=0
 	var groups={}; var centers={}; var casings={}
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
-		if not str(mesh.get_meta("source_node",mesh.name)).begins_with("Focus_"): continue
+		if not mesh.mesh or not str(mesh.get_meta("source_node",mesh.name)).begins_with("Focus_"): continue
 		var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
 		if box.position.z< -7.1: continue
 		var key=nearest_room(box.get_center())
@@ -611,7 +643,7 @@ func reset():
 	fixtures.clear(); windows.clear(); memory=null; c=null; map_id=0
 	dial=Clock.new()
 	environment_signature=[]; circuit_signature=[]; shadow_signature=[]; shadow_order=[]
-	warming=false; warmed_map_id=0; entry_pending=false; warmup_draws=0
+	warming=false; warmed_map_id=0; entry_pending=false; warmup_draws=0; prepared_bulbs=0
 
 func _warmup_owned(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int) -> bool:
 	return lifecycle_epoch==epoch and warmup_generation==run_id and c==ctx and is_instance_valid(ctx) and not ctx.is_queued_for_deletion() and ctx.is_inside_tree() and is_instance_valid(tree) and ctx.get_tree()==tree and is_instance_valid(world_map) and not world_map.is_queued_for_deletion() and world_map.is_inside_tree() and ctx.map==world_map and world_map.get_instance_id()==instance_id and map_id==instance_id

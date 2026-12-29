@@ -8,22 +8,67 @@ const CELL=Vector3(6,4,6)
 const FLAT_CELL=Vector3(16,4,16)
 const Watch=preload("res://scripts/campaign/shadow_batch_watch.gd")
 const CabinetRig=preload("res://scripts/cabinet_rig.gd")
+const STREAM=&"startup_shadow_input"
+# The pages are retained across visits. Bound their extra vertex payload and
+# favour the small meshes with the most render fences per byte.
+const STREAM_BUDGET=16*1024*1024
+class Inputs:
+	var streams={}
+	var templates={}
+	var prepared={}
+	var references={}
+	var materials={}
+	var hits=0
+	var reads=0
+	var boxes=0
+
+	func material_for(cull: int) -> StandardMaterial3D:
+		if not materials.has(cull):
+			var material=StandardMaterial3D.new()
+			material.cull_mode=cull
+			materials[cull]=material
+		return materials[cull]
+
 static func geometry(node: MeshInstance3D) -> Mesh:
 	if node.mesh is ArrayMesh and node.mesh.shadow_mesh: return node.mesh.shadow_mesh
 	return node.mesh
-static func shadow_arrays(mesh: Mesh,cache: Dictionary) -> Array:
+
+static func shadow_channels(arrays: Array) -> Array:
+	# Never retain texture, colour, tangent or skin buffers for batching.
+	var result=[]; result.resize(Mesh.ARRAY_MAX)
+	if arrays.size()==Mesh.ARRAY_MAX:
+		for slot in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_INDEX]: result[slot]=arrays[slot]
+	return result
+
+static func shadow_arrays(mesh: Mesh,inputs: Inputs) -> Array:
+	var cache=inputs.streams
 	if cache.has(mesh): return cache[mesh]
+	if inputs.prepared.has(mesh):
+		inputs.hits+=1
+		cache[mesh]=inputs.prepared[mesh]
+		return cache[mesh]
 	if mesh is PrimitiveMesh:
-		# These all expose the same position/index/normal stream. The material
-		# and lightmap UVs aren't part of the shadow submission. Avoid one
-		# rendering fence per procedural panel with identical dimensions.
 		var identity: Variant=mesh
 		if mesh is BoxMesh and mesh.get_script()==null:
 			identity=[&"box",mesh.size,mesh.subdivide_width,mesh.subdivide_height,mesh.subdivide_depth,mesh.flip_faces]
-		if not cache.has(identity): cache[identity]=[mesh.get_mesh_arrays()]
+			if cache.has(identity): return cache[identity]
+			# Plain box vertices are exactly +/-size/2. Use Godot's own winding
+			# and encoded face normals once per orientation, scaling only points.
+			if mesh.subdivide_width==0 and mesh.subdivide_height==0 and mesh.subdivide_depth==0:
+				if not inputs.templates.has(mesh.flip_faces):
+					var unit=BoxMesh.new(); unit.flip_faces=mesh.flip_faces
+					inputs.templates[mesh.flip_faces]=shadow_channels(unit.get_mesh_arrays())
+					inputs.reads+=1
+				var box=inputs.templates[mesh.flip_faces].duplicate()
+				box[Mesh.ARRAY_VERTEX]=Transform3D(Basis.from_scale(mesh.size),Vector3.ZERO)*box[Mesh.ARRAY_VERTEX]
+				cache[identity]=[box]; inputs.boxes+=1
+				return cache[identity]
+		inputs.reads+=1
+		cache[identity]=[shadow_channels(mesh.get_mesh_arrays())]
 		return cache[identity]
 	var surfaces=[]
 	for surface in mesh.get_surface_count():
+		inputs.reads+=1
 		var arrays=mesh.surface_get_arrays(surface)
 		var format=mesh.surface_get_format(surface)
 		# Godot 4.5's compressed, vertex-only unpacker returns before assigning
@@ -31,6 +76,7 @@ static func shadow_arrays(mesh: Mesh,cache: Dictionary) -> Array:
 		# surface API, retaining the exact imported shadow instead of replacing
 		# its geometry. Cache this once per shared mesh, not once per instance.
 		if arrays[Mesh.ARRAY_VERTEX]==null and format&Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES and not format&Mesh.ARRAY_FORMAT_NORMAL and not format&Mesh.ARRAY_FLAG_USE_2D_VERTICES:
+			inputs.reads+=1
 			var data=RenderingServer.mesh_get_surface(mesh.get_rid(),surface)
 			var count=mesh.surface_get_array_len(surface)
 			var stride=RenderingServer.mesh_surface_get_format_vertex_stride(format,count)
@@ -43,26 +89,12 @@ static func shadow_arrays(mesh: Mesh,cache: Dictionary) -> Array:
 					var at=i*stride+offset
 					vertices[i]=Vector3(bytes.decode_u16(at),bytes.decode_u16(at+2),bytes.decode_u16(at+4))/65535.0*bounds.size+bounds.position
 				arrays[Mesh.ARRAY_VERTEX]=vertices
-		surfaces.append(arrays)
-	cache[mesh]=surfaces
+		surfaces.append(shadow_channels(arrays))
+	# Unique live meshes need their arrays for this append only. Do not pin
+	# every procedural fitting until the last street batch has uploaded.
+	if inputs.references.get(mesh,0)!=1: cache[mesh]=surfaces
 	return surfaces
-static func disable_batch(reference: WeakRef):
-	var batch=reference.get_ref()
-	if not is_instance_valid(batch) or batch.get_meta("disabled",false): return
-	batch.set_meta("disabled",true); batch.hide()
-	for reference_guard in batch.get_meta("guards",[]):
-		var guard=reference_guard.get_ref()
-		if is_instance_valid(guard): guard.deactivate()
-	for row in batch.get_meta("sources",[]):
-		var source=row[0].get_ref()
-		if is_instance_valid(source): source.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-static func validate_batch(reference: WeakRef):
-	var batch=reference.get_ref()
-	if not is_instance_valid(batch): return
-	for row in batch.get_meta("sources",[]):
-		var source=row[0].get_ref()
-		if not is_instance_valid(source) or source.get_parent()!=batch.get_parent() or source.transform!=row[1] or not source.visible:
-			disable_batch(reference); return
+
 static func eligible(node: MeshInstance3D,map: Node3D,residence: bool=false) -> bool:
 	if not node.mesh or node.skin or node.top_level or not node.is_visible_in_tree() or not node.visible: return false
 	if not node.mesh is ArrayMesh and not node.mesh is PrimitiveMesh: return false
@@ -119,7 +151,11 @@ static func candidates_for(map: Node3D) -> Array:
 		if root: candidates.append_array(root.find_children("*","MeshInstance3D",true,false))
 	return candidates
 
-static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary,flats: Node3D=null):
+static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary,flats: Node3D,inputs: Inputs=null):
+	if inputs and node.has_meta(STREAM):
+		var row=node.get_meta(STREAM)
+		if geometry(node)==row.mesh and row.surfaces.size()==row.mesh.get_surface_count():
+			inputs.prepared[row.mesh]=row.surfaces
 	var indoor=flats!=null and flats.is_ancestor_of(node)
 	if not eligible(node,map,indoor): return
 	var bounds: AABB=node.transform*node.mesh.get_aabb()
@@ -128,15 +164,53 @@ static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary,
 	var material=node.get_active_material(0)
 	var cull=material.cull_mode if material is StandardMaterial3D else BaseMaterial3D.CULL_BACK
 	var target=geometry(node)
+	if inputs and target is ArrayMesh:
+		inputs.references[target]=inputs.references.get(target,0)+1
 	var normals=not target is ArrayMesh or bool(target.surface_get_format(0)&Mesh.ARRAY_FORMAT_NORMAL)
 	var key=[node.get_parent(),center,node.layers,cull,node.visibility_range_end,node.visibility_range_end_margin,node.visibility_range_fade_mode,node.ignore_occlusion_culling,node.extra_cull_margin,normals,indoor]
 	if not groups.has(key): groups[key]=[]
 	groups[key].append(node)
 
-static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary) -> Array:
-	var nodes: Array=groups[key]; var original_surfaces=0
-	for node in nodes: original_surfaces+=node.mesh.get_surface_count()
-	if original_surfaces<(3 if key[10] else 4): return [0,0,0,0]
+static func surface_count(key: Array,nodes: Array) -> int:
+	var count=0
+	for node in nodes: count+=node.mesh.get_surface_count()
+	return count if count>=(3 if key[10] else 4) else 0
+
+# Called by the existing startup baker, never by an entering player. Store
+# one stream beside a real owner of the exact (possibly custom shadow) mesh.
+# Instance transforms, grouping, visibility and guards are always live.
+static func record_inputs(map: Node3D) -> Dictionary:
+	var groups={}; var owners={}
+	var flats=map.get_node_or_null("Buildings/NPCResidence")
+	for node in candidates_for(map): group_candidate(node,map,groups,flats)
+	for key in groups:
+		if not surface_count(key,groups[key]): continue
+		for node in groups[key]:
+			var mesh=geometry(node)
+			if mesh is ArrayMesh and not owners.has(mesh): owners[mesh]=node
+	var costs=[]
+	for mesh in owners:
+		var bytes=0
+		for i in mesh.get_surface_count():
+			var format=mesh.surface_get_format(i)
+			if format&Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE:
+				bytes=0; break
+			bytes+=mesh.surface_get_array_len(i)*(24 if format&Mesh.ARRAY_FORMAT_NORMAL else 12)
+			bytes+=4*maxi(0,mesh.surface_get_array_index_len(i))
+		if bytes>0: costs.append([float(bytes)/mesh.get_surface_count(),bytes,mesh])
+	costs.sort_custom(func(a,b): return a[0]<b[0])
+	var used=0; var inputs=Inputs.new()
+	for entry in costs:
+		if used+entry[1]>STREAM_BUDGET: continue
+		var mesh=entry[2]
+		var surfaces=shadow_arrays(mesh,inputs)
+		owners[mesh].set_meta(STREAM,{"mesh":mesh,"surfaces":surfaces})
+		used+=entry[1]
+	return {"meshes":inputs.streams.size(),"bytes":used,"surface_reads":inputs.reads}
+
+static func merge_group(key: Array,groups: Dictionary,inputs: Inputs) -> Array:
+	var nodes: Array=groups[key]; var original_surfaces=surface_count(key,nodes)
+	if not original_surfaces: return [0,0,0,0]
 	var center: Vector3=key[1]
 	var sources=[]
 	var positions=PackedVector3Array()
@@ -182,7 +256,7 @@ static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary) -> Arr
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	if mesh.get_surface_count()!=1: return [0,0,0,0]
-	var material=StandardMaterial3D.new(); material.cull_mode=key[3]; mesh.surface_set_material(0,material)
+	mesh.surface_set_material(0,inputs.material_for(key[3]))
 	var batch=MeshInstance3D.new(); batch.name="StaticShadowBatch"; batch.mesh=mesh; batch.position=center
 	batch.layers=key[2]; batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	batch.gi_mode=GeometryInstance3D.GI_MODE_DISABLED; batch.ignore_occlusion_culling=key[7]; batch.extra_cull_margin=key[8]
@@ -192,66 +266,75 @@ static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary) -> Arr
 		var bounds: AABB=node.transform*node.mesh.get_aabb(); offset=maxf(offset,bounds.get_center().distance_to(batch_center))
 	batch.visibility_range_end=key[4]+offset if key[4]>0 else 0.0
 	batch.set_meta("sources",sources); batch.set_meta("static_shadow_batch",true)
+	# The physical sources already have thermal proxies. A shadow-only copy
+	# would otherwise register again as a solid, independently heated object.
+	batch.set_meta("optical_only",true)
 	# Baked streets already contain @MeshInstance3D@… names. A second
 	# automatic batch name can shadow an imported sibling and its collider.
 	batch.name="StaticShadowBatch_%d"%nodes[0].get_index()
 	key[0].add_child(batch,true)
 	var guards=[]
-	for node in nodes:
+	var validation=Watch.Batch.new()
+	validation.target=weakref(batch)
+	batch.set_meta("validation",validation)
+	var parent=weakref(key[0])
+	for i in nodes.size():
+		var node=nodes[i]
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var watch=Watch.new(); watch.name="StaticShadowWatch"; watch.source=weakref(node); watch.parent=weakref(node.get_parent()); watch.pose=node.transform
-		watch.invalidate=disable_batch.bind(weakref(batch)); watch.revalidate=validate_batch.bind(weakref(batch))
+		var watch=Watch.new(); watch.name="StaticShadowWatch"; watch.source=sources[i][0]; watch.parent=parent; watch.pose=node.transform
+		watch.batch=validation
 		# Shared mesh/material edits wake the guard without an idle callback.
-		watch.resources.append(node.mesh)
-		if node.mesh is ArrayMesh and node.mesh.shadow_mesh: watch.resources.append(node.mesh.shadow_mesh)
+		validation.resources[node.mesh]=true
+		if node.mesh is ArrayMesh and node.mesh.shadow_mesh: validation.resources[node.mesh.shadow_mesh]=true
 		for surface in node.mesh.get_surface_count():
-			var source_material=node.get_active_material(surface)
-			if source_material not in watch.resources: watch.resources.append(source_material)
+			validation.resources[node.get_active_material(surface)]=true
 		node.add_child(watch)
 		guards.append(weakref(watch))
 	batch.set_meta("guards",guards)
+	batch.tree_exiting.connect(validation.stop)
+	batch.tree_entered.connect(validation.start)
+	validation.start()
 	return [nodes.size(),original_surfaces,vertex_count/3,1]
 
-static func complete(map: Node3D,totals: Array,start: int) -> Dictionary:
+static func complete(map: Node3D,totals: Array,start: int,inputs: Inputs) -> Dictionary:
 	var result={"sources":totals[0],"surfaces":totals[1],"triangles":totals[2],"batches":totals[3],"build_ms":(Time.get_ticks_usec()-start)/1000.0}
+	result.prepared_meshes=inputs.hits; result.box_sizes=inputs.boxes; result.surface_reads=inputs.reads
 	map.set_meta("static_shadow_batches",result)
 	return result
 
 static func build(map: Node3D) -> Dictionary:
 	if map.has_meta("static_shadow_batches"): return map.get_meta("static_shadow_batches")
-	var groups={}; var inputs={}; var start=Time.get_ticks_usec()
+	var groups={}; var inputs=Inputs.new(); var start=Time.get_ticks_usec()
 	var flats=map.get_node_or_null("Buildings/NPCResidence")
-	for node in candidates_for(map): group_candidate(node,map,groups,flats)
+	for node in candidates_for(map): group_candidate(node,map,groups,flats,inputs)
 	var totals=[0,0,0,0]
 	for key in groups:
 		var row=merge_group(key,groups,inputs)
 		for i in 4: totals[i]+=row[i]
-	return complete(map,totals,start)
+	return complete(map,totals,start,inputs)
 
 static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 	if ticket!=loading.generation or not is_instance_valid(map): return false
 	if not supported() or map.has_meta("static_shadow_batches"): return true
-	var groups={}; var inputs={}; var start=Time.get_ticks_usec(); var clock=start
+	var groups={}; var inputs=Inputs.new(); var start=Time.get_ticks_usec(); var clock=start
 	# Collect cheap descriptors first. Read geometry only for viable groups.
 	var flats=map.get_node_or_null("Buildings/NPCResidence")
 	var scanned=0
 	var candidates=candidates_for(map)
 	for node in candidates:
-		group_candidate(node,map,groups,flats)
+		group_candidate(node,map,groups,flats,inputs)
 		scanned+=1
 		if (scanned%32==0 or scanned==candidates.size()) and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
 			clock=Time.get_ticks_usec()
 	var totals=[0,0,0,0]
-	var merged=0
 	for key in groups:
 		var row=merge_group(key,groups,inputs)
 		for i in 4: totals[i]+=row[i]
-		merged+=1
-		if (merged%4==0 or merged==groups.size()) and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
+		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
 			clock=Time.get_ticks_usec()
-	complete(map,totals,start)
+	complete(map,totals,start,inputs)
 	return ticket==loading.generation

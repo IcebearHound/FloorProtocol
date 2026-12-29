@@ -113,8 +113,66 @@ func residence():
 		slabs[0].hide(); await process_frame
 		check(not batch.visible and slabs.all(func(n):return n.cast_shadow==1),"a hidden slab restores the other shadows")
 	map.free()
+func prepared_inputs():
+	var f=fixture()
+	f.sources[1].mesh=f.sources[0].mesh
+	var baked=Batches.record_inputs(f.map)
+	check(baked.meshes==4 and baked.bytes>0 and baked.bytes<=Batches.STREAM_BUDGET,"bake each shared mesh once within the page budget")
+	var packed=PackedScene.new()
+	f.root.owner=f.map
+	for source in f.sources: source.owner=f.map
+	if packed.pack(f.map)!=OK:
+		check(false,"store shadow inputs with their original nodes"); f.map.free(); return
+	f.map.free()
+	var map=packed.instantiate(); root.add_child(map)
+	var buildings=map.get_node("Buildings")
+	var sources=buildings.get_children()
+	var report=Batches.build(map)
+	check(report.batches==1 and report.prepared_meshes==4 and report.surface_reads==0,"packed shared inputs submit without GPU readback")
+	var heat=preload("res://scripts/campaign/phone_thermal_scene.gd").new()
+	heat.reset([map])
+	while not heat.pending.is_empty(): heat.pump_registry()
+	check(heat.entries.size()==5 and sources.all(func(n):return heat.entries.has(n.get_instance_id())),"thermal camera sees the five physical objects, not an extra solid batch")
+	heat.clear(); map.free()
+	map=packed.instantiate(); root.add_child(map)
+	buildings=map.get_node("Buildings")
+	sources=buildings.get_children()
+	var changed=SurfaceTool.new(); changed.begin(Mesh.PRIMITIVE_TRIANGLES)
+	changed.append_from(BoxMesh.new(),0,Transform3D(Basis.IDENTITY,Vector3(.25,0,0)))
+	sources[4].mesh=changed.commit()
+	sources[4].material_override=StandardMaterial3D.new()
+	sources[2].position.y+=.25
+	var expected=PackedVector3Array()
+	for source in sources: expected.append_array(source.transform*source.mesh.get_faces())
+	report=Batches.build(map)
+	var batch=buildings.get_child(-1)
+	check(report.batches==1 and report.prepared_meshes==3 and report.surface_reads==1 and batch.transform*batch.mesh.get_faces()==expected,"replacement mesh reads live data, transforms remain live on a cache hit")
+	map.free()
+
+func shared_guards():
+	var f=fixture()
+	var shared=StandardMaterial3D.new()
+	for source in f.sources: source.material_override=shared
+	for i in 5:
+		var extra=make_source(f.root,"OuterWall"+str(i),Vector3(i+7,1,1))
+		extra.material_override=shared
+		f.sources.append(extra)
+	var report=Batches.build(f.map)
+	var batches=f.root.get_children().filter(func(n):return n.get_meta("static_shadow_batch",false))
+	check(report.batches==2 and report.sources==10,"two independent cells use one material")
+	check(batches.size()==2 and batches[0].get_active_material(0)==batches[1].get_active_material(0),"same cull mode shares one shadow material in this map")
+	root.remove_child(f.map)
+	root.add_child(f.map)
+	await process_frame
+	check(batches.all(func(n):return n.visible),"transferring a whole subtree keeps its valid batches")
+	shared.emit_changed()
+	check(batches.all(func(n):return not n.visible) and f.sources.all(func(n):return n.cast_shadow==1),"shared material edits invalidate both cells after re-entry")
+	f.map.free()
+
 func run():
 	await residence()
+	prepared_inputs()
+	await shared_guards()
 	mixed(false); mixed(true)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000)
 	var f=fixture(); var before=[]
@@ -175,6 +233,7 @@ func run():
 	report=Batches.build(f.map)
 	var varied=f.root.get_children().filter(func(n): return n.get_meta("static_shadow_batch",false))
 	check(report.sources==5 and varied.size()==1 and varied[0].transform*varied[0].mesh.get_faces()==expected,"the box cache distinguishes size, subdivisions and reversed faces")
+	check(report.box_sizes==3 and report.surface_reads==3,"two winding templates and one subdivided input serve every box size")
 	f.map.free()
 	f=fixture()
 	var expected_shadow=PackedVector3Array()
@@ -196,7 +255,9 @@ func run():
 		var shadow=ArrayMesh.new(); shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		source.mesh.shadow_mesh=shadow
 		expected_shadow.append_array(source.transform*vertices)
-	Batches.build(f.map)
+	Batches.record_inputs(f.map)
+	report=Batches.build(f.map)
+	check(report.prepared_meshes==5 and report.surface_reads==0,"compressed custom shadows are recovered during capture, not on entry")
 	batch=f.root.get_children().filter(func(node):return node.get_meta("static_shadow_batch",false))[0]
 	check(batch.transform*batch.mesh.get_faces()==expected_shadow,"Godot 4.5 compressed vertex-only shadows recover exact GPU positions")
 	check(batch.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]==null,"compressed shadow recovery preserves vertex-only shader input")
@@ -211,6 +272,12 @@ func run():
 		await process_frame; await process_frame
 		check(batch.get_meta("disabled",false) and not batch.visible,"source "+action+" invalidates stale merged shadow")
 		f.map.free()
+	f=fixture(); Batches.build(f.map)
+	batch=f.root.get_child(-1)
+	for source in f.sources: source.free()
+	await process_frame; await process_frame
+	check(not batch.visible and batch.get_meta("disabled",false),"coalesced validation survives removal of the final source")
+	f.map.free()
 	if DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]:
 		check(Batches.supported(),"desktop shadow renderer uses the guarded batch path")
 		f=fixture(); expected=PackedVector3Array()

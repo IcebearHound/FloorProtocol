@@ -447,7 +447,7 @@ func boot_failed():
 	game.return_menu()
 	game.hud.notify("街区读取失败，请检查游戏文件后重新连接。",8)
 
-func stop():
+func stop(closing: bool=false):
 	survival.clear_impact()
 	field_calm.clear(self)
 	model.finish_hand()
@@ -459,7 +459,8 @@ func stop():
 	receiving_boot=false; received_clock_sequence=-1
 	home_lighting.reset()
 	if _handbook!=null and _handbook.phone.camera_app: _handbook.phone.camera_app.release_sensors()
-	if is_instance_valid(map): load("res://scripts/campaign/huaiyin_render_budget.gd").set_quality(map,1)
+	# Only a return to the desk can reuse this city's render state.
+	if not closing and is_instance_valid(map): load("res://scripts/campaign/huaiyin_render_budget.gd").set_quality(map,1)
 	aim_frame=-1; aim_key=""
 	if _five_day!=null: _five_day.reset()
 	if is_instance_valid(phone_power): phone_power.reset()
@@ -469,7 +470,7 @@ func stop():
 	if is_instance_valid(services): services.notifications.reset()
 	item_intro.pending.clear(); item_intro.current={}
 	boot_generation+=1
-	if is_instance_valid(game.campaign_loading): game.campaign_loading.cancel()
+	if not closing and is_instance_valid(game.campaign_loading): game.campaign_loading.cancel()
 	# Tear down the actual modal before freeing its optical views. Hiding only
 	# the CanvasLayer leaves a live panel and viewport textures across modes.
 	if is_instance_valid(panel):
@@ -496,13 +497,14 @@ func stop():
 	if is_instance_valid(map): map.queue_free()
 	map=null; map_kind=""; targets.clear(); cameras.clear()
 	if is_instance_valid(ui): ui.hide()
+	member_tokens.clear()
+	if closing: return
 	if is_instance_valid(game.local_player):
 		game.local_player.set_physics_process(true)
 		game.local_player.camera.environment=null; game.local_player.avatar.hide(); mesh_layers(game.local_player.avatar,1)
 	game.world.show(); game.hud.canvas.show(); game.guidance.set_process(true)
 	game.ui_block=false
 	game.pointer.release()
-	member_tokens.clear()
 
 func member_identity(token: String) -> Dictionary:
 	if token.length()<32 or not game.authority: return {}

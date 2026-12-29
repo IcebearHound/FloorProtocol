@@ -154,6 +154,8 @@ func run():
 		check(Engine.max_fps==60 and not root.disable_3d and not game.ui_block and not loading.visible and game.phase=="menu","cancel restores presentation: "+phase)
 		var camera=game.campaign.handbook.phone.camera_app
 		check(not is_instance_valid(camera) or (camera.sensors.is_empty() and camera.thermal_scene.entries.is_empty()),"no retired thermal proxies: "+phase)
+		if is_instance_valid(camera):
+			check(not node_added.is_connected(camera.thermal_scene.added) and not node_removed.is_connected(camera.thermal_scene.removed),"retired sensors no longer listen for street changes: "+phase)
 		if not failures.is_empty(): break
 	if failures.is_empty():
 		var warm_map
@@ -185,6 +187,7 @@ func run():
 				# At handoff the lift, uniform and held props must already be in
 				# the sensor view. No simulation step should be needed to add them.
 				var heat=sensor.thermal_scene
+				check(node_added.is_connected(heat.added) and node_removed.is_connected(heat.removed),"replacement sensors observe both new and removed geometry")
 				check(game.local_player.has_node("CarriedBackpack") and game.local_player.has_node("HeldPhone") and is_instance_valid(game.campaign.elevator.carrier),"wearables and lift are ready before the first tick")
 				check(heat.is_ready(),"sensor registry is complete at handoff")
 				print("CANCEL_HANDOFF pending=",heat.pending.size()," selected=",heat.selected_registry_count," registered=",heat.counters.registered," baked=",heat.counters.baked)

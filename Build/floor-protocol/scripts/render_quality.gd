@@ -189,18 +189,22 @@ static func material(mat: Material, level: int, seen: Dictionary):
 				mat.render_priority = STREET_AIR_PRIORITY - 1
 		# Correct known wood/fabric imports, preserving actual metal and pixel art.
 		if mat.resource_name in DIELECTRICS:
-			mat.metallic = 0.0
-			mat.roughness = .82 if "Wood" in mat.resource_name else .94
+			var roughness := .82 if "Wood" in mat.resource_name else .94
+			if mat.metallic != 0.0: mat.metallic = 0.0
+			if not is_equal_approx(mat.roughness, roughness): mat.roughness = roughness
 		if mat.albedo_texture and mat.albedo_texture.resource_path.begins_with("res://huaiyin_v6/assets/"):
 			if mat.resource_name.begins_with("Tree") or mat.resource_name in ["Branches", "Grass"]:
-				mat.metallic = 0.
-				mat.metallic_specular = .14
+				if mat.metallic != 0.: mat.metallic = 0.
+				if not is_equal_approx(mat.metallic_specular, .14): mat.metallic_specular = .14
 				if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 					mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 		if not mat.has_meta("quality_source_filter"):
 			mat.set_meta("quality_source_filter", mat.texture_filter)
 		var original: int = mat.get_meta("quality_source_filter")
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC if level > 0 and original == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS else original
+		# Balanced and Quality normally select the same sampler. Setting it
+		# even to itself queues a shader update on every StandardMaterial3D.
+		var desired: int = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC if level > 0 and original == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS else original
+		if mat.texture_filter != desired: mat.texture_filter = desired
 	material(mat.next_pass, level, seen)
 
 static func scene(owner: Node, level: int, edits: Dictionary = {}):

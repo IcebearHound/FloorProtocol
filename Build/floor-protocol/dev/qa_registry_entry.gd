@@ -15,12 +15,32 @@ var backwards=[]
 var started=0
 var last_draw=0
 var longest_draw=0
+var previous_stage=""
+var previous_pipelines={}
+var capture_ms=0
+
+func entry_stage() -> String:
+	var loader=game.campaign_loading
+	return "%s/%s/%d"%[game.phase,loader.caption.text,int(loader.progress.value)]
+
+func pipelines() -> Dictionary:
+	return {"mesh":int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		"surface":int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		"draw":int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		"specialization":int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))}
 
 # Follow actual draws, including the frame on which the curtain disappears.
 # Coroutine resumes can skip that interval or include extra screenshot waits.
 func observe_draw():
 	var now=Time.get_ticks_msec()
-	longest_draw=maxi(longest_draw,now-last_draw)
+	var stage=entry_stage()
+	var counts=pipelines()
+	if now-last_draw>longest_draw:
+		longest_draw=now-last_draw
+		var change={}
+		for kind in counts: change[kind]=counts[kind]-previous_pipelines[kind]
+		measurements.longest_frame={"from":previous_stage,"to":stage,"pipeline_delta":change,"capture_ms":capture_ms,"end_ms":now-started}
+	previous_stage=stage; previous_pipelines=counts; capture_ms=0
 	if game.campaign.home_lighting.warming:
 		var key="entry_light" if game.phase=="playing" else "room_lights"
 		var elapsed=now-last_draw
@@ -54,7 +74,9 @@ func motion(point: Vector2):
 
 func shot(label: String):
 	await RenderingServer.frame_post_draw
+	var before=Time.get_ticks_msec()
 	root.get_texture().get_image().save_png(dir.path_join(label+".png"))
+	capture_ms+=Time.get_ticks_msec()-before
 
 func check_only_window(stage: String):
 	var ids=Array(DisplayServer.get_window_list())
@@ -176,6 +198,7 @@ func run():
 			game.request_quit(); return
 	var at=Time.get_ticks_msec()
 	last_draw=at
+	previous_stage=entry_stage(); previous_pipelines=pipelines(); capture_ms=0
 	RenderingServer.frame_post_draw.connect(observe_draw)
 	if check(is_instance_valid(button) and button.is_visible_in_tree() and press(button),"real Start button accepted a click"):
 		check(await enter(loader,ticket,at)==true,"complete entry inspection")
@@ -292,10 +315,14 @@ func enter(loader,ticket: int,at: int):
 		check(early_source and loader.resources.has(loader.PACKAGE),"source map shares the runtime preload queue on a miss")
 		check(loader.Cache.skip_thermal and not observed_heat and not ResourceLoader.has_cached(heat_path),"stale pages reject dependent thermal data before GPU upload")
 	var c=game.campaign
+	measurements.prepared_bulbs=c.home_lighting.prepared_bulbs
+	if is_instance_valid(c.map) and c.map.has_meta("static_shadow_batches"):
+		measurements.shadow_batches=c.map.get_meta("static_shadow_batches")
 	if "--prepared" in OS.get_cmdline_user_args():
 		print("FIRST_SIGHT live_frames=",drawn," reveal=",fades," covered_ms=",span," lock=",protected)
 		var lighting=c.home_lighting
 		check(lighting.warmed_map_id==lighting.map_id and not lighting.entry_pending and not lighting.warming and lighting.warmup_draws==8,"all eight complete light views precede control")
+		check(measurements.get("shadow_batches",{}).get("prepared_meshes",0)>0,"the live shadow pass consumed the matching street's prepared geometry")
 		check(shared_visibility and measurements.get("first_visible_primitives",0)>0,"room warmup uses the player's world and occlusion setting before the first full-size view")
 		check(drawn>=3 and fades>=2 and span>=0 and protected and loader.panel.modulate.a==1.,"first full-size draw behind the desk, gradual reveal, ready for next load")
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")

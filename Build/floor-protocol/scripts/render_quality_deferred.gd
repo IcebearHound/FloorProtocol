@@ -7,6 +7,7 @@ const GENERATION_META = &"quality_generation"
 
 class Ticket extends RefCounted:
 	signal finished
+	signal material_batch
 
 	var done := false
 	var report: Dictionary = {}
@@ -75,6 +76,7 @@ func _process(_delta: float):
 		finish("superseded")
 		return
 	var slice_start := Time.get_ticks_usec()
+	var previous_materials := seen.size()
 	ticket.report["work_started"] = true
 	var slice_visited := 0
 	while phase < 4:
@@ -109,6 +111,7 @@ func _process(_delta: float):
 	work_usec += elapsed
 	ticket.report["materials_seen"] = seen.size()
 	slices.append({"usec":elapsed,"visited":slice_visited,"phase":phase,"frame":Engine.get_process_frames()})
+	if seen.size() > previous_materials: ticket.material_batch.emit()
 	if phase == 4: finish("completed")
 	var callback_usec := Time.get_ticks_usec() - slice_start
 	slices.back()["callback_usec"] = callback_usec

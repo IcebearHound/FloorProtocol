@@ -105,6 +105,13 @@ func capture(map: Node3D):
 		var key=str(rig.get_meta("cabinet_key",""))
 		if key.begins_with("cabinet_housea_") or key in ["wardrobe","bath_storage"]:
 			lighting.prepare_surfaces(rig,materials,meshes)
+	var shadows=preload("res://scripts/campaign/static_shadow_batches.gd").record_inputs(map)
+	print("STARTUP_SHADOW_INPUTS ",JSON.stringify(shadows))
+	var centers={}; var home=map.get_node("Buildings/HouseA")
+	for mesh in map.get_node("Buildings/A02").find_children("*","MeshInstance3D",true,false):
+		if mesh.mesh and str(mesh.get_meta("source_node",mesh.name)).begins_with("Focus_"):
+			lighting.bulb_center(mesh,home,centers,true)
+	print("STARTUP_BULB_INPUTS ",centers.size())
 	bake_game.campaign.map=previous
 	for node in map.get_node("Buildings/A02").get_children():
 		if node is MeshInstance3D and str(node.name).begins_with("TV_"):

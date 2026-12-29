@@ -654,6 +654,7 @@ func warm_startup_map(ticket: int) -> bool:
 	queue_surfaces(true)
 	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket)
 	trace.mark("receivers_and_fixtures")
+	var static_quality
 	if setup_complete and ticket==generation:
 		caption.text="槐荫里 · 街灯"; progress.value=maxf(progress.value,93)
 		# In Forward+, changing thousands of material samplers together on
@@ -664,9 +665,19 @@ func warm_startup_map(ticket: int) -> bool:
 			# Submit changed receivers before the first real room view.
 			queue_surfaces()
 			if game.render_quality_ticket==null or game.render_quality_ticket.done:
-				game.render_quality_ticket=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000,game.graphics_detail)
+				static_quality=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000,game.graphics_detail)
+				game.render_quality_ticket=static_quality
+				static_quality.material_batch.connect(queue_surfaces)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
 	trace.mark("shadow_batches")
+	if static_quality:
+		# The shadow pass can finish first on a baked street. Submit the last
+		# sampler changes with the empty mask before removing its camera.
+		while setup_complete and ticket==generation and not static_quality.done: await get_tree().process_frame
+		static_quality.material_batch.disconnect(queue_surfaces)
+		if setup_complete and ticket==generation and is_instance_valid(staging_view) and staging_view.render_target_update_mode==SubViewport.UPDATE_ONCE:
+			await get_tree().process_frame
+		trace.mark("final_samplers")
 	var complete=false
 	if setup_complete and ticket==generation:
 		caption.text="槐荫里 · 室内灯光"; progress.value=maxf(progress.value,94)
@@ -686,9 +697,8 @@ func warm_startup_map(ticket: int) -> bool:
 		camera.cull_mask|=load("res://scripts/campaign/home_lighting.gd").LAYER
 		complete=await finish_sensors(ticket,camera)
 		if is_instance_valid(camera): camera.free()
-		# On a fast lighting pass the incremental sampler walk may
-		# still own thousands of street meshes. Yield, with the same
-		# cancellation token, before handing back a live camera.
+		# A settings change can supersede the static sampler pass during
+		# the room or sensor draws. Finish that ticket before handoff.
 		while complete and ticket==generation and game.render_quality_ticket!=null and not game.render_quality_ticket.done:
 			await get_tree().process_frame
 	if chapter.map==staged or not chapter.active and chapter.map==null:
@@ -1367,7 +1377,11 @@ func back_out():
 		game.return_menu()
 		game.menu_stage.present_network(game.hud,"join")
 
-func cancel():
+func retire_requests():
+	# Stop old continuations (including a pending room draw) and wake any
+	# paused reader before the renderer is stopped. No tree mutation here:
+	# the window close callback can run in the middle of a frame.
+	generation+=1
 	if script_job: script_job.cancel()
 	for reader in pending_requests.values():
 		if reader is StreetRead:
@@ -1375,13 +1389,19 @@ func cancel():
 			# entry. Only a committed exit can discard unfinished work.
 			if game.quitting: reader.cancel()
 			else: reader.set_paused(false)
+
+func finish_cancel():
 	# Synchronous cancellation must suspend partial callbacks before model/public
 	# revert. Deferred tree/skin work may still arrive before queue_free flushes.
 	if activation_model!=null and is_instance_valid(prepared_map): defer_prepared_signals(prepared_map)
 	restore_activation_context()
-	generation+=1
 	preloading=false; foreground_claimed=false; startup_complete=false; static_ready=false; waiting_for_start=false
 	finish(false)
+
+func cancel():
+	retire_requests()
+	finish_cancel()
+
 func discard_initial_entities_for_resume():
 	if not is_instance_valid(prepared_map) or not prepared_map.has_meta("startup_activation"): return
 	var activation: Dictionary=prepared_map.get_meta("startup_activation")
@@ -1439,7 +1459,9 @@ func finish(playing: bool,keep_prepared: bool=false):
 		if not playing and game.authority and game.phase=="lobby": game._sync_lobby()
 	var background_only=preloading and not foreground_claimed and not busy
 	if keep_prepared and not preloading and not playing and is_instance_valid(prepared_map): prepared_map.hide()
-	resume_background()
+	# A committed close has no next menu frame. Do not re-enable the
+	# street, the desk's inset worlds or its pointer during disposal.
+	if game.phase!="closing": resume_background()
 	if not keep_prepared: discard_map()
 	if background_only: hide(); return
 	busy=false; game.ui_block=false
@@ -1453,4 +1475,4 @@ func finish(playing: bool,keep_prepared: bool=false):
 	hide()
 	if not playing and game.phase=="menu" and is_instance_valid(game.hud.menu_controls): game.hud.menu_controls.show()
 	if playing: game.pointer.begin_play()
-	else: game.pointer.refresh()
+	elif game.phase!="closing": game.pointer.refresh()

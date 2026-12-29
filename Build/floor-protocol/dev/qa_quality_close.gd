@@ -3,6 +3,7 @@ extends "res://dev/qa_registry_entry.gd"
 ## the driver can stall after the setter has already returned.
 const Loading=preload("res://scripts/campaign/loading_screen.gd")
 var closing_at=0
+var close_spans={}
 var street_reader
 var held_files=0
 
@@ -62,11 +63,15 @@ func close_after_entry():
 
 func close_and_measure():
 	print("QUALITY_CLOSE ",JSON.stringify({"times":measurements,"errors":failures}))
+	var generation=game.campaign_loading.generation
 	closing_at=Time.get_ticks_msec()
 	print("CLOSE_UNIX_MS ",int(Time.get_unix_time_from_system()*1000))
 	root.close_requested.emit()
 	root.close_requested.emit()
-	check(root.get_node_or_null("GameShutdown")!=null and game.quitting,"close handled once")
+	var shutdown=root.get_node_or_null("GameShutdown")
+	if check(shutdown!=null and game.quitting,"close handled once"):
+		close_spans=shutdown.spans_ms
+	check(game.campaign_loading.generation==generation+1 and (not street_reader or street_reader.cancelled),"close retires the active loading ticket and reader once, before another frame")
 	if OS.get_name()=="Windows":
 		check(root.mode==Window.MODE_MINIMIZED,"desktop returned after persistence")
 	print("CLOSE_DESKTOP_MS ",Time.get_ticks_msec()-closing_at," failures=",failures.size())
@@ -103,4 +108,5 @@ func sample(label: String,action: Callable):
 func _finalize():
 	if closing_at:
 		check(not street_reader or not street_reader.thread.is_started(),"all street work joined before finalization")
-		print("CLOSE_TREE_MS ",Time.get_ticks_msec()-closing_at," failures=",failures.size())
+		check(close_spans.has("final_sync") and not is_instance_valid(game),"normal teardown released the game and synchronized the renderer")
+		print("CLOSE_TREE_MS ",Time.get_ticks_msec()-closing_at," failures=",failures.size()," spans_ms=",JSON.stringify(close_spans))
