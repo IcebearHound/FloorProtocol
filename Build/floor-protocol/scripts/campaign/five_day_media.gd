@@ -43,7 +43,7 @@ func play_section(kind: String,at: Vector3,codes: Dictionary,offset=0.0):
 		else:
 			for character in str(codes.get(fragment.code,"")):
 				var path="token-"+str(character.unicode_at(0))+".wav"
-				if FileAccess.file_exists(DIR+path): queued.append(path)
+				if ResourceLoader.exists(DIR+path): queued.append(path)
 	while not queued.is_empty():
 		var stream=load(DIR+str(queued.pop_front()))
 		if offset>=stream.get_length(): offset-=stream.get_length(); continue
