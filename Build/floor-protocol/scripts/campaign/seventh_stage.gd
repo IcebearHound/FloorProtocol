@@ -5,6 +5,12 @@ const Rite=preload("res://scripts/campaign/seventh_rite.gd")
 const Joinery=preload("res://scripts/campaign/seventh_craft.gd")
 const Paper=preload("res://scripts/campaign/seventh_paper.gd")
 const Gallery=preload("res://scripts/campaign/return_gallery.gd")
+const Lanterns=preload("res://scripts/campaign/seventh_lanterns.gd")
+const Procession=preload("res://scripts/campaign/seventh_procession.gd")
+const Wings=preload("res://scripts/campaign/seventh_wings.gd")
+var lanterns: Lanterns
+var procession: Procession
+var wings: Wings
 var night: int
 var sound
 var time=0.
@@ -61,14 +67,18 @@ func fit(which: int,f: Dictionary,audio):
 	pending.append(shell.threshold.bind(night))
 	pending.append(shell.finish_at.bind(self,"BoardsAndLattice",night==3))
 	var frame=Joinery.new()
+	if night==2: lanterns=Lanterns.new()
 	for row in [[1.49,-1.05,false],[1.49,-3.67,true],[2.858,-5.549,true],[2.858,-8.323,true],[2.858,-10.916,false]]:
-		pending.append(frame.beam.bind(night,row[0],row[1],row[2]))
-	pending.append(frame.finish_at.bind(self,"FiveBays",night==3))
+		if lanterns: pending.append(lanterns.bay.bind(self,row[0],row[1],row[2]))
+		else: pending.append(frame.beam.bind(night,row[0],row[1],row[2]))
+	if not lanterns: pending.append(frame.finish_at.bind(self,"FiveBays",night==3))
 	pending.append(lights)
 	var end=Joinery.new()
 	if night==4:
 		pending.append(end.proscenium)
 		pending.append(theatre)
+		wings=Wings.new()
+		pending.append(wings.fit.bind(self))
 	else:
 		pending.append(end.memorial.bind(night==3))
 		if night==2:
@@ -78,9 +88,12 @@ func fit(which: int,f: Dictionary,audio):
 			pending.append(end.altar)
 			pending.append(funeral)
 			pending.append(figures)
+			procession=Procession.new()
+			pending.append(procession.fit.bind(self))
 			if sound!=null and not sound.samples.has("feast_porcelain"): pending.append(clink.bind(sound.samples,"feast_porcelain",1107.))
 			if sound!=null and not sound.samples.has("feast_reply"): pending.append(clink.bind(sound.samples,"feast_reply",673.))
 	pending.append(end.finish_at.bind(self,"FarEnd",night==3))
+	if lanterns: pending.append(lanterns.fit.bind(self,shell,end))
 	# A Callable does not retain its RefCounted target between frames.
 	builders=[shell,frame,end]
 
@@ -121,17 +134,26 @@ func wedding():
 	ribbon.bouquet()
 	knot=ribbon.finish_at(self,"ReturnGift")
 	knot.position=Rite.THREAD; knot.hide()
-	for s in [-1.,1.]:
-		inscription(self,Vector3(1.1*s,1.96,-11.188),"一拜天地" if s>0 else "二拜高堂",.16,Joinery.GOLD)
+	couplets(true)
 	var silk=Joinery.new()
 	silk.borrowed_hand(false)
 	held=silk.finish_at(self,"SilkInHand")
 	held.hide()
 
+func couplets(red: bool):
+	for s in [-1.,1.]:
+		var at=Vector3(1.1*s,1.96,-11.188)
+		var words="热饭敬生人" if s>0 else "冷饭留故人"
+		if red:
+			var label=inscription(self,at,"一拜天地" if s>0 else "二拜高堂",.16,Joinery.GOLD)
+			lanterns.sashes.append([label,"\n".join(words.split(""))])
+		else:
+			inscription(self,at,words,.16,Joinery.NIGHT)
+
 func funeral():
 	inscription(self,Vector3(0,2.309,-11.058),"奠",.93,Joinery.NIGHT)
+	couplets(false)
 	for s in [-1.,1.]:
-		inscription(self,Vector3(1.1*s,1.96,-11.188),"热饭敬生人" if s>0 else "冷饭留故人",.16,Joinery.NIGHT)
 		var chop=Joinery.new()
 		chop.pair()
 		var sticks=chop.finish_at(self,"Chopsticks")
@@ -198,29 +220,25 @@ func theatre():
 func cue(key: String,at: Vector3,level: float):
 	if sound!=null: sound.spatial(key,to_global(at),level)
 
-func play(row: Dictionary,at: Vector3,dt: float):
+func play(row: Dictionary,at: Vector3,dt: float,torch=false):
+	var eye=get_viewport().get_camera_3d()
+	if not eye: return
 	var next=int(row.get("beat",Rite.ARRIVED))
 	time+=dt; since+=dt
 	var stamp=float(row.get("at",0.))
 	if next!=beat or stamp!=last_at:
 		var repeated=next==beat
-		since=0.; beat=next; last_at=stamp
-		if beat==Rite.ARRIVED and not repeated: cue("locker_rattle",Vector3(0,1.269,-.265),-13.)
-		match night:
-			2:
-				if beat==Rite.ANSWER: cue("cloth",bride.position+Vector3.UP,-10.)
-				if beat==Rite.CLAIM: cue("step_scrape",Rite.THREAD,-8.)
-				if beat==Rite.RELEASED: cue("sleeve_swish",Rite.THREAD,-9.)
-			3:
-				if beat==Rite.ARRIVED and row.get("cold",false):
-					cue("feast_reply",Vector3(-pair.position.x,1.29,Rite.RICE.z),-4.)
-					cue("desk_paper",Vector3(-1.88,1.55,at.z+.3),-8.)
-				if beat==Rite.ANSWER: cue("feast_porcelain",pair.position,-7.)
-				if beat==Rite.RELEASED: cue("feast_reply",Rite.TRAY,-8.)
-			4:
-				if beat==Rite.ANSWER: cue("locker_tap",Rite.CORD,-13.)
-				if beat==Rite.CLAIM: cue("bell",Rite.CORD,-16.)
-				if beat==Rite.RELEASED: cue("drawer_catch",Rite.CORD,-6.)
+		var resume=(not visible or beat==0) and (next!=Rite.ARRIVED or row.get("cold",false))
+		since=4. if resume else 0.
+		beat=next; last_at=stamp
+		if beat==Rite.ARRIVED and not repeated and not resume: cue("locker_rattle",Vector3(0,1.269,-.265),-13.)
+		if not resume:
+			respond(row,at)
+		elif night==3:
+			procession.gust=0.
+			procession.rustled=beat>=Rite.ANSWER
+		elif night==4:
+			wings.resume(beat==Rite.RELEASED)
 	var flicker=.052*sin(time*8.6)+.018*cos(time*18.9)
 	threshold.light_energy=(1.62 if beat==Rite.RELEASED else .82)+flicker
 	flame.light_energy=.882+flicker
@@ -229,12 +247,38 @@ func play(row: Dictionary,at: Vector3,dt: float):
 		var fade=smoothstep(i*.083,.41+i*.083,since) if hush else 0.
 		lamps[i].light_energy=lerpf(.94,.22,fade)+.028*sin(time*2.31+i*1.9)
 	match night:
-		2: reply()
-		3: offering(row,at)
-		4: projection(at)
+		2:
+			reply()
+			lanterns.answer(self,eye,torch,dt)
+		3:
+			procession.escort(self,at,eye,row.get("cold",false) and beat==Rite.ARRIVED,dt)
+			offering(row,at)
+		4:
+			projection(at)
+			wings.follow(self,at,eye,dt)
 	if held!=null:
 		raise_hand=move_toward(raise_hand,1. if held.visible else 0.,dt*3.1)
 		hand_pose()
+
+func respond(row: Dictionary,at: Vector3):
+	match night:
+		2:
+			if beat==Rite.ANSWER: cue("cloth",bride.position+Vector3.UP,-10.)
+			if beat==Rite.CLAIM: cue("step_scrape",Rite.THREAD,-8.)
+			if beat==Rite.RELEASED: cue("sleeve_swish",Rite.THREAD,-9.)
+		3:
+			if beat==Rite.ARRIVED and row.get("cold",false):
+				procession.gust=1.8
+				cue("feast_reply",Vector3(-pair.position.x,1.29,Rite.RICE.z),-4.)
+				cue("desk_paper",Vector3(-1.88,1.55,at.z+.3),-8.)
+			if beat==Rite.ANSWER:
+				procession.gust=0.
+				cue("feast_porcelain",pair.position,-7.)
+			if beat==Rite.RELEASED: cue("feast_reply",Rite.TRAY,-8.)
+		4:
+			if beat==Rite.ANSWER: cue("locker_tap",Rite.CORD,-13.)
+			if beat==Rite.CLAIM: cue("bell",Rite.CORD,-16.)
+			if beat==Rite.RELEASED: cue("drawer_catch",Rite.CORD,-6.)
 
 func _process(_delta):
 	if visible and held!=null and held.visible: hand_pose()
@@ -251,9 +295,11 @@ func reply():
 	var taken=beat==Rite.RELEASED
 	var bow=smoothstep(.0,.63,since) if beat==Rite.ANSWER else 0.
 	if answered and not taken: bow=1.-smoothstep(.0,.467,since)
+	veil.set_shader_parameter("seconds",time)
 	veil.set_shader_parameter("bow",bow)
 	veil.set_shader_parameter("empty_veil",taken)
-	bride.position.z=lerpf(-10.064,-8.719,smoothstep(.0,.16,since)) if answered else -10.064
+	var advance=1. if taken else smoothstep(.0,.16,since) if answered else 0.
+	bride.position.z=lerpf(-10.064,-8.719,advance)
 	bride.position.y=.021+.016*sin(time*2.)-(1.041*smoothstep(.17,.799,since) if taken else 0.)
 	bride.rotation.z=.055*sin(time*1.26) if taken else -.038*smoothstep(.23,.64,since) if answered else 0.
 	knot.visible=beat==Rite.CLAIM
@@ -288,13 +334,12 @@ func projection(at: Vector3):
 	var fixed=beat==Rite.CLAIM
 	var free=beat==Rite.RELEASED
 	screen.set_shader_parameter("seconds",time)
-	screen.set_shader_parameter("shadow_x",mark if fixed else clampf(at.x,-2.17,2.17))
+	screen.set_shader_parameter("shadow_x",mark if fixed or free else clampf(at.x,-2.17,2.17))
 	screen.set_shader_parameter("locked",fixed or free)
 	screen.set_shader_parameter("freed",smoothstep(.0,.45,since) if free else 0.)
 	screen.set_shader_parameter("match_light",1.-smoothstep(.07,.54,absf(at.x-mark)))
-	screen.set_shader_parameter("bow",smoothstep(.0,.81,since) if fixed else .044*sin(time*2.18))
-	cord.visible=not free
-	cord.rotation.z=.012*sin(time*2.3)
+	var bow=smoothstep(.0,.81,since) if fixed else .044*sin(time*2.18)
+	screen.set_shader_parameter("bow",1.-smoothstep(.0,.36,since) if free else bow)
 	cast.visible=free and since>.24
 	cast.position.x=at.x*.73
 	if fixed: flame.light_energy+=.19+.08*sin(time*13.)

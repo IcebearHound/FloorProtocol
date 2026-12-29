@@ -101,10 +101,16 @@ func present(delta: float):
 		stage=Stage.new(); room.add_child(stage)
 		stage.fit(night,c.public.five_day,c.game.sound)
 	stage.assemble(here)
-	stage.visible=here
-	if here:
-		var dt=0. if c.paused or c.failure else minf(.1,delta)
-		stage.play(Rite.visitor(c.public,p.peer_id),room.to_local(p.global_position),dt)
+	if not here:
+		stage.hide()
+		return
+	var row=Rite.visitor(c.public,p.peer_id)
+	# Show the real room even if the reliable crossing beats the public
+	# snapshot. Only a live first-person view can wake its witnesses.
+	var present_now=row.get("beat",Rite.OUTSIDE) not in [Rite.OUTSIDE,Rite.HOME]
+	if present_now and not (c.paused or c.failure or c.game.ui_block) and p.camera.current:
+		stage.play(row,room.to_local(p.global_position),clampf(delta,0.,.1),night==2 and p.effective_flashlight())
+	stage.show()
 
 func cross(p,revision: int,entering: bool):
 	p.trail_revision=revision

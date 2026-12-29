@@ -46,17 +46,20 @@ func surface(finish: int) -> StandardMaterial3D:
 	return m
 
 func mourning(white: bool):
+	bleach(1. if white else 0.)
+
+func bleach(amount: float):
 	for finish in dyes:
 		var m: StandardMaterial3D=dyes[finish]
 		match finish:
-			SILK: m.albedo_color=Color(1.63,1.7,1.92) if white else Color(1.77,.21,.22)
-			BORDER: m.albedo_color=Color("322a23") if white else GOLD
+			SILK: m.albedo_color=Color(1.77,.21,.22).lerp(Color(1.63,1.7,1.92),amount)
+			BORDER: m.albedo_color=GOLD.lerp(Color("322a23"),amount)
 			LAMP:
-				m.albedo_color=Color("d0c9ac") if white else Color("da2211")
-				m.emission=Color("afc8c0") if white else Color("ff3010")
-				m.emission_energy_multiplier=.44 if white else .73
-			TABLET: m.albedo_color=Color("181616") if white else Color("a92519")
-			REVERSE: m.albedo_color=Color("201f21") if white else Color("e43d20")
+				m.albedo_color=Color("da2211").lerp(Color("d0c9ac"),amount)
+				m.emission=Color("ff3010").lerp(Color("afc8c0"),amount)
+				m.emission_energy_multiplier=lerpf(.73,.44,amount)
+			TABLET: m.albedo_color=Color("a92519").lerp(Color("181616"),amount)
+			REVERSE: m.albedo_color=Color("e43d20").lerp(Color("201f21"),amount)
 
 # A top curtain with compressed pleats at the two anchor points. Each
 # return is cut on the bias; the side cloth gathers into a narrow knot.

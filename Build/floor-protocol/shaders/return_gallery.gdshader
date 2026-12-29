@@ -6,6 +6,8 @@ render_mode unshaded, cull_disabled, fog_disabled;
 // the stairs, the player and the railing, without a second city viewport.
 uniform float approach : hint_range(0.,1.) = 0.;
 uniform float shut : hint_range(0.,1.) = 0.;
+uniform vec2 knock = vec2(0.);
+uniform float seconds = 0.;
 uniform float bow : hint_range(0.,1.) = 0.;
 uniform bool on_floor = false;
 uniform bool empty_veil = false;
@@ -30,7 +32,7 @@ void vertex() {
 		mat2 tilt = mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
 		p.yz = tilt*(p.yz-vec2(.88,0.))+vec2(.88,0.);
 		normal.yz = tilt*normal.yz;
-		p.z += .009*sin(1.78*TIME+3.*p.x)*smoothstep(.0,1.32,p.y);
+		p.z += .009*sin(1.78*seconds+3.*p.x)*smoothstep(.0,1.32,p.y);
 	} else if (UV.x > 1.5 && UV.x < 3.5) {
 		// The veil dips, not the feet. Never let the sleeve cross the door.
 		if (UV.x > 2.5) {
@@ -43,7 +45,18 @@ void vertex() {
 		p.z -= guest.y;
 		p.x += guest.x;
 	}
-	if (UV.x>3.5) { p.x += (UV.x>4.5 ? 1. : -1.)*(1.-shut)*1.04; }
+	if (UV.x>3.5) {
+		bool ring = UV.x>5.5;
+		bool right = ring ? UV.x>6.5 : UV.x>4.5;
+		if (ring) {
+			// Compress the forward swing to stay inside the same relief.
+			float angle=(right ? knock.y : knock.x)*1.44;
+			float length_below=1.28-p.y;
+			p.y=1.28-length_below*cos(angle);
+			p.z+=.31*length_below*sin(angle);
+		}
+		p.x += (right ? 1. : -1.)*(1.-shut)*1.04;
+	}
 	float k = max(.008,eye.z-.045);
 	float w = k / max(.001,eye.z - k*p.z/max(.045,eye.z));
 	if (on_floor) {w = 1.;}

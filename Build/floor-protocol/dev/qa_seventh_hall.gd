@@ -48,6 +48,8 @@ func review():
 		check(hall.inside(p.position) and hall.local_beat()==Rite.ARRIVED,"actually crossed "+event_id)
 		if not hall.inside(p.position): continue
 		await frames_in_room(31)
+		if DisplayServer.get_name()!="headless":
+			check(is_instance_valid(hall.stage) and hall.stage.visible and hall.stage.time>0.,"rendering the local visit "+event_id)
 		check(c.residential_space.clear_position(c,p.position) and p.grounded,"supported floor "+event_id)
 		check(c.handbook.destination().is_empty(),"no exterior navigation while inside")
 		c.request(Rite.ACTION,event_id,Rite.KNOT if n==2 else Rite.REST if n==3 else Rite.STRING)
@@ -101,7 +103,10 @@ func walk_to(at: Vector3):
 	check(arrived,"walked to "+str(at)+" reached "+str(hall.room.to_local(p.global_position)))
 
 func look(key: String):
-	var delta=c.targets[key].global_position-p.camera.global_position
+	look_at_point(c.targets[key].global_position)
+
+func look_at_point(world: Vector3):
+	var delta=world-p.camera.global_position
 	p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
 	p.face_yaw(p.yaw); p.camera.rotation=Vector3(p.pitch,0,0)
 
@@ -120,7 +125,31 @@ func use(key: String) -> bool:
 	hall.present(DT); c.Domestic.update(c,DT)
 	return true
 
+func beam():
+	var stage=hall.stage
+	var clock=stage.time
+	c.paused=true; hall.present(.1); c.paused=false
+	game.ui_block=true; hall.present(.1); game.ui_block=false
+	check(stage.time==clock,"menus stop the room clock")
+	c.campaign_inventory.equip("none")
+	await frames_in_room(38)
+	var lamp=stage.lanterns.lamps[0]
+	look_at_point(lamp.bulb.global_position)
+	var light=InputEventKey.new()
+	light.keycode=KEY_F; light.physical_keycode=KEY_F; light.pressed=true
+	p._unhandled_input(light)
+	for i in 49:
+		p.held_item.update(p,DT)
+		tick_room()
+		if i%8==0: await physics_frame
+	check(p.effective_flashlight() and lamp.shy>.72 and lamp.lid<.02,"F raises the actual torch and closes the targeted eye")
+	await photo("2torch")
+	p._unhandled_input(light)
+	c.campaign_inventory.equip("none")
+	check(not p.effective_flashlight() and hall.local_beat()==Rite.ARRIVED,"stowing the light costs no gesture")
+
 func wedding():
+	if is_instance_valid(hall.stage): await beam()
 	await walk_to(Rite.CUSHION)
 	p.yaw=0.; p.pitch=-.12
 	await frames_in_room(65)
@@ -138,7 +167,8 @@ func wedding():
 	check(hall.local_beat()==Rite.CLAIM,"bow answered")
 	look(Rite.KNOT); await photo("2near")
 	await use(Rite.KNOT)
-	await frames_in_room(60)
+	p.pitch=-.087
+	await frames_in_room(88)
 	await photo("2silk")
 
 func funeral():
@@ -151,10 +181,15 @@ func funeral():
 	var hot=Rite.hot_side(f)
 	await use(Rite.BOWLS[1-hot]); await frames_in_room(22)
 	check(hall.local_beat()==Rite.ARRIVED and Rite.visitor(c.public,p.peer_id).get("cold",false),"cold rice startles but is recoverable")
+	await photo("3cold")
 	p.yaw=PI*.658; p.pitch=-.08; await frames_in_room(2)
 	await photo("3attendants")
 	await use(Rite.BOWLS[hot])
 	check(hall.local_beat()==Rite.ANSWER,"lifted only the hot pair")
+	p.yaw=PI; p.pitch=-.074; await frames_in_room(83)
+	if is_instance_valid(hall.stage):
+		check(hall.stage.procession.pairs[0].step>.38 and hall.stage.procession.lift[9]>.93,"the sightline closes behind the resident, not the corridor")
+	await photo("3procession")
 	await walk_to(Vector3(0.,0.,-1.139))
 	await use(Rite.EXIT)
 	check(not hall.inside(p.position) and not f.done.has("seventh"),"retreat does not unlock the bed")
@@ -180,5 +215,9 @@ func theatre():
 	await photo("4match")
 	await walk_to(Vector3(0,0,-8.58))
 	await use(Rite.STRING)
+	p.yaw=PI; p.pitch=-.14; await frames_in_room(56)
+	if is_instance_valid(hall.stage):
+		check(hall.stage.wings.shadows.visible_instance_count==6 and not hall.stage.cord.visible,"all six shadows leave the screen")
+	await photo("4company")
 	await walk_to(Vector3(0,0,-4.387))
 	await photo("4return")

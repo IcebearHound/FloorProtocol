@@ -21,9 +21,12 @@ var scene: ShaderMaterial
 var elapsed=0.
 var progress=0.
 var knocks=0
+var reply=0.
+var answered=0
 var sealed=false
 var night=2
 var faces=[]
+var streamers=[]
 
 class Relief extends "res://scripts/campaign/feast_fittings.gd":
 	var channel=0
@@ -94,7 +97,11 @@ func later(stage: Node3D):
 				b.box(Vector3(s*x,1.455,.102),Vector3(.026,.749,.026),Joinery.DUSK,b.WOOD)
 			for y in [1.121,1.786]:
 				b.box(Vector3(s*.358,y,.104),Vector3(.583,.042,.028),Joinery.IVORY)
-			b.streamers(Vector3(s*.581,2.284,.137),.77)
+			var strips=Joinery.new()
+			strips.streamers(Vector3.ZERO,.77)
+			var tail=strips.finish_at(hall,"WhitePaper",true,stage.layer)
+			tail.position=Vector3(s*.581,2.284,.137)
+			streamers.append(tail)
 			b.box(Vector3(.325*s,.845,.081),Vector3(.459,.131,.011),Joinery.MILK,b.CLOTH,Basis(Vector3.BACK,s*.41))
 		else:
 			for y in [.817,2.008]:
@@ -244,10 +251,11 @@ func door(b,s: float):
 	for i in 25:
 		var a=TAU*i/24.
 		ring.append(latch+Vector3(.084*cos(a),.084*sin(a)-.075,.046))
+	b.channel=6 if s<0. else 7
 	b.sweep(ring,.013,OCHRE,b.PAINT)
 
 func watch(c,eye: Camera3D,dt: float):
-	if night==2 and sealed: return
+	if night==2 and answered==2: return
 	var here=hall.to_local(eye.global_position)
 	if here.z<.09 or here.z>4.96 or absf(here.x)>1.29 or here.y<-.46 or here.y>2.46: return
 	var spot=hall.to_global(Vector3(clampf(here.x,-.53,.53),clampf(here.y,1.16,1.65),.09))
@@ -256,20 +264,44 @@ func watch(c,eye: Camera3D,dt: float):
 		if not eye.is_position_in_frustum(spot): return
 	if not c.game.clear_line(eye.global_position,spot): return
 	elapsed+=dt
+	var close_up=1.-smoothstep(.76,2.45,here.z)
 	if night==3:
 		for i in faces.size():
 			var face=faces[i]
 			var tilt=smoothstep(.43+i*.26,.55+i*.26,elapsed)
+			var side=-1. if i==0 else 1.
+			var reach=tilt*close_up
+			var follow=clampf(here.x-side*.38,-.61,.61)
 			face.rotation.z=(.29 if i==0 else -.41)*tilt
-			face.position.y=1.409+(.049 if i==0 else -.068)*tilt
+			face.position.x=side*.381+.142*reach*follow
+			face.position.y=1.409+(.049 if i==0 else -.068)*tilt+clampf(here.y-1.48,-.3,.3)*reach*.25
+			# The three strings of cash lift against gravity toward each cheek.
+			streamers[i].rotation.z=-side*reach*(.48+.16*sin(3.2*elapsed+i))
+			streamers[i].rotation.x=-reach*(.35+.23*cos(3.2*elapsed+i))
 		if knocks==0 and elapsed>.43:
 			c.game.sound.spatial("locker_tap",spot,-14.); knocks=1
 		return
 	if night==4:
 		scene.set_shader_parameter("seconds",elapsed)
 		scene.set_shader_parameter("bow",.72*smoothstep(.3,1.26,elapsed))
+		scene.set_shader_parameter("shadow_x",clampf(here.x,-.79,.79)*.89)
+		scene.set_shader_parameter("pull",smoothstep(.27,1.19,elapsed)*(.39+.37*close_up))
 		if knocks==0 and elapsed>.34:
 			c.game.sound.spatial("bell",spot,-19.); knocks=1
+		return
+	if sealed:
+		# Do not delay the interaction. Stay to see the second knocker
+		# lift and strike in reply, or walk straight through.
+		reply+=dt
+		var swing=Vector2.ZERO
+		for i in 2:
+			var t=reply-.19-.42*i
+			swing[i]=smoothstep(.0,.21,t)*(1.-smoothstep(.21,.31,t))
+			if t>=.31 and answered==i:
+				var pin=Vector3(-.18 if i==0 else .18,1.28,.054)
+				c.game.sound.spatial("locker_tap",hall.to_global(pin),-17.)
+				answered+=1
+		scene.set_shader_parameter("knock",swing)
 		return
 	var climbing=clampf((3.84-here.z)/2.91,0.,1.)
 	progress=maxf(progress,minf(progress+dt*1.7,maxf(climbing,elapsed/4.8)))

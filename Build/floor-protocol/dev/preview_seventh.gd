@@ -46,6 +46,9 @@ func enter(game):
 			get_viewport().push_input(ev,true)
 		for i in 45: await get_tree().physics_frame
 		var p=game.local_player
+		if which==2 and p.inventory.amount("flashlight",p)<1:
+			push_error("The wedding preview needs the second night's flashlight")
+			get_tree().quit(2); return
 		if c.five_day.seventh.night!=which or c.targets[Rite.DOOR].collision_layer!=4 or not p.grounded or c.failure or c.paused or game.ui_block or choices.visible:
 			push_error("Night %d failed to reach the stairs: %s"%[which,[c.five_day.seventh.night,p.grounded,c.failure,c.paused,c.public.five_day.done]])
 			get_tree().quit(2); return

@@ -50,8 +50,35 @@ const PLAYER="""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" wi
 <circle cx="212" cy="288" r="6"/><circle cx="184" cy="287" r="3"/><circle cx="238" cy="287" r="3"/>
 </g></g></svg>"""
 
+# The shadow master is cut from the darker hide. The nail at (60,354)
+# and the centre joint at (201,482) are the two thread anchors on screen.
+const HAND="""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520" width="500" height="650">
+<g stroke="#200e14" stroke-width="8" fill="#29131a" stroke-linejoin="round">
+<path d="M89 -15L357 -15 331 113 301 143 297 187 347 275 370 353 337 418
+ 332 368 310 320 279 296 291 365 267 442 243 478 245 431 239 359 213 312
+ 229 398 211 478 190 509 187 458 176 400 150 313 151 389 121 447 95 474
+ 102 422 111 369 91 279 67 352 27 384 43 313 43 233 104 187 145 167 146 107Z"/>
+<path fill="#9e2c17" d="M60 -13H392L354 116 327 107 304 134 276 123 245 146 205 139
+ 170 148 140 125 108 131 84 111 52 118Z"/>
+<path fill="#55131b" d="M37 68Q200 114 370 40L361 83Q205 151 38 102Z"/>
+</g>
+<g stroke="#edb660" stroke-width="4" fill="none" stroke-linejoin="round">
+<path d="M110 -7L124 73 150 63 166 74 184 59 204 73 220 51 248 68 263 45 289 53 302 32 326 34 342 -12M63 77Q206 115 345 55M61 98Q184 136 354 77"/>
+<path d="M165 157L120 260 153 299M178 153L146 237M292 154L311 255 274 283M279 159L289 225
+ M97 213L59 249 60 295M134 302L134 369 117 407M198 317L213 399 205 446M267 318L277 363 259 411M334 282L356 351 345 380"/>
+<path d="M126 6Q172 14 156 41T133 28Q150 22 151 32M306 8Q290 39 277 19T263 8M184 12L211 40 235 8"/>
+<circle cx="221" cy="224" r="56"/><circle cx="221" cy="224" r="44"/>
+<path d="M220 178Q255 232 220 224Q168 214 220 178 M180 230Q222 183 221 225Q220 260 180 230 M225 266Q180 230 221 225Q259 219 225 266 M263 221Q218 266 221 225Q225 193 263 221"/>
+</g>
+<g stroke="#e7a450" stroke-width="4" fill="#a42113">
+<circle cx="62" cy="265" r="11"/><circle cx="131" cy="366" r="14"/><circle cx="202" cy="397" r="14"/>
+<circle cx="266" cy="360" r="13"/><circle cx="349" cy="336" r="11"/><circle cx="222" cy="226" r="12"/>
+<path d="M32 375L58 310 68 322 61 352Z M103 459L125 401 135 415 124 438Z M194 497L194 435 210 446 208 473Z M250 464L253 408 266 415 264 441Z M339 401L343 351 358 355Z"/>
+</g></svg>"""
+
 static var face: ImageTexture
 static var player: ImageTexture
+static var hand: ImageTexture
 
 static func stock(svg: String) -> ImageTexture:
 	var sheet=Image.new()
@@ -78,9 +105,15 @@ static func quad(parent: Node3D,size: Vector2,at: Vector3,m: Material,key: Strin
 
 static func theatre(parent: Node3D,size: Vector2,at: Vector3,layer=1,preview=false) -> ShaderMaterial:
 	if player==null: player=stock(PLAYER)
+	if hand==null: hand=stock(HAND)
 	var film=ShaderMaterial.new()
 	film.shader=SCREEN
 	film.set_shader_parameter("puppet",player)
+	film.set_shader_parameter("hand",hand)
 	film.set_shader_parameter("preview",preview)
-	quad(parent,size,at,film,"SilkScreen",layer)
+	var silk=quad(parent,size,at,film,"SilkScreen",layer)
+	if not preview:
+		silk.mesh.subdivide_width=56
+		silk.mesh.subdivide_depth=28
+		silk.extra_cull_margin=.26
 	return film

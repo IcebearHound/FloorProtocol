@@ -47,11 +47,7 @@ func floorboards(night: int):
 	for s in [-1.,1.]:
 		for x in [.458,.482,.544]:
 			box(Vector3(s*x,.01,-5.55),Vector3(.012,.005,11.05),Color.WHITE,BORDER)
-	if white:
-		for i in 31:
-			var at=Vector3(sin(i*17.14)*(.58+.48*sin(i*13.21)),.017+i*.00034,-.28-i*.293)
-			coin(at,.087+.034*cos(i*31.15),Basis(Vector3.UP,i*1.36)*Basis(Vector3.RIGHT,-PI*.5))
-	else:
+	if not white:
 		var at=Rite.CUSHION
 		soft(at,Vector3(1.63,.055,1.42),.085,RED,CLOTH)
 		for r in [.51,.552,.595]:
@@ -158,7 +154,6 @@ func streamers(at: Vector3,length: float):
 func memorial(white: bool):
 	pose=Transform3D(Basis.IDENTITY,Vector3(0,0,-11.23))
 	medallion()
-	if not white: double_joy()
 	for s in [-1.,1.]:
 		drape(1.979*s)
 		for x in [1.1,1.42]:
@@ -179,7 +174,6 @@ func rail():
 			var t=i/24.
 			path.append(Vector3(s*t*2.79,.944+.166*t-.284*sin(t*TAU),-8.182-.149*t))
 		sweep(path,.026,RED,THREAD)
-		lantern(Vector3(s*2.087,1.872,-9.736),3.345,.86)
 
 func bouquet():
 	rosette(Vector3.ZERO,.186)
