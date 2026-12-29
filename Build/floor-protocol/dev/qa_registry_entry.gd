@@ -18,6 +18,8 @@ var longest_draw=0
 var previous_stage=""
 var previous_pipelines={}
 var capture_ms=0
+var entry_draw_at=0
+var entry_starts=0
 
 func entry_stage() -> String:
 	var loader=game.campaign_loading
@@ -31,21 +33,43 @@ func pipelines() -> Dictionary:
 
 # Follow actual draws, including the frame on which the curtain disappears.
 # Coroutine resumes can skip that interval or include extra screenshot waits.
+func entry_before_draw():
+	entry_draw_at=Time.get_ticks_msec()
+	entry_starts+=1
+
 func observe_draw():
 	var now=Time.get_ticks_msec()
 	var stage=entry_stage()
 	var counts=pipelines()
-	if now-last_draw>longest_draw:
-		longest_draw=now-last_draw
+	var elapsed=now-last_draw
+	var lighting=game.campaign.home_lighting
+	var key="entry_light" if game.phase=="playing" else "room_lights"
+	var light_peak=lighting.warming and elapsed>measurements.get(key+"_peak_ms",-1)
+	if elapsed>longest_draw or light_peak:
 		var change={}
 		for kind in counts: change[kind]=counts[kind]-previous_pipelines[kind]
-		measurements.longest_frame={"from":previous_stage,"to":stage,"pipeline_delta":change,"capture_ms":capture_ms,"end_ms":now-started}
-	previous_stage=stage; previous_pipelines=counts; capture_ms=0
-	if game.campaign.home_lighting.warming:
-		var key="entry_light" if game.phase=="playing" else "room_lights"
-		var elapsed=now-last_draw
+		var sample={"from":previous_stage,"to":stage,"pipeline_delta":change,"capture_ms":capture_ms,"end_ms":now-started,"elapsed_ms":elapsed}
+		# These are wall intervals, not GPU timestamps. Don't pair signals
+		# if multiple submissions preceded this post-draw callback.
+		if entry_starts==1:
+			sample.before_draw_ms=entry_draw_at-last_draw
+			sample.draw_ms=now-entry_draw_at
+		if light_peak:
+			sample.view_index=measurements.get(key+"_frames",0)+1
+			sample.full_views_before=lighting.warmup_draws
+			var target=game.campaign_loading.staging_view if key=="room_lights" else root
+			if is_instance_valid(target):
+				sample.visible_calls=target.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+				sample.shadow_calls=target.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			measurements[key+"_peak"]=sample
+			measurements[key+"_peak_ms"]=elapsed
+		if elapsed>longest_draw:
+			longest_draw=elapsed
+			measurements.longest_frame=sample
+			measurements.longest_frame_ms=elapsed
+	previous_stage=stage; previous_pipelines=counts; capture_ms=0; entry_starts=0
+	if lighting.warming:
 		measurements[key+"_ms"]=measurements.get(key+"_ms",0)+elapsed
-		measurements[key+"_peak_ms"]=maxi(measurements.get(key+"_peak_ms",0),elapsed)
 		measurements[key+"_frames"]=measurements.get(key+"_frames",0)+1
 	last_draw=now
 	if game.phase=="playing" and not root.disable_3d and not measurements.has("first_visible_draws"):
@@ -199,12 +223,24 @@ func run():
 	var at=Time.get_ticks_msec()
 	last_draw=at
 	previous_stage=entry_stage(); previous_pipelines=pipelines(); capture_ms=0
+	RenderingServer.frame_pre_draw.connect(entry_before_draw)
 	RenderingServer.frame_post_draw.connect(observe_draw)
+	var entered=false
 	if check(is_instance_valid(button) and button.is_visible_in_tree() and press(button),"real Start button accepted a click"):
-		check(await enter(loader,ticket,at)==true,"complete entry inspection")
+		entered=await enter(loader,ticket,at)
+		check(entered==true,"complete entry inspection")
 		check(shared!=null and not shared.thread.is_started() and shared.fault.is_empty() and loader.resources.has_all([loader.FLOOR,loader.PLATFORM]),"shared job joined and both rooms retained")
 		if warm_room: check(loader.resources.get(loader.FLOOR)==warm_room,"entry reuses the exact floor from preload")
+	# Freeze duration and attribution at the same first playable draw. The
+	# subsequent album captures and quality switches have their own timings.
+	RenderingServer.frame_pre_draw.disconnect(entry_before_draw)
 	RenderingServer.frame_post_draw.disconnect(observe_draw)
+	loader.progress.value_changed.disconnect(measure)
+	if entered:
+		await shot("apartment")
+		if "--controls" in args: await control_checks(game.campaign)
+		if "--camera" in args: await camera_checks(game.campaign)
+		if "--profiles" in args: await graphics_checks(game.campaign)
 	print("REGISTRY_ENTRY ",JSON.stringify({"times":measurements,"errors":failures,"regressions":backwards.slice(0,5)}))
 	await close_after_entry()
 
@@ -303,7 +339,6 @@ func enter(loader,ticket: int,at: int):
 	measurements.engine_ms=rendered
 	measurements.play_ms=rendered-started
 	measurements.start_ms=rendered-at
-	measurements.longest_frame_ms=longest_draw
 	if before_facility>=0:
 		measurements.handoff_surface_compiles=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))-before_facility
 	# A blocking final draw can overshoot the deadline after the last poll.
@@ -342,10 +377,6 @@ func enter(loader,ticket: int,at: int):
 		if RenderingServer.get_current_rendering_method()=="forward_plus":
 			var quality=game.render_quality_ticket
 			check(quality!=null and quality.done and quality.report.status=="completed" and quality.report.materials>0,"street quality pass finished before control")
-	await shot("apartment")
-	if "--controls" in OS.get_cmdline_user_args(): await control_checks(c)
-	if "--camera" in OS.get_cmdline_user_args(): await camera_checks(c)
-	if "--profiles" in OS.get_cmdline_user_args(): await graphics_checks(c)
 	return true
 
 func control_checks(c):

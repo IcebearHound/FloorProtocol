@@ -41,8 +41,11 @@
 - `engine_ms`、`play_ms`、`start_ms` 分别从引擎启动、启动场景加载和点击“开始”算到首个可操作画面。`start_ms` 包含最后一次绘制，限时 180 秒。
 - `room_lights_ms` 和 `entry_light_ms` 分别记录点击后室内离屏预热和切换到玩家视角的灯光绘制时间。
 - `room_lights_peak_ms` 和 `entry_light_peak_ms` 记录各阶段最长的单帧等待，`room_lights_frames` 和 `entry_light_frames` 统计实际渲染帧数。GL 在加载画面下分批预热，仍完成原有 8 个完整视角后才交还控制。
+- `longest_frame_ms` 与 `longest_frame` 只统计点击开始到首个可操作画面，不含之后的操作、相册和切画质。比较 `room_lights_peak`、`entry_light_peak` 的视图序号、可见和阴影绘制次数及管线增量。每段只有一次绘制前信号时，`before_draw_ms`（上次绘制后至本次绘制前）与 `draw_ms`（本次绘制前后信号之间）相加等于 `elapsed_ms`。两段都包含等待；截图耗时 `capture_ms` 已包含在内。
 - `handoff_surface_compiles` 统计从准备设施（98%）到首个可操作画面新增的表面管线编译。Forward+ 在街区提交第一批表面前就请求设施灯的阴影模式，避免交接时重新扫描整张地图。
 - `cache` 为空表示现场组装街区。`thermal_read` 表示加载器是否读取了热成像预处理文件。开发预览发现已校验的街区清单与静态输入不符时，会使用现场生成的热成像数据，不再上传依赖旧街区的网格。可在保留旧预处理文件的源码工程中给 `qa_registry_entry.gd` 追加 `--stale-pages` 检查这条路径。
+
+住宅分页索引就绪后，剩余的人物、道具和音视频由同一个线程按顺序读取，暂停或取消在文件之间生效。使用 `--profile-loading` 时，看 `LOAD_SPAN startup_media/batch` 了解整批等待时间，逐文件的 `preload …/reading` 记录工作线程用时。街区分页和热像仍单独计时。`qa_loading_cancel_steps.gd -- --prepared` 中的 `media` 阶段检查暂停、取消及重进。
 
 ## FP5 减少菜单和入住前的脚本读取
 
