@@ -118,4 +118,13 @@ func run():
 	check(c.model.valid(c.model.data),"D4 devices and radio settings remain save-valid")
 	FileAccess.open(output.path_join("persistence-local-devices.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D4 prerequisite fixture; actual phone controls, real optical viewports, physical SpiderBot drive, host rejection and live startup HUD; not full campaign","checks":checks,"failures":failures},"\t"))
 	print("STORY_LOCAL_DEVICES checks=",checks.size()," failures=",failures.size())
-	c.stop(); game.queue_free(); await frames(); await create_timer(.15).timeout; quit(0 if failures.is_empty() else 1)
+	# Exit with the restored live monitor open. GameShutdown retires the
+	# optical views and syncs the renderer before releasing shared materials.
+	if failures.is_empty():
+		game.request_quit()
+		return
+	# A normal game exit returns zero. Preserve the fixture's failure status.
+	game.return_menu()
+	await game.campaign_loading.drain_requests()
+	await frames()
+	quit(1)
