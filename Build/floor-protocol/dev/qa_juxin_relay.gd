@@ -95,6 +95,60 @@ func play_scene():
 		await step(10)
 		await take(KEY_ESCAPE)
 		check(c.handbook.page=="juxin" and c.panel.visible and not tel.camera_app.live and not root.disable_3d,"Esc returns to messages and restores the room")
+	if not await join_at("scans-complete"): return
+	await correspondence()
+
+func chat_button(key: String) -> Button:
+	return c.panel.find_child(key.validate_node_name(),true,false) as Button
+
+func has_reply(message: String) -> bool:
+	var body=c.handbook.phone.apps.chat_body
+	return is_instance_valid(body) and body.find_children("*","Label",true,false).any(func(entry):return entry.text==message)
+
+# Use the same two residents after they exchange codes. The new message
+# typed before the server replies must survive both the ACK and Back.
+func correspondence():
+	var tel=c.handbook.phone
+	var apps=tel.apps
+	var peer=game.players.keys().filter(func(id):return id!=p.peer_id)[0]
+	var thread="peer:"+str(peer)
+	var row="JuxinConversation_"+thread
+	var body="在门口等我。"
+	var draft="还要去拿手电。"
+	var response=c.services.QUICK[1]
+	tel.juxin.go("chat")
+	await step(12)
+	if not await join_at("messages-open"): return
+	if host:
+		if not await wait_for(func():return c.services.unread.get(thread,0)==1 and is_instance_valid(chat_button(row)) and chat_button(row).accessibility_name.contains(body),"private row displays guest text and one unread",12.): return
+		if not await tap_control(chat_button("JuxinUnread"),"unread filter"): return
+		if not check(not chat_button("JuxinConversation_team").is_visible_in_tree(),"private message does not mark the group unread"): return
+		if not await tap_control(chat_button(row),"guest's message"): return
+		if not check(has_reply(body) and not c.services.unread.has(thread),"opening just the sender clears the badge"): return
+		if not await tap_control(chat_button("JuxinEmojiToggle"),"reply drawer"): return
+		var choices=apps.composer.extras.find_children("*","Button",true,false).filter(func(item):return item.text==response)
+		if not check(choices.size()==1,"one matching reply"): return
+		if not await tap_control(choices[0],"answer privately"): return
+	else:
+		if not await tap_control(chat_button(row),"message the host"): return
+		if not check(is_instance_valid(apps.entry) and apps.contact==thread,"direct message composer"): return
+		var field=apps.entry
+		field.grab_focus()
+		field.text=body; field.text_changed.emit(body)
+		field.text_submitted.emit(body)
+		field.text=draft; field.text_changed.emit(draft)
+		if not await wait_for(func():return not apps.pending_drafts.has(thread) and has_reply(body),"server acknowledged the original message",12.): return
+		if not check(field.text==draft and apps.drafts.get(thread)==draft,"the later draft survives the reply acknowledgement"): return
+	if not await wait_for(func():return has_reply(response),"reply visible to both residents",12.): return
+	if not check(c.services.messages.size()==2 and not c.services.unread.has(thread),"each direct message delivered once, no false unread in the open chat"): return
+	await shot("private")
+	if not await tap_control(chat_button("JuxinBack"),"back to the inbox"): return
+	if not await tap_control(chat_button("JuxinConversation_team"),"team thread"): return
+	if not check(not has_reply(body) and not has_reply(response) and apps.entry.text.is_empty(),"no private messages or drafts in group chat"): return
+	if not host:
+		if not await tap_control(chat_button("JuxinBack"),"leave team"): return
+		if not await tap_control(chat_button(row),"reopen host chat"): return
+		check(apps.entry.text==draft,"unsent draft restored only for the host conversation")
 	await join_at("end")
 
 func show_code(kind: String) -> bool:
