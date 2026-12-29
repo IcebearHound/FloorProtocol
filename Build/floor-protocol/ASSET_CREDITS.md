@@ -323,6 +323,8 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 檐雨和叩击拟音使用 OpenAI Sound 生成并剪辑。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 用于值班室雨窗、加载画面的楼窗和首日街角的回声。
 
+“第七声”现场配乐与拟音（`assets/audio/seventh_echo/`）使用 OpenAI Sound 为本项目原创生成。七段立体声配乐分别以送亲队列、逆水、重影、载波、追逐、铁轨与病区弦乐为主题，经剪辑、动态调整和首尾交叠制成循环。木梁、水涡、纸面、磁带、绷裂、钢缆六段拟音按起音与余响拆分，降调后以单声道保存。
+
 ## 槐荫里 · 住宅与随身物品
 
 `assets/fieldwork/` 中的原画和材质由 OpenAI 图像生成工具为本项目制作。场景中的五金、布面、机身和读数分别由游戏网格与实时状态组成。

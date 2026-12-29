@@ -35,6 +35,7 @@ class Chapter extends Node:
 	func line() -> Dictionary: return {}
 
 class Listener extends Node3D:
+	var peer_id=7
 	var monitor=false
 	var hidden=false
 	var downed=false
@@ -76,6 +77,7 @@ func run():
 			interactions()
 			feedback()
 			await rooms()
+			await incidents()
 			await score()
 	room.free()
 	await process_frame
@@ -108,6 +110,15 @@ func catalogue():
 	for key in ["at_the_door","dead_circuit"]+Sound.Wall.THEMES:
 		var loop=sound.music_streams.get(key)
 		check(loop is AudioStreamOggVorbis and loop.loop and loop.get_length()>40. and loop.resource_path in warmed,"prewarmed music loop: "+key)
+	for key in Sound.Echo.THEMES:
+		var stream=sound.music_streams.get(key)
+		check(stream is AudioStreamOggVorbis and stream.loop and stream.get_length()>30. and stream.resource_path in warmed,"incident loop: "+key)
+	for key in Sound.Echo.TEXTURES:
+		var clip=sound.samples.get(key)
+		check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>1. and clip.resource_path in warmed,"incident cut: "+key)
+	for key in Sound.Echo.CUES:
+		var cue=Sound.Echo.CUES[key]
+		check(sound.music_streams.has(cue[0]) and (cue[2]=="" or cue[2] in Sound.Echo.TEXTURES),"incident sources: "+key)
 	var accent=sound.music_sting.stream
 	check(accent is AudioStreamOggVorbis and not accent.loop and accent.resource_path in warmed and sound.music_sting.bus=="Music","one-shot string accent on the music bus")
 	var rain=load("res://assets/audio/registry_rain/eaves.ogg")
@@ -252,6 +263,71 @@ func rooms():
 	f.event="D1-02"; f.done={}; sound.update_music(.1); wall.delay=0.; sound.update_music(.1)
 	room.phase="menu"; sound.update_music(.1)
 	check(not wall.playing and wall.episode.is_empty(),"return to menu clears the room")
+	room.phase="playing"
+
+func incidents():
+	var listener=room.local_player
+	var f={"version":preload("res://scripts/campaign/five_day_rules.gd").VERSION,"event":"D1-02","done":{},"world":{}}
+	chapter.public={"stage":"home","five_day":f}
+	sound.music_duck_left=0.
+	sound.update_music(.1)
+	var cut=sound.echo.cut
+	sound.spatial("other_inside",listener.global_position+Vector3.RIGHT*17.)
+	sound.update_music(.1)
+	check(sound.echo.cue=="" and not cut.playing,"remote parcel does not change the local score")
+	sound.spatial("other_inside",listener.global_position+Vector3.RIGHT)
+	sound.update_music(.35)
+	check(sound.music_a.stream==sound.music_streams.negative and sound.music_a.bus=="Music" and not sound.wall.playing,"the parcel changes the score within one beat")
+	check(cut.playing and cut.stream==sound.samples.crease and cut.bus=="SFX","one cut on the effects bus")
+	var take=cut.get_stream_playback()
+	sound.effect("other_peel")
+	sound.update_music(.01)
+	check(take==cut.get_stream_playback(),"successive parcel sounds do not restart the cut")
+	chapter.paused=true; sound.update_music(.4)
+	chapter.paused=false; sound.update_music(.4)
+	check(not cut.playing and sound.music_a.stream==sound.music_streams.negative,"pause does not replay the cut")
+	sound.update_music(7.)
+	check(sound.echo.cue=="" and sound.music_a.stream==sound.music_streams.plaster,"release to the underlying chapter")
+	f.event="D2-02"; f.done={"load":true}
+	sound.update_music(.42)
+	check(sound.echo.cue=="listen" and sound.music_a.stream==sound.music_streams.carrier and not cut.playing,"no cut on entering a loaded scene")
+	var level=sound.music_a.volume_db
+	sound.duck_for_cue("door_knock",.5); sound.update_music(.1)
+	check(sound.music_a.volume_db<=level-8.9,"the real door remains audible")
+	sound.music_duck_left=0.
+	f.event="D3-02"; f.done={}; f.world={"clinic":{"bed_crossing":false}}
+	sound.update_music(.1)
+	f.world.clinic.bed_crossing=true; sound.update_music(.4)
+	check(sound.music_a.stream==sound.music_streams.suture and cut.playing and cut.stream==sound.samples.rend,"empty bed crosses the line")
+	room.campaign_loading.busy=true; sound.update_music(.12)
+	room.campaign_loading.busy=false; sound.update_music(.12)
+	check(not cut.playing and sound.echo.cue=="silk","resuming mid-crossing is silent at the cut")
+	f.world.clinic.bed_clear=true; sound.update_music(.12)
+	check(sound.music_a.stream==sound.music_streams.triage,"ward bed resumes after the gurney")
+	f.event="D5-06"; f.world={"hatch_struggle":{"grabbed":false}}
+	sound.update_music(.4)
+	check(sound.music_a.stream==sound.music_streams.rail,"hatch under pressure")
+	f.world.hatch_struggle.grabbed=true; sound.update_music(.4)
+	check(sound.music_a.stream==sound.music_streams.peristalsis,"a real grip raises the pulse")
+	var tap=AudioEffectCapture.new()
+	tap.buffer_length=1.
+	var bus=AudioServer.get_bus_index("Music")
+	var slot=AudioServer.get_bus_effect_count(bus)
+	AudioServer.add_bus_effect(bus,tap)
+	for key in Sound.Echo.THEMES:
+		var stream=sound.music_streams[key]
+		sound.music_a.stop(); sound.music_b.stop()
+		sound.music_a.stream=stream; sound.music_a.volume_db=-16.
+		sound.music_a.play(stream.get_length()-.14)
+		tap.clear_buffer()
+		await mixed(tap,.37)
+		var frames=tap.get_buffer(tap.get_frames_available())
+		var peak=0.
+		for sample in frames: peak=maxf(peak,maxf(absf(sample.x),absf(sample.y)))
+		check(frames.size()>1000 and peak>.0001 and peak<.34 and sound.music_a.get_stream_playback().get_loop_count()>0,"incident wrap: "+key)
+	AudioServer.remove_bus_effect(bus,slot)
+	room.phase="menu"; sound.update_music(.1)
+	check(sound.echo.cue=="" and not cut.playing and sound.music_a.stream==sound.music_streams.register,"clear the scene on exit")
 	room.phase="playing"
 
 func score():

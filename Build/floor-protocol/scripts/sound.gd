@@ -3,6 +3,8 @@ signal skill_check_cue(kind: String)
 const Hearing=preload("res://scripts/nearby_sounds.gd")
 const Wall=preload("res://scripts/through_wall.gd")
 var wall: Wall
+const Echo=preload("res://scripts/seventh_echo.gd")
+var echo=Echo.new()
 var bearings: Control
 const EnemyVoices=preload("res://scripts/enemy_voices.gd")
 var enemies=EnemyVoices.new()
@@ -74,6 +76,7 @@ static func effects(ids: Array) -> Dictionary:
 	paths.merge(preload("res://scripts/shoe_contact.gd").paths())
 	paths.merge(preload("res://scripts/after_run.gd").paths())
 	paths.merge(Wall.effects())
+	paths.merge(Echo.paths(Echo.TEXTURES))
 	paths.merge(EnemyVoices.paths())
 	paths.merge(preload("res://scripts/campaign/guest_foley.gd").paths())
 	for key in ["throat","teeth","wash","shutter","drag","squall","tangle","draw","spit","drip","chest","joists","filament","parcel"]:
@@ -99,6 +102,7 @@ static func tracks() -> Dictionary:
 	paths.at_the_door="res://assets/audio/behind07/at_the_door.ogg"
 	paths.dead_circuit="res://assets/audio/behind07/dead_circuit.ogg"
 	for theme in Wall.THEMES: paths[theme]=Wall.ROOT+theme+".ogg"
+	paths.merge(Echo.paths(Echo.THEMES))
 	return paths
 
 static func startup_streams() -> Array:
@@ -145,6 +149,7 @@ func _ready():
 	music_sting.bus="Music"
 	music_sting.stream=load(BOW_SNAP)
 	add_child(music_sting)
+	echo.mount(self)
 	music_a.volume_db=-70
 	music_b.volume_db=-70
 	drone=AudioStreamPlayer.new()
@@ -180,7 +185,7 @@ func _exit_tree():
 			voice.stop()
 			voice.stream=null
 	voices.clear(); effect_pool.clear(); spatial_pool.clear()
-	for player in [music_a,music_b,music_sting,wall]:
+	for player in [music_a,music_b,music_sting,wall,echo.cut]:
 		if is_instance_valid(player):
 			player.stop()
 			player.stream=null
@@ -422,6 +427,9 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
+	# Only accepted effects and spatial cues within the listening radius
+	# reach this hook; a distant peer cannot score a private apparition.
+	echo.hear(key)
 	if key=="cheek_slap" or key.begins_with("strike_") or key.begins_with("safe07_"): music_duck_left=maxf(music_duck_left,duration+.25)
 	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","lift_seal","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
@@ -466,6 +474,8 @@ func music_selection() -> Dictionary:
 		var tense=p.exposure>=55 or p.captured or game.monsters.nearest_distance(p.position)<7 or (game.state.get("mimic_active",false) and p.position.distance_to(game.state.mimic)<8)
 		var area=game.world.layout.at(p.position).id
 		var metro=is_instance_valid(game.subway) and game.subway.enabled and p.position.z>28
+		selection.metro=metro
+		selection.area=area
 		selection.track=facility_music(area,tense,float(game.state.get("remaining",999)),metro,metro and game.state.get("metro",{}).get("stage","")=="ambush")
 		selection.db=-26.0 if selection.track in ["tense","lockdown"] else -32.0 if metro else -30.0
 	return selection
@@ -495,15 +505,18 @@ func update_music(delta: float):
 	music_duck_left=maxf(0.0,music_duck_left-delta)
 	var selection=music_selection()
 	var mode=str(selection.track)
-	var desired=Wall.recording(selection)
+	var previous=echo.cue
+	echo.advance(game,selection,delta)
+	var incident=selection.has("recording")
+	var desired=selection.recording if incident else Wall.recording(selection)
 	if not music_streams.has(desired): return
 	if desired!=pending_music: pending_music=desired; pending_time=0.0
 	else: pending_time+=delta
-	var urgent=selection.context!=music_context or mode in ["tense","lockdown"]
+	var ambient_only=Echo.ambient(previous) and Echo.ambient(echo.cue)
+	var urgent=selection.context!=music_context or mode in ["tense","lockdown"] or not ambient_only
 	# Immediate danger/lifecycle cues; require stable location for ambient changes.
 	if music_a.stream!=music_streams[desired] and (urgent or pending_time>=2.5 or music_mode==""):
 		music_clock=0
-		music_mode=mode
 		var old=music_a
 		music_a=music_b
 		music_b=old
@@ -513,6 +526,7 @@ func update_music(delta: float):
 			music_a.stream=music_streams[desired]
 			music_a.volume_db=-70
 			music_a.play()
+	if music_a.stream==music_streams[desired]: music_mode=mode
 	music_context=selection.context
 	var c=game.campaign
 	var chapter=is_instance_valid(c) and c.active and game.phase=="playing"
@@ -520,7 +534,7 @@ func update_music(delta: float):
 	# Raise the new underscores out of the room tone without raising the
 	# bow accent, dialogue or monitor bed. Keep the post-escape valley.
 	var gain=0.
-	if selection.has("event") and not c.public.five_day.get("failed",false):
+	if not incident and selection.has("event") and not c.public.five_day.get("failed",false):
 		match mode:
 			"shadows": gain=9.
 			"dark","tense": gain=6.
@@ -533,15 +547,22 @@ func update_music(delta: float):
 		if c.paused: target=-55.0
 	if is_instance_valid(game.reception) and game.reception.talking: target-=7.0
 	var clue=music_duck_left>0 or preload("res://scripts/dialogue/qwen_voice.gd").active_players>0
+	if selection.has("event") and c.five_day is RefCounted:
+		var speech=c.five_day.media.speech
+		clue=clue or (is_instance_valid(speech) and speech.playing and not speech.stream_paused)
 	if clue: target-=9.0
 	# Let actual nearby movement cut through while the operator looks at a screen.
 	var monitor=game.phase=="playing" and is_instance_valid(game.local_player) and game.local_player.monitor
 	if monitor: target-=5
 	update_sting(selection,chapter and c.paused,target,delta)
 	var quiet=chapter and not clue and not monitor and not game.ui_block and hush<.05 and c.actions.talking.is_empty()
-	wall.advance(self,selection,quiet,delta)
+	wall.advance(self,selection,quiet and not incident,delta)
+	var attenuation=target-float(selection.db)
+	echo.accent(self,selection,attenuation,delta)
+	if incident and not (chapter and c.paused): target=float(selection.level)+attenuation
 	if quiet and not c.paused: target+=gain
-	var attack=120. if mode=="tense" else 48.
+	# Short apparitions can end before a normal room fade has opened.
+	var attack=184. if incident else 120. if mode=="tense" else 48.
 	music_a.volume_db=move_toward(music_a.volume_db,target,delta*attack)
-	music_b.volume_db=move_toward(music_b.volume_db,-70,delta*30)
+	music_b.volume_db=move_toward(music_b.volume_db,-70,delta*(54. if incident else 30.))
 	if music_b.volume_db<=-69 and music_b.playing: music_b.stop()
