@@ -1,0 +1,158 @@
+shader_type spatial;
+render_mode specular_schlick_ggx;
+#include "res://shaders/paving_joint.gdshaderinc"
+
+// One local metre grid across the stock MultiMeshes, new returns, stair
+// treads and threshold. Remove the large chapter offset in the vertex stage.
+uniform vec3 origin_m;
+uniform mat3 to_clinic;
+uniform sampler2D aggregate : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D lime : source_color, repeat_enable, filter_linear_mipmap;
+varying vec3 site;
+varying vec3 facing;
+
+void vertex() {
+	mat3 axes=to_clinic*mat3(MODEL_MATRIX);
+	site=axes*VERTEX+to_clinic*(MODEL_MATRIX[3].xyz-origin_m);
+	facing=normalize(axes*NORMAL);
+}
+
+float strip(float delta,float radius,float px) {
+	return (1.-smoothstep(radius-px,radius+px,abs(delta)))*min(1.,radius*1.41/px);
+}
+
+void fragment() {
+	vec2 p=abs(facing.y)>.7 ? site.xz : vec2(abs(facing.x)>.7 ? site.z : site.x,site.y);
+	vec2 dx=dFdx(p),dy=dFdy(p);
+	vec2 footprint=max(abs(dx)+abs(dy),vec2(.0004));
+	vec2 px=.53*footprint;
+	float major=max(px.x,px.y);
+	float detail=(1.-smoothstep(.014,.059,major))*(1.-smoothstep(12.,31.,length(VERTEX)));
+	float layer=floor((site.y+.24)/3.2);
+	float h=site.y-layer*3.2;
+	bool lobby=layer<.5;
+	bool lab=layer>.5 && layer<1.5;
+	bool board=COLOR.a>.9;
+	bool ceiling=board && h>2.3;
+	vec3 colour=COLOR.rgb*COLOR.rgb;
+	vec3 dye=lobby ? vec3(.066,.23,.199) : (lab ? vec3(.084,.202,.305) : vec3(.142,.244,.176));
+	float rough=.524;
+	float metal=0.;
+	float ao=1.;
+	float chip=0.;
+	float bloom=0.;
+	if(detail>0.) {
+		vec2 f=vec2(.823);
+		vec3 inclusion=textureGrad(aggregate,p*f,dx*f,dy*f).rgb;
+		if(OUTPUT_IS_SRGB) inclusion*=inclusion;
+		chip=(inclusion.g-.445)*detail;
+	}
+	if(COLOR.a>.12 && detail>0.) {
+		vec2 f=vec2(.202,.183);
+		vec3 patches=textureGrad(lime,p*f,dx*f,dy*f).rgb;
+		if(OUTPUT_IS_SRGB) patches*=patches;
+		bloom=(patches.g-.49)*detail;
+	}
+	float relief=chip*.0011;
+	if(board && abs(facing.y)<.7) {
+		colour=vec3(.284,.315,.293);
+		rough=.706;
+	} else if(ceiling) {
+		// Satin tees over acoustic panel edges, aligned through each room.
+		vec2 gap=abs(fract(p/.6+.5)-.5)*.6;
+		float bar=max(strip(gap.x,.009,px.x),strip(gap.y,.009,px.y));
+		float shadow=max(strip(gap.x,.015,px.x),strip(gap.y,.015,px.y));
+		colour=vec3(.731,.738,.684)*(1.-.22*shadow+.12*bar+.23*chip);
+		relief+=bar*.0017;
+		rough=.842-.267*bar;
+	} else if(board) {
+		// Fine brass separators in poured terrazzo. The two-metre bays
+		// continue across the tube of the stair and every former tile seam.
+		float seam,rim,wear;
+		joint_profile(fract(p*.5),footprint,vec2(2.),seam,rim,wear);
+		float x=abs(p.x),z=abs(p.y);
+		float inner=lobby ? 2. : 4.;
+		float door=lobby ? min(abs(p.y+5.),abs(p.y-1.)) : abs(z-5.);
+		float opening=1.-smoothstep(-px.y,px.y,door-(lobby ? .5 : .87));
+		float side_door=lobby ? 1.-smoothstep(-px.x,px.x,abs(x-8.7)-1.02) : 0.;
+		float outer=min(12.-x,10.-z);
+		float partition=abs(x-inner);
+		float wing=abs(p.y-(lobby ? 1.97 : 0.));
+		float aisle=partition;
+		if(lobby && p.y>1.97) aisle=10.;
+		if(door<(lobby ? .5 : .87)) aisle=10.;
+		if(x>inner && side_door<.5) aisle=min(aisle,wing);
+		float toe=1.-smoothstep(.078,.336,min(outer,aisle));
+		float inset=strip(outer-.308,.047,major);
+		float margin=strip(outer-.375,.006,major);
+		if(lobby && p.y>9. && x<1.89) { inset=0.; margin=0.; toe=0.; }
+		float lane=strip(x-inner+.316,.041,px.x)*(1.-opening);
+		float tracer=strip(x-inner+.379,.005,px.x)*(1.-opening);
+		float zone=mix(.19,.04,smoothstep(.04,.99,10.-z));
+		float line=max(inset,lane*(1.-smoothstep(9.57,9.65,z)));
+		float gold=max(seam,max(margin,tracer*(1.-smoothstep(9.57,9.65,z))));
+		vec3 stone=lab ? vec3(.472,.513,.494) : vec3(.53,.518,.435);
+		if(x>inner && (!lobby || p.y<1.97)) stone=mix(stone,dye,.09);
+		colour=mix(stone,dye,line*.875);
+		colour*=1.+1.14*chip+.46*bloom-.109*toe-.064*wear+.043*rim-zone*.172;
+		colour=mix(colour,vec3(.463,.339,.164),gold*.83);
+		metal=.49*gold;
+		rough=.463+.23*chip+.24*bloom+.128*toe-.083*gold;
+		ao-=.132*toe;
+		relief+=.00048*rim-.00078*seam;
+		// Flush transfer plates rather than another plane over the door.
+		float saddle=strip(partition,.079,px.x)*opening;
+		float groove=strip(abs(partition)-.053,.0045,px.x)*opening;
+		if(lobby) {
+			saddle=max(saddle,strip(wing,.083,px.y)*side_door);
+			groove=max(groove,strip(wing-.051,.0045,px.y)*side_door);
+			float entry=1.-smoothstep(1.875-px.x,1.875+px.x,x);
+			saddle=max(saddle,strip(p.y-9.939,.061,px.y)*entry);
+			groove=max(groove,strip(abs(p.y-9.939)-.032,.006,px.y)*entry);
+		}
+		float warning=strip(p.y+8.192,.035,px.y);
+		if(layer<1.5) warning=max(warning,strip(p.y+1.008,.035,px.y));
+		warning*=1.-smoothstep(1.19-px.x,1.19+px.x,x);
+		if(lobby && p.y< -5.) warning=0.;
+		colour=mix(colour,dye*.78,warning);
+		colour=mix(colour,vec3(.31,.351,.33)*(1.-.59*groove+.66*chip),saddle);
+		rough=mix(rough,.364+.18*groove,saddle);
+		metal=mix(metal,.48,saddle);
+		relief-=groove*.001;
+	} else if(COLOR.a>.69) {
+		// Flush 40 mm contrasting nosing, textured in the direction of
+		// the tread. It never creates a second walking height.
+		float rib=strip(abs(fract(p.y/.008+.5)-.5)*.008,.00149,px.y);
+		colour*=1.-.157*rib+.54*chip;
+		relief-=rib*.00084;
+		rough=.643;
+	} else if(COLOR.a>.49) {
+		float foot=1.-smoothstep(.12,.31,h);
+		float rail=1.-smoothstep(.015,.127,1.02-h);
+		colour*=1.-.172*foot-.187*rail+.33*bloom;
+		colour=mix(colour,vec3(.581,.62,.53),strip(h-.904,.009,px.y));
+		rough=.47;
+	} else if(COLOR.a>.12) {
+		colour*=1.+chip*.89+bloom*.35;
+		if(COLOR.a<.3) {
+			float heel=1.-smoothstep(.012,.112,mod(p.y+1.2,.34));
+			colour*=.986-.16*heel;
+			rough=.559;
+		} else {
+			rough=.712;
+			ao=.90;
+		}
+	} else {
+		metal=COLOR.r>.77 ? .08 : .54;
+		rough=.388+chip*.18;
+	}
+	vec3 vx=dFdx(VERTEX),vy=dFdy(VERTEX);
+	vec3 slope=vx*dFdx(relief)/max(dot(vx,vx),1e-8)+vy*dFdy(relief)/max(dot(vy,vy),1e-8);
+	NORMAL=normalize(NORMAL-clamp(slope,vec3(-.123),vec3(.123)));
+	colour=clamp(colour,vec3(.016),vec3(.91));
+	ALBEDO=OUTPUT_IS_SRGB ? sqrt(colour) : colour;
+	ROUGHNESS=clamp(rough,.256,.914);
+	METALLIC=metal;
+	AO=ao;
+	SPECULAR=.305;
+}

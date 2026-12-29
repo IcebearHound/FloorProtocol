@@ -240,7 +240,14 @@ func inspect_grades():
 	line("B02 east verge",Vector3(-92.56,0,39),Vector3(-90.29,-.16,39))
 	line("B02 tree strip",Vector3(-88,.15,2.43),Vector3(-88,0,4))
 	line("B02 north bank",Vector3(-88,-.16,-4.53),Vector3(-88,.15,-2.43))
-	line("B01 hospital lobby",Vector3(-80.65,.15,-47.6),Vector3(-80.65,0,-46.412))
+	var sill=map.get_node("Buildings/B01").position+Vector3.FORWARD*10.
+	line("B01 hospital lobby",Vector3(sill.x,.15,-47.6),sill)
+	for x in [-1.51,.17,1.51]:
+		line("B01 open sill",sill+Vector3(x,0,-.003),sill+Vector3(x,0,.003),30)
+	var ward_frame=Frame.relative(map,map.get_node("Buildings/B01"))
+	for h in [3.2,6.4]:
+		for x in [-1.59,1.59]:
+			line("B01 landing to gallery",ward_frame*Vector3(x,h,-8.63),ward_frame*Vector3(x,h,.44),118)
 	line("B03 diner",Vector3(-93,-.0033,-61.2),Vector3(-93,.15,-58.46))
 	line("B04 laundry",Vector3(-47.25,.1344,-67),Vector3(-47.25,.15,-60.9))
 	line("B04 door sill",Vector3(-47.25,.1344,-68.93),Vector3(-47.25,.1344,-68.89),40)

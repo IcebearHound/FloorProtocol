@@ -116,6 +116,8 @@ func check_street(lighting):
 			await shot("clinic-entry",home.to_local(ward.to_global(Vector3(6.91,1.7,17.46))),home.to_local(ward.to_global(Vector3(.2,3.05,10.))))
 			await shot("clinic-ferry",home.to_local(ward.to_global(Vector3(-4.9,1.61,6.45))),home.to_local(ward.to_global(Vector3(-4.9,1.72,2.02))))
 			await shot("clinic-doors",home.to_local(ward.to_global(Vector3(.07,1.54,2.83))),home.to_local(ward.to_global(Vector3(2.,1.32,.98))))
+			await shot("clinic-threshold",home.to_local(ward.to_global(Vector3(1.09,1.34,11.44))),home.to_local(ward.to_global(Vector3(-.16,.06,9.51))))
+			await shot("clinic-inlay",home.to_local(ward.to_global(Vector3(.53,4.76,-9.21))),home.to_local(ward.to_global(Vector3(-.11,2.78,-7.16))))
 			await shot("clinic-stair-edge",home.to_local(ward.to_global(Vector3(-.62,2.97,-3.7))),home.to_local(ward.to_global(Vector3(-1.83,3.33,-9.5))))
 			await shot("clinic-second-landing",home.to_local(ward.to_global(Vector3(.13,4.77,4.63))),home.to_local(ward.to_global(Vector3(0,4.94,9.9))))
 			await shot("clinic-diagnostics",home.to_local(ward.to_global(Vector3(1.21,4.83,3.31))),home.to_local(ward.to_global(Vector3(4.17,4.55,5.16))))
@@ -176,6 +178,43 @@ func check_clinic(ward,cladding: Array):
 			if tile.get_meta("hospital_source_part","")=="Tile_Wall_Window" and tile.get_active_material(1)==shared: matched+=1
 	check(matched==48 and shared in cladding,"all three clinic floors use the same weathered glass")
 	check_ward_walls(ward.get_parent(),sills.multimesh,shared)
+	check_clinic_deck(ward.get_parent(),upper)
+
+func check_clinic_deck(house: Node3D,upper: Node3D):
+	var hall=house.get_node("ClinicFloor")
+	var stairs=upper.get_node("ClinicSteps")
+	var finish=hall.material_override
+	var tiled=0
+	for part in upper.find_children("*Batch","MultiMeshInstance3D",true,false):
+		if part.material_override==finish: tiled+=part.multimesh.instance_count
+	check(hall.mesh.get_surface_count()==1 and stairs.mesh.get_surface_count()==1
+		and stairs.material_override==finish and tiled==450 and finish.get_shader_parameter("origin_m").is_equal_approx(house.global_position),
+		"lobby and open flights share their datum with the four original upper tile batches")
+	var ground=TriangleMesh.new()
+	ground.create_from_faces(hall.mesh.get_faces())
+	check(on_deck(ground,Vector3(1.64,0,9.991)) and on_deck(ground,Vector3(-8.7,0,1.97))
+		and ground.intersect_segment(Vector3(0,2.3,-3.8),Vector3(0,2.7,-3.8)).is_empty()
+		and not ground.intersect_segment(Vector3(2.06,2.3,-3.8),Vector3(2.06,2.7,-3.8)).is_empty(),
+		"flush lobby and side passage; ceiling stops at the original well")
+	var faces=TriangleMesh.new()
+	faces.create_from_faces(stairs.mesh.get_faces())
+	var treads=0
+	var joints=0
+	for level in 2:
+		for i in 20:
+			var y=level*3.2+(i+1)*.16
+			var front=-1.2-i*.34
+			if on_deck(faces,Vector3(-1.08,y,front-.031)) and on_deck(faces,Vector3(0,y,front-.172)) and on_deck(faces,Vector3(1.08,y,front-.334)): treads+=1
+		var landing=(level+1)*3.2
+		for x in [-1.59,1.59]:
+			for z in [-8.39,-8.002,-7.998,-1.206,-1.194,-.007]:
+				if on_deck(faces,Vector3(x,landing,z)): joints+=1
+		check(not on_deck(faces,Vector3(.02,landing,-4.56)),"no false floor in stairwell "+str(level+1))
+	check(treads==40 and joints==24,"all 40 rises, inset nosings and both edges of all four returns share their physical heights")
+
+func on_deck(faces: TriangleMesh,at: Vector3) -> bool:
+	var hit=faces.intersect_segment(at+Vector3.UP*.025,at-Vector3.UP*.025)
+	return not hit.is_empty() and hit.position.distance_to(at)<.001
 
 func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
 	var decks=[house,house.get_node("HospitalUpper/Floor2"),house.get_node("HospitalUpper/Floor3")]
@@ -249,7 +288,7 @@ func check_optics(lighting):
 			if not house.is_ancestor_of(node): continue
 			var row=thermal.entries.get(node.get_instance_id())
 			if row and is_instance_valid(row.proxy) and row.proxy.mesh==node.mesh: current+=1
-		check(current==73,"prepared thermal camera sees all three wall runs and 70 replacement casings, not stale tile geometry")
+		check(current==75,"prepared thermal camera sees three walls, floors, stairs and all 70 replacement casings")
 	var lamps=c.neighborhood_environment.lamps
 	var optics=[c.map.get_node("Atmosphere/StreetAir"),lamps.halos]+lighting.memory.dust.values()
 	optics.append_array(c.map.get_node("Buildings/B01/WardRails").get_children())

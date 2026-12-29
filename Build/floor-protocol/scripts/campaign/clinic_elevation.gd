@@ -36,6 +36,7 @@ static func steps(map: Node3D) -> Array:
 	# survey and the casing cache alive until the last floor is dressed.
 	jobs.append(func(): site.install(house))
 	for level in 3: jobs.append(func(): site.line_floor(map,house,level))
+	jobs.append(preload("res://scripts/campaign/clinic_deck.gd").apply.bind(map,house))
 	return jobs
 
 static func rail(map: Node3D):

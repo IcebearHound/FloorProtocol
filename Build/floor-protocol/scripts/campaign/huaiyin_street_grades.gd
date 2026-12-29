@@ -246,14 +246,19 @@ static func courts(map: Node3D,grades: Node3D):
 
 static func hospital(map: Node3D,grades: Node3D,tile: Material):
 	# The former entrance box climbed from soil, underneath the raised walk.
-	map.get_node("Buildings/B01/HospitalUpper/AccessibleEntrance").free()
+	var clinic=map.get_node("Buildings/B01")
+	clinic.get_node("HospitalUpper/AccessibleEntrance").free()
+	# Keep full precision at the open threshold. Snapping the surveyed
+	# north face to millimetres left a fine line of soil in the doorway.
+	var sill=clinic.position.z-10.
+	var turnout=lerpf(WALK,BASE,(sill+47.6)/2.5)
 	var walk=Paving.new()
-	walk.along_z(-92.6484,-68.6484,-47.6,-46.412,WALK,0)
-	walk.along_x(-68.6484,-66.06,-46.412,-26.412,0,WALK)
-	walk.quad(Vector3(-68.6484,WALK,-47.6),Vector3(-66.06,WALK,-47.6),Vector3(-66.06,WALK,-46.412),Vector3(-68.6484,0,-46.412))
+	walk.along_z(-92.6484,-68.6484,-47.6,sill,WALK,0)
+	walk.along_x(-68.6484,-66.06,sill,-26.412,0,WALK)
+	walk.quad(Vector3(-68.6484,WALK,-47.6),Vector3(-66.06,WALK,-47.6),Vector3(-66.06,WALK,sill),Vector3(-68.6484,0,sill))
 	walk.along_z(-133.56,-94.2484,-47.6,-45.1,WALK,BASE)
-	walk.patch(-94.2484,-92.6484,-47.6,-46.412,WALK,WALK,0,lerpf(WALK,BASE,1.188/2.5))
-	walk.patch(-94.2484,-92.6484,-46.412,-45.1,lerpf(WALK,BASE,1.188/2.5),0,0,BASE)
+	walk.patch(-94.2484,-92.6484,-47.6,sill,WALK,WALK,0,turnout)
+	walk.patch(-94.2484,-92.6484,sill,-45.1,turnout,0,0,BASE)
 	walk.along_x(-94.2484,-92.6484,-45.1,-26.412,BASE,0)
 	walk.triangle(Vector3(-94.2484,BASE,-26.412),Vector3(-92.6484,0,-26.412),Vector3(-92.6484,BASE,-24.812))
 	walk.along_z(-92.6484,-70.2484,-26.412,-24.812,0,BASE)
