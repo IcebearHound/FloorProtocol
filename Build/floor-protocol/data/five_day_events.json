@@ -1585,7 +1585,7 @@
         {
           "id": "escape",
           "station": "home_door",
-          "title": "避开三个人的视线，躲好十秒",
+          "title": "甩开追你的伪人，躲好十秒",
           "needs": [
             "open"
           ],

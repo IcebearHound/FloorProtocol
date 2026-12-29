@@ -1548,7 +1548,9 @@ func move_actors(delta: float):
 		var body=actor_node(key,state)
 		body.can_jump=bool(state.chasing)
 		var destination=body.global_position
-		if state.has("door_hunt"): chase(key,body,state,delta)
+		if state.has("door_hunt"):
+			if state.chasing: chase(key,body,state,delta)
+			else: Hunt.move_inside(self,body,state,delta)
 		elif Hunt.returning(self,body,state,delta): pass
 		elif invitation.move(key,body,state,delta): pass
 		elif refuge.move(key,body,state,delta): pass
@@ -1837,6 +1839,10 @@ func chase(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		air.delivery.print_label(self,body,state,delta)
 	if state.has("door_hunt") and c.wardrobe.cabinets.intercept(key,body,state,delta): return
 	body.can_jump=true
+	# The garage step fits the guard's normal stride. Vaulting it at
+	# pursuit speed would carry the guard over the person at the handle.
+	if state.get("door_hunt","")=="hall_door" and body.global_position.x<c.door_pivot("hall_door").global_position.x:
+		body.max_step=.48; body.can_jump=false
 	body.pursuit.follow(self,body,state,delta)
 
 func chase_travel(body: CharacterBody3D,goal: Vector3,delta: float):

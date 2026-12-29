@@ -140,7 +140,7 @@ func receipt():
 	key(KEY_E)
 	await step(127)
 	await take("slit")
-	var hunt=c.model.data.five_day.world.door_hunts.get("home_door",{})
+	var hunt=w.Hunt.for_player(c.model.data,p.peer_id)
 	print("DELIVERY_SHUT ",c.aim()," open=",c.model.flag("home_door_open")," cover=",hunt.get("mode","")," t=",hunt.get("seconds",0)," pos=",actor.global_position)
 	if not check(not c.model.flag("home_door_open") and not c.public.five_day.done.has("escape") and row.chasing and hunt.get("mode","")=="corner","a physical barrier starts cover but does not end the hunt"): return
 	check(roll.line.is_empty() and not is_instance_valid(roll.stage) and p.health>=78 and p.impact.kind.is_empty(),"paper retracts, no second contact through the door")

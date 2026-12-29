@@ -44,11 +44,9 @@ func clear_exit(p,at: Vector3,hunter: String="") -> bool:
 	var query=p.motion_guard.query(at); query.collision_mask=11
 	var excluded=[p.get_rid()]
 	if not hunter.is_empty():
-		for hunt in c.model.data.five_day.world.door_hunts.values():
-			if int(hunt.target)!=p.peer_id: continue
-			for member in hunt.keys:
-				var body=c.five_day.actors.get(member)
-				if is_instance_valid(body): excluded.append(body.get_rid())
+		for member in c.five_day.Hunt.pursuers(c,p.peer_id):
+			var body=c.five_day.actors.get(member)
+			if is_instance_valid(body): excluded.append(body.get_rid())
 	query.exclude=excluded
 	return p.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 func exit_yaw(p,cabinet) -> float:

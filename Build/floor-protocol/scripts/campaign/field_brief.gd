@@ -166,7 +166,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("breach"): return ["查看车库内门","后门玻璃碎了。\n车库那头也响了一声。"]
 			return ["查明夜里异响","刚加固的是门框。\n老周说能从碎玻璃旁够到锁。"]
 		"D4-01":
-			if d.has("open") and not d.has("escape"): return ["躲开三个人","别让任何一个人看见你。\n躲好十秒再出来。"]
+			if d.has("open") and not d.has("escape"): return ["甩开追兵","被盯上的人各自躲满十秒。\n别当着追你的人进柜。"]
 			if d.has("slit"):
 				if not d.has("callback"): return ["核实入户检查","三人已经走远。\n今天的工单，社区能查。"]
 				return ["核对三人的来路","社区没派人来。门前录像里，\n他们从哪边过来的？"]

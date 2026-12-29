@@ -29,6 +29,9 @@ func wrong_door():
 	await capture_endpoint("admit")
 	for tick in 2400:
 		if c.failure: break
+		if p.downed:
+			await abandon_downed()
+			break
 		await step()
 		var cue=c.survival.close_call
 		if not separate and cue.caption.is_visible_in_tree() and c.icon_hints.is_visible_in_tree() and "关门" in c.prompt.text:
@@ -82,7 +85,7 @@ func wrong_door():
 		await step()
 	await capture_endpoint("shut")
 	f=c.public.five_day
-	if not check(f.done.has("escape") and not c.public.flags.get("home_door_open",false),"ten seconds behind the real closed leaf elude all three visitors"): return
+	if not check(f.done.has("escape") and not c.public.flags.get("home_door_open",false),"ten seconds behind the real closed leaf elude the assigned pursuer"): return
 	if not check(c.five_day.Rules.primary(c.five_day.Rules.tasks(c.public)).id=="slit","shade next instead of the computer"): return
 	check(c.five_day.Rules.tasks(c.public,"phone").any(func(task):return task.id=="callback"),"the call is still available to a teammate")
 
@@ -94,8 +97,9 @@ func open_door(take: String) -> bool:
 	dispatched_key(KEY_E); dispatched_key(KEY_E,false)
 	await step(23)
 	var members=c.five_day.group_visit.members()
-	if not check(members.size()==3 and c.public.flags.get("home_door_open",false) and members.all(func(k):return c.model.data.five_day.world.actors[k].chasing),"the door opens to three actual intruders"): return false
-	if not check(p.impact.left>0 and p.health==before-25 and members.all(func(k):return int(c.model.data.five_day.world.actors[k].target)==p.peer_id),"one opening, one portrait, one hit for three pursuers"): return false
+	var rows=c.model.data.five_day.world.actors
+	if not check(members.size()==3 and c.public.flags.get("home_door_open",false) and members.filter(func(k):return rows[k].has("entry_slot") and rows[k].target==0 and not rows[k].chasing).size()==2,"two visitors head inside without a target"): return false
+	if not check(p.impact.left>0 and p.health==before-25 and members.filter(func(k):return rows[k].chasing and int(rows[k].target)==p.peer_id).size()==1,"one opening, one portrait, one pursuer for a lone resident"): return false
 	if not check(c.five_day.Rules.primary(c.five_day.Rules.tasks(c.public)).id=="escape" and c.handbook.destination().is_empty(),"no navigation back into the chase"): return false
 	return true
 

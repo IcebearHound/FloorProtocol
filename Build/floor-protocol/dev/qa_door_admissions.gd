@@ -28,17 +28,47 @@ func break_sight():
 	stand(upper.exit_position(),upper.view_yaw())
 	p.impact.release()
 	w.Hunt.tick(w,9.99)
-	var hunt=c.model.data.five_day.world.door_hunts.get("home_door",{})
+	var hunt=w.Hunt.for_player(c.model.data,p.peer_id)
 	if not check(hunt.get("mode","")=="corner" and hunt.seconds>=9.98,"a true floor and wall keep the target out of sight"): return
 	w.Hunt.tick(w,.011)
 	check(c.model.flag("home_door_open") and c.model.data.five_day.world.door_hunts.is_empty(),"no latch or return to handle required")
+
+# Distinguish the porch (included in the home AABB) from the real foyer.
+# Stand at the handle so a shortcut through the player or the swinging leaf
+# would also show up as lost clearance.
+func check_entry(keys: Array):
+	var rows=c.model.data.five_day.world.actors; var spare=keys.filter(func(k):return not rows[k].chasing)
+	if not check(spare.size()==2 and spare.all(func(k):return rows[k].has("entry_slot") and rows[k].target==0),"both spare visitors have a route, not a player"): return
+	var porch=c.Layout.home_point(c,"Visitor"); var inside=c.Layout.home_point(c,"EntryInside")
+	var inward=inside-porch; inward.y=0; inward=inward.normalized()
+	var closest=INF; var spacing=INF; var quiet=true
+	for i in 134:
+		await step()
+		for k in keys:
+			var at=w.actors[k].global_position
+			closest=minf(closest,p.global_position.distance_to(at))
+			for other in keys:
+				if other!=k: spacing=minf(spacing,at.distance_to(w.actors[other].global_position))
+		for k in spare:
+			if rows[k].chasing or rows[k].target!=0 or rows[k].has("tell"): quiet=false
+		if i==65: await take("group-threshold")
+		if spare.all(func(k):return not rows[k].has("entry_slot")): break
+	print("GROUP_ENTRY closest=",closest," spacing=",spacing," inside=",spare.map(func(k):return w.actors[k].global_position-inside))
+	check(quiet and p.health>=75.,"no second admission, swing or retarget from an entrant")
+	check(closest>.55 and spacing>.45,"visitors pass through the opening without walking through the camera or each other")
+	for k in spare:
+		var at=w.actors[k].global_position
+		check(not rows[k].has("entry_slot") and (at-porch).dot(inward)>1.55 and c.residential_space.inside_home(c,at),k+" walks into the foyer before the pursuit is over")
+	if visual:
+		await face(w.actors[spare[1]].global_position+Vector3.UP*1.38)
+		await take("group-foyer")
 
 func story(event: String,keys: Array):
 	await prepare(event)
 	var rows=c.model.data.five_day.world.actors
 	for i in keys.size():
 		var key=keys[i]; var actor=w.actor_node(key,rows[key])
-		actor.global_position=c.Layout.home_point(c,"Visitor")+Vector3((i-1)*.6,0,.1)
+		actor.global_position=w.group_visit.waiting_point(i) if event=="D4-01" else c.Layout.home_point(c,"Visitor")+Vector3(-.6,0,.1)
 		rows[key].phase="waiting"
 	if not await at_door(): return
 	c.actions.begin("visitor")
@@ -50,13 +80,14 @@ func story(event: String,keys: Array):
 	key(KEY_E)
 	await step(3)
 	var f=c.model.data.five_day
-	if not check(p.health==75. and p.restrained() and f.done.has("open") and keys.all(func(k):return rows[k].chasing and rows[k].target==p.peer_id),event+" one bite for the whole encounter"): return
+	if not check(p.health==75. and p.restrained() and f.done.has("open") and keys.filter(func(k):return rows[k].chasing and rows[k].target==p.peer_id).size()==1,event+" the sole resident has one attacker"): return
 	check(keys.filter(func(k):return rows[k].has("tell")).size()==1,event+" only one attacker plays the admission cue")
 	check(w.Hunt.replaces_objective(c.public,999) and w.Hunt.for_player(c.public,999).is_empty(),"no false door route or personal warning for a bystander")
 	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
-	check(c.model.save_game() and copy.load_game(c.model.save_path) and copy.data.five_day.world.door_hunts.home_door.keys.size()==keys.size(),"active hunt survives a normal save and load")
+	check(c.model.save_game() and copy.load_game(c.model.save_path) and copy.data.five_day.world.door_hunts.home_door.keys.size()==keys.size() and copy.data.five_day.world.door_hunts.home_door.tracks.size()==1,"active hunt survives a normal save and load")
 	w.Hunt.begin(w,"home_door",keys)
 	check(p.health==75.,"a repeated open decision cannot strike twice")
+	if event=="D4-01": await check_entry(keys)
 	break_sight()
 	if event=="D1-03":
 		check(f.event=="D1-04" and not rows.aunt.chasing and not f.branches.get("broken_window",false),"aunt advances to call without window damage")
@@ -143,7 +174,113 @@ func late_doors():
 		guarded_handle(w.refuge.DOORS[side],key_name,"siege_wait",w.refuge.OUTSIDE[side])
 		if not failed.is_empty(): return
 
+# A deterministic physics drill for the shared, narrow entrances. Use
+# original collision bodies and door motion; no steering or damage doubles.
+func simulate_party(door: String,keys: Array,people: Array):
+	var d=c.model.data; var rows=d.five_day.world.actors
+	var spacing=INF; var closest=INF
+	var assigned=keys.map(func(k):return rows[k].target)
+	var spares=keys.filter(func(k):return not rows[k].chasing)
+	check(people.all(func(member): return member.health==75. and assigned.count(member.peer_id)==1),door+" assigns each resident exactly once")
+	check(spares.size()==keys.size()-people.size() and spares.all(func(k):return rows[k].has("entry_slot") and not rows[k].has("tell")),door+" sends just the remaining visitors through")
+	c.public=c.model.public_view()
+	for frame in 252:
+		d.total_time+=1./60.
+		for member in people: member.impact.tick(member,1./60.)
+		c.update_doors(1./60.)
+		w.Hunt.tick(w,1./60.)
+		w.move_actors(1./60.)
+		for k in keys:
+			var at=w.actors[k].global_position
+			for member in people: closest=minf(closest,at.distance_to(member.global_position))
+			for other in keys:
+				if other!=k: spacing=minf(spacing,at.distance_to(w.actors[other].global_position))
+		await step()
+	print("DOOR_PARTY ",door," residents=",people.size()," spacing=",spacing," camera=",closest)
+	check(spacing>.45 and closest>.5,door+" keeps visitors and cameras apart")
+	check(keys.map(func(k):return rows[k].target)==assigned and people.all(func(member):return member.health==50.),door+" only each assigned pursuer can land a follow-up")
+	var hinge=c.door_pivot(door).global_position
+	for k in spares:
+		var at=w.actors[k].global_position
+		var inside=at.x>hinge.x+.3 if door=="hall_door" else at.z<hinge.z-.3
+		check(inside and not rows[k].has("entry_slot") and not rows[k].chasing and not rows[k].has("tell"),k+" physically crossed "+door+" without attacking")
+
+func reset_party(door: String):
+	var f=c.model.data.five_day
+	for row in f.world.actors.values(): row.phase="left"
+	f.world.door_hunts={}; f.done.erase("escape")
+	p.impact.release(); p.hurt_until=0.; p.health=100.
+	w.set_door(door,false)
+	c.public=c.model.public_view(); c.update_doors(2.)
+	await step(2)
+
+func front_party(mates: int):
+	await reset_party("home_door")
+	var f=c.model.data.five_day; f.done.open=true; f.branches.visitors="open"
+	var keys=w.group_visit.members()
+	for i in keys.size():
+		var at=w.group_visit.waiting_point(i)
+		w.spawn_actor(keys[i],i,at-c.ORIGIN,"waiting")
+		var actor=w.actor_node(keys[i],f.world.actors[keys[i]])
+		actor.global_position=at; actor.pursuit.reset()
+	var inside=c.Layout.home_point(c,"EntryInside")
+	stand(inside,PI)
+	var people=[p]
+	for i in mates:
+		var guest=preload("res://scripts/player.gd").new()
+		guest.game=game; guest.peer_id=600+i; guest.health=100.; guest.process_mode=Node.PROCESS_MODE_DISABLED
+		game.add_child(guest); guest.global_position=inside+Vector3(1.45+i*1.2,0,-.15)
+		game.players[guest.peer_id]=guest; people.append(guest)
+	w.group_visit.effect("D4-01","open",{"id":p.peer_id})
+	await simulate_party("home_door",keys,people)
+	for guest in people.slice(1):
+		guest.hidden=true; guest.hide_key="home_wardrobe"; guest.hide_cabinet={"phase":"inside"}
+	w.Hunt.tick(w,9.99)
+	check(f.world.door_hunts.home_door.tracks.size()==people.size(),"no early group escape")
+	w.Hunt.tick(w,.02)
+	check(not f.done.has("escape") and w.Hunt.valid(f.world) and f.world.door_hunts.home_door.tracks.keys()==["group_0"],"the guests are safe, but the opening resident is still pursued")
+	for guest in people.slice(1):
+		game.players.erase(guest.peer_id); guest.queue_free()
+	break_sight()
+	check(f.done.has("escape") and w.Hunt.valid(f.world) and keys.all(func(k):return f.world.actors[k].phase=="leaving"),"the last escape releases the entire group")
+
+func guarded_party(door: String):
+	await reset_party(door)
+	var f=c.model.data.five_day; var shutter=door=="garage_front"
+	f.world.intrusion={"shutter_broken":false,"inner_broken":false}
+	var keys=["intruder_0","intruder_1","intruder_2"]
+	for i in keys.size():
+		var post=w.Space.point(c,"A02",Vector3(-17.2+i*.65,.15,-18.25) if shutter else Vector3(-13.6-i*.7,.57 if i==0 else .15,-25.6))
+		var k=keys[i]; w.spawn_actor(k,i,post,"shutter" if shutter else "inner")
+		var row=f.world.actors[k]; row.room=i; row.leg=0
+		var actor=w.actor_node(k,row); actor.position=post; actor.max_step=.48; actor.precise_steps=true
+		actor.pursuit.reset()
+	stand(c.ORIGIN+w.Space.point(c,"A02",Vector3(-16.5,.15,-20.3) if shutter else Vector3(-12,.57,-25.6)),0.)
+	w.set_door(door,true,p.peer_id)
+	w.Hunt.opened(w,door)
+	await simulate_party(door,keys,[p])
+	var upper=c.wardrobe.cabinets.rig("cabinet_housea_upper")
+	stand(upper.exit_position(),upper.view_yaw())
+	w.Hunt.tick(w,10.)
+	check(f.world.door_hunts.is_empty() and keys.all(func(k): return f.world.actors[k].has("hunt_post") and not f.world.actors[k].chasing),"all three guards resume their route")
+
+func party_drill():
+	await prepare("D4-01")
+	if not await at_door(): return
+	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
+	game.set_process(false); c.set_process(false)
+	for mates in [1,2]:
+		await front_party(mates)
+		if not failed.is_empty(): return
+	var f=c.model.data.five_day
+	f.history.append("D4-01"); f.event="D4-03"; c.model.data.day=4
+	for door in ["garage_front","hall_door"]:
+		await guarded_party(door)
+		if not failed.is_empty(): return
+
 func receipt():
+	if "--party" in OS.get_cmdline_user_args():
+		await party_drill(); return
 	await story("D1-03",["aunt"])
 	if not failed.is_empty(): return
 	await story("D4-01",["group_0","group_1","group_2"])

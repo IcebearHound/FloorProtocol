@@ -78,7 +78,7 @@ func build_register():
 
 func settle(delta: float,state: Dictionary,asked: bool,speaking: bool):
 	var phase=state.phase
-	on_porch=not state.get("chasing",false) and phase in ["waiting","persuading","pen_stopped","side_look"]
+	on_porch=not state.has("door_hunt") and not state.get("chasing",false) and phase in ["waiting","persuading","pen_stopped","side_look"]
 	if paper: paper.visible=on_porch
 	if pen: pen.visible=on_porch
 	if not on_porch: return

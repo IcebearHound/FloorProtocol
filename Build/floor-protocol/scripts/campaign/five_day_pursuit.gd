@@ -99,7 +99,10 @@ func follow(w,body,state: Dictionary,delta: float):
 	# Pursue between swings but stop short of the camera. A visitor
 	# queued behind another cannot reach through their shoulders.
 	var waiting=seen and not body.hopping and c.model.data.five_day.event=="D4-01" and w.group_visit.crowded(body,target)
-	if waiting or (seen and present_target(c,body,target,1.6) and (now-float(state.hit_at)>COOLDOWN or offer.distance<=1.05)):
+	# If the intended victim is already within reach, do not close the
+	# last half-metre through a different resident's camera on cooldown.
+	var ready=seen and not waiting and present_target(c,body,target,1.6)
+	if waiting or (ready and (now-float(state.hit_at)>COOLDOWN or offer.distance<=1.05 or (state.has("door_hunt") and w.Hunt.resident_ahead(c,body,target.global_position)))):
 		var to=target.global_position-body.global_position
 		if Vector2(to.x,to.z).length()>.02: body.rotation.y=atan2(to.x,to.z)
 		stop(body); return

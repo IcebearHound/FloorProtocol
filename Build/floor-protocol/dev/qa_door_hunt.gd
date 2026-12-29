@@ -100,7 +100,7 @@ func pulled_out():
 	check(not c.model.data.five_day.done.has("escape") and c.model.data.five_day.world.door_hunts.is_empty() and not c.model.data.five_day.world.actors.fake_courier.chasing,"a solo execution ends the chase without advancing the story")
 
 func stay_inside(row: Dictionary):
-	var hunt=c.model.data.five_day.world.door_hunts.home_door
+	var hunt=w.Hunt.for_player(c.model.data,p.peer_id)
 	for tick in 200:
 		if p.hide_cabinet.get("phase","")=="inside": break
 		if hunt.seconds>0: check(false,"entering never counts toward the ten seconds"); return

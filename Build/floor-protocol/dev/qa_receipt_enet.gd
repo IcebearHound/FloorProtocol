@@ -53,12 +53,14 @@ func run():
 	peek.request(remote,"open","visitor")
 	check(w.Hunt.victim(w,"home_door")==p,"farther active eye beats the opener")
 	host.model.data.flags.home_door_open=true
+	await check_party(w,a,p,b)
+	peek.request(remote,"open","visitor")
 	w.Hunt.begin(w,"home_door",["fake_courier"])
 	w.Hunt.begin(w,"home_door",["fake_courier"])
-	var hunt=f.world.door_hunts.home_door
+	var hunt=w.Hunt.for_player(host.model.data,remote)
 	check(w.Hunt.valid(f.world),"valid ongoing encounter")
 	var corrupt=f.world.duplicate(true)
-	corrupt.door_hunts.home_door.seconds=-1.
+	corrupt.door_hunts.home_door.tracks.fake_courier.seconds=-1.
 	check(not w.Hunt.valid(corrupt),"invalid cover is rejected on load")
 	corrupt=f.world.duplicate(true)
 	corrupt.door_hunts.home_door.keys.append("missing")
@@ -66,7 +68,7 @@ func run():
 	address.print_label(w,actor,state,.1)
 	await sync(true)
 	check(guest.public.inbreath.receipt.id==remote and guest.public.inbreath.receipt.paid>0.,"the paper and the eye have the same owner")
-	check(not guest.public.five_day.world.door_hunts.home_door.has("token") and hunt.token==host.member_tokens[remote],"public state never contains the private binding")
+	check(not w.Hunt.for_player(guest.public,remote).has("token") and hunt.token==host.member_tokens[remote],"public state never contains the private binding")
 	check(b.impact.kind=="receipt" and p.health==78 and b.health==78 and a.health==100 and not a.restrained(),"one forced face on the guest, no spillover")
 	for body in [p,b]: body.impact.tick(body,1.2)
 	host.model.data.total_time+=1.61
@@ -85,7 +87,7 @@ func run():
 	actor.pursuit.follow(w,actor,state,.01)
 	check(state.target==remote and actor.pursuit.offer.is_empty(),"closer visible host cannot steal the chase or take a swing")
 	await sync()
-	check(b.impact.kind.is_empty() and guest.public.five_day.world.door_hunts.home_door.seconds>9.98 and not guest.public.inbreath.has("receipt"),"no replay on an ordinary snapshot")
+	check(b.impact.kind.is_empty() and w.Hunt.for_player(guest.public,remote).seconds>9.98 and not guest.public.inbreath.has("receipt"),"no replay on an ordinary snapshot")
 	door.collision_layer=0
 	await physics_frame; await physics_frame
 	w.Hunt.tick(w,.01)
@@ -110,10 +112,94 @@ func run():
 	print("RECEIPT_ENET ",checks," failures=",failed)
 	finish()
 
+# Use the same two live peers and the real lens lease. No client gets to
+# select a pursuer, restart somebody else's clock or replay the opening.
+func check_party(w,a,p,b):
+	var f=host.model.data.five_day; var original=f.world
+	f.world=original.duplicate(true); f.event="D4-01"; f.done.open=true
+	var keys=["group_0","group_1","group_2"]; var rows=f.world.actors
+	for i in keys.size():
+		w.spawn_actor(keys[i],i,Vector3.ZERO,"waiting")
+		var actor=Courier.new(); host.game.add_child(actor); w.actors[keys[i]]=actor
+	w.group_visit.c=host; w.group_visit.w=w
+	w.group_visit.effect("D4-01","open",{"id":1})
+	w.group_visit.effect("D4-01","open",{"id":1})
+	await sync(true)
+	var hunt=f.world.door_hunts.home_door
+	check(w.Hunt.valid(f.world) and hunt.tracks.size()==2 and rows.group_0.target==remote and rows.group_2.target==1,"the eye and opener each get a different attacker")
+	check(a.health==75 and p.health==75 and b.health==75 and a.restrained() and b.restrained(),"both local screens get exactly one contact")
+	check(not rows.group_1.chasing and rows.group_1.target==0 and rows.group_1.has("entry_slot") and not rows.group_1.has("tell"),"the spare visitor walks in without a victim or a strike")
+	var sent=guest.public.five_day.world.door_hunts.home_door
+	check(sent.tracks.size()==2 and sent.tracks.values().all(func(t):return not t.has("token")) and hunt.tracks.group_0.token==host.member_tokens[remote],"neither private binding travels over ENet")
+	var invalid=f.world.duplicate(true)
+	invalid.door_hunts.home_door.tracks.group_2.target=remote
+	invalid.actors.group_2.target=remote
+	check(not w.Hunt.valid(invalid),"even a matching actor and clock cannot double-book a resident")
+	for resident in [p,a,b]: resident.impact.release()
+	for c in [host,guest]:
+		c.survival.hunt_warning.present(c,c.game.local_player,true)
+		check(c.survival.hunt_warning.visible,"every marked local player gets the hide warning")
+	# One pursuer is around a corner. Both the other pursuer and the
+	# unassigned entrant are in plain view next to the cabinet.
+	w.actors.group_0.position.z=-30.
+	w.Hunt.tick(w,3.)
+	check(w.Hunt.witness(w,p).is_empty() and w.Hunt.witness(w,a)=="group_2","only your own pursuer can witness your entry")
+	a.hidden=true; a.hide_key="home_wardrobe"; a.hide_cabinet={"phase":"inside"}
+	w.Hunt.tick(w,6.99)
+	await sync()
+	var corner=w.Hunt.for_player(guest.public,remote); var cabinet=w.Hunt.for_player(host.public,1)
+	check(corner.mode=="corner" and corner.seconds>9.98 and cabinet.mode=="cabinet" and absf(cabinet.seconds-6.99)<.01,"owner-specific cover and independent times survive an ordinary snapshot")
+	w.Hunt.reset_cover(host,1)
+	w.Hunt.tick(w,.02)
+	w.Hunt.begin(w,"home_door",keys)
+	await sync()
+	check(not rows.group_0.chasing and rows.group_0.target==0 and rows.group_2.chasing and rows.group_2.target==1 and hunt.tracks.size()==1,"one escape neither ends the group nor reallocates a target")
+	check(not f.done.has("escape") and w.Hunt.valid(f.world) and w.Hunt.for_player(guest.public,remote).is_empty() and w.Hunt.for_player(host.public,1).seconds<.03,"the cleared resident stays safe; the remaining clock is theirs alone")
+	guest.survival.hunt_warning.present(guest,b,true)
+	check(not guest.survival.hunt_warning.visible and a.health==75 and b.health==75,"the cleared guest loses the cue and cannot be attacked again on re-open")
+	a.hidden=false; a.hide_key=""; a.hide_cabinet={}
+	check_full_roster(w,hunt.keys,a,p)
+	# Drain the second group's reliable impacts before releasing the screens.
+	await sync(true)
+	for key in keys:
+		w.actors[key].queue_free(); w.actors.erase(key)
+	f.world=original; f.event="D2-01"; f.done.erase("open")
+	for resident in [p,a,b]:
+		resident.impact.release(); resident.health=100.; resident.hurt_until=0.
+	for resident in [p,a]: host.vitals.remember(resident)
+	await sync(true)
+
+func check_full_roster(w,keys,a,p):
+	var world=host.model.data.five_day.world; var rows=world.actors
+	# Two more host-side roster entries: a third target and a farther bystander.
+	var extra=[]
+	for i in 2:
+		var resident=preload("res://scripts/player.gd").new()
+		resident.game=host.game; resident.peer_id=2+i if remote>3 else 4+i; resident.health=100.
+		host.game.add_child(resident); resident.position=Vector3(0,0,1.1+i*3.)
+		host.game.players[resident.peer_id]=resident; extra.append(resident)
+	world.door_hunts.clear()
+	for k in keys: w.spawn_actor(k,0,Vector3.ZERO,"waiting")
+	w.visitors.peek.request(remote,"open","visitor")
+	w.Hunt.begin(w,"home_door",keys)
+	check(keys.map(func(k):return rows[k].target)==[remote,1,extra[0].peer_id] and w.Hunt.valid(world),"eye first, then increasing door distance, including the third independent target")
+	check(p.health==50 and a.health==50 and extra[0].health==75 and extra[1].health==100 and w.Hunt.for_player(host.model.data,extra[1].peer_id).is_empty(),"only three of four residents are hit and marked")
+	extra[0].downed=true; w.Hunt.tick(w,0.)
+	check(not rows[keys[2]].chasing and rows[keys[2]].target==0 and rows[keys[0]].chasing and rows[keys[1]].chasing and extra[1].health==100,"a downed target ends just that pursuit, without hand-off to a bystander")
+	for resident in extra:
+		host.game.players.erase(resident.peer_id); resident.queue_free()
+	# A save made before one-to-one assignment has one clock for all three.
+	world.door_hunts.home_door={"keys":keys,"task":"escape","target":remote,"token":host.member_tokens[remote],"mode":"corner","seconds":4.}
+	for k in keys: rows[k].chasing=true; rows[k].target=remote
+	check(w.Hunt.valid(world),"a pre-split group save still loads")
+	w.Hunt.restore(w)
+	check(w.Hunt.valid(world) and w.Hunt.for_player(host.model.data,remote).seconds==4. and not rows.group_1.chasing and not rows.group_2.chasing and p.health==50 and a.health==50,"legacy cover is retained, with no new impact or extra pursuer")
+
 func check_pull(actor,p,b):
 	# Exercise the production host session and network pose, leaving only
 	# cabinet geometry to the physical-map test. Miss one live drag frame.
 	host.elevator.c=host # Downing stores the real exit in the member record.
+	host.five_day.underground.c=host
 	var cabinet=host.wardrobe.cabinets
 	p.hidden=true; p.hide_key="home_wardrobe"; p.hide_yaw=PI
 	p.hide_return=p.position+Vector3.FORWARD; p.collision_mask=0
