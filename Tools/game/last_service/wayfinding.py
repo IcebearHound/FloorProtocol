@@ -249,6 +249,10 @@ def render():
         s['map_'+atlas]=const('map_key',source)
         cuts['map_'+atlas]=const('map_key','CUTS')
     for which,names in s.items():
+        # The two final scans are source artwork. They share crop keys but
+        # not the letterpress, and are never overwritten by a type change.
+        if which in ('zones','pathways'):
+            continue
         rows=cuts[which]
         cols=len(names)//(len(rows)-1)
         width={887:1774,1122:1402,1254:1254}[rows[-1]]

@@ -21,7 +21,14 @@ def carbon_sign(key,p,w,pad=.012):
     h=w*(sh-12)/(sw-12)
     if pad:
         press('Steel',ALLOY,V(p)-Z*(pad+.003),(w+pad*2,h+pad*2,2*pad),pad,pad*.3)
-    panel('Counterfoil',WHITE,p,(w,h),carbon.uv(key),(5,3))
+    if key in ('log','copy','ruler'):
+        panel('Counterfoil',WHITE,p,(w,h),carbon.uv(key),(5,3))
+    else:
+        rows = [0,173,343,513,683,844,1024]
+        row,col = divmod([s[0] for s in carbon.PLATES].index(key), 2)
+        trim = ((col*768+4)/1536,(rows[row]+4)/1024,
+                (col*768+764)/1536,(rows[row+1]-4)/1024)
+        panel('Transom',WHITE,p,(w,h),trim,(5,3))
 
 
 def copy(atlas,p,w):

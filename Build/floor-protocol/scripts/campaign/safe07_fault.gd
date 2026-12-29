@@ -82,8 +82,9 @@ func install(chapter):
 	var floor_root=bays.get_parent() if bays else game.world
 	for insert in get_tree().get_nodes_in_group(&"safe07_enamel"):
 		if not floor_root.is_ancestor_of(insert): continue
-		var lamp=insert.material_override as StandardMaterial3D
-		if lamp.emission_enabled: strips[lamp]=lamp.emission_energy_multiplier
+		var lamp=insert.material_override
+		if lamp is ShaderMaterial: strips[lamp]=lamp.get_shader_parameter("backlight")
+		elif lamp.emission_enabled: strips[lamp]=lamp.emission_energy_multiplier
 	var audio=game.sound
 	if not audio.spatial_pool.is_empty() and not audio.samples.has("safe07_trip"):
 		audio.samples.safe07_trip=Sound.contact(true)
@@ -107,7 +108,12 @@ func _exit_tree():
 		branch.item.erase("backup_tint")
 	for light in downlights:
 		if is_instance_valid(light[0]): light[0].light_energy=light[1]
-	for mat in strips: mat.emission_energy_multiplier=strips[mat]
+	dim_rails(1.)
+
+func dim_rails(factor: float):
+	for mat in strips:
+		if mat is ShaderMaterial: mat.set_shader_parameter("backlight",strips[mat]*factor)
+		else: mat.emission_energy_multiplier=strips[mat]*factor
 
 func crossed(age: float,at: float) -> bool:
 	# Don't drain a queue of historic cues after a late packet or load.
@@ -186,7 +192,7 @@ func follow(s: Dictionary,age: float):
 	var dim=smoothstep(.04,.19,t)*(1.-ramp)
 	var standby=smoothstep(1.,1.62,t)
 	for light in downlights: light[0].light_energy=light[1]*lerpf(1.,.58*standby,dim)
-	for mat in strips: mat.emission_energy_multiplier=strips[mat]*lerpf(1.,.29*standby,dim)
+	dim_rails(lerpf(1.,.29*standby,dim))
 
 static func casting() -> ArrayMesh:
 	# Enamel sounder, slatted grille and a ribbed glass beacon under a

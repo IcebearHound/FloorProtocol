@@ -55,7 +55,9 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 & $blender -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1 -P .\Tools\game\last_service\mill.py -- checkpoint observation reprography stairwell induction
 ```
 
-导视牌、门牌和路线图图例由 wayfinding.py 从 safe07_signs.gd、safe07_print.gd 和 safe07_map_key.gd 的裁切表与词条重绘。图标以 24 格钢印绘制，编号与左右、背面的箭头分开排字。更改词条时请保持矩形顺序与交互引用一致。
+导视采用 ImageGen 为本作绘制的成品底片，直接随工程保存。`printing/zones.png` 是十六块门牌，`pathways.png` 是双向灯箱。楼层、梯号、接待、互锁、底联和空白搪瓷坯分别在 `assets/last_service/check_{levels,stair,fascia,interlock,transom,rail}.png`。接待与互锁的切线在 `checkpoint.py`；底联的切线由 `induction.py` 与 `safe07_carbon.gd` 共用。更换图版时要同步两端裁切位置。
+
+其余房间吊牌用 `check_legend.gdshader` 把分开的字模和图标印在八款搪瓷坯上，左右、背面的箭头分别排字。`wayfinding.py` 只印字模与图例，不覆盖上述底片。换字时保留原来的交互键和图集顺序。
 
 ### 竖向剖面与留置底联
 

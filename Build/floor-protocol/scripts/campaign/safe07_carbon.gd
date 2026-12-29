@@ -49,10 +49,10 @@ func install(map: Node3D,world):
 			if mesh.name.begins_with("LS_"): mesh.visibility_range_end=24.
 
 static func clipping(index: int) -> Rect2i:
-	return Rect2i((index%2)*1024+6,floori(index/2.)*214+6,1012,202)
+	return Press.tile([0,768,1536],[0,173,343,513,683,844,1024],index)
 
 static func sign_face(parent: Node3D,at: Vector3,angle: float,index: int,w: float):
-	return Press.face(parent,at,Vector2(w,w*202./1012.),"counterfoil",clipping(index),Basis(Vector3.UP,angle),.41)
+	return Press.face(parent,at,Vector2(w,w*202./1012.),"transom",clipping(index),Basis(Vector3.UP,angle),.41)
 
 func baffle():
 	var pivot=Basis(Vector3.UP,PI*.5)
@@ -243,7 +243,7 @@ func display(game):
 	panel.position.y=WEST.y+offset*2.945
 	var label=5 if file.has("knock") and not file.has("opened") else 4
 	if label!=visible_notice:
-		Press.change(notice,"counterfoil",clipping(label),.31)
+		Press.change(notice,"transom",clipping(label),.31)
 		visible_notice=label
 	if file.has("knock"): audio.play(game,file.knock,"desk_knock",WEST+Vector3.UP*1.419,-3.)
 	if file.has("opened"):
@@ -300,7 +300,7 @@ func file_lift(game,file: Dictionary,t: float):
 func desk_action(game,file: Dictionary,t: float):
 	var index=10 if file.get("choice")=="withdraw" else 11 if file.has("choice") else 3
 	if index!=shown:
-		Press.change(slip,"counterfoil",clipping(index),.37)
+		Press.change(slip,"transom",clipping(index),.37)
 		shown=index
 	for i in 2:
 		var progress=.0

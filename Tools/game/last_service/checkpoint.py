@@ -13,13 +13,42 @@ YELLOW = 'ffbb30'
 INNER, OUTER = 1.76, 6.75
 
 
+# Original 1536 x 1024 ImageGen lightbox sheet. The aluminium channels
+# are unequal: take the trims from the scan, not a sixth of the height.
+COVERS = ('desk', 'seal', 'audio', 'guard', 'enter', 'leave', 'hall',
+          'lift', 'wait', 'service', 'hatch', 'office')
+
+
+def lightbox(key):
+    j,i = divmod(COVERS.index(key), 2)
+    seams = [0, 172, 343, 512, 681, 843, 1024]
+    return ((i*768+4)/1536, (seams[j]+4)/1024,
+            (i*768+764)/1536, (seams[j+1]-4)/1024)
+
+
+CAUTION = {
+    'A': (0,0,417,722), 'B': (417,0,835,722), 'rules': (835,0,1254,722),
+    'bar': (0,722,1254,852), 'track': (0,852,1254,973),
+    'step': (0,973,1254,1099), 'valve': (0,1099,1254,1254)
+}
+
+
 def sign(key, p, width, backing=True):
     """Flush vitreous enamel or an insert in a separate light box."""
     _, _, w, h = CUT[key]
     height = width * (h-10) / (w-10)
+    if key == 'rules':
+        height = .633
     if backing:
         press('Steel', ALLOY, V(p)-Z*.015, (width+.029, height+.029, .029), .017, .004)
-    panel('Registry', WHITE, p, (width, height), uv(key), (4, 2))
+    if key in CAUTION:
+        a,b,c,d = CAUTION[key]
+        trim = ((a+3)/1254,(b+3)/1254,(c-3)/1254,(d-3)/1254)
+        panel('Interlock', WHITE, p, (width, height), trim, (4,2))
+    elif key in COVERS:
+        panel('Fascia', WHITE, p, (width, height), lightbox(key), (4, 2))
+    else:
+        panel('Registry', WHITE, p, (width, height), uv(key), (4, 2))
 
 
 def rim(m, c, sections, n=5, uv_box=None):
@@ -172,7 +201,7 @@ def gate(exterior=0):
                 press('Rubber',INK,(0,2.749,.142),(1.856,.323,.026),.021)
             box('Lamp','fffaf6',(0,2.556,-.093),(1.817,.014,.049))
             if outside:
-                sign('rules',(1.644,1.278,.107),.546)
+                sign('rules',(1.644,1.194,.107),.512)
                 with at((1.644,1.84,.124)):
                     gauge()
 

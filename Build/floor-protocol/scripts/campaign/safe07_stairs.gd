@@ -41,9 +41,17 @@ static func crop(section: int,index: int) -> Rect2i:
 func plaque_at(p: Vector3,yaw: float,section: int,index: int,width: float) -> MeshInstance3D:
 	var die=crop(section,index)
 	var size=Vector2(width,width*die.size.y/die.size.x)
+	var sheet="section"
+	if section==0:
+		sheet="storeys"
+		die=Press.tile([0,627,1254],[0,627,1254],index)
+	elif section==1:
+		sheet="staircases"
+		die=Press.tile([0,512,1024],[0,384,768,1152,1536],index)
+		size.y=width*(.383 if index>=6 else .435)
 	var axes=Basis(Vector3.UP,yaw)
 	box(p,Vector3(size.x+.043,size.y+.043,.045),ALLOY,BRUSH,axes)
-	var plate=Press.face(room,p+axes.z*.024,size,"section",die,axes,.32)
+	var plate=Press.face(room,p+axes.z*.024,size,sheet,die,axes,.32)
 	plate.visibility_range_end=20.
 	return plate
 
