@@ -2,7 +2,7 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.24.0"
+const VERSION = "0.24.0-dev.20261229"
 # Passenger branches use epoch-bound input and acknowledge the reception film.
 # Separate, timestamped motion samples for occupied rides and flying drones.
 # Several dogs of one breed now have distinct interaction and snapshot IDs.
