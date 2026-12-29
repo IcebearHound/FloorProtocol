@@ -21,12 +21,13 @@ func decode(value):
 enum Binding { REGISTRY, LOCKERS, FITTINGS, ANNEXES, FINISH, SERVICE, PLANT, SIGNS, SECTION, RECEPTION, THREATS, DONE }
 var binding=Binding.REGISTRY
 var _frames: Array=[]
+var _joinery: Array=[]
 var _reception_spawn: Node3D
 
 func bind(world):
 	while binding!=Binding.DONE: bind_step(world)
 
-func bind_step(world) -> bool:
+func bind_step(world,budget_usec: int=0) -> bool:
 	match binding:
 		Binding.REGISTRY: _bind_registry(world)
 		Binding.LOCKERS: world.dressing.upgrade_baked_lockers()
@@ -39,7 +40,15 @@ func bind_step(world) -> bool:
 		Binding.FINISH: load("res://scripts/ward_finish.gd").fit(self,world)
 		Binding.SERVICE: load("res://scripts/ward_service.gd").fit(self,world)
 		Binding.PLANT:
-			preload("res://scripts/campaign/safe07_plant.gd").install(self,_frames)
+			# Keep the cursor on this staged floor. After a Back/Start, or
+			# if a round packet finishes binding, never replay a built room.
+			var until=Time.get_ticks_usec()+budget_usec
+			if _joinery.is_empty():
+				_joinery=preload("res://scripts/campaign/safe07_plant.gd").install_steps(self,_frames)
+			while not _joinery.is_empty():
+				_joinery.pop_front().call()
+				if budget_usec>0 and not _joinery.is_empty() and Time.get_ticks_usec()>=until:
+					return false
 			_frames=[]
 		Binding.SIGNS: load("res://scripts/campaign/safe07_floor_print.gd").fit(self,world.dressing,world.labels)
 		Binding.SECTION:

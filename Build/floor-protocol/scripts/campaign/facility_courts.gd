@@ -9,25 +9,33 @@ const REEL=Color("b7bdaf")
 const LACQUER=Color("563329")
 
 static func fit(root: Node3D,materials: Dictionary):
+	for job in fit_steps(root,materials): job.call()
+
+static func fit_steps(root: Node3D,materials: Dictionary) -> Array:
+	var jobs=[]
+	for key in ["NightHall","Rotunda","Comparison","Sorting","Freight","FilterHouse","FanWalk"]:
+		jobs.append(_build_court.bind(root,key,materials))
+	return jobs
+
+static func _build_court(root: Node3D,key: String,materials: Dictionary):
 	var world=root.get_parent().get_parent()
 	var game=world.game
-	for key in ["NightHall","Rotunda","Comparison","Sorting","Freight","FilterHouse","FanWalk"]:
-		var section
-		match key:
-			"NightHall","Rotunda","Comparison": section=Hall.new()
-			"FilterHouse": section=Water.new()
-			"FanWalk": section=Air.new()
-			_: section=new()
-		section.begin(root,key,materials)
-		match key:
-			"NightHall": section.night_hall(world)
-			"Rotunda": section.rotunda(world)
-			"Comparison": section.comparison(world)
-			"Sorting": section.sorting()
-			"Freight": section.freight()
-			"FilterHouse": section.filter_house(game)
-			"FanWalk": section.fan_walk(game)
-		section.finish()
+	var section
+	match key:
+		"NightHall","Rotunda","Comparison": section=Hall.new()
+		"FilterHouse": section=Water.new()
+		"FanWalk": section=Air.new()
+		_: section=new()
+	section.begin(root,key,materials)
+	match key:
+		"NightHall": section.night_hall(world)
+		"Rotunda": section.rotunda(world)
+		"Comparison": section.comparison(world)
+		"Sorting": section.sorting()
+		"Freight": section.freight()
+		"FilterHouse": section.filter_house(game)
+		"FanWalk": section.fan_walk(game)
+	section.finish()
 
 # A returnable dispatch parcel, not a sealed plastic equipment tote.
 func parcel(p: Vector3,size: Vector3,cover: Color):

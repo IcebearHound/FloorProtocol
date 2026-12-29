@@ -10,6 +10,14 @@ var ceiling=3.2
 var region="corridor"
 
 static func fit(at: Node3D,materials: Dictionary,frames: Array):
+	for job in fit_steps(at,materials,frames): job.call()
+
+static func fit_steps(at: Node3D,materials: Dictionary,frames: Array) -> Array:
+	var jobs=[_clear_screens.bind(at)]
+	for key in SUITES: jobs.append(_build_suite.bind(at,key,materials,frames))
+	return jobs
+
+static func _clear_screens(at: Node3D):
 	# Full isolation partitions supersede two loose decorative privacy
 	# screens. Clear only the original curtains, their rails and uprights:
 	# they have no collider, but would visually close the new doorways.
@@ -24,25 +32,26 @@ static func fit(at: Node3D,materials: Dictionary,frames: Array):
 				if absf(pos.z-z)<.001 or absf(absf(pos.z-z)-1.5)<.001: part.hide()
 	var monitor=at.get_node_or_null("../Areas/office/Props/haunted_monitor_032")
 	if monitor and monitor.position.is_equal_approx(Vector3(-11,.94,-34)): monitor.hide()
-	for key in SUITES:
-		var section=new()
-		section.begin(at,key,materials)
-		match key:
-			"Transfer": section.transfer()
-			"DispatchDock": section.dispatch_dock(frames)
-			"UpperDock": section.upper_dock(frames)
-			"Intake": section.intake()
-			"Security": section.security()
-			"Staff": section.staff()
-			"Power": section.power()
-			"Records": section.records()
-			"Observation": section.observation()
-			"Clinic": section.clinic()
-			"Offices": section.offices()
-			"Isolation": section.isolation()
-			"Stacks": section.stacks()
-			"Waterworks": section.waterworks()
-		section.finish()
+
+static func _build_suite(at: Node3D,key: String,materials: Dictionary,frames: Array):
+	var section=new()
+	section.begin(at,key,materials)
+	match key:
+		"Transfer": section.transfer()
+		"DispatchDock": section.dispatch_dock(frames)
+		"UpperDock": section.upper_dock(frames)
+		"Intake": section.intake()
+		"Security": section.security()
+		"Staff": section.staff()
+		"Power": section.power()
+		"Records": section.records()
+		"Observation": section.observation()
+		"Clinic": section.clinic()
+		"Offices": section.offices()
+		"Isolation": section.isolation()
+		"Stacks": section.stacks()
+		"Waterworks": section.waterworks()
+	section.finish()
 
 func cross(z: float,left: float,right: float,style=GLAZING):
 	panel(Vector3((right+left)*.5,0,z),0.,right-left,style)

@@ -958,7 +958,7 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 		var staged=game.world.staged_floor
 		facility_slice=staged.Binding.keys()[staged.binding] if is_instance_valid(staged) else "step_"+str(game.facility_step)
 		var trace=preload("res://scripts/campaign/loading_trace.gd").new("entry_facility")
-		if not is_instance_valid(staged) or staged.bind_step(game.world):
+		if not is_instance_valid(staged) or staged.bind_step(game.world,FRAME_BUDGET_US):
 			game.prepare_facility_step()
 		trace.mark(facility_slice)
 		progress.value=maxf(progress.value,98.+.9*game.facility_step/game.FACILITY_STEPS)

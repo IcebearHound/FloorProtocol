@@ -11,21 +11,34 @@ static var occupied: Array[Rect2]=[]
 static var round_fittings: Array[Vector3]=[]
 
 static func install(map: Node3D,frames: Array):
+	for job in install_steps(map,frames): job.call()
+
+# One room is an atomic build: it owns its mesh accumulator and colliders.
+# Only the material palette and the original lift frames cross slices.
+static func install_steps(map: Node3D,frames: Array) -> Array:
+	var jobs=[]
 	var floor_root=Node3D.new(); floor_root.name="FacilityJoinery"; map.add_child(floor_root)
 	map.get_parent().imprint=preload("res://scripts/campaign/safe07_reprises.gd").new()
 	var materials={}
 	for key in ["Admissions","Waiting","Guard","Lounge","Switchroom","Stores","Archive","Pump","Infirmary"]:
-		var bay=new() if key in ["Admissions","Waiting","Guard","Lounge"] else WORKS.new()
-		bay.begin(floor_root,key,materials)
-		match key:
-			"Admissions": bay.admissions(map.get_parent())
-			"Waiting": bay.waiting()
-			"Guard": bay.guard()
-			"Lounge": bay.lounge()
-			_: bay.fabricate(key)
-		bay.finish()
-	ROOMS.fit(floor_root,materials,frames)
-	preload("res://scripts/campaign/facility_courts.gd").fit(floor_root,materials)
+		jobs.append(_build_bay.bind(map,floor_root,key,materials))
+	jobs.append_array(ROOMS.fit_steps(floor_root,materials,frames))
+	jobs.append_array(preload("res://scripts/campaign/facility_courts.gd").fit_steps(floor_root,materials))
+	jobs.append(_retire_labels.bind(map))
+	return jobs
+
+static func _build_bay(map: Node3D,floor_root: Node3D,key: String,materials: Dictionary):
+	var bay=new() if key in ["Admissions","Waiting","Guard","Lounge"] else WORKS.new()
+	bay.begin(floor_root,key,materials)
+	match key:
+		"Admissions": bay.admissions(map.get_parent())
+		"Waiting": bay.waiting()
+		"Guard": bay.guard()
+		"Lounge": bay.lounge()
+		_: bay.fabricate(key)
+	bay.finish()
+
+static func _retire_labels(map: Node3D):
 	# Retire the three freestanding instructions under the new fascia.
 	for tag in map.find_children("*","Label3D",true,false):
 		for at in [Vector3(8.2,1.84,20.5),Vector3(9.7,1.84,20.5),Vector3(5.4,1.84,-1.5)]:
