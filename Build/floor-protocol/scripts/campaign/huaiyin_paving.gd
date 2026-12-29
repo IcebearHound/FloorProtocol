@@ -1,17 +1,28 @@
 extends RefCounted
 ## One set of map-space triangles for the pavement, its support and route heights.
-## x increases east, z south. Keep individual face normals: smoothing a curb into
-## its top makes the paving shader sample the vertical atlas strip on the ground.
+## x increases east, z south. Keep the vertical curb normals separate from
+## the walking face; blend only the diagonal of a twisted paving panel.
 const WALK=.15
 const BASE=-.16
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 var faces=PackedVector3Array()
+var corner_normals={}
 
 func triangle(a: Vector3,b: Vector3,c: Vector3):
 	faces.append_array(PackedVector3Array([a,b,c]))
 
 func quad(nw: Vector3,ne: Vector3,se: Vector3,sw: Vector3):
+	var first=faces.size()
 	faces.append_array(PackedVector3Array([nw,ne,se,nw,se,sw]))
+	if absf(nw.y+se.y-ne.y-sw.y)<.00001: return
+	# Follow the two edge tangents, not the triangulation. A ruled ramp
+	# then catches a continuous strip of light instead of a sawtooth.
+	var north=ne-nw; var south=se-sw; var west=sw-nw; var east=se-ne
+	var a=west.cross(north).normalized(); var b=east.cross(north).normalized()
+	var c=east.cross(south).normalized(); var d=west.cross(south).normalized()
+	if minf(minf(a.y,b.y),minf(c.y,d.y))<.9: return
+	corner_normals[first]=a; corner_normals[first+1]=b; corner_normals[first+2]=c
+	corner_normals[first+3]=a; corner_normals[first+4]=c; corner_normals[first+5]=d
 
 func along_z(x0: float,x1: float,z0: float,z1: float,north: float,south: float):
 	quad(Vector3(x0,north,z0),Vector3(x1,north,z0),Vector3(x1,south,z1),Vector3(x0,south,z1))
@@ -45,8 +56,8 @@ func surface_mesh() -> ArrayMesh:
 	var st=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(0,faces.size(),3):
 		var normal=(faces[i+2]-faces[i]).cross(faces[i+1]-faces[i]).normalized()
-		for p in [faces[i],faces[i+1],faces[i+2]]:
-			st.set_normal(normal); st.set_uv(uv_at(p)); st.add_vertex(p)
+		for j in range(i,i+3):
+			st.set_normal(corner_normals.get(j,normal)); st.set_uv(uv_at(faces[j])); st.add_vertex(faces[j])
 	return st.commit()
 
 func build(parent: Node3D,label: String,material: Material,convex: bool=false):

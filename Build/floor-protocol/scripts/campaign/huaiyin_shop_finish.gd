@@ -74,10 +74,11 @@ static func apply(map: Node3D):
 	reshape(map,shop.get_node("Plants"),soil)
 	reshape(map,shop.get_node("Rug_002"),soil)
 	reshape(map,shop.get_node("Rug_003"),soil)
+	reshape(map,shop.get_node("Rug_004"),soil)
 	for child in shop.get_children():
 		if str(child.name).begins_with("Dry_leaves"): reshape(map,child,soil)
 	freezer_glass(shop)
-	map.set_meta("shop_finish_revision",3)
+	map.set_meta("shop_finish_revision",4)
 
 static func open_frontage(map: Node3D,shop: Node3D):
 	# The storefront divider and the rear service wall are one L-shaped
@@ -170,7 +171,7 @@ static func reshape(map: Node3D,node: MeshInstance3D,soil: TriangleMesh):
 					if absf(at.x-EAST)<.01: at.x=EAST
 					at.z=PARKING_END if at.z<pose.origin.z else STREET_Z
 					at.y=height_at(at.z)
-				"Rug_002","Rug_003":
+				"Rug_002","Rug_003","Rug_004":
 					# Six millimetres of matting, not two extra stair treads.
 					at.y=height_at(at.z)+(at.y-FLOOR_Y)*.18
 				"Grass","Plants":

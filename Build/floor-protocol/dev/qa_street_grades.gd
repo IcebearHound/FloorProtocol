@@ -97,6 +97,25 @@ func shop_passage():
 	check(not rear.is_empty() and wall.is_ancestor_of(rear.collider),"B05 fuse-box alley still enclosed")
 	line("B05 outside mat",Vector3(11.8,Shop.height_at(-72.1),-72.1),Vector3(11.8,Shop.FLOOR_Y,-73.65334))
 	line("B05 inside mat",Vector3(11.8,Shop.FLOOR_Y,-74.1),Vector3(11.8,Shop.FLOOR_Y,-75.5))
+	for key in ["Rug_002","Rug_003","Rug_004"]:
+		check(shop.get_node(key).find_children("*","StaticBody3D",true,false).is_empty(),key+" is not another step")
+
+func shop_thresholds():
+	for row in [[Vector3(-112.8,0,16.8591),Vector3.FORWARD],[Vector3(-107.2788,0,2.429),Vector3.LEFT],[Vector3(-99.44222,0,9.344),Vector3.RIGHT]]:
+		var axis: Vector3=row[1]
+		for width in [-.45,0.,.45]:
+			var toe=row[0]+axis.cross(Vector3.UP)*width
+			line("B02 lip",toe-axis*.32,toe,20)
+			line("B02 doorway",toe,toe+axis*1.02+Vector3.UP*.12453,60)
+	var fuel=map.get_node("Buildings/B02")
+	check(not fuel.has_node("Carpet/AssetCollision") and fuel.has_node("Carpet_001/AssetCollision"),"door mat is thin and the rear room keeps its floor")
+	for x in [-92.72,-92.2,-91.65]:
+		var height=support(Vector3(x,0,-70.9)); var smooth=absf(height+.0033)<.008
+		for i in range(1,161):
+			var y=support(Vector3(x,.12,-70.9-i*.025))
+			if not is_finite(y) or absf(y-height)>.014: smooth=false
+			height=y
+		check(smooth and absf(height-.186)<.008,"B03 curved return to the front door at "+str(x))
 
 func crossing_grades():
 	var paint=map.get_node("Ground/Crosswalks").get_children()
@@ -166,6 +185,7 @@ func outer_joins():
 
 func inspect_grades():
 	shop_passage()
+	shop_thresholds()
 	crossing_grades()
 	outer_joins()
 	for x in [3.,21.8,24.]:
@@ -312,6 +332,10 @@ func travel():
 		[Vector3(-88,.15,-1.34),Vector3(-101,0,-1.34)],
 		[Vector3(-102,.15,-7),Vector3(-102,0,1)],
 		[Vector3(-102,0,47),Vector3(-102,.15,53)],
+		[Vector3(-112.8,0,18.8),Vector3(-112.8,.088,16.14)],
+		[Vector3(-105.4,0,2.429),Vector3(-108,.088,2.429)],
+		[Vector3(-101,0,9.344),Vector3(-98.73,.088,9.344)],
+		[Vector3(-92.2,0,-69.3),Vector3(-92.2,.186,-75.4)],
 		[Vector3(-80.65,.15,-48.7),Vector3(-80.65,0,-44.5)],
 		[Vector3(-93,.15,-57),Vector3(-93,0,-65)],
 		[Vector3(-47.25,.15,-58),Vector3(-47.25,.134,-68)],

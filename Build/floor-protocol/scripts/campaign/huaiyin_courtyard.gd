@@ -16,14 +16,16 @@ static func retire(node: Node3D):
 static func trim_legacy_grass(map: Node3D,group: Node3D):
 	# A chunk rooted at z=-48 can still cover the pond at z=-43.
 	# Filter blade positions, not the chunk origin, at the site boundary.
-	var removed=0
+	var removed=0; var off_lawn=0
 	for node in group.get_children():
 		if not node is MultiMeshInstance3D: continue
 		var source=node.multimesh; var pose=Frame.relative(map,node); var kept=[]
 		for i in source.instance_count:
 			var instance=source.get_instance_transform(i); var at=pose*instance.origin
-			if BOUNDS.has_point(Vector2(at.x,at.z)) or not Outer.lawn_at(at):
+			if BOUNDS.has_point(Vector2(at.x,at.z)):
 				removed+=1; continue
+			if not Outer.lawn_at(at):
+				off_lawn+=1; continue
 			instance.origin.y-=at.y+.006
 			kept.append(instance)
 		if kept.is_empty(): retire(node)
@@ -32,6 +34,7 @@ static func trim_legacy_grass(map: Node3D,group: Node3D):
 			for i in kept.size(): trimmed.set_instance_transform(i,kept[i])
 			node.multimesh=trimmed
 	map.set_meta("courtyard_legacy_grass_removed",removed)
+	map.set_meta("outer_walk_grass_removed",off_lawn)
 static func apply(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6" or map.has_meta("courtyard_revision"): return
 	var bundle=load(ADDITION).instantiate()

@@ -5,6 +5,7 @@ const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 const Crossings=preload("res://scripts/campaign/huaiyin_crossings.gd")
 const Outer=preload("res://scripts/campaign/huaiyin_outer_walks.gd")
 const Materials=preload("res://scripts/campaign/huaiyin_material_space.gd")
+const Thresholds=preload("res://scripts/campaign/huaiyin_shop_thresholds.gd")
 const Garden=preload("res://scripts/campaign/garden_plan.gd")
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const WALK=Paving.WALK
@@ -36,6 +37,7 @@ static func apply(map: Node3D):
 	Materials.forecourt(map.get_node("Buildings/B05/Parking_lot"),true)
 	fuel_station(map,grades)
 	diner(map,grades,tile)
+	Thresholds.fit(map,grades,tile)
 	laundry(map,grades,tile,concrete)
 	courts(map,grades)
 	hospital(map,grades,tile)
@@ -307,6 +309,7 @@ static func prepare_navigation(map: Node3D):
 	panels.append(map.get_node("Buildings/B05/Parking_lot"))
 	if grades:
 		panels.append_array(grades.get_children())
+		for key in Thresholds.RIMS: panels.append(map.get_node("Buildings/"+key))
 		panels.append_array(map.get_node("Ground/PerimeterSidewalk").get_children())
 		panels.append_array(map.get_node("Ground/Sidewalks").find_children("ContinuousPaving","MeshInstance3D",true,false))
 		for key in ["PATH_6","PATH_8","PATH_9","PATH_10","PARK_PATH_1","PARK_PATH_2"]:
@@ -329,5 +332,5 @@ static func prepare_navigation(map: Node3D):
 			at.y=hit.position.y+.04; vertices[i]=at
 	nav.vertices=vertices
 	nav.set_meta("shop_finish_revision",map.get_meta("shop_finish_revision"))
-	if grades: nav.set_meta("street_grades_revision",2)
+	if grades: nav.set_meta("street_grades_revision",3)
 	region.navigation_mesh=nav
