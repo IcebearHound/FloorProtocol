@@ -89,6 +89,8 @@ Forward+ 切换各向异性过滤时只更新采样器，改变 FSR 锐化时只
 
 测同机双端用 `--case lobby --memory --output <新目录>`，不传 `--headless-host`。等待玩家进程时每约 500 毫秒向 `memory.tsv` 采一组数据。以 `unix_ms` 对齐主客机，在同一时点相加私有提交量，不把各自的峰值相加。系统提交量、限额和可用物理内存为两行共享的整机数值。容量以字节计；各进程的累计缺页包括软缺页，不能直接换算成磁盘换页量。
 
+用同轮 `--case route` 到达设施后生成的 `transition.json` 作 `--save`。用 `--case compass` 跟随罗盘取货，`ward` 核对门窗和灯具，`stamp` 点击柜台两次核验，`counter` 验证真实双端核验、过期选择和房主持久化。每项使用不同的输出目录，均从未接待第一名来客的副本开始。
+
 ## 从原始源码编译
 
 在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP8 沿用 FP7 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。

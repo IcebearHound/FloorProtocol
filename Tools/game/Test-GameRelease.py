@@ -22,6 +22,27 @@ pack = runpy.run_path(str(HERE / "Pack-GameRelease.py"))
 player = runpy.run_path(str(HERE / "Test-GamePlayer.py"))
 
 
+class FacilityPlayerTests(unittest.TestCase):
+    def test_fresh_shift_and_both_peers(self):
+        def accepts(case, side, marker):
+            return player['validate'](argparse.Namespace(case=case), side, 0,
+                                      'RELEASE_ENTRY true true test\n' + marker, None, False)
+
+        checks = 'MAINTENANCE 9 checks; 0 failures'
+        host = 'RELAY_END side=host checks=8 failures=0'
+        guest = 'RELAY_END side=guest checks=7 failures=0'
+        for case in ('compass', 'ward', 'stamp'):
+            self.assertIn(case, player['SAVE_CASES'])
+            self.assertNotIn(case, player['RELAY_CASES'])
+            self.assertTrue(accepts(case, 'run', checks))
+            self.assertFalse(accepts(case, 'run', host))
+        self.assertIn('counter', player['SAVE_CASES'] & player['RELAY_CASES'])
+        self.assertTrue(accepts('counter', 'host', host))
+        self.assertTrue(accepts('counter', 'guest', guest))
+        self.assertFalse(accepts('counter', 'guest', host))
+        self.assertFalse(accepts('counter', 'host', checks))
+
+
 class PlayerTimingTests(unittest.TestCase):
     @unittest.skipUnless(os.name == 'nt', 'Windows process memory')
     def test_peer_memory_samples(self):

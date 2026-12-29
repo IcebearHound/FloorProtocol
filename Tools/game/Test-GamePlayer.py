@@ -69,6 +69,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
 DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
+         'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
          'lost': 'lost_street', 'lostrelay': 'lost_relay', 'guest': 'guest_negative',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
@@ -80,6 +81,8 @@ CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud
          'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'slap': 'slap_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay',
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
+MAINTENANCE_CASES = {'front', 'facility', 'retry', 'locker', 'compass', 'ward', 'stamp'}
+SAVE_CASES = MAINTENANCE_CASES | {'train', 'lens', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay', 'counter'}
 RELAY_CASES = {name for name, driver in CASES.items() if driver.endswith(('_relay', '_party'))}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
         for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
@@ -310,7 +313,7 @@ def validate(options, side, code, log, folder, sent):
         return bool(re.search(r'^PAD_SHIFT clicks=[1-9]\d* failures=0 ok=true\s*$', log, re.M))
     if options.case in ('hand', 'hall'):
         return bool(re.search(r'^HALLWAY [1-9]\d* checks; 0 failures', log, re.M))
-    if options.case in ('front', 'facility', 'retry', 'locker', 'train'):
+    if options.case in MAINTENANCE_CASES or options.case == 'train':
         marker = 'CARRIAGE' if options.case == 'train' else 'MAINTENANCE'
         return bool(re.search(rf'^{marker} [1-9]\d* checks; 0 failures', log, re.M))
     if options.case == 'route' and options.scopes:
@@ -605,7 +608,7 @@ def main():
         parser.error('Select a new --output directory for captured frames')
     if options.save:
         options.save = options.save.resolve(strict=True)
-    if not options.save and (options.case in ('lens', 'front', 'facility', 'train', 'retry', 'locker', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay') or options.resume):
+    if not options.save and (options.case in SAVE_CASES or options.resume):
         parser.error('This case requires a QA --save')
     if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source', 'rain', 'rainwalk'):
         parser.error('Only a continuous route accepts --resume')
