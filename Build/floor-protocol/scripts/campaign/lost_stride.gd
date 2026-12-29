@@ -12,6 +12,7 @@ const BAY=2.15
 const LANE=1.84
 const CANOPY=2.62
 const BOARD=.35
+const BUS_TIME=3.84
 const RUNG=.32
 const SHAFT=RUNG*7.
 const PERIOD=[FLIGHT,BLOCK,SHAFT]
@@ -20,6 +21,8 @@ const WIDTH=[.51,3.46,0.]
 const RETURN=1.34
 const HELP=1.65
 const STALE=.35
+# Between campaign snapshots, never predict as far as a full step or rung.
+const MAX_LEAD=.145
 const FACTS=["borrowed_floor","borrowed_stop","borrowed_rung"]
 const TITLES=["一楼半","下一站，槐荫里","第七根横档"]
 
@@ -30,6 +33,10 @@ static func begin(id: int,serial: int,kind: int,event: String,up: bool) -> Dicti
 
 static func treads(at: float) -> float:
 	return floorf(at/FLIGHT)*8.+minf(fposmod(at,FLIGHT)/GOING,8.)
+
+static func foot_phase(kind: int,at: float) -> float:
+	if kind==STAIR: return treads(at)
+	return at/RUNG if kind==LADDER else at/.676
 
 static func shelter(at: float) -> bool:
 	return absf(wrapf(at-STOP,-BLOCK*.5,BLOCK*.5))<=BAY
@@ -59,7 +66,7 @@ static func advance(row: Dictionary,axis: Vector2,aim: Vector2,active: bool,dt: 
 	# Once the bus has answered, let it pass. A tiny step or stick drift
 	# can no longer make a moving bus disappear in front of the passenger.
 	if row.kind==ROAD and row.answer>=BOARD:
-		row.answer=minf(1.,row.answer+dt/3.84)
+		row.answer=minf(1.,row.answer+dt/BUS_TIME)
 		if row.answer>=1.: finish(row,"alone")
 		return
 	if not active:
@@ -77,7 +84,7 @@ static func advance(row: Dictionary,axis: Vector2,aim: Vector2,active: bool,dt: 
 		ROAD:
 			if absf(row.at)>=BLOCK-.1: row.seen=true
 			var waiting=row.seen and row.side>=CANOPY and shelter(row.at) and still
-			row.answer=minf(1.,row.answer+dt/3.84) if waiting else 0.
+			row.answer=minf(1.,row.answer+dt/BUS_TIME) if waiting else 0.
 		LADDER:
 			if absf(row.at)>=SHAFT*2.: row.seen=true
 			var behind=aim.y<-.84 if row.up else aim.y>.84

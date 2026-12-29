@@ -24,6 +24,8 @@ var idle=0.
 var idle_aim=Vector2.ZERO
 var sent=0.
 var projection={}
+var forecast={}
+var lead_left=0.
 var stage: Passage
 var witness: Witness
 var shoes: MeshInstance3D
@@ -41,6 +43,8 @@ func clear():
 	witness=null
 	row={}
 	projection={}
+	forecast={}
+	lead_left=0.
 	samples.clear()
 	axis=Vector2.ZERO
 	playing=false
@@ -144,7 +148,7 @@ func attach(w,p):
 	if p.local: w.clear_hold_attempt()
 	aim=Vector2(0.,[.31,-.02,.58 if row.up else -.58][row.kind])
 	idle_aim=aim
-	projection=row.duplicate()
+	if p.local and not w.c.game.authority: predict(0.)
 
 func receive(w):
 	var c=w.c
@@ -184,23 +188,48 @@ func accept(id: int,key: int,walk: Vector2,look: Vector2,enabled: bool):
 	age=0.
 
 func local_tick(c,dt: float):
-	if row.is_empty() or row.out>=0. or not is_instance_valid(traveller) or not traveller.local: return
+	if row.is_empty() or not is_instance_valid(traveller) or not traveller.local: return
+	if row.out>=0.:
+		if not c.game.authority: predict(dt)
+		return
 	var enabled=c.game.pointer.gameplay() and not c.game.ui_block and not c.paused and not c.failure
 	var walk=Motion.walk() if enabled else Vector2.ZERO
 	if c.game.authority:
 		accept(row.id,row.serial,walk,aim,enabled)
 		return
 	sent-=dt
-	if sent<=0. or playing!=enabled or axis.is_zero_approx()!=walk.is_zero_approx():
+	if sent<=0. or playing!=enabled or axis.is_zero_approx()!=walk.is_zero_approx() or axis.dot(walk)<-.25:
 		c._lost_stride.rpc_id(1,c.session_clock_epoch,row.serial,walk,aim,enabled)
 		sent=.0625
 	axis=walk; playing=enabled
-	# Predict just the view, never the puzzle. The campaign clock already
-	# discards stale datagrams; ease small offsets rather than jumping a rung.
-	if row.kind!=Path.ROAD or row.answer<Path.BOARD:
-		Path.move(projection,Path.step(row.kind,axis,aim.x),dt)
-	projection.at=lerpf(projection.at,row.at,minf(dt*6.,1.))
-	projection.side=lerpf(projection.side,row.side,minf(dt*6.,1.))
+	predict(dt)
+
+func predict(dt: float):
+	# Correct against a moving copy of the latest sample. Pulling the view
+	# towards a stationary 10 Hz packet made every step slow down and surge.
+	var locked=row.out>=0. or (row.kind==Path.ROAD and row.answer>=Path.BOARD)
+	if forecast.is_empty():
+		projection={"kind":row.kind,"at":row.at,"side":row.side}
+		forecast={"kind":row.kind,"t":-1.,"locked":false}
+	if forecast.t!=row.t or forecast.locked!=locked:
+		forecast.t=row.t
+		forecast.locked=locked
+		forecast.at=row.at
+		forecast.side=row.side
+		lead_left=0. if locked else Path.MAX_LEAD
+	if lead_left>0.:
+		var slice=minf(dt,lead_left)
+		lead_left-=slice
+		if not axis.is_zero_approx():
+			var stride=Path.step(row.kind,axis,aim.x)
+			Path.move(forecast,stride,slice)
+			Path.move(projection,stride,slice)
+	var follow=1.-exp(-dt*9.)
+	projection.at=forecast.at if absf(projection.at-forecast.at)<.0001 else lerpf(projection.at,forecast.at,follow)
+	projection.side=forecast.side if absf(projection.side-forecast.side)<.0001 else lerpf(projection.side,forecast.side,follow)
+	# The shortest line between two valid samples can cross a windbreak.
+	if row.kind==Path.ROAD and projection.side>Path.LANE and not Path.shelter(projection.at):
+		projection.side=Path.LANE
 
 func beam_reaches(c,p,at: Vector3) -> bool:
 	if not is_instance_valid(p) or p==traveller or p.global_position.distance_squared_to(at)>BEAM_RANGE_SQ: return false
@@ -309,11 +338,14 @@ func present(w,dt: float):
 	if row.is_empty() or not is_instance_valid(traveller): return
 	var c=w.c
 	if not traveller.local:
+		if row.t<=.25 or row.out>=.92 or c.game.local_player.global_position.distance_squared_to(traveller.global_position)>=225.:
+			if is_instance_valid(witness): witness.hide()
+			return
 		if not is_instance_valid(witness):
 			witness=Witness.new()
 			traveller.add_child(witness)
 			witness.fit()
-		witness.play(c,row,traveller)
+		witness.play(c,row,dt)
 		return
 	if not is_instance_valid(stage):
 		stage=Passage.new()

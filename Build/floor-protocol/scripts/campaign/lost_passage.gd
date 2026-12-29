@@ -33,6 +33,7 @@ var closing=false
 var engine=false
 var local_age=0.
 var light=0.
+var departure=0.
 
 func install(kind: int,fov: float):
 	open("LostPassage",36)
@@ -226,9 +227,12 @@ func road(row,view,t: float,phase: float):
 	far_light.position=Vector3(2.6,1.16,wait)
 	far_light.light_color=RED
 	far_light.light_energy=(.62+.21*sin(t*4.)) if row.seen else 0.
-	var arriving=maxf(0.,(row.answer-Path.BOARD)/(1.-Path.BOARD))
+	# Only the host can call the bus. Once it has answered, carry its
+	# headlights and windows between snapshots at the same rate as the host.
+	var answer=row.answer
+	if answer>=Path.BOARD and row.out<0.: answer=minf(1.,answer+(t-row.t)/Path.BUS_TIME)
+	var arriving=maxf(0.,(answer-Path.BOARD)/(1.-Path.BOARD))
 	var passing=smoothstep(.025,.72,arriving)
-	var departure=maxf(0.,row.out)
 	bus.visible=passing>0.
 	bus.position=Vector3(-.18,0.,-33.+31.7*passing+departure*departure*9.)
 	for head in headlights: head.light_energy=passing*1.43
@@ -240,7 +244,7 @@ func shaft(row,view,t: float,phase: float):
 	eye.position=Vector3.ZERO
 	var rising=smoothstep(1.3,6.7,absf(row.at))
 	var reach=rising*(1.-row.answer)
-	var distance=3.04-2.19*reach+maxf(0.,row.out)*3.3
+	var distance=3.04-2.19*reach+departure*3.3
 	face.position=Vector3(.018*sin(1.5*t),sign_y*distance,-.396)
 	face.rotation=Vector3(sign_y*1.17,.044*cos(t),.19*sin(t))
 	Guest.Cast.pose(face,.27+.73*reach,0.,.064,.6)
@@ -310,9 +314,7 @@ func instructions(row) -> String:
 			if row.seen: return "脚底下，谁还在爬？" if row.up else "头顶上，谁还在爬？"
 	return ""
 
-func contacts(sound,row,view,dt: float):
-	var unit=[Path.treads(view.at),view.at/.676,view.at/Path.RUNG][row.kind]
-	var foot=floori(unit)
+func contacts(sound,row,view,foot: int,dt: float):
 	var lap=floori(absf(view.at)/Path.PERIOD[row.kind])
 	if first:
 		first=false
@@ -324,6 +326,8 @@ func contacts(sound,row,view,dt: float):
 	if row.kind==Path.ROAD and row.answer>=Path.BOARD and not engine:
 		engine=true
 		sound.effect("metro_chime",-17.,.67)
+	sound.hold_breath(.78)
+	if closing or engine: return
 	if lap!=last:
 		last=lap
 		sound.effect(["locker_tap","lung_chest","lung_drip"][row.kind],-14.,.77)
@@ -335,13 +339,13 @@ func contacts(sound,row,view,dt: float):
 		echo-=dt
 		if echo<=0. and row.seen:
 			sound.effect("lung_teeth" if row.kind==Path.LADDER else "step_scrape",-15.,.84)
-	sound.hold_breath(.78)
 
 func play(c,row: Dictionary,view: Dictionary,aim: Vector2,delta: float):
 	var dt=clampf(delta,0.,.1)
 	var t=float(row.t)+maxf(row.out,0.)
-	local_age=t if c.game.authority else clampf(local_age+dt,t,t+.145)
-	light=lerpf(light,row.light,minf(1.,dt*8.))
+	local_age=t if c.game.authority else clampf(local_age+dt,t,t+Path.MAX_LEAD)
+	departure=clampf(local_age-row.t,0.,Path.RETURN) if row.out>=0. else 0.
+	light=lerpf(light,row.light,1.-exp(-dt*8.))
 	var phase=fposmod(view.at,Path.PERIOD[row.kind])
 	match row.kind:
 		Path.STAIR: stairs(row,view,local_age,phase)
@@ -349,16 +353,16 @@ func play(c,row: Dictionary,view: Dictionary,aim: Vector2,delta: float):
 		Path.LADDER: shaft(row,view,local_age,phase)
 	place_bays(row.kind,phase,local_age)
 	eye.rotation=Vector3(aim.y,aim.x,0.)
+	var stride=Path.foot_phase(row.kind,view.at)
 	if c.game.head_bob:
-		var stride=[Path.treads(view.at),view.at/.676,view.at/Path.RUNG][row.kind]
 		eye.position.y+=sin(stride*TAU)*.016
 		eye.position.x+=cos(stride*PI)*.024
-	contacts(c.game.sound,row,view,dt)
-	var weight=smoothstep(.02,.69,local_age)*(1.-smoothstep(.61,Path.RETURN,row.out))
+	contacts(c.game.sound,row,view,floori(stride),dt)
+	var weight=smoothstep(.02,.69,local_age)*(1.-smoothstep(.61,Path.RETURN,departure))
 	blink.modulate.a=sin(PI*weight)*[.47,.92,.78][row.kind]
 	var pinch=.13+.43*(1.-weight)+.08*sin(local_age*2.)
 	grade(local_age,pinch,.13,weight)
 	caption.text=instructions(row)
 	caption.modulate.a=weight
 	escape.text="X　挣脱" if Motion.active else "Q　挣脱"
-	escape.modulate.a=.83*smoothstep(2.1,3.7,row.t)*weight if row.out<0. else 0.
+	escape.modulate.a=.83*smoothstep(2.1,3.7,local_age)*weight if row.out<0. else 0.

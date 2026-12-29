@@ -9,8 +9,10 @@ var failures=0
 
 class Quiet:
 	extends RefCounted
+	var audible=0
 	func hold_breath(_amount): pass
 	func effect(_cue,_gain,_pitch): pass
+	func spatial(_cue,_at,_gain): audible+=1
 
 class Neighbour extends Node3D:
 	var name_tag="甲乙丙丁戊己"
@@ -168,6 +170,78 @@ func rescue():
 	check(lost.row.ending=="back","packets with no movement do not prolong an unattended detour")
 	street.free()
 
+func prediction():
+	for kind in [Path.STAIR,Path.ROAD,Path.LADDER]:
+		for hz in [30,60,120]:
+			var lost=Lost.new()
+			lost.row=Path.begin(7,1,kind,"test",false)
+			lost.axis=Vector2.DOWN if kind==Path.LADDER else Vector2.UP
+			var speed=-lost.axis.y*Path.SPEED[kind]
+			var dt=1./hz
+			var error=0.
+			var unchanged=true
+			for packet in 10:
+				lost.row.t=packet*.1
+				lost.row.at=lost.row.t*speed
+				var snapshot=lost.row.duplicate()
+				for frame in int(hz/10.):
+					lost.predict(dt)
+					var expected=lost.row.at+(frame+1)*dt*speed
+					error=maxf(error,absf(lost.projection.at-expected))
+				unchanged=unchanged and lost.row==snapshot
+			check(unchanged and error<.0001,"steady 10 Hz samples at %d Hz, kind %d"%[hz,kind])
+			for i in hz: lost.predict(dt)
+			check(absf(lost.projection.at-lost.row.at)<=absf(speed)*Path.MAX_LEAD+.0001,"a missing snapshot cannot produce unbounded movement")
+			Path.finish(lost.row,"back")
+			for i in hz: lost.predict(dt)
+			check(absf(lost.projection.at-lost.row.at)<.001,"return reconciles the last sample even when its time is unchanged")
+			lost.clear()
+			check(lost.projection.is_empty() and lost.forecast.is_empty(),"no previous stride on rejoin")
+	var stop=Lost.new()
+	stop.row=Path.begin(7,2,Path.ROAD,"test",true)
+	stop.row.at=Path.BLOCK+Path.STOP
+	stop.row.side=3.
+	stop.row.answer=Path.BOARD
+	stop.axis=Vector2.LEFT
+	stop.predict(.1)
+	check(stop.projection.side==3. and stop.row.answer==Path.BOARD,"a confirmed bus holds the camera inside the shelter")
+	var corner=Lost.new()
+	corner.row=Path.begin(7,3,Path.ROAD,"test",true)
+	corner.row.at=Path.STOP-Path.BAY-.14
+	corner.row.side=Path.LANE
+	corner.predict(0.)
+	corner.row.t=.1
+	corner.row.at+=.2
+	corner.row.side+=.1
+	corner.predict(STEP)
+	check(corner.projection.side<=Path.LANE,"correction does not cut through the windbreak")
+	for i in 12: corner.predict(STEP)
+	check(corner.projection.side>Path.LANE and Path.shelter(corner.projection.at),"step into the bay once clear of the glass")
+
+func witness_motion():
+	var sound=Quiet.new()
+	var c={"game":{"authority":false,"sound":sound}}
+	var shadow=Lost.Witness.new()
+	root.add_child(shadow)
+	shadow.fit()
+	var row=Path.begin(7,1,Path.LADDER,"test",true)
+	row.t=2.
+	row.at=Path.SHAFT-.08
+	shadow.play(c,row,STEP)
+	check(sound.audible==0,"joining in the middle of a climb is silent")
+	row.t+=.1
+	row.at+=.16
+	shadow.play(c,row,.025)
+	check(shadow.at<Path.SHAFT and sound.audible==0,"witness interpolates before the red knot")
+	for i in 6: shadow.play(c,row,.025)
+	check(is_equal_approx(shadow.at,row.at) and sound.audible==1,"one step at the knot and no invented steps")
+	shadow.hide()
+	row.t+=.2
+	row.at-=.32
+	shadow.play(c,row,STEP)
+	check(shadow.at==row.at and sound.audible==1,"no catch-up sound on returning to earshot")
+	shadow.free()
+
 func render(kind: int,shots: Array,folder: String):
 	var c={"game":{"authority":true,"head_bob":true,"sound":Quiet.new()}}
 	var stage=Passage.new()
@@ -190,8 +264,10 @@ func render(kind: int,shots: Array,folder: String):
 func run():
 	geometry()
 	rescue()
+	prediction()
 	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if DisplayServer.get_name()!="headless" and not folder.is_empty():
+		witness_motion()
 		await render(Path.STAIR,[
 			["first",1.,0.,.31,0.,0.,-1.],["stairs",7.61,0.,.31,0.,0.,-1.],
 			["late",13.1,0.,.31,0.,0.,-1.],["back",12.1,PI,-.4,0.,.62,-1.]],folder)
