@@ -106,14 +106,15 @@ func run():
 		await save_frame("shut")
 		film=await play(500)
 		if "--full-reel" in OS.get_cmdline_user_args():
-			var marks=[2.3,9.98,Movie.MEAL_AT+Movie.MEAL_LENGTH*.82,Movie.BEDSIDE_TICKET.y-.82,Movie.LENGTH-1.]
+			var marks=[2.3,9.98,Movie.MEAL_AT+Movie.MEAL_LENGTH*.82,Movie.BEDSIDE_TICKET.y-.5,46.2,46.83,Movie.LENGTH-1.]
+			var shots=marks.size()
 			var frames=0
 			var start=Time.get_ticks_msec()
 			while film.phase==Movie.SHOWING and Time.get_ticks_msec()-start<100000:
 				if film.has_picture() and film.position_s>.4: frames+=1
 				if not marks.is_empty() and film.position_s>=marks[0]:
 					marks.pop_front()
-					await save_frame(str(5-marks.size()))
+					await save_frame(str(shots-marks.size()))
 				await process_frame
 			check(frames>120 and marks.is_empty() and not film.skipped and film.serial=="S-627","natural projection and personal ticket")
 			print("ARRIVAL_FILM frames=",frames," seconds=",film.position_s," elapsed=",film.elapsed)

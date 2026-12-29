@@ -12,7 +12,6 @@ const [project,command,source,out]=process.argv.slice(2);
 const fps=24;
 const a=press(project);
 Object.assign(a,require('./cast.cjs')(a));
-Object.assign(a,require('./visitor.cjs')(a));
 const draw=[...require('./commute.cjs')(a),...require('./ward.cjs')(a)];
 const {frame,c,mask,box,center,mark}=a;
 const start=[0];
@@ -83,6 +82,10 @@ async function bake() {
   console.log(dest,fs.statSync(dest).size,'bytes');
 }
 
-if(command==='--frame') {
-  expose(Number(source)); fs.writeFileSync(out,frame.toBuffer('image/png'));
-} else bake().catch(err=>{console.error(err);process.exitCode=1;});
+async function run() {
+  Object.assign(a,await require('./visitor.cjs')(a));
+  if(command==='--frame') {
+    expose(Number(source)); fs.writeFileSync(out,frame.toBuffer('image/png'));
+  } else await bake();
+}
+run().catch(err=>{console.error(err);process.exitCode=1;});

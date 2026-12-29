@@ -137,19 +137,19 @@ module.exports = function ward(a) {
       for(let i=0;i<6;i++)line(376+78*i,0,376+78*i,476,'#95d5cb49',3);
       line(360,258,763,258,mid,5);
       fade(.57,()=>group(851-544*ramp(t,.09,2.72),253+5*sin(t*10),()=>a.staff('doctor',t+1.3),.88));
-      // Someone is higher than the lintel. The head turns through the
-      // wrong quarter-circle as the doctor's hand leaves the dressing.
-      const near=ramp(t,1.73,2.45);
+      // The doctor leaves the locked room. Something leans very close to
+      // the glass without ever walking past the second door.
+      const near=ramp(t,1.79,2.36);
       if(near>0){
-        fade(.73*near,()=>box(379,10,344,453,'#010a12'));
-        const hinge=ramp(t,2.17,3.5);
-        group(497+63*near,239*near-82,()=>a.visitor({
-          look:6*(1-ramp(t,2.62,2.68)),smile:.06+.52*hinge,open:.81,air:3*sin(9*t)
-        }),1.01+.24*hinge,2.78-1.39*hinge);
-        group(651,51*near-28,()=>a.hook(.83),-.83,0,1.24);
+        fade(.89*near,()=>box(378,16,348,453,'#010a12'));
+        const stop=ramp(t,2.06,2.92),glance=ramp(t,2.93,3.02);
+        fade(near,()=>group(876-140*stop,155+55*near,()=>{
+          a.visitor(-20*(1-glance),7*(1-glance),1-.91*glance);
+        },.67+.27*stop,-.12));
+        fade(near,()=>group(618,306,()=>a.glassMark(t-2.17),.85));
       }
-      box(379,19,345,444,'#09414c44');
-      for(let i=0;i<3;i++)line(316+i*130,514,542+i*130,-10,'#eafff820',35);
+      box(379,19,345,444,'#09414c2d');
+      for(let i=0;i<3;i++)line(316+i*130,514,542+i*130,-10,'#eafff817',35);
       box(379,329,345,14,teal);
       box(379,347,345,48,'#edfff080');
       center('隔 离 区',540,370,26,blue,1);
@@ -358,7 +358,7 @@ module.exports = function ward(a) {
     if(!failing)return;
     fade(.48*failing,()=>box(611,-5,590,576,'#332e27'));
     if(t>1.84){
-      const near=ramp(t,1.85,3.48), crane=ramp(t,2.23,3.08);
+      const near=ramp(t,1.85,3.48), crane=ramp(t,2.41,2.61);
       group(777-17*near,158+54*near,()=>{
         p('M-48 405L-119 569L-8 529L40 397Z','#452f2d76');
         for(let i of [-1,1]){
@@ -387,7 +387,7 @@ module.exports = function ward(a) {
             p('M'+x+' -66Q'+(x-15)+' -4 '+(x+4)+' '+(86-j%3*8),'#38606082',1.1);
           }
           line(41,-40,68,-16,gold,6);line(46,-53,74,-28,warm,5);
-        },.85,-1.54*crane);
+        },.85,-.32*crane);
         for(let i=0;i<6;i++)p('M-65 -47 Q-84 7 '+(-55-crane*41)+' '+(13+i*5+19*crane),night,2);
       },.64+.61*near);
     }
@@ -482,9 +482,11 @@ module.exports = function ward(a) {
   const afterHours=require('./bedside.cjs')(a,coupon);
   const endCard=require('./cut.json').at(-1);
   const [cutIn,cutOut]=endCard.insert;
+  const [strike,release]=endCard.impact;
   function nightfall(u) {
     const frame=Math.round(u*endCard.frames);
     if(frame>=cutIn&&frame<cutOut)return afterHours.paint((frame-cutIn)/24);
+    if(frame>=strike&&frame<release)return;
     // Hold the identical station card across the insert. When it comes
     // back, the thirteenth light is still on but the window is empty.
     const returned=frame>=cutOut;
@@ -542,6 +544,8 @@ module.exports = function ward(a) {
   nightfall.front=u=>{
     const frame=Math.round(u*endCard.frames);
     if(frame>=cutIn&&frame<cutOut)afterHours.front((frame-cutIn)/24);
+    // The spoken line ended long ago. This time even the strip disappears.
+    if(frame>=strike&&frame<release)a.impact(frame-strike);
   };
   return [desk,exam,meal,dorm,nightfall];
 };

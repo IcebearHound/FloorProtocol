@@ -153,7 +153,7 @@ func verify_arrival(game):
 	var early=graphics and "--preview-skip" in OS.get_cmdline_user_args()
 	var skipped_at=0
 	var take_pictures=graphics and "--captures" in OS.get_cmdline_user_args() and OS.has_environment("FLOOR_PROTOCOL_QA_DIR")
-	var marks=[2.1,9.98,26.8,33.,37.1,46.83]
+	var marks=[2.1,9.98,26.8,33.,37.1,45.25,46.2,46.83]
 	var movie_time=-1.
 	var profile=graphics and "--profile-loading" in OS.get_cmdline_user_args()
 	if profile:

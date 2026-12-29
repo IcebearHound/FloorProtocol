@@ -2,9 +2,9 @@
 // Inserted between the last two cards on the reel. We are on a lower
 // bunk. The line of amber beneath the door is the only light in the hall.
 const {createCanvas}=require('@napi-rs/canvas');
-const {sin,cos,pi,ramp,bump,lerp,ink,night,mid,teal,paper,gold}=require('./press.cjs');
+const {sin,ramp,bump,ink}=require('./press.cjs');
 module.exports=function bedside(a,coupon) {
-  const {c,box,line,group,p,oval,dot,clip,fade,mask,gradient,center,num,rivet}=a;
+  const {c,box,line,group,p,dot,fade,mask,gradient,center,num,rivet}=a;
   const black='#02080d',iron='#142832',edge='#254048',aqua='#52716e',wet='#091820';
   const gleam='#c6a05d';
   const grit=createCanvas(640,320),surface=grit.getContext('2d');
@@ -106,56 +106,25 @@ module.exports=function bedside(a,coupon) {
   }
 
   function unwelcome(t) {
-    // First she leans out of the black at the edge of the picture, looking
-    // down at the slip. The eyes reach us before her shoulders turn.
-    const lean=ramp(t,.85,2.97), rush=ramp(t,3.65,3.94), bob=sin(4.6*t);
-    const find=ramp(t,2.58,2.67);
-    const slide=ramp(t,2.84,3.56);
-    const x=1250-365*lean-149*rush-36*slide;
-    const y=90+116*lean-12*rush+5*bob;
-    const scale=1.2+lean*.92+.96*rush+.13*slide+.019*bob;
-    const tilt=-.92+.51*lean+.21*slide+.092*rush+.009*sin(17*t);
-    const bodyLight=ramp(t,1.08,2.9);
-    group(x,y,()=>{
-      p('M-207 302L-160 158Q-132 95 -42 70H103Q233 80 284 294Z',black);
-      p('M-176 249L-162 168Q-136 77 -47 84L19 106L106 72L187 104L211 296Z','#443722');
-      p('M-147 257Q-168 131 -47 86L16 114L128 90L207 163L195 300Z','#735527');
-      p('M-108 98L-45 79L7 121L-45 164Z','#918d69');
-      p('M-134 120L-112 107L-1 261L-24 273Z','#0a1518');
-      a.swift(104,167,.72,iron);
-      a.visitor({
-        smile:-.37+.81*slide+.56*rush,
-        jaw: .09*bump(t,2.94,3.03,3.12,3.23)+.17*bump(t,3.2,3.35,3.49,3.63)
-          +.41*bump(t,3.61,3.97,4.12,4.57),
-        look:-6.6*(1-find),down:6.1*(1-find),open:.87+.12*find+.15*rush,
-        iris:1-.21*rush,
-        air:sin(t*6)*3-6*sin(rush*pi)
-      });
-      for(let i=0;i<26;i++){
-        const side=i%2?-1:1;
-        const drift=sin(i*32)*7+7*bodyLight;
-        const h=153+sin(i*427.46)*30;
-        const xx=(72+i*1.11)*side;
-        p('M'+xx+' -9 Q'+(xx-19*lean)+' 87 '+(xx-18+drift)+' '+h,i%4?'#01080eb8':'#1a2e29a3',i%3?.73:1.51);
-      }
-    },scale,tilt);
-    // A cut of corridor light. Preserve ink detail in the near eye, leave
-    // the opposite cheek in silhouette except as she crosses the slit.
-    const dark=c.createLinearGradient(x-254,y-42,x+219,y+49);
-    dark.addColorStop(0,'#02080c00');
-    dark.addColorStop(.25,'#03121b11');
-    dark.addColorStop(.48,'#03121b55');
-    dark.addColorStop(.77,'#01050ab4');
-    dark.addColorStop(1,'#01060cde');
-    box(0,0,1280,630,dark);
-    const veil=c.createLinearGradient(452,113,705,107);
-    veil.addColorStop(0,'#00070d00');veil.addColorStop(1,'#02070d');
-    fade(.89-.72*bodyLight-.14*rush,()=>box(0,0,1280,630,veil));
-    // Hairline slit of warm light arrives before the rest of the face.
-    const v=ramp(t,3.08,3.51);
-    fade(.052+.017*v,()=>p('M410 0H526L966 614H809Z','#efce84'));
+    // At first only the hand is legible. A slit of light finds her face.
+    // The door never opens. She vanishes before the reassuring card returns.
+    const lean=ramp(t,.71,2.42), seen=bump(t,1.1,2.32,2.86,3.03);
+    const light=bump(t,1.54,2.41,2.72,2.99),find=ramp(t,2.31,2.39);
+    const shade=c.createLinearGradient(465,240,1016,267);
+    shade.addColorStop(0,'#00070d00');shade.addColorStop(1,'#010609fa');
+    box(0,0,1280,620,shade);
+    if(seen>0) {
+      const x=1212-283*lean,y=68+96*lean;
+      fade(seen*(.57+.34*light),()=>group(x,y,()=>{
+        a.visitor(-16*(1-find),8*(1-find),1-.82*find);
+      },.44+.21*lean,-.18));
+      // The same column of light stays fixed when her face passes it.
+      const lit=c.createLinearGradient(651,165,1059,37);
+      lit.addColorStop(0,'#01040a19');lit.addColorStop(.39,'#02080700');
+      lit.addColorStop(.6,'#01030855');lit.addColorStop(1,'#02060cd1');
+      box(0,0,1280,616,lit);
+    }
   }
-
   function ticket(t) {
     const settle=ramp(t,.61,1.34);
     if(!settle)return;
@@ -201,7 +170,7 @@ module.exports=function bedside(a,coupon) {
   function front(t) {
     // The subtitle strip is an actual ledge. Keep the words in the centre
     // completely clear, including the optional in-game skip hint at right.
-    const grab=ramp(t,1.74,2.22), pull=ramp(t,3.66,3.95);
+    const grab=bump(t,1.45,1.96,2.91,3.06), pull=ramp(t,2.84,3.03);
     if(grab<=0)return;
     const x=1013-34*pull, y=555+55*grab;
     mask(0,0,1280,612,0,()=>fade(ramp(grab,.06,.3),()=>group(x,y,()=>{
@@ -235,7 +204,7 @@ module.exports=function bedside(a,coupon) {
         p('M'+(u+3)+' -3Q'+(u+5)+' -34 18 -63','#989569',1.4);
       }
     },1,-.055,.26+.74*grab)));
-    group(x,y,()=>a.hook(.89-.64*pull+sin(7*t)*.11),1.45,-.033,.31+1.06*grab+.29*pull);
+    fade(grab,()=>group(x,y,()=>a.hook(.89-.64*pull+sin(7*t)*.11),1.45,-.033,.31+1.06*grab+.29*pull));
   }
   return {paint,front};
 };
