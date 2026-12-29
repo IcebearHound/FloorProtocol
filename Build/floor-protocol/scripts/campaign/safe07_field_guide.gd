@@ -25,7 +25,7 @@ static func brief(view: Dictionary,key: String) -> Array:
 				if facts.has("morning_echo"): return ["核对餐票","昨晚只有十二份。\n门下这张却是你的十三号票。"]
 				if facts.has("morning_log"): return ["回配餐台","陈医生在隔离区。昨晚那张票\n还在，先去对一对名字。"]
 				return ["核对早餐名单","昨晚是十二份。配餐员说，\n早饭还按同一张单子领。"]
-		if facts.has("medic"): return ["认一认门外的人","陈医生说过，八点去隔离区。\n现在八点二十，门外却是他的声音。"]
+		if facts.has("medic"): return ["认一认门外的人","陈医生说过，八点去隔离区。\n八点二十，门外却是他的声音。"]
 		return ["听听门外的动静","有人自称陈医生，想让你开门。"]
 	match key:
 		"register":

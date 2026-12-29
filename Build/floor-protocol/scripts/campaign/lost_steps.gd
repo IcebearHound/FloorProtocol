@@ -251,10 +251,16 @@ func guide(c) -> Array:
 	var p=c.game.local_player
 	if p==traveller or row.out>=0. or p.global_position.distance_squared_to(traveller.global_position)>81.: return []
 	var who=str(traveller.name_tag).left(6)
-	var title=who+"没动"
 	var echo=["影子还在上楼。","影子还在走。","影子还在爬。"][row.kind]
+	if row.helper==p.peer_id and row.light>.61: echo="影子快松手了。"
+	# Six full-width characters leave room for only half of “没动”.
+	# Keep the teammate's name intact and move the whole phrase below.
+	var title=who+"没动"
+	if who.length()==6:
+		title=who
+		echo="人没动，"+echo
 	if row.helper==p.peer_id:
-		return [title,"影子快松手了。" if row.light>.61 else echo,"照稳同伴　%d%%"%roundi(row.light*100.)]
+		return [title,echo,"照稳同伴　%d%%"%roundi(row.light*100.)]
 	return [title,echo,"靠近，用手电照住同伴"]
 
 func veil(c):

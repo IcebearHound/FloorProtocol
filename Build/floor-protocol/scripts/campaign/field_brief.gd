@@ -72,7 +72,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 		"D2-01":
 			if d.has("open") and not d.has("escape"): return ["摆脱闯入者","入口还开着。"]
 			if b.has("courier") and not d.has("station"):
-				return ["核实配送情况","门外那件没收。\n问驿站，摄像头装在什么箱子里？"]
+				return ["核实配送情况","门外的包裹没签收。\n问驿站：摄像头装在哪种箱里？"]
 			if d.has("receive"):
 				if b.get("broken_window",false) and not d.has("glass") and (focus in ["shards","glass"] or d.has("entry_camera") and d.has("side_camera")):
 					return ["修复侧窗","玻璃到了，可以换下应急板了。"]
@@ -114,7 +114,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if alley.get("loose",false): return ["离开后巷","她挣开了。别让她追上！"]
 				if int(alley.get("lamps",0))<3: return ["离开后巷","灯亮了，巷子尽头有人影。"]
 				return ["路灯在牵着她走","用手电照住她，照断灯线 %d / 3\n或直接穿过铁门。"%cut]
-			if d.has("call"): return ["给后巷送电","便利店后巷又黑了。你有测试器，\n周师傅能在电话里教你。"]
+			if d.has("call"): return ["给后巷送电","便利店后巷又黑了。\n周师傅会教你怎么用测试器。"]
 			return ["老周的电话","电源刚充满。来电是老周，\n头一天上门修网的那位。"]
 		"D3-01":
 			if d.has("place"): return ["交接帆布","布在绿箱里。\n等你关好门，他才会来拿。"]
@@ -127,20 +127,20 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("record"): return ["收好伤情卡","林护士特意空出一格。\n真伤了，得记下几点。"]
 			if d.has("extension"): return ["看林护士示范","家属在另一个区。\n林护士想让住户学会自己包扎。"]
 			if d.has("door"): return ["核实家属位置","门里门外问了同一句话。\n内线能查到病人的家属在哪。"]
-			if d.has("wheelchair"): return ["关上隔离门","轮椅上的人刚开口，\n门外就有人把那句话又说了一遍。"]
+			if d.has("wheelchair"): return ["关上隔离门","轮椅上的人刚开口，\n门外就有人重复了那句话。"]
 			if d.has("label"): return ["护送病人","物资交到了林护士手里。\n轮椅上还有人等着进观察区。"]
 			if d.has("lane"): return ["核对签收号","担架过去了。签收牌上的\nH03-17，早上在领条上见过。"]
 			if d.has("trolley"): return ["给担架让路","物资车到桌边了。\n林护士叫你往旁边让一让。"]
-			if d.has("cargo"): return ["把物资送进去","绑带扣好了，林护士在洁净桌等。"]
+			if d.has("cargo"): return ["把物资送进去","绑带扣好了，\n林护士在洁净桌等。"]
 			if b.get("donation")=="decline": return ["帮医院送货","帆布留在家里了。林护士还缺人\n把医院门口的密封用品推进去。"]
 			if f.get("world",{}).get("hospital_visit",{}).get("collected",false):
 				return ["帮医院送货","布交给后勤了。林护士另托你\n把门口那车密封用品推进去。"]
 			return ["帮医院送货","林护士想请你搭把手。\n医院门口还有一车密封用品。"]
 		"D3-03":
 			if d.has("pack"): return ["看看窗外","电话响了。店主只问了一句：\n「你说谁进去了？」"]
-			if d.has("share"): return ["给路上留一份","最后一炉，店主说要给大家带上。"]
+			if d.has("share"): return ["给路上留一份","最后一炉，\n店主说要给大家带上。"]
 			if d.has("gather"): return ["一起吃晚饭","汽水倒好了。今天他请客。"]
-			return ["趁热吃","忙完医院的事，小满披萨来电。\n明天歇业，靠窗那桌给你们留着。"]
+			return ["趁热吃","忙完医院的事，小满披萨来电。\n明天歇业，窗边那桌留给你们。"]
 		"D3-04":
 			if d.has("close"): return ["锁好东门","主门已合上，侧门还没锁。"]
 			if d.has("track"): return ["关上东门","车挪开了，门轨已经腾空。"]
@@ -168,14 +168,14 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if f.get("world",{}).get("group_visit",{}).get("slit",false): return ["守住入口","观察缝合上了，脚步还没走远。"]
 				return ["守住入口","来人还在外面，别留下观察缝。"]
 			if d.has("camera") and d.has("callback"): return ["决定是否开门","表上写独行，录像里三人同路。\n社区今天只在室外巡查。"]
-			if d.has("camera"): return ["核实入户检查","登记表上写着「同行：无」。\n录像里三个人走的却是同一条路。"]
+			if d.has("camera"): return ["核实入户检查","登记表上写着「同行：无」。\n录像里，三人却走了同一条路。"]
 			if d.has("callback"): return ["核实入户检查","社区说只在室外巡查。\n门口三个人却都要进屋。"]
 			if d.has("ask"): return ["三份证词","他们都说认识对方。\n还有谁能证明？"]
 			if facts.has("five_hot_rice"): return ["查明访客来意","昨晚席签上写着「当值人」。\n天一亮，门前来了三个人。"]
 			return ["查明访客来意","窗边的气声停了。\n天一亮，门前来了三个人。"]
 		"D4-02":
 			if Rules.Run.waiting(f) and not d.has("food") and focus in ["pickup","food"]:
-				return ["取林护士捎来的面包","昨天的帆布做成了担架。\n她把回礼捎到驿站了。"]
+				return ["去驿站取面包","昨天的帆布做成了担架。\n林护士把回礼捎到驿站了。"]
 			return preparation(d,focus)
 		"D4-03":
 			if d.has("record"): return ["确认卧室外情况","车库录像中断了，\n得看实时画面，才知道谁还在。"]
@@ -206,7 +206,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("rubbing"): return ["安全返回地面","拓印拿到了，井口未必安全。"]
 			if d.has("crank"): return ["带回区段凭证","闸锁上了。地下有岔路，\n得把这里的段号带回去。"]
 			if d.has("module"): return ["锁紧地铁闸","旁路接通了，最后一段得手摇。"]
-			return ["让地铁闸重新上锁","通往车站的闸失了电。\n得先能锁住，才能守住这条路。"]
+			return ["重新锁好地铁闸","通往车站的闸失了电。\n得先能锁住，才能守住这条路。"]
 		"D5-04":
 			if d.has("bar"): return ["守住避难间","横杆扣上了，内门还没锁。"]
 			if d.has("cache"): return ["守住避难间","旧锁座锈了。锁门前还可以\n加一道横杆。"]
@@ -239,7 +239,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("steps"): return ["确认站台方向","地下有岔路，拓印上有段号。"]
 			if d.has("open"): return ["确认身后安全","地铁闸已开，得防着有人跟上。"]
 			if d.has("radio"): return ["走地下通道撤离","正式批次已公布，\n得确认通道安全才能开闸。"]
-			return ["确认出发批次","六点了。昨夜的更正只说了时间，\n还得听清这次让谁走。"]
+			return ["确认出发批次","六点了。昨夜只更正了时间，\n还得听清这次让谁走。"]
 		"E-02":
 			if d.has("board"):
 				if f.get("world",{}).get("evacuation",{}).get("card_return",{}).get("returned",false):
@@ -247,12 +247,12 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				return ["前往安全区","全员到齐。到站还得逐人登记。"]
 			var missed=f.get("world",{}).get("evacuation",{}).has("knock_at")
 			if d.has("medical") and d.has("train"):
-				return ["带上箱子，登车","你松了手。里面那只手没有松。" if missed else "绿灯亮了。等门开，带全队上车。"]
+				return ["带上箱子，登车","你松了手。里面那只手没有松。" if missed else "绿灯亮了。\n等门开，带全队上车。"]
 			if d.has("medical"):
 				if missed: return ["换另一侧开门","玻璃里面，有人也按了一次。"]
 				return ["去 07 号门","敲门声是从里面传来的。"]
-			if d.has("train"): return ["接医护上车","门还锁着。带伤者回医务岗交卡。"]
-			if d.has("terminal"): return ["把伤情卡交给护士","黄线一路亮到车门。"]
+			if d.has("train"): return ["接医护上车","门还锁着。\n带伤者回医务岗交卡。"]
+			if d.has("terminal"): return ["交伤情卡给护士","黄线一路亮到车门。"]
 			if d.has("answer"): return ["点亮黄线","社区确认了人数。"]
 			if d.has("route"): return ["接电话","电话旁，怎么多了个人？"]
 			if d.has("batch"): return ["给接应员看图","把井下带回的检修图递到窗口。"]
