@@ -1,0 +1,106 @@
+"""Foley for 多一位. Python 3.14 + NumPy 2, same renderer as Breathe-Foley.py.
+Use a new scratch folder and pass it as --foley=... to dev/bake_guest_foley.gd.
+The source uses pressure pulses, noise and air cavities, no samples or music.
+"""
+import argparse
+import runpy
+from pathlib import Path
+
+import numpy as np
+
+base = runpy.run_path(str(Path(__file__).with_name("Breathe-Foley.py")))
+clock, pulse, envelope, clack, pipe, flutter, air, larynx, save = (
+    base[k] for k in "clock pulse envelope clack pipe flutter air larynx save".split()
+)
+
+
+def carton(folder):
+    # Two small impacts, enough silence to hear a response, then a last
+    # knock. The three contacts recur in other guises all the way to the train.
+    t = clock(1.62)
+    y = .23 * air(t, 127, 68) * pulse(t, .009, .12, .37)
+    for at, f, hit in [(.04, 117, .69), (.23, 163, .57), (.94, 87, 1.)]:
+        body = air(t, 155, 72) + .37 * air(t, 470, 162)
+        y += hit * (body * pulse(t, at, .0017, .071) + clack(t, at, f, .083))
+        y += .34 * hit * clack(t, at+.008, f*8, .014)
+        y += .17 * hit * air(t, 2120, 1910) * pulse(t, at+.017, .003, .07)
+    y += .42 * larynx(t, 60+23*t, .18, [(288, 86, .62), (721, 260, .24)]) * pulse(t, 1.05, .057, .157)
+    save(folder, "inside", y, .34)
+
+    t = clock(1.83)
+    # Adhesive free, serrations passing under tension; breath under the flap.
+    y = .42 * air(t, 130, 87) * pulse(t, .0, .06, .26)
+    for i in range(29):
+        at = .061 + i*.012 + np.sin(i*4.3)*.009 + i*i*.00014
+        y += .57 * clack(t, at, 1120+592*np.sin(i**2), .013)
+        y += .29 * air(t, 2100, 1500) * pulse(t, at, .0005, .013)
+    y += (clack(t, .49, 119, .089) + .7 * clack(t, .514, 547, .029))
+    pitch = envelope(t, (0, 55), (.44, 47), (.907, 130), (1.14, 73), (1.812, 39))
+    y += larynx(t, pitch, .059, [(223, 129, .62), (893, 173, .32), (1740, 376, .21)]) * pulse(t, .324, .166, .35)
+    y += .45 * air(t, 1330, 660) * (flutter(t, 73, .61)+.62) * pulse(t, .91, .063, .13)
+    save(folder, "peel", y, .53)
+
+
+def corridor(folder):
+    # A failing telephone bell stretched beyond the brass plate, then the
+    # clicking of a line picked up further and further down the hall.
+    t = clock(3.02)
+    y = .53 * air(t, 102, 38) * pulse(t, 0, .11, .46)
+    for i in range(7):
+        d = .037 + i*.055
+        y += .27 * (clack(t, d, 1274+11*i, .071)+.45*clack(t, d, 2388-28*i, .087))
+    scrape = pipe(t, 281+51*flutter(t, 24, .28)-t*66)
+    y += (scrape+.49*air(t, 568, 80))*pulse(t, .293, .164, .46)
+    for i in range(5):
+        at = .561 + .181*i+.023*i*i
+        y += ((.67**i) * clack(t, at, 324-i*23, .076) +
+              air(t, 173, 78)*pulse(t, at, .011, .163)*.82**i)
+    y += .47 * larynx(t, 48+19*t, .26, [(275, 116, .65), (1113, 319, .52)]) * pulse(t, 1.09, .42, .297)
+    save(folder, "extension", y, 1.29)
+
+    t = clock(1.34)
+    y = clack(t, .024, 212, .082) + clack(t, .07, 600)
+    y += air(t, 73, 28) * pulse(t, .063, .01, .22)
+    y += .38*clack(t, .19, 1533, .047) + .57*clack(t, .199, 275, .079)
+    y += air(t, 1235, 780)*pulse(t, .137, .089, .098)*.71
+    y += larynx(t, 41+104*t, .068, [(130, 82, .92), (711, 120, .41), (1688, 178, .26)]) * pulse(t, .13, .091, .18)
+    save(folder, "jamb", y, 1.13)
+
+
+def fuel(folder):
+    t = clock(3.63)
+    # Wet belts slip; a row of engines starts overhead in reverse order.
+    y = air(t, 65, 26)*pulse(t, .11, .061, .753)
+    for i in range(3):
+        at = .17 + .29*i
+        rev = np.clip((t-at)*.86, 0, 1)
+        pressure = 29.7+4*i+49*rev**2 + flutter(t, 39, 1.67)
+        wheel = pipe(t, pressure)
+        noise = air(t, 147+i*35, 105) + .31*air(t, 794, 260)
+        body = .43*pipe(t, pressure*2.) + .26*pipe(t, pressure*3.97)
+        y += ((wheel*.43+.72)**3*noise+body)*pulse(t, at, .149, .937)
+        y += .92*clack(t, at+.021, 176+i*35, .078)
+    y += air(t, 1261, 411)*flutter(t, 48, .38)*pulse(t, 1.97, .37, .43)
+    save(folder, "axle", y, 1.03)
+
+    t = clock(3.9)
+    y = .52 * air(t, 82, 54)*pulse(t, .029, .23, .86)
+    for at in [.031, .24, .966]:
+        pitch = 394 - np.clip(t-at, 0, 1)*48+flutter(t, 17, 4)
+        # A jammed car horn and a lower throat in the same resonator.
+        horn = pipe(t, pitch)+.54*pipe(t, pitch*2.07)+.43*pipe(t, pitch*3.14)
+        y += .44 * horn*pulse(t, at, .026, .44 if at>.5 else .073)
+        y += .67 * clack(t, at, 125, .064)
+    y += larynx(t, 59+22*np.sin(t*3.1), .084, [(155, 91, .74), (829, 129, .35)]) * pulse(t, .76, .23, .87)
+    y += base["flow"](t, 88)[::-1]*pulse(t, .653, .5, 1.41)*.77
+    save(folder, "convoy", y, 1.47)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    args = parser.parse_args()
+    args.folder.mkdir(parents=True, exist_ok=False)
+    carton(args.folder)
+    corridor(args.folder)
+    fuel(args.folder)

@@ -1,0 +1,48 @@
+extends RefCounted
+## The extra passenger appears in the actual space being visited. Own
+## exactly one encounter; remove it on route changes, retries and teardown.
+const STOPS={
+	"D1-02":preload("res://scripts/campaign/parcel_tenant.gd"),
+	"D1-04":preload("res://scripts/campaign/wrong_extension.gd"),
+	"D1-05":preload("res://scripts/campaign/wrong_extension.gd"),
+	"D2-03":preload("res://scripts/campaign/forecourt_tide.gd"),
+}
+var current=""
+var stage
+
+func reset():
+	if is_instance_valid(stage):
+		stage.retire()
+		stage.hide()
+		stage.queue_free()
+	stage=null
+	current=""
+
+func select(w,f) -> bool:
+	var key=str(f.event)
+	if f.get("failed",false) or not STOPS.has(key) or not STOPS[key].active(f): key=""
+	if current==key and (key=="" or is_instance_valid(stage)): return key!=""
+	reset()
+	if key=="" or not is_instance_valid(w.root): return false
+	current=key
+	stage=STOPS[key].new()
+	stage.name="ExtraPassenger"
+	stage.hide()
+	w.root.add_child(stage)
+	return true
+
+func tick(w,dt: float):
+	if select(w,w.c.model.data.five_day): stage.tick(w,minf(dt,.1))
+
+func snapshot() -> Dictionary:
+	if not is_instance_valid(stage) or stage.shared.is_empty(): return {}
+	return {"event":current,"view":stage.shared}
+
+func present(w,dt: float):
+	var c=w.c
+	if not select(w,c.public.five_day): return
+	var row=stage.shared
+	if not c.game.authority:
+		var frame=c.public.get("inbreath",{}).get("guest",{})
+		row=frame.view if frame.get("event","")==current else {}
+	stage.present(w,row,clampf(dt,0.,.1))

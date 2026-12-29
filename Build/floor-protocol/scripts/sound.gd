@@ -72,6 +72,7 @@ static func effects(ids: Array) -> Dictionary:
 	paths.merge(preload("res://scripts/shoe_contact.gd").paths())
 	paths.merge(preload("res://scripts/after_run.gd").paths())
 	paths.merge(EnemyVoices.paths())
+	paths.merge(preload("res://scripts/campaign/guest_foley.gd").paths())
 	for key in ["throat","teeth","wash","shutter","drag","squall","tangle","draw","spit","drip","chest","joists","filament","parcel"]:
 		paths["lung_"+key]="res://assets/inhale/"+key+".res"
 	for key in preload("res://scripts/campaign/strike_foley.gd").SOURCES:

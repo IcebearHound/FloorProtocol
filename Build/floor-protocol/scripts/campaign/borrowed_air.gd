@@ -10,6 +10,7 @@ var circuit: House
 var storm=preload("res://scripts/campaign/updraft.gd").new()
 var wake=preload("res://scripts/campaign/walking_wake.gd").new()
 var delivery=preload("res://scripts/campaign/return_receipt.gd").new()
+var other=preload("res://scripts/campaign/other_resident.gd").new()
 var dip={}
 var occupant
 var stage: Stage
@@ -26,6 +27,8 @@ func snapshot() -> Dictionary:
 	if not storm.front.is_empty(): live.front=storm.front
 	if not wake.wave.is_empty(): live.wave=wake.wave
 	if not delivery.line.is_empty(): live.receipt=delivery.line
+	var guest=other.snapshot()
+	if not guest.is_empty(): live.guest=guest
 	return live
 
 func weather(c) -> Dictionary:
@@ -54,6 +57,7 @@ func end_dip():
 	stage=null
 
 func reset():
+	other.reset()
 	storm.reset()
 	wake.reset()
 	delivery.reset()
@@ -139,6 +143,7 @@ func input(c,event: InputEvent):
 	if push: c.request("five_return",str(desired))
 
 func tick(w,delta: float):
+	other.tick(w,delta)
 	if not delivery.line.is_empty() and not delivery.active(w.c.model.data.five_day): delivery.reset()
 	storm.tick(w,minf(delta,.1))
 	wake.tick(w,minf(delta,.1))
@@ -207,6 +212,7 @@ func present(w,delta: float):
 	storm.present(w,weather(c),delta)
 	wake.present(w,procession(c),delta)
 	delivery.present(w,delivery.line if c.game.authority else c.public.get("inbreath",{}).get("receipt",{}),delta)
+	other.present(w,delta)
 	var state=f.world.get("laundry",{})
 	var here=f.event=="D2-02" and float(state.get("loaded_at",-1))>=0. and not state.latched and is_instance_valid(w.laundry.machines) and is_instance_valid(p.camera) and is_instance_valid(w.laundry.fittings)
 	if here:
