@@ -10,37 +10,21 @@ const Water=preload("res://scripts/campaign/safe07_relief.gd")
 const Stair=preload("res://scripts/campaign/safe07_stairs.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const MID=Seam.MID
-const PERIOD=1.673
+const Flow=preload("res://scripts/campaign/safe07_backflow.gd")
 const SILL=Vector3(.5,-4.69,-43.94)
 const Avatar=preload("res://scripts/staff_avatar.gd")
-var wet: MeshInstance3D
-var bead: MeshInstance3D
+var drains=[]
 var twin
 var current_plate=-1
 var levels={}
-var last_drip=-INF
 var manifold=Water.new()
 
 func fit(depth):
 	for id in depth.lamps: levels[id]=depth.lamps[id].light_energy
-	var surface=StandardMaterial3D.new()
-	surface.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	surface.roughness=.056; surface.metallic_specular=.95
-	surface.albedo_color=Color(.41,.49,.62,.63)
-	surface.emission_enabled=true; surface.emission=Color("7083a9"); surface.emission_energy_multiplier=.23
-	wet=MeshInstance3D.new()
-	var disc=CylinderMesh.new()
-	disc.height=.001; disc.top_radius=.1; disc.bottom_radius=.1; disc.radial_segments=22
-	wet.mesh=disc; wet.material_override=surface
-	wet.position=Vector3(-.115,.024,.353)
-	wet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	depth.riser.add_child(wet)
-	bead=MeshInstance3D.new()
-	var droplet=SphereMesh.new(); droplet.height=.061; droplet.radius=.013
-	droplet.radial_segments=10; droplet.rings=5
-	bead.mesh=droplet; bead.material_override=surface
-	bead.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	depth.riser.add_child(bead)
+	for id in 2:
+		var drain=Flow.new()
+		drain.fit(depth.risers[id])
+		drains.append(drain)
 
 static func blink(game) -> float:
 	return Seam.blink(game)
@@ -101,6 +85,7 @@ static func fold(game,p,b: Dictionary,id: int,way: int):
 	var w=b.water
 	w.count+=1
 	w["crossed"]=now
+	if not w.has("crossed_first"): w["crossed_first"]=now
 	if not b.has("folded"):
 		b["folded"]=now
 		game.log_event("水准复测","中间平台  /  −08.40 → −10.50  /  下行多出十二级")
@@ -166,23 +151,6 @@ func tick(game):
 		game.log_event("防火玻璃","C / D  另一跑的脚步先到了平台。")
 		return
 
-func water(game,backward: bool):
-	var now=game.state.elapsed
-	var phase=fposmod(now,PERIOD)
-	var t=clampf(phase/.501,0.,1.)
-	if backward: t=1.-t
-	bead.position=Vector3(-.115,1.257-1.228*t*t,.353)
-	bead.visible=phase<.501
-	var ring=smoothstep(.46,1.31,phase)
-	if backward: ring=1.-ring
-	wet.scale=Vector3(.55+ring*.93,1.,.51+ring*.61)
-	var sound=now-phase+(.091 if backward else .51)
-	if sound>last_drip and now>=sound:
-		last_drip=sound
-		if game.local_player and game.local_player.position.distance_squared_to(bead.global_position)<96.:
-			game.world.imprint.play(game,sound,"bed_drip",bead.global_position,-14.)
-	elif last_drip>now+PERIOD: last_drip=-INF
-
 func display(game,depth):
 	var b=game.state.get("imprints",{})
 	var now=game.state.elapsed
@@ -192,8 +160,9 @@ func display(game,depth):
 		if current_plate>=0: Press.change(depth.datums[current_plate],"section",Stair.crop(3,1),.32)
 		if active>=0: Press.change(depth.datums[active],"section",Stair.crop(3,2),.43)
 		current_plate=active
-	water(game,active==0)
 	for id in [0,1]:
+		var loop=b.get("water",{})
+		drains[id].display(game,manifold.banks[id],loop if loop.get("leg",-1)==id else {})
 		var blink_t=now-b.get("water",{}).get("crossed",b.get("extra",INF))
 		var dark=smoothstep(.015,.129,blink_t)-smoothstep(.36,.854,blink_t) if b.get("flight",-1)==id else 0.
 		depth.lamps[id].light_energy=levels[id]*(1.-dark*.95)

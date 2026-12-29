@@ -112,6 +112,7 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 	var loop=marks.get("water",{})
 	if not loop.is_empty():
 		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
+		if loop.stage==1: note="关了倒灌那一路，水珠还排在半空，像一条拐过弯的线。检修单下面还有半句：再通空管。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
 	if marks.has("headline"):

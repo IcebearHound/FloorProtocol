@@ -193,18 +193,22 @@ func turning(r: Dictionary):
 		box(far+Vector3(-.086*side,1.388,k*span*.419),Vector3(.008,height,.011),CONCRETE)
 	var pipe=stock.piece("check_riser",room,far+Vector3(-.09*side,0,-span*.685))
 	pipe.rotation.y=-sign_yaw
-	if r.tag==0:
-		depth.riser=pipe
-		# Catch pan inset directly beneath the bleeding pressure tap.
-		var tray=pipe.transform*Vector3(-.115,.007,.353)
-		box(tray,Vector3(.296,.01,.547),ALLOY,BRUSH)
-		box(tray+Vector3.UP*.006,Vector3(.25,.006,.502),INK)
-		for i in 16:
-			box(tray+Vector3(0,.011,(i-7.5)*.031),Vector3(.26,.009,.013),ALLOY,BRUSH)
+	if r.tag==0: drain(pipe,r.tag)
 	for end in [-1,1]:
 		rod(far+Vector3(-.147*side,4.52,end*span),far+Vector3(-.147*side,4.52,0),.045,ALLOY,BRUSH)
 	# Back drop and steel nosing over the unused void under the landing.
 	partition(L.corner(r,L.RUN,-RISE*1.5,0),Vector3(.115,RISE,span*2.),CONCRETE,"")
+
+func drain(pipe: Node3D,id: int):
+	# The same gauge tree is installed against the left wall of the
+	# turning stair and on the opposite side of the straight landing.
+	depth.risers[id]=pipe
+	var tray=pipe.transform*Vector3(-.115,.007,.353)
+	box(tray,Vector3(.547,.01,.296),ALLOY,BRUSH,pipe.basis)
+	box(tray+Vector3.UP*.006,Vector3(.502,.006,.25),INK,PAINT,pipe.basis)
+	for i in 16:
+		var grate=tray+pipe.basis*Vector3((i-7.5)*.031,.011,.0)
+		box(grate,Vector3(.013,.009,.26),ALLOY,BRUSH,pipe.basis)
 
 func straight(r: Dictionary):
 	var span=r.span
@@ -242,6 +246,14 @@ func straight(r: Dictionary):
 		var yaw=PI if s>0 else 0.
 		var stop=L.corner(r,r.first+L.RUN+.5*r.mid,-RISE,s*(span-.131))
 		if s>0:
+			if r.tag==1:
+				# W: pipes pass through a sleeve in the flat soffit. Leave
+				# the other wall clear for the three sight glasses.
+				var pipe=stock.piece("check_riser",room,stop+Vector3(-.576,0,.04))
+				pipe.rotation.y=PI
+				drain(pipe,r.tag)
+				box(pipe.position+Vector3(-.029,2.84,-.132),Vector3(.558,.04,.262),OXIDE,BRUSH)
+				stop.x+=.224
 			depth.datums[r.tag]=plaque_at(stop+Vector3.UP*1.45,yaw,3,r.upper*2-1,.783)
 			depth.lamps[r.tag]=sconce(stop+Vector3.UP*2.47,yaw)
 		elif r.tag==5:

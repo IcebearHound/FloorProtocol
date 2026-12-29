@@ -284,6 +284,8 @@ func sightlines():
 		"occupied":[Vector3(30.63,1.516,-38.17),Vector3(31.874,.761,-36.82)],
 		"chiller":[Vector3(11.887,1.471,-32.683),Vector3(12.8,1.241,-34.072)],
 		"going_down":[Vector3(1.64,1.64,-16.33),Vector3(6.38,1.66,-17.44)],
+		"backflow":[Vector3(4.608,1.57,-15.974),Vector3(6.62,1.38,-17.879)],
+		"west_drops":[Vector3(-12.208,1.56,-21.786),Vector3(-10.32,1.61,-22.1)],
 		"cross_landing":[Vector3(-1.36,1.64,-43.79),Vector3(2.277,1.66,-43.94)],
 		"unit_lift":[Vector3(18.33,1.59,-44.8),Vector3(18.61,1.45,-48.45)],
 		"staff":[Vector3(-71.4,1.597,-60.657),Vector3(-66.4,1.614,-59.653)],
@@ -307,11 +309,16 @@ func sightlines():
 		if key=="miniature": game.state.imprints={"call_slip":{"index":2,"at":game.state.elapsed-6.8,"seen":game.state.elapsed-2.1}}
 		if key in ["rain","pool"]: game.state.imprints={"inversion":game.state.elapsed-5.682}
 		if key in ["curtain","occupied"]: game.state.imprints={"first_bed":1,"drape":game.state.elapsed-(3.48 if key=="curtain" else 8.7)}
+		if key in ["backflow","west_drops"]:
+			var leg=0 if key=="backflow" else 1
+			game.state.imprints={"flight":leg}
+			preload("res://scripts/campaign/safe07_relief.gd").open(game.state.imprints,4,leg,game.state.elapsed-7.)
+			game.state.imprints.water["crossed_first"]=game.state.elapsed-4.98
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
 		if key=="return_terminal": game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
 		if key in ["staff","depth"]: game.state.imprints={"sounding":{"at":game.state.elapsed-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":game.state.elapsed-2.}}}}
 		if key in ["shadow","extra_shadow"]: game.state.imprints={"negative":{"index":2,"dark":game.state.elapsed-4.5}}
-		if key.begins_with("return_") or key in ["staff","depth","shadow","extra_shadow"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
+		if key.begins_with("return_") or key in ["staff","depth","shadow","extra_shadow","backflow","west_drops"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
 		else: p.position=observer
 		trace.previous=-INF
 		trace.present(game)

@@ -2,6 +2,7 @@ extends "res://dev/qa_maintenance.gd"
 ## Start with a real rolling save. Drive the local controller through the
 ## facility: no teleports, modified stock, free gates or paused threats.
 const Interlock=preload("res://scripts/campaign/safe07_airlock.gd")
+const Grades=preload("res://scripts/campaign/safe07_levels.gd")
 var guide
 var meters=0.
 var start=0.
@@ -23,11 +24,71 @@ func advance():
 	if p.position.distance_to(previous)<.5 and not game.subway.frozen(): meters+=p.position.distance_to(previous)
 	previous=p.position
 
+func platform_step(mark: Vector2) -> bool:
+	# Stay on our own side of the centre glass until the flat landing.
+	var limit=game.state.elapsed+6.
+	while here().distance_to(mark)>.13 and game.state.elapsed<limit and not stopped():
+		face(Vector3(mark.x,p.camera.global_position.y,mark.y))
+		Input.action_press("forward")
+		await advance()
+	Input.action_release("forward")
+	for i in 9: await advance()
+	return check(here().distance_to(mark)<.34 and not stopped(),"walk to the glass manifold "+str(mark))
+
+func clear_return() -> bool:
+	# Do not read the seed, valve indices or release the lock in code.
+	# Follow the same dashboard, inspect the moving bubbles and the empty
+	# tube at the centre of the landing, then use the real handwheel ray.
+	var depth=game.world.depth
+	var until=game.state.elapsed+.48
+	while game.state.elapsed<until and not stopped(): await advance()
+	for action in ["forward","sprint","crouch"]: Input.action_release(action)
+	for i in 9: await advance()
+	var leg=Grades.flight(here()).get("tag",-1)
+	if not check(leg in [0,1] and depth.caught(game.state,p),"locked landing returns to itself"): return false
+	var bank=depth.folds.manifold.banks[leg]
+	var centre=bank.sheet.global_transform*Vector3(0.,0.,1.133)
+	var aim=Vector2(centre.x,centre.z)
+	if not await platform_step(Vector2(aim.x,here().y)): return false
+	if not await platform_step(aim): return false
+	for stroke in 2:
+		var display=depth.reading(game.state,p)
+		if display.is_empty(): break
+		var rising=display[1].ends_with("水位未齐")
+		var notice=bank.sheet.global_transform*Vector3(.0,1.789,.14)
+		for i in 11: face(notice); await advance()
+		var visible=[]
+		for row in bank.valves:
+			var clue=(row.gauge.visible and row.fish[0].visible) if rising else not row.gauge.visible
+			if clue: visible.append(row.key)
+		if not check(visible.size()==1,"one visible "+("bubbling" if rising else "dry")+" column"): return false
+		var key=visible[0]
+		var at=game.world.targets[key].position
+		await floor_test.shot("landing-"+str(stroke))
+		for i in 9: face(at); await advance()
+		if not check(game._near(p,key) and p.aim_target()==key,"reach stopped handwheel "+key): return false
+		await key_event(KEY_E,true)
+		var limit=game.state.elapsed+1.84
+		while not p.station_latched and not stopped() and game.state.elapsed<limit:
+			face(at)
+			await advance()
+		var turned=p.station_latched
+		await key_event(KEY_E,false)
+		if not check(turned,"complete one handwheel stroke "+key): return false
+		for i in 12: await advance()
+		if not check(depth.reading(game.state,p)!=display,"water responds to "+key): return false
+	return check(not depth.caught(game.state,p) and not stopped(),"water levels agree before leaving the landing")
+
 func approach(key: String) -> bool:
 	var point=game.world.targets[key].position
 	var next=0.; var stuck=0.; var marker=here()
 	var direction=Vector2.ZERO
 	while not stopped():
+		if game.world.depth:
+			var dial=game.world.depth.reading(game.state,p)
+			if not dial.is_empty() and dial[0].begins_with("中间平台"):
+				if not await clear_return(): return false
+				next=.0; stuck=game.state.elapsed; marker=here()
 		var now=game.state.elapsed
 		var dist=here().distance_to(Vector2(point.x,point.z))
 		if guide.in_reach(p,key,3.):
@@ -49,7 +110,7 @@ func approach(key: String) -> bool:
 				print("STUCK ",key," ",p.position," nav ",direction," head ",guide.route_points.slice(0,6)," aim ",p.aim_target()," blocked ",game.ui_block)
 				break
 			next=now+.16
-		face(preload("res://scripts/campaign/safe07_levels.gd").ground(direction.x,direction.y)+Vector3.UP*1.3)
+		face(Grades.ground(direction.x,direction.y)+Vector3.UP*1.3)
 		await advance()
 		var door=p.aim_target()
 		if door.begins_with("door_") and not game.world.doors[door].opened and p.position.distance_to(game.world.targets[door].position)<3.55:

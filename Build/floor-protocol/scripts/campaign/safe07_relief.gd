@@ -96,6 +96,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 	w["touch"]=s.elapsed
 	if w.stage==0 and id.y==w.high:
 		w.stage=1
+		w["stilled"]=s.elapsed
 		game.notify_player(p.peer_id,"倒灌停了。还有一根管子没水。",2.7)
 	elif w.stage==1 and id.y==w.empty:
 		w.stage=2
@@ -108,6 +109,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 		game.log_event("回水联锁","水准点回到 −08.40 米。交接单在这一段多记了 %d 级台阶。"%(12*w.count))
 	else:
 		w.stage=0
+		w.erase("stilled")
 		w["recoil"]=s.elapsed
 		game.notify_player(p.peer_id,"阀门弹回去了。看玻璃管和上面的检修图。",3.4)
 	return true

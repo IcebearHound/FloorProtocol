@@ -5,7 +5,7 @@ const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
 const Stairs=preload("res://scripts/campaign/safe07_stairs.gd")
 const Plant=preload("res://scripts/campaign/safe07_plant.gd")
-var riser: Node3D
+var risers={}
 var datums={}
 var lamps={}
 var cars=[]

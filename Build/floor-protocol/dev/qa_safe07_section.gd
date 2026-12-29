@@ -227,17 +227,26 @@ func conjugates():
 		s.elapsed+=173.
 		p.velocity=Vector3.ZERO; d.folds.tick(g)
 		q.check(d.isolated(g) and w.stage==0,"no timeout or lap count clears the landing")
+		var flow=d.folds.drains[id]
+		var bank=d.folds.manifold.banks[id]
+		d.folds.display(g,d)
+		var jet=bank.sheet.transform*Vector3(bank.valves[w.high].gauge.position.x,1.607,.277)
+		q.check(flow.thread.visible and flow.route[0].is_equal_approx(d.risers[id].transform*flow.DRAIN) and flow.route[-1].distance_to(jet)<.001,"backflow starts in the real tray and reaches the overflowing tube "+str(id))
+		q.check(bank.valves[w.high].fish[0].visible and not bank.valves[w.empty].gauge.visible,"two distinct cues at eye height")
 		turn_cock(id,invalid)
 		q.check(w.has("recoil") and w.stage==0,"misreading springs back")
 		turn_cock(id,w.high)
 		var disk=s.duplicate(true)
 		Resume.resume(disk)
+		q.check(disk.imprints.water.stilled==w.touch and not w.has("restored"),"the held column stays in the air when resumed")
 		q.check(disk.imprints.water.stage==1 and not disk.imprints.has("seams"),"physical valve, not operator, persists")
 		turn_cock(id,w.empty)
 		q.check(w.has("restored") and not d.caught(s,p),"manual release on the two working branches")
 		s.elapsed+=5.; q.face_at(at,at+way)
 		p.velocity=way; d.folds.tick(g); s.elapsed+=.38; d.folds.tick(g)
 		q.check(p.position==at,"clear in both directions only after release")
+		d.folds.display(g,d)
+		q.check(not flow.thread.visible and bank.valves.all(func(v):return v.gauge.visible and not v.fish[0].visible),"drops fall away and the empty glass refills")
 	s.imprints={}
 	q.face_at(Vector3(-1.27,-6.3,-43.98),Folds.SILL)
 	d.folds.tick(g)
