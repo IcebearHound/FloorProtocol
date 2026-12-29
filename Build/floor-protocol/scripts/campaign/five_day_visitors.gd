@@ -25,9 +25,11 @@ var clerk=preload("res://scripts/campaign/window_clerk.gd").new()
 var missing=[]
 var emergency_lamp: OmniLight3D
 var porch_fill: OmniLight3D
-func doorstep() -> Vector3:
-	# Keep the box on the porch, beyond the real front leaf's swing path.
-	return c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(.7,.3,1.25)
+func doorstep(express:=false) -> Vector3:
+	# The A02 recess narrows at the window return. Keep the full 65 cm
+	# carton inside the slab, past the leaf, with a separate left-hand bay
+	# for a simultaneous express order. Both targets follow their boxes.
+	return c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(-.43 if express else .36,.3,1.25)
 
 func setup(world):
 	w=world; c=w.c

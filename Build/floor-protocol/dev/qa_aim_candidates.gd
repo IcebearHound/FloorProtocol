@@ -3,6 +3,27 @@ extends SceneTree
 var checks=0
 var failures=0
 
+class Operator extends CharacterBody3D:
+	var game
+	var camera:=Camera3D.new()
+	var yaw:=0.
+	var pitch:=0.
+	var crouching:=false
+	var downed:=false
+	var hidden:=false
+	var traversing:=false
+	var captured:=false
+
+class Field extends Node:
+	var campaign
+	var world
+	func _near(p,key,reach):
+		return campaign.Reach.accessible(p,world.targets[key].area,reach)
+
+class FloorSpace extends Node3D:
+	var targets:={}
+	var reception_npc:=Node3D.new()
+
 func _initialize(): call_deferred("run")
 
 func check(ok: bool,label: String):
@@ -75,6 +96,48 @@ func run():
 	check(chapter.Reach.brushes(knob,axis+along*2.,axis-along,.01),"a resized surface works without re-registration")
 	cap.disabled=true
 	check(not chapter.Reach.brushes(knob,axis+along*2.,axis-along,.078),"no invisible pull after pickup")
+	await exercise_focus(chapter)
 	chapter.free()
 	print("AIM_CANDIDATES ",checks," checks ",failures," failures")
 	quit(1 if failures else 0)
+
+func exercise_focus(chapter):
+	var physical=preload("res://scripts/campaign/physical_items.gd")
+	var p=Operator.new(); root.add_child(p); p.position=Vector3(40,0,0)
+	p.add_child(p.camera); p.camera.position.y=1.64
+	var field=Field.new(); root.add_child(field); field.campaign=chapter; p.game=field
+	var eye=p.camera.global_position
+	var face=area("five_repair_worker",eye+Vector3(.01,-.4,-2.))
+	face.get_child(0).shape.size=Vector3(.41,.62,.39)
+	var worker=Node3D.new(); root.add_child(worker); worker.position=Vector3(40,0,-2)
+	chapter.five_day.actors.repair=worker
+	var tray=area("tray",eye+Vector3(.21,0,-1.))
+	tray.get_child(0).shape.size=Vector3(.2,.2,.2)
+	chapter.targets={"tray":tray,"five_repair_worker":face}
+	await physics_frame; await physics_frame
+	check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},4.6)=="five_repair_worker","looking at the worker's face beats a nearer off-axis tray")
+	check(physical.aimed(p,face,2.5) and not physical.aimed(p,tray,2.5),"host accepts only the same handoff recipient")
+	check(not physical.aimed(p,face,1.5),"a head is not extra reach")
+	tray.position.x=40
+	await physics_frame
+	check(physical.aimed(p,tray,2.5) and not physical.aimed(p,face,2.5),"a direct hit beats the person")
+	tray.position.x=40.21
+	worker.hide()
+	face.collision_layer=0
+	await physics_frame
+	check(physical.aimed(p,tray,2.5) and not physical.aimed(p,face,2.5),"11 cm past the edge selects the tray after the handoff closes")
+	p.yaw=PI
+	check(not physical.aimed(p,tray,2.5),"no assistance behind the operator")
+	p.yaw=0.
+	var floor_space=FloorSpace.new(); root.add_child(floor_space); field.world=floor_space
+	floor_space.add_child(floor_space.reception_npc); floor_space.reception_npc.position=worker.position
+	tray.remove_meta("campaign_target"); tray.set_meta("interaction","reception")
+	floor_space.targets.reception={"area":tray}
+	tray.position.x=40.8
+	await physics_frame
+	check(physical.aimed(p,tray,4.6),"the night shift visitor also represents the counter")
+	var wall=StaticBody3D.new(); root.add_child(wall); wall.position=eye+Vector3.FORWARD*1.5
+	var slab=CollisionShape3D.new(); slab.shape=BoxShape3D.new(); slab.shape.size=Vector3(3,3,.1); wall.add_child(slab)
+	await physics_frame; await physics_frame
+	check(not physical.aimed(p,tray,4.6),"a visible desk cannot borrow the body of a visitor behind a wall")
+	wall.free(); worker.free(); face.free(); tray.free(); p.free(); floor_space.free(); field.free()

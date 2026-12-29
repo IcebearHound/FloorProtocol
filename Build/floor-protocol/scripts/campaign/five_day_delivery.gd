@@ -233,7 +233,7 @@ func setup(world):
 	w.anchor(PICKUP,"额外订单 · 驿站自提",at,approach)
 	var doorstep=w.visitors.doorstep()
 	# Separate from both the mandatory delivery and a possibly hostile visitor.
-	var rush=doorstep+Vector3(-1.34,0,0)
+	var rush=w.visitors.doorstep(true)
 	w.anchor(RUSH,"同城急送",rush-Vector3.UP*.19,rush+Vector3(0,-.3,1))
 	c.targets[RUSH].get_child(0).shape.size=Vector3(.52,.4,.35)
 	rush_box=Carton.order(.5); w.root.add_child(rush_box)

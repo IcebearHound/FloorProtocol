@@ -868,7 +868,7 @@ func aim_target() -> String:
 	var result=get_world_3d().direct_space_state.intersect_ray(query)
 	if not result.is_empty() and result.collider.has_meta("interaction"):
 		return result.collider.get_meta("interaction")
-	return ""
+	return preload("res://scripts/interaction_focus.gd").facility(self,from,to if result.is_empty() else result.position,4.6)
 
 func accept_debug_motion(origin: Vector3,at: Vector3,dt: float) -> bool:
 	# Flags come from the host, not the input packet. Keep the travel budget

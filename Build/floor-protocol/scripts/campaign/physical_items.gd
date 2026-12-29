@@ -316,9 +316,21 @@ static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 				if broad_key not in ["bath","pipe"] and not (in_stock and broad_key=="five_lower_stock"): break
 				var excluded=query.exclude; excluded.append(hit.collider.get_rid()); query.exclude=excluded
 				hit=p.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty(): return false
-	var collider=hit.collider
-	return collider==target or target.is_ancestor_of(collider) or collider.get_meta("campaign_target","")==target.get_meta("campaign_target","!")
+	if not hit.is_empty():
+		var collider=hit.collider
+		if collider==target or target.is_ancestor_of(collider) or collider.get_meta("campaign_target","")==target.get_meta("campaign_target","!"): return true
+		# Never let an assisted request borrow another object's direct hit.
+		if collider.has_meta("campaign_target") or collider.has_meta("interaction") or collider.has_meta("door_target"): return false
+	# Recompute from this operator's accepted pose, including on the host.
+	# Proximity-only door pulls and wide story cones aren't physical receipts.
+	if p.get("game")==null: return false
+	if not target_key.is_empty():
+		var c=p.game.get("campaign")
+		if not is_instance_valid(c) or c.targets.get(target_key)!=target: return false
+		return c.assisted_aim(p,eye,forward,hit,range_limit,true)==target_key
+	var station=str(target.get_meta("interaction",""))
+	if station.is_empty() or not is_instance_valid(p.game.get("world")) or p.game.world.targets.get(station,{}).get("area")!=target: return false
+	return preload("res://scripts/interaction_focus.gd").facility(p,eye,query.to if hit.is_empty() else hit.position,range_limit)==station
 static func held(c,id: int,key: String) -> bool:
 	var p=c.game.players.get(id)
 	return live(p) and not p.inventory.bag_open and not p.monitor and p.inventory.equipped==key and int(owned(c.model.data,id).get(key,0))>0 and not p.inventory.busy(p)

@@ -2,6 +2,7 @@ extends Node
 const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
+const Focus=preload("res://scripts/interaction_focus.gd")
 const Walk=preload("res://scripts/remote_walk.gd")
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 var home_scene=Layout.SCENE
@@ -2130,16 +2131,18 @@ func query_aim() -> String:
 	# still operate the real door.
 	if five_day.enabled() and public.five_day.event=="D2-03" and public.five_day.done.has("cart") and not public.five_day.done.has("isolate") and five_day.fuel.observing_empty(p.peer_id):
 		return "" if public.five_day.done.has("empty") else "five_fuel_window"
+	return assisted_aim(p,q.from,-camera.global_basis.z,hit,Reach.RANGE)
+
+func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,physical_only:=false) -> String:
 	# A door can still be pulled shut from the side. At the bedside, keep
 	# proximity for story rests, not a permanent Q prompt over the scenery.
 	var best=""; var score:=INF
-	var eye: Vector3=camera.global_position
-	var broad_range:=Reach.RANGE+eye.distance_to(p.global_position+Vector3(0,1.5,0))
-	var forward: Vector3=-camera.global_basis.z
-	var candidates: Array=nearby_aim_keys(camera,broad_range) if presenting_aim and not handling_input else targets.keys()
+	var edge: Vector3=eye+forward*reach if hit.is_empty() else hit.position
+	var broad_range:=reach+eye.distance_to(p.global_position+Vector3(0,1.5,0))
+	var candidates: Array=nearby_aim_keys(p.camera,broad_range) if presenting_aim and not handling_input and not physical_only else targets.keys()
 	for key in candidates:
 		var target: Node3D=targets[key]
-		if target is Area3D and target.collision_layer==0: continue
+		if not Focus.active(target): continue
 		if not Reach.may_be_near(target,eye,broad_range): continue
 		var base_key:=Layout.base_key(key)
 		if base_key=="visitor": continue
@@ -2160,8 +2163,6 @@ func query_aim() -> String:
 				side_pull=nearby and alignment<=.91
 		if base_key=="bed" and distance<2.0:
 			nearby=(forward.y<-.2 and alignment>.5) or not State.FiveDay.tasks(public,"bed").is_empty()
-		# Only beds and open leaves can qualify outside the aim cone.
-		if not (nearby or alignment>.91): continue
 		# A spent target on this crowded bench must not hand its prompt to
 		# the next slot. These actions require a direct hit above.
 		if key in Fruit.TARGETS: continue
@@ -2169,35 +2170,38 @@ func query_aim() -> String:
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
-		# Protect the negative space between the handset, seat, case,
-		# receiver and screen. A 24° cone can reach the receiver while
-		# reading a picture over a metre above it. Never expand direct
-		# hits, story grips, mattress rests or emergency door pulls.
-		if base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("furniture_"):
-			var edge: Vector3=q.to if hit.is_empty() else hit.position
-			var padding:=clampf(.052+.025*distance,.067,.128)
-			if not Reach.brushes(target,eye,edge,padding): continue
 		# A switch is thumb-sized. Beyond the actual hit area let the reticle
 		# miss by at most a palm, not by 24 degrees across a wall corner.
 		if key.begins_with("home_light_") and (alignment<.982 or forward.cross(at-eye).length_squared()>.024): continue
 		# Don't pull E down to the switch or handset while reading the clock.
 		# A direct hit on either has already won above.
 		if key in ["home_light_living","phone"] and is_instance_valid(home_lighting.memory):
-			if home_lighting.memory.points_at_clock(eye,q.to if hit.is_empty() else hit.position): continue
+			if home_lighting.memory.points_at_clock(eye,edge): continue
+		# Give the whole visible surface and its own attendant priority over
+		# a nearer but off-axis station. Keep the broad cone out of the small
+		# gaps around the telephone, screen, receiver and seat.
+		var compact: bool=base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("furniture_")
+		var pad:=clampf(.115+.03*distance,.14,.21)
+		if compact: pad=minf(pad,.135)
+		var cost:=Focus.surface(target,eye,edge,pad)
+		var actor:=Focus.attendant(self,key,target)
+		if actor: cost=minf(cost,Focus.person(p,actor,eye,edge))
+		if not is_finite(cost) and (physical_only or compact or not (nearby or alignment>.91)): continue
 		# Aimed items beat the optional shoulder pull. A direct ray to
 		# the door or its moving peer is handled before the assist pass.
 		var candidate_score:=distance+(broad_range if side_pull else -.4 if nearby else 0.)
+		if is_finite(cost): candidate_score=cost-1.
 		# The speakers sit a palm apart. Keep a direct hit, but don't let
 		# the nearer cabinet steal a glance above the rack or at its twin.
 		if key in ["pipe","five_wired_speaker"] and public.get("five_day",{}).get("event","")=="D5-05":
 			var facing:=forward.dot(eye.direction_to(target.global_position))
 			if facing<.996: continue
-			candidate_score=distance+(1.-facing)*22.
+			candidate_score=(cost-1. if is_finite(cost) else distance)+(1.-facing)*22.
 		# Only a contender needs the story locks and the final LOS test.
 		if not candidate_score<score: continue
 		if State.FiveDay.refuge_door_locked(public,key) or five_day.preparation.boarding.sealed_window(public,key): continue
 		if base_key=="portable_radio" and Domestic.radio_location(public,Layout.house_for_key(key))!="living": continue
-		if Reach.accessible(p,target):
+		if Reach.accessible(p,target,reach):
 			best=key; score=candidate_score
 	return best
 
