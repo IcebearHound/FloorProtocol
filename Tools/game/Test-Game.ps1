@@ -205,6 +205,7 @@ if ($Loading) {
     }
     Add-Check 'night_windows' 'PASS loading sheet size and input' -Window
     Add-Check 'registry_entry' 'PASS close before Main while room worker is active' -Window -GameArgs '--close-during-read'
+    Add-Check 'registry_entry' 'PASS office close joined services without starting a round' -Window -GameArgs '--close-during-office'
     Add-Check 'registry_entry' 'PASS closing during shared preload' -Window -GameArgs '--close-during-preload'
     Add-Check 'loading_cancel_steps' 'CANCEL_STEPS checks=\d+ failures=0' -Window -GameArgs '--prepared'
     Add-Check 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared','--grid'

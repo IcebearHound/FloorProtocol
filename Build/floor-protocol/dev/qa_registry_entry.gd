@@ -179,6 +179,15 @@ func run():
 		while boot.progress.value<28.: await process_frame
 		await capture_preload(boot,"preload")
 		check(boot.card.amount.text=="%d%%"%floori(boot.progress.value),"preload shows actual resource progress")
+	if "--close-during-office" in args:
+		while not boot.game: await process_frame
+		var job=boot.read_job
+		if not check(job!=null and not boot.game.boot_ready and boot.game.campaign==null,"close during the office/service overlap"): quit(1); return
+		boot.tree_exiting.connect(func():
+			check(not job.thread.is_started() and boot.service_cancelled and not boot.game,"office close joined services without starting a round"))
+		root.close_requested.emit()
+		root.close_requested.emit()
+		return
 	if "--close-during-preload" in args:
 		while not boot.game or not boot.game.campaign_loading.script_job: await process_frame
 		check(boot.card.is_visible_in_tree() and not boot.game.campaign.active,"closing during shared preload")
