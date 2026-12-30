@@ -92,12 +92,57 @@ class LauncherTests(unittest.TestCase):
         with patch.object(release, "request", return_value=qq_record(VERSION, url="")):
             channel.check_qq_version(VERSION)
 
+    def test_verified_channel_advances_only_older_index(self):
+        tag = "floor-" + VERSION
+        url = f"https://github.com/{release.REPO}/releases/download/{tag}/floor.json"
+        asset = dict(name="floor.json", size=31, state="uploaded", browser_download_url=url,
+                     digest="sha256:" + "a" * 64, uploader={"login": "not-indexed"})
+        row = dict(tag_name=tag, draft=False, prerelease=False, published_at="today", assets=[asset])
+        old = dict(schema=1, repository=release.REPO, draft=False, tag_name="floor-2026.12.26.12")
+        remote = dict(sha="old", content=base64.b64encode(json.dumps(old).encode()).decode())
+        writes = []
+
+        def api(method, path, **payload):
+            if method == "GET":
+                self.assertEqual(path, channel.CHANNEL + "?ref=main")
+                return remote
+            self.assertEqual((method, path, payload["branch"], payload["sha"]),
+                             ("PUT", channel.CHANNEL, "main", "old"))
+            writes.append(json.loads(base64.b64decode(payload["content"])))
+            remote.update(sha="new", content=payload["content"])
+
+        with patch.object(release, "request", side_effect=api):
+            with self.assertRaisesRegex(ValueError, "not current"):
+                channel.sync_index(row, False)
+            self.assertFalse(writes)
+            channel.sync_index(row, True)
+            channel.sync_index(row, True)
+            channel.sync_index(row, False)
+            self.assertNotIn("uploader", writes[0]["assets"][0])
+            self.assertEqual(writes[0]["tag_name"], tag)
+            with self.assertRaisesRegex(ValueError, "Review launcher"):
+                channel.sync_index(dict(row, prerelease=True), True)
+            with self.assertRaisesRegex(ValueError, "Unexpected download"):
+                channel.sync_index(dict(row, assets=[dict(asset, browser_download_url="wrong")]), True)
+            with self.assertRaisesRegex(ValueError, "public channel"):
+                channel.sync_index(dict(row, draft=True), True)
+            old["tag_name"] = "floor-2026.12.28.17"
+            remote["content"] = base64.b64encode(json.dumps(old).encode()).decode()
+            with self.assertRaisesRegex(ValueError, "Review launcher"):
+                channel.sync_index(row, True)
+            self.assertEqual(len(writes), 1)
+
     def test_draft_only_upload_and_idempotent_publish(self):
+        for stable in (False, True):
+            with self.subTest(stable=stable):
+                self.exercise_publish(stable)
+
+    def exercise_publish(self, stable):
         paths = {name: self.root / name for name in ("floor.json", "part-0000.ibp")}
         for p in paths.values():
             p.write_bytes(b"data")
         hashes = {name: channel.digest(path) for name, path in paths.items()}
-        info = channel.details(VERSION, "a" * 40, NOTES, 1, hashes["floor.json"], False)
+        info = channel.details(VERSION, "a" * 40, NOTES, 1, hashes["floor.json"], stable)
         row = dict(id=25, html_url="test", assets=[])
         history = []
         offered = VERSION
@@ -112,6 +157,7 @@ class LauncherTests(unittest.TestCase):
             elif method == "PATCH":
                 self.assertEqual(payload["tag_name"], info["tag_name"])
                 self.assertEqual(payload["target_commitish"], info["target_commitish"])
+                self.assertEqual(payload["make_latest"], "false")
                 history.append("publish")
                 row.update(payload, published_at="today")
             elif url == "repos/" + release.REPO:

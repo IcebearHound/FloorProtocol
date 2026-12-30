@@ -17,7 +17,9 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE / "icebear"
-QQ_FEED = "repos/IcebearHound/icebear-launcher/contents/qq-flash.json?ref=main"
+FEEDS = "repos/IcebearHound/icebear-launcher/contents/"
+QQ_FEED = FEEDS + "qq-flash.json?ref=main"
+CHANNEL = FEEDS + "channels/floor.json"
 spec = importlib.util.spec_from_file_location("release", HERE / "Publish-GameRelease.py")
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
@@ -143,7 +145,38 @@ def find_channel(tag, mode):
         page += 1
 
 
-def deliver(info, paths, hashes, mode, workers):
+def sync_index(row, publish):
+    """Mirror an already verified public release for clients without release-list access."""
+    tag = row["tag_name"]
+    require(tag.startswith("floor-") and not row["draft"] and row["published_at"], "Expected public channel")
+    version = version_key(tag[6:])
+    keys = ("name", "size", "state", "browser_download_url", "digest")
+    assets = [{k: a[k] for k in keys} for a in sorted(row["assets"], key=lambda a: a["name"])]
+    for item in assets:
+        url = f"https://github.com/{release.REPO}/releases/download/{tag}/{item['name']}"
+        require(item["browser_download_url"] == url, "Unexpected download URL")
+    expected = dict(schema=1, repository=release.REPO, tag_name=tag, draft=False,
+                    prerelease=row["prerelease"], assets=assets)
+
+    def read():
+        file = release.request("GET", CHANNEL + "?ref=main")
+        return file["sha"], json.loads(base64.b64decode(file["content"]))
+
+    sha, old = read()
+    if old != expected:
+        require(publish, "The launcher index is not current")
+        require(old["schema"] == 1 and old["repository"] == release.REPO and not old["draft"]
+                and old["tag_name"].startswith("floor-") and version_key(old["tag_name"][6:]) < version,
+                "Review launcher index before replacing it")
+        # The blob ID prevents racing an update to this channel.
+        data = json.dumps(expected, separators=(",", ":")).encode()
+        release.request("PUT", CHANNEL, message="Update game channel " + tag, branch="main",
+                        sha=sha, content=base64.b64encode(data).decode())
+        require(read()[1] == expected, "Check launcher index after upload")
+    print("Verified launcher index", tag)
+
+
+def deliver(info, paths, hashes, mode, workers, index=False):
     if mode == "check":
         return
     tag, commit = info["tag_name"], info["target_commitish"]
@@ -187,12 +220,14 @@ def deliver(info, paths, hashes, mode, workers):
         require(mode == "publish", "Still a draft")
         release.check_refs(tag, commit)
         release.request("PATCH", url, draft=False, tag_name=tag, target_commitish=commit,
-                        make_latest="false" if info["prerelease"] else "true")
+                        make_latest="false")  # Keep the playable ZIP as Latest, not launcher blocks.
         row = release.request("GET", url)
         checked(row)
     require(not row["draft"] and row["published_at"], "Release was not published")
     release.check_refs(tag, commit, existing=True)
     print("Verified", row["html_url"], commit)
+    if index:
+        sync_index(row, mode == "publish")
 
 
 def main():
@@ -206,7 +241,11 @@ def main():
     parser.add_argument("--mode", choices=["check", "stage", "publish", "verify"], default="check")
     parser.add_argument("--workers", type=int, choices=range(1, 9), default=4)
     parser.add_argument("--stable", action="store_true", help="Explicitly release a tested stable version")
+    parser.add_argument("--sync-index", action="store_true",
+                        help="Publish or verify the launcher repository's existing floor channel index")
     args = parser.parse_args()
+    require(not args.sync_index or args.mode in ("publish", "verify"),
+            "Use --sync-index only with publish or verify")
     version_key(args.version)
     source = args.installed.resolve(strict=True)
     folder = (args.output / ("floor-" + args.version)).resolve()
@@ -216,7 +255,7 @@ def main():
     check_notes(notes, data, args.stable)
     paths, hashes = package(source, data, folder, args.version, args.notes, notes)
     info = details(args.version, data["commit"], notes, len(paths) - 1, hashes["floor.json"], args.stable)
-    deliver(info, paths, hashes, args.mode, args.workers)
+    deliver(info, paths, hashes, args.mode, args.workers, args.sync_index)
 
 
 if __name__ == "__main__":

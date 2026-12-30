@@ -26,6 +26,6 @@
 
 白熊启动器（原冰熊启动器）按 `年.月.日.序号` 判断升级。换了游戏包就要提高编号，包括同日热修。比如 0.17.0 已通过 QQ 闪传提供 `2026.12.28.17`，即使没有同号 GitHub 标签，0.17.1 也要用 `2026.12.28.18` 或更高编号。
 
-1. 将清单和分卷原样上传到同一个 `floor-年.月.日.序号` GitHub Release，先用 `--mode stage` 上传，再用 `--mode publish` 发布。两步都会检查 GitHub 和 QQ 闪传已使用的编号。
-2. 确认新清单公开可读后，再把 `IcebearHound/icebear-launcher` 的 `qq-flash.json` 中 `games.floor` 指向同一游戏包和编号。只换链接不会触发升级。
+1. 将清单和分卷原样上传到同一个 `floor-年.月.日.序号` GitHub Release，先用 `--mode stage` 上传。完成安装验证后，发布可玩 ZIP，再用 `--mode publish --sync-index` 发布启动器分卷并更新白熊 1.3.2 起使用的备用索引 `channels/floor.json`。GitHub 的「Latest」保留给可玩 ZIP。两步都会检查 GitHub 和 QQ 闪传已使用的编号。
+2. 用 `--mode verify --sync-index` 只读核对公开清单、分卷和备用索引。若发布后索引更新中断，可以用原参数重试发布；工具不覆盖同号不同内容或更高编号的索引。仅在 QQ 闪传已上传并核对同版文件时，才更换 `qq-flash.json` 中 `games.floor` 的链接和编号。
 3. 需要给无法访问 GitHub 的玩家提供离线清单时，复制**已发布并核对过的** `floor.json`，只将副本改名为 `floor-latest.json`，与导入说明放在一起分发。保留发行目录原文件名。确认完整游戏 ZIP 可以按这份清单导入，再更新本页的版本和链接。
