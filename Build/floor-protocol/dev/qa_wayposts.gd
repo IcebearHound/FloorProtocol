@@ -2,6 +2,13 @@ extends "./qa_v6_tree_lods.gd"
 const Street=preload("res://scripts/campaign/avenue_fittings.gd")
 func photograph(at: Vector3,toward: Vector3,label: String):
 	await super.photograph(at,toward,label)
+	if label=="rain":
+		# Two unsigned posts on the north road, looking west through the
+		# old 46 m fade band. Keep the same fog, framing and road surface.
+		var pair=Vector3(-94.7,.53,-53.03)
+		for d in [58,46,38,35,10]:
+			await super.photograph(pair+Vector3(d,1.19,0),pair,"collars-%dm"%d)
+		return
 	if label!="street": return
 	var marks=c.map.get_node_or_null("Decoration/Roadside")
 	if not marks:
@@ -18,6 +25,7 @@ func photograph(at: Vector3,toward: Vector3,label: String):
 	var level=true; var banked=0
 	var n=0; var count_sign=0; var paired=0; var distance=0.
 	var same=true; var pointed=true
+	var continuous=true
 
 	for post in marks.get_children():
 		var tree=post.name.begins_with("TreeWell")
@@ -38,6 +46,9 @@ func photograph(at: Vector3,toward: Vector3,label: String):
 		var foot=Street.LAMP.pole_base(lamp)-c.ORIGIN
 		foot.y=post.position.y
 		distance=maxf(distance,foot.distance_to(post.position))
+		for part in [lamp,post]:
+			continuous=continuous and part.visibility_range_begin==0. and part.visibility_range_end==0. and part.transparency==0.
+		continuous=continuous and post.visibility_range_fade_mode==GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if not post.has_meta("faces"): continue
 		print("WAYPOST ",post.name," ",post.position," -> ",post.basis.z," ",post.get_meta("faces").map(func(row):return row.name))
 		count_sign+=1
@@ -56,6 +67,7 @@ func photograph(at: Vector3,toward: Vector3,label: String):
 	check(banked==43 and level,"planters match the four-point ground survey and the lamp skirts reach below the kerbs")
 	print("BRACKETS feet=",n," posts=",count_sign," pointers=",paired," gap=",distance," tree wells=",marks.get_meta("tree_wells"))
 	check(n==poles.size() and n==76 and distance<.002,"iron fittings rest on surveyed lamp feet")
+	check(continuous,"signed and unsigned collars stay opaque at the same ranges as their poles")
 	check(count_sign==Street.GUIDE.size() and paired==18 and same,"both faces of every direction, without mirroring text")
 	check(pointed,"follow the sign towards the real entrance's side of the street")
 	check(marks.get_meta("tree_wells")==43 and marks.get_child_count()==n+43,"one root flare on every tree")

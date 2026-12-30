@@ -44,9 +44,7 @@ static func install(map: Node3D):
 	var decoration=map.get_node("Decoration")
 	if decoration.has_node("Roadside"): return
 	var holder=Node3D.new(); holder.name="Roadside"; decoration.add_child(holder)
-	var footing=new()
-	footing.foundation()
-	var foot=footing.bake()
+	var foot=new().foundation()
 	var total=0
 	var feet={}
 	for pole in map.get_node("StreetLights").get_children():
@@ -83,8 +81,9 @@ static func install(map: Node3D):
 			if loc[0].distance_to(Vector2(base.x,base.z))<1.4:
 				nameplate(post,loc)
 				break
-		if post.has_meta("faces"): Street.assembly(post)
-		else: Street.detail(post,46.)
+		# A range fade moves the bands out of the opaque street-air depth
+		# pass. Keep them with the pole, with or without a direction sign.
+		Street.assembly(post)
 	holder.set_meta("ferrules",total)
 	roots(decoration,holder)
 
@@ -110,18 +109,49 @@ func surface(finish: int) -> StandardMaterial3D:
 	earth.roughness=.91
 	return earth
 
-func foundation():
+func foundation() -> ArrayMesh:
 	# Tapered cast collar around the poured foot. Do not duplicate or
 	# modify the switched lantern or an alley repair light.
 	turn(Vector3.ZERO,[Vector2(.232,-.211),Vector2(.232,.166),Vector2(.224,.177),Vector2(.224,.234),Vector2(.212,.244),Vector2(.201,.263),Vector2(.177,.278)],CHARCOAL,IRON)
 	for y in [.368,.598]:
-		turn(Vector3.ZERO,[Vector2(.177,y-.018),Vector2(.195,y),Vector2(.195,y+.191),Vector2(.17,y+.201)],CHARCOAL,ZINC,18)
+		# Adjacent strips, not paint floating 1 mm over a second cylinder.
+		turn(Vector3.ZERO,[Vector2(.177,y-.018),Vector2(.196,y),Vector2(.196,y+.022)],CHARCOAL,ZINC,18)
 		turn(Vector3.ZERO,[Vector2(.196,y+.022),Vector2(.196,y+.112)],Color("ffedb6"),ORANGE,18)
+		turn(Vector3.ZERO,[Vector2(.196,y+.112),Vector2(.196,y+.141)],CHARCOAL,ZINC,18)
 		turn(Vector3.ZERO,[Vector2(.196,y+.141),Vector2(.196,y+.162)],Color.WHITE,ZINC,18)
-	casting(Vector3(0,1.047,.183),Vector3(.143,.251,.017),.032,ZINC)
-	casting(Vector3(0,1.047,.194),Vector3(.118,.212,.012),.019,IRON,CHARCOAL)
+		turn(Vector3.ZERO,[Vector2(.196,y+.162),Vector2(.196,y+.191),Vector2(.17,y+.201)],CHARCOAL,ZINC,18)
+	# Both tiers reference the same skirt and stripes. Only the inspection
+	# cover and fasteners switch indices as each lens loses the small details.
+	var shell={}
+	for finish in sections: shell[finish]=sections[finish].commit_to_arrays()[Mesh.ARRAY_INDEX]
+	hardware(false)
+	var near_indices={}
+	for finish in sections: near_indices[finish]=sections[finish].commit_to_arrays()[Mesh.ARRAY_INDEX]
+	hardware(true)
+	var mesh=ArrayMesh.new()
+	for finish in sections:
+		var data=sections[finish].commit_to_arrays()
+		var fine: PackedInt32Array=near_indices[finish]
+		var lods={}
+		if data[Mesh.ARRAY_INDEX].size()>fine.size():
+			var coarse: PackedInt32Array=shell.get(finish,PackedInt32Array())
+			coarse.append_array(data[Mesh.ARRAY_INDEX].slice(fine.size()))
+			lods[.015]=coarse
+		data[Mesh.ARRAY_INDEX]=fine
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
+		mesh.surface_set_material(mesh.get_surface_count()-1,surface(finish))
+	return mesh
+
+func plate(distant: bool,at: Vector3,size: Vector3,radius: float,finish: int,tint:=Color.WHITE):
+	if distant: box(at,size,tint,finish)
+	else: casting(at,size,radius,finish,tint)
+
+func hardware(distant: bool):
+	plate(distant,Vector3(0,1.047,.183),Vector3(.143,.251,.017),.032,ZINC)
+	plate(distant,Vector3(0,1.047,.194),Vector3(.118,.212,.012),.019,IRON,CHARCOAL)
 	for i in 3:
-		casting(Vector3(0,1.078+i*.014,.201),Vector3(.083,.009,.008),.003,RUBBER)
+		plate(distant,Vector3(0,1.078+i*.014,.201),Vector3(.083,.009,.008),.003,RUBBER)
+	if distant: return
 	for y in [.972,1.13]: stud(Vector3(0,y,.20),.71)
 	for i in 8:
 		var a=TAU*i/8
