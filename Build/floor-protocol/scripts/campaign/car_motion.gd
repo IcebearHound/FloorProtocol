@@ -7,6 +7,7 @@ const GEARS=[.265,.435,.615,.802,1.025]
 var drive: Vector4
 var wheelbase: float
 var mass=1.
+var wet=0.
 var gear=1
 var rpm=950.
 var shift=0.
@@ -32,6 +33,16 @@ func stop():
 	gear=1; shift=0.; lockout=0.; rpm=950.; pedal=0.
 	lateral=0.; rack=0.; skid=0.; drift=0.; pitch_rate=0.; roll_rate=0.
 
+func grip_limit() -> float:
+	return drive.z*(1.-.17*wet)/mass
+
+func curvature() -> float:
+	# The rear can slide further than the steering stops on a tight turn.
+	# Derive the same physical steering angle on both ends of the wire.
+	var arc=minf(tan(.636)/wheelbase,grip_limit()/maxf(1.,speed*speed))*lerpf(1.,1.65,drift)
+	rack=-atan(minf(tan(.636),arc*wheelbase))*steer
+	return arc
+
 func gearbox(dt: float):
 	var ratio=absf(speed)/drive.x
 	var top=GEARS[gear-1]
@@ -53,21 +64,28 @@ func advance(dt: float,command: Vector2,sport: bool,handbrake: bool) -> Vector3:
 	var throttle=0. if forced else command.y
 	var opposite=throttle*old<0.
 	if throttle>=0.: lockout=0.
-	elif old>.12: lockout=.255
+	elif old>.12: lockout=.34
 	else: lockout=maxf(0.,lockout-dt)
 	brake=forced or opposite or handbrake or lockout>0.
-	var slide=handbrake and not forced and old>4. and not opposite
+	# An unattended straight stop (phone, focus loss or parking)
+	# must not start a drift on its own. Require steering input.
+	var slide=handbrake and absf(command.x)>.065 and not forced and old>4. and not opposite
 	var light=clampf(absf(throttle),0.,1.)
 	var limit=drive.x if sport else drive.x*.632
 	var top=4.9 if throttle<0. else limit
 	var drag=1.52+.0049*v*v
 	var demand=top*throttle
 	var force=drive.y*lerpf(1.,.35,smoothstep(.27,1.1,v/drive.x))
+	# Sport is felt in a single city block, not just at the speed limiter.
+	# Ease away in Drive, keep precision on a shallow analogue squeeze.
+	if not sport: force*=.82
+	force*=1.-wet*.084*(1.-smoothstep(2.,12.,v))
 	if shift>.042: force*=.34
 	if throttle<0.: force=4.18
 	if brake:
 		var rate=6.4 if slide else 15.6 if forced else lerpf(9.2,15.35,light)
 		if handbrake and not slide: rate=maxf(rate,13.7)
+		if not forced: rate*=1.-wet*.13
 		speed=move_toward(old,0.,dt*rate/mass)
 		pedal=0.
 	elif light<.018 or v>absf(demand)+.02:
@@ -75,7 +93,7 @@ func advance(dt: float,command: Vector2,sport: bool,handbrake: bool) -> Vector3:
 		pedal=0.
 	else:
 		pedal=lerpf(pedal,light,1.-exp(-dt*17.))
-		var power=force*lerpf(.32,1.,pedal)/mass-signf(demand)*grade
+		var power=force*lerpf(.16,1.,pedal)/mass-signf(demand)*grade
 		speed=move_toward(old,demand,maxf(.62,power)*dt)
 	acceleration=(speed-old)/dt
 	v=absf(speed)
@@ -89,10 +107,8 @@ func advance(dt: float,command: Vector2,sport: bool,handbrake: bool) -> Vector3:
 	drift=lerpf(drift,1. if slide else 0.,1.-exp(-dt*(6.7 if slide else 4.5)))
 	# Front lock is geometry limited at walking pace, traction limited at
 	# speed. No pivot at rest. Reversing flips yaw, not steering animation.
-	var grip=drive.z/mass
-	var curve=minf(tan(.636)/wheelbase,grip/maxf(v*v,1.))
-	var arc=curve*lerpf(1.,1.65,drift)
-	rack=-atan(arc*wheelbase)*steer
+	var grip=grip_limit()
+	var arc=curvature()
 	var target=-steer*minf(1.77,v*arc)*signf(speed)
 	var catching=turn.rate*target<0.
 	var tau=lerpf(.054,.155,pace)*mass*(.51 if catching else 1.)

@@ -9,6 +9,7 @@ const Cars=Round.Cars
 const Paint=Round.Paint
 const Car=preload("res://scripts/campaign/street_car.gd")
 const Power=Round.Power
+const Weather=preload("res://scripts/campaign/street_weather.gd")
 const LoadBay=preload("res://scripts/campaign/fleet_load.gd")
 const Rider=preload("res://scripts/campaign/ride_pose.gd")
 const Display=preload("res://scripts/campaign/ride_display.gd")
@@ -576,13 +577,10 @@ func accept(id: int,epoch: int,generation: int,move: Vector2,sprint: bool,brake:
 
 func drive(p,rec,dt: float):
 	var interrupted=c.game.ui_block or c.modal_key=="handbook" or not c.game.pointer.gameplay() or not c.actions.talking.is_empty()
-	var move=Vector2.ZERO if interrupted else PadMotion.wheel()
-	if rec.v.car and PadMotion.active and not interrupted:
-		if not rec.get("released",false) and absf(PadMotion.pedals)<.07: rec.released=true
-		# Separate steering from the pedals. Pushing the stick into a
-		# diagonal must not launch the car or engage reverse at a stop.
-		move.y=PadMotion.pedals if rec.get("released",false) else 0.
-		move.x*=.64+.36*absf(move.x)
+	var move=Vector2.ZERO
+	if interrupted: rec.neutral=0.
+	elif rec.v.car: move=PadMotion.car_axis(rec,rec.v.motion.speed,dt)
+	else: move=PadMotion.wheel()
 	var braking=interrupted or Input.is_action_pressed("jump")
 	var sprint=not interrupted and Input.is_action_pressed("sprint")
 	if c.game.authority: rec.v.command(move,sprint,braking); return
@@ -639,9 +637,14 @@ func tick(dt: float):
 			if c.game.authority: leave(id)
 			continue
 		if p.local and rec.seat==0: drive(p,rec,dt)
+	# The host uses the same road wetness as the street shading. Reading
+	# the story front also works on a dedicated host without a sky.
+	var front=Weather.FRONT.get(data.five_day.event,Vector2.ZERO)
+	var night=c.Household.evening(data)
 	for key in vehicles:
 		var v=vehicles[key]
 		if v.car and v.occupied():
+			v.conditions(front,night,dt)
 			v.door_tick(dt)
 			if v.seats[0]==0 and c.game.authority and v.parking: exits(v)
 		if v.seats[0]==0: continue

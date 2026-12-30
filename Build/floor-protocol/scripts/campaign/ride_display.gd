@@ -10,6 +10,7 @@ const INK=Color("101615ec")
 var c
 var vehicle
 var passenger=false
+var inspecting=false
 var place=0
 var hud=StyleBoxFlat.new()
 var readout=[]
@@ -50,12 +51,15 @@ func present(rec: Dictionary):
 		elif not vehicle.motor and Round.Power.bay(vehicle.frame.origin-c.ORIGIN)>=0 and not c.public.flags.get("garage_front_open",false):
 			service_hint="先下车打开卷帘门"
 		elif low: service_hint="低油 · 前往加油站 02 岛" if vehicle.motor else "低电 · 返回 101 车库"
-	var next=[vehicle.key,energy,low,service_hint,passenger,vehicle.motor and vehicle.seats[1]>0,Caps.active,Caps.cursor,
-		m.speed,roundi(m.tilt*1760.),absf(m.tilt)>=m.WARNING,m.cut>0.,vehicle.bump>0.,
-		vehicle.parking,vehicle.clean,trip,goal,more]
+	var next: Array
 	if vehicle.car:
+		inspecting=not c.game.ride_first_person and (rec.glance or absf(rec.orbit)>.18)
 		next=[vehicle.key,energy,low,service_hint,place,Caps.active,roundi(absf(m.speed)*3.6),roundi(m.rpm/100.),m.gear,m.speed<-.065,
-			m.skid>.45,vehicle.boost,vehicle.seats.duplicate(),vehicle.locked,vehicle.rolling(),vehicle.parking,vehicle.bump>0.]
+			m.skid>.45,vehicle.boost,vehicle.seats.duplicate(),vehicle.locked,vehicle.rolling(),vehicle.parking,vehicle.bump>0.,inspecting]
+	else:
+		next=[vehicle.key,energy,low,service_hint,passenger,vehicle.motor and vehicle.seats[1]>0,Caps.active,Caps.cursor,
+			m.speed,roundi(m.tilt*1760.),absf(m.tilt)>=m.WARNING,m.cut>0.,vehicle.bump>0.,
+			vehicle.parking,vehicle.clean,trip,goal,more]
 	if next!=readout:
 		readout=next
 		queue_redraw()
@@ -128,7 +132,7 @@ func draw_car():
 	caption(dial+Vector2(-46,4),str(speed),TEXT,34,92)
 	caption(dial+Vector2(-39,24),"km/h",DIM,14,78)
 	caption(Vector2(114,43),gear,accent,28,43)
-	caption(Vector2(109,65),"运动" if v.boost else "巡航",DIM,14,54)
+	caption(Vector2(109,65),"运动" if v.boost else "标准",DIM,14,54)
 	var rail=Vector2(177.,18.)
 	draw_line(Vector2(168,16),Vector2(168,82),Color("3b4843"),1.)
 	var model=Round.Cars.name_for(v.code)
@@ -167,6 +171,8 @@ func draw_car():
 	elif v.bump>0. and speed<2: keys="前方受阻，换向后再起步"; tone=ALERT
 	elif not passenger and service_hint!="" and speed<6: keys=service_hint; tone=AMBER
 	elif m.skid>.45 and not passenger: keys="后轮打滑 · 松开手刹，反打方向"; tone=AMBER
+	elif inspecting and v.seats[0]!=0 and speed<6:
+		keys="→ 回正    按住 R3 回望    ← 视角    Y 下车" if Caps.active else "G 回正    按住 Alt 回望    C 视角    E 下车"
 	caption(Vector2(15,112),keys,tone,16,566)
 	draw_set_transform(Vector2.ZERO)
 

@@ -165,6 +165,28 @@ func sample_end(section: String):
 	var mean=samples.reduce(func(a,b):return a+b,0.)/samples.size()
 	print("CAR FRAMES ",section," ",root.size," count=",samples.size()," ms_avg=",snappedf(mean,.01)," p50=",snappedf(samples[samples.size()>>1],.01)," p95=",snappedf(samples[floori(.95*samples.size())],.01)," fps=",snappedf(1000./mean,.1)," draws=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," triangles=",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 
+func check_chase(v):
+	var rec=rides.riders[1]
+	var base=v.frame
+	var rear=base*Vector3(0.,.145,v.spec.hull.y+v.spec.size.z*.5)
+	var lens=p.camera
+	var y=lens.unproject_position(rear).y/root.get_visible_rect().size.y
+	check(y<.829 and y>.51,"rear bumper clears instruments: "+v.code+" "+str(y))
+	if v.code not in ["elva","frackhearth"]: return
+	rides.Rider.look(p,rec,Vector2(190.,27.))
+	await step(5)
+	var held=rec.orbit
+	var rear_action=rides.Rider.Cabin.REAR
+	Input.action_press(rear_action)
+	await step(4)
+	check(rec.glance and rec.chase.basis.z.dot(base.basis.z)<-.71,"Alt sees approach from rear")
+	Input.action_release(rear_action)
+	await step(4)
+	check(not rec.glance and absf(held)>.04 and is_equal_approx(held,rec.orbit),"release restores manual camera")
+	key(KEY_G); key(KEY_G,false)
+	await step(34)
+	check(absf(rec.orbit)<.015 and rec.chase.basis.z.dot(base.basis.z)>.9 and base==v.frame,"G re-centres stationary chase without moving car")
+
 func on_road(v):
 	await to_door(p,v,-1.,Cars.hip(v.code,0).z)
 	await photo("car-"+v.code+"-arrival")
@@ -175,7 +197,11 @@ func on_road(v):
 	await photo("car-"+v.code+"-open")
 	await step(58); await process_frame
 	check(v.ready_to_move() and p.traversing and p.camera.cull_mask==1048573,"driver settled, chase view")
+	if shots and c.public.five_day.event=="D1-01": check(not v.light.visible and not v.reflection.visible and v.motion.wet==0.,"dry daylight: running lamps only")
+	if shots and c.public.five_day.event=="D1-05": check(v.light.visible and v.reflection.visible and v.motion.wet>.51,"rain and dusk: beams and reduced grip")
 	body_fit(v,p)
+	await step(18)
+	await check_chase(v)
 	await photo("car-"+v.code+"-driver",2.55,-.23)
 	var passenger=new_passenger(2)
 	await to_door(passenger,v,1.,Cars.hip(v.code,1).z)
@@ -228,10 +254,10 @@ func on_road(v):
 		await step(70*(v.seats.size()-2))
 		check(not v.occupied() and not v.parking,"queued occupants exit without losing a request: "+str(v.seats))
 
-func fill_cabin(v):
+func fill_cabin(v,first=2,inspect=true):
 	# Fill outboard seats before the middle of a three-wide bench.
 	var order=[]
-	for i in range(2,v.seats.size()):
+	for i in range(first,v.seats.size()):
 		if Cars.hip(v.code,i).x!=0.: order.append(i)
 	for i in range(2,v.seats.size()):
 		if Cars.hip(v.code,i).x==0.: order.append(i)
@@ -241,10 +267,11 @@ func fill_cabin(v):
 		await to_door(person,v,-1. if hip.x<0. else 1.,hip.z)
 		c.perform(person.peer_id,"ride_mount",v.key,str(v.generation))
 		if not check(v.seats[i]==person.peer_id,"assigned "+v.code+" "+Cars.place(v.code,i)+" "+str(v.seats)): return
-		rides.riders[person.peer_id].measure=[]
+		if inspect: rides.riders[person.peer_id].measure=[]
 		await step(19)
 	await step(89); await process_frame
 	check(v.ready_to_move() and not v.seats.has(0),"all "+str(v.seats.size())+" aboard, doors shut")
+	if not inspect: return
 	for i in order: body_fit(v,game.players[i+1])
 	var extra=new_passenger(8)
 	await to_door(extra,v,1.,.2)

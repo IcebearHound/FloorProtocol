@@ -461,7 +461,7 @@ func _physics_process(dt):
 			sidestep(movement.x)
 			var gas=Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)
 			var braking=Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)
-			Axes.pedals=clampf((gas-.055)/.945,0.,1.)-clampf((braking-.055)/.945,0.,1.)
+			Axes.pedals=Vector2(clampf((gas-.055)/.945,0.,1.),clampf((braking-.055)/.945,0.,1.))
 		if mode=="bot": Axes.turn=thumb.walk(right).x if right_ready else 0.
 
 func _process(dt):

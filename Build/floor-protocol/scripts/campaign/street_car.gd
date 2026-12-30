@@ -29,6 +29,8 @@ var spoiler=0.
 var impact_age=0.
 var locked=false
 var screen=Vector4.ZERO
+var traces
+var dipped=false
 
 func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 	key=kind; code=key.get_slice("_",0); car=true; motor=true
@@ -152,7 +154,7 @@ func door_tick(dt: float):
 		else: hinge[door].rotation.y=side*amount*1.045
 
 func packet() -> Array:
-	return [phases.duplicate(),passages.duplicate(true),dismount.duplicate(),motion.rpm,motion.gear,motion.skid,motion.pedal,motion.drift,shocks,spoiler]
+	return [phases.duplicate(),passages.duplicate(true),dismount.duplicate(),motion.rpm,motion.gear,motion.skid,motion.pedal,motion.drift,shocks,spoiler,boost]
 
 func receive(row: Array,at: float):
 	var prior=seats
@@ -167,13 +169,19 @@ func receive(row: Array,at: float):
 		if prior[i]==0 and seats[i]!=0 and phases[i]<.69: cue("Unlock",-10.)
 	motion.rpm=state[3]; motion.gear=state[4]; motion.skid=state[5]; motion.pedal=state[6]; motion.drift=state[7]
 	shocks=state[8]; spoiler=state[9]
+	if state.size()>10: boost=state[10]
 	if bump>was+.31: cue("Impact",-6.)
 
 func interpolate(dt: float):
 	var origin=frame.origin
 	super.interpolate(dt)
 	spin=wrapf(spin+(frame.origin-origin).dot(frame.basis.z)/spec.axles.y,-PI,PI)
-	motion.rack=-atan(minf(tan(.636),motion.drive.z*motion.wheelbase/maxf(1.,motion.speed*motion.speed))*lerpf(1.,1.65,motion.drift))*motion.steer
+	motion.curvature()
+
+func conditions(front: Vector2,night: bool,dt: float):
+	motion.mass=1.+.044*maxi(0,seats.size()-seats.count(0)-1)
+	motion.wet=move_toward(motion.wet,front.y,dt*.65)
+	dipped=night or front.x>.28
 
 func advance(road,dt: float) -> float:
 	travel_this_tick=0.
@@ -181,7 +189,6 @@ func advance(road,dt: float) -> float:
 	input_age+=dt
 	bump=maxf(0.,bump-dt)
 	motion.forced=not powered or parking or locked or input_age>.34
-	motion.mass=1.+.044*(seats.size()-seats.count(0)-1)
 	var count=maxi(1,ceili(dt*90.-.0001))
 	var step=dt/count
 	var ignore=null
@@ -263,6 +270,16 @@ func loop(name: String,pitch: float,amplitude: float):
 	player.pitch_scale=clampf(pitch,.41,2.18); player.volume_db=linear_to_db(amplitude)
 	if not player.playing: player.play()
 
+func slip_marks():
+	var strength=smoothstep(.36,.82,motion.skid)*smoothstep(2.8,8.,absf(motion.speed))
+	if strength>.015:
+		var camera=body.get_viewport().get_camera_3d()
+		if not camera or camera.global_position.distance_squared_to(frame.origin)>900.: strength=0.
+		elif not traces:
+			traces=preload("res://scripts/campaign/tyre_trace.gd").new()
+			traces.attach(body)
+	if traces: traces.sample(self,strength*(1.-.49*motion.wet))
+
 func display(suspended: bool):
 	if body.global_transform!=frame: body.global_transform=frame
 	var active=seats[0]!=0 and powered
@@ -273,15 +290,22 @@ func display(suspended: bool):
 	var lit=active or flashing
 	var level=2 if active and (motion.brake or parking) else 1 if lit else 0
 	if active and motion.speed<-.08: level+=4
-	if warm!=level:
-		warm=level
+	# Daytime running lights are emissive only. Keep the two real lights
+	# for night, rain or a find-my-car pulse, not every occupied car.
+	var beam=flashing or active and dipped
+	var state=level+(8 if beam else 0)
+	if warm!=state:
+		warm=state
 		if light:
-			light.visible=lit
-			reflection.visible=lit
+			light.visible=beam
+			reflection.visible=active and dipped
+		var head=(2.7 if code=="elva" else 1.37) if beam else .24 if lit else 0.
+		var tail=2.45 if level%4==2 else (.56 if beam else .14) if lit else 0.
 		for piece in optics:
-			piece.set_instance_shader_parameter("lamps",Vector2(3.1 if lit else 0.,[0.,.58,3.8][level%4]))
+			piece.set_instance_shader_parameter("lamps",Vector2(head,tail))
 			if code!="elva": piece.set_instance_shader_parameter("reverse_lamp",float(level>=4))
 	if sound.is_empty(): return
+	if traces or motion.skid>.36: slip_marks()
 	if not active or suspended:
 		for player in sound.values():
 			if player.playing and (suspended or player.stream.loop_mode!=AudioStreamWAV.LOOP_DISABLED): player.stop()

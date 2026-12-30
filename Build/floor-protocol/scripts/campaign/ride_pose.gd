@@ -147,6 +147,17 @@ static func place(p,rec: Dictionary,dt: float):
 	rec.chase=chase; rec.eye=close
 	p.camera.global_transform=chase
 
+# Frame the lower bumper, not the roof. Project its height to just above
+# the 164 px instrument reserve at the quiet end of the zoom. Don't change
+# boom length in response to a player's orbit, bumps or suspension travel.
+static func chase_distance(spec: Dictionary,height: float,fov: float) -> float:
+	var rear=spec.size.z*.5+absf(spec.hull.y)
+	var drop=height-.145
+	var projected=drop*cos(.255)+rear*sin(.255)
+	var depth=rear*cos(.255)-drop*sin(.255)
+	var fit=depth+projected/(.61*tan(deg_to_rad(fov)*.5))
+	return clampf(fit,5.18+spec.size.z*.13,7.82)
+
 static func follow_car(p,rec: Dictionary,dt: float,snap: bool):
 	var v=rec.v; var m=v.motion
 	var speed=absf(m.speed)
@@ -167,8 +178,11 @@ static func follow_car(p,rec: Dictionary,dt: float,snap: bool):
 		rec.pitch=lerpf(rec.pitch,pitch,1.-exp(-3.18*follow))
 		if rec.returning and absf(angle_difference(rec.orbit,0.))<.006 and absf(pitch-rec.pitch)<.006:
 			rec.orbit=0.; rec.pitch=pitch; rec.returning=false
-	var behind=rec.seat==0 and (m.speed<-.86 or rec.reverse>.8 and m.speed<.26) and rec.delay<=0.
-	rec.reverse=move_toward(rec.reverse,1. if behind else 0.,dt*1.78)
+	# A mouse nudge while backing up must not rotate the camera through
+	# another half-turn. Hold its present end until the user lets go.
+	if rec.delay<=0.:
+		var behind=rec.seat==0 and (m.speed<-.86 or rec.reverse>.8 and m.speed<.26)
+		rec.reverse=move_toward(rec.reverse,1. if behind else 0.,dt*1.78)
 	var look=0. if rec.delay>0. else m.steer*-.073*smoothstep(1.,9.,m.speed)
 	var horizon=p.yaw+look
 	rec.heading=horizon if snap else lerp_angle(rec.heading,horizon,1.-exp(-dt*lerpf(14.,8.4,pace)))
@@ -190,8 +204,10 @@ static func follow_car(p,rec: Dictionary,dt: float,snap: bool):
 	var space=p.get_world_3d().direct_space_state
 	rec.height=v.frame.origin.y if snap else lerpf(rec.height,v.frame.origin.y,1.-exp(-dt*13.5))
 	var anchor=v.frame.origin
-	anchor.y=rec.height+maxf(1.05,Cars.roof(v.code)*.762)+.135*pace
-	var length=5.18+v.spec.size.z*.13+.39*pace-.74*reveal
+	var height=maxf(1.05,Cars.roof(v.code)*.762)
+	anchor.y=rec.height+height+.135*pace
+	var base_fov=clampf(p.game.walking_fov-14.,59.,73.)
+	var length=lerpf(chase_distance(v.spec,height,base_fov)+.39*pace,4.44+v.spec.size.z*.13,reveal)
 	var gap=clearance(space,rec.ray,anchor,face,length)
 	# Lift the boom over a short wall instead of abruptly switching to a
 	# first-person view. Retract immediately, extend with hysteresis.
@@ -206,7 +222,7 @@ static func follow_car(p,rec: Dictionary,dt: float,snap: bool):
 	var close=gap<(.91 if rec.eye else .69)
 	var retract=gap<rec.gap-.17
 	rec.gap=gap if snap or gap<rec.gap else lerpf(rec.gap,gap,1.-exp(-5.25*dt))
-	var fov=clampf(p.game.walking_fov-14.,59.,73.)+pace*8.7
+	var fov=base_fov+pace*8.7
 	rec.fov=fov if snap else lerpf(rec.fov,fov,1.-exp(-dt*6.6))
 	rec.mask=1048569 if close else 1048573
 	var chase=Transform3D(face,CarPose.eye(rec,v.hull.global_transform) if close else anchor+face.z*rec.gap)
