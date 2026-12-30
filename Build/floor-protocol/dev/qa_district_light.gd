@@ -118,6 +118,9 @@ func check_street(lighting):
 			check(camera_env!=c.environment and camera_env.sky==sky and camera_env.ambient_light_energy>c.environment.ambient_light_energy,"remote low-light optics share the sky but not the gain")
 		await shot("street-"+event,home.to_local(c.ORIGIN+STREET_EYE),home.to_local(c.ORIGIN+STREET_AIM))
 		if event in ["D1-01","D3-06"] and "--evidence" in OS.get_cmdline_user_args():
+			# Face the actual disc above the roof line at both ends of the day.
+			var high_eye=c.ORIGIN+Vector3(-131.3,32.,-53.02)
+			await shot("sky-"+event,home.to_local(high_eye),home.to_local(high_eye+direction*60.))
 			# Approach the same west-facing screen across both old cutoff bands.
 			var centre=c.map.get_node("Buildings/B09/Mesh_22").global_position
 			for distance in [81.,69.,48.,36.,8.,1.5]:

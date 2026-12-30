@@ -57,14 +57,28 @@ func probe_budget(weather,city,actual: Vector2):
 	game.graphics_quality=0; await step(4)
 	var sparse=weather.drop_count
 	game.graphics_quality=2; await step(4)
-	if not check(weather.drop_count>sparse and sparse>0,"low quality retains perspective rain with fewer instances"): return
 	game.graphics_quality=grade
+	if not check(weather.drop_count>sparse and sparse>0,"low quality retains perspective rain with fewer instances"): return
 	var street=city.lamps.previous
 	for sample in [actual,Vector2.ZERO,actual]:
 		weather.set_front(city.air,city.lamps,sample,street)
 		await step(20)
 		if not check(weather.batch.visible==(sample.x>0.) and weather.patter.playing==(sample.x>0.),"one batch and loop follow the same shower state"): return
+		var cloud_start=weather.cloud_seconds
+		var sky=c.environment.sky.sky_material
+		var gaps=PackedInt64Array(); gaps.resize(72)
+		await process_frame # Measure complete frame intervals after the physics steps.
 		var start=Time.get_ticks_usec()
-		for i in 72: await process_frame
-		print("SHOWER_SAMPLE ",sample," frame_ms=",(Time.get_ticks_usec()-start)/72000.," calls=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		var last=start
+		for i in gaps.size():
+			await process_frame
+			var now=Time.get_ticks_usec()
+			gaps[i]=now-last; last=now
+		gaps.sort()
+		var mid=gaps.size()>>1
+		var p95=ceili(gaps.size()*.95)-1
+		print("SHOWER_SAMPLE ",sample," frame_ms=",(last-start)*.001/gaps.size()," calls=",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			" p50_ms=",(gaps[mid-1]+gaps[mid])*.0005," p95_ms=",gaps[p95]*.001," max_ms=",gaps[-1]*.001)
+		check(weather.cloud_seconds>cloud_start and c.environment.sky.sky_material==sky,"the same sky keeps moving across wet and dry intervals")
+		check(weather.is_physics_processing()==(sample.x>0.),"dry clouds need no rain or shelter probes")
 		if sample.x==0.: await capture_endpoint("dry-surface")

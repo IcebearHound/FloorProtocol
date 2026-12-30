@@ -15,15 +15,25 @@ uniform float storm = 0.0;
 uniform sampler2D cloud_tex_01 : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cloud_tex_02 : repeat_enable, filter_linear_mipmap;
 uniform vec2 wind_speed = vec2(0.018, 0.01);
+// Only visible clouds move. Keep the clock out of sky-material updates
+// so the independent, cloudless reflection does not re-filter every frame.
+global uniform float fp_cloud_seconds;
 
 float stars(vec3 ray) {
 	// Stagger the pinpricks on a hemisphere, not a screen-space noise layer.
-	vec2 p = ray.xz / (1.0 + ray.y) * 310.0;
+	vec2 p = ray.xz / (1.0 + max(ray.y, 0.0)) * 310.0;
+	vec2 dx = dFdx(p), dy = dFdy(p);
+	float pixel2 = max(dot(dx, dx), dot(dy, dy));
+	if (ray.y <= 0.10 || pixel2 >= 1.44) return 0.0;
 	vec3 h = fract(floor(p).xyx * vec3(0.109, 0.133, 0.167));
 	h += dot(h, h.yzx + 19.31);
 	vec3 r = fract((h.xxy + h.yzz) * h.zyx);
-	float d = length(fract(p) - 0.18 - 0.64 * r.xy);
-	return smoothstep(0.986, 1.0, r.z) * (1.0 - smoothstep(0.0, 0.20, d));
+	// Broaden a subpixel star without increasing its total light. Let an
+	// undersampled field disappear gradually in a low-resolution view.
+	float d = length(fract(p) - 0.32 - 0.36 * r.xy);
+	float width2 = clamp(0.49 * pixel2, 0.04, 0.1024);
+	float point = (1.0 - smoothstep(0.0, sqrt(width2), d)) * (0.04 / width2);
+	return smoothstep(0.986, 1.0, r.z) * point * (1.0 - smoothstep(0.36, 1.44, pixel2));
 }
 
 // Indirect light, in linear radiance. Cool upper hemisphere, muted ground
@@ -57,7 +67,7 @@ vec3 visible_sky(vec3 ray) {
 
 	// Two seamless, differently advected noise fields. Bending the near-
 	// horizon projection avoids the singularity of a ray/plane intersection.
-	vec2 wind = wind_speed * TIME * 0.043;
+	vec2 wind = wind_speed * fp_cloud_seconds * 0.043;
 	vec2 uv = ray.xz / (y + 0.12) * vec2(0.125, 0.165);
 	float broad = texture(cloud_tex_02, uv + wind).r;
 	float detail = texture(cloud_tex_01, uv * 1.75 + wind * 1.42).r;
@@ -67,11 +77,12 @@ vec3 visible_sky(vec3 ray) {
 	float body = smoothstep(0.52, 0.76, density + storm * 0.105);
 	vec3 cloud = mix(cloud_light.rgb, mix(zenith.rgb, horizon.rgb, 0.49), body * 0.86);
 	cloud += aureole * (1.0 - body) * mix(1.45, 0.13, night);
-	if (night > 0.0 && ray.y > 0.06) {
+	if (night > 0.0) {
 		sky_tint += night * vec3(0.14, 0.18, 0.21) * stars(ray) * smoothstep(0.1, 0.52, y);
 	}
 	float radius = mix(0.016, 0.021, night);
-	float disc = 1.0 - smoothstep(radius - 0.0015, radius + 0.0015, dist);
+	float rim = max(0.0015, 0.55 * fwidth(dist));
+	float disc = 1.0 - smoothstep(radius - rim, radius + rim, dist);
 	float glow = exp(-abs(dist - radius) * 54.0);
 	sky_tint += key_strength * disc_color.rgb * (disc * mix(5.0, 1.8, night) + glow * mix(0.48, 0.11, night));
 	return mix(sky_tint, cloud, cover * (0.88 + 0.12 * storm)) * (1.0 + 0.62 * min(ray.y, 0.0));

@@ -49,6 +49,13 @@ var grid_ms=0.
 var cover=0.
 var probe_wait=0.
 var origin=Vector3.ZERO
+var cloud_seconds:=0.0
+
+# One clock for the player and all optical views, including dry weather.
+# Changing the sky material itself would invalidate the radiance map.
+func _process(delta: float):
+	cloud_seconds+=delta
+	RenderingServer.global_shader_parameter_set(&"fp_cloud_seconds",cloud_seconds)
 
 func mount(chapter):
 	c=chapter
