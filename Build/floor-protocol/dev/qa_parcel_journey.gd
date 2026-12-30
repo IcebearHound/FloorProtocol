@@ -3,6 +3,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## real counter targets and a dropped handoff using the original input path.
 var collect_at_box=false
 var pickup_directions=""
+var pickup_slip=""
 var saw_collection=false
 
 func directions_retired() -> bool:
@@ -26,6 +27,9 @@ func check_parcel_prompt(tag: String):
 			var reader=c.map.get_node("Dispatch/Counter/Readout")
 			check(c.aim_key=="parcel_desk" and "[ E ] 核对取件码" in c.prompt.text and directions_retired(),"code check replaces directions before acceptance: "+tag)
 			check(not reader.text.is_empty() and reader.text==c.public.five_day.codes.parcel,"the actual SMS digits remain on the reader: "+tag)
+			if c.notice_kind==c.actions.CounterCards.PICKUP_DIRECTIONS and c.notice_time>0.:
+				pickup_slip=c.notice.text
+				check(row.is_visible_in_tree() and row.signature==pickup_slip and reader.text in pickup_slip and "面单" in pickup_slip and "左边" not in pickup_slip,"live Q slip matches the reader without giving stale directions: "+tag)
 		"dropped":
 			check(c.aim_key=="five_cargo" and "[ E ] 捡起包裹" in c.prompt.text,"the unheld carton offers a ground pickup")
 
@@ -33,6 +37,8 @@ func watch_collection():
 	if saw_collection or not c.public.five_day.done.has("parcel"): return
 	saw_collection=true
 	check(directions_retired(),"first confirmed pickup frame clears the shipping directions before raising the box")
+	var row=c.field_calm.lanes.feedback
+	check(c.notice_kind!=c.actions.CounterCards.PICKUP_DIRECTIONS and (pickup_slip.is_empty() or not row.is_visible_in_tree() or row.signature!=pickup_slip),"no verification slip over the departing carton")
 
 func aim(target: Node3D):
 	await super.aim(c.five_day.parcel if collect_at_box and target==c.targets.parcel_desk else target)

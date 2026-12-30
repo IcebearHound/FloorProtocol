@@ -135,15 +135,20 @@ func refresh_fuel_directions(aimed: bool=false):
 
 func refresh_pickup_directions():
 	if c.notice_kind!=CounterCards.PICKUP_DIRECTIONS or not CounterCards.awaiting_101(c): return
+	if c.notice_time<=0. or c.notice.text.is_empty(): return
 	if c.game.ui_block or c.paused or c.failure or not c.game.pointer.gameplay(): return
 	# The desk is also a conversation target before the SMS. Retire Q's
 	# directions only when E can check the code on the sheet or the carton.
+	var slip="短信取件码 %s · 请核对 101 面单"%c.public.five_day.codes.parcel
+	if c.notice.text==slip: return
 	var w=c.five_day
 	if w.interaction.primary("parcel_desk").get("id","")!="parcel": return
 	var physical=preload("res://scripts/campaign/physical_items.gd")
 	var p=c.game.local_player
 	if not physical.aimed(p,w.action_target("parcel_desk")) or physical.give_target(c,p)>0: return
-	c.notice.text=""; c.notice_time=0.; c.notice_kind=""
+	# Same deadline and pickup tag: no second chime, and collection by
+	# either player retires the slip along with the reader.
+	c.notice.text=slip
 
 func context_hints(key: String) -> String:
 	if key=="five_fuel_counter": refresh_fuel_directions(true)
