@@ -6,19 +6,32 @@ const Pad=preload("res://scripts/pad_caps.gd")
 const Pulse=preload("res://scripts/campaign/pulse_platform.gd")
 const Dial=preload("res://scripts/facility_dial.gd")
 const Index=preload("res://scripts/registry_skin.gd").INDEX
-const Night=Color("0b1317ec")
+const Night=Color("07152aec")
 const Milk=Color("fff5de")
-const Dim=Color("afc0bc")
-const Mint=Color("87e4c6")
+const Dim=Color("c8d5ec")
+const Mint=Color("8ecbff")
 const Sun=Color("ffbf75")
 const Red=Color("ff8063")
-const Stock=Color("eee1c0")
-const Ink=Color("203638")
-const Pine=Color("1f5656")
+const Stock=Color("fcf3df")
+const Ink=Color("142c56")
+const Pine=Color("173f85")
 const Stamp=Color("a03828")
 const Rule=Color("998f72")
 const Circle=Color("0b0e0e")
-const WHY="脉搏完全重合的，不是林护士。"
+const WHY="和重号逐拍重合的，不是林护士。"
+static var lens: StyleBoxFlat
+
+static func glass() -> StyleBoxFlat:
+	if not lens:
+		lens=StyleBoxFlat.new()
+		lens.bg_color=Night
+		lens.set_corner_radius_all(29)
+		lens.set_border_width_all(2)
+		lens.border_color=Color("5378b4")
+		lens.shadow_color=Color("01081b75")
+		lens.shadow_size=8
+		lens.shadow_offset=Vector2(1,6)
+	return lens
 
 static func center(h,at: Vector2,t: String,size: int,c: Color,number=false):
 	h.canvas.draw_string(Index if number else h.font,at-Vector2(225,0),t,HORIZONTAL_ALIGNMENT_CENTER,450,size,c)
@@ -65,8 +78,8 @@ static func train(h,at: Vector2,c: Color):
 		h.line(at+Vector2(x,42),at+Vector2(x+(-6 if x<15 else 6),49),c,4.)
 
 const Foil=preload("res://scripts/campaign/ticket_foil.gd")
-const TICKET=preload("res://assets/night_round/ferry_stock.png")
-const Sea=Color("0f4949")
+const TICKET=preload("res://assets/second_name/overprint.png")
+const Sea=Color("163d83")
 const Cinnabar=Color("ab3423")
 const Perf=Color("27241b8f")
 
@@ -97,7 +110,7 @@ static func sheet(h,r: Rect2,offset: Vector2,shade: Color,printed=true):
 		points[i]+=offset
 	h.canvas.draw_colored_polygon(points,shade,uv,TICKET if printed else null)
 
-static func imprint(h,at: Vector2,tilt: float,word: String,signed_in: bool):
+static func imprint(h,at: Vector2,tilt: float,word: String,signed_in: bool,peaks: Array):
 	var ink=Color(Cinnabar,.90) if signed_in else Color(Sea,.48)
 	h.canvas.draw_set_transform(at,tilt)
 	for r in [46.,41.]:
@@ -108,7 +121,7 @@ static func imprint(h,at: Vector2,tilt: float,word: String,signed_in: bool):
 	center(h,Vector2(0,-21),"0 7",15,ink,true)
 	center(h,Vector2(0,7),word,21,ink)
 	if signed_in:
-		samples(h,Vector2(-21,28),42,[19,46,67,81],ink,8)
+		samples(h,Vector2(-21,28),42,peaks,ink,8)
 	else:
 		h.line(Vector2(-21,26),Vector2(21,26),ink,1.)
 	h.canvas.draw_set_transform(Vector2.ZERO)
@@ -157,7 +170,7 @@ static func punch(h,m,i: int,x: int):
 		center(h,Vector2(0,7),word,21,Cinnabar)
 		h.canvas.draw_set_transform(Vector2.ZERO)
 
-static func main_section(h,m,signed_in: bool):
+static func main_section(h,m,signed_in: bool,holder: Dictionary):
 	h.rect(Rect2(185,197,633,481),Color.TRANSPARENT,Sea)
 	h.rect(Rect2(185,197,633,47),Sea)
 	h.text(Vector2(202,229),"槐荫里    夜间转乘券",21,Stock)
@@ -168,7 +181,7 @@ static func main_section(h,m,signed_in: bool):
 	h.line(Vector2(400,303),Vector2(491,303),Sea,2.8)
 	h.line(Vector2(472,292),Vector2(491,303),Sea,2.8)
 	h.text(Vector2(514,324),"南出口",42,Ink)
-	imprint(h,Vector2(745,306),-.157 if signed_in else 0.,"登记" if signed_in else "待签",signed_in)
+	imprint(h,Vector2(745,306),-.157 if signed_in else 0.,"登记" if signed_in else "待签",signed_in,holder.sample)
 	h.rect(Rect2(204,366,594,2),Sea)
 	for i in 3:
 		var x=303+i*198
@@ -183,8 +196,9 @@ static func main_section(h,m,signed_in: bool):
 	if not signed_in and not bad: advice="到电梯旁的登记机，留下你的脉搏。"
 	center(h,Vector2(500,594),advice,22,Cinnabar if bad else Sea)
 	h.rect(Rect2(204,615,594,1),Perf)
-	for j in 69:
-		h.rect(Rect2(209+j*4,631,1+(j*j+5*j+11)%3,31 if j%10 else 35),Ink)
+	h.text(Vector2(211,656),"本人  "+holder.serial if holder.serial!="本人" else "本人",20,Ink)
+	if signed_in: samples(h,Vector2(356,648),172.,holder.sample,Sea,16.,2.)
+	else: h.line(Vector2(356,648),Vector2(528,648),Rule)
 	h.canvas.draw_string(Index,Vector2(671,659),"%02d  /  03"%m.inspected.size(),HORIZONTAL_ALIGNMENT_RIGHT,113,31,Sea)
 	h.text(Vector2(557,657),"已核对",18,Sea)
 
@@ -205,7 +219,11 @@ static func stub(h,s,m,signed_in: bool):
 	var ref_y=foil.y(now)
 	var reference_at=Vector2(948,Foil.REFERENCE)
 	var fold=active and (foil.held or absf(ref_y-Foil.REFERENCE)>.01)
-	h.text(Vector2(877,302),"本人",18,Sea)
+	var band=Pulse.target(m,s.game.state)
+	var resident=m.get("reference_name",s.game.state.get("replacement",{}).get("name",""))
+	center(h,Vector2(902,289),"重号" if band.begins_with("S-") else "留样",16,Sea)
+	center(h,Vector2(902,314),band,18,Cinnabar,band.begins_with("S-"))
+	h.canvas.draw_string(h.font,Vector2(947,267),resident,HORIZONTAL_ALIGNMENT_LEFT,277,17,Ink)
 	if not signed_in:
 		h.line(reference_at,reference_at+Vector2(275,0),Rule,1.1)
 		center(h,reference_at+Vector2(136,-8),"尚未登记",17,Sea)
@@ -253,7 +271,7 @@ static func stub(h,s,m,signed_in: bool):
 static func key_label(h,x,y,k: String,ink: Color):
 	var box=Rect2(x,y,32,30)
 	if Pad.active and Pad.glyph(h.canvas,box,k,ink): return
-	h.rect(box,Color("151916dc"),ink)
+	h.rect(box,Color("0b1e38dc"),ink)
 	center(h,box.get_center()+Vector2(0,6),k,18,ink)
 
 static func controls(h,s,m):
@@ -271,7 +289,7 @@ static func controls(h,s,m):
 		key_label(h,235,733,"RB" if Pad.active else "→",Sun if Foil.NEXT.has_point(finger) else Stock)
 		h.text(Vector2(286,756),"换腕带",18,Stock)
 	var ink=Sun if foil.held or Foil.COMPARE.has_point(finger) else Stock
-	h.rect(Foil.COMPARE,Color("162120f2") if not foil.held else Color("82321ef5"))
+	h.rect(Foil.COMPARE,Color("12234bf2") if not foil.held else Color("82321ef5"))
 	key_label(h,668,733,"RT" if Pad.active else "E",ink)
 	h.text(Vector2(714,756),"松开还原" if foil.held else "按住，重叠脉搏",18,ink)
 
@@ -285,7 +303,7 @@ static func boarding(h,s,m):
 	h.rect(Rect2(814,182,21,511),Color("754f2210"))
 	h.rect(Rect2(837,182,10,511),Color("754f2222"))
 	var signed_in=Pulse.signed_in(m,s.game.local_player)
-	main_section(h,m,signed_in)
+	main_section(h,m,signed_in,Pulse.personal(s.game.state,s.game.local_player.peer_id))
 	stub(h,s,m,signed_in)
 	controls(h,s,m)
 	var left=maxi(0,ceili(s.game.state.remaining))
@@ -301,19 +319,19 @@ static func trace(h,s,m,a,p):
 	var press=p.hold_key==Pulse.key(a.id) and p.hold_progress>0.
 	var ink=Mint if selected else Sun
 	var x=456
-	h.rect(Rect2(x,557,528,192),Night,Color("59655e"))
-	h.rect(Rect2(x,557,4,192),ink)
+	# The response sits directly below the recorded signature.
+	h.canvas.draw_style_box(glass(),Rect2(x,557,528,192))
 	h.text(Vector2(x+20,589),"林护士   /   "+Pulse.SEATS[a.id],22,Milk)
 	h.text(Vector2(x+394,587),"同行票已交" if selected else "腕带   102",17,ink)
 	if not signed_in:
 		center(h,Vector2(720,655),"先到电梯旁登记脉搏",20,Milk)
 	else:
 		for j in 21:
-			h.rect(Rect2(x+116+19*j,605,1,92),Color("29413e"))
+			h.rect(Rect2(x+116+19*j,605,1,92),Color("294777"))
 		for row in 2:
 			var y=630+48*row
 			var c=Mint if row==0 else Sun
-			h.text(Vector2(x+21,y+6),"登记样本" if row==0 else "腕带读数",18,c)
+			h.text(Vector2(x+21,y+6),Pulse.target(m,s.game.state) if row==0 else "腕带 "+Pulse.SEATS[a.id],18,c)
 			var start=Vector2(x+116,y)
 			if row==0 or read:
 				samples(h,start,380,m.reference if row==0 else a.sample,c,20)
@@ -325,7 +343,7 @@ static func trace(h,s,m,a,p):
 					h.rect(Rect2(tip-Vector2(1,25),Vector2(2,41)),c)
 					for r in [15,9,4]: h.canvas.draw_circle(tip,r,Color(c,.1 if r>5 else 1.))
 		var pos=fmod(s.game.state.elapsed,3.)/3.
-		h.rect(Rect2(x+116+pos*380,605,2,92),Color("b5ead789"))
+		h.rect(Rect2(x+116+pos*380,605,2,92),Color("b5d9ff89"))
 		center(h,Vector2(720,733),WHY,18,Milk)
 	var key=Pulse.key(a.id)
 	if not signed_in or selected: return
@@ -369,7 +387,7 @@ static func strip(h,s,m,p):
 	if s.pulse.handoff>=0. and t>=0. and t<1.25:
 		h.rect(Rect2(1268,42,115,34),Pine.lerp(Color(Pine,0),smoothstep(.45,1.25,t)))
 	h.text(Vector2(1282,66),"副票  —" if m.escort<0 else "同行  "+Pulse.SEATS[m.escort],17,Stock)
-	h.rect(Rect2(1053,82,332,1),Color("4f5d5d"))
+	h.rect(Rect2(1053,82,332,1),Color("516d9d"))
 	for i in 3:
 		var word=Pass.observed(m,Pass.FIELDS[i])
 		var c=Dim if word.is_empty() else Mint if word==Pass.VALID[i] else Red
@@ -379,11 +397,11 @@ static func strip(h,s,m,p):
 	if arrival:
 		h.rect(Rect2(42,152,382*clampf((s.game.state.elapsed-m.at)/7.,0,1),2),Sun)
 		if m.cycle==1:
-			h.rect(Rect2(458,659,524,76),Night)
+			h.canvas.draw_style_box(glass(),Rect2(458,659,524,76))
 			# The first train brought us to the shelter. This ticket is the
 			# return favour, not another invitation to board the same train.
 			var helped=s.game.campaign.public.get("five_day",{}).get("items",{}).get("medical_card",false)
-			var memory="那天她递给我一张伤情卡。这次，换我递票。" if helped else "「我只有一个人。别信另一张脸。」"
+			var memory="她去隔离区查那两张伤情卡。这次，换我们接她。" if helped else "「我只有一个人。别信另一张脸。」"
 			center(h,Vector2(720,688),memory,20,Milk)
 			center(h,Vector2(720,718),"102   /   林护士",16,Mint)
 
@@ -402,8 +420,8 @@ static func cancelled(h,m):
 	if echo:
 		for i in 2:
 			var y=404+47*i
-			h.text(Vector2(814,y+5),"同行" if i else "本人",18,Stamp if i else Pine)
-			samples(h,Vector2(884,y),330,a.sample if i else m.reference,Stamp if i else Pine,19)
+			h.text(Vector2(814,y+5),"同行" if i else Pulse.target(m,h.game.state),18,Stamp if i else Pine)
+			samples(h,Vector2(912,y),302,a.sample if i else m.reference,Stamp if i else Pine,19)
 	else:
 		for i in 3:
 			var word=Pass.observed(m,Pass.FIELDS[i])
@@ -425,12 +443,11 @@ static func lost(h,m,t: float):
 	h.rect(Rect2(0,0,1440,900),Color(.042,.006,.004,.17+.78*smoothstep(2.17,2.72,t)))
 	if t<.34: return
 	var y=roundf(923.-smoothstep(.34,.68,t)*312.)
-	h.rect(Rect2(453,y,534,179),Night,Stamp)
-	h.rect(Rect2(453,y,5,179),Red)
+	h.canvas.draw_style_box(glass(),Rect2(453,y,534,179))
 	if echo:
 		for i in 2:
 			var start=Vector2(590,y+41+53*i)
-			h.text(Vector2(480,start.y+6),"本人" if not i else "同行   "+Pulse.SEATS[a.id],18,Milk)
+			h.text(Vector2(480,start.y+6),Pulse.target(m,h.game.state) if not i else "同行   "+Pulse.SEATS[a.id],18,Milk)
 			var ink=Mint if not i else Red
 			var end=smoothstep(2.13,2.63,t)
 			samples(h,start,369,m.reference,ink,21*(1.-end))
@@ -453,20 +470,23 @@ static func leaving(h,m,t: float):
 	var split=smoothstep(1.38,2.22,t)
 	var y=roundf(922.-rise*305.-split*251.)
 	var x=roundf(367.-split*720.)
-	h.rect(Rect2(x,y,336,152),Stock)
+	h.canvas.draw_texture_rect(TICKET,Rect2(x,y,336,152),false)
 	h.rect(Rect2(x+9,y+9,318,134),Color.TRANSPARENT,Pine)
-	h.text(Vector2(x+28,y+49),"07 层    /    本人签章",21,Pine)
-	samples(h,Vector2(x+29,y+100),276,m.reference,Pine,22)
+	var holder=Pulse.personal(h.game.state,h.game.local_player.peer_id)
+	h.text(Vector2(x+28,y+49),"07 层    /    "+holder.serial+"  签章",21,Pine)
+	samples(h,Vector2(x+29,y+100),276,holder.sample,Pine,22)
 	var edge=roundf(708.-split*156.)
-	h.rect(Rect2(edge,y,336,152),Stock)
+	h.canvas.draw_texture_rect(TICKET,Rect2(edge,y,336,152),false)
 	h.rect(Rect2(edge+9,y+9,318,134),Color.TRANSPARENT,Stamp)
 	for i in 10:
 		for side in [x+336,edge]: h.canvas.draw_circle(Vector2(side,y+9+i*15),3.,Night)
 	h.text(Vector2(edge+29,y+49),"102    /    林护士",21,Stamp)
 	samples(h,Vector2(edge+29,y+100),276,m.actors[m.escort].sample,Stamp,22)
 	if t<2.35:
-		h.rect(Rect2(510,y-72,420,55),Night)
-		center(h,Vector2(720,y-36),"「手给我。绷带松了。」",23,Milk)
+		h.canvas.draw_style_box(glass(),Rect2(510,y-72,420,55))
+		var patient=h.game.state.get("replacement",{})
+		var tending=patient.get("injured",false) and holder.serial==patient.get("serial","")
+		center(h,Vector2(720,y-36),"「手给我。绷带松了。」" if tending else "「抓紧扶手。我在这儿。」",23,Milk)
 	else:
 		var ink=Color(Stock,smoothstep(2.35,2.78,t))
 		h.rect(Rect2(552,y-83,336,61),Color(Night,.86*ink.a))

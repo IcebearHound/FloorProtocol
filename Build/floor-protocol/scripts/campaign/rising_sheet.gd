@@ -18,6 +18,7 @@ var age=0.
 var previous=-1.
 var answer=false
 var glow: OmniLight3D
+var relay
 var corridor: MeshInstance3D
 var shade: ShaderMaterial
 
@@ -40,11 +41,15 @@ func mount(f: Dictionary):
 	glow=OmniLight3D.new()
 	glow.shadow_enabled=false
 	glow.light_bake_mode=Light3D.BAKE_DISABLED
-	glow.light_color=Color("b1d9ce")
+	glow.light_color=Color("bad5ff")
 	glow.omni_range=1.71
 	glow.light_energy=0.
 	glow.light_specular=.14
 	add_child(glow)
+	relay=preload("res://scripts/campaign/backline_press.gd").new()
+	relay.bracket(self,Vector3(-.642,.821,.21),-PI*.5)
+	relay.rotate_object_local(Vector3.RIGHT,-.184)
+	relay.issue({},true)
 	corridor=MeshInstance3D.new()
 	corridor.mesh=QuadMesh.new()
 	corridor.mesh.size=Vector2(2,2)
@@ -70,6 +75,8 @@ func present(ward,s: Dictionary,dt: float):
 	age+=dt
 	var gaze=view.dot(to.normalized())
 	var travel=progress(ward)
+	# Both nibs stop on the same beat as the stretcher leaves the yellow square.
+	relay.scan(clampf((travel-.19)*1.82,0.,1.))
 	var open=s.bed_crossing and not s.bed_clear
 	var can_see=open and gaze>.78 and distance<11.5
 	if open:

@@ -4,6 +4,7 @@ extends RefCounted
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
+const October=preload("res://scripts/campaign/october88_case.gd")
 const PLAN=["asbuilt","asbuilt_recall"]
 const DISTANCE=3.21
 const READ=.38
@@ -69,7 +70,7 @@ func sight(game,p,known: Dictionary) -> Dictionary:
 func observe(game):
 	var book=game.state.imprints
 	var known=book.get("notices",{})
-	if known.size()==STOCK.size()+PLAN.size() and held.is_empty(): return
+	if known.size()==STOCK.size()+PLAN.size()+October.TAGS.size() and held.is_empty(): return
 	for id in held.keys():
 		if not game.players.has(id): held.erase(id)
 	for p in game.players.values():
@@ -85,6 +86,7 @@ func observe(game):
 			known[sheet.tag]=t
 			book["notices"]=known
 			if sheet.tag=="asbuilt_recall": Cues.enter(game.state,p,"overprint",5.44)
+			elif sheet.tag in October.TAGS: October.seen(game,p,sheet.tag)
 			held.erase(id)
 
 static func append(out: Dictionary,marks: Dictionary,day: int):
@@ -103,6 +105,9 @@ const CUTTINGS={
 }
 
 static func cutting(key: String) -> Texture2D:
+	if key=="oct_roll": return load("res://assets/october88/crew.png")
+	if key=="oct_cancel": return load("res://assets/october88/clock.png")
+	if key=="oct_memo": return load("res://assets/october88/memo.png")
 	if key in PLAN: return load("res://assets/last_service/check_"+key+".png")
 	if key=="stub": return load("res://assets/last_service/check_carbonstub.png")
 	if key=="patchlog": return load("res://assets/last_service/check_patchlog.png")

@@ -157,7 +157,7 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 			var hit=c.game.get_world_3d().direct_space_state.intersect_ray(top)
 			check(not hit.is_empty() and absf(c.map.to_local(hit.position).y-point.y)<.012 and props.place.has_node("StitchedMat"),"real table top under the player's single mat")
 			check(absf(pos.x-.025)<.001 and absf(pos.z+.674)<.001 and absf(pos.y+bowl.get_child(0).get_aabb().position.y)<.003,"opposite bowl rests on its worn ring")
-		check(props.cuff.is_visible_in_tree() and props.number.text=="S-"+str(c.public.code),"wrist carries the registered number: "+phase)
+		check(props.cuff.is_visible_in_tree() and props.number.text==c.public.wristbands[str(id)].serial,"wrist carries this passenger's registered number: "+phase)
 		var point=p.camera.unproject_position(props.number.global_position)
 		check(point.y<p.camera.get_viewport().get_visible_rect().size.y*.73 and not p.held_item.shows("phone"),"number readable above caption and no second handheld: "+phase)
 	if phase in ["eat","meal_bowl"]:

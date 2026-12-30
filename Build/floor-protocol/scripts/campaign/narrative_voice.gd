@@ -70,14 +70,15 @@ static func receipt(line: String,job: Dictionary,item: String) -> String:
 static func greeting(key: String,_view: Dictionary) -> String:
 	if _view.get("stage","")=="morning":
 		var facts=_view.get("evidence",{})
+		var resident=preload("res://scripts/campaign/replacement.gd").label(_view)
 		if key=="meal":
-			if facts.has("morning_bowl"): return "你做的那个圈我没擦。刚才碗还在这儿。" if facts.has("morning_log") else "给你留着呢。谁来领，我替你看一眼。"
-			if facts.has("morning_stub"): return "饭已经收了。那张餐票，你自己拿好。"
-			return "昨晚十二份，今早十三份。你看最后这行，S-%s。怎么又是你的号？"%_view.get("code","—")
+			if facts.has("morning_bowl"): return "碗还在这儿。录像里那只又是谁端走的？" if facts.has("morning_return") else "圈朝下放。谁来端我都能认出来。"
+			if facts.has("morning_stub"): return "票上盖了退印，八点二十二。作废了，不能再领。"
+			return "昨晚十二人。看，%s。第十二行，第十三行……我可没写两遍。"%resident
 		if key=="alarm":
-			if facts.has("morning_bowl") and facts.has("morning_log"): return "那只画了圈的碗？刚才不是你自己端走的吗？"
-			if facts.has("morning_stub") and facts.has("morning_log"): return "餐票在你手里？可刚才已经有人拿它换过饭了。"
-			if not facts.has("morning_list"): return "有人又刷了一次你的号。去配餐口问一声，你领过几份？"
+			if facts.has("morning_bowl") and facts.has("morning_log"): return "%s。八点二十二才画的圈？倒回八点二十，盯着碗底。"%resident
+			if facts.has("morning_stub") and facts.has("morning_log"): return "%s。八点二十二退票？看原片，八点二十。票上那是什么？"%resident
+			if not facts.has("morning_list"): return "%s 又刷了一次。去配餐口看看，领了几份？"%resident
 			return "敲门的说他是陈医生？你去东边门禁上查查，他几点刷的卡。"
 	if key.begins_with("neighbor_"):
 		var index=int(key.trim_prefix("neighbor_"))

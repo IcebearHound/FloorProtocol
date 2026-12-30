@@ -1,11 +1,11 @@
 extends "res://scripts/campaign/casting_surface.gd"
-## The same teal vinyl, split pins and return springs survive the
+## The same cobalt vinyl, split pins and return springs survive the
 ## examination, dinner and the comparison through the bedroom slot.
-const TAB=Color("285752")
-const HEM=Color("7aa497")
+const TAB=Color("1d4696")
+const HEM=Color("82adee")
 const PRINT=Color("f6ecd5")
 const BLACKENED=Color("242e30")
-const DYE=Color("bb562b")
+const DYE=Color("b5261a")
 
 func bracelet():
 	# The plastic is narrower at the wrist. Roll both edges and turn
@@ -33,7 +33,13 @@ func bracelet():
 		turn(pin,[Vector2(.0039,0),Vector2(.0037,.0016),Vector2(.0026,.0022),Vector2(0.,.0022)],BRASS,METAL,16,FACE)
 		box(pin+Vector3(0,0,.00224),Vector3(.0033,.0006,.0001),INK,PAINT,Basis(Vector3.BACK,.6))
 	for i in 9:
-		box(Vector3(-.027+.004*i,-.016,.05211),Vector3(.002,.00093,.00016),TAB)
+		box(Vector3(-.027+.004*i,-.018,.05211),Vector3(.002,.00093,.00016),TAB)
+	# Brass keeper and a translucent rolled lip under the number window.
+	for edge in [-1.,1.]:
+		rod(Vector3(-.032,edge*.019,.052),Vector3(.039,edge*.019,.052),.00063,BRASS,METAL,8)
+	for end in [-1.,1.]:
+		var hinge=Vector3(.046,.0125*end,.035)
+		turn(hinge,[Vector2(.0031,0),Vector2(.0034,.0015),Vector2(.0022,.0021),Vector2(0,.0021)],BRASS,METAL,14,FACE)
 
 func clip():
 	soft(Vector3(0,.007,0),Vector3(.026,.004,.025),.004,SHADE,ZINC)

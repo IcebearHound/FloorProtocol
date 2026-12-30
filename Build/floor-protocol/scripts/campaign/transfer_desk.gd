@@ -17,15 +17,16 @@ func build(g,scene: Node3D):
 	var folder=Node3D.new(); add_child(folder)
 	folder.position=Vector3(-17,.844,-6.44); folder.rotation.y=.19
 	var paper=w.mat("efe4c4",0,.91,.17)
+	var blue=w.mat("233979",.16,.48,.22)
 	var flat=Basis(Vector3.RIGHT,-PI/2)
-	w.box(Vector3.ZERO,Vector3(.85,.035,.55),m.green,false,folder)
+	w.box(Vector3.ZERO,Vector3(.85,.035,.55),blue,false,folder)
 	for i in 2:
 		var x=.404*i-.202
 		w.box(Vector3(x,.032,0),Vector3(.373,.024,.51),paper,false,folder)
 		Press.face(folder,Vector3(x,.045,0),Vector2(.372,.509),"records/desk",PAGES[i],flat)
 	for i in 3: w.tube(Vector3(-.045,.052,-.17+i*.17),Vector3(.045,.052,-.17+i*.17),.008,m.brass,folder)
 	carbon=Node3D.new(); folder.add_child(carbon)
-	w.box(Vector3(0,.059,0),Vector3(.32,.009,.39),w.mat("536c71",0,.8,.14),false,carbon)
+	w.box(Vector3(0,.059,0),Vector3(.32,.009,.39),w.mat("4a568e",0,.8,.14),false,carbon)
 	Press.face(carbon,Vector3(0,.0645,0),Vector2(.319,.389),"records/desk",Rect2i(841,7,408,665),flat)
 	photo=preload("res://scripts/campaign/transfer_print.gd").new()
 	add_child(photo); photo.install(game,folder)
@@ -34,7 +35,8 @@ func build(g,scene: Node3D):
 	w.tube(lamp_at,lamp_at+Vector3(0,.58,0),.018,m.brass,self)
 	w.tube(lamp_at+Vector3(0,.58,0),lamp_at+Vector3(.26,.58,0),.018,m.brass,self)
 	var head=lamp_at+Vector3(.28,.53,0)
-	w.box(head,Vector3(.29,.115,.195),m.green,false,self)
+	w.box(head,Vector3(.29,.115,.195),blue,false,self)
+	preload("res://scripts/campaign/clearance_relief.gd").fit(self,lamp_at+Vector3(0,.36,.021),.208)
 	w.box(head-Vector3.UP*.061,Vector3(.235,.01,.14),m.warm_emit,false,self)
 	light=OmniLight3D.new(); add_child(light)
 	light.position=head-Vector3.UP*.14; light.light_color=Color("ffd196")

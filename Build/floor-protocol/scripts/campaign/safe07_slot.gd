@@ -2,6 +2,7 @@ extends Node3D
 ## Interior face of the moving leaf. Only the chapter clock drives sound,
 ## the two rows of pilot lights and the numbered carbon copy.
 const Knock=preload("res://scripts/campaign/safe07_knock.gd")
+const Replacement=preload("res://scripts/campaign/replacement.gd")
 const Dorm=preload("res://scripts/campaign/safe07_door_cast.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
@@ -122,7 +123,8 @@ func escape(c,age: float,before: float):
 		if not is_instance_valid(c.game.local_player): return
 		runner=preload("res://scripts/staff_avatar.gd").new()
 		c.map.add_child(runner); runner.remove_from_group("dialogue_actors")
-		runner.build(false,0,c.game.local_player.avatar.appearance)
+		runner.build(false,0,Replacement.likeness(c.public,c.game.local_player.avatar.appearance))
+		preload("res://scripts/campaign/ward_band.gd").wear(runner,Replacement.public_card(c.public).serial)
 		runner.moving=true; runner.locomotion="run"
 	# One figure in the corridor, escaping towards the other sleeping room.
 	# It never crosses the check gate or runs through the lockers.

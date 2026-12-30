@@ -72,7 +72,10 @@ func approach(remaining: float):
 
 func latch():
 	phase=LATCHED; aperture=0.; show()
-	serial="S-"+str(game.campaign.public.code)
+	var view=game.campaign.public
+	serial="S-"+str(view.code)
+	if not view.get("wristbands",{}).is_empty():
+		serial=preload("res://scripts/campaign/replacement.gd").personal(view,game.multiplayer.get_unique_id()).serial
 	pad=not Input.get_connected_joypads().is_empty()
 	glass.queue_redraw()
 
@@ -200,7 +203,7 @@ func paint():
 
 func overprint(y: float,underexposed: bool=false):
 	# Match the two exposure levels in the film. Only the serial varies.
-	var tint=Color("a4a991") if underexposed else Color.WHITE
+	var tint=Color("b89a7a") if underexposed else Color.WHITE
 	Prompts.show_print(glass,Rect2(224,y+1,125,40),Prompts.PAPER,tint)
 	var font=PrintStyle.INDEX
 	var baseline=y+21.+(font.get_ascent(29)-font.get_descent(29))*.5

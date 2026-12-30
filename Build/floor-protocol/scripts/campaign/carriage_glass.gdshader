@@ -36,25 +36,25 @@ void fragment() {
 	vec2 p = u + water.xy * vec2(.26,.31) + vec2(.003 * patina);
 	p.x += .013 * sin(TIME * .39);
 	p.y += p.x * .034;
-	vec3 c = vec3(.012, .046, .062);
+	vec3 c = vec3(.009, .024, .108);
 	// Canopy, pools of fluorescent light, and the line along the platform.
 	float y = p.y - .34;
 	float lights = abs(fract(p.x * 2.1 + .16) - .5);
 	c *= .36 + .64 * smoothstep(-.08, .03, y);
-	c += vec3(.42, .73, .78) * halo(vec2(max(.0, lights - .31) * 18., y * 118.));
-	c += vec3(.09, .24, .26) * halo(vec2(lights * 2., y * 9.));
-	c += vec3(.005, .051, .057) * halo(vec2(.0, (p.y - .67) * 8.));
+	c += vec3(.49, .64, .97) * halo(vec2(max(.0, lights - .31) * 18., y * 118.));
+	c += vec3(.071, .16, .41) * halo(vec2(lights * 2., y * 9.));
+	c += vec3(.013, .031, .093) * halo(vec2(.0, (p.y - .67) * 8.));
 	vec2 lamps = vec2(fract(p.x * 6.5) - .5, p.y - .594);
 	float glow = seed(vec2(floor(p.x * 6.5), 1.));
 	c += vec3(.92, .46, .14) * glow * halo(lamps * vec2(12., 47.));
 	c += vec3(.12, .068, .022) * glow * halo(lamps * vec2(4., 9.));
 	c *= 1. - .90 * smoothstep(.39, .468, abs(fract(p.x * 1.88 - .21) - .5));
-	c += vec3(.24,.41,.46) * halo(vec2(.0, (p.y - .752) * 88.));
+	c += vec3(.24,.34,.68) * halo(vec2(.0, (p.y - .752) * 88.));
 	c *= 1. - .82 * smoothstep(.77, .80, p.y);
 	c += vec3(.52,.05,.016) * halo((p - vec2(.803, .48)) * vec2(76., 55.));
 	c += vec3(.13,.02,.003) * halo((p - vec2(.803, .48)) * vec2(16., 11.));
 	c += vec3(.085,.047,.017) * halo((u - vec2(.05, .32)) * vec2(5., 2.));
-	c = mix(c * .86, vec3(.19,.26,.25), patina * .18);
+	c = mix(c * .86, vec3(.19,.23,.41), patina * .18);
 	if (reveal > .001) {
 		// The reflected watcher stays on the far side of the writing.
 		vec2 q = u + .003 * vec2(patina,sin(TIME*1.44)) + .095 * water.xy;
@@ -72,14 +72,14 @@ void fragment() {
 			// A pool of platform light separates the still silhouette from
 			// the moving columns. The palm and strokes only catch the light.
 			float lit = halo((q-vec2(.792,.47))*vec2(5.8,5.0));
-			c += reveal * mask * lit * vec3(.12,.22,.23);
+			c += reveal * mask * lit * vec3(.12,.19,.36);
 			float watcher = smoothstep(.51,.636,q.x) * behind.a;
 			c = mix(c, image, reveal * mask * watcher * .86);
 			float touch = max(0.,(twin.g*.68 + haze.g*.27) - .047);
-			c += reveal * mask * touch * mix(vec3(.53,.86,.92),vec3(1.),patina);
+			c += reveal * mask * touch * mix(vec3(.67,.8,1.),vec3(1.),patina);
 		}
 	}
-	c = c * (1. - .6 * water.z) + max(.0, water.y) * vec3(1.4, 2.1, 2.2);
+	c = c * (1. - .6 * water.z) + max(.0, water.y) * vec3(1.4, 1.86, 2.6);
 	c += (seed(floor(u * vec2(843., 550.))) - .5) * .014;
 	ALBEDO = max(vec3(.002), c);
 }

@@ -13,7 +13,7 @@ const SIGN=[
 	[[151,17],[152,45],[151,93]],[[149,40],[137,57],[121,74],[104,86]],
 	[[154,42],[166,57],[180,71],[195,78]]
 ]
-const INK=Color("051013")
+const INK=Color("050c24")
 var office=false
 var view: SubViewport
 var glass: ShaderMaterial
@@ -78,7 +78,7 @@ func handset():
 		var p=(cup+axis).lerp(Vector2(559,539),u)
 		p+=Vector2(5.*sin(101.*u),sin(PI*u)*77.)
 		draw_line(last,p,INK,4.,true); last=p
-	for i in [340,455,923]: draw_rect(Rect2(i,145,24,487),Color("041014"))
+	for i in [340,455,923]: draw_rect(Rect2(i,145,24,487),Color("050d21"))
 
 func write_name():
 	var index=SIGN.size()*smoothstep(.0,3.62,time)
@@ -94,8 +94,8 @@ func write_name():
 			var b=start+Vector2(points[j+1][0],points[j+1][1])*1.75
 			b=a.lerp(b,span)
 			var r=4.+.69*sin(i+3*j)
-			draw_line(a,b,Color("d1eaea"),r*2.,true)
-			for end in [a,b]: draw_circle(end,r,Color("d1eaea"),true,-1.,true)
+			draw_line(a,b,Color("d2dfff"),r*2.,true)
+			for end in [a,b]: draw_circle(end,r,Color("d2dfff"),true,-1.,true)
 			if span<1. and time<3.54: draw_circle(b,r*1.43,Color.WHITE,true,-1.,true)
 func _draw():
 	if office:

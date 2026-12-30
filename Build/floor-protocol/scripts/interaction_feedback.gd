@@ -245,6 +245,7 @@ static func facility(g,key: String) -> Dictionary:
 		if s.get("section_file",{}).has("choice"): return {}
 		duration=stub.HOLD
 		if not g._near(p,key): status="靠近签收台"
+		elif key==stub.KEYS[2]: status=stub.lock_reason(s)
 	elif g.facilities.JOBS.has(key):
 		if s.get("facility_done",{}).get(key,false): return {}
 		duration=float(g.facilities.JOBS[key].duration); status=g.facilities.blocked_reason(key)
@@ -312,8 +313,9 @@ static func facility(g,key: String) -> Dictionary:
 		data.title="抽出退号存根"
 		data.show_progress=true
 	if key in stub.KEYS:
-		data.title="抽回底联" if key==stub.KEYS[0] else "替他签收"
-		data.tip="清除身份暴露 · 凝视客离场 90 秒" if key==stub.KEYS[0] else "保留重号 · 延迟封楼 120 秒"
+		var index=stub.KEYS.find(key)
+		data.title=["抽回底联","替对方签收","注销 07 临时岗"][index]
+		data.tip=["清除身份暴露 · 凝视客离场 90 秒","保留重号 · 延迟封楼 120 秒","保留本人 · 切断交班回线"][index]
 		data.show_progress=true
 	if key in g.facilities.VALVES:
 		data.title="关进水阀" if key=="facility_inlet" else "开泄压阀"

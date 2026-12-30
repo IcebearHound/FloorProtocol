@@ -262,7 +262,7 @@ func effect(event: String,task: String,who: Dictionary):
 		"lane":
 			var cloth=c.model.data.five_day.world.get("hospital_visit",{}).get("donated",false)
 			var detail="我们送来的帆布还叠在桌上。可床单上有同一处缝歪的蓝边。" if cloth else "那条缝歪的蓝边，我在洗衣房见过。"
-			w.Rules.evidence(c.model,"empty_bed","分诊记录 · 空床调拨","担架从黄线前经过。床单坐了起来，底下连枕头都没有压扁。"+detail)
+			w.Rules.evidence(c.model,"empty_bed","分诊记录 · 空床调拨","担架上的床单坐了起来，枕头还是平的。"+detail+"\n林护士取下指夹，空床那条线也停了。")
 		"door": s.isolated=true
 		"surface": s.surface=true; s.demo_operator=int(who.id)
 		"supplies": s.supplies=true; s.demo_operator=int(who.id)

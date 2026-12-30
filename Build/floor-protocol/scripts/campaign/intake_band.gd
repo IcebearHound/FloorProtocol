@@ -6,6 +6,7 @@ const Layers=preload("res://scripts/render_layers.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
+const Replacement=preload("res://scripts/campaign/replacement.gd")
 var arm
 var cuff: Node3D
 var number: Digits
@@ -43,7 +44,7 @@ func setup(c):
 	for i in range(3):
 		var worker=c.map.marker("actor_"+str(i))
 		var at=worker*Vector3(-.395,1.971,.707)
-		lamps.append(light(self,at,Color("dce9ff") if i==1 else Color("ffdaa1"),.255,2.13))
+		lamps.append(light(self,at,Color("ccdcff") if i==1 else Color("ffdaa1"),.255,2.13))
 	setup_stub(c)
 
 func setup_hand(c):
@@ -53,14 +54,14 @@ func setup_hand(c):
 	band.bracelet()
 	band.attach(cuff,"Vinyl")
 	# The registration window ends short of both the rivets and the latch.
-	Press.face(cuff,Vector3(.003,0,.0524),Vector2(.069,.034),Print.STOCK,Print.BAND,Basis.IDENTITY,.36)
-	number=Digits.put(cuff,Vector3(.003,.0005,.0528),"S-"+str(c.public.code),.0132,INK)
+	Print.inset(cuff,Vector3(.003,0,.0524),Vector2(.069,.034),true)
+	number=Digits.put(cuff,Vector3(.003,.0005,.0528),own(c).serial,.0132,Color("092654"),.049)
 	reader=mount(cuff,Vector3(0,-.026,.045))
 	var edge=Castings.new()
 	edge.casting(Vector3.ZERO,Vector3(.088,.015,.014),.005,Castings.RUBBER)
 	edge.attach(reader,"Pickup")
 	for i in 6:
-		pulse.append(lit(plate(reader,Vector3(-.0325+i*.013,0,.007),Vector3(.010,.008,.002),CAST),GREEN))
+		pulse.append(lit(plate(reader,Vector3(-.0325+i*.013,0,.007),Vector3(.010,.008,.002),CAST),Color("a5d7ff")))
 	seal=mount(cuff,Vector3(.049,0,.050))
 	var snap=Castings.new()
 	snap.casting(Vector3.ZERO,Vector3(.021,.029,.009),.006,Castings.GLAZE,PAPER)
@@ -70,10 +71,14 @@ func setup_hand(c):
 	reader.hide(); seal.hide()
 	on_hand(cuff)
 
+func own(c) -> Dictionary:
+	var source=c.game.state if c.public.get("stage")=="facility" and c.game.state.has("wristbands") else c.public
+	return Replacement.personal(source,c.game.multiplayer.get_unique_id())
+
 func setup_stub(c):
 	papers=preload("res://scripts/campaign/intake_papers.gd").new()
 	add_child(papers)
-	papers.setup("S-"+str(c.public.code))
+	papers.setup(number.text,own(c).portion)
 	ticket=papers.ticket
 	serial=papers.serial
 
@@ -103,6 +108,7 @@ func prepare_arm(p) -> bool:
 
 func raise_evidence(c,lens: Camera3D,amount: float,slip: bool) -> Transform3D:
 	var p=c.game.local_player
+	number.text=own(c).serial
 	if not prepare_arm(p):
 		# The choice also works during avatar reconstruction on reconnect.
 		return lens.global_transform*Transform3D(Basis(Vector3.RIGHT,.37),Vector3(.09,-.13,-.68))
@@ -129,6 +135,9 @@ func at_slot(c,p,row: Dictionary) -> bool:
 
 func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: float):
 	var p=c.game.local_player
+	if row.get("serial",number.text)!=number.text:
+		number.text=row.serial
+		papers.reprint(number.text,own(c).portion)
 	var action=str(task.get("action",""))
 	var held=is_instance_valid(dish) and action!="eat"
 	var age=float(c.public.total_time)-float(task.get("started",0))

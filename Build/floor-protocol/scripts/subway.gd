@@ -218,12 +218,17 @@ func request_depart(p):
 	if unsafe_train() or intruder:
 		# Never replace the platform checkpoint with a wiped party.
 		m.stage="ambush"
-		m.result_reason="她跟你一起数到了三。你的心跳停了一拍，她的也停了。林护士还在站台上。" if intruder else "你看见了异常，却仍然让列车发车。终点站没有出口。"
+		if intruder:
+			m.finale="companion"
+			var subject=preload("res://scripts/campaign/replacement.gd").label(game.state)
+			m.result_reason=subject+" 的脉搏漏了一拍。她也漏了。"
+		else: m.result_reason="列车过了南站，没有停。"
 	else:
 		m.stage="departing"
 		game.task_complete("全员登车，列车发车",p.peer_id)
 		closed_doors_receipt=verified_departure()
-		game.speech.emit_line("n"+str(m.escort),"林护士","手给我。绷带松了。")
+		if game.state.get("replacement",{}).get("injured",true):
+			game.speech.emit_line("n"+str(m.escort),"林护士","手给我。绷带松了。")
 	game.broadcast_sound("metro_depart",Vector3(3.4,1.4,52))
 	# The boarding roster is committed once the doors close.
 	if game.multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -287,7 +292,9 @@ func window_shadow(m,delta: float):
 		refs.silhouette.add_child(double)
 		double.remove_from_group("dialogue_actors")
 		var original=game.players.get(m.actors[0].claim)
-		double.build(false,3,original.skin if original else m.actors[0].skin)
+		var skin=original.skin if original else m.actors[0].skin
+		if m.has("escort"): skin=preload("res://scripts/campaign/replacement.gd").likeness(game.state,skin)
+		double.build(false,3,skin)
 		var dark=StandardMaterial3D.new()
 		dark.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		dark.albedo_color=Color("060b0d")
@@ -309,7 +316,7 @@ func _process(delta):
 		if not is_instance_valid(people[key]):
 			people.erase(key); game.world.targets.erase(key)
 	var m=game.state.metro
-	press.sync(m,game.local_player)
+	press.sync(m,game.local_player,game.state)
 	var since=maxf(0,game.state.elapsed-m.at)
 	var offset=pow(1.0-clampf(since/7.0,0,1),2)*55 if m.stage=="arriving" else pow(since,2)*1.65 if m.stage=="departing" else 0.0
 	refs.train.position=refs.train.get_meta("docked_position")+Vector3(0,0,offset)

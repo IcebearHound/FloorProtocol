@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The viewer and the cover of the folder share a serial. Only an actual
 ## exposure retracts the restraint, even if the rollers already line up.
 const Pair=preload("res://scripts/campaign/double_entry.gd")
+const Clearance=preload("res://scripts/campaign/clearance_relief.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const DIALS=[Rect2i(647,1048,187,196),Rect2i(852,1048,187,196),Rect2i(1058,1048,187,196)]
 var projection=preload("res://scripts/campaign/archive_projection.gd").new()
@@ -42,7 +43,9 @@ func build(g):
 	# Keep the lens and roller planes registered with the picking ray.
 	plate(face,Vector3(0,.003,-.018),Vector3(.78,.906,.174),CAST)
 	plate(face,Vector3(0,0,.065),Vector3(.74,.866,.035),INK)
-	plate(face,Vector3(0,.37,.09),Vector3(.632,.099,.015),TEAL)
+	plate(face,Vector3(0,.37,.09),Vector3(.632,.099,.015),Clearance.BLUE)
+	plate(face,Vector3(0,.508,.008),Vector3(.064,.209,.049),TRIM)
+	Clearance.fit(face,Vector3(0,.58,.033),.278)
 	Press.face(face,Vector3(0,.37,.099),Vector2(.632,.099),"records/desk",Rect2i(8,686,1237,187))
 	plate(face,Vector3(0,GATE_HEIGHT,.092),Vector3(.548,.548,.03),TRIM)
 	screen=MeshInstance3D.new(); face.add_child(screen)
@@ -73,7 +76,7 @@ func build(g):
 	light(face,Vector3(0,.23,.49),Color("f9eacb"),.42,1.48)
 	var desk=mount(self,g.world.labels.archive_box.global_position+Vector3.DOWN*.008,PI/2)
 	plate(desk,Vector3.ZERO,Vector3(.59,.095,.475),CAST)
-	plate(desk,Vector3(0,.14,-.072),Vector3(.47,.233,.13),TEAL)
+	plate(desk,Vector3(0,.14,-.072),Vector3(.47,.233,.13),Clearance.BLUE)
 	plate(desk,Vector3(0,.182,.014),Vector3(.446,.35,.022),INK).rotation.x=-.53
 	restraint=mount(desk,Vector3(0,.267,.012))
 	plate(restraint,Vector3.ZERO,Vector3(.442,.053,.039),TRIM)
@@ -119,7 +122,7 @@ func sync(g,delta):
 	screen.visible=s.power_done and s.reception_done and job.seen
 	for i in 3:
 		knobs[i].rotation.z=lerp_angle(knobs[i].rotation.z,-job.values[i]*PI/2.,minf(1.,delta*18.))
-		var col=GREEN if job.done or (screen.visible and job.values[i]==job.code[i]) else GOLD if screen.visible else CAST
+		var col=Clearance.VFD if job.done or (screen.visible and job.values[i]==job.code[i]) else GOLD if screen.visible else CAST
 		lamps[i].albedo_color=col; lamps[i].emission=col
 	var pull=0.
 	for member in g.players.values():
@@ -130,6 +133,6 @@ func sync(g,delta):
 	folder.position=Vector3(0,.235+.13*pull,.079+.15*pull)
 	folder.rotation.x=-.53+.18*pull
 	restraint.position.y=move_toward(restraint.position.y,.267 if sealed else .072,delta*.51)
-	lock_lamp.emission=WIRE if sealed else GREEN
+	lock_lamp.emission=WIRE if sealed else Clearance.VFD
 	lock_lamp.albedo_color=lock_lamp.emission
 	bulb.light_energy=.17 if sealed or s.archive_done else .45

@@ -10,6 +10,7 @@ const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 const Companions=preload("res://scripts/campaign/companion_rules.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 const Voice=preload("res://scripts/campaign/narrative_voice.gd")
+const Replacement=preload("res://scripts/campaign/replacement.gd")
 const SAVE="user://campaign-five-day-v2.json"
 const RESIDENTS=[
 	["张阿姨 · 101","上午买菜，右手提篮；替 103 代收包裹。","菜篮借给了 103；今天空手回家很正常。"],
@@ -136,9 +137,21 @@ func _actor_projection(source: Dictionary) -> Dictionary:
 
 func public_view() -> Dictionary:
 	settle_wallet()
+	var bands={}
+	if data.get("stage","home")!="home":
+		var legacy=not data.has("band_book")
+		bands=Replacement.project(data,connected_members)
+		if legacy and data.has("band_book"): _restore_prints()
 	# Select before copying: private histories/checkpoints can grow throughout
 	# the campaign and used to be deep-copied then discarded every fixed tick.
 	var view=data.duplicate(false)
+	view.erase("band_book")
+	if view.has("safe07"):
+		view.safe07=view.safe07.duplicate(false)
+		view.safe07.erase("profiles")
+	if data.has("band_book"):
+		view.replacement=Replacement.public_card(data)
+		view.wristbands=bands
 	for key in ["personal_wallets","gifts","gift_serial","phone_profiles","replaced","checkpoint","members","nutrition_profiles","vitals_profiles","facility_snapshot","facility_players","facility_peers","facility_runtime","convoy_seats"]: view.erase(key)
 	# Large, mostly stable branches use independent read-only copies. Everything
 	# else keeps the existing mutable deep-copy contract and refreshes every call.
@@ -190,6 +203,46 @@ func begin_five_day(seed_value: int):
 
 const SAFE07_MORNING_RECORDS={"list":"morning_list","withdraw":"morning_list","log":"morning_log"}
 const SAFE07_TRANSCRIBED="这条记录已抄下，可在证据页复查。"
+const SAFE07_EXAM="陈医生签字：今晚留观，寝室门禁独立。明早 08:00–09:00 隔离区复诊，林护士接班。"
+
+func receipt_text() -> String:
+	return "B-07 凭副联取物。每人一条腕带，号码各不相同。南侧留有维护出口。"
+
+func dinner_text() -> String:
+	return "晚餐共 12 人，一人一票。%s 的票夹在碗沿，明早凭票取餐。"%Replacement.label(data)
+
+func breakfast_note(left: bool) -> String:
+	return "08:22，配餐台收回第 13 份，退票夹入登记副联。" if not left else "08:22，给第 13 份的碗底画了个圈，碗留在台上。"
+
+func breakfast_list(left: bool) -> String:
+	return "晚餐 12 人，早餐 13 份。末两行都是 %s。%s"%[Replacement.label(data),breakfast_note(left)]
+
+func playback(left: bool) -> String:
+	var detail="端着碗，碗底已经有圈" if left else "持票取餐，票上已有退印"
+	return "原片 08:20，和 %s 长得一样的人%s。寝室还响着敲门声。比 08:22 的%s早了两分钟。"%[Replacement.label(data),detail,"画圈" if left else "退票"]
+
+# The early single-number counter printed its observer as “我” for everyone.
+# Reprint only those captions, keeping the recorded decision, time and voice.
+func _restore_prints():
+	var left=has_fact("morning_bowl")
+	var signer=Replacement.label(data)
+	for key in ["receipt","meal","morning_echo","morning_list","morning_bowl","morning_stub","morning_return"]:
+		var row=data.evidence.get(key,{})
+		if not row is Dictionary or not row.get("text") is String: continue
+		var caption=row.text
+		match key:
+			"receipt":
+				if caption.begins_with("登记号 S-"): row.text=receipt_text()
+			"meal":
+				if caption.begins_with("票角夹在碗沿上") or caption.begins_with("本批 12 人"): row.text=dinner_text()
+			"morning_echo":
+				row.text=caption.replace("我的腕带号 S-"+str(data.code),signer)
+			"morning_list":
+				if "我的登记号 S-" in caption: row.text=breakfast_list(left)
+			"morning_bowl","morning_stub":
+				if "我在碗底" in caption or "我请她" in caption: row.text=signer+"　"+breakfast_note(left)
+			"morning_return":
+				if "我还在寝室" in caption or "我的餐票" in caption: row.text=playback(left)
 
 func has_fact(key: String) -> bool:
 	return data.evidence.has(key)
@@ -362,18 +415,21 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		if flag(value): return "这项已经办好了，凭证请收好。"
 		data.flags[value]=true
 		task_completed.emit({"register":"入区登记","medical":"入区体检","meal":"领取晚餐"}[value],int(who.get("id",0)))
-		if value=="register": fact("receipt","SAFE-07 接待","登记号 S-%s；保管箱 B-07，清单可取回；陈医生当班，南侧为备用维护出口。"%data.code)
-		if value=="medical": data.health=Progression.health(data); fact("medic","陈医生 / 体检签名","体检完成。明日陈医生 08:00–09:00 在隔离区复诊，公共区由林护士负责。")
-		if value=="meal": fact("meal","餐厅配餐单","本批 12 人，含你们与转运邻居。明早凭同批名单核对；寝室今晚由独立门禁守护。")
-		return {"register":"登记号 S-%s，东西存 B-07，按清单可以取回。陈医生今天当班。南侧还有一道维护出口，位置先记着。"%data.code,"medical":"伤口处理好了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。","meal":"这一批十二个人，名单对上了。给，热的，小心烫。配餐单自己收着，明早还按这张核对。寝室今晚有独立门禁，可以睡个整觉。"}[value]
+		var bands=Replacement.project(data,connected_members)
+		var serial=bands.get(str(who.get("id",1)),Replacement.public_card(data)).serial
+		if value=="register": fact("receipt","SAFE-07 接待",receipt_text())
+		if value=="medical": data.health=Progression.health(data); fact("medic","陈医生 / 体检签名",SAFE07_EXAM)
+		if value=="meal": fact("meal","餐厅配餐单",dinner_text())
+		return {"register":"登记号 %s，东西存 B-07，按清单可以取回。陈医生在右边。"%serial,"medical":"伤口处理好了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。","meal":"这一批十二个人，名单对上了。给，热的，小心烫。配餐单自己收着，明早还按这张核对。寝室今晚有独立门禁，可以睡个整觉。"}[value]
 	if action=="sleep" and stage=="intake":
 		if not flag("register") or not flag("medical") or not flag("meal"): return "先完成登记、体检和用餐，再到寝室休息。"
 		transition("safe_night")
 		task_completed.emit("全员入住寝室",0)
 		return "门禁落了锁，走廊有人值守。今晚可以安心睡觉了。"
 	if action=="wake" and stage=="safe_night":
-		var heard="我是陈医生。把门开一点，我只看一眼。" if not has_fact("line_brake") else "我是陈医生。把门开一点。夏禾，你也在里面吧？"
-		fact("morning_knock","08:20 · 寝室门外","门把手压了下去。有人贴着门说：「"+heard+"」")
+		var heard="我是陈医生。%s，把门开一点。"%Replacement.label(data)
+		if has_fact("line_brake"): heard+="夏禾也在里面吧？"
+		fact("morning_knock","08:20 · 寝室门外","有人敲门，压下门把手。「%s」"%heard)
 		record_dialogue("08:20  ·  寝室门外",heard,0,"safe_wake")
 		transition("morning")
 		return "08:20。门外有人说：「"+heard+"」"
@@ -383,29 +439,28 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 			if not has_fact("morning_list"):
 				task_completed.emit("核对早餐名单",int(who.get("id",0)))
 				var left=value=="list"
-				var note="第十三份留在台上。我在碗底画了一个圈。" if left else "我请她收走第十三份，把那张餐票夹进登记副联。"
-				fact("morning_list","早餐纸质名单","昨晚 12 份，今早 13 份。最后两行都是我的登记号 S-%s。"%data.code+note)
-				fact("morning_bowl" if left else "morning_stub","第十三份",note)
+				fact("morning_list","早餐纸质名单",breakfast_list(left))
+				fact("morning_bowl" if left else "morning_stub","第十三份",Replacement.label(data)+"　"+breakfast_note(left))
 		elif value=="log":
 			if not has_fact("morning_log"): task_completed.emit("核对医务门禁记录",int(who.get("id",0)))
-			fact("morning_log","独立医务门禁记录","08:20，陈医生在隔离区内刷卡签入。")
+			var chart="同号伤情卡两张，一张没有伤口。" if Replacement.public_card(data).injured else "一次体检，出了两张同号记录。"
+			fact("morning_log","独立医务门禁记录","08:20　陈医生进隔离区。林护士随入，查 %s 的原件。%s"%[Replacement.label(data),chart])
 		elif value=="alarm":
 			if not has_fact("morning_list") or not has_fact("morning_log"): return "先核对早餐名单与独立医务门禁。"
-			if has_fact("morning_bowl"): fact("morning_return","值守台 · 失物登记","08:20，我还在寝室。值守台的录像里，我已经端走了画着圈的碗。")
-			elif has_fact("morning_stub"): fact("morning_return","值守台 · 餐票存根","值守台把录像发了过来。08:20，有人拿着我的餐票。可它还夹在我的登记副联里。")
+			if has_fact("morning_bowl") or has_fact("morning_stub"):
+				fact("morning_return","08:24 · 值守台回放",playback(has_fact("morning_bowl")))
 			# The recorder can call a car, but cannot put anyone in it.
 			data["safe07_dispatch"]={"called_at":float(data.total_time),"aboard":0,"party":0}
 			task_completed.emit("向值守台报告异常",int(who.get("id",0)))
-			var clue=""
-			if has_fact("morning_bowl"): clue="碗底那个圈，录像里也有。"
-			elif has_fact("morning_stub"): clue="那张票先收好。"
-			return clue+"你还在楼上？……刚才刷的是你的腕带啊。等着，我把七号梯调回来。"
+			var clue="碗底的圈" if has_fact("morning_bowl") else "那张票上的退印"
+			return "%s……早了两分钟。%s 刚刷了七号梯，整批出楼证都领走了。楼上安全。你们去下面的老档案室，凭原件补票。我调梯。"%[clue,Replacement.label(data)]
 		return SAFE07_TRANSCRIBED
 	return "现在还不能这样做。"
 
 func transition(next_stage: String):
 	if next_stage not in STAGES: return
 	data.stage=next_stage; data.clock=0.0
+	if next_stage=="intake": Replacement.project(data,connected_members)
 	_checkpoint()
 
 func _checkpoint():
@@ -442,6 +497,7 @@ func restore_checkpoint():
 	if data.get("checkpoint",{}).is_empty(): return
 	var snapshot=data.checkpoint
 	if snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})): return
+	if not Replacement.valid(snapshot): return
 	data=data.checkpoint.duplicate(true); data.outcome=""; _checkpoint()
 
 # Only rotate a known-good primary. If the loader recovered a damaged file
@@ -640,6 +696,7 @@ func valid(value: Variant) -> bool:
 		if not value.get(key) is Array: return false
 	for key in ["seed","day","clock","total_time","funds","visitor","code","frequency","door","reinforcement","power","health"]:
 		if not (value.get(key) is float or value.get(key) is int): return false
+	if not Replacement.valid(value): return false
 	for key in ["food","water","parts","battery","aid","camera"]:
 		if not (value.supplies.get(key) is float or value.supplies.get(key) is int) or value.supplies[key]<0: return false
 	for key in value.supplies:

@@ -14,6 +14,7 @@ const Staff=preload("res://scripts/campaign/safe07_sounding.gd")
 const Exchange=preload("res://scripts/campaign/safe07_circuit.gd")
 const Refund=preload("res://scripts/campaign/safe07_refund.gd")
 const Resume=preload("res://scripts/campaign/safe07_vertical.gd")
+const October=preload("res://scripts/campaign/october88_station.gd")
 var q
 var g
 var p
@@ -72,7 +73,7 @@ func wall_case():
 	s.elapsed+=.51; d.notices.observe(g)
 	var prints=File.transcript(s,1)
 	q.check(prints.has("measure:asbuilt") and not prints.has("measure:asbuilt_recall"),"only the three-storey original on entry")
-	for choice in ["withdraw","sign"]:
+	for choice in ["withdraw","sign","retire"]:
 		s.section_file={"entered":5.,"filed":9.,"choice":choice}
 		s.imprints={"notices":{"asbuilt":11.}}
 		sheet.display(g)
@@ -868,20 +869,85 @@ func records():
 	File.tick(g); File.tick(g)
 	q.check(s.section_file.has("entered") and is_equal_approx(s.remaining,time+64.) and g.monitoring.region(inside)==-1,"hidden floor is off-grid, allowance once")
 	await projections()
+	var campaign=g.campaign.public
+	g.campaign.public=campaign.duplicate(true)
 	for key in File.KEYS:
 		var mark=g.world.targets[key].position
 		q.face_at(L.ground(mark.x,mark.z-1.41),mark)
 		File.tick(g)
 		q.check(p.aim_target()==key and g._near(p,key,File.REACH),"real glass service slot "+key)
+		if key==File.KEYS[2]: case_history(key,mark)
 		var before=s.duplicate(true)
 		p.hold_progress=0.
 		File.hold(g,p,key,File.HOLD-.16)
 		q.check(not s.section_file.has("choice"),"no partial receipt")
 		File.hold(g,p,key,.18)
-		var withdraw=key==File.KEYS[0]
-		var choice="withdraw" if withdraw else "sign"
-		File.hold(g,p,File.KEYS[1 if withdraw else 0],File.HOLD+.1)
-		q.check(s.section_file.get("choice","")==choice and is_equal_approx(s.remaining,before.remaining+(.0 if withdraw else 120.)),"mutually exclusive, persistent return "+key)
+		var choice=["withdraw","sign","retire"][File.KEYS.find(key)]
+		var other=File.KEYS[1 if choice=="withdraw" else 0]
+		var next=g.world.targets[other].position
+		q.face_at(L.ground(next.x,next.z-1.41),next)
+		File.hold(g,p,other,File.HOLD+.1)
+		var saved=s.duplicate(true)
+		Resume.resume(saved)
+		q.check(saved.section_file.get("choice","")==choice and is_equal_approx(s.remaining,before.remaining+(120. if choice=="sign" else .0)),"mutually exclusive, persistent return "+key)
 		s.elapsed+=8.; d.records.display(g)
-		q.check(d.records.shafts.all(func(bay):return bay.get_child(1).visible) and g.clear_line(west+Vector3.UP,west+Vector3(-3,1,0)),"reversed windows leave egress open")
+		var side=0 if choice=="retire" else 1
+		q.check(d.records.shafts.all(func(bay):return bay.get_child(side).visible) and g.clear_line(west+Vector3.UP,west+Vector3(-3,1,0)),"return windows leave egress open "+choice)
+		q.check(d.records.release.receipt.visible==(choice=="retire"),"withdraw/sign cannot move the shear "+key)
+		if choice=="retire":
+			var census=preload("res://scripts/campaign/safe07_census.gd")
+			saved.imprints["headcount"]={"n":1,"was":0,"change":saved.elapsed-.5}
+			saved.imprints["rollcall"]=saved.elapsed
+			saved.elapsed+=1.62
+			q.check(census.stroke(saved,0).y==1 and census.stroke(saved,1).y==1,"no extra passenger on either wheel")
 		g.state=before; s=before
+	g.campaign.public=campaign
+
+func case_history(key: String,mark: Vector3):
+	var required=["line_brake","line_receipt","morning_bowl","morning_log"]
+	var evidence={}
+	for contact in required: evidence[contact]={}
+	g.campaign.public["evidence"]=evidence
+	if not s.imprints.has("notices"): s.imprints["notices"]={}
+	for tag in File.October.TAGS: s.imprints.notices.erase(tag)
+	p.station_latched=false
+	File.hold(g,p,key,File.HOLD+.1)
+	q.check(not s.section_file.has("choice") and not File.solved(s),"no cut with only today's records")
+	p.station_latched=false
+	# Both the intake and maintenance route can reconstruct the whole
+	# case from back copies in the one chamber they have in common.
+	for i in 3:
+		var point=October.RETURN+Vector3.RIGHT*October.STEP*i+October.FOCUS
+		var where=L.seated(point+Vector3.BACK*1.14)
+		var tag=File.October.TAGS[i]
+		q.check(q.on_floor(where) and q.free_at(where+Vector3.UP*.05),"review floor "+tag)
+		q.face_at(where,point)
+		d.notices.observe(g); s.elapsed+=.19; d.notices.observe(g)
+		q.check(not s.imprints.notices.has(tag),"passing glance cannot file "+tag)
+		s.elapsed+=.26; d.notices.observe(g)
+		q.check(File.transcript(s,1).has("measure:"+tag),"photographed in B4 "+tag)
+		if i==1:
+			var clock=d.records.machines[3]
+			s.elapsed+=1.34; d.records.display(g)
+			q.check(not clock.slips[0].visible and not clock.slips[1].visible and not clock.returned.visible,"both S-07 cards disappear together")
+			s.elapsed+=1.3; d.records.display(g)
+			q.check(clock.returned.visible and not clock.slips[1].visible,"one replacement emerges after cancellation")
+	var saved=s.duplicate(true)
+	Resume.resume(saved)
+	q.check(File.solved(saved) and File.transcript(saved,1).has("measure:relief"),"three imprints survive a change of operator")
+	var pump=saved.duplicate(true)
+	pump.facility_done={"facility_cold":true,"facility_outlet":true}
+	q.check(File.solved(pump) and File.lock_reason(pump)=="","maintenance witnesses also qualify")
+	q.face_at(L.ground(mark.x,mark.z-1.41),mark)
+	for missing in required:
+		File.contacts(g)
+		evidence.erase(missing)
+		File.hold(g,p,key,File.HOLD+.1)
+		q.check(not s.section_file.has("choice") and not File.lock_reason(s).is_empty() and p.hold_progress==0.,"host rechecks even a lit lamp "+missing)
+		p.station_latched=false
+		evidence[missing]={}
+	File.contacts(g)
+	q.check(File.lock_reason(s)=="","bowl mark fits the lock")
+	evidence.erase("morning_bowl"); evidence["morning_stub"]={}
+	File.contacts(g)
+	q.check(File.lock_reason(s)=="","returned meal chit fits the same lock")

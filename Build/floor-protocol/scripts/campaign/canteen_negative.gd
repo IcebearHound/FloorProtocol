@@ -65,6 +65,7 @@ func room_slice(scene: Node3D,f):
 	f.slab(scene,Vector3(0,-.09,-4),Vector3(9,.18,9),"998d76").material_override=stone
 	var plaster=Paint.plaster(StandardMaterial3D.new(),false)
 	var enamel=Paint.trim(StandardMaterial3D.new())
+	enamel.albedo_color=Color("658dd8")
 	for section in [[0.,-8.,8.],[-2.475,-2.,3.05],[2.475,-2.,3.05]]:
 		var at=Vector3(section[0],0,section[1])
 		var span=section[2]
@@ -72,9 +73,9 @@ func room_slice(scene: Node3D,f):
 		wall.material_override=plaster
 		wall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		f.slab(scene,at+Vector3.UP*.54,Vector3(span+.012,.77,.192),"465957").material_override=enamel
-		f.slab(scene,at+Vector3.UP*.967,Vector3(span+.052,.069,.232),"263939")
+		f.slab(scene,at+Vector3.UP*.967,Vector3(span+.052,.069,.232),"193568")
 		f.slab(scene,at+Vector3.UP*1.003,Vector3(span+.047,.009,.227),"a69c7e")
-		f.slab(scene,at+Vector3.UP*.075,Vector3(span+.04,.15,.22),"273333")
+		f.slab(scene,at+Vector3.UP*.075,Vector3(span+.04,.15,.22),"15294b")
 	if not dressing:
 		var joinery=get_script().new()
 		joinery.intake_hall()
@@ -84,9 +85,11 @@ func room_slice(scene: Node3D,f):
 	fixture(scene,"IntakeJoinery",dressing)
 	counter_medallions(scene)
 
-func breakfast(scene: Node3D,f,bowl: bool,number: String):
+func breakfast(scene: Node3D,f,bowl: bool,number: String,signer: String):
 	var board=f.meal_board(scene)
-	board.text="早餐     ·     本批 13 份" if bowl else "早餐     ·     12 份    撤 1 份"
+	# This is the original 08:20 strip. The board changes only at 08:22.
+	# The single impossible detail is on the item in the visitor's hands.
+	board.text="早餐     ·     本批 13 份"
 	if not cooker:
 		var hot=HotPlate.new()
 		hot.stove()
@@ -103,9 +106,9 @@ func breakfast(scene: Node3D,f,bowl: bool,number: String):
 	var holder=f.group(scene,Vector3(.319,1.142,-4.764),-.12)
 	holder.rotation.x=-.32
 	fixture(holder,"SpringHinge",stand)
-	f.docket(holder,number)
+	f.docket(holder,number,signer)
 	if bowl:
-		f.meal_ticket(holder,number)
+		f.meal_ticket(holder,number,signer)
 		after_heat(scene)
 
 # Unlike the live kettle this wisp only advances when the head advances.
@@ -148,9 +151,9 @@ func photograph(scene: Node3D):
 	lens.look_at(Vector3(.19,1.277,-1.85))
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("132d31")
+	env.background_color=Color("122454")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("c1d8d9")
+	env.ambient_light_color=Color("c8d8fc")
 	env.ambient_light_energy=.277
 	lens.environment=env
 	lens.current=true
@@ -182,13 +185,13 @@ func photograph(scene: Node3D):
 	scene.add_child(rim)
 	rim.position=Vector3(1.497,2.536,-2.613)
 	rim.light_energy=1.723
-	rim.light_color=Color("b3e1ff")
+	rim.light_color=Color("91bcff")
 	rim.omni_range=3.286
 
-func prepare(scene: Node3D,f,bowl: bool,number: String):
+func prepare(scene: Node3D,f,bowl: bool,number: String,signer: String=""):
 	room_slice(scene,f)
 	preload("res://scripts/campaign/twelve_cups.gd").install(scene,bowl)
-	breakfast(scene,f,bowl,number)
+	breakfast(scene,f,bowl,number,signer)
 	photograph(scene)
 	server=preload("res://scripts/staff_avatar.gd").new()
 	scene.add_child(server)

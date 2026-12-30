@@ -28,7 +28,7 @@ static func weigh(game):
 		book["headcount"]={"n":n,"was":before,"change":s.elapsed}
 
 static func returning(s: Dictionary) -> bool:
-	return s.airlock.entry==Air.B and not s.imprints.has("rollcall") and s.get("section_file",{}).get("choice","") in ["sign","withdraw"]
+	return s.airlock.entry==Air.B and not s.imprints.has("rollcall") and s.get("section_file",{}).get("choice","") in ["sign","withdraw","retire"]
 
 # Seek a reel from absolute shift times. The latest of a real crossing and
 # a false click determines its previous page, even after a mid-stroke save.
@@ -46,7 +46,7 @@ static func stroke(s: Dictionary,row: int) -> Vector3:
 		if s.section_file.choice=="sign":
 			click=start+(FIRST if row==0 else FOLLOW)
 			ghost=1
-		elif row==1:
+		elif row==1 and s.section_file.choice=="withdraw":
 			click=start+FIRST
 			ghost=1
 			if s.elapsed>=start+UNWIND:
@@ -104,9 +104,10 @@ func present(game):
 	audio.play(game,cell.get("change",INF)+.129,"case_clasp",LEDGER,-16.)
 	var start=book.get("rollcall",INF)
 	var t=s.elapsed-start
-	if t<0.:
+	if t<0. or s.section_file.choice=="retire":
 		for mark in prints:
 			if mark.visible: mark.hide()
+		if t>=0. and t<HOLD: audio.play(game,start+FIRST,"case_clasp",LEDGER,-8.)
 		return
 	var signed=s.section_file.choice=="sign"
 	var flush=smoothstep(1.81,2.48,t)

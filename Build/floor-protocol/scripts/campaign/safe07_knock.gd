@@ -5,6 +5,7 @@ const DOORS=["safe_room_left","safe_room_right"]
 const QUIET=.96
 const EXTRA=.64
 const LIMIT=4
+const Replacement=preload("res://scripts/campaign/replacement.gd")
 
 static func reply(taps: Array) -> float:
 	return float(taps.back())+QUIET
@@ -74,7 +75,7 @@ static func strike(safe,id: int,door: String):
 static func deliver(model,row: Dictionary) -> bool:
 	if row.opened>=0 or row.slip or row.taps.is_empty() or float(model.data.total_time)<last(row.taps): return false
 	row.slip=true
-	model.fact("morning_echo","寝室 · 投递口","屋里敲了 %d 下。门外照着敲，多了最后一下。塞进来的餐票是 13 号，印着我的腕带号 S-%s。"%[row.taps.size(),model.data.code])
+	model.fact("morning_echo","寝室 · 投递口","敲了 %d 下，门外多回了一下。门下送进第 13 张票：%s。"%[row.taps.size(),Replacement.label(model.data)])
 	return true
 
 static func opened(model,door: String):

@@ -4,14 +4,17 @@ extends RefCounted
 ## normal relay effects; a legacy shift never gains a new seal condition.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
+const October=preload("res://scripts/campaign/october88_case.gd")
 const SWITCH="night_call"
 const TRACE="01 窗吐出一张转接单。23:17，主叫 07-乙，标高 −18.90 米。来电是从楼下打上来的。"
 const FOURTH="return_stub"
-const RECEIPT="04 窗的存根：23:17 签收，23:29 到场。那人提前十二分钟签了自己的名字。"
+const RECEIPT="04 窗的存根：赵建新，23:17 签收，23:29 才到。签字的人是谁？"
 const SECOND=["facility_office","facility_cold"]
 const THIRD=["facility_dense","facility_outlet"]
-const KEYS=["stub_withdraw","stub_sign"]
-const CAPTIONS=["抽回底联 · 注销重号","替他签收 · 留下两份登记"]
+const KEYS=["stub_withdraw","stub_sign","stub_retire"]
+const CAPTIONS=["抽回底联 · 注销重号","替对方签收 · 留下两份登记","剪断交班线 · 注销 07 临时岗"]
+const CHOICES=["withdraw","sign","retire"]
+const STAMPS=["已注销重号","已代为签收","临时岗已撤 · 人名保留"]
 const REACH=2.18
 const HOLD=1.56
 const END=Vector3(-21.196,-8.25,-60.)
@@ -37,6 +40,35 @@ static func unaccounted(s: Dictionary) -> String:
 	if not witness(s,THIRD): return "B3 · 复测密档、泵房或交换室"
 	return ""
 
+static func solved(s: Dictionary) -> bool:
+	return witness(s,SECOND) and witness(s,THIRD) and s.get("imprints",{}).get("notices",{}).has_all(October.TAGS)
+
+# A saved lamp is presentation, never proof. Refresh the contacts from
+# the host's handover record on approach and on every held stroke.
+static func contacts(game):
+	var evidence=game.campaign.public.get("evidence",{})
+	var file=game.state.section_file
+	file["brake"]=evidence.has("line_brake")
+	file["receipt"]=evidence.has("line_receipt")
+	file["meal"]=evidence.has("morning_bowl") or evidence.has("morning_stub")
+	file["gate"]=evidence.has("morning_log")
+
+static func lock_reason(s: Dictionary) -> String:
+	var file=s.get("section_file",{})
+	if file.has("choice"): return "本班已结"
+	if s.get("elevator_called",false): return "撤离电梯已召回"
+	if not witness(s,SECOND): return "缺 B2 的到场记录"
+	if not witness(s,THIRD): return "缺 B3 的标高记录"
+	var known=s.get("imprints",{}).get("notices",{})
+	for i in October.TAGS.size():
+		if not known.has(October.TAGS[i]):
+			return "看清对墙的"+["八人合影","考勤钟","回线架"][i]
+	if not file.get("brake",false): return "下层制动杆无人接应"
+	if not file.get("receipt",false): return "接待台缺夏禾的交班联"
+	if not file.get("meal",false): return "缺第十三份早餐的凭据"
+	if not file.get("gate",false): return "缺医务门禁原件"
+	return ""
+
 static func evidence(game,key: String) -> bool:
 	var s=game.state
 	if not s.has("section_file"): return false
@@ -45,8 +77,8 @@ static func evidence(game,key: String) -> bool:
 	match key:
 		SWITCH: line=TRACE
 		FOURTH: line=RECEIPT
-		"facility_office": line="内线录音：「我在中间平台。别放行，我还没到登记处。」"
-		"facility_cold": line="同一个手环，两个体温。相隔十二级台阶，同时送检。"
+		"facility_office": line="赵建新的内线录音：「我在中间平台。别放行，我还没到登记处。」"
+		"facility_cold": line="同一条 S-07 手环，两个体温。相隔十二级台阶，同时送检。"
 		"facility_outlet": line="压力表归零了。最下端的回水口还在响，标高 −18.90 米。"
 		"facility_dense": line="封存目录夹着第四张交接单。收件地点：西干管 07-乙，−18.90 米。"
 		_: return false
@@ -56,12 +88,13 @@ static func evidence(game,key: String) -> bool:
 	game.broadcast(line+("  ·  交接延长 60 秒" if key=="facility_dense" else "  ·  旁路可合闸" if key=="facility_outlet" else ""),5.6)
 	if witness(s,SECOND) and witness(s,THIRD) and not file.has("matched"):
 		file["matched"]=s.elapsed
-		game.log_event("值班附记","图纸只到 −14.70 米。西干管检修终点，背对封板等第二声。")
+		game.log_event("值班附记","图纸只到 −14.70 米。西干管检修终点，先看封板，再转身等第二声。")
 	return true
 
 static func looking(p) -> bool:
 	var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.64)
-	var dir=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
+	var yaw=p.yaw if p.local else p.target_yaw
+	var dir=Vector3(-sin(yaw)*cos(p.pitch),sin(p.pitch),-cos(yaw)*cos(p.pitch))
 	return dir.dot(eye.direction_to(END+Vector3.UP*1.55))>.68
 
 static func tick(game):
@@ -70,9 +103,10 @@ static func tick(game):
 	var file=s.section_file
 	if file.has("matched") and not file.has("note") and s.elapsed-file.matched>5.8:
 		file["note"]=true
-		game.broadcast("纸背的铅笔字：西干管检修终点。背对封板，等第二声。",4.8)
+		game.broadcast("纸背的铅笔字：B3 通风检修廊往西。看清封板，听到第一声再转身。",5.8)
 	if not witness(s,SECOND) or not witness(s,THIRD): return
 	if file.has("opened"):
+		if not file.has("choice"): contacts(game)
 		for p in game.players.values():
 			if not Cues.awake(s,p): continue
 			if not L.unlisted(p.position): continue
@@ -82,11 +116,14 @@ static func tick(game):
 			if not file.has("entered") and L.LOWER.has_point(Vector2(p.position.x,p.position.z)):
 				file["entered"]=s.elapsed
 				s.remaining+=64.
-				game.log_event("未列入图纸的楼层","B4 留置底联  /  −18.90 米  /  钟慢了 64 秒")
-				game.broadcast("交接钟倒退了 64 秒。楼梯还在。",3.8)
+				game.log_event("未列入图纸的楼层","B4 留置底联  /  −18.90 米  /  交接钟复位 64 秒")
+				game.broadcast("交接钟复位，退了 64 秒。楼梯还在。",3.8)
 			if not file.has("at_desk") and p.position.z> -35. and file.has("entered"):
 				file["at_desk"]=s.elapsed
-				game.broadcast("底联有两栏。核验人是我，被核验人也是我。",4.3)
+				var who=October.resident(s)
+				game.log_event("七楼 · 三天前","上班栏写着"+who+"。上一位值班员的离岗栏还是空的。")
+				var cue="剪口朝着岗号，不会碰到名字。" if solved(s) else "底联对面有三只旧案柜。"
+				game.broadcast("「你总算来了。等你换班，等了三天。」　"+cue,5.2)
 		return
 	var target
 	var facing=false
@@ -101,7 +138,7 @@ static func tick(game):
 				file["knock"]=s.elapsed
 				Cues.enter(s,p,"end_stop",5.53)
 				game.notify_player(p.peer_id,"板后敲了一下。纸背上写的是「背对封板」。",4.1)
-		elif sin(p.yaw)<-.53:
+		elif sin(p.yaw if p.local else p.target_yaw)<-.53:
 			target=p
 	if not near: file.erase("knock")
 	if not file.has("knock") or s.elapsed<file.knock+.84: return
@@ -116,12 +153,16 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 	var file=s.get("section_file",{})
 	var marks=s.get("imprints",{})
 	preload("res://scripts/campaign/safe07_notices.gd").append(out,marks,day)
+	October.append(out,s,day)
 	if marks.get("notices",{}).has("asbuilt"):
 		out["measure:asbuilt"]={"source":"竣工剖面图 · 原图","text":"HY-07，1988 年 10 月。图上只有三层。最下面一层是机房，标高 −14.70 米。","day":day,"cutting":"asbuilt"}
 	if marks.has("overprint") and s.elapsed-marks.overprint>=2.89:
 		var impression="玻璃没动。机房往上挤了一格，图纸下面多出五扇窗，第一扇里坐着个人。"
 		if s.elapsed-marks.overprint>=5.04:
-			impression+="\n图纸已经变回去，留底上还有那个人。" if file.choice=="withdraw" else "\n最下面那盏红灯，一直没灭。"
+			match file.get("choice"):
+				"withdraw": impression+="\n图纸已经变回去，留底上还有那个人。"
+				"sign": impression+="\n最下面那盏红灯，一直没灭。"
+				"retire": impression+="\n最下面一排窗收了回去，灯也没再亮。"
 		out["measure:asbuilt_recall"]={"source":"竣工剖面图 · 复拍","text":impression,"day":day,"cutting":"asbuilt_recall"}
 	if marks.has("ring"):
 		var circuit=marks.ring
@@ -140,7 +181,7 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 	if not loop.is_empty():
 		var note="我往下走，水却从鞋尖漫到鞋跟，拐过平台又往上爬。手轮上方钉着一张检修图。"
 		if loop.stage==1: note="关了倒灌那一路，水停在台阶边沿。另两只表的刻度还是对不上。"
-		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
+		if loop.has("restored"): note="水面齐了，台阶才接上。多走了 %d 级。登记簿上，%s 签了两次到。"%[loop.count*12,October.resident(s)]
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
 	if marks.has("headline"):
 		var issue="1988 年 10 月 12 日，第四版。《地下三层全部贯通》。看报的人只在电视上有，翻报纸的声音倒是在我背后。"
@@ -155,7 +196,7 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		out["measure:personnel"]={"source":"人事科 · 调动记录","text":order,"day":day,"cutting":"dossier" if marks.has("payee") else "directory"}
 	var slip=marks.get("call_slip",{})
 	if slip.has("seen"):
-		var film="档案架里有一间亮着灯的复核室，蓝椅子、话筒、传递槽一样不少。里面那个人穿着我的衣服。"
+		var film="档案架里有间小小的复核室，话筒、传递槽一样不少。蓝椅子上坐着%s。"%October.resident(s)
 		if slip.has("sealed"): film+=" 我一转身，号牌就变成了「S-07 已归档」。"
 		out["measure:pigeonhole"]={"source":"调卷单 · 第 %02d 架"%(slip.index+1),"text":film,"day":day}
 	if marks.has("inversion"):
@@ -193,9 +234,16 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		out["measure:pipe"]={"source":"B3 西干管复测","text":"竣工图上最深的一层：−14.70 米。西干管最末端：−18.90 米。差 4.20 米，刚好一层。","day":day}
 	if file.has("matched"):
 		out["measure:end"]={"source":"交接单背面","text":"沿通风检修廊往西。看清 07-乙 的检修终点牌，听到第一声后背对封板，等第二声。","day":day}
+	if file.has("at_desk") and s.elapsed>=file.at_desk+2.7:
+		var shift="上一班失踪三天。每过两分钟，茶又热了。101 拔了，乙排还有个 101。"
+		shift+="\n洗衣房的声音总慢半拍。这里，%s 还没落笔，底联上已经有了签名。"%October.resident(s)
+		out["measure:relief_book"]={"source":"七楼 · 交班簿留底","text":shift,"day":day}
 	if file.has("entered"):
-		var text="未列入竣工图的留置室。进来时楼梯没有关，上行仍通西干管。"
-		if file.has("choice"): text="我在签收栏里只划了一道，两个名字一起消失了。" if file.choice=="withdraw" else "代签栏已经有我的字了。玻璃后面那个人还在等我签第二遍。"
+		var text="交接钟背面写着「复位 64 秒」。楼梯没关，上行仍通西干管。"
+		match file.get("choice"):
+			"withdraw": text="签收栏里只划了一道，两个名字一起消失了。"
+			"sign": text="替玻璃后面的%s签了收条。那边接了班，得等下一个重号。"%October.resident(s)
+			"retire": text="红线断在 07 的岗号上。夏禾和%s的名字都在，交班簿再也没翻页。"%October.resident(s)
 		out["measure:carbon"]={"source":"B4 留置底联","text":text,"day":day}
 	if marks.has("rollcall") and s.elapsed-marks.rollcall>=2.5:
 		var n=marks.weighed
@@ -203,6 +251,9 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		if file.choice=="sign":
 			report+="登记轮先走到了 %02d。玻璃响了一声，实测轮也跟了上去。"%(n+1)
 			if marks.has("emptylock"): report+="\n最后一个人出闸以后，两只表都停在 01。"
+		elif file.choice=="retire":
+			report+="登记、实测，都是 %02d。玻璃上没有手印。"%n
+			if marks.has("emptylock"): report+="\n人走完，两只表一道归零。"
 		else:
 			report+="实测轮跳到 %02d，登记轮没动。手从玻璃上滑了下去，实测轮才退回来。"%(n+1)
 			if marks.has("emptylock"): report+="\n再看时，都是 00。"
@@ -227,24 +278,40 @@ static func hold(game,p,key: String,delta: float) -> bool:
 	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets[key].area,REACH+.25):
 		p.hold_progress=0.
 		return true
+	if key==KEYS[2]:
+		if not Cues.awake(s,p) or p.dev_flying or p.dev_noclip:
+			p.hold_progress=.0
+			return true
+		contacts(game)
+		var reason=lock_reason(s)
+		if p.station_latched or not reason.is_empty():
+			p.hold_progress=0.
+			if not p.station_latched and not reason.is_empty():
+				p.station_latched=true
+				game.notify_player(p.peer_id,reason,3.2)
+				game.broadcast_sound("drawer_catch",game.world.targets[key].position)
+			return true
 	p.hold_progress+=delta
 	if p.hold_progress<HOLD: return true
 	p.hold_progress=0.
-	var withdraw=key==KEYS[0]
-	file["choice"]="withdraw" if withdraw else "sign"
+	var selected=KEYS.find(key)
+	file["choice"]=CHOICES[selected]
 	file["filed"]=s.elapsed
-	# The original can either reclaim their name and shake the watcher,
-	# or let the duplicate take the next shift, buying time for everybody.
-	if withdraw:
+	var finding=""
+	if file.choice=="withdraw":
 		s.mimic_repel_until=maxf(s.mimic_repel_until,s.elapsed+90.)
 		s.mimic_active=false
 		s.get("grip",{}).clear(); game.director.contact.clear()
 		for member in game.players.values():
 			if not member.captured: member.exposure=0.
-	else: s.remaining+=120.
-	var finding="底联已抽回。身份暴露归零，凝视客 90 秒内不会再出现。" if withdraw else "签名还没干。另一个你接了班，封楼推迟两分钟。"
+		finding="底联已抽回。身份暴露归零，凝视客 90 秒内不会再出现。"
+	elif file.choice=="sign":
+		s.remaining+=120.
+		finding="另一个%s接了班。封楼推迟两分钟。"%October.resident(s)
+	else:
+		finding="夏禾：「我这头也拔了。听。」"
 	game.log_event("留置底联",finding)
-	game.task_complete(CAPTIONS[KEYS.find(key)],p.peer_id)
+	game.task_complete(CAPTIONS[selected],p.peer_id)
 	game.broadcast(finding+" 从原梯返回。",6.1)
 	game.broadcast_sound("record",game.world.targets[key].position)
 	return true

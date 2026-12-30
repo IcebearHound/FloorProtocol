@@ -32,9 +32,9 @@ static func brief(m: Dictionary,key: String) -> Array:
 			"metro_window": return ["车票不符","本该空着的车窗里有人影。"]
 		if key=="metro_skip": return ["等下一班","全员回到站台才能换车。"]
 		return ["准备发车","车况已核对，所有人都要上车。"]
-	if key=="metro_register": return ["登记本人脉搏","得先有自己的脉搏才能比对。"]
+	if key=="metro_register": return ["登记本人脉搏","签自己的正票，副票查重号。"]
 	if key.begins_with("person_n") or key=="choose_nurse":
-		return ["辨认林护士","脸都一样。手里的副票只有一张。"]
+		return ["辨认林护士","别给脉搏与重号重合的人。"]
 	if key.begins_with("person_"): return ["核实同行者","同名的人未必有活体签章。"]
 	return ["核对列车","终点、灯组、车窗都要和票面对上。"]
 

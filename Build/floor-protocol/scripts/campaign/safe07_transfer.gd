@@ -19,6 +19,8 @@ func install(c):
 	position=Hall.LIFT
 	build_frame(c.game.world,true)
 	cabin.build_car(true)
+	Clearance.fit(cabin,Vector3(1.165,1.687,-3.175),.446)
+	Clearance.fit(self,Vector3(-1.612,1.915,.172),.331)
 	motor(0.,false)
 	backing.hide()
 	# A destination for route finding, never an E button through the doors.
@@ -139,10 +141,10 @@ func follow(c) -> bool:
 	var gap=smoothstep(0.,Car.OPEN,opening)*(1.-smoothstep(0.,Car.CLOSE,close))
 	motor(gap,opening>=Car.OPEN and close<0.)
 	var ready=opening>=Car.OPEN
-	var color=GOLD if not ready or close>=0. else GREEN
+	var color=GOLD if not ready or close>=0. else Clearance.VFD
 	well.light_color=color
 	well.light_energy=.62+.26*sin(elapsed*4.) if ready and close<0. else .34
-	signal_car("07    /    下  行" if close>=0. else "07    /    请  进" if ready else "07    /    调 度",color)
+	signal_car("07    /    下  行" if close>=0. else "07    /    核验层" if ready else "07    /    调 度",color)
 	panel.text="关 门" if close>=0. else "已 放 行" if ready else "收 到"
 	panel.modulate=color
 	counter.text="%02d / %02d"%[call.aboard,call.party] if ready else "S-"+str(c.public.code)
@@ -152,5 +154,7 @@ func follow(c) -> bool:
 	# One extra contact appears between floors; the host roster never changes.
 	var ghost=ride>=3.43
 	var dim=1.-smoothstep(4.83,5.24,ride)*.91
-	inbound(message,call.aboard,call.party,ghost,dim,depth)
+	# The extra relay registers one band. The landing still reads the depth;
+	# the public roster and the boarding lock never gain an extra seat.
+	inbound("S-"+str(c.public.code) if ghost else message,call.aboard,call.party,ghost,dim,depth,message)
 	return false

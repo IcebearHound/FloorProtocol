@@ -66,6 +66,7 @@ func journey(verb: String,kind: String):
 		book.data.five_day.branches.donation="donate"
 		book.fact("line_receipt","SAFE-07","夏禾")
 		book.fact("line_brake","07 回线","接通")
+		book.fact("morning_stub","SAFE-07","早餐")
 	check(not Result.present(book.data).has("water_bill"),"no invented bill on an older shift")
 	for action in ["take","copy","heard",verb]:
 		if action.is_empty(): break
@@ -76,6 +77,7 @@ func journey(verb: String,kind: String):
 	var h=game.hud
 	h.show_result()
 	await process_frame; await process_frame
+	await enter_carriage()
 	var stage=h.carriage.set_piece
 	var paper=h.carriage.bill
 	var size=root.get_visible_rect().size
@@ -86,6 +88,14 @@ func journey(verb: String,kind: String):
 	var x=(center.x/image.x-.5)*size.x*normalized
 	check(absf(x-150./tan(deg_to_rad(26.)))<1.,"keepsake aligns with centered controls")
 	check(stage.kind==kind and is_instance_valid(h.carriage.target),"the other keepsake still belongs to this carriage")
+	if kind=="seam":
+		var change=h.menu_controls.get_node_or_null("ExchangeKeepsake")
+		if not check(is_instance_valid(change),"one receipt keeps both the cloth and the breakfast"): return
+		await click(change)
+		await tap(KEY_E); await create_timer(.94).timeout
+		check(stage.kind=="stub" and stage.examining and stage.lean==1.,"the breakfast can still be joined")
+		await click(change)
+		check(stage.kind=="seam" and not stage.examining and is_instance_valid(stage.hem),"the thread survives the exchange")
 	if verb=="":
 		await tap(KEY_J)
 		check(not is_instance_valid(paper) and not h.carriage.reading() and not h.menu_controls.has_node("LastWaterBill"),"an abandoned slip has no fourth copy")

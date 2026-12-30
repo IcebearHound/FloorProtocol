@@ -6,6 +6,10 @@ const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const Avatar=preload("res://scripts/staff_avatar.gd")
 const Walk=preload("res://scripts/campaign/safe07_walk.gd")
+const Station=preload("res://scripts/campaign/october88_station.gd")
+const Shears=preload("res://scripts/campaign/october88_shears.gd")
+const Admission=preload("res://scripts/campaign/replacement.gd")
+const Cuff=preload("res://scripts/campaign/ward_band.gd")
 const PITCH=Walk.GLASS
 const FLOOR=-12.6
 const DESK=Vector3(-30.36,FLOOR,-31.14)
@@ -24,6 +28,11 @@ var frames=[]
 var keys=[]
 var trays=[]
 var slip: MeshInstance3D
+var cancelled: MeshInstance3D
+var clerk_plate: MeshInstance3D
+var machines=[]
+var release=Shears.new()
+var tea=preload("res://scripts/campaign/relief_desk.gd").new()
 var worker
 var duplicate
 var visible_notice=-1
@@ -44,6 +53,10 @@ func install(map: Node3D,world):
 	lower.finish()
 	shafts=lower.shafts; windows=lower.windows; frames=lower.frames
 	keys=lower.keys; trays=lower.trays; slip=lower.slip
+	clerk_plate=lower.clerk_plate; cancelled=lower.cancelled
+	machines=Station.assemble(map,world)
+	release.install(lower.room,world,DESK)
+	tea.install(lower.room,DESK)
 	# Do not let a thin ray skirt one side of the automatic machinery.
 	# These shells deliberately carry no public plan marks.
 	for bay in [room,lower.room]:
@@ -83,7 +96,8 @@ func module(parent: Node3D,at: Vector3,angle: float,index: int,reverse:=false) -
 	var space=stock.piece("check_bay",parent,at)
 	space.basis=Basis(Vector3.UP,angle)*Basis(Vector3.BACK,PI if reverse else 0.)
 	# The room designation rides a thin cassette behind the immobile glass.
-	sign_face(space,Vector3(-.278,2.104,-.155),0.,index,1.871)
+	var cassette=sign_face(space,Vector3(-.278,2.104,-.155),0.,index,1.871)
+	if index==11: clerk_plate=cassette
 	var cover=BoxMesh.new(); cover.size=Vector3(1.931,.427,.047)
 	var frame=MeshInstance3D.new()
 	frame.mesh=cover; frame.material_override=surface(BRUSH)
@@ -212,15 +226,25 @@ func reclaim(world):
 		partition(end+Vector3(e*span*.5,0,0),Vector3(span,2.85,.188),Color("bca995"),"")
 		var steel=end+Vector3(e*span*.5,0,-.117)
 		box(steel,Vector3(span-.14,1.781,.058),MILK,SHEET)
-		plaque_at(steel+Vector3(0,.466,-.067),PI,2,6 if i==0 else 7,1.506)
-		for j in range(3):
-			box(steel+Vector3(0,-.119-j*.204,-.044),Vector3(span*.729,.106,.019),ALLOY,BRUSH)
+		if e>0:
+			plaque_at(steel+Vector3(0,.527,-.067),PI,2,6,1.506)
+			solid(DESK+Shears.DRESS+Vector3(0,-.317,-.248),Vector3(1.724,.107,.49),"")
 		var light=task_light(room,DESK+Vector3(e*1.409,2.481,-1.537),4.75,2.26)
 		light.light_color=Color("fff4de")
 		box(DESK+Vector3(e*1.409,2.796,-1.537),Vector3(1.559,.079,.402),OXIDE,BRUSH)
 		box(DESK+Vector3(e*1.409,2.742,-1.537),Vector3(1.512,.03,.357),MILK,STRIP)
+	# The return arrow points through the last stile, including after
+	# an early departure with neither a signature nor a cut.
+	var exit_sign=GALLERY+Vector3(0,2.602,BAYS*PITCH+.214)
+	plaque_at(exit_sign,0.,2,7,1.451)
+	Station.letters(room,exit_sign+Vector3.FORWARD*.025,"←   旧案复核",.164,Station.NIGHT).rotation.y=PI
+	for side in [-1,1]:
+		var bolt=exit_sign+Vector3(side*.529,.179,0)
+		rod(bolt,bolt+Vector3.UP*.083,.014,ALLOY,BRUSH)
 	module(room,DESK+Vector3.BACK*.516,PI,11)
 	slip=sign_face(desk,Vector3(0,2.692,.193),0.,3,1.485)
+	cancelled=Station.sign_at(desk,slip.position,1.275,3)
+	cancelled.hide()
 
 func tick(game):
 	var s=game.state
@@ -255,6 +279,10 @@ func display(game):
 		audio.play(game,file.opened+.31,"drawer_slide",WEST+Vector3.UP*2.016,-4.)
 		audio.play(game,file.opened+1.77,"lift_seal",WEST+Vector3.UP*2.319,-9.)
 	office_run(game,b,t)
+	var known=b.get("notices",{})
+	for machine in machines: machine.present(game,known)
+	release.present(game,file)
+	tea.present(game,file)
 	file_lift(game,file,t)
 	desk_action(game,file,t)
 
@@ -285,46 +313,71 @@ func office_run(game,b: Dictionary,t: float):
 
 func file_lift(game,file: Dictionary,t: float):
 	var age=t-file.get("filed",INF)
+	var retired=file.get("choice")=="retire"
 	for i in BAYS:
 		# On withdrawal the vacant offices arrive in reverse order;
 		# signing leaves both people on the register.
 		var stamp=.47+.89*(BAYS-i-1)
-		var rise=smoothstep(stamp,stamp+1.56,age)
+		var rise=.0 if retired else smoothstep(stamp,stamp+1.56,age)
 		var shaft=shafts[i]
 		shaft.position.y=2.85*rise
 		shaft.get_child(0).visible=rise<1.
 		shaft.get_child(1).visible=rise>0.
 		var fade=smoothstep(stamp-.11,stamp+.176,age)-smoothstep(stamp+.411,stamp+.986,age)
+		# When the post is retired the offices don't come back inverted.
 		windows[i].light_energy=2.39*(1.-.96*fade)
 		if file.has("filed"):
 			var at=GALLERY+Vector3(1.71,1.819,PITCH*(i+.5))
+			if retired:
+				game.world.imprint.play(game,file.filed+stamp,"switch",at,-9.)
+				continue
 			game.world.imprint.play(game,file.filed+stamp,"drawer_slide",at,-6.)
 			game.world.imprint.play(game,file.filed+stamp+1.434,"case_clasp",at,-5.)
 
 func desk_action(game,file: Dictionary,t: float):
-	var index=10 if file.get("choice")=="withdraw" else 11 if file.has("choice") else 3
+	var choice=file.get("choice","")
+	var retired=choice=="retire"
+	var index=8 if retired else 10 if choice=="withdraw" else 11 if choice=="sign" else 3
 	if index!=shown:
-		Press.change(slip,"transom",clipping(index),.37)
+		if not retired: Press.change(slip,"transom",clipping(index),.37)
+		slip.visible=not retired; cancelled.visible=retired; clerk_plate.visible=not retired
 		shown=index
 	for i in 2:
 		var progress=.0
 		for p in game.players.values():
 			if p.hold_key==File.KEYS[i]: progress=maxf(progress,p.hold_progress/File.HOLD)
 		var stroke=smoothstep(.0,.49,t-file.get("filed",INF))
-		if i==(0 if index==10 else 1) and file.has("filed"): progress=1.
+		if choice==File.CHOICES[i]: progress=1.
 		keys[i].position.y=1.279-.037*progress
 		trays[i].scale.y=1.48*(1.-progress*.72)*(.067+.933*(1.-stroke))
 		trays[i].visible=stroke<1.
-		game.world.targets[File.KEYS[i]].title=("已注销重号" if index==10 else "已代为签收") if file.has("choice") else File.CAPTIONS[i]+" · 按住 E"
-	var seen=file.has("at_desk") and (index!=10 or t-file.filed<1.88)
+		game.world.targets[File.KEYS[i]].title=File.STAMPS[File.CHOICES.find(choice)] if file.has("choice") else File.CAPTIONS[i]+" · 按住 E"
+	var seen=file.has("at_desk") and (index not in [8,10] or t-file.filed<1.88)
 	if is_instance_valid(duplicate): duplicate.visible=seen
 	if not seen or not game.local_player or DisplayServer.get_name()=="headless": return
-	# Each observer meets their own applicant, not the party leader.
-	var own=game.local_player.avatar.appearance
+	# The display case and the person behind its glass refer to a single
+	# public wristband. Earlier saves have no recorded likeness.
+	var own=Admission.likeness(game.state,game.local_player.avatar.appearance)
 	if not is_instance_valid(duplicate):
 		duplicate=Avatar.new(); room.add_child(duplicate)
+		duplicate.remove_from_group("dialogue_actors")
 		duplicate.build(false,0,own,true)
-	elif duplicate.appearance!=own: duplicate.change_appearance(own)
+		Cuff.wear(duplicate,Admission.public_card(game.state).serial)
+	elif duplicate.appearance!=own:
+		duplicate.change_appearance(own)
+		Cuff.wear(duplicate,Admission.public_card(game.state).serial)
 	var depth_in=1.-smoothstep(.0,1.78,t-file.at_desk)
 	duplicate.position=DESK+Vector3(-.381,-1.974*smoothstep(.85,1.877,t-file.get("filed",INF)) if index==10 else .0,.541+.746*depth_in)
 	duplicate.rotation.y=PI+.311*sin(minf(2.93,t-file.at_desk))
+	# No per-viewer impostor. From across the room a witness can watch
+	# both copies turn towards one another, even if the host is elsewhere.
+	var target=game.players.get(Admission.holder(game.state))
+	if choice.is_empty() and target and not target.hidden and not target.captured:
+		var toward=target.global_position-duplicate.global_position
+		if toward.z<-.14 and absf(toward.y)<1.9 and toward.length_squared()<28.:
+			var turn=clampf(wrapf(atan2(toward.x,toward.z)-PI,-PI,PI),-.94,.94)
+			duplicate.rotation.y=lerp_angle(duplicate.rotation.y,PI+turn,smoothstep(.88,2.14,t-file.at_desk))
+	if retired:
+		var depart=smoothstep(.23,1.86,t-file.filed)
+		duplicate.position+=Vector3(-1.916,0,1.091)*depart
+		duplicate.rotation.y+=1.989*smoothstep(.0,.61,t-file.filed)

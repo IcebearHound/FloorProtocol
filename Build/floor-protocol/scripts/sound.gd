@@ -471,6 +471,7 @@ static func facility_music(area: String,tense: bool,remaining: float,metro: bool
 	return "exploration"
 
 func music_selection() -> Dictionary:
+	if is_inside_tree() and get_tree().has_group("last_shift_film"): return {"track":"menu","db":-80.,"context":"last_shift_film"}
 	var selection={"track":"menu","db":-28.0,"context":game.phase}
 	if game.phase in ["menu","lobby","connecting"]: selection.db=-20.0
 	var c=game.campaign

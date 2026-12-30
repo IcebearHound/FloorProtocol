@@ -5,6 +5,7 @@ const Frame=preload("res://scripts/field_frame.gd")
 const Adwit=preload("res://scripts/registry_skin.gd")
 const Layout=preload("res://scripts/hud_layout.gd")
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
+const Lost=preload("res://scripts/campaign/lost_departure.gd")
 const Archive=preload("res://scripts/shift_archive.gd")
 const CAMPAIGN_OVERWRITE="campaign_overwrite"
 const RecaptureMouse=preload("res://scripts/action_glyph_paths.gd")
@@ -371,6 +372,13 @@ func show_facility_failure():
 		closeout_more.name="FacilityFailureDetails"
 		back.focus_neighbor_right=back.get_path_to(closeout_more)
 		closeout_more.focus_neighbor_left=closeout_more.get_path_to(back)
+	var ending=Closeout.loss(state)
+	if not ending.is_empty():
+		var film=Lost.new()
+		var again=Lost.replay_button(film.play)
+		menu_controls.add_child(again)
+		again.position=Vector2(152,681)
+		film.install(self,menu_controls,ending,menu_controls.get_children())
 
 func facility_recovery_action() -> Dictionary:
 	if not game.authority: return {"note":"仅房主可恢复战役。"}
@@ -631,7 +639,7 @@ func _draw_result():
 	var title="交接完成" if success else "身份注销"
 	var m=s.get("metro",{})
 	if not success and m.has("escort") and m.stage=="ambush":
-		title="她没上车" if m.actors[m.escort].sample==m.reference else "没有南出口"
+		title=Closeout.TITLES.companion if m.get("finale")=="companion" else "没有南出口"
 		if not closeout_expanded: preload("res://scripts/campaign/pulse_ticket.gd").cancelled(self,m)
 	text(Vector2(160,327),title,76,pale,true)
 	paragraph(Vector2(165,364),s.get("result_reason",""),460,21,muted)

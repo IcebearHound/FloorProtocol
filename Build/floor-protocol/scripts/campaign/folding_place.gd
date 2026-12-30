@@ -1,9 +1,9 @@
 extends "res://scripts/campaign/casting_surface.gd"
 ## SAFE-07. A folding field table, not a second place setting. Only the
 ## player side has a mat. The rubbed circle on the other side is old.
-const GREEN=Color("486967")
+const GREEN=Color("2762a2")
 const SUEDE=Color("bc8656")
-const DEEP=Color("325352")
+const DEEP=Color("132b56")
 const TAPE=Color("f6d599")
 
 func table():
@@ -45,7 +45,7 @@ func table():
 		turn(Vector3(.274,.0649,.025),[Vector2(size,.0),Vector2(size-.002,.0)],SUEDE,WOOD,48)
 
 func tray():
-	soft(Vector3.ZERO,Vector3(.72,.008,.487),.036,Color("499084"),CLOTH)
+	soft(Vector3.ZERO,Vector3(.72,.008,.487),.036,Color("356fb6"),CLOTH)
 	for i in [-1.,1.]:
 		soft(Vector3(0,.0045,.223*i),Vector3(.65,.001,.007),.002,TAPE,CLOTH)
 		for j in 17:

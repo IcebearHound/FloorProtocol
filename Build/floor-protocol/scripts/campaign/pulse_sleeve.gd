@@ -2,8 +2,8 @@ extends "res://scripts/campaign/linen_grip.gd"
 ## The nurse's check band and the single counterfoil live in the same spring
 ## clip. No pulse trace, comparison, or private identity reaches this rig.
 const INDEX=preload("res://assets/fonts/Oswald-Variable.ttf")
-const INK=Color("203638")
-const TEAL=Color("1f5656")
+const INK=Color("14294e")
+const TEAL=Color("1c438c")
 const RED=Color("a33828")
 const PANEL=Transform3D(Basis(Vector3.RIGHT,-.132)*Basis(Vector3.BACK,-PI*.5),Vector3(0,-.049,.036))
 var sleeve: Node3D
@@ -33,7 +33,7 @@ class Cuff extends "res://scripts/campaign/residential_mesh.gd":
 			# Retain ink contrast when the player stands between platform lamps.
 			m.emission_enabled=true
 			m.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
-			m.emission=Color("e3e8d8")
+			m.emission=Color("fdf0de")
 			m.emission_energy_multiplier=.095
 		return m
 
@@ -89,7 +89,7 @@ func attach(view,seat: String):
 	ticket.hide()
 	lamp=OmniLight3D.new(); view.add_child(lamp); lamp.name="GateLight"
 	lamp.position=Vector3(0,1.83,.83); lamp.omni_range=1.95
-	lamp.light_color=Color("b0d1c6"); lamp.light_energy=.42
+	lamp.light_color=Color("b8d2ff"); lamp.light_energy=.42
 
 func present(chosen: bool,reading: bool,mode: String,stage: String,dt: float):
 	waiting=mode=="waiting"
@@ -111,7 +111,7 @@ func present(chosen: bool,reading: bool,mode: String,stage: String,dt: float):
 	press=move_toward(press,float(pinning),dt/(.375 if pinning else .43))
 	ticket.visible=chosen
 	lamp.light_energy=lerpf(lamp.light_energy,.66 if chosen else .42,1.-exp(-dt*4.))
-	lamp.light_color=Color("fc503c") if stage=="ambush" else Color("b0d1c6")
+	lamp.light_color=Color("fc503c") if stage=="ambush" else Color("b8d2ff")
 
 func _process_modification_with_delta(_delta: float):
 	var axes=actor.global_basis.orthonormalized()

@@ -1192,6 +1192,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			model.spend("camera"); model.data.cameras[channel]={"battery":120.0,"online":true,"installed_at":model.data.total_time}
 			model.data.flags.terminal_unlocked=true
 		"D2-01/glass": f.branches.glass_repaired=true
+		"D2-02/voice":
+			evidence(model,"drum_echo","04 号机 · 员工间","「帆布我等机器停了再取。」我刚说过的话，门里一个字也没漏。")
 		"D2-02/leave": items.cloth=true
 		"D2-03/manager":
 			publish_story_sms(model,"D2-03/check_crew","社区值守","站里刚来电话了。你还在窗口吧？别进车道，先问问旁边喝茶的司机。")

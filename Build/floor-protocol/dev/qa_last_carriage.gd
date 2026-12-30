@@ -38,6 +38,7 @@ func snap(tag: String):
 func drill():
 	var h=game.hud
 	if not check(game.phase=="result" and h.carriage!=null,"Continue reaches the last carriage"): return
+	await enter_carriage()
 	var stage=h.carriage.set_piece
 	var kind=preload("res://scripts/campaign/night_line.gd").keepsake(c.model.data)
 	if kind.is_empty(): kind="bowl" if c.model.has_fact("morning_bowl") else "stub"
@@ -87,6 +88,7 @@ func start_over():
 	if c.model.save_path!="user://qa-carriage.json": quit(2); return
 	await game.campaign_loading.begin(true)
 	await process_frame; await process_frame
+	await enter_carriage()
 	await click(game.hud.menu_controls.get_node("NewCampaignFromResult"))
 	var books=game.hud.modal_controls
 	if not check(books.cards[0].record.ready and books.index==1,"completed first book preserved by default"): return
@@ -114,6 +116,7 @@ func legacy():
 			f.night_line={"parcel":preload("res://scripts/campaign/night_line.gd").channel(f,"parcel")}
 		c.apply_completed_result(sample.data); h.show_result()
 		await process_frame; await process_frame
+		await enter_carriage()
 		check(h.carriage.set_piece.kind==kind,"prior ending: "+kind)
 		if not kind.is_empty():
 			await tap(KEY_E)

@@ -423,7 +423,9 @@ assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-
 
 ### SAFE-07 交接区、七号梯与地下设施
 
-`assets/safe07/printing/` 根目录及 `reception/`、`lift/`、`records/` 中的搪瓷牌、告示、车门、地图图签、票据、印章、仪表和点阵字版由本项目用 OpenAI ImageGen 原创生成。游戏按实际门向选取正反面图稿，按当前楼层、供电和登记状态换片。墙图和随身地图的房间轮廓取自场景，腕带、餐票和交档口共用本局登记号。七号梯的曳引声、断路器分合闸声与警号由工程在运行时合成。
+`assets/safe07/printing/` 根目录及 `reception/`、`lift/`、`records/` 中的搪瓷牌、告示、车门、地图图签、票据、印章、仪表和点阵字版由本项目用 OpenAI ImageGen 原创生成。七号梯的 `panels`、`plates`、`reader` 用原图重制了钴蓝釉面和「原件核验」站牌。墙图和随身地图的房间轮廓取自场景。腕带和晚餐票按人印号，交档口显示被冒用的那一个号。七号梯的曳引声、断路器分合闸声与警号由工程在运行时合成。
+
+接线员工牌、黄联、双笔纸带与核验章、住户副联的暗花、1988 年旧案陈列及六个结局的镜头底图均由本项目用 OpenAI ImageGen 创作。人物为虚构角色。现场仪表、姓名、时间、票号和签名由游戏另行绘制。制作记录：[回线物证](assets/backline/SOURCES.md)、[腕带与副联](assets/second_name/SOURCES.md)、[十月旧案](assets/october88/SOURCES.md)、[末班车](assets/last_shift/SOURCES.md)。
 
 ### SAFE-07 车载《入住须知》
 

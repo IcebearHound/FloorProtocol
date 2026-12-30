@@ -6,6 +6,8 @@ const CounterService=preload("res://scripts/campaign/safe07_counter_service.gd")
 const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
 var hall=Hall.new()
 var hot: Node3D
+const Replacement=preload("res://scripts/campaign/replacement.gd")
+const Roll=preload("res://scripts/campaign/operator_roll.gd")
 const VERSION=1
 const BED_KEYS=["sleep","safe_bed_1","safe_bed_2","safe_bed_3","safe_bed_4","safe_bed_5","safe_bed_6","safe_bed_7"]
 const BED_POINTS=[
@@ -29,6 +31,7 @@ var map_id=0
 var work={}
 var ready={}
 var bowls={}
+var worn={}
 var serving_bowls=[]
 var actors={}
 var staff_work={}
@@ -136,6 +139,9 @@ static func valid_mark(row: Dictionary) -> bool:
 	return not row.has("rested_sticks") or (row.rested_sticks is bool and (not row.rested_sticks or row.meal and row.meal_taken))
 
 func reset():
+	for band in worn.values():
+		if is_instance_valid(band): band.queue_free()
+	worn.clear()
 	if is_instance_valid(transfer): transfer.queue_free()
 	transfer=null
 	if is_instance_valid(service_view): service_view.queue_free()
@@ -216,6 +222,7 @@ func live_row(id: int) -> Dictionary:
 func refresh_live() -> bool:
 	var s=c.model.data.safe07; var previous=s.live.duplicate(true); var claimed={}; var next={}
 	var ids=c.game.players.keys(); ids.sort()
+	var bands=Replacement.project(c.model.data,c.member_tokens,c.game.roster)
 	for id in ids:
 		var row=profile(id)
 		if row.is_empty(): continue
@@ -227,6 +234,7 @@ func refresh_live() -> bool:
 		if bed<0: continue
 		claimed[bed]=true; row.bed=bed
 		next[str(id)]={"register":row.register,"medical":row.medical,"meal_taken":row.meal_taken,"meal":row.meal,"bed":bed,"ready":ready.has(id)}
+		next[str(id)].serial=bands[str(id)].serial
 		if row.get("rested_sticks",false): next[str(id)].rested_sticks=true
 	s.live=next
 	if c.model.data.stage=="intake":
@@ -277,6 +285,7 @@ func perform(id: int,action: String,value: String,station: String):
 	if value=="bed": settle(id,station); return
 	if c.model.data.stage!="intake": return
 	if value=="register" and row.register: c.send_message(id,"接待员：登记副联在你手里，去陈医生那里检查一下。"); return
+	if value=="register" and Roll.pending(c.model.data): return
 	if value!="register" and not row.register: c.send_message(id,"先到接待员那里核对保管清单。"); return
 	if value=="medical" and row.medical: c.send_message(id,"陈医生：体检结束，去领一碗热饭吧。"); return
 	if value in ["take","eat"] and not row.medical: c.send_message(id,"配餐员：先接受陈医生检查，饭给你留着。"); return
@@ -301,15 +310,16 @@ func finish_work(id: int,task: Dictionary):
 			preload("res://scripts/campaign/night_line.gd").register(c.model)
 			if c.model.flag("convoy_relief_credit") and not c.model.flag("convoy_credit_claimed"):
 				c.model.data.custody.aid=int(c.model.data.custody.get("aid",0))+1; c.model.data.flags.convoy_credit_claimed=true
-			c.model.fact("receipt","SAFE-07 接待","登记号 S-%s；已签名者的 B-07 保管清单可取回。陈医生当班，南侧是备用维护出口。"%c.model.data.code)
-			say(id,"接待员",preload("res://scripts/dialogue/story_speech_sequence.gd").sentence("safe07_registration",str(c.model.data.code)),"register")
+			c.model.fact("receipt","SAFE-07 接待",c.model.receipt_text())
+			var number=str(c.model.data.safe07.live[str(id)].serial).trim_prefix("S-")
+			say(id,"接待员",preload("res://scripts/dialogue/story_speech_sequence.gd").sentence("safe07_registration",number),"register")
 		"medical":
 			var injury=c.model.data.get("five_day",{}).get("injury",{}).duplicate(true)
 			if str(injury.get("token",""))!=token(id): injury={}
 			var before=float(p.health)
 			row.injury={"before":before,"after":p.max_health(),"arrival_record":injury,"examined_at":float(c.model.data.total_time)}
 			p.health=p.max_health(); p.stamina=p.max_stamina(); c.vitals.remember(p); row.medical=true
-			c.model.fact("medic","陈医生 / 体检签名","陈医生已完成体检；明日 08:00–09:00 在隔离区复诊，公共区由林护士负责。")
+			c.model.fact("medic","陈医生 / 体检签名",c.model.SAFE07_EXAM)
 			var summary=LINES.medical_routine_done if CounterService.record_for(c.model.data,token(id)).is_empty() else LINES.medical_done
 			say(id,summary[0],summary[1],"medical")
 		"take": row.meal_taken=true
@@ -318,7 +328,7 @@ func finish_work(id: int,task: Dictionary):
 			var n=c.Nutrition.state(c.model.data,id)
 			n.hunger=minf(100,float(n.hunger)+55); n.hydration=minf(100,float(n.hydration)+45)
 			p.health=minf(p.max_health(),p.health+12); p.stamina=p.max_stamina(); c.vitals.remember(p)
-			c.model.fact("meal","晚餐票 · 12","票角夹在碗沿上，印着 S-%s。和腕带上的号码一样。配餐员说，明早还得拿这张票来。"%c.model.data.code)
+			c.model.fact("meal","晚餐票 · 12",c.model.dinner_text())
 			c.game.sound.spatial("cloth",p.global_position,-27)
 	var title={"register":"签收保管清单","medical":"入区体检","take":"领取晚餐","eat":"用完晚餐"}
 	c.model.task_completed.emit(title[task.action],id)
@@ -443,6 +453,7 @@ func hint(key: String) -> String:
 		return {"register":"核对腕带…","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
 	if key!="register" and not row.get("register",false): return "先到接待台登记"
 	if key not in ["register","medical"] and not row.get("medical",false): return "先到医务台找陈医生"
+	if key=="register" and Roll.pending(c.public): return "[ E ] 翻开昨晚的交班簿"
 	if key=="register": return "[ E ] 核对清单并签名" if not row.get("register",false) else ""
 	if key=="medical": return "[ E ] 接受陈医生检查" if not row.get("medical",false) else ""
 	if key=="meal" and not row.get("meal_taken",false) and not c.Reach.accessible(c.game.local_player,c.targets[key],1.43): return "靠近配餐口"
@@ -470,6 +481,9 @@ func input(key: String,code: int) -> bool:
 			if code==KEY_Q and can_mark(c.public,row): c.request("safe07","rest_sticks",key)
 			return true
 	if code!=KEY_E: return false
+	if key=="register" and Roll.pending(c.public):
+		c.open_panel(Roll.KEY)
+		return true
 	var action={"register":"register","medical":"medical","meal":"take","safe_meal_table":"eat"}.get(key,"")
 	if key in BED_KEYS: action="bed"
 	if action.is_empty(): return false
@@ -533,8 +547,15 @@ func visuals(delta: float):
 		if not c.game.players.has(id) or not live.has(str(id)) or not live[str(id)].meal_taken or live[str(id)].meal:
 			if is_instance_valid(bowls[id]): bowls[id].queue_free()
 			bowls.erase(id)
+	for id in worn.keys():
+		if not c.game.players.has(id) or not live.get(str(id),{}).get("register",false):
+			if is_instance_valid(worn[id]): worn[id].queue_free()
+			worn.erase(id)
 	for id in c.game.players:
 		var row=live.get(str(id),{}); var p=c.game.players[id]
+		if row.get("register",false) and not p.local and is_instance_valid(p.avatar):
+			if not is_instance_valid(worn.get(id)) or worn[id].get_parent()!=p.avatar:
+				worn[id]=preload("res://scripts/campaign/ward_band.gd").wear(p.avatar,Replacement.personal(c.public,id).serial)
 		if not row.get("meal_taken",false) or row.get("meal",false): continue
 		if not is_instance_valid(bowls.get(id)):
 			# A reconnect reconstructs only an already-authorized uneaten dish.

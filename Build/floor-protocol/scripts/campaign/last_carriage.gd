@@ -2,7 +2,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## A small independent set: the facility and every peer can unload normally.
 ## The clue comes only from the completed receipt, never the live shift.
 const INK_BLEED=preload("res://scripts/campaign/second_circle.gdshader")
-const BRASS=Color("b09160")
+const BRASS=Color("d09b58")
+const COBALT=Color("1e3d83")
 const GLAZE=Color("d6c9aa")
 const NAME_FONT=preload("res://scripts/horror_typography.gd").FONT
 var kind=""
@@ -19,6 +20,7 @@ var examining=false
 var elapsed=0.
 var view: SubViewport
 var camera: Camera3D
+var pane: MeshInstance3D
 
 func install(parent: Control,receipt: Dictionary):
 	view=SubViewport.new()
@@ -31,27 +33,44 @@ func install(parent: Control,receipt: Dictionary):
 	fit()
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("0b1418")
+	env.background_color=Color("07122e")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("8fa2b0"); env.ambient_light_energy=.26
+	env.ambient_light_color=Color("aabfff"); env.ambient_light_energy=.36
 	camera.environment=env
-	kind=receipt.get("keepsake","")
 	build_compartment()
 	build_bag()
+	select_prop(receipt.get("keepsake",""),receipt)
+
+# Only one moving object uses the inspection position. Exchanging the two
+# genuine receipts does not rebuild the compartment or seek the journey.
+func select_prop(which: String,receipt: Dictionary):
+	if prop:
+		prop.hide(); prop.queue_free()
+		if call: call.replay.stop()
+		if echo:
+			echo.refresh(0.,false,0.)
+			pane.material_override.set_shader_parameter("second_exposure",null)
+			echo.view.queue_free()
+		echo=null; call=null; wet_ink=null; other=null; hem=null
+	kind=which
+	examining=false; lean=0.
 	prop=mount(self,Vector3.ZERO)
 	match kind:
 		"bowl": build_bowl()
 		"stub": build_ticket(str(receipt.get("serial","")))
-		"seam": build_seam()
+		"seam": build_seam(receipt.get("finale")=="off_duty")
 		"voicemail","office": build_phone()
+	if kind in ["office","window"]:
+		echo=preload("res://scripts/campaign/carriage_echo.gd").new()
+		echo.install(pane,kind=="office")
 	place()
 
 # Keep the prop and its clickable silhouette fixed relative to the
 # authored center, revealing more of the car instead of cropping it.
 func fit():
-	var pane=view.get_parent().get_viewport_rect().size
-	if pane.x<=0. or pane.y<=0.: return
-	var size=pane/minf(pane.x/1440.,pane.y/900.)
+	var span=view.get_parent().get_viewport_rect().size
+	if span.x<=0. or span.y<=0.: return
+	var size=span/minf(span.x/1440.,span.y/900.)
 	var budget=minf(1.,3072./maxf(size.x,size.y))
 	view.size=Vector2i((size*budget).round())
 	camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(26.))*size.y/900.))
@@ -66,7 +85,9 @@ func rail(base: Node3D,at: Vector3,r: float,length: float,color: Color,across=fa
 	if across: rod.rotation.z=PI*.5
 
 func build_compartment():
-	plate(self,Vector3(0,0,-4.02),Vector3(15.,7.6,.13),Color("334645"))
+	var enamel=plate(self,Vector3(0,0,-4.02),Vector3(15.,7.6,.13),COBALT)
+	Castings.coat(enamel.material_override,Castings.IRON)
+	enamel.material_override.albedo_color=Color("4669b4")
 	for side in [-1.,1.]:
 		var hinge=mount(self,Vector3(side*3.03,0,-3.885))
 		plate(hinge,Vector3.ZERO,Vector3(.16,6.95,.13),TRIM)
@@ -75,7 +96,7 @@ func build_compartment():
 		plate(hatch,Vector3.ZERO,Vector3(2.41,5.82,.13),INK)
 		for i in [-1,1]:
 			var leaf=mount(hatch,Vector3(.598*i,0,.08))
-			plate(leaf,Vector3.ZERO,Vector3(1.144,5.79,.095),Color("3d5755"))
+			plate(leaf,Vector3.ZERO,Vector3(1.144,5.79,.095),COBALT)
 			plate(leaf,Vector3(0,.68,.06),Vector3(.914,2.18,.045),TRIM)
 			plate(leaf,Vector3(0,.68,.088),Vector3(.81,2.045,.015),INK)
 			for y in [-.23,1.41]: rail(leaf,Vector3(0,y,.135),.031,1.04,TRIM,true)
@@ -87,29 +108,41 @@ func build_compartment():
 	var frame=mount(self,Vector3(1.19,.76,-3.78))
 	for f in [[3.36,2.57,-.09,CAST],[3.31,2.52,-.07,TRIM],[3.26,2.47,-.05,INK],[3.17,2.38,-.03,BRASS],[3.15,2.36,-.01,INK]]:
 		plate(frame,Vector3(0,0,f[2]),Vector3(f[0],f[1],.035),f[3])
-	var glass=MeshInstance3D.new(); var pane=QuadMesh.new()
-	pane.size=Vector2(3.05,2.26); glass.mesh=pane
+	pane=MeshInstance3D.new(); var quad=QuadMesh.new()
+	quad.size=Vector2(3.05,2.26); pane.mesh=quad
 	var rain=ShaderMaterial.new(); rain.shader=preload("res://scripts/campaign/carriage_glass.gdshader")
-	glass.material_override=rain; glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	frame.add_child(glass); glass.position.z=.02
+	pane.material_override=rain; pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	frame.add_child(pane); pane.position.z=.02
 	rain.set_shader_parameter("condensation",preload("res://assets/fieldwork/carriage_condensation.png"))
-	if kind in ["office","window"]:
-		echo=preload("res://scripts/campaign/carriage_echo.gd").new()
-		echo.install(glass,kind=="office")
 	for y in [-1.237,.791]:
 		plate(frame,Vector3(0,y,.035),Vector3(3.41,.085,.15),TRIM)
 		plate(frame,Vector3(0,y+.034,.115),Vector3(3.39,.012,.012),BRASS)
 	rail(self,Vector3(2.51,0,-3.44),.046,4.2,TRIM)
 	for y in [-.57,1.42]: rail(self,Vector3(2.51,y,-3.44),.069,.15,BRASS)
 	var post=mount(self,Vector3(-.83,.54,-3.54))
-	plate(post,Vector3.ZERO,Vector3(.54,2.96,.22),Color("486363"))
+	plate(post,Vector3.ZERO,Vector3(.54,2.96,.22),COBALT)
+	# The enamel marker is seated in the riveted header, not over the glass.
+	var strip=mount(frame,Vector3(-.39,.964,.074))
+	plate(strip,Vector3.ZERO,Vector3(1.78,.249,.038),INK)
+	plate(strip,Vector3(-.732,0,.022),Vector3(.27,.216,.008),Color("aa3822"))
+	print_on(strip,Vector3(-.732,0,.032),"07",.142)
+	print_on(strip,Vector3(.101,0,.03),"槐荫里     ·     南出口",.11,Color("ffda9b"))
+	for side in [-1,1]:
+		rail(strip,Vector3(side*.861,0,.021),.012,.017,BRASS)
 	rail(post,Vector3(.14,0,.18),.042,3.18,BRASS)
 	var bench=mount(self,Vector3(0,-.85,-2.56))
-	plate(bench,Vector3(0,-.36,.22),Vector3(6.,.32,1.56),TEAL)
+	plate(bench,Vector3(0,-.36,.22),Vector3(6.,.32,1.56),COBALT)
 	preload("res://scripts/campaign/night_luggage.gd").new().seating(bench)
-	rail(bench,Vector3(0,.36,.013),.065,6.,TEAL,true)
+	var seats=bench.get_node("LastRow")
+	for i in seats.mesh.get_surface_count():
+		var fabric=seats.get_active_material(i)
+		if fabric and fabric.albedo_texture==preload("res://assets/fieldwork/night_seats.png"):
+			var blue=fabric.duplicate()
+			blue.albedo_color=Color(.93,.78,1.83)
+			seats.set_surface_override_material(i,blue)
+	rail(bench,Vector3(0,.36,.013),.065,6.,COBALT,true)
 	rail(bench,Vector3(0,.465,0),.022,6.,BRASS,true)
-	light(self,Vector3(1.42,.53,-2.95),Color("81ddff"),.94,3.4)
+	light(self,Vector3(1.42,.53,-2.95),Color("709dff"),1.16,3.4)
 	light(self,Vector3(.05,.47,-.88),Color("ffd099"),.78,3.25)
 	light(self,Vector3(1.5,.17,-1.31),Color("f9b975"),.31,1.32)
 
@@ -140,9 +173,9 @@ func build_bowl():
 	dish.scale=Vector3.ONE*2.89
 	dish.material_override=dish.get_active_material(0).duplicate()
 	dish.material_override.roughness=.51
-	ring(dish,.134,.002,.035,Color("1a4046"))
+	ring(dish,.134,.002,.035,Color("1c3674"))
 	ring(dish,.132,.0015,.022,Color("a63e23"))
-	ring(dish,.125,.001,.009,Color("365451"))
+	ring(dish,.125,.001,.009,Color("284887"))
 	ring(dish,.052,.0035,-.036,GLAZE)
 	# The outer stroke matches the permanent mark on the security print.
 	# Only the second, still wet, stroke moves when the dish is turned.
@@ -189,7 +222,7 @@ func build_ticket(serial: String):
 	for i in 31:
 		plate(other,Vector3(.079+i*.009,-.105,.002),Vector3(.003+.002*(i%3),.034,.002),INK)
 
-func build_seam():
+func build_seam(retired: bool):
 	var linen=mount(prop,Vector3.ZERO)
 	linen.rotation.x=PI*.5
 	linen.scale=Vector3.ONE*2.61
@@ -201,7 +234,8 @@ func build_seam():
 	other=mount(prop,Vector3.ZERO)
 	var slip=plate(other,Vector3.ZERO,Vector3(.656,.19,.005),Color("fdf5ed"))
 	slip.material_override.albedo_texture=preload("res://assets/fieldwork/folded_linen.png")
-	var note=print_on(other,Vector3(-.004,0,.006),"明天不用来接班了。",.062,INK)
+	var words="明天不用来接班了。" if retired else "红线是我补的。夏禾"
+	var note=print_on(other,Vector3(-.004,0,.006),words,.062,INK)
 	note.font=NAME_FONT
 	# Conceal the writing inside a folded binding. Only the red thread
 	# moves with the thumb; no caption reads the note before it clears.

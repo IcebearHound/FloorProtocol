@@ -3,14 +3,15 @@ extends RefCounted
 ## train's acceleration. The plunger and feed only display accepted hold time.
 const Parts=preload("res://scripts/campaign/residential_mesh.gd")
 const BLACK=Color("171d20")
-const TEAL=Color("205856")
-const STEEL=Color("808989")
-const BRASS=Color("cda665")
+const ENAMEL=Color("193c78")
+const STEEL=Color("8a93ac")
+const BRASS=Color("dfa761")
 const MILK=Color("f1e0b8")
 const RED=Color("ad3c28")
 const AMBER=Color("ffb75e")
-const JADE=Color("9de9c2")
+const LIT=Color("8dd6ff")
 var units={}
+var tracing
 var face=Basis(Vector3.RIGHT,PI*.5)
 
 func plate(b,pos: Vector3,w: float,h: float,d: float,r: float,c: Color,finish=Parts.PAINT):
@@ -29,7 +30,7 @@ func make_unit(area: Area3D,departure: bool) -> Dictionary:
 	area.add_child(root); root.rotation.y=PI*.5
 	root.position=Vector3(.168,-.03,0) if departure else Vector3(-.04,.045,0)
 	var b=Parts.new()
-	var tone=RED if departure else TEAL
+	var tone=RED if departure else ENAMEL
 	var w=.66 if departure else .81
 	var h=.87 if departure else 1.11
 	plate(b,Vector3(0,0,-.123),w-.02,h-.02,.264,.052,BLACK)
@@ -62,22 +63,22 @@ func make_unit(area: Area3D,departure: bool) -> Dictionary:
 		plate(b,Vector3(0,.171,.054),.616,.292,.027,.027,STEEL,b.METAL)
 		plate(b,Vector3(0,.171,.068),.588,.267,.018,.018,BLACK)
 		for x in 29:
-			b.box(Vector3((x-14)*.019,.171,.078),Vector3(.0014,.23,.002),TEAL)
+			b.box(Vector3((x-14)*.019,.171,.078),Vector3(.0014,.23,.002),ENAMEL)
 		for j in 9:
-			b.box(Vector3(0,.171+(j-4)*.026,.078),Vector3(.55,.0014,.002),TEAL)
+			b.box(Vector3(0,.171+(j-4)*.026,.078),Vector3(.55,.0014,.002),ENAMEL)
 		for x in [-.173,0.,.173]:
 			var trace=[Vector2(-.086,0),Vector2(-.042,0),Vector2(-.028,.013),Vector2(-.015,-.024),Vector2(0,.095),Vector2(.014,-.058),Vector2(.026,0),Vector2(.049,.015),Vector2(.06,0),Vector2(.086,0)]
 			for i in range(1,trace.size()):
 				var u=trace[i-1]; var v=trace[i]
-				b.rod(Vector3(x+u.x,.171+u.y,.081),Vector3(x+v.x,.171+v.y,.081),.0042,JADE,b.PAINT,6)
+				b.rod(Vector3(x+u.x,.171+u.y,.081),Vector3(x+v.x,.171+v.y,.081),.0042,LIT,b.PAINT,6)
 		plate(b,Vector3(0,-.081,.064),.554,.093,.055,.024,BRASS,b.METAL)
 		plate(b,Vector3(0,-.081,.095),.487,.047,.019,.018,BLACK)
 		plate(b,Vector3(0,-.107,.117),.512,.017,.055,.008,STEEL,b.METAL)
 		plate(part,Vector3.ZERO,.405,.201,.006,.007,MILK)
 		plate(part,Vector3(0,.072,.003),.4,.036,.002,.001,RED)
-		print_line(moving,Vector3(0,.018,.006),"07   /   南  出  口",.035,TEAL)
-		for i in 34:
-			part.box(Vector3((i-16.5)*.01,-.048,.004),Vector3(.003+(i%3)*.002,.055,.002),BLACK)
+		if DisplayServer.get_name()!="headless":
+			tracing=preload("res://scripts/campaign/backline_press.gd").new()
+			tracing.receipt(moving)
 	part.mount(moving,"Piston" if departure else "Receipt")
 	var bottom=-h*.5+.108
 	plate(b,Vector3(0,bottom,.053),w-.236,.078,.017,.016,BLACK)
@@ -94,7 +95,7 @@ func make_dispatch(area: Area3D) -> Dictionary:
 	var b=Parts.new()
 	plate(b,Vector3(0,0,-.126),.784,.932,.29,.052,BLACK)
 	plate(b,Vector3(0,0,.013),.76,.914,.045,.035,BRASS,b.METAL)
-	plate(b,Vector3(0,0,.031),.731,.888,.036,.026,TEAL)
+	plate(b,Vector3(0,0,.031),.731,.888,.036,.026,ENAMEL)
 	plate(b,Vector3(0,.291,.05),.604,.168,.018,.015,BLACK)
 	var lamp=print_line(root,Vector3(0,.29,.061),"",.06,AMBER)
 	for x in [-.123,.123]:
@@ -126,25 +127,25 @@ func station_signs(station: Node3D):
 	wall.position=Vector3(-7.785,1.93,45.4); wall.rotation.y=PI*.5
 	var b=Parts.new()
 	plate(b,Vector3.ZERO,2.37,1.17,.063,.046,BRASS,b.METAL)
-	plate(b,Vector3(0,0,.03),2.34,1.14,.041,.036,TEAL)
+	plate(b,Vector3(0,0,.03),2.34,1.14,.041,.036,ENAMEL)
 	plate(b,Vector3(0,-.107,.053),2.26,.824,.024,.022,MILK)
 	print_line(wall,Vector3(-.65,.443,.057),"末班车   /   07",.112,MILK)
 	print_line(wall,Vector3(.72,.443,.057),"南出口   →",.123,MILK)
 	for i in 3:
 		var x=(i-1)*.738
-		if i>0: b.box(Vector3(x-.369,-.105,.068),Vector3(.009,.73,.006),TEAL)
+		if i>0: b.box(Vector3(x-.369,-.105,.068),Vector3(.009,.73,.006),ENAMEL)
 		print_line(wall,Vector3(x,-.352,.067),["南出口","三盏白灯","无人影"][i],.108,BLACK)
 		if i==0:
-			plate(b,Vector3(x,.006,.067),.365,.354,.015,.057,TEAL)
+			plate(b,Vector3(x,.006,.067),.365,.354,.015,.057,ENAMEL)
 			plate(b,Vector3(x,.039,.078),.27,.151,.012,.014,MILK)
 			for dx in [-.096,.096]: b.rod(Vector3(x+dx,-.119,.074),Vector3(x+dx,-.119,.08),.023,MILK,b.PAINT,16)
 		elif i==1:
 			for dx in [-.181,0.,.181]:
-				b.rod(Vector3(dx,0,.066),Vector3(dx,0,.074),.083,TEAL,b.PAINT,22)
+				b.rod(Vector3(dx,0,.066),Vector3(dx,0,.074),.083,ENAMEL,b.PAINT,22)
 				b.rod(Vector3(dx,0,.074),Vector3(dx,0,.08),.062,MILK,b.PAINT,22)
-				for sign_y in [-1,1]: b.box(Vector3(dx,sign_y*.144,.072),Vector3(.018,.066,.01),TEAL)
+				for sign_y in [-1,1]: b.box(Vector3(dx,sign_y*.144,.072),Vector3(.018,.066,.01),ENAMEL)
 		else:
-			plate(b,Vector3(x,0,.068),.43,.34,.014,.025,TEAL)
+			plate(b,Vector3(x,0,.068),.43,.34,.014,.025,ENAMEL)
 			for dx in [-.094,.094]: plate(b,Vector3(x+dx,0,.077),.168,.272,.012,.009,MILK)
 			b.rod(Vector3(x-.091,.045,.08),Vector3(x-.091,.045,.09),.044,BLACK,b.PAINT,20)
 			b.rod(Vector3(x-.091,-.115,.08),Vector3(x-.091,-.053,.08),.059,BLACK,b.PAINT,12)
@@ -156,7 +157,7 @@ func station_signs(station: Node3D):
 			label.visible=false
 		elif label.text.begins_with("末 班 车"):
 			var sign=Parts.new()
-			plate(sign,Vector3(0,0,-.048),2.69,.376,.075,.021,TEAL)
+			plate(sign,Vector3(0,0,-.048),2.69,.376,.075,.021,ENAMEL)
 			sign.mount(label,"Route",1,32.)
 
 func build(refs: Dictionary):
@@ -177,7 +178,7 @@ func build(refs: Dictionary):
 		col.shape=col.shape.duplicate()
 		col.shape.size=full+Vector3(0,lift,.32 if key=="metro_lights" else 0.)
 
-func sync(m,p):
+func sync(m,p,state: Dictionary={}):
 	if not is_instance_valid(p): return
 	for key in units:
 		var item=units[key]
@@ -193,10 +194,11 @@ func sync(m,p):
 		if done: t=1.
 		if depart: item.moving.position.z=-.042*smoothstep(0.,1.,t)
 		else:
+			if t>0 and is_instance_valid(tracing): tracing.issue(state)
 			item.moving.visible=t>0
 			item.moving.position=Vector3(0,-.088-.109*t,.119)
 			item.moving.scale.y=maxf(.01,t)
-		item.lamp.modulate=JADE if done else AMBER
+		item.lamp.modulate=LIT if done else AMBER
 		var status="已发车" if depart else "已登记"
 		if not done:
 			status="长按确认" if depart else "等待登记"

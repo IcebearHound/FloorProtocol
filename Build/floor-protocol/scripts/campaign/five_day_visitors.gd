@@ -93,6 +93,9 @@ func effect(event: String,task: String,who: Dictionary):
 			var visitor=actors.shop_customer; visitor.phase="window_shift"; visitor["flicker_at"]=float(c.model.data.total_time); visitor["shift_from"]=visitor.position.duplicate()
 		"D1-05/store":
 			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","早上我举着手机给你看单子，门里有人照着我的敲法，回了两下。声音在门顶上。\n刚翻到你家那张旧工单。背面写着：上楼见红线，手电照脸，别晃。")
+		"D2-01/label":
+			var torn="摄像头两台，玻璃另包" if f.order.get("glass",false) else "摄像头两台，单件"
+			w.Rules.evidence(c.model,"dispatch_half","保温箱 · 分拣联","%s。他念的是黄联上的字。面单底下还是披萨，单号那一截被撕掉了。"%torn)
 		"D2-01/reject": actors.fake_courier.phase="leaving"
 		"D2-01/open": w.Hunt.admit(w,["fake_courier"],int(who.id))
 		"D2-01/escape":
@@ -254,6 +257,7 @@ func visuals():
 			actor.add_child(fake_box); fake_box.position=Vector3(0,1.047,.376)
 			fake_box.rotation.x=-.14
 			fake_label=Print.new().attach(fake_box,true,"")
+			fake_label.get_parent().picking(f.order.get("glass",false))
 			fake_grip=preload("res://scripts/campaign/linen_grip.gd").new()
 			fake_grip.bind(actor.avatar,Vector3(.256,1.226,.32))
 	if is_instance_valid(fake_box):

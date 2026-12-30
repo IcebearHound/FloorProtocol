@@ -14,10 +14,12 @@ const TONGUE=Vector3(.065,.032,0)
 # 45 degrees around the existing porcelain profile (r=.135, top y=.038).
 const RIM=Vector3(-.09546,.036,.09546)
 const SEAL=Color("962f22")
-const BLUE=Color("184144")
+const BLUE=Color("11387c")
 const STOCK=Color("e5c890")
 var copy: Node3D
 var serial: Digits
+var registration_number: Label3D
+var portion: Digits
 var ticket: Node3D
 var clip: Node3D
 var counts=[]
@@ -31,7 +33,7 @@ var previous=0.
 var contact_rig: Skeleton3D
 var links=[]
 
-func setup(code: String):
+func setup(code: String,serving: int=12):
 	copy=mount(self,Vector3.ZERO)
 	copy.name="B07Counterfoil"
 	var leaves=Carbon.new()
@@ -56,12 +58,19 @@ func setup(code: String):
 		plate(stamp,Vector3(.058*side,0,0),Vector3(.0016,.033,.0009),SEAL)
 	Press.face(stamp,Vector3(-.037,0,.0006),Vector2(.04,.03),Print.TOKENS,Print.CHECKED,Basis.IDENTITY,.4)
 	plate(stamp,Vector3(-.016,0,0),Vector3(.0016,.032,.0009),SEAL)
-	print_on(stamp,Vector3(.021,0,.001),code,.024,SEAL)
+	registration_number=print_on(stamp,Vector3(.021,0,.001),code,.024,SEAL)
 	ticket=mount(self,Vector3.ZERO)
 	ticket.name="SupperTwelve"
 	plate(ticket,Vector3.ZERO,Vector3(SLIP.x,SLIP.y,.0016),STOCK)
-	Press.face(ticket,Vector3(0,0,.001),SLIP,Print.STOCK,Print.SUPPER,Basis.IDENTITY,.46)
-	serial=Digits.put(ticket,Vector3(.027,-.01,.0016),code,.0202,INK)
+	Print.inset(ticket,Vector3(0,0,.001),SLIP)
+	plate(ticket,Vector3(-.0615,0,.0011),Vector3(.046,.067,.0001),BLUE)
+	portion=Digits.put(ticket,Vector3(-.0615,0,.0016),"%02d"%serving,.026,Color("fff4d5"),.041)
+	print_on(ticket,Vector3(.022,.019,.0016),"晚餐　/　07",.014,BLUE)
+	var cuts=Castings.new()
+	for i in 14:
+		cuts.box(Vector3(-.032,.0325-.005*i,.0011),Vector3(.0009,.002,.0001),SEAL)
+	cuts.attach(ticket,"Perforation")
+	serial=Digits.put(ticket,Vector3(.027,-.01,.0016),code,.0202,INK,.101)
 	# Folded spring clip: the rear jaw stays inside the rim, the front
 	# jaw bites the ticket at TONGUE. Neither part sits over the serial.
 	clip=mount(self,Vector3.ZERO)
@@ -74,6 +83,11 @@ func setup(code: String):
 		for node in piece.find_children("*","GeometryInstance3D",true,false):
 			node.layers=2
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func reprint(code: String,serving: int):
+	registration_number.text=code
+	serial.text=code
+	portion.text="%02d"%serving
 
 func hide_all():
 	copy.hide()

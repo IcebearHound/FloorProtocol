@@ -128,9 +128,9 @@ func present(game,book: Dictionary):
 	if model.visible: tiny(game,now-job.get("seen",INF))
 
 func tiny(game,age: float):
-	# Each observer sees their own uniform leave the blue seats.
+	# Even through the miniature window there is only one second admission.
 	if not game.local_player or DisplayServer.get_name()=="headless": return
-	var look=game.local_player.avatar.appearance
+	var look=preload("res://scripts/campaign/replacement.gd").likeness(game.state,game.local_player.avatar.appearance)
 	if not is_instance_valid(clerk):
 		clerk=Avatar.new()
 		model.add_child(clerk)

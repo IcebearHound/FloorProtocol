@@ -10,6 +10,7 @@ const RANGE=3.15
 const FOLLOW="ward_ticket"
 const LOST=3.65
 const SEATS=["A","B","C","D"]
+const Replacement=preload("res://scripts/campaign/replacement.gd")
 var gaze={}
 var last_beat=-1
 var last_ticket=-1
@@ -33,12 +34,41 @@ static func passenger(m: Dictionary,target: String) -> Dictionary:
 			if key(a.id)==target: return a
 	return {}
 
+# The first three offsets encode a unique issued band. The last three
+# keep the short fourth beat, without allowing two peaks to overlap.
+static func pattern(band: String) -> Array:
+	var n=int(band.trim_prefix("S-"))
+	var a=n/100
+	var b=(n/10)%10
+	var c=n%10
+	return [5+a,22+b,39+c,57+(a+b)%8,74+(b+c)%8,91+(a+c)%5]
+
+static func target(m: Dictionary,state: Dictionary={}) -> String:
+	return m.get("reference_serial",state.get("replacement",{}).get("serial","重号"))
+
+static func sample(m: Dictionary,copy: bool) -> Array:
+	return m.reference.duplicate() if copy else [14,36,58,80]
+
+static func personal(state: Dictionary,peer: int) -> Dictionary:
+	var m=state.metro
+	var card=state.get("wristbands",{}).get(str(peer),{})
+	if card.is_empty() and state.has("wristbands"): return {"serial":"待核","sample":[]}
+	var number=card.get("serial","")
+	var original=state.get("replacement",{}).get("serial",target(m))
+	# A restored old ticket can carry the original, irregular print. Never
+	# invalidate already observed nurse samples by drawing that print again.
+	var own=m.reference if number.is_empty() or number==original else pattern(number)
+	return {"serial":number if not number.is_empty() else "本人","sample":own}
+
 static func create(s,roster: Array):
 	var m=s.game.state.metro
 	var count=2+mini(2,roster.size()/3)
 	var real=s.game.rng.randi_range(0,count-1)
 	m.escort=-1; m.issued=0
-	m.reference=[8,27,41,49,71,91] if s.game.rng.randf()<.5 else [7,25,45,65,73,92]
+	var resident=Replacement.public_card(s.game.state)
+	m.reference_serial=resident.serial
+	m.reference_name=resident.name
+	m.reference=pattern(resident.serial)
 	m.actors=[]
 	s.truth.clear()
 	for i in count:
@@ -85,8 +115,9 @@ static func take(s,p,a,dt: float):
 	p.hold_progress+=dt
 	if p.hold_progress<SAMPLE: return
 	p.hold_progress=0.
-	# An echo even copies the short beat on the original registration slip.
-	a.sample=m.reference.duplicate() if s.truth[a.id] else [14,36,58,80]
+	# The sample is shared. The person holding the reader may be anyone,
+	# including a late arrival after the original patient disconnected.
+	a.sample=sample(m,s.truth[a.id])
 	s.game.task_complete("采集脉搏样本",p.peer_id)
 	s.game.broadcast_sound("recorder_arm",a.pos+Vector3.UP*1.26)
 	var count=m.actors.filter(func(other): return not other.sample.is_empty()).size()
@@ -252,8 +283,9 @@ func feedback(s,dt: float):
 	var now=g.state.elapsed
 	var phase=fmod(now,3.)/3.*100.
 	var beat=-1
-	for i in m.reference.size():
-		if phase>=m.reference[i]: beat=i
+	var heard=m.reference if a.sample.is_empty() else a.sample
+	for i in heard.size():
+		if phase>=heard[i]: beat=i
 	var index=floori(now/3.)*10+beat
 	if beat>=0 and last_beat!=index:
 		last_beat=index; g.sound.effect("heart",-19.,1.18)

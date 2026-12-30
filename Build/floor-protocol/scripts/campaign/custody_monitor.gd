@@ -36,7 +36,7 @@ func mount_lid(back,stamp: String):
 	Press.face(glass,Vector3(-.139,-.146,.019),Vector2(.103,.036),"records/emergency",Rect2i(516,1353,499,172))
 	count=Press.face(glass,Vector3(.158,-.146,.019),Vector2(.054,.035),"records/custody",IDLE)
 	for side in 2:
-		var indicator=lit(plate(glass,Vector3(.057+.034*side,-.146,.018),Vector3(.023,.011,.004),TEAL),GREEN)
+		var indicator=lit(plate(glass,Vector3(.057+.034*side,-.146,.018),Vector3(.023,.011,.004),Color("184184")),Color("79c3ff") if side==0 else Color("ff8155"))
 		indicator.emission_energy_multiplier=0.
 		leds.append(indicator)
 	var ticket=mount(self,Vector3(.232,.025,.019))
@@ -49,31 +49,32 @@ func mount_lid(back,stamp: String):
 		plate(ticket,Vector3(0,.153*side,.019),Vector3(.109,.026,.01),TRIM)
 		plate(ticket,Vector3(0,.153*side,.025),Vector3(.082,.009,.004),CAST)
 
-func prepare(c,p):
+func prepare(c,_p):
 	feed=SubViewport.new(); add_child(feed)
 	feed.size=Vector2i(512,332); feed.own_world_3d=true
 	feed.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var room=Node3D.new(); feed.add_child(room)
-	plate(room,Vector3(0,1.5,-1.36),Vector3(5.,3.,.05),Color("435651"))
+	plate(room,Vector3(0,1.5,-1.36),Vector3(5.,3.,.05),Color("405486"))
 	plate(room,Vector3(0,1.13,-1.33),Vector3(5.,.084,.035),INK)
 	for side in [-1,1]:
 		plate(room,Vector3(side*.61,1.26,-1.26),Vector3(1.16,2.49,.092),CAST)
-		plate(room,Vector3(side*.61,1.72,-1.2),Vector3(1.16,.175,.03),TEAL)
+		plate(room,Vector3(side*.61,1.72,-1.2),Vector3(1.16,.175,.03),Color("1a3a7b"))
 		Press.face(room,Vector3(side*.61,1.72,-1.181),Vector2(.436,.163),"records/emergency",Rect2i(9,1353,487,173))
 	plate(room,Vector3(0,2.217,-1.08),Vector3(1.36,.056,.21),PAPER)
 	var camera=Camera3D.new(); room.add_child(camera)
 	camera.position=Vector3(0,1.61,1.33)
 	camera.fov=43; camera.look_at(Vector3(0,1.379,0)); camera.current=true
 	var env=Environment.new()
-	env.background_mode=Environment.BG_COLOR; env.background_color=Color("142222")
+	env.background_mode=Environment.BG_COLOR; env.background_color=Color("121c32")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy=.26; env.ambient_light_color=Color("dfeee5")
+	env.ambient_light_energy=.26; env.ambient_light_color=Color("d9e4ff")
 	camera.environment=env
-	light(room,Vector3(-.66,2.04,.91),Color("fdf4e9"),.64,2.9)
-	light(room,Vector3(.81,2.02,-.0),Color("b5dbcd"),.37,1.46)
+	light(room,Vector3(-.66,2.04,.91),Color("ffe1b0"),.64,2.9)
+	light(room,Vector3(.81,2.02,-.0),Color("a4c2ff"),.47,1.46)
 	subject=preload("res://scripts/staff_avatar.gd").new(); room.add_child(subject)
 	subject.remove_from_group("dialogue_actors")
-	subject.build(false,0,p.avatar.appearance); subject.set_process(false)
+	subject.build(false,0,Tape.appearance(c)); subject.set_process(false)
+	Tape.Band.wear(subject,Tape.Replacement.public_card(c.public).serial)
 	subject.animation.play("motion/inspect"); subject.animation.pause()
 	subject.position=Vector3(-.184,0,.10)
 	bowl=c.public.evidence.has("morning_bowl")

@@ -10,11 +10,11 @@ const AFTER=1.62
 const RUST=Color("ff6743")
 const SILL=20.04
 const DEST=Vector3(0,1.12,21.4)
-const CHROME=Color("b7b9ac")
-const JADE=Color("224744")
-const IVORY=Color("cabfa7")
-const COPPER=Color("b48a4b")
-const DARK=Color("172426")
+const Clearance=preload("res://scripts/campaign/clearance_relief.gd")
+const CHROME=Color("bcc4d6")
+const IVORY=Color("e0cda9")
+const COPPER=Color("bf8746")
+const DARK=Color("151529")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Vfd=preload("res://scripts/campaign/safe07_display.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
@@ -187,7 +187,7 @@ func fit_interior(upper: bool):
 		b.box(Vector3(0,.004,-.242-i*.041),Vector3(2.78,.008,.027),CHROME,b.METAL)
 	for i in 13:
 		for j in 11:
-			b.box(Vector3((6-i)*.245,-.006,-.718-j*.233),Vector3(.24,.014,.228),Color("393f3c") if (i+j)%2 else Color("47514e"))
+			b.box(Vector3((6-i)*.245,-.006,-.718-j*.233),Vector3(.24,.014,.228),Color("29263a") if (i+j)%2 else Color("383d58"))
 	for side in [-1,1]:
 		b.box(Vector3(side*1.478,1.3,-.424),Vector3(.231,2.64,.967),DARK)
 		b.box(Vector3(side*1.39,1.3,-.484),Vector3(.08,2.634,.82),CHROME,b.METAL)
@@ -196,7 +196,7 @@ func fit_interior(upper: bool):
 		b.box(Vector3(side*.826,2.555,-1.856),Vector3(.054,.113,2.81),COPPER,b.METAL)
 		for i in 5:
 			var z=-.939-i*.51
-			for part in [[1.87,1.315,IVORY],[.81,.762,JADE],[.224,.37,CAST]]:
+			for part in [[1.87,1.315,IVORY],[.81,.762,Clearance.BLUE],[.224,.37,DARK]]:
 				b.box(Vector3(side*1.548,part[0],z),Vector3(.051,part[1],.502),part[2],b.METAL)
 			for j in 5:
 				b.box(Vector3(side*1.511,.162+j*.029,z),Vector3(.026,.012,.29),DARK)
@@ -213,7 +213,7 @@ func fit_interior(upper: bool):
 		tread(self,Vector3(0,.011,-1.06-.61*i),.768,PI).albedo_color=Color("efc681")
 	b.rod(Vector3(-1.25,.98,-3.059),Vector3(1.25,.98,-3.059),.038,CHROME)
 	b.box(Vector3(0,1.285,-3.233),Vector3(3.18,2.63,.065),DARK)
-	b.box(Vector3(0,1.311,-3.186),Vector3(1.704,2.53,.052),JADE,b.METAL)
+	b.box(Vector3(0,1.311,-3.186),Vector3(1.704,2.53,.052),Clearance.BLUE,b.METAL)
 	for i in 29: b.box(Vector3((i-14)*.058,.45,-3.15),Vector3(.014,.802,.026),CAST,b.METAL)
 	for y in [1.135,2.285]: b.box(Vector3(0,y,-3.154),Vector3(1.72,.022,.03),COPPER,b.METAL)
 	b.box(Vector3(0,1.776,-3.149),Vector3(1.446,.664,.061),DARK)
@@ -224,13 +224,13 @@ func fit_interior(upper: bool):
 	glow.light_specular=.28
 	destination=Press.face(self,Vector3(0,1.958,-3.115),Vector2(.978,.268),PLATES,FACILITY if upper else PLATFORM,Basis.IDENTITY,.29)
 	Press.face(self,Vector3(0,1.633,-3.115),Vector2(1.423,.36),PANELS,GLASS,Basis.IDENTITY,.24)
-	channel=Vfd.fit(self,Vector3(0,1.633,-3.108),Vector2(1.015,.216),"",GREEN)
+	channel=Vfd.fit(self,Vector3(0,1.633,-3.108),Vector2(1.015,.216),"",Clearance.VFD)
 	Press.face(self,Vector3(0,2.402,-3.148),Vector2(1.277,.19),PANELS,Rect2i(2,1070,1250,181),Basis.IDENTITY,.33)
 	count_text=Vfd.fit(self,Vector3(-.102,2.402,-3.139),Vector2(.35,.098),"",PAPER)
 	marker=mount(self,Vector3(0,1.306,-3.125))
 	for i in 9:
-		var lamp=plate(marker,Vector3.ZERO,Vector3(.115,.039,.023),GREEN)
-		board_lights.append(lit(lamp,GREEN))
+		var lamp=plate(marker,Vector3.ZERO,Vector3(.115,.039,.023),Clearance.VFD)
+		board_lights.append(lit(lamp,Clearance.VFD))
 
 func motor(g,stop,back,leaves):
 	var s=g.state
@@ -268,7 +268,7 @@ func motor(g,stop,back,leaves):
 	channel.visible=not echo
 	for i in board_lights.size():
 		var lamp=board_lights[i]
-		lamp.emission=GREEN if i<n.x else RUST if extra else GOLD
+		lamp.emission=Clearance.VFD if i<n.x else RUST if extra else GOLD
 		lamp.albedo_color=lamp.emission
 		lamp.emission_energy_multiplier=1.2 if i<shown else .5+.41*sin(s.elapsed*6.)
 		var led=marker.get_child(i)

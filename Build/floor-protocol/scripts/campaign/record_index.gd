@@ -15,7 +15,7 @@ const WITNESS="plate:yard"
 const COMPARE="compare:"
 const PAPERS=["meal","medic","morning_knock","morning_echo","morning_list","morning_log"]
 const MARKS=["morning_bowl","morning_stub"]
-const ORIGINALS=CALLS+PAPERS+[PRINT,"exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
+const ORIGINALS=CALLS+PAPERS+preload("res://scripts/campaign/backline_sheet.gd").KEYS+[PRINT,"exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
 	"five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast",
 	"five_correction","five_plate","five_aunt_sms"]
 # Within a day every scene can restart the clock. Use the route of the
@@ -24,7 +24,8 @@ const LABELS={
 	"five_dead_line":"断线回声","five_repair_callback":"物业回拨","exchange_carbon":"总机报号",
 	"five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话","exchange_101":"101 回声",
 	"five_parcel_recovered":"包裹退回驿站","line_parcel":"门牌","five_community_callback":"社区受理号",
-	"five_courier_station":"驿站回拨","line_waybill":"签收人","five_laundry_escape":"员工间门后",
+	"five_dispatch_half":"撕开的分拣联","five_courier_station":"驿站回拨","line_waybill":"签收人","five_laundry_escape":"员工间门后",
+	"five_empty_bed":"空床纸带","line_verified":"夏禾的工牌","measure:pulse":"隔离区送站联","measure:relief_book":"上一班的底联",
 	"five_fourth_drum":"负一层的门","five_red_cord":"腕上的红绸",
 	"five_hospital_callback":"帆布领条","line_canvas":"隔帘","east_winch":"护腕纸牌",
 	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩","five_hot_rice":"第七席的饭",
@@ -44,6 +45,16 @@ const LABELS={
 # Q still pins the selected record. Suggest a source only if the player
 # has actually found it. A/D and the strip remain free after that first turn.
 const RELATED={
+	"measure:oct_roll":["measure:oct_cancel","five_red_cord"],
+	"measure:oct_cancel":["measure:oct_line","measure:stub","five_hot_rice"],
+	"measure:oct_line":["measure:oct_cancel","measure:pipe","five_cut_shadow"],
+	"measure:relief":["measure:relief_book","measure:carbon","line_receipt"],
+	"measure:relief_book":["morning_return","five_wire_notice","five_aunt_sms","measure:oct_cancel"],
+	"measure:pulse":["five_empty_bed","medic","five_injury_record"],
+	"line_verified":["line_carrier","line_receipt"],"line_receipt":["line_verified","line_carrier"],
+	"five_dispatch_half":["five_courier_station","line_waybill"],"five_courier_station":["five_dispatch_half"],
+	"five_empty_bed":["measure:pulse","five_injury_record","line_canvas"],
+	"five_injury_record":["measure:pulse","five_empty_bed","medic"],
 	"measure:ring":["measure:print:ring","measure:patchlog"],
 	"measure:patchlog":["measure:stub","measure:pipe","measure:ring","measure:print:ring"],
 	"measure:stub":["measure:patchlog","measure:voucher","measure:personnel","measure:meal","measure:refund"],
@@ -101,7 +112,7 @@ func counterpart(id: String) -> String:
 # The station and the shelter share day 6 in the save. Zero is already
 # the desk's SAFE-07 heading, not a new date in the campaign.
 static func shelter_fact(key: String) -> bool:
-	return key in ["receipt","medic","meal","line_receipt"] or key.begins_with("morning_") or key.begins_with("measure:")
+	return key in ["receipt","medic","meal","line_receipt","line_verified"] or key.begins_with("morning_") or key.begins_with("measure:")
 
 func collect(c):
 	var facts=c.services.facts()

@@ -35,8 +35,8 @@ func portrait(skin: String) -> SubViewport:
 	lens.projection=Camera3D.PROJECTION_ORTHOGONAL; lens.size=.308
 	lens.position=Vector3(0,1.687,1.36)
 	var room=Environment.new()
-	room.background_mode=Environment.BG_COLOR; room.background_color=Color("5a6965")
-	room.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; room.ambient_light_color=Color("e2ecec")
+	room.background_mode=Environment.BG_COLOR; room.background_color=Color("405680")
+	room.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; room.ambient_light_color=Color("ffe8cc")
 	room.ambient_light_energy=.67; lens.environment=room
 	for side in [-1,1]:
 		var bulb=DirectionalLight3D.new(); view.add_child(bulb)
@@ -58,7 +58,8 @@ func sync(g,job: Dictionary,delta: float):
 	var s=g.state
 	if not s.reception_done or not is_instance_valid(g.local_player) or DisplayServer.get_name()=="headless": return
 	var shift=Pair.shifts(job)
-	var ids=[s.double_entry.face,g.local_player.avatar.appearance]
+	var skin=preload("res://scripts/campaign/replacement.gd").likeness(s,g.local_player.avatar.appearance)
+	var ids=[s.double_entry.face,skin]
 	if faces!=ids:
 		clear()
 		faces=ids

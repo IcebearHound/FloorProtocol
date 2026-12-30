@@ -7,25 +7,27 @@ const CARE=[
 	["register","接待台","到接待台签收保管清单","接待员在核对清单"],
 	["medical","医务台","去医务台找陈医生做体检","陈医生正在给你做检查"],
 	["meal","配餐台","到配餐台领取你的热饭","配餐员正在递给你热饭"],
-	["safe_meal_table","餐桌","把碗放在中排空座的餐垫上","趁热吃"]
+	["safe_meal_table","餐桌","把碗放在中排空座的蓝餐垫上","趁热吃"]
 ]
 
 static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 	var facts=view.get("evidence",{})
 	var f=view.get("five_day",{})
 	if view.get("stage","")=="morning":
+		var target=preload("res://scripts/campaign/replacement.gd").public_card(view)
+		var name_tag=target.name.left(6)+" · "+target.serial
 		match key:
 			"transfer_lift":
-				return ["七号梯","值守台调回了七号梯。\n轿厢点齐人数后才会下行。"]
+				return ["七号梯","同批的票已被冒用。全员进梯。\n认准蓝牌，凭原件补票。"]
 			"alarm":
-				if facts.has("morning_bowl"): return ["问值守台","门禁和敲门声都在八点二十。\n那只画圈的碗，有人来领吗？"]
-				if facts.has("morning_stub"): return ["问值守台","门禁和敲门声都在八点二十。\n餐票在手里，谁还能用这个号？"]
-				return ["联系值守台","敲门时陈医生在隔离区。\n早餐名单上又多了一个你。"]
+				if facts.has("morning_bowl"): return ["问值守台",name_tag+"\n08:22 才画圈。谁端走了碗？"]
+				if facts.has("morning_stub"): return ["问值守台",name_tag+"\n08:22 已退票。谁还在领餐？"]
+				return ["联系值守台",name_tag+"\n早餐名单上写了两遍。"]
 			"morning_log":
-				return ["查清八点二十的事","第十三份早餐用了你的号。\n那时，陈医生真在门外吗？"]
+				return ["核对敲门时间",name_tag+"\n08:20 陈医生真在门外吗？"]
 			"meal":
-				if facts.has("morning_echo"): return ["核对餐票","昨晚只有十二份。\n门下这张却是你的十三号票。"]
-				if facts.has("morning_log"): return ["回配餐台","陈医生在隔离区。昨晚那张票\n还在，先去对一对名字。"]
+				if facts.has("morning_echo"): return ["核对餐票",name_tag+"\n门下多了一张十三号票。"]
+				if facts.has("morning_log"): return ["回配餐台","林护士跟进了隔离区。\n先核对同号的早餐票。"]
 				return ["核对早餐名单","昨晚是十二份。配餐员说，\n早饭还按同一张单子领。"]
 		if facts.has("medic"): return ["认一认门外的人","陈医生说过，八点去隔离区。\n八点二十，门外却是他的声音。"]
 		return ["听听门外的动静","有人自称陈医生，想让你开门。"]
@@ -38,7 +40,7 @@ static func brief(view: Dictionary,key: String,patient: String="") -> Array:
 				return ["让陈医生看伤","车上还给你的那张卡，\n记着你被咬的时间。"]
 			return ["接受入区体检","去寝室前，陈医生要逐人检查。"]
 		"meal":
-			if facts.has("medic"): return ["先吃口热饭","明早八点陈医生去隔离区。\n有事还能找林护士。"]
+			if facts.has("medic"): return ["先吃口热饭","今晚留观，陈医生值夜班。\n八点去隔离区，林护士接班。"]
 			return ["领取晚餐","体检结束了，先吃饭再去寝室。"]
 		"safe_meal_table": return ["吃完晚餐","配餐员让你把单子收好。\n明早还得用。"]
 	if view.get("sleep_scene",{}).has("safe07_points"): return ["安心过夜","门禁落锁，走廊里有人值守。"]

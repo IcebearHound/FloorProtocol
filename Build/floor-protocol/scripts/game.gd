@@ -19,7 +19,8 @@ const VERSION = "0.24.0-dev.20261229"
 # would still wait for a manual inspection at the restaurant window.
 # Peers share the canned drink IDs, sip animation and personal recovery clock.
 # All peers need the snack keys, bite models and shared boost rules.
-const NETWORK_PROTOCOL = 133
+# The 07 relief contact, personal wristbands and B4 shears need matching peers.
+const NETWORK_PROTOCOL = 134
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
@@ -681,6 +682,8 @@ func _peer_disconnected(id):
 			facility.keep_departure_live(id)
 		else: campaign.remember_member(id)
 	if is_instance_valid(campaign): campaign.member_tokens.erase(id)
+	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story):
+		campaign.facility_story.project_bands()
 	if is_instance_valid(campaign): campaign.access.c=campaign; campaign.access.finish(id,true)
 	if is_instance_valid(campaign) and campaign.active:
 		campaign.model.data.get("nutrition",{}).erase(str(id))
@@ -1995,7 +1998,7 @@ func finish(success: bool,reason: String):
 	ui_block=true
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	hud.show_result()
-	sound.effect("success" if success else "threat",-12)
+	if not get_tree().has_group("last_shift_film"): sound.effect("success" if success else "threat",-12)
 	log_event("夜班结束",reason)
 	for id in room_peers(): _finish_rpc.rpc_id(id,state)
 	var file=FileAccess.open("user://last-round.json",FileAccess.WRITE)

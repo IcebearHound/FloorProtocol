@@ -17,6 +17,8 @@ const CLEAR=.696
 const CLOSED=3.254
 var rooms=[]
 var active=false
+var partition: Node3D
+var relay
 
 static func cut(index: int):
 	return Press.tile([0,768,1536],[0,512,1024],index)
@@ -24,6 +26,7 @@ static func cut(index: int):
 func install(map: Node3D,world):
 	var stock=world.checkpoint.stock
 	var ward=map.get_node("FacilityJoinery/Isolation")
+	partition=ward
 	var clinic=map.get_node("FacilityJoinery/Clinic")
 	Mount.retire(map,"ward",["haunted/bed","haunted/mattress"])
 	Mount.retire(map,"medical",["haunted/bed","haunted/mattress","haunted/refrigerator"])
@@ -113,6 +116,12 @@ func present(game,book: Dictionary):
 	var first=book.get("first_bed",-1)
 	var shift=book.get("bed_shift",INF)
 	var show=game.world.imprint
+	if now>=shift and game.state.has("replacement") and DisplayServer.get_name()!="headless":
+		if not is_instance_valid(relay):
+			relay=preload("res://scripts/campaign/backline_press.gd").new()
+			relay.bracket(partition,Vector3(29.063,1.493,-39.531),-PI*.5)
+			relay.issue(game.state)
+		relay.scan((now-shift)/4.1 if now<shift+4.1 else 1.)
 	for i in rooms.size():
 		var bay=rooms[i]
 		var start=at+(.0 if i==first else .917)
@@ -132,7 +141,11 @@ func present(game,book: Dictionary):
 		var pulse=sin(age*1.67-.694*sin(age*1.67))
 		bay.sheet.set_shader_parameter("weight",lift)
 		bay.sheet.set_shader_parameter("inhale",pulse)
-		bay.trace.set_shader_parameter("contact",lift)
+		# After the shift the mattress is empty again but its leads continue
+		# tracing exactly what the other machine prints for one revolution.
+		var afterimage=lift
+		if moved and i==first: afterimage=smoothstep(0.,.897,age)*(1.-smoothstep(3.72,4.1,age))
+		bay.trace.set_shader_parameter("contact",afterimage)
 		bay.trace.set_shader_parameter("clock",age)
 		var dim=1.-.946*(blind-reveal)-.28*lift*reveal
 		bay.trace.set_shader_parameter("dimmer",dim)

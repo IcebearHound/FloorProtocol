@@ -22,7 +22,21 @@ static func minutes(view: Dictionary,facility: bool=false,elapsed: float=0.0) ->
 		base=ANCHORS.facility if stage=="facility" else 450
 		seconds=maxf(0,elapsed)
 	elif stage=="intake": limit=ANCHORS.safe_night-1
-	elif stage=="morning": limit=ANCHORS.facility-1
+	elif stage=="morning":
+		# Reaching the counter is the 08:22 cut, even if the player walks
+		# straight there or spends ten minutes listening through the door.
+		var list=view.get("evidence",{}).get("morning_list",{})
+		if not list is Dictionary or list.is_empty(): limit=ANCHORS.morning+1
+		elif view.has("safe07_dispatch"):
+			# The counter has a separate time stamp from the call. Reopening
+			# the same recording must not advance the wall clock again.
+			base=ANCHORS.morning+4
+			seconds=maxf(0.,float(view.get("total_time",0.))-float(view.safe07_dispatch.get("called_at",0.)))
+			limit=ANCHORS.facility-1
+		else:
+			base=ANCHORS.morning+2
+			seconds=maxf(0.,seconds-float(list.get("time",seconds)))
+			limit=ANCHORS.morning+3
 	elif stage=="home":
 		base=480; limit=1079
 		if preload("res://scripts/campaign/household_tasks.gd").evening(view):

@@ -23,8 +23,9 @@ static func memory(view: Dictionary,key: String) -> String:
 			if evidence.has(preload("res://scripts/campaign/meter_record.gd").KNOCK):
 				return "我在门外敲了三下。屋里那个人，替我补了第四下。"
 		"order_note_3":
-			if evidence.has("morning_bowl"): return "我也见过那只碗。碗底有我画的圈。"
-			if evidence.has("morning_stub"): return "半张饭票，填的是我的床号。"
+			var person=preload("res://scripts/campaign/replacement.gd").label(view)
+			if evidence.has("morning_bowl"): return person+"。那个圈，比落笔还早了两分钟。"
+			if evidence.has("morning_stub"): return person+"。那张票上，早就有退印了。"
 		"order_note_4":
 			if preload("res://scripts/campaign/registry_job.gd").proven(view):
 				return "07 号箱的底片。那扇窗，两面都站着人。"

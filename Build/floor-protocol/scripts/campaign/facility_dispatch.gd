@@ -133,7 +133,7 @@ func update_sign(s: Dictionary):
 		next="联锁跳脱" if visitor.is_empty() else "乘员超数"
 	if status==next: return
 	status=next; working=ready or called
-	var color=GOLD if called and not doors else GREEN if working else GOLD if s.get("power_done",false) else STOP
+	var color=GOLD if called and not doors else Clearance.VFD if working else GOLD if s.get("power_done",false) else STOP
 	sign.text=next; sign.modulate=color
 	signal_car("07    /    下行站台" if doors else "上 行     %02d"%Car.floor_number(s) if called else "07    /    交档" if working else "07    /    隔离区",color)
 	tag.text="S-"+str(chapter.public.code) if Fault.quiet(s) or not visitor.is_empty() else "走入轿厢" if doors else "前往  07" if called else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
@@ -225,7 +225,7 @@ func sync_car(s):
 	if s.get("case_delivered",false): feed=1.
 	intake.update(self,s,owner,feed)
 	for i in slot.size():
-		var color=GREEN if (i+1)<=feed*6. else GOLD if working else INK
+		var color=Clearance.VFD if (i+1)<=feed*6. else GOLD if working else INK
 		slot[i].emission=color; slot[i].albedo_color=color
 	cabin.motor(chapter.game,stop,backing,leaves)
 
@@ -285,10 +285,14 @@ func discharge(s: Dictionary,clock: float) -> bool:
 	var energy=(.09+.91*smoothstep(.16,.59,s.elapsed))*(1.-smoothstep(.5,.93,closing))
 	var extra=s.elapsed<.65 or closing>1.26
 	var count=int(entry.count)
-	inbound("07   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07",count,count,extra,energy,7.,"07   地 下 设 施")
-	signal_car("07    /    核 验 层",GREEN if not extra else GOLD)
-	sign.text="到 站"; sign.modulate=GREEN; tag.text="S-"+str(chapter.public.code)
-	beam.light_color=GREEN; beam.light_energy=.34
+	var repeated="S-"+str(chapter.public.code)
+	var direction="07   到 站" if s.elapsed<UNSEAL else "请 出 梯" if closing<0. else "07"
+	inbound(repeated if extra else direction,count,count,extra,energy,7.,"07   /   核验层")
+	signal_car("07    /    核 验 层",Clearance.VFD if not extra else GOLD)
+	sign.text="乘员超数" if extra else "到 站"
+	sign.modulate=STOP if extra else Clearance.VFD
+	tag.text=repeated
+	beam.light_color=Clearance.VFD; beam.light_energy=.34
 	# The guidance strip initially conducts the passengers towards the
 	# gate. When a hand hits the shut door, it runs the other way.
 	var flow=Track.DARK
@@ -348,7 +352,7 @@ func run_strip(flow: Track,t: float):
 	var reverse=flow in [Track.RETURN,Track.BOARD]
 	if last_track!=flow:
 		last_track=flow
-		var tint=STOP if flow==Track.RETURN else GOLD if flow==Track.HALL else GREEN
+		var tint=STOP if flow==Track.RETURN else GOLD if flow==Track.HALL else Clearance.VFD
 		for i in path_legs.size():
 			var bar=path_legs[i]
 			bar.visible=flow!=Track.DARK

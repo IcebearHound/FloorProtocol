@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Both floors share the same pressed-steel doors, sill, seals and car.
 const Leaf=preload("res://scripts/campaign/dispatch_leaf.gd")
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
+const Clearance=preload("res://scripts/campaign/clearance_relief.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Vfd=preload("res://scripts/campaign/safe07_display.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
@@ -69,7 +70,7 @@ func build_frame(world,upper: bool):
 		plate(fascia,Vector3(x,0,.073),Vector3(.031,.212,.012),GOLD)
 	fit_well()
 	Press.face(fascia,Vector3(0,0,.072),Vector2(2.436,.343),Car.PANELS,Car.GLASS,Basis.IDENTITY,.32)
-	indicator=Vfd.fit(fascia,Vector3(0,0,.079),Vector2(.992,.206),"07",GREEN)
+	indicator=Vfd.fit(fascia,Vector3(0,0,.079),Vector2(.992,.206),"07",Clearance.VFD)
 
 # The 07 lift is recessed into a continuous steel portal. Each equipment
 # bay has a folded side, plinth, shallow access doors and a ventilated head.
@@ -129,7 +130,7 @@ func fit_well():
 	shaft_glow=light(cabin,Vector3(1.239,1.87,-1.77),Color("ffc785"),0.,2.9)
 
 func inbound(text: String,present: int,capacity: int,ghost: bool,intensity: float,level: float,landing_title: String=""):
-	var tint=STOP if ghost else GREEN
+	var tint=STOP if ghost else Clearance.VFD
 	indicator.text=text if landing_title.is_empty() else landing_title
 	indicator.modulate=tint
 	cabin.channel.text=text
@@ -143,7 +144,7 @@ func inbound(text: String,present: int,capacity: int,ghost: bool,intensity: floa
 	for i in cabin.board_lights.size():
 		var lamp=cabin.board_lights[i]
 		var here=i<present
-		lamp.emission=GREEN if here else STOP if ghost else GOLD
+		lamp.emission=Clearance.VFD if here else STOP if ghost else GOLD
 		lamp.albedo_color=lamp.emission
 		lamp.emission_energy_multiplier=1.35 if here or ghost else .21
 		var led=cabin.marker.get_child(i)

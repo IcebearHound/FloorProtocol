@@ -87,6 +87,8 @@ func facts() -> Dictionary:
 	var result=c.public.get("evidence",{}).duplicate(true)
 	if not c.active:
 		result.merge(preload("res://scripts/campaign/safe07_underprint.gd").transcript(c.game.state,int(c.public.get("day",1))))
+		var sheet=preload("res://scripts/campaign/backline_sheet.gd")
+		if sheet.route(c.game.state): result["measure:pulse"]=sheet.report(c.game.state,int(c.public.get("day",1)))
 		for key in c.game.state.get("rules",[]): result["rule:"+str(key)]={"source":c.game.RULES[key][0],"text":c.game.RULES[key][1],"day":c.public.get("day",1)}
 		for key in c.game.state.get("tapes",[]): result["tape:"+str(key)]={"source":"录音线索","text":c.game.expedition.RECORDS[int(str(key).trim_prefix("tape_"))],"day":c.public.get("day",1)}
 		for i in range(c.game.state.get("orders",[]).size()):
@@ -94,7 +96,8 @@ func facts() -> Dictionary:
 			if not job.active or not job.seen: continue
 			if c.game.state.has("double_entry") and i==preload("res://scripts/campaign/double_entry.gd").LOCK:
 				var serial=c.game.state.double_entry.stamp
-				var detail="左边是刚才的交档人。右边那张，是我。" if job.done else "档案室的冲印机还亮着。把三段红线接起来。"
+				var subject=preload("res://scripts/campaign/replacement.gd").label(c.game.state)
+				var detail="左边是刚才的交档人。右边印着 "+subject+"。" if job.done else "档案室的冲印机还亮着。把三段红线接起来。"
 				result["order:"+str(i)]={"source":"06 号底片 · "+serial,"text":detail,"day":c.public.get("day",1),"registration":serial,"exposed":job.done}
 			else: result["order:"+str(i)]={"source":c.game.orders.NAMES[i],"text":c.game.orders.clue(i)+"\n操作地点："+c.game.orders.ROOMS[i],"day":c.public.get("day",1)}
 	return result

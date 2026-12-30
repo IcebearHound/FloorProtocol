@@ -2,7 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## A personal afterimage on the unoccupied side of the table. There is
 ## never another serving in the host's inventory, rack, or interaction ray.
 const Food=preload("res://scripts/campaign/safe07_counter_service.gd")
-const RIM=Color("173e41")
+const RIM=Color("15459c")
 const RED=Color("d34936")
 const LACQUER=Color("ad5a31")
 const OTHER=Vector3(.025,.036,-.674)

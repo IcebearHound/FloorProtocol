@@ -1,5 +1,5 @@
 extends "res://scripts/campaign/field_hardware.gd"
-## The same security camera and local double, developed on one loose print.
+## The same security camera and recorded double, developed on one loose print.
 ## No second inventory entry, cutaway, input lock, or suspension of the shift.
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Hand=preload("res://scripts/campaign/intake_band.gd")
@@ -28,11 +28,16 @@ func install(game,folder: Node3D):
 	clip.rotation.z=.076
 	plate(clip,Vector3.ZERO,Vector3(.057,.028,.004),WIRE)
 	plate(clip,Vector3(0,.005,.003),Vector3(.022,.003,.002),PAPER)
-	var no="S-"+str(c.public.code)
+	var resident=Tape.Replacement.public_card(c.public)
+	var index=mount(card,Vector3(.059,.126,.001))
+	var stock=Castings.new()
+	stock.casting(Vector3.ZERO,Vector3(.186,.039,.003),.01,Castings.GLAZE,Color("153e87"))
+	stock.attach(index,"NameTab")
+	print_on(index,Vector3(0,.003,.002),resident.name if resident.name.length()<=9 else resident.name.left(8)+"…",.017,PAPER)
 	# Only the time is preprinted. The exposure and both identification
 	# fields still belong to this guest, including after a reconnect.
 	Press.face(card,Vector3(0,-.100,.0025),Vector2(.314,.039),"records/desk",Rect2i(6,889,1242,139))
-	serial=Digits.put(card,Vector3(-.091,-.100,.0035),no,.018,INK)
+	serial=Digits.put(card,Vector3(-.091,-.100,.0035),resident.serial,.018,INK)
 	if c.public.evidence.has("morning_stub"):
 		stub=mount(card,Vector3(.065,-.149,.006))
 		stub.rotation.z=-.071
@@ -53,11 +58,7 @@ func expose(game):
 	still.prepare(c,set_dressing); set_dressing.free()
 	still.seek(Tape.LAST)
 	if is_instance_valid(bed):
-		# A reconnect can change the network ID; the bed on the torn half
-		# belongs to the same checked-in guest, not the ID now in that slot.
-		var owner_id=preload("res://scripts/campaign/five_day_care_identity.gd").token(c,game.local_player.peer_id)
-		var row=c.public.get("safe07",{}).get("profiles",{}).get(owner_id,{})
-		var slot=int(row.get("bed",-1))
+		var slot=Tape.Replacement.public_card(c.public).bed
 		bed.text="%02d  床"%(slot+1) if slot>=0 else serial.text
 	# Crop the controls and the overlay, not the face or the ink mark.
 	var image=MeshInstance3D.new()
@@ -73,7 +74,7 @@ void fragment() {
 	vec3 recorded = texture(exposure,pos).rgb;
 	float silver = dot(recorded,vec3(.29,.59,.12));
 	float grain = fract(sin(dot(floor(UV*vec2(615.,364.)),vec2(17.13,91.87)))*43758.);
-	ALBEDO = vec3(.022,.033,.033) + vec3(.75,.88,.81)*(silver+.015*grain) + recorded*.042;
+	ALBEDO = vec3(.014,.024,.057) + vec3(.92,.86,.75)*(silver+.015*grain) + recorded*.087;
 }"""
 	ink.set_shader_parameter("exposure",still.get_texture())
 	image.material_override=ink; layer_items.append(image)

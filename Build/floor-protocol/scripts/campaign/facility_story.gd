@@ -15,6 +15,7 @@ const Retry=preload("res://scripts/campaign/facility_retry.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
 const Print=preload("res://scripts/campaign/transfer_print.gd")
+const Band=preload("res://scripts/campaign/replacement.gd")
 const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管箱 · 按住 E 取回原物"},"campaign_manifest":{"pos":Vector3(-17,1.25,-6),"title":"转运原始名单 · 按住 E 核对"},"campaign_service":{"pos":Vector3(9,1.3,-58.4),"title":"备用维护出口 · 按住 E 联络接应"},"campaign_neighbor":{"pos":Vector3(12,1.25,17),"title":"同车邻居 · 按住 E 联系支援"}}
 
 func setup():
@@ -39,6 +40,7 @@ func setup():
 		game.world.targets[key]={"area":area,"position":area.global_position,"title":TARGETS[key].title}
 	game.world.targets.campaign_manifest["reach"]=2.15
 	if game.authority:
+		project_bands()
 		for p in game.players.values(): chapter.vitals.bind(p,chapter.member_tokens.get(p.peer_id,""))
 		game.state["campaign_mode"]=true
 		game.state["campaign_manifest"]=false
@@ -50,6 +52,16 @@ func setup():
 		game.state.loot.supply_campaign="battery"
 		game.state["campaign_neighbors"]=chapter.public.saved_neighbors.duplicate()
 		game.state["campaign_evidence_count"]=chapter.public.evidence.size()
+
+# Project the admission book onto current peers, never the reverse. In
+# particular an absent patient's card stays on the negative and the reader.
+func project_bands():
+	if not game.authority: return
+	var online={}
+	for peer in chapter.member_tokens:
+		if game.players.has(peer): online[peer]=chapter.member_tokens[peer]
+	game.state.wristbands=Band.project(chapter.model.data,online,game.roster)
+	game.state.replacement=Band.public_card(chapter.model.data)
 
 # The archive and the phone share the local observer's frame. Looking at
 # the photo, then letting go early, does not file the transfer sheet.
@@ -83,8 +95,8 @@ func hold(p,key: String,delta: float) -> bool:
 			game.state.campaign_manifest=true
 			game.task_complete("核对转运原始名单",p.peer_id)
 			var finding="转运名单核对完毕，%s 条证据已归档。"%chapter.public.evidence.size()
-			if chapter.public.evidence.has("morning_bowl"): finding="我画的圈。连衣服也和我一样。"
-			elif chapter.public.evidence.has("morning_stub"): finding="另一半餐票……连我的床号都填上了。"
+			if chapter.public.evidence.has("morning_bowl"): finding=Band.label(game.state)+"　08:20 的碗底已经有圈了。"
+			elif chapter.public.evidence.has("morning_stub"): finding=Band.label(game.state)+"　另一半餐票，撕口对上了。"
 			game.broadcast_sound("record",TARGETS.campaign_manifest.pos)
 			game.broadcast(finding,3.8)
 	elif key=="campaign_neighbor":
@@ -173,7 +185,10 @@ func checkpoint() -> bool:
 	var saving_task=task_pending
 	task_pending=false
 	if game.state.get("metro",{}).get("stage","floor")=="floor": Retry.record(game.state)
-	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(game.state))
+	var snapshot=game.state.duplicate(false)
+	snapshot.erase("wristbands")
+	snapshot.erase("replacement")
+	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(snapshot))
 	chapter.model.data["facility_peers"]={}
 	for id in chapter.member_tokens:
 		if not game.players.has(id): continue
@@ -194,6 +209,7 @@ func checkpoint() -> bool:
 func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	if not game.authority or not game.players.has(id): return false
 	if live_reconnect:
+		project_bands()
 		var mapping={0:0}
 		for peer in game.players: mapping[peer]=peer
 		for peer in chapter.member_tokens:
@@ -347,6 +363,7 @@ func restore() -> bool:
 	preload("res://scripts/campaign/safe07_vertical.gd").resume(saved)
 	remap_peers(saved)
 	game.state=saved
+	project_bands()
 	saved.erase("lift_full_at")
 	landing.sync_car(saved)
 	preload("res://scripts/campaign/double_entry.gd").begin(saved,chapter.public.code)

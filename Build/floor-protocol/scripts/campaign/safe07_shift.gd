@@ -13,6 +13,8 @@ var vacant: Node3D
 var serving: Node3D
 var ticket: Node3D
 var original_number: Digits
+var returned: Label3D
+var disputed: Label3D
 var desk_lights=[]
 var lit_strips=[]
 const Response=preload("res://scripts/campaign/safe07_knock.gd")
@@ -129,8 +131,11 @@ func build(f,c):
 	var easel=preload("res://scripts/campaign/folding_place.gd").new()
 	easel.docket()
 	easel.attach(holder,"SpringHinge")
-	original_number=f.docket(holder,str(c.public.code))
-	ticket=f.meal_ticket(holder,str(c.public.code))
+	var card=preload("res://scripts/campaign/replacement.gd").public_card(c.public)
+	original_number=f.docket(holder,str(c.public.code),card.name)
+	ticket=f.meal_ticket(holder,str(c.public.code),card.name)
+	returned=Print.refund(holder,Vector3(-.136,-.084,.032),.025)
+	disputed=f.ink(holder,Vector3(.083,-.085,.033),card.name.left(9)+"   "+card.serial,.017,"9f241a")
 	# A narrow cold light leaks under the bedroom doors at dawn.
 	for x in [-26,-10]:
 		var light=OmniLight3D.new(); vacant.add_child(light); light.position=Vector3(x,.24,-9.13)
@@ -179,6 +184,8 @@ func sync(c):
 	if shift=="morning":
 		answer(view)
 		ticket.visible=not view.evidence.has("morning_stub")
+		returned.visible=not ticket.visible
+		disputed.visible=not ticket.visible
 		original_number.text="S-"+str(view.code)
 		return
 	if row.is_empty(): return
@@ -186,8 +193,10 @@ func sync(c):
 	for i in 2:
 		var key="medical" if i else "register"
 		var task={}
+		var signer=row
 		for id in acts:
 			if acts[id].action==key:
+				signer=view.safe07.live.get(id,row)
 				task=acts[id]; break
 		var done=row.get(key,false)
 		var t=0.0 if task.is_empty() else clampf((float(view.total_time)-float(task.started))/c.safe07.DURATIONS[key],0,1)
@@ -196,7 +205,7 @@ func sync(c):
 		progress[i].visible=not task.is_empty()
 		progress[i].scale.x=maxf(.001,t); progress[i].position.x=-.187*(1-t)
 		if not i:
-			registered.text="S-"+str(view.code) if done else ""
+			registered.text=signer.get("serial","") if (t>.48 if not task.is_empty() else done) else ""
 			form.position.z=1.498+(.182 if done and task.is_empty() else lerpf(-.183,.182,smoothstep(.35,.94,t)))
 			form.rotation.y=-.14*(1-t) if not task.is_empty() else -.04
 

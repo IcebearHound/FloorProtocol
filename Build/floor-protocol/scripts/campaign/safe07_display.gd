@@ -43,6 +43,7 @@ static func _static_init():
 
 var face: MeshInstance3D
 var number: Digits
+var depth_glass: Label3D
 var span: Vector2
 var text: String="":
 	set(value):
@@ -54,6 +55,7 @@ var modulate: Color=Color.WHITE:
 		if modulate==value: return
 		modulate=value
 		if number: number.modulate=value
+		if depth_glass: depth_glass.modulate=value
 		if face: tint()
 
 static func fit(host: Node3D,at: Vector3,size: Vector2,initial: String,color: Color):
@@ -72,6 +74,27 @@ func tint():
 
 func select_frame():
 	var key=text.replace(" ","")
+	# The inbound car measures 6.3 m, not seven floors. Decimal readings do
+	# not exist on the fixed 01..07 landing negatives or the ticket dies.
+	if key.begins_with("↓") and key.ends_with("m"):
+		if number: number.hide()
+		if face: face.hide()
+		if not depth_glass:
+			depth_glass=Label3D.new()
+			depth_glass.name="ShaftGauge"
+			depth_glass.font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+			depth_glass.font_size=96
+			depth_glass.outline_size=0
+			depth_glass.pixel_size=minf(span.y/136.,span.x/426.)
+			depth_glass.position.z=.001
+			depth_glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if face: depth_glass.layers=face.layers
+			add_child(depth_glass)
+		depth_glass.text=text
+		depth_glass.modulate=modulate
+		depth_glass.show()
+		return
+	if depth_glass: depth_glass.hide()
 	var stamp=key.find("S-")
 	var payload=""
 	var offset=Vector3.ZERO

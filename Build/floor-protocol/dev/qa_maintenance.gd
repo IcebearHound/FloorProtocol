@@ -86,6 +86,19 @@ func tap(code: int):
 	await key_event(code,true)
 	await key_event(code,false)
 
+func enter_carriage():
+	var h=game.hud
+	var movie=h.carriage.film
+	if not game.state.campaign_closeout.get("premiere",false):
+		check(not is_instance_valid(movie),"no forced screening for a legacy receipt")
+		return
+	if not check(is_instance_valid(movie) and movie.playing(),"screen the completed receipt before its keepsakes"): return
+	await key_event(KEY_ESCAPE,true)
+	var end=Time.get_ticks_msec()+5000
+	while is_instance_valid(movie) and Time.get_ticks_msec()<end: await process_frame
+	await key_event(KEY_ESCAPE,false)
+	check(not is_instance_valid(movie) and h.carriage.nav[0].is_visible_in_tree(),"hold to skip returns control to the carriage")
+
 func click(control: Control,where: Vector2=Vector2.INF,button=MOUSE_BUTTON_LEFT):
 	var at=control.get_global_transform_with_canvas()*(control.size*.5 if where==Vector2.INF else where)
 	for down in [true,false]:
@@ -225,7 +238,7 @@ func drill():
 	check(clock.text({"stage":"morning","clock":0})=="08:20" and clock.text(c.public,true,120)=="08:32" and clock.text({},true,120)=="07:32","phone follows 08:20 incident; standalone clock unchanged")
 	check(not c.objective_hud.visible,"no previous chapter background covers facility cues")
 	c.close_panel()
-	check(guide.entries.any(func(row):return row.key=="campaign_neighbor")==not game.state.get("campaign_neighbors",[]).is_empty(),"no phantom neighbor request")
+	check(guide.entries.any(func(row):return row.key=="campaign_neighbor")== (not game.state.get("campaign_neighbors",[]).is_empty()),"no phantom neighbor request")
 	for door in game.world.doors:
 		game.world.doors[door].opened=true; game.state.doors[door]=true
 	await floor_test.wait(.7); game._build_navigation()
@@ -324,6 +337,7 @@ func drill():
 	var saved=c.State.new()
 	check(game.phase=="result" and game.state.result=="success" and saved.load_game(c.model.save_path) and saved.data.stage=="complete" and saved.data.route=="maintenance" and saved.data.get("facility_closeout",{}).get("train_checks",0)==3,"completed campaign receipt persists to disk")
 	if not check(game.hud.carriage!=null,"completed train opens the carriage without a reload"): return
+	await enter_carriage()
 	var stage=game.hud.carriage.set_piece
 	if not game.state.campaign_closeout.has("keepsake"): return
 	if stage.kind=="bowl":

@@ -1,6 +1,8 @@
 extends SubViewport
-## An impossible, per-observer insert. This is the story's forged camera
-## record, not a camera into the live map. No peer or actor enters that map.
+## Everyone receives the same recording. Never substitute the operator's
+## face for the resident on the admission roll, even when they're offline.
+const Replacement=preload("res://scripts/campaign/replacement.gd")
+const Band=preload("res://scripts/campaign/ward_band.gd")
 const Counter=preload("res://scripts/campaign/safe07_counter_service.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
@@ -51,12 +53,18 @@ void fragment(){
 	return mark
 
 # The tape and the lift use the same face, evidence and hand contact.
+static func appearance(c) -> String:
+	if c.public.has("replacement"): return Replacement.likeness(c.public,"")
+	return c.game.local_player.avatar.appearance
+
 static func impostor(c,f,scene: Node3D,left: bool) -> Dictionary:
 	var hands
 	var item: Node3D
 	var double=preload("res://scripts/staff_avatar.gd").new()
 	scene.add_child(double); double.remove_from_group("dialogue_actors")
-	double.build(false,0,c.game.local_player.avatar.appearance)
+	double.build(false,0,appearance(c))
+	var serial=Replacement.public_card(c.public).serial
+	Band.wear(double,serial)
 	double.set_process(false)
 	double.animation.play("motion/carry"); double.animation.pause()
 	if is_instance_valid(double.skeleton):
@@ -68,7 +76,8 @@ static func impostor(c,f,scene: Node3D,left: bool) -> Dictionary:
 		item=Node3D.new(); double.add_child(item)
 		f.slab(item,Vector3.ZERO,Vector3(.333,.152,.005),"f2e4bd")
 		Press.face(item,Vector3(0,0,.004),Vector2(.332,.151),Print.STOCK,Print.BREAKFAST,Basis.IDENTITY,.53)
-		Digits.put(item,Vector3(.05,-.02,.006),"S-"+str(c.public.code),.041,Color("241508"))
+		Digits.put(item,Vector3(.049,-.037,.006),serial,.035,Color("241508"))
+		Print.refund(item,Vector3(.047,.003,.007),.031)
 	return {"body":double,"hands":hands,"item":item}
 
 static func present_item(double,hands,item,left: bool,show_item: float,look: float):
@@ -94,7 +103,8 @@ func prepare(c,f):
 	render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var scene=Node3D.new(); add_child(scene)
 	left=c.public.evidence.has("morning_bowl")
-	kitchen.prepare(scene,f,left,str(c.public.code))
+	var receipt=Replacement.public_card(c.public)
+	kitchen.prepare(scene,f,left,str(c.public.code),receipt.name)
 	var subject=impostor(c,f,scene,left)
 	double=subject.body; hands=subject.hands; item=subject.item
 	code=write(Vector2(23,12),"",27)
@@ -112,6 +122,10 @@ func prepare(c,f):
 	channel.region_filter_clip_enabled=true
 	channel.position=Vector2(114,388); channel.scale=Vector2(.236,.236)
 	add_child(channel)
+	var stamp=write(Vector2(235,370),receipt.serial+"   "+receipt.name,24)
+	stamp.modulate=Color("fff0ca")
+	stamp.clip_text=true; stamp.size=Vector2(465,48)
+	stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	restart()
 
 func restart():

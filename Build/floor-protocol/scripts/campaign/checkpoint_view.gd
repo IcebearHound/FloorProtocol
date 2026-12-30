@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Loss=preload("res://scripts/campaign/lost_departure.gd")
 
 static func lesson(c) -> String:
 	var visitor=c.vitals.last_contact
@@ -55,7 +56,7 @@ static func show_in(c):
 				outcome="盖板被顶开了"
 				hint=""
 			"false_platform":
-				outcome="没有这班车"
+				outcome="提前到站"
 				hint=""
 			"false_platform_local":
 				outcome="回到广播之前"
@@ -81,8 +82,19 @@ static func show_in(c):
 		stack.add_child(preload("res://scripts/campaign/porch_lesson.gd").new(retry_at.done))
 	elif not hint.is_empty(): stack.add_child(c.label(hint,21))
 	stack.add_spacer(false).custom_minimum_size.y=9
-	if not c.game.authority:
-		stack.add_child(c.label("等房主重试",19)); return
+	var actions=HBoxContainer.new()
+	actions.add_theme_constant_override("separation",24)
+	stack.add_child(actions)
+	if not c.game.authority: stack.add_child(c.label("等房主重试",19))
+	if story and c.public.five_day.failure=="false_platform":
+		var film=Loss.new()
+		actions.add_child(Loss.replay_button(film.play))
+		var ticket=Loss.Closeout.loss(c.public)
+		# The whole group missed the lift. No SAFE-07 wristbands exist yet.
+		if is_instance_valid(c.game.local_player): ticket.subject=c.game.local_player.name_tag
+		film.install(c.game.hud,c.panel.get_parent(),ticket,[inset])
+		film.chapter_lease(c.panel,inset)
+	if not c.game.authority: return
 	var action="从检查点重试"
 	if Rules.active(checkpoint):
 		action="重试　"+Rules.field_title(checkpoint)
@@ -90,4 +102,5 @@ static func show_in(c):
 	var retry=preload("res://scripts/field_key.gd").new()
 	retry.configure("Enter",action,func(): c.request("retry"))
 	retry.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	stack.add_child(retry)
+	actions.add_child(retry)
+	actions.move_child(retry,0)

@@ -138,22 +138,32 @@ func install(c):
 
 func meal_board(room: Node3D) -> Vfd:
 	var ledger=group(room,Vector3(0,2.255,-7.81))
-	Wayfinding.enamel(ledger,Vector3.ZERO,Vector3(2.65,.872,.038),Color(PLATE))
-	Press.face(ledger,Vector3(0,0,.022),Vector2(2.646,.87),Print.STOCK,Print.LEDGER,Basis.IDENTITY,.48)
-	return Vfd.fit(ledger,Vector3(0,-.159,.028),Vector2(2.312,.345),"",Color("ffb586"))
+	var frame=Clock.new()
+	frame.casting(Vector3.ZERO,Vector3(2.65,.872,.046),.092,Clock.ZINC)
+	frame.casting(Vector3(0,0,.023),Vector3(2.60,.822,.014),.074,Clock.GLAZE,Color("1d4695"))
+	frame.casting(Vector3(0,-.159,.033),Vector3(2.37,.385,.012),.04,Clock.COPPER)
+	frame.casting(Vector3(0,-.159,.039),Vector3(2.34,.367,.009),.027,Clock.RUBBER)
+	for side in [-1,1]:
+		for y in [-.32,.32]: frame.stud(Vector3(1.232*side,y,.032),1.83)
+		frame.rod(Vector3(.86*side,.21,.036),Vector3(1.16*side,.21,.036),.008,Color("ffd699"),Clock.GLAZE)
+	frame.attach(ledger,"CobaltMarquee")
+	ink(ledger,Vector3(0,.213,.035),"03   /   集中配餐",.181,"fff0cf")
+	return Vfd.fit(ledger,Vector3(0,-.159,.046),Vector2(2.312,.345),"",Color("ffb586"))
 
-func docket(holder: Node3D,code: String) -> Digits:
+func docket(holder: Node3D,code: String,signer: String="") -> Digits:
 	slab(holder,Vector3(0,.012,.023),Vector3(.492,.358,.01),"e8dec0")
 	# Leave the heading below the spring clip and the stamp above the ticket.
 	Press.face(holder,Vector3(0,.017,.029),Vector2(.49,.299),Print.FORMS,Print.DOCKET,Basis.IDENTITY,.43)
-	return Digits.put(holder,Vector3(-.019,.017,.031),"S-"+code,.035,Color(PLATE))
+	ink(holder,Vector3(.061,.017,.031),Print.abbreviate(signer),.021,PLATE)
+	return Digits.put(holder,Vector3(-.073,.017,.031),"S-"+code,.029,Color(PLATE))
 
-func meal_ticket(holder: Node3D,code: String) -> Node3D:
+func meal_ticket(holder: Node3D,code: String,signer: String="") -> Node3D:
 	var ticket=group(holder,Vector3(.014,-.091,.048))
 	ticket.rotation.z=.061
 	slab(ticket,Vector3.ZERO,Vector3(.494,.117,.007),"d6ab77")
 	Press.face(ticket,Vector3(0,0,.004),Vector2(.493,.116),Print.STOCK,Print.TICKET,Basis.IDENTITY,.57)
-	Digits.put(ticket,Vector3(.017,0,.006),"S-"+code,.041,Color("75291b"))
+	Digits.put(ticket,Vector3(-.033,0,.006),"S-"+code,.028,Color("75291b"))
+	ink(ticket,Vector3(.083,0,.006),Print.abbreviate(signer),.020,"75291b")
 	return ticket
 
 func sync(view: Dictionary):

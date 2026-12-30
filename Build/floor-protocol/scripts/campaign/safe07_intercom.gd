@@ -49,6 +49,7 @@ func install(_f,c):
 	body.attach(self,"EnamelHousing")
 	Press.face(self,Vector3(-.779,.674,.116),Vector2(.117,.107),Print.TOKENS,Print.NUMBER,Basis.IDENTITY,.5)
 	Press.face(self,Vector3(-.415,.674,.071),Vector2(.462,.118),Print.PLATES,Print.CALL,Basis.IDENTITY,.52)
+	preload("res://scripts/campaign/clearance_relief.gd").fit(self,Vector3(-.064,.674,.071),.15)
 	body=Parts.new(); body.phone()
 	handset=body.attach(self,"OxbloodReceiver"); handset.position=Parts.SET
 	body=Parts.new(); body.hook()

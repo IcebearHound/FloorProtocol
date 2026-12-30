@@ -4048,6 +4048,16 @@ func safe_intake_route():
 		var before_health=float(p.health); var started=float(c.model.data.total_time)
 		var dialogue_before=int(c.public.get("dialogue_serial",0))
 		key(KEY_E); key(KEY_E,false); await step()
+		if job.action=="register" and safe.Roll.pending(c.public):
+			var ledger=c.panel_body.get_node_or_null("OperatorRoll")
+			if not check(ledger and c.panel.visible and c.modal_key==safe.Roll.KEY,"the brake opens the reception desk instead of bypassing the two entries"): return
+			key(KEY_2); key(KEY_2,false); await step(20)
+			if not check(ledger.reverse and safe.Roll.pending(c.public) and not safe.work.has(id),"the operator keeps her job; turning the badge does not admit a second copy"): return
+			key(KEY_1); key(KEY_1,false)
+			for frame in 100:
+				if safe.work.has(id) and not c.panel.visible: break
+				await step()
+			if not check(c.public.evidence.has("line_verified") and not c.panel.visible,"cross the resident entry, keep the staff badge and put down the pen"): return
 		if not check(safe.work.has(id) and safe.work[id].token==token and safe.work[id].action==job.action,"normal E starts real timed SAFE-07 work: "+str(job.action)): return
 		await step(maxi(1,ceili(float(safe.DURATIONS[job.action])*60*.35)))
 		var observed=await safe07_observe("safe07-"+str(job.action)+"-processing",job.action,id,token)
@@ -4291,9 +4301,12 @@ func take_transfer():
 	if not check(c.active and landing.stop.collision_layer==1 and p.position.z<threshold.z-.6,"in-car interlock engages without trapping a body in the track"): return
 	await step(134)
 	if not check(not c.objective_hud.visible,"no walking arrow points back at a seat during descent"): return
+	var gauge=landing.cabin.channel
+	if gauge.text.ends_with("m") and not check(gauge.depth_glass and gauge.depth_glass.visible and gauge.depth_glass.text==gauge.text,"inbound depth is printed on the glass, not indexed as a floor"): return
 	await capture_endpoint("lift-descending")
 	await step(135)
 	if not check(c.active and landing.cabin.count_text.text.contains("02") and c.public.safe07_dispatch.aboard==1,"phantom second contact never changes the host roster"): return
+	if not check(gauge.text==c.public.replacement.serial and gauge.number.visible and (not gauge.depth_glass or not gauge.depth_glass.visible),"the board identifies the same band that just took breakfast"): return
 	await capture_endpoint("lift-extra")
 	p.yaw=PI; p.pitch=0.; await step(3)
 	var original=(p.position-threshold).rotated(Vector3.UP,PI)
@@ -4725,7 +4738,8 @@ func preparation_robot_route() -> bool:
 	if not c.public.five_day.done.has("fetch") and not await physical("fetch"): return false
 	var shutter=c.five_day.reinforcement.DOORS.shutter
 	if not await walk("open real shutter for robot practice",point("garage_shutter")): return false
-	await aim(c.targets[shutter]); if not c.model.flag(shutter+"_open"): key(KEY_E); key(KEY_E,false); await step(180)
+	await aim(c.targets[shutter])
+	if not c.model.flag(shutter+"_open"): key(KEY_E); key(KEY_E,false); await step(180)
 	if not check(c.model.flag(shutter+"_open") and float(c.door_pivot(shutter).get_meta("opening",0))>.98,"actual shutter clears robot practice exit"): return false
 	await aim(c.targets[shutter]); await step(5)
 	if not check(c.prompt.text.contains("[ R ]"),"opened shutter offers live control without backtracking"): return false

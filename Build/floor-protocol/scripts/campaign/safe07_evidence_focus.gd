@@ -2,6 +2,8 @@ extends Control
 ## Pick the evidence, not a line of dialogue. The existing choice model still
 ## owns the selected ID, shortcuts and authority checks. No extra inventory.
 const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
+const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
+const Body=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const Pad=preload("res://scripts/pad_caps.gd")
 const GOLD=Color("ffc186")
 const WHITE=Color("f1ede2")
@@ -17,6 +19,7 @@ var initial: Transform3D
 var hitboxes=[]
 var hand: Node3D
 var mark: MeshInstance3D
+var refund: Label3D
 var actions
 var receiver
 var captions=[]
@@ -42,7 +45,7 @@ func enter(c,key: String):
 		captions=["在碗底画圈","退餐，拿走票"]
 	else:
 		objects=[receiver.handset]
-		captions=["那不是我" if c.public.evidence.has("morning_bowl") else "票还在我手里"]
+		captions=["核实重号"]
 	show(); set_process(true); queue_redraw()
 
 func restore_prop():
@@ -54,6 +57,8 @@ func restore_prop():
 			hand.setting.on_counter(actions.c.safe07.hot,0.)
 		hand.inspecting=false; hand.hide_view()
 	if is_instance_valid(mark): mark.hide(); mark.queue_free()
+	if is_instance_valid(refund): refund.hide(); refund.queue_free()
+	refund=null
 	mark=null; current=""; clock=0.; queue_redraw()
 
 func leave():
@@ -82,6 +87,9 @@ func activate(index: int):
 	if index==0:
 		mark=receiver.Tape.ink_circle(objects[0],true)
 		mark.hide()
+	else:
+		refund=Print.refund(objects[1],Vector3(.018,.034,.007),.028)
+		refund.hide()
 	queue_redraw()
 
 func _process(delta):
@@ -114,6 +122,9 @@ func _process(delta):
 	else:
 		grasp=palm*Transform3D(Basis(Vector3.BACK,-.115),Vector3(-.129,.052,.016))
 		prop.global_transform=from_counter.interpolate_with(grasp,out)
+		if t>=.45 and not refund.visible:
+			refund.show()
+			actions.c.game.sound.spatial("switch",prop.global_position,-19)
 	if t>=1.:
 		# Esc and a peer taking the other branch can both cancel a reach.
 		# Restore before dispatch: accepting may synchronously close this shot.
@@ -133,7 +144,11 @@ func label_box(center: Vector2,cap: String,copy: String,selected: bool) -> Rect2
 	var width=maxf(144.,copy.length()*23.+70.)
 	var box=Rect2(Vector2(clampf(center.x-width*.5,18.,size.x-width-18.),center.y-24.),Vector2(width,48.))
 	var tint=Color("ffce85") if selected else Color("e8eee7")
-	Prompts.show_print(self,box,Prompts.CHOICES.find(copy),tint)
+	if copy=="核实重号":
+		var start=box.position+Vector2(46,32)
+		draw_string_outline(Body,start,copy,HORIZONTAL_ALIGNMENT_LEFT,-1,23,7,SHADOW)
+		draw_string(Body,start,copy,HORIZONTAL_ALIGNMENT_LEFT,-1,23,tint)
+	else: Prompts.show_print(self,box,Prompts.CHOICES.find(copy),tint)
 	var key=Pad.label(badge_key(cap))
 	var extent=minf(width*.192,34.)
 	var badge=Rect2(box.position+Vector2(width*.128,24)-Vector2.ONE*extent*.5,Vector2.ONE*extent)

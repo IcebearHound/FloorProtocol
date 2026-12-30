@@ -97,6 +97,7 @@ var home_lighting:
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
+const RollCall=preload("res://scripts/campaign/operator_roll.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 const ORIGIN=Vector3(3000,0,0)
 const ResidentialCast=preload("res://scripts/campaign/residential_cast.gd")
@@ -1111,7 +1112,7 @@ func close_panel(teardown: bool=false):
 		# End voluntary time lapse on input, not on the next rendered frame.
 		five_day.refuge_radio.pulse=0.
 		request("five_refuge_radio","stop","")
-	if modal_key in [Till.KEY,"five_ledger",State.Civic.Archive.MODAL] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
+	if modal_key in [Till.KEY,"five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()
@@ -1150,7 +1151,7 @@ func open_panel(key: String):
 	if key=="item_intro": item_intro.build(); return
 	if Layout.base_key(key)=="journal": item_intro.show_journal(); return
 	if key=="evidence": handbook.open("evidence"); return
-	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package","five_ledger",State.Civic.Archive.MODAL] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
+	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package","five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
 		if actions.conversation(key): actions.begin(key)
 		else: actions.collect(key,true)
 		return
@@ -1168,6 +1169,8 @@ func open_panel(key: String):
 	field_panel.finish(self)
 
 func build_content(key: String):
+	if key==RollCall.KEY:
+		RollCall.new().install(self); return
 	if key==State.Civic.Archive.MODAL:
 		preload("res://scripts/campaign/registry_loupe.gd").new().install(self); return
 	var previous=content_station; content_station=key
@@ -1273,7 +1276,7 @@ func _build_content(key: String):
 			if stage=="morning": option("查看陈医生本轮独立门禁记录","morning","log")
 		"alarm":
 			if stage=="morning" and not public.has("safe07_dispatch") and public.evidence.has("morning_list") and public.evidence.has("morning_log"):
-				option("碗不是我拿的。请封锁出口。" if public.evidence.has("morning_bowl") else "餐票还在我手上。查一下这个人。","morning","alarm")
+				option("碗底有圈。倒回八点二十。" if public.evidence.has("morning_bowl") else "票已经退了。放一遍原片。","morning","alarm")
 		"monitor": build_monitor()
 		"failure": preload("res://scripts/campaign/checkpoint_view.gd").show_in(self)
 		_:
@@ -1419,7 +1422,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
-	if (action in ["five_letter","five_cast","five_seventh","ride_fuel","ride_find","fleet"] or action.begins_with("night_")) and epoch<0: return
+	if (action in ["five_letter","five_cast","five_seventh","ride_fuel","ride_find","fleet",RollCall.ACTION] or action.begins_with("night_")) and epoch<0: return
 	if active and game.players[id].rail_phase!="" and action not in ["retry","save","menu","pause_vote","leave"] and epoch<0: return
 	if epoch>=0:
 		var p=game.players[id]
@@ -1695,6 +1698,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if failure or (paused and not game.practice): return
 	if life_view.sleeping: return
 	safe07.c=self
+	if action==RollCall.ACTION: RollCall.strike(safe07,id,value,station); return
 	if safe07.handles(action): safe07.perform(id,action,value,station); return
 	if action=="dialogue_begin":
 		if not targets.has(station) or not actions.conversation(station) or not Reach.accessible(game.players[id],targets[station]): return
@@ -1988,6 +1992,9 @@ func dispatch_input(event: InputEvent) -> bool:
 	if _five_day!=null and is_instance_valid(five_day.exchange.view): return five_day.exchange.view.key_input(event)
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
+		if modal_key==RollCall.KEY:
+			var book=panel_body.get_node_or_null("OperatorRoll")
+			if book and book.key_input(event): return true
 		if modal_key=="five_ledger" and five_day.carbon.key_input(event): return true
 		if modal_key==State.Civic.Archive.MODAL:
 			var bench=panel_body.get_node_or_null("PhotoBench")
@@ -2072,6 +2079,9 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not failure and game.pointer.focused and (game.pointer.gameplay() or not actions.talking.is_empty()) and actions.input(event): return true
 	if failure:
 		if not panel.visible or modal_key!="failure": open_panel("failure")
+		elif panel.get_parent().has_node("LostDeparture") and panel.get_parent().get_node("LostDeparture").playing: return true
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_R and panel.get_parent().has_node("LostDeparture"):
+			panel.get_parent().get_node("LostDeparture").play()
 		elif game.authority and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
 			request("retry")
 		return event is InputEventKey
@@ -3870,8 +3880,9 @@ func enter_facility():
 func facility_hold(p,key: String,delta: float) -> bool:
 	return facility_story.hold(p,key,delta) if enabled and not active and is_instance_valid(facility_story) else false
 
-func apply_completed_result(view: Dictionary):
+func apply_completed_result(view: Dictionary,arrival: bool=false):
 	var receipt=Closeout.present(view)
+	receipt.premiere=receipt.premiere and arrival
 	game.state["campaign_closeout"]=receipt
 	game.state.result="success"
 	game.state.result_reason=preload("res://scripts/campaign/five_day_evacuation_checks.gd").departure_story(view)
@@ -3886,5 +3897,5 @@ func record_ending(success: bool,reason: String):
 		if receipt.is_empty(): model.data.erase("facility_closeout")
 		else: model.data["facility_closeout"]=receipt
 		model.save_game()
-		apply_completed_result(model.data)
+		apply_completed_result(model.data,true)
 	else: model.data.stage="facility"; model.save_game()

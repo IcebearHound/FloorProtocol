@@ -4,6 +4,8 @@ extends Control
 const Ink=preload("res://scripts/registry_skin.gd")
 const Pass=preload("res://scripts/campaign/shelter_pass.gd")
 const Print=preload("res://scripts/campaign/archive_print.gd")
+const Backline=preload("res://scripts/campaign/backline_sheet.gd")
+var insert
 const PAPER=Color("e3dcc7")
 const DARK=Color("171b1b")
 const TEAL=Color("92cbbd")
@@ -14,6 +16,7 @@ var film: Control
 var item: Dictionary
 var caption=""
 var serial=""
+var resident_name=""
 var shelter_art: Texture2D
 var crop_center=Vector2.INF
 var photo=false
@@ -50,8 +53,7 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 	elif row.has("plate"):
 		photo=true; still=picture; caption="07 号   /   槐荫照相馆"
 	elif row.entry.has("registration"):
-		# Local identity is intentional. The person who verifies the glass
-		# sees their own duplicate, even if a teammate released the latch.
+		# The two negatives belong to the same admission number for every viewer.
 		var projection=c.game.field_devices.seal.projection
 		negative=projection.source.texture
 		if row.entry.exposed: still=projection.get_texture()
@@ -60,16 +62,22 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 	elif picture:
 		photo=true; still=picture
 		caption="现场近照" if row.reel.kind=="照片" else "发现时的视角"
+	elif row.fact in Backline.KEYS:
+		insert=Backline.new()
+		insert.prepare(row.fact,c.public,c.game.state)
+		texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		accessibility_name=row.entry.text
 	else:
 		var f=c.public.get("five_day",{})
 		var index=preload("res://scripts/campaign/record_index.gd")
 		if row.fact in index.PAPERS or row.fact in index.MARKS:
 			serial=str(c.public.get("code",""))
+			resident_name=c.public.get("replacement",{}).get("name","")
 			if not serial.is_empty() and SHELTER_COPIES.has(row.fact):
 				shelter_art=load("res://assets/safe07/printing/reception/archive.png")
 				texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 				var copy=SHELTER_COPIES[row.fact]
-				accessibility_name="SAFE-07  "+copy[1]+("  S-"+serial if copy[2] else "")
+				accessibility_name="SAFE-07  "+copy[1]+("  "+resident_name+"  S-"+serial if copy[2] else "")
 		elif row.fact in ["exchange_carbon","exchange_101"]:
 			still=preload("res://assets/switchboard/extension07.png")
 			caption="分机  /  07" if row.fact=="exchange_carbon" else "分机  /  101"
@@ -259,7 +267,13 @@ func shelter_copy():
 	slab(Rect2(-207,-116,432,252),Color("00000080"))
 	draw_texture_rect_region(shelter_art,Rect2(-216,-126,432,252),copy[0])
 	if copy[2]:
-		draw_string(Ink.INDEX,Vector2(-204,103),"S-"+serial,HORIZONTAL_ALIGNMENT_CENTER,408,42,Pass.INK)
+		if resident_name.is_empty():
+			draw_string(Ink.INDEX,Vector2(-204,103),"S-"+serial,HORIZONTAL_ALIGNMENT_CENTER,408,42,Pass.INK)
+		else:
+			draw_string(Ink.INDEX,Vector2(-200,104),"S-"+serial,HORIZONTAL_ALIGNMENT_CENTER,143,38,Pass.INK)
+			draw_string(Ink.BODY,Vector2(-50,99),resident_name,HORIZONTAL_ALIGNMENT_CENTER,234,clampi(229/resident_name.length(),14,27),Pass.INK)
+		if item.fact=="morning_stub":
+			draw_string(Ink.BODY,Vector2(91,10),"退 08:22",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Pass.VERMILION)
 
 # Bottom view, not a second photograph. Use the bowl's actual rim colour
 # and the diameter of the single pencil ring on the breakfast prop.
@@ -267,10 +281,10 @@ func bowl_mark():
 	var rim=preload("res://scripts/campaign/opposite_setting.gd").RIM
 	draw_circle(Vector2(10,10),145,Color("00000070"),true,-1,true)
 	draw_circle(Vector2.ZERO,145,rim,true,-1,true)
-	draw_arc(Vector2.ZERO,141,PI,1.83*PI,64,Color("78a09a"),2.,true)
+	draw_arc(Vector2.ZERO,141,PI,1.83*PI,64,Color("7999dc"),2.,true)
 	for i in 30:
 		var t=i/29.
-		draw_circle(Vector2(-8,-11)*t,134-65*t,Color("8c9d91").lerp(Color("f2ebd4"),sqrt(t)),true,-1,true)
+		draw_circle(Vector2(-8,-11)*t,134-65*t,Color("889dc6").lerp(Color("fff6de"),sqrt(t)),true,-1,true)
 	var foot=Vector2(-8,-11)
 	draw_circle(foot,61,Color("b2aea0"),true,-1,true)
 	draw_circle(foot,56,Color("dedac8"),true,-1,true)
@@ -296,6 +310,8 @@ func contact_sheet():
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
 
 func _draw():
+	if insert:
+		insert.render(self); return
 	var area=Rect2(Vector2.ZERO,size)
 	var plan=not photo and item.fact=="five_blueprint"
 	draw_rect(area,Color("1b3850") if plan else Color("101416"))
