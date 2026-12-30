@@ -180,13 +180,45 @@ func stance(origin: Vector3,face: Basis):
 	var turn=Basis.from_euler(Vector3(nod+.015*sin(t*5.3),yaw,.07*test))
 	orient(body.head,frame*torso*turn*socket[body.head].basis.orthonormalized())
 
+# Character_07's fitted hand shares three Index binds. Even the thumb tip
+# follows Index2, so turning the wrist over cannot make an opposing grip.
+# Bend about the centres of the skinned sections, not the dorsal bind line.
+const SECTIONS=[Vector3(0,.047,-.018),Vector3(0,.084,-.024),Vector3(0,.127,-.028)]
+const FOLD=[-.19,-1.29,-1.15]
+
+func receive_handles(arm: Dictionary,weight: float):
+	var pressure=lerpf(.15,1.,take)
+	var parent=Transform3D.IDENTITY
+	for i in SECTIONS.size():
+		var joint=arm.digits[i]
+		var bind=rig.get_bone_rest(joint)
+		var bend=Basis(Vector3.RIGHT,FOLD[i]*pressure)
+		# The small oblique fold seats the thumb on the near orange cap
+		# while the four pads curl over the far edge of the rubber.
+		if i==1: bend=Basis(Vector3.BACK,.09*pressure)*bend
+		var pivot=SECTIONS[i]
+		var fold=Transform3D(bend,pivot-bend*pivot)
+		# Express the wrist-space pivot in the bind parent's frame;
+		# a new sample must never inherit the previous frame's curl.
+		var pose=parent.affine_inverse()*fold*parent*bind
+		if weight<1.: pose=rig.get_bone_pose(joint).interpolate_with(pose,weight)
+		rig.set_bone_pose_position(joint,pose.origin)
+		rig.set_bone_pose_rotation(joint,pose.basis.orthonormalized().get_rotation_quaternion())
+		parent*=bind
+
 func hand(side: String,frame: Basis,point: Vector3,curl: float,face: Basis):
 	var arm=chains[side]
 	var basis=bench.global_basis*frame
-	# In this skin the single three-link index chain also drives the
-	# adjacent fingers. Follow the inside grip as the two handles close.
 	var normal=Vector3(.022,.062,0)
-	if side=="right": normal=Vector3(.019,.023,0).lerp(Vector3(.015,.032,0),bench.tool.closure)
+	var receiving=0.
+	if side=="right":
+		normal=Vector3(.019,.023,0).lerp(Vector3(.015,.032,0),bench.tool.closure)
+		# In grip axes the inside of this palm is -X. Ease back to
+		# the working grip during the lift, before the jaws operate.
+		if arm.digits.size()==3: receiving=1.-move(.68,1.12)
+		if receiving>0.:
+			var scale_factor=world_pose(arm.hand).basis.x.length()
+			normal=normal.lerp(Vector3(-.049,.061,.008)*scale_factor,receiving)
 	arm.contact=normal
 	var goal=bench.to_global(point)-basis*normal
 	reach_with_clavicle(arm,goal)
@@ -200,10 +232,13 @@ func hand(side: String,frame: Basis,point: Vector3,curl: float,face: Basis):
 	var roll=old.slide(axis).signed_angle_to(basis.x.slide(axis),axis)
 	orient(arm.forearm,Basis(axis,roll*.56)*elbow.basis.orthonormalized())
 	orient(arm.hand,basis*arm.local.inverse())
-	for i in arm.digits.size():
-		var bone=arm.digits[i]
-		var angle=([1.29,1.82,.75] if side=="right" else [1.13,1.52,.6])[i]*curl
-		orient(bone,Basis(-basis.z,angle)*world_pose(bone).basis.orthonormalized())
+	if receiving<1.:
+		for i in arm.digits.size():
+			var bone=arm.digits[i]
+			if receiving>0.: rig.reset_bone_pose(bone)
+			var angle=([1.29,1.82,.75] if side=="right" else [1.13,1.52,.6])[i]*curl
+			orient(bone,Basis(-basis.z,angle)*world_pose(bone).basis.orthonormalized())
+	if receiving>0.: receive_handles(arm,receiving)
 	arm.error=wrist.origin.distance_to(goal)
 	hand_error=maxf(hand_error,arm.error)
 
@@ -219,10 +254,8 @@ func _process_modification_with_delta(_delta: float):
 	stance(origin,face)
 	var draw=beat(CATCH_AT,.58,.64,1.16)
 	var greet=origin+face*Vector3(-.129,1.382-.057*draw,.318-.084*draw)
-	# The thumb in this skin is part of the wrist, not a separate chain.
-	# Roll the thumb edge and inside of the curled fingers towards the
-	# customer instead of showing the broad back of a clenched fist.
-	var early=face*Basis.from_euler(Vector3(-1.34,.29,.13*draw))*Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
+	# Keep the presenting edge visible with the wrist in line with the arm.
+	var early=face*Basis.from_euler(Vector3(-1.24,.29,.13*draw))*Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
 	var catch=Transform3D(early,greet-early*Tool.GRIP)
 	var raised=Transform3D(bench.tray.basis*Basis(Vector3.RIGHT,-.81),Vector3(.147,.25,.57))
 	var tool=catch.interpolate_with(raised,move(.55,2.04)).interpolate_with(tool_goal,move(2.4,3.35))
