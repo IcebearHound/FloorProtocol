@@ -1,5 +1,9 @@
 # 资产与许可
 
+## 槐荫驿站 · 101 留站灯
+
+第一天柜台与餐桌上的红提灯（`assets/fieldwork/night_post_101.glb`）改编自 [Night Post 夜邮提灯 1.0.0](https://axis-godot.fondsnipe131072.chatgpt.site/lantern/)，保留活动提梁、偏焰和邮徽，调整漆面并加装 101 号牌。基础模型与贴图为 Rajil Jose Macatangay 的 [Lantern 01](https://polyhaven.com/a/Lantern_01)（Poly Haven，CC0）。夜邮新增部分按[游戏与教学许可](licenses/Night-Post-1.0.0.txt)随游戏使用，不单独分发。
+
 ## 角色动作 · 100STYLE
 
 玩家和人形 NPC 的动作库（`assets/motion/100style.tres`）改编自 **The 100STYLE Dataset - Ian Mason**（[作者与作品页](https://www.ianxmason.com/100style/) · [原始 BVH](https://zenodo.org/records/8127870) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。截取静止、前后走跑、左右侧移、双脚跳和风格动作，转换坐标和单位，消除整段位移，混合、重采样、对齐脚步并适配角色骨架。平衡车、摩托前后座和车厢坐姿用这些片段的重心和上身动作配合游戏内支撑点制作。未附原始 BVH。随包署名见 `licenses/100STYLE-CC-BY-4.0.txt`。

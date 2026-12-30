@@ -1,0 +1,39 @@
+NIGHT POST   /   夜邮提灯                                      1.0.0
+Game and teaching licence   ·   游戏与教学许可
+
+The Night Post additions include the moving handle, flame, painted finish,
+mail emblem, Godot components, example room, presets, icons and documentation.
+You may use and modify these additions for games and teaching, including
+commercial games and courses. You may ship them as integrated parts of those
+works and show them in your game's screenshots and trailers. Credit is welcome
+but optional. For editable standalone copies, direct teammates and learners
+to the download page. Do not sell, repackage or redistribute the kit or its
+original additions as a separate asset, source pack or template. No rights to
+other games, brands, music, customer work or endorsements are included.
+
+夜邮新增的可动提梁、火焰、漆面、邮徽、Godot 组件、灯房、预设、图标和手册，
+可以修改并用于游戏与教学，包括商业游戏和收费课程。可以作为这些作品的组成部分交付，
+也可以在游戏截图和预告里展示。署名自愿。队友和学员需要单独的可编辑原件时，
+请让他们从发布页自行下载。请勿把套件或新增部分改名转卖、重新打包或单独分发为
+素材包、源码商品或模板。本许可不含其他游戏、品牌、音乐、客户项目或背书。
+
+Original upstream material keeps its own terms, without the restrictions above.
+上游原件继续按各自原许可使用，不受上述限制。
+
+Lantern 01   /   Rajil Jose Macatangay • Poly Haven
+Base lantern and PBR surface textures   /   灯体基础模型和表面贴图
+https://polyhaven.com/a/Lantern_01
+https://polyhaven.com/license
+CC0 1.0 Universal   https://creativecommons.org/publicdomain/zero/1.0/
+
+Production   /   制作
+AI-assisted asset adaptation, scripting, text and technical validation.
+Web previews and inventory icons are renders of the model. The accessory and
+its script are separate from the engine. The Godot executable is not included.
+AI 辅助改造道具、编写代码和文案并进行技术验证。网页预览与图标来自模型实渲。
+套件不含 Godot 可执行程序。发布自己的游戏时请另行保留引擎所需声明。
+https://godotengine.org/license/
+
+Releases and help   /   版本与帮助
+https://axis-godot.fondsnipe131072.chatgpt.site/lantern/
+https://axis-godot.fondsnipe131072.chatgpt.site/lantern/guide.html#help

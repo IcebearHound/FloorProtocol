@@ -7,6 +7,8 @@ const Carton=preload("res://scripts/campaign/post_carton.gd")
 const Balance=preload("res://scripts/campaign/dispatch_balance.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Sack=preload("res://scripts/campaign/bakery_sack.gd")
+const Lamp=preload("res://scripts/campaign/night_post_lamp.gd")
+var lamp: Lamp
 var gift: Node3D
 var second: Node3D
 var balance=Balance.new()
@@ -20,6 +22,7 @@ var release=-1.
 var last_slide=0.
 
 func reset():
+	clear_lamp()
 	if is_instance_valid(gift): gift.queue_free()
 	gift=null; second=null
 	if is_instance_valid(clerk): clerk.close_shift()
@@ -32,6 +35,32 @@ func reset():
 	offered=0.
 	release=-1.
 	last_slide=0.
+
+func clear_lamp():
+	if is_instance_valid(lamp):
+		lamp.hide()
+		lamp.queue_free()
+	lamp=null
+
+func post_light(c,boxed: bool):
+	if c.public.five_day.event!="D1-02" or not is_instance_valid(counter):
+		if lamp!=null: clear_lamp()
+		return
+	if not is_instance_valid(lamp) or lamp.get_parent()!=counter:
+		clear_lamp()
+		lamp=Lamp.new()
+		counter.add_child(lamp)
+		lamp.position=Vector3(-.263,.002,.258)
+		lamp.counter_sign()
+	# Confirming the digits doesn't take the carton off the scale. The
+	# handle drops only with the pan's rebound, never on a later G / E.
+	if boxed:
+		if lamp.raised!=1.: lamp.pose(1.,1.)
+		return
+	if lamp.raised<=0.: return
+	var age=release if release>=0. else 1.
+	lamp.pose(1.-smoothstep(.07,.43,age),1.-smoothstep(.03,.19,age),1.)
+	if lamp.raised<=0.: lamp.snuff(c.game.sound)
 
 func shift(c):
 	var courier=c.household_view.courier
@@ -105,6 +134,7 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 		var at=counter.to_local(owner.global_position)
 		here=at.z>-.12 and at.length_squared()<6.76
 	timing(holder,ready,here,is_instance_valid(owner) and owner.inventory.equipped=="parcel",delta)
+	post_light(c,ready or pending!=0)
 	if not is_instance_valid(clerk): return
 	var extra=c.five_day.delivery.station_parcel
 	var loaded=hold_for_pickup(c,extra)

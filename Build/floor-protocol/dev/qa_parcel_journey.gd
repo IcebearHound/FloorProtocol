@@ -24,6 +24,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.aim()=="parcel_desk" and not w.physical_sources.has("D1-02/parcel/parcel"),"one carton and an unobstructed collection sheet"): return false
 		var terminal=c.map.get_node_or_null("Dispatch/Counter/Readout")
 		if not check(is_instance_valid(terminal) and terminal.text==c.public.five_day.codes.parcel,"counter confirms today's actual SMS digits"): return false
+		var light=w.dispatch.lamp
+		if not check(is_instance_valid(light) and light.pool.visible and light.flame.visible and light.raised==1.,"101 is waiting; the post lamp stands lit beside the reader"): return false
 		p.pitch=.07; await step(5)
 		await capture_endpoint("branch")
 		await aim(c.targets.parcel_desk)
@@ -38,6 +40,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not taken:return false
 		if not check(terminal.text.is_empty() and not is_instance_valid(w.counter_box),"no phantom pickup left on the scale"):return false
 		p.pitch=-.14; await step(12)
+		if not check(not light.pool.visible and not light.flame.visible and light.raised==0. and light.get_parent()==terminal.get_parent(),"lifting the parcel snuffs the lamp and leaves it at the post"): return false
 		var e=p.equipment
 		await capture_endpoint("grip")
 		if not check(box==w.parcel and e.push.active and e.push.targets.size()==2,"both hands take the same parcel"): return false
@@ -48,6 +51,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.aim()=="five_cargo" and box.visible and not w.carrying(c.public,p.peer_id) and not c.handbook.quickbar.text.contains("放下包裹"),"G releases one sealed box at the real pickup area"): return false
 		key(KEY_E); key(KEY_E,false); await step(40)
 		if not check(w.carrying(c.public,p.peer_id) and box==w.parcel and box.visible and p.inventory.equipped=="parcel","E recovers the same object"): return false
+		if not check(w.dispatch.lamp==light and not light.pool.visible,"a dropped handoff never relights the post"): return false
 		return true
 	if task_id=="pressure":
 		if not await walk("aunt_junction",point("aunt_junction")):return false
@@ -60,7 +64,33 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		return await super.physical(task_id,false)
 	var ok=await super.physical(task_id,move_to_station)
 	if ok and task_id=="store":
-		await step(38)
-		await capture_endpoint("table")
+		p.yaw+=PI
+		await step(112)
 		if not check(w.parcel.visible and w.parcel.position.distance_to(w.station_target("parcel_shelf").global_position-c.ORIGIN)<.002,"same closed box rests on the table"): return false
+		return await post_receipt(w)
 	return ok
+
+func post_receipt(w) -> bool:
+	var scene=w.air.other.stage
+	if not check(c.public.five_day.event=="D1-03" and is_instance_valid(scene) and scene.shared.get("at",0.)<0. and not c.model.has_fact("five_night_post"),"looking away leaves the third tap unanswered"): return false
+	var visual=DisplayServer.get_name()!="headless"
+	if visual and not check(scene.mounted and scene.lamp.pool.visible and scene.get_parent()==w.parcel and scene.receipt.rotation.x>1.5 and not is_instance_valid(w.dispatch.lamp),"one relit lamp, face-down slip, same table carton"): return false
+	for mark in [scene.GLASS,scene.INK]:
+		var ray=w.parcel.to_global(mark)-p.camera.global_position
+		p.yaw=atan2(-ray.x,-ray.z)
+		p.pitch=atan2(ray.y,Vector2(ray.x,ray.z).length())
+		if mark==scene.GLASS:
+			await step(44)
+			if not check(scene.shared.at>=0. and not c.model.has_fact("five_night_post"),"the knock precedes reading the label"): return false
+			await capture_endpoint("night-post-palm")
+		else:
+			await step(89)
+	var code=c.public.five_day.codes.parcel
+	var note=c.public.evidence.get("five_night_post",{}).get("text","")
+	if not check(code in note and "代领人" in note and not c.public.five_day.done.has("ask") and w.moving_parcel.collision_layer==0,"the shared receipt uses today's digits without answering the door or unlocking the box"): return false
+	if visual:
+		if not check(scene.lamp.raised==1. and scene.receipt.rotation.x<0. and code in scene.receipt.get_node("PickupCode").text,"the actual numbered slip is upright under the same handle"): return false
+		await capture_endpoint("table")
+	var first=scene.shared.at
+	await step(48)
+	return check(first==scene.shared.at and first==c.public.five_day.world.cargo.post_at,"staring cannot retrigger the strike; the same instant is saved with the carton")

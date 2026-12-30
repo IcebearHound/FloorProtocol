@@ -3,6 +3,7 @@ extends RefCounted
 ## exactly one encounter; remove it on route changes, retries and teardown.
 const STOPS={
 	"D1-02":preload("res://scripts/campaign/parcel_tenant.gd"),
+	"D1-03":preload("res://scripts/campaign/night_post_receipt.gd"),
 	"D1-04":preload("res://scripts/campaign/wrong_extension.gd"),
 	"D1-05":preload("res://scripts/campaign/wrong_extension.gd"),
 	"D2-01":preload("res://scripts/campaign/second_exposure.gd"),
