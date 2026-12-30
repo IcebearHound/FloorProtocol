@@ -119,6 +119,35 @@ func dialogue():
 	for i in 6: await process_frame
 	c.free()
 
+func visitor_desk():
+	# The night desk speaks directly through a positional voice. A reply
+	# from the register uses the same emitter but never the visitor's jaw.
+	var voice=Speech.Voice.new()
+	voice.positional=true
+	voice.emitter=weakref(actor)
+	voice.voice_position=actor.global_position+Vector3.UP*1.5
+	view.add_child(voice)
+	var greeting="你好，我来赴约。证件放这儿吗？"
+	var names=[]
+	for skin in [Residents.SKINS[2],Residents.SKINS[1],Residents.SKINS[5],Residents.SKINS[0]]:
+		var variant=Speech.Voice.name_for_skin("来访员工",skin)
+		var clip=Speech.Voice.lookup(variant,greeting)
+		check(clip.get("name")==variant and voice.play_line(variant,greeting),"visitor voice "+variant)
+		check(voice.visitor_lips and voice.visitor_lips.current==actor.detailed_face,"visitor skin "+skin)
+		if variant not in names: names.append(variant)
+	check(names.size()==4,"four distinct visitor voices")
+	var opened=false
+	for i in 300:
+		await process_frame
+		var sample=actor.detailed_face.get_instance_shader_parameter(&"speech")
+		if sample is Vector2 and sample.x>.16:
+			opened=true
+			break
+	check(opened,"night greeting follows its own playback head")
+	check(voice.play_line("值班登记","登记册记载：041 / 配电检修；本班有效尾号为偶数。"),"register recording exists")
+	check(not voice.visitor_lips and actor.detailed_face.get_instance_shader_parameter(&"speech")==Vector2.ZERO,"register never borrows the visitor's face")
+	voice.free()
+
 func run():
 	preload("res://scripts/sound.gd").ensure_buses()
 	root.unfocusable=true
@@ -193,6 +222,7 @@ func run():
 	camera.position=Vector3(0,1.69,.84); camera.look_at(Vector3(0,1.662,.13)); camera.fov=25.
 	await photo("neutral")
 	await dialogue()
+	await visitor_desk()
 	view.free()
 	print("PORTRAIT_OK" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)

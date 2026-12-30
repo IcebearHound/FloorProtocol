@@ -13,6 +13,7 @@ var player
 var positional=false
 var voice_position=Vector3.ZERO
 var emitter: WeakRef
+var visitor_lips
 var pending_path=""
 var in_point=0.
 var ticket=0
@@ -79,6 +80,7 @@ func _process(_delta):
 	if not positional or emitter==null: return
 	var actor=emitter.get_ref()
 	if is_instance_valid(actor): player.global_position=actor.global_position+Vector3.UP*1.5
+	if visitor_lips: visitor_lips.follow(self,actor)
 
 func play_recording(clip: AudioStream):
 	stop()
@@ -104,7 +106,14 @@ func play_line(name_tag: String,value: String) -> bool:
 	var path=recording(entry)
 	if path=="" or not ResourceLoader.exists(path): return false
 	in_point=float(entry.get("in_point",0.))
-	return _load_single(path)
+	if not _load_single(path): return false
+	# Night reception uses the positional textbox directly, without the
+	# campaign transcript. The register speaks through the same box, but
+	# only the visitor's four voice variants belong to this face.
+	if positional and emitter!=null and (name_tag=="来访员工" or name_tag.begins_with("来访员工 · ")):
+		visitor_lips=preload("res://scripts/dialogue/articulation.gd").new()
+		visitor_lips.begin(entry,emitter.get_ref())
+	return true
 
 func _next_request() -> int:
 	# One never-reused namespace for both single clips and sequence pieces.
@@ -161,6 +170,9 @@ func _begin(stream):
 	player.stream=stream; player.play(in_point)
 
 func ended():
+	if visitor_lips:
+		visitor_lips.clear()
+		visitor_lips=null
 	active=false
 	if counted: counted=false; active_players=maxi(0,active_players-1)
 

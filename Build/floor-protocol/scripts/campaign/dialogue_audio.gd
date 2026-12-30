@@ -135,7 +135,7 @@ func update_origin():
 	if current.is_empty() or not is_instance_valid(current_voice):
 		if not articulation.track.is_empty(): articulation.clear()
 		return
-	if not current.has("voice_source"):
+	if current.get("voice_source","")=="":
 		# Service-counter lines predate explicit source keys. Their audio
 		# emitter is a weak reference to the assigned worker, never the caller.
 		if not articulation.track.is_empty():
