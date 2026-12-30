@@ -361,6 +361,17 @@ func select_save_path(path: String):
 # Only a priority hint. The authoritative pose still goes through migration,
 # a physics sync and the normal collision / refuge checks on activation.
 var entry_focus: Variant=null
+var entry_passenger=false
+
+func remember_entry(saved):
+	entry_focus=focus_for(saved)
+	entry_passenger=false
+	if not saved or saved.data.get("stage","")!="home": return
+	var story=saved.data.get("five_day",{})
+	match story.get("event",""):
+		"D1-05": entry_passenger=not story.get("done",{}).has("rest") and not saved.has_fact("five_borrowed_floor")
+		"D3-03": entry_passenger=not story.get("done",{}).has("gather") and not saved.has_fact("five_borrowed_stop")
+
 func focus_for(saved) -> Variant:
 	if saved==null or saved.data.get("stage","")!="home": return null
 	var member=saved.data.get("members",{}).get(game.reconnect_token.sha256_text(),{})
@@ -403,10 +414,9 @@ func startup(force_residential: bool=false) -> bool:
 	if not force_residential:
 		# The menu only predicts where Continue will land. The button still validates the actual save.
 		var saved=resume_reader()
-		entry_focus=null
-		if saved.load_game():
-			if saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]: return false
-			entry_focus=focus_for(saved)
+		var loaded=saved.load_game()
+		remember_entry(saved if loaded else null)
+		if loaded and (saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]): return false
 	generation+=1
 	var ticket=generation
 	integrated_pipelines=not Cache.recording and background_pipelines() and RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
@@ -670,6 +680,14 @@ func prepare_player_avatar() -> Node3D:
 	avatar.hide(); avatar.process_mode=Node.PROCESS_MODE_DISABLED
 	prepared_map.add_child(avatar)
 	avatar.build(false,role,skin)
+	# The same passenger appears on the stair and on Night 07. A direct
+	# resume can miss every earlier encounter that compiled its materials.
+	# Borrow the hidden avatar's one frame, never the live street or roster.
+	if entry_passenger and background_pipelines() and not Cache.recording:
+		var passenger=load("res://scripts/campaign/airless.gd").new()
+		avatar.add_child(passenger)
+		passenger.build(1)
+		if "--profile-loading" in OS.get_cmdline_user_args(): print("ENTRY_PASSENGER prepared")
 	# The probe dies next frame. Pin only its immutable mesh, so loading
 	# the same outfit for the real player hits ResourceLoader's cache.
 	prepared_player_detail=avatar.detailed_face.mesh if is_instance_valid(avatar.detailed_face) else null
@@ -990,7 +1008,7 @@ func begin(resume: bool=false):
 		if saved.data.stage in RECEPTION: path=SCENES[1]
 		facility=saved.data.stage=="facility"
 		resume_prepared=not facility and path==SCENES[0] and saved.FiveDay.active(saved.public_view())
-	entry_focus=focus_for(saved)
+	remember_entry(saved)
 	if (facility or path!=SCENES[0]) and (preloading or startup_complete):
 		# A different slot may have started a speculative street. Invalidate
 		# its callbacks now; drain its reads below before binding this save.
