@@ -224,6 +224,7 @@ func run():
 		if phase=="quality":
 			check(work!=null and work.done and work.report.status=="owner_exit" and work.report.retained_nodes==0 and work.report.retained_materials==0,"quality work releases staged nodes and materials on map exit")
 		check(loading.generation!=ticket and not loading.preloading and not loading.foreground_claimed and not loading.busy and loading.pending_requests.is_empty(),"old ticket and reads retired: "+phase)
+		check(loading.prepared_player_detail==null,"cancel releases the probe outfit: "+phase)
 		check(not is_instance_valid(partial) and not is_instance_valid(loading.prepared_map) and not is_instance_valid(loading.staging_view) and not game.campaign.active,"cancel discards partial map: "+phase)
 		check(Engine.max_fps==60 and not root.disable_3d and not game.ui_block and not loading.visible and game.phase=="menu","cancel restores presentation: "+phase)
 		var camera=game.campaign.handbook.phone.camera_app

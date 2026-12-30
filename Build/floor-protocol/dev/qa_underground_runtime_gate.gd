@@ -46,8 +46,40 @@ func run():
 		world.false_platform.portal_original={"node":wall}; world.prepare_underground_occlusion()
 		group=story.get_node("OriginalUndergroundOcclusion")
 		check(group.get_child_count()==0 and wall.visibility_range_end==130,"actual runtime helper excludes controller-retired generic portal source")
+		group.free()
+		check_station_tiles(world,story,underground)
 	else:
 		check(not story.has_node("OriginalUndergroundOcclusion") and wall.visibility_range_end==130,"other renderer keeps its original geometry distance path")
 	root.use_occlusion_culling=old_occlusion; map.free(); world=null; context=null
 	var report={"checks":checks,"failures":failures,"renderer":renderer,"scope":"Installation on a known wall, viewport opt-out, original portal exclusion and restoration of the wall distance on removal."}
 	FileAccess.open(output,FileAccess.WRITE).store_string(JSON.stringify(report,"\t")); print("UNDERGROUND_RUNTIME_GATE ",JSON.stringify(report)); quit(0 if failures.is_empty() else 1)
+
+func check_station_tiles(world,story,underground):
+	# Two siblings share a reflected, double-sided B10 finish. The real
+	# St_02 opening and a moving ancestor must not become solid occluders.
+	var platform=Node3D.new(); platform.name="B10"; underground.add_child(platform)
+	var mat=StandardMaterial3D.new(); mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var mesh=ArrayMesh.new()
+	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3(4,0,0),Vector3(0,3,0)])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	mesh.surface_set_material(0,mat)
+	var tiles=[]
+	for key in ["St","St_01","St_02"]:
+		var tile=MeshInstance3D.new(); tile.name=key; tile.mesh=mesh
+		tile.visibility_range_end=80
+		platform.add_child(tile)
+		tile.transform=Transform3D(Basis.from_scale(Vector3(-1,1,1)),Vector3(6,0,tiles.size()))
+		tiles.append(tile)
+	var door=Node3D.new(); door.name="PassengerGate"; platform.add_child(door)
+	var panel=MeshInstance3D.new(); panel.mesh=mesh; panel.visibility_range_end=80; door.add_child(panel)
+	world.prepare_underground_occlusion()
+	var group=story.get_node("OriginalUndergroundOcclusion")
+	check(group.get_child_count()==1,"two walls share a single occlusion cell")
+	if group.get_child_count()==1:
+		var shape=group.get_child(0).occluder
+		check(shape.vertices==PackedVector3Array([Vector3(6,0,0),Vector3(6,3,0),Vector3(2,0,0),
+			Vector3(6,0,1),Vector3(6,3,1),Vector3(2,0,1)]) and shape.indices==PackedInt32Array([0,1,2,3,4,5]),"non-indexed station triangles retain reflected winding and order")
+	check(tiles[0].visibility_range_end==0 and tiles[1].visibility_range_end==0 and tiles[2].visibility_range_end==80 and panel.visibility_range_end==80,"portal and moving gate keep their own distance rules")
+	group.free()
+	check(tiles[0].visibility_range_end==80 and tiles[1].visibility_range_end==80,"both station distances restored")

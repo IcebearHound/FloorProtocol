@@ -320,7 +320,16 @@ func run():
 	var meals=preload("res://scripts/campaign/counter_meals.gd")
 	var ground=preload("res://scripts/campaign/duty_vehicle.gd")
 	var air=preload("res://scripts/campaign/airlift_rig.gd")
-	package.entry_props={"dishes":meals.dishes.duplicate(),"bites":meals.bites.duplicate(),
+	# Store the same immutable castings used by the hands and inventory.
+	# No holder, label, battery state or active light belongs to the package.
+	var gear=preload("res://scripts/campaign/issued_gear.gd")
+	gear.create("badge").free()
+	gear.create("terminal").free()
+	var bank=preload("res://scripts/powerbank_model.gd")
+	bank.create().free()
+	var kit={"badge":gear.castings.badge,"terminal":gear.castings.terminal,"standby":gear.standby,
+		"bank":bank.mesh,"beam":preload("res://scripts/campaign/beam_optics.gd").reflector()}
+	package.entry_props={"kit":kit,"dishes":meals.dishes.duplicate(),"bites":meals.bites.duplicate(),
 		"pizza":meals.Slice.Oven.portions.duplicate(),"motors":ground.motors.duplicate(),"rotor":air.engine()}
 	var texture_snapshot=preload("res://dev/startup_texture_snapshot.gd").new()
 	texture_snapshot.freeze(package)

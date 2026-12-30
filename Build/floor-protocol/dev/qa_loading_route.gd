@@ -126,6 +126,14 @@ func verify_fittings(loader,map: Node3D):
 			check(meals.portion(key,false)==props.dishes[key] and meals.portion(key,true)==props.bites[key],"reuse both meshes: "+key)
 		for after in [false,true]:
 			check(meals.portion("pizza",after) in props.pizza.values(),"reuse baked pizza portion")
+	if prepared and check(props.has("kit"),"street includes the starter kit"):
+		var kit=props.kit
+		var items=game.local_player.equipment.items
+		check(items.badge.get_node("Casting").mesh==kit.badge and items.terminal.get_node("Casting").mesh==kit.terminal,"player reuses the two issued castings")
+		check(items.terminal.get_node("Standby").mesh==kit.standby and kit.standby.material.albedo_texture.get_width()>0,"terminal retains its standby display")
+		check(items.powerbank.get_node("Aluminium").mesh==kit.bank,"player reuses the bank mesh")
+		check(load("res://scripts/campaign/beam_optics.gd").reflector()==kit.beam and kit.beam.get_size()==Vector2(192,192),"player reuses the full reflector")
+		check(loader.prepared_player_detail==null,"handoff releases the probe outfit")
 	var matches=[["Buildings/HouseA/ReadingRoom",patterns.linen],["Buildings/NPCResidence/Floor1/Unit101/Living",patterns.flats[101].living],["Dispatch",patterns.counters.B07.faces]]
 	if patterns.counters.B07.has("depot"):
 		matches.append(["Buildings/B07/Depot/Storefront",patterns.counters.B07.depot.front])

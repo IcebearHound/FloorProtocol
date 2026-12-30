@@ -63,6 +63,7 @@ var FRAME_BUDGET_US: int:
 var incremental_scene=load("res://scripts/campaign/incremental_scene.gd").new()
 var preparation_save_attempts=0
 var player_motion_warmed=false
+var prepared_player_detail: Mesh
 var integrated_pipelines=false
 var shadow_mode_submitted=false
 var equipment_profile=[]
@@ -563,6 +564,7 @@ func prepare_runtime(ticket: int) -> bool:
 		meals.bites.merge(props.bites)
 		meals.Slice.Oven.portions.merge(props.pizza)
 		install_motors(props)
+		if props.has("kit"): install_kit(props.kit)
 	# Legacy/source layouts use the same accessors. Hits are dictionary
 	# lookups; misses still finish before the first mouth contact.
 	var slice_start=Time.get_ticks_usec()
@@ -641,6 +643,9 @@ func prepare_player_avatar() -> Node3D:
 	avatar.hide(); avatar.process_mode=Node.PROCESS_MODE_DISABLED
 	prepared_map.add_child(avatar)
 	avatar.build(false,role,skin)
+	# The probe dies next frame. Pin only its immutable mesh, so loading
+	# the same outfit for the real player hits ResourceLoader's cache.
+	prepared_player_detail=avatar.detailed_face.mesh if is_instance_valid(avatar.detailed_face) else null
 	# Keep the immutable animation cache, without transferring live skeleton/
 	# renderer instances into a new player hierarchy after a lighting draw.
 	player_motion_warmed=true
@@ -1219,6 +1224,19 @@ class HandsetPass:
 		await loading.game.campaign.handbook.phone.warmup(loading,ticket,true)
 		done=true
 		if loading.generation==ticket: trace.mark("handset")
+
+# Keep the exact player-built holders, labels and per-instance charge
+# indicators. Only their shared, deterministic surfaces come from the index.
+func install_kit(kit: Dictionary):
+	var gear=load("res://scripts/campaign/issued_gear.gd")
+	if not gear.castings.has("badge"): gear.castings.badge=kit.badge
+	if not gear.castings.has("terminal"):
+		gear.castings.terminal=kit.terminal
+		gear.standby=kit.standby
+	var bank=load("res://scripts/powerbank_model.gd")
+	if not bank.mesh: bank.mesh=kit.bank
+	var optics=load("res://scripts/campaign/beam_optics.gd")
+	if not optics.image: optics.image=kit.beam
 
 func install_motors(props: Dictionary):
 	var ground=load("res://scripts/campaign/duty_vehicle.gd")
@@ -1851,6 +1869,7 @@ func relocate_prepared_map(result: Node3D):
 	if is_instance_valid(sensor): sensor.rebind_prepared_world(result)
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func discard_map():
+	prepared_player_detail=null
 	page_positions.clear()
 	prepared_initial={}; activating_prepared=false
 	if is_instance_valid(prepared_map):

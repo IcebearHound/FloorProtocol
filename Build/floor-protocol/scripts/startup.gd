@@ -57,6 +57,7 @@ var progress: ProgressBar
 var closing=false
 var first_frame: Signal
 var read_job: ScriptBatch
+var media_job: ScriptBatch
 var service_fault=""
 var service_cancelled=false
 var game: Node
@@ -144,6 +145,7 @@ func close():
 	# not drawn, disarm the read instead of waiting for an invisible frame.
 	if not first_frame.is_null() and first_frame.is_connected(start): first_frame.disconnect(start)
 	if read_job: read_job.cancel()
+	if media_job: media_job.cancel()
 	if DisplayServer.get_name()!="headless":
 		if not game and OS.get_name()=="Windows":
 			card.set_process(false)
@@ -186,7 +188,6 @@ func read_content(scripts: ScriptBatch) -> String:
 	var pending=""
 	var requested_at=0
 	var files=[INTERACTIONS,ROOM]+MEDIA
-	var art: ScriptBatch
 	var validation=-1
 	var clips: ScriptBatch
 	var clips_ready=false
@@ -202,7 +203,7 @@ func read_content(scripts: ScriptBatch) -> String:
 		if closing or not fault.is_empty():
 			if not closing: scripts.cancel()
 			if clips: clips.cancel()
-			if art: art.cancel()
+			if media_job: media_job.cancel()
 			if compiled and pending.is_empty() and not clips: break
 		elif pending.is_empty():
 			if media_done<files.size():
@@ -212,9 +213,9 @@ func read_content(scripts: ScriptBatch) -> String:
 					# graph's media. No script, scene or live node on this reader.
 					var menu=resources[INTERACTIONS]
 					if menu is MenuData and not menu.boot_media.is_empty():
-						art=ScriptBatch.new()
-						art.read_ahead=true
-						if art.start(Array(menu.boot_media))!=OK: art=null
+						media_job=ScriptBatch.new()
+						media_job.read_ahead=true
+						if media_job.start(Array(menu.boot_media))!=OK: media_job=null
 				var resident=ResourceLoader.get_cached_ref(path)
 				if resident:
 					resources[path]=resident
@@ -268,18 +269,22 @@ func read_content(scripts: ScriptBatch) -> String:
 		var media=clips.progress() if clips else (1. if clips_ready else 0.)
 		progress.value=maxf(progress.value,(READ_END-10.)*done/SCRIPTS.size()+5.*room+5.*media)
 		await get_tree().process_frame
-	if art:
-		# Don't put speculative reads on the critical path. Drain at most
-		# the current resource, even on cancel or a failed main read.
-		art.cancel()
-		while not art.collect(resources): await get_tree().process_frame
-		if profiling: print("BOOT_MEDIA files=",art.count())
 	if validation>=0:
 		if not closing:
 			caption.text="核对物件清单"; progress.value=READ_END
 		while not WorkerThreadPool.is_task_completed(validation): await get_tree().process_frame
 		WorkerThreadPool.wait_for_task_completion(validation)
 	return fault
+
+# The ordered manifest covers both SCRIPTS and SERVICES. Keep the same
+# media reader through desk assembly instead of cancelling it halfway.
+# At the last consumer, drain only the current file, never leftover hints.
+func finish_media():
+	if not media_job: return
+	media_job.cancel()
+	while not media_job.collect(resources): await get_tree().process_frame
+	if profiling: print("BOOT_MEDIA files=",media_job.count())
+	media_job=null
 
 func finish_services() -> bool:
 	# The first gameplay consumer is the HUD. Join before creating it, not
@@ -292,6 +297,7 @@ func finish_services() -> bool:
 	while not read_job.collect(resources):
 		progress.value=lerpf(DESK_END,SERVICES_END,read_job.progress())
 		await get_tree().process_frame
+	await finish_media()
 	if profiling: print("BOOT_SERVICE_WAIT_MS ",(Time.get_ticks_usec()-at)/1000.)
 	service_fault=read_job.fault
 	read_job=null
@@ -308,13 +314,16 @@ func start():
 	if closing: return
 	read_job=ScriptBatch.new()
 	var fault=await read_content(read_job)
-	read_job=null
-	if closing: get_tree().quit(); return
-	if not fault.is_empty(): failed(fault); return
-	await step("打开值班室",86)
-	if closing: get_tree().quit(); return
+	# Keep read_job assigned across the handoff: close() must let this
+	# coroutine join the media worker even during the frame between jobs.
+	if not closing and fault.is_empty(): await step("打开值班室",86)
+	if closing or not fault.is_empty():
+		await finish_media()
+		read_job=null
+		failed(fault); return
 	read_job=ScriptBatch.new()
 	if read_job.start(SERVICES,profiling)!=OK:
+		await finish_media()
 		read_job=null
 		failed(SERVICES[0]); return
 	game=resources[MAIN].instantiate()

@@ -25,6 +25,18 @@ class UndergroundOcclusionGroup extends Node3D:
 		for row in original_ranges:
 			var source=row[0].get_ref()
 			if is_instance_valid(source): source.visibility_range_end=row[1]; source.visibility_range_end_margin=row[2]
+
+	# Share the ancestor walk between siblings, but scope the result to
+	# this build: the next visit can have different doors and train parts.
+	func moving_branch(node: Node,blocked: Dictionary) -> bool:
+		if blocked.has(node): return blocked[node]
+		var tag=str(node.name).to_lower()
+		var moving=node.get_script()!=null or node.get_meta("hinge",false) or node is CharacterBody3D or node is RigidBody3D \
+			or "door" in tag or "gate" in tag or "shutter" in tag or "hatch" in tag or "cover" in tag or "train" in tag or "subway" in tag
+		if not moving: moving=moving_branch(node.get_parent(),blocked)
+		blocked[node]=moving
+		return moving
+
 	func build(map: Node3D,excluded: Array):
 		station=map
 		sky=map.get_node_or_null("Sun") as DirectionalLight3D
@@ -32,28 +44,28 @@ class UndergroundOcclusionGroup extends Node3D:
 		var source=map.get_node_or_null("Underground")
 		if source==null: return
 		var groups={}; var inverse=global_transform.affine_inverse()
+		var blocked={}
+		for node in excluded: blocked[node]=true
+		blocked[map]=false
 		var platform=source.get_node_or_null("B10")
 		for mesh in source.find_children("*","MeshInstance3D",true,false):
 			if not mesh.mesh or mesh.skin or not mesh.is_visible_in_tree() or (mesh.layers&1)==0: continue
 			if mesh.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
 			if mesh.transparency!=0 or mesh.visibility_range_begin!=0:
 				continue
-			var parent: Node=mesh; var moving=false
-			while parent!=map:
-				var name=str(parent.name).to_lower()
-				if parent in excluded or parent.get_script()!=null or parent.get_meta("hinge",false) or parent is CharacterBody3D or parent is RigidBody3D or ["door","gate","shutter","hatch","cover","train","subway"].any(func(word): return word in name): moving=true; break
-				parent=parent.get_parent()
-			if moving: continue
-			var pose=inverse*mesh.global_transform
+			var pose: Transform3D=inverse*mesh.global_transform
 			# The imported B10 shell uses reflected coordinates. Only the fixed
 			# double-sided station tiles are safe; St_02 opens a real passage,
 			# and the shadow-only copies include the train before it moves.
-			var mirror=pose.basis.determinant()<0.
-			if is_zero_approx(pose.basis.determinant()): continue
+			var determinant=pose.basis.determinant()
+			var mirror=determinant<0.
+			if is_zero_approx(determinant): continue
 			if mirror and (mesh.get_parent()!=platform or str(mesh.name) not in ["St","St_01","St_03","Stairs_01"]): continue
 			var bounds: AABB=pose*mesh.mesh.get_aabb()
-			if bounds.size.length()<3: continue
-			var cell=(bounds.get_center()/Vector3(16,4,16)).floor(); var included=false
+			if bounds.size.length()<3 or moving_branch(mesh,blocked): continue
+			var cell=(bounds.get_center()/Vector3(16,4,16)).floor()
+			var triangles=PackedVector3Array()
+			var threshold: float=.00000001 if mirror else 1.
 			for surface in mesh.mesh.get_surface_count():
 				var mat=mesh.get_active_material(surface)
 				# These two double-sided, fully opaque finishes only shade the
@@ -65,14 +77,21 @@ class UndergroundOcclusionGroup extends Node3D:
 					if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or mat.no_depth_test or mat.cull_mode==BaseMaterial3D.CULL_FRONT: continue
 					if mirror and mat.cull_mode!=BaseMaterial3D.CULL_DISABLED: continue
 					if mat.grow or mat.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or mat.proximity_fade_enabled or mat.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: continue
-				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var indices=arrays[Mesh.ARRAY_INDEX]
-				if indices==null or indices.is_empty(): indices=PackedInt32Array(range(vertices.size()))
+				# Transform each vertex once, keep winding and rejection thresholds
+				# identical, and append to the cell once per mesh, not per triangle.
+				var arrays=mesh.mesh.surface_get_arrays(surface)
+				var vertices: PackedVector3Array=pose*arrays[Mesh.ARRAY_VERTEX]
+				var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+				if indices.is_empty(): indices=PackedInt32Array(range(vertices.size()))
 				for index in range(0,indices.size()-2,3):
-					var a=pose*vertices[indices[index]]; var b=pose*vertices[indices[index+1]]; var d=pose*vertices[indices[index+2]]
-					if (b-a).cross(d-a).length_squared()<(.00000001 if mirror else 1.): continue
-					if not groups.has(cell): groups[cell]=PackedVector3Array()
-					groups[cell].append_array(PackedVector3Array([a,d,b] if mirror else [a,b,d])); included=true
-			if included:
+					var a=vertices[indices[index]]; var b=vertices[indices[index+1]]; var d=vertices[indices[index+2]]
+					if (b-a).cross(d-a).length_squared()<threshold: continue
+					triangles.append(a)
+					triangles.append(d if mirror else b)
+					triangles.append(b if mirror else d)
+			if not triangles.is_empty():
+				if groups.has(cell): groups[cell].append_array(triangles)
+				else: groups[cell]=triangles
 				# Real opaque enclosure geometry must remain available wherever its
 				# exact triangles can occlude. Never leave a distance-hidden wall's
 				# invisible occluder active. Restore the source policy when removed.

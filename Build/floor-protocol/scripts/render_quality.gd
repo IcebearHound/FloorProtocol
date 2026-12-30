@@ -277,7 +277,10 @@ static func geometry(node: GeometryInstance3D, filtering: int, seen: Dictionary)
 static func scene(owner: Node, level: int, edits: Dictionary = {}):
 	var filtering: int = value(level, edits, "filter")
 	var seen := {}
-	for node in owner.find_children("*", "WorldEnvironment", true, false): environment(node.environment, level, edits)
-	for node in owner.find_children("*", "Camera3D", true, false): environment(node.environment, level, edits)
-	for node in owner.find_children("*", "GeometryInstance3D", true, false):
-		geometry(node, filtering, seen)
+	# The live map includes objects added after the deferred pass. Take
+	# one complete snapshot (including internal nodes) rather than three.
+	for node in owner.find_children("*", "", true, false):
+		if node is WorldEnvironment or node is Camera3D:
+			environment(node.environment, level, edits)
+		elif node is GeometryInstance3D:
+			geometry(node, filtering, seen)
