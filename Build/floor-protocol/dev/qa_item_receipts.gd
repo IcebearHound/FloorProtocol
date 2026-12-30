@@ -4,12 +4,9 @@ extends SceneTree
 const Chapter=preload("res://scripts/campaign/chapter_director.gd")
 const Intro=preload("res://scripts/campaign/item_introduction.gd")
 const Inventory=preload("res://scripts/inventory.gd")
-class Actions extends RefCounted:
-	var gathering=false
-	var talking=""
-	var textbox=null
-	func mandatory(): return false
-	func finish(): pass
+class Caption extends Label:
+	var identity="17"
+	var bottom_limit=865.
 class Phone extends RefCounted:
 	var inventory_view=null
 	func retain_inventory_view(): pass
@@ -58,6 +55,48 @@ func capture(tag: String):
 	if DisplayServer.get_name()=="headless": return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(output.path_join(tag+"-"+RenderingServer.get_current_rendering_method()+".png"))
+
+func fully_visible_in(area: ScrollContainer,control: Control) -> bool:
+	return control.is_visible_in_tree() and control.size.y>0 and area.get_global_rect().grow(1).encloses(control.get_global_rect())
+
+func multi_row_receipts(c,token: String):
+	var intro=c.item_intro
+	var outer=c.panel_body.get_parent() as ScrollContainer
+	var caption=Caption.new(); caption.text="驿站员"
+	c.panel.get_parent().add_child(caption); c.actions.textbox=caption
+	var stock={"battery":1,"parts":2,"fixed_alarm":1,"camera":3,"bread":2}
+	var previous=c.public.physical_items.bags[token].duplicate()
+	c.public.physical_items.bags[token].merge(stock,true)
+	var rows=[]
+	for key in stock: rows.append({"key":key,"count":stock[key],"caption_id":17})
+	rows.append({"key":"spiderbot","count":1,"caption_id":17})
+	intro.pending=rows.duplicate(true); intro.tick()
+	await capture("station-six")
+	c.actions.layout_receipt_caption()
+	var list=intro.receipt_grid.get_parent() as ScrollContainer
+	check(intro.tiles.size()==6 and intro.selected_key=="spiderbot" and not intro.equip.disabled,"station shipment opens with the robot selected")
+	check(not list.get_v_scroll_bar().visible and intro.tiles.values().all(func(card): return fully_visible_in(list,card)),"all six cards fit without scrolling")
+	var buttons=[intro.receipt_bag,intro.equip,intro.receipt_dismiss]
+	check(not outer.get_v_scroll_bar().visible and buttons.all(func(button): return fully_visible_in(outer,button) and not button.disabled),"all three actions are visible on first display")
+	check(c.panel.get_global_rect().end.y<caption.get_global_rect().position.y,"the original station caption stays below the tray")
+	intro.receipt_dismiss.pressed.emit()
+	c.actions.restore_receipt_caption_layout(); caption.hide()
+
+	# A third row must remain reachable without taking the controls with it.
+	for key in ["repair_pliers","flashlight","tester","strap","wedge"]:
+		rows.append({"key":key,"count":1,"caption_id":17})
+	intro.shown.clear(); intro.pending=rows; intro.tick()
+	await process_frame; await process_frame
+	list=intro.receipt_grid.get_parent() as ScrollContainer
+	var footer=intro.receipt_dismiss.get_parent()
+	var original=footer.get_global_rect()
+	intro.tiles.wedge.grab_focus()
+	await capture("overflow-focus")
+	check(list.scroll_vertical>0 and fully_visible_in(list,intro.tiles.wedge),"focus reveals the final row within the item list")
+	check(not outer.get_v_scroll_bar().visible and original==footer.get_global_rect() and fully_visible_in(outer,footer),"the full action row stays fixed when the list scrolls")
+	intro.receipt_dismiss.pressed.emit()
+	c.public.physical_items.bags[token]=previous
+	c.actions.textbox=null; caption.queue_free()
 
 func request_grip(c,key: String,qty: int=1):
 	var intro=c.item_intro
@@ -120,14 +159,17 @@ func run():
 	var game=Game.new(); root.add_child(game)
 	var p=Pawn.new(); game.add_child(p); game.local_player=p; p.game=game
 	var c=ReceiptChapter.new(); c.game=game; game.campaign=c; c.active=true
-	c.actions=Actions.new(); c.handbook=Handbook.new(); c.campaign_inventory.c=c; c.item_intro.c=c
+	c.actions.c=c; c.handbook=Handbook.new(); c.campaign_inventory.c=c; c.item_intro.c=c
 	var token="receipt-test-owner"
 	c.public={"stage":"home","five_day":{"version":2,"event":"D1-01","world":{}},"physical_items":{"members":{"1":token},"bags":{token:{"repair_pliers":1,"flashlight":1,"camera":2}},"charged_banks":{}},"phone_profiles":{}}
 	c.ui=CanvasLayer.new(); root.add_child(c.ui)
 	c.panel=PanelContainer.new(); c.panel.position=Vector2(245,158); c.panel.size=Vector2(950,595); c.panel.theme=load("res://assets/ui/bloodlines/theme.tres"); var screen=Control.new(); c.ui.add_child(screen); screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.add_child(c.panel)
 	var margin=MarginContainer.new(); c.panel.add_child(margin)
-	var scroll=ScrollContainer.new(); margin.add_child(scroll)
+	# Match Chapter.build_ui: omitting the 40 px vertical padding hides overflow.
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,26)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,20)
+	var scroll=ScrollContainer.new(); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; margin.add_child(scroll)
 	c.panel_body=VBoxContainer.new(); c.panel_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; scroll.add_child(c.panel_body); c.panel.hide()
 	var intro=c.item_intro
 	var before=c.public.duplicate(true)
@@ -216,12 +258,13 @@ func run():
 		check(texture!=null and texture.get_width()>0 and texture.get_height()>0 and texture.resource_path=="res://assets/phone/icons/five_"+fuel_item+".res","fuel item loads its actual prop texture: "+fuel_item)
 		fuel_textures.append(texture)
 	check(fuel_textures.size()==5 and fuel_textures.all(func(texture): return fuel_textures.count(texture)==1),"all five fuel tools have different prop icons")
-	check(Intro.description("portable_power",c.public).contains("屋内工作台") and Intro.description("alley_module",c.public).contains("断路检查") and Intro.description("tester",c.public).contains("测试接点"),"fuel receipt explains actual home charging and prepared alley work")
+	var power_text=Intro.description("portable_power",c.public)
+	check(power_text.contains("备餐台的充电座") and power_text.contains("接入工作台") and Intro.description("alley_module",c.public).contains("断路检查") and Intro.description("tester",c.public).contains("测试接点"),"fuel receipt explains actual home charging and prepared alley work")
 	check(Intro.description("dirty_sheet",c.public).contains("按 E 放进去") and not Intro.description("dirty_sheet",c.public).contains("保留取衣票"),"coat instruction does not promise to retain the ticket consumed by loading")
 	var fuel_before=c.public.duplicate(true); intro.pending=fuel_rows.duplicate(true); intro.tick()
 	check(intro.current.get("entries",[]).size()==5,"the tools and both wedges share one acquisition receipt")
 	await capture("fuel")
-	check(c.panel.size.x<=728 and c.panel.size.y<=350 and scroll.get_global_rect().grow(1.).encloses(intro.receipt_dismiss.get_global_rect()),"the entire tray fits without scrolling")
+	check(c.panel.size.x<=728 and c.panel.size.y<=350 and fully_visible_in(scroll,intro.receipt_dismiss) and intro.receipt_grid.columns==5,"the five-tool tray fits one row with its actions visible")
 	check(c.panel_body.find_children("ItemIntroDismiss","Button",true,false).size()==1,"one stow for the five types of supplies")
 	for fuel_item in fuel_items:
 		if not c.panel.visible:
@@ -250,6 +293,7 @@ func run():
 	check(Intro.description("repair_stock",c.public).contains("每扇门用一组") and Intro.description("repair_stock",c.public).contains("门框"),"latch direction and cost reflect the current installation")
 	await request_grip(c,"repair_stock",4)
 	c.public.spiderbot={"owned":true,"packed":true,"inventory_holder":token}
+	await multi_row_receipts(c,token)
 	var robot_description=Intro.description("spiderbot",c.public)
 	check(robot_description.contains("按 E 部署") and robot_description.contains("按 R 接入") and robot_description.contains("收进背包"),"robot distinguishes deployment, phone connection and packing")
 	await request_grip(c,"spiderbot")

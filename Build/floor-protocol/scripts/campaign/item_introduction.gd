@@ -71,6 +71,7 @@ var selected_key=""
 var equip: Button
 var receipt_dismiss: Button
 var receipt_bag: Button
+var receipt_grid: GridContainer
 var tiles: Dictionary={}
 
 func visible_caption_id() -> int:
@@ -339,9 +340,9 @@ func press_item_visual(icon: TextureRect,held_down: bool):
 	pulse.tween_property(icon,"scale",Vector2(.94,.94) if held_down else Vector2.ONE,.075 if held_down else .13)
 	icon.set_meta("receipt_press",pulse)
 
-func tile(entry: Dictionary) -> Button:
+func tile(entry: Dictionary,compact: bool) -> Button:
 	var key=str(entry.key); var control=Button.new(); control.name="ReceiptItem_"+key; control.toggle_mode=true
-	control.custom_minimum_size=Vector2(88,112); control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	control.custom_minimum_size=Vector2(88,90 if compact else 112); control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	control.tooltip_text=row_title(entry)
 	skin_receipt_controls(control,true)
 
@@ -387,21 +388,27 @@ func receipt_stack(name: String) -> VBoxContainer:
 	)
 	return stack
 
-# Keep the five entries of the repair tray on a single row at 728 px.
-static func receipt_columns(count: int) -> int:
-	return 5 if count==5 else mini(4,count)
-
 func grouped_receipt(rows: Array) -> VBoxContainer:
 	var stack=receipt_stack("GroupedReceipt")
+	c.panel_body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	stack.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	var header=HBoxContainer.new(); header.name="ReceiptHeader"; stack.add_child(header)
 	var title=receipt_type("领取物品",23); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var types=receipt_type("%s 种"%rows.size(),14,Registry.MUTED)
 	types.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; header.add_child(types)
-	var grid=GridContainer.new(); grid.name="ReceiptItems"; grid.columns=receipt_columns(rows.size())
-	grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",8)
-	stack.add_child(grid)
-	for entry in rows: grid.add_child(tile(entry))
+	# Only the items can scroll. Keep the header and actions in the outer stack.
+	var list=ScrollContainer.new(); list.name="ReceiptList"; list.follow_focus=true
+	list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	list.size_flags_vertical=Control.SIZE_EXPAND_FILL; stack.add_child(list)
+	# Five tools fit one row. Balance larger deliveries (six becomes 3 + 3).
+	var lines=ceili(rows.size()/5.0)
+	receipt_grid=GridContainer.new(); receipt_grid.name="ReceiptItems"
+	receipt_grid.columns=ceili(float(rows.size())/lines)
+	receipt_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	receipt_grid.add_theme_constant_override("h_separation",8); receipt_grid.add_theme_constant_override("v_separation",8)
+	list.add_child(receipt_grid)
+	for entry in rows: receipt_grid.add_child(tile(entry,lines>1))
 	return stack
 
 func select_item(key: String):
@@ -427,14 +434,36 @@ func link_receipt_focus(close: Button):
 	equip.focus_neighbor_left=equip.get_path_to(receipt_bag)
 	receipt_bag.focus_neighbor_right=receipt_bag.get_path_to(equip if not equip.disabled else close)
 	receipt_bag.focus_neighbor_top=receipt_bag.get_path_to(tiles[selected_key]) if tiles.has(selected_key) else NodePath()
+	if tiles.is_empty(): return
 	var items=tiles.values()
-	var columns=receipt_columns(items.size())
+	var columns=receipt_grid.columns
 	for index in items.size():
 		var button: Button=items[index]
 		if index%columns>0: button.focus_neighbor_left=button.get_path_to(items[index-1])
 		if index%columns<columns-1 and index+1<items.size(): button.focus_neighbor_right=button.get_path_to(items[index+1])
 		if index>=columns: button.focus_neighbor_top=button.get_path_to(items[index-columns])
 		button.focus_neighbor_bottom=button.get_path_to(items[index+columns] if index+columns<items.size() else close if equip.disabled else equip)
+
+func receipt_button(id: StringName,title: String,submit: Callable) -> Button:
+	var button=Button.new()
+	skin_receipt_controls(button,false)
+	button.custom_minimum_size=Vector2(136,44)
+	if Action.bind(button,id,title): Action.show_title(button)
+	else: button.text=title
+	button.pressed.connect(submit)
+	return button
+
+func add_receipt_actions(stack: VBoxContainer):
+	var actions=HBoxContainer.new(); actions.name="ReceiptActions"; actions.add_theme_constant_override("separation",8); stack.add_child(actions)
+	receipt_bag=receipt_button(&"bag","打开背包",func(): c.handbook.open("inventory"))
+	receipt_bag.name="ReceiptOpenBackpack"
+	var space=Control.new(); space.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	equip=receipt_button(&"equip","拿在手里",func(): take_out(selected_key))
+	receipt_dismiss=receipt_button(&"bag","收进背包",c.close_panel)
+	receipt_dismiss.name="ItemIntroDismiss"
+	actions.add_child(receipt_bag); actions.add_child(space)
+	actions.add_child(equip); actions.add_child(receipt_dismiss)
 
 func build():
 	if current.is_empty() or c.actions.mandatory(): return
@@ -444,7 +473,7 @@ func build():
 	var rows=current.get("entries",[current])
 	var journal=str(current.key)=="journal"
 	var stack: VBoxContainer=c.panel_body
-	tiles={}; equip=null; receipt_bag=null
+	tiles={}; receipt_grid=null; equip=null; receipt_bag=null; receipt_dismiss=null
 	if journal:
 		var book=Register.new()
 		book.install(c)
@@ -460,28 +489,8 @@ func build():
 		if str(entry.key)=="well_bypass": lines.add_child(receipt_type("对照原图与铭牌核对 BP 编号。",16,Registry.MUTED))
 	else:
 		stack=grouped_receipt(rows)
-	equip=Button.new(); equip.text="拿在手里"; equip.theme_type_variation=&"BloodlinesPrimary"
-	equip.custom_minimum_size=Vector2(136,42)
-	equip.pressed.connect(func(): take_out(selected_key))
-	var close=Button.new(); close.name="ItemIntroDismiss"; close.text="稍后"
-	close.custom_minimum_size=Vector2(88,42); close.pressed.connect(c.close_panel)
-	var actions=HBoxContainer.new(); actions.name="ReceiptActions"; actions.add_theme_constant_override("separation",8); stack.add_child(actions)
-	equip.theme_type_variation=&""
-	skin_receipt_controls(equip,false); skin_receipt_controls(close,false)
-	equip.custom_minimum_size=Vector2(48,44); close.custom_minimum_size=Vector2(48,44)
-	var space=Control.new(); space.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	Action.bind(equip,&"equip","拿在手里",null,Vector2(136,44))
-	Action.bind(close,&"bag","收进背包",null,Vector2(136,44))
-	Action.show_title(equip); Action.show_title(close)
-	receipt_bag=Button.new(); receipt_bag.name="ReceiptOpenBackpack"
-	skin_receipt_controls(receipt_bag,false)
-	receipt_bag.pressed.connect(func(): c.handbook.open("inventory"))
-	Action.bind(receipt_bag,&"bag","打开背包",null,Vector2(136,44))
-	Action.show_title(receipt_bag)
-	actions.add_child(receipt_bag); actions.add_child(space)
-	actions.add_child(equip); actions.add_child(close)
-	receipt_dismiss=close
+	add_receipt_actions(stack)
+	var close=receipt_dismiss
 	select_item(selected_key if not selected_key.is_empty() else str(rows[0].key))
 	focus_receipt.call_deferred(close)
 	var scroll=c.panel_body.get_parent() as ScrollContainer
@@ -506,7 +515,11 @@ func layout_receipt(dismiss: Button):
 	var screen=panel.get_parent().size
 	var width=minf(728,screen.x-48)
 	var chrome=panel.get_theme_stylebox("panel").get_minimum_size().y+margin.get_theme_constant("margin_top")+margin.get_theme_constant("margin_bottom")
-	var height=clampf(body.get_combined_minimum_size().y+chrome,166,350)
+	# The list contributes no minimum height to the stack. Give it its natural
+	# height up to the caption-safe limit; only the grid yields space there.
+	var content_height=body.get_combined_minimum_size().y
+	if is_instance_valid(receipt_grid): content_height+=receipt_grid.get_combined_minimum_size().y
+	var height=clampf(content_height+chrome,166,350)
 	var bound=visible_caption_id()>0
 	panel.size=Vector2(width,height)
 	panel.position=Vector2((screen.x-width)*.5,66) if bound else Vector2(44,maxf(140,screen.y-height-138))
