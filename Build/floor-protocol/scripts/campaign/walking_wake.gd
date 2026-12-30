@@ -16,7 +16,7 @@ const LANES=[
 	[-.32,2.49,-1.95,3.97,-3.35],
 	[.18,-2.81,1.19,-4.22,2.56],
 	[0.,-1.48,1.48,-2.92,2.92]]
-# Network row per actor: feet, heading, start of descent (-1 when up).
+# Network row per actor: feet, heading, start of dispersal (-1 while walking).
 # Server-only motion history and contact checks never enter a save file.
 var wave={}
 var strides={}

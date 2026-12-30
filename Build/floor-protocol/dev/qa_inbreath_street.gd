@@ -400,9 +400,27 @@ func procession():
 	await step(39)
 	await take("pass")
 	var y=p.global_position.y
+	# Watch the first group finish behind us without spending a footstep.
+	if visual: await face(p.global_position+Vector3(10,1.,0))
+	var overlap=false
+	var dispersed=false
 	for i in 335:
 		if wake.wave.is_empty(): break
+		if visual and is_instance_valid(wake.stage) and not dispersed:
+			for piece in wake.stage.cast:
+				if not piece.mist.visible: continue
+				if piece.body.visible:
+					overlap=true
+					check(absf(piece.body.global_position.y-piece.at.y+.096)<.01,"the fading figure stays at walking height")
+				else:
+					dispersed=true
+					check(piece.mist.global_position.distance_to(piece.at+Vector3.UP)<.3,"only mist remains at the last step")
+					await take("mist")
+					break
 		await step()
+	if visual:
+		check(overlap and dispersed,"the procession fades into mist before the street clears")
+		await face(start+Vector3(-10,1.,0))
 	check(wake.wave.is_empty() and p.health==100 and not p.restrained() and row.line.any(func(m):return m[0].x>p.global_position.x),"the procession passes without striking a still player")
 	check(not is_instance_valid(wake.stage) and absf(p.global_position.y-y)<.09,"no invisible wall or stale cast")
 	if not check(await approach_wave("back",2),"fresh movement calls a second group"): return

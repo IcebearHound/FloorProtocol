@@ -25,6 +25,12 @@ func mount(row):
 	sun.set_shader_parameter("along",Vector2(-row.way.x,-row.way.z))
 	sun.set_shader_parameter("grain",preload("res://assets/fieldwork/old_zinc.png"))
 	marks.resize(5)
+	var volume=BoxMesh.new()
+	volume.size=Vector3(3.,4.6,3.)
+	var ink=ShaderMaterial.new()
+	ink.shader=preload("res://shaders/sidewalk_mist.gdshader")
+	ink.render_priority=1
+	volume.material=ink
 	for i in row.line.size():
 		var skin=Tenant.new()
 		add_child(skin)
@@ -38,7 +44,16 @@ func mount(row):
 		var place=row.line[i]
 		var dir=place[1]
 		skin.rotation.y=atan2(dir.x,dir.z)
-		cast.append({"body":skin,"form":variant,"extra":extra,"at":place[0],"step":0.,"look":0.,"heard":false})
+		var mist=MeshInstance3D.new()
+		mist.mesh=volume
+		mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mist.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		mist.set_meta("optical_only",true)
+		mist.hide()
+		add_child(mist)
+		var parts=skin.find_children("*","GeometryInstance3D",true,false)
+		cast.append({"body":skin,"parts":parts,"mist":mist,"form":variant,"extra":extra,
+			"at":place[0],"step":0.,"look":0.,"heard":false})
 
 func carried(piece: Dictionary,t: float,gape: float,swipe: float):
 	var body=piece.body
@@ -89,20 +104,30 @@ func present(c,row: Dictionary,dt: float,walk):
 		var mark=row.line[i]
 		var piece=cast[i]
 		var t=age-walk.delay(i)
-		var surface=smoothstep(.12,.88,t)
+		# Only the entrance moves through the pavement. The whole figure
+		# fades at its last footfall, leaving the mist on the same clock.
+		var heave=1.-smoothstep(.12,.88,t)
 		var leave=0. if mark[2]<0. else smoothstep(.0,walk.DISSOLVE,age-mark[2])
-		var heave=1.-surface+leave
+		var fade=smoothstep(.0,.3,leave)
 		var body=piece.body
-		body.visible=t>0. and leave<1.
+		body.visible=t>0. and fade<1.
+		var mist=piece.mist
+		mist.visible=leave>0. and leave<1.
 		visible_ends=maxf(visible_ends,1.-leave)
 		marks[i]=Vector4.ZERO
-		if not body.visible: continue
+		if not body.visible and not mist.visible: continue
 		var spot=piece.at.lerp(mark[0],approach)
 		piece.step+=spot.distance_to(piece.at)*.58
 		piece.at=spot
+		if mist.visible:
+			mist.global_position=spot+Vector3.UP*1.04*body.scale.y
+			mist.set_instance_shader_parameter("dispersal",Vector2(leave,body.phase))
+		if not body.visible: continue
+		if fade>0.:
+			for part in piece.parts: part.transparency=fade
 		var offset=Ground.flat(p.global_position-spot)
 		var distance=offset.length()
-		if distance<first and leave<.3:
+		if distance<first:
 			first=distance
 			nearest=i
 		var right_here=1.-smoothstep(.93,3.17,distance)
@@ -124,7 +149,7 @@ func present(c,row: Dictionary,dt: float,walk):
 		if not piece.heard and distance<1.91 and leave==0.:
 			piece.heard=true
 			c.game.sound.spatial("lung_draw" if i%2 else "lung_teeth",body.head.global_position,-21.)
-		marks[i]=Vector4(spot.x,spot.y,spot.z,smoothstep(.0,.42,t)*(1.-leave))
+		marks[i]=Vector4(spot.x,spot.y,spot.z,smoothstep(.0,.42,t)*(1.-fade))
 	sun.set_shader_parameter("lead",cast[0].at)
 	sun.set_shader_parameter("bearers",marks)
 	sun.set_shader_parameter("silent",resting)
