@@ -17,6 +17,7 @@ class Pad extends RefCounted:
 	var mode="field"
 	var receiver={"opened":false}
 class Rider extends RefCounted:
+	var car=false
 	var generation=1
 	var bump=0.
 	var motion={"speed":8.}
@@ -174,6 +175,24 @@ func contacts():
 	v.motion.speed=0.; v.bump=.84; step(); settle(); v.bump=.84; step()
 	check(pulses==[[4,Rumble.BUMP]],"a single actual chassis strike, not a held throttle")
 
+func wheel():
+	start()
+	var v=Rider.new(); v.car=true; p.traversing=true
+	v.motion={"speed":7.2,"gear":1,"skid":0.}
+	c.rides.riders[1]={"v":v,"seat":1}; step()
+	v.motion.gear=2; v.motion.speed=9.; v.motion.skid=.63; step()
+	c.rides.riders[1].seat=0; step()
+	v.generation+=1; v.motion.gear=3; v.motion.speed=12.; step()
+	check(pulses.is_empty(),"passenger, driver handoff and new trip stay quiet")
+	v.motion.gear=2; v.motion.speed=9.; v.motion.skid=.28; step()
+	check(pulses.is_empty(),"no pulse on engine braking or a straight stop")
+	v.motion.gear=3; v.motion.speed=11.; step(); settle()
+	v.motion.skid=.55; step(); settle(); v.motion.skid=.8; step()
+	check(pulses==[[4,Rumble.SHIFT],[4,Rumble.SLIP]],"one shift and one grip loss, no continuous rumble")
+	v.motion.skid=.15; v.motion.speed=0.; v.bump=.45; step()
+	check(pulses.size()==3 and pulses[-1]==[4,Rumble.BUMP],"driver still feels the chassis hit")
+	c.rides.riders.clear(); p.traversing=false
+
 func socket():
 	start()
 	c.public.five_day.event="D3-05"
@@ -221,7 +240,9 @@ func _initialize():
 		check(not Rumble.new()._hardware(game,4),"headless build gate")
 	probe.played.connect(func(id,pulse): pulses.append([id,pulse]))
 	probe.cancelled.connect(func(id): stops.append(id))
-	gates(); survival(); contacts(); socket(); timing()
+	if "--cars" in OS.get_cmdline_user_args(): wheel()
+	else:
+		gates(); survival(); contacts(); wheel(); socket(); timing()
 	probe.stop()
 	print("FIELD_RUMBLE ",checks," checks ",failures," failures")
 	quit(1 if failures else 0)

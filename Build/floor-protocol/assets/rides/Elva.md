@@ -33,3 +33,7 @@ py -3.12 dev/prepare_coachwork.py $packs "$work/opt.dll" "$work/cars"
 ```
 
 资源按游戏坐标装配到被 Git 忽略的 `assets/rides/coachwork/`。每个型号一份 .scn 和同名 .res。只在随游戏使用时需要该目录；联机的房主与客机应装入相同的车型。修改单车时，在 Python 命令末尾加该车的车型键（如 `bwcdiligence`）。菜单名、车身包络、悬架、座位和驾驶参数统一见 `scripts/campaign/road_models.gd`。模型都有独立的玻璃与舱门、可动方向盘、四轮和稀疏远景，使用相同的漆面函数。
+
+六款车的门内板在原始 GLB 中连着地板或侧围。重做 Cruiser 91-B Aero、Enforcer、Hearth、Homestead、Warden 和 Shū 时保留 `prepare_coachwork.py` 的门框分割；检查打开右前门后底下没有第二层盖板、Warden 后窗护网随门走、Hearth 后门向车尾滑开。Elva 为向上打开的蝶翼门。
+
+角色接触点按米校准。`dev/qa_car_fitting.gd` 用可选员工的真实骨架，在每个驾驶位测试直行、半幅和全幅转向，在每个乘客位测试中立与两侧倾斜。握姿会先转肩，再沿方向盘圆弧移手，不拉长前臂。日志中的 hands 和 feet 是末端骨骼到目标点的残差；仍需结合实车侧面检查手指与车门的遮挡。

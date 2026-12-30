@@ -33,6 +33,30 @@ static func position(rec: Dictionary) -> Vector3:
 static func eye(rec: Dictionary,body: Transform3D) -> Vector3:
 	return body*(rec.hip+Vector3(0,.646,-.065))
 
+# The wheel can turn through 80 degrees. At full lock a short-armed
+# driver must slide a hand along the rim, not stretch a forearm or let
+# the palm hover. Intersect the shoulder's reach with the grip circle
+# in the plane of the wheel, after allowing the clavicle to reach.
+static func wrap_grip(centre: Vector3,rim: Basis,side: float,radius: float,pad: Vector2,shoulder: Vector3,length: float) -> Transform3D:
+	var offset=Vector3(side*(radius+pad.x),.027,.004+pad.y)
+	var palm=Basis(-rim.x*side,-rim.z,(-rim.x*side).cross(-rim.z))
+	var goal=centre+rim*offset
+	if goal.distance_squared_to(shoulder)>length*length:
+		var from_hub=rim.transposed()*(shoulder-centre)
+		var grip=Vector2(offset.x,offset.y)
+		var joint=Vector2(from_hub.x,from_hub.y)
+		var height=from_hub.z-offset.z
+		var denominator=2.*grip.length()*joint.length()
+		if denominator>.00001:
+			var edge=(grip.length_squared()+joint.length_squared()+height*height-length*length)/denominator
+			var arc=acos(clampf(edge,-1.,1.))
+			var delta=grip.angle_to(joint)
+			var slip=delta-clampf(delta,-arc,arc)
+			rim=rim*Basis(Vector3.BACK,slip)
+			palm=Basis(-rim.x*side,-rim.z,(-rim.x*side).cross(-rim.z))
+			goal=centre+rim*offset
+	return Transform3D(palm,goal)
+
 static func bind(e,rec: Dictionary):
 	var v=rec.v; var m=v.motion
 	var rig=e.rig; var bones=rec.bones
@@ -54,6 +78,14 @@ static func bind(e,rec: Dictionary):
 	var settle=smoothstep(.51,.88,t)
 	var lean=clampf(.065+m.pitch*1.03-.08*float(not driver),-.14,.19)
 	if target.y<.39: lean-=.14
+	if driver and bones.has("left") and bones.has("right"):
+		# A compact driver sits a little more upright to reach the dash.
+		var arm=minf(bones.left.arm,bones.right.arm)
+		lean+=clampf((.59-arm)*1.82,0.,.135)
+		# Deep steering columns need more shoulder travel at full lock.
+		if v.code in ["elva","frackhomestead","frackwarden","spagattishu"]:
+			var depth=.12 if v.code=="spagattishu" else .096 if v.code=="elva" else .075
+			lean+=depth*(1.-smoothstep(.56,.62,arm))
 	var sway=-m.bank*1.42+sin(rec.time*2.17)*.008
 	var posed=base.basis*Basis(Vector3.UP,swivel)*from.inverse()
 	e.orient(hips,posed*e.world_pose(hips).basis.orthonormalized())
@@ -113,16 +145,12 @@ static func bind(e,rec: Dictionary):
 			var wheel=v.steering.global_transform.orthonormalized()
 			var rim=wheel.basis*Basis(Vector3.RIGHT,-atan2(v.wheel_axis.y,v.wheel_axis.z))
 			var radius=.17 if v.code=="elva" else .155 if v.code in ["spagattivongola","frackcruiser91baero"] else .181
-			var grip=wheel.origin+rim*Vector3(s*radius,.027,.004)
-			# The palm faces the hub. Fingers extend toward the dash and
-			# curl around the rim, leaving the wrist on the driver's side.
-			var normal=-rim.x*s
-			var fingers=-rim.z
-			var palm=Basis(normal,fingers,normal.cross(fingers))
 			var pad=e.push.over_rail(e,key,reach,.017)
-			var goal=grip-palm.x*pad.x-palm.y*pad.y
-			wrist=wrist.lerp(goal,reach)
-			e.reach_with_clavicle(chain,wrist)
+			var goal=wheel.origin+rim*Vector3(s*(radius+pad.x),.027,.004+pad.y)
+			e.reach_with_clavicle(chain,wrist.lerp(goal,reach))
+			var grip=wrap_grip(wheel.origin,rim,s,radius,pad,e.world_pose(chain.arm).origin,bones[key].arm-.006)
+			var palm=grip.basis
+			wrist=wrist.lerp(grip.origin,reach)
 			e.bend(chain.arm,chain.forearm,chain.hand,wrist,base.basis*Vector3(s*.39,-.84,.22))
 			if reach>.0:
 				var natural=e.world_pose(chain.hand).basis.orthonormalized()

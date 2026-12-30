@@ -94,6 +94,43 @@ def group_faces(pos):
     yield from np.split(order, np.where(np.diff(ids[order]))[0] + 1)
 
 
+# Inset lining, B pillar, rear trailing jamb, sill and base of the
+# window. On these exports large flat polygons join the fixed floor
+# even though the door handles, trims and windows are separate.
+JAMBS = {
+    "Frack_Cruiser_91_B_Aero": (.86, .302, 1.161, .202, .946),
+    "Frack_Enforcer": (.832, .250, 1.010, .265, .961),
+    "Frack_Hearth": (.820, .040, 1.100, .235, 1.138),
+    "Frack_Homestead": (.845, .215, .983, .330, 1.271),
+    "Frack_Warden": (.845, .215, .983, .330, 1.271),
+    "Spagatti_Shu": (.765, .500, .500, .115, .766),
+}
+
+
+def free_panels(name, pos, parts, donor):
+    if name not in JAMBS:
+        return
+    lining, split, rear, sill, belt = JAMBS[name]
+    x, y, z = pos.mean(1).T
+    outer = np.abs(pos[:, :, 0])
+    zmin, zmax = pos[:, :, 2].min(1), pos[:, :, 2].max(1)
+    start = donor[:, :, 2].min()
+    # Use the jamb vertices, not just face centres: the sill, roof
+    # and wheel arch continue *past* the opening and must stay put.
+    shell = (outer.min(1) > lining - .012) & (y > sill) & (y < belt)
+    front_door = (zmin >= start - .009) & (zmax <= split + .012)
+    parts[(x > 0) & shell & front_door] = "DoorR"
+    if rear == split:
+        return
+    back = (zmin >= split - .009) & (zmax <= rear + .012)
+    side = shell & back
+    if name == "Frack_Warden":
+        # Grilles across the police windows follow the rear doors.
+        side |= (outer.min(1) > .73) & (y > 1.245) & (y < 1.821) & (zmin > .15) & (zmax < 1.005)
+    parts[side & (x < 0)] = "RearL"
+    parts[side & (x > 0)] = "RearR"
+
+
 def articulation(name, pos, pivots, donor):
     x, y, z, incline = RACK[name]
     centre = np.array([-x, y, z], "f4")
@@ -130,6 +167,7 @@ def articulation(name, pos, pivots, donor):
         if name in REAR and abs(cx) > .69 and w < .305 and d < end - start + .085:
             if low[2] >= start - .049 and high[2] <= end + .04 and cy > .36:
                 parts[indices] = "RearL" if cx < 0 else "RearR"
+    free_panels(name, pos, parts, donor)
     return parts
 
 

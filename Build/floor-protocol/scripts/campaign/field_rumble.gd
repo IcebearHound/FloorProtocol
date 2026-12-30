@@ -10,6 +10,8 @@ const DEFLECT=Vector3(.49,.11,.072)
 const DODGE=Vector3(.22,.04,.06)
 const LAND=Vector3(.045,.19,.066)
 const BUMP=Vector3(.29,.35,.092)
+const SHIFT=Vector3(.048,.145,.041)
+const SLIP=Vector3(.22,.063,.078)
 const SOCKET=Vector3(.255,.046,.041)
 const SLAP=Vector3(.39,.085,.052)
 const CAST=Vector3(.15,.055,.042)
@@ -54,7 +56,9 @@ func _sample(game,p,c) -> Dictionary:
 	var pin={}
 	if c.active and f.get("event","")=="D5-06" and int(f.get("injury",{}).get("actor",0))==p.peer_id:
 		pin=f.world.get("hatch_struggle",{})
-	var ride=c.rides.riders.get(p.peer_id,{}).get("v") if c.active else null
+	var seat=c.rides.riders.get(p.peer_id,{}) if c.active else {}
+	var ride=seat.get("v")
+	var wheel=ride!=null and ride.car and seat.get("seat",-1)==0
 	var walking=c.active and not (p.traversing or p.lift_riding or p.hidden or p.captured or p.downed)
 	return {
 		"actor":p.get_instance_id(),"epoch":c.session_clock_epoch,"active":c.active,
@@ -70,7 +74,8 @@ func _sample(game,p,c) -> Dictionary:
 		"detent":int(p.get_meta(&"frame_detent",0)) if walking and f.get("event","")=="D3-05" else -1,
 		"fall":-p.velocity.y if walking and not p.grounded else 0.,
 		"vehicle":ride.get_instance_id() if ride else 0,"trip":ride.generation if ride else 0,
-		"bump":ride.bump if ride else 0.,"speed":absf(ride.motion.speed) if ride else 0.
+		"bump":ride.bump if ride else 0.,"speed":absf(ride.motion.speed) if ride else 0.,
+		"gear":ride.motion.gear if wheel else 0,"slip":ride.motion.skid if wheel else 0.
 	}
 
 func _continuous(a: Dictionary,b: Dictionary) -> bool:
@@ -96,6 +101,11 @@ func _cue(a: Dictionary,b: Dictionary) -> Vector3:
 	if b.slap>a.slap: return SLAP
 	if b.cast>a.cast: return CAST
 	if b.phone>a.phone: return PHONE
+	# Handoff and reconnect are snapshots, never simulated shifts. Only the
+	# driver feels the driveline; a passenger still feels an actual impact.
+	if a.gear and b.gear and b.vehicle==a.vehicle and b.trip==a.trip:
+		if a.slip<.48 and b.slip>=.48 and b.speed>4.: return SLIP
+		if b.gear==a.gear+1 and b.speed>a.speed: return SHIFT
 	return Vector3.ZERO
 
 func tick(game,device: int,intensity: float,dt: float):
@@ -123,5 +133,5 @@ func tick(game,device: int,intensity: float,dt: float):
 	var pulse=Vector3(cue.x*intensity,cue.y*intensity,cue.z)
 	if not _play(pulse): return
 	_sent=pulse
-	_quiet=.15 if cue==SOCKET else .58
+	_quiet=.15 if cue in [SOCKET,SHIFT] else .32 if cue==SLIP else .58
 	if urgent: _danger=.46
