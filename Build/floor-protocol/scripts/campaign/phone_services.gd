@@ -139,13 +139,29 @@ func capture(keys: Array,detail: String=""):
 	if not is_instance_valid(source): return
 	# A dedicated world-only viewport preserves the discovery view without UI.
 	var target_album=album; var target_session=session
-	var view=SubViewport.new(); view.size=Vector2i(960,540); view.world_3d=source.get_world_3d(); view.render_target_update_mode=SubViewport.UPDATE_ONCE; add_child(view)
+	var view=SubViewport.new()
+	view.size=Vector2i(960,540)
+	# Match the street camera's occluders. A still shouldn't have to
+	# submit the inside of every house behind the discovery.
+	view.use_occlusion_culling=source.get_viewport().use_occlusion_culling
+	view.world_3d=source.get_world_3d()
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(view)
 	var camera=Camera3D.new(); view.add_child(camera); camera.global_transform=source.global_transform; camera.fov=source.fov; camera.near=source.near; camera.far=source.far; camera.cull_mask=source.cull_mask; camera.environment=source.environment; camera.current=true
 	if not detail.is_empty(): Exposure.frame(c,camera,detail)
 	await RenderingServer.frame_post_draw
-	var shot=view.get_texture().get_image(); view.queue_free()
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("evidence")
+	var shot=view.get_texture().get_image()
+	trace.mark("readback")
+	if trace.enabled:
+		var calls=Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME
+		print("EVIDENCE_FRAME frame=",Engine.get_frames_drawn()," count=",keys.size()," closeup=",not detail.is_empty(),
+			" occlusion=",view.use_occlusion_culling," visible=",view.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,calls),
+			" shadow=",view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,calls))
+	view.queue_free()
 	if session!=target_session or c.boot_generation!=target_session or album!=target_album: return
 	var recorded=archive(shot,keys,"现场近照" if not detail.is_empty() else "本机发现时视角")
+	trace.mark("archive")
 	if detail.is_empty(): return
 	# The gallery copy is deletable and has a 60-photo limit. An inspector's
 	# evidence must survive both a full camera roll and a user deleting a copy.

@@ -145,6 +145,17 @@ func controller():
 	await step(100)
 	check(not p.restrained() and p.position.distance_to(original)<.15 and c.model.has_fact("five_borrowed_floor"),"thumbsticks solve the staircase without switching to mouse or keyboard")
 
+func check_negative(kind: int):
+	var key_name="five_"+Path.FACTS[kind]
+	for frame in 12:
+		if c.services.photos.has(key_name): break
+		await process_frame
+	var texture=c.services.photo(key_name)
+	if not check(is_instance_valid(texture) and texture.get_size()==Vector2(960,540),"discovery photo decodes from disk "+episode): return
+	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+	if not folder.is_empty():
+		check(DirAccess.copy_absolute(c.services.photos[key_name].path,folder.path_join(episode+"-discovery.png"))==OK,"save discovery sample "+episode)
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -177,6 +188,7 @@ func run():
 				var path=lost.mine
 				if not await Walk.solve(self): print("LOST_UNRESOLVED ",path.row," look=",path.aim," actual=",p.position-c.ORIGIN)
 				check(not lost.available(c,kind) and lost.paths.is_empty() and not lost.mine and not is_instance_valid(path.stage),"one durable discovery and cleanup")
+				if visual: await check_negative(kind)
 			if visual: check(not root.disable_3d,"street visible after "+at)
 			print("LOST_STREET ",at," checks=",checks," failures=",failed)
 	Walk.release()
