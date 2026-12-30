@@ -39,6 +39,7 @@ func skin_visible() -> bool:
 		shown=shown or node.is_visible_in_tree()
 		if node.layers!=2 or node.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: return false
 		if node.get_node_or_null(node.skeleton)!=p.equipment.rig or node.skin!=part.skin: return false
+		if node.is_visible_in_tree() and not node.global_transform.is_equal_approx(part.source.get_ref().global_transform): return false
 	return shown
 
 func normal_near() -> bool:
@@ -191,7 +192,7 @@ func first_eye(rec: Dictionary,label: String):
 	var solved=rec.bones.get("rig")==p.equipment.rig.get_instance_id()
 	if rec.v.car:
 		solved=solved and rec.measure.size()==4 and absf(rec.measure[0].x-rec.hip.x)<.025 and absf(rec.measure[0].z-rec.hip.z)<.025
-	check(rec.cabin.active and solved,label+" first eye frame uses this seat's solved body")
+	check(rec.cabin.active and solved and skin_visible(),label+" first eye frame uses this seat's solved body and animated root")
 	if shots and label in ["elva-0","take-wheel"]:
 		root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-eye-first-"+label+".png"))
 	rides.gauge.present(rec)

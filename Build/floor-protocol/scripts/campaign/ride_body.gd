@@ -3,6 +3,7 @@ extends Node3D
 ## shadows, reflections and selfies. The eye sees this layer-2 subset of
 ## the very same Skeleton3D, including the live grip, feet and pillion IK.
 var rig_id=0
+var rig: Skeleton3D
 var pieces=[]
 
 func fitted(e) -> bool:
@@ -21,8 +22,12 @@ func member(e,bone: int) -> bool:
 	return false
 
 func fit(e):
+	if is_instance_valid(rig) and rig.skeleton_updated.is_connected(align_skin):
+		rig.skeleton_updated.disconnect(align_skin)
 	for part in pieces: part.copy.free()
 	pieces.clear()
+	rig=e.rig
+	rig.skeleton_updated.connect(align_skin)
 	rig_id=e.rig.get_instance_id()
 	var sources=[]
 	e.actor.Motion.collect_meshes(e.actor.model,sources)
@@ -45,6 +50,17 @@ func fit(e):
 		copy.skeleton=copy.get_path_to(e.rig)
 		copy.skin=source.skin; copy.mesh=cut.mesh
 		pieces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"copy":copy,"surfaces":cut.surfaces})
+
+# The animation mixer moves the model root AFTER Player._process (the
+# seated clip lowers it by 58 cm). Skinning uses the new root this frame.
+# Match it at the same sample, not the previous frame's hand height.
+func align_skin():
+	if not visible: return
+	for part in pieces:
+		var source=part.source.get_ref()
+		if not is_instance_valid(source) or not part.copy.visible: continue
+		if part.copy.global_transform!=source.global_transform:
+			part.copy.global_transform=source.global_transform
 
 func follow(e):
 	if not is_instance_valid(e) or not is_instance_valid(e.rig):
