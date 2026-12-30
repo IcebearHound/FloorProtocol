@@ -37,7 +37,8 @@ var thermal_materials: Dictionary:
 	get: return thermal_scene.materials
 var main_suspended=false
 var previous_disable_3d=false
-var preview_clock=0.0
+const PREVIEW_HZ=[24.,30.,60.]
+var preview_clock:=0.0
 var quality_seen=-1
 var scan_ui
 
@@ -45,7 +46,7 @@ func _ready():
 	process_priority=10
 	if not source_roots.is_empty(): watch_sources()
 	# Skeleton modifiers move the held phone after ordinary _process calls.
-	RenderingServer.frame_pre_draw.connect(update_camera)
+	if DisplayServer.get_name()!="headless": RenderingServer.frame_pre_draw.connect(update_camera)
 
 func _exit_tree():
 	if RenderingServer.frame_pre_draw.is_connected(update_camera): RenderingServer.frame_pre_draw.disconnect(update_camera)
@@ -229,7 +230,7 @@ func activate_sensor():
 	view=sensors[thermal].view; camera=sensors[thermal].camera; thermal_stage=sensors[thermal].stage
 	update_fov(); camera.far=minf(source.far,thermal_range()) if thermal else source.far
 	if not thermal: camera.environment=source.environment; camera.attributes=source.attributes
-	apply_sensor_quality(); view.render_target_update_mode=SubViewport.UPDATE_ONCE; preview_clock=0
+	apply_sensor_quality(); view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func ensure_sensor(heat: bool,world: World3D):
 	if not sensors.has(heat):
@@ -369,6 +370,7 @@ func thermal_range() -> float: return [40.0,64.0,90.0][graphics_quality()]
 
 func apply_sensor_quality():
 	quality_seen=graphics_quality()
+	preview_clock=0.
 	for sensor in sensors.values():
 		var target: SubViewport=sensor.view
 		target.scaling_3d_scale=.65 if quality_seen==0 else .85 if quality_seen==1 else 1.0
@@ -387,8 +389,9 @@ func copy_heat_geometry(node: Node,temperature: float):
 func update_camera():
 	if not is_instance_valid(camera): return
 	var source=phone.c.game.local_player.camera
-	camera.global_transform=source.global_transform
-	camera.cull_mask=(source.cull_mask|4) if front else source.cull_mask
+	var pose: Transform3D=source.global_transform
+	var mask=(source.cull_mask|4) if front else source.cull_mask
+	if camera.cull_mask!=mask: camera.cull_mask=mask
 	if is_instance_valid(selfie_actor): selfie_actor.visible=front or avatar_was_visible
 	if front:
 		var player=phone.c.game.local_player
@@ -400,16 +403,30 @@ func update_camera():
 			var eye=player.global_position+Vector3.UP*(1.46 if seat.v.motor else 1.73)
 			var facing=Basis(Vector3.UP,seat.heading+seat.orbit+PI)*Basis(Vector3.RIGHT,seat.pitch)
 			var gap=phone.c.rides.Rider.clearance(player.get_world_3d().direct_space_state,seat.ray,eye,facing,.92)
-			camera.global_transform=Transform3D(facing,eye+facing.z*gap)
+			pose=Transform3D(facing,eye+facing.z*gap)
 		elif is_instance_valid(handset):
-			camera.global_transform=handset.front_camera_pose()
+			pose=handset.front_camera_pose()
 			# Frame the face from the lens, not the forward axis of the wrist.
 			var target=portrait.focus if portrait.focus.is_finite() else source.global_position+Vector3.UP*.012
-			var to_face=target-camera.global_position
-			if to_face.length_squared()>.01 and to_face.normalized().dot(-camera.global_basis.z)>.72:
-				camera.look_at(target,Vector3.UP)
-		if is_instance_valid(selfie_actor): selfie_actor.show()
-	camera.rotate_object_local(Vector3.UP,-bearing.x); camera.rotate_object_local(Vector3.RIGHT,-bearing.y)
+			var to_face=target-pose.origin
+			if to_face.length_squared()>.01 and to_face.normalized().dot(-pose.basis.z)>.72:
+				pose=pose.looking_at(target,Vector3.UP)
+	if bearing!=Vector2.ZERO:
+		pose=pose.rotated_local(Vector3.UP,-bearing.x).rotated_local(Vector3.RIGHT,-bearing.y)
+	if camera.global_transform!=pose:
+		camera.global_transform=pose
+		# frame_pre_draw runs after SceneTree flushes transform notifications.
+		# Submit this lens for the current exposure, not the following frame.
+		camera.force_update_transform()
+
+# Carry fractional time across draws (e.g. alternate 2/3 ticks at 24 on 60).
+# Never replay missed exposures after a stall or a sensor switch.
+func preview_due(delta: float) -> bool:
+	if preview_clock>0.: preview_clock-=delta
+	if preview_clock>.000001: return false
+	var period=1./PREVIEW_HZ[quality_seen]
+	preview_clock=period if preview_clock<=-period else preview_clock+period
+	return true
 
 func _process(delta):
 	var game=phone.c.game
@@ -431,6 +448,7 @@ func _process(delta):
 				scan_ui.read_sample({})
 			elif scan_clock>=.1:
 				scan_clock=0.
+				update_camera() # The scanner consumes the pose before frame_pre_draw.
 				var result=scan_ui.read_sample(c.social.scan_sample(camera,scan_ui.sensor_region()))
 				if not result.is_empty():
 					phone.c.game.sound.ui("tab")
@@ -438,20 +456,22 @@ func _process(delta):
 					return
 		if quality_seen!=graphics_quality(): apply_sensor_quality()
 	if not is_instance_valid(view): return
-	preview_clock-=delta
+	var drawing=preview_due(delta)
 	if thermal:
 		# A full-resolution shutter draw also needs current poses, even
 		# between two 24/30/60 Hz previews. Update pumps the registry once.
-		thermal_scene.update(delta,game.local_player.camera.global_position,thermal_range(),preview_clock<=0 or busy)
-		camera.far=minf(game.local_player.camera.far,thermal_range())
-	if preview_clock<=0:
-		preview_clock=1.0/[24.0,30.0,60.0][graphics_quality()]
+		var extent=thermal_range()
+		thermal_scene.update(delta,game.local_player.camera.global_position,extent,drawing or busy)
+		var far_limit=minf(game.local_player.camera.far,extent)
+		if camera.far!=far_limit: camera.far=far_limit
+	if drawing:
 		view.render_target_update_mode=SubViewport.UPDATE_ONCE
 		if clip.output:
 			if clip.elapsed()>=clip.LIMIT_MS or not game.pointer.owns_focus(): finish_clip()
 			elif clip.elapsed()>=clip.next and not RenderingServer.frame_post_draw.is_connected(record_frame):
 				RenderingServer.frame_post_draw.connect(record_frame,CONNECT_ONE_SHOT)
-	update_camera()
+	# On a live renderer, follow the final wrist pose once in frame_pre_draw.
+	if DisplayServer.get_name()=="headless" or not RenderingServer.render_loop_enabled: update_camera()
 
 func record_frame():
 	if not clip.output: return

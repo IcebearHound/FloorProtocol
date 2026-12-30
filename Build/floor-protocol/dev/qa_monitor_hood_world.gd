@@ -13,6 +13,7 @@ func shutter(tag: String,source: SubViewport) -> bool:
 	var sleeve=c.handbook.phone.backdrop
 	if not check(root.disable_3d and sleeve.enclosed and sleeve.is_visible_in_tree() and sleeve.suspended==root,tag+" opens behind opaque, owned trim"): return false
 	if not check(is_instance_valid(source) and not source.disable_3d and source.render_target_update_mode!=SubViewport.UPDATE_DISABLED,tag+" has its own live camera"): return false
+	if not check(source.use_occlusion_culling==root.use_occlusion_culling,tag+" inherits street occlusion on its own lens"): return false
 	var measure={}
 	for on in [false,true,true,false]:
 		var counts=[]; var times=[]; var senses=[]
@@ -43,6 +44,9 @@ func shutter(tag: String,source: SubViewport) -> bool:
 	return check(mid(closed[2])>8 and mid(closed[2])>.68*mid(open[2]),tag+" keeps world detail in the actual feed")
 
 func check_frame(on: bool,source: SubViewport,sleeve) -> bool:
+	var grade=game.display_adjustment
+	if grade.film_layer.visible==on or (on and (grade.visible or game.get_node("HorrorPresentation").vhs.visible)):
+		return check(false,"the main post stack follows the real 3D view, not the sensor")
 	if root.disable_3d==on and sleeve.enclosed==on and is_instance_valid(source) and not source.disable_3d and source.render_target_update_mode!=SubViewport.UPDATE_DISABLED: return true
 	return check(false,"unexpected page switch or loss of signal inside measurement: "+c.handbook.page)
 

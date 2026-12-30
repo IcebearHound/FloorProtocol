@@ -77,7 +77,8 @@ func _process(delta: float):
 	# not on every glance at a label or a distant silhouette.
 	var strength := .025 * smoothstep(.24,.40,tension) + smoothstep(.24,.94,tension)*.35 + burst*.28
 	if game.ui_block: strength *= .30
-	switch_layer(vhs, strength >= .001)
+	# Keep tracking danger behind an opaque view without processing a blank world.
+	switch_layer(vhs, strength >= .001 and not get_viewport().disable_3d)
 	if not vhs.visible: return
 	# The shader animates independently once the envelope has settled.
 	var envelope := Vector3(tension, burst, strength)

@@ -2157,6 +2157,7 @@ func peephole_key() -> String:
 func build_peephole():
 	if actions.gathering: return
 	vent_view=SubViewport.new(); vent_view.size=Vector2i(560,300); vent_view.world_3d=game.get_world_3d(); add_child(vent_view)
+	vent_view.use_occlusion_culling=get_viewport().use_occlusion_culling
 	var cam=Camera3D.new(); cam.fov=110; cam.environment=environment; cam.cull_mask=5; vent_view.add_child(cam); cam.position=ORIGIN+Vector3(0,1.59,6.14); cam.look_at(ORIGIN+Vector3(.65,1.55,8))
 	if Layout.active(self):
 		cam.global_transform=preload("res://scripts/campaign/five_day_delivery_peek.gd").view_pose(self,Layout.house_for_key(content_station))
@@ -2641,6 +2642,7 @@ func build_vent_view():
 	if actions.gathering: return
 	if map_kind!="home": return
 	vent_view=SubViewport.new(); vent_view.size=Vector2i(640,270); vent_view.world_3d=game.get_world_3d(); add_child(vent_view)
+	vent_view.use_occlusion_culling=get_viewport().use_occlusion_culling
 	var cam=Camera3D.new(); cam.fov=75; cam.environment=environment; cam.cull_mask=5; vent_view.add_child(cam); cam.position=ORIGIN+Vector3(6.85,1.87,-1.88); cam.look_at(ORIGIN+Vector3(4,1.35,.3))
 	if Layout.active(self):
 		var home=Layout.house_for_key(content_station); cam.position=Layout.home_point(self,"VentEye",home); cam.look_at(Layout.home_point(self,"VentLook",home))

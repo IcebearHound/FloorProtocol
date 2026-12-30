@@ -37,6 +37,7 @@ func panel():
 		container.stretch=true; container.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		column.add_child(container); container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var viewport=SubViewport.new(); viewport.size=Vector2i(520,349); container.add_child(viewport); viewport.world_3d=e.c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; views.append(viewport)
+		viewport.use_occlusion_culling=e.c.game.get_viewport().use_occlusion_culling
 		var camera=Camera3D.new(); viewport.add_child(camera); camera.fov=78; camera.near=.08; camera.far=40
 		var point=Mount.lens_position(rigs[key].model); camera.global_position=point; camera.look_at(e.c.ORIGIN+rigs[key].goal,Vector3.UP); camera.current=true
 		var optic=preload("res://scripts/campaign/gate_optic.gd").new()

@@ -59,7 +59,21 @@ func optical_snapshots():
 	check(player.markers.size()==3 and player.markers[2].subject=="2","saved porch JPEG uses measured points on the video page")
 	surface.free()
 
+func preview_timing():
+	var lens=preload("res://scripts/campaign/phone_camera.gd").new()
+	for tier in 3:
+		lens.quality_seen=tier
+		for refresh in [60,75,90,144]:
+			lens.preview_clock=0.
+			var draws=0
+			for i in refresh:
+				if lens.preview_due(1./refresh): draws+=1
+			check(draws==[24,30,60][tier],"sensor cadence at tier %d on %d Hz"%[tier,refresh])
+		check(lens.preview_due(.4) and not lens.preview_due(.001),"a stall schedules one real exposure without a burst")
+	lens.free()
+
 func camera_checks(c):
+	preview_timing()
 	gates()
 	optical_snapshots()
 	await super.camera_checks(c)
@@ -70,6 +84,7 @@ func camera_checks(c):
 	phone.open("camera",false)
 	for n in 4: await process_frame
 	var count=sensor.photos.size()
+	check(root.disable_3d and not game.display_adjustment.film_layer.visible and not sensor.view.disable_3d,"viewfinder draws the sensor without the hidden room film")
 	await key(KEY_V)
 	if not check(sensor.clip.output!=null,"record from the sensor"): return
 	await create_timer(.7).timeout

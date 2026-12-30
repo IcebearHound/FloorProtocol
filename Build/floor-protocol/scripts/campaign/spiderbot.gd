@@ -403,6 +403,7 @@ func page(phone):
 	if not is_instance_valid(actor) or not state().paired: phone.line("到家中的充电座按 E 配对机器狗。"); return
 	if not is_instance_valid(viewport):
 		viewport=SubViewport.new(); viewport.name="SpiderOptics"; viewport.size=Vector2i(960,448); viewport.world_3d=c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; c.add_child(viewport)
+		viewport.use_occlusion_culling=c.game.get_viewport().use_occlusion_culling
 		load("res://scripts/campaign/horror_presentation.gd").camera_fx(viewport,c.game.horror_fx)
 		camera=Camera3D.new(); camera.fov=85; camera.near=.025; camera.far=140; camera.cull_mask=5; camera.environment=c.device_optical_environment(); viewport.add_child(camera)
 	console=preload("res://scripts/campaign/spider_console.gd").new()

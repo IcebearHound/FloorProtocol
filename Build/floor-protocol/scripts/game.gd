@@ -250,7 +250,9 @@ func _ready():
 	film.shader=load("res://shaders/film.gdshader")
 	rect.material=film
 	fx.add_child(rect)
-	display_adjustment=preload("res://scripts/display_adjustment.gd").new(); add_child(display_adjustment); apply_color()
+	display_adjustment=preload("res://scripts/display_adjustment.gd").new()
+	display_adjustment.film_layer=fx
+	add_child(display_adjustment); apply_color()
 	boot_trace.mark("effects")
 	if has_meta("boot_loader") and not await get_meta("boot_loader").finish_services(): return
 	hud=load("res://scripts/hud.gd").new()
