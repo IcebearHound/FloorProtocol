@@ -18,6 +18,17 @@ var selected="elva"
 var plan=12
 var inventory=Catalog.installed()
 
+# Only the local retail models can reach the stands. Elva and Jade
+# instantiate the same scene with different paint. The motorcycle kit
+# is already pinned by the street loader for the patrol.
+static func display_paths() -> Array:
+	var paths={}
+	for sku in Catalog.installed():
+		if sku=="motorcycle": continue
+		var path=Catalog.Cars.path_for(Catalog.model(sku))
+		if not path.is_empty(): paths[path]=true
+	return paths.keys()
+
 static func install(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return null
 	var buildings=map.get_node("Buildings")

@@ -949,6 +949,28 @@ func stage_player_view(ticket: int):
 		await drain_materials(ticket,"player")
 		if is_instance_valid(camera): camera.cull_mask=layers
 
+# Warm the packed scenes while shadow batches are being assembled. The
+# display still instantiates each car, with its own paint, on the main thread.
+# A cancelled load drains through script_job without pinning show cars in the
+# loader's persistent resource table.
+class DisplayRead extends ScriptBatch:
+	var pins={}
+
+	func collect(_resources: Dictionary) -> bool:
+		return super.collect(pins)
+
+func read_displays(staged: Node3D) -> DisplayRead:
+	if Cache.recording or not is_instance_valid(staging_view) or staged.get_meta("layout_revision","")!="huaiyin-v6": return null
+	if script_job!=null or not pending_requests.is_empty() or staged.has_node("Buildings/ArcMotors"): return null
+	var paths=load("res://scripts/campaign/arc_showroom.gd").display_paths()
+	if paths.is_empty(): return null
+	var job=DisplayRead.new()
+	job.is_media_batch=true; job.read_ahead=true
+	job.set_paused(hold_background_read())
+	if job.start(paths,"--profile-loading" in OS.get_cmdline_user_args())!=OK: return null
+	script_job=job
+	return job
+
 func warm_startup_map(ticket: int) -> bool:
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("startup_lighting")
 	if pattern_task>=0:
@@ -975,7 +997,9 @@ func warm_startup_map(ticket: int) -> bool:
 		fitting_patterns.erase("tiles_us")
 	trace.mark("receivers_and_fixtures")
 	var static_quality
+	var displays: DisplayRead
 	if setup_complete and ticket==generation:
+		displays=read_displays(staged)
 		caption.text="槐荫里 · 街灯"; progress.value=maxf(progress.value,93)
 		# In Forward+, changing thousands of material samplers together on
 		# the first live frame forces a large pipeline flush. Spread the
@@ -1029,11 +1053,25 @@ func warm_startup_map(ticket: int) -> bool:
 			staging_view.use_occlusion_culling=game.get_viewport().use_occlusion_culling
 		complete=await chapter.home_lighting.warmup(self,ticket,staging_view,lighting_progress)
 	trace.mark("shader_views")
+	if displays and ticket==generation:
+		if not complete: displays.cancel()
+		var at=Time.get_ticks_usec()
+		while ticket==generation and not displays.collect(resources):
+			displays.set_paused(hold_background_read())
+			await get_tree().process_frame
+		if script_job==displays and ticket==generation: script_job=null
+		if ticket==generation and not displays.fault.is_empty():
+			push_error("Showroom scene read failed: "+displays.fault)
+			game.hud.notify("读取街区失败，请重新入住。",8)
+			complete=false
+		if trace.enabled and ticket==generation:
+			print("ENTRY_DISPLAYS scenes=",displays.pins.size()," wait_ms=",(Time.get_ticks_usec()-at)/1000.)
 	# Keep the room probes free of StreetAir. Fit signs, lamp housings and
 	# rain receivers here rather than on the single live roster/spawn frame.
 	if complete and ticket==generation and not Cache.recording and is_instance_valid(staging_view) and staged.get_meta("layout_revision","")=="huaiyin-v6":
 		game.apply_neighborhood_graphics()
 		staged.set_meta("startup_street",chapter.neighborhood_environment.fit_street(chapter))
+		if displays: displays.pins.clear()
 		trace.mark("street_fittings")
 		await get_tree().process_frame
 	if complete and ticket==generation:
