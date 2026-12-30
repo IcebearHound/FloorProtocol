@@ -1,4 +1,4 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol10.1d0a6fe97
+# Windows 开发引擎 · 4.9.dev.floorprotocol11.1d0a6fe97
 
 下面的构建和验收入口供[同一轮正式发布](../../AGENTS.md)汇总使用。多个模块需要相同的启动、入住或退出记录时，复用同一候选的结果。
 
@@ -6,9 +6,9 @@
 
 ## 使用团队编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp10/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol10.1d0a6fe97`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp11/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol11.1d0a6fe97`。下面是首次构建方法。
 
-开发快捷方式优先找 FP10。尚未安装时，交互预览可以按 FP9、FP8、FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
+开发快捷方式优先找 FP11。尚未安装时，交互预览可以按 FP10、FP9、FP8、FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
 
 ## 并行加载：不再应用 FP1
 
@@ -106,9 +106,16 @@ Forward+ 切换各向异性过滤时只更新采样器，改变 FSR 锐化时只
 - 开启 FP8 的并行预热后，网格和表面的预编译走低优先级队列。项目把 `threading/worker_pool/low_priority_thread_ratio` 设为 0.8，为加载界面和前台工作留出线程。FP10 的 `RenderingServer.get_pending_mesh_pipelines()` 只统计排队与编译中的网格和表面请求，不等待后台专用变体。
 - 加载时先用空相机分批提交街区、室内陈设和第一人称手部，再在可取消的逐帧等待后绘制实景。`--profile-loading` 输出的 `MATERIAL_QUEUE` 记录待处理数量峰值和等待毫秒数。用同一张预处理地图分别记录首次进入、再次启动、画质切换和退出；清空游戏缓存不会清除显卡驱动缓存。
 
+## FP11 镜头交接与显存回收
+
+- 开启 `overlap_mesh_pipelines` 时，有通用管线可用的专用变体最多同时提交工作线程数的一半，至少一项。未排到的变体由下次可见的绘制重试。需要精确效果的材质、手部和镜头首次绘制所需的通用管线不受此限。
+- 开启 `defer_specialization_ir` 时，Vulkan 不再为可特化的顶点和片元程序重复创建原始模块。没有特化常量或优化器无法处理时，仍从保留的字节码创建原始模块。临时模块在管线创建返回后释放。
+- 本工程把管线缓存的增量保存门槛设为 32 MiB。Vulkan 复制缓存时若数据已增长，保留上次的完整文件，等下一次检查再写。正常退出仍会检查不足一批的新数据。
+- 核显默认低档。启动时借空视口申请法线和粗糙度缓冲格式，不改变低档实景。用 `Test-GamePlayer.py <EXE> --case menu --gpu <核显序号> --optics --output <新目录>` 验证低、中、高三档。固定公寓场景中，`PRESET_FRAMES` 的 `surface` 和 `draw` 增量应均为零，整个切换过程不应出现一秒以上的长帧。
+
 ## 从原始源码编译
 
-在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP10 沿用 FP9 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
+在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP11 沿用 FP10 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
 
 从游戏仓库根目录打开 PowerShell，先保存仓库路径，再切换到新工作目录。依次执行，任何一步报错先停下来处理：
 
@@ -140,7 +147,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp9.patch"
 if ($LASTEXITCODE) { throw 'FP9 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp10.patch"
 if ($LASTEXITCODE) { throw 'FP10 补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol10'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp11.patch"
+if ($LASTEXITCODE) { throw 'FP11 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol11'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -164,7 +173,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp10/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp11/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|

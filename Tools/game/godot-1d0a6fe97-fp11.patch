@@ -1,0 +1,150 @@
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.cpp b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+--- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
++++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+@@ -4504,12 +4504,19 @@
+-		VkShaderModuleCreateInfo shader_module_create_info = {};
+-		shader_module_create_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+-		shader_module_create_info.codeSize = decoded_spirv.size();
+-		shader_module_create_info.pCode = (const uint32_t *)(decoded_spirv.ptr());
+-
+-		POWERVR_ROGUE_SHADER_CRASH_WORKAROUND_MUTEX_LOCK
+-		res = vkCreateShaderModule(vk_device, &shader_module_create_info, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_SHADER_MODULE), &vk_module);
+-		POWERVR_ROGUE_SHADER_CRASH_WORKAROUND_MUTEX_UNLOCK
+-
+-		if (res != VK_SUCCESS) {
+-			error_text = vformat("Error (%d) creating module for shader stage %s.", res, String(SHADER_STAGE_NAMES[shader_refl.stages_vector[i]]));
+-			break;
++		// The graphics pipeline normally replaces both modules with the
++		// specialized version. Don't also create a driver copy of the unused
++		// original: defer_respv already retains its bytecode for fallback.
++		vk_module = VK_NULL_HANDLE;
++		const ShaderStage stage = shader_refl.stages_vector[i];
++		if (!shader_info.defer_respv || (stage != SHADER_STAGE_VERTEX && stage != SHADER_STAGE_FRAGMENT)) {
++			VkShaderModuleCreateInfo shader_module_create_info = {};
++			shader_module_create_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
++			shader_module_create_info.codeSize = decoded_spirv.size();
++			shader_module_create_info.pCode = (const uint32_t *)(decoded_spirv.ptr());
++
++			POWERVR_ROGUE_SHADER_CRASH_WORKAROUND_MUTEX_LOCK
++			res = vkCreateShaderModule(vk_device, &shader_module_create_info, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_SHADER_MODULE), &vk_module);
++			POWERVR_ROGUE_SHADER_CRASH_WORKAROUND_MUTEX_UNLOCK
++
++			if (res != VK_SUCCESS) {
++				error_text = vformat("Error (%d) creating module for shader stage %s.", res, String(SHADER_STAGE_NAMES[shader_refl.stages_vector[i]]));
++				break;
++			}
+@@ -4584 +4591,3 @@
+-			vkDestroyShaderModule(vk_device, shader_info.vk_stages_create_info[i].module, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_SHADER_MODULE));
++			if (shader_info.vk_stages_create_info[i].module != VK_NULL_HANDLE) {
++				vkDestroyShaderModule(vk_device, shader_info.vk_stages_create_info[i].module, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_SHADER_MODULE));
++			}
+@@ -5448,2 +5457,7 @@
+-	// Incomplete is OK because the cache may have grown since the size was queried (unless when exiting).
+-	ERR_FAIL_COND_V_MSG(err != VK_SUCCESS && err != VK_INCOMPLETE, Vector<uint8_t>(), vformat("Couldn't get Vulkan pipeline cache data (VkResult error %d).", err));
++	// The cache can grow between the size query and this call. Some
++	// drivers return no useful data in that case. Keep the last good file
++	// and let the next check (or the final flush) retry with a fresh size.
++	if (err == VK_INCOMPLETE) {
++		return Vector<uint8_t>();
++	}
++	ERR_FAIL_COND_V_MSG(err != VK_SUCCESS, Vector<uint8_t>(), vformat("Couldn't get Vulkan pipeline cache data (VkResult error %d).", err));
+@@ -6204 +6218 @@
+-	thread_local LocalVector<VkShaderModule> respv_shader_modules;
++	thread_local LocalVector<VkShaderModule> temporary_modules;
+@@ -6217 +6231,6 @@
+-	respv_shader_modules.clear();
++	temporary_modules.clear();
++	auto free_temporary_modules = [this]() {
++		for (VkShaderModule module : temporary_modules) {
++			vkDestroyShaderModule(vk_device, module, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_SHADER_MODULE));
++		}
++	};
+@@ -6281 +6300 @@
+-						respv_shader_modules.push_back(shader_module);
++						temporary_modules.push_back(shader_module);
+@@ -6316,0 +6336,21 @@
++		}
++
++		if (vk_pipeline_stages[i].module == VK_NULL_HANDLE) {
++			// No constants, or the optimizer declined the stage. Use the
++			// original SPIR-V with the driver's specialization info above.
++			// Stage copies are local: concurrent jobs never mutate ShaderInfo.
++			const Vector<uint8_t> &code = shader_info->spirv_stage_bytes[i];
++			VkShaderModuleCreateInfo module_info = {};
++			module_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
++			module_info.codeSize = code.size();
++			module_info.pCode = (const uint32_t *)code.ptr();
++
++			POWERVR_ROGUE_SHADER_CRASH_WORKAROUND_MUTEX_LOCK
++			VkResult module_result = vkCreateShaderModule(vk_device, &module_info, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_SHADER_MODULE), &vk_pipeline_stages[i].module);
++			POWERVR_ROGUE_SHADER_CRASH_WORKAROUND_MUTEX_UNLOCK
++
++			if (module_result != VK_SUCCESS) {
++				free_temporary_modules();
++				ERR_FAIL_V_MSG(PipelineID(), vformat("Couldn't create Vulkan fallback shader module (VkResult error %d).", module_result));
++			}
++			temporary_modules.push_back(vk_pipeline_stages[i].module);
+@@ -6344,0 +6385,2 @@
++	free_temporary_modules();
++
+@@ -6373,5 +6414,0 @@
+-
+-	// Destroy any modules created temporarily by re-spirv.
+-	for (VkShaderModule vk_module : respv_shader_modules) {
+-		vkDestroyShaderModule(vk_device, vk_module, VKC::get_allocation_callbacks(VK_OBJECT_TYPE_SHADER_MODULE));
+-	}
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -330,0 +331 @@
++	const uint32_t specialization_limit = overlap_mesh_pipelines ? MAX(1, WorkerThreadPool::get_singleton()->get_thread_count() / 2) : 0;
+@@ -544 +545 @@
+-				pipeline_rd = shader->pipeline_hash_map.get_pipeline(pipeline_key, pipeline_hash, pipeline_key.ubershader || require_exact, pipeline_source);
++				pipeline_rd = shader->pipeline_hash_map.get_pipeline(pipeline_key, pipeline_hash, pipeline_key.ubershader || require_exact, pipeline_source, specialization_limit);
+diff --git a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
+--- a/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
++++ b/servers/rendering/renderer_rd/pipeline_hash_map_rd.h
+@@ -47,2 +47,2 @@
+-// Includes queued and running work across scene shaders. Do not count
+-// specializations: a completed fallback can already draw those materials.
++// Track queued and running work across scene shaders. Loading only waits
++// for mesh work, never for optional refinements of a drawable fallback.
+@@ -50,0 +51 @@
++	static inline SafeNumeric<uint32_t> specializing{ 0 };
+@@ -76,0 +78,5 @@
++	void _specialize_pipeline(Key p_key) {
++		(creation_object->*creation_function)(p_key);
++		MeshPipelineQueueRD::specializing.decrement();
++	}
++
+@@ -126,2 +132,2 @@
+-	// Start compilation of a pipeline ahead of time in the background. Returns true if the compilation was started, false if it wasn't required. Source is only used for collecting statistics.
+-	void compile_pipeline(const Key &p_key, uint32_t p_key_hash, RSE::PipelineSource p_source, bool p_high_priority) {
++	// Start compilation in the background. A zero limit preserves unbounded submission.
++	void compile_pipeline(const Key &p_key, uint32_t p_key_hash, RSE::PipelineSource p_source, bool p_high_priority, uint32_t p_specialization_limit = 0) {
+@@ -133,0 +140,14 @@
++		}
++
++		// A whole view can expose hundreds of variants. Don't put them all
++		// ahead of the next camera's required work. Leave deferred keys
++		// unmarked so a later draw can retry them if they're still visible.
++		const bool optional = p_specialization_limit && !p_high_priority && p_source == RSE::PIPELINE_SOURCE_SPECIALIZATION;
++		if (optional) {
++			if (MeshPipelineQueueRD::specializing.get() >= p_specialization_limit) {
++				return;
++			}
++			if (MeshPipelineQueueRD::specializing.increment() > p_specialization_limit) {
++				MeshPipelineQueueRD::specializing.decrement();
++				return;
++			}
+@@ -169 +189,3 @@
+-		if (p_source == RSE::PIPELINE_SOURCE_MESH || p_source == RSE::PIPELINE_SOURCE_SURFACE) {
++		if (optional) {
++			task_id = WorkerThreadPool::get_singleton()->add_template_task(this, &PipelineHashMapRD::_specialize_pipeline, p_key, false, "PipelineCompilation");
++		} else if (p_source == RSE::PIPELINE_SOURCE_MESH || p_source == RSE::PIPELINE_SOURCE_SURFACE) {
+@@ -202 +224 @@
+-	RID get_pipeline(const Key &p_key, uint32_t p_key_hash, bool p_wait_for_compilation, RSE::PipelineSource p_source) {
++	RID get_pipeline(const Key &p_key, uint32_t p_key_hash, bool p_wait_for_compilation, RSE::PipelineSource p_source, uint32_t p_specialization_limit = 0) {
+@@ -214 +236 @@
+-			compile_pipeline(p_key, p_key_hash, p_source, p_wait_for_compilation);
++			compile_pipeline(p_key, p_key_hash, p_source, p_wait_for_compilation, p_specialization_limit);

@@ -57,6 +57,7 @@ renderer/forward_plus/compact_color_fallback=true
 renderer/forward_plus/viewport_material_filtering=true
 rendering_device/vulkan/defer_specialization_ir=true
 rendering_device/pipeline_cache/query_interval=32
+rendering_device/pipeline_cache/save_chunk_size_mb=32.0
 renderer/gl_compatibility/compile_scene_on_demand=true
 anti_aliasing/quality/msaa_3d=0
 environment/defaults/default_clear_color=Color(0.018, 0.025, 0.024, 1)
