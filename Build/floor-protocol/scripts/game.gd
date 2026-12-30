@@ -78,6 +78,7 @@ const VIEW_MIN=60.
 const VIEW_MAX=92.
 const VIEW_DEFAULT=79.
 var walking_fov=VIEW_DEFAULT
+var ride_first_person=false
 var invert_y=false
 var pad_speed=1.0
 var pad_rumble=.65
@@ -410,6 +411,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 	if config.load(path)==OK:
 		sensitivity=clampf(config.get_value("control","sensitivity",.00185),.0006,.004)
 		walking_fov=clampf(roundf(float(config.get_value("control","walking_fov",VIEW_DEFAULT))),VIEW_MIN,VIEW_MAX)
+		ride_first_person=bool(config.get_value("control","ride_first_person",false))
 		invert_y=bool(config.get_value("control","invert_y",false))
 		pad_speed=clampf(float(config.get_value("control","pad_speed",1.0)),.4,1.8)
 		pad_rumble=clampf(float(config.get_value("control","pad_rumble",.65)),0.,1.)
@@ -460,6 +462,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	for key in graphics_detail: config.set_value("detail",key,graphics_detail[key])
 	config.set_value("control","sensitivity",sensitivity)
 	config.set_value("control","walking_fov",walking_fov)
+	config.set_value("control","ride_first_person",ride_first_person)
 	config.set_value("control","invert_y",invert_y)
 	config.set_value("control","pad_speed",pad_speed)
 	config.set_value("control","pad_rumble",pad_rumble)

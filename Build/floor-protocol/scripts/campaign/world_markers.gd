@@ -80,7 +80,8 @@ func _process(_delta):
 		var here=chapter.game.local_player.global_position
 		if rider!=null:
 			here=rider.v.visuals.global_position
-			trail.mode=trail.Mode.HELMET if rider.eye else trail.Mode.CHASE
+			var cabin=rider.get("cabin")
+			trail.mode=trail.Mode.HELMET if rider.eye or (cabin!=null and cabin.active) else trail.Mode.CHASE
 			if not busy and chapter.rides.Round.assignment(chapter.public,rider.v.key):
 				busy=true
 				if not chapter.rides.Round.at_stop(rider.v.key,rider.v.frame.origin-chapter.ORIGIN):

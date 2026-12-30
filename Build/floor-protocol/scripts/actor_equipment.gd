@@ -85,11 +85,17 @@ func arm_surface_count(mesh: Mesh) -> int:
 	return mesh.get_surface_count()
 
 func build_well_arm_mesh(source: MeshInstance3D,side: String="right") -> Dictionary:
-	var result=ArrayMesh.new(); var surfaces=[]; var allowed=PackedByteArray()
+	var allowed=PackedByteArray()
 	for bind in source.skin.get_bind_count():
 		var bone=source.skin.get_bind_bone(bind)
 		if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
 		allowed.append(int(bone>=0 and bone<rig.get_bone_count() and arm_bone(bone,side)))
+	return select_skin(source,allowed)
+
+# Shared by the work gloves and the rider's eye view. The mask is indexed
+# by Skin bind (not Skeleton bone); retain the original vertex attributes.
+func select_skin(source: MeshInstance3D,allowed: PackedByteArray) -> Dictionary:
+	var result=ArrayMesh.new(); var surfaces=[]
 	for surface in arm_surface_count(source.mesh):
 		if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
 		var arrays=source.mesh.surface_get_arrays(surface)
