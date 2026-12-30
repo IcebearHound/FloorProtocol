@@ -30,6 +30,12 @@ func _init(key:=TAXI):
 		fit=Vector3(minf(1.75/size.x,1.61/Cars.MODELS[model].hull.x),1.22/size.y,4.24/size.z)
 		origin=Vector3.BACK*Cars.MODELS[model].hull.y*fit.z
 
+# Track and axle offsets after flipping the factory's -Z nose. The
+# centred chassis is not centred on its wheelbase.
+func footprint() -> Vector3:
+	var axles: Vector4=Cars.MODELS[model].axles
+	return Vector3(axles.x*fit.x,origin.z-axles.w*fit.z,origin.z-axles.z*fit.z)
+
 func mount(parent: Node3D,colour: Color,layer:=1,puncture:=false,ghost:=false) -> Node3D:
 	if not scene: return null
 	var body=scene.instantiate() as Node3D

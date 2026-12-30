@@ -63,7 +63,8 @@ func fit():
 	var trim=Car.new()
 	if not line.scene:
 		shell.shell(); shell.cabin(); shell.wheels(trim); trim.fittings()
-	trim.contact_patch()
+	var feet=line.footprint() if line.scene else Vector3(.69,Car.REAR,Car.FRONT)
+	trim.contact_patch(false,feet)
 	var shared=shell.bake() if not line.scene else null
 	var detail=trim.bake()
 	var family=park(customers,"PackedForTheRoad",Sheet.FAMILY,OXBLOOD,"槐C·67N30",shared,detail)
@@ -85,11 +86,11 @@ func fit():
 	var taxi=Car.new(); var bright=Car.new()
 	if not line.scene:
 		taxi.shell(); taxi.cabin(); taxi.wheels(bright,true); bright.fittings()
-	bright.contact_patch(true)
+	bright.contact_patch(true,feet)
 	cab=park(self,"Puncture",Sheet.CAB,SUNFLOWER,Sheet.PLATE,taxi.bake() if not line.scene else null,bright.bake())
 	var service=Kit.new()
 	service.taximeter()
-	service.missing_wheel(Stock.HUB if line.scene else Vector3(.692,.265,1.193))
+	service.missing_wheel(Stock.HUB if line.scene else Vector3(.692,.265,Car.FRONT),feet.y)
 	service.attach(cab,"ThreeWheels")
 	Stock.meter(cab,line.scene!=null,false)
 	for side in [-1,1]:

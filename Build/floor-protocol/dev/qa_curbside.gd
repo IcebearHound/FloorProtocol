@@ -25,7 +25,7 @@ func run():
 	p.set_physics_process(false)
 	game.set_process(false); game.set_physics_process(false); c.set_process(false)
 	c.ui.hide(); game.hud.hide(); p.avatar.hide()
-	var geometry={}; var paints={}; var expected={}
+	var geometry={}; var paints={}; var expected={}; var fittings={}
 	var fleet=preload("res://scripts/campaign/parked_saloons.gd")
 	for i in 6:
 		var slot=c.map.get_node("Decoration/FEATURE-"+str(i+1))
@@ -37,7 +37,7 @@ func run():
 		var key=fleet.CURB[i]
 		var installed=not fleet.Stock.Cars.path_for(key).is_empty()
 		expected[key if installed else "casting"]=true
-		geometry[trim.mesh]=true
+		fittings[trim.mesh]=true
 		var contacts=[]
 		var bounds: AABB
 		if installed:
@@ -72,7 +72,23 @@ func run():
 			var hit=slot.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(toe+Vector3.UP*.43,toe-Vector3.UP*.65,0xffffffff,bodies))
 			check(not hit.is_empty() and absf(hit.position.y-toe.y)<.002,"actual tyre reaches surveyed ground "+str(i)+"/"+str(toe))
 		await inspect_vehicle(slot,Vector3(-2.32,.86,-2.91),Vector3(0,.46,-.21),"park"+str(i+1))
-	check(geometry.size()==expected.size()+1 and paints.size()==6,"one shell per fitted model, one shared trim and six finishes")
+	check(geometry.size()==expected.size() and fittings.size()==expected.size() and paints.size()==6,"one shared shell and contact mesh per fitted model, six finishes")
+	var depot=c.map.get_node("Buildings/B07")
+	var utility=not fleet.Stock.Cars.path_for("bwchoogland").is_empty()
+	for i in 2:
+		var original=depot.get_node("openMailTruck" if i else "mailTruck")
+		var replacement=depot.get_node("OpenPostalVan" if i else "PostalVan")
+		var foot=original.get_aabb().get_center()
+		foot.y=original.get_aabb().position.y
+		check(not original.visible and replacement.get_node("Body").is_visible_in_tree(),"single postal body "+str(i))
+		check(replacement.global_position.distance_to(original.to_global(foot))<.002,"postal van remains on its surveyed parking mark")
+		check(replacement.get_node("RearPlate").get_meta(&"print")==10+i,"mail truck identity")
+		if utility:
+			for wheel in fleet.Stock.WHEELS:
+				var rim=replacement.get_node(wheel)
+				var fitted=rim.transform*rim.get_aabb()
+				check(absf(fitted.position.y)<.002 and fitted.size.x<.2,"utility tyre centred in arch")
+		await inspect_vehicle(replacement,Vector3(1.84,1.45,-3.86),Vector3(0,1.15,-1.04),"postal-open" if i else "postal-closed")
 	var first=c.map.get_node("Decoration/FEATURE-1")
 	var third=c.map.get_node("Decoration/FEATURE-3")
 	await inspect_vehicle(first,Vector3(2.68,1.2,3.93),Vector3(0,.68,.25),"approach")

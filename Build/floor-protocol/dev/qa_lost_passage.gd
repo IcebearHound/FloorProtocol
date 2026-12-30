@@ -458,8 +458,13 @@ func guest_reveal(stage,kind: int,c):
 	if kind==Path.ROAD:
 		stage.play(c,row,row,Vector2.ZERO,.1)
 		var window=stage.set_root.to_local(stage.bus.global_position).z
+		var wheels=stage.avenue.hubs
+		check(wheels.size()==4 and stage.headlights.size()==2 and stage.avenue.riders.size()==8,"night bus axles, both lights and all eight passengers")
+		if wheels.is_empty(): return
+		var spin=wheels[0].rotation.x
 		Path.guide(row,9,Path.HELP)
 		stage.play(c,row,row,Vector2.ZERO,STEP)
+		check(not is_equal_approx(wheels[0].rotation.x,spin) and wheels.all(func(hub): return is_equal_approx(hub.rotation.x,wheels[0].rotation.x)),"all hubs follow the same arrival clock through a rescue")
 		check(stage.set_root.to_local(stage.bus.global_position).z>window and row.answer==.55 and row.ending=="beam","rescue during arrival never reverses the bus or boards it")
 		return
 	var before=stage.shadow.position.z if kind==Path.STAIR else -stage.face.position.y

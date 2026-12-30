@@ -16,7 +16,7 @@ func taximeter():
 	# Little red dash flag. No floating quest arrow above a real taxi.
 	box(Vector3(.38,.829,.926),Vector3(.21,.096,.033),RUST)
 
-func missing_wheel(hub: Vector3):
+func missing_wheel(hub: Vector3,rear: float):
 	# Bare disc, central cap, caliper, and five exposed threaded studs.
 	turn(hub,[Vector2(0,-.05),Vector2(.132,-.05),Vector2(.139,-.034),Vector2(.139,.019),
 		Vector2(.129,.027),Vector2(.082,.027),Vector2(.076,.045),Vector2(0,.047)],LIGHT,ZINC,32,AXLE)
@@ -42,7 +42,7 @@ func missing_wheel(hub: Vector3):
 	rod(jack+Vector3(.282,.236,0),jack+Vector3(.385,.369,0),.024,INK)
 	for side in [-1,1]:
 		for end in [-1,1]:
-			var edge=Vector3(side*.69,.061,-1.246+end*.246)
+			var edge=Vector3(side*hub.x,.061,rear+end*.246)
 			box(edge,Vector3(.206,.131,.128),LEMON,PAINT,Basis(Vector3.RIGHT,.53*end))
 			box(edge+Vector3(0,.039,.011*end),Vector3(.049,.085,.133),INK,PAINT,Basis(Vector3.RIGHT,.53*end))
 	# Recessed magnet tray with the loose nuts, inside the open arch.

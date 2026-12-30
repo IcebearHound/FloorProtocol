@@ -52,6 +52,33 @@ func listen_at_glass():
 	wake_heard=true
 	check(v.player is AudioStreamPlayer3D and v.player.global_position.distance_to(p.camera.global_position)<2.4 and clock_on_road()<Sheet.BACK,"clerk reaches my ears before the street returns")
 
+func fleet_at_crest(stage):
+	var installed=not stage.Stock.Cars.path_for(stage.Stock.TAXI).is_empty()
+	var procession=stage.procession
+	check(procession.revealed==24 and stage.chorus.fields.size()==8,"all rings and directional stems")
+	var budget={"NearFleet":44,"MiddleFleet":288,"HorizonFleet":4464}
+	if installed: budget.CabLamps=44
+	check(procession.get_child_count()==budget.size(),"no individual cars outside the articulated lanes")
+	for key in budget:
+		var batch=procession.get_node(key).multimesh
+		check(batch.instance_count==budget[key] and batch.visible_instance_count==budget[key],"bounded, fully revealed "+key)
+		var upper=batch.get_instance_transform(0).origin
+		var lower=batch.get_instance_transform(1).origin
+		check((upper*Vector3(1.,-1.,1.)).distance_to(lower)<.001,"reflection shares the ring "+key)
+	if installed:
+		check(procession.get_node("NearFleet").multimesh.mesh==stage.traffic[0].above.get_node("Distant").mesh,"near ring reuses the distant saloon, not its door rigs")
+	for lane in stage.traffic:
+		check(lane.roof.transform.is_equal_approx(lane.reflection.transform) and lane.reflection.visible==lane.roof.visible,"lake follows this observer's taxi")
+		check(lane.tires.size()==4 and lane.wet_wheels.size()==4 and lane.grips.size()==2,"four reflected wheels, two live hands")
+		for hand in lane.grips:
+			check(lane.roof.is_ancestor_of(hand),"hand hangs under the real roof")
+		for node in lane.reflection.find_children("*","Node3D",true,false):
+			if node.get_script()==stage.Hand: check(false,"lake must not reach back")
+		for i in lane.tires.size():
+			check(is_equal_approx(lane.tires[i].rotation.x,lane.wet_wheels[i].rotation.x),"shared wheel phase")
+		if installed:
+			check(lane.above.get_meta("stock")==stage.Stock.TAXI and lane.below.get_meta("stock")==stage.Stock.TAXI,"same body on both sides of water")
+
 func play_scene():
 	if not await wait_for(func():return game.players.size()==2,"two residents",15.): return
 	p=game.local_player
@@ -111,7 +138,7 @@ func play_scene():
 	await shot("bay-crest")
 	if not await wait_for(func():return clock_on_road()>8.51,"crest reaches the horizon",22.): return
 	check(road().wave==onset and not road().called,"one front, neither step restarts it")
-	if visual: check(stage.procession.revealed==24 and stage.chorus.fields.size()==8,"all rings and directional stems")
+	if visual: fleet_at_crest(stage)
 	await shot("bay-horizon")
 	obscured=false
 	if visual: process_frame.connect(bank_at_crossing)

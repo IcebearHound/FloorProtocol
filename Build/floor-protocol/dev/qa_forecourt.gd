@@ -127,6 +127,8 @@ func fuel_dial() -> bool:
 	var f=c.public.five_day
 	await aim(c.targets[sheet.DESK])
 	if not check(c.aim()==sheet.DESK and sheet.crew(f) in c.five_day.hint(c.aim()),"work order exposes the accessible number"): return false
+	var dispatch=store.stage.dispatch
+	check(sheet.crew(f) in dispatch.extension.text and dispatch.keys[0].number.text==sheet.dial(f,0) and dispatch.keys[1].number.text==sheet.dial(f,1),"both manufactured keys and work sheet carry the saved extensions")
 	await capture_endpoint("fuel-order")
 	key(KEY_E); key(KEY_E,false); await step(6)
 	if not check(not c.public.five_day.done.has("rollcall") and not c.public.five_day.world.fuel.has("echo_at"),"paper does not auto-select a line"): return false
@@ -134,6 +136,7 @@ func fuel_dial() -> bool:
 	await aim(c.targets[wrong])
 	if not check(c.aim()==wrong and "101" in c.five_day.hint(c.aim()),"one physical paddle offers the price number"): return false
 	key(KEY_E); key(KEY_E,false); await step(12)
+	check(dispatch.status.is_visible_in_tree(),"101 error indicator illuminated")
 	await capture_endpoint("fuel-wrong-line")
 	if not check(c.public.evidence.has("five_line_101") and sheet.calling(c.public.five_day) and not store.stage.dispatch.slip.visible and is_zero_approx(c.public.five_day.world.fuel.gate),"101 answers, but issues no clearance"): return false
 	var stamp=c.public.five_day.world.fuel.echo_at
@@ -191,6 +194,12 @@ func ask_driver() -> bool:
 	if not check(c.aim()==sheet.CLAIM and "司机" in c.five_day.hint(c.aim()),"the ticket is addressable through normal aim"): return false
 	var life=store.stage.life
 	if not check(life.ticket.is_visible_in_tree() and life.fleet.cab.is_visible_in_tree() and not life.splash.visible,"cab, witness and unspilled cup"): return false
+	var cab=life.fleet.cab
+	check(cab.get_node("FrontPlate").get_meta("registration")==sheet.PLATE and cab.get_node("RearPlate").get_meta("registration")==sheet.PLATE,"both plates match the driver's receipt")
+	if life.fleet.line.scene:
+		var model=cab.get_node("Saloon")
+		check(model.has_node("FR") and model.has_node("RL") and model.has_node("RR") and not model.has_node("FL"),"cab has only the three intact tyres")
+		check(not model.has_node("Distant") and model.get_node("Hull/Shell").visibility_parent.is_empty(),"no fourth wheel on the surveillance camera")
 	await capture_endpoint("fuel-receipt")
 	key(KEY_E); key(KEY_E,false)
 	for frame in 120:

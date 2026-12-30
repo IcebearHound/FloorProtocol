@@ -27,21 +27,25 @@ const FINISHES=["869ba5","6a4543","dad4bb","435358","4f746c","9b8f76"]
 
 static func install(map: Node3D):
 	var pool={}
-	var needs_local=false
+	var trims={}
+	var casting: ArrayMesh
 	for key in CURB:
 		if pool.has(key): continue
-		pool[key]=Stock.new(key)
-		if not pool[key].scene: needs_local=true
-	var body=new()
-	var detail=new()
-	if needs_local:
-		body.shell()
-		body.cabin()
-		body.wheels(detail)
-		detail.fittings()
-	detail.contact_patch()
-	var casting=body.bake() if needs_local else null
-	var brightwork=detail.bake()
+		var stock=Stock.new(key)
+		pool[key]=stock
+		var detail=new()
+		if stock.scene:
+			detail.contact_patch(false,stock.footprint())
+			trims[key]=detail.bake()
+		elif not casting:
+			var body=new()
+			body.shell()
+			body.cabin()
+			body.wheels(detail)
+			detail.fittings()
+			detail.contact_patch()
+			casting=body.bake()
+			trims["local"]=detail.bake()
 	for i in 6:
 		var slot=map.get_node_or_null("Decoration/FEATURE-"+str(i+1))
 		if not slot or not slot.has_node("NormalCar1") or slot.has_node("Saloon"): continue
@@ -53,6 +57,7 @@ static func install(map: Node3D):
 		var stock=pool[CURB[i]]
 		if stock.scene: stock.mount(slot,Color(FINISHES[i]),source.layers)
 		Stock.registration(slot,FLEET[i],stock.scene!=null,source.layers)
+		var brightwork=trims[stock.model if stock.scene else "local"]
 		for part in [null if stock.scene else casting,brightwork]:
 			if not part: continue
 			var shape=MeshInstance3D.new()
@@ -235,14 +240,14 @@ func spokes(hub: Vector3,face: Basis):
 	turn(Vector3.ZERO,[Vector2(.205,.095),Vector2(.206,.099),Vector2(.202,.1)],BLACK,CLOTH,28)
 	pose=Transform3D.IDENTITY
 
-func contact_patch(front_left_removed:=false):
+func contact_patch(front_left_removed:=false,feet:=Vector3(.69,REAR,FRONT)):
 	use(OCCLUSION)
 	# One transparent surface, feathered at the outer edge. Keep the
 	# pavement texture and any shadow from a nearby light visible through it.
 	for x in [-1,0,1]:
-		for z in ([REAR,FRONT] if x else [0.]):
-			if front_left_removed and x>0 and z==FRONT: continue
-			var center=Vector3(x*.69,.005 if x else .003,z)
+		for z in ([feet.y,feet.z] if x else [0.]):
+			if front_left_removed and x>0 and z==feet.z: continue
+			var center=Vector3(x*feet.x,.005 if x else .003,z)
 			var span=Vector3(.186,0,.274) if x else Vector3(1.035,0,2.46)
 			var base=count
 			point(center,Vector3.UP,Color(.006,.004,.002,.91 if x else .76))
