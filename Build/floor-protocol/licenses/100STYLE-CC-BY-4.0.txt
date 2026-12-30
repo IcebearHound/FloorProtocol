@@ -6,8 +6,9 @@ License: Creative Commons Attribution 4.0 International (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
 https://creativecommons.org/licenses/by/4.0/legalcode
 
-Floor Protocol uses adapted motion in assets/motion/100style.tres and
-assets/after_hours/escape_*.tres. Changes include selection and trimming,
+Floor Protocol uses adapted motion in assets/motion/100style.tres,
+assets/after_hours/escape_*.tres and the fitted runners in
+assets/after_hours/doubles/*.scn. Changes include selection and trimming,
 axis and unit conversion, removal of travel, retiming, resampling, blending,
 loop closure, foot contact correction and retargeting to the game's rigs.
 Rider posture, hand and foot targets, object interactions and event timing

@@ -7,6 +7,8 @@ const Street=preload("res://scripts/campaign/east_retreat.gd")
 const Edit=preload("res://scripts/campaign/east_signal.gd")
 const Patrol=preload("res://scripts/campaign/east_patrol.gd")
 const Avatar=preload("res://scripts/staff_avatar.gd")
+const Double=preload("res://scripts/campaign/east_double.gd")
+const DRESS="res://assets/after_hours/doubles/"
 # Cast / take / height / foot phase / m/s. Two marks for each performer:
 # street (time at glass, z, change of lane per metre),
 # gate (time on sill, z, lateral approach). No shared rows or spawn period.
@@ -78,6 +80,11 @@ var shop=Vector3.ZERO
 var gate=Vector3.ZERO
 var compact=false
 
+# Only the doubles in these three shots use a fitted, single-take scene.
+# The patrol officers and live residents keep their full interactive bodies.
+static func costume(skin: String) -> String:
+	return DRESS+skin+".scn"
+
 # Both patrol cars enter on pickup; the daylight van belongs to a later day.
 # Then come eight doubles and about four residents a second, gate wave last.
 static func queue_arrivals(paths: Array[String]):
@@ -85,7 +92,7 @@ static func queue_arrivals(paths: Array[String]):
 	Patrol.Unit.queue_entry(paths,"aid",Patrol.Cars.DUTY[1])
 	var resident=0
 	for i in GROUPS.size():
-		paths.append(Avatar.detail_path(Street.CAST+GROUPS[i][0]))
+		paths.append(costume(GROUPS[i][0]))
 		if i%2==1 and resident<Street.FRONT:
 			paths.append(Avatar.detail_path(Street.CAST+Street.STREET[resident].skin))
 			resident+=1
@@ -134,10 +141,8 @@ func route(mark: Vector3,street: bool) -> Dictionary:
 func build_one():
 	var i=people.size()
 	var row=GROUPS[i]
-	var actor=Avatar.new()
+	var actor: Double=load(costume(row[0])).instantiate()
 	add_child(actor)
-	actor.build_double(Street.CAST+row[0])
-	Street.dress(actor,{"take":row[1],"height":row[2],"phase":row[3]})
 	actor.animation.play("motion/run")
 	var rider={"body":actor,"yaw":actor.rotation.y,"street":route(row[5],true),"gate":route(row[6],false)}
 	if i<REAR.size():

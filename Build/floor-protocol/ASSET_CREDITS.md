@@ -429,7 +429,7 @@ assets/after_hours/ 的便利店与披萨店台词用原创文本和虚构人物
 
 小满披萨店外的紧急通告（`assets/after_hours/east_order.wav`，旧存档记录为 `east_call.wav`）沿用项目车内广播的 Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice（Serena）预设，以社区值班长的语气离线录制原创台词。分句校时、调音后加入号筒频响、压缩和楼群回声。`east_score.wav` 是 OpenAI Sound 为本作生成的原创器乐配乐，按电话、奔逃和楼群倒悬的切点混音。`east_street.wav` 用 OpenAI Sound 为本作生成的机动警报器和人群脚步，叠加本项目的双音提示、继电器、近处鞋声（`treads/tarmac_*`、`audio/footfalls/visitor_*`）和楼体异响。倒悬街区由槐荫里地图的住宅立面、屋顶和窗灯实时渲染。末尾隔窗镜头复用本关店主、听筒与接听动作。
 
-街口与东门居民的跑姿（`assets/after_hours/escape_*.tres`）改编自 **The 100STYLE Dataset - Ian Mason**（[作者与作品页](https://www.ianxmason.com/100style/) · [原始动捕数据](https://zenodo.org/records/8127870) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。从 Neutral、CrowdAvoidance、Rushed、Angry、Followed 的 FR 片段截取跑步与回望，修正行进轴和循环接缝，重定向到项目已有的人物骨架。为疾跑延长步幅，重做支撑脚、腾空重心及摆臂轨迹。未附原始 BVH。
+街口与东门居民和群演的跑姿（`assets/after_hours/escape_*.tres`、`assets/after_hours/doubles/*.scn`）改编自 **The 100STYLE Dataset - Ian Mason**（[作者与作品页](https://www.ianxmason.com/100style/) · [原始动捕数据](https://zenodo.org/records/8127870) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。从 Neutral、CrowdAvoidance、Rushed、Angry、Followed 的 FR 片段截取跑步与回望，修正行进轴和循环接缝，重定向到项目已有的人物骨架。为疾跑延长步幅，重做支撑脚、腾空重心及摆臂轨迹。未附原始 BVH。
 
 assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-TTS VoiceDesign 离线合成（版本同上），另制按键音、听筒落座和线路底噪。车窗的回忆与物件重新使用 exchange_night、behind_glass、carriage_condensation、night_seats、clinic_linen、folded_linen、shelter_tag、vulcanite 与 old_brass 等原画。
 

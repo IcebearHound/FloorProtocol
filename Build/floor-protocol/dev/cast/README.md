@@ -60,6 +60,25 @@ python dev/import_100style.py <解压出的100STYLE目录>
 
 [街口居民](../../scripts/campaign/east_retreat.gd)由主机分两拨移动：前 12 人从店门跑过，后 6 人在镜头切走后跟上。[镜头内的 42 名群演](../../scripts/campaign/east_arrivals.gd)按弧长采样，在低机位用已出画的 14 人换装补进远处，切到东门时重新排位，不进入存档、寻路或门锁判定。统一验收用 `dev/qa_last_supper.gd` 看三处人流和过窗速度，`dev/qa_east_gate.gd` 查居民过门时与推车的距离。
 
+### 重建街口群演
+
+改动 `east_arrivals.gd` 中的选角、身高或动作，或更新相关的骨架、人物网格、跑姿、[动作适配](../../scripts/campaign/retreat_take.gd)或[远景网格](distance_suit.gd)后，在导入完毕的工程里运行：
+
+```powershell
+& $godot --headless --path . --script res://dev/bake_east_doubles.gd
+```
+
+`assets/after_hours/doubles/` 中的 42 个场景随 Git LFS 提交。每人只保留该镜头所用的一条跑姿，沿用原角色的步幅、衣物及配件。脸部使用共享图集和原顶点属性，发束保留根、梢和转弯处。行进路线、起跑相位、后排换装和回望仍由分镜驱动。居民、玩家与近景演员继续使用原始网格。
+
+集中验收时，在隔离目录对照原演员的步幅、四个动作相位和轮廓：
+
+```powershell
+$env:FLOOR_PROTOCOL_QA_DIR = (New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid()))).FullName
+& $godot --path . --script res://dev/qa_east_doubles.gd -- --photos
+```
+
+逐组比较 `runners-*-cast.webp` 与 `runners-*-street.webp`，再用上面的聚餐流程检查实际人流。
+
 ## 标定与数据
 
 - [fits.json](fits.json) 的键是原文件名去掉 `Character_` 的部分。`ring` 记录原网格一侧从前到后的颈圈高度。`shape` 依次是头宽、头高缩放，下颌、面颊、鼻梁偏移，眼睑开度比例，颈部半径和眼高。站姿空间以毫米计，+Y 向上、+Z 朝前。
