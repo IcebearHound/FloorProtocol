@@ -147,4 +147,7 @@ func advance(c,delta:float):
 	explain(c,opacity)
 	if c.aim_key.is_empty() and c.prompt.text.is_empty() and not (is_instance_valid(c.interaction_indicator) and c.interaction_indicator.visible):
 		c.crosshair.modulate.a*=opacity
+		# The shared cue starts before each resident crosses and outlasts their return.
+		if stage=="D2-03" and c.public.five_day.world.get("fuel",{}).has("road") and c.five_day.fuel.passage.inside(p.global_position):
+			c.crosshair.hide()
 	set_corners(c,smoothstep(0.,FADE,dial),smoothstep(0.,FADE,hand))
