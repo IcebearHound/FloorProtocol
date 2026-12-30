@@ -3,7 +3,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## quantities. A reconnect gets its counterfoil from the same meal record.
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Carbon=preload("res://scripts/campaign/counterfoil_stock.gd")
-const Palm=preload("res://scripts/campaign/ward_push.gd")
+const Pinch=preload("res://scripts/campaign/intake_pinch.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Prompts=preload("res://scripts/campaign/safe07_actions.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
@@ -30,8 +30,7 @@ var slip_home: Transform3D
 var clipped=false
 var last_task=""
 var previous=0.
-var contact_rig: Skeleton3D
-var links=[]
+var pinch=Pinch.new()
 
 func setup(code: String,serving: int=12):
 	copy=mount(self,Vector3.ZERO)
@@ -42,16 +41,17 @@ func setup(code: String,serving: int=12):
 	# Leave the folded bottom corner, the bed assignment and the seal free.
 	Press.face(copy,Vector3(0,.02,.00155),Vector2(.238,.098),Print.FORMS,Print.CUSTODY,Basis.IDENTITY,.4)
 	for i in 3:
+		# Keep the last 22 mm clear of ink for the thumb pad.
 		var x=(i-1)*.076
 		var icon=Sprite3D.new()
 		icon.texture=Catalog.ui_icon(["aid","battery","parts"][i])
-		icon.pixel_size=.037/float(icon.texture.get_width())
-		icon.position=Vector3(x-.014,.002,.002)
+		icon.pixel_size=(.032 if i==2 else .037)/float(icon.texture.get_width())
+		icon.position=Vector3(.057 if i==2 else x-.014,.002,.002)
 		copy.add_child(icon)
-		counts.append(print_on(copy,Vector3(x+.019,.002,.002),"",.026,INK))
+		counts.append(print_on(copy,Vector3(.088 if i==2 else x+.019,.002,.002),"",.026,INK))
 	assigned=print_on(copy,Vector3(-.054,-.048,.002),"",.021,INK)
 	pending=Press.face(copy,assigned.position,Vector2(.082,.024),"actions",Prompts.plate(Prompts.PENDING))
-	stamp=mount(copy,Vector3(.05,-.047,.002))
+	stamp=mount(copy,Vector3(.039,-.047,.002))
 	stamp.rotation.z=.049
 	for side in [-1,1]:
 		plate(stamp,Vector3(0,.016*side,0),Vector3(.117,.0016,.0009),SEAL)
@@ -70,7 +70,7 @@ func setup(code: String,serving: int=12):
 	for i in 14:
 		cuts.box(Vector3(-.032,.0325-.005*i,.0011),Vector3(.0009,.002,.0001),SEAL)
 	cuts.attach(ticket,"Perforation")
-	serial=Digits.put(ticket,Vector3(.027,-.01,.0016),code,.0202,INK,.101)
+	serial=Digits.put(ticket,Vector3(.021,-.01,.0016),code,.0202,INK,.089)
 	# Folded spring clip: the rear jaw stays inside the rim, the front
 	# jaw bites the ticket at TONGUE. Neither part sits over the serial.
 	clip=mount(self,Vector3.ZERO)
@@ -113,66 +113,44 @@ func lay(place: Node3D,t: float):
 		ticket.global_transform=slip_home.interpolate_with(flat,k).translated(Vector3.UP*(.059*sin(k*PI)))
 	ticket.show()
 
-# Seat the underside on actual finger pads. The pose is read-only: a
-# ticket cannot turn the player or pull the hand off the original rig.
-func hold(arm,piece: Node3D,size: Vector2,offset: Vector2):
+func present(arm,piece: Node3D,size: Vector2,angles: Vector3):
 	var solver=arm.view_solver
+	var face=solver.actor.global_basis.orthonormalized()*Basis.from_euler(angles)
+	if pinch.hold(arm,piece,size,face,.005 if piece==copy else 0.): return
+	# Undetailed mitts without a separate thumb can only support the back.
 	var basis=arm.palm_pose.basis*Basis(Vector3.RIGHT,-.63)
-	var wrist=solver.world_pose(solver.chains.right.hand).origin
-	var center=basis.inverse()*(arm.palm_pose.origin-wrist)+Vector3(offset.x,offset.y,0)
-	var height=-INF
-	for v in solver.palm_points("right",basis):
-		if absf(v.x-center.x)<=size.x*.5 and absf(v.y-center.y)<=size.y*.5:
-			height=maxf(height,v.z)
-	if not is_finite(height): return
-	center.z=height+.0014
-	piece.global_transform=Transform3D(basis,wrist+basis*center)
-	piece.show()
-
-# Only the right edge crosses the palm. Interpolate the actual skin
-# edges there: the broad triangles of a mitten can pass through the
-# paper even when all their in-bounds vertices are behind it.
-func present_copy(arm,offer: float,kick: float):
-	var solver=arm.view_solver
-	if contact_rig!=solver.rig:
-		contact_rig=solver.rig
-		links=Palm.edges(solver.palms.right)
-	var basis=arm.palm_pose.basis*Basis(Vector3.RIGHT,-.57+.132*offer+.114*kick)
-	basis=basis*Basis(Vector3.UP,-.238-.12*offer)*Basis(Vector3.BACK,-.218-.05*offer-.042*kick)
 	var points=solver.palm_points("right",basis)
-	# Leave the heel of the hand exposed. Only the last three centimetres
-	# of these fingers carry paper, not a fixed offset from the wrist.
 	var edge=solver.contact_bounds(points).position.x+.031
 	var height=-INF; var bottom=INF; var top=-INF
 	for v in points:
 		if v.x>edge: continue
 		height=maxf(height,v.z); bottom=minf(bottom,v.y); top=maxf(top,v.y)
-	for pair in links:
+	for pair in pinch.links:
 		var a=points[pair.x]; var b=points[pair.y]
 		if (a.x<=edge)==(b.x<=edge): continue
 		var v=a.lerp(b,(edge-a.x)/(b.x-a.x))
 		height=maxf(height,v.z); bottom=minf(bottom,v.y); top=maxf(top,v.y)
 	var wrist=solver.world_pose(solver.chains.right.hand).origin
-	var center=Vector3(edge-RECEIPT.x*.5,clampf(.076,top-.066,bottom+.066),height+Carbon.HALF+Carbon.CARBON+.0001)
-	copy.global_transform=Transform3D(basis,wrist+basis*center)
-	copy.show()
+	var center=Vector3(edge-size.x*.5,(top+bottom)*.5,height+Pinch.BACK)
+	piece.global_transform=Transform3D(basis,wrist+basis*center)
+	piece.show()
 
 func registration(c,arm,row: Dictionary,offer:=0.,since:=-1.):
 	for i in 3:
 		var amount=str(int(c.public.custody.get(["aid","battery","parts"][i],0)))
 		counts[i].text=amount
-		counts[i].pixel_size=minf(.026,.055/amount.length())/56.
+		var width=.048 if i==2 else .055
+		counts[i].pixel_size=minf(.026,width/amount.length())/56.
 	var done=row.get("register",false)
 	stamp.visible=done
 	assigned.visible=done; pending.visible=not done
 	assigned.text="%02d  床"%(int(row.bed)+1) if done else "待 核"
-	# The signed return is already cued by the host. Let the free corner
-	# spring back once at that click, without re-timing the receipt or arm.
+	# The same pinch yields at the stamp, then rolls back to read the bed.
 	var kick=sin(since*31.)*exp(-since*10.) if done and since>=0. else 0.
-	present_copy(arm,offer,kick)
+	present(arm,copy,RECEIPT,Vector3(-.31+.138*offer+.114*kick,-.255-.045*offer,-.109-.06*offer-.042*kick))
 
 func compare(arm):
-	hold(arm,ticket,SLIP,Vector2(-.048,.018))
+	present(arm,ticket,SLIP,Vector3(-.28,-.18,-.115))
 
 func cues(c,p,action: String,t: float,row: Dictionary):
 	if action!=last_task:

@@ -1,7 +1,51 @@
 extends "res://scripts/campaign/five_day_wound_visuals.gd"
 ## Keep the actual table utensils in place. Fit the wrist from the final
 ## hand skin, not from a second, camera-relative pair of chopsticks.
+const China=preload("res://scripts/campaign/opposite_setting.gd")
+const Strap=preload("res://scripts/campaign/intake_strap.gd")
 var utensil_error=INF
+var bowl_rig: Skeleton3D
+var bowl_contact: Vector3
+
+# Keep the pad on the same side of the arm as the fingers turn over.
+# The injury profile belongs to this arm and is cleared at a rig change.
+func dress_forearm(pose: Transform3D,mode: String):
+	var forearm=view_solver.world_pose(view_solver.chains.right.forearm)
+	var wrist=view_solver.world_pose(view_solver.chains.right.hand).origin
+	var axis=(wrist-forearm.origin).normalized()
+	var length=wrist.distance_to(forearm.origin)
+	pose.origin=wrist-axis*Strap.dressing_center(length)
+	if pad_profiles.has(mode):
+		var front=(forearm.basis*pad_profiles[mode].outward).slide(axis).normalized()
+		pose.basis=Basis(axis.cross(front),axis,front)
+	local_dressing(pose,mode,1.,true)
+	if pad_profiles.has(mode) and not pad_profiles[mode].has("outward"):
+		pad_profiles[mode].outward=forearm.basis.inverse()*pose.basis.z
+
+func cradle(dish: Node3D):
+	var wrist=view_solver.world_pose(view_solver.chains.right.hand).origin
+	if bowl_rig!=view_rig:
+		bowl_rig=view_rig
+		bowl_contact=fit_bowl(palm_pose.inverse()*wrist)
+	palm_pose.origin=wrist+palm_pose.basis*bowl_contact
+	dish.global_transform=palm_pose.translated_local(Vector3.DOWN*China.OUTSIDE[0].y)
+
+func fit_bowl(center: Vector3) -> Vector3:
+	# The broad foot can rest on a knuckle outside the central palm pad.
+	# Use the same stepped underside as the visible ceramic, not a disc
+	# hovering above the highest fingertip outside the foot.
+	var height=-INF
+	for offset in view_solver.palm_points("right",palm_pose.basis):
+		var p=center+offset
+		var radius=Vector2(p.x,p.z).length()
+		for i in range(1,China.OUTSIDE.size()):
+			var b=China.OUTSIDE[i]
+			if radius>b.x: continue
+			var a=China.OUTSIDE[i-1]
+			height=maxf(height,p.y-remap(radius,a.x,b.x,a.y,b.y))
+			break
+	if not is_finite(height): return -center
+	return -center+Vector3.UP*(height+China.OUTSIDE[0].y+.0005)
 
 func eat(p,rod: Node3D) -> Transform3D:
 	var axes=rod.global_basis.orthonormalized()
@@ -44,8 +88,9 @@ func eat(p,rod: Node3D) -> Transform3D:
 	view_rig.set_bone_pose_position(chain.forearm,view_rig.get_bone_pose_position(chain.forearm)-parent.basis.inverse()*pull)
 	view_rig.global_position+=change+pull
 	for part in meshes: part.copy.global_position+=change+pull
+	Jacket.push_up(rolled,view_solver,"right")
 	var wrist=view_solver.world_pose(chain.hand).origin
 	utensil_error=(wrist+axes*pad).distance_to(grip)
-	var center=wrist-axis*.146
+	var center=wrist-axis*Strap.dressing_center(wrist.distance_to(view_solver.world_pose(chain.forearm).origin))
 	var towards=(p.camera.global_position-center).slide(axis).normalized()
 	return Transform3D(Basis(axis.cross(towards),axis,towards),center)

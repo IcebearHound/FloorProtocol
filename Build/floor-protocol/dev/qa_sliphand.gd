@@ -29,7 +29,7 @@ class Stand extends Node3D:
 	func spatial(key,_where,_db): sounds.append(key)
 
 var view={"stage":"intake","code":521,"total_time":0.,"custody":{"aid":2,"battery":3,"parts":2}}
-var c={"public":view,"game":{},"panel":{"visible":false},"safe07":{"DURATIONS":{"register":2.4}}}
+var c={"public":view,"game":{},"panel":{"visible":false},"safe07":{"DURATIONS":{"register":2.4,"medical":4.8}}}
 var p
 var band
 var port=SubViewport.new()
@@ -57,6 +57,7 @@ func check(ok: bool,message: String):
 
 func setup():
 	root.add_child(port)
+	c.game.multiplayer=port.multiplayer
 	port.size=Vector2i(1440,900)
 	port.render_target_update_mode=SubViewport.UPDATE_DISABLED if DisplayServer.get_name()=="headless" else SubViewport.UPDATE_ALWAYS
 	band=Band.new(); port.add_child(band)
@@ -90,30 +91,53 @@ func sync(age: float,action: String,delta:=.016):
 
 func support():
 	var sheet=band.papers.copy
+	var grip=band.papers.pinch
 	var solver=band.arm.view_solver
 	var at=sheet.to_local(solver.world_pose(solver.chains.right.hand).origin)
 	var eye=sheet.to_local(p.camera.global_position)
 	var points=solver.palm_points("right",sheet.global_basis)
+	var ready=grip.fitted and grip.thumb.size()==points.size()
+	check(ready,"separate thumb patch on the fitted hand, including one-chain rigs")
+	if not ready: return
 	var visible=0; var highest=-INF; var closest=INF
-	for v in points:
-		var pt=at+v
+	var lowest=INF; var overlap=0.
+	for i in points.size():
+		var pt=at+points[i]
 		var projected=pt.lerp(eye,-pt.z/(eye.z-pt.z))
 		if projected.x>.123 or projected.y<-.0775: visible+=1
-		if pt.x<=.123 and absf(pt.y)<.0725: highest=maxf(highest,pt.z)
+		if grip.thumb[i]:
+			if pt.x<=.123 and pt.y>=-.0775:
+				lowest=minf(lowest,pt.z)
+				overlap=maxf(overlap,.123-pt.x)
+			continue
+		if pt.x<=.123 and pt.y>=-.0775: highest=maxf(highest,pt.z)
 		closest=minf(closest,Vector2(pt.x-.123,pt.z+.0013).length())
 	var fraction=float(visible)/points.size()
 	exposed=minf(exposed,fraction)
 	worst=maxf(worst,absf(highest+.0013))
 	gap=maxf(gap,closest)
 	check(fraction>.28 and closest<.012 and absf(highest+.0013)<.002,"visible heel, fingertips against paper "+str([fraction,closest,highest]))
-	for edge in band.papers.links:
+	for edge in grip.links:
 		var a=at+points[edge.x]; var b=at+points[edge.y]
-		if (a.x<=.123)==(b.x<=.123): continue
-		var cut=a.lerp(b,inverse_lerp(a.x,b.x,.123))
-		if absf(cut.y)<.0725: highest=maxf(highest,cut.z)
+		for axis in [0,1]:
+			var line=.123 if axis==0 else -.0775
+			if (a[axis]<=line)==(b[axis]<=line): continue
+			var cut=a.lerp(b,inverse_lerp(a[axis],b[axis],line))
+			if cut.y<-.07751 or cut.x>.12301: continue
+			check(grip.thumb[edge.x]==grip.thumb[edge.y],"right edge stays out of the thumb web")
+			if grip.thumb[edge.x]: lowest=minf(lowest,cut.z)
+			else: highest=maxf(highest,cut.z)
 	support_error=maxf(support_error,absf(highest+.0013))
-	check(absf(highest+.0013)<.0009,"contact at paper edge or palm skin "+str(highest))
-	check(band.arm.source_rig==p.equipment.rig and band.papers.contact_rig==band.arm.view_rig and band.arm.patient_arm.is_visible_in_tree(),"current local player's own skin")
+	check(absf(highest+.0013)<.0009,"fingers support the carbon backing "+str(highest))
+	check(absf(lowest-.00155)<.0009 and overlap>.010 and overlap<.022,"thumb presses the print inside the clear margin "+str([lowest,overlap]))
+	check(band.arm.source_rig==p.equipment.rig and grip.rig==band.arm.view_rig and band.arm.patient_arm.is_visible_in_tree(),"current local player's own skin")
+	var wrist=solver.world_pose(solver.chains.right.hand).origin
+	var forearm=solver.world_pose(solver.chains.right.forearm)
+	var along=(wrist-forearm.origin).normalized()
+	var setback=(wrist-band.cuff.global_position).dot(along)
+	var gauze=(wrist-band.arm.dressing.global_position).dot(along)-.047
+	check(band.cuff.global_basis.y.dot(along)>.999 and setback>.030 and setback<.044 and gauze-setback>.016,"band stays between the hand crease and the fitted dressing")
+	check(band.number.global_basis.is_conformal() and is_equal_approx(band.strap.vinyl.scale.y,1.),"fitting the vinyl does not stretch the number or band width")
 
 func optical():
 	var paper=band.papers
@@ -135,7 +159,7 @@ func optical():
 		smallest=minf(smallest,far-near)
 		var number=p.camera.unproject_position(band.number.global_position)
 		# Compare with the actual wrist label footprint at every zoom. The
-		# reception route also checks the center of the unmodified band at 79°.
+		# reception route also checks the center of the band at 79°.
 		var left=INF
 		for x in [-.038,.038]:
 			for y in [-.016,.016]:
@@ -158,7 +182,7 @@ func travel(code: String,slot: int):
 	check(paper.counts.map(func(label):return label.text)==["2","3","2"],"actual manifest")
 	for part in paper.copy.find_children("*","GeometryInstance3D",true,false): check(part.layers==2,"local optics only")
 	support(); optical()
-	if slot==0: await photo("waiting")
+	await photo("waiting" if slot==0 else "waiting-"+code)
 	var held=p.camera.to_local(paper.copy.global_position)
 	view.custody.parts=12
 	sync(1.31,"register"); support()
@@ -191,6 +215,33 @@ func travel(code: String,slot: int):
 	check(paper.copy.visible and not paper.stamp.visible,"back on the local unconfirmed copy")
 	sync(.94,"")
 	check(not paper.copy.visible and not band.cuff.visible and not band.ticket.visible,"cancellation releases the hand")
+	row.register=true; row.bed=slot
+	sync(2.1,"medical")
+	check(band.reader.is_visible_in_tree() and not band.seal.visible and not paper.copy.visible,"exam uses the same fitted band without the receipt")
+	if slot==0: await photo("scanner")
+	row.medical=true
+	sync(4.8,"")
+	check(band.seal.is_visible_in_tree() and not band.reader.visible,"scan cells give way to the clasp")
+	var bowl=Node3D.new(); port.add_child(bowl)
+	bowl.add_child(band.arm.China.porcelain())
+	band.sync(c,{},row,bowl,true,.016)
+	check(band.cuff.visible and paper.clipped and band.ticket.visible and band.serial.text==band.number.text,"serving and wrist carry the same serial")
+	var solver=band.arm.view_solver
+	var at=bowl.to_local(solver.world_pose(solver.chains.right.hand).origin)
+	var clearance=INF
+	var profile=band.arm.China.OUTSIDE
+	for v in solver.palm_points("right",bowl.global_basis):
+		var pt=at+v
+		var radius=Vector2(pt.x,pt.z).length()
+		for j in range(1,profile.size()):
+			if radius>profile[j].x: continue
+			var height=remap(radius,profile[j-1].x,profile[j].x,profile[j-1].y,profile[j].y)
+			clearance=minf(clearance,height-pt.y)
+			break
+	check(clearance>-.0005 and clearance<.0015,"actual finger pad meets ceramic "+str(clearance))
+	if slot==0: await photo("bowl")
+	band.set_dish(null); bowl.free()
+	row.erase("medical")
 	p.free()
 
 func run():

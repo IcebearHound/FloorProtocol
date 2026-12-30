@@ -39,11 +39,13 @@ var knocks=0
 # the whole printed rule on the inside face.
 const ENAMEL=preload("res://assets/fieldwork/one_portion.png")
 const WELL=[Vector2(0,-.022),Vector2(.045,-.022),Vector2(.077,-.018),Vector2(.101,-.006),Vector2(.120,.012),Vector2(.126,.032),Vector2(.131,.038)]
+const OUTSIDE=[Vector2(0,-.035),Vector2(.055,-.035),Vector2(.057,-.03),
+	Vector2(.074,-.028),Vector2(.102,-.014),Vector2(.121,.004),
+	Vector2(.131,.018),Vector2(.133,.024),Vector2(.135,.031),Vector2(.135,.036)]
+
 static func porcelain() -> MeshInstance3D:
 	if china==null:
-		var profile=[Vector2(0,-.035),Vector2(.055,-.035),Vector2(.057,-.03),
-			Vector2(.074,-.028),Vector2(.102,-.014),Vector2(.121,.004),
-			Vector2(.131,.018),Vector2(.133,.024),Vector2(.135,.031),Vector2(.135,.036)]
+		var profile=OUTSIDE.duplicate()
 		for i in range(WELL.size()-1,-1,-1):profile.append(WELL[i])
 		var tool=SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)

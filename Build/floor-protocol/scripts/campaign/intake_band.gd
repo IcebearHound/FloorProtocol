@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## A receipt you can recognise without opening the case book. The number,
 ## dressing and dish all follow the existing intake record, never a local flag.
 const Arm=preload("res://scripts/campaign/intake_diner.gd")
+const Strap=preload("res://scripts/campaign/intake_strap.gd")
 const Layers=preload("res://scripts/render_layers.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
@@ -9,6 +10,8 @@ const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
 const Replacement=preload("res://scripts/campaign/replacement.gd")
 var arm
 var cuff: Node3D
+var strap=Strap.new()
+var wrist_fits={}
 var number: Digits
 var papers
 var pulse=[]
@@ -50,24 +53,19 @@ func setup(c):
 func setup_hand(c):
 	arm=Arm.new(); arm.setup_arm(self); arm.first_person_layers(true)
 	cuff=mount(self,Vector3.ZERO)
-	var band=preload("res://scripts/campaign/intake_strap.gd").new()
-	band.bracelet()
-	band.attach(cuff,"Vinyl")
-	# The registration window ends short of both the rivets and the latch.
-	Print.inset(cuff,Vector3(.003,0,.0524),Vector2(.069,.034),true)
-	number=Digits.put(cuff,Vector3(.003,.0005,.0528),own(c).serial,.0132,Color("092654"),.049)
-	reader=mount(cuff,Vector3(0,-.026,.045))
+	number=strap.install(cuff,own(c).serial)
+	reader=mount(strap.badge,Vector3(-.002,-.010,.0054))
 	var edge=Castings.new()
-	edge.casting(Vector3.ZERO,Vector3(.088,.015,.014),.005,Castings.RUBBER)
+	edge.casting(Vector3.ZERO,Vector3(.050,.0055,.0015),.002,Castings.RUBBER)
 	edge.attach(reader,"Pickup")
 	for i in 6:
-		pulse.append(lit(plate(reader,Vector3(-.0325+i*.013,0,.007),Vector3(.010,.008,.002),CAST),Color("a5d7ff")))
-	seal=mount(cuff,Vector3(.049,0,.050))
+		pulse.append(lit(plate(reader,Vector3(-.020+i*.008,0,.0009),Vector3(.006,.0035,.0005),CAST),Color("a5d7ff")))
+	seal=mount(strap.badge,Vector3(.029,0,.006))
 	var snap=Castings.new()
-	snap.casting(Vector3.ZERO,Vector3(.021,.029,.009),.006,Castings.GLAZE,PAPER)
+	snap.casting(Vector3.ZERO,Vector3(.011,.016,.0028),.003,Castings.GLAZE,PAPER)
 	snap.attach(seal,"Latch")
-	for size in [Vector3(.015,.005,.002),Vector3(.005,.015,.002)]:
-		plate(seal,Vector3(0,0,.005),size,WIRE)
+	for size in [Vector3(.009,.003,.001),Vector3(.003,.009,.001)]:
+		plate(seal,Vector3(0,0,.0016),size,WIRE)
 	reader.hide(); seal.hide()
 	on_hand(cuff)
 
@@ -103,10 +101,35 @@ func set_dish(dish: Node3D):
 
 func prepare_arm(p) -> bool:
 	if arm.source_rig!=p.equipment.rig or not is_instance_valid(arm.patient_arm):
+		wrist_fits.clear()
 		fitted=arm.build_patient_arm(p)
 	return fitted
 
-func raise_evidence(c,lens: Camera3D,amount: float,slip: bool) -> Transform3D:
+func wear_band(pose: Transform3D,mode: String):
+	# Always work back from the final hand bone, including at the dining
+	# table. The dressing's centre is not a wrist anchor.
+	var solver=arm.view_solver
+	var wrist=solver.world_pose(solver.chains.right.hand).origin
+	var forearm=solver.world_pose(solver.chains.right.forearm)
+	var span=wrist-forearm.origin
+	var seat=Transform3D(pose.basis,wrist-span.normalized()*Strap.setback(span.length()))
+	if not wrist_fits.has(mode):
+		# Reuse the dressing's skin cutter. Its distal plane lies 47 mm
+		# beyond the origin; put that plane through the centre of the strap.
+		var skin=arm.sample_skin(seat.translated_local(Vector3.DOWN*.047))
+		var section=AABB(Vector3(-.030,0,-.028),Vector3(.060,0,.056)) if skin.is_empty() else skin.sections[2]
+		var center=section.get_center()
+		var radius=Vector2(section.size.x,section.size.z)*.5+Vector2(.002,.002)
+		wrist_fits[mode]={"offset":Vector3(center.x,0,center.z),"radius":radius,
+			"front":forearm.basis.inverse()*seat.basis.z}
+	var fit=wrist_fits[mode]
+	var front=(forearm.basis*fit.front).slide(seat.basis.y).normalized()
+	seat.basis=Basis(seat.basis.y.cross(front),seat.basis.y,front)
+	strap.resize(fit.radius)
+	cuff.global_transform=seat.translated_local(fit.offset)
+	cuff.show()
+
+func raise_evidence(c,lens: Camera3D,amount: float,slip: bool,compare_ticket:=false) -> Transform3D:
 	var p=c.game.local_player
 	number.text=own(c).serial
 	if not prepare_arm(p):
@@ -116,13 +139,15 @@ func raise_evidence(c,lens: Camera3D,amount: float,slip: bool) -> Transform3D:
 	if comparing>0.: reach+=Vector3(.198,-.118,.042)
 	reach.y-=.39*(1.-amount)
 	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,true,lens)
+	if compare_ticket: papers.compare(arm)
 	arm.view_light.global_position=lens.to_global(Vector3(.052,.016,-.31))
 	arm.view_light.light_energy=.10 if comparing>0. else .17; arm.view_light.show()
 	var patient=preload("res://scripts/campaign/five_day_care_identity.gd").token(c,p.peer_id)
+	var mode="ticket" if compare_ticket else "evidence"
 	if not c.safe07.CounterService.record_for(c.public,patient).is_empty():
-		arm.local_dressing(pose,"cradle",1.,true)
-	cuff.global_transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.079,0))
-	cuff.show()
+		arm.dress_forearm(pose,mode)
+	reader.hide()
+	wear_band(pose,mode)
 	return arm.palm_pose
 
 func at_slot(c,p,row: Dictionary) -> bool:
@@ -159,8 +184,8 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	hide_view()
 	if at_slot(c,p,row):
 		comparing=minf(1.,comparing+delta*2.6)
-		raise_evidence(c,p.camera,smoothstep(0.,1.,comparing),false)
-		if cuff.visible and row.get("meal",false): papers.compare(arm)
+		seal.visible=row.get("medical",false)
+		raise_evidence(c,p.camera,smoothstep(0.,1.,comparing),false,row.get("meal",false))
 		return
 	comparing=0.
 	if not view: return
@@ -169,13 +194,10 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		if prepare_arm(p) and setting.dining:
 			var grip=arm.eat(p,setting.pair[1])
 			if injured:
-				arm.local_dressing(grip,"dinner",1.,true)
-				if is_instance_valid(arm.local_cloth):
-					arm.local_cloth.material_override.set_shader_parameter("tint",Color("dbd9c9"))
-			cuff.global_transform=grip.translated_local(Vector3(0,.079,0))
+				arm.dress_forearm(grip,"dinner")
 			seal.visible=row.get("medical",false)
 			reader.hide()
-			cuff.show()
+			wear_band(grip,"dinner")
 		return
 	if not held and action not in ["register","medical","take"] and settle<=0.: return
 	if not prepare_arm(p): return
@@ -189,8 +211,10 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		# Turn the carbon copy towards the clerk and pull it back when
 		# the host returns the signed number. Keep the eyes free to look.
 		offer=smoothstep(.39,.80,t) if action=="register" else smoothstep(.84,1.34,settle)
-		reach=Vector3(.012,.042,-.023)+Vector3(-.158,.065,-.159)*offer
-		reach.y-=.409*(1.-extension)
+		reach=Vector3(.043,.028,.007)+Vector3(-.159,.056,-.110)*offer
+		# Lead with the thumb, then let the wrist settle under the paper.
+		reach.y+=.012*sin(offer*PI)-.56*(1.-extension)
+		reach.z+=.085*(1.-extension)
 	elif up:
 		reach=Vector3(.007,.053,-.047)
 		if serve:
@@ -203,25 +227,22 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		reach.y+=.008*sin(t*PI*5.)*turn
 	reach.y+=.003*sin(float(c.public.total_time)*3.5)
 	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,up)
+	# Settle the paper grip before fitting anything to the forearm roll.
+	if signing: papers.registration(c,arm,row,offer,1.34-settle if action=="" else -1.)
+	var mode="paper" if signing else "cradle" if up else "exam"
 	arm.view_light.global_position=p.camera.to_global(Vector3(.023,.019,-.25))
 	arm.view_light.light_energy=.10 if comparing>0. else .17; arm.view_light.show()
-	if injured:
-		arm.local_dressing(pose,"cradle" if up else "exam",1.,true)
-		if is_instance_valid(arm.local_cloth):
-			var fresh=1. if row.get("medical",false) else smoothstep(.47,.77,t) if action=="medical" else 0.
-			arm.local_cloth.material_override.set_shader_parameter("tint",Color("ac8565").lerp(Color("dbd9c9"),fresh))
-	if signing: papers.registration(c,arm,row,offer,1.34-settle if action=="" else -1.)
+	if injured: arm.dress_forearm(pose,mode)
 	if row.get("register",false) or action=="register" and t>.27:
 		seal.visible=row.get("medical",false)
 		reader.visible=action=="medical"
 		if reader.visible:
 			for i in pulse.size():
 				pulse[i].emission_energy_multiplier=.06+1.55*clampf(t*pulse.size()-i+.35,0.,1.)
-		cuff.global_transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.079,0))
-		cuff.show()
+		wear_band(pose,mode)
 	if held:
 		# Contact comes from the animated palm, not a second camera-only bowl.
-		dish.global_transform=arm.palm_pose*Transform3D(Basis.IDENTITY,Vector3(0,.036,0))
+		arm.cradle(dish)
 		papers.on_rim(dish)
 	elif serve:
 		var pending=c.safe07.pending_serving
