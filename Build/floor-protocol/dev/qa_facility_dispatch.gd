@@ -86,6 +86,8 @@ func drill():
 	if not check(chest.amount==0 and not chest.displays.aid.visible,"contents stay inside until searched"): return
 	await key_event(KEY_E,true); await floor_test.wait(.96)
 	await floor_test.shot("partial")
+	var search=game.hud.interaction_indicator
+	if not check(search.visible and search.card_layout=="supply" and search.size.y<=34 and search.current.progress>0. and search.current.progress<1.,"the live search fits on one low strip with an in-flight progress line"): return
 	if not check(chest.amount>.27 and not game.state.searched.has("supply_campaign"),"latch lifts before search commits"): return
 	await key_event(KEY_E,false); await floor_test.wait(.55)
 	if not check(chest.amount==0. and not p.inventory.bag_open,"interrupting the search closes the lid"): return
@@ -99,6 +101,10 @@ func drill():
 	Input.parse_input_event(event); await process_frame; await process_frame
 	await key_event(KEY_E,false); await floor_test.wait(.18)
 	if not check(p.has_meta("physical_container") and not p.inventory.bag_open and stock.battery==3,"Shift+E selects but does not remotely take the battery stack"): return
+	var readout=preload("res://scripts/facility_readout.gd")
+	var actions=readout.supply_actions(game,chest.KEY)
+	if not check(actions.size()>=2 and actions.front()==["E","取出备用电池 ×3"] and actions.back()==["V","查看箱内"],"show the real quantity and how to reopen the box"): return
+	if not check(actions.size()==(2 if game.storage.held_item(p,chest.KEY).is_empty() else 3),"only advertise Q for a depositable item in hand"): return
 	await floor_test.shot("reach")
 	await tap(KEY_E); await floor_test.wait(.65)
 	if not check(stock.battery==0 and p.inventory.amount("battery",p)==3 and not chest.displays.battery.visible and chest.displays.aid.visible,"physical pickup empties only the chosen well"): return
@@ -217,6 +223,8 @@ func deposit(chest,stock: Dictionary) -> bool:
 	await floor_test.shot("hand")
 	if not check(p.held_arms.visible and p.arm_motion.grip_error<.01,"a drawn cell rests on the real sleeve"): return false
 	if not check(p.inventory.equipped=="battery" and stock.battery==0,"draw one cell by hand"): return false
+	var actions=preload("res://scripts/facility_readout.gd").supply_actions(game,chest.KEY)
+	if not check(actions==[["Q","放入备用电池"],["V","查看箱内"]],"no duplicate E or disabled command for a single cell in hand"): return false
 	await tap(KEY_Q); await floor_test.wait(.68)
 	if not check(stock.battery==1 and p.inventory.amount("battery",p)==2 and chest.battery_rack.cells[0].visible and not chest.battery_rack.cells[1].visible,"deposit leaves one cell in the well"): return false
 	await tap(KEY_E); await floor_test.wait(.28)

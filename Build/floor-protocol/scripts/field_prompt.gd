@@ -2,6 +2,7 @@ extends Control
 ## One passive command in the world. No buttons in mouse-look mode.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
+const Ribbon=preload("res://scripts/field_ribbon.gd")
 const LIT=Color("#ffc388")
 var text=""
 var binding=""
@@ -88,5 +89,5 @@ static func paint_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit
 	else:
 		surface.draw_string(Ink.BODY,box.position+Vector2(0,22),key,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,17,fg)
 
-static func aim(surface: CanvasItem,key: String,verb: String,y=525.):
-	paint(surface,Vector2(roundf(720.-width(key,verb)*.5),y),key,verb)
+static func aim(surface: CanvasItem,key: String,verb: String,y=Ribbon.TOP):
+	Ribbon.paint(surface,[[key,verb]],y)

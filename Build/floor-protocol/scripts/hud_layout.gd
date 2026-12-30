@@ -102,7 +102,7 @@ static func draw(h):
 		if g.pointer.gameplay() and not h.backpack.visible:
 			var pickup=g.ground.hint(p)
 			var to=Physical.facility_give_target(p,p.inventory.equipped) if pickup.is_empty() else 0
-			if not pickup.is_empty(): Prompt.aim(h.canvas,"E",pickup.trim_prefix("[ E ] "),510.)
+			if not pickup.is_empty(): Prompt.aim(h.canvas,"E",pickup.trim_prefix("[ E ] "))
 			elif to>0: handoff(h,p,g.players[to])
 			elif target!="":
 				if g.field_devices.handles(target): Readout.draw(h,target)
@@ -167,15 +167,7 @@ static func handoff_verb(p,recipient) -> String:
 static func handoff(h,p,recipient):
 	var verb=handoff_verb(p,recipient)
 	var icon=Icons.field_texture(p.inventory.equipped)
-	var span=Prompt.width("E",verb)
-	var at=Vector2(roundf(720.-(span+(42. if icon else 0.))*.5),510.)
-	Prompt.paint(h.canvas,at,"E",verb)
-	if icon:
-		var edge=at+Vector2(span,0)
-		var dims=icon.get_size()
-		dims*=minf(36./dims.x,36./dims.y)
-		h.canvas.draw_rect(Rect2(edge,Vector2(42,46)),Color("090c0fda"))
-		h.canvas.draw_texture_rect(icon,Rect2((edge+Vector2(18,23)-dims*.5).round(),dims),false)
+	Prompt.Ribbon.paint(h.canvas,[["E",verb]],Prompt.Ribbon.TOP,icon)
 
 static func controls_hint(g,s: Dictionary) -> Dictionary:
 	var intro=float(s.get("elapsed",0))<12

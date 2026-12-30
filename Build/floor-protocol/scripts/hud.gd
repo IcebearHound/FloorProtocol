@@ -450,7 +450,11 @@ func sync_interaction_indicator():
 	var data=feedback.campaign(game.campaign,"") if is_instance_valid(game.campaign) else {}
 	if data.is_empty():
 		var key=p.aim_target()
-		if key!="" and interaction_indicator.current.get("source","")=="facility" and key!=interaction_indicator.current.id: interaction_indicator.reset()
+		var previous=interaction_indicator.current
+		# A loose pickup or teammate owns E and leaves aim_target empty.
+		# Don't let a lingering search receipt cover that next command.
+		if previous.get("source","")=="facility" and key!=previous.id and (key!="" or str(previous.id).begins_with("supply_")):
+			interaction_indicator.reset()
 		data=feedback.facility(game,key)
 	interaction_indicator.present(data,feedback.outcome(game,interaction_indicator.current))
 

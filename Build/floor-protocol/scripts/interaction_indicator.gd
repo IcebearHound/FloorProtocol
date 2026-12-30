@@ -2,6 +2,7 @@ extends PanelContainer
 ## A passive view: progress and outcomes always come from the interaction owner.
 const Chrome=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
+const Ribbon=preload("res://scripts/field_ribbon.gd")
 const PAPER=Color("f1ede6")
 const MUTED=Color("b7b2ad")
 const AMBER=Color("e3c6a6")
@@ -31,6 +32,7 @@ var wrap_cue
 var slats: Control
 var packing_cue
 var crossing_cue
+var supply_parts=[]
 
 func _ready():
 	name="InteractionIndicator"
@@ -73,7 +75,8 @@ func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	for control in find_children("*","Control",true,false): control.mouse_filter=Control.MOUSE_FILTER_IGNORE; control.focus_mode=Control.FOCUS_NONE
 	skill_circle=preload("res://scripts/skill_check_indicator.gd").new(); get_parent().add_child(skill_circle)
-	tree_exiting.connect(func(): if is_instance_valid(skill_circle): skill_circle.queue_free())
+	tree_exiting.connect(func():
+		if is_instance_valid(skill_circle): skill_circle.queue_free())
 	escape_cue=preload("res://scripts/hatch_escape_cue.gd").new()
 	escape_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(escape_cue); escape_cue.hide()
@@ -86,11 +89,24 @@ func _ready():
 	crossing_cue=preload("res://scripts/bridge_crossing_cue.gd").new()
 	crossing_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(crossing_cue); crossing_cue.hide()
+	draw.connect(draw_supply)
 	Pad.watch(refresh_caps)
 	hide()
 
 func refresh_caps():
 	if visible and not current.is_empty(): render(current)
+
+func supply_action(data: Dictionary) -> Array:
+	match data.status:
+		"blocked": return ["",data.get("status_text","暂时无法操作")]
+		"failed": return ["","操作失败",RED]
+		"complete": return ["","已"+data.title,GREEN]
+	return [data.key,"按住"+data.title]
+
+func draw_supply():
+	if card_layout!="supply" or current.is_empty(): return
+	var progress=float(current.progress) if current.status in ["active","paused"] else -1.
+	Ribbon.draw_row(self,supply_parts,Rect2(Vector2.ZERO,size),progress)
 
 func draw_progress():
 	if current.is_empty(): return
@@ -173,10 +189,26 @@ func layout_card(data: Dictionary):
 	escape_cue.visible=escape; wrap_cue.visible=wrap; crossing_cue.visible=crossing
 	var packing=data.has("tray")
 	packing_cue.visible=packing
-	inset.visible=not (escape or wrap or crossing or packing)
+	var supply=data.get("source","")=="facility" and str(data.get("id","")).begins_with("supply_")
+	inset.visible=not (escape or wrap or crossing or packing or supply)
 	# A special cue can also be a hold (e.g. helping a trapped partner).
 	if not inset.visible: grow_vertical=GROW_DIRECTION_END
 	shell.shadow_size=0 if not inset.visible else 6
+	if supply:
+		if card_layout!="supply":
+			card_layout="supply"; shell.bg_color=Color.TRANSPARENT
+			set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		var part=supply_action(data)
+		supply_parts=[part]
+		var span=Ribbon.width(supply_parts)
+		offset_left=-roundf(span*.5); offset_right=offset_left+span
+		offset_top=Ribbon.TOP-450.; offset_bottom=offset_top+Ribbon.HEIGHT
+		accessibility_name=(Pad.label(part[0])+" "+part[1]).strip_edges()
+		queue_redraw()
+		return
+	if card_layout=="supply":
+		accessibility_name=""
+		queue_redraw()
 	if packing:
 		if card_layout!="packing":
 			card_layout="packing"; shell.bg_color=Color.TRANSPARENT
@@ -253,6 +285,9 @@ func layout_card(data: Dictionary):
 			offset_top=-90 if beside_care else -393; offset_bottom=10 if beside_care else -293
 func render(data: Dictionary):
 	layout_card(data)
+	if card_layout=="supply":
+		skill_circle.reset(); show()
+		return
 	if card_layout=="packing":
 		packing_cue.sync(data); skill_circle.reset(); show()
 		return

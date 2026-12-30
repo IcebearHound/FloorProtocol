@@ -13,53 +13,43 @@ const CASE=Color("0b1014eb")
 static func centered(h,at: Vector2,word: String,size: int,color: Color):
 	h.canvas.draw_string(h.font,at-Vector2(210,0),word,HORIZONTAL_ALIGNMENT_CENTER,420,size,color)
 
-static func stamp(h,word: String,color=MINT,y=545.):
-	var width=h.font.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+38.
-	h.rect(Rect2(720.-width*.5,y-29,width,42),CASE)
-	centered(h,Vector2(720,y),word,18,color)
+static func stamp(h,word: String,color=MINT,y=Prompt.Ribbon.TOP):
+	Prompt.Ribbon.paint(h.canvas,[["",word,color]],y)
 
 const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
 
-static func supply(h,key: String):
-	var g=h.game; var p=g.local_player
+static func supply_actions(g,key: String) -> Array:
+	var p=g.local_player
+	var busy=p.inventory.busy(p)
+	if busy and p.inventory.action!="bag": return []
 	var pick=g.storage.intent(p,key)
 	var held=g.storage.held_item(p,key)
+	var same_stack=not pick.is_empty() and not pick.take and pick.item==held
 	var actions=[]
-	var status=""
 	if pick.is_empty():
-		actions.append(["E","查看物资"])
+		actions.append(["E","查看箱内"])
 	elif pick.amount==0:
+		# Another player may have taken the last one since the lid closed.
 		var empty=g.state.containers[key].items.get(pick.item,0)==0 if pick.take else p.inventory.amount(pick.item,p)==0
-		status=("已取空" if pick.take else "已用完") if empty else ("背包满" if pick.take else "箱已满")
-	elif not p.inventory.busy(p):
-		var direct=not pick.take and pick.item==held and pick.amount==1
-		actions.append(["Q" if direct else "E",pick.title])
-	if held.is_empty() and not p.inventory.busy(p):
-		actions.append(["Q","放入"])
-	elif not held.is_empty() and (pick.is_empty() or pick.take or pick.item!=held or pick.amount!=1):
-		actions.append(["Q","放入"+p.inventory.NAMES[held]])
-	if not pick.is_empty(): actions.append(["V","查看物资"])
-	var span=143. if not status.is_empty() else 0.
-	for pair in actions: span+=Prompt.width(pair[0],pair[1])+8.
-	var at=Vector2(roundf(720.-(span-8.)*.5),657. if key=="supply_campaign" else 525.)
-	if not status.is_empty():
-		h.rect(Rect2(at,Vector2(135,46)),CASE)
-		preload("res://scripts/item_icons.gd").draw(h.canvas,pick.item,Rect2(at+Vector2(6,0),Vector2(46,46)),false)
-		h.text(at+Vector2(60,31),status,19,GOLD)
-		at.x+=143.
-	var primary=true
-	for pair in actions:
-		var enabled=pair[0]!="Q" or not held.is_empty()
-		Prompt.paint(h.canvas,at,pair[0],pair[1],primary and enabled,enabled)
-		if enabled: primary=false
-		at.x+=Prompt.width(pair[0],pair[1])+8.
+		var reason=("已取空" if pick.take else "已用完") if empty else ("携带已达上限" if pick.take else "箱子已满")
+		actions.append(["",p.inventory.NAMES[pick.item]+" · "+reason])
+	elif not busy and not (same_stack and pick.amount==1):
+		actions.append(["E","手持"+p.inventory.NAMES[pick.item] if pick.equip else pick.title])
+	# E confirms the selected quantity; Q always deposits one held unit.
+	if not held.is_empty():
+		actions.append(["Q","放入 1 件" if same_stack and pick.amount>1 else "放入"+p.inventory.NAMES[held]])
+	if not pick.is_empty(): actions.append(["V","查看箱内"])
+	return actions
+
+static func supply(h,key: String):
+	Prompt.Ribbon.paint(h.canvas,supply_actions(h.game,key))
 
 static func aim(h,key: String):
 	var g=h.game; var s=g.state
 	if key.begins_with("metro_") or key.begins_with("person_"):
 		if g.subway.active() and s.metro.stage=="docked" and key.begins_with("person_p"):
 			var mark=g.subway.Pass.stamp_for(s.metro,key,g.local_player)
-			if not mark.is_empty(): stamp(h,mark,INK,683.)
+			if not mark.is_empty(): stamp(h,mark,INK,658.)
 		return
 	if key.begins_with("door_") and g.world.doors.has(key):
 		var door=g.world.doors[key]
@@ -101,7 +91,7 @@ static func aim(h,key: String):
 	if key=="campaign_manifest" and s.get("campaign_manifest",false):
 		if g._near(g.local_player,key):
 			if g.local_player.hold_key!=key: Prompt.aim(h.canvas,"E","按住再看")
-		else: stamp(h,"名单已核对",MINT,684.)
+		else: stamp(h,"名单已核对",MINT,659.)
 		return
 	if key=="campaign_neighbor":
 		if s.get("campaign_help",false): stamp(h,"已接通"); return
