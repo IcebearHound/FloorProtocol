@@ -54,8 +54,56 @@ static func channel(f: Dictionary,key: String) -> String:
 static func clip(f: Dictionary,key: String,track: String) -> String:
 	return ROLLS[key][3 if track==channel(f,key) else 4].format({"order":f.codes.order,"freq":f.codes.frequency})
 
+# The sealed reels are archival. A bridge changes the live circuit only;
+# it cannot recover the discarded recording or forge its phone evidence.
+static func bridges(f: Dictionary) -> Dictionary:
+	return f.get("world",{}).get("refuge_radio",{}).get("links",{})
+
+static func routing(f: Dictionary) -> Dictionary:
+	var log=f.get("night_line",{}).duplicate()
+	log.merge(bridges(f),true)
+	return log
+
+static func leads(data: Dictionary) -> Array:
+	var earned=available(data)
+	if not earned.has("carrier") and data.get("evidence",{}).has_all(["five_tv_baseline","five_correction"]):
+		earned.append("carrier")
+	return earned
+
+static func at_receiver(data: Dictionary) -> bool:
+	var f=data.get("five_day",{})
+	if f.get("failed",false) or not f.get("world",{}).has("refuge_radio"): return false
+	match f.get("event",""):
+		"D5-05":
+			if not f.done.has("wire") or f.world.get("false_platform",{}).get("opened",false): return false
+		"D5-07":
+			if not f.done.has("record") or f.world.get("medical_care",{}).get("rotation",{}).get("active",false): return false
+		_: return false
+	var keys=leads(data)
+	return "carrier" in keys and keys.size()>=3
+
+static func link(model,key: String,track: String) -> String:
+	var f=model.data.five_day
+	if not at_receiver(model.data) or rescued(f): return "电话已经停了。"
+	if not key in leads(model.data) or track not in ["A","B"]: return "找不到那一路的原件。"
+	var correct=channel(f,key)
+	if routing(f).get(key,"")==correct: return "那一盏已经亮了。"
+	if track!=correct: return "只有回音。换另一头试试。"
+	var radio=f.world.refuge_radio
+	if not radio.has("links"): radio.links={}
+	radio.links[key]=track
+	if rescued(f) and not model.has_fact("line_brake"):
+		if f.event=="D5-07":
+			model.fact("line_brake","07 回线 · 天亮以前","盖板锁上了，底下还有人。夏禾从制动杆旁爬进了检修道。她要我把工 04 从住户簿上划掉。")
+		else:
+			hold_brake(model)
+	return ""
+
+static func hold_brake(model):
+	model.fact("line_brake","07 回线 · 下层接通","夏禾按住了制动杆。盖板第一次受冲击前，多了 5 秒准备时间。")
+
 static func rescued(f: Dictionary) -> bool:
-	var log=f.get("night_line",{})
+	var log=routing(f)
 	if log.get("carrier","")!=channel(f,"carrier"): return false
 	var matched=0
 	for key in log:
@@ -73,7 +121,7 @@ static func restore(model,profile: Dictionary,key: String,track: String) -> Stri
 	f.night_line[key]=track
 	profile.level-=COST
 	if rescued(f) and not model.has_fact("line_brake"):
-		model.fact("line_brake","07 回线 · 下层接通","夏禾按住了制动杆。盖板第一次受冲击前，多了 5 秒准备时间。")
+		hold_brake(model)
 	model.fact("line_"+key,"07 回线 · "+roll[1]+" / "+track,message)
 	return ""
 
@@ -96,7 +144,7 @@ static func postscript(data: Dictionary) -> String:
 
 static func register(model):
 	var f=model.data.get("five_day",{})
-	if f.get("night_line",{}).is_empty() or model.has_fact("line_receipt"): return
+	if routing(f).is_empty() or model.has_fact("line_receipt"): return
 	var ending="接待员翻到昨夜的交班页。你的名字旁边又添了一行小字：本人已到，请勿重复接待。"
 	if rescued(f):
 		ending="接待台后门开了。夏禾刷了工 04，领走一张职工车票。"
@@ -105,6 +153,6 @@ static func register(model):
 		else:
 			ending+=" 地上多了串光脚印。"
 		ending+=" 十三号那一格空了，底纸还在走。"
-	elif f.night_line.get("parcel","")==channel(f,"parcel"):
+	elif f.get("night_line",{}).get("parcel","")==channel(f,"parcel"):
 		ending="簿上有两个签名，一个是我，一个是夏禾。接待员说昨晚来签字的是同一个人。她没穿鞋。"
 	model.fact("line_receipt","SAFE-07 · 夜班交接",ending)

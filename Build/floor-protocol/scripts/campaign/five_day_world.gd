@@ -462,7 +462,7 @@ func owns(key: String) -> bool:
 	if enabled() and reinforcement.rear_photo_offered(c.public,key): return true
 	# The receiver stays usable between programmes even when the only
 	# pending objective is the hatch. Its reader, not a task, owns E/Q.
-	if key=="pipe" and enabled() and c.public.five_day.event=="D5-05": return true
+	if key=="pipe" and enabled() and (c.public.five_day.event=="D5-05" or refuge_radio.ringing(c.public)): return true
 	if enabled() and (key=="spider_dock" or preparation.robot.at_shutter(key)): return true
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
 	return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
@@ -505,7 +505,11 @@ func hint(key: String) -> String:
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
 		if not tip.is_empty() or key=="five_evac_phone": return tip
+	if key=="pipe" and c.public.five_day.event=="D5-07" and refuge_radio.ringing(c.public):
+		return "[ E ] 接夏禾的电话 · 歇下就断线"
 	var hint_text=_interaction_hint(key)
+	if key=="pipe" and c.public.five_day.event=="D5-05" and refuge_radio.ringing(c.public):
+		hint_text+="  [ R ] 接夏禾"
 	if c.public.five_day.event=="D4-04":
 		var job=interaction.primary(key)
 		if job.get("id","") in ["patch_back","patch_side"] and c.game.local_player.inventory.equipped!="parts":

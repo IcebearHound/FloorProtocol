@@ -35,8 +35,59 @@ func charging():
 	verify(is_equal_approx(phone.level,10.0),"night backup remains current limited")
 	power.free()
 
+func wiring():
+	var Slip=preload("res://scripts/campaign/operator_roll.gd")
+	var Radio=preload("res://scripts/campaign/five_day_refuge_radio.gd")
+	for when in ["D5-05","D5-07"]:
+		var m=new_story()
+		for action in [["D1-02","sms"],["D2-01","station"],["D5-01","broadcast"]]:
+			Rules.apply_effects(m,action[0],action[1],{})
+		Rules.enter(m,"D5-05")
+		var f=m.data.five_day
+		f.world={}
+		f.world.refuge_radio={"started":0.,"announced":false,"receipts":{},"fragments":3}
+		f.done.wire=true
+		var source=Tape.channel(f,"carrier")
+		var other="A" if source=="B" else "B"
+		verify(not Tape.at_receiver(m.data),"three overheard calls are not a verified station")
+		if when=="D5-05":
+			Rules.apply_effects(m,"D5-05","radio",{})
+			var phone={"level":12.}
+			verify(Tape.restore(m,phone,"carrier",other).is_empty() and not Tape.rescued(f),"an incorrect sealed take alone is not a bridge")
+		else:
+			Rules.record_refuge_correction(m)
+			Rules.enter(m,"D5-06")
+			verify(not Tape.link(m,"carrier",source).is_empty() and f.grace==5.,"cannot splice through the struggle")
+			Rules.enter(m,"D5-07")
+			verify(not Tape.at_receiver(m.data),"do not interrupt first aid")
+			f.done.record=true
+		var old=f.get("night_line",{}).duplicate()
+		verify(Tape.at_receiver(m.data),"independent fifth-day lead "+when)
+		verify(not Tape.link(m,"canvas",Tape.channel(f,"canvas")).is_empty(),"cannot fabricate a hospital call")
+		verify(not Tape.link(m,"carrier",other).is_empty() and Tape.bridges(f).is_empty(),"a wrong circuit is reversible")
+		for lead in ["parcel","waybill"]:
+			var take=Tape.channel(f,lead)
+			verify(Tape.link(m,lead,take).is_empty() and not Tape.link(m,lead,take).is_empty(),"first patch wins "+lead)
+		verify(not Tape.rescued(f) and Tape.link(m,"carrier",source).is_empty(),"empty channel closes the circuit")
+		verify(Tape.rescued(f) and m.has_fact("line_brake") and old==f.get("night_line",{}),"sealed archive unmodified")
+		verify(Radio.valid(f.world.refuge_radio),"valid wire book")
+		var forged=f.world.refuge_radio.duplicate(true); forged.links["outside"]="A"
+		verify(not Radio.valid(forged),"invalid patch refused")
+		if when=="D5-05":
+			Rules.enter(m,"D5-06")
+			verify(f.grace==10.,"brake available in time")
+		else:
+			verify(f.grace==5. and m.data.evidence.line_brake.text.contains("检修道"),"a late answer does not rewrite the hatch")
+			verify(not m.has_fact("five_radio_standby") and not m.has_fact("line_carrier"),"no manufactured original recording")
+		m.data.stage="intake"
+		verify(Slip.pending(m.data),"an entirely physical connection still requires the red stroke")
+		m.fact("line_verified","接待台","已划掉")
+		Tape.register(m)
+		verify(m.data.evidence.line_receipt.text.contains("职工车票") and not Slip.pending(m.data),"the relief operator actually leaves")
+
 func run():
 	charging()
+	wiring()
 	var old=new_story()
 	verify(not old.data.five_day.has("night_line") and old.valid(old.data),"existing v2 campaigns have no mandatory archive")
 	var profile={"level":50.0}

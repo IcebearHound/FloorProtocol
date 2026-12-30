@@ -58,6 +58,9 @@ func setup(phone_apps,page,available: Array):
 		slot.current=id==roll
 		slot.filled=f.get("night_line",{}).has(id)
 		slot.state=f.night_line[id]+" 轨封存" if slot.filled else "可比对" if live else "失联"
+		if Tape.bridges(f).has(id):
+			slot.state="已搭线" if not slot.filled else "封存 · 已搭线"
+			slot.filled=true
 		slot.pressed.connect(switch.bind(id))
 		add_child(slot); ports.append(slot)
 	machine()
@@ -74,7 +77,7 @@ func setup(phone_apps,page,available: Array):
 			var track="AB"[i]
 			make_cut(track,track+" 轨",Tape.clip(f,roll,track),false)
 	else:
-		var dead=Face.label(panel,"制动杆已落下。只剩电流声。",22,Face.QUIET)
+		var dead=Face.label(panel,"原带未录。洗衣机旁接过这一路。" if Tape.bridges(f).has(roll) else "错过了录音。",20,Face.QUIET)
 		dead.size_flags_vertical=SIZE_EXPAND_FILL
 	bottom()
 	resized.connect(layout)
@@ -96,16 +99,8 @@ func sources():
 	title.size_flags_horizontal=SIZE_EXPAND_FILL
 	var path=Face.label(caption,"原始记录",17,Face.MINT)
 	path.autowrap_mode=TextServer.AUTOWRAP_OFF
-	var plate=PanelContainer.new()
-	var stock=StyleBoxFlat.new()
-	stock.bg_color=Color("1a2627")
-	stock.border_width_left=3; stock.border_color=Color("7fb4aa")
-	stock.content_margin_left=16; stock.content_margin_right=14
-	stock.content_margin_top=10; stock.content_margin_bottom=11
-	plate.add_theme_stylebox_override("panel",stock)
-	panel.add_child(plate)
 	var stack=VBoxContainer.new(); stack.add_theme_constant_override("separation",5)
-	plate.add_child(stack)
+	panel.add_child(stack)
 	for id in info[2]:
 		var item=c.public.evidence[id]
 		Face.label(stack,item.source,16,Face.MINT)
@@ -219,7 +214,7 @@ func _draw():
 	var x=12.
 	var y=size.y-42.
 	var matches=0
-	var log=f.get("night_line",{})
+	var log=Tape.routing(f)
 	for id in log:
 		if log[id]==Tape.channel(f,id): matches+=1
 	var last=log.get("carrier","")==Tape.channel(f,"carrier")
@@ -227,11 +222,13 @@ func _draw():
 	draw_string(Face.BODY,Vector2(x,y+5),"下层",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Face.QUIET)
 	for i in 3:
 		var at=Vector2(x+60+i*36,y)
-		draw_rect(Rect2(at-Vector2(15,4),Vector2(30,8)),Face.MINT if i<count else Color("494843"))
+		draw_circle(at,7,Face.AMBER if i<count else Color("384465"),true,-1,true)
+		draw_circle(at,9,Face.QUIET,false,1.,true)
 	if Tape.rescued(f):
 		draw_string(Face.BODY,Vector2(x+151,y+5),"接通",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Face.MINT)
 	else:
-		draw_string(Face.BODY,Vector2(x,y+30),"接通三路，其中一路是空频",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Face.QUIET)
+		var where="收音机旁，红线还能再接" if Tape.at_receiver(c.public) else "接通三路，其中一路是空频"
+		draw_string(Face.BODY,Vector2(x,y+30),where,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Face.QUIET)
 
 func switch(id: String):
 	if id==roll: return
@@ -340,6 +337,7 @@ func apply_choice():
 	queue_redraw()
 
 func idle_caption() -> String:
+	if Tape.at_receiver(c.public) and not Tape.rescued(c.public.five_day): return "夏禾　／　去收音机旁接线"
 	if not saved.is_empty(): return "底带已封存   /   "+saved
 	return "待机   /   07" if live else "信号中断"
 
@@ -364,6 +362,13 @@ func _process(delta):
 			var amp=b.marks[mini(int(run/b.total*b.marks.size()),b.marks.size()-1)]
 			level=lerpf(level,minf(amp*1.31,1.),minf(delta*21.,1.))
 			b.time=run; b.queue_redraw()
+		device.material.set_shader_parameter("run",travel)
+	elif line.is_empty() and Tape.at_receiver(c.public) and not Tape.rescued(c.public.five_day):
+		# The transport is still off. The other end turns it backwards,
+		# drawing the meter twice in step with the lamp over the washer.
+		var phase=fmod(float(c.public.five_day.elapsed),2.8)
+		level=.14+.67*exp(-powf((phase-.37)*9.,2.))+.67*exp(-powf((phase-.71)*9.,2.))
+		travel-=delta*(.24+level)
 		device.material.set_shader_parameter("run",travel)
 	else:
 		if level<.002: return

@@ -6,7 +6,11 @@ const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const Band=preload("res://scripts/campaign/radio_sideband.gd")
 const BARS=preload("res://scripts/campaign/broadcast_levels.gd").BARS
 const WIRE=Color("ffc182")
-const FM=Color("a1e1ce")
+const FM=Color("a9d7ff")
+const Bell=preload("res://scripts/campaign/last_bell_art.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
+var shell: Texture2D
+var seconds=0.0
 var words=Label.new()
 var source=Label.new()
 var kind=""
@@ -56,6 +60,17 @@ func standby(f: Dictionary,votes: int,total: int):
 		layout(); queue_redraw()
 	show()
 
+func incoming(late: bool,near: bool,left: float):
+	if shell==null: shell=load(Bell.SHELL)
+	var text="夏禾　／　卫生间 · 收音机"
+	if near: text="夏禾　／　收音机　"+Pad.label("R")+"  接线"
+	if kind!="ring" or source.text!=text:
+		kind="ring"; tint=WIRE; sound=""; clock=""
+		source.text=text; source.add_theme_color_override("font_color",WIRE)
+		words.text="“天一亮，他们就要来换班了。”" if late else "“五号带在转。接得上吗？”"
+		layout()
+	seconds=left; queue_redraw(); show()
+
 func layout():
 	var view=get_viewport_rect().size
 	words.visible=kind!="wait"
@@ -64,7 +79,14 @@ func layout():
 		position=Vector2(roundf((view.x-size.x)*.5),42 if view.x>=1320 else 154)
 		source.position=Vector2(60,11)
 		return
+	if kind=="ring":
+		size=Vector2(minf(550.,view.x-32.),94)
+		position=Vector2(roundf((view.x-size.x)*.5),37 if view.x>=1320 else 154)
+		source.position=Vector2(137,9)
+		words.position=Vector2(137,38); words.size=Vector2(size.x-142,48)
+		return
 	source.position=Vector2(63,9)
+	words.position=Vector2(20,39)
 	# Clear the objective and compass at narrow aspect ratios. Let the
 	# speech wrap rather than squeezing the type to a single line.
 	var width=minf(660.,view.x-52. if view.x<1320 else view.x-840.)
@@ -75,8 +97,14 @@ func layout():
 	position=Vector2(roundf((view.x-width)*.5),34 if view.x>=1320 else 154)
 
 func _draw():
-	draw_rect(Rect2(Vector2.ZERO,size),Color("0d1013ee"))
-	draw_rect(Rect2(0,0,3,size.y),tint)
+	# Ink tapers off at both ends like the pool of light over the receiver.
+	var shade=PackedVector2Array([Vector2(-46,size.y*.45),Vector2(0,-2),Vector2(size.x-13,0),Vector2(size.x+53,size.y*.47),Vector2(size.x,size.y-3),Vector2(18,size.y+4)])
+	var dark=Color("080e23ea")
+	draw_polygon(shade,PackedColorArray([Color(dark,0),dark,dark,Color(dark,0),dark,dark]))
+	if kind=="ring":
+		var tap=sin(seconds*37.)*maxf(0.,cos(seconds*4.5))*2.6
+		Bell.cassette(self,shell,Rect2(12+tap,11,111,71),-seconds*2.1)
+		return
 	if kind=="wait":
 		var dial=Vector2(31,25)
 		draw_arc(dial,14,0.,TAU,40,Color(FM,.19),2.,true)
@@ -94,4 +122,4 @@ func _draw():
 	var face=Ink.BODY if kind=="radio" else Ink.INDEX
 	draw_string(face,Vector2(size.x-104,29),clock,HORIZONTAL_ALIGNMENT_RIGHT,84,18,tint)
 	if progress>0. and progress<1.:
-		draw_rect(Rect2(3,size.y-2,(size.x-3)*progress,2),tint)
+		draw_line(Vector2(18,size.y),Vector2(18+(size.x-24)*progress,size.y-3*progress),tint,2.,true)

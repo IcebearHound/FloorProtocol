@@ -54,7 +54,7 @@ func build(care):
 	rack=mount(care.w.root,surface+Vector3(-.196,.394,0))
 	rack.hide()
 	line_lamp=light(rack,Vector3(.29,.21,-.20),Color("ffb77b"),.20,1.2)
-	radio_lamp=light(rack,Vector3(.31,.21,.10),Color("9bdece"),.15,1.25)
+	radio_lamp=light(rack,Vector3(.31,.21,.10),Color("83bbff"),.15,1.25)
 	plate(rack,Vector3.ZERO,Vector3(.235,.028,.632),CAST)
 	for side in [-1,1]:
 		plate(rack,Vector3(-.097,-.06,.265*side),Vector3(.02,.142,.027),TRIM)
@@ -133,10 +133,14 @@ func sync(care,f: Dictionary,s: Dictionary):
 			care.c.targets.five_wired_speaker.position=speaker_slot
 			rack.show()
 		line_lamp.visible=listening
-		radio_lamp.visible=listening and care.w.refuge_radio.powered(care.c.public)
-		if listening:
-			line_lamp.light_energy=.06 if f.done.has("wire") else .21
-			radio_lamp.light_energy=.20 if f.done.has("wire") else .035
+		var calling=care.w.refuge_radio.ringing(care.c.public)
+		radio_lamp.visible=calling or listening and care.w.refuge_radio.powered(care.c.public)
+		radio_lamp.light_color=Color("ff663c") if calling else Color("83bbff")
+		if listening: line_lamp.light_energy=.06 if f.done.has("wire") else .21
+		if calling:
+			var phase=fmod(float(f.elapsed),2.8)
+			radio_lamp.light_energy=.043+.33*exp(-powf((phase-.37)*9.,2.))+.33*exp(-powf((phase-.71)*9.,2.))
+		else: radio_lamp.light_energy=.20 if f.done.has("wire") else .035
 	elif rack.visible:
 		restore()
 		care.c.targets.five_wired_speaker.position=original_speaker

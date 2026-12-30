@@ -34,7 +34,7 @@ var wait=0.
 
 static func pending(data: Dictionary) -> bool:
 	var proof=data.get("evidence",{})
-	return data.get("stage")=="intake" and proof.has("line_brake") and not proof.has("line_receipt") and not proof.has("line_verified") and not data.get("five_day",{}).get("night_line",{}).is_empty()
+	return data.get("stage")=="intake" and proof.has("line_brake") and not proof.has("line_receipt") and not proof.has("line_verified") and not preload("res://scripts/campaign/night_line.gd").routing(data.get("five_day",{})).is_empty()
 
 static func strike(safe,id: int,value: String,station: String):
 	var chapter=safe.c

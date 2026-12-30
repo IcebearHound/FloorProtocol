@@ -70,11 +70,11 @@ func build(owner):
 	clip={"wire":"night","archive":"main","correction":"correction","radio":"","dawn":"morning"}[page]
 	duration=owner.length(page)
 	var battery=page in ["correction","radio","dawn"]
-	accent=Color("f7b379") if page=="wire" else Color("aedacd") if battery else Color("b8d2e8")
+	accent=Color("f7b379") if page=="wire" else Color("aed9ff") if battery else Color("b8d2e8")
 	var backdrop=ColorRect.new(); backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var shader=ShaderMaterial.new(); shader.shader=preload("res://shaders/listening_room.gdshader")
-	shader.set_shader_parameter("warmth",Color("385759") if battery else Color("76523a"))
+	shader.set_shader_parameter("warmth",Color("203e7a") if battery else Color("76523a"))
 	backdrop.show_behind_parent=true; backdrop.material=shader; add_child(backdrop)
 	if page=="radio":
 		memory=TextureRect.new()
@@ -144,6 +144,7 @@ func build(owner):
 		button(KEY_R,"R","重播原片",toggle_film,"播放清晨撤离广播" if page=="dawn" else "播放本段广播")
 	if page in ["wire","archive"]:
 		button(KEY_T,"T","电视回放",c.request.bind("five_refuge_radio_page","full",""),"电视回放")
+	if page in ["radio","correction"]: button(KEY_F,"F","接夏禾",radio.open.bind("splice"),"接通五号带的备用绕组")
 	if page!="radio": button(KEY_C,"C","查看原文",toggle_text)
 	timer=c.public.total_time
 	visibility_changed.connect(on_hide)
@@ -246,6 +247,7 @@ func heard_line(t: float,codes: Dictionary) -> String:
 
 func refresh(view: Dictionary):
 	var f=view.five_day; var s=f.world.get("refuge_radio",{})
+	if shortcuts.has(KEY_F): shortcuts[KEY_F].visible=radio.ringing(view) and not is_instance_valid(film)
 	latest=page=="radio" and f.correction_published and radio.powered(view)
 	if is_instance_valid(radio.update_button):
 		radio.update_button.visible=latest; radio.update_button.disabled=not latest
@@ -356,7 +358,7 @@ func recall(dt: float):
 	if count==radio.Band.COUNT and develop_age>2.3:
 		next=3
 		if ring_pending and band.visible:
-			radio.c.game.sound.handset_ring()
+			if radio.ringing(radio.c.public): radio.incoming()
 			ring_pending=false
 	var strength=1. if count else 0.
 	if count==0 and band.last_touched>=0 and not band.watching:

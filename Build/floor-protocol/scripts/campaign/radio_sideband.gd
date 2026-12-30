@@ -4,7 +4,7 @@ extends Control
 const Registry=preload("res://scripts/registry_skin.gd")
 const Sound=preload("res://scripts/campaign/night_recordings.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
-const MINT=Color("aad8c4")
+const MINT=Color("abd9ff")
 const GOLD=Color("f4be7d")
 const LOCK=.72
 const TOLERANCE=3
@@ -270,7 +270,7 @@ func _draw():
 	for i in COUNT:
 		var at=Vector2(right-117+i*19,34)
 		if i<seen: draw_circle(at,8,Color(MINT,.2),true,-1,true)
-		draw_circle(at,4,MINT if i<seen else Color("67736e"),i<seen,-1. if i<seen else 1.6,true)
+		draw_circle(at,4,MINT if i<seen else Color("7689b5"),i<seen,-1. if i<seen else 1.6,true)
 	line("%d / 3"%seen,right-52,41,18,MINT,Registry.INDEX)
 	var active=complete or last_touched>=0 and absi(dial-goal)<=TOLERANCE
 	var points=PackedVector2Array()
@@ -306,7 +306,9 @@ func _draw():
 		if receiver.votes()<receiver.c.game.players.size():
 			hint="等同伴也在收音机前选择守听。"
 	elif complete:
-		hint="手机   /   07 回线" if f.done.has("archive") else "在扩音器按 Q 对照白天通告"
+		if receiver.ringing(receiver.c.public): hint="夏禾：“五号带在转。接得上吗？”"
+		elif receiver.Tape.rescued(f): hint="下层接通。她在制动杆旁。"
+		else: hint="先听完待命记录，再接电话。"
 	elif active: hint="接通中，别动旋钮……"
 	elif seen>0: hint="信号偏了。移到新的波峰。"
 	line(hint,32,221,17,Registry.MUTED)

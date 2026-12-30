@@ -1,14 +1,14 @@
 extends RefCounted
 const Ink=preload("res://scripts/registry_skin.gd")
 const PRINT=preload("res://assets/fieldwork/shift_prints.png")
-const MINT=Color("9ed9c7")
+const MINT=Color("a8d4ff")
 const AMBER=Color("ffcd8c")
-const QUIET=Color("9babae")
+const QUIET=Color("b1bfde")
 const INK=Color("f4edde")
-const DEEP=Color("101518")
+const DEEP=Color("0e1326")
 const BODY=Ink.BODY
 const DIGIT=Ink.INDEX
-const STRIPS=[Color("ffc58a"),Color("9dcce0")]
+const STRIPS=[Color("ffc58a"),Color("90c9ff")]
 
 static func crop(frame: int) -> AtlasTexture:
 	var photo=AtlasTexture.new()
@@ -58,8 +58,8 @@ class Roll extends Button:
 		var y=size.y*.5
 		var w=clampf(size.y-16,42,69)
 		if lit:
-			draw_rect(Rect2(Vector2.ZERO,size),Color("3a322d") if current else Color("293135"))
-			draw_rect(Rect2(0,0,3,size.y),AMBER if current else QUIET)
+			draw_arc(Vector2(12+w*.5,y),w*.62,PI*.62,PI*1.38,24,AMBER if current else QUIET,3.,true)
+			draw_line(Vector2(w+24,size.y-5),Vector2(size.x-12,size.y-10),AMBER if current else QUIET,1.4,true)
 		draw_texture_rect(photo,Rect2(12,y-w*.5,w,w),false,Color.WHITE if lit else Color(.81,.82,.82))
 		draw_rect(Rect2(12,y-w*.5,w,w),Color(AMBER,.46 if current else .15),false,1.)
 		var x=w+24
@@ -86,8 +86,7 @@ class Cut extends Button:
 		message.offset_top=28; message.offset_bottom=-5
 	func _draw():
 		var over=is_hovered() or has_focus()
-		var rect=Rect2(Vector2.ZERO,size)
-		draw_rect(rect,Color("232a2d").lerp(tint,.105 if aimed else .048 if over else 0.))
+		draw_line(Vector2(78,1),Vector2(size.x-9,1),Color(tint,.72 if aimed else .4 if over else .22),1.,true)
 		var y=size.y*.5
 		var center=Vector2(41,y)
 		var f=clampf(time/maxf(total,.01),0.,1.)
@@ -101,7 +100,7 @@ class Cut extends Button:
 		var left=146 if tag.length()<5 else 205
 		if tag in ["A 轨","B 轨"]:
 			var box=Rect2(132,11,23,22)
-			draw_rect(box,Color(tint,.48),false,1.)
+			draw_circle(box.get_center(),12,Color(tint,.48),false,1.,true)
 			draw_string(DIGIT,Vector2(132,29),"1" if tag=="A 轨" else "2",HORIZONTAL_ALIGNMENT_CENTER,23,16,tint)
 			left=174
 		var right=size.x-78
@@ -115,5 +114,5 @@ class Cut extends Button:
 		if total>0:
 			var clock=ceili(maxf(0.,total-time)) if playing else ceili(total)
 			draw_string(DIGIT,Vector2(right+11,29),"%02d:%02d"%[clock/60,clock%60],HORIZONTAL_ALIGNMENT_LEFT,-1,17,tint)
-		if aimed or over: draw_rect(rect.grow(-1.),Color(tint,.9 if aimed else .53),false,2.)
+		if aimed or over: draw_arc(center,31,-1.2,3.7,48,Color(tint,.9 if aimed else .53),2.,true)
 		if aimed: draw_rect(Rect2(0,0,4,size.y),tint)

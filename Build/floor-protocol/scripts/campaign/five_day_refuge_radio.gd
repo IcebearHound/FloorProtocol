@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared programme clock; nearby listening and deliberate review are identity-bound.
+const Tape=preload("res://scripts/campaign/night_line.gd")
 const Band=preload("res://scripts/campaign/radio_sideband.gd")
 var band
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
@@ -25,6 +26,19 @@ var update_button: Button
 var signal_strip
 var following_night=false
 var correction_on_air=false
+var rang={}
+var ring_until=0
+
+func ringing(view: Dictionary) -> bool:
+	return Tape.at_receiver(view) and powered(view) and not Tape.rescued(view.five_day)
+
+func incoming():
+	var event=c.public.five_day.event
+	if rang.has(event): return
+	rang[event]=true
+	ring_until=Time.get_ticks_msec()+6500
+	c.game.sound.handset_ring()
+
 
 func state() -> Dictionary: return c.model.data.five_day.world.get("refuge_radio",{})
 func setup(world):
@@ -85,6 +99,14 @@ func permitted(id: int,kind: String) -> bool:
 
 func request(id: int,action: String,kind: String):
 	if action=="stop": sessions.erase(id); return
+	if action=="link":
+		var halves=kind.split(":")
+		if halves.size()!=2 or str(c.member_tokens.get(id,"")).is_empty(): return
+		if not powered(c.model.data) or not nearby(id,"pipe"): return
+		var refuse=Tape.link(c.model,halves[0],halves[1])
+		if refuse.is_empty(): w.commit()
+		else: c.send_message(id,refuse)
+		return
 	var dial=-1; var watch=false; var wait=false
 	if action=="pulse" and kind.begins_with("radio:"):
 		var position=kind.trim_prefix("radio:")
@@ -174,9 +196,13 @@ func votes() -> int:
 	return int(c.public.get("radio_waiting",0))
 
 func input(event: InputEvent) -> bool:
-	if c.public.five_day.event!="D5-05" or not event is InputEventKey or not event.pressed or event.echo: return false
+	if not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_Q]: return false
+	var evening=c.public.five_day.event
+	if evening not in ["D5-05","D5-07"] or code not in [KEY_E,KEY_R,KEY_Q]: return false
+	if (code==KEY_R or (evening=="D5-07" and code==KEY_E)) and c.aim()=="pipe" and ringing(c.public):
+		open("splice"); return true
+	if evening!="D5-05" or code==KEY_R: return false
 	if c.aim()=="five_wired_speaker": open("archive" if code==KEY_Q else "wire"); return true
 	if c.aim()=="pipe":
 		var f=c.public.five_day
@@ -188,6 +214,11 @@ func input(event: InputEvent) -> bool:
 	return false
 
 func open(kind: String):
+	if kind=="splice":
+		if not ringing(c.public): return
+		c.request("five_refuge_radio","stop","")
+		# An answered call is never a vote to fast-forward the broadcast.
+		rang[c.public.five_day.event]=true; ring_until=0
 	page=kind; pulse=0; c.open_panel("five_refuge_radio")
 
 func content(kind: String,view: Dictionary) -> String:
@@ -204,7 +235,7 @@ func panel(key: String) -> bool:
 	if key!="five_refuge_radio": return false
 	if c.actions.gathering: return true
 	mount(page)
-	c.request("five_refuge_radio","read",page)
+	if page!="splice": c.request("five_refuge_radio","read",page)
 	return true
 
 # Dawn shares the receiver but its confirmation belongs to evacuation,
@@ -217,8 +248,12 @@ func mount(kind: String):
 	c.panel.size=c.panel.get_parent().size+Vector2(52,40)
 	c.panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	band=null; update_button=null
-	deck=preload("res://scripts/campaign/listening_console.gd").new()
-	deck.name="ListeningConsole"
+	if kind=="splice":
+		deck=preload("res://scripts/campaign/last_bell_deck.gd").new()
+		deck.name="LastBell"
+	else:
+		deck=preload("res://scripts/campaign/listening_console.gd").new()
+		deck.name="ListeningConsole"
 	deck.custom_minimum_size.y=900
 	c.panel_body.add_child(deck)
 	deck.build(self)
@@ -268,10 +303,24 @@ func visuals():
 			c.close_panel()
 	following_night=active
 	correction_on_air=bulletin
-	if not active and c.modal_key=="five_refuge_radio": c.close_panel()
+	var bridging=c.modal_key=="five_refuge_radio" and page=="splice" and c.panel.visible
+	if bridging:
+		if not Tape.at_receiver(c.public) or not powered(c.public) or not nearby(c.game.multiplayer.get_unique_id(),"pipe"):
+			c.close_panel()
+		else:
+			if is_instance_valid(deck): deck.refresh(c.public)
+			signal_strip.hide()
+			return
+	elif not active and c.modal_key=="five_refuge_radio": c.close_panel()
 	speaker.indicator.emission_energy_multiplier=2. if active and not f.done.has("wire") else .06
 	speaker.visible=c.public.day>=5; c.targets.five_wired_speaker.collision_layer=4 if active else 0
 	if not active or c.panel.visible or c.paused or c.failure: signal_strip.hide()
+	if not c.panel.visible and not c.paused and not c.failure and not c.game.ui_block and ringing(c.public):
+		if not bulletin or Film.correction_offset(f)>=length("correction"):
+			incoming()
+			if Time.get_ticks_msec()<ring_until:
+				signal_strip.incoming(f.event=="D5-07",nearby(c.game.multiplayer.get_unique_id(),"pipe"),(ring_until-Time.get_ticks_msec())*.001)
+				return
 	if not active: return
 	if c.modal_key=="five_refuge_radio" and c.panel.visible and not c.paused and not c.failure:
 		# Follow the live programme at the first syllable, even if nobody
@@ -289,10 +338,11 @@ func visuals():
 		if pulse>0: c.request("five_refuge_radio","stop",""); pulse=0
 		if not c.panel.visible and not c.paused and not c.failure: room_signal(f,s)
 
-func restore(): following_night=false; correction_on_air=false; sessions={}; band=null; speaker=null; washroom=null; signal_strip=null; deck=null; update_button=null; pulse=0
+func restore(): rang.clear(); ring_until=0; following_night=false; correction_on_air=false; sessions={}; band=null; speaker=null; washroom=null; signal_strip=null; deck=null; update_button=null; pulse=0
 
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("announced") is bool or not s.get("receipts") is Dictionary or s.receipts.size()>128: return false
+	if not Tape.valid(s.get("links",{})): return false
 	var found=s.get("fragments",0)
 	if not (found is float or found is int) or not is_finite(float(found)) or found!=floor(found) or found<0 or found>Band.COUNT: return false
 	var n=s.get("started")
