@@ -85,7 +85,7 @@ class FieldSwitch extends Button:
 		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		set_pressed_no_signal(session.auto_watch)
 		accessibility_name="闲时收起仪表"
-		tooltip_text="独自或联机值班时，暂时收起任务、状态和快捷栏。按 F2 或收起手柄快捷盘可以查看。受伤和换手时会自动显示。"
+		tooltip_text="保留当前任务和方向，闲时收起补充说明、状态和快捷栏。按 F2 或收起手柄快捷盘查看。关闭此项可常显。"
 		accessibility_description=tooltip_text
 		toggled.connect(func(on):
 			session.auto_watch=on

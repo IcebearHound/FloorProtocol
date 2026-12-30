@@ -5,6 +5,8 @@ const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 const Banner=preload("res://scripts/campaign/phone_banner.gd")
 const Receiver=preload("res://scripts/campaign/handset_call.gd")
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
+const Findings=preload("res://scripts/campaign/field_findings.gd")
+const Lanes=preload("res://scripts/campaign/field_lanes.gd")
 const OPTIONAL_RIDES=["D1-05/watch_light","D2-03/watch_power"]
 const TOAST_MSEC=2800
 const TOAST_GAP_MSEC=600
@@ -83,6 +85,7 @@ static func urgent_scene(view: Dictionary) -> bool:
 func advance_pending():
 	var c=services.c
 	if is_instance_valid(toast) or pending.is_empty() or reading_scene() or Time.get_ticks_msec()<next_toast_at or c.phone_power.level()<=0 or c.phone_power.preference("quiet"): return
+	if Lanes.hold_post(c): return
 	var next=pending.pop_front()
 	show_toast(next[0],next[1],next[2],next[3],str(next[4]) if next.size()>4 else "")
 
@@ -264,13 +267,22 @@ func ring_pulse():
 func vibration() -> float:
 	return toast.vibration if is_instance_valid(toast) and not toast_fading else 0.
 
+static func teammate(row: Array) -> bool:
+	return row.size()>4 and row[2]=="messages" and (row[4]=="team" or str(row[4]).begins_with("peer:"))
+
 func observe():
 	var c=services.c; var d=c.public
 	if primed: ring(c)
 	var busy=urgent_scene(d)
-	if busy or c.phone_power.preference("quiet"):
+	var quiet_phone=c.phone_power.preference("quiet")
+	if quiet_phone:
 		pending.clear()
 		dismiss_toast()
+	elif is_instance_valid(toast) and not toast_fading and toast_page not in ["call","voicemail"] and (busy or Lanes.hold_post(c)):
+		# A new line may arrive between two voice ticks. Never replay old
+		# receipts after a chase, but keep the other player's message.
+		interrupt_preview(teammate(toast_row) or (not busy and Time.get_ticks_msec()-toast_started<1200))
+		next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
 	var facts=services.facts()
 	for key in facts:
 		var fact=facts[key]
@@ -281,7 +293,9 @@ func observe():
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
 		# The station's physical display and the HUD have already given
 		# the result. Keep the transcript, not a third, full-width popup.
-		var quiet=fact.has("registration") or key.begins_with("measure:") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in FIELD_RECORDS
+		# FieldStamp owns the observation. In particular the licence plates
+		# at bay 03 must be seen before the archive explains the procession.
+		var quiet=Findings.FACTS.has(key) or fact.has("registration") or key.begins_with("measure:") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in FIELD_RECORDS
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	var home_visible=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="terminal"
 	for key in d.get("cameras",{}):
@@ -335,9 +349,9 @@ func observe():
 			pending.push_front(["电话留言",str(line.text),"voicemail",str(line.speaker),key])
 		push(key,str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
 	observe_sms(d.get("five_day",{}).get("messages",[]))
-	# A fresh message can arrive in the very snapshot that starts a chase.
-	# Keep it unread, not queued for a belated interruption on escape.
-	if busy: pending.clear()
+	# Retire stale story previews without reading them. Peer requests
+	# still have a recipient waiting for a reply after the chase.
+	if busy and not pending.is_empty(): pending=pending.filter(teammate)
 	if c.phone_power.level()<=0: clear_toast()
 	if is_instance_valid(toast) and Time.get_ticks_msec()>toast_until: dismiss_toast()
 	advance_pending()

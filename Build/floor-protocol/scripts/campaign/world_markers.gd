@@ -6,12 +6,14 @@ const INK=Color("0b1014")
 const TEXT_SIZE=16
 const Ink=preload("res://scripts/campaign/field_ink.gd")
 const Point=preload("res://scripts/campaign/inspection_point.gd")
+const Lanes=preload("res://scripts/campaign/field_lanes.gd")
 var trail=preload("res://scripts/campaign/field_trail.gd").new()
 enum Guide { DIRECT, BEYOND_TURN, LOOK }
 var chapter
 var marker_shapes=[]
 var marker_labels=[]
 var reserved=Rect2()
+var overlays: Array[Rect2]=[]
 var bend=Vector2.INF
 var bend_direction=Vector2.UP
 var contact=Vector2.INF
@@ -61,6 +63,9 @@ func _process(_delta):
 		if is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter): chapter.instrument.clear_leg()
 		return
 	reserve_panel(chapter.objective_hud)
+	var lanes=chapter.field_calm.lanes
+	overlays.clear()
+	if is_instance_valid(lanes.hints): overlays=lanes.occupied(self,true,true)
 	var camera=chapter.game.get_viewport().get_camera_3d()
 	if camera and is_instance_valid(chapter.game.local_player):
 		# Taking the rod means stepping off the pedal. Guide the free
@@ -368,37 +373,24 @@ func reserve_panel(panel: Control):
 		var local=get_global_transform_with_canvas().affine_inverse()*panel.get_global_transform_with_canvas()
 		reserved=(local*Rect2(Vector2.ZERO,panel.size.max(panel.get_combined_minimum_size()))).grow(7.)
 
-# Keep the bearing and avoid changing sides as neighbouring pins enter
-# the frame. Try the nearest free row above and below the projected one.
-func free_row(box: Rect2,sign_y: int) -> float:
-	for attempt in marker_labels.size()+3:
-		var obstacle=Rect2()
-		if reserved.has_area() and box.intersects(reserved):
-			obstacle=reserved
-		elif trail.bounds.has_area() and box.intersects(trail.bounds):
-			obstacle=trail.bounds
-		else:
-			for other in marker_labels:
-				if box.intersects(other.bounds):
-					obstacle=other.bounds
-					break
-		if not obstacle.has_area(): return box.position.y
-		box.position.y=ceilf(obstacle.end.y+3.) if sign_y>0 else floorf(obstacle.position.y-box.size.y-3.)
-		if box.position.y<28. or box.end.y>size.y-(144. if trail.mode!=trail.Mode.WALK else 95.): break
-	return INF
+func masked(area: Rect2) -> bool:
+	for obstacle in overlays:
+		if area.intersects(obstacle): return true
+	return false
 
+# Keep the bearing and the physical tip. Only the caption changes rows.
 func place_label(edge: Vector2,label: Dictionary,arrow: bool) -> Vector2:
 	var dx=34. if arrow else 23.
 	var box=Rect2(edge-Vector2(dx,dx),Vector2.ONE*dx*2.)
 	if not label.text.is_empty():
-		box=box.merge(Rect2(label.origin-Vector2(9,21),Vector2(label.width+18,31)))
-	var down=free_row(box,1)
-	if down!=box.position.y:
-		var up=free_row(box,-1)
-		var row=up if is_finite(up) and (not is_finite(down) or box.position.y-up<down-box.position.y) else down
-		if is_finite(row):
-			var shift=row-box.position.y
-			edge.y+=shift; label.origin.y+=shift; box.position.y=row
+		box=box.merge(Rect2(label.origin-Vector2(9,21),Vector2(label.width+18,53 if label.get("second_line",false) else 31)))
+	var obstacles=overlays.duplicate()
+	if reserved.has_area(): obstacles.append(reserved)
+	if trail.bounds.has_area(): obstacles.append(trail.bounds)
+	for other in marker_labels: obstacles.append(other.bounds)
+	var row=Lanes.nearest(box,obstacles,size.y-(144. if trail.mode!=trail.Mode.WALK else 95.))
+	var shift=row-box.position.y
+	edge.y+=shift; label.origin.y+=shift; box.position.y=row
 	label.bounds=box
 	return edge
 
@@ -431,6 +423,9 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	# When the path already names the goal, just stamp the actual object.
 	# Do not float a second destination caption above it.
 	if anchored and trail.badge.is_finite():
+		# The route still names this goal. Do not stamp a second ring
+		# through a keycap when the real object is behind that key.
+		if masked(Rect2(point-Vector2.ONE*16,Vector2.ONE*32)): return
 		var ring=shape(marker_labels.size())
 		ring.position=point; ring.modulate=color
 		ring.get_child(0).hide()
@@ -458,12 +453,12 @@ func _draw():
 	if not available(): return
 	if paper_pin.is_finite():
 		Point.paint(self,paper_pin,"看箱签" if reading=="five_medical_table" else "看面单",true)
-	elif contact.is_finite():
+	elif contact.is_finite() and not masked(Rect2(contact-Vector2.ONE*14,Vector2.ONE*28)):
 		draw_arc(contact,11.,0,TAU,36,Color("0b1014be"),4.,true)
 		draw_arc(contact,11.,0,TAU,36,AMBER,1.8,true)
 	if trail.badge.is_finite() or not trail.strokes.is_empty():
 		trail.paint(self)
-	elif bend.is_finite():
+	elif bend.is_finite() and not masked(Rect2(bend-Vector2.ONE*26,Vector2.ONE*52)):
 		var wing=bend_direction.orthogonal()*14.
 		for offset in [0,11]:
 			var pos=bend-bend_direction*offset
@@ -475,7 +470,7 @@ func _draw():
 	var font=chapter.game.hud.theme.default_font
 	for label in marker_labels:
 		if label.get("compact",false): continue
-		if label.has("anchor"):
+		if label.has("anchor") and not masked(Rect2(label.badge,Vector2.ZERO).expand(label.anchor).grow(5.)):
 			var tip: Vector2=label.anchor
 			var axis: Vector2=label.badge.direction_to(tip)
 			if label.badge.distance_to(tip)>29.:

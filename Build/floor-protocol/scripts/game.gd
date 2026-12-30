@@ -83,7 +83,7 @@ var invert_y=false
 var pad_speed=1.0
 var pad_rumble=.65
 var noise_cues=false
-var auto_watch=false
+var auto_watch=true
 var debug_on_home=false
 var team_slaps=true
 signal captions_changed
@@ -416,7 +416,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		pad_speed=clampf(float(config.get_value("control","pad_speed",1.0)),.4,1.8)
 		pad_rumble=clampf(float(config.get_value("control","pad_rumble",.65)),0.,1.)
 		noise_cues=bool(config.get_value("control","noise_cues",false))
-		auto_watch=bool(config.get_value("accessibility","auto_watch",false))
+		auto_watch=bool(config.get_value("accessibility","auto_watch",true))
 		debug_on_home=bool(config.get_value("phone","debug_on_home",false))
 		team_slaps=bool(config.get_value("network","team_slaps",config.get_value("network","paper_pranks",true)))
 		subtitle_size=int(config.get_value("accessibility","subtitle_size",0))

@@ -226,7 +226,7 @@ func place(hud):
 	if at.x+width>hud.size.x-26 or (not anchor.is_finite() and heading.x>.55):
 		at.x=badge.x-29-width
 	at.x=clampf(at.x,26,hud.size.x-26-width)
-	var label={"origin":at,"width":width,"text":caption}
+	var label={"origin":at,"width":width,"text":caption,"second_line":true}
 	badge=hud.place_label(badge,label,not anchor.is_finite())
 	bounds=label.bounds.grow(6.)
 	baseline=label.origin.round()
@@ -234,6 +234,7 @@ func place(hud):
 func paint(canvas: Control):
 	for i in strokes.size():
 		var path=strokes[i]
+		if canvas.masked(Rect2(path[0],Vector2.ZERO).expand(path[1]).expand(path[2]).grow(3.)): continue
 		var alpha=clampf(.84-.055*i,.38,.84)
 		if bounds.has_point(path[1]): alpha*=.32
 		var span=path[0].distance_to(path[1])+path[1].distance_to(path[2])
@@ -244,9 +245,10 @@ func paint(canvas: Control):
 	var edge=badge.direction_to(anchor) if anchor.is_finite() else heading
 	if anchor.is_finite():
 		var tip=anchor+Vector2.UP*5
-		canvas.draw_line(badge+edge*18.,tip,Color(SHADOW,.65),3.,true)
-		canvas.draw_line(badge+edge*18.,tip,LIGHT,1.2,true)
-		canvas.draw_colored_polygon(diamond(tip,4.),LIGHT)
+		if not canvas.masked(Rect2(badge,Vector2.ZERO).expand(tip).grow(5.)):
+			canvas.draw_line(badge+edge*18.,tip,Color(SHADOW,.65),3.,true)
+			canvas.draw_line(badge+edge*18.,tip,LIGHT,1.2,true)
+			canvas.draw_colored_polygon(diamond(tip,4.),LIGHT)
 	else:
 		var tip=badge+edge*32.
 		var back=tip-edge*10.

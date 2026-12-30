@@ -3,6 +3,7 @@ extends CanvasLayer
 ## never sets a world flag, captures the pointer or uses the message slot.
 const Seal=preload("res://scripts/night_seal.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
+const Lanes=preload("res://scripts/campaign/field_lanes.gd")
 var ledger=preload("res://scripts/night_achievements.gd").new()
 var hud
 var latest=""
@@ -15,6 +16,8 @@ var next_read=0.
 
 func install(display):
 	hud=display
+	# The phone queue and the current frame's caption have first refusal.
+	process_priority=5
 	name="NightAchievements"; layer=31
 	ledger.open("--development" in hud.game.boot_args)
 	ledger.earned.connect(collect)
@@ -41,7 +44,9 @@ func collect(id: String):
 func read_stamp(id: String):
 	# Opening a receipt in the album retires its notification, not the
 	# other stamps earned during the same chase.
-	if not queue.is_empty() and queue.front()==id: time=0.
+	if not queue.is_empty() and queue.front()==id:
+		time=0.
+		receipt.hide()
 	queue.erase(id)
 
 func show_album(anchor: Control):
@@ -92,6 +97,11 @@ func available(g,c) -> bool:
 	if not is_instance_valid(p) or p.captured or p.downed or p.hidden or p.monitor or p.death_until>g.state.get("elapsed",0.): return false
 	if is_instance_valid(c) and c.enabled:
 		if c.failure or c.paused or c.panel.visible: return false
+		# Pause this stamp's own clock. Never consume a hidden receipt or
+		# dismiss a banner (including its fade) to announce a reward.
+		if is_instance_valid(c.services) and is_instance_valid(c.services.notifications.toast): return false
+		if Lanes.hold_post(c): return false
+		if c.active and c.notice.is_visible_in_tree() and not c.notice.text.is_empty(): return false
 		var rain=c.public.get("five_day",{}).get("world",{}).get("rain",{})
 		if rain.get("mode","gone") not in ["track","gone","retreat","hit"]: return false
 	return true

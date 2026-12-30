@@ -28,10 +28,14 @@ func build(phone,app: String,person: String,identity: String,call: bool):
 	skin.content_margin_left=15; skin.content_margin_right=13
 	skin.content_margin_top=10; skin.content_margin_bottom=13
 	add_theme_stylebox_override("panel",skin)
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",13); add_child(row)
-	emblem=Control.new(); emblem.name="SourceIcon"
-	emblem.custom_minimum_size=Vector2.ONE*SIDE; emblem.pivot_offset=Vector2.ONE*SIDE*.5
-	emblem.size_flags_vertical=Control.SIZE_SHRINK_CENTER; row.add_child(emblem)
+	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",7); add_child(row)
+	# One fixed aperture, including the badge and both vibration extremes.
+	# A live 2x portrait can report a larger minimum on its first frame.
+	var aperture=Control.new(); aperture.name="SourceAperture"; aperture.clip_contents=true
+	aperture.custom_minimum_size=Vector2.ONE*(SIDE+12)
+	aperture.size_flags_vertical=Control.SIZE_SHRINK_CENTER; row.add_child(aperture)
+	emblem=Control.new(); emblem.name="SourceIcon"; aperture.add_child(emblem)
+	emblem.position=Vector2.ONE*6; emblem.size=Vector2.ONE*SIDE; emblem.pivot_offset=emblem.size*.5
 	source_icon(phone,app,person,identity)
 	var copy=VBoxContainer.new(); copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	copy.add_theme_constant_override("separation",1); row.add_child(copy)
@@ -76,17 +80,19 @@ func source_icon(phone,app: String,person: String,identity: String):
 	var contact=identity.begins_with("npc:") or identity.begins_with("peer:") or identity=="team"
 	if incoming: contact=not Receiver.CONTACTS[identity][2].is_empty()
 	if contact:
-		var avatar=Avatar.add(emblem,phone.c,identity,person,SIDE)
-		avatar.size=Vector2.ONE*SIDE
+		var frame=Control.new(); frame.size=emblem.size; frame.clip_contents=true
+		emblem.add_child(frame)
+		var avatar=Avatar.add(frame,phone.c,identity,person,SIDE)
+		avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# A small app badge identifies a conversation without replacing its face.
 	var extent=22 if contact else SIDE
 	var tile=PanelContainer.new(); tile.name="NotificationSourceLogo"
 	var receiver=app=="phone"
 	var padding=roundi(extent*.24) if receiver else 2 if contact else 0
 	tile.add_theme_stylebox_override("panel",Glass.plate(Glass.GREEN if receiver else Color("171e29"),extent if receiver else 7,padding))
-	tile.size=Vector2.ONE*extent
-	if contact: tile.position=Vector2.ONE*(SIDE-extent+4)
 	emblem.add_child(tile)
+	tile.size=Vector2.ONE*extent
+	if contact: tile.position=Vector2.ONE*(SIDE-extent+2)
 	var picture=TextureRect.new(); picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.texture=Receiver.receiver_mark() if receiver else Glass.glyph(app,true)

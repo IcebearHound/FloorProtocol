@@ -19,6 +19,12 @@ func expect_lines(expected: int) -> bool:
 	check(visible==expected and visible==mini(3,lines),"read all "+str(expected)+" preview lines")
 	check(rect.position.x>=0. and rect.end.x<=feed.toast.get_parent().size.x and rect.position.y>=0. and rect.end.y<=feed.toast.get_parent().size.y,"within the HUD")
 	check(not rect.intersects(c.instrument.get_global_rect()),"clock and message use separate space")
+	var aperture=feed.toast.find_child("SourceAperture",true,false)
+	if not check(aperture and aperture.clip_contents,"portrait and animated badge share a clipped column"): return false
+	for line in [feed.toast.title,label]:
+		check(aperture.get_global_rect().end.x<line.global_position.x,"portrait cannot cover a name or the first character")
+	var avatar=feed.toast.find_child("ContactAvatar",true,false)
+	if avatar: check(avatar.size==Vector2.ONE*feed.toast.SIDE and aperture.get_global_rect().encloses(avatar.get_global_rect()),"registry margins cannot double the portrait")
 	return true
 
 func drill():
@@ -33,8 +39,11 @@ func drill():
 	feed.push("qa:two","给我回电话",FIRST,"messages","张阿姨",true,"npc:张阿姨")
 	feed.next_toast_at=0
 	feed.advance_pending()
+	var stamps=game.hud.achievements
+	stamps.collect("callback")
 	await settle_banner()
 	if not expect_lines(2): return
+	check(not stamps.receipt.visible and stamps.queue.has("callback") and stamps.time==0.,"no stamp clock spent behind a live message")
 	check(feed.toast.title.text=="张阿姨" and feed.toast.find_child("NotificationSource",true,false).text.begins_with("巨信"),"sender and source appear separately")
 	check(is_instance_valid(feed.toast.find_child("ContactAvatar",true,false)) and is_instance_valid(feed.toast.find_child("NotificationSourceLogo",true,false)),"conversation has a portrait and app badge")
 	check(feed.toast_preview.text==FIRST and feed.toast_until-feed.toast_started>=3500,"complete two-line text with reading time")
@@ -47,6 +56,9 @@ func drill():
 	Caps.active=false
 	await tap(KEY_BACKSPACE)
 	check(not is_instance_valid(feed.toast) and feed.unread()==unread+1 and not c.panel.visible,"shelve without marking read")
+	await settle_banner()
+	check(stamps.receipt.visible and stamps.time>0.,"the suspended receipt returns after Backspace")
+	stamps.read_stamp("callback")
 	# Left click belongs to study in the street. Test the close button
 	# while an actual phone page exposes the pointer.
 	await tap(KEY_TAB)

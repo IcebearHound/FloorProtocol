@@ -5,6 +5,7 @@ const Bearing=preload("res://scripts/travel_bearing.gd")
 const Markers=preload("res://scripts/campaign/world_markers.gd")
 const Trail=preload("res://scripts/campaign/field_trail.gd")
 const Instrument=preload("res://scripts/campaign/field_instrument.gd")
+const Lanes=preload("res://scripts/campaign/field_lanes.gd")
 
 class Street:
 	var local_player
@@ -193,7 +194,29 @@ func run():
 	fixed.marker(point,"家门",Markers.AMBER,camera)
 	var shifted=fixed.marker_labels[0]
 	check(not shifted.bounds.intersects(fixed.reserved) and shifted.anchor.distance_to(Vector2(67,159))<.01,"moving the caption around the panel never moves the physical tip")
+	stacked(fixed)
 	fixed.free()
 	dial.free(); marks.free(); view.free()
 	print("ROUTE_BEARING ",checks," checks; failures=",failures)
 	quit(1 if failures>0 else 0)
+
+func stacked(marks):
+	# Same geometry as a backward glance with a delivery message, then a
+	# platform key at the projected destination. No change to the route.
+	for viewport in [Vector2(960,600),Vector2(1280,720),Vector2(1440,900),Vector2(1440,1080)]:
+		marks.size=viewport
+		marks.marker_labels.clear()
+		marks.reserved=Rect2(36,32,358,176)
+		var dash=Rect2(0,viewport.y-Lanes.DASH_HEIGHT,viewport.x,Lanes.DASH_HEIGHT)
+		var caption=Rect2(40,dash.position.y-142,viewport.x-80,122)
+		var key=Rect2(viewport.x*.5-60,caption.position.y-60,120,46)
+		marks.overlays.assign([dash,caption,key])
+		var notice=Rect2(viewport.x*.5-180,viewport.y-148,360,46)
+		notice.position.y=Lanes.nearest(notice,marks.overlays,viewport.y-16.)
+		for area in marks.overlays: check(not notice.intersects(area),"delivery clears caption, interaction and dashboard")
+		marks.overlays.append(notice)
+		var edge=key.get_center()
+		var plate={"text":"前往车内点名","origin":edge+Vector2(25,6),"width":160.,"second_line":true}
+		var badge=marks.place_label(edge,plate,true)
+		check(badge.x==edge.x and Rect2(Vector2.ZERO,viewport).encloses(plate.bounds),"bearing stays on screen in the same column")
+		for area in marks.overlays: check(not plate.bounds.intersects(area),"both lines of the route clear every occupied lane")

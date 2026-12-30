@@ -34,15 +34,19 @@ var grip={}
 var wrist: Control
 var take_receipt: Control
 var pair: Control
+var lanes
+var row_width=0.
 
 func _ready():
+	# Run after the subtitle has reflowed, before the route projects.
+	process_priority=3 if is_notice else 2
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	alignment=FlowContainer.ALIGNMENT_CENTER
 	add_theme_constant_override("h_separation",8)
 	add_theme_constant_override("v_separation",4)
 	matcher.compile("\\[\\s*([^]\\n]+?)\\s*\\]\\s*([^\\[\\n]+)")
 	source.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	size.x=840
+	size.x=clampf(get_parent().size.x-48.,120.,840.)
 	if is_notice: source.self_modulate.a=0.
 
 # A normal hold uses the existing command chip from aim through release.
@@ -72,6 +76,7 @@ func inline_work(data: Dictionary) -> bool:
 	return true
 
 func rebuild(value: String):
+	row_width=size.x
 	drawn_cell=cell; drawn_tap=tap
 	signature=value; use_chips=false; drawn_sites=[]; meter=null; door_chip=null; wrist=null; pair=null
 	for child in get_children(): remove_child(child); child.queue_free()
@@ -145,8 +150,23 @@ func append_status(fragment: String):
 func rattle():
 	if is_instance_valid(door_chip) and door_chip.motion in ["bolt","sealed"]: door_chip.rattle()
 
+func ink_rect() -> Rect2:
+	# HFlow is centred. Reserve the keys themselves, not all 840 pixels
+	# of an otherwise empty row. Multiple rows use the whole column.
+	var span=0.
+	for child in get_children():
+		if not child.visible: continue
+		if span>0.: span+=get_theme_constant("h_separation")
+		span+=child.get_combined_minimum_size().x
+	span=minf(size.x,span)
+	return Rect2(position+Vector2((size.x-span)*.5,0),Vector2(span,size.y))
+
 func _process(_delta):
 	if not is_instance_valid(source): return
+	if lanes and not is_notice: lanes.fit_card(source.get_parent())
+	var screen=source.get_parent().size
+	var limit=clampf(screen.x-48.,120.,840.)
+	if size.x!=limit: size.x=limit
 	var value=source.text
 	var combined=is_instance_valid(take_receipt) and take_receipt.join_offer(value)
 	# A room can disappear one frame before its prompt on a network exit.
@@ -160,7 +180,7 @@ func _process(_delta):
 	elif is_instance_valid(wrist) or (not grip.is_empty() and value==grip.hint): rebuild(value)
 	elif is_instance_valid(meter) and pad and not value.is_empty():
 		meter.update_dial()
-	elif combined!=is_instance_valid(pair) or switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites or cell!=drawn_cell or tap!=drawn_tap: rebuild(value)
+	elif combined!=is_instance_valid(pair) or switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites or cell!=drawn_cell or tap!=drawn_tap or row_width!=limit: rebuild(value)
 	elif is_instance_valid(door_chip): door_chip.watch(leaf,requested_open)
 	if is_instance_valid(pair): pair.queue_redraw()
 	for chip in get_children():
@@ -175,7 +195,7 @@ func _process(_delta):
 	size.y=height
 	var x=(source.get_parent().size.x-surface.size.x)*.5
 	var occupied=is_instance_valid(indicator) and indicator.is_visible_in_tree()
-	var top=minf(694. if occupied or drive_axis!=null else 525.,742.-height)
+	var top=minf(screen.y-206. if occupied or drive_axis!=null else screen.y*.5+75.,screen.y-158.-height)
 	if above_hands: top=source.get_parent().size.y*.5-height-56.
 	if drive_axis!=null and get_child_count()==2:
 		# The direction keys never trade places. Show which side is
@@ -187,18 +207,21 @@ func _process(_delta):
 	# Leave the television, sight lines and centre of the screen clear.
 	# A seated player needs an exit key, not an aim reticle.
 	if resting: top=minf(source.get_parent().size.y-80.,816.)-height
-	if is_notice: top=minf(752.,827.-height)
+	if is_notice: top=minf(screen.y-148.,screen.y-73.-height)
 	if is_instance_valid(handle) and not occupied:
 		var eye=get_viewport().get_camera_3d()
 		if eye and not eye.is_position_behind(handle.global_position):
 			var at=eye.unproject_position(handle.global_position)
 			x=clampf(at.x,104.,source.get_parent().size.x-104.)-surface.size.x*.5
 			top=clampf(at.y+46.,144.,710.-height)
-	# Passive dialogue can coexist with walking, ladders or key prompts.
-	# Keep these usable above the real caption instead of behind its glass.
-	if is_instance_valid(caption) and caption.is_visible_in_tree():
-		var bounds=Rect2(Vector2(x,top),Vector2(surface.size.x,height))
-		if bounds.intersects(caption.get_rect()): top=caption.position.y-height-12
-	if occupied and Rect2(Vector2(x,top),Vector2(surface.size.x,height)).intersects(indicator.get_rect()):
-		top=indicator.position.y-height-12
-	surface.position=Vector2(x,maxf(8,top))
+	var box=ink_rect()
+	x=clampf(x,18.-(size.x-box.size.x)*.5,screen.x-18.-(size.x+box.size.x)*.5)
+	box.position=Vector2(x+(size.x-box.size.x)*.5,top)
+	if lanes:
+		var obstacles=lanes.occupied(source.get_parent(),is_notice,false)
+		top=lanes.nearest(box,obstacles,screen.y-16.)
+	else:
+		if is_instance_valid(caption) and caption.is_visible_in_tree() and box.intersects(caption.get_rect()):
+			top=caption.position.y-height-12
+		if occupied and box.intersects(indicator.get_rect()): top=indicator.position.y-height-12
+	surface.position=Vector2(x,maxf(8,top)).round()

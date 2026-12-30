@@ -64,9 +64,13 @@ static func player_texture(c,p) -> Texture2D:
 		player_views[key]=view
 	return player_views[key].get_texture()
 static func add(parent: Control,c,key: String,person: String,extent: int=48) -> Control:
-	var holder=PanelContainer.new(); holder.name="ContactAvatar"; holder.custom_minimum_size=Vector2(extent,extent); holder.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; holder.size_flags_vertical=Control.SIZE_SHRINK_BEGIN; holder.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(holder)
+	var holder=PanelContainer.new(); holder.name="ContactAvatar"; holder.custom_minimum_size=Vector2(extent,extent); holder.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; holder.size_flags_vertical=Control.SIZE_SHRINK_BEGIN; holder.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var style=StyleBoxFlat.new(); style.bg_color=Color("293a52"); style.set_corner_radius_all(12); holder.add_theme_stylebox_override("panel",style); holder.clip_contents=true
+	# Install the contact skin before entering a registry panel. Its inherited
+	# 24/20 margins must never enlarge a 46 px portrait to 94 x 86.
+	style.set_content_margin_all(0)
 	holder.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
+	parent.add_child(holder)
 	if key in ["team","notice","delivery"]:
 		var glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 		var face={"team":["users","17483f",glass.GREEN],"notice":["archive","273f59",glass.BLUE],"delivery":["parcel","513626",glass.APRICOT]}[key]
