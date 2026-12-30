@@ -2200,17 +2200,7 @@ func query_aim() -> String:
 		if not grip.is_empty(): return grip
 	var q=PhysicsRayQueryParameters3D.create(camera.global_position,camera.global_position-camera.global_basis.z*Reach.RANGE,13); q.collide_with_areas=true; q.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(q)
-	# Q uses a deep proximity area for the peephole. From close up that
-	# area sits in front of the handle. Only pass it for a real hit on
-	# this home's door; keep every solid and the normal reach check.
-	if not hit.is_empty() and hit.collider is Area3D:
-		var zone=str(hit.collider.get_meta("campaign_target",""))
-		if Layout.base_key(zone)=="visitor":
-			q.exclude=[p.get_rid(),hit.collider.get_rid()]
-			var behind=p.get_world_3d().direct_space_state.intersect_ray(q)
-			if not behind.is_empty():
-				var surface=str(behind.collider.get_meta("campaign_target",behind.collider.get_meta("door_target","")))
-				if surface==Layout.scoped(Layout.house_for_key(zone),"home_door"): hit=behind
+	hit=preload("res://scripts/campaign/physical_items.gd").at_front_door(p,q,hit)
 	if five_day.enabled() and not hit.is_empty() and hit.collider is Area3D and hit.collider.get_meta("campaign_target","")==five_day.repair_tool.CABINET:
 		var rig=wardrobe.cabinets.rig(five_day.repair_tool.CABINET)
 		if is_instance_valid(rig) and rig.opening>.92:

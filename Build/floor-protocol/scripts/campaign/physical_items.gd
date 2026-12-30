@@ -1,6 +1,7 @@
 extends RefCounted
 ## Custody adapters share the existing quest objects; loose items use saved token bags.
 const Reach=preload("res://scripts/interaction_reach.gd")
+const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const AirPower=preload("res://scripts/campaign/drone_power.gd")
 const Freight=preload("res://scripts/campaign/drone_freight.gd")
@@ -307,6 +308,20 @@ const RESERVE_PROPS={
 	"E-01":["five_evac_cargo"],
 }
 
+# Q's proximity area can be in front of the handle at arm's length.
+# Resolve the same real hit for the first-person prompt and host tool checks.
+static func at_front_door(p,query: PhysicsRayQueryParameters3D,hit: Dictionary) -> Dictionary:
+	if hit.is_empty() or not hit.collider is Area3D: return hit
+	var zone=str(hit.collider.get_meta("campaign_target",""))
+	if Layout.base_key(zone)!="visitor": return hit
+	var precise=PhysicsRayQueryParameters3D.create(query.from,query.to,query.collision_mask)
+	precise.collide_with_areas=true
+	precise.exclude=[p.get_rid(),hit.collider.get_rid()]
+	var behind=p.get_world_3d().direct_space_state.intersect_ray(precise)
+	if behind.is_empty(): return hit
+	var surface=behind.collider.get_meta("campaign_target",behind.collider.get_meta("door_target",""))
+	return behind if surface==Layout.scoped(Layout.house_for_key(zone),"home_door") else hit
+
 # A broad interaction volume at the hall table opens the portable phone.
 # Let the actual Bakelite set win a direct hit, both locally and at the host.
 # Never tunnel through a door or any other object to reach it.
@@ -335,6 +350,7 @@ static func aimed(p,target: Node3D,range_limit: float=Reach.RANGE) -> bool:
 		hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	# Match Chapter.query_aim for precise story props behind the original bath
 	# and radio areas. Never exclude a solid, a door or an unrelated area.
+	if Layout.base_key(target_key)=="home_door": hit=at_front_door(p,query,hit)
 	if target_key=="five_hall_set": hit=at_hall_set(p,query,hit)
 	if target_key.begins_with("five_") and p.get("game")!=null and p.game.get("campaign")!=null:
 		var view=p.game.campaign.public
