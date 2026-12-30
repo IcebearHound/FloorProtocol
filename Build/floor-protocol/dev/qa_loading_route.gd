@@ -5,6 +5,8 @@ extends "res://dev/qa_registry_entry.gd"
 var phase="boot"
 var last_us=0
 var samples=[]
+var closing=false
+var stock: WeakRef
 var captures="--captures" in OS.get_cmdline_user_args()
 var prepared="--prepared" in OS.get_cmdline_user_args()
 const SAVE="user://campaign-five-day-v2-dev.json"
@@ -81,8 +83,19 @@ func run():
 				check(not loader.startup_package_path.is_empty() and loader.background_pipelines() and lighting.warmup_draws in [2,4,6] and lighting.warmup_draws>=lighting.required_views,"reuse still draws both entrance states and the required room pairs")
 			print("LOAD_METRICS repeat_home drawn=",lighting.warmup_draws," reused=",lighting.reused_views)
 	report()
-	print("TRAVEL_RESULT ",JSON.stringify(failures))
+	# SERVICE owns the shared checkpoint props. A solo apartment no longer
+	# builds these; check their lifetime on the real facility/metro route.
+	if saved in ["","facility"]:
+		var checkpoint=game.world.checkpoint
+		if check(game.facility_ready and checkpoint and is_instance_valid(checkpoint.stock) and checkpoint.stock.get_parent()==game.world,"checkpoint cast belongs to the live facility"):
+			stock=weakref(checkpoint.stock)
+	closing=true
 	game.request_quit()
+
+func _finalize():
+	if not closing: return
+	if stock: check(stock.get_ref()==null,"checkpoint cast released with the world")
+	print("TRAVEL_RESULT ",JSON.stringify(failures))
 
 func verify_fittings(loader,map: Node3D):
 	var index=loader.resources.get(loader.startup_package_path)

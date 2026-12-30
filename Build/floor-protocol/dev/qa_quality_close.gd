@@ -9,6 +9,7 @@ var draw_started_us=0
 var street_reader
 var held_files=0
 var checkpoint_stock: WeakRef
+var staged_floor: WeakRef
 
 # Inspect the actual Forward+ target, not allocation counters (which also
 # include CCTV and deferred frees). Never read pixels or touch the tree here.
@@ -76,7 +77,13 @@ func run():
 
 func close_after_entry():
 	if check(game.phase=="playing" and is_instance_valid(game.local_player),"apartment ready for quality switches"):
-		if check(game.world.checkpoint and is_instance_valid(game.world.checkpoint.stock),"checkpoint cast ready"):
+		# Solo entry binds only the floor registry. The actual service cast
+		# is exercised on shutdown after the facility transfer in loading_route.
+		if ResourceLoader.exists(Loading.FLOOR):
+			var floor=game.world.staged_floor
+			if check(game.has_floor_registry() and not game.facility_ready and game.world.checkpoint==null and is_instance_valid(floor) and floor.binding==floor.Binding.LOCKERS,"residential entry owns only the staged registry"):
+				staged_floor=weakref(floor)
+		elif check(game.world.checkpoint and is_instance_valid(game.world.checkpoint.stock),"checkpoint cast ready"):
 			checkpoint_stock=weakref(game.world.checkpoint.stock)
 		game.set_physics_process(false)
 		game.local_player.set_physics_process(false)
@@ -219,6 +226,7 @@ func _finalize():
 			check(close_spans.has("release_targets") and close_device.viewport_draw_calls==0,"drain device resources without drawing hidden viewports")
 		print("CLOSE_DEVICE ",JSON.stringify(close_device))
 		check(not street_reader or not street_reader.thread.is_started(),"all street work joined before finalization")
+		if staged_floor: check(staged_floor.get_ref()==null,"staged registry released with the world")
 		if checkpoint_stock: check(checkpoint_stock.get_ref()==null,"checkpoint cast released with the world")
 		check(close_spans.has("final_sync") and not is_instance_valid(game),"normal teardown released the game and synchronized the renderer")
 		print("CLOSE_TREE_MS ",elapsed," failures=",failures.size()," spans_ms=",JSON.stringify(close_spans))
