@@ -2,12 +2,12 @@
 # explicit -Godot, an automated check, preparation or a release export.
 function Get-PreviewEditor([switch]$Check) {
     $tools = Join-Path $PSScriptRoot '../../Build/tools'
-    $editor = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp12/windows-editor/godot.windows.editor.x86_64.exe'
+    $editor = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp13/windows-editor/godot.windows.editor.x86_64.exe'
     if (!$Check -and !(Test-Path -LiteralPath $editor -PathType Leaf)) {
-        foreach ($generation in 11,10,9,8,7,6) {
+        foreach ($generation in 12,11,10,9,8,7,6) {
             $prior = Join-Path $tools "godot-4.9-dev-1d0a6fe97-fp$generation/windows-editor/godot.windows.editor.x86_64.exe"
             if (Test-Path -LiteralPath $prior -PathType Leaf) {
-                Write-Warning "Preview only: FP$generation lacks the FP12 loading optimizations. See Tools/game/GodotDevelopment.md."
+                Write-Warning "Preview only: FP$generation lacks the FP13 import queue fix. See Tools/game/GodotDevelopment.md."
                 return $prior
             }
         }

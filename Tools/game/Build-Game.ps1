@@ -4,7 +4,7 @@ param(
     [string]$ExportPreset = 'Five Day Original v6 Preview',
     [string]$Python = 'python',
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp12/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp13/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$ReleaseBundle,
     [ValidateRange(0,2147483647)][int]$GpuIndex,
     [scriptblock]$WaitForTemplate,

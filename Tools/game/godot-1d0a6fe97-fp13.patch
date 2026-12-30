@@ -1,0 +1,47 @@
+diff --git a/editor/file_system/editor_file_system.cpp b/editor/file_system/editor_file_system.cpp
+--- a/editor/file_system/editor_file_system.cpp
++++ b/editor/file_system/editor_file_system.cpp
+@@ -3283,0 +3284,10 @@
++	// A scan may ask for the same source directly and through several
++	// dependencies (including uid:// aliases). Two workers must never write
++	// the same remap, imported texture or metadata file at the same time.
++	HashSet<String> requested;
++	ResourceUID *uids = ResourceUID::get_singleton();
++	for (const String &path : p_files) {
++		const ResourceUID::ID uid = uids->text_to_id(path);
++		requested.insert(uid != ResourceUID::INVALID_ID && uids->has_id(uid) ? uids->get_id_path(uid) : path);
++	}
++
+@@ -3286 +3296 @@
+-	EditorProgress *ep = memnew(EditorProgress("reimport", TTR("(Re)Importing Assets"), p_files.size()));
++	EditorProgress *ep = memnew(EditorProgress("reimport", TTR("(Re)Importing Assets"), requested.size()));
+@@ -3302,9 +3312,3 @@
+-	for (int i = 0; i < p_files.size(); i++) {
+-		ep->step(TTR("Preparing files to reimport..."), i, false);
+-
+-		String file = p_files[i];
+-
+-		ResourceUID::ID uid = ResourceUID::get_singleton()->text_to_id(file);
+-		if (uid != ResourceUID::INVALID_ID && ResourceUID::get_singleton()->has_id(uid)) {
+-			file = ResourceUID::get_singleton()->get_id_path(uid);
+-		}
++	int preparation_step = 0;
++	for (const String &file : requested) {
++		ep->step(TTR("Preparing files to reimport..."), preparation_step++, false);
+@@ -3441 +3445 @@
+-	ep->step(TTR("Finalizing Asset Import..."), p_files.size());
++	ep->step(TTR("Finalizing Asset Import..."), requested.size());
+@@ -3456 +3460 @@
+-	ep = memnew(EditorProgress("reimport", TTR("(Re)Importing Assets"), p_files.size()));
++	ep = memnew(EditorProgress("reimport", TTR("(Re)Importing Assets"), requested.size()));
+diff --git a/editor/editor_node.cpp b/editor/editor_node.cpp
+--- a/editor/editor_node.cpp
++++ b/editor/editor_node.cpp
+@@ -6169,0 +6170,7 @@
++		// A headless checkout may have thousands of files. Each line flushes
++		// stdout and the editor log. Keep phase changes, errors and --verbose
++		// output intact; interactive progress does not use this path.
++		if (!p_force_refresh && p_task == last_progress_task && elapsed_time < 0.2 &&
++				progress_total_steps[p_task] >= 128 && !OS::get_singleton()->is_stdout_verbose()) {
++			return false;
++		}
