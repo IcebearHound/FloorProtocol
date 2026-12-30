@@ -5,8 +5,8 @@ const CounterCards=preload("res://scripts/campaign/service_counter_cards.gd")
 const Windows=preload("res://scripts/campaign/clinic_windows.gd")
 const WINDOW_QUESTIONS={
 	Windows.FEE:"02 窗 · 查余额和药价",
-	Windows.DRAW:"04 窗 · 问采血在哪儿排队",
-	Windows.LAB:"05 窗 · 问检验科和建档处在哪儿"
+	Windows.DRAW:"04 窗 · 询问采血排队",
+	Windows.LAB:"05 窗 · 询问检验和建档"
 }
 const KEYS=[KEY_E,KEY_Q]
 const NAMES=["E","Q"]
