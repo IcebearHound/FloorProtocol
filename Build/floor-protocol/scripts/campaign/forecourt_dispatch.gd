@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Pump 02: a failed price repeater, a paper work order and two mechanical
 ## line keys. Replicate contacts, not animations; the receipt is readable
 ## again after a load without playing the printer again.
+const Print=preload("res://scripts/campaign/forecourt_print.gd")
 const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
 const NUMBERS=preload("res://assets/fonts/Oswald-Variable.ttf")
@@ -12,7 +13,7 @@ var slip: Node3D
 var paper: Node3D
 var extension: Label3D
 var keys=[]
-var status: Label3D
+var status: MeshInstance3D
 var click: AudioStreamPlayer3D
 var previous=-1.
 var last_word=""
@@ -84,27 +85,29 @@ func setup(stage):
 	led=StandardMaterial3D.new()
 	led.albedo_color=Color("fc7a33"); led.emission_enabled=true; led.emission=Color("ff5621")
 	digits.material_override=led
-	print_on(self,Vector3(-.475,2.446,.12),"油 价",.168,Color("d4c6a6"))
-	print_on(self,Vector3(.454,1.87,.18),"值守",.088)
-	print_on(self,Vector3(.454,1.773,.18),"内线",.088)
+	Print.mount(self,Vector3(-.475,2.446,.12),Vector2(.457,.281),Print.WORK,Print.PRICE)
+	Print.mount(self,Vector3(.454,1.831,.18),Vector2(.349,.16),Print.WORK,Print.INTERCOM)
 	lamp=lit(plate(self,Vector3(0,2.027,.176),Vector3(.928,.038,.021),INK),GOLD)
 	paper=mount(self,Vector3(-.191,1.727,.217))
-	print_on(paper,Vector3(0,.079,0),"派工单  /  03 补胎组  2人",.061,INK)
-	extension=print_on(paper,Vector3(0,-.113,0),"",.118,Color("923e25"))
+	Print.mount(paper,Vector3(0,-.013,0),Vector2(.809,.375),Print.WORK,Print.ORDER)
+	extension=print_on(paper,Vector3(0,-.087,.004),"",.116,Color("923e25"))
 	var action=Phone.new(); action.paddle()
 	var mesh=action.bake()
 	for i in 2:
 		var cap=MeshInstance3D.new(); cap.mesh=mesh
 		cap.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(cap); cap.position=Vector3(-.324 if i==0 else .324,1.23,.232)
-		var number=print_on(cap,Vector3(0,.006,.049),"",.229,INK)
+		# One keycap casting, two extensions from the saved shift. Neither
+		# the art nor the press animation encodes the correct answer.
+		Print.mount(cap,Vector3(0,0,.047),Vector2(.503,.251),Print.WORK,Print.KEYCAP)
+		var number=print_on(cap,Vector3(0,.006,.052),"",.209,INK)
 		number.font=NUMBERS
 		keys.append({"cap":cap,"number":number})
 	slip=mount(self,Vector3(0,.957,.228)); slip.rotation.x=-.23
 	plate(slip,Vector3(0,-.192,0),Vector3(.831,.386,.008),PAPER)
-	print_on(slip,Vector3(0,-.096,.006),"03    补 胎 签 退",.084,INK)
-	print_on(slip,Vector3(0,-.245,.006),"13:40    2 / 2 人",.112,Color("913221"))
-	status=print_on(self,Vector3(0,.843,.184),"",.053)
+	Print.mount(slip,Vector3(0,-.192,.006),Vector2(.827,.382),Print.WORK,Print.SLIP)
+	status=Print.mount(self,Vector3(0,.843,.184),Vector2(.436,.096),Print.WORK,Print.UNKNOWN,0.,.64)
+	status.hide()
 	slip.hide(); paper.hide(); digits.hide()
 	click=stage.emitter(self,Vector3(0,1.23,.255),"contact",-16.)
 
@@ -117,7 +120,7 @@ func refresh(fuel,state: Dictionary,now: float):
 	if not on_duty:
 		if previous>=0.:
 			for key in keys: key.number.text=""; key.cap.position.z=.232
-			previous=-1.; last_word=""; status.text=""
+			previous=-1.; last_word=""; status.hide()
 		lamp.emission_energy_multiplier=0.; slip.hide()
 		return
 	var crew_key=Sheet.crew_key(f)
@@ -140,6 +143,6 @@ func refresh(fuel,state: Dictionary,now: float):
 	lamp.emission_energy_multiplier=1.36 if cleared or Sheet.calling(f) else .0
 	keys[crew_key].cap.position.z=.203 if signed_out else .232
 	keys[1-crew_key].cap.position.z=.205 if wrong<.26 and not signed_out else .232
-	status.text="101  ·  未登记" if state.has("echo_at") and not cleared else ""
+	status.visible=state.has("echo_at") and not cleared
 	slip.visible=signed_out
 	if signed_out: slip.scale.y=maxf(.02,smoothstep(.06,.69,age))

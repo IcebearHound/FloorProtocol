@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The analogue alternative at 01. Pull down the two brass shutters in
 ## either order. One player's inspection stays open for the next player.
 const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
+const Print=preload("res://scripts/campaign/forecourt_print.gd")
 const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
 var pockets=[]
 var minute_hand: Node3D
@@ -48,14 +49,12 @@ class Press extends "res://scripts/campaign/casting_surface.gd":
 			stud(Vector3(dx,-.017,.14),1.26)
 		rod(Vector3(-.176,-.017,.117),Vector3(.176,-.017,.117),.026,Color.WHITE,COPPER,16)
 		rod(Vector3(-.108,-.017,.117),Vector3(.108,-.017,.117),.031,BELT,PAINT,16)
-		for side in [-1,1]:
-			box(Vector3(side*.039,-.096,.034),Vector3(.116,.024,.005),LIGHT,PAINT,Basis(Vector3.BACK,side*.58))
 
 func setup(stage):
 	name="Island01Clock"
 	position=Sheet.CLOCK; rotation.y=PI
 	var frame=Press.new(); frame.housing(); frame.attach(self,"PunchClock")
-	print_on(self,Vector3(0,1.842,.181),"03   补胎组   /   签退卡",.092)
+	Print.mount(self,Vector3(0,1.842,.181),Vector2(1.21,.174),Print.WORK,Print.ROSTER)
 	hour_hand=mount(self,Vector3(0,2.536,.146))
 	minute_hand=mount(self,Vector3(0,2.536,.157))
 	plate(hour_hand,Vector3(0,.078,0),Vector3(.047,.219,.01),INK)
@@ -68,13 +67,12 @@ func setup(stage):
 		plate(ticket,Vector3.ZERO,Vector3(.461,.417,.017),PAPER)
 		var stamp=mount(ticket,Vector3(0,-.032,.014))
 		stamp.rotation.z=.041 if i==0 else -.059
-		print_on(stamp,Vector3(0,.052,0),"13:40",.123,Color("972d1d"))
-		print_on(stamp,Vector3(0,-.064,0),"签  退",.067,Color("972d1d"))
-		for y in [-.118,.118]: plate(stamp,Vector3(0,y,0),Vector3(.383,.006,.001),WIRE)
-		print_on(self,Vector3(x,1.565,.212),Sheet.BADGES[i]+" 号",.108,INK)
+		Print.mount(stamp,Vector3.ZERO,Vector2(.416,.243),Print.WORK,Print.PUNCH)
+		Print.mount(self,Vector3(x,1.565,.212),Vector2(.476,.143),Print.WORK,Print.SEVENTEEN if i==0 else Print.TWENTY_FOUR)
 		var cover=MeshInstance3D.new(); cover.mesh=die; add_child(cover)
 		cover.position=Vector3(x,1.23,.232)
 		cover.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Print.mount(cover,Vector3(0,-.094,.032),Vector2(.146,.079),Print.WORK,Print.PULL)
 		var click=stage.emitter(cover,Vector3.ZERO,"contact",-17.)
 		pockets.append({"cover":cover,"ticket":ticket,"click":click})
 

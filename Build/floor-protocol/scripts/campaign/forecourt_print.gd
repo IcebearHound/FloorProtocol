@@ -5,12 +5,15 @@ const BAYS=preload("res://assets/forecourt/bay_signs.png")
 const FLEET=preload("res://assets/forecourt/district_plates.png")
 const LANE=preload("res://assets/forecourt/lane_enamel.png")
 const LED=preload("res://assets/forecourt/bay_panel.png")
+const WORK=preload("res://assets/forecourt/shift_stock.png")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const NUMBERS=["槐A·37K01","槐B·69411","槐A·08J74","槐A·10762","槐C·63418","槐B·5N282",
 	"槐A·57216","槐B·32M58","槐C·67N30","槐A·3F929","槐B·72015","槐B·72016"]
 enum { ONE, TWO, THREE, TAXI, DECOY, MILK, TEA, AIR }
 enum { CARDS, CALL, STOP, FIRE, RIGHT, LEFT, JACK, EXIT, SERVICE, INFLATE, PASSENGER, COLD, BUS, BUS_ID, NIGHT, MAIL }
 enum { CLOSED, BLOCKED, CLOSING, CLEAR, WARNING, REPAIRS, OFF, LOCKED, PERSON, STAFF, WAIT, CELL, PARK, BACK, REST, CUP }
+
+enum { SEVENTEEN, TWENTY_FOUR, PUNCH, ROSTER, PRICE, INTERCOM, KEYCAP, ORDER, SLIP, UNKNOWN, CLAIM, STUB, DAIRY, ATLAS, PULL, CLOCK }
 
 static func select(face: MeshInstance3D,index: int):
 	if face.get_meta(&"print",-1)==index: return

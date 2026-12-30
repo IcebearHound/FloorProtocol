@@ -9,7 +9,6 @@ const Supplies=preload("res://scripts/campaign/forecourt_supply.gd")
 const Print=preload("res://scripts/campaign/forecourt_print.gd")
 const MotorPool=preload("res://scripts/campaign/forecourt_fleet.gd")
 const CabInk=Color("452e26")
-const Stamp=Color("a12d20")
 var fleet=MotorPool.new()
 var regulars: Node3D
 var driver: Node3D
@@ -70,12 +69,6 @@ func look(body):
 			break
 	return motion
 
-func lettering(parent: Node3D,at: Vector3,words: String,size: float,ink: Color,reach: float):
-	var inked=print_on(parent,at,words,size,ink)
-	inked.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Street.detail(inked,reach)
-	return inked
-
 func fit(yard):
 	name="StationLife"
 	add_child(fleet)
@@ -93,7 +86,9 @@ func fit(yard):
 	plate(clock,Vector3.ZERO,Vector3(.565,.245,.089),CabInk)
 	plate(clock,Vector3(0,0,.045),Vector3(.529,.207,.014),TRIM)
 	plate(clock,Vector3(0,0,.053),Vector3(.512,.19,.008),INK)
-	wall_clock=lettering(clock,Vector3(0,0,.059),"",.184,Color("ffb471"),16.)
+	Print.mount(clock,Vector3(0,0,.059),Vector2(.527,.208),Print.WORK,Print.CLOCK,0.,.06,17.)
+	wall_clock=print_on(clock,Vector3(0,0,.063),"",.162,Color("ffb471"))
+	Street.detail(wall_clock,16.)
 	wall_clock.font=preload("res://assets/fonts/Oswald-Variable.ttf")
 	yard.solid(Vector3(-117,.402,16.16),Vector3(3.71,.56,.726))
 	yard.solid(counter+Vector3(0,.442,-.401),Vector3(1.132,.886,1.01))
@@ -113,10 +108,8 @@ func fit(yard):
 	var note=Waiting.new()
 	note.stub()
 	note.attach(ticket,"DriversCopy")
-	lettering(ticket,Vector3(-.052,.119,.021),"03   补胎取车联",.048,Stamp,9.)
-	lettering(ticket,Vector3(-.052,.001,.021),Sheet.PLATE,.068,CabInk,9.)
-	lettering(ticket,Vector3(-.052,-.116,.021),"13:40  前胎外送",.044,CabInk,9.)
-	lettering(ticket,Vector3(.204,.001,.022),"取",.048,Stamp,9.)
+	Print.mount(ticket,Vector3(-.052,0,.018),Vector2(.394,.348),Print.WORK,Print.CLAIM,0.,.14,12.)
+	Print.mount(ticket,Vector3(.204,.001,.022),Vector2(.094,.079),Print.WORK,Print.STUB,0.,.1,10.)
 	ticket.rotation.x=-.39
 	# A mobile air unit against the outside rail. No solid across the
 	# northern walk or in front of the orange manual override.
@@ -157,9 +150,7 @@ func fit(yard):
 	var notice=mount(regulars,Vector3(-118.61,1.672,15.75))
 	plate(notice,Vector3.ZERO,Vector3(1.043,.715,.013),Color("36567c"))
 	plate(notice,Vector3(0,-.122,.01),Vector3(1.004,.427,.011),PAPER)
-	lettering(notice,Vector3(0,.211,.014),"槐 荫 鲜 奶",.143,PAPER,24.)
-	lettering(notice,Vector3(0,-.023,.019),"午班 14:00 到站",.109,Stamp,19.)
-	lettering(notice,Vector3(0,-.221,.019),"↓ 空瓶请放筐里",.092,Color("37476b"),16.)
+	Print.mount(notice,Vector3(0,0,.019),Vector2(1.033,.699),Print.WORK,Print.DAIRY,0.,.09,24.)
 	var barrow=StaticBody3D.new()
 	fleet.customers.add_child(barrow)
 	fleet.collision(barrow,Sheet.BIKE+Vector3.UP*.512,Vector3(1.948,1.024,.59))
@@ -215,8 +206,7 @@ func cast():
 	var guide=atlas.mount(staff,"RoadAtlas",1,31.)
 	guide.rotation.x=-.24
 	guide.scale.x=.81
-	var caption=lettering(guide,Vector3(.132,.03,.006),"公路\n地图",.044,PAPER,9.)
-	caption.rotation.y=-.195
+	Print.mount(guide,Vector3(.132,.037,.006),Vector2(.13,.183),Print.WORK,Print.ATLAS,-.195,.09,12.)
 	carried(staff,guide,Vector3(0,.044,.04))
 	var purse=Waiting.new()
 	purse.handbag()
