@@ -3,6 +3,7 @@ extends "res://scripts/campaign/residential_mesh.gd"
 ## Without the optional game data, share a locally pressed body instead.
 ## Keep the shell, four static bodies and contact shadows on one parking root.
 const Stock=preload("res://scripts/campaign/street_coachwork.gd")
+const Wear=preload("res://scripts/campaign/curbside_wear.gd")
 const SIDE=Basis(Vector3.BACK,-PI*.5)
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const END=Basis(Vector3.RIGHT,PI*.5)
@@ -34,6 +35,7 @@ const FINISHES=["869ba5","6a4543","dad4bb","435358","4f746c","9b8f76"]
 static func install(map: Node3D):
 	var pool={}
 	var trims={}
+	var wear=Wear.new() if map.get_meta("layout_revision","")=="huaiyin-v6" else null
 	var casting: ArrayMesh
 	for key in CURB:
 		if pool.has(key): continue
@@ -68,6 +70,10 @@ static func install(map: Node3D):
 		var stock=pool[CURB[i]]
 		if stock.scene: stock.mount(slot,Color(FINISHES[i]),source.layers)
 		Stock.registration(slot,FLEET[i],stock.scene!=null,source.layers)
+		# B03 already has painted bays and scuffs in its own parking sheet.
+		if wear and i>0:
+			var feet=stock.footprint() if stock.scene else Vector3(.69,REAR,FRONT)
+			wear.fit(slot,i+1,Frame.relative(map,slot).origin,feet,source.layers)
 		var brightwork=trims[stock.model if stock.scene else "local"]
 		for part in [null if stock.scene else casting,brightwork]:
 			if not part: continue

@@ -4,6 +4,61 @@ func inspect_vehicle(slot: Node3D,eye: Vector3,focus: Vector3,tag: String):
 	var frame=slot.global_transform
 	await photograph(frame*eye-c.ORIGIN,frame*focus-c.ORIGIN,tag)
 
+func survey_run(slot: Node3D,contacts: Array,bodies: Array[RID]):
+	var strip=slot.get_node_or_null("WheelRun") as MeshInstance3D
+	if not is_instance_valid(strip):
+		check(false,"missing ground wear "+str(slot.name))
+		return
+	check(strip.is_visible_in_tree() and strip.mesh.get_surface_count()==1 and strip.visibility_range_end<=55.
+		and strip.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"one ranged pull-in without shadow geometry "+str(slot.name))
+	var triangles=TriangleMesh.new()
+	triangles.create_from_faces(strip.mesh.get_faces())
+	var data=strip.mesh.surface_get_arrays(0)
+	var points=data[Mesh.ARRAY_VERTEX]
+	var track=data[Mesh.ARRAY_TEX_UV2][0].x
+	var toes=0
+	for toe in contacts:
+		var local=strip.to_local(toe)
+		var under=triangles.intersect_segment(local+Vector3.UP*.08,local-Vector3.UP*.08)
+		if not under.is_empty() and absf(under.position.y-local.y)<.002 and absf(absf(local.x)-track)<.003:
+			toes+=1
+	check(toes==4,"wear follows all four fitted tyre centres "+str(slot.name))
+	# Probe both ruts all the way to the lane, including each change of grade.
+	var space=slot.get_world_3d().direct_space_state
+	var samples=0
+	var missing=0
+	var worst=0.
+	var lift=preload("res://scripts/campaign/curbside_wear.gd").LIFT
+	for i in range(0,points.size()-2,2):
+		var count=ceili(maxf(points[i].distance_to(points[i+2]),points[i+1].distance_to(points[i+3])))
+		for j in count:
+			var t=(j+.5)/count
+			var a=points[i].lerp(points[i+2],t)
+			var b=points[i+1].lerp(points[i+3],t)
+			for sign_x in [-1,1]:
+				var at=strip.to_global((a+b)*.5+(b-a).normalized()*track*sign_x)
+				var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.18,at-Vector3.UP*.32,0xffffffff,bodies))
+				samples+=1
+				var delta=INF if hit.is_empty() else absf(hit.position.y+lift-at.y)
+				if delta>=.002:
+					if not missing: print("KERB_RUN_MISS ",slot.name," at=",at-c.ORIGIN," hit=",hit)
+					missing+=1
+				worst=maxf(worst,delta)
+	print("KERB_RUN ",slot.name," toes=",toes," samples=",samples," worst_mm=",1000.*worst," misses=",missing)
+	check(samples>0 and missing==0,"approach matches physical grade "+str(slot.name))
+
+func standing_view(at: Vector3,focus: Vector3,tag: String):
+	# Street-height shots from actual walkable surfaces, not aerial diagrams.
+	var foot=c.ORIGIN+at
+	var space=game.local_player.get_world_3d().direct_space_state
+	var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(foot+Vector3.UP*1.75,foot-Vector3.UP*.25))
+	var clear=not hit.is_empty() and absf(hit.position.y-foot.y)<.04 and hit.normal.y>.94
+	check(clear,"standing room for "+tag)
+	if not clear:
+		print("KERB_EYE_MISS ",tag," at=",at," hit=",hit)
+		return
+	await photograph(hit.position-c.ORIGIN+Vector3.UP*1.64,focus,tag)
+
 func run():
 	if DisplayServer.get_name()=="headless": quit(2); return
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -80,6 +135,7 @@ func run():
 					" collider=",hit.collider.get_path() if hit.get("collider") is Node else "none",
 					" shape=",hit.get("shape",-1)," normal=",hit.get("normal",Vector3.ZERO))
 			check(grounded,"actual tyre reaches surveyed ground "+str(i)+"/"+str(toe))
+		if i>0: survey_run(slot,contacts,bodies)
 		await inspect_vehicle(slot,Vector3(-2.32,.86,-2.91),Vector3(0,.46,-.21),"park"+str(i+1))
 	check(geometry.size()==expected.size() and fittings.size()==expected.size() and paints.size()==6,"one shared shell and contact mesh per fitted model, six finishes")
 	var depot=c.map.get_node("Buildings/B07")
@@ -106,6 +162,12 @@ func run():
 	await inspect_vehicle(first,Vector3(3.17,.91,.04),Vector3(0,.64,.04),"profile")
 	await inspect_vehicle(third,Vector3(-2.12,1.68,-4.11),Vector3(0,.68,-.13),"departure")
 	await inspect_vehicle(third,Vector3(-1.43,.87,1.49),Vector3(-.7,.37,1.19),"rubber")
+	await standing_view(Vector3(74.34,-.16,-82.18),Vector3(81.43,.36,-83.46),"park2-west")
+	await standing_view(Vector3(90.94,-.16,-82.78),Vector3(83.63,.35,-85.31),"park6-turn")
+	await standing_view(Vector3(91.02,-.16,-73.52),Vector3(90.86,.18,-81.56),"park6-lane")
+	await standing_view(Vector3(-40.64,.155,36.62),Vector3(-43.18,.46,31.04),"park3-yard")
+	await standing_view(Vector3(90.12,0,65.15),Vector3(95.02,.38,67.09),"park4-plaza")
+	await standing_view(Vector3(-93.72,0,41.45),Vector3(-88.96,.28,37.84),"park5-apron")
 	c.State.FiveDay.enter(c.model,"D1-05")
 	c.public=c.model.public_view(); c.update_stage()
 	await inspect_vehicle(first,Vector3(3.11,1.68,4.3),Vector3(0,.81,.18),"dusklight")
