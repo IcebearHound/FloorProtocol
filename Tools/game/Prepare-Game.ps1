@@ -9,9 +9,11 @@ param(
     [string]$ReleaseVersion,
     [scriptblock]$WaitForTemplate,
     [switch]$CopyStageInputs,
-    [string]$MaterialShaders
+    [string]$MaterialShaders,
+    [switch]$WarmPreview
 )
 $ErrorActionPreference = 'Stop'
+if ($WarmPreview -and !$ExportPreset -and !$ReleaseTemplate) { $ExportPreset='Five Day Original v6 Preview' }
 if ($WaitForTemplate -and !$ExportPreset) { throw 'Waiting for a template requires an export preset.' }
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $Godot = (Resolve-Path -LiteralPath $Godot).Path
@@ -54,6 +56,7 @@ try {
         Initialize-ReleaseProbe $stage $ReleaseTemplate
         Invoke-StagedReleaseProbe $stage 'release-template-identity' FloorReleaseIdentityProbe @('--headless','--quit-after','8') 'RELEASE_TEMPLATE_IDENTITY template_release=true'
     }
+    if ($WarmPreview -and !$MaterialShaders) { $MaterialShaders=Join-Path $stage.Root 'preview-shaders' }
     Invoke-MatchedPreparedAssets $stage $Godot $ReleaseTemplate -ForwardArgs $forwardArgs -MaterialShaders $MaterialShaders
     Wait-EngineFence
     $out=Join-Path $ProjectRoot 'assets/prepared'
@@ -63,6 +66,7 @@ try {
     }
     Wait-EngineFence
     Remove-GeneratedPages $out $oldPages
+    if ($WarmPreview) { Add-PreviewShaders $ProjectRoot $MaterialShaders }
     Write-Host "Offline preparation verified for Forward+ and Compatibility."
 } finally {
     # Keep evidence in qa/offline-preparation. Never tear down staging if the

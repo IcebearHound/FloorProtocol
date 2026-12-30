@@ -74,6 +74,21 @@ function New-TestFolder {
         foreach ($type in $allowed) {
             if ($manifest -cnotcontains "$type/$key") { throw "Missing shader: $type" }
         }
+        $project=Join-Path $temp 'project'
+        $existing=Join-Path $project ".godot/shader_cache/CanvasShaderRD/$key"
+        $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($existing))
+        [IO.File]::WriteAllText($existing,'original')
+        Add-PreviewShaders $project $dest
+        if ([IO.File]::ReadAllText($existing) -ne 'original' -or @(Get-ChildItem $project -File -Recurse -Force).Count -ne 3) {
+            throw 'Preview cache must add only missing material programs'
+        }
+        [IO.File]::WriteAllText((Join-Path $dest 'file_cache'),'../profile/private.vulkan.cache')
+        try {
+            Add-PreviewShaders $project $dest
+            throw 'Accepted unexpected shader name'
+        } catch {
+            if ($_.Exception.Message -notlike 'Invalid prepared shader name:*') { throw }
+        }
         [IO.File]::WriteAllBytes((Join-Path $profile "shader_cache/SkyShaderRD/$key"),$shader[0..23])
         try {
             Save-PreparedShaders $profile (Join-Path $temp 'invalid')

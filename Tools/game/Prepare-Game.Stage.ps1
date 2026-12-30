@@ -258,11 +258,15 @@ function Invoke-StagedReleaseProbe(
     }
 }
 
+function Get-PreparedShaderPattern {
+    return '(?:SceneForwardClusteredShaderRD|CanvasShaderRD|SkyShaderRD)/[a-f0-9]{64}/[a-f0-9]{40}\.vulkan\.cache'
+}
+
 # Read only Godot shader containers emitted by this run of the native
 # template. A driver's pipeline cache is device-specific and never exported.
 function Save-PreparedShaders([string]$Profile,[string]$Destination) {
     $paths=[Collections.Generic.List[string]]::new()
-    $pattern='/shader_cache/((SceneForwardClusteredShaderRD|CanvasShaderRD|SkyShaderRD)/[a-f0-9]{64}/[a-f0-9]{40}\.vulkan\.cache)$'
+    $pattern='/shader_cache/('+(Get-PreparedShaderPattern)+')$'
     foreach ($file in Get-ChildItem -LiteralPath $Profile -Recurse -File -Filter '*.vulkan.cache') {
         if ($file.FullName.Replace('\','/') -cnotmatch $pattern) { continue }
         $entry=$Matches[1]
@@ -293,6 +297,31 @@ function Save-PreparedShaders([string]$Profile,[string]$Destination) {
     $paths.Sort([StringComparer]::Ordinal)
     [IO.File]::WriteAllLines((Join-Path $Destination 'file_cache'),$paths,[Text.Encoding]::ASCII)
     Write-Host "Prepared $($paths.Count) runtime Vulkan shaders for export."
+}
+
+# Source previews also read res://.godot/shader_cache. Add only absent
+# programs from our isolated probe, never replace the editor's own entries.
+function Add-PreviewShaders([string]$Root,[string]$Prepared) {
+    $cache=Join-Path $Root '.godot/shader_cache'
+    $allowed='^'+(Get-PreparedShaderPattern)+'$'
+    $added=0
+    foreach ($entry in [IO.File]::ReadAllLines((Join-Path $Prepared 'file_cache'))) {
+        if ($entry -cnotmatch $allowed) {
+            throw "Invalid prepared shader name: $entry"
+        }
+        $path=Join-Path $cache $entry
+        if ([IO.File]::Exists($path)) { continue }
+        $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
+        $temp=$path+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
+        try {
+            [IO.File]::Copy((Join-Path $Prepared $entry),$temp,$false)
+            [IO.File]::Move($temp,$path)
+            $added++
+        } finally {
+            if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
+        }
+    }
+    Write-Host "Added $added preview shaders to $cache."
 }
 
 function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$Template,[string[]]$ForwardArgs=@(),[string]$MaterialShaders) {
