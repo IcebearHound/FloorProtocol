@@ -604,7 +604,73 @@ def meter(row):
         rod('Steel',STEEL,(x,0,.034),(x,0,.043),.006,6,True)
 
 
-MODELS = {'check_headbook': lambda: meter(0), 'check_headscale': lambda: meter(1),
+def cutaway():
+    # Recessed case over the old screw holes. The two leaves of glass
+    # share the same thickness; only the lamps on the left travel.
+    press('Grey',DEEP,(0,0,.063),(3.016,1.367,.125),.044,.016,4)
+    press('Steel',ALLOY,(0,0,.126),(3.041,1.392,.043),.038,.009,4)
+    press('Rubber',INK,(0,0,.148),(2.993,1.344,.013),.023,.004)
+    press('Grey','384555',(0,0,.153),(2.966,1.313,.019),.014,.004)
+    h=2.68*827/1902
+    with at((.079,0,0)):
+        press('Steel',STEEL,(0,0,.168),(2.746,h+.075,.019),.021,.006)
+        press('Rubber',INK,(0,0,.178),(2.709,h+.035,.011),.012,.004)
+        panel('SurveyInk',WHITE,(0,0,.185),(2.68,h),FULL,(18,9))
+        panel('Glass',WHITE,(0,0,.195),(2.688,h+.008))
+        rim('Steel',ALLOY,[(2.683,h+.003,.005,.192),(2.699,h+.019,.012,.214),
+                            (2.728,h+.048,.018,.214),(2.751,h+.071,.024,.192),(2.751,h+.071,.024,.164)])
+        for s in BOTH:
+            for x in (-1.26,-.84,-.42,0,.42,.84,1.26):
+                rod('Steel',ALLOY,(x,s*.637,.161),(x,s*.637,.176),.01,6,True)
+    press('Oil',INK,(-1.385,-.226,.164),(.149,.76,.017),.013,.003)
+    for s in BOTH:
+        x=-1.385+s*.077
+        box('Steel',ALLOY,(x,-.225,.182),(.008,.76,.028))
+        for j in range(19):
+            box('Oil',STEEL,(x-s*.017,.117-j*.038,.173),(.011,.003,.004))
+    for j in range(9):
+        y=.293+j*.033
+        press('Steel',STEEL,(-1.385,y,.165),(.155,.021,.011),.009,.003)
+        press('Rubber',INK,(-1.385,y,.171),(.133,.011,.004),.005,.001)
+    rod('Steel',ALLOY,(-1.385,.21,.162),(-1.385,.21,.188),.036,16,True)
+    box('Oil',INK,(-1.385,.21,.188),(.006,.042,.004))
+    # Weather lip and a replaceable fluorescent strip under its return.
+    press('Oil',DEEP,(0,.708,.147),(3.103,.074,.283),.017,.006)
+    box('Steel',ALLOY,(0,.713,.291),(3.086,.031,.009))
+    for k in BOTH:
+        box('Lamp','f4ede2',(k*.681,.668,.253),(1.321,.015,.039))
+        for dx in (.293,1.341):
+            press('Steel',STEEL,(k*dx,.002,.024),(.083,1.484,.041),.012)
+        press('Steel',ALLOY,(k*1.151,-.704,.152),(.229,.024,.115),.009,.003)
+    for x in (-1.304,-1.232):
+        rod('Steel',ALLOY,(x,.723,.05),(x,1.584,.05),.019,10,True)
+        for y in (.761,.913,1.42,1.548):
+            rod('Oil',DEEP,(x,y-.021,.05),(x,y+.021,.05),.027,10,True)
+    # Double-sided flag sign, perpendicular to the cabinet. The plates
+    # insert from the public side, not against the west-facing wall.
+    with at((1.48,1.053,1.155),(0,Q,0)):
+        press('Oil',DEEP,O,(2.25,.488,.092),.039,.011,4)
+        for side in BOTH:
+            press('Steel',ALLOY,(0,0,side*.045),(2.216,.454,.024),.022,.006)
+            press('Rubber',INK,(0,0,side*.055),(2.18,.421,.012),.016,.003)
+            rod('Steel',ALLOY,(side*.824,.226,0),(side*.824,.535,0),.013,10,True)
+            rod('Oil',DEEP,(side*.824,.505,0),(side*.824,.534,0),.046,12,True)
+        for h in (-.146,.146):
+            rod('Steel',ALLOY,(1.115,h,0),(1.266,h,0),.026,10,True)
+
+
+def signal_carrier():
+    press('Grey',DEEP,(0,0,.007),(.13,.128,.014),.022,.006)
+    press('Steel',ALLOY,(0,0,.016),(.12,.118,.009),.018,.003)
+    studs((0,0,.02),(.089,.088),.006)
+    rod('Rubber',INK,(0,0,.02),(0,0,.034),.047,24,True)
+    ring('Steel',STEEL,(0,0,.036),.041,.005,24,6)
+    rod('Beacon',WHITE,(0,0,.034),(0,0,.044),.035,24,True)
+    ring('Oil',INK,(0,0,.044),.03,.0013,24,4)
+
+
+MODELS = {'check_cutaway': cutaway, 'check_carrier': signal_carrier,
+          'check_headbook': lambda: meter(0), 'check_headscale': lambda: meter(1),
           'check_gate': gate, 'check_inner': lambda: gate(pi), 'check_leaf': leaf,
           'check_lock': chamber, 'check_office': registry, 'check_tray': drawer,
           'check_receipt': receipt}

@@ -112,6 +112,13 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 	var file=s.get("section_file",{})
 	var marks=s.get("imprints",{})
 	preload("res://scripts/campaign/safe07_notices.gd").append(out,marks,day)
+	if marks.get("notices",{}).has("asbuilt"):
+		out["measure:asbuilt"]={"source":"竣工剖面图 · 原图","text":"HY-07，1988 年 10 月。图上只有三层。最下面一层是机房，标高 −14.70 米。","day":day,"cutting":"asbuilt"}
+	if marks.has("overprint") and s.elapsed-marks.overprint>=2.89:
+		var impression="玻璃没动。机房往上挤了一格，图纸下面多出五扇窗，第一扇里坐着个人。"
+		if s.elapsed-marks.overprint>=5.04:
+			impression+="\n图纸已经变回去，留底上还有那个人。" if file.choice=="withdraw" else "\n最下面那盏红灯，一直没灭。"
+		out["measure:asbuilt_recall"]={"source":"竣工剖面图 · 复拍","text":impression,"day":day,"cutting":"asbuilt_recall"}
 	if marks.has("folded"):
 		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。第一次 −08.40 米，第二次 −10.50 米。水往表里滴。","day":day}
 	var loop=marks.get("water",{})

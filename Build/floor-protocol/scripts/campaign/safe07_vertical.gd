@@ -9,6 +9,7 @@ var risers={}
 var datums={}
 var lamps={}
 var cars=[]
+var chart=preload("res://scripts/campaign/safe07_cutaway.gd").new()
 var notices=preload("res://scripts/campaign/safe07_notices.gd").new()
 var folds=preload("res://scripts/campaign/safe07_folds.gd").new()
 var contact=preload("res://scripts/campaign/safe07_contact.gd").new()
@@ -20,6 +21,7 @@ const File=preload("res://scripts/campaign/safe07_underprint.gd")
 func fit(map: Node3D,world):
 	preload("res://scripts/campaign/safe07_section.gd").new().settle(map,world)
 	Stairs.fit(map,world)
+	chart.fit(map.get_node("FacilityJoinery"),world)
 	folds.fit(self)
 	folds.manifold.mount(map,world)
 	records.install(map,world)
@@ -79,6 +81,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
+	chart.display(game)
 	for car in cars: car.display(game)
 	folds.display(game,self)
 	refund.display(game)

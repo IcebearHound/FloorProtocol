@@ -50,7 +50,9 @@ const RELATED={
 	"measure:meal":["measure:pipe","measure:voucher","measure:stub","measure:personnel"],
 	"measure:pipe":["measure:meal","measure:carbon"],
 	"measure:carbon":["measure:rollcall","measure:pipe"],
-	"measure:rollcall":["measure:carbon","measure:stub"],
+	"measure:rollcall":["measure:carbon","measure:asbuilt_recall","measure:stub"],
+	"measure:asbuilt":["measure:asbuilt_recall","measure:pipe"],
+	"measure:asbuilt_recall":["measure:asbuilt","measure:rollcall"],
 	"measure:refund":["measure:stub","measure:print:refund"],
 	"measure:valve":["measure:print:valve"],
 	"measure:sounding":["measure:print:sounding"],
@@ -125,6 +127,7 @@ func collect(c):
 		if person<0 and key.begins_with("resident_"): person=int(key.get_slice("_",1))
 		if key=="five_blueprint" and source=="Day1起就在柜内的旧图纸": source="第一天就放在柜里的旧图纸"
 		var title=LABELS.get(key,source.get_slice(" · ",0))
+		if key in ["measure:asbuilt","measure:asbuilt_recall"]: title="剖面图 · "+source.get_slice(" · ",1)
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
 		if key==PRINT: kind="底片"

@@ -35,6 +35,10 @@ static func fit(map: Node3D,dressing,labels: Dictionary):
 		elif text=="07/夜班接待":
 			var title="夜班接待/主大门" if anchor.basis.z.z>0. else "夜班接待/撤离方向"
 			inset(anchor,title,Vector2(2.437,.424),Vector3(0,-.099,.007))
+		elif text=="来访登记←" and map.has_node("FacilityJoinery"):
+			# Reinstalled across the approach on the directory case. An
+			# unbound editor preview still needs the original wall anchor.
+			mute(anchor)
 		elif text in ["来访登记←","等候区"]:
 			fascia(anchor,text)
 		elif text=="员工通道" and anchor.position.y<2.7:

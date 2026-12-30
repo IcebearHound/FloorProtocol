@@ -77,6 +77,13 @@ $blender = '.\Build\tools\blender-4.5.9-windows-x64\blender.exe'
 - 主线手机「记录与核验」保留发现时的现场照片。进入循环后初次打开记录，优先展开已读的对应规程，Q 对照现场，F 看原件。独立夜班没有手机，改在 R 交接台翻「现场留底」；未留底时维持三页，不展示将来会遇到哪些材料。
 - 统一验收：设施用例中的 `clip` 检查五处观察点、隐藏层封闭时禁止收录、中断后重新计时、与实物一致的裁切、手机对照及读档。独立夜班的 `qa_shift_log.gd` 检查新页首次出现、键盘 / 鼠标 / 手柄翻页和两行原件，画面对照 `source`、`carbons-pad`。
 
+### 竣工剖面图 / B1 登记处东墙
+
+- 面向来客的吊牌正面指向西侧的登记台，反面为 07 电梯。原墙挂锚点给独立场景预览使用。实景玻璃橱窗按米制原位安装，读图点正对 A 闸东侧，层灯分别表示同班人所在的楼层。
+- 原件与回程复拍为两张 ImageGen 底片 `check_asbuilt.png`、`check_asbuilt_recall.png`。`check_sink.gdshader` 按两版剖面的三条楼板线套准。灯车跟随各楼层的中心线移动；图版或裁边有变，需一起核对 `safe07_cutaway.gd` 中的灯位。用 `mill.py -- check_cutaway check_carrier` 重制玻璃橱、双面吊牌和灯车。
+- 先近看原图，回程再看。代签后第四层的灯常亮；抽回时图纸会在五秒后复原。错过第一次无妨，回来仍可以读原图再复拍。不覆盖旧图，不在疏散图上增加楼层，也不作为通关条件。
+- 统一验收：`qa_safe07_section.gd` 的 `wall_case` 覆盖代签和抽回的前后画面、半途恢复、指示灯与手机双向对照。`qa_shift_log.gd` 的 `carbons-pad` 覆盖两排共十张原件。联机补看两名玩家各在一层时的灯位，应能从大厅判断同伴所在地，不能在复拍前看到隐藏层。
+
 ### 回程复秤 / A 闸
 
 - 外闸每扇门的内外两侧共用同一对字轮。`check_headcount.png` 为 ImageGen 的蓝、黄两块搪瓷牌和 0–9 字模；`mill.py -- check_headbook check_headscale` 重制底座与转鼓，`check_odometer.gdshader` 驱动。

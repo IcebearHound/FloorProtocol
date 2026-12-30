@@ -230,6 +230,8 @@ func render():
 					"fact:measure:meal": action="对照晚报"
 					"fact:measure:pipe": action="对照标高"
 					"fact:measure:personnel": action="对照人事科"
+					"fact:measure:asbuilt": action="对照原图"
+					"fact:measure:asbuilt_recall": action="对照复拍"
 			elif row.has("frame"):
 				match other:
 					"fact:morning_bowl": action="对照碗底"

@@ -51,6 +51,7 @@ const TABLE={
 	"Unit":["res://assets/last_service/check_units.png",0.337,0.103,0.271,0.037,0],
 	"Station":["res://assets/last_service/check_survey.png",0.36,0.123,0.305,0.061,0],
 	"Storey":["res://assets/last_service/check_levels.png",0.39,0.103,0.247,0.06,0],
+	"SurveyInk":["res://assets/last_service/check_asbuilt.png",0.541,0.018,0.28,0.0,0],
 	"Census":["res://assets/last_service/check_headcount.png",0.34,0.127,0.35,0.043,0],
 	"MeterDrum":["res://assets/last_service/check_headcount.png",0.478,0.056,0.235,0.14,0],
 	"PinkStub":["res://assets/last_service/check_carbonstub.png",0.688,0.01,0.184,0.055,0],

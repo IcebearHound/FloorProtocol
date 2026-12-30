@@ -2,6 +2,8 @@ extends RefCounted
 ## Enamel, not a waypoint. The host clips a physical sheet only after an
 ## uninterrupted look at its printed side. Never persist a reader's gaze.
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
+const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
+const PLAN=["asbuilt","asbuilt_recall"]
 const DISTANCE=3.21
 const READ=.38
 const CELL=4.
@@ -43,6 +45,9 @@ func sight(game,p,known: Dictionary) -> Dictionary:
 	for sheet in cells[id]:
 		if known.has(sheet.tag) or eye.distance_squared_to(sheet.at)>DISTANCE*DISTANCE: continue
 		if sheet.tag in ["negative","sounding"] and not s.get("section_file",{}).has("opened"): continue
+		if sheet.tag=="asbuilt_recall":
+			if not known.has("asbuilt") or not s.get("section_file",{}).has("choice"): continue
+			if s.elapsed<s.imprints.get("until",0.) or not Cues.awake(s,p) or not Cues.calm(s,p): continue
 		var look=eye.direction_to(sheet.at)
 		if look.dot(sheet.normal)>-.36 or face.dot(look)<.954: continue
 		# Sample just in front of the wall's simplified collision skin.
@@ -52,7 +57,7 @@ func sight(game,p,known: Dictionary) -> Dictionary:
 func observe(game):
 	var book=game.state.imprints
 	var known=book.get("notices",{})
-	if known.size()==STOCK.size() and held.is_empty(): return
+	if known.size()==STOCK.size()+PLAN.size() and held.is_empty(): return
 	for id in held.keys():
 		if not game.players.has(id): held.erase(id)
 	for p in game.players.values():
@@ -62,11 +67,12 @@ func observe(game):
 			held.erase(id)
 			continue
 		var t=game.state.elapsed
-		if not held.has(id) or held[id].at!=sheet.at or held[id].start>t:
-			held[id]={"at":sheet.at,"start":t}
+		if not held.has(id) or held[id].tag!=sheet.tag or held[id].at!=sheet.at or held[id].start>t:
+			held[id]={"at":sheet.at,"tag":sheet.tag,"start":t}
 		elif t-held[id].start>=READ:
 			known[sheet.tag]=t
 			book["notices"]=known
+			if sheet.tag=="asbuilt_recall": Cues.enter(game.state,p,"overprint",5.44)
 			held.erase(id)
 
 static func append(out: Dictionary,marks: Dictionary,day: int):
@@ -85,6 +91,7 @@ const CUTTINGS={
 }
 
 static func cutting(key: String) -> Texture2D:
+	if key in PLAN: return load("res://assets/last_service/check_"+key+".png")
 	if key=="stub": return load("res://assets/last_service/check_carbonstub.png")
 	var spec=["notices",STOCK[key][0]] if STOCK.has(key) else CUTTINGS[key]
 	var leaf=AtlasTexture.new()

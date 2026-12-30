@@ -190,7 +190,14 @@ func proof():
 	s.imprints.notices.merge({"sounding":12.,"negative":15.,"refund":9.})
 	s.imprints.merge({"payroll":5.,"headline":6.,"last_copy":7.})
 	check(Log.leaves(s).size()==8 and click(Log.thumb(7)) and Log.leaves(s).has(g.journal_leaf),"second row is reachable, no speculative filing")
+	s.imprints.notices.merge({"asbuilt":2.,"asbuilt_recall":19.})
+	s.imprints["overprint"]=19.
+	s["section_file"]={"choice":"sign","filed":18.}
+	var prints=Log.leaves(s)
+	check(prints.size()==10 and prints.has("measure:asbuilt") and prints.has("measure:asbuilt_recall") and click(Log.thumb(9)),"both prints and tenth original fit without a third row")
+	if prints.has("measure:asbuilt_recall"): click(Log.thumb(prints.keys().find("measure:asbuilt_recall")))
 	await shot("carbons-pad")
+	s.erase("section_file")
 	check(press(KEY_3) and g.journal_page==2,"resume targets")
 	Pad.active=false; Pad.cursor=false
 	s.erase("imprints")

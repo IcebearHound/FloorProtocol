@@ -37,6 +37,7 @@ func inspect(probe):
 	for port in g.world.layout.portals:
 		q.check(port.pos.distance_to(L.seated(port.pos))<.02 and port.pos.is_equal_approx(g.world.doors[port.key].root.global_position),"walk-in sill "+port.key)
 	for r in L.RETURNS+[L.STRAIGHTS[0]]: survey(r)
+	wall_case()
 	bed_check()
 	pressure_check()
 	miniature()
@@ -54,6 +55,43 @@ func inspect(probe):
 	q.face_at(Vector3(-3,0,8),g.world.targets.reception.position)
 	g.world.imprint.previous=-INF
 	g.world.imprint.present(g)
+
+func wall_case():
+	var sheet=d.chart
+	var clock=s.elapsed
+	var safe=p.safe_until
+	var calm=s.phase_until
+	var at=Vector3(1.545,0,8.59)
+	q.face_at(at,sheet.FACE)
+	q.check(q.free_at(at),"clear approach to the glazed section")
+	d.notices.observe(g)
+	s.elapsed+=.51; d.notices.observe(g)
+	var prints=File.transcript(s,1)
+	q.check(prints.has("measure:asbuilt") and not prints.has("measure:asbuilt_recall"),"only the three-storey original on entry")
+	for choice in ["withdraw","sign"]:
+		s.section_file={"entered":5.,"filed":9.,"choice":choice}
+		s.imprints={"notices":{"asbuilt":11.}}
+		sheet.display(g)
+		q.check(not sheet.runners[3].visible and sheet.last_mask==1,"no change until observed "+choice)
+		d.notices.observe(g)
+		s.elapsed+=.45; d.notices.observe(g)
+		if not q.check(s.imprints.has("overprint"),"second exposure after returning "+choice): continue
+		s.elapsed+=1.5; sheet.display(g)
+		q.check(sheet.prior>.25 and sheet.prior<.5 and not File.transcript(s,1).has("measure:asbuilt_recall"),"the mechanical tellers sink with the drawing")
+		var snapshot=s.duplicate(true)
+		Resume.resume(snapshot)
+		s.elapsed+=1.6; snapshot.elapsed=s.elapsed
+		sheet.display(g)
+		var contact=File.transcript(snapshot,1)
+		q.check(contact.has("measure:asbuilt_recall") and sheet.runners[3].visible and is_equal_approx(sheet.prior,1.),"return photograph survives resume")
+		var index=preload("res://scripts/campaign/record_index.gd").new()
+		index.collect(q.c)
+		q.check(index.counterpart("fact:measure:asbuilt_recall")=="fact:measure:asbuilt" and index.counterpart("fact:measure:asbuilt")=="fact:measure:asbuilt_recall","separate versions paired, not replaced")
+		s.elapsed+=2.42; sheet.display(g)
+		q.check(sheet.runners[3].visible==(choice=="sign") and sheet.last_mask==(9 if choice=="sign" else 1),"only the signed duplicate keeps its lamp")
+	s.elapsed=clock; s.imprints={}; s.section_file={}
+	p.safe_until=safe; s.phase_until=calm
+	sheet.display(g)
 
 func correspondence():
 	var relay=g.world.imprint.copies
