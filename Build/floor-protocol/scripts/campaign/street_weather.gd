@@ -53,6 +53,8 @@ func mount(chapter):
 	c.map.get_node("Atmosphere").add_child(self)
 	origin=c.map.global_position
 	paving=c.map.get_meta("paving_materials",[]).duplicate()
+	cladding.append_array(c.map.get_meta("walkup_facades",{}).values())
+	cladding.append_array(c.map.get_meta("brick_facades",[]))
 	for place in c.map.get_node("Buildings").get_children():
 		if place.has_meta("rain_finishes"): cladding.append_array(place.get_meta("rain_finishes"))
 	# Use the three existing pane materials, including the two movable

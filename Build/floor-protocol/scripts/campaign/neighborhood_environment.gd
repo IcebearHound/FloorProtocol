@@ -221,6 +221,7 @@ func sync_clock(c,minute: int,night: bool):
 	for haze in c.map.get_node("Backdrop").get_meta("distance_materials",[]):
 		haze.set_shader_parameter("daylight",1.-dark)
 		haze.set_shader_parameter("air_horizon",horizon)
+	for wall in lamps.residences: wall.set_shader_parameter("air_horizon",horizon)
 
 func noise(seed_value: int,frequency: float,size: int) -> NoiseTexture2D:
 	var n=FastNoiseLite.new(); n.seed=seed_value; n.frequency=frequency

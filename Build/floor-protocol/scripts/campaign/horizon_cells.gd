@@ -10,6 +10,7 @@ const FAMILIES={
 const NEAREST=288.
 const MARGIN=14.
 const Batches=preload("res://scripts/campaign/city_detail_batches.gd")
+const Brick=preload("res://scripts/campaign/walkup_brick.gd")
 
 static func install(map: Node3D,groups: Array):
 	var street=map.get_node_or_null("Backdrop/ContinuousNeighborhood")
@@ -19,7 +20,9 @@ static func install(map: Node3D,groups: Array):
 		var source=group[0]
 		var block=FAMILIES.get(str(source.name))
 		if not block or source.get_parent()!=street or not block.custom_aabb.is_equal_approx(group[2]): continue
-		recipes[source]=[block,group[1]]
+		var skin=Brick.clad(source,block.surface_get_material(0),true)
+		if skin: map.get_meta("brick_facades").append(skin)
+		recipes[source]=[block,group[1],skin]
 	if recipes.is_empty(): return
 	var holder=Node3D.new()
 	holder.name="Horizon"
@@ -38,6 +41,7 @@ static func install(map: Node3D,groups: Array):
 		# Match the exact culling extent, not the smaller wall mesh.
 		tile.custom_aabb=node.get_aabb()
 		view.multimesh=tile
+		view.material_override=recipes[source][2]
 		# The nearest corner, not just the centre, must clear the last
 		# detailed street before swapping an entire cell for 26 faces.
 		view.visibility_range_begin=NEAREST+MARGIN+(node.global_basis*tile.custom_aabb.size).length()*.5

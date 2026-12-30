@@ -61,18 +61,26 @@ func drill():
 	var band=street.get_node_or_null("Horizon")
 	if not check(is_instance_valid(band) and band.get_child_count()>0,"distance set mounted"): return
 	var count=0; var matched=true; var aabb=true
+	var fronts={}
+	var clockwork=c.neighborhood_environment.lamps.brick_windows
 	for proxy in band.get_children():
 		var cell=street.get_node(NodePath(proxy.name))
 		var route=cell.get_path_to(proxy)
 		pairs.append([cell,proxy,route])
 		var copy=proxy.multimesh
 		var mesh=copy.mesh
+		var facade=proxy.material_override
+		var parent=c.map.get_node(cell.get_meta("spatial_chunk_source"))
+		var family=Far.Brick.SERIES.get(str(parent.name))
+		if facade and facade in clockwork and facade.get_shader_parameter("family")==family and facade.get_shader_parameter("layer_kind")==2:
+			fronts[family]=fronts.get(family,0)+copy.instance_count
 		count+=copy.instance_count
 		matched=matched and cell.visibility_parent==route and copy.buffer==cell.multimesh.buffer and cell.global_transform==proxy.global_transform
 		aabb=aabb and cell.get_aabb().is_equal_approx(proxy.get_aabb()) and mesh.surface_get_array_index_len(0)<=80
 		aabb=aabb and proxy.visibility_range_begin-Far.MARGIN-cell.get_aabb().size.length()*.5>=Far.NEAREST-.1
 	print("BLOCKS ",band.get_child_count()," cells ",count," sites")
 	check(count==689 and matched,"every elevation uses the correct instance transforms")
+	check(fronts=={6:233,9:223,12:233},"all 689 distant proxies share the street clock and their own facade layout")
 	check(aabb,"culling volumes match, no near corners get a distant roof")
 	var old=game.graphics_quality
 	for quality in [0,1,2,old]:

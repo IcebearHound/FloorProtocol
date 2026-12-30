@@ -60,6 +60,13 @@ func check_street(lighting):
 	check(parking in outdoors and parking.get_shader_parameter("finish")==5 and parking.get_shader_parameter("source_texture")==preload("res://huaiyin_v6/assets/store/Parking_lot.png"),"B05 retains its original bay and oil markings under the rain")
 	check(c.map.get_node("Ground/ShopForecourt/SideLane").get_active_material(0) in outdoors and not c.map.get_node("Ground/ShopForecourt/PlantingShoulder").get_active_material(0) in outdoors,"rain stops at the planted edge, not at the end of the paving")
 	var goods=c.map.get_node("Buildings").find_children("RainGoods","MultiMeshInstance3D",true,false)
+	var flats=c.map.get_meta("walkup_facades",{}).values()
+	check(flats.size()==5 and flats.all(func(m):return m in lamps.residences and m in cladding and not m.next_pass),
+		"the same five opaque walk-up materials receive dusk, single-pass aerial perspective and weather")
+	var ring=c.map.get_node("Backdrop/DistantCity")
+	var belt=ring.transform*ring.get_aabb()
+	check(ring.material_override==lamps.skyline and belt.size.x>2180. and belt.size.z>2180. and lamps.skyline.render_priority<c.neighborhood_environment.air.render_priority-1,
+		"the skyline clears every physical block, behind the window glass")
 	check(goods.size()==18 and goods.all(func(g):return g.get_parent() in lamps.towers and g.get_parent().material_override.shader==preload("res://shaders/tenement.gdshader")),"only the eighteen sealed blocks carry the new skins and fittings")
 	var residence=c.map.get_node("Buildings/NPCResidence").get_meta("rain_finishes",[])
 	var galleries=c.map.get_node("Buildings/NPCResidence/Verandas")
@@ -83,6 +90,9 @@ func check_street(lighting):
 		var at=Clock.text(c.public)
 		var weather=c.neighborhood_environment.weather
 		var front=weather.forecast()
+		var fraction=lamps.flats.get_shader_parameter("lit_fraction")
+		check((lamps.residences+lamps.brick_windows+[lamps.skyline]).all(func(m):return is_equal_approx(m.get_shader_parameter("lit_fraction"),fraction)),
+			at+" the same room schedule reaches brick, tile, distant proxies and sky")
 		check(cladding.all(func(m):return is_equal_approx(m.get_shader_parameter("wetness"),front.y)),at+" sills and step are on the same rain front")
 		check(outdoors.all(func(m):return is_equal_approx(m.get_shader_parameter("wetness"),front.y) and is_equal_approx(m.get_shader_parameter("shower"),front.x)),at+" paving and forecourts follow the weather, including a dry save after a wet one")
 		if front.y>0.:
@@ -103,6 +113,10 @@ func check_street(lighting):
 			var camera_env=c.device_optical_environment()
 			check(camera_env!=c.environment and camera_env.sky==sky and camera_env.ambient_light_energy>c.environment.ambient_light_energy,"remote low-light optics share the sky but not the gain")
 		await shot("street-"+event,home.to_local(c.ORIGIN+STREET_EYE),home.to_local(c.ORIGIN+STREET_AIM))
+		if event in ["D1-01","D3-06"] and "--evidence" in OS.get_cmdline_user_args():
+			await shot("outer-court-"+event,home.to_local(c.ORIGIN+Vector3(-126.,11.8,-110.4)),home.to_local(c.ORIGIN+Vector3(-169.,13.,-135.)))
+			await shot("outer-brick-"+event,home.to_local(c.ORIGIN+Vector3(-107.,5.7,120.5)),home.to_local(c.ORIGIN+Vector3(-114.,13.,159.)))
+			await shot("outer-belt-"+event,home.to_local(c.ORIGIN+Vector3(20.,31.,16.)),home.to_local(c.ORIGIN+Vector3(52.,36.,-422.)))
 		if event in ["D1-01","D1-05"]:
 			await shot("porch-gable-"+event,Vector3(-4.62,2.07,15.74),Vector3(-.27,5.89,6.83))
 			await shot("valley-"+event,Vector3(-6.64,11.23,7.85),Vector3(-3.44,6.11,2.418))

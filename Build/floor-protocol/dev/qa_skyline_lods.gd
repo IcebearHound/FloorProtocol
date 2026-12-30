@@ -152,6 +152,8 @@ func check_batches(map: Node3D):
 	check(await Batches.mount(map,loader,2),"a new activation after cancellation finishes")
 	loader.free()
 	var facades=0; var paving=0; var unchanged=true; var attached=true
+	var housing: Dictionary=map.get_meta("walkup_facades",{})
+	var tower_cells={}; var houses=0; var old_faces=0; var new_faces=0
 	var original_surfaces=0; var live_surfaces=0
 	for n in before:
 		var row=before[n]
@@ -162,6 +164,22 @@ func check_batches(map: Node3D):
 		attached=attached and row.slice(4)==[n.transform,n.material_override,n.material_overlay,n.layers,n.cast_shadow]
 	for source in groups:
 		var cells=groups[source]
+		if Batches.Walkups.STOCK.has(source.get_meta("asset_source","")):
+			var original=before[source][2]
+			var upgraded=cells[0].multimesh.mesh
+			var ready=not source.visible and source.multimesh==before[source][1] and upgraded!=original
+			var wall=upgraded.surface_get_material(0)
+			var old_pass=original.surface_get_material(0).next_pass
+			ready=ready and wall==housing.get(old_pass.get_shader_parameter("alpha_texture").resource_path) and not wall.next_pass and wall.shader==Batches.Walkups.WALL
+			ready=ready and upgraded.get_surface_count()==1 and upgraded.get("_surfaces")[0].get("lods",[]).size()==4
+			check(ready and all_instances(before[source][1],cells),str(source.name)+" single opaque walk-up with both roof levels")
+			for cell in cells:
+				unchanged=unchanged and cell.visible and cell.multimesh.mesh==upgraded
+				tower_cells[cell]=cell.multimesh
+				houses+=cell.multimesh.instance_count
+				old_faces+=cell.multimesh.instance_count*original.surface_get_array_index_len(0)/3
+				new_faces+=cell.multimesh.instance_count*upgraded.surface_get_array_index_len(0)/3
+			continue
 		if not source.visible:
 			unchanged=unchanged and cells.all(func(n):return n.visible and n.multimesh==before[n][1])
 			continue
@@ -174,11 +192,14 @@ func check_batches(map: Node3D):
 			check(source.multimesh==before[source][1] and cells.all(func(n):return not n.visible),"flat surface uses only its authored complete batch")
 	check(unchanged and attached,"shared meshes, buffers, transforms, overlays, layers and shadow settings are untouched")
 	check(facades==3 and paving==7 and live_surfaces<original_surfaces,"all reviewed families reduce material submissions")
+	print("WALKUPS ",houses," sites: ",old_faces," -> ",new_faces," faces before distance tiers, excluding saved second pass")
+	check(housing.size()==5 and houses==932 and new_faces*2<old_faces,"all five families use less than half the original opaque geometry")
 	var ready=map.get_meta("native_city_rows").duplicate(true)
 	Batches.mount(map)
 	for level in [0,1,2,0,1]:
 		Budget.set_quality(map,level)
 		var exact=true
+		for cell in tower_cells: exact=exact and cell.multimesh==tower_cells[cell]
 		for source in initial:
 			if not groups.has(source): continue
 			var cells=groups[source]; var facade_mesh=cells[0].multimesh.mesh

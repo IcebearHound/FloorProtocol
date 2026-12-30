@@ -1,7 +1,7 @@
 extends "res://dev/qa_field_instruments.gd"
 ## Measure one live camera, not two versions of the map. Save the exact
-## pre-optical surfaces before the first StreetAir is bound. No simulated
-## materials or omitted culling cells in either half of the comparison.
+## pre-optical surfaces before the first StreetAir is bound. Compare the
+## same furnished facades in both halves; only the veil should change.
 const Budget=preload("res://scripts/campaign/huaiyin_render_budget.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 var rows=[]
@@ -84,12 +84,27 @@ func drill():
 	var mask: Texture2D=air.get_shader_parameter("urban_roofs")
 	var image=mask.get_image()
 	var equal=true; var good_order=true
+	var elevations={}; var rooms={}
 	for r in rows:
 		var original=r[2]
 		var m=r[0].surface_get_material(r[1]); r.append(m)
-		equal=equal and original!=m and original.next_pass!=null and not m.next_pass and original.albedo_texture==m.albedo_texture and original.normal_texture==m.normal_texture and original.uv1_scale==m.uv1_scale
+		equal=equal and original!=m and original.next_pass!=null and not m.next_pass
+		if m is ShaderMaterial:
+			equal=equal and m.shader==preload("res://shaders/walkup_brick.gdshader") and original.albedo_texture==m.get_shader_parameter("undercoat")
+			equal=equal and original.normal_texture==m.get_shader_parameter("bedding") and original.uv1_scale==m.get_shader_parameter("uv_scale") and original.uv1_offset==m.get_shader_parameter("uv_offset")
+			var key=m.get_shader_parameter("family")
+			if m.get_shader_parameter("layer_kind")==1: rooms[key]=true
+			else: elevations[key]=true
+			# Retain this building's new albedo, curtains and UVs while
+			# restoring the exact previous haze draw for the control view.
+			var control=m.duplicate()
+			control.next_pass=original.next_pass
+			r[2]=control
+		else:
+			equal=equal and original.albedo_texture==m.albedo_texture and original.normal_texture==m.normal_texture and original.uv1_scale==m.uv1_scale
 		if original.resource_name=="MI_Glass": good_order=good_order and m.render_priority<air.render_priority
 	check(equal and good_order,"originals intact, UVs and textures shared, glazing before air")
+	check([6,9,12].all(func(k):return rooms.has(k) and elevations.has(k)),"three native elevations and their actual room cards")
 	var count=0; var covered=0
 	for group in groups:
 		var n=group[0]

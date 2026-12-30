@@ -3,6 +3,7 @@ extends RefCounted
 ## one complete MultiMesh and its spatial cells. Keep the heavy facades in
 ## cells for per-lens culling and LOD; submit tiny fixed details only once.
 const MAX_TRIS=100
+const Walkups=preload("res://scripts/campaign/walkup_shell.gd")
 
 static func flat_tile(mesh: Mesh) -> bool:
 	if mesh is PlaneMesh: return mesh.subdivide_width==0 and mesh.subdivide_depth==0
@@ -79,6 +80,7 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 		if not groups.has(path): groups[path]=[]
 		groups[path].append(node)
 	var reveal=[]; var hide=[]; var changes=[]; var air_groups=[]
+	var flats={}; var facades={}
 	var clock=Time.get_ticks_usec()
 	for path in groups:
 		var source=map.get_node_or_null(path) as MultiMeshInstance3D
@@ -89,18 +91,39 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 				hide.append_array(cells)
 				reveal.append(source)
 			continue
-		if not rows.has(source) or not coherent(source,cells): continue
-		var parts=split_family(source,cells,rows)
-		if parts.is_empty(): continue
-		air_groups.append([source,parts,rows[source][1].mesh.get_aabb()])
-		var trim=variant(rows[source][1],parts[2],rows[source][1].buffer)
-		changes.append([rows[source],trim,trim])
-		reveal.append(source)
+		var walkup=not rows.has(source) and Walkups.matches(source)
+		if (not walkup and not rows.has(source)) or not coherent(source,cells): continue
+		var shape: ArrayMesh
+		var parts=[]
+		if walkup:
+			var old=source.multimesh.mesh.surface_get_material(0)
+			if not old or not old.next_pass is ShaderMaterial: continue
+			var atlas=old.next_pass.get_shader_parameter("alpha_texture")
+			if not atlas or not atlas.resource_path.ends_with("_houses.png"): continue
+			shape=Walkups.new().build(source)
+			# Startup pages may own different material objects for the same sheet.
+			facades[atlas.resource_path]=shape.surface_get_material(0)
+		else:
+			parts=split_family(source,cells,rows)
+			if parts.is_empty(): continue
+			air_groups.append([source,parts,rows[source][1].mesh.get_aabb()])
+			var trim=variant(rows[source][1],parts[2],rows[source][1].buffer)
+			changes.append([rows[source],trim,trim])
+			reveal.append(source)
 		for node in cells:
-			# Both quality presets use the same transforms. Read them only once.
-			var row=rows[node]
-			var data=row[1].buffer
-			changes.append([row,variant(row[1],parts[0],data),variant(row[2],parts[1],data)])
+			if walkup:
+				# One opaque surface with two index tiers instead of a second
+				# haze draw. Keep the hidden master and all source buffers.
+				var cell=variant(node.multimesh,shape,node.multimesh.buffer)
+				var bounds=cell.custom_aabb
+				if bounds.has_volume():
+					cell.custom_aabb=AABB(bounds.position-Vector3(1,0,1),bounds.size+Vector3(2,6,2))
+				flats[node]=cell
+			else:
+				# Both quality presets use the same transforms. Read them only once.
+				var row=rows[node]
+				var data=row[1].buffer
+				changes.append([row,variant(row[1],parts[0],data),variant(row[2],parts[1],data)])
 			if loading and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
 				await loading.get_tree().process_frame
 				if ticket!=loading.generation or not is_instance_valid(map) or map.is_queued_for_deletion(): return false
@@ -113,6 +136,8 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 		row[1]=change[1]; row[2]=change[2]
 	for node in hide: node.hide()
 	for node in reveal: node.show()
+	for node in flats: node.multimesh=flats[node]
+	if not facades.is_empty(): map.set_meta("walkup_facades",facades)
 	if not air_groups.is_empty(): map.set_meta("city_air_groups",air_groups)
 	map.set_meta("city_detail_batches",true)
 	return true

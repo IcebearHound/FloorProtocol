@@ -6,6 +6,7 @@ const EDGE=2048
 const HALF=Vector2(EDGE/2.,EDGE/2.)
 const HAZE=preload("res://huaiyin_v6/map/backdrop_haze.gdshader")
 const Quality=preload("res://scripts/render_quality.gd")
+const Brick=preload("res://scripts/campaign/walkup_brick.gd")
 
 static func install(map: Node3D,air: ShaderMaterial):
 	if DisplayServer.get_name()=="headless" or not map.global_basis.is_equal_approx(Basis.IDENTITY): return
@@ -25,12 +26,14 @@ static func make_mask(map: Node3D,groups: Array) -> Texture2D:
 	# One byte per square metre: top of the building in eighths of a
 	# metre. Rounding out includes trim but not roads or a taller tower.
 	var image=Image.create(EDGE,EDGE,false,Image.FORMAT_R8)
-	var replace={}
+	var facades=[]
 	var changes=[]
 	var local=map.global_transform.affine_inverse()
 	for group in groups:
 		var n: MultiMeshInstance3D=group[0]
 		if not is_instance_valid(n) or not n.multimesh: return null
+		# Material names can repeat across the three different footprints.
+		var replace={}
 		var from_block=local*n.global_transform
 		var batch=n.multimesh
 		for i in batch.instance_count:
@@ -49,12 +52,17 @@ static func make_mask(map: Node3D,groups: Array) -> Texture2D:
 					# are a different family, never part of this optimization.
 					var atlas=m.next_pass.get_shader_parameter("alpha_texture")
 					if atlas and atlas.resource_path.ends_with("_houses.png"): return null
-					var face=m.duplicate()
-					face.next_pass=null
+					var face: Material=Brick.clad(n,m)
+					if face:
+						facades.append(face)
+					else:
+						face=m.duplicate()
+						face.next_pass=null
 					if m.resource_name=="MI_Glass": face.render_priority=Quality.STREET_AIR_PRIORITY-1
 					replace[m]=face
 				changes.append([mesh,s,replace[m]])
 	var texture=ImageTexture.create_from_image(image)
 	if not texture: return null
 	for row in changes: row[0].surface_set_material(row[1],row[2])
+	map.set_meta("brick_facades",facades)
 	return texture

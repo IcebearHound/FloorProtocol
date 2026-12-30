@@ -12,6 +12,8 @@ var lenses: Dictionary={}
 var halos: MultiMeshInstance3D
 var towers: Array[MeshInstance3D]=[]
 var residences: Array[ShaderMaterial]=[]
+var brick_windows: Array[ShaderMaterial]=[]
+var skyline: ShaderMaterial
 var flats:=ShaderMaterial.new()
 var previous=-1.0
 
@@ -61,11 +63,25 @@ func install(map: Node3D,indoor_layer: int):
 			roof.fit(facade,int(str(block.get_meta("building_id")).trim_prefix("T")))
 			if facade.has_node("RainGoods"): block.set_meta("rain_finishes",[facade.material_override])
 			towers.append(facade)
-	# Farther away the same facade atlas already has a distance pass.
-	# Reuse it, rather than redrawing the entire distant neighbourhood.
+	# The five upgraded families resolve the air and curtains in their
+	# opaque material. Untouched families retain the old atlas/veil pair.
+	var fitted: Dictionary=map.get_meta("walkup_facades",{})
+	brick_windows.assign(map.get_meta("brick_facades",[]))
+	# The original 1100 x 500 m ellipse passed through the northern and
+	# southern blocks. Clear even the outermost lot (r = 972.23 m) and
+	# draw behind the window glass, on the original 288 strips.
+	var ring=map.get_node("Backdrop/DistantCity")
+	ring.scale.z=1100./500.
+	skyline=ShaderMaterial.new()
+	skyline.shader=preload("res://shaders/walkup_skyline.gdshader")
+	skyline.render_priority=preload("res://scripts/render_quality.gd").STREET_AIR_PRIORITY-2
+	ring.material_override=skyline
 	for haze in map.get_node("Backdrop").get_meta("distance_materials",[]):
 		var atlas=haze.get_shader_parameter("alpha_texture")
-		if atlas and atlas.resource_path.ends_with("_houses.png"): residences.append(haze)
+		if atlas and atlas.resource_path.ends_with("_houses.png"):
+			var facade=fitted.get(atlas.resource_path,haze)
+			facade.set_shader_parameter("map_origin",map.global_position)
+			residences.append(facade)
 
 func windows(hour: float,night: bool,level: float=1.):
 	var fraction=0.
@@ -80,7 +96,9 @@ func windows(hour: float,night: bool,level: float=1.):
 			var plan=Vector3(skin.get_shader_parameter("block"),skin.get_shader_parameter("height"),float(skin.get_shader_parameter("elbow")))
 			facade.set_instance_shader_parameter("floor_plan",plan)
 	flats.set_shader_parameter("lit_fraction",fraction)
+	if skyline: skyline.set_shader_parameter("lit_fraction",fraction)
 	for haze in residences: haze.set_shader_parameter("lit_fraction",fraction)
+	for face in brick_windows: face.set_shader_parameter("lit_fraction",fraction)
 
 func configure(lamps: Array[OmniLight3D],indoor_layer: int,tint: Color):
 	for lamp in lamps:
