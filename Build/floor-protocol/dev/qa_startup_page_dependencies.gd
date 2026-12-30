@@ -76,6 +76,23 @@ func piece(mesh: Mesh,offset: float) -> PackedScene:
 	visual.free()
 	return packed
 
+func queue_checks(failures: Array):
+	var index=preload("res://scripts/campaign/startup_scene_data.gd").new()
+	index.pages=PackedStringArray(["a","b","c","d"])
+	var props=["model"]
+	if index.queue_geometry(props)!=["a","b","model"]:
+		failures.append("Old indexes must preserve the two-page request order")
+	var writer=preload("res://dev/startup_page_writer.gd").new()
+	writer.collect(preload("res://scripts/campaign/neighborhood_package.gd"),-1)
+	writer.collect(piece(triangle(),1.),0)
+	writer.collect({"nested":[preload("res://scripts/campaign/neighborhood_package.gd")]},3)
+	writer.collect(preload("res://scripts/campaign/neighborhood_package.gd"),4)
+	index.geometry_prefix=writer.first_scripted_page
+	if index.queue_geometry(props)!=["a","b","model","c"] or props!=["model"]:
+		failures.append("Read-ahead crossed a scripted page or changed prop order")
+	index.geometry_prefix=0
+	if index.queue_geometry(props)!=props: failures.append("Scripted first page must wait for assembly")
+
 func page_checks(failures: Array):
 	var writer=preload("res://dev/startup_page_writer.gd")
 	var mesh=triangle()
@@ -149,10 +166,18 @@ func run():
 	geometry_checks(failures)
 	sharing_checks(failures)
 	page_checks(failures)
+	queue_checks(failures)
 	for renderer in ["forward_plus","gl_compatibility"]:
 		var path="res://assets/prepared/startup_"+renderer+".res"
 		var package=load(path)
 		fitting_checks(package.fitting_patterns,failures,renderer)
+		if package.geometry_prefix<0 or package.geometry_prefix>package.pages.size():
+			failures.append("Invalid geometry prefix: "+renderer)
+		for file in package.pages.slice(0,maxi(package.geometry_prefix,0)):
+			for dependency in ResourceLoader.get_dependencies(file):
+				var target=str(dependency).split("::")[-1]
+				if target.ends_with(".gd") and target!="res://scripts/campaign/neighborhood_package.gd":
+					failures.append([file,"Script in read-ahead",target])
 		var count_slots=0
 		for slots in package.page_slots: count_slots+=slots.size()
 		if package.parent_slots.is_empty() or package.parent_slots.size()!=count_slots:

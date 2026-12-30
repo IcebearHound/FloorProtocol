@@ -478,9 +478,9 @@ func prepare_runtime(ticket: int) -> bool:
 					imports.push_front(PACKAGE)
 					queued_geometry=true
 			elif resources.has(startup_package_path):
-				# The first script in RUNTIME owns these page types. Leave
-				# scripted residents to ordered assembly after compilation.
-				imports=Array(resources[startup_package_path].pages.slice(0,2))+imports
+				# The first script in RUNTIME owns the page type. Nothing
+				# with an attached script may race the story compiler.
+				imports=resources[startup_package_path].queue_geometry(imports)
 				queued_geometry=true
 		# On a source build the gardens and outbuildings cost much more
 		# than small props. Stream them alongside the story, only after the

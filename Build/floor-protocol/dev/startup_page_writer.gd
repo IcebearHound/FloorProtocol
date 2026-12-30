@@ -16,6 +16,7 @@ var failed=false
 var owners={}
 var shared={}
 var last_owner={}
+var first_scripted_page=-1
 
 # Run on the final static tree, BEFORE recording per-mesh shadow streams.
 # Different doors and floors keep their own instances, masks, materials,
@@ -132,6 +133,10 @@ static func page_layout(pieces: Array) -> Array[PackedInt32Array]:
 func collect(value,owner: int):
 	if typeof(value)==TYPE_OBJECT and not is_instance_valid(value): return
 	if value is Resource:
+		# Owners are visited in physical page order. Follow stored resources
+		# as well as packed node properties; a nested script also ends the prefix.
+		if owner>=0 and first_scripted_page<0 and (value is Script or value.get_script()!=null):
+			first_scripted_page=owner
 		if value is Script or value is Shader or value is Font or value is AudioStream or value is VideoStream: return
 		if value is Texture2D and not value.is_built_in() and not value is ImageTexture: return
 		if owners.has(value) and owners[value]!=owner: shared[value]=true
@@ -183,6 +188,7 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 	package.page_slots=page_layout(package.pieces)
 	for number in package.page_slots.size():
 		for i in package.page_slots[number]: collect(package.pieces[i],number)
+	package.geometry_prefix=package.page_slots.size() if first_scripted_page<0 else first_scripted_page
 	split_large_meshes()
 	externalize(package)
 	if failed: discard_unpublished(); return {}
@@ -207,7 +213,7 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary),ProjectSettings.globalize_path(path))!=OK:
 		push_error("Cannot replace startup index: "+path)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary)); discard_unpublished(); return {}
-	return {"pages":pages.size(),"pieces":count,"shared_resources":saved,"directory":directory}
+	return {"pages":pages.size(),"geometry_prefix":package.geometry_prefix,"pieces":count,"shared_resources":saved,"directory":directory}
 
 func discard_unpublished():
 	# Only this call's previously nonexistent directory. Never sweep old

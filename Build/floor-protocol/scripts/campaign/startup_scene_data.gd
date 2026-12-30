@@ -5,6 +5,9 @@ extends "res://scripts/campaign/neighborhood_package.gd"
 @export var geometry_inputs: Array=[]
 @export var fitting_patterns: Dictionary={}
 @export var pages: PackedStringArray=[]
+# The old index streamed two pages before the props. A new bake can
+# identify more geometry that is safe to read while scripts compile.
+@export var geometry_prefix=-1
 
 # For each physical page, store the original slot of each packed scene.
 # Readers are per loading attempt: cancelling one cannot affect a retry.
@@ -65,6 +68,13 @@ class PageReader:
 		mounted[parent].add_child(piece)
 		mounted.append(piece)
 		return piece
+
+func queue_geometry(props: Array) -> Array:
+	var count=mini(2 if geometry_prefix<0 else geometry_prefix,pages.size())
+	var first=mini(2,count)
+	# Keep the small models responsive. Use only the spare part of the
+	# story compilation window for more pages, on the same reader.
+	return Array(pages.slice(0,first))+props+Array(pages.slice(first,count))
 
 func page_reader(root: Node=null):
 	return PageReader.new(self,root)
