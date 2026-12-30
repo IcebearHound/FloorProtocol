@@ -146,6 +146,23 @@ func mount(w):
 	asphalt.set_meta("optical_only",true)
 	highway.add_child(asphalt)
 	under.add_child(asphalt.duplicate())
+	# The district's transparent roofs and window decals render AFTER the
+	# water, outside its screen-texture read. Stop their depth tests behind
+	# the reflected road, without hiding the street from a second camera.
+	var bed=MeshInstance3D.new()
+	bed.name="LakeBed"
+	var basin=PlaneMesh.new()
+	basin.size=Vector2(800.,800.)
+	basin.subdivide_width=63; basin.subdivide_depth=63
+	bed.mesh=basin
+	var seal=ShaderMaterial.new()
+	seal.shader=preload("res://shaders/forecourt_depth.gdshader")
+	bed.material_override=seal
+	bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bed.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	bed.custom_aabb=AABB(Vector3(-400.,-451.,-400.),Vector3(800.,442.,800.))
+	bed.set_meta("optical_only",true)
+	highway.add_child(bed)
 	var veil=MeshInstance3D.new()
 	veil.mesh=QuadMesh.new()
 	veil.mesh.size=Vector2(2.,2.)

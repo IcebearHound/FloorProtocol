@@ -1,7 +1,7 @@
 extends Node3D
 ## One pair of batches per level of detail, including the inverted reflection.
 ## Ring one shares two slots with the fully articulated cars on the road.
-const Meshwork=preload("res://scripts/campaign/residential_mesh.gd")
+const Stamp=preload("res://scripts/campaign/forecourt_stamp.gd")
 const Film=preload("res://shaders/forecourt_copies.gdshader")
 const RINGS=24
 const SECTORS=8
@@ -9,12 +9,6 @@ const DURATION=8.36
 const HEIGHT=3.69
 const WIDTH=6.4
 const HORIZON=400.
-const LACQUER=Color("d68b26")
-const METAL=Color("999c98")
-const TYRE=Color("212933")
-const PANE=Color("244053")
-const LAMP=Color(1.,.89,.64,.28)
-const TAIL=Color(1.,.13,.018,.28)
 var skin=ShaderMaterial.new()
 var blocks=[]
 var revealed=0
@@ -39,41 +33,15 @@ static func altitude(r: float) -> float:
 	var far=maxf(r-14.,0.)
 	return HEIGHT+.00118*far*far
 
-# Stamped bonnet, sloped glass, lit taxi box, pillars, tyres and two
-# independent colours of glass. No textures or per-vehicle light nodes.
-func casting(detail: bool) -> ArrayMesh:
-	var b=Meshwork.new()
-	b.box(Vector3(0,.474,0),Vector3(1.59,.52,4.21),LACQUER)
-	b.box(Vector3(0,1.215,-.17),Vector3(1.34,.115,1.61),LACQUER)
-	b.box(Vector3(0,.95,-.17),Vector3(1.36,.47,1.65),PANE)
-	for end in [-1.,1.]:
-		var slope=Basis(Vector3.RIGHT,-end*.78)
-		b.box(Vector3(0,.961,-.17+end*1.027),Vector3(1.37,.72,.07),PANE,b.PAINT,slope)
-		b.box(Vector3(0,.294,2.109*end),Vector3(1.56,.076,.048),METAL)
-		for side in [-1.,1.]:
-			b.box(Vector3(.508*side,.538,2.12*end),Vector3(.401,.16,.056),LAMP if end>0 else TAIL)
-			if not detail: continue
-			b.box(Vector3(.686*side,.96,-.17+end*1.03),Vector3(.071,.715,.083),LACQUER,b.PAINT,slope)
-			b.turn(Vector3(.728*side,.265,end*1.226),[Vector2(0.,-.109),Vector2(.267,-.109),Vector2(.267,.109),Vector2(0.,.109)],TYRE,b.PAINT,10,Basis(Vector3.BACK,PI*.5))
-			b.box(Vector3(.837*side,.268,end*1.226),Vector3(.012,.213,.213),METAL)
-	if detail:
-		b.box(Vector3(0,1.343,-.14),Vector3(.485,.15,.22),LAMP)
-		b.box(Vector3(0,.494,2.118),Vector3(.526,.178,.03),TYRE)
-		b.box(Vector3(0,.332,2.139),Vector3(.39,.108,.035),METAL)
-		for side in [-1.,1.]:
-			b.box(Vector3(.687*side,.956,-.16),Vector3(.074,.492,.104),TYRE)
-			b.box(Vector3(.774*side,.776,.671),Vector3(.293,.111,.165),LACQUER)
-			b.box(Vector3(.802*side,.618,-.18),Vector3(.022,.049,2.46),METAL)
-			# A dark pair of palms pressed against the inside of the windscreen.
-			b.box(Vector3(.375*side,1.02,.88),Vector3(.13,.177,.059),TYRE,b.PAINT,Basis(Vector3.RIGHT,-.78))
-	return b.bake()
-
+# The 24 rings have fixed physical radii. Budget the pair of images
+# together: 44 foreground, 288 intermediate, 4464 distant silhouettes.
 func prepare():
 	skin.shader=Film
-	batch(1,6,true)
-	batch(7,RINGS,false)
+	batch(1,2,2,"NearFleet")
+	batch(3,6,1,"MiddleFleet")
+	batch(7,RINGS,0,"HorizonFleet")
 
-func batch(first: int,last: int,detail: bool):
+func batch(first: int,last: int,level: int,key: String):
 	var count=0
 	var ends=[]
 	for n in range(first,last+1):
@@ -82,7 +50,7 @@ func batch(first: int,last: int,detail: bool):
 	var field=MultiMesh.new()
 	field.transform_format=MultiMesh.TRANSFORM_3D
 	field.use_custom_data=true
-	field.mesh=casting(detail)
+	field.mesh=Stamp.new().casting(level)
 	field.instance_count=count
 	var index=0
 	for n in range(first,last+1):
@@ -102,7 +70,7 @@ func batch(first: int,last: int,detail: bool):
 				index+=1
 	field.visible_instance_count=0
 	var fleet=MultiMeshInstance3D.new()
-	fleet.name="NearFleet" if detail else "HorizonFleet"
+	fleet.name=key
 	fleet.multimesh=field
 	fleet.custom_aabb=AABB(Vector3(-350,-150,-350),Vector3(700,300,700))
 	fleet.material_override=skin

@@ -53,13 +53,15 @@ float vanishing_lights(vec3 dir,float fog) {
 	float row=floor(rows);
 	float age=wave.x-8.3-row*.021;
 	float spark=smoothstep(-.06,.086,age)*(1.-smoothstep(.14,.46,age));
-	float arc=atan(dir.z,dir.x)/6.2831853;
+	// The frequency must be integral so the atan seam ends on the
+	// same lamp. At grazing angles fold the last row into the smoke.
+	float arc=atan(dir.z,dir.x)/6.2831853+.5;
 	float lamps=arc*(200.+row*8.)+row*.381966;
 	float pair=abs(fract(lamps)-.5)-.067;
 	float gap=fract(rows)-.5;
 	float filament=1./(1.+pair*pair*386.+gap*gap*117.);
 	float bloom=1./(1.+pair*pair*34.+gap*gap*24.);
-	float ink=(filament+.33*bloom)*spark*(1.-smoothstep(.11,.8,f));
+	float ink=(filament+.33*bloom)*spark*smoothstep(.0,.042,f)*(1.-smoothstep(.11,.8,f));
 	return ink*presence*(.52+fog);
 }
 
@@ -72,25 +74,46 @@ vec3 cloud(vec3 dir,float t,float pressure) {
 	float fold=textureLod(ash,point*2.18-drift+fog*.214,1.).r;
 	float cinder=textureLod(ash,point*4.9+fold*.43+drift,1.6).r;
 	float shadow=smoothstep(.2,.788,fog*.5+fold*.39+cinder*.27);
-	float gap=abs(s-.052*fold);
+	float grain=textureLod(ash,point*8.3+drift*.69+cinder*.19,2.1).r;
+	float gap=abs(s-.037*fold-.014*grain);
 	float line=1./(1.+gap*gap*260.);
 	vec3 dusk=mix(vec3(.011,.019,.033),vec3(.159,.246,.284),shadow);
 	vec3 ember=mix(vec3(.16,.119,.071),vec3(.61,.227,.083),pressure);
-	dusk+=line*ember*(.21+.85*fold);
+	dusk+=line*ember*(.13+.64*fold+.12*grain);
+	// Broad cool sea haze, with a lower, thinner line of light behind it.
+	dusk=mix(dusk,vec3(.135,.201,.231),.42*line*(1.-cinder*.56));
+	dusk+=ember*.19/(1.+gap*gap*3400.);
 	dusk+=vec3(1.,.687,.354)*vanishing_lights(dir,fold);
 	dusk*=.48+.52*(1.-s);
 	return dusk;
 }
 
+// This is not an isolated world. A downward depth tap can hit an
+// entirely different floor. Only the curved road and the mirrored cars
+// occupy this submerged shell. The wet UV needs its OWN depth, not the
+// depth of the dry pixel on the other side of a rippled silhouette.
+float submerged(vec3 hit) {
+	float radius=length(hit.xz);
+	float bend=max(radius-14.,0.);
+	float road=3.69+.00118*bend*bend;
+	float error=abs(hit.y+road);
+	return smoothstep(.64,1.26,-hit.y)*(1.-smoothstep(2.24+.009*radius,3.22+.013*radius,error))
+		*(1.-smoothstep(310.,382.,radius));
+}
+
+vec3 unproject(vec2 uv,float d,mat4 projection,mat3 view) {
+	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		vec3 ndc=vec3(uv,d)*2.-1.;
+	#else
+		vec3 ndc=vec3(uv*2.-1.,d);
+	#endif
+	vec4 eye=projection*vec4(ndc,1.);
+	return view*(eye.xyz/max(eye.w,.00001));
+}
+
 void fragment() {
 	float d=textureLod(depth,SCREEN_UV,0.).r;
-	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-		vec3 ndc=vec3(SCREEN_UV,d)*2.-1.;
-	#else
-		vec3 ndc=vec3(SCREEN_UV*2.-1.,d);
-	#endif
-	vec4 eye=INV_PROJECTION_MATRIX*vec4(ndc,1.);
-	vec3 rel=mat3(INV_VIEW_MATRIX)*(eye.xyz/max(eye.w,.00001));
+	vec3 rel=unproject(SCREEN_UV,d,INV_PROJECTION_MATRIX,mat3(INV_VIEW_MATRIX));
 	float dist=length(rel);
 	vec3 dir=rel/max(dist,.0001);
 	vec3 there=from_bay+rel;
@@ -103,7 +126,7 @@ void fragment() {
 		float range=from_bay.y/max(.001,-dir.y);
 		vec2 p=from_bay.xz+dir.xz*range;
 		float r=length(p);
-		float arclen=min(1.,r*.0038);
+		float horizon=smoothstep(.0,.078,-dir.y);
 		float grazing=1.-clamp(-dir.y,0.,1.);
 		float lod=clamp(range*.19,0.,4.);
 		vec2 grit=textureLod(concrete,p*.37,lod).rg;
@@ -131,23 +154,30 @@ void fragment() {
 		vec2 slope=vec2(sin(p.x*13.+p.y*8.-t*1.62),cos(p.y*12.+t+p.x*2.3));
 		vec2 broken=(grit-.36)*.45+slope*.064+(p/max(r,.02))*(dent+drag*.39);
 		vec2 offset=broken*vec2(.014,.038)/(1.+range*.063);
-		vec2 uv=clamp(SCREEN_UV+offset,vec2(.001),vec2(.999));
+		float border=min(min(SCREEN_UV.x,SCREEN_UV.y),min(1.-SCREEN_UV.x,1.-SCREEN_UV.y));
+		vec2 uv=SCREEN_UV+offset*smoothstep(.0,.056,border)*horizon;
 		vec3 reflected=sky;
-		if (geometry) {
-			reflected=textureLod(opaque,uv,0.).rgb;
-			if (!OUTPUT_IS_SRGB) { reflected=sqrt(max(reflected,vec3(0.))); }
+		float sample_depth=textureLod(depth,uv,0.).r;
+		if (sample_depth>.000001) {
+			vec3 hit=from_bay+unproject(uv,sample_depth,INV_PROJECTION_MATRIX,mat3(INV_VIEW_MATRIX));
+			float valid=submerged(hit);
+			vec3 echo=textureLod(opaque,uv,0.).rgb;
+			if (!OUTPUT_IS_SRGB) { echo=sqrt(max(echo,vec3(.0))); }
+			// Keep the saturated cores of the bulbs out of the lake.
+			echo=echo/(1.+max(echo-vec3(.82),vec3(0.))*.89);
+			reflected=mix(sky,echo,valid*(1.-.58*smoothstep(16.,269.,length(hit.xz))));
 		}
 		vec2 in_pane=p+dir.xz*3.22/max(-dir.y,.015)+broken;
 		float blur=.93+.83*grazing+abs(broken.x)*1.63;
 		vec2 lamps=reflection(in_pane,head_0,blur)+reflection(in_pane,head_1,blur)+reflection(in_pane,head_2,blur);
-		float sheen=clamp(film*.64+grazing*.58,.19,.94);
+		float sheen=clamp(.36+film*.39+grazing*grazing*.38,.2,.95);
 		vec3 light=vec3(1.,.684,.341)*lamps.x*(1.+.76*surge.z)+vec3(.82,.083,.013)*lamps.y;
 		vec3 water=mix(vec3(.009,.016,.021),reflected*vec3(.64,.78,.87),sheen);
 		water+=light*(.38+.93*sheen)*(.58+grit.r);
 		water+=vec3(.19,.37,.431)*(dent*.83+drip*.68+drag*.12)*(.54+film);
 		water+=vec3(1.,.557,.21)*band(edge,wave.y,.042)*(.23+.56*grit.r);
 		water+=vec3(.12,.203,.22)*(.26*film+.07*grit.r)*grazing;
-		paint=mix(water,sky,.58*smoothstep(.38,1.,arclen));
+		paint=mix(sky,water,horizon);
 	} else if (geometry) {
 		vec3 car=textureLod(opaque,SCREEN_UV,0.).rgb;
 		if (!OUTPUT_IS_SRGB) { car=sqrt(max(car,vec3(.0))); }
@@ -156,7 +186,8 @@ void fragment() {
 		float rim=band(length(there.xz),wave.y,.62);
 		vec3 steel=car*vec3(.82,.88,.932)+car*car*.101;
 		steel+=vec3(.097,.162,.181)*rim*(.4+glow);
-		paint=mix(steel,sky,mist*(1.-.8*smoothstep(.39,.93,glow)));
+		float dissolve=smoothstep(274.,373.,dist);
+		paint=mix(steel,sky,mix(mist*(1.-.53*smoothstep(.39,.93,glow)),1.,dissolve));
 	}
 	// The black banks move in by distance to the edge of the walkable
 	// lake, not time. The same skyline follows anyone who strays from 03.
