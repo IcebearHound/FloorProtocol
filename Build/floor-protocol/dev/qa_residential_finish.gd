@@ -130,11 +130,20 @@ func prepare_residence() -> bool:
 	c.close_panel(); c.actions.finish(true); p.avatar.hide(); c.ui.hide(); game.hud.hide()
 	home=c.map.get_node("Buildings/HouseA")
 	apartments=c.map.get_node("Buildings/NPCResidence")
+	var doors=preload("res://scripts/campaign/indoor_leaf.gd")
+	check(doors.SERIES.keys().all(func(k): return home.has_node("Door_"+k+"/ReturnSpring")),"interior door fittings installed")
+	check(home.has_node("Gameplay/SpiderbotRoute/landing_relay/Junction") and home.has_node("PictureRail"),"relay and bedroom fittings installed")
+	var desks=preload("res://scripts/campaign/clinic_windows.gd")
+	for key in desks.INQUIRIES:
+		var row=desks.DESKS[key]
+		check(c.map.get_node(row.room).has_node(row.person),"service desk staffed: "+key)
+	var water=c.map.get_node("Buildings").get_children().filter(func(n): return n.has_node("WaterDispenser"))
+	check(not water.is_empty() and water.all(func(n): return n.has_node("SpringWorks")),"all dispenser stations fitted")
+	check(Finish.steps(c.map,c.home_lighting.LAYER).is_empty(),"no duplicate finish jobs")
 	return true
 
 func run():
 	if not await prepare_residence(): return
-	check(Finish.steps(c.map,c.home_lighting.LAYER).is_empty(),"no duplicate finish jobs")
 	check_apartments()
 	await check_pads()
 	for row in c.home_lighting.fixtures.values(): c.home_lighting.present(row,true)

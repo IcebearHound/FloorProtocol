@@ -33,12 +33,18 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 	var home=map.get_node("Buildings/HouseA")
 	var visual=map.get_node("Buildings/A02")
 	var front=home.get_node("Door_home_door")
-	jobs.append(preload("res://scripts/campaign/indoor_leaf.gd").fit.bind(home,layer))
+	var doors=preload("res://scripts/campaign/indoor_leaf.gd")
+	for key in doors.SERIES:
+		var pivot=home.get_node_or_null("Door_"+key)
+		if pivot and not pivot.has_node("ReturnSpring"):
+			jobs.append(doors.fit.bind(home,layer))
+			break
 	if not front.has_node("HallBrass"):
 		jobs.append(preload("res://scripts/campaign/foyer_leaf.gd").install.bind(front,layer))
 	if not home.has_node("PrintedCotton"):
 		jobs.append(preload("res://scripts/campaign/printed_cotton.gd").install.bind(home,visual,layer))
-	jobs.append(preload("res://scripts/campaign/paving_relay.gd").install.bind(home))
+	if not home.has_node("Gameplay/SpiderbotRoute/landing_relay/Junction"):
+		jobs.append(preload("res://scripts/campaign/paving_relay.gd").install.bind(home))
 	if not home.has_node("RainGallery"):
 		jobs.append(preload("res://scripts/campaign/river_eaves.gd").install.bind(home,visual))
 	var opposite=map.get_node_or_null("Buildings/A03")
@@ -52,7 +58,8 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 		jobs.append(preload("res://scripts/campaign/sanitary_ware.gd").fit.bind(home,visual,layer))
 	if not home.has_node("SlipperBath"):
 		jobs.append(preload("res://scripts/campaign/enamel_bath.gd").install.bind(home,visual,layer))
-	jobs.append(preload("res://scripts/campaign/bedroom_paper.gd").dress.bind(home,visual,layer))
+	if not home.has_node("PictureRail"):
+		jobs.append(preload("res://scripts/campaign/bedroom_paper.gd").dress.bind(home,visual,layer))
 	if not home.has_node("ReadingRoom"):
 		jobs.append(preload("res://scripts/campaign/oak_flight.gd").fit.bind(home,visual,layer))
 		jobs.append(bedrooms.bind(home,visual,layer,patterns.get("linen",{})))
@@ -100,8 +107,14 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 		jobs.append(preload("res://scripts/campaign/neighborhood_life.gd").install.bind(map,layer))
 	if map.has_node("Buildings/B01/Clinic2013"):
 		var desks=preload("res://scripts/campaign/clinic_windows.gd")
-		for key in desks.INQUIRIES: jobs.append(desks.staff.bind(map,key))
-	jobs.append(preload("res://scripts/campaign/spring_works.gd").fit.bind(map))
+		for key in desks.INQUIRIES:
+			var row=desks.DESKS[key]
+			if not map.get_node(row.room).has_node(row.person):
+				jobs.append(desks.staff.bind(map,key))
+	for holder in map.get_node("Buildings").get_children():
+		if holder.has_node("WaterDispenser") and not holder.has_node("SpringWorks"):
+			jobs.append(preload("res://scripts/campaign/spring_works.gd").fit.bind(map))
+			break
 	if map.has_node("Buildings/B07/mailTruck") and not map.has_node("Buildings/B07/PostalVan"):
 		jobs.append(preload("res://scripts/campaign/delivery_bodies.gd").fit_mail.bind(map))
 	if map.has_node("Decoration/FEATURE-1/NormalCar1") and not map.has_node("Decoration/FEATURE-1/Saloon"):
