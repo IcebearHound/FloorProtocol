@@ -31,6 +31,93 @@ var phone_taken=false
 var wrist_at_cradle=false
 var dusk_pass
 
+# Sample the final Skin on exactly the arm copies visible to the diner.
+# Skeleton3D restores the unmodified bones before frame_post_draw.
+var seated_contacts={}
+var side_shots={}
+
+func inspect_meal(hand,tag: String,prop: Node3D):
+	if DisplayServer.get_name()=="headless" or seated_contacts.has(tag): return
+	var drink=tag in ["toast","answer"]
+	var side="left" if drink else "right"
+	var model=p.avatar.detailed_face
+	if not is_instance_valid(model): return
+	await hand.rig.skeleton_updated
+	if not is_instance_valid(prop) or not prop.is_visible_in_tree(): return
+	var visible_arm: MeshInstance3D
+	for row in hand.copies:
+		if row.mesh==model.mesh and row.copy.is_visible_in_tree(): visible_arm=row.copy
+	if not is_instance_valid(visible_arm): return
+	var palm=hand.equipment.palms[side]
+	var marks=model.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	var rim=PackedVector3Array()
+	if not drink:
+		var piece=prop.get_node("IndexedPizza") as MeshInstance3D
+		for point in piece.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var local=piece.transform*point
+			if local.y>.017 and local.x>.16: rim.append(local)
+	var into=prop.global_transform.affine_inverse()*visible_arm.global_transform
+	var posed={}
+	var pads=[INF,INF,INF,INF]
+	var thumb=INF
+	var underside=INF
+	var tight=INF
+	for row in palm.panels:
+		if row[0]!=model.mesh or row[1]!=0: continue
+		for i in row[2]:
+			var width=marks[i].x; var reach=-1.-marks[i].y
+			if reach<32.: continue
+			var at=Vector3.ZERO
+			for part in palm.skin[row[2][i]]:
+				if not posed.has(part[0]): posed[part[0]]=hand.rig.get_bone_global_pose(part[0])
+				at+=(posed[part[0]]*part[1])*part[2]
+			at=into*at
+			var radius=Vector2(at.x,at.z).length()
+			var cap=width>63. and reach<119.
+			var digit=0 if width< -17. else 1 if width<5. else 2 if width<26. else 3
+			var tip=reach>[154.,177.,186.,170.][digit] and width<46.
+			if drink:
+				if at.y<.003 or at.y>.139: continue
+				var gap=radius-lerpf(.0388,.0456,(at.y-.032)/.079)
+				tight=minf(tight,gap)
+				if cap and at.z<-.024: thumb=minf(thumb,absf(gap))
+				if tip and at.z>.012: pads[digit]=minf(pads[digit],absf(gap))
+			else:
+				if at.x<.15 or absf(at.z)>at.x*.414214: continue
+				if cap and radius>.18 and radius<.208 and at.y>.017:
+					for point in rim: thumb=minf(thumb,at.distance_to(point))
+				if radius>.201 or cap: continue
+				if tip and at.z<-.013: pads[digit]=minf(pads[digit],absf(at.y))
+				if reach>88. and reach<132. and absf(width)<21.:
+					underside=minf(underside,at.distance_to(hand.GRIP))
+				if at.y<.014: tight=minf(tight,-at.y)
+	var touching=pads.filter(func(gap): return gap<.009).size()
+	print("SUPPER_GRIP ",tag," thumb=",thumb," pads=",pads," least_clearance=",tight," crease=",underside if not drink else null)
+	if drink:
+		check(thumb<.006 and touching==4 and tight>-.004,"near thumb opposes four far-side pads on the tapered cup: "+tag)
+	else:
+		check(underside<.004 and thumb<.008 and touching>=2 and tight>-.005,"crease and fingertips under the slice, thumb on the raised rim: "+tag)
+	seated_contacts[tag]=true
+
+# A second view of the same World3D, never a change to the player's lens.
+func side_view(tag: String,prop: Node3D,center: Vector3,offset: Vector3):
+	if DisplayServer.get_name()=="headless" or side_shots.has(tag): return
+	var side=SubViewport.new()
+	side.size=Vector2i(768,512)
+	side.world_3d=p.camera.get_world_3d()
+	side.render_target_update_mode=SubViewport.UPDATE_ONCE
+	root.add_child(side)
+	var detail=Camera3D.new()
+	detail.cull_mask=p.camera.cull_mask
+	detail.fov=39.; detail.near=.01
+	side.add_child(detail)
+	detail.global_position=prop.to_global(center+offset)
+	detail.look_at(prop.to_global(center),prop.global_basis.y)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	side_shots[tag]=side.get_texture().get_image()
+	side.queue_free()
+
 func snap(tag: String):
 	if shots.has(tag): return
 	shots[tag]=true; capture_endpoint(tag)
@@ -51,10 +138,14 @@ func watch():
 		for i in meal.drinks.taps.size():
 			if meal.drinks.taps[i].playing: taps[i]=true
 		if t>.66 and t<.98:
+			if not shots.has("toast"):
+				inspect_meal(meal.modifiers[p.peer_id],"toast",meal.drinks.cups[0])
+				side_view("toast-side",meal.drinks.cups[0],Vector3.UP*.077,Vector3(-.255,.045,.176))
 			snap("toast")
 			grip=maxf(grip,meal.modifiers[p.peer_id].cup_error)
 		if t>1.14 and t<1.3:
 			echo=meal.drinks.cups[2].position.y>1. and not meal.food_segments[0][2].visible and rig.lamps[0][0].light_energy<rig.lamps[0][1]*.47 and is_equal_approx(rig.lamps[1][0].light_energy,rig.lamps[1][1])
+			if not shots.has("answer"): inspect_meal(meal.modifiers[p.peer_id],"answer",meal.drinks.cups[0])
 			snap("answer")
 		if t>2. and t<2.3: snap("after")
 		var hand=meal.modifiers[p.peer_id]
@@ -66,9 +157,12 @@ func watch():
 			var cut=meal.slices[p.peer_id].find(actual[0])
 			if not bites.has(cut) and hand.lip_error<.025:
 				lip=maxf(lip,hand.lip_error); bites[cut]=true
+				inspect_meal(hand,"bite-"+str(cut),actual[0])
 				snap("bite-"+str(cut))
 		if s.elapsed>.54 and s.elapsed<1.: snap("supper")
-		if s.elapsed>5.02 and s.elapsed<5.3: snap("crust")
+		if s.elapsed>5.02 and s.elapsed<5.3:
+			if not shots.has("crust"): side_view("crust-side",actual[0],Vector3(.168,0,0),Vector3(.222,-.042,-.208))
+			snap("crust")
 	if s.packed and rig.receiver.reach>.99 and rig.receiver.lift<.02 and rig.receiver.wrist_error<.012:
 		wrist_at_cradle=true
 	if s.packed and rig.receiver.lift>.999 and not phone_taken:
@@ -76,6 +170,13 @@ func watch():
 		if phone.wrist_error<.012 and phone.ear_error<.005 and not rig.ring.playing:
 			phone_taken=true
 			print("RECEIVER palm=",phone.wrist_error," ear=",phone.ear_error)
+	# Preserve the phone pause at 3 s. Capture the voiced question on this
+	# already drawn frame, not one more render after the speech peak.
+	if s.packed and phone_taken and rig.receiver.call_time>=3.748 and not side_shots.has("question") and DisplayServer.get_name()!="headless":
+		var call=rig.receiver
+		print("SUPPER_QUESTION t=",call.call_time," palm=",call.wrist_error," ear=",call.ear_error)
+		side_shots.question=root.get_texture().get_image()
+		check(call.call_time<3.86 and call.wrist_error<.012 and call.ear_error<.005 and not rig.ring.playing,"voiced question at 3.76 s keeps the handset seated")
 	var film=meal.cinema
 	if not film.active or not film.camera.current: return
 	var age=film.time
@@ -238,3 +339,14 @@ func route():
 	RenderingServer.frame_post_draw.connect(watch)
 	await super.route()
 	RenderingServer.frame_post_draw.disconnect(watch)
+	if DisplayServer.get_name()=="headless": return
+	check(seated_contacts.has_all(["bite-0","bite-1","bite-2"]),"sampled all three skinned slice grips")
+	if not decline: check(seated_contacts.has_all(["toast","answer"]),"sampled both sides of the toast")
+	var output=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").get_basename()
+	var labels=["crust-side","question"]
+	if not decline: labels.append("toast-side")
+	for tag in labels:
+		var shot=side_shots.get(tag)
+		if check(shot!=null and not shot.is_empty(),"captured "+tag) and not output.is_empty():
+			check(shot.save_webp(output+"-"+tag+"-detail.webp",true,.92)==OK,"write "+tag)
+	side_shots.clear()
