@@ -2,6 +2,7 @@ extends "res://scripts/campaign/linen_grip.gd"
 ## The single receiver travels from the cradle to the shopkeeper's ear.
 ## Its cord and the original left wrist follow the same attachment frame.
 const Objects=preload("res://scripts/campaign/route_objects.gd")
+const CloseUp=preload("res://scripts/campaign/last_call_finish.gd")
 const REST=Vector3(-.054,.088,0)
 const LINKS=24
 var handset: MeshInstance3D
@@ -12,6 +13,7 @@ var spine=-1
 var upper: Array[int]=[]
 var call_time=-1.
 var face: MeshInstance3D
+var finish: CloseUp
 var socket: Transform3D
 var reach=0.
 var lift=0.
@@ -19,9 +21,12 @@ var glance=0.
 var ear_error=INF
 var wrist_error=INF
 
-func install(host,phone):
+func install(host,phone,counter: bool=false):
 	bind(host)
 	name="LastCall"
+	if counter and is_instance_valid(host.detailed_face):
+		finish=CloseUp.new()
+		finish.fit(host.detailed_face)
 	home=actor.position
 	for i in rig.get_bone_count():
 		var tag=actor.Motion.tag(rig.get_bone_name(i))
@@ -71,6 +76,7 @@ func sync(t: float,elapsed: float=-1.):
 		release_face()
 
 func release_face():
+	if finish: finish.reset()
 	if is_instance_valid(face):
 		face.set_instance_shader_parameter(&"offer",Vector4.ZERO)
 		face.set_instance_shader_parameter(&"expression",0.)
@@ -80,6 +86,7 @@ func release_face():
 
 func _exit_tree():
 	release_face()
+	if finish: finish.detach()
 	super._exit_tree()
 
 func look_and_listen(head_pose: Transform3D,listen: float,brace: float,ask: float):
@@ -97,15 +104,15 @@ func look_and_listen(head_pose: Transform3D,listen: float,brace: float,ask: floa
 	var track=Vector4(clampf(ray.x,-3.35,3.35),clampf(ray.y,-2.55,1.9),0.,.35/maxf(.45,offset.length()))
 	var at_ear=smoothstep(1.53,1.71,t)*(1.-smoothstep(5.14,5.52,t))
 	# Eyes return from the counter a beat before the shoulders recoil.
-	var focus=Vector4(-2.52,-1.68,0.,.45).lerp(Vector4(1.32,.84,0.,.19),smoothstep(2.72,2.82,t))
-	focus.y-=.68*ask
-	focus.z=-.23-.24*listen-.12*brace-.57*ask
+	var focus=Vector4(-2.52,-1.68,0.,.45).lerp(Vector4(1.32,.71,0.,.19),smoothstep(2.72,2.82,t))
+	focus.x-=.92*ask
+	focus.z=-.23-.24*listen-.06*brace-.15*ask
 	var weight=smoothstep(.54,.65,t)*(1.-smoothstep(6.31,6.66,t))
 	var blink=smoothstep(1.48,1.56,t)*(1.-smoothstep(1.59,1.73,t))
 	blink+=smoothstep(4.52,4.60,t)*(1.-smoothstep(4.65,4.82,t))
 	face.set_instance_shader_parameter(&"glance",actor.glance_goal*(1.-weight))
 	face.set_instance_shader_parameter(&"offer",track.lerp(focus,at_ear)*weight)
-	face.set_instance_shader_parameter(&"blink",lerpf(actor.blink_amount,blink+.18*listen+.09*ask,weight))
+	face.set_instance_shader_parameter(&"blink",lerpf(actor.blink_amount,blink+.14*listen,weight))
 	# Part the lips to answer, then catch a breath after 喂. Let the recorded
 	# vowels drive the tightened corners and the stress on 谁; never take
 	# ownership of the speech channel or fill the gaps between syllables.
@@ -134,8 +141,8 @@ func _process_modification_with_delta(_delta: float):
 	if spine>=0 and lean!=0.:
 		orient(spine,Basis(body.x,lean)*world_pose(spine).basis.orthonormalized())
 	var dip=.11*smoothstep(.67,.95,t)*(1.-smoothstep(1.04,1.26,t))
-	var pitch=.42*glance-.32*lift+dip+.083*listen-.075*brace+.046*ask
-	var tilt=Basis(body.z,-.115*lift-.052*listen+.053*brace)*Basis(body.x,pitch)
+	var pitch=.42*glance-.32*lift+dip+.083*listen-.075*brace-.018*ask
+	var tilt=Basis(body.z,-.115*lift-.052*listen+.053*brace+.047*ask)*Basis(body.x,pitch)
 	orient(head,tilt*facing)
 	var head_pose=world_pose(head)
 	var ear=head_pose.origin+tilt*body*Vector3(.091,.104,.035)
@@ -157,7 +164,10 @@ func _process_modification_with_delta(_delta: float):
 	var pole=Vector3(.65,-1.,-.18).lerp(Vector3(.19,-1.,.6),lift)
 	bend(arm.arm,arm.forearm,arm.hand,target,body*pole)
 	if reach>.05: orient_grip("left",Basis(palm,fingers,palm.cross(fingers)))
-	wrist_error=grip.distance_to(world_pose(chains.left.hand).origin)
+	var wrist=world_pose(arm.hand).origin
+	if finish:
+		finish.hold(pose,world_pose(arm.arm).origin,world_pose(arm.forearm).origin,wrist,smoothstep(.84,1.,reach),brace,ask)
+	wrist_error=grip.distance_to(wrist)
 	ear_error=ear.distance_to(handset.to_global(Vector3(0,-.04,-.086)))
 
 func update_cord():

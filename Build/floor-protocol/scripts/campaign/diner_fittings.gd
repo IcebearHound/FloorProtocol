@@ -92,7 +92,7 @@ func build(meal):
 	plate(phone,Vector3(0,.022,0),Vector3(.21,.044,.188),INK)
 	for z in [-.051,.051]:
 		plate(phone,Vector3(-.054,.057,z),Vector3(.051,.03,.017),CAST)
-	receiver.install(host,phone)
+	receiver.install(host,phone,true)
 	for i in 12:
 		plate(phone,Vector3(.007+.031*(i%3),.048,-.056+.029*int(i/3)),Vector3(.023,.009,.019),TRIM)
 	call_led=lit(plate(phone,Vector3(.032,.047,.069),Vector3(.064,.007,.011),RED),Color("ff3514"))
