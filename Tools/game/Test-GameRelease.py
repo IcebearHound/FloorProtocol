@@ -43,6 +43,20 @@ class FacilityPlayerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Expected one isolated'):
                 player['save_transition'](profile, filename, output)
 
+    def test_triage_walk_requires_departure(self):
+        args = argparse.Namespace(case='triage', renderer='forward_plus', gpu=0, profile_loading=False,
+                                  captures=True)
+        flags = player['arguments'](args, 'run.log', 'run')
+        self.assertIn('--step', flags)
+        self.assertIn('triage', player['SAVE_CASES'] & player['WALK_CASES'])
+        self.assertNotIn('triage', player['RELAY_CASES'])
+        notice = 'RELEASE_ENTRY true true test\nFIELD CARE steps=1 shared=false hp=55\n'
+        checks = 'MAINTENANCE 87 checks; 0 failures\n'
+        finished = 'WALK END 437.1 elapsed 213.5 hp 55.0\n'
+        self.assertFalse(player['validate'](args, 'run', 0, notice + checks, None, False))
+        self.assertTrue(player['validate'](args, 'run', 0, notice + finished + checks, None, False))
+        self.assertFalse(player['validate'](args, 'run', 0, notice + finished + checks.replace('0 failures', '1 failures'), None, False))
+
     def test_fresh_shift_and_both_peers(self):
         def accepts(case, side, marker):
             return player['validate'](argparse.Namespace(case=case), side, 0,

@@ -70,7 +70,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
                  r'leaked at exit|resources still in use at exit|RID allocations', re.M)
 DIRECT = 'boot'
 CASES = {'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
-         'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
+         'facility': 'facility_walk', 'triage': 'triage_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
          'laundry': 'second_stride', 'laundrycrew': 'personal_kit_relay',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
@@ -84,7 +84,8 @@ CASES = {'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry
          'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'slap': 'slap_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay',
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
-MAINTENANCE_CASES = {'front', 'facility', 'retry', 'locker', 'compass', 'ward', 'stamp'}
+WALK_CASES = {'front', 'facility', 'triage'}
+MAINTENANCE_CASES = WALK_CASES | {'retry', 'locker', 'compass', 'ward', 'stamp'}
 SAVE_CASES = MAINTENANCE_CASES | {'train', 'lens', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay', 'counter'}
 THREE_SIDES = {'crew', 'kit', 'laundrycrew'}
 RELAY_CASES = {name for name, driver in CASES.items() if driver.endswith(('_relay', '_party'))}
@@ -275,6 +276,8 @@ def arguments(options, log, side):
         args += ['--profile-loading']
     if options.case == 'train':
         args += ['--check-legacy', '--check-new']
+    if options.case == 'triage':
+        args += ['--step']
     if options.case == 'locker':
         args += ['--miss']
     if options.case == 'inbreath':
@@ -326,6 +329,13 @@ def validate(options, side, code, log, folder, sent):
         return bool(re.search(r'^PAD_SHIFT clicks=[1-9]\d* failures=0 ok=true\s*$', log, re.M))
     if options.case in ('hand', 'hall'):
         return bool(re.search(r'^HALLWAY [1-9]\d* checks; 0 failures', log, re.M))
+    if options.case == 'triage':
+        # A completed supply run alone is not a departure. Keep the live
+        # controller all the way to the result screen and its disk check.
+        if not re.search(r'^FIELD CARE steps=\d+ shared=(?:true|false) hp=\S+', log, re.M):
+            return False
+        if not re.search(r'^WALK END \S+ elapsed \S+ hp \S+', log, re.M):
+            return False
     if options.case in MAINTENANCE_CASES or options.case == 'train':
         marker = 'CARRIAGE' if options.case == 'train' else 'MAINTENANCE'
         return bool(re.search(rf'^{marker} [1-9]\d* checks; 0 failures', log, re.M))
@@ -585,7 +595,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
             if source.suffix in ('.json', '.log', '.tsv') or (
                     options.captures and source.suffix in ('.webp', '.png', '.jpg')):
                 shutil.copyfile(source, options.output / source.name)
-        if ok and (options.case in ('front', 'facility') or options.case == 'route' and options.end == 'facility'):
+        if ok and (options.case in WALK_CASES or options.case == 'route' and options.end == 'facility'):
             filename = 'qa-route.json' if options.case == 'route' else 'qa-maintenance.json'
             save_transition(tmp / 'run' / 'profile', filename, options.output)
     return ok
