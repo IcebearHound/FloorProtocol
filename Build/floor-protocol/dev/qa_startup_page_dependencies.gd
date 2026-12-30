@@ -153,9 +153,9 @@ func page_checks(failures: Array):
 	for geometry in [mesh,first_mesh]:
 		var part=MeshInstance3D.new()
 		part.mesh=geometry; combined.add_child(part); part.owner=combined
-	var packed=PackedScene.new()
-	packed.pack(combined); combined.free()
-	if writer.page_layout([packed,piece(points(large),3.)]).size()!=2:
+	var folded=PackedScene.new()
+	folded.pack(combined); combined.free()
+	if writer.page_layout([folded,piece(points(large),3.)]).size()!=2:
 		failures.append("A folded subtree cannot hide a large secondary mesh from the upload budget")
 	var costs={}
 	var instances=MultiMesh.new()
