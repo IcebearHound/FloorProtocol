@@ -33,9 +33,10 @@ float line_at(float d, float half_width, float pixel) {
 }
 
 vec3 fittings(vec2 cell,vec2 at,vec2 dx,vec2 dy) {
-	vec2 guard=clamp((abs(dx)+abs(dy))*.73,vec2(.012),vec2(.18));
-	vec2 uv=.25*(cell+clamp(at,guard,1.-guard));
-	vec3 sample_rgb=textureGrad(residents,uv,dx*.25,dy*.25).rgb;
+	vec3 address=atlas_guard(at,abs(dx)+abs(dy),.012);
+	vec2 uv=.25*(cell+address.xy);
+	float rate=.25*address.z;
+	vec3 sample_rgb=textureGrad(residents,uv,dx*rate,dy*rate).rgb;
 	return OUTPUT_IS_SRGB ? sample_rgb*sample_rgb : sample_rgb;
 }
 
@@ -49,7 +50,8 @@ vec3 household_window(vec2 pane,vec2 half_glass,vec2 dx,vec2 dy,vec3 seed) {
 	float y=.48-pane.y;
 	vec2 pitch=vec2(.325/(half_glass.x+(x<0. ? .42 : -.42)),y<0. ? .31 : (rise-.326)/1.42);
 	vec2 uv=vec2(.5,.326)+vec2(x,y)*pitch;
-	return fittings(cell,uv,dx*pitch,dy*pitch);
+	vec2 rate=pitch*vec2(1.,-1.);
+	return fittings(cell,uv,dx*rate,dy*rate);
 }
 
 bool loggia(vec2 centre,bool side) {
@@ -148,7 +150,7 @@ void fragment() {
 	vec3 paint=wall_tint;
 	if(frontage!=1 && facing && detail>0.) {
 		float slips=max(lower,max(pier,jacket));
-		if(slips>0.) paint*=mix(vec3(1.),fired_clay(wall,dx,dy)*vec3(1.825,1.96,2.18),slips*detail*.88);
+		if(slips>0.) paint*=mix(vec3(1.),fired_clay(wall,dx,dy).rgb*vec3(1.825,1.96,2.18),slips*detail*.88);
 	}
 	if(frontage==1) {
 		vec3 brick=vec3(.286,.139,.085);
@@ -207,9 +209,9 @@ void fragment() {
 		// gable end. Keep the pavement and T18's actual service boxes clear.
 		float offset=span<8.5 ? span-1.24 : 15.98-span;
 		vec2 uv=vec2(.682-offset/3.73,1.-h*.25);
-		vec2 rate=vec2(1./3.73,.25);
+		vec2 rate=vec2((span<8.5 ? -1. : 1.)/3.73,-.25);
 		float pipe=1.-smoothstep(.048,.076,abs(uv.x-.682));
-		float vent=fill(uv-vec2(.394,.281),vec2(.214,.207),px*rate+.019);
+		float vent=fill(uv-vec2(.394,.281),vec2(.214,.207),px*abs(rate)+.019);
 		float shape=max(pipe,vent);
 		if(shape>.001) {
 			vec3 trim_vent=fittings(vec2(1.,3.),uv,dx*rate,dy*rate);

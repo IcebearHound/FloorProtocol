@@ -44,8 +44,8 @@ float strip(float distance_m,float radius,float px) {
 }
 
 void fragment() {
-	vec2 face_dx=dFdx(panel);
-	vec2 face_dy=dFdy(panel);
+	vec2 face_dx=dFdx(panel)*vec2(1.,-1.);
+	vec2 face_dy=dFdy(panel)*vec2(1.,-1.);
 	vec2 px=max(fwidth(panel)*.55,vec2(.001));
 	vec2 dx=dFdx(surface);
 	vec2 dy=dFdy(surface);

@@ -45,16 +45,26 @@ vec3 interior(vec3 original,vec2 metre,vec2 dx,vec2 dy,bool side,out vec3 light)
 	vec2 sy=dy/vec2(pitch,3.);
 	vec2 px=max(vec2(.0002),(abs(sx)+abs(sy))*.5);
 	float pane=pane_rect(q-center,size,px);
+	if (pane<=0.) {
+		light=vec3(0.);
+		return original;
+	}
 	vec3 room=household(64.+floor(cell.x)+(side ? 12. : 0.),floor(cell.y));
 	vec2 unit=(q-center)/size*.5+.5;
 	float edge=room.z>.5 ? unit.x : 1.-unit.x;
 	float curtain=1.-smoothstep(.708*room.y,.708*room.y+.054,edge);
-	vec2 copy=vec2(.196,.358)+vec2(edge,1.-unit.y)*vec2(.258,.37);
-	copy.x+=room.y>.837 ? 2. : 0.;
-	vec2 meter_to_sheet=vec2(.258,.37)/size*.125;
-	vec3 fabric=textureGrad(sheet,copy*.25,sx*meter_to_sheet,sy*meter_to_sheet).rgb;
-	if (OUTPUT_IS_SRGB) fabric*=fabric;
-	vec3 painted=mix(original*vec3(.79,.904,.98),fabric*.729,curtain);
+	vec3 painted=original*vec3(.79,.904,.98);
+	if (curtain>0.) {
+		vec2 crop=vec2(.258,.37);
+		vec2 copy=vec2(.196,.358)+vec2(edge,1.-unit.y)*crop;
+		vec2 jacobian=vec2(room.z>.5 ? 1. : -1.,-1.)*crop*.5/size;
+		vec3 address=atlas_guard(copy,(abs(sx)+abs(sy))*abs(jacobian),.012);
+		vec2 uv=vec2(room.y>.837 ? .5 : 0.,0.)+address.xy*.25;
+		vec2 rate=jacobian*(.25*address.z);
+		vec3 fabric=textureGrad(sheet,uv,sx*rate,sy*rate).rgb;
+		if (OUTPUT_IS_SRGB) fabric*=fabric;
+		painted=mix(painted,fabric*.729,curtain);
+	}
 	light=bulb(room,false)*occupied(room.x)*pane*(1.-.612*curtain);
 	if (layer_kind==2) {
 		// The glass over the true room uses 0.586 opacity. Its baked
@@ -116,8 +126,8 @@ void fragment() {
 		if (OUTPUT_IS_SRGB) paint*=paint;
 		paint*=base_tint.rgb*COLOR.rgb;
 		if (normal_depth>0.) {
-			normals=textureGrad(bedding,tex,du,dv).rgb;
 			strength=normal_depth*(1.-smoothstep(37.,102.,length(VERTEX)));
+			if (strength>0.) normals=textureGrad(bedding,tex,du,dv).rgb;
 		}
 		if (layer_kind!=0 && wall && !flank && site.y>=(family==6 ? 4. : 6.) && site.y<roof) {
 			paint=interior(paint,metre,dx,dy,side,light);

@@ -35,7 +35,7 @@ void fragment() {
 	float wet=.12;
 	vec3 tint=COLOR.rgb*COLOR.rgb;
 	if (part==1.) {
-		vec3 tile=fired_clay(surface,dx,dy);
+		vec3 tile=fired_clay(surface,dx,dy).rgb;
 		tint*=tile*mix(vec3(.94,1.,1.03),vec3(1.13,1.02,.91),seed);
 		rough=.47;
 		wet=.18;

@@ -46,11 +46,15 @@ void fragment() {
 		float edge=seed<.42 ? abs(UV.x-.5) : (seed>.797 ? 1.-UV.x : UV.x);
 		edge+=.014*dot(VIEW,sideways);
 		veil=(1.-smoothstep(left-.015,left,edge))*smoothstep(.057,.094,UV.y);
-		vec3 lace=sample_piece(vec2(1.),vec2(edge/left,UV.y),dx,dy);
-		if (OUTPUT_IS_SRGB) lace*=lace;
-		vec3 dye=seed>.73 ? vec3(.713,.84,.862) : vec3(1.,.885,.727);
-		tint=mix(tint,lace*dye,.792*veil);
-		alpha=mix(alpha,.95,veil);
+		if (veil>0.) {
+			float direction=seed<.42 ? sign(UV.x-.5) : (seed>.797 ? -1. : 1.);
+			vec2 rate=vec2(direction/(left*panes),1.);
+			vec3 lace=sample_piece(vec2(1.),vec2(edge/left,UV.y),dx*rate,dy*rate);
+			if (OUTPUT_IS_SRGB) lace*=lace;
+			vec3 dye=seed>.73 ? vec3(.713,.84,.862) : vec3(1.,.885,.727);
+			tint=mix(tint,lace*dye,.792*veil);
+			alpha=mix(alpha,.95,veil);
+		}
 	}
 	if (index==floor(seed*4.)+1. && UV.y>.265 && seed>.38) alpha*=.079;
 	if (!FRONT_FACING) alpha=.093+.125*grazing+.09*wetness;

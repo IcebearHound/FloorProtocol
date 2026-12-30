@@ -23,7 +23,7 @@ void fragment() {
 	float kind=round(UV2.x);
 	vec3 emitted=vec3(0.);
 	vec3 pigment=COLOR.rgb*COLOR.rgb;
-	if (kind<6.) {
+	if (kind<6. && skyline<1.) {
 		pigment=suite(kind,round(UV2.y),UV,dx,dy,emitted);
 		float plinth=1.-smoothstep(.041,.572,local.y);
 		float eave=smoothstep(roof_height-.427,roof_height,local.y);
@@ -34,5 +34,5 @@ void fragment() {
 	ALBEDO=(OUTPUT_IS_SRGB ? sqrt(paint) : paint)*(1.-skyline);
 	EMISSION=mix(emitted,air_horizon.rgb,skyline);
 	ROUGHNESS=(brick ? .922 : .806)-.157*wetness;
-	SPECULAR=.209;
+	SPECULAR=.209*(1.-skyline);
 }

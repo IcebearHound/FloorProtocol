@@ -10,20 +10,20 @@ uniform sampler2D zinc : source_color, repeat_enable, filter_linear_mipmap;
 // the solid distance insert, before the small room meshes leave the scene.
 void fragment() {
 	vec2 at = (UV-.5)*vec2(1.30,-2.04);
-	vec2 pixel = max(fwidth(at)*.52,vec2(.0005));
-	vec2 streak_uv = at*vec2(1.39,.185)+pane_key;
-	vec2 dx = dFdx(streak_uv);
-	vec2 dy = dFdy(streak_uv);
+	vec2 dx = dFdx(at);
+	vec2 dy = dFdy(at);
+	vec2 pixel = max((abs(dx)+abs(dy))*.52,vec2(.0005));
 	float d = length(VERTEX);
 	if (d>68.) discard;
 	float far_view = FRONT_FACING ? smoothstep(31.,51.,d) : 0.;
 	float sky = smoothstep(-.08,.31,-(mat3(INV_VIEW_MATRIX)*VIEW).y);
-	vec4 cloth = FRONT_FACING ? old_curtain(at,pixel) : vec4(0.);
+	vec4 cloth = FRONT_FACING ? old_curtain(at,dx,dy) : vec4(0.);
 	vec3 tint = distant_glass(at,pixel,sky,cloth);
 	float alpha = 1.;
 	float rough = .39;
 	if (far_view<1.) {
-		vec3 oxide = textureGrad(zinc,streak_uv,dx,dy).rgb;
+		vec2 rate = vec2(1.39,.185);
+		vec3 oxide = textureGrad(zinc,at*rate+pane_key,dx*rate,dy*rate).rgb;
 		if (OUTPUT_IS_SRGB) oxide *= oxide;
 		float grain = oxide.g-.38;
 		float film = smoothstep(-.013,.118,grain)*(1.-smoothstep(8.,24.,d));

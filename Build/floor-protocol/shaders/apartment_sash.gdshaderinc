@@ -11,17 +11,18 @@ void vertex() {
 	privacy = INSTANCE_CUSTOM.g;
 }
 
-vec4 old_curtain(vec2 at,vec2 pixel) {
+vec4 old_curtain(vec2 at,vec2 dx,vec2 dy) {
 	float left=pane_key<.5 ? -1. : 1.;
 	float width=.17+.83*fract(pane_key*11.7);
 	float edge=.644+at.x*left;
-	float soft=max(.012,pixel.x);
+	float soft=max(.012,.52*(abs(dx.x)+abs(dy.x)));
 	float coverage=1.-smoothstep(width-soft,width+soft,edge);
 	coverage*=privacy*smoothstep(.15,.24,pane_key)*(1.-smoothstep(.934,.988,at.y));
 	vec3 cloth=vec3(0.);
 	if (coverage>0.) {
 		vec2 p=vec2(edge/width,.5-at.y*.505);
-		cloth=sample_piece(vec2(1.),p,vec2(pixel.x*2./width,0.),vec2(0.,pixel.y));
+		vec2 rate=vec2(left/width,-.505);
+		cloth=sample_piece(vec2(1.),p,dx*rate,dy*rate);
 		if (OUTPUT_IS_SRGB) cloth*=cloth;
 		cloth*=pane_key<.43 ? vec3(.49,.635,.692) : vec3(.939,.817,.721);
 	}

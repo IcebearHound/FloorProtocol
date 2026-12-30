@@ -1,5 +1,7 @@
 // Both sheets use the same 4 x 4 metre-bay layout, including the sash
 // positions. The index is a household, never a chunk or a camera ID.
+#include "res://shaders/residential_atlas.gdshaderinc"
+
 uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool brick = false;
 uniform float lit_fraction = 0.;
@@ -88,11 +90,16 @@ vec3 suite(float kind,float column,vec2 grid,vec2 dx,vec2 dy,out vec3 light) {
 	else if (kind==5.) tile=12.;
 	// Keep rainwater stacks continuous floor to floor and the address
 	// right-reading. Ordinary casements can open either way.
-	if (tile<12. && people.z>.5) p.x=1.-p.x;
+	vec2 orientation=vec2(1.,-1.);
+	if (tile<12. && people.z>.5) {
+		p.x=1.-p.x;
+		orientation.x=-1.;
+	}
 	vec2 footprint=max(abs(dx)+abs(dy),vec2(.0001));
-	vec2 guard=clamp(footprint*.64,vec2(.011),vec2(.21));
-	vec2 uv=vec2(mod(tile,4.),floor(tile*.25))+clamp(p,guard,1.-guard);
-	vec3 pigment=textureGrad(sheet,uv*.25,dx*.25,dy*.25).rgb;
+	vec3 address=atlas_guard(p,footprint,.012);
+	vec2 uv=vec2(mod(tile,4.),floor(tile*.25))+address.xy;
+	vec2 rate=orientation*(.25*address.z);
+	vec3 pigment=textureGrad(sheet,uv*.25,dx*rate,dy*rate).rgb;
 	if (OUTPUT_IS_SRGB) pigment*=pigment;
 	float width=max(footprint.x,footprint.y);
 	light=vec3(0.);

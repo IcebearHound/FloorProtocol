@@ -95,9 +95,13 @@ void fragment() {
 		float tide = 1.-smoothstep(.12,1.12,from_cap+.26*tone);
 		// Small horizontal ivory slips on the flats, petrol-green vertical
 		// courses on the stair. Grimy render returns under each slab.
-		vec3 tile=plaster;
-		if (near_view>0.) tile=mix(tile,fired_clay(p,dx,dy),near_view);
 		float clay=smoothstep(1.01,1.17,p.y)*smoothstep(.11,.32,from_cap);
+		vec3 tile=plaster;
+		if (near_view>0. && jade<1. && clay>0.) {
+			vec4 slips=fired_clay(p,dx,dy);
+			tile=mix(tile,slips.rgb,near_view);
+			relief-=.00145*slips.a*near_view*clay*(1.-jade)*(1.-shoulder);
+		}
 		colour=mix(vec3(.387,.373,.305),tile,clay);
 		colour=mix(colour,vec3(.079,.194,.174),jade);
 		colour=mix(colour,vec3(.572,.529,.435),shoulder*.8);
