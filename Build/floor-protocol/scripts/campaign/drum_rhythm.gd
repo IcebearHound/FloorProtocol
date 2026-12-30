@@ -8,6 +8,12 @@ const GLASS="five_laundry_dryer"
 
 static func valid(state) -> bool:
 	if not state is Dictionary: return false
+	var taken=state.get("taken",{})
+	if not taken is Dictionary or taken.size()>64: return false
+	for owner in taken:
+		if not owner is String or owner.length()!=64 or taken[owner] not in ["wet","dry"]: return false
+	var released=state.get("returned_at",-1.)
+	if not (released is float or released is int) or not is_finite(released) or released< -1.: return false
 	if not state.has("beats"): return true # Existing saves used the authored knocks.
 	var beats=state.beats
 	if not beats is Array or beats.size()>LIMIT: return false
@@ -17,6 +23,22 @@ static func valid(state) -> bool:
 		if at-last<RECOVERY_MS or at>=CYCLE_MS: return false
 		last=at
 	return true
+
+# A returned coat can be put down. What the machine remembers is the
+# resident, never the hand now holding it or the peer number after reconnect.
+static func claimed(view: Dictionary,peer: int) -> bool:
+	var owner=view.get("physical_items",{}).get("members",{}).get(str(peer),"")
+	return view.get("five_day",{}).get("world",{}).get("laundry",{}).get("taken",{}).has(owner)
+
+static func instruction(view: Dictionary,peer: int) -> String:
+	var members=view.get("physical_items",{}).get("members",{})
+	var taken=view.get("five_day",{}).get("world",{}).get("laundry",{}).get("taken",{})
+	if members.size()<2: return "从 04 号洗衣机取回自己的外套"
+	var count=0
+	for owner in members.values():
+		if taken.has(owner): count+=1
+	var goal="等同伴取衣" if taken.has(members.get(str(peer),"")) else "每人从 04 号洗衣机取一件外套"
+	return goal+"  %d/%d"%[count,members.size()]
 
 static func running(view: Dictionary) -> bool:
 	var f=view.get("five_day",{})

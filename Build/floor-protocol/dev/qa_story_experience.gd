@@ -71,14 +71,15 @@ func leaving_laundry(chapter,owner: String):
 	var state=State.new(); state.begin(261025)
 	Rules.enter(state,"D2-02")
 	state.data.five_day.history.append("D2-01")
-	for key in ["ticket","load","cloth","admin","voice","latch"]: state.data.five_day.done[key]=true
+	for key in ["ticket","load","cloth","coat","admin","voice","latch"]: state.data.five_day.done[key]=true
 	var resident={"id":1,"station":"laundry_exit"}
 	var lines=preload("res://scripts/campaign/five_day_story_feedback.gd")
 	state.begin_wallet(owner)
-	var result=Rules.act(state,"D2-02","wedge",resident)
+	var result=Rules.act(state,"D2-02","leave",resident)
 	state.end_wallet()
 	check(result.ok and result.text.contains("洗衣房") and result.text.contains("+¥340") and state.data.five_day.event=="D2-03","receipt belongs to the washhouse, not the later alley")
-	lines.record(state,"D2-02","wedge","",resident,"five_laundry_exit")
+	check(state.data.five_day.items.get("cloth",false) and not state.data.five_day.items.get("wedge",false),"leaving does not issue tools")
+	lines.record(state,"D2-02","leave","",resident,"five_laundry_exit")
 	chapter.public=state.public_view()
 	var parting=chapter.public.dialogue_log.back()
 	chapter.dialogue_audio.pending.append(parting); chapter.refresh_objective_hud(.05)

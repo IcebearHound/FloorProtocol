@@ -4,6 +4,9 @@ const Feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
 const BINDINGS={"laundry_counter":"laundry_service","laundry_washer":"five_laundry_washer","laundry_dryer":"five_laundry_dryer","laundry_back":"five_laundry_back","laundry_exit":"five_laundry_exit"}
 const BACK="service_Laundry_DoorsWood"
 const FRONT="service_Laundry_Door"
+const COUNTER=Vector3(-45.27,.17,-70.98)
+const SILL=Vector3(-47.245,.1344,-68.911)
+const Items=preload("res://scripts/campaign/physical_items.gd")
 const COUNTER_YAW=-PI*.5
 const Rhythm=preload("res://scripts/campaign/drum_rhythm.gd")
 const CYCLE_SECONDS=Rhythm.CYCLE_MS*.001
@@ -37,7 +40,8 @@ func setup(world):
 	w.anchor("five_laundry_back","员工间",Space.point(c,"B04",Vector3(-48.53,1.4,-73.62)),Space.point(c,"B04",Vector3(-47.65,.17,-73.62)))
 	c.targets.five_laundry_back.set_meta("door_proxy",BACK)
 	c.targets.five_laundry_back.get_child(0).shape.size=Vector3(.37,.48,.93)
-	w.anchor("five_laundry_exit","洗衣房门外集合",Space.point(c,"B04",Vector3(-47.25,1.35,-67.3)),Space.point(c,"B04",Vector3(-47.25,.17,-66.5)))
+	w.anchor("five_laundry_exit","洗衣房正门",Space.point(c,"B04",Vector3(-47.25,1.35,-67.3)),Space.point(c,"B04",Vector3(-47.25,.17,-66.5)))
+	c.targets.five_laundry_exit.collision_layer=0 # Wayfinding only, not an E target.
 	original_admin=c.map.get_node("Buildings/Laundry/洗衣房店员")
 	for pair in [["washer","Laundry_cover_009"],["dryer","Laundry_S_conver_02_003"]]:
 		var mesh=c.map.get_node("Buildings/B04/"+pair[1]); var parent=mesh.get_parent(); var original=mesh.transform
@@ -74,11 +78,29 @@ func restore():
 func initialize(event: String):
 	if event!="D2-02": return
 	var f=c.model.data.five_day
-	f.world["laundry"]={"ready_at":-1.0,"loaded_at":-1.0,"collected":false,"voice":false,"latched":false,"intruded":false,"called_at":-1.0,"echo_at":-1.0}
+	f.world["laundry"]={"taken":{},"ready_at":-1.0,"loaded_at":-1.0,"collected":false,"voice":false,"latched":false,"intruded":false,"called_at":-1.0,"echo_at":-1.0}
 	observed.clear(); listened.clear()
-	w.spawn_actor("laundry_admin",4,Space.point(c,"B04",Vector3(-45.27,.17,-70.98)),"counter")
+	w.spawn_actor("laundry_admin",4,Space.point(c,"B04",COUNTER),"counter")
 	f.world.actors.laundry_admin.skin="cast/psx/Character_35_Female"
 	w.set_door(BACK,false)
+
+func migrate(f: Dictionary):
+	var state=f.world.get("laundry",{})
+	if state.is_empty(): return
+	if not state.has("taken"):
+		state.taken={}
+		# The old dryer put a single operator underwater. Don't replay the
+		# room, undo a seated bolt or demand a new pickup after their return.
+		if f.event=="D2-02" and f.done.has("cloth"):
+			if f.world.has("backwash") or f.done.has("admin") or state.latched: f.done.coat=true
+			else: state.called_at=-1.; state.voice=false
+	var row=f.world.actors.get("laundry_admin",{})
+	if row.get("phase","") in ["exit","outside"]:
+		var at=Space.point(c,"B04",COUNTER)
+		row.phase="counter"; row.position=[at.x,at.y,at.z]; row.yaw=COUNTER_YAW; row.moving=false
+		var body=w.actors.get("laundry_admin")
+		if is_instance_valid(body): body.position=at; body.pursuit.stop(body)
+	if state.get("latched",false) and f.world.actors.has("laundry_shadow"): f.world.actors.laundry_shadow.phase="left"
 
 func try_glass(p):
 	var state=c.public.five_day.world.laundry
@@ -93,7 +115,7 @@ func knock(id: int):
 	var p=c.game.players.get(id)
 	var door=c.targets.get(Rhythm.GLASS)
 	if not is_instance_valid(p) or p.captured or p.lift_riding or p.monitor or p.revive_target!=0 or p.inventory.bag_open or p.inventory.busy(p): return
-	if not w.interaction.looking(p,door) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,door,2.2): return
+	if not w.interaction.looking(p,door) or not Items.aimed(p,door,2.2): return
 	if not Rhythm.record(data.five_day.world.laundry,float(data.total_time)): return
 	data.revision+=1
 	c.public=c.model.public_view()
@@ -110,11 +132,43 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if task=="admin" and (not state.voice or not seeing_admin(int(who.id))): return "看看柜台旁的管理员。"
 	if task=="voice" and (float(state.get("echo_at",-1))<0 or not listening(int(who.id)) or float(listened.get(str(c.member_tokens.get(int(who.id),"")),0))<ECHO_LENGTH): return "再听一会儿。"
 	if task=="latch" and c.game.players.values().any(func(p): return room_inside(p.global_position)): return "还有队员在员工间内，先退回公共区再扣闩。"
-	if task=="wedge":
-		var pivot=c.door_pivot(BACK)
-		if is_instance_valid(pivot) and absf(pivot.rotation.y)>.06: return "先等员工间门合实；移开门扇旁的阻挡物。"
-		if f.world.actors.laundry_admin.phase!="outside": return "管理员正在沿公共通道走向门口。"
+	if task=="coat" and not all_returned(state): return "每个人都得自己取衣。"
+	if task=="leave" and (not state.latched or not clear_exit()): return "还有人在洗衣房里。"
 	return ""
+
+func take_coat(who: Dictionary):
+	var p=c.game.players.get(int(who.id))
+	if not is_instance_valid(p) or p.monitor or p.lift_riding or p.inventory.busy(p) or p.inventory.bag_open or p.revive_target!=0: return
+	var washer=c.targets.five_laundry_washer
+	if who.station!="laundry_washer" or not w.interaction.looking(p,washer) or not Items.aimed(p,washer): return
+	w.air.start(w,p.peer_id)
+
+func all_returned(state: Dictionary) -> bool:
+	if not w.air.drums.is_empty() or c.game.players.is_empty(): return false
+	for id in c.game.players:
+		if not state.taken.has(c.member_tokens.get(id,"")): return false
+	return true
+
+func clear_exit() -> bool:
+	# Outside players need not stand on a marker. Leave room for the glass
+	# leaf to swing shut behind the last capsule, even if someone stops.
+	for p in c.game.players.values():
+		var at=Space.legacy(c,"B04",p.global_position-c.ORIGIN)
+		if at.y>3.6 or at.y< -1.: continue
+		if at.x> -53.6 and at.x< -39. and at.z> -79.1 and at.z<SILL.z+.36: return false
+		if absf(at.x-SILL.x)<1.3 and absf(at.z-SILL.z)<1.25: return false
+	return not c.game.players.is_empty()
+
+func complete(task: String,station: String):
+	var nearest=0
+	var distance=INF
+	var target=w.station_target(station)
+	for id in c.game.players:
+		var d=c.game.players[id].global_position.distance_squared_to(target.global_position)
+		if d>=distance: continue
+		nearest=id; distance=d
+	if nearest>0:
+		w.finish_task("D2-02",task,{"id":nearest,"online":c.game.players.keys(),"station":station,"token":c.member_tokens.get(nearest,""),"all_here":true})
 
 func can_slide(who: Dictionary) -> bool:
 	# One continuous pull closes the real leaf first. A blocked leaf or a
@@ -128,11 +182,19 @@ func effect(event: String,task: String,_who: Dictionary):
 		"ticket": w.set_door(FRONT,true)
 		"load": state.loaded_at=float(c.model.data.total_time); state.ready_at=float(c.model.data.total_time)+CYCLE_SECONDS
 		"cloth": state.collected=true
+		"coat":
+			state.returned_at=float(c.model.data.total_time)
+			var dry=not state.taken.values().has("wet")
+			f.world.backwash="dry" if dry else "wet"
+			var note="三扇门都钉着 04。只有挂白布的那扇没敲。我出来以后，白布还在门里。" if dry else "有扇门一直在敲。推开的时候，里面的人正用我的脸擦干手。"
+			w.Rules.evidence(c.model,"fourth_drum","洗衣房 · 未登记的负一层",note)
+			var tally="送洗 1 件。已领 %d 件。仍有 1 件待领。"%state.taken.size()
+			w.Rules.publish_story_sms(c.model,"D2-02/stub","04 号 · 取件回执",tally+("您有一件影子留在本机。" if dry else "您带走的不是自己的影子。"))
 		"voice": state.voice=true
 		"latch":
 			state.latched=true; w.set_door(BACK,false); w.set_door(FRONT,true)
-			f.world.actors.laundry_admin.phase="exit"
-		"wedge": w.set_door(FRONT,false)
+			if f.world.actors.has("laundry_shadow"): f.world.actors.laundry_shadow.phase="left"
+		"leave": w.set_door(FRONT,false)
 
 func door_intercept(id: int,key: String) -> bool:
 	if key!=BACK or not c.model.data.five_day.world.get("laundry",{}).get("latched",false): return false
@@ -156,25 +218,20 @@ func counter_yaw(body: Node3D) -> float:
 	if f.done.has("admin"): turn*=1.0-smoothstep(REACTION_RELEASE.x,REACTION_RELEASE.y,elapsed)
 	return lerp_angle(COUNTER_YAW,atan2(toward.x,toward.z),turn)
 
-func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
+func move(key: String,body: CharacterBody3D,_state: Dictionary,delta: float):
 	if key=="laundry_admin":
-		if state.phase=="counter": body.moving=false; body.rotation.y=counter_yaw(body)
-		elif state.phase=="exit":
-			body.travel_speed=1.4
-			var goal=c.ORIGIN+Space.point(c,"B04",Vector3(-47.25,.17,-67.25))
-			# Cross the short open front threshold outside the baked room island.
-			if Space.active(c): body.move_direct(goal,delta)
-			else: body.travel(c,goal,delta)
-			if body.position.distance_to(Space.point(c,"B04",Vector3(-47.25,.17,-67.25)))<.45: state.phase="outside"
-		elif state.phase=="outside": body.moving=false
-	else:
-		var target: Node3D=null
-		for p in c.game.players.values():
-			if room_inside(p.global_position) and body.pursuit.exposed(p): target=p; break
-		if not is_instance_valid(target): body.moving=false; return
-		var destination=target.global_position; destination.x=minf(destination.x,c.ORIGIN.x+Space.point(c,"B04",Vector3(-49,0,0)).x)
-		body.travel_speed=2.8; body.travel(c,destination,delta)
-		body.pursuit.present_target(c,body,target,1.4)
+		body.pursuit.stop(body)
+		body.rotation.y=counter_yaw(body)
+		return
+	var target: Node3D=null
+	for p in c.game.players.values():
+		if room_inside(p.global_position) and body.pursuit.exposed(p): target=p; break
+	if not is_instance_valid(target): body.pursuit.stop(body); return
+	var destination=target.global_position; destination.x=minf(destination.x,c.ORIGIN.x+Space.point(c,"B04",Vector3(-49,0,0)).x)
+	body.travel_speed=4.15
+	if body.near(destination,.55): body.pursuit.stop(body)
+	else: body.travel(c,destination,delta)
+	body.pursuit.present_target(c,body,target,1.4)
 
 func listening(id: int) -> bool:
 	var p=c.game.players.get(id); var door=w.station_target("laundry_back")
@@ -204,10 +261,22 @@ func tick(delta: float):
 	var f=c.model.data.five_day
 	if f.event!="D2-02" or not f.world.has("laundry"): return
 	var state=f.world.laundry; var now=float(c.model.data.total_time)
-	if float(state.ready_at)<0 or now<float(state.ready_at) or state.latched: return
+	if state.latched:
+		if clear_exit(): complete("leave","laundry_exit")
+		return
+	if float(state.ready_at)<0 or now<float(state.ready_at): return
+	if not state.intruded and c.game.players.values().any(func(p): return room_inside(p.global_position)):
+		state.intruded=true
+		w.spawn_actor("laundry_shadow",1,Space.point(c,"B04",Vector3(-51,.17,-74.6)),"threat")
+		f.world.actors.laundry_shadow.skin=f.world.actors.laundry_admin.skin
+		c.model.fact("five_laundry_escape","员工间门后","我看见了两个穿绿毛衣的人。柜台那个没动。")
+	# Wait for every resident to surface before speaking into the room.
+	if not f.done.has("coat"):
+		if f.done.has("cloth") and all_returned(state): complete("coat","laundry_washer")
+		return
 	var peers=c.game.players
 	if float(state.get("called_at",-1))<0:
-		if not peers.keys().any(listening): return
+		if now-float(state.get("returned_at",-1.))<.86 or not peers.keys().any(listening): return
 		state["called_at"]=now; state.voice=true; ambient("machine_stop")
 	# Let the player catch the contradiction first. Only play a reply to
 	# someone in earshot. A late arrival needs a real repeat, not silent time.
@@ -236,11 +305,6 @@ func tick(delta: float):
 			if float(listened.get(token,0))>=ECHO_LENGTH and w.Rules.available(c.model.data,w.Rules.find_task(c.model.data,"voice")):
 				w.finish_task("D2-02","voice",{"id":int(id),"online":peers.keys(),"station":"laundry_back","token":token,"all_here":false})
 				break
-	if state.voice and not state.latched and not state.intruded and c.game.players.values().any(func(p): return room_inside(p.global_position)):
-		state.intruded=true
-		w.spawn_actor("laundry_shadow",1,Space.point(c,"B04",Vector3(-51,.17,-74.6)),"threat")
-		f.world.actors.laundry_shadow.skin=f.world.actors.laundry_admin.skin
-		c.model.fact("five_laundry_escape","员工间门后","我看见了两个穿绿毛衣的人。柜台那个没动。")
 
 func hint(key: String) -> String:
 	var f=c.public.five_day
@@ -255,6 +319,11 @@ func hint(key: String) -> String:
 		var p=c.game.local_player
 		if p.inventory.equipped=="dirty_sheet": return "[ E ] 放入外套"
 		return "[ E ] 拿出外套" if p.inventory.amount("dirty_sheet",p)>0 else "让拿着外套的人来"
+	if key=="five_laundry_washer" and f.done.has("cloth") and not f.done.has("coat"):
+		var peer=c.game.local_player.peer_id
+		if Rhythm.claimed(c.public,peer): return Rhythm.instruction(c.public,peer)
+		if w.air.drawing()>=0.: return "滚筒还在转……"
+		return "[ E ] 取回我的外套"
 	if key=="five_laundry_dryer" and f.done.has("load") and not state.collected:
 		if Rhythm.running(c.public):
 			if tap_pending>=0. and float(c.public.total_time)-tap_pending<.2: return ""
@@ -281,6 +350,8 @@ func visuals(delta: float):
 		if not is_instance_valid(door): return
 		fittings=preload("res://scripts/campaign/laundry_fittings.gd").new()
 		w.root.add_child(fittings); fittings.setup(c,door)
+	var admin=w.actors.get("laundry_admin")
+	if is_instance_valid(admin) and not c.game.authority: admin.pursuit.stop(admin)
 	var shadow=w.actors.get("laundry_shadow")
 	if is_instance_valid(shadow):
 		# The same sweater and face, but just too tall for this doorway.
@@ -292,26 +363,30 @@ func visuals(delta: float):
 		if now-tap_pending<.36 and player.inventory.equipped=="none":
 			player.arm_motion.knock_at=fittings.strike
 		tap_pending=-1.
+	var draw=w.air.drawing()
 	var elapsed=now-float(state.loaded_at)
 	for key in panels:
 		var hinge=panels[key].hinge
 		var angle=0.
 		if f.event=="D2-02":
 			if key=="washer" and state.loaded_at>=0 and elapsed<.87: angle=1.09
+			if key=="washer" and fittings.offering and draw<1.09: angle=1.42
 			if key=="dryer" and state.loaded_at>=0 and now>=float(state.ready_at): angle=-1.46 if state.collected else -1.32
 			elif key=="dryer" and fittings.strike>=0.:
 				var age=now-fittings.strike-.10
 				if age>0. and age<.28: angle=.041*sin(age*62.)*exp(-age*14.)
-		hinge.rotation.y=move_toward(hinge.rotation.y,angle,delta*3.8)
-	machines.tick(now,state.loaded_at,state.ready_at,fittings.strike,state.collected)
+		var rate=11. if key=="washer" and draw>=1.09 else 3.8
+		hinge.rotation.y=move_toward(hinge.rotation.y,angle,delta*rate)
+	machines.tick(now,state.loaded_at,state.ready_at,fittings.strike,state.collected,draw)
 
 func dialogue(task: String) -> String:
 	match task:
 		"ticket": return "管理员：票给你，4号。外套放自助机，帆布就在旁边干衣机里。\n取衣票写明：4号自助机，无员工间领取流程。"
 		"load": return "玩家：帆布我等机器停了再取。\n4号机器开始最后一段运转。"
-		"cloth": return "机器停转。你从指定干衣机取回社区帆布；票号与机号相符。"
+		"cloth": return "帆布拿出来了。背后，04 号洗衣机的锁自己弹开了。"
+		"coat": return "衣领上缝着我的名字。刚伸手拿，整个人就被拽进去了。"
 		"admin": return "管理员一直在你看得见的柜台旁整理零钱。门后突然传来同样的声音：洗好了，进来拿吧。\n管理员抬头：谁在里面？"
 		"voice": return "员工间内：帆布我等机器停了再取。"
 		"latch": return "员工间门闩扣紧。敲击声从肩高的位置移到了贴近地面的位置。"
-		"wedge": return "管理员把门楔交给你：听见声音，也先看看人在哪儿。\n帆布和门楔已带出。屋内传来一声拖动。"
+		"leave": return "隔着玻璃门，柜台上的红零钱包还在她手里。"
 	return ""

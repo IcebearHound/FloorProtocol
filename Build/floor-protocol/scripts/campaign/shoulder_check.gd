@@ -93,7 +93,7 @@ func cue(p) -> bool:
 	if applied or rearm: return false
 	var c=p.game.campaign
 	var f=c.public.get("five_day",{})
-	if f.get("event","")=="D2-03":
+	if f.get("event","")=="D2-03" or (f.get("event","")=="D2-02" and f.done.has("latch")):
 		var trail=c.five_day.laundry.stride
 		if not is_instance_valid(trail.figure) or not trail.figure.visible or trail.seen_at>=0.: return false
 	elif f.get("event","")=="D2-04":

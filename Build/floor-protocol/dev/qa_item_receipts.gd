@@ -207,21 +207,22 @@ func run():
 	check(c.requests.size()==3 and c.requests[-1].action=="equip_item" and c.requests[-1].value=="dirty_sheet" and c.public.physical_items.bags[token].dirty_sheet==1,"coat shortcut uses original equip request and preserves stock until actual loading")
 	coat.pressed.emit(); check(c.requests.size()==3,"closed laundry receipt cannot repeat an old equip callback")
 	c.close_panel()
-	var fuel_items=["portable_power","tester","strap","alley_module"]
+	var fuel_items=["portable_power","tester","strap","alley_module","wedge"]
 	var fuel_rows=[]; var fuel_textures=[]
 	for fuel_item in fuel_items:
-		c.public.physical_items.bags[token][fuel_item]=1; fuel_rows.append({"key":fuel_item,"count":1})
+		var quantity=2 if fuel_item=="wedge" else 1
+		c.public.physical_items.bags[token][fuel_item]=quantity; fuel_rows.append({"key":fuel_item,"count":quantity})
 		var texture=Intro.Catalog.icon(fuel_item)
 		check(texture!=null and texture.get_width()>0 and texture.get_height()>0 and texture.resource_path=="res://assets/phone/icons/five_"+fuel_item+".res","fuel item loads its actual prop texture: "+fuel_item)
 		fuel_textures.append(texture)
-	check(fuel_textures.size()==4 and fuel_textures.all(func(texture): return fuel_textures.count(texture)==1),"all four fuel tools have different prop icons")
+	check(fuel_textures.size()==5 and fuel_textures.all(func(texture): return fuel_textures.count(texture)==1),"all five fuel tools have different prop icons")
 	check(Intro.description("portable_power",c.public).contains("屋内工作台") and Intro.description("alley_module",c.public).contains("断路检查") and Intro.description("tester",c.public).contains("测试接点"),"fuel receipt explains actual home charging and prepared alley work")
 	check(Intro.description("dirty_sheet",c.public).contains("按 E 放进去") and not Intro.description("dirty_sheet",c.public).contains("保留取衣票"),"coat instruction does not promise to retain the ticket consumed by loading")
 	var fuel_before=c.public.duplicate(true); intro.pending=fuel_rows.duplicate(true); intro.tick()
-	check(intro.current.get("entries",[]).size()==4,"all original fuel supplies share one acquisition receipt")
+	check(intro.current.get("entries",[]).size()==5,"the tools and both wedges share one acquisition receipt")
 	await capture("fuel")
 	check(c.panel.size.x<=728 and c.panel.size.y<=350 and scroll.get_global_rect().grow(1.).encloses(intro.receipt_dismiss.get_global_rect()),"the entire tray fits without scrolling")
-	check(c.panel_body.find_children("ItemIntroDismiss","Button",true,false).size()==1,"one stow for a four-tool acquisition")
+	check(c.panel_body.find_children("ItemIntroDismiss","Button",true,false).size()==1,"one stow for the five types of supplies")
 	for fuel_item in fuel_items:
 		if not c.panel.visible:
 			intro.shown.clear(); intro.pending=fuel_rows.duplicate(true); intro.tick()

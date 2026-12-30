@@ -1,8 +1,7 @@
 extends "res://scripts/campaign/linen_grip.gd"
-## Only the real attendant carries the check, change and two rubber stops.
+## Only the real attendant carries the check and loose change.
 ## Everything is posed in her +Z frame, after locomotion. None of these
 ## props are targets, and none advance the task or start a voice.
-const Assets=preload("res://scripts/campaign/five_day_assets.gd")
 const Coat=preload("res://scripts/laundry_coat.gd")
 const DETAIL="res://assets/cast_detail/35_Female.res"
 # Measured in the original Character_35_Female skin: local +Z out of the
@@ -25,7 +24,6 @@ var lid: MeshInstance3D
 var token: MeshInstance3D
 var coat: Node3D
 var ticket: MeshInstance3D
-var stops: Node3D
 var head=-1
 var chest=-1
 var phase=""
@@ -36,9 +34,6 @@ var echo=0.
 var fold=0.
 var lift=0.
 var issued=0.
-var leave=0.
-var offer=0.
-var release=0.
 var nod=0.
 var answering=0.
 var solved=false
@@ -78,8 +73,8 @@ class Purse extends "res://scripts/campaign/casting_surface.gd":
 static func follow(previous,body,view: Dictionary,nearby: bool,audio=null):
 	var f=view.five_day
 	var row=f.world.actors.get("laundry_admin",{})
-	var show=nearby and is_instance_valid(body) and row.get("phase","") in ["counter","exit","outside"]
-	show=show and (f.event=="D2-02" or (f.event=="D2-03" and row.phase=="outside"))
+	var show=nearby and is_instance_valid(body) and row.get("phase","")=="counter"
+	show=show and (f.event=="D2-02" or (f.event=="D2-03" and not f.done.has("register")))
 	if is_instance_valid(previous) and (not show or previous.rig!=body.avatar.skeleton):
 		previous.retire(); previous=null
 	if not show or not is_instance_valid(body.avatar.skeleton): return null
@@ -94,14 +89,13 @@ static func follow(previous,body,view: Dictionary,nearby: bool,audio=null):
 		if is_instance_valid(voice) and voice.active and voice.player.playing:
 			var playhead=voice.player.get_playback_position()
 			previous.answering=smoothstep(.03,.21,playhead)*(1.-smoothstep(.28,.63,playhead))
-	previous.read(f,str(row.phase),float(view.total_time))
+	previous.read(f,float(view.total_time))
 	return previous
 
 func attach(avatar):
 	bind(avatar); name="LaundryService04"
 	# The fitted garment shares these binds, not the mitten's finger pads.
-	# Seat the case on the heel and fingertips; split the two stops across
-	# the pads of adjacent fingers. Measure once per skin, not every frame.
+	# Seat the case on the heel and fingertips. Measure once per skin.
 	for skin in avatar.model.find_children("*","MeshInstance3D",true,false):
 		if not skin.skin or not skin.mesh or skin.get_node_or_null(skin.skeleton)!=rig: continue
 		if skin.mesh.resource_path==DETAIL:
@@ -131,9 +125,6 @@ func attach(avatar):
 	# Peel the actual printed slip from the folded coat, not a second copy.
 	coat=Coat.create(); props.add_child(coat)
 	ticket=coat.get_node("Washer04"); ticket.reparent(props,false)
-	stops=Node3D.new(); stops.name="DoorStops"; props.add_child(stops)
-	for side in [-1.,1.]:
-		var wedge=Assets.instantiate("door_wedge"); stops.add_child(wedge); wedge.position.x=.028*side
 	rig.skeleton_updated.connect(fasten)
 
 func retire():
@@ -142,9 +133,9 @@ func retire():
 	if is_instance_valid(props): props.hide(); props.queue_free()
 	queue_free()
 
-func read(f: Dictionary,where: String,now: float):
+func read(f: Dictionary,now: float):
 	var state=f.world.laundry
-	var next="released" if f.event!="D2-02" else where if where!="counter" else "count" if f.done.has("ticket") else "ticket"
+	var next="ticket" if f.event=="D2-02" and not f.done.has("ticket") else "count"
 	if next!=phase:
 		# A fresh client starts in the already established pose; never replay
 		# a handover, including the single frame after a checkpoint reload.
@@ -155,10 +146,7 @@ func read(f: Dictionary,where: String,now: float):
 	var reply=float(state.get("echo_at",-1.))
 	var heard=now-call if call>=0. else -1.
 	var repeated=now-reply if reply>=0. else -1.
-	issued=0. if phase=="ticket" else smoothstep(.09,.79,age) if phase=="count" else 1.
-	leave=smoothstep(0.,.53,age) if phase=="exit" else 1. if phase in ["outside","released"] else 0.
-	offer=smoothstep(.02,.52,age) if phase=="outside" else 1. if phase=="released" else 0.
-	release=smoothstep(.12,.95,age) if phase=="released" else 0.
+	issued=0. if phase=="ticket" else smoothstep(.09,.79,age)
 	startled=smoothstep(.09,.56,heard)
 	fold=smoothstep(.27,.82,heard)
 	echo=smoothstep(.12,.34,repeated)*(1.-smoothstep(.59,1.42,repeated))
@@ -166,11 +154,10 @@ func read(f: Dictionary,where: String,now: float):
 	var stroke=fposmod(minf(now,call+.08) if call>=0. else now,2.76)
 	shift=smoothstep(.07,.68,stroke)*(1.-smoothstep(1.43,2.15,stroke))
 	lift=sin(shift*PI)
-	var open=smoothstep(.05,.62,issued)*(1.-fold)*(1.-leave)
+	var open=smoothstep(.05,.62,issued)*(1.-fold)
 	lid.rotation.x=-1.91*open
 	token.position=Vector3(-.049+.055*shift,.01955,.018)
 	coat.visible=phase=="ticket"; ticket.visible=coat.visible
-	stops.visible=phase=="outside" or (phase=="exit" and leave>.93)
 
 func palm(normal: Vector3,along: Vector3) -> Basis:
 	var axis=along.normalized()
@@ -192,7 +179,7 @@ func reach(side: String,pose: Transform3D,curl: float):
 	if fitted and side=="right":
 		# Let the elbow open as the fingers approach across the tray. A
 		# straight-ahead elbow would fold this wrist past a right angle.
-		var elbow_out=Vector3(-.65,-1.,-.18).lerp(Vector3(-1.,-.15,-.18),issued*(1.-leave))
+		var elbow_out=Vector3(-.65,-1.,-.18).lerp(Vector3(-1.,-.15,-.18),issued)
 		bend(arm.arm,arm.forearm,arm.hand,target,actor.global_basis*elbow_out)
 		hand_error=maxf(hand_error,world_pose(arm.hand).origin.distance_to(target))
 	else:
@@ -214,8 +201,8 @@ func reach(side: String,pose: Transform3D,curl: float):
 func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(props) or not chains.has_all(["left","right"]): return
 	hand_error=0.
-	var work=issued*(1.-startled)*(1.-leave)
-	var hold=startled*(1.-leave)
+	var work=issued*(1.-startled)
+	var hold=startled
 	var axis=actor.global_basis.orthonormalized()
 	var breath=.007*sin(actor.clock*2.7)
 	var tilt=.064*work-.047*nod-.031*echo
@@ -223,15 +210,14 @@ func _process_modification_with_delta(_delta: float):
 	var look=Basis.from_euler(Vector3(.388*work-.064*nod+.046*hold+.074*echo+.077*answering,.068*work-.068*nod,-.092*hold-.07*echo))
 	orient(head,axis*look*axis.inverse()*world_pose(head).basis.orthonormalized())
 	# Left hand: support the folded coat over the closed purse, raise the
-	# purse as the voice comes through the partition, tuck it in to walk.
+	# purse as the voice comes through the partition.
 	var center=Vector3(.124,1.239,.333).lerp(Vector3(.033,1.245,.276),issued)
-	center=center.lerp(Vector3(.042,1.315,.27),startled).lerp(Vector3(.144,1.186,.211),leave)
+	center=center.lerp(Vector3(.042,1.315,.27),startled)
 	center.y+=breath+.018*nod+.014*echo
 	var base=Basis.from_euler(Vector3(.06+.155*work-.13*hold,-.065,.054*hold))
 	var under=base*palm(Vector3.UP,Vector3(-.49,0,.872))
 	reach("left",Transform3D(under*supporting,center-under*support),.075)
 	solved=true
-	if release>=1.: return
 	var paper=Basis(Vector3.RIGHT,.31)*palm(Vector3.UP,Vector3.BACK)
 	var right=Transform3D(paper*receiving,Vector3(-.14,1.31+breath,.368)-paper*receipt)
 	# Stop on this very coin at the first call. The withdrawing fingers
@@ -249,18 +235,7 @@ func _process_modification_with_delta(_delta: float):
 		# thumb forward over the rim before the flap swings past it.
 		right.origin+=base*Vector3(0,.018,.034)*sin(PI*startled)
 	right.origin+=Vector3(-.072,.091,.044)*sin(PI*fold)
-	var waiting=palm(Vector3.UP,Vector3(.34,.044,.939))
-	var carry=Transform3D(waiting*receiving,Vector3(-.18,1.115,.181)-waiting*receipt)
-	var handout=Transform3D(paper*receiving,Vector3(-.133,1.287,.382)-paper*receipt)
-	right=turn_over(right,carry,leave).interpolate_with(handout,offer)
-	right.origin+=Vector3(-.158,.135,.045)*sin(PI*leave)
-	var original={}
-	if release>0.:
-		for bone in [chains.right.arm,chains.right.forearm,chains.right.hand,chains.right.tip]:
-			if bone>=0: original[bone]=rig.get_bone_pose_rotation(bone)
-	reach("right",right,-.285*(1.-issued+leave))
-	for bone in original:
-		rig.set_bone_pose_rotation(bone,rig.get_bone_pose_rotation(bone).slerp(original[bone],release))
+	reach("right",right,-.285*(1.-issued))
 
 func fasten():
 	# Only the final, actually skinned wrists may carry the objects.
@@ -275,5 +250,4 @@ func fasten():
 		coat.global_transform=wallet.global_transform.translated_local(Vector3(0,.078,0))
 		var print_face=Basis(right.z,right.x,right.y)
 		ticket.global_transform=Transform3D(print_face.scaled(Vector3.ONE*1.92),b.origin+right*receipt)
-	if stops.visible: stops.global_transform=Transform3D(Basis(right.z,right.x,right.y),b.origin+right*receipt)
 	props.show()

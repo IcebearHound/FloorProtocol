@@ -95,16 +95,17 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("ask"): return ["核对上门快递","他知道你买了什么。\n先别急，订单上还有单号。"]
 			return ["谁来送货","昨天盼着摄像头快点到。\n今天，得先认清送货的人。"]
 		"D2-02":
-			if d.has("latch"): return ["离开洗衣房","门闩扣好了。\n管理员在等你一起出去。"]
+			if d.has("latch"): return ["离开洗衣房","正门开了。\n别替里面的人开门。"]
 			if d.has("voice"): return ["封住员工间","「帆布我等机器停了再取。」\n这话刚才只有你说过。"]
 			if d.has("admin"): return ["听清门后的声音","管理员就在柜台。\n刚才是谁叫你进去的？"]
-			if d.has("cloth"): return ["找到管理员","内间有人叫你进去取衣服。\n票是柜台那位给你的。"]
+			if d.has("coat"): return ["找到管理员","衣服都取完了。\n怎么还有一件？"]
+			if d.has("cloth"): return ["取回外套","04 号洗衣机自己开了。\n衣领上缝着你的名字。"]
 			if d.has("load"): return ["取走帆布","外套在洗。另一边的干衣机\n也贴着 04。"]
 			if d.has("ticket"): return ["认准 04 号","湿外套要洗，帆布要带走。\n两台机器用的是同一个号。"]
 			return ["洗衣房的托付","社区请你帮忙洗件外套，\n再把一块干净帆布带回家。"]
 		"D2-03":
 			if d.has("power"): return ["带电源回家","提手下面粘着一条胶带：\n「铃一响，就别出脚步声。」"]
-			if d.has("isolate"): return ["回窗口取电源","托盘推出来了。老周的测电笔\n和备用模块也装在里面。"]
+			if d.has("isolate"): return ["回窗口取电源","托盘推出来了。老周的工具和\n两枚门楔也在里面。"]
 			if d.has("rollcall") or Rules.Forecourt.precleared(f):
 				if f.get("world",{}).get("fuel",{}).get("obstructed",false): return ["闸停了","闸下的人先退到黄线外。\n里面的人沿车身从北口出来。"]
 				if Rules.Forecourt.attendant(f): return ["值班员在关闸","「是我喊的。可那是一点半啊。」\n身后的钟已经两点了。"]

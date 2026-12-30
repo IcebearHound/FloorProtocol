@@ -13,6 +13,12 @@ var stalker=preload("res://scripts/campaign/rain_stalker.gd").new()
 var delivery=preload("res://scripts/campaign/return_receipt.gd").new()
 var other=preload("res://scripts/campaign/other_resident.gd").new()
 var lost=preload("res://scripts/campaign/lost_party.gd").new()
+# Only the intake blocks the physical porthole. Once through the seal,
+# each resident gets a separate clock, choice and private first-person view.
+const Items=preload("res://scripts/campaign/physical_items.gd")
+var drums={}
+var captives={}
+var poses={}
 var dip={}
 var occupant
 var stage: Stage
@@ -26,7 +32,7 @@ var age=0.
 func snapshot() -> Dictionary:
 	var live={}
 	if not lost.paths.is_empty(): live.lost=lost.snapshot()
-	if not dip.is_empty(): live.dip=dip
+	if not drums.is_empty(): live.drums=drums
 	if not storm.front.is_empty(): live.front=storm.front
 	if not wake.wave.is_empty(): live.wave=wake.wave
 	if not stalker.row.is_empty(): live.trail=stalker.row
@@ -77,49 +83,126 @@ func reset():
 	delivery.reset()
 	clear_frontage()
 	clear_circuit()
-	end_dip()
+	clear_drums()
 	if is_instance_valid(glance): glance.retire()
 	glance=null
 
-func hold(p):
-	if p==occupant: return
-	occupant=p
-	p.submerged=true
-	p.impact.pin(p)
+func clear_drums():
+	for id in captives.keys(): release(id)
+	for id in poses.keys(): restore_pose(id)
+	drums={}
+	end_dip()
+
+func release(id: int):
+	if captives.has(id):
+		var p=captives[id].player
+		if is_instance_valid(p): p.submerged=false
+		captives.erase(id)
+	if dip.get("id")==id: end_dip()
+	drums.erase(id)
+	restore_pose(id)
+
+func drawing_id() -> int:
+	for row in drums.values():
+		if row.t<Stage.INTAKE: return row.id
+	return 0
+
+func drawing() -> float:
+	var id=drawing_id()
+	return drums[id].t if id else -1.
 
 func start(w,id: int):
 	var c=w.c
 	var f=c.model.data.five_day
 	var p=c.game.players.get(id)
-	if not c.game.authority or not dip.is_empty() or f.event!="D2-02" or f.world.has("backwash") or not f.done.has("cloth"): return
-	if not is_instance_valid(p) or p.downed or p.traversing or p.restrained(): return
-	dip={"id":id,"dry":posmod(int(c.model.data.get("seed",0))+int(c.model.data.total_time),3),"t":0.,"choice":-1,"at":-1.}
+	if not c.game.authority or f.event!="D2-02" or f.done.has("coat") or not f.done.has("cloth"): return
+	if not is_instance_valid(p) or p.downed or p.traversing or p.restrained() or drawing()>=0.: return
+	var owner=str(c.member_tokens.get(id,""))
+	if owner.length()!=64 or f.world.laundry.taken.has(owner) or drums.has(id): return
+	for seat in captives.values():
+		if seat.owner==owner: return
+	drums[id]={"id":id,"dry":posmod(int(c.model.data.get("seed",0))+int(c.model.data.total_time)+id,3),"t":0.,"choice":-1,"at":-1.}
+	captives[id]={"player":p,"owner":owner}
 	c.vitals.cancel(id)
 	w.inputs.erase(id)
-	if p.local: w.clear_hold_attempt()
-	hold(p)
+	if p.local:
+		w.clear_hold_attempt()
+		dip=drums[id]
+		occupant=p
+	p.submerged=true
+	p.impact.pin(p)
+	c.sync_state(true)
 
 func receive(w):
 	var c=w.c
 	if c.game.authority: return
 	lost.receive(w)
-	var row=c.public.get("inbreath",{}).get("dip",{})
+	if c.failure or c.public.get("five_day",{}).get("event","")!="D2-02":
+		if not drums.is_empty(): clear_drums()
+		return
+	drums=c.public.get("inbreath",{}).get("drums",{})
+	for id in poses.keys():
+		if not drums.has(id): restore_pose(id)
 	var p=c.game.local_player
-	if not is_instance_valid(p) or int(row.get("id",-1))!=p.peer_id or c.failure or p.downed or c.public.get("five_day",{}).get("event","")!="D2-02":
+	if not is_instance_valid(p) or p.downed or not drums.has(p.peer_id):
 		if not dip.is_empty(): end_dip()
 		return
-	if dip.is_empty(): w.clear_hold_attempt()
-	dip=row
-	hold(p)
+	if p!=occupant or dip.is_empty():
+		end_dip()
+		w.clear_hold_attempt()
+		occupant=p
+		p.submerged=true
+		p.impact.pin(p)
+	dip=drums[p.peer_id]
+
+func owns(c,id: int) -> bool:
+	if not captives.has(id): return false
+	var seat=captives[id]
+	return is_instance_valid(seat.player) and c.game.players.get(id)==seat.player and c.member_tokens.get(id)==seat.owner and not seat.player.downed
 
 func choose(w,id: int,value: String):
 	var c=w.c
-	if not c.game.authority or not c.active or c.paused or c.failure or not c.game.players.has(id): return
-	if dip.get("id")!=id or dip.choice!=-1 or dip.t<Stage.FALL or dip.t>=Stage.LIMIT: return
-	if c.model.data.five_day.event!="D2-02" or c.game.players[id]!=occupant or value not in ["0","1","2"]: return
-	dip.choice=int(value)
-	dip.at=dip.t
+	if not c.game.authority or not c.active or c.paused or c.failure or not owns(c,id): return
+	var row=drums[id]
+	if row.choice!=-1 or row.t<Stage.FALL or row.t>=Stage.LIMIT: return
+	if c.model.data.five_day.event!="D2-02" or value not in ["0","1","2"]: return
+	row.choice=int(value)
+	row.at=row.t
 	c.sync_state(true)
+
+# The capsule stays pinned in the aisle. Move only the skin through the
+# gasket; late viewers see an empty aisle, never another resident's overlay.
+func restore_pose(id: int):
+	if not poses.has(id): return
+	var pose=poses[id]
+	if is_instance_valid(pose.avatar): pose.avatar.transform=pose.start
+	poses.erase(id)
+
+func pose(p,delta: float) -> bool:
+	var id=p.peer_id
+	if not drums.has(id) or p.downed or not is_instance_valid(p.avatar):
+		restore_pose(id)
+		return false
+	var machine=p.game.campaign.five_day.laundry.machines
+	if not is_instance_valid(machine) or not machine.stations.has("washer"): return false
+	var row=drums[id]
+	if not poses.has(id) or poses[id].avatar!=p.avatar:
+		restore_pose(id)
+		poses[id]={"avatar":p.avatar,"start":p.avatar.transform,"age":row.t}
+	var shot=poses[id]
+	shot.age=row.t if p.game.authority else clampf(shot.age+delta,row.t,row.t+.14)
+	var bend=smoothstep(.14,.83,shot.age)
+	var drag=smoothstep(.56,1.24,shot.age)
+	var portal=machine.global_transform*machine.socket()
+	var frame=portal.orthonormalized()
+	var reach=frame*Vector3(0.,-.09,1.49-1.68*drag)
+	var roll=Basis(Vector3.RIGHT,-PI*.53)*Basis(Vector3.UP,PI)
+	var goal=Transform3D(frame.basis*roll,reach)
+	var start=p.global_transform*shot.start
+	var at=start.interpolate_with(goal,bend)
+	at.basis=at.basis.scaled(Vector3.ONE*lerpf(1.,.012,drag))
+	p.avatar.global_transform=at
+	return true
 
 func input(c,event: InputEvent):
 	if dip.is_empty() or dip.choice!=-1 or dip.t<Stage.FALL or c.game.ui_block: return
@@ -164,26 +247,36 @@ func tick(w,delta: float):
 	storm.tick(w,minf(delta,.1))
 	wake.tick(w,minf(delta,.1))
 	stalker.tick(w,minf(delta,.1))
-	if dip.is_empty(): return
+	if drums.is_empty(): return
 	var c=w.c
 	var f=c.model.data.five_day
-	if not is_instance_valid(occupant) or c.game.players.get(dip.id)!=occupant or occupant.downed or f.event!="D2-02" or f.failed:
-		end_dip()
+	if f.event!="D2-02" or f.failed:
+		clear_drums()
 		return
-	dip.t+=delta
-	if dip.choice<0 and dip.t>=Stage.LIMIT:
-		dip.choice=(int(dip.dry)+1)%3
-		dip.at=dip.t
-	if dip.choice<0 or dip.t-dip.at<Stage.THROUGH: return
-	var p=occupant
-	var dry=dip.choice==dip.dry
-	end_dip()
-	f.world["backwash"]="dry" if dry else "wet"
-	var note="三扇门都钉着 04。只有挂白布的那扇没敲。我出来以后，白布还在门里。" if dry else "我听见敲门声，推开门。里面的人用我的脸擦干了手。"
-	w.Rules.evidence(c.model,"fourth_drum","洗衣房 · 未登记的负一层",note)
-	w.Rules.publish_story_sms(c.model,"D2-02/stub","04 号 · 取件回执","取件成功。您有一件影子留在本机。" if dry else "取件成功。您带走的不是自己的影子。")
-	if not dry: c.vitals.damage(p,minf(9.,maxf(0.,p.health-1.)),"",{"kind":"drain"})
-	w.commit()
+	for id in drums.keys():
+		if not owns(c,id):
+			release(id)
+			c.sync_state(true)
+			continue
+		var row=drums[id]
+		row.t+=delta
+		if row.choice<0 and row.t>=Stage.LIMIT:
+			row.choice=(int(row.dry)+1)%3
+			row.at=row.t
+		if row.choice<0 or row.t-row.at<Stage.THROUGH: continue
+		var p=captives[id].player
+		var owner=captives[id].owner
+		var dry=row.choice==row.dry
+		release(id)
+		if f.world.laundry.taken.has(owner): continue
+		f.world.laundry.taken[owner]="dry" if dry else "wet"
+		var kit=Items.bag(c.model.data,owner)
+		kit.returned_coat=int(kit.get("returned_coat",0))+1
+		if not dry: c.vitals.damage(p,minf(9.,maxf(0.,p.health-1.)),"",{"kind":"drain"})
+		# Commit the item and the claim together, even while another person
+		# is still under water. Pending pulls never enter a save file.
+		w.commit()
+		c.introduce_items(id,[{"key":"returned_coat","count":1}])
 
 func veil(c):
 	lost.veil(c)
@@ -248,7 +341,7 @@ func present(w,delta: float):
 	if not is_instance_valid(stage):
 		stage=Stage.new()
 		p.add_child(stage)
-		stage.install(dip.dry)
+		stage.install(dip.dry,p.name_tag,p.arm_motion.hand.finish)
 		pad=is_instance_valid(c.game.field_pad) and Input.get_connected_joypads().size()>0
 		age=dip.t
 	veil(c)

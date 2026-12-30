@@ -114,7 +114,7 @@ static func icon(key: String) -> Texture2D:
 	var survival=survival_icon(key)
 	if survival!=null: return survival
 	if key=="upgrades": key="parts"
-	var name="key" if key.ends_with("_key") else {"dirty_sheet":"dirty_laundry","laundry_ticket":"tasks","clinic_crate":"parcel"}.get(key,DEFINITIONS.get(key,{}).get("icon",key))
+	var name="key" if key.ends_with("_key") else {"dirty_sheet":"dirty_laundry","returned_coat":"dirty_laundry","laundry_ticket":"tasks","clinic_crate":"parcel"}.get(key,DEFINITIONS.get(key,{}).get("icon",key))
 	if icon_cache.has(name): return icon_cache[name]
 	if name=="food":
 		var atlas=AtlasTexture.new(); atlas.atlas=load("res://assets/phone/food_sheet.png"); atlas.region=Rect2(0,0,48,48); icon_cache[name]=atlas; return atlas

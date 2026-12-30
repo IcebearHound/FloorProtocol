@@ -1,5 +1,5 @@
 extends RefCounted
-## One sliding transfer pan for the four D2-03 grants. Distances are
+## One sliding transfer pan for the D2-03 service kit. Distances are
 ## in the +Z customer frame of the actual sash, in both street layouts.
 const SILL=preload("res://scripts/campaign/fuel_service_window.gd").SILL
 const Assets=preload("res://scripts/campaign/five_day_assets.gd")
@@ -16,6 +16,7 @@ var base: Node3D
 var pan: MeshInstance3D
 var remote: Node3D
 var loadout: Node3D
+var wedges=[]
 var duty
 var sent=-INF
 var taken=-INF
@@ -81,13 +82,21 @@ func mount(parent: Node3D,at: Vector3):
 	for pair in [["portable_power",Vector3(-.264,0,-.052)],
 			["power_tester",Vector3(.014,.004,-.057)],
 			["fixed_strap",Vector3(-.277,.05,.133)],
-			["lighting_module",Vector3(.164,0,.051)]]:
+			["lighting_module",Vector3(.164,0,.072)]]:
 		var part=Assets.instantiate(pair[0])
 		part.name=pair[0]
 		if pair[0]=="portable_power": part.rotation.y=PI
 		if pair[0]=="lighting_module":
 			preload("res://scripts/campaign/alley_switchgear.gd").new().cartridge(part,false)
 		part.position=pair[1]; loadout.add_child(part)
+	# Both stops lie on the deck behind the spare, clear of the tester's
+	# leads. Keep the pull loops inside the back lip of the sliding tray.
+	for x in [.137,.198]:
+		var stop=Assets.instantiate("door_wedge")
+		stop.name="DoorStop"+str(wedges.size()+1)
+		stop.scale.z=.92; stop.position=Vector3(x,0.,-.116)
+		loadout.add_child(stop)
+		wedges.append(stop)
 	base.hide()
 
 func dismiss():
@@ -143,6 +152,8 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 		pan.position.z=lerpf(start,HOME,smoothstep(.27,.92,time))
 	else:
 		loadout.show()
+		var include_pair=not f.get("items",{}).get("wedge",false)
+		for stop in wedges: stop.visible=include_pair
 		pan.position.z=lerpf(HOME,OFFER,smoothstep(.07,SLIDE_TIME,now-sent)) if sent!=-INF else HOME
 	# The slide includes its own end stop. Start it under the attendant's
 	# push, not at dialogue end or when a remote player receives the item.

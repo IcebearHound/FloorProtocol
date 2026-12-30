@@ -174,15 +174,28 @@ func laundry():
 	key(KEY_E)
 	await step(5)
 	print("INBREATH_CLOTH ",c.public.five_day.done," ui=",game.ui_block," submerged=",p.submerged)
-	if not check(p.submerged and c.public.five_day.done.has("cloth"),"collecting the cloth drops only the operator"): return
+	if not check(not p.submerged and c.public.five_day.done.has("cloth"),"canvas alone does not pull the operator"): return
+	await face(w.station_target("laundry_washer").global_position)
+	await step(26)
+	if not check(c.aim()=="five_laundry_washer","turn back to actual washing machine"): return
+	await take("own-coat")
+	key(KEY_E)
+	await step(5)
+	if not check(p.submerged and not c.public.five_day.done.has("coat"),"pull begins on the named coat"): return
 	var last=Vector2(p.yaw,p.pitch)
 	var origin=p.position
-	await step(44)
+	await step(39)
+	await take("wrist")
+	await step(52)
+	await take("face")
+	await step(64)
 	await take("drop")
 	p.apply_mouse_look(Vector2(339,144))
 	key(KEY_E)
 	if not check(w.air.dip.get("choice")==-1,"early push blocked"): return
-	await step(142)
+	for i in 240:
+		if w.air.dip.t>=w.air.Stage.FALL+.7: break
+		await step()
 	await take("bank-below")
 	check(Vector2(p.yaw,p.pitch)==last and origin.distance_to(p.position)<.07,"world body and aim held in place")
 	if w.air.dip.dry==0: key(KEY_A)
@@ -192,13 +205,14 @@ func laundry():
 	await step(100)
 	await take("wake")
 	check(c.public.five_day.world.get("backwash","")=="dry","silent hatch answered")
-	check(not p.restrained() and p.position.distance_to(start)<.25 and not is_instance_valid(w.air.stage),"room retired, feet at dryer")
+	check(not p.restrained() and p.position.distance_to(start)<.25 and not is_instance_valid(w.air.stage),"room retired, feet back in the aisle")
+	check(p.inventory.amount("returned_coat",p)==1 and c.public.five_day.done.has("coat"),"the owner receives the returned coat")
 	check(w.Rules.valid(c.model.data.five_day),"story still validates")
 	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
 	var saved=c.model.save_game() and copy.load_game(c.model.save_path)
 	check(saved and copy.data.five_day.world.get("backwash","")=="dry" and not copy.data.has("inbreath"),"save reopens on the dry side with no live hold")
 	await face(w.actors.laundry_admin.global_position+Vector3.UP*1.51)
-	await step(65)
+	await step(105)
 	check(c.public.five_day.done.has("admin"),"counter observation resumes")
 
 func alley():

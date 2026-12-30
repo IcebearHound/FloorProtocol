@@ -1,5 +1,5 @@
 extends SceneTree
-## Real Character_09 skin, service sash and four authored grants; no street,
+## Real Character_09 skin, service sash and six authored tools; no street,
 ## save, network, or sound playback. FLOOR_PROTOCOL_QA_DIR enables stills.
 const Actor=preload("res://scripts/campaign/five_day_actor.gd")
 const Fuel=preload("res://scripts/campaign/five_day_fuel.gd")
@@ -113,7 +113,7 @@ func outline(part: Node3D) -> AABB:
 
 func fit():
 	var boxes=[]
-	check(rack.loadout.get_child_count()==4,"one set of four originals")
+	check(rack.loadout.get_child_count()==6 and rack.wedges.size()==2,"four original tools plus both rubber stops")
 	for part in rack.loadout.get_children():
 		var box=outline(part)
 		print(part.name," ",box)
@@ -241,6 +241,8 @@ func exercise(detail: bool):
 	f.done.power=true
 	for item in ["portable_power","tester","strap","alley_module"]:
 		check(Items.owned(view,4).get(item)==1 and not Items.owned(view,1).has(item),item+" granted to the recipient alone")
+	check(Items.owned(view,4).get("wedge")==2 and not Items.owned(view,1).has("wedge"),"the two wedges arrive with Zhou's tools")
+	check(not Items.grants(view,"D2-03/power").has("wedge"),"no duplicate pair in an old save with wedges already in custody")
 	player.item="portable_power"
 	var front=0.
 	var copies=0

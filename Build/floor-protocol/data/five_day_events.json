@@ -654,11 +654,21 @@
           "mode": "interact"
         },
         {
+          "id": "coat",
+          "station": "laundry_washer",
+          "title": "从 04 号洗衣机取回自己的外套",
+          "needs": [
+            "cloth"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
           "id": "admin",
           "station": "laundry_counter",
           "title": "回头看柜台",
           "needs": [
-            "cloth"
+            "coat"
           ],
           "required": true,
           "mode": "interact"
@@ -685,9 +695,9 @@
           "seconds": 2
         },
         {
-          "id": "wedge",
+          "id": "leave",
           "station": "laundry_exit",
-          "title": "跟她出门，接过门楔",
+          "title": "从正门走出洗衣房",
           "needs": [
             "latch"
           ],

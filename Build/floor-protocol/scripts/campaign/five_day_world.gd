@@ -421,6 +421,8 @@ func tasks_for(key: String) -> Array:
 	if (c.public.five_day.event in preparation.sleep.NIGHTS or c.public.five_day.event=="D4-03") and key in preparation.sleep.BEDS: key="bed"
 	for task in Rules.available_rows(c.public):
 		if task.station in phone.STATIONS: continue
+		if task.id=="coat" and c.public.five_day.event=="D2-02":
+			if not is_instance_valid(c.game.local_player) or air.drawing_id()!=0 or laundry.Rhythm.claimed(c.public,c.game.local_player.peer_id): continue
 		if c.public.five_day.event=="D5-04" and task.id=="bar":
 			var brace=c.public.five_day.world.get("hatch_brace",{})
 			if brace.get("mode","")!="carried" or int(brace.holder)!=c.game.local_player.peer_id: continue
@@ -1038,6 +1040,9 @@ func transact(id: int,action: String,value: String,station: String):
 	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
 	var rule_check=Rules.guard(c.model,event,task,who)
 	if not rule_check.ok: task_refusal(id,action,event,task,attempt,rule_check.text); return
+	if event=="D2-02" and task=="coat":
+		if action=="five_act": laundry.take_coat(who)
+		return
 	if event=="D2-03" and task=="rollcall":
 		if action!="five_act" or not fuel.count_crew(who,value): return
 	if event=="D1-04" and task=="checkout":
@@ -1312,6 +1317,7 @@ func commit():
 	# Failure suspends subsequent fixed ticks. The final reliable packet
 	# must include the failure flag; the motion stream may never run again.
 	if c.model.data.five_day.failed: c.failure=true
+	if c.failure and not air.drums.is_empty(): air.clear_drums()
 	if not air.lost.paths.is_empty() and (c.failure or c.model.data.five_day.event!=air.lost.event):
 		air.lost.clear()
 	c.public=c.model.public_view()
@@ -1333,6 +1339,7 @@ func initialize_event():
 	# Preserve an already accepted sleep in an older fourth-night save.
 	if event=="D4-04" and f.world.get("preparation",{}).get("sleep",{}).get("event","")=="D4-04": f.done.seventh=true
 	fuel.charge_panel.migrate_hold(c.model.data)
+	laundry.migrate(f)
 	refuge.c=c; refuge._world=weakref(self); refuge.initialize()
 	refuge_radio.c=c; refuge_radio._world=weakref(self); refuge_radio.initialize()
 	underground.initialize()
@@ -2004,7 +2011,6 @@ func apply_world_effect(event: String,task: String,who: Dictionary):
 	if event=="D1-02" and task!="parcel": invitation.effect(task,who)
 	visitors.effect(event,task,who)
 	laundry.effect(event,task,who)
-	if event=="D2-02" and task=="cloth": air.start(self,id)
 	fuel.effect(event,task,who)
 	alley.effect(event,task,who)
 	if c.game.authority and event=="D2-04" and task=="escape" and f.done.has("escape") and world.get("alley",{}).get("escaped",false):

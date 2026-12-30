@@ -27,6 +27,8 @@ const STORY_DESCRIPTIONS={
 	"window_boards":"应急板束。拿在手里，对准破损侧窗按住 E 安装。",
 	"laundry_ticket":"04 号 · 外套放洗衣机，帆布到对面自取。",
 	"dirty_sheet":"拿到 04 号洗衣机前，按 E 放进去。",
+	"returned_coat":"衣领上缝着我的名字。外头干了，两只袖子里还有水。",
+	"wedge":"周师傅捎来的橡胶门楔。后巷拉绳关门时用一枚，只能挡住几秒。",
 	"spiderbot":"社区检修机器狗。先拿在手里，对准车库充电座按 E 部署，再按 R 接入手机遥控。对准机器狗按 E 会收进背包。演练后驶回底座充电，夜间保持部署。",
 	"portable_power":"提手下写着「铃一响，就别出脚步声。」拿在手里，回家接上备餐台的充电座。停电时可接入工作台，给手机和监控供电。",
 	"tester":"测电笔。周师傅已备好后巷配电箱的测试接点；到场先按任务核对断路，再更换封装模块。",
@@ -49,7 +51,7 @@ const STORY_DESCRIPTIONS={
 	"care_water":"照料时对准伤者按 E 递水，也可以先放在台面上。",
 	"paper_map":"纸质街区简图已收入记录。手机没电时仍可查看，核对商铺与回家路线。"
 }
-const TAKE_OUT=["sealed_file","parcel","dirty_sheet","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
+const TAKE_OUT=["sealed_file","parcel","dirty_sheet","returned_coat","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
 # First-time handoffs which need an explicit equip choice on arrival. The
 # larger TAKE_OUT list still governs every selectable item in a grouped receipt.
 const IMMEDIATE=["well_bypass","repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water"]
@@ -221,7 +223,8 @@ func draw_passive():
 	for child in pickup_stack.get_children():
 		pickup_stack.remove_child(child); child.queue_free()
 	var keys=recent.keys()
-	for i in mini(4,keys.size()):
+	var limit=5 if keys.has("wedge") and keys.has("portable_power") else 4
+	for i in mini(limit,keys.size()):
 		var entry: Dictionary=recent[keys[i]]
 		var row=HBoxContainer.new(); row.name="Pickup_"+str(entry.key); row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation",9)
@@ -239,8 +242,8 @@ func draw_passive():
 		quantity.name="Delta"
 		quantity.add_theme_font_override("font",Registry.INDEX)
 		quantity.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; row.add_child(quantity)
-		if i==3 and keys.size()>4:
-			pickup_stack.add_child(receipt_label("另 %s 种 · 背包可查"%(keys.size()-4),14))
+		if i==limit-1 and keys.size()>limit:
+			pickup_stack.add_child(receipt_label("另 %s 种 · 背包可查"%(keys.size()-limit),14))
 	pickup.reset_size()
 	pickup.visible=unobstructed()
 
@@ -384,6 +387,10 @@ func receipt_stack(name: String) -> VBoxContainer:
 	)
 	return stack
 
+# Keep the five entries of the repair tray on a single row at 728 px.
+static func receipt_columns(count: int) -> int:
+	return 5 if count==5 else mini(4,count)
+
 func grouped_receipt(rows: Array) -> VBoxContainer:
 	var stack=receipt_stack("GroupedReceipt")
 	var header=HBoxContainer.new(); header.name="ReceiptHeader"; stack.add_child(header)
@@ -391,7 +398,7 @@ func grouped_receipt(rows: Array) -> VBoxContainer:
 	header.add_child(title)
 	var types=receipt_type("%s 种"%rows.size(),14,Registry.MUTED)
 	types.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; header.add_child(types)
-	var grid=GridContainer.new(); grid.name="ReceiptItems"; grid.columns=mini(4,rows.size())
+	var grid=GridContainer.new(); grid.name="ReceiptItems"; grid.columns=receipt_columns(rows.size())
 	grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",8)
 	stack.add_child(grid)
 	for entry in rows: grid.add_child(tile(entry))
@@ -421,7 +428,7 @@ func link_receipt_focus(close: Button):
 	receipt_bag.focus_neighbor_right=receipt_bag.get_path_to(equip if not equip.disabled else close)
 	receipt_bag.focus_neighbor_top=receipt_bag.get_path_to(tiles[selected_key]) if tiles.has(selected_key) else NodePath()
 	var items=tiles.values()
-	var columns=mini(4,items.size())
+	var columns=receipt_columns(items.size())
 	for index in items.size():
 		var button: Button=items[index]
 		if index%columns>0: button.focus_neighbor_left=button.get_path_to(items[index-1])

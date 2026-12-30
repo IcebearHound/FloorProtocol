@@ -6,12 +6,17 @@ const Resident=preload("res://scripts/campaign/airless.gd")
 const Glance=preload("res://scripts/campaign/drum_glance.gd")
 const RETURN_Z=-4.85
 const WIDTH=2.62
-const FALL=2.05
-const LIMIT=17.5
+const Intake=preload("res://scripts/campaign/drum_intake.gd")
+const INTAKE=Intake.TIME
+const DROP=2.05
+const FLOOD=17.5
+const FALL=INTAKE+DROP
+const LIMIT=INTAKE+FLOOD
 const THROUGH=1.16
 const ICE=Color("b1e7d5")
 const AMBER=Color("f39057")
 const PULSE=Color("c43a21")
+var intake: Intake
 var dry=0
 var aim=1.
 var arms=[]
@@ -31,7 +36,7 @@ var water: MeshInstance3D
 var foam: ShaderMaterial
 var hint: Label
 var keys: Label
-var last=-1.
+var last=-INTAKE-1.
 var knocks=[-1,-1,-1]
 var bulb_materials=[]
 
@@ -91,8 +96,12 @@ func flood():
 	water.position.z=-1.4
 	set_root.add_child(water)
 
-func install(slot: int):
+func install(slot: int,resident: String="",finish: ShaderMaterial=null):
 	open("ReturnCounter",36)
+	eye.reparent(room,false)
+	intake=Intake.new()
+	room.add_child(intake)
+	intake.assemble(resident,finish)
 	dry=slot
 	eye.environment.ambient_light_color=Color("879895")
 	eye.environment.ambient_light_energy=.21
@@ -156,8 +165,12 @@ func install(slot: int):
 static func beat(age: float,index: int) -> float:
 	return age-2.49-.39*index
 
-func sound_cues(sound,age: float,answer_age: float,answer: int):
-	if last<0. and age<.69: sound.effect("lung_wash",-12.,.83)
+func sound_cues(sound,elapsed: float,answer_age: float,answer: int):
+	var age=elapsed-INTAKE
+	if last<.61-INTAKE and elapsed>=.61 and elapsed<1.: sound.effect("lung_drag",-14.,1.31)
+	if last<1.09-INTAKE and elapsed>=1.09 and elapsed<1.42: sound.effect("lung_shutter",-13.,.72)
+	if last<1.49-INTAKE and elapsed>=1.49 and elapsed<1.8: sound.effect("lung_draw",-12.,.71)
+	if last<0. and age>=0. and age<.69: sound.effect("lung_wash",-12.,.83)
 	if last<1.37 and age>=1.37 and age<1.93: sound.effect("lung_spit",-13.,.7)
 	if last<2.15 and age>=2.15 and age<2.73: sound.effect("lung_draw",-21.,.79)
 	for i in 3:
@@ -230,11 +243,20 @@ func animate_doors(t: float,threat: float,step: float,selection: int):
 	foam.set_shader_parameter("intake",pulses)
 	foam.set_shader_parameter("released",step if selection==dry else 0.)
 
-func sample(t: float,desired: int,selection: int,choice_age: float,dt: float,motion: bool,pad: bool):
-	var fall=smoothstep(0.,FALL-.17,t)
-	var level=smoothstep(.975,FALL,t)
-	var rise=smoothstep(3.,LIMIT,t)
-	var threat=smoothstep(8.,LIMIT,t)
+func sample(elapsed: float,desired: int,selection: int,choice_age: float,dt: float,motion: bool,pad: bool):
+	var t=elapsed-INTAKE
+	intake.visible=t<0.
+	set_root.visible=t>=0.
+	hint.visible=t>=0.; keys.visible=t>=0.
+	lens.set_shader_parameter("shut",smoothstep(-.16,-.024,t)*(1.-smoothstep(.0,.122,t)))
+	if t<0.:
+		intake.sample(elapsed,eye,motion)
+		grade(elapsed,smoothstep(.79,1.39,elapsed) if motion else 0.,.17,smoothstep(.0,.085,elapsed))
+		return
+	var fall=smoothstep(0.,DROP-.17,t)
+	var level=smoothstep(.975,DROP,t)
+	var rise=smoothstep(3.,FLOOD,t)
+	var threat=smoothstep(8.,FLOOD,t)
 	var step=smoothstep(0.,THROUGH*.83,choice_age)
 	aim=lerpf(aim,selection if selection>=0 else desired,1.-exp(-dt*10.))
 	var x=(aim-1.)*WIDTH
@@ -258,7 +280,7 @@ func sample(t: float,desired: int,selection: int,choice_age: float,dt: float,mot
 	glimmer.position=eye.position+Vector3(0,.37,-.56)
 	glimmer.light_energy=.57+step*.74
 	glimmer.light_color=ICE if selection<0 or selection==dry else PULSE
-	var alpha=smoothstep(.0,.166,t)*(1.-smoothstep(THROUGH*.79,THROUGH,choice_age))
+	var alpha=(1.-smoothstep(THROUGH*.79,THROUGH,choice_age))
 	grade(t,(1.-level+.19*threat+step*.43) if motion else 0.,.15+threat*.53,alpha)
 	var show=smoothstep(1.97,2.6,t)*(1.-smoothstep(0.,.23,choice_age))
 	hint.modulate.a=show

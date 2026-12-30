@@ -25,7 +25,7 @@ const FIELD_IDS = [
 	"spiderbot", "strap", "tapes", "terminal", "tester", "tool", "water",
 	"water_cargo", "wedge", "well_bypass", "well_toolbox", "window_boards",
 ]
-const FIELD_ART_ALIASES = {"care_water": "water", "care_kit": "medical_kit", "evac_toolbox": "well_toolbox"}
+const FIELD_ART_ALIASES = {"returned_coat": "dirty_sheet", "care_water": "water", "care_kit": "medical_kit", "evac_toolbox": "well_toolbox"}
 
 # Slots follow the painted sheets, left to right. AtlasTexture keeps the
 # cutouts on a shared GPU page. All non-UI (3D printed) assets stay separate.

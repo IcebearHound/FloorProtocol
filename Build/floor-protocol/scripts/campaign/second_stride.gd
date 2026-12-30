@@ -4,8 +4,9 @@ extends RefCounted
 ## contacts hanging in the street. No collider, roster entry or damage.
 const Avatar=preload("res://scripts/staff_avatar.gd")
 const Rhythm=preload("res://scripts/campaign/drum_rhythm.gd")
-const DELAYS=[1.86,.82]
-const APPROACH=[10.,36.]
+const DELAYS=[1.08,.62]
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+const SECOND_WALK=18.
 const COAT="cast/psx/Character_35_Female"
 const KNOCK=preload("res://assets/five-day/authored/laundry-knuckle.wav")
 var figure
@@ -23,6 +24,9 @@ var played=0
 var pattern=[]
 var bend
 var left_shop=false
+var departed=-1.
+var last_walk=-1.
+var extra=0
 var palm: MeshInstance3D
 var pressed=-1.
 
@@ -38,15 +42,17 @@ class Listen extends SkeletonModifier3D:
 		var pose=skeleton.get_bone_global_pose(head)
 		var axis=(skeleton.global_basis.inverse()*body.global_basis.z).normalized()
 		pose.basis=Basis(axis,tilt)*pose.basis
+		pose.origin+=skeleton.global_basis.inverse()*body.global_basis.z*(.13*absf(tilt))
 		skeleton.set_bone_global_pose(head,pose)
 
 func reset():
 	if is_instance_valid(palm): palm.queue_free()
 	palm=null; pressed=-1.
-	if is_instance_valid(figure): figure.queue_free()
+	if is_instance_valid(figure): figure.hide(); figure.queue_free()
 	figure=null; sound=null; bend=null
 	tracks.clear(); contacts.clear()
 	last=Vector3.INF; stage=0; travel=0.; left_shop=false
+	departed=-1.; last_walk=-1.; extra=0
 	appeared=-1.; seen_at=-1.; away=0.; echoed=0; played=0
 
 func build(w):
@@ -67,21 +73,23 @@ func build(w):
 	pattern=Rhythm.reply(w.c.public.five_day.world.get("laundry",{}))
 
 func footfall(p,now: float,sample: String):
-	if stage>=2 or p.crouching: return
-	# Input held against a wall and a discontinuous reset are not footsteps.
-	if last.is_finite():
-		var gap=p.global_position.distance_to(last)
-		if gap<.22: return
-		if gap>4.8: tracks.clear(); contacts.clear(); travel=0.
-		else: travel+=gap
-	last=p.global_position
-	if not left_shop or seen_at>=0. or travel<APPROACH[stage]: return
+	if stage>=2 or not left_shop or p.crouching or seen_at>=0.: return
+	if stage==1 and travel<SECOND_WALK: return
+	if not contacts.is_empty() and p.global_position.distance_to(contacts.back()[1])<.22: return
 	contacts.append([now,p.global_position,sample])
 
+func stand():
+	figure.moving=false
+	figure.locomotion="idle"
+
 func retire():
-	stage+=1; figure.hide(); figure.moving=false; sound.stop()
+	stage+=1; figure.hide(); stand(); sound.stop()
 	appeared=-1.; seen_at=-1.; away=0.; played=0; travel=0.
+	extra=0
 	if is_instance_valid(bend): bend.tilt=0.
+	if is_instance_valid(figure.detailed_face):
+		figure.detailed_face.set_instance_shader_parameter("expression",0.)
+		figure.detailed_face.set_instance_shader_parameter("thirst",0.)
 	tracks.clear(); contacts.clear()
 
 func watching(p,at: Vector3) -> bool:
@@ -90,7 +98,9 @@ func watching(p,at: Vector3) -> bool:
 
 func tick(w,p,delta: float):
 	var c=w.c; var f=c.public.five_day
-	if f.event!="D2-03" or f.done.has("register") or not is_instance_valid(p):
+	var on_street=f.event=="D2-03" and not f.done.has("register")
+	var unlocked=f.event=="D2-02" and f.done.has("latch")
+	if not (unlocked or on_street) or not is_instance_valid(p):
 		if last.is_finite() or left_shop: reset()
 		return
 	if c.paused or c.failure: return
@@ -106,19 +116,35 @@ func tick(w,p,delta: float):
 		reset(); return
 	var pos=p.global_position
 	var now=float(c.public.total_time)
+	# Sample from the glass sill, including silent/crouched travel. A player
+	# who takes just two steps and stops can hear a third behind them.
+	var sill=c.ORIGIN+Space.point(c,"B04",w.laundry.SILL)
 	if not left_shop:
-		if travel<APPROACH[0] or pos.distance_to(c.targets.five_laundry_exit.global_position)<10.: return
-		left_shop=true; build(w)
+		if pos.z<sill.z+.41 or pos.distance_to(sill)>9.: return
+		left_shop=true; departed=now; last_walk=now; last=pos
+		tracks.append([now,pos])
+		build(w)
 	if not is_instance_valid(figure): return
 	if c.game.ui_block or not c.game.pointer.gameplay() or p.camera!=p.get_viewport().get_camera_3d():
-		contacts.clear(); tracks.clear()
+		contacts.clear(); stand()
 		return
+	if pos.z<sill.z and absf(pos.x-sill.x)<1.4 and pos.distance_to(sill)<2.:
+		reset(); return
+	var gap=pos.distance_to(last)
+	if gap>4.8:
+		reset(); return
+	if gap>.038:
+		travel+=gap; last=pos; last_walk=now
 	if seen_at>=0.:
 		var age=now-seen_at
 		away=0. if watching(p,figure.global_position) else away+delta
 		if away>.22:
 			retire(); return
-		if is_instance_valid(bend): bend.tilt=(.47 if stage==0 else -.69)*smoothstep(.12,.95,age)
+		var listen=smoothstep(.12,.95,age)
+		if is_instance_valid(bend): bend.tilt=(.54 if stage==0 else -.79)*listen
+		if is_instance_valid(figure.detailed_face):
+			figure.detailed_face.set_instance_shader_parameter("expression",-listen)
+			figure.detailed_face.set_instance_shader_parameter("thirst",listen*.76)
 		if played<pattern.size() and age>=pattern[played]:
 			sound.play()
 			if stage==1:
@@ -128,33 +154,58 @@ func tick(w,p,delta: float):
 				pressed=now
 			played+=1
 		return
-	if travel<APPROACH[stage]: return
+	if stage==1 and travel<SECOND_WALK: return
+	if stage==0 and now-departed<.33 and pos.z<sill.z+1.22: return
 	var delay=DELAYS[stage]
 	if tracks.is_empty() or now-float(tracks.back()[0])>=.04:
 		tracks.append([now,pos])
-	while tracks.size()>1 and float(tracks[1][0])<=now-delay: tracks.pop_front()
 	var step_at=now-delay
-	while not contacts.is_empty() and float(contacts.front()[0])<=step_at:
+	# Preserve a place behind a stopped listener, not the last timestamp
+	# (which would put the copy inside the listener's capsule).
+	var minimum=2.14 if stage==0 else 1.18
+	while tracks.size()>1 and tracks[1][0]<=step_at and pos.distance_to(tracks[1][1])>minimum:
+		tracks.pop_front()
+	while tracks.size()>64: tracks.remove_at(1)
+	while not contacts.is_empty() and contacts.front()[0]<=step_at:
 		var hit=contacts.pop_front()
-		if step_at-float(hit[0])>.16 or pos.distance_to(hit[1])<1.3: continue
-		c.game.sound.spatial(hit[2],hit[1]+Vector3.UP*.1,-15. if stage==0 else -18.)
+		if step_at-hit[0]>.16 or pos.distance_to(hit[1])<1.06: continue
+		c.game.sound.spatial(hit[2],hit[1]+Vector3.UP*.1,-14. if stage==0 else -17.)
 		echoed+=1
-	if tracks.size()<2 or float(tracks[0][0])>step_at: return
-	var weight=inverse_lerp(float(tracks[0][0]),float(tracks[1][0]),step_at)
+	if tracks.size()<2 or tracks[0][0]>step_at: return
+	var weight=clampf(inverse_lerp(tracks[0][0],tracks[1][0],step_at),0.,1.)
 	var trail: Vector3=tracks[0][1].lerp(tracks[1][1],weight)
-	var minimum=3.8 if stage==0 else 2.05
+	if pos.distance_to(trail)<minimum: trail=tracks[0][1]
 	if not figure.visible:
-		if pos.distance_to(trail)<minimum or watching(p,trail): return
+		if stage==0 and pos.z<sill.z+1.19 and pos.distance_to(sill)<1.6: return
+		# Stopped barely outside, or loaded a checkpoint on the doorstep.
+		# Put the still figure against the glass, clear of the swinging door.
+		if stage==0 and pos.distance_to(trail)<1.16 and now-last_walk>.27 and pos.distance_to(sill)<3.2:
+			trail=sill+Vector3(-1.35 if pos.x>sill.x else 1.35,0.,.53)
+			trail.y=pos.y
+		if pos.distance_to(trail)<1.05 or watching(p,trail): return
+		if not c.game.clear_line(p.camera.global_position,trail+Vector3.UP*1.5): return
 		figure.global_position=trail; figure.show(); appeared=now
+		c.game.sound.spatial("step_wet",trail+Vector3.UP*.08,-10.)
+		extra=1
 	if watching(p,figure.global_position):
-		figure.moving=false; seen_at=now
+		stand(); seen_at=now
 		return
-	if now-appeared>9. or pos.distance_to(figure.global_position)>18.:
+	if now-appeared>10. or pos.distance_to(figure.global_position)>18.:
 		retire(); return
-	# Never walk through the resident when they stop, double back or crouch.
+	# Only walk along a traversed segment. Never run a gait into the
+	# door, through a corner, or in place once the resident has stopped.
 	var before=figure.global_position
-	if pos.distance_to(trail)>minimum and trail.distance_to(before)<1.25 and c.game.clear_line(before+Vector3.UP,trail+Vector3.UP):
-		figure.global_position=trail
-	figure.moving=figure.global_position.distance_squared_to(before)>.00005
+	if pos.distance_to(trail)>minimum and c.game.clear_line(before+Vector3.UP,trail+Vector3.UP):
+		# If they stopped right at the sill, step out from beside the
+		# glass onto their path instead of snapping to it or getting left behind.
+		figure.global_position=before.move_toward(trail,delta*6.4)
+	figure.moving=figure.global_position.distance_squared_to(before)>.000002
+	figure.locomotion="idle"
 	var direction=pos-figure.global_position
 	figure.rotation.y=atan2(direction.x,direction.z)
+	if extra==1 and now-appeared>.41:
+		c.game.sound.spatial("step_scrape",figure.global_position+Vector3.UP*.08,-12.)
+		extra=2
+	elif extra==2 and now-last_walk>.32 and now-appeared>.89:
+		c.game.sound.spatial("lung_drag",figure.global_position+Vector3.UP*1.47,-16.)
+		extra=3

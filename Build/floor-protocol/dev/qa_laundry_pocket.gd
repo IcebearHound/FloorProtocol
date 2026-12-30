@@ -1,5 +1,5 @@
 extends SceneTree
-## The actual story actor, clothing, paper and wedge models, without a map,
+## The actual story actor, clothing, paper and change case, without a map,
 ## sound, story advancement or save. Set FLOOR_PROTOCOL_QA_DIR for stills.
 const Actor=preload("res://scripts/campaign/five_day_actor.gd")
 const Laundry=preload("res://scripts/campaign/five_day_laundry.gd")
@@ -18,12 +18,9 @@ var max_error=0.
 var max_support=0.
 var max_tip=0.
 var max_receipt=0.
-var max_wedge=0.
 var max_angle=0.
 var lowest=1.
-var separation=INF
 var fitted=false
-var wedge_error=Vector2.ZERO
 var lid_gap=INF
 var lip_gap=INF
 var surface_gap=INF
@@ -73,7 +70,6 @@ func watch():
 	var contact=-INF
 	var gap=1.
 	var angle=0.
-	var wedge=Vector2(-INF,-INF)
 	var to_lid=m.lid.transform.affine_inverse()
 	for side in m.chains:
 		var chain=m.chains[side]
@@ -104,28 +100,21 @@ func watch():
 				if side=="left": high=maxf(high,p.y)
 				else: gap=minf(gap,p.y)
 			if side=="right": near=minf(near,p.distance_to(m.token.position))
-		if side=="right" and (m.ticket.visible or m.stops.visible):
-			var prop=m.ticket if m.ticket.visible else m.stops
+		if side=="right" and m.ticket.visible:
+			var prop=m.ticket
 			var frame=prop.global_basis.orthonormalized()
 			var shift=frame.inverse()*(hand.origin-prop.global_position)
 			for v in m.palm_points(side,frame):
 				var p=v+shift
 				if absf(p.x)<.053 and absf(p.z)<.066:
 					contact=maxf(contact,p.y)
-					if m.stops.visible and absf(p.x)>.003:
-						var which=0 if p.x<0. else 1
-						wedge[which]=maxf(wedge[which],p.y)
 	if m.ticket.visible: max_receipt=maxf(max_receipt,absf(contact))
-	if m.stops.visible:
-		max_wedge=maxf(max_wedge,absf(contact))
-		wedge_error=wedge_error.max(wedge.abs())
 	surface_gap=minf(surface_gap,-maxf(high,contact))
 	max_support=maxf(max_support,absf(high))
 	if m.phase=="count" and m.issued==1. and not m.startled:
 		max_tip=maxf(max_tip,near)
-	if m.phase=="exit": separation=minf(separation,gap)
 	if m.phase=="count": lowest=minf(lowest,gap)
-	if m.phase!="released": max_angle=maxf(max_angle,angle)
+	max_angle=maxf(max_angle,angle)
 
 func touch(now: float,audio=null):
 	view.total_time=now
@@ -137,7 +126,7 @@ func touch(now: float,audio=null):
 		m.cache_palms()
 		m.rig.skeleton_updated.connect(watch)
 	actor.clock=now
-	var clip="motion/walk" if admin.phase=="exit" else "motion/idle"
+	var clip="motion/idle"
 	if actor.animation.current_animation!=clip: actor.animation.play(clip)
 	actor.animation.seek(fposmod(now,.81),true)
 	var serial=passes
@@ -154,8 +143,8 @@ func run():
 		admin.phase="counter"; wash.called_at=-1.; wash.echo_at=-1.
 		f.event="D2-02"; f.done={}; last.clear(); m=null
 		max_delta=0.; max_error=0.; max_support=0.; max_tip=0.
-		max_receipt=0.; max_wedge=0.; max_angle=0.; lowest=1.; separation=INF
-		wedge_error=Vector2.ZERO; surface_gap=INF
+		max_receipt=0.; max_angle=0.; lowest=1.
+		surface_gap=INF
 	await exercise(true)
 	print("LAUNDRY_POCKET ",checks," checks ",failed," failures")
 	quit(1 if failed else 0)
@@ -175,9 +164,9 @@ func exercise(detailed: bool):
 	print("POCKET_SKIN ",skin.mesh.resource_path)
 	var w={"c":{"public":view},"root":body,"physical_sources":{}}
 	Items.sources(w)
-	check(w.physical_sources.is_empty() and Items.grants(view,"D2-02/wedge").wedge==2,"no hovering copies, two stops still granted")
+	check(w.physical_sources.is_empty() and Items.grants(view,"D2-02/leave").is_empty(),"no hovering copies or reward at door")
 	await touch(.0)
-	check(m.coat.visible and m.ticket.visible and m.ticket.name=="Washer04" and not m.stops.visible,"offer actual coat and slip")
+	check(m.coat.visible and m.ticket.visible and m.ticket.name=="Washer04" and not m.props.has_node("DoorStops"),"offer actual coat and slip, no doorstops")
 	await photo("ticket")
 	f.done.ticket=true
 	for i in 33: await touch(.1+i*.04)
@@ -211,20 +200,17 @@ func exercise(detailed: bool):
 	await touch(6.5)
 	check(m.fold==1. and m.token.position==stopped and not m.ticket.visible,"join on the real call without replaying sale")
 	await photo("echo")
-	admin.phase="exit"; body.moving=true
-	for i in 47:
-		body.position.z+=.055; body.rotation.y=lerp_angle(-2.25,-.49,smoothstep(.0,5.,float(i)))
-		await touch(7.5+i*.022)
-	check(m.stops.visible and m.stops.get_child_count()==2 and actor.moving,"two stops travel with the attendant")
-	await photo("exit")
-	admin.phase="outside"; body.moving=false
-	for i in 12: await touch(10.+i*.063)
-	check(m.offer==1. and m.stops.visible and not actor.moving,"offer outside")
-	await photo("offer")
-	await photo("stops",Vector3(.092,1.605,.841),Vector3(-.133,1.28,.38),33.)
+	# Handover is over. The original actor should stay here, even as the
+	# player moves out of the building and the next chapter begins.
+	var origin=body.transform
+	f.done.latch=true
+	wash.latched=true
+	for i in 47: await touch(7.5+i*.022)
+	check(not actor.moving and m.wallet.visible and m.phase=="count" and body.transform==origin,"attendant and purse remain at the counter")
 	f.event="D2-03"; f.done={}
 	for i in 15: await touch(11.+i*.079)
-	check(not m.stops.visible and m.release==1. and not m.ticket.visible,"release on grant")
+	check(not actor.moving and not m.ticket.visible and not m.coat.visible and body.transform==origin,"no walk or offer on exit")
+	await photo("parting")
 	if fitted:
 		# In the regular sequence the coin is on the near side at the call.
 		# Interrupt the far stroke as well, when the thumb is next to the lid.
@@ -234,15 +220,14 @@ func exercise(detailed: bool):
 		last.clear(); admin.phase="counter"; f.event="D2-02"; f.done={"ticket":true}
 		wash.called_at=14.8; wash.echo_at=-1.
 		for i in 22: await touch(14.8+i*.04)
-		print("POCKET_DETAIL mm wedge=",wedge_error*1000," lid=",lid_gap*1000," lip=",lip_gap*1000," support_min=",surface_gap*1000)
-		check(wedge_error.x<.004 and wedge_error.y<.004,"each rubber stop meets the hand")
+		print("POCKET_DETAIL mm lid=",lid_gap*1000," lip=",lip_gap*1000," support_min=",surface_gap*1000)
 		check(surface_gap>=0.,"hand stays below supported objects")
 		check(lid_gap>0. and lip_gap>0.,"thumb avoids moving clasp, lid and rim")
-	print("POCKET_FIT mm arm=",max_error*1000," support=",max_support*1000," coin=",max_tip*1000," stub=",max_receipt*1000," wedge=",max_wedge*1000," min=",lowest*1000," exit=",separation*1000," angle=",max_angle," step=",max_delta)
+	print("POCKET_FIT mm arm=",max_error*1000," support=",max_support*1000," coin=",max_tip*1000," stub=",max_receipt*1000," min=",lowest*1000," angle=",max_angle," step=",max_delta)
 	check(max_error<.002 and max_support<.003,"unchanged-length arms and case support")
-	check(max_tip<.008 and max_receipt<.004 and max_wedge<.004,"contact on original deformed palms")
-	check(lowest>.014 and separation>.028 and max_angle<80.,"fingers clear case and come away before walking")
-	check(max_delta<58.,"continuous pronation through the two palm reversals")
+	check(max_tip<.008 and max_receipt<.004,"contact on original deformed palms")
+	check(lowest>.014 and max_angle<80.,"fingers clear the case")
+	check(max_delta<58.,"continuous pronation through the paper and change handoff")
 	m.rig.skeleton_updated.disconnect(watch)
 	var adapter=Laundry.new(); adapter.pocket=m; adapter.restore()
 	await process_frame

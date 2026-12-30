@@ -9,7 +9,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
 const ON_PALM=Meals.MENU+SUPPLIES+["strap","sealed_file","clinic_crate","revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio","spiderbot"]
-const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","dirty_laundry","clean_laundry","portable_power","water","rattle"]
+const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","returned_coat","cloth","dirty_laundry","clean_laundry","portable_power","water","rattle"]
 const MODELS={"flashlight":"exploration/Flashlight","radio":"devices/radio"}
 const Gear=preload("res://scripts/campaign/issued_gear.gd")
 const Docs=preload("res://scripts/story_document_model.gd")
@@ -24,7 +24,7 @@ static func inventory_keys() -> Array:
 
 # Width in metres outside the tote. Resize the fabric and its sewn-on
 # tag together, never the wrist, the shared mesh or the washer insert.
-const BUNDLES={"dirty_laundry":.56,"clean_laundry":.52,"dirty_sheet":.44,"cloth":.48}
+const BUNDLES={"dirty_laundry":.56,"clean_laundry":.52,"dirty_sheet":.44,"returned_coat":.44,"cloth":.48}
 
 static func carried(key: String,library) -> Node3D:
 	var prop=create(key,library)
@@ -67,7 +67,7 @@ static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
 	if key=="revival": return preload("res://scripts/campaign/echo_charm.gd").make()
 	if key=="defibrillator": return preload("res://scripts/campaign/relay_monitor.gd").make()
 	if key=="cloth": return preload("res://scripts/linen_bundle.gd").create()
-	if key=="dirty_sheet": return preload("res://scripts/laundry_coat.gd").create()
+	if key in ["dirty_sheet","returned_coat"]: return preload("res://scripts/laundry_coat.gd").create(key=="returned_coat")
 	if key=="powerbank": return preload("res://scripts/powerbank_model.gd").create()
 	if key=="drone": return preload("res://scripts/campaign/airlift_rig.gd").airframe()
 	if key=="drone_cell": return preload("res://scripts/campaign/airlift_rig.gd").cell()

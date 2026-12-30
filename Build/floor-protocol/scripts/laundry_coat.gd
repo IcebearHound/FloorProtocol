@@ -3,11 +3,18 @@ extends RefCounted
 ## and cuff. The detachable claim check has the same print as its inventory item.
 const Folds=preload("res://scripts/tailor_folds.gd")
 
-static func create() -> Node3D:
-	var coat=Node3D.new(); coat.name="Held_dirty_sheet"
+static func stitch(ink: Label3D,resident: String):
+	var text=resident.strip_edges().left(10)
+	if text.is_empty(): text="04"
+	if ink.text==text: return
+	ink.text=text
+	ink.pixel_size=minf(.021,.119/text.length())/56.
+
+static func create(washed=false,resident: String="") -> Node3D:
+	var coat=Node3D.new(); coat.name="Held_returned_coat" if washed else "Held_dirty_sheet"
 	var b=Folds.new()
 	var lining=Color("374335"); var shell=Color("62795a")
-	var edge=Color("b2b286"); var cuff=Color("475f48")
+	var edge=Color("b2b286"); var cuff=Color("223e39") if washed else Color("475f48")
 	b.roll(lining,Vector3(0,-.024,0),Vector3(.219,.0394,.17),-.05,2.)
 	b.roll(shell,Vector3(0,.003,0),Vector3(.226,.038,.175),.016,1.,Color("626c4a"))
 	b.panel(cuff,[Vector3(-.009,.023,-.072),Vector3(.01,.022,-.072),Vector3(.011,.02,.074),Vector3(-.009,.019,.076)],.002,edge)
@@ -26,6 +33,16 @@ static func create() -> Node3D:
 	var end=arm+Basis(Vector3.UP,angle)*Vector3(0,.001,.065)
 	b.roll(cuff,end,Vector3(.066,.031,.038),angle,2.,edge)
 	b.stud(end+Vector3(.009,.016,-.014),.0052)
+	if not resident.is_empty():
+		# Sewn through the collar. This is the local reader's name, not a
+		# world-space HUD marker visible through the glass or across the room.
+		b.panel(Color("f0ddae"),[Vector3(-.064,.047,-.082),Vector3(.064,.047,-.082),Vector3(.064,.047,-.049),Vector3(-.064,.047,-.049)],.002,edge)
+		var ink=Label3D.new()
+		ink.name="Owner"; stitch(ink,resident)
+		ink.font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+		ink.modulate=Color("621b1c"); ink.font_size=56; ink.outline_size=0
+		ink.double_sided=false; ink.rotation.x=-PI*.5; ink.position=Vector3(0,.051,-.066)
+		coat.add_child(ink)
 	b.finish(coat,"CottonDrill")
 	Folds.laundry_mark(coat,Vector3(-.063,.049,.019),-.21,.055,.05)
 	return coat

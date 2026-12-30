@@ -533,7 +533,7 @@ func dialogue(task: String) -> String:
 			if Shift.counted(c.model.data.five_day): return "17 号和 24 号卡片上，同一排红字：13:40，签退。"
 			return "补胎铺回执：两人已于 13:40 带走前胎。"
 		"isolate": return "闸底碰到地面的一刹那，价牌上的 101 灭了。"
-		"power": return "值班员递出便携电源、测电笔、固定带和备用线路模块。"
+		"power": return "值班员递出便携电源。周师傅的测电笔、固定带、备用线路模块和两块橡胶门楔也在托盘里。"
 		"charge": return "便携电源充电指示稳定，已装入家庭应急储备。"
 	return ""
 

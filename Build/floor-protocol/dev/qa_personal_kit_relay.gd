@@ -41,7 +41,8 @@ func approach(person: int,key_name: String,label: String) -> bool:
 				found=true; break
 		if not check(found,"real unobstructed approach: "+label): write("abort"); return false
 		print("KIT_APPROACH ",label," ",pawn.position-c.ORIGIN," target=",target.global_position-c.ORIGIN)
-		c._restore_pose.rpc_id(person,pawn.position)
+		if person==1: c._restore_pose(pawn.position)
+		else: c._restore_pose.rpc_id(person,pawn.position)
 		write("stage-"+label)
 	if not await wait_for(func():return marked("stage-"+label),"staged "+label,15.): return false
 	if p.peer_id==person:
@@ -111,4 +112,47 @@ func play_scene():
 	if host:
 		var saved=JSON.parse_string(FileAccess.get_file_as_string(c.model.save_path))
 		check(Items.valid(saved) and Items.owned(saved,collector).get("laundry_ticket",0)==1 and Items.owned(saved,1).get("laundry_ticket",0)==0,"saved under the actual guest")
+	if OS.get_environment("FLOOR_PROTOCOL_KIT_LAUNDRY")=="1":
+		if not await join_at("ticket-in-hand") or not await laundry_round(): write("abort"); return
 	await join_at("done")
+
+# Opt into the full three-resident path on all three processes. No grants,
+# direct room starts, host-side choice injection or accelerated cycle.
+func laundry_round() -> bool:
+	var w=c.five_day
+	var air=w.air
+	var washer=w.physical_key("laundry_washer")
+	var dryer=w.physical_key("laundry_dryer")
+	if not await approach(collector,washer,"wash"): return false
+	if p.peer_id==collector:
+		if p.inventory.equipped!="dirty_sheet" and not await action(washer): return false
+		if not await wait_for(func():return p.inventory.equipped=="dirty_sheet" and not p.inventory.busy(p),"collector drew the deposit",6.): return false
+		if not await action(washer): return false
+	if not await wait_for(func():return c.public.five_day.done.has("load"),"one deposit",10.): return false
+	if not await approach(collector,dryer,"canvas"): return false
+	if not await wait_for(func():return not w.laundry.Rhythm.running(c.public),"real cycle stopped",20.): return false
+	if p.peer_id==collector and not await action(dryer): return false
+	if not await wait_for(func():return c.public.five_day.done.has("cloth"),"one shared canvas",10.): return false
+	var seen=[]
+	for resident in [collector,borrower,1]:
+		if not await approach(resident,washer,"intake-"+str(resident)): return false
+		if p.peer_id==resident and not await action(washer): return false
+		if not await wait_for(func():return air.drums.has(resident),"04 pulled "+str(resident),10.): return false
+		if not check(p.submerged==(p.peer_id==resident) and (air.occupant==p)==p.submerged,"only the reader has the private lens"): return false
+		if p.peer_id==resident:
+			if not await wait_for(func():return not air.dip.is_empty() and air.dip.t>=air.Stage.FALL,"door controls live",12.): return false
+			if air.dip.dry!=1: await take(KEY_A if air.dip.dry==0 else KEY_D)
+			await take()
+		else:
+			if not await wait_for(func():return air.poses.has(resident) and air.poses[resident].age>=1.25,"witness sees the body taken",8.): return false
+			check(game.players[resident].avatar.global_basis.x.length()<.05,"no standing double in the aisle")
+		if not await wait_for(func():return not air.drums.has(resident) and Items.owned(c.public,resident).get("returned_coat",0)==1,"personal return",20.): return false
+		seen.append(resident)
+		if not check(c.public.five_day.world.laundry.taken.size()==seen.size(),"one claim per identity"): return false
+		for id in game.players:
+			var kit=Items.owned(c.public,id)
+			check(kit.get("returned_coat",0)==(1 if id in seen else 0) and kit.get("cloth",0)==(1 if id==collector else 0) and kit.get("wedge",0)==0,"personal coats, one canvas, no wedges")
+		if seen.size()<3:
+			if not check(not c.public.five_day.done.has("coat") and w.interaction.primary(washer).is_empty()==(p.peer_id in seen),"the next resident must use their own E"): return false
+			if not await approach(resident, dryer if resident==collector else w.physical_key("laundry_counter"),"aside-"+str(resident)): return false
+	return await wait_for(func():return c.public.five_day.done.has("coat") and c.public.five_day.world.get("backwash")=="dry","all three returns unlock the counter",8.)

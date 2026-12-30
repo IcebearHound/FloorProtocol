@@ -13,7 +13,8 @@ const VERSION = "0.24.0-dev.20261229"
 # Five corners around a square: quarter-turn seam and two switchboard keys.
 # Each touched resident now owns a distinct live detour and input serial.
 # Continuous sections replicate the occupied lane, not a landing revision.
-const NETWORK_PROTOCOL = 128
+# Washer intakes replicate per resident; no single shared return slot.
+const NETWORK_PROTOCOL = 129
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")

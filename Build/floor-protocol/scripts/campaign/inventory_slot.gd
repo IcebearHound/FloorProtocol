@@ -2,7 +2,7 @@ extends Button
 const Registry=preload("res://scripts/registry_skin.gd")
 const Pocket=preload("res://scripts/campaign/inventory_skin.gd")
 # Short, physically distinguishable labels; the inspector keeps the full title.
-const TAGS={"powerbank":"充电宝","food":"蔬菜汤","medicine":"恢复药","defibrillator":"起搏器","spiderbot":"机器狗","camera":"摄像头","water_cargo":"饮水箱","clinic_crate":"医疗箱","well_bypass":"旁路模块","contaminated_parcel":"污染包裹","laundry_ticket":"取衣票","medical_record":"伤情记录","medical_card":"医疗卡","repair_stock":"固定配件","alley_module":"线路模块","repair_pliers":"电线钳","dirty_sheet":"待洗外套","clean_laundry":"净衣物","dirty_laundry":"待洗衣物","muffin":"麦芬","pizza":"披萨","sandwich":"三明治","bread":"面包","blueprint":"检修图纸","window_boards":"应急板束","medical_kit":"医疗包","terminal":"值守终端","detector":"感应仪","lure":"录音机","hatch_brace":"备用横杆","hatch_bar":"横杆","battery":"电池","flashlight":"手电筒","fixed_alarm":"警报器","parcel":"包裹"}
+const TAGS={"powerbank":"充电宝","food":"蔬菜汤","medicine":"恢复药","defibrillator":"起搏器","spiderbot":"机器狗","camera":"摄像头","water_cargo":"饮水箱","clinic_crate":"医疗箱","well_bypass":"旁路模块","contaminated_parcel":"污染包裹","laundry_ticket":"取衣票","medical_record":"伤情记录","medical_card":"医疗卡","repair_stock":"固定配件","alley_module":"线路模块","repair_pliers":"电线钳","dirty_sheet":"待洗外套","returned_coat":"04外套","clean_laundry":"净衣物","dirty_laundry":"待洗衣物","muffin":"麦芬","pizza":"披萨","sandwich":"三明治","bread":"面包","blueprint":"检修图纸","window_boards":"应急板束","medical_kit":"医疗包","terminal":"值守终端","detector":"感应仪","lure":"录音机","hatch_brace":"备用横杆","hatch_bar":"横杆","battery":"电池","flashlight":"手电筒","fixed_alarm":"警报器","parcel":"包裹"}
 var pocket=false
 var highlighted=false
 var tag=""

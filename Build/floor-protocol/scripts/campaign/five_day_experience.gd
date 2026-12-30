@@ -76,7 +76,7 @@ static func foreground_scene(view: Dictionary) -> bool:
 		"D3-03":
 			if world.get("pizza",{}).get("active",false) or f.done.has("pack"): return true
 		"D2-02":
-			if not view.get("inbreath",{}).get("dip",{}).is_empty(): return true
+			if f.done.has("cloth") and not f.done.has("latch"): return true
 	if not world.get("seventh",{}).is_empty() and not f.done.has("seventh"): return true
 	return not undisturbed(view)
 

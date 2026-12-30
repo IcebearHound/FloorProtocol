@@ -7,6 +7,7 @@ uniform float squeeze;
 uniform float blood;
 uniform float opacity=1.0;
 uniform float wet=0.0;
+uniform float shut=0.0;
 float grit(vec2 p) {
 	vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
 	q+=dot(q,q.yzx+33.33);
@@ -46,5 +47,5 @@ void fragment(){
 	rgb+=blood*vec3(.29,.023,.012)*edge*(1.0-edge)*2.0;
 	rgb+=(grain-.46)*(.02+.026*squeeze)+.009*scratch*edge;
 	rgb+=glint*vec3(.43,.63,.7);
-	COLOR=vec4(rgb,opacity);
+	COLOR=vec4(rgb*(1.0-shut),opacity);
 }

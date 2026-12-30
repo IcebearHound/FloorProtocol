@@ -148,7 +148,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		"phone": yaw=-.36; pitch=.16
 		"replacement_glass": yaw=-.33; pitch=.28
 		"window_boards": yaw=1.05; pitch=.67
-		"dirty_sheet","cloth","dirty_canvas","aid","revival": yaw=.25; pitch=.99
+		"dirty_sheet","returned_coat","cloth","dirty_canvas","aid","revival": yaw=.25; pitch=.99
 		"contaminated_parcel": yaw=.53; pitch=.45
 		"water_cargo": yaw=.44; pitch=.39
 		"alley_module": yaw=.31; pitch=.69

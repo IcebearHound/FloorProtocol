@@ -337,7 +337,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var pile=key=="dirty_laundry"
 			var pose=Vector3(.20 if pile else .31,-.20,-.055)
 			var rest=Vector3(.335,-.194,-.91) if pile else Vector3(.303,-.199,-.81)
-			if key=="dirty_sheet": rest=Vector3(.253,-.178,-.69)+Vector3(-.035,.023,-.093)*reach
+			if key in ["dirty_sheet","returned_coat"]: rest=Vector3(.253,-.178,-.69)+Vector3(-.035,.023,-.093)*reach
 			model.transform=Transform3D(Basis.from_euler(pose),rest+shift+lower)
 		if key=="repair_stock" and model.visible:
 			drive_fastener(chapter,delta)

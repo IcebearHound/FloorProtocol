@@ -10,12 +10,19 @@ var heard=[0,0]
 var emitted=0
 var footsteps=[]
 var tracking=false
+var crossed=-1.
+var first_noise=-1.
 var sampled=[]
 var saw_hand=false
 
 func listen():
 	var laundry=c.five_day.laundry
 	var trace=laundry.stride
+	if trace.left_shop and crossed<0.: crossed=float(c.public.total_time)
+	if trace.stage==0 and trace.extra and first_noise<0.:
+		for voice in game.sound.spatial_pool:
+			if voice.playing and voice.stream==game.sound.samples["step_wet"] and voice.global_position.distance_to(trace.figure.global_position)<.3:
+				first_noise=float(c.public.total_time)
 	if c.public.five_day.event=="D2-03" and not c.public.five_day.done.has("register"):
 		if trace.contacts.size()>0 and (footsteps.is_empty() or trace.contacts.back()[0]!=footsteps.back()[0]):
 			footsteps.append(trace.contacts.back())
@@ -78,8 +85,8 @@ func step(count: int=1):
 	await super.step(count)
 	if not tracking or not is_instance_valid(c) or not is_instance_valid(p) or not c.active or game.ui_block: return
 	var trace=c.five_day.laundry.stride
+	if trace.left_shop: sampled.append(p.global_position)
 	if c.public.five_day.event!="D2-03" or c.public.five_day.done.has("register"): return
-	sampled.append(p.global_position)
 	if not is_instance_valid(trace.figure) or not trace.figure.visible or trace.stage!=sightlines.size() or heard[trace.stage]<1: return
 	if not game.clear_line(p.camera.global_position,trace.figure.global_position+Vector3.UP*1.4): return
 	var who=trace.figure
@@ -99,7 +106,7 @@ func step(count: int=1):
 	print("BACKTRACK ",trace.stage," at=",rest-c.ORIGIN," gap=",distance," path_error=",nearest," heard=",trace.echoed," streams=",heard)
 	if not check(trace.seen_at>=0 and nearest<.24 and not who is CollisionObject3D,"the visitor is on the actual walked line without a hitbox"): return
 	await super.step(71)
-	check(rest.distance_to(who.global_position)<.01 and trace.played>0 and absf(trace.bend.tilt)>.4,"caught figure stops, tilts its head and answers")
+	check(rest.distance_to(who.global_position)<.01 and not who.moving and who.locomotion=="idle" and trace.played>0 and absf(trace.bend.tilt)>.4,"caught figure stops, tilts its head and answers")
 	var receivers=c.map.get_node_or_null("MovableReceivers")
 	if not check(who.is_in_group("silent_walkers") and not who.is_in_group("dialogue_actors") and is_instance_valid(receivers),"the double meets the road but cannot take over a conversation"): return
 	var soles=0
@@ -131,6 +138,7 @@ func route():
 	await super.route()
 	process_frame.disconnect(listen)
 	if current_endpoint()=="D2-04":
+		check(crossed>=0. and first_noise>=crossed and first_noise-crossed<3.5,"actual spatial step just outside the shop")
 		check(sightlines.size()==2 and sightlines[0]>sightlines[1] and heard.min()>0,"two actual spatial footsteps and sightings close the distance on the walk")
 		check(not is_instance_valid(c.five_day.laundry.stride.palm) and not c.map.has_node("Buildings/B01/WardRails/ColdPalm"),"condensation has cleared from the actual pane")
 		check(not is_instance_valid(c.five_day.laundry.stride.figure),"reflected figure released on reaching the fuel counter")

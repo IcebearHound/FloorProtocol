@@ -234,6 +234,7 @@ func _process(delta):
 	if local and is_instance_valid(camera):
 		var view_far=preload("res://scripts/campaign/campaign_space.gd").view_distance(game.campaign,camera)
 		if camera.far!=view_far: camera.far=view_far
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.air.pose(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.fence_vault.sessions.has(peer_id): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.rides.riders.has(peer_id):

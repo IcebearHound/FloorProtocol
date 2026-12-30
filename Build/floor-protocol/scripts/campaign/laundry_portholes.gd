@@ -94,7 +94,12 @@ static func frame(door: MeshInstance3D,big: bool) -> Transform3D:
 	var by=door.global_transform.basis.get_scale().abs()
 	return Transform3D(Basis.from_scale(Vector3.ONE/by)*axis,socket/by)
 
-func tick(now: float,loaded: float,ready_at: float,strike: float,collected: bool):
+func socket() -> Transform3D:
+	var normal=stations.washer.basis.z.normalized()
+	var right=Vector3.UP.cross(normal).normalized()
+	return Transform3D(Basis(right,normal.cross(right),normal),stations.washer.origin)
+
+func tick(now: float,loaded: float,ready_at: float,strike: float,collected: bool,draw: float=-1.):
 	var inverse=global_transform.affine_inverse()
 	for row in followers: row[2].transform=inverse*row[0].global_transform*row[1]
 	var travel=maxf(0.,now-loaded-1.14) if loaded>=0. else 0.
@@ -103,10 +108,10 @@ func tick(now: float,loaded: float,ready_at: float,strike: float,collected: bool
 	# or watching a late snapshot cannot start a second local cycle.
 	var t=clampf(travel/maxf(.001,duration),0.,1.)
 	var pulse=sin(t*PI)
-	drive.set_shader_parameter("full",loaded>=0.)
+	drive.set_shader_parameter("full",loaded>=0. and (not collected or draw>=0.))
 	swing.set_shader_parameter("full",not collected)
-	drive.set_shader_parameter("spin",TAU*4.*smoothstep(.0,1.,t))
-	drive.set_shader_parameter("torque",pulse*pulse)
+	drive.set_shader_parameter("spin",TAU*4.*smoothstep(.0,1.,t)-TAU*2.*smoothstep(.85,1.93,draw))
+	drive.set_shader_parameter("torque",maxf(pulse*pulse,sin(PI*smoothstep(.83,1.9,draw))))
 	var age=now-strike-.1
 	swing.set_shader_parameter("torque",exp(-age*10.) if strike>=0. and age>=0. and age<.53 else 0.)
 

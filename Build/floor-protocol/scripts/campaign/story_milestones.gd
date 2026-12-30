@@ -10,7 +10,7 @@ const FIRST_VISIBLE_SECONDS=2.0
 const SCENE_ANSWERS=[
 	"D1-01/ask","D1-01/slip","D1-01/callback","D1-02/question","D1-02/pressure","D1-02/private_call",
 	"D1-03/ask","D1-04/incoming","D1-04/callback","D2-01/ask","D2-01/station",
-	"D2-02/admin","D2-02/voice","D2-03/cart","D2-04/call","D3-01/ask","D3-01/hospital",
+	"D2-02/coat","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/cart","D2-04/call","D3-01/ask","D3-01/hospital",
 	"D3-02/wheelchair","D3-02/extension","D4-01/ask","D4-01/callback","D4-02/route",
 	"D5-01/broadcast","D5-05/wire","D5-05/archive","D5-05/radio","E-01/radio"]
 var previous={}

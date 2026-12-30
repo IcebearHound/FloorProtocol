@@ -1176,6 +1176,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var sample_hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 			print("FITTING_SURFACE_SAMPLE at=",sample-c.ORIGIN," hit=",str(sample_hit.get("collider").get_path()) if sample_hit.has("collider") else ""," hit_at=",sample_hit.get("position",c.ORIGIN)-c.ORIGIN)
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
+	if event=="D2-02" and task_id=="coat":
+		if not check(aimed=="five_laundry_washer" and not p.submerged,"dryer pickup did not take the resident"): return false
+		await step(24)
+		if DisplayServer.get_name()!="headless":
+			var fittings=c.five_day.laundry.fittings
+			if not check(fittings.mouth.is_visible_in_tree() and fittings.coat.get_node("Owner").text==p.name_tag.strip_edges().left(10),"my name is on the real 04 collar"): return false
+		await capture_endpoint("laundry-collar")
+		key(KEY_E); key(KEY_E,false)
+		await step(4)
+		return check(p.submerged and not c.public.five_day.done.has("coat"),"washer grabs this resident before any garment is issued")
 	if event=="D4-02" and task_id in ["food","water","pickup"]:
 		await step(16)
 		var gear=c.five_day.preparation
@@ -2159,13 +2169,20 @@ func route():
 		if float(c.public.total_time)>=float(c.public.five_day.world.laundry.ready_at): break
 		await step()
 	if not check(float(c.public.total_time)>=float(c.public.five_day.world.laundry.ready_at),"actual number 04 cycle stops before collection"): return
-	for task in ["cloth","admin","voice","latch"]:
+	for task in ["cloth","coat","admin","voice","latch"]:
 		if not await physical(task): return
-		if task=="cloth":
+		if task=="cloth" and not check(not p.submerged and p.inventory.amount("cloth",p)==1,"exactly one canvas from the dryer"): return
+		if task=="coat":
 			var air=c.five_day.air
-			if not check(p.submerged and air.dip.id==p.peer_id,"04 drops the collector through the drum"): return
+			if not check(p.submerged and air.dip.id==p.peer_id,"04 pulls the operator through the door"): return
 			var here=p.global_position
-			await step(185)
+			await step(38)
+			await capture_endpoint("laundry-grab")
+			await step(54)
+			await capture_endpoint("laundry-face")
+			for i in 300:
+				if air.dip.t>=air.Stage.FALL+.72: break
+				await step()
 			var select_key=KEY_A if air.dip.dry==0 else KEY_D
 			if air.dip.dry!=1:
 				key(select_key); key(select_key,false)
@@ -2177,12 +2194,16 @@ func route():
 				if not check(is_instance_valid(drum.keys) and not drum.keys.text.is_empty() and drum.keys.modulate.a>0.,"04 displays the door controls before the first push"): return
 			key(KEY_E); key(KEY_E,false)
 			await step(85)
-			if not check(not p.restrained() and p.global_position.distance_to(here)<.18 and c.public.five_day.world.get("backwash")=="dry","the silent door returns us to the dryer without moving the body"): return
+			if not check(not p.restrained() and p.global_position.distance_to(here)<.18 and c.public.five_day.world.get("backwash")=="dry","the silent door returns us to the washer without moving the capsule"): return
+			if not check(c.public.five_day.done.has("coat") and p.inventory.amount("returned_coat",p)==1 and p.inventory.amount("cloth",p)==1,"one personal coat plus one shared canvas"): return
 		if task in ["admin","voice","latch"]: await capture_endpoint("laundry-"+task)
+	var attendant=c.five_day.actors.laundry_admin
+	var counter=attendant.global_position
+	if not check(c.five_day.interaction.primary("five_laundry_exit").is_empty() and c.targets.five_laundry_exit.collision_layer==0,"no exit prompt or interaction area"): return
 	if not await walk("laundry front public area",point("laundry_exit")): return
-	if not await wait_actor("laundry_admin","outside"): return
-	if not await physical("wedge"): return
-	if not check(c.public.five_day.event=="D2-03","continuous laundry route finishes actual machine cycle and exits with administrator"): return
+	await step(4)
+	if not check(c.public.five_day.event=="D2-03" and p.inventory.amount("wedge",p)==0,"walking through the front door advances without dispensing wedges"): return
+	if not check(not attendant.moving and attendant.avatar.locomotion=="idle" and attendant.global_position.distance_to(counter)<.01,"real attendant stays by the till"): return
 	if not await boundary_checkpoint("D2-03"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D2-03": return
 	await fuel_route()
@@ -2200,12 +2221,13 @@ func fuel_route():
 		if task=="rollcall" and c.five_day.fuel.Shift.precleared(c.public.five_day): continue
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")
 		var before_pickup=physical_items.owned(c.public,p.peer_id).duplicate(true) if task=="power" else {}
+		var grants=physical_items.grants(c.public,"D2-03/power") if task=="power" else {}
 		if not await physical(task): return
 		await capture_endpoint("fuel-"+task)
 		if task=="empty" and not await wait_actor("fuel_shadow","bypassed"): return
 		if task=="power":
 			var owned_before=physical_items.owned(c.public,p.peer_id).duplicate(true)
-			var grants=physical_items.GRANTS["D2-03/power"]
+			if not check(owned_before.get("wedge",0)==2,"two stops for the alley, with no legacy duplication"): return
 			if not check(c.public.five_day.world.fuel.collected and not c.public.five_day.world.fuel.charged
 				and grants.keys().all(func(item): return int(owned_before.get(item,0))==int(before_pickup.get(item,0))+int(grants[item])),
 				"actual E at the fuel counter grants the original uncharged kit, including tester, exactly once"): return

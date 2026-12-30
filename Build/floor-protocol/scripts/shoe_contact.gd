@@ -88,7 +88,8 @@ func local(p,c,distance: float,drop: float,running: bool):
 	# The delayed visitor copies this take at its original pitch.
 	var db=-33. if p.crouching else (-20.5 if running else -23.)
 	c.game.sound.effect(cue,db+4. if landing else db)
-	if c.public.get("five_day",{}).get("event","")=="D2-03" and not c.public.five_day.done.has("register"):
+	var story=c.public.get("five_day",{})
+	if (story.get("event","")=="D2-03" and not story.done.has("register")) or (story.get("event","")=="D2-02" and story.done.has("latch")):
 		c.five_day.laundry.stride.footfall(p,float(c.public.total_time),cue)
 
 func peer(p,c):

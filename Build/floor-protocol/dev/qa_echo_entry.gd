@@ -115,7 +115,7 @@ func fixture_views(c,phone):
 	c.public=c.model.public_view()
 	var receipt=c.item_intro
 	var items=[]
-	for key in physical.GRANTS["D2-03/power"]: items.append({"key":key,"count":1,"cargo":"","caption_id":0})
+	for key in physical.GRANTS["D2-03/power"]: items.append({"key":key,"count":physical.GRANTS["D2-03/power"][key],"cargo":"","caption_id":0})
 	receipt.current=items[0].duplicate()
 	receipt.current.entries=items
 	receipt.selected_key="portable_power"

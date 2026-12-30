@@ -271,10 +271,11 @@ const ACTION_WORDS={
 	"D2-02/ticket":"去洗衣房接过外套和取衣票",
 	"D2-02/load":"把外套放进 04 号洗衣机",
 	"D2-02/cloth":"到对面的 04 号烘干机取帆布",
+	"D2-02/coat":"从 04 号洗衣机取回自己的外套",
 	"D2-02/admin":"回头看柜台",
 	"D2-02/voice":"转向员工间，听门后的动静",
 	"D2-02/latch":"在外面扣上门闩",
-	"D2-02/wedge":"跟她出门，接过门楔",
+	"D2-02/leave":"从正门走出洗衣房",
 	"D2-03/register":"去加油站窗口报社区预约",
 	"D2-03/cart":"从黄把手这头推到窗口白框",
 	"D2-03/tag":"看窗口右边的橙色插头",
@@ -413,7 +414,7 @@ const RESULTS={
 	"D2-01/side_camera":"侧院有画面了","D2-01/shards":"碎玻璃扫干净了","D2-01/glass":"新玻璃装好了",
 	"D2-02/ticket":"04 号 · 外套在手里","D2-02/load":"滚筒转起来了","D2-02/cloth":"04 号帆布，蓝边缝歪了",
 	"D2-02/admin":"她还在柜台","D2-02/voice":"门后有人在学我说话","D2-02/latch":"门闩扣紧了",
-	"D2-02/wedge":"拿到了门楔",
+	"D2-02/coat":"袖口里还在滴水","D2-02/leave":"走出了洗衣房",
 	"D2-03/register":"预约核对好了","D2-03/cart":"回收车停进了白框","D2-03/tag":"对讲机没插电",
 	"D2-03/empty":"人走了，声音却到了窗口","D2-03/rollcall":"13:40 · 两位师傅早就走了",
 	"D2-03/isolate":"补胎位已落闸","D2-03/power":"电源和修灯工具已领到",
@@ -539,6 +540,10 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
+	if data.five_day.event=="D2-02" and task.id=="coat":
+		return preload("res://scripts/campaign/drum_rhythm.gd").instruction(data,peer)
+	if data.five_day.event=="D2-02" and task.id=="leave" and data.get("physical_items",{}).get("members",{}).size()>1:
+		return "所有人从正门离开洗衣房"
 	if data.five_day.event=="D1-02" and task.id=="parcel": return "去驿站取 101 的包裹"
 	if data.five_day.event=="D4-01" and task.id=="slit":
 		return "留在屋里，等他们走远" if data.five_day.get("world",{}).get("group_visit",{}).get("slit",false) else "合上侧窗的观察缝"
@@ -882,7 +887,7 @@ const UNSAFE_CHOICES=["D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open",
 # One-off bounties ride on existing discoveries and dangerous encounters.
 const BOUNTIES={
 	"D1-02/private_call":["回拨张阿姨的原号码",180],
-	"D2-02/wedge":["协助封住洗衣房员工间",340],
+	"D2-02/leave":["协助封住洗衣房员工间",340],
 	"D2-03/isolate":["帮站里关上补胎位的闸",600],
 	"D3-03/window":["目击披萨店外的人群异动",240],
 	"D3-05/release":["锁罩照片稿酬",460],
@@ -1052,7 +1057,7 @@ static func enter(model,event_id: String):
 		"D2-02":
 			if "D2-01" in f.history: publish_story_sms(model,"D2-02/laundry","社区值守","洗衣房缺人，能帮忙洗件外套吗？还有一块干净帆布，想请你先收着。医院也在找布，愿意给的话，记得先看领条。")
 		"D2-03":
-			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚还可能停电。西门外的加油站代发备用电源，窗口给你留了一台，回家先充满，别让监控断了。老周托你捎的修灯工具也在那儿。")
+			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚还可能停电。西门外的加油站代发备用电源，窗口给你留了一台，回家先充满，别让监控断了。老周的修灯工具也在那儿，记得把两块橡胶门楔一起捎上。")
 			publish_story_sms(model,"D2-03/watch_power","社区值守","巡线招募 · 自愿。商店「社区用车」有双座摩托，走西门，到加油站外场的蓝色 P 位停稳，凭回执领巡线费。")
 		"D3-05":
 			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","东门今晚不开了。请先守好自家的门。明早驿站能留货，等社区确认哪条路能走，再出门。")
@@ -1103,7 +1108,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			model.spend("camera"); model.data.cameras[channel]={"battery":120.0,"online":true,"installed_at":model.data.total_time}
 			model.data.flags.terminal_unlocked=true
 		"D2-01/glass": f.branches.glass_repaired=true
-		"D2-02/wedge": items.cloth=true; items.wedge=true
+		"D2-02/leave": items.cloth=true
 		"D2-03/tag","D2-03/empty":
 			if f.done.has("tag") and f.done.has("empty"):
 				publish_story_sms(model,"D2-03/check_crew","社区值守","站里刚来电话了。你还在窗口吧？别进车道，先问问旁边喝茶的司机。")
@@ -1117,7 +1122,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 				var proof="17 号和 24 号工卡都盖了签退章。" if cards else "补胎铺内线 "+Forecourt.crew(f)+"，回执上有两个人的工号。"
 				evidence(model,"crew_return","加油站 · 01 岛工卡" if cards else "加油站 · 02 岛回执",proof+"13:40，两位师傅已带着黄车的前胎离站。")
 				publish_story_sms(model,"D2-03/crew_return","社区值守","补胎铺回话了，两位师傅都在那边。司机说他一点半喊过这句话。你就在外头，帮忙把三号位的闸拉上吧，别让人钻进去。")
-		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true
+		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true; items.wedge=true
 		"D2-03/charge": f.branches.backup_charged=true
 		"D2-04/light": effects.append("pursuit:alley")
 		"D2-04/seventh": evidence(model,"red_cord","楼梯转角 · 喜门","她先低头。我学着她的样子，弯腰回了一礼。再抬头，她已经站在面前了。手腕上多了一根红绸。")

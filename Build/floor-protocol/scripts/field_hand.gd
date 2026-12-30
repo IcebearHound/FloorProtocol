@@ -20,7 +20,7 @@ const SUPPORTS={
 	"parts":[-.019,-.65,"Carry"], "tester":[-.048,.43,"Carry"], "wedge":[-.0366,.43,"Carry"],
 	"spiderbot":[-.06268,-1.23,"Carry"], "camera":[-.0544,.63,"Carry"], "fixed_alarm":[-.105,.39,"Carry"], "radio":[-.07937,.56,"Carry"],
 	"sealed_file":[-.096,-.23,"Carry"], "strap":[-.057,-.555,"Carry"], "clinic_crate":[-.118,-.57,"Carry"],
-	"repair_stock":[-.039,-.30,"Carry"], "dirty_sheet":[-.0437,-.29,"Carry"],
+	"repair_stock":[-.039,-.30,"Carry"], "dirty_sheet":[-.0437,-.29,"Carry"], "returned_coat":[-.0437,-.29,"Carry"],
 	"dirty_laundry":[-.069,-.26,"Carry"], "clean_laundry":[-.059,-.26,"Carry"],
 	"cloth":[-.043,-.26,"Carry"], "portable_power":[-.13,PI-.44,"Carry"]
 }
@@ -50,8 +50,14 @@ static func fitted_model() -> Node3D:
 	return instance
 
 func build(player):
+	mount(player.held_arms)
+	player.prepare_viewmodel(model)
+	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+# The close-up in the drum has its own World3D and light, not the HUD layer.
+func mount(parent: Node3D):
 	model=fitted_model()
-	player.held_arms.add_child(model)
+	parent.add_child(model)
 	rig=model.get_node("Skeleton3D")
 	mesh=rig.get_node("FieldHand")
 	poses=model.get_node("AnimationPlayer")
@@ -59,8 +65,6 @@ func build(player):
 	forearm=rig.find_bone("Forearm")
 	wrist=rig.find_bone("Wrist")
 	sleeve=rig.find_bone("UpperSleeve")
-	player.prepare_viewmodel(model)
-	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	finish=mesh.material_override
 
 func visible() -> bool:

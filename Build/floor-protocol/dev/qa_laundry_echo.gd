@@ -35,7 +35,7 @@ func observe():
 	var active=float(machines.drive.get_shader_parameter("torque"))
 	if not empty and hardware.loaded<0. and not machines.drive.get_shader_parameter("full") and hardware.dial.text=="待机": empty=true
 	if not printed and hardware.motor.playing and hardware.dial.text.ends_with(" 秒") and machines.drive.get_shader_parameter("full"): printed=true
-	if tracked and hardware.dial.text=="完成" and not machines.swing.get_shader_parameter("full"): clear=true
+	if tracked and hardware.dial.text=="余 1 件" and not machines.swing.get_shader_parameter("full") and not machines.drive.get_shader_parameter("full"): clear=true
 	if hardware.motor.playing and active>.37 and at>0. and at<4.*TAU:
 		turning=true
 		snapshot("dial")
@@ -87,6 +87,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for i in 52:
 			held_poll(KEY_E); await step()
 			if hardware.progress>.33: break
+		if not check(hardware.fingers.visible and hardware.finger_at>.4,"the other hand reaches around the door during the pull"): return false
 		if not check(p.arm_motion.work_grip(c)==hardware.grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the hand travels on the bolt before release"): return false
 		await capture_endpoint("throw")
 		key(KEY_E,false,true); await step(8)
@@ -108,7 +109,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(is_equal_approx(hardware.bolt.position.x,partial) and not c.public.five_day.world.laundry.latched,"release stops the bolt without awarding the lock"): return false
 		if not await super.physical(task_id,move_to_station): return false
 		if not check(c.five_day.hint("five_laundry_back").is_empty() and c.actions.hints(c.five_day.laundry.BACK).is_empty(),"neither collision target advertises reopening the locked door"): return false
-		return check(hardware.bolt.position.x>partial and hardware.locked,"second pull seats it in the jamb")
+		return check(hardware.bolt.position.x>partial and hardware.locked and not hardware.fingers.visible,"second pull seats it in the jamb")
 	var ok=await super.physical(task_id,move_to_station)
 	if task_id=="ticket": first_ticket=float(c.public.total_time)
 	print("LAUNDRY_TIME ",task_id," ",float(c.public.total_time)-first_ticket)
@@ -126,9 +127,9 @@ func route():
 	process_frame.disconnect(observe)
 	if not failures.is_empty(): return
 	check(bank==c.five_day.laundry.machines,"spinning and opening keep the original doors")
-	check(empty and printed and clear,"an empty washer, seconds in motion and an empty dryer after pickup")
+	check(empty and printed and clear,"the dial reports a spare garment despite both empty machines")
 	check(turning and stopped and tracked and worst_hinge_error<.0002,"spin comes to rest on host time, fitted lids follow both hinges under .2 mm: "+str(worst_hinge_error))
 	check(clips.has("operator") and clips.operator==clips.get("five_laundry_back",""),"same played voice asset, not another actor reading the line")
 	check(origins.size()==2 and origins[0].distance_to(origins[1])>1.5,"two different physical locations for that one voice")
 	check(sounds.size()==4 and knock_heights.size()==3 and knock_heights[0]>knock_heights[1] and knock_heights[2]<.25,"motor, slide, detent, three descending knocks: "+str(sounds)+" "+str(knock_heights))
-	check(c.public.five_day.items.get("cloth",false) and c.public.five_day.items.get("wedge",false) and current_endpoint()=="D2-03","leave with the canvas and wedge")
+	check(c.public.five_day.items.get("cloth",false) and not c.public.five_day.items.get("wedge",false) and current_endpoint()=="D2-03","leave with the canvas, not the repair kit")

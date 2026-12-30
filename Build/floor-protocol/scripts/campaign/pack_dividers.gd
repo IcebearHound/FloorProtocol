@@ -7,7 +7,7 @@ const Pad=preload("res://scripts/pad_caps.gd")
 const NAMES=["全部","补给","医疗","工具","随身件"]
 const ALL=0
 const MEDICAL=["aid","bandage","medicine","defibrillator","medical_kit","care_kit","care_dressing","care_water","clinic_crate","dirty_canvas"]
-const PAPERS=["sealed_file","blueprint","paper_map","plate_rubbing","medical_record","medical_card","laundry_ticket","parcel","contaminated_parcel","cloth","dirty_laundry","clean_laundry","dirty_sheet","case","tapes","badge"]
+const PAPERS=["sealed_file","blueprint","paper_map","plate_rubbing","medical_record","medical_card","laundry_ticket","parcel","contaminated_parcel","cloth","dirty_laundry","clean_laundry","dirty_sheet","returned_coat","case","tapes","badge"]
 var current=ALL
 var tabs=[]
 var scroll: ScrollContainer

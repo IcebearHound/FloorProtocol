@@ -1,6 +1,8 @@
 extends Node3D
 ## The number plates face the aisle, not the camera. Only the moving half
 ## of the lock follows the door. The host owns both the hold and the bolt.
+const Intake=preload("res://scripts/campaign/drum_intake.gd")
+const Hand=preload("res://scripts/campaign/extra_hand.gd")
 const Cast=preload("res://scripts/campaign/casting_surface.gd")
 const LETTERS=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const AMBER=Color("ffab53")
@@ -19,6 +21,12 @@ var dryer: Node3D
 var lamp_paints=[]
 var dial: Label3D
 var cloth: Node3D
+var mouth: Node3D
+var coat: Node3D
+var fingers: Hand
+var offering=false
+var draw_at=-1.
+var finger_at=0.
 var spill: OmniLight3D
 var motor: AudioStreamPlayer3D
 var rail: AudioStreamPlayer3D
@@ -81,6 +89,10 @@ func plate(parent: Node3D,words: String):
 
 func assemble_lock():
 	var face=mount(leaf,Vector3(.043,1.325,0),PI/2)
+	fingers=Hand.new()
+	face.add_child(fingers)
+	fingers.flesh.set_shader_parameter("cuff",-.064)
+	fingers.hide()
 	var steel=Cast.new()
 	steel.casting(Vector3(.553,.39,.002),Vector3(.44,.166,.017),.019,Cast.ZINC)
 	steel.casting(Vector3(.553,.39,.011),Vector3(.428,.155,.01),.016,Cast.JADE)
@@ -141,6 +153,14 @@ func setup(c,door: Node3D):
 	washer.transform=stations.washer.translated_local(Vector3(0,.392,.035))
 	dryer=mount(self,Vector3.ZERO)
 	dryer.transform=stations.dryer.translated_local(Vector3(0,.552,.047))
+	mouth=mount(self,Vector3.ZERO)
+	mouth.transform=c.five_day.laundry.machines.socket()
+	var rim=Cast.new()
+	rim.turn(Vector3.ZERO,[Vector2(.242,.016),Vector2(.222,.021),Vector2(.213,.025),Vector2(0.,.025)],Color("142123"),Cast.RUBBER,48,Cast.FACE)
+	rim.attach(mouth,"Aperture")
+	coat=Intake.Coat.create(true,"04")
+	mouth.add_child(coat)
+	mouth.hide()
 	plate(washer,"洗衣"); plate(dryer,"烘干")
 	dial=print_on(washer,Vector3(.116,0,.022),"待机",.056,AMBER)
 	print_on(dryer,Vector3(.116,0,.022),"取衣口",.039)
@@ -167,6 +187,36 @@ func setup(c,door: Node3D):
 	rail=emitter(jamb+Vector3(.09,1.31,-.7),"rail",-18.)
 	detent=emitter(rail.position,"bolt",-12.)
 	taps=emitter(rail.position,"knuckle",-10.); taps.max_polyphony=3
+
+func show_coat(c,f: Dictionary,state: Dictionary):
+	var local=c.game.local_player
+	var air=c.five_day.air
+	var owner=air.drawing_id()
+	var draw=air.drawing()
+	var pending=f.event=="D2-02" and state.collected and not f.done.has("coat")
+	var waiting=c.five_day.laundry.Rhythm.claimed(c.public,local.peer_id) or air.drums.has(local.peer_id)
+	var open=pending and (owner!=0 or not waiting)
+	if open and not offering and initialized and owner==0:
+		c.game.sound.spatial("lung_shutter",mouth.global_position,-17.)
+	offering=open
+	mouth.visible=open and draw<1.1
+	if mouth.visible:
+		var reader=c.game.players.get(owner,local)
+		Intake.Coat.stitch(coat.get_node("Owner"),reader.name_tag)
+		Intake.pull(coat,maxf(0.,draw))
+	if pending:
+		dial.text="脱水" if owner!=0 else "已取" if waiting else "取衣"
+		dial.modulate=AMBER if owner!=0 else READY
+		signal_lamp(1,AMBER if owner!=0 else READY,1.8 if open else .04)
+	elif f.event=="D2-02" and f.done.has("coat") and not state.latched:
+		# One item remains, even when every resident is standing here.
+		dial.text="余 1 件"
+		dial.modulate=AMBER
+		signal_lamp(1,AMBER,1.35)
+	if owner!=0 and owner!=local.peer_id:
+		if draw_at<.61 and draw>=.61: c.game.sound.spatial("lung_drag",mouth.global_position,-14.)
+		if draw_at<1.09 and draw>=1.09: c.game.sound.spatial("lung_shutter",mouth.global_position,-11.)
+	draw_at=draw
 
 func signal_lamp(index: int,color: Color,strength: float):
 	var material=lamp_paints[index]
@@ -205,6 +255,7 @@ func update(c,f: Dictionary,state: Dictionary,now: float):
 	dial.modulate=AMBER if running else READY
 	signal_lamp(0,AMBER if running else READY,1.2+sin(now*9)*.6 if running else .23 if start>=0 else 1.5)
 	signal_lamp(1,READY,1.65 if start>=0 and not running and not done else .04)
+	show_coat(c,f,state)
 	var shut=absf(pivot.rotation.y)<.06
 	var hold=f.holds.get("latch",{}) if f.event=="D2-02" else {}
 	var travel=clampf(float(hold.get("progress",0))/2.,0,1) if shut else 0.
@@ -223,6 +274,18 @@ func update(c,f: Dictionary,state: Dictionary,now: float):
 	bolt.rotation.x=sin(slide*PI)*-.45
 	var echo_age=now-float(state.get("echo_at",-1.))
 	var echoing=float(state.get("echo_at",-1.))>=0 and not locked and echo_age<2.3
+	# The sleeve stays behind the jamb. The hand feels its way along the
+	# opposite face of the same bolt the resident is trying to push home.
+	var feel=smoothstep(.12,.69,echo_age)*(1.-smoothstep(1.47,2.17,echo_age)) if echoing else 0.
+	var grab=smoothstep(.035,.38,travel)*(1.-smoothstep(.8,.98,travel))
+	var reach=maxf(feel*.67,grab) if shut and not locked else 0.
+	fingers.visible=reach>.01
+	if fingers.visible:
+		if finger_at<=.01: c.game.sound.spatial("step_scrape",grip.global_position,-18.)
+		fingers.position=Vector3(1.105-.108*reach,-.133+.044*reach,-.18+.32*reach)
+		fingers.rotation=Vector3(.15,.09,1.21+.19*reach)
+		fingers.reach(now*1.85,.12+.8*smoothstep(.39,.93,reach),1.1-.57*reach,feel*.65)
+	finger_at=reach
 	spill.light_energy=.36 if echoing else .93
 	if settle>=0. and f.event=="D2-02" and knocked<answer.size() and now-settle>=answer[knocked]:
 		taps.position.y=[1.48,1.28,.19][knocked]

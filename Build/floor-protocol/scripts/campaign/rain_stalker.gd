@@ -56,7 +56,7 @@ func present(w,live: Dictionary,dt: float):
 func open(w,f) -> bool:
 	if not Score.eligible(f) or Score.pursued(f) or f.event_seconds<2.2: return false
 	var air=w.air
-	if not air.storm.front.is_empty() or not air.wake.wave.is_empty() or not air.dip.is_empty(): return false
+	if not air.storm.front.is_empty() or not air.wake.wave.is_empty() or not air.drums.is_empty(): return false
 	if f.event=="D3-02" and not f.world.has("updraft"): return false
 	if f.event=="D4-02" and not f.world.get("procession",{}).get("claimed",false): return false
 	if f.event=="D3-03" and f.world.get("pizza",{}).get("active",false): return false
