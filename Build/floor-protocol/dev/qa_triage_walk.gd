@@ -17,15 +17,40 @@ func push():
 	var until=float(p.get_meta("deflected_until",0.))
 	return check(until>before and until>game.state.elapsed,"visible counter deflects the approaching attacker")
 
+func face_grip(warning: Dictionary,deadline: float):
+	var s=game.state
+	if warning.text=="C   回头":
+		await tap(KEY_C)
+		while p.turn_phase<1. and not stopped() and s.elapsed<deadline: await super.advance()
+	var until=s.elapsed+1.45
+	while not stopped() and s.elapsed<until and s.mimic_active and s.elapsed>=s.get("recoil_until",0.):
+		face(s.mimic+Vector3.UP*1.55)
+		await super.advance()
+
 func advance():
 	await super.advance()
 	if not guide.campaign_facility() or stopped(): return
 	var cue=Cue.mark(game,p)
+	var stepping="--step" in OS.get_cmdline_user_args()
+	var crossing="--cross" in OS.get_cmdline_user_args()
+	# Brake at the visible warning, not after the key has been released.
+	# At a stair turn, sprinting through the reaction frames can carry us
+	# out of the marked lane and straight back into it before we sidestep.
+	if stepping and not crossing and (cue.get("text")=="等它冲过" or not cue.get("options",[]).is_empty()):
+		brake()
 	if cue.has("kind") and not sighted.has(cue.text):
 		sighted[cue.text]=true
 		print("LINE ",game.state.elapsed," ",cue," p ",p.position)
 		await floor_test.shot("cue-"+str(sighted.size()))
-	if not cue.get("options",[]).is_empty() and "--step" in OS.get_cmdline_user_args():
+	if stepping and p.hold_key=="" and cue.get("grip",0.)>.24:
+		brake()
+		await face_grip(cue,game.state.elapsed+.5)
+		print("STARE ",game.state.elapsed," until ",game.state.get("recoil_until",0.)," hp=",p.health)
+	elif stepping and not crossing and cue.get("text")=="等它冲过":
+		var clear_by=game.state.elapsed+2.5
+		while not stopped() and game.state.elapsed<clear_by and Cue.mark(game,p).get("text")=="等它冲过":
+			await super.advance()
+	elif stepping and not cue.get("options",[]).is_empty():
 		for i in 10: await super.advance()
 		var keys=Cue.mark(game,p).get("options",[])
 		if keys.size():
@@ -35,7 +60,7 @@ func advance():
 			await floor_test.shot("side-"+str(turns))
 			# Don't sprint straight back across the lane after dodging.
 			# --cross retains that risky route as a control.
-			if "--cross" not in OS.get_cmdline_user_args():
+			if not crossing:
 				Input.action_release("forward"); Input.action_release("sprint")
 				var limit=game.state.elapsed+2.5
 				var safe=false
@@ -79,13 +104,7 @@ func operate(key: String,seconds: float) -> bool:
 		await key_event(KEY_E,false)
 		var teeth=game.facilities.notch(s,key)
 		await floor_test.shot(key+"-grip")
-		if warning.text=="C   回头":
-			await tap(KEY_C)
-			while p.turn_phase<1. and not stopped() and s.elapsed<deadline: await super.advance()
-		var until=s.elapsed+1.45
-		while not stopped() and s.elapsed<until and s.mimic_active and s.elapsed>=s.get("recoil_until",0.):
-			face(s.mimic+Vector3.UP*1.55)
-			await super.advance()
+		await face_grip(warning,deadline)
 		print("VALVE ",key," teeth=",teeth," now=",s.elapsed," recoil=",s.get("recoil_until",0.))
 		await floor_test.shot(key+"-clear")
 		if not check(game.facilities.notch(s,key)==teeth and not stopped(),"valve stays put during the turn"): return false
