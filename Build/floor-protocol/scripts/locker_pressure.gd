@@ -47,6 +47,7 @@ func witness(p,key: String) -> String:
 	var door=game.world.targets[key].position
 	var chosen=""; var nearest=10.
 	for m in game.state.monsters:
+		if m.get("pursuing",p.peer_id)!=p.peer_id: continue
 		var id="monster_"+str(m.serial)
 		if game.state.locker_checks.has(id) or m.mode in ["kill","stun","recover"]: continue
 		var v=p.position-m.pos
@@ -67,7 +68,7 @@ func start_check(id: String,p,saw: bool) -> Dictionary:
 	game.log_event("目击入柜" if saw else "储物柜检查",key+" / "+id)
 	return c
 
-func review(id: String,pos: Vector3,delta: float,paused: bool=false,interrupted: bool=false) -> Dictionary:
+func review(id: String,pos: Vector3,delta: float,paused: bool=false,interrupted: bool=false,only_peer: int=0) -> Dictionary:
 	if not game.authority: return {}
 	var s=game.state
 	var checks=s.get("locker_checks",{})
@@ -127,6 +128,7 @@ func review(id: String,pos: Vector3,delta: float,paused: bool=false,interrupted:
 		passes[id][key]=true # One roll per genuine pass, never one roll per frame.
 		var p=game.players.get(s.hide_spots.get(key,0))
 		if p==null or not p.hidden or p.safe_until>s.elapsed or s.elapsed<p.hide_check_after: continue
+		if only_peer!=0 and p.peer_id!=only_peer: continue
 		if p.hide_cabinet.get("phase","") in ["exit_open","exit"]: continue
 		if not check_for(p).is_empty() or game.rng.randf()>=probability(p.hide_pressure): continue
 		return start_check(id,p,false)

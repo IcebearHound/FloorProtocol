@@ -60,6 +60,7 @@ static func destination(layout,s: Dictionary,count: int) -> Dictionary:
 
 static func stand_down(game,slots: Array):
 	var s=game.state
+	preload("res://scripts/exposure_hunt.gd").retire(game,true)
 	s.night_phase="recovery"; s.phase_until=s.refuge_until
 	s.blackout=false; s.mimic_active=false; s.mimic_target=0; s.mimic_watched=false
 	s.mimic_repel_until=s.phase_until
@@ -101,6 +102,9 @@ static func regroup(game) -> String:
 		p.yaw=place.yaw; p.target_yaw=p.yaw; p.pitch=0.; p.face_yaw(p.yaw)
 		p.position_revision+=1; p.reset_physics_interpolation()
 		p.safe_until=s.refuge_until; p.hurt_until=p.safe_until
+		# A pre-combat save can hold 100 just before its alarm was dispatched.
+		# A death retry cancels that alarm as well as the active hunt.
+		p.exposure_spent=p.exposure>=100.
 		if s.case_carrier==p.peer_id: s.case_pos=p.position
 	stand_down(game,place.slots)
 	return place.title

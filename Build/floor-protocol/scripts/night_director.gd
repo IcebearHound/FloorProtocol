@@ -79,6 +79,7 @@ func tick(delta: float):
 				spawn_mimic()
 				_announce_mimic_hunt()
 			"hunt":
+				s.erase("exposure_wave")
 				s.night_phase="recovery"
 				s.phase_until=s.elapsed+(25 if s.get("difficulty",1)==0 else 12 if s.get("difficulty",1)==2 else 18)
 				s.mimic_active=false
@@ -92,7 +93,9 @@ func tick(delta: float):
 		var previous=int(ceil(s.phase_until-s.elapsed+delta))
 		var current=int(ceil(s.phase_until-s.elapsed))
 		if current!=previous and current in [4,1]: game.broadcast_sound("door",Levels.place(Vector3(0,1,-21)))
-	if s.night_phase=="hunt" and not s.mimic_active and s.elapsed>=s.mimic_repel_until and automatic:
+	# A forced hunt already has its own pursuer(s). Don't also summon a
+	# watcher against a random teammate. A scheduled hunt still runs normally.
+	if s.night_phase=="hunt" and not s.get("exposure_wave",false) and not s.mimic_active and s.elapsed>=s.mimic_repel_until and automatic:
 		spawn_mimic()
 	if s.case_carrier!=0 and game.players.has(s.case_carrier): s.case_pos=game.players[s.case_carrier].position
 	if s.elevator_called and not s.elevator_announced and s.elapsed>=s.elevator_ready_at-(Car.OPEN if Car.called(s) else 0.):

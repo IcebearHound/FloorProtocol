@@ -247,7 +247,8 @@ static func draw(h,objective: String):
 	var right=roundf(132.+size.x)
 	var width=maxf(422.,right+(76 if tubes else 15))
 	var advice=not h.interaction_indicator.visible and not p.task_hold and (state.elapsed<12. or p.velocity.length_squared()<.13)
-	Ink.corner(c,Rect2(0,0,width*1.42,303 if advice or p.exposure>=20 else 261))
+	var pursuit=preload("res://scripts/exposure_hunt.gd").seconds(state,p.peer_id)
+	Ink.corner(c,Rect2(0,0,width*1.42,303 if advice or p.exposure>=20 or pursuit>0 else 261))
 	Ink.shade(c,Rect2(124,36,maxf(238.,width-146.),108))
 	needle(h,guide,p,job,ink,Vector2(77,71))
 	summary(h,job,ink,lead)
@@ -258,10 +259,10 @@ static func draw(h,objective: String):
 		var ready=fitted+int(state.get("team_fuses",0))
 		h.line(Vector2(right+14,88),Vector2(right+14,118),Color("9dada587"))
 		for i in 2: fuse(h,right+31+i*22,87,i<ready,i<fitted)
-	if p.exposure>=20:
-		var alert=RED if p.exposure>=65 else AMBER
+	if p.exposure>=20 or pursuit>0:
+		var alert=RED if p.exposure>=65 or pursuit>0 else AMBER
 		Ink.shade(c,Rect2(53,162,255,15))
-		h.text(Vector2(48,174),"身份暴露" if p.exposure>=65 else "正在被留意",16,alert)
+		h.text(Vector2(48,174),"追击 %d 秒"%pursuit if pursuit>0 else "身份暴露" if p.exposure>=65 else "正在被留意",16,alert)
 		h.line(Vector2(143,168),Vector2(305,168),EDGE,4)
 		h.line(Vector2(143,168),Vector2(143+162*clampf(p.exposure/100.,0.,1.),168),alert,4)
 	elif advice:

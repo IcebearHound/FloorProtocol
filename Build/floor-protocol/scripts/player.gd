@@ -82,7 +82,17 @@ var death_style="grab"
 var death_serial=0
 var execution=preload("res://scripts/execution_view.gd").new()
 var execution_prewarm=0.0
-var exposure = 0.0
+# A full meter spends one alarm, not one per tick. Re-arm on the actual
+# reduction (e.g. coffee followed by a noise violation in the same tick).
+var exposure_spent=false
+var exposure_retry_at=0.
+var exposure_resume_until=0.
+var exposure=0.0:
+	set(value):
+		exposure=value
+		if value<100.:
+			exposure_spent=false
+			exposure_retry_at=0.
 var battery = 100.0
 var flashlight = true
 var monitor = false

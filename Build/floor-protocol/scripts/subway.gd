@@ -84,6 +84,7 @@ func begin():
 	if not game.authority or game.phase!="playing" or not game.state.get("campaign_mode",false) or active(): return
 	var roster=game.players.keys().filter(func(id): return not game.players[id].captured)
 	if roster.is_empty() or roster.any(func(id): return game.players[id].downed): return
+	preload("res://scripts/exposure_hunt.gd").retire(game,true)
 	game.state.rules=[]; game.state.mimic_active=false; game.state.blackout=false; game.state.night_phase="calm"
 	game.director.automatic=false; game.monsters.automatic=false
 	game.state.remaining=clampf(game.state.remaining,180,300)

@@ -33,9 +33,10 @@ static func draw(h,objective: String,aim=null):
 	var job: Dictionary=guide.current()
 	if not job.is_empty() and not g.world.targets.has(job.key): job={}
 	navigator(h.canvas,p,guide,job,objective,s,aim)
-	if p.exposure>0.:
+	var pursuit=preload("res://scripts/exposure_hunt.gd").seconds(s,p.peer_id)
+	if p.exposure>0. or pursuit>0:
 		Frame.dock(h.canvas,Frame.NW)
-		exposure(h.canvas,p.exposure)
+		exposure(h.canvas,p.exposure,pursuit)
 		Frame.dock(h.canvas)
 	if s.get("grip",{}).get(p.peer_id,0.)>0.: return
 	var usable=g.pointer.gameplay() and not p.hidden and not p.traversing and not p.lift_riding and not p.revive_target
@@ -172,9 +173,9 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 	Frame.dock(c)
 	if not key.is_empty(): pin(c,p,job,guide.waypoint if routed else job.pos,routed,ink,aim)
 
-static func exposure(c: CanvasItem,value: float):
-	var ink=ALERT if value>=65. else AMBER if value>=20. else DIM
-	var title="身份暴露" if value>=65. else "被留意" if value>=20. else "暴露度"
+static func exposure(c: CanvasItem,value: float,pursuit:=0):
+	var ink=ALERT if value>=65. or pursuit>0 else AMBER if value>=20. else DIM
+	var title="追击 %d 秒"%pursuit if pursuit>0 else "身份暴露" if value>=65. else "被留意" if value>=20. else "暴露度"
 	c.draw_rect(Rect2(40,156,247,34),GLASS)
 	c.draw_rect(Rect2(40,156,3,34),ink)
 	text(c,55,178,title,15,ink)

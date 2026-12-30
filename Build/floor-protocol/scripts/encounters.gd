@@ -87,6 +87,11 @@ func nearest_distance(pos: Vector3) -> float:
 	return d
 
 func select_target(m):
+	if m.has("pursuing"):
+		# The alarm gives away a position, not permission to hit through
+		# a wall. Windup and contact still require real sight and reach.
+		var marked=game.players.get(m.pursuing)
+		return marked if is_instance_valid(marked) and eligible(marked) else null
 	var best=null
 	var score=0.0
 	for p in game.players.values():
@@ -194,6 +199,7 @@ func tick(delta: float):
 			# Administrative detention is a separate, non-lethal state.
 			game.campaign.vitals.down(p)
 	if not automatic or not game.nav_ready: return
+	preload("res://scripts/exposure_hunt.gd").tick(game)
 	var forced_still=s.rules.has("bell") and fmod(s.elapsed,48)>=40 and fmod(s.elapsed,48)<44
 	for slot in range(s.monsters.size()):
 		var m=s.monsters[slot]
@@ -234,7 +240,7 @@ func tick(delta: float):
 				m.mode="recover"; m.until=s.elapsed+2.3
 			continue
 		var p=select_target(m)
-		var inspection=game.lockers.review(locker_id,m.pos,delta,false,p!=null)
+		var inspection=game.lockers.review(locker_id,m.pos,delta,false,p!=null,m.get("pursuing",0))
 		if not inspection.is_empty():
 			m.target=inspection.peer; m.mode="inspect"
 			var facing=inspection.door-m.pos; m.yaw=atan2(facing.x,facing.z)
@@ -255,7 +261,7 @@ func tick(delta: float):
 					# while the lens is already fixed on a new light.
 					path_clocks.erase(slot)
 					paths.erase(slot)
-				_announce_acquisition(p.peer_id,m.kind)
+				if not m.has("pursuing"): _announce_acquisition(p.peer_id,m.kind)
 			m.target=p.peer_id
 			var distance=p.position.distance_to(m.pos)
 			if distance<(8.0 if m.kind=="brute" else MELEE_REACH) and visible_to(m,p):
@@ -268,7 +274,7 @@ func tick(delta: float):
 					game.broadcast_sound(call_key,m.pos+Vector3.UP*1.47)
 			else:
 				m.mode="run"
-				move_actor(slot,m,p.position,3.5 if m.kind=="listener" else 2.7,delta)
+				move_actor(slot,m,p.position,3.5 if m.kind=="listener" or m.has("pursuing") else 2.7,delta)
 		else:
 			if m.target!=0 and s.get("campaign_mode",false) and Porter.Uniform.DYES.has(m.kind):
 				path_clocks.erase(slot)
@@ -342,6 +348,9 @@ func _process(delta):
 			else: v.build(true,3,m.key)
 			views[id]=v
 			v.position=m.pos
+		if m.has("pursuing") and not v.visible:
+			v.position=m.pos
+			v.rotation.y=m.yaw
 		if v.appearance!=m.key:
 			if uniform: v.appearance=m.key
 			else: v.change_appearance(m.key,true)

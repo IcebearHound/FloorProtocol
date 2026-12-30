@@ -256,7 +256,7 @@ func draw():
 	h.line(Vector2(220,170),Vector2(1222,170),DIM)
 	if is_instance_valid(inspection) and inspection.enlarged: return
 	h.text(Vector2(924,205),"终端电量  %03d%%" % p.battery,16,GOLD)
-	h.text(Vector2(1110,205),"暴露  %02d"%ceili(p.exposure),16,Color("ff9476") if p.exposure>=65. else DIM)
+	h.text(Vector2(1110,205),"暴露  %02d"%floori(p.exposure),16,Color("ff9476") if p.exposure>=65. else DIM)
 	var pointer=Caps.pointer_at(h.canvas)
 	pack.draw(h,key)
 	h.text(Vector2(220,732),"物资每类最多 3 份　·　保险丝 2 枚　·　感应仪 1 台",16,DIM)

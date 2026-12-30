@@ -10,6 +10,7 @@ var transfer_print: Node3D
 var save_clock=0.0
 var task_pending=false
 var live_departures={}
+const Hunt=preload("res://scripts/exposure_hunt.gd")
 const Retry=preload("res://scripts/campaign/facility_retry.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
@@ -106,7 +107,7 @@ func hold(p,key: String,delta: float) -> bool:
 
 # Only durable, token-owned records survive a process restart. In-flight UI
 # commands and input packets are intentionally never restored.
-const PLAYER_FIELDS=["downed","rescue_left","health","hurt_until","battery","exposure","yaw","pitch","stamina","captured","hidden","hide_key","hide_yaw","hide_pressure","hide_check_after","hide_witnessed","safe_until","coffee_until","death_until","death_started","death_actor","death_style","death_serial","flashlight","crouching"]
+const PLAYER_FIELDS=["downed","rescue_left","health","hurt_until","battery","exposure","exposure_spent","yaw","pitch","stamina","captured","hidden","hide_key","hide_yaw","hide_pressure","hide_check_after","hide_witnessed","safe_until","coffee_until","death_until","death_started","death_actor","death_style","death_serial","flashlight","crouching"]
 const VECTOR_FIELDS=["position","hide_return","last_safe","death_source"]
 
 func can_record_rolling_party() -> bool:
@@ -119,6 +120,10 @@ func player_record(p) -> Dictionary:
 	var lane=Passage.lane(game.state,p)
 	if lane>=0: record["walk"]=lane
 	if p.hidden: record["shelter"]=game.expedition.cabinets.save(p)
+	# On disconnect the actor leaves with the peer, but the clock keeps
+	# running. Only its owner can resume the unspent time on a new peer ID.
+	var deadline=Hunt.find(game.state,p.peer_id).get("pursuit_end",p.exposure_resume_until)
+	if deadline>game.state.elapsed and not p.downed and not p.captured: record["pursuit_end"]=deadline
 	for key in PLAYER_FIELDS: record[key]=p.get(key)
 	for key in VECTOR_FIELDS:
 		var v=p.get(key); record[key]=[v.x,v.y,v.z]
@@ -219,6 +224,9 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	p.rescue_left=chapter.vitals.Life.WINDOW; p.release_progress=0.
 	for key in PLAYER_FIELDS:
 		if record.has(key): p.set(key,record[key])
+	p.exposure_retry_at=0.; p.exposure_resume_until=0.
+	if game.state.get("night_phase")=="hunt" and Hunt.find(game.state,id).is_empty():
+		p.exposure_resume_until=float(record.get("pursuit_end",0.))
 	for key in VECTOR_FIELDS:
 		var xyz=record.get(key,[])
 		if xyz.size()==3: p.set(key,Vector3(xyz[0],xyz[1],xyz[2]))
@@ -278,7 +286,7 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 			elif key=="hide_spots": saved[key].erase(entry)
 			else: saved[key][entry]=0
 	for m in saved.get("monsters",[]):
-		for key in ["target","copied_peer","disguise_target"]:
+		for key in ["target","copied_peer","disguise_target","pursuing"]:
 			if m.has(key): m[key]=mapping.get(int(m[key]),0)
 	# A live inspector belongs to a specific actor and occupied locker.
 	# Neither a stale peer nor an absent actor can keep a door hostage.
