@@ -807,6 +807,16 @@ func stage_player_view(ticket: int):
 			layers=camera.cull_mask
 			camera.cull_mask=0
 	await get_tree().process_frame
+	if ticket==generation and is_instance_valid(game.campaign.map):
+		# Do the final live pass here instead of on the roster/spawn frame.
+		# Include newly fitted items and the latest settings before sensors
+		# or the first full-size camera can draw. Direct boots stay synchronous.
+		var street=game.campaign.map
+		if street.has_meta("entry_samplers_pending"):
+			street.remove_meta("entry_samplers_pending")
+			var trace=preload("res://scripts/campaign/loading_trace.gd").new("entry")
+			game.RenderQuality.scene(street,game.graphics_quality,game.graphics_detail)
+			trace.mark("live_samplers")
 	if is_instance_valid(camera):
 		await drain_materials(ticket,"player")
 		if is_instance_valid(camera): camera.cull_mask=layers

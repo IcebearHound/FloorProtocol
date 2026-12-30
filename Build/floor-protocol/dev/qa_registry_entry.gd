@@ -403,6 +403,7 @@ func enter(loader,ticket: int,at: int):
 	check(max_requests<=1,"no simultaneous resource requests")
 	check(loader.preparation_save_attempts==0 and loader.pending_requests.is_empty(),"no staged saves or orphan reads")
 	if c.map.get_meta("layout_revision","")=="huaiyin-v6":
+		check(not c.map.has_meta("entry_samplers_pending"),"live map samplers bound before control")
 		var weather=c.neighborhood_environment.weather
 		check(not c.map.has_meta("startup_street") and is_instance_valid(weather) and c.map.get_node_or_null("Atmosphere/PassingShower")==weather,"one live weather controller from this street")
 		check(c.map.has_node("Atmosphere/StreetAir") and c.map.has_node("Atmosphere/Lamplight"),"street air and lamp fittings survive handoff")

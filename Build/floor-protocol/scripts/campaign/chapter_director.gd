@@ -2630,7 +2630,13 @@ func update_stage(force: bool=false):
 		environment_signature=signature
 		update_environment(); district_view.update(self); neighborhood_environment.update(self)
 		game.RenderQuality.environment(environment,game.graphics_quality,game.graphics_detail)
-		game.RenderQuality.scene(map,game.graphics_quality,game.graphics_detail)
+		# A warmed solo street still has an opaque loading sheet and a
+		# guaranteed handoff frame. Keep the live environment immediate.
+		var loader=game.campaign_loading
+		if loader.activating_prepared and loader.background_paused and map.get_meta("startup_warmed",false):
+			map.set_meta("entry_samplers_pending",true)
+		else:
+			game.RenderQuality.scene(map,game.graphics_quality,game.graphics_detail)
 	refresh_shop_shift()
 	home_lighting.tick()
 	if stage_trace: stage_trace.mark("environment")
