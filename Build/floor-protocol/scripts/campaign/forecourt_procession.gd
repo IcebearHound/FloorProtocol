@@ -38,6 +38,7 @@ static func altitude(r: float) -> float:
 # together: 44 foreground, 288 intermediate, 4464 distant silhouettes.
 func prepare(saloon: Node3D):
 	skin.shader=Film
+	skin.set_shader_parameter("car_atlas",Stamp.Print.BAYS)
 	if saloon:
 		# Reuse only the one-surface proxy. No doors, body instances or
 		# individual lights in the rings. The roof lantern and checkers

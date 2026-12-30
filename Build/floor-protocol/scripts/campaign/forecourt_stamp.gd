@@ -1,6 +1,9 @@
 extends "res://scripts/campaign/residential_mesh.gd"
 ## One surface per ring group. The colour alpha stores a material class,
-## not transparency: ordinary paint, cold glass, and live filaments.
+## not transparency: paint, glass, live filaments or the printed lantern.
+const Print=preload("res://scripts/campaign/forecourt_print.gd")
+const ENAMEL=Color(1.,1.,1.,.8)
+const COLLAR=Color("2a211b")
 const YELLOW=Color("edaa32")
 const GOLD=Color("bc691f")
 const NICKEL=Color("aca79c")
@@ -32,8 +35,45 @@ func sections_at(z: float,side: int,level: int) -> Array:
 		Vector3(w*(.864-.135*cabin),deck+.458*cabin+.013,z),
 		Vector3(0,deck+.511*cabin+.023,z)]
 
-func casting(level: int) -> ArrayMesh:
+# Start this surface with UVs. Both faces get the actual 03 taxi artwork;
+# unlike the three hero cabs these cars have no individual sign nodes.
+func roof_lamp(roof: float,level: int):
 	use(PAINT)
+	var centre=Vector3(0,roof+(.133 if level>0 else .082),-.14)
+	var rim=Vector3.RIGHT*.248
+	var rise=Vector3.UP*.0825
+	var depth=Vector3.BACK*.137
+	var cell=Vector2((Print.TAXI%2)*.5,floorf(Print.TAXI*.5)*.25)
+	var guard=.006 if level==2 else .012
+	for end in [-1,1]:
+		var k=count
+		for corner in [Vector2.ZERO,Vector2.DOWN,Vector2.ONE,Vector2.RIGHT]:
+			tool.set_uv(cell+Vector2.ONE*guard+corner*(Vector2(.5,.25)-Vector2.ONE*guard*2.))
+			var point_on_face=centre+depth*end+rim*(2.*corner.x-1.)*end+rise*(1.-2.*corner.y)
+			point(point_on_face,Vector3.BACK*end,ENAMEL)
+		tri(k,k+1,k+2); tri(k,k+2,k+3)
+	tool.set_uv(Vector2.ZERO)
+	if level==0:
+		# The outer rings retain the two printed faces and four dark
+		# edges at the same twelve triangles as the old plain light.
+		for axis in [rim,rise]:
+			var along=rise if axis==rim else rim
+			for side in [-1,1]:
+				var edge=centre+axis*side
+				panel(edge-depth-along,edge+depth-along,edge+depth+along,edge-depth+along,axis*side,COLLAR)
+		return
+	var saddle=Vector3(0,roof+.018,-.14)
+	if level==1:
+		box(saddle,Vector3(.592,.058,.31),RUBBER)
+		box(centre,Vector3(.539,.192,.26),COLLAR)
+		return
+	soft(saddle,Vector3(.595,.058,.32),.062,RUBBER,PAINT,Basis.IDENTITY,.012)
+	soft(centre,Vector3(.543,.195,.266),.043,COLLAR,PAINT,Basis.IDENTITY,.017)
+	for side in [-1,1]:
+		box(saddle+Vector3(.201*side,.028,0),Vector3(.044,.021,.302),NICKEL)
+
+func casting(level: int) -> ArrayMesh:
+	roof_lamp(1.305,level)
 	var slices=[-2.13,-1.56,-.88,.31,1.13,2.13]
 	if level>0:
 		slices.append_array([-1.86,-.21,.0,1.84])
@@ -99,15 +139,15 @@ func casting(level: int) -> ArrayMesh:
 			box(Vector3(0,.324,2.163*end),Vector3(.413,.135,.032),Color("15345c"))
 		box(Vector3(0,.498,2.132),Vector3(.599,.201,.036),RUBBER)
 		for j in 4: box(Vector3(0,.43+.042*j,2.151),Vector3(.534,.01,.017),NICKEL)
-		box(Vector3(0,1.299,-.14),Vector3(.552,.029,.265),RUBBER)
-	box(Vector3(0,1.369,-.14),Vector3(.493,.134,.218),BULB)
 	return bake()
 
 func lanterns() -> ArrayMesh:
-	box(Vector3(0,1.246,-.14),Vector3(.566,.052,.28),RUBBER)
-	box(Vector3(0,1.347,-.14),Vector3(.522,.163,.253),BULB)
+	roof_lamp(1.217,2)
 	for side in [-1,1]:
 		box(Vector3(side*.816,.53,-.018),Vector3(.011,.074,1.706),RUBBER)
 		for j in 14:
-			box(Vector3(side*.824,.511+.038*(j%2),-.799+.12*j),Vector3(.012,.037,.116),IVORY)
+			var at=Vector3(side*.83,.511+.038*(j%2),-.799+.12*j)
+			var u=Vector3.BACK*.058
+			var v=Vector3.UP*.0185
+			panel(at-u-v,at+u-v,at+u+v,at-u+v,Vector3.RIGHT*side,IVORY)
 	return bake()
