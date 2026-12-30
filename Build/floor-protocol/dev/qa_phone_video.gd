@@ -36,8 +36,32 @@ func gates():
 	Media.broadcasts(films,view,false)
 	check(films[1].kind=="legacy","old numbers never select the new master")
 
+func optical_snapshots():
+	# Exercise the disposable player without granting a chapter receipt.
+	var surface=Control.new(); root.add_child(surface); surface.size=Vector2(720,450)
+	var transport=preload("res://scripts/campaign/phone_media_player.gd")
+	var still=Image.create_empty(320,180,false,Image.FORMAT_RGB8)
+	var hits=[]
+	var player=transport.new(); surface.add_child(player)
+	player.picked.connect(func(box): hits.append(box.subject))
+	var frames=[{"image":still},{"image":still,"targets":{"intruder_0":Rect2(.2,.3,.15,.33)}}]
+	player.setup(null,{"kind":"frames","lens":"garage","value":frames},"")
+	player.seek(1.)
+	check(player.markers.size()==1 and player.markers[0].visible and hits.is_empty(),"video seek exposes a garage box without submitting a sighting")
+	player.markers[0].pressed.emit()
+	check(hits==["intruder_0"],"one press identifies the recorded visitor")
+	player.seek(0.)
+	check(not player.markers[0].visible,"an empty snapshot removes the old target")
+	player.free()
+	player=transport.new(); surface.add_child(player)
+	var reel=[{"jpeg":Marshalls.raw_to_base64(still.save_jpg_to_buffer()),"subjects":[[80,83],[152,98],[250,100]]}]
+	player.setup(null,{"kind":"frames","reel":"group_visit","value":reel},"")
+	check(player.markers.size()==3 and player.markers[2].subject=="2","saved porch JPEG uses measured points on the video page")
+	surface.free()
+
 func camera_checks(c):
 	gates()
+	optical_snapshots()
 	await super.camera_checks(c)
 	if not failures.is_empty(): return
 	var phone=c.handbook.phone

@@ -7,6 +7,11 @@ const Deck=preload("res://scripts/listening_deck.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const Arrival=preload("res://scripts/campaign/safe07_film.gd")
+const Bank=preload("res://scripts/campaign/lens_bank.gd")
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
+signal picked(marker: Bank.VisitorBox)
+var markers=[]
+var bounds={}
 var item={}
 var picture: TextureRect
 var film: VideoStreamPlayer
@@ -40,6 +45,7 @@ func setup(c,entry: Dictionary,album: String):
 		"frames":
 			duration=float(item.value.size())
 			draw_frame()
+			if picture: picture.resized.connect(fit_targets)
 		"still","print":
 			show_texture(c.services.photo(item.value) if item.kind=="still" else item.value)
 			paused=true
@@ -91,6 +97,8 @@ func draw_frame():
 	var idx=clip.frame(elapsed) if clip else mini(int(elapsed),item.value.size()-1)
 	if current_frame==idx: return
 	current_frame=idx
+	for marker in markers: marker.hide()
+	bounds={}
 	var image: Image
 	if clip:
 		image=clip.read(idx)
@@ -107,6 +115,27 @@ func draw_frame():
 		texture.update(image)
 	else:
 		show_texture(ImageTexture.create_from_image(image))
+	if not clip:
+		var shot=item.value[idx]
+		if item.has("lens"): bounds=shot.get("targets",{})
+		elif item.has("reel"):
+			var boxes=Evidence.still_boxes(shot,item.reel=="group_visit")
+			for i in boxes.size():
+				bounds[str(i)]=Rect2(boxes[i].position/Evidence.SIZE,boxes[i].size/Evidence.SIZE)
+		fit_targets()
+
+# The player only displays a snapshot and reports a press. Seeking or
+# autoplaying a video never starts a monitoring or investigation session.
+func fit_targets():
+	var n=0
+	for subject in bounds:
+		if n==markers.size():
+			var box=Bank.VisitorBox.new()
+			picture.add_child(box)
+			box.pressed.connect(func(): picked.emit(box))
+			markers.append(box)
+		markers[n].track(item.get("lens",item.get("reel","")),subject,bounds[subject],false,null,bounds.size()>1)
+		n+=1
 
 func start_video():
 	var stream: VideoStream

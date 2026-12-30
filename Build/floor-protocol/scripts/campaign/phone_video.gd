@@ -3,6 +3,7 @@ extends HBoxContainer
 ## including its lazy thumbnails, paired exposures and deletion safeguards.
 const Catalog=preload("res://scripts/campaign/phone_media_catalog.gd")
 const Player=preload("res://scripts/campaign/phone_media_player.gd")
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const GOLD=Color("ffcd73")
@@ -229,12 +230,43 @@ func start(run: bool=true):
 	prompt.hide()
 	player=Player.new()
 	stage.add_child(player)
+	player.picked.connect(identify)
 	player.setup(c,entries[selected],camera.album)
 	if not run: player.pause(true)
 	sync()
 
+func displayed(lens: String) -> Dictionary:
+	if not player or not player.is_visible_in_tree() or player.item.get("lens","")!=lens: return {}
+	if not player.error.is_empty() or player.current_frame<0: return {}
+	return player.item.value[player.current_frame]
+
+func identify(marker):
+	if not current() or interrupted() or not player or marker not in player.markers or not marker.is_visible_in_tree(): return
+	if not player.bounds.has(marker.subject): return
+	player.pause(true); sync()
+	marker.acknowledge()
+	var item=player.item
+	var index=player.current_frame
+	var row=item.value[index]
+	caption.text=item.title+"   ·   已识别人影"
+	if not c.active or not c.five_day.enabled(): return
+	var f=c.public.five_day
+	if item.has("lens"):
+		if row.get("beat","")!=f.event or f.event=="D5-04": return
+		if f.event=="D4-01" and player.bounds.size()!=3: return
+		c.request("five_view","video:%s:%s:%s"%[f.event,marker.subject,String.num(row.total,9)],item.lens)
+	elif item.get("reel","")=="group_visit" and f.event=="D4-01" and f.done.has("ask") and not f.done.has("camera"):
+		if not Evidence.usable(row,true) or item.value.size()<3: return
+		c.request("five_group_view","start","phone")
+		c.request("five_group_confirm","D4-01/camera/person:%d:%s"%[index,marker.subject],"phone")
+	elif item.get("reel","")=="intrusion" and f.event=="D4-03" and f.done.has("wake") and not f.done.has("record"):
+		if index!=Evidence.entry_index(item.value): return
+		c.request("five_intrusion_view","start","phone")
+		c.request("five_intrusion_confirm","D4-03/record/entry:"+str(index),"phone")
+
 func toggle():
 	if selected<0 or not current() or not timeline.visible or play.disabled: return
+	caption.text=entries[selected].title
 	if not player or player.ended: start()
 	elif player.paused and interrupted():
 		stamp.text="稍后再播放"
@@ -254,7 +286,9 @@ func end_scrub(changed: bool):
 func locate(seconds: float):
 	if not player or not progress.editable: return
 	if scrubbing: stamp.text=timecode(seconds)+"  /  "+timecode(player.duration)
-	elif current() and not interrupted(): player.seek(seconds)
+	elif current() and not interrupted():
+		player.seek(seconds)
+		caption.text=player.item.title
 
 func timecode(seconds: float) -> String:
 	return "%02d:%02d"%[int(seconds)/60,int(seconds)%60]

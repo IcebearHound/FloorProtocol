@@ -53,9 +53,9 @@ static func recordings(rows: Array,c,album: String):
 	var world=view.get("five_day",{}).get("world",{})
 	for pair in [["group_visit","门前来路"],["intrusion","车库入口"]]:
 		var frames=world.get(pair[0],{}).get("frames",[])
-		# Same source as 回拨与资料. Play a snapshot, never the transport
-		# that sends an observation or a receipt to the host.
+		# Snapshot only. An explicit click needs the source, not a translated title.
 		slot(rows,not frames.is_empty(),"frames",pair[1],"留存录像",frames.duplicate())
+		if not frames.is_empty(): rows.back()["reel"]=pair[0]
 	slot(rows,FileAccess.file_exists(album.path_join("door101.seen")),"door","101 门外","住户留存录像")
 	slot(rows,view.get("evidence",{}).has("morning_return"),"counter","值守台 · 08:20","配餐口录像")
 	if not c.active or not view.get("flags",{}).get("terminal_unlocked",false) or not is_instance_valid(c.optical_archive): return
@@ -64,6 +64,7 @@ static func recordings(rows: Array,c,album: String):
 		if frames.is_empty() or not view.get("cameras",{}).has(channel): continue
 		var lens=c.Layout.camera_label(channel) if c.Layout.active(c) else {"entry":"玄关","elevator":"楼道","living":"客厅"}.get(channel,channel)
 		slot(rows,true,"frames",lens+"   ·   "+str(frames.back().get("story_clock","")),"家庭监控   /   最近 %d 帧"%frames.size(),frames.duplicate())
+		rows.back()["lens"]=channel
 
 static func audio_rows(rows: Array,view: Dictionary,held: Array):
 	var f=view.get("five_day",{})

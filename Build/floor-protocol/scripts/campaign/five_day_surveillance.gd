@@ -107,7 +107,7 @@ func install(id: int,key: String) -> bool:
 	return true
 
 func viewed(id: int,action: String,key: String):
-	if action.begins_with("identify:"):
+	if action.begins_with("identify:") or action.begins_with("video:"):
 		identify(id,action,key)
 		return
 	if c.model.data.five_day.event=="D5-04": w.refuge.viewed(id,action,key); return
@@ -151,6 +151,8 @@ func identify(id: int,action: String,key: String):
 	if actor.is_empty() or not c.phone_power.can_operate(id) or c.game.players[id].captured: return
 	var local=id==c.game.multiplayer.get_unique_id()
 	var live=stamp=="live"
+	var library=parts[0]=="video"
+	if library and live: return
 	var at=float(c.model.data.total_time)
 	var boxes={}
 	if live:
@@ -160,9 +162,12 @@ func identify(id: int,action: String,key: String):
 	else:
 		if not stamp.is_valid_float() or not is_finite(float(stamp)) or float(stamp)<0 or float(stamp)>at+.000001: return
 		at=float(stamp)
-		if c.phone_power.modes.get(id,"")!="monitor" or not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0: return
+		var mode="screen" if library else "monitor"
+		if c.phone_power.modes.get(id,"")!=mode or not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0: return
 		if local:
-			var frame=c.optical_archive.displayed(key)
+			var source=c.panel_body.get_node_or_null("PhoneVideo") if library else c.optical_archive
+			if not is_instance_valid(source): return
+			var frame=source.displayed(key)
 			if frame.get("beat","")!=f.event or absf(frame.total-at)>.000001: return
 			boxes=frame.targets
 			if not boxes.has(subject): return
