@@ -367,7 +367,7 @@ func _process(delta):
 		# The transport is still off. The other end turns it backwards,
 		# drawing the meter twice in step with the lamp over the washer.
 		var phase=fmod(float(c.public.five_day.elapsed),2.8)
-		level=.14+.67*exp(-powf((phase-.37)*9.,2.))+.67*exp(-powf((phase-.71)*9.,2.))
+		level=.14+.67*exp(-pow((phase-.37)*9.,2.))+.67*exp(-pow((phase-.71)*9.,2.))
 		travel-=delta*(.24+level)
 		device.material.set_shader_parameter("run",travel)
 	else:

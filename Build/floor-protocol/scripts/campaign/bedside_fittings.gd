@@ -139,7 +139,7 @@ func sync(care,f: Dictionary,s: Dictionary):
 		if listening: line_lamp.light_energy=.06 if f.done.has("wire") else .21
 		if calling:
 			var phase=fmod(float(f.elapsed),2.8)
-			radio_lamp.light_energy=.043+.33*exp(-powf((phase-.37)*9.,2.))+.33*exp(-powf((phase-.71)*9.,2.))
+			radio_lamp.light_energy=.043+.33*exp(-pow((phase-.37)*9.,2.))+.33*exp(-pow((phase-.71)*9.,2.))
 		else: radio_lamp.light_energy=.20 if f.done.has("wire") else .035
 	elif rack.visible:
 		restore()
