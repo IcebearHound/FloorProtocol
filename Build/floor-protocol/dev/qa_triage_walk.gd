@@ -12,12 +12,10 @@ var sighted={}
 var countered=false
 
 func push():
-	var mouse=InputEventMouseButton.new()
-	mouse.button_index=MOUSE_BUTTON_RIGHT
-	for down in [true,false]:
-		mouse.pressed=down
-		Input.parse_input_event(mouse.duplicate()); Input.flush_buffered_events()
-		await physics_frame
+	var before=float(p.get_meta("deflected_until",0.))
+	await click(game.hud.canvas,Vector2(720,450),MOUSE_BUTTON_LEFT)
+	var until=float(p.get_meta("deflected_until",0.))
+	return check(until>before and until>game.state.elapsed,"visible counter deflects the approaching attacker")
 
 func advance():
 	await super.advance()
@@ -118,10 +116,10 @@ func drill():
 			if not countered and Cue.mark(game,p).get("text")=="推开":
 				await floor_test.shot("threat")
 				await floor_test.wait(.17)
-				await push()
-				countered=true
-				print("BRACE ",game.state.elapsed," ",p.get_meta("deflected_until",0.))
-				await floor_test.shot("shove")
+				if Cue.mark(game,p).get("text")=="推开":
+					countered=await push()
+					print("BRACE ",game.state.elapsed," ",p.get_meta("deflected_until",0.))
+					await floor_test.shot("shove")
 			if game.state.medical_uses==stock: prior=p.health
 		await key_event(KEY_E,false)
 		await floor_test.wait(.16)

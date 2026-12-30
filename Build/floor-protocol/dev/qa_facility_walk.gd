@@ -270,6 +270,13 @@ func scan(key: String) -> bool:
 	return true
 
 func train(route: String="maintenance"):
+	# A rendered crossing still owns keyboard input when the authority
+	# has already placed us at the station. Respect the same fence as R.
+	var loader=game.campaign_loading
+	var deadline_ms=Time.get_ticks_msec()+15000
+	while (loader.busy or loader.foreground_claimed or game.ui_block or game.subway.frozen()) and not stopped() and Time.get_ticks_msec()<deadline_ms:
+		await process_frame
+	if not check(not stopped() and not loader.busy and not loader.foreground_claimed and not game.ui_block and not game.subway.frozen(),"station handed back ticket controls"): return
 	var m=game.state.metro
 	await tap(KEY_R)
 	if not check(game.hud.rules_visible and not c.panel.visible,"R shows unpunched ticket without a phone"): return
