@@ -6,9 +6,11 @@ const Objects=preload("res://scripts/campaign/route_objects.gd")
 const SEATS=[0,2,1,3,4,6,5,7]
 const TRAYS=[0,1,4,5]
 const REST=Vector3(.286,.808,.512)
+const TRAY_HEIGHT=.835
 const DURATION=1.9
 var cups=[]
 var unclaimed: MeshInstance3D
+var contacts: TableContacts
 var taps=[]
 var cleared={}
 var serving=false
@@ -126,9 +128,13 @@ func build(meal):
 			unclaimed=cup.duplicate()
 			unclaimed.name="Unclaimed"
 			meal.food[0].add_child(unclaimed)
-			unclaimed.position=Vector3(-.285,.023,-.046)
+			unclaimed.position=Vector3(-.285,REST.y-TRAY_HEIGHT,-.046)
 			unclaimed.rotation.y=1.12
 		taps.append(meal.fittings.sound(cup,clip,Vector3.UP*.08,-14.))
+	if DisplayServer.get_name()!="headless":
+		contacts=TableContacts.new()
+		meal.props.add_child(contacts)
+		contacts.setup(meal,shop)
 
 func set_table(here: bool):
 	if serving==here: return
@@ -139,6 +145,7 @@ func set_table(here: bool):
 func clear():
 	set_table(false)
 	cleared.clear(); played.clear(); cups.clear(); taps.clear(); unclaimed=null
+	contacts=null
 
 func sync(s: Dictionary,here: bool,seats: Array):
 	set_table(here)
@@ -173,3 +180,77 @@ func ice() -> AudioStreamWAV:
 		pcm.encode_s16(i*2,int(30000.*v))
 	wav.data=pcm
 	return wav
+
+# The same shallow receiver as the house furniture. One draw for all booths
+# and the till; only the actual horizontal surface below an object takes ink.
+class TableContacts extends MultiMeshInstance3D:
+	var fixed=0
+	var cursor=0
+
+	func mark(at: Vector3,width: float,depth: float=0.,yaw: float=0.):
+		var size=Vector3(width,.028,depth if depth>0. else width)
+		multimesh.set_instance_transform(cursor,Transform3D(Basis(Vector3.UP,yaw).scaled_local(size),at))
+		multimesh.set_instance_custom_data(cursor,Color(1./3. if depth>0. else 0.,0.,0.))
+		cursor+=1
+
+	func anchor(node: Node3D,width: float,depth: float=0.):
+		var pose=global_transform.affine_inverse()*node.global_transform
+		mark(pose.origin,width,depth,pose.basis.get_euler().y)
+
+	func frame(print_mesh: MeshInstance3D):
+		var holder=print_mesh.get_parent()
+		var pose=global_transform.affine_inverse()*holder.global_transform
+		var w=print_mesh.mesh.size.x+.026
+		mark(pose*Vector3(0,-w*.55*.49,0),w+.084,.116,pose.basis.get_euler().y)
+
+	func setup(meal,shop: Node3D):
+		name="TableContacts"
+		cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		set_meta("optical_only",true)
+		visibility_range_end=14.
+		var ink=ShaderMaterial.new()
+		ink.shader=preload("res://shaders/ground_contact.gdshader")
+		ink.set_shader_parameter("fitted_base",true)
+		ink.render_priority=preload("res://scripts/render_quality.gd").STREET_AIR_PRIORITY-2
+		material_override=ink
+		var table_y=meal.food[0].global_position.y+meal.drinks.REST.y-meal.drinks.TRAY_HEIGHT
+		var jars=[]
+		for node in shop.get_children():
+			if not node is MeshInstance3D or not node.visible: continue
+			var tag=str(node.get_meta("source_node",node.name))
+			if not tag.begins_with("Sauces") and not tag.begins_with("napkinring"): continue
+			var bounds=node.global_transform*node.get_aabb()
+			var base=bounds.get_center()
+			base.y=bounds.position.y
+			if absf(base.y-table_y)>.012: continue
+			jars.append([to_local(base),bounds.size,tag.begins_with("napkinring")])
+		var batch=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.use_custom_data=true
+		batch.mesh=BoxMesh.new()
+		# Fixed: condiment sets, two pictures, bell and phone. Moving:
+		# four trays, eight cups, the spare cup and the take-out box.
+		batch.instance_count=jars.size()+4+meal.food.size()+meal.drinks.cups.size()+2
+		batch.visible_instance_count=0
+		multimesh=batch
+		for row in jars:
+			if row[2]: mark(row[0],row[1].x+.072,row[1].z+.072)
+			else: mark(row[0],row[1].x*1.82)
+		var rig=meal.fittings
+		frame(rig.booth_print)
+		frame(rig.counter_print)
+		anchor(rig.bell.get_parent(),.236)
+		anchor(rig.ring.get_parent(),.30,.266)
+		fixed=cursor
+
+	func serve(meal):
+		cursor=fixed
+		var drinks=meal.drinks
+		for plate in meal.food:
+			if plate.visible: mark(to_local(plate.global_position)+Vector3.UP*(drinks.REST.y-drinks.TRAY_HEIGHT),.63)
+		for cup in drinks.cups:
+			if cup.visible and cup.position.y-drinks.REST.y<.013: anchor(cup,.141)
+		if drinks.unclaimed.is_visible_in_tree(): anchor(drinks.unclaimed,.141)
+		var box=meal.fittings.box
+		if box.visible and box.position.y<.013: anchor(box,.56,.56)
+		multimesh.visible_instance_count=cursor

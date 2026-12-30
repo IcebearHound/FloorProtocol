@@ -305,6 +305,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(pin and pin.is_visible_in_tree() and c.handbook.quickbar.get_meta("action_footer_cues",[]).size()==1,"one cue on the cup, not two prompts")
 			check(meal.drinks.cups[0].has_node("Sun") and meal.drinks.cups[2].has_node("Moon"),"matching sun and moon cups")
 			check(meal.drinks.cups.filter(func(cup): return cup.visible).size()==2 and not meal.drinks.unclaimed.visible and meal.food.filter(func(tray): return tray.visible).size()==1,"one diner, one empty setting, one shared pie")
+			var extra_height=meal.drinks.unclaimed.global_position.y-meal.drinks.cups[0].global_position.y
+			check(absf(extra_height)<.001,"the spare cup for even parties rests on the same table as the diner")
+			if DisplayServer.get_name()!="headless":
+				var contacts=meal.drinks.contacts
+				check(contacts.multimesh.visible_instance_count==contacts.fixed+3,"one tray and two resting cups catch the light")
 			start_hunger=hunger()
 			var door=c.model.flag("pizza_entry_0_open")
 			key(KEY_E); key(KEY_E,false); await step(5)

@@ -45,7 +45,7 @@ func set_tables():
 		wedges.append(Slice.build(source,0,segment))
 	source.free()
 	for front in Booth.TRAYS:
-		var at=drinks.place(front)+Vector3(0,.835,-.79)
+		var at=drinks.place(front)+Vector3(0,Booth.TRAY_HEIGHT,-.79)
 		var node=Node3D.new(); props.add_child(node); node.position=Space.point(c,"B06",at); food.append(node)
 		var segments=[]
 		for segment in 8:
@@ -243,6 +243,7 @@ func visuals(delta: float=0.):
 			if segment in [2,4,6]:
 				var depth=pull if drawn else 0.
 				piece.position=piece.basis.x*(.002-.115*depth)-Vector3.UP*(.029*depth*depth)
+	if drinks.contacts: drinks.contacts.serve(self)
 	for id in slices:
 		var pieces=slices[id]; var bite_index=bite()
 		for index in pieces.size(): pieces[index].visible=active and s.get("seats",{}).has(str(id)) and elapsed>.35 and elapsed<6.1 and index==bite_index
