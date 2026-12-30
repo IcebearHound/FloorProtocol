@@ -56,6 +56,10 @@ static func stare(actor,smile: float):
 	var update=eye_axes.bind(rig,face,head,socket.basis)
 	if not rig.skeleton_updated.is_connected(update): rig.skeleton_updated.connect(update)
 	update.call()
+	# Keep the conversational head/eye overlay off this copy only. The
+	# ordinary neighbour can wear the very same mesh and still look around.
+	if smile!=0.: face.set_meta(&"fixed_stare",true)
+	elif face.has_meta(&"fixed_stare"): face.remove_meta(&"fixed_stare")
 	face.set_instance_shader_parameter(&"crooked_smile",smile)
 
 static func eye_axes(rig: Skeleton3D,face: MeshInstance3D,head: int,socket: Basis):

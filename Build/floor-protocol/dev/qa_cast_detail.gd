@@ -34,6 +34,47 @@ func check_mouth(actor):
 	contact.free()
 	face.free()
 
+func conversation(actor,other,camera):
+	var saved=camera.transform
+	var yaw=actor.rotation.y
+	var face=actor.detailed_face
+	actor.begin_dialogue(camera)
+	var pose=actor.conversation_pose
+	check(is_instance_valid(pose),"conversation follows the detailed skeleton")
+	if not is_instance_valid(pose):
+		actor.end_dialogue()
+		return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	actor.begin_dialogue(camera)
+	check(actor.conversation_pose==pose,"repeated captions keep one modifier")
+	actor.clock+=.63
+	var focus=actor.global_position+Vector3.UP*1.60
+	var low=Vector4.ZERO
+	for height in [-.79,.79]:
+		camera.position=saved.origin+Vector3.UP*height
+		camera.look_at(focus)
+		await photograph("listening-low" if height<0 else "listening-high")
+		var cue=face.get_instance_shader_parameter(&"attention")
+		check(cue is Vector4 and cue.w>0.,"close binocular gaze")
+		if height<0: low=cue
+		else: check(cue.y>low.y,"eyes compensate for the final neck and head pose")
+	check(other.detailed_face.get_instance_shader_parameter(&"attention")==Vector4.ZERO,"same costume, independent gaze")
+	camera.transform=saved
+	pose.voiced(); actor.clock+=.22
+	await photograph("speaking-accent")
+	check(face.get_instance_shader_parameter(&"attention").z>.9,"one stress after silence")
+	actor.locomotion="offer"
+	var service=Vector4(.61,-.32,.1,.2)
+	face.set_instance_shader_parameter(&"offer",service)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	check(face.get_instance_shader_parameter(&"attention")==Vector4.ZERO,"contact suspends conversation")
+	actor.end_dialogue()
+	check(face.get_instance_shader_parameter(&"offer")==service and is_equal_approx(actor.rotation.y,yaw),"release restores yaw and preserves the worker's target")
+	face.set_instance_shader_parameter(&"offer",Vector4.ZERO)
+	actor.locomotion="idle"
+
 func run():
 	if DisplayServer.get_name()=="headless": quit(1); return
 	root.unfocusable=true; root.position=Vector2i(-32000,-32000)
@@ -149,6 +190,13 @@ func run():
 	check(doctor.blink_amount==1. and actors[1].blink_amount==0.,"eyes closed while asleep")
 	doctor.locomotion="idle"; doctor.animate_eyes()
 	check(doctor.blink_amount==0.,"awake after sleep")
+	doctor.glance_at=doctor.clock; doctor.animate_eyes()
+	var before=doctor.glance_from
+	doctor.clock+=.039; doctor.animate_eyes()
+	check(doctor.detailed_face.get_instance_shader_parameter(&"glance").is_equal_approx(before.lerp(doctor.glance_goal,.5)),"intermediate saccade")
+	doctor.clock+=.05; doctor.animate_eyes()
+	check(doctor.detailed_face.get_instance_shader_parameter(&"glance").is_equal_approx(doctor.glance_goal),"stable fixation")
+	await conversation(doctor,actors[1],camera)
 	for i in 3:
 		faces[i].free()
 		check(actors[i].detailed_face.get_instance_shader_parameter("expression")==0.,"expression cleared")

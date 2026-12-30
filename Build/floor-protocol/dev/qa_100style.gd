@@ -113,6 +113,23 @@ func state_changes(a):
 	a.play_action("attack",.42); a._process(.1)
 	check(a.animation.current_animation=="motion/attack" and absf(a.animation.speed_scale-.65/.42)<.001,"action owns server time")
 
+func speaking_stride(a):
+	var lens=Camera3D.new(); root.add_child(lens)
+	lens.position=Vector3(0,1.63,2.)
+	a.moving=false; a.locomotion="idle"; a._process(.02)
+	a.begin_dialogue(lens); a._process(.02)
+	check(a.animation.current_animation=="motion/idle","ordinary speech leaves both arms free")
+	a.moving=true; a._process(.02)
+	check(a.animation.current_animation=="motion/walk","speech preserves a moving actor's gait")
+	a.animation.seek(.62*a.animation.current_animation_length,true)
+	a.moving=false; a._process(.02)
+	check(a.animation.current_animation=="motion/idle","planted pause during speech")
+	a.moving=true; a._process(.06)
+	check(absf(a.clip_phase()-(.62+.06/Motion.DURATIONS.walk))<.002,"resume the fading foot instead of restarting the left step")
+	a.moving=false; a.locomotion="interact"; a._process(.02)
+	check(a.animation.current_animation=="motion/interact","explicit work pose still wins")
+	a.end_dialogue(); lens.free()
+
 func run():
 	for channel in Style.take("jump"):
 		check(Style.take("jump")[channel][-1]==Style.take("land")[channel][0],"landing seam "+channel)
@@ -125,6 +142,7 @@ func run():
 		library(actor)
 		directions(actor)
 		if body==BODIES[0]: state_changes(actor)
+		if body==BODIES[1]: speaking_stride(actor)
 		actor.free()
 		await process_frame
 	print("100STYLE bodies=",BODIES.size()," clips=",Motion.DURATIONS.size()," faults=",faults)

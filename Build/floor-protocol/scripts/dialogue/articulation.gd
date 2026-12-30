@@ -57,3 +57,6 @@ func follow(voice,avatar):
 	var i=clampi(floori(at),0,track.size()-1)
 	var shape=frame(i).lerp(frame(mini(i+1,track.size()-1)),smoothstep(i,i+1.,at))
 	current.set_instance_shader_parameter(&"speech",shape)
+	if shape.x>.36:
+		var pose=avatar.get("conversation_pose")
+		if is_instance_valid(pose): pose.voiced()

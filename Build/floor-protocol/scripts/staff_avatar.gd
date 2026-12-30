@@ -2,6 +2,7 @@ extends Node3D
 
 const Motion=preload("res://scripts/actor_motion.gd")
 const WatchGlass=preload("res://scripts/watch_glass.gd")
+const ConversationPose=preload("res://scripts/dialogue/conversation_pose.gd")
 var weapon: Node3D
 var moving=false
 var uncanny=false
@@ -19,6 +20,7 @@ var native_player: AnimationPlayer
 var dialogue_camera: Camera3D
 var dialogue_yaw=0.0
 var dialogue_active=false
+var conversation_pose: ConversationPose
 var animation_sleeping=false
 var animation_skipped=0.
 var drives_view=false
@@ -28,11 +30,18 @@ var motion_visibility: VisibleOnScreenNotifier3D
 var detailed_face: MeshInstance3D
 var blink_at=0.
 var blink_amount=0.
+var second_blink=false
 var glance_at=0.
+var glance_start=-1.
+var glance_from=Vector2.ZERO
+var glance_goal=Vector2.ZERO
 var previous_mark=Vector3.INF
 var step_rate=1.
 var step_seconds=0.
 var gait_suffix=""
+var last_support=-1.
+var stopped_at=-1.
+var outgoing_period=1.
 var air_start=-1.
 var landing_until=0.
 # Measured stride of an actor-specific capture. Ordinary locomotion uses Motion.GAITS.
@@ -137,6 +146,7 @@ func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false)
 func install_detail(include_headless: bool=false):
 	# Keep the original fit, bone binds, clips and gameplay anchors. Both
 	# prepacked residents and dynamically built visitors use this same mesh.
+	release_conversation_pose()
 	detailed_face=null
 	if not appearance.begins_with("cast/psx/Character_"): return
 	if not include_headless and DisplayServer.get_name()=="headless": return
@@ -150,9 +160,10 @@ func install_detail(include_headless: bool=false):
 			if body.mesh.surface_get_material(0) is ShaderMaterial:
 				body.set_surface_override_material(0,null)
 				detailed_face=body
-				blink_amount=0.
+				blink_amount=0.; second_blink=false
 				blink_at=clock+1.7+float(get_instance_id()%263)*.011
 				glance_at=blink_at-.92
+				glance_start=-1.; glance_goal=Vector2.ZERO
 				return
 			body.set_surface_override_material(0,original)
 		preload("res://scripts/campaign/surface_finish.gd").clothing(body)
@@ -161,17 +172,28 @@ func install_detail(include_headless: bool=false):
 func animate_eyes():
 	# Drive only this mesh instance, without advancing gameplay randomness or
 	# writing shader parameters on every frame between blinks.
+	if detailed_face.has_meta(&"fixed_stare"): return
 	var closed=locomotion in ["sleep","death"] or action in ["sleep","death"]
 	if not closed and clock>=glance_at:
-		# Sub-millimetre eye movement, smaller when facing the dialogue camera.
+		# Saccades last a few frames, with a still fixation in between.
 		var phase=clock+float(get_instance_id()%97)
-		var offset=Vector2(sin(phase*3.8)*.71,cos(phase*2.6)*.31)
-		detailed_face.set_instance_shader_parameter("glance",offset*(.36 if dialogue_active else 1.))
-		glance_at=clock+1.16+sin(phase)*.59
+		glance_from=glance_goal
+		glance_goal=Vector2(sin(phase*3.8)*.83,cos(phase*2.6)*.35)
+		if dialogue_active: glance_goal*=.34
+		glance_start=clock
+		glance_at=clock+1.19+sin(phase)*.53
+	if not closed and glance_start>=0.:
+		var ratio=smoothstep(.0,.078,clock-glance_start)
+		detailed_face.set_instance_shader_parameter(&"glance",glance_from.lerp(glance_goal,ratio))
+		if ratio>=1.: glance_start=-1.
 	if not closed and clock<blink_at and blink_amount==0.: return
 	var t=clock-blink_at
-	var amount=1. if closed else smoothstep(.0,.074,t)*(1.-smoothstep(.091,.204,t))
-	if not closed and t>=.204: blink_at=clock+3.7+sin(clock*2.1)*1.12
+	var reopen=.178 if second_blink else .221
+	var amount=1. if closed else smoothstep(.0,.071,t)*(1.-smoothstep(.092,reopen,t))
+	if not closed and t>=reopen:
+		var phase=clock*2.1+float(get_instance_id()%83)
+		second_blink=not second_blink and t<.32 and cos(phase)>.91
+		blink_at=clock+(.115 if second_blink else 3.72+sin(phase)*1.14)
 	if amount!=blink_amount:
 		blink_amount=amount
 		detailed_face.set_instance_shader_parameter("blink",amount)
@@ -184,6 +206,7 @@ func find_nodes(n: Node):
 
 func change_appearance(key: String,threat: bool=false):
 	if key==appearance: return
+	release_conversation_pose()
 	for c in get_children():
 		# Gameplay anchors belong to the actor, not to the replaceable costume.
 		if c is CollisionObject3D or c.has_meta("preserve_on_appearance"): continue
@@ -193,6 +216,7 @@ func change_appearance(key: String,threat: bool=false):
 	action=""; action_until=0
 	run_metres=0.; run_phase=0.; run_cursor=0.
 	reset_stride()
+	last_support=-1.
 	air_start=-1.; landing_until=0.
 	build(threat,3,key)
 
@@ -200,6 +224,7 @@ func play_action(value: String,duration: float=-1.0):
 	if not Motion.DURATIONS.has(value): return
 	if animation and not animation.has_animation("motion/"+value): return
 	if action==value and clock<action_until: return
+	last_support=-1.
 	air_start=-1.; landing_until=0.
 	action=value
 	action_until=clock+(Motion.DURATIONS[value] if duration<0 else duration)
@@ -209,14 +234,23 @@ func play_action(value: String,duration: float=-1.0):
 		animation.speed_scale=Motion.DURATIONS[value]/maxf(.05,action_until-clock)
 
 func begin_dialogue(view: Camera3D):
-	if not dialogue_active: dialogue_yaw=rotation.y
+	if not dialogue_active:
+		dialogue_yaw=rotation.y
+		# Break the previous fixation on the first syllable only. Captions
+		# may call begin_dialogue again on every frame of the same line.
+		glance_at=clock
 	dialogue_active=true
 	dialogue_camera=view
 	face_dialogue()
 
 func end_dialogue():
+	release_conversation_pose()
 	if dialogue_active: rotation.y=dialogue_yaw
 	dialogue_camera=null; dialogue_active=false
+
+func release_conversation_pose():
+	if is_instance_valid(conversation_pose): conversation_pose.close()
+	conversation_pose=null
 
 func face_dialogue():
 	if not is_instance_valid(dialogue_camera):
@@ -226,6 +260,12 @@ func face_dialogue():
 	if toward.length_squared()>.0001:
 		# Staff rigs use +Z as their authored forward axis; yaw only keeps feet level.
 		global_rotation.y=atan2(toward.x,toward.z)
+	if animation_sleeping or toward.length_squared()>=36.:
+		release_conversation_pose()
+	elif not is_instance_valid(conversation_pose) and not uncanny and not drives_view and is_instance_valid(skeleton):
+		if is_instance_valid(detailed_face) and detailed_face.mesh.has_meta(&"lip_socket") and not detailed_face.has_meta(&"fixed_stare"):
+			conversation_pose=ConversationPose.new()
+			conversation_pose.bind(self)
 
 func animation_visible() -> bool:
 	if not is_visible_in_tree(): return false
@@ -339,6 +379,7 @@ func _process(delta):
 		rendered=animation_visible()
 		if not rendered:
 			if not animation_sleeping:
+				release_conversation_pose()
 				animation_sleeping=true; animation_skipped=0.; animation_resume_active=animation.active
 				# In 4.5, inactive mixers discard every bone-track cache. Pausing
 				# only automatic processing keeps CCTV's short wakes inexpensive.
@@ -359,7 +400,8 @@ func _process(delta):
 		return
 	action=""
 	var next=locomotion if locomotion!="idle" else "walk" if moving else "idle"
-	if is_instance_valid(dialogue_camera) and next not in ["offer","seated","death","stun"]: next="interact"
+	# Keep the current stance/stride while speaking. Only a caller actually
+	# handling an object should request the two-handed interact clip.
 	if not Motion.DURATIONS.has(next): next="idle"
 	if not moving and next in ["crouch","carry"]: next+="_idle"
 	if not animation.has_animation("motion/"+next): next="idle"
@@ -386,7 +428,25 @@ func _process(delta):
 		var prior=String(animation.current_animation).trim_prefix("motion/")
 		var sync=next in Motion.GAITS and prior in Motion.GAITS and animation.current_animation_length>0.
 		var phase=fposmod(clip_phase(),1.) if sync else 0.
-		animation_skipped=0.
 		var blend=.045 if next in ["jump","land"] else .11 if prior=="land" or sync else .16
+		if not drives_view and run_metres<=0.:
+			# A brief stop in a remote snapshot should not start every step
+			# on the same shoe. Continue the fading take until it is gone.
+			if next=="idle" and prior in Motion.GAITS and animation.current_animation_length>0.:
+				last_support=fposmod(clip_phase(),1.)
+				stopped_at=clock
+				outgoing_period=animation.current_animation_length
+				# Resume this resident's own weight shift, not frame zero of
+				# a synchronised row when the group comes to a stop.
+				phase=fposmod(clock/Motion.DURATIONS.idle+float(get_instance_id()%997)/997.,1.)
+				sync=true
+			elif prior=="idle" and next in Motion.GAITS and last_support>=0.:
+				var rest=clock-stopped_at
+				phase=fposmod(last_support+rest/outgoing_period,1.) if rest<.16 else floorf(last_support*2.)*.5
+				sync=true
+				blend=.095 if rest<.16 else .14
+				last_support=-1.
+			else: last_support=-1.
+		animation_skipped=0.
 		animation.play("motion/"+next,blend)
 		if sync: animation.seek(phase*animation.current_animation_length)

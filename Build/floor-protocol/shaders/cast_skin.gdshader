@@ -14,6 +14,9 @@ instance uniform vec2 glance = vec2(0.);
 // recipient's gaze (mm), half-smile and binocular convergence.
 instance uniform vec2 speech = vec2(0.);
 instance uniform vec4 offer = vec4(0.);
+// Separate from contact cues: releasing a conversation must never clear
+// a service worker's glance towards the plug or a caller's handset.
+instance uniform vec4 attention = vec4(0.);
 // Only the private contact double thirsts. Shared town materials stay dry.
 instance uniform float thirst = 0.0;
 instance uniform float impression = 0.0;
@@ -23,8 +26,10 @@ instance uniform vec3 stare_right = vec3(1., 0., 0.);
 instance uniform vec3 stare_up = vec3(0., 1., 0.);
 
 void vertex() {
+	vec4 focus = (crooked_smile == 0. && offer == vec4(0.)) ? attention : vec4(0.);
 	float cheek_pull = max(expression, offer.z);
 	float closure = max(blink, .105*cheek_pull - min(0., offer.y)*.063);
+	closure = max(closure, -.067*focus.y + .049*focus.z);
 	if (crooked_smile != 0.) {
 		// No answering squint or blink. Keep the existing attack pose.
 		closure = min(0., blink) - .065*abs(crooked_smile);
@@ -58,7 +63,7 @@ void vertex() {
 		delta.y += spread*.54;
 		vec2 brow = vec2(abs(UV2.x)-30., UV2.y-23.)/vec2(25., 12.);
 		float raise = 1. - smoothstep(.15, 1.34, length(brow));
-		delta.y += raise*(offer.z*(2.6-.92*sign(UV2.x)) + speech.x*.87);
+		delta.y += raise*(offer.z*(2.6-.92*sign(UV2.x)) + speech.x*.87 + focus.z*(1.35+.39*sign(UV2.x)));
 		delta.z += .42*raise*offer.z;
 	}
 	VERTEX += delta*mm;
@@ -84,7 +89,8 @@ void fragment() {
 		// Eye sockets and lash shadows stay on the head; the iris alone
 		// follows the gaze. The two globes have the same local UV2 frame.
 		float side = sign(UV.x - cheek.x + 37.*cheek.z);
-		vec2 local = UV2 - vec2(0., .39) - glance - offer.xy + vec2(side*offer.w, 0.);
+		vec4 look = (offer == vec4(0.)) ? attention : offer;
+		vec2 local = UV2 - vec2(0., .39) - glance - look.xy + vec2(side*look.w, 0.);
 		if (crooked_smile != 0.) {
 			// VIEW starts at each cornea: close lenses naturally converge
 			// the eyes. Use the 12.1 mm globe, bounded by the lid opening.
