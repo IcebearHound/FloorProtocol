@@ -576,6 +576,30 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
     return ok
 
 
+def entry_diagnostics(log, times):
+    # Driver compilation runs in parallel with other work. Report the actual
+    # time spent draining each queue, not a sum of compiler CPU times. Old
+    # players did not label phases; never guess from the order of the lines.
+    fields = {}
+    services = re.search(r'^BOOT_SERVICE_WAIT_MS (\d+(?:\.\d+)?)\r?$', log, re.M)
+    if services:
+        fields['boot_service_wait_ms'] = float(services[1])
+    queues = re.findall(r'^MATERIAL_QUEUE count=(\d+) ms=(\d+)(?: stage=(\w+))?\r?$', log, re.M)
+    if queues:
+        fields['material_waits'] = [dict(stage=stage or None, peak_pending=int(count), wait_ms=int(ms))
+                                    for count, ms, stage in queues]
+    shadow = times.get('shadow_batches', {})
+    if shadow:
+        fields['shadow_batches'] = {k: shadow[k] for k in ('prepared_batches', 'prepared_meshes', 'surface_reads')
+                                    if k in shadow}
+    close = re.search(r'^CLOSE_PROFILE (\{[^\r\n]*\})\r?$', log, re.M)
+    if close:
+        stages = json.loads(close[1])
+        if 'desktop_and_render_stop' in stages:
+            fields['desktop_and_render_stop_ms'] = stages['desktop_and_render_stop']
+    return fields
+
+
 def entry_pair(options, tmp):
     previous = None
     report = {}
@@ -599,6 +623,7 @@ def entry_pair(options, tmp):
         # separately, using the same monotonic origin as the playable frame.
         row['engine_menu_ms'] = times['engine_ms'] - times['play_ms'] + times['menu_ms']
         row.update(startup_pso_mib=float(pso[1]), close_ms=proc['closeToExitMs'])
+        row.update(entry_diagnostics(log, times))
         report[label] = row
         print('ENTRY_TIMING', label, json.dumps(row))
         previous = work / 'run' / 'profile'

@@ -83,6 +83,20 @@ class PlayerTimingTests(unittest.TestCase):
                 child.communicate(b'\n', timeout=10)
             self.assertEqual(list(player['memory_sample'](peers)), [])
 
+    def test_entry_waits_preserve_order_and_missing_stages(self):
+        log = ('BOOT_SERVICE_WAIT_MS 95.75\r\n'
+               'MATERIAL_QUEUE count=62 ms=713 stage=home\r\n'
+               'MATERIAL_QUEUE count=0 ms=0 stage=player\r\n'
+               'CLOSE_PROFILE {"desktop_and_render_stop":15.6,"final_sync":11}\r\n')
+        report = player['entry_diagnostics'](log, {'shadow_batches': {'prepared_meshes': 121, 'surface_reads': 0}})
+        self.assertEqual(report, dict(boot_service_wait_ms=95.75, desktop_and_render_stop_ms=15.6,
+                                     shadow_batches=dict(prepared_meshes=121, surface_reads=0),
+                                     material_waits=[dict(stage='home', peak_pending=62, wait_ms=713),
+                                                     dict(stage='player', peak_pending=0, wait_ms=0)]))
+        old = player['entry_diagnostics']('MATERIAL_QUEUE count=4 ms=14\n', {})
+        self.assertEqual(old, dict(material_waits=[dict(stage=None, peak_pending=4, wait_ms=14)]))
+        self.assertEqual(player['entry_diagnostics']('GODOT READY\n', {}), {})
+
     def test_profiled_close(self):
         marker = 'CLOSE_CLOCK_UNIX_MS 11000 12600\r\n'
         samples = [(12400, 100, 1500), (12900, 180, 1900), (13400, 200, 2700)]
