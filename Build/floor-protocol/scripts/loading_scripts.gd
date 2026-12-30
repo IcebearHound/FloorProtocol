@@ -13,6 +13,9 @@ var total=0
 var fault=""
 var is_media_batch=false
 var read_ahead=false
+# Main-thread ownership only. The launcher card can retire before the
+# common scripts preload the last items read ahead for them.
+var media_refs: Dictionary
 
 func start(paths: Array,profile: bool=false) -> Error:
 	return thread.start(read.bind(paths,profile))
@@ -81,5 +84,7 @@ func read(paths: Array,profile: bool) -> Dictionary:
 # Called only from the main thread. Never block a draw on an unfinished IO.
 func collect(resources: Dictionary) -> bool:
 	if thread.is_alive(): return false
-	if thread.is_started(): resources.merge(thread.wait_to_finish())
+	if thread.is_started():
+		resources.merge(thread.wait_to_finish())
+		if not media_refs.is_empty(): media_refs={}
 	return true

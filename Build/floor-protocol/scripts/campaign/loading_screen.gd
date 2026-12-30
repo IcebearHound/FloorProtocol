@@ -309,7 +309,7 @@ func receive_round(path: String,assemble: bool) -> bool:
 	if ticket!=generation: return false
 	return await prepare_resources(path,ticket,assemble)
 
-func preload_common():
+func preload_common(media_refs: Dictionary={}):
 	# Start after the boot script and media workers have retired. Overlap
 	# the desk's first GPU draws with the inventory check and a single
 	# ordered read of common types. Keep packed scenes on the asset lane:
@@ -317,6 +317,7 @@ func preload_common():
 	Cache.begin_check()
 	if background_pipelines() and not Cache.recording: room_archive.open_device()
 	var job=ScriptBatch.new()
+	job.media_refs=media_refs
 	# Never hold the menu for speculative work. The normal drain on
 	# entry/quit joins this job; any missing resource is retried on demand.
 	if job.start(Runtime.SHARED,"--profile-loading" in OS.get_cmdline_user_args())==OK:

@@ -12,7 +12,10 @@ static func boot_media() -> PackedStringArray:
 	var literal=RegEx.create_from_string(r'\b(?:preload\s*\(\s*|type="Script"\s+path=)"(res://[^"]+)"')
 	var seen={}
 	var media=PackedStringArray()
-	for path in boot.SCRIPTS+boot.SERVICES:
+	# Preserve the desk's entire order. Only spare reader time reaches
+	# textures and shaders needed by the next, shared player scripts.
+	var runtime=preload("res://scripts/campaign/startup_runtime.gd")
+	for path in boot.SCRIPTS+boot.SERVICES+runtime.SHARED:
 		collect_media(path,literal,seen,media)
 	return media
 

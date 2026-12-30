@@ -15,6 +15,8 @@ func _initialize():
 func run():
 	var batch=Batch.new()
 	var scripts={}
+	batch.media_refs[ICON]=load(ICON)
+	var warmed=weakref(batch.media_refs[ICON])
 	var began=Time.get_ticks_msec()
 	if batch.start([PAGE,CACHE,BASE,ICON,FILM])!=OK:
 		push_error("Could not start script worker"); quit(1); return
@@ -26,6 +28,8 @@ func run():
 		var script=scripts[path]
 		if not script.can_instantiate() or script!=ResourceLoader.get_cached_ref(path):
 			push_error("Wrong cached type: "+path); quit(1); return
+	if not batch.media_refs.is_empty() or warmed.get_ref()!=scripts.get(ICON):
+		push_error("Common script lost the warm texture or retained the hint list"); quit(1); return
 	if not scripts.get(ICON) is Texture2D or not scripts.get(FILM) is Shader:
 		push_error("Missing imported texture or shader"); quit(1); return
 	var page=scripts[PAGE]
@@ -57,5 +61,15 @@ func make_page() -> Package:
 		var data=consumer.new().make_page()
 		if data.get_script()!=page or data.source_nodes!=7 or data.pages!=PackedStringArray(["piece"]):
 			push_error("Wrong typed page after preload"); quit(1); return
+	var interrupted=Batch.new()
+	interrupted.media_refs[ICON]=scripts[ICON]
+	interrupted.set_paused(true)
+	if interrupted.start([ICON])!=OK:
+		push_error("Could not start paused reader"); quit(1); return
+	interrupted.cancel()
+	var partial={}
+	while not interrupted.collect(partial): await process_frame
+	if not interrupted.media_refs.is_empty() or not partial.is_empty():
+		push_error("Cancelled reader kept the handoff or loaded another hint"); quit(1); return
 	print("SCRIPT_REUSE passes=2 failures=0 elapsed_ms=",Time.get_ticks_msec()-began)
 	quit(0)

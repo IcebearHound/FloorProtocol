@@ -59,6 +59,7 @@ var closing=false
 var first_frame: Signal
 var read_job: ScriptBatch
 var media_job: ScriptBatch
+var media_refs={}
 var service_fault=""
 var service_cancelled=false
 var game: Node
@@ -289,11 +290,11 @@ func read_content(scripts: ScriptBatch) -> String:
 
 # The ordered manifest covers both SCRIPTS and SERVICES. Keep the same
 # media reader through desk assembly instead of cancelling it halfway.
-# At the last consumer, drain only the current file, never leftover hints.
+# At handoff, drain only the current file, never leftover hints.
 func finish_media():
 	if not media_job: return
 	media_job.cancel()
-	while not media_job.collect(resources): await get_tree().process_frame
+	while not media_job.collect(media_refs): await get_tree().process_frame
 	if profiling: print("BOOT_MEDIA files=",media_job.count())
 	media_job=null
 
@@ -354,7 +355,8 @@ func start():
 		await get_tree().process_frame
 	if closing: close_game(); return
 	if game.phase=="menu" and game.supports_background_loading():
-		game.campaign_loading.preload_common()
+		game.campaign_loading.preload_common(media_refs)
+		media_refs={}
 	await step("点亮值班室",99)
 	if closing: close_game(); return
 	await warm_menu()
