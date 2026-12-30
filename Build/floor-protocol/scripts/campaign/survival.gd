@@ -93,7 +93,15 @@ func feedback(id: int,kind: String,hit: Dictionary={}):
 			impact_time=.12
 			impact.color=Color(.62,.12,.05,.10)
 		return
-	if not hit.is_empty() and (p.local or c.game.authority):
+	var windfall=hit.get("kind","")=="windfall"
+	if windfall:
+		# Let the actual pavement stay visible instead of cutting to a
+		# grab portrait. Distant teammates hear a spatial thump, not our hit.
+		if p.local:
+			if not hit.step.is_empty(): c.game.sound.effect(hit.step,-13.,.78)
+			c.game.sound.effect("step_heavy",-10.,.72)
+		else: c.game.sound.spatial("step_heavy",hit.at,-17.)
+	elif not hit.is_empty() and (p.local or c.game.authority):
 		if p.local and hit.get("admission",false):
 			if c.actions.talking!="": c.actions.finish(true)
 			if c.panel.visible: c.close_panel()
@@ -106,7 +114,7 @@ func feedback(id: int,kind: String,hit: Dictionary={}):
 		if kind=="hurt":
 			blood.impact(blood.get_viewport_rect().size*Vector2(.54,.46),randi()%3)
 			p.set_meta("community_impact",Time.get_ticks_msec())
-			c.game.sound.effect("attack_hit",-16)
+			if not windfall: c.game.sound.effect("attack_hit",-16)
 		if kind!="hurt":
 			p.set_meta("counterstrike_until",Time.get_ticks_msec()+380)
 			if not c.game.authority: cooldowns[id]=clock()+.85

@@ -1385,6 +1385,8 @@ func commit():
 	# must include the failure flag; the motion stream may never run again.
 	if c.model.data.five_day.failed: c.failure=true
 	if c.failure and not air.drums.is_empty(): air.clear_drums()
+	if not air.storm.front.is_empty() and (c.failure or c.model.data.five_day.event!="D3-02"):
+		air.storm.reset()
 	if not air.lost.paths.is_empty() and (c.failure or c.model.data.five_day.event!=air.lost.event):
 		air.lost.clear()
 	c.public=c.model.public_view()
@@ -1488,6 +1490,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		tv.cinema.finish(); siege.close_peek(); underground.watch.clear(); return
 	clinks.tick(self,delta)
 	air.lost.local_tick(c,delta)
+	if not c.game.authority: air.storm.guest_tick(air.weather(c),delta)
 	evacuation.journey.local_tick(delta)
 	underground.lift.local_tick(delta)
 	hatch_struggle.local_tick(delta)

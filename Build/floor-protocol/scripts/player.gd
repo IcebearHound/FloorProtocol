@@ -49,12 +49,13 @@ const MAX_STAMINA=140.0
 var stamina = MAX_STAMINA
 var health=100.0
 var impact=preload("res://scripts/campaign/impact_hold.gd").new()
+var wind_lift={}
 var submerged=false
 var lost=false
 var rail_phase=""
 
 func restrained() -> bool:
-	return lost or submerged or impact.left>0. or (hidden and hide_cabinet.has("hunter"))
+	return lost or submerged or not wind_lift.is_empty() or impact.left>0. or (hidden and hide_cabinet.has("hunter"))
 var hurt_until=0.0
 const Progression=preload("res://scripts/campaign/progression.gd")
 func stats() -> Dictionary:
@@ -224,7 +225,7 @@ func prepare_viewmodel(node: Node):
 	for child in node.get_children(): prepare_viewmodel(child)
 
 func free_remote_walk() -> bool:
-	if lost or rail_phase!="": return false
+	if lost or rail_phase!="" or not wind_lift.is_empty(): return false
 	if perch.active() and perch.rider: return false
 	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and (collision_mask==9 or (collision_mask & Passage.BITS)!=0)
 
@@ -252,7 +253,8 @@ func _process(delta):
 	update_avatar_shadows()
 	down_blend=move_toward(down_blend,1.0 if downed else 0.0,delta*2.5)
 	var fallen=smoothstep(0,1,down_blend)
-	var avatar_rotation=avatar.rotation; avatar_rotation.z=PI*.5*fallen
+	var avatar_rotation=avatar.rotation
+	if wind_lift.is_empty(): avatar_rotation.z=PI*.5*fallen
 	if fall_set: avatar_rotation.y=PI+fall_angle*fallen
 	if not downed and down_blend==0: fall_set=false; fall_angle=0.
 	var route=game.campaign.five_day.evacuation.route if is_instance_valid(game.campaign) and game.campaign.active else null
@@ -558,6 +560,8 @@ func _physics_process(delta):
 		if pace.latched or pace.seconds>0.:
 			if game.ui_block or not game.pointer.gameplay() or downed or hidden or captured or traversing or lift_riding: pace.reset()
 	if game.solo_clock_held(): return
+	# The shared pressure front owns both the sweep and the camera until contact.
+	if not wind_lift.is_empty(): return
 	# The body stays at its doorway/seat. Only the branch accepts steps.
 	if rail_phase!="":
 		velocity=Vector3.ZERO

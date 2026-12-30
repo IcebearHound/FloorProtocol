@@ -5,6 +5,10 @@ const Keeper=preload("res://scripts/campaign/rain_keeper.gd")
 const Tenant=preload("res://scripts/campaign/airless.gd")
 const Rags=preload("res://assets/inhale/sublevel.res")
 const Quality=preload("res://scripts/render_quality.gd")
+const Lift=preload("res://scripts/campaign/wind_lift.gd")
+const SPINDRIFT=preload("res://shaders/rain_column.gdshader")
+var streams: MultiMesh
+var columns={}
 var pressure: ShaderMaterial
 var drops: ShaderMaterial
 var heading: Vector3
@@ -62,6 +66,45 @@ func mount(c,row: Dictionary):
 		drops.set_shader_parameter("exposed",env.weather.surface)
 		drops.set_shader_parameter("roof_mask",true)
 	loose_paper(c,rng)
+	# Bent strips rather than a solid cone: the street and the other
+	# players remain visible from inside. Share the geometry across peers.
+	var strip=QuadMesh.new()
+	strip.size=Vector2(2,2)
+	strip.subdivide_width=6
+	streams=MultiMesh.new()
+	streams.transform_format=MultiMesh.TRANSFORM_3D
+	streams.use_custom_data=true
+	streams.mesh=strip
+	streams.instance_count=256
+	streams.visible_instance_count=[112,192,256][clampi(c.game.graphics_quality,0,2)]
+	streams.custom_aabb=AABB(Vector3(-4,-.3,-4),Vector3(8,9,8))
+	rng.seed=41102
+	for i in streams.instance_count:
+		streams.set_instance_transform(i,Transform3D.IDENTITY)
+		streams.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()))
+
+func vortices(c,row: Dictionary,age: float):
+	for id in row.lifts:
+		var path=row.lifts[id]
+		var t=age-path.at
+		if t<0. or t>Lift.END+.52: continue
+		if not columns.has(id):
+			var spray=MultiMeshInstance3D.new()
+			spray.name="RainColumn_%s"%id
+			spray.multimesh=streams
+			add_child(spray)
+			spray.global_position=path.foot
+			var mat=veil(spray,SPINDRIFT,2)
+			mat.set_shader_parameter("height",path.height)
+			columns[id]=spray
+			if t<.28 and id==c.game.local_player.peer_id:
+				c.game.sound.effect("strike_vacuum",-14.,.84)
+		var landing=t-Lift.END if id in row.taken else -1.
+		columns[id].material_override.set_shader_parameter("phase",Vector3(t,t-Lift.RELEASE,landing))
+	for id in columns.keys():
+		if row.lifts.has(id) and age-row.lifts[id].at<=Lift.END+.52: continue
+		columns[id].queue_free()
+		columns.erase(id)
 
 func cut(label: String,parent: Node3D) -> MeshInstance3D:
 	var piece=MeshInstance3D.new()
@@ -145,7 +188,9 @@ func lift(age: float,gap: float,pull: float,ascent: float,power: float):
 		chit.piece.rotation=Vector3(wind+.9,age*chit.spin*4.,chit.spin+wind)
 		chit.piece.scale=Vector3.ONE*maxf(.001,power*(1.-smoothstep(.65,1.,t))*smoothstep(0.,.21,t)*(.53+.37*chit.spin))
 
-func present(c,age: float,prelude: float,gap: float,cycles: int,last: float,outside: bool,dt: float):
+func present(c,age: float,prelude: float,gap: float,cycles: int,last: float,row: Dictionary,dt: float):
+	var outside=c.game.local_player.peer_id in row.open
+	vortices(c,row,age)
 	shelter=move_toward(shelter,1. if outside else 0.,dt*4.)
 	var power=smoothstep(0.,1.17,age)*(1.-smoothstep(last-1.08,last,age))
 	var pull=0.
@@ -157,7 +202,8 @@ func present(c,age: float,prelude: float,gap: float,cycles: int,last: float,outs
 		if previous<start and t>=0. and t<.33:
 			c.game.sound.effect("lung_squall",-25.+9.*shelter,1.)
 		if previous<start+2.58 and t>=2.58 and t<2.94:
-			c.game.sound.spatial("lung_spit",launch+heading*3.+Vector3.UP*3.,-14.)
+			if not c.game.local_player.wind_lift.is_empty(): c.game.sound.effect("lung_spit",-14.,.86)
+			else: c.game.sound.spatial("lung_spit",launch+heading*3.+Vector3.UP*3.,-14.)
 		pull+=smoothstep(-.24,2.57,t)*(1.-smoothstep(2.61,3.93,t))
 		flash+=smoothstep(2.51,2.65,t)*(1.-smoothstep(2.68,3.19,t))
 		ascent+=2.86*smoothstep(1.35,3.46,t)

@@ -688,6 +688,7 @@ func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	if not model.data.has("members"): model.data.members={}
 	var saved_position=access.saved_position(id,p.hide_return if wardrobe.hidden(p) else elevator.save_position(p))
 	saved_position=furniture.saved_position(p,saved_position)
+	if not p.wind_lift.is_empty(): saved_position=p.wind_lift.foot
 	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
 	if rides.riders.has(id): saved_position=rides.saved_position(id)
 	if five_day.enabled(): saved_position=five_day.underground.lift.saved_position(id,saved_position)
@@ -3444,7 +3445,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 			p.campaign_pose_history.clear()
 		if not p.local: p.target_pos=pose[0]; p.target_yaw=pose[1]; p.pitch=pose[2]; p.flashlight=pose[3]; p.crouching=pose[4]; p.velocity=pose[5]; p.grounded=pose[6]; p.yaw=pose[1]
 	shoulders.apply_snapshot(self,positions)
-	if _five_day!=null: five_day.air.receive(five_day)
+	if _five_day!=null: five_day.air.receive(five_day,positions)
 	update_stage()
 	rides.receive(positions)
 	if public.stage=="facility" and active: enter_facility()
@@ -3453,7 +3454,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key not in ["handbook","pause"]: open_panel(modal_key)
 
 func send_pose(p):
-	if p.lost or p.rail_phase!="" or rides.riders.has(p.peer_id): return
+	if p.lost or not p.wind_lift.is_empty() or p.rail_phase!="" or rides.riders.has(p.peer_id): return
 	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history,Engine.get_physics_frames())
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)

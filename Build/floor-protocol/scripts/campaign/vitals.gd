@@ -63,6 +63,17 @@ func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 	c.model.save_game()
 	return true
 
+# All contacts in this physics step share one checkpoint, including
+# the weather result. The storm alone cannot wipe a wounded team.
+func wind_impact(landed: Array):
+	if not c.game.authority: return
+	for p in landed:
+		# A guest's camera can still be above the street when this RPC
+		# arrives. Read the surface here, on the frame of contact.
+		var hit={"kind":"windfall","step":p.soles.choose(p,c),"at":p.global_position}
+		_damage(p,clampf(p.health-1.,0.,11.),"",hit)
+	c.model.save_hand()
+
 # A two-seat impact is one save, not two synchronous disk writes in
 # the driving tick. Use the same protection window and identity records
 # as other injuries, but a minor collision cannot knock a rider out.

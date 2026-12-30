@@ -133,9 +133,10 @@ func start(w,id: int):
 	p.impact.pin(p)
 	c.sync_state(true)
 
-func receive(w):
+func receive(w,positions: Dictionary):
 	var c=w.c
 	if c.game.authority: return
+	storm.receive(w,weather(c),positions)
 	lost.receive(w)
 	if c.failure or c.public.get("five_day",{}).get("event","")!="D2-02":
 		if not drums.is_empty(): clear_drums()
