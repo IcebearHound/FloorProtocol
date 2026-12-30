@@ -182,6 +182,7 @@ func run():
 		game.return_menu()
 		await loading.drain_requests()
 		check(loading.script_job==null,"private script thread joined: "+phase)
+		check(loading.pattern_task<0,"residential patterns joined: "+phase)
 		if media:
 			check(media.cancelled and not media.thread.is_started() and media.fault.is_empty(),"cancel wakes and joins the paused media batch")
 		check(preload("res://scripts/campaign/startup_scene_cache.gd").task<0,"validation worker retired: "+phase)

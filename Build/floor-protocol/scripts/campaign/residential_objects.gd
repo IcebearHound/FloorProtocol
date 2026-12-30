@@ -5,6 +5,21 @@ const CLAY=Color("b95d40")
 const JADE=Color("69948a")
 const NAVY=Color("354957")
 
+# Only triangle data crosses the worker boundary. Like SurfaceTool.commit(),
+# keep finish order, but create a fresh mesh and materials for each live map.
+func cut_pattern() -> Dictionary:
+	var faces={}
+	for finish in sections:
+		faces[finish]=sections[finish].commit_to_arrays()
+	return faces
+
+func mount_pattern(parent: Node3D,key: String,faces: Dictionary,layer=1) -> MeshInstance3D:
+	var mesh=ArrayMesh.new()
+	for finish in faces:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,faces[finish])
+		mesh.surface_set_material(mesh.get_surface_count()-1,surface(finish))
+	return mount_mesh(parent,key,mesh,layer)
+
 func book(at: Vector3,tint: Color,angle: float,scale=1.):
 	var rot=Basis(Vector3.UP,angle)
 	var size=Vector3(.2,.034,.264)*scale

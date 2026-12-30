@@ -4,7 +4,24 @@ extends "res://scripts/campaign/route_objects.gd"
 const Mailroom=preload("res://scripts/campaign/dispatch_fittings.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 
-static func steps(map: Node3D) -> Array:
+# These locations use authored coordinates. The laundry, fuel kiosk and
+# dispatch offset still need the live building or its moving parts.
+const FIXED=["B01","B03","B05","B06","B07","A01","A09","water-pump"]
+
+static func draw_counter(zone: String) -> Dictionary:
+	var b=new()
+	match zone:
+		"B01": b.clinic()
+		"B03": b.breakfast()
+		"B05": b.checkout()
+		"B06": b.bakery()
+		"B07": b.dispatch()
+		"A01": b.cooler()
+		"A09": b.guard()
+		"water-pump": b.waterworks()
+	return {"faces":b.cut_pattern(),"pose":b.pose}
+
+static func steps(map: Node3D,counters: Dictionary={}) -> Array:
 	var jobs=[]
 	for row in [
 		["B01","TriageBench"],["B02","CashWindow"],["B03","BreakfastService"],
@@ -12,7 +29,7 @@ static func steps(map: Node3D) -> Array:
 		["B07","Dispatch"],["A01","WaterPoint"],["A09","WatchRoom"],
 		["water-pump","PumpHead"]
 	]:
-		if not map.has_node(row[1]): jobs.append(build.bind(map,row[0],row[1]))
+		if not map.has_node(row[1]): jobs.append(build.bind(map,row[0],row[1],counters.get(row[0],{})))
 	var booth=map.get_node_or_null("Buildings/SecurityBooth")
 	if booth and booth.has_node("ServiceDoor/SideLeaf") and not booth.has_node("SentryTrim"):
 		jobs.append(preload("res://scripts/campaign/sentry_house.gd").install.bind(booth))
@@ -36,27 +53,25 @@ static func steps(map: Node3D) -> Array:
 		jobs.append(lift.bind(car))
 	return jobs
 
-static func build(map: Node3D,zone: String,key: String):
+static func build(map: Node3D,zone: String,key: String,counter_pattern: Dictionary={}):
 	var b=new()
 	var offset=map.get_meta("v8_offsets",{}).get(zone,Vector3.ZERO)
 	# The V8 hangar and its separate civic dispatch desk have different offsets.
 	if zone=="B07":
 		var counter=map.get_node("Buildings/ParcelStation/DispatchCounter")
 		offset=(map.global_transform.affine_inverse()*counter.global_transform*counter.get_aabb()).get_center()-Vector3(-38.8,.48,68.51)
-	match zone:
-		"B01": b.clinic()
-		"B02":
-			preload("res://scripts/campaign/fuel_service_window.gd").install(map,offset)
-			return
-		"B03": b.breakfast()
-		"B04": b.laundry(map)
-		"B05": b.checkout()
-		"B06": b.bakery()
-		"B07": b.dispatch()
-		"A01": b.cooler()
-		"A09": b.guard()
-		"water-pump": b.waterworks()
-	var host=b.mount(map,key)
+	if zone=="B02":
+		preload("res://scripts/campaign/fuel_service_window.gd").install(map,offset)
+		return
+	var host: MeshInstance3D
+	if zone=="B04":
+		b.laundry(map)
+		host=b.mount(map,key)
+	else:
+		if counter_pattern.is_empty(): counter_pattern=draw_counter(zone)
+		# The parcel scale and its light inherit the dispatch drawing frame.
+		b.pose=counter_pattern.pose
+		host=b.mount_pattern(map,key,counter_pattern.faces)
 	host.position=offset
 	match zone:
 		"B03": b.task_light(host,Vector3(-96.3,3.48,-78.52),3.45,2.4)

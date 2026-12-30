@@ -40,6 +40,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
     if ($Window) { $options += @('--','--development','--five-day-dev','--skip-helper-digest') }
     elseif ($GameArgs) { $options += '--' }
     $options += $GameArgs
+    if ($Name -eq 'loading_route' -and $GameArgs -contains '--from-home') { $options += '--profile-loading' }
     if ($Name -eq 'quality_close' -and $GameArgs -contains '--apartment') {
         $options += '--profile-loading'
         if (Test-Path -LiteralPath (Join-Path $ProjectRoot "assets/prepared/startup_$Renderer.res")) {
@@ -117,7 +118,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
                 }
             }
         }
-        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_','^SKYLINE_BATCHES ','^QUALITY_CLOSE ','^CLOSE_DESKTOP_MS ','^CLOSE_DEVICE ' | ForEach-Object Line
+        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^FITTING_PATTERNS ','^MATERIAL_QUEUE ','^LOAD_SPAN home_fit/','^PASS grid_','^SKYLINE_BATCHES ','^QUALITY_CLOSE ','^CLOSE_DESKTOP_MS ','^CLOSE_DEVICE ' | ForEach-Object Line
     } catch {
         Get-ChildItem -LiteralPath $bakeLogs -Filter '*.log' |
             Select-String -Pattern 'ERROR:|FAIL|Assertion failed|RID allocations|leaked at exit' |
@@ -210,6 +211,7 @@ if ($Loading) {
     Add-Check 'registry_entry' 'PASS closing during shared preload' -Window -GameArgs '--close-during-preload'
     Add-Check 'loading_cancel_steps' 'CANCEL_STEPS checks=\d+ failures=0' -Window -GameArgs '--prepared'
     Add-Check 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared','--grid'
+    Add-Check 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--from-home'
     foreach ($destination in 'intake','facility') {
         Add-Check 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared',"--from-$destination"
     }

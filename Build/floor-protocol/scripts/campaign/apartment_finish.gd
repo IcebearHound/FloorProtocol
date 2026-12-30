@@ -39,14 +39,15 @@ static func restore_enamel(unit: Node3D,tint: Color):
 			else: m.albedo_color=ENAMEL if wc else ENAMEL.lerp(tint,.19)
 			node.set_surface_override_material(i,m)
 
-static func furnish(unit: Node3D,level: int,i: int):
+# The room plan is independent of save data. No nodes, materials, or
+# render-server objects are needed to cut the six sets of triangles.
+static func draw_flat(level: int,i: int) -> Dictionary:
 	var room: Rect2=Layout.ROOMS[i]
 	var x=room.position.x; var z=room.position.y
 	var ex=room.end.x; var ez=room.end.y
 	var y=level*Layout.STOREY+(.02 if level==0 else 0.)
 	var seed=level*3+i
 	var tint=Color(COLORS[seed])
-	restore_enamel(unit,tint)
 	var b=Props.new()
 	var offset=3. if i==2 else 1.55
 	var sofa=Vector3(x+offset,y,ez-.85)
@@ -62,8 +63,7 @@ static func furnish(unit: Node3D,level: int,i: int):
 	if seed in [0,3,5]: b.pot(table+Vector3(-.427,0,0),MOSS,.59)
 	var partition_z=z+[2.95,3.15,2.82][i]
 	b.print_frame(Vector3(x+1.65,y+2.024,partition_z+.094),1.512,tint,seed)
-	b.mount(unit,"Living")
-	window_dressing(unit,i,level,tint)
+	var flat={"living":b.cut_pattern(),"blinds":window_dressing(i,level,tint)}
 	var dresser=Vector3(x+3.8,y+.689,z+.55)
 	b=Props.new()
 	b.throw_over(Vector3(x+1.55,y+.805,z+2.064),1.711,.507,ENAMEL if level==0 else tint.lightened(.35))
@@ -74,7 +74,22 @@ static func furnish(unit: Node3D,level: int,i: int):
 	if seed%2==0: b.pot(dresser+Vector3(.42,0,-.07),tint,.79)
 	else: b.book(dresser+Vector3(.35,0,0),b.CLAY,-.16)
 	b.book(dresser+Vector3(.037,0,.034),b.JADE,.028)
-	b.mount(unit,"BedLinen")
+	flat.linen=b.cut_pattern()
+	flat.lamp=lamp
+	flat.sink_at=Vector3(ex-3.5,y,ez-.55)
+	kitchen(flat,flat.sink_at,i,tint,seed)
+	flat.bath=bathroom(Vector3(ex-2.2,y,z+.5),tint)
+	return flat
+
+static func furnish(unit: Node3D,level: int,i: int,flat: Dictionary={}):
+	if flat.is_empty(): flat=draw_flat(level,i)
+	var seed=level*3+i
+	restore_enamel(unit,Color(COLORS[seed]))
+	var b=Props.new()
+	b.mount_pattern(unit,"Living",flat.living)
+	b.mount_pattern(unit,"SlattedBlinds",flat.blinds)
+	b.mount_pattern(unit,"BedLinen",flat.linen)
+	var lamp: Vector3=flat.lamp
 	# A translucent shade must not turn black around its own light.
 	var shade=Props.new()
 	shade.turn(lamp,[Vector2(.203,.314),Vector2(.129,.561)],ENAMEL,shade.CLOTH,32)
@@ -91,10 +106,15 @@ static func furnish(unit: Node3D,level: int,i: int):
 	# Keep the unlit fabric visible, but remove the glow with the light.
 	light.visibility_changed.connect(func(): fabric.emission_energy_multiplier=.76 if light.visible else 0.)
 	unit.add_child(light)
-	kitchen(unit,Vector3(ex-3.5,y,ez-.55),i,tint,seed)
-	bathroom(unit,Vector3(ex-2.2,y,z+.5),tint)
+	# The moving front belongs to this map's hinge, never the template.
+	var rig=unit.get_node("../../../../Cabinets/cabinet_apartment_"+str(seed*3+1))
+	var hinge=rig.leaves[0].node
+	b.mount_pattern(hinge,"SinkFront",flat.fronts).position=-hinge.position
+	preload("res://scripts/campaign/apartment_tiling.gd").splashback(unit,flat.sink_at,i)
+	b.mount_pattern(unit,"KitchenTrim",flat.kitchen)
+	b.mount_pattern(unit,"BathTrim",flat.bath)
 
-static func window_dressing(unit,index: int,level: int,tint: Color):
+static func window_dressing(index: int,level: int,tint: Color) -> Dictionary:
 	var b=Props.new()
 	# The facade repeats at three metres. Hang from the header, preserving
 	# the actual opening and sill; the shorter pull faces the kitchen.
@@ -110,9 +130,9 @@ static func window_dressing(unit,index: int,level: int,tint: Color):
 		for x in [-.54,.54]: b.box(Vector3(x,3.29-rows*.032,.214),Vector3(.021,rows*.064,.01),tint,b.CLOTH)
 		b.rod(Vector3(.738,3.3,.15),Vector3(.738,1.868,.15),.004,MOSS)
 		b.rod(Vector3(.738,1.85,.15),Vector3(.738,1.913,.15),.014,b.BRASS)
-	b.mount(unit,"SlattedBlinds")
+	return b.cut_pattern()
 
-static func kitchen(unit,at: Vector3,index: int,tint: Color,seed: int):
+static func kitchen(flat: Dictionary,at: Vector3,index: int,tint: Color,seed: int):
 	var b=Props.new()
 	b.pose.origin=at
 	# Bridge the gaps around the freestanding oven. Keep the full wash area
@@ -132,16 +152,13 @@ static func kitchen(unit,at: Vector3,index: int,tint: Color,seed: int):
 		b.rod(Vector3(.813+i*.124,.731,-.305),Vector3(.813+i*.124,.731,-.356),.022,ENAMEL)
 	# The original kitchen asset exposes its unfinished back in this layout.
 	# Dress the existing moving cut rather than putting a static door over it.
-	var group=unit.get_node("../../../../Cabinets")
-	var rig=group.get_node("cabinet_apartment_"+str(seed*3+1))
 	var fronts=Props.new()
 	for side in [-1,1]:
 		var p=Vector3(side*.172,.352,.009)
 		fronts.box(p,Vector3(.333,.489,.022),DOOR,b.WOOD)
 		fronts.box(p+Vector3(0,0,.013),Vector3(.268,.419,.012),Color("ebb884"),b.WOOD)
 		fronts.rod(p+Vector3(-side*.084,.02,.029),p+Vector3(-side*.084,.15,.029),.011,b.BRASS)
-	var hinge=rig.leaves[0].node
-	fronts.mount(hinge,"SinkFront").position=-hinge.position
+	flat.fronts=fronts.cut_pattern()
 	b.box(Vector3(0,.677,-.336),Vector3(.746,.123,.019),DOOR,b.WOOD)
 	# Apron sink. The original cabinet has solid collision and a lining up
 	# to .902 m, so the floor of the new basin sits above that lining.
@@ -167,7 +184,6 @@ static func kitchen(unit,at: Vector3,index: int,tint: Color,seed: int):
 	b.rod(Vector3(0,.98,.246),Vector3(0,1.009,.246),.038,b.BRASS)
 	var wall=.465 if index!=1 else .5
 	b.box(Vector3(.759,.989,wall),Vector3(2.413,.296,.153),tint)
-	preload("res://scripts/campaign/apartment_tiling.gd").splashback(unit,at,index)
 	if index!=1:
 		b.towel(Vector3(-.927,1.626,.473),tint,PI)
 		b.box(Vector3(.759,1.325,.46),Vector3(2.413,.419,.129),MOSS)
@@ -186,9 +202,9 @@ static func kitchen(unit,at: Vector3,index: int,tint: Color,seed: int):
 		var p=Vector3(1.464+i*.154,.836,.081)
 		b.rod(p,p+Vector3.UP*h,.068,[ENAMEL,tint,b.JADE][i],b.GLAZE,18)
 		b.rod(p+Vector3.UP*h,p+Vector3.UP*(h+.025),.069,DOOR,b.WOOD,18)
-	b.mount(unit,"KitchenTrim")
+	flat.kitchen=b.cut_pattern()
 
-static func bathroom(unit,at: Vector3,tint: Color):
+static func bathroom(at: Vector3,tint: Color) -> Dictionary:
 	var b=Props.new()
 	b.pose.origin=at
 	# Fix the old floating mirror plate to its backing. Add the rail for
@@ -212,4 +228,4 @@ static func bathroom(unit,at: Vector3,tint: Color):
 	b.rod(Vector3(1.53,.08,1.31),Vector3(1.53,.085,1.31),.069,MOSS,b.METAL,18)
 	for i in 5:
 		b.box(Vector3(1.53,.086,1.278+i*.016),Vector3(.077,.002,.005),b.INK)
-	b.mount(unit,"BathTrim")
+	return b.cut_pattern()

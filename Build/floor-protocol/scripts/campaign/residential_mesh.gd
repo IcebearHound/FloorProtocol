@@ -10,8 +10,8 @@ const INK=Color("292b2b")
 const IVORY=Color("ede0c4")
 var sections={}
 var tool: SurfaceTool
-var pose=Transform3D.IDENTITY
-var count=0
+var pose:=Transform3D.IDENTITY
+var count:=0
 var offsets={}
 
 func use(finish: int):
@@ -45,16 +45,18 @@ func cap(start: int,steps: int,top: bool):
 
 func box(at: Vector3,size: Vector3,c: Color,finish=PAINT,rot=Basis.IDENTITY):
 	use(finish)
-	var half=size*.5
+	var half:=size*.5
 	for axis in 3:
-		var u=rot[(axis+1)%3]*half[(axis+1)%3]
-		var v=rot[(axis+2)%3]*half[(axis+2)%3]
+		var u: Vector3=rot[(axis+1)%3]*half[(axis+1)%3]
+		var v: Vector3=rot[(axis+2)%3]*half[(axis+2)%3]
 		for side in [-1,1]:
-			var n=rot[axis]*side
-			var center=at+n*half[axis]
-			var k=count
-			point(center-u-v*side,n,c); point(center-u+v*side,n,c)
-			point(center+u+v*side,n,c); point(center+u-v*side,n,c)
+			var n: Vector3=rot[axis]*side
+			var center:=at+n*half[axis]
+			var left:=center-u; var right:=center+u
+			var edge: Vector3=v*side
+			var k:=count
+			point(left-edge,n,c); point(left+edge,n,c)
+			point(right+edge,n,c); point(right-edge,n,c)
 			tri(k,k+1,k+2); tri(k,k+2,k+3)
 
 ## Soft corners in plan, with a separate bevel catching the top and bottom light.
@@ -64,8 +66,8 @@ func soft(at: Vector3,size: Vector3,r: float,c: Color,finish=PAINT,rot=Basis.IDE
 	r=minf(r,minf(h.x,h.z)*.99)
 	bevel=minf(bevel,minf(r*.87,h.y*.91))
 	var core=Vector3(h.x-r,0,h.z-r)
-	var dirs=[]
-	var origins=[]
+	var dirs: Array[Vector3]=[]
+	var origins: Array[Vector3]=[]
 	for j in 4:
 		var corner=Vector3(1 if j in [0,3] else -1,0,1 if j<2 else -1)*core
 		for i in 5:
@@ -74,11 +76,13 @@ func soft(at: Vector3,size: Vector3,r: float,c: Color,finish=PAINT,rot=Basis.IDE
 	var start=count
 	for t in [-PI*.5,-.55,0.,0.,.55,PI*.5]:
 		var side=-1 if count<start+60 else 1
-		var y=side*(h.y-bevel)+bevel*sin(t)
-		var width=r-bevel+bevel*cos(t)
+		var rise:=sin(t); var run:=cos(t)
+		var up:=Vector3.UP*rise
+		var height: Vector3=Vector3.UP*(side*(h.y-bevel)+bevel*rise)
+		var width: float=r-bevel+bevel*run
 		for i in 20:
-			var p=origins[i]+dirs[i]*width+Vector3.UP*y
-			point(at+rot*p,rot*(dirs[i]*cos(t)+Vector3.UP*sin(t)),c)
+			var p:=origins[i]+dirs[i]*width+height
+			point(at+rot*p,rot*(dirs[i]*run+up),c)
 		if count>start+20: join(count-40,20)
 	cap(start,20,false); cap(count-20,20,true)
 
@@ -171,8 +175,11 @@ func bake() -> ArrayMesh:
 	return mesh
 
 func mount(parent: Node3D,key: String,layer=1,distance=18.) -> MeshInstance3D:
+	return mount_mesh(parent,key,bake(),layer,distance)
+
+func mount_mesh(parent: Node3D,key: String,mesh: ArrayMesh,layer=1,distance=18.) -> MeshInstance3D:
 	var node=MeshInstance3D.new()
-	node.name=key; node.mesh=bake(); node.layers=layer
+	node.name=key; node.mesh=mesh; node.layers=layer
 	node.visibility_range_end=distance
 	parent.add_child(node)
 	return node

@@ -8,8 +8,23 @@ const Layout=preload("res://scripts/campaign/huaiyin_apartment.gd")
 const Portico=preload("res://scripts/campaign/apartment_portico.gd")
 const Lobby=preload("res://scripts/campaign/apartment_lobby.gd")
 const Landings=preload("res://scripts/campaign/apartment_landings.gd")
+const Street=preload("res://scripts/campaign/street_fittings.gd")
 
-static func steps(map: Node3D,layer: int) -> Array:
+# Run alongside the street read, once per loader. Only CPU arrays and layout
+# constants survive the job; the caller joins it before reading the result.
+static func draw_patterns(result: Dictionary):
+	var started=Time.get_ticks_usec()
+	var flats={}
+	for number in Layout.OCCUPIED_UNITS:
+		flats[number]=Flats.draw_flat(floori(number/100.)-1,number%100-1)
+	var counters={}
+	for zone in Street.FIXED: counters[zone]=Street.draw_counter(zone)
+	result.flats=flats
+	result.counters=counters
+	result.linen=bedroom_linen()
+	result.elapsed_us=Time.get_ticks_usec()-started
+
+static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 	var jobs=[]
 	var home=map.get_node("Buildings/HouseA")
 	var visual=map.get_node("Buildings/A02")
@@ -36,7 +51,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 	jobs.append(preload("res://scripts/campaign/bedroom_paper.gd").dress.bind(home,visual,layer))
 	if not home.has_node("ReadingRoom"):
 		jobs.append(preload("res://scripts/campaign/oak_flight.gd").fit.bind(home,visual,layer))
-		jobs.append(bedrooms.bind(home,visual,layer))
+		jobs.append(bedrooms.bind(home,visual,layer,patterns.get("linen",{})))
 		jobs.append(preload("res://scripts/campaign/bedside_radio.gd").shelves.bind(home,visual,layer))
 		jobs.append(living.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/ink_bay.gd").fit.bind(home,visual,layer))
@@ -67,14 +82,14 @@ static func steps(map: Node3D,layer: int) -> Array:
 			jobs.append(Wardrobes.louvres.bind(rig,layer))
 	var block=map.get_node_or_null("Buildings/NPCResidence")
 	if block and block.has_node("Floor1/Unit101"):
-		jobs.append_array(apartment_steps(block,map.get_node("ResidentialElevator")))
+		jobs.append_array(apartment_steps(block,map.get_node("ResidentialElevator"),patterns.get("flats",{})))
 	# Also refit cached neighbourhoods whose surface predates the close-up maps.
 	var path=map.get_node_or_null("Ground/GardenLandscape/LevelPaving")
 	if path and path.material_override is ShaderMaterial and path.material_override.shader==preload("res://shaders/courtyard_slab.gdshader") and not path.material_override.get_shader_parameter("aggregate"):
 		jobs.append(preload("res://scripts/campaign/courtyard_joinery.gd").finish_paving.bind(path))
 	if not visual.has_node("KitchenJoinery"):
 		jobs.append(preload("res://scripts/campaign/kitchen_joinery.gd").fit.bind(map,visual,layer))
-	jobs.append_array(preload("res://scripts/campaign/street_fittings.gd").steps(map))
+	jobs.append_array(Street.steps(map,patterns.get("counters",{})))
 	jobs.append(preload("res://scripts/campaign/spring_works.gd").fit.bind(map))
 	if map.has_node("Decoration/FEATURE-1/NormalCar1") and not map.has_node("Decoration/FEATURE-1/Saloon"):
 		jobs.append(preload("res://scripts/campaign/parked_saloons.gd").install.bind(map))
@@ -82,7 +97,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 		jobs.append(preload("res://scripts/campaign/avenue_fittings.gd").install.bind(map))
 	return jobs
 
-static func apartment_steps(block: Node3D,lift: Node3D) -> Array:
+static func apartment_steps(block: Node3D,lift: Node3D,flats: Dictionary={}) -> Array:
 	var jobs=preload("res://scripts/campaign/apartment_tiling.gd").steps(block,lift)
 	var front_101=block.get_node("Floor1/Unit101/DoorFrame")
 	if not front_101.has_node("ReturnLanding"):
@@ -104,11 +119,12 @@ static func apartment_steps(block: Node3D,lift: Node3D) -> Array:
 			jobs.append(Landings.floor_finish.bind(floor_node,lift.get_node("Landing"+str(level)),level))
 	for level in 2:
 		for i in 4:
-			var unit=block.get_node("Floor%d/Unit%d"%[level+1,(level+1)*100+i+1])
+			var number=(level+1)*100+i+1
+			var unit=block.get_node("Floor%d/Unit%d"%[level+1,number])
 			if not unit.has_node("DoorFrame/Door/Fittings"):
 				jobs.append(preload("res://scripts/campaign/apartment_joinery.gd").install.bind(unit))
 			if Layout.occupied(level,i) and not unit.has_node("Living"):
-				jobs.append(Flats.furnish.bind(unit,level,i))
+				jobs.append(Flats.furnish.bind(unit,level,i,flats.get(number,{})))
 	return jobs
 
 static func network_shelf(map: Node3D,layer: int):
@@ -155,13 +171,16 @@ static func fit_cots(visual: Node3D):
 		bed.mesh=cots[key]
 		bed.set_meta("home_receiver_mesh",bed.mesh)
 
-static func bedrooms(home,visual,layer):
+static func bedrooms(home,visual,layer,linen: Dictionary={}):
 	fit_cots(visual)
 	preload("res://scripts/campaign/walnut_bed.gd").fit(visual)
 	# Clear the front corners for the charging pads before HomeLighting
 	# binds the lamps. Move the original anchors and their colliders together.
 	visual.get_node("Desk_lamp_001").global_position+=home.global_basis*Vector3(0,0,-.135)
 	visual.get_node("Desk_lamp_003").global_position+=home.global_basis*Vector3(.102,0,-.024)
+	Props.new().mount_pattern(home,"ReadingRoom",bedroom_linen() if linen.is_empty() else linen,layer)
+
+static func bedroom_linen() -> Dictionary:
 	var b=Props.new()
 	# Leave the remote on the west bed and the camera/seat anchors clear.
 	b.throw_over(Vector3(-5.183,4.48,.915),1.934,.263,Color("527b72"),PI/2)
@@ -179,7 +198,7 @@ static func bedrooms(home,visual,layer):
 	b.mug(Vector3(-.261,4.811,-5.137),b.IVORY)
 	b.print_frame(Vector3(3.98,5.579,-5.036),1.245,b.NAVY,4,-PI/2)
 	b.print_frame(Vector3(-.374,5.619,5.38),1.265,b.JADE,1,PI/2)
-	b.mount(home,"ReadingRoom",layer)
+	return b.cut_pattern()
 
 static func living(home,visual,layer):
 	var b=Props.new()

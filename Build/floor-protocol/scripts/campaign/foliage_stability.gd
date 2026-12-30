@@ -19,16 +19,32 @@ static func is_foliage(mesh: Mesh) -> bool:
 	return cutout and indices<=MAX_CARD_INDICES
 
 static func without_lods(source: ArrayMesh) -> ArrayMesh:
-	var surfaces: Array=source.get("_surfaces").duplicate(true)
+	# ArrayMesh returns new dictionaries around the packed buffers. Removing
+	# a dictionary entry doesn't change any vertex, index or source resource.
+	var surfaces: Array=source.get("_surfaces")
 	var changed=false
 	for surface in surfaces:
 		if not surface.get("lods",[]).is_empty():
 			surface.erase("lods"); changed=true
 	if not changed: return source
-	# Preserve packed vertex/attribute/index bytes. SurfaceTool regeneration
-	# would unnecessarily quantize normals and tangents on imported assets.
-	var result: ArrayMesh=source.duplicate()
-	result.clear_surfaces(); result.set("_surfaces",surfaces)
+	# duplicate() would read every buffer back from the GPU again, upload
+	# the old surfaces and immediately clear them. Reuse the packed bytes
+	# from the LOD check for plain imported receivers and their shadows.
+	var result: ArrayMesh
+	if source.get_script()!=null or source.get_class()!="ArrayMesh" or source.get_blend_shape_count()>0:
+		result=source.duplicate()
+		result.clear_surfaces()
+		result.set("_surfaces",surfaces)
+	else:
+		result=ArrayMesh.new()
+		# Set the packed data first so Godot creates the RID in one pass.
+		result.set("_surfaces",surfaces)
+		result.resource_name=source.resource_name
+		result.resource_local_to_scene=source.resource_local_to_scene
+		result.lightmap_size_hint=source.lightmap_size_hint
+		if result.blend_shape_mode!=source.blend_shape_mode: result.blend_shape_mode=source.blend_shape_mode
+		if source.custom_aabb!=AABB(): result.custom_aabb=source.custom_aabb
+		for key in source.get_meta_list(): result.set_meta(key,source.get_meta(key))
 	if source.shadow_mesh: result.shadow_mesh=without_lods(source.shadow_mesh)
 	return result
 

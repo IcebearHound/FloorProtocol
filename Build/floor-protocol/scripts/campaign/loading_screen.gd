@@ -16,6 +16,8 @@ const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
 const FLOOR="res://scenes/floor_07.tscn"
 const PLATFORM="res://scenes/metro_platform.tscn"
 var script_job
+var pattern_task=-1
+var fitting_patterns={}
 var panel: ColorRect
 var plate
 var caption: Label
@@ -513,7 +515,20 @@ func prepare_runtime(ticket: int) -> bool:
 	progress.value=maxf(progress.value,scale_end)
 	return ticket==generation
 
+# Like the motion libraries, these patterns have no save or map owner. A
+# cancelled entry and its successor may share one job, never a half-filled set.
+func collect_patterns():
+	while pattern_task>=0:
+		if WorkerThreadPool.is_task_completed(pattern_task):
+			WorkerThreadPool.wait_for_task_completion(pattern_task)
+			pattern_task=-1
+			break
+		await get_tree().process_frame
+
 func prepare_startup(ticket: int) -> bool:
+	if pattern_task<0 and fitting_patterns.is_empty():
+		var finishers=load("res://scripts/campaign/residential_finish.gd")
+		pattern_task=WorkerThreadPool.add_task(finishers.draw_patterns.bind(fitting_patterns),false,"Residential fittings")
 	if not is_instance_valid(game.campaign.ui): game.campaign.build_ui()
 	game.campaign.ui.hide()
 	# Stream and assemble each page once, continuing through actors, fixtures
@@ -661,12 +676,19 @@ func background_pipelines() -> bool:
 # can specialize in the background while the first views already render.
 func drain_materials(ticket: int):
 	var start=Time.get_ticks_msec()
+	var next_update=start+300
+	var previous=caption.text
 	var count=0
 	while ticket==generation and not game.quitting:
 		var remaining=int(RenderingServer.call("get_pending_mesh_pipelines"))
 		if remaining==0: break
 		count=maxi(count,remaining)
+		var now=Time.get_ticks_msec()
+		if now>=next_update:
+			caption.text="准备画面 · 剩余 %d 项"%remaining
+			next_update=now+200
 		await get_tree().process_frame
+	if ticket==generation and not game.quitting: caption.text=previous
 	if count and "--profile-loading" in OS.get_cmdline_user_args():
 		print("MATERIAL_QUEUE count=",count," ms=",Time.get_ticks_msec()-start)
 
@@ -688,6 +710,12 @@ func stage_player_view(ticket: int):
 
 func warm_startup_map(ticket: int) -> bool:
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("startup_lighting")
+	if pattern_task>=0:
+		var started=Time.get_ticks_usec()
+		await collect_patterns()
+		if ticket!=generation: return false
+		if trace.enabled:
+			print("FITTING_PATTERNS flats=",fitting_patterns.flats.size()," counters=",fitting_patterns.counters.size()," worker_ms=",fitting_patterns.elapsed_us/1000.0," wait_ms=",(Time.get_ticks_usec()-started)/1000.0)
 	# Temporarily bind the staged map for presentation warmup, then restore the
 	# inactive chapter. Gameplay activation remains exclusively in begin().
 	var chapter=game.campaign
@@ -695,9 +723,9 @@ func warm_startup_map(ticket: int) -> bool:
 	var previous_map=chapter.map; var previous_kind=chapter.map_kind; var previous_public=chapter.public
 	chapter.map=prepared_map; chapter.map_kind="home"
 	chapter.public={"stage":"home","day":1,"flags":{},"power":100.0}
-	caption.text="槐荫里 · 住户灯光"
+	caption.text="槐荫里 · 室内材质"
 	queue_surfaces(true)
-	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket)
+	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket,fitting_patterns)
 	trace.mark("receivers_and_fixtures")
 	var static_quality
 	if setup_complete and ticket==generation:
@@ -1482,6 +1510,7 @@ func _collect_reads():
 
 func drain_requests():
 	await _collect_reads()
+	await collect_patterns()
 	# Early cancellation can happen before prepare_resources awaits the
 	# inventory worker. A restart or shutdown must also collect that job.
 	var cache=load("res://scripts/campaign/startup_scene_cache.gd")

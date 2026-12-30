@@ -38,12 +38,13 @@ func run():
 	if dir.is_empty() or DisplayServer.get_name()=="headless" or "--development" not in OS.get_cmdline_user_args() or FileAccess.file_exists(SAVE):
 		quit(2); return
 	var saved=""
-	for from in ["intake","safe_night","morning","facility"]:
+	for from in ["home","intake","safe_night","morning","facility"]:
 		if "--from-"+from in OS.get_cmdline_user_args(): saved=from
 	if not saved.is_empty():
 		var model=load("res://scripts/campaign/campaign_state.gd").new()
 		model.begin_five_day(SEED)
-		model.transition(saved)
+		if saved=="home": model.data.flags.home_lights={"home_light_living":true}
+		else: model.transition(saved)
 		if not model.save_game(SAVE): quit(2); return
 	root.unfocusable=true
 	last_us=Time.get_ticks_usec()
@@ -72,15 +73,16 @@ func run():
 
 func resume_route(loader,saved: String):
 	var c=game.campaign
-	var place="facility" if saved=="facility" else "intake"
-	var deadline=Time.get_ticks_msec()+120000
+	var place=saved if saved in ["home","facility"] else "intake"
+	var deadline=Time.get_ticks_msec()+(240000 if saved=="home" else 120000)
 	while not game.menu_stage.room_interactive() and Time.get_ticks_msec()<deadline: await process_frame
-	check(not loader.preloading and not is_instance_valid(loader.prepared_map),"no speculative street assembly for "+saved)
+	if saved!="home": check(not loader.preloading and not is_instance_valid(loader.prepared_map),"no speculative street assembly for "+saved)
 	if not check(press(game.menu_stage.buttons.new),"open the saved investigation from Start"): return
 	while game.menu_stage.transition_busy and Time.get_ticks_msec()<deadline: await process_frame
 	if not check(game.hud.modal==game.hud.CAMPAIGN_OVERWRITE,"a single save still offers a choice"): return
 	var tray=game.hud.modal_controls
 	if not check(tray.index==0 and tray.overwrite.visible and tray.take.text.begins_with("读取"),"read or replace the saved book"): return
+	var clicked=Time.get_ticks_usec()
 	if not check(press(tray.take),"read the selected book"): return
 	var seen=false
 	while game.phase!="playing" or loader.busy:
@@ -92,6 +94,15 @@ func resume_route(loader,saved: String):
 			if captures: await shot(phase)
 	check(seen and backwards.is_empty() and last_value==100. and not game.ui_block and not loader.visible,"continue covered until ready")
 	check(c.model.data.stage==saved and c.model.data.seed==SEED,"same saved stage and seed")
+	if saved=="home":
+		print("LOAD_METRICS home_click_to_control ms=",(Time.get_ticks_usec()-clicked)/1000.)
+		if not check(c.active and c.map_kind=="home" and is_instance_valid(c.map),"resume the residential map"): return
+		var fixtures=c.home_lighting.fixtures
+		check(fixtures.size()==15 and fixtures.home_light_living.on and not fixtures.home_light_kitchen.on,"saved lighting replaces the warmup state")
+		check(loader.pattern_task<0 and loader.fitting_patterns.flats.size()==6 and loader.fitting_patterns.counters.size()==8,"one complete set of fitting patterns")
+		var flat=c.map.get_node("Buildings/NPCResidence/Floor1/Unit101")
+		check(flat.has_node("Living") and flat.has_node("ReadingLamp") and c.map.has_node("Dispatch/Counter/WeighPlaten"),"home and shop fittings mounted on resume")
+		return
 	check(loader.startup_package_path.is_empty() and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
 	if place=="intake":
 		check(c.map_kind=="intake" and c.active and c.ui.visible and c.safe07.enabled(),"continue at reception")

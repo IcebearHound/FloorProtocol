@@ -113,7 +113,7 @@ func setup(chapter):
 	for job in Finish.steps(c.map,LAYER): job.call()
 	for job in fixture_steps(): job.call()
 
-func setup_async(chapter,loading,ticket: int) -> bool:
+func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 	if not begin_setup(chapter): return c==chapter and is_instance_valid(c) and map_id==c.map.get_instance_id()
 	var epoch=lifecycle_epoch; var instance=map_id
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("home_fit")
@@ -131,11 +131,16 @@ func setup_async(chapter,loading,ticket: int) -> bool:
 	for phase in ["fittings","fixtures"]:
 		loading.queue_surfaces()
 		var submitted=Time.get_ticks_usec()
-		var jobs=Finish.steps(c.map,LAYER) if phase=="fittings" else fixture_steps()
-		for job in jobs:
-			job.call()
+		var fitting=phase=="fittings"
+		var jobs=Finish.steps(c.map,LAYER,patterns) if fitting else fixture_steps()
+		var label="槐荫里 · 布置街区" if fitting else "槐荫里 · 住户灯光"
+		for i in jobs.size():
+			jobs[i].call()
 			var now=Time.get_ticks_usec()
 			if now-clock>=loading.FRAME_BUDGET_US:
+				loading.caption.text="%s  %d / %d"%[label,i+1,jobs.size()]
+				var fraction=float(i+1)/jobs.size()
+				loading.progress.value=maxf(loading.progress.value,92.+(.8*fraction if fitting else .8+.2*fraction))
 				# Submit new fittings during construction, not in a burst
 				# on the last frame before the first room view.
 				if now-submitted>=200000:
