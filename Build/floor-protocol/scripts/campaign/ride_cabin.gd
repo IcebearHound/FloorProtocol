@@ -6,9 +6,10 @@ const Body=preload("res://scripts/campaign/ride_body.gd")
 const Cars=preload("res://scripts/campaign/road_models.gd")
 const Glass=preload("res://shaders/ride_glass.gdshader")
 const PadMotion=preload("res://scripts/pad_motion.gd")
-const Caps=preload("res://scripts/pad_caps.gd")
 const REAR=preload("res://scripts/campaign/shoulder_check.gd").ACTION
 const EYE_NEAR=.028
+const HINT="ride_view"
+static var offered=false
 var active=false
 var rear=false
 var gaze=Vector2.ZERO
@@ -119,6 +120,17 @@ func prepare_glass(model: Node3D):
 			finishes[stock]=inside
 		panes.append({"pane":pane,"inside":finishes[stock],"prior":null})
 
+# Use the chapter's own key chips. They switch to pad glyphs on takeover
+# and avoid the dashboard, route and held tasks without a second HUD.
+func hint(chapter,rec: Dictionary,first: bool):
+	offered=true
+	if chapter.game.ride_first_person:
+		chapter.message("[ C ] 跟车视角    [ G ] 回正    [ 按住 Alt ] 回望",2.8,HINT)
+	elif not first and rec.eye:
+		chapter.message("离开障碍后恢复跟车",1.8,HINT)
+	else:
+		chapter.message("[ C ] 切换第一人称",2.8 if first else 1.6,HINT)
+
 func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	if not event is InputEventKey: return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
@@ -134,10 +146,8 @@ func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	var chapter=p.game.campaign
 	if p.game.save_settings()!=OK:
 		chapter.message("视角已切换，偏好未能保存。",2.2)
-	elif chapter.notice_time<=0. and p.game.ride_first_person:
-		chapter.message("第一人称　%s 回正 · 按住 %s 回望"%[Caps.label("G"),Caps.label("Alt")],2.2)
-	elif chapter.notice_time<=0. and rec.eye:
-		chapter.message("第三人称　离开障碍后恢复跟车",1.8)
+	elif (chapter.notice_time<=0. or chapter.notice_kind==HINT) and chapter.actions.talking.is_empty():
+		hint(chapter,rec,false)
 	else:
 		p.game.sound.ui("tab")
 	return true
@@ -182,10 +192,18 @@ func anchor(rec: Dictionary,bob: bool) -> Vector3:
 		var lean=sin(bank)
 		point.y-=.44*(1.-cos(bank))
 		point.x+=lean*1.19
-		if not rec.seat:
+		if rec.seat:
+			# At the inside of a bend the sweep limit (.309 m) brings
+			# the pillion's eye back over the rider's shoulder. Clear the
+			# helmet vertically instead of clipping out through a wall.
+			if not rear: point.y+=.079*(smoothstep(.058,.21,lean*rec.side) if bob else 1.)
+		else:
 			if bob: point.z-=.037*smoothstep(0.,6.,absf(rec.v.motion.speed))
 			if rear:
 				point.x+=rec.side*.293; point.y+=.16
+				# With two aboard, take the check just behind the grab rail.
+				# It cannot turn into a close-up of the passenger mid-turn.
+				if rec.v.seats[1]!=0: point.z=.938
 		if bob: point.z-=load_pitch*.19
 	elif not rec.v.car:
 		point.x+=bank*.69
@@ -220,6 +238,10 @@ func engage(p,v):
 
 func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 	drawn=pose
+	if not offered and rec.boarded and rec.time>=.6:
+		var c=p.game.campaign
+		if c.notice_time<=0. and c.notice.visible and c.modal_key.is_empty() and not p.game.ui_block and p.game.pointer.gameplay():
+			hint(c,rec,true)
 	if rec.v.car and rec.seat!=fitted_seat:
 		# A parked passenger can move to the wheel without dismounting.
 		# The authority keeps the same record but changes its seat and hip.
@@ -313,4 +335,7 @@ func release(p):
 
 func close(p,_rec: Dictionary):
 	if active: release(p)
+	var c=p.game.campaign
+	if c.notice_kind==HINT and is_instance_valid(c.notice):
+		c.notice.text=""; c.notice_kind=""; c.notice_time=0.
 	p.shoulder.reset(); p.study.reset()

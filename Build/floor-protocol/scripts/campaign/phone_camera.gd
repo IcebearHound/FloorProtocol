@@ -400,18 +400,11 @@ func update_camera():
 		var player=phone.c.game.local_player
 		var handset=phone.c.social.handsets.get(player.peer_id)
 		var seat=phone.c.rides.riders.get(player.peer_id)
-		if seat and seat.get("cabin")!=null:
+		if seat:
 			# Keep the complete resident in the selfie. The eye-only set of
 			# sleeves and boots must not be photographed over it a second time.
 			mask&=~2
 			pose=seat.cabin.portrait(player,seat)
-		elif seat:
-			# Both hands are on the bars. Frame the seated rider instead of
-			# sampling the hidden walking handset at its last world position.
-			var eye=player.global_position+Vector3.UP*(1.46 if seat.v.motor else 1.73)
-			var facing=Basis(Vector3.UP,seat.heading+seat.orbit+PI)*Basis(Vector3.RIGHT,seat.pitch)
-			var gap=phone.c.rides.Rider.clearance(player.get_world_3d().direct_space_state,seat.ray,eye,facing,.92)
-			pose=Transform3D(facing,eye+facing.z*gap)
 		elif is_instance_valid(handset):
 			pose=handset.front_camera_pose()
 			# Frame the face from the lens, not the forward axis of the wrist.

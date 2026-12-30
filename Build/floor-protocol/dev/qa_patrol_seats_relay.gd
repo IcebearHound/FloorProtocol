@@ -90,11 +90,36 @@ func play_scene():
 		check(passenger.traversing and role.bones.has("hips") and role.foot_error<.05 and passenger.equipment.hand_error<.05,"two fitted skeletons at "+side)
 	var at=v.frame.origin
 	if not await joined("seated"): return
+	var local=c.rides.riders[p.peer_id]
+	var camera_mode=local.get("cabin")
+	if not check(camera_mode!=null and not camera_mode.active,"fresh ride starts in chase at "+side): return
+	if host: await take(KEY_C)
+	if not await joined("pillion-view"): return
+	check(camera_mode.active==host and game.ride_first_person==host,"pillion C leaves pilot in chase at "+side)
+	var other=c.rides.riders[guest_id if host else 1]
+	check(other.get("cabin")==null,"remote seat owns no local camera at "+side)
+	if host:
+		c.rides.Rider.look(p,local,Vector2(285,-64))
+		if "--photos" in OS.get_cmdline_user_args(): await shot("pillion")
 	if host: key(KEY_W)
 	await step(32)
 	if host: key(KEY_W,false)
 	check(v.frame.origin.distance_to(at)<.06,"rear seat cannot drive")
 	if not await joined("passive"): return
+	if host:
+		check(absf(camera_mode.gaze.x)>.1,"passenger can keep looking around")
+		await take(KEY_G)
+	else:
+		await take(KEY_C)
+		if "--photos" in OS.get_cmdline_user_args(): await shot("handlebars")
+		key(KEY_ALT); await step(6); await process_frame; await process_frame
+		var eye=v.frame.affine_inverse()*p.camera.global_position
+		check(camera_mode.rear and eye.z>.8 and eye.z<1.1,"two-up rear view clears passenger inside bike envelope")
+		if "--photos" in OS.get_cmdline_user_args(): await shot("two-up-rear")
+		key(KEY_ALT,false); await step(6); await process_frame; await process_frame
+	var skin=p.get_node_or_null("RidingSkin")
+	if not check(camera_mode.active and is_instance_valid(skin) and skin.is_visible_in_tree(),"independent local rider skin at "+side): return
+	if not await joined("both-eyes"): return
 	if not host: key(KEY_W)
 	if not await wait_for(func(): return v.frame.origin.distance_to(at)>1.,"guest input travels via server",30.): return
 	if not host: key(KEY_W,false); key(KEY_SPACE)
@@ -112,6 +137,7 @@ func play_scene():
 	if not host: await take()
 	if not await wait_for(func(): return v.seats==[0,0] and c.rides.riders.is_empty(),"client steps down",24.): return
 	check(not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571,"walking view restored")
+	check(not camera_mode.active and not skin.visible and is_equal_approx(p.camera.near,camera_mode.saved_near),"remove eye skin and near plane at "+side)
 	await process_frame; await process_frame
 	check(trail.mode==trail.Mode.WALK,"street guidance clears on dismount at "+side)
 	if not await joined("walking"): return
@@ -134,6 +160,7 @@ func play_scene():
 	if not await wait_for(func():return v.seats[0]==guest_id,"remote driver remounts",30.): return
 	if host: await take()
 	if not await wait_for(func():return v.seats==[guest_id,1],"two-up again",30.): return
+	if not await wait_for(func():return c.rides.riders.has(p.peer_id) and c.rides.riders[p.peer_id].cabin.active,"each client remembers eye view after remount",10.): return
 	if not await joined("departing"): return
 	if not host:
 		game.return_menu()
@@ -141,4 +168,5 @@ func play_scene():
 		return
 	if not await wait_for(func(): return not game.players.has(guest_id),"pilot disconnected",30.): return
 	check(v.seats==[0,0] and c.rides.riders.is_empty() and v.motion.speed==0. and not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571,"disconnect parks bike and releases the remaining rider")
+	check(not skin.visible and is_equal_approx(p.camera.near,camera_mode.saved_near),"pilot loss releases mounted lens on host")
 	write("safe")

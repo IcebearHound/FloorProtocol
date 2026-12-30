@@ -1,0 +1,245 @@
+extends "res://dev/qa_watch_round.gd"
+## The board uses the real E/Tab/C controls and an isolated preferences file.
+## Then stage the mounted poses in the same street, with the real models,
+## rigs, camera, HUD and seat transfer. No purchase of optional cars.
+const Cars=Desk.Cars
+const Rear=preload("res://scripts/campaign/shoulder_check.gd").ACTION
+var eye_skin
+var walk_near=0.
+var walk_mask=0
+var seen=0
+signal lens_frame
+
+func after_lens():
+	# Sample after Player._process, not between a physics chase solve
+	# and the interpolated eye lens. Also works without a display server.
+	await process_frame
+	emit_signal.call_deferred("lens_frame")
+	await lens_frame
+
+func press_view(code: int):
+	key(code); key(code,false)
+	await step(5); await after_lens()
+
+func skin_visible() -> bool:
+	var group=p.get_node_or_null("RidingSkin")
+	if not is_instance_valid(group) or not group.is_visible_in_tree() or group.pieces.is_empty(): return false
+	if not eye_skin: eye_skin=group
+	if group!=eye_skin or p.arm_motion.has_subject(): return false
+	var shown=false
+	for part in group.pieces:
+		var node: MeshInstance3D=part.copy
+		shown=shown or node.is_visible_in_tree()
+		if node.layers!=2 or node.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: return false
+		if node.get_node_or_null(node.skeleton)!=p.equipment.rig or node.skin!=part.skin: return false
+	return shown
+
+func normal_near() -> bool:
+	return is_equal_approx(p.camera.near,walk_near) and (not is_instance_valid(eye_skin) or not eye_skin.visible)
+
+func board_view():
+	var v=rides.vehicles.board
+	c.five_day.set_door("garage_front",true); c.sync_state(); await step(90)
+	await approach(p,v,-1.)
+	var item=p.inventory.equipped
+	var torch=p.flashlight
+	tap_e(); await step(36); await after_lens()
+	var rec=rides.riders.get(1)
+	if not check(rec!=null and rec.get("cabin")!=null,"real board mount creates a local camera owner"): return
+	var view=rec.cabin
+	check(not view.active and not game.ride_first_person and normal_near(),"new profile keeps the chase lens")
+	await press_view(KEY_C)
+	if not check(view.active and skin_visible() and (p.camera.cull_mask&6)==2,"C shows the original rig without the head or walking props"): return
+	check(is_equal_approx(p.camera.fov,game.walking_fov) and p.camera.near<walk_near,"eye FOV and cockpit near plane")
+	var prefs=ConfigFile.new()
+	check(prefs.load(game.qa_settings_path)==OK and prefs.get_value("control","ride_first_person",false),"seat preference persisted outside chapter save")
+	var repeat=InputEventKey.new(); repeat.physical_keycode=KEY_C; repeat.pressed=true; repeat.echo=true
+	game._input(repeat)
+	check(game.ride_first_person,"key repeat cannot flip the lens")
+	var yaw=p.yaw; var orbit=rec.orbit
+	var inversion=game.invert_y
+	game.invert_y=false
+	rides.Rider.look(p,rec,Vector2(190,132))
+	var normal=view.gaze
+	game.invert_y=true
+	rides.Rider.look(p,rec,Vector2(0,132))
+	check(normal.y<0. and is_zero_approx(view.gaze.y) and view.gaze.x<0. and p.yaw==yaw and rec.orbit==orbit,"invert pitch once and turn the eye only")
+	game.invert_y=inversion
+	var prior=view.gaze
+	Input.action_press(Rear); await step(4); await after_lens()
+	check(view.rear and p.camera.global_basis.z.dot(v.frame.basis.z)<-.9 and not eye_skin.visible,"hold rear without a 180 degree spin")
+	rides.Rider.look(p,rec,Vector2(-150,33))
+	Input.action_release(Rear); await step(4); await after_lens()
+	check(not view.rear and view.gaze==prior and skin_visible(),"release restores the exact prior gaze")
+	rides.Rider.look(p,rec,Vector2(0,-1800 if game.invert_y else 1800))
+	await after_lens()
+	check(p.camera.global_basis.z.y>.98,"look down to both footpads")
+	await photo("eye-board-pads")
+	await press_view(KEY_G); await step(36); await after_lens()
+	check(view.gaze.length()<.012,"G recentres while stationary")
+	await press_view(KEY_C)
+	check(not view.active and normal_near() and p.camera.cull_mask==rec.mask and is_equal_approx(p.camera.fov,rec.fov),"restore the live chase state, not the walking camera")
+	await press_view(KEY_C)
+	var lane=rides.road.candidate(false,c.ORIGIN+Vector3(-27.1,.159,-20.5),0.,rides.road.except(v))
+	if not check(lane.origin.is_finite(),"board on northbound pavement"): return
+	v.relocate(lane)
+	await settle_trail()
+	var trail=c.handbook.markers.trail
+	check(trail.mode==trail.Mode.HELMET and not rec.eye,"explicit eye projection does not require a wall")
+	await photo("eye-board")
+	rides.Rider.look(p,rec,Vector2(335,0))
+	Input.action_press("forward"); await step(168)
+	Input.action_release("forward")
+	check(absf(v.motion.speed)>2. and absf(view.gaze.x)<.1,"moving driver eases back to the road after idle")
+	c.services.notifications.clear_toast(); c.services.notifications.pending.clear()
+	Input.action_press(Rear); await after_lens()
+	await press_view(KEY_TAB)
+	if not await ready_phone(): return
+	await step(40)
+	check(not view.rear and absf(v.motion.speed)<.01,"phone interrupts rear check and brakes without unseating")
+	var phone=c.handbook.phone
+	phone.open("camera"); await step(10)
+	if not check(phone.camera_app.live and c.modal_key=="handbook","mounted phone lens is live"): return
+	var app=phone.camera_app
+	await press_view(KEY_C)
+	check(app.front and game.ride_first_person and view.active and (app.camera.cull_mask&6)==4,"phone C selects selfie, with one complete resident")
+	await photo("eye-board-selfie")
+	await press_view(KEY_C)
+	check(not app.front and (app.camera.cull_mask&6)==2,"phone rear follows the eye, not the chase boom")
+	await press_view(KEY_TAB)
+	check(not game.ui_block and not app.live and not view.rear and skin_visible(),"closing the phone while Alt is held does not rearm the rear lens")
+	Input.action_release(Rear)
+	tap_e(); await step(10); await after_lens()
+	check(not p.traversing and normal_near() and p.camera.cull_mask==walk_mask and p.inventory.equipped==item and p.flashlight==torch,"E restores walking lens, equipment and lamp state")
+	check(trail.mode==trail.Mode.WALK,"walk projection on dismount")
+
+# Test real opaque triangles. A conventional physics ray would see none
+# of the interior because the single chassis collider is excluded.
+func sight_clear(model: Node3D,eye: Vector3,forward: Vector3) -> bool:
+	for piece in model.get_node("Hull").find_children("*","MeshInstance3D",true,false):
+		if piece.name=="Glass" or not piece.mesh or not piece.is_visible_in_tree(): continue
+		var local=piece.global_transform.affine_inverse()
+		var start=local*eye
+		var direction=local.basis*forward
+		if piece.get_aabb().intersects_ray(start,direction)==null: continue
+		var triangles: PackedVector3Array=piece.mesh.get_faces()
+		for i in range(0,triangles.size(),3):
+			var hit=Geometry3D.ray_intersects_triangle(start,direction,triangles[i],triangles[i+1],triangles[i+2])
+			if hit!=null and start.distance_to(hit)>.025:
+				print("CABIN_OCCLUDER ",piece.name," at ",hit)
+				return false
+	return true
+
+func driver_lenses(v):
+	var fov=game.walking_fov
+	for angle in [game.VIEW_MIN,game.VIEW_MAX]:
+		game.walking_fov=angle; await after_lens()
+		check(is_equal_approx(p.camera.fov,angle) and sight_clear(v.model,p.camera.global_position,-p.camera.global_basis.z),v.code+" clear driving line at "+str(angle))
+	game.walking_fov=fov
+	Input.action_press(Rear); await after_lens()
+	var at=v.frame.affine_inverse()*p.camera.global_position
+	check(p.camera.global_basis.z.dot(v.frame.basis.z)<-.9 and at.z<v.spec.hull.y+v.spec.size.z*.5-.1 and is_instance_valid(eye_skin) and not eye_skin.visible,v.code+" rear check inside the swept vehicle")
+	await photo("eye-rear-"+v.code)
+	Input.action_release(Rear); await after_lens()
+	check(skin_visible() and is_equal_approx(p.camera.fov,fov),v.code+" return from rear to grips")
+
+func seat_sample(v,seat: int):
+	var label=v.code+"-"+str(seat)
+	var old=p.global_position
+	var original_light=v.reflection.light_cull_mask if is_instance_valid(v.reflection) else 0
+	var glass={}
+	for pane in v.model.find_children("Glass","MeshInstance3D",true,false):
+		glass[pane]=pane.get_surface_override_material(0)
+	v.seats[seat]=1
+	if v.car: v.begin(seat,p.global_position)
+	rides.attach(p,v,seat)
+	var rec=rides.riders[1]; var view=rec.cabin
+	await after_lens()
+	check(not view.active and normal_near(),label+" mount keeps the exterior lens until seated")
+	if v.car: v.door_tick(v.clearance_for(seat)+.1)
+	v.display(false)
+	rides.Rider.place(p,rec,1.6)
+	await after_lens()
+	rides.gauge.present(rec)
+	await after_lens()
+	check(rec.boarded and view.active and skin_visible(),label+" remembered across vehicles; one local body")
+	var eye=p.camera.global_position
+	var forward=-p.camera.global_basis.z
+	var local=view.drawn.affine_inverse()*eye
+	if v.car:
+		check((local-rec.hip).length()<.76 and local.y-rec.hip.y>.47 and absf(local.x-rec.hip.x)<.24,label+" eye anchored at actual hip")
+		for pane in glass:
+			check(pane.get_surface_override_material(0)!=glass[pane] and pane.visible,label+" inside glass "+str(pane.get_parent().name))
+		if seat==0:
+			check(sight_clear(v.model,eye,forward) and sight_clear(v.model,eye,-v.frame.basis.z),label+" road and horizon clear of shell and steering rim")
+			var rack=p.camera.unproject_position(v.steering.global_position)/root.get_visible_rect().size
+			check(absf(rack.x-.5)<.075 and rack.y>.6,label+" driver aligned with wheel")
+	else:
+		check(local.y>1.4 and (local.z<.2 if seat==0 else local.z>.54 and absf(local.x)>.16),label+" pilot or over-shoulder pillion")
+	await photo("eye-"+label)
+	if seat==0:
+		if v.code in ["elva","spagattishu","frackwarden"]: await driver_lenses(v)
+		rides.Rider.look(p,rec,Vector2(0,280 if not game.invert_y else -280))
+		await photo("eye-controls-"+label)
+	if v.code=="elva" and seat==1:
+		key(KEY_F); key(KEY_F,false); await after_lens()
+		check(rec.seat==0 and not view.active and normal_near(),"handing over the wheel releases passenger lens")
+		v.door_tick(1.6); rides.Rider.place(p,rec,1.6); await after_lens()
+		var driver=view.drawn.affine_inverse()*p.camera.global_position
+		check(view.active and driver.x<0.,"same record refitted to driver's side")
+	if v.car:
+		v.passages[rec.seat].out=true
+		rides.Rider.place(p,rec,.016); await after_lens()
+		check(not view.active and normal_near() and game.ride_first_person,label+" leaving never changes preference")
+	rides.riders.erase(1)
+	rides.Rider.restore(p,rec,old)
+	v.seats[rec.seat]=0
+	if v.car: v.remove_rider(rec.seat)
+	check(normal_near() and p.camera.cull_mask==walk_mask and (not is_instance_valid(v.reflection) or v.reflection.light_cull_mask==original_light),label+" restore mask, near, hand light and visibility")
+	for pane in glass: check(pane.get_surface_override_material(0)==glass[pane],label+" restore original glazing")
+	seen+=1
+
+func parked_fleet():
+	# Pause only the external driver of the physics clock. Sample each
+	# production pose at explicit phases while real rendering continues.
+	var was_running=game.is_physics_processing()
+	var was_native=native_route_scheduler
+	game.set_physics_process(false); native_route_scheduler=true
+	var stage=Transform3D(Basis.IDENTITY,c.ORIGIN+Vector3(-27.1,.16,-25.))
+	var models=Cars.keys()
+	check("elva" in models,"installed open two-seater")
+	var expected=0
+	for model in ["motorcycle"]+models:
+		var number=Cars.seat_count(model) if model!="motorcycle" else 2
+		expected+=number
+		var key_name=Desk.next_key(c.model.data.watch_round,model)
+		c.model.data.watch_round[key_name]=Desk.registered(key_name,Desk.parking(stage.origin-c.ORIGIN,0.))
+		var v=rides.create(key_name,stage)
+		for seat in number:
+			await seat_sample(v,seat)
+		rides.retire(key_name)
+		c.model.data.watch_round.erase(key_name)
+	check(seen==expected,"all installed seats including both motorcycle positions")
+	print("CABIN_SEATS cars=",models.size()," sampled=",seen+1," including board; optional models absent=",Cars.MODELS.size()-models.size())
+	native_route_scheduler=was_native
+	game.set_physics_process(was_running)
+
+func route():
+	game.set_process(true); game.pointer.engaged=true
+	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
+	rides=c.rides; origin=p.global_position; baseline=c.model.data.duplicate(true)
+	shots=DisplayServer.get_name()!="headless" and "--photos" in OS.get_cmdline_user_args()
+	walk_near=p.camera.near; walk_mask=p.camera.cull_mask
+	# Same open northbound job as qa_watch_round; restore D1-01 below.
+	var story=c.model.data.five_day
+	story.branches.network_repaired=true
+	story.order={"number":story.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}
+	story.history=["D1-01","D1-02","D1-03","D1-04"]
+	Events.enter(c.model,"D1-05"); c.sync_state()
+	if check(rides.vehicles.has("board"),"fresh board available"): await board_view()
+	Input.action_release(Rear); Input.action_release("forward")
+	if failures.is_empty(): await parked_fleet()
+	rides.reset(); c.model.data=baseline; c.sync_state()
+	p.global_position=origin; p.last_safe=origin; p.target_pos=origin
+	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
+	await step(9)

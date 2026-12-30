@@ -82,6 +82,7 @@ CASES = {**dict.fromkeys(CLOSE_CASES, 'quality_close'), 'cancel': 'loading_cance
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
          'lost': 'lost_street', 'lostrelay': 'lost_relay', 'guest': 'guest_negative',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
+         'cabin': 'ride_cabin',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
          'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
@@ -295,7 +296,7 @@ def arguments(options, log, side):
         args += ['--episode=' + options.episode]
     if options.case == 'guest':
         args += ['--extra-tour']
-    if options.captures and options.case in ('rides', 'rail'):
+    if options.captures and options.case in ('rides', 'riders', 'cabin', 'rail'):
         args += ['--photos']
     return args
 
@@ -620,7 +621,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
             if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'RUNTIME_CATALOG ', 'FIVE_DAY_CONTINUOUS ',
                                                    'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ',
                                                    'CLOSE_DESKTOP_MS ', 'CLOSE_TREE_MS ', 'CANCEL_STEPS ',
-                                                   'PLUS_STREET ', 'PLUS_NEGATIVE_', 'PLUS_OK', 'INBREATH_FAIL ')):
+                                                   'CABIN_SEATS ', 'CABIN_OCCLUDER ', 'PLUS_STREET ', 'PLUS_NEGATIVE_', 'PLUS_OK', 'INBREATH_FAIL ')):
                 print(line[:420])
         if not valid:
             print(log[-700:])
@@ -826,7 +827,7 @@ def main():
         parser.error('Set --resume to the actual start event')
     options.resume = options.resume or {'doors': 'D1-03', 'false': 'D5-05', 'source': 'D5-05'}.get(options.case, '')
     options.end = options.end or {'doors': 'D1-04', 'false': 'D5-06', 'danger': 'D1-03', 'source': 'D5-06',
-                                  'rail': 'D1-01', 'rides': 'D1-01'}.get(options.case, 'facility')
+                                  'rail': 'D1-01', 'rides': 'D1-01', 'cabin': 'D1-01'}.get(options.case, 'facility')
     options.project = options.project.resolve(strict=True)
     options.player = options.player.resolve(strict=True)
     if options.output:

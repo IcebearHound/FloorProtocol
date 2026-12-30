@@ -42,6 +42,8 @@
 
 车停在 101 车库前。靠近按 **E** 上车，**W/S** 前进或倒车，**A/D** 转向，**Shift** 加速，**空格** 刹车。再按 **E** 靠停下车。摩托车停稳后，第二位队员按 **E** 坐后座。步行时正对围栏按 **空格** 攀过，消耗 60 体力。
 
+**车上视角（开发版）**：骑平衡车、坐摩托或乘汽车时按 **C**（十字键左）切换第一人称和跟车视角。用鼠标或右摇杆环顾，**G**（十字键右）回正，按住 **Alt**（**R3**）回望。每个人的选择单独记在本机，换车后沿用。
+
 ## 在 Windows 上试玩
 
 Windows 开发预览版 `0.19.1-dev.20261229` 已包含「回潮」的九处异常和楼梯转角的三扇门。联机请全队一起更新到协议 **109**，不能与 0.18.0 混连。
@@ -199,7 +201,7 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 python Tools/game/Test-GamePlayer.py ../FloorProtocol/FloorProtocol.exe --case lobby --guest-player ../LauncherLibrary/FloorProtocol/FloorProtocol.exe --output ../fp-check/cross-channel
 ```
 
-验收小区巡线时，分别用 `--case rail` 检查翻墙和落脚，用 `--case rides` 从商店购车并跑完两条支线，用 `--case riders --headless-host` 检查客机驾驶、房主坐后座及掉线停车。需要看实机图时，前两项可以加 `--captures --output` 并指定各自的新目录。
+验收小区巡线时，用 `--case rail` 检查翻墙和落脚，`--case rides` 从商店购车并跑完两条支线，`--case cabin` 检查第一人称切换与已安装车型的每个座位，`--case riders --headless-host` 检查客机驾驶、房主坐后座、独立切换视角及掉线停车。查看实机图可加 `--captures --output` 并指定各自的新目录。要同时看摩托车前后座，去掉 `--headless-host`。
 
 比较同一显卡、画质、FSR 模式和存档阶段的 `frames.tsv`。分开看加载、走动、面板和读回截图的耗时；`p_draw` 是按需编译的累计次数，判断卡顿要看前后差值。Forward+ 在街区、监控和手持物件上使用同一个采样数。FSR 2.2 接管抗锯齿和渲染比例，原生抗锯齿、质量、平衡、性能依次按每轴 100%、约 66.7%、约 58.8%、50% 渲染。UI 保持原分辨率。关闭 FSR 2.2 后再切换画质预设，低档用 80% 和 FXAA，中档用原生分辨率和 SMAA，高档用 112.5% 和 SMAA。
 

@@ -16,6 +16,8 @@ var pad
 class Eyes extends RefCounted:
 	var game
 	var captured=false
+	var downed=false
+	var recall_dials=[]
 	var death_until=0.
 	var peer_id=1
 	var aim=Vector2.ZERO
@@ -50,6 +52,7 @@ class Hatch extends RefCounted:
 class Session extends Node:
 	var pointer=Gate.new()
 	var campaign=Chapter.new()
+	var spectator
 	var hud=RefCounted.new()
 	var campaign_loading={"busy":false,"foreground_claimed":false}
 	var local_player=Eyes.new()
@@ -59,6 +62,7 @@ class Session extends Node:
 	var pad_speed=1.
 	var pad_rumble=0.
 	var invert_y=false
+	var ride_first_person=false
 	var state={}
 	var quitting=false
 	var field_pad
@@ -112,7 +116,7 @@ func handoff(code: int,action: String):
 	Input.action_release(action)
 
 func exercise(driver):
-	var keys={"jump":KEY_SPACE,"interact":KEY_E,"sprint":KEY_SHIFT}
+	var keys={"jump":KEY_SPACE,"interact":KEY_E,"sprint":KEY_SHIFT,"shoulder_check":KEY_ALT}
 	for action in keys:
 		if not InputMap.has_action(action): InputMap.add_action(action)
 		var e=InputEventKey.new(); e.physical_keycode=keys[action]
@@ -154,7 +158,8 @@ func exercise(driver):
 
 	c.handbook.phone.camera_app=null; c.modal_key=""
 	axis(JOY_AXIS_LEFT_Y,0.); axis(JOY_AXIS_RIGHT_X,0.); tick()
-	var rec={"orbit":0.,"pitch":0.,"delay":0.}; c.rides.riders[1]=rec
+	var rec={"v":{"car":false},"seat":0,"boarded":true,"orbit":0.,"pitch":0.,"delay":0.,"cabin":c.rides.Rider.Cabin.new()}
+	c.rides.riders[1]=rec
 	var bike=Ride.new(); bike.motor=true
 	p.aim=Vector2.ZERO
 	axis(JOY_AXIS_LEFT_X,.46); axis(JOY_AXIS_LEFT_Y,-.9)
@@ -164,7 +169,21 @@ func exercise(driver):
 	button(JOY_BUTTON_A,true)
 	for i in 30: bike.integrate(DT,Axes.wheel(),false,Input.is_action_pressed("jump"),false)
 	check(bike.brake and bike.speed==0.,"A brakes")
-	button(JOY_BUTTON_A,false); c.rides.riders.clear()
+	button(JOY_BUTTON_A,false)
+	var chase=Vector2(rec.orbit,rec.pitch)
+	button(JOY_BUTTON_DPAD_LEFT,true); button(JOY_BUTTON_DPAD_LEFT,false)
+	check(game.taps.back()==KEY_C,"left D-pad selects the mounted lens")
+	game.ride_first_person=true; game.invert_y=true; tick()
+	check(rec.cabin.gaze.x<0. and rec.cabin.gaze.y>0. and chase==Vector2(rec.orbit,rec.pitch) and p.aim==Vector2.ZERO,"eye stick inverts exactly once without moving chase")
+	rec.v.car=true; rec.seat=1
+	button(JOY_BUTTON_DPAD_RIGHT,true); button(JOY_BUTTON_DPAD_RIGHT,false)
+	check(game.taps.back()==KEY_G and pad.binding(JOY_BUTTON_DPAD_LEFT)==KEY_C,"car passenger keeps both lens shortcuts")
+	button(JOY_BUTTON_RIGHT_STICK,true)
+	check(Input.is_action_pressed("shoulder_check"),"R3 holds the rear view")
+	button(JOY_BUTTON_RIGHT_STICK,false)
+	check(not Input.is_action_pressed("shoulder_check"),"R3 releases the rear view")
+	game.invert_y=false; game.ride_first_person=false
+	c.rides.riders.clear()
 
 	var hatch=Hatch.new(); hatch.c=c
 	var escape=Escape.new(); escape.setup(hatch)
