@@ -52,6 +52,33 @@ func check_handset(game):
 	catalog.icon_cache["phone"]=original
 	gate.free()
 
+func check_interior_plan():
+	var gate=WarmupTicket.new(); root.add_child(gate)
+	var map=Node3D.new()
+	var group=Node3D.new(); group.name="Cabinets"; map.add_child(group)
+	var mesh=ArrayMesh.new()
+	var face=StandardMaterial3D.new()
+	var glass=StandardMaterial3D.new(); glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3.ZERO,Vector3.RIGHT,Vector3.UP,Vector3.BACK])
+	var authored=PackedInt32Array([0,0,0, 0,1,2, 2,1,0, 1,2,3])
+	arrays[Mesh.ARRAY_INDEX]=authored
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([1,0,2])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	for i in 2: mesh.surface_set_material(i,face)
+	for i in 3:
+		var piece=MeshInstance3D.new(); piece.mesh=mesh; group.add_child(piece)
+		if i==1: piece.set_surface_override_material(1,glass)
+	var stability=preload("res://scripts/campaign/interior_surface_stability.gd")
+	var report=await stability.apply_async(map,gate,gate.generation)
+	var solid=group.get_child(0).mesh; var pane=group.get_child(1)
+	check(report.get("duplicate_triangles_removed")==5 and solid==group.get_child(2).mesh,"mesh plans share only the same opaque mask")
+	check(solid.surface_get_arrays(0)[Mesh.ARRAY_INDEX]==PackedInt32Array([0,0,0,1,2,3]),"later opaque surface wins; degenerate and trailing triangles retained")
+	check(pane.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]==PackedInt32Array([0,0,0,0,1,2,1,2,3]) and pane.get_surface_override_material(1)==glass,"transparent surface never erases its backing")
+	check(mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]==authored,"parallel planning leaves the source indices intact")
+	map.free(); gate.free()
+
 func check_optical_probe():
 	var sensor=preload("res://scripts/campaign/phone_thermal_scene.gd").new()
 	var world=Node3D.new(); root.add_child(world)
@@ -181,6 +208,7 @@ func run():
 	DirAccess.make_dir_recursive_absolute(out)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000)
 	check_optical_probe()
+	if DisplayServer.get_name()!="headless": await check_interior_plan()
 	var game=TestGame.new(); root.add_child(game)
 	await process_frame; await process_frame
 	game.campaign.model.save_path="user://qa-loading-cancel.json"

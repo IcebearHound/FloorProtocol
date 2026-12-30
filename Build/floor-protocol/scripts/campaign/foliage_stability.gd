@@ -21,7 +21,11 @@ static func is_foliage(mesh: Mesh) -> bool:
 static func without_lods(source: ArrayMesh) -> ArrayMesh:
 	# ArrayMesh returns new dictionaries around the packed buffers. Removing
 	# a dictionary entry doesn't change any vertex, index or source resource.
-	var surfaces: Array=source.get("_surfaces")
+	return strip_surface_lods(source,source.get("_surfaces"))
+
+# Consumes a private _surfaces snapshot on the main thread. Interior
+# preparation already fetched these exact bytes to inspect their LODs.
+static func strip_surface_lods(source: ArrayMesh,surfaces: Array) -> ArrayMesh:
 	var changed=false
 	for surface in surfaces:
 		if not surface.get("lods",[]).is_empty():
