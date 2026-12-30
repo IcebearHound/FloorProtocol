@@ -39,13 +39,16 @@ func setup(world):
 	surface=Vector3(bounds.get_center().x,bounds.end.y+.035,bounds.get_center().z)-c.ORIGIN
 	dirty=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")+Vector3(-.46,.20,-1.36)
 	var approach=w.approach("pipe")-c.ORIGIN
-	w.anchor("five_medical_surface","洁净操作面 · 密封用品",surface+Vector3(-.12,.10,0),approach)
+	# This is the tray, not the air over it. From the pipe approach the
+	# standing ray to the far switch crosses the tray at +14 to +16 cm.
+	# Keep the full placement footprint below the lever and card targets.
+	w.anchor("five_medical_surface","洁净操作面 · 密封用品",surface+Vector3(-.12,.04,0),approach)
 	w.anchor("five_medical_lamp","固定手电 · 独立照明",surface+Vector3(.20,.38,0),approach)
 	w.anchor("five_medical_card","伤情记录 / 图示卡",surface+Vector3(-.20,.10,.24),approach)
 	w.anchor("five_medical_power","照明 / 外部监控电力分配",surface+Vector3(-.22,.10,-.24),approach)
 	# These items share a small washer shelf. The default anchor boxes overlap
 	# and the edge-mounted lamp needs its own reachable interaction volume.
-	for spec in [["five_medical_surface",Vector3(.32,.12,.22)],["five_medical_lamp",Vector3(.14,.22,.14)],["five_medical_card",Vector3(.18,.12,.12)],["five_medical_power",Vector3(.16,.12,.12)]]:
+	for spec in [["five_medical_surface",Vector3(.32,.08,.22)],["five_medical_lamp",Vector3(.14,.22,.14)],["five_medical_card",Vector3(.18,.12,.12)],["five_medical_power",Vector3(.16,.12,.12)]]:
 		c.targets[spec[0]].get_child(0).shape.size=spec[1]
 	w.anchor("five_patient","伤者 · 前臂处理",approach+Vector3(0,.95,0),approach)
 	patient=c.targets.five_patient

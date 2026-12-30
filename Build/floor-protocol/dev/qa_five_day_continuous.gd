@@ -1184,6 +1184,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	for i in tasks.size():
 		if tasks[i].id==task_id: index=i; break
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
+	if event=="D5-07" and task.station=="bath_power":
+		var choices=tasks.map(func(row): return row.id)
+		if not check(aimed=="five_medical_power" and c.five_day.hint(aimed).contains("[ E ]") and "power_light" in choices and "power_camera" in choices,"one E target on the visible bedside switch exposes both power choices, not the tray"): return false
 	var work_key=KEY_E
 	if event=="D4-01" and task_id=="camera":
 		work_key=KEY_Q
