@@ -2,6 +2,18 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Start from a normal D1-02 save, before reading the SMS. Exercise both
 ## real counter targets and a dropped handoff using the original input path.
 var collect_at_box=false
+var pickup_directions=""
+var saw_collection=false
+
+func directions_retired() -> bool:
+	var row=c.field_calm.lanes.feedback
+	return c.notice.text!=pickup_directions and (not row.is_visible_in_tree() or row.signature!=pickup_directions)
+
+func watch_collection():
+	if saw_collection or not c.public.five_day.done.has("parcel"): return
+	saw_collection=true
+	check(directions_retired(),"first confirmed pickup frame clears the shipping directions before raising the box")
+
 func aim(target: Node3D):
 	await super.aim(c.five_day.parcel if collect_at_box and target==c.targets.parcel_desk else target)
 
@@ -28,6 +40,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await capture_endpoint("dispatch-consult")
 		key(KEY_Q); key(KEY_Q,false); await step(3)
 		if not check("左边" in c.notice.text and waiting==w.parcel and not c.public.five_day.done.has("parcel") and not w.carrying(c.public,p.peer_id),"wrong counter directs to the original scale without issuing 101"): return false
+		pickup_directions=c.notice.text
 		await capture_endpoint("dispatch-directions")
 		if not await walk("parcel_desk",point("parcel_desk")): return false
 		var box=w.parcel
@@ -47,14 +60,22 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.aim()=="parcel_desk" and items.aimed(p,c.targets.parcel_desk,4.6),"looking at the box also passes the host ray check"):return false
 		await capture_endpoint("stub")
 		collect_at_box=true
+		var visual=DisplayServer.get_name()!="headless"
+		if visual: RenderingServer.frame_post_draw.connect(watch_collection)
 		var taken=await super.physical(task_id,false)
+		if visual: RenderingServer.frame_post_draw.disconnect(watch_collection)
 		collect_at_box=false
 		if not taken:return false
+		if visual and not check(saw_collection,"observed the real counter handoff"):return false
 		if not check(terminal.text.is_empty() and not is_instance_valid(w.counter_box),"no phantom pickup left on the scale"):return false
 		p.pitch=-.14; await step(12)
 		if not check(not light.pool.visible and not light.flame.visible and light.raised==0. and light.get_parent()==terminal.get_parent(),"lifting the parcel snuffs the lamp and leaves it at the post"): return false
 		var e=p.equipment
 		await capture_endpoint("grip")
+		if not check(directions_retired(),"the old directions stay off the held carton"): return false
+		if visual and qa_timing=="realtime":
+			var caption=c.actions.textbox
+			if not check(caption.is_visible_in_tree() and "101" in caption.source_text and caption.speaker.text=="驿站快递员","the courier's live confirmation stays on screen"): return false
 		if not check(box==w.parcel and e.push.active and e.push.targets.size()==2,"both hands take the same parcel"): return false
 		if not check(e.push.error<.036,"hand targets fit authored skeleton"): return false
 		key(KEY_G); key(KEY_G,false); await step(22)

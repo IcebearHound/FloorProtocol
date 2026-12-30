@@ -4,6 +4,7 @@ extends RefCounted
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const SPARES="fuel_spares_board"
 const SHIPPING="dispatch_enquiries"
+const PICKUP_DIRECTIONS="dispatch_101_directions"
 const CLOSED="暂停办理"
 const COLLECTION="应急物资"
 const SHUT=-1.244
@@ -44,6 +45,10 @@ static func contact(c,sign: Label3D,key: String,title: String,approach: Vector3)
 	c.bind_target(area)
 
 func update(c,desk_open: bool,appointment: bool):
+	# Retire only this window's directions on the first confirmed pickup
+	# frame, including a teammate's collection. A rejected attempt still needs them.
+	if c.notice_kind==PICKUP_DIRECTIONS and not awaiting_101(c):
+		c.notice.text=""; c.notice_time=0.; c.notice_kind=""
 	# Either fixture can arrive after the street during streamed loading.
 	if not is_instance_valid(collection):
 		var window=c.map.get_node_or_null("CashWindow")
@@ -80,6 +85,9 @@ static func set_text(ink: Label3D,words: String):
 
 static func sales(c) -> bool:
 	return c.Till.Rules.available(c.public,"gas_service")
+
+static func awaiting_101(c) -> bool:
+	return c.State.FiveDay.active(c.public) and c.public.five_day.event=="D1-02" and not c.public.five_day.done.has("parcel")
 
 static func self_pickup(c) -> bool:
 	# A prepaid parcel may still be on the scale after the staffed shift.

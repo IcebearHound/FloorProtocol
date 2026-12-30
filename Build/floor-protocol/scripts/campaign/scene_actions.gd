@@ -213,7 +213,8 @@ func input(event: InputEvent) -> bool:
 	if key in [CounterCards.SPARES,CounterCards.SHIPPING]:
 		var reply_text=CounterCards.notice(c,key,code)
 		if reply_text.is_empty(): return false
-		c.message(reply_text,5.,"activity")
+		var directions=key==CounterCards.SHIPPING and code==KEY_Q and CounterCards.awaiting_101(c)
+		c.message(reply_text,5.,CounterCards.PICKUP_DIRECTIONS if directions else "activity")
 		return true
 	var cabinet=c.wardrobe.cabinets.rig(key)
 	if is_instance_valid(cabinet):
