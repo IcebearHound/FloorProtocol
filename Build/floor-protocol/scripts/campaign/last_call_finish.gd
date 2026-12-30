@@ -1,8 +1,8 @@
 extends RefCounted
 ## Two private surface overrides on the man at the till. Keep the fitted
 ## atlas, speech, shadow pass and skinned triangles; no second arm or face.
-const Expression=preload("res://shaders/last_call_expression.gdshaderinc")
-const Sleeve=preload("res://shaders/last_call_sleeve.gdshaderinc")
+const CALL_EXPRESSION=preload("res://shaders/last_call_expression.gdshaderinc")
+const CALL_SLEEVE=preload("res://shaders/last_call_sleeve.gdshaderinc")
 var model: MeshInstance3D
 var portrait: ShaderMaterial
 var shirt: ShaderMaterial
@@ -33,8 +33,8 @@ func fit(body: MeshInstance3D):
 	model=body
 	var skin=body.mesh.surface_find_by_name("portrait")
 	var cloth=body.mesh.surface_find_by_name("garment")
-	portrait=fitted(skin,Expression,"VERTEX += mm * call_startle(UV2, CUSTOM0, COLOR.b);")
-	shirt=fitted(cloth,Sleeve,
+	portrait=fitted(skin,CALL_EXPRESSION,"VERTEX += mm * call_startle(UV2, CUSTOM0, COLOR.b);")
+	shirt=fitted(cloth,CALL_SLEEVE,
 		"call_cut(VERTEX, NORMAL, MODEL_MATRIX, UV2, COLOR);\ncall_point = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;",
 		"call_finish(ALBEDO, NORMAL, ROUGHNESS, SPECULAR, VERTEX, UV, UV2, COLOR, call_point);")
 	shirt.set_shader_parameter(&"call_plate",portrait.get_shader_parameter(&"plate"))
