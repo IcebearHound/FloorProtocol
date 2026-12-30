@@ -1371,9 +1371,6 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
-	if action=="five_wake":
-		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.lost.back(self,id,value)
-		return
 	if action=="five_return":
 		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.choose(five_day,id,value)
 		return
@@ -1445,9 +1442,6 @@ func perform(id: int,action: String,value: String,station: String):
 			return
 		if journey.blocked(game.players[id],action): return
 	if active and game.players.has(id) and game.players[id].perch.active() and action not in ["retry","save","menu","pause_vote","leave"]: return
-	if action=="five_wake":
-		if active: five_day.air.lost.back(self,id,value)
-		return
 	if action=="five_return":
 		if active: five_day.air.choose(five_day,id,value)
 		return

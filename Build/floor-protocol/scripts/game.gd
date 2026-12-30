@@ -11,7 +11,8 @@ const VERSION = "0.24.0-dev.20261229"
 # Two-way seams keep view and gait and carry dashboard state for each visitor.
 # Unlisted return wickets and lower inspections change walkable geometry.
 # Five corners around a square: quarter-turn seam and two switchboard keys.
-const NETWORK_PROTOCOL = 126
+# Each touched resident now owns a distinct live detour and input serial.
+const NETWORK_PROTOCOL = 127
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Freight=preload("res://scripts/campaign/safe07_freight.gd")
@@ -1003,7 +1004,7 @@ func _input(event):
 				get_viewport().set_input_as_handled(); return
 	if phase=="playing" and is_instance_valid(local_player) and local_player.lost and not ui_block and not campaign.paused:
 		if not event.is_action("pause") and not event.is_action("fullscreen"):
-			campaign.five_day.air.lost.input(campaign,event)
+			if event is InputEventMouseMotion and pointer.gameplay(): local_player.screen_look(event.screen_relative)
 			get_viewport().set_input_as_handled()
 			return
 	if field_mouse.input(self,event):

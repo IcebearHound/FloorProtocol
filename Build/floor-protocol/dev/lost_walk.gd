@@ -15,8 +15,8 @@ static func look(route,angle: Vector2):
 static func solve(route) -> bool:
 	var c=route.c
 	var p=route.p
-	var lost=c.five_day.air.lost
-	if not p.lost or lost.row.get("id",0)!=p.peer_id: return false
+	var lost=c.five_day.air.lost.mine
+	if not p.lost or not lost or lost.row.get("id",0)!=p.peer_id: return false
 	var kind=lost.row.kind
 	var start=p.position
 	var health=p.health

@@ -3,6 +3,7 @@ extends SceneTree
 const Path=preload("res://scripts/campaign/lost_stride.gd")
 const Passage=preload("res://scripts/campaign/lost_passage.gd")
 const Lost=preload("res://scripts/campaign/lost_steps.gd")
+const Party=preload("res://scripts/campaign/lost_party.gd")
 const STEP=1./60.
 var checks=0
 var failures=0
@@ -14,7 +15,25 @@ class Quiet:
 	func effect(_cue,_gain,_pitch): pass
 	func spatial(_cue,_at,_gain): audible+=1
 
-class Neighbour extends Node3D:
+class Hold extends RefCounted:
+	var left=0.
+	func pin(_p): pass
+	func cancel(_id): pass
+
+class Neighbour extends CharacterBody3D:
+	var local=false
+	var lost=false
+	var traversing=false
+	var collider=CollisionShape3D.new()
+	var campaign_pose_history=PackedVector3Array()
+	func _init():
+		collision_layer=2
+		collision_mask=9
+		var shape=CapsuleShape3D.new()
+		shape.radius=.27; shape.height=1.72
+		collider.position.y=.88
+		collider.shape=shape
+		add_child(collider)
 	var name_tag="甲乙丙丁戊己"
 	var peer_id: int
 	var flashlight=false
@@ -24,10 +43,11 @@ class Neighbour extends Node3D:
 	var downed=false
 	var captured=false
 	var hidden=false
-	var impact={"left":0.}
+	var impact=Hold.new()
 	func effective_flashlight() -> bool: return flashlight
 
 class Corner extends RefCounted:
+	var authority=true
 	var players={}
 	var local_player
 	var wall=false
@@ -36,8 +56,27 @@ class Corner extends RefCounted:
 		rays+=1
 		return not wall
 
-class Rescue extends Lost:
-	func able(_c,p) -> bool: return not p.downed
+class Rescue extends Party:
+	func able(_c,p) -> bool: return not (p.downed or p.traversing or p.lost)
+
+class Chapter extends RefCounted:
+	var game=Corner.new()
+	var model=preload("res://scripts/campaign/campaign_state.gd").new()
+	var public={}
+	var vitals=Hold.new()
+	var active=true
+	var paused=false
+	var failure=false
+	func sync_state(_reliable): pass
+
+class ContactWorld extends RefCounted:
+	const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+	var c=Chapter.new()
+	var air={"stalker":{"runner":null}}
+	var inputs={}
+	var writes=0
+	func clear_hold_attempt(): pass
+	func commit(): writes+=1
 
 class Transition extends RefCounted:
 	var background_paused=false
@@ -124,7 +163,9 @@ func rescue():
 		p.peer_id=id
 		street.add_child(p)
 		game.players[id]=p
-	var lost=Rescue.new()
+	var group=Rescue.new()
+	var lost=Lost.new()
+	group.paths[7]=lost
 	lost.traveller=game.players[7]
 	lost.row=Path.begin(7,1,Path.STAIR,"D1-05",true)
 	var first=game.players[9]
@@ -133,46 +174,143 @@ func rescue():
 	first.position=Vector3(0.,0.,3.)
 	second.position=Vector3(.35,0.,3.)
 	first.flashlight=true
-	check(lost.lit_by(c)==0,"allow time to see the shadow")
+	check(group.lights(c).get(7,0)==0,"allow time to see the shadow")
 	lost.row.t=2.
-	Path.guide(lost.row,lost.lit_by(c),1.)
+	Path.guide(lost.row,group.lights(c).get(7,0),1.)
 	check(lost.row.helper==9,"first light on the traveller")
 	second.flashlight=true
 	game.rays=0
-	Path.guide(lost.row,lost.lit_by(c),.3)
+	Path.guide(lost.row,group.lights(c).get(7,0),.3)
 	check(lost.row.helper==9 and lost.row.light>.75 and game.rays==1,"overlap preserves the steady beam without a second ray")
-	check(lost.guide(c)[2].begins_with("队友正在接应"),"other helpers see the rescue in progress")
+	check(group.guide(c)[2].begins_with("队友正在接应"),"other helpers see the rescue in progress")
 	first.yaw=PI
-	Path.guide(lost.row,lost.lit_by(c),.4)
+	Path.guide(lost.row,group.lights(c).get(7,0),.4)
 	check(lost.row.helper==1 and lost.row.light<.25 and lost.row.out<0.,"turning away requires a fresh hold")
 	first.yaw=0.
 	game.players.erase(1)
-	Path.guide(lost.row,lost.lit_by(c),.1)
+	Path.guide(lost.row,group.lights(c).get(7,0),.1)
 	check(lost.row.helper==9 and lost.row.light<.07,"a new helper cannot inherit a disconnected peer's progress")
 	game.wall=true
-	Path.guide(lost.row,lost.lit_by(c),STEP)
+	Path.guide(lost.row,group.lights(c).get(7,0),STEP)
 	check(lost.row.helper==0 and lost.row.light==0.,"a wall breaks the retained beam")
 	game.wall=false
 	first.downed=true
-	check(lost.lit_by(c)==0,"a downed neighbour cannot help")
+	check(group.lights(c).get(7,0)==0,"a downed neighbour cannot help")
 	first.downed=false
 	first.position.z=7.2
-	check(lost.lit_by(c)==0,"the beam still has a range limit")
+	check(group.lights(c).get(7,0)==0,"the beam still has a range limit")
 	lost.idle=31.99
 	lost.accept(7,1,Vector2.ZERO,Vector2(.15,0.),true)
-	lost.tick({"c":c},STEP)
+	lost.advance(STEP,group.lights(c).get(7,0))
 	check(lost.idle==0. and lost.row.out<0.,"looking for a clue is not idle")
 	first.position.z=3.
 	lost.idle=31.99
-	for i in 101: lost.tick({"c":c},STEP)
+	for i in 101: lost.advance(STEP,group.lights(c).get(7,0))
 	check(lost.row.ending=="beam","an uninterrupted rescue can finish at the idle boundary")
 	game.rays=0
-	check(lost.lit_by(c)==0 and game.rays==0,"no casts on the way home")
+	check(group.lights(c).get(7,0)==0 and game.rays==0,"no casts on the way home")
 	lost.row=Path.begin(7,2,Path.STAIR,"D1-05",true)
 	lost.idle=31.99
 	lost.accept(7,2,Vector2.ZERO,lost.aim,true)
-	lost.tick({"c":c},STEP)
+	lost.advance(STEP,group.lights(c).get(7,0))
 	check(lost.row.ending=="back","packets with no movement do not prolong an unattended detour")
+	street.free()
+
+func contact_chain():
+	var w=ContactWorld.new()
+	var c=w.c
+	c.model.data={"evidence":{},"day":5,"clock":0.,"five_day":{"event":"E-01","failed":false}}
+	var group=Rescue.new()
+	var street=Node3D.new()
+	root.add_child(street)
+	for id in [7,1,9,12]:
+		var body=Neighbour.new()
+		body.peer_id=id
+		body.local=id==1
+		street.add_child(body)
+		c.game.players[id]=body
+	var first=c.game.players[7]
+	var me=c.game.players[1]
+	var third=c.game.players[9]
+	var helper=c.game.players[12]
+	c.game.local_player=me
+	helper.position=Vector3(0,0,3)
+	third.position.x=1.02
+	me.position=Vector3(.65,0,.52)
+	check(Party.contact(c.game,me,first,Vector3(-.65,.88,.52),0.),"a real short stride can clip a shoulder between packets")
+	check(not Party.contact(c.game,me,first,Vector3(-2.,.88,.52),0.),"do not bridge a relocation")
+	me.position=Vector3(.56,0,0)
+	group.start(w,first,Path.LADDER,false)
+	check(group.paths.size()==1 and first.visible and not me.lost,"standing close is not touching")
+	me.position=Vector3(.5,2.,0)
+	group.tick(w,STEP)
+	check(not me.lost,"no contact across floors")
+	me.position.y=.21
+	c.game.wall=true
+	group.tick(w,STEP)
+	check(not me.lost,"a wall stops contact")
+	c.game.wall=false
+	me.traversing=true
+	group.tick(w,STEP)
+	check(not me.lost,"do not seize an occupied real ladder")
+	me.traversing=false
+	var original=group.paths[7]
+	original.row.at=-6.
+	original.row.seen=true
+	group.tick(w,STEP)
+	check(me.lost and not first.visible and not third.lost,"contact on a step hides only the other traveller")
+	group.tick(w,STEP)
+	check(third.lost and group.paths.size()==3 and not third.visible and helper.visible,"a second touch propagates without a room-wide trigger")
+	if not group.mine or not group.paths.has(9):
+		group.reset(); street.free(); return
+	var own=group.mine
+	var copy=group.snapshot().duplicate(true)
+	check(copy.size()==3 and copy[1].touched and not copy[1].up and not copy[1].seen and copy[1].at==0. and copy[7].at== -6.,"direction shared, distance and clues private")
+	check(group.guide(c).is_empty() and not group.watching(c),"no witness cue from inside a detour")
+	group.accept(1,copy[7].serial,Vector2.UP,Vector2.ZERO,true)
+	check(own.axis.is_zero_approx() and original.axis.is_zero_approx(),"another traveller's serial cannot steer either path")
+	for i in 180:
+		group.accept(1,copy[1].serial,Vector2.DOWN,Vector2(0,-.6),true)
+		group.tick(w,STEP)
+	check(own.row.seen and original.row.at== -6. and group.paths[9].row.at==0.,"each set of rungs moves independently")
+	for i in 175:
+		group.accept(1,copy[1].serial,Vector2.ZERO,Vector2(0,1.15),true)
+		group.tick(w,STEP)
+	check(not me.lost and first.lost and third.lost and first.visible and third.visible and not group.mine,"only the solver returns and the witnesses reappear")
+	check(w.writes==1 and c.model.has_fact("five_borrowed_rung") and not c.model.data.has("inbreath"),"one shared discovery, no saved detour")
+	helper.flashlight=true
+	var lights=group.lights(c)
+	check(lights.size()==1 and lights.get(7)==12,"one outside beam selects one of two nearby bodies")
+	me.position.z=1.6
+	group.tick(w,STEP)
+	me.position.z=0.
+	group.tick(w,STEP)
+	check(me.lost and group.mine and group.mine.row.serial!=copy[1].serial,"a new touch after separating is a fresh entry")
+	c.game.players.erase(7)
+	group.tick(w,STEP)
+	check(me.lost and third.lost and not first.lost and first.visible,"losing the original peer does not collapse the chain")
+	for path in group.paths.values():
+		Path.finish(path.row,"alone")
+		path.row.out=Path.RETURN
+	group.tick(w,STEP)
+	check(w.writes==1 and group.paths.is_empty() and not me.lost and not third.lost and third.visible,"simultaneous exits clean up without a second save")
+	# Replay the original three-person packet on a client. Removing a
+	# neighbour must not rebuild our camera or reset the local look angle.
+	c.game.authority=false
+	c.game.players[7]=first
+	c.public={"five_day":{"event":"E-01"},"inbreath":{"lost":copy}}
+	group.receive(w)
+	check(group.mine and me.lost and not first.visible and not third.visible and helper.visible,"a late snapshot hides peers on both sides of the local entry")
+	var local_path=group.mine
+	group.turn(Vector2(.22,0.))
+	copy.erase(7)
+	group.receive(w)
+	check(group.mine and group.mine==local_path and is_equal_approx(group.mine.aim.x,-.22) and first.visible and not third.visible,"a peer leaving restores only that body, not the local view")
+	copy.erase(1)
+	group.receive(w)
+	check(not group.mine and not me.lost and third.lost and third.visible,"local return leaves a visible stranger still waiting for help")
+	group.reset()
+	check(not third.lost and group.paths.is_empty(),"no live encounter after teardown")
 	street.free()
 
 func prediction():
@@ -360,6 +498,7 @@ func render(kind: int,shots: Array,folder: String):
 func run():
 	geometry()
 	rescue()
+	contact_chain()
 	prediction()
 	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if DisplayServer.get_name()!="headless" and not folder.is_empty():

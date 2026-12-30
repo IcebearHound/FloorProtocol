@@ -12,7 +12,7 @@ var wake=preload("res://scripts/campaign/walking_wake.gd").new()
 var stalker=preload("res://scripts/campaign/rain_stalker.gd").new()
 var delivery=preload("res://scripts/campaign/return_receipt.gd").new()
 var other=preload("res://scripts/campaign/other_resident.gd").new()
-var lost=preload("res://scripts/campaign/lost_steps.gd").new()
+var lost=preload("res://scripts/campaign/lost_party.gd").new()
 var dip={}
 var occupant
 var stage: Stage
@@ -25,7 +25,7 @@ var age=0.
 
 func snapshot() -> Dictionary:
 	var live={}
-	if not lost.row.is_empty(): live.lost=lost.row
+	if not lost.paths.is_empty(): live.lost=lost.snapshot()
 	if not dip.is_empty(): live.dip=dip
 	if not storm.front.is_empty(): live.front=storm.front
 	if not wake.wave.is_empty(): live.wave=wake.wave
@@ -48,7 +48,7 @@ func guide(c) -> Array:
 	var steps=trail(c)
 	if steps.get("phase")=="draw" and is_instance_valid(c.game.local_player) and c.game.local_player.peer_id==steps.peer:
 		return ["湿脚印","两只脚并拢了。","往旁边闪开！"]
-	if not lost.row.is_empty(): return lost.guide(c)
+	if not lost.paths.is_empty(): return lost.guide(c)
 	var hint=other.guide(c)
 	if not hint.is_empty(): return hint
 	if c.public.five_day.event=="D4-02": return wake.guide(procession(c),c.game.local_player)

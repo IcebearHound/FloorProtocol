@@ -1312,7 +1312,7 @@ func commit():
 	# Failure suspends subsequent fixed ticks. The final reliable packet
 	# must include the failure flag; the motion stream may never run again.
 	if c.model.data.five_day.failed: c.failure=true
-	if not air.lost.row.is_empty() and (c.failure or c.model.data.five_day.event!=air.lost.row.event):
+	if not air.lost.paths.is_empty() and (c.failure or c.model.data.five_day.event!=air.lost.event):
 		air.lost.clear()
 	c.public=c.model.public_view()
 	# Reception allocates the live roster and beds in setup(). The first

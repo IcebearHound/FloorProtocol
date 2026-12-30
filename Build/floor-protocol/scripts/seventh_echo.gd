@@ -186,7 +186,8 @@ static func witnessed(c,p) -> String:
 	var f=c.public.five_day
 	var air=w.air
 	# A held passenger, not every peer in the same street.
-	if is_instance_valid(air.lost.stage) and air.lost.traveller==p: return DETOURS[air.lost.row.kind]
+	var detour=air.lost.mine
+	if detour and is_instance_valid(detour.stage) and detour.traveller==p: return DETOURS[detour.row.kind]
 	if air.occupant==p: return "four"
 	if is_instance_valid(c.life_view.dream): return "bedside"
 	if c.dialogue_audio.replay.active: return "picture"

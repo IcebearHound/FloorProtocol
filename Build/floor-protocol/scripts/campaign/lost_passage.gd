@@ -27,7 +27,6 @@ var face: MeshInstance3D
 var key_light: OmniLight3D
 var far_light: OmniLight3D
 var caption: Label
-var escape: Label
 var first=true
 var last=0
 var foot_last=0
@@ -175,7 +174,6 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	key_light=lamp(Vector3.ZERO,PALE,0.,[3.9,6.,2.6][kind])
 	far_light=lamp(Vector3.ZERO,SUN,0.,[4.7,8.,2.9][kind])
 	caption=line_at(.802,23,PALE)
-	escape=line_at(.914,17,Color("bbc9c8"))
 	lens.set_shader_parameter("wet",.63 if kind==Path.ROAD else .0)
 	grade(0.,0.,0.,0.)
 	trace.mark("bays_and_lights")
@@ -360,6 +358,7 @@ func instructions(row) -> String:
 		if row.ending=="back": return ""
 		return ["第七级。楼上的脚步还没停。","车里的人，怎么都长一个样？","它松手了。"][row.kind]
 	if row.light>.1: return "有人在照我。"
+	if row.get("touched",false) and row.t<2.: return "刚才还挨着我……人呢？"
 	var late=row.t>17. or absf(row.at)>Path.PERIOD[row.kind]*3.4
 	match row.kind:
 		Path.STAIR:
@@ -442,5 +441,3 @@ func play(c,row: Dictionary,view: Dictionary,aim: Vector2,delta: float):
 	grade(local_age,pinch,.13,weight)
 	caption.text=instructions(row)
 	caption.modulate.a=weight
-	escape.text="X　挣脱" if Motion.active else "Q　挣脱"
-	escape.modulate.a=.83*smoothstep(2.1,3.7,local_age)*weight if row.out<0. else 0.

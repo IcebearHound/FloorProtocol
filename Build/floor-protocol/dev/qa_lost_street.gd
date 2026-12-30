@@ -55,69 +55,95 @@ func enter(kind: int,reverse: bool=false) -> bool:
 			sample.append([w.seventh.house.to_local(p.position) if kind==Path.STAIR else p.position-c.ORIGIN,p.grounded,lost.samples.get(p.peer_id,{}).get("walk",0.),lost.able(c,p)])
 		await step()
 	Walk.release()
-	if not check(p.lost and lost.row.kind==kind,"natural entry "+episode):
+	var path=lost.mine
+	if not check(p.lost and path and path.row.kind==kind,"natural entry "+episode):
 		print("LOST_MISS ",episode," feet=",p.position-c.ORIGIN," sample=",sample," rider=",p.traversing," failure=",c.failure)
 		return false
 	if kind==Path.LADDER:
 		check(not p.traversing and c.access.shafts.is_empty() and c.access.riders.is_empty() and p.collision_mask!=0,"ordinary cover released before the detour")
-		check(lost.row.up==(episode=="Ladder"),"correct ladder direction")
+		check(path.row.up==(episode=="Ladder"),"correct ladder direction")
 	await step(52)
 	await take("path")
-	check(p.restrained() and lost.traveller==p and is_instance_valid(lost.stage)==visual and lost.witness==null,"private set for traveller")
-	if visual and is_instance_valid(lost.stage):
-		check(lost.stage.covered_street==root and root.disable_3d and not lost.stage.room.disable_3d,"only the hidden street rests during the loop")
+	check(p.restrained() and path.traveller==p and is_instance_valid(path.stage)==visual and path.witness==null,"private set for traveller")
+	if visual and is_instance_valid(path.stage):
+		check(path.stage.covered_street==root and root.disable_3d and not path.stage.room.disable_3d,"only the hidden street rests during the loop")
 	if visual and kind==Path.STAIR:
-		check(is_instance_valid(lost.shoes) and is_instance_valid(lost.stage) and lost.stage.cells[0].pair.mesh==lost.shoes.mesh,"same red slippers on both sides of the cut")
+		check(is_instance_valid(lost.shoes) and is_instance_valid(path.stage) and path.stage.cells[0].pair.mesh==lost.shoes.mesh,"same red slippers on both sides of the cut")
 	check(not c.model.data.has("inbreath") and not c.model.data.five_day.world.has("lost"),"no local loop coordinates in save")
-	return true
+	key(KEY_Q)
+	await step(4)
+	return check(p.lost and path==lost.mine and path.row.out<0.,"Q cannot leave "+episode)
 
-func escape():
+func pause_controls():
+	var path=lost.mine
 	var original=p.position
 	var anchor=Vector2(p.yaw,p.pitch)
-	var serial=lost.row.serial
+	var serial=path.row.serial
 	Walk.look(self,Vector2(-.29,.18))
-	check(absf(lost.aim.x-.29)<.02 and anchor==Vector2(p.yaw,p.pitch),"gaze does not change the player's pose")
-	lost.back(c,p.peer_id,str(serial-1))
-	lost.back(c,p.peer_id+1,str(serial))
-	check(lost.row.out<0.,"old or foreign return rejected")
-	var before=lost.row.t
+	check(absf(path.aim.x-.29)<.02 and anchor==Vector2(p.yaw,p.pitch),"gaze does not change the player's pose")
+	c.request("five_wake",str(serial))
+	if not check(path.row.out<0.,"even a correctly addressed legacy request cannot release the traveller"): return
+	var before=path.row.t
 	key(KEY_ESCAPE)
 	await step(12)
-	check(c.paused and c.modal_key=="pause" and is_equal_approx(before,lost.row.t),"Esc freezes the private view")
+	check(c.paused and c.modal_key=="pause" and is_equal_approx(before,path.row.t),"Esc freezes the private view")
 	if visual:
 		await RenderingServer.frame_post_draw
-		check(is_instance_valid(lost.stage) and not lost.stage.visible and not root.disable_3d and lost.stage.room.render_target_update_mode==SubViewport.UPDATE_DISABLED,"pause shows the street and stops drawing the detour")
+		check(is_instance_valid(path.stage) and not path.stage.visible and not root.disable_3d and path.stage.room.render_target_update_mode==SubViewport.UPDATE_DISABLED,"pause shows the street and stops drawing the detour")
 	if c.paused or c.modal_key=="pause": key(KEY_ESCAPE)
 	await step(3)
 	if visual:
 		await RenderingServer.frame_post_draw
-		check(is_instance_valid(lost.stage) and lost.stage.visible and root.disable_3d and lost.stage.room.render_target_update_mode!=SubViewport.UPDATE_DISABLED,"resume renders the same passage")
+		check(is_instance_valid(path.stage) and path.stage.visible and root.disable_3d and path.stage.room.render_target_update_mode!=SubViewport.UPDATE_DISABLED,"resume renders the same passage")
 	key(KEY_Q)
+	if not check(p.lost and path==lost.mine and path.row.serial==serial and path.row.out<0.,"pause does not enable the shortcut"): return
+	if not await solve_stairs(path,false): return
 	await step(15)
 	if visual: check(not root.disable_3d and p.lost,"street is drawing before the return fade")
 	await step(85)
-	check(not p.restrained() and p.position.distance_to(original)<.15 and not c.model.has_fact("five_borrowed_floor"),"Q returns without the discovery")
-	check(not lost.available(c,Path.STAIR),"no instant retrigger after Q")
+	check(not p.restrained() and p.position.distance_to(original)<.15 and c.model.has_fact("five_borrowed_floor"),"puzzle returns to the original step with the discovery")
+	check(not lost.available(c,Path.STAIR),"no instant retrigger after solving")
 
 func stick(which: int,amount: float):
 	var ev=InputEventJoypadMotion.new()
 	ev.device=13; ev.axis=which; ev.axis_value=amount
 	root.push_input(ev,true)
 
+func solve_stairs(path,pad: bool) -> bool:
+	for up in [true,false]:
+		if pad:
+			var axis=(Vector2.UP if up else Vector2.DOWN).rotated(path.aim.x)
+			stick(JOY_AXIS_LEFT_X,axis.x)
+			stick(JOY_AXIS_LEFT_Y,axis.y)
+		else: Input.action_press("forward" if up else "back")
+		for i in 360:
+			if path.row.is_empty() or path.row.out>=0. or (up and path.row.seen): break
+			await step()
+		if pad:
+			stick(JOY_AXIS_LEFT_X,0.)
+			stick(JOY_AXIS_LEFT_Y,0.)
+		else: Walk.release()
+	return check(path.row.get("ending")=="alone","turn back seven treads with "+("sticks" if pad else "keys"))
+
 func controller():
+	var path=lost.mine
+	var original=p.position
 	stick(JOY_AXIS_LEFT_Y,-1.)
 	stick(JOY_AXIS_RIGHT_X,.72)
 	await step(28)
 	stick(JOY_AXIS_LEFT_Y,0.)
 	stick(JOY_AXIS_RIGHT_X,0.)
-	check(lost.row.at>.32 and absf(lost.aim.x)>.024,"thumbsticks move and look inside the detour")
+	check(path.row.at>.32 and absf(path.aim.x)>.024,"thumbsticks move and look inside the detour")
 	for pressed in [true,false]:
 		var ev=InputEventJoypadButton.new()
 		ev.device=13; ev.button_index=JOY_BUTTON_X; ev.pressed=pressed
 		root.push_input(ev,true)
 		await step(2)
 	await step(96)
-	check(not p.lost and not p.restrained() and lost.row.is_empty(),"controller X releases the traveller")
+	if not check(p.lost and p.restrained() and path==lost.mine and path.row.out<0.,"controller X cannot release the traveller"): return
+	if not await solve_stairs(path,true): return
+	await step(100)
+	check(not p.restrained() and p.position.distance_to(original)<.15 and c.model.has_fact("five_borrowed_floor"),"thumbsticks solve the staircase without switching to mouse or keyboard")
 
 func run():
 	root.unfocusable=true
@@ -145,11 +171,12 @@ func run():
 			var kind=Path.STAIR if episode=="Stairs" else Path.ROAD if episode=="Road" else Path.LADDER
 			if at=="Ladder" and not await enter(kind,true): continue
 			if not await enter(kind): continue
-			if at=="Escape": await escape()
+			if at=="Escape": await pause_controls()
 			elif at=="Pad": await controller()
 			else:
-				if not await Walk.solve(self): print("LOST_UNRESOLVED ",lost.row," look=",lost.aim," actual=",p.position-c.ORIGIN)
-				check(not lost.available(c,kind) and lost.row.is_empty() and not is_instance_valid(lost.stage),"one durable discovery and cleanup")
+				var path=lost.mine
+				if not await Walk.solve(self): print("LOST_UNRESOLVED ",path.row," look=",path.aim," actual=",p.position-c.ORIGIN)
+				check(not lost.available(c,kind) and lost.paths.is_empty() and not lost.mine and not is_instance_valid(path.stage),"one durable discovery and cleanup")
 			if visual: check(not root.disable_3d,"street visible after "+at)
 			print("LOST_STREET ",at," checks=",checks," failures=",failed)
 	Walk.release()

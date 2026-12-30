@@ -175,7 +175,7 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 
 同一轮 `Tools/game/Test-Game.ps1` 加上 `-Guest`，四组本机 ENet 用例分别检查共用视线与重曝、双人签字与集合绳、纸屋与读图人身份、过桥与登车时的队伍和行李。
 
-验收迷路用 `--case lost`。走真实的楼梯、街道和活地板梯道，检查两种攀爬方向、原端折返、暂停和主动挣脱。联机用 `--case lostrelay`，由两名玩家分别迷路，检查断线重连、手电接应、同一架梯子的交接和操控权限。
+验收迷路用 `--case lost`。走真实的楼梯、街道和活地板梯道，检查两种攀爬方向、原端折返、暂停恢复，以及 **Q** 和手柄 **X** 不能跳过解谜。联机用 `--case lostrelay`，检查重连、手电接应和同一架梯子的交接；夜路上先靠近再碰到同伴，确认两人互不可见、各自解谜，先回来的人不会在原地再次陷入。多人连续接触、隔墙隔层和分开后再次接触见 `dev/qa_lost_passage.gd`。
 
 设施袭击用上面实机路线生成的 `--save ../fp-check/route/transition.json`。搭配 `--case locker`，不屏息，检查破柜后扑过来的是开柜的巡逻者；搭配 `--case retry`，让凝视客在播放录音时抓住你，检查猫眼里睁开的第二只眼、读档后按 C 回头脱身和正常退出。
 
