@@ -90,7 +90,11 @@ func setup(stage):
 	lamp=lit(plate(self,Vector3(0,2.027,.176),Vector3(.928,.038,.021),INK),GOLD)
 	paper=mount(self,Vector3(-.191,1.727,.217))
 	Print.mount(paper,Vector3(0,-.013,0),Vector2(.809,.375),Print.WORK,Print.ORDER)
-	extension=print_on(paper,Vector3(0,-.087,.004),"",.116,Color("923e25"))
+	var carbon=FontVariation.new()
+	carbon.base_font=FONT
+	carbon.variation_embolden=.72
+	extension=print_on(paper,Vector3(0,-.087,.004),"",.145,Color("080d13"))
+	extension.font=carbon
 	var action=Phone.new(); action.paddle()
 	var mesh=action.bake()
 	for i in 2:
