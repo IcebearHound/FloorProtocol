@@ -116,27 +116,24 @@ func _draw():
 		keys="右摇杆环顾    十字← 视角    LB 手机    RT 请求停车下车" if passenger else "左摇杆行驶   L3 加速   A 刹车   十字← 视角   LB 手机   RT 下车"
 	caption(base+Vector2(95,76),keys,DIM,15,423)
 
-# Keep the centre clear for hands, steering wheel and the road. Both
-# clusters fit in the same bottom strip the shared HUD already reserves.
+# FieldCalm can reveal health, hunger, thirst and stamina on any frame,
+# including a collision. Keep the left rail and both grips clear even then.
 func cabin_readout(title: String,status: String,tone: Color,gear: String,accent: Color,rpm: float=-1.):
-	var left=Vector2(26,size.y-124.)
-	var right=Vector2(size.x-324.,left.y)
-	draw_style_box(hud,Rect2(left,Vector2(236,104)))
-	draw_style_box(hud,Rect2(right,Vector2(298,104)))
+	var at=Vector2(size.x-354.,size.y-159.)
+	draw_style_box(hud,Rect2(at,Vector2(328,139)))
 	var speed=roundi(absf(vehicle.motion.speed)*3.6)
-	caption(left+Vector2(8,48),str(speed),TEXT,36,83)
-	caption(left+Vector2(8,68),"km/h",DIM,14,83)
-	caption(left+Vector2(90,35),gear,accent,19,134)
-	caption(left+Vector2(90,63),energy,ALERT if low else GREEN,16,134)
+	caption(at+Vector2(10,38),str(speed),TEXT,32,67)
+	caption(at+Vector2(78,36),"km/h",DIM,14)
+	caption(at+Vector2(121,35),gear,accent,18,83)
+	caption(at+Vector2(204,35),energy,ALERT if low else GREEN,16,111)
 	if vehicle.car:
-		draw_rect(Rect2(left+Vector2(16,82),Vector2(204,5)),Color("42534f"))
-		draw_rect(Rect2(left+Vector2(16,82),Vector2(204*rpm,5)),accent)
-	else: balance(left+Vector2(118,84),6.,accent)
-	caption(right+Vector2(10,28),("后视  ·  " if rear else "")+title,AMBER,17,278)
-	caption(right+Vector2(10,55),status,tone,16,278)
-	draw_line(right+Vector2(15,66),right+Vector2(283,66),Color("394843"))
+		draw_rect(Rect2(at+Vector2(16,49),Vector2(296,4)),Color("42534f"))
+		draw_rect(Rect2(at+Vector2(16,49),Vector2(296*rpm,4)),accent)
+	else: balance(at+Vector2(164,51),8.5,accent)
+	caption(at+Vector2(14,79),("后视  ·  " if rear else "")+title,AMBER,17,300)
+	caption(at+Vector2(14,103),status,tone,16,300)
 	var keys="%s 跟车   %s 回正   %s %s"%[Caps.label("C"),Caps.label("G"),exit_key(),"靠停下车" if passenger and vehicle.seats[0]!=0 else "下车"]
-	caption(right+Vector2(10,90),keys,TEXT,15,278)
+	caption(at+Vector2(14,126),keys,TEXT,15,300)
 
 func exit_key() -> String:
 	return "Y" if vehicle.car and Caps.active else Caps.label("E")

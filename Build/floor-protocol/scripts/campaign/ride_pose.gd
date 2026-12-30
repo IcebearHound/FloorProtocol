@@ -250,7 +250,14 @@ static func render(p,rec: Dictionary):
 		p.camera.cull_mask=rec.mask; p.camera.fov=rec.fov
 		var pose=rec.previous_sample.interpolate_with(rec.sample,fraction)
 		if rec.v.car: pose=pose*rec.v.hull.transform
+		var inside=rec.cabin.active
+		var rear=rec.cabin.rear
 		rec.cabin.present(p,rec,fraction,pose)
+		# Alt, a seat change or a view toggle can land between physics
+		# ticks. Do not draw yesterday's instructions over the new lens.
+		if inside!=rec.cabin.active or rear!=rec.cabin.rear:
+			var gauge=p.game.campaign.rides.gauge
+			if is_instance_valid(gauge): gauge.present(rec)
 
 static func clearance(space,q,anchor: Vector3,face: Basis,gap: float) -> float:
 	for margin in [Vector3.ZERO,face.x*.17,-face.x*.17,face.y*.106,-face.y*.106]:
