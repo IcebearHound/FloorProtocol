@@ -425,6 +425,7 @@ func enter(loader,ticket: int,at: int):
 	check(loader.script_job==null and not loader.startup_media.is_empty() and loader.resources.has_all(loader.startup_media),"all startup media pinned and joined")
 	if loader.startup_package_path.is_empty():
 		check(loader.resources.has(loader.PACKAGE) and loader.resources.has_all(loader.source_scenery()),"source street and its scenery retained through handoff")
+		check(loader.resources.has_all(loader.layout_caches(true)),"source cut and fitting caches joined before handoff")
 	if "--prepared" in OS.get_cmdline_user_args():
 		check(not loader.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"paged map consumed")
 		check(not early_source and not loader.resources.has(loader.PACKAGE),"prepared pages never request the source shell")

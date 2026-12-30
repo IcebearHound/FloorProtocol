@@ -636,7 +636,10 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 		# than small props. Stream them alongside the story, only after the
 		# shell and its attached scripts are resident. Keep a single reader.
 		if queued_geometry and not queued_scenery and startup_package_path.is_empty() and resources.has(PACKAGE) and job.count()>=Runtime.SHARED.size()+Runtime.NEIGHBORHOOD.size():
-			imports=source_scenery()+imports
+			# GeometryCutCache and the two cabinet scripts are in NEIGHBORHOOD.
+			# Spend only the tail of the story overlap on their data; never
+			# displace the shell, scenery or the original cast queue.
+			imports=source_scenery()+imports+layout_caches(true)
 			queued_scenery=true
 		await get_tree().process_frame
 	if ticket!=generation or not success:
@@ -1015,6 +1018,19 @@ func warm_startup_map(ticket: int) -> bool:
 	if not chapter.active: chapter.ui.hide()
 	if not complete and ticket==generation: finish(false)
 	return complete and ticket==generation
+
+# Shared by the early source reader and the mandatory barrier before assembly.
+# The paged layout still needs its cut table, but not the source fittings.
+func layout_caches(source: bool) -> Array:
+	var paths=[]
+	if source:
+		var gates=load("res://scripts/campaign/compound_gate_collision.gd").PATH
+		if ResourceLoader.exists(gates): paths.append(gates)
+		var cabinets=load("res://scripts/campaign/apartment_cabinet_cache.gd").PATH
+		if ResourceLoader.exists(cabinets): paths.append(cabinets)
+	var cuts=load("res://scripts/campaign/vent_geometry_cut.gd").CACHE_PATH
+	if ResourceLoader.exists(cuts): paths.append(cuts)
+	return paths
 
 func source_scenery() -> Array:
 	var paths=[]
@@ -1443,14 +1459,8 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		# The paged shell already contains the gate shapes, fitted cabinets,
 		# hospital extension, sewer hardware, garden and renderer-specific trees.
 		# Load their source builders only on the unprepared layout path.
-		if startup_package_path.is_empty():
-			var gates=load("res://scripts/campaign/compound_gate_collision.gd").PATH
-			if ResourceLoader.exists(gates): paths.append(gates)
-			var cabinets=load("res://scripts/campaign/apartment_cabinet_cache.gd").PATH
-			if ResourceLoader.exists(cabinets): paths.append(cabinets)
-			paths.append_array(source_scenery())
-		var cuts=load("res://scripts/campaign/vent_geometry_cut.gd").CACHE_PATH
-		if ResourceLoader.exists(cuts): paths.append(cuts)
+		paths.append_array(layout_caches(startup_package_path.is_empty()))
+		if startup_package_path.is_empty(): paths.append_array(source_scenery())
 		for monster in ["res://assets/library/cast/wrapper/MonsterPSX.fbx","res://assets/library/cast/frankie/big frankie/big frankie.glb"]: paths.append(monster)
 		for i in load("res://scripts/campaign/residential_cast.gd").SKINS.size(): paths.append(load("res://scripts/campaign/residential_cast.gd").scene(i))
 		if preloading:
@@ -1783,6 +1793,9 @@ func prepare_neighborhood(ticket: int):
 
 func assemble_pieces(package,ticket: int,portion: float,span: float,reader=null) -> bool:
 	var native=reader!=null and not reader.mounted.is_empty()
+	var profile=reader==null and "--profile-loading" in OS.get_cmdline_user_args()
+	var before_native=incremental_scene.native_scenes; var before_nodes=incremental_scene.streamed_nodes
+	var yielded=0; var yields=0
 	for i in package.pieces.size():
 		var piece: Node
 		if native:
@@ -1797,8 +1810,14 @@ func assemble_pieces(package,ticket: int,portion: float,span: float,reader=null)
 		# Notify the UI once per presented slice, not once per static prop.
 		if Time.get_ticks_usec()-assembly_budget_start>=FRAME_BUDGET_US:
 			progress.value=40.+(portion+float(i+1)/package.pieces.size()*span)*35.
+			var at=Time.get_ticks_usec() if profile else 0
 			await get_tree().process_frame; assembly_budget_start=Time.get_ticks_usec()
 			if ticket!=generation: return false
+			if profile:
+				yielded+=assembly_budget_start-at; yields+=1
+	if profile:
+		print("STREET_SOURCE pieces=",package.pieces.size()," native=",incremental_scene.native_scenes-before_native,
+			" streamed_nodes=",incremental_scene.streamed_nodes-before_nodes," outer_yields=",yields," outer_wait_ms=",yielded/1000.)
 	progress.value=40.+(portion+span)*35.
 	return ticket==generation
 func prepare_legacy_navigation(prepared_map: Node3D):

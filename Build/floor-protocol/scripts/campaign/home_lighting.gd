@@ -148,9 +148,14 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 		var fitting=phase=="fittings"
 		var jobs=Finish.steps(c.map,LAYER,patterns) if fitting else fixture_steps()
 		var label="槐荫里 · 布置街区" if fitting else "槐荫里 · 住户灯光"
+		var work=0; var peak=0; var slowest=-1
 		for i in jobs.size():
+			var start=Time.get_ticks_usec() if trace.enabled else 0
 			jobs[i].call()
 			var now=Time.get_ticks_usec()
+			if trace.enabled:
+				work+=now-start
+				if now-start>peak: peak=now-start; slowest=i
 			if now-clock>=loading.FRAME_BUDGET_US:
 				loading.caption.text="%s  %d / %d"%[label,i+1,jobs.size()]
 				var fraction=float(i+1)/jobs.size()
@@ -167,6 +172,9 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
 				clock=Time.get_ticks_usec()
 		trace.mark(phase)
+		if trace.enabled and slowest>=0:
+			print("HOME_FIT_WORK phase=",phase," jobs=",jobs.size()," callbacks_ms=",work/1000.,
+				" peak_ms=",peak/1000.," index=",slowest," method=",jobs[slowest].get_method())
 	return ticket==loading.generation
 
 func fixture_steps() -> Array:
