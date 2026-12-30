@@ -175,6 +175,8 @@ func run():
 		if not check(rows.size()==1 and game.ground.visuals.size()==1,key_id+" one floor object"): break
 		var id=rows.keys()[0]
 		var body=game.ground.visuals[id]
+		if key_id=="tapes":
+			check(body.get_node("Archive").text.ends_with(game.ground.tape_number(rows[id])),"floor cassette identifies the dropped original")
 		var at=game.ground.position(rows[id])
 		var box=game.world.library.bounds(body)
 		check(absf(box.position.y-at.y)<.002 and body.global_basis.z.normalized().dot(Vector3.UP)>.999,key_id+" rests face up")

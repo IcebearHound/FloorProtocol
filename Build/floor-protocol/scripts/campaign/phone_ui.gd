@@ -1002,7 +1002,9 @@ func build_inventory_view(loading=null,ticket: int=0):
 				if slot.offered.is_empty() or slot.offered!=selected_item: return
 				inv.assign("quick",slot.slot_index,{"item":selected_item})
 			else:
+				if not c.active: selected_item=slot.item
 				inv.return_to_bag(slot.slot_index)
+				if not c.active: dividers.reveal(inv)
 			refresh_inventory_detail())
 	var legend=HBoxContainer.new(); legend.name="InventoryShortcutIcons"
 	legend.mouse_filter=Control.MOUSE_FILTER_PASS
@@ -1017,14 +1019,14 @@ func build_inventory_view(loading=null,ticket: int=0):
 	inventory_drop=Button.new(); inventory_drop.name="InventoryDrop"
 	inventory_drop.custom_minimum_size=Vector2(132,38)
 	inventory_drop.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	inventory_drop.accessibility_name="放下一件"
+	inventory_drop.accessibility_name="丢到地上"
 	for state in ["normal","hover","pressed","focus"]:
 		inventory_drop.add_theme_stylebox_override(state,InventorySkin.slot("tool" if state=="normal" else state))
 	inventory_drop.pressed.connect(inv.drop_selected)
 	legend.add_child(inventory_drop)
 	var center=CenterContainer.new(); center.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	inventory_drop.add_child(center); center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var command=shortcut(center,"G","放下一件")
+	var command=shortcut(center,"G","丢到地上")
 	command.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	command.get_child(-1).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	command.get_child(-1).add_theme_color_override("font_color",Color("e7dfd2"))

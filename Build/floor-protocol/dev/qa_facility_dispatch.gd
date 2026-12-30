@@ -175,6 +175,12 @@ func inspect(chest,stock: Dictionary,left: bool) -> bool:
 	var monitor=chest.monitor
 	var now=game.state.elapsed
 	if not check(view.at_case() and chest.inspection.lens.current and not p.camera.current and monitor.occupants==1,"open on a single claimant in the real lid"): return false
+	var pack=game.hud.backpack.pack
+	if not check(pack.cells.slice(pack.POCKETS)==c.campaign_inventory.quick and pack.cells.size()==24,"drawer uses the same six belt positions as B"): return false
+	for item in c.campaign_inventory.contents():
+		if not check(pack.cells.count(item)==1,"one personal slot for "+item): return false
+	for i in view.Storage.ITEMS.size():
+		if not check(view.cell(i,0).end.x<846,"visible tray clears the bag "+str(i)): return false
 	var rows=view.commands(true)
 	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="E" and rows[0].title=="取出 ×3","empty pockets cannot offer Q; stack uses the actual three cells"): return false
 	await floor_test.wait(2.64)
@@ -187,8 +193,8 @@ func inspect(chest,stock: Dictionary,left: bool) -> bool:
 	if not check(p.camera.current and not view.at_case() and not p.inventory.bag_open and stock.aid==count and game.storage.intent(p,chest.KEY).get("item","")=="aid","click a physical pouch, return to the original camera without taking it"): return false
 	if not check(monitor.answered and monitor.occupants==0,"one sound behind the player as the screen goes out"): return false
 	await floor_test.shot("pouch")
-	await tap(KEY_BACKSPACE); await floor_test.wait(.26)
-	if not check(view.at_case() and not p.has_meta("physical_container") and p.storage_key==chest.KEY,"backspace releases the selection back into the same tray"): return false
+	await tap(KEY_V); await floor_test.wait(.26)
+	if not check(view.at_case() and not p.has_meta("physical_container") and p.storage_key==chest.KEY,"V returns to the same live tray without taking anything"): return false
 	await tap(KEY_ESCAPE)
 	await floor_test.wait(.24)
 	if not check(p.camera.current and not view.at_case() and not p.inventory.bag_open and not p.has_meta("physical_container") and stock.aid==count,"cancel clears both lens and intent"): return false
@@ -202,7 +208,7 @@ func deposit(chest,stock: Dictionary) -> bool:
 	await tap(KEY_LEFT); await floor_test.wait(.16)
 	await floor_test.shot("full")
 	var rows=view.commands(true)
-	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="Q" and rows[0].title=="存入 ×3","no withdrawal for a depleted well and full pockets"): return false
+	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="Q" and rows[0].title=="放入 ×3","no withdrawal for a depleted well and full pockets"): return false
 	await tap(KEY_E)
 	if not check(view.at_case() and not p.has_meta("physical_container"),"hidden withdrawal cannot select an empty well"): return false
 	await tap(KEY_Q); await floor_test.wait(.18)
@@ -211,7 +217,7 @@ func deposit(chest,stock: Dictionary) -> bool:
 	await floor_test.shot("hand")
 	if not check(p.held_arms.visible and p.arm_motion.grip_error<.01,"a drawn cell rests on the real sleeve"): return false
 	if not check(p.inventory.equipped=="battery" and stock.battery==0,"draw one cell by hand"): return false
-	await tap(KEY_E); await floor_test.wait(.68)
+	await tap(KEY_Q); await floor_test.wait(.68)
 	if not check(stock.battery==1 and p.inventory.amount("battery",p)==2 and chest.battery_rack.cells[0].visible and not chest.battery_rack.cells[1].visible,"deposit leaves one cell in the well"): return false
 	await tap(KEY_E); await floor_test.wait(.28)
 	await floor_test.shot("split")

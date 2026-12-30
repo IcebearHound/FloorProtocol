@@ -19,7 +19,6 @@ const AMBER=Color("ffcb86")
 const ALERT=Color("ff8868")
 const SLOTS=["battery","aid","lure","tool"]
 const SLOT_KEYS={"aid":"H","lure":"X"}
-const TITLES={"battery":"备用电池","aid":"急救包","lure":"录音诱饵"}
 
 static func draw(h,objective: String,aim=null):
 	var g=h.game
@@ -40,7 +39,7 @@ static func draw(h,objective: String,aim=null):
 		Frame.dock(h.canvas)
 	if s.get("grip",{}).get(p.peer_id,0.)>0.: return
 	var usable=g.pointer.gameplay() and not p.hidden and not p.traversing and not p.lift_riding and not p.revive_target
-	equipment(h.canvas,p,s.get("case_carrier",0)==p.peer_id,usable)
+	equipment(h.canvas,p,h.backpack.pack.quick,s.get("case_carrier",0)==p.peer_id,usable)
 	if s.get("elapsed",0.)<12. and usable: intro(h.canvas,not ShiftUse.verb(p,"terminal").is_empty())
 
 # A strip of the remote's rubbed lower enamel, not a new texture per gauge.
@@ -72,7 +71,7 @@ static func cap(c: CanvasItem,x: float,y: float,key: String,ink: Color):
 	var box=Rect2(x-w*.5,y-11,w,22)
 	c.draw_texture_rect_region(FACE,box.grow(1.),Rect2(69,380,272,187),Color("9bb4a9"))
 	c.draw_rect(box,Color(ink,.68),false,1.)
-	var font=Ink.BODY if key in ["空格","左键"] else Ink.INDEX
+	var font=Ink.BODY if key in ["空格","左键","右键"] else Ink.INDEX
 	c.draw_string(font,Vector2(box.position.x,y+5),key,HORIZONTAL_ALIGNMENT_CENTER,w,14,ink)
 
 static func clock(c: CanvasItem,p,remaining: float,probe: bool):
@@ -194,29 +193,25 @@ static func shortcut(p,key: String,usable: bool) -> String:
 	if not usable or not SLOT_KEYS.has(key) or ShiftUse.verb(p,key).is_empty(): return ""
 	return SLOT_KEYS[key]
 
-static func equipment(c: Control,p,carrying: bool,usable=true):
+static func equipment(c: Control,p,belt: Array,carrying: bool,usable=true):
 	var key: String=p.inventory.equipped
 	if key=="case" and not carrying: key="none"
 	Frame.dock(c,Frame.SW)
 	plate(c,Rect2(40,788,560,76))
-	for i in 4:
-		var item=SLOTS[i]
-		var x=44.+i*84.
-		var n=ShiftUse.count(p,item)
+	for i in belt.size():
+		var item=belt[i]
+		var x=44.+i*56.
+		var n=p.inventory.amount(item,p) if item in ["case","tapes"] else ShiftUse.count(p,item)
 		var ink=PAPER if n>0 else Color("91a09c")
 		if item==key:
-			c.draw_rect(Rect2(x,790,82,71),Color(JADE,.10))
-			c.draw_rect(Rect2(x,788,82,3),JADE)
-		Items.draw(c,item,Rect2(x+5,791,42,42),n>0)
-		number(c,x+67,821,str(n),21,ink)
+			c.draw_rect(Rect2(x,790,54,71),Color(JADE,.10))
+			c.draw_rect(Rect2(x,788,54,3),JADE)
+		if not item.is_empty(): Items.draw(c,item,Rect2(x+6,791,42,42),n>0)
+		if n>1: number(c,x+51,828,str(n),17,ink)
+		cap(c,x+15,846,str(i+1),ink)
 		var hot=shortcut(p,item,usable)
-		if not hot.is_empty():
-			cap(c,x+21,846,hot,ink)
-			text(c,x+40,851,"急救" if item=="aid" else "诱饵",15,ink)
-		else:
-			var name_tag=TITLES.get(item,"警戒闪光" if p.role==1 else "应急电源")
-			c.draw_string(Ink.BODY,Vector2(x,851),name_tag,HORIZONTAL_ALIGNMENT_CENTER,82,15,ink)
-		c.draw_rect(Rect2(x+82,798,1,56),EDGE)
+		if not hot.is_empty(): cap(c,x+41,846,hot,JADE)
+		c.draw_rect(Rect2(x+54,798,1,56),EDGE)
 	# Equipped is not always the same as carried. Never suggest a primary
 	# click for a fuse/tape: those are handled by aiming at a receiver.
 	var empty=key in SLOTS and ShiftUse.count(p,key)<=0
@@ -232,7 +227,7 @@ static func equipment(c: Control,p,carrying: bool,usable=true):
 		text(c,433,818,fit(title,156,18),18,PAPER)
 	var verb=ShiftUse.verb(p,key) if usable else ""
 	if not verb.is_empty():
-		cap(c,415,844,"LMB" if Pad.active and not Pad.cursor else "左键",JADE)
+		cap(c,415,844,"LMB" if Pad.active and not Pad.cursor else "右键",JADE)
 		text(c,444,850,verb,15,JADE)
 	if usable and not Pad.active: text(c,506,850,"滚轮切换",15,DIM)
 	Frame.dock(c,Frame.SE)

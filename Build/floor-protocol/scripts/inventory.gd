@@ -37,7 +37,9 @@ func amount(key: String,p) -> int:
 		var c=p.game.campaign
 		if not is_instance_valid(c) or not c.enabled or not is_instance_valid(c.phone_power): return 0
 		var power=c.phone_power.state(p.peer_id)
-		if c.active and c.public.has("physical_items"):
+		if not c.active:
+			return c.phone_power.facility_spares(p.peer_id)+(1 if power.get("bank_uses",0)>0 or power.get("source","")=="bank" else 0)
+		if c.public.has("physical_items"):
 			var token=str(c.public.physical_items.members.get(str(p.peer_id),"")); var items=c.public.physical_items.bags.get(token,{})
 			return int(items.get("powerbank",0))+(1 if power.get("bank_uses",0)>0 or power.get("source","")=="bank" else 0)
 		return int(c.public.get("supplies",{}).get("powerbank",0))+(1 if power.get("bank_uses",0)>0 or power.get("source","")=="bank" else 0)

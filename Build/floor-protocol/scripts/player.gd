@@ -68,6 +68,7 @@ var stance=preload("res://scripts/low_stance.gd").new()
 var pace=preload("res://scripts/steady_run.gd").new()
 var crouching = false
 var badge = false
+var storage_q=false
 var badge_until=0.0
 var captured = false
 var position_revision=0
@@ -654,7 +655,9 @@ func _physics_process(delta):
 	var guided=route!=null and route.solo_rail(self)
 	var partner=route.pair.partner(self) if route else null
 	crouching=stance.wants(self,can_move,guided,partner!=null or perch.active())
-	badge = can_move and not monitor and inventory.available("badge",self) and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
+	var asking_badge=Input.is_action_pressed("badge")
+	if not asking_badge: storage_q=false
+	badge = can_move and not monitor and inventory.available("badge",self) and ((asking_badge and not storage_q) or game.state.get("elapsed",0)<badge_until)
 	var input = PadMotion.walk() if can_move else Vector2.ZERO
 	var request_run=pace.wants(game.tap_to_run,can_move and not crouching and not monitor and not badge,input,delta)
 	var run=request_run and not sprint_exhausted and stamina>0

@@ -13,7 +13,7 @@ const USE={"flashlight":"开关手电","terminal":"查看监控","badge":"出示
 # Keep the actual catalogue index for saves, storage and the equipped mark.
 # The independent shift never issues the story handset or its power bank.
 var slots: Array[int]=[]
-const Icons=preload("res://scripts/item_icons.gd")
+var pack=preload("res://scripts/facility_pack.gd").new()
 var storage_view=preload("res://scripts/storage_panel.gd").new()
 var container=""
 var storage_seen=-1
@@ -32,6 +32,7 @@ var selected=0
 
 func close(audible: bool=true):
 	if not visible: return
+	pack.sync(hud.game,container!="")
 	if container!="":
 		storage_view.dismiss()
 		hud.game.request_action("container_close")
@@ -77,6 +78,7 @@ func open():
 		if Items.ORDER[i] in ["phone","powerbank"] and not (is_instance_valid(g.campaign) and g.campaign.enabled): continue
 		slots.append(i)
 	if selected not in slots: selected=slots[0]
+	pack.sync(g,false)
 	visible=true; g.ui_block=true; p.monitor=false; p.badge=false
 	hud.rules_visible=false; p.task_hold=false
 	g.request_action("inventory_bag","open")
@@ -117,21 +119,41 @@ func input(event: InputEvent) -> bool:
 		else: open()
 		return true
 	if not visible:
-		# Right before the physical hand-off, let the player change
-		# their mind without leaving and re-entering the room.
-		if event is InputEventKey and event.pressed and not event.echo and KEY_BACKSPACE in [event.keycode,event.physical_keycode] and g.pointer.gameplay() and not g.ui_block:
-			var p=g.local_player
-			if is_instance_valid(p) and p.has_meta("physical_container"):
-				var key=p.aim_target()
-				if not g.storage.intent(p,key).is_empty():
-					g.request_action("container_open",key)
-					return true
+		if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false
+		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		var shortcut=code>=KEY_1 and code<=KEY_6 and not g.campaign.enabled
+		if not shortcut and code not in [KEY_Q,KEY_V]: return false
+		var p=g.local_player
+		if not is_instance_valid(p) or p.hidden or p.downed or not g.pointer.gameplay() or g.pointer.blocked(): return false
+		if shortcut:
+			var item=pack.quick[code-KEY_1]
+			if item.is_empty(): g.request_action("inventory_equip","none")
+			elif p.inventory.available(item,p): g.request_action("inventory_equip",item)
+			else: g.sound.ui("error")
+			return true
+		var key=p.aim_target()
+		if not key.begins_with("supply_") or not g.state.searched.has(key): return false
+		if code==KEY_Q:
+			p.storage_q=true
+			var item=g.storage.held_item(p,key)
+			if not item.is_empty(): g.request_action("container_put_held",key+":"+item)
+			elif not p.inventory.busy(p):
+				var hand=p.inventory.equipped
+				if not p.badge and hand in g.storage.ITEMS and p.inventory.amount(hand,p)>0: g.hud.notify("物资箱已满。",2)
+				else: g.hud.notify("先拿出一件可放入箱子的物资。",2)
+			return true
+		if not g.storage.intent(p,key).is_empty():
+			g.request_action("container_open",key)
+			return true
 		return false
 	if event.is_action_pressed("pause"):
 		if is_instance_valid(inspection) and inspection.enlarged: focus_item(false)
 		else: close()
 		return true
-	if container!="": storage_view.input(event); return true
+	if container!="":
+		if event.is_action_pressed("badge"): g.local_player.storage_q=true
+		storage_view.input(event)
+		return true
 	if is_instance_valid(inspection):
 		# Let the Control receive drags and releases, including outside its
 		# bounds. Never dispatch a click through the lens to a hidden slot.
@@ -144,22 +166,27 @@ func input(event: InputEvent) -> bool:
 				close(); return true
 		if inspection.enlarged: return true
 	if event is InputEventKey and event.pressed and not event.echo:
-		var index=slots.find(selected)
-		match event.physical_keycode if event.physical_keycode else event.keycode:
+		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		if code>=KEY_1 and code<=KEY_6:
+			pack.bind(g,Items.ORDER[selected],code-KEY_1,false)
+			return true
+		match code:
 			KEY_G:
 				if not event.is_command_or_control_pressed() and not event.alt_pressed: put_down()
-			KEY_LEFT,KEY_A: choose(index-1)
-			KEY_RIGHT,KEY_D: choose(index+1)
-			KEY_UP,KEY_W: choose(index-columns())
-			KEY_DOWN,KEY_S: choose(index+columns())
+			KEY_LEFT,KEY_A: move_slot(-1)
+			KEY_RIGHT,KEY_D: move_slot(1)
+			KEY_UP,KEY_W: move_slot(-pack.WIDTH)
+			KEY_DOWN,KEY_S: move_slot(pack.WIDTH)
 			KEY_ENTER,KEY_E: use()
 			KEY_SPACE: equip()
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var mouse=hud.canvas.get_global_transform_with_canvas().affine_inverse()*event.position
-		for i in slots:
-			if cell(i).has_point(mouse):
-				choose(slots.find(i))
-				return true
+		var slot=pack.hit(mouse)
+		if slot>=0:
+			var key=pack.cells[slot]
+			if not key.is_empty(): choose(slots.find(Items.ORDER.find(key)))
+			elif slot>=pack.POCKETS: pack.bind(g,Items.ORDER[selected],slot-pack.POCKETS,false)
+			return true
 		for i in BINDINGS.size():
 			if command_rect(i).has_point(mouse):
 				match i:
@@ -175,14 +202,16 @@ func put_down():
 	var key=Items.ORDER[selected]
 	if p.inventory.available(key,p): hud.game.ground.send("ground_bag",key)
 
-func columns() -> int: return 4 if slots.size()<=12 else 5
+func move_slot(delta: int):
+	var start=pack.cells.find(Items.ORDER[selected])
+	for i in range(1,pack.cells.size()+1):
+		var at=posmod(start+i*delta,pack.cells.size())
+		if not pack.cells[at].is_empty():
+			choose(slots.find(Items.ORDER.find(pack.cells[at])))
+			return
 
 func cell(i: int) -> Rect2:
-	var spot=slots.find(i)
-	if spot<0: return Rect2()
-	var n=columns()
-	var step=680/n
-	return Rect2(220+spot%n*step,226+spot/n*125,step-14,114)
+	return pack.area(pack.cells.find(Items.ORDER[i]))
 
 func verb(i: int) -> String:
 	var player=hud.game.local_player
@@ -195,7 +224,7 @@ func verb(i: int) -> String:
 			var effect=ShiftUse.verb(player,key)
 			if effect.is_empty(): return ""
 			return effect if key in ["tool","flashlight"] else USE.get(key,"")
-		_: return "放下一件"
+		_: return "丢到地上"
 
 func command_rect(i: int) -> Rect2:
 	var title=verb(i)
@@ -221,24 +250,16 @@ func draw():
 	var h=hud; var p=h.game.local_player; var bag=p.inventory; var key=Items.ORDER[selected]
 	h.rect(Rect2(0,0,1440,900),Color(0.009,0.009,0.009,.66))
 	h.canvas.draw_style_box(InventorySkin.canvas_case(),Rect2(188,96,1064,708))
-	h.text(Vector2(220,149),"随 身 配 给",30,INK)
+	h.text(Vector2(220,149),"随身背包",30,INK)
 	h.text(Vector2(451,147),"07 / PERSONAL EFFECTS",13,DIM)
 	h.text(Vector2(1158,146),"RB 收起" if Caps.active else "B 收起",15,GOLD)
 	h.line(Vector2(220,170),Vector2(1222,170),DIM)
 	if is_instance_valid(inspection) and inspection.enlarged: return
-	h.text(Vector2(220,205),"物资每类 3 份   /   任务物品单独登记",15,DIM)
 	h.text(Vector2(924,205),"终端电量  %03d%%" % p.battery,16,GOLD)
 	h.text(Vector2(1110,205),"暴露  %02d"%ceili(p.exposure),16,Color("ff9476") if p.exposure>=65. else DIM)
 	var pointer=Caps.pointer_at(h.canvas)
-	for i in slots:
-		var item=Items.ORDER[i]; var r=cell(i); var count=bag.amount(item,p)
-		var ink=INK if count>0 else DIM
-		h.canvas.draw_style_box(InventorySkin.slot("mark" if i==selected else "rollover" if r.has_point(pointer) else "pocket"),r)
-		h.text(r.position+Vector2(12,23),"%02d" % (slots.find(i)+1),13,GOLD if i==selected else DIM)
-		Icons.draw(h.canvas,item,Rect2(r.position+Vector2(18,17),Vector2(minf(83.,r.size.x-55.),74)),count>0)
-		if count>0: h.text(r.position+Vector2(r.size.x-38,67),str(count),23,ink)
-		h.text(r.position+Vector2(12,102),Items.NAMES[item],17,ink)
-		if item==bag.equipped: h.text(r.position+Vector2(r.size.x-53,22),"已装备",12,GOLD)
+	pack.draw(h,key)
+	h.text(Vector2(220,732),"物资每类最多 3 份　·　保险丝 2 枚　·　感应仪 1 台",16,DIM)
 	h.line(Vector2(902,226),Vector2(902,755),Color("4d4c4f"))
 	h.text(Vector2(924,252),Items.NAMES[key],25,INK)
 	var category="任务携带位" if key=="case" else "个人物品"
@@ -246,7 +267,7 @@ func draw():
 	if key=="tapes" and bag.available(key,p):
 		category="原带  ×%d" % bag.tape_ids.size()
 		if bag.tape_ids.size()>1:
-			h.text(Vector2(220,656),"递交  %02d    /    放下  %02d"%[int(str(bag.tape_ids.front()).trim_prefix("tape_"))+1,int(str(bag.tape_ids.back()).trim_prefix("tape_"))+1],17,GOLD)
+			h.text(Vector2(220,770),"递交  %02d    /    放下  %02d"%[int(str(bag.tape_ids.front()).trim_prefix("tape_"))+1,int(str(bag.tape_ids.back()).trim_prefix("tape_"))+1],17,GOLD)
 	h.text(Vector2(1093,249),category,15,GOLD)
 	h.paragraph(Vector2(924,503),description(key),298,17,DIM)
 	if not bag.available(key,p):

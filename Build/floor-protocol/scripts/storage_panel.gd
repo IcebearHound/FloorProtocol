@@ -14,7 +14,8 @@ const MINT=Color("9be6cb")
 const CASE=Color("0c1514f2")
 const TRAY=Rect2(60,90,490,735)
 const CLOSE=Vector2(1221,114)
-const BATCH=Vector2(1008,756)
+const BATCH=Vector2(876,749)
+const DROP=Vector2(1191,749)
 const FACTS={"battery":"终端电量  +45%","aid":"身份暴露  −40","lure":"延时播放  /  3 秒","tool":"职业配给  /  1 次","detector":"扫描耗电  5%","fuse":"配电柜  /  插槽件"}
 var wells: Texture2D
 var batch=false
@@ -25,12 +26,16 @@ var panel:
 var selected=0
 var side=0
 var inspection
+# Keep the first six indices bound to the physical wells. Personal gear
+# can be selected and dropped without becoming shared container stock.
+var types=Storage.ITEMS+Items.ORDER.filter(func(item): return item not in Storage.ITEMS)
 
 func stock() -> Dictionary:
 	return panel.hud.game.state.containers.get(panel.container,{}).get("items",{})
 
 func present():
 	var g=panel.hud.game; var p=g.local_player
+	panel.pack.sync(g,true)
 	if panel.container=="supply_campaign" and is_instance_valid(g.campaign.facility_story):
 		var chest=g.campaign.facility_story.custody
 		if is_instance_valid(chest):
@@ -52,7 +57,7 @@ func at_case() -> bool:
 	return is_instance_valid(inspection) and inspection.active
 
 func cell(index: int,which: int) -> Rect2:
-	if which==1: return Rect2(1008,355+index*51,336,47)
+	if which==1: return panel.pack.area(panel.pack.cells.find(types[index]))
 	if at_case(): return inspection.well_rect(Storage.ITEMS[index])
 	# One stationary well per type, even if the other player's hand
 	# empties a neighbouring well between hover and click.
@@ -60,6 +65,7 @@ func cell(index: int,which: int) -> Rect2:
 	return Rect2(74+index%2*239,y,222,166 if index<4 else 193)
 
 func available(which: int) -> int:
+	if selected>=Storage.ITEMS.size(): return 0
 	return Storage.room(panel.hud.game.local_player,stock(),Storage.ITEMS[selected],which==0)
 
 func transfer(which: int,all_items: bool):
@@ -77,24 +83,39 @@ func commands(stack: bool) -> Array:
 		if not amount: continue
 		var key="E" if which==0 else "Q"
 		if Caps.active: key="LMB"
-		var title=("取出" if which==0 else "存入")+(" ×%d"%amount if stack and amount>1 else "")
+		var title=("取出" if which==0 else "放入")+(" ×%d"%amount if stack and amount>1 else "")
 		var span=Prompt.width(key,title)
-		rows.append({"key":key,"title":title,"which":which,"rect":Rect2(1008.+which*177.,694.,span,46)})
+		rows.append({"key":key,"title":title,"which":which,"rect":Rect2(876.+which*218.,688.,span,46)})
 	return rows
 
-func point(pos: Vector2):
-	for which in 2:
-		for i in Storage.ITEMS.size():
-			if not cell(i,which).has_point(pos): continue
-			var key=Storage.ITEMS[i]
-			var count=stock().get(key,0) if which==0 else panel.hud.game.local_player.inventory.amount(key,panel.hud.game.local_player)
-			if count<1: continue
-			selected=i; side=which
-			return true
-	return false
+func can_drop() -> bool:
+	if side!=1: return false
+	var p=panel.hud.game.local_player
+	var item=types[selected]
+	return p.inventory.available(item,p) and (not panel.pack.layout or panel.pack.layout.can_drop(item))
+
+func drop_one():
+	if can_drop(): panel.hud.game.ground.send("ground_bag",types[selected])
+
+func drop_rect() -> Rect2:
+	return Rect2(DROP,Vector2(Prompt.width("LMB" if Caps.active else "G","丢到地上"),46))
+
+func select_pocket(index: int) -> bool:
+	var item=panel.pack.cells[index]
+	var p=panel.hud.game.local_player
+	if item.is_empty() or not p.inventory.available(item,p): return false
+	selected=types.find(item); side=1
+	return true
+
+func next_pocket():
+	var pack=panel.pack
+	var start=pack.cells.find(types[selected]) if side==1 else -1
+	for n in range(1,pack.cells.size()+1):
+		if select_pocket(posmod(start+n,pack.cells.size())): return
 
 func step(direction: int,vertical: bool):
 	var size=Storage.ITEMS.size()
+	if selected>=size: selected=0; side=0; return
 	if at_case():
 		selected=posmod(selected+direction*(3 if vertical else 1),size)
 		return
@@ -115,7 +136,14 @@ func step(direction: int,vertical: bool):
 func input(event: InputEvent):
 	var previous=Vector2i(selected,side)
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode if event.physical_keycode else event.keycode:
+		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		if event.alt_pressed or event.is_command_or_control_pressed(): return
+		if code>=KEY_1 and code<=KEY_6 and side==1:
+			panel.pack.bind(panel.hud.game,types[selected],code-KEY_1,true)
+			return
+		match code:
+			KEY_TAB: next_pocket()
+			KEY_G: drop_one()
 			KEY_LEFT,KEY_A: step(-1,false)
 			KEY_RIGHT,KEY_D: step(1,false)
 			KEY_UP,KEY_W: step(-1,true)
@@ -123,19 +151,28 @@ func input(event: InputEvent):
 			KEY_E: transfer(0,event.shift_pressed or batch)
 			KEY_Q: transfer(1,event.shift_pressed or batch)
 			KEY_ENTER: transfer(side,event.shift_pressed or batch)
-	if event is InputEventMouseMotion:
-		if event.relative.length_squared()>0.: point(panel.hud.canvas.get_global_transform_with_canvas().affine_inverse()*event.position)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_RIGHT: panel.close(); return
 		if event.button_index!=MOUSE_BUTTON_LEFT: return
 		var pos=panel.hud.canvas.get_global_transform_with_canvas().affine_inverse()*event.position
 		if Rect2(CLOSE,Vector2(Prompt.width("Esc","收起"),46)).has_point(pos): panel.close(); return
+		if drop_rect().has_point(pos): drop_one(); return
 		if multi() and batch_rect().has_point(pos):
 			batch=not batch; panel.hud.game.sound.ui("tab"); return
 		var stack=batch or event.shift_pressed
 		for cmd in commands(stack):
 			if cmd.rect.has_point(pos): transfer(cmd.which,stack); return
-		if point(pos): transfer(side,stack)
+		var index=panel.pack.hit(pos)
+		if index>=0:
+			if panel.pack.cells[index].is_empty() and index>=panel.pack.POCKETS and side==1:
+				panel.pack.bind(panel.hud.game,types[selected],index-panel.pack.POCKETS,true)
+				return
+			if select_pocket(index) and stack: transfer(1,true)
+		else:
+			for i in Storage.ITEMS.size():
+				if cell(i,0).has_point(pos) and stock().get(Storage.ITEMS[i],0)>0:
+					selected=i; side=0; transfer(0,stack)
+					return
 	if previous!=Vector2i(selected,side): panel.hud.game.sound.ui("tab")
 
 func highlight(h,r: Rect2):
@@ -181,7 +218,7 @@ func draw_shelf(h,items: Dictionary,total: int):
 		c.draw_string(Ink.BODY,Vector2(r.position.x,r.end.y-18),words,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,18,GOLD if selected==i else INK)
 
 func draw_drawer(h,items: Dictionary):
-	inspection.selected=Storage.ITEMS[selected]
+	inspection.selected=types[selected]
 	for i in Storage.ITEMS.size():
 		var r=cell(i,0); var key=Storage.ITEMS[i]
 		var n=int(items.get(key,0))
@@ -196,7 +233,7 @@ func draw_drawer(h,items: Dictionary):
 
 func draw():
 	var h=panel.hud; var p=h.game.local_player
-	var items=stock(); var key=Storage.ITEMS[selected]
+	var items=stock(); var key=types[selected]
 	var stack=Input.is_key_pressed(KEY_SHIFT) or batch
 	var total=0
 	for value in items.values(): total+=int(value)
@@ -212,37 +249,32 @@ func draw():
 	var c=h.canvas
 	var at=Caps.pointer_at(c)
 	c.draw_set_transform(Vector2(1380,101),PI/2.)
-	c.draw_style_box(BagSkin.canvas_case(),Rect2(0,0,720,412))
+	c.draw_style_box(BagSkin.canvas_case(),Rect2(0,0,720,534))
 	c.draw_set_transform(Vector2.ZERO)
-	h.text(Vector2(1008,148),"随身背包",26,INK)
+	h.text(Vector2(876,148),"随身背包",26,INK)
+	if at_case(): h.text(Vector2(1050,147),"箱内 %d / %d"%[total,Storage.CAPACITY],17,MINT)
 	Prompt.paint(c,CLOSE,"Esc","收起",Rect2(CLOSE,Vector2(Prompt.width("Esc","收起"),46)).has_point(at))
-	h.line(Vector2(1008,175),Vector2(1344,175),Color("789281"))
-	Icons.draw(h.canvas,key,Rect2(1001,184,113,113),true)
-	h.text(Vector2(1130,225),Items.NAMES[key],25,GOLD)
-	var fact="生命 +40  /  暴露 −40" if key=="aid" and h.game.guidance.campaign_facility() else FACTS[key]
+	h.line(Vector2(876,175),Vector2(1350,175),Color("789281"))
+	Icons.draw(h.canvas,key,Rect2(876,180,82,82),true)
+	h.text(Vector2(974,212),Items.NAMES[key],22,GOLD)
+	var count=p.inventory.amount(key,p)
+	c.draw_string(Ink.BODY,Vector2(1150,211),"随身 ×%d"%count+("   箱内 ×%d"%items.get(key,0) if key in Storage.ITEMS else ""),HORIZONTAL_ALIGNMENT_RIGHT,200,16,MINT)
+	var fact="生命 +40  /  暴露 −40" if key=="aid" and h.game.guidance.campaign_facility() else FACTS.get(key,"随身物品，不能放入物资箱")
 	if key=="tool": fact="驱散视线内异常" if p.role==1 else "终端电量  +40%"
-	h.text(Vector2(1130,264),fact,18,DIM)
-	h.text(Vector2(1008,331),"随身数量",18,MINT)
-	if at_case(): h.text(Vector2(1207,331),"箱内 %d / %d"%[total,Storage.CAPACITY],18,DIM)
-	for i in Storage.ITEMS.size():
-		var item=Storage.ITEMS[i]
-		var held=p.inventory.amount(item,p)
-		var r=cell(i,1)
-		var capacity=Storage.limit(item)
-		c.draw_style_box(BagSkin.slot("mark" if selected==i and side==1 else "rollover" if selected==i else "pocket"),r)
-		Icons.draw(h.canvas,item,Rect2(r.position+Vector2(6,2),Vector2(44,44)),held>0)
-		var ink=MINT if selected==i else INK if held else DIM
-		h.text(r.position+Vector2(56,31),Items.NAMES[item],19,ink)
-		for bar in capacity:
-			h.rect(Rect2(r.position+Vector2(210+bar*25,19),Vector2(20,9)),MINT if bar<held else Color("61766d"))
-		h.text(r.position+Vector2(306,32),str(held),21,ink)
-	h.line(Vector2(1008,674),Vector2(1344,674),Color("789281"))
+	h.text(Vector2(974,244),fact,17,DIM)
+	panel.pack.draw(h,key if side==1 else "")
+	h.line(Vector2(876,674),Vector2(1350,674),Color("789281"))
 	var buttons=commands(stack)
 	for cmd in buttons:
 		Prompt.paint(c,cmd.rect.position,cmd.key,cmd.title,cmd.rect.has_point(at) or side==cmd.which)
 	if buttons.is_empty():
-		var state="已满" if items.get(key,0)>0 or p.inventory.amount(key,p)>0 else "没有这件物资"
-		h.text(Vector2(1008,730),state,19,DIM)
+		if key in Storage.ITEMS:
+			var state="已满" if items.get(key,0)>0 or count>0 else "没有这件物资"
+			h.text(Vector2(876,719),state,19,DIM)
 	elif multi():
 		Prompt.paint(c,BATCH,"LMB" if Caps.active else "Shift","整组",stack or batch_rect().has_point(at))
 		if batch: h.text(BATCH+Vector2(147,30),"已选",16,MINT)
+	if can_drop():
+		Prompt.paint(c,DROP,"LMB" if Caps.active else "G","丢到地上",drop_rect().has_point(at))
+	elif side==0 and not Caps.active:
+		h.text(Vector2(1160,780),"Tab  选择随身物品",17,DIM)

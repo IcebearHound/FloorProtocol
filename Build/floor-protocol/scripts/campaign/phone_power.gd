@@ -287,10 +287,22 @@ func divert_power(id: int,s: Dictionary,delta: float):
  s.level+=delivered
  if s.level>=cap-.00001: reset_regulator(s)
 
+# After handoff the residential snapshot stops streaming. Project the
+# owner's unopened packs alongside the live charge, never the team's sum.
+func facility_spares(id: int) -> int:
+ if not c.game.authority and state(id).has("spares"): return int(state(id).spares)
+ var data=c.model.data if c.game.authority else c.public
+ var stock=data.get("physical_items",{})
+ var token=c.member_tokens.get(id,stock.get("members",{}).get(str(id),""))
+ return int(stock.get("bags",{}).get(token,{}).get("powerbank",0))
 func publish():
- if not c.game.practice:
-  for id in c.ready_peers:
-   if int(id)!=multiplayer.get_unique_id() and c.game.players.has(id): _view.rpc_id(int(id),peers)
+ if c.game.practice: return
+ var view=peers
+ if not c.active and not c.ready_peers.is_empty():
+  view=peers.duplicate(true)
+  for id in view: view[id]["spares"]=facility_spares(id)
+ for id in c.ready_peers:
+  if int(id)!=multiplayer.get_unique_id() and c.game.players.has(id): _view.rpc_id(int(id),view)
 @rpc("authority","call_remote","reliable")
 func _view(data: Dictionary): peers=data
 func reset():
@@ -333,4 +345,5 @@ func input(event: InputEvent) -> bool:
    return true
  if key!=KEY_E or not ready_bank(p): return false
  if not c.game.ground.target(p).is_empty(): return false
+ if not c.active and p.aim_target().begins_with("supply_"): return false
  request("bank"); return true

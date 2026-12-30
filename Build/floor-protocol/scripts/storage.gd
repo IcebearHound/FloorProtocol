@@ -58,14 +58,28 @@ static func intent(p,key: String) -> Dictionary:
 	var item=choice.get_slice(":",2)
 	var put=choice.begins_with("put:")
 	var equip=put and p.inventory.equipped!=item and p.inventory.amount(item,p)>0
-	var verb="拿出" if equip else "存入" if put else "取出"
+	var verb="拿出" if equip else "放入" if put else "取出"
 	var name=preload("res://scripts/inventory.gd").NAMES[item]
 	var stock=p.game.state.containers.get(key,{}).get("items",{})
 	var amount=mini(room(p,stock,item,not put),int(choice.get_slice(":",3)))
 	var label=verb+name+(" ×%d"%amount if not equip and amount>1 else "")
 	return {"item":item,"equip":equip,"take":not put,"amount":amount,"title":label}
 
+# The tray selection is not the player's hand. A deposit must name the
+# same item on both peers, even if a delayed input arrives after a swap.
+func held_item(p,key: String) -> String:
+	var item=p.inventory.equipped
+	if item not in ITEMS or not game.state.searched.has(key) or not game.state.containers.has(key): return ""
+	if p.inventory.bag_open or p.inventory.busy(p) or p.badge or p.monitor: return ""
+	return item if room(p,game.state.containers[key].items,item,false)>0 else ""
+
 func action(p,request: String,value: String) -> bool:
+	if request=="container_put_held":
+		var key=value.get_slice(":",0)
+		var item=value.get_slice(":",1)
+		if value.get_slice_count(":")==2 and item in ITEMS and valid(p,key) and held_item(p,key)==item:
+			transfer(p,key,item,1,"put")
+		return true
 	if request not in ["container_open","container_close","container_transfer","container_collect"]: return false
 	if request=="container_close": close(p); return true
 	if request=="container_open": open(p,value); return true
@@ -103,13 +117,13 @@ func transfer(p,key: String,item: String,quantity: int,direction: String) -> boo
 		if p.inventory.amount(item,p)==0: p.remove_meta("physical_container")
 		game.notify_player(p.peer_id,"手里没有这件物品。",2)
 		return false
-	p.remove_meta("physical_container")
 	var container=game.state.containers[key]; var items=container.items
 	var held=p.inventory.amount(item,p)
 	var stored=int(items.get(item,0))
 	var amount=mini(quantity,room(p,items,item,direction=="take"))
 	if amount<=0:
 		game.notify_player(p.peer_id,"物品已被取走，或目标容量已满。",2); return false
+	if p.has_meta("physical_container"): p.remove_meta("physical_container")
 	# Apply both ends synchronously on the server: concurrent requests cannot
 	# duplicate stacks, quest fuses, detector ownership or role-tool charges.
 	var delta=amount if direction=="take" else -amount

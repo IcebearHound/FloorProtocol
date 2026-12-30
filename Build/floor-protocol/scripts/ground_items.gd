@@ -14,6 +14,9 @@ var visuals={}
 var library
 var rendered=-1
 var scene: Node3D
+const Phone=preload("res://scripts/campaign/phone_device.gd")
+const LOOPS={"flashlight":"c47942","detector":"d2a63e","lure":"b54c39","tool":"548f86"}
+var cords={}
 
 # The inspector and tool grips use close-up sizes. Give loose objects
 # their own readable longest edge in metres, shared by placement and aim.
@@ -66,6 +69,33 @@ static func valid(store: Dictionary) -> bool:
 		if row.item=="tapes" and not row.get("tape") is String: return false
 	return true
 
+# Wrist cords relax onto the floor instead of sticking out in the grip
+# pose. Form one cord and ferrule per casting; include them in its bounds.
+func lay_cord(body: Node3D,key: String):
+	if not cords.has(key):
+		var box=library.bounds(body)
+		var b=preload("res://scripts/campaign/casting_surface.gd").new()
+		var ink=Color(LOOPS[key])
+		var base=Vector3(box.get_center().x,box.position.y,box.end.z)
+		var eye=base+Vector3.UP*box.size.y*.42
+		var crimp=base+Vector3(0,.003,.019)
+		b.rod(eye-Vector3.BACK*box.size.z*.27,eye+Vector3.BACK*.003,.0036,Color.WHITE,b.ZINC,12)
+		b.rod(eye,crimp,.0016,ink,b.CLOTH)
+		var path=PackedVector3Array()
+		for n in 21:
+			var t=TAU*n/20.
+			var reach=(1.-cos(t))*.5
+			path.append(crimp+Vector3(.013*sin(t)+.019*reach,-.0015*reach,.052*reach))
+		b.sweep(path,.0015,ink,b.CLOTH)
+		b.rod(crimp-Vector3.BACK*.004,crimp+Vector3.BACK*.005,.003,Color.WHITE,b.RUBBER,12)
+		cords[key]=b.bake()
+	var loop=MeshInstance3D.new()
+	loop.name="WristCord"; loop.mesh=cords[key]
+	body.add_child(loop)
+
+static func tape_number(row: Dictionary) -> String:
+	return "%02d"%(int(str(row.tape).trim_prefix("tape_"))+1)
+
 func sync():
 	var parent=game.campaign.map if story() else game.world
 	var store=ledger()
@@ -94,6 +124,10 @@ func sync():
 			continue
 		if not library: library=preload("res://scripts/asset_library.gd").new()
 		var body=Props.create(row.item,library)
+		if row.region=="facility":
+			if row.item in LOOPS: lay_cord(body,row.item)
+			if row.item=="tapes": body.get_node("Archive").text="原 始 录 音     /     "+tape_number(row)
+			if row.item=="phone": Phone.set_display(body.get_node("PhoneShell"),Phone.Display.SLEEP)
 		# Stand bottles upright, but lay printed faces and screens face-up.
 		if Props.Docs.supports(row.item) or Props.Gear.supports(row.item) or row.item in ["phone","powerbank","case","replacement_glass"]:
 			body.rotation.x=-PI*.5
@@ -139,7 +173,7 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 			if not line(p,start,above).is_empty(): continue
 			var hit=line(p,above,above-Vector3.UP*1.15)
 			if hit.is_empty() or hit.normal.y<.72: continue
-			var at=hit.position+Vector3.UP*.014
+			var at=hit.position+Vector3.UP*(.003 if not story() and hit.normal.y>.999 else .014)
 			if fixed_floor and Levels.in_car(Vector2(at.x,at.z),width*.5+.083)>=0: continue
 			if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
 			test.transform=Transform3D(facing,at+Vector3.UP*(width*.5+.012))
@@ -202,7 +236,8 @@ func title(item: String) -> String:
 func hint(p) -> String:
 	var id=target(p)
 	if id.is_empty(): return game.campaign.aircraft.hint(p) if story() else ""
-	return "[ E ] 捡起"+title(ledger(game.authority).ground[id].item)
+	var row=ledger(game.authority).ground[id]
+	return "[ E ] 捡起"+title(row.item)+(" "+tape_number(row) if row.item=="tapes" else "")
 
 func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false
@@ -287,6 +322,7 @@ func transact(p,action: String,value: String):
 		c.model.data.revision+=1; c.public=c.model.public_view()
 		c.remember_member(id); c.model.save_game(); c.sync_state()
 	elif is_instance_valid(c) and c.enabled and is_instance_valid(c.facility_story):
+		if item=="powerbank": c.phone_power.publish()
 		c.facility_story.checkpoint()
 	if is_instance_valid(c):
 		c.introduce_items(id,[{"key":item,"flow":"take" if taking else "drop"}])

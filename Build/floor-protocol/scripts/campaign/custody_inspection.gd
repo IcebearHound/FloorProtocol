@@ -39,8 +39,8 @@ func aim():
 	# Keep the six projected wells on the left of the bag at any aspect.
 	var size=get_viewport().get_visible_rect().size
 	var aspect=size.x/size.y
-	var offset=.215*maxf(1.,aspect/1.6)
-	lens.fov=rad_to_deg(2.*atan(.351*maxf(1.,1.6/aspect)))
+	var offset=.252*maxf(1.,aspect/1.6)
+	lens.fov=rad_to_deg(2.*atan(.37*maxf(1.,1.6/aspect)))
 	lens.position=Vector3(offset,1.98,1.06)
 	lens.look_at(chest.to_global(Vector3(offset,.934,-.041)))
 

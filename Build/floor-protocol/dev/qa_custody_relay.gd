@@ -81,11 +81,11 @@ func play_scene():
 	if host: await take()
 	if not await wait_for(func():return game.state.containers[BOX].items.battery==0 and not chest.displays.battery.visible,"both see an empty well",5.): return
 	if not host:
-		if not check(game.storage.intent(p,BOX).get("amount",-1)==0,"guest sees only reselect after the host wins"): return
+		if not check(game.storage.intent(p,BOX).get("amount",-1)==0,"guest sees the empty well after the host wins"): return
 		await shot("claimed")
 		await take()
 		if not check(p.has_meta("physical_container") and not p.inventory.bag_open,"stale E neither takes nor reopens the box"): return
-		await take(KEY_BACKSPACE)
+		await take(KEY_V)
 		if not await wait_for(func():return chest.inspection.active and not p.has_meta("physical_container"),"guest reselects from live stock",5.): return
 		await shot("reselect")
 		await take(KEY_ESCAPE)

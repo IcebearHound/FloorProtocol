@@ -190,6 +190,37 @@ func test_storage():
 	game.request_action("use_supply","battery")
 	check(bag.serial==serial and bag.action=="battery" and p.battery==85 and p.supplies.battery==1 and not bag.bag_open and p.storage_key=="","searched_box_does_not_override_use_cooldown")
 	settle()
+	box.items.aid=1
+	game.request_action("inventory_equip","battery"); settle()
+	await tap(KEY_E)
+	game.hud.backpack.sync_storage()
+	choose_stock("take:supply_0:aid:1")
+	await tap(KEY_BACKSPACE)
+	check(not bag.bag_open and game.storage.intent(p,"supply_0").get("item","")=="aid","backspace_no_longer_changes_tray")
+	game.request_action("container_put_held","supply_0:tool")
+	check(box.revision==2 and p.has_meta("physical_container"),"delayed_Q_cannot_stow_other_gear")
+	await tap(KEY_Q)
+	check(box.items.aid==1 and box.items.battery==2 and p.supplies.battery==0 and bag.equipped=="none" and not p.has_meta("physical_container") and box.revision==3,"Q_puts_held_cell_not_selected_aid")
+	settle()
+	await tap(KEY_Q)
+	check(box.revision==3 and not bag.bag_open,"empty_hand_does_not_reopen_or_transfer")
+	game.request_action("inventory_equip","tool"); settle()
+	var tools=p.tool_charges
+	check(tools>0,"issued_tool_for_direct_deposit")
+	if tools:
+		box.items.aid=22
+		await tap(KEY_Q)
+		check(p.tool_charges==tools and box.revision==3,"full_tray_refuses_direct_Q")
+		box.items.aid=1
+		await tap(KEY_Q)
+		check(p.tool_charges==tools-1 and box.items.get("tool",0)==1 and box.revision==4,"direct_Q_needs_no_pending_selection")
+		settle()
+		await tap(KEY_E)
+		game.hud.backpack.sync_storage()
+		choose_stock("take:supply_0:tool:1")
+		await tap(KEY_E); settle()
+		check(p.tool_charges==tools,"tool_recovered_after_direct_deposit")
+	game.request_action("inventory_equip","flashlight"); settle()
 	on_floor()
 
 func supplies():

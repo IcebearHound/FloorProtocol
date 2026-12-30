@@ -6,7 +6,10 @@ class Shift extends Node:
 	var phase="playing"
 	var state={"elapsed":20.,"team_fuses":1}
 	var local_player
+	var world=Node3D.new()
+	var storage=preload("res://scripts/storage.gd").new()
 	var subway=self
+	func task_complete(_label,_id): pass
 	func frozen(): return false
 	func notify_player(_id,_text,_seconds): pass
 
@@ -26,6 +29,7 @@ func _initialize(): call_deferred("run")
 func run():
 	var g=Shift.new()
 	root.add_child(g)
+	g.add_child(g.world); g.storage.game=g
 	var ground=Ground.new(); ground.game=g
 	var floor_body=StaticBody3D.new()
 	var hit=CollisionShape3D.new(); hit.shape=BoxShape3D.new(); hit.shape.size=Vector3(8,.2,8)
@@ -51,6 +55,12 @@ func run():
 		check(rows.size()==1 and not a.inventory.available(item,a) and a.inventory.equipped=="none" and not a.flashlight,"debit "+item)
 		if rows.is_empty(): continue
 		var id=rows.keys()[0]
+		ground.sync()
+		var model=ground.visuals[id]
+		var bounds=ground.library.bounds(model)
+		check(not model.has_meta("unregistered") and bounds.size.length()>0. and absf(bounds.position.y-Ground.position(rows[id]).y)<.002,"registered floor model rests on its landing: "+item)
+		if item in Ground.LOOPS: check(model.has_node("WristCord"),"floor cord: "+item)
+		if item=="tapes": check(model.get_node("Archive").text.ends_with("08"),"physical tape label follows ID")
 		if item=="fuse": check(g.state.team_fuses==0,"ground fuse is not in team stock")
 		check(Ground.valid(bytes_to_var(var_to_bytes(g.state))),"save "+item)
 		var at=Ground.position(rows[id])+Vector3.UP*.09
@@ -66,6 +76,8 @@ func run():
 		ground.transact(b,"ground_take",id)
 		g.state.elapsed+=1.
 		ground.transact(a,"ground_take",id)
+		ground.sync()
+		check(ground.visuals.is_empty(),"pickup removes floor model: "+item)
 		check(rows.is_empty() and b.inventory.amount(item,b)==1 and a.inventory.amount(item,a)==0,"exactly one receiver: "+item)
 	check(g.state.team_fuses==1 and b.inventory.tape_ids==["tape_7"],"fuse count and recording ID")
 	var filled={}
