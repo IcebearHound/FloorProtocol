@@ -150,7 +150,24 @@ func check_optical_probe():
 	sensor.reset([world])
 	while not sensor.pending.is_empty(): sensor.pump_registry()
 	check(sensor.entries.size()==1 and sensor.entries.has(real.get_instance_id()),"cold traversal and live additions exclude the same optical branch")
-	sensor.clear()
+	var cold_stage=Node3D.new(); root.add_child(cold_stage); sensor.bind(cold_stage)
+	sensor.select_nearby()
+	var cold_builds=sensor.counters.cell_builds
+	var frame=Node3D.new(); world.add_child(frame)
+	var trim=MeshInstance3D.new(); trim.mesh=prop.mesh; frame.add_child(trim)
+	var hinge=MeshInstance3D.new(); hinge.mesh=prop.mesh; hinge.set_meta("hinge",true); frame.add_child(hinge)
+	var resident=CharacterBody3D.new(); frame.add_child(resident)
+	var sleeve=MeshInstance3D.new(); sleeve.mesh=prop.mesh; resident.add_child(sleeve)
+	sensor.pending.append(weakref(frame))
+	while not sensor.pending.is_empty(): sensor.pump_registry()
+	check(sensor.cell_members.count(trim.get_instance_id())==1 and not sensor.moving.has(trim.get_instance_id()),"cold grid adds a source spanning four cells once")
+	check(sensor.moving.has(hinge.get_instance_id()) and sensor.entries[sleeve.get_instance_id()].temperature==34.,"sibling cache preserves local hinges and inherited warmth")
+	sensor.selection_clock=.25
+	for attempt in 12:
+		sensor.update(0.,Vector3.ZERO,40.)
+		if sensor.is_ready(): break
+	check(sensor.is_ready() and not sensor.calibrating and sensor.counters.cell_builds==cold_builds and sensor.active.size()==4,"last source slice selects all nearby objects without another periodic rebuild")
+	sensor.clear(true); cold_stage.free()
 	world.free(); destination.free()
 
 func reached(game,phase: String) -> bool:

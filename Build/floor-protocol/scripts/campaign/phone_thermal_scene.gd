@@ -29,8 +29,10 @@ var proxy_count=0
 var selected_registry_count=-1
 var profile_selection="--profile-loading" in OS.get_cmdline_user_args()
 var counters={"registered":0,"created":0,"transform_writes":0,"scans":0,"cell_builds":0,"select_us":0,"select_peak_us":0,
+	"cold_frames":0,"cold_registry_us":0,"cold_proxy_us":0,"cold_peak_us":0,
 	"baked":0,"visited":0,"map_walks":0,"baked_rebuilds":0}
 var prepared=false
+var calibrating=false
 var transfer_root: WeakRef
 var transfer_sources={}
 
@@ -68,7 +70,7 @@ func finish_map_transfer(source_root: Node3D):
 func reset(next_roots: Array,from_cache: bool=false):
 	clear()
 	roots=next_roots
-	prepared=from_cache
+	prepared=from_cache; calibrating=not from_cache
 	if not from_cache:
 		for node in roots:
 			if is_instance_valid(node): pending.append(weakref(node))
@@ -93,7 +95,7 @@ func clear(releasing_view: bool=false):
 	candidates.clear(); wanted.clear(); registry_order.clear(); candidate_at=0; materials.clear(); stage=null; selection_clock=0
 	trim_at=0; proxy_count=0
 	selected_registry_count=-1
-	prepared=false
+	prepared=false; calibrating=false
 
 # Integer metadata only: never read vertex arrays or instance buffers from
 # the GPU at startup. A batch of one is distinct from an ordinary mesh.
@@ -235,7 +237,30 @@ func cells_for(box: AABB) -> Array:
 		for z in range(first.y,last.y+1): result.append(Vector2i(x,z))
 	return result
 
-func register(node: Node3D):
+enum SourceKind { EXCLUDED=-1, STATIC_PROP, MOBILE, WARM }
+
+# A live node can move into a different rig between registration slices.
+# Share ancestry only during a synchronous cold slice (no proxy attachment
+# or callbacks); ordinary additions still walk the current chain directly.
+func source_kind(node: Node,branches) -> int:
+	var kind=SourceKind.STATIC_PROP
+	while node:
+		if node.is_queued_for_deletion() or node is SubViewport or node is CanvasLayer or node is Control: return SourceKind.EXCLUDED
+		if node.name in [&"Backdrop",&"BakedOcclusion"] or node.get_meta(&"optical_only",false): return SourceKind.EXCLUDED
+		var script=node.get_script()
+		if node is CharacterBody3D or node is RigidBody3D or (script and ("staff_avatar" in script.resource_path or "companion_actor" in script.resource_path)):
+			kind=SourceKind.WARM
+		elif kind==SourceKind.STATIC_PROP and (script!=null or node.get_meta("hinge",false) or node.get_meta("gameplay_dynamic",false)):
+			kind=SourceKind.MOBILE
+		if node in roots: return kind
+		node=node.get_parent()
+		if branches!=null and node:
+			if not branches.has(node): branches[node]=source_kind(node,branches)
+			var inherited: int=branches[node]
+			return inherited if inherited==SourceKind.EXCLUDED else maxi(kind,inherited)
+	return SourceKind.EXCLUDED
+
+func register(node: Node3D,branches=null):
 	if not (node is MeshInstance3D or node is MultiMeshInstance3D or node is OccluderInstance3D): return
 	# Light scattering has no physical surface or temperature.
 	if node.get_meta("optical_only",false): return
@@ -244,19 +269,9 @@ func register(node: Node3D):
 	if node is MeshInstance3D and not node.mesh: return
 	if node is MultiMeshInstance3D and (not node.multimesh or not node.multimesh.mesh): return
 	if node is OccluderInstance3D and not node.occluder: return
-	var dynamic=false; var warm=false; var parent=node
-	while parent:
-		# A live node can be detached or moved into an optical rig while its
-		# weak reference is waiting for a registration slice.
-		if parent.is_queued_for_deletion() or parent is SubViewport or parent is CanvasLayer or parent is Control: return
-		if parent.name in [&"Backdrop",&"BakedOcclusion"] or parent.get_meta(&"optical_only",false): return
-		if parent is CharacterBody3D or parent is RigidBody3D: dynamic=true; warm=true
-		var script=parent.get_script()
-		if not dynamic and (script!=null or parent.get_meta("hinge",false) or parent.get_meta("gameplay_dynamic",false)): dynamic=true
-		if script and ("staff_avatar" in script.resource_path or "companion_actor" in script.resource_path): warm=true
-		if parent in roots: break
-		parent=parent.get_parent()
-	if parent==null: return
+	var kind=source_kind(node,branches)
+	if kind==SourceKind.EXCLUDED: return
+	var dynamic=kind!=SourceKind.STATIC_PROP; var warm=kind==SourceKind.WARM
 	var box=bounds_of(node); var cells=[] if dynamic else cells_for(box)
 	var tint=34.0 if warm else snappedf(16.0+fposmod(node.global_position.y,7.0),.5)
 	entries[id]={"source":weakref(node),"bounds":box,"cells":cells,"dynamic":dynamic,"temperature":tint,"proxy":null,"pose":Transform3D.IDENTITY,"shown":false,"offline":false}
@@ -264,10 +279,15 @@ func register(node: Node3D):
 	if not prepared: registry_order.append(id)
 	if dynamic or cells.is_empty(): moving[id]=true
 	else:
-		cell_window=Rect2i()
+		# A partially scanned source map grows between lens previews. Extend
+		# the window once per new object, not once per intersecting cell.
+		var append_to_window=calibrating and cell_window.has_area()
+		if not calibrating: cell_window=Rect2i()
 		for cell in cells:
 			if not grid.has(cell): grid[cell]=[]
 			grid[cell].append(id)
+			if append_to_window and cell_window.has_point(cell):
+				cell_members.append(id); append_to_window=false
 	counters.registered+=1
 	if prepared and is_instance_valid(stage):
 		# A newly spawned actor is prepared when it joins the world, including
@@ -277,16 +297,17 @@ func register(node: Node3D):
 			entries[id].proxy.hide(); entries[id].shown=false; active.erase(id)
 		if candidate_at>=candidates.size(): selected_registry_count=counters.registered
 
-func pump_registry():
+func pump_registry(budget_us: int=BUDGET_US):
 	var started=Time.get_ticks_usec()
-	while not pending.is_empty() and Time.get_ticks_usec()-started<BUDGET_US:
+	var branches={} if calibrating and is_instance_valid(stage) and not pending.is_empty() else null
+	while not pending.is_empty() and Time.get_ticks_usec()-started<budget_us:
 		var node=pending.pop_back().get_ref()
 		if not is_instance_valid(node) or not node.is_inside_tree() or node.is_queued_for_deletion(): continue
 		counters.visited+=1
 		if not roots.is_empty() and node==roots[0]: counters.map_walks+=1
 		if node is SubViewport or node is CanvasLayer or node is Control: continue
 		if node.name in [&"Backdrop",&"BakedOcclusion"] or node.get_meta(&"optical_only",false): continue
-		if node is GeometryInstance3D or node is OccluderInstance3D: register(node)
+		if node is GeometryInstance3D or node is OccluderInstance3D: register(node,branches)
 		if node.get_child_count()>0:
 			for child in node.get_children(): pending.append(weakref(child))
 
@@ -369,17 +390,33 @@ func create_proxy(id: int,baking: bool=false):
 	active[id]=true; proxy_count+=1; counters.created+=1; counters.transform_writes+=1
 
 func update(delta: float,at: Vector3,extent: float,drawing: bool=true):
-	pump_registry()
+	# Two 1.5 ms construction slices already exist. While first opening an
+	# unbaked map, lend unused proxy time to the walk and vice versa.
+	var cold=calibrating and is_instance_valid(stage)
+	var started=Time.get_ticks_usec() if cold else 0
+	var select_due=selection_clock<=delta or center.distance_squared_to(at)>4 or radius!=extent
+	pump_registry(2*BUDGET_US if cold and not select_due and candidate_at>=candidates.size() else BUDGET_US)
 	if not is_instance_valid(stage): return
+	var registry_us=Time.get_ticks_usec()-started if cold else 0
+	if cold and pending.is_empty() and selected_registry_count!=counters.registered:
+		# Select the last new sources now rather than waiting another 250 ms.
+		select_due=true
 	selection_clock-=delta
 	# Keep accepting new actors between previews, but don't walk thousands
 	# of already bound poses until the next viewfinder draw or exposure.
-	if not drawing and is_ready(): return
-	if selection_clock<=0 or center.distance_squared_to(at)>4 or radius!=extent:
+	if not drawing and is_ready():
+		if cold: calibrating=false
+		return
+	if select_due:
 		center=at; radius=extent; selection_clock=.25; select_nearby()
-	var started=Time.get_ticks_usec()
-	while candidate_at<candidates.size() and Time.get_ticks_usec()-started<BUDGET_US:
+	var creating=Time.get_ticks_usec()
+	var budget=maxi(0,2*BUDGET_US-registry_us) if cold else BUDGET_US
+	while candidate_at<candidates.size() and Time.get_ticks_usec()-creating<budget:
 		create_proxy(candidates[candidate_at]); candidate_at+=1
+	if cold and profile_selection:
+		counters.cold_frames+=1
+		counters.cold_registry_us+=registry_us
+		counters.cold_proxy_us+=Time.get_ticks_usec()-creating
 	var expired=[]
 	for id in active:
 		var row=entries[id]; var source=row.source.get_ref()
@@ -401,6 +438,10 @@ func update(delta: float,at: Vector3,extent: float,drawing: bool=true):
 			if row.offline or row.proxy==null or active.has(id): continue
 			row.proxy.queue_free(); row.proxy=null; proxy_count-=1; retired+=1
 			if retired>=8: break
+
+	if cold:
+		if profile_selection: counters.cold_peak_us=maxi(counters.cold_peak_us,Time.get_ticks_usec()-started)
+		if is_ready(): calibrating=false
 
 func pairs() -> Array:
 	var result=[]
