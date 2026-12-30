@@ -5,6 +5,7 @@ const Till=preload("res://scripts/campaign/counter_service.gd")
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const Money=preload("res://scripts/campaign/phone_accounts.gd")
 const Work=preload("res://scripts/campaign/clinic_desk_work.gd")
+const Waiting=preload("res://scripts/campaign/clinic_waiting.gd")
 const Speaker=preload("res://scripts/dialogue/dialogue_actor.gd")
 const FRONT="hospital_reception"
 const FEE="hospital_billing"
@@ -131,12 +132,23 @@ static func install(c):
 		var actor=Speaker.find_avatar(c.map.get_node(c.civic_view.SPEAKERS[key]))
 		if not actor.has_node("ClinicDeskWork"):
 			Work.new().bind(actor,c.targets[key],roles[key],c.map)
+	if DisplayServer.get_name()!="headless":
+		var lobby=c.map.get_node(LOBBY)
+		for i in Waiting.NAMES.size():
+			if not lobby.has_node(Waiting.NAMES[i]): Waiting.new().install(lobby,i)
 
 static func shift(c):
 	if not c.targets.has(FEE): return
 	var open=outpatient(c.public)
 	var dispensing=Till.available(c.public,RX)
 	var fee=c.targets[FEE]
+	# A task can clear the public gallery without changing the window shift.
+	var roster=Waiting.roster(c.public) if open else 0
+	if fee.get_meta("bench_shift",-1)!=roster and DisplayServer.get_name()!="headless":
+		fee.set_meta("bench_shift",roster)
+		var lobby=c.map.get_node(LOBBY)
+		for i in Waiting.NAMES.size():
+			lobby.get_node(Waiting.NAMES[i]).shift(bool(roster&(1<<i)))
 	var shift_id=int(open)+2*int(dispensing)
 	if fee.get_meta("window_shift",-1)==shift_id: return
 	fee.set_meta("window_shift",shift_id)
