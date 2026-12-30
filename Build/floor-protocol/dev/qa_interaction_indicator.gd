@@ -83,7 +83,11 @@ func run():
 	game.state.facility_done={}; game.state.power_done=true; p.hold_key="facility_office"; p.hold_progress=2.5; p.task_hold=true; p.task_target="facility_office"
 	data=Feedback.facility(game,"facility_office"); check(data.seconds==5 and is_equal_approx(data.progress,.5),"facility work reads the catalog duration")
 	game.state.power_done=false; check(Feedback.facility(game,"facility_office").status=="blocked","locked facility shows its prerequisite"); game.state.power_done=true
+	game.state.overheat=false
+	check(Feedback.facility(game,"valve").is_empty(),"normal cooling does not offer a repair")
+	game.state.overheat=true
 	p.role=2; p.hold_key="valve"; p.hold_progress=.8; data=Feedback.facility(game,"valve"); check(data.seconds==1.6 and is_equal_approx(data.progress,.5),"engineer valve duration matches gameplay")
+	game.state.overheat=false
 	game.world.targets.supply_campaign={"title":"B-07 保管箱 · 按住 E 取回原物"}
 	p.hold_key="supply_campaign"; p.hold_progress=1; data=Feedback.facility(game,"supply_campaign"); check(data.get("seconds",0)==2 and is_equal_approx(data.get("progress",0),.5),"campaign storage uses expedition's real 2-second search")
 	game.subway.set_process(false); game.subway.set_enabled(true)

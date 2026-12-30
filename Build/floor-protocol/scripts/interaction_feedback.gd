@@ -238,11 +238,14 @@ static func facility(g,key: String) -> Dictionary:
 		duration=g.world.wing.throw_duration(key)
 		if not s.get("power_done",false) or not g.facilities.ready_for(key): status="先完成供电与前置检修"
 	elif key in ["archive","dossier","exit","rescue","charge"]:
-		if key=="exit" and s.get("campaign_mode",false) and (not g._near(p,key) or g.director.lift_step(p) not in ["file","call"]): return {}
+		if key=="exit":
+			if s.get("campaign_mode",false) and not g._near(p,key): return {}
+			if g.director.lift_step(p) not in ["file","call","depart"]: return {}
 		if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s): return {}
 		if key=="archive" and s.get("archive_done",false) or key=="dossier" and not s.get("case_ground",false): return {}
-		duration=(2.5 if p.role==0 else 4.0) if key=="rescue" else .8 if key=="dossier" else g.director.filing_time() if key=="exit" else preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if key=="archive" and s.has("double_entry") else 3.0
-		if key=="rescue" and not g.players.values().any(func(ally): return ally.captured): return {}
+		if key=="rescue" and g.expedition.detained()==0: return {}
+		if key=="charge" and p.battery>=100.: return {}
+		duration=g.expedition.rescue_time(p) if key=="rescue" else .8 if key=="dossier" else g.director.filing_time() if key=="exit" else preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if key=="archive" and s.has("double_entry") else 3.0
 	elif key in ["campaign_manifest","campaign_service","campaign_neighbor"]:
 		if key=="campaign_manifest" and s.get("campaign_manifest",false): return {}
 		if key=="campaign_neighbor" and (s.get("campaign_help",false) or s.get("campaign_neighbors",[]).is_empty()): return {}
@@ -263,7 +266,9 @@ static func facility(g,key: String) -> Dictionary:
 		duration=care.DRAW
 	elif key.begins_with("tape_") or key in ["valve","medical_station"]:
 		if key.begins_with("tape_") and key in s.get("tapes",[]): return {}
-		duration=1.6 if key=="valve" and p.role==2 else 2.6
+		if key=="valve" and not s.get("overheat",false): return {}
+		if key=="medical_station" and (s.medical_uses<=0 or p.exposure<10): return {}
+		duration=g.expedition.service_time(p,key)
 	elif key.begins_with("person_p"):
 		if not g.subway.active() or s.metro.stage!="docked" or g.subway.Pass.stamp_for(s.metro,key,p)!="": return {}
 		duration=1.3
@@ -307,7 +312,13 @@ static func facility(g,key: String) -> Dictionary:
 	if key=="medical_station" and g.guidance.campaign_facility():
 		data.title="包扎伤口" if p.health<p.max_health() else "稳定身份"
 		data.status_text="取用中" if data.status=="active" else "公用  %d / 2"%int(s.medical_uses)
-	if key=="charge": data.progress=p.battery/100.0; data.seconds=0; data.status_text="按住 E 为终端充电"; data.tip="电量 %d%% · 松键停止充电"%roundi(p.battery)
+	if key=="rescue":
+		data.title="复核并解封"
+		data.status_text="收容中  %d 人"%g.expedition.detained()
+	if key=="charge":
+		data.progress=p.battery/100.0; data.seconds=0
+		data.status_text="正在充电" if data.status=="active" else "按住充电"
+		data.tip="电量 %d%% · 松键停止充电"%floori(p.battery)
 	if not status.is_empty(): data.status="blocked"; data.status_text=status; data.tip=""; data.show_progress=false
 	return data
 
@@ -326,7 +337,9 @@ static func outcome(g,previous: Dictionary) -> String:
 		if id==preload("res://scripts/campaign/safe07_underprint.gd").FOURTH and s.get("imprints",{}).get("refund",{}).has("claimed"): return "complete"
 		if s.get("facility_done",{}).get(id,false) or s.get("wing_relays",{}).get(id,false) or id in s.get("tapes",[]): return "complete"
 		if id=="archive" and s.get("archive_done",false) or id=="dossier" and not s.get("case_ground",false): return "complete"
-		if id=="rescue" and not g.players.values().any(func(p): return p.captured): return "complete"
+		if id=="rescue" and g.expedition.detained()==0: return "complete"
+		if id=="charge" and g.local_player.battery>=100.: return "complete"
+		if id=="valve" and not s.get("overheat",false): return "complete"
 		if id=="campaign_manifest" and s.get("campaign_manifest",false) or id=="campaign_neighbor" and s.get("campaign_help",false): return "complete"
 		if id.begins_with("supply_") and (g.local_player.storage_key==id or s.get("searched",{}).get(id,0)==g.local_player.peer_id): return "complete"
 	return ""

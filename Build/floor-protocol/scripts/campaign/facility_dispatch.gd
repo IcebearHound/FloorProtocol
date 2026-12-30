@@ -37,6 +37,7 @@ var working=false
 var gate_sign: Label3D
 var contact: Dictionary
 var old_contact: Vector3
+var old_aperture: BoxShape3D
 
 func build(c):
 	chapter=c
@@ -46,7 +47,7 @@ func build(c):
 	build_frame(world,false)
 	# Flush face over the existing interactive call box, never a second ray.
 	var panel=mount(self,Vector3(-2.35,1.29,.193))
-	plate(panel,Vector3.ZERO,Vector3(1.026,1.356,.068),INK)
+	plate(panel,Vector3(0,0,-.006),Vector3(1.026,1.356,.08),INK)
 	plate(panel,Vector3(0,.023,.036),Vector3(.917,1.16,.016),CAST)
 	plate(panel,Vector3(0,.277,.054),Vector3(.92,.564,.026),INK)
 	Press.face(panel,Vector3(0,.277,.069),Vector2(.914,.557),Car.READER,Car.ANNUNCIATOR,Basis.IDENTITY,.28)
@@ -74,7 +75,12 @@ func build(c):
 	inside=light(self,Vector3(.23,1.78,.22),Color("91ceff"),0.,1.8)
 	cabin.install(world,badge_frames,c)
 	contact=world.targets.exit
+	contact.area.get_node("Terminal").hide()
 	old_contact=contact.area.global_position
+	var aperture=contact.area.get_child(0)
+	old_aperture=aperture.shape
+	aperture.shape=BoxShape3D.new()
+	aperture.shape.size=Vector3(1.,1.2,.3)
 	contact.position=panel.to_global(Vector3(0,0,.085))
 	contact.area.global_position=contact.position
 	add_child(fault); fault.install(c)
@@ -93,6 +99,8 @@ func detach():
 	if not contact.is_empty():
 		contact.position=old_contact
 		contact.area.global_position=old_contact
+		contact.area.get_child(0).shape=old_aperture
+		contact.area.get_node("Terminal").show()
 		contact={}
 	cabin.detach()
 	if is_instance_valid(gate_sign): gate_sign.show(); gate_sign=null

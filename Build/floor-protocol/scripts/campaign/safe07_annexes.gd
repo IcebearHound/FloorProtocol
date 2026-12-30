@@ -56,7 +56,7 @@ func fit(floor07: Node3D,building):
 	frames.append([Vector3(12.8,0,12),0.,2.2,"员 工 更 衣"])
 	lamp(10.45,10.)
 	# Custody paperwork no longer needs to go through the public
-	# reading room. The rescue panel and the one locked door stay put.
+	# reading room. Keep the whole rescue return and the one locked door.
 	slab("custody")
 	cut("corridor",128,-27.4,-24.6)
 	soffit(-27.4,-7.4,-24.,-7.4)
@@ -115,6 +115,7 @@ func fit(floor07: Node3D,building):
 	opened.sort()
 	opened.reverse()
 	for i in opened: plan.wall_segments.remove_at(i)
+	preload("res://scripts/campaign/wall_returns.gd").fit(halls)
 	for p in [Vector2(10.5,10),Vector2(12.8,10),Vector2(-25.75,-12),Vector2(-10,-22),Vector2(11,-23),Vector2(22,-23),Vector2(24,-28),Vector2(-7,-53.5)]:
 		plan.routes.append(Vector3(p.x,0,p.y))
 

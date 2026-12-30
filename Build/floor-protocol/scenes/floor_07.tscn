@@ -1,4 +1,4 @@
-[gd_scene load_steps=2503 format=4]
+[gd_scene load_steps=2461 format=4]
 
 [ext_resource type="PackedScene" path="res://scenes/facility_tasks.tscn" id="facility_tasks_v077"]
 [ext_resource type="Script" path="res://scripts/editable_floor.gd" id="1_piftm"]
@@ -1703,18 +1703,6 @@ size = Vector3(0.08, 2.6, 0.12)
 [sub_resource type="BoxMesh" id="BoxMesh_d0r4k"]
 size = Vector3(3.15, 0.08, 0.12)
 
-[sub_resource type="BoxMesh" id="BoxMesh_7lyph"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_btx6s"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_6o2mc"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_qby17"]
-size = Vector3(0.09, 0.09, 0.06)
-
 [sub_resource type="BoxMesh" id="BoxMesh_1ns6i"]
 size = Vector3(0.58, 0.58, 0.065)
 
@@ -1801,7 +1789,7 @@ blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_28vye")
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_nsqm5"]
-size = Vector3(0.3, 1.2, 1)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_mbqbf"]
 size = Vector3(0.16, 0.62, 0.62)
@@ -2094,18 +2082,6 @@ size = Vector3(2.8, 2.7, 0.12)
 [sub_resource type="BoxMesh" id="BoxMesh_yk2gx"]
 size = Vector3(0.025, 2.65, 0.02)
 
-[sub_resource type="BoxMesh" id="BoxMesh_kwoab"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_bgxb0"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_cmjy8"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_urtnm"]
-size = Vector3(0.09, 0.09, 0.06)
-
 [sub_resource type="BoxMesh" id="BoxMesh_c80av"]
 size = Vector3(0.85, 0.015, 0.09)
 
@@ -2128,7 +2104,7 @@ size = Vector3(0.075, 0.012, 1.5)
 size = Vector3(0.075, 0.012, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_1r5x5"]
-size = Vector3(1, 1.2, 0.3)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_cnth1"]
 size = Vector3(1.8000002, 3.2, 0.18)
@@ -3202,18 +3178,6 @@ size = Vector3(1.4, 0.98, 0.65)
 [sub_resource type="BoxShape3D" id="BoxShape3D_nvlgk"]
 size = Vector3(1.4, 0.98, 0.65)
 
-[sub_resource type="BoxMesh" id="BoxMesh_ps0rv"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_dhmr6"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_kyb5c"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_1fxaj"]
-size = Vector3(0.09, 0.09, 0.06)
-
 [sub_resource type="BoxMesh" id="BoxMesh_kgwp8"]
 size = Vector3(0.58, 0.58, 0.065)
 
@@ -3306,7 +3270,7 @@ shadow_mesh = SubResource("ArrayMesh_xaan1")
 size = Vector3(1.35, 0.9, 0.25)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wsqfl"]
-size = Vector3(1, 1.2, 0.3)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_c6npa"]
 size = Vector3(0.5, 0.45, 0.4)
@@ -3485,30 +3449,6 @@ radial_segments = 10
 [sub_resource type="BoxMesh" id="BoxMesh_xp2dt"]
 size = Vector3(0.7, 0.1, 0.9)
 
-[sub_resource type="BoxMesh" id="BoxMesh_frq8s"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_dj8da"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_t1iil"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_5sc28"]
-size = Vector3(0.09, 0.09, 0.06)
-
-[sub_resource type="BoxMesh" id="BoxMesh_4vlk5"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_180o6"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ns2ha"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_1ljdj"]
-size = Vector3(0.09, 0.09, 0.06)
-
 [sub_resource type="BoxMesh" id="BoxMesh_rp7j0"]
 size = Vector3(0.58, 0.58, 0.065)
 
@@ -3681,10 +3621,10 @@ blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_t2puq")
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_sgro2"]
-size = Vector3(1, 1.2, 0.3)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_oucdx"]
-size = Vector3(1, 1.2, 0.3)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_1uer6"]
 size = Vector3(0.62, 0.62, 0.16)
@@ -8577,28 +8517,10 @@ height = 0.24000001
 radial_segments = 10
 
 [sub_resource type="BoxMesh" id="BoxMesh_s24h0"]
-size = Vector3(1.1, 1.4, 0.3)
+size = Vector3(1.1, 2.1, 0.34)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_pmmqf"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_k10dm"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_a2wrs"]
-size = Vector3(0.09, 0.09, 0.06)
-
-[sub_resource type="BoxMesh" id="BoxMesh_7r5e1"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_m2eb7"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_kwxra"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_e102c"]
-size = Vector3(0.09, 0.09, 0.06)
+size = Vector3(1.1, 2.1, 0.34)
 
 [sub_resource type="BoxMesh" id="BoxMesh_xldfi"]
 size = Vector3(0.58, 0.58, 0.065)
@@ -8660,7 +8582,7 @@ size = Vector3(2.239626, 1.5500001, 1.4870617)
 size = Vector3(0.3, 1.2, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_m2th7"]
-size = Vector3(1, 1.2, 0.3)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_l6ufi"]
 size = Vector3(0.62, 0.62, 0.16)
@@ -9019,18 +8941,6 @@ bottom_radius = 0.012
 height = 0.24000001
 radial_segments = 10
 
-[sub_resource type="BoxMesh" id="BoxMesh_6thnp"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_shaoh"]
-size = Vector3(1.1, 1.4, 0.3)
-
-[sub_resource type="BoxMesh" id="BoxMesh_wi2j1"]
-size = Vector3(0.92, 0.82, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_dt2du"]
-size = Vector3(0.09, 0.09, 0.06)
-
 [sub_resource type="BoxMesh" id="BoxMesh_8jfi0"]
 size = Vector3(0.98, 2.18, 1.05)
 
@@ -9146,7 +9056,7 @@ size = Vector3(0.84827286, 0.9, 0.520663)
 size = Vector3(1.1968011, 0.97022355, 2.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_svac4"]
-size = Vector3(1, 1.2, 0.3)
+size = Vector3(1.04, 1.24, 0.24)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_4dosw"]
 size = Vector3(0.78, 1.6, 0.25)
@@ -9553,18 +9463,6 @@ size = Vector3(0.96, 2.2, 0.06)
 [sub_resource type="BoxMesh" id="BoxMesh_414qc"]
 size = Vector3(0.96, 0.06, 1.05)
 
-[sub_resource type="BoxMesh" id="BoxMesh_biuhs"]
-size = Vector3(1.3, 1.6, 0.42)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_cbioc"]
-size = Vector3(1.3, 1.6, 0.42)
-
-[sub_resource type="BoxMesh" id="BoxMesh_b401b"]
-size = Vector3(1.08, 0.92, 0.06)
-
-[sub_resource type="BoxMesh" id="BoxMesh_2r06d"]
-size = Vector3(0.12, 0.12, 0.025)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_y15nq"]
 size = Vector3(0.67, 0.5, 0.65)
 
@@ -9718,7 +9616,7 @@ rings = 2
 size = Vector3(0.78, 1.6, 0.25)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_r886h"]
-size = Vector3(1.1, 1.1, 0.22)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_wicyt"]
 size = Vector3(5.799999, 3.7, 0.18)
@@ -10017,18 +9915,6 @@ bottom_radius = 0.035
 height = 2.4
 radial_segments = 10
 
-[sub_resource type="BoxMesh" id="BoxMesh_0vrdp"]
-size = Vector3(1.3, 1.6, 0.42)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_q7c6l"]
-size = Vector3(1.3, 1.6, 0.42)
-
-[sub_resource type="BoxMesh" id="BoxMesh_2jjv5"]
-size = Vector3(1.08, 0.92, 0.06)
-
-[sub_resource type="BoxMesh" id="BoxMesh_lc45d"]
-size = Vector3(0.12, 0.12, 0.025)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_vp6pw"]
 size = Vector3(0.5, 0.5, 0.5)
 
@@ -10082,7 +9968,7 @@ size = Vector3(1.1968011, 0.97022355, 2.1)
 size = Vector3(1.1968011, 0.97022355, 2.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_74msr"]
-size = Vector3(1.1, 1.1, 0.22)
+size = Vector3(0.78, 0.94, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_f3hqt"]
 size = Vector3(3.7999992, 3.7, 0.18)
@@ -10797,18 +10683,6 @@ size = Vector3(0.96, 2.2, 0.06)
 [sub_resource type="BoxMesh" id="BoxMesh_8gsb2"]
 size = Vector3(0.96, 0.06, 1.05)
 
-[sub_resource type="BoxMesh" id="BoxMesh_p6l5k"]
-size = Vector3(1.3, 1.6, 0.42)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_t8aeq"]
-size = Vector3(1.3, 1.6, 0.42)
-
-[sub_resource type="BoxMesh" id="BoxMesh_es8do"]
-size = Vector3(1.08, 0.92, 0.06)
-
-[sub_resource type="BoxMesh" id="BoxMesh_bd1xq"]
-size = Vector3(0.12, 0.12, 0.025)
-
 [sub_resource type="BoxShape3D" id="BoxShape3D_dnxpk"]
 size = Vector3(0.5, 0.5, 0.5)
 
@@ -10932,7 +10806,7 @@ size = Vector2(4.3, 2.5)
 size = Vector3(0.78, 1.6, 0.25)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_7s67x"]
-size = Vector3(1.1, 1.1, 0.22)
+size = Vector3(1.1, 1.36, 0.38)
 
 [sub_resource type="Environment" id="Environment_3xgt6"]
 background_mode = 1
@@ -12968,11 +12842,6 @@ registry = {
 "order_note_5": NodePath("Areas/corridor/Signs/Label3D_066")
 },
 &"reception_spawn": NodePath("Areas/reception/Interactions/ReceptionSpawn"),
-&"relays": {
-"relay_office": NodePath("Areas/office/Props/MeshInstance3D_029"),
-"relay_pump": NodePath("Areas/pump/Props/MeshInstance3D_029"),
-"relay_ward": NodePath("Areas/ward/Props/MeshInstance3D_020")
-},
 &"surfaces": {
 "brick": SubResource("StandardMaterial3D_2ne6b"),
 "ceiling": SubResource("StandardMaterial3D_u46ss"),
@@ -12995,12 +12864,12 @@ registry = {
 },
 "charge": {
 "area": NodePath("Areas/security/Interactions/Area3D_001"),
-"position": Vector3(5.4, 1.3, -1.45),
+"position": Vector3(5.4, 1.52, -1.86),
 "title": "充电站 · 按住 E 充电"
 },
 "coffee": {
 "area": NodePath("Areas/lounge/Interactions/Area3D_000"),
-"position": Vector3(8.2, 1.3, 20.449999),
+"position": Vector3(8.2, 1.7, 20.86),
 "title": "咖啡机 · 恢复体力"
 },
 "door_archive": {
@@ -13175,7 +13044,7 @@ registry = {
 },
 "exit": {
 "area": NodePath("Areas/elevator/Interactions/Area3D_000"),
-"position": Vector3(2.35, 1.3, 19.38),
+"position": Vector3(2.35, 1.4, 19.86),
 "title": "电梯 · 长按 E 核验"
 },
 "hide_archive": {
@@ -13215,67 +13084,67 @@ registry = {
 },
 "medical_station": {
 "area": NodePath("Areas/medical/Interactions/Area3D_000"),
-"position": Vector3(10.2, 1.4, -35.43),
+"position": Vector3(10.2, 1.4, -35.79),
 "title": "急救站 · 按住 E 稳定身份"
 },
 "order_console_0": {
 "area": NodePath("Areas/power/Interactions/Area3D_002"),
-"position": Vector3(15, 1.5, -20.6),
+"position": Vector3(15, 1.5, -20.81),
 "title": "检修端 / 旁路信号"
 },
 "order_console_1": {
 "area": NodePath("Areas/security/Interactions/Area3D_003"),
-"position": Vector3(14.599999, 1.5, 3),
+"position": Vector3(14.81, 1.5, 3),
 "title": "检修端 / 安保频段"
 },
 "order_console_2": {
 "area": NodePath("Areas/reception/Interactions/Area3D_002"),
-"position": Vector3(-16.6, 1.5, 8),
+"position": Vector3(-16.81, 1.5, 8),
 "title": "检修端 / 接待电锁"
 },
 "order_console_3": {
 "area": NodePath("Areas/medical/Interactions/Area3D_003"),
-"position": Vector3(8, 1.5, -35.600002),
+"position": Vector3(5.7, 1.5, -35.81),
 "title": "检修端 / 医疗冷链"
 },
 "order_console_4": {
 "area": NodePath("Areas/supply/Interactions/Area3D_002"),
-"position": Vector3(24.6, 1.5, 7.8),
+"position": Vector3(24.81, 1.5, 7.8),
 "title": "检修端 / 物资通风"
 },
 "order_console_5": {
 "area": NodePath("Areas/archive/Interactions/Area3D_003"),
-"position": Vector3(-12.400001, 1.5, -14),
+"position": Vector3(-12.19, 1.5, -14),
 "title": "检修端 / 档案气压"
 },
 "order_note_0": {
 "area": NodePath("Areas/reception/Interactions/Area3D_001"),
-"position": Vector3(-15, 1.55, 2.35),
+"position": Vector3(-15.7, 1.55, 2.19),
 "title": "检修记录 / 旁路信号"
 },
 "order_note_1": {
 "area": NodePath("Areas/supply/Interactions/Area3D_001"),
-"position": Vector3(23.5, 1.55, 9.599999),
+"position": Vector3(23.5, 1.55, 9.81),
 "title": "检修记录 / 安保频段"
 },
 "order_note_2": {
 "area": NodePath("Areas/medical/Interactions/Area3D_002"),
-"position": Vector3(4, 1.55, -35.600002),
+"position": Vector3(4, 1.55, -35.81),
 "title": "检修记录 / 接待电锁"
 },
 "order_note_3": {
 "area": NodePath("Areas/lounge/Interactions/Area3D_002"),
-"position": Vector3(11, 1.55, 20.6),
+"position": Vector3(11, 1.55, 20.81),
 "title": "检修记录 / 医疗冷链"
 },
 "order_note_4": {
 "area": NodePath("Areas/archive/Interactions/Area3D_002"),
-"position": Vector3(-23.6, 1.55, -9),
+"position": Vector3(-23.81, 1.55, -9),
 "title": "检修记录 / 物资通风"
 },
 "order_note_5": {
 "area": NodePath("Areas/corridor/Interactions/Area3D_001"),
-"position": Vector3(-27.1, 1.55, -1.3),
+"position": Vector3(-27.21, 1.55, -0.94),
 "title": "检修记录 / 档案气压"
 },
 "power": {
@@ -13285,7 +13154,7 @@ registry = {
 },
 "radio": {
 "area": NodePath("Areas/lounge/Interactions/Area3D_001"),
-"position": Vector3(9.7, 1.3, 20.449999),
+"position": Vector3(9.7, 1.7, 20.86),
 "title": "广播 · 延迟诱导"
 },
 "reception": {
@@ -13295,22 +13164,22 @@ registry = {
 },
 "relay_office": {
 "area": NodePath("Areas/office/Interactions/Area3D_001"),
-"position": Vector3(-9, 1.4, -37.199997),
+"position": Vector3(-9, 1.4, -37.86),
 "title": "西区通信 · 按住 E 重启"
 },
 "relay_pump": {
 "area": NodePath("Areas/pump/Interactions/Area3D_001"),
-"position": Vector3(12, 1.4, -59.199997),
+"position": Vector3(12, 1.4, -59.72),
 "title": "泵房旁路 · 按住 E 重启"
 },
 "relay_ward": {
 "area": NodePath("Areas/ward/Interactions/Area3D_000"),
-"position": Vector3(23, 1.4, -45.199997),
+"position": Vector3(23, 1.4, -45.86),
 "title": "隔离区负压 · 按住 E 重启"
 },
 "rescue": {
 "area": NodePath("Areas/corridor/Interactions/Area3D_000"),
-"position": Vector3(-26.88, 1.3, -4.7),
+"position": Vector3(-27.26, 1.44, -5.14),
 "title": "身份复核 · 按住 E 解封"
 },
 "security": {
@@ -13395,7 +13264,7 @@ registry = {
 },
 "valve": {
 "area": NodePath("Areas/power/Interactions/Area3D_001"),
-"position": Vector3(12, 1.4, -20.33),
+"position": Vector3(12, 1.4, -20.86),
 "title": "冷却阀 · 按住 E 排障"
 }
 },
@@ -16111,29 +15980,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -16)
 material_override = SubResource("StandardMaterial3D_3vswm")
 mesh = SubResource("BoxMesh_d0r4k")
 
-[node name="MeshInstance3D_118" type="MeshInstance3D" parent="Areas/corridor/Props"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -27.15, 1.3, -4.7)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_7lyph")
-
-[node name="Baked_StaticBody3D_2759" type="StaticBody3D" parent="Areas/corridor/Props/MeshInstance3D_118"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2758" type="CollisionShape3D" parent="Areas/corridor/Props/MeshInstance3D_118/Baked_StaticBody3D_2759"]
-shape = SubResource("BoxShape3D_btx6s")
-
-[node name="MeshInstance3D_119" type="MeshInstance3D" parent="Areas/corridor/Props"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -26.98, 1.3, -4.7)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_6o2mc")
-
-[node name="MeshInstance3D_120" type="MeshInstance3D" parent="Areas/corridor/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.699999, 1.5, -4.7)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_qby17")
-
 [node name="MeshInstance3D_121" type="MeshInstance3D" parent="Areas/corridor/Props"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -27.2, 1.55, -1.3)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -27.31, 1.55, -0.94)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_1ns6i")
 
@@ -16442,7 +16290,7 @@ omni_shadow_mode = 0
 [node name="Interactions" type="Node3D" parent="Areas/corridor"]
 
 [node name="Area3D_000" type="Area3D" parent="Areas/corridor/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.88, 1.3, -4.7)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -27.26, 1.44, -5.14)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "rescue"
@@ -16451,7 +16299,7 @@ metadata/interaction = "rescue"
 shape = SubResource("BoxShape3D_nsqm5")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/corridor/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.1, 1.55, -1.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.21, 1.55, -0.94)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_note_5"
@@ -16980,15 +16828,6 @@ font = ExtResource("21_ag6wb")
 font_size = 26
 outline_size = 0
 
-[node name="Label3D_063" type="Label3D" parent="Areas/corridor/Signs"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -26.93, 1.8399999, -4.7)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "身份复核 · 按住 E 解封"
-font = ExtResource("21_ag6wb")
-font_size = 23
-outline_size = 0
-
 [node name="Label3D_064" type="Label3D" parent="Areas/corridor/Signs"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 2.65, -4.8)
 modulate = Color(0.7294118, 0.6392157, 0.5137255, 1)
@@ -17006,7 +16845,7 @@ font_size = 27
 outline_size = 0
 
 [node name="Label3D_066" type="Label3D" parent="Areas/corridor/Signs"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -27.155, 1.55, -1.3)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -27.265, 1.55, -0.94)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "06
@@ -17517,27 +17356,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 19.77)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_yk2gx")
 
-[node name="MeshInstance3D_011" type="MeshInstance3D" parent="Areas/elevator/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 2.35, 1.3, 19.65)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_kwoab")
-
-[node name="Baked_StaticBody3D_2519" type="StaticBody3D" parent="Areas/elevator/Props/MeshInstance3D_011"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2518" type="CollisionShape3D" parent="Areas/elevator/Props/MeshInstance3D_011/Baked_StaticBody3D_2519"]
-shape = SubResource("BoxShape3D_bgxb0")
-
-[node name="MeshInstance3D_012" type="MeshInstance3D" parent="Areas/elevator/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 2.35, 1.3, 19.48)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_cmjy8")
-
-[node name="MeshInstance3D_013" type="MeshInstance3D" parent="Areas/elevator/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 1.5, 19.449999)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_urtnm")
-
 [node name="haunted_tube_light_014" type="Node3D" parent="Areas/elevator/Props"]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 2.9, 2.8500001, 12.8)
 metadata/asset_key = "haunted/tube_light"
@@ -17605,7 +17423,7 @@ omni_shadow_mode = 0
 [node name="Interactions" type="Node3D" parent="Areas/elevator"]
 
 [node name="Area3D_000" type="Area3D" parent="Areas/elevator/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 1.3, 19.38)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.35, 1.4, 19.86)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "exit"
@@ -17630,15 +17448,6 @@ modulate = Color(0.654902, 0.5882353, 0.48235294, 1)
 text = "主大门  ·  按 E 抽拉开启"
 font = ExtResource("21_ag6wb")
 font_size = 17
-outline_size = 0
-
-[node name="Label3D_002" type="Label3D" parent="Areas/elevator/Signs"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 2.35, 1.8399999, 19.43)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "电梯 · 长按 E 核验"
-font = ExtResource("21_ag6wb")
-font_size = 23
 outline_size = 0
 
 [node name="reception" type="Node3D" parent="Areas"]
@@ -18351,12 +18160,12 @@ material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("BoxMesh_rul6a")
 
 [node name="MeshInstance3D_035" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.55, 2.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.7, 1.55, 2.09)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_y4tln")
 
 [node name="MeshInstance3D_036" type="MeshInstance3D" parent="Areas/reception/Props"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.7, 1.5, 8)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.91, 1.5, 8)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_b7weq")
 
@@ -18539,7 +18348,7 @@ metadata/interaction = "reception"
 shape = SubResource("BoxShape3D_mjclx")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/reception/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.55, 2.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.7, 1.55, 2.19)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_note_0"
@@ -18548,7 +18357,7 @@ metadata/interaction = "order_note_0"
 shape = SubResource("BoxShape3D_sk5uh")
 
 [node name="Area3D_002" type="Area3D" parent="Areas/reception/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.6, 1.5, 8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.81, 1.5, 8)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_console_2"
@@ -18647,7 +18456,7 @@ font_size = 27
 outline_size = 0
 
 [node name="Label3D_013" type="Label3D" parent="Areas/reception/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.55, 2.295)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.7, 1.55, 2.135)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "01
@@ -18657,7 +18466,7 @@ font_size = 25
 outline_size = 0
 
 [node name="Label3D_014" type="Label3D" parent="Areas/reception/Signs"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.655, 1.5, 8)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -16.865, 1.5, 8)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "03
@@ -19184,29 +18993,8 @@ collision_mask = 2
 [node name="Baked_CollisionShape3D_2575" type="CollisionShape3D" parent="Areas/security/Props/MeshInstance3D_014/Baked_StaticBody3D_2576"]
 shape = SubResource("BoxShape3D_nvlgk")
 
-[node name="MeshInstance3D_015" type="MeshInstance3D" parent="Areas/security/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.3, -1.72)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_ps0rv")
-
-[node name="Baked_StaticBody3D_2581" type="StaticBody3D" parent="Areas/security/Props/MeshInstance3D_015"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2580" type="CollisionShape3D" parent="Areas/security/Props/MeshInstance3D_015/Baked_StaticBody3D_2581"]
-shape = SubResource("BoxShape3D_dhmr6")
-
-[node name="MeshInstance3D_016" type="MeshInstance3D" parent="Areas/security/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.3, -1.5500001)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_kyb5c")
-
-[node name="MeshInstance3D_017" type="MeshInstance3D" parent="Areas/security/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 1.5, -1.52)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_1fxaj")
-
 [node name="MeshInstance3D_018" type="MeshInstance3D" parent="Areas/security/Props"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 14.7, 1.5, 3)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 14.91, 1.5, 3)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_kgwp8")
 
@@ -19329,7 +19117,7 @@ metadata/interaction = "security"
 shape = SubResource("BoxShape3D_4urtg")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/security/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.3, -1.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.52, -1.86)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "charge"
@@ -19347,7 +19135,7 @@ metadata/interaction = "emf"
 shape = SubResource("BoxShape3D_c6npa")
 
 [node name="Area3D_003" type="Area3D" parent="Areas/security/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.599999, 1.5, 3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.81, 1.5, 3)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_console_1"
@@ -19357,17 +19145,8 @@ shape = SubResource("BoxShape3D_tskaw")
 
 [node name="Signs" type="Node3D" parent="Areas/security"]
 
-[node name="Label3D_000" type="Label3D" parent="Areas/security/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.8399999, -1.5)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "充电站 · 按住 E 充电"
-font = ExtResource("21_ag6wb")
-font_size = 23
-outline_size = 0
-
 [node name="Label3D_001" type="Label3D" parent="Areas/security/Signs"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 14.655, 1.5, 3)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 14.865, 1.5, 3)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "02
@@ -19682,50 +19461,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.55, 0.95, 17)
 material_override = SubResource("StandardMaterial3D_ryjr6")
 mesh = SubResource("BoxMesh_xp2dt")
 
-[node name="MeshInstance3D_011" type="MeshInstance3D" parent="Areas/lounge/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 8.2, 1.3, 20.72)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_frq8s")
-
-[node name="Baked_StaticBody3D_2598" type="StaticBody3D" parent="Areas/lounge/Props/MeshInstance3D_011"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2597" type="CollisionShape3D" parent="Areas/lounge/Props/MeshInstance3D_011/Baked_StaticBody3D_2598"]
-shape = SubResource("BoxShape3D_dj8da")
-
-[node name="MeshInstance3D_012" type="MeshInstance3D" parent="Areas/lounge/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 8.2, 1.3, 20.55)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_t1iil")
-
-[node name="MeshInstance3D_013" type="MeshInstance3D" parent="Areas/lounge/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.45, 1.5, 20.519999)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_5sc28")
-
-[node name="MeshInstance3D_014" type="MeshInstance3D" parent="Areas/lounge/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 9.7, 1.3, 20.72)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_4vlk5")
-
-[node name="Baked_StaticBody3D_2606" type="StaticBody3D" parent="Areas/lounge/Props/MeshInstance3D_014"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2605" type="CollisionShape3D" parent="Areas/lounge/Props/MeshInstance3D_014/Baked_StaticBody3D_2606"]
-shape = SubResource("BoxShape3D_180o6")
-
-[node name="MeshInstance3D_015" type="MeshInstance3D" parent="Areas/lounge/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 9.7, 1.3, 20.55)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_ns2ha")
-
-[node name="MeshInstance3D_016" type="MeshInstance3D" parent="Areas/lounge/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.95, 1.5, 20.519999)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_1ljdj")
-
 [node name="MeshInstance3D_017" type="MeshInstance3D" parent="Areas/lounge/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 11, 1.55, 20.7)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 11, 1.55, 20.91)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_rp7j0")
 
@@ -19883,7 +19620,7 @@ omni_shadow_mode = 0
 [node name="Interactions" type="Node3D" parent="Areas/lounge"]
 
 [node name="Area3D_000" type="Area3D" parent="Areas/lounge/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 1.3, 20.449999)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8.2, 1.7, 20.86)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "coffee"
@@ -19892,7 +19629,7 @@ metadata/interaction = "coffee"
 shape = SubResource("BoxShape3D_sgro2")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/lounge/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.7, 1.3, 20.449999)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.7, 1.7, 20.86)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "radio"
@@ -19901,7 +19638,7 @@ metadata/interaction = "radio"
 shape = SubResource("BoxShape3D_oucdx")
 
 [node name="Area3D_002" type="Area3D" parent="Areas/lounge/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.55, 20.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.55, 20.81)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_note_3"
@@ -19911,26 +19648,8 @@ shape = SubResource("BoxShape3D_1uer6")
 
 [node name="Signs" type="Node3D" parent="Areas/lounge"]
 
-[node name="Label3D_000" type="Label3D" parent="Areas/lounge/Signs"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 8.2, 1.8399999, 20.5)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "咖啡机 · 恢复体力"
-font = ExtResource("21_ag6wb")
-font_size = 23
-outline_size = 0
-
-[node name="Label3D_001" type="Label3D" parent="Areas/lounge/Signs"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 9.7, 1.8399999, 20.5)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "广播 · 延迟诱导"
-font = ExtResource("21_ag6wb")
-font_size = 23
-outline_size = 0
-
 [node name="Label3D_002" type="Label3D" parent="Areas/lounge/Signs"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 11, 1.55, 20.655)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 11, 1.55, 20.865)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "04
@@ -20446,12 +20165,12 @@ material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_nvo72")
 
 [node name="MeshInstance3D_021" type="MeshInstance3D" parent="Areas/supply/Props"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 23.5, 1.55, 9.7)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 23.5, 1.55, 9.91)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_4o4ye")
 
 [node name="MeshInstance3D_022" type="MeshInstance3D" parent="Areas/supply/Props"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.7, 1.5, 7.8)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.91, 1.5, 7.8)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_fvgr1")
 
@@ -20601,7 +20320,7 @@ metadata/interaction = "hide_supply"
 shape = SubResource("BoxShape3D_jieyv")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/supply/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.5, 1.55, 9.599999)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.5, 1.55, 9.81)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_note_1"
@@ -20610,7 +20329,7 @@ metadata/interaction = "order_note_1"
 shape = SubResource("BoxShape3D_27emx")
 
 [node name="Area3D_002" type="Area3D" parent="Areas/supply/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.6, 1.5, 7.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.81, 1.5, 7.8)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_console_4"
@@ -20630,7 +20349,7 @@ font_size = 25
 outline_size = 0
 
 [node name="Label3D_001" type="Label3D" parent="Areas/supply/Signs"]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 23.5, 1.55, 9.655)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 23.5, 1.55, 9.865)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "02
@@ -20640,7 +20359,7 @@ font_size = 25
 outline_size = 0
 
 [node name="Label3D_002" type="Label3D" parent="Areas/supply/Signs"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.655, 1.5, 7.8)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.865, 1.5, 7.8)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "05
@@ -23788,12 +23507,12 @@ material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_dhw5y")
 
 [node name="MeshInstance3D_030" type="MeshInstance3D" parent="Areas/archive/Props"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -23.7, 1.55, -9)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -23.91, 1.55, -9)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_va5hh")
 
 [node name="MeshInstance3D_031" type="MeshInstance3D" parent="Areas/archive/Props"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -12.3, 1.5, -14)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -12.09, 1.5, -14)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_blgbu")
 
@@ -23944,7 +23663,7 @@ metadata/interaction = "hide_archive"
 shape = SubResource("BoxShape3D_nghqi")
 
 [node name="Area3D_002" type="Area3D" parent="Areas/archive/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.6, 1.55, -9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.81, 1.55, -9)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_note_4"
@@ -23953,7 +23672,7 @@ metadata/interaction = "order_note_4"
 shape = SubResource("BoxShape3D_55i57")
 
 [node name="Area3D_003" type="Area3D" parent="Areas/archive/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.400001, 1.5, -14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.19, 1.5, -14)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_console_5"
@@ -23973,7 +23692,7 @@ font_size = 25
 outline_size = 0
 
 [node name="Label3D_001" type="Label3D" parent="Areas/archive/Signs"]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -23.655, 1.55, -9)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -23.865, 1.55, -9)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "05
@@ -23983,7 +23702,7 @@ font_size = 25
 outline_size = 0
 
 [node name="Label3D_002" type="Label3D" parent="Areas/archive/Signs"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -12.345, 1.5, -14)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -12.135, 1.5, -14)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "06
@@ -24974,7 +24693,7 @@ material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("CylinderMesh_kxovo")
 
 [node name="MeshInstance3D_014" type="MeshInstance3D" parent="Areas/power/Props"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.5, 1.4, -16)
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.5, 1.05, -16)
 material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("BoxMesh_s24h0")
 
@@ -24984,39 +24703,8 @@ collision_mask = 2
 [node name="Baked_CollisionShape3D_2774" type="CollisionShape3D" parent="Areas/power/Props/MeshInstance3D_014/Baked_StaticBody3D_2775"]
 shape = SubResource("BoxShape3D_pmmqf")
 
-[node name="MeshInstance3D_015" type="MeshInstance3D" parent="Areas/power/Props"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.33, 1.4, -16)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_k10dm")
-
-[node name="MeshInstance3D_016" type="MeshInstance3D" parent="Areas/power/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.55, 1.6, -16)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_a2wrs")
-
-[node name="MeshInstance3D_017" type="MeshInstance3D" parent="Areas/power/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -20.6)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_7r5e1")
-
-[node name="Baked_StaticBody3D_2783" type="StaticBody3D" parent="Areas/power/Props/MeshInstance3D_017"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2782" type="CollisionShape3D" parent="Areas/power/Props/MeshInstance3D_017/Baked_StaticBody3D_2783"]
-shape = SubResource("BoxShape3D_m2eb7")
-
-[node name="MeshInstance3D_018" type="MeshInstance3D" parent="Areas/power/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -20.43)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_kwxra")
-
-[node name="MeshInstance3D_019" type="MeshInstance3D" parent="Areas/power/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.25, 1.6, -20.4)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_e102c")
-
 [node name="MeshInstance3D_020" type="MeshInstance3D" parent="Areas/power/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.5, -20.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.5, -20.91)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_xldfi")
 
@@ -25212,7 +24900,7 @@ metadata/interaction = "power"
 shape = SubResource("BoxShape3D_3pw05")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/power/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -20.33)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -20.86)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "valve"
@@ -25221,7 +24909,7 @@ metadata/interaction = "valve"
 shape = SubResource("BoxShape3D_m2th7")
 
 [node name="Area3D_002" type="Area3D" parent="Areas/power/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.5, -20.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.5, -20.81)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_console_0"
@@ -25231,26 +24919,8 @@ shape = SubResource("BoxShape3D_l6ufi")
 
 [node name="Signs" type="Node3D" parent="Areas/power"]
 
-[node name="Label3D_000" type="Label3D" parent="Areas/power/Signs"]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 24.28, 1.94, -16)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "配电盘 · 校准回路"
-font = ExtResource("21_ag6wb")
-font_size = 23
-outline_size = 0
-
-[node name="Label3D_001" type="Label3D" parent="Areas/power/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.94, -20.380001)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "冷却阀 · 按住 E 排障"
-font = ExtResource("21_ag6wb")
-font_size = 23
-outline_size = 0
-
 [node name="Label3D_002" type="Label3D" parent="Areas/power/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.5, -20.655)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.5, -20.865)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "01
@@ -25872,27 +25542,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.85, 3.08, -28.8)
 material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("CylinderMesh_emcc1")
 
-[node name="MeshInstance3D_014" type="MeshInstance3D" parent="Areas/medical/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.4, -35.7)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_6thnp")
-
-[node name="Baked_StaticBody3D_2801" type="StaticBody3D" parent="Areas/medical/Props/MeshInstance3D_014"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_2800" type="CollisionShape3D" parent="Areas/medical/Props/MeshInstance3D_014/Baked_StaticBody3D_2801"]
-shape = SubResource("BoxShape3D_shaoh")
-
-[node name="MeshInstance3D_015" type="MeshInstance3D" parent="Areas/medical/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.4, -35.530003)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_wi2j1")
-
-[node name="MeshInstance3D_016" type="MeshInstance3D" parent="Areas/medical/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.45, 1.6, -35.5)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_dt2du")
-
 [node name="MeshInstance3D_017" type="MeshInstance3D" parent="Areas/medical/Props"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.09, -27.1)
 visible = false
@@ -25926,12 +25575,12 @@ material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_df2vq")
 
 [node name="MeshInstance3D_026" type="MeshInstance3D" parent="Areas/medical/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.55, -35.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.55, -35.91)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_c7vfq")
 
 [node name="MeshInstance3D_027" type="MeshInstance3D" parent="Areas/medical/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -35.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7, 1.5, -35.91)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_h1ntf")
 
@@ -26085,7 +25734,7 @@ omni_shadow_mode = 0
 [node name="Interactions" type="Node3D" parent="Areas/medical"]
 
 [node name="Area3D_000" type="Area3D" parent="Areas/medical/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.4, -35.43)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.4, -35.79)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "medical_station"
@@ -26103,7 +25752,7 @@ metadata/interaction = "hide_medical"
 shape = SubResource("BoxShape3D_4dosw")
 
 [node name="Area3D_002" type="Area3D" parent="Areas/medical/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.55, -35.600002)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.55, -35.81)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_note_2"
@@ -26112,7 +25761,7 @@ metadata/interaction = "order_note_2"
 shape = SubResource("BoxShape3D_ahxa8")
 
 [node name="Area3D_003" type="Area3D" parent="Areas/medical/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -35.600002)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7, 1.5, -35.81)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "order_console_3"
@@ -26121,15 +25770,6 @@ metadata/interaction = "order_console_3"
 shape = SubResource("BoxShape3D_imylx")
 
 [node name="Signs" type="Node3D" parent="Areas/medical"]
-
-[node name="Label3D_000" type="Label3D" parent="Areas/medical/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, 1.94, -35.48)
-pixel_size = 0.004
-modulate = Color(0.8117647, 0.73333335, 0.5647059, 1)
-text = "急救站 · 按住 E 稳定身份"
-font = ExtResource("21_ag6wb")
-font_size = 23
-outline_size = 0
 
 [node name="Label3D_001" type="Label3D" parent="Areas/medical/Signs"]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 11, 2.38, -27.66)
@@ -26141,7 +25781,7 @@ font_size = 25
 outline_size = 0
 
 [node name="Label3D_002" type="Label3D" parent="Areas/medical/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.55, -35.655003)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.55, -35.865)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "03
@@ -26151,7 +25791,7 @@ font_size = 25
 outline_size = 0
 
 [node name="Label3D_003" type="Label3D" parent="Areas/medical/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -35.655003)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7, 1.5, -35.865)
 pixel_size = 0.0045
 modulate = Color(0.7137255, 0.7137255, 0.6117647, 1)
 text = "04
@@ -26905,27 +26545,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.5, 2.17, -26)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_414qc")
 
-[node name="MeshInstance3D_027" type="MeshInstance3D" parent="Areas/office/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.4, -37.6)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_biuhs")
-
-[node name="Baked_StaticBody3D_3055" type="StaticBody3D" parent="Areas/office/Props/MeshInstance3D_027"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_3054" type="CollisionShape3D" parent="Areas/office/Props/MeshInstance3D_027/Baked_StaticBody3D_3055"]
-shape = SubResource("BoxShape3D_cbioc")
-
-[node name="MeshInstance3D_028" type="MeshInstance3D" parent="Areas/office/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.4499999, -37.37)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_b401b")
-
-[node name="MeshInstance3D_029" type="MeshInstance3D" parent="Areas/office/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.64, 1.72, -37.32)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_2r06d")
-
 [node name="Supply_supply_8" type="Node3D" parent="Areas/office/Props"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19, 0, -27)
 
@@ -27078,7 +26697,7 @@ metadata/interaction = "hide_office"
 shape = SubResource("BoxShape3D_13uoe")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/office/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.4, -37.199997)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.4, -37.86)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "relay_office"
@@ -27095,15 +26714,6 @@ modulate = Color(0.7529412, 0.74509805, 0.6313726, 1)
 text = "静 默 更 衣 柜"
 font = ExtResource("21_ag6wb")
 font_size = 25
-outline_size = 0
-
-[node name="Label3D_001" type="Label3D" parent="Areas/office/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 2.33, -37.35)
-pixel_size = 0.006
-modulate = Color(0.8509804, 0.76862746, 0.5686275, 1)
-text = "西区通信"
-font = ExtResource("21_ag6wb")
-font_size = 28
 outline_size = 0
 
 [node name="ward" type="Node3D" parent="Areas"]
@@ -27593,27 +27203,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.8, 1.2, -36.7)
 material_override = SubResource("StandardMaterial3D_3htkv")
 mesh = SubResource("CylinderMesh_tmmqr")
 
-[node name="MeshInstance3D_018" type="MeshInstance3D" parent="Areas/ward/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 1.4, -45.6)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_0vrdp")
-
-[node name="Baked_StaticBody3D_3063" type="StaticBody3D" parent="Areas/ward/Props/MeshInstance3D_018"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_3062" type="CollisionShape3D" parent="Areas/ward/Props/MeshInstance3D_018/Baked_StaticBody3D_3063"]
-shape = SubResource("BoxShape3D_q7c6l")
-
-[node name="MeshInstance3D_019" type="MeshInstance3D" parent="Areas/ward/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 1.4499999, -45.37)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_2jjv5")
-
-[node name="MeshInstance3D_020" type="MeshInstance3D" parent="Areas/ward/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.36, 1.72, -45.32)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_lc45d")
-
 [node name="Supply_tape_3" type="Node3D" parent="Areas/ward/Props"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0, -44)
 
@@ -27793,7 +27382,7 @@ omni_shadow_mode = 0
 [node name="Interactions" type="Node3D" parent="Areas/ward"]
 
 [node name="Area3D_000" type="Area3D" parent="Areas/ward/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 1.4, -45.199997)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 1.4, -45.86)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "relay_ward"
@@ -27802,15 +27391,6 @@ metadata/interaction = "relay_ward"
 shape = SubResource("BoxShape3D_74msr")
 
 [node name="Signs" type="Node3D" parent="Areas/ward"]
-
-[node name="Label3D_000" type="Label3D" parent="Areas/ward/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23, 2.33, -45.35)
-pixel_size = 0.006
-modulate = Color(0.8509804, 0.76862746, 0.5686275, 1)
-text = "隔离区负压"
-font = ExtResource("21_ag6wb")
-font_size = 28
-outline_size = 0
 
 [node name="dense" type="Node3D" parent="Areas"]
 
@@ -30002,27 +29582,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.17, -47)
 material_override = SubResource("StandardMaterial3D_nqdah")
 mesh = SubResource("BoxMesh_8gsb2")
 
-[node name="MeshInstance3D_027" type="MeshInstance3D" parent="Areas/pump/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -59.6)
-material_override = SubResource("StandardMaterial3D_3htkv")
-mesh = SubResource("BoxMesh_p6l5k")
-
-[node name="Baked_StaticBody3D_3071" type="StaticBody3D" parent="Areas/pump/Props/MeshInstance3D_027"]
-collision_mask = 2
-
-[node name="Baked_CollisionShape3D_3070" type="CollisionShape3D" parent="Areas/pump/Props/MeshInstance3D_027/Baked_StaticBody3D_3071"]
-shape = SubResource("BoxShape3D_t8aeq")
-
-[node name="MeshInstance3D_028" type="MeshInstance3D" parent="Areas/pump/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4499999, -59.37)
-material_override = SubResource("StandardMaterial3D_nqdah")
-mesh = SubResource("BoxMesh_es8do")
-
-[node name="MeshInstance3D_029" type="MeshInstance3D" parent="Areas/pump/Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.36, 1.72, -59.32)
-material_override = SubResource("StandardMaterial3D_3vswm")
-mesh = SubResource("BoxMesh_bd1xq")
-
 [node name="Supply_tape_4" type="Node3D" parent="Areas/pump/Props"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 0, -58)
 
@@ -30223,7 +29782,7 @@ metadata/interaction = "hide_pump"
 shape = SubResource("BoxShape3D_g3yr4")
 
 [node name="Area3D_001" type="Area3D" parent="Areas/pump/Interactions"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -59.199997)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.4, -59.72)
 collision_layer = 4
 collision_mask = 0
 metadata/interaction = "relay_pump"
@@ -30240,15 +29799,6 @@ modulate = Color(0.7529412, 0.74509805, 0.6313726, 1)
 text = "静 默 更 衣 柜"
 font = ExtResource("21_ag6wb")
 font_size = 25
-outline_size = 0
-
-[node name="Label3D_001" type="Label3D" parent="Areas/pump/Signs"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 2.33, -59.35)
-pixel_size = 0.006
-modulate = Color(0.8509804, 0.76862746, 0.5686275, 1)
-text = "泵房旁路"
-font = ExtResource("21_ag6wb")
-font_size = 28
 outline_size = 0
 
 [node name="Atmosphere" type="WorldEnvironment" parent="."]

@@ -31,7 +31,6 @@ static func install_steps(map: Node3D,frames: Array) -> Array:
 	jobs.append(world.imprint.filing.upstairs.bind(map,world))
 	jobs.append(world.imprint.staff.install.bind(map,world))
 	jobs.append(world.imprint.copies.desks.bind(map,world))
-	jobs.append(_retire_labels.bind(map))
 	return jobs
 
 static func _build_bay(map: Node3D,floor_root: Node3D,key: String,materials: Dictionary):
@@ -44,12 +43,6 @@ static func _build_bay(map: Node3D,floor_root: Node3D,key: String,materials: Dic
 		"Lounge": bay.lounge()
 		_: bay.fabricate(key)
 	bay.finish()
-
-static func _retire_labels(map: Node3D):
-	# Retire the three freestanding instructions under the new fascia.
-	for tag in map.find_children("*","Label3D",true,false):
-		for at in [Vector3(8.2,1.84,20.5),Vector3(9.7,1.84,20.5),Vector3(5.4,1.84,-1.5)]:
-			if tag.position.distance_to(at)<.01: tag.hide()
 
 # Saves predating the partitions may resume in a wall or behind the
 # locked admissions window. Cache local footprints while binding, not
@@ -170,20 +163,22 @@ func guard():
 	for x in [.98,1.332]: box(Vector3(x,.928,-.096),Vector3(.063,.064,.299),ALLOY,BRUSH)
 	box_light(Vector3(0,2.66,-.074),2.672)
 	task_light(room,Vector3(9.,2.55,2.628),3.1,.94,false)
-	# Battery test bank on the north wall. The old red pilot stays live.
+	# A contact dock below the inset display; every socket terminates in
+	# the dielectric pad. The adjacent battery bank returns to the wall.
 	locate(Vector3(5.4,0,-1.72))
 	counter(Vector3(.537,0,.189),3.154,.827,.765,NAVY)
 	solid(Vector3(.537,.414,.189),Vector3(3.154,.828,.764),"counter")
-	box(Vector3(0,1.434,.189),Vector3(1.127,1.171,.201),OXIDE,GLAZED)
-	plaque(Vector3(.436,2.199,.111),1.573,"DC充电/检测",.286)
-	for x in [-.229,.229]:
-		dial(Vector3(x,1.716,.285),.171,.406+x*4.)
-		for side in [-1,1]:
-			var end=Vector3(x+.081*side,1.386,.3)
-			rod(end,end+Vector3.BACK*.054,.048,CLAY if side<0 else RUBBER)
-			tube([end+Vector3.BACK*.042,end+Vector3(.03,.0,.113),end+Vector3(.048*side,-.341,.172),end+Vector3(0,-.467,.021)],.011,CLAY if side<0 else INK,PAINT)
-	box(Vector3(1.367,1.432,.054),Vector3(1.452,1.248,.34),OXIDE,BRUSH)
-	solid(Vector3(1.367,1.432,.054),Vector3(1.452,1.248,.34),"wall")
+	soft(Vector3(0,.8595,.078),Vector3(.732,.068,.49),.045,OXIDE,GLAZED)
+	soft(Vector3(0,.893,.078),Vector3(.63,.016,.384),.029,RUBBER)
+	for side in [-1,1]:
+		var x=side*.187
+		soft(Vector3(x,.907,.065),Vector3(.226,.023,.31),.024,ALLOY,BRUSH)
+		soft(Vector3(x,.921,.065),Vector3(.19,.013,.282),.019,OXIDE,GLAZED)
+		for i in 4:
+			box(Vector3(x+.027*(i-1.5),.928,-.015),Vector3(.013,.004,.065),BRASS,BRUSH)
+		box(Vector3(x,.935,.189),Vector3(.16,.034,.023),NAVY)
+	box(Vector3(1.367,1.432,.016),Vector3(1.452,1.248,.419),OXIDE,BRUSH)
+	solid(Vector3(1.367,1.432,.016),Vector3(1.452,1.248,.419),"wall")
 	for j in 2:
 		for i in 4:
 			var at=Vector3(.86+i*.34,1.149+j*.55,.307)
@@ -206,31 +201,26 @@ func lounge():
 	box(Vector3(0,2.34,.157),Vector3(3.277,.111,.718),KRAFT,WOOD)
 	box(Vector3(0,2.266,.388),Vector3(3.03,.041,.068),MILK,STRIP)
 	task_light(room,Vector3(9.,2.184,20.115),2.811,1.344)
-	locate(Vector3(8.2,0,20.72),PI)
-	soft(Vector3(0,1.414,.208),Vector3(1.099,1.139,.22),.048,Color("93492e"),GLAZED)
-	plaque(Vector3(0,1.876,.327),1.057,"A热咖啡",.184)
-	soft(Vector3(-.118,1.245,.322),Vector3(.661,.66,.099),.043,OXIDE)
-	rod(Vector3(-.127,1.395,.442),Vector3(-.127,1.607,.442),.034,ALLOY,BRUSH)
-	soft(Vector3(-.119,1.574,.424),Vector3(.57,.147,.247),.054,MILK,GLAZED)
-	tray(Vector3(-.119,.926,.453),.639,.318,ALLOY)
-	for i in 10: box(Vector3(-.357+i*.053,.948,.447),Vector3(.012,.013,.217),INK)
-	mug(Vector3(-.127,.952,.477),IVORY)
-	dial(Vector3(.324,1.554,.31),.132,-.66)
-	for j in 3:
-		var at=Vector3(.342,1.263-j*.126,.31)
-		rod(at,at+Vector3.BACK*.041,.048,CLAY if j==0 else MILK,GLAZED)
-	for x in [.667,-.67]: flask(Vector3(x,.841,.447),MILK,1.266,true)
-	locate(Vector3(9.7,0,20.72),PI)
-	box(Vector3(0,1.413,.188),Vector3(1.118,1.199,.211),NAVY,SHEET)
-	plaque(Vector3(0,1.889,.302),1.039,"B区内广播",.181)
-	for j in 11: box(Vector3(-.182,1.268+j*.041,.302),Vector3(.569,.019,.023),RUBBER)
-	dial(Vector3(.254,1.515,.298),.168,.153)
-	for x in [-.387,-.194,.0,.193,.386]:
-		rod(Vector3(x,1.109,.294),Vector3(x,1.109,.359),.063,ALLOY,BRUSH)
-		box(Vector3(x,1.137,.36),Vector3(.011,.054,.009),INK)
-	soft(Vector3(-.314,.888,.453),Vector3(.271,.088,.216),.031,OXIDE)
-	tube([Vector3(-.329,.916,.413),Vector3(-.357,1.215,.476),Vector3(-.304,1.406,.562)],.015,ALLOY,BRUSH)
-	rod(Vector3(-.318,1.354,.538),Vector3(-.286,1.458,.596),.057,INK)
+	# The service face is flush; the spout has to reach the actual cup.
+	# Seat the grate on the worktop, with its rear lip under the feed.
+	locate(Vector3(8.2,0,20.91),PI)
+	soft(Vector3(0,1.034,.017),Vector3(.655,.401,.081),.025,OXIDE,GLAZED)
+	soft(Vector3(0,1.18,.208),Vector3(.482,.103,.416),.032,ALLOY,BRUSH)
+	soft(Vector3(0,1.144,.218),Vector3(.423,.051,.345),.024,NAVY)
+	rod(Vector3(0,1.066,.311),Vector3(0,1.144,.311),.035,ALLOY,BRUSH)
+	rod(Vector3(0,1.062,.311),Vector3(0,1.08,.311),.043,RUBBER)
+	tray(Vector3(0,.839,.308),.645,.47,ALLOY)
+	for i in 11: box(Vector3((i-5)*.052,.862,.308),Vector3(.025,.012,.384),INK)
+	mug(Vector3(0,.868,.311),IVORY)
+	for x in [.55,-.55]: flask(Vector3(x,.839,.407),MILK,1.266,true)
+	locate(Vector3(9.7,0,20.91),PI)
+	# Flush speaker grille and a table microphone in its wired stand.
+	soft(Vector3(0,1.068,.01),Vector3(.758,.297,.061),.022,NAVY,SHEET)
+	for i in 8: box(Vector3(0,.981+i*.025,.04),Vector3(.644,.012,.013),RUBBER)
+	soft(Vector3(.074,.882,.45),Vector3(.307,.087,.247),.031,OXIDE)
+	tube([Vector3(.074,.896,.403),Vector3(.074,1.085,.457),Vector3(.158,1.185,.546)],.014,ALLOY,BRUSH)
+	rod(Vector3(.141,1.167,.528),Vector3(.201,1.24,.611),.046,INK)
+	tube([Vector3(.081,.877,.341),Vector3(.082,.851,.307),Vector3(.253,.851,.137),Vector3(.253,.851,0)],.009,RUBBER,PAINT)
 	# The desk phone sits on a wired end unit, at the height of its cradle.
 	locate(Vector3(11.877,0,17.1),PI)
 	counter(Vector3.ZERO,.681,.85,.932,Color("775339"))

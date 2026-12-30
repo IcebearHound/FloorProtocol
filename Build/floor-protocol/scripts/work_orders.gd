@@ -11,8 +11,9 @@ const Physical=preload("res://scripts/campaign/physical_items.gd")
 const NAMES=["旁路信号", "安保频段", "接待电锁", "医疗冷链", "物资通风", "档案气压"]
 const ROOMS=["配电室", "安保室", "接待处", "医务室", "设备间", "档案室"]
 const NOTE_ROOMS=["接待处", "设备间", "医务室", "休息室", "档案室", "待核验室门外"]
-const NOTES=[Vector3(-15,1.55,2.25),Vector3(23.5,1.55,9.7),Vector3(4,1.55,-35.7),Vector3(11,1.55,20.7),Vector3(-23.7,1.55,-9),Vector3(-27.2,1.55,-1.3)]
-const CONSOLES=[Vector3(15,1.5,-20.7),Vector3(14.7,1.5,3),Vector3(-16.7,1.5,8),Vector3(5.7,1.5,-35.7),Vector3(24.7,1.5,7.8),Vector3(-12.3,1.5,-14)]
+# Finished wall faces. The first and last slips clear the entire door return.
+const NOTES=[Vector3(-15.7,1.55,2.09),Vector3(23.5,1.55,9.91),Vector3(4,1.55,-35.91),Vector3(11,1.55,20.91),Vector3(-23.91,1.55,-9),Vector3(-27.31,1.55,-.94)]
+const CONSOLES=[Vector3(15,1.5,-20.91),Vector3(14.91,1.5,3),Vector3(-16.91,1.5,8),Vector3(5.7,1.5,-35.91),Vector3(24.91,1.5,7.8),Vector3(-12.09,1.5,-14)]
 const NOTE_ROT=[0.0,PI,0.0,PI,PI/2,PI/2]
 const CONSOLE_ROT=[0.0,-PI/2,PI/2,0.0,-PI/2,-PI/2]
 
@@ -23,7 +24,9 @@ func build():
 		return
 	for i in range(6):
 		for kind in ["note","console"]:
-			var pos=Levels.place(NOTES[i] if kind=="note" else CONSOLES[i])
+			# The survey is flat. Baked department transforms supply the
+			# elevation once, together with the wall and the interaction.
+			var pos=NOTES[i] if kind=="note" else CONSOLES[i]
 			var rotation=NOTE_ROT[i] if kind=="note" else CONSOLE_ROT[i]
 			var normal=Vector3(sin(rotation),0,cos(rotation))
 			var panel=game.world.box(pos,Vector3(.58,.58,.065),game.world.mats.black)

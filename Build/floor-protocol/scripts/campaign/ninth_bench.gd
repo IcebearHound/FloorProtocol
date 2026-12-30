@@ -94,7 +94,7 @@ func build(g,switches: Dictionary):
 	receipt.material.emission_energy_multiplier=.42
 	for i in Clock.NOTES.size():
 		var key=Clock.NOTES[i]
-		var board=mount(self,g.orders.stations.stock("record",i if i in [0,5] else 1))
+		var board=mount(self,g.orders.stations.stock("record"))
 		board.global_transform=g.orders.labels[key].global_transform
 		var copy=QuadMesh.new()
 		copy.size=SHEET
@@ -111,7 +111,9 @@ func build(g,switches: Dictionary):
 
 func install(key: String,pose: Transform3D):
 	var face=mount(self,load(PATH+"ninth_case.res"))
-	face.global_transform=pose
+	# The punch has a 260 mm deep casting. Leave its rear plate 15 mm
+	# inside the opposite face of the 180 mm wall.
+	face.global_transform=pose.translated_local(Vector3(0,0,.05))
 	Press.face(face,Vector3(0,.263,.054),Vector2(.467,.074),PUNCH,Rect2i(7,6,1240,221)).visibility_range_end=16.
 	var lever=mount(face,load(PATH+"ninth_press.res"),Vector3(.207,.125,.094),13.)
 	var lights=[]

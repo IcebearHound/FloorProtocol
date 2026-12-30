@@ -81,10 +81,10 @@ func gauge_pose(key: String,t: float,stop: int,done: bool,reason: String):
 	for i in 4: part.ticks[i].visible=i<stop
 
 func install_breaker(world):
-	# Follow the installed lamp in both the editable floor and rebuilt floor.
-	var led=world.wing.relays.relay_pump
-	var body=mount(self,to_local(led.global_position)-Vector3(.36,.32,0))
-	# The cover stops behind the live relay lamp; its face is 12.5 mm proud of the datum.
+	# The breaker and its electronic annunciator share the editor's back plane.
+	var terminal=world.terminals.relay_pump
+	var body=mount(self,to_local(terminal.to_global(Vector3(0,0,.012))))
+	body.global_basis=terminal.global_basis
 	plate(body,Vector3(0,0,-.004),Vector3(1.02,.872,.024),Color("404552"))
 	plate(body,Vector3(-.132,0,.031),Vector3(.611,.755,.048),INK)
 	plate(body,Vector3(.201,.305,.033),Vector3(.19,.101,.052),INK)

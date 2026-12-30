@@ -12,11 +12,6 @@ const SECONDS=[
 	"主大门·按E抽拉开启","07/夜班入口","电梯前厅·撤离方向","前方接待台/右侧安保室",
 	"请勿站在门轨范围内","完成核验后进入观察厅"
 ]
-const PANELS={
-	"身份复核":"身份复核","电梯":"07电梯","07/电梯":"07电梯","急救站":"急救站",
-	"冷却阀":"冷却阀","充电站":"DC充电/检测","咖啡机":"A热咖啡","广播":"B区内广播",
-	"配电盘":"备用配电","备用配电/B":"备用配电"
-}
 
 static func mute(anchor: Label3D):
 	Layers.set_mask(anchor,0)
@@ -26,7 +21,6 @@ static func mute(anchor: Label3D):
 static func fit(map: Node3D,dressing,labels: Dictionary):
 	for anchor in map.find_children("*","Label3D",true,false):
 		var text=anchor.text.replace(" ","").strip_edges()
-		var device=text.get_slice("·",0)
 		if text in SECONDS or (text.begins_with("07/") and text.substr(3) in [
 			"ELEVATOR","RECEPTION","SECURITY","LOUNGE","SUPPLY","HUB","ARCHIVE",
 			"HOLDING","POWER","MEDICAL","OFFICE","WARD","DENSE","PUMP"
@@ -64,13 +58,8 @@ static func fit(map: Node3D,dressing,labels: Dictionary):
 			framed(anchor,text,Vector2(1.16,.201),Vector3(0,-.05,-.082))
 		elif text=="请等待复核":
 			framed(anchor,text,Vector2(1.46,.289),Vector3(0,0,.012))
-		elif text in ["西区通信","隔离区负压","泵房旁路"]:
-			# A pair of mechanical dials flanks this 48 cm name slot.
-			inset(anchor,text,Vector2(.474,.094),Vector3(0,-.304,-.032))
 		elif text=="静默更衣柜":
 			inset(anchor,text,Vector2(.798,.121),Vector3.ZERO)
-		elif PANELS.has(device):
-			inset(anchor,PANELS[device],Vector2(.94,.178),Vector3(0,0,-.063))
 	if labels.has("archive_label"):
 		Press.face(labels.archive_label,Vector3(0,.006,0),Vector2(.298,.227),
 			"records/custody",Rect2i(614,840,635,409),Basis(Vector3.RIGHT,-PI*.5))

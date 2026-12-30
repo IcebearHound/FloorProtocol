@@ -175,7 +175,8 @@ func _ready():
 	game.roster[99]={"name":"救援测试员工","role":3}
 	game._spawn_player(99)
 	game.capture_player(game.players[99])
-	pose(Vector3(-.7,0,-14.7),Vector3(-2.01,1.35,-14.7))
+	var reader=game.world.targets.rescue.position
+	pose(Vector3(reader.x+1.35,0,reader.z),reader)
 	await wait(.2)
 	check(p.aim_target()=="rescue","rescue_raycast_target",p.aim_target())
 	key(KEY_E,true)

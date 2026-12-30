@@ -162,24 +162,15 @@ func elevator():
 		box(Vector3(0,.011,.138+i*.058),Vector3(2.811,.022,.044),STEEL,METAL)
 
 func relays():
-	for at in [Vector3(-9,1.4,-37.39),Vector3(23,1.4,-45.39),Vector3(12,1.4,-59.39),Vector3(24.35,1.4,-16)]:
-		var power=at.x>24
-		var half=.55 if power else .65
-		locate(preload("res://scripts/campaign/safe07_levels.gd").place(at),-PI*.5 if power else 0.)
-		var tint=CLAY if power else Color("315987")
-		# Retain every live indicator, lever and its existing reader aperture.
-		for side in [-1,1]:
-			var x=side*(half-.038)
-			box(Vector3(x,0,.015),Vector3(.061,1.386,.043),STEEL,METAL)
-			for y in [-.61,-.324,.324,.61]:
-				rod(Vector3(x,y,.032),Vector3(x,y,.059),.023,BRASS,METAL,6)
-			conduit(Vector3(x*.718,-1.4,-.139),Vector3(x*.718,-.582,-.139),.055,tint)
-			conduit(Vector3(x*.693,.684,-.139),Vector3(x*.693,1.8,-.139),.048,tint)
-		for j in 9: box(Vector3(-.304+.076*j,-.561,.01),Vector3(.046,.095,.017),INK)
-		for x in [-.243,.243]:
-			var at_dial=Vector3(x*1.46,.623,.018)
-			rod(at_dial-Vector3.BACK*.036,at_dial,.096,tint,PAINT,18)
-			dial(at_dial,.089,-.793 if x<0 else .91)
+	# Only the freestanding switchboard still needs exposed conduit.
+	locate(preload("res://scripts/campaign/safe07_levels.gd").place(Vector3(24.35,1.4,-16)),-PI*.5)
+	for side in [-1,1]:
+		var x=side*.512
+		box(Vector3(x,0,.015),Vector3(.061,1.386,.043),STEEL,METAL)
+		for y in [-.61,-.324,.324,.61]:
+			rod(Vector3(x,y,.032),Vector3(x,y,.059),.023,BRASS,METAL,6)
+		conduit(Vector3(x*.718,-1.4,-.139),Vector3(x*.718,-.582,-.139),.055,CLAY)
+		conduit(Vector3(x*.693,.684,-.139),Vector3(x*.693,1.8,-.139),.048,CLAY)
 
 func stacks(parent: Node3D):
 	# The drawer count belongs on the front of the new zinc shelf, not among the moving cases.

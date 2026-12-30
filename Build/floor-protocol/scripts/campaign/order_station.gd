@@ -24,7 +24,7 @@ func stock(part: String,variant=0) -> ArrayMesh:
 	if not dies.has(key):
 		var b=Die.new()
 		match part:
-			"record": b.record(variant)
+			"record": b.record()
 			"meter": b.meter(variant==1)
 			"rotor": b.rotor()
 			"pointer": b.pointer()
@@ -62,9 +62,7 @@ func fit(label: Label3D,index: int,note: bool,switches: Dictionary):
 	var body=MeshInstance3D.new()
 	body.name="ServiceRecord" if note else "Calibration"
 	if note:
-		# The first record is cantilevered off the reception jamb; the
-		# last is on the shallower return outside the verification room.
-		body.mesh=stock("record",index if index in [0,5] else 1)
+		body.mesh=stock("record")
 	else:
 		body.mesh=stock("meter",index%2)
 		selectors(switches)
@@ -169,25 +167,18 @@ class Die extends "res://scripts/campaign/casting_surface.gd":
 		rod(at,at+Vector3.BACK*.004,.008,METAL_EDGE,ZINC,10)
 		box(at+Vector3.BACK*.004,Vector3(.011,.002,.001),FRAME,PAINT,Basis(Vector3.BACK,angle))
 
-	func casework(mount_kind: int):
-		# Local zero is the existing label surface, 45 mm ahead of the
-		# baked block. The block stays intact for the sealed story shift.
-		if mount_kind==0:
-			box(Vector3(-.245,0,-.148),Vector3(.084,.503,.12),TEAL,IRON)
-			for side in [-1,1]:
-				box(Vector3(-.047,.189*side,-.114),Vector3(.454,.06,.035),METAL_EDGE,ZINC)
-		else:
-			var wall=-.157 if mount_kind==5 else -.257
-			box(Vector3(0,0,(wall-.082)*.5),Vector3(.539,.544,-.082-wall),TEAL,IRON)
-			box(Vector3(0,0,wall+.007),Vector3(.566,.566,.016),FRAME)
+	func casework():
+		# All 12 faces now share a 45 mm return. No hanging bracket
+		# or deep spacer behind the wall on the reverse side.
+		casting(Vector3(0,0,-.046),Vector3(.622,.625,.022),.032,IRON,FRAME)
 		casting(Vector3(0,0,-.061),Vector3(.601,.604,.104),.026,IRON,TEAL)
 		for side in [-1,1]:
 			box(Vector3(side*.297,0,-.045),Vector3(.009,.528,.012),METAL_EDGE,ZINC)
 			fasten(Vector3(side*.274,-.272,-.01),side*.58)
 			fasten(Vector3(side*.274,.272,-.01),side*1.23)
 
-	func record(variant: int):
-		casework(variant)
+	func record():
+		casework()
 		# A perforated duplicate feeds under the spring clip into the
 		# serrated lower lip. Keep a clear 400 x 420 mm writing field.
 		box(Vector3(0,0,-.009),Vector3(.511,.464,.008),FRAME)
@@ -208,7 +199,7 @@ class Die extends "res://scripts/campaign/casting_surface.gd":
 		box(Vector3(.215,.26,.002),Vector3(.065,.037,.024),FRAME)
 
 	func meter(balance: bool):
-		casework(1)
+		casework()
 		casting(Vector3(0,.099,-.01),Vector3(.533,.266,.01),.018,ZINC)
 		box(Vector3(0,.099,-.002),Vector3(.502,.246,.002),Color("0d201e"))
 		# Return the bezel around, not across, the actual text plane.

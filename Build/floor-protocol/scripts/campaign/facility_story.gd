@@ -29,8 +29,8 @@ func setup():
 	scene.add_child(landing); landing.build(chapter)
 	custody=preload("res://scripts/campaign/facility_custody.gd").new()
 	scene.add_child(custody); custody.build(chapter,scene)
-	medical=preload("res://scripts/campaign/first_aid_cabinet.gd").new()
-	scene.add_child(medical); medical.build(game)
+	medical=game.world.terminals.medical_station.cabinet
+	medical.enter_shift()
 	var desk=preload("res://scripts/campaign/transfer_desk.gd").new()
 	scene.add_child(desk); desk.build(game,scene)
 	transfer_print=desk.photo

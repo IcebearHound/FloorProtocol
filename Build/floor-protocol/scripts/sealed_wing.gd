@@ -2,9 +2,8 @@ extends Node3D
 
 var world: Node3D
 var walkable: Array[Rect2]=[]
-var relays={}
 var lamps=[]
-const RELAY_POS={"relay_office":Vector3(-9,1.4,-37.6),"relay_ward":Vector3(23,1.4,-45.6),"relay_pump":Vector3(12,1.4,-59.6)}
+const RELAY_POS={"relay_office":Vector3(-9,1.4,-37.91),"relay_ward":Vector3(23,1.4,-45.91),"relay_pump":Vector3(12,1.4,-59.91)}
 const RELAY_NAMES={"relay_office":"西区通信", "relay_ward":"隔离区负压", "relay_pump":"泵房旁路"}
 var ROUTE_POINTS: Array[Vector3]=[]
 
@@ -61,13 +60,8 @@ func build():
 	ROUTE_POINTS=world.layout.routes
 	# Identifiable working installations anchor exploration; dressing never blocks their approach.
 	for key in RELAY_POS:
-		var p=RELAY_POS[key]
-		world.box(p,Vector3(1.3,1.6,.42),world.mats.trim,true)
-		world.box(p+Vector3(0,.05,.23),Vector3(1.08,.92,.06),world.mats.black)
-		var led=world.box(p+Vector3(.36,.32,.28),Vector3(.12,.12,.025),world.mats.red_emit)
-		relays[key]=led
-		world.target(key,p+Vector3(0,0,.40),RELAY_NAMES[key]+" · 按住 E 重启",Vector3(1.1,1.1,.22))
-		world.text3(RELAY_NAMES[key],p+Vector3(0,.93,.25),28,Color("d9c491"))
+		var size=Vector3(1.1,1.36,.38) if key=="relay_pump" else Vector3(.78,.94,.1)
+		world.layout.panel(key,RELAY_POS[key],RELAY_NAMES[key]+" · 按住 E 重启",0.,size)
 
 func reset():
 	world.game.state["wing_relays"]={"relay_office":false,"relay_ward":false,"relay_pump":false}
@@ -96,7 +90,6 @@ func complete() -> bool:
 
 func _process(_delta):
 	if world.game.state.is_empty(): return
-	for key in relays:
+	for key in RELAY_POS:
 		var done=world.game.state.get("wing_relays",{}).get(key,false)
-		relays[key].material_override=world.mats.emit if done else world.mats.red_emit
 		world.targets[key].title=RELAY_NAMES[key]+(" · 已恢复" if done else " · 先恢复主配电" if not world.game.state.get("power_done",false) else " · 先完成区域设施检修" if not world.game.facilities.ready_for(key) else " · 按住 E 重启")

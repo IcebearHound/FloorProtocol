@@ -1137,6 +1137,8 @@ func _unhandled_input(event):
 			sound.ui("open" if local_player.monitor else "close")
 		elif key=="exit" and state.get("campaign_mode",false) and director.lift_step(local_player)=="equip" and _near(local_player,key):
 			request_action("inventory_equip","case")
+		elif key=="rescue" and field_devices.available():
+			world.terminals.rescue.inquire(self)
 		elif key.begins_with("supply_") and state.searched.has(key):
 			var pending=storage.intent(local_player,key)
 			if pending.get("amount",1)<1: return
@@ -1634,18 +1636,7 @@ func _tick_players(delta):
 				if phase!="playing": return
 				continue
 			if expedition.on_hold(p,key,delta): continue
-			if key in ["charge","rescue"]:
-				p.hold_progress+=delta
-				if key=="charge":
-					var low=p.battery<45
-					p.battery=minf(100,p.battery+delta*(24 if p.role==2 else 18))
-					if low and p.battery>=45: task_complete("终端电量恢复至安全线",p.peer_id)
-				if key=="rescue" and p.hold_progress>=(2.5 if p.role==0 else 4):
-					for other in players.values():
-						if other.captured: release_player(other)
-					p.hold_progress=0
-					p.exposure=maxf(0,p.exposure-delta*20)
-			else: p.hold_progress=0
+			p.hold_progress=0
 		else:
 			p.hold_progress=0
 			p.hold_key=""

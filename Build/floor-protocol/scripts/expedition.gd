@@ -6,6 +6,10 @@ const Care=preload("res://scripts/campaign/facility_care.gd")
 var cabinets=preload("res://scripts/facility_cabinets.gd").new()
 const LOOT_NAMES={"battery":"电池","aid":"急救包","lure":"诱饵录音机","fuse":"保险丝"}
 const Tapes=preload("res://scripts/shift_tapes.gd")
+const COFFEE_RESET=45.
+const RADIO_RESET=30.
+const SOUND_DELAY=3.
+const SOUND_SPAN=11.
 var RECORDS=Tapes.descriptions()
 
 func reset():
@@ -34,7 +38,7 @@ func tick(delta: float):
 	if s.noise_at>0 and s.elapsed>=s.noise_at:
 		s.noise_at=0.0
 		s.noise_active=true
-		s.noise_until=s.elapsed+11
+		s.noise_until=s.elapsed+SOUND_SPAN
 		game.broadcast_sound("radio",s.noise_pos)
 	if s.noise_active and s.elapsed>=s.noise_until: s.noise_active=false
 	for p in game.players.values():
@@ -45,8 +49,39 @@ func tick(delta: float):
 		if p.hidden:
 			if p.hide_pressure<20: p.exposure=maxf(0,p.exposure-delta*3.2)
 
+func detained() -> int:
+	var count=0
+	for member in game.players.values():
+		if member.captured: count+=1
+	return count
+
+static func rescue_time(p) -> float:
+	return 2.5 if p.role==0 else 4.
+
+static func service_time(p,key: String) -> float:
+	return 1.6 if key=="valve" and p.role==2 else 2.6
+
 func on_hold(p,key: String,delta: float) -> bool:
 	var s=game.state
+	if key=="rescue":
+		# Empty-room queries are local. Never bank progress or award
+		# a release (including its exposure benefit) without a detainee.
+		if detained()==0:
+			p.hold_progress=0.
+			return true
+		p.hold_progress+=delta
+		if p.hold_progress>=rescue_time(p):
+			for other in game.players.values():
+				if other.captured: game.release_player(other)
+			p.hold_progress=0.
+			p.exposure=maxf(0,p.exposure-delta*20)
+		return true
+	if key=="charge":
+		var low=p.battery<45
+		p.hold_progress+=delta
+		p.battery=minf(100,p.battery+delta*(24 if p.role==2 else 18))
+		if low and p.battery>=45: game.task_complete("终端电量恢复至安全线",p.peer_id)
+		return true
 	if not (key.begins_with("supply_") or key.begins_with("tape_") or key in ["valve","medical_station"]): return false
 	if key==Care.KEY and game.guidance.campaign_facility():
 		Care.hold(game,p,delta)
@@ -56,9 +91,11 @@ func on_hold(p,key: String,delta: float) -> bool:
 		# not pop the bag back open or take anything else.
 		p.hold_progress=0
 		return true
+	if (key=="valve" and not s.overheat) or (key==Care.KEY and (s.medical_uses<=0 or p.exposure<10)):
+		p.hold_progress=0.
+		return true
 	p.hold_progress+=delta
-	var duration=2.0 if key.begins_with("supply_") else 2.6
-	if p.role==2 and key=="valve": duration=1.6
+	var duration=2.0 if key.begins_with("supply_") else service_time(p,key)
 	if p.hold_progress<duration: return true
 	p.hold_progress=0
 	if key.begins_with("supply_"):
@@ -84,21 +121,12 @@ func on_hold(p,key: String,delta: float) -> bool:
 		game.task_complete("封存录音  %d / %d"%[s.tapes.size(),Tapes.KEYS.size()],p.peer_id)
 		game.log_event("封存录音",key)
 	elif key=="valve":
-		if not s.overheat:
-			game.notify_player(p.peer_id,"回路温度正常。",3)
-			return true
 		s.overheat=false
 		game.task_complete("恢复冷却回路",p.peer_id)
 		s.next_overheat=s.elapsed+game.rng.randf_range(110,150)
 		game.broadcast("冷却恢复，终端耗电回到正常水平。",5)
 		game.log_event("维修完成","冷却回路")
 	elif key=="medical_station":
-		if s.medical_uses<=0:
-			game.notify_player(p.peer_id,"公共急救配给已用完，请使用随身急救包。",4)
-			return true
-		if p.exposure<10:
-			game.notify_player(p.peer_id,"身份尚稳定，保留配给。",3)
-			return true
 		s.medical_uses-=1
 		game.task_complete("稳定身份",p.peer_id)
 		p.exposure=maxf(0,p.exposure-50)
@@ -163,7 +191,9 @@ func action(p,action_name: String,key: String) -> bool:
 	if p.hidden:
 		cabinets.leave(p)
 		return true
-	if not game._near(p,key,3): return true
+	if key in ["coffee","radio"]:
+		if not game._near(p,key): return true
+	elif not game._near(p,key,3): return true
 	if key.begins_with("hide_"):
 		if not cabinets.available(p,key): return true
 		# A witness has to come to the actual door. The gaze-only mimic
@@ -199,7 +229,7 @@ func action(p,action_name: String,key: String) -> bool:
 			game.notify_player(p.peer_id,"咖啡机正在复位。",3)
 			return true
 		p.inventory.begin(p,"interact")
-		s.coffee_next=s.elapsed+45
+		s.coffee_next=s.elapsed+COFFEE_RESET
 		p.stamina=100
 		p.coffee_until=s.elapsed+25
 		p.exposure=maxf(0,p.exposure-8)
@@ -207,7 +237,7 @@ func action(p,action_name: String,key: String) -> bool:
 		game.notify_player(p.peer_id,"咖啡恢复体力，并提供 25 秒体力恢复加速。机器开始运转了。",6)
 	elif key=="radio":
 		if s.elapsed<s.radio_next or s.noise_at>0: return true
-		s.radio_next=s.elapsed+30
+		s.radio_next=s.elapsed+RADIO_RESET
 		noise(p,game.world.targets.radio.position)
 		game.notify_player(p.peer_id,"收音机将在 3 秒后开播。趁它检查房间时离开。",5)
 	return true
@@ -215,7 +245,7 @@ func action(p,action_name: String,key: String) -> bool:
 func noise(p,where: Vector3):
 	game.director.add_pressure(4)
 	game.state.noise_pos=Levels.seated(where)
-	game.state.noise_at=game.state.elapsed+3
+	game.state.noise_at=game.state.elapsed+SOUND_DELAY
 	game.state.noise_active=false
 	if game.state.rules.has("quiet") and fmod(game.state.elapsed,72)>=52:
 		game.violate(p,20,"静默时段制造了噪音。")

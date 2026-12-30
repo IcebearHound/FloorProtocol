@@ -90,7 +90,14 @@ static func aim(h,key: String):
 	if key in preload("res://scripts/campaign/safe07_underprint.gd").KEYS:
 		if s.get("section_file",{}).has("choice"): stamp(h,g.world.targets[key].title)
 		return
-	if key=="medical_station" and g.guidance.campaign_facility(): return
+	# The built-in displays show stock, faults and timers. Don't offer a
+	# tap through the HUD when the physical station cannot accept one.
+	if key in ["medical_station","charge","valve"]: return
+	if key in ["coffee","radio"]:
+		if not g._near(g.local_player,key): stamp(h,"请靠近设备",DIM)
+		elif key=="coffee" and s.elapsed>=s.coffee_next: Prompt.aim(h.canvas,"E","取咖啡")
+		elif key=="radio" and s.elapsed>=s.radio_next and s.noise_at<=0.: Prompt.aim(h.canvas,"E","启动广播")
+		return
 	if key=="campaign_manifest" and s.get("campaign_manifest",false):
 		if g._near(g.local_player,key):
 			if g.local_player.hold_key!=key: Prompt.aim(h.canvas,"E","按住再看")
@@ -109,7 +116,12 @@ static func aim(h,key: String):
 		stamp(h,mark if not mark.is_empty() and s.reception_done else "底片尚未冲印",DIM)
 		return
 	if key=="archive" and s.archive_done or key in s.get("tapes",[]): stamp(h,"已封存"); return
-	if key=="rescue": stamp(h,"收容室无人",DIM); return
+	if key=="rescue":
+		var reader=g.world.terminals.rescue
+		if not reader.showing_receipt(s.elapsed) and reader.can_inquire(g):
+			Prompt.aim(h.canvas,"E","查验本人身份")
+		return
+	if key=="exit" and not s.get("campaign_mode",false): return
 	if key=="exit" and s.get("campaign_mode",false):
 		var step=g.director.lift_step(g.local_player)
 		if step in ["equip","file","call"] and not g._near(g.local_player,key):

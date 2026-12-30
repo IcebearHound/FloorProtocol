@@ -72,7 +72,7 @@ static func bake(world):
 	for key in ["zones","corridors","portals","routes","wall_segments","removed_overlap"]: data.layout_data[key]=world.layout.get(key)
 	data.dressing_data={}
 	for key in ["collected_nodes","supply_lights","equipment"]: data.dressing_data[key]=world.dressing.get(key)
-	data.relays=world.wing.relays; data.reception_spawn=spawn; data.asset_counts=world.library.instances; data.order_labels=world.order_labels
+	data.reception_spawn=spawn; data.asset_counts=world.library.instances; data.order_labels=world.order_labels
 	own(map,map)
 	map.registry=encode(data,map)
 	var packed=PackedScene.new(); var error=packed.pack(map)

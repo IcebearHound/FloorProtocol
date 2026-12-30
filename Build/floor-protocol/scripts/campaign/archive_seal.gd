@@ -38,7 +38,9 @@ func build(g):
 	roller_band.position=Vector3(-.115,ROLLER_Y,0)
 	roller_band.disabled=true
 	station.area.add_child(roller_band)
-	plate(face,Vector3(0,.003,.024),Vector3(.78,.906,.09),CAST)
+	# Extend only the back of the optical gate into its wall recess.
+	# Keep the lens and roller planes registered with the picking ray.
+	plate(face,Vector3(0,.003,-.018),Vector3(.78,.906,.174),CAST)
 	plate(face,Vector3(0,0,.065),Vector3(.74,.866,.035),INK)
 	plate(face,Vector3(0,.37,.09),Vector3(.632,.099,.015),TEAL)
 	Press.face(face,Vector3(0,.37,.099),Vector2(.632,.099),"records/desk",Rect2i(8,686,1237,187))
@@ -55,19 +57,19 @@ func build(g):
 		for tick in 25:
 			var y=GATE_HEIGHT+(tick-12)*.021
 			plate(face,Vector3(.307*side,y,.093),Vector3(.034 if tick%4==0 else .017,.002,.01),TRIM)
-		var mark=plate(face,Vector3(.291*side,GATE_HEIGHT+SIDE*.035,.112),Vector3(.038,.008,.01),WIRE)
+		var mark=plate(face,Vector3(.291*side,GATE_HEIGHT+SIDE*.035,.099),Vector3(.038,.008,.036),WIRE)
 		lit(mark,Color("ff7743"))
-		for y in [-.381,.38]: disk(face,Vector3(.342*side,y,.096),.013,TRIM,.014)
+		for y in [-.381,.38]: disk(face,Vector3(.342*side,y,.092),.013,TRIM,.022)
 	for i in 3:
 		var x=(i-1)*SIDE/3.
-		disk(face,Vector3(x,ROLLER_Y,.098),.069,TRIM,.025)
+		disk(face,Vector3(x,ROLLER_Y,.095),.069,TRIM,.031)
 		var knob=mount(face,Vector3(x,ROLLER_Y,.128))
 		knobs.append(knob)
 		disk(knob,Vector3.ZERO,.057,CAST,.053)
 		plate(knob,Vector3(0,.041,.029),Vector3(.01,.023,.007),PAPER)
 		# Keep each number upright as the index mark rotates around it.
 		Press.face(face,Vector3(x,ROLLER_Y,.162),Vector2(.045,.047),"records/desk",DIALS[i])
-		lamps.append(lit(plate(face,Vector3(x,-.239,.103),Vector3(.13,.014,.014),WIRE),GOLD))
+		lamps.append(lit(plate(face,Vector3(x,-.239,.095),Vector3(.13,.014,.03),WIRE),GOLD))
 	light(face,Vector3(0,.23,.49),Color("f9eacb"),.42,1.48)
 	var desk=mount(self,g.world.labels.archive_box.global_position+Vector3.DOWN*.008,PI/2)
 	plate(desk,Vector3.ZERO,Vector3(.59,.095,.475),CAST)

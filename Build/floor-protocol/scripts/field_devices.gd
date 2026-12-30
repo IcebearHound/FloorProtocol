@@ -8,7 +8,6 @@ var spare
 const Pair=preload("res://scripts/campaign/double_entry.gd")
 var refills={}
 var cabinet
-const SIGNS={"身份复核 · 按住 E 解封":"身份复核","主大门  ·  按 E 抽拉开启":"07   /   夜班入口","电梯 · 长按 E 核验":"07   /   电梯","充电站 · 按住 E 充电":"充电站","冷却阀 · 按住 E 排障":"冷却阀","急救站 · 按住 E 稳定身份":"急救站"}
 
 func _ready():
 	if game.world.targets.has("power"): build()
@@ -16,8 +15,7 @@ func _ready():
 func build():
 	if is_instance_valid(power_display): return
 	for signpost in game.world.find_children("*","Label3D",true,false):
-		if signpost.text in ["配电盘 · 校准回路","备用配电   /   B"]: signpost.hide()
-		elif SIGNS.has(signpost.text): signpost.text=SIGNS[signpost.text]
+		if signpost.text=="主大门  ·  按 E 抽拉开启": signpost.text="07   /   夜班入口"
 	for key in ["supply_6","supply_9"]:
 		# Both the authored floor and its packed equivalent carry these anchors.
 		var world=game.world; var dresser=world.dressing

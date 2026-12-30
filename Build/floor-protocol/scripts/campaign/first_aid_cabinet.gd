@@ -10,22 +10,13 @@ var lamps=[]
 var lever: Node3D
 var lamp: OmniLight3D
 var slide=0.
-var caption: Label3D
 
 func build(g):
 	game=g
-	var target=g.world.targets[Care.KEY]
-	target.reach=2.
-	target.front=Vector3.BACK
-	position=target.position
-	for marker in g.world.find_children("*","Label3D",true,false):
-		if marker.text=="急救站" and marker.global_position.distance_to(position)<1.:
-			caption=marker; caption.hide()
-			break
-	plate(self,Vector3(0,0,.01),Vector3(1.04,1.24,.19),CAST)
-	plate(self,Vector3(0,0,.105),Vector3(.992,1.19,.068),PAPER)
-	plate(self,Vector3(0,.432,.146),Vector3(.92,.24,.04),TEAL)
-	Press.face(self,Vector3(0,.432,.168),Vector2(.916,.216),SHEET,Rect2i(10,10,1004,214),Basis.IDENTITY,.31)
+	if not game: set_process(false)
+	# The terminal owns the recess. Only packs, handle and indicator
+	# lenses stand clear of its porcelain front lip.
+	position.z=-.113
 	plate(self,Vector3(0,-.01,.146),Vector3(.928,.592,.038),INK)
 	for i in 2:
 		var x=-.227+.454*i
@@ -39,26 +30,33 @@ func build(g):
 			plate(pack,Vector3(0,end*.207,.05),Vector3(.38,.034,.098),PAPER)
 			plate(pack,Vector3(0,end*.192,.098),Vector3(.355,.004,.004),TRIM)
 		Press.face(pack,Vector3(0,0,.0955),Vector2(.363,.368),SHEET,Rect2i(9+512*i,244,493,489))
-		lamps.append(lit(plate(self,Vector3(x,-.263,.228),Vector3(.24,.019,.028),TEAL),GREEN))
+		lamps.append(lit(plate(self,Vector3(x,-.263,.176),Vector3(.24,.019,.01),TEAL),GREEN))
 	lever=mount(self,Vector3(0,-.422,.151))
 	for side in [-1,1]:
+		plate(self,Vector3(side*.284,-.465,.146),Vector3(.086,.248,.023),INK)
 		plate(lever,Vector3(side*.284,0,.059),Vector3(.066,.114,.136),TRIM)
 		plate(self,Vector3(side*.423,-.511,.143),Vector3(.025,.025,.009),CAST)
 	plate(lever,Vector3(0,0,.118),Vector3(.646,.083,.067),INK)
 	Press.face(lever,Vector3(0,0,.153),Vector2(.612,.079),SHEET,Rect2i(9,751,1006,126))
 	lamp=light(self,Vector3(0,.48,.8),Color("d3f1e1"),.88,2.5)
 
+func enter_shift():
+	var target=game.world.targets[Care.KEY]
+	target.reach=2.
+	target.front=global_basis.z
+
 func detach():
-	if is_instance_valid(caption): caption.show()
 	var target=game.world.targets.get(Care.KEY,{})
 	target.erase("reach"); target.erase("front")
 
 func _process(delta):
-	if not game.state.has("medical_uses"): return
+	if game.phase!="playing" or not game.state.has("medical_uses"): return
 	var amount=int(game.state.medical_uses)
 	var pull=0.
 	for member in game.players.values():
-		if member.hold_key==Care.KEY: pull=maxf(pull,member.hold_progress/Care.DRAW)
+		if not member.captured and member.hold_key==Care.KEY:
+			var duration=Care.DRAW if game.guidance.campaign_facility() else game.expedition.service_time(member,Care.KEY)
+			pull=maxf(pull,member.hold_progress/duration)
 	slide=move_toward(slide,clampf(pull,0.,1.),delta*5.)
 	lever.position.y=-.422-slide*.097
 	lever.rotation.x=slide*.28

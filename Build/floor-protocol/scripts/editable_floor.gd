@@ -54,6 +54,7 @@ func bind_step(world,budget_usec: int=0) -> bool:
 		Binding.SECTION:
 			world.depth=preload("res://scripts/campaign/safe07_vertical.gd").new()
 			world.depth.fit(self,world)
+			world.terminals=preload("res://scripts/campaign/wall_terminal.gd").install(world.targets,world.game)
 		Binding.RECEPTION:
 			world.reception_npc=load("res://scripts/staff_avatar.gd").new()
 			world.add_child(world.reception_npc)
@@ -77,7 +78,6 @@ func _bind_registry(world):
 		if world.layout.get(key) is Array: world.layout.get(key).assign(data.layout_data[key])
 		else: world.layout.set(key,data.layout_data[key])
 	world.wing.ROUTE_POINTS=world.layout.routes
-	world.wing.relays=data.relays
 	world.order_labels=data.get("order_labels",{})
 	for key in data.dressing_data: world.dressing.set(key,data.dressing_data[key])
 	world.dressing.upgrade_recordings()
@@ -123,3 +123,9 @@ func _ready():
 		var preview=decode(registry.dressing_data)
 		preview.stock_plates={}
 		load("res://scripts/campaign/safe07_floor_print.gd").fit(self,preview,decode(registry.labels))
+		preload("res://scripts/campaign/wall_returns.gd").fit(get_node("Areas/corridor/Walls"))
+		var targets=decode(registry.targets)
+		if has_node("FacilityTasks"):
+			for job in get_node("FacilityTasks").get_children():
+				targets[str(job.name)]={"area":job.get_node("Interaction")}
+		preload("res://scripts/campaign/wall_terminal.gd").install(targets)

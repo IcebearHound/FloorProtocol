@@ -9,7 +9,7 @@ func find_approach(key: String) -> bool:
 			if Vector2(pos.x,pos.z).distance_to(Vector2(cell)*.5)>.1: continue
 			if game.world.layout.at(pos).id=="holding": continue
 			pose(pos,at)
-			if game._near(game.local_player,key,3) and game.local_player.aim_target()==key:
+			if game._near(game.local_player,key) and game.local_player.aim_target()==key:
 				approaches[key]=pos; return true
 	return false
 
@@ -19,6 +19,37 @@ func held(key: String,seconds: float):
 		game._accept_input(p.peer_id,{"pos":p.position,"yaw":p.yaw,"pitch":p.pitch,"hold":true,"target":p.aim_target()})
 		game._tick_players(.05)
 		game.state.elapsed+=.05
+
+func service_screens(p):
+	var s=game.state
+	var panels=game.world.terminals
+	var initial=p.battery
+	check(find_approach("charge"),"dock_reachable_above_counter")
+	p.battery=80.
+	held("charge",.4); panels.charge.sync(game)
+	check(panels.charge.engaged and is_equal_approx(panels.charge.progress,p.battery/100.),"dock_uses_personal_battery")
+	held("charge",1.); panels.charge.sync(game)
+	check(p.battery==100. and panels.charge.detail.text=="已充满","dock_stops_at_capacity")
+	game._accept_input(p.peer_id,{"hold":false,"pitch":p.pitch})
+	game._tick_players(.05); p.battery=initial
+	check(find_approach("radio"),"broadcast_reachable_above_counter")
+	game.request_action("extra","radio"); panels.radio.sync(game)
+	check(panels.radio.status.text=="待开播","broadcast_tracks_pending_noise")
+	s.elapsed+=game.expedition.SOUND_DELAY
+	game.expedition.tick(.05); panels.radio.sync(game)
+	check(s.noise_active and panels.radio.status.text=="广播中","broadcast_tracks_live_noise")
+	s.elapsed+=game.expedition.SOUND_SPAN
+	game.expedition.tick(.05); panels.radio.sync(game)
+	check(not s.noise_active and panels.radio.status.text=="复位中","broadcast_tracks_cooldown")
+	check(find_approach("coffee"),"coffee_reachable_above_spout")
+	game.request_action("extra","coffee"); panels.coffee.sync(game)
+	check(p.coffee_until>s.elapsed and s.coffee_next>s.elapsed and panels.coffee.status.text=="已出杯","dispenser_confirms_actual_buff")
+	s.elapsed+=game.expedition.SOUND_DELAY
+	game.expedition.tick(.05); panels.radio.sync(game)
+	check(panels.radio.status.text!="广播中","dispenser_noise_is_not_another_broadcast")
+	s.elapsed=maxf(s.radio_next,s.noise_until)
+	game.expedition.tick(.05); panels.radio.sync(game)
+	check(panels.radio.status.text=="就绪","broadcast_ready_after_reset")
 
 func _ready():
 	output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR") if OS.has_environment("FLOOR_PROTOCOL_QA_DIR") else "res://qa/shift-probe"
@@ -35,14 +66,33 @@ func _ready():
 	game.roster[77]={"name":"救援测试员","role":3,"skin":p.skin}
 	game._spawn_player(77)
 	var ally=game.players[77]; ally.set_physics_process(false)
-	game.capture_player(ally)
 	check(find_approach("rescue"),"rescue_panel_accessible")
+	var reader=game.world.terminals.rescue
+	var initial_exposure=p.exposure
+	var releases=game.state.rescues
+	p.exposure=76. # Above passive recovery; an empty hold cannot heal.
+	reader.inquire(game)
+	check(reader.engaged and reader.status.text=="核验中","empty_station_reads_local_identity")
+	held("rescue",.85); reader.sync(game)
+	check(reader.detail.text=="个人暴露度" and reader.status.text=="76%" and reader.action.text.begins_with(game.ROLES[p.role]),"identity_uses_real_role_and_exposure")
+	held("rescue",3.65)
+	check(p.exposure==76. and game.state.rescues==releases and p.hold_progress==0.,"empty_station_does_not_bank_a_release")
+	p.exposure=initial_exposure
+	game.capture_player(ally)
+	held("rescue",.65); reader.sync(game)
+	check(ally.captured and reader.engaged and is_equal_approx(reader.progress,p.hold_progress/game.expedition.rescue_time(p)),"occupied_station_tracks_hold")
+	game._accept_input(p.peer_id,{"hold":false,"target":"","pitch":p.pitch})
+	game._tick_players(.05); reader.sync(game)
+	check(ally.captured and reader.progress==0.,"interrupted_scan_returns_to_ready")
 	held("rescue",4.5)
+	reader.sync(game)
+	check(reader.status.text=="已解封" and game.state.rescues==releases+1,"one_release_receipt")
 	check(not ally.captured,"actual_hold_rescues_teammate",p.hold_progress)
 	# Capturing a player with a container open must not strand the bag lock.
 	p.inventory.bag_open=true; game.capture_player(p); game.release_player(p)
 	game.capture_player(ally); find_approach("rescue"); held("rescue",4.5)
 	check(not ally.captured,"rescued_player_can_rescue_again_after_bag_capture",p.inventory.bag_open)
+	service_screens(p)
 	for key in ["supply_6","supply_9"]:
 		p.inventory.bag_open=false; p.inventory.action_until=0
 		check(find_approach(key),"fuse_box_accessible_"+key)
@@ -77,7 +127,14 @@ func _ready():
 		check(not game.state.wing_relays[key],"relay_requires_local_facility_"+key)
 	for key in game.facilities.JOBS:
 		find_approach(key); p.hold_progress=0
-		held(key,game.facilities.JOBS[key].duration+.2)
+		var duration=game.facilities.JOBS[key].duration
+		if key in ["facility_dense","facility_hub"]:
+			var screen=game.world.terminals[key]
+			held(key,duration*.5); screen.sync(game)
+			check(screen.engaged and is_equal_approx(screen.progress,.5),"live_work_progress_"+key)
+			held(key,duration*.5+.2); screen.sync(game)
+			check(not screen.engaged and screen.progress==1.,"work_receipt_"+key)
+		else: held(key,duration+.2)
 		check(game.state.facility_done.get(key,false),"held_facility_completes_"+key)
 	var reward=game.state.remaining
 	find_approach("facility_dense"); held("facility_dense",7)

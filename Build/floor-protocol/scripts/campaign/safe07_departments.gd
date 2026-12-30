@@ -118,7 +118,8 @@ func transfer():
 func upper_dock(frames: Array):
 	for item in frames:
 		if item[0].z> -30.: threshold(item[0],item[1],item[2],item[3],"")
-	files_chest(Vector3(-26.97,0,-9.161),PI*.5,4)
+	# The drawer bank continues the recessed west-wall equipment run.
+	files_chest(Vector3(-27.086,0,-9.161),PI*.5,4)
 	notice(Vector3(-25.72,0,-7.61),0.,2.33,"复 核 交 收","收 容 区")
 
 func dispatch_dock(frames: Array):

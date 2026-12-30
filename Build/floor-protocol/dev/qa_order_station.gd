@@ -109,14 +109,20 @@ func test():
 	g.add_child(camera)
 	camera.current=true
 	var plate=layout.get_node("Areas/medical/Props/MeshInstance3D_027")
-	var at=plate.global_position
+	var station=Levels.place(g.orders.CONSOLES[3])
+	check(plate.global_position.is_equal_approx(station),"authored plate already clears the door")
+	# Also retain the migration case for old editable copies at the jamb.
+	var at=Levels.place(Vector3(8,1.5,-35.7))
+	plate.global_position=at
+	g.order_labels[COLD].global_position=at+Vector3.BACK*.045
+	g.targets[COLD].area.global_position=at+Vector3.BACK*.1
+	g.targets[COLD].position=g.targets[COLD].area.global_position
 	var negative=g.targets[NEGATIVE].position
 	plate.position.x+=.04
 	g.orders.build()
 	check(g.targets[COLD].position.x==at.x,"respect an edited mount")
 	plate.position.x-=.04
 	g.orders.build()
-	var station=Levels.place(g.orders.CONSOLES[3])
 	check(plate.global_position.is_equal_approx(station),"cold chain moved to wall")
 	check(g.targets[COLD].position.is_equal_approx(station+Vector3.BACK*.1) and g.targets[COLD].position==g.targets[COLD].area.global_position,"actual ray and target agree")
 	g.switches()

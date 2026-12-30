@@ -4,6 +4,8 @@ var game: Node
 var mats = {}
 var font: Font
 var targets = {}
+var terminals={}
+var terminal_refresh=0.
 var doors = {}
 var checkpoint
 var imprint
@@ -278,12 +280,14 @@ func build():
 	if OS.has_environment("FLOOR_BAKE_MAP"):
 		load("res://dev/bake_editable_floor.gd").bake(self)
 		return
+	preload("res://scripts/campaign/wall_returns.gd").fit(self)
 	load("res://scripts/ward_press.gd").fit(self)
 	var registry=preload("res://scripts/campaign/safe07_plant.gd").new()
 	registry.begin(self,"Admissions",{})
 	registry.admissions(self)
 	registry.finish()
 	load("res://scripts/campaign/safe07_floor_print.gd").fit(self,dressing,labels)
+	terminals=preload("res://scripts/campaign/wall_terminal.gd").install(targets,game)
 	spawn_threat_views()
 
 func spawn_threat_views():
@@ -345,6 +349,11 @@ func _process(delta):
 		if game and test_camera==3 and game.state.get("surge_until",0)>game.state.get("elapsed",0):
 			item.light.light_energy*=.04 if sin(clock*9)>.1 else .42
 	if game and not game.state.is_empty():
+		terminal_refresh-=delta
+		if terminal_refresh<=0. and game.phase=="playing" and game.state.has("sequence") and is_instance_valid(game.local_player):
+			terminal_refresh=.067
+			for device in terminals.values():
+				if device.visible: device.sync(game)
 		if checkpoint: checkpoint.present(game,delta)
 		var ws=game.state.get("warden_skin","")
 

@@ -58,6 +58,37 @@ func surfaces():
 	# The public telephone lobby cuts wall 214 into two live returns.
 	check(floors==80 and roofs==80 and walls==279 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
 
+func wall_units():
+	var walls=game.world.get_node("Floor07/Areas/corridor/Walls")
+	for pair in [[131,134],[130,135],[129,133],[129,125]]:
+		for layer in ["Wall","Skirting"]:
+			var pieces=[]
+			for id in pair:
+				var part=walls.get_node("%s_%03d"%[layer,id])
+				pieces.append(part.global_transform*part.get_aabb())
+				if layer=="Wall":
+					check(part.get_child(0).get_child(0).shape.size.is_equal_approx(part.mesh.size),"collision follows return %d"%id)
+			var joint=pieces[0].end.min(pieces[1].end)-pieces[0].position.max(pieces[1].position)
+			var width=.18 if layer=="Wall" else .22
+			check(absf(minf(joint.x,joint.z))<.001 and absf(maxf(joint.x,joint.z)-width)<.001,
+				"%s full-width butt joint %d / %d"%[layer,pair[0],pair[1]])
+	var space=game.world.get_world_3d().direct_space_state
+	check(game.world.terminals.size()==preload("res://scripts/campaign/wall_terminal.gd").TYPES.size(),"both sets of wall stations installed")
+	for key in game.world.terminals:
+		var device=game.world.terminals[key]
+		var target=game.world.targets[key]
+		check(device.get_parent()==target.area and target.area.global_position.is_equal_approx(target.position),"one mount and aim "+key)
+		if key=="exit" and game.state.get("campaign_mode",false):
+			check(not device.visible,"only the dispatch intake faces the campaign lobby")
+			continue
+		var rim=device.get_node("Recess").get_aabb()
+		check(rim.position.z<0. and rim.end.z<.05 and device.get_node("Glass").position.z<.05,"recessed edge and glass "+key)
+		for side in [-1.,1.]:
+			var at=device.to_global(Vector3(side*(rim.size.x*.5-.04),0.,0.))
+			var step=device.global_basis.z*.13
+			var contact=space.intersect_ray(PhysicsRayQueryParameters3D.create(at+step,at-step,1))
+			check(not contact.is_empty() and at.distance_to(contact.position)<.002,"backed by wall on both edges "+key)
+
 func circuit(bank):
 	var on=0
 	var affected=0
@@ -106,6 +137,7 @@ func drill():
 	if not check(is_instance_valid(bank),"bound night circuit"): return
 	doors()
 	surfaces()
+	wall_units()
 	var faded=game.state.get("blackout",false)
 	await circuit(bank)
 	if DisplayServer.get_name()!="headless":
@@ -114,6 +146,10 @@ func drill():
 		eye.fov=71.
 		eye.cull_mask=p.camera.cull_mask
 		root.add_child(eye); eye.make_current()
+		await take(eye,Vector3(-25.86,1.55,-5.05),Vector3(-27.31,1.44,-5.14),"identity-reader")
+		await take(eye,Vector3(-26.31,1.55,-3.61),Vector3(-27.13,1.33,-5.45),"identity-return")
+		await take(eye,Vector3(-26.49,.51,-3.28),Vector3(-27.4,.21,-4.4),"custody-plinth")
+		await take(eye,Vector3(8.91,1.56,18.96),Vector3(8.91,1.37,20.91),"canteen-controls")
 		await take(eye,Vector3(.617,1.58,12.14),Vector3(.786,1.346,10.78),"jamb")
 		await take(eye,Vector3(.74,1.59,7.4),Vector3(3.1,1.34,4.1),"crossing")
 		await take(eye,Vector3(8.43,1.55,6.33),Vector3(11.12,1.3,.25),"security")

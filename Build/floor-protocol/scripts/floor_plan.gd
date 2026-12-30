@@ -285,20 +285,17 @@ func light(pos: Vector3,energy: float,color: Color):
 func prop(key: String,pos: Vector3,size: float=1.0,axis: int=1,angle: float=0.0,solid: bool=true):
 	return world.library.place(self,key,pos,size,axis,angle,solid)
 
-func panel(key: String,pos: Vector3,title: String,angle: float=0.0):
-	var n=Vector3(sin(angle),0,cos(angle))
-	var body=world.box(pos,Vector3(1.1,1.4,.30),world.mats.trim,true)
-	body.rotation.y=angle
-	var face=world.box(pos+n*.17,Vector3(.92,.82,.04),world.mats.black); face.rotation.y=angle
-	world.text3(title,pos+n*.22+Vector3(0,.54,0),23,Color("cfbb90"),angle,.004)
-	world.target(key,pos+n*.27,title,Vector3(1.0,1.2,.3) if absf(n.z)>.5 else Vector3(.3,1.2,1.0))
-	return world.box(pos+n*.20+Vector3(.25,.2,0),Vector3(.09,.09,.06),world.mats.red_emit)
+func panel(key: String,wall_face: Vector3,title: String,angle:=0.,size:=Vector3(.78,.94,.1)):
+	# The back of the editor's interaction box is the finished wall plane.
+	# Local +Z always faces the operator, including on the west return.
+	world.target(key,wall_face+Basis(Vector3.UP,angle).z*size.z*.5,title,size)
+	world.targets[key].area.rotation.y=angle
 
 func furnish():
 	# Each room has one purpose, clear entries, and a small number of scale anchors.
 	world.box(Vector3(0,1.35,19.86),Vector3(2.8,2.7,.12),world.mats.trim)
 	world.box(Vector3(0,1.35,19.77),Vector3(.025,2.65,.02),world.mats.black)
-	panel("exit",Vector3(2.35,1.3,19.65),"电梯 · 长按 E 核验",PI)
+	panel("exit",Vector3(2.35,1.4,19.91),"电梯 · 长按 E 核验",PI)
 	world.target("reception",Vector3(-3,1.6,6.6),"来访登记 · 核验证件",Vector3(1.4,.8,.3))
 	world.reception_npc=load("res://scripts/staff_avatar.gd").new(); world.add_child(world.reception_npc)
 	world.reception_npc.build(false,0); world.reception_npc.position=Vector3(-3,0,4.92)
@@ -311,7 +308,7 @@ func furnish():
 	world.desk(Vector3(9,0,2.5)); world.chair(Vector3(9,0,4),PI)
 	world.box(Vector3(9,1.35,2.4),Vector3(1.4,.98,.65),world.mats.black,true)
 	world.target("security",Vector3(9,1.4,2.86),"安保终端 · 免费监控",Vector3(1.35,.9,.25))
-	panel("charge",Vector3(5.4,1.3,-1.72),"充电站 · 按住 E 充电")
+	panel("charge",Vector3(5.4,1.52,-1.91),"充电站 · 按住 E 充电")
 	prop("haunted/rack",Vector3(13,0,6.6),1.9,1,0)
 	prop("office/desk_phone_with_cable",Vector3(8,1,2.5),.2,1,0,false)
 	preload("res://scripts/campaign/induction_meter.gd").security_desk(prop("exploration/EMF_Detector",Vector3(10.1,.95,2.5),.26,-1,0,false))
@@ -321,8 +318,8 @@ func furnish():
 	prop("haunted/table",Vector3(13,0,17.1),1.6,-1)
 	prop("haunted/television",Vector3(17.3,1,17),.65,1,-PI/2,false)
 	world.box(Vector3(17.55,.95,17),Vector3(.7,.1,.9),world.mats.wood)
-	panel("coffee",Vector3(8.2,1.3,20.72),"咖啡机 · 恢复体力",PI)
-	panel("radio",Vector3(9.7,1.3,20.72),"广播 · 延迟诱导",PI)
+	panel("coffee",Vector3(8.2,1.7,20.91),"咖啡机 · 恢复体力",PI)
+	panel("radio",Vector3(9.7,1.7,20.91),"广播 · 延迟诱导",PI)
 	prop("haunted/rug",Vector3(13,.01,16.5),3,-1,0,false)
 	for z in [1,4]: prop("haunted/rack",Vector3(24,0,z),2.0,1,PI/2)
 	# Clear the locker at 20.3 m without extending the far side into the aisle.
@@ -345,15 +342,17 @@ func furnish():
 	world.target("archive",Vector3(-17.5,1.2,-9.7),"出楼档案 · 按住 E 封存",Vector3(.8,.55,.6))
 	world.architecture.bed(Vector3(-33.5,0,-5),PI/2)
 	world.text3("请 等 待 复 核",Vector3(-34.85,2,-2),30,Color("b99a87"),PI/2)
-	panel("rescue",Vector3(-27.15,1.3,-4.7),"身份复核 · 按住 E 解封",PI/2)
+	panel("rescue",Vector3(-27.31,1.44,-5.14),"身份复核 · 按住 E 解封",PI/2)
 	for x in [14,17,20]: prop("haunted/generator",Vector3(x,0,-18.6),1.55,1)
-	panel("power",Vector3(24.5,1.4,-16),"配电盘 · 校准回路",-PI/2)
-	panel("valve",Vector3(12,1.4,-20.6),"冷却阀 · 按住 E 排障")
+	# The central breaker sits in a freestanding switchboard, not a wall.
+	world.box(Vector3(24.5,1.05,-16),Vector3(1.1,2.1,.34),world.mats.trim,true).rotation.y=-PI/2
+	world.target("power",Vector3(24.23,1.4,-16),"配电盘 · 校准回路",Vector3(.3,1.2,1.))
+	panel("valve",Vector3(12,1.4,-20.91),"冷却阀 · 按住 E 排障")
 	for z in [-18,-15,-12]: prop("haunted/pipe",Vector3(26.6,2.55,z),2.8,-1,PI/2,false)
 	world.architecture.bed(Vector3(5,0,-32),PI/2)
 	prop("haunted/refrigerator",Vector3(12.8,0,-34.5),1.9,1)
 	prop("haunted/sink",Vector3(4,0,-35),.9,1)
-	panel("medical_station",Vector3(10.2,1.4,-35.7),"急救站 · 按住 E 稳定身份")
+	panel("medical_station",Vector3(10.2,1.4,-35.91),"急救站 · 按住 E 稳定身份",0.,Vector3(1.04,1.24,.24))
 	for pos in [Vector3(-18,0,-35),Vector3(-11,0,-34)]:
 		world.desk(pos); world.chair(pos+Vector3(0,0,1.4),PI)
 		prop("office/computer_monitor",pos+Vector3(0,.94,0),.45,1,0,false)

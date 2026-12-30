@@ -55,13 +55,16 @@ func switchroom():
 		for end in [-1,1]:
 			box(Vector3(x+1.228*end,.122,.34),Vector3(.062,.245,.972),ALLOY,BRUSH)
 			conduit(Vector3(x+end*.433,.5,-.466),Vector3(x+end*.433,.5,-2.296),.086,NAVY if end==1 else MOSS)
-	# Grounded cooling manifold, fed from below the grating.
-	locate(Vector3(12,0,-20.6))
+	# Sleeved risers flank the flush controller. Both runs enter the
+	# wall chases rather than stopping in mid-air behind the old box.
+	locate(Vector3(12,0,-20.91))
 	for side in [-1,1]:
-		conduit(Vector3(.431*side,0,.079),Vector3(.431*side,.73,.079),.092,COBALT)
-		conduit(Vector3(.434*side,2.038,.01),Vector3(.434*side,3.155,.01),.073,COBALT)
-	box(Vector3(0,.161,.051),Vector3(1.237,.309,.412),OXIDE,GLAZED)
-	solid(Vector3(0,.337,.067),Vector3(1.12,.674,.302),"counter")
+		var x=.523*side
+		conduit(Vector3(x,0,.053),Vector3(x,3.2,.053),.073,COBALT)
+		for y in [.75,2.05]:
+			box(Vector3(x,y,.036),Vector3(.218,.085,.135),ALLOY,BRUSH)
+	box(Vector3(0,.161,.057),Vector3(1.31,.322,.254),OXIDE,GLAZED)
+	solid(Vector3(0,.161,.057),Vector3(1.31,.322,.254),"counter")
 
 func stores():
 	# Locker and tool wall behind the low numbered return case. There
@@ -158,10 +161,10 @@ func pump():
 
 func infirmary():
 	# Wash-up drawers and sanitary splash returns below the live packs.
-	locate(Vector3(10.743,0,-35.458))
+	locate(Vector3(10.743,0,-35.54))
 	counter(Vector3.ZERO,2.55,.628,.742,SAGE)
 	solid(Vector3(0,.314,0),Vector3(2.55,.628,.742),"counter")
-	box(Vector3(.698,1.451,-.217),Vector3(1.062,1.65,.2),SAGE,SHEET)
+	box(Vector3(.698,1.451,-.247),Vector3(1.062,1.65,.25),SAGE,SHEET)
 	for j in 3:
 		var y=.652+j*.436
 		box(Vector3(.698,y,.052),Vector3(1.044,.041,.354),ALLOY,BRUSH)

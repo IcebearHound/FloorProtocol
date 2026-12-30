@@ -90,8 +90,8 @@ func files_chest(at: Vector3,angle: float,n: int):
 	locate(at,angle)
 	var width=.58*n
 	solid(Vector3(0,.754,0),Vector3(width,1.508,.602),"counter")
-	box(Vector3(0,.717,0),Vector3(width,1.44,.612),OXIDE,BRUSH)
-	box(Vector3(0,1.47,0),Vector3(width+.079,.061,.663),Color("8b6147"),WOOD)
+	box(Vector3(0,.72,0),Vector3(width,1.44,.612),OXIDE,BRUSH)
+	box(Vector3(0,1.471,0),Vector3(width+.079,.064,.663),Color("8b6147"),WOOD)
 	for i in n:
 		for j in 4:
 			var center=Vector3(.58*(i-(n-1)*.5),.247+.336*j,.307)
@@ -102,8 +102,8 @@ func files_chest(at: Vector3,angle: float,n: int):
 			for x in [-.09,.09]:
 				box(center+Vector3(x,-.048,.056),Vector3(.023,.045,.084),ALLOY,BRUSH)
 			box(center+Vector3(0,-.048,.091),Vector3(.209,.029,.031),ALLOY,BRUSH)
-	for j in 4: book(Vector3(-width*.29,1.506+.042*j,.096),[NAVY,KRAFT,CLAY,IVORY][j],.05*j,1.23)
-	tray(Vector3(width*.236,1.506,.02),.491,.379,MOSS)
+	for j in 4: book(Vector3(-width*.29,1.503+.042*j,.096),[NAVY,KRAFT,CLAY,IVORY][j],.05*j,1.23)
+	tray(Vector3(width*.236,1.503,.02),.491,.379,MOSS)
 
 func records_cart(at: Vector3,angle: float):
 	locate(at,angle)
@@ -168,10 +168,9 @@ static func instrument(root: Node3D,key: String):
 
 func console(root: Node3D,key: String):
 	locate(Vector3.ZERO)
-	var office=key=="facility_office"
 	var cold=key=="facility_cold"
-	var tint=SAGE if cold else KRAFT if key=="facility_dense" else MOSS
-	var depth=.65 if office else .219
+	var tint=SAGE if cold else MOSS
+	var depth=.219 if cold else .65
 	var body=Vector3(0,.04,-depth*.5+.048)
 	soft(body,Vector3(.717,.675,depth),.036,tint,GLAZED)
 	box(Vector3(0,.001,.054),Vector3(.629,.485,.011),OXIDE,BRUSH)
@@ -193,19 +192,14 @@ func console(root: Node3D,key: String):
 		token(Vector3(.127,.047,.064),.19,.101,28)
 		tube([Vector3(.242,-.232,.048),Vector3(.261,-.411,.072),Vector3(.309,-.534,.07),Vector3(.403,-.452,-.167)],.012,RUBBER,PAINT)
 		return
-	var base=-.52 if office else -.507 if key=="facility_dense" else -.414
-	if office:
-		# A swivel base, perforated back and full mechanical keyboard.
-		root.get_node("ProgressBack").position.z=-depth+.041
-		box(Vector3(0,base+.031,-.295),Vector3(.611,.068,.592),SAGE,SHEET)
-		rod(Vector3(0,base+.042,-.3),Vector3(0,-.267,-.3),.191,OXIDE,BRUSH)
-		soft(Vector3(0,base+.027,.162),Vector3(.621,.057,.213),.016,SAGE,GLAZED)
-		for row in 4:
-			for col in 13: box(Vector3((col-6)*.043,base+.061,.085+.049*row),Vector3(.037,.02,.036),INK if row else OXIDE)
-	else:
-		box(Vector3(0,base*.5,-.079),Vector3(.584,-base,.174),OXIDE,SHEET)
-		box(Vector3(0,base+.031,-.021),Vector3(.702,.062,.299),SAGE,GLAZED)
-		for i in 9: box(Vector3((i-4)*.058,base+.091,.029),Vector3(.039,.051,.052),CLAY if i==8 else MILK)
+	# The office has a real desk rather than a wall behind the keyboard.
+	var base=-.52
+	root.get_node("ProgressBack").position.z=-depth+.041
+	box(Vector3(0,base+.031,-.295),Vector3(.611,.068,.592),SAGE,SHEET)
+	rod(Vector3(0,base+.042,-.3),Vector3(0,-.267,-.3),.191,OXIDE,BRUSH)
+	soft(Vector3(0,base+.027,.162),Vector3(.621,.057,.213),.016,SAGE,GLAZED)
+	for row in 4:
+		for col in 13: box(Vector3((col-6)*.043,base+.061,.085+.049*row),Vector3(.037,.02,.036),INK if row else OXIDE)
 	box(Vector3(0,.035,.064),Vector3(.454,.225,.009),RUBBER)
 	for row in 5:
 		var count=6 if row==0 else 4+row
