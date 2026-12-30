@@ -4759,6 +4759,25 @@ func open_actual_practice_robot() -> bool:
 	if not c.spiderbot.controls(1): key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
 	return check(c.spiderbot.controls(1),"actual robot connection joins original controls")
 
+# The default recommendation switches to mandatory storage after fetch.
+# Pin the robot work even if the map already recommends the charging dock:
+# only an explicit task selection continues onto the optional yard exercise.
+func track_robot_practice(task_id: String) -> bool:
+	if not await phone_app("邻里互助"): return false
+	var card=func() -> Button:
+		for button in c.panel_body.find_children("*","Button",true,false):
+			if button.get_meta("task_id","")==task_id and button.text=="在地图中追踪": return button
+		return null
+	var action=card.call()
+	if is_instance_valid(action) and not action.is_visible_in_tree():
+		var toggle=route_phone_button.bind("TaskSheetToggle",true)
+		if not await opening_click(toggle.call(),"切换追踪 / 详情",toggle): return false
+	if not await opening_click(card.call(),"D4-02/"+task_id,card): return false
+	if not check(c.handbook.page=="map" and c.handbook.tracked_event=="D4-02" and c.handbook.tracked_place=="spider_dock" and c.task_focus.current(c).get("id","")==task_id,"actual task card pins the robot route: "+task_id): return false
+	if task_id=="fetch" and not check(c.handbook.destination()=="spider_dock","tracked battery pickup starts at the charging dock"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	return check(not game.ui_block,"closing robot route map restores ordinary controls")
+
 func preparation_robot_route() -> bool:
 	var practice=c.five_day.preparation.robot
 	if c.public.five_day.done.has("lure") and not c.public.spiderbot.packed and c.spiderbot.actor.position.distance_to(practice.DOCK)<.85:
@@ -4766,6 +4785,11 @@ func preparation_robot_route() -> bool:
 			if float(c.public.spiderbot.battery)>=80: break
 			await step()
 		return check(float(c.public.spiderbot.battery)>=80,"completed actual robot practice remains deployed and charged at dock")
+	var f=c.public.five_day
+	var prep_start=f.world.preparation
+	var delivered=prep_start.get("fetch_returned",false)
+	var verify_shutter=not delivered or (not f.done.has("lure") and int(prep_start.get("route_index",0))<2 and not c.model.flag("garage_front_open"))
+	if verify_shutter and not await track_robot_practice("lure" if f.done.has("fetch") else "fetch"): return false
 	if not await walk("robot charging dock",point("spider_dock")): return false
 	if not c.public.spiderbot.paired or c.public.spiderbot.packed:
 		await aim(c.targets.spider_dock); await step(5)
@@ -4801,8 +4825,14 @@ func preparation_robot_route() -> bool:
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.public.five_day.world.preparation.get("cargo",false),"actual E secures battery on robot"): return false
 		if not await robot_home(true): return false
-		if not check(c.spiderbot.console.nav.mode=="shutter" and c.handbook.destination()=="garage_front","lens and destination redirect operator to the physical shutter"): return false
 		if not check(c.public.five_day.world.preparation.get("fetch_returned",false),"actual carried battery returns to charging dock"): return false
+	if verify_shutter:
+		var destination=c.handbook.destination()
+		var focus=c.task_focus.current(c).get("id","")
+		var lens=c.spiderbot.console.nav.get("mode","")
+		print("ROBOT_SHUTTER resumed=",delivered," lens=",lens," destination=",destination," task=",focus," tracked=",c.handbook.tracked_place," event=",c.handbook.tracked_event)
+		if not check(lens=="shutter" and destination=="garage_front","lens and destination redirect operator to the physical shutter"): return false
+		if not check(focus=="lure" and c.spiderbot.viewing() and c.spiderbot.controls(1),"live pilot follows the chosen optional practice after unloading"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not c.public.five_day.done.has("fetch") and not await physical("fetch"): return false
 	var shutter=c.five_day.reinforcement.DOORS.shutter
