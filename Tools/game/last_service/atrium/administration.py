@@ -1,6 +1,6 @@
 """B1 administration: security controls the cross passage, not the public lobby."""
 from place import *
-from plates import safety
+from plates import safety, rect
 from hall import (arrivals, glass_lock, wicket_back, transfer, waiting, queue_room, locker_room)
 
 
@@ -121,7 +121,10 @@ def security(d):
 def relay_room(d,r):
     if r.title=='内线机房':
         desk(d,61.355,2.468,Q,'dispatch')
-        put(d,'check_teleprinter',65.007,3.611,-Q,.814,label='office_machine')
+        alcove(d,65.007,3.611,-Q,1.934,.812,1.204,True)
+        put(d,'check_teleprinter',65.007,3.611,-Q,.814,size=False)
+        with at((65.007,.814,3.611),(0,-Q,0)):
+            put(d,'check_platen',0,-.162,y=.318)
         put(d,'check_seat',63.946,3.673,Q+.25)
         put(d,'stacks',65.569,6.781,-Q)
         put(d,'cart',60.607,6.38,Q)
@@ -210,11 +213,79 @@ def guard(d,r):
             d.lamp((0,2.118,0),'ff5632',.812,2.481,'sensor')
 
 
+def circular(index,p,w,turn=0,tilt=0,bound=False):
+    # Printed on the same 07 October stock as the teleprinter order.
+    uv=rect(index,[0,517,1022,1536],[0,512,1024],8)
+    with at(p,(0,turn,tilt)):
+        if bound:
+            box('Veneer','472a20',(0,0,-.012),(w+.042,w+.042,.043))
+            panel('AtrMemo',WHITE,(0,0,.011),(w,w),uv)
+            return
+        box('Paper','b9a077',(0,0,0),(w*.993,w*.992,.004))
+        grid('AtrMemo',WHITE,(13,8),lambda u,v:((u-.5)*w,(.5-v)*w,.003+
+              v*v*(.011+.005*sin(7*u)+.003*sin(16*u+5*v))),uv)
+        for s in BOTH:
+            rod('Steel',GREY,(s*w*.464,w*.459,.003),(s*w*.464,w*.459,.012),.006,8,True)
+
+
+def tape_unit():
+    # A recorder in the low shelf. Socket, cable bundle and coax all end at
+    # real points. V-031 is missing from the stack and still running in the deck.
+    with at((63.656,0,26.317),(0,pi,0)):
+        box('Veneer','693a29',(0,.398,0),(1.257,.033,.546))
+        with at((-.117,.415,.048)):
+            for s in BOTH:
+                box('Rubber',NEAR,(s*.207,.011,0),(.083,.022,.312))
+            press('Alloy','242434',(0,.094,0),(.594,.146,.339),.012,.003,2)
+            press('Steel','807771',(0,.1,.161),(.593,.126,.023),.01,.002,2)
+            box('Rubber',NEAR,(-.117,.119,.175),(.31,.052,.015))
+            panel('Alloy','575361',(-.117,.119,.183),(.29,.041))
+            panel('Rubber','0a0a17',(.153,.119,.174),(.161,.048))
+            # 23:01 – one minute after the listed close of transmission.
+            for x,glyph in zip([.109,.132,.168,.191],['abdeg','abcdg','abcdef','bc']):
+                for part,y in zip('agd',[.132,.119,.106]):
+                    if part in glyph:panel('Dial','ffd48a',(x,y,.175),(.011,.002))
+                for part,u,v in [('b',1,1),('c',1,-1),('e',-1,-1),('f',-1,1)]:
+                    if part in glyph:panel('Dial','ffd48a',(x+u*.006,.119+.006*v,.175),(.002,.01))
+            for v in BOTH:panel('Dial','ffd48a',(.15,.119+v*.006,.175),(.003,.003))
+            for j in range(8):
+                key=(.265-.039*j,.064,.174)
+                box('Powder','8b341c' if j==1 else '2b2838',key,(.034,.024,.015))
+            panel('Beacon','fc5324',(-.236,.065,.174),(.012,.009))
+            for j in range(14):panel('Rubber',NEAR,(-.032-.011*j,.059,.174),(.003,.021))
+        for i in range(4):
+            with at((.358,.432+i*.037,.069),(0,-.023+i*.024,0)):
+                press('Powder',('353348','865537')[i%2],O,(.239,.036,.138),.008,.003)
+                panel('Paper','d6ccb4',(0,0,.07),(.193,.027))
+                for j in range(i+1):panel('Powder','94462b',(-.075+j*.011,0,.071),(.007,.021))
+        for off in [-.094,.084]:
+            cable('Rubber',NEAR,[(off,.539,-.122),(off,.578,-.267),(.138+off,.702,-.295),
+               (.123+off,.891,-.296),(.214+off,.981,-.244)],.008,7,smooth=3)
+        press('Powder','e1d6b2',(.92,.517,-.547),(.193,.1,.043),.008,.003)
+        for s in BOTH:
+            with at((.92+s*.047,.526,-.523)):
+                for u in BOTH:panel('Rubber',NEAR,(u*.012,0,.001),(.006,.016))
+                press('Rubber',NEAR,(0,-.02,.022),(.048,.035,.045),.005,.001)
+        cable('Rubber',NEAR,[(.873,.501,-.484),(.839,.043,-.424),(.732,.031,-.388),
+              (.644,.038,-.34)],.009,8,smooth=4)
+        cable('Rubber',NEAR,[(.966,.503,-.483),(.811,.169,-.322),(.406,.28,-.307),(-.023,.48,-.217),
+             (-.056,.532,-.111)],.008,7,smooth=4)
+    circular(0,(64.62,1.827,26.855),.59,pi,.034)
+    circular(1,(65.243,1.819,26.858),.445,pi,-.016)
+    circular(5,(62.353,1.887,26.845),.716,pi,bound=True)
+
+
 def personnel(d,r):
     t=r.title
     if t=='人事科':
         desk(d,62.62,14.588,0,'office')
-        desk(d,66.895,14.563,0,'records')
+        # Two facing machines with a clear 3.2 m path for the continuous form.
+        put(d,'check_bureau',66.895,14.563)
+        put(d,'check_teleprinter',66.895,14.563,y=.881,size=False,label='office_machine')
+        put(d,'check_platen',66.895,14.401,y=1.199,label='office_platen')
+        put(d,'check_seat',67.761,15.709,pi+.671)
+        d.flag('personnel',(66.895,0,14.563))
+        d.flag('tractor',(66.728,.803,18.834),pi)
         desk(d,62.613,17.829,pi,'dispatch')
         alcove(d,66.559,18.847,pi,2.353,.798,.85)
         put(d,'check_tractor',66.728,18.834,pi,.803)
@@ -223,7 +294,9 @@ def personnel(d,r):
         put(d,'print_0',60.161,15.618,Q,2.082)
         put(d,'print_2',64.351,19.337,pi,2.039)
         terminal(d,'facility_office',69.21,12,h=1.454)
-        board((66.113,2.09,12.124))
+        put(d,'check_timeclock',66.314,12.198,0,1.375,label='staff_punch')
+        circular(3,(66.574,1.722,19.343),.586,pi,-.017)
+        circular(4,(67.249,1.746,19.342),.316,pi,.017)
         put(d,'clock',64.362,12.17,0,2.367)
         filing(d,69.952,18.334,1,-Q)
         shelter(d,'office',68.617,18.754,pi)
@@ -242,9 +315,12 @@ def personnel(d,r):
         for i in range(7):
             folder(i%3,(77.902+rand(-.382,.611),.003+i*.005,16.301+rand(-.306,.332)),rand(-.63,.711),.222,.001)
     elif t=='员工休息室':
-        put(d,'check_settee',62.446,20.252)
+        put(d,'check_settee',62.446,20.252,label='watch_sofa')
+        put(d,'check_calendar',62.446,19.731,y=1.913,label='watch_dial')
+        put(d,'check_hand',62.446,19.893,y=2.051,label='watch_hand')
         put(d,'check_settee',61.149,23.218,Q)
-        put(d,'check_television',63.656,26.317,pi,.921)
+        alcove(d,63.656,26.317,pi,1.467,.919,.733)
+        put(d,'check_television',63.656,26.317,pi,.921,label='watch_tv',size=False)
         put(d,'check_meal',63.595,23.282,.054)
         put(d,'check_seat',65.097,23.257,-Q-.26)
         put(d,'check_seat',64.022,22.061,.325)
@@ -263,7 +339,8 @@ def personnel(d,r):
             box('Veneer','3b3030',(0,0,-.011),(1.16,.765,.022))
             panel('AtrPublic','fff0d3',(0,0,.001),(1.141,.746),service(4))
         put(d,'clock',60.146,23.357,Q,2.114)
-        d.flag('television',(63.59,.985,26.179),pi)
+        tape_unit()
+        d.flag('television',(63.74,1.289,25.984),pi)
     elif t=='茶水间':
         put(d,'basin',78.188,19.637)
         put(d,'cooler',74.321,20.114)
@@ -281,6 +358,7 @@ def personnel(d,r):
         filing(d,78.796,27.589,6,0,'locker')
         for x in (64.582,67.11,76.312,78.775):put(d,'bench',x,31.422,pi)
         put(d,'check_timeclock',69.308,32.625,pi,1.267,label='punchclock')
+        circular(2,(71.216,1.778,32.849),.672,pi,.012,True)
         put(d,'clock',74.58,32.82,pi,2.107)
         board((76.467,1.893,32.862),pi)
         put(d,'hydrant',83.88,30.236,-Q)

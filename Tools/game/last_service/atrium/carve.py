@@ -94,6 +94,7 @@ def record(dwg,path):
 
 def main(opts):
     for file in FOLDER.glob('atrium_*.png'):mill.import_card(file)
+    mill.import_card(FOLDER/'atrium_empty03.jpg')
     mill.finishes()
     drawings=[]
     for code in (opts.sheets or SPEC.keys()):

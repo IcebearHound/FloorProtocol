@@ -32,6 +32,10 @@ def put(d,key,x,z,a=0,y=0,scale=1.,label='',size=True,reach=0):
     model=key if key.startswith('check_') else 'atrium_'+key
     d.piece(model,(x,y,z),a,scale,label,solid,reach or (15 if key in
         ('cup','folders','phone','tray','blotter','binders','bin','reel') else 0))
+    # The middle cushion compresses; the left and right are part of the die.
+    if key=='check_settee':
+        with at((x,y,z),(0,a,0),scale):
+            d.piece('check_cushion',(0,.306,.119),label='watch_pad' if label=='watch_sofa' else '')
 
 
 def placard(idx,p,w,turn=0,floating=False):

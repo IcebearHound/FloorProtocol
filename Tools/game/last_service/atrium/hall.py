@@ -184,7 +184,8 @@ def wicket_back(d,r):
                 panel('AtrPublic',WHITE,(0,0,.024),(.517,.273),service(8))
             d.flag('cancelled',(0,1.052,.205))
         else:
-            folder(0 if counter=='01 收件' else 3,(0,1.068,.141),-.044)
+            d.flag('comparison',(0,0,0))
+            folder(0,(0,1.068,.141),-.044)
             stamp((1.068,1.027,.232))
             put(d,'tray',-.834,-.646,pi,.898)
         for j in (-1,1):
@@ -305,7 +306,7 @@ def island(d):
             with at((1.648*s,0,0),(0,-s*Q,0)):
                 alcove(d,0,0,w=1.689,h=.807,depth=1.045)
                 put(d,'monitor',.071,-.108,.096,.81)
-                put(d,'check_seat',-.106,.792,pi+.136*s)
+                put(d,'check_seat',-.106,.792,pi+.136*s,label='watch_chair' if s>0 else '')
                 put(d,'phone',.587,.184,.026,.811)
                 put(d,'cup',-.522,-.093,0,.812)
         d.lamp((0,2.459,0),'ffe2ac',1.678,4.389,'work')
@@ -349,7 +350,15 @@ def queue_room(d):
     for i,x in enumerate((3.,9.,15.,21.)):
         queue(d,x,27.,1,'8c5a49' if i else '514348')
         if i:strip_metal(d,x-3.,29.128,2.224,Q)
-        put(d,'bench',x,32.284,pi)
+        if i!=3:put(d,'bench',x,32.284,pi)
+        else:
+            # Four real drawers. Staff have the file bank; visitors have the index.
+            with at((x,0,32.12),(0,pi,0)):
+                put(d,'check_index',0,0,label='comparison')
+                for k in range(4):
+                    put(d,'check_drawer',(k-1.5)*.597,.032,y=.258+.291*(3-k),label='index_%s'%k)
+                d.solid((0,.659,-.268),(2.467,1.319,.754),'index')
+                d.flag('drawers',O)
     put(d,'urn',.712,32.434)
     put(d,'bin',22.894,32.41)
     put(d,'camera',.147,29.327,Q,2.621)
@@ -358,7 +367,7 @@ def queue_room(d):
     placard(3,(12.054,1.947,27.13),.872)
     placard(2,(6.032,1.95,27.13),.879)
     board((14.658,2.037,32.851),pi)
-    put(d,'print_2',20.623,32.856,pi,2.017)
+    put(d,'print_2',20.938,32.856,pi,2.34,.858)
     put(d,'print_1',3.313,32.856,pi,1.958)
     put(d,'clock',8.969,32.853,pi,2.34)
     # A ticket slides out of the iron wall at the far end of the dead queue.
