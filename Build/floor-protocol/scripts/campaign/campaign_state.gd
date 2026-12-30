@@ -32,6 +32,8 @@ var error=""
 signal task_completed(result: String,actor: int)
 signal deposit_changed
 var deposit={}
+var night_sheet=""
+const Review=preload("res://scripts/campaign/review_book.gd")
 var save_path=SAVE:
 	set(slot):
 		if save_path!=slot:
@@ -541,7 +543,15 @@ func save_game(path: String="") -> bool:
 	settle_wallet()
 	var leaf=SaveLeaf.new(path,data,_written_primary)
 	leaf.write()
-	return accept_leaf(leaf)
+	if not accept_leaf(leaf): return false
+	# Only a committed host save can expose a review point. A secondary
+	# export or delayed hand-writer must never file a different moment.
+	if path==save_path and not path.ends_with(Review.Files.COPY) and Review.night(data):
+		var source=path+":"+str(data.get("evidence_album",""))
+		if night_sheet!=source:
+			night_sheet=source
+			if not Review.keep(self,"night",leaf.incoming): push_warning("第五夜复查页未写入；主存档已保存。")
+	return true
 
 func accept_leaf(leaf: SaveLeaf) -> bool:
 	if leaf.needs_validation: leaf.replace(not _decode(leaf.previous).is_empty())
@@ -688,6 +698,13 @@ func valid(value: Variant) -> bool:
 			if not (value.cargo.get("holder") is float or value.cargo.get("holder") is int) or value.cargo.holder<0: return false
 	for key in ["supplies","evidence","flags","cameras","custody","checkpoint"]:
 		if not value.get(key) is Dictionary: return false
+	# A bridge needs its original source and the verified circuit. Sealed
+	# takes, unlike bridges, are allowed to contain the wrong choice.
+	var bridged=FiveDay.Tape.bridges(value.five_day)
+	if not bridged.is_empty():
+		var earned=FiveDay.Tape.leads(value)
+		for lead in bridged:
+			if lead not in earned or bridged[lead]!=FiveDay.Tape.channel(value.five_day,lead): return false
 	if value.flags.has("radio_location") and value.flags.radio_location not in ["living","packed","bathroom"]: return false
 	if value.flags.has("fridge_food"):
 		var count=value.flags.fridge_food

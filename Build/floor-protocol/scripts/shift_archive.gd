@@ -5,8 +5,13 @@ enum Mode { CHOOSE, NEW_ONLY, READ_ONLY }
 
 const LATE={"intake":"抵达接待处","safe_night":"接待处 · 夜里","morning":"第二天清晨","facility":"进入设施","complete":"末班车 · 交班"}
 
+const COPY=".review"
+
+static func original(path: String) -> String:
+	return path.trim_suffix(COPY)
+
 static func paths(current: String) -> Array:
-	var stem=current.get_basename()
+	var stem=original(current).get_basename()
 	for suffix in ["-case02","-case03"]:
 		if stem.ends_with(suffix): stem=stem.trim_suffix(suffix); break
 	return [stem+".json",stem+"-case02.json",stem+"-case03.json"]
@@ -16,7 +21,7 @@ static func scan(game) -> Array:
 	for path in paths(game.campaign.model.save_path):
 		var main=FileAccess.file_exists(path)
 		var backup=FileAccess.file_exists(path+".bak")
-		var entry={"path":path,"slot":list.size()+1,"used":main or backup,"ready":false,"backup":false,"when":0,"chapter":"","beat":"","day":0}
+		var entry={"path":path,"slot":list.size()+1,"used":main or backup,"ready":false,"complete":false,"backup":false,"when":0,"chapter":"","beat":"","day":0}
 		list.append(entry)
 		if not entry.used: continue
 		var reader=game.campaign_loading.resume_reader()
@@ -25,6 +30,7 @@ static func scan(game) -> Array:
 		entry.backup=reader.loaded_backup
 		entry.when=FileAccess.get_modified_time(path+".bak" if entry.backup else path)
 		var data=reader.data
+		entry.complete=data.stage=="complete"
 		# The radio contact print spans midnight, but the book's
 		# calendar must still agree with the live watch on day six.
 		entry.day=clampi(int(data.day),1,5)
@@ -41,7 +47,7 @@ static func latest(list: Array,current: String) -> Dictionary:
 	var chosen={}
 	for entry in list:
 		if not entry.ready: continue
-		if chosen.is_empty() or entry.when>chosen.when or (entry.when==chosen.when and entry.path==current):
+		if chosen.is_empty() or entry.when>chosen.when or (entry.when==chosen.when and entry.path==original(current)):
 			chosen=entry
 	return chosen
 

@@ -92,6 +92,7 @@ static func show_in(c):
 		var ticket=Loss.Closeout.loss(c.public)
 		# The whole group missed the lift. No SAFE-07 wristbands exist yet.
 		if is_instance_valid(c.game.local_player): ticket.subject=c.game.local_player.name_tag
+		c.game.hud.file_ticket(ticket)
 		film.install(c.game.hud,c.panel.get_parent(),ticket,[inset])
 		film.chapter_lease(c.panel,inset)
 	if not c.game.authority: return

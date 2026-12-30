@@ -1,6 +1,7 @@
 extends RefCounted
 const Visual=preload("res://scripts/registry_skin.gd")
 const Archive=preload("res://scripts/shift_archive.gd")
+const Wallet=preload("res://scripts/campaign/ticket_wallet.gd")
 const LABELS={"new":"开始调查","network":"联机值守","identity":"身份与外观","modes":"特别值班","achievements":"夜班成就","settings":"游戏设置","exit":"退出游戏"}
 
 const SurfaceButton=preload("res://scripts/menu_object_tag.gd")
@@ -63,7 +64,10 @@ static func sync_resume(stage):
 	var start=stage.buttons.get("new")
 	if not is_instance_valid(start): return
 	var files=Archive.scan(stage.game)
-	var latest=Archive.latest(files,stage.game.campaign.model.save_path)
+	var path=stage.game.campaign.model.save_path
+	var latest=Archive.latest(files,path)
+	var blue=files.any(func(r): return r.complete) or Wallet.won(Wallet.read(path))
+	stage.desk.recheck(blue)
 	stage.navigation.focus_key="new"
 	start.prefer(true)
 	start.text=LABELS.new
@@ -73,6 +77,8 @@ static func sync_resume(stage):
 		start.description="最近 · %s　　选择存档，读取进度或开始新调查。"%latest.beat
 	elif files.any(func(r): return r.used):
 		start.description="存档无法读取。请选择一卷开始新调查。"
+	if blue:
+		start.description="取蓝卷复查，或翻看车票。" if latest.is_empty() or latest.complete else "最近 · %s　　蓝卷还在桌上。"%latest.beat
 	var keys=stage.PRIMARY
 	for i in keys.size():
 		var b=stage.buttons[keys[i]]

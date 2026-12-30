@@ -9,6 +9,9 @@ var medical: Node3D
 var transfer_print: Node3D
 var save_clock=0.0
 var task_pending=false
+const Review=preload("res://scripts/campaign/review_book.gd")
+var leaves={}
+var cooldown=0.
 var live_departures={}
 const Hunt=preload("res://scripts/exposure_hunt.gd")
 const Retry=preload("res://scripts/campaign/facility_retry.gd")
@@ -183,6 +186,13 @@ func retry_at_refuge():
 		return
 	game.broadcast("安全点 · %s　保护 %d 秒"%[title,int(Retry.GRACE)],4)
 
+func shelf_due(s: Dictionary,mark: String) -> bool:
+	if mark.is_empty(): return false
+	if not leaves.has(mark): return true
+	# The glass can be reached before all three machines. Upgrade just once,
+	# with the real ninth call and clock work, while still free to decide.
+	return mark=="desk" and not leaves.desk and Counterfoil.solved(s)
+
 func checkpoint() -> bool:
 	if not can_write_rolling_checkpoint(): return false
 	# A failed disk write must not become a synchronous retry every tick.
@@ -208,6 +218,17 @@ func checkpoint() -> bool:
 		if saving_task: game.hud.notify("任务已完成，但进度保存失败。请稍后再保存。",6)
 		return false
 	live_departures.clear()
+	var mark=Review.section(snapshot)
+	if shelf_due(snapshot,mark):
+		var improved=leaves.has(mark)
+		leaves[mark]=mark!="desk" or Counterfoil.solved(snapshot)
+		# Retract the spring-loaded proposal in the carbon copy, not on the
+		# live desk. The public band and secret platform truth restore as usual.
+		Counterfoil.reset_transient(snapshot)
+		var sheet=chapter.model.data.duplicate(false)
+		sheet.facility_snapshot=Marshalls.raw_to_base64(var_to_bytes(snapshot))
+		if not Review.keep(chapter.model,mark,JSON.stringify(sheet,"",true,true).to_utf8_buffer(),improved):
+			game.hud.notify("存档已留。复查页没印出来。",4.)
 	return true
 
 func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
@@ -392,6 +413,10 @@ func restore() -> bool:
 		restore_member(id,token)
 	game.director.update_case_target()
 	if game.subway.active(): game.subway.set_enabled(true); game._build_navigation()
+	# Loading a review point is not a fresh discovery on the new branch.
+	var origin=Review.section(game.state)
+	if not origin.is_empty() and chapter.model.save_path.ends_with(Review.Files.COPY):
+		leaves[origin]=origin!="desk" or Counterfoil.solved(game.state)
 	return true
 
 func _process(delta: float):
@@ -400,4 +425,9 @@ func _process(delta: float):
 	if game.world.targets.has("campaign_service"): game.world.targets.campaign_service.title=TARGETS.campaign_service.title+(" · 可集合撤离" if route_ready() else " · 需供电、泵房旁路和转运名单")
 	if game.authority and not game.solo_clock_held():
 		save_clock+=delta
-		if save_clock>=45: save_clock=0; checkpoint()
+		cooldown=maxf(0.,cooldown-delta)
+		var mark=Review.section(game.state)
+		var fresh=shelf_due(game.state,mark) and can_write_rolling_checkpoint()
+		if save_clock>=45 or (fresh and cooldown<=0.):
+			save_clock=0
+			cooldown=0. if checkpoint() else 5.

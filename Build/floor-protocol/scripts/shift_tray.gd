@@ -3,12 +3,14 @@ extends Control
 ## On the main desk, reading and replacing share the same selected book.
 const V=preload("res://scripts/registry_skin.gd")
 const Archive=preload("res://scripts/shift_archive.gd")
+const Wallet=preload("res://scripts/campaign/ticket_wallet.gd")
+const JACKET=preload("res://assets/shift_folio/jacket.png")
 const PAPER=preload("res://assets/fieldwork/waybill.png")
 const PRINTS=preload("res://assets/fieldwork/shift_prints.png")
 const LINING=preload("res://assets/fieldwork/blue_stock.png")
 const DARK=Color("33291f")
 const BROWN=Color("685139")
-const GREEN=Color("145047")
+const COBALT=Color("20396c")
 const SEAL=Color("962e20")
 const BRASS=Color("ffce8c")
 const CREAM=Color("f7ebce")
@@ -23,6 +25,9 @@ var overwrite: Button
 var take: Button
 var back: Button
 var changed=false
+var ribbon: Button
+var folio: Control
+var unlocked=false
 
 class Jacket extends Button:
 	var record: Dictionary
@@ -51,7 +56,7 @@ class Jacket extends Button:
 	func _draw():
 		var active=not disabled and (is_hovered() or has_focus())
 		var tone=Color.WHITE if active or picked else Color("ded0ba") if not disabled else Color("908775")
-		var tab=GREEN if record.ready else SEAL if record.used else BROWN
+		var tab=COBALT if record.ready else SEAL if record.used else BROWN
 		draw_rect(Rect2(5,13,W+3,H-4),Color("0000005a"))
 		draw_rect(Rect2(2,8,W,H),tab.darkened(.27))
 		draw_rect(Rect2(4,8,W-7,H-3),Color("ae9377"))
@@ -111,7 +116,7 @@ class Jacket extends Button:
 		draw_string(V.BODY,Vector2(-32,7),message,HORIZONTAL_ALIGNMENT_CENTER,64,18,tint)
 		draw_set_transform(Vector2.ZERO)
 
-func install(hud,records: Array,entry_mode: Archive.Mode,on_cancel: Callable,on_choice: Callable):
+func install(hud,records: Array,entry_mode: Archive.Mode,on_cancel: Callable,on_choice: Callable,on_reopen: Callable=Callable()):
 	name="ShiftTray"
 	size=Vector2(1440,900)
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -137,7 +142,20 @@ func install(hud,records: Array,entry_mode: Archive.Mode,on_cancel: Callable,on_
 	overwrite.name="AskCampaignOverwrite"
 	take=hud.button(self,Rect2(896,661,280,60),"",_take.bind(on_choice))
 	take.name="UseCampaignBook" if mode==Archive.Mode.CHOOSE else "ConfirmCampaignOverwrite"
-	for button in [back,overwrite,take]:
+	ribbon=hud.button(self,Rect2(899,131,275,79),"",_inspect.bind(hud,records,on_reopen))
+	ribbon.name="ReviewRibbon"
+	ribbon.accessibility_name="调查卷复查与乘车存根"
+	unlocked=mode!=Archive.Mode.NEW_ONLY and on_reopen.is_valid() and (records.any(func(r): return r.complete) or Wallet.won(Wallet.read(hud.game.campaign.model.save_path)))
+	for button in [back,overwrite,take,ribbon]:
+		for state in ["normal","pressed","hover","hover_pressed","disabled","focus"]:
+			button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		button.add_theme_color_override("font_color",CREAM)
+		for state in ["font_pressed_color","font_hover_color","font_focus_color","font_hover_pressed_color"]:
+			button.add_theme_color_override(state,BRASS)
+		button.focus_entered.connect(queue_redraw)
+		button.focus_exited.connect(queue_redraw)
+		button.mouse_entered.connect(queue_redraw)
+		button.mouse_exited.connect(queue_redraw)
 		button.add_theme_font_override("font",V.BODY)
 		button.add_theme_font_size_override("font_size",20)
 		button.clip_text=true
@@ -149,6 +167,27 @@ func install(hud,records: Array,entry_mode: Archive.Mode,on_cancel: Callable,on_
 	else: back.grab_focus.call_deferred()
 	var tween=create_tween()
 	tween.tween_property(self,"modulate:a",1.,.16).from(.1)
+
+func _inspect(hud,records: Array,on_reopen: Callable):
+	if not ribbon.visible or changed or is_instance_valid(folio): return
+	var selected=records[index]
+	if not selected.complete:
+		selected=Archive.latest(records.filter(func(r): return r.complete),hud.game.campaign.model.save_path)
+		if not selected.is_empty(): select(records.find(selected))
+	folio=load("res://scripts/review_folio.gd").new()
+	add_child(folio)
+	for item in cards+[take,back,overwrite,ribbon]: item.hide()
+	folio.install(hud,records,selected,on_reopen,_return_to_tray)
+	queue_redraw()
+
+func _return_to_tray():
+	folio.hide()
+	folio.queue_free()
+	folio=null
+	for item in cards+[take,back]: item.show()
+	_actions()
+	if ribbon.visible: ribbon.grab_focus()
+	else: back.grab_focus()
 
 func layout():
 	scale.x=minf(1.36,1.6/get_viewport().get_visible_rect().size.aspect())
@@ -207,18 +246,8 @@ func _actions():
 	elif not r.ready: take.text="无法读取"
 	elif mode==Archive.Mode.READ_ONLY: take.text="%s  %02d  卷　·　%s"%["用备份继续" if r.backup else "继续",r.slot,r.beat]
 	else: take.text=("读取 %02d 卷备份" if r.backup else "读取 %02d 卷")%r.slot
-	var ink=SEAL if replacing else GREEN
-	for state in ["normal","pressed","hover","hover_pressed"]:
-		var box=StyleBoxFlat.new()
-		box.bg_color=ink if state=="normal" else ink.lightened(.16)
-		box.border_color=CREAM.darkened(.35)
-		box.set_border_width_all(1)
-		take.add_theme_stylebox_override(state,box)
-	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
-		take.add_theme_color_override(state,CREAM)
-	var border=StyleBoxFlat.new()
-	border.draw_center=false; border.border_color=BRASS; border.set_border_width_all(3)
-	take.add_theme_stylebox_override("focus",border)
+	take.add_theme_color_override("font_color",V.RED if replacing else BRASS)
+	ribbon.visible=unlocked and not confirming and not changed
 	queue_redraw()
 
 func outdated():
@@ -229,11 +258,11 @@ func outdated():
 	back.grab_focus()
 
 func _draw():
-	if index<0: return
+	if index<0 or is_instance_valid(folio): return
 	var r=cards[index].record
 	var warning=_replacing()
 	draw_rect(Rect2(214,126,1012,656),Color("00000066"))
-	draw_texture_rect(LINING,Rect2(218,119,1004,641),false,Color("808684"))
+	draw_texture_rect(LINING,Rect2(218,119,1004,641),false,Color("afbffa"))
 	draw_rect(Rect2(224,125,992,629),Color("bc9c6970"),false,1)
 	var title="选择存档"
 	if mode==Archive.Mode.READ_ONLY: title="继续调查"
@@ -241,13 +270,30 @@ func _draw():
 	if confirming: title="覆盖存档"
 	draw_string(V.DISPLAY,Vector2(262,196),title,HORIZONTAL_ALIGNMENT_LEFT,-1,40,CREAM)
 	draw_string(V.BODY,Vector2(455,194),"值班档案　/　第 %02d 卷"%r.slot,HORIZONTAL_ALIGNMENT_LEFT,-1,19,BRASS)
-	draw_string(V.INDEX,Vector2(882,189),"07    /    NIGHT  REGISTRY",HORIZONTAL_ALIGNMENT_RIGHT,294,21,BRASS)
+	if ribbon.visible:
+		var hot=ribbon.has_focus() or ribbon.is_hovered()
+		draw_set_transform(Vector2(970,172-5*int(hot)),.047 if hot else -.072)
+		draw_texture_rect(JACKET,Rect2(-27,-35,54,70),false)
+		draw_set_transform(Vector2.ZERO)
+		draw_string(V.DISPLAY,Vector2(1016,186),"调查卷复查",HORIZONTAL_ALIGNMENT_LEFT,-1,29,CREAM if hot else BRASS)
+		if hot: draw_line(Vector2(1016,196),Vector2(1163,193),BRASS,2.,true)
+	else:
+		draw_string(V.INDEX,Vector2(882,189),"07    /    NIGHT  REGISTRY",HORIZONTAL_ALIGNMENT_RIGHT,294,21,BRASS)
+	for item in [back,overwrite,take]:
+		if not item.visible or item.disabled: continue
+		var at=item.position+Vector2(item.size.x*.5,51)
+		var hot=item.has_focus() or item.is_hovered()
+		var tint=V.RED if item==take and warning else BRASS
+		if hot:
+			draw_line(at-Vector2(78,1),at+Vector2(86,0),tint,2.,true)
+			draw_line(at-Vector2(66,-3),at+Vector2(50,1),Color(tint,.62),1.,true)
 	draw_line(Vector2(264,212),Vector2(1176,212),Color("bc9c699d"))
-	var detail="在这册空白卷开始新调查，其他卷的进度不变。"
+	var detail="空白卷，第一天。"
 	if changed: detail="档案已变动或无法读取。请返回后重新选择。"
 	elif warning: detail="确定从第一天重新开始？第 %02d 卷的原进度将被替换。"%r.slot
 	elif r.backup: detail="原件无法读取。可从这册的备份继续。"
-	elif r.ready: detail="从上次保存的地方继续。" if mode==Archive.Mode.READ_ONLY else "读取后从上次存档处继续，覆盖后从第一天重新开始。"
+	elif r.complete: detail="已交班。读取重看交班，复查另用一页。"
+	elif r.ready: detail="从上次保存的地方继续。"
 	elif r.used: detail="这册存档无法读取。可覆盖重开，或选择其他卷。"
 	var tint=V.RED if warning or changed or (r.used and not r.ready) else BRASS
 	draw_rect(Rect2(264,609,5,25),tint)

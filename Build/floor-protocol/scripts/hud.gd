@@ -7,6 +7,7 @@ const Layout=preload("res://scripts/hud_layout.gd")
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
 const Lost=preload("res://scripts/campaign/lost_departure.gd")
 const Archive=preload("res://scripts/shift_archive.gd")
+const Wallet=preload("res://scripts/campaign/ticket_wallet.gd")
 const CAMPAIGN_OVERWRITE="campaign_overwrite"
 const RecaptureMouse=preload("res://scripts/action_glyph_paths.gd")
 const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
@@ -258,10 +259,11 @@ func _open_books(launch: Callable,mode: Archive.Mode):
 		if play.is_empty():
 			notify("没有可继续的调查。")
 			return
-		if play.size()==1 and not play[0].backup and play[0].path==path:
+		if play.size()==1 and not play[0].backup and not play[0].complete and play[0].path==path:
 			launch.call(true)
 			return
-	elif not records.any(func(r): return r.used):
+	elif not records.any(func(r): return r.used) and (mode==Archive.Mode.NEW_ONLY or not Wallet.won(Wallet.read(path))):
+		game.campaign_loading.select_save_path(Archive.original(path))
 		launch.call()
 		return
 	var focused=get_viewport().gui_get_focus_owner()
@@ -287,7 +289,18 @@ func _open_books(launch: Callable,mode: Archive.Mode):
 		close_modal(false)
 		if read: launch.call(true)
 		else: launch.call()
-	modal_controls.install(self,records,mode,cancel,confirm)
+	var reopen=func(doc,pick: Dictionary,confirmed: bool) -> String:
+		if mode==Archive.Mode.NEW_ONLY or modal!=CAMPAIGN_OVERWRITE or modal_controls!=active_panel.get_ref(): return doc.STALE
+		if not launch.is_valid() or not _can_launch_new_campaign(source) or game.campaign.model.save_path!=path: return doc.STALE
+		var chosen=records.find_custom(func(r): return r.complete and r.path==doc.origin)
+		if chosen<0 or prints[chosen]!=doc.original_bytes: return doc.STALE
+		var trouble=doc.reopen(game.campaign_loading.resume_reader(),pick,confirmed)
+		if not trouble.is_empty(): return trouble
+		game.campaign_loading.select_save_path(doc.origin+Archive.COPY)
+		close_modal(false)
+		launch.call(true)
+		return ""
+	modal_controls.install(self,records,mode,cancel,confirm,reopen)
 
 func _can_launch_new_campaign(source: String) -> bool:
 	if source not in ["menu","lobby","result"] or game.phase!=source: return false
@@ -297,9 +310,15 @@ func _can_launch_new_campaign(source: String) -> bool:
 
 func input_campaign_overwrite(event: InputEvent) -> bool:
 	if modal!=CAMPAIGN_OVERWRITE or not event.is_action_pressed("pause"): return false
+	if is_instance_valid(modal_controls.folio):
+		return modal_controls.folio.cancel()
 	var cancel=modal_controls.get_node_or_null("CancelCampaignOverwrite") as Button
 	if is_instance_valid(cancel): cancel.pressed.emit()
 	return true
+
+func file_ticket(page: Dictionary):
+	if is_instance_valid(game.campaign) and not Wallet.store(game.campaign.model.save_path,page):
+		notify("票根没能存下。",4.)
 
 func show_result():
 	fit_canvas()
@@ -319,6 +338,7 @@ func show_result():
 		return
 	var campaign_win=is_instance_valid(game.campaign) and game.state.has("campaign_closeout") and game.state.get("result","")=="success"
 	if campaign_win:
+		file_ticket(game.state.campaign_closeout)
 		carriage=preload("res://scripts/campaign/carriage_ending.gd").new()
 		carriage.install(self,game.state.get("campaign_closeout",{}))
 		return
@@ -374,6 +394,7 @@ func show_facility_failure():
 		closeout_more.focus_neighbor_left=closeout_more.get_path_to(back)
 	var ending=Closeout.loss(state)
 	if not ending.is_empty():
+		file_ticket(ending)
 		var film=Lost.new()
 		var again=Lost.replay_button(film.play)
 		menu_controls.add_child(again)

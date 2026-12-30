@@ -14,6 +14,8 @@ var steam: ShaderMaterial
 var tea: ShaderMaterial
 var last_knock=-1.
 var autograph: Label3D
+var case_ledger: Node3D
+var supplement: Node3D
 var recorder=preload("res://scripts/listening_deck.gd").new()
 
 func top(x: float,z: float) -> Vector3:
@@ -100,6 +102,7 @@ func dress(scene: Node3D,props):
 		var tape=_paper("Tape",board,Vector3(.18*side,.297,.003),Vector2(.162,.046),"ac945e")
 		tape.rotation.z=-side*.72
 	var ledger=items.new.node
+	case_ledger=ledger
 	var tag=_paper("ClothLabel",ledger,Vector3(-.023,.069,-.025),Vector2(.249,.143),"ab9573")
 	tag.rotation.x=-PI*.5
 	_write(tag,"值 班 簿",.060,"301c15").scale.y=1.68
@@ -151,6 +154,58 @@ func update(at: float,brightness: float,ring: bool):
 	receiver.set_shader_parameter("power",.65+.35*sin(at*11.) if ring else .075+beat*.84)
 	steam.set_shader_parameter("seconds",at)
 	steam.set_shader_parameter("power",.26+.58*brightness)
+
+# This is a shallow book, not a new hotspot over the old menu. Its boards,
+# three signatures, red roll and clip move with the original clickable ledger.
+func recheck(unlocked: bool):
+	if not is_instance_valid(case_ledger): return
+	if is_instance_valid(supplement):
+		supplement.visible=unlocked
+		return
+	if not unlocked: return
+	supplement=Node3D.new()
+	supplement.name="BlueInvestigation"
+	case_ledger.add_child(supplement)
+	supplement.position=Vector3(.003,.070,-.004)
+	supplement.rotation.y=-.093
+	for i in 5:
+		var mat=StandardMaterial3D.new()
+		mat.albedo_color=Color(["182550","d9b57a","b69361","f2d890","183265"][i])
+		mat.roughness=.86
+		var part=MeshInstance3D.new()
+		var paper=BoxMesh.new()
+		paper.size=Vector3(.203 if i==0 or i==4 else .2,.0025,.273 if i==0 or i==4 else .268)
+		paper.material=mat
+		part.mesh=paper
+		supplement.add_child(part)
+		part.position=Vector3(-.004,.0013+i*.0026,.0006*(i%2))
+	var spine=CylinderMesh.new()
+	spine.top_radius=.0068; spine.bottom_radius=.0068; spine.height=.268
+	var ribbon=StandardMaterial3D.new()
+	ribbon.albedo_color=Color("b12812"); ribbon.roughness=.78
+	spine.material=ribbon
+	var binding=MeshInstance3D.new()
+	binding.mesh=spine; binding.rotation.x=PI*.5
+	binding.position=Vector3(-.102,.0065,0)
+	supplement.add_child(binding)
+	var cloth=StandardMaterial3D.new()
+	cloth.albedo_texture=load("res://assets/shift_folio/jacket.png")
+	cloth.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	cloth.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	cloth.roughness=.79
+	var face=_quad(supplement,Vector3(0,.0139,0),Vector2(.222,.291),cloth)
+	face.rotation.x=-PI*.5
+	var caption=_write(face,"调查卷复查",.025,"2b1d18")
+	caption.position+=Vector3(.018,.073,0)
+	var brass=StandardMaterial3D.new()
+	brass.albedo_color=Color("d6a060"); brass.metallic=.82; brass.roughness=.37
+	for side in [-1,1]:
+		var clip=MeshInstance3D.new()
+		var pin=CylinderMesh.new()
+		pin.top_radius=.00087; pin.bottom_radius=.00087; pin.height=.026
+		pin.material=brass; clip.mesh=pin
+		clip.rotation.x=PI*.5; clip.position=Vector3(.022+side*.0048,.0146,.13)
+		supplement.add_child(clip)
 
 func _paper(label: String,parent: Node3D,pos: Vector3,dimensions: Vector2,tint: String,texture: Texture2D=null) -> MeshInstance3D:
 	var kind=Patina.Print.CARD

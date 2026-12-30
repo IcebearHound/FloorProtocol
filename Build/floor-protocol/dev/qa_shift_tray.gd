@@ -50,6 +50,9 @@ func run():
 	var reader=game.campaign_loading.resume_reader()
 	if not reader.load_game(source): missing("genuine input save"); return
 	if cases.any(func(path):return FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")): quit(2); return
+	if "--review" in OS.get_cmdline_user_args():
+		await walk_review(source,reader,base)
+		return
 	check(cases[0]==base and Files.paths(cases[2])==cases,"original namespace and every sidecar lead to the same three books")
 	h._open_books(action,Files.Mode.CHOOSE)
 	check(launch_count==1 and h.modal.is_empty(),"no picker or extra click on first entry")
@@ -187,3 +190,54 @@ func wait_ready():
 	while (game.phase!="playing" or loader.preloading or loader.busy or loader.foreground_claimed) and Time.get_ticks_msec()<until:
 		await process_frame
 	await frames(10)
+
+func walk_review(source: String,reader,base: String):
+	# Same isolated profile as the other tray walks. Only copy the chosen
+	# source and its leaves; never point the live model at a supplied path.
+	if reader.data.stage!="complete" or not reader.save_game(base):
+		missing("requires a real completed save")
+		return
+	for mark in ["night","route","desk","platform"]:
+		var src=reader.Review.location(source,mark)
+		var dest=reader.Review.location(base,mark)
+		if not FileAccess.file_exists(src): continue
+		if FileAccess.file_exists(dest) or not reader.Review.Leaf.new(dest,{},PackedByteArray()).stage(dest,FileAccess.get_file_as_bytes(src)):
+			missing("cannot isolate real leaves"); return
+	var pristine=Files.imprint(base)
+	var desk=game.menu_stage
+	Menu.sync_resume(desk)
+	check(is_instance_valid(desk.desk.supplement) and desk.desk.supplement.visible,"blue companion volume on ledger")
+	h._open_books(action,Files.Mode.CHOOSE)
+	await frames()
+	var tray=h.modal_controls
+	await click(tray.ribbon)
+	var folio=tray.folio
+	if not is_instance_valid(folio) or folio.chosen<0 or folio.stamps.is_empty():
+		missing("requires at least one real sheet and a closed-door ticket")
+		return
+	await create_timer(1.9).timeout
+	await shot("review")
+	var ticket=folio.ticket_buttons.filter(func(b):return b.visible)[0]
+	await click(ticket)
+	check(folio.projecting() and not launch_count,"a stub plays the original ending, not a chapter")
+	if folio.projecting(): folio.film.close()
+	await frames()
+	check(ticket.has_focus() and Files.imprint(base)==pristine,"projection returns to the same ticket without writing the case")
+	await tap(KEY_ESCAPE)
+	check(h.modal==h.CAMPAIGN_OVERWRITE and tray.ribbon.has_focus(),"first Escape closes the book only")
+	await click(tray.ribbon)
+	folio=tray.folio
+	await click(folio.enter)
+	check(launch_count==1 and last_read and game.campaign.model.save_path==base+Files.COPY,"continue binds the independent writable path")
+	h._open_books(action,Files.Mode.READ_ONLY); await frames()
+	tray=h.modal_controls
+	await click(tray.ribbon); folio=tray.folio
+	var pending=Files.imprint(base+Files.COPY)
+	await click(folio.enter)
+	check(folio.pending and folio.keep.has_focus(),"repeated Enter cannot overwrite the unfinished review")
+	await tap(KEY_ESCAPE)
+	check(not folio.pending and folio.resume_copy.visible and Files.imprint(base+Files.COPY)==pending,"Escape disarms replacement without closing the book")
+	await click(folio.resume_copy)
+	check(launch_count==2 and last_read and Files.imprint(base)==pristine,"resume leaves the signed volume intact")
+	print("REVIEW_TRAY checks=",checks.size()," failures=",failures.size())
+	game.request_quit()

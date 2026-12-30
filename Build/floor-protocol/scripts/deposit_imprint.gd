@@ -6,6 +6,7 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Paper=preload("res://assets/fieldwork/waybill.png")
 const RED=Color("982c1e")
 var book=1
+var copy=false
 var model
 var c
 var popup=false
@@ -34,11 +35,13 @@ func listen(chapter,only_problem=false):
 
 func accept(changed=true):
 	var state=model.deposit
-	book=Ledger.paths(model.save_path).find(model.save_path)+1
+	var slot=Ledger.original(model.save_path)
+	book=Ledger.paths(slot).find(slot)+1
+	copy=slot!=model.save_path
 	var linked=state.get("path","")==model.save_path
 	last_clock=state.clock if linked and state.ok else ""
 	failed=linked and not state.ok
-	accessibility_name="%02d 卷  "%book+("保存失败，检查磁盘后重试" if failed else "上次保存  "+last_clock if last_clock!="" else "本机存档")
+	accessibility_name=("%02d 复查  " if copy else "%02d 卷  ")%book+("保存失败，检查磁盘后重试" if failed else "上次保存  "+last_clock if last_clock!="" else "本机存档")
 	if not popup:
 		tooltip_text=model.error if failed else ""
 		get_parent().tooltip_text=tooltip_text
@@ -65,11 +68,11 @@ func sign_here(value: float):
 
 func _draw():
 	if not popup:
-		var tone=Color("ff8972") if failed else Color("b7cbbf")
+		var tone=Color("ff8972") if failed else Color("bfd6ff")
 		var message="保存失败，请重试" if failed else last_clock if last_clock!="" else "尚未保存"
 		var signed=not failed and last_clock!=""
 		var room=size.x-(28. if signed else 0.)
-		draw_string(Ink.BODY,Vector2(0,28),"%02d 卷   ·   %s"%[book,message],HORIZONTAL_ALIGNMENT_RIGHT,room,19,tone)
+		draw_string(Ink.BODY,Vector2(0,28),("%02d 复查 · %s" if copy else "%02d 卷   ·   %s")%[book,message],HORIZONTAL_ALIGNMENT_RIGHT,room,19,tone)
 		if signed:
 			var start=Vector2(size.x-17,21)
 			var bend=start+Vector2(6,6)
@@ -83,7 +86,7 @@ func _draw():
 	draw_texture_rect_region(Paper,rect,Rect2(Vector2.ZERO,Paper.get_size()*Vector2(1.,.65)))
 	draw_rect(Rect2(0,0,10,size.y),tint)
 	var font=Ink.BODY
-	draw_string(font,Vector2(19,25),"%02d 卷"%book,HORIZONTAL_ALIGNMENT_LEFT,-1,18,tint)
+	draw_string(font,Vector2(19,25),("%02d 复查" if copy else "%02d 卷")%book,HORIZONTAL_ALIGNMENT_LEFT,-1,18,tint)
 	draw_line(Vector2(19,31),Vector2(149,31),Color(tint,.51),1.)
 	draw_string(font,Vector2(74,25),"保存失败",HORIZONTAL_ALIGNMENT_LEFT,-1,18,tint)
 	draw_string(font,Vector2(19,53),"Esc   查看存档",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("3b3429"))
