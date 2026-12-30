@@ -122,6 +122,8 @@ const PACKAGE="res://scenes/neighborhood/huaiyin_v6_package.res"
 class StreetRead extends ScriptBatch:
 	const CollisionStream=preload("res://scripts/campaign/street_collision_stream.gd")
 	var source_shell=""
+	var details={}
+	var detail_us=0
 	var stream: CollisionStream
 	var trace_collision="--profile-loading" in OS.get_cmdline_user_args()
 	var physics_tick=Engine.get_physics_frames()
@@ -137,6 +139,11 @@ class StreetRead extends ScriptBatch:
 		super.set_paused(value)
 
 	func load_uncached(path: String) -> Resource:
+		if details.has(path):
+			var at=Time.get_ticks_usec()
+			var mesh=super.load_uncached(path)
+			detail_us+=Time.get_ticks_usec()-at
+			return mesh
 		if not source_shell.is_empty() and path!=source_shell:
 			if not stream:
 				stream=CollisionStream.new()
@@ -158,6 +165,11 @@ class StreetRead extends ScriptBatch:
 			var shared=path.begins_with("res://assets/prepared/startup_") and "/shared_" in path
 			if shared or path.get_extension().to_lower() in ["png","jpg","jpeg"]:
 				files.append(path)
+		# These separate meshes are selected by _ready, not referenced
+		# by the packed scene or the FBX. Read after their textures and
+		# before the shell, on the same pausable, single resource lane.
+		for path in details:
+			if ResourceLoader.exists(path): files.append(path)
 		files.append(shell)
 		var result=super.read(files,profile)
 		if stream:
@@ -165,8 +177,38 @@ class StreetRead extends ScriptBatch:
 			stream=null
 		# The loaded shell owns its textures. Keep partial results for the
 		# main thread to retire on cancellation, just like a cancelled read.
+		for path in details: details[path]=result.get(path)
 		if result.has(shell): return {shell:result[shell]}
+		for path in details: result.erase(path)
 		return result
+
+# The v6 source pieces contain three distinct baked outfits, starting
+# with PocketPark. These are IO hints only: never fit, replace or advance
+# an actor here. The actual mesh and outfit decisions stay with the scene.
+var street_details: StreetRead
+
+func hint_street_details(reader: StreetRead):
+	if DisplayServer.get_name()=="headless": return
+	var avatar=ResourceLoader.get_cached_ref("res://scripts/staff_avatar.gd")
+	if not avatar: return
+	for skin in ["01","23_Female_Doctor","29_Female"]:
+		reader.details[avatar.detail_path("cast/psx/Character_"+skin)]=null
+	if foreground_claimed and background_pipelines() and game.selected_skin.begins_with("cast/psx/Character_") and game.cast.allowed(game.selected_skin):
+		reader.details[avatar.detail_path(game.selected_skin)]=null
+
+func release_street_details():
+	if not street_details: return
+	if street_details.trace_collision and not street_details.details.is_empty():
+		var retained=0
+		var details=street_details.details
+		for path in details:
+			if not details[path]: continue
+			var id=details[path].get_instance_id()
+			details[path]=null
+			var live=ResourceLoader.get_cached_ref(path)
+			if live and live.get_instance_id()==id: retained+=1
+		print("ENTRY_DETAILS requested=",details.size()," retained=",retained," read_ms=",street_details.detail_us/1000.)
+	street_details=null
 
 const SCENES=["res://scenes/neighborhood/huaiyin_v6.scn","res://scenes/safe07_intake.tscn"]
 # The host advertises a destination, never a client-supplied resource path.
@@ -1631,8 +1673,11 @@ func request_resources(paths: Array,start: int) -> Error:
 				continue
 			if preloading and (asset==PACKAGE or asset==startup_package_path):
 				var reader=StreetRead.new()
-				if asset==PACKAGE and not Cache.recording: reader.source_shell=asset
+				if asset==PACKAGE and not Cache.recording:
+					reader.source_shell=asset
+					hint_street_details(reader)
 				if reader.start([asset])==OK:
+					if asset==PACKAGE: street_details=reader
 					pending_requests[asset]=reader
 					continue
 			var error=ResourceLoader.load_threaded_request(asset)
@@ -1937,6 +1982,9 @@ func prepare_neighborhood(ticket: int):
 		assembly_budget_start=Time.get_ticks_usec()
 		if not await assemble_pieces(package,ticket,0.0,1.0): return
 	if not staged: trace.mark("street_pieces")
+	# The source reader has joined, and both the pieces and any player
+	# probe now own their meshes. No persistent secondary asset cache.
+	release_street_details()
 	load("res://scripts/campaign/campaign_space.gd").prepare(prepared_map)
 	await finish_neighborhood(ticket,trace,clinic)
 
@@ -2262,6 +2310,7 @@ func relocate_prepared_map(result: Node3D):
 	if is_instance_valid(sensor): sensor.rebind_prepared_world(result)
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func discard_map():
+	street_details=null
 	prepared_player_detail=null
 	page_positions.clear()
 	prepared_initial={}; activating_prepared=false
