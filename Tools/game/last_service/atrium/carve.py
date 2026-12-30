@@ -16,7 +16,7 @@ from portals import portal, leaf, STYLES
 from rises import core
 from overhead import ceiling, switches
 from emit import Scene
-import waybook,haul,overhead,stationery,commons,administration,medical,plant,proof,annex,recurrence
+import indication,waybook,haul,overhead,stationery,commons,administration,medical,plant,proof,annex,recurrence
 
 
 def dice(extra):
@@ -29,6 +29,7 @@ def dice(extra):
     dies.update(annex.DIES)
     dies.update(recurrence.DIES)
     dies.update(haul.DIES)
+    dies.update(indication.DIES)
     dies.update(extra)
     for style in STYLES:
         dies[style+'_fold']=lambda style=style:leaf(style,True,True)

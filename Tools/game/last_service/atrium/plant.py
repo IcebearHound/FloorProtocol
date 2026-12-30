@@ -6,6 +6,7 @@ reaches a buried main. The clean electrical half carries no blue pipe.
 """
 from place import *
 from plates import safety
+import indication
 from fittings import wheel, flange, vent
 from works import motor, skid
 from clinical import caster
@@ -687,7 +688,7 @@ def bypass():
         flange((0,0,.428),.233)
         with at((0,0,.718),scale=.874):wheel('d35934','Powder')
     rod('Brass',COPPER,(0,2.071,.126),(0,2.071,.347),.052,9,True)
-    pressure((0,2.106,.359),.154,.814)
+    with at((0,2.106,.359)):indication.instrument(0,.154)
     cable('Steel',BRIGHT,[(-.177,.441,0),(-.403,.441,0),(-.431,.537,0),(-.431,1.977,0),
           (-.34,2.011,0),(-.119,2.011,0)],.037,9,smooth=2)
     rod('Oil','d6c493',(-.431,.831,0),(-.431,1.811,0),.055,10,True)
@@ -716,6 +717,10 @@ def pump_hall(d,r,end):
     key='outlet' if end else 'inlet'
     with at((x,0,18),(0,turn,0)):
         put(d,'check_overhead',0,.944,scale=(.939,.973,1.))
+        # A hoop clamp on the exposed riser, clear of the lifting hook.
+        for dx in BOTH:
+            rod('Steel',GREY,(1.646+dx*.346,2.568,-.797),(1.646+dx*.346,2.568,-.573),.041,9,True)
+        indication.identity(6 if end else 5,(1.646,2.568,-.558),1.064)
         rod('Powder',WATER,(-5.912,2.568,-.797),(5.912,2.568,-.797),.207,16)
         rod('Powder',WATER,(-5.912,.744,-1.262),(5.912,.744,-1.262),.186,16)
         for i,u in enumerate([-2.584,2.584]):
@@ -827,7 +832,11 @@ def eastern(d,r):
                     rod('Steel',BRIGHT,(x,y,v-.061),(x,y,v+.061),.268,15)
                     rod('Alloy',GREY,(x,y,v),(x+s*.85,y,v),.063,8)
             for i in range(4):
-                put(d,'bypass',x,29.348+2.132*i,-s*Q,size=False)
+                with at((x,0,29.348+2.132*i),(0,-s*Q,0)):
+                    put(d,'bypass',0,0,size=False)
+                    put(d,'sweep',0,.359,y=2.106,scale=.154,label='riser_%d'%(i+(4 if s>0 else 0)),reach=15)
+                    if i==0:
+                        indication.identity(3 if s<0 else 4,(0,2.746,.252),1.124)
             d.solid((x,1.386,33),(1.187,2.784,11.709),'pipe')
             drain(d,64.5+2.328*s,33.434,9.652,Q)
             ribbon([(64.5+1.774*s,28.044),(64.5+1.774*s,38.119)],HOT,.097)
@@ -840,7 +849,15 @@ def eastern(d,r):
             for h in [.213,.439,1.169,2.381,3.137]:
                 rod('Steel',GREY,(u,h,38.674),(u,h+.081,38.674),.119,11,True)
             rod('Steel',BRIGHT,(u,1.994,38.668),(u,1.993,38.547),.068,9)
-            with at((u,1.992,38.536),(0,pi,0)):pressure(O,.173,s*.523)
+            i=int(s>0)
+            with at((u,1.992,38.536),(0,pi,0)):
+                indication.instrument(3 if i else 1,.173)
+                put(d,'sweep',0,0,scale=.173,label='pilot_head_%d'%i,reach=14)
+                if i:
+                    with at((0,-.752,0)):
+                        indication.glass_body()
+                        put(d,'vane',0,.087,label='sight_wheel',reach=16)
+                        indication.identity(7,(0,-.382,.027),.622)
             d.solid((u,1.459,38.649),(.257,2.94,.368),'pipe')
         caution(5,(65.418,1.582,38.874),.638,pi,h=.518)
         d.lamp((64.416,2.401,38.122),'ffd496',.786,3.02,'work')

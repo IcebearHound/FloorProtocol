@@ -325,13 +325,9 @@ def caution(i,p,w,turn=0,depth=.02,h=0):
         panel('AtrSignal' if i in (4,5) else 'AtrNotice',WHITE,(0,0,depth+.002),(w,h),datum(i))
 
 
-def rotate_fan(r=.481,h=.148,c='6f7782'):
+def fan_guard(r=.481,h=.148):
     rod('Steel',GREY,(0,0,-.111),(0,0,-.071),r*1.06,26,True)
     rod('Oil','201f29',(0,0,-.074),(0,0,-.044),r,24,True)
-    for i in range(8):
-        with at(O,(0,0,i*pi*.25)):
-            with at((r*.534,0,0),(.51,0,-.084)):
-                press('Steel',c,O,(r*.677,r*.252,r*.027),r*.067,r*.006,2)
     rod('Alloy',BRIGHT,(0,0,-.04),(0,0,h*.361),r*.211,16,True)
     rod('Oil',NEAR,(0,0,h*.331),(0,0,h*.374),r*.138,12,True)
     for i in range(1,8):

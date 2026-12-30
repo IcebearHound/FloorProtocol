@@ -912,7 +912,7 @@ size = Vector3(0.719, 0.765, 0.307)
 size = Vector3(0.856, 0.942, 0.341)
 
 [sub_resource type="BoxShape3D" id="s269"]
-size = Vector3(1.018, 0.372, 0.698)
+size = Vector3(1.864, 0.728, 0.364)
 
 [sub_resource type="BoxShape3D" id="s270"]
 size = Vector3(0.48, 0.316, 0.388)
@@ -10763,7 +10763,7 @@ metadata/caption = "身份复核 · 按住 E 解封"
 shape = SubResource("s268")
 
 [node name="reception" type="Area3D" parent="Targets"]
-position = Vector3(33.0, 1.235, 39.266)
+position = Vector3(33.0, 1.324, 39.266)
 collision_layer = 4
 collision_mask = 0
 monitoring = false

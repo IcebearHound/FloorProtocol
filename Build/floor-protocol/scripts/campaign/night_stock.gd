@@ -110,6 +110,8 @@ const TABLE={
 	"AtrFoyer":["res://assets/last_service/atrium_foyer03.png",0.374,0.147,0.31,0.042,0],
 	"AtrWorksway":["res://assets/last_service/atrium_worksway03.png",0.374,0.147,0.31,0.042,0],
 	"AtrDirectory":["res://assets/last_service/atrium_folio03.png",0.513,0.02,0.304,0.037,0],
+	"AtrPilot":["res://assets/last_service/atrium_draft03.png",0.406,0.023,0.09,0,0],
+	"AtrExtract":["res://assets/last_service/atrium_extract03.png",0.352,0.23,0.124,0.06,0],
 	"AtrDesk":["res://assets/last_service/atrium_desk03.png",0.343,0.142,0.338,0.043,0],
 	"AtrStaff":["res://assets/last_service/atrium_staff03.png",0.343,0.142,0.338,0.043,0],
 	"AtrClinic":["res://assets/last_service/atrium_clinic03.png",0.343,0.142,0.338,0.043,0],

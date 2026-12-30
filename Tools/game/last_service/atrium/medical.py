@@ -5,6 +5,7 @@ to the call display. Do not let a door pocket or a trolley occlude that line.
 """
 from place import *
 from plates import rect
+import indication
 from clinical import caster
 
 IVORY='ece2cf'
@@ -259,7 +260,7 @@ def clinical(d,r):
         towels(d,inner+side*(-.348),13.451,-side*Q)
         put(d,'double',inner-side*.433,19.673,-side*Q)
         put(d,'stool',wall+2.298*side,15.26)
-        medcart(d,r.x+.912*side,13.006,.147)
+        medcart(d,r.x+1.895*side,13.006,.147)
         put(d,'basin',r.x+2.398*side,20.86,pi)
         put(d,'bin',r.x+1.665*side,20.412)
         put(d,'clock',r.x-1.998*side,12.113,0,2.248)
@@ -518,7 +519,7 @@ def exhaust():
         box('Alloy',GREY,(x,1.223,.626),(1.26,1.879,.069))
         box('Powder','989ead',(x,1.213,.671),(1.21,1.816,.049))
         with at((x,1.352,.774)):
-            rotate_fan(.419)
+            fan_guard(.419)
         grille((x,.593,.692),.923,.291,6)
         for side in BOTH:
             u=x+side*.555
@@ -701,9 +702,15 @@ def east(d,r):
         desk(d,64.617,37.657,pi,'brief')
         board((64.669,1.916,38.831),pi,6)
     elif t=='负压机房':
-        put(d,'exhaust',71.109,37.371,pi)
-        put(d,'exhaust',75.031,37.371,pi)
-        put(d,'exhaust',76.719,33.324,-Q)
+        for i,(x,z,a) in enumerate(((71.109,37.371,pi),(75.031,37.371,pi),(76.719,33.324,-Q))):
+            with at((x,0,z),(0,a,0)):
+                put(d,'exhaust',0,0)
+                indication.identity(i,(0,2.006,.728),.824)
+                press('Powder',INDIGO,(0,.982,.748),(.383,.421,.119),.056)
+                with at((0,.982,.863)):indication.instrument(2,.15)
+                put(d,'sweep',0,.863,y=.982,scale=.15,label='vacuum_%d'%i,reach=13)
+                for j,side in enumerate(BOTH):
+                    put(d,'axle',side*.661,.774,y=1.352,label='extract_%d'%(i*2+j),reach=19)
         alcove(d,70.211,34.783,Q,1.897,metal=True)
         put(d,'monitor',70.119,34.526,Q,.824)
         put(d,'stool',71.09,34.812)

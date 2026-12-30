@@ -130,7 +130,7 @@ def wicket_back(d,r):
         folder(3,(.287,.899,-.684),pi-.14,w=.248)
         if counter=='07 问询登记':
             d.flag('registration',(0,1.099,-.076))
-            d.target('reception',(0,1.235,.266),(1.018,.372,.698),'07 问询登记 · 核验证件')
+            d.target('reception',(0,1.324,.266),(1.864,.728,.364),'07 问询登记 · 核验证件')
             # The carriage passes under the hatch; keep the speaking disc 31 cm above it.
             for s in BOTH:
                 box('Steel',BRIGHT,(s*.31,1.081,.026),(.033,.102,.647))

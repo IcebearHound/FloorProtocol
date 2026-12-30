@@ -141,6 +141,8 @@ FINISH = {
     'AtrFoyer': ('atrium_foyer03', 0.374, 0.147, 0.31, 0.042, 0),
     'AtrWorksway': ('atrium_worksway03', 0.374, 0.147, 0.31, 0.042, 0),
     'AtrDirectory': ('atrium_folio03', .513, .02, .304, .037, 0),
+    'AtrPilot': ('atrium_draft03', 0.406, 0.023, 0.09, 0, 0),
+    'AtrExtract': ('atrium_extract03', 0.352, 0.23, 0.124, 0.06, 0),
     'AtrDesk': ('atrium_desk03', .343, .142, .338, .043, 0),
     'AtrStaff': ('atrium_staff03', .343, .142, .338, .043, 0),
     'AtrClinic': ('atrium_clinic03', .343, .142, .338, .043, 0),
