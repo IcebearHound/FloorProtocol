@@ -9,6 +9,11 @@ var last_fault=0
 static func pending(f: Dictionary,count: int) -> bool:
 	return Relay.pending(f,count)
 
+# The recording belongs to the household. Only the later simultaneous
+# watch depends on the size of the party and the daytime street lenses.
+static func needs_record(f: Dictionary) -> bool:
+	return f.event=="D4-03" and f.done.has("wake") and not f.done.has("record")
+
 static func ready(f: Dictionary) -> bool:
 	match f.event:
 		"D4-02": return f.done.has("cameras") and f.done.has("power") and f.world.preparation.get("backup_connected",false)
@@ -33,12 +38,13 @@ static func assigned(c) -> String:
 static func unchecked(c) -> Array:
 	var f=c.public.five_day
 	var prep=f.get("world",{}).get("preparation",{})
-	if not prep.get("watch",{}).has(f.event): return []
+	if f.event=="D4-03":
+		if not f.done.has("record") or f.done.has("live") or pending(f,c.game.players.size()): return []
+	elif not prep.get("watch",{}).has(f.event): return []
 	if f.event=="D4-02":
 		if pending(f,c.game.players.size()) or not f.done.has("cameras"): return []
 		var required=c.five_day.preparation.surveillance.required()
 		return patrol(c,required.filter(func(k): return k not in prep.get("viewed",[])))
-	if f.event=="D4-03" and f.done.has("live"): return []
 	if f.event=="D4-04" and (not prep.get("alarm_on",false) or f.done.has("clear")): return []
 	var visited=f.world.intrusion.viewed if f.event=="D4-03" else f.world.lure.clear_views
 	var remaining=[]
@@ -76,8 +82,8 @@ static func objective(c) -> String:
 	var post=assigned(c)
 	if not post.is_empty(): return "Tab 看"+Posts.LABELS[post]+"\n"+Relay.TITLES[c.public.five_day.event]
 	var f=c.public.five_day
-	if f.event=="D4-03" and f.done.has("wake") and not f.done.has("record") and pending(f,c.game.players.size()):
-		return "Tab 看断线前的录像" if f.world.intrusion.inner_broken else "Tab 看车库入口"
+	if needs_record(f):
+		return "Tab 回看车库断线前的录像" if f.world.intrusion.inner_broken else "Tab 看车库入口"
 	if alarm_shortcut(f):
 		return "留在自己的卧室\nTab 打开监控，E 开启固定警报"
 	var remaining=unchecked(c)

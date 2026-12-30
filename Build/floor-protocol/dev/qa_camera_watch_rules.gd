@@ -62,8 +62,22 @@ func _initialize():
 	check(not Shift.pending(f,1) and Shift.pending(f,2),"single resident never needs simultaneous feeds")
 	f.event="D4-03"
 	check(not Shift.pending(f,2),"old night without street mounts keeps its prior objective")
+	f.done={}
+	f.world.intrusion={"shutter_broken":false,"inner_broken":false,"rooms":[0],"viewed":[]}
+	var home={"public":{"five_day":f},"game":{"players":{1:{}}}}
+	check(Flow.destination(home).is_empty(),"nightmare is not an invitation to open the monitor")
+	f.done.wake=true
+	check(Flow.destination(home)=="yard","one resident can watch the shutter from the side yard")
+	f.world.intrusion.shutter_broken=true
+	check(Flow.destination(home)=="garage","broken shutter moves the shortcut inside")
+	f.world.intrusion.inner_broken=true
+	check(Flow.destination(home)=="garage" and Shift.objective(home).contains("录像"),"solo reload offers the saved garage clip even though the lens is offline")
+	home.game.players[2]={}
+	check(Flow.destination(home)=="garage","a second player without street lenses can still see the recording")
+	f.done.record=true
+	check(Flow.destination(home)=="room0" and not Shift.needs_record(f),"unwatched door follows the recording without a relay award")
 	f.world.preparation.watch={"D4-02":2}
-	check(Shift.pending(f,2),"new night uses the installed lenses")
+	check(Shift.pending(f,2) and Shift.unchecked(home).is_empty(),"new night still needs the team relay before the door sweep")
 	check(is_equal_approx(Optics.monitor_load(f.world.preparation,9),.84) and is_equal_approx(Optics.monitor_load({},9),1.02),"per-device 25 percent power saving")
 	f.event="D4-02"
 	check(not Shift.pending(f,2) and Shift.pending(f,3),"new day arrival must also take a shift")

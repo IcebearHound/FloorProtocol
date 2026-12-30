@@ -249,9 +249,17 @@ func refresh_signal():
 		elif f.event=="D4-03" and f.done.has("record") and world.get("intrusion",{}).has("watch_until"):
 			var seconds=ceili(float(world.intrusion.watch_until)-float(c.public.total_time))
 			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
-		elif f.event=="D4-03" and c.channel=="garage" and not f.done.has("record") and world.get("intrusion",{}).get("shutter_broken",false):
+		elif f.event=="D4-03" and f.done.has("record"):
+			if not c.channel.begins_with("room"): hint.text="切到卧室门外，看看是谁在敲门。"
+			elif replay: hint.text="按「返回实时」，盯住门外。"
+			elif c.channel in world.intrusion.get("activated",[]): hint.text="它看见镜头亮了。别开门。"
+			else: hint.text="盯住门外，等脚步声靠近。"
+		elif Shift.needs_record(f):
 			var s=world.intrusion
-			if s.inner_broken: hint.text="车库画面断了。"
+			if c.channel not in ["yard","garage"]: hint.text="切到车库出口，看看楼下出了什么事。"
+			elif s.inner_broken and replay: hint.text="按「返回实时」，回看车库断线前的录像。"
+			elif s.inner_broken: hint.text="车库断线了。正在调取入口录像…" if s.frames.size()>=3 else "车库断线了。录像还不完整。"
+			elif not s.shutter_broken: hint.text="楼下在撬卷帘。别开门，盯着入口。"
 			elif s.phase=="inner": hint.text="它们走出了画面。内门在响。"
 			elif "garage" in s.captured: hint.text="它们进来了。别下楼。"
 			else: hint.text="有人在抬卷帘。看门底下。"

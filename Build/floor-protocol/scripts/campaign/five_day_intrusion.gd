@@ -3,6 +3,7 @@ const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Every bedroom threat starts outside and crosses two physically damaged doors.
 const Household=preload("res://scripts/campaign/household_tasks.gd")
+const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Sleeper=preload("res://scripts/campaign/cinder_hand.gd")
 const FRAME_SECONDS=1.5
 const DOORS=["interior_Door_004","interior_Door_006","interior_Door_001"]
@@ -216,7 +217,7 @@ func guard(event: String,task: String) -> String:
 	if task=="record" and not c.model.data.five_day.world.intrusion.inner_broken: return "车库画面仍在记录，入口破坏过程尚未结束。可继续查看实时机位。"
 	if task=="record" and c.model.data.five_day.world.intrusion.frames.size()<3: return "入口录像尚未完整留存，请查看现场摄像头供电与记录。"
 	if task=="live":
-		var relay=preload("res://scripts/campaign/camera_watch_shift.gd").guard(c)
+		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
 		for room in c.model.data.five_day.world.intrusion.rooms:
 			if "room"+str(room) not in c.model.data.five_day.world.intrusion.viewed: return "请先逐一查看已入住卧室的真实门外画面。"
@@ -275,7 +276,7 @@ func own_live_channel(state: Dictionary) -> String:
 	var home=c.public.get("housing",{}).get(str(player.peer_id),{})
 	if not c.Layout.valid_night_home(home,state.get("rooms",[])): return ""
 	var key="room"+str(int(home.room))
-	var post=preload("res://scripts/campaign/camera_watch_shift.gd").assigned(c)
+	var post=Shift.assigned(c)
 	if not post.is_empty(): key=post
 	# Signal status alone does not prove the channel has an installed lens.
 	if not c.public.cameras.has(key) or not Household.camera_online(c.public,key) or not is_instance_valid(c.optical_views.get(key)) or not is_instance_valid(c.cameras.get(key)): return ""
@@ -328,7 +329,7 @@ func tick_replay(state: Dictionary,delta: float):
 	var rows: Array=state.get("frames",[])
 	replay_deck.append_frames(rows,textures)
 	var f=c.public.five_day
-	var pending=f.event=="D4-03" and f.done.has("wake") and not f.done.has("record")
+	var pending=Shift.needs_record(f)
 	var can_record=pending and state.get("inner_broken",false) and textures.size()>=3
 	if can_record and not replay_started:
 		# A player may already be watching as the final frame arrives.
@@ -351,10 +352,11 @@ func tick_replay(state: Dictionary,delta: float):
 	replay_live.visible=not channel.is_empty()
 	if replay_live.visible:
 		var label="看"+c.Layout.camera_label(channel)
-		if not preload("res://scripts/campaign/camera_watch_shift.gd").assigned(c).is_empty():
-			label="看"+preload("res://scripts/campaign/camera_watch_posts.gd").NAMES[channel]
-			# Only a newly completed, uninterrupted pass cuts to live.
-			# Pausing, comparing prints and reopening the file stay manual.
+		var on_duty=not Shift.assigned(c).is_empty()
+		if on_duty: label="看"+Shift.Posts.NAMES[channel]
+		# A complete pass on the monitor hands back to the live lens even
+		# without a relay. Keep E for the solo archive and comparisons.
+		if inline_clip or on_duty:
 			if replay_started and not replay_deck.playing and not replay_deck.comparing and replay_deck.index==rows.size()-1 and replay_deck.elapsed>=FRAME_SECONDS:
 				if replay_cut<0: replay_cut=float(c.public.total_time)+.7
 				replay_deck.caption.text="录像中断　·　转到"+c.Layout.camera_label(channel)+"实况"

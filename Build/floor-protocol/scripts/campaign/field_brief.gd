@@ -199,7 +199,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 		"D4-03":
 			if d.has("record") and facts.has("five_watch_shadow"): return ["门外还有谁","红伞一停，门上的手也停了。\n还有哪扇门没看过？"]
 			if d.has("record"): return ["确认卧室外情况","车库录像中断了，\n得看实时画面，才知道谁还在。"]
-			if d.has("wake") and facts.has("five_watch_rain") and f.world.get("intrusion",{}).get("inner_broken",false): return ["车库断线了","刚才的画面留在手机里。\n侧院那一路还在拍。"]
+			if d.has("wake") and f.world.get("intrusion",{}).get("inner_broken",false): return ["车库断线了","手机存下了断线前的画面。\n看完录像，再盯住卧室门外。"]
 			if d.has("wake"): return ["追查敲击声","醒来后敲击声还在，\n车库监控也许拍到了什么。"]
 			return ["床边的人","睡前封好了每一扇窗。\n屋里怎么还有人？"]
 		"D4-04":

@@ -207,9 +207,7 @@ func monitor_controls(toolbar: Container=null):
 		var remaining=float(state.get("backup_seconds",0))/maxf(.001,backup_load(state))
 		c.paragraph("备用电源 · 监控与手机充电座 · 约%d分%d秒"%[int(remaining)/60,int(remaining)%60])
 	if c.public.five_day.event=="D4-03":
-		if toolbar!=null and Flow.entrance(c):
-			c.switchboard.hint.text="楼下在撬卷帘。别开门，盯着入口。"
-			return
+		if toolbar!=null and Shift.needs_record(c.public.five_day): return
 		if c.channel.begins_with("room"):
 			if toolbar!=null: c.switchboard.hint.text="它看见镜头亮了。别开门。"
 			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")

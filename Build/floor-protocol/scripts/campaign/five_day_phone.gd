@@ -256,7 +256,14 @@ func next_sheet(apps,f: Dictionary):
 func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 	if f.event=="D4-04" and task.id=="fixed":
 		return {"title":"打开警报控制","go":Flow.open_alarm.bind(apps.c)}
-	if task.id in ["watch","record","live","clear"] and f.event in ["D4-02","D4-03","D4-04"]:
+	if task.id=="record" and Flow.Shift.needs_record(f):
+		var title="回看车库录像" if f.world.intrusion.inner_broken else "查看车库入口"
+		return {"title":title,"go":func():
+			if Flow.open(apps.c): return
+			# The saved clip is local. Keep the phone lock and power checks.
+			apps.records_tab="回拨与资料"
+			apps.phone.open("records")}
+	if task.id in ["watch","live","clear"] and f.event in ["D4-02","D4-03","D4-04"]:
 		var lens=Flow.destination(apps.c)
 		if not lens.is_empty():
 			return {"title":"看"+Flow.Posts.LABELS[lens],"go":func():

@@ -6,10 +6,6 @@ const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 var previous=""
 var cut_at=-1.
 
-static func entrance(c) -> bool:
-	var f=c.public.five_day
-	return f.event=="D4-03" and f.done.has("wake") and not f.done.has("record") and Shift.pending(f,c.game.players.size())
-
 static func open_alarm(c):
 	# Keep the normal offline/locked phone flow if the live shortcut fails.
 	if not open(c): c.handbook.open("monitor")
@@ -19,7 +15,7 @@ static func destination(c) -> String:
 	if f.event not in Shift.Relay.TITLES: return ""
 	var post=Shift.assigned(c)
 	if not post.is_empty(): return post
-	if entrance(c):
+	if Shift.needs_record(f):
 		return "garage" if f.world.intrusion.shutter_broken else "yard"
 	var rest=Shift.unchecked(c)
 	if not rest.is_empty(): return rest[0]
@@ -49,7 +45,7 @@ func present(c):
 	if f.event not in Shift.Relay.TITLES:
 		previous=""; cut_at=-1.; return
 	var post=Shift.assigned(c)
-	var entry=entrance(c)
+	var entry=Shift.needs_record(f)
 	var cut=entry and f.world.intrusion.inner_broken and f.world.intrusion.frames.size()>=3
 	var garage=entry and f.world.intrusion.shutter_broken
 	var current=f.event+("/cut" if cut else "/live" if not post.is_empty() else "/garage" if garage else "/entry" if entry else "")
@@ -57,11 +53,13 @@ func present(c):
 	previous=current
 	var viewing=c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(c.switchboard) and c.switchboard.is_visible_in_tree()
 	var replay=is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0
-	if not viewing or not cut or replay: cut_at=-1.
+	if not viewing or not cut or replay or c.channel not in ["yard","garage"]: cut_at=-1.
 	if c.paused or c.failure or c.game.campaign_loading.busy or c.receiving_boot: return
 	if not viewing:
-		# No forced pickup, interruption of another app, or reopen on reload.
-		if changed and (cut or not post.is_empty()) and not c.panel.visible and hands_free(c): open(c)
+		# Only a live team shift can call a resident to the handset.
+		# Solo players choose when to watch, including after a reload.
+		var called=not post.is_empty() or (cut and Shift.pending(f,c.game.players.size()))
+		if changed and called and not c.panel.visible and hands_free(c): open(c)
 		return
 	if replay or is_instance_valid(c.switchboard.tape) or not c.handbook.phone.device_online("monitor"): return
 	if changed and not post.is_empty():

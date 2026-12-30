@@ -2899,6 +2899,32 @@ func inspect_recording(group: bool) -> bool:
 	var again=c.five_day.group_visit.replay_deck if group else c.five_day.intrusion.replay_deck
 	return check(again!=deck and again.comparing and again.marks==pair,"phone archive restores both on-site marks: "+label)
 
+# FLOOR_PROTOCOL_INSPECT_TAPE=monitor: the player returns after the line
+# was cut, without a co-op watch or a trip through the records app.
+func solo_garage_monitor() -> bool:
+	if not await charge_phone_if_low(): return false
+	key(KEY_TAB); key(KEY_TAB,false); await step(5)
+	if not await ready_phone(): return false
+	if not check(c.handbook.page=="monitor" and is_instance_valid(c.switchboard) and c.channel=="garage" and not c.public.cameras.garage.online,"Tab selects the severed garage feed"): return false
+	var board=c.switchboard
+	for i in 180:
+		if is_instance_valid(board.tape) and board.tape.watched>.25: break
+		await step()
+	if not check(is_instance_valid(board.tape) and board.tape.images.size()>=3 and not c.camera_feed.is_visible_in_tree(),"captured entry plays on the monitor, not as a live feed"): return false
+	key(KEY_SPACE); key(KEY_SPACE,false); await step(12)
+	if not check(not board.tape.playing and not c.public.five_day.done.has("record"),"pausing the first frame earns no evidence"): return false
+	await capture_endpoint("intrusion-monitor-replay")
+	key(KEY_SPACE); key(KEY_SPACE,false)
+	if not await wait_story_fact("D4-03","record",900): return false
+	for i in 180:
+		if not is_instance_valid(board.tape): break
+		await step()
+	var room="room"+str(int(c.Layout.assignment(c,1).room))
+	if not check(c.switchboard==board and not is_instance_valid(board.tape) and c.five_day.preparation.surveillance.live_channel(c)==room,"full playback hands the same phone to the resident's live door without E"): return false
+	await capture_endpoint("intrusion-monitor-door")
+	if not await wait_story_fact("D4-03","live"): return false
+	return check(room in c.public.five_day.world.intrusion.viewed and c.public.five_day.event=="D4-04","staying on the live feed reaches the fixed alarm")
+
 func fourth_day_intrusion_route():
 	if not check(DisplayServer.get_name()!="headless","intrusion replay requires actual rendered capture"): return
 	await step(8*60)
@@ -2910,7 +2936,9 @@ func fourth_day_intrusion_route():
 		if c.public.five_day.world.actors[actor].phase=="waiting": continue
 		if not await wait_actor(actor,"waiting",12000): return
 	if not check(c.public.five_day.world.intrusion.inner_broken and c.public.five_day.world.intrusion.shutter_broken and c.public.five_day.world.intrusion.frames.size()>=3,"actual intruders break both original entrances and retain optical records"): return
-	if not c.public.five_day.done.has("record"):
+	if not c.public.five_day.done.has("record") and OS.get_environment("FLOOR_PROTOCOL_INSPECT_TAPE")=="monitor":
+		if not await solo_garage_monitor(): return
+	elif not c.public.five_day.done.has("record"):
 		if not await phone_app("记录与核验"): return
 		if not await actual_button("回拨与资料"): return
 		if not await open_record_print(false,false): return
