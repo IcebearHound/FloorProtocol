@@ -34,6 +34,7 @@ var privacy_leaf: Node3D
 var privacy_upper: MeshInstance3D
 var privacy_leaf_y=0.0
 var privacy_roll_top=0.0
+enum StreetLeg { ARRIVAL, DRIVEWAY, FOOTPATH }
 var street_stalls={}
 var street_detours={}
 
@@ -151,13 +152,14 @@ func waiting_point(index: int) -> Vector3:
 	return c.Layout.home_point(c,"Visitor")+Vector3([.44,0.0,-.56][index],0,[.52,-.06,.34][index])
 
 # Extra and recalled vehicles can occupy the footpath itself. The baked
-# street path cannot see them. Only replan a stalled walker, never a chase.
-func walk_street(key: String,body,goal: Vector3,delta: float,driveway: bool=false):
+# street path cannot see them. Probe the next half metre before contact so
+# a low board is not treated as a stair. Keep the stall retry for old saves.
+func walk_street(key: String,body,goal: Vector3,delta: float,leg: StreetLeg=StreetLeg.ARRIVAL):
 	# A resumed visitor may be beside the first board, facing another one.
 	# Keep the initial walk parallel to the driveway. A detour is keyed to
 	# the stable exit, not the changing x position as we round a corner.
 	var ahead=goal
-	if driveway: ahead.x=body.global_position.x
+	if leg==StreetLeg.DRIVEWAY: ahead.x=body.global_position.x
 	var lane=street_detours.get(key,{})
 	if not lane.is_empty():
 		var chassis=lane.chassis.get_ref()
@@ -166,25 +168,36 @@ func walk_street(key: String,body,goal: Vector3,delta: float,driveway: bool=fals
 		else:
 			while not lane.points.is_empty() and body.near(lane.points[0],.02): lane.points.pop_front()
 			if lane.points.is_empty(): street_detours.erase(key)
+	if not street_detours.has(key):
+		avoid_vehicle(key,body,goal,ahead,true)
 	if street_detours.has(key):
-		body.move_direct(lane.points[0],delta,.005)
-	elif driveway: body.move_direct(ahead,delta)
-	else: body.travel(c,goal,delta)
+		body.move_direct(street_detours[key].points[0],delta,.005)
+	elif leg==StreetLeg.ARRIVAL: body.travel(c,goal,delta)
+	else:
+		# On refusal the first baked westbound corner is back inside the
+		# driveway. Steering to it crosses the porch boundary every other
+		# tick. Follow the open footpath with the same swept movement and
+		# keep the parked-vehicle detours below for both outbound legs.
+		body.move_direct(ahead,delta)
 	if body.moving or body.near(goal,.35):
 		street_stalls.erase(key)
 		return
 	street_stalls[key]=float(street_stalls.get(key,0.))+delta
 	if street_stalls[key]<.30: return
 	street_stalls.erase(key); street_detours.erase(key)
+	avoid_vehicle(key,body,goal,ahead,false)
+
+func avoid_vehicle(key: String,body,goal: Vector3,ahead: Vector3,approaching: bool):
 	var at=body.global_position
 	if absf(at.y-goal.y)>.35: return
 	var rejoin=at+(ahead-at).limit_length(4.)
+	var probe=at+(ahead-at).limit_length(.50) if approaching else rejoin
 	for vehicle in c.rides.vehicles.values():
 		var chassis=vehicle.body
 		if not is_instance_valid(chassis) or chassis.global_position.distance_squared_to(at)>4.: continue
 		# The existing door solver uses the actual rotated box, swept actor
 		# capsule and continuous ground, including a way out of initial contact.
-		if w.leaf_clearance_segment(body,at,rejoin,chassis): continue
+		if w.leaf_clearance_segment(body,at,probe,chassis): continue
 		var points=w.chase_door_route(body,rejoin,chassis)
 		if points.size()<2: continue
 		street_detours[key]={"chassis":weakref(chassis),"pose":chassis.global_transform,"goal":goal,"points":points}
@@ -197,7 +210,9 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var landing=visitor+Vector3([.1,0,-.1][index],0,[1.8,0,.9][index])
 	var waiting=waiting_point(index)
 	var path=c.ORIGIN+Space.point(c,"A02",Vector3(-13+(index-1)*.65,.2,-13.8))
-	body.travel_speed=1.5; body.max_step=.38; body.moving=false
+	# The long curb probe may step 32 cm onto a parked board in one
+	# frame on legacy streets. Both layouts need the swept 1.5 m/s gait.
+	body.travel_speed=1.5; body.max_step=.38; body.precise_steps=true; body.moving=false
 	match str(state.phase):
 		"arriving":
 			var leg=int(state.leg)
@@ -234,7 +249,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 				body.move_direct(path,delta)
 				return
 			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-22+(index-1)*.65,.2,-13+index*.4))
-			if refused: walk_street(key,body,goal,delta,driveway)
+			if refused: walk_street(key,body,goal,delta,StreetLeg.DRIVEWAY if driveway else StreetLeg.FOOTPATH)
 			else: body.travel(c,goal,delta)
 			if body.global_position.distance_to(goal)<.55:
 				street_stalls.erase(key); street_detours.erase(key)

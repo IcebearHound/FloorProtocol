@@ -348,6 +348,32 @@ func parking_drill():
 		if not check(group.all_phase(phase),"three real visitors reach "+phase+" around the overflow bay"): return
 	check(max_step<.15 and bike.body.global_transform.is_equal_approx(pose),"no teleport or moving the bike aside")
 	check(f.world.group_visit.slit and group.street_detours.is_empty(),"slit is closed and all detours retired")
+	# Restore the two straddling visitors from a closed-slit save. They
+	# used to alternate two valid 25 mm moves at z=-14.25 indefinitely.
+	var boundary={"group_1":Vector3(-13.3423,.128,-14.2660),"group_2":Vector3(-12.8328,.128,-14.2673)}
+	for key in boundary:
+		var body=w.actors[key]
+		body.global_position=c.ORIGIN+group.Space.point(c,"A02",boundary[key])
+		body.velocity=Vector3.ZERO
+		body.navigator.route.clear()
+		var row=f.world.actors[key]
+		row.position=[body.position.x,body.position.y,body.position.z]
+		row.phase="leaving"
+	await step(2)
+	max_step=0.
+	var elapsed=0
+	for tick in 1800:
+		if group.all_phase("left"): break
+		var previous=keys.map(func(k):return w.actors[k].global_position)
+		c.model.data.total_time+=1./60.
+		w.move_actors(1./60.)
+		for i in keys.size():
+			var gap=w.actors[keys[i]].global_position-previous[i]
+			max_step=maxf(max_step,Vector2(gap.x,gap.z).length())
+		elapsed=tick+1
+		await step()
+	print("DOOR_FOOTPATH ticks=",elapsed," max_step=",max_step," positions=",keys.map(func(k):return f.world.actors[k].position))
+	if not check(group.all_phase("left") and group.street_detours.is_empty() and max_step<.15,"both visitors walk past the porch boundary without a jump or another slit input"): return
 	# A separate resume fixture: a second board parked square across the
 	# registrar's way back to the footpath. A diagonal may slide by itself;
 	# this head-on contact must use the clearance route.
@@ -359,6 +385,7 @@ func parking_drill():
 	walker.global_position=parked.origin+Vector3.FORWARD*.95; walker.velocity=Vector3.ZERO
 	state.position=[walker.position.x,walker.position.y,walker.position.z]; state.phase="leaving"
 	await step(2)
+	print("DOOR_BOARD origin=",parked.origin-c.ORIGIN," visitor=",walker.global_position-c.ORIGIN," layout=",c.map.get_meta("layout_revision","legacy"))
 	var passed_board=false; max_step=0.
 	for tick in 1800:
 		if state.phase=="left": break
