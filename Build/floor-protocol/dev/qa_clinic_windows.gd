@@ -86,6 +86,32 @@ func check_cuffs(work,row: Dictionary,label: String):
 		check(is_finite(margin) and margin>-.002,"205 sleeve and hand clear desk "+side+" "+label)
 	reader.free()
 
+# Measure each dressed thigh where it bears on the imported cushion.
+# Comparing the actor origin to the chair misses a pad through the coat.
+func check_seat(work,row: Dictionary,key: String):
+	var lab=key in [Desk.DRAW,Desk.LAB]
+	var part=c.map.get_node(Life.LABS+"/Samples" if lab else Life.LOBBY+"/Reception")
+	var faces: PackedVector3Array=part.mesh.get_faces()
+	var seat=part.to_local(work.actor.global_position)
+	var reader=hand_reader(work,["left","right"],"_thigh")
+	for side in ["left","right"]:
+		var thigh=part.to_local(reader.world_pose(work.bones[side+"_thigh"]).origin)
+		var low=Vector3.INF
+		for v in reader.palm_points(side,part.global_basis):
+			var pt: Vector3=thigh+v
+			if absf(pt.x-seat.x)>.2 or pt.z<seat.z-.095 or pt.z>seat.z+(.14 if lab else .18): continue
+			if pt.y<low.y: low=pt
+		if not check(low.is_finite(),"seated garment "+key+" "+side): continue
+		var top=-INF
+		var at=Vector3(low.x,.95,low.z)
+		for k in range(0,faces.size(),3):
+			var hit=Geometry3D.ray_intersects_triangle(at,Vector3.DOWN,faces[k],faces[k+1],faces[k+2])
+			if hit!=null: top=maxf(top,hit.y)
+		var gap=low.y-top
+		row[side+"_seat"]={"garment":low,"surface":top,"gap":gap}
+		check(gap>=-.002 and gap<.012,"supported above chair "+key+" "+side)
+	reader.free()
+
 # A point inside the keyboard footprint can still fall between keys.
 # Ray against the printed triangles from the imported batch, not a box
 # at the intended target. Tile 4 is the key legends, 5 the draw register.
@@ -148,6 +174,7 @@ func observe(key: String,label: String) -> Dictionary:
 	var row={"time":work.work_time,"attention":work.attention,"speaking":avatar.dialogue_active,
 		"head":head.basis.orthonormalized().get_rotation_quaternion(),
 		"left":local*work.pose(work.bones.left_hand).origin,"right":local*work.pose(work.bones.right_hand).origin}
+	if label=="seat": check_seat(work,row,key)
 	if key==Desk.FEE:
 		# Keep the original distal-joint range in addition to pad contact.
 		for index in work.rig.get_bone_count():
@@ -230,6 +257,7 @@ func vista(label: String,path: String,eye: Vector3,look: Vector3,fov: float=62.,
 	lens.current=true
 	for i in 6: await process_frame
 	await capture(label)
+	if label.ends_with("-seat"): observe(WINDOWS[int(label.left(2))-1],"seat")
 	if label=="02-keyboard": await key_contacts(lens,room)
 	if label=="03-form": observe(Desk.RX,"form")
 	if label=="04-register": observe(Desk.DRAW,"register")
@@ -365,6 +393,13 @@ func drill():
 		await vista("nurse-station",Life.WARD,Vector3(-.86,1.58,.54),Vector3(0,1.375,3.39))
 		await vista("beds-13-15",Life.WARD,Vector3(8.56,1.61,5.74),Vector3(8.68,1.,2.49))
 	for key in WINDOWS: await visit(key)
+	# Keep the original 04-register angle. Mirror it at 05 and inspect
+	# the four fitted chairs from the aisle, clear of the desk faces.
+	await vista("05-register",Life.LABS,Vector3(-5.545,1.746,-5.589),Vector3(-5.55,1.042,-6.345),43.)
+	await vista("04-seat",Life.LABS,Vector3(-5.933,.71,-6.592),Vector3(-6.596,.55,-6.62),76.)
+	await vista("05-seat",Life.LABS,Vector3(-5.933,.71,-6.592),Vector3(-5.25,.55,-6.62),76.)
+	await vista("01-seat",Life.LOBBY,Vector3(-6.94,.786,5.175),Vector3(-7.44,.64,5.17),84.)
+	await vista("02-seat",Life.LOBBY,Vector3(-6.94,.775,5.175),Vector3(-6.44,.578,5.17),84.)
 	check(wallet==c.social.cents() and bag==c.campaign_inventory.contents(),"inquiries never settle or issue stock")
 	var saved=c.model.data.duplicate(true)
 	c.State.FiveDay.enter(c.model,"D1-04")

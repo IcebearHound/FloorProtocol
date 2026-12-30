@@ -143,17 +143,28 @@ def terminal():
                       (.141,.004,.052),(.173,.003,-.073)],.004,6,smooth=2)
 
 
-def stool():
-    # High work seat and a suspended foot ring below the desk.
+def stool(top=.91):
+    # The empty rear stool stays extended. Set the two occupied gas
+    # lifts to the undersides of their actual seated uniform meshes.
     disc((0,.026,0),.242,.032,SEAM,PAINT,16)
-    disc((0,.058,0),.048,.757)
-    with at((0,.398,0),(Q,0,0)): ring(ALLOY,STEEL,O,.22,.014,18,6)
+    disc((0,.058,0),.048,top-.153)
+    foot=.398*top/.91
+    with at((0,foot,0),(Q,0,0)): ring(ALLOY,STEEL,O,.22,.014,18,6)
     for s in BOTH:
-        rod(ALLOY,ZINC,(s*.219,.398,0),(0,.392,0),.012,6)
-        rod(ALLOY,ZINC,(s*.196,.815,-.151),(s*.196,1.198,-.26),.016,7)
-    slab((0,.819,0),(.46,.049,.414),SEAM)
-    slab((0,.876,.007),(.47,.068,.441),JADE,CLOTH,.012)
-    press(CLOTH,JADE,(0,1.127,-.228),(.459,.306,.062),.059,.01)
+        rod(ALLOY,ZINC,(s*.219,foot,0),(0,foot-.006,0),.012,6)
+        rod(ALLOY,ZINC,(s*.196,top-.095,-.151),(s*.196,top+.288,-.26),.016,7)
+    slab((0,top-.091,0),(.46,.049,.414),SEAM)
+    slab((0,top-.034,.007),(.47,.068,.441),JADE,CLOTH,.012)
+    press(CLOTH,JADE,(0,top+.217,-.228),(.459,.306,.062),.059,.01)
+
+
+def footboard(height):
+    # Fixed below the shoes, not a crossbar through the shins.
+    for s in BOTH:
+        box(ALLOY,ZINC,(s*.187,(height-.018)*.5,.453),(.019,height-.018,.223))
+    slab((0,height-.012,.453),(.438,.018,.262),SEAM)
+    for z in (.352,.404,.456,.508,.56):
+        box(PAINT,'495854',(0,height-.0015,z),(.412,.003,.013))
 
 
 def input_tray(padded):
@@ -204,7 +215,9 @@ def registration():
     for i,x in enumerate((-7.44,-6.44)):
         plate(i,x,2.25,5.991,.966)
         paving(PAINT,WHITE,(x,.005,7.396),(.393,.393),desk_uv(i))
-        with at((x,0,5.025)): stool()
+        with at((x,0,5.025)):
+            stool((.734,.6055)[i])
+            footboard((.2415,.184)[i])
         with at((x+.355,1.048,5.552),(0,.533,0)): terminal()
         with at((x+.036,1.048,5.434),(0,pi,0)): input_tray(i==1)
         slab((x,1.102,5.824),(.536,.022,.165),JADE if i==0 else BLUE)
@@ -290,19 +303,44 @@ def cuff():
             ring(ALLOY,STEEL,(0,0,.019),.047,.004,16,5)
 
 
+def seat_insert(lab):
+    # The original chair in fixtures.py already reaches 486 mm.
+    # Compressed vinyl rises gently at the rear, not through the lap.
+    # Each section: forward from hip anchor, half-width, top at 04/05.
+    sections=[
+        (-.187,.201,.553,.539), (-.168,.219,.573,.557),
+        (-.115,.219,.565,.545), (-.06,.219,.551,.534),
+        (0,.219,.539,.525), (.04,.219,.532,.520),
+        (.083,.219,.528,.5195), (.126,.219,.525,.5195),
+        (.147,.216,.525,.5195), (.161,.201,.511,.505)]
+    def point(u,v):
+        z,w,draw,result=sections[round(v*(len(sections)-1))]
+        h=result if lab else draw
+        r=.009
+        outline=[(-w,.486),(-w,h-r),(-w+r,h),(w-r,h),(w,h-r),(w,.486),(-w,.486)]
+        x,y=outline[round(u*6)]
+        return (x,y,z)
+    grid(CLOTH,JADE,(6,len(sections)-1),point,closed=True)
+    for end in (0,1):
+        def cap(u,v):
+            x,h,z=point((1+round(u*3))/6,end)
+            return x,.486 if v else h,z
+        grid(CLOTH,JADE,(3,1),cap,reverse=end==0)
+
+
 def samples():
     row, place = seat(labs,0,1)
     with row, place: booklet(RECORD)
-    # One higher fascia and two padded risers on the surveyed chairs.
+    # Keep the original two chairs, fascia and apertures.
     box(PAINT,BLUE,(-5.931,2.253,-6.023),(2.789,.345,.071))
     box(ALLOY,ZINC,(-5.931,2.056,-6.14),(2.749,.042,.22))
     box(GLAZE,IVORY,(-5.931,2.016,-6.196),(2.362,.039,.088))
     for k,x in enumerate((-6.596,-5.25)):
         plate(k+4,x,2.249,-5.948,1.184)
         paving(PAINT,WHITE,(x,.005,-4.256),(.392,.392),desk_uv(k+2))
-        slab((x,.569,-6.783),(.388,.166,.35),SEAM)
-        slab((x,.698,-6.783),(.457,.092,.387),JADE,CLOTH,.011)
-        box(ALLOY,ZINC,(x,.237,-6.408),(.468,.024,.068))
+        with at((x,0,-6.776)):
+            seat_insert(k==1)
+            footboard((.0365,.056)[k])
     with at((-4.824,.905,-6.321),(0,.437,0),.82): terminal()
     with at((-7.034,.905,-6.295),(0,pi-.044,0),.83): ledger(True)
     # The right-hand draw window has a stopped rack, the left a gauze tray.
