@@ -3,6 +3,7 @@ extends RefCounted
 ## care is token-owned, and only physically settled peers enter the sleep shot.
 const Setting=preload("res://scripts/campaign/opposite_setting.gd")
 const CounterService=preload("res://scripts/campaign/safe07_counter_service.gd")
+const Afterimage=preload("res://scripts/campaign/safe07_afterimage.gd")
 const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
 var hall=Hall.new()
 var hot: Node3D
@@ -36,6 +37,7 @@ var serving_bowls=[]
 var actors={}
 var staff_work={}
 var fittings
+var afterimage: Afterimage
 var service_view: Node3D
 var counters: Node3D
 const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
@@ -147,7 +149,7 @@ func reset():
 	if is_instance_valid(service_view): service_view.queue_free()
 	service_view=null
 	if is_instance_valid(fittings): fittings.queue_free()
-	fittings=null; own_patient=""
+	fittings=null; afterimage=null; own_patient=""
 	if is_instance_valid(counters): counters.queue_free()
 	counters=null; pending_serving.clear()
 	hall.gates.clear()
@@ -196,6 +198,7 @@ func setup(chapter):
 	pending_serving.clear()
 	for slot in range(8):
 		var dish=bowl(); hot.add_child(dish); dish.position=rack_position(slot); serving_bowls.append(dish)
+	afterimage=Afterimage.new(); fittings.add_child(afterimage); afterimage.install(self)
 
 func migrate():
 	if c.model.data.has("safe07"): return
@@ -431,6 +434,13 @@ static func can_mark(view: Dictionary,row: Dictionary) -> bool:
 
 func hint(key: String) -> String:
 	if not enabled(): return ""
+	var primary=station_hint(key)
+	if not is_instance_valid(afterimage): return primary
+	var verb=afterimage.shortcut(self,key)
+	if verb.is_empty(): return primary
+	return (primary+"  " if not primary.is_empty() else "")+"[ Q ] "+verb
+
+func station_hint(key: String) -> String:
 	if c.public.stage=="morning":
 		if key in DOORS:
 			var prompt="[ E ] 关门" if c.public.flags.get(key+"_open",false) else "[ E ] 开门"
@@ -470,6 +480,7 @@ func hint(key: String) -> String:
 
 func input(key: String,code: int) -> bool:
 	if not enabled(): return false
+	if code==KEY_Q and is_instance_valid(afterimage) and afterimage.touch(self,key): return true
 	if c.public.stage=="morning":
 		if code!=KEY_Q or not Knock.local(self,key): return false
 		if Knock.listening(c.public.safe07.get("knocks",{}).get(key,{}),c.public.total_time):
@@ -539,9 +550,8 @@ func visuals(delta: float):
 		if is_instance_valid(serving_bowls[slot]):
 			serving_bowls[slot].position=rack_position(slot)
 			if c.public.stage=="morning":
-				var facts=c.public.evidence
 				if slot==0: serving_bowls[slot].position=HotPlate.EXTRA
-				serving_bowls[slot].visible=slot==0 and not facts.has("morning_stub") and not (facts.has("morning_bowl") and facts.has("morning_log"))
+				serving_bowls[slot].visible=slot==0 and Afterimage.on_pan(c.public)
 			else: serving_bowls[slot].visible=slot>=taken
 	for id in bowls.keys():
 		if not c.game.players.has(id) or not live.has(str(id)) or not live[str(id)].meal_taken or live[str(id)].meal:
@@ -611,6 +621,7 @@ func visuals(delta: float):
 		var local_task=active_work.get(str(local_id),{})
 		var local_record=CounterService.record_for(c.public,patient_token(local_id))
 		service_view.sync(c,local_task,live.get(str(local_id),{}),bowls.get(local_id),not local_record.is_empty(),delta)
+	if is_instance_valid(afterimage): afterimage.sync(self,registering)
 
 func patient_token(id: int) -> String:
 	if c.game.authority: return token(id)

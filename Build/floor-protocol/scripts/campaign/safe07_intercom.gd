@@ -2,6 +2,7 @@ extends Node3D
 ## Tape and receiver share one camera. The deck controls only transport;
 ## the evidence picker remains the authority for a confirmed report.
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
+const Corridor=preload("res://scripts/campaign/safe07_corridor.gd")
 const Parts=preload("res://scripts/campaign/safe07_watchset.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Vfd=preload("res://scripts/campaign/safe07_display.gd")
@@ -19,6 +20,12 @@ var cord: MeshInstance3D
 var saw_closeup=false
 var glass: MeshInstance3D
 var tape
+var corridor: Corridor
+var back_glass: Material
+var preview_end=0.
+var selector: MeshInstance3D
+var track: Label3D
+var foot: AudioStreamPlayer3D
 var camera: Camera3D
 var actions
 var idle: Vfd
@@ -41,7 +48,7 @@ var pressed=""
 var dwell=0.
 var shown=-1
 
-func install(_f,c):
+func install(f,c):
 	name="CallBox07"
 	transform=c.map.marker("alarm")
 	var body=Parts.new()
@@ -50,6 +57,21 @@ func install(_f,c):
 	Press.face(self,Vector3(-.779,.674,.116),Vector2(.117,.107),Print.TOKENS,Print.NUMBER,Basis.IDENTITY,.5)
 	Press.face(self,Vector3(-.415,.674,.071),Vector2(.462,.118),Print.PLATES,Print.CALL,Basis.IDENTITY,.52)
 	preload("res://scripts/campaign/clearance_relief.gd").fit(self,Vector3(-.064,.674,.071),.15)
+	# Copper A/B switch above the receiver; not part of the report picker.
+	var switch=Parts.new()
+	switch.casting(Vector3(.309,.674,.078),Vector3(.498,.17,.022),.049,Parts.ZINC)
+	switch.casting(Vector3(.305,.674,.091),Vector3(.474,.15,.015),.042,Parts.RUBBER)
+	switch.turn(Vector3(.454,.674,.098),[Vector2(.071,0),Vector2(.069,.015),Vector2(.055,.017)],Parts.OLD,Parts.COPPER,32,Parts.FACE)
+	switch.attach(self,"SelectorSeat")
+	switch=Parts.new()
+	switch.turn(Vector3.ZERO,[Vector2(.055,0),Vector2(.055,.045),Vector2(.046,.05),Vector2(0,.05)],BONE,Parts.IRON,28,Parts.FACE)
+	switch.box(Vector3(0,.023,.052),Vector3(.009,.044,.005),Color("a84724"))
+	selector=switch.attach(self,"ChannelDial")
+	selector.position=Vector3(.454,.674,.116); selector.rotation.z=.75
+	track=f.ink(self,Vector3(.227,.674,.102),"Q  走廊",.063,"ffde9b")
+	foot=AudioStreamPlayer3D.new(); add_child(foot)
+	foot.bus="SFX"; foot.position=CENTER; foot.stream=preload("res://assets/audio/step.wav")
+	foot.max_distance=5.; foot.unit_size=1.5
 	body=Parts.new(); body.phone()
 	handset=body.attach(self,"OxbloodReceiver"); handset.position=Parts.SET
 	body=Parts.new(); body.hook()
@@ -89,6 +111,14 @@ func sync(c):
 	var facts=c.public.evidence
 	var running=c.public.has("safe07_dispatch")
 	var can_play=not running and c.public.stage=="morning" and facts.has("morning_list") and facts.has("morning_log")
+	if on_corridor():
+		var viewer=c.game.multiplayer.get_unique_id()
+		var gone=not is_instance_valid(c.game.local_player)
+		var away=gone or global_position.distance_squared_to(c.game.local_player.global_position)>19.
+		var switched=corridor.personal!=Corridor.Eye.personal(c.public,viewer) or corridor.serial!=c.public.get("replacement",{}).get("serial","")
+		if switched or gone or running!=dispatched or can_play!=ready_for_review or (not is_instance_valid(camera) and (away or c.public.total_time>=preview_end)):
+			restore_channel()
+		elif not is_instance_valid(camera): align_shuttle()
 	if started and ready_for_review==can_play and dispatched==running: return
 	if started and can_play and not alerted:
 		c.game.sound.spatial("bell",global_position,-17)
@@ -115,10 +145,50 @@ func indicate():
 	jewel.albedo_color=enamel
 	jewel.emission=enamel if active or ready_for_review else Color.BLACK
 	for id in legends:
-		tint(legends[id],BONE if active and (id=="end" or is_instance_valid(tape)) else Color("b7ad97"))
-	tint(rail_hint,BONE if is_instance_valid(tape) else Color("b7ad97"))
+		tint(legends[id],BONE if active and (id=="end" or is_instance_valid(deck())) else Color("b7ad97"))
+	tint(rail_hint,BONE if is_instance_valid(deck()) else Color("b7ad97"))
+
+func on_corridor() -> bool:
+	return is_instance_valid(corridor)
+
+func deck():
+	return corridor if on_corridor() else tape
+
+func switch_corridor(c):
+	tick(selector.position,.76 if on_corridor() else 1.1,-16.)
+	if on_corridor():
+		restore_channel()
+		return
+	# Freeze the primary negative at its own detent. A guest cannot use
+	# the hallway reel or its end stop to unlock the marked-item report.
+	dragging=false; hover=""; pressed=""
+	back_glass=glass.material_override
+	if is_instance_valid(tape): tape.set_process(false)
+	corridor=Corridor.new()
+	add_child(corridor)
+	corridor.prepare(c.public,c.game.multiplayer.get_unique_id(),foot)
+	if is_instance_valid(tape) and tape.frame<Tape.LAST:
+		corridor.rolling=tape.rolling
+		corridor.seek(tape.frame)
+	project(corridor,c.game.horror_fx)
+	preview_end=float(c.public.total_time)+8.
+	track.text="Q  原片" if is_instance_valid(tape) else "Q  返回"
+	selector.rotation.z=-.75
+	indicate()
+
+func restore_channel():
+	if not on_corridor(): return
+	dragging=false; hover=""; pressed=""
+	foot.stop()
+	glass.material_override=back_glass; back_glass=null
+	corridor.set_process(false); corridor.queue_free(); corridor=null
+	if is_instance_valid(tape): tape.set_process(true)
+	else: idle.show()
+	track.text="Q  走廊"; selector.rotation.z=.75
+	align_shuttle(); indicate()
 
 func open(c,eye: Camera3D):
+	restore_channel()
 	actions=c.actions
 	camera=eye; camera.fov=57
 	camera.global_position=to_global(Vector3(-.016,.112,1.642))
@@ -132,28 +202,34 @@ func update_tape(c):
 	if not is_instance_valid(camera) or not ready_for_review or is_instance_valid(tape): return
 	tape=Tape.new(); add_child(tape)
 	tape.prepare(c,get_parent())
+	project(tape,c.game.horror_fx)
+
+func project(source: SubViewport,effects: bool):
 	var material=ShaderMaterial.new(); var fx=Shader.new()
 	fx.code="""shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform sampler2D recording : source_color, filter_linear;
+uniform bool optics;
 void fragment(){
 	vec2 p=UV-.5;
-	vec2 at=p*(1.+dot(p,p)*.047)+.5;
+	vec2 at=optics ? p*(1.+dot(p,p)*.047)+.5 : UV;
 	vec3 cam=texture(recording,at).rgb;
 	float y=dot(cam,vec3(.299,.587,.114));
-	float scan=.95+.05*cos(at.y*1324.);
+	float scan=optics ? .95+.05*cos(at.y*1324.) : 1.;
 	vec2 bezel=abs(p)-vec2(.463,.452);
 	float dome=length(max(bezel*vec2(1.66,1.),vec2(0.)));
 	float edge=1.-smoothstep(.031,.048,dome);
-	vec3 phosphor=vec3(.72,1.,.89)*(y*1.16+.017)+cam*.17;
+	vec3 phosphor=vec3(.55,.73,1.)*(y*.48+.013)+cam*.83;
 	float pane=.054*pow(max(0.,1.-UV.y*2.7),4.)+.024*smoothstep(.33,.49,p.x-p.y*.21);
-	ALBEDO=mix(vec3(.006,.019,.017),phosphor,edge*scan*(1.-dot(p,p)*.49))+pane*vec3(.63,.91,1.);
+	ALBEDO=mix(vec3(.006,.012,.024),phosphor,edge*scan*(1.-dot(p,p)*.49))+pane*vec3(.87,.91,1.);
 }"""
-	material.shader=fx; material.set_shader_parameter("recording",tape.get_texture())
+	material.shader=fx; material.set_shader_parameter("recording",source.get_texture())
+	material.set_shader_parameter("optics",effects)
 	glass.material_override=material; idle.hide()
 	align_shuttle()
 
 func can_report() -> bool:
+	if on_corridor(): return false
 	# Reconnecting the call should not demand another full playback. A player
 	# can also scrub directly to the first frame where the item faces the lens.
 	if not saw_closeup and is_instance_valid(tape) and tape.frame>=Tape.REVEAL:
@@ -161,6 +237,7 @@ func can_report() -> bool:
 	return saw_closeup and is_instance_valid(tape)
 
 func close():
+	restore_channel()
 	camera=null; actions=null; dragging=false; hover=""; pressed=""; dwell=0.
 	if is_instance_valid(tape):
 		glass.material_override=null
@@ -170,7 +247,8 @@ func close():
 	# Keep processing just long enough to seat the set on its fork.
 
 func align_shuttle():
-	var frame=tape.frame if is_instance_valid(tape) else 0
+	var source=deck()
+	var frame=source.frame if is_instance_valid(source) else 0
 	if shown==frame: return
 	shown=frame
 	shuttle.position.x=Parts.RACK.x+(float(frame)/Tape.LAST-.5)*SPAN
@@ -199,9 +277,9 @@ func _process(delta: float):
 		var z=.021 if pressed==id else .037 if hover==id else .033
 		var cap=caps[id]
 		cap.position.z=move_toward(cap.position.z,Parts.KEYS[id][0].z+z,delta*.32)
-		if active and (id=="end" or is_instance_valid(tape)):
+		if active and (id=="end" or is_instance_valid(deck())):
 			tint(legends[id],AMBER if hover==id or pressed==id else BONE)
-	if active and is_instance_valid(tape):
+	if active and is_instance_valid(deck()):
 		tint(rail_hint,AMBER if dragging or hover=="scrub" else BONE)
 		shuttle.position.z=Parts.RACK.z+(-.0025 if dragging else .0015 if hover=="scrub" else 0.)
 	if not active and lift==0.:
@@ -222,19 +300,22 @@ func strike(id: String):
 		actions.finish()
 		return
 	tick(cap.position,.94 if id=="replay" else 1.15,-20.)
+	var source=deck()
 	if id=="replay":
-		tape.restart()
+		source.restart()
 	else:
-		tape.rolling=false
-		tape.seek(tape.frame+(1 if id=="next" else -1))
+		source.rolling=false
+		source.seek(source.frame+(1 if id=="next" else -1))
 	align_shuttle()
 
 func pick(pos: Vector3,ray: Vector3,hit: Vector3) -> String:
-	if is_instance_valid(tape):
+	var point=pos+ray*((selector.position.z+.05-pos.z)/ray.z)
+	if absf(point.y-.674)<.086 and absf(point.x-.309)<.243: return "channel"
+	if is_instance_valid(deck()):
 		if absf(hit.x-glass.position.x)<=WIDTH*.5 and absf(hit.y-glass.position.y)<=.318: return "scrub"
 		if absf(hit.x-Parts.RACK.x)<=.589 and absf(hit.y-Parts.RACK.y)<=.042: return "scrub"
 	for id in caps:
-		if id!="end" and not is_instance_valid(tape): continue
+		if id!="end" and not is_instance_valid(deck()): continue
 		var center=Parts.KEYS[id][0]+Vector3.BACK*.05
 		var v=pos+ray*((center.z-pos.z)/ray.z)-center
 		if absf(v.x)<=Parts.KEYS[id][1]*.5+.009 and absf(v.y)<=.055: return id
@@ -247,17 +328,22 @@ func pick(pos: Vector3,ray: Vector3,hit: Vector3) -> String:
 
 func scrub(x: float):
 	var frame=roundi(((x-Parts.RACK.x)/SPAN+.5)*Tape.LAST)
-	if dragging and tape.frame==clampi(frame,0,Tape.LAST) and not tape.rolling: return
-	if not dragging or (floori(float(frame)/Tape.RATE)!=floori(float(tape.frame)/Tape.RATE) and not snap.playing):
+	var source=deck()
+	if dragging and source.frame==clampi(frame,0,Tape.LAST) and not source.rolling: return
+	if not dragging or (floori(float(frame)/Tape.RATE)!=floori(float(source.frame)/Tape.RATE) and not snap.playing):
 		tick(shuttle.position,1.43,-24.)
-	dragging=true; tape.rolling=false
-	tape.seek(clampi(frame,0,Tape.LAST))
+	dragging=true; source.rolling=false
+	source.seek(clampi(frame,0,Tape.LAST))
 	align_shuttle()
 
 func input(event: InputEvent) -> bool:
 	if not is_instance_valid(camera): return false
-	if is_instance_valid(tape) and event is InputEventKey and event.pressed and not event.alt_pressed and not event.is_command_or_control_pressed():
+	if event is InputEventKey and event.pressed and not event.alt_pressed and not event.is_command_or_control_pressed():
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
+		if key==KEY_Q:
+			if not event.echo: switch_corridor(actions.c)
+			return true
+		if not is_instance_valid(deck()): return false
 		if key==KEY_R:
 			if not event.echo: strike("replay")
 			return true
@@ -281,6 +367,7 @@ func input(event: InputEvent) -> bool:
 	hover=pick(pos,ray,hit)
 	if event is InputEventMouseMotion or hover.is_empty(): return false
 	match hover:
+		"channel": switch_corridor(actions.c)
 		"scrub": scrub(hit.x)
 		"receiver":
 			if can_report(): actions.evidence_focus.activate(0)
