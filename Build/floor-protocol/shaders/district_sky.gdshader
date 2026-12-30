@@ -36,18 +36,24 @@ float stars(vec3 ray) {
 	return smoothstep(0.986, 1.0, r.z) * point * (1.0 - smoothstep(0.36, 1.44, pixel2));
 }
 
-// Indirect light, in linear radiance. Cool upper hemisphere, muted ground
-// return and one broad key reflection. No noise lookups in the cube pass.
+// Specular and diffuse share the filtered sky. Separate the warm pavement,
+// cool vault and a thin bright opening above the roof line. The rough mips
+// integrate the opening, polished edges retain a readable strip of sky.
 vec3 irradiance(vec3 ray) {
-	vec3 ground = mix(vec3(0.097, 0.076, 0.061), vec3(0.016, 0.017, 0.022), night);
-	vec3 dome = mix(vec3(0.188, 0.284, 0.426), vec3(0.050, 0.087, 0.145), night);
-	float high = smoothstep(-0.42, 0.92, ray.y);
+	vec3 ground = mix(vec3(0.064, 0.047, 0.036), vec3(0.011, 0.013, 0.018), night);
+	vec3 dome = mix(vec3(0.166, 0.258, 0.405), vec3(0.047, 0.079, 0.134), night);
+	// Overcast brings the two hemispheres closer and softens the hot lobe.
+	dome = mix(dome, vec3(0.232, 0.268, 0.307), storm * (1.0 - night) * 0.8);
+	float high = smoothstep(-0.16, 0.65, ray.y);
 	vec3 indirect = mix(ground, dome, high);
 	float facing = max(0.0, dot(ray, key_direction));
-	vec3 key = mix(vec3(0.55, 0.46, 0.35), vec3(0.078, 0.138, 0.205), night);
+	float opening = 1.0 - smoothstep(0.015, 0.155, abs(ray.y - 0.135));
+	vec3 bounce = mix(vec3(0.39, 0.43, 0.45), vec3(0.045, 0.061, 0.084), night);
+	indirect += bounce * opening * (0.48 + 0.52 * facing);
+	vec3 key = mix(vec3(0.74, 0.59, 0.41), vec3(0.081, 0.148, 0.223), night);
 	float west = max(dot(ray, glow_direction), 0.0);
 	indirect += mix(0.28, 0.08, night) * vec3(1.0, 0.38, 0.13) * afterglow * west * west;
-	indirect += key_strength * key * pow(facing, 13.0);
+	indirect += key_strength * (1.0 - 0.81 * storm) * key * pow(facing, 19.0);
 	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 		indirect = pow(indirect, vec3(1.0 / 2.2));
 	#endif

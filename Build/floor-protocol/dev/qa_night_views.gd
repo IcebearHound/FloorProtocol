@@ -21,6 +21,7 @@ var folder=""
 var lens
 var j=Line.make(1337)
 var shots=0
+var shared_sky: Sky
 var model
 var data={}
 var member_tokens={1:"A"}
@@ -141,6 +142,13 @@ func shot(label:String,observing:=false,contact:=false,age:=1.68):
 		if contact: row.hurt=Trial.BRUISE-(.028+.058*i)
 		lens.present(self,j,"A",self,row,observing,.058 if contact else .1)
 		await process_frame
+	var env=lens.eye.environment
+	if not shared_sky: shared_sky=env.sky
+	assert(shared_sky and env.sky==shared_sky and shared_sky.radiance_size==Sky.RADIANCE_SIZE_64)
+	assert(env.tonemap_mode==Environment.TONE_MAPPER_AGX and not env.ssil_enabled)
+	assert(lens.room.anisotropic_filtering_level==root.anisotropic_filtering_level)
+	if root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2:
+		assert(lens.room.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA)
 	if not folder.is_empty() and DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		var error=root.get_texture().get_image().save_webp(folder.path_join(label+".webp"),true,.91)

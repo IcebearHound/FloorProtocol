@@ -16,6 +16,13 @@ varying vec3 surface;
 void vertex() {
 	local = (to_house * vec4(VERTEX,1.)).xyz;
 	surface = normals * NORMAL;
+	// The sheet is projected in house metres, not the imported UV islands.
+	// Use its horizontal and vertical axes on both sides of the partition.
+	vec3 across = cross(vec3(0.,1.,0.),surface);
+	if (dot(across,across) > .000001) {
+		TANGENT = normalize(transpose(normals)*across);
+		BINORMAL = normalize(cross(NORMAL,TANGENT));
+	}
 }
 
 float pinstripe(float d, float r, float aa) {
@@ -48,9 +55,9 @@ void fragment() {
 
 	// Offset the roll at each end wall; the selvages run behind the rail.
 	vec2 roll = vec2(wall.x*.61 + .21,1.-(h-.765)*.522);
-	vec3 print_ink = texture(paper,roll).rgb;
+	vec2 roll_dx = dFdx(roll), roll_dy = dFdy(roll);
 	vec3 plaster = texture(chalk,UV).rgb;
-	if (OUTPUT_IS_SRGB) { plaster *= plaster; print_ink *= print_ink; }
+	if (OUTPUT_IS_SRGB) { plaster *= plaster; }
 	float old = texture(bloom,wall*vec2(.392,.358)).r-.684;
 	float fibre = texture(bloom,wall*vec2(1.42,.28)).g-.729;
 	float tide = old*.81 + fibre*.26;
@@ -61,6 +68,8 @@ void fragment() {
 	float rough = .914;
 	float relief = .166;
 	vec2 grain_uv = wall*vec2(1.03,1.1);
+	vec2 bevel = vec2(0.);
+	float occlusion = 1.;
 
 	if (abs(face.y)<.14 && (west || south || north || landing)) {
 		// One field of paper per room, not a uniform wrap. The west
@@ -74,6 +83,8 @@ void fragment() {
 			west ? vec3(.934,.982,.956) : vec3(1.);
 		finish = wash*size_tint;
 		if (field) {
+			vec3 print_ink = textureGrad(paper,roll,roll_dx,roll_dy).rgb;
+			if (OUTPUT_IS_SRGB) { print_ink *= print_ink; }
 			float fade = clamp(.14+tide*.54,.06,.34);
 			finish = mix(print_ink*vec3(.85,.889,.936)*size_tint,finish,fade);
 			finish *= 1.+tide*.33;
@@ -93,8 +104,13 @@ void fragment() {
 		finish = mix(finish,paint,under);
 		finish *= 1.-(1.-smoothstep(.011,.063,abs(stripe)))*(.106+.247*under);
 		finish *= mix(.62,1.,smoothstep(.068,.167,h));
-		rough = mix(rough,.618,under);
-		gloss += .098*under;
+		// Block part of the sky return at the ceiling and under the rail;
+		// a direct beam can still reveal the pattern in both places.
+		occlusion -= .26*smoothstep(2.69,3.14,h);
+		occlusion -= .24*under*(1.-smoothstep(.012,.114,stripe));
+		rough = mix(rough,.53+.24*tide,under);
+		gloss += .19*under;
+		relief += .09*under;
 	} else if (wet && abs(face.y)<.16) {
 		// Glazed squares above the old tub. Derivatives are from the
 		// continuous wall, not the discontinuous atlas cells.
@@ -117,14 +133,20 @@ void fragment() {
 		finish = mix(finish,wash,smoothstep(1.842-aa,1.842+aa,h));
 		finish *= mix(.67,1.,smoothstep(0.,.195,h));
 		if (h < 1.842) {
-			rough = .28+.43*joint+.076*old;
-			gloss = .404-.222*joint;
+			// Roll the glaze into the grout. Fade before the shoulder is
+			// narrower than a pixel; no sparkle down the corridor.
+			vec2 lip = (1.-smoothstep(vec2(.009),vec2(.046),edge))*(1.-seam);
+			bevel = sign(p-.5)*lip*.22*(1.-smoothstep(vec2(.015),vec2(.072),width));
+			occlusion -= .26*joint;
+			rough = .253+.49*joint+.076*old+.048*(seed-.5);
+			gloss = .47-.29*joint;
 			relief = .053;
 		}
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? sqrt(max(finish,vec3(0.))) : finish;
-	NORMAL_MAP = texture(grain,grain_uv).rgb;
-	NORMAL_MAP_DEPTH = relief;
+	vec2 pores = texture(grain,grain_uv).rg*2.-1.;
+	NORMAL_MAP = vec3(.5+.5*(pores*relief+bevel),1.);
+	AO = occlusion;
 	SPECULAR = gloss;
 	ROUGHNESS = rough;
 }

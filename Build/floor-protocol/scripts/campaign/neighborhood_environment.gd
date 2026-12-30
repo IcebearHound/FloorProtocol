@@ -52,8 +52,15 @@ func update(c):
 # and fog paths. Leave the packed world (and the menu's world) untouched.
 static func surface_environment(source: Environment) -> Environment:
 	var environment=source.duplicate(false)
+	environment.set_meta("district_lighting",true)
 	environment.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
 	environment.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+	# Match the previous 5–12% diffuse range, but keep the colour and
+	# gradation above unit white on the window, lamps and sunlit metal.
+	environment.tonemap_mode=Environment.TONE_MAPPER_AGX
+	environment.tonemap_exposure=1.70
+	environment.tonemap_agx_contrast=1.26
+	environment.tonemap_agx_white=8.
 	environment.fog_enabled=false
 	return environment
 
@@ -74,11 +81,11 @@ func update_v6(c):
 			day_sky.set_shader_parameter(key,source.get_shader_parameter(key))
 		night_sky=day_sky.duplicate()
 		night_sky.set_shader_parameter("night",1.)
-		c.environment.sky=c.environment.sky.duplicate(false)
-		# The reflection pass contains only broad lighting, not the visible
-		# disc or animated clouds. Dark varnish can pick up a window without
-		# reflecting a second, unoccluded sun through the roof.
-		c.environment.set_meta("district_lighting",true)
+		c.environment.sky=Sky.new()
+		# Neither the moving clouds nor the disc belongs in the reflection.
+		# After the initial fill, amortize filtering across clock changes.
+		c.environment.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
+		c.environment.sky.radiance_size=Sky.RADIANCE_SIZE_128
 		var sun=c.map.get_node("Sun") as DirectionalLight3D
 		sun.shadow_bias=.038
 		sun.shadow_normal_bias=.83
@@ -169,6 +176,11 @@ func sync_clock(c,minute: int,night: bool):
 	# it backwards across every roof. Sky and fog meet at one horizon.
 	var dial=c.home_lighting.dial
 	var dark=dial.darkness(night)
+	# Open the toe at night, without raising the black level or adapting
+	# to a flashlight. The camera-local night vision keeps its own gain.
+	var contrast=lerpf(1.26,1.18,dark)
+	if not is_equal_approx(c.environment.tonemap_agx_contrast,contrast):
+		c.environment.tonemap_agx_contrast=contrast
 	var twilight=1.-absf(2.*dark-1.)
 	var key_strength=1.-smoothstep(.12,1.,twilight)
 	if twilight>0.:

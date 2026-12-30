@@ -60,6 +60,7 @@ var memory: Node3D
 var dial=Clock.new()
 var receivers: Moving
 var environment_signature=[]
+var contact_mode=-1
 var circuit_signature=[]
 var shadow_signature=[]
 var shadow_order=[]
@@ -101,6 +102,7 @@ func begin_setup(chapter) -> bool:
 	c=chapter
 	map_id=c.map.get_instance_id(); fixtures.clear(); windows.clear(); environment_signature=[]
 	shadow_signature=[]; shadow_order=[]; warmed_map_id=0; warmup_draws=0
+	contact_mode=-1
 	var home=c.map.get_node("Buildings/HouseA")
 	var visual=c.map.get_node("Buildings/A02")
 	var holder=Node3D.new(); holder.name="HomeLighting"; home.add_child(holder)
@@ -611,6 +613,11 @@ func tick():
 	# Release all daylight slots after sunset, including on Compatibility.
 	var supply=powered(c.public)
 	if is_instance_valid(memory):
+		var native_ao=c.environment!=null and c.environment.ssao_enabled
+		var mode=c.game.graphics_quality+int(native_ao)*3
+		if mode!=contact_mode:
+			memory.apertures.sync_contacts(c.game.graphics_quality,native_ao)
+			contact_mode=mode
 		memory.sync(c.public,minute,night,supply,windows,c.game.local_player,c.game.graphics_quality,dial)
 	# Clocks, shutter and flashlight above stay live. Only a change to the
 	# switches or supply affects the fixed paddles, pilots, bulbs and shadows.

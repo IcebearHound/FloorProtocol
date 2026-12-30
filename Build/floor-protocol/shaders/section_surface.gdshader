@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/die_finish.gdshaderinc"
 
 // Satin enamel, paper, plaster and worktops. Relief is in metres in view
 // space, independent of projection, atlas size and basement elevation.
@@ -11,6 +12,10 @@ uniform float relief_mm = 0.;
 uniform vec2 panel_origin = vec2(-1.);
 uniform vec2 frame_offset = vec2(0.);
 uniform vec3 exposure = vec3(1.);
+
+void vertex() {
+	COLOR.rgb = die_tint(COLOR.rgb);
+}
 
 void fragment() {
 	vec2 uv = UV + frame_offset;
@@ -25,18 +30,11 @@ void fragment() {
 	}
 	vec3 ink = textureGrad(stock, uv, gx, gy).rgb;
 	vec3 coat = ink * COLOR.rgb;
-	float tooth = dot(ink, vec3(.22,.64,.14));
-	vec3 n = normalize(NORMAL);
-	vec3 dx = dFdx(VERTEX);
-	vec3 dy = dFdy(VERTEX);
-	vec3 a = cross(dy,n);
-	vec3 b = cross(n,dx);
-	float det = dot(a,dx);
-	vec3 gradient = a * dFdx(tooth) + b * dFdy(tooth);
-	NORMAL = normalize(n - (.001 * relief_mm * sign(det) / max(.00000001, abs(det))) * gradient);
+	float tooth = dot(OUTPUT_IS_SRGB ? ink*ink : ink, vec3(.22,.64,.14));
+	NORMAL = die_normal(normalize(NORMAL), VERTEX, tooth, relief_mm);
 	ALBEDO = coat;
-	ROUGHNESS = clamp(grain + .067 * (.68-tooth), .13, .97);
-	SPECULAR = .34;
+	ROUGHNESS = clamp(die_roughness(grain, metal, tooth, relief_mm), .13, .97);
+	SPECULAR = .41;
 	METALLIC = metal;
 	EMISSION = coat * light_output * exposure;
 }

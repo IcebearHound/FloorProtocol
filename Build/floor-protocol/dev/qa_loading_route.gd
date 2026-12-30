@@ -180,6 +180,7 @@ func resume_route(loader,saved: String):
 	check(loader.startup_package_path.is_empty() and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
 	if place=="intake":
 		check(c.map_kind=="intake" and c.active and c.ui.visible and c.safe07.enabled(),"continue at reception")
+		verify_reception_light(c)
 		if prepared: check(c.handbook.phone.camera_app.thermal_scene.prepared,"reception sensor ready")
 		# Leave a committed transfer before its deferred draw. The old
 		# completion must not reveal gameplay over the restored menu.
@@ -210,6 +211,15 @@ func resume_route(loader,saved: String):
 		loader.cancel()
 		await loader.drain_requests()
 		check(not FileAccess.file_exists(other) and not c.active and not game.ui_block,"the new volume was only staged")
+
+func verify_reception_light(c):
+	var env=c.environment
+	check(env==game.local_player.camera.environment and env.background_mode==Environment.BG_COLOR
+		and env.ambient_light_source==Environment.AMBIENT_SOURCE_COLOR and env.fog_enabled
+		and env.reflected_light_source==Environment.REFLECTION_SOURCE_SKY and env.sky
+		and env.sky.sky_material is ShaderMaterial and env.sky.sky_material.shader
+		and env.sky.sky_material.shader.resource_path=="res://shaders/service_reflection.gdshader"
+		and not env.get_meta("district_lighting",false),"reception reflects its own ceiling, not the outdoor clock")
 
 func verify_residential_boundary(loader):
 	if not ResourceLoader.exists(loader.FLOOR): return
@@ -243,6 +253,7 @@ func route(loader):
 	print("TRAVEL_COMMIT ",phase," ms=",(Time.get_ticks_usec()-at)/1000.)
 	await settle(loader)
 	if not check(not old.get_ref() and c.map_kind=="intake" and c.safe07.enabled() and c.targets.has("register") and not game.ui_block,"reception reachable after train handoff"): return
+	verify_reception_light(c)
 	check(game.facility_ready and not is_instance_valid(game.world.staged_floor),"the transfer completes facility binding before input")
 	if prepared:
 		check(c.handbook.phone.camera_app.source_roots[0]==c.map,"reception camera rebound to the new map")

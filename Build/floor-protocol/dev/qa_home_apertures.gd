@@ -88,6 +88,16 @@ func grade(level: int):
 	check(keys.size()==4 and active.size()==(2 if level==0 else 3),"window shadow budget at level "+str(level))
 	check(active.all(func(light):return not light.light_cull_mask&1 and light.shadow_caster_mask==light.light_cull_mask),"no exterior receivers or street geometry in local shadow maps")
 	check(room.apertures.contact.visible!=c.environment.ssao_enabled,"one contact pass at level "+str(level))
+	if level==0 and RenderingServer.get_current_rendering_method()=="forward_plus":
+		# Same quality, time, weather and circuits. Nothing except the
+		# AO override is allowed to invalidate this choice.
+		for ao in [1,0]:
+			game.set_graphics_detail("ao",ao)
+			ticket=game.render_quality_ticket
+			if not ticket.done: await ticket.finished
+			c.home_lighting.tick()
+			check(c.environment.ssao_enabled==(ao==1) and room.apertures.contact.visible==(ao==0),
+				"low preset has exactly one contact pass after AO edit "+str(ao))
 
 func event(key: String):
 	c.State.FiveDay.enter(c.model,key)
@@ -136,6 +146,18 @@ func review():
 		check(mesh.get_meta("optical_only",false) and not thermal.entries.has(mesh.get_instance_id()),str(mesh.name)+" excluded from thermal scene")
 	check(p.camera.cull_mask&lighting.LAYER and not c.map.get_node("Sun").light_cull_mask&lighting.LAYER,"camera sees indoor layer, street sun does not")
 	await grade(1)
+	var env=c.environment
+	check(env.tonemap_mode==Environment.TONE_MAPPER_AGX and env.tonemap_agx_white>env.tonemap_exposure
+		and env.glow_hdr_threshold>env.tonemap_exposure,"white plaster retains highlight headroom without glow")
+	var wood=0
+	for node in c.map.get_node("Buildings/A02").find_children("*","MeshInstance3D",true,false):
+		if not node.mesh: continue
+		for i in node.mesh.get_surface_count():
+			var paint=node.get_active_material(i) as StandardMaterial3D
+			if not paint or not paint.resource_name.begins_with("Wood") or paint.resource_name=="WoodPlanks": continue
+			if paint.normal_texture==lighting.Surface.OAK and paint.roughness_texture==lighting.Surface.OAK_ROUGH and paint.metallic==0.:
+				wood+=1
+	check(wood>0,"the occupied house uses paired oak normals and roughness on live surfaces")
 	var day={}
 	for key in ROOMS: day[key]=await capture("morning-",key)
 	await phone_view()

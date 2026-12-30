@@ -15,7 +15,9 @@ static func shaft(room: Node3D,screen: String,reach: float,angle: float) -> Spot
 	light.name="Reveal_"+screen
 	light.light_cull_mask=room.layer|4
 	light.shadow_caster_mask=light.light_cull_mask
-	light.light_specular=.21
+	# One directional highlight per reveal; the overlapping diffuse
+	# window fills remain soft so they don't stamp duplicate highlights.
+	light.light_specular=.54
 	light.light_energy=0.
 	light.light_bake_mode=Light3D.BAKE_DISABLED
 	light.spot_range=reach; light.spot_angle=angle
@@ -58,11 +60,16 @@ static func aim(light: SpotLight3D,origin: Vector3,target: Vector3,tint: Color,e
 	light.look_at(light.get_parent().to_global(target))
 	light.light_color=tint
 
-func sync(room: Node3D,quality: int,hour: float,dark: float,clear: float,tint: Color,rain: float):
-	# Never pay for a second contact pass when the viewport uses native AO.
+func sync_contacts(quality: int,native_ao: bool):
+	# A custom preset can enable native AO while remaining on the low
+	# tier. Never composite the box over that pass. GL has no native AO.
 	var gl=RenderingServer.get_current_rendering_method()=="gl_compatibility"
-	contact.visible=quality==0 or gl
-	contact.material_override.set_shader_parameter("spokes",5 if quality==0 else 8)
+	contact.visible=gl or (quality==0 and not native_ao)
+	if contact.visible:
+		contact.material_override.set_shader_parameter("spokes",5 if quality==0 else 8)
+
+func sync(room: Node3D,quality: int,hour: float,dark: float,clear: float,tint: Color,rain: float):
+	var gl=RenderingServer.get_current_rendering_method()=="gl_compatibility"
 	var late=smoothstep(9.,16.5,hour)
 	var overhead=sin(PI*clampf((hour-6.)/12.,0.,1.))
 	# Match the sunlit surfaces, not the ambient exposure. The linear

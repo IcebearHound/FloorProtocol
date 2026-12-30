@@ -9,6 +9,27 @@ const PARCHMENT=Color("edce95")
 const LIGHT={"hooks":"53796e","veil":"a44d31","flood":"245962","ward":"4c7b73","kiln":"b14d2d","claim":"8e643b",
 	"switch":"475465","print":"742b26","lock":"4d8885","snatch":"593a37","witness":"593a37","reverse":"734431","call":"734431","stop":"497874","gate":"83b8ac","safe":"83b8ac"}
 
+# Shared by all stages and SAFE-07. Keep the scene's diffuse fill, fog
+# and dark background; give metal an environment to reflect, not a probe
+# that needs six more renders of the scene on every room change.
+static var service_sky: Sky
+
+static func indoor_finish(env: Environment,exposure: float):
+	if not service_sky:
+		var material=ShaderMaterial.new()
+		material.shader=preload("res://shaders/service_reflection.gdshader")
+		service_sky=Sky.new()
+		service_sky.radiance_size=Sky.RADIANCE_SIZE_64
+		service_sky.process_mode=Sky.PROCESS_MODE_QUALITY
+		service_sky.sky_material=material
+	env.sky=service_sky
+	env.set_meta("service_lighting",true)
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode=Environment.TONE_MAPPER_AGX
+	env.tonemap_agx_white=8.
+	env.tonemap_agx_contrast=1.22
+	env.tonemap_exposure=exposure
+
 static func grade(eye: Camera3D,kind: String):
 	var env=eye.environment
 	var hall=kind in ["safe","gate"]
@@ -21,19 +42,14 @@ static func grade(eye: Camera3D,kind: String):
 	env.fog_light_energy=.184 if hall else .086
 	env.fog_density=.024 if hall else .052 if kind in ["ward","flood"] else .035
 	env.fog_sky_affect=0.
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure=1.21
-	env.tonemap_white=4.45
-	var main=eye.get_tree().root.find_world_3d().environment
-	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
-	env.ssao_enabled=forward and (not main or main.ssao_enabled)
-	env.ssao_radius=.49
-	env.ssao_intensity=1.17
-	env.ssao_detail=.57
-	env.ssao_light_affect=.18
-	env.glow_enabled=forward and (not main or main.glow_enabled)
-	env.glow_intensity=.29
-	env.glow_hdr_threshold=1.46
+	indoor_finish(env,1.46)
+	env.set_meta("passenger_view",true)
+	var main_view=eye.get_tree().root
+	var camera=main_view.get_camera_3d()
+	var main=camera.environment if camera and camera.environment else main_view.find_world_3d().environment
+	var switches={"ao":1 if not main or main.ssao_enabled else 0,
+		"glow":1 if not main or main.glow_enabled else 0}
+	preload("res://scripts/render_quality.gd").environment(env,1,switches)
 
 static func cone(parent: Node3D,at: Vector3,target: Vector3,color: Color,energy: float,reach: float,aperture: float) -> SpotLight3D:
 	var key=SpotLight3D.new()

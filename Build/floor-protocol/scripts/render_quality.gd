@@ -175,6 +175,21 @@ static func environment(env: Environment, level: int, edits: Dictionary = {}):
 	var ssil_radius := 1.2 if menu else 2.
 	var ssil_intensity := .28 if menu else .45
 	var threshold := 1.8 if menu else 1.6
+	if env.get_meta("passenger_view",false):
+		# Reapplying a preset while paused must not add an indirect pass
+		# on the full-screen second camera or change the authored grade.
+		ssil = false
+		radius = .49
+		intensity = 1.17
+		detail = .57
+		affect = .18
+		threshold = 1.76
+		bloom = .24
+	elif district or env.get_meta("service_lighting",false):
+		# Glow extraction happens after exposure. Keep the cutoff in scene
+		# units: a white wall must not start glowing under the AgX shoulder.
+		threshold *= env.tonemap_exposure
+		bloom /= env.tonemap_exposure
 	if env.ssao_enabled != ssao: env.ssao_enabled = ssao
 	if not is_equal_approx(env.ssao_radius, radius): env.ssao_radius = radius
 	if not is_equal_approx(env.ssao_intensity, intensity): env.ssao_intensity = intensity

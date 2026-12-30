@@ -159,6 +159,9 @@ func surface(finish: int) -> StandardMaterial3D:
 		m.uv1_scale=Vector3(.74,.74,.74) if finish==WOOD else Vector3.ONE*1.85
 		m.albedo_texture=OAK if finish==WOOD else LINEN
 		Surfaces.relief(m,Surfaces.OAK if finish==WOOD else Surfaces.WEAVE,.27 if finish==WOOD else .43)
+		if finish==WOOD:
+			m.roughness_texture=Surfaces.OAK_ROUGH
+			m.roughness=1.
 		m.metallic_specular=.32 if finish==WOOD else .16
 		# Both scans are dark (walnut and unbleached sackcloth). Normalize
 		# their base tint before dyeing with the per-vertex sRGB palette.

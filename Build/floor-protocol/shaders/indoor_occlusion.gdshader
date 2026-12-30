@@ -72,12 +72,20 @@ void fragment() {
 		float span = smoothstep(0., .22, length(view - detail) - fine_detail.w);
 		radius = mix(3.5, radius, span);
 		vec2 direction = vec2(.924, .383);
+		// 144° closes the five-point star. Using the eight-spoke step
+		// for both left one quadrant undersampled in the low preset.
+		bool compact = spokes == 5;
+		vec2 step_cs = compact ? vec2(-.809017,.587785) : vec2(-.707107,.707107);
+		mat2 advance = mat2(step_cs, vec2(-step_cs.y, step_cs.x));
 		float shade = 0.;
 		for (int i = 0; i < spokes; i++) {
 			vec2 turn = direction;
 			float sample_max = 0.;
-			for (int j = 0; j < 3; j++) {
-				float r = j == 0 ? 1.65 : (j == 1 ? radius * .32 : radius);
+			// Low: keep every root tap; stagger the longer taps over
+			// the footprint. Ten neighbours rather than fifteen.
+			float reach = compact ? radius * (.37 + .15 * float(i)) : radius;
+			for (int j = 0; j < (compact ? 2 : 3); j++) {
+				float r = j == 0 ? 1.65 : (j == 1 && !compact ? radius * .32 : reach);
 				vec2 uv = SCREEN_UV + round(turn * r) / size;
 				if (all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)))) {
 					sample_max = max(sample_max, horizon(position_at(uv, INV_PROJECTION_MATRIX) - view, normal));
@@ -85,7 +93,7 @@ void fragment() {
 				turn = mat2(vec2(.945,.327),vec2(-.327,.945)) * turn;
 			}
 			shade += sample_max;
-			direction = mat2(vec2(-.707,.707),vec2(-.707,-.707)) * direction;
+			direction = advance * direction;
 		}
 		float strength = OUTPUT_IS_SRGB ? .96 : 1.72;
 		ALPHA = min(.81, shade * strength / float(spokes)) * (1. - smoothstep(8.,11.,-view.z)) * (1. - smoothstep(.47,.5,edge));

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/die_finish.gdshaderinc"
 
 // The paint transfer and the colour/occlusion baked into the die are
 // separate. Only this material is shared by the car and the optical rooms.
@@ -23,6 +24,7 @@ mat2 rotate(float a) {
 }
 
 void vertex() {
+	COLOR.rgb=die_tint(COLOR.rgb);
 	local=VERTEX;
 	// Skin, fins, gill, teeth and lateral-line lamps use the same spinal
 	// curve. Bending happens before the railcar instance transform.
@@ -66,18 +68,8 @@ void vertex() {
 void fragment() {
 	vec3 paper=texture(transfer,UV).rgb;
 	vec3 color=paper*COLOR.rgb;
-	float value=dot(paper,vec3(.23,.63,.14));
-	vec3 n=normalize(NORMAL);
-	// Height derivatives are taken in view metres. This avoids a tangent
-	// discontinuity at the UV cut down the back of every sleeve and pipe.
-	vec3 dx=dFdx(VERTEX);
-	vec3 dy=dFdy(VERTEX);
-	vec3 a=cross(dy,n);
-	vec3 b=cross(n,dx);
-	float volume=dot(dx,a);
-	float relief=relief_mm*.001*value;
-	vec3 grad=(a*dFdx(relief)+b*dFdy(relief))*sign(volume);
-	n=normalize(n-grad/max(.00000001,abs(volume)));
+	float value=dot(OUTPUT_IS_SRGB ? paper*paper : paper,vec3(.23,.63,.14));
+	vec3 n=die_normal(normalize(NORMAL),VERTEX,value,relief_mm);
 	float wetness=0.;
 	if(location.y<.041 && abs((mat3(INV_VIEW_MATRIX)*n).y)>.81 && light_output<.05) {
 		vec2 world=location.xz;
@@ -103,7 +95,7 @@ void fragment() {
 	NORMAL=n;
 	ALBEDO=color;
 	METALLIC=metal;
-	SPECULAR=.32+wetness*.074;
-	ROUGHNESS=clamp(oxide+(1.-value)*.049-wetness*.144,.15,.97);
+	SPECULAR=.41+wetness*.074;
+	ROUGHNESS=clamp(die_roughness(oxide,metal,value,relief_mm)-wetness*.144,.15,.97);
 	EMISSION=color*energy;
 }

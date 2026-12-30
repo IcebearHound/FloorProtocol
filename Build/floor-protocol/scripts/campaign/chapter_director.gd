@@ -2760,10 +2760,16 @@ func refresh_shop_shift():
 
 func update_environment():
 	if not is_instance_valid(game.local_player): return
-	if not environment:
+	# The street's WorldEnvironment may still be alive while the last
+	# passenger arrives. Do not carry its sky, rain or AO profile through
+	# the airlock, or mutate it for a player reconnecting in SAFE-07.
+	if not environment or (map_kind=="intake" and not environment.get_meta("service_lighting",false)):
 		environment=Environment.new(); environment.background_mode=Environment.BG_COLOR; environment.background_color=Color("161d21")
 		environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; environment.ambient_light_color=Color("c7cfce")
-		environment.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+		if map_kind=="intake":
+			load("res://scripts/campaign/night_masks.gd").indoor_finish(environment,1.67)
+		else:
+			environment.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		environment.ssao_enabled=RenderingServer.get_current_rendering_method()=="forward_plus"; environment.ssao_radius=.7; environment.ssao_intensity=1.3
 		environment.fog_enabled=true; environment.fog_light_color=Color("243331"); environment.fog_density=.009
 	var safe=public.stage in ["intake","safe_night"]

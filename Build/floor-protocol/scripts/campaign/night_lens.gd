@@ -24,12 +24,20 @@ func install():
 	open("LastService",8)
 	lens.shader=preload("res://shaders/last_service.gdshader")
 	eye.near=.034
-	room.positional_shadow_atlas_size=mini(2048,get_tree().root.positional_shadow_atlas_size)
 	room.positional_shadow_atlas_16_bits=false
-	room.screen_space_aa=get_tree().root.screen_space_aa
+	sync_optics()
 	guide=Cue.new()
 	add_child(guide)
 	guide.open()
+
+func sync_optics():
+	var main=get_tree().root
+	room.positional_shadow_atlas_size=mini(2048,main.positional_shadow_atlas_size)
+	room.anisotropic_filtering_level=main.anisotropic_filtering_level
+	# The full-screen carriage is composited *after* the player's FSR2.
+	# It has no temporal history of its own. Smooth its rails and wires
+	# without another temporal upscaler or a multisampled shadow scene.
+	room.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if main.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2 else main.screen_space_aa
 
 func suspend():
 	hide()
@@ -157,6 +165,7 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		code="film"
 	if id!=key: change(route,token,j,row,r,id,code,g.sound)
 	if not visible or room.render_target_update_mode!=SubViewport.UPDATE_ALWAYS:
+		sync_optics()
 		show()
 		room.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	elapsed+=dt
