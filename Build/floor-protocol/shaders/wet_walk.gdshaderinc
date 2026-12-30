@@ -12,14 +12,15 @@ uniform bool dressed = false;
 
 // Sample into the same basins on either side of a change of material.
 // The finer of the two fields breaks up the reflection near the listener.
-float water_table(vec2 p, out vec2 grain) {
-	grain=texture(flecks,p*.632).rg-vec2(.608,.641);
-	return texture(flecks,p.yx*vec2(.083,.071)).r-.608;
+float water_table(vec2 p, vec2 dx, vec2 dy, out vec2 grain) {
+	grain=textureGrad(flecks,p*.632,dx*.632,dy*.632).rg-vec2(.608,.641);
+	vec2 scale=vec2(.083,.071);
+	return textureGrad(flecks,p.yx*scale,dx.yx*scale,dy.yx*scale).r-.608;
 }
 
 // The same physical depth of surface water drives roughness, darkening,
 // the drops and the broken reflection, even on a remote camera.
-vec4 rain_pool(vec3 at, vec3 eye, vec2 grain, float level) {
+vec4 rain_pool(vec3 at, vec3 eye, vec2 footprint, vec2 grain, float level) {
 	vec3 delta=at-eye;
 	float d2=dot(delta,delta);
 	// The shop forecourt rises continuously to the door at +.697 m.
@@ -35,7 +36,7 @@ vec4 rain_pool(vec3 at, vec3 eye, vec2 grain, float level) {
 	// the low courtyard lanterns here, never in the adjoining turf.
 	if(sky_view>.60 || delta.y>=-.25 || d>=26.) return vec4(0.,0.,0.,film);
 	float crown=0.;
-	if(shower>0. && d<9.) crown=drop_rings(at.xz)*shower*(1.-smoothstep(4.,9.,d));
+	if(shower>0. && d<9.) crown=drop_rings(at.xz,footprint)*shower*(1.-smoothstep(4.,9.,d));
 	float spec=0.;
 	if(street>.01) {
 		vec2 ray=delta.xz/(-delta.y);

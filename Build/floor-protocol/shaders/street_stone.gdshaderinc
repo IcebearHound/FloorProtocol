@@ -12,8 +12,7 @@ vec3 paving_seed(vec2 id) {
 
 // One metre grid from the street corners right through the garden gates.
 // Work in linear colour until the court has laid down shade and leaves.
-vec3 street_stone(vec2 p, out vec2 slope, out float rough, out vec2 grain, out float level) {
-	vec2 dx=dFdx(p), dy=dFdy(p);
+vec3 street_stone(vec2 p, vec2 dx, vec2 dy, out vec2 slope, out float rough, out vec2 grain, out float level) {
 	vec2 pixel=abs(dx)+abs(dy);
 	vec2 part=fract(p);
 	vec3 seed=paving_seed(floor(p))-.5;
@@ -35,7 +34,7 @@ vec3 street_stone(vec2 p, out vec2 slope, out float rough, out vec2 grain, out f
 		if (OUTPUT_IS_SRGB) grit*=grit;
 		vec2 pores=textureGrad(mineral,uv,dx/3.,dy/3.).rg;
 		vec2 normal_xz=textureGrad(relief,uv,dx/3.,dy/3.).rg*2.-1.;
-		float bleed=water_table(p,grain);
+		float bleed=water_table(p,dx,dy,grain);
 		float silt=seam_wear*smoothstep(-.04,.08,bleed+seed.z*.048);
 		stone=mix(stone,grit,.31)*(.91+.09*pores.x);
 		stone*=clamp(1.+bleed*.73+grain.x*.23,.89,1.1);
@@ -50,10 +49,10 @@ vec3 street_stone(vec2 p, out vec2 slope, out float rough, out vec2 grain, out f
 
 // A film masks the fine relief first. Windfall can cover the stone but
 // must not change the shape of the puddle it sits in.
-vec3 wet_stone(vec3 at, vec3 eye, vec2 grain, float level, float cover,
+vec3 wet_stone(vec3 at, vec3 eye, vec2 footprint, vec2 grain, float level, float cover,
 		inout vec3 stone, inout vec2 slope, inout float rough) {
 	if (!dressed || wetness<=.01) return vec3(0.);
-	vec4 pools=rain_pool(at,eye,grain,level);
+	vec4 pools=rain_pool(at,eye,footprint,grain,level);
 	float film=pools.a*(1.-cover*.79);
 	stone*=1.-film*.48;
 	rough=mix(rough,.21,film);

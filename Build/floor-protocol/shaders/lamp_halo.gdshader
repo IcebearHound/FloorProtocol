@@ -12,6 +12,7 @@ void vertex() {
 	fade = smoothstep(0.55, 1.75, d) * (1.0 - smoothstep(48.0, 105.0, d));
 	center.z += min(0.24, d * 0.05);
 	POSITION = PROJECTION_MATRIX * vec4(center + VERTEX * size, 1.0);
+	if (fade <= 0.0) POSITION = vec4(-2.0, -2.0, 0.0, 1.0);
 }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;

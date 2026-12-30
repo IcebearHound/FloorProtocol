@@ -13,9 +13,10 @@ void vertex() {
 
 void fragment() {
 	vec2 p=here.xz;
+	vec2 dx=dFdx(p),dy=dFdy(p);
 	vec2 slope,grain;
 	float level,rough;
-	vec3 slab=street_stone(p,slope,rough,grain,level);
+	vec3 slab=street_stone(p,dx,dy,slope,rough,grain,level);
 	float ao=texture(shade,(p-region.xy)/region.zw).r;
 	vec3 chalk=texture(quarry,p*.174).rgb;
 	if (OUTPUT_IS_SRGB) chalk*=chalk;
@@ -42,7 +43,7 @@ void fragment() {
 		slab=mix(slab*(1.-foot*.64),flake.rgb*(.91-.56*ao),coverage);
 	}
 	rough=mix(rough,.55,coverage);
-	EMISSION=wet_stone(here,CAMERA_POSITION_WORLD-map_origin,grain,level,coverage,slab,slope,rough);
+	EMISSION=wet_stone(here,CAMERA_POSITION_WORLD-map_origin,abs(dx)+abs(dy),grain,level,coverage,slab,slope,rough);
 	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.,slope.y)*(1.-coverage));
 	ALBEDO=OUTPUT_IS_SRGB ? sqrt(slab) : slab;
 	ROUGHNESS=rough;

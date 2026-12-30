@@ -23,7 +23,9 @@ void fragment() {
 	float run=abs(bearing.x)>abs(bearing.z) ? here.z : here.x;
 	vec2 p=top ? here.xz : vec2(run,-here.y);
 	vec2 uv=p/meters_per_repeat;
-	vec2 dx=dFdx(uv),dy=dFdy(uv);
+	vec2 world_dx=dFdx(p),world_dy=dFdy(p);
+	vec2 dx=world_dx/meters_per_repeat,dy=world_dy/meters_per_repeat;
+	vec2 pixel=abs(world_dx)+abs(world_dy);
 	vec2 slope=vec2(0.);
 	float seam=0.,rim=0.,wear=0.;
 	float rough=.82;
@@ -49,7 +51,7 @@ void fragment() {
 		base=textureGrad(source_texture,sheet,dx*scale,dy*scale).rgb;
 		vec3 honed=textureGrad(source_texture,sheet,dx*scale*5.,dy*scale*5.).rgb;
 		base=mix(base,honed,.59);
-		slope=joint_profile(part,fwidth(p),vec2(meters_per_repeat*.5),seam,rim,wear);
+		slope=joint_profile(part,pixel,vec2(meters_per_repeat*.5),seam,rim,wear);
 		rough=.68+.09*seam;
 	} else if (finish==5 || (finish==4 && here.y>.9)) {
 		// Do not project metre UVs over the bay paint or over the
@@ -70,12 +72,11 @@ void fragment() {
 	base*=tint.rgb;
 	if (finish!=0 && top && here.y<.74 && dressed) {
 		vec2 grain;
-		float bleed=water_table(p,grain);
-		vec4 pools=rain_pool(here,CAMERA_POSITION_WORLD-map_origin,grain,bleed+grain.x*.31+.034*wear);
+		float bleed=water_table(p,world_dx,world_dy,grain);
+		vec4 pools=rain_pool(here,CAMERA_POSITION_WORLD-map_origin,pixel,grain,bleed+grain.x*.31+.034*wear);
 		float cast=clamp(1.+.84*bleed+grain.x*.55,.86,1.16);
 		cast*=(1.-.41*seam+.081*rim)*(1.-pools.a*.48);
 		base*=OUTPUT_IS_SRGB ? sqrt(cast) : cast;
-		vec2 pixel=(abs(dx)+abs(dy))*meters_per_repeat;
 		slope+=grain*.16*(1.-smoothstep(.008,.07,max(pixel.x,pixel.y)));
 		slope*=1.-pools.a*.57;
 		rough=mix(rough+.23*grain.y,.21,pools.a);

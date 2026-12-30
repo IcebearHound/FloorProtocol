@@ -14,10 +14,12 @@ void vertex() {
 void fragment() {
 	vec3 base;
 	float rough=.83;
+	// Share the same world-space footprint before separating kerb and top.
+	vec2 dx=dFdx(here.xz),dy=dFdy(here.xz);
 	if (bearing.y>.5) {
 		vec2 slope,grain;
 		float level;
-		base=street_stone(here.xz,slope,rough,grain,level);
+		base=street_stone(here.xz,dx,dy,slope,rough,grain,level);
 		if (crossing_strip) {
 			// The relief is optical: worn brass-coloured concrete buttons on
 			// the ramp, flush curb stones elsewhere. No extra collision plane.
@@ -34,7 +36,7 @@ void fragment() {
 			colour=mix(colour,vec3(1.52,1.12,.55)*(1.+shine),pad);
 			base*=colour;
 		}
-		EMISSION=wet_stone(here,CAMERA_POSITION_WORLD-map_origin,grain,level,0.,base,slope,rough);
+		EMISSION=wet_stone(here,CAMERA_POSITION_WORLD-map_origin,abs(dx)+abs(dy),grain,level,0.,base,slope,rough);
 		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.,slope.y));
 	} else {
 		// Read the narrow vertical band along the length of each return,

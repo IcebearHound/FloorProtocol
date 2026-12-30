@@ -23,7 +23,21 @@ uniform float intensity;
 #include "res://shaders/puddle.gdshaderinc"
 
 void vertex() {
-	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+	// Let opaque walls reject near air before the depth lookup. The corner
+	// rays give a conservative plane inside the 12 m haze onset. Wet roads
+	// can start closer; leave the station dust and orthographic lenses alone.
+	float clip_z = 1.0;
+	float eye_y = CAMERA_POSITION_WORLD.y - district_origin.y;
+	if (eye_y >= -4.0 && PROJECTION_MATRIX[3][3] == 0.0) {
+		float clear_path = 11.5;
+		if (wetness > 0.01 && eye_y > 0.30) {
+			clear_path = min(clear_path, max(0.32, eye_y - 0.26));
+		}
+		vec3 ray = normalize((INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 1.0, 1.0)).xyz);
+		vec4 clip = PROJECTION_MATRIX * vec4(ray * clear_path, 1.0);
+		clip_z = clamp(clip.z / clip.w, CLIP_SPACE_FAR, 1.0);
+	}
+	POSITION = vec4(VERTEX.xy, clip_z, 1.0);
 }
 void fragment() {
 	float z = textureLod(scene_depth, SCREEN_UV, 0.0).r;
@@ -78,6 +92,10 @@ void fragment() {
 			ALPHA = total;
 		}
 	}
+	// Take derivatives before the per-pixel mask. A grazing street and a
+	// low-resolution camera need coarser detail at the same world distance.
+	vec2 footprint = vec2(0.);
+	if (wetness > .01) footprint = fwidth(here.xz);
 	// Resolve only the shallow ground band, never the player's hands, a
 	// basement, a distant skyline or an upper storey. The receiver mask
 	// excludes interiors that happen to share the street's elevation.
@@ -87,11 +105,14 @@ void fragment() {
 		float floor_type = textureLod(pavement, here.xz/city+.5, 0.).r;
 		if (floor_type > .60) {
 			float d = sqrt(d2);
-			vec2 grain = textureLod(tooth, here.xz * .24, clamp(log2(max(.02,d*.16)),0.,5.)).rg - vec2(.608,.65);
-			float worn = textureLod(tooth, here.zx * .058, 1.).r;
+			vec2 texels = footprint * vec2(textureSize(tooth, 0));
+			float lod = log2(max(1., .24 * max(texels.x, texels.y)));
+			vec2 grain = textureLod(tooth, here.xz * .24, min(lod, 5.)).rg - vec2(.608,.65);
+			// The broader wear pattern is about a quarter of the frequency.
+			float worn = textureLod(tooth, here.zx * .058, clamp(lod - 2., 1., 4.)).r;
 			float crown = 0.;
 			if (intensity > 0. && d2 < 81.) {
-				crown = drop_rings(here.xz) * intensity * (1. - smoothstep(4., 9., d));
+				crown = drop_rings(here.xz, footprint) * intensity * (1. - smoothstep(4., 9., d));
 			}
 			float film = .18 + .82 * smoothstep(.57, .68, worn + .31 * grain.x);
 			float fresnel = pow(clamp(1.+offset.y/d,0.,1.),3.);
@@ -99,20 +120,22 @@ void fragment() {
 			vec3 sky = horizon.rgb * mix(.86,1.42,lamp_power);
 			// Project a mirror ray onto the real lamps. The broad lobe
 			// breaks into flecks across the tooth of the wet asphalt.
-			vec2 slope = offset.xz / (-offset.y);
-			vec2 hit = here.xz + slope * (lamp_height - here.y);
-			vec4 bulb = textureLod(posts, hit/city+.5, 0.);
-			if (lamp_power > .02 && bulb.a > .1) {
-				vec2 target = here.xz + slope * (bulb.z - here.y) - bulb.xy;
-				vec2 forward = normalize(offset.xz+vec2(.0001));
-				float along = dot(target, forward) + 13. * grain.y;
-				float across = dot(target, vec2(-forward.y,forward.x)) + 6. * grain.x;
-				float feather = 1. - smoothstep(3.7, 4.95, max(abs(target.x), abs(target.y)));
-				float falloff = exp(-abs(across)*2.78-abs(along)*.49) * feather;
-				falloff *= 1. + 1.72 * crown;
-				float glow = lamp_power * falloff * (.18 + film) * (OUTPUT_IS_SRGB ? 2.15 : 1.44);
-				sky = mix(sky, (OUTPUT_IS_SRGB ? vec3(1.,.73,.39) : vec3(1.7,.84,.31)), clamp(glow*7.,0.,1.));
-				sheen += glow;
+			if (lamp_power > .02) {
+				vec2 slope = offset.xz / (-offset.y);
+				vec2 hit = here.xz + slope * (lamp_height - here.y);
+				vec4 bulb = textureLod(posts, hit/city+.5, 0.);
+				if (bulb.a > .1) {
+					vec2 target = here.xz + slope * (bulb.z - here.y) - bulb.xy;
+					vec2 forward = normalize(offset.xz+vec2(.0001));
+					float along = dot(target, forward) + 13. * grain.y;
+					float across = dot(target, vec2(-forward.y,forward.x)) + 6. * grain.x;
+					float feather = 1. - smoothstep(3.7, 4.95, max(abs(target.x), abs(target.y)));
+					float falloff = exp(-abs(across)*2.78-abs(along)*.49) * feather;
+					falloff *= 1. + 1.72 * crown;
+					float glow = lamp_power * falloff * (.18 + film) * (OUTPUT_IS_SRGB ? 2.15 : 1.44);
+					sky = mix(sky, (OUTPUT_IS_SRGB ? vec3(1.,.73,.39) : vec3(1.7,.84,.31)), clamp(glow*7.,0.,1.));
+					sheen += glow;
+				}
 			}
 			float glint = crown * (.024 + film * .17);
 			sky = mix(sky, vec3(.66,.77,.88), glint);
