@@ -87,6 +87,7 @@ func lift_drive(label: String,code: int,height: float) -> bool:
 	if code==KEY_S:
 		key(code,true,true); await step(158)
 		if not check(p.held_arms.visible and p.arm_motion.shown_item=="none" and p.arm_motion.grip_error<.003,"operator stows the phone and grips the moving wheel"): return false
+		if not check(p.arm_motion.surface.visible and p.arm_motion.viewport.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"empty slot still draws the operating hand"): return false
 		# A rendered frame may batch multiple fixed ticks. Measure all
 		# four representations at the same presentation boundary.
 		print("WELL_FIXED height=",u.lift.state().height," cabin=",u.well.cabin.position.y," digits=",gauge.digits.text)

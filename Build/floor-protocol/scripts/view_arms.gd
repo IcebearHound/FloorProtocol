@@ -99,14 +99,28 @@ func resize(): viewport.size=Vector2i(player.get_viewport().get_visible_rect().s
 func dispose():
 	viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; surface.texture=null
 	if player.get_viewport().size_changed.is_connected(resize): player.get_viewport().size_changed.disconnect(resize)
+
+# Keep the camera and its projection alive for interaction and grip solvers.
+# A parked viewport retains its last image, so also hide the composite.
+func set_drawing(enabled: bool):
+	var mode=SubViewport.UPDATE_ALWAYS if enabled else SubViewport.UPDATE_DISABLED
+	if viewport.render_target_update_mode!=mode: viewport.render_target_update_mode=mode
+	if surface.visible!=enabled: surface.visible=enabled
+
+func has_subject() -> bool:
+	if player.held_arms.visible or player.held_light.visible or player.held_detector.visible: return true
+	for key in item_models:
+		if item_models[key].visible: return true
+	return false
+
 func conceal():
 	for model in item_models.values(): model.hide()
-	overlay.hide(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	overlay.hide(); set_drawing(false)
 	player.held_arms.hide(); player.held_light.hide(); player.held_detector.hide()
 	last_look=Vector2(player.yaw,player.pitch); sway=Vector2.ZERO
 func execution_pose(t: float,dropped: Transform3D):
 	for model in item_models.values(): model.hide()
-	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	overlay.show(); set_drawing(true) # The attacker also uses this stage.
 	player.held_arms.hide(); player.held_detector.hide()
 	var falling=maxf(0,t-.3)
 	player.held_light.transform=dropped
@@ -140,9 +154,18 @@ func prepare_papers():
 		if key=="medical_record": model.position.x=-.19
 		model.show()
 		pending.append(model)
+	if not pending.is_empty() and viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED:
+		viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	return pending
 
 func update(delta: float,running: bool=false,_speed: float=0):
+	update_pose(delta,running)
+	# Resolve after the pose: an empty slot can still operate a wheel, pull a
+	# cord or throw. Preserve the loader's warmup and a continuous item swap.
+	if overlay.visible:
+		set_drawing(player.game.campaign_loading.busy or player.held_item.phase!="ready" or has_subject())
+
+func update_pose(delta: float,running: bool):
 	if is_instance_valid(driver_hand.model): driver_hand.model.hide()
 	# Equipment belongs to the player's eyes. A fixed observation or narrative
 	# camera has no first-person hands layered over its image.
@@ -164,7 +187,7 @@ func update(delta: float,running: bool=false,_speed: float=0):
 	if is_instance_valid(player.game.reception) and player.game.reception.talking: conceal(); return
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
-	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; player.held_arms.hide()
+	overlay.show(); player.held_arms.hide()
 	if is_instance_valid(chapter) and chapter.active and chapter.rides.service.first_person(self,delta): return
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D4-02":
 		var parcel=chapter.five_day.preparation.sack
@@ -259,6 +282,15 @@ func update(delta: float,running: bool=false,_speed: float=0):
 	for key in item_models:
 		var model=item_models[key]
 		model.visible=player.held_item.shows(key) and not player.monitor and not bag.bag_open and not (key=="powerbank" and player.game.ui_block)
+		# Retire persistent attachments even on a hidden model. A meal can use
+		# a different slot name and gets its final visibility below.
+		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
+		if key=="powerbank" and (model.visible or model.has_node("Tether")):
+			var paired=preload("res://scripts/powerbank_link.gd").sync(model,player)
+			if paired: prepare_held(paired)
+		if not model.visible and key!=item:
+			if key=="phone": receiver_lift=0.
+			continue
 		model.transform=Transform3D(Basis.from_euler(Vector3(.12,PI,-.08)),Vector3(-.21,-.20,-.48)+shift+lower+Vector3(.02,.015,-.035)*reach)
 		if key=="cargo":
 			model.visible=model.visible and filing
@@ -272,8 +304,7 @@ func update(delta: float,running: bool=false,_speed: float=0):
 		if model.visible and Props.Gear.supports(key):
 			var center=Vector3(.176,-.14,-.395) if key!="terminal" else Vector3(.209,-.133,-.505)
 			model.transform=Transform3D(Basis.from_euler(Vector3(-.24,-.25,.09)),center+shift+lower)
-		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
-		elif key in Props.Catalog.Food.CANS and (model.visible or key==item):
+		if key in Props.Catalog.Food.CANS:
 			var can=model.get_node("Can")
 			var shell=Props.Can.body(key,not meal.is_empty() and key==item)
 			if can.mesh!=shell: can.mesh=shell
@@ -355,9 +386,6 @@ func update(delta: float,running: bool=false,_speed: float=0):
 						turn=sin(PI*float(work.get("elapsed",0))/float(chapter.five_day.reinforcement.WORK_SECONDS[frame]))
 			model.transform=Transform3D(Basis.from_euler(Vector3(.16,-.17,-.12+.22*turn)),Vector3(.26,-.183,-.52)+shift+lower+Vector3(-.026,.026,-.082)*turn)
 		if key=="powerbank":
-			if model.visible or model.has_node("Tether"):
-				var paired=preload("res://scripts/powerbank_link.gd").sync(model,player)
-				if paired: prepare_held(paired)
 			model.transform=Transform3D(Basis.from_euler(Vector3(.30,-.24,-.14)),Vector3(.218,-.147,-.487)+shift+lower)
 		if key=="phone":
 			var code=chapter.social.payload(player.peer_id) if is_instance_valid(chapter) and chapter.social.views.get(player.peer_id,{}).get("kind","")!="" else ""
@@ -395,15 +423,17 @@ func update(delta: float,running: bool=false,_speed: float=0):
 			model.position.z-=.16*reach
 			if progress>.68: model.hide()
 		if model.visible and key==item and stow>0.: model.basis=swing*model.basis
-	var lens=player.held_light.global_transform*Props.marker_transform(player.held_light,"Lens")
-	var origin=overlay_to_world(lens.origin)
-	var forward=overlay_to_world(lens*Vector3(0,0,-.05))-origin
-	var up=overlay_to_world(lens*Vector3(0,.05,0))-origin
-	player.lamp.global_transform=Transform3D(Basis.looking_at(forward.normalized(),up.normalized()),origin)
-	var query=PhysicsRayQueryParameters3D.create(player.camera.global_position,player.lamp.global_position,9)
-	var hit=player.get_world_3d().direct_space_state.intersect_ray(query); light_obstructed=not hit.is_empty()
-	if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
 	player.lamp.visible=player.effective_flashlight()
+	light_obstructed=false
+	if player.held_light.visible or player.lamp.visible:
+		var lens=player.held_light.global_transform*Props.marker_transform(player.held_light,"Lens")
+		var origin=overlay_to_world(lens.origin)
+		var forward=overlay_to_world(lens*Vector3(0,0,-.05))-origin
+		var up=overlay_to_world(lens*Vector3(0,.05,0))-origin
+		player.lamp.global_transform=Transform3D(Basis.looking_at(forward.normalized(),up.normalized()),origin)
+		var query=PhysicsRayQueryParameters3D.create(player.camera.global_position,player.lamp.global_position,9)
+		var hit=player.get_world_3d().direct_space_state.intersect_ray(query); light_obstructed=not hit.is_empty()
+		if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
 	optics.follow(player,delta,light_obstructed)
 	if player.held_light.visible: hand.update_torch(player.held_light,player.lamp.visible,delta)
 	var pulling=item=="none" and is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D4-02" and not chapter.five_day.preparation.boarding.local_work(player).is_empty()

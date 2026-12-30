@@ -40,6 +40,17 @@ func settled(target: String):
 	if p.inventory.equipped!=target:
 		print("BELT wanted ",target," preview ",preview," hand ",p.inventory.equipped," action ",p.inventory.action," busy ",p.inventory.busy(p)," allowed ",b.allowed(c,p)," quick ",c.campaign_inventory.quick)
 
+func check_closeup(target: String):
+	var limit=Time.get_ticks_msec()+1500
+	while (p.held_item.current!=target or p.held_item.phase!="ready") and Time.get_ticks_msec()<limit:
+		await process_frame
+	var arms=p.arm_motion
+	var drawing=target!="none"
+	var mode=SubViewport.UPDATE_ALWAYS if drawing else SubViewport.UPDATE_DISABLED
+	check(p.held_item.current==target and p.held_item.phase=="ready" and arms.overlay.visible and arms.view_camera.current,"ready equipment lens: "+target)
+	check(arms.surface.visible==drawing and arms.viewport.render_target_update_mode==mode,"composite and equipment world switch together: "+target)
+	if drawing: check(arms.item_models.has(target) and arms.item_models[target].visible,"returning item is in the live close-up: "+target)
+
 func drill():
 	check_dial()
 	await create_timer(.75).timeout
@@ -91,6 +102,11 @@ func drill():
 	wheel(-1)
 	await settled("none")
 	check(p.inventory.equipped=="none","empty hands without dropping")
+	await check_closeup("none")
+	wheel(1); await settled("aid")
+	await check_closeup("aid")
+	wheel(-1); await settled("none")
+	await check_closeup("none")
 	await tap(KEY_B)
 	await create_timer(.3).timeout
 	await click(phone.inventory_quick_slots[4])
