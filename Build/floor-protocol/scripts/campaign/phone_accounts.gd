@@ -50,6 +50,16 @@ static func credit(data: Dictionary,token: String,cents: int,title: String) -> b
 	if account.ledger.size()>100: account.ledger.pop_back()
 	return true
 static func money(cents: int) -> String: return "¥ %s%d.%02d"%["-" if cents<0 else "",absi(cents)/100,absi(cents)%100]
+static func mirror_payments(data: Dictionary):
+	# Only paid assets and linked accounts travel together across a retry.
+	# Keep the event, player positions and unrelated deliveries untouched.
+	var checkpoint=data.get("checkpoint",{})
+	if not checkpoint.has("five_day"): return
+	for key in ["personal_wallets","watch_round","gifts","gift_serial","upgrades"]:
+		if data.has(key):
+			var value=data[key]
+			checkpoint[key]=value.duplicate(true) if value is Array or value is Dictionary else value
+
 static func valid(data: Dictionary) -> bool:
 	var wallets=data.get("personal_wallets",{})
 	if not wallets is Dictionary or wallets.size()>128: return false

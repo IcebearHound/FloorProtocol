@@ -2,6 +2,7 @@ extends RefCounted
 ## One set of stencils, from the street signs down to the phone and the dial.
 ## White masks keep the artwork legible on paper, glass and the cyanotype.
 const PATHS={
+	"motors":"M3 12l3-6q.5-1 2-1h8q1.5 0 2 1l3 6v7h-3v-2H6v2H3zM3 12h18M6 14.5h2M16 14.5h2",
 	"home":"M2 11 12 3l10 8M5 10v11h5v-7h4v7h5V10",
 	"apartment":"M3 21h18M5 20V4h14v16M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-5h4v5",
 	"old_house":"M2 11 12 3l10 8M5 10v11h14V10M9 12l6 6m0-6-6 6",
@@ -57,11 +58,13 @@ const PATHS={
 const GATES={"G-N":"北门","G-E":"东门","G-S":"南门","G-W":"西门"}
 const SHAFTS={"access_H_down":"西侧检修井","access_N_down":"北侧检修井","access_P_down":"中心检修井"}
 const SITES={
+	"ArcMotors":"motors",
 	"A01":"apartment","A02":"home","A04":"old_house","A05":"park","A07":"power","A08":"water","A09":"guard",
 	"B01":"medical","B02":"fuel","B03":"meal","B04":"laundry","B05":"shop","B06":"pizza","B07":"parcel",
 	"B08":"park","B09":"camp","bus_stop":"bus","BoardingHouse":"dog","PottingHouse":"park"
 }
 const TARGETS={
+	"arc_advisor":"motors",
 	"records":"guard","parcel_desk":"parcel","hospital_pharmacy":"medical","home_door":"home","transport":"bus",
 	"diner":"meal","gas":"fuel","trailers":"camp","pet_keeper":"dog","journal":"archive","phone":"phone",
 	"gas_service":"fuel","diner_service":"meal","laundry_service":"laundry","civic_park":"park","civic_water":"water",
@@ -83,6 +86,7 @@ const TARGETS={
 	"safe_room_left":"door","safe_room_right":"door","pizza_entry_0":"pizza","pizza_entry_1":"pizza"
 }
 const PREFIXES={
+	"arc_bay_":"motors",
 	"loose_fuse_":"power","loose_tapes_":"radio",
 	"pin:":"pin","bed_":"bed","safe_bed_":"bed","door_":"door","camera_":"cctv","person_":"person","metro_":"metro","five_board_":"window",
 	"five_fuel_":"fuel","five_clinic_":"medical","five_parcel_":"parcel","five_laundry_":"laundry","five_pizza_":"pizza",
@@ -105,7 +109,7 @@ static func symbol(key: String) -> String:
 
 static func ink(key: String) -> Color:
 	match key:
-		"park","camp","medical": return Color("29695e")
+		"park","camp","medical","motors": return Color("29695e")
 		"meal","shop","pizza","fuel","laundry","parcel": return Color("985539")
 		"gate","bus","metro","stairs","ladder","lift": return Color("345e85")
 		_: return Color("33494e")

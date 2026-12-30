@@ -17,7 +17,9 @@ func bounds(chapter) -> AABB:
 		return area
 	return AABB(Vector3(-8,-.6,-8),Vector3(28,FLAT_HEIGHT,20))
 func contains(chapter,pos: Vector3) -> bool:
-	if not pos.is_finite() or not bounds(chapter).has_point(pos-chapter.ORIGIN): return false
+	if not pos.is_finite(): return false
+	if not bounds(chapter).has_point(pos-chapter.ORIGIN):
+		return chapter.map_kind=="home" and chapter.map.has_meta("arc_gallery_bounds") and chapter.map.get_meta("arc_gallery_bounds").has_point(pos-chapter.ORIGIN)
 	return chapter.map_kind!="intake" or Intake.on_slab(pos-chapter.ORIGIN)
 func query(at: Vector3) -> PhysicsShapeQueryParameters3D:
 	var q=PhysicsShapeQueryParameters3D.new(); q.shape=CapsuleShape3D.new()

@@ -9,6 +9,8 @@ const INK=Color("25383c")
 const DEST=Color("b34523")
 const Apartment=preload("res://scripts/campaign/huaiyin_apartment.gd")
 const Lodges=preload("res://scripts/campaign/park_lodges.gd")
+const Motors=preload("res://scripts/campaign/arc_catalog.gd")
+var district_blocks=[]
 var street_blocks=[]
 var station_survey=false
 var station_offset=Vector2.ZERO
@@ -131,7 +133,7 @@ func landmarks(lower: bool,apron: bool=false):
 	if not lower:
 		# Keep the single garden symbol at district scale. Split it into
 		# a paw and tree once both can fit at their actual locations.
-		for b in (street_blocks if factor()>=4. else atlas.buildings):
+		for b in (street_blocks if factor()>=4. else district_blocks):
 			if not Signs.SITES.has(b.id): continue
 			if b.id=="A02" and stop_marks.any(func(mark):return mark.stop=="home"): continue
 			if b.id=="B05" and stop_marks.any(func(mark):return mark.stop=="shop"): continue
@@ -299,9 +301,13 @@ func _ready():
 	station_offset=Vector2(shift.x,shift.z)
 	station_survey=Forecourt.surveyed(chapter.map,station_offset)
 	street_blocks=atlas.buildings
+	district_blocks=atlas.buildings
 	if chapter.map.has_node("Buildings/ParkLodges"):
 		street_blocks=atlas.buildings.filter(func(b):return b.id!="A05")
 		street_blocks.append_array(Lodges.SITES)
+	if chapter.targets.has(Motors.DESK):
+		street_blocks=street_blocks+[Motors.SITE]
+		district_blocks=district_blocks+[Motors.SITE]
 	sheet_bounds=Rect2(Vector2.ZERO,Vector2.ZERO)
 	# Retain only cartographic land use / road shapes, never object silhouettes.
 	for group in [[atlas.surfaces,surfaces],[atlas.get("underground",[]),underground]]:
@@ -388,7 +394,9 @@ func frame_route():
 	fit_on_open=false
 	var origin=chart_position(chapter.game.local_player)
 	var bounds=Rect2(Vector2(origin.x,origin.z),Vector2.ZERO)
-	if not stop_points.is_empty() and not chapter.public.five_day.done.has("map"):
+	var target_key=str(live_route.get("key",""))
+	var dealer=target_key==Motors.DESK or target_key.begins_with(Motors.BAY)
+	if not dealer and not stop_points.is_empty() and not chapter.public.five_day.done.has("map"):
 		layer=0
 		for point in stop_points.values(): bounds=bounds.expand(point)
 	else:
@@ -439,11 +447,13 @@ func pin_location(cursor: Vector2) -> Vector2:
 func legend() -> Array:
 	if not chapter.Layout.active(chapter): return PLACES
 	var rows=[]
-	for b in atlas.buildings:
+	for b in district_blocks:
 		if b.id!="A03": rows.append([b.id,b.title])
 	return rows
 static func location(at: Vector3) -> String:
 	if at.y>=-.5:
+		if absf(at.x-Motors.PLAZA.x)<10.9 and absf(at.z-Motors.PLAZA.z)<7.2:
+			return "弧光 4S 店 · %dF"%clampi(roundi(at.y/Motors.RISE)+1,1,3)
 		for lodge in Lodges.SITES:
 			var roof=Rect2(lodge.bounds_min[0],lodge.bounds_min[2],lodge.bounds_size[0],lodge.bounds_size[2])
 			# Include the apron where the dogs wait, not the lane between houses.

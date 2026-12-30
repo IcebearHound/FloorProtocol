@@ -4,7 +4,7 @@ const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
-const APPS=[["juxin","巨信"],["camera","相机"],["video","视频"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","载具与设备"],["network","联机管理"],["achievements","成就"],["settings","设置"]]
+const APPS=[["juxin","巨信"],["camera","相机"],["video","视频"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["arcline","弧光 4S"],["drone","载具与设备"],["network","联机管理"],["achievements","成就"],["settings","设置"]]
 const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","video","network"]
 const DOCK=["juxin","shop","map","video","camera"]
 const QUICK=["notifications","achievements","settings"]
@@ -493,6 +493,7 @@ func open(page: String,sound: bool=true):
 	if page!="home":
 		var back=button("",func():
 			if page=="inventory" and exit_inspection(): return
+			if page=="arcline" and c.panel_body.get_node("ArcGallery").back(): return
 			if page=="achievements" and c.panel_body.get_node("PhoneAchievements").shrink_print(): return
 			if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.back(): return
 			if page=="news" and news.selected>=0: news.back(); return
@@ -570,6 +571,7 @@ func open(page: String,sound: bool=true):
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
 		"stocks": exchange.show(apps)
+		"arcline": preload("res://scripts/campaign/arc_gallery.gd").new().handset(c)
 		"drone": apps.text(c.panel_body,"载具与设备仅在住宅街区可用。",18)
 		"records": apps.records()
 		"call":
@@ -811,13 +813,13 @@ func home():
 	var body=c.panel_body
 	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	var grid=GridContainer.new()
-	grid.name="HomeGrid"; grid.columns=4
+	grid.name="HomeGrid"; grid.columns=3
 	grid.add_theme_constant_override("h_separation",8)
 	grid.add_theme_constant_override("v_separation",8)
 	body.add_child(grid)
 	for item in APPS:
 		var key=item[0]
-		if key not in DOCK and key not in QUICK: launcher_icon(grid,key)
+		if key not in DOCK and key not in QUICK: launcher_icon(grid,key).custom_minimum_size.y=82
 	var quick=apps.row(body)
 	quick.add_theme_constant_override("separation",8)
 	var unread=c.services.notifications.unread()

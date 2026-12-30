@@ -66,6 +66,7 @@ var item_intro=preload("res://scripts/campaign/item_introduction.gd").new()
 var stock_slip: Control
 var actions=preload("res://scripts/campaign/scene_actions.gd").new()
 const Till=preload("res://scripts/campaign/neighborhood_till.gd")
+const Arc=preload("res://scripts/campaign/arc_catalog.gd")
 var counter: Till
 var wardrobe=preload("res://scripts/campaign/wardrobe.gd").new()
 var character_panel=preload("res://scripts/campaign/character_panel.gd").new()
@@ -1070,6 +1071,9 @@ func refresh_loaded_hud():
 	update_interaction_prompt()
 
 func message(text: String,duration: float=7,kind: String=""):
+	if kind.begins_with("arc:") and panel.visible and (modal_key==Arc.COUNTER or (modal_key=="handbook" and handbook.page==Arc.APP)):
+		var gallery=panel_body.get_node_or_null("ArcGallery")
+		if gallery and gallery.receive(text,kind): return
 	if modal_key==Till.KEY and is_instance_valid(counter) and counter.receive(text,kind):return
 	if kind=="bottle_blocked":
 		# A rejected cast belongs to the sight. Never replace a story
@@ -1136,7 +1140,7 @@ func close_panel(teardown: bool=false):
 		# End voluntary time lapse on input, not on the next rendered frame.
 		five_day.refuge_radio.pulse=0.
 		request("five_refuge_radio","stop","")
-	if modal_key in [Till.KEY,"five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
+	if modal_key in [Till.KEY,Arc.COUNTER,"five_ledger",State.Civic.Archive.MODAL,RollCall.KEY] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()
@@ -1160,6 +1164,7 @@ func close_panel(teardown: bool=false):
 func open_panel(key: String):
 	if actions.mandatory() and key!=actions.talking and not failure: return
 	if panel.visible and modal_key!=key and (is_instance_valid(wardrobe.cabinets.rig(modal_key)) or Layout.base_key(modal_key)=="fridge"): close_panel()
+	if key==Arc.COUNTER: return # Private quotes survive unrelated public revisions.
 	if key==Till.KEY:
 		if is_instance_valid(counter):counter.refresh()
 		return
@@ -1446,7 +1451,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
-	if (action in ["five_letter","five_cast","five_seventh","fleet",RollCall.ACTION] or action.begins_with("night_") or action.begins_with("ride_")) and epoch<0: return
+	if (action in ["five_letter","five_cast","five_seventh","fleet",Arc.ACTION,RollCall.ACTION] or action.begins_with("night_") or action.begins_with("ride_")) and epoch<0: return
 	if active and game.players[id].rail_phase!="" and action not in ["retry","save","menu","pause_vote","leave"] and epoch<0: return
 	if epoch>=0:
 		var p=game.players[id]
@@ -1508,6 +1513,9 @@ func perform(id: int,action: String,value: String,station: String):
 		preload("res://scripts/campaign/walking_recovery.gd").request(self,id)
 		return
 	if fence_vault.sessions.has(id) and action not in ["retry","save","menu","pause_vote"]: return
+	if action==Arc.ACTION:
+		preload("res://scripts/campaign/arc_sales.gd").request(self,id,value,station)
+		return
 	if rides.riders.has(id) and action not in ["ride_park","ride_take","retry","save","menu","pause_vote","leave"]:
 		if not rides.phone_request(id,action,value,station): return
 	if action=="fleet":
@@ -2619,6 +2627,9 @@ func update_stage(force: bool=false):
 			if orchard: collect_targets(orchard)
 		handbook.phone.camera_app.prime_direct_map(map,path)
 		if activation.is_empty(): collect_targets(map)
+		if kind=="home":
+			var motors=preload("res://scripts/campaign/arc_showroom.gd").install(map)
+			if motors: motors.activate(self)
 		if kind=="home": preload("res://scripts/campaign/huaiyin_home_props.gd").fit_sights(self)
 		nutrition_view.bind_water(self)
 		compound_gates.setup(self)
@@ -3411,6 +3422,7 @@ func network_view(view: Dictionary) -> Dictionary:
 		result["team_slap"]=slap.snapshot(self)
 		result["shoulder_ride"]=shoulders.snapshot()
 	result["ride_frames"]=rides.snapshot()
+	result["arc_stock"]=Arc.installed()
 	if _five_day!=null and five_day.enabled():
 		result["exchange"]=five_day.exchange.party
 		result["slot_watch"]=five_day.carbon.watch

@@ -4,6 +4,7 @@ extends RefCounted
 const Cash=preload("res://scripts/campaign/phone_accounts.gd")
 const Market=preload("res://scripts/campaign/street_exchange.gd")
 const Fleet=preload("res://scripts/campaign/watch_round.gd")
+const AutoSales=preload("res://scripts/campaign/arc_catalog.gd")
 const LOANS={"credit":100000,"home":2000000,"board":50000,"motorcycle":420000}
 const ENTRY=5000
 const LIFETIME=300
@@ -34,7 +35,7 @@ static func pledged(d: Dictionary) -> Array:
 static func assets(d: Dictionary,a: Dictionary) -> Array:
 	var available=["credit","home"]
 	for key in d.get("watch_round",{}):
-		if not LOANS.has(Fleet.kind(key)): continue
+		if not LOANS.has(Fleet.kind(key)) or AutoSales.owed(a,key): continue
 		if not d.watch_round[key].get("private",false) or key in a.get("garage",[]): available.append(key)
 	return available
 
@@ -174,12 +175,14 @@ func step(banker):
 	if changed: banker.commit()
 
 static func valid(d: Dictionary) -> bool:
+	if not d.get("watch_round",{}) is Dictionary: return false
 	var used=[]
 	var owned=[]
 	for a in d.get("personal_wallets",{}).values():
 		if not Market.valid(a) or not a.get("loans",{}) is Dictionary or not a.get("garage",[]) is Array: return false
+		if not AutoSales.valid(a,d.get("watch_round",{})): return false
 		for vehicle in a.get("garage",[]):
-			if not d.get("watch_round",{}).has(vehicle) or vehicle in owned: return false
+			if not vehicle is String or not d.get("watch_round",{}).get(vehicle) is Dictionary or vehicle in owned: return false
 			if Fleet.is_car(vehicle) and not d.watch_round[vehicle].get("private",false): return false
 			owned.append(vehicle)
 		for asset in a.get("loans",{}):

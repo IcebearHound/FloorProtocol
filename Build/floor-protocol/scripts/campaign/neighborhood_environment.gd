@@ -105,6 +105,7 @@ func update_v6(c):
 func fit_street(c) -> Dictionary:
 	load("res://scripts/campaign/neighborhood_preparation.gd").apply_render(c.map)
 	preload("res://scripts/campaign/city_detail_batches.gd").mount(c.map)
+	preload("res://scripts/campaign/arc_showroom.gd").install(c.map)
 	var street={"air":install_air(c.map),"lamps":Lamps.new(),"weather":preload("res://scripts/campaign/street_weather.gd").new()}
 	street.lamps.install(c.map,c.home_lighting.LAYER)
 	street.weather.mount(c)

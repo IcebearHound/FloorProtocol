@@ -34,6 +34,7 @@ const MARKS={
 		'<rect x="14" y="25" width="20" height="11" rx="3" fill="#b57442"/><path d="M15 28H33" stroke="#613e2a" stroke-width="2"/><rect x="21" y="15" width="6" height="5" fill="#865337"/>'],
 	"notifications":["ff86a3","d73262",
 		'<path fill="#fff4e1" d="M10 34Q8 34 9 32L13 26V21Q13 12 21 11Q24 4 27 11Q35 12 35 21V26L39 32Q40 34 38 34Z M19 36A5 5 0 0 0 29 36Z"/><circle cx="35" cy="13" r="5" fill="#ffdc6e" stroke="#e1466e" stroke-width="2"/>'],
+	"arcline":preload("res://assets/dealership/launcher.webp"),
 	"stocks":["244661","101a2b",
 		'<path d="M10 38V11M19 38V11M28 38V11M37 38V11" stroke="#46627c" stroke-width="1" opacity=".65"/><path d="M6 33L16 24L23 29L32 19L41 14" stroke-width="3.7" stroke="#54f2c1" fill="none"/><path d="M33 13L42 12L41 21" stroke-width="3" stroke="#54f2c1" fill="none"/>'],
 	"drone":["227380","0a2132",
@@ -52,6 +53,7 @@ const MARKS={
 
 static func raster(key: String) -> Texture2D:
 	var parts=MARKS[key]
+	if parts is Texture2D: return parts
 	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 48 48" stroke-linecap="round" stroke-linejoin="round">'
 	svg+='<defs><linearGradient id="tile" x1=".3" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient></defs>'%[parts[0],parts[1]]
 	svg+='<rect x="1" y="1" width="46" height="46" rx="12" fill="url(#tile)" stroke="#ffffff" stroke-opacity=".27" stroke-width=".8"/>'

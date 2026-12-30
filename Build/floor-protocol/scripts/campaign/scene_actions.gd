@@ -120,6 +120,7 @@ func context_hints(key: String) -> String:
 
 func hints(key: String) -> String:
 	if key in [CounterCards.SPARES,CounterCards.SHIPPING]: return CounterCards.hint(c,key)
+	if key.begins_with("arc_"): return preload("res://scripts/campaign/arc_showroom.gd").hint(c,key)
 	var safe_hint=c.safe07.hint(key)
 	# A completed intake counter already shows its own stamped display.
 	# Do not resurrect the legacy interaction on top of the returned slip.
@@ -215,6 +216,9 @@ func input(event: InputEvent) -> bool:
 		if reply_text.is_empty(): return false
 		var directions=key==CounterCards.SHIPPING and code==KEY_Q and CounterCards.awaiting_101(c)
 		c.message(reply_text,5.,CounterCards.PICKUP_DIRECTIONS if directions else "activity")
+		return true
+	if key.begins_with("arc_") and code==KEY_E:
+		preload("res://scripts/campaign/arc_showroom.gd").interact(c,key)
 		return true
 	var cabinet=c.wardrobe.cabinets.rig(key)
 	if is_instance_valid(cabinet):
