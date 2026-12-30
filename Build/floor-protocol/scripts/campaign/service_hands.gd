@@ -3,6 +3,8 @@ extends "res://scripts/actor_equipment.gd"
 ## jaws. Pose the original bones after locomotion, never the CharacterBody.
 const Bench=preload("res://scripts/campaign/service_router.gd")
 const Tool=preload("res://scripts/campaign/service_crimper.gd")
+const CATCH_AT=.19
+const LET_GO=.485
 const CUT_AT=3.69
 const CRIMP_AT=6.23
 const CONNECT_AT=9.22
@@ -23,6 +25,8 @@ var take=0.
 var contact=0.
 var withdraw=0.
 var final_pose={}
+var giver: WeakRef
+var offered=Transform3D.IDENTITY
 
 func attach(avatar,router):
 	actor=avatar
@@ -70,6 +74,8 @@ func update(held: bool,in_progress: bool,elapsed: float,eye: Vector3):
 
 func release():
 	if t<0.: return
+	giver=null
+	final_pose.clear()
 	t=-1.; prior=-1.; customer=Vector3.INF
 	influence=0.
 	if is_instance_valid(actor.detailed_face):
@@ -119,7 +125,7 @@ func time_pose():
 	tool=tool.interpolate_with(stow,move(7.44,8.6))
 	tool=tool.interpolate_with(Transform3D(grip.basis,grip.origin+Vector3(0,.036,.004)),move(9.57,10.4))
 	tool_goal=tool.interpolate_with(grip,move(10.4,RETURN_AT))
-	take=beat(0.,.19,10.65,10.86)
+	take=beat(.097,.224,10.65,10.86)
 	contact=beat(1.42,2.55,9.61,10.32)*(1.-withdraw)
 	var closed=1.-move(.89,2.48)+move(7.1,8.45)
 	for cue in SQUEEZE:
@@ -207,7 +213,7 @@ func _process_modification_with_delta(_delta: float):
 	var wait=Basis(Vector3.UP,atan2(toward.x,toward.z))
 	var face=wait.slerp(Basis(Vector3.UP,PI-.31),move(.34,1.84))
 	stance(origin,face)
-	var draw=beat(.17,.58,.64,1.16)
+	var draw=beat(CATCH_AT,.58,.64,1.16)
 	var greet=origin+face*Vector3(-.129,1.382-.057*draw,.318-.084*draw)
 	var early=face*Basis.from_euler(Vector3(-.085,-.054,.19*draw))*Basis(Vector3.LEFT,Vector3.FORWARD,Vector3.DOWN)
 	var catch=Transform3D(early,greet-early*Tool.GRIP)
@@ -252,14 +258,26 @@ func follow_hands():
 	# target. Ease onto the actual tray before opening the fingers.
 	var frame=Basis(-grip.basis.z,-grip.basis.y,-grip.basis.x)
 	var pose=Transform3D(frame,grip.origin-frame*Tool.GRIP)
+	if giver:
+		var view=giver.get_ref()
+		if t>=LET_GO or view==null or view.exchange!=self:
+			giver=null
+		else:
+			var land=move(0.,CATCH_AT)
+			pose=offered.interpolate_with(pose,land)
+			pose.origin+=Vector3.UP*.048*sin(PI*land)
+			# Use the final grip from this very skeleton update, not the
+			# previous frame's hand or an unblended IK target.
+			view.follow_pliers(self,pose)
 	bench.tool.global_transform=pose.interpolate_with(bench.global_transform*bench.tray,move(10.6,RETURN_AT))
 	bench.patch(plug_goal)
 	bench.replace_tip(t-CUT_AT)
 	if prior>=0. and t-prior<.38:
-		for cue in [CUT_AT,CRIMP_AT,CONNECT_AT,RETURN_AT]:
+		for cue in [CATCH_AT,CUT_AT,CRIMP_AT,CONNECT_AT,RETURN_AT]:
 			if prior>=cue or t<cue: continue
 			var sound=bench.clack if cue==RETURN_AT else bench.click
 			sound.position=plug_goal.origin if cue==CONNECT_AT else bench.tool.position
-			sound.pitch_scale=.91 if cue==CRIMP_AT else 1.28 if cue==CUT_AT else 1.12
+			sound.pitch_scale=.78 if cue==CATCH_AT else .91 if cue==CRIMP_AT else 1.28 if cue==CUT_AT else 1.12
 			sound.play()
-	prior=t
+	# A backwards network correction cannot rack the same latch twice.
+	prior=maxf(prior,t)

@@ -27,6 +27,19 @@ var lock_slip
 var shown_item="flashlight"
 var hand=preload("res://scripts/field_hand.gd").new()
 var driver_hand=preload("res://scripts/field_hand.gd").new()
+const Contact=preload("res://scripts/walk_contact.gd")
+var contact=Contact.new()
+var presented_contact=false
+var glass_part: Node3D
+var glass_axis=Vector3.RIGHT
+var glass_uv=Vector2.ZERO
+var glass_pressure=0.
+var glass_extension=0.
+var glass_roll=0.
+var glass_release=-1.
+var exchange
+var offer_start=Transform3D.IDENTITY
+var offer_ticks=0
 var driver_age=0.
 var driver_error=0.
 var grip_error=0.0
@@ -97,6 +110,7 @@ func build(p):
 
 func resize(): viewport.size=Vector2i(player.get_viewport().get_visible_rect().size)
 func dispose():
+	contact.finish()
 	viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; surface.texture=null
 	if player.get_viewport().size_changed.is_connected(resize): player.get_viewport().size_changed.disconnect(resize)
 
@@ -114,11 +128,16 @@ func has_subject() -> bool:
 	return false
 
 func conceal():
+	exchange=null
+	if contact.age>=0.: contact.finish()
+	glass_part=null; glass_release=-1.; work_reach=0.; driver_age=0.
 	for model in item_models.values(): model.hide()
 	overlay.hide(); set_drawing(false)
 	player.held_arms.hide(); player.held_light.hide(); player.held_detector.hide()
 	last_look=Vector2(player.yaw,player.pitch); sway=Vector2.ZERO
 func execution_pose(t: float,dropped: Transform3D):
+	exchange=null
+	if contact.age>=0.: contact.finish()
 	for model in item_models.values(): model.hide()
 	overlay.show(); set_drawing(true) # The attacker also uses this stage.
 	player.held_arms.hide(); player.held_detector.hide()
@@ -159,7 +178,9 @@ func prepare_papers():
 	return pending
 
 func update(delta: float,running: bool=false,_speed: float=0):
+	presented_contact=false
 	update_pose(delta,running)
+	if contact.age>=0. and not presented_contact: contact.finish()
 	# Resolve after the pose: an empty slot can still operate a wheel, pull a
 	# cord or throw. Preserve the loader's warmup and a continuous item swap.
 	if overlay.visible:
@@ -167,6 +188,7 @@ func update(delta: float,running: bool=false,_speed: float=0):
 
 func update_pose(delta: float,running: bool):
 	if is_instance_valid(driver_hand.model): driver_hand.model.hide()
+	if player.held_item.current!="repair_stock": driver_age=0.
 	# Equipment belongs to the player's eyes. A fixed observation or narrative
 	# camera has no first-person hands layered over its image.
 	var station=player.game.field_devices
@@ -189,6 +211,16 @@ func update_pose(delta: float,running: bool):
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); player.held_arms.hide()
 	if is_instance_valid(chapter) and chapter.active and chapter.rides.service.first_person(self,delta): return
+	if is_instance_valid(exchange):
+		if exchange.working and exchange.giver and exchange.t<exchange.LET_GO and Time.get_ticks_msec()-offer_ticks<710 and player.inventory.equipped in ["none","repair_pliers"] and contact.available(player):
+			stow_for_contact(delta)
+			# The worker's final skeleton callback places our emptying
+			# palm later in this same frame. Keep its viewport awake.
+			player.held_arms.show()
+			return
+		exchange=null
+	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D1-02":
+		if bridge_carton(chapter.five_day,delta): return
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D4-02":
 		var parcel=chapter.five_day.preparation.sack
 		if is_instance_valid(parcel) and parcel.handoff>=0. and parcel.buyer==player and parcel.visible:
@@ -201,16 +233,31 @@ func update_pose(delta: float,running: bool):
 			operate(chapter.five_day.alley.fittings.lever,throw_age,delta)
 			return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-01","D2-02","D2-03","D2-04","D3-06"] and chapter.five_day.holding_task():
-		var contact=work_grip(chapter)
-		if is_instance_valid(contact):
+		var fitting=work_grip(chapter)
+		if is_instance_valid(fitting):
+			if chapter.five_day.hold_event=="D2-01":
+				glaze(fitting,chapter.five_day.window.press,delta)
+				return
 			work_reach=minf(.14,work_reach+delta)
-			operate(contact,work_reach,delta)
+			operate(fitting,work_reach,delta)
 			return
 	work_reach=0.
+	if is_instance_valid(glass_part):
+		glass_part=null
+		glass_release=0.
+	if glass_release>=0.:
+		glass_release+=delta
+		if glass_release<.135 and player.inventory.equipped=="replacement_glass" and is_instance_valid(chapter) and chapter.active and not player.downed and is_instance_valid(chapter.five_day.window.press) and chapter.five_day.window.press.progress>0.:
+			stow_for_contact(delta)
+			var back=smoothstep(.016,.135,glass_release)
+			fit_clutch(glass_uv,glass_axis,glass_extension*(1.-back),glass_pressure*(1.-smoothstep(0.,.071,glass_release)),lerpf(glass_roll,.13,back),false)
+			return
+		glass_release=-1.
 	# Once the sheet is in the opening, don't also show a loose miniature
 	# while switching grips or when E is released half way through.
-	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="replacement_glass" and is_instance_valid(chapter.five_day.window.press) and chapter.five_day.window.press.progress>0.:
-		conceal(); return
+	if is_instance_valid(chapter) and chapter.active and "replacement_glass" in [player.inventory.equipped,player.held_item.current] and is_instance_valid(chapter.five_day.window.press):
+		if chapter.five_day.window.press.progress>0. or chapter.public.five_day.branches.get("glass_repaired",false):
+			conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D5-03":
 		var handle=chapter.five_day.underground.repair.local_grip(player)
 		if is_instance_valid(handle):
@@ -247,9 +294,14 @@ func update_pose(delta: float,running: bool):
 		item_models.cargo=folder
 	var scanning=item=="detector"
 	var blend=1-exp(-delta*12); var look=Vector2(player.yaw,player.pitch)
-	sway=sway.lerp(Vector2(angle_difference(last_look.x,look.x),look.y-last_look.y).limit_length(.08)*.3,blend); last_look=look
+	# Compare angular velocity, not pixels per frame. At 60 Hz this is the
+	# original response; a quick turn at 144 Hz no longer loses its weight.
+	var motion=Vector2(angle_difference(last_look.x,look.x),look.y-last_look.y)
+	sway=sway.lerp((motion/maxf(.001,delta*60.)).limit_length(.08)*.3,blend); last_look=look
 	var shift=Vector3(-sway.x,sway.y,0)
 	if player.game.head_bob: shift+=player.avatar.view_sway()
+	if contact.age>=0. and contact.left:
+		shift+=Vector3(.023,-.041,.026)*sin(PI*contact.age/Contact.LIFE)
 	var reach=sin(progress*PI) if acting else 0.0
 	var lower=Vector3(0,-.16,.06)*reach if action in ["equip","bag"] else Vector3(0,.02,-.02)*reach
 	var stow=smoothstep(0.,1.,player.held_item.lowered)
@@ -437,7 +489,7 @@ func update_pose(delta: float,running: bool):
 	optics.follow(player,delta,light_obstructed)
 	if player.held_light.visible: hand.update_torch(player.held_light,player.lamp.visible,delta)
 	var pulling=item=="none" and is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D4-02" and not chapter.five_day.preparation.boarding.local_work(player).is_empty()
-	if not lighting.update(player,chapter,delta,item!="none" or pulling or retreat or knock_at>=0.):
+	if not lighting.update(player,chapter,delta,item!="none" or pulling or retreat or knock_at>=0. or contact.age>=0.):
 		var energy=1.1 if player.flashlight else .45
 		if pulling: energy=.62 if chapter.five_day.local_hold=="board_release" else .21
 		fill.light_energy=lerpf(fill.light_energy,energy,blend)
@@ -451,6 +503,155 @@ func update_pose(delta: float,running: bool):
 		chapter.five_day.preparation.boarding.draw_hand(player,self)
 	elif is_instance_valid(chapter) and chapter.active and is_instance_valid(chapter.slap.palm) and chapter.slap.palm.visible:
 		chapter.slap.palm.sleeve(self)
+	elif contact.age>=0. and not retreat and knock_at<0. and not driver_hand.visible():
+		presented_contact=true
+		if not contact.left and item!="none" and not contact.loose_id.is_empty() and not contact.taking and player.inventory.equipped in [contact.slot,"none"]:
+			# The world projection already owns a dropped item. Do not
+			# draw a second one through the old slot's lowering phase.
+			player.held_light.hide(); player.held_detector.hide()
+			if item_models.has(item): item_models[item].hide()
+		contact.draw(self,delta)
+
+func stow_for_contact(delta: float):
+	for model in item_models.values(): model.hide()
+	player.held_detector.hide(); player.held_light.hide(); player.lamp.hide()
+	shown_item="none"
+	if not lighting.update(player,player.game.campaign,delta,true): fill.light_energy=.53
+
+# Fill only the interval between the moving box and the original paired
+# skins. Once cargo is drawn, ParcelHold owns both wrists again.
+func bridge_carton(day,delta: float) -> bool:
+	var slide=day.dispatch
+	var giving=slide.placing==player.peer_id
+	var pan=slide.receiver==player.peer_id
+	var lifting=slide.travel>=0. and slide.carrier==player.peer_id
+	if not (giving or pan or lifting) or player.downed or player.traversing or player.game.ui_block: return false
+	if giving:
+		if player.inventory.equipped not in ["none","parcel"]: return false
+	elif player.held_item.current=="cargo" or player.inventory.equipped!="parcel": return false
+	var box=day.parcel
+	if not is_instance_valid(box) or not box.visible or not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return false
+	var cam=player.camera
+	if cam.is_position_behind(box.global_position) or cam.global_position.distance_squared_to(box.global_position)>6.25: return false
+	var size=cam.get_viewport().get_visible_rect().size
+	if cam.unproject_position(box.global_position).y>size.y*1.32: return false
+	var t=slide.travel if not pan else slide.release
+	var extend=1.-smoothstep(.086,slide.SET_DOWN,t) if giving else smoothstep(.0,.145,t)
+	var grasp=1.-smoothstep(.059,.143,t) if giving else smoothstep(.054,.164,t)
+	stow_for_contact(delta)
+	prepare_hand(player.equipment)
+	if not is_instance_valid(driver_hand.model): driver_hand.build(player)
+	driver_hand.match_sleeve(hand)
+	driver_hand.model.show()
+	var axis=cam.get_camera_transform().basis.inverse()*box.global_basis
+	var grip=Basis(Vector3.BACK,Vector3.LEFT,Vector3.DOWN)
+	for side in [-1.,1.]:
+		var palm=hand if side>0. else driver_hand
+		var rim=box.to_global(Vector3(side*day.Grip.RIM,day.Grip.RISE,.096))
+		if cam.is_position_behind(rim):
+			palm.model.hide()
+			continue
+		var uv=cam.unproject_position(rim)/size
+		var seat=view_camera.project_position(uv*Vector2(viewport.size),.615)
+		var face=axis
+		if side<0.:
+			seat=Basis.FLIP_X*seat
+			face=Basis.FLIP_X*face*Basis.FLIP_X
+		seat=Vector3(.36,-.48,-.34).lerp(seat,extend)
+		seat.x+=.034*(1.-grasp)
+		var error=palm.place(Transform3D(face*grip,seat),"Carry",grasp)
+		if side<0.:
+			driver_error=error
+			palm.model.global_transform=Transform3D(Basis.FLIP_X,Vector3.ZERO)*palm.model.global_transform
+		else: grip_error=error
+	player.held_arms.show()
+	return true
+
+# The pocket snips point along -Z; the forged working pair points along
+# +X. Exchange the casting at its rivet, then open the fingers on the
+# rubber grip only after Zhou has closed his hand. No input/camera lock.
+func pass_pliers(worker):
+	var prop=item_models.get("repair_pliers")
+	if not is_instance_valid(prop) or not prop.is_visible_in_tree() or not hand.visible() or not contact.available(player): return
+	if not overlay.visible or not player.held_item.shows("repair_pliers") or worker.final_pose.is_empty(): return
+	exchange=worker; offer_ticks=Time.get_ticks_msec()
+	offer_start=prop.global_transform
+	var basis=player.camera.get_camera_transform().basis*offer_start.basis
+	var frame=Basis(-basis.z,basis.x,-basis.y)
+	var pin=offer_start*Vector3(0,0,-.023)
+	worker.offered=Transform3D(frame,overlay_to_world(pin))
+	worker.giver=weakref(self)
+	prop.hide()
+
+func follow_pliers(worker,tool: Transform3D):
+	var cam=player.camera
+	var pad=tool*Vector3(-.046,0.,0.)
+	if not cam.is_position_in_frustum(pad) or not is_instance_valid(player.equipment):
+		exchange=null
+		player.held_arms.hide()
+		return
+	var uv=cam.unproject_position(pad)/cam.get_viewport().get_visible_rect().size
+	var t=worker.t
+	var land=smoothstep(0.,worker.CATCH_AT,t)
+	var relax=smoothstep(worker.CATCH_AT-.012,.31,t)
+	var back=smoothstep(.233,worker.LET_GO,t)
+	var axis=cam.get_camera_transform().basis.inverse()*tool.basis
+	var frame=Basis(axis.y,-axis.z,-axis.x)
+	var depth=lerpf(-offer_start.origin.z,.67,land)
+	var seat=view_camera.project_position(uv*Vector2(viewport.size),depth)
+	var pose=Transform3D(frame,seat-frame*Vector3(0,0,.023))
+	pose.origin=pose.origin.lerp(Vector3(.265,-.51,-.339),back)+Vector3(.035,0,.036)*sin(PI*back)
+	pose.basis=pose.basis.slerp(offer_start.basis,back)
+	prepare_hand(player.equipment)
+	grip_error=hand.place(pose,"Pliers",1.-relax)
+	player.held_arms.show()
+
+func fit_clutch(uv: Vector2,axis: Vector3,extension: float,pressure: float,roll: float,left: bool):
+	var equipment=player.equipment
+	if not is_instance_valid(equipment) or not equipment.palms.has("right"): return
+	fit_hand(equipment)
+	var palm=driver_hand if left else hand
+	if left:
+		if not is_instance_valid(palm.model): palm.build(player)
+		palm.match_sleeve(hand)
+		# bind_sleeve will restore the right hand if it still has an item.
+		hand.model.hide()
+	palm.model.show()
+	var eye=view_camera.global_position
+	var at=view_camera.project_position(uv*Vector2(viewport.size),.62)
+	if left: at=Basis.FLIP_X*at
+	var seat=eye+(at-eye).limit_length(.82)
+	var error=palm.clutch(seat,axis,extension,pressure,roll)
+	var lens=view_camera.get_camera_projection().y.y
+	tuck_sleeve(eye,Vector3(0,1,-1./lens).normalized(),palm)
+	if left:
+		palm.model.global_transform=Transform3D(Basis.FLIP_X,Vector3.ZERO)*palm.model.global_transform
+		driver_error=error
+	else: grip_error=error
+	player.held_arms.show()
+
+# Both grips are real, differently sized cylinders. Follow the animated
+# tangent of the bail and suction bar. Release the first before reaching
+# for the next; a peer's progress alone never pulls a local hand forward.
+func glaze(handle: Node3D,press,delta: float):
+	stow_for_contact(delta)
+	if not player.camera.is_position_in_frustum(handle.global_position):
+		glass_part=null; work_reach=0.; glass_release=-1.
+		return
+	if glass_part!=handle:
+		work_reach=0.; glass_axis=Vector3.RIGHT
+	glass_part=handle; glass_release=-1.
+	work_reach=minf(.14,work_reach+delta)
+	var cam=player.camera
+	glass_uv=cam.unproject_position(handle.global_position)/cam.get_viewport().get_visible_rect().size
+	glass_axis=Contact.project_axis(cam,handle.global_position,handle.global_basis.x,false,glass_axis)
+	var tab=handle==press.latch
+	var pressure=.99 if tab else (.86+.12*smoothstep(.646,.84,press.progress))*(1.-smoothstep(.968,.996,press.progress))
+	glass_pressure=pressure*smoothstep(.037,.108,work_reach)
+	glass_roll=press.toggle.rotation.x*.55 if tab else press.suction.rotation.x*.59
+	glass_extension=smoothstep(0.,.086,work_reach)
+	if not tab: glass_extension*=1.-smoothstep(.979,1.,press.progress)
+	fit_clutch(glass_uv,glass_axis,glass_extension,glass_pressure,glass_roll,false)
 
 # The stock stays in the right hand. Reuse its dressed, skinned rig
 # reflected about the centre of the equipment lens for the free hand.
@@ -463,8 +664,12 @@ func drive_fastener(chapter,delta: float):
 		return
 	var uv=player.camera.unproject_position(handle.global_position)/player.camera.get_viewport().get_visible_rect().size
 	var outfit=player.equipment
+	if not is_instance_valid(outfit) or not outfit.palms.has("right"):
+		driver_age=0.
+		return
 	if not is_instance_valid(driver_hand.model): driver_hand.build(player)
-	driver_hand.dress(outfit)
+	fit_hand(outfit)
+	driver_hand.match_sleeve(hand)
 	driver_hand.model.show()
 	driver_age=minf(driver_age+delta,.14)
 	if handle is Marker3D:
@@ -503,25 +708,26 @@ func ratchet_clutch(handle: Marker3D,uv: Vector2) -> float:
 	tuck_sleeve(eye,Vector3(0,1,-1./lens).normalized())
 	return error
 
-func tuck_sleeve(eye: Vector3,normal: Vector3):
+func tuck_sleeve(eye: Vector3,normal: Vector3,palm=null):
 	# The sleeve is 345 mm long and open at the shoulder. Keep its last
 	# 10 mm and the whole 60 mm radius below the bottom frustum plane.
 	const LENGTH=.335
 	const RADIUS=.067
-	var upper=driver_hand.bone_pose(driver_hand.sleeve)
+	if palm==null: palm=driver_hand
+	var upper=palm.bone_pose(palm.sleeve)
 	var back=-upper.basis.y
 	var height=normal.dot(upper.origin-eye)+RADIUS
 	if height+normal.dot(back)*LENGTH<=0.: return
 	# Turn the upper arm about the elbow, keeping a component towards
 	# the body. For a high aim, shorten the reach along the same ray.
-	var drop=minf(.94,height/LENGTH)
+	var drop=clampf(height/LENGTH,-.94,.94)
 	var shoulder=back.slide(normal).normalized()*sqrt(1.-drop*drop)-normal*drop
-	var elbow=driver_hand.bone_pose(driver_hand.forearm)
-	driver_hand.rig.set_bone_pose_rotation(driver_hand.sleeve,Quaternion(Vector3.DOWN,elbow.basis.inverse()*shoulder))
+	var elbow=palm.bone_pose(palm.forearm)
+	palm.rig.set_bone_pose_rotation(palm.sleeve,Quaternion(Vector3.DOWN,elbow.basis.inverse()*shoulder))
 	var excess=height-LENGTH*drop
 	if excess>0.:
-		var ray=driver_hand.model.global_position-eye
-		driver_hand.model.global_position-=ray*(excess/maxf(.001,normal.dot(ray)))
+		var ray=palm.model.global_position-eye
+		palm.model.global_position-=ray*minf(.55,excess/maxf(.001,normal.dot(ray)))
 
 # Anchor the palm to the granted moving part. A paused latch keeps
 # its throw, not the operator's hand; watching a teammate never stows gear.
@@ -535,6 +741,7 @@ func work_grip(chapter) -> Node3D:
 		if not f.holds[day.local_hold].get("released",false):
 			return day.alley.fittings.handle(day.local_hold)
 	if day.hold_event=="D2-01" and day.local_hold=="glass":
+		if player.downed or player.traversing or player.inventory.equipped!="replacement_glass": return null
 		if not f.holds.glass.get("released",false) and is_instance_valid(day.window.press):
 			return day.window.press.local_grip()
 	if day.hold_event=="D2-02" and day.local_hold=="latch":
@@ -571,9 +778,9 @@ func operate(handle: Node3D,age: float,delta: float):
 	if not player.camera.is_position_in_frustum(at): return
 	if not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return
 	var uv=player.camera.unproject_position(at)/player.camera.get_viewport().get_visible_rect().size
-	var contact=view_camera.project_position(uv*Vector2(viewport.size),.60)
+	var seat=view_camera.project_position(uv*Vector2(viewport.size),.60)
 	if not lighting.update(player,player.game.campaign,delta,true): fill.light_energy=.53
-	reach_hand(player.equipment,age,contact,true)
+	reach_hand(player.equipment,age,seat,true)
 
 # Project the moving handle into the equipment lens. The wrist follows the
 # actual cord even if we are still running or turning to look back.

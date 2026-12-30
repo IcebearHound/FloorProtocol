@@ -18,7 +18,13 @@ static func carry_pose(player) -> Transform3D:
 	var look=smoothstep(.055,.415,-player.pitch)*(1.-down)
 	var at=Vector3(0,1.135+.012*step-(.36 if player.crouching else 0.)-.43*down,-.506+.09*down)
 	at+=Vector3(0.,-.076,.096)*look
-	return Transform3D(yaw*Basis(Vector3.RIGHT,.045+.009*step),player.position-player.game.campaign.ORIGIN+yaw*at)
+	# Clear the lip before taking the load. Both palms and the one
+	# world carton share this draw curve, including a reversed switch.
+	var lift=sin(PI*down)
+	var settle=sin(PI*smoothstep(0.,.28,down))
+	at+=Vector3(0.,.025*lift-.014*settle,.039*lift)
+	var tilt=.045+.009*step+.084*lift-.026*settle
+	return Transform3D(yaw*Basis(Vector3.RIGHT,tilt),player.position-player.game.campaign.ORIGIN+yaw*at)
 
 static func relax(e,side: String):
 	# The idle and run clips clench the fingers through the side panel.

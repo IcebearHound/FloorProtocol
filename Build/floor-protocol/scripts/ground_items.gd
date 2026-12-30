@@ -105,7 +105,9 @@ func sync():
 	var rows=store.get("ground",{})
 	for id in visuals.keys():
 		if scene==parent and rows.has(id) and rows[id].region==region() and is_instance_valid(visuals[id]): continue
-		if is_instance_valid(visuals[id]): visuals[id].queue_free()
+		var p=game.local_player
+		if is_instance_valid(visuals[id]) and not (scene==parent and is_instance_valid(p) and p.arm_motion.contact.retire(visuals[id],id)):
+			visuals[id].queue_free()
 		visuals.erase(id)
 	scene=parent; rendered=-1
 	if not is_instance_valid(parent): return
@@ -147,6 +149,7 @@ func sync():
 		parent.add_child(body)
 		body.global_position=position(row)-facing*Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*scale_by
 		body.set_meta("landing",position(row))
+		body.set_meta("pad_height",bounds.size.y*scale_by*.5)
 		visuals[id]=body
 
 func line(p,from: Vector3,to: Vector3) -> Dictionary:
@@ -296,10 +299,12 @@ func transact(p,action: String,value: String):
 	var taking=action=="ground_take"
 	var serial=int(store.get("ground_serial",0))+1
 	var item=value
+	var contact=Vector3.ZERO
 	if taking:
 		if not rows.has(value) or target(p)!=value: return
 		var row=rows[value]
 		item=row.item
+		contact=position(row)
 		if not restore(p,row): return
 		rows.erase(value)
 	else:
@@ -327,6 +332,7 @@ func transact(p,action: String,value: String):
 		var row={"at":at,"region":region(),"item":item,"yaw":wrapf(p.yaw,-PI,PI)}
 		if lane>=0: row["walk"]=lane
 		if not remove(p,row): return
+		contact=position(row)
 		rows[str(serial)]=row
 		if p.inventory.equipped==item: p.inventory.equipped="none"
 		if item=="flashlight": p.flashlight=false
@@ -341,7 +347,10 @@ func transact(p,action: String,value: String):
 		if item=="powerbank": c.phone_power.publish()
 		c.facility_story.checkpoint()
 	if is_instance_valid(c):
-		c.introduce_items(id,[{"key":item,"flow":"take" if taking else "drop"}])
+		var receipt={"key":item,"flow":"take" if taking else "drop"}
+		if action!="ground_bag":
+			receipt.merge({"contact":contact,"ground_id":value if taking else str(serial),"epoch":c.session_clock_epoch})
+		c.introduce_items(id,[receipt])
 
 func remove(p,row: Dictionary) -> bool:
 	var item=row.item; var c=game.campaign; var id=p.peer_id

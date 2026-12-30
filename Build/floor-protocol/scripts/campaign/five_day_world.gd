@@ -2389,6 +2389,7 @@ func update_visuals(delta: float):
 		moving_parcel.position=at
 		var dropped=int(cargo.holder)==0 and not cargo.get("stored",false)
 		moving_parcel.collision_layer=4 if dropped else 0
+		dispatch.floor_transfer(c,parcel,cargo,delta)
 		# A dropped package is 15 cm above the floor, not at a standing
 		# interaction height. Project the navigation goal onto the same level.
 		if dropped: moving_parcel.set_meta("approach",at-Vector3.UP*.15)

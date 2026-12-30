@@ -17,10 +17,18 @@ func _process_modification_with_delta(_delta: float):
 	for side in ["left","right"]:
 		if not equipment.chains.has(side) or not equipment.palms.has(side): return
 	var basis=player.avatar.global_basis.orthonormalized()
-	var low=Vector3(.145,1.055-(.36 if player.crouching else 0.),.295)
+	# Take the load on the heel of the left palm. Raise the thinner
+	# bundle as boards leave it; yield briefly under each departing slat.
+	# The host's progress also freezes this weight shift on interruption.
+	var rows=boards.rows_in_place(boards.w.c.public.five_day.world.emergency_boards)
+	var stroke=fmod(rows,1.)
+	var lift=smoothstep(.0,.32,stroke)*(1.-smoothstep(.50,.96,stroke))
+	var settle=sin(PI*smoothstep(.51,.97,stroke))
+	var load_height=1.112+.085*rows/boards.COUNT+.026*lift-.015*settle
+	var low=Vector3(.145,load_height-(.36 if player.crouching else 0.),.324+.021*lift)
 	equipment.solve("left",player.avatar.to_global(low))
 	open_hand("left",basis.y,basis.z)
-	var pose=boards.pushing_pose(player,equipment)
+	var pose=boards.pushing_pose(player,equipment,rows)
 	var chain=equipment.chains.right
 	var target=pose*Vector3(-.151,-.032,-boards.TOP)
 	# Work back from an actual point on the skinned palm, not the wrist

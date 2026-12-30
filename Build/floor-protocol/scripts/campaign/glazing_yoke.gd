@@ -140,15 +140,21 @@ class Press extends Node3D:
 				var push=smoothstep(.646,CLOSE,progress)
 				frame.position=Vector3(2.074*(1.-center),lerpf(-.04,0.,lift),lerpf(.382,0.,push))
 				frame.rotation=Vector3(.052*(1.-lift),-.122*(1.-center),.075*(1.-center))
-				var off=smoothstep(CLOSE,.997,progress)
-				suction.position=UPPER+Vector3(.017,-.59,.155)*off
-				suction.rotation=Vector3(off*.83,off*-.24,off*.26)
+				# Break the vacuum straight out, then tip the cups and
+				# lower the bar. The grip stays on screen through the pull
+				# instead of diving under the lower edge of the view.
+				var peel=smoothstep(CLOSE,.942,progress)
+				var tip=smoothstep(.916,.977,progress)
+				var off=smoothstep(.949,1.,progress)
+				suction.position=UPPER+Vector3(.067*tip,-.455*off,.122*peel+.048*off)
+				suction.rotation=Vector3(tip*.69,tip*-.19,off*.23)
 			if previous>=0. and progress>previous:
 				if previous<.112 and progress>=.112: Feedback.play(c,toggle,"lock_slide",0.,1.05)
 				if previous<.31 and progress>=.31: Feedback.play(c,self,"slat_unroll",0.,.86)
 				if previous<.435 and progress>=.435: Feedback.play(c,self,"cargo_place",ground+.17,.74)
 				if previous<.56 and progress>=.56: Feedback.play(c,suction,"lock_cam",0.,1.09)
 				if previous<CLOSE and sealed: Feedback.play(c,suction,"lock_slide",0.,.89)
+				if previous<.936 and progress>=.936: Feedback.play(c,grip,"lock_cam",0.,.81)
 			previous=progress
 
 	func removing(row: int) -> float:
@@ -174,7 +180,7 @@ class Press extends Node3D:
 	func local_grip() -> Node3D:
 		if progress<=0. or progress>.995: return null
 		if progress<.243: return latch
-		if progress<.572: return null
+		if progress<.526: return null
 		return grip
 
 static func fit(root: Node3D,pane: MeshInstance3D,bounds: AABB,level: float) -> Press:

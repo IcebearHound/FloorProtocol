@@ -170,6 +170,11 @@ func visuals():
 	if is_instance_valid(hands):
 		var eye=person.global_position+Vector3.UP*1.56 if is_instance_valid(person) else Vector3.INF
 		hands.update(waiting and eye.is_finite(),ready and repairing,elapsed,eye)
+		# Only cross the two rigs on a live handoff. A restored clock or
+		# another resident's camera starts directly on the worker's tool.
+		if repairing and not was_repairing and elapsed<Hands.CATCH_AT and is_instance_valid(person):
+			if person.local and hands.ready_to_work: person.arm_motion.pass_pliers(hands)
+			if person.inventory.equipped=="none": person.held_item.release("repair_pliers")
 	var seat=online or (repairing and elapsed>=Hands.CONNECT_AT)
 	if not repairing and (was_repairing or online!=bench.online): bench.shelve(online)
 	was_repairing=repairing

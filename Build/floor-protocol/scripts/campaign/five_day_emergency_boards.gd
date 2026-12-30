@@ -267,12 +267,15 @@ func slat_pose(kit: Transform3D,row: int,amount: float) -> Transform3D:
 	var base=kit*stock[row]
 	if amount<=0.: return base
 	if amount>=1.: return installed[row]
-	var into=smoothstep(.31,.94,amount)
-	var turn=smoothstep(.22,.84,amount)
+	var into=smoothstep(.37,.96,amount)
+	var turn=smoothstep(.27,.855,amount)
 	var lift=smoothstep(.0,.38,amount)
 	var face: Transform3D=installed[row]
 	var at=base.origin.lerp(face.origin,into)
-	at+=(base.basis.y*.087+Vector3.UP*.18)*lift*(1.-into)
+	at+=(base.basis.y*.075+Vector3.UP*.203)*lift*(1.-into)
+	# A short compression on the stop. Zero at both ends, including
+	# on a loaded full row, and never beyond the measured reveal.
+	at-=face.basis.z*.009*sin(PI*smoothstep(.93,1.,amount))
 	return Transform3D(base.basis.slerp(face.basis,turn),at)
 
 func rows_in_place(s: Dictionary) -> float:
@@ -282,18 +285,18 @@ func rows_in_place(s: Dictionary) -> float:
 	if f.event!="D1-03" or s.get("mode","")!="held" or int(hold.get("actor",0))!=int(s.get("holder",-1)): return 0.
 	return clampf(float(hold.get("progress",0))*COUNT/SECONDS,0.,COUNT)
 
-func pushing_pose(p,equipment) -> Transform3D:
-	var rows=rows_in_place(w.c.public.five_day.world.get("emergency_boards",{}))
+func pushing_pose(p,equipment,rows: float) -> Transform3D:
 	var row=mini(COUNT-1,floori(rows))
 	var amount=rows-row
 	var kit=supported_pose(p,equipment)
-	var pose=slat_pose(kit,row,minf(amount,.57))
+	var pose=slat_pose(kit,row,minf(amount,.55))
 	# A short push, not a reach all the way to the window. Return to the
 	# NEXT painted mark as the previous plank slides into the rail.
 	var return_to=kit*stock[mini(COUNT-1,row+1)]
-	var back=smoothstep(.51,.98,amount)
+	var back=smoothstep(.515,.983,amount)
 	var push=pose.interpolate_with(return_to,back)
-	push.origin+=Vector3.UP*.060*sin(PI*back)
+	push.origin+=(Vector3.UP*.075-kit.basis.x*.041)*sin(PI*back)
+	if row==COUNT-1: push.origin+=Vector3.DOWN*.164*back
 	return push
 
 # The action still belongs to the window, but the first leg ends in

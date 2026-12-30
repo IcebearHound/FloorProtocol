@@ -73,14 +73,26 @@ func open_storage(key: String):
 		c.request("cabinet","archive_open",key); return
 	c.request("cabinet","storage_open",key)
 	c.open_panel(key)
+
+# A local reach accompanies only an accepted change of intent. The rig
+# still owns the motor, separation, world sound and hide transitions.
+func door_intent(p,key: String,data: Dictionary,opened: bool):
+	var changed=data.get("open",false)!=opened
+	data.open=opened
+	write_state(key,data); c.sync_state()
+	if not changed or p.hidden: return
+	var id=p.peer_id
+	if p.local: c._door_cue(key,c.session_clock_epoch,id,true)
+	elif not c.game.practice and c.ready_peers.has(id): c._door_cue.rpc_id(id,key,c.session_clock_epoch,id,true)
+
 func transact(id: int,value: String,key: String):
 	var p=c.game.players[id]
 	if value=="storage_close":
 		if storage_users.get(id,"")==key:
 			storage_users.erase(id)
-			var data=state(key).duplicate(true); data.open=key in storage_users.values(); write_state(key,data); c.sync_state()
+			door_intent(p,key,state(key).duplicate(true),key in storage_users.values())
 		elif is_instance_valid(rig(key)) and rig(key).get_meta("story_archive",false):
-			var data=state(key).duplicate(true); data.open=false; write_state(key,data); c.sync_state()
+			door_intent(p,key,state(key).duplicate(true),false)
 		return
 	if value=="leave" and sessions.has(id):
 		var session=sessions[id]
@@ -99,14 +111,14 @@ func transact(id: int,value: String,key: String):
 	if occupied(key)!=0 and not inside: c.send_message(id,"柜内有人，请等对方出来。"); return
 	if value=="archive_open":
 		if not cabinet.get_meta("story_archive",false): return
-		data.open=true; write_state(key,data); c.sync_state(); return
+		door_intent(p,key,data,true); return
 	if value=="storage_open":
 		if not Policy.storage(key): return
 		storage_users[id]=key
-		data.open=not inside; write_state(key,data); c.sync_state(); return
+		door_intent(p,key,data,not inside); return
 	if value in ["toggle","open"] and not cabinet.get_meta("open_storage",false):
 		if cabinet.can_hide: return
-		data.open=true if value=="open" else not data.get("open",false); write_state(key,data); c.sync_state(); return
+		door_intent(p,key,data,value=="open" or not data.get("open",false)); return
 	if Storage.permitted(value):
 		if not Policy.storage(key): return
 		if storage_users.get(id,"")!=key: return

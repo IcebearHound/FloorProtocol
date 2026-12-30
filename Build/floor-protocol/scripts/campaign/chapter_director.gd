@@ -1616,6 +1616,8 @@ func _introduce_items(entries: Array):
 		# A transfer changes possession, not discovery. It must never open
 		# a modal or take the key the player is already holding.
 		if game.phase!="playing" or not is_instance_valid(game.local_player): return
+		if entries[0].has("ground_id"):
+			game.local_player.arm_motion.contact.stock(game.local_player,entries[0])
 		var layer=panel.get_parent() if enabled and is_instance_valid(panel) else game.hud.canvas
 		if not is_instance_valid(stock_slip) or stock_slip.is_queued_for_deletion() or stock_slip.get_parent()!=layer:
 			if is_instance_valid(stock_slip): stock_slip.queue_free()
@@ -2444,6 +2446,7 @@ func request_door(key: String,source: String=""):
 		var pivot=door_pivot(key)
 		var latch=pivot.get_node_or_null("Latch") if is_instance_valid(pivot) else null
 		if is_instance_valid(latch) and latch.test_bolt():
+			if is_instance_valid(game.local_player): game.local_player.arm_motion.contact.door(game.local_player,pivot)
 			preload("res://scripts/world_interaction_audio.gd").play(self,latch,"lock_cam")
 	if game.authority: door_action(1,key,false,source)
 	else: _door_request.rpc_id(1,key,source)
@@ -2483,24 +2486,31 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 	if model.flag(key+"_open") and State.FiveDay.active(model.data): five_day.Hunt.opened(five_day,key)
 	public=model.public_view(); sync_state()
 	# Only a committed action emits; state loading/animation never replays it.
-	_door_cue(key,session_clock_epoch)
+	_door_cue(key,session_clock_epoch,id)
 	if not game.practice:
 		for peer in game.players:
-			if peer!=1 and ready_peers.has(peer): _door_cue.rpc_id(peer,key,session_clock_epoch)
+			if peer!=1 and ready_peers.has(peer): _door_cue.rpc_id(peer,key,session_clock_epoch,id)
 	safe07.c=self; safe07.door_changed(id,key)
 
 @rpc("authority","call_remote","reliable")
-func _door_cue(key: String,epoch: int):
+func _door_cue(key: String,epoch: int,operator: int=0,cabinet: bool=false):
 	if epoch!=session_clock_epoch or game.phase!="playing" or not active or paused or failure or receiving_boot: return
 	if is_instance_valid(game.campaign_loading) and game.campaign_loading.busy: return
+	var listener=game.local_player
+	if not is_instance_valid(listener) or not listener.is_inside_tree(): return
+	if cabinet:
+		# Cabinets already emit spatial sound from their moving rig.
+		var rig=wardrobe.cabinets.rig(key)
+		if listener.peer_id==operator and is_instance_valid(rig): listener.arm_motion.contact.cabinet(listener,rig)
+		return
 	var target=targets.get(key)
 	if typeof(target)!=TYPE_OBJECT or not is_instance_valid(target): return
 	if not target is Node3D: return
 	var pivot=door_pivot(key)
 	if not is_instance_valid(target) or not target.is_inside_tree() or not is_instance_valid(pivot) or not pivot.is_inside_tree(): return
 	if not is_instance_valid(map) or not map.is_ancestor_of(target) or not map.is_ancestor_of(pivot): return
-	var listener=game.local_player
-	if not is_instance_valid(listener) or not listener.is_inside_tree() or listener.global_position.distance_squared_to(target.global_position)>22.0*22.0: return
+	if listener.global_position.distance_squared_to(target.global_position)>22.0*22.0: return
+	if listener.peer_id==operator: listener.arm_motion.contact.door(listener,pivot)
 	if not is_instance_valid(game.sound): return
 	if public.get("five_day",{}).get("event","")=="D3-06":
 		if key=="garage_front": game.sound.spatial("slat_unroll",target.global_position,-17); return

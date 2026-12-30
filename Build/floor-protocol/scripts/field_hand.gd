@@ -141,6 +141,25 @@ func reach(age: float,handle: Vector3,overhand: bool) -> float:
 		squeeze=smoothstep(.04,.105,age)*(1.-smoothstep(.20,.29,age))
 	return place(Transform3D(Basis(normal.cross(direction),direction,-normal),pos),grip,squeeze)
 
+# Clutch has a transverse bore along +X. Turn the wrist about that bore,
+# not the elbow or a camera-space offset from the handle. Work in the
+# right-hand frame; the second rig is reflected only after fitting.
+func clutch(at: Vector3,across: Vector3,extension: float,pressure: float,roll: float) -> float:
+	var lead=Vector3(-.37,.67,-.68).slide(across).normalized()
+	var fingers=lead.rotated(across,roll+.23*(1.-pressure))
+	var socket_frame=Basis(across,fingers,across.cross(fingers))
+	var arc=sin(PI*extension)
+	var center=Vector3(.26,-.49,-.325).lerp(at,extension)+Vector3(.042,.015,.063)*arc
+	return place(Transform3D(socket_frame,center),"Clutch",pressure,true)
+
+# The second view hand wears the same outfit. Copy the three sampled
+# swatches instead of reading the original meshes and textures twice.
+func match_sleeve(other):
+	if costume==other.costume: return
+	for key in [&"skin",&"jacket",&"glove"]:
+		finish.set_shader_parameter(key,other.finish.get_shader_parameter(key))
+	costume=other.costume
+
 func place(target: Transform3D,grip: String,squeeze: float,braced: bool=false) -> float:
 	model.global_transform=target
 	if grip!=clip or not is_equal_approx(curl,squeeze):

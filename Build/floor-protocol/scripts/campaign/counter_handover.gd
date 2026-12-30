@@ -20,6 +20,14 @@ var was_on_scale=false
 var offered=0.
 var release=-1.
 var last_slide=0.
+const Audio=preload("res://scripts/world_interaction_audio.gd")
+const SET_DOWN=.235
+var carrier=-1
+var drawn=false
+var placing=0
+var travel=-1.
+var previous=Transform3D.IDENTITY
+var origin=Transform3D.IDENTITY
 
 func reset():
 	clear_lamp()
@@ -35,6 +43,7 @@ func reset():
 	offered=0.
 	release=-1.
 	last_slide=0.
+	carrier=-1; placing=0; travel=-1.; drawn=false
 
 func clear_lamp():
 	if is_instance_valid(lamp):
@@ -184,3 +193,42 @@ func handoff(parcel: Node3D,owner,c):
 	var target=parcel.transform
 	parcel.transform=pan.interpolate_with(target,smoothstep(.0,.94,t))
 	parcel.position.y=lerpf(pan.origin.y,target.origin.y,smoothstep(.38,1.,t))+.062*sin(PI*t)
+
+# The pickup area and navigation goal are already at the accepted landing.
+# Move only the original carton. Keep the pan's existing hand-off distinct
+# from a floor pickup, and never restart either on a fresh snapshot.
+func floor_transfer(c,parcel: Node3D,cargo: Dictionary,delta: float):
+	var id=int(cargo.holder)
+	var owner=c.game.players.get(id)
+	var stored=cargo.get("stored",false)
+	if id!=carrier:
+		travel=-1.; placing=0
+		if id==0 and carrier>0 and drawn and previous.origin.distance_squared_to(parcel.position)<5.:
+			placing=carrier; travel=0.; origin=previous
+		elif carrier==0 and id>0 and is_instance_valid(owner):
+			travel=0.; origin=previous
+			Audio.play(c,parcel,"cargo_pickup",0.,.92)
+		carrier=id
+	if travel>=0.:
+		travel+=delta
+		var target=parcel.transform
+		if placing!=0:
+			var t=smoothstep(0.,SET_DOWN,travel)
+			parcel.transform=origin.interpolate_with(target,t)
+			parcel.position.y+=sin(PI*t)*(.048 if stored else .084)
+			if travel>=SET_DOWN:
+				parcel.transform=target
+				Audio.play(c,parcel,"cargo_store" if stored else "cargo_place",0.,.91)
+				placing=0; travel=-1.
+		elif not is_instance_valid(owner) or owner.held_item.current=="cargo" or travel>=.18:
+			travel=-1.
+		else:
+			# During the previous slot's lowering stroke the wrists don't
+			# own it yet. Meet them exactly at the start of their lift.
+			var t=smoothstep(.0,.18,travel)
+			parcel.transform=origin.interpolate_with(target,t)
+			parcel.position.y+=.047*sin(PI*t)
+	if not drawn and id>0 and parcel.visible and pending==0 and release>=0. and receiver==id:
+		Audio.play(c,parcel,"cargo_pickup",0.,.92)
+	drawn=parcel.visible and pending==0
+	previous=parcel.transform
