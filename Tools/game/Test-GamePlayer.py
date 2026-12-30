@@ -408,6 +408,22 @@ def copy_graphics_cache(previous, profile):
         raise RuntimeError('No graphics cache found after the first entry')
 
 
+def save_transition(profile, filename, output):
+    """Keep just the isolated save and the review sheets produced by this run."""
+    saves = list(profile.rglob(filename))
+    if len(saves) != 1:
+        raise RuntimeError(f'Expected one isolated {filename}, got {len(saves)}')
+    primary = saves[0]
+    if not primary.is_file() or primary.resolve() != primary:
+        raise RuntimeError(f'Unexpected isolated save: {primary}')
+    shutil.copyfile(primary, output / 'transition.json')
+    for mark in ('night', 'route', 'desk', 'platform'):
+        suffix = '.leaf-' + mark
+        sheet = primary.with_name(filename + suffix)
+        if sheet.is_file() and not sheet.is_symlink():
+            shutil.copyfile(sheet, output / ('transition.json' + suffix))
+
+
 def exercise(options, tmp, guest_tmp=None, *, previous=None):
     exe = options.player
     stamp = player_stamp(exe)
@@ -563,18 +579,15 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
             print(log[-700:])
         ok &= valid
     if options.output:
-        if ok and (options.case in ('front', 'facility') or options.case == 'route' and options.end == 'facility'):
-            filename = 'qa-route.json' if options.case == 'route' else 'qa-maintenance.json'
-            candidates = list((tmp / 'run' / 'profile').rglob(filename))
-            if len(candidates) != 1:
-                raise RuntimeError(f'Expected one isolated {filename}, got {len(candidates)}')
-            shutil.copyfile(candidates[0], output / 'transition.json')
         for source in output.iterdir():
             if not source.is_file() or source.is_symlink():
                 continue
             if source.suffix in ('.json', '.log', '.tsv') or (
                     options.captures and source.suffix in ('.webp', '.png', '.jpg')):
                 shutil.copyfile(source, options.output / source.name)
+        if ok and (options.case in ('front', 'facility') or options.case == 'route' and options.end == 'facility'):
+            filename = 'qa-route.json' if options.case == 'route' else 'qa-maintenance.json'
+            save_transition(tmp / 'run' / 'profile', filename, options.output)
     return ok
 
 

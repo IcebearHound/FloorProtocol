@@ -23,6 +23,26 @@ player = runpy.run_path(str(HERE / "Test-GamePlayer.py"))
 
 
 class FacilityPlayerTests(unittest.TestCase):
+    def test_transition_keeps_only_its_own_review_sheets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve()
+            profile, output = folder / 'profile', folder / 'result'
+            profile.mkdir()
+            output.mkdir()
+            filename = 'qa-maintenance.json'
+            for suffix in ('', '.leaf-night', '.leaf-desk', '.leaf-platform', '.leaf-platform.tmp',
+                           '.leaf-unknown', '.bak', '.review', '.review.leaf-route'):
+                (profile / (filename + suffix)).write_text('case' + suffix)
+            (profile / 'another.json.leaf-route').touch()
+            player['save_transition'](profile, filename, output)
+            self.assertEqual({p.name: p.read_text() for p in output.iterdir()},
+                             {'transition.json' + suffix: 'case' + suffix
+                              for suffix in ('', '.leaf-night', '.leaf-desk', '.leaf-platform')})
+            (profile / 'duplicate').mkdir()
+            (profile / 'duplicate' / filename).touch()
+            with self.assertRaisesRegex(RuntimeError, 'Expected one isolated'):
+                player['save_transition'](profile, filename, output)
+
     def test_fresh_shift_and_both_peers(self):
         def accepts(case, side, marker):
             return player['validate'](argparse.Namespace(case=case), side, 0,
