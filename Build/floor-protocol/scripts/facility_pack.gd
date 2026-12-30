@@ -1,7 +1,7 @@
 extends RefCounted
 ## The open drawer is a second view of the B bag, not another inventory.
 ## Only slot identities live here. Quantities always come from the player.
-const Skin=preload("res://scripts/campaign/inventory_skin.gd")
+const BagSkin=preload("res://scripts/campaign/inventory_skin.gd")
 const Slot=preload("res://scripts/campaign/inventory_slot.gd")
 const Icons=preload("res://scripts/item_icons.gd")
 const Type=preload("res://scripts/registry_skin.gd")
@@ -74,7 +74,7 @@ func draw(h,chosen: String):
 		var key=cells[i]; var r=area(i)
 		var hot=not key.is_empty() and chosen==key
 		var belt=i>=POCKETS
-		c.draw_style_box(Skin.slot("mark" if hot else "rollover" if r.has_point(pointer) else "belt" if belt else "pocket"),r)
+		c.draw_style_box(BagSkin.slot("mark" if hot else "rollover" if r.has_point(pointer) else "belt" if belt else "pocket"),r)
 		if key.is_empty():
 			c.draw_dashed_line(r.position+Vector2(8,r.size.y-10),r.end-Vector2(8,10),Color("b2c6b343"),1.,3.)
 		else:
