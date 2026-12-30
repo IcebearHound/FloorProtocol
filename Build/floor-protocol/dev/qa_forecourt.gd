@@ -7,6 +7,17 @@ var clips={}
 var sounds={}
 var choices=false
 var popup=false
+# Use this script with an actual D2-03 route save, realtime timing and
+# FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP=forecourt_return for just the visit.
+var road_only=false
+var road_frames=0
+var road_dots=0
+var road_last_us=0
+var road_peak_draws=0
+var road_intervals={"solo":[],"rings":[],"horizon":[]}
+var road_captures=0
+var road_gaze=Vector2.INF
+var first_printed=false
 
 # This route opened the real map before the trolley. The slot stays
 # occupied on every leg; inspect the composite and both actual sleeves.
@@ -30,7 +41,10 @@ func capture_endpoint(tag: String="endpoint"):
 	elif tag=="wheels": check_phone_pose(tag,false,true)
 	elif tag in ["released","reply","fuel-look-away"] or tag.begins_with("fuel-leg-") and tag.ends_with("-world"):
 		check_phone_pose(tag,true)
+	road_captures+=1
 	await super.capture_endpoint(tag)
+	if tag=="first-cab": inspect_first_cab()
+	road_captures-=1
 	if not (tag.begins_with("fuel-leg-") and tag.ends_with("-map") or tag in ["fuel-map-cart","fuel-map-rollcall","fuel-map-cards","fuel-map-line","fuel-map-charge"]): return
 	var view
 	for child in c.panel_body.find_children("*","Control",true,false):
@@ -55,6 +69,116 @@ func capture_endpoint(tag: String="endpoint"):
 func snap(tag: String):
 	if not shots.has(tag):
 		shots[tag]=true; capture_endpoint(tag)
+
+# Project two disjoint patches of the inverted taxi. A subtitle, the
+# cones on the road, or a lit 101 plate alone cannot satisfy both.
+func taxi_patch(frame: Image,roof: Node3D,at: Vector3,extent: Vector2) -> float:
+	var eye=p.camera
+	var centre=roof.to_global(at)
+	if eye.is_position_behind(centre): return 0.
+	var scale=Vector2(frame.get_size())/eye.get_viewport().get_visible_rect().size
+	var projected=eye.unproject_position(centre)
+	var uv=projected*scale
+	var half=Vector2(eye.unproject_position(roof.to_global(at+Vector3.RIGHT*extent.x)).distance_to(projected),
+		eye.unproject_position(roof.to_global(at+Vector3.UP*extent.y)).distance_to(projected))*scale
+	var area=Rect2i(Vector2i(uv-half),Vector2i(half*2.))
+	if area.get_area()<12 or not Rect2i(Vector2i.ZERO,frame.get_size()).encloses(area): return 0.
+	var warm=0
+	for y in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var pixel=frame.get_pixel(x,y)
+			if pixel.r>.28 and pixel.r>pixel.b*1.45 and pixel.g>pixel.b*1.12: warm+=1
+	return float(warm)/area.get_area()
+
+func inspect_first_cab():
+	var stage=c.five_day.air.other.stage
+	var path=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
+	var frame: Image
+	if path.is_empty():
+		frame=root.get_texture().get_image()
+	else:
+		frame=Image.load_from_file(path.get_basename()+"-first-cab-detail.webp")
+	if not check(frame!=null and not frame.is_empty(),"first cab has a rendered frame"): return
+	var roof=stage.traffic[0].roof
+	var bonnet=taxi_patch(frame,roof,Vector3(0,-.69,1.54),Vector2(.59,.17))
+	var meter=taxi_patch(frame,roof,Vector3(0,-1.35,-.002),Vector2(.21,.071))
+	print("FORECOURT_FIRST bonnet=",bonnet," meter=",meter," veil=",stage.wrap.visible," rings=",stage.procession.revealed)
+	first_printed=check(bonnet>.14 and meter>.16 and not stage.wrap.visible and stage.procession.revealed==0,
+		"the single cab's amber bonnet and printed roof light both survive the actual composite")
+
+# Only the short visit looks to the side. Turn in place through normal
+# free look, then restore the approach bearing before the horizon shot.
+func inspect_flank(stage,age: float):
+	if age<3.45: return
+	if not road_gaze.is_finite() and not shots.has("fuel-lantern"):
+		road_gaze=Vector2(p.yaw,p.pitch)
+		var fleet=stage.procession.get_node("NearFleet")
+		var closest=Vector3.INF
+		for i in range(0,12,2): # six paired cabs in ring one, two reserved hero slots
+			var pose=fleet.global_transform*fleet.multimesh.get_instance_transform(i)
+			var lamp=pose*Vector3(0,1.35,-.14)
+			if lamp.distance_squared_to(p.camera.global_position)<closest.distance_squared_to(p.camera.global_position): closest=lamp
+		var d=closest-p.camera.global_position
+		var target=Vector2(atan2(-d.x,-d.z),atan2(d.y,Vector2(d.x,d.z).length()))
+		p.apply_mouse_look(Vector2(wrapf(p.yaw-target.x,-PI,PI),p.pitch-target.y)/(game.sensitivity*p.study.scale))
+	elif road_gaze.is_finite() and age>=4.12:
+		snap("fuel-lantern")
+		if age>=5.06:
+			p.apply_mouse_look(Vector2(wrapf(p.yaw-road_gaze.x,-PI,PI),p.pitch-road_gaze.y)/(game.sensitivity*p.study.scale))
+			road_gaze=Vector2.INF
+
+func observe_road():
+	var f=c.public.five_day
+	if f.event!="D2-03" or not f.world.fuel.has("road"): return
+	var stage=c.five_day.air.other.stage
+	if not is_instance_valid(stage) or not stage.mounted or not stage.highway.is_visible_in_tree(): return
+	road_frames+=1
+	if c.crosshair.is_visible_in_tree() and c.crosshair.modulate.a>.01: road_dots+=1
+	var rings=stage.procession.revealed
+	var wave=f.world.fuel.road.wave
+	if wave<0. and stage.visible_car and rings==0:
+		if stage.wrap.visible:
+			var density=stage.smoke.get_shader_parameter("breath").x
+			if density>=.98: snap("first-cab-crossing")
+			elif density<.55 and density>.14: snap("first-cab-lift")
+		elif stage.traffic[0].roof.is_visible_in_tree(): snap("first-cab")
+	if rings>=20: snap("all-cabs")
+	if not road_only: return
+	if rings==24 and stage.time-wave>=8.68 and not shots.has("fuel-rings24"):
+		var crowd=stage.procession
+		var badges=crowd.get_node("CabLamps" if crowd.has_node("CabLamps") else "NearFleet")
+		check(badges.material_override.get_shader_parameter("car_atlas")==crowd.Stamp.Print.BAYS,
+			"the first ring uses the same printed taxi stock as 101")
+		check(crowd.get_child_count()<=4 and stage.chorus.fields.size()==8 and crowd.get_children().all(
+			func(batch):return batch.multimesh.visible_instance_count==batch.multimesh.instance_count),
+			"all 24 rings and reflections on the eight-voice clock, at most four batches")
+		snap("fuel-rings24")
+	# Actual display intervals include the frame cap. Omit readback and
+	# encoding windows, not slow frames in the live animation.
+	if road_captures>0 or stage.wrap.visible:
+		road_last_us=0
+		return
+	var now=Time.get_ticks_usec()
+	if road_last_us:
+		var band="solo" if wave<0. else "horizon" if rings==24 else "rings"
+		road_intervals[band].append(now-road_last_us)
+		road_peak_draws=maxi(road_peak_draws,int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	road_last_us=now
+
+func road_report():
+	print("FORECOURT_RETICLE auto_watch=",game.auto_watch," frames=",road_frames," dot_frames=",road_dots," street=",c.crosshair.is_visible_in_tree())
+	check(road_frames>0 and road_dots==0,"no aiming dot on any displayed frame inside the inverted road")
+	check(shots.has("first-cab-crossing") and first_printed,"separate crossing veil and unobscured first cab")
+	if not road_only: return
+	check(shots.has("fuel-lantern") and not road_gaze.is_finite(),"a real close view of the first ring before facing the road again")
+	check(shots.has("fuel-rings24"),"last ring caught after the final syllable")
+	for band in road_intervals:
+		var spans=road_intervals[band]
+		spans.sort()
+		var n=spans.size()
+		if not check(n>0,"rendered intervals: "+band): continue
+		print("FORECOURT_FRAMES ",band," viewport=",root.size," n=",n," median_ms=",spans[n>>1]*.001,
+			" p95_ms=",spans[ceili(n*.95)-1]*.001," max_ms=",spans[-1]*.001," visit_peak_draws=",road_peak_draws)
 
 func watch():
 	var f=c.public.five_day; var store=c.five_day.fuel
@@ -85,11 +209,10 @@ func watch():
 				check(emitter.global_position.distance_to(p.camera.global_position)<2.4,"the clerk cuts through the water right beside the listener")
 			clips[line]=emitter.stream.resource_path.get_file()
 			heard[line]=src
-	if f.world.fuel.has("road"):
+	if road_only and f.world.fuel.has("road") and f.world.fuel.road.wave>=0.:
 		var apparition=c.five_day.air.other.stage
-		if is_instance_valid(apparition) and apparition.mounted and apparition.visible:
-			if apparition.procession.revealed==0 and apparition.visible_car: snap("first-cab")
-			if apparition.procession.revealed>=20: snap("all-cabs")
+		if is_instance_valid(apparition) and apparition.mounted and apparition.highway.is_visible_in_tree():
+			inspect_flank(apparition,f.event_seconds-f.world.fuel.road.wave)
 	if f.world.fuel.gate>.36 and f.world.fuel.gate<.8 and not shots.has("lever"):
 		if store.Shift.attendant(f):
 			check(p.arm_motion.work_grip(c)!=stage.slide_grip and not f.holds.has("isolate"),"the player never grabs the shop-operated lever")
@@ -263,6 +386,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		"empty":
 			if not check(c.aim()!="service_GasStation_Door_03" and not c.prompt.text.contains("开关门"),"no phantom door prompt over the bay"): return false
 			await step(36); await capture_endpoint("reply")
+			if DisplayServer.get_name()!="headless":
+				check(c.crosshair.is_visible_in_tree() and c.crosshair.modulate.a>.01,"the aiming dot is back on the street")
+				road_report()
 		"isolate":
 			if not check(not c.five_day.fuel.stage.dispatch.digits.visible and is_zero_approx(c.five_day.fuel.stage.mast.light_energy),"price and amber inspection light die together"): return false
 			if not check(c.public.five_day.world.fuel.gate>.99 and c.five_day.fuel.stage.handle.position.y<1.04,"the lever follows the actual closing gate"): return false
@@ -275,14 +401,30 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("kit")
 	return true
 
+func visit_road():
+	if not check(qa_timing=="realtime" and DisplayServer.get_name()!="headless","road sampling needs the real scheduler and viewport"): return
+	if not await drink_water(): return
+	for task in ["register","cart","empty"]:
+		if not await physical(task): return
+		if task!="register": await capture_endpoint("fuel-"+task)
+	var f=c.public.five_day
+	check(f.done.has("empty") and not f.done.has("manager") and not f.world.fuel.has("road") and not c.five_day.fuel.passage.inside(p.global_position),
+		"short visit ends on the street before reporting back")
+	check(heard.get("这儿漏了！来个人！")=="fuel_inspection" and clips.get(c.five_day.fuel.Shift.WAKE_LINE)=="bay00.wav","original call and distinct manager wake-up")
+
 func route():
 	if not check(current_endpoint()=="D2-03" and c.public.five_day.done.is_empty(),"actual post-laundry route save"): return
+	road_only=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="forecourt_return"
 	process_frame.connect(watch)
-	await super.route()
+	if DisplayServer.get_name()!="headless": RenderingServer.frame_post_draw.connect(observe_road)
+	if road_only: await visit_road()
+	else: await super.route()
+	if DisplayServer.get_name()!="headless": RenderingServer.frame_post_draw.disconnect(observe_road)
 	process_frame.disconnect(watch)
 	if not failures.is_empty(): return
 	if DisplayServer.get_name()!="headless":
 		check(shots.has("first-cab") and shots.has("all-cabs"),"saw the first cab and outward wave")
+	if road_only: return
 	check(shots.has("current"),"live socket before completion")
 	check(not choices and not popup,"no conversation selector or blocking equipment receipt")
 	check(heard.get("这儿漏了！来个人！")=="fuel_inspection" and clips.get(c.five_day.fuel.Shift.WAKE_LINE)=="bay00.wav","original call and distinct manager wake-up")
