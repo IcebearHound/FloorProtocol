@@ -150,6 +150,7 @@ if ($HotPaths) {
     Add-Check 'support_order' 'MOVING_JUMP checks=[1-9]\d* failures=0'
     # Verify the work we can skip without relying on machine-specific clocks.
     Add-Check 'script_reuse' 'SCRIPT_REUSE passes=2 failures=0'
+    Add-Check 'print_roll' 'PRINT_ROLL [1-9]\d* checks 0 failures'
     Add-Check 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
     Add-Check 'second_wind' 'SECOND_WIND [1-9]\d* checks 0 failures'
     Add-Check 'slat_record' 'SLAT_RECORD [1-9]\d* checks 0 failures'

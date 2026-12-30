@@ -7,10 +7,15 @@ var first=""
 var reviewed=false
 
 func image_at(site: String) -> bool:
-	await step(23)
+	await step(3)
 	var s=c.services
 	var printout=c.panel.get_parent().get_node_or_null("InspectionPrint")
 	var sensor=c.handbook.phone.camera_app
+	if not check(is_instance_valid(printout) and is_instance_valid(s.photo(site)),"print and evidence preview arrive together: "+site): return false
+	var deadline=Time.get_ticks_msec()+2000
+	while is_instance_valid(printout) and printout.developing and Time.get_ticks_msec()<deadline: await step()
+	if not check(is_instance_valid(printout) and not printout.developing and not sensor.pending_print.is_valid(),"both copies developed before confirmation: "+site): return false
+	await step(14)
 	print("PRINT ",site," evidence=",s.photos.get(site)," roll=",sensor.photos.size()," shown=",is_instance_valid(printout))
 	await capture_endpoint(site)
 	var picture=s.photo(site)

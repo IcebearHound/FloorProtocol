@@ -17,6 +17,9 @@ var photos={}
 class Negative extends RefCounted:
 	var picture: Image
 	var keys: Array
+	var sensor
+	var entry: Dictionary
+	var printout
 	var taken=Time.get_datetime_string_from_system()
 	var task=-1
 	var png=PackedByteArray()
@@ -178,30 +181,21 @@ func capture(keys: Array,detail: String=""):
 			" shadow=",view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,calls))
 	view.queue_free()
 	if session!=target_session or c.boot_generation!=target_session or album!=target_album: return
-	if detail.is_empty():
-		if shot and not shot.is_empty(): queue_photo(shot,keys)
-		trace.mark("queue")
+	if not shot or shot.is_empty():
+		if not detail.is_empty(): Exposure.new().develop(c,detail,shot,"没有拍到画面")
 		return
-	var png=shot.save_png_to_buffer() if shot and not shot.is_empty() else PackedByteArray()
-	var recorded=archive(png,keys,"现场近照",Time.get_datetime_string_from_system())
-	trace.mark("archive")
-	# The gallery copy is deletable and has a 60-photo limit. An inspector's
-	# evidence must survive both a full camera roll and a user deleting a copy.
-	var printout=Exposure.new()
-	var problem="没有拍到画面"
-	if shot and not shot.is_empty():
-		var sensor=c.handbook.phone.prepare_camera(c)
-		var error_text=sensor.store_picture(shot,Exposure.LABELS[detail])
-		trace.mark("roll")
-		problem="" if recorded else "仅存入相册，核验照片写入失败"
-		if not error_text.is_empty():
-			problem="相册已满，已存入记录与核验" if recorded and sensor.photos.size()>=60 else "仅存入记录与核验" if recorded else "保存失败，请检查磁盘空间"
-	printout.develop(c,detail,shot,problem)
+	queue_photo(shot,keys,detail)
+	trace.mark("queue")
 
-func queue_photo(shot: Image,keys: Array):
+func queue_photo(shot: Image,keys: Array,detail: String=""):
 	var job=Negative.new()
 	job.keys=keys
 	job.picture=shot
+	if not detail.is_empty():
+		job.sensor=c.handbook.phone.prepare_camera(c)
+		job.entry=job.sensor.begin_print(Exposure.LABELS[detail],collect_photos.bind(true))
+		job.printout=Exposure.new()
+		job.printout.develop(c,detail,shot,"")
 	job.task=WorkerThreadPool.add_task(job.encode.bind(shot.duplicate()),false,"Develop discovery photo")
 	if job.task<0: job.encode(shot)
 	negatives.append(job)
@@ -213,9 +207,21 @@ func collect_photos(wait: bool):
 		if job.task>=0 and not wait and not WorkerThreadPool.is_task_completed(job.task): return
 		var trace=preload("res://scripts/campaign/loading_trace.gd").new("evidence")
 		if job.task>=0: WorkerThreadPool.wait_for_task_completion(job.task)
-		archive(job.png,job.keys,"本机发现时视角",job.taken)
+		var closeup=not job.entry.is_empty()
+		var recorded=archive(job.png,job.keys,"现场近照" if closeup else "本机发现时视角",job.taken)
 		negatives.pop_front()
 		trace.mark("flush" if wait else "commit")
+		if closeup:
+			# One lossless encode, two independent files. Deleting or filling
+			# the camera roll must never take away the inspector's original.
+			var error=job.sensor.store_print(job.entry,job.png)
+			trace.mark("roll")
+			if is_instance_valid(job.printout):
+				var problem="" if recorded else "仅存入相册，核验照片写入失败"
+				if not error.is_empty():
+					problem="仅存入记录与核验" if recorded else "保存失败，请检查磁盘空间"
+					if recorded and error==job.sensor.ROLL_FULL: problem="相册已满，已存入记录与核验"
+				job.printout.finish(problem)
 
 func _exit_tree():
 	collect_photos(true)

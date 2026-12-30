@@ -8,6 +8,7 @@ var still: Texture2D
 var site: String
 var stamp: String
 var warning: String
+var developing=false
 var owner_view: WeakRef
 var session: int
 
@@ -35,6 +36,7 @@ func develop(c,key: String,picture: Image,problem: String):
 	site=LABELS[key]
 	stamp=c.handbook.phone.story_time()
 	warning=problem
+	developing=problem.is_empty()
 	still=ImageTexture.create_from_image(picture) if picture and not picture.is_empty() else null
 	mouse_filter=MOUSE_FILTER_IGNORE
 	c.panel.get_parent().add_child(self)
@@ -55,6 +57,11 @@ func develop(c,key: String,picture: Image,problem: String):
 	show_print.parallel().tween_property(self,"position",end+Vector2(17,-8),.26)
 	show_print.tween_callback(queue_free)
 
+func finish(problem: String):
+	developing=false
+	warning=problem
+	queue_redraw()
+
 func _process(_delta):
 	var c=owner_view.get_ref()
 	if not c or session!=c.boot_generation or c.game.ui_block or c.failure or c.panel.visible: queue_free()
@@ -70,6 +77,9 @@ func _draw():
 		draw_rect(Rect2(13,142,55,29),Color("131616d4"))
 		draw_string(Ink.INDEX,Vector2(20,164),stamp,HORIZONTAL_ALIGNMENT_LEFT,70,18,Color("ffcc90"))
 		draw_string(Ink.BODY,Vector2(12,206),site,HORIZONTAL_ALIGNMENT_LEFT,134,20,Color("252729"))
+		if developing:
+			draw_string(Ink.BODY,Vector2(181,205),"正在冲印…",HORIZONTAL_ALIGNMENT_RIGHT,115,17,Color("4a514e"))
+			return
 		draw_string(Ink.BODY,Vector2(181,205),"已存入相册",HORIZONTAL_ALIGNMENT_RIGHT,96,17,Color("245d52"))
 		draw_polyline(PackedVector2Array([Vector2(284,198),Vector2(289,203),Vector2(300,191)]),Color("245d52"),2.4,true)
 	else:

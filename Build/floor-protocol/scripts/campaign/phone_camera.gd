@@ -13,6 +13,7 @@ var busy=false
 var generation=0
 var album=""
 var photos=[]
+var pending_print: Callable
 var selected=""
 var clip=preload("res://scripts/campaign/phone_clip.gd").new()
 var latest_video=false
@@ -49,6 +50,7 @@ func _ready():
 	if DisplayServer.get_name()!="headless": RenderingServer.frame_pre_draw.connect(update_camera)
 
 func _exit_tree():
+	if pending_print.is_valid(): pending_print.call()
 	if RenderingServer.frame_pre_draw.is_connected(update_camera): RenderingServer.frame_pre_draw.disconnect(update_camera)
 	release_sensors()
 
@@ -64,6 +66,8 @@ static func album_path(view: Dictionary) -> String:
 	return "user://phone/"+str(view.get("evidence_album",view.get("seed",0)))
 
 func storage():
+	# A fresh gallery or a different save must see the previous roll complete.
+	if pending_print.is_valid(): pending_print.call()
 	var path=album_path(phone.c.public)
 	if album==path: return
 	stop(); album=path; photos=[]; selected=""; latest_video=false
@@ -554,22 +558,53 @@ func capture():
 		saved_flash.color.a=.58; saved_flash.create_tween().tween_property(saved_flash,"color:a",0.0,.18)
 	busy=false; finder.refresh()
 
-# A local picture, not proof for a host-side mission. Share the same limit,
-# index transaction and rollback for the phone shutter and received frames.
+const ROLL_FULL="相册已满，请先删除不需要的照片。"
+const SAVE_FAILED="照片保存失败，请检查磁盘空间。"
+
+# Capture metadata at shutter time. Never query the next scene's player
+# when a background print finishes.
+func picture_entry(lens: String,infrared: bool=false,magnification: float=1.0,frame: Array=[]) -> Dictionary:
+	var at=phone.c.game.local_player.global_position
+	var filename="IMG_%s_%s.png"%[int(Time.get_unix_time_from_system()),Time.get_ticks_msec()]
+	var entry={"file":filename,"day":phone.c.public.get("day",1),"time":phone.story_time(),"lens":lens,"thermal":infrared,"zoom":magnification,"position":[at.x,at.y,at.z]}
+	if not frame.is_empty():
+		entry.frame=frame
+		entry.scene=phone.c.public.get("stage","home")
+		entry.taken=int(Time.get_unix_time_from_system())
+	return entry
+
+# A local picture, not proof for a host-side mission.
 func store_picture(picture: Image,lens: String,infrared: bool=false,magnification: float=1.0,frame: Array=[]) -> String:
 	storage()
-	if photos.size()>=60: return "相册已满，请先删除不需要的照片。"
-	var filename="IMG_%s_%s.png"%[int(Time.get_unix_time_from_system()),Time.get_ticks_msec()]
-	if picture==null or picture.is_empty() or picture.save_png(album+"/"+filename)!=OK:
-		return "照片保存失败，请检查磁盘空间。"
-	var at=phone.c.game.local_player.global_position
-	photos.push_front({"file":filename,"day":phone.c.public.get("day",1),"time":phone.story_time(),"lens":lens,"thermal":infrared,"zoom":magnification,"position":[at.x,at.y,at.z]})
-	if not frame.is_empty():
-		photos.front().frame=frame
-		photos.front().scene=phone.c.public.get("stage","home")
-		photos.front().taken=int(Time.get_unix_time_from_system())
-	if save_index(): selected=filename; latest_video=false; return ""
-	photos.pop_front(); DirAccess.remove_absolute(album+"/"+filename)
+	if photos.size()>=60: return ROLL_FULL
+	if picture==null or picture.is_empty(): return SAVE_FAILED
+	var entry=picture_entry(lens,infrared,magnification,frame)
+	if picture.save_png(album+"/"+entry.file)!=OK: return SAVE_FAILED
+	return index_picture(entry)
+
+func begin_print(lens: String,finish: Callable) -> Dictionary:
+	storage()
+	pending_print=finish
+	return picture_entry(lens)
+
+func store_print(entry: Dictionary,png: PackedByteArray) -> String:
+	pending_print=Callable()
+	if photos.size()>=60: return ROLL_FULL
+	if png.is_empty(): return SAVE_FAILED
+	var path=album+"/"+entry.file
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	if not file: return SAVE_FAILED
+	file.store_buffer(png); file.flush()
+	var error=file.get_error(); file.close()
+	if error!=OK:
+		DirAccess.remove_absolute(path)
+		return SAVE_FAILED
+	return index_picture(entry)
+
+func index_picture(entry: Dictionary) -> String:
+	photos.push_front(entry)
+	if save_index(): selected=entry.file; latest_video=false; return ""
+	photos.pop_front(); DirAccess.remove_absolute(album+"/"+entry.file)
 	return "相册索引写入失败，照片未保存。"
 
 func save_index() -> bool:
