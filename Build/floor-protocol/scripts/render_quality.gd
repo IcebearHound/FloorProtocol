@@ -42,6 +42,10 @@ class Fsr2:
 		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 		var camera := Camera3D.new()
 		camera.cull_mask = 0
+		# Even a low preset can later enable SSAO. Request the extra depth
+		# format here, not on the first medium frame after the street is built.
+		camera.environment = Environment.new()
+		camera.environment.ssao_enabled = true
 		view.add_child(camera)
 		parent.add_child(view)
 		RenderingServer.frame_post_draw.connect(view.queue_free, CONNECT_ONE_SHOT)

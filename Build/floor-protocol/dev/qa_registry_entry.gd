@@ -594,6 +594,11 @@ func graphics_checks(c):
 			print("PRESET_FRAMES ",JSON.stringify({"tier":tier,"callback_ms":callback/1000.,
 				"frames":intervals.size(),"first_ms":intervals[0],"peak_ms":intervals.max(),
 				"peak_frame":intervals.find(intervals.max())+1,"pipeline_delta":delta}))
+			# Optional specializations can finish later. The controlled apartment
+			# must already have both depth formats when changing presets.
+			if forward:
+				check(delta.surface==0 and delta.draw==0,"no new surface or draw pipelines for preset "+str(tier))
+				check(intervals.max()<1000.,"no second-long frame during preset "+str(tier))
 		else:
 			while is_instance_valid(task) and not task.done: await process_frame
 		for i in 3: await process_frame
