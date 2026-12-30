@@ -10,6 +10,9 @@ var busy=false:
 var generation=0
 var resources={}
 var pending_requests={}
+# The save can bring a physically late page forward. The progress bar
+# follows this ticket's read positions, never the page's filename.
+var page_positions={}
 const ScriptBatch=preload("res://scripts/loading_scripts.gd")
 const Cache=preload("res://scripts/campaign/startup_scene_cache.gd")
 const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
@@ -1389,11 +1392,8 @@ func read_resources(paths: Array,ticket: int) -> bool:
 			trace.mark("request")
 			if error!=OK:
 				push_error("Resource request failed: "+asset+" code="+str(error)); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
-			var page_index=-1
-			var page_count=0
-			if runtime_ready and "/page_" in asset and resources.has(startup_package_path):
-				var pages=resources[startup_package_path].pages
-				page_index=pages.find(asset); page_count=pages.size()
+			var page_index=page_positions.get(asset,-1)
+			var page_count=page_positions.size()
 			var progress_log=Time.get_ticks_msec()
 			pending_requests[asset]=true
 			while true:
@@ -1521,7 +1521,11 @@ func prepare_neighborhood(ticket: int):
 		assembly_budget_start=Time.get_ticks_usec()
 		var order=package.read_order(entry_focus)
 		var page_paths=[]
-		for number in order: page_paths.append(package.pages[number])
+		page_positions.clear()
+		for number in order:
+			var path=package.pages[number]
+			page_positions[path]=page_paths.size()
+			page_paths.append(path)
 		var reader=package.page_reader(prepared_map)
 		var ahead=0
 		for page_index in page_paths.size():
@@ -1554,6 +1558,7 @@ func prepare_neighborhood(ticket: int):
 			if not await assemble_pieces(page,ticket,start+half,half,reader): return
 			if page_index%3==0 or page_index==page_paths.size()-1:
 				queue_surfaces()
+		page_positions.clear()
 	else:
 		assembly_budget_start=Time.get_ticks_usec()
 		if not await assemble_pieces(package,ticket,0.0,1.0): return
@@ -1795,6 +1800,7 @@ func relocate_prepared_map(result: Node3D):
 	if is_instance_valid(sensor): sensor.rebind_prepared_world(result)
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func discard_map():
+	page_positions.clear()
 	prepared_initial={}; activating_prepared=false
 	if is_instance_valid(prepared_map):
 		if is_instance_valid(game.campaign.handbook.phone.camera_app): game.campaign.handbook.phone.camera_app.discard_prepared(prepared_map)
