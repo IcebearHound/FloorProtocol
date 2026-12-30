@@ -273,11 +273,31 @@ func floor_in_section(at: Vector3,id: int):
 	var hit=g.get_world_3d().direct_space_state.intersect_ray(ray)
 	q.check(not hit.is_empty() and absf(hit.position.y-at.y)<.036 and hit.normal.y>.65,"real support on extended section "+str([id,at]))
 
+func check_surge(sheet,data: Array):
+	var bed=data[Mesh.ARRAY_VERTEX]
+	var lift=data[Mesh.ARRAY_TEX_UV2]
+	var profile=data[Mesh.ARRAY_COLOR]
+	var cols=Course.COLUMNS
+	var mid=cols>>1
+	var joined=true
+	var prior=Vector3.ZERO
+	for start in range(0,bed.size(),cols):
+		var i=start+mid
+		var top=bed[i]+Vector3(lift[i].x,lift[i].y,0.)
+		if start and (top.distance_to(prior)<.001 or top.y>prior.y+.001): joined=false
+		if profile[i].a<.99 or profile[start].a>.001 or profile[start+cols-1].a>.001: joined=false
+		prior=top
+	var material=sheet.material_override
+	var pool=material.get_shader_parameter("channel_m")
+	var rise=material.get_shader_parameter("bore_m")
+	q.check(joined and bed[0].distance_to(bed[cols-1])>2.,"flood spans the rails, banks stay grounded and the deep lip unfolds")
+	q.check(pool>Course.RISE and pool+rise>3.5*Course.RISE and sheet.extra_cull_margin>=pool+rise,"deep channel and rolling head have vertical clearance")
+
 func check_runoff(flow,id: int):
 	var here=d.spans.pieces[Vector2i(id,0)]
 	var below=d.spans.pieces[Vector2i(id,1)]
 	var sheet=here.get_node("Runoff")
-	q.check(d.spans.drift==null and sheet.is_visible_in_tree() and sheet.layers==Passage.view(id) and sheet.material_override==flow.skin,"only a surface on the active stair, no airborne spray")
+	q.check(d.spans.drift==null and sheet.is_visible_in_tree() and sheet.layers==Passage.view(id) and sheet.material_override==flow.skin,"only the connected flood on the active stair, no airborne spray")
 	var data=sheet.mesh.surface_get_arrays(0)
 	var points=data[Mesh.ARRAY_VERTEX]
 	var path=data[Mesh.ARRAY_TEX_UV]
@@ -306,9 +326,12 @@ func check_runoff(flow,id: int):
 			var lip=roundi(h)
 			if lip>0 and lip<12 and absf(h-lip)<.03 and absf(x-lip*.29-.018)<.002: risers[Vector2i(n,lip)]=true
 	q.check(continuous and steps.size()==12*flights and risers.size()==11*flights,"water touches every tread and riser and follows the apron")
+	check_surge(sheet,data)
+	var front=flow.skin.get_shader_parameter("front_m")
 	var before=flow.skin.get_shader_parameter("advance_m")
 	s.elapsed+=.21
 	d.folds.display(g,d)
+	q.check(flow.skin.get_shader_parameter("front_m")<front,"first flood front travels uphill")
 	q.check(flow.skin.get_shader_parameter("advance_m")>before and flow.skin.get_shader_parameter("volume")>.99,"sample offset moves crests toward smaller, higher stations")
 
 func continuations():
@@ -359,6 +382,7 @@ func continuations():
 		s.elapsed+=.52
 		d.folds.display(g,d)
 		q.check(is_equal_approx(held,flow.skin.get_shader_parameter("advance_m")) and flow.skin.get_shader_parameter("turbulence")<.01,"valve stops uphill travel on the steps")
+		q.check(flow.skin.get_shader_parameter("bore_m")==.0 and flow.skin.get_shader_parameter("channel_m")>Course.RISE,"shutoff flattens the wave without draining the stair")
 		var disk=s.duplicate(true)
 		Resume.resume(disk)
 		q.check(disk.imprints.water.stilled==w.touch and not w.has("restored"),"the valve closing time survives resume")

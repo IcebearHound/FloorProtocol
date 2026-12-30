@@ -122,9 +122,11 @@ func display(game,depth):
 		var at=depth.datums[b.flight].global_position
 		var main=b.flight==Walk.MAIN
 		var r=L.RETURNS[0] if main else L.STRAIGHTS[0]
-		var x=L.RUN*.5 if main else r.first+r.mid+L.RUN*1.5
-		var foot=L.corner(r,x,-1.5*L.HALF,-r.span*.5 if main else .0)
-		sound.play(game,b.extra+.26,"lung_wash",foot,-12.)
+		# The first surge breaks over the bottom two treads, not at
+		# the valve panel. Keep the handwheel and pipe cues separate.
+		var x=L.RUN/6. if main else r.first+r.mid+2.*L.RUN-L.RUN/6.
+		var foot=L.corner(r,x,-L.RISE+L.HALF/6.+Flow.CHANNEL_DEPTH,-r.span*.5 if main else .0)
+		sound.play(game,b.extra+.34,"lung_wash",foot,-8.)
 		sound.play(game,b.extra,"case_clasp",at,-7.)
 		sound.play(game,b.extra+.427,"step_wet",at-Vector3.UP,-6.)
 		sound.play(game,b.extra+1.217,"desk_knock",at,-9.)

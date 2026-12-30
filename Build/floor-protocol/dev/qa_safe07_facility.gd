@@ -342,6 +342,8 @@ func sightlines():
 		"valve_air":[Vector3(5.82,1.507,-17.84),Vector3(6.64,1.45,-17.53)],
 		"a_bend":[Vector3(4.371,1.53,-16.19),Vector3(5.786,.09,-17.677)],
 		"a_uphill":[Vector3(2.03,1.11,-18.44),Vector3(4.231,.044,-18.82)],
+		"west_break":[Vector3(-8.94,1.04,-21.82),Vector3(-7.37,.39,-22.)],
+		"west_surge":[Vector3(-8.94,1.04,-21.82),Vector3(-7.37,.39,-22.)],
 		"west_rise":[Vector3(-10.39,.91,-21.72),Vector3(-12.86,.037,-22.07)],
 		"west_held":[Vector3(-10.39,.91,-21.72),Vector3(-12.86,.037,-22.07)],
 		"west_drain":[Vector3(-10.39,.91,-21.72),Vector3(-12.86,.037,-22.07)],
@@ -367,6 +369,7 @@ func sightlines():
 	var lanes={
 		"backflow":Passage.MAIN,"drain_film":Passage.MAIN,"valve_air":Passage.MAIN,
 		"a_bend":Passage.MAIN,"a_uphill":Passage.MAIN,
+		"west_break":Passage.WEST,"west_surge":Passage.WEST,
 		"west_rise":Passage.WEST,"west_held":Passage.WEST,"west_drain":Passage.WEST,
 		"return_counter":Passage.RETURN,"return_run":Passage.RETURN,"staff":Passage.STAFF,
 		"depth":Passage.STAFF,"shadow":Passage.PRINT,"extra_shadow":Passage.PRINT
@@ -381,7 +384,10 @@ func sightlines():
 		if lanes.get(key,-1) in [Passage.MAIN,Passage.WEST]:
 			var leg=lanes[key]
 			game.state.imprints={"flight":leg}
-			preload("res://scripts/campaign/safe07_relief.gd").open(game.state.imprints,4,leg,game.state.elapsed-7.)
+			# Same low view, first with the bore at the foot, then under
+			# the near handrail. Catch a subsequent crest on the turn.
+			var age={"west_break":.46,"west_surge":.97,"a_bend":5.32}.get(key,7.)
+			preload("res://scripts/campaign/safe07_relief.gd").open(game.state.imprints,4,leg,game.state.elapsed-age)
 			var water=game.state.imprints.water
 			if key in ["west_held","west_drain"]:
 				water.stage=1

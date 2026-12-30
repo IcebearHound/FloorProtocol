@@ -1,38 +1,41 @@
 extends RefCounted
-## One connected skin follows the cut of check_flight, not the smooth
-## collision ramp. See Tools/game/last_service/stairwell.py:flight.
+## VERTEX is the wetted bed of check_flight (stairwell.py:flight).
+## UV2 unfolds that bed to the free surface of a deep, continuous stream.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const W=preload("res://scripts/campaign/safe07_walk.gd")
 const GOING=L.RUN/L.TREADS
 const RISE=L.HALF/L.TREADS
 const LIP=.018
 const MARGIN=.074
-const HALF_WIDTH=.83
-const COLUMNS=19
+const HALF_WIDTH=1.072
+const COLUMNS=29
 var points=PackedVector3Array()
 var normals=PackedVector3Array()
 var uv=PackedVector2Array()
-var across=PackedVector2Array()
-var crests=PackedColorArray()
+var unfold=PackedVector2Array()
+var section=PackedColorArray()
 var indices=PackedInt32Array()
 var previous=Vector3.ZERO
 var length_m=.0
+var foot_m=.0
 var end_index=0
 
-# UV.y increases DOWNHILL, measured along the folded skin. The shader
-# samples ahead of the current point to carry the water back uphill.
-func row(center: Vector3,out: Vector3,side: Vector3,crest:=.0):
+# UV.y measures the longer, folded route downhill. The last samples on
+# each bank stay on the concrete, closing the sides under the guardrails.
+func row(center: Vector3,out: Vector3,side: Vector3,crest:=.0,width:=HALF_WIDTH):
 	var first=points.size()
 	var sample=center+out*.018
 	if first: length_m+=previous.distance_to(sample)
 	previous=sample
 	for j in COLUMNS:
-		var offset=HALF_WIDTH*(2.*j/(COLUMNS-1)-1.)
+		var u=2.*j/(COLUMNS-1)-1.
+		var offset=width*u*(1.15-.15*u*u)
+		var lift=1.-smoothstep(.875,1.,absf(u))
 		points.append(center+side*offset)
 		normals.append(out)
 		uv.append(Vector2(offset,length_m))
-		across.append(Vector2(side.x,side.z))
-		crests.append(Color(crest,.0,.0,1.))
+		unfold.append(Vector2.ZERO)
+		section.append(Color(crest,.5+.5*side.x,.5+.5*side.z,lift))
 		if first and j>0:
 			var a=first+j-COLUMNS-1
 			var b=a+COLUMNS
@@ -40,6 +43,8 @@ func row(center: Vector3,out: Vector3,side: Vector3,crest:=.0):
 			indices.append(a+1); indices.append(b); indices.append(b+1)
 
 func flight(top: Vector3,down: Vector3):
+	var first=points.size()
+	var start_m=length_m
 	var side=down.cross(Vector3.UP)
 	# The factory model puts half a riser at both thresholds. On every
 	# full tread the nose projects 18 mm beyond the concrete riser.
@@ -50,8 +55,7 @@ func flight(top: Vector3,down: Vector3):
 		if i>0:
 			for k in 3:
 				row(edge-down*(.18-.062*k),Vector3.UP,side,.08+.12*k)
-		# Separate rim normals open into a rounded sheet in the vertex
-		# shader. The concave foot rejoins the next horizontal surface.
+		# Rim normals only round the shallow leading edge and last runoff.
 		for k in 4:
 			var a=PI*k/6.
 			row(edge,Vector3.UP*cos(a)+down*sin(a),side,.92)
@@ -60,14 +64,28 @@ func flight(top: Vector3,down: Vector3):
 		row(base+(Vector3.UP+down)*.014,(Vector3.UP+down).normalized(),side,.65)
 		row(base+down*.042,Vector3.UP,side,.34)
 
+	# Spread even the coincident lip vertices over the run in arc-length
+	# order. This lets a crest span several steps without inflating the
+	# risers into each other. Both flights run along X; the aprons stay flat.
+	var entry=top-down*MARGIN
+	var exit_point=top+down*(L.RUN+MARGIN)-Vector3.UP*L.HALF
+	foot_m=length_m+previous.distance_to(exit_point+Vector3.UP*.018)
+	for i in range(first,points.size(),COLUMNS):
+		var t=(uv[i].y-start_m)/(foot_m-start_m)
+		var delta=entry.lerp(exit_point,t)-points[i]
+		for j in COLUMNS: unfold[i+j]=Vector2(delta.x,delta.y)
+
 func bend(center: Vector3,down: Vector3,radius: float):
 	# A flattened U leaves the full divider and the end wall dry. At the
 	# far tangent the lateral axis is reversed, just like the next run.
 	var side=down.cross(Vector3.UP)
-	for j in range(1,33):
-		var angle=j*PI/32.
+	for j in range(1,49):
+		var angle=j*PI/48.
 		var point=center+down*(.84*sin(angle))+side*(radius*cos(angle))
-		row(point,Vector3.UP,down*sin(angle)+side*cos(angle))
+		# Concentric ellipses: let the entire width through at both ends
+		# without inverting the inner bank where the turn is tightest.
+		var bank=down*(.735*sin(angle))+side*(HALF_WIDTH*cos(angle))
+		row(point,Vector3.UP,bank.normalized(),.0,bank.length())
 
 func build(id: int):
 	var east=Vector3.RIGHT
@@ -95,17 +113,28 @@ func build(id: int):
 			row(foot+east*lerpf(MARGIN,r.mid-MARGIN,j/16.),Vector3.UP,Vector3.BACK)
 			if j==5: end_index=indices.size()
 
-# The surveyed exit has no further turn. Reuse the exact same vertices
-# up to its threshold and omit the rest of the landing there.
-func mesh(last: bool) -> ArrayMesh:
+# Only the two public thresholds run out onto dry stone. Never taper at
+# an internal landing or at the joint with another repeating span.
+func mesh(last: bool,first:=false) -> ArrayMesh:
+	var triangles=indices.slice(0,end_index) if last else indices
+	var profile=section
+	if first or last:
+		profile=section.duplicate()
+		var limit=uv[triangles[-1]].y
+		for i in profile.size():
+			var scale=smoothstep(.0,.73,uv[i].y) if first else 1.
+			if last: scale*=smoothstep(.0,.73,limit-uv[i].y)
+			var c=profile[i]
+			c.a*=scale
+			profile[i]=c
 	var data=[]
 	data.resize(Mesh.ARRAY_MAX)
 	data[Mesh.ARRAY_VERTEX]=points
 	data[Mesh.ARRAY_NORMAL]=normals
 	data[Mesh.ARRAY_TEX_UV]=uv
-	data[Mesh.ARRAY_TEX_UV2]=across
-	data[Mesh.ARRAY_COLOR]=crests
-	data[Mesh.ARRAY_INDEX]=indices.slice(0,end_index) if last else indices
+	data[Mesh.ARRAY_TEX_UV2]=unfold
+	data[Mesh.ARRAY_COLOR]=profile
+	data[Mesh.ARRAY_INDEX]=triangles
 	var result=ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
 	return result
