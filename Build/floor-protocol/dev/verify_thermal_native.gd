@@ -28,6 +28,17 @@ func run():
 		game.pointer=preload("res://dev/pointer_benchmark_input.gd").new(); game.pointer.setup(game)
 		game.campaign.model.save_path="user://qa-thermal-reopen.json"
 		ok=await verify_maps(game.campaign_loading)
+		if ok and "--prepare-materials" in OS.get_cmdline_user_args():
+			# A static thermal check never equips the player, constructs the
+			# fixtures or selects their samplers. Exercise the actual entry path
+			# in this same isolated profile, after both maps passed inspection.
+			var entry=game.campaign_loading
+			await entry.begin()
+			if game.phase!="playing" or not game.campaign.active or game.campaign.map_kind!="home" or entry.busy or not is_instance_valid(game.local_player):
+				ok=reject("Could not prepare residential materials")
+			else:
+				await RenderingServer.frame_post_draw
+				print("STARTUP_MATERIALS_READY renderer=",RenderingServer.get_current_rendering_method())
 	else: push_error("Fresh process never reached game boot")
 	var loading=game.campaign_loading
 	game.return_menu()

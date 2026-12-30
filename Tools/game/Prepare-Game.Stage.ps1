@@ -2,12 +2,12 @@
 # explicit -Godot, an automated check, preparation or a release export.
 function Get-PreviewEditor([switch]$Check) {
     $tools = Join-Path $PSScriptRoot '../../Build/tools'
-    $editor = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp11/windows-editor/godot.windows.editor.x86_64.exe'
+    $editor = Join-Path $tools 'godot-4.9-dev-1d0a6fe97-fp12/windows-editor/godot.windows.editor.x86_64.exe'
     if (!$Check -and !(Test-Path -LiteralPath $editor -PathType Leaf)) {
-        foreach ($generation in 10,9,8,7,6) {
+        foreach ($generation in 11,10,9,8,7,6) {
             $prior = Join-Path $tools "godot-4.9-dev-1d0a6fe97-fp$generation/windows-editor/godot.windows.editor.x86_64.exe"
             if (Test-Path -LiteralPath $prior -PathType Leaf) {
-                Write-Warning "Preview only: FP$generation lacks the FP11 loading optimizations. See Tools/game/GodotDevelopment.md."
+                Write-Warning "Preview only: FP$generation lacks the FP12 loading optimizations. See Tools/game/GodotDevelopment.md."
                 return $prior
             }
         }
@@ -258,7 +258,44 @@ function Invoke-StagedReleaseProbe(
     }
 }
 
-function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$Template,[string[]]$ForwardArgs=@()) {
+# Read only Godot shader containers emitted by this run of the native
+# template. A driver's pipeline cache is device-specific and never exported.
+function Save-PreparedShaders([string]$Profile,[string]$Destination) {
+    $paths=[Collections.Generic.List[string]]::new()
+    $pattern='/shader_cache/((SceneForwardClusteredShaderRD|CanvasShaderRD|SkyShaderRD)/[a-f0-9]{64}/[a-f0-9]{40}\.vulkan\.cache)$'
+    foreach ($file in Get-ChildItem -LiteralPath $Profile -Recurse -File -Filter '*.vulkan.cache') {
+        if ($file.FullName.Replace('\','/') -cnotmatch $pattern) { continue }
+        $entry=$Matches[1]
+        $reader=[IO.BinaryReader]::new($file.OpenRead())
+        try {
+            # ShaderRD v4: GDSC, version, variant count; disabled variants
+            # have length 0. Nonempty variants are GRSC containers.
+            if ($reader.ReadUInt32() -ne 0x43534447 -or $reader.ReadUInt32() -ne 4) { throw "Not a Godot shader: $entry" }
+            $count=$reader.ReadUInt32()
+            $found=$false
+            for ($i=0; $i -lt $count; $i++) {
+                $size=$reader.ReadUInt32()
+                if (!$size) { continue }
+                if ($size -lt 4 -or $reader.ReadUInt32() -ne 0x43535247) { throw "Invalid shader variant: $entry" }
+                $reader.BaseStream.Position += $size-4
+                $found=$true
+            }
+            if (!$found -or $reader.BaseStream.Position -ne $file.Length) { throw "Incomplete shader: $entry" }
+        } finally { $reader.Dispose() }
+        $out=Join-Path $Destination $entry
+        $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
+        [IO.File]::Copy($file.FullName,$out,$false)
+        $paths.Add($entry)
+    }
+    foreach ($type in 'SceneForwardClusteredShaderRD','CanvasShaderRD','SkyShaderRD') {
+        if (!($paths -clike "$type/*")) { throw "No Vulkan shader prepared for $type." }
+    }
+    $paths.Sort([StringComparer]::Ordinal)
+    [IO.File]::WriteAllLines((Join-Path $Destination 'file_cache'),$paths,[Text.Encoding]::ASCII)
+    Write-Host "Prepared $($paths.Count) runtime Vulkan shaders for export."
+}
+
+function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$Template,[string[]]$ForwardArgs=@(),[string]$MaterialShaders) {
     foreach ($renderer in 'forward_plus','gl_compatibility') {
         $native=@('--rendering-method',$renderer,'--audio-driver','Dummy','--unfocusable','--windowed','--resolution','640x400','--position','-12000,-12000')
         if ($renderer -eq 'forward_plus') { $native += $ForwardArgs }
@@ -271,7 +308,19 @@ function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$
         if (Test-Path -LiteralPath $destination) { throw "Private stage contained an unexpected thermal at $destination" }
         Move-Item -LiteralPath $candidate -Destination $destination
         if ($Template) {
-            Invoke-StagedReleaseProbe $Stage "reopen-$renderer" FloorThermalReopenProbe ($native+@('--','--release-template')) ("(?s)THERMAL_REOPEN_ENTRY template_release=true.*THERMAL_REOPEN_COMPLETE renderer=$renderer maps=\d+ result=0")
+            $probeArgs=$native
+            $userArgs=@('--','--release-template')
+            $marker="(?s)THERMAL_REOPEN_ENTRY template_release=true.*THERMAL_REOPEN_COMPLETE renderer=$renderer maps=\d+ result=0"
+            $collect=$MaterialShaders -and $renderer -eq 'forward_plus'
+            if ($collect) {
+                $probeArgs+=@('--rendering-driver','vulkan')
+                $userArgs+=@('--five-day-dev','--development','--prepare-materials')
+                $marker+=".*STARTUP_MATERIALS_READY renderer=$renderer"
+            }
+            Invoke-StagedReleaseProbe $Stage "reopen-$renderer" FloorThermalReopenProbe ($probeArgs+$userArgs) $marker
+            if ($collect) {
+                Save-PreparedShaders (Join-Path $profileRoot "reopen-$renderer/appdata") $MaterialShaders
+            }
         }
     }
     Invoke-Preparation 'verify' (@('--rendering-method','forward_plus','--audio-driver','Dummy','--unfocusable') + $ForwardArgs + @('--script','res://dev/verify_prepared_resources.gd')) 'PREPARED_RESOURCES_VERIFIED failures=0' $Stage.Project $Godot

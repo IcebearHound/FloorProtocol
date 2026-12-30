@@ -69,7 +69,12 @@ try {
     Wait-EngineFence
     $textures=Get-ReleaseTextures $ProjectRoot
     $profileRoot=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-'+[guid]::NewGuid().ToString('N'))
-    try { Invoke-Preparation 'import' @('--headless','--editor','--import') '' }
+    try {
+        Invoke-Preparation 'import' @('--headless','--editor','--import') ''
+        # Import does not open the user's last scene tabs. Check the actual
+        # game entry even on a clean checkout with no editor layout.
+        Invoke-Preparation 'entry' @('--headless','--check-only','--script','res://scripts/game.gd') ''
+    }
     finally {
         try { Assert-ReleaseTextures $textures }
         finally { Remove-PreparationTemp $profileRoot }

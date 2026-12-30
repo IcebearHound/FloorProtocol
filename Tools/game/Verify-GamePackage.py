@@ -125,6 +125,18 @@ def check_player_files(entries, project=None):
     return pages
 
 
+def check_prepared_shaders(entries, root):
+    """Require the baked names even when the standard scan handled some of them."""
+    paths = (root / 'file_cache').read_text(encoding='ascii').splitlines()
+    if not paths or len(paths) != len(set(paths)):
+        raise ValueError('Missing or duplicate prepared shader entries')
+    expected = {f'.godot/shader_cache/{name}' for name in paths}
+    missing = expected - entries
+    if missing:
+        raise ValueError(f'Export lost {len(missing)} prepared Vulkan shaders, e.g. {min(missing)}')
+    return len(paths)
+
+
 def check_installed(package, features, pages, version=None):
     """Check a transferred release against the inventory created after playtesting."""
     root = package.resolve().parent
@@ -169,8 +181,11 @@ if __name__ == '__main__':
     parser.add_argument('package', type=Path)
     parser.add_argument('--expected-feature', required=True)
     parser.add_argument('--player-files', type=Path, metavar='PROJECT')
+    parser.add_argument('--prepared-shaders', type=Path, metavar='DIRECTORY')
     parser.add_argument('--installed', action='store_true', help='Check the extracted player against build-manifest.json')
     args = parser.parse_args()
+    if args.prepared_shaders and not args.player_files:
+        parser.error('--prepared-shaders requires --player-files')
     names = set() if args.player_files or args.installed else None
     actual, version = packed_identity(args.package, entries=names)
     if args.expected_feature not in actual:
@@ -178,6 +193,8 @@ if __name__ == '__main__':
     result = {'package': str(args.package), 'exportedFeatures': actual, 'passed': True}
     if names is not None:
         result['startupAssets'] = check_player_files(names, args.player_files)
+    if args.prepared_shaders:
+        result['preparedShaders'] = check_prepared_shaders(names, args.prepared_shaders)
     if args.installed:
         result['installation'] = check_installed(args.package, actual, result['startupAssets'], version)
     print(json.dumps(result))

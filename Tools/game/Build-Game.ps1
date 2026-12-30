@@ -4,7 +4,7 @@ param(
     [string]$ExportPreset = 'Five Day Original v6 Preview',
     [string]$Python = 'python',
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp11/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp12/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$ReleaseBundle,
     [ValidateRange(0,2147483647)][int]$GpuIndex,
     [scriptblock]$WaitForTemplate,
@@ -37,46 +37,56 @@ if ($ReleaseBundle) {
     $prepare.ReleaseTextures = Get-ReleaseTextures $ProjectRoot
 }
 if ($PSBoundParameters.ContainsKey('GpuIndex')) { $prepare.GpuIndex = $GpuIndex }
-& (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot @prepare
-# Prepare-Game only retires the previous pages after the new pair works.
-# A clean workspace can be reused for a retry. Mixed directories are never
-# removed here or silently bundled by the all-resources export.
+$shaderArgs = @()
 if ($ReleaseBundle) {
-    $pageSets = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'assets/prepared') -Directory -Filter 'startup_*_pages_*' -Force)
-    if ($pageSets.Count -ne 2) { throw 'Unexpected old or mixed startup pages. Inspect assets/prepared before export.' }
-    foreach ($renderer in 'forward_plus','gl_compatibility') {
-        $current = @($pageSets | Where-Object Name -Match ("^startup_" + $renderer + "_pages_[0-9]+_[0-9]+$"))
-        if ($current.Count -ne 1 -or ($current[0].Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "No single local startup page set for $renderer."
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))
+    $prepare.MaterialShaders = (New-Item -ItemType Directory -Path $folder).FullName
+    $shaderArgs = @('--', "--prepared-shaders=$($prepare.MaterialShaders)")
+}
+try {
+    & (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot @prepare
+    # Prepare-Game only retires the previous pages after the new pair works.
+    # A clean workspace can be reused for a retry. Mixed directories are never
+    # removed here or silently bundled by the all-resources export.
+    if ($ReleaseBundle) {
+        $pageSets = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'assets/prepared') -Directory -Filter 'startup_*_pages_*' -Force)
+        if ($pageSets.Count -ne 2) { throw 'Unexpected old or mixed startup pages. Inspect assets/prepared before export.' }
+        foreach ($renderer in 'forward_plus','gl_compatibility') {
+            $current = @($pageSets | Where-Object Name -Match ("^startup_" + $renderer + "_pages_[0-9]+_[0-9]+$"))
+            if ($current.Count -ne 1 -or ($current[0].Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "No single local startup page set for $renderer."
+            }
         }
     }
-}
-[IO.Directory]::CreateDirectory($outputDir) | Out-Null
-# The shader baker needs a rendering device; --headless silently skips it.
-$display = @('--headless')
-if ($ReleaseBundle) {
-    $display = @('--rendering-method','forward_plus','--rendering-driver','vulkan',
-                 '--audio-driver','Dummy','--unfocusable','--minimized')
-    if ($prepare.ContainsKey('GpuIndex')) { $display += @('--gpu-index',[string]$GpuIndex) }
-}
-# A rendering or script error can still produce a PCK and exit code 0.
-$exportErrors = 0
-try {
-    & $Godot @display --path $ProjectRoot --export-release $ExportPreset $OutputExecutable 2>&1 | ForEach-Object {
-        if ("$_" -match 'ERROR:|leaked at exit') { $exportErrors++ }
-        $_
+    [IO.Directory]::CreateDirectory($outputDir) | Out-Null
+    # The shader baker needs a rendering device; --headless silently skips it.
+    $display = @('--headless')
+    if ($ReleaseBundle) {
+        $display = @('--rendering-method','forward_plus','--rendering-driver','vulkan',
+                     '--audio-driver','Dummy','--unfocusable','--minimized')
+        if ($prepare.ContainsKey('GpuIndex')) { $display += @('--gpu-index',[string]$GpuIndex) }
+    }
+    # A rendering or script error can still produce a PCK and exit code 0.
+    $exportErrors = 0
+    try {
+        & $Godot @display --path $ProjectRoot --export-release $ExportPreset $OutputExecutable @shaderArgs 2>&1 | ForEach-Object {
+            if ("$_" -match 'ERROR:|leaked at exit') { $exportErrors++ }
+            $_
+        }
+    } finally {
+        if ($ReleaseBundle) { Assert-ReleaseTextures $prepare.ReleaseTextures }
+    }
+    if ($LASTEXITCODE -ne 0 -or $exportErrors) {
+        throw "Game export failed (exit $LASTEXITCODE, $exportErrors engine errors)."
+    }
+    if ($ExportPreset -eq 'Five Day Original v6 Preview') {
+        $checks = @('--expected-feature','five-day-original-v6-preview')
+        if ($ReleaseBundle) { $checks += @('--player-files', $ProjectRoot, '--prepared-shaders', $prepare.MaterialShaders) }
+        & $Python (Join-Path $PSScriptRoot 'Verify-GamePackage.py') ([IO.Path]::ChangeExtension($OutputExecutable, '.pck')) @checks
+        if ($LASTEXITCODE -ne 0) { throw 'Exported campaign could not be verified.' }
     }
 } finally {
-    if ($ReleaseBundle) { Assert-ReleaseTextures $prepare.ReleaseTextures }
-}
-if ($LASTEXITCODE -ne 0 -or $exportErrors) {
-    throw "Game export failed (exit $LASTEXITCODE, $exportErrors engine errors)."
-}
-if ($ExportPreset -eq 'Five Day Original v6 Preview') {
-    $checks = @('--expected-feature','five-day-original-v6-preview')
-    if ($ReleaseBundle) { $checks += @('--player-files', $ProjectRoot) }
-    & $Python (Join-Path $PSScriptRoot 'Verify-GamePackage.py') ([IO.Path]::ChangeExtension($OutputExecutable, '.pck')) @checks
-    if ($LASTEXITCODE -ne 0) { throw 'Exported campaign could not be verified.' }
+    if ($ReleaseBundle) { Remove-PreparationTemp $prepare.MaterialShaders }
 }
 if ($ReleaseBundle) {
     $pe = [Diagnostics.FileVersionInfo]::GetVersionInfo($OutputExecutable)

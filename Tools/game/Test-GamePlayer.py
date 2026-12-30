@@ -69,7 +69,7 @@ FIXTURE = re.compile(r"""["'](?:res://dev/|\./)([a-zA-Z0-9_]+\.gd)["']""")
 BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandlerException)|'
                  r'leaked at exit|resources still in use at exit|RID allocations', re.M)
 DIRECT = 'boot'
-CASES = {'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
+CASES = {'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
          'laundry': 'second_stride', 'laundrycrew': 'personal_kit_relay',
@@ -244,15 +244,15 @@ def arguments(options, log, side):
     # whole street twice on a single laptop adapter. Keep separate profiles,
     # identical match settings and the normal arrival deadlines.
     adapter = options.guest_gpu if side == 'guest' and options.guest_gpu is not None else options.gpu
-    offline_mapping = options.case == 'tunnel' or (options.case == 'mapping' and not options.captures)
+    offline_mapping = options.case in ('tunnel', 'readers') or (options.case == 'mapping' and not options.captures)
     if offline_mapping or side == 'third' or (side == 'host' and options.headless_host):
         args += ['--headless']
     elif adapter is not None:
         args += ['--gpu-index', str(adapter)]
     if options.case in (DIRECT, 'tunnel'):
         return args
-    if options.case == 'entry':
-        args += ['--verbose']  # Report the actual PSO cache size at startup.
+    if options.case in ('entry', 'readers'):
+        args += ['--verbose']  # PSO size at startup or idle reader count at remount.
     args += ['--', '--skip-helper-digest']
     if options.case != 'route':
         args += ['--development', '--five-day-dev', '--prepared']
@@ -305,6 +305,9 @@ def validate(options, side, code, log, folder, sent):
                 and 'INBREATH_FAIL' not in log)
     if options.case == 'tunnel':
         return bool(re.search(r'^SAKURA_FRP [1-9]\d* checks; failures=0\b', log, re.M))
+    if options.case == 'readers':
+        return ('Released 8 idle main PCK readers' in log
+                and bool(re.search(r'^PACK_READERS pairs=[1-9]\d* remounted=true\s*$', log, re.M)))
     if options.case == 'mapping':
         return bool(re.search(r'^RELAY_END side=host checks=[1-9]\d* failures=0\b', log, re.M))
     if side != 'run':

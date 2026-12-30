@@ -51,6 +51,38 @@ function New-TestFolder {
     $path=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))
     return [IO.Directory]::CreateDirectory($path).FullName
 }
+# Only portable containers from the isolated template probe may reach the
+# shader baker. Exercise the same filter against driver and broken data.
+& {
+    $temp=New-TestFolder
+    try {
+        $profile=Join-Path $temp 'profile'
+        $dest=Join-Path $temp 'prepared'
+        $key=('a'*64)+'/'+('0'*40)+'.vulkan.cache'
+        $allowed='SceneForwardClusteredShaderRD','CanvasShaderRD','SkyShaderRD'
+        $shader=[byte[]](71,68,83,67,4,0,0,0,2,0,0,0,0,0,0,0,5,0,0,0,71,82,83,67,7)
+        foreach ($entry in @(($allowed+'UnknownShaderRD') | ForEach-Object { "shader_cache/$_/$key" })+@(
+            "other/CanvasShaderRD/$key","shader_cache/CanvasShaderRD/bad/$key","vulkan/pipelines.vulkan.cache"
+        )) {
+            $path=Join-Path $profile $entry
+            $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
+            [IO.File]::WriteAllBytes($path,$shader)
+        }
+        Save-PreparedShaders $profile $dest
+        $manifest=Get-Content -LiteralPath (Join-Path $dest 'file_cache')
+        if ($manifest.Count -ne 3 -or @(Get-ChildItem $dest -File -Recurse).Count -ne 4) { throw 'Nonportable shader copied' }
+        foreach ($type in $allowed) {
+            if ($manifest -cnotcontains "$type/$key") { throw "Missing shader: $type" }
+        }
+        [IO.File]::WriteAllBytes((Join-Path $profile "shader_cache/SkyShaderRD/$key"),$shader[0..23])
+        try {
+            Save-PreparedShaders $profile (Join-Path $temp 'invalid')
+            throw 'Accepted incomplete variant'
+        } catch {
+            if ($_.Exception.Message -notlike 'Incomplete shader:*') { throw }
+        }
+    } finally { Remove-PreparationTemp $temp }
+}
 # A plain local snapshot must not change when the original is edited.
 # Run a stub probe in the snapshot and check cleanup on a failed reopen.
 & {

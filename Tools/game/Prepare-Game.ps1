@@ -1,14 +1,15 @@
 [CmdletBinding()]
 param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp11/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp12/windows-editor/godot.windows.editor.x86_64.exe'),
     [string]$ReleaseTemplate,
     [ValidateRange(0,2147483647)][int]$GpuIndex,
     [hashtable]$ReleaseTextures,
     [ValidateNotNullOrEmpty()][string]$ExportPreset,
     [string]$ReleaseVersion,
     [scriptblock]$WaitForTemplate,
-    [switch]$CopyStageInputs
+    [switch]$CopyStageInputs,
+    [string]$MaterialShaders
 )
 $ErrorActionPreference = 'Stop'
 if ($WaitForTemplate -and !$ExportPreset) { throw 'Waiting for a template requires an export preset.' }
@@ -24,6 +25,7 @@ $profileRoot=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-'
 
 $forwardArgs = @()
 if ($PSBoundParameters.ContainsKey('GpuIndex')) { $forwardArgs = @('--gpu-index',[string]$GpuIndex) }
+if ($MaterialShaders -and !$ExportPreset -and !$ReleaseTemplate) { throw 'Material preparation requires a release template.' }
 $stage=$null
 try {
     try { Invoke-Preparation 'import' @('--headless','--editor','--import') '' }
@@ -52,7 +54,7 @@ try {
         Initialize-ReleaseProbe $stage $ReleaseTemplate
         Invoke-StagedReleaseProbe $stage 'release-template-identity' FloorReleaseIdentityProbe @('--headless','--quit-after','8') 'RELEASE_TEMPLATE_IDENTITY template_release=true'
     }
-    Invoke-MatchedPreparedAssets $stage $Godot $ReleaseTemplate -ForwardArgs $forwardArgs
+    Invoke-MatchedPreparedAssets $stage $Godot $ReleaseTemplate -ForwardArgs $forwardArgs -MaterialShaders $MaterialShaders
     Wait-EngineFence
     $out=Join-Path $ProjectRoot 'assets/prepared'
     $oldPages=@(Get-ChildItem -LiteralPath $out -Directory -Force | Where-Object Name -Match '^startup_(forward_plus|gl_compatibility)_pages_\d+_\d+$' | ForEach-Object Name)
