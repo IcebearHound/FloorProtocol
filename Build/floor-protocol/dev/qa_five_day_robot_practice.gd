@@ -51,6 +51,40 @@ func hold_fixture(key: String,station: String):
 	await frames()
 	check(preload("res://scripts/campaign/physical_items.gd").held(c,1,key),"host has the collected device in hand: "+key)
 
+func check_dock_power(prep: Dictionary):
+	var data=c.model.data
+	var device=data.spiderbot
+	var before=prep.backup_seconds
+	device.battery=0.; prep.backup_connected=false; c.public=c.model.public_view()
+	for i in 15:
+		c.spiderbot.tick(1./60.)
+		await physics_frame
+	check(c.spiderbot.dock_contact(device) and device.battery==0. and prep.backup_seconds==before,"a parked robot cannot draw from a disconnected reserve")
+	check("断电" in c.five_day.preparation.robot.dock_hint(),"an unpowered dock does not promise charging")
+	prep.backup_connected=true; prep.backup_seconds=.01
+	c.spiderbot.tick(.1)
+	check(is_equal_approx(device.battery,.15) and prep.backup_seconds==0.,"last fraction of backup supplies only the charge it pays for")
+	c.spiderbot.tick(.1)
+	check(is_equal_approx(device.battery,.15),"an exhausted reserve stops charging even before the next public snapshot")
+	device.battery=0.
+	data.supplies.battery+=1
+	preload("res://scripts/campaign/physical_items.gd").reconcile(c,1)
+	c.public=c.model.public_view()
+	var supply=c.five_day.preparation
+	var count=supply.cells()
+	check(supply.replace_cell("spiderbot") and device.battery==60. and supply.cells()==count-1,"nearby battery swap revives a flat robot at the cost of one personal cell")
+	prep.backup_seconds=before
+	device.battery=99.7
+	c.spiderbot.tick(.2)
+	check(is_equal_approx(device.battery,100.) and is_equal_approx(before-prep.backup_seconds,.02),"only the missing fraction is billed at full charge")
+	var remaining=prep.backup_seconds
+	c.spiderbot.tick(.2)
+	check(prep.backup_seconds==remaining,"a full robot puts no load on the reserve")
+	data.power=80.; device.battery=99.7
+	c.spiderbot.tick(.2)
+	check(device.battery==100. and prep.backup_seconds==remaining,"daytime mains restores charge without spending backup")
+	data.power=0; c.public=c.model.public_view()
+
 func run():
 	root.unfocusable=true
 	game=preload("res://dev/qa_isolated_game.gd").new(); root.add_child(game); await frames(); c=game.campaign
@@ -86,6 +120,7 @@ func run():
 	if c.model.data.spiderbot.packed: print("DOCK_DIAG ",c.notice.text); quit(1); return
 	check(bot.position.distance_to(practice.DOCK)<.1 and c.spiderbot.dock().distance_to(practice.DOCK)<.1,"marker and real deployed chassis use downstairs garage")
 	check(c.map.get_node("Buildings/HouseA/Gameplay/Dock").global_position.distance_to(c.ORIGIN+practice.DOCK)<.1,"rendered native charging cradle moved with marker")
+	await check_dock_power(s)
 	game.pointer.focused=true; c.spiderbot.transact(1,"connect",""); c.handbook.open("spiderbot",false)
 	check(c.spiderbot.controls(1),"native authenticated controller connects")
 	var lens=c.spiderbot.console

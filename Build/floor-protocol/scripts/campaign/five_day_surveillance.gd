@@ -296,7 +296,7 @@ func connect_power():
 	var f=c.model.data.five_day; var s=f.world.preparation
 	if not s.get("backup_connected",false):
 		s["backup_connected"]=true; s["backup_seconds"]=float(s.get("backup_seconds",1200.0))
-		c.model.record_activity("备用供电","便携电源已接通监控和手机充电座。",0)
+		c.model.record_activity("备用供电","监控和各处充电座已接上备用电源。电量不足时，带一节电池到厨房物资台按 Q 补电。",0)
 
 static func monitor_load(s: Dictionary,count: int) -> float:
 	return .3+count*(.06 if s.get("watch",{}).has("D4-02") else .08)

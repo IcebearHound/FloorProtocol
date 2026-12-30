@@ -20,6 +20,7 @@ var minimal=false
 var live=false
 var lamp_on=false
 var docked=false
+var dock_powered=false
 var alerts=[]
 var speed=0.
 var separation=0.
@@ -116,7 +117,7 @@ var frame_heading=0.
 var optics: Camera3D
 var chassis: Node3D
 
-func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false):
+func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=true):
 	var c=bot.c
 	if is_instance_valid(legends):
 		if not online or not joined: legends.hide()
@@ -124,6 +125,7 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false):
 	live=online
 	detail.visible=live
 	docked=on_dock
+	dock_powered=supplied
 	charge=100 if s.battery>=99.99 else mini(99,ceili(s.battery))
 	lamp_on=live and s.lamp
 	var sounding=live and c.five_day.enabled() and c.public.five_day.world.get("preparation",{}).get("bot_alarm",false)
@@ -155,7 +157,12 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false):
 		var idle=joined and c.public.five_day.event=="D4-02" and nav.get("mode","")!="test"
 		alerts.append(["alarm","鸣笛中 · 不计时" if idle else "机载警报响起",AMBER])
 	if near_limit(): alerts.append(["sensor","接近 %d m 直连上限"%int(Rules.RANGE),AMBER])
-	if live and charge<25 and not docked: alerts.append(["power","机身电量低",battery_tint()])
+	if live and docked and not dock_powered: alerts.append(["power","底座断电 · 需备用电源",AMBER])
+	elif live and charge<25 and not docked:
+		var warning="低电量 · 回充或换电池" if dock_powered else "底座断电 · 需换电池"
+		if c.five_day.enabled() and c.public.five_day.event=="D4-04" and c.public.five_day.world.get("lure",{}).get("source","")=="bot":
+			warning="低电量 · 不要把它们引回家"
+		alerts.append(["power",warning,battery_tint()])
 	mode_color=ICE if joined else Desk.COLD
 	var mode="协同操控" if s.get("inputs",{}).size()>1 else "手动操控"
 	if not joined: mode="旁观模式"
@@ -164,7 +171,13 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false):
 		mode_color=Desk.COLD
 	if not live:
 		mode="机器狗已收起" if s.packed else "机身电量耗尽" if charge<=0 else "图传中断"
-		offline_hint="在充电座部署机器狗后即可接入" if s.packed else "在机器狗旁更换电池，或放回充电座" if charge<=0 else "检查手机 Wi-Fi，靠近机器狗后重试"
+		offline_hint="检查手机 Wi-Fi，靠近机器狗后重试"
+		if s.packed: offline_hint="在充电座部署机器狗后即可接入"
+		elif charge<=0:
+			if docked and dock_powered: offline_hint="已接通充电座，请稍候"
+			elif not c.five_day.enabled(): offline_hint="在机器狗旁更换电池，或放回有电的充电座"
+			elif dock_powered: offline_hint="靠近机器狗按 Q 换电池，或按 E 收起带回车库充电"
+			else: offline_hint="底座断电。靠近机器狗按 Q 换电池，或恢复备用供电"
 	status.text=mode
 	status.visible=live
 	var description=mode
@@ -182,7 +195,7 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false):
 func near_limit() -> bool: return separation>=Rules.RANGE*.9
 
 func battery_tint() -> Color:
-	if docked: return ICE
+	if docked and dock_powered: return ICE
 	return Desk.LOSS if charge<=10 else AMBER if charge<25 else ICE
 
 func line(a: Vector2,b: Vector2,color: Color,width:=2.):
@@ -250,7 +263,8 @@ func telemetry(width: float):
 	glyph(Desk.Symbols.glyph("live"),Vector2(25,28),28,mode_color)
 	var tint=battery_tint()
 	if width>=860. or minimal:
-		var caption_text="满电" if docked and charge==100 else "充电" if docked else "机身"
+		var caption_text="机身"
+		if docked: caption_text="断电" if not dock_powered else "满电" if charge==100 else "充电"
 		caption(Vector2(width-191,34),caption_text,ICE if docked else Desk.FAINT,16)
 	var at=Vector2(width-149,20)
 	horizon.draw_style_box(Glass.plate(Color(tint,.25),4),Rect2(at,Vector2(32,16)))

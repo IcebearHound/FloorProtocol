@@ -59,8 +59,8 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			return ["门又响了","101 的箱子刚放上餐桌，\n就有人敲门。"]
 		"D1-04":
 			if d.has("callback"):
-				if b.get("broken_window",false): return ["订玻璃和摄像头","社区确认她没回来。\n侧窗要换玻璃，还得看住两头。"]
-				return ["补上监控","张阿姨还在城西。\n下次得看清来人从哪儿绕过来。"]
+				var title="订玻璃和摄像头" if b.get("broken_window",false) else "补上监控"
+				return [title,"趁家里有电，先把手机充满。\n备个充电宝，停电也能充。"]
 			if d.has("incoming"): return ["核实社区来电","他说自己在社区值班。\n用原号码再问一次受理号。"]
 			if b.get("door")=="open": return ["陌生来电","刚甩开她，手机就响了。\n这个号码没存过。"]
 			if b.get("window_measured",false): return ["陌生来电","量完侧窗，手机响了。\n来电号码不在通讯录里。"]
@@ -76,7 +76,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				if f.get("world",{}).get("actors",{}).get("shop_customer",{}).get("shop_line",0)>0:
 					return ["核实换货要求","窗外的人说刚买的手电坏了。"]
 				return ["查看店外动静","手电亮了，能看清窗外了。"]
-			return ["停电了","摄像头明早才到。\n今晚得靠便利店的手电。"]
+			return ["停电了","底座没电，手机得用充电宝。\n照明就靠便利店的手电了。"]
 		"D2-01":
 			if d.has("open") and not d.has("escape"): return ["甩掉假快递员","绕过拐角，避开视线十秒。\n别当着他的面进柜。"]
 			if b.has("courier") and not d.has("station"):
@@ -286,9 +286,9 @@ static func preparation(d: Dictionary,focus: String) -> Array:
 	if focus=="route" or d.is_empty(): return ["确认补给路线","昨夜封了东门。要出去取货，\n得先问清今天哪条路能走。"]
 	match focus:
 		"cameras": return ["补齐监控盲区","手机「家庭」列出了本队机位。\n点空位就能标出安装点。"]
-		"power": return ["保障监控供电","停电时也得看得见门外。"]
+		"power": return ["保障监控供电","停电后，充电座靠备用电源。\n手机也能用充电宝。"]
 		"alarm","fetch","lure": return ["演练声响诱导","人跟着响声走。先在家里试试，\n能不能把声音送到院外。"]
 		"cache": return ["备好过夜物资","一楼卫生间有内锁。\n万一出不去，得在那里过夜。"]
-		"rest": return ["入睡前集合","物资和设备都已备妥。"]
+		"rest": return ["入睡前集合","充好手机，留一节备用电池。\n机器狗留在座上充到 80%。"]
 	if focus.begins_with("board_") or focus=="windows": return ["封好门窗","昨夜破的是玻璃和锁罩。\n不能只加固门框。"]
 	return ["备齐今晚的补给","南侧人行门夜里就会关闭，\n物资和设备得趁现在带回来。"]

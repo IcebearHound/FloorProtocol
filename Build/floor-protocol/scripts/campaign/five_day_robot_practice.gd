@@ -35,8 +35,11 @@ func dock_hint() -> String:
 	var device=c.public.get("spiderbot",{})
 	if device.get("destroyed",false) or not device.get("owned",false): return ""
 	if device.get("packed",true): return "[ E ] 放上充电座" if c.game.local_player.inventory.equipped=="spiderbot" else ""
-	if link_ready(): return "[ R ] 接入机器狗"
-	return "回充中" if device.battery<=0 and c.spiderbot.actor.position.distance_to(DOCK)<.7 else "机器狗离线"
+	var link="[ R ] 接入机器狗" if link_ready() else ""
+	if not c.phone_power.chargers_powered(c.public):
+		return (link+"  "+c.phone_power.outage_hint(c.public)).strip_edges()
+	if not link.is_empty(): return link
+	return "回充中" if device.battery<=0 and c.spiderbot.dock_contact(device) else "机器狗离线"
 
 func at_shutter(key: String) -> bool:
 	if key!="garage_front" or c.public.five_day.event!="D4-02": return false

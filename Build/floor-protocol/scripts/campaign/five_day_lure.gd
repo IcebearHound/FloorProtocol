@@ -417,7 +417,9 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	if float(prep.get("alarm_energy",100))<=0: return "固定警报没电了。需要到设备旁更换电池。"
 	var blocked=alarm_start_blocker(f)
 	if not blocked.is_empty(): return blocked
-	if c.phone_power.level()<25: return "手机快没电了。先开警报，再到床边充电。"
+	if c.phone_power.level()<25:
+		if not c.phone_power.chargers_powered(c.public): return "床头已断电。用充电宝给手机充电。"
+		return "手机快没电了。先开警报，再到床边充电。"
 	if not f.done.has("fixed") and f.world.get("intrusion",{}).has("watch_until"):
 		var seconds=ceili(float(f.world.intrusion.watch_until)-float(c.public.total_time))
 		if seconds>0: return "它们还会盯着镜头 %d 秒。趁现在，让楼下响起来。"%seconds

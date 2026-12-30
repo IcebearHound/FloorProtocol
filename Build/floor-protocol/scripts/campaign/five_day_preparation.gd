@@ -23,7 +23,7 @@ var beacon
 var alarm_model: Node3D
 var last_cell=-1.
 
-# The alarm, cameras and kitchen supply all take a single cell. Public
+# The robot, alarm, cameras and kitchen supply all take a single cell. Public
 # totals include the other residents: only the person here can spend one.
 func cells() -> int:
 	var view=c.public
@@ -61,7 +61,15 @@ func offer(key: String) -> Dictionary:
 	return {"hint":hint,"title":title,"level":level,"goal":100 if alarm else mini(100,level+50),
 		"verb":verb,"cells":spare,"stored":box_cells()}
 
+func can_swap_robot_cell() -> bool:
+	var device=c.public.get("spiderbot",{})
+	return not device.get("packed",true) and not device.get("destroyed",false) and device.battery<95 and cells()>0
+
 func replace_cell(key: String) -> bool:
+	if key=="spiderbot":
+		if not can_swap_robot_cell(): return false
+		c.request("spider","battery",key)
+		return true
 	if int(offer(key).get("cells",0))<1: return false
 	if key=="pantry": c.request("five_backup","recharge","pantry")
 	else: c.request("five_lure" if c.public.five_day.event=="D4-04" else "five_well_aid","battery","")
@@ -134,6 +142,8 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 		if not storage.is_empty(): return storage
 	if task=="rest":
 		var device=c.model.data.spiderbot
+		if not device.packed and device.battery<80 and not c.phone_power.chargers_powered(c.model.data):
+			return c.phone_power.outage_hint(c.model.data)+"。也可以靠近机器狗按 Q 换电池。"
 		if not device.get("owned",false) or not device.paired or device.packed or float(device.battery)<80 or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(robot.DOCK)>.85: return "睡前请把机器狗配对部署在车库充电座，充至至少80%。不要收进背包，夜间需要直接远程接入。"
 		if not sleep.ready(): return "等所有人都上了自己的床，再一起入睡。"
 		for room in rooms():

@@ -43,5 +43,5 @@ static func set_status(dock: Node3D,state: String):
 	var material=light.material_override as StandardMaterial3D
 	var color=Color("a9cfc1") if state=="charged" else Color("edd6a1") if state=="charging" else Color("647e87")
 	material.albedo_color=color; material.emission=color
-	material.emission_energy_multiplier=.8 if state in ["charged","charging"] else .25
-	dock.get_node("StatusText").text={"charged":"FULL","charging":"CHARGE","standby":"STANDBY"}.get(state,"STANDBY")
+	material.emission_energy_multiplier=0. if state=="offline" else .8 if state in ["charged","charging"] else .25
+	dock.get_node("StatusText").text={"charged":"FULL","charging":"CHARGE","standby":"STANDBY","offline":"OFF"}.get(state,"STANDBY")

@@ -44,7 +44,10 @@ func check_briefs():
 	window.done={"ask":true,"open":true}
 	var chase=Brief.story(window)
 	check("甩掉她" in chase[0] and "十秒" in chase[1] and "侧窗" not in chase[1],"open door: break sight for ten seconds instead of fixing a window")
-	var f=view("D2-01").five_day
+	var f=view("D1-04").five_day
+	f.done.callback=true
+	check("充电宝" in Brief.story(f)[1] and "停电" in Brief.story(f)[1],"warn before the first evening outage, while charging is still possible")
+	f=view("D2-01").five_day
 	f.done.station=true
 	check("保温箱" not in Brief.story(f)[1],"the call only identifies the expected parcel")
 	f.done.label=true
@@ -52,6 +55,8 @@ func check_briefs():
 	f=view("D4-02").five_day
 	f.done={"route":true,"pickup":true}
 	check("监控" in Brief.story(f,"cameras")[0] and "门窗" in Brief.story(f,"board_west")[0],"simultaneous work follows the selected station")
+	check("备用电源" in Brief.story(f,"power")[1] and "充电宝" in Brief.story(f,"power")[1],"distinguish the shared backup from a personal phone bank")
+	check("80%" in Brief.story(f,"rest")[1] and "电池" in Brief.story(f,"rest")[1],"sleep reminder names robot threshold and spare cell")
 	f=view("D4-04").five_day
 	f.done.outside=true
 	check("失联" not in Brief.story(f,"close")[1] and "封住" in Brief.story(f,"close")[0],"doors can be closed before losing the signal")

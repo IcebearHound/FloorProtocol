@@ -55,8 +55,12 @@ func choose(power,p,uses: int):
 		lead="包内可充 %d 次"%uses
 		return
 	target=""
-	if c.map_kind!="home" or not power.chargers_powered(c.public):
-		lead="底座已断电" if c.map_kind=="home" else ("手机已关机" if value==0 else "手机电量低")
+	if c.map_kind!="home":
+		lead="手机已关机" if value==0 else "手机电量低"
+		return
+	if not power.chargers_powered(c.public):
+		var prep=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
+		lead="带电池去厨房补电" if prep.get("backup_connected",false) else "停电，需充电宝"
 		return
 	var best=INF
 	var occupied=[]

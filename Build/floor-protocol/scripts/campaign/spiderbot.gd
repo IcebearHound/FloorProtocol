@@ -1,6 +1,8 @@
 extends RefCounted
 const PadMotion=preload("res://scripts/pad_motion.gd")
 const Rules=preload("res://scripts/campaign/spiderbot_rules.gd")
+const DOCK_RATE=3.0
+const BACKUP_LOAD=.2 # Same reserve draw per second as the drone pad.
 var c
 var actor
 var map_id=0
@@ -425,12 +427,24 @@ func dock_contact(s: Dictionary) -> bool:
 	var grounded=actor.grounded() if c.game.authority else absf(actor.position.y-at.y)<.08
 	return grounded and actor.position.distance_to(at)<.7
 
-func update_dock_lights(s: Dictionary,docked: bool):
+func charge_at_dock(s: Dictionary,delta: float):
+	var delivered=minf(100.-float(s.battery),delta*DOCK_RATE)
+	if delivered<=0.: return
+	var data=c.model.data
+	if not c.phone_power.mains(data):
+		# Debit only the energy delivered, including the last partial tick.
+		var prep=data.five_day.world.preparation
+		var draw=minf(prep.backup_seconds,delivered*BACKUP_LOAD/DOCK_RATE)
+		prep.backup_seconds-=draw
+		delivered=draw*DOCK_RATE/BACKUP_LOAD
+	s.battery=minf(100.,s.battery+delivered)
+
+func update_dock_lights(s: Dictionary,docked: bool,supplied: bool):
 	for house in dock_visuals:
 		var visual=dock_visuals[house]
 		if not is_instance_valid(visual): continue
 		var charging=home()==house and docked
-		var display="charged" if charging and s.battery>=99.99 else "charging" if charging else "standby"
+		var display="offline" if not supplied else "charged" if charging and s.battery>=99.99 else "charging" if charging else "standby"
 		load("res://scripts/campaign/spiderbot_dock.gd").set_status(visual,display)
 
 func tick(delta: float):
@@ -451,8 +465,9 @@ func tick(delta: float):
 				sent_motion=vector; send_clock=.08
 				if c.game.authority: submit(local,vector)
 				else: c._spider_drive.rpc_id(1,vector)
+	var supplied=c.phone_power.chargers_powered(c.model.data if c.game.authority else c.public)
 	var docked=dock_contact(s)
-	update_dock_lights(s,docked)
+	update_dock_lights(s,docked,supplied)
 	if s.get("destroyed",false) and c.five_day.enabled():
 		c.five_day.lure.loss.wreck_tick(delta,s); return
 	if not s.get("owned",true):
@@ -497,7 +512,7 @@ func tick(delta: float):
 			s.speed=minf(2,Vector2(actor.position.x-before.x,actor.position.z-before.z).length()/maxf(delta,.001))
 			if not c.residential_space.contains(c,actor.global_position): actor.global_position=actor.safe; actor.velocity=Vector3.ZERO; release(0)
 			elif actor.grounded(): actor.safe=actor.global_position
-			if actor.grounded() and actor.position.distance_to(dock())<.7 and s.speed<.1: s.battery=minf(100,s.battery+delta*3)
+			if supplied and dock_contact(s): charge_at_dock(s,delta)
 			elif s.operator!=0: s.battery=maxf(0,s.battery-delta*(.12+(.04 if s.lamp else 0)))
 			s.position=[actor.position.x,actor.position.y,actor.position.z]; s.yaw=actor.rotation.y
 			if s.get("window_drop_pending",false) and actor.is_on_floor():
@@ -515,7 +530,7 @@ func tick(delta: float):
 			if c.five_day.enabled() and c.public.five_day.event=="D4-02": optics=Basis(Vector3.RIGHT,-.12)
 			camera.global_transform=actor.global_transform*Transform3D(optics,Vector3(0,.28,-.245))
 		if viewing() and is_instance_valid(console) and not console.dead:
-			console.steer(self,s,online,connected(local),docked)
+			console.steer(self,s,online,connected(local),docked,supplied)
 	for house in c.Layout.HOUSES if c.Layout.active(c) else ["HouseA"]:
 		for key in Rules.RELAYS:
 			var relay=relay_node(key,house)

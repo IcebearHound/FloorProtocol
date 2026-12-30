@@ -55,7 +55,11 @@ func tick(delta: float):
 		w.lure.start_fixed()
 		for task in ["clear","bot","handoff","outside","distance"]: f.done.erase(task)
 		s["recovery_reason"]="controller" if lost else "battery" if robot.battery<10 else "idle"
-		c.send_message(0,"诱导控制中断，备用固定警报接管。机器狗保留原位置与电量；先观察威胁重新聚到楼下，再接手遥控。"); w.commit(); return
+		var notice="诱导控制中断，固定警报已接管。先确认它们回到楼下，再接手遥控。"
+		if robot.battery<10 and not robot.packed:
+			notice="固定警报已接管。趁机器狗还有电，开回车库充电。底座断电可换电池。"
+			if robot.battery<=0: notice="固定警报已接管。确认安全后，带电池靠近机器狗按 Q 更换。"
+		c.send_message(0,notice); w.commit(); return
 	# A short stagger creates a real driving opportunity before the authored
 	# minimum-distance outcome. No teleport, replacement bot or free battery.
 	if not f.done.has("distance") and now>=float(s.get("escape_cooldown",0)) and f.world.preparation.get("bot_alarm",false):

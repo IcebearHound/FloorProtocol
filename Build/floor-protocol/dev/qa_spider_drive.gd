@@ -247,6 +247,10 @@ func test():
 	phone.link=true; s.battery=0.; refresh()
 	check(not drive.visible and not screen.buttons.lamp.visible,"empty battery")
 	check(not screen.live and not screen.detail.visible and screen.status.text=="机身电量耗尽","no stale video controls on flat battery")
+	screen.steer(bot,s,false,false,true,false)
+	check("断电" in screen.offline_hint and "按 Q" in screen.offline_hint,"flat robot at a dead pad points to a physical battery swap")
+	screen.steer(bot,s,false,false,true,true)
+	check("已接通" in screen.offline_hint,"flat robot at a powered pad can wait for charging")
 	s.battery=70.; s.packed=true; refresh()
 	check(not screen.live and screen.status.text=="机器狗已收起","packed is distinct from an empty battery")
 	s.packed=false; f.event="D4-04"; f.done={"clear":true,"bot":true}

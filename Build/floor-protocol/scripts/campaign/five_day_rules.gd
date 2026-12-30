@@ -500,12 +500,15 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 		if task.id=="rollcall": return Forecourt.inquiry(data.five_day,Forecourt.first_contact(data.five_day))
 	if data.five_day.event=="D1-04" and task.id=="checkout":
 		return "订两台摄像头和量好的侧窗玻璃" if data.five_day.branches.get("broken_window",false) else "订两台摄像头，一台照前门，一台照侧院"
+	if (data.five_day.event=="D4-02" and task.id in ["fetch","lure"]) or (data.five_day.event=="D4-04" and task.id in ["bot","handoff","outside","distance"]):
+		var device=data.get("spiderbot",{})
+		if device.get("packed",false): return "到车库充电座放下机器狗"
+		if not device.get("destroyed",false) and float(device.get("battery",100))<=0: return "带电池靠近机器狗，按 Q 更换"
 	if data.five_day.event=="D4-02":
 		if task.id=="pickup" and data.five_day.world.get("preparation",{}).has("supplement"):
 			return "到驿站补领摄像头 ×%d"%int(data.five_day.world.preparation.supplement)
 		if task.id=="pickup" and Run.waiting(data.five_day) and not data.five_day.done.has("food"):
 			return "到驿站领设备包和面包"
-		if task.id=="fetch" and data.get("spiderbot",{}).get("packed",false): return "到车库充电座放下机器狗"
 		if task.id=="lure":
 			var s=data.five_day.get("world",{}).get("preparation",{})
 			if s.get("escape_practiced",false) or s.has("turn_back"): return "把机器狗开回充电座"
@@ -1077,7 +1080,7 @@ static func enter(model,event_id: String):
 		"D2-02":
 			if "D2-01" in f.history: publish_story_sms(model,"D2-02/laundry","社区值守","洗衣房缺人，能帮忙洗件外套吗？还有一块干净帆布，想请你先收着。医院也在找布，愿意给的话，记得先看领条。")
 		"D2-03":
-			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚还可能停电。西门外的加油站代发备用电源，窗口给你留了一台，回家先充满，别让监控断了。老周的修灯工具也在那儿，记得把两块橡胶门楔一起捎上。")
+			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚还可能停电。先充好手机，备个充电宝。停电后，监控和充电座都得接备用电源。西门外加油站窗口给你留了一台，拿回家先充满。老周的修灯工具也在那儿，记得把两块橡胶门楔一起捎上。")
 			publish_story_sms(model,"D2-03/watch_power","社区值守","巡线招募 · 自愿。商店「社区用车」有双座摩托，走西门，到加油站外场的蓝色 P 位停稳，凭回执领巡线费。")
 		"D3-05":
 			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","东门今晚不开了。请先守好自家的门。明早驿站能留货，等社区确认哪条路能走，再出门。")

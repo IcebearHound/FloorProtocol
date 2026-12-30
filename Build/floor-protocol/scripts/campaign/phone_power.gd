@@ -135,6 +135,14 @@ static func mains(view: Dictionary) -> bool:
 static func chargers_powered(view: Dictionary) -> bool:
  var backup=view.get("five_day",{}).get("world",{}).get("preparation",{})
  return mains(view) or (view.get("stage","")=="home" and backup.get("backup_connected",false) and float(backup.get("backup_seconds",0))>0)
+
+static func outage_hint(view: Dictionary) -> String:
+ var story=view.get("five_day",{})
+ if story.get("world",{}).get("preparation",{}).get("backup_connected",false):
+  return "备用电源耗尽 · 带电池去厨房物资台按 Q 补电"
+ if story.get("event","")=="D4-02": return "底座断电 · 去厨房接上备用电源"
+ return "底座断电 · 需备用电源"
+
 # Resolve the local prerequisite without moving a teammate's phone,
 # overriding non-phone objectives, or changing the tracked story task.
 func needed_dock() -> String:
@@ -174,7 +182,7 @@ func dock_hint(key: String) -> String:
   return pickup
  if docked(): return "手机在另一处充电座上"
  if not source.is_empty(): return "手机已连接充电宝"
- if not powered: return "充电座没电了"
+ if not powered: return outage_hint(c.public)+"，或用充电宝"
  if peers.values().any(func(other): return other.get("source","")==key): return "队友正在使用充电座"
  if level()>=99.9: return "手机已满电"
  return "[ E ] 放上手机充电 · %d%%"%shown_percent()
@@ -236,9 +244,8 @@ func perform(id: int,action: String,value: String):
   if not c.targets.has(value) or not value.begins_with("charger_") or not c.Reach.accessible(c.game.players[id],c.targets[value],PICKUP_RANGE): return
   if s.get("source","")==value: s.source=""; message="已拿起手机。"
   elif not str(s.get("source","")).is_empty(): message="手机已连接其他电源。"
-  elif not chargers_powered(c.public):
-   var backup=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
-   message="备用电源没电了。从卫生间储备取电池，到厨房物资台补电。" if backup.get("backup_connected",false) else "充电座没电。可接通住宅备用电源，或使用充电宝。"
+  elif not chargers_powered(c.model.data):
+   message=outage_hint(c.model.data)+"。也可以拿出充电宝，按 E 连接手机。"
   elif peers.values().any(func(other): return other.get("source","")==value): message="充电器正在被队友使用。"
   elif s.level>=99.9: message="手机电量已满。"
   else:
@@ -261,8 +268,8 @@ func advance(id: int,delta: float):
  if source.begins_with("charger_"):
   # Placement is independent of range, power and charge completion.
   if c.map_kind=="home":
-   if chargers_powered(c.public) and c.targets.has(source):
-    var rate=MAINS_RATE if mains(c.public) else WIRELESS_RATE
+   if chargers_powered(c.model.data) and c.targets.has(source):
+    var rate=MAINS_RATE if mains(c.model.data) else WIRELESS_RATE
     if s.get("rapid",false): divert_power(id,s,delta)
     else: s.level=minf(100,s.level+delta*rate)
    else:
