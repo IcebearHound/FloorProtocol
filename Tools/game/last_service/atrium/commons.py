@@ -8,6 +8,27 @@ from plates import device, station, service, note, notice, sign
 from fabric import pane, etch
 
 
+def emergency_receiver():
+    # Lower rubber boot is the live pivot. The armoured cord stays behind
+    # while the top earpiece comes off the fork, never pulling a cable loose.
+    red='bf3927'
+    press('Powder',red,(0,.184,.067),(.085,.301,.072),.033,.013,5)
+    for s in BOTH:
+        y=.184+s*.177
+        cable('Powder',red,[(0,.184+s*.084,.064),(0,.184+s*.14,.069),(0,y,.058),(0,y,.013)],
+              .044,13,smooth=3)
+        ball('Powder',red,(0,y,.032),(.065,.066,.059),17,10)
+        for mat,c,depth,r in [('Rubber',NEAR,.006,.064),('Powder','a11f1a',-.006,.063),
+                              ('Steel',GREY,-.017,.059),('Rubber','0d111d',-.021,.052)]:
+            rod(mat,c,(0,y,depth),(0,y,depth+.013),r,22,True)
+        for i in range(16):
+            t=i*tau/16
+            u,v=.039*cos(t),y+.039*sin(t)
+            rod('Steel','6e6c73',(u,v,-.022),(u,v,-.02),.003,6,True)
+    for i in range(6):
+        rod('Rubber','302932',(0,-.046-i*.01,.052),(0,-.039-i*.01,.052),.021-i*.0015,10,True)
+
+
 def quiet():
     """A real hiding bay, with a double wall, louvres and a viewing slot.
     Slot spans a standing and crouched sight line; no camera hiding behind a solid."""
@@ -232,7 +253,7 @@ def reel():
     box('Powder',RUSSET,(0,.037,.049),(.167,.003,.018))
 
 
-DIES={'hide':quiet,'left':lambda:vent_leaf(-1),'right':lambda:vent_leaf(1),
+DIES={'receiver':emergency_receiver,'hide':quiet,'left':lambda:vent_leaf(-1),'right':lambda:vent_leaf(1),
       'bin':bin_receptacle,'urn':urn,'hydrant':hydrant,'cooler':cooler,
       'extinguisher':extinguisher,'drinks':drinks,'stall':stall,'basin':basin,'shower':shower,
       'terminal':terminal,'deposit':lockerbox,'reel':reel}

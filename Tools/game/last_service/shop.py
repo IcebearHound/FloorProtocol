@@ -131,6 +131,7 @@ FINISH = {
     'AtrBlanket': ('atrium_blanket03', 0.93, 0, 0, 0.248, 0),
     'AtrCheckup': ('atrium_receiving03', .51, .047, .065, .075, 0),
     'AtrInterlock': ('atrium_interlock03', 0.355, 0.165, 0.141, 0.07, 0),
+    'AtrIntake': ('atrium_service03', 0.43, 0.17, 0.127, 0.143, 0),
     'AtrDesk': ('atrium_desk03', .343, .142, .338, .043, 0),
     'AtrStaff': ('atrium_staff03', .343, .142, .338, .043, 0),
     'AtrClinic': ('atrium_clinic03', .343, .142, .338, .043, 0),

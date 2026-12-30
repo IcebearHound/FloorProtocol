@@ -254,9 +254,14 @@ def personnel(d,r):
         put(d,'cooler',69.592,20.233)
         alcove(d,68.295,26.27,pi,2.641,.781)
         cassette(d,1,68.876,.784,26.1,pi-.06)
-        put(d,'cup',67.851,26.217,y=.781)
+        put(d,'cup',67.774,26.221,y=.781)
+        put(d,'phone',68.359,26.189,pi+.16,.784,label="neighbor_line")
+        d.flag('neighbor',(68.359,.91,26.189),pi+.16)
+        safety('后方联络',(68.327,1.293,26.852),.508,pi)
         put(d,'lamp',67.415,26.321,pi,.784)
-        panel('AtrPublic','fff0d3',(68.192,1.985,26.881),(1.141,.746),service(4))
+        with at((68.192,1.985,26.881),(0,pi,0)):
+            box('Veneer','3b3030',(0,0,-.011),(1.16,.765,.022))
+            panel('AtrPublic','fff0d3',(0,0,.001),(1.141,.746),service(4))
         put(d,'clock',60.146,23.357,Q,2.114)
         d.flag('television',(63.59,.985,26.179),pi)
     elif t=='茶水间':

@@ -1,5 +1,6 @@
 """B1 visitor rooms. Public and staff furniture never occupies the same side of a slot."""
 from place import *
+from plates import safety
 from checkpoint import talk
 from observation import ticket
 
@@ -59,13 +60,13 @@ def arrivals(d):
     placard(2,(36.142,1.941,47.875),.867,pi)
     # South return: original elevator interface, purpose-built as-built indicator, power cradle.
     terminal(d,'exit',44.527,48,pi,h=1.372)
-    terminal(d,'charge',38.956,48,pi)
-    station(3,(39.867,1.329,47.813),.25,pi)
+    terminal(d,'charge',38.168,48,pi)
+    station(3,(37.451,1.329,47.813),.25,pi)
     put(d,'check_cutaway',47.595,47.814,pi,1.568,label='junction_chart')
     sign('B1 核验交档',(46.035,2.628,46.639),-Q,width=1.934)
     sign('来访核验',(46.191,2.628,46.639),Q,width=1.934)
     d.flag('asbuilt',(47.783,1.559,47.734),pi)
-    put(d,'camera',43.893,47.72,pi,2.733)
+    put(d,'camera',45.313,47.56,pi,2.617)
     put(d,'camera',30.145,40.116,Q,2.709)
     put(d,'print_0',51.656,47.866,pi,1.996,.941,label='night_photo')
     put(d,'clock',30.173,42.048,Q,2.251)
@@ -157,6 +158,20 @@ def wicket_back(d,r):
             d.target('archive',(0,1.138,.259),(.78,.253,.632),'出楼档案 · 按住 E 封存')
             d.flag('seal',(0,1.11,.251))
             put(d,'check_die',-.68,.189,.019,1.131)
+        elif counter=='02 复核':
+            # A fold-down shelf in front of the 930 mm transfer slot.
+            for u in BOTH:
+                x=.457*u
+                box('Alloy',NEAR,(x,.865,.341),(.052,.338,.084))
+                rod('Steel',GREY,(x,.731,.34),(x,1.039,.647),.017,8)
+                box('Steel','adb4ba',(x,1.072,.398),(.039,.08,.645))
+            press('Steel',GREY,(0,1.064,.395),(.961,.058,.676),.016,.008)
+            paving('Rubber','1a2134',(0,1.094,.398),(.868,.608))
+            d.solid((0,.949,.536),(.943,.264,.386),'tray')
+            safety('转运原件',(-1.064,.701,.312),.641)
+            stamp((1.048,1.026,.233))
+            put(d,'tray',-.834,-.646,pi,.898)
+            d.flag('manifest',(0,1.113,.398))
         elif counter=='04 存根':
             # Pale slats descend just below the speaking grille. The under-slot is dark
             # until the return queue opens, when the fourth shutter becomes a landmark.
@@ -362,6 +377,9 @@ def locker_room(d):
     folder(1,(55.625,.709,42.477),.131)
     put(d,'lamp',57.257,41.932,-.115,.709,.867)
     d.flag('deposit',(56.427,.712,42.271))
+    safety('原物寄存',(56.427,.543,42.576),.697)
+    box('Veneer','975c40',(56.427,.547,42.528),(.754,.283,.061))
+    for s in BOTH:box('Alloy',NEAR,(56.427+s*.257,.596,42.489),(.051,.23,.044))
     # The discrepancy meter can be collected on arrival, before the first strange landing.
     d.flag('emf',(57.199,.711,42.487),-.154)
     d.target('emf',(57.186,.87,42.498),(.48,.316,.388),'领取感应仪 · Z 扫描附近异常')

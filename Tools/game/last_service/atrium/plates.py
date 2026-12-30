@@ -158,13 +158,18 @@ def photo(n):
 SAFETY=['低姿通行','禁止逆行','双门联锁','单向通行','当心夹脚','当心夹手','呼叫货梯','应急通道']
 
 
+SERVICE_NAMES=['接驳梯','来访核验','转运站台','交档入口','转运原件','后方联络','接应专线','原物寄存']
+
+
 def safety(name,p,w=.48,turn=0.):
     """Pressed, vitreous-enamel pressure-lock instruction plate."""
-    die=rect(SAFETY.index(name),[0,768,1536],[0,256,512,768,1024],2)
+    service_plate=name in SERVICE_NAMES
+    die=rect(SERVICE_NAMES.index(name) if service_plate else SAFETY.index(name),
+             [0,768,1536],[0,270,548,796,1024] if service_plate else [0,256,512,768,1024],3)
     h=w/3.
     with at(p,(0,turn,0)):
         press('Alloy','433f41',O,(w+.005,h+.004,.022),.015,.002,4)
-        press('AtrInterlock','ffffff',(0,0,.012),(w,h,.006),.014,.001,4,die)
+        press('AtrIntake' if service_plate else 'AtrInterlock','ffffff',(0,0,.012),(w,h,.006),.014,.001,4,die)
         for u in BOTH:
             for v in BOTH:
                 x,z=u*w*.466,v*h*.408

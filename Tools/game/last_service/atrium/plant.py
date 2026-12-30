@@ -5,6 +5,7 @@ cable ladder. Each skid's takeoff reaches the same header and its rear suction
 reaches a buried main. The clean electrical half carries no blue pipe.
 """
 from place import *
+from plates import safety
 from fittings import wheel, flange, vent
 from works import motor, skid
 from clinical import caster
@@ -461,6 +462,39 @@ def exchange(d,r):
                 d.flag(f'cord_{edge}',(0,0,3.6))
 
 
+def line_station(d):
+    with at((40.813,1.312,31.998),(0,Q,0)):
+        # Red magneto handset, hook cradle, cast guard, status and pilot
+        # glass. Fully isolated metals, no live strip below the splash line.
+        press('Steel','717782',(0,0,-.113),(.642,.924,.168),.05,.014,4)
+        press('Powder','34394b',(0,0,-.061),(.597,.873,.141),.032,.009,4)
+        press('Steel','acabb0',(0,.021,.011),(.562,.794,.046),.016,.006,3)
+        safety('接应专线',(0,-.29,.051),.464)
+        for side in BOTH:
+            for v in [-.209,.036,.292]:
+                rod('Steel','626065',(.224*side,v,.039),(.224*side,v,.066),.014,8,True)
+                panel('Rubber',NEAR,(.224*side,v,.067),(.017,.004))
+            box('Alloy',NEAR,(.254*side,.098,.084),(.022,.494,.119))
+        for v in [.281,-.072]:
+            press('Alloy','323340',(-.119,v,.055),(.151,.135,.04),.026,.004,3)
+            for u in BOTH:
+                box('Steel',GREY,(-.119+u*.061,v-.041,.086),(.023,.044,.087))
+        press('Powder',BLUE,(.104,.151,.047),(.201,.318,.042),.018,.003)
+        for j in range(13):panel('Rubber',NEAR,(.104,.276-j*.021,.069),(.146,.011))
+        press('Alloy',NEAR,(.107,-.101,.054),(.183,.065,.052),.014,.006)
+        for x in [-.215,.215]:
+            rod('Steel',GREY,(x,.459,-.109),(x,.933,-.109),.029,11)
+            for y in [.488,.512,.875,.913]:
+                rod('Steel',NEAR,(x,y,-.109),(x,y+.018,-.109),.033,12,True)
+        put(d,'receiver',-.119,.127,y=-.077,label='hotline')
+        cable('Rubber','1d1c2a',[(-.119,-.16,.179),(-.119,-.223,.179),
+              (-.167,-.282,.16),(-.207,-.557,.118),(-.19,-.69,.092),
+              (-.115,-.774,.107),(-.008,-.802,.096),(.084,-.734,.038),
+              (.088,-.513,-.05),(.087,-.433,-.058)],.013,8,smooth=4)
+        d.flag('fallback',O)
+        d.solid((0,.006,-.002),(.612,.916,.398),'phone')
+
+
 def dead_letters(d,r):
     # Every fault in the distant plaster corresponds to a door that should never
     # have been fitted here. Six salvage bays are visible from the passage glass.
@@ -578,7 +612,7 @@ def centre(d,r):
     elif t=='备用出口':
         # Backup terminal is a separate, tactile control on the dry side.
         sign('备用联络器',(40.648,2.053,31.99),Q,1.124)
-        d.flag('fallback',(40.813,1.312,31.998),Q)
+        line_station(d)
         for x in [41.274,42.718]:ribbon([(x,27.263),(x,35.891)],HOT,.074)
         for z in [28.369,29.018,33.494,34.064]:arrow(42,z,0,HOT)
         put(d,'camera',43.346,34.857,-Q,2.465)
