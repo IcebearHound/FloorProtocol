@@ -54,6 +54,7 @@ func setup(chapter,screen: Control):
 	screen.move_child(textbox.choices,c.panel.get_index())
 
 func conversation(key: String) -> bool:
+	if key in c.civic_view.Windows.INQUIRIES: return c.civic_view.Windows.outpatient(c.public)
 	if c.safe07.enabled() and key in ["register","medical","meal","alarm"]:
 		return c.public.stage=="morning" and (key=="meal" or (key=="alarm" and not c.public.has("safe07_dispatch")))
 	if c.five_day.enabled() and c.five_day.conversation(key): return true
@@ -315,6 +316,11 @@ func choose_action(station: String,identity: String):
 
 func execute(index: int):
 	var action=options[index].duplicate()
+	if action.action==c.civic_view.Windows.QUERY:
+		# Local directions and price checks have no network verb. submit_choice
+		# has rechecked LOS and rebuilt the options against the current shift.
+		if talking==action.station: reply(c.civic_view.Windows.answer(c,talking,action.value))
+		return
 	if action.action=="archive_hand":
 		c.campaign_inventory.equip(c.State.Civic.Archive.FILE); return
 	if action.action=="archive_scope":
@@ -448,7 +454,7 @@ func begin(key: String):
 	var greeting=c.State.Voice.greeting(base,c.public)
 	if event_dialogue: greeting=""
 	textbox.present(speaker.text,greeting if not greeting.is_empty() else str(descriptions[0]) if not descriptions.is_empty() else "",key); textbox.show()
-	if not c.five_day.enabled(): c.request("dialogue_begin","",key)
+	if not c.five_day.enabled() and key not in c.civic_view.Windows.INQUIRIES: c.request("dialogue_begin","",key)
 	refresh_choices()
 	if talking.is_empty(): return
 	if base in ["visitor","vent"]:

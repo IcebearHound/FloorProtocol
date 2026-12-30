@@ -2346,7 +2346,7 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# across a wall corner, or from a broad story cone on a missed switch.
 		if key.begins_with("home_light_"):
 			compact=true; pad=.18
-		if key in ["hospital_pharmacy","five_medical_table","five_medical_phone","five_medical_nurse","five_visit_carbon","five_visit_relay"]:
+		if key in ["hospital_reception","hospital_billing","hospital_pharmacy","hospital_sampling","hospital_lab","five_medical_table","five_medical_phone","five_medical_nurse","five_visit_carbon","five_visit_relay"]:
 			compact=true; pad=.16
 		if door_nodes.has(key): pad=.24
 		var cost:=Focus.surface(target,eye,edge,pad)

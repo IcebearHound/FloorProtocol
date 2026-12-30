@@ -108,6 +108,32 @@ void fragment() {
 		ao-=.132*toe+.33*contact_shadow;
 		colour*=1.-.385*contact_shadow;
 		relief+=.00048*rim-.00078*seam;
+		// The wax is buffed through at the two queues, the stair mouth
+		// and in front of the records and nursing desks. Use incidence
+		// from the real fittings; a blackout leaves no luminous trail.
+		if(detail>0.) {
+			vec2 to_desk=lobby ? (p.x<0. ? p-vec2(-6.94,6.85) : (p-vec2(8.54,7.15)).yx) :
+				p-vec2(0.,lab ? 3.68 : 2.16);
+			float turn=1.-smoothstep(.29,1.57,length(to_desk*vec2(.62,1.))+.48*bloom);
+			float landing=1.-smoothstep(.42,1.62,length((p+vec2(0.,.98))*vec2(.5,1.)));
+			float walk=max(turn,landing);
+			if(lobby) {
+				float entrance=1.-smoothstep(.6,2.39,length((p-vec2(0.,9.48))*vec2(1.,.61)));
+				walk=max(walk,entrance);
+				// Ground-in grey rubber in two broken arcs where the
+				// supply wheels turn off the stone, beneath the vinyl.
+				vec2 arc=p-vec2(4.132,5.974);
+				float radius=length(arc);
+				float band=strip(abs(radius-1.178)-.23,.012,major);
+				float scuff=band*smoothstep(.07,.58,min(arc.x,arc.y));
+				scuff*=detail*smoothstep(-.065,.143,chip+.73*bloom);
+				colour*=1.-.202*scuff;
+				rough+=.14*scuff;
+			}
+			walk*=detail*(1.-contact_shadow)*(1.-gold);
+			rough-=.141*walk;
+			colour*=1.-.076*walk;
+		}
 		// Flush transfer plates rather than another plane over the door.
 		float saddle=strip(partition,.079,px.x)*opening;
 		float groove=strip(abs(partition)-.053,.0045,px.x)*opening;

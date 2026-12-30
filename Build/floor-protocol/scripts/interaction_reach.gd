@@ -84,6 +84,11 @@ static func accessible_surface(player,target: Node3D,range_limit: float=RANGE) -
 	var eye=player.global_position+EYE_OFFSET
 	var at=nearest_surface(target,eye)
 	if eye.distance_to(at)>range_limit: return false
+	# An open hatch has no solid pane for the sight ray. Both the aiming
+	# player and the authoritative sale must be on its public side.
+	if target.has_meta(&"public_side"):
+		var front: Vector3=target.get_meta(&"public_side")
+		if target.collision_layer==0 or target.to_local(eye).dot(front)<.09: return false
 	var q=PhysicsRayQueryParameters3D.create(eye,at,9); q.exclude=[player.get_rid()]
 	var hit=player.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty(): return true

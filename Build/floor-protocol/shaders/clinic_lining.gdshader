@@ -88,6 +88,25 @@ void fragment() {
 		}
 		occlusion-=.19*toe+.14*ceiling+.239*rail+.214*reveal;
 		colour*=1.-.169*toe-.112*ceiling-.207*rail-.179*reveal;
+		// The ends of trolleys strike the glaze just below the rail;
+		// the chair backs leave a darker contact patch, not a full dado.
+		if(detail>0. && dado>0. && abs(face.y)<.7) {
+			float rub=1.-smoothstep(.016,.095,abs(h-.788-.068*tint));
+			float scratch=seam(abs(h-.772-.022*tint),.0036,px.y);
+			float chips=smoothstep(.066,.189,-fleck-.35*tint);
+			float heel=toe*smoothstep(.049,.13,h);
+			float scar=detail*chips*(.39*heel+.22*rub+.57*scratch);
+			colour=mix(colour,vec3(.433,.388,.299),scar);
+			rough+=.26*scar;
+			relief-=.0014*scar;
+			if(hall && side && abs(at.x)>11.87) {
+				float centre=at.x>0. ? abs(p.x-4.44) : min(abs(p.x-6.11),abs(p.x-8.36));
+				float seat=1.-smoothstep(.24,.411,min(centre,abs(centre-.655)));
+				seat*=1.-smoothstep(.043,.294,abs(h-.74));
+				occlusion-=.27*seat;
+				colour*=1.-.162*seat;
+			}
+		}
 		// Fired landscape on one face only, with individual square edges
 		// in the glaze. All 144 tiles are in the same opaque wall draw.
 		if(hall && face.z>.98 && abs(at.z-2.02)<.007 && abs(p.x-4.607)<2. && abs(h-1.76)<.5) {
@@ -122,6 +141,11 @@ void fragment() {
 			} else {
 				rough=.592;
 			}
+			// Repeated use burnishes the crown but leaves its underside dull.
+			float grip=smoothstep(.975,1.022,h);
+			grip*=clamp(.77+1.46*fleck,.14,1.);
+			rough-=.175*grip;
+			colour=mix(colour,vec3(.588,.53,.392),.127*grip);
 			metal=0.;
 		}
 		if(h<.16) occlusion-=.235*(1.-smoothstep(.006,.117,h));

@@ -8,6 +8,18 @@
 | 2F 医技 · 保健 | 出梯正对 204 建档窗口，照片和粉色留言就在窗台的托盘上。横向候诊厅一头是 201 中医和 202 针灸，另一头是 203 妇幼、母婴室和儿童候诊。楼梯后两翼分别通向 205 采血和 206 检验、207 超声和 208 心电图。 |
 | 3F 住院部 · 康复病区 | 出梯面向护士站，右前方 11—12 床，左前方 13—15 床，左后方 16—18 床，右后方康复训练室。三间病室各有卫生间，家属等候区另设公厕。红椅旁是病房电话，护士站后是治疗室，楼梯后是值班室。 |
 
+### 一楼三窗，二楼两席
+
+| 站位 | 工作人员和操作 | 服务时间 |
+| --- | --- | --- |
+| 一楼左侧 01 挂号分诊 | 接诊护士，E 问全科、检查、缴费取药动线。 | 门诊时分诊，其他时间留人值班问路。 |
+| 一楼左侧 02 缴费查询 | 收费员小陶，E 核当前玩家零钱（含分）和西药房实价，不收款。 | 门诊时段 |
+| 一楼右侧 03 西药房取药 | 药师陈姐，E 开原药柜，Q 保留腕带线索，也能问去哪儿核价。 | 仍按社区药房规则营业，不跟随门诊午休或傍晚关窗。 |
+| 二楼 205 左席 04 采血问询 | 采血员小孟，E 分流到采血、检验、B 超和心电图。 | 门诊时段 |
+| 二楼 205 右席 05 检验问询 | 检验员小杜，E 区分 206 检验、204 建档及下楼取药。 | 门诊时段 |
+
+门诊按院内时间 08:00–12:00、14:00–17:00（不含结束时刻），且社区仍营业。五日主线第五日起，除 01 值班外停办。卷闸、暂停牌、交互区与问询员按同一班次切换。问询只在本机显示，跨窗不写交易或发物。第三天《多敲一下》可在任一开放窗口问林护士的事，按当前任务指路；一楼收货处、院内电话、二楼 204 和三楼病房电话仍由原剧情驱动。
+
 ### 顺着地贴走
 
 - 正门两侧先分挂号收费和西药房。蓝线绕开推车，红线沿收货处外侧拐进急诊。挂号后从窗口左边进全科，沿走廊继续去注射换药。
@@ -44,9 +56,14 @@ $env:NODE_PATH = Join-Path $ink "node_modules"
 python -B "$src/plan.py" "$ink/plan.json"
 node "$src/typeset.cjs" Build/floor-protocol "$ink/plan.json" $ink
 blender --background --factory-startup -t 4 --python-exit-code 1 --python "$src/forge.py" -- $ink
+blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/rounds.py"
 ```
 
+只改窗口和日用小件时，仅需最后一行。原画与成品在 `assets/neighborhood_life/`：`windows.png`（一楼三块搪瓷牌和暂停牌）、`labs.png`（二楼两席）与 `effects.png`（病历、交班、印花、街报、绘本等九格）均为本项目 ImageGen 原画。保留牌面比例、数字和图标。模型以 `plan.py` 的席位、诊桌、床头柜为基准分区烘焙，`neighborhood_life.gd` 在原楼层、住宅、信箱和商铺偏移节点下挂接，`clinic_windows.gd` 单独管理窗口行为。
+
 ## 统一验收入口
+
+- `dev/qa_clinic_windows.gd`：使用隔离存档和独立的 `FLOOR_PROTOCOL_QA_DIR`，图形模式 `--path Build/floor-protocol --resolution 1600x900 --script res://dev/qa_clinic_windows.gd -- --development --five-day-dev`。看 `clinic-windows.json` 的 `failed: 0` 和日志 `CLINIC_WINDOWS_OK`。先看 `01-03-hall`、`01-02-open`、`03-open`、`04-05-open`，再看 `near-*`、`01-wrong-window`、`02-balance`、`03-till`、`02-paused`、`04-05-paused` 和 `01-duty`。对照 `home-*`、`community-mail`、`diner-tea`、`grocer-tea` 和 `laundry-cloth` 核对日常物件。继续用 `qa_neighborhood_till.gd` 核对真实扣款、重复输入和持有者；两人联机另查 02 查询不泄露同伴余额、03 发药只给购买者。
 
 - `dev/qa_district_light.gd`：北街坡道至 36 处门洞、两处折返平台和各交互站位；检查梯面、扶手净空、楼板补口和原窗。配合 `dev/qa_scene_wayfinding.gd` 看三层蓝白图标和标牌朝向。
 - 同一轮看 `clinic-entry-strips`、`clinic-test-strips`、`clinic-bed-strips`：字和箭头朝向来人，地贴不闪、不浮、不盖住交互。再看 `clinic-ward-door`、`clinic-foot-tags`、`clinic-training`：挑牌不挡人员卡，床尾、床头和图上号码一致，平行杠中间可走通。路径查询包含八个床尾和训练通道的前中后三点。

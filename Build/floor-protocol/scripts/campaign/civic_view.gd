@@ -1,7 +1,11 @@
 extends RefCounted
 const Rules=preload("res://scripts/campaign/civic_jobs.gd")
+const Windows=preload("res://scripts/campaign/clinic_windows.gd")
 const Fittings=preload("res://scripts/campaign/registry_fittings.gd")
-const SPEAKERS={"hospital_reception":"Buildings/Hospital/接诊护士","hospital_pharmacy":"Buildings/Hospital/药师陈姐","diner_service":"Buildings/Diner/餐厅老板","laundry_service":"Buildings/Laundry/洗衣房店员","gas_service":"Buildings/GasStation/加油站值班员","civic_security":"Buildings/SecurityBooth/门卫老许","civic_water":"Buildings/UtilityRoom/设备管理员","civic_abandoned":"Buildings/AbandonedHouse/旧屋看护人","civic_park":"District/PocketPark/园艺管理员"}
+const SPEAKERS={Windows.FEE:Windows.HALL+"/"+Windows.CASHIER,
+	Windows.DRAW:Windows.TESTS+"/"+Windows.TECH,
+	Windows.LAB:Windows.TESTS+"/"+Windows.ANALYST,
+	"hospital_reception":"Buildings/Hospital/接诊护士","hospital_pharmacy":"Buildings/Hospital/药师陈姐","diner_service":"Buildings/Diner/餐厅老板","laundry_service":"Buildings/Laundry/洗衣房店员","gas_service":"Buildings/GasStation/加油站值班员","civic_security":"Buildings/SecurityBooth/门卫老许","civic_water":"Buildings/UtilityRoom/设备管理员","civic_abandoned":"Buildings/AbandonedHouse/旧屋看护人","civic_park":"District/PocketPark/园艺管理员"}
 var map_id=0
 var props=[]
 var seen={}
@@ -24,6 +28,9 @@ func reset():
 			if is_instance_valid(tween): tween.kill()
 	map_id=0; props.clear(); seen.clear(); signature=[]
 func panel(c,key: String) -> bool:
+	if (key==Windows.FRONT or key in Windows.INQUIRIES) and c.targets.has(Windows.FEE):
+		Windows.options(c,key)
+		if key!=Windows.FRONT or c.five_day.enabled(): return true
 	if c.five_day.enabled() and key in [Rules.Archive.KEEP,Rules.Archive.ROOM,Rules.Archive.DESK]:
 		Rules.Archive.options(c,key)
 		return true
@@ -33,10 +40,12 @@ func panel(c,key: String) -> bool:
 		c.paragraph(person[1])
 		c.option(person[4 if Rules.Ticket.seen(c.public,key) else 2],"civic_info","counter",key)
 		if key=="hospital_pharmacy":c.option("哪些东西能救急？","civic_info","",key)
+		if key==Windows.RX and c.targets.has(Windows.FEE): Windows.options(c,key)
 		return true
 	if key=="hospital_pharmacy":
 		c.paragraph("是自己受伤了，还是替同伴备着？")
 		c.option("哪些东西能救急？","civic_info","",key)
+		if c.targets.has(Windows.FEE): Windows.options(c,key)
 		return true
 	for job in Rules.JOBS:
 		if Rules.JOBS[job].giver!=key: continue
@@ -60,12 +69,13 @@ func panel(c,key: String) -> bool:
 	return handled
 func update(c):
 	if not c.Layout.active(c): return
-	var next=[c.map.get_instance_id(),c.public.get("revision",0),c.public.stage,c.public.day]
+	var next=[c.map.get_instance_id(),c.public.get("revision",0),c.public.stage,c.public.day,Windows.outpatient(c.public)]
 	if signature==next: return
 	signature=next
 	preload("res://scripts/campaign/park_lodges.gd").notices(c.map,c.public,Rules.state(c.public,"park"),Rules.open(c.public))
 	if map_id!=c.map.get_instance_id():
 		map_id=c.map.get_instance_id(); props.clear(); seen.clear()
+		Windows.install(c)
 		var root=c.map.get_node_or_null("CivicJobs")
 		if root: props=root.get_children()
 		if c.five_day.enabled(): Fittings.open_shop(c)
@@ -79,6 +89,7 @@ func update(c):
 					preload("res://scripts/campaign/diner_shift.gd").uniform(child)
 				if child is Label3D and child.text==speaker.get_meta("display_name",""):
 					child.hide()
+	Windows.shift(c)
 	for holder in props:
 		var key=str(holder.get_meta("job")); var index=int(holder.get_meta("step")); var mode=Rules.JOBS[key].mode
 		if key==Rules.Archive.NAME and c.five_day.enabled():

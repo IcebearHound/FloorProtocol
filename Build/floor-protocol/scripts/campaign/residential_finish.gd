@@ -92,6 +92,11 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 	if not visual.has_node("KitchenJoinery"):
 		jobs.append(preload("res://scripts/campaign/kitchen_joinery.gd").fit.bind(map,visual,layer))
 	jobs.append_array(Street.steps(map,patterns.get("counters",{})))
+	if not home.has_node("CalendarPocket"):
+		jobs.append(preload("res://scripts/campaign/neighborhood_life.gd").install.bind(map,layer))
+	if map.has_node("Buildings/B01/Clinic2013"):
+		var desks=preload("res://scripts/campaign/clinic_windows.gd")
+		for key in desks.INQUIRIES: jobs.append(desks.staff.bind(map,key))
 	jobs.append(preload("res://scripts/campaign/spring_works.gd").fit.bind(map))
 	if map.has_node("Buildings/B07/mailTruck") and not map.has_node("Buildings/B07/PostalVan"):
 		jobs.append(preload("res://scripts/campaign/delivery_bodies.gd").fit_mail.bind(map))

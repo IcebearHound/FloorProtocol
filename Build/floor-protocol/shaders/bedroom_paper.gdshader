@@ -29,6 +29,10 @@ float pinstripe(float d, float r, float aa) {
 	return (1.-smoothstep(r-aa,r+aa,abs(d))) * min(1.,r*2./aa);
 }
 
+float contact(vec2 wall, vec2 centre, vec2 half_size, float reach) {
+	return 1.-smoothstep(0.,reach,length(max(abs(wall-centre)-half_size,vec2(0.))));
+}
+
 float firing(vec2 cell) {
 	vec3 a = fract(cell.xyx * vec3(.1031,.1030,.0973));
 	a += dot(a, a.yzx + 33.33);
@@ -90,6 +94,13 @@ void fragment() {
 			finish *= 1.+tide*.33;
 			relief = .112;
 			rough = .82;
+			// A lifted edge catches raking bedside light. Each hanging
+			// drop fades at a slightly different rate behind the bed.
+			float joint=abs(fract(roll.x+.5)-.5)/.61;
+			float crease=pinstripe(joint,.0019,max(.0003,.093*width.x));
+			float age=firing(vec2(floor(roll.x),stain.g))-.5;
+			finish*=1.+.066*age-.128*crease;
+			rough+=.065*crease;
 		}
 		// Hand-painted distemper, scuffed by the bed frames. The narrow
 		// shadow beneath the full relief oak rail survives diffuse light.
@@ -108,6 +119,18 @@ void fragment() {
 		// a direct beam can still reveal the pattern in both places.
 		occlusion -= .26*smoothstep(2.69,3.14,h);
 		occlusion -= .24*under*(1.-smoothstep(.012,.114,stripe));
+		if (west) {
+			float shade=0.;
+			if (field) {
+				shade=contact(wall,vec2(-.905,2.017),vec2(.884,.417),.088);
+				shade=max(shade,.84*contact(wall,vec2(-.915,.802),vec2(.966,.431),.19));
+			} else if (face.z>.94 && abs(local.z+1.828)<.058) {
+				shade=contact(wall,vec2(-5.398,1.744),vec2(.196,.279),.05);
+				shade=max(shade,contact(wall,vec2(-5.392,1.053),vec2(.179,.173),.084));
+			}
+			occlusion-=.331*shade;
+			finish*=1.-.218*shade;
+		}
 		rough = mix(rough,.53+.24*tide,under);
 		gloss += .19*under;
 		relief += .09*under;
