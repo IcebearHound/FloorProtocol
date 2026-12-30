@@ -1,11 +1,52 @@
 extends "res://dev/qa_hallway_hud.gd"
 ## Rendered, isolated D1. No seed save, grants, charges or live player profile.
 ## --script res://dev/qa_clinic_windows.gd -- --development --five-day-dev
+## Optional --clinic-windows-only keeps all five counters and both closing shifts.
 const Desk=preload("res://scripts/campaign/clinic_windows.gd")
 const Life=preload("res://scripts/campaign/neighborhood_life.gd")
 const WINDOWS=[Desk.FRONT,Desk.FEE,Desk.RX,Desk.DRAW,Desk.LAB]
 var shots=[]
 var staff=[]
+var samples={}
+var windows_only="--clinic-windows-only" in OS.get_cmdline_user_args()
+
+# Read the actual mixer result in desk metres, not the requested targets.
+func observe(key: String,label: String) -> Dictionary:
+	var avatar=c.actions.DialogueActor.for_station(c,key,false)
+	var work=avatar.get_node_or_null("ClinicDeskWork") if is_instance_valid(avatar) else null
+	if not check(is_instance_valid(work) and work.last_clock>=0.,"work pose present "+key+" "+label): return {}
+	var local: Transform3D=work.desk.affine_inverse()
+	var head: Transform3D=local*work.pose(work.bones.head)
+	var row={"time":work.work_time,"attention":work.attention,"speaking":avatar.dialogue_active,
+		"head":head.basis.orthonormalized().get_rotation_quaternion(),
+		"left":local*work.pose(work.bones.left_hand).origin,"right":local*work.pose(work.bones.right_hand).origin}
+	if key==Desk.FEE:
+		# The left index stays on the keyboard while the right can cross
+		# over to the ledger. Measure from its real phalanx, not the wrist goal.
+		for index in work.rig.get_bone_count():
+			if str(work.rig.get_bone_name(index)).to_lower().ends_with("lefthandindex3"):
+				row.index=local*work.pose(index).origin
+				break
+	if not samples.has(key): samples[key]={}
+	samples[key][label]=row
+	return row
+
+func check_pair(keys: Array):
+	var travel=0.
+	for key in keys:
+		var after=observe(key,"b")
+		if after.is_empty() or not samples[key].has("a"): continue
+		var before=samples[key].a
+		check(after.time>before.time and not after.speaking,"working between exposures "+key)
+		if key==Desk.FEE:
+			var finger: Vector3=after.get("index",Vector3.INF)
+			check(finger.x>-.104 and finger.x<.226 and finger.z>.32 and finger.z<.47 and finger.y>.03 and finger.y<.114,"02 left index clears the key bed")
+		for side in ["left","right"]:
+			var wrist: Vector3=after[side]
+			check(wrist.y>-.025 and wrist.y<.32 and wrist.z>.09 and wrist.z<.55,"wrist above station "+key+" "+side)
+			travel=maxf(travel,wrist.distance_to(before[side]))
+			if samples[key].has("mid"): travel=maxf(travel,wrist.distance_to(samples[key].mid[side]))
+	check(travel>.006,"hands move at work "+keys[0])
 
 func capture(label: String):
 	await RenderingServer.frame_post_draw
@@ -15,7 +56,7 @@ func capture(label: String):
 
 # Use a survey camera for the wide views only. Player approach, choices
 # and the shop below are all captured through the actual gameplay cameras.
-func vista(label: String,path: String,eye: Vector3,look: Vector3,fov: float=62.):
+func vista(label: String,path: String,eye: Vector3,look: Vector3,fov: float=62.,pair: Array=[]):
 	var room=c.map.get_node(path)
 	var lens=Camera3D.new()
 	lens.cull_mask=p.camera.cull_mask
@@ -30,6 +71,13 @@ func vista(label: String,path: String,eye: Vector3,look: Vector3,fov: float=62.)
 	lens.current=true
 	for i in 6: await process_frame
 	await capture(label)
+	if not pair.is_empty():
+		for key in pair: observe(key,"a")
+		await create_timer(.62).timeout
+		for key in pair: observe(key,"mid")
+		await create_timer(.67).timeout
+		await capture(label.trim_suffix("-a")+"-b")
+		check_pair(pair)
 	p.camera.current=true
 	lens.free()
 	c.ui.visible=shown[0]; game.hud.visible=shown[1]; p.avatar.visible=shown[2]
@@ -51,6 +99,7 @@ func visit(key: String):
 	p.velocity=Vector3.ZERO
 	await aim_at(stand,key)
 	await capture("near-"+key)
+	var before=observe(key,"approach")
 	if not check(c.aim()==key and c.Reach.accessible(p,target),"direct ray "+key): return
 	var at=p.global_position
 	var back=target.global_position-target.global_basis*target.get_meta("public_side")*.45
@@ -66,6 +115,10 @@ func visit(key: String):
 	var actor=action.dialogue_actor
 	check(is_instance_valid(actor) and actor.is_visible_in_tree() and actor not in staff and actor==action.DialogueActor.for_station(c,key,false),"on-duty speaker "+key)
 	staff.append(actor)
+	await create_timer(.44).timeout
+	var addressed=observe(key,"talk")
+	if not addressed.is_empty() and not before.is_empty():
+		check(addressed.speaking and addressed.attention>.93 and addressed.head.angle_to(before.head)>.06,"turn from work "+key)
 	if is_instance_valid(actor) and key!=Desk.RX:
 		var seat: Vector3=target.get_parent().to_local(actor.global_position)
 		var inset: float=target.position.z-seat.z
@@ -87,6 +140,11 @@ func visit(key: String):
 		Desk.LAB: await ask(key,"results","204","05-records")
 	await tap(KEY_ESCAPE)
 	action.finish()
+	await create_timer(.72).timeout
+	await capture("return-"+key)
+	var resumed=observe(key,"return")
+	if not resumed.is_empty() and not addressed.is_empty():
+		check(not resumed.speaking and resumed.attention<.07 and resumed.time>addressed.time and resumed.head.angle_to(addressed.head)>.06,"resume work "+key)
 	if key==Desk.RX:
 		await tap(KEY_E)
 		check(c.modal_key==c.Till.KEY and is_instance_valid(c.counter) and c.counter.station==key,"only 03 opens the real pharmacy")
@@ -99,25 +157,31 @@ func drill():
 	if not check(WINDOWS.all(func(key):return c.targets.has(key)) and Desk.outpatient(c.public),"five windows on first morning"): return
 	var wallet=c.social.cents()
 	var bag=c.campaign_inventory.contents().duplicate(true)
-	await vista("home-calendar",Life.HOME,Vector3(-4.28,5.43,.88),Vector3(-5.398,5.29,-1.82))
-	await vista("home-breakfast",Life.HOME,Vector3(3.47,2.19,1.56),Vector3(3.57,1.47,.06))
-	await vista("home-sofa",Life.HOME,Vector3(5.265,1.81,4.013),Vector3(4.285,1.11,2.773),66.)
-	await vista("community-mail","Buildings/NPCResidence/PostBoxes",Vector3(.09,.38,1.49),Vector3(0,.14,0))
-	await vista("diner-tea","BreakfastService",Vector3(-95.66,2.09,-77.38),Vector3(-96.31,1.434,-78.37))
-	await vista("grocer-tea","TillFittings",Vector3(3.11,2.42,-75.48),Vector3(4.54,1.96,-75.98))
-	await vista("laundry-cloth","WashHouse",Vector3(-44.88,2.21,-74.47),Vector3(-44.39,1.64,-73.03))
+	if not windows_only:
+		await vista("home-calendar",Life.HOME,Vector3(-4.28,5.43,.88),Vector3(-5.398,5.29,-1.82))
+		await vista("home-breakfast",Life.HOME,Vector3(3.47,2.19,1.56),Vector3(3.57,1.47,.06))
+		await vista("home-sofa",Life.HOME,Vector3(5.265,1.81,4.013),Vector3(4.285,1.11,2.773),66.)
+		await vista("community-mail","Buildings/NPCResidence/PostBoxes",Vector3(.09,.38,1.49),Vector3(0,.14,0))
+		await vista("diner-tea","BreakfastService",Vector3(-95.66,2.09,-77.38),Vector3(-96.31,1.434,-78.37))
+		await vista("grocer-tea","TillFittings",Vector3(3.11,2.42,-75.48),Vector3(4.54,1.96,-75.98))
+		await vista("laundry-cloth","WashHouse",Vector3(-44.88,2.21,-74.47),Vector3(-44.39,1.64,-73.03))
 	await vista("01-03-hall",Life.LOBBY,Vector3(.42,1.58,9.79),Vector3(.84,1.59,3.17),130.)
 	await vista("01-02-open",Life.LOBBY,Vector3(-6.92,1.59,8.22),Vector3(-6.94,1.47,5.87),55.)
 	await vista("01-02-queue",Life.LOBBY,Vector3(-6.87,1.76,8.95),Vector3(-6.94,.81,6.23),72.)
+	await vista("01-02-work-a",Life.LOBBY,Vector3(-6.834,1.897,7.055),Vector3(-6.94,1.331,5.277),44.,[Desk.FRONT,Desk.FEE])
+	await vista("02-keyboard",Life.LOBBY,Vector3(-6.673,1.843,6.432),Vector3(-6.402,1.255,5.39),46.)
 	await vista("03-open",Life.LOBBY,Vector3(6.82,1.58,7.88),Vector3(10.,1.43,7.15),49.)
-	await vista("waiting",Life.LOBBY,Vector3(-9.44,1.51,7.09),Vector3(-11.49,.72,7.14),67.)
-	await vista("101-doctor",Life.LOBBY,Vector3(-3.09,1.51,-1.92),Vector3(-3.41,1.04,-3.48))
-	await vista("105-infusion",Life.LOBBY,Vector3(8.02,1.56,-6.33),Vector3(8.58,1.18,-8.85))
+	if not windows_only:
+		await vista("waiting",Life.LOBBY,Vector3(-9.44,1.51,7.09),Vector3(-11.49,.72,7.14),67.)
+		await vista("101-doctor",Life.LOBBY,Vector3(-3.09,1.51,-1.92),Vector3(-3.41,1.04,-3.48))
+		await vista("105-infusion",Life.LOBBY,Vector3(8.02,1.56,-6.33),Vector3(8.58,1.18,-8.85))
 	await vista("04-05-open",Life.LABS,Vector3(-5.9,1.57,-3.31),Vector3(-5.93,1.26,-6.13))
 	await vista("04-05-queue",Life.LABS,Vector3(-5.9,1.76,-2.44),Vector3(-5.93,.79,-5.82),70.)
-	await vista("203-children",Life.LABS,Vector3(7.04,1.55,3.95),Vector3(9.31,1.22,2.5))
-	await vista("nurse-station",Life.WARD,Vector3(-.86,1.58,.54),Vector3(0,1.375,3.39))
-	await vista("beds-13-15",Life.WARD,Vector3(8.56,1.61,5.74),Vector3(8.68,1.,2.49))
+	await vista("04-05-work-a",Life.LABS,Vector3(-5.832,1.8,-4.596),Vector3(-5.93,1.16,-6.443),44.,[Desk.DRAW,Desk.LAB])
+	if not windows_only:
+		await vista("203-children",Life.LABS,Vector3(7.04,1.55,3.95),Vector3(9.31,1.22,2.5))
+		await vista("nurse-station",Life.WARD,Vector3(-.86,1.58,.54),Vector3(0,1.375,3.39))
+		await vista("beds-13-15",Life.WARD,Vector3(8.56,1.61,5.74),Vector3(8.68,1.,2.49))
 	for key in WINDOWS: await visit(key)
 	check(wallet==c.social.cents() and bag==c.campaign_inventory.contents(),"inquiries never settle or issue stock")
 	var saved=c.model.data.duplicate(true)
@@ -142,7 +206,8 @@ func drill():
 	c.model.data=saved
 	c.public=c.model.public_view(); c.update_stage(); c.civic_view.update(c)
 	check(WINDOWS.all(func(key):return c.targets[key].collision_layer&4) and staff.size()==5,"five attendants and counters reopen")
-	var report={"shots":shots,"checks":floor_test.checks,"failed":floor_test.failed}
+	var report={"shots":shots,"checks":floor_test.checks,"failed":floor_test.failed,
+		"scope":"windows" if windows_only else "full","work":samples}
 	FileAccess.open(dir.path_join("clinic-windows.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
 	if floor_test.failed==0: print("CLINIC_WINDOWS_OK shots=",shots.size())
 	else: print("CLINIC_WINDOWS_FAILED ",floor_test.failed)

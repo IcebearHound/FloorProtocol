@@ -4,6 +4,8 @@ extends RefCounted
 const Till=preload("res://scripts/campaign/counter_service.gd")
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const Money=preload("res://scripts/campaign/phone_accounts.gd")
+const Work=preload("res://scripts/campaign/clinic_desk_work.gd")
+const Speaker=preload("res://scripts/dialogue/dialogue_actor.gd")
 const FRONT="hospital_reception"
 const FEE="hospital_billing"
 const RX="hospital_pharmacy"
@@ -122,6 +124,13 @@ static func install(c):
 	c.bind_target(fit_window(labs,LAB,DESKS[LAB].at.x,"05 · 检验问询"))
 	var pharmacy=hall.get_node("Interact_"+RX)
 	pharmacy.set_meta("public_side",pharmacy.basis.inverse()*Vector3.LEFT)
+	# Bind only after the live or cached map has fitted the staff costumes.
+	# Conversation resolves these exact actors, not the nearest passer-by.
+	var roles={FRONT:Work.TRIAGE,FEE:Work.BILLING,RX:Work.PHARMACY,DRAW:Work.DRAW,LAB:Work.LAB}
+	for key in roles:
+		var actor=Speaker.find_avatar(c.map.get_node(c.civic_view.SPEAKERS[key]))
+		if not actor.has_node("ClinicDeskWork"):
+			Work.new().bind(actor,c.targets[key],roles[key],c.map)
 
 static func shift(c):
 	if not c.targets.has(FEE): return
