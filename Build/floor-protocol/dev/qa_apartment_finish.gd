@@ -56,9 +56,13 @@ func check_elevations():
 		if not pane.visible and safe: originals[Vector3i((at*1000.).round())]=pane
 	var count=0
 	var planes=kit.find_children("Glass*","MultiMeshInstance3D",false,false)
+	var coplanar=true
 	for group in planes:
+		var first=group.multimesh.get_instance_transform(0)
 		for i in group.multimesh.instance_count:
 			var xf=group.multimesh.get_instance_transform(i)
+			if first.basis.z.dot(xf.basis.z)<.999 or absf(first.basis.z.dot(xf.origin-first.origin))>.001:
+				coplanar=false
 			var key=Vector3i((xf.origin*1000.).round())
 			if not originals.has(key): continue
 			var inward=originals[key].global_basis.z
@@ -66,6 +70,7 @@ func check_elevations():
 				count+=1
 				originals.erase(key)
 	check(planes.size()==12 and count==223 and originals.is_empty(),"12 coplanar batches match the 223 protected openings")
+	check(coplanar,"all panes within each batch share one oriented wall plane to 1 mm")
 	var joined=frames.instance_count==223 and distance.multimesh.instance_count==223
 	if joined:
 		for i in frames.instance_count:

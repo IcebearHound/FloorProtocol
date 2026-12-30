@@ -161,7 +161,11 @@ static func glazing(block: Node3D):
 				var item=[xf,seed,1. if level>=2 and not east and not hall else 0.]
 				# Distinct sorting bounds for the two occupied floors. Never
 				# merge glass on opposite sides, or across an L return.
-				var key=[Vector3i(xf.basis.z.round()),roundi(xf.origin.dot(xf.basis.z)),level<2,pane.layers]
+				# The walls sit on half metres. A metre bin splits the same
+				# facade on either side of the rounding tie after world→local.
+				var normal=Vector3i(xf.basis.z.round())
+				var plane_mm=roundi(xf.origin.dot(Vector3(normal))*1000.)
+				var key=[normal,plane_mm,level<2,pane.layers]
 				if not planes.has(key): planes[key]=[]
 				planes[key].append(item)
 				frames.append(item)
