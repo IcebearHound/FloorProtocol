@@ -11,6 +11,7 @@ var trail_revision=0
 var trail_accepted_at=-1.0
 var trail_rejected_at=-1.0
 var remote_walk=preload("res://scripts/remote_walk.gd").new()
+var team_contact=preload("res://scripts/team_contact.gd").new()
 var avatar_shadow_model=0
 var avatar_shadow_enabled=true
 var free_look_presented=false
@@ -651,8 +652,13 @@ func _physics_process(delta):
 		arm_motion.conceal(); lamp.visible=false
 		return
 	if lift_riding:
-		var walk_input=PadMotion.walk() if game.pointer.gameplay() and not game.ui_block else Vector2.ZERO
-		game.campaign.elevator.move_passenger(self,walk_input,delta)
+		var lift=game.campaign.elevator
+		var can_walk=game.pointer.gameplay() and not game.ui_block
+		var walk_input=PadMotion.walk() if can_walk else Vector2.ZERO
+		if can_walk and game.players.size()>1 and not game.campaign.paused and not game.campaign.failure:
+			var walk=walk_input.rotated(-yaw)*lift.WALK_SPEED
+			walk_input=team_contact.resolve(self,walk,walk,delta).rotated(yaw)/lift.WALK_SPEED
+		lift.move_passenger(self,walk_input,delta)
 		face_yaw(yaw); camera.rotation=Vector3(pitch,0,0); camera.position=Vector3(0,1.64,0); camera.cull_mask=1048571
 		lamp.visible=effective_flashlight(); arm_motion.update(delta,false,walk_input.length()); update_locomotion(); return
 	if not is_equal_approx(camera.near,.06): camera.near=.06
@@ -713,6 +719,7 @@ func _physics_process(delta):
 	var dir=transform.basis*Vector3(input.x,0,input.y)
 	var planar=Vector2(velocity.x,velocity.z)
 	var desired=Vector2(dir.x,dir.z)*speed
+	var free_stride=can_move and not guided and partner==null
 	if guided: desired=route.along_rail(self,input)*speed
 	elif partner: desired=route.pair.steer(self,partner,input.y)*speed
 	if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hold_event in ["D2-03","D3-02","D3-04"]:
@@ -723,12 +730,17 @@ func _physics_process(delta):
 			"D3-02": follow=shift.clinic.follow_grip(self,input,delta)
 			"D3-04": follow=shift.camp.follow_grip(self,input,delta)
 		if follow.is_finite():
-			desired=follow; run=false; pace.reset()
+			desired=follow; run=false; pace.reset(); free_stride=false
 	var horizontal_velocity=steer(planar,desired,delta)
 	if sidestep.active(self):
 		horizontal_velocity=sidestep.motion
+		desired=horizontal_velocity
 		run=true
 		if game.head_bob: camera.rotation.z=sidestep.lean(self)
+	# Only steer our own feet. The occupied lip, stair sweep and world
+	# collisions still have the last word, including on passive pushes.
+	if free_stride and game.players.size()>1:
+		horizontal_velocity=team_contact.resolve(self,horizontal_velocity,desired,delta)
 	if is_instance_valid(game.campaign) and game.campaign.active and not game.campaign.access.riders.is_empty():
 		horizontal_velocity=game.campaign.access.guard_lip(self,horizontal_velocity,delta)
 	if stunned or locked_on: horizontal_velocity=Vector2.ZERO

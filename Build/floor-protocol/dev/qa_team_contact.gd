@@ -1,0 +1,111 @@
+extends "res://dev/qa_stair_constraints.gd"
+## Two owners on the stair fixture. Exchange accepted positions at 20 Hz;
+## neither controller may write the other capsule while resolving a stride.
+class Room extends Node3D:
+	var campaign
+	var players={}
+	var state={"elapsed":0.}
+	func clear_line(a: Vector3,b: Vector3,mask: int) -> bool:
+		if a.distance_squared_to(b)<.015*.015: return true
+		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,mask)).is_empty()
+
+const DT=1./60.
+var room: Room
+var mate
+
+func pair():
+	await setup()
+	room=Room.new(); fixtures.add_child(room)
+	mate=load("res://scripts/player.gd").new()
+	fixtures.add_child(mate)
+	mate.set_process(false); mate.set_physics_process(false); mate.set_process_unhandled_input(false)
+	mate.add_child(p.get_child(0).duplicate())
+	mate.collision_layer=2; mate.collision_mask=9; mate.floor_snap_length=.3
+	mate.peer_id=2; mate.position=p.position; mate.step_supported=true
+	room.players={1:p,2:mate}
+	for body in room.players.values():
+		body.game=room; body.local=true; body.target_pos=body.position
+	await physics_frame
+
+func stride(body,wish: Vector2):
+	var current=Vector2(body.velocity.x,body.velocity.z)
+	var motion=body.team_contact.resolve(body,body.steer(current,wish,DT),wish,DT)
+	body.velocity.x=motion.x; body.velocity.z=motion.y
+	body.step_vertical(DT,true,false)
+	body.move_with_steps(DT)
+
+func run():
+	await pair()
+	var idle=Vector2.ZERO
+	var approach=Vector2.UP*2.85
+	mate.target_pos=p.position+Vector3.FORWARD*.49
+	var front=p.team_contact.resolve(p,approach,approach,DT)
+	var glance=p.team_contact.resolve(p,Vector2(1.,-2.),Vector2(1.,-2.),DT)
+	check(front.y>-.5 and front.x>0. and is_equal_approx(glance.x,1.),"brake into a shoulder, slide along it")
+	check(p.team_contact.resolve(p,-approach,-approach,DT)==-approach,"unrestricted retreat")
+	check(mate.position==p.position and mate.target_pos!=p.position,"contact reads the accepted pose without moving its owner")
+	for flag in ["hidden","traversing","downed","captured","dev_noclip","lift_riding"]:
+		mate.set(flag,true)
+		check(p.team_contact.resolve(p,approach,approach,DT)==approach,"ignore "+flag)
+		mate.set(flag,false)
+	mate.collision_mask=1<<20
+	check(p.team_contact.resolve(p,approach,approach,DT)==approach,"independent passage")
+	mate.collision_mask=9; mate.target_pos=p.position+Vector3.UP*3.2
+	check(p.team_contact.resolve(p,idle,idle,DT)==idle,"no push between floors")
+	p.lift_riding=true; mate.lift_riding=true
+	check(p.team_contact.resolve(p,idle,idle,DT).x>0.,"same cabin uses passenger positions")
+	p.lift_riding=false; mate.lift_riding=false
+	var third=load("res://scripts/player.gd").new()
+	third.game=room; third.peer_id=3; third.collision_layer=2; third.collision_mask=9
+	room.players[3]=third
+	mate.target_pos=p.position+Vector3.RIGHT*.45
+	third.target_pos=p.position+Vector3.LEFT*.45
+	check(p.team_contact.resolve(p,idle,idle,DT).is_zero_approx(),"equal crowd pressure cancels")
+	third.target_pos=mate.target_pos
+	var push=p.team_contact.resolve(p,idle,idle,DT)
+	check(push.x<-.5 and push.length()<=.78,"a group cannot stack impulses")
+	room.players.erase(3); third.free()
+
+	var peak=0.; var gap=0.; var stable=true
+	for tick in 80:
+		if tick%3==0 and tick!=12:
+			p.target_pos=p.position; mate.target_pos=mate.position
+		stride(p,idle); stride(mate,idle)
+		var next=p.position.distance_to(mate.position)
+		peak=maxf(peak,(next-gap)/DT)
+		stable=stable and next>=gap-.0005 and (tick<60 or absf(next-gap)<.0005)
+		gap=next
+		await physics_frame
+	check(stable and gap>.5 and gap<.57 and peak<1.61,"coincident spawn settles without oscillation or an impulse spike")
+
+	await pair()
+	mate.position.z-=1.8
+	var nearest=INF
+	for tick in 110:
+		if tick%3==0:
+			p.target_pos=p.position; mate.target_pos=mate.position
+		stride(p,approach); stride(mate,-approach)
+		nearest=minf(nearest,p.position.distance_to(mate.position))
+		await physics_frame
+	check(nearest>.30 and p.position.z<mate.position.z-.8,"head-on walkers pass on opposite shoulders")
+
+	await pair()
+	for side in [-1,1]: box("Jamb"+str(side),Vector3(.4,2.,6.),Vector3(side*.52,1.,0.))
+	mate.position.z=0.; mate.target_pos=mate.position; mate.local=false
+	await physics_frame
+	var legal=true; var slowed=false
+	for tick in 140:
+		var before=p.position
+		stride(p,approach)
+		var step=p.position-before
+		if p.position.z>.4 and p.position.z<.55 and absf(step.z)<.01: slowed=true
+		if absf(p.position.x)>.055 or not p.motion_guard.accept(p,before,p.position,DT,5.6,tick*DT): legal=false
+		await physics_frame
+	check(slowed and legal and p.position.z<-.8 and mate.position==mate.target_pos,"pinned in a 64 cm opening: yield without crossing a jamb or failing host validation")
+	box("Divider",Vector3(1.,2.,.04),p.position+Vector3(0.,1.,-.2))
+	mate.target_pos=p.position+Vector3.FORWARD*.40
+	await physics_frame
+	check(p.team_contact.resolve(p,idle,idle,DT)==idle,"no shove through a closed leaf")
+	fixtures.free()
+	print("TEAM_CONTACT checks=",checks.size()," failures=",failures.size()," nearest=",nearest," release=",gap)
+	quit(0 if failures.is_empty() else 1)
