@@ -3372,6 +3372,7 @@ func _campaign_ready(epoch: int):
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
+	var event=view.get("five_day",{}).get("event","")
 	if developer_tools.shared: result["debug_shared"]=true
 	result["pause_hands"]=votes.keys()
 	if State.FiveDay.active(view):
@@ -3381,13 +3382,13 @@ func network_view(view: Dictionary) -> Dictionary:
 	if _five_day!=null and five_day.enabled():
 		result["exchange"]=five_day.exchange.party
 		result["slot_watch"]=five_day.carbon.watch
-		result["inbreath"]=five_day.air.snapshot()
+		result["inbreath"]=five_day.air.snapshot(event)
 		if not five_day.clinks.throwing.is_empty(): result["bottle_cast"]=five_day.clinks.throwing
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
-	if view.get("five_day",{}).get("event","")=="D5-06":
+	if event=="D5-06":
 		result["hatch_waiting"]=five_day.hatch_struggle.waiting.size()
-	elif view.get("five_day",{}).get("event","")=="D5-05":
+	elif event=="D5-05":
 		result["radio_waiting"]=five_day.refuge_radio.votes()
 	result["session_clock"]={"epoch":session_clock_epoch,"sequence":session_clock_sequence,"elapsed":float(game.state.get("elapsed",0))}
 	return result

@@ -382,7 +382,8 @@ func fourth_tread(w):
 func prepare_street(c):
 	var p=c.game.local_player
 	var f=c.public.five_day
-	if f.event!="D3-03" or f.done.has("gather") or c.public.evidence.has("five_"+Path.FACTS[Path.ROAD]) or skipped.has(Path.ROAD):
+	var missed=skipped.has(Path.ROAD) or c.public.get("inbreath",{}).get("road_skipped",false)
+	if f.event!="D3-03" or f.done.has("gather") or missed or c.public.evidence.has("five_"+Path.FACTS[Path.ROAD]):
 		discard_street()
 		return
 	if is_instance_valid(waiting) and waiting.get_parent()!=p: discard_street()

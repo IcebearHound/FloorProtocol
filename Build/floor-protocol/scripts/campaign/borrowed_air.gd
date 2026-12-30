@@ -29,9 +29,12 @@ var lever=false
 var pad=false
 var age=0.
 
-func snapshot() -> Dictionary:
+func snapshot(event: String="") -> Dictionary:
 	var live={}
 	if not lost.paths.is_empty(): live.lost=lost.snapshot()
+	# A timeout has no durable evidence. Late observers must still know
+	# that the host won't start another road during this walk.
+	if event=="D3-03" and lost.skipped.has(lost.Path.ROAD): live.road_skipped=true
 	if not drums.is_empty(): live.drums=drums
 	if not storm.front.is_empty(): live.front=storm.front
 	if not wake.wave.is_empty(): live.wave=wake.wave
