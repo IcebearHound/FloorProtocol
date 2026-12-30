@@ -6,6 +6,8 @@ const Book=preload("res://scripts/campaign/replacement.gd")
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Pulse=preload("res://scripts/campaign/pulse_platform.gd")
+const Intake=preload("res://scripts/campaign/safe07_intake.gd")
+const Guide=preload("res://scripts/campaign/safe07_field_guide.gd")
 var failures=0
 
 func check(ok: bool,why: String):
@@ -84,6 +86,60 @@ func reconnect(count: int):
 	check(restored.wristbands["271"]==card and restored.replacement==card,"rejoin on another peer without rewriting last night's bed")
 	check(Book.holder(restored)==271 and Book.personal(restored,271)==card,"same patient on the reissued arrival print")
 
+func resume_ward(returning: bool):
+	var host=State.new()
+	host.begin(944)
+	var members={1:"1".repeat(64)}
+	host.connected_members=members
+	var players={1:true}
+	var ward=Intake.new()
+	ward.c={"model":host,"member_tokens":members,"game":{"players":players,"roster":{}}}
+	host.transition("intake")
+	ward.migrate()
+	var guest="2".repeat(64)
+	if returning:
+		# This diner left with a bowl. Their next peer ID will be different.
+		members[3]=guest; players[3]=true
+		var diner=ward.profile(3)
+		diner.register=true; diner.medical=true; diner.meal_taken=true
+		members.erase(3); players.erase(3)
+	var resident=ward.profile(1)
+	resident.register=true; resident.medical=true; resident.meal_taken=true; resident.meal=true
+	resident.rested_sticks=true
+	ward.refresh_live()
+	var original=resident.duplicate(true)
+	host.act("sleep")
+	host.data.sleep_scene={"serial":0.,"started":0.,"duration":7.2,"nightmare":false,"safe07_points":{"1":[0.,0.,0.]}}
+	var saved=JSON.stringify(host.data)
+	members[27]=guest; players[27]=true
+	ward.refresh_live()
+	check(not ward.reopen_intake() and host.data.stage=="safe_night" and ward.care_complete(),"joining a live shot cannot restart admission")
+
+	# Continue discards the shot; a guest can be in the lobby or arrive later.
+	host.data=host.normalize_json(JSON.parse_string(saved))
+	host.data.erase("sleep_scene")
+	host.data.safe07.live={}
+	if not returning:
+		members.erase(27); players.erase(27)
+		ward.refresh_live()
+		check(not ward.reopen_intake() and host.data.stage=="safe_night","original party only renews bed consent")
+		members[27]=guest; players[27]=true
+	ward.refresh_live()
+	check(ward.reopen_intake() and host.data.stage=="intake" and not ward.care_complete(),"an incomplete resident can use the counters again")
+	check(not ward.reopen_intake() and host.data.checkpoint.stage=="intake" and not host.data.checkpoint.flags.meal,"reopen only once with current group flags")
+	var view=host.public_view()
+	check(Guide.step(view,27,false).key==("safe_meal_table" if returning else "register"),"the guest continues at their own unfinished step")
+	check(ward.profile(1)==original and not view.safe07.has("profiles") and Book.holder(view)==1 and Intake.valid(host.data),"original resident keeps their own mark and private record")
+	host.act("sleep")
+	check(host.data.stage=="intake","a new guest cannot be skipped by the old group's completion flags")
+	var joined=ward.profile(27)
+	joined.register=true; joined.medical=true; joined.meal_taken=true; joined.meal=true
+	ward.refresh_live()
+	host.act("sleep")
+	check(host.data.stage=="safe_night" and not ward.reopen_intake(),"both can settle after the guest finishes")
+	host.act("wake")
+	check(host.data.stage=="morning" and host.has_fact("morning_knock") and not ward.reopen_intake(),"one normal wake after a recovered admission")
+
 func breakfast(left: bool):
 	var host=party(3)
 	var serial=Book.label(host.data)
@@ -118,6 +174,8 @@ func legacy():
 
 func _initialize():
 	for count in range(1,9): reconnect(count)
+	resume_ward(false)
+	resume_ward(true)
 	breakfast(false)
 	breakfast(true)
 	legacy()

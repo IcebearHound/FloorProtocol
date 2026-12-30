@@ -178,7 +178,7 @@ func setup(chapter):
 			ride.erase("full_at"); ride.aboard=0; ride.party=0
 		c.model.data.safe07.activities={}; c.model.data.safe07.live={}
 		# Saved peer ids and camera positions are not valid consent in a new
-		# session. The completed safe stage survives; everyone settles again.
+		# session. Preserve personal care; everyone settles again.
 		if c.model.data.get("sleep_scene",{}).has("safe07_points"): c.model.data.erase("sleep_scene")
 		# The initial room doors start open. Existing night saves resume with
 		# the doors closed but require fresh personal bed consent after loading.
@@ -240,10 +240,26 @@ func refresh_live() -> bool:
 		next[str(id)].serial=bands[str(id)].serial
 		if row.get("rested_sticks",false): next[str(id)].rested_sticks=true
 	s.live=next
-	if c.model.data.stage=="intake":
-		for field in ["register","medical","meal"]:
-			c.model.data.flags[field]=not next.is_empty() and next.values().all(func(row):return row[field])
+	if c.model.data.stage=="intake": refresh_care_flags()
 	return previous!=next
+
+func refresh_care_flags():
+	var rows=c.model.data.safe07.live.values()
+	for field in ["register","medical","meal"]:
+		c.model.data.flags[field]=not rows.is_empty() and rows.all(func(row):return row[field])
+
+func care_complete() -> bool:
+	return c.model.flag("register") and c.model.flag("medical") and c.model.flag("meal")
+
+# A restored night waits for fresh bed consent. Someone joining that wait
+# may still need a counter, but a running sleep shot must finish untouched.
+func reopen_intake() -> bool:
+	var data=c.model.data
+	if data.stage!="safe_night" or data.get("sleep_scene",{}).has("safe07_points") or data.safe07.live.is_empty(): return false
+	refresh_care_flags()
+	if care_complete(): return false
+	c.model.transition("intake")
+	return true
 
 func hands_busy(id: int) -> bool:
 	var row=live_row(id)
@@ -397,6 +413,7 @@ func tick(delta: float):
 	if not enabled(): return
 	if c.game.authority:
 		var dirty=refresh_live()
+		var reopened=reopen_intake()
 		if c.model.data.stage=="morning":
 			for row in c.model.data.safe07.get("knocks",{}).values():
 				if Knock.deliver(c.model,row): dirty=true
@@ -415,13 +432,14 @@ func tick(delta: float):
 			if not valid or row.get("night","")!="ward" or player.revive_target!=0 or player.health<=0 or (float(c.model.data.total_time)-float(row.started)>1. and player.position.distance_to(c.map.to_global(BED_POINTS[slot]))>.3):
 				c.furniture.release(id,false)
 				ready.erase(id); dirty=true
-		if dirty: commit()
+		if dirty or reopened: commit()
+		if reopened: c.update_stage()
 		var scene=c.model.data.get("sleep_scene",{})
 		if c.model.data.stage=="safe_night" and scene.has("safe07_points"):
 			if float(c.model.data.total_time)-float(scene.started)>=float(scene.duration):
 				c.model.act("wake","",{}); commit(); c.update_stage()
 		elif c.model.data.stage in ["intake","safe_night"] and not c.game.players.is_empty() and c.game.players.keys().all(func(id):return ready.has(id) and c.furniture.in_bed(id,"ward")):
-			if c.model.data.flags.get("register",false) and c.model.data.flags.get("medical",false) and c.model.data.flags.get("meal",false): begin_sleep()
+			if care_complete(): begin_sleep()
 	if is_instance_valid(transfer) and transfer.follow(c): return
 	visuals(delta)
 
