@@ -139,7 +139,8 @@ func fit_hand(side: String,hand: int,bind: Transform3D,data: Array,panel: Dictio
 	profile.joints=joints
 	profile.axes=axes
 	profile.cuff=frame
-	profile.lining=origin+axes.z*3.*unit
+	# Like the finger pivots, the 3 mm inset needs the cuff's bind-space origin.
+	profile.lining=frame*(Vector3.BACK*(3.*unit))
 	profile.crease=crease
 	grips[side]=profile
 
