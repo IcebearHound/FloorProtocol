@@ -305,6 +305,8 @@ def arguments(options, log, side):
         args += ['--photos']
     if options.case in ('cabin', 'roadcars') and options.full_fleet:
         args += ['--full-fleet']
+    if options.case == 'cabin' and options.first_grip:
+        args += ['--first-grip']
     return args
 
 
@@ -373,6 +375,14 @@ def validate(options, side, code, log, folder, sent):
         return bool(re.search(r'^PAD_SHIFT clicks=[1-9]\d* failures=0 ok=true\s*$', log, re.M))
     if options.case in ('hand', 'hall'):
         return bool(re.search(r'^HALLWAY [1-9]\d* checks; 0 failures', log, re.M))
+    if options.case == 'cabin':
+        # The short first-frame reproduction is never a whole-fleet receipt.
+        marker = 'CABIN_FIRST_GRIP sampled=2' if options.first_grip else 'CABIN_SEATS cars='
+        if marker not in log:
+            return False
+        for view in ('first-elva-0', 'first-take-wheel'):
+            if not all(f'CABIN_GRIP {view} {hand} ' in log for hand in ('left', 'right')):
+                return False
     if options.case == 'triage':
         # A completed supply run alone is not a departure. Keep the live
         # controller all the way to the result screen and its disk check.
@@ -628,7 +638,8 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
             if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'RUNTIME_CATALOG ', 'FIVE_DAY_CONTINUOUS ',
                                                    'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ',
                                                    'CLOSE_DESKTOP_MS ', 'CLOSE_TREE_MS ', 'CANCEL_STEPS ',
-                                                   'CABIN_SEATS ', 'CABIN_OCCLUDER ', 'PLUS_STREET ', 'PLUS_NEGATIVE_', 'PLUS_OK', 'INBREATH_FAIL ')):
+                                                   'CABIN_SEATS ', 'CABIN_OCCLUDER ', 'CABIN_GRIP ', 'CABIN_FIRST_GRIP ',
+                                                   'PLUS_STREET ', 'PLUS_NEGATIVE_', 'PLUS_OK', 'INBREATH_FAIL ')):
                 print(line[:420])
         if not valid:
             print(log[-700:])
@@ -768,6 +779,7 @@ def main():
     parser.add_argument('--output', type=Path, help='New folder for results and follow-up test saves; default: discard')
     parser.add_argument('--captures', action='store_true', help='Keep captures in --output for visual review')
     parser.add_argument('--full-fleet', action='store_true', help='Require every catalogued car for cabin or roadcars, including licensed models')
+    parser.add_argument('--first-grip', action='store_true', help='Cabin: only check Elva first-person entry and passenger takeover')
     options = parser.parse_args()
     if os.name != 'nt':
         parser.error('Windows player required')
@@ -814,6 +826,8 @@ def main():
         parser.error('Select a new --output directory for captured frames')
     if options.full_fleet and options.case not in ('cabin', 'roadcars'):
         parser.error('--full-fleet requires --case cabin or roadcars')
+    if options.first_grip and (options.case != 'cabin' or options.full_fleet):
+        parser.error('--first-grip requires --case cabin without --full-fleet')
     if options.save:
         options.save = options.save.resolve(strict=True)
     if not options.save and (options.case in SAVE_CASES or options.resume):
