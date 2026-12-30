@@ -5,6 +5,7 @@ var failures=0
 
 class Operator extends CharacterBody3D:
 	var game
+	var peer_id:=1
 	var camera:=Camera3D.new()
 	var yaw:=0.
 	var pitch:=0.
