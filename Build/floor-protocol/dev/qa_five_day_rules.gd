@@ -74,8 +74,19 @@ func task_receipts():
 	check(receipts==[[State.Civic.JOBS.security.title,2]],"one team receipt at handoff, even on a repeat visit")
 	receipts.clear()
 	m.transition("morning")
-	for key in ["alarm","list","list","log","log","alarm"]: m.act("morning",key,who)
-	check(receipts.size()==3 and m.data.stage=="facility","only first copies and successful alarm count")
+	m.act("morning","alarm",who)
+	check(receipts.is_empty() and not m.data.has("safe07_dispatch"),"an early report neither prints a receipt nor calls the car")
+	for key in ["list","list","log","log"]: m.act("morning",key,who)
+	check(receipts==[["核对早餐名单",2],["核对医务门禁记录",2]],"each record prints once for the player who copied it")
+	# The report calls the car. Only boarding and riding it enters the facility
+	# (see qa_safe07_transit), so a repeat report is still a morning action.
+	m.act("morning","alarm",who)
+	var dispatch=m.data.get("safe07_dispatch",{}).duplicate()
+	check(m.data.stage=="morning" and dispatch.get("aboard")==0 and not dispatch.has("full_at"),"calling the car cannot move the team")
+	m.data.total_time+=1.0
+	m.act("morning","alarm",who)
+	check(receipts==[["核对早餐名单",2],["核对医务门禁记录",2],["向值守台报告异常",2]],"only first copies and the successful report count")
+	check(m.data.stage=="morning" and m.data.get("safe07_dispatch",{})==dispatch,"a repeated report does not restart the lift")
 
 func wake_on_road(m) -> Dictionary:
 	var f=m.data.five_day
