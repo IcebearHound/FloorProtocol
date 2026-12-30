@@ -69,6 +69,8 @@ blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/
 
 只复看五岗时，在下方窗口入口的用户参数末尾加 `--clinic-windows-only`。看 `02-contact-left/right` 的双手交替触键及腕托、`04-register` 的右手指行，和 `work` 下对应帧的 `gap`（蒙皮指腹相对印刷面的垂直距离，米；正为悬空，负为穿入）。对比 `03-form`、`near-hospital_pharmacy`、`03-wrong-window` 的脸和处方上沿，以及 `04-05-work-a/b`、`05-result` 的双手持单和转头看屏。
 
+校准用 `cast_detail/*.res` 的 `garment` 表面。`dev/cast/hand.py` 已从袖口起换掉 FBX 手掌，原指骨位置不足以判断接触。用 `02-wrist` 看腕根而非拇指是否压在托面，`04-register` 同时看左手对桌面间隙 `left_gap`，`05-cuffs` 看转腕时袖口是否避开台沿。对照 `03-inside`、`05-inside` 和各自正面：文字朝工作人员，拇指在印面、其余四指在背面。`left_grip/right_grip` 的 `inset` 是拇指伸入量，`cut` 是皮肤网格边穿过纸平面时越过纸边的深度，单位米。
+
 - `dev/qa_clinic_windows.gd`：使用隔离存档和独立的 `FLOOR_PROTOCOL_QA_DIR`，图形模式 `--path Build/floor-protocol --resolution 1600x900 --script res://dev/qa_clinic_windows.gd -- --development --five-day-dev`。看 `clinic-windows.json` 的 `failed: 0` 和日志 `CLINIC_WINDOWS_OK`。先看 `01-03-hall`、`01-02-open`、`03-open`、`04-05-open`，再看 `near-*`、`01-wrong-window`、`02-balance`、`03-till`、`02-paused`、`04-05-paused` 和 `01-duty`。对照 `home-*`、`community-mail`、`diner-tea`、`grocer-tea` 和 `laundry-cloth` 核对日常物件。继续用 `qa_neighborhood_till.gd` 核对真实扣款、重复输入和持有者；两人联机另查 02 查询不泄露同伴余额、03 发药只给购买者。
 
 - `dev/qa_district_light.gd`：北街坡道至 36 处门洞、两处折返平台和各交互站位；检查梯面、扶手净空、楼板补口和原窗。配合 `dev/qa_scene_wayfinding.gd` 看三层蓝白图标和标牌朝向。

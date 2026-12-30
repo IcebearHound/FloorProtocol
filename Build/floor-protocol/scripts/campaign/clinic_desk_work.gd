@@ -14,6 +14,19 @@ const PADS=[
 	[Vector2(-.388,-.922),Vector2(-.367,.93)],
 	[Vector2(.05,.999),Vector2(.061,-.998)]
 ]
+# The two readers have rigid thumbs on their single-chain hands.
+# Pinch the trim between the thumb and the four fingertips by rolling
+# the wrist. Fitted on the garment surface (not the old FBX mitt).
+# Each entry: offset from the paper edge, finger axis, palm normal,
+# in page coordinates mirrored for the right hand. +Z faces the public.
+const RX_GRIP=[
+	[Vector3(.0443,-.077,.03912),Vector3(-.88426,.43898,.15932),Vector3(-.31573,-.31061,-.89657)],
+	[Vector3(.0355,-.069,.03928),Vector3(-.88426,.43898,.15932),Vector3(-.31573,-.31061,-.89657)]
+]
+const LAB_GRIP=[
+	[Vector3(.0494,-.074,.05193),Vector3(-.78329,.62158,.01),Vector3(-.29470,-.35711,-.88635)],
+	[Vector3(.0515,-.071,.04972),Vector3(-.78270,.62111,-.03999),Vector3(-.24595,-.36768,-.89684)]
+]
 var actor
 var rig: Skeleton3D
 var station: Area3D
@@ -55,26 +68,23 @@ func bind(avatar,window: Area3D,role: int,map: Node3D):
 
 func make_slip(map: Node3D):
 	# A file from the existing paper atlas, not a sale, receipt or target.
-	var paper=StandardMaterial3D.new()
 	var sheet=QuadMesh.new()
 	if job==TRIAGE:
+		var paper=StandardMaterial3D.new()
 		sheet.size=Vector2(.172,.217)
 		paper.albedo_texture=preload("res://assets/neighborhood_life/effects.png")
 		paper.uv1_scale=Vector3(.317,.317,1.)
 		paper.uv1_offset=Vector3(.008,.008,0.)
+		paper.cull_mode=BaseMaterial3D.CULL_DISABLED
+		paper.roughness=.84
+		sheet.material=paper
 	else:
-		paper.albedo_texture=preload("res://assets/neighborhood_life/clinic_forms.png")
-		if job==PHARMACY:
-			sheet.size=Vector2(.164,.158)
-			paper.uv1_scale=Vector3(.491,.55,1.)
-			paper.uv1_offset=Vector3(.505,.445,0.)
-		else:
-			sheet.size=Vector2(.309,.153)
-			paper.uv1_scale=Vector3(.991,.429,1.)
-			paper.uv1_offset=Vector3(.004,.005,0.)
-	paper.cull_mode=BaseMaterial3D.CULL_DISABLED
-	paper.roughness=.84
-	sheet.material=paper
+		var form=ShaderMaterial.new()
+		form.shader=preload("res://shaders/clinic_work_copy.gdshader")
+		form.set_shader_parameter("forms",preload("res://assets/neighborhood_life/clinic_forms.png"))
+		form.set_shader_parameter("prescription",job==PHARMACY)
+		sheet.size=Vector2(.232,.193) if job==PHARMACY else Vector2(.309,.153)
+		sheet.material=form
 	slip=MeshInstance3D.new()
 	slip.name="WorkCopy"
 	slip.mesh=sheet
@@ -122,10 +132,21 @@ func arm(i: int,wrist: Vector3,along: Vector3,normal: Vector3=Vector3.DOWN):
 	var axis=(palm.origin-fore.origin).normalized()
 	var fingers=desk.basis*along.normalized()
 	var pad=(desk.basis*normal).slide(fingers).normalized()
-	var before=palm.basis.orthonormalized()*link.pad
-	var roll=before.slide(axis).signed_angle_to(pad.slide(axis),axis)
-	orient(link.lower,Basis(axis,.59*roll)*fore.basis.orthonormalized())
-	orient(link.hand,Basis(pad,fingers,pad.cross(fingers))*link.inverse)
+	var axes=Basis(pad,fingers,pad.cross(fingers))*link.inverse
+	if job in [PHARMACY,LAB,BILLING]:
+		# Skin at the thumb web and wrist is blended with the forearm.
+		# Transport its neutral frame to the solved elbow line instead
+		# of inheriting a changing twist from the seated animation.
+		var rest=rig.get_bone_rest(link.hand)
+		var lower=axes*rest.basis.orthonormalized().transposed()
+		var align=Quaternion((lower*rest.origin).normalized(),axis)
+		var twist=-.4 if job==LAB and i==0 else 0.
+		orient(link.lower,Basis(axis,twist)*Basis(align)*lower)
+	else:
+		var before=palm.basis.orthonormalized()*link.pad
+		var roll=before.slide(axis).signed_angle_to(pad.slide(axis),axis)
+		orient(link.lower,Basis(axis,.59*roll)*fore.basis.orthonormalized())
+	orient(link.hand,axes)
 
 func posture(lean: float,yaw: float,pitch: float,cant: float):
 	var weight=1.-attention
@@ -160,16 +181,25 @@ func paperwork(t: float,u: float):
 		# both corners below her chin, lowering the copy to her lap to talk.
 		center=Vector3(.079+.014*scan,-.015+.041*height-.084*attention,.291+.018*height)
 		angle=.891+.316*attention
-	hold(Transform3D(Basis.from_euler(Vector3(angle,.19*side,.071*scan)),center),.084,-.043,scan)
-
-func hold(page: Transform3D,half_width: float,grip_y: float,scan: float):
+	var page=Transform3D(Basis.from_euler(Vector3(angle,.19*side,.071*scan)),center)
+	if not intake:
+		pinch(page,RX_GRIP)
+		return
 	slip.global_transform=desk*page
 	slip.show()
 	for i in 2:
 		var s=1. if i==0 else -1.
-		var edge=page*Vector3(s*half_width,grip_y+s*.014*scan,0.)
+		var edge=page*Vector3(s*.084,-.043+s*.014*scan,0.)
 		var fingers=page.basis*Vector3(-s*.4,.91,0).normalized()
 		arm(i,edge-fingers*.096+page.basis.z*.033,fingers,-page.basis.z)
+
+func pinch(page: Transform3D,grip: Array):
+	slip.global_transform=desk*page
+	slip.show()
+	for i in 2:
+		var mirror=Vector3(1. if i==0 else -1.,1.,1.)
+		var wrist=Vector3.RIGHT*slip.mesh.size.x*.5+grip[i][0]
+		arm(i,page*(mirror*wrist),page.basis*(mirror*grip[i][1]),page.basis*(mirror*grip[i][2]))
 
 func key_cycle() -> float:
 	# Four full alternations. Begin and end over the same left key
@@ -183,9 +213,9 @@ func keyboard(u: float):
 	var type_in=keys*(1.-attention)
 	var tilt=.398+.231*keys+.18*check_list
 	posture(.138+.043*keys,.53-.451*keys-.961*check_list,tilt,-.018-.055*check_list)
-	# On the 37 skin, the finger pads sit 55.3/55.4 mm below the
-	# wrist at contact; the heel sits 28.8 mm below. Pivot on the
-	# padded rest at 57.5 mm, moving to the next cap only on release.
+	# Roll the thumbs clear of the cushion. In this frame the fitted
+	# 37 garment has a 65.4 mm pad drop and a 40 mm heel drop, not
+	# the profile of the removed PSX hand. Caps 31.5, rest 57.5 mm.
 	var cycle=key_cycle()
 	for i in 2:
 		var beat=cycle+.25+.5*i
@@ -195,11 +225,12 @@ func keyboard(u: float):
 		if floori(beat)%2: shift=1.-shift
 		# Settle over distinct home keys while reading or speaking.
 		shift=lerpf(float(i),shift,type_in)
-		var x=lerpf(.1244,.0998,shift)+.0111 if i==0 else lerpf(-.042,-.064,shift)-.0215
-		var yaw=-.087 if i==0 else .114
-		var dip=(.105 if i==0 else .034)-lerpf(.016,.054*(1.-press),type_in)
-		var aim=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,dip)
-		arm(i,Vector3(x,.0868,.2348),aim.z)
+		var x=lerpf(.1454,.1206,shift) if i==0 else lerpf(-.0769,-.0981,shift)
+		var side=-1. if i==0 else 1.
+		var lift=lerpf(.016,.054*(1.-press),type_in)
+		var dip=(.0685 if i==0 else .008)-lift
+		var aim=Basis(Vector3.UP,side*.048)*Basis(Vector3.RIGHT,dip)*Basis(Vector3.BACK,side*.26)
+		arm(i,Vector3(x,.0973-.025*lift,.2365),aim.z,-aim.y)
 
 func diagnostics(t: float,u: float):
 	if job==DRAW:
@@ -209,19 +240,23 @@ func diagnostics(t: float,u: float):
 		var line=.5+.5*sin(t*3.28)
 		posture(.115+.092*row,-.104-.51*row,.34+.34*row,.048*row)
 		# Trace the register itself, not the pen along its left margin.
-		# A 13 mm thick board and a 65.9 mm fitted pad drop meet here.
+		# The 25 garment drops 85 mm to the register, 84.4 to the
+		# laminate under the other hand. Both fingers stay inside the lip.
 		var pivot=Basis(Vector3.UP,-.52)*Basis(Vector3.RIGHT,.165)
-		arm(1,Vector3(-.267-.021*row,.0794,.268+.056*line),pivot.z)
-		arm(0,Vector3(.136,.066,.271+.03*row),Vector3(-.24,-.171,1.))
+		arm(1,Vector3(-.311-.015*row,.0985,.285+.053*line),pivot.z)
+		var rest=Basis(Vector3.UP,-.236)*Basis(Vector3.RIGHT,.164)
+		arm(0,Vector3(.136,.085,.271+.03*row),rest.z)
 	else:
 		# Compare the printed result with the screen. Keep the wide
 		# sheet in the technician's hands behind the public arm support.
 		var monitor=interval(u,.31,.43,.82,.96)
 		var turn=cos(2.05*t)
 		posture(.113+.058*monitor,.083+.541*monitor,.613-.258*monitor,-.057)
-		var center=Vector3(.018+.021*turn,.202-.037*monitor-.037*attention,.329-.017*turn)
+		# Keep the near cuff behind the worktop (rear edge at Z .332)
+		# even on the low, monitor-side beat of a conversation.
+		var center=Vector3(.018+.021*turn,.206-.023*monitor-.018*attention,.283-.014*turn)
 		var pitch=.616+.13*monitor+.055*turn
-		hold(Transform3D(Basis.from_euler(Vector3(pitch,.105+.08*turn,-.052)),center),.146,-.025,turn)
+		pinch(Transform3D(Basis.from_euler(Vector3(pitch,.105+.08*turn,-.052)),center),LAB_GRIP)
 
 func work():
 	if not actor.is_inside_tree() or actor.animation_sleeping: return
