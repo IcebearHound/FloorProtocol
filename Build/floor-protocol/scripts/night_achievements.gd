@@ -5,8 +5,11 @@ signal changed
 signal earned(id: String)
 
 const Leaf=preload("res://scripts/campaign/save_leaf.gd")
-const SECTIONS=["夜班杂事","别回头","来访登记","末班交接"]
-const FIRST=["cup","line","callback","brake"]
+const Visit=preload("res://scripts/campaign/visit_line.gd")
+const Fare=preload("res://scripts/campaign/river_fare.gd")
+const Meter=preload("res://scripts/campaign/meter_record.gd")
+const SECTIONS=["夜班杂事","别回头","来访登记","末班交接","街头巷尾","余音未散"]
+const FIRST=["cup","line","callback","brake","leaves","dry"]
 const PER_PAGE=6
 # Stable key → title, exact condition, marginal note, optional hint and cover.
 const ENTRIES={
@@ -35,12 +38,32 @@ const ENTRIES={
 	"proof":["眼见为实","在同一卷中留存铭牌拓印、车站终端\n和实际列车三份证据。","三份编号都对。车窗里也确实坐着我。"],
 	"breakfast":["十三号，取餐","在 SAFE-07 寝室敲投递口，收到 13 号餐票。","我还没把手伸出去。\n票根那头，有人替我撕了。","在接待处睡一晚。早晨，试试用指节叫餐。","早餐"],
 	"clean":["查无此人","在特别值班的设施夜班完成任务并成功撤离，\n全队零违规、零被捕。","考勤表上，连我的名字都没有。"],
-	"home":["明晚不用来了","完成五日调查，走过接待处和设施，成功交班。","回家以后，我听见楼上有人拖动椅子。\n我住顶楼。","把这一班值到最后。","南出口"]
+	"home":["明晚不用来了","完成五日调查，走过接待处和设施，成功交班。","回家以后，我听见楼上有人拖动椅子。\n我住顶楼。","把这一班值到最后。","南出口"],
+
+	"leaves":["扫完这一片","收好公园里的两袋落叶，找园艺管理员领报酬。","他从我肩上摘下一片叶子。\n「这棵树，去年就砍了。」"],
+	"rounds":["一路绿灯","在同一卷里完成门岗和水塔两处巡检，\n领到两份报酬。","两处都亮了绿灯。门卫打来电话，\n问我为什么还在门口按铃。"],
+	"negative":["一秒钟的路","在照相馆查验两次曝光，认出两处的看护人。","我把底片叠在一起。两个人没重合，\n倒是都伸手来挡我的眼睛。","送回底片箱以后，借放大镜找找看护人。","第二张底片"],
+	"slips":["请收好小票","在同一卷里翻看便利店、餐馆、医院药房\n和加油站四张小票的背面。","四张小票摊开，背面拼成一条街。\n我在街的两头同时出门。"],
+	"meter":["一表两户","抄下水表读数，听完门内的回声，\n决定第三联里铜片的去处。","水工把账单撕成两半。\n我和空户各付了一半水费。","第一天报修以后，看看前门的投信口。\n这封信要分三天读。","水务存根"],
+	"guard":["有人肯回头","救下东门外的幸存者，取走绞盘上的护腕。","我照着纸条，把厚的那面朝外。\n这回拽住绳子，手心没破。","第三天关东门前，看看谁还没起来。\n事后再去一趟绞盘。","绞盘"],
+
+	"dry":["干洗服务","在洗衣房的负一层，全员从安静的门回来。","袖口是干的。拧了拧衣服的影子，\n接了满满一盆水。","三扇门都写着 04。先听，别敲。","取衣单"],
+	"guilan":["我也在","在医院为老钱接通桂兰的探视线。","护士说他俩聊了一下午。\n探视室里只换过一回电池，没人说话。","去 204 看看厂车上的老规矩。\n两条线都会答，哪一条才是她？","探视分机"],
+	"rites":["三晚一席","在同一卷里走完喜门、白门和戏门，\n留下红绸、热饭与断线的记录。","席签上的「当值人」被划掉了。\n底下写着「明晚照旧」。","第二、三、四晚睡前，去楼梯转角看看。","第七席"],
+	"ferry":["第四位乘客","第四天封好西卧的窗，取走铁皮船吐出的\n004 号返程票。","三个小人站了起来。\n第四个人正低头读票。","第四天，西卧。钉好窗板别急着走。","发条声"],
+	"sideband":["串台了","在避难处调准三个频点，听完夹在电台里的电话。","我把音量拧到零。\n听筒里的人也改成了耳语。","第五晚，等正式通知时，\n在收音机的杂音里找三段人声。","杂音"],
+	"passage":["这站我下","把西卧的返程票带到槐荫里站，\n在柜台接电话时交还。","票上多了三个孔。第四个圆点，\n是从孔里朝这边看的瞳仁。","带着那张船票去搭地铁。\n柜台电话响起时，还有另一种回答。","票根"]
 }
 const FACTS={"line":"five_dead_line","mirror":"lift_reflection","landing":"duty_fourth",
-	"callback":"five_repair_callback","aunt":"five_aunt_callback","brake":"line_brake","breakfast":"morning_echo"}
-const TRACKS=["line_parcel","line_waybill","line_canvas","line_visit","line_carrier"]
-const PROOFS=["five_plate","five_train_terminal","five_train_observed"]
+	"callback":"five_repair_callback","aunt":"five_aunt_callback","brake":"line_brake","breakfast":"morning_echo",
+	"leaves":"civic_park","negative":"civic_second_plate","guard":"east_winch","ferry":Fare.FARE,"sideband":"switchboard_leak"}
+const SETS={
+	"tracks":["line_parcel","line_waybill","line_canvas","line_visit","line_carrier"],
+	"proof":["five_plate","five_train_terminal","five_train_observed"],
+	"rounds":["civic_security","civic_water"],
+	"slips":["carbon:shop","carbon:diner_service","carbon:hospital_pharmacy","carbon:gas_service"],
+	"rites":["five_red_cord","five_hot_rice","five_cut_shadow"]
+}
 var ids=ENTRIES.keys()
 var unlocked={}
 var cups=0
@@ -56,6 +79,26 @@ func first(page: int) -> int:
 
 func count(page: int) -> int:
 	return first(page+1)-first(page)
+
+func page_for(index: int) -> int:
+	for page in SECTIONS.size():
+		if index<first(page+1): return page
+	return 0
+
+func tally(page: int) -> int:
+	var n=0
+	for i in range(first(page),first(page+1)):
+		if unlocked.has(ids[i]): n+=1
+	return n
+
+func sealed(id: String) -> bool:
+	return not unlocked.has(id) and ENTRIES[id].size()>3
+
+func title(id: String) -> String:
+	return "封存 · "+ENTRIES[id][4] if sealed(id) else ENTRIES[id][0]
+
+func description(id: String) -> String:
+	return ENTRIES[id][3 if sealed(id) else 1]
 
 func open(development: bool):
 	path="user://night-stamps-dev.json" if development else "user://night-stamps.json"
@@ -122,7 +165,7 @@ func progress(id: String) -> String:
 	match id:
 		"cup": return "%d / 3"%cups
 		"echo": return "%d / 2"%[int(replies>0)+int(replies==3)]
-		"tracks","proof": return "%d / %d"%[best.get(id,0),TRACKS.size() if id=="tracks" else PROOFS.size()]
+	if SETS.has(id): return "%d / %d"%[best.get(id,0),SETS[id].size()]
 	return ""
 
 # Only count distinct evidence on ONE book. Keep the best count for display,
@@ -142,8 +185,14 @@ func story(view: Dictionary,quiet=false):
 	var facts=view.get("evidence",{})
 	for id in FACTS:
 		if facts.has(FACTS[id]): mark(id)
-	var dirty=set_count("tracks",TRACKS,facts)
-	dirty=set_count("proof",PROOFS,facts) or dirty
+	var dirty=false
+	for id in SETS:
+		if set_count(id,SETS[id],facts): dirty=true
+	if facts.has_all([Meter.SLIP,Meter.COPY,Meter.KNOCK]) and facts.has(Meter.SEAL)!=facts.has(Meter.PARTS): mark("meter")
+	if facts.has("five_visit_line") and Visit.result(f)==Visit.HOME: mark("guilan")
+	var world=f.get("world",{})
+	if facts.has("five_fourth_drum") and world.get("backwash")=="dry": mark("dry")
+	if Fare.kept(view) and Fare.sent(world.get("evacuation",{})): mark("passage")
 	if facts.has_all(["five_group_camera","five_group_callback"]): mark("shoes")
 	var b=f.get("branches",{})
 	if b.get("broken_window",false) and b.get("glass_repaired",false): mark("pane")

@@ -69,8 +69,18 @@ func run(owner) -> Dictionary:
 	await RenderingServer.frame_post_draw
 	receipts[-1]["viewport_draw_boundary_ms"]=(Time.get_ticks_usec()-phone_input_at)/1000.0
 	if c.handbook.page=="home" and c.phone_power.level()>0:
-		var tiles=c.panel_body.find_children("*","Button",true,false).filter(func(b): return b.theme_type_variation==&"HandsetApp")
-		q.check(tiles.size()==c.handbook.phone.APPS.size() and tiles.all(func(b): return b.is_visible_in_tree() and b.icon and b.get_theme_constant("icon_max_width")==51 and not b.text.is_empty()),"home shows every app, including its caption and touch target")
+		# Quick links have a second line and a child TextureRect. Pinned
+		# debug mode turns those same links into ordinary home tiles.
+		var phone=c.handbook.phone
+		for app in phone.APPS:
+			var matches=c.panel_body.find_children("Open_"+app[0],"Button",true,false)
+			if not q.check(matches.size()==1,"one launcher: "+app[0]): continue
+			var tile=matches.front()
+			var art=tile.get_node_or_null("LauncherArt")
+			var icon_ok=art!=null and art.texture==phone.app_icons[app[0]] and art.size.x>=36
+			if tile.theme_type_variation==&"HandsetApp":
+				icon_ok=tile.icon==phone.app_icons[app[0]] and tile.get_theme_constant("icon_max_width")==58
+			q.check(tile.is_visible_in_tree() and not tile.disabled and tile.size.y>=72 and tile.text==phone.app_title(app[0]) and icon_ok and phone.app_icons[app[0]]!=null,"home caption, artwork and touch target: "+app[0])
 	if c.panel.visible: await key_receipt(KEY_ESCAPE,"close_phone",func(): return not c.panel.visible and not game.ui_block)
 	await key_receipt(KEY_B,"reopen_inventory",func(): return c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="inventory")
 	receipts[-1]["sections_ms"]=c.handbook.phone.response_profile.duplicate()

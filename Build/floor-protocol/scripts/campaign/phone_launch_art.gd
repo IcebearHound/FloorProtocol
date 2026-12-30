@@ -38,6 +38,10 @@ const MARKS={
 		'<path d="M21 25L33 16L26 29Z" fill="#fff"/><circle cx="24" cy="27" r="4" fill="white"/><path d="M19 35H29" stroke="#ffc263" stroke-width="2.8"/>'],
 	"network":["779cff","4354c5",
 		'<path d="M24 13L11 33H37Z" stroke="#cbd6ff" stroke-width="3" fill="none"/><circle cx="24" cy="13" r="7" fill="white"/><circle cx="11" cy="33" r="6" fill="#8ff7df"/><circle cx="37" cy="33" r="6" fill="#fff2ba"/>'],
+	"achievements":["e76a4e","892635",
+		'<path fill="#ffd180" d="M16 25L10 40L18 37L22 42L25 28L30 42L34 37L40 40L32 24Z"/>'+
+		'<circle cx="24" cy="19" r="13" fill="#ffdd92" stroke="#fff4d1" stroke-width="2"/><circle cx="24" cy="19" r="10" fill="#bb4237"/>'+
+		'<path fill="#fff2be" d="M24 11L26.4 16.2L32 17L28 21L29 27L24 24L19 27L20 21L16 17L21.6 16.2Z"/>'],
 	"settings":["c5cdd7","596478",
 		'<g stroke="#37465b" stroke-width="3.5"><path d="M10 13H38M10 24H38M10 35H38"/></g><g fill="white"><circle cx="19" cy="13" r="5"/><circle cx="31" cy="24" r="5"/><circle cx="16" cy="35" r="5"/></g>'],
 	"debug":["577385","273443",'<path d="M12 14L22 23L12 32M26 33H36" fill="none" stroke="#8bffda" stroke-width="3.5"/>']

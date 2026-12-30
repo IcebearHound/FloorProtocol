@@ -1,6 +1,7 @@
 extends SceneTree
 ## Isolated, headless. Exercise the same public projection a guest receives.
 const Book=preload("res://scripts/night_achievements.gd")
+const Seal=preload("res://scripts/night_seal.gd")
 const Model=preload("res://scripts/campaign/campaign_state.gd")
 const Tape=preload("res://scripts/campaign/night_line.gd")
 const Rain=preload("res://scripts/campaign/rain_rules.gd")
@@ -25,7 +26,13 @@ func _initialize():
 	for page in Book.SECTIONS.size():
 		check(book.first(page)==total and book.count(page) in range(1,Book.PER_PAGE+1),"valid page "+str(page))
 		total+=book.count(page)
-	check(total==book.ids.size() and total==23,"all stamps paged")
+	check(total==book.ids.size() and total==35 and book.ids[22]=="home","old numbers preserved; all six pages covered")
+	for i in total:
+		var id=book.ids[i]
+		var page=book.page_for(i)
+		check(i>=book.first(page) and i<book.first(page+1),"indexed: "+id)
+		if book.sealed(id):
+			check(Seal.picture(book,id)==null and book.title(id)!=Book.ENTRIES[id][0] and book.description(id)==Book.ENTRIES[id][3],"no story spoilers: "+id)
 	check(book.unlocked.is_empty(),"blank profile")
 	book.desk("cup",true); book.desk("cup",true)
 	book.desk("glass",true); book.desk("glass",true); book.desk("pen",true)
@@ -45,10 +52,14 @@ func _initialize():
 	book.story(model.public_view())
 	check(book.unlocked.has("dog"),"committed pet meal")
 	proof()
+	street()
+	after_hours()
 	chase()
 	outcomes()
 	for id in book.ids:
 		check(heard.count(id)==1,"single receipt: "+id)
+		var picture=Seal.picture(book,id)
+		check(picture!=null and picture.get_width()==picture.get_height() and picture.resource_path=="res://assets/achievements/"+id+".webp","unlocked print: "+id)
 	var next=Book.new()
 	next.open(true)
 	check(next.unlocked==book.unlocked and next.unlocked.size()==book.ids.size(),"all local timestamps survive a restart")
@@ -104,6 +115,77 @@ func proof():
 	restored.earned.connect(heard.append)
 	restored.story(orig,true)
 	check(heard.size()==n and restored.unlocked.has("tracks"),"existing proof backfilled without toast storm")
+
+func street():
+	var run=Model.new()
+	run.begin(800)
+	var who={"id":1,"job_room_valid":true}
+	for key in ["park","security","water"]:
+		Model.Civic.act(run,"civic_visit",key,who)
+		for i in 2: Model.Civic.act(run,"civic_work",Model.Civic.target(key,i),who)
+		book.story(run.public_view())
+		check(not book.unlocked.has("rounds") and (key!="park" or not book.unlocked.has("leaves")),"must collect the fee: "+key)
+		Model.Civic.act(run,"civic_visit",key,who)
+		book.story(run.public_view())
+		if key=="security": check(book.progress("rounds")=="1 / 2","one completed inspection")
+	var other=Model.new()
+	other.begin(801)
+	for key in Model.Civic.Ticket.SITES:
+		Model.Civic.Ticket.file(other if key=="gas_service" else run,key)
+	book.story(run.public_view()); book.story(other.public_view())
+	check(not book.unlocked.has("slips") and book.progress("slips")=="3 / 4","ticket backs cannot be pooled across files")
+	var partial=Book.new()
+	partial.open(true)
+	check(partial.best.slips==3 and partial.unlocked.has_all(["leaves","rounds"]),"partial count persists")
+	Model.Civic.Ticket.file(run,"gas_service")
+	run.fact("civic_abandoned","qa","qa")
+	for key in [Book.Meter.SLIP,Book.Meter.COPY,Book.Meter.KNOCK]: run.fact(key,"qa","qa")
+	book.story(run.public_view())
+	check(not book.unlocked.has("negative") and not book.unlocked.has("meter"),"box delivery and listening are not final proof")
+	run.fact(Book.Meter.PARTS,"qa","qa")
+	run.fact(Model.Civic.Archive.PROOF,"qa","qa")
+	run.fact("east_winch","qa","qa")
+	book.story(run.public_view())
+	check(book.tally(4)==6,"all six street stamps")
+	var restored=Book.new()
+	restored.path="user://qa-night-street.json"
+	restored.earned.connect(heard.append)
+	var view=run.public_view()
+	view.evidence.erase(Book.Meter.PARTS)
+	restored.story(view,true)
+	view.evidence[Book.Meter.SEAL]={}
+	restored.story(view,true)
+	check(restored.tally(4)==6,"alternative copper ending and quiet backfill")
+
+func after_hours():
+	var run=Model.new()
+	run.begin(802)
+	var f=run.data.five_day
+	f.visit_line={"beats":[0,310]}
+	Model.FiveDay.apply_effects(run,"D3-02","visit_line",{"circuit":1-Book.Visit.original(f)})
+	run.fact("five_fourth_drum","qa","qa")
+	f.world.backwash="wet"
+	run.fact(Book.Fare.FARE,"qa","qa")
+	f.world.evacuation={"line":{"invited":true}}
+	for stage in ["D2-04","D3-06"]: Model.FiveDay.apply_effects(run,stage,"seventh",{})
+	book.story(run.public_view())
+	check(book.tally(5)==1 and book.unlocked.has("ferry") and book.progress("rites")=="2 / 3","wrong line, wet return, invitation and two nights do not qualify")
+	var other=Model.new()
+	other.begin(803)
+	other.data.five_day.visit_line={"beats":[0,420]}
+	Model.FiveDay.apply_effects(other,"D3-02","visit_line",{"circuit":Book.Visit.original(other.data.five_day)})
+	Model.FiveDay.apply_effects(other,"D4-04","seventh",{})
+	other.data.five_day.world.backwash="dry"
+	book.story(other.public_view())
+	check(book.unlocked.has("guilan") and not book.unlocked.has("rites") and not book.unlocked.has("dry"),"right line, wrong book, no laundry receipt")
+	other.fact("five_fourth_drum","qa","qa")
+	book.story(other.public_view())
+	Model.FiveDay.apply_effects(run,"D4-04","seventh",{})
+	f.world.evacuation.line={"invited":false,"returned":true}
+	run.fact("switchboard_leak","qa","qa")
+	var view=run.public_view()
+	book.story(view); book.story(view)
+	check(book.tally(5)==6 and view==run.public_view(),"all six late stamps, read-only observer")
 
 func chase():
 	var rain=Rain.route(Rain.INK,22); rain.peer=2; rain.mode="closing"

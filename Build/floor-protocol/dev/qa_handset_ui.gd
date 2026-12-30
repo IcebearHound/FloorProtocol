@@ -12,6 +12,27 @@ func part(key: String) -> Control:
 func tap(key: String) -> bool:
 	return await opening_click(part(key),key,part.bind(key))
 
+func stamps() -> bool:
+	var ledger=game.hud.achievements.ledger
+	var starting=ledger.unlocked.duplicate()
+	var scroll=c.panel_body.get_parent()
+	var launch=part("Open_achievements")
+	if not check(is_instance_valid(launch) and scroll.get_global_rect().encloses(launch.get_global_rect()),"stamp app is on the first screen"): return false
+	if not await tap("Open_achievements"): return false
+	var album=part("PhoneAchievements")
+	if not check(is_instance_valid(album) and album.ledger==ledger and handset.device.raised and not c.paused,"native portrait app uses the existing ledger"): return false
+	if not await tap("StampSection4"): return false
+	if not check(album.selected=="leaves" and album.picture.texture_normal!=null and album.rows[5].visible,"six street records and a preview print"): return false
+	if not await tap("InspectPrint"): return false
+	if not check(album.spread.vertical and not album.grid.visible and album.picture.size.y>300,"enlarged print stays in the handset"): return false
+	if not await tap("PhoneBack") or not check(part("PhoneAchievements")==album and album.grid.visible and not album.spread.vertical,"return to the same page"): return false
+	if not await tap("StampSection5") or not await tap("StampRow5"): return false
+	if not check(album.selected=="passage" and album.condition.text==ledger.description("passage").replace("\n","") and album.picture.visible==ledger.unlocked.has("passage"),"sealed records do not reveal artwork or the answer"): return false
+	if not await tap("StampSection0"): return false
+	if not check(not album.rows[5].visible and album.size.x<=scroll.size.x and ledger.unlocked==starting,"short page, no overflow or rewards for browsing"): return false
+	if not await tap("PhoneBack"): return false
+	return check(c.handbook.page=="home" and part("Open_achievements")!=null,"back goes to launcher")
+
 func edit(field: LineEdit,value: String):
 	field.grab_focus()
 	field.text=value
@@ -301,6 +322,7 @@ func route():
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D4-02":
 		await equipment(f)
 		return
+	if not await stamps(): return
 	var initial=c.social.cents()
 	if not await tap("Open_shop") or not await tap("Product_water"): return
 	if not check(is_instance_valid(part("MarketPreview")) and is_instance_valid(part("ProductNotes_water")) and part("ProductNotes_water").visible and not part("Add_water") and not part("StandardCheckout"),"before the original equipment order, product pictures open information only"): return

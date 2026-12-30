@@ -4,9 +4,10 @@ const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
-const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","载具与设备"],["network","联机管理"],["settings","设置"]]
+const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","载具与设备"],["network","联机管理"],["achievements","成就"],["settings","设置"]]
 const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","network"]
 const DOCK=["juxin","shop","map","camera"]
+const QUICK=["notifications","achievements","settings"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
 const INSPECTION_HEIGHT=222.0
 static var backpack_preview_scene: PackedScene
@@ -97,7 +98,7 @@ func dispose():
 func signature() -> int:
 	# The map updates its own route. Only rebuild when switching between
 	# the handset and the paper copy, not on every change of position.
-	if c.handbook.page=="map": return int(c.phone_power.level()>0)
+	if c.handbook.page in ["map","achievements"]: return int(c.phone_power.level()>0)
 	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
 		return hash([c.session_clock_epoch,c.public.get("five_day",{}).get("event","")])
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
@@ -147,7 +148,7 @@ func signature() -> int:
 	var energy=[]
 	if c.handbook.page=="home":
 		var battery=c.phone_power.state()
-		energy=[c.phone_power.level()<=0,battery.get("source",""),battery.get("bank_uses",0)]
+		energy=[c.phone_power.level()<=0,battery.get("source",""),battery.get("bank_uses",0),c.game.hud.achievements.ledger.unlocked.size()]
 	var street=[]
 	if c.handbook.page=="home" and c.five_day.enabled() and c.public.five_day.event=="D4-02":
 		street=[c.public.five_day.done,c.public.supplies,c.public.five_day.world.get("reserve",{}).get("goods",{}),c.game.players.size()]
@@ -250,7 +251,7 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	for app in APPS:
 		var icon=TextureRect.new(); icon.texture=app_icons[app[0]]; icon.custom_minimum_size=Vector2(44,44); row.add_child(icon)
 	var glyphs=Button.new(); glyphs.theme=glass; glyphs.theme_type_variation=&"HandsetApp"
-	glyphs.text="槐荫里 巨信 相机 新闻 地图 邻里互助 记录与核验 家庭 商店 背包 通知中心 联机管理 设置 聊天 联系人 角色 钱包 0123456789"
+	glyphs.text="槐荫里 巨信 相机 新闻 地图 邻里互助 记录与核验 家庭 商店 背包 通知中心 联机管理 成就 设置 聊天 联系人 角色 钱包 0123456789"
 	row.add_child(glyphs)
 	if is_instance_valid(device): device.show(); device.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
@@ -484,6 +485,7 @@ func open(page: String,sound: bool=true):
 	if page!="home":
 		var back=button("",func():
 			if page=="inventory" and exit_inspection(): return
+			if page=="achievements" and c.panel_body.get_node("PhoneAchievements").shrink_print(): return
 			if page=="shop" and is_instance_valid(apps.market_shelf) and apps.market_shelf.back(): return
 			if page=="news" and news.selected>=0: news.back(); return
 			if page=="settings" and not settings.section.is_empty(): settings.back(); return
@@ -555,6 +557,7 @@ func open(page: String,sound: bool=true):
 	match page:
 		"network": network.page()
 		"settings": settings.page()
+		"achievements": preload("res://scripts/campaign/phone_achievements.gd").new().mount(apps,top)
 		"home": home()
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
@@ -797,17 +800,20 @@ func home():
 	body.add_child(grid)
 	for item in APPS:
 		var key=item[0]
-		if key not in DOCK and key not in ["settings","notifications"]: launcher_icon(grid,key)
+		if key not in DOCK and key not in QUICK: launcher_icon(grid,key)
 	var quick=apps.row(body)
-	quick.add_theme_constant_override("separation",10)
+	quick.add_theme_constant_override("separation",8)
 	var unread=c.services.notifications.unread()
-	launcher_link(quick,"notifications","%d 条未读"%unread if unread else "全部已读",unread)
-	launcher_link(quick,"settings",settings.network_text())
 	if c.game.debug_on_home:
+		for key in QUICK: launcher_icon(quick,key,unread if key=="notifications" else 0)
 		app_icons.debug=apps.Glass.glyph("debug",true)
 		var debug=launcher_icon(quick,"debug")
-		debug.custom_minimum_size.x=96; debug.size_flags_horizontal=Control.SIZE_SHRINK_END
 		debug.name="DebugApp"
+	else:
+		var ledger=c.game.hud.achievements.ledger
+		launcher_link(quick,"notifications","%d 条未读"%unread if unread else "全部已读",unread)
+		launcher_link(quick,"achievements","%d / %d"%[ledger.unlocked.size(),ledger.ids.size()])
+		launcher_link(quick,"settings",settings.network_text())
 	if c.five_day.enabled(): apps.line_page.shortcut(apps)
 	body.add_spacer(false)
 	var tray=PanelContainer.new()
@@ -844,39 +850,32 @@ func launcher_icon(parent: Control,key: String,unread: int=0) -> Button:
 func launcher_link(parent: Control,key: String,detail: String,unread: int=0):
 	var b=button(app_title(key),open.bind(key))
 	b.name="Open_"+key
-	b.icon=app_icons[key]
-	b.add_theme_constant_override("icon_max_width",44)
-	b.add_theme_constant_override("h_separation",10)
+	b.icon=null
 	b.add_theme_font_override("font",apps.Glass.emphasis())
 	b.add_theme_font_size_override("font_size",16)
 	b.autowrap_mode=TextServer.AUTOWRAP_OFF
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size.y=72
-	b.add_theme_stylebox_override("normal",apps.Glass.plate(Color("192434dc"),19,10))
 	b.tooltip_text=b.text+" · "+detail
+	b.accessibility_description=detail
 	parent.add_child(b)
-	# Keep the button's own caption for keyboard activation, accessibility
-	# and story guidance. Only the live secondary line is a child.
-	if c.game.debug_on_home:
-		b.add_theme_constant_override("icon_max_width",30)
-		return
-	b.icon=null
 	var art=TextureRect.new()
+	art.name="LauncherArt"
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.texture=app_icons[key]; art.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	b.add_child(art); art.position=Vector2(12,16); art.size=Vector2(40,40)
+	b.add_child(art); art.position=Vector2(9,18); art.size=Vector2(36,36)
 	b.add_theme_stylebox_override("normal",launcher_link_style("192434dc"))
 	b.add_theme_stylebox_override("hover",launcher_link_style("3c4e60ed"))
 	b.add_theme_stylebox_override("pressed",launcher_link_style("233f58ed"))
 	var subtitle=apps.text(b,detail,14,Color("ffafb2") if unread else Color("c9d9e8"))
 	subtitle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	subtitle.offset_left=64; subtitle.offset_right=-8; subtitle.offset_top=35
+	subtitle.offset_left=53; subtitle.offset_right=-6; subtitle.offset_top=35
 	subtitle.autowrap_mode=TextServer.AUTOWRAP_OFF
 	subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func launcher_link_style(color: String) -> StyleBoxFlat:
 	var skin=apps.Glass.plate(Color(color),19,10).duplicate()
-	skin.content_margin_bottom=32; skin.content_margin_left=64
+	skin.content_margin_bottom=32; skin.content_margin_left=53; skin.content_margin_right=6
 	return skin
 
 func messages():
