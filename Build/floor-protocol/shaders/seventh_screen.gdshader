@@ -96,6 +96,15 @@ vec3 puppeteers(vec3 sheet,vec2 uv) {
 
 void fragment(){
 	vec3 lit=paper(UV);
+	// The knot is fastened below the middle of the silk. Its cut opens
+	// both ways from there, through the actual aperture, not a black decal.
+	if (!preview && freed>.0) {
+		float split=.5+.014*sin(UV.y*31.)+.0047*sin(UV.y*173.);
+		float tear=abs(UV.x-split)+.38*abs(UV.y-.627);
+		float rip=tear-.735*freed+.016*hash(floor(UV*vec2(19.,986.)));
+		if (rip<0.) { discard; }
+		lit+=vec3(.55,.19,.06)*(1.-smoothstep(.0,.035,rip));
+	}
 	if (pull>.001) { lit=puppeteers(lit,UV); }
 	vec2 pos=vec2((UV.x-.5)*5.04,UV.y);
 	// Gold stencil stays put while the resident walks sideways.

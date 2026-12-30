@@ -20,17 +20,39 @@ func surface(finish: int) -> StandardMaterial3D:
 	return mat
 
 func finish_at(parent: Node3D,key: String,white=false,layer=1) -> MeshInstance3D:
-	var mesh=mount(parent,key,layer)
+	var mesh=mount(parent,key,layer,32.)
 	mourning(white)
 	return mesh
 
 func floorboards(night: int):
 	var white=night==3
-	for i in 40:
+	for i in (Rite.BAYS+3)*Rite.SLATS:
 		var wood=Color("635051") if white else Color("8f5640")
-		box(Vector3(0,-.046,-.143-i*.285),Vector3(6.53,.091,.281),wood.darkened(.06*(i*37%6)),WOOD)
-	box(Vector3(0,-.109,-5.7),Vector3(6.6,.058,11.44),SOOT)
-	box(Vector3(0,3.646,-5.7),Vector3(6.6,.112,11.44),SOOT,WOOD)
+		var z=Rite.GATE-(i+.5)*Rite.BOARD
+		var width=3.18 if z>Rite.MOUTH else 6.53
+		if white and i>=Rite.PIER_BAYS*Rite.SLATS and z>Rite.MOUTH: width=1.23
+		box(Vector3(0,-.046,z),Vector3(width,.091,Rite.BOARD-.004),wood.darkened(.06*(i*37%6)),WOOD)
+	var span=Rite.GATE-Rite.MOUTH
+	var halfway=(Rite.GATE+Rite.MOUTH)*.5
+	box(Vector3(0,-.129,halfway),Vector3(1.23 if white else 3.12,.09,span+.14),SOOT)
+	box(Vector3(0,-.129,-7.55),Vector3(6.6,.09,7.81),SOOT)
+	for s in [-1.,1.]:
+		box(Vector3((1.55 if white else 1.32)*s,-.296,halfway),Vector3(.14 if white else .26,.38,span),WALNUT,WOOD)
+		for i in Rite.BAYS:
+			var z=Rite.GATE-(i+.5)*Rite.BAY
+			if white and i>=Rite.PIER_BAYS:
+				# An open bronze grating still supports a player who steps off
+				# the runner after the wooden shutters underfoot give way.
+				for x in [.63,1.16,1.49]:
+					box(Vector3(x*s,-.024,z),Vector3(.03,.026,Rite.BAY),CYAN,METAL)
+				for j in Rite.SLATS:
+					var step_z=z+(j-4)*Rite.BOARD
+					box(Vector3(1.06*s,-.039,step_z),Vector3(.91,.051,.021),DUSK,WOOD)
+				continue
+			for d in [-.035,.035]:
+				box(Vector3(s*1.26+d,.006,z),Vector3(.009,.006,2.33),CYAN if white else GOLD)
+			for j in [-1.,1.]:
+				box(Vector3(s*1.263,.007,z+j*1.22),Vector3(.082,.008,.082),CYAN if white else GOLD,PAINT,Basis(Vector3.UP,PI*.25))
 	if night==4:
 		box(Vector3(0,.006,-6.72),Vector3(4.92,.008,1.81),Color("cb8136"),WOOD)
 		for side in [-1.,1.]:
@@ -40,13 +62,14 @@ func floorboards(night: int):
 				box(Vector3((x-9.5)*.245,.012,-6.72+side*.691),Vector3(.083,.007,.083),GOLD,PAINT,Basis(Vector3.UP,PI*.25))
 		turn(Rite.LIGHT,[Vector2(.48,0),Vector2(.44,.007),Vector2(.41,.007)],GOLD,LIGHT,48)
 		for s in [-1.,1.]:
-			for i in 6:
-				box(Vector3(s*.131,.015,-.72-i*.859),Vector3(.01,.007,.748),GOLD)
+			for i in 23:
+				box(Vector3(s*.131,.015,Rite.GATE-.72-i*.859),Vector3(.01,.007,.748),GOLD)
 		return
-	box(Vector3(0,.003,-5.55),Vector3(1.16,.008,11.05),Color.WHITE,SILK)
+	var mid=Rite.GATE*.5-5.55
+	box(Vector3(0,.003,mid),Vector3(1.16,.008,Rite.GATE+11.05),Color.WHITE,SILK)
 	for s in [-1.,1.]:
 		for x in [.458,.482,.544]:
-			box(Vector3(s*x,.01,-5.55),Vector3(.012,.005,11.05),Color.WHITE,BORDER)
+			box(Vector3(s*x,.01,mid),Vector3(.012,.005,Rite.GATE+11.05),Color.WHITE,BORDER)
 	if not white:
 		var at=Rite.CUSHION
 		soft(at,Vector3(1.63,.055,1.42),.085,RED,CLOTH)
@@ -60,28 +83,32 @@ func floorboards(night: int):
 
 func envelope(night: int):
 	var white=night==3
-	var wall=Color("4f5b5b") if white else Color("624436")
+	var wood=DUSK if white else WALNUT
+	var trim=CYAN if white else GOLD
+	# A fixed guardrail traces the actual collision boundary. The tall
+	# screens outside it are independent and may leave the bridge entirely.
 	for s in [-1.,1.]:
-		# Lattices in front of dark lime walls. The perspective opens out
-		# just past the second beam, revealing the side seats on turning.
-		for row in [[1.571,-1.88,3.77],[3.227,-7.55,7.67]]:
-			var at=Vector3(s*row[0],0,row[1])
-			box(at+Vector3.UP*1.8,Vector3(.09,3.6,row[2]),wall)
-			box(at+Vector3.UP*.376,Vector3(.17,.757,row[2]),DUSK if white else WALNUT,WOOD)
-			for y in [.125,.68,.798,2.33,2.455,3.22]:
-				box(at+Vector3(0,y,0),Vector3(.236,.069,row[2]),SOOT,WOOD)
-			for i in range(int(row[2]/.218)):
-				var bar=at+Vector3(-.072*s,1.55,row[2]*.5-.116-i*.218)
-				box(bar,Vector3(.064,1.62,.037),SOOT,WOOD)
-				for y in [-.556,.556]:
-					box(bar+Vector3(0,y,0),Vector3(.041,.177,.177),DUSK if white else WALNUT,WOOD,Basis(Vector3.RIGHT,PI*.25))
-			for h in [.96,2.12]:
-				box(at+Vector3(-.075*s,h,0),Vector3(.05,.04,row[2]),SOOT)
-		box(Vector3(s*2.34,1.8,-3.65),Vector3(1.73,3.62,.14),WALNUT,WOOD)
-		box(Vector3(s*1.26,1.8,.03),Vector3(.79,3.6,.085),wall)
-	box(Vector3(0,1.8,-11.36),Vector3(6.6,3.61,.12),DUSK if white else SOOT,WOOD)
-	for x in range(-6,7):
-		box(Vector3(x*.491,3.535,-5.65),Vector3(.133,.21,11.35),WALNUT,WOOD)
+		for row in [[1.571,Rite.GATE,Rite.BAYS],[3.19,Rite.MOUTH,3]]:
+			var length=Rite.BAY*row[2]
+			var at=Vector3(s*row[0],0,row[1]-length*.5)
+			for y in [.08,.215,.681,.793]:
+				box(at+Vector3.UP*y,Vector3(.14,.064,length),wood,WOOD)
+			box(at+Vector3.UP*.832,Vector3(.137,.016,length),trim,METAL)
+			for i in row[2]+1:
+				var post=Vector3(s*row[0],0,row[1]-i*Rite.BAY)
+				box(post+Vector3.UP*.411,Vector3(.164,1.17,.164),wood,WOOD)
+				for y in [.12,.847,.941]:
+					box(post+Vector3.UP*y,Vector3(.18,.024,.18),trim)
+				if i==row[2]: continue
+				for j in 8:
+					var bar=post+Vector3(0,.45,-(.5+j)*Rite.BAY/8.)
+					box(bar,Vector3(.052,.444,.047),wood,WOOD)
+					box(bar,Vector3(.058,.143,.143),trim if j%4==1 else SOOT,PAINT,Basis(Vector3.RIGHT,PI*.25))
+		for y in [.11,.65,.809]:
+			box(Vector3(s*2.36,y,Rite.MOUTH),Vector3(1.65,.079,.135),wood,WOOD)
+		box(Vector3(s*1.26,1.8,Rite.GATE+.03),Vector3(.79,3.6,.085),wood,WOOD)
+	# The memorial is now an island. Nothing covers the sky or the wings.
+	box(Vector3(0,.19,-11.36),Vector3(6.6,.56,.12),wood,WOOD)
 
 func beam(night: int,width: float,z: float,with_lamps: bool):
 	var wood=DUSK if night==3 else RED
@@ -105,7 +132,7 @@ func beam(night: int,width: float,z: float,with_lamps: bool):
 func threshold(night: int):
 	var white=night==3
 	var trim=CYAN if white else GOLD
-	pose=Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
+	pose=Transform3D(Basis(Vector3.UP,PI),Vector3.BACK*Rite.GATE)
 	box(Vector3(0,3.15,.025),Vector3(1.93,1.04,.075),SOOT,WOOD)
 	for side in [-1.,1.]:
 		var p=Vector3(side*.453,1.28,0.)
@@ -153,8 +180,22 @@ func streamers(at: Vector3,length: float):
 
 func memorial(white: bool):
 	pose=Transform3D(Basis.IDENTITY,Vector3(0,0,-11.23))
+	# The shrine is free-standing. Leave the sky visible through its wings.
+	var wood=DUSK if white else WALNUT
+	for y in [.136,.353,3.231]:
+		box(Vector3(0,y,-.084),Vector3(4.95,.152,.208),wood,WOOD)
+		box(Vector3(0,y+.054,.022),Vector3(4.96,.013,.027),GOLD,METAL)
+	box(Vector3(0,1.37,-.078),Vector3(.61,2.51,.117),SOOT,WOOD)
+	for ring in [.713,.774]:
+		turn(Vector3(0,2.305,-.038),[Vector2(ring,0.),Vector2(ring,.064),Vector2(ring-.021,.063)],GOLD,METAL,64,FACE)
 	medallion()
 	for s in [-1.,1.]:
+		for x in [.917,1.624,2.328]:
+			box(Vector3(s*x,1.75,-.071),Vector3(.106,3.42,.135),wood,WOOD)
+			for y in [.29,.478,2.967,3.14]:
+				box(Vector3(s*x,y,-.068),Vector3(.161,.054,.171),GOLD,METAL)
+		for i in 5:
+			box(Vector3(.48*s,.579+.162*i,.006),Vector3(.915,.026,.041),wood,WOOD)
 		drape(1.979*s)
 		for x in [1.1,1.42]:
 			box(Vector3(x*s,1.768,.014),Vector3(.19,2.813,.022),Color.WHITE,SILK)
@@ -303,7 +344,9 @@ func head():
 		rod(Vector3(s*.204,-.114,.074),Vector3(s*.204,-.189,.074),.014,RED,PAINT)
 
 func proscenium():
-	box(Vector3(0,1.617,-10.458),Vector3(5.52,3.251,.29),WALNUT,WOOD)
+	# The silk tears all the way through. Keep a frame but no backing wall.
+	for s in [-1.,1.]:
+		box(Vector3(s*2.64,1.617,-10.458),Vector3(.25,3.251,.29),WALNUT,WOOD)
 	for y in [.29,3.013]:
 		box(Vector3(0,y,-10.268),Vector3(5.72,.258,.145),RED,WOOD)
 		for dy in [-.106,.106]:

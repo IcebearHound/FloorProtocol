@@ -93,7 +93,7 @@ func pale(stage):
 	shade.bleach(wash)
 	runner.bleach(wash)
 	for lamp in lights:
-		var delay=clampf((lamp[0].position.z+10.)*.088,0.,.81)
+		var delay=clampf((lamp[0].position.z+10.)*.049,0.,1.19)
 		lamp[0].light_color=lamp[1].lerp(Color("abdaea"),smoothstep(delay,delay+.44,t))
 
 func answer(stage,eye: Camera3D,torch: bool,dt: float):
@@ -104,7 +104,7 @@ func answer(stage,eye: Camera3D,torch: bool,dt: float):
 	quiet-=dt
 	if white and bays[0].wash<1.: pale(stage)
 	for bay in bays:
-		var delay=(bay.z+11.)*.09
+		var delay=(bay.z+11.)*.049
 		var bow=0.
 		if stage.beat==Rite.ANSWER: bow=smoothstep(delay,delay+.48,stage.since)
 		if stage.beat==Rite.CLAIM: bow=1.-smoothstep(delay,delay+.38,stage.since)

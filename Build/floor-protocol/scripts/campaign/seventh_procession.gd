@@ -27,7 +27,7 @@ func fit(stage):
 	coins.transform_format=MultiMesh.TRANSFORM_3D
 	coins.mesh=paper.bake()
 	coins.instance_count=COUNT
-	coins.custom_aabb=AABB(Vector3(-2.6,-.2,-10.2),Vector3(5.2,3.6,10.5))
+	coins.custom_aabb=AABB(Vector3(-2.6,-.2,-10.2),Vector3(5.2,3.6,10.5+Rite.GATE))
 	var sheets=MultiMeshInstance3D.new()
 	sheets.name="PaperMoney"
 	sheets.multimesh=coins
@@ -35,7 +35,8 @@ func fit(stage):
 	sheets.set_meta("optical_only",true)
 	stage.add_child(sheets)
 	for i in COUNT:
-		var at=Vector3(sin(i*17.14)*(.58+.48*sin(i*13.21)),.017+i*.00034,-.28-i*.293)
+		var z=lerpf(Rite.GATE-.28,-9.07,float(i)/(COUNT-1))
+		var at=Vector3(sin(i*17.14)*(.58+.48*sin(i*13.21)),.017+i*.00034,z)
 		floor_marks.append(at)
 		lift.append(0.)
 	for doll in stage.seats:
@@ -66,7 +67,7 @@ func scatter(stage,at: Vector3,dt: float):
 		var lane=Vector3(side*(.78+.38*sin(phase*.53)),.89+.56*sin(phase)+.54*cos(4.895*i),.83+.25*cos(phase))
 		# Leave the warm bowl's steam, the player's hand and the tablet clear.
 		lane.y=maxf(.29,lane.y)
-		if start.z> -3.58:
+		if start.z>Rite.TRAY.z-1.3:
 			lane.y=maxf(.17,lane.y*.31)
 			lane.z=.17
 			if side>0.: lane.x=.29

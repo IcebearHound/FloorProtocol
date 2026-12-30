@@ -6,7 +6,7 @@ const Paper=preload("res://scripts/campaign/seventh_paper.gd")
 const FILM=preload("res://shaders/seventh_wings.gdshader")
 const PLACES=Vector3(2.53,4.96,7.71)
 const HOME=Vector3(1.38,3.45,6.06)
-const RUN=7.37
+const RUN=7.37+Rite.GATE
 var strips: Array[ShaderMaterial]=[]
 var shadows: MultiMesh
 var company=PLACES
@@ -20,7 +20,7 @@ var knock=false
 
 func fit(stage):
 	for side in [-1.,1.]:
-		for run in [Vector3(1.518,1.87,3.66),Vector3(3.174,6.97,6.48)]:
+		for run in [Vector3(1.518,-(Rite.GATE+Rite.MOUTH)*.5,Rite.GATE-Rite.MOUTH),Vector3(3.174,6.97,6.48)]:
 			var film=ShaderMaterial.new()
 			film.shader=FILM
 			film.set_shader_parameter("puppet",Paper.player)
@@ -45,7 +45,7 @@ func fit(stage):
 	shadows.mesh=cut
 	shadows.instance_count=6
 	shadows.visible_instance_count=0
-	shadows.custom_aabb=AABB(Vector3(-3.3,0.,-11.2),Vector3(6.6,.06,11.4))
+	shadows.custom_aabb=AABB(Vector3(-3.3,0.,-11.2),Vector3(6.6,.06,11.4+Rite.GATE))
 	var spill=MultiMeshInstance3D.new()
 	spill.name="EscapedShadows"
 	spill.multimesh=shadows
@@ -65,7 +65,7 @@ func across_floor(stage,stretch: float):
 	var count=0
 	for i in 3:
 		var depth=company[i]
-		var reach=stretch*smoothstep(.09,.89,depth)
+		var reach=stretch*smoothstep(.09,.89,depth+Rite.GATE)
 		if reach<.01: continue
 		var width=lerpf(1.46,3.1,smoothstep(3.74,4.18,depth))
 		for side in [-1.,1.]:
@@ -86,19 +86,20 @@ func follow(stage,at: Vector3,eye: Camera3D,dt: float):
 	var depth=-at.z
 	var before=company
 	var target=PLACES+Vector3(.47,1.13,1.44)*smoothstep(1.,7.6,depth)
+	target+=Vector3.ONE*minf(depth,0.)
 	if free:
 		# Wait for the resident to turn, or back away, before racing.
 		if depth<7.53 or stage.global_basis.z.dot(-eye.global_basis.z)>.11: sent=true
 		if sent:
-			retreat=maxf(retreat,1.-smoothstep(1.59,8.43,depth))
+			retreat=maxf(retreat,smoothstep(-8.43,Rite.GATE-1.8,at.z))
 			target=HOME-Vector3.ONE*(RUN*retreat)
 	for i in 3:
 		# The furthest one copies the visitor's step last.
 		var pace=3.64+retreat*3.2-i*.4 if free else 4.45-i*1.18
 		company[i]=lerpf(company[i],target[i],1.-exp(-dt*pace))
-	if free and not knock and company.z<.15:
+	if free and not knock and company.z<.15-Rite.GATE:
 		knock=true
-		stage.cue("door_knock",Vector3(-.23,1.28,-.22),-15.)
+		stage.cue("door_knock",Vector3(-.23,1.28,Rite.GATE-.22),-15.)
 	var speed=(company-before).length()/maxf(.001,dt)
 	stride=lerpf(stride,smoothstep(.18,1.13,speed),1.-exp(-dt*8.))
 	pull=move_toward(pull,1. if pinned else .73*smoothstep(2.2,6.84,depth),dt*1.36)

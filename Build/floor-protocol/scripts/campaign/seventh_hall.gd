@@ -7,7 +7,7 @@ const Rite=preload("res://scripts/campaign/seventh_rite.gd")
 const Gallery=preload("res://scripts/campaign/return_gallery.gd")
 const Stage=preload("res://scripts/campaign/seventh_stage.gd")
 const Motion=preload("res://scripts/player_motion_guard.gd")
-const START=Vector3(0.,.034,-.94)
+const START=Rite.START
 const REACH=2.12
 var _world: WeakRef
 var w:
@@ -25,12 +25,12 @@ func setup(world):
 	house=c.map.get_node("Buildings/HouseA")
 	var door=house.to_global(Gallery.JAMBS+Vector3(.128,1.21,0.))-c.ORIGIN
 	site(Rite.DOOR,"楼梯转角",door,landing()-c.ORIGIN,Vector3(.16,2.26,1.46))
-	site(Rite.EXIT,"来路",Vector3(0,1.25,-.14),START,Vector3(1.72,2.33,.21))
+	site(Rite.EXIT,"来路",Vector3(0,1.25,Rite.GATE-.14),START,Vector3(1.72,2.33,.21))
 	site(Rite.KNOT,"红绸",Rite.THREAD,Rite.CUSHION,Vector3(.76,.68,.26),2)
 	for i in 2:
 		var at=Vector3((-1. if i==0 else 1.)*Rite.RICE.x,Rite.RICE.y,Rite.RICE.z)
 		site(Rite.BOWLS[i],"一双筷子",at,Vector3(at.x,0,at.z+1.14),Vector3(.52,.59,.45),3)
-	site(Rite.REST,"第七席",Rite.TRAY,Vector3(.12,0.,-2.28),Vector3(.65,.88,.8),3)
+	site(Rite.REST,"第七席",Rite.TRAY,Rite.PLACE_STEP,Vector3(.65,.88,.8),3)
 	site(Rite.STRING,"牵影线",Rite.CORD,Vector3(0,0,-8.83),Vector3(.69,1.64,.23),4)
 
 func site(key: String,title: String,at: Vector3,approach: Vector3,size: Vector3,which: int=0):
@@ -49,6 +49,9 @@ func solid(at: Vector3,size: Vector3):
 func configure(next: int):
 	if next==night: return
 	if is_instance_valid(room):
+		if is_instance_valid(stage):
+			stage.hide()
+			stage.horizon.suspend(true)
 		room.collision_layer=0
 		room.queue_free()
 	room=null; stage=null; night=next; holding.clear()
@@ -59,14 +62,16 @@ func configure(next: int):
 	room=StaticBody3D.new(); room.name="SeventhRoom"
 	room.position=Rite.ORIGIN; room.collision_layer=1; room.collision_mask=0
 	w.root.add_child(room)
-	solid(Vector3(0,-.11,-5.7),Vector3(7.,.22,11.6))
-	solid(Vector3(0,3.7,-5.7),Vector3(7.,.2,11.6))
-	solid(Vector3(0,1.8,.08),Vector3(7.,3.6,.16))
+	var center=Rite.GATE*.5-5.7
+	var length=Rite.GATE+11.6
+	solid(Vector3(0,-.11,center),Vector3(7.,.22,length))
+	solid(Vector3(0,3.7,center),Vector3(7.,.2,length))
+	solid(Vector3(0,1.8,Rite.GATE+.08),Vector3(7.,3.6,.16))
 	var stop={2:-8.31,3:-9.68,4:-10.14}[night]
 	solid(Vector3(0,1.8,stop),Vector3(7.,3.6,.2))
 	for side in [-1.,1.]:
-		solid(Vector3(side*3.32,1.8,-5.7),Vector3(.28,3.6,11.6))
-		solid(Vector3(side*2.44,1.8,-1.86),Vector3(1.82,3.6,3.74))
+		solid(Vector3(side*3.32,1.8,center),Vector3(.28,3.6,length))
+		solid(Vector3(side*2.44,1.8,(Rite.GATE+Rite.MOUTH)*.5),Vector3(1.82,3.6,Rite.GATE-Rite.MOUTH))
 		solid(Vector3(side*2.94,1.,-6.97),Vector3(.68,2.,6.64))
 	if night==3:
 		solid(Vector3(0,.47,-9.43),Vector3(3.01,.94,.92))
@@ -102,6 +107,11 @@ func present(delta: float):
 		stage.fit(night,c.public.five_day,c.game.sound)
 	stage.assemble(here)
 	if not here:
+		if stage.visible:
+			stage.horizon.suspend(true)
+			# A reliable step can arrive before the next visit snapshot.
+			# Invalidate only the previous local cue, not the host's ledger.
+			stage.beat=Rite.OUTSIDE
 		stage.hide()
 		return
 	var row=Rite.visitor(c.public,p.peer_id)
@@ -110,6 +120,8 @@ func present(delta: float):
 	var present_now=row.get("beat",Rite.OUTSIDE) not in [Rite.OUTSIDE,Rite.HOME]
 	if present_now and not (c.paused or c.failure or c.game.ui_block) and p.camera.current:
 		stage.play(row,room.to_local(p.global_position),clampf(delta,0.,.1),night==2 and p.effective_flashlight())
+	else:
+		stage.horizon.suspend(false)
 	stage.show()
 
 func cross(p,revision: int,entering: bool):
@@ -123,7 +135,7 @@ func cross(p,revision: int,entering: bool):
 		p.camera.rotation=Vector3(p.pitch,0.,0.)
 		p.camera.reset_physics_interpolation()
 	c.game.sound.spatial("sleeve_swish",dest+Vector3.UP*1.4,-9.)
-	Stage.part(c.ui,night)
+	Stage.part(c.ui,night,entering)
 
 func admit(p,entering: bool):
 	holding.erase(p.peer_id)
@@ -300,14 +312,17 @@ func guide() -> Array:
 	var at=room.to_local(p.global_position)
 	if beat==Rite.RELEASED:
 		var reason={2:"盖头底下是空的。",3:"席签上是「当值人」。",4:"这回，影子跟着我走了。"}
-		return [title,reason[night],"从来时的门回家"]
+		return [title,reason[night],"沿桥回到「归」字门" if at.z<Rite.GATE-3. else "从来时的门回家"]
+	if at.z>Rite.MOUTH and beat==Rite.ARRIVED:
+		var path={2:"过桥，去新娘面前的绣垫上",3:"过桥，找到还冒热气的饭",4:"过桥，站到戏幕前的灯下"}
+		return [title,["她站在桥的另一头。","桥那头的饭还冒着热气。","是谁在拉这些线？"][night-2],path[night]]
 	if night==2:
 		if not Rite.on_mat(at): return [title,"地上还空着一张绣垫。","站上绣垫，面向新娘"]
 		if beat==Rite.CLAIM: return [title,"她什么时候走过来的？","抬头，接过红绸"]
 		if beat==Rite.ANSWER: return [title,"她给我行了一礼。","面向她，低头或蹲下回礼"]
 		return [title,"她在等我。","看着新娘"]
 	if night==3:
-		if beat==Rite.ANSWER: return [title,"第七席在来时的门边。","回到门边，横放这双筷子"]
+		if beat==Rite.ANSWER: return [title,"第七席在来时的门边。","面向「归」字门，把筷子横放在左侧席签前"]
 		return [title,"冷饭留给故人。","取走热饭里的那双筷子"]
 	if beat==Rite.CLAIM:
 		var bow="我站直了。它还在回喜门的礼。" if c.public.get("evidence",{}).has("five_red_cord") else "我一走，它还在行礼。"

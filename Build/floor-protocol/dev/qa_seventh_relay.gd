@@ -84,7 +84,7 @@ func visit(stop_after_bow: bool) -> bool:
 	await point_at(c.targets[Rite.KNOT])
 	await take()
 	if not await wait_for(func():return hall.local_beat()==Rite.RELEASED,"received silk",15.): return false
-	if not await walk_line("real return",base+Vector3(0.,0.,-1.2)): return false
+	if not await walk_line("real return",base+Rite.RETURN_STEP): return false
 	await point_at(c.targets[Rite.EXIT])
 	await take()
 	return await wait_for(func():return hall.at_door(p),"stair pose received",15.)

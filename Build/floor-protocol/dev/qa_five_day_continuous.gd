@@ -856,7 +856,7 @@ func seventh_door() -> bool:
 				if hall.local_beat()==rite.ARRIVED:
 					if not await walk_line("two rice bowls",base+Vector3(0,0,-7.853)): return false
 					if not await rite_press(rite.BOWLS[rite.hot_side(f)]): return false
-				if not await walk_line("empty seat",base+Vector3(.095,0,-3.106)): return false
+				if not await walk_line("empty seat",base+rite.PLACE_STEP): return false
 				if not await rite_press(rite.REST): return false
 			4:
 				if hall.local_beat()!=rite.CLAIM:
@@ -868,7 +868,7 @@ func seventh_door() -> bool:
 				if not await walk_line("stage cord",base+Vector3(0,0,-8.58)): return false
 				if not await rite_press(rite.STRING): return false
 	if not check(hall.local_beat()==rite.RELEASED,"the resident personally replied"): return false
-	if not await walk_line("walk back to the leaves",base+Vector3(0,0,-1.13)): return false
+	if not await walk_line("walk back to the leaves",base+rite.RETURN_STEP): return false
 	if not await rite_press(rite.EXIT): return false
 	await step(25)
 	return check(c.public.five_day.done.has("seventh") and not hall.inside(p.position),"back on the stair before sleep")

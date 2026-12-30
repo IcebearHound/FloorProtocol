@@ -12,15 +12,28 @@ const STRING="five_seventh_string"
 const ACTION="five_seventh"
 enum { OUTSIDE, ARRIVED, ANSWER, CLAIM, RELEASED, HOME }
 
-# The landing stays where it was built. The other side occupies a clear,
-# enclosed volume below the district, away from its tunnels and navmesh.
+# Seven bays between the return door and the wider ritual platform.
+# All peers walk real boards. Only the scenery outside the rails folds.
 const ORIGIN=Vector3(78.,-10.8,68.)
-const INSIDE=AABB(Vector3(-3.5,-.24,-11.7),Vector3(7.,3.94,11.92))
+const GATE=14.25
+const MOUTH=-3.67
+const BAYS=7
+const BAY=(GATE-MOUTH)/BAYS
+const SLATS=9
+const BOARD=BAY/SLATS
+const PIER_BAYS=2 # the dry landing under the seventh seat
+const TIERS=6
+const STOREY=4.82
+const EBB=27.8
+const START=Vector3(0.,.034,GATE-.94)
+const RETURN_STEP=Vector3(0.,0.,GATE-1.16)
+const INSIDE=AABB(Vector3(-3.5,-.24,-11.7),Vector3(7.,3.94,11.92+GATE))
 const LANDING=Vector3(-1.63,2.18,.14)
 const CUSHION=Vector3(0.,.032,-7.35)
 const THREAD=Vector3(.0,1.04,-8.13)
 const RICE=Vector3(.66,1.18,-9.35)
-const TRAY=Vector3(1.16,.93,-2.28)
+const TRAY=Vector3(1.16,.93,GATE-2.28)
+const PLACE_STEP=Vector3(.095,0.,GATE-3.17)
 const LIGHT=Vector3(0.,.017,-6.72)
 const CORD=Vector3(0.,1.31,-9.83)
 const MARK=1.03

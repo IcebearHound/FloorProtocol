@@ -45,6 +45,12 @@ void fragment() {
 	p.x+=.084*hem*stride*sin(step_phase+y*3.);
 	vec4 cut=texture(puppet,p);
 	float ink=cut.a*(1.-smoothstep(.52,.71,abs(x)));
+	// The bridge no longer has side walls. Each dancer carries only a
+	// ragged, lit patch of paper; the audience stays visible in the gaps.
+	float fringe=abs(x)*.89+abs(y-.51)*.55+.07*sin(31.*y+phase)+grain*.22;
+	float gap=mix(.94,.53,escape)-fringe;
+	if (gap<0. && ink<.47) { discard; }
+	paper+=vec3(.51,.22,.067)*(1.-smoothstep(.0,.043,abs(gap)));
 	vec3 lacquer=vec3(.024,.009,.021)+cut.rgb*vec3(.24,.16,.123);
 	paper=mix(paper,lacquer,.97*ink);
 	paper*=fibre*(1.-.74*smoothstep(.41,.51,abs(y-.5)));

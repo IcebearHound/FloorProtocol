@@ -3,6 +3,7 @@ extends RefCounted
 ## In subsequent nights the same jambs frame a paper shrine and a theatre.
 const Joinery=preload("res://scripts/campaign/seventh_craft.gd")
 const Paper=preload("res://scripts/campaign/seventh_paper.gd")
+const Witness=preload("res://scripts/campaign/seventh_witness.gd")
 const WINDOW=preload("res://shaders/return_gallery.gdshader")
 # The two plaster returns step from x=-2.372 to -2.395. The dado rail
 # between them stands proud, so the paper jamb sits just in front of it.
@@ -27,6 +28,7 @@ var sealed=false
 var night=2
 var faces=[]
 var streamers=[]
+var locks: Array[MeshInstance3D]=[]
 
 class Relief extends "res://scripts/campaign/feast_fittings.gd":
 	var channel=0
@@ -70,9 +72,29 @@ func lintel(stage: Node3D):
 	b.box(Vector3(0,.039,.056),Vector3(1.69,.079,.115),OLD,b.WOOD)
 	for s in [-1.,1.]:
 		b.swag(Vector3(0,HEIGHT+.17,.126),Vector3(s*.894,HEIGHT+.18,.123),.129)
+		# The same long ties reappear above the bridge. Their last bead is
+		# within the lintel, leaving the centre of the landing unobstructed.
+		for j in 5:
+			var head=Vector3(s*(.51+.044*j),HEIGHT+.067,.159)
+			var end=head-Vector3.UP*(.216+.049*j+.025*sin(j*1.4))
+			b.rod(head,end,.004,OCHRE if night!=3 else Joinery.IVORY,b.PAINT,5)
+			for rise in [.021,.054,.087]:
+				b.turn(end+Vector3.UP*rise,[Vector2(.008,-.013),Vector2(.016,0.),Vector2(.008,.013)],OCHRE,b.METAL,8)
+			if night==3: b.coin(end,.034)
+			else: b.turn(end,[Vector2(.022,-.11),Vector2(.009,0.)],RED,b.SILK,8)
 	b.rosette(Vector3(0.,HEIGHT+.113,.19),.142)
 	b.mount(hall,"Lintel",stage.layer,10.)
 	b.mourning(night==3)
+
+func peephole(parent: Node3D,at: Vector3,size: float,side: float,layer: int):
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://shaders/seventh_lock.gdshader")
+	mat.set_shader_parameter("print_sheet",Witness.PRINTS[night])
+	mat.set_shader_parameter("side",side)
+	mat.set_shader_parameter("night",night)
+	var lock=Paper.quad(parent,Vector2.ONE*size,at,mat,"WatchingLock",layer)
+	lock.visible=night!=2
+	locks.append(lock)
 
 func later(stage: Node3D):
 	sealed=true
@@ -90,8 +112,8 @@ func later(stage: Node3D):
 		if white:
 			b.box(center+Vector3(0,.282,.021),Vector3(.53,.672,.019),JET)
 			var mask=stage.pivot("LookingOut",hall)
-			mask.position=center+Vector3(.021*s,.254,-.06)
-			Paper.portrait(mask); mask.get_child(0).layers=stage.layer
+			mask.position=center+Vector3(.021*s,.254,.039)
+			peephole(mask,Vector3.ZERO,.472,s,stage.layer)
 			faces.append(mask)
 			for x in [.116,.237,.48,.602]:
 				b.box(Vector3(s*x,1.455,.102),Vector3(.026,.749,.026),Joinery.DUSK,b.WOOD)
@@ -113,11 +135,15 @@ func later(stage: Node3D):
 		b.rosette(Vector3(0,.982,.137),.169)
 	else:
 		scene=Paper.theatre(hall,Vector2(1.103,1.146),Vector3(0,1.412,.088),stage.layer,true)
-		b.rosette(Vector3(0,.66,.143),.138)
+		for s in [-1.,1.]:
+			peephole(hall,Vector3(s*.316,.504,.111),.426,s,stage.layer)
+			for j in 4:
+				b.rod(Vector3(s*(.115+.128*j),.834,.134),Vector3(s*(.316+.035*j),.506,.104),.005,RED,b.THREAD,6)
 	b.finish_at(hall,"PaperShutters" if white else "ShadowBox",white,stage.layer)
 	spill=stage.glow(hall,Vector3(0,1.49,.739),Color("b3e2ea") if white else Color("ff982e"),.794,3.3)
 
 func fit(stage: Node3D,room):
+	peephole(hall,Vector3(0.,1.783,.057),.628,1.,stage.layer)
 	var mesh=room.mount(hall,"ThroughTheWall",stage.layer,10.)
 	mesh.custom_aabb=AABB(Vector3(-HALF,0,.001),Vector3(2.*HALF,HEIGHT,.045))
 	mesh.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
@@ -265,6 +291,11 @@ func watch(c,eye: Camera3D,dt: float):
 	if not c.game.clear_line(eye.global_position,spot): return
 	elapsed+=dt
 	var close_up=1.-smoothstep(.76,2.45,here.z)
+	for i in locks.size():
+		var near_time=reply if night==2 else elapsed
+		var wake=smoothstep(.09+.31*i,.46+.31*i,near_time)
+		locks[i].material_override.set_shader_parameter("awake",wake*(.42+.58*close_up))
+		locks[i].material_override.set_shader_parameter("seconds",near_time)
 	if night==3:
 		for i in faces.size():
 			var face=faces[i]
@@ -317,4 +348,5 @@ func watch(c,eye: Camera3D,dt: float):
 		knocks+=1
 	if close>=1.:
 		c.game.sound.spatial("locker_rattle",spot,-12.)
+		locks[0].show()
 		sealed=true

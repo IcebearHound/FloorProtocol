@@ -330,6 +330,8 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 “第七声”现场配乐与拟音（`assets/audio/seventh_echo/`）使用 OpenAI Sound 为本项目原创生成。七段立体声配乐分别以送亲队列、逆水、重影、载波、追逐、铁轨与病区弦乐为主题，经剪辑、动态调整和首尾交叠制成循环。木梁、水涡、纸面、磁带、绷裂、钢缆六段拟音按起音与余响拆分，降调后以单声道保存。
 
+楼梯转角三扇门的[巨像和空间音效](assets/seventh_rites/README.md)分别由本项目使用 OpenAI 内置图像生成工具和 OpenAI Sound 原创生成。透明原画贴合可变形曲面，花轿、送葬船队和旋转戏楼由 `scripts/campaign/seventh_scenery.gd` 等脚本建模。三段单声道 Ogg Vorbis 是按玩家动作触发的非循环拟音。
+
 ## 槐荫里 · 住宅与随身物品
 
 `assets/fieldwork/` 中的原画和材质由 OpenAI 图像生成工具为本项目制作。场景中的五金、布面、机身和读数分别由游戏网格与实时状态组成。

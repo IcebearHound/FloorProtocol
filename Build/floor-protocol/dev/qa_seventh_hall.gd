@@ -52,6 +52,7 @@ func review():
 			check(is_instance_valid(hall.stage) and hall.stage.visible and hall.stage.time>0.,"rendering the local visit "+event_id)
 		check(c.residential_space.clear_position(c,p.position) and p.grounded,"supported floor "+event_id)
 		check(c.handbook.destination().is_empty(),"no exterior navigation while inside")
+		check(hall.room.to_local(p.position).distance_to(Rite.START)<.24,"the crossing starts on the near bank")
 		c.request(Rite.ACTION,event_id,Rite.KNOT if n==2 else Rite.REST if n==3 else Rite.STRING)
 		check(hall.local_beat()==Rite.ARRIVED,"no remote last step")
 		await photo(str(n)+"inside")
@@ -62,7 +63,7 @@ func review():
 			4: await theatre()
 		if not is_instance_valid(hall.room): continue
 		check(hall.local_beat()==Rite.RELEASED and not f.done.has("seventh"),"still must walk home "+event_id)
-		await walk_to(Vector3(0,0,-1.16))
+		await walk_to(Rite.RETURN_STEP)
 		if not await use(Rite.EXIT): continue
 		await frames_in_room(2)
 		check(f.done.has("seventh") and Rules.available(c.model.data,Rules.find_task(c.model.data,"rest")),"rest restored after "+event_id)
@@ -91,7 +92,8 @@ func frames_in_room(frames: int):
 func walk_to(at: Vector3):
 	var goal=hall.room.to_global(at)
 	Input.action_press("forward")
-	for i in 320:
+	# Keep the old arrival tolerance. Allow two more spans for the walk.
+	for i in 880:
 		var v=goal-p.global_position; v.y=0
 		if v.length()<.154: break
 		p.yaw=atan2(-v.x,-v.z); p.pitch=0.
@@ -150,6 +152,11 @@ func beam():
 
 func wedding():
 	if is_instance_valid(hall.stage): await beam()
+	await walk_to(Vector3(0.,0.,6.))
+	check(p.grounded and hall.local_beat()==Rite.ARRIVED and not hall.facing(p,Rite.KNOT),"solid bridge, no remote reply")
+	if is_instance_valid(hall.stage):
+		check(hall.stage.horizon.opening>.8,"the sedan has opened over the real walk")
+	await photo("2bridge")
 	await walk_to(Rite.CUSHION)
 	p.yaw=0.; p.pitch=-.12
 	await frames_in_room(65)
@@ -190,14 +197,14 @@ func funeral():
 	if is_instance_valid(hall.stage):
 		check(hall.stage.procession.pairs[0].step>.38 and hall.stage.procession.lift[9]>.93,"the sightline closes behind the resident, not the corridor")
 	await photo("3procession")
-	await walk_to(Vector3(0.,0.,-1.139))
+	await walk_to(Rite.RETURN_STEP)
 	await use(Rite.EXIT)
 	check(not hall.inside(p.position) and not f.done.has("seventh"),"retreat does not unlock the bed")
 	var saved=c.model.data.members[c.member_tokens[p.peer_id]].position
 	check(Vector3(saved[0],saved[1],saved[2]).distance_to(hall.landing())<.13,"temporary room does not strand an offline resident")
 	await use(Rite.DOOR)
 	check(hall.local_beat()==Rite.ANSWER,"the pair is still in hand after coming back")
-	await walk_to(Vector3(.009,0.,-3.176))
+	await walk_to(Rite.PLACE_STEP)
 	look(Rite.REST)
 	await photo("3before")
 	await use(Rite.REST)

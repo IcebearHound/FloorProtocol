@@ -8,6 +8,9 @@ const Gallery=preload("res://scripts/campaign/return_gallery.gd")
 const Lanterns=preload("res://scripts/campaign/seventh_lanterns.gd")
 const Procession=preload("res://scripts/campaign/seventh_procession.gd")
 const Wings=preload("res://scripts/campaign/seventh_wings.gd")
+const Horizon=preload("res://scripts/campaign/seventh_horizon.gd")
+var horizon: Horizon
+var bridge: Array[OmniLight3D]=[]
 var lanterns: Lanterns
 var procession: Procession
 var wings: Wings
@@ -41,20 +44,20 @@ var raise_hand=0.
 
 # A brush of silk across the eyes covers the cut between the solid stair
 # wall and the first real floorboard. It never captures the input pointer.
-static func part(ui: CanvasLayer,which: int):
+static func part(ui: CanvasLayer,which: int,entering: bool):
 	if not is_instance_valid(ui) or DisplayServer.get_name()=="headless": return
-	for s in [-1.,1.]:
-		var cloth=ColorRect.new()
-		cloth.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		cloth.color=Color("202427") if which==3 else Color("310c0d")
-		ui.add_child(cloth)
-		cloth.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		cloth.anchor_left=0. if s<0. else .49
-		cloth.anchor_right=.51 if s<0. else 1.
-		var tween=cloth.create_tween()
-		tween.tween_property(cloth,"anchor_right" if s<0. else "anchor_left",0. if s<0. else 1.,.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		tween.parallel().tween_property(cloth,"modulate:a",0.,.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		tween.tween_callback(cloth.queue_free)
+	var cloth=ColorRect.new()
+	cloth.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var silk=ShaderMaterial.new()
+	silk.shader=preload("res://shaders/seventh_crossing.gdshader")
+	silk.set_shader_parameter("night",which)
+	silk.set_shader_parameter("going_home",not entering)
+	cloth.material=silk
+	ui.add_child(cloth)
+	cloth.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tween=cloth.create_tween()
+	tween.tween_method(func(v): silk.set_shader_parameter("travel",v),0.,1.,.56)
+	tween.tween_callback(cloth.queue_free)
 
 func fit(which: int,f: Dictionary,audio):
 	name="Uninvited"
@@ -68,7 +71,7 @@ func fit(which: int,f: Dictionary,audio):
 	pending.append(shell.finish_at.bind(self,"BoardsAndLattice",night==3))
 	var frame=Joinery.new()
 	if night==2: lanterns=Lanterns.new()
-	for row in [[1.49,-1.05,false],[1.49,-3.67,true],[2.858,-5.549,true],[2.858,-8.323,true],[2.858,-10.916,false]]:
+	for row in [[1.49,Rite.GATE-.37,false],[1.49,Rite.GATE-2.73,true],[2.858,-5.549,true],[2.858,-8.323,true],[2.858,-10.916,false]]:
 		if lanterns: pending.append(lanterns.bay.bind(self,row[0],row[1],row[2]))
 		else: pending.append(frame.beam.bind(night,row[0],row[1],row[2]))
 	if not lanterns: pending.append(frame.finish_at.bind(self,"FiveBays",night==3))
@@ -94,6 +97,8 @@ func fit(which: int,f: Dictionary,audio):
 			if sound!=null and not sound.samples.has("feast_reply"): pending.append(clink.bind(sound.samples,"feast_reply",673.))
 	pending.append(end.finish_at.bind(self,"FarEnd",night==3))
 	if lanterns: pending.append(lanterns.fit.bind(self,shell,end))
+	horizon=Horizon.new()
+	horizon.install(self)
 	# A Callable does not retain its RefCounted target between frames.
 	builders=[shell,frame,end]
 
@@ -106,24 +111,29 @@ func assemble(immediate: bool):
 func lights():
 	var tint={2:Color("ff5932"),3:Color("abcfd8"),4:Color("ffa048")}[night]
 	var paper=Color("99c5d6") if night==3 else Color("ff8742")
-	threshold=glow(self,Vector3(0,1.95,-.81),paper,.91,3.8)
-	glow(self,Vector3(0,2.16,-3.689),tint,1.08,4.5)
+	threshold=glow(self,Vector3(0,1.95,Rite.GATE-.81),paper,.91,3.8)
+	for i in 4:
+		var z=Rite.GATE-3.31-i*4.74
+		bridge.append(glow(self,Vector3(0,2.16,z),tint,1.08,4.5))
 	for s in [-1.,1.]:
 		lamps.append(glow(self,Vector3(s*2.24,2.171,-5.42),tint,.89,3.83))
 		lamps.append(glow(self,Vector3(s*2.148,2.154,-8.535),paper,.92,4.1))
 	flame=glow(self,Vector3(0,2.256,-9.631),paper,.89,3.99)
 	if night==4: glow(self,Vector3(0,2.16,-6.79),Color("ffcc73"),1.73,3.05)
 	if night==3:
-		glow(self,Vector3(.77,1.82,-2.57),Color("ffc579"),.63,1.77)
+		glow(self,Vector3(.77,1.82,Rite.TRAY.z-.29),Color("ffc579"),.63,1.77)
 		for s in [-1.,1.]: glow(self,Vector3(s*1.26,1.593,-9.24),Color("ffb761"),.6,1.36)
 	if night==2: glow(self,Vector3(0,1.473,-7.44),Color("ffad6b"),.77,2.26)
-	var word=inscription(self,Vector3(0,2.59,-.185),"归",.181,Joinery.GOLD)
+	var word=inscription(self,Vector3(0,2.59,Rite.GATE-.211),"归",.184,Joinery.GOLD)
 	word.rotation.y=PI
+	word.shaded=false
+	word.visibility_range_end=32.
 
 func wedding():
 	var relief=Gallery.Relief.new()
 	Gallery.new().guest(relief)
 	bride=relief.mount(self,"VeiledGuest")
+	bride.visibility_range_end=32.
 	bride.position=Vector3(0,.021,-10.064)
 	bride.extra_cull_margin=1.
 	veil=ShaderMaterial.new()
@@ -174,6 +184,7 @@ func funeral():
 	side_table.seventh_seat()
 	side_table.finish_at(seat,"SmallTable",true)
 	tablet=inscription(seat,Vector3(0,.359,-.04),"第七席",.122,Joinery.GOLD)
+	tablet.visibility_range_end=32.
 	var chop=Joinery.new()
 	chop.borrowed_hand(true)
 	held=chop.finish_at(self,"PairInHand",true)
@@ -209,7 +220,7 @@ func theatre():
 	cast=MeshInstance3D.new()
 	var mesh=QuadMesh.new(); mesh.size=Vector2(1.53,2.289)
 	cast.name="Following"; cast.mesh=mesh; cast.rotation.y=PI
-	cast.position=Vector3(0.,1.19,-.246)
+	cast.position=Vector3(0.,1.19,Rite.GATE-.246)
 	cast.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shade=StandardMaterial3D.new()
 	shade.albedo_texture=Paper.player
@@ -226,12 +237,13 @@ func play(row: Dictionary,at: Vector3,dt: float,torch=false):
 	var next=int(row.get("beat",Rite.ARRIVED))
 	time+=dt; since+=dt
 	var stamp=float(row.get("at",0.))
+	var resume=false
 	if next!=beat or stamp!=last_at:
 		var repeated=next==beat
-		var resume=(not visible or beat==0) and (next!=Rite.ARRIVED or row.get("cold",false))
+		resume=(not visible or beat==0) and (next!=Rite.ARRIVED or row.get("cold",false))
 		since=4. if resume else 0.
 		beat=next; last_at=stamp
-		if beat==Rite.ARRIVED and not repeated and not resume: cue("locker_rattle",Vector3(0,1.269,-.265),-13.)
+		if beat==Rite.ARRIVED and not repeated and not resume: cue("locker_rattle",Vector3(0,1.269,Rite.GATE-.265),-13.)
 		if not resume:
 			respond(row,at)
 		elif night==3:
@@ -256,6 +268,12 @@ func play(row: Dictionary,at: Vector3,dt: float,torch=false):
 		4:
 			projection(at)
 			wings.follow(self,at,eye,dt)
+	horizon.perform(self,eye,at,dt,resume)
+	for i in bridge.size():
+		var around=absf(bridge[i].position.z-at.z)
+		var dim=smoothstep(.14*i,.44+.14*i,horizon.opening)
+		var chase=.61*(1.-smoothstep(.2,4.6,around)) if horizon.departing else 0.
+		bridge[i].light_energy=1.08-.53*dim+chase+.29*horizon.shock+flicker
 	if held!=null:
 		raise_hand=move_toward(raise_hand,1. if held.visible else 0.,dt*3.1)
 		hand_pose()
@@ -263,7 +281,9 @@ func play(row: Dictionary,at: Vector3,dt: float,torch=false):
 func respond(row: Dictionary,at: Vector3):
 	match night:
 		2:
-			if beat==Rite.ANSWER: cue("cloth",bride.position+Vector3.UP,-10.)
+			if beat==Rite.ANSWER:
+				cue("cloth",bride.position+Vector3.UP,-10.)
+				cue("lung_chest",at+Vector3(-1.6,3.12,-2.31),-12.)
 			if beat==Rite.CLAIM: cue("step_scrape",Rite.THREAD,-8.)
 			if beat==Rite.RELEASED: cue("sleeve_swish",Rite.THREAD,-9.)
 		3:
@@ -274,7 +294,9 @@ func respond(row: Dictionary,at: Vector3):
 			if beat==Rite.ANSWER:
 				procession.gust=0.
 				cue("feast_porcelain",pair.position,-7.)
-			if beat==Rite.RELEASED: cue("feast_reply",Rite.TRAY,-8.)
+			if beat==Rite.RELEASED:
+				cue("feast_reply",Rite.TRAY,-8.)
+				cue("lung_wash",at+Vector3(-1.23,-1.58,-1.75),-13.)
 		4:
 			if beat==Rite.ANSWER: cue("locker_tap",Rite.CORD,-13.)
 			if beat==Rite.CLAIM: cue("bell",Rite.CORD,-16.)
