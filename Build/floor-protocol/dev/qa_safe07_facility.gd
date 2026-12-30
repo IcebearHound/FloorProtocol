@@ -28,10 +28,12 @@ func run():
 	c.model.begin_five_day(26141001); c.model.transition("facility")
 	c.model.save_game()
 	await game.campaign_loading.begin(true)
+	# The B3 patrol spawns within reach of the pump-room doors. Freeze it
+	# before the first live tick, not after waiting for physics to settle.
+	game.director.automatic=false; game.monsters.automatic=false
 	for i in 4: await physics_frame
 	p=game.local_player
 	if not check(is_instance_valid(p) and game.world.targets.has("supply_campaign") and game.nav_ready,"active campaign facility"): quit(2); return
-	game.director.automatic=false; game.monsters.automatic=false
 	game.set_physics_process(false); p.set_physics_process(false)
 	game.ui_block=false; p.focus_blocked=false
 	collision.shape=p.collider.shape
@@ -118,7 +120,8 @@ func glazing(layout):
 func closed_doors():
 	for key in game.world.doors:
 		var d=game.world.doors[key]
-		check(not d.opened and not game.state.doors[key] and not through(d),"shut and blocking "+key)
+		check(not d.opened and not game.state.doors[key] and d.amount==0.,"initial closed command and stroke "+key)
+		check(not through(d),"shut and blocking "+key)
 		check(rays(d,false),"closed leaf and meeting seal "+key)
 		for side in [-1.,1.]:
 			var at=d.root.to_global(Vector3(0,0,side*.90))
