@@ -13,6 +13,7 @@ var switches={}
 var channels=[]
 var bank: Bank
 var dropout: Bank.Dropout
+var visitor: Bank.VisitorBox
 var stage: VBoxContainer
 var power: Bank.Supply
 var hint: Label
@@ -199,6 +200,7 @@ func follow(key: String):
 	if is_instance_valid(tape):
 		tape.hide(); tape.queue_free(); tape=null; stage.show()
 	if key!=c.channel:
+		if is_instance_valid(visitor): visitor.hide()
 		c.channel=key; c.camera_view=c.optical_views[key]
 		c.camera_feed.texture=c.camera_view.get_texture()
 		if is_instance_valid(archive):
@@ -208,6 +210,24 @@ func follow(key: String):
 		show_selection(switches[key])
 		c.update_cameras()
 		c.game.sound.effect("switch",-19.)
+
+func track_visitor(key: String,bounds: Rect2,known: bool):
+	if not bounds.has_area() or key!=c.channel or is_instance_valid(tape):
+		if is_instance_valid(visitor): visitor.hide()
+		return
+	if not is_instance_valid(visitor):
+		visitor=Bank.VisitorBox.new()
+		c.camera_feed.add_child(visitor)
+		# The relay's handprints and direction controls stay above the marker.
+		c.camera_feed.move_child(visitor,0)
+		visitor.pressed.connect(identify_visitor)
+	visitor.track(key,bounds,known)
+
+func identify_visitor():
+	if c.paused or c.failure or not c.game.pointer.focused or not visitor.is_visible_in_tree() or visitor.disabled: return
+	if c.public.five_day.event!="D4-03" or c.switchboard!=self: return
+	if c.five_day.preparation.surveillance.live_channel(c)!=visitor.channel: return
+	c.request("five_view","watch",visitor.channel)
 
 func refresh_signal():
 	# build_monitor attaches the feed after building the selector.
@@ -222,6 +242,7 @@ func refresh_signal():
 		if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("care_camera_paused",false):
 			loss="暂停"
 	dropout.indicate(loss,c.optical_samples.has(c.channel))
+	if is_instance_valid(visitor) and (replay or not loss.is_empty() or visitor.channel!=c.channel): visitor.hide()
 	if mosaic.visible:
 		if can_preview(): return
 		wall(false)
@@ -251,9 +272,9 @@ func refresh_signal():
 			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
 		elif f.event=="D4-03" and f.done.has("record"):
 			if not c.channel.begins_with("room"): hint.text="有人进了车库。切到卧室门外。"
-			elif replay: hint.text="按「返回实时」，盯住门外。"
-			elif c.channel in world.intrusion.get("activated",[]): hint.text="它看见镜头亮了。别开门。"
-			else: hint.text="盯住门外，等脚步声靠近。"
+			elif replay: hint.text="按「返回实时」，看看门外的人影。"
+			elif c.channel in world.intrusion.viewed: hint.text="已识别门外的人影。别开门。"
+			else: hint.text="人影出现时自动识别，也可以单击框内。"
 		elif Shift.needs_record(f):
 			var s=world.intrusion
 			if c.channel not in ["yard","garage"]: hint.text="切到车库出口，看看楼下出了什么事。"

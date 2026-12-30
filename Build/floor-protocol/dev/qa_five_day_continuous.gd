@@ -2923,6 +2923,18 @@ func credited_at_crossing(deck) -> bool:
 	var index=deck.source_index()
 	return check(index>=0 and deck.rows[index].phase=="garage" and deck.watched<maxf(6.,deck.period*deck.rows.size()) and not c.public.five_day.done.has("live"),"entry is credited on the crossing, before the end and before the bedroom")
 
+func recognized_at_door(camera: String) -> bool:
+	# These residents are already at the door. Allow a UI refresh, not
+	# the old 2.5 second dwell or the subsequent pounding animation.
+	for i in 18:
+		var box=c.switchboard.visitor
+		if is_instance_valid(box) and box.is_visible_in_tree() and box.disabled and box.channel==camera: break
+		await step()
+	var s=c.public.five_day.world.intrusion
+	var target=c.switchboard.visitor
+	if not check(s.viewed.count(camera)==1 and s.activated.count(camera)==1,"one visible visitor immediately registers once: "+camera): return false
+	return check(is_instance_valid(target) and target.channel==camera and target.is_visible_in_tree() and target.disabled,"the target has an acknowledged marker: "+camera)
+
 # FLOOR_PROTOCOL_INSPECT_TAPE=monitor: the player returns after the line
 # was cut, without a co-op watch or a trip through the records app.
 func solo_garage_monitor() -> bool:
@@ -2948,9 +2960,10 @@ func solo_garage_monitor() -> bool:
 		await step()
 	var room="room"+str(int(c.Layout.assignment(c,1).room))
 	if not check(c.switchboard==board and not is_instance_valid(board.tape) and c.five_day.preparation.surveillance.live_channel(c)==room,"the crossing hands the same phone to the resident's live door without E"): return false
+	if not await recognized_at_door(room): return false
 	await capture_endpoint("intrusion-monitor-door")
-	if not await wait_story_fact("D4-03","live"): return false
-	return check(room in c.public.five_day.world.intrusion.viewed and c.public.five_day.event=="D4-04","staying on the live feed reaches the fixed alarm")
+	if not await wait_story_fact("D4-03","live",45): return false
+	return check(room in c.public.five_day.world.intrusion.viewed and c.public.five_day.event=="D4-04","the first sighting opens the fixed alarm without a dwell")
 
 func fourth_day_intrusion_route():
 	if not check(DisplayServer.get_name()!="headless","intrusion replay requires actual rendered capture"): return
@@ -2960,7 +2973,7 @@ func fourth_day_intrusion_route():
 		if float(c.Nutrition.state(c.model.data,1).hydration)>=65: break
 		if not await preparation_meal(): return
 	for actor in c.five_day.intrusion.members():
-		if c.public.five_day.world.actors[actor].phase=="waiting": continue
+		if c.public.five_day.world.actors[actor].phase in ["waiting","looking","pounding"]: continue
 		if not await wait_actor(actor,"waiting",12000): return
 	if not check(c.public.five_day.world.intrusion.inner_broken and c.public.five_day.world.intrusion.shutter_broken and c.public.five_day.world.intrusion.frames.size()>=3,"actual intruders break both original entrances and retain optical records"): return
 	if not c.public.five_day.done.has("record") and OS.get_environment("FLOOR_PROTOCOL_INSPECT_TAPE")=="monitor":
@@ -2979,13 +2992,14 @@ func fourth_day_intrusion_route():
 		await capture_endpoint("intrusion-entry-cut")
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.handbook.page=="monitor" and c.channel.begins_with("room") and c.camera_feed.is_visible_in_tree(),"E moves from the evidence straight to the live bedroom door"): return
+		if not await recognized_at_door(c.channel): return
 	elif not await phone_monitor(): return
 	for room in c.public.five_day.world.intrusion.rooms:
 		var camera="room"+str(room)
 		if camera in c.public.five_day.world.intrusion.viewed: continue
 		if not await monitor_channel(camera): return
+		if not await recognized_at_door(camera): return
 		await step(3*60)
-		if not check(camera in c.public.five_day.world.intrusion.viewed,"actual door visitor observed and registered: "+camera): return
 		if not check(c.public.five_day.world.actors["intruder_"+str(room)].phase=="pounding","actual visitor notices camera and pounds bedroom door"): return
 		await capture_endpoint("intrusion-"+camera+"-pounding")
 	if not await wait_story_fact("D4-03","live"): return

@@ -3,6 +3,7 @@ extends SceneTree
 ## capture loop or save. Set FLOOR_PROTOCOL_QA_DIR for graphical inspection.
 const Board=preload("res://scripts/campaign/camera_switchboard.gd")
 const Archive=preload("res://scripts/campaign/optical_archive.gd")
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Receiver=preload("res://scripts/campaign/refuge_receiver.gd")
 const ORDER=["entry","backyard","yard","garage","room0","room1","room2","south","west","living","elevator"]
@@ -33,6 +34,7 @@ class Handset extends Node:
 	var failure=false
 	var opened=[]
 	var requests=[]
+	var observed=""
 	var public={"stage":"home","day":4,"power":0,"total_time":123.,"cameras":{},"spiderbot":{"inputs":{}},"five_day":{"event":"","done":{},"world":{
 		"preparation":{"backup_connected":true,"backup_seconds":1022.,"viewed":["entry"],"alarm_on":true,"alarm_energy":96.},
 		"intrusion":{"viewed":["room0"]},"lure":{"clear_views":["room0"]},"refuge_pressure":{"viewed":["entry"]},"well_aid":{"alarm_on":false}}}}
@@ -48,7 +50,10 @@ class Handset extends Node:
 	func level(): return 80.
 	func link_ready(): return true
 	func usable(_id): return true
-	func request(verb,action,_value): requests.append([verb,action])
+	func live_channel(_chapter): return channel if optical_archive.selected<0 and camera_feed.is_visible_in_tree() else ""
+	func request(verb,action,value):
+		requests.append([verb,action])
+		if verb=="five_view": observed=value
 	func open(page,sound): opened.append([page,sound,channel])
 	func backup_load(s): return 0. if s.get("care_camera_paused",false) else .3+.08*public.cameras.size()
 	func label(value,px):
@@ -146,12 +151,53 @@ func mount(screen: Vector2,event: String,count: int,selected: String):
 func release():
 	c.optical_archive.free(); c.free()
 
+func visitor_box():
+	var view=SubViewport.new(); view.size=Vector2i(384,216); view.own_world_3d=true; root.add_child(view)
+	var eye=Camera3D.new(); eye.name="OpticalCamera"; view.add_child(eye)
+	eye.position=Vector3(0,2.6,3); eye.look_at(Vector3.UP)
+	var body=Node3D.new(); view.add_child(body)
+	await physics_frame
+	var bounds=Evidence.visitor_box(view,body)
+	check(bounds.has_point(eye.unproject_position(Vector3.UP)/Vector2(view.size)),"the camera projects the visitor's torso")
+	body.hide()
+	check(not Evidence.visitor_box(view,body).has_area(),"no marker for a hidden figure")
+	body.show(); body.position.x=30
+	check(not Evidence.visitor_box(view,body).has_area(),"no marker outside the lens")
+	body.position.x=0
+	var wall=StaticBody3D.new(); view.add_child(wall); wall.position=Vector3(0,1.5,1.5)
+	var slab=BoxShape3D.new(); slab.size=Vector3(3,4,.1)
+	var block=CollisionShape3D.new(); block.shape=slab; wall.add_child(block)
+	await physics_frame
+	check(not Evidence.visitor_box(view,body).has_area(),"no target through a closed wall")
+	view.free()
+	if not bounds.has_area(): return
+	board.track_visitor("room0",bounds,false)
+	await process_frame
+	var box=board.visitor
+	var screen=c.camera_feed.get_global_rect()
+	var video=Vector2(16,9)*minf(screen.size.x/16.,screen.size.y/9.)
+	var source=screen.get_center()-video*.5+bounds.get_center()*video
+	check(box.get_global_rect().has_point(source) and screen.encloses(box.get_global_rect()),"hit area follows the letterboxed video")
+	click(box,true); click(box,false)
+	check(c.requests==[["five_view","watch"]] and c.observed=="room0","one click requests recognition on the selected large feed")
+	c.requests.clear()
+	c.optical_archive.slider.value=0
+	board.identify_visitor()
+	board.refresh_signal()
+	check(not box.visible and c.requests.is_empty(),"a stale click cannot identify a replay")
+	c.optical_archive.resume_button.pressed.emit()
+	board.track_visitor("room0",bounds,true)
+	check(box.visible and box.disabled and box.mouse_filter==Control.MOUSE_FILTER_IGNORE,"the receipt stays visible without swallowing other controls")
+	board.track_visitor("",Rect2(),false)
+	check(not box.visible,"no residual target after leaving the lens")
+
 func interruption():
 	await mount(Vector2(1440,900),"D4-03",5,"room0")
 	var garage=board.switches.garage; var tape=c.optical_archive
 	check(board.switches.room0.seen and not garage.online and not garage.seen,"host observation != circuit")
 	check(garage.accessibility_description.contains("失联"),"spoken outage")
 	await photo("live")
+	await visitor_box()
 	click(garage,true)
 	check(root.gui_get_hovered_control()==garage and garage.button_pressed and c.opened.is_empty(),"physical stroke before release")
 	await photo("stroke")

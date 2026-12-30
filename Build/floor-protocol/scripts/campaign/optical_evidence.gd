@@ -1,6 +1,6 @@
 extends RefCounted
-## JPEG pixels only. No actor names, quest locations or current transforms are
-## needed when a saved clip is reopened. Older shots have no selectable marks.
+## Saved clips use JPEG coordinates only. A live target is projected from
+## its own optical camera, never the player's view or the thumbnail.
 const SIZE=Vector2(384,216)
 
 # "release" still shows someone outside under the rising shutter. "garage"
@@ -51,6 +51,31 @@ static func visible_to(camera: Camera3D,at: Vector3) -> bool:
 		if origin.distance_to(hit.position)>.32 or hit.collider.get_parent().name not in ["Glass_007","Window_frame_004"]: return false
 		var excluded=ray.exclude; excluded.append(hit.rid); ray.exclude=excluded
 	return false
+
+# Normalized to the video, not the whole (possibly letterboxed) control.
+# The ceiling lens looks almost straight down, so include body depth too.
+static func visitor_box(view: SubViewport,body: Node3D) -> Rect2:
+	if not is_instance_valid(view) or not is_instance_valid(body) or not body.is_visible_in_tree(): return Rect2()
+	var eye=view.get_node_or_null("OpticalCamera") as Camera3D
+	if not is_instance_valid(eye): return Rect2()
+	var feet=body.global_position
+	var chest=feet+Vector3.UP*1.07
+	var right=eye.global_basis.x
+	var seen=false
+	for point in [chest,feet+Vector3.UP*1.62,chest-right*.22,chest+right*.22]:
+		if eye.is_position_in_frustum(point) and visible_to(eye,point):
+			seen=true
+			break
+	if not seen: return Rect2()
+	var depth=right.cross(Vector3.UP)
+	var bounds=Rect2(eye.unproject_position(chest),Vector2.ZERO)
+	for x in [-.35,.35]:
+		for z in [-.27,.27]:
+			var base=feet+right*x+depth*z
+			bounds=bounds.expand(eye.unproject_position(base))
+			bounds=bounds.expand(eye.unproject_position(base+Vector3.UP*1.9))
+	var pixels=Vector2(view.size)
+	return Rect2(bounds.position/pixels,bounds.size/pixels).intersection(Rect2(0,0,1,1))
 
 static func point(mark: Array) -> Vector2:
 	return Vector2(mark[1],mark[2])

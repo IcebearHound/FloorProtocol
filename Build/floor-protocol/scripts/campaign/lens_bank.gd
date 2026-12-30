@@ -114,6 +114,53 @@ class Supply extends Label:
 		draw_rect(Rect2(at+Vector2(50,-4),Vector2(3,8)),tint)
 		for i in bars: draw_rect(Rect2(at+Vector2(4+9*i,-6),Vector2(6,12)),tint)
 
+# Only the projected visitor is clickable. Keep the silhouette itself clear
+# and draw on the handset, never into the lens or its recorded frames.
+class VisitorBox extends Button:
+	var channel=""
+	var top=0.
+
+	func _init():
+		name="VisitorBox"
+		focus_mode=FOCUS_NONE
+		action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
+		var blank=StyleBoxEmpty.new()
+		for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+			add_theme_stylebox_override(state,blank)
+		mouse_default_cursor_shape=CURSOR_POINTING_HAND
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func track(key: String,bounds: Rect2,known: bool):
+		var area=get_parent_control().size
+		var frame=Vector2(16,9)*minf(area.x/16.,area.y/9.)
+		if frame.x<90 or frame.y<46: hide(); return
+		var span=(bounds.size*frame).max(Vector2(90,46)).min(frame)
+		var at=(bounds.get_center()*frame-span*.5).clamp(Vector2.ZERO,frame-span)
+		top=25. if at.y>=25. else 0.
+		position=((area-frame)*.5+at-Vector2(0,top)).round()
+		size=(span+Vector2(0,top)).round()
+		if channel!=key or disabled!=known:
+			channel=key; disabled=known
+			mouse_filter=MOUSE_FILTER_IGNORE if known else MOUSE_FILTER_STOP
+			accessibility_name="已识别门外人影" if known else "单击识别门外人影"
+			queue_redraw()
+		show()
+
+	func _draw():
+		var tint=MINT if disabled else Color.WHITE if is_hovered() else AMBER
+		var rect=Rect2(2,top+2,size.x-4,size.y-top-4)
+		draw_rect(rect,Color(tint,.42),false,1.)
+		for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
+			var point=rect.position+corner*rect.size
+			var direction=Vector2.ONE-2.*corner
+			var bracket=PackedVector2Array([point+Vector2(14*direction.x,0),point,point+Vector2(0,14*direction.y)])
+			draw_polyline(bracket,SOCKET,5.)
+			draw_polyline(bracket,tint,2.5)
+		draw_rect(Rect2(0,0,90,25),SOCKET)
+		if disabled: draw_texture_rect(Desk.Symbols.glyph("check"),Rect2(7,4,17,17),false,tint)
+		draw_string(Ink.BODY,Vector2(28 if disabled else 12,18),"已识别" if disabled else "单击识别",HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
+
 # A disconnected SubViewport retains its last pixels. Mark the TextureRect
 # only, never the source being recorded. Replay has its own archive marker.
 class Dropout extends Control:

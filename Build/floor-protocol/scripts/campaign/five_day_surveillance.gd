@@ -33,6 +33,7 @@ var mounts={}
 var rings={}
 var sessions={}
 var watch_key=""
+var watch_action=""
 var watch_at=-1.0
 var archive_at=-1.0
 const Tester=preload("res://scripts/campaign/coverage_tester.gd")
@@ -111,7 +112,6 @@ func viewed(id: int,action: String,key: String):
 	if c.model.data.five_day.event=="D4-04": w.lure.viewed(id,action,key); return
 	if action=="stop":
 		if sessions.get(id,{}).get("key","")==key: sessions.erase(id)
-		if w.intrusion.view_sessions.get(id,{}).get("key","")==key: w.intrusion.view_sessions.erase(id)
 		return
 	if c.model.data.five_day.event=="D4-03": w.intrusion.viewed(id,action,key); return
 	var p=c.game.players.get(id); var f=c.model.data.five_day
@@ -192,16 +192,27 @@ func observe_visuals():
 	else: archive_at=-1.
 	# Only a visible, selected live viewport sends the continuing observation.
 	# Closing the phone or switching feeds breaks the host's short heartbeat.
-	if c.public.five_day.event not in ["D4-02","D4-03"]: watch_key=""; return
+	var f=c.public.five_day
+	if f.event not in ["D4-02","D4-03","D4-04"]: watch_key=""; return
 	var key=live_channel(c)
 	if key not in mounts: key=""
+	var action="watch"
+	if f.event in ["D4-03","D4-04"]:
+		var bounds=w.intrusion.room_box(f,key)
+		var known=bounds.has_area() and key in f.world.intrusion.viewed
+		if is_instance_valid(c.switchboard): c.switchboard.track_visitor(key,bounds,known)
+		# The alarm has its own empty-door check. A green box is not an all-clear.
+		if f.event=="D4-04": watch_key=""; return
+		# Keep the relay alive on an empty landing. The very first sighting
+		# changes the action and is sent without waiting for the next pulse.
+		if key.begins_with("room") and (not bounds.has_area() or known): action="pulse"
 	if key!=watch_key and not watch_key.is_empty():
 		var previous=watch_key
 		watch_key=""; c.request("five_view","stop",previous)
 	if key.is_empty(): return
 	var now=float(c.public.total_time)
-	if watch_key==key and now-watch_at<.22 and now>=watch_at: return
-	watch_key=key; watch_at=now; c.request("five_view","watch",key)
+	if watch_key==key and watch_action==action and now-watch_at<.22 and now>=watch_at: return
+	watch_key=key; watch_action=action; watch_at=now; c.request("five_view",action,key)
 
 func observe_garage_sample():
 	var archive=c.optical_archive
@@ -226,9 +237,8 @@ func monitor_controls(toolbar: Container=null):
 	if c.public.five_day.event=="D4-03":
 		if toolbar!=null and Shift.needs_record(c.public.five_day): return
 		if c.channel.begins_with("room"):
-			if toolbar!=null: c.switchboard.hint.text="它看见镜头亮了。别开门。"
+			if toolbar!=null: c.switchboard.hint.text="看门外的人影，别开门。"
 			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")
-			c.request("five_view","start",c.channel)
 		return
 	if c.channel not in SITES or c.public.five_day.event!="D4-02": return
 	if toolbar!=null: c.switchboard.hint.text="停留 1.5 秒记录画面。回放不算值守。"

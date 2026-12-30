@@ -141,6 +141,7 @@ func break_in() -> bool:
 	var s=c.public.five_day.world.intrusion
 	if not check(same_phone() and "garage" in s.captured and not s.inner_broken and c.public.cameras.garage.online and not is_instance_valid(c.switchboard.tape) and not c.public.five_day.done.has("live"),"live crossing confirms entry before the cut, not the bedroom"): return false
 	if not await staff("D4-03"): return false
+	if not check(c.public.five_day.world.intrusion.viewed.is_empty(),"an empty landing is not a sighting"): return false
 	if not await wait_for(func():return c.public.five_day.world.intrusion.inner_broken and not c.public.cameras.garage.online,"inner breach still cuts the line",170.): return false
 	if not await wait_for(func():return not Shift.board(c.public).get("approaching",true),"visitors arrive upstairs",120.): return false
 	return check(same_phone() and not is_instance_valid(c.switchboard.tape),"no forced replay after a live sighting")
@@ -251,10 +252,12 @@ func play_scene():
 	if not await join_at("dusk"): return
 	if not await break_in(): return
 	if not await answer_reading("D4-03"): return
+	if not check(c.public.five_day.world.intrusion.viewed==["room0"],"only the staffed bedroom has been identified"): return
 	if not check(c.public.five_day.world.intrusion.watch_until>c.public.total_time and c.public.five_day.world.actors.intruder_0.phase=="looking","visitor stops hitting the door"): return
 	if not check(c.public.five_day.done.has("watch") and not c.public.five_day.done.has("live"),"the second task cannot skip the last door"): return
 	if not host and not await wait_for(func():return c.channel=="room1","street cuts to remaining room",14.): return
 	if not await wait_for(func():return c.public.five_day.event=="D4-04","remaining door confirmed through live glass",18.): return
+	if not check(c.public.five_day.world.intrusion.viewed==["room0","room1"],"each real sighting is shared once"): return
 	if not await wait_for(func():return is_instance_valid(c.five_day.lure.fixed_alarm_switch) and c.five_day.lure.fixed_alarm_switch.is_visible_in_tree(),"fixed alarm reachable",10.): return
 	if not check(same_phone(),"alarm appears on the very same surface"): return
 	await shot("alarm")

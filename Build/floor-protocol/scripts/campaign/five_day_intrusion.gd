@@ -25,7 +25,6 @@ var replay_retry_at=0.0
 var replay_cut=-1.
 var textures=[]
 var replay_sessions={}
-var view_sessions={}
 var lamps={}
 var sound_marks={}
 var chips={}
@@ -70,7 +69,7 @@ func restore():
 	for rows in door_meshes.values():
 		for row in rows:
 			if is_instance_valid(row.node): row.node.position=row.position
-	generation+=1; capture_pending=false; textures=[]; replay_feed=null; replay_live=null; replay_sessions={}; view_sessions={}; lamps={}; sound_marks={}; chips={}; door_meshes={}
+	generation+=1; capture_pending=false; textures=[]; replay_feed=null; replay_live=null; replay_sessions={}; lamps={}; sound_marks={}; chips={}; door_meshes={}
 
 func initialize(event: String):
 	if event!="D4-03": return
@@ -107,6 +106,11 @@ func arrive(key: String,state: Dictionary,phase: String,door: String):
 	if (phase=="shutter" and s.shutter_broken) or (phase=="inner" and s.inner_broken): return
 	if phase=="waiting" and int(state.room)==0 and not c.model.flag(door+"_open"): door="bedroom_door"
 	if c.model.flag(door+"_open"): w.Hunt.begin(w,door,[key],w.Hunt.Start.ALERT)
+	elif phase=="waiting" and "room"+str(int(state.room)) in s.activated: look_at_lens(state)
+
+func look_at_lens(actor: Dictionary):
+	actor.phase="looking"
+	actor["look_started"]=float(c.model.data.total_time)
 
 func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var s=c.model.data.five_day.world.intrusion
@@ -215,7 +219,8 @@ func tick(delta: float):
 			if c.model.data.cameras.has("garage"): c.model.data.cameras.garage.online=false
 			c.model.record_activity("入口离线","车库监控线路中断。侧院与卧室机位仍在线；离线前画面已保存在手机。",0)
 			w.commit()
-	if all_phase("waiting") and s.phase!="bedrooms": s.phase="bedrooms"; w.commit()
+	if s.phase=="stairs" and members().all(func(key): return f.world.actors[key].phase in ["waiting","looking","pounding"]):
+		s.phase="bedrooms"; w.commit()
 
 func guard(event: String,task: String) -> String:
 	if event!="D4-03": return ""
@@ -225,8 +230,25 @@ func guard(event: String,task: String) -> String:
 		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
 		for room in c.model.data.five_day.world.intrusion.rooms:
-			if "room"+str(room) not in c.model.data.five_day.world.intrusion.viewed: return "请先逐一查看已入住卧室的真实门外画面。"
+			if "room"+str(int(room)) not in c.model.data.five_day.world.intrusion.viewed: return "请先逐一查看已入住卧室的真实门外画面。"
 	return ""
+
+# The same optical test drives the handset box and the host's decision.
+# Recognition may precede the last step to the door, but never interrupts it.
+func room_box(f: Dictionary,key: String) -> Rect2:
+	if not key.begins_with("room") or not f.world.has("intrusion"): return Rect2()
+	var s=f.world.intrusion
+	if f.event=="D4-03":
+		if not f.done.has("record"): return Rect2()
+	elif f.event!="D4-04" or f.done.has("fixed") or key not in s.viewed: return Rect2()
+	var visitor="intruder_"+key.trim_prefix("room")
+	var actor=f.world.actors.get(visitor,{})
+	if actor.get("phase","") not in ["upstairs","waiting","looking","pounding"] or actor.has("door_hunt"): return Rect2()
+	var room=int(actor.room)
+	if room<0 or room>=DOORS.size() or room not in s.rooms or key!="room"+str(room): return Rect2()
+	var body=w.actors.get(visitor)
+	if not is_instance_valid(body) or body.position.y<POSTS[room].y-.38: return Rect2()
+	return Evidence.visitor_box(c.optical_views.get(key),body)
 
 func viewed(id: int,action: String,key: String):
 	var f=c.model.data.five_day; var s=f.world.intrusion; var player=c.game.players.get(id)
@@ -242,25 +264,14 @@ func viewed(id: int,action: String,key: String):
 		else: return
 		w.finish_task("D4-03","record",{"id":id,"online":c.game.players.keys(),"station":"phone","all_here":false,"token":c.member_tokens.get(id,"")})
 		return
-	if key not in s.rooms.map(func(room): return "room"+str(room)) or not is_instance_valid(player) or player.downed or player.hidden or player.traversing or float(c.phone_power.state(id).get("level",100))<=0: return
+	if action!="watch" or f.event!="D4-03" or key in s.viewed or not Shift.live(c,id,key): return
 	if not f.world.get("preparation",{}).get("backup_connected",false): return
-	if not c.phone_power.household_link(id) and not c.phone_power.online(id): view_sessions.erase(id); return
-	if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): return
-	var actor=f.world.actors.get("intruder_"+key.trim_prefix("room"),{})
-	if actor.get("phase","") not in ["waiting","looking","pounding"]:
-		if action=="start": c.send_message(id,"门前还没人。听听楼梯上的声音。")
-		return
-	if action not in ["start","watch"]: return
-	var now=float(c.model.data.total_time); var token=c.member_tokens.get(id,"")
-	var session=view_sessions.get(id,{})
-	if session.get("key","")!=key or session.get("token","")!=token or now-float(session.get("last",-1))>.65:
-		view_sessions[id]={"key":key,"at":now,"last":now,"token":token}
-		session=view_sessions[id]
-	if action in ["start","watch"]:
-		session.last=now
-		if key not in s.activated:
-			s.activated.append(key); actor.phase="looking"; actor["look_started"]=float(c.model.data.total_time); w.commit()
-	if action!="watch" or now-float(session.at)<2.5 or key in s.viewed: return
+	if id==c.game.multiplayer.get_unique_id() and w.preparation.surveillance.live_channel(c)!=key: return
+	if not room_box(f,key).has_area(): return
+	var actor=f.world.actors["intruder_"+key.trim_prefix("room")]
+	if key not in s.activated:
+		s.activated.append(key)
+		if actor.phase!="upstairs": look_at_lens(actor)
 	s.viewed.append(key)
 	w.commit()
 

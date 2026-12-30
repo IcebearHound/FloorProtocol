@@ -104,8 +104,8 @@ func update(replay: bool,loss: String):
 	if duty.is_empty():
 		echo=""
 		var remaining=Shift.unchecked(c)
-		# Stay for the real dwell, never pay out for switching. A manual
-		# switch replaces this glass and cancels the rest of the sequence.
+		# Move on only after the host confirms this lens. A manual switch
+		# replaces this glass and cancels the rest of the sequence.
 		while not sweep.is_empty() and sweep[0] not in remaining: sweep.pop_front()
 		if now>=until and c.channel not in remaining and not sweep.is_empty():
 			c.switchboard.follow(sweep.pop_front())
@@ -116,6 +116,7 @@ func update(replay: bool,loss: String):
 			hide(); return
 		elif c.channel in remaining and not replay and loss.is_empty():
 			caption="停留观察 · "+Posts.LABELS[c.channel]+"    /    剩 %d 路"%remaining.size()
+			if c.public.five_day.event=="D4-03": caption="看门外的人影 · "+Posts.LABELS[c.channel]+"    /    剩 %d 路"%remaining.size()
 			if c.public.five_day.event=="D4-04": caption="等门前空了再离开画面    /    剩 %d 路"%remaining.size()
 		else:
 			route=remaining[0]
