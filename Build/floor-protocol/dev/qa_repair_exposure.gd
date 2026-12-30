@@ -17,6 +17,10 @@ func image_at(site: String) -> bool:
 	if not check(s.known.has(site) and is_instance_valid(picture) and picture.get_size()==Vector2(960,540),"actual close-up in the evidence index: "+site): return false
 	if not check(is_instance_valid(printout) and printout.site==Print.LABELS[site] and printout.is_visible_in_tree() and printout.warning.is_empty(),"one live print identifies the captured surface"): return false
 	if not check(not sensor.photos.is_empty() and sensor.photos[0].lens==Print.LABELS[site] and FileAccess.file_exists(sensor.album+"/"+sensor.photos[0].file),"camera roll holds a local copy: "+site): return false
+	var local=sensor.album+"/"+sensor.photos[0].file
+	var original=s.photos[site].path
+	var data=FileAccess.get_file_as_bytes(original)
+	if not check(local!=original and not data.is_empty() and data==FileAccess.get_file_as_bytes(local),"separate, identical PNG in evidence and filmstrip: "+site): return false
 	if site==Print.REAR: first=sensor.photos[0].file
 	return true
 

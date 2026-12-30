@@ -192,6 +192,7 @@ func capture(keys: Array,detail: String=""):
 	if shot and not shot.is_empty():
 		var sensor=c.handbook.phone.prepare_camera(c)
 		var error_text=sensor.store_picture(shot,Exposure.LABELS[detail])
+		trace.mark("roll")
 		problem="" if recorded else "仅存入相册，核验照片写入失败"
 		if not error_text.is_empty():
 			problem="相册已满，已存入记录与核验" if recorded and sensor.photos.size()>=60 else "仅存入记录与核验" if recorded else "保存失败，请检查磁盘空间"
