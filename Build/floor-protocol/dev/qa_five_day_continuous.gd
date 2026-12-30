@@ -4080,6 +4080,29 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 		WorkerThreadPool.wait_for_task_completion(encoding)
 	return at
 
+func safe07_bed_targets(assigned: int,lights: Array) -> bool:
+	# The P sheet gives each mattress and its footboard one Area3D. The
+	# old aisle / separate furniture pair no longer exists. Cast from the
+	# walking stop to both surfaces, including the seven unlit beds.
+	var safe=c.safe07
+	if safe.BED_KEYS.size()!=8 or lights.size()!=8: return false
+	for slot in 8:
+		var station=safe.BED_KEYS[slot]
+		var target=c.targets.get(station)
+		if not target is Area3D or target.get_meta("slot",-1)!=slot or target.get_meta("campaign_target","")!=station: return false
+		if safe.station_hint(station).begins_with("[ E ]")!=(slot==assigned): return false
+		var mattress=c.map.marker("pillow_"+str(slot)).origin
+		if mattress.distance_to(safe.BED_POINTS[slot])>.01: return false
+		var eye=c.map.to_global(Vector3(mattress.x,0,mattress.z+1.63)+c.Reach.EYE_OFFSET)
+		for surface in [c.map.to_global(mattress),lights[slot].global_position]:
+			var ray=PhysicsRayQueryParameters3D.create(eye,eye+eye.direction_to(surface)*c.Reach.RANGE,13)
+			ray.exclude=[p.get_rid()]; ray.collide_with_areas=true
+			var hit=p.get_world_3d().direct_space_state.intersect_ray(ray)
+			if hit.get("collider")!=target:
+				print("SAFE07_BED_RAY slot=",slot," surface=",surface," expected=",station," hit=",hit.get("collider"))
+				return false
+	return true
+
 func safe_intake_route():
 	var safe=c.safe07; var id=game.multiplayer.get_unique_id(); var token=str(c.member_tokens.get(id,""))
 	if not check(game.local_player==p and p.peer_id==id and c.map_kind=="intake" and c.public.stage=="intake" and token.length()==64,"actual local arrival owns stable SAFE-07 profile"): return
@@ -4162,17 +4185,21 @@ func safe_intake_route():
 	var profile=safe07_read_profile(token); var bed=int(profile.get("bed",-1))
 	if not check(bed>=0 and bed<safe.BED_KEYS.size() and profile.register and profile.medical and profile.meal,"same personal identity completes care and owns an actual assigned bed"): return
 	var door=safe.room_for(bed); var doorway_x=c.map.to_local(c.targets[door].global_position).x
-	if not await safe07_walk_anchor("assigned-room doorway approach",Vector3(doorway_x,0,-7.5)): return
+	# A checkpoint at the mattress can have a closed door between us and
+	# the hall. Use the inside latch first, then repeat the normal crossing.
+	var from_room=safe.inside_room(p,bed)
+	if not await safe07_walk_anchor("assigned-room doorway approach",Vector3(doorway_x,0,-10.72 if from_room else -7.5)): return
 	var pivot=c.door_pivot(door)
 	if not check(is_instance_valid(pivot),"assigned SAFE-07 room has its original door leaf"): return
 	if not c.model.flag(door+"_open"):
 		await aim(c.targets[door])
-		if not check(c.aim()==door,"normal ray selects assigned door from original hall"): return
+		if not check(c.aim()==door,"normal ray selects assigned door from saved bedside route" if from_room else "normal ray selects assigned door from original hall"): return
 		key(KEY_E); key(KEY_E,false)
 	for frame in 240:
 		if c.model.flag(door+"_open") and absf(pivot.rotation.y)>1.0: break
 		await step()
 	if not check(c.model.flag(door+"_open") and absf(pivot.rotation.y)>1.0,"original assigned SAFE-07 door is physically open before crossing"): return
+	if from_room and not await walk_line("leave restored bedroom for the hall",c.map.to_global(Vector3(doorway_x,0,-7.5))): return
 	if not await walk_line("ordinary walk through assigned SAFE-07 doorway",c.map.to_global(Vector3(doorway_x,0,-10.58))): return
 	if not check(safe.inside_room(p,bed),"actual controller is inside its assigned SAFE-07 sleeping room"): return
 	await aim(c.targets[door])
@@ -4192,7 +4219,7 @@ func safe_intake_route():
 	if not check(c.aim()==bed_key and safe.inside_room(p,bed) and safe.door_closed(door) and c.Reach.accessible(p,target,1.75),"normal ray reaches personal SAFE-07 bed behind the actually closed door"): return
 	var lights=safe.fittings.ward.bedside
 	if not check(lights.filter(func(l):return l.is_visible_in_tree())==[lights[bed]],"only the assigned bed is lit"): return
-	if not check(safe.BED_KEYS.all(func(k):return c.targets[k].has_meta("interaction_peers") and c.targets[k].get_node(c.targets[k].get_meta("interaction_peers")[0]).get_meta("campaign_target")==k),"all eight mattresses map back to their own original aisle targets"): return
+	if not check(safe07_bed_targets(bed,lights),"all eight mattresses map back to their own original aisle targets"): return
 	await aim(lights[bed])
 	if not check(c.aim()==bed_key,"aiming at the lit bed rather than the floor can start rest"): return
 	await capture_endpoint("safe07-own-bed")
