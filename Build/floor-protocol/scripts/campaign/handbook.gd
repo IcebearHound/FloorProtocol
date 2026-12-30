@@ -77,6 +77,10 @@ func waiting_for_departure() -> bool:
 func unscoped_destination() -> String:
 	var step=safe_destination()
 	if not step.is_empty(): return str(step.key)
+	# A device locator has no tracked_event, so the usual change of task
+	# cannot retire a marker left over from the daytime alarm test.
+	if tracked_place=="five_fixed_alarm" and preload("res://scripts/campaign/camera_watch_shift.gd").remote_alarm(c.public.get("five_day",{})):
+		tracked_place=""; tracked_event=""; clear_approach_intent()
 	if waiting_for_departure(): return ""
 	if c.public.get("five_day",{}).get("event","")=="E-02" and is_instance_valid(c.targets.get("five_evac_cargo")):
 		var desk=c.five_day.evacuation.transfer

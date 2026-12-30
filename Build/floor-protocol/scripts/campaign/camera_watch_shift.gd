@@ -60,14 +60,26 @@ static func patrol(c,remaining: Array) -> Array:
 	remaining.push_front(remaining.pop_at(index%remaining.size()))
 	return remaining
 
+# Only an empty battery calls for a trip to the unit during the lure.
+static func remote_alarm(f: Dictionary) -> bool:
+	if f.get("event","")=="D4-03": return true
+	if f.get("event","")!="D4-04" or f.done.has("signal") or f.done.has("close"): return false
+	return float(f.world.get("preparation",{}).get("alarm_energy",100))>0
+
+# A fresh cell restores E until the all-clear. After that the same key
+# drives the robot; recalling visitors remains a deliberate double press.
+static func alarm_shortcut(f: Dictionary) -> bool:
+	if f.event!="D4-04" or f.done.has("clear") or f.done.has("handoff"): return false
+	return remote_alarm(f) and not f.world.get("preparation",{}).get("alarm_on",false)
+
 static func objective(c) -> String:
 	var post=assigned(c)
 	if not post.is_empty(): return "Tab 看"+Posts.LABELS[post]+"\n"+Relay.TITLES[c.public.five_day.event]
 	var f=c.public.five_day
 	if f.event=="D4-03" and f.done.has("wake") and not f.done.has("record") and pending(f,c.game.players.size()):
 		return "Tab 看断线前的录像" if f.world.intrusion.inner_broken else "Tab 看车库入口"
-	if f.event=="D4-04" and not f.done.has("fixed") and f.world.get("preparation",{}).get("watch",{}).has("D4-03"):
-		return "留在卧室，按 Tab\n让楼下的警报响起来"
+	if alarm_shortcut(f):
+		return "留在自己的卧室\nTab 打开监控，E 开启固定警报"
 	var remaining=unchecked(c)
 	if not remaining.is_empty(): return "Tab 看"+Posts.LABELS[remaining[0]]
 	return ""

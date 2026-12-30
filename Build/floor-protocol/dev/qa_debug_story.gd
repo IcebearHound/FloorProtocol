@@ -89,8 +89,7 @@ func owner_route():
 			if mission=="D2-04": check(Stock.owned(c.public,1).get("alley_module",0)==1,"alley module")
 			if mission=="D4-04":
 				check(c.five_day.lure.bedroom(1) and c.five_day.lure.fixed_audible() and not c.five_day.intrusion.members().is_empty(),"intruders at occupied rooms")
-				c.five_day.transact(1,"five_phone","D4-04/fixed","bedroom_monitor")
-				check(c.public.five_day.done.has("fixed"),"activate the alarm")
+				if not await solo_alarm(): return
 			if mission in ["D5-05","D5-06","D5-07","E-01"]: check(c.Layout.in_bathroom(c,p.position) and c.five_day.refuge_radio.powered(c.public),"inside refuge with working radio")
 			if mission=="E-02":
 				check(c.five_day.evacuation.route.carrying(c.public,1) and Stock.owned(c.public,1).get("medical_record",0)==1,"station custody")
@@ -100,6 +99,24 @@ func owner_route():
 				check(c.public.five_day.done.has("batch"),"live station check")
 		check(c.social.cents()==money,"no replayed personal receipts")
 		check(Jump.jump(c,"E-02","intake",c.session_clock_epoch).is_empty() and c.public.stage=="intake" and c.public.flags.custody_receipt,"final skip uses reception handoff")
+
+func solo_alarm() -> bool:
+	var book=c.handbook
+	book.tracked_place="five_fixed_alarm"; book.tracked_event=""; book.map_route_mode="task"
+	var route=book.navigation_destination()
+	if not check(route.get("shortcut","")=="D4-04/fixed" and not route.has("goal") and book.tracked_place.is_empty(),"daytime locator yields to the remote alarm task"): return false
+	var room="room"+str(int(c.Layout.assignment(c,1).room))
+	key(KEY_TAB); key(KEY_TAB,false); await step(8)
+	if not await ready_phone(): return false
+	if not check(book.page=="monitor" and c.channel==room,"Tab opens own bedroom without a multiplayer watch award"): return false
+	book.phone.open("terminal",false); await step(5)
+	if not await actual_button("警报控制"): return false
+	if not check(book.page=="monitor" and c.channel==room and not c.public.five_day.done.has("fixed"),"device card opens the control, never the map or an automatic start"): return false
+	if not await opening_click(c.five_day.lure.fixed_alarm_switch,"bedroom alarm"): return false
+	var f=c.public.five_day
+	var started=f.done.has("fixed") and f.world.preparation.alarm_on and f.world.lure.source=="fixed"
+	c.close_panel()
+	return check(started,"handset sounds the physical alarm")
 
 func play_scene():
 	if not await join_at("arrived"): return

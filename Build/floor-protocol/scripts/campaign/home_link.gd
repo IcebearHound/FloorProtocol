@@ -9,6 +9,7 @@ const GREEN=Color("97e2d0")
 const AMBER=Color("f6c285")
 const COLD=Color("94b8d6")
 const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
+const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
 const SITE_NAMES={"room0":"西卧室","room1":"南卧室","room2":"北卧室","garage":"车库","yard":"侧院",
 	"entry":"门前","living":"客厅","backyard":"后院","elevator":"北侧","south":"西南侧","west":"西侧"}
 var c
@@ -59,7 +60,9 @@ static func readout(chapter) -> Dictionary:
 	var alarm=[]
 	if prep.get("stock_received",false):
 		var status="响铃中" if prep.get("alarm_on",false) else "待机" if prep.get("alarm_tested",false) else "待测试"
-		alarm=[status,roundi(float(prep.get("alarm_energy",100))),chapter.targets.has("five_fixed_alarm")]
+		var remote=""
+		if Flow.Shift.remote_alarm(view.five_day): remote="警报控制" if view.five_day.event=="D4-04" else "查看监控"
+		alarm=[status,ceili(float(prep.get("alarm_energy",100))),chapter.targets.has("five_fixed_alarm"),remote]
 	var shipment=""
 	var order=view.get("five_day",{}).get("order",{})
 	if slots.is_empty() and order.get("status","")=="paid":
@@ -68,7 +71,7 @@ static func readout(chapter) -> Dictionary:
 		"connected":connected,"wifi":power.wifi_connected(),
 		"cell":power.cellular_in_use(),"supply":supply,"router":available,
 		"sockets":sockets,"fitted":cameras.size(),"live":live,"work":work,"coverage":coverage,
-		"duty":preload("res://scripts/campaign/camera_watch_shift.gd").assigned(chapter),
+		"duty":Flow.Shift.assigned(chapter),
 		"bot":controller,"alarm":alarm,"unlocked":view.get("flags",{}).get("terminal_unlocked",false)}
 
 func setup(handset):
@@ -98,7 +101,9 @@ func setup(handset):
 	if not view.bot.is_empty():
 		device("spiderbot","SpiderBot",view.bot[0],view.bot[1],"查看设备",phone.open.bind("spiderbot"))
 	if not view.alarm.is_empty():
-		device("fixed_alarm","独立警报器",view.alarm[0],view.alarm[1],"定位设备" if view.alarm[2] else "",locate)
+		var remote=view.alarm[3]
+		var action=remote if not remote.is_empty() else "定位设备" if view.alarm[2] else ""
+		device("fixed_alarm","独立警报器",view.alarm[0],view.alarm[1],action,locate if remote.is_empty() else Flow.open_alarm.bind(c))
 
 func lens_grid(sockets: Array) -> GridContainer:
 	# Balance up to eleven sockets (nine new, two from the previous nights).

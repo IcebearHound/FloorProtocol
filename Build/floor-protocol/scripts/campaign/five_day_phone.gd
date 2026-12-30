@@ -254,7 +254,9 @@ func next_sheet(apps,f: Dictionary):
 # The map and errand sheet are two entrances to the same app. Only
 # the destination handles read receipts, sending and purchase decisions.
 func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
-	if task.id in ["watch","record","fixed","live","clear"] and f.event in ["D4-02","D4-03","D4-04"]:
+	if f.event=="D4-04" and task.id=="fixed":
+		return {"title":"打开警报控制","go":Flow.open_alarm.bind(apps.c)}
+	if task.id in ["watch","record","live","clear"] and f.event in ["D4-02","D4-03","D4-04"]:
 		var lens=Flow.destination(apps.c)
 		if not lens.is_empty():
 			return {"title":"看"+Flow.Posts.LABELS[lens],"go":func():

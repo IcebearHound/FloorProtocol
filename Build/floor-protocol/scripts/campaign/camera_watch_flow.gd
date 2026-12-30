@@ -10,6 +10,10 @@ static func entrance(c) -> bool:
 	var f=c.public.five_day
 	return f.event=="D4-03" and f.done.has("wake") and not f.done.has("record") and Shift.pending(f,c.game.players.size())
 
+static func open_alarm(c):
+	# Keep the normal offline/locked phone flow if the live shortcut fails.
+	if not open(c): c.handbook.open("monitor")
+
 static func destination(c) -> String:
 	var f=c.public.five_day
 	if f.event not in Shift.Relay.TITLES: return ""
@@ -17,10 +21,12 @@ static func destination(c) -> String:
 	if not post.is_empty(): return post
 	if entrance(c):
 		return "garage" if f.world.intrusion.shutter_broken else "yard"
-	if f.event=="D4-04" and not f.done.has("fixed") and f.world.get("preparation",{}).get("watch",{}).has("D4-03"):
-		return "room"+str(int(c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).room))
 	var rest=Shift.unchecked(c)
-	return "" if rest.is_empty() else rest[0]
+	if not rest.is_empty(): return rest[0]
+	# Solo residents and older saves have no cooperative watch award.
+	if Shift.alarm_shortcut(f) or (f.event=="D4-03" and f.done.has("record") and not f.done.has("live")):
+		return "room"+str(int(c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).room))
+	return ""
 
 static func open(c) -> bool:
 	var key=destination(c)

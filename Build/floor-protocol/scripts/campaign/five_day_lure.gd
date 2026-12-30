@@ -2,6 +2,7 @@ extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Host-owned physical sound-source handoff. Observations belong to this event.
 const HOUSEHOLD=preload("res://scripts/campaign/household_tasks.gd")
+const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 var LOWER:
 	get: return [Space.point(c,"A02",Vector3(-12.1,.57,-25.3)),Space.point(c,"A02",Vector3(-11.4,.57,-25.4)),Space.point(c,"A02",Vector3(-10.6,.57,-25.0))]
 var EXIT:
@@ -85,7 +86,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 		if not fixed_audible(): return "有来客已超出固定警报覆盖范围。接回机器狗继续引导，不要切断唯一可听见的声源。"
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: return "固定警报没有可用电量，需要到警报器旁更换一节电池；也可从本夜检查点重试。"
 	if task=="clear":
-		var relay=preload("res://scripts/campaign/camera_watch_shift.gd").guard(c)
+		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
 		for room in f.world.intrusion.rooms:
 			if "room"+str(room) not in s.clear_views or not clear_room(int(room)): return "逐个查看门前的实时画面，确认没人留下。"
@@ -151,10 +152,12 @@ func request(id: int,value: String):
 	if value in ["alarm","handoff_view"]:
 		# A late or duplicate handoff request must never restart the fixed alarm.
 		if value=="handoff_view" and (not f.done.has("bot") or f.done.has("handoff") or not f.world.preparation.get("alarm_on",false)): return
-		# The host rechecks the phone link and the actual handoff conditions.
+		# The fixed speaker uses the handset, not the robot's controller.
+		# Only the actual handoff needs a usable robot (checked in guard).
 		var p=c.game.players.get(id)
-		if not is_instance_valid(p) or not c.spiderbot.usable(id) or p.traversing or c.member_tokens.get(id,"").is_empty() or (id!=1 and not c.ready_peers.has(id)): return
-		if float(c.phone_power.state(id).get("level",100))<=0 or (not c.phone_power.household_link(id) and not c.phone_power.online(id)):
+		if not c.active or c.map_kind!="home" or c.paused or c.failure or c.member_tokens.get(id,"").is_empty() or (id!=1 and not c.ready_peers.has(id)): return
+		if not c.phone_power.can_operate(id) or p.traversing or p.captured or p.lift_riding or p.dev_flying or p.dev_noclip or p.death_until>c.game.state.elapsed: return
+		if not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0 or (not c.phone_power.household_link(id) and not c.phone_power.online(id)):
 			c.send_message(id,"固定警报遥控连接已中断。"); return
 		if not f.world.preparation.get("alarm_on",false):
 			if f.done.has("fixed"): request(id,"restart")
@@ -403,12 +406,15 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 		elif f.world.lure.get("heard_lower",false): action="脚步声在楼下。再看一眼卧室门外。"
 		if f.done.has("bot"): action="侧院响了。关掉屋里的警报。"
 		return action if has_receiver else "固定警报 %d%%    /    "%level+action
-	if c.phone_power.level()<25: return "电量不多。先在床边给手机充电。"
+	if float(prep.get("alarm_energy",100))<=0: return "固定警报没电了。需要到设备旁更换电池。"
+	if not f.world.get("door_hunts",{}).is_empty(): return "先躲过门口的追击，再开警报。"
+	if w and not bedroom(c.game.multiplayer.get_unique_id()): return "回到自己卧室的床边，再开警报。"
+	if c.phone_power.level()<25: return "手机快没电了。先开警报，再到床边充电。"
 	if not f.done.has("fixed") and f.world.get("intrusion",{}).has("watch_until"):
 		var seconds=ceili(float(f.world.intrusion.watch_until)-float(c.public.total_time))
 		if seconds>0: return "它们还会盯着镜头 %d 秒。趁现在，让楼下响起来。"%seconds
 		return "又开始砸门了。快把它们引到楼下。"
-	return "车库没画面了。让楼下的警报响起来。"
+	return "留在自己的卧室，从这里开启楼下的警报。"
 
 func controls(toolbar: Container=null):
 	var f=c.public.five_day
@@ -445,14 +451,14 @@ func update_switch(f: Dictionary):
 	var recall=f.done.has("handoff") and not on
 	fixed_alarm_switch.visible=f.event=="D4-04" and not c.public.spiderbot.get("destroyed",false) and (not on or f.done.has("bot"))
 	fixed_alarm_switch.theme_type_variation="" if recall else "PhonePrimary"
-	var title="关闭固定警报" if on else "E   开启固定警报" if not f.done.has("fixed") else "开启固定警报"
+	var title="关闭固定警报" if on else "E   开启固定警报" if Shift.alarm_shortcut(f) else "开启固定警报"
 	if recall: title="确认引回" if Time.get_ticks_msec()<recall_deadline else "重新引回屋内"
 	if fixed_alarm_switch.text!=title: fixed_alarm_switch.text=title
 
 func live_monitor_channel() -> String:
 	var key=w.preparation.surveillance.live_channel(c)
 	if key.is_empty(): return ""
-	if key!="yard" and not key.begins_with("room") and key!=preload("res://scripts/campaign/camera_watch_shift.gd").assigned(c): return ""
+	if key!="yard" and not key.begins_with("room") and key!=Shift.assigned(c): return ""
 	return key
 
 func observe_monitor():

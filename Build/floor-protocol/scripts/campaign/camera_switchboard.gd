@@ -3,6 +3,7 @@ extends HBoxContainer
 ## previews and multi-view use the recorder's existing background cadence.
 const Registry=preload("res://scripts/registry_skin.gd")
 const Bank=preload("res://scripts/campaign/lens_bank.gd")
+const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Desk=Bank.Desk
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const ONLINE=Color("9fdfcc")
@@ -343,7 +344,9 @@ func input(event: InputEvent) -> bool:
 		if not event.echo: wall(false)
 		return true
 	if is_instance_valid(watch) and watch.input(key,event.echo): return true
-	if key==KEY_E and beat=="D4-04" and not c.public.five_day.done.has("fixed") and is_instance_valid(c.five_day.lure.fixed_alarm_switch) and c.five_day.lure.fixed_alarm_switch.is_visible_in_tree():
+	if key==KEY_E and beat=="D4-04" and Shift.alarm_shortcut(c.public.five_day):
+		var button=c.five_day.lure.fixed_alarm_switch
+		if not is_instance_valid(button) or not button.is_visible_in_tree(): return false
 		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return false
 		if not event.echo: c.five_day.lure.press_fixed()
 		return true
