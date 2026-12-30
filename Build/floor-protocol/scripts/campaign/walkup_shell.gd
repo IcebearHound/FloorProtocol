@@ -122,7 +122,10 @@ func solar(at: Vector3):
 	box(at+Vector3(-.82,.823,-.82),Vector3(.071,1.706,.083),IRON)
 
 func build(source: MultiMeshInstance3D) -> ArrayMesh:
-	var stock=STOCK[source.get_meta("asset_source")]
+	return build_lot(source.get_meta("asset_source"))
+
+func build_lot(key: String) -> ArrayMesh:
+	var stock=STOCK[key]
 	var runs: Array=stock[2]
 	floors=stock[0]
 	corners=SQUARE if runs.size()==4 else CORNER

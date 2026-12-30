@@ -3,6 +3,7 @@ extends RefCounted
 ## and the two horizons. Each viewport follows the same saved host time.
 const Edit=preload("res://scripts/campaign/east_signal.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Other=preload("res://scripts/campaign/other_windows.gd")
 const Arrivals=preload("res://scripts/campaign/east_arrivals.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const SCOPE=2.35
@@ -14,6 +15,7 @@ var street_beacon: OmniLight3D
 var gate_beacon: OmniLight3D
 var scene: Node3D
 var arrivals
+var other
 var layer: CanvasLayer
 var picture: ColorRect
 var mask: ShaderMaterial
@@ -37,8 +39,6 @@ func compose():
 	picture.color=Color.WHITE
 	mask=ShaderMaterial.new()
 	mask.shader=preload("res://shaders/second_neighborhood.gdshader")
-	mask.set_shader_parameter("below",load("res://assets/fieldwork/horizon_below.png"))
-	mask.set_shader_parameter("above",load("res://assets/fieldwork/horizon_above.png"))
 	picture.material=mask
 	for i in 4: bars.append(rect())
 	caption=Label.new()
@@ -194,12 +194,22 @@ func frame(c):
 		view=pose(c,"B06",Vector3(56.92-1.6*track_t,.82+.15*track_t,-60.75),
 				Vector3(60.46-2.22*track_t,1.04,-56.61))
 		lens=79.-5.*track_t
-	elif t<RETURN:
+	elif t<Edit.WINDOWS:
+		# Dolly through the gate while the last row is still running.
+		# Once the lens clears the crowd, the second street takes its place.
 		var push=smoothstep(Edit.GATE,Edit.SKY,t)
-		var lift=smoothstep(12.32,Edit.SKY,t)
-		view=pose(c,"east_gate",Vector3(40.85-1.4*push,1.37-.41*push,5.8-.75*push),
-				Vector3(35.46,1.07+3.7*lift,-.55))
-		lens=67.-7.*push
+		var shoulder=pose(c,"east_gate",Vector3(40.85-1.4*push,1.37-.41*push,5.8-.75*push),
+				Vector3(35.46,1.07,-.55))
+		var lift=smoothstep(12.22,13.74,t)
+		var glide=clampf((t-Edit.SKY)/5.37,0.,1.)
+		var up=smoothstep(13.23,17.91,t)
+		var avenue=pose(c,"east_gate",Vector3(35.74-10.*glide,4.43+2.26*glide,1.58+.93*glide),
+				Vector3(-18.,14.1+15.78*up,-3.35-2.13*up))
+		view=shoulder.interpolate_with(avenue,lift)
+		lens=lerpf(67.-7.*push,83.-8.*up,lift)
+	elif t<RETURN:
+		view=other.window_view(t)
+		lens=34.5
 	else:
 		var home=c.game.local_player.camera
 		camera.keep_aspect=home.keep_aspect
@@ -233,6 +243,14 @@ func present(meal,delta: float):
 		if is_instance_valid(p.avatar) and p.avatar.visible:
 			if not hidden.has(p.avatar): hidden[p.avatar]=true
 			p.avatar.hide()
+	var skyline=time>=Edit.GATE and time<RETURN
+	if other: other.visible=skyline
+	if skyline:
+		if not other:
+			other=Other.new()
+			scene.add_child(other)
+			other.install(meal)
+		other.sample(time,meal.fittings.host)
 	aperture()
 	frame(c)
 	arrivals.sample(time,camera)
@@ -257,6 +275,7 @@ func finish(c,release_cast: bool=false):
 		scene.hide()
 		scene.queue_free()
 	cues.clear(); bars.clear()
+	other=null
 	street_beacon=null; gate_beacon=null
 	scene=null; layer=null; camera=null; mask=null; picture=null; caption=null
 	if not is_instance_valid(c): return

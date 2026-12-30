@@ -128,8 +128,10 @@ func pavement(at: Vector3,street: bool) -> float:
 	return .026+.104*(1.-smoothstep(37.88,39.,at.x))
 
 func sample(t: float,camera: Camera3D):
-	visible=t>=Edit.TURN and t<Edit.SKY
-	if t>=Edit.SKY: return
+	# Keep the tail of the crowd moving until the upward tilt clears it.
+	var clear=t>=Edit.SKY+2.15
+	visible=t>=Edit.TURN and not clear
+	if clear: return
 	# Warm in order of entrance during the phone call. Later arrivals are
 	# still well outside the frame when the first heads pass the window.
 	var needed=clampi(ceili(t*8.),0,GROUPS.size())
