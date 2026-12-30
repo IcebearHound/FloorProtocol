@@ -184,6 +184,9 @@ func reached(game,phase: String) -> bool:
 		"pieces": return not loading.static_ready and progress>40 and progress<75
 		"cabinets": return progress>=79 and progress<82 and not loading.static_ready
 		"render": return progress>=82 and progress<86 and not loading.prepared_map.get_meta("prepared_runtime_render",false)
+		"occlusion":
+			var map=loading.prepared_map
+			return map.has_node("Buildings/NPCResidence/RenderBatches") and not map.has_node("CurrentBuildingOcclusion")
 		"platform": return loading.static_ready and loading.pending_requests.has(PLATFORM)
 		"room_probe":
 			var lighting=game.campaign.home_lighting
@@ -232,11 +235,15 @@ func run():
 	var loading=game.campaign_loading; Engine.max_fps=60
 	await check_solid_staging(loading)
 	var prepared="--prepared" in OS.get_cmdline_user_args()
+	# Forward+ source only. Target the yield between render batches and
+	# occluder publication without replaying unrelated interruptions.
+	var occlusion_only="--cancel-occlusion" in OS.get_cmdline_user_args()
 	# Prepared maps already contain the cabinets and render batches. Interrupt
 	# their real replacement: scene pages and a partially bound thermal world.
 	var phases=["imports","pieces"]
 	var source_shell
-	if "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
+	if occlusion_only: phases=["occlusion"]
+	elif "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
 	elif prepared: phases.insert(1,"media")
 	while not phases.is_empty():
 		var phase=phases.pop_front()
@@ -244,6 +251,10 @@ func run():
 		var ticket=loading.generation
 		var deadline=Time.get_ticks_msec()+180000
 		while (loading.busy or loading.preloading or loading.foreground_claimed) and Time.get_ticks_msec()<deadline and not reached(game,phase):
+			await process_frame
+		if phase=="occlusion":
+			# The first frame can still be the loader's pre-step budget
+			# break. Interrupt inside the scan, not before it begins.
 			await process_frame
 		check(loading.foreground_claimed and loading.generation==ticket and reached(game,phase),"reached incremental "+phase)
 		var partial=loading.prepared_map
@@ -344,6 +355,10 @@ func run():
 		check(game.campaign.active and not loading.busy and not game.ui_block,"restart completes after mid-assembly cancellations")
 		if is_instance_valid(game.campaign.map):
 			check(game.campaign.map.get_meta("prepared_runtime_render",false),"completed map has prepared rendering")
+			if occlusion_only:
+				var cells=game.campaign.map.get_node_or_null("CurrentBuildingOcclusion")
+				check(cells!=null and cells.get_child_count()>0 and cells.get_meta("triangles",0)>0,"restart publishes complete occluders")
+				if cells: print("CANCEL_OCCLUSION cells=",cells.get_child_count()," triangles=",cells.get_meta("triangles",0))
 			var residents=game.campaign.map.get_children().filter(func(n):return n.has_meta("resident_index"))
 			check(residents.size()==6 and not game.campaign.map.has_meta("prepared_residents"),"residents activate exactly once")
 		if prepared:
