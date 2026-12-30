@@ -188,7 +188,8 @@ func resident(c,body,key: String,row: Dictionary,rush: bool,tracks: Dictionary):
 	# Use the replicated position for distance. A client easing its mesh to
 	# a new snapshot must not walk through a teleport or after a stop.
 	var feet=Vector3(row.position[0],row.position[1],row.position[2])
-	if not track.advance(feet,c.public.total_time,span(mode),phase_of(body.avatar)): return
+	var step=body.avatar.run_metres*.5 if fleeing and body.avatar.run_metres>0. else span(mode)
+	if not track.advance(feet,c.public.total_time,step,phase_of(body.avatar)): return
 	var at=body.to_global(Vector3(.094 if track.side else -.094,.06,.068))
 	if not hostile:
 		c.game.sound.spatial("step",at,-19. if fleeing else -31.)

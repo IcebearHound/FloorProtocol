@@ -10,6 +10,8 @@ const RETURN=20.14
 var active=false
 var time=0.
 var camera: Camera3D
+var street_beacon: OmniLight3D
+var gate_beacon: OmniLight3D
 var scene: Node3D
 var arrivals
 var layer: CanvasLayer
@@ -81,6 +83,7 @@ func light(at: Vector3,zone: String,c,tint: Color,reach: float,energy: float):
 	lamp.omni_range=reach
 	lamp.light_energy=energy
 	lamp.light_volumetric_fog_energy=0.
+	return lamp
 
 func track(file: String,start: float,bus: String,shop: bool=false):
 	var player=AudioStreamPlayer.new()
@@ -145,7 +148,11 @@ func start(meal):
 	arrivals=Arrivals.new()
 	scene.add_child(arrivals)
 	arrivals.install(c)
-	light(Vector3(60.9,3.06,-55.13),"B06",c,Color("a3c9e3"),9.2,2.12)
+	light(Vector3(60.9,3.06,-55.13),"B06",c,Color("a3c9e3"),10.8,2.35)
+	light(Vector3(65.5,3.32,-49.4),"B06",c,Color("94aeca"),11.,1.32)
+	light(Vector3(72.28,3.9,-53.71),"B06",c,Color("78b2cf"),10.,1.6)
+	street_beacon=light(Vector3(57.21,2.94,-59.4),"B06",c,Color("ff622e"),9.8,0.)
+	gate_beacon=light(Vector3(35.56,2.63,1.91),"east_gate",c,Color("ff4c26"),8.,0.)
 	light(Vector3(33.1,3.52,-1.55),"east_gate",c,Color("ffbb81"),10.,2.3)
 	light(Vector3(41.1,4.,.1),"east_gate",c,Color("8caecb"),11.,1.6)
 	track("east_score.wav",0.,"Music")
@@ -163,28 +170,33 @@ func frame(c):
 	var t=time
 	var view: Transform3D
 	var lens: float
+	# Rotating amber spill on faces and asphalt, not a full-screen flash.
+	var signal_pass=pow(maxf(.0,cos((t-4.54)*TAU/.94)),3.)
+	street_beacon.light_energy=signal_pass*2.4 if t>=Edit.TURN and t<Edit.GATE else 0.
+	gate_beacon.light_energy=signal_pass*3.1 if t>=Edit.GATE and t<Edit.SKY else 0.
 	if t<Edit.TRACK:
 		var phone=smoothstep(.55,2.51,t)
 		var front=pose(c,"B06",Vector3(59.76+.64*phone,1.51+.06*phone,-66.07-.26*phone),
 				Vector3(60.03+.16*phone,1.31+.23*phone,-67.41-.28*phone))
 		var glass=smoothstep(Edit.GLASS,Edit.TRACK,t)
-		var door=pose(c,"B06",Vector3(59.95,1.37-.18*glass,-62.45+.34*glass),
-				Vector3(60.88-2.05*glass,1.15,-57.47))
+		var door=pose(c,"B06",Vector3(59.95,1.44-.18*glass,-62.45+.38*glass),
+				Vector3(60.38-1.18*glass,1.07,-55.7))
 		var turn=smoothstep(Edit.TURN,Edit.GLASS,t)
 		view=opening.interpolate_with(front,smoothstep(.0,.64,t)).interpolate_with(door,turn)
 		lens=lerpf(82.-21.*phone,85.-7.*glass,turn)
 	elif t<Edit.GATE:
-		# Waist-high tracking shot on the shop side of the pavement.
-		var walk=(t-Edit.TRACK)/(Edit.GATE-Edit.TRACK)
-		view=pose(c,"B06",Vector3(63.58-4.72*walk,1.01+.045*walk,-60.8),
-				Vector3(60.09-4.43*walk,1.02,-57.3))
-		lens=75.
+		# Reverse the angle into the oncoming wave. The lens drifts much
+		# more slowly than the sprint, letting the nearest bodies wipe it.
+		var track_t=(t-Edit.TRACK)/(Edit.GATE-Edit.TRACK)
+		view=pose(c,"B06",Vector3(56.92-1.6*track_t,.82+.15*track_t,-60.75),
+				Vector3(60.46-2.22*track_t,1.04,-56.61))
+		lens=79.-5.*track_t
 	elif t<RETURN:
 		var push=smoothstep(Edit.GATE,Edit.SKY,t)
-		var lift=smoothstep(12.14,Edit.SKY,t)
-		view=pose(c,"east_gate",Vector3(45.08-2.88*push,1.26-.21*push,3.76-.68*push),
-				Vector3(35.16,1.16+3.4*lift,-.27))
-		lens=62.-7.*push
+		var lift=smoothstep(12.32,Edit.SKY,t)
+		view=pose(c,"east_gate",Vector3(40.85-1.4*push,1.37-.41*push,5.8-.75*push),
+				Vector3(35.46,1.07+3.7*lift,-.55))
+		lens=67.-7.*push
 	else:
 		var home=c.game.local_player.camera
 		camera.keep_aspect=home.keep_aspect
@@ -220,7 +232,7 @@ func present(meal,delta: float):
 			p.avatar.hide()
 	aperture()
 	frame(c)
-	arrivals.sample(time)
+	arrivals.sample(time,camera)
 	mix(meal.fittings.host)
 
 func finish(c):
@@ -237,6 +249,7 @@ func finish(c):
 		scene.hide()
 		scene.queue_free()
 	cues.clear(); bars.clear()
+	street_beacon=null; gate_beacon=null
 	scene=null; layer=null; camera=null; mask=null; picture=null; arrivals=null; caption=null
 	if not is_instance_valid(c): return
 	if is_instance_valid(c.game.local_player): c.game.local_player.camera.current=true

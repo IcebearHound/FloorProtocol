@@ -144,10 +144,11 @@ func run():
 		meal.tick(.05); host.commit()
 		var replay=host.public.five_day
 		check(cut.running(replay) and is_equal_approx(cut.elapsed(replay),6.) and cut.blocks(replay,"five_act","window") and not cut.blocks(replay,"save",""),"no manual completion, save retains the broadcast position")
-		check(replay.world.actors.size()==meal.Retreat.STREET.size() and replay.world.actors.camp_flee_10.skin!=replay.world.actors.camp_flee_0.skin,"independent residents including two-digit slots")
+		check(replay.world.actors.size()==meal.Retreat.FRONT and replay.world.actors.camp_flee_10.skin!=replay.world.actors.camp_flee_0.skin,"independent residents including two-digit slots")
 		if n==1: check(replay.world.actors.camp_flee_0.leg==1,"never reset a returning resident")
 		f.event_seconds=s.reel_at+cut.LENGTH-.05
 		meal.tick(.05)
+		check(f.world.actors.size()==meal.Retreat.STREET.size() and f.world.actors.size()>meal.Retreat.FRONT,"late wave joins before returning control; film extras never enter a save")
 		check(not meal.guard("D3-03","window",who).is_empty() and host.completed==1,"no reward before the last frame")
 		f.event_seconds+=.1; meal.tick(.1); meal.tick(.1)
 		check(host.completed==2 and f.event=="D3-04" and not cut.running(f) and host.window_peer in host.game.players,"automatic handoff once even when the packer left")

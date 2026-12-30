@@ -10,6 +10,9 @@ var meal
 var occupied_door=false
 var seen_runner=false
 var lineup={}
+var peak_extras=[0,0,0]
+var first_stride={}
+var sprints={}
 var position_at_counter=Vector3.ZERO
 var public_address=false
 var street_mix=false
@@ -74,6 +77,14 @@ func watch():
 	var film=meal.cinema
 	if not film.active or not film.camera.current: return
 	var age=film.time
+	if age>5.4 and age<12.4 and film.arrivals.visible:
+		var shot=0 if age<film.Edit.TRACK else 1 if age<film.Edit.GATE else 2
+		var visible_people=0
+		for rider in film.arrivals.people:
+			var extra=rider.body
+			if not extra.is_visible_in_tree() or extra.animation.current_animation!="motion/run": continue
+			if film.camera.is_position_in_frustum(extra.global_position+Vector3.UP): visible_people+=1
+		peak_extras[shot]=maxi(peak_extras[shot],visible_people)
 	if age>5.4 and age<9.95:
 		for key in f.world.actors:
 			if not key.begins_with(meal.Retreat.PREFIX): continue
@@ -82,6 +93,9 @@ func watch():
 			if not film.camera.is_position_in_frustum(actor.global_position+Vector3.UP): continue
 			if actor.avatar.animation.current_animation!="motion/run": continue
 			lineup[key]=actor.avatar.run_phase
+			if not first_stride.has(key): first_stride[key]=Vector2(age,actor.position.x)
+			var interval=age-first_stride[key].x
+			if interval>.22 and (first_stride[key].y-actor.position.x)/interval>5.35: sprints[key]=true
 			if age<film.Edit.TRACK: seen_runner=true; snap("street")
 			else: snap("pavement")
 	if age>10.45 and age<12.4 and film.arrivals.visible and film.arrivals.people.size()==film.arrivals.GROUPS.size(): snap("gate")
@@ -170,6 +184,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(heard.size()==3,"service bell, cardboard and ringing phone play from the counter: "+str(heard.keys()))
 		"window":
 			check(seen_runner and lineup.size()>=4 and shots.has("pavement") and shots.has("gate"),"distinct moving residents at the glass, tracking shot and the converging crowd")
+			check(peak_extras.min()>=10 and sprints.size()>=2,"crowds fill all three angles; residents visibly sprint across the shop: "+str(peak_extras)+" / "+str(sprints.keys()))
 			check(shots.has("sky") and shots.has("windows") and public_address and street_mix,"both horizons, window cut, subtitled call and separate effects")
 			check(score_run and score_sky,"non-looping Music score follows the street chase into the skyline cut")
 			var archive=c.public.dialogue_log.filter(func(row): return row.get("cinema","")=="east" and row.speaker=="社区广播")

@@ -8,7 +8,8 @@ python dev/cast/bake_retreat.py /path/to/100STYLE
 Use the extracted directory or just the five <Style>_FR.bvh files beneath
 it. Only short forward performances are used. Remove curved room travel,
 crossfade at matching contacts and keep whole-body rotation, weight shift
-and time in the air. The trailing glance is a separate, non-looping take.
+and timing between the limbs. Refit the support and flight to a faster
+sprint. The trailing glance is a separate, non-looping take.
 """
 
 import sys
@@ -16,6 +17,7 @@ from pathlib import Path
 import io
 import numpy as np
 from scipy.spatial.transform import Rotation
+from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d as blur
 
 
@@ -193,7 +195,6 @@ def extract(root, style, start, end):
     xyz, rot, face = take(root, style)
     stage(rot, xyz, style)
     hips = xyz["Hips"]
-    metres = np.linalg.norm((hips[end] - hips[start])[[0, 2]])
     shift = (face @ (hips - blur(hips, 7, axis=0))[:, :, None])[:, :, 0]
     contact = np.minimum(xyz["LeftToe"][:, 1], xyz["RightToe"][:, 1])
     shift[:, 1] = np.maximum(0, contact - 0.022)
@@ -207,7 +208,142 @@ def extract(root, style, start, end):
     relative = (face @ (left - hips)[:, :, None])[:, :, 0]
     leading = np.argmax(relative[start:end, 2] - 0.7 * left[start:end, 1])
     slip = round(len(shift) * (0.25 - (leading + 3) / (end - start)))
-    return metres, np.roll(shift, slip, axis=0), np.roll(np.stack(turns, axis=1), slip, axis=0)
+    shift = np.roll(shift, slip, axis=0)
+    turns = np.roll(np.stack(turns, axis=1), slip, axis=0)
+    # Use the same capture precision as the original jogging takes.
+    return shift.round(5), turns.round(5)
+
+
+# Distance and period of a full LEFT-to-LEFT stride. The source studio
+# runs are short (1.4–1.9 m). Playing them at street speed without
+# lengthening the stride would produce as many as eight steps a second.
+RUN = {
+    "pace": (2.48, 0.562, 0.50, 6.0),
+    "veer": (2.57, 0.544, 0.58, 8.0),
+    "drive": (2.89, 0.506, 0.82, -3.0),
+    "hurry": (3.09, 0.478, 1.00, -5.0),
+}
+
+
+def loop(t, keys, values):
+    """Smooth periodic curve with a continuous velocity across touchdown."""
+    return CubicSpline(keys, [*values, values[0]], bc_type="periodic")(t)
+
+
+def sprint(name, shift, turns):
+    stride, period, drive, lean = RUN[name]
+    frames = len(shift)
+    # Align the recorded forward reaches, including unequal left/right steps.
+    # The hip, shoulders and hands keep their original timing relative to
+    # the legs. A full cycle passes through 1/4 and 3/4 at foot contact.
+    def leading(side):
+        def down(bone):
+            i = list(JOINTS).index(side + bone)
+            return -Rotation.from_quat(turns[:, i]).as_matrix()[:, 2, 1]
+
+        z = 0.44 * down("UpLeg") + 0.43 * down("Leg")
+        return np.argmax(z) / frames
+
+    a, b = leading("Left"), leading("Right")
+    assert 0.32 < b - a < 0.68, name
+    beat = np.arange(32) / 32
+    sample = beat + loop(beat, [0, 0.15, 0.65, 1], [
+        (a + b - 0.8) / 2, a - 0.15, b - 0.65
+    ])
+    pos = (sample % 1) * frames
+    i = np.floor(pos).astype(int)
+    j = (i + 1) % frames
+    mix = (pos - i)[:, None]
+    shift = shift[i] + mix * (shift[j] - shift[i])
+    first, second = turns[i], turns[j]
+    second *= np.sign((first * second).sum(axis=2, keepdims=True))
+    timed = first + mix[:, None] * (second - first)
+    pose = {k: Rotation.from_quat(timed[:, i]).as_matrix() for i, k in enumerate(JOINTS)}
+    # Short contact, long flight. Away from the ground follow the actual
+    # recovery leg, extending the heel fold and bringing the next knee up.
+    contact = 0.82 / stride
+    shift[:, 2] *= 0.55
+    air = np.clip(((beat - 0.25) % 0.5 - contact) / (0.50 - contact), 0, 1)
+    supports = []
+    for joint, part in (("Spine", 0.52), ("Spine1", 0.8), ("Spine2", 1.0), ("Neck", 0.52)):
+        pose[joint] = Rotation.from_euler("x", lean * part, degrees=True).as_matrix() @ pose[joint]
+
+    for side, sign in [("Left", 1), ("Right", -1)]:
+        t = (beat - (0.25 if sign == 1 else 0.75)) % 1
+        thigh, shin, foot = [side + k for k in ("UpLeg", "Leg", "Foot")]
+        # Set ankle pitch first. At toe-off the toe, not the ankle, is
+        # stationary on the pavement. Preserve foot yaw and outside roll.
+        sole = np.array([0.0, -0.097, 0.1915])
+        tip = pose[foot] @ sole
+        roll = np.arctan2(-tip[:, 1], tip[:, 2]) - np.arctan2(0.097, 0.1915)
+        bend = loop(t, [0, 0.085, 0.17, 0.29, 0.46, 0.62, 0.77, 0.87, 1],
+                    [0.0, 0.0, 0.095, 0.78, 1.25, 0.86, 0.14, -0.115])
+        tilt = Rotation.from_euler("x", (bend - roll) * 0.84).as_matrix()
+        for joint in [foot, side + "ToeBase"]:
+            pose[joint] = tilt @ pose[joint]
+        tip = pose[foot] @ sole
+        upper, lower = -pose[thigh][:, :, 1], -pose[shin][:, :, 1]
+        ankle = 0.44 * upper + 0.43 * lower
+        swing = [0, 0.12, 0.27, 0.36, 0.5, 0.63, 0.74, 0.88, 1]
+        forward = loop(t, swing, [0.25, -0.075, -0.43, -0.55, -0.415, -0.16, 0.145, 0.39])
+        drop = loop(t, swing, [0.79, 0.745, 0.70, 0.54, 0.255, 0.36, 0.55, 0.73])
+        strength = 0.54 + 0.32 * drive
+        forward = ankle[:, 2] + (forward - ankle[:, 2]) * strength
+        drop = -ankle[:, 1] + (drop + ankle[:, 1]) * strength
+        # Lock the supporting toe in world space throughout the loaded
+        # portion of the stride. Blend back to capture before heel recovery.
+        distance = (t + 0.32) % 1 - 0.32
+        weight = np.clip(1 + np.minimum(distance, contact - distance) / 0.115, 0, 1)
+        weight = weight**2 * (3 - 2 * weight)
+        hip = pose["Hips"] @ np.array([0.092 * sign, 0, 0])
+        pressure = np.sin(np.pi * np.clip(distance / contact, 0, 1))
+        locked = 0.448 - stride * distance - tip[:, 2] - shift[:, 2] - hip[:, 2]
+        load = 0.886 - 0.056 * pressure + hip[:, 1] - np.maximum(0.097, -tip[:, 1])
+        forward += weight * (locked - forward)
+        drop += weight * (load - drop)
+        reach = np.hypot(forward, drop)
+        angle = np.arctan2(forward, drop)
+        flex = np.arccos(np.minimum(0.989, reach / 0.86958))
+        for key, vector, direction in [(thigh, upper, angle + flex), (shin, lower, angle - flex)]:
+            turn = np.arctan2(vector[:, 2], -vector[:, 1]) - direction
+            pose[key] = Rotation.from_euler("x", turn).as_matrix() @ pose[key]
+
+        # Project both shoe soles back into the capture's bind space.
+        heel = hip[:, 1] - 0.44 * pose[thigh][:, 1, 1] - 0.43 * pose[shin][:, 1, 1]
+        supports.append(heel + np.minimum(tip[:, 1], -0.097))
+
+        # Pump against the opposite leg. Keep the asymmetry and lateral
+        # deflection of the crowd-avoidance take, including its open hand.
+        arm, elbow = side + "Arm", side + "ForeArm"
+        link = sign * pose[arm][:, :, 0]
+        pump = -0.16 - 1.02 * blur(angle + flex, 1.45, mode="wrap")
+        captured = np.arctan2(link[:, 2], -link[:, 1])
+        amount = {"pace": 0.61, "veer": 0.58, "drive": 0.46, "hurry": 0.30}[name]
+        sweep = captured + amount * (pump - captured)
+        stroke = 0.5 + 0.5 * np.cos(2 * np.pi * (t - 0.34))
+        sweep += (0.18 + 0.27 * drive) * stroke - 0.035
+        bend = sweep + 1.56 + 0.41 * stroke
+        # Let the hand cross in front of the chest, but clear the coat on
+        # its way back past the hips. The narrowest shoulders are only
+        # 28 cm across; a tucked elbow used to bury the fist in the side.
+        tuck = np.clip((0.11 - sweep) / 0.57, 0, 1)
+        clearance = tuck**2 * (3 - 2 * tuck)
+        for joint, arc in [(arm, sweep), (elbow, bend)]:
+            link = sign * pose[joint][:, :, 0]
+            out = link[:, 0] * sign * 0.76 + (0.066 if joint == arm else -0.039)
+            limit = 0.26 if joint == arm else 0.012
+            x = sign * (out + clearance * np.maximum(0, limit - out))
+            length = np.sqrt(1 - x * x)
+            target = np.column_stack((x, -np.cos(arc) * length, np.sin(arc) * length))
+            direct(pose, joint, link, target)
+
+    # When neither foot bears weight, don't let a tucked heel pull the
+    # hips down. Keep a short ballistic arc above the two fitted soles.
+    lift = 0.886 + (0.051 + 0.034 * drive) * air * (1 - air)
+    space = np.maximum(0, lift + np.minimum(*supports))
+    shift[:, 1] = np.where((air > 0) & (air < 1), space, 0)
+    quats = np.stack([Rotation.from_matrix(pose[k]).as_quat() for k in JOINTS], axis=1)
+    return stride, period, shift, quats
 
 
 def packed(values):
@@ -218,7 +354,7 @@ def packed(values):
 def bake(root):
     look = look_back(root)
     for name, (style, start, end) in CUTS.items():
-        metres, shift, turns = extract(root, style, start, end)
+        metres, period, shift, turns = sprint(name, *extract(root, style, start, end))
         rows = [
             '[gd_resource type="Resource" load_steps=2 format=3]',
             "",
@@ -228,7 +364,7 @@ def bake(root):
             'script = ExtResource("1")',
             'resource_name = "100STYLE / ' + style + ' / Ian Mason"',
             f"metres = {metres:.5f}",
-            f"period = {(end - start) / 60:.6f}",
+            f"period = {period:.6f}",
             f"grip = {GRIP[name]}",
             "joints = PackedStringArray(" + ", ".join(f'"{key}"' for key in JOINTS) + ")",
             "shift = PackedVector3Array(" + packed(shift) + ")",
@@ -239,7 +375,7 @@ def bake(root):
         (OUT / f"escape_{name}.tres").write_text(
             "\n".join(rows) + "\n", encoding="utf8", newline="\n"
         )
-        print(f"{name}: {len(shift)} poses, {metres:.2f} m, {metres * 60 / (end - start):.2f} m/s")
+        print(f"{name}: {len(shift)} poses, {metres:.2f} m, {metres / period:.2f} m/s")
 
 
 if __name__ == "__main__":

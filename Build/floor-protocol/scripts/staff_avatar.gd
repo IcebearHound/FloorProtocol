@@ -38,6 +38,7 @@ var landing_until=0.
 # Measured stride of an actor-specific capture. Ordinary locomotion uses Motion.GAITS.
 var run_metres=0.
 var run_phase=0.
+var run_cursor=0.
 
 func _ready():
 	add_to_group("dialogue_actors")
@@ -171,7 +172,7 @@ func change_appearance(key: String,threat: bool=false):
 		c.queue_free()
 	animation=null; skeleton=null; native_player=null; weapon=null
 	action=""; action_until=0
-	run_metres=0.; run_phase=0.
+	run_metres=0.; run_phase=0.; run_cursor=0.
 	reset_stride()
 	air_start=-1.; landing_until=0.
 	build(threat,3,key)
@@ -232,6 +233,22 @@ func animation_visible() -> bool:
 	if Engine.get_process_frames()-int(motion_visibility.get_meta("grace_frame",0))<2: return true
 	return motion_visibility.is_on_screen()
 
+# Captured residents move in physics ticks on the host and interpolated
+# samples on peers. Integrate metres, not a clamped per-render-frame speed:
+# a frame with no physics tick must not advance the planted shoe.
+func captured_run(rendered: bool):
+	var at=global_position
+	if animation.current_animation!="motion/run" or not animation.is_playing():
+		animation_skipped=0.
+		animation.play("motion/run",0.)
+		animation.speed_scale=0.
+		run_cursor=run_phase
+	elif previous_mark.is_finite():
+		var distance=Vector2(at.x-previous_mark.x,at.z-previous_mark.z).length()
+		if distance<1.5: run_cursor=fposmod(run_cursor+distance/run_metres,1.)
+	previous_mark=at
+	if rendered: animation.seek(run_cursor*animation.current_animation_length,true)
+
 func reset_stride():
 	previous_mark=Vector3.INF
 	step_seconds=0.; step_rate=1.; gait_suffix=""
@@ -262,8 +279,6 @@ func stride_clip(next: String,delta: float) -> String:
 			var key=next+gait_suffix if directional else next
 			var clip=animation.get_animation("motion/"+key)
 			var rate=Motion.cadence(key,speed,float(clip.get_meta("leg_scale",1.))*global_basis.y.length())
-			if next=="run" and run_metres>0.:
-				rate=clampf(speed*clip.length/run_metres,.62,1.34)
 			step_rate=lerpf(step_rate,rate,1.-exp(-dt*12.))
 	return next+gait_suffix if directional else next
 
@@ -340,6 +355,9 @@ func _process(delta):
 		if clock<landing_until: next="land"
 	else:
 		air_start=-1.; landing_until=0.
+	if next=="run" and run_metres>0.:
+		captured_run(rendered)
+		return
 	if (rendered or drives_view) and Motion.GAITS.has(next):
 		next=stride_clip(next,delta)
 	else:
@@ -352,5 +370,4 @@ func _process(delta):
 		animation_skipped=0.
 		var blend=.045 if next in ["jump","land"] else .11 if prior=="land" or sync else .16
 		animation.play("motion/"+next,blend)
-		if next=="run" and run_metres>0.: animation.seek(run_phase*animation.current_animation_length)
-		elif sync: animation.seek(phase*animation.current_animation_length)
+		if sync: animation.seek(phase*animation.current_animation_length)

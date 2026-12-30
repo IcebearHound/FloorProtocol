@@ -4,6 +4,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## FLOOR_PROTOCOL_GATE_RETRY=1 also lets the first countdown expire.
 var sounds={}
 var crossings={}
+var prior_clear={}
 var highest=0.
 var closest=INF
 var skipped=false
@@ -26,10 +27,25 @@ func snap(tag: String):
 	snapped[tag]=true
 	capture_endpoint(tag)
 
+func watch_crossings(f: Dictionary,g):
+	if f.event not in ["D3-03","D3-04"]: return
+	# The leaders may reach the rails under the skyline shot. Use the
+	# surveyed cart location before its body is enabled at handoff.
+	var rail=g.Space.point(c,"east_gate",g.RAIL) if f.event=="D3-03" else g.cart.position
+	for key in f.world.actors:
+		if not key.begins_with("camp_flee_") or prior_clear.has(key): continue
+		var body=c.five_day.actors.get(key)
+		if not is_instance_valid(body) or absf(body.position.x-rail.x)>.64: continue
+		if absf(body.position.z-rail.z)>5.: continue
+		highest=maxf(highest,body.position.y)
+		closest=minf(closest,body.position.distance_to(rail))
+		crossings[key]=true
+
 func watch_gate():
 	if not watching or not is_instance_valid(c) or not c.active or not is_instance_valid(p): return
 	var f=c.public.five_day
 	var g=c.five_day.camp
+	watch_crossings(f,g)
 	if not is_instance_valid(g.fittings): return
 	for key in ["warning","rollers","motor","click","impact"]:
 		if g.fittings.get(key).playing: sounds[key]=true
@@ -47,14 +63,6 @@ func watch_gate():
 			if echo_played: snap("reply")
 	if f.event!="D3-04": return
 	if f.done.has("arrive"): snap("approach")
-	for key in f.world.actors:
-		if not key.begins_with("camp_flee_"): continue
-		var body=c.five_day.actors.get(key)
-		if not is_instance_valid(body) or absf(body.position.x-g.cart.position.x)>.64: continue
-		if absf(body.position.z)>5.: continue
-		highest=maxf(highest,body.position.y)
-		closest=minf(closest,body.position.distance_to(g.cart.position))
-		crossings[key]=true
 	var h=g.hands.get(p.peer_id)
 	if not is_instance_valid(h) or not h.usable() or h.contacts.size()!=2 or not h.arm_root.is_visible_in_tree(): return
 	var job=h.sampled
@@ -182,6 +190,14 @@ func unassisted():
 func route():
 	if OS.get_environment("FLOOR_PROTOCOL_GATE_RETRY")=="1" and not await retry_gate(): return
 	skipped=OS.get_environment("FLOOR_PROTOCOL_SKIP_MEDIC")=="1"
+	# Count only residents already past the rail in the input checkpoint
+	# separately. A missed crossing after this point must still fail.
+	var gate=c.five_day.camp
+	var rail=gate.Space.point(c,"east_gate",gate.RAIL)
+	var actors=c.public.five_day.world.actors
+	for key in actors:
+		if not key.begins_with("camp_flee_"): continue
+		if int(actors[key].get("leg",0))>=5 and actors[key].position[0]<rail.x-.64: prior_clear[key]=true
 	watching=true
 	RenderingServer.frame_post_draw.connect(watch_gate)
 	if skipped: await unassisted()
@@ -199,12 +215,12 @@ func route():
 		check(replies.size()==1 and echo_played,"only the warning's last words return once from outside the gate")
 		check(helper_error<.018,"the rescued woman's wrists reach both sides of the second handle")
 	check(twin_seen,"both the second band and the same face are in view when locking the gate")
-	print("GATE_VIEW ",errors," runners=",crossings.keys()," max y=",highest," cart clearance=",closest," sounds=",sounds.keys())
+	print("GATE_VIEW ",errors," runners=",crossings.keys()," in checkpoint=",prior_clear.keys()," max y=",highest," cart clearance=",closest," sounds=",sounds.keys())
 	check(c.public.five_day.world.camp.damaged and c.public.five_day.gate_remaining<0,"the double hits the closed gate after the deadline clears")
 	check(errors.size()==3 and errors.values().max()<.02,"both visible wrists follow each moving grip after reaching it")
 	if not skipped:
 		var residents=c.public.five_day.world.actors.keys().filter(func(k): return k.begins_with("camp_flee_"))
-		check(residents.size() in [3,c.five_day.camp.Retreat.STREET.size()] and crossings.size()==residents.size() and highest<.4 and closest>1.,"the whole returning crowd clears the trolley, including three-person legacy saves")
+		check(residents.size() in [3,c.five_day.camp.Retreat.FRONT,c.five_day.camp.Retreat.STREET.size()] and crossings.size()+prior_clear.size()==residents.size() and highest<.4 and closest>1.,"the whole returning crowd clears the trolley, including legacy saves and starts after the first wave")
 	else:
 		var fit=c.five_day.camp.fittings
 		check(c.public.five_day.world.actors.camp_survivor.phase=="left" and fit.rescue.visible and not fit.spill.visible,"after the time cut only the dropped torch remains at the curb")

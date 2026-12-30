@@ -54,7 +54,9 @@ python dev/import_100style.py <解压出的100STYLE目录>
 
 使用 [100STYLE 原始 60 Hz BVH](https://zenodo.org/records/8127870)（Ian Mason，CC BY 4.0）。从 `100STYLE.zip` 取出 Neutral、CrowdAvoidance、Rushed、Angry、Followed 五种风格的 `*_FR.bvh`，保留原文件名。无需全量解包或把素材放入工程。
 
-在独立的 Python 3.10 环境安装 `numpy==1.26.4 scipy==1.15.3`，从工程根目录运行 `python dev/cast/bake_retreat.py <动捕目录>`。输出 `assets/after_hours/escape_*.tres`。裁切帧号、衔接和摆臂在脚本里；[骨架适配](../../scripts/campaign/retreat_take.gd)按每人的静止姿态和实际腿长换算步幅。[街口居民](../../scripts/campaign/east_retreat.gd)由主机沿街移动，[东门汇入的人群](../../scripts/campaign/east_arrivals.gd)只在该镜头按行进距离采样，不参与门锁判定。
+在独立的 Python 3.10 环境安装 `numpy==1.26.4 scipy==1.15.3`，从工程根目录运行 `python dev/cast/bake_retreat.py <动捕目录>`。输出 `assets/after_hours/escape_*.tres`。每个跑步循环采样 32 帧。脚本把触地点对到 1/4 和 3/4 周期，延长步幅，支撑期固定脚尖，腾空期按重心弧线收腿；回摆时手腕避开外套。[骨架适配](../../scripts/campaign/retreat_take.gd)用实际腿长换算每个人的步幅，按走过的距离推进动作和落脚声。
+
+[街口居民](../../scripts/campaign/east_retreat.gd)由主机分两拨移动：前 12 人从店门跑过，后 6 人在镜头切走后跟上。[镜头内的 42 名群演](../../scripts/campaign/east_arrivals.gd)按弧长采样，在低机位用已出画的 14 人换装补进远处，切到东门时重新排位，不进入存档、寻路或门锁判定。统一验收用 `dev/qa_last_supper.gd` 看三处人流和过窗速度，`dev/qa_east_gate.gd` 查居民过门时与推车的距离。
 
 ## 标定与数据
 

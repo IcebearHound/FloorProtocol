@@ -6,7 +6,9 @@ var joints=[]
 var time=-1.
 
 func bind(names: Dictionary):
-	joints=[names.Spine2,names.Neck,names.Head]
+	# Pivot the ribs about the waist so the trailing hand clears the hip
+	# even at the sharpest part of a shoulder check.
+	joints=[names.Spine,names.Neck,names.Head]
 	active=false
 
 func sample(age: float):
