@@ -4471,8 +4471,16 @@ func select_phone_navigation_task(task_id: String) -> bool:
 	if not check(not task.is_empty() and c.State.FiveDay.available(c.public,task),"requested navigation task is actually available: "+task_id): return false
 	var target=c.five_day.physical_key(str(task.station)); var recommended=c.handbook.destination()
 	var available=c.State.FiveDay.tasks(c.public).filter(func(row): return row.station not in c.five_day.phone.STATIONS)
-	print("PHONE_NAVIGATION_SELECTION ",JSON.stringify({"recommended":recommended,"requested":target,"available":available.map(func(row):return c.five_day.physical_key(str(row.station)))}))
-	if not check(available.any(func(row):return c.five_day.physical_key(str(row.station))==recommended),"current-task map recommendation names a real available physical task"): return false
+	var jobs=available.map(func(row):return c.five_day.physical_key(str(row.station)))
+	print("PHONE_NAVIGATION_SELECTION ",JSON.stringify({"recommended":recommended,"requested":target,"available":jobs}))
+	# The console task leads to a required socket until the cameras are fitted.
+	# Check the actual assignment and live mounting point, not a camera_ prefix alone.
+	if recommended.begins_with("camera_"):
+		var watch=c.five_day.preparation.surveillance
+		var site=recommended.trim_prefix("camera_")
+		if not check("five_camera_console" in jobs and c.handbook.unscoped_destination()=="five_camera_console" and watch.installing(),"current task assigns a camera installation"): return false
+		if not check(site in watch.required() and not c.public.cameras.has(site) and is_instance_valid(c.targets.get(recommended)),"map leads to an unfilled socket assigned to the current team"): return false
+	elif not check(recommended in jobs,"current-task map recommendation names a real available physical task"): return false
 	if recommended==target: return true
 	# Parallel-work recommendations depend on current position and prior local
 	# focus. Select the requested work through its real task card when needed.
