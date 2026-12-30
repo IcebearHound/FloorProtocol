@@ -29,14 +29,14 @@ func fit(riser: Node3D):
 	pan=MeshInstance3D.new()
 	pan.mesh=disc; pan.material_override=film
 	pan.position=DRAIN
-	pan.cast_shadow=GeometryInstance3D.SHADOW_CASTING_OFF
+	pan.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	riser.add_child(pan)
 	bead=MeshInstance3D.new()
 	var drop=SphereMesh.new()
 	drop.height=.061; drop.radius=.013
 	drop.radial_segments=10; drop.rings=5
 	bead.mesh=drop; bead.material_override=film
-	bead.cast_shadow=GeometryInstance3D.SHADOW_CASTING_OFF
+	bead.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	riser.add_child(bead)
 	# The second trickle crosses the air at head height. One small batch
 	# with an intermittent meniscus rather than a continuous glowing line.
@@ -55,7 +55,7 @@ func fit(riser: Node3D):
 	thread.name="Backwater"
 	thread.multimesh=beads
 	thread.material_override=water
-	thread.cast_shadow=GeometryInstance3D.SHADOW_CASTING_OFF
+	thread.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	thread.visibility_range_end=13.
 	thread.hide()
 	riser.get_parent().add_child(thread)
