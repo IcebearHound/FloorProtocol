@@ -76,6 +76,39 @@ func piece(mesh: Mesh,offset: float) -> PackedScene:
 	visual.free()
 	return packed
 
+func archive_checks(failures: Array):
+	var cache=preload("res://scripts/campaign/room_view_cache.gd").new()
+	var path="user://qa-room-views-%d-%d.cache"%[OS.get_process_id(),Time.get_ticks_usec()]
+	cache.device=["engine","commit","forward_plus","vulkan","vendor","gpu","driver1"]
+	var key=cache.signature("street1",[1,{"filter":1,"ao":2}])
+	if not cache.commit(key,4,path): failures.append("Write isolated room archive"); return
+	var next=cache.get_script().new()
+	next.device=cache.device.duplicate()
+	next.entries=cache.read_entries(path)
+	if next.required_views(key): failures.append("No disk reuse without a driver cache")
+	next.started_with_pso=true
+	if next.required_views(next.signature("street1",[1,{"ao":2,"filter":1}]))!=4: failures.append("Reopened cache must match identical settings")
+	if next.required_views(next.signature("street2",[1,{"filter":1,"ao":2}])) or next.required_views(next.signature("street1",[1,{"filter":0,"ao":2}])):
+		failures.append("Rebaked assets and changed filters need a new sweep")
+	next.device[-1]="driver2"
+	if next.required_views(next.signature("street1",[1,{"filter":1,"ao":2}])): failures.append("Driver change accepted an old sweep")
+	var sweep=preload("res://scripts/campaign/room_view_cache.gd").Sweep.new()
+	sweep.begin(4,[0,0,0,0],0)
+	var first_skip=0
+	for i in range(1,9):
+		if sweep.observe(i,[0,0,0,3],0): first_skip=i; break
+	if first_skip!=4: failures.append("Specializations require two quiet probes and the prior busy pair")
+	for change in [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,0]]:
+		sweep=preload("res://scripts/campaign/room_view_cache.gd").Sweep.new()
+		sweep.begin(2,[0,0,0,0],0)
+		for i in range(1,9):
+			if sweep.observe(i,change,1 if i==1 and change==[0,0,0,0] else 0):
+				failures.append("Blocking compile or pressure must retain all remaining draws"); break
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	file.store_string("{"); file.close()
+	if not cache.read_entries(path).is_empty() or cache.has_pso(path): failures.append("Truncated local cache must be cold")
+	DirAccess.remove_absolute(path)
+
 func queue_checks(failures: Array):
 	var index=preload("res://scripts/campaign/startup_scene_data.gd").new()
 	index.pages=PackedStringArray(["a","b","c","d"])
@@ -115,6 +148,22 @@ func page_checks(failures: Array):
 	var large=writer.SHARED_VERTICES_PER_PAGE/2+1
 	if writer.page_layout([piece(points(large),1.),piece(points(large),2.)]).size()!=2:
 		failures.append("Unique large primary meshes must share the same vertex budget")
+	var combined=Node3D.new()
+	var first_mesh=points(large)
+	for geometry in [mesh,first_mesh]:
+		var part=MeshInstance3D.new()
+		part.mesh=geometry; combined.add_child(part); part.owner=combined
+	var packed=PackedScene.new()
+	packed.pack(combined); combined.free()
+	if writer.page_layout([packed,piece(points(large),3.)]).size()!=2:
+		failures.append("A folded subtree cannot hide a large secondary mesh from the upload budget")
+	var costs={}
+	var instances=MultiMesh.new()
+	instances.transform_format=MultiMesh.TRANSFORM_3D; instances.use_colors=true
+	instances.mesh=first_mesh; instances.instance_count=10
+	writer.upload_cost([instances,instances,first_mesh],costs)
+	if costs.size()!=2 or costs[instances]!=Vector2i(0,640) or costs[first_mesh]!=Vector2i(large,0):
+		failures.append("Mesh and instance buffers should be charged once per physical page")
 	var slots=writer.page_layout([a,b,c])
 	if slots.size()!=1 or slots[0]!=PackedInt32Array([0,2,1]):
 		failures.append("Only identical mesh references should be paged together")
@@ -206,6 +255,7 @@ func inventory_checks(failures: Array):
 
 func run():
 	var failures=[]; var count=0
+	archive_checks(failures)
 	inventory_checks(failures)
 	geometry_checks(failures)
 	sharing_checks(failures)

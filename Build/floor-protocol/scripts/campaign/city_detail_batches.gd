@@ -67,25 +67,74 @@ static func variant(original: MultiMesh,mesh: Mesh,data: PackedFloat32Array) -> 
 	result.buffer=data
 	return result
 
-static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
-	if loading and ticket!=loading.generation: return false
-	if map.get_meta("layout_revision","")!="huaiyin-v6" or not map.has_meta("native_city_rows") or map.has_meta("city_detail_batches"): return true
-	var root=map.get_node_or_null("Backdrop/ContinuousNeighborhood")
-	if not root: return true
-	var rows={}; var groups={}
-	for row in map.get_meta("native_city_rows"): rows[row[0]]=row
+static func families(root: Node3D) -> Dictionary:
+	var groups={}
 	for node in root.get_children():
 		if not node is MultiMeshInstance3D or not node.has_meta("spatial_chunk_source"): continue
 		var path=node.get_meta("spatial_chunk_source")
 		if not groups.has(path): groups[path]=[]
 		groups[path].append(node)
+	return groups
+
+static func walkup_sheet(source: MultiMeshInstance3D) -> String:
+	var old=source.multimesh.mesh.surface_get_material(0)
+	if not old or not old.next_pass is ShaderMaterial: return ""
+	var atlas=old.next_pass.get_shader_parameter("alpha_texture")
+	if not atlas or not atlas.resource_path.ends_with("_houses.png"): return ""
+	return atlas.resource_path
+
+static func walkup_cell(original: MultiMesh,shape: ArrayMesh) -> MultiMesh:
+	var cell=variant(original,shape,original.buffer)
+	var bounds=cell.custom_aabb
+	if bounds.has_volume():
+		cell.custom_aabb=AABB(bounds.position-Vector3(1,0,1),bounds.size+Vector3(2,6,2))
+	return cell
+
+# Only the immutable geometry and transforms go into the pages. Keep
+# the hidden atlas master, but never upload the superseded cell buffers.
+static func bake_walkups(map: Node3D) -> int:
+	var root=map.get_node_or_null("Backdrop/ContinuousNeighborhood") as Node3D
+	if not root or map.get_meta("layout_revision","")!="huaiyin-v6": return 0
+	var count=0
+	var groups=families(root)
+	for path in groups:
+		var source=map.get_node_or_null(path) as MultiMeshInstance3D
+		if not source or source.get_parent()!=root or source.has_meta("startup_distance_pair"): continue
+		if not coherent(source,groups[path]) or not Walkups.matches(source): continue
+		var sheet=walkup_sheet(source)
+		if sheet.is_empty(): continue
+		var shape=Walkups.new().build(source)
+		for node in groups[path]:
+			node.multimesh=walkup_cell(node.multimesh,shape)
+			count+=1
+		source.set_meta("startup_walkup",sheet)
+	return count
+
+static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
+	if loading and ticket!=loading.generation: return false
+	if map.get_meta("layout_revision","")!="huaiyin-v6" or not map.has_meta("native_city_rows") or map.has_meta("city_detail_batches"): return true
+	var root=map.get_node_or_null("Backdrop/ContinuousNeighborhood")
+	if not root: return true
+	var rows={}; var groups=families(root)
+	for row in map.get_meta("native_city_rows"): rows[row[0]]=row
 	var reveal=[]; var hide=[]; var changes=[]; var air_groups=[]
-	var flats={}; var facades={}
+	var flats={}; var facades={}; var ready_walls={}
 	var clock=Time.get_ticks_usec()
 	for path in groups:
 		var source=map.get_node_or_null(path) as MultiMeshInstance3D
 		if not source or source.get_parent()!=root or not source.multimesh: continue
 		var cells=groups[path]
+		if source.has_meta("startup_walkup"):
+			# Rain, window lights and origin belong to this map, never the
+			# template held by a different scene or the resource cache.
+			var atlas_key=source.get_meta("startup_walkup")
+			for node in cells:
+				if node.material_override or not node.multimesh or not node.multimesh.mesh: continue
+				var material=node.multimesh.mesh.surface_get_material(0)
+				if not material is ShaderMaterial or material.shader!=Walkups.WALL: continue
+				if not facades.has(atlas_key): facades[atlas_key]=material.duplicate()
+				ready_walls[node]=facades[atlas_key]
+			continue
 		if flat_tile(source.multimesh.mesh):
 			if coherent(source,cells):
 				hide.append_array(cells)
@@ -96,13 +145,11 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 		var shape: ArrayMesh
 		var parts=[]
 		if walkup:
-			var old=source.multimesh.mesh.surface_get_material(0)
-			if not old or not old.next_pass is ShaderMaterial: continue
-			var atlas=old.next_pass.get_shader_parameter("alpha_texture")
-			if not atlas or not atlas.resource_path.ends_with("_houses.png"): continue
+			var sheet=walkup_sheet(source)
+			if sheet.is_empty(): continue
 			shape=Walkups.new().build(source)
 			# Startup pages may own different material objects for the same sheet.
-			facades[atlas.resource_path]=shape.surface_get_material(0)
+			facades[sheet]=shape.surface_get_material(0)
 		else:
 			parts=split_family(source,cells,rows)
 			if parts.is_empty(): continue
@@ -114,11 +161,7 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 			if walkup:
 				# One opaque surface with two index tiers instead of a second
 				# haze draw. Keep the hidden master and all source buffers.
-				var cell=variant(node.multimesh,shape,node.multimesh.buffer)
-				var bounds=cell.custom_aabb
-				if bounds.has_volume():
-					cell.custom_aabb=AABB(bounds.position-Vector3(1,0,1),bounds.size+Vector3(2,6,2))
-				flats[node]=cell
+				flats[node]=walkup_cell(node.multimesh,shape)
 			else:
 				# Both quality presets use the same transforms. Read them only once.
 				var row=rows[node]
@@ -137,6 +180,8 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 	for node in hide: node.hide()
 	for node in reveal: node.show()
 	for node in flats: node.multimesh=flats[node]
+	for node in ready_walls: node.material_override=ready_walls[node]
+	if not ready_walls.is_empty(): map.set_meta("startup_walkup_count",ready_walls.size())
 	if not facades.is_empty(): map.set_meta("walkup_facades",facades)
 	if not air_groups.is_empty(): map.set_meta("city_air_groups",air_groups)
 	map.set_meta("city_detail_batches",true)

@@ -8,7 +8,8 @@ class TestState extends "res://scripts/campaign/campaign_state.gd":
 	func load_game(_path: String="") -> bool: return super.load_game("user://qa-startup-bake.json")
 var package
 var sizes={}
-var locals={}
+var foldable={}
+var folded_roots=0
 var bake_game
 var capture_valid=false
 var frozen_resources={}
@@ -35,7 +36,8 @@ func _initialize():
 	print("STARTUP_BAKE_ENTRY initialized")
 	call_deferred("run")
 func scan(node: Node) -> int:
-	var count=1; var local=false
+	var count=1
+	var simple=node.get_script()==null and node.get_class() in ["Node","Node3D","MeshInstance3D","MultiMeshInstance3D","StaticBody3D","CollisionShape3D","Marker3D"]
 	for property in node.get_property_list():
 		if not int(property.usage)&PROPERTY_USAGE_STORAGE: continue
 		var value=node.get(property.name)
@@ -43,8 +45,10 @@ func scan(node: Node) -> int:
 		# shared instances when partitioning it again, instead of cloning a local
 		# material separately in each chunk or keeping a 27,000-node branch whole.
 		freeze_resources(value,str(node.name)+":"+str(property.name))
-	for child in node.get_children(): count+=scan(child); local=local or locals[child]
-	sizes[node]=count; locals[node]=local
+	for child in node.get_children():
+		count+=scan(child)
+		simple=simple and foldable[child]
+	sizes[node]=count; foldable[node]=simple
 	return count
 func own(node: Node,owner: Node):
 	node.scene_file_path=""
@@ -62,7 +66,7 @@ func freeze_tree(node: Node):
 		if int(property.usage)&PROPERTY_USAGE_STORAGE: freeze_resources(node.get(property.name),str(node.name)+":"+str(property.name))
 	for child in node.get_children(): freeze_tree(child)
 func free_partition_sources():
-	var cleanup=sizes.keys(); sizes.clear(); locals.clear()
+	var cleanup=sizes.keys(); sizes.clear(); foldable.clear()
 	for node in cleanup:
 		if is_instance_valid(node) and not node.get_parent(): node.free()
 func split(node: Node,parent: NodePath,frame: Transform3D=Transform3D.IDENTITY):
@@ -72,9 +76,19 @@ func split(node: Node,parent: NodePath,frame: Transform3D=Transform3D.IDENTITY):
 	if node is MeshInstance3D and node.mesh: center=frame*node.get_aabb().get_center()
 	package.piece_centers.append(center)
 	var children=[]
-	if sizes[node]>preload("res://scripts/campaign/incremental_scene.gd").NATIVE_LIMIT and node.get_script()==null and not locals[node]:
-		children=node.get_children()
-		for child in children: node.remove_child(child)
+	var limit=preload("res://scripts/campaign/incremental_scene.gd").NATIVE_LIMIT
+	if sizes[node]>limit and node.get_script()==null:
+		# A large parent used to be a one-node scene. Keep its leading
+		# complete static subtrees in that same native instantiation, without
+		# changing any path, sibling order, or splitting scripted branches.
+		var left=limit-1
+		for child in node.get_children():
+			if children.is_empty() and foldable[child] and sizes[child]<=left:
+				left-=sizes[child]
+				folded_roots+=1
+			else:
+				children.append(child)
+				node.remove_child(child)
 	package.pieces.append(pack(node)); package.parents.append(parent)
 	for child in children: split(child,NodePath(str(parent)+"/"+str(node.name)),frame)
 func snapshot(node: Node,path: String,out: Dictionary):
@@ -139,8 +153,17 @@ func capture(map: Node3D):
 # authored traversal order, including hinges without a campaign_target.
 func index_bindings(copy: Node3D):
 	var targets: Array[NodePath]=[]
+	var solids: Array[NodePath]=[]
 	for node in copy.find_children("*","Node3D",true,false):
 		if node is Area3D or node.get_meta("hinge",false): targets.append(copy.get_path_to(node))
+		if node.get_class()!=&"StaticBody3D" or node.get_script()!=null or node.collision_layer==0: continue
+		if node.disable_mode!=CollisionObject3D.DISABLE_MODE_REMOVE: continue
+		# Explicitly paused branches, animatable bodies, vehicles with a
+		# script and monitoring areas must keep their authored lifecycle.
+		var cursor=node
+		while cursor!=copy and cursor.process_mode==Node.PROCESS_MODE_INHERIT: cursor=cursor.get_parent()
+		if cursor==copy: solids.append(copy.get_path_to(node))
+	copy.set_meta("startup_solids",solids)
 	copy.set_meta("startup_targets",targets)
 	copy.set_meta("startup_children",copy.get_child_count())
 	var visual=copy.get_node("Buildings/A02")
@@ -152,7 +175,7 @@ func index_bindings(copy: Node3D):
 		if id.begins_with("Light_switch"): panels.append(visual.get_path_to(mesh))
 	visual.set_meta("startup_bulbs",bulbs)
 	visual.set_meta("startup_panels",panels)
-	print("STARTUP_BINDINGS targets=",targets.size()," bulbs=",bulbs.size()," switches=",panels.size()," distance_pairs=",copy.get_meta("startup_city_paths",[]).size())
+	print("STARTUP_BINDINGS solids=",solids.size()," targets=",targets.size()," bulbs=",bulbs.size()," switches=",panels.size()," distance_pairs=",copy.get_meta("startup_city_paths",[]).size())
 
 func partition_copy(copy: Node3D):
 	for path in copy.get_meta("prepared_residents",[]):
@@ -161,6 +184,8 @@ func partition_copy(copy: Node3D):
 	copy.remove_meta("prepared_residents")
 	copy.process_mode=Node.PROCESS_MODE_INHERIT; copy.show()
 	preload("res://scripts/campaign/huaiyin_render_budget.gd").bake_city(copy)
+	var walkups=preload("res://scripts/campaign/city_detail_batches.gd").bake_walkups(copy)
+	print("STARTUP_WALKUP_CELLS ",walkups)
 	index_bindings(copy)
 	package=preload("res://scripts/campaign/startup_scene_data.gd").new()
 	package.source_nodes=scan(copy)
@@ -203,7 +228,7 @@ func partition_copy(copy: Node3D):
 		bake_game.campaign_loading.cancel(); return
 	package.parent_slots=plan
 	capture_valid=true
-	print("STARTUP_BAKE parity_nodes=",expected.size()," parent_slots=",plan.size())
+	print("STARTUP_BAKE parity_nodes=",expected.size()," parent_slots=",plan.size()," folded_roots=",folded_roots)
 	# Detached roots are retained by the tables until serialization is complete.
 	free_partition_sources()
 	print("STARTUP_BAKE static_nodes=",package.source_nodes," pieces=",package.pieces.size())

@@ -68,9 +68,14 @@ var warmed_map_id=0
 var entry_pending=false
 var warmup_draws=0
 var reused_views=0
-# Only a completed sweep in this rendering process is evidence. A driver
-# cache file by itself does not prove that any particular permutation exists.
+# A disk hit still requires real entrance probes and every pair through
+# the last observed compilation. It never marks a map as warmed on its own.
 var completed_profile=[]
+var archive_key=""
+var archive_through=0
+var required_views=0
+var reuse_source="cold"
+var archive_confirmed=false
 var prepared_bulbs=0
 var lifecycle_epoch=0
 var warmup_generation=0
@@ -678,6 +683,8 @@ func reset():
 	dial=Clock.new()
 	environment_signature=[]; circuit_signature=[]; shadow_signature=[]; shadow_order=[]
 	warming=false; warmed_map_id=0; entry_pending=false; warmup_draws=0; reused_views=0; prepared_bulbs=0
+	archive_key=""; reuse_source="cold"; archive_confirmed=false
+	archive_through=0; required_views=0
 
 func _warmup_owned(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int) -> bool:
 	return lifecycle_epoch==epoch and warmup_generation==run_id and c==ctx and is_instance_valid(ctx) and not ctx.is_queued_for_deletion() and ctx.is_inside_tree() and is_instance_valid(tree) and ctx.get_tree()==tree and is_instance_valid(world_map) and not world_map.is_queued_for_deletion() and world_map.is_inside_tree() and ctx.map==world_map and world_map.get_instance_id()==instance_id and map_id==instance_id
@@ -691,12 +698,26 @@ func _warmup_current(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int,
 
 func room_profile(loading,view: SubViewport) -> Array:
 	if not is_instance_valid(view) or not loading is CanvasLayer or not loading.has_method("background_pipelines"): return []
-	if not loading.background_pipelines() or loading.Cache.recording or loading.startup_package_path.is_empty(): return []
+	if not RenderingServer.render_loop_enabled or not loading.background_pipelines() or loading.Cache.recording or loading.startup_package_path.is_empty(): return []
 	var game=loading.game
 	var index=loading.resources.get(loading.startup_package_path)
 	if not is_instance_valid(index): return []
 	return [index.get_instance_id(),game.graphics_quality,game.graphics_detail.duplicate(),
-		game.neighborhood_shadows,view.msaa_3d,view.use_occlusion_culling,fixtures.size()]
+		game.neighborhood_shadows,view.msaa_3d,view.use_occlusion_culling,fixtures.size(),
+		view.screen_space_aa,view.use_taa,view.scaling_3d_mode,view.use_debanding]
+
+func disk_key(loading,profile: Array) -> String:
+	if profile.is_empty() or not loading.Cache.valid: return ""
+	# Slot zero is the live index's ObjectID; never write it to disk.
+	return loading.room_archive.signature(loading.Cache.result.get("view_revision",""),profile.slice(1))
+
+func confirm_entry(loading):
+	# A preloaded map can be cancelled, superseded, or never entered at all.
+	if archive_key.is_empty() or entry_pending or warming or warmed_map_id!=map_id or warmup_draws+reused_views!=8: return
+	if not is_instance_valid(c) or not is_instance_valid(c.map) or c.map.get_instance_id()!=map_id: return
+	archive_confirmed=loading.room_archive.commit(archive_key,archive_through)
+	if "--profile-loading" in OS.get_cmdline_user_args():
+		print("ROOM_ARCHIVE committed=",archive_confirmed)
 
 func pipeline_counts() -> Array:
 	return [Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH),Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE),
@@ -778,11 +799,20 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	var complete=true
 	var drawn=0
 	var profile=room_profile(loading,background_view)
-	var repeat=not profile.is_empty() and profile==completed_profile and int(RenderingServer.call("get_pending_mesh_pipelines"))==0
+	var key=disk_key(loading,profile)
+	reuse_source="cold"; required_views=0
+	var sweep=preload("res://scripts/campaign/room_view_cache.gd").Sweep.new()
+	if not profile.is_empty():
+		if profile==completed_profile:
+			reuse_source="process"; required_views=2
+		elif not key.is_empty():
+			required_views=loading.room_archive.required_views(key)
+			if required_views>0: reuse_source="disk"
+		sweep.begin(required_views,pipeline_counts(),int(RenderingServer.call("get_pending_mesh_pipelines")))
+	archive_key=""; archive_confirmed=false; archive_through=0
 	# A cancelled or superseded draw must not certify a later attempt.
 	completed_profile=[]
 	reused_views=0
-	var before=pipeline_counts() if repeat else []
 	for sample in samples:
 		if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(home):
 			complete=false; break
@@ -833,11 +863,12 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 				if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(main_view):
 					complete=false; break
 		if not complete: break
-		# Always present both entrance states. Any compiler activity, changed
-		# settings or queue pressure retains all remaining views under cover.
-		if repeat and drawn==2 and pipeline_counts()==before and int(RenderingServer.call("get_pending_mesh_pipelines"))==0 and profile==room_profile(loading,background_view):
-			reused_views=total_draws-drawn
-			break
+		if not profile.is_empty():
+			if profile!=room_profile(loading,background_view):
+				profile=[] # Changed settings cannot certify either combination.
+			elif sweep.observe(drawn,pipeline_counts(),int(RenderingServer.call("get_pending_mesh_pipelines"))):
+				reused_views=total_draws-drawn
+				break
 	var restore_camera=is_instance_valid(camera) and is_instance_valid(main_view) and main_view.get_camera_3d()==camera
 	# Even stale work owns these two local temporary nodes, never new caches.
 	if is_instance_valid(glyphs): glyphs.free()
@@ -865,9 +896,13 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	if complete and _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
 		entry_pending=stage_gl
 		if not entry_pending: warmed_map_id=instance_id
-		if not profile.is_empty() and drawn+reused_views==8 and profile==room_profile(loading,background_view): completed_profile=profile
+		if not profile.is_empty() and drawn+reused_views==8 and profile==room_profile(loading,background_view):
+			completed_profile=profile
+			# A partial sweep can extend the stored prefix, never shorten it.
+			if drawn==8 or (reuse_source=="disk" and sweep.through>required_views):
+				archive_key=key; archive_through=sweep.through
 		if "--profile-loading" in OS.get_cmdline_user_args():
-			print("ROOM_VIEWS drawn=",drawn," reused=",reused_views," deferred=",entry_pending)
+			print("ROOM_VIEWS drawn=",drawn," reused=",reused_views," deferred=",entry_pending," candidate=",reuse_source," required=",required_views," through=",archive_through)
 	return complete and ticket_current
 
 func operable(key: String) -> bool:

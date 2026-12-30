@@ -69,7 +69,8 @@ func run():
 		await resume_route(loader,saved)
 		if saved=="home" and "--repeat-home" in OS.get_cmdline_user_args() and failures.is_empty():
 			var lighting=game.campaign.home_lighting
-			check(lighting.warmup_draws==8 and lighting.reused_views==0,"first entry presents every light state")
+			var local_hit=lighting.reuse_source=="disk" and loader.room_archive.started_with_pso and lighting.warmup_draws in [2,4,6] and lighting.warmup_draws>=lighting.required_views and lighting.warmup_draws+lighting.reused_views==8
+			check(local_hit or (lighting.warmup_draws==8 and lighting.reused_views==0),"first entry presents every light state unless validated against the local cache")
 			phase="repeat_home"; last_value=-1.
 			game.return_menu()
 			await process_frame
@@ -77,7 +78,7 @@ func run():
 			lighting=game.campaign.home_lighting
 			check(lighting.warmup_draws+lighting.reused_views==8 and lighting.warmed_map_id==lighting.map_id and not lighting.entry_pending,"second home has a complete warmup before control")
 			if lighting.reused_views:
-				check(not loader.startup_package_path.is_empty() and loader.background_pipelines() and lighting.warmup_draws==2,"reuse still draws the two real entrance states")
+				check(not loader.startup_package_path.is_empty() and loader.background_pipelines() and lighting.warmup_draws in [2,4,6] and lighting.warmup_draws>=lighting.required_views,"reuse still draws both entrance states and the required room pairs")
 			print("LOAD_METRICS repeat_home drawn=",lighting.warmup_draws," reused=",lighting.reused_views)
 	report()
 	print("TRAVEL_RESULT ",JSON.stringify(failures))
@@ -93,6 +94,19 @@ func verify_fittings(loader,map: Node3D):
 		var visual=map.get_node("Buildings/A02")
 		check(not visual.get_meta("startup_bulbs",[]).is_empty() and not visual.get_meta("startup_panels",[]).is_empty(),"fixtures have baked paths")
 		check(map.has_meta("startup_city_paths") and map.get_meta("startup_city_paths",[]).size()==map.get_meta("native_city_rows",[]).size(),"distance tiers restored from the street")
+		var walls=map.get_meta("walkup_facades",{}).values()
+		var fitted=0
+		var isolated=true
+		for node in map.get_node("Backdrop/ContinuousNeighborhood").get_children():
+			if not node is MultiMeshInstance3D or not node.material_override or not walls.has(node.material_override): continue
+			fitted+=1
+			if node.material_override==node.multimesh.mesh.surface_get_material(0): isolated=false
+		check(isolated and fitted>0 and fitted==map.get_meta("startup_walkup_count",0),"prebuilt facade cells use map-local window and weather controls")
+		var restored=loader.solid_count>0 and loader.staged_solids.is_empty()
+		for path in map.get_meta("startup_solids",[]):
+			var body=map.get_node_or_null(path)
+			if body is StaticBody3D and body.disable_mode!=CollisionObject3D.DISABLE_MODE_REMOVE: restored=false
+		check(restored,"static colliders registered under cover and normal pause semantics restored")
 	var patterns=index.fitting_patterns
 	check(not index.parent_slots.is_empty() and loader.incremental_scene.native_scenes>=index.parent_slots.size(),"native street replay completed")
 	check(loader.pattern_task<0 and is_same(patterns,loader.fitting_patterns),"prepared street uses the index without a pattern worker")

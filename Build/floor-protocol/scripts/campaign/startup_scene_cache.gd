@@ -50,6 +50,11 @@ static func validate(cache_path: String,result: Dictionary):
 	if not has_pages: result.valid=false; return
 	var data=JSON.parse_string(FileAccess.get_file_as_string(manifest))
 	result.valid=data is Dictionary and int(data.get("version",0))==VERSION
+	if result.valid:
+		# Reuse the bake's own input revision (including material/shader
+		# dependencies), not a per-process resource ID or a save timestamp.
+		var revision=data.get("fingerprint","")
+		if revision is String: result.view_revision=revision
 	if result.valid and OS.has_feature("editor"):
 		# JSON parses numbers as floats; comparing parsed inventory arrays with
 		# integer timestamps always fails. Hash the canonical source inventory.

@@ -383,7 +383,15 @@ func enter(loader,ticket: int,at: int):
 	if "--prepared" in OS.get_cmdline_user_args():
 		print("FIRST_SIGHT live_frames=",drawn," reveal=",fades," covered_ms=",span," lock=",protected)
 		var lighting=c.home_lighting
-		check(lighting.warmed_map_id==lighting.map_id and not lighting.entry_pending and not lighting.warming and lighting.warmup_draws==8,"all eight complete light views precede control")
+		measurements.room_views={"drawn":lighting.warmup_draws,"reused":lighting.reused_views,"candidate":lighting.reuse_source,
+			"required":lighting.required_views,"through":lighting.archive_through,
+			"saved":lighting.archive_confirmed,"startup_pso":loader.room_archive.started_with_pso}
+		measurements.street_solids=loader.solid_count
+		var fresh=lighting.warmup_draws==8 and lighting.reused_views==0
+		var disk=lighting.reuse_source=="disk" and loader.room_archive.started_with_pso and loader.background_pipelines()
+		var verified=disk and lighting.warmup_draws in [2,4,6] and lighting.warmup_draws>=lighting.required_views and lighting.reused_views+lighting.warmup_draws==8
+		check(lighting.warmed_map_id==lighting.map_id and not lighting.entry_pending and not lighting.warming and (fresh or verified),"all eight light views accounted for, cold entry draws every view")
+		check(loader.solid_count>0 and loader.staged_solids.is_empty(),"static registration completed and authored disable modes restored before control")
 		check(measurements.get("shadow_batches",{}).get("prepared_meshes",0)>0,"the live shadow pass consumed the matching street's prepared geometry")
 		check(measurements.get("shadow_batches",{}).get("prepared_batches",0)>0,"the live shadow pass reused complete shadow batches from the street pages")
 		check(shared_visibility and measurements.get("first_visible_primitives",0)>0,"room warmup uses the player's world and occlusion setting before the first full-size view")

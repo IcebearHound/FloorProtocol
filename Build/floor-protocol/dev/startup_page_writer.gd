@@ -9,6 +9,7 @@ const PAGE_SIZE=1536
 # split only the large vertex payloads to bound individual page reads.
 const LARGE_MESH_VERTICES=16*1024
 const SHARED_VERTICES_PER_PAGE=256*1024
+const INSTANCE_BYTES_PER_PAGE=8*1024*1024
 var seen={}
 var directory=""
 var saved=0
@@ -131,6 +132,28 @@ static func append_region(package,cluster: Array,layout: Array[PackedInt32Array]
 		layout.append(slots)
 		package.page_centers.append(center/slots.size())
 
+# Charge all distinct resident geometry in a piece, not just its first
+# mesh. A folded parent, distance pair and shadow may upload different
+# buffers. Counting MultiMesh rows here avoids a GPU readback of .buffer.
+static func upload_cost(value,costs: Dictionary):
+	if value is MultiMesh:
+		if costs.has(value): return
+		var stride=12 if value.transform_format==MultiMesh.TRANSFORM_3D else 8
+		if value.use_colors: stride+=4
+		if value.use_custom_data: stride+=4
+		costs[value]=Vector2i(0,value.instance_count*stride*4)
+		upload_cost(value.mesh,costs)
+	elif value is ArrayMesh:
+		if costs.has(value): return
+		var vertices=0
+		for surface in value.get_surface_count(): vertices+=value.surface_get_array_len(surface)
+		costs[value]=Vector2i(vertices,0)
+		if value.shadow_mesh: upload_cost(value.shadow_mesh,costs)
+	elif value is Array:
+		for item in value: upload_cost(item,costs)
+	elif value is Dictionary:
+		for item in value.values(): upload_cost(item,costs)
+
 static func page_layout(pieces: Array) -> Array[PackedInt32Array]:
 	# A Dictionary preserves first encounter order. Matching by resource
 	# identity (not by name or dimensions) can't merge distinct geometry.
@@ -142,25 +165,28 @@ static func page_layout(pieces: Array) -> Array[PackedInt32Array]:
 		batches[key].append(i)
 	var layout: Array[PackedInt32Array]=[]
 	var slots=PackedInt32Array()
-	var vertices=0
-	for key in batches:
-		var batch=batches[key]
-		var cost=0
-		# A run of unique meshes can be as expensive as repeated assets.
-		# Charge the primary geometry once per identity, not once per copy.
-		if key is ArrayMesh:
-			for surface in key.get_surface_count(): cost+=key.surface_get_array_len(surface)
-		if not slots.is_empty() and (slots.size()+batch.size()>PAGE_SIZE or vertices+cost>SHARED_VERTICES_PER_PAGE):
-			layout.append(slots)
-			slots=PackedInt32Array()
-			vertices=0
+	var charged={}
+	var used=Vector2i.ZERO
+	for batch in batches.values():
 		for i in batch:
-			if slots.size()==PAGE_SIZE:
+			var costs={}
+			upload_cost(pieces[i].get("_bundled").variants,costs)
+			var added=Vector2i.ZERO
+			var alone=Vector2i.ZERO
+			for resource in costs:
+				alone+=costs[resource]
+				if not charged.has(resource): added+=costs[resource]
+			var total=used+added
+			# A single large mesh is indivisible. More references to that
+			# same object add no upload and should not create extra files.
+			if not slots.is_empty() and (slots.size()>=PAGE_SIZE or (added.x>0 and total.x>SHARED_VERTICES_PER_PAGE) or (added.y>0 and total.y>INSTANCE_BYTES_PER_PAGE)):
 				layout.append(slots)
 				slots=PackedInt32Array()
-				vertices=0
+				charged.clear()
+				total=alone
 			slots.append(i)
-		vertices+=cost
+			charged.merge(costs)
+			used=total
 	if not slots.is_empty(): layout.append(slots)
 	return layout
 

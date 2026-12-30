@@ -83,6 +83,18 @@ class PlayerTimingTests(unittest.TestCase):
                 child.communicate(b'\n', timeout=10)
             self.assertEqual(list(player['memory_sample'](peers)), [])
 
+    def test_entry_only_carries_graphics_and_room_coverage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            before = Path(folder).resolve() / 'before'
+            after = before.with_name('after')
+            root = before / 'game' / 'vulkan'
+            root.mkdir(parents=True)
+            files = ['floor-room-views.cache', 'pipelines.forward_plus.gpu.cache']
+            for name in [*files, 'other.cache', 'save.json', 'preferences.cfg']:
+                (root / name).write_text('fixture', encoding='utf8')
+            player['copy_graphics_cache'](before, after)
+            self.assertEqual(sorted(p.name for p in after.rglob('*') if p.is_file()), files)
+
     def test_entry_waits_preserve_order_and_missing_stages(self):
         log = ('BOOT_SERVICE_WAIT_MS 95.75\r\n'
                'MATERIAL_QUEUE count=62 ms=713 stage=home\r\n'

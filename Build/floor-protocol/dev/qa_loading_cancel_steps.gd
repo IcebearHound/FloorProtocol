@@ -131,6 +131,28 @@ func reached(game,phase: String) -> bool:
 			return is_instance_valid(camera) and camera.thermal_scene.prepared and not camera.thermal_scene.entries.is_empty() and loading.prepared_path.is_empty()
 	return false
 
+func check_solid_staging(loading):
+	var street=Node3D.new()
+	street.process_mode=Node.PROCESS_MODE_DISABLED
+	var body=StaticBody3D.new(); body.name="Wall"; street.add_child(body)
+	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); body.add_child(shape)
+	var door=AnimatableBody3D.new(); door.name="Door"; street.add_child(door)
+	var area=Area3D.new(); area.name="Sensor"; street.add_child(area)
+	street.set_meta("startup_solids",[^"Wall",^"Door",^"Sensor",^"Missing"])
+	root.add_child(street)
+	loading.prepared_map=street
+	var space=street.get_world_3d().space
+	check(await loading.register_street_solids(loading.generation) and loading.solid_count==1,"only the static wall registers on the disabled map")
+	check(PhysicsServer3D.body_get_space(body.get_rid())==space and not body.can_process() and not PhysicsServer3D.area_get_space(area.get_rid()).is_valid(),"wall in final space, sensors still asleep")
+	loading.restore_solid_modes()
+	check(not PhysicsServer3D.body_get_space(body.get_rid()).is_valid() and loading.staged_solids.is_empty(),"return to desk removes staged solids")
+	await loading.register_street_solids(loading.generation)
+	street.process_mode=Node.PROCESS_MODE_INHERIT
+	loading.restore_solid_modes()
+	check(body.disable_mode==CollisionObject3D.DISABLE_MODE_REMOVE and PhysicsServer3D.body_get_space(body.get_rid())==space,"entry restores normal policy without detaching the wall")
+	loading.prepared_map=null
+	street.free()
+
 func run():
 	var out=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if out.is_empty() or FileAccess.file_exists("user://campaign-five-day-v2-dev.json"):
@@ -142,6 +164,7 @@ func run():
 	await process_frame; await process_frame
 	game.campaign.model.save_path="user://qa-loading-cancel.json"
 	var loading=game.campaign_loading; Engine.max_fps=60
+	await check_solid_staging(loading)
 	var prepared="--prepared" in OS.get_cmdline_user_args()
 	# Prepared maps already contain the cabinets and render batches. Interrupt
 	# their real replacement: scene pages and a partially bound thermal world.

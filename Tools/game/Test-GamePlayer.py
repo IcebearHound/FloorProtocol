@@ -394,14 +394,16 @@ def copy_graphics_cache(previous, profile):
     count = 0
     for path in previous.rglob('*.cache'):
         relative = path.relative_to(previous)
-        if 'shader_cache' not in relative.parts and not path.match('vulkan/pipelines.*.cache'):
+        room_views = path.match('vulkan/floor-room-views.cache')
+        if 'shader_cache' not in relative.parts and not path.match('vulkan/pipelines.*.cache') and not room_views:
             continue
         if path.resolve() != path or not path.is_file():
             raise ValueError(f'Unexpected cache file: {path}')
         target = profile / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
-        count += 1
+        if not room_views:
+            count += 1
     if not count:
         raise RuntimeError('No graphics cache found after the first entry')
 
@@ -588,6 +590,9 @@ def entry_diagnostics(log, times):
     if queues:
         fields['material_waits'] = [dict(stage=stage or None, peak_pending=int(count), wait_ms=int(ms))
                                     for count, ms, stage in queues]
+    if 'room_views' in times:
+        fields['room_views'] = times['room_views']
+        fields['street_solids'] = times['street_solids']
     shadow = times.get('shadow_batches', {})
     if shadow:
         fields['shadow_batches'] = {k: shadow[k] for k in ('prepared_batches', 'prepared_meshes', 'surface_reads')
@@ -631,6 +636,18 @@ def entry_pair(options, tmp):
     if report['fresh']['startup_pso_mib'] or not report['restart']['startup_pso_mib']:
         print('Expected an empty first PSO cache and a nonempty restart cache')
         return False
+    # A cache hit still has to pass both entrance probes. New compiler
+    # activity legitimately keeps all eight real draws behind the curtain.
+    first = report['fresh'].get('room_views')
+    again = report['restart'].get('room_views')
+    if first is not None or again is not None:
+        if not (first and again and first['candidate'] == 'cold' and first['saved']
+                and (first['drawn'], first['reused']) == (8, 0)
+                and again['startup_pso'] and again['candidate'] == 'disk'
+                and again['required'] == first['through'] and again['drawn'] >= again['required']
+                and (again['drawn'], again['reused']) in ((2, 6), (4, 4), (6, 2), (8, 0))):
+            print('Expected a completed cold sweep and a compatible disk profile on restart')
+            return False
     if report['fresh']['cache'] != report['restart']['cache']:
         print('Prepared scene changed between the two entries')
         return False

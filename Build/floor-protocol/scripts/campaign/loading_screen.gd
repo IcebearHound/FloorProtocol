@@ -15,6 +15,7 @@ var pending_requests={}
 var page_positions={}
 const ScriptBatch=preload("res://scripts/loading_scripts.gd")
 const Cache=preload("res://scripts/campaign/startup_scene_cache.gd")
+var room_archive=preload("res://scripts/campaign/room_view_cache.gd").new()
 const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
 const FLOOR="res://scenes/floor_07.tscn"
 const PLATFORM="res://scenes/metro_platform.tscn"
@@ -312,6 +313,7 @@ func preload_common():
 	# ordered read of shared types, then their two packed scenes. No save
 	# selection, map instances or chapter state belong to this phase.
 	Cache.begin_check()
+	if background_pipelines() and not Cache.recording: room_archive.open_device()
 	var paths=Runtime.SHARED.duplicate()
 	if ResourceLoader.exists(FLOOR): paths.append(FLOOR)
 	paths.append(PLATFORM)
@@ -1064,6 +1066,14 @@ func first_sight(ticket: int):
 	for page in papers:
 		if is_instance_valid(page): page.hide()
 	if ticket!=generation: return
+	# The real shadow atlas, first held item and rain may have submitted
+	# new work after the offscreen probe. Keep the curtain opaque until
+	# the renderer has finished those mesh and surface requests too.
+	if background_pipelines():
+		await drain_materials(ticket,"first_sight")
+		if ticket!=generation or game.quitting: return
+		if not plate.transferring and game.campaign.active and game.campaign.map_kind=="home":
+			game.campaign.home_lighting.confirm_entry(self)
 	var openness=0.
 	var reveal=.32 if plate.transferring else .18
 	if is_instance_valid(arrival_film): reveal=.82
@@ -1107,10 +1117,50 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	# Shared room packets, headless hosts, direct boots and the offline
 	# material collector still need a complete facility before the roster.
 	var home_only=not restoring_facility and plate.destination=="home" and game.phase=="menu" and game.startup_preparation_allowed() and RenderingServer.render_loop_enabled and not Cache.recording
+	if home_only and not await register_street_solids(ticket): return false
 	if not await bind_floor(ticket,home_only): return false
 	caption.text="交接钥匙" if plate.destination=="home" else "同步人员与任务"
 	progress.value=99
 	return true
+
+# Normally enabling a disabled map puts all its collision objects in the
+# space during the synchronous roster transaction. Only stage static bodies,
+# under the claimed curtain and in the final world. No scripts or areas run.
+var staged_solids: Array[StaticBody3D]=[]
+var solid_count=0
+func register_street_solids(ticket: int) -> bool:
+	solid_count=0
+	if not is_instance_valid(prepared_map) or not prepared_map.has_meta("startup_solids"): return ticket==generation
+	var root=prepared_map
+	var started=Time.get_ticks_usec()
+	var slice_start=started
+	var slices=0
+	for path in root.get_meta("startup_solids"):
+		var body=root.get_node_or_null(path) as StaticBody3D
+		if not body or body.get_class()!=&"StaticBody3D" or body.get_script()!=null or body.collision_layer==0: continue
+		if body.process_mode!=Node.PROCESS_MODE_INHERIT or body.disable_mode!=CollisionObject3D.DISABLE_MODE_REMOVE: continue
+		if body.can_process() or body.is_queued_for_deletion(): continue
+		body.disable_mode=CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		staged_solids.append(body)
+		if Time.get_ticks_usec()-slice_start>=4000:
+			slices+=1
+			await get_tree().process_frame
+			if ticket!=generation or not is_instance_valid(root) or root!=prepared_map: return false
+			slice_start=Time.get_ticks_usec()
+	solid_count=staged_solids.size()
+	if solid_count:
+		await get_tree().physics_frame
+		if ticket!=generation or not is_instance_valid(root) or root!=prepared_map: return false
+	if "--profile-loading" in OS.get_cmdline_user_args():
+		print("STREET_SOLIDS registered=",solid_count," yielded=",slices," ms=",(Time.get_ticks_usec()-started)/1000.)
+	return ticket==generation
+
+func restore_solid_modes():
+	# On success the root is already enabled, so setting the old policy
+	# back leaves the same bodies in space. Back/Cancel instead removes them.
+	for body in staged_solids:
+		if is_instance_valid(body): body.disable_mode=CollisionObject3D.DISABLE_MODE_REMOVE
+	staged_solids.clear()
 
 func finish_intake_floor(ticket: int) -> bool:
 	var own_view=not is_instance_valid(staging_view)
@@ -1781,6 +1831,7 @@ func take_map(path: String) -> Node3D:
 	var result=prepared_map; prepared_map=null; prepared_path=""
 	relocate_prepared_map(result)
 	result.show(); result.process_mode=Node.PROCESS_MODE_INHERIT
+	restore_solid_modes()
 	if result.has_meta("startup_deferred_skeletons"): restore_prepared_signals(result)
 	return result
 
@@ -1808,6 +1859,7 @@ func discard_map():
 	prepared_path=""
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func finish(playing: bool,keep_prepared: bool=false):
+	restore_solid_modes()
 	facility_slice=""
 	retire_arrival()
 	if is_instance_valid(panel): panel.modulate.a=1.
