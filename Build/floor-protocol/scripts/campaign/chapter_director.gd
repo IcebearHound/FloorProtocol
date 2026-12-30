@@ -1450,7 +1450,8 @@ func perform(id: int,action: String,value: String,station: String):
 		preload("res://scripts/campaign/walking_recovery.gd").request(self,id)
 		return
 	if fence_vault.sessions.has(id) and action not in ["retry","save","menu","pause_vote"]: return
-	if rides.riders.has(id) and action not in ["ride_park","retry","save","menu","pause_vote","leave"]: return
+	if rides.riders.has(id) and action not in ["ride_park","retry","save","menu","pause_vote","leave"]:
+		if not rides.phone_request(id,action,value,station): return
 	if action=="drone":
 		if enabled: aircraft.transact(id,value,station)
 		return

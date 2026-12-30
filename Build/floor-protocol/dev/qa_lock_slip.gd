@@ -9,6 +9,12 @@ func inspect_slip(label:String):
 
 func route():
 	await step(42)
+	if current_endpoint()=="D2-04":
+		var feed=c.services.notifications
+		if not check(feed.toast_page=="call" and feed.toast.title.text=="周师傅" and is_instance_valid(feed.toast.find_child("ContactAvatar",true,false)),"the known caller has his contact photo"): return
+		await capture_endpoint("zhou-incoming")
+		key(KEY_BACKSPACE); key(KEY_BACKSPACE,false); await step(10)
+		check(feed.shelved and feed.toast_page!="call" and feed.waiting=="D2-04/call" and not c.public.five_day.done.has("call"),"silence the card without declining or answering")
 	# Tab temporarily borrows the hands from a heavy pack. Use the
 	# belt's empty-hand action first so the locked phone can stay out.
 	if p.inventory.equipped not in ["phone","none"]:

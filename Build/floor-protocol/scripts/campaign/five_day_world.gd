@@ -939,7 +939,7 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_line":
 		var actor=c.game.players.get(id)
 		if station!="phone" or value.count(":")!=1 or not is_instance_valid(actor): return
-		if actor.hidden or actor.downed or actor.captured or actor.traversing or actor.monitor or actor.lift_riding: return
+		if not c.phone_power.can_operate(id) or actor.captured or actor.monitor or actor.lift_riding: return
 		var battery=c.phone_power.ensure(id)
 		if battery.is_empty() or c.phone_power.docked(id): return
 		var denial=Rules.Tape.restore(c.model,battery,value.get_slice(":",0),value.get_slice(":",1))
@@ -1031,8 +1031,7 @@ func transact(id: int,action: String,value: String,station: String):
 		if action!="five_act" or station!="hospital_phone" or value!="D3-02/extension/06": return
 	var who=request_context(id,station)
 	if action in ["five_phone","five_network_view","five_sms_read","five_intrusion_confirm","five_group_confirm"] and station in phone.STATIONS:
-		var player=c.game.players.get(id)
-		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing or float(c.phone_power.state(id).get("level",100))<=0: return
+		if not c.phone_power.can_operate(id) or c.phone_power.level_for(id)<=0: return
 		who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")}
 	if who.is_empty(): task_refusal(id,action,event,task,attempt,"请到现场，在无遮挡的操作位置继续。"); return
 	if action=="five_phone" and value==alley.ONSITE and station=="phone":

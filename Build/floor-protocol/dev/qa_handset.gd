@@ -56,15 +56,33 @@ func route():
 	if not check(current_endpoint()=="D1-04" and c.public.five_day.done.is_empty(),"undecided D1-04 telephone checkpoint"): return
 	await step(40)
 	if not check(c.services.notifications.ring_count>0 and game.sound.samples.has("handset"),"a real incoming call sounds the local ringtone"): return
+	var feed=c.services.notifications
+	if not check(feed.toast_page=="call" and feed.toast_sender=="D1-04/incoming" and feed.toast.is_visible_in_tree(),"incoming call owns the upper-right card"): return
+	check(feed.toast.title.text=="陌生来电" and feed.toast_preview.text=="未存入通讯录" and not is_instance_valid(feed.toast.find_child("ContactAvatar",true,false)),"no identity or incident before the answer")
+	check(p.has_meta(&"phone_ring_ms") and feed.toast.hint.text.begins_with("Tab"),"same ring cues the local motor and the phone shortcut")
+	await capture_endpoint("incoming-banner")
+	# Re-create the HUD with a message in flight. The original contact key
+	# must survive the interruption without replaying a ring on each tick.
+	feed.clear_toast()
+	feed.show_toast("值守短信","收到。","messages","社区值守 · 通讯录","npc:社区值守 · 通讯录")
+	feed.ring(c)
+	if not check(feed.toast_page=="call" and not feed.pending.is_empty() and feed.pending.front()[4]=="npc:社区值守 · 通讯录","live call takes priority without losing the SMS destination"): return
+	feed.pending.pop_front()
+	var rings=feed.ring_count
+	feed.ring(c)
+	check(feed.ring_count==rings,"rebuilding the card cannot stack audible rings")
 	var file=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").get_basename()
 	if not file.is_empty(): game.sound.samples.handset.save_to_wav(file+"-ring.wav")
 	key(KEY_TAB); key(KEY_TAB,false); await step(5)
 	if not await ready_phone(): return
 	await step(28); await process_frame
 	if not check(c.handbook.page=="home" and is_instance_valid(face()) and face().ringing and face().incident.is_empty(),"home offers the unidentified caller without leaking the reference"): return
+	check(feed.toast_page!="call" and feed.shelved and c.public.five_day.world.get("community_call",{}).get("phase","idle")=="idle","opening the receiver silences the card without answering")
 	await capture_endpoint("ringing")
 	key(KEY_E); key(KEY_E,false); await step(6)
 	if not check(c.handbook.page=="call" and c.public.five_day.world.community_call.phase=="incoming","E answers on home without opening a report"): return
+	await step(6)
+	check(feed.waiting.is_empty() and feed.toast_page!="call","answering retires the lock slip and the card")
 	if not await converse("incoming"): return
 	await step(45)
 	var call=c.public.five_day.world.community_call

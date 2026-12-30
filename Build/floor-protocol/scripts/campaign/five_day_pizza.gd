@@ -4,6 +4,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## avatar/camera use the booth pose; no collision teleport into native furniture.
 const BINDINGS={"pizza_table":"five_pizza_table","pizza_counter":"five_pizza_counter","pizza_window":"five_pizza_window"}
 const MEAL_SECONDS=7.0
+const CALLER="小满披萨 · 原登记电话"
 const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 var _world: WeakRef
 var w:
@@ -60,7 +61,7 @@ func initialize(event: String):
 	if event!="D3-03": return
 	c.model.data.five_day.world["pizza"]={"active":false,"elapsed":0.0,"seats":{},"eaten":false,"packed":false,"initiator":0}
 	w.set_door("pizza_entry_0",true); w.set_door("pizza_entry_1",true)
-	c.model.record_dialogue("小满披萨 · 原登记电话","今天我请客。靠窗那桌给你们留着呢，趁热来。明天就歇了。",0)
+	c.model.record_dialogue(CALLER,"今天我请客。靠窗那桌给你们留着呢，趁热来。明天就歇了。",0)
 
 func inside(p) -> bool:
 	var at=Space.legacy(c,"B06",p.global_position-c.ORIGIN)

@@ -307,8 +307,7 @@ func launch(model,row: Dictionary) -> String:
 	mirror_checkpoint(model)
 	return "已用原通讯录预约 "+row.number+"。请在门内核对面单、实物与站点记录；开门本身不会自动签收。"
 func phone_allowed(id: int) -> bool:
-	var p=c.game.players.get(id)
-	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and c.phone_power.online(id)
+	return c.phone_power.can_operate(id) and c.phone_power.online(id)
 func reachable(id: int,key: String) -> bool:
 	var p=c.game.players.get(id); var target=c.targets.get(key)
 	var reach=2.2 if key in [PICKUP,PACKAGE,RUSH] else c.Reach.RANGE

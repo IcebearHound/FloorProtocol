@@ -126,9 +126,9 @@ func complete(id: int,key: String,ask=false):
 	w.commit()
 
 func request(id: int,key: String):
-	var c=w.c; var p=c.game.players.get(id)
-	if not c.game.authority or c.paused or c.failure or not is_instance_valid(p) or p.downed or p.hidden or p.traversing or c.phone_power.level_for(id)<=0: return
-	if c.phone_power.docked(id) or p.captured: return
+	var c=w.c
+	if not c.game.authority or c.paused or c.failure or not c.phone_power.can_operate(id) or c.phone_power.level_for(id)<=0: return
+	if c.phone_power.docked(id) or c.game.players[id].captured: return
 	if key.begins_with("echo:"):
 		Trace.save_trace(w,id,key.trim_prefix("echo:"))
 		return

@@ -30,11 +30,13 @@ func drill():
 	feed.pending.clear()
 	feed.primed=true
 	var unread=feed.unread()
-	feed.push("qa:two","给我回电话",FIRST,"messages","张阿姨")
+	feed.push("qa:two","给我回电话",FIRST,"messages","张阿姨",true,"npc:张阿姨")
 	feed.next_toast_at=0
 	feed.advance_pending()
 	await settle_banner()
 	if not expect_lines(2): return
+	check(feed.toast.title.text=="张阿姨" and feed.toast.find_child("NotificationSource",true,false).text.begins_with("巨信"),"sender and source appear separately")
+	check(is_instance_valid(feed.toast.find_child("ContactAvatar",true,false)) and is_instance_valid(feed.toast.find_child("NotificationSourceLogo",true,false)),"conversation has a portrait and app badge")
 	check(feed.toast_preview.text==FIRST and feed.toast_until-feed.toast_started>=3500,"complete two-line text with reading time")
 	var hint=feed.toast.find_child("OpenPhoneNotificationHint",true,false)
 	check(hint.text.begins_with("Tab"),"keyboard way in")

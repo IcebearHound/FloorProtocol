@@ -28,7 +28,7 @@ func prepare(chapter):
 
 func present(rec: Dictionary):
 	vehicle=rec.v; passenger=rec.seat==1
-	visible=not c.game.ui_block and c.game.pointer.gameplay() and c.actions.talking.is_empty()
+	visible=not c.game.ui_block and c.modal_key!="handbook" and c.game.pointer.gameplay() and c.actions.talking.is_empty()
 	if not visible: return
 	# No need to rebuild the 33 ticks and shape every caption while
 	# cruising straight. Stop prompts still change at the exact metre.
@@ -82,10 +82,10 @@ func _draw():
 	var needle=mid+Vector2(m.tilt*176,0)
 	draw_circle(needle,7,ink,true,-1,true)
 	draw_circle(needle,3,INK,true,-1,true)
-	var keys="W/S 行驶    A/D 转向    Shift 加速    空格 刹车    E 下车"
-	if passenger: keys="鼠标环顾    ·    E 请驾驶员靠停并下车"
+	var keys="W/S 行驶  A/D 转向  Shift 加速  空格 刹车  Tab 手机  E 下车"
+	if passenger: keys="鼠标环顾    Tab 手机    E 请驾驶员靠停并下车"
 	if Caps.active:
-		keys="右摇杆环顾   ·   RT 请驾驶员靠停并下车" if passenger else "左摇杆行驶与转向    L3 加速    A 刹车    RT 下车"
+		keys="右摇杆环顾    LB 手机    RT 请驾驶员靠停并下车" if passenger else "左摇杆行驶与转向   L3 加速   A 刹车   LB 手机   RT 下车"
 	caption(base+Vector2(95,76),keys,DIM,15,423)
 
 # WorldMarkers owns steering. Keep the fare and the stop action with

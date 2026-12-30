@@ -375,9 +375,9 @@ func open(page: String,sound: bool=true):
 	if c.phone_power.level()<=0 and page not in ["home","inventory","fridge"] and not paper_map: page="home"
 	if c.active and c.actions.mandatory() and not c.failure: return
 	if c.panel.visible and (is_instance_valid(c.wardrobe.cabinets.rig(c.modal_key)) or c.Layout.base_key(c.modal_key)=="fridge"): c.close_panel()
-	# Opening a phone app really equips the handset, so the selected hotbar
-	# slot and the first-person/world equipment follow the same state.
-	if page not in ["inventory","fridge"] and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!="phone":
+	# The rider rig owns both hands until dismount. Use the screen without
+	# replacing the item to be restored when the player steps off.
+	if page not in ["inventory","fridge"] and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!="phone" and not c.rides.riders.has(c.game.local_player.peer_id):
 		if c.active:
 			var p=c.game.local_player
 			var held=p.inventory.equipped

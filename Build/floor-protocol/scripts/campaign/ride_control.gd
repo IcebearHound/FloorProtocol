@@ -274,10 +274,27 @@ func drop(id: int,forced: bool) -> bool:
 	v.display(false)
 	return true
 
+## A seat counts as traversal for world interactions, not for the player's
+## own handset. Never let a delivery pickup or a physical task through here.
+func phone_request(id: int,action: String,value: String,station: String) -> bool:
+	if not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0: return false
+	match action:
+		"five_phone": return station in ["phone","phone_shop","phone_map"]
+		"five_call_skip","five_sms_read","five_network_view","five_phone_intro","five_line": return station=="phone"
+		"five_delivery":
+			var verb=value.get_slice(":",0)
+			return (station=="phone_shop" and verb in ["add","remove","checkout","express"]) or (station=="phone" and verb in ["dispatch","cancel","callback"])
+		"phone_buy","cart_remove","cart_checkout","delivery_send": return true
+	return false
+
 func input(event: InputEvent) -> bool:
 	if not is_instance_valid(c.game.local_player) or c.game.ui_block or not c.game.pointer.gameplay() or c.paused or c.failure: return false
 	var p=c.game.local_player
 	if riders.has(p.peer_id):
+		# Both input passes must leave Tab to the usual notification/lock
+		# gates. The live phone camera also owns its shutter and mouse look.
+		if c.modal_key=="handbook" or event.is_action("terminal"): return false
+		if c.services.notifications.skip_key(event): return false
 		var rec=riders[p.peer_id]
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 			if not c.game.pointer.input(event): c.game.field_mouse.interact()
@@ -303,7 +320,7 @@ func accept(id: int,epoch: int,generation: int,move: Vector2,sprint: bool,brake:
 	rec.v.command(move,sprint,brake)
 
 func drive(p,rec,dt: float):
-	var interrupted=c.game.ui_block or not c.game.pointer.gameplay() or not c.actions.talking.is_empty()
+	var interrupted=c.game.ui_block or c.modal_key=="handbook" or not c.game.pointer.gameplay() or not c.actions.talking.is_empty()
 	var move=Vector2.ZERO if interrupted else PadMotion.wheel()
 	var braking=interrupted or Input.is_action_pressed("jump")
 	var sprint=not interrupted and Input.is_action_pressed("sprint")

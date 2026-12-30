@@ -66,9 +66,12 @@ func perform(id: int,action: String,value: String,from_owner: bool=false):
 		if not value.is_empty():
 			if c.phone_power.docked(id): return
 			if player.downed or player.hidden or player.captured or player.carrying_cargo(): return
-			if not stowed_items.has(id): stowed_items[id]=player.inventory.equipped
-			if player.inventory.equipped!="phone":
-				player.inventory.equipped="phone"; player.inventory.begin(player,"equip")
+			# The rider's hands remain attached to the vehicle. Publish the
+			# screen state, but do not replace their walking equipment.
+			if not c.rides.riders.has(id):
+				if not stowed_items.has(id): stowed_items[id]=player.inventory.equipped
+				if player.inventory.equipped!="phone":
+					player.inventory.equipped="phone"; player.inventory.begin(player,"equip")
 		elif player.inventory.equipped=="phone" and stowed_items.has(id):
 			var previous=str(stowed_items.get(id,"none"))
 			player.inventory.equipped=previous if player.inventory.available(previous,player) else "none"; player.inventory.begin(player,"equip")

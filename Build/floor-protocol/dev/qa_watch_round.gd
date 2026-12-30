@@ -29,6 +29,28 @@ func approach(actor,v,side: float):
 func tap_e():
 	key(KEY_E); key(KEY_E,false)
 
+func phone_on_ride(v):
+	var feed=c.services.notifications
+	feed.clear_toast(); feed.pending.clear()
+	var held=p.inventory.equipped
+	if v.motor:
+		feed.show_toast("巡线回执","请查看通知中心","notifications","社区值守")
+		await step(18)
+	else:
+		Input.action_press("forward"); await step(12)
+		check(v.motion.speed>0.,"board moving before Tab")
+	key(KEY_TAB); key(KEY_TAB,false); await step(6)
+	if not v.motor: Input.action_release("forward")
+	if not check(c.panel.visible and c.modal_key=="handbook" and game.ui_block,"rider can raise the handset"): return
+	if not await ready_phone(): return
+	await step(40)
+	check(c.handbook.page==("notifications" if v.motor else "home"),"mounted Tab follows the current card or opens Home")
+	check(absf(v.motion.speed)<.01 and v.seats[0]==1 and p.traversing and not v.parking,"phone brakes without parking or giving up the seat")
+	check(p.inventory.equipped==held and not rides.gauge.visible,"hands and chase instruments stay out of the phone")
+	await photo("phone-"+v.key)
+	key(KEY_TAB); key(KEY_TAB,false); await step(16)
+	check(not c.panel.visible and not game.ui_block and rides.riders.has(1) and rides.gauge.visible,"Tab returns to the same driver's controls")
+
 func inspect_pose(actor,seat: int):
 	var e=actor.equipment
 	var mounted=rides.riders.get(actor.peer_id,{})
@@ -58,6 +80,7 @@ func exercise_board():
 	Input.action_press("jump"); await step(36)
 	Input.action_release("jump"); Input.action_release("forward")
 	check(absf(v.motion.speed)<.01 and p.traversing and not c.fence_vault.sessions.has(1),"Space brakes instead of jumping")
+	await phone_on_ride(v)
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); var at=v.frame.origin
 	await step(8)
 	check(c.paused and at==v.frame.origin,"pause freezes riders")
@@ -119,6 +142,7 @@ func exercise_motorcycle():
 	await approach(p,v,1.)
 	tap_e(); await step(32)
 	if not check(v.seats==[1,0] and rides.riders.has(1),"front seat reserved for the driver: "+c.notice.text): return
+	await phone_on_ride(v)
 	await photo("solo",1.26,-.14)
 	inspect_pose(p,0)
 	game.roster[2]=game.roster[1].duplicate(true); game.roster[2].name="搭乘验收"; game.roster[2].role=1

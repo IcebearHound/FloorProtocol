@@ -375,6 +375,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 				var inspect=smoothstep(0.,1.,player.study.phase)
 				pos+=Vector3(.045,-.112,.006)*inspect
 				angle+=Vector3(-.17,0.,-.12)*inspect
+				if model.visible and is_instance_valid(chapter) and chapter.enabled:
+					var buzz=chapter.services.notifications.vibration()
+					pos.x+=.0025*buzz
+					angle.z+=.018*buzz
 			# The close-up fits the hand. Keep the physical scanner and QR
 			# corners in the full-size world rig unchanged.
 			model.transform=Transform3D(Basis.from_euler(angle).scaled(Vector3.ONE*.75),pos+shift+lower)

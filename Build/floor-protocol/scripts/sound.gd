@@ -277,8 +277,8 @@ func effect(key: String,volume: float=-15,pitch: float=1.0,cut_on: Signal=Signal
 				finish_effect_voice(p)
 		cut_on.connect(cut,CONNECT_ONE_SHOT)
 
-func handset_ring():
-	effect("handset",-14)
+func handset_ring(cut_on: Signal=Signal()):
+	effect("handset",-14,1.,cut_on)
 
 func skill_check_sound(kind: String):
 	skill_check_cue.emit(kind)

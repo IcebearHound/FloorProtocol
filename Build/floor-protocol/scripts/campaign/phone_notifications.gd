@@ -2,13 +2,16 @@ extends RefCounted
 const Passbook=preload("res://scripts/campaign/phone_passbook.gd")
 const Records=preload("res://scripts/campaign/record_index.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
-const Caps=preload("res://scripts/pad_caps.gd")
+const Banner=preload("res://scripts/campaign/phone_banner.gd")
+const Receiver=preload("res://scripts/campaign/handset_call.gd")
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 const OPTIONAL_RIDES=["D1-05/watch_light","D2-03/watch_power"]
 const TOAST_MSEC=2800
 const TOAST_GAP_MSEC=600
-const ENTER_SECONDS=.14
+const ENTER_SECONDS=.21
 const EXIT_SECONDS=.12
+const RING_INTERVAL=4700
+signal silence_ring
 var services
 var entries=[]
 # Session-scoped peer IDs must never reopen another player’s private chat after reconnecting.
@@ -18,7 +21,7 @@ var expanded_notice=""
 var seen={}
 var balance=0
 var primed=false
-var toast: PanelContainer
+var toast: Banner
 var toast_until=0
 var toast_started=0
 var toast_tween: Tween
@@ -26,8 +29,7 @@ var toast_fading=false
 var toast_sender=""
 var toast_person=""
 var toast_page=""
-var toast_messages=[]
-var toast_title: Label
+var toast_row=[]
 var toast_preview: Label
 var toast_skip: Button
 var serial=0
@@ -39,6 +41,7 @@ var ring_event=""
 var waiting=""
 var ring_count=0
 var ring_next=0
+var shelved=false
 # Keep the record and its captured photograph, but let the voice give away
 # the answer. A fact can be available before the corresponding audio starts.
 const FIELD_RECORDS=[
@@ -51,14 +54,15 @@ const CALL_FACTS=["exchange_carbon","exchange_101","five_repair_callback","five_
 func reset():
 	inbox_filter="全部"; expanded_notice=""; entries.clear(); live_threads.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
 	next_toast_at=0
-	waiting=""; ring_event=""; ring_count=0; ring_next=0
+	waiting=""; ring_event=""; ring_count=0; ring_next=0; shelved=false
 	clear_toast()
 func clear_toast():
+	if toast_page in ["call","voicemail"]: silence_ring.emit()
 	if toast_tween and toast_tween.is_valid(): toast_tween.kill()
 	toast_tween=null; toast_fading=false
-	if is_instance_valid(toast): toast.queue_free()
+	if is_instance_valid(toast): toast.hide(); toast.queue_free()
 	toast=null; toast_until=0; toast_started=0
-	toast_sender=""; toast_person=""; toast_page=""; toast_messages.clear(); toast_title=null; toast_preview=null; toast_skip=null
+	toast_sender=""; toast_person=""; toast_page=""; toast_row=[]; toast_preview=null; toast_skip=null
 
 func reading_scene() -> bool:
 	var c=services.c
@@ -85,6 +89,7 @@ func advance_pending():
 func skip_toast() -> bool:
 	if not is_instance_valid(toast): return false
 	# Dismiss only the preview, retaining unread entries and their full content.
+	if toast_page=="call": shelved=true
 	clear_toast()
 	next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
 	advance_pending(); return true
@@ -97,10 +102,15 @@ func dialogue_started(entry: Dictionary):
 	# screen. Its Backspace prompt owns this line, even in co-op. Keep
 	# the full entry in the phone, never another preview of the caption.
 	# Return a just-arrived SMS or evidence slip to the ordinary queue.
-	if is_instance_valid(toast):
-		if not toast_fading and toast_page!="dialogue" and not toast_messages.is_empty() and Time.get_ticks_msec()-toast_started<1200:
-			pending.push_front([toast_person,toast_messages.back(),toast_page,toast_person,toast_sender])
-		clear_toast()
+	interrupt_preview(Time.get_ticks_msec()-toast_started<1200)
+
+func interrupt_preview(resume: bool):
+	if not is_instance_valid(toast): return
+	# Preserve the original thread/receipt key and unabridged sender.
+	# A live receiver is rebuilt from the story, never replayed by the queue.
+	if resume and not toast_fading and toast_page not in ["call","voicemail","dialogue"]:
+		pending.push_front(toast_row)
+	clear_toast()
 
 static func skip_key(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo or event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return false
@@ -138,7 +148,14 @@ func quick_open_input(event: InputEvent) -> bool:
 
 func open_toast() -> bool:
 	if not is_instance_valid(toast) or toast_fading: return false
-	if not open_notification(toast_page,toast_person,toast_sender): return false
+	var destination=toast_page
+	if toast_page=="call":
+		# Home owns the real E/receiver action on both days. A glance or
+		# a PIN challenge must never answer a call on the player's behalf.
+		if incoming_call(services.c)!=toast_sender: clear_toast(); return false
+		destination="home"
+	elif toast_page=="voicemail": destination="dialogue"
+	if not open_notification(destination,toast_person,toast_sender): return false
 	dismiss_toast(); return true
 
 func new_toast_tween() -> Tween:
@@ -148,17 +165,19 @@ func new_toast_tween() -> Tween:
 	return toast_tween
 func dismiss_toast():
 	if not is_instance_valid(toast) or toast_fading: return
+	if toast_page=="call": shelved=true
+	if toast_page in ["call","voicemail"]: silence_ring.emit()
 	toast_fading=true; toast.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if is_instance_valid(toast_skip): toast_skip.disabled=true
 	var banner=toast; var animation=new_toast_tween()
 	animation.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	animation.tween_property(banner,"modulate:a",0.0,EXIT_SECONDS)
+	animation.parallel().tween_property(banner,"position:y",banner.position.y-8.,EXIT_SECONDS)
 	animation.tween_callback(func():
 		if toast!=banner: return
-		toast=null; toast_tween=null; toast_fading=false
-		toast_sender=""; toast_person=""; toast_page=""; toast_messages.clear(); toast_title=null; toast_preview=null; toast_skip=null
+		toast_tween=null; clear_toast()
 		next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
-		banner.queue_free())
+	)
 func sender_key(person: String,identity: String="") -> String:
 	return identity if not identity.is_empty() else person.get_slice(" · ",0).strip_edges()
 func push(key: String,title: String,body: String,page: String,person: String="社区值守",banner: bool=true,identity: String=""):
@@ -175,7 +194,7 @@ func push(key: String,title: String,body: String,page: String,person: String="�
 			pending=pending.filter(func(row): return row[2]!="wallet")
 			if toast_page=="wallet" and not toast_fading and is_instance_valid(toast):
 				toast_sender=sender_key(person,identity)
-				toast_messages=[body]
+				toast_row=[title,body,page,person,identity]
 				update_toast_copy()
 				dirty=true
 				return
@@ -201,23 +220,49 @@ func init():
 		if data is Dictionary and data.get("entries") is Array and data.get("seen") is Dictionary: entries=data.entries; seen=data.seen
 	balance=services.c.social.cents()
 	observe(); primed=true
-func ring(c):
-	waiting=""
+func incoming_call(c) -> String:
 	var f=c.public.get("five_day",{})
 	var event=f.get("event","")
-	if event!=ring_event: ring_count=0; ring_next=0; ring_event=event
-	if event not in ["D1-04","D2-04"]: return
-	if c.failure or c.paused or not c.game.pointer.focused or not c.active or c.life_view.sleeping: return
-	if not c.phone_power.voice_online() or c.phone_power.preference("quiet") or c.phone_power.docked(): return
+	if event not in ["D1-04","D2-04"]: return ""
 	var target="incoming" if event=="D1-04" else "call"
-	if event=="D1-04" and f.get("world",{}).get("community_call",{}).get("phase","idle")!="idle": return
-	if not c.State.FiveDay.tasks(c.public,"phone").any(func(task): return task.id==target): return
-	# The receiver stays on the lock screen until the call is handled.
-	# Only the first two audible rings should interrupt the room.
-	waiting=event+"/"+target
+	if event=="D1-04" and f.get("world",{}).get("community_call",{}).get("phase","idle")!="idle": return ""
+	if not c.State.FiveDay.tasks(c.public,"phone").any(func(task): return task.id==target): return ""
+	return event+"/"+target
+
+func alerts_enabled(c) -> bool:
+	if not c.active or c.failure or c.paused or c.life_view.sleeping or not c.game.pointer.focused: return false
+	if c.game.campaign_loading.busy or c.game.campaign_loading.foreground_claimed: return false
+	return c.phone_power.carried() and c.phone_power.voice_online() and not c.phone_power.preference("quiet")
+
+func ring(c):
+	var incoming=incoming_call(c)
+	if incoming!=ring_event:
+		if toast_page=="call": clear_toast()
+		ring_event=incoming; ring_count=0; ring_next=0; shelved=false
+	waiting=incoming if not incoming.is_empty() and alerts_enabled(c) else ""
+	if toast_page=="voicemail" and not alerts_enabled(c): clear_toast()
+	if waiting.is_empty() or shelved or reading_scene() or not c.ui.visible or (c.panel.visible and c.handbook.page in ["setup","lock"]):
+		if toast_page=="call" and not toast_fading: clear_toast()
+		return
+	if toast_page!="call":
+		interrupt_preview(true)
+		var contact=Receiver.CONTACTS[waiting]
+		show_toast(contact[0],contact[1],"call",contact[0],waiting)
+	# Two rings, one card. After it recedes, the physical lock screen and
+	# the receiver on Home still show the call until somebody answers.
 	if ring_count>=2 or Time.get_ticks_msec()<ring_next: return
-	c.game.sound.handset_ring()
-	ring_count+=1; ring_next=Time.get_ticks_msec()+4700
+	ring_count+=1; ring_next=Time.get_ticks_msec()+RING_INTERVAL
+	ring_pulse()
+
+func ring_pulse():
+	var game=services.c.game
+	toast.pulse()
+	silence_ring.emit()
+	game.sound.handset_ring(silence_ring)
+	if is_instance_valid(game.local_player): game.local_player.set_meta(&"phone_ring_ms",Time.get_ticks_msec())
+
+func vibration() -> float:
+	return toast.vibration if is_instance_valid(toast) and not toast_fading else 0.
 
 func observe():
 	var c=services.c; var d=c.public
@@ -282,7 +327,13 @@ func observe():
 		var actor=c.game.roster.get(int(line.get("actor",1)),{}).get("name","队友")
 		# History can arrive several utterances ahead of the audible caption queue.
 		# Once audible, that line has a single presentation in the scene.
-		push("dialogue:"+str(line.get("id",index)),str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
+		var key="dialogue:"+str(line.get("id",index))
+		# The pizzeria leaves a recorded invitation, not an answerable task.
+		# Offer the saved message once, never when restoring the log.
+		if primed and not seen.has(key) and d.get("five_day",{}).get("event","")=="D3-03" and line.speaker==c.five_day.pizza.CALLER and alerts_enabled(c):
+			interrupt_preview(true)
+			pending.push_front(["电话留言",str(line.text),"voicemail",str(line.speaker),key])
+		push(key,str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
 	observe_sms(d.get("five_day",{}).get("messages",[]))
 	# A fresh message can arrive in the very snapshot that starts a chase.
 	# Keep it unread, not queued for a belated interruption on escape.
@@ -416,89 +467,78 @@ func read_receipt(row: Dictionary):
 	if toast_page=="wallet" and toast_sender==key: dismiss_toast()
 
 func update_toast_copy():
-	if not is_instance_valid(toast) or not is_instance_valid(toast_preview): return
-	toast_title.text=toast_person+(" · %s 条"%toast_messages.size() if toast_messages.size()>1 else "")
-	# Show the latest message; a burst must not turn the overlay into a chat log.
-	var last=str(toast_messages.back())
-	toast_preview.text=last if toast_page=="wallet" else last.replace("\n"," ").left(180)
-	# Read the preview without racing the next banner. Longer threads
-	# stay in the phone; never queue a whole paragraph over the sight.
-	toast_until=Time.get_ticks_msec()+TOAST_MSEC+clampi(toast_preview.text.length()-17,0,31)*80
-	fit_toast.call_deferred()
+	var title=str(toast_row[0])
+	var body=str(toast_row[1])
+	var headline=toast_person if toast_page in ["messages","call","voicemail","dialogue"] else title
+	if toast_page=="evidence": headline=title.trim_prefix("新证据 · ")
+	if toast_person=="槐荫配送": headline=title
+	toast.title.text=headline
+	toast_preview.text=body if toast_page=="wallet" else body.replace("\n"," ").left(180)
+	if body.is_empty(): toast_preview.text=title
+	var duration=TOAST_MSEC+clampi(toast_preview.text.length()-17,0,31)*80
+	toast_until=Time.get_ticks_msec()+(RING_INTERVAL*2 if toast_page=="call" else duration)
+	toast.fit_preview.call_deferred()
 	toast.reset_size.call_deferred()
-	toast.tooltip_text=toast_person+"\n"+"\n".join(toast_messages)
+	toast.tooltip_text=headline+"\n"+body
+	toast.accessibility_name=toast.tooltip_text
 
 func show_toast(title: String,body: String,page: String,person: String,identity: String=""):
 	var c=services.c
 	if c.phone_power.level()<=0 or c.phone_power.preference("quiet"): return
 	if is_instance_valid(toast):
 		pending.append([title,body,page,person,identity]); return
-	toast_sender=sender_key(person,identity); toast_person=Textbox.display_name(person.get_slice(" · ",0).strip_edges()); toast_page=page; toast_messages=[body if not body.is_empty() else title]
-	toast=PanelContainer.new(); toast.name="PhoneNotificationBanner"
-	preload("res://scripts/campaign/phone_glass_theme.gd").apply_notification(toast,12); c.panel.get_parent().add_child(toast)
-	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); toast.grow_horizontal=Control.GROW_DIRECTION_BEGIN; toast.grow_vertical=Control.GROW_DIRECTION_END
-	if not toast.get_parent().resized.is_connected(layout_toast): toast.get_parent().resized.connect(layout_toast)
-	layout_toast()
-	toast.modulate.a=0
-	toast.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND; toast.tooltip_text=title+"\n"+body
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",10); toast.add_child(row)
-	var portrait=add_source_icon(row,page,person,identity,32)
-	if is_instance_valid(portrait): portrait.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	var content=VBoxContainer.new(); content.add_theme_constant_override("separation",4); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(content)
-	var header=HBoxContainer.new(); header.add_theme_constant_override("separation",8); content.add_child(header)
-	var apps=c.handbook.phone.apps; toast_title=apps.text(header,toast_person,17)
-	toast_title.autowrap_mode=TextServer.AUTOWRAP_OFF; toast_title.clip_text=true; toast_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	toast_skip=Button.new(); toast_skip.name="SkipPhoneNotification"; toast_skip.tooltip_text="只收起这条预览，通知仍会保留。"
-	toast_skip.add_theme_font_size_override("font_size",13); toast_skip.custom_minimum_size=Vector2(76,26); toast_skip.focus_mode=Control.FOCUS_NONE; header.add_child(toast_skip)
+	var voice=page in ["call","voicemail"]
+	if voice and not alerts_enabled(c): return
+	toast_row=[title,body,page,person,identity]
+	toast_sender=sender_key(person,identity); toast_person=Textbox.display_name(person.get_slice(" · ",0).strip_edges()); toast_page=page
+	toast=Banner.new()
+	var app="phone" if voice else source_app(page,person)
+	toast.build(c.handbook.phone,app,toast_person,identity,page=="call")
+	toast_preview=toast.preview; toast_skip=toast.skip
 	toast_skip.pressed.connect(skip_toast)
-	toast_preview=apps.text(content,"",16,apps.INK); toast_preview.max_lines_visible=3; toast_preview.clip_text=true; toast_preview.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; toast_preview.custom_minimum_size.y=20
-	toast_preview.resized.connect(fit_toast)
-	var hint=apps.text(content,"",14,apps.MUTED); hint.name="OpenPhoneNotificationHint"; hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	Caps.watch(notification_keys)
-	notification_keys()
+	var finder=c.handbook.phone.camera_app.finder
+	var host=finder.get_parent() if is_instance_valid(finder) else c.panel.get_parent()
+	host.add_child(toast)
+	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	toast.grow_horizontal=Control.GROW_DIRECTION_BEGIN; toast.grow_vertical=Control.GROW_DIRECTION_END
+	place_banner(host)
+	toast_started=Time.get_ticks_msec()
 	update_toast_copy()
-	for child in toast.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	toast_skip.mouse_filter=Control.MOUSE_FILTER_STOP
 	toast.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not toast_fading:
 			open_toast())
 	var animation=new_toast_tween(); animation.set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	toast.modulate.a=0
 	animation.tween_property(toast,"modulate:a",1.0,ENTER_SECONDS)
-	toast_started=Time.get_ticks_msec()
-	c.game.sound.ui("notify",&"wallet" if page=="wallet" else &"")
-
-func notification_keys():
-	if not is_instance_valid(toast) or not is_instance_valid(toast_skip): return
-	var hint=toast.find_child("OpenPhoneNotificationHint",true,false)
-	if not hint: return
-	hint.text=Caps.label("Tab")+"  打开"
-	toast_skip.text="收起" if Caps.active else "退格  收起"
+	animation.tween_property(toast,"position:y",toast.position.y,ENTER_SECONDS).from(toast.position.y-14.)
+	if page=="voicemail": ring_pulse()
+	elif not voice: c.game.sound.ui("notify",&"wallet" if page=="wallet" else &"")
 
 func facility_toast_layout() -> bool:
 	var g=services.c.game
 	return is_instance_valid(g.guidance) and g.guidance.campaign_facility()
 
+func place_banner(host: Control):
+	if not is_instance_valid(toast): return
+	if toast.get_parent()!=host: toast.reparent(host,false)
+	if not host.resized.is_connected(layout_toast): host.resized.connect(layout_toast)
+	layout_toast()
+
 func layout_toast():
 	if not is_instance_valid(toast): return
 	var parent=toast.get_parent()
-	var width=minf(360,maxf(200,parent.size.x-32))
+	var width=minf(380,maxf(200,parent.size.x-32))
 	toast.custom_minimum_size=Vector2(width,0)
 	# The base HUD clock and emergency row extend through logical y98.
 	var top=16.0
-	if facility_toast_layout():
+	if parent!=services.c.panel.get_parent():
+		top=88. # Below the viewfinder's status and close button.
+	elif facility_toast_layout():
 		var hud_scale_y=parent.get_viewport_rect().size.y/services.c.game.hud.canvas.size.y
 		top=106.0*maxf(1.0,hud_scale_y)
 	toast.offset_right=-16; toast.offset_left=-16-width; toast.offset_top=top; toast.offset_bottom=top
 	toast.reset_size()
 
-func fit_toast():
-	if not is_instance_valid(toast) or not is_instance_valid(toast_preview): return
-	var lines=clampi(toast_preview.get_line_count(),1,3)
-	# With clipping, omitting the interline advance makes Godot replace
-	# the entire second line with an ellipsis even though its space is reserved.
-	var height=lines*toast_preview.get_line_height()+(lines-1)*toast_preview.get_theme_constant("line_spacing")+2
-	if not is_equal_approx(toast_preview.custom_minimum_size.y,height):
-		toast_preview.custom_minimum_size.y=height; toast.reset_size()
 func open_notification(page_key: String,person: String,identity: String="") -> bool:
 	var c=services.c
 	if c.actions.mandatory() or c.phone_power.level()<=0 or (c.panel.visible and c.modal_key=="pause"): return false
@@ -524,8 +564,8 @@ func open_notification(page_key: String,person: String,identity: String="") -> b
 	return c.modal_key=="handbook" and c.panel.visible or phone.pickup_page==page_key
 func source_app(page_key: String,person: String) -> String:
 	if person=="槐荫配送": return "shop"
-	if person=="社区值守": return "news"
-	return {"wallet":"juxin","messages":"juxin","spiderbot":"terminal","dialogue":"juxin","evidence":"records"}.get(page_key,page_key if page_key in services.c.handbook.phone.app_icons else "notifications")
+	if page_key=="messages": return "juxin"
+	return {"wallet":"juxin","spiderbot":"terminal","dialogue":"juxin","evidence":"records"}.get(page_key,page_key if page_key in services.c.handbook.phone.app_icons else "notifications")
 func add_source_icon(parent: Control,page_key: String,person: String,identity: String,extent: int) -> Control:
 	if page_key=="dialogue" or identity.begins_with("npc:") or identity.begins_with("peer:"):
 		return preload("res://scripts/campaign/phone_avatar.gd").add(parent,services.c,identity,person,extent)

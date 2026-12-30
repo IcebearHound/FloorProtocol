@@ -35,6 +35,11 @@ func docked(id: int=0) -> bool:
 func dropped(id: int=0) -> bool:
  return state(id).get("on_ground")==("facility" if not c.active else c.map_kind)
 func carried(id: int=0) -> bool: return not docked(id) and not dropped(id)
+func can_operate(id: int) -> bool:
+ var p=c.game.players.get(id)
+ # Vehicle seats share the traversal flag with ladders. Only a real seat
+ # permits handheld use; this grants no access to nearby world objects.
+ return is_instance_valid(p) and not p.downed and not p.hidden and (not p.traversing or c.rides.riders.has(id))
 func can_pickup(id: int=0) -> bool:
  if id==0: id=c.game.multiplayer.get_unique_id()
  var source=str(state(id).get("source",""))

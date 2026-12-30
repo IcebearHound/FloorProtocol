@@ -27,9 +27,8 @@ func note_attack_hit(id: int):
 	if token.length()==64: state().hits[token]=true
 
 func connected(id: int) -> bool:
-	var c=w.c; var p=c.game.players.get(id)
-	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return false
-	return not c.phone_power.docked(id) and c.phone_power.voice_online(id)
+	var power=w.c.phone_power
+	return power.can_operate(id) and power.carried(id) and power.voice_online(id)
 
 func busy(view: Dictionary) -> bool:
 	return view.get("five_day",{}).get("world",{}).get("community_call",{}).get("phase","") in ["incoming","callback"]

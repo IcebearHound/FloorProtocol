@@ -136,6 +136,13 @@ func survival():
 
 func contacts():
 	start()
+	p.set_meta(&"phone_ring_ms",100); step(.016,.5); settle()
+	check(pulses==[[4,Vector3(Rumble.PHONE.x*.5,Rumble.PHONE.y*.5,Rumble.PHONE.z)]],"one scaled pulse for the local ring, not for each displayed frame")
+	p.set_meta(&"phone_ring_ms",200); p.set_meta("community_impact",1); step(); settle()
+	check(pulses.size()==2 and pulses.back()==[4,Rumble.HURT],"an impact owns the motors over a simultaneous call")
+	p.set_meta(&"phone_ring_ms",300); step(.016,0.); settle()
+	check(pulses.size()==2,"muted phone pulse never replays")
+	start()
 	p.set_meta(&"cast_release_ms",500); step(); settle()
 	p.remove_meta(&"cast_release_ms"); step()
 	check(pulses==[[4,Rumble.CAST]],"one light release, never a second cue as the hand falls")

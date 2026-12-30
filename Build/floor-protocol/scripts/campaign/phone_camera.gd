@@ -88,6 +88,7 @@ func page(wants_scan: bool=false):
 	preview=TextureRect.new(); preview.name="LandscapeViewfinder"; preview.texture=view.get_texture(); preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; preview.stretch_mode=TextureRect.STRETCH_SCALE; preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); preview.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(preview)
 	finder=preload("res://scripts/campaign/phone_viewfinder.gd").new()
 	root.add_child(finder); finder.setup(self)
+	phone.c.services.notifications.place_banner(root)
 	saved_flash=ColorRect.new(); saved_flash.color=Color(1,1,1,0); saved_flash.mouse_filter=Control.MOUSE_FILTER_IGNORE; saved_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(saved_flash)
 	resize_sensor(); phone.c.game.pointer.resume_from_ui()
 
@@ -135,6 +136,9 @@ func resize_sensor():
 func input(event: InputEvent) -> bool:
 	if not live: return false
 	var pointer=phone.c.game.pointer
+	var feed=phone.c.services.notifications
+	if feed.skip_preview_input(event): return true
+	if event is InputEventMouse and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and is_instance_valid(feed.toast) and feed.toast.get_global_rect().has_point(event.position): return false
 	# Released mouse clicks on scanner navigation belong to native GUI controls.
 	if scanning and is_instance_valid(scan_ui) and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:
 		if event is InputEventMouseMotion: return false
@@ -164,7 +168,10 @@ func input(event: InputEvent) -> bool:
 		return true
 	if event is InputEventMouseMotion:
 		if pointer.gameplay():
-			phone.c.game.local_player.screen_look(event.screen_relative)
+			var player=phone.c.game.local_player
+			var seat=phone.c.rides.riders.get(player.peer_id)
+			if seat: phone.c.rides.Rider.look(player,seat,event.screen_relative)
+			else: player.screen_look(event.screen_relative)
 		return true
 	return false
 
@@ -367,8 +374,17 @@ func update_camera():
 	camera.cull_mask=(source.cull_mask|4) if front else source.cull_mask
 	if is_instance_valid(selfie_actor): selfie_actor.visible=front or avatar_was_visible
 	if front:
-		var handset=phone.c.social.handsets.get(phone.c.game.local_player.peer_id)
-		if is_instance_valid(handset):
+		var player=phone.c.game.local_player
+		var handset=phone.c.social.handsets.get(player.peer_id)
+		var seat=phone.c.rides.riders.get(player.peer_id)
+		if seat:
+			# Both hands are on the bars. Frame the seated rider instead of
+			# sampling the hidden walking handset at its last world position.
+			var eye=player.global_position+Vector3.UP*(1.46 if seat.v.motor else 1.73)
+			var facing=Basis(Vector3.UP,seat.heading+seat.orbit+PI)*Basis(Vector3.RIGHT,seat.pitch)
+			var gap=phone.c.rides.Rider.clearance(player.get_world_3d().direct_space_state,seat.ray,eye,facing,.92)
+			camera.global_transform=Transform3D(facing,eye+facing.z*gap)
+		elif is_instance_valid(handset):
 			camera.global_transform=handset.front_camera_pose()
 			# Frame the face from the lens, not the forward axis of the wrist.
 			var target=portrait.focus if portrait.focus.is_finite() else source.global_position+Vector3.UP*.012
@@ -423,7 +439,9 @@ func stop():
 		phone.device.dismiss(false); phone.backdrop.hide()
 	scanning=false
 	generation+=1; busy=false; live=false
-	if is_instance_valid(overlay): overlay.queue_free()
+	if is_instance_valid(overlay):
+		phone.c.services.notifications.place_banner(phone.c.panel.get_parent())
+		overlay.queue_free()
 	overlay=null; finder=null; scan_ui=null; preview=null
 	if is_instance_valid(selfie_actor): selfie_actor.visible=avatar_was_visible
 	selfie_actor=null
