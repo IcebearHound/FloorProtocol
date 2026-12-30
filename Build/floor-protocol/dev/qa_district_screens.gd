@@ -58,7 +58,14 @@ func route():
 	p.velocity=Vector3.ZERO
 	p.yaw=PI; p.pitch=0.
 	p.advert.wait=.8
-	await step(148)
-	check(p.advert.active and p.advert.face==host.get_node("GardenSmile/Enamel"),"outbound walk meets first ad just past the front steps")
+	for i in 148:
+		await step()
+		if p.advert.active: break
+	var smile=host.get_node("GardenSmile/Enamel")
+	check(p.advert.active and p.advert.face==smile,"outbound walk meets first ad just past the front steps")
+	check(smile.material_override.get_shader_parameter("cue")>=.87,"smile fully stretched on the first tick")
+	var width=p.advert.CUTS.GardenSmile.crop.z if game.horror_fx else 1.
+	check(is_equal_approx(smile.material_override.get_shader_parameter("contact_crop").z,width),"first frame already at contact scale")
 	await capture_endpoint("first")
-	await step(162)
+	await step(ceili(p.advert.END/DT)+2)
+	check(not p.advert.active,"garden close-up hands back control")

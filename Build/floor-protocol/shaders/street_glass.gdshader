@@ -6,7 +6,7 @@ uniform sampler2D afterprint : source_color, filter_linear_mipmap_anisotropic, r
 uniform vec4 crop; // xy: position on press sheet, zw: panel size
 uniform int print_id = -1;
 uniform float backlight = 0.55;
-uniform float cue = -1.0; // negative: unattended; otherwise seconds since the relay clicked
+uniform float cue = -1.0; // negative: unattended; otherwise time on the print's shutter
 uniform vec3 contact_crop = vec3(0.0,0.0,1.0);
 
 // The type stays registered while the face pushes through the glass.
@@ -15,8 +15,11 @@ vec2 moving_print(vec2 uv, float t) {
 	if (print_id == 0) center = vec2(0.51, 0.40); // raincoat
 	if (print_id == 3) center = vec2(0.65, 0.30); // lock
 	if (print_id == 7) center = vec2(0.54, 0.36); // parcel
-	float lunge = smoothstep(0.32, 0.93, t) - 0.65 * smoothstep(1.13, 1.78, t);
-	lunge += 0.72 * smoothstep(1.77, 1.96, t);
+	float lunge = 1.0 - 0.65 * smoothstep(1.29, 1.78, t);
+	if (cue < 0.0) {
+		lunge = smoothstep(0.32, 0.93, t) - 0.65 * smoothstep(1.13, 1.78, t);
+		lunge += 0.72 * smoothstep(1.77, 1.96, t);
+	}
 	if (print_id == 2 || print_id == 5) {
 		// Each pupil searches the street, then both snap to the middle.
 		bool left = uv.x < 0.5;
@@ -80,8 +83,7 @@ void fragment() {
 		color = mix(color, second.rgb, opacity * second.a);
 	}
 	if (print_id >= 0 && backlight > 0.0) {
-		// Stagger the eight unattended shutters. A close-up starts on
-		// the normal ad even when the street was mid-cycle.
+		// Stagger unattended shutters. A close-up cuts straight to the hit.
 		float id = float(print_id);
 		float t = cue < 0.0 ? mod(TIME + id * 3.71, 10.8 + mod(id, 3.0)) : cue;
 		if (t > 0.0 && t < 2.22) {

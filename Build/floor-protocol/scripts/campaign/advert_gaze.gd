@@ -8,23 +8,25 @@ const REACH={
 	"GardenSmile":9.5, "Landing1":6., "NorthRoad":15., "GardenWest":9., "Promenade":9.,
 	"Orange":12., "Parcel":9., "Laundry":9., "Keys":7., "Umbrella":10., "Optician":9.
 }
-const CLICK=.65
-const RELEASE=2.87 # the printing shutter runs for 2.22 s
-const END=3.34
-# Seconds after the relay, centre and width of the crop on the *second*
-# print. Lead the contact by the attack of each recorded prop, not a timer.
+# Enter both shaders on the exposed print, at the first palm strike.
+# The remaining shutter travel runs under the recoil, never before the hit.
+const CONTACT_CUE=1.17
+const SECOND_PALM=.47
+const RELEASE=.70
+const END=1.05
+# Centre and width of the crop on the second print.
 const CUTS={
-	"GardenSmile":{"at":.87,"crop":Vector3(.456,.504,.52),"sound":"lung_teeth","lead":.04,"pitch":1.04},
-	"Landing1":{"at":1.17,"crop":Vector3(.416,.51,.51),"sound":"strike_silk","lead":.16,"pitch":1.08},
-	"NorthRoad":{"at":.69,"crop":Vector3(.592,.448,.35),"sound":"strike_hush","lead":.14,"pitch":1.2},
-	"GardenWest":{"at":.82,"crop":Vector3(.426,.428,.49),"sound":"lung_shutter","lead":.15,"pitch":1.14},
-	"Promenade":{"at":1.06,"crop":Vector3(.453,.487,.51),"sound":"strike_hush","lead":.22,"pitch":.86},
-	"Orange":{"at":.79,"crop":Vector3(.501,.621,.74),"sound":"lung_teeth","lead":.032,"pitch":.86},
-	"Parcel":{"at":.93,"crop":Vector3(.54,.333,.51),"sound":"strike_carbon","lead":.09,"pitch":1.12},
-	"Laundry":{"at":.94,"crop":Vector3(.515,.413,.58),"sound":"strike_guywire","lead":.14,"pitch":1.35},
-	"Keys":{"at":.76,"crop":Vector3(.641,.257,.43),"sound":"strike_pinhole","lead":.44,"pitch":1.05},
-	"Umbrella":{"at":1.03,"crop":Vector3(.52,.442,.48),"sound":"strike_silk","lead":.18,"pitch":.96},
-	"Optician":{"at":.71,"crop":Vector3(.266,.444,.43),"sound":"strike_motor","lead":.12,"pitch":1.14}
+	"GardenSmile":{"crop":Vector3(.456,.504,.52),"sound":"lung_teeth","pitch":1.04},
+	"Landing1":{"crop":Vector3(.416,.51,.51),"sound":"strike_silk","pitch":1.08},
+	"NorthRoad":{"crop":Vector3(.592,.448,.35),"sound":"strike_hush","pitch":1.2},
+	"GardenWest":{"crop":Vector3(.426,.428,.49),"sound":"lung_shutter","pitch":1.14},
+	"Promenade":{"crop":Vector3(.469,.319,.35),"sound":"strike_hush","pitch":.86},
+	"Orange":{"crop":Vector3(.501,.621,.74),"sound":"lung_teeth","pitch":.86},
+	"Parcel":{"crop":Vector3(.54,.333,.51),"sound":"strike_carbon","pitch":1.12},
+	"Laundry":{"crop":Vector3(.515,.432,.58),"sound":"strike_guywire","pitch":1.35},
+	"Keys":{"crop":Vector3(.641,.257,.43),"sound":"strike_pinhole","pitch":1.05},
+	"Umbrella":{"crop":Vector3(.52,.442,.48),"sound":"strike_silk","pitch":.96},
+	"Optician":{"crop":Vector3(.266,.444,.43),"sound":"strike_motor","pitch":1.14}
 }
 const FULL=Vector3(0,0,1)
 var sign_key=""
@@ -73,35 +75,36 @@ func release():
 	sign_key=""
 	wait=18.
 
-# A single short rush, then the print sinks back into its original frame.
-# Only the bedding ad strikes twice, on its two existing palm impressions.
-static func rush(age: float) -> float:
-	return smoothstep(-.09,0.,age)*(1.-.27*smoothstep(.045,.17,age))*(1.-smoothstep(.18,.55,age))
+func strike(p,panel: MeshInstance3D,key: String):
+	active=true
+	face=panel
+	sign_key=key
+	seen[key]=true
+	elapsed=0.
+	var cut=CUTS[key]
+	var sound=p.game.sound
+	sound.effect(cut.sound,-13.,cut.pitch,ended)
+	sound.effect("lung_chest",-10.5,1.08,ended)
+	sound.effect("lung_filament",-16.,.84,ended)
 
 func contact(p,previous: float) -> float:
-	var cut=CUTS[sign_key]
-	var age=elapsed-CLICK-cut.at
-	var before=previous-CLICK-cut.at
+	var cue=CONTACT_CUE+elapsed
+	if sign_key=="Promenade": cue=maxf(cue,1.41) # expose the last row of bathers
+	face.material_override.set_shader_parameter("cue",cue)
 	var sound=p.game.sound
 	# Pull the beds away, not the dialogue, nearby warnings or SFX bus.
-	if age<.06: sound.hold_breath(.78*smoothstep(.08,.61,elapsed))
-	if before < -cut.lead and age >= -cut.lead and age<.09:
-		sound.effect(cut.sound,-13.,cut.pitch,ended)
-	if before < -.035 and age >= -.035 and age<.15:
-		sound.effect("lung_chest",-10.5,1.08,ended)
-		sound.effect("lung_filament",-16.,.84,ended)
-	if before<.26 and age>=.26 and age<.44:
+	if elapsed<.46: sound.hold_breath(.78)
+	if previous<.26 and elapsed>=.26 and elapsed<.44:
 		sound.effect("attack_breath",-16.,.87 if sign_key!="Laundry" else 1.18,ended)
-	var crop: Vector3=cut.crop
-	var weight=rush(age)
-	if sign_key=="Landing1":
-		if before<.44 and age>=.44 and age<.58:
+	var crop: Vector3=CUTS[sign_key].crop
+	var age=elapsed
+	if sign_key=="Landing1" and elapsed>=SECOND_PALM:
+		age-=SECOND_PALM
+		crop.x=.696
+		if previous<SECOND_PALM and age<.11:
 			sound.effect("attack_hit",-10.,.81,ended)
-		# Cross to the second hand while the first impression recedes.
-		var hand=smoothstep(.24,.44,age)
-		crop.x=lerpf(crop.x,.696,hand)
-		weight=maxf(weight*(1.-hand),rush(age-.47))
-	if not p.game.horror_fx: weight=0.
+	# Hold the peak across several render frames; only the recoil eases.
+	var weight=1.-smoothstep(.12,.46,age) if p.game.horror_fx else 0.
 	var window=Vector3(crop.x-crop.z*.5,crop.y-crop.z*.5,crop.z)
 	face.material_override.set_shader_parameter("contact_crop",FULL.lerp(window,weight))
 	return weight if p.game.head_bob else 0.
@@ -123,6 +126,7 @@ func step(p,dt: float):
 	if not p.free_look_presented:
 		if active: release()
 		return
+	var previous=0.
 	if not active:
 		if seen.size()==REACH.size(): return
 		wait-=dt
@@ -137,38 +141,29 @@ func step(p,dt: float):
 			if not box or p.global_position.distance_squared_to(box.global_position)>pow(REACH[key]+1.,2): continue
 			var panel=box.get_node("Enamel")
 			if not visible(p,panel) or not quiet(p): continue
-			active=true
-			face=panel
-			sign_key=key
-			elapsed=0.
+			strike(p,panel,key)
 			break
 		if not active: return
-	elif p.shoulder.applied or not visible(p,face):
-		release(); return
-	var previous=elapsed
-	elapsed+=dt
-	if elapsed>=END:
-		release(); return
+	else:
+		previous=elapsed
+		elapsed+=dt
+		if elapsed>=END or p.shoulder.applied or not visible(p,face):
+			release(); return
 	var eye=p.camera
 	var ray=face.global_position-eye.global_position
 	p.free_look_presented=false
 	var weather=p.game.campaign.five_day.rain.weather
 	weather.wait=maxf(weather.wait,2.)
-	if previous<CLICK and elapsed>=CLICK:
-		seen[sign_key]=true
-		p.game.sound.spatial("switch",face.global_position,-12)
-	face.material_override.set_shader_parameter("cue",maxf(0.,elapsed-CLICK))
 	var pressure=contact(p,previous)
-	var out=smoothstep(RELEASE,END,elapsed)
-	var turn=smoothstep(0.,.46,elapsed)*(1.-out)
-	var zoom=smoothstep(.19,.64,elapsed)*(1.-smoothstep(RELEASE,END-.12,elapsed))
 	base=eye.basis
 	plain=eye.fov
-	framed=base.slerp(Basis.looking_at(p.global_basis.inverse()*ray,Vector3.UP),turn)
+	framed=Basis.looking_at(p.global_basis.inverse()*ray,Vector3.UP)
+	if elapsed>RELEASE: framed=framed.slerp(base,smoothstep(RELEASE,END,elapsed))
 	var span=eye.get_viewport().get_visible_rect().size
 	var height=maxf(face.mesh.size.y,face.mesh.size.x*span.y/span.x)
 	var close=rad_to_deg(2.*atan(.62*height/ray.length()))
-	projected=lerpf(plain,clampf(close,8.,plain),zoom)
-	projected*=1.-.32*pressure
+	projected=clampf(close,8.,plain)*(1.-.48*pressure)
+	if elapsed>RELEASE: projected=lerpf(projected,plain,smoothstep(RELEASE,END-.12,elapsed))
 	eye.basis=framed
 	eye.fov=projected
+	if elapsed==0.: eye.reset_physics_interpolation()

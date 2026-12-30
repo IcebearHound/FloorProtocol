@@ -1,10 +1,9 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Exercise the walking camera, not a second preview viewport.
 func reach_contact(gaze):
-	if not gaze.active: return
-	var target=gaze.CLICK+gaze.CUTS[gaze.sign_key].at
-	for i in 40:
-		if not gaze.active or gaze.elapsed>=target: break
+	# Wait for eligibility only. Inspect the very first tick with camera ownership.
+	for i in 95:
+		if gaze.active: break
 		await step()
 
 func route():
@@ -53,27 +52,30 @@ func route():
 	gaze.wait=.4
 	var record=OS.get_environment("FLOOR_PROTOCOL_AD_PROOFS")=="1"
 	if record: RenderingServer.frame_post_draw.connect(snapshot)
-	await step(43)
+	await reach_contact(gaze)
 	if not check(gaze.active and gaze.face==glass,"soda sign takes the lens"): return
+	var aim=eye.global_position.direction_to(glass.global_position)
+	var impact_fov=eye.fov
+	check(gaze.elapsed==0. and gaze.seen.has("Orange"),"first tick counts as contact")
+	check(-eye.global_basis.z.dot(aim)>.999 and impact_fov<field*.4,"first tick centered and zoomed on actual panel")
+	check(is_equal_approx(art.get_shader_parameter("cue"),gaze.CONTACT_CUE),"shutter open and lunge at peak on entry")
+	var width=gaze.CUTS.Orange.crop.z if game.horror_fx else 1.
+	check(is_equal_approx(art.get_shader_parameter("contact_crop").z,width),"first tick uses full contact crop unless effects are off")
+	check(gaze.ended.get_connections().size()==3,"prop, thump and glass all start on the cut")
 	p.apply_mouse_look(Vector2(720,400))
 	check(Vector2(p.yaw,p.pitch)==pose,"no accumulated look input")
 	var feet=p.position
 	Input.action_press("forward")
-	await step(53)
+	if not record: await capture_endpoint("soda")
+	# Capturing a real frame can advance the player by several ticks.
+	await step(maxi(0,18-roundi(gaze.elapsed/DT)))
 	Input.action_release("forward")
 	check(p.position.distance_to(feet)<.04,"walking input cannot carry the player into the sign")
-	var aim=eye.global_position.direction_to(glass.global_position)
-	check(-eye.global_basis.z.dot(aim)>.999 and eye.fov<field*.4,"close-up centered on actual panel")
-	check(art.get_shader_parameter("cue")>.3,"nightmare impression fully exposed")
-	var held=eye.fov
-	await reach_contact(gaze)
-	check(gaze.active and gaze.ended.get_connections().size()==3,"one prop, one thump and one glass transient at contact")
-	check((art.get_shader_parameter("contact_crop").z<.8)==game.horror_fx,"only the nightmare print pushes through the glass")
-	check((eye.fov<held*.8)==(game.head_bob and game.horror_fx),"lens kick respects motion and effects options")
-	await step(18)
 	check(gaze.ended.get_connections().size()==4,"one close breath follows the hit without retriggering it")
-	if not record: await capture_endpoint("soda")
-	await step(130)
+	await step(12)
+	check(gaze.active and art.get_shader_parameter("contact_crop")==gaze.FULL,"print recedes instead of winding up a second time")
+	check((impact_fov<eye.fov*.8)==(game.head_bob and game.horror_fx),"first-tick lens kick respects motion and effects options")
+	await step(ceili(gaze.END/DT))
 	if record: RenderingServer.frame_post_draw.disconnect(snapshot)
 	check(not gaze.active and eye.basis.is_equal_approx(start) and is_equal_approx(eye.fov,field),"lens and heading returned")
 	check(art.get_shader_parameter("cue")==-1. and gaze.wait>0.,"ambient animation resumed with a cooldown")
@@ -83,11 +85,10 @@ func route():
 	check(not gaze.active,"same passer-by is never seized twice")
 	p.global_position=c.map.to_global(Vector3(-47.,.8,-62.))
 	p.velocity=Vector3.ZERO
-	await step(94)
-	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second close-up at laundry")
 	await reach_contact(gaze)
+	check(gaze.active and gaze.face==host.get_node("Laundry/Enamel"),"independent second close-up at laundry")
 	var hit=game.sound.effect_pool.filter(func(v): return v.playing and v.get_meta("sfx_key","")=="strike_guywire")
-	check(hit.size()==1,"drum glass strains before the hand lands")
+	check(hit.size()==1,"drum glass strikes on the first frame")
 	if not record: await capture_endpoint("drum")
 	c.paused=true
 	await physics_frame; await physics_frame
@@ -104,7 +105,7 @@ func route():
 		p.velocity=Vector3.ZERO
 		p.yaw=atan2(normal.x,normal.z)
 		gaze.wait=.78
-		await step(95)
+		await reach_contact(gaze)
 		check(gaze.active and gaze.face==board,key+" reachable from public side")
 		c.paused=true
 		await physics_frame; await physics_frame

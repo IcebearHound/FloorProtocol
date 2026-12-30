@@ -190,7 +190,7 @@ static func witnessed(c,p) -> String:
 	if air.occupant==p: return "four"
 	if is_instance_valid(c.life_view.dream): return "bedside"
 	if c.dialogue_audio.replay.active: return "picture"
-	if p.advert.active and p.advert.elapsed>=p.advert.CLICK: return "poster"
+	if p.advert.active: return "poster"
 	if w.seventh.night and is_instance_valid(w.seventh.house):
 		if w.seventh.inside(p.global_position): return "seventh"
 		if p.global_position.distance_squared_to(w.seventh.landing())<13.: return "banquet"
