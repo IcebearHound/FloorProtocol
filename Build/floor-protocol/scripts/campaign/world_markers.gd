@@ -103,6 +103,10 @@ func _process(_delta):
 		if key=="five_evac_support" and chapter.game.players.size()>1 and chapter.five_day.evacuation.route.pair.near(chapter.game.local_player):
 			busy=true; key=""
 		var route={} if busy else chapter.handbook.navigation_route()
+		# Give the player a first look without pinning the exact evidence.
+		# A dropped item, explicit route or teammate's pin always wins.
+		if chapter.inquiry.searching() and chapter.inquiry.current(chapter.public) and chapter.handbook.tracked_place.is_empty() and not route.get("pin",false) and not route.has("recover"):
+			key=""; route={}
 		var detour: Dictionary=route.get("detour",{})
 		if route.get("key","")!=key: detour={}
 		var active=false

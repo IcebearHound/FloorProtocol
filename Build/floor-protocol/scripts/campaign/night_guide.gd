@@ -66,7 +66,7 @@ func platform(route,j,p,allowed: bool,dt: float):
 			if wave!=j.wave:
 				wave=int(j.wave); due=time+Line.CHANGE
 			title="07 号门   /   第 %02d 班"%(wave+1)
-			prompt=j.notice if j.notice!="" and time<due and j.delay>0. else "X  放走这班   ·   RT  按没有掌印的一侧" if Motion.active else "Q  放走这班   ·   E  按没有掌印的一侧"
+			prompt=j.notice if j.notice!="" and time<due and j.delay>0. else "X  放走这班   ·   RT  按眼前的开门键" if Motion.active else "Q  放走这班   ·   E  按眼前的开门键"
 			urgent=j.delay>0.
 		else: hide(); return
 	phase="platform"

@@ -56,6 +56,8 @@ func leaves() -> Array:
 
 func insert() -> String:
 	var sides=leaves()
+	# Let the reader ask for a comparison rather than opening on a verdict.
+	if selected_insert.is_empty() and sides.front()=="thread" and sheet().has("inquiry"): return "slip"
 	return selected_insert if selected_insert in sides else sides.front()
 
 func reversible() -> bool:
@@ -273,6 +275,9 @@ func rebuild():
 
 func live_tabs():
 	if jobs.is_empty(): return
+	if job==0 and sheet().get("level",2)<2 and not current().has("side"):
+		var caption="给点提示" if sheet().level==0 else "具体怎么做"
+		tab("inquiry",caption,Rect2(386,589,138,39),send.bind("inquiry",sheet().inquiry))
 	if jobs.size()>1:
 		tab("before","‹",Rect2(397,280,43,36),move_job.bind(-1),false,25)
 		tab("after","›",Rect2(493,280,43,36),move_job.bind(1),false,25)
@@ -442,7 +447,8 @@ func draw_tasks():
 	draw_circle(Vector2(94,353),6.,RED,false,1.8,true)
 	draw_multiline_string(Type.BODY,Vector2(114,361),title,HORIZONTAL_ALIGNMENT_LEFT,415,s,3,TEXT,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
 	var clue=task.get("place","")
-	if task.choice: clue="到场后自己决定，先别急着答应。"
+	if task.choice: clue="到现场决定。"
+	if job==0 and page.get("level",2)==0 and not task.has("side"): clue=""
 	if task.busy: clue="同伴正在办这件事。"
 	elif task.get("placed",false): clue=task.label+"    /    落在地上，沿路找回"
 	elif task.label!="": clue=task.label+("    /    已随身带好" if task.have else "    /    未带在身上")

@@ -59,6 +59,11 @@ func drill():
 	check(story.watch.is_empty(),"cannot bypass the light check")
 	if not await book("light warning"): return
 	check(not story.page.buttons.has("listen") and story.page.torch,"lighting feedback precedes the listen button")
+	var initial=c.public.five_day.done.duplicate()
+	if not await action("inquiry"): return
+	check(c.inquiry.level==1 and story.page.current().title==c.goal_text() and "柜台" in c.goal_text(),"notebook shows the next lead in place")
+	if not await action("inquiry"): return
+	check(c.inquiry.level==2 and not story.page.buttons.has("inquiry") and "外套" in story.page.current().title and c.public.five_day.done==initial,"concrete help never takes the coat or changes the route")
 	var target=story.page.current().route
 	if not await action("track"): return
 	check(not c.panel.visible and c.handbook.tracked_place==target and c.handbook.tracked_event=="D2-02","journal tracking uses the walking destination")

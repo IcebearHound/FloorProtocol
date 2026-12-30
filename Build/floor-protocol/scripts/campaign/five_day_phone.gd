@@ -25,6 +25,8 @@ func render(apps,page: String):
 		var ordered=c.task_focus.ordered(c)
 		var focus=str(ordered.front().id) if not ordered.is_empty() else ""
 		var brief=Brief.story(f,focus,c.public.get("evidence",{}))
+		if c.inquiry.current(c.public):
+			brief=[c.inquiry.heading(),c.goal_text()]
 		# Opening the phone mid-call must not reveal the reply first.
 		apps.heading(brief[0],"第 %d 天 · 行动记录"%int(c.public.day))
 		if not c.in_conversation() and not brief[1].is_empty():
@@ -314,6 +316,8 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		task=task.duplicate()
 		task.station=Rules.guide_station(f,task)
 	var words=Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())
+	if c.inquiry.current(c.public) and not compact:
+		words=c.inquiry.source_title(f,task,words)
 	var notes=[]
 	var bonus=Rules.BOUNTIES.get(f.event+"/"+str(task.id),[])
 	if not bonus.is_empty(): notes.append("悬赏 ¥%d"%bonus[1])

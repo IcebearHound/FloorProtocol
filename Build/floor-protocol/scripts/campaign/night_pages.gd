@@ -98,7 +98,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 				"accuse": return "「你到底是谁？」我才问了这一句，\n她就冲了过来。"
 				"excuse": return "我随口推说一会儿再去。\n她倒像是当了真。"
 			if d.has("private_call"): return "听筒里的人还在城西。\n我没敢把电话从耳边拿下来。"
-			if d.has("question") or d.has("pressure"): return "短信说先放我家。见了面，\n她改口让我交给她。"
+			if d.has("question") or d.has("pressure"): return "她叫我去喝茶。我抱着箱子，\n又从头读了一遍她的短信。"
 			if d.has("sms"): return "我把取件码抄在手背上。\n又看了一遍她特地嘱咐的最后一句。"
 		"D1-03":
 			if d.has("open") or not active and b.get("door")=="open":
@@ -117,13 +117,15 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 		"D2-01":
 			if not active and b.get("courier")=="open": return "我以为他是要腾出手来递箱子。\n躲到脚步声消失，我才敢回头看。"
 			if d.has("receive"): return "两台镜头都在。如果昨天就装好了，\n我能看见她是怎么走到门前的。"
+			if active and d.has_all(["label","station"]) and not b.has("courier"):
+				return "我把驿站报的单号记在了手上。\n再抬头，他还举着那只箱子。"
 			if (d.has("label") and d.has("station")) or not active and b.get("courier")=="reject":
 				return "驿站说是灰纸箱。门外那人怀里，\n却是一只贴着速冻披萨面单的保温箱。"
 		"D2-02":
 			if d.has("voice"): return "里面那个人，连我刚才在什么地方\n停了一口气，都学得一模一样。"
 			if d.has("admin"): return "柜台那位也转过头。刚才叫我进去的，\n明明是她的声音。"
 			if d.has("coat"): return "往里面看，门上是 04。\n从里面往外看，也是。"
-			if d.has("cloth"): return "我没告诉过她我叫什么。\n衣领上却一针一线缝好了。"
+			if d.has("cloth"): return "我把帆布搭在手上。\n身后那台机器，什么时候停的？"
 			if d.has("load"): return "「帆布我等机器停了再取。」\n机器太响，我说得格外慢。"
 		"D2-03":
 			if facts.has("five_crew_return"):
@@ -175,6 +177,8 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if b.get("visitors")=="open":
 				if active and not d.has("escape"): return "门闩才拨开，三个人就挤了进来。\n我听见自己的呼吸，太响了。"
 				return "我在心里数到十，又多等了一会儿。\n谁先挤进来的？我居然记不起来了。"
+			if active and d.has("camera") and not b.has("visitors"):
+				return "我把画面停在他们走进镜头的时候。\n登记表上，有一栏写得特别小。"
 			if d.has("camera") or not active and b.get("visitors")=="reject":
 				return "表上填着「同行：无」。录像停下来，\n三个人的脚都落在同一条路上。"
 			if d.has("callback"): return "门外三个人抢着答话。\n社区的回答倒很短。今天不入户。"
@@ -214,8 +218,8 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("back"): return "盖板又合上了。以前听着嫌吵的电流声，\n这会儿还好没关。"
 			if d.has("inspect"): return "白线那边一直不见动静。\n喇叭催得倒急。"
 			if d.has("correction"): return END[id]
-			if d.has("radio"): return "墙上的喇叭催人走，收音机叫人等。\n喇叭要我关掉的，正是这一台。"
-			if d.has("archive"): return "白天说，没检查过的人不能进站台。\n现在又说，连检查都省了。"
+			if d.has("radio"): return "我把收音机挪到喇叭旁边。\n两段话，我分两行记了下来。"
+			if d.has("archive"): return "我把白天那份通告翻到背面，\n记下了刚才的广播。"
 			if d.has("wire"): return "「本批人员」。我在纸上写了个「第」。\n笔尖停在那儿，等他往下念。"
 		"D5-06":
 			if active and d.has("release"): return "手抽出来了。横杆还在颤。\n门闩只差那么一点。"
@@ -424,6 +428,8 @@ static func options(c) -> Array:
 		var reserved=int(f.get("holds",{}).get(task.id,{}).get("actor",0)) not in [0,peer]
 		var route=key if not task.has("group") and not reserved and c.targets.has(key) and c.handbook.task_uses_route_key(task,key) else ""
 		var goal=c.goal_text() if result.is_empty() else Rules.field_action(view,task,peer)
+		if not result.is_empty() and c.inquiry.current(view):
+			goal=c.inquiry.source_title(f,task,goal)
 		var location=""
 		if station in c.five_day.phone.STATIONS:
 			location={"phone":"手机","phone_shop":"手机商店","phone_map":"手机地图","bedroom_monitor":"卧室监控"}.get(station,"")

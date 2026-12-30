@@ -126,6 +126,7 @@ var task_progress_bar: ProgressBar
 var hatch_meter
 var milestone_receipt
 var milestones=preload("res://scripts/campaign/story_milestones.gd").new()
+var inquiry=preload("res://scripts/campaign/field_inquiry.gd").new()
 var task_focus=preload("res://scripts/campaign/task_focus.gd").new()
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 var interaction_indicator: PanelContainer
@@ -316,6 +317,7 @@ func _boot(view: Dictionary):
 	aircraft.c=self; aircraft.reset()
 	fence_vault.reset()
 	milestones.reset()
+	inquiry.reset()
 	game.hud.tasks.clear()
 	task_focus.reset()
 	for p in game.players.values():
@@ -914,6 +916,7 @@ func refresh_objective_hud(delta: float=0.0):
 	instrument.modulate.a=1.-detail_focus
 	crosshair.modulate.a=1.-.84*detail_focus
 	var action=side_goal
+	var investigating=false
 	var bedside=furniture.sleep_status(game.local_player.peer_id) if is_instance_valid(game.local_player) and not public.get("furniture_sessions",{}).is_empty() else ""
 	if not bedside.is_empty():
 		brief=["准备入睡",""]
@@ -932,9 +935,26 @@ func refresh_objective_hud(delta: float=0.0):
 			action=reply[2]
 			side_goal=""; work={}
 		if brief.is_empty():
-			var focus=task_focus.current(self).get("id","") if public.five_day.event in Workflow.WORK_EVENTS else ""
-			brief=FieldBrief.story(public.five_day,focus,public.get("evidence",{}))
-		if action.is_empty(): action=goal_text()
+			var parallel=public.five_day.event in Workflow.WORK_EVENTS
+			var focus=task_focus.current(self).get("id","") if parallel else State.FiveDay.primary(State.FiveDay.available_rows(public)).get("id","")
+			# A listening puzzle can own the soundtrack without owning the
+			# controls (notably the laundry). Only actual speech pauses it.
+			var reading=not objective_hud.visible or paused or failure or game.ui_block or in_conversation() or detail_focus>.1
+			var hold=public.five_day.get("holds",{}).get(focus,{})
+			var working=not hold.is_empty() and not hold.get("released",false) and int(hold.get("actor",0))==game.multiplayer.get_unique_id()
+			var retrieving=is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty()
+			var witness=0
+			if public.five_day.event=="D1-02" and public.five_day.done.has("threshold"):
+				witness=int(public.five_day.get("world",{}).get("invitation",{}).get("observer",0))
+			var assisting=witness!=0 and witness!=game.multiplayer.get_unique_id()
+			if not retrieving and not assisting and not public.five_day.failed:
+				inquiry.tick(public,focus,0. if reading or working else delta,instrument.meters)
+				investigating=not inquiry.key.is_empty()
+			if investigating:
+				brief=[inquiry.heading(),""]
+			else:
+				brief=FieldBrief.story(public.five_day,focus if parallel else "",public.get("evidence",{}))
+		if action.is_empty(): action=goal_text() if investigating else direct_goal()
 	elif public.stage in SafeGuide.STAGES:
 		var step=safe_guidance()
 		# Once aboard, the manifest and the lights in the car take over;
@@ -947,6 +967,7 @@ func refresh_objective_hud(delta: float=0.0):
 		brief=SafeGuide.brief(public,step.key,patient)
 		action=step.text
 	else: brief=["",""]
+	if not investigating: inquiry.reset()
 	field_heading.text=brief[0]
 	field_reason.text=brief[1]
 	# Do not print the answer over the person who is about to give it.
@@ -980,7 +1001,10 @@ func refresh_objective_hud(delta: float=0.0):
 	var can_present=objective_hud.visible and not paused and not failure and not game.ui_block and not scene_has_floor()
 	var wallet=social.wallet_receipt_context() if is_instance_valid(social) else {}
 	var lines=milestones.tick(public,0.0 if paused else delta,can_present,wallet)
-	milestone_receipt.present(lines,milestones)
+	milestone_receipt.present(lines,milestones,can_present)
+	# The porcelain already has a spatial pour. Let it play alone.
+	if milestones.findings.fresh and milestone_receipt.bearing!="threshold" and is_instance_valid(game.local_player) and is_instance_valid(game.sound):
+		game.sound.ui("tab",&"finding")
 
 func visible_completion_receipt() -> Dictionary:
 	if not State.FiveDay.active(public) or paused or failure or public.five_day.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
@@ -2816,6 +2840,10 @@ func safe_guidance() -> Dictionary:
 	return SafeGuide.step(public,peer,inside)
 
 func goal_text() -> String:
+	if inquiry.current(public): return inquiry.line()
+	return direct_goal()
+
+func direct_goal() -> String:
 	if State.FiveDay.active(public):
 		if State.FiveDay.running_home(public.five_day):
 			if is_instance_valid(game.local_player) and five_day.alley.inside(game.local_player) and not public.five_day.world.alley.get("arrived",false):

@@ -14,6 +14,7 @@ const SCENE_ANSWERS=[
 	"D3-02/wheelchair","D3-02/extension","D3-02/visit_note","D3-02/visit_line","D4-01/ask","D4-01/callback","D4-02/route",
 	"D5-01/broadcast","D5-05/wire","D5-05/archive","D5-05/radio","E-01/radio"]
 var previous={}
+var findings=preload("res://scripts/campaign/field_findings.gd").new()
 var text=""
 var remaining=0.0
 var presented=false
@@ -34,6 +35,7 @@ func visible_receipt(view: Dictionary,shown: String) -> Dictionary:
 	return single if shown.get_slice("\n",0)=="✓ "+single.title else {}
 
 func reset():
+	findings.reset()
 	single={}; artwork=""
 	previous={}; text=""; remaining=0.0; presented=false
 	money_text=""; money_remaining=0.0; money_presented=false; wallet_scope={}; wallet_id=0
@@ -115,6 +117,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 		text=""; remaining=0.
 	if remaining<=0. or text.is_empty(): single={}; artwork=""
 	observe_wallet(wallet,rebaseline_wallet)
+	findings.observe(view,previous,snapshot,delta,can_present)
 	previous=snapshot
 	# Hidden receipts still expire; only an unseen, live receipt gets one readable window.
 	if remaining>0 and can_present and not presented:

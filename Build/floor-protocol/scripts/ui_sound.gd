@@ -135,7 +135,7 @@ func play(key: String,group: StringName=&""):
 		zipper=player
 		player.stream=game.sound.samples["bag_"+key]
 		player.volume_db=-15. if key=="open" else -16.
-	elif group==&"settings" and REGISTRY.has(key):
+	elif group in [&"settings",&"finding"] and REGISTRY.has(key):
 		player.stream=REGISTRY[key]
 	else:
 		player.stream=samples[key]

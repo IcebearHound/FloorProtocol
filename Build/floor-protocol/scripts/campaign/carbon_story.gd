@@ -226,7 +226,7 @@ func refresh_book():
 	var f=data.five_day
 	var weather=c.five_day.rain.weather
 	var signal_note=weather.across.caption if is_instance_valid(weather) and is_instance_valid(weather.across) else ""
-	var signature=[state,signal_note,here,lit(p),int(data.get("revision",0)),Pages.live_key(f,sketch_reader),c.goal_text(),c.handbook.tracked_place,
+	var signature=[state,signal_note,here,lit(p),int(data.get("revision",0)),Pages.live_key(f,sketch_reader),c.goal_text(),c.handbook.tracked_place,c.inquiry.key,c.inquiry.level,
 		p.inventory.equipped,pages_minute(),c.phone_power.docked(),c.phone_power.dropped()]
 	if signature!=shown:
 		shown=signature
@@ -235,7 +235,11 @@ func refresh_book():
 		elif Record.place(state)==Record.DOOR and data.flags.get("home_door_open",false): blocked="回到屋里，先关好前门"
 		elif not session().is_empty(): blocked="同伴正在门边听"
 		var slip=Record.page(data,state,blocked)
-		page.bind(Pages.pages(data,signal_note,sketch_reader),Pages.options(c),slip,here,not lit(p),not c.phone_power.docked() and not c.phone_power.dropped())
+		var entries=Pages.pages(data,signal_note,sketch_reader)
+		if c.inquiry.current(data) and not entries.is_empty():
+			entries.back()["inquiry"]=c.inquiry.key
+			entries.back()["level"]=c.inquiry.level
+		page.bind(entries,Pages.options(c),slip,here,not lit(p),not c.phone_power.docked() and not c.phone_power.dropped())
 	if page.waiting and Time.get_ticks_msec()>deadline and state==page.slip.state:
 		page.waiting=false
 		c.message("联单没写上。靠近一些再试。",2.5,"activity")
@@ -252,6 +256,12 @@ func command(verb: String,value: String):
 		"turn":
 			c.game.sound.ui("tab",&"inventory")
 		"tick": c.game.sound.ui("tab")
+		"inquiry":
+			if not can_read() or not c.inquiry.current(c.public) or c.inquiry.key!=value: return
+			if page.sheet().get("level",-1)!=c.inquiry.level or c.inquiry.level>=2: return
+			c.inquiry.advance()
+			c.game.sound.ui("tab",&"inventory")
+			refresh_book()
 		"phone":
 			if not can_read(): return
 			c.close_panel()

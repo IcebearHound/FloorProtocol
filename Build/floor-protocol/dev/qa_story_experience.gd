@@ -144,12 +144,64 @@ func leaving_laundry(chapter,owner: String):
 	check(chapter.objective_hud.visible and "东门" in chapter.objective.text,"the east gate objective appears when the broadcast ends")
 	chapter.dialogue_audio.current={}
 
+func check_inquiry():
+	const Inquiry=preload("res://scripts/campaign/field_inquiry.gd")
+	for example in [
+		["D1-01",["wifi_check","data_pack","repair_sms","ask"],"slip","维修单"],
+		["D2-01",["ask"],"label","面单"],
+		["D3-02",["cargo","trolley","lane","label","wheelchair","door","extension","visit_note"],"visit_line","敲击"],
+		["D4-01",["ask","callback"],"camera","录像"],
+		["D5-05",["wire","archive"],"radio","收音机"],
+		["E-01",["radio","observe","open","steps"],"sign","分流器"]
+	]:
+		var data=view(example[0])
+		for step in example[1]: data.five_day.done[step]=true
+		var original=data.duplicate(true)
+		var reader=Inquiry.new()
+		var partner=Inquiry.new()
+		partner.tick(data,example[2],0.,-1)
+		for i in 35: reader.tick(data,example[2],.25,-1)
+		check(reader.current(data) and reader.level==0 and example[3] not in reader.line(),"no solution marker on arrival: "+example[0])
+		reader.tick(data,example[2],0.,-1)
+		reader.tick(data,example[2],.25,-1)
+		check(reader.level==1 and reader.line()!=partner.line(),"one local source hint: "+example[0])
+		for i in 48: reader.tick(data,example[2],.25,-1)
+		check(reader.level==2 and example[3] in reader.line() and data==original,"concrete help without progress: "+example[0])
+		partner.advance(); partner.advance(); partner.advance()
+		check(partner.level==2 and partner.line()==reader.line(),"manual help matches automatic: "+example[0])
+	var guide=Inquiry.new()
+	var shop=view("D1-05")
+	shop.five_day.world={"actors":{"shop_customer":{"shop_line":3}}}
+	shop.five_day.done={"map":true,"flashlight":true}
+	for i in 34: guide.tick(shop,"bag",.25,15)
+	guide.tick(shop,"bag",.25,11)
+	check(guide.searching() and guide.age<1.,"walking towards the shop is not stalling")
+	for i in 36: guide.tick(shop,"bag",.25,13 if i%2 else 11)
+	check(guide.level==1 and not guide.searching(),"circling does not suppress the marker")
+	shop.five_day.done.bag=true
+	guide.tick(shop,"receipt",0.,-1)
+	check(guide.level==0 and guide.key=="D1-05/receipt","new evidence starts a new question")
+	for id in ["D3-04","D5-06"]:
+		check(Inquiry.select_key(view(id).five_day,"").is_empty(),"no waiting during danger: "+id)
+	var notice=Receipt.new()
+	notice.tick(shop,0.,true)
+	shop.evidence["five_night_post"]={"source":"取件联"}
+	notice.tick(shop,.1,false)
+	check(not notice.findings.fresh and notice.findings.pending,"dialogue takes precedence over the pencil mark")
+	notice.tick(shop,.1,true)
+	check(notice.findings.fresh and "取件联" in notice.findings.caption,"a new physical observation gets one mark")
+	notice.tick(shop,.1,true)
+	check(not notice.findings.fresh,"the same synchronized clue stays quiet")
+	notice.reset(); notice.tick(shop,0.,true)
+	check(notice.findings.caption.is_empty(),"an old notebook never chimes on load")
+
 func run():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-output="): output=arg.trim_prefix("--qa-output=")
 	DirAccess.make_dir_recursive_absolute(output)
 	check(Rules.catalog().size()==28,"all current authored events present")
 	check_briefs()
+	check_inquiry()
 	check_picture()
 	for id in Rules.catalog():
 		var data=view(id); var before=data.duplicate(true)
@@ -301,6 +353,7 @@ func run():
 	chapter.public=view("D1-02"); chapter.refresh_objective_hud(.1)
 	chapter.public.five_day.done.threshold=true; chapter.refresh_objective_hud(.1)
 	check(chapter.milestone_receipt.bearing=="threshold" and chapter.milestone_receipt.positive and chapter.milestone_receipt.main.text=="倒水声响起，杯子却倒扣着","the threshold clue survives without an additional toast")
+	check(chapter.milestone_receipt.finding.visible and "101" in chapter.milestone_receipt.finding.text and "留在门槛外" not in chapter.field_heading.text,"the observed cup gets a mark, not a verdict")
 	chapter.public.five_day.done.enter=true; chapter.refresh_objective_hud(.1)
 	check(chapter.visible_completion_receipt().is_empty() and not chapter.milestone_receipt.visible,"never congratulate the player for starting a pursuit")
 	chapter.public=view("D4-02"); chapter.refresh_objective_hud(.1)

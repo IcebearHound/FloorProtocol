@@ -345,9 +345,9 @@ func next_step() -> String:
 		if at.x<8.: return "穿过站厅，下楼去站台"
 		if at.x<16.: return "找黄线后的接应员"
 	if f.done.has("medical") and not f.done.has("train"):
-		if e.Space.active(c): return "放走异常车，只上干净的空车"
+		if e.Space.active(c): return "对照终端记录，决定是否上车"
 		if at.x<e.entry.x-4: return "沿黄线去 07 号门"
-		return "放走异常车，只上干净的空车"
+		return "对照终端记录，决定是否上车"
 	if f.done.has("medical") and f.done.has("train"):
 		return "从亮灯的车门上车"
 	return ""

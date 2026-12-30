@@ -3,14 +3,14 @@ extends Control
 const COPY={
 	"repair":"对照报修短信，看工单尾号是否一致。",
 	"flower":"看张阿姨的领口，白花别在哪边？",
-	"call":"短信说她在城西。用通讯录回拨核实。",
-	"answer":"电话里说回不来，眼前的人却要收件。",
-	"cup":"站在门外，看看茶杯是正放还是倒扣。",
+	"call":"通讯录里有她原来的号码。",
+	"answer":"再想想刚才电话里的那句话。",
+	"cup":"站在门外，看看茶桌，再听听声音。",
 	"return":"贴近看，白花还别在原来那边吗？",
 	"torch":"他说手电坏了，照照他手里的袋子。",
 	"parcel":"看面单上的品名，和你订的一样吗？",
 	"linen":"记下领条编号，打给护士站核对。",
-	"group":"数数门外有几人，再看表上的「同行」栏。"
+	"group":"留意登记表上的「同行」一栏。"
 }
 const DWELL=.18
 const LIFETIME=4.6
@@ -19,6 +19,7 @@ var c
 var stage=""
 var cue=""
 var age=0.
+var delay=DWELL
 var heard={}
 var read={}
 var backing=StyleBoxFlat.new()
@@ -107,13 +108,18 @@ func through_lens(f: Dictionary,lens) -> String:
 
 func present(next: String,delta: float):
 	if cue!=next:
-		if age>2.: read[cue]=true
-		cue=next; age=0.; hide()
+		if visible and age-delay>2.: read[cue]=true
+		cue=next; age=0.; delay=DWELL; hide()
+		if cue not in ["flower","return","repair"] and c.inquiry.level==0:
+			delay=4.5
 	if cue.is_empty() or read.has(cue):
 		hide(); return
 	age+=minf(.1,delta)
-	if age<DWELL: return
-	var t=age-DWELL
+	# Brief sightings and the first repair lesson keep their own cues.
+	# Elsewhere let the player look first. In a lens or conversation the
+	# task clock is paused, so a sustained look can still request a nudge.
+	if age<delay: return
+	var t=age-delay
 	if t>=LIFETIME:
 		read[cue]=true; hide(); return
 	if not visible:
