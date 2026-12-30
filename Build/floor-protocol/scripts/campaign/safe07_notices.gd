@@ -1,6 +1,7 @@
 extends RefCounted
 ## Enamel, not a waypoint. The host clips a physical sheet only after an
 ## uninterrupted look at its printed side. Never persist a reader's gaze.
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const PLAN=["asbuilt","asbuilt_recall"]
@@ -34,16 +35,26 @@ func pin(tag: String,at: Vector3,normal: Vector3):
 			cells[id].append(item)
 
 func sight(game,p,known: Dictionary) -> Dictionary:
-	var id=cell(p.position)
-	if not cells.has(id) or not Seam.member(game,p): return {}
+	if not Seam.member(game,p): return {}
+	var lane=Passage.lane(game.state,p)
+	var offset=Vector3.ZERO
+	if lane==Passage.RETURN:
+		offset=Vector3.RIGHT*Passage.WINDOW*3.*(floori(Passage.phase(lane,p.position)/3.)-1)
+	elif lane==Passage.STAFF:
+		offset=Passage.L.INTERVAL*(floori(Passage.phase(lane,p.position))-1)
+	var id=cell(p.position-offset)
+	if not cells.has(id): return {}
 	if p.monitor or p.focus_blocked or (p.local and (game.ui_block or game.hud.rules_visible)): return {}
 	var s=game.state
-	var seam=s.imprints.get("seams",{}).get(p.peer_id,{})
-	if seam.get("iris",false) and s.elapsed-seam.at<.49: return {}
 	var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var yaw=p.yaw if p.local else p.target_yaw
 	var face=Vector3(-sin(yaw)*cos(p.pitch),sin(p.pitch),-cos(yaw)*cos(p.pitch))
-	for sheet in cells[id]:
+	for indexed in cells[id]:
+		if lane>=0 and indexed.tag!=Passage.TAGS[lane]: continue
+		var sheet=indexed
+		if offset!=Vector3.ZERO:
+			sheet=indexed.duplicate()
+			sheet.at+=offset
 		if known.has(sheet.tag) or eye.distance_squared_to(sheet.at)>DISTANCE*DISTANCE: continue
 		if sheet.tag in ["negative","sounding"] and not s.get("section_file",{}).has("opened"): continue
 		if sheet.tag=="asbuilt_recall":
@@ -52,7 +63,7 @@ func sight(game,p,known: Dictionary) -> Dictionary:
 		var look=eye.direction_to(sheet.at)
 		if look.dot(sheet.normal)>-.36 or face.dot(look)<.954: continue
 		# Sample just in front of the wall's simplified collision skin.
-		if game.clear_line(eye,sheet.at+sheet.normal*.21): return sheet
+		if game.clear_line(eye,sheet.at+sheet.normal*.21,Passage.sight(p)): return sheet
 	return {}
 
 func observe(game):

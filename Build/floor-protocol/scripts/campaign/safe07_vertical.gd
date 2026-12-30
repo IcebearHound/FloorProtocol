@@ -4,7 +4,10 @@ extends RefCounted
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
 const Stairs=preload("res://scripts/campaign/safe07_stairs.gd")
+const Returns=preload("res://scripts/campaign/safe07_lost_property.gd")
 const Plant=preload("res://scripts/campaign/safe07_plant.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
+var spans=preload("res://scripts/campaign/safe07_spans.gd").new()
 var risers={}
 var datums={}
 var lamps={}
@@ -33,6 +36,7 @@ func fit(map: Node3D,world):
 	var metals={}
 	for i in Levels.CARS.size(): cars.append(Car.make(map,world,i,metals))
 	Plant.record_footprints(map,map.get_node("FacilityJoinery"))
+	spans.fit(map,self)
 
 func tick(game):
 	var s=game.state
@@ -45,16 +49,24 @@ func tick(game):
 	records.tick(game)
 	contact.tick(game)
 	exchange.circuit.tick(game)
+	if s.imprints.get("water",{}).has("restored") and not s.imprints.water.has("returned"):
+		var id=s.imprints.water.leg
+		var stop=Returns.case_stop(Vector3.ZERO,id)+Vector3.UP*.025
+		Returns.collect(s,s.imprints.water,Rect2(),stop,1,id)
+	if s.imprints.get("negative",{}).has("clear") and not s.imprints.negative.has("returned"):
+		Returns.collect(s,s.imprints.negative,Rect2(),Passage.INLET+Vector3(-.61,.025,.98),3,Passage.PRINT)
+	spans.release(game)
+	spans.sync(game)
 	File.tick(game)
 	notices.observe(game)
 
 func enclosure(s: Dictionary,p) -> String:
 	var b=s.get("imprints",{})
-	if folds.Water.inside(b,p.position): return "valve"
-	if refund.inside(b,p.position): return "refund"
-	if sounding.inside(b,p.position): return "sounding"
+	var id=Passage.lane(s,p)
+	if id>=0 and b.has(Passage.BOOKS[id]):
+		if not Passage.finished(s,id) or not Passage.common(id,p.position): return Passage.TAGS[id]
+		return ""
 	if exchange.circuit.inside(b,p.position): return "ring"
-	if contact.inside(b,p.position): return "negative"
 	return ""
 
 func caught(s: Dictionary,p) -> bool:
@@ -63,6 +75,10 @@ func caught(s: Dictionary,p) -> bool:
 func reading(s: Dictionary,p) -> Array:
 	var marks=s.get("imprints",{})
 	var tag=enclosure(s,p)
+	var id=Passage.lane(s,p)
+	if id>=0 and not tag.is_empty():
+		var guide=Passage.guide(id,p.position,Passage.finished(s,id))
+		if not guide.is_empty(): return guide
 	var row=[]
 	match tag:
 		"ring": row=exchange.circuit.reading(marks)
@@ -86,6 +102,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or exchange.circuit.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
+	spans.display(game)
 	chart.display(game)
 	for car in cars: car.display(game)
 	folds.display(game,self)
@@ -101,6 +118,9 @@ static func resume(s: Dictionary):
 	var marks=s.get("imprints",{})
 	if marks.has("extra") and not marks.has("water") and not marks.has("examined"): marks.erase("extra")
 	marks.erase("seams")
+	marks.erase("walks")
+	if marks.has("refund"): marks.refund.erase("reels")
+	if marks.has("water"): marks.water.erase("landings")
 	if marks.has("negative"): marks.negative.erase("aisle")
 	if marks.has("sounding"): marks.sounding["readers"]={}
 	marks.erase("crossing"); marks.erase("revision")

@@ -2,6 +2,7 @@ extends RefCounted
 ## B4 glass house. The glass carries the latent contact, not a monster.
 ## Opening the lighting circuit develops one forecourt on all five panes;
 ## exactly one still contains a second person after the observer moves.
+const Walk=preload("res://scripts/campaign/safe07_walk.gd")
 const Carbon=preload("res://scripts/campaign/safe07_carbon.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
@@ -17,6 +18,7 @@ const WIDTH=Carbon.PITCH
 const THRESHOLD=Carbon.GALLERY
 const ROWS=Carbon.BAYS
 var gallery
+var stations: Node3D
 var panes=[]
 var panels=[]
 var targets={}
@@ -44,6 +46,9 @@ static func label(index: int) -> Rect2i:
 func install(map: Node3D,world,office):
 	gallery=office
 	var root=map.get_node("Counterfoils")
+	stations=Node3D.new()
+	stations.name="ContactPresses"
+	root.add_child(stations)
 	var stock=world.checkpoint.stock
 	var shape=QuadMesh.new(); shape.size=Vector2(3.756,1.409)
 	# Each window has a separate, retractable screen behind its safety
@@ -51,7 +56,7 @@ func install(map: Node3D,world,office):
 	for i in ROWS:
 		var bay=THRESHOLD+Vector3.BACK*(WIDTH*(i+.5))
 		if i in [1,3]: breaker(world,root,stock,bay,i)
-		var tray=stock.piece("check_contact",root,bay+Vector3.RIGHT*1.71)
+		var tray=stock.piece("check_contact",stations,bay+Vector3.RIGHT*1.71)
 		tray.rotation.y=-PI*.5
 		var pad=stock.piece("check_contact_key",tray,Vector3(0,1.054,.436))
 		var plate=Press.face(tray,Vector3(0,2.57,.249),Vector2(.762,.183),"survey",label(3),Basis.IDENTITY,.325)
@@ -83,7 +88,7 @@ func install(map: Node3D,world,office):
 			bulbs.append([shade,shade.get_shader_parameter("light_output")])
 
 func breaker(world,root,stock,bay: Vector3,i: int):
-	var cabinet=stock.piece("check_cutout",root,bay+Vector3.LEFT*1.58)
+	var cabinet=stock.piece("check_cutout",stations,bay+Vector3.LEFT*1.58)
 	cabinet.rotation.y=PI*.5
 	world.depth.notices.pin("negative",cabinet.transform*Vector3(.651,1.667,.112),cabinet.basis.z)
 	var bar=stock.piece("check_throw",cabinet,Vector3(-.482,1.421,.299))
@@ -119,41 +124,23 @@ static func tick(game):
 	var file=s.get("section_file",{})
 	if not file.has("opened") or file.has("choice"): return
 	if book.get("negative",{}).has("clear"): return
-	var live=book.get("negative",{}).get("aisle",{})
-	for id in live.keys():
-		if not game.players.has(id): live.erase(id)
 	for p in game.players.values():
 		if not Seam.member(game,p): continue
+		var lane=Walk.lane(s,p)
+		if lane!=-1 and lane!=Walk.PRINT: continue
 		var u=phase(p.position)
-		var was=book.get("negative",{}).get("aisle",{}).has(p.peer_id)
-		# A large valid network sample can straddle either threshold. Only
-		# sweep the overrun for visitors who were already on the inside.
-		if not in_lane(p.position):
-			if not was: continue
-			if u<-.42 or u>ROWS+.42 or absf(p.position.x-THRESHOLD.x)>2.37:
-				book.negative.aisle.erase(p.peer_id)
-				continue
+		if lane<0 and (not in_lane(p.position) or u<.291 or u>ROWS-.291): continue
 		if not book.has("negative"):
-			if file.has("at_desk") or u<.291 or u>ROWS-.291: continue
+			if file.has("at_desk"): continue
 			book["negative"]={"at":s.elapsed,"index":posmod(s.seed+7,ROWS),"turns":0}
 			game.log_event("留置值班记录","复核门后的房间还是复核门。总闸旁有张卷了边的旧规程。")
 		var record=book.negative
+		Walk.enter(s,p,Walk.PRINT)
 		if not record.has("aisle"): record["aisle"]={}
-		record.aisle[p.peer_id]=true
 		p.safe_until=maxf(p.safe_until,s.elapsed+2.45)
-		# Four bays apart the door stiles have identical clearances. No
-		# polling a timer or leaving through the entrance can break this.
-		var pass_by=1 if u<.248 else -1 if u>ROWS-.248 else 0
-		if not pass_by: continue
-		var dest=p.position+Vector3.BACK*(pass_by*WIDTH*(ROWS-1))
-		dest.x=clampf(dest.x,THRESHOLD.x-1.12,THRESHOLD.x+1.12)
-		if not Seam.free_landing(game,p,dest):
-			for lane in [.0,-.73,.73]:
-				var sample=Vector3(THRESHOLD.x+lane,dest.y,dest.z)
-				if Seam.free_landing(game,p,sample):
-					dest=sample
-					break
-		Seam.relocate(game,p,dest,false,true)
+		var row=floori(u/ROWS)
+		if record.aisle.get(p.peer_id,0)==row: continue
+		record.aisle[p.peer_id]=row
 		record.turns+=1
 		record["passed"]=s.elapsed
 		if record.turns==2:
@@ -193,7 +180,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 	record.erase("aisle")
 	game.log_event("注销重影","那只手还贴在玻璃上。走过最后一道复核门，手才放了下来。")
 	for visitor in game.players.values():
-		if in_lane(visitor.position): game.notify_player(visitor.peer_id,"重影已注销。往原件复核走，到里间取底联。",3.9)
+		if Walk.lane(s,visitor)==Walk.PRINT: game.notify_player(visitor.peer_id,"重影已注销。往原件复核走，到里间取底联。",3.9)
 	return true
 
 func display(game):

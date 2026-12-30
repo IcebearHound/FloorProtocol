@@ -1,5 +1,6 @@
 extends RefCounted
 ## Custody adapters share the existing quest objects; loose items use saved token bags.
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const AirPower=preload("res://scripts/campaign/drone_power.gd")
 const CatalogPath="res://scripts/campaign/item_catalog.gd"
 const STARTER_RATIONS={"food":2,"water":2}
@@ -300,7 +301,7 @@ static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 	if not live(p) or not is_instance_valid(target): return false
 	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*range_limit,13); query.collide_with_areas=true; query.exclude=[p.get_rid()]
+	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*range_limit,Passage.sight(p)|4); query.collide_with_areas=true; query.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	# The cabinet's broad UI volume spans its open mouth. Ignore only that
 	# interaction area, retaining every solid leaf, shelf and wall in the ray.
@@ -410,7 +411,7 @@ static func peer_target(c,p) -> int:
 	if not live(p) or p.lost: return 0
 	var eye=p.camera.global_position if p.local else p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*2.5,15); query.collide_with_areas=true; query.exclude=[p.get_rid()]
+	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*2.5,Passage.sight(p)|Passage.peers(p)|4); query.collide_with_areas=true; query.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty(): return 0
 	for id in c.game.players:

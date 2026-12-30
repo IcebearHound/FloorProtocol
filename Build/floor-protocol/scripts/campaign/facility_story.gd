@@ -11,6 +11,7 @@ var save_clock=0.0
 var task_pending=false
 var live_departures={}
 const Retry=preload("res://scripts/campaign/facility_retry.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
 const Print=preload("res://scripts/campaign/transfer_print.gd")
 const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管箱 · 按住 E 取回原物"},"campaign_manifest":{"pos":Vector3(-17,1.25,-6),"title":"转运原始名单 · 按住 E 核对"},"campaign_service":{"pos":Vector3(9,1.3,-58.4),"title":"备用维护出口 · 按住 E 联络接应"},"campaign_neighbor":{"pos":Vector3(12,1.25,17),"title":"同车邻居 · 按住 E 联系支援"}}
@@ -115,6 +116,8 @@ func can_record_rolling_party() -> bool:
 
 func player_record(p) -> Dictionary:
 	var record={"counts":p.supplies.duplicate(true),"tape_ids":p.inventory.tape_ids.duplicate(),"equipped":p.inventory.equipped}
+	var lane=Passage.lane(game.state,p)
+	if lane>=0: record["walk"]=lane
 	if p.hidden: record["shelter"]=game.expedition.cabinets.save(p)
 	for key in PLAYER_FIELDS: record[key]=p.get(key)
 	for key in VECTOR_FIELDS:
@@ -222,8 +225,12 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	if not game.subway.active():
 		var plant=preload("res://scripts/campaign/safe07_plant.gd")
 		if p.hidden: p.hide_return=plant.safe_return(p.hide_return)
-		p.position=plant.safe_return(p.position)
-		landing.clear_threshold(p)
+		var lane=int(record.get("walk",-1))
+		if lane>=0 and lane<Passage.BOOKS.size() and game.state.get("imprints",{}).has(Passage.BOOKS[lane]):
+			Passage.enter(game.state,p,lane)
+		else:
+			p.position=plant.safe_return(p.position)
+			landing.clear_threshold(p)
 	# Disconnect releases a locker for other players. Do not put a reconnecting
 	# player inside an occupied locker or in the obsolete region of a prior act.
 	if p.hidden: game.expedition.cabinets.restore(p,record)
@@ -243,15 +250,18 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 			for id in chapter.member_tokens:
 				if chapter.member_tokens[id]==old[old_id] and game.players.has(id): mapping[int(old_id)]=id
 	var carrier=int(saved.get("case_carrier",0))
+	var lane=-1
 	if carrier!=0 and not mapping.has(carrier):
 		saved.case_ground=true
 		var token=old.get(str(carrier),"")
-		var xyz=chapter.model.data.get("facility_players",{}).get(token,{}).get("position",[])
+		var carrier_record=chapter.model.data.get("facility_players",{}).get(token,{})
+		lane=int(carrier_record.get("walk",-1))
+		var xyz=carrier_record.get("position",[])
 		if xyz.size()==3: saved.case_pos=Vector3(xyz[0],xyz[1],xyz[2])
 	# Remapping may have just turned a missing carrier into a ground
 	# dossier. Resolve its stop after, not before, restoring that position.
 	if saved.get("case_ground",false) and saved.get("case_pos") is Vector3 and saved.get("metro",{}).get("stage","floor")=="floor":
-		saved.case_pos=preload("res://scripts/campaign/safe07_lost_property.gd").case_stop(saved.case_pos)
+		saved.case_pos=preload("res://scripts/campaign/safe07_lost_property.gd").case_stop(saved.case_pos,lane)
 	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target"]:
 		if saved.has(key): saved[key]=mapping.get(int(saved[key]),0)
 	for key in ["monitor_marks","monitor_ping_next","lamp_tests","grip"]:

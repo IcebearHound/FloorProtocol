@@ -2,6 +2,7 @@ extends RefCounted
 ## Five right angles in a four-sided telephone exchange. The two rooms
 ## overlap at 01 and 04. Sills, ceiling pipes, desk lamps and carriers all
 ## have the same local coordinates on either half of an overlap.
+const Walk=preload("res://scripts/campaign/safe07_walk.gd")
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
@@ -73,7 +74,7 @@ static func next(section: int,v: Vector3) -> Vector2:
 		return Vector2(1,ELBOW if v.z<0. else 0.)
 	return Vector2.ZERO
 
-static func move(game,p,section: int,v: Vector3,angle: float,iris: bool):
+static func move(game,p,section: int,v: Vector3,angle: float):
 	var offset=v.rotated(Vector3.UP,angle)
 	var dest=centre(section)+offset
 	# Adjacent players can cross from opposite sides in the same tick. The
@@ -86,7 +87,7 @@ static func move(game,p,section: int,v: Vector3,angle: float,iris: bool):
 			if Seam.free_landing(game,p,lane):
 				dest=lane
 				break
-	Seam.relocate(game,p,dest,angle!=0.,iris,angle)
+	Seam.relocate(game,p,dest,angle!=0.,angle)
 
 func sample(game,p,section: int,record: Dictionary):
 	var edge=nearest(p.position-centre(section))
@@ -131,45 +132,29 @@ func tick(game):
 	for id in gaze.keys():
 		if not game.players.has(id): gaze.erase(id)
 	for p in game.players.values():
-		var section=room_index(p.position)
+		var section=room_index(p.position) if Walk.lane(s,p)<0 else -1
 		if section<0:
 			gaze.erase(p.peer_id)
 			continue
 		var v=p.position-centre(section)
 		var age=s.elapsed-active.get("reply",INF)
-		if section>0 and age>=SETTLE-Seam.MID and age<SETTLE:
-			# The room contracts at the darkest point of the missed beat.
-			var blink=book.get("seams",{}).get(p.peer_id,{})
-			if not blink.get("iris",false) or blink.has("rev"): Seam.reserve(s,p,true)
 		if active.has("closed") or age>=SETTLE:
 			if section>0 and not p.captured:
 				# At the instant the fifth headset answers, the act of
 				# turning to the exit resolves into the original desk.
-				move(game,p,0,v,ELBOW if section==2 and nearest(v)!=0 else .0,true)
+				move(game,p,0,v,ELBOW if section==2 and nearest(v)!=0 else .0)
 				p.safe_until=maxf(p.safe_until,s.elapsed+4.5)
 			continue
 		if not Seam.member(game,p):
 			gaze.erase(p.peer_id)
 			continue
 		var shift=next(section,v)
-		var pending=book.get("seams",{}).get(p.peer_id,{})
-		var entering=section==0 and pending.get("phone_entry",false) and not pending.has("rev")
-		if section==0 and shift.x>0. and not entering and cos(p.yaw)<.36:
-			# Walking backwards should not let someone watch the cabinets
-			# pop into the aperture. Use the stair's brief iris instead.
-			var entry=Seam.reserve(s,p,true)
-			entry["phone_entry"]=true
-			continue
-		if entering:
-			if s.elapsed-pending.at<Seam.MID: continue
-			shift=Vector2(1,0)
-			v.z=minf(v.z,ENTRY)
 		if active.is_empty() and (shift.x>0. or section>0):
 			active={"at":s.elapsed,"lines":"____","sent":"","turns":0}
 			book["ring"]=active
 			game.log_event("交换室 / 接线","墙上画了四部分机。第一窗的电话响起来了。")
 		if shift.x>0.:
-			move(game,p,int(shift.x),v,shift.y,entering)
+			move(game,p,int(shift.x),v,shift.y)
 			section=int(shift.x)
 			if shift.y!=0.:
 				active.turns+=1

@@ -2,6 +2,7 @@ extends "res://scripts/campaign/safe07_stairs.gd"
 ## Two short, through-loading hydraulic cars. A call can move an empty
 ## car; only the host can commit a manifest after the light curtain clears.
 ## The emergency feeder is independent of the lift to the surface.
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Guard=preload("res://scripts/player_motion_guard.gd")
 const CLOSE=.61
 const TRAVEL=2.92
@@ -141,7 +142,7 @@ func beam(game,side: int) -> bool:
 	var floor_y=base.y-L.RISE*side
 	var gate_z=base.z+CLEAR*(1. if not side else -1.)
 	for p in game.players.values():
-		if p.captured or p.hidden: continue
+		if p.captured or p.hidden or Passage.lane(game.state,p)>=0: continue
 		if absf(p.position.x-base.x)>1.363 or absf(p.position.y-floor_y)>1.94: continue
 		if absf(p.position.z-gate_z)<.437: return true
 	return false
@@ -181,7 +182,7 @@ func tick(game):
 	var occupied=false
 	for id in game.players:
 		var p=game.players[id]
-		if p.captured or p.hidden or p.dev_flying or p.dev_noclip: continue
+		if p.captured or p.hidden or p.dev_flying or p.dev_noclip or Passage.lane(s,p)>=0: continue
 		var delta=p.position-base
 		if absf(delta.x)>1.32 or absf(delta.z)>2.861: continue
 		var here=absf(delta.y+car.dock*L.RISE)<1.95

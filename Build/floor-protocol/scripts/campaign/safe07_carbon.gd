@@ -5,13 +5,14 @@ extends "res://scripts/campaign/safe07_stairs.gd"
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const Avatar=preload("res://scripts/staff_avatar.gd")
-const PITCH=4.58
+const Walk=preload("res://scripts/campaign/safe07_walk.gd")
+const PITCH=Walk.GLASS
 const FLOOR=-12.6
 const DESK=Vector3(-30.36,FLOOR,-31.14)
 const WEST=Vector3(-21.4,-8.4,-60.)
 const LEDGE=Vector3(-15.63,-8.4,-64.4)
-const GALLERY=Vector3(-33.89,FLOOR,-57.49)
-const BAYS=5
+const GALLERY=Walk.INLET
+const BAYS=Walk.BLOCKS
 const GIRO=7.32
 var panel: Node3D
 var notice: MeshInstance3D

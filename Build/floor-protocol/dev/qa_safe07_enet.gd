@@ -168,6 +168,7 @@ class Transfer extends Probe:
 		complete_stroke.rpc_id(other)
 		if not await reported("equalised"): return
 		check(marks("water").has("restored") and not depth.isolated(game),"guest frees both players on host")
+		check(await wait_for(func():return marks("walks").is_empty(),4.),"both players regain the public stair before leaving")
 		if not failures.is_empty(): return
 		await returns()
 		if failures.is_empty(): await exchange()
@@ -180,12 +181,17 @@ class Transfer extends Probe:
 		var initial=p.position_revision
 		look(PI*.5)
 		Input.action_press("forward")
-		var crossed=await wait_for(func():return marks("water").get("count",0)>0 and p.position.z> -17.53,8.)
+		var crossed=await wait_for(func():return p.position.x<1.34 and marks("water").has("leg"),8.)
 		Input.action_release("forward")
-		check(crossed and p.position_revision>initial and -sin(p.yaw)>.87 and game.world.depth.caught(game.state,p),"guest keeps walking after the stair flips their heading")
+		check(crossed and p.position_revision==initial and sin(p.yaw)>.87 and game.world.depth.caught(game.state,p),"guest descends without a camera turn or revision")
 		if crossed:
-			# Clear the glass balustrade before moving across the landing.
-			check(await walk(Vector3(5.83,-2.1,-16.27)),"guest reaches upper side of landing")
+			check(await walk(Vector3(.82,-4.2,-18.79)),"west apron is walkable")
+			check(await walk(Vector3(.82,-4.2,-16.27)),"turn by walking around the glass")
+			check(await walk(Vector3(5.83,-6.3,-16.27)),"the next flight really descends")
+			check(p.position_revision==initial,"continued for twelve more steps without a correction")
+			check(await walk(Vector3(.82,-4.2,-16.27)),"climb to the return apron")
+			check(await walk(Vector3(.82,-4.2,-18.79)),"round the west landing")
+			check(await walk(Vector3(5.83,-2.1,-18.79)),"back to the handwheel by walking")
 			check(await walk(Vector3(5.83,-2.1,-17.83)),"guest stands to the other side of the valve plate")
 			var sheet=game.world.depth.folds.manifold.banks[0].sheet
 			var offset=sheet.transform*Vector3(0.,2.229,.064)-p.camera.global_position
@@ -232,7 +238,7 @@ class Transfer extends Probe:
 		stage(1,entrance,-PI*.5)
 		stage(other,guest,-PI*.5)
 		take_number.rpc_id(other,guest)
-		if not await cross_to(16): return
+		if not await cross_to(4): return
 		if not await reported("03"): return
 		check(marks("refund").get("step",-1)==1 and game.world.depth.isolated(game),"guest alone cancels 03 while host faces away")
 		look(.0)
@@ -326,9 +332,10 @@ class Transfer extends Probe:
 		var p=game.local_player
 		look(-PI*.5)
 		Input.action_press("forward")
-		var crossed=await wait_for(func():return Windows.phase(p.position)>14. and game.world.depth.caught(game.state,p),7.)
+		var revision=p.position_revision
+		var crossed=await wait_for(func():return Windows.phase(p.position)>3. and game.world.depth.caught(game.state,p),7.)
 		Input.action_release("forward")
-		check(crossed,"third window leads into the long roll")
+		check(crossed and p.position_revision==revision and Windows.phase(p.position)<4.5,"third window continues directly into fourth")
 		if not crossed: return false
 		var reached=await walk(Windows.place(bay)+Windows.MARK)
 		look(PI)
@@ -339,19 +346,19 @@ class Transfer extends Probe:
 	func take_number(entrance: Vector3):
 		if not await wait_for(func():return game.local_player.position.distance_to(entrance)<.2):
 			ack.rpc_id(1,"03",false); return
-		if await cross_to(17):
+		if await cross_to(5):
 			look(.0)
 			check(await wait_for(func():return marks("refund").get("step",-1)==1,5.),"guest sees their stamp on 03")
 		ack.rpc_id(1,"03",failures.is_empty())
 
 	func returned() -> bool:
 		var u=Windows.phase(game.local_player.position)
-		return marks("refund").has("released") and u>.0 and u<6. and not game.world.depth.refund.bulkhead.disabled
+		return marks("refund").has("released") and marks("walks").is_empty() and u>.0 and u<6. and not game.world.depth.refund.bulkhead.disabled
 
 	@rpc("authority","call_remote","reliable")
 	func last_number():
 		check(await wait_for(func():return marks("refund").get("step",-1)==2,5.),"guest sees host stamp on 02")
-		check(await walk(Windows.place(15)+Windows.MARK),"guest walks back past their partner")
+		check(await walk(Windows.place(3)+Windows.MARK),"guest walks back past their partner")
 		look(.0)
 		check(await wait_for(returned,6.),"guest sees six bays and the closed end after 01")
 		ack.rpc_id(1,"01",failures.is_empty())

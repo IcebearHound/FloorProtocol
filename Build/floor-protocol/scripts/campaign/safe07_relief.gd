@@ -103,7 +103,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 		w.stage=2
 		w["restored"]=s.elapsed
 		for member in game.players.values():
-			if L.flight(Vector2(member.position.x,member.position.z)).get("tag",-1)==id.x:
+			if book.get("walks",{}).get(member.peer_id,-1)==id.x or L.flight(Vector2(member.position.x,member.position.z)).get("tag",-1)==id.x:
 				member.safe_until=maxf(member.safe_until,s.elapsed+5.)
 				game.notify_player(member.peer_id,"三根管子齐平了。水正往下滴。",3.8)
 		book["until"]=maxf(book.get("until",.0),s.elapsed+3.4)

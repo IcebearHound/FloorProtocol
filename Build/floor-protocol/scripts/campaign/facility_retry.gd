@@ -88,6 +88,9 @@ static func stand_down(game,slots: Array):
 static func regroup(game) -> String:
 	var s=game.state
 	s["refuge_until"]=s.elapsed+GRACE
+	# A death retry explicitly leaves all private stair and corridor
+	# sections. The puzzles themselves remain at the last checkpoint.
+	s.get("imprints",{}).erase("walks")
 	var place=destination(game.world.layout,s,game.players.size())
 	var slot=0
 	for p in game.players.values():

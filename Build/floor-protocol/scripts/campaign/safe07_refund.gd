@@ -1,14 +1,14 @@
 extends "res://scripts/campaign/safe07_stairs.gd"
 ## The return wicket. The registration, hearing and transfer rolls are
-## threaded in parallel. Each actual crossing moves a whole reel of three
-## offices, never a camera or the visitor's clock. A held stamp belongs to
+## threaded in parallel, three offices per reel. A held stamp belongs to
 ## the shift; a person deciding whether to stand still belongs to this peer.
+const Walk=preload("res://scripts/campaign/safe07_walk.gd")
 const Carbon=preload("res://scripts/campaign/safe07_carbon.gd")
 const Returns=preload("res://scripts/campaign/safe07_lost_property.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Avatar=preload("res://scripts/staff_avatar.gd")
 const START=Vector3(25.7,-4.2,-23.01)
-const PITCH=3.20
+const PITCH=Walk.WINDOW
 const COUNT=35
 const MARK=Vector3(.08,0.,-.536)
 const SETTLE=.76
@@ -29,9 +29,6 @@ static func place(i: int) -> Vector3:
 
 static func phase(at: Vector3) -> float:
 	return (at.x-START.x)/PITCH
-
-static func inside(book: Dictionary,at: Vector3) -> bool:
-	return book.has("refund") and not book.refund.has("released") and phase(at)>9. and L.QUEUE.has_point(Vector2(at.x,at.z))
 
 static func reading(book: Dictionary) -> Array:
 	var n=book.refund.step
@@ -100,29 +97,6 @@ static func bulb(parent: Node3D,at: Vector3,radius: float,tint: String) -> OmniL
 	parent.add_child(source)
 	return source
 
-# On the way in there are three legible stations before the first
-# discontinuity. Afterwards both directions stay in the central strip.
-# On release the press cuts the reel back to six stations, not three:
-# an eastbound runner cannot hit the partition in the moment it returns.
-static func wrap(game,p,shortened: bool) -> int:
-	var u=phase(p.position)
-	var cells=0
-	if shortened:
-		if u>=5.93: cells=-3*floori((u-2.93)/3.)
-	elif u>=20.: cells=-3
-	elif u>=3. and u<9.: cells=12
-	elif u>=9. and u<14.: cells=3
-	if not cells: return 0
-	var at=p.position+Vector3.RIGHT*(PITCH*cells)
-	if shortened: at.x=minf(at.x,END.x-.43)
-	if not Seam.free_landing(game,p,at):
-		# Three more offices preserve the number, room and footprints.
-		var spare=at+Vector3.RIGHT*PITCH*(-3 if phase(at)>=17. else 3)
-		if shortened: spare=at+Vector3.LEFT*PITCH*3.
-		if phase(spare)>.132 and Seam.free_landing(game,p,spare): at=spare
-	Seam.relocate(game,p,at)
-	return cells
-
 func close_end(ready: bool):
 	if bulkhead.disabled==ready: bulkhead.disabled=not ready
 	stop.visible=ready
@@ -135,7 +109,7 @@ func tick(game):
 	feed.sync(s)
 	if trimmed and not b.refund.has("returned"):
 		var folded=Rect2(END.x-.24,L.QUEUE.position.y,L.QUEUE.end.x-END.x+.24,L.QUEUE.size.y)
-		var n=Returns.collect(s,b.refund,folded,START+Vector3(.87,.032,.035),13)
+		var n=Returns.collect(s,b.refund,folded,START+Vector3(.87,.032,.035),13,Walk.RETURN)
 		if n:
 			game.log_event("失物收转","退号廊缩回去时，前三扇窗下多了 %d 件失物。"%n)
 			game.broadcast("退号廊的失物已送回 01 至 03 窗口。",4.)
@@ -143,26 +117,30 @@ func tick(game):
 		if not game.players.has(id): waiting.erase(id)
 	for p in game.players.values():
 		var here=p.position
-		if not Seam.member(game,p) or not L.QUEUE.has_point(Vector2(here.x,here.z)):
+		var lane=Walk.lane(s,p)
+		var in_strip=lane==Walk.RETURN or (lane<0 and L.QUEUE.has_point(Vector2(here.x,here.z)))
+		if not Seam.member(game,p) or not in_strip:
 			waiting.erase(p.peer_id)
-			if not b.has("transit") and absf(here.z-START.z)<1.77 and here.x>18. and here.x<START.x and Seam.member(game,p):
+			if lane<0 and not b.has("transit") and absf(here.z-START.z)<1.77 and here.x>18. and here.x<START.x and Seam.member(game,p):
 				b["transit"]=s.elapsed
 			continue
 		if not b.has("transit"): b["transit"]=s.elapsed
-		if phase(here)<3.:
+		if lane<0 and phase(here)<3.:
 			waiting.erase(p.peer_id)
 			continue
 		if not b.has("refund"):
 			b["refund"]={"at":s.elapsed,"step":0,"count":0}
-			game.log_event("退号复核","走过第三扇窗。回头数了十五扇，来时的墙没了。")
+			game.log_event("退号复核","走过第三扇窗。前面还是登记，回头再看，来时的墙没了。")
 		var entry=b.refund
-		var done=entry.has("released")
-		var stride=wrap(game,p,trimmed)
-		if done:
+		if entry.has("released"):
 			waiting.erase(p.peer_id)
 			continue
+		Walk.enter(s,p,Walk.RETURN)
 		p.safe_until=maxf(p.safe_until,s.elapsed+2.13)
-		if stride:
+		var reel=floori(phase(here)/3.)
+		if not entry.has("reels"): entry["reels"]={}
+		if entry.reels.get(p.peer_id)!=reel:
+			entry.reels[p.peer_id]=reel
 			entry.count+=1
 			if entry.count==3: game.notify_player(p.peer_id,"灯箱下面有滚轮。墙上钉着一张退号须知。",3.66)
 		listen(game,p,entry)
@@ -177,12 +155,12 @@ func listen(game,p,entry: Dictionary):
 		return
 	var t=game.state.elapsed
 	var spot=waiting.get(id,{})
-	if spot.get("bay",-1)!=i or spot.base.distance_squared_to(p.position)>.011:
+	if spot.get("bay")!=i or spot.base.distance_squared_to(p.position)>.011:
 		waiting[id]={"bay":i,"at":t,"base":p.position}
 		return
 	if spot.has("hit") or t-spot.at<SETTLE: return
 	spot["hit"]=true
-	var k=i%3
+	var k=posmod(i,3)
 	# A second body standing on a paid number cannot cancel a partner's
 	# work. An out-of-order fresh number rewinds just the three carbons.
 	if k>=3-entry.step: return
@@ -199,8 +177,8 @@ func listen(game,p,entry: Dictionary):
 	entry["released"]=t
 	game.log_event("退号回执","交接、问询、登记。退了三联。墙那头又落了一次章。")
 	for person in game.players.values():
-		if L.QUEUE.has_point(Vector2(person.position.x,person.position.z)):
-			game.notify_player(person.peer_id,"西边的路通了。东头……谁又盖了一次章？",4.2)
+		if Walk.lane(game.state,person)==Walk.RETURN:
+			game.notify_player(person.peer_id,"沿原路回到 04 窗。刚才……谁又盖了一次章？",4.2)
 
 func display(game):
 	if not is_instance_valid(game.local_player): return
@@ -210,44 +188,55 @@ func display(game):
 	var age=game.state.elapsed-info.get("released",INF)
 	close_end(age>=CUT)
 	feed.sync(game.state)
-	room.visible=here.x>4.9 and absf(here.z-START.z)<12. and absf(here.y-START.y)<3.15
+	var extended=Walk.lane(game.state,p)==Walk.RETURN
+	room.visible=extended or (here.x>4.9 and absf(here.z-START.z)<12. and absf(here.y-START.y)<3.15)
 	if not room.visible: return
 	var t=game.state.elapsed
 	var book=game.state.get("imprints",{})
 	var paid=info.get("step",0)
 	var at=info.get("ink",INF)
 	var slip=t-at
-	var match_id=info.get("bay",-20)
+	var match_id=info.get("bay",null)
 	var entry=t-book.get("transit",-INF)
-	if age>=CUT: match_id=3
-	var v=clampi(floori(phase(here)),0,COUNT-1)
+	if match_id==null or (age>=CUT and not extended): match_id=3
+	var v=floori(phase(here)) if extended else clampi(floori(phase(here)),0,COUNT-1)
 	for side in 2:
-		var x=maxf(here.x,START.x)+HORIZON*(side*2-1)
-		if age>0.: x=lerpf(x,START.x+.49,smoothstep(.38,2.71,age))
-		rails[side].visible=x>START.x+.187 and (age<.42 or side==0)
+		var run=t-info.get("at",t)
+		var reach=HORIZON+2.19*sin(run*1.479+side*.982) if extended else HORIZON
+		var x=(here.x if extended else maxf(here.x,START.x))+reach*(side*2-1)
+		if age>0. and not extended: x=lerpf(x,START.x+.49,smoothstep(.38,2.71,age))
+		rails[side].visible=extended or x>START.x+.187 and (age<.42 or side==0)
 		rails[side].position.x=x
 	for i in range(v-NEAR,v+NEAR+1):
 		var unit=counters[posmod(i,counters.size())]
-		unit.rig.visible=i>=0 and i<(6 if age>=CUT else COUNT)
+		unit.rig.visible=extended or i>=0 and i<(6 if age>=CUT else COUNT)
 		if not unit.rig.visible: continue
-		if i!=unit.id:
+		if i!=unit.id or unit.get("fresh",true):
+			unit["fresh"]=false
 			unit.rig.position=place(i)
 			unit.top.light_color=Color("fff0dc" if i%3==0 else "e6ecff")
 			unit.id=i
 		var pulse=slip if i==match_id else -INF
 		var valid=info.get("ok",false)
 		var action=smoothstep(.0,.165,pulse)-smoothstep(.235,.476,pulse)
-		unit.die.position.y=1.249-(.164 if valid else .075)*action
-		unit.paid.visible=i%3>=3-paid and (i!=match_id or slip>.14)
-		# On acceptance all the staff lights cut out. Only the lights in
-		# the return direction come back, one by one towards the real door.
+		var chase=.0
+		if extended and age<.0 and absf(phase(here)-i-.5)>1.:
+			var offset=absf(float(i-3))*PITCH/6.42
+			var cycle=32./6.42
+			var beat=info.at+offset+floorf((t-info.at-offset)/cycle)*cycle
+			var lag=t-beat
+			chase=smoothstep(.0,.121,lag)-smoothstep(.151,.394,lag)
+			if lag<.45 and absf(phase(here)-i-.5)<2.74:
+				game.world.imprint.play(game,beat+.124,"drawer_catch",place(i)+Vector3(0,1.131,-1.391),-16.)
+		unit.die.position.y=1.249-maxf((.164 if valid else .075)*action,.113*chase)
+		unit.paid.visible=posmod(i,3)>=3-paid and (i!=match_id or slip>.14)
+		# The windows along the way back light in order. No blackout.
 		var delay=.058*maxi(match_id-i,0)
-		var restore=smoothstep(1.24+delay,1.71+delay,age)
-		var on=1.-smoothstep(.22,.52,age)+restore*(.22 if i>match_id else 1.)
+		var on=1.-.56*smoothstep(.25,.82,age) if i>match_id else 1.+.24*smoothstep(.24+delay,.8+delay,age)
 		var flicker=entry-.117*i
-		if flicker>0. and flicker<.26: on*=.17 if flicker<.13 or flicker>.206 else .76
+		if not extended and flicker>0. and flicker<.26: on*=.17 if flicker<.13 or flicker>.206 else .76
 		unit.top.light_energy=1.54*on
-		unit.rear.light_energy=1.14*on+action
+		unit.rear.light_energy=1.14*on+action+2.73*chase
 		if pulse>=.0 and pulse<1.:
 			var xy=place(i)+Vector3(.08,1.11,-1.412)
 			game.world.imprint.play(game,at+.159,"foil_press" if valid else "case_clasp",xy,-2.)
@@ -263,7 +252,7 @@ func display(game):
 func wrong_side(p,age: float):
 	# On the fourth stroke the applicant is on the employee side of
 	# the fourth window. It is the observer's own issue of uniform.
-	var show_copy=age>=CUT and age<9.83 and phase(p.position)>.15
+	var show_copy=age>=CUT and age<9.83 and phase(p.position)>.15 and not (p.collision_mask & Walk.BITS)
 	if is_instance_valid(fourth): fourth.visible=show_copy
 	if not show_copy or DisplayServer.get_name()=="headless": return
 	var look=p.avatar.appearance

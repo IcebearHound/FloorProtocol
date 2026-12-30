@@ -3,6 +3,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## capsule and input ray. Start after loading the basement; do not rely on
 ## test-only doorway visibility, the legacy procedural plan, or designer pins.
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const SectionTest=preload("res://dev/qa_safe07_section.gd")
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const Census=preload("res://scripts/campaign/safe07_census.gd")
@@ -337,6 +338,7 @@ func sightlines():
 		"unit_lift":[Vector3(18.33,1.59,-44.8),Vector3(18.61,1.45,-48.45)],
 		"staff":[Vector3(-71.4,1.597,-60.657),Vector3(-66.4,1.614,-59.653)],
 		"depth":[Vector3(-71.62,1.609,-59.08),Vector3(-71.247,1.535,-61.30)],
+		"return_run":[Vector3(64.1,1.59,-22.8),Vector3(79.82,1.97,-23.29)],
 		"return_counter":[Vector3(74.684,1.612,-22.192),Vector3(78.149,1.473,-23.643)],
 		"return_terminal":[Vector3(40.23,1.61,-23.726),Vector3(45.038,1.492,-22.896)],
 		"return_slip":[Vector3(44.13,1.638,-23.082),Vector3(44.795,1.249,-23.01)],
@@ -351,6 +353,7 @@ func sightlines():
 	var trace=game.world.imprint
 	var stored=game.state.get("imprints",{}).duplicate(true)
 	var observer=p.position
+	var lanes={"backflow":Passage.MAIN,"west_drops":Passage.WEST,"return_counter":Passage.RETURN,"return_run":Passage.RETURN,"staff":Passage.STAFF,"depth":Passage.STAFF,"shadow":Passage.PRINT,"extra_shadow":Passage.PRINT}
 	for key in frames:
 		game.state.imprints={"well":game.state.elapsed-6.,"copy":game.state.elapsed-4.} if key in ["shaft","other_side"] else stored
 		if key in ["timeclock","office_switchboard","form","personnel"]: game.state.imprints={"payroll":game.state.elapsed-10.,"payee":game.state.elapsed-1.6}
@@ -364,11 +367,13 @@ func sightlines():
 			preload("res://scripts/campaign/safe07_relief.gd").open(game.state.imprints,4,leg,game.state.elapsed-7.)
 			game.state.imprints.water["crossed_first"]=game.state.elapsed-4.98
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
+		if key in ["return_counter","return_run"]:
+			game.state.imprints={"refund":{"at":game.state.elapsed-6.31,"step":1,"count":4}}
 		if key in ["return_terminal","return_slip","return_double"]:
 			game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
 			if key=="return_double": game.state.imprints.refund["claimed"]=game.state.elapsed-.55
 		if key in ["staff","depth"]: game.state.imprints={"sounding":{"at":game.state.elapsed-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":game.state.elapsed-2.}}}}
-		if key in ["shadow","extra_shadow"]: game.state.imprints={"negative":{"index":2,"dark":game.state.elapsed-4.5}}
+		if key in ["shadow","extra_shadow"]: game.state.imprints={"negative":{"at":game.state.elapsed-6.8,"index":2,"dark":game.state.elapsed-4.5}}
 		if key.begins_with("phone_"):
 			var sample=SectionTest.Exchange.code(game.state)
 			var t=game.state.elapsed
@@ -376,12 +381,19 @@ func sightlines():
 			if key=="phone_voucher": game.state.imprints.ring["closed"]=t-1.75
 		if key.begins_with("phone_") or key.begins_with("return_") or key in ["staff","depth","shadow","extra_shadow","backflow","west_drops"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
 		else: p.position=observer
+		if lanes.has(key): Passage.enter(game.state,p,lanes[key])
+		game.world.depth.spans.sync(game)
+		eye.cull_mask=Passage.view(lanes[key]) if lanes.has(key) else 1
+		eye.environment=p.camera.environment
 		trace.previous=-INF
 		trace.present(game)
 		eye.position=Levels.place(frames[key][0]); eye.look_at(Levels.place(frames[key][1]))
 		eye.make_current()
 		for i in 5: await process_frame
 		await record_view(eye,out,key)
+	game.state.imprints=stored
+	p.position=observer
+	game.world.depth.spans.sync(game)
 	var plan=preload("res://scripts/campaign/evacuation_plan.gd").new()
 	plan.setup(game); root.add_child(plan)
 	plan.size=Vector2(866,726)

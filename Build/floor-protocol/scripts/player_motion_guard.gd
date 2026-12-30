@@ -1,6 +1,7 @@
 extends RefCounted
 ## Server-owned flight window: allow jumps/falls while retaining capsule
 ## collision, horizontal speed limits and a bounded ascent above takeoff.
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 var air_since=-1.0
 var takeoff_y=0.0
 var peak_y=0.0
@@ -102,7 +103,7 @@ func step_motion(p,raised: Transform3D,motion: Vector3) -> Vector3:
 func supported(p,at: Vector3) -> bool:
 	# Either independent probe can certify support. Try the cheaper one first:
 	# a door detour checks the entire remaining floor at 10 cm intervals.
-	var ground=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.05,at-Vector3.UP*.14,9))
+	var ground=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.05,at-Vector3.UP*.14,Passage.sight(p)))
 	if not ground.is_empty() and ground.normal.y>.65: return true
 	# On stair nosings the capsule can be supported ahead of its center.
 	var pose=p.global_transform; pose.origin=at
@@ -123,7 +124,7 @@ func walkable_contact(p,at: Vector3,hit: KinematicCollision3D) -> bool:
 		if Vector2(tread.x-at.x,tread.z-at.z).length()>.35: break
 		var top=Vector3(tread.x,at.y+STEP_HEIGHT+.01,tread.z)
 		var bottom=Vector3(tread.x,at.y-.18,tread.z)
-		var ground=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(top,bottom,9))
+		var ground=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(top,bottom,Passage.sight(p)))
 		if not ground.is_empty() and ground.normal.y>.65 and absf(ground.position.y-hit.get_position().y)<.10: return true
 	return false
 func query(at: Vector3,p=null) -> PhysicsShapeQueryParameters3D:
@@ -143,7 +144,7 @@ func motion_query(at: Vector3,p=null,full_body: bool=false) -> PhysicsShapeQuery
 	return shape_query(at,p,motion_shape)
 func shape_query(at: Vector3,p,shape: CapsuleShape3D) -> PhysicsShapeQueryParameters3D:
 	var q=PhysicsShapeQueryParameters3D.new(); q.shape=shape
-	q.transform=Transform3D(Basis.IDENTITY,at+Vector3(0,.89,0)); q.collision_mask=9; q.margin=.001
+	q.transform=Transform3D(Basis.IDENTITY,at+Vector3(0,.89,0)); q.collision_mask=Passage.sight(p) if p!=null else 9; q.margin=.001
 	# Match the controller's temporary, host-owned closing-leaf exceptions.
 	# Every other world collider and all speed/flight limits remain active.
 	if p!=null:
@@ -170,7 +171,7 @@ func step_path(p,from: Vector3,to: Vector3) -> bool:
 	# One network sample can span several physical stair steps. Reconstruct
 	# supported short steps instead of treating the packet as a single riser.
 	var space=p.get_world_3d().direct_space_state
-	var ground=space.intersect_ray(PhysicsRayQueryParameters3D.create(from+Vector3.UP*.08,from-Vector3.UP*.24,9))
+	var ground=space.intersect_ray(PhysicsRayQueryParameters3D.create(from+Vector3.UP*.08,from-Vector3.UP*.24,Passage.sight(p)))
 	if ground.is_empty() or ground.normal.y<.65: return false
 	var horizontal=Vector3(to.x-from.x,0,to.z-from.z)
 	var segments=ceili(horizontal.length()/.1)
@@ -178,7 +179,7 @@ func step_path(p,from: Vector3,to: Vector3) -> bool:
 	var at=from
 	for i in range(1,segments+1):
 		var next=from+horizontal*float(i)/segments; next.y=at.y
-		ground=space.intersect_ray(PhysicsRayQueryParameters3D.create(next+Vector3.UP*(STEP_HEIGHT+.08),next-Vector3.UP*(STEP_HEIGHT+.08),9))
+		ground=space.intersect_ray(PhysicsRayQueryParameters3D.create(next+Vector3.UP*(STEP_HEIGHT+.08),next-Vector3.UP*(STEP_HEIGHT+.08),Passage.sight(p)))
 		if ground.is_empty() or ground.normal.y<.65: return false
 		next.y=ground.position.y+.003
 		if absf(next.y-at.y)>STEP_HEIGHT+.005: return false

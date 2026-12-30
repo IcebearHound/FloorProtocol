@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const PadMotion=preload("res://scripts/pad_motion.gd")
 var step_floor_normal=Vector3.UP
 var step_supported=false
@@ -213,7 +214,7 @@ func prepare_viewmodel(node: Node):
 func free_remote_walk() -> bool:
 	if lost or rail_phase!="": return false
 	if perch.active() and perch.rider: return false
-	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and collision_mask==9
+	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and (collision_mask==9 or (collision_mask & Passage.BITS)!=0)
 
 func _process(delta):
 	# Compute the range from the final local camera for this render. The
@@ -635,6 +636,10 @@ func _physics_process(delta):
 	if not is_equal_approx(camera.near,.06): camera.near=.06
 	if camera.position.x!=0: camera.position.x=0
 	var view_mask=1048571 if is_instance_valid(game.campaign) and game.campaign.enabled else 1048575
+	if collision_mask & Passage.BITS:
+		view_mask=(collision_mask>>6)|2
+		lamp.light_cull_mask=view_mask & ~2
+	elif lamp.light_cull_mask & Passage.VIEW: lamp.light_cull_mask=1
 	if camera.cull_mask!=view_mask: camera.cull_mask=view_mask
 	if death_until>game.state.get("elapsed",0):
 		velocity=Vector3.ZERO; lamp.visible=false
@@ -892,12 +897,14 @@ func aim_target() -> String:
 	if preload("res://scripts/campaign/physical_items.gd").facility_give_target(self,inventory.equipped)>0: return ""
 	var from=camera.global_position
 	var to=from-camera.global_basis.z*4.6
-	var query=PhysicsRayQueryParameters3D.create(from,to,13)
+	var query=PhysicsRayQueryParameters3D.create(from,to,Passage.sight(self)|4)
 	query.collide_with_areas=true
 	query.exclude=[get_rid()]
 	var result=get_world_3d().direct_space_state.intersect_ray(query)
 	if not result.is_empty() and result.collider.has_meta("interaction"):
-		return result.collider.get_meta("interaction")
+		var key=result.collider.get_meta("interaction")
+		return key if Passage.allows(self,key) else ""
+	if collision_mask & Passage.BITS: return ""
 	return preload("res://scripts/interaction_focus.gd").facility(self,from,to if result.is_empty() else result.position,4.6)
 
 func accept_debug_motion(origin: Vector3,at: Vector3,dt: float) -> bool:

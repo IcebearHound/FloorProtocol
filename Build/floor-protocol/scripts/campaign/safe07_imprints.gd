@@ -8,6 +8,7 @@ const CABINET=Vector3(-14.155,-.499,-12.473)
 const PATTERN=2.58
 
 static func awake(s: Dictionary,p) -> bool:
+	if s.get("imprints",{}).get("walks",{}).has(p.peer_id): return false
 	return not (p.downed or p.hidden or p.captured or p.monitor or p.traversing or p.death_until>s.elapsed)
 
 static func calm(s: Dictionary,p) -> bool:

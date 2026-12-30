@@ -1,36 +1,25 @@
 extends RefCounted
-## Both ends return to the landing until the water is released. A body
-## can only transfer to the conjugate point on the open run.
-## Everything else (height, gait and encounter
-## protection) is ordinary host state. Witnesses never run a local warp.
+## Count actual landings; both flights stay under the ordinary controller.
+const Walk=preload("res://scripts/campaign/safe07_walk.gd")
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Water=preload("res://scripts/campaign/safe07_relief.gd")
 const Stair=preload("res://scripts/campaign/safe07_stairs.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
-const MID=Seam.MID
 const Flow=preload("res://scripts/campaign/safe07_backflow.gd")
 const SILL=Vector3(.5,-4.69,-43.94)
 const Avatar=preload("res://scripts/staff_avatar.gd")
 var drains=[]
 var twin
 var current_plate=-1
-var levels={}
 var manifold=Water.new()
 
 func fit(depth):
-	for id in depth.lamps: levels[id]=depth.lamps[id].light_energy
 	for id in 2:
 		var drain=Flow.new()
 		drain.fit(depth.risers[id])
 		drains.append(drain)
-
-static func blink(game) -> float:
-	return Seam.blink(game)
-
-static func align(s: Dictionary,p,packet: Dictionary) -> bool:
-	return Seam.align(s,p,packet)
 
 static func leg(at: Vector3) -> int:
 	return L.flight(Vector2(at.x,at.z)).get("tag",-1)
@@ -47,71 +36,33 @@ static func direction(at: Vector3,id: int) -> int:
 	var r=L.STRAIGHTS[0]
 	return 1 if at.x>r.x+r.first+L.RUN else -1
 
-static func conjugate(at: Vector3,id: int,way:=1) -> Vector3:
-	if id==0:
-		var r=L.RETURNS[0]
-		at.x=2.*r.x+L.RUN-clampf(at.x,r.x+.31,r.x+L.RUN-.31)
-		at.z=2.*r.z-at.z
-	else:
-		var r=L.STRAIGHTS[0]
-		var first=r.x+r.first
-		var low=first+(L.RUN+r.mid if way>0 else .0)
-		at.x=clampf(at.x,low+.31,low+L.RUN-.31)-way*(L.RUN+r.mid)
-	return L.seated(at)+Vector3.UP*.063
-
-static func fold(game,p,b: Dictionary,id: int,way: int):
-	var next=conjugate(p.position,id,way)
-	# Do not skip a seam if another visitor is standing in the reflected
-	# lane. Offer actual free treads on the same leg before sharing space.
-	if not Seam.free_landing(game,p,next):
-		var r=L.RETURNS[0] if id==0 else L.STRAIGHTS[0]
-		var center=r.z+(way*r.span*.5 if id==0 else .0)
-		var fallback=next
-		for dx in [.0,.65,-.65]:
-			for dz in [.0,.69,-.69]:
-				var test=L.ground(next.x+dx,center+dz)+Vector3.UP*.074
-				if leg(test)!=id or direction(test,id)==way or edge(test,id)<.28 or edge(test,id)>3.37: continue
-				if not Seam.free_landing(game,p,test): continue
-				fallback=test
-				break
-			if fallback!=next: break
-		# Players don't collide with each other. The landing centreline
-		# remains a valid solution even in a completely full session.
-		if fallback==next:
-			fallback=next; fallback.z=center
-		next=fallback
-	Seam.relocate(game,p,next,id==0,true)
-	var now=game.state.elapsed
+static func landing(game,p,b: Dictionary,id: int):
+	var at=p.position
 	var w=b.water
+	var run=Walk.phase(id,at)
+	# A changes direction on a level slab at either end of the well.
+	# W continues along +X. Count one arrival even if the visitor stops,
+	# shuffles or peers over the handrail there.
+	var index=roundi(run)
+	if id==Walk.MAIN:
+		var x=at.x-L.RETURNS[0].x
+		if x>.025 and x<L.RUN-.025: return
+		if absf(at.y+index*L.HALF)>.28: return
+	else:
+		if fposmod(run,1.)*L.SHAFT_SPAN<L.RUN-.025: return
+		index=ceili(run)
+	if not w.has("landings"): w["landings"]={}
+	if w.landings.get(p.peer_id,1)==index: return
+	w.landings[p.peer_id]=index
 	w.count+=1
+	var now=game.state.elapsed
 	w["crossed"]=now
-	if not w.has("crossed_first"): w["crossed_first"]=now
 	if not b.has("folded"):
 		b["folded"]=now
 		game.log_event("水准复测","中间平台  /  −08.40 → −10.50  /  下行多出十二级")
-		game.notify_player(p.peer_id,"又是这个平台。接水盘里的水正在往上滴。",3.7)
+		game.notify_player(p.peer_id,"又多了一跑。回头看，接水盘里的水正在往上滴。",3.7)
 	elif w.count==3:
 		game.notify_player(p.peer_id,"阀箱上钉着检修图。哪一根管子在倒灌？",4.1)
-
-static func turns(game,p,b: Dictionary,id: int):
-	var s=game.state
-	p.safe_until=maxf(p.safe_until,s.elapsed+2.13)
-	var at=p.position
-	var span=edge(at,id)
-	var way=direction(at,id)
-	var outward=p.velocity.x*(way if id==1 else -1)
-	var bounce=b.get("seams",{}).get(p.peer_id,{})
-	if bounce.has("rev") or not bounce.get("iris",false): bounce={}
-	if span>=3.12 or outward<-.02:
-		if not bounce.is_empty(): b.seams.erase(p.peer_id)
-		return
-	if bounce.is_empty():
-		if outward<=.0 and span>.39: return
-		bounce=Seam.reserve(s,p,true)
-	# The seam covers jumping, running backwards and very slow crouches
-	# alike. Never rely on a single round timer or a one-frame Area signal.
-	if s.elapsed-bounce.at>=MID or span<.75:
-		fold(game,p,b,id,way)
 
 func tick(game):
 	var s=game.state
@@ -119,15 +70,20 @@ func tick(game):
 	Seam.clear(b,game)
 	for p in game.players.values():
 		if not Seam.member(game,p): continue
-		var id=leg(p.position)
+		var id=Walk.lane(s,p)
+		if id<0: id=leg(p.position)
 		if id!=0 and id!=1: continue
 		if not b.has("water") and not b.has("extra") and (not p.focus_blocked or p.monitor):
 			var d=edge(p.position,id)
 			if d<3.12 and d>.0 and direction(p.position,id)==1 and p.velocity.x*(1 if id else -1)>.0 and s.elapsed>=b.get("until",.0) and Cues.calm(s,p):
 				b["flight"]=id
 				Water.open(b,s.seed,id,s.elapsed)
+				b.water["crossed_first"]=s.elapsed
 				Cues.enter(s,p,"extra",4.29)
-		if Water.engaged(b) and id==b.water.leg: turns(game,p,b,id)
+		if Water.engaged(b) and id==b.water.leg and (Walk.lane(s,p)==id or Walk.common(id,p.position)):
+			Walk.enter(s,p,id)
+			p.safe_until=maxf(p.safe_until,s.elapsed+2.13)
+			landing(game,p,b,id)
 	if s.get("elevator_called",false) or s.elapsed<b.get("until",.0): return
 	for p in game.players.values():
 		if not Cues.awake(s,p): continue
@@ -163,9 +119,6 @@ func display(game,depth):
 	for id in [0,1]:
 		var loop=b.get("water",{})
 		drains[id].display(game,manifold.banks[id],loop if loop.get("leg",-1)==id else {})
-		var blink_t=now-b.get("water",{}).get("crossed",b.get("extra",INF))
-		var dark=smoothstep(.015,.129,blink_t)-smoothstep(.36,.854,blink_t) if b.get("flight",-1)==id else 0.
-		depth.lamps[id].light_energy=levels[id]*(1.-dark*.95)
 	if b.has("extra"):
 		var sound=game.world.imprint
 		var at=depth.datums[b.flight].global_position

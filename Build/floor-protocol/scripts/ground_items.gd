@@ -1,6 +1,7 @@
 extends RefCounted
 ## A drop is custody, not a second copy of an item. Only the host moves
 ## stock; the world meshes, aim hint and pickup use the same saved records.
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Props=preload("res://scripts/held_prop_factory.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
@@ -149,7 +150,7 @@ func sync():
 		visuals[id]=body
 
 func line(p,from: Vector3,to: Vector3) -> Dictionary:
-	var ray=PhysicsRayQueryParameters3D.create(from,to,9,[p.get_rid()])
+	var ray=PhysicsRayQueryParameters3D.create(from,to,Passage.sight(p),[p.get_rid()])
 	return p.get_world_3d().direct_space_state.intersect_ray(ray)
 
 func landing(p,rows: Dictionary,item: String) -> Array:
@@ -164,7 +165,7 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 	var shape=BoxShape3D.new()
 	shape.size=Vector3.ONE*width
 	var test=PhysicsShapeQueryParameters3D.new()
-	test.shape=shape; test.collision_mask=9; test.exclude=[p.get_rid()]
+	test.shape=shape; test.collision_mask=Passage.sight(p); test.exclude=[p.get_rid()]
 	var facing=Basis(Vector3.UP,p.yaw)
 	for offset in [0.,-.5,.5,-1.,1.,-1.5,1.5,PI]:
 		var direction=Vector3.FORWARD.rotated(Vector3.UP,p.yaw+offset)
@@ -174,7 +175,7 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 			var hit=line(p,above,above-Vector3.UP*1.15)
 			if hit.is_empty() or hit.normal.y<.72: continue
 			var at=hit.position+Vector3.UP*(.003 if not story() and hit.normal.y>.999 else .014)
-			if fixed_floor and Levels.in_car(Vector2(at.x,at.z),width*.5+.083)>=0: continue
+			if fixed_floor and Passage.lane(game.state,p)<0 and Levels.in_car(Vector2(at.x,at.z),width*.5+.083)>=0: continue
 			if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
 			test.transform=Transform3D(facing,at+Vector3.UP*(width*.5+.012))
 			if not space.intersect_shape(test,1).is_empty(): continue
@@ -183,6 +184,7 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 			for id in rows:
 				var other=rows[id]
 				if other.region!=region(): continue
+				if fixed_floor and int(other.get("walk",-1))!=Passage.lane(game.state,p): continue
 				var gap=.5*(width+span(other.item))+.025
 				if position(other).distance_squared_to(at)<gap*gap:
 					occupied=true; break
@@ -210,6 +212,7 @@ func target(p) -> String:
 		var row=rows[id]
 		# Old saves can have a teammate's private prop on top of shared loot.
 		if row.region!=region() or not owns(p,row): continue
+		if not story() and int(row.get("walk",-1))!=Passage.lane(game.state,p): continue
 		var point=position(row)+Vector3.UP*.09
 		var to=point-eye
 		if to.dot(aim)<=0 or to.length_squared()>REACH*REACH: continue
@@ -303,13 +306,17 @@ func transact(p,action: String,value: String):
 			game.director.drop_case(p)
 			if p.inventory.equipped==item: p.inventory.equipped="none"
 			return
-		if not story() and Levels.on_site(game.state) and Levels.in_car(Vector2(p.position.x,p.position.z))>=0:
+		var lane=-1 if story() else Passage.lane(game.state,p)
+		if lane>=0 and Passage.finished(game.state,lane):
+			notify(id,"走回原路再放，别把东西留在这里。"); return
+		if not story() and lane<0 and Levels.on_site(game.state) and Levels.in_car(Vector2(p.position.x,p.position.z))>=0:
 			notify(id,"轿厢里放不稳。走出货梯再放。")
 			return
 		var at=landing(p,rows,item)
 		if at.is_empty() or rows.size()>=LIMIT:
 			notify(id,"这里放不下，换个空位。"); return
 		var row={"at":at,"region":region(),"item":item,"yaw":wrapf(p.yaw,-PI,PI)}
+		if lane>=0: row["walk"]=lane
 		if not remove(p,row): return
 		rows[str(serial)]=row
 		if p.inventory.equipped==item: p.inventory.equipped="none"

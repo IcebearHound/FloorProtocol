@@ -12,8 +12,10 @@ const VERSION = "0.24.0-dev.20261229"
 # Unlisted return wickets and lower inspections change walkable geometry.
 # Five corners around a square: quarter-turn seam and two switchboard keys.
 # Each touched resident now owns a distinct live detour and input serial.
-const NETWORK_PROTOCOL = 127
-const Folds=preload("res://scripts/campaign/safe07_folds.gd")
+# Continuous sections replicate the occupied lane, not a landing revision.
+const NETWORK_PROTOCOL = 128
+const Seam=preload("res://scripts/campaign/safe07_seam.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Freight=preload("res://scripts/campaign/safe07_freight.gd")
 const Airlock=preload("res://scripts/campaign/safe07_airlock.gd")
@@ -1168,9 +1170,6 @@ func solo_clock_held() -> bool:
 	return hud.modal=="settings" or not pointer.owns_focus()
 
 func _physics_process(delta):
-	# A blackout is local to the human crossing the extra flight. Never
-	# leave it on the train or main menu if the shift ends mid-step.
-	if film: film.set_shader_parameter("blink",Folds.blink(self))
 	if phase=="connecting" and connection_deadline>0 and Time.get_ticks_msec()>=connection_deadline:
 		_network_failed("呼叫超时。请核对房主地址和 UDP 端口。")
 		return
@@ -1195,6 +1194,7 @@ func _physics_process(delta):
 			_tick_walk(delta,true)
 		if campaign_trace: campaign_trace.mark("campaign")
 		return
+	if world.depth and (not authority or subway.active()): world.depth.spans.sync(self)
 	if is_instance_valid(local_player):
 		input_clock+=delta
 		if input_clock>=Walk.INTERVAL:
@@ -1409,13 +1409,14 @@ func _accept_input(id: int,packet: Dictionary):
 		var elapsed=now-p.last_packet
 		var dt=clampf(elapsed,.02,.2)
 		var accepted=false
+		var lane=Passage.lane(state,p)
 		if p.dev_flying or p.dev_noclip:
 			accepted=p.accept_debug_motion(p.last_safe,candidate,dt)
-		elif Levels.within_band(p.last_safe,candidate,p.motion_guard.FLAT_MAP_TOP):
+		elif (Passage.within(lane,candidate,p.motion_guard.FLAT_MAP_TOP) if lane>=0 else Levels.within_band(p.last_safe,candidate,p.motion_guard.FLAT_MAP_TOP)):
 			var speed=5.2*p.speed_multiplier()*p.dev_speed
 			var window=p.motion_guard.travel_window(elapsed,.35)
 			var distance=Vector2(candidate.x-p.last_safe.x,candidate.z-p.last_safe.z).length()
-			if distance<=speed*window+.30 and clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0)):
+			if distance<=speed*window+.30 and clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0),Passage.sight(p)):
 				accepted=p.motion_guard.accept(p,p.last_safe,candidate,maxf(dt,window),speed,now)
 				if accepted: p.motion_guard.spend_travel(window,distance,speed)
 		if not accepted:
@@ -1524,7 +1525,7 @@ func _apply_snapshot(payload: PackedByteArray):
 		p.hide_cabinet=s.get("hide_cabinet",{})
 		if p.hidden: p.position=s.pos; p.yaw=s.yaw; p.flashlight=false
 		p.hide_return=s.get("hide_return",Vector3.ZERO)
-		p.collision_mask=0 if p.hidden else 9
+		if not (p.collision_mask & Passage.BITS): p.collision_mask=0 if p.hidden else 9
 		p.emf_signal=s.emf_signal
 		p.emf_until=s.emf_until
 		p.coffee_until=s.coffee_until
@@ -1535,7 +1536,7 @@ func _apply_snapshot(payload: PackedByteArray):
 			p.position=s.pos; p.target_pos=s.pos; p.last_safe=s.pos
 			if p.local and p.position_revision==0 and state.get("refuge_until",0.)>state.elapsed:
 				p.yaw=s.yaw; p.pitch=s.pitch
-			if not p.local or not Folds.align(state,p,s):
+			if not p.local or not Seam.align(state,p,s):
 				p.velocity=Vector3.ZERO
 				if p.local:
 					hud.backpack.close(false); hud.close_modal(); hud.rules_visible=false; pointer.release()
@@ -1661,11 +1662,11 @@ func _tick_players(delta):
 func is_yellow() -> bool:
 	return not state.is_empty() and not state.get("blackout",false) and state.get("rules",[]).has("light") and fmod(float(state.get("elapsed",0)),48.0)>=30 and fmod(float(state.get("elapsed",0)),48.0)<39
 
-func clear_line(from: Vector3,to: Vector3) -> bool:
+func clear_line(from: Vector3,to: Vector3,mask:=9) -> bool:
 	# The AR trail checks all three points of every arrow every frame.
 	# Reuse only the query, never the visibility result or world state.
 	if from.distance_squared_to(to)<.015*.015: return true
-	_sight_ray.from=from; _sight_ray.to=to
+	_sight_ray.from=from; _sight_ray.to=to; _sight_ray.collision_mask=mask
 	return get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty()
 
 func within_reach(at: Vector3,key: String,distance: float=4.6) -> bool:
@@ -1678,11 +1679,11 @@ func within_reach(at: Vector3,key: String,distance: float=4.6) -> bool:
 	return not item.has("front") or (at-target).dot(item.front)>maxf(.32,.57*gap)
 
 func _near(p,key: String,distance: float=4.6) -> bool:
-	if not world.targets.has(key) or p.captured or not within_reach(p.position,key,distance): return false
+	if not world.targets.has(key) or p.captured or not Passage.allows(p,key) or not within_reach(p.position,key,distance): return false
 	var target=world.targets[key].position
 	if key in Airlock.RAIL: return Airlock.reachable(self,p.position,key)
 	if key.begins_with("door_"): return true
-	return clear_line(p.position+Vector3(0,1.45,0),target)
+	return clear_line(p.position+Vector3(0,1.45,0),target,Passage.sight(p))
 
 func request_action(action: String,value: String=""):
 	if not is_instance_valid(local_player): return

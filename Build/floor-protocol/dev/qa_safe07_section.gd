@@ -5,6 +5,7 @@ const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Ground=preload("res://scripts/ground_items.gd")
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
+const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Seal=preload("res://scripts/campaign/double_entry.gd")
 const Contact=preload("res://scripts/campaign/safe07_contact.gd")
@@ -44,7 +45,7 @@ func inspect(probe):
 	miniature()
 	evening_edition()
 	correspondence()
-	conjugates()
+	await continuations()
 	await wickets()
 	switchboard()
 	await staff_walk()
@@ -266,7 +267,12 @@ func clip(tag: String,point: Vector3,front: Vector3,corner: Vector2):
 		q.check(index.counterpart("fact:"+key)==observation and index.counterpart(observation)=="fact:"+key,"desk can pair the sheet with the observation "+tag)
 	p.focus_blocked=was_blocked
 
-func conjugates():
+func floor_in_section(at: Vector3,id: int):
+	var ray=PhysicsRayQueryParameters3D.create(at+Vector3.UP*.22,at-Vector3.UP*.16,Passage.mask(id))
+	var hit=g.get_world_3d().direct_space_state.intersect_ray(ray)
+	q.check(not hit.is_empty() and absf(hit.position.y-at.y)<.036 and hit.normal.y>.65,"real support on extended section "+str([id,at]))
+
+func continuations():
 	for point in [Vector2(4.28,-18.79),Vector2(-8.78,-22.)]:
 		var id=0 if point.x>0 else 1
 		var at=L.ground(point.x,point.y)+Vector3.UP*.06
@@ -276,22 +282,25 @@ func conjugates():
 		p.grounded=true; p.velocity=-way
 		d.folds.tick(g)
 		q.check(not s.imprints.has("extra"),"ascent does not repeat a landing")
+		var initial=p.position_revision
+		var look=p.yaw
 		p.velocity=way
 		d.folds.tick(g)
-		s.elapsed+=Folds.MID+.01
+		d.spans.sync(g)
+		s.elapsed+=.52
 		d.folds.tick(g)
-		var dest=Folds.conjugate(at,id)
-		q.check(s.imprints.has("folded") and p.position.distance_to(dest)<.01 and is_equal_approx(dest.y-at.y,L.HALF+.003),"one extra physical flight "+str(id))
-		q.check(p.last_safe==p.position and p.target_pos==p.position and Folds.blink(g)>.98,"revision and local occlusion")
-		for turn in 6:
-			s.elapsed+=5.; q.face_at(at,at+way)
-			p.velocity=way; d.folds.tick(g)
-			s.elapsed+=Folds.MID+.02; d.folds.tick(g)
-			q.check(p.position.distance_to(dest)<.01 and d.isolated(g),"repeated turn "+str(turn))
-		p.velocity=-p.velocity
-		d.folds.tick(g)
-		s.elapsed+=.37; d.folds.tick(g)
-		q.check(p.position.distance_to(at)<.02,"reverse step also returns")
+		q.check(p.position==at and p.velocity==way and p.yaw==look and p.position_revision==initial and not s.imprints.has("seams"),"continuous stair entry, no correction")
+		var west=Vector3(.81,-4.2,-17.53) if not id else Vector3(-4.93,-4.2,-22.)
+		for n in [0,4,-4,0]:
+			var landing=west+(Vector3.DOWN*L.RISE if not id else Vector3(L.SHAFT_SPAN,-L.HALF,0))*n
+			q.face_at(landing,landing+way)
+			d.folds.tick(g); d.spans.sync(g)
+			await q.physics_frame
+			floor_in_section(landing,id)
+			q.check(p.position==landing and p.position_revision==initial and d.isolated(g),"additional landing in either direction "+str(n))
+		q.check(s.imprints.has("folded") and s.imprints.water.count==4,"one count per landing")
+		q.face_at(at,at+way)
+		d.spans.sync(g)
 		var w=s.imprints.water
 		var invalid=3-w.high-w.empty
 		s.elapsed+=173.
@@ -312,6 +321,8 @@ func conjugates():
 		q.check(disk.imprints.water.stilled==w.touch and not w.has("restored"),"the held column stays in the air when resumed")
 		q.check(disk.imprints.water.stage==1 and not disk.imprints.has("seams"),"physical valve, not operator, persists")
 		turn_cock(id,w.empty)
+		s.elapsed+=1.5
+		d.spans.release(g); d.spans.sync(g)
 		q.check(w.has("restored") and not d.caught(s,p),"manual release on the two working branches")
 		s.elapsed+=5.; q.face_at(at,at+way)
 		p.velocity=way; d.folds.tick(g); s.elapsed+=.38; d.folds.tick(g)
@@ -438,14 +449,17 @@ func wickets():
 	q.face_at(pose,pose+Vector3(1,1.64,0))
 	p.velocity=Vector3.RIGHT*2.2
 	d.refund.tick(g)
-	if not q.check(d.caught(s,p) and p.position.is_equal_approx(Refund.place(15)),"twelve new windows behind the exit"): return
-	for i in 14:
-		var id=13 if i%2 else 20
-		p.position=Refund.place(id)
-		p.velocity=Vector3.LEFT if i%2 else Vector3.RIGHT
+	if not q.check(d.caught(s,p) and p.position==pose,"third window stays behind us"): return
+	var revision=p.position_revision
+	for i in [13,20,34,35,67,-1,-36,17]:
+		var stage=Refund.place(i)
+		q.face_at(stage,stage+Vector3.RIGHT)
+		p.velocity=Vector3.RIGHT
 		s.elapsed+=4.
-		d.refund.tick(g)
-		q.check(d.caught(s,p) and p.position.is_equal_approx(Refund.place(16 if i%2 else 17)) and q.on_floor(p.position),"no time or reverse release "+str(i))
+		d.refund.tick(g); d.spans.sync(g)
+		await q.physics_frame
+		floor_in_section(stage,Passage.RETURN)
+		q.check(d.caught(s,p) and p.position==stage and p.position_revision==revision and not s.imprints.has("seams"),"signed window, no correction "+str(i))
 	clip("refund",Refund.place(17)+Vector3(.934,1.837,1.501),Vector3.FORWARD,Vector2(630,3))
 	at_window(17,false)
 	q.check(s.imprints.refund.step==0,"yellow box alone does not stamp")
@@ -459,10 +473,14 @@ func wickets():
 	Resume.resume(saved)
 	q.check(saved.imprints.refund.step==2 and not saved.imprints.has("seams"),"counterfoils survive without the person or a stale position packet")
 	s=saved; g.state=s
+	Passage.enter(s,p,Passage.RETURN)
 	var stub=leave_effects()
 	at_window(15)
 	s.elapsed+=Refund.CUT+.04
-	d.refund.tick(g)
+	d.refund.tick(g); d.spans.release(g); d.spans.sync(g)
+	q.check(p.position.is_equal_approx(Refund.place(15)+Refund.MARK) and d.caught(s,p),"no seal through an occupied window")
+	at_window(3)
+	d.spans.release(g); d.spans.sync(g)
 	await q.physics_frame; await q.physics_frame
 	q.check(not d.caught(s,p) and not d.refund.bulkhead.disabled and q.free_at(p.position) and p.position.is_equal_approx(Refund.place(3)+Refund.MARK),"the fourth office closes the eastern end")
 	q.check(g.clear_line(p.position+Vector3.UP,mouth+Vector3.UP) and not g.clear_line(p.position+Vector3.UP,Refund.END+Vector3(2,1,0)),"only the original transfer corridor is open")
@@ -517,7 +535,8 @@ func fourth():
 
 func contact(flight: int,dist: float,up: bool):
 	var x=L.LIP.x-flight*L.SHAFT_SPAN-dist
-	var place=L.ground(x,L.LIP.z)
+	var place=Vector3(x,0,L.LIP.z)
+	place.y=Passage.level(Passage.STAFF,place)
 	q.face_at(place,place+Vector3.UP*1.64+(Vector3.RIGHT if up else Vector3.LEFT))
 	s.elapsed+=.16
 	d.sounding.tick(g)
@@ -640,12 +659,15 @@ func staff_walk():
 			var at=L.LIP+i*L.INTERVAL+Vector3(-L.RUN,-L.HALF,0)*j/12.
 			q.check(absf(L.height(at.x,at.z)-at.y)<.008 and q.free_at(at+Vector3.UP*.075) and q.on_floor(at),"survey flight %d step %d"%[i,j])
 	contact(0,4.53,false)
-	if not q.check(d.caught(s,p) and absf(Staff.phase(p.position)-6.-4.53/L.SHAFT_SPAN)<.01,"enter on the apron, keep the exact pitch"): return
-	for i in 6:
-		contact(9,4.615,false)
-		q.check(d.caught(s,p) and floori(Staff.phase(p.position))==6,"no bottom by going down")
-		contact(5,4.166,true)
-		q.check(d.caught(s,p) and floori(Staff.phase(p.position))==8,"no top by going up")
+	if not q.check(d.caught(s,p) and absf(Staff.phase(p.position)-4.53/L.SHAFT_SPAN)<.01,"enter on the apron without a shift"): return
+	var revision=p.position_revision
+	for i in [9,5,15,16,31,-1,-18,8]:
+		contact(i,4.615,false)
+		d.spans.sync(g)
+		await q.physics_frame
+		var rest=L.LIP+i*L.INTERVAL+Vector3(-4.615,-L.HALF,0.)
+		floor_in_section(rest,Passage.STAFF)
+		q.check(d.caught(s,p) and p.position.distance_to(rest)<.01 and p.position_revision==revision,"both directions keep the actual pitch "+str(i))
 	s.elapsed+=310.
 	d.sounding.tick(g)
 	q.check(d.caught(s,p) and s.imprints.sounding.deepest>6,"no timeout or fixed lap count")
@@ -663,6 +685,7 @@ func staff_walk():
 	Resume.resume(saved)
 	q.check(saved.imprints.sounding.readers.is_empty() and saved.imprints.sounding.deepest>6,"no inherited gait on resume")
 	s=saved; g.state=s
+	Passage.enter(s,p,Passage.STAFF)
 	for j in range(6,13): contact(8,.29*j,true)
 	q.check(d.caught(s,p),"resumed on a slope; no shortcut")
 	contact(8,4.89,true)
@@ -671,7 +694,11 @@ func staff_walk():
 	var stub=leave_effects()
 	contact(9,L.RUN,true)
 	s.elapsed+=Staff.CUT+.07
-	d.sounding.tick(g)
+	d.sounding.tick(g); d.spans.release(g); d.spans.sync(g)
+	q.check(s.imprints.sounding.has("restored") and floori(Staff.phase(p.position))==9 and p.position_revision==revision,"twelve lights close the circuit without moving anyone")
+	contact(0,3.94,false)
+	s.elapsed+=1.5
+	d.spans.release(g); d.spans.sync(g)
 	await q.physics_frame; await q.physics_frame
 	q.check(not d.caught(s,p) and q.on_floor(p.position) and Staff.phase(p.position)<1. and not d.sounding.gate.disabled,"closed wall, open uphill route after twelve contacts")
 	returned(stub,"sounding")
@@ -700,12 +727,15 @@ func projections():
 	d.contact.tick(g)
 	if not q.check(d.caught(s,p) and s.imprints.has("negative"),"gallery demands a manual check"): return
 	for key in d.contact.targets: cover(key)
-	for i in 16:
-		var z=.132 if i%2 else Contact.ROWS-.132
-		p.position=t+Vector3.BACK*Contact.WIDTH*z
+	var revision=p.position_revision
+	for z in [.132,-.132,-10.132,4.868,5.132,16.132,1.5]:
+		var at=t+Vector3.BACK*Contact.WIDTH*z
+		q.face_at(at,at+Vector3.BACK)
 		s.elapsed+=2.713
-		d.contact.tick(g)
-		q.check(d.caught(s,p) and absf(Contact.phase(p.position)-z)>3.98,"both stiles repeat "+str(i))
+		d.contact.tick(g); d.spans.sync(g)
+		await q.physics_frame
+		floor_in_section(at,Passage.PRINT)
+		q.check(d.caught(s,p) and p.position==at and p.position_revision==revision and not s.imprints.has("seams"),"continuous glass aisle "+str(z))
 	clip("negative",t+Vector3.BACK*Contact.WIDTH*1.5+Vector3(-1.468,1.667,-.651),Vector3.RIGHT,Vector2(630,630))
 	var id=s.imprints.negative.index
 	var correct=Contact.RELEASE+str(id)
@@ -722,8 +752,10 @@ func projections():
 	Resume.resume(saved)
 	s=saved; g.state=s
 	q.check(s.imprints.negative.has("dark") and not s.imprints.negative.has("aisle"),"readable after a change of operator")
+	Passage.enter(s,p,Passage.PRINT)
 	press_contact(correct)
 	s.elapsed+=4.
+	d.spans.release(g); d.spans.sync(g)
 	d.contact.display(g)
 	q.check(not d.caught(s,p) and d.contact.panes.all(func(row):return not row.sheet.visible),"clear the travelling print before the desk")
 	var exit_point=t+Vector3.BACK*(Contact.ROWS*Contact.WIDTH-.4)
@@ -765,7 +797,7 @@ func records():
 	var time=s.remaining
 	File.tick(g); File.tick(g)
 	q.check(s.section_file.has("entered") and is_equal_approx(s.remaining,time+64.) and g.monitoring.region(inside)==-1,"hidden floor is off-grid, allowance once")
-	projections()
+	await projections()
 	for key in File.KEYS:
 		var mark=g.world.targets[key].position
 		q.face_at(L.ground(mark.x,mark.z-1.41),mark)

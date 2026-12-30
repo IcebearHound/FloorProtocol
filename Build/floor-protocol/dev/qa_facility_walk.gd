@@ -40,12 +40,12 @@ func clear_return() -> bool:
 	# Follow the same dashboard, inspect the moving bubbles and the empty
 	# tube at the centre of the landing, then use the real handwheel ray.
 	var depth=game.world.depth
-	var until=game.state.elapsed+.48
-	while game.state.elapsed<until and not stopped(): await advance()
+	# Brake on this very flight. Waiting for a position correction used to
+	# carry a sprinting visitor past the new west turning apron.
 	for action in ["forward","sprint","crouch"]: Input.action_release(action)
 	for i in 9: await advance()
 	var leg=Grades.flight(here()).get("tag",-1)
-	if not check(leg in [0,1] and depth.caught(game.state,p),"locked landing returns to itself"): return false
+	if not check(leg in [0,1] and depth.caught(game.state,p),"interlock holds on the approach flight"): return false
 	var bank=depth.folds.manifold.banks[leg]
 	var centre=bank.sheet.global_transform*Vector3(0.,0.,1.133)
 	var aim=Vector2(centre.x,centre.z)

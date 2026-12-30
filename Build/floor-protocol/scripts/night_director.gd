@@ -303,8 +303,9 @@ func drop_case(p):
 	if s.case_carrier!=p.peer_id: return
 	s.case_carrier=0
 	s.case_ground=true
-	var address=Returns.address(p.position) if Levels.on_site(s) else ""
-	s.case_pos=p.position if address.is_empty() else Returns.case_stop(p.position)
+	var lane=Returns.Passage.lane(s,p)
+	var address=Returns.address(p.position,lane) if Levels.on_site(s) else ""
+	s.case_pos=p.position if address.is_empty() else Returns.case_stop(p.position,lane)
 	if address.is_empty():
 		game.broadcast("档案遗落在"+room_name(s.case_pos)+"。按住 E 可重新接手。",5)
 	else:
