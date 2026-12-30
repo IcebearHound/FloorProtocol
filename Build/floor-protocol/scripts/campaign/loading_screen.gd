@@ -2051,6 +2051,10 @@ func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 		if i==2 and not load("res://scripts/campaign/offline_preparation.gd").available():
 			await load("res://scripts/campaign/interior_surface_stability.gd").apply_async(prepared_map,self,ticket)
 			if ticket!=generation: return
+		elif i==12 and not load("res://scripts/campaign/offline_preparation.gd").available():
+			# Source-only: finish the same occluders before surface batches.
+			await load("res://scripts/campaign/current_geometry_occlusion.gd").apply(prepared_map,self,ticket)
+			if ticket!=generation: return
 		else: steps[i].call()
 		trace.mark("render_step_"+str(i))
 	# Refresh paint on cached and freshly assembled maps before shader warmup.

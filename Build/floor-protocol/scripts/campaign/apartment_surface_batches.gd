@@ -1,6 +1,7 @@
 extends RefCounted
 ## Merge only static apartment BoxMeshes with world-space materials.
 ## Keep source nodes (and all collisions) for interaction paths and QA toggles.
+const Batches=preload("res://scripts/campaign/apartment_render_batches.gd")
 const CELL=Vector3(8,4,8)
 
 static func safe_material(material: Material) -> bool:
@@ -43,16 +44,12 @@ static func apply(map: Node3D) -> Dictionary:
 			var key=geometry_key+[mat.get_instance_id()]
 			if not groups.has(key): groups[key]=[]
 			groups[key].append([node,surface,pose])
+	var templates={}
 	for key in groups:
 		var rows: Array=groups[key]
 		if rows.size()<3: continue
-		var st=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var center: Vector3=key[0]*CELL+CELL*.5
-		for row in rows:
-			var pose: Transform3D=row[2]; pose.origin-=center
-			st.append_from(row[0].mesh,row[1],pose)
-		st.set_material(rows[0][0].get_active_material(rows[0][1]))
-		var batch=MeshInstance3D.new(); batch.mesh=st.commit(); batch.position=center
+		var batch=MeshInstance3D.new(); batch.mesh=Batches.merge(rows,center,templates); batch.position=center
 		batch.layers=key[1]; batch.cast_shadow=key[2]; batch.ignore_occlusion_culling=key[3]
 		batch.gi_mode=key[4]; batch.extra_cull_margin=key[5]; batch.lod_bias=key[6]
 		# Compensate for the actual bounding-center shift, including long walls
