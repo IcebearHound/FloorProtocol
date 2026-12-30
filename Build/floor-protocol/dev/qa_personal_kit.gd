@@ -33,6 +33,8 @@ func drill():
 	await floor_test.shot("cell")
 	await click(slot_for("parts"))
 	check(not phone.inventory_use.visible and phone.inventory_equip.visible,"materials need hands, not a use command")
+	await tap(KEY_E)
+	if not check(c.panel.visible and phone.selected_item=="parts" and inv.contents()==before,"E never falls back to equipping a hands-only item"): return
 	await floor_test.shot("parts")
 	await click(slot_for("water"))
 	var prop=phone.inventory_inspection
@@ -101,7 +103,8 @@ func drill():
 	await floor_test.shot("meal")
 	var forecast=phone.field_benefit.rows
 	check(forecast.size()==2 and forecast[0][3]==38 and forecast[1][3]==7,"meal projects only the available room on each bar")
-	await click(phone.inventory_use)
+	check(phone.context_use.is_visible_in_tree() and phone.pocket_hint.use_key.is_visible_in_tree(),"selected meal offers E alongside right-click")
+	await tap(KEY_E)
 	await create_timer(.47).timeout
 	print("PACK consumed ",receipt.title," ",receipt.gain)
 	check(receipt.visible and receipt.title=="炖肉蔬菜汤" and receipt.gain=="饱食 +38    水分 +7" and inv.contents().food==before.food-1,"host reports the actual two capped changes, not the recipe")

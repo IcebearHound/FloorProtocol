@@ -1024,6 +1024,9 @@ func build_inventory_view(loading=null,ticket: int=0):
 	quick_legend=shortcut(legend,"LMB","放入 / 收回")
 	pocket_hint.alternate=shortcut(legend,"Shift+LMB","快速转移")
 	context_use=shortcut(legend,"RMB","使用")
+	pocket_hint.use_key=shortcut(context_use,"E","/")
+	pocket_hint.use_key.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	context_use.move_child(pocket_hint.use_key,0)
 	var spacer=Control.new()
 	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; spacer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	legend.add_child(spacer)

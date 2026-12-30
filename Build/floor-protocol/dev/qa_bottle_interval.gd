@@ -29,6 +29,8 @@ func route():
 	var end=float(c.nutrition_cooldowns[p.peer_id])
 	if not check(float(c.public.total_time)<end and use.visible and use.disabled and "稍候" in use.text and not phone.context_use.visible,"filling shows a disabled countdown, not a disappearing button"): return
 	check(not inv.has_inventory_use("water"),"no premature right-click")
+	key(KEY_E); key(KEY_E,false)
+	if not check(c.panel.visible and p.inventory.amount("water",p)==original+1,"E respects the disabled use action while filling"): return
 	c.request("use_item","water")
 	check(p.inventory.amount("water",p)==original+1,"early use cannot consume the bottle")
 	await capture_endpoint("handling")

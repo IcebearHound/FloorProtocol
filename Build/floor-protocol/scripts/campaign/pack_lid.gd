@@ -113,10 +113,15 @@ func arrange():
 func key_input(event:InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_F,KEY_Q]: return false
+	if code not in [KEY_E,KEY_F,KEY_Q]: return false
 	if event.echo or not available(): return true
-	if code==KEY_F: arrange()
-	else: move_stack()
+	match code:
+		KEY_E:
+			var use=phone.inventory_use
+			if use.is_visible_in_tree() and not use.disabled and not phone.inventory_inspection.turning:
+				use.pressed.emit()
+		KEY_F: arrange()
+		KEY_Q: move_stack()
 	return true
 
 func _exit_tree():
