@@ -1,0 +1,400 @@
+diff --git a/editor/file_system/editor_file_system.cpp b/editor/file_system/editor_file_system.cpp
+--- a/editor/file_system/editor_file_system.cpp
++++ b/editor/file_system/editor_file_system.cpp
+@@ -43,0 +44 @@
++#include "core/string/string_builder.h"
+@@ -2644,0 +2646,34 @@
++namespace {
++
++// Reimporting an unchanged dependency must not invalidate scenes that
++// track .import timestamps. Compare the complete ordered UTF-8 output,
++// not a subset of options: changes to remaps, UIDs and failures count too.
++class ImportSidecar {
++	StringBuilder contents;
++
++public:
++	void store_line(const String &p_line) {
++		contents.append(p_line).append("\n");
++	}
++
++	Error save_if_changed(const String &p_path) const {
++		const CharString bytes = contents.as_string().utf8();
++		if (FileAccess::exists(p_path)) {
++			Ref<FileAccess> current = FileAccess::open(p_path, FileAccess::READ);
++			if (current.is_valid() && current->get_length() == uint64_t(bytes.length())) {
++				const Vector<uint8_t> original = current->get_buffer(bytes.length());
++				if (original.size() == bytes.length() && memcmp(original.ptr(), bytes.get_data(), bytes.length()) == 0) {
++					return OK;
++				}
++			}
++		}
++
++		Ref<FileAccess> out = FileAccess::open(p_path, FileAccess::WRITE);
++		ERR_FAIL_COND_V_MSG(out.is_null(), ERR_FILE_CANT_OPEN, "Cannot open import file '" + p_path + "'.");
++		ERR_FAIL_COND_V_MSG(!out->store_buffer(reinterpret_cast<const uint8_t *>(bytes.get_data()), bytes.length()), ERR_FILE_CANT_WRITE, "Cannot write import file '" + p_path + "'.");
++		return OK;
++	}
++};
++
++} // namespace
++
+@@ -2719,2 +2754 @@
+-			Ref<FileAccess> f = FileAccess::open(file + ".import", FileAccess::WRITE);
+-			ERR_FAIL_COND_V_MSG(f.is_null(), ERR_FILE_CANT_OPEN, "Cannot open import file '" + file + ".import'.");
++			ImportSidecar sidecar;
+@@ -2723,3 +2757,3 @@
+-			f->store_line("[remap]");
+-			f->store_line("");
+-			f->store_line("importer=\"" + importer->get_importer_name() + "\"");
++			sidecar.store_line("[remap]");
++			sidecar.store_line("");
++			sidecar.store_line("importer=\"" + importer->get_importer_name() + "\"");
+@@ -2728 +2762 @@
+-				f->store_line("importer_version=" + itos(version));
++				sidecar.store_line("importer_version=" + itos(version));
+@@ -2731 +2765 @@
+-				f->store_line("type=\"" + importer->get_resource_type() + "\"");
++				sidecar.store_line("type=\"" + importer->get_resource_type() + "\"");
+@@ -2738 +2772 @@
+-			f->store_line("uid=\"" + ResourceUID::get_singleton()->id_to_text(uid) + "\""); // Store in readable format.
++			sidecar.store_line("uid=\"" + ResourceUID::get_singleton()->id_to_text(uid) + "\""); // Store in readable format.
+@@ -2742 +2776 @@
+-				f->store_line("path=\"" + path + "\"");
++				sidecar.store_line("path=\"" + path + "\"");
+@@ -2746 +2780 @@
+-			f->store_line("group_file=" + Variant(p_group_file).get_construct_string());
++			sidecar.store_line("group_file=" + Variant(p_group_file).get_construct_string());
+@@ -2749 +2783 @@
+-				f->store_line("valid=true");
++				sidecar.store_line("valid=true");
+@@ -2751,7 +2785,7 @@
+-				f->store_line("valid=false");
+-			}
+-			f->store_line("[deps]\n");
+-
+-			f->store_line("");
+-
+-			f->store_line("source_file=" + Variant(file).get_construct_string());
++				sidecar.store_line("valid=false");
++			}
++			sidecar.store_line("[deps]\n");
++
++			sidecar.store_line("");
++
++			sidecar.store_line("source_file=" + Variant(file).get_construct_string());
+@@ -2763,4 +2797,4 @@
+-				f->store_line("dest_files=" + Variant(dp).get_construct_string() + "\n");
+-			}
+-			f->store_line("[params]");
+-			f->store_line("");
++				sidecar.store_line("dest_files=" + Variant(dp).get_construct_string() + "\n");
++			}
++			sidecar.store_line("[params]");
++			sidecar.store_line("");
+@@ -2781,2 +2815,4 @@
+-				f->store_line(base + "=" + value);
+-			}
++				sidecar.store_line(base + "=" + value);
++			}
++
++			RETURN_IF_ERROR(sidecar.save_if_changed(file + ".import"));
+@@ -2976,2 +3012 @@
+-		Ref<FileAccess> f = FileAccess::open(p_file + ".import", FileAccess::WRITE);
+-		ERR_FAIL_COND_V_MSG(f.is_null(), ERR_FILE_CANT_OPEN, "Cannot open file from path '" + p_file + ".import'.");
++		ImportSidecar sidecar;
+@@ -2980,3 +3015,3 @@
+-		f->store_line("[remap]");
+-		f->store_line("");
+-		f->store_line("importer=\"" + importer->get_importer_name() + "\"");
++		sidecar.store_line("[remap]");
++		sidecar.store_line("");
++		sidecar.store_line("importer=\"" + importer->get_importer_name() + "\"");
+@@ -2985 +3020 @@
+-			f->store_line("importer_version=" + itos(version));
++			sidecar.store_line("importer_version=" + itos(version));
+@@ -2988,4 +3023,4 @@
+-			f->store_line("type=\"" + importer->get_resource_type() + "\"");
+-		}
+-
+-		f->store_line("uid=\"" + ResourceUID::get_singleton()->id_to_text(uid) + "\""); // Store in readable format.
++			sidecar.store_line("type=\"" + importer->get_resource_type() + "\"");
++		}
++
++		sidecar.store_line("uid=\"" + ResourceUID::get_singleton()->id_to_text(uid) + "\""); // Store in readable format.
+@@ -2993 +3028 @@
+-			f->store_line("group_file=\"" + group_file + "\"");
++			sidecar.store_line("group_file=\"" + group_file + "\"");
+@@ -3004 +3039 @@
+-					f->store_line("path." + E + "=\"" + path + "\"");
++					sidecar.store_line("path." + E + "=\"" + path + "\"");
+@@ -3009 +3044 @@
+-				f->store_line("path=\"" + path + "\"");
++				sidecar.store_line("path=\"" + path + "\"");
+@@ -3014 +3049 @@
+-			f->store_line("valid=false");
++			sidecar.store_line("valid=false");
+@@ -3020 +3055 @@
+-			f->store_line("metadata=" + value);
++			sidecar.store_line("metadata=" + value);
+@@ -3026,6 +3061,6 @@
+-			f->store_line("generator_parameters=" + value);
+-		}
+-
+-		f->store_line("");
+-
+-		f->store_line("[deps]\n");
++			sidecar.store_line("generator_parameters=" + value);
++		}
++
++		sidecar.store_line("");
++
++		sidecar.store_line("[deps]\n");
+@@ -3042,5 +3077,5 @@
+-			f->store_line("files=" + value);
+-			f->store_line("");
+-		}
+-
+-		f->store_line("source_file=" + Variant(p_file).get_construct_string());
++			sidecar.store_line("files=" + value);
++			sidecar.store_line("");
++		}
++
++		sidecar.store_line("source_file=" + Variant(p_file).get_construct_string());
+@@ -3053,6 +3088,6 @@
+-			f->store_line("dest_files=" + Variant(dp).get_construct_string());
+-		}
+-		f->store_line("");
+-
+-		f->store_line("[params]");
+-		f->store_line("");
++			sidecar.store_line("dest_files=" + Variant(dp).get_construct_string());
++		}
++		sidecar.store_line("");
++
++		sidecar.store_line("[params]");
++		sidecar.store_line("");
+@@ -3066,2 +3101,4 @@
+-			f->store_line(base + "=" + value);
+-		}
++			sidecar.store_line(base + "=" + value);
++		}
++
++		RETURN_IF_ERROR(sidecar.save_if_changed(p_file + ".import"));
+diff --git a/modules/gdscript/gdscript_tokenizer_buffer.cpp b/modules/gdscript/gdscript_tokenizer_buffer.cpp
+--- a/modules/gdscript/gdscript_tokenizer_buffer.cpp
++++ b/modules/gdscript/gdscript_tokenizer_buffer.cpp
+@@ -88 +88 @@
+-GDScriptTokenizer::Token GDScriptTokenizerBuffer::_binary_to_token(const uint8_t *p_buffer) {
++GDScriptTokenizer::Token GDScriptTokenizerBuffer::_binary_to_token(const PackedToken &p_token) {
+@@ -90,3 +90 @@
+-	const uint8_t *b = p_buffer;
+-
+-	uint32_t token_type = decode_uint32(b);
++	const uint32_t token_type = p_token.type;
+@@ -94,6 +92 @@
+-	if (token_type & TOKEN_BYTE_MASK) {
+-		b += 4;
+-	} else {
+-		b++;
+-	}
+-	token.start_line = decode_uint32(b);
++	token.start_line = p_token.line;
+@@ -101,5 +93,0 @@
+-
+-	token.literal = token.get_name();
+-	if (token.type == Token::CONST_NAN) {
+-		token.literal = String("NAN"); // Special case since name and notation are different.
+-	}
+@@ -132,2 +120,9 @@
+-		default:
+-			break;
++		default: {
++			// Keep a String, not a StringName: keyword literals can also be
++			// read as identifiers. Names for payload tokens are never used.
++			String &name = token_names[token.type];
++			if (name.is_empty()) {
++				name = token.type == Token::CONST_NAN ? "NAN" : token.get_name();
++			}
++			token.literal = name;
++		} break;
+@@ -146,0 +142 @@
++	ERR_FAIL_COND_V(decompressed_size < 0, ERR_INVALID_DATA);
+@@ -157,0 +154 @@
++	ERR_FAIL_COND_V(total_len < 16, ERR_INVALID_DATA);
+@@ -166,0 +164 @@
++	ERR_FAIL_COND_V(identifier_count > uint32_t(total_len / 4), ERR_INVALID_DATA);
+@@ -167,0 +166 @@
++	Vector<char32_t> chars;
+@@ -168,0 +168 @@
++		ERR_FAIL_COND_V(total_len < 4, ERR_INVALID_DATA);
+@@ -171 +171 @@
+-		ERR_FAIL_COND_V((len * 4u) > (uint32_t)total_len, ERR_INVALID_DATA);
++		ERR_FAIL_COND_V(len > uint32_t(total_len / 4), ERR_INVALID_DATA);
+@@ -173,2 +173,4 @@
+-		Vector<uint32_t> cs;
+-		cs.resize(len);
++		if (len > uint32_t(chars.size())) {
++			chars.resize(len);
++		}
++		char32_t *dst = chars.ptrw();
+@@ -176,8 +178,3 @@
+-			uint8_t tmp[4];
+-			for (uint32_t k = 0; k < 4; k++) {
+-				tmp[k] = b[j * 4 + k] ^ 0xb6;
+-			}
+-			cs.write[j] = decode_uint32(tmp);
+-		}
+-
+-		String s = String::utf32(Span(reinterpret_cast<const char32_t *>(cs.ptr()), len));
++			dst[j] = decode_uint32(b + j * 4) ^ 0xb6b6b6b6u;
++		}
++		identifiers.write[i] = String::utf32(Span(static_cast<const char32_t *>(dst), len));
+@@ -186,3 +183,3 @@
+-		identifiers.write[i] = s;
+-	}
+-
++	}
++
++	ERR_FAIL_COND_V(constant_count > uint32_t(total_len / 4), ERR_INVALID_DATA);
+@@ -198,0 +196,4 @@
++	ERR_FAIL_COND_V(uint64_t(token_line_count) * 16 + uint64_t(token_count) * 5 > uint64_t(total_len), ERR_INVALID_DATA);
++	tokens.clear();
++	tokens.resize(token_count);
++	PackedToken *stream = tokens.ptrw();
+@@ -200,7 +201,4 @@
+-		ERR_FAIL_COND_V(total_len < 8, ERR_INVALID_DATA);
+-		uint32_t token_index = decode_uint32(b);
+-		b += 4;
+-		uint32_t line = decode_uint32(b);
+-		b += 4;
+-		total_len -= 8;
+-		token_lines[token_index] = line;
++		const uint32_t index = decode_uint32(b);
++		ERR_FAIL_INDEX_V(index, token_count, ERR_INVALID_DATA);
++		stream[index].newline = decode_uint32(b + 4);
++		b += 8;
+@@ -209,10 +207,7 @@
+-		ERR_FAIL_COND_V(total_len < 8, ERR_INVALID_DATA);
+-		uint32_t token_index = decode_uint32(b);
+-		b += 4;
+-		uint32_t column = decode_uint32(b);
+-		b += 4;
+-		total_len -= 8;
+-		token_columns[token_index] = column;
+-	}
+-
+-	tokens.resize(token_count);
++		const uint32_t index = decode_uint32(b);
++		ERR_FAIL_INDEX_V(index, token_count, ERR_INVALID_DATA);
++		stream[index].column = decode_uint32(b + 4);
++		b += 8;
++	}
++	total_len -= token_line_count * 16;
++
+@@ -220,10 +215,9 @@
+-		int token_len = 5;
+-		if ((*b) & TOKEN_BYTE_MASK) {
+-			token_len = 8;
+-		}
+-		ERR_FAIL_COND_V(total_len < token_len, ERR_INVALID_DATA);
+-		Token token = _binary_to_token(b);
+-		b += token_len;
+-		ERR_FAIL_INDEX_V(token.type, Token::TK_MAX, ERR_INVALID_DATA);
+-		tokens.write[i] = token;
+-		total_len -= token_len;
++		ERR_FAIL_COND_V(total_len < 5, ERR_INVALID_DATA);
++		const int type_len = (*b & TOKEN_BYTE_MASK) ? 4 : 1;
++		ERR_FAIL_COND_V(total_len < type_len + 4, ERR_INVALID_DATA);
++		const uint32_t type = type_len == 4 ? decode_uint32(b) : *b;
++		ERR_FAIL_INDEX_V(type & TOKEN_MASK, Token::TK_MAX, ERR_INVALID_DATA);
++		stream[i].type = type;
++		stream[i].line = decode_uint32(b + type_len);
++		b += type_len + 4;
++		total_len -= type_len + 4;
+@@ -452,3 +446,4 @@
+-	if (!last_token_was_newline && token_lines.has(current)) {
+-		current_line = token_lines[current];
+-		uint32_t current_column = token_columns[current];
++	const PackedToken &next = tokens[current];
++	if (!last_token_was_newline && next.newline != 0) {
++		current_line = next.newline;
++		uint32_t current_column = next.column;
+@@ -488,3 +483,3 @@
+-	Token token = tokens[current++];
+-	return token;
+-}
++	current++;
++	return _binary_to_token(next);
++}
+diff --git a/modules/gdscript/gdscript_tokenizer_buffer.h b/modules/gdscript/gdscript_tokenizer_buffer.h
+--- a/modules/gdscript/gdscript_tokenizer_buffer.h
++++ b/modules/gdscript/gdscript_tokenizer_buffer.h
+@@ -50,3 +50,10 @@
+-	HashMap<int, int> token_lines;
+-	HashMap<int, int> token_columns;
+-	Vector<Token> tokens;
++	// The packed stream is consumed in order. Keep indices and source
++	// positions only, rather than retaining a Variant for every token.
++	struct PackedToken {
++		uint32_t type;
++		uint32_t line;
++		uint32_t newline = 0;
++		uint32_t column = 0;
++	};
++	Vector<PackedToken> tokens;
++	String token_names[Token::TK_MAX];
+@@ -67 +74 @@
+-	Token _binary_to_token(const uint8_t *p_buffer);
++	Token _binary_to_token(const PackedToken &p_token);
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -1113,0 +1114,6 @@
++				// Registration can mark a static instance as MOVED. Disregard an
++				// identical transform, or one that will be reset below before drawing.
++				if (selective_motion_precompile && p_using_motion_pass && transform_changed &&
++						((frame > inst->prev_transform_change_frame && inst->prev_transform_change_frame) || inst->prev_transform == inst->transform)) {
++					transform_changed = false;
++				}
+@@ -1974,0 +1981,4 @@
++			// A non-split view (e.g. TAA) needs the full set, including static meshes.
++			if (!using_motion_pass) {
++				global_pipeline_data_required.full_motion_vectors = true;
++			}
+@@ -4897 +4907,4 @@
+-				const uint32_t motion_vectors_iterations = p_global.use_motion_vectors ? 2 : 1;
++				// For a split pass, camera motion on static surfaces is resolved from
++				// depth. Don't compile the second pipeline for every wall and prop.
++				const bool warm_motion = !selective_motion_precompile || p_global.full_motion_vectors || p_surface.instanced || p_surface.prewarm_motion || p_surface.shader->is_animated();
++				const uint32_t motion_vectors_iterations = p_global.use_motion_vectors && warm_motion ? 2 : 1;
+@@ -5004,0 +5018 @@
++	surface.prewarm_motion = p_surface_cache->owner->prewarm_motion || (p_surface_cache->owner->base_flags & (INSTANCE_DATA_FLAG_MULTIMESH | INSTANCE_DATA_FLAG_PARTICLES));
+@@ -5099,0 +5114,14 @@
++	RenderForwardClustered *renderer = RenderForwardClustered::get_singleton();
++	if (renderer->selective_motion_precompile && !prewarm_motion && transform != p_transform) {
++		// First placement is usually static. After setup, promote once and
++		// queue existing surfaces before their first moving draw.
++		if (surface_caches || (transform_placed && frame != prev_transform_change_frame)) {
++			prewarm_motion = true;
++			for (GeometryInstanceSurfaceDataCache *surf = surface_caches; surf; surf = surf->next) {
++				if (!surf->compilation_dirty_element.in_list()) {
++					renderer->geometry_surface_compilation_dirty_list.add(&surf->compilation_dirty_element);
++				}
++			}
++		}
++		transform_placed = true;
++	}
+@@ -5293,0 +5322 @@
++	selective_motion_precompile = overlap_mesh_pipelines && GLOBAL_GET_CACHED(bool, "rendering/renderer/forward_plus/base_motion_vectors");
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+@@ -597,0 +598,2 @@
++		bool transform_placed = false;
++		bool prewarm_motion = false;
+@@ -647,0 +650 @@
++		bool prewarm_motion = false;
+@@ -662,0 +666 @@
++				uint32_t full_motion_vectors : 1;
+@@ -678,0 +683 @@
++	bool selective_motion_precompile = false;

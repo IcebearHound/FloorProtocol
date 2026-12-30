@@ -1,4 +1,4 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol13.1d0a6fe97
+# Windows 开发引擎 · 4.9.dev.floorprotocol14.1d0a6fe97
 
 下面的构建和验收入口供[同一轮正式发布](../../AGENTS.md)汇总使用。多个模块需要相同的启动、入住或退出记录时，复用同一候选的结果。
 
@@ -6,9 +6,9 @@
 
 ## 使用团队编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp13/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol13.1d0a6fe97`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp14/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol14.1d0a6fe97`。下面是首次构建方法。
 
-开发快捷方式优先找 FP13。尚未安装时，交互预览可以按 FP12、FP11、FP10、FP9、FP8、FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
+开发快捷方式优先找 FP14。尚未安装时，交互预览可以按 FP13、FP12、FP11、FP10、FP9、FP8、FP7、FP6 的顺序回退并提示缺少的原生优化。指定编辑器、预处理、打包和正式验证不会自动回退。
 
 ## 并行加载：不再应用 FP1
 
@@ -144,9 +144,17 @@ Forward+ 切换各向异性过滤时只更新采样器，改变 FSR 锐化时只
 
 用 `pwsh -File Tools/game/Test-ImportQueue.ps1` 在临时工程复测：五个请求（含 UID 和重复路径）应只开始、完成两次贴图导入，并保留原 UID 和压缩设置。若旧编辑器已改写 `.import`，先核对 `qa/offline-preparation/import-recovery` 和可信源设置，恢复受影响项后再重新导入；去重不会逆转旧文件的改动。
 
+## FP14 首次进图与重复导入
+
+独立包沿用原来的 GDScript 二进制格式。读取时只保留符号索引和行列位置，解析器取到符号时再还原值。核对启动速度要分别记录新进程到菜单、点开始到可以操作和总时间；不要把工作移到菜单前算成提速。
+
+Forward+ 同时开启 `overlap_mesh_pipelines` 和 `base_motion_vectors` 时，独立运动矢量通道不再为每个静物预编译运动变体。蒙皮、粒子、MultiMesh、动画材质和开始移动的物体仍然准备运动管线；需要全屏运动矢量的视图保留整套管线。用新缓存进公寓，走动、开门并切换画质，检查画面、首帧耗时和绘制阶段的临时编译数。
+
+补导入仍会重新生成目标资源。仅当整份 `.import` 与新结果逐字节相同时才保留原文件和修改时间，避免让依赖它的地图误判过期。`Test-ImportQueue.ps1` 会验证重复导入不改时间、确有差异则写回。源文件或设置变化后仍须按原流程更新预制数据。
+
 ## 从原始源码编译
 
-在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP13 沿用 FP12 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
+在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP14 沿用 FP13 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
 
 从游戏仓库根目录打开 PowerShell，先保存仓库路径，再切换到新工作目录。依次执行，任何一步报错先停下来处理：
 
@@ -184,7 +192,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp12.patch"
 if ($LASTEXITCODE) { throw 'FP12 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp13.patch"
 if ($LASTEXITCODE) { throw 'FP13 补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol13'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp14.patch"
+if ($LASTEXITCODE) { throw 'FP14 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol14'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -208,7 +218,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp13/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp14/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|

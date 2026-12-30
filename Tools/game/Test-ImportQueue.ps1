@@ -18,6 +18,12 @@ try {
     Invoke-Preparation 'seed' @('--headless','--editor','--import') ''
     $textures=Get-ReleaseTextures $ProjectRoot
     if ($textures.Files.Count -ne 2) { throw 'Expected two distinct texture imports.' }
+    $times=@{}
+    $bytes=@{}
+    foreach ($file in $textures.Files.Keys) {
+        $times[$file]=[IO.File]::GetLastWriteTimeUtc($file)
+        $bytes[$file]=[IO.File]::ReadAllBytes($file)
+    }
     $plugin=[IO.Directory]::CreateDirectory("$ProjectRoot/addons/probe").FullName
     @'
 [plugin]
@@ -68,6 +74,29 @@ enabled=PackedStringArray("res://addons/probe/plugin.cfg")
             ForEach-Object Line
         Assert-ReleaseTextures $textures
     }
+    foreach ($file in $textures.Files.Keys) {
+        if (![Linq.Enumerable]::SequenceEqual($bytes[$file],[IO.File]::ReadAllBytes($file))) {
+            throw "Identical import changed output: $file"
+        }
+        if ([IO.File]::GetLastWriteTimeUtc($file) -ne $times[$file]) {
+            throw "Identical import rewrote timestamp: $file"
+        }
+    }
+
+    # A noncanonical file still has to be rewritten. Only one input differs.
+    $hall=[IO.Path]::GetFullPath("$ProjectRoot/hall/wall.svg.import")
+    [IO.File]::AppendAllText($hall,"; importer must remove this comment`n")
+    Invoke-Preparation 'rewrite' @('--headless','--editor','--quit-after','600') 'IMPORT_QUEUE requested=5 .*passed=true'
+    Assert-ReleaseTextures $textures
+    foreach ($file in $textures.Files.Keys) {
+        if (![Linq.Enumerable]::SequenceEqual($bytes[$file],[IO.File]::ReadAllBytes($file))) {
+            throw "Reimport did not restore canonical bytes: $file"
+        }
+        if (($file -ne $hall) -and ([IO.File]::GetLastWriteTimeUtc($file) -ne $times[$file])) {
+            throw "Rewriting one sidecar also touched its neighbor: $file"
+        }
+    }
+    Write-Host 'IMPORT_SIDECARS unchanged=2 rewritten=1 neighbor_unchanged=1'
 } finally {
     Wait-EngineFence
     Remove-PreparationTemp $profileRoot
