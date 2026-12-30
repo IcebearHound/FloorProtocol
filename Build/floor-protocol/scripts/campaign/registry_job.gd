@@ -81,16 +81,28 @@ static func act(s,action: String,value: String,who: Dictionary,spec: Dictionary)
 		return "已留存两张底片。"+("把照片拿给看护人。" if not job.paid else "")
 	if action!="civic_work" or place!=value or job.paid: return ""
 	if (place==ROOM and job.step!=0) or (place==DESK and job.step!=1): return ""
+	# The host has checked the active station against the actual aircraft.
+	# The same job step owns both hand and flight receipts, never both bags.
+	var flight=who.get("airlift",false)
+	var craft=data.physical_items.get("airlift",{}).get(token,{})
+	if flight and craft.get("phase")!="manual": return ""
 	var bag=Shift.bag(data,token)
 	if place==ROOM:
-		bag[FILE]=1
+		if flight:
+			if craft.load!="": return ""
+			craft.load=FILE
+		else: bag[FILE]=1
 		job.step=1
 	elif place==DESK:
-		if int(bag.get(FILE,0))!=1: return "箱子还没送到。"
-		bag.erase(FILE)
+		if flight:
+			if craft.load!=FILE: return ""
+			craft.load=""
+		else:
+			if int(bag.get(FILE,0))!=1: return "箱子还没送到。"
+			bag.erase(FILE)
 		job.step=2
 	else: return ""
-	job.actor=actor
+	job.actor=0 if flight else actor # Only a hand delivery plays the resident's reach animation.
 	return "回头看看。里头好像又有动静。" if job.step==2 else "出门往左看。交接桌在壁灯下面。"
 
 static func final_line(view: Dictionary) -> String:
@@ -100,6 +112,7 @@ static func final_line(view: Dictionary) -> String:
 static func direction(view: Dictionary,peer: int) -> String:
 	if int(state(view).get("step",0))==0: return "进门往左看，红灯底下的绿箱子。上头还系着红绳。"
 	if int(Shift.owned(view,peer).get(FILE,0))>0: return "廊下的木桌，放那儿就行。"
+	if Shift.Freight.aboard(view.get("physical_items",{}),FILE): return "档案箱在无人机上。飞到廊下木桌上方，按 F 交接。"
 	for item in view.get("physical_items",{}).get("ground",{}).values():
 		if item.item==FILE: return "箱子掉了。捡起来，放到廊下那张木桌上。"
 	return "箱子在同伴手里。让他放在门外那张木桌上。"
@@ -113,7 +126,7 @@ static func follow(view: Dictionary,peer: int) -> String:
 	var job=state(view)
 	if job.is_empty() or not open(view): return ""
 	if job.step==0: return ROOM
-	if job.step==1: return DESK if int(Shift.owned(view,peer).get(FILE,0))==1 or not Shift.loose(view,peer,FILE).is_empty() else ""
+	if job.step==1: return DESK if int(Shift.owned(view,peer).get(FILE,0))==1 or not Shift.loose(view,peer,FILE).is_empty() or Shift.Freight.aboard(view.get("physical_items",{}),FILE) else ""
 	if not job.paid: return KEEP
 	return "" if proven(view) else ROOM
 
@@ -128,6 +141,7 @@ static func goal(view: Dictionary,peer: int) -> String:
 	var job=state(view)
 	if job.step==0: return "到红灯下取出 07 号箱"
 	if job.step==1:
+		if Shift.Freight.aboard(view.get("physical_items",{}),FILE): return direction(view,peer)
 		if not Shift.loose(view,peer,FILE).is_empty(): return "捡回档案箱，再到廊下交接"
 		if follow(view,peer).is_empty(): return direction(view,peer)
 		return "把档案箱放在廊下的木桌上"
@@ -144,8 +158,8 @@ static func add_note(c,entries: Array,peer: int):
 	if c.public.five_day.event in ["D4-03","D4-04","D5-05","D5-06","D5-07","E-01","E-02"]: return
 	var route=follow(c.public,peer)
 	var down=job.step==1 and not Shift.loose(c.public,peer,FILE).is_empty()
-	var carrying=route==DESK and not down
-	var clue="A04  /  廊下交接桌" if carrying else "A04  /  照相馆后门" if route==KEEP else "A04  /  暗房红灯"
+	var carrying=route==DESK and int(Shift.owned(c.public,peer).get(FILE,0))>0
+	var clue="A04  /  廊下交接桌" if route==DESK else "A04  /  照相馆后门" if route==KEEP else "A04  /  暗房红灯"
 	var line="红灯下有只绿箱子。看护人嘱咐了两遍，别碰红绳上的蜡。"
 	var last="接下了照相馆的活"
 	var footnote="麻烦出门的时候，回头看一眼。"

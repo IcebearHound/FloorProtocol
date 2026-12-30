@@ -647,6 +647,7 @@ func _interaction_hint(key: String) -> String:
 		if path=="D3-02/trolley" and c.public.five_day.world.clinic.get("crate_loaded",false): return "[ 按住 E ] 推车"
 		if path=="D3-01/place":
 			var p=c.game.local_player
+			if physical.Freight.aboard(c.public.physical_items,"cloth"): return "帆布在无人机上 · 飞到绿箱上方按 F"
 			if int(physical.owned(c.public,p.peer_id).get("cloth",0))==0: return "让带帆布的人来放"
 			return "[ E ] 把帆布放进箱子" if p.inventory.equipped=="cloth" else "[ E ] 拿出帆布"
 		if path in ["D2-04/module","D2-04/wedge"]:
@@ -1149,8 +1150,14 @@ func verify_replay(session: Dictionary,value: String,who: Dictionary,group: bool
 	return true
 
 func finish_task(event: String,task: String,who: Dictionary):
-	var physical_reason=preload("res://scripts/campaign/physical_items.gd").task_guard(self,event,task,int(who.id))
-	if not physical_reason.is_empty(): c.send_message(int(who.id),physical_reason,"activity"); return
+	# Only the host's checked air handoff can replace the hand at this box.
+	# Conversation, callback, choice, retreat and door checks still apply.
+	if who.get("airlift",false):
+		var craft=c.aircraft.fleet(c.model.data).get(c.member_tokens.get(int(who.id),""),{})
+		if event!="D3-01" or task!="place" or craft.get("phase")!="manual" or craft.load!="cloth": return
+	else:
+		var physical_reason=preload("res://scripts/campaign/physical_items.gd").task_guard(self,event,task,int(who.id))
+		if not physical_reason.is_empty(): c.send_message(int(who.id),physical_reason,"activity"); return
 	var why=world_guard(event,task,who)
 	if not why.is_empty():
 		# Record only real presses rejected by the host, never hint queries.
@@ -1184,7 +1191,10 @@ func publish_finished_task(event: String,task: String,who: Dictionary,_response:
 		c.model.data.five_day.world["group_visit" if event=="D4-01" else "intrusion"]["pair"]=who.optical_pair
 	apply_world_effect(event,task,who)
 	var actor=int(who.id)
-	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
+	if who.get("airlift",false):
+		c.aircraft.fleet(c.model.data)[c.member_tokens[actor]].load=""
+		c.send_message(actor,"帆布已放进绿箱 · 回屋关好前门")
+	elif actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
 	if task=="seventh" or event in ["D5-01","D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":

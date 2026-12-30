@@ -3,6 +3,7 @@ extends RefCounted
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const AirPower=preload("res://scripts/campaign/drone_power.gd")
+const Freight=preload("res://scripts/campaign/drone_freight.gd")
 const CatalogPath="res://scripts/campaign/item_catalog.gd"
 const STARTER_RATIONS={"food":2,"water":2}
 const TITLES={"sealed_file":"封存档案箱","evac_toolbox":"撤离工具箱","clinic_crate":"密封医疗用品箱","repair_pliers":"电线钳","window_boards":"应急板束","well_bypass":"低压旁路模块","well_toolbox":"侧院工具箱","hatch_brace":"备用横杆","hatch_bar":"最终横杆","contaminated_parcel":"封好的污染包","cloth":"干净帆布","laundry_ticket":"4号取衣票","dirty_sheet":"待洗外套","returned_coat":"04 号外套","paper_map":"纸质地图","portable_power":"便携电源","tester":"测电笔","strap":"固定带","wedge":"门楔","medical_kit":"密封医疗包","medical_card":"医疗记录卡","medical_record":"已填写伤情记录","blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","repair_stock":"四门固定配件","alley_module":"备用线路模块","replacement_glass":"替换玻璃","fixed_alarm":"固定警报器","care_kit":"床边医疗包","care_dressing":"密封敷料","care_water":"床边饮水","dirty_canvas":"污染帆布"}
@@ -51,6 +52,14 @@ static func reclaim_story_items(c,returned=null) -> bool:
 	for owner in bags:
 		if owner in online: continue
 		var source=bags[owner]
+		# A departed pilot keeps the airframe, not the team's only part.
+		# Move it into the same return path as the contents of their bag.
+		var craft=data.physical_items.get("airlift",{}).get(owner,{})
+		var payload=craft.get("load","")
+		if payload in custody:
+			source[payload]=int(source.get(payload,0))+1
+			if data.supplies.has(payload): data.supplies[payload]+=1
+			craft.load=""
 		for item in custody:
 			var count=int(source.get(item,0))
 			if count<=0: continue
@@ -74,6 +83,7 @@ static func reclaim_story_items(c,returned=null) -> bool:
 # A mixed legacy save can already contain a bag or a ground record.
 # Those are stronger evidence than a flag, including an exhausted stack.
 static func _restore_flag_item(ledger: Dictionary,inventory: Dictionary,item: String,count: int=1):
+	if Freight.aboard(ledger,item): return
 	for saved in ledger.bags.values():
 		if saved.has(item): return
 	for row in ledger.get("ground",{}).values():
@@ -88,6 +98,7 @@ static func grants(view: Dictionary,path: String) -> Dictionary:
 		# In pre-04 saves the pair was already issued at the laundry.
 		var ledger=view.get("physical_items",{})
 		var kit=GRANTS[path].duplicate()
+		if Freight.aboard(ledger,"wedge"): kit.erase("wedge")
 		for items in ledger.get("bags",{}).values():
 			if int(items.get("wedge",0))>0: kit.erase("wedge")
 		for row in ledger.get("ground",{}).values():
@@ -98,6 +109,7 @@ static func grants(view: Dictionary,path: String) -> Dictionary:
 		# alarm. Check both the installed unit and saved custody (even offline).
 		var preparation=view.get("five_day",{}).get("world",{}).get("preparation",{})
 		if preparation.get("alarm_tested",false): return {}
+		if Freight.aboard(view.get("physical_items",{}),"fixed_alarm"): return {}
 		for row in view.get("physical_items",{}).get("ground",{}).values():
 			if row.item=="fixed_alarm": return {}
 		for inventory in view.get("physical_items",{}).get("bags",{}).values():

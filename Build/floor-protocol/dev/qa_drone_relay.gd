@@ -49,7 +49,36 @@ func play_scene():
 	if host:
 		c.request("drone","pack")
 		check(link.fleet(c.model.data).has(owner),"observer cannot retrieve guest aircraft")
-	else: c.request("drone","load","sandwich")
+		var row=link.fleet(c.model.data)[owner]
+		var bag=c.model.data.physical_items.bags[c.member_tokens[1]]
+		bag.repair_stock=1
+		p.inventory.equipped="repair_stock"
+		c.sync_state()
+		var at=c.ORIGIN+link.point(row)
+		p.global_position=at+Vector3(1.35,-1.45,0.)
+		p.last_safe=p.global_position; p.target_pos=p.global_position
+		p.yaw=PI*.5; p.pitch=-.14; p.face_yaw(p.yaw)
+		var give=link.touch(p)
+		check(give.begins_with("give:") and link.hint(p).contains("装上"),"nonpilot can hand a held part to a nearby hovering craft")
+		c.request("drone","touch",give)
+		c.request("drone","touch",give)
+		check(row.load=="repair_stock" and bag.repair_stock==0 and p.inventory.equipped=="none","one physical load after replay")
+	if not await wait_for(func(): return link.fleet(c.public)[owner].load=="repair_stock","both see the mission cargo",30.): return
+	if not await joined("handoff"): return
+	if host:
+		if not await wait_for(func(): return not p.inventory.busy(p),"hand free",10.): return
+		var take=link.touch(p)
+		check(take.begins_with("take:"),"receiver can take back the part")
+		p.yaw=-PI*.5
+		c.request("drone","touch",take)
+		check(link.fleet(c.model.data)[owner].load=="repair_stock","old aim cannot grab a parcel")
+		p.yaw=PI*.5
+		c.request("drone","touch",take)
+		c.request("drone","touch",take)
+		check(c.model.data.physical_items.bags[c.member_tokens[1]].repair_stock==1,"receiver gets exactly one part")
+	if not await wait_for(func(): return link.fleet(c.public)[owner].load=="","both see the empty craft",30.): return
+	if not await joined("unladen"): return
+	if not host: c.request("drone","load","sandwich")
 	if not await wait_for(func():return link.fleet(c.public).get(owner,{}).get("load")=="sandwich","guest load replicated",35.): return
 	var start=link.point(link.fleet(c.public)[owner])
 	c.handbook.phone.open("drone",false)

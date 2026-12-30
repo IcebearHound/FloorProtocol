@@ -7,7 +7,8 @@ const Motion=preload("res://scripts/campaign/drone_motion.gd")
 const Turn=preload("res://scripts/campaign/turn_inertia.gd")
 const Rig=preload("res://scripts/campaign/airlift_rig.gd")
 const Playback=preload("res://scripts/campaign/vehicle_playback.gd")
-const Cargo=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]
+const Freight=preload("res://scripts/campaign/drone_freight.gd")
+const Cargo=Freight.STORY+["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SPEED=11.
 const FAST=23.
@@ -98,31 +99,79 @@ func query(at: Vector3) -> PhysicsShapeQueryParameters3D:
 	test.collision_mask=9
 	return test
 
-func touch(p) -> String:
-	if c.map_kind!="home" or not c.five_day.enabled() or p.monitor or p.lift_riding: return ""
+func contact(p) -> Dictionary:
+	if c.map_kind!="home" or not c.five_day.enabled() or p.monitor or p.lift_riding: return {}
 	var ledger=(c.model.data if c.game.authority else c.public).get("physical_items",{})
-	if not ledger.has("hangars"): return ""
+	if not ledger.has("hangars"): return {}
 	var token=ledger.members.get(str(p.peer_id),"")
-	var unit=Power.selected(ledger,token)
-	if unit.is_empty(): return ""
-	var row=ledger.get("airlift",{}).get(token,{})
-	if not row.is_empty() and row.phase not in Power.STOPPED: return ""
-	var dest=point(row) if not row.is_empty() else Dock.touchdown(unit)-Vector3.UP*.2
+	if token=="": return {}
 	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	var to=c.ORIGIN+dest-eye
-	if to.length_squared()>6.76 or to.dot(aim)<=0. or to.cross(aim).length()>.44: return ""
-	if not c.game.ground.line(p,eye,c.ORIGIN+dest).is_empty(): return ""
-	return "place" if row.is_empty() else "pack"
+	var rows=ledger.get("airlift",{})
+	var best={}
+	var nearest=Freight.REACH*Freight.REACH
+	var held=p.inventory.equipped
+	var giving=held in Freight.STORY and ledger.bags[token].get(held,0)>0
+	for owner in rows:
+		var row=rows[owner]
+		var pack=owner==token and row.phase in Power.STOPPED
+		var take=row.load in Freight.STORY and (row.phase=="manual" or row.phase in Power.STOPPED)
+		if not pack and not take and not (giving and row.phase=="manual" and row.load=="" and owner in ledger.members.values()): continue
+		var dest=c.ORIGIN+point(row)
+		var to=dest-eye
+		if to.length_squared()>nearest or to.dot(aim)<=0. or to.cross(aim).length()>.44: continue
+		if not c.game.ground.line(p,eye,dest).is_empty(): continue
+		nearest=to.length_squared()
+		var item=row.load if take else held
+		var cmd="pack" if pack else "%s:%d:%s"%["take" if take else "give",row.unit.id,item]
+		best={"cmd":cmd,"owner":owner,"item":item,"unit":row.unit}
+	if not best.is_empty() or rows.has(token): return best
+	var unit=Power.selected(ledger,token)
+	if unit.is_empty(): return {}
+	var pad=c.ORIGIN+Dock.touchdown(unit)-Vector3.UP*.2
+	var delta=pad-eye
+	if delta.length_squared()>nearest or delta.dot(aim)<=0. or delta.cross(aim).length()>.44 or not c.game.ground.line(p,eye,pad).is_empty(): return {}
+	return {"cmd":"place","unit":unit}
+
+func touch(p) -> String:
+	return contact(p).get("cmd","")
 
 func hint(p) -> String:
-	var cmd=touch(p)
-	if cmd=="": return ""
-	var ledger=c.public.physical_items
-	var unit=Power.selected(ledger,ledger.members.get(str(p.peer_id),""))
-	if unit.is_empty(): return ""
-	var verb="放上充电底座" if cmd=="place" else "收回无人机"
-	return "[ E ] %s  ·  %d%%"%[verb,Power.percent(unit.charge)]
+	var hit=contact(p)
+	if hit.is_empty(): return ""
+	if hit.cmd.begins_with("take:"): return "[ E ] 从无人机接过"+Catalog.title(hit.item)
+	if hit.cmd.begins_with("give:"): return "[ E ] 把"+Catalog.title(hit.item)+"装上无人机"
+	var verb="放上充电底座" if hit.cmd=="place" else "收回无人机"
+	return "[ E ] %s  ·  %d%%"%[verb,Power.percent(hit.unit.charge)]
+
+func stow_payload(p,row: Dictionary,item: String) -> bool:
+	if row.load!="" or not c.game.ground.remove(p,{"item":item}): return false
+	row.load=item
+	if p.inventory.equipped==item and c.model.data.physical_items.bags[c.member_tokens[p.peer_id]].get(item,0)==0:
+		p.inventory.equipped="none"
+		c.remember_member(p.peer_id,false)
+	if item in Freight.STORY:
+		var f=c.model.data.five_day
+		for task in f.holds.keys():
+			if int(f.holds[task].get("actor",0))==p.peer_id and Catalog.Physical.errand_item(f.event,task)==item:
+				f.holds.erase(task)
+	return true
+
+func handoff(p,hit: Dictionary):
+	var id=p.peer_id
+	if p.inventory.busy(p) or p.inventory.bag_open or p.lost or c.five_day.air.drums.has(id): return
+	var row=fleet(c.model.data)[hit.owner]
+	var take=hit.cmd.begins_with("take:")
+	if take:
+		if not c.game.ground.restore(p,{"item":hit.item}): return
+		row.load=""
+	elif not stow_payload(p,row,hit.item): return
+	p.inventory.begin(p,"interact")
+	c.five_day.commit()
+	c.introduce_items(id,[{"key":hit.item,"count":1,"flow":"take" if take else "give"}])
+	var pilot_id=c.member_tokens.find_key(hit.owner)
+	if pilot_id!=null and pilot_id!=id:
+		c.send_message(pilot_id,("队友已接过" if take else "队友已装上")+Catalog.title(hit.item),"activity")
 
 func transact(id: int,action: String,item: String):
 	var local=action=="touch"
@@ -130,7 +179,9 @@ func transact(id: int,action: String,item: String):
 	var p=c.game.players[id]; var d=c.model.data
 	var token=c.member_tokens[id]; var ledger=d.physical_items
 	if local:
-		if item not in ["place","pack"] or touch(p)!=item or p.revive_target or c.life_view.sleeping or not c.furniture.session(id).is_empty(): return
+		var hit=contact(p)
+		if hit.is_empty() or hit.cmd!=item or p.revive_target or c.life_view.sleeping or not c.furniture.session(id).is_empty(): return
+		if item not in ["place","pack"]: handoff(p,hit); return
 		action=item
 	var row=fleet(d).get(token,{})
 	var unit=Power.selected(ledger,token)
@@ -198,11 +249,15 @@ func transact(id: int,action: String,item: String):
 			var end=c.ORIGIN+point(row)
 			if start.distance_to(end)>2.8 or not space.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,9,[p.get_rid()])).is_empty():
 				c.send_message(id,"请飞回身边 2.8 米内装货。"); return
-			if not ground.remove(p,{"item":item}): c.send_message(id,"背包里已没有这件物品。"); return
-			row.load=item
+			if not stow_payload(p,row,item): c.send_message(id,"背包里已没有这件物品。"); return
 			message="已装载 · "+Catalog.title(item)
+		"exchange":
+			Freight.exchange(self,p,row,item)
+			return
 		"unload":
 			if row.get("phase")!="manual" or row.load=="": return
+			if row.load in Freight.STORY:
+				c.send_message(id,"任务物品请送到交接点，或让队友靠近无人机按 E 接货。"); return
 			if not deposit(p,row,ledger): c.send_message(id,"请降到空地上方 6 米内，再放下货物。"); return
 			message=Catalog.title(row.load)+" 已落地 · 靠近按 E 拾取"
 			row.load=""

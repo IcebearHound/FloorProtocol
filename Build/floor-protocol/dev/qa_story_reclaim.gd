@@ -77,6 +77,19 @@ func _initialize():
 	check(Physical.reclaim_story_items(c) and Physical.owned(c.model.data,1).repair_stock==4 and Physical.owned(c.model.data,1).medical_card==1,"solo continue releases both offline bags")
 	check(Physical.valid(c.model.data) and interrupted.physical_items.bags[guest].repair_stock==1,"save is valid and its checkpoint remains independent")
 
+	# Reconnect with a new peer id while a single alarm is in flight.
+	var air=sample()
+	var world=air.model.data
+	var store=world.physical_items
+	store.hangars={}
+	store.airlift={guest:{"at":[1,3,2],"phase":"manual","unit":Physical.AirPower.issue(store),"load":"fixed_alarm","pitch":0.,"yaw":0.}}
+	air.member_tokens={1:host,77:guest}
+	check(Physical.valid(JSON.parse_string(JSON.stringify(world))) and not Physical.reclaim_story_items(air),"returning pilot retains a valid loaded craft")
+	check(Physical.grants(world,"D4-02/pickup").is_empty(),"camera supplement must not duplicate a flying alarm")
+	air.member_tokens.erase(77)
+	check(Physical.reclaim_story_items(air) and store.airlift[guest].load=="" and store.bags[host].fixed_alarm==1,"offline pilot returns only the payload")
+	check(not Physical.reclaim_story_items(air) and store.airlift[guest].unit.id==1 and store.bags[host].fixed_alarm==1,"no duplicate and no aircraft transfer")
+
 	c.model.data=interrupted
 	interrupted.physical_items.erase("migrated")
 	interrupted.five_day.items.merge({"plate_rubbing":true,"medical_kit":true,"blueprint":true})

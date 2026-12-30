@@ -2,6 +2,7 @@ extends Control
 ## The cockpit is a single canvas over the game camera. No off-screen world,
 ## no viewport texture copies. Only transient menus allocate extra controls.
 const Power=preload("res://scripts/campaign/drone_power.gd")
+const Freight=preload("res://scripts/campaign/drone_freight.gd")
 const Art=preload("res://scripts/campaign/drone_art.gd")
 const Items=preload("res://scripts/campaign/item_catalog.gd")
 const Gauge=preload("res://assets/fonts/Oswald-Variable.ttf")
@@ -23,6 +24,7 @@ var own=true
 var live=false
 var ready_count=0
 var load_key=""
+var offer={}
 var page=""
 var popup: Control
 var note=""
@@ -139,6 +141,7 @@ func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: in
 		remove_child(b); b.queue_free()
 	buttons.clear()
 	live=in_air; own=pilot; load_key=loaded; ready_count=count
+	offer={}
 	if not live: clear_view=false; zoom=1; precision=false
 	elif phase!="manual": clear_view=false
 	shade()
@@ -158,10 +161,12 @@ func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: in
 				tool("Mode","mode","切换精细操控  ·  C",command.bind("mode"))
 				if loaded=="":
 					button(self,"DroneLoad","cargo","装货","选择一件背包物品  ·  F",Vector2(128,56),menu.bind("cargo"))
-				else:
+				elif loaded not in Freight.STORY:
 					drop_ready=height>=0. and height<=6.
 					button(self,"DroneUnload","down","放下货物","在空地上方卸货  ·  F",Vector2(162,56),command.bind("unload"),true)
 					button(self,"DroneLow","down","降至 6 m","降到卸货高度，再次点击或用方向控制取消",Vector2(162,56),command.bind("lower")).self_modulate=Amber
+				if loaded=="" or loaded in Freight.STORY:
+					button(self,"DroneExchange","cargo","取箱  F" if loaded=="" else "交接  F","在当前交接点取货或送达",Vector2(128,56),exchange,true)
 				button(self,"DroneHome","rth","返航","飞回充电底座  ·  R",Vector2(128,56),command.bind("return")).self_modulate=Mint
 			elif phase=="return" and energy>Power.RETURN:
 				button(self,"DroneResume","manual","接管","退出返航，恢复手动飞行  ·  R",Vector2(128,56),command.bind("resume"))
@@ -185,6 +190,14 @@ func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: in
 	layout()
 	update_tools()
 
+func at_station() -> bool:
+	return not offer.is_empty() and offer.reason==""
+
+func exchange():
+	if at_station(): command("exchange",offer.key)
+	elif not offer.is_empty(): toast(offer.reason)
+	else: toast("在身边悬停，退出图传后对准无人机按 E 接货")
+
 func update_tools():
 	for id in buttons:
 		buttons[id].visible=not clear_view or id=="Clean"
@@ -197,6 +210,9 @@ func update_tools():
 			buttons.Mode.self_modulate=Mint if precision else White
 			looking_down=pitch< -1.2
 			buttons.Gimbal.icon=Art.icon("level" if looking_down else "gimbal")
+			if buttons.has("DroneExchange"):
+				buttons.DroneExchange.visible=not clear_view and at_station()
+				if buttons.has("DroneLoad"): buttons.DroneLoad.visible=not clear_view and not at_station()
 			if buttons.has("DroneUnload"):
 				drop_ready=height>=0. and height<=6.
 				buttons.DroneUnload.visible=drop_ready and not clear_view
@@ -219,6 +235,7 @@ func layout():
 	place("Gimbal",size.x-87,middle+48)
 	place("Mode",size.x-87,middle+116)
 	place("DroneLoad",size.x-308,size.y-94)
+	place("DroneExchange",size.x-308,size.y-94)
 	place("DroneUnload",size.x-342,size.y-94)
 	place("DroneLow",size.x-342,size.y-94)
 	var mid=size.x*.5
@@ -320,7 +337,7 @@ func menu(next: String):
 		popup.draw.connect(draw_setting)
 		popup.queue_redraw()
 	elif page=="help":
-		popup.size=Vector2(468,480)
+		popup.size=Vector2(468,568)
 		button(popup,"Dismiss","close","","关闭",Vector2(38,38),menu.bind("")).position=Vector2(409,15)
 		popup.draw.connect(draw_help)
 		popup.queue_redraw()
@@ -336,10 +353,21 @@ func menu(next: String):
 		popup.size=Vector2(24+columns*82,24+ceili(float(goods.size())/columns)*76)
 		var i=0
 		for item in goods:
-			var b=button(popup,"Load_"+item,"","",Items.title(item)+"  ×"+str(goods[item]),Vector2(76,70),choose.bind("load",item))
+			var tip=Items.title(item)+"  ×"+str(goods[item])
+			if item in Freight.STORY: tip+="  ·  任务交接"
+			var b=button(popup,"Load_"+item,"","",tip,Vector2(76,70),choose.bind("load",item))
 			b.position=Vector2(14+(i%columns)*82,14+floori(float(i)/columns)*76)
 			b.icon=Items.ui_icon(item)
 			b.add_theme_constant_override("icon_max_width",52)
+			if item in Freight.STORY:
+				var badge=Label.new()
+				badge.text="任务"; badge.position=Vector2(4,1)
+				badge.add_theme_color_override("font_color",Mint)
+				badge.add_theme_color_override("font_outline_color",Night)
+				badge.add_theme_constant_override("outline_size",4)
+				badge.add_theme_font_size_override("font_size",14)
+				badge.mouse_filter=MOUSE_FILTER_IGNORE
+				b.add_child(badge)
 			i+=1
 	layout()
 
@@ -359,7 +387,7 @@ func draw_help():
 	if not is_instance_valid(popup): return
 	popup.draw_string(light_font,Vector2(26,43),"飞行操控",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Mint)
 	var y=85
-	for pair in [["W A S D","前后与横移"],["空格  /  Ctrl","上升与下降"],["Shift  /  C","按住加速  /  切换精细模式"],["左拖  /  右拖","转动镜头  /  持续转向"],["滚轮  /  G","变焦  /  俯视与回正"],["F","装货 2.8 m 内，卸货 6 m 内"],["R","返航或接管  ·  H 标记底座"],["V  /  X","收起仪表  /  构图线"],["Esc","退出图传，自动悬停"]]:
+	for pair in [["W A S D","前后与横移"],["空格  /  Ctrl","上升与下降"],["Shift  /  C","按住加速  /  切换精细模式"],["左拖  /  右拖","转动镜头  /  持续转向"],["滚轮  /  G","变焦  /  俯视与回正"],["F","身边装货，普通货物 6 米内放下"],["任务交接  /  F","在档案箱、交接桌或绿箱上方"],["地面接力  /  E","对准悬停的无人机装卸任务物品"],["R","返航或接管  ·  H 标记底座"],["V  /  X","收起仪表  /  构图线"],["Esc","退出图传，自动悬停"]]:
 		popup.draw_string(light_font,Vector2(26,y),pair[0],HORIZONTAL_ALIGNMENT_LEFT,-1,17,White)
 		popup.draw_string(light_font,Vector2(217,y),pair[1],HORIZONTAL_ALIGNMENT_LEFT,-1,16,Pale)
 		y+=44
@@ -439,6 +467,11 @@ func radar(at: Vector2):
 		stroke(at,marker,Color(Amber,.7),1.2)
 		draw_circle(marker,10,Amber,true,-1,true)
 		draw_string(Gauge,marker+Vector2(-4,5),"H",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Night)
+	if not offer.is_empty():
+		var to=Vector2(offer.offset.x,offer.offset.z).rotated(yaw)
+		var mark=at+to.normalized()*clampf(to.length()*13.,0.,54.)
+		draw_arc(mark,8.,0.,TAU,24,Night,5.,true)
+		draw_arc(mark,8.,0.,TAU,24,Mint,2.5,true)
 	draw_colored_polygon(PackedVector2Array([at+Vector2(0,-12),at+Vector2(10,9),at+Vector2(0,5),at+Vector2(-10,9)]),Mint)
 
 func value(at: Vector2,symbol: String,number: String,unit: String):
@@ -475,6 +508,14 @@ func flight():
 	value(at+Vector2(171,0),"horizontal","%.1f"%speed,"m/s")
 	value(at+Vector2(0,53),"height","%.1f"%height if height>=0 else "—","m")
 	value(at+Vector2(171,53),"distance","%.1f"%distance,"m")
+	if own and phase=="manual" and (not offer.is_empty() or load_key in Freight.STORY):
+		var text="悬停交接  ·  在地面对准无人机按 E 接货"
+		if not offer.is_empty():
+			text=offer.label+"  ·  按 F "+("接货" if load_key=="" else "交付") if at_station() else "%s  ·  %.1f m"%[offer.reason,offer.offset.length()]
+		var width=light_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+32
+		var pos=size-Vector2(36+width,185)
+		draw_style_box(note_shade,Rect2(pos,Vector2(width,36)))
+		label(pos+Vector2(16,24),text,17,Mint)
 	if not own:
 		label(size-Vector2(135,62),"队友图传  /  只读",17,Pale,true)
 	elif load_key!="":

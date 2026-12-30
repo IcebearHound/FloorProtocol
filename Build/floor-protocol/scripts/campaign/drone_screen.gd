@@ -157,7 +157,7 @@ func handle(action: String,value: String):
 			var units=Power.packed(c.public.physical_items,mine)
 			if watch==mine and units.size()>1:
 				handle("select",str(units[1 if value=="next" else -1].id))
-		"launch","load","unload","pack","return","resume","place","site","swap","select":
+		"launch","load","unload","exchange","pack","return","resume","place","site","swap","select":
 			if watch!=mine: return
 			if action in ["pack","return","resume","swap"]: stop()
 			if action=="unload" and not hud.drop_ready:
@@ -184,7 +184,8 @@ func key_event(event: InputEventKey,code: Key) -> bool:
 			if code==KEY_C: handle("mode","")
 			if code==KEY_G: handle("gimbal","")
 			if code==KEY_F:
-				if hud.load_key=="": hud.menu("cargo")
+				if hud.at_station() or hud.load_key in hud.Freight.STORY: hud.exchange()
+				elif hud.load_key=="": hud.menu("cargo")
 				else: handle("unload","")
 	return true
 
@@ -360,7 +361,11 @@ func tick(link,rows: Dictionary,dt: float):
 	if estimate_speed<.05: estimate_speed=0.
 	hud.speed=Vector2(velocity.x,velocity.z).length()
 	hud.climb=velocity.y
-	if hud.own and hud.phase=="manual" and ((hud.pitch< -1.2)!=hud.looking_down or (hud.load_key!="" and hud.drop_ready!=(hud.height>=0. and hud.height<=6.))):
+	var prior=hud.at_station()
+	var previous_offer=hud.offer
+	if hud.own and hud.phase=="manual" and hud.buttons.has("DroneExchange"):
+		hud.offer=link.Freight.approach(c,player,c.public,hud.load_key,eye)
+	if hud.own and hud.phase=="manual" and (prior!=hud.at_station() or (hud.pitch< -1.2)!=hud.looking_down or (hud.buttons.has("DroneUnload") and hud.drop_ready!=(hud.height>=0. and hud.height<=6.))):
 		hud.update_tools()
-	elif not hud.clear_view and (home!=hud.home or pad!=hud.pad_offset or range_to_pad!=hud.pad_distance or instruments!=Vector4(hud.speed,hud.climb,hud.height,hud.distance)):
+	elif not hud.clear_view and (previous_offer!=hud.offer or home!=hud.home or pad!=hud.pad_offset or range_to_pad!=hud.pad_distance or instruments!=Vector4(hud.speed,hud.climb,hud.height,hud.distance)):
 		hud.queue_redraw()

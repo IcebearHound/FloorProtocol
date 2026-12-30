@@ -28,7 +28,11 @@ func migration():
 	check(not Physical.valid({"physical_items":bad}),"an airborne pose cannot claim pad power")
 	check(Power.duration(100,0,false)==1500 and Power.duration(100,11,false)==1200 and Power.duration(100,23,false)==800 and Power.duration(100,23,true)<800,"hover, cruise, sport and cargo estimates")
 	check(Power.clock(1200)=="20:00" and Power.clock(1)=="00:01","minute clock")
-	check(Power.rate(c.phone_power,{"stage":"home","day":1})*150.>=99.999,"mains full charge in 150 seconds")
+	var home={"stage":"home","day":1}
+	check(is_equal_approx(Power.rate(c.phone_power,home)*30.,100.),"mains full charge in 30 seconds")
+	home["home_tasks"]={"isolated":true}
+	home["five_day"]={"world":{"preparation":{"backup_connected":true,"backup_seconds":120.}}}
+	check(is_equal_approx(Power.rate(c.phone_power,home)*60.,100.),"backup full charge in 60 seconds")
 
 func face(at: Vector3,yaw: float,pitch: float):
 	p.global_position=c.ORIGIN+at; p.last_safe=p.global_position; p.target_pos=p.global_position
@@ -44,6 +48,8 @@ func save_copy(label: String,expected: Dictionary,mode: String):
 	var unit=Power.selected(store,owner)
 	var phase=str(store.airlift.get(owner,{}).get("phase","packed"))
 	check(phase==mode and not unit.is_empty() and unit.id==expected.id and unit.site==expected.site and absf(unit.charge-expected.charge)<.001,"preserve phase, serial, site and battery: "+label)
+	if label=="freight":
+		check(store.airlift[owner].load=="sealed_file" and not store.bags[owner].get("sealed_file",0) and c.State.Civic.Archive.state(copy.data).step==1,"restore the same airborne case, not a bag copy")
 
 func route():
 	game.set_process(true); game.pointer.engaged=true
@@ -256,11 +262,44 @@ func route():
 	# Isolate one real mains charging interval without advancing the story.
 	var event=f.event
 	f.event="D1-01"
-	link.pilot.advance(link,owner,row,75.)
+	link.pilot.advance(link,owner,row,15.)
+	check(absf(first.charge-50.)<.001,"half charge in 15 seconds on mains")
+	link.pilot.advance(link,owner,row,15.)
 	f.event=event
-	check(absf(first.charge-50.)<.001,"a completely flat airframe recharges on mains")
+	check(is_equal_approx(first.charge,100.),"a completely flat airframe recharges on mains")
+	await archive_route(owner)
 	c.close_panel()
 	check(c.model.valid(JSON.parse_string(JSON.stringify(d))),"final campaign save valid")
+
+func archive_route(owner: String):
+	var archive=c.State.Civic.Archive
+	var d=c.model.data
+	var bag=d.physical_items.bags[owner]
+	c.model.act("civic_visit",archive.NAME,{"id":1,"station":archive.KEEP,"token":owner})
+	c.sync_state()
+	c.request("drone","launch")
+	await step(20)
+	var row=c.aircraft.fleet(d)[owner]
+	var hud=c.aircraft.screen.hud
+	c.request("drone","exchange",archive.ROOM)
+	check(row.load=="" and archive.state(d).step==0,"cannot lift the case from the home pad")
+	for target in [archive.ROOM,archive.DESK]:
+		var at=c.targets[target].global_position-c.ORIGIN+Vector3.UP*.72
+		row.at=[at.x,at.y,at.z]
+		c.sync_state()
+		await step(18)
+		if not check(hud.at_station() and hud.offer.key==target and hud.buttons.DroneExchange.visible,"flight handoff: "+target): return
+		await photo("freight-"+target)
+		key(KEY_F); key(KEY_F,false); await step(18)
+		c.request("drone","exchange",target)
+		if target==archive.ROOM:
+			check(row.load==archive.FILE and archive.state(d).step==1 and not bag.get(archive.FILE,0),"only the airframe holds 07")
+			c.request("drone","unload")
+			c.request("drone","exchange",archive.DESK)
+			check(row.load==archive.FILE and archive.follow(d,1)==archive.DESK,"neither a drop nor a distant handoff can lose 07")
+			save_copy("freight",row.unit,"manual")
+		else:
+			check(row.load=="" and archive.state(d).step==2 and not archive.state(d).paid,"one delivery; keeper still owes the fee")
 
 func hud_live() -> bool:
 	return is_instance_valid(c.aircraft.screen.hud) and c.aircraft.screen.hud.live

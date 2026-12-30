@@ -4,7 +4,7 @@ const Registry=preload("res://scripts/registry_skin.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Register=preload("res://scripts/campaign/resident_register.gd")
 const DESCRIPTIONS={
-	"drone":"打开手机「无人机」起飞、运货或监看。附赠的充电底座默认在家门口，收回飞机后可移到车库前。",
+	"drone":"打开手机「无人机」，按 F 装货。队友对准飞机按 E 接手任务物品。07 号箱和捐赠帆布也能飞到交接点按 F 送达。底座默认在家门口，收回后可移到车库前。",
 	"drone_cell":"在手机「无人机」里点换电，消耗一块备用电池换到满电。飞行中也能换。",
 	"defibrillator":"靠近倒地同伴，按住 E 三秒。用掉一台，同伴恢复一半生命。你没带时可以用对方随身的那台。",
 	"parcel":"核对面单后送到一楼 101，由张阿姨签收。搬运途中按 E 可放下，队友也可在现场接手。",
