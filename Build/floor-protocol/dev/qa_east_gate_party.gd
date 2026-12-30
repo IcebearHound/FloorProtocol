@@ -117,6 +117,48 @@ func add_player(id,at):
 func reset_gate():
 	var f=c.model.data.five_day; f.holds={}; w.inputs={}; c.compound_gates.state(w.camp.KEY).opening=1; view(); w.camp.visuals()
 
+# Read the same snapshots on both sides of the cut. This scene lives beside
+# CampRetreat because its first appearance predates the gate's physical props.
+func check_patrol():
+	var fleet=w.camp.patrol
+	var f={"event":"D3-03","event_seconds":17.,"world":{"pizza":{"packed":false,"reel_at":17.}}}
+	var peer={"map":c.map,"public":{"five_day":f}}
+	fleet.sync(peer)
+	check(fleet.get_child_count()==0,"no patrol during the meal")
+	f.world.pizza.packed=true; f.event_seconds+=4.54; fleet.sync(peer)
+	var first=fleet.street
+	check(fleet.get_child_count()==2 and first.circuit.x>.99 and first.circuit.y==0.,"unit 12 throws the red reflection at the glass")
+	f.event_seconds+=.94; fleet.sync(peer)
+	check(first.circuit.y>.99 and first.circuit.x==0.,"seeking the film reaches the opposite half of the bar")
+	var crowd=preload("res://scripts/campaign/east_arrivals.gd").new()
+	crowd.install(c)
+	var paths=crowd.GROUPS.map(func(row): return row[5])
+	for row in crowd.REAR: paths.append(row[0])
+	var clearance=INF
+	for mark in paths:
+		var path=crowd.route(mark,true).path
+		for point in path.get_baked_points():
+			var local=first.transform.affine_inverse()*point
+			if absf(local.x)<2.38: clearance=minf(clearance,absf(local.z))
+	crowd.free()
+	check(clearance>1.38 and clearance<INF,"both waves pass outside the mirrors")
+	f.event="D3-04"; f.event_seconds=0.; f.world.camp={}; fleet.sync(peer)
+	var beam=fleet.aid.beam
+	var wrist=c.targets.five_camp_survivor.global_position-Vector3.UP*.48
+	var ray=wrist-beam.global_position
+	check(first==fleet.street and beam.visible and ray.length()<beam.spot_range and
+		ray.angle_to(-beam.global_basis.z)<deg_to_rad(beam.spot_angle),"same street car; second car lights the kerb")
+	f.world.camp.rescued=true; fleet.sync(peer)
+	check(not beam.visible and fleet.aid.circuit.w>0.,"lifting the woman extinguishes only the search beam")
+	f.world.camp.locked=true; fleet.sync(peer)
+	check(first.circuit==Vector4.ZERO and fleet.aid.circuit==Vector4.ZERO,"lock leaves two unlit cars")
+	f.event="D4-02"; fleet.sync(peer)
+	check(fleet.get_child_count()==1 and not first.is_inside_tree() and fleet.watch.circuit==Vector4.ZERO,"next shift removes evening bodies and waits for clearance")
+	f.world.camp.daylight_route=true; fleet.sync(peer)
+	check(fleet.watch.circuit.z>0. and fleet.watch.circuit.x==0. and fleet.watch.circuit.y==0.,"the pedestrian route has steady running lights")
+	f.event="D4-03"; fleet.sync(peer)
+	check(fleet.get_child_count()==0,"no patrol collisions after the route closes")
+
 func check_lattice():
 	var gate=c.compound_gates
 	var row=gate.gates[w.camp.KEY]
@@ -205,6 +247,7 @@ func run():
 	var source=MeshInstance3D.new(); source.mesh=BoxMesh.new(); source.mesh.size=Vector3(12,1.6,.52); source.position.y=.8; gate.add_child(source); c.compound_gates.build(gate)
 	w.camp.setup(w); w.camp.initialize("D3-04")
 	check_lattice()
+	check_patrol()
 	var f=c.model.data.five_day; var state=f.world.camp; f.done={"arrive":true,"track":true}; state.started=true; state.cleared=true; view()
 	var p1=add_player(1,Vector3(33,0,1.7)); var p2=add_player(2,Vector3(33,0,2.5))
 	await physics_frame; await physics_frame

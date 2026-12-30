@@ -5,6 +5,7 @@ extends Node3D
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Street=preload("res://scripts/campaign/east_retreat.gd")
 const Edit=preload("res://scripts/campaign/east_signal.gd")
+const Patrol=preload("res://scripts/campaign/east_patrol.gd")
 const Avatar=preload("res://scripts/staff_avatar.gd")
 # Cast / take / height / foot phase / m/s. Two marks for each performer:
 # street (time at glass, z, change of lane per metre),
@@ -89,19 +90,27 @@ func install(c):
 func route(mark: Vector3,street: bool) -> Dictionary:
 	var lane=mark.y*(.78 if compact and not street else 1.)
 	var offset=shop if street else gate
-	var centre=offset+Vector3(60. if street else 35.2,0,lane)
+	var line=offset+Vector3(60. if street else 35.2,0,lane)
+	var centre=line
+	if street:
+		# Fan the doubles around unit 12. Keep both ends of their paths and
+		# their crossing times; only the mark in front of the glass moves.
+		var side=lane-Patrol.STREET.z
+		# Allow for the sloping entry tangent at the bumper, not just the centre.
+		var clearance=maxf(0.,2.06-.45*absf(side))
+		centre.z+=clearance if side>=0. else -clearance
 	var start=-mark.z*11. if street else mark.z
 	var exit=mark.z*11. if street else lane*1.36
 	var tangent=Vector3(3.65,0,-mark.z*3.65 if street else 0.)
 	var arm=Vector3.RIGHT*3.65
 	var path=Curve3D.new()
 	path.bake_interval=.32
-	path.add_point(centre+Vector3(48,0,start))
-	path.add_point(centre+Vector3(11,0,start),arm,-arm)
+	path.add_point(line+Vector3(48,0,start))
+	path.add_point(line+Vector3(11,0,start),arm,-arm)
 	path.add_point(centre,tangent,-tangent)
 	var crossing=path.get_baked_length()
-	path.add_point(centre+Vector3(-11,0,exit),arm,-arm)
-	path.add_point(centre+Vector3(-44,0,exit))
+	path.add_point(line+Vector3(-11,0,exit),arm,-arm)
+	path.add_point(line+Vector3(-44,0,exit))
 	return {"path":path,"metres":crossing,"at":mark.x}
 
 func build_one():
@@ -124,7 +133,9 @@ func build_one():
 
 func pavement(at: Vector3,street: bool) -> float:
 	if compact: return .012 if street else .021
-	if street: return .026+.102*(1.-smoothstep(-58.6,-58.3,at.z))
+	if street:
+		# The far stream steps up onto the south walk to pass the car.
+		return .026+.102*(1.-smoothstep(-58.6,-58.3,at.z))+.124*smoothstep(-50.17,-49.89,at.z)
 	return .026+.104*(1.-smoothstep(37.88,39.,at.x))
 
 func sample(t: float,camera: Camera3D):

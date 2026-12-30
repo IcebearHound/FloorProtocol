@@ -11,6 +11,13 @@ const SKY=13.06
 const WINDOWS=18.65
 const ADDRESS="紧急通告。所有人立即返回小区！从东侧折叠门进入。重复，所有人立即返回小区！"
 const ORDER_FILE="east_order.wav"
+const RED=Color("ff513a")
+const BLUE=Color("488aff")
+
+# One slow sweep across the light bar, reflected in the restaurant glass.
+static func sweep(t: float) -> float:
+	var wave=cos((t-4.54)*TAU/1.88)
+	return wave*wave*wave
 
 static func running(f: Dictionary) -> bool:
 	if f.get("event","")!="D3-03" or f.get("failed",false): return false

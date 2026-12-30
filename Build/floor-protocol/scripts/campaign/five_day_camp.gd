@@ -10,6 +10,7 @@ var w:
 	set(value): _world=weakref(value)
 var c
 var thrum=preload("res://scripts/campaign/gate_thrum.gd").new()
+var patrol: Node3D
 var second_handle=preload("res://scripts/campaign/second_handle.gd").new()
 var props: Node3D
 var cart: CharacterBody3D
@@ -36,6 +37,9 @@ var original_gate={}
 
 func setup(world):
 	w=world; c=w.c; props=Node3D.new(); props.name="CampRetreat"; w.root.add_child(props)
+	# The street is already in shot before the cart and gate become active.
+	patrol=preload("res://scripts/campaign/east_patrol.gd").new()
+	patrol.name="EastPatrol"; w.root.add_child(patrol)
 	w.anchor("five_camp_survivor","路边有人",Space.point(c,"east_gate",Vector3(43,1,-21)),Space.point(c,"east_gate",Vector3(42,.05,-21)))
 	w.anchor("five_camp_gate","东门绞盘",Space.point(c,"east_gate",Vector3(34,1.1,1.7)),Space.point(c,"east_gate",Vector3(33.1,.05,1.7)))
 	w.anchor("five_camp_track","卡轨的推车",Space.point(c,"east_gate",Vector3(35,1,-1.8)),Space.point(c,"east_gate",Vector3(33.7,.05,-1.8)))
@@ -71,6 +75,7 @@ func setup(world):
 	c.targets.five_camp_latch.set_meta("approach",c.targets.five_camp_latch.position+Vector3(-1.12,-.97,.21))
 
 func restore():
+	patrol=null
 	thrum.clear()
 	if c and not original_gate.is_empty() and c.compound_gates.gates.has(KEY):
 		var row=c.compound_gates.gates[KEY]; row.leaves[0].anchor=original_gate.anchor; row.leaves[0].span=original_gate.span; row.last_opening=-1
@@ -503,6 +508,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 
 func visuals(delta: float=0.):
 	if not is_instance_valid(props): return
+	patrol.sync(c)
 	var s=c.public.five_day.get("world",{}).get("camp",{}); props.visible=not s.is_empty()
 	cart.collision_layer=1 if props.visible else 0
 	if is_instance_valid(pedestrian_body): pedestrian_body.collision_layer=1 if props.visible else 0

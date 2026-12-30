@@ -173,10 +173,11 @@ func frame(c):
 	var t=time
 	var view: Transform3D
 	var lens: float
-	# Rotating amber spill on faces and asphalt, not a full-screen flash.
-	var signal_pass=pow(maxf(.0,cos((t-4.54)*TAU/.94)),3.)
-	street_beacon.light_energy=signal_pass*2.4 if t>=Edit.TURN and t<Edit.GATE else 0.
-	gate_beacon.light_energy=signal_pass*3.1 if t>=Edit.GATE and t<Edit.SKY else 0.
+	# Reflected patrol light reaches the shopfront. The gate keeps its own amber beacon.
+	var signal_pass=Edit.sweep(t)
+	street_beacon.light_color=Edit.RED if signal_pass>0. else Edit.BLUE
+	street_beacon.light_energy=absf(signal_pass)*1.64 if t>=Edit.TURN and t<Edit.GATE else 0.
+	gate_beacon.light_energy=absf(signal_pass)*3.1 if t>=Edit.GATE and t<Edit.SKY else 0.
 	if t<Edit.TRACK:
 		var phone=smoothstep(.55,2.51,t)
 		var front=pose(c,"B06",Vector3(59.76+.64*phone,1.51+.06*phone,-66.07-.26*phone),
