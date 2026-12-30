@@ -128,6 +128,27 @@ func exercise_focus(chapter):
 		check(not chapter.Reach.accessible(p,prop) and not physical.aimed(p,prop),key+" out of hand reach")
 		check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},chapter.Reach.RANGE).is_empty(),key+" no reach bonus from aim assist")
 		prop.free()
+	# The Q zone is closer than the door under the crosshair. The R tool
+	# must still touch this household's actual handle or moving leaf.
+	var door=area("home_door",eye+Vector3.FORWARD*2.)
+	var peek=area("visitor",eye+Vector3.FORWARD*.8)
+	chapter.targets={"home_door":door,"visitor":peek}
+	await physics_frame; await physics_frame
+	check(physical.aimed(p,door),"the peephole does not eat front-door work")
+	check(not physical.aimed(p,door,1.2),"the peephole does not extend hand reach")
+	peek.set_meta("campaign_target","HouseB:visitor")
+	check(not physical.aimed(p,door),"a neighbour's peephole cannot expose this door")
+	peek.set_meta("campaign_target","visitor")
+	var block=StaticBody3D.new(); root.add_child(block); block.position=eye+Vector3.FORWARD*1.4
+	var panel_shape=CollisionShape3D.new(); panel_shape.shape=BoxShape3D.new()
+	panel_shape.shape.size=Vector3(1.,1.,.08); block.add_child(panel_shape)
+	await physics_frame; await physics_frame
+	check(not physical.aimed(p,door),"a solid between the peephole and door still blocks work")
+	block.set_meta("door_target","home_door")
+	check(physical.aimed(p,door),"the matching moving leaf counts as its door")
+	block.set_meta("door_target","hall_door")
+	check(not physical.aimed(p,door),"a different leaf cannot lend its surface")
+	block.free(); peek.free(); door.free()
 	var face=area("five_repair_worker",eye+Vector3(.01,-.4,-2.))
 	face.get_child(0).shape.size=Vector3(.41,.62,.39)
 	var worker=Node3D.new(); root.add_child(worker); worker.position=Vector3(40,0,-2)
