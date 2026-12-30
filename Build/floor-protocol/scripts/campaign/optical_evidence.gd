@@ -3,6 +3,26 @@ extends RefCounted
 ## needed when a saved clip is reopened. Older shots have no selectable marks.
 const SIZE=Vector2(384,216)
 
+# "release" still shows someone outside under the rising shutter. "garage"
+# is captured as a visitor crosses the threshold; "inner" is an empty lens.
+static func entry_index(rows: Array) -> int:
+	for i in rows.size():
+		var row=rows[i]
+		if row.get("camera")!="garage" or row.get("phase")!="garage" or str(row.get("jpeg","")).is_empty(): continue
+		if not row.has("subjects") or usable(row,false): return i
+	return -1
+
+static func recordable(s: Dictionary) -> bool:
+	# Older saves without an identifiable crossing retain the full-clip route.
+	return entry_index(s.frames)>=0 or (s.inner_broken and s.frames.size()>=3)
+
+static func entry_sample(s: Dictionary,at: float) -> bool:
+	var index=entry_index(s.frames)
+	if index<0 or not s.frames[index].has("at") or not is_finite(at): return false
+	# Allow for decimal serialization of the exposure clock, not another frame.
+	var start=float(s.frames[index].at)
+	return at>=start-.000001 and at<=float(s.get("crossing_until",start))+.000001
+
 static func project(view: SubViewport,actors: Dictionary,keys: Array) -> Array:
 	var camera=view.get_node("OpticalCamera") as Camera3D
 	var points=[]

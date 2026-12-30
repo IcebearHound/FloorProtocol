@@ -34,6 +34,7 @@ var rings={}
 var sessions={}
 var watch_key=""
 var watch_at=-1.0
+var archive_at=-1.0
 const Tester=preload("res://scripts/campaign/coverage_tester.gd")
 var active_sites=null
 const Calls=preload("res://scripts/campaign/camera_calls.gd")
@@ -81,7 +82,7 @@ func restore():
 	sites_on_map={}
 	power_unit=null
 	calls.restore()
-	active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
+	active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0; archive_at=-1.0
 
 func required() -> Array:
 	return Posts.required(w.preparation.rooms(),c.game.players.size())
@@ -184,6 +185,11 @@ static func live_channel(c) -> String:
 func observe_visuals():
 	sync_sites()
 	flow.present(c)
+	# The minute timeline has its own sampled images. Report the exposure
+	# being displayed, not the current clock or the time of a slider click.
+	if c.channel=="garage" and Shift.needs_record(c.public.five_day) and is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0:
+		observe_garage_sample()
+	else: archive_at=-1.
 	# Only a visible, selected live viewport sends the continuing observation.
 	# Closing the phone or switching feeds breaks the host's short heartbeat.
 	if c.public.five_day.event not in ["D4-02","D4-03"]: watch_key=""; return
@@ -196,6 +202,17 @@ func observe_visuals():
 	var now=float(c.public.total_time)
 	if watch_key==key and now-watch_at<.22 and now>=watch_at: return
 	watch_key=key; watch_at=now; c.request("five_view","watch",key)
+
+func observe_garage_sample():
+	var archive=c.optical_archive
+	if c.modal_key!="handbook" or c.handbook.page!="monitor" or not is_instance_valid(c.camera_feed) or not c.camera_feed.is_visible_in_tree(): return
+	var rows=archive.frames.get("garage",[])
+	if archive.selected>=rows.size() or c.camera_feed.texture!=archive.shown: return
+	var frame=rows[archive.selected]
+	if archive.shown_image!=frame.image or archive_at==frame.total: return
+	if not w.intrusion.Evidence.entry_sample(c.public.five_day.world.intrusion,frame.total): return
+	archive_at=frame.total
+	c.request("five_view","archive:"+String.num(archive_at,9),"garage")
 
 func monitor_controls(toolbar: Container=null):
 	if c.public.five_day.event=="D5-04":

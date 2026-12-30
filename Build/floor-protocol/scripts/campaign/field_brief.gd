@@ -12,6 +12,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 		match f.event:
 			"D4-02": return ["备用电接通了","门外没有窗，卧室的镜头上\n怎么也有雨？"]
 			"D4-03":
+				if not f.world.get("intrusion",{}).get("inner_broken",true): return ["有人进了车库","楼下还有脚步声。\n守住自己的镜头，别开门。"]
 				if facts.has("five_watch_rain"): return ["脚步上楼了","车库的线断了。白天往上流的\n那道水痕又出现了。"]
 				return ["脚步上楼了","车库断线了。\n驿站和卧室的镜头还亮着。"]
 			"D4-04": return ["稳住楼下的警报","手印往中间挪了。\n白环缩进金圈时合闸。"]
@@ -202,8 +203,8 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			return preparation(d,focus)
 		"D4-03":
 			if d.has("record") and facts.has("five_watch_shadow"): return ["门外还有谁","红伞一停，门上的手也停了。\n还有哪扇门没看过？"]
-			if d.has("record"): return ["确认卧室外情况","车库录像中断了，\n得看实时画面，才知道谁还在。"]
-			if d.has("wake") and f.world.get("intrusion",{}).get("inner_broken",false): return ["车库断线了","手机存下了断线前的画面。\n看完录像，再盯住卧室门外。"]
+			if d.has("record"): return ["确认卧室外情况","有人进了车库。\n盯住卧室门外，别开门。"]
+			if d.has("wake") and f.world.get("intrusion",{}).get("inner_broken",false): return ["车库断线了","手机存下了断线前的画面。\n找到人影跨进车库的那一刻。"]
 			if d.has("wake"): return ["追查敲击声","醒来后敲击声还在，\n车库监控也许拍到了什么。"]
 			return ["床边的人","睡前封好了每一扇窗。\n屋里怎么还有人？"]
 		"D4-04":

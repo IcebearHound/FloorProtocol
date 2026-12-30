@@ -237,7 +237,7 @@ func refresh_signal():
 			var mine=link.posts.get(str(c.game.multiplayer.get_unique_id()),"")
 			if f.event=="D4-02":
 				hint.text="门窗都关好了，卧室里哪来的雨？" if f.done.has("windows") else "周师傅说，他听见雨打在卧室门上。"
-			elif link.get("approaching",false): hint.text="卷帘不响了。声音还在往楼上走。"
+			elif link.get("approaching",false): hint.text="有人进了车库。听着脚步声，别开门。"
 			elif link.phase=="shut": hint.text="这次封哪边，得看同伴那一路。"
 			elif mine in world.preparation.get("uphill",[]): hint.text="白天往上流的那道水痕又出现了。"
 			elif mine.begins_with("room"): hint.text="你没开门。外面的人却知道你在看。"
@@ -250,7 +250,7 @@ func refresh_signal():
 			var seconds=ceili(float(world.intrusion.watch_until)-float(c.public.total_time))
 			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
 		elif f.event=="D4-03" and f.done.has("record"):
-			if not c.channel.begins_with("room"): hint.text="切到卧室门外，看看是谁在敲门。"
+			if not c.channel.begins_with("room"): hint.text="有人进了车库。切到卧室门外。"
 			elif replay: hint.text="按「返回实时」，盯住门外。"
 			elif c.channel in world.intrusion.get("activated",[]): hint.text="它看见镜头亮了。别开门。"
 			else: hint.text="盯住门外，等脚步声靠近。"
@@ -258,7 +258,7 @@ func refresh_signal():
 			var s=world.intrusion
 			if c.channel not in ["yard","garage"]: hint.text="切到车库出口，看看楼下出了什么事。"
 			elif s.inner_broken and replay: hint.text="按「返回实时」，回看车库断线前的录像。"
-			elif s.inner_broken: hint.text="车库断线了。正在调取入口录像…" if s.frames.size()>=3 else "车库断线了。录像还不完整。"
+			elif s.inner_broken: hint.text="车库断线了。正在调取入口录像…" if c.five_day.intrusion.Evidence.recordable(s) else "车库断线了。录像还不完整。"
 			elif not s.shutter_broken: hint.text="楼下在撬卷帘。别开门，盯着入口。"
 			elif s.phase=="inner": hint.text="它们走出了画面。内门在响。"
 			elif "garage" in s.captured: hint.text="它们进来了。别下楼。"

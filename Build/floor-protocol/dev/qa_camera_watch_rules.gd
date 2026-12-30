@@ -4,6 +4,7 @@ const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 const Relay=preload("res://scripts/campaign/camera_watch_relay.gd")
 const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Optics=preload("res://scripts/campaign/five_day_surveillance.gd")
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
@@ -70,6 +71,19 @@ func _initialize():
 	check(Flow.destination(home)=="yard","one resident can watch the shutter from the side yard")
 	f.world.intrusion.shutter_broken=true
 	check(Flow.destination(home)=="garage","broken shutter moves the shortcut inside")
+	var s=f.world.intrusion
+	s.frames=[{"camera":"garage","phase":"release","jpeg":"outside","at":9.,"subjects":[[179,93]]}]
+	check(not Evidence.recordable(s),"a person still outside the lifting shutter does not count")
+	s.frames.append({"camera":"garage","phase":"garage","jpeg":"inside","at":10.,"subjects":[[204,108]]})
+	s.crossing_until=11.2
+	check(Evidence.entry_index(s.frames)==1 and Evidence.recordable(s),"the actual entry works before the inner door breaks, without a frame quota")
+	check(Evidence.entry_sample(s,10.) and Evidence.entry_sample(s,11.2) and not Evidence.entry_sample(s,9.99) and not Evidence.entry_sample(s,11.21),"only DVR exposures during the crossing count")
+	s.frames[1].subjects=[]
+	check(not Evidence.recordable(s),"an empty garage shot is not a sighting")
+	s.frames[1].erase("subjects")
+	check(Evidence.recordable(s),"a pre-mark archive still has its entry phase")
+	s.frames.append({"camera":"garage","phase":"inner","jpeg":"empty","at":14.,"subjects":[]})
+	check(Evidence.entry_index(s.frames)==1 and not Evidence.entry_sample(s,14.),"the last still is not the crossing")
 	f.world.intrusion.inner_broken=true
 	check(Flow.destination(home)=="garage" and Shift.objective(home).contains("录像"),"solo reload offers the saved garage clip even though the lens is offline")
 	home.game.players[2]={}

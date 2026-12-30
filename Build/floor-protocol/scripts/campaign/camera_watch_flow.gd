@@ -46,7 +46,7 @@ func present(c):
 		previous=""; cut_at=-1.; return
 	var post=Shift.assigned(c)
 	var entry=Shift.needs_record(f)
-	var cut=entry and f.world.intrusion.inner_broken and f.world.intrusion.frames.size()>=3
+	var cut=entry and (f.world.intrusion.inner_broken or f.world.intrusion.phase=="inner") and c.five_day.intrusion.Evidence.recordable(f.world.intrusion)
 	var garage=entry and f.world.intrusion.shutter_broken
 	var current=f.event+("/cut" if cut else "/live" if not post.is_empty() else "/garage" if garage else "/entry" if entry else "")
 	var changed=not previous.is_empty() and previous!=current
@@ -65,11 +65,14 @@ func present(c):
 	if changed and not post.is_empty():
 		c.switchboard.follow(post)
 		return
+	if changed and f.event=="D4-03" and f.done.has("record") and c.channel=="garage" and not Shift.pending(f,c.game.players.size()):
+		c.switchboard.follow(destination(c))
+		return
 	if not entry or c.channel not in ["yard","garage"]: return
 	if changed and garage and c.channel=="yard": c.switchboard.follow("garage")
 	if not cut: return
-	# Show the severed line first. Only play actual stored frames; a
-	# timeline scrub, another app or a missing image cannot earn evidence.
+	# A resident who missed the crossing can see it as soon as the
+	# visitors reach the inner door. Never play over a deliberate DVR seek.
 	if cut_at<0: cut_at=float(c.public.total_time)+.7
 	if float(c.public.total_time)>=cut_at:
 		cut_at=-1.

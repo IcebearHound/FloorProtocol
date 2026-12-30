@@ -135,14 +135,15 @@ func break_in() -> bool:
 	night_bank=c.switchboard.get_instance_id(); night_feed=c.camera_feed.get_instance_id()
 	await shot("entry")
 	if not await wait_for(func():return c.channel=="garage" and c.public.five_day.world.intrusion.shutter_broken,"the shutter gives way",165.): return false
-	if not await wait_for(func():return "garage" in c.public.five_day.world.intrusion.captured or c.public.five_day.world.intrusion.inner_broken,"entry is filmed inside the actual garage",75.): return false
+	if not check(not c.public.five_day.done.has("record"),"the shutter alone is not a sighting"): return false
 	await shot("garage")
-	if not await wait_for(func():return is_instance_valid(c.switchboard.tape) and c.five_day.intrusion.textures.size()>=3 and c.switchboard.tape.watched>.6,"actual clip plays in the same handset",170.): return false
-	if not check(same_phone() and not c.public.cameras.garage.online and not c.public.five_day.done.has("record") and Shift.board(c.public).is_empty(),"a severed line cannot count as a live guard"): return false
-	if not check(c.switchboard.tape.caption.text.contains("自动接回实况"),"playing a complete pass requires no extra input"): return false
-	await shot("tape")
+	if not await wait_for(func():return c.public.five_day.done.has("record"),"a live sighting confirms entry",15.): return false
+	var s=c.public.five_day.world.intrusion
+	if not check(same_phone() and "garage" in s.captured and not s.inner_broken and c.public.cameras.garage.online and not is_instance_valid(c.switchboard.tape) and not c.public.five_day.done.has("live"),"live crossing confirms entry before the cut, not the bedroom"): return false
 	if not await staff("D4-03"): return false
-	return check(same_phone() and c.public.five_day.done.has("record") and not is_instance_valid(c.switchboard.tape),"clip hands off without leaving the phone")
+	if not await wait_for(func():return c.public.five_day.world.intrusion.inner_broken and not c.public.cameras.garage.online,"inner breach still cuts the line",170.): return false
+	if not await wait_for(func():return not Shift.board(c.public).get("approaching",true),"visitors arrive upstairs",120.): return false
+	return check(same_phone() and not is_instance_valid(c.switchboard.tape),"no forced replay after a live sighting")
 
 func same_phone() -> bool:
 	return c.panel.visible and c.handbook.page=="monitor" and c.switchboard.get_instance_id()==night_bank and c.camera_feed.get_instance_id()==night_feed

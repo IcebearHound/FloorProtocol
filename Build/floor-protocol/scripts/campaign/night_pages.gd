@@ -187,7 +187,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 		"D4-03":
 			if facts.has("five_watch_shadow"):
 				return "红伞停在了雨棚底下。\n我等着门上再响一声。没等到。"
-			if d.has("record"): return "我把车库那段倒回去又看了一遍。\n看到它断掉的地方，才想起切回实时。"
+			if d.has("record"): return "卷帘底下，一双脚跨了进来。\n我把画面切到了卧室门口。"
 		"D4-04":
 			if d.has("seventh"): return "谢幕了。剪刀合上以前，\n幕布上那个我，还在给人行礼。"
 			if d.has("signal"): return "我白天才带它认过那条路。\n画面一黑，我下意识去看充电座。"

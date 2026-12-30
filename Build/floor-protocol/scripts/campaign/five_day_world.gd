@@ -1072,7 +1072,7 @@ func transact(id: int,action: String,value: String,station: String):
 		var f=c.model.data.five_day
 		if f.event!="D4-03" or not f.done.has("wake") or f.done.has("record") or station!="phone": return
 		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing or c.phone_power.level_for(id)<=0: return
-		if not f.world.intrusion.inner_broken or f.world.intrusion.frames.size()<3: return
+		if not intrusion.Evidence.recordable(f.world.intrusion): return
 		intrusion.replay_sessions[id]={"at":float(c.model.data.total_time),"token":c.member_tokens.get(id,""),"station":station}
 		return
 	if action=="five_group_view":
@@ -1110,6 +1110,14 @@ func transact(id: int,action: String,value: String,station: String):
 		if not c.phone_power.can_operate(id) or c.phone_power.level_for(id)<=0: return
 		who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")}
 	if who.is_empty(): task_refusal(id,action,event,task,attempt,"请到现场，在无遮挡的操作位置继续。"); return
+	# Seeing the crossing already completed the task. A player who was
+	# comparing prints may still file their first pair, never a second award.
+	if action=="five_intrusion_confirm" and event=="D4-03" and task=="record" and c.model.data.five_day.event==event and c.model.data.five_day.done.has("record"):
+		var saved=c.model.data.five_day.world.intrusion
+		if not saved.has("pair") and verify_replay(intrusion.replay_sessions.get(id,{}),value,who,false) and who.has("optical_pair"):
+			saved["pair"]=who.optical_pair
+			commit()
+		return
 	if action=="five_phone" and value==alley.ONSITE and station=="phone":
 		alley.call_from_box(who); return
 	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
@@ -1200,11 +1208,14 @@ func transact(id: int,action: String,value: String,station: String):
 func verify_replay(session: Dictionary,value: String,who: Dictionary,group: bool) -> bool:
 	if session.get("token","!")!=c.member_tokens.get(int(who.id),"") or session.get("station","")!=who.station: return false
 	var rows=c.model.data.five_day.world["group_visit" if group else "intrusion"].frames
+	if not group:
+		var entry=intrusion.Evidence.entry_index(rows)
+		if entry>=0 and value=="D4-03/record/entry:"+str(entry): return true
+		if entry>=0 and value.count("/")==1: return false
 	if value.count("/")==1:
 		return float(c.model.data.total_time)-float(session.at)>=maxf(6,(1.3 if group else 1.5)*rows.size())
 	if value.count("/")!=2: return false
-	# A pair is a separate, active investigation. A seek, same viewpoint
-	# or pair of arbitrary frame numbers is not evidence.
+	# A pair is a separate, active investigation of two distinct viewpoints.
 	var pair=preload("res://scripts/campaign/optical_evidence.gd").validate(rows,value.get_slice("/",2),group)
 	if pair.is_empty(): return false
 	who["optical_pair"]=pair

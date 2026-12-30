@@ -1942,7 +1942,7 @@
         {
           "id": "record",
           "station": "phone",
-          "title": "查看车库入口离线与破坏记录",
+          "title": "从监控里看清谁进了车库",
           "needs": [
             "wake"
           ],

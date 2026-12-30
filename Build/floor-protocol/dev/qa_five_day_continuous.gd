@@ -2888,7 +2888,8 @@ func inspect_recording(group: bool) -> bool:
 	await tap_image(deck,Vector2(314,80))
 	if not check(deck.marks.is_empty() and not c.public.five_day.done.has(task),"aiming at an empty wall or courtyard is not evidence"): return false
 	var first=1 if group else 0
-	var second=4 if group else 3
+	var second=4 if group else deck.Evidence.entry_index(deck.rows)
+	if not check(second>=0,"entry still is present in the filmstrip"): return false
 	key(KEY_R); key(KEY_R,false); await step(4)
 	if not check(deck.playing and deck.index==0,"restart from a missed mark"): return false
 	# Drag the actual filmstrip from the end to the first subject.
@@ -2903,6 +2904,7 @@ func inspect_recording(group: bool) -> bool:
 	if not check(deck.marks.size()==1 and not c.public.five_day.done.has(task),"first real hit is a bookmark only"): return false
 	var pos=tape_frame(deck,second); mouse(root,pos,true); mouse(root,pos,false); await step(4)
 	if not check(deck.index==second,"pointer selects a second contact sheet frame"): return false
+	if not group and not check(c.public.five_day.done.has("record") and not deck.comparing and deck.watched<1.0,"seeking to the crossing earns credit before the second mark"): return false
 	await tap_image(deck,Vector2(143,125) if group else Vector2(204,108))
 	await step(5)
 	await capture_endpoint(label+"-compare")
@@ -2915,6 +2917,11 @@ func inspect_recording(group: bool) -> bool:
 	if not await open_record_print(group,true): return false
 	var again=c.five_day.group_visit.replay_deck if group else c.five_day.intrusion.replay_deck
 	return check(again!=deck and again.comparing and again.marks==pair,"phone archive restores both on-site marks: "+label)
+
+func credited_at_crossing(deck) -> bool:
+	if not check(is_instance_valid(deck),"entry remains visible for the handoff"): return false
+	var index=deck.source_index()
+	return check(index>=0 and deck.rows[index].phase=="garage" and deck.watched<maxf(6.,deck.period*deck.rows.size()) and not c.public.five_day.done.has("live"),"entry is credited on the crossing, before the end and before the bedroom")
 
 # FLOOR_PROTOCOL_INSPECT_TAPE=monitor: the player returns after the line
 # was cut, without a co-op watch or a trip through the records app.
@@ -2930,14 +2937,17 @@ func solo_garage_monitor() -> bool:
 	if not check(is_instance_valid(board.tape) and board.tape.images.size()>=3 and not c.camera_feed.is_visible_in_tree(),"captured entry plays on the monitor, not as a live feed"): return false
 	key(KEY_SPACE); key(KEY_SPACE,false); await step(12)
 	if not check(not board.tape.playing and not c.public.five_day.done.has("record"),"pausing the first frame earns no evidence"): return false
+	c.request("five_intrusion_confirm","D4-03/record/entry:0","phone")
+	if not check(not c.public.five_day.done.has("record"),"host rejects a non-entry frame in a valid viewing session"): return false
 	await capture_endpoint("intrusion-monitor-replay")
 	key(KEY_SPACE); key(KEY_SPACE,false)
 	if not await wait_story_fact("D4-03","record",900): return false
+	if not credited_at_crossing(board.tape): return false
 	for i in 180:
 		if not is_instance_valid(board.tape): break
 		await step()
 	var room="room"+str(int(c.Layout.assignment(c,1).room))
-	if not check(c.switchboard==board and not is_instance_valid(board.tape) and c.five_day.preparation.surveillance.live_channel(c)==room,"full playback hands the same phone to the resident's live door without E"): return false
+	if not check(c.switchboard==board and not is_instance_valid(board.tape) and c.five_day.preparation.surveillance.live_channel(c)==room,"the crossing hands the same phone to the resident's live door without E"): return false
 	await capture_endpoint("intrusion-monitor-door")
 	if not await wait_story_fact("D4-03","live"): return false
 	return check(room in c.public.five_day.world.intrusion.viewed and c.public.five_day.event=="D4-04","staying on the live feed reaches the fixed alarm")
@@ -2964,12 +2974,11 @@ func fourth_day_intrusion_route():
 		if OS.get_environment("FLOOR_PROTOCOL_INSPECT_TAPE")=="1":
 			if not await inspect_recording(false): return
 		else:
-			await step(ceili(maxf(6,1.5*c.public.five_day.world.intrusion.frames.size())*60)+15)
-			if not await wait_story_fact("D4-03","record"): return
-			if not check(c.public.five_day.done.has("record"),"actual full replay confirmation records entrance damage"): return
+			if not await wait_story_fact("D4-03","record",900): return
+			if not credited_at_crossing(c.five_day.intrusion.replay_deck): return
 		await capture_endpoint("intrusion-entry-cut")
 		key(KEY_E); key(KEY_E,false); await step(3)
-		if not check(c.handbook.page=="monitor" and c.channel.begins_with("room") and c.camera_feed.is_visible_in_tree(),"E moves from the last frame straight to the live bedroom door"): return
+		if not check(c.handbook.page=="monitor" and c.channel.begins_with("room") and c.camera_feed.is_visible_in_tree(),"E moves from the evidence straight to the live bedroom door"): return
 	elif not await phone_monitor(): return
 	for room in c.public.five_day.world.intrusion.rooms:
 		var camera="room"+str(room)

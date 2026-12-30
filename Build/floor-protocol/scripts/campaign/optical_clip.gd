@@ -23,6 +23,7 @@ var returns_to_live=false
 var rows=[]
 var received=0
 var images=[]
+var source_indices=[]
 var index=0
 var period=1.3
 var elapsed=0.0
@@ -86,11 +87,18 @@ func append_frames(source: Array,textures: Array) -> bool:
 	for i in range(received,source.size()):
 		var frame=Image.new()
 		if frame.load_jpg_from_buffer(Marshalls.base64_to_raw(source[i].jpeg))==OK:
+			source_indices.append(i)
 			textures.append(ImageTexture.create_from_image(frame))
 	received=source.size()
 	watched=0
 	set_frames(source,textures)
 	return true
+
+# Only the large selected image counts, not the other thumbnails. A failed
+# JPEG must never transfer its phase to the next successfully decoded one.
+func source_index() -> int:
+	if index>=source_indices.size() or feed.texture!=images[index]: return -1
+	return source_indices[index]
 
 func set_frames(source: Array,textures: Array):
 	rows=source; images=textures
@@ -122,8 +130,8 @@ func select(i: int):
 	if images.is_empty(): return
 	var next=clampi(i,0,images.size()-1)
 	if next!=index:
-		# A jump is not viewing the intervening images. The automatic path
-		# needs a full pass; a valid pair can be filed in either order.
+		# Seeking does not earn time for the intervening images. The night
+		# recorder can still identify the actual selected frame.
 		watched=0
 		if is_instance_valid(sound): sound.effect("click",-27)
 	index=next; playing=false; elapsed=0; comparing=false; message=""
@@ -167,9 +175,8 @@ func mark(at: Vector2):
 		else:
 			marks.append(hit); comparing=true; pending_age=0
 			if marks[0][0]>marks[1][0]: marks.reverse()
-			# Once the task is done, the player can still inspect new details
-			# without rewriting the two frames that were actually filed.
-			if not credited: matched.emit(Evidence.encode(marks))
+			# A night sighting can arrive between the first and second mark.
+			if not credited or (not group and ready_to_mark): matched.emit(Evidence.encode(marks))
 	refresh()
 
 func describe():
@@ -177,8 +184,10 @@ func describe():
 	if text.is_empty():
 		if comparing:
 			text=("三个人，一路同行。" if group else "从侧院到车库。") if credited else "正在核对两帧…"
+		elif not group and marks.is_empty() and not credited and Evidence.entry_index(rows)>=0:
+			text="找到跨进车库的人影"
 		elif returns_to_live and marks.is_empty() and playing:
-			text="看完自动接回实况" if not credited else "实况已接通"
+			text="已确认有人进入" if credited else "回看入口录像"
 		elif not credited and not ready_to_mark:
 			text="历史画面" if not images.is_empty() else "等候信号…"
 		elif not can_pair:

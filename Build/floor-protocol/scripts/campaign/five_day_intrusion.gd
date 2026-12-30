@@ -16,6 +16,7 @@ var w:
 var c
 var generation=0
 var capture_pending=false
+var crossing=false
 var replay_deck
 var replay_feed: TextureRect
 var replay_live: Button
@@ -177,6 +178,7 @@ func door_intercept(id: int,key: String) -> bool:
 	return false
 
 func tick(delta: float):
+	crossing=false
 	var f=c.model.data.five_day
 	if f.event!="D4-03": return
 	# A closed leaf may prevent a withdrawing guard from returning to its
@@ -191,6 +193,10 @@ func tick(delta: float):
 		var opening=w.reinforcement.opening("shutter")
 		if opening>.6 and opening<.95 and "release" not in s.captured: phase="release"
 		elif not members().any(func(key): return Space.legacy(c,"A02",w.actors[key].position).z< -19.5 and Space.legacy(c,"A02",w.actors[key].position).z> -21.5): phase=""
+		else:
+			# The public clock advances at the end of this physics step.
+			crossing=true
+			s["crossing_until"]=float(c.model.data.total_time)+delta
 	if phase in ["approach","shutter","release","garage","inner"] and phase not in s.captured and not capture_pending and DisplayServer.get_name()!="headless":
 		var camera="yard" if phase in ["approach","shutter"] else "garage"
 		if preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,camera):
@@ -214,8 +220,7 @@ func tick(delta: float):
 func guard(event: String,task: String) -> String:
 	if event!="D4-03": return ""
 	if task=="wake" and not c.model.data.five_day.world.intrusion.wake_ready: return "远处有持续撬动和撞击声。"
-	if task=="record" and not c.model.data.five_day.world.intrusion.inner_broken: return "车库画面仍在记录，入口破坏过程尚未结束。可继续查看实时机位。"
-	if task=="record" and c.model.data.five_day.world.intrusion.frames.size()<3: return "入口录像尚未完整留存，请查看现场摄像头供电与记录。"
+	if task=="record" and not Evidence.recordable(c.model.data.five_day.world.intrusion): return "看车库入口，留意卷帘下的人影。"
 	if task=="live":
 		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
@@ -225,6 +230,18 @@ func guard(event: String,task: String) -> String:
 
 func viewed(id: int,action: String,key: String):
 	var f=c.model.data.five_day; var s=f.world.intrusion; var player=c.game.players.get(id)
+	if key=="garage":
+		if not Shift.needs_record(f): return
+		if action=="watch":
+			if not crossing or not Shift.live(c,id,key) or Evidence.entry_index(s.frames)<0: return
+		elif action.begins_with("archive:"):
+			if not c.phone_power.can_operate(id) or player.captured or c.phone_power.level_for(id)<=0: return
+			if c.phone_power.modes.get(id,"")!="monitor" or not c.phone_power.carried(id): return
+			var stamp=action.trim_prefix("archive:")
+			if not stamp.is_valid_float() or not Evidence.entry_sample(s,float(stamp)): return
+		else: return
+		w.finish_task("D4-03","record",{"id":id,"online":c.game.players.keys(),"station":"phone","all_here":false,"token":c.member_tokens.get(id,"")})
+		return
 	if key not in s.rooms.map(func(room): return "room"+str(room)) or not is_instance_valid(player) or player.downed or player.hidden or player.traversing or float(c.phone_power.state(id).get("level",100))<=0: return
 	if not f.world.get("preparation",{}).get("backup_connected",false): return
 	if not c.phone_power.household_link(id) and not c.phone_power.online(id): view_sessions.erase(id); return
@@ -308,7 +325,7 @@ func prepare_replay(inline_clip: bool):
 		replay_deck.returns_to_live=true
 		c.switchboard.tape=replay_deck
 		c.switchboard.stage.hide()
-		c.switchboard.hint.text="车库断线了。这是它们进来时留下的画面。"
+		c.switchboard.hint.text="看卷帘下面。谁进了车库？"
 		replay_deck.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		replay_deck.mount(c,c.switchboard,false)
 	else: replay_deck.build(c,false)
@@ -330,36 +347,39 @@ func tick_replay(state: Dictionary,delta: float):
 	replay_deck.append_frames(rows,textures)
 	var f=c.public.five_day
 	var pending=Shift.needs_record(f)
-	var can_record=pending and state.get("inner_broken",false) and textures.size()>=3
+	var entry=Evidence.entry_index(rows)
+	var can_record=pending and Evidence.recordable(state) and not textures.is_empty()
 	if can_record and not replay_started:
-		# A player may already be watching as the final frame arrives.
+		# Do not rewind an open archive when the crossing arrives.
 		replay_started=true
-		replay_deck.restart()
+		if entry<0: replay_deck.restart()
 		c.request("five_intrusion_view","start","phone")
 	# A neighbour matching two silhouettes can verify the shared record,
 	# but must not turn everybody's running clip into a paused comparison.
 	var pair=state.get("pair",[]) if not inline_clip or replay_deck.comparing else []
-	replay_deck.sync(can_record,f.event!="D4-03" or f.done.has("record"),pair)
+	replay_deck.sync(replay_started,f.event!="D4-03" or f.done.has("record"),pair)
 	replay_deck.advance(delta)
 	if pending and not can_record:
 		replay_deck.caption.text="车库信号已断　·　画面不完整" if garage_disconnected() else "机位仍在记录…"
-	if can_record and replay_deck.watched>=maxf(6.0,FRAME_SECONDS*rows.size()):
+	var showing=entry>=0 and replay_deck.source_index()==entry and not replay_deck.comparing
+	var legacy=entry<0 and textures.size()>=3 and replay_deck.watched>=maxf(6.0,FRAME_SECONDS*rows.size())
+	if can_record and (showing or legacy):
 		replay_retry_at=maxf(0.,replay_retry_at-delta)
 		if replay_retry_at<=0:
 			replay_retry_at=.5
-			c.request("five_intrusion_confirm","D4-03/record","phone")
+			c.request("five_intrusion_confirm","D4-03/record/entry:"+str(entry) if showing else "D4-03/record","phone")
 	var channel=own_live_channel(state)
 	replay_live.visible=not channel.is_empty()
 	if replay_live.visible:
 		var label="看"+c.Layout.camera_label(channel)
 		var on_duty=not Shift.assigned(c).is_empty()
 		if on_duty: label="看"+Shift.Posts.NAMES[channel]
-		# A complete pass on the monitor hands back to the live lens even
-		# without a relay. Keep E for the solo archive and comparisons.
+		# The task is already credited. Keep the crossing on screen for a
+		# brief beat before handing the monitor back to the live lens.
 		if inline_clip or on_duty:
-			if replay_started and not replay_deck.playing and not replay_deck.comparing and replay_deck.index==rows.size()-1 and replay_deck.elapsed>=FRAME_SECONDS:
+			if replay_started and (showing or legacy) and replay_deck.marks.is_empty():
 				if replay_cut<0: replay_cut=float(c.public.total_time)+.7
-				replay_deck.caption.text="录像中断　·　转到"+c.Layout.camera_label(channel)+"实况"
+				replay_deck.caption.text="有人进来了　·　转到"+c.Layout.camera_label(channel)+"实况"
 				if float(c.public.total_time)>=replay_cut:
 					connect_own_live()
 					return

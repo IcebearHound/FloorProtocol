@@ -144,7 +144,7 @@ func update(replay: bool,loss: String):
 
 func describe(b: Dictionary,duty: String,now: float):
 	stamp=b.nonce
-	title=Posts.LABELS[duty]+"    /    "+("备用供电" if b.event=="D4-02" else "车库断线" if b.event=="D4-03" else "楼下警报")
+	title=Posts.LABELS[duty]+"    /    "+("备用供电" if b.event=="D4-02" else "车库入侵" if b.event=="D4-03" else "楼下警报")
 	var total=b.posts.size()
 	var answered=b.answers.has(peer)
 	var phase=b.phase
@@ -167,7 +167,7 @@ func describe(b: Dictionary,duty: String,now: float):
 		if peer not in b.live: caption="接入中 · 保持实时画面"
 		elif not missing.is_empty():
 			caption="等"+"、".join(missing.slice(0,3))+("等机位接入" if missing.size()>3 else "接入")
-		elif b.get("approaching",false): caption="听，脚步上楼了。先别开门。"
+		elif b.get("approaching",false): caption="听，脚步声越来越近了。别开门。"
 		else: caption="全员到岗"
 		return
 	var elapsed=maxf(0.,now-b.start)
