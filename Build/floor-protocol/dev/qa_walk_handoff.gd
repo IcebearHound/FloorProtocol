@@ -1,7 +1,9 @@
 extends "res://dev/qa_parcel_journey.gd"
 ## Rendered, realtime D1-01 -> D1-03. Keep the ordinary route, camera,
 ## input and timing. Capture the presented frame, not a later idle pose.
+## For a repair-only reshoot pass --pliers-only with FLOOR_PROTOCOL_CONTINUOUS_STOP=D1-02.
 var contact_frames={}
+var pliers_only="--pliers-only" in OS.get_cmdline_user_args()
 
 func remember_pose(label: String,t: float,seated: bool):
 	var pixels=root.get_texture().get_image()
@@ -25,6 +27,18 @@ func hand_uv(view,point: Vector3) -> Vector2:
 func world_uv(point: Vector3) -> Vector2:
 	return p.camera.unproject_position(point)/p.camera.get_viewport().get_visible_rect().size
 
+func pinch_fitted(view,worker,nose: Vector2) -> bool:
+	if view.pinch==null or not worker.final_pose.has("right"): return false
+	var tip=hand_uv(view,view.pinch.index_pad(view.hand))
+	var thumb=hand_uv(view,view.pinch.thumb_pad(view.hand))
+	var middle=tip.lerp(thumb,.5)
+	var palm=view.hand.bone_pose(view.hand.wrist)
+	var facing=(-palm.basis.z).dot((view.view_camera.global_position-palm.origin).normalized())
+	var grip=worker.final_pose.right
+	var inside=grip.basis.x.dot((p.camera.global_position-grip.origin).normalized())
+	print("WALK_PINCH index=",tip," thumb=",thumb," nose=",nose," gap=",middle.distance_to(nose)," palm=",facing," receiver=",inside)
+	return absf(facing)<.65 and inside>.25 and tip.y<nose.y-.004 and thumb.y>nose.y+.004 and middle.distance_to(nose)<.009
+
 func watch_contacts():
 	var day=c.five_day
 	var view=p.arm_motion
@@ -46,11 +60,12 @@ func watch_contacts():
 			print("WALK_PLIERS grip_mm=",gap*1000.," curl=",view.hand.curl," phase=",label," pad_gap=",player_uv.distance_to(nose)," separation=",player_uv.x-handles.x)
 			fitted=sleeve_clear(view,view.hand)
 			if label=="pliers-catch":
+				fitted=pinch_fitted(view,worker,nose) and fitted
 				fitted=fitted and gap<.003 and player_uv.distance_to(nose)<.024 and player_uv.x-handles.x>.045
 			elif label=="pliers-release":
 				fitted=fitted and gap<.003 and view.hand.curl<.1 and player_uv.y>nose.y+.055
 		remember_pose(label,worker.t,fitted)
-	elif current_endpoint()=="D1-02" and not contact_frames.has("carton-lift"):
+	elif not pliers_only and current_endpoint()=="D1-02" and not contact_frames.has("carton-lift"):
 		var slide=day.dispatch
 		if slide.receiver!=p.peer_id or slide.release<.114 or slide.release>.22: return
 		var both=view.hand.visible() and view.driver_hand.visible() and view.hand.clip=="Carry" and view.driver_hand.clip=="Carry"
@@ -69,12 +84,15 @@ func watch_contacts():
 func route():
 	var output=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
 	if not check(not output.is_empty() and DisplayServer.get_name()!="headless" and qa_timing=="realtime","rendered continuous result at real speed"): return
+	if pliers_only and not check(current_endpoint()=="D1-01" and OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D1-02","--pliers-only requires D1-01 to D1-02"): return
 	RenderingServer.frame_post_draw.connect(watch_contacts)
 	await super.route()
 	RenderingServer.frame_post_draw.disconnect(watch_contacts)
 	# Encoding outside the two short contact windows also preserves a
 	# missed-contact frame for inspection if the fitted check failed.
-	for label in ["pliers-offer","pliers-catch","pliers-release","carton-lift"]:
+	var labels=["pliers-offer","pliers-catch","pliers-release"]
+	if not pliers_only: labels.append("carton-lift")
+	for label in labels:
 		if not check(contact_frames.has(label),"captured "+label+" in motion"): continue
 		var path=output.get_basename()+"-"+label+"-detail.webp"
 		check(contact_frames[label].save_webp(path,true,.92)==OK,"write "+label)

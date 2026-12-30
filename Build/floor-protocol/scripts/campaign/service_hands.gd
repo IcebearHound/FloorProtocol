@@ -4,6 +4,7 @@ extends "res://scripts/actor_equipment.gd"
 const Bench=preload("res://scripts/campaign/service_router.gd")
 const Tool=preload("res://scripts/campaign/service_crimper.gd")
 const CATCH_AT=.19
+const CLOSED_AT=.224
 const LET_GO=.485
 # Zhou takes both insulated handles at Tool.GRIP. Offer the closed
 # forging by its other end, between the rivet and the ground teeth.
@@ -128,7 +129,7 @@ func time_pose():
 	tool=tool.interpolate_with(stow,move(7.44,8.6))
 	tool=tool.interpolate_with(Transform3D(grip.basis,grip.origin+Vector3(0,.036,.004)),move(9.57,10.4))
 	tool_goal=tool.interpolate_with(grip,move(10.4,RETURN_AT))
-	take=beat(.097,.224,10.65,10.86)
+	take=beat(.097,CLOSED_AT,10.65,10.86)
 	contact=beat(1.42,2.55,9.61,10.32)*(1.-withdraw)
 	var closed=1.-move(.89,2.48)+move(7.1,8.45)
 	for cue in SQUEEZE:
@@ -218,10 +219,10 @@ func _process_modification_with_delta(_delta: float):
 	stance(origin,face)
 	var draw=beat(CATCH_AT,.58,.64,1.16)
 	var greet=origin+face*Vector3(-.129,1.382-.057*draw,.318-.084*draw)
-	# Present the handles to the worker on the viewer's left, not across
-	# the giver's palm. Roll the head up to expose the rivet; Zhou reaches
-	# over the grips while the giver supports the nose from below.
-	var early=face*Basis.from_euler(Vector3(.61,.29,.13*draw))*Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
+	# The thumb in this skin is part of the wrist, not a separate chain.
+	# Roll the thumb edge and inside of the curled fingers towards the
+	# customer instead of showing the broad back of a clenched fist.
+	var early=face*Basis.from_euler(Vector3(-1.34,.29,.13*draw))*Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
 	var catch=Transform3D(early,greet-early*Tool.GRIP)
 	var raised=Transform3D(bench.tray.basis*Basis(Vector3.RIGHT,-.81),Vector3(.147,.25,.57))
 	var tool=catch.interpolate_with(raised,move(.55,2.04)).interpolate_with(tool_goal,move(2.4,3.35))
@@ -233,7 +234,8 @@ func _process_modification_with_delta(_delta: float):
 	var unhand=move(10.75,11.62)
 	var grasp=(tool*Tool.GRIP).lerp(origin+face*Vector3(-.284,.95,.211),unhand)
 	grasp.y+=beat(10.71,10.96,11.17,11.46)*.046
-	hand("right",palm,grasp,.16+.73*take+.09*bench.tool.closure,face)
+	var handle_curl=lerpf(.60,.73,move(.29,.72))
+	hand("right",palm,grasp,.16+handle_curl*take+.09*bench.tool.closure,face)
 	var finger=Vector3(.1,-.12,-1.).normalized()
 	var pad=Vector3(1.,-.08,.16).normalized()
 	var cradle=Basis(pad,finger,pad.cross(finger)).orthonormalized()

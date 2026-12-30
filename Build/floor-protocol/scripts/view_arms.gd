@@ -40,6 +40,7 @@ var glass_extension=0.
 var glass_roll=0.
 var glass_release=-1.
 var exchange
+var pinch
 var offer_start=Transform3D.IDENTITY
 var offer_ticks=0
 var driver_age=0.
@@ -130,7 +131,7 @@ func has_subject() -> bool:
 	return false
 
 func conceal():
-	exchange=null
+	end_offer()
 	if contact.age>=0.: contact.finish()
 	glass_part=null; glass_release=-1.; work_reach=0.; driver_age=0.
 	for model in item_models.values(): model.hide()
@@ -138,7 +139,7 @@ func conceal():
 	player.held_arms.hide(); player.held_light.hide(); player.held_detector.hide()
 	last_look=Vector2(player.yaw,player.pitch); sway=Vector2.ZERO
 func execution_pose(t: float,dropped: Transform3D):
-	exchange=null
+	end_offer()
 	if contact.age>=0.: contact.finish()
 	for model in item_models.values(): model.hide()
 	overlay.show(); set_drawing(true) # The attacker also uses this stage.
@@ -214,7 +215,9 @@ func forecourt_focus(chapter,f: Dictionary) -> bool:
 		if fuel.passage.inside(player.global_position): return true
 		if player.peer_id in road.get("witnesses",[]) and f.event_seconds-road.opened<fuel.Shift.CROSS: return true
 	if f.done.has("register") and not f.done.has("empty") and is_instance_valid(fuel.cart) and fuel.cart.is_visible_in_tree():
-		if fuel.grip_hint("five_fuel_cart",player).is_empty() and reading_stand(chapter,"five_fuel_cart",1.,0.):
+		# The operator stands on the +Z side of the cart, opposite the
+		# islands. Keep looking at the grip after its hotspot retires.
+		if fuel.grip_hint("five_fuel_cart",player).is_empty() and reading_stand(chapter,"five_fuel_cart",-1.,0.):
 			# Letting go mid-route returns the phone, even at a standstill.
 			# On docking, keep it down until we turn from the handle.
 			if f.done.has("cart"): return pushed_cart
@@ -256,7 +259,7 @@ func update_pose(delta: float,running: bool):
 			# palm later in this same frame. Keep its viewport awake.
 			player.held_arms.show()
 			return
-		exchange=null
+	if pinch!=null: end_offer()
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D1-02":
 		if bridge_carton(chapter.five_day,delta): return
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D4-02":
@@ -648,12 +651,21 @@ func pass_pliers(worker):
 	if not overlay.visible or not player.held_item.shows("repair_pliers") or worker.final_pose.is_empty(): return
 	exchange=worker; offer_ticks=Time.get_ticks_msec()
 	offer_start=prop.global_transform
+	hand.place(offer_start,"Pliers",1.)
+	pinch=preload("res://scripts/campaign/pliers_pinch.gd").new(hand)
 	var basis=player.camera.get_camera_transform().basis*offer_start.basis
 	var frame=Basis(-basis.z,-basis.x,basis.y)
 	var pin=offer_start*Vector3(0,0,-.023)
 	worker.offered=Transform3D(frame,overlay_to_world(pin))
 	worker.giver=weakref(self)
 	prop.hide()
+
+func end_offer():
+	exchange=null
+	# Resample the original clip even if a quick cancellation returns
+	# immediately to the same item at exactly the same squeeze.
+	if pinch!=null and hand.clip=="Pliers": hand.curl=-1.
+	pinch=null
 
 func follow_pliers(worker,tool: Transform3D):
 	var cam=player.camera
@@ -663,14 +675,17 @@ func follow_pliers(worker,tool: Transform3D):
 	# arrive in Zhou's palm. Do not superimpose two fists on one grip.
 	var pad=tool*Vector3(-.055,0.,0.).lerp(worker.OFFER_PAD,smoothstep(.0,.155,t))
 	if not cam.is_position_in_frustum(pad) or not is_instance_valid(player.equipment):
-		exchange=null
+		end_offer()
 		player.held_arms.hide()
 		return
 	var uv=cam.unproject_position(pad)/cam.get_viewport().get_visible_rect().size
-	var relax=smoothstep(worker.CATCH_AT,.308,t)
+	var relax=smoothstep(worker.CLOSED_AT,.308,t)
 	var back=smoothstep(.273,worker.LET_GO,t)
 	var axis=cam.get_camera_transform().basis.inverse()*tool.basis
 	var frame=Basis(-axis.y,axis.z,-axis.x)
+	var across=Contact.project_axis(cam,pad,tool.basis.x,false,Vector3.RIGHT)
+	var present=smoothstep(0.,.095,t)
+	frame=frame.slerp(pinch.frame(across),present)
 	var depth=lerpf(-offer_start.origin.z,.78,land)
 	var seat=view_camera.project_position(uv*Vector2(viewport.size),depth)
 	var socket=Vector3(0,0,.032)
@@ -679,6 +694,10 @@ func follow_pliers(worker,tool: Transform3D):
 	var pose=Transform3D(turn,retreat-turn*socket)
 	prepare_hand(player.equipment)
 	grip_error=hand.place(pose,"Pliers",1.-relax)
+	var close=present*(1.-relax)
+	pinch.close(hand,close)
+	var pads=pinch.index_pad(hand).lerp(pinch.thumb_pad(hand),.5)
+	hand.model.global_position+=(retreat-pads)*close
 	var bottom=Vector3(0,1,-1./view_camera.get_camera_projection().y.y).normalized()
 	tuck_sleeve(view_camera.global_position,bottom,hand,retreat)
 	player.held_arms.show()
