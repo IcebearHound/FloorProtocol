@@ -56,7 +56,7 @@ func read_ahead(rolling: bool):
 	if DisplayServer.get_name()=="headless": return
 	if upcoming.is_empty():
 		for cue in TRACKS: upcoming.append(AUDIO+cue[0])
-		Arrivals.queue_costumes(upcoming)
+		Arrivals.queue_arrivals(upcoming)
 	if not pending.is_empty():
 		if ResourceLoader.load_threaded_get_status(pending)==ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
 		collect_read()

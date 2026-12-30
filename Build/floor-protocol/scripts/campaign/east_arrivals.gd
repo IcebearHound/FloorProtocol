@@ -78,9 +78,11 @@ var shop=Vector3.ZERO
 var gate=Vector3.ZERO
 var compact=false
 
-# The phone call introduces eight doubles and about four residents a
-# second. Read their clothes together, leaving the gate wave until last.
-static func queue_costumes(paths: Array[String]):
+# Both patrol cars enter on pickup; the daylight van belongs to a later day.
+# Then come eight doubles and about four residents a second, gate wave last.
+static func queue_arrivals(paths: Array[String]):
+	Patrol.Unit.queue_entry(paths,"street",Patrol.Cars.DUTY[0])
+	Patrol.Unit.queue_entry(paths,"aid",Patrol.Cars.DUTY[1])
 	var resident=0
 	for i in GROUPS.size():
 		paths.append(Avatar.detail_path(Street.CAST+GROUPS[i][0]))

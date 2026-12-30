@@ -172,9 +172,15 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				key(KEY_F); key(KEY_F,false); await step(8)
 				check(not meal.can_raise(p.peer_id) and p.flashlight==torch and not p.lamp.visible and p.inventory.equipped==in_hand and not "举杯" in c.handbook.quickbar.text,"F lifts a single drink and retires the cue")
 		"share":
+			var patrol=meal.w.camp.patrol
+			check(patrol.get_child_count()==0,"no early traffic, sounds or collision at the kerb during the meal")
 			if DisplayServer.get_name()!="headless":
 				var roll=meal.cinema
 				check(roll.next_file>0 and roll.next_file<=roll.TRACKS.size()+16 and not roll.active and not is_instance_valid(roll.arrivals),"only the first wave is read before pickup, without mounting actors")
+				for index in 2:
+					var path=patrol.Cars.path_for(patrol.Cars.DUTY[index])
+					if path.is_empty(): path="res://assets/rides/patrol/"+["street","aid"][index]+".glb"
+					check(path in roll.upcoming and ResourceLoader.has_cached(path),"response vehicle is available before dispatch: "+path)
 			if c.map.get_meta("layout_revision","")==c.Layout.REVISION:
 				dusk_pass=game.render_quality_ticket
 				check(dusk_pass!=null and dusk_pass!=before,"the dusk change schedules a fresh sampler pass on the live street")
@@ -195,6 +201,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(absf(hunger()-minf(start_hunger+45.,100.))<1.4 and p.stamina>=p.stamina_limit()-1.,"exactly one hunger and stamina refill")
 		"pack":
 			position_at_counter=p.global_position
+			var convoy=meal.w.camp.patrol
+			check(convoy.get_child_count()==2 and is_instance_valid(convoy.street) and is_instance_valid(convoy.aid) and not is_instance_valid(convoy.watch),"just the two responding units enter on pickup")
 			await step(62); snap("ring")
 			await step(52); snap("answering")
 			await step(67); snap("phone")

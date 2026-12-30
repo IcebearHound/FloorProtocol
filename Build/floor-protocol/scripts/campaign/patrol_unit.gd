@@ -5,6 +5,9 @@ const Cars=preload("res://scripts/campaign/road_models.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const Saloon=preload("res://scripts/campaign/parked_saloons.gd")
 const Edit=preload("res://scripts/campaign/east_signal.gd")
+const Avatar=preload("res://scripts/staff_avatar.gd")
+const DRIVERS={"street":"17_Police","aid":"18_Police","watch":"20_Female_Police"}
+const BACKUP="res://assets/rides/patrol/"
 var model: Node3D
 var shell: MeshInstance3D
 var distant: MeshInstance3D
@@ -22,6 +25,17 @@ var forward: Vector3
 var lane: float
 var metres=INF
 var speed=0.
+
+static func driver_skin(key: String) -> String:
+	return "cast/psx/Character_"+DRIVERS[key]
+
+static func queue_entry(paths: Array[String],key: String,code: String):
+	var path=Cars.path_for(code)
+	if path.is_empty():
+		paths.append(BACKUP+key+".glb")
+	else:
+		paths.append(path)
+		paths.append(Avatar.detail_path(driver_skin(key)))
 
 func hull(at: Vector3,size: Vector3):
 	var hit=CollisionShape3D.new()
@@ -62,7 +76,7 @@ func fit(key: String,code: String):
 		length=4.74 if van else 4.24
 		axles=Vector4(.957,.32444,-1.30626,1.43927) if van else Vector4(.87,.32444,-1.36543,1.12608)
 		roof=1.72 if van else 1.42
-		model=load("res://assets/rides/patrol/"+key+".glb").instantiate()
+		model=load(BACKUP+key+".glb").instantiate()
 		model.rotation.y=PI*.5
 		shell=model if model is MeshInstance3D else model.find_children("*","MeshInstance3D",true,false)[0]
 		var paint=ShaderMaterial.new()
@@ -116,11 +130,10 @@ func fit(key: String,code: String):
 # space; the skeleton, its grip and the factory seat then travel together.
 func seat_driver(code: String):
 	if not distant: return
-	var officer=preload("res://scripts/staff_avatar.gd").new()
+	var officer=Avatar.new()
 	officer.name="Driver"
 	model.add_child(officer)
-	var skin={"street":"17_Police","aid":"18_Police","watch":"20_Female_Police"}
-	officer.build_double("cast/psx/Character_"+skin[str(name)])
+	officer.build_double(driver_skin(str(name)))
 	officer.rotation.y=PI
 	var rig=officer.skeleton
 	var joints={}
