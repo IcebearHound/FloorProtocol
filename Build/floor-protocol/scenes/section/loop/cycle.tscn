@@ -1,0 +1,174 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/section_sheet.gd" id="sheet"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_loop_cycle.glb" id="p0"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_flight.glb" id="p1"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_bulkhead.glb" id="p2"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_riser.glb" id="p3"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(6.0, 0.241, 2.72)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(6.0, 0.241, 2.8)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(2.717, 0.191, 4.09953)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(0.115, 1.047, 4.04953)
+
+[sub_resource type="BoxShape3D" id="s4"]
+size = Vector3(0.359, 5.365, 3.393)
+
+[sub_resource type="BoxShape3D" id="s5"]
+size = Vector3(0.62, 4.2, 0.412)
+
+[sub_resource type="BoxShape3D" id="s6"]
+size = Vector3(6.0, 4.2, 0.216)
+
+[sub_resource type="BoxShape3D" id="s7"]
+size = Vector3(9.0, 4.2, 0.216)
+
+[sub_resource type="BoxShape3D" id="s8"]
+size = Vector3(1.888, 2.428, 0.317)
+
+
+[node name="Cycle" type="Node3D"]
+script = ExtResource("sheet")
+metadata/sheet = "Cycle"
+metadata/survey_offset = Vector3(0, 0, 0)
+
+[node name="Index" type="Node3D" parent="."]
+
+[node name="Fabric" type="Node3D" parent="."]
+
+[node name="atrium_loop_cycle" parent="Fabric" instance=ExtResource("p0")]
+
+[node name="Details" type="Node3D" parent="."]
+
+[node name="check_flight_0000" parent="Details" instance=ExtResource("p1")]
+position = Vector3(-1.484, -2.1, 2.8)
+rotation = Vector3(0.0, -1.5708, 0.0)
+scale = Vector3(1.0, 1.0, 1.207)
+
+[node name="check_flight_0001" parent="Details" instance=ExtResource("p1")]
+position = Vector3(1.484, 0.0, 6.28)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+scale = Vector3(1.0, 1.0, 1.207)
+
+[node name="check_bulkhead_0002" parent="Details" instance=ExtResource("p2")]
+position = Vector3(0.0, 0.598, 0.12)
+
+[node name="check_riser_0003" parent="Details" instance=ExtResource("p3")]
+position = Vector3(2.358, -2.1, 0.135)
+scale = Vector3(1.0, 0.889, 1.0)
+
+[node name="check_bulkhead_0004" parent="Details" instance=ExtResource("p2")]
+position = Vector3(-1.848, 2.697, 8.865)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="Structure" type="StaticBody3D" parent="."]
+collision_layer = 0
+collision_mask = 0
+
+[node name="landing_0" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, -0.1205, 7.64)
+shape = SubResource("s0")
+
+[node name="landing_1" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, -2.2205, 1.4)
+shape = SubResource("s1")
+
+[node name="flight_2" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-1.484, -3.23177, 4.49066)
+rotation = Vector3(-0.54295, -3.14159, 0.0)
+shape = SubResource("s2")
+
+[node name="rail_3" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-0.254, -2.82979, 4.73323)
+rotation = Vector3(-0.54295, -3.14159, 0.0)
+shape = SubResource("s3")
+
+[node name="rail_4" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-2.714, -2.82979, 4.73323)
+rotation = Vector3(-0.54295, -3.14159, 0.0)
+shape = SubResource("s3")
+
+[node name="flight_5" type="CollisionShape3D" parent="Structure"]
+position = Vector3(1.484, -1.13177, 4.58934)
+rotation = Vector3(-0.54295, 0.0, 0.0)
+shape = SubResource("s2")
+
+[node name="rail_6" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.254, -0.72979, 4.34677)
+rotation = Vector3(-0.54295, 0.0, 0.0)
+shape = SubResource("s3")
+
+[node name="rail_7" type="CollisionShape3D" parent="Structure"]
+position = Vector3(2.714, -0.72979, 4.34677)
+rotation = Vector3(-0.54295, 0.0, 0.0)
+shape = SubResource("s3")
+
+[node name="divider_8" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, -1.742, 4.54)
+shape = SubResource("s4")
+
+[node name="rail_9" type="CollisionShape3D" parent="Structure"]
+position = Vector3(2.358, -0.001, 0.284)
+shape = SubResource("s5")
+
+[node name="wall_10" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 1.28, 0.0)
+shape = SubResource("s6")
+
+[node name="wall_11" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 1.28, 9.0)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s6")
+
+[node name="wall_12" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-3.0, 1.28, 4.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s7")
+
+[node name="wall_13" type="CollisionShape3D" parent="Structure"]
+position = Vector3(3.0, 1.28, 4.5)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s7")
+
+[node name="reveal_14" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 1.214, 8.747)
+shape = SubResource("s8")
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="Mounts" type="Node3D" parent="."]
+
+[node name="Circuit" type="Node3D" parent="."]
+
+[node name="landing_000" type="OmniLight3D" parent="Circuit"]
+position = Vector3(0.0, 0.313, 0.728)
+light_color = Color(1.0, 0.93725, 0.84314, 1)
+light_energy = 1.07
+omni_range = 4.48
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "landing"
+
+[node name="landing_001" type="OmniLight3D" parent="Circuit"]
+position = Vector3(-1.264, 2.404, 7.927)
+light_color = Color(1.0, 0.8902, 0.72941, 1)
+light_energy = 0.915
+omni_range = 4.39
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "landing"

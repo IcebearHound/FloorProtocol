@@ -16,7 +16,7 @@ from portals import portal, leaf, STYLES
 from rises import core
 from overhead import ceiling, switches
 from emit import Scene
-import overhead,stationery,commons,administration,medical,plant,proof,annex
+import overhead,stationery,commons,administration,medical,plant,proof,annex,recurrence
 
 
 def dice(extra):
@@ -27,6 +27,7 @@ def dice(extra):
     dies.update(plant.DIES)
     dies.update(proof.DIES)
     dies.update(annex.DIES)
+    dies.update(recurrence.DIES)
     dies.update(extra)
     for style in STYLES:
         dies[style+'_fold']=lambda style=style:leaf(style,True,True)
@@ -97,10 +98,19 @@ def main(opts):
     mill.import_card(FOLDER/'atrium_empty03.jpg')
     mill.finishes()
     drawings=[]
-    for code in (opts.sheets or SPEC.keys()):
+    for code in (opts.sheets or ([] if opts.loops else SPEC.keys())):
         dwg=Drawing(code)
         stamp(dwg,opts)
         drawings.append(dwg)
+    if opts.loops or not opts.sheets:
+        for code,fn in recurrence.LENGTHS.items():
+            name='atrium_loop_'+code.lower()
+            stock.reset(name)
+            rng.seed(name)
+            dwg=recurrence.length(code,fn)
+            if opts.bake:save(name,False)
+            dwg.bays.append(name)
+            drawings.append(dwg)
     names={item[0] for d in drawings for item in d.pieces}
     names.update(l[0] for d in drawings for row in d.motions.values() for l in row['leaves'])
     for die,fn in dice({}).items():
@@ -112,13 +122,14 @@ def main(opts):
         fn()
         save(key)
     for d in drawings:
-        if opts.bake:Scene(d).write()
+        if opts.bake:Scene(d).write(d.code in recurrence.LENGTHS)
         if opts.views:record(d,Path(opts.views))
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('sheets',nargs='*')
+    parser.add_argument('--loops',action='store_true',help='Recast the continuous sections')
     parser.add_argument('--dies',action='store_true',help='Recut shared fittings')
     parser.add_argument('--views',help='Write transforms for an offline DCC preview')
     parser.add_argument('--layout',action='store_false',dest='bake',help='Positions only; preserve previous shells')

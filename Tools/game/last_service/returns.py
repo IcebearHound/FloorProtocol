@@ -127,6 +127,12 @@ def pigeonhole():
             for j in range(8):
                 box('Paper',SLATE,(x,y+.093-j*.027,.056),(.32,.005,.001))
             box('Paper',OXBLOOD,(x,y+.154,.062),(.037,.02,.013))
+    imprinter()
+    # A detached operator's seat is just visible under the tubes.
+    press('Grey',MARINE,(-.14,1.154,-2.667),(.52,.514,.153),.058)
+
+
+def imprinter():
     press('Steel',FERROUS,(.967,1.019,-1.435),(.443,.133,.327),.021)
     box('Grey',SLATE,(.97,1.126,-1.485),(.187,.119,.11))
     box('Grey',INK,(.936,1.312,-1.423),(.561,.283,.142))
@@ -143,8 +149,6 @@ def pigeonhole():
         rod('Steel',FERROUS,(x,1.379,-1.432),(x,1.425,-1.432),.033,8,True)
     box('Steel',SLATE,(.08,1.422,-1.417),(.519,.073,.152))
     rod('Steel',ZINC,(.08,1.197,-1.418),(.08,1.435,-1.418),.028,10)
-    # A detached operator's seat is just visible under the tubes.
-    press('Grey',MARINE,(-.14,1.154,-2.667),(.52,.514,.153),.058)
 
 
 def die():

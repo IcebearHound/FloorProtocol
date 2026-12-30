@@ -521,306 +521,300 @@ size = Vector3(1.93, 0.931, 0.217)
 size = Vector3(1.4, 0.931, 0.217)
 
 [sub_resource type="BoxShape3D" id="s144"]
-size = Vector3(4.88, 0.32, 0.217)
-
-[sub_resource type="BoxShape3D" id="s145"]
 size = Vector3(2.26, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s146"]
+[sub_resource type="BoxShape3D" id="s145"]
 size = Vector3(2.7, 0.44, 0.217)
 
-[sub_resource type="BoxShape3D" id="s147"]
+[sub_resource type="BoxShape3D" id="s146"]
 size = Vector3(1.47, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s148"]
+[sub_resource type="BoxShape3D" id="s147"]
 size = Vector3(2.72, 0.44, 0.217)
 
-[sub_resource type="BoxShape3D" id="s149"]
+[sub_resource type="BoxShape3D" id="s148"]
 size = Vector3(2.18, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s150"]
+[sub_resource type="BoxShape3D" id="s149"]
 size = Vector3(2.47, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s151"]
+[sub_resource type="BoxShape3D" id="s150"]
 size = Vector3(6.17, 0.69, 0.217)
 
-[sub_resource type="BoxShape3D" id="s152"]
+[sub_resource type="BoxShape3D" id="s151"]
 size = Vector3(8.53, 0.55, 0.217)
 
-[sub_resource type="BoxShape3D" id="s153"]
+[sub_resource type="BoxShape3D" id="s152"]
 size = Vector3(1.48, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s154"]
+[sub_resource type="BoxShape3D" id="s153"]
 size = Vector3(2.1, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s155"]
+[sub_resource type="BoxShape3D" id="s154"]
 size = Vector3(2.48, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s156"]
+[sub_resource type="BoxShape3D" id="s155"]
 size = Vector3(1.77, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s157"]
+[sub_resource type="BoxShape3D" id="s156"]
 size = Vector3(1.735, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s158"]
+[sub_resource type="BoxShape3D" id="s157"]
 size = Vector3(1.82, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s159"]
+[sub_resource type="BoxShape3D" id="s158"]
 size = Vector3(2.69, 0.44, 0.217)
 
-[sub_resource type="BoxShape3D" id="s160"]
+[sub_resource type="BoxShape3D" id="s159"]
 size = Vector3(1.674, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s161"]
+[sub_resource type="BoxShape3D" id="s160"]
 size = Vector3(1.722, 0.931, 0.217)
 
-[sub_resource type="BoxShape3D" id="s162"]
+[sub_resource type="BoxShape3D" id="s161"]
 size = Vector3(0.111, 2.449, 0.337)
 
-[sub_resource type="BoxShape3D" id="s163"]
+[sub_resource type="BoxShape3D" id="s162"]
 size = Vector3(0.111, 2.94, 0.337)
 
-[sub_resource type="BoxShape3D" id="s164"]
+[sub_resource type="BoxShape3D" id="s163"]
 size = Vector3(1.896, 0.927, 0.878)
 
-[sub_resource type="BoxShape3D" id="s165"]
+[sub_resource type="BoxShape3D" id="s164"]
 size = Vector3(1.362, 0.673, 0.732)
 
-[sub_resource type="BoxShape3D" id="s166"]
+[sub_resource type="BoxShape3D" id="s165"]
 size = Vector3(4.263, 0.854, 1.014)
 
-[sub_resource type="BoxShape3D" id="s167"]
+[sub_resource type="BoxShape3D" id="s166"]
 size = Vector3(3.93, 0.936, 1.073)
 
-[sub_resource type="BoxShape3D" id="s168"]
+[sub_resource type="BoxShape3D" id="s167"]
 size = Vector3(0.653, 0.368, 0.452)
 
-[sub_resource type="BoxShape3D" id="s169"]
+[sub_resource type="BoxShape3D" id="s168"]
 size = Vector3(1.113, 2.204, 0.914)
 
-[sub_resource type="BoxShape3D" id="s170"]
+[sub_resource type="BoxShape3D" id="s169"]
 size = Vector3(0.487, 0.936, 0.523)
 
-[sub_resource type="BoxShape3D" id="s171"]
+[sub_resource type="BoxShape3D" id="s170"]
 size = Vector3(3.563, 2.13, 2.162)
 
-[sub_resource type="BoxShape3D" id="s172"]
+[sub_resource type="BoxShape3D" id="s171"]
 size = Vector3(1.192, 2.328, 0.677)
 
-[sub_resource type="BoxShape3D" id="s173"]
+[sub_resource type="BoxShape3D" id="s172"]
 size = Vector3(5.52, 1.004, 0.894)
 
-[sub_resource type="BoxShape3D" id="s174"]
+[sub_resource type="BoxShape3D" id="s173"]
 size = Vector3(5.52, 1.235, 0.092)
 
-[sub_resource type="BoxShape3D" id="s175"]
+[sub_resource type="BoxShape3D" id="s174"]
 size = Vector3(5.67, 2.69, 0.211)
 
-[sub_resource type="BoxShape3D" id="s176"]
-size = Vector3(4.88, 3.06, 0.211)
-
-[sub_resource type="BoxShape3D" id="s177"]
+[sub_resource type="BoxShape3D" id="s175"]
 size = Vector3(6.17, 2.69, 0.211)
 
-[sub_resource type="BoxShape3D" id="s178"]
+[sub_resource type="BoxShape3D" id="s176"]
 size = Vector3(8.53, 2.83, 0.211)
 
-[sub_resource type="BoxShape3D" id="s179"]
+[sub_resource type="BoxShape3D" id="s177"]
 size = Vector3(1.165, 0.917, 0.591)
 
-[sub_resource type="BoxShape3D" id="s180"]
+[sub_resource type="BoxShape3D" id="s178"]
 size = Vector3(2.345, 0.917, 0.591)
 
-[sub_resource type="BoxShape3D" id="s181"]
+[sub_resource type="BoxShape3D" id="s179"]
 size = Vector3(4.48827, 2.853, 0.3471)
 
-[sub_resource type="BoxShape3D" id="s182"]
+[sub_resource type="BoxShape3D" id="s180"]
 size = Vector3(2.37541, 2.826, 0.37469)
 
-[sub_resource type="BoxShape3D" id="s183"]
+[sub_resource type="BoxShape3D" id="s181"]
 size = Vector3(1.75953, 1.331, 0.29103)
 
-[sub_resource type="BoxShape3D" id="s184"]
+[sub_resource type="BoxShape3D" id="s182"]
 size = Vector3(6.71149, 2.861, 6.71149)
 
-[sub_resource type="BoxShape3D" id="s185"]
+[sub_resource type="BoxShape3D" id="s183"]
 size = Vector3(0.612, 0.916, 0.398)
 
-[sub_resource type="BoxShape3D" id="s186"]
+[sub_resource type="BoxShape3D" id="s184"]
 size = Vector3(1.819, 1.283, 3.82)
 
-[sub_resource type="BoxShape3D" id="s187"]
+[sub_resource type="BoxShape3D" id="s185"]
 size = Vector3(11.814, 1.611, 0.398)
 
-[sub_resource type="BoxShape3D" id="s188"]
+[sub_resource type="BoxShape3D" id="s186"]
 size = Vector3(1.187, 2.784, 11.709)
 
-[sub_resource type="BoxShape3D" id="s189"]
+[sub_resource type="BoxShape3D" id="s187"]
 size = Vector3(0.257, 2.94, 0.368)
 
-[sub_resource type="BoxShape3D" id="s190"]
+[sub_resource type="BoxShape3D" id="s188"]
 size = Vector3(0.799, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s191"]
+[sub_resource type="BoxShape3D" id="s189"]
 size = Vector3(1.713, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s192"]
+[sub_resource type="BoxShape3D" id="s190"]
 size = Vector3(0.934, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s193"]
+[sub_resource type="BoxShape3D" id="s191"]
 size = Vector3(1.983, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s194"]
+[sub_resource type="BoxShape3D" id="s192"]
 size = Vector3(1.378, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s195"]
+[sub_resource type="BoxShape3D" id="s193"]
 size = Vector3(1.493, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s196"]
+[sub_resource type="BoxShape3D" id="s194"]
 size = Vector3(1.134, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s197"]
+[sub_resource type="BoxShape3D" id="s195"]
 size = Vector3(2.383, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s198"]
+[sub_resource type="BoxShape3D" id="s196"]
 size = Vector3(0.724, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s199"]
+[sub_resource type="BoxShape3D" id="s197"]
 size = Vector3(1.563, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s200"]
+[sub_resource type="BoxShape3D" id="s198"]
 size = Vector3(0.849, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s201"]
+[sub_resource type="BoxShape3D" id="s199"]
 size = Vector3(1.813, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s202"]
+[sub_resource type="BoxShape3D" id="s200"]
 size = Vector3(0.824, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s203"]
+[sub_resource type="BoxShape3D" id="s201"]
 size = Vector3(1.763, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s204"]
+[sub_resource type="BoxShape3D" id="s202"]
 size = Vector3(0.864, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s205"]
+[sub_resource type="BoxShape3D" id="s203"]
 size = Vector3(1.843, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s206"]
+[sub_resource type="BoxShape3D" id="s204"]
 size = Vector3(0.924, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s207"]
+[sub_resource type="BoxShape3D" id="s205"]
 size = Vector3(1.963, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s208"]
+[sub_resource type="BoxShape3D" id="s206"]
 size = Vector3(1.364, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s209"]
+[sub_resource type="BoxShape3D" id="s207"]
 size = Vector3(2.843, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s210"]
+[sub_resource type="BoxShape3D" id="s208"]
 size = Vector3(0.899, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s211"]
+[sub_resource type="BoxShape3D" id="s209"]
 size = Vector3(1.913, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s212"]
+[sub_resource type="BoxShape3D" id="s210"]
 size = Vector3(1.268, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s213"]
+[sub_resource type="BoxShape3D" id="s211"]
 size = Vector3(1.383, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s214"]
+[sub_resource type="BoxShape3D" id="s212"]
 size = Vector3(1.064, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s215"]
+[sub_resource type="BoxShape3D" id="s213"]
 size = Vector3(2.243, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s216"]
+[sub_resource type="BoxShape3D" id="s214"]
 size = Vector3(1.338, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s217"]
+[sub_resource type="BoxShape3D" id="s215"]
 size = Vector3(1.453, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s218"]
+[sub_resource type="BoxShape3D" id="s216"]
 size = Vector3(1.024, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s219"]
+[sub_resource type="BoxShape3D" id="s217"]
 size = Vector3(2.163, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s220"]
+[sub_resource type="BoxShape3D" id="s218"]
 size = Vector3(0.5845, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s221"]
+[sub_resource type="BoxShape3D" id="s219"]
 size = Vector3(2.453, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s222"]
+[sub_resource type="BoxShape3D" id="s220"]
 size = Vector3(0.674, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s223"]
+[sub_resource type="BoxShape3D" id="s221"]
 size = Vector3(1.463, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s224"]
+[sub_resource type="BoxShape3D" id="s222"]
 size = Vector3(0.844, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s225"]
+[sub_resource type="BoxShape3D" id="s223"]
 size = Vector3(1.803, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s226"]
+[sub_resource type="BoxShape3D" id="s224"]
 size = Vector3(1.174, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s227"]
+[sub_resource type="BoxShape3D" id="s225"]
 size = Vector3(2.463, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s228"]
+[sub_resource type="BoxShape3D" id="s226"]
 size = Vector3(0.819, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s229"]
+[sub_resource type="BoxShape3D" id="s227"]
 size = Vector3(1.753, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s230"]
+[sub_resource type="BoxShape3D" id="s228"]
 size = Vector3(0.8015, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s231"]
+[sub_resource type="BoxShape3D" id="s229"]
 size = Vector3(1.718, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s232"]
+[sub_resource type="BoxShape3D" id="s230"]
 size = Vector3(0.984, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s233"]
+[sub_resource type="BoxShape3D" id="s231"]
 size = Vector3(2.083, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s234"]
+[sub_resource type="BoxShape3D" id="s232"]
 size = Vector3(0.771, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s235"]
+[sub_resource type="BoxShape3D" id="s233"]
 size = Vector3(1.657, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s236"]
+[sub_resource type="BoxShape3D" id="s234"]
 size = Vector3(0.795, 2.39, 0.111)
 
-[sub_resource type="BoxShape3D" id="s237"]
+[sub_resource type="BoxShape3D" id="s235"]
 size = Vector3(1.705, 2.422, 0.573)
 
-[sub_resource type="BoxShape3D" id="s238"]
+[sub_resource type="BoxShape3D" id="s236"]
 size = Vector3(0.783, 0.51, 0.61)
 
-[sub_resource type="BoxShape3D" id="s239"]
+[sub_resource type="BoxShape3D" id="s237"]
 size = Vector3(0.589, 0.781, 0.273)
 
-[sub_resource type="BoxShape3D" id="s240"]
+[sub_resource type="BoxShape3D" id="s238"]
 size = Vector3(0.421, 0.588, 0.188)
 
-[sub_resource type="BoxShape3D" id="s241"]
+[sub_resource type="BoxShape3D" id="s239"]
 size = Vector3(0.958, 1.799, 0.318)
 
-[sub_resource type="BoxShape3D" id="s242"]
+[sub_resource type="BoxShape3D" id="s240"]
 size = Vector3(1.136, 1.387, 0.432)
 
-[sub_resource type="BoxShape3D" id="s243"]
+[sub_resource type="BoxShape3D" id="s241"]
 size = Vector3(0.856, 0.942, 0.341)
 
-[sub_resource type="BoxShape3D" id="s244"]
+[sub_resource type="BoxShape3D" id="s242"]
 size = Vector3(0.357, 0.168, 0.276)
 
 
@@ -2815,11 +2809,11 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "landing"
 
-[node name="Box_0401" type="CollisionShape3D" parent="Bodies/landing_4_0"]
+[node name="Box_0399" type="CollisionShape3D" parent="Bodies/landing_4_0"]
 position = Vector3(75.0, -0.8005, 4.5)
 shape = SubResource("s1")
 
-[node name="Box_0402" type="CollisionShape3D" parent="Bodies/landing_4_0"]
+[node name="Box_0400" type="CollisionShape3D" parent="Bodies/landing_4_0"]
 position = Vector3(81.0, -0.1205, 7.64)
 shape = SubResource("s0")
 
@@ -2828,7 +2822,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "landing"
 
-[node name="Box_0487" type="CollisionShape3D" parent="Bodies/landing_4_2"]
+[node name="Box_0485" type="CollisionShape3D" parent="Bodies/landing_4_2"]
 position = Vector3(81.0, -0.1205, 31.36)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s0")
@@ -2874,43 +2868,43 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "blank"
 
-[node name="Box_0350" type="CollisionShape3D" parent="Bodies/blank_2_2"]
+[node name="Box_0348" type="CollisionShape3D" parent="Bodies/blank_2_2"]
 position = Vector3(52.85, 1.252, 35.744)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s5")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0351" type="CollisionShape3D" parent="Bodies/blank_2_2"]
+[node name="Box_0349" type="CollisionShape3D" parent="Bodies/blank_2_2"]
 position = Vector3(51.21, 1.252, 35.744)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s5")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0352" type="CollisionShape3D" parent="Bodies/blank_2_2"]
+[node name="Box_0350" type="CollisionShape3D" parent="Bodies/blank_2_2"]
 position = Vector3(49.57, 1.252, 35.744)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s5")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0353" type="CollisionShape3D" parent="Bodies/blank_2_2"]
+[node name="Box_0351" type="CollisionShape3D" parent="Bodies/blank_2_2"]
 position = Vector3(47.93, 1.252, 35.744)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s5")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0354" type="CollisionShape3D" parent="Bodies/blank_2_2"]
+[node name="Box_0352" type="CollisionShape3D" parent="Bodies/blank_2_2"]
 position = Vector3(46.29, 1.252, 35.744)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s5")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0355" type="CollisionShape3D" parent="Bodies/blank_2_2"]
+[node name="Box_0353" type="CollisionShape3D" parent="Bodies/blank_2_2"]
 position = Vector3(44.65, 1.252, 35.744)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s5")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0400" type="CollisionShape3D" parent="Bodies/blank_2_2"]
+[node name="Box_0398" type="CollisionShape3D" parent="Bodies/blank_2_2"]
 position = Vector3(42.0, 1.2, 36.0)
 shape = SubResource("s6")
 metadata/safe07_plan = "wall"
@@ -2920,7 +2914,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "blank"
 
-[node name="Box_0403" type="CollisionShape3D" parent="Bodies/blank_4_0"]
+[node name="Box_0401" type="CollisionShape3D" parent="Bodies/blank_4_0"]
 position = Vector3(82.486, 0.996, 6.233)
 shape = SubResource("s3")
 metadata/safe07_plan = "wall"
@@ -2930,7 +2924,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "blank"
 
-[node name="Box_0488" type="CollisionShape3D" parent="Bodies/blank_4_2"]
+[node name="Box_0486" type="CollisionShape3D" parent="Bodies/blank_4_2"]
 position = Vector3(79.514, 0.996, 32.767)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s3")
@@ -3009,7 +3003,7 @@ shape = SubResource("s15")
 position = Vector3(18.75, 3.465, 21.0)
 shape = SubResource("s15")
 
-[node name="Box_0331" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
+[node name="Box_0329" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
 position = Vector3(27.0, 3.465, 25.5)
 shape = SubResource("s14")
 
@@ -3022,7 +3016,7 @@ metadata/fabric = "soffit"
 position = Vector3(19.5, 3.465, 33.0)
 shape = SubResource("s16")
 
-[node name="Box_0336" type="CollisionShape3D" parent="Bodies/soffit_1_2"]
+[node name="Box_0334" type="CollisionShape3D" parent="Bodies/soffit_1_2"]
 position = Vector3(35.25, 3.465, 31.5)
 shape = SubResource("s17")
 
@@ -3044,19 +3038,19 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0276" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
+[node name="Box_0274" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
 position = Vector3(36.0, 3.465, 18.0)
 shape = SubResource("s18")
 
-[node name="Box_0294" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
+[node name="Box_0292" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
 position = Vector3(43.5, 3.465, 18.0)
 shape = SubResource("s11")
 
-[node name="Box_0297" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
+[node name="Box_0295" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
 position = Vector3(49.5, 3.465, 18.0)
 shape = SubResource("s16")
 
-[node name="Box_0333" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
+[node name="Box_0331" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
 position = Vector3(42.0, 3.465, 25.5)
 shape = SubResource("s8")
 
@@ -3065,11 +3059,11 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0346" type="CollisionShape3D" parent="Bodies/soffit_2_2"]
+[node name="Box_0344" type="CollisionShape3D" parent="Bodies/soffit_2_2"]
 position = Vector3(42.0, 3.465, 31.5)
 shape = SubResource("s19")
 
-[node name="Box_0349" type="CollisionShape3D" parent="Bodies/soffit_2_2"]
+[node name="Box_0347" type="CollisionShape3D" parent="Bodies/soffit_2_2"]
 position = Vector3(48.75, 3.465, 31.5)
 shape = SubResource("s17")
 
@@ -3078,11 +3072,11 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0405" type="CollisionShape3D" parent="Bodies/soffit_3_0"]
+[node name="Box_0403" type="CollisionShape3D" parent="Bodies/soffit_3_0"]
 position = Vector3(57.0, 3.465, 10.5)
 shape = SubResource("s14")
 
-[node name="Box_0408" type="CollisionShape3D" parent="Bodies/soffit_3_0"]
+[node name="Box_0406" type="CollisionShape3D" parent="Bodies/soffit_3_0"]
 position = Vector3(66.0, 3.465, 4.5)
 shape = SubResource("s20")
 
@@ -3091,11 +3085,11 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0439" type="CollisionShape3D" parent="Bodies/soffit_3_1"]
+[node name="Box_0437" type="CollisionShape3D" parent="Bodies/soffit_3_1"]
 position = Vector3(65.25, 3.465, 18.0)
 shape = SubResource("s21")
 
-[node name="Box_0490" type="CollisionShape3D" parent="Bodies/soffit_3_1"]
+[node name="Box_0488" type="CollisionShape3D" parent="Bodies/soffit_3_1"]
 position = Vector3(57.0, 3.465, 25.5)
 shape = SubResource("s14")
 
@@ -3104,7 +3098,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0497" type="CollisionShape3D" parent="Bodies/soffit_3_2"]
+[node name="Box_0495" type="CollisionShape3D" parent="Bodies/soffit_3_2"]
 position = Vector3(64.5, 3.465, 33.0)
 shape = SubResource("s16")
 
@@ -3113,7 +3107,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0420" type="CollisionShape3D" parent="Bodies/soffit_4_0"]
+[node name="Box_0418" type="CollisionShape3D" parent="Bodies/soffit_4_0"]
 position = Vector3(72.0, 3.465, 10.5)
 shape = SubResource("s8")
 
@@ -3122,19 +3116,19 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0450" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
+[node name="Box_0448" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
 position = Vector3(72.0, 3.465, 18.0)
 shape = SubResource("s11")
 
-[node name="Box_0452" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
+[node name="Box_0450" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
 position = Vector3(78.75, 3.465, 18.0)
 shape = SubResource("s21")
 
-[node name="Box_0493" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
+[node name="Box_0491" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
 position = Vector3(72.0, 3.465, 25.5)
 shape = SubResource("s8")
 
-[node name="Box_0520" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
+[node name="Box_0518" type="CollisionShape3D" parent="Bodies/soffit_4_1"]
 position = Vector3(81.0, 3.465, 28.5)
 shape = SubResource("s14")
 
@@ -3143,7 +3137,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "soffit"
 
-[node name="Box_0503" type="CollisionShape3D" parent="Bodies/soffit_4_2"]
+[node name="Box_0501" type="CollisionShape3D" parent="Bodies/soffit_4_2"]
 position = Vector3(73.5, 3.465, 33.0)
 shape = SubResource("s16")
 
@@ -3418,7 +3412,7 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s52")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0315" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+[node name="Box_0313" type="CollisionShape3D" parent="Bodies/wall_1_0"]
 position = Vector3(27.4, 1.69, 12.0)
 shape = SubResource("s53")
 metadata/safe07_plan = "wall"
@@ -3433,24 +3427,24 @@ position = Vector3(18.75, 1.69, 18.0)
 shape = SubResource("s54")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0314" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+[node name="Box_0312" type="CollisionShape3D" parent="Bodies/wall_1_1"]
 position = Vector3(24.0, 1.69, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s55")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0317" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+[node name="Box_0315" type="CollisionShape3D" parent="Bodies/wall_1_1"]
 position = Vector3(30.0, 1.69, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s55")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0360" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+[node name="Box_0358" type="CollisionShape3D" parent="Bodies/wall_1_1"]
 position = Vector3(31.065, 1.69, 24.0)
 shape = SubResource("s56")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0362" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+[node name="Box_0360" type="CollisionShape3D" parent="Bodies/wall_1_1"]
 position = Vector3(26.8325, 1.69, 27.0)
 shape = SubResource("s57")
 metadata/safe07_plan = "wall"
@@ -3460,19 +3454,19 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0359" type="CollisionShape3D" parent="Bodies/wall_1_2"]
+[node name="Box_0357" type="CollisionShape3D" parent="Bodies/wall_1_2"]
 position = Vector3(24.0, 1.69, 32.895)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s58")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0365" type="CollisionShape3D" parent="Bodies/wall_1_2"]
+[node name="Box_0363" type="CollisionShape3D" parent="Bodies/wall_1_2"]
 position = Vector3(30.0, 1.69, 31.395)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s52")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0395" type="CollisionShape3D" parent="Bodies/wall_1_2"]
+[node name="Box_0393" type="CollisionShape3D" parent="Bodies/wall_1_2"]
 position = Vector3(35.475, 1.69, 36.0)
 shape = SubResource("s59")
 metadata/safe07_plan = "wall"
@@ -3521,12 +3515,12 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s33")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0316" type="CollisionShape3D" parent="Bodies/wall_2_0"]
+[node name="Box_0314" type="CollisionShape3D" parent="Bodies/wall_2_0"]
 position = Vector3(39.64, 1.69, 12.0)
 shape = SubResource("s64")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0319" type="CollisionShape3D" parent="Bodies/wall_2_0"]
+[node name="Box_0317" type="CollisionShape3D" parent="Bodies/wall_2_0"]
 position = Vector3(45.0, 1.69, 14.0575)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s65")
@@ -3537,34 +3531,34 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0313" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+[node name="Box_0311" type="CollisionShape3D" parent="Bodies/wall_2_1"]
 position = Vector3(42.0, 1.69, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s66")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0320" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+[node name="Box_0318" type="CollisionShape3D" parent="Bodies/wall_2_1"]
 position = Vector3(45.0, 1.69, 20.7925)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s67")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0361" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+[node name="Box_0359" type="CollisionShape3D" parent="Bodies/wall_2_1"]
 position = Vector3(45.6375, 1.69, 24.0)
 shape = SubResource("s68")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0363" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+[node name="Box_0361" type="CollisionShape3D" parent="Bodies/wall_2_1"]
 position = Vector3(38.9275, 1.69, 27.0)
 shape = SubResource("s69")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0364" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+[node name="Box_0362" type="CollisionShape3D" parent="Bodies/wall_2_1"]
 position = Vector3(43.925, 1.69, 27.0)
 shape = SubResource("s70")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0368" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+[node name="Box_0366" type="CollisionShape3D" parent="Bodies/wall_2_1"]
 position = Vector3(43.5, 1.69, 29.13)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s71")
@@ -3575,19 +3569,19 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0367" type="CollisionShape3D" parent="Bodies/wall_2_2"]
+[node name="Box_0365" type="CollisionShape3D" parent="Bodies/wall_2_2"]
 position = Vector3(40.5, 1.69, 31.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s33")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0369" type="CollisionShape3D" parent="Bodies/wall_2_2"]
+[node name="Box_0367" type="CollisionShape3D" parent="Bodies/wall_2_2"]
 position = Vector3(43.5, 1.69, 34.37)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s72")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0396" type="CollisionShape3D" parent="Bodies/wall_2_2"]
+[node name="Box_0394" type="CollisionShape3D" parent="Bodies/wall_2_2"]
 position = Vector3(48.525, 1.69, 36.0)
 shape = SubResource("s59")
 metadata/safe07_plan = "wall"
@@ -3603,28 +3597,28 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s52")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0423" type="CollisionShape3D" parent="Bodies/wall_3_0"]
+[node name="Box_0421" type="CollisionShape3D" parent="Bodies/wall_3_0"]
 position = Vector3(58.3675, 1.69, 9.0)
 shape = SubResource("s73")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0428" type="CollisionShape3D" parent="Bodies/wall_3_0"]
+[node name="Box_0426" type="CollisionShape3D" parent="Bodies/wall_3_0"]
 position = Vector3(60.0, 1.69, 4.605)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s52")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0463" type="CollisionShape3D" parent="Bodies/wall_3_0"]
+[node name="Box_0461" type="CollisionShape3D" parent="Bodies/wall_3_0"]
 position = Vector3(54.43, 1.69, 12.0)
 shape = SubResource("s74")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0464" type="CollisionShape3D" parent="Bodies/wall_3_0"]
+[node name="Box_0462" type="CollisionShape3D" parent="Bodies/wall_3_0"]
 position = Vector3(68.5725, 1.69, 12.0)
 shape = SubResource("s75")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0468" type="CollisionShape3D" parent="Bodies/wall_3_0"]
+[node name="Box_0466" type="CollisionShape3D" parent="Bodies/wall_3_0"]
 position = Vector3(70.5, 1.69, 14.5575)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s76")
@@ -3635,40 +3629,40 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0318" type="CollisionShape3D" parent="Bodies/wall_3_1"]
+[node name="Box_0316" type="CollisionShape3D" parent="Bodies/wall_3_1"]
 position = Vector3(54.0, 1.69, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s55")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0467" type="CollisionShape3D" parent="Bodies/wall_3_1"]
+[node name="Box_0465" type="CollisionShape3D" parent="Bodies/wall_3_1"]
 position = Vector3(60.0, 1.69, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s55")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0469" type="CollisionShape3D" parent="Bodies/wall_3_1"]
+[node name="Box_0467" type="CollisionShape3D" parent="Bodies/wall_3_1"]
 position = Vector3(70.5, 1.69, 21.4425)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s76")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0524" type="CollisionShape3D" parent="Bodies/wall_3_1"]
+[node name="Box_0522" type="CollisionShape3D" parent="Bodies/wall_3_1"]
 position = Vector3(58.2975, 1.69, 24.0)
 shape = SubResource("s77")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0525" type="CollisionShape3D" parent="Bodies/wall_3_1"]
+[node name="Box_0523" type="CollisionShape3D" parent="Bodies/wall_3_1"]
 position = Vector3(68.5725, 1.69, 24.0)
 shape = SubResource("s75")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0528" type="CollisionShape3D" parent="Bodies/wall_3_1"]
+[node name="Box_0526" type="CollisionShape3D" parent="Bodies/wall_3_1"]
 position = Vector3(58.38875, 1.69, 27.0)
 shape = SubResource("s78")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0529" type="CollisionShape3D" parent="Bodies/wall_3_1"]
+[node name="Box_0527" type="CollisionShape3D" parent="Bodies/wall_3_1"]
 position = Vector3(68.90875, 1.69, 27.0)
 shape = SubResource("s79")
 metadata/safe07_plan = "wall"
@@ -3678,19 +3672,19 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0366" type="CollisionShape3D" parent="Bodies/wall_3_2"]
+[node name="Box_0364" type="CollisionShape3D" parent="Bodies/wall_3_2"]
 position = Vector3(54.0, 1.69, 31.395)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s52")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0532" type="CollisionShape3D" parent="Bodies/wall_3_2"]
+[node name="Box_0530" type="CollisionShape3D" parent="Bodies/wall_3_2"]
 position = Vector3(60.0, 1.69, 32.895)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s58")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0533" type="CollisionShape3D" parent="Bodies/wall_3_2"]
+[node name="Box_0531" type="CollisionShape3D" parent="Bodies/wall_3_2"]
 position = Vector3(69.0, 1.69, 33.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s66")
@@ -3701,44 +3695,44 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0422" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0420" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(72.0, 1.69, 0.0)
 shape = SubResource("s29")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0424" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0422" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(73.5275, 1.69, 9.0)
 shape = SubResource("s80")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0425" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0423" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(82.955, 1.69, 9.0)
 shape = SubResource("s81")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0426" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0424" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(72.0, 1.69, 4.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s33")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0427" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0425" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(78.0, 1.69, 4.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s33")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0465" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0463" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(75.4275, 1.69, 12.0)
 shape = SubResource("s75")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0466" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0464" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(81.995, 1.69, 12.0)
 shape = SubResource("s82")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0470" type="CollisionShape3D" parent="Bodies/wall_4_0"]
+[node name="Box_0468" type="CollisionShape3D" parent="Bodies/wall_4_0"]
 position = Vector3(73.5, 1.69, 14.5575)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s76")
@@ -3749,34 +3743,34 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0462" type="CollisionShape3D" parent="Bodies/wall_4_1"]
+[node name="Box_0460" type="CollisionShape3D" parent="Bodies/wall_4_1"]
 position = Vector3(84.0, 1.69, 19.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s83")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0471" type="CollisionShape3D" parent="Bodies/wall_4_1"]
+[node name="Box_0469" type="CollisionShape3D" parent="Bodies/wall_4_1"]
 position = Vector3(73.5, 1.69, 21.4425)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s76")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0526" type="CollisionShape3D" parent="Bodies/wall_4_1"]
+[node name="Box_0524" type="CollisionShape3D" parent="Bodies/wall_4_1"]
 position = Vector3(75.4275, 1.69, 24.0)
 shape = SubResource("s75")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0527" type="CollisionShape3D" parent="Bodies/wall_4_1"]
+[node name="Box_0525" type="CollisionShape3D" parent="Bodies/wall_4_1"]
 position = Vector3(81.995, 1.69, 24.0)
 shape = SubResource("s82")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0530" type="CollisionShape3D" parent="Bodies/wall_4_1"]
+[node name="Box_0528" type="CollisionShape3D" parent="Bodies/wall_4_1"]
 position = Vector3(77.3565, 1.69, 27.0)
 shape = SubResource("s84")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0531" type="CollisionShape3D" parent="Bodies/wall_4_1"]
+[node name="Box_0529" type="CollisionShape3D" parent="Bodies/wall_4_1"]
 position = Vector3(82.9185, 1.69, 27.0)
 shape = SubResource("s85")
 metadata/safe07_plan = "wall"
@@ -3786,23 +3780,23 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "wall"
 
-[node name="Box_0521" type="CollisionShape3D" parent="Bodies/wall_4_2"]
+[node name="Box_0519" type="CollisionShape3D" parent="Bodies/wall_4_2"]
 position = Vector3(78.0, 1.69, 33.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s66")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0522" type="CollisionShape3D" parent="Bodies/wall_4_2"]
+[node name="Box_0520" type="CollisionShape3D" parent="Bodies/wall_4_2"]
 position = Vector3(79.0695, 1.69, 30.0)
 shape = SubResource("s86")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0523" type="CollisionShape3D" parent="Bodies/wall_4_2"]
+[node name="Box_0521" type="CollisionShape3D" parent="Bodies/wall_4_2"]
 position = Vector3(82.9305, 1.69, 30.0)
 shape = SubResource("s86")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0558" type="CollisionShape3D" parent="Bodies/wall_4_2"]
+[node name="Box_0556" type="CollisionShape3D" parent="Bodies/wall_4_2"]
 position = Vector3(72.0, 1.69, 39.0)
 shape = SubResource("s29")
 metadata/safe07_plan = "wall"
@@ -3876,7 +3870,7 @@ shape = SubResource("s94")
 position = Vector3(18.75, -0.139, 21.0)
 shape = SubResource("s94")
 
-[node name="Box_0330" type="CollisionShape3D" parent="Bodies/slab_1_1"]
+[node name="Box_0328" type="CollisionShape3D" parent="Bodies/slab_1_1"]
 position = Vector3(27.0, -0.139, 25.5)
 shape = SubResource("s93")
 
@@ -3889,7 +3883,7 @@ metadata/fabric = "slab"
 position = Vector3(19.5, -0.139, 33.0)
 shape = SubResource("s95")
 
-[node name="Box_0335" type="CollisionShape3D" parent="Bodies/slab_1_2"]
+[node name="Box_0333" type="CollisionShape3D" parent="Bodies/slab_1_2"]
 position = Vector3(35.25, -0.139, 31.5)
 shape = SubResource("s96")
 
@@ -3911,19 +3905,19 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0275" type="CollisionShape3D" parent="Bodies/slab_2_1"]
+[node name="Box_0273" type="CollisionShape3D" parent="Bodies/slab_2_1"]
 position = Vector3(36.0, -0.139, 18.0)
 shape = SubResource("s97")
 
-[node name="Box_0293" type="CollisionShape3D" parent="Bodies/slab_2_1"]
+[node name="Box_0291" type="CollisionShape3D" parent="Bodies/slab_2_1"]
 position = Vector3(43.5, -0.139, 18.0)
 shape = SubResource("s90")
 
-[node name="Box_0296" type="CollisionShape3D" parent="Bodies/slab_2_1"]
+[node name="Box_0294" type="CollisionShape3D" parent="Bodies/slab_2_1"]
 position = Vector3(49.5, -0.139, 18.0)
 shape = SubResource("s95")
 
-[node name="Box_0332" type="CollisionShape3D" parent="Bodies/slab_2_1"]
+[node name="Box_0330" type="CollisionShape3D" parent="Bodies/slab_2_1"]
 position = Vector3(42.0, -0.139, 25.5)
 shape = SubResource("s87")
 
@@ -3932,11 +3926,11 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0345" type="CollisionShape3D" parent="Bodies/slab_2_2"]
+[node name="Box_0343" type="CollisionShape3D" parent="Bodies/slab_2_2"]
 position = Vector3(42.0, -0.139, 31.5)
 shape = SubResource("s98")
 
-[node name="Box_0348" type="CollisionShape3D" parent="Bodies/slab_2_2"]
+[node name="Box_0346" type="CollisionShape3D" parent="Bodies/slab_2_2"]
 position = Vector3(48.75, -0.139, 31.5)
 shape = SubResource("s96")
 
@@ -3945,11 +3939,11 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0404" type="CollisionShape3D" parent="Bodies/slab_3_0"]
+[node name="Box_0402" type="CollisionShape3D" parent="Bodies/slab_3_0"]
 position = Vector3(57.0, -0.139, 10.5)
 shape = SubResource("s93")
 
-[node name="Box_0407" type="CollisionShape3D" parent="Bodies/slab_3_0"]
+[node name="Box_0405" type="CollisionShape3D" parent="Bodies/slab_3_0"]
 position = Vector3(66.0, -0.139, 4.5)
 shape = SubResource("s99")
 
@@ -3958,11 +3952,11 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0438" type="CollisionShape3D" parent="Bodies/slab_3_1"]
+[node name="Box_0436" type="CollisionShape3D" parent="Bodies/slab_3_1"]
 position = Vector3(65.25, -0.139, 18.0)
 shape = SubResource("s100")
 
-[node name="Box_0489" type="CollisionShape3D" parent="Bodies/slab_3_1"]
+[node name="Box_0487" type="CollisionShape3D" parent="Bodies/slab_3_1"]
 position = Vector3(57.0, -0.139, 25.5)
 shape = SubResource("s93")
 
@@ -3971,7 +3965,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0496" type="CollisionShape3D" parent="Bodies/slab_3_2"]
+[node name="Box_0494" type="CollisionShape3D" parent="Bodies/slab_3_2"]
 position = Vector3(64.5, -0.139, 33.0)
 shape = SubResource("s95")
 
@@ -3980,7 +3974,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0419" type="CollisionShape3D" parent="Bodies/slab_4_0"]
+[node name="Box_0417" type="CollisionShape3D" parent="Bodies/slab_4_0"]
 position = Vector3(72.0, -0.139, 10.5)
 shape = SubResource("s87")
 
@@ -3989,19 +3983,19 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0449" type="CollisionShape3D" parent="Bodies/slab_4_1"]
+[node name="Box_0447" type="CollisionShape3D" parent="Bodies/slab_4_1"]
 position = Vector3(72.0, -0.139, 18.0)
 shape = SubResource("s90")
 
-[node name="Box_0451" type="CollisionShape3D" parent="Bodies/slab_4_1"]
+[node name="Box_0449" type="CollisionShape3D" parent="Bodies/slab_4_1"]
 position = Vector3(78.75, -0.139, 18.0)
 shape = SubResource("s100")
 
-[node name="Box_0492" type="CollisionShape3D" parent="Bodies/slab_4_1"]
+[node name="Box_0490" type="CollisionShape3D" parent="Bodies/slab_4_1"]
 position = Vector3(72.0, -0.139, 25.5)
 shape = SubResource("s87")
 
-[node name="Box_0519" type="CollisionShape3D" parent="Bodies/slab_4_1"]
+[node name="Box_0517" type="CollisionShape3D" parent="Bodies/slab_4_1"]
 position = Vector3(81.0, -0.139, 28.5)
 shape = SubResource("s93")
 
@@ -4010,7 +4004,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "slab"
 
-[node name="Box_0502" type="CollisionShape3D" parent="Bodies/slab_4_2"]
+[node name="Box_0500" type="CollisionShape3D" parent="Bodies/slab_4_2"]
 position = Vector3(73.5, -0.139, 33.0)
 shape = SubResource("s95")
 
@@ -4350,11 +4344,11 @@ shape = SubResource("s107")
 position = Vector3(22.309, 0.642, 27.623)
 shape = SubResource("s107")
 
-[node name="Box_0334" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+[node name="Box_0332" type="CollisionShape3D" parent="Bodies/casework_1_1"]
 position = Vector3(32.044, 1.205, 24.257)
 shape = SubResource("s101")
 
-[node name="Box_0344" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+[node name="Box_0342" type="CollisionShape3D" parent="Bodies/casework_1_1"]
 position = Vector3(33.199, 0.501, 28.581)
 rotation = Vector3(-0.0, 0.243, 0.0)
 shape = SubResource("s104")
@@ -4404,12 +4398,12 @@ position = Vector3(22.493, 0.501, 30.343)
 rotation = Vector3(0.0, -0.523, 0.0)
 shape = SubResource("s104")
 
-[node name="Box_0337" type="CollisionShape3D" parent="Bodies/casework_1_2"]
+[node name="Box_0335" type="CollisionShape3D" parent="Bodies/casework_1_2"]
 position = Vector3(33.143, 1.0955, 34.561)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s109")
 
-[node name="Box_0339" type="CollisionShape3D" parent="Bodies/casework_1_2"]
+[node name="Box_0337" type="CollisionShape3D" parent="Bodies/casework_1_2"]
 position = Vector3(31.154, 1.0955, 30.166)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s109")
@@ -4481,15 +4475,15 @@ position = Vector3(53.477, 0.487, 5.449)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s120")
 
-[node name="Box_0298" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+[node name="Box_0296" type="CollisionShape3D" parent="Bodies/casework_2_0"]
 position = Vector3(47.163, 0.852, 13.18)
 shape = SubResource("s110")
 
-[node name="Box_0300" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+[node name="Box_0298" type="CollisionShape3D" parent="Bodies/casework_2_0"]
 position = Vector3(49.032, 0.852, 13.18)
 shape = SubResource("s110")
 
-[node name="Box_0301" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+[node name="Box_0299" type="CollisionShape3D" parent="Bodies/casework_2_0"]
 position = Vector3(50.901, 0.852, 13.18)
 shape = SubResource("s110")
 
@@ -4498,46 +4492,46 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0295" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0293" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(44.676, 0.319, 19.413)
 shape = SubResource("s105")
 
-[node name="Box_0303" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0301" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(52.837, 0.852, 16.5165)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s110")
 
-[node name="Box_0305" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0303" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(52.837, 0.852, 18.3855)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s110")
 
-[node name="Box_0309" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0307" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(45.606, 0.642, 21.818)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s107")
 
-[node name="Box_0310" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0308" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(45.646, 1.2245, 19.359)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s115")
 
-[node name="Box_0311" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0309" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(45.646, 1.2245, 20.412)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s115")
 
-[node name="Box_0312" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0310" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(52.796, 0.501, 20.946)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s104")
 
-[node name="Box_0341" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0339" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(39.646, 1.2415, 29.208)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s108")
 
-[node name="Box_0358" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+[node name="Box_0356" type="CollisionShape3D" parent="Bodies/casework_2_1"]
 position = Vector3(45.961, 0.501, 28.698)
 rotation = Vector3(0.0, -0.384, 0.0)
 shape = SubResource("s104")
@@ -4547,26 +4541,26 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0338" type="CollisionShape3D" parent="Bodies/casework_2_2"]
+[node name="Box_0336" type="CollisionShape3D" parent="Bodies/casework_2_2"]
 position = Vector3(37.474, 1.0955, 34.561)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s109")
 
-[node name="Box_0340" type="CollisionShape3D" parent="Bodies/casework_2_2"]
+[node name="Box_0338" type="CollisionShape3D" parent="Bodies/casework_2_2"]
 position = Vector3(39.259, 0.538, 33.071)
 shape = SubResource("s103")
 
-[node name="Box_0342" type="CollisionShape3D" parent="Bodies/casework_2_2"]
+[node name="Box_0340" type="CollisionShape3D" parent="Bodies/casework_2_2"]
 position = Vector3(39.646, 1.2415, 30.189)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s108")
 
-[node name="Box_0343" type="CollisionShape3D" parent="Bodies/casework_2_2"]
+[node name="Box_0341" type="CollisionShape3D" parent="Bodies/casework_2_2"]
 position = Vector3(39.646, 1.2415, 31.17)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s108")
 
-[node name="Box_0357" type="CollisionShape3D" parent="Bodies/casework_2_2"]
+[node name="Box_0355" type="CollisionShape3D" parent="Bodies/casework_2_2"]
 position = Vector3(52.847, 0.538, 31.004)
 rotation = Vector3(-0.0, 1.067, 0.0)
 shape = SubResource("s103")
@@ -4576,61 +4570,61 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0406" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0404" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(59.089, 0.319, 9.401)
 shape = SubResource("s105")
 
-[node name="Box_0409" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0407" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(62.928, 1.3235, 1.776)
 shape = SubResource("s121")
 
-[node name="Box_0410" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0408" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(64.53, 1.3235, 1.776)
 shape = SubResource("s121")
 
-[node name="Box_0411" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0409" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(66.132, 1.3235, 1.776)
 shape = SubResource("s121")
 
-[node name="Box_0412" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0410" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(67.734, 1.3235, 1.776)
 shape = SubResource("s121")
 
-[node name="Box_0413" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0411" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(69.336, 1.3235, 1.776)
 shape = SubResource("s121")
 
-[node name="Box_0414" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0412" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(61.18, 1.393, 3.111)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s122")
 
-[node name="Box_0415" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0413" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(61.18, 1.393, 4.83)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s122")
 
-[node name="Box_0416" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0414" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(61.18, 1.393, 6.549)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s122")
 
-[node name="Box_0417" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0415" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(70.845, 0.852, 5.572)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s110")
 
-[node name="Box_0418" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0416" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(69.061, 0.501, 7.82)
 rotation = Vector3(-0.0, 2.92359, 0.0)
 shape = SubResource("s104")
 
-[node name="Box_0446" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0444" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(69.12, 1.3235, 14.364)
 rotation = Vector3(0.0, -1.5708, 0.0)
 shape = SubResource("s121")
 
-[node name="Box_0447" type="CollisionShape3D" parent="Bodies/casework_3_0"]
+[node name="Box_0445" type="CollisionShape3D" parent="Bodies/casework_3_0"]
 position = Vector3(69.12, 1.3235, 12.927)
 rotation = Vector3(0.0, -1.5708, 0.0)
 shape = SubResource("s121")
@@ -4640,44 +4634,44 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0440" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0438" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(62.358, 0.861, 20.584)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s123")
 
-[node name="Box_0441" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0439" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(62.358, 0.861, 15.416)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s123")
 
-[node name="Box_0444" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0442" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(69.12, 1.3235, 21.636)
 rotation = Vector3(0.0, -1.5708, 0.0)
 shape = SubResource("s121")
 
-[node name="Box_0445" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0443" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(69.12, 1.3235, 23.073)
 rotation = Vector3(0.0, -1.5708, 0.0)
 shape = SubResource("s121")
 
-[node name="Box_0448" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0446" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(66.979, 0.319, 23.604)
 shape = SubResource("s105")
 
-[node name="Box_0491" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0489" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(59.089, 0.319, 24.401)
 shape = SubResource("s105")
 
-[node name="Box_0495" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0493" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(68.877, 0.319, 26.506)
 shape = SubResource("s105")
 
-[node name="Box_0517" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0515" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(70.317, 0.538, 28.616)
 rotation = Vector3(-0.0, 1.09, 0.0)
 shape = SubResource("s103")
 
-[node name="Box_0518" type="CollisionShape3D" parent="Bodies/casework_3_1"]
+[node name="Box_0516" type="CollisionShape3D" parent="Bodies/casework_3_1"]
 position = Vector3(69.576, 0.5735, 29.559)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s124")
@@ -4687,12 +4681,12 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0505" type="CollisionShape3D" parent="Bodies/casework_3_2"]
+[node name="Box_0503" type="CollisionShape3D" parent="Bodies/casework_3_2"]
 position = Vector3(69.736, 1.33727, 32.059)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s125")
 
-[node name="Box_0506" type="CollisionShape3D" parent="Bodies/casework_3_2"]
+[node name="Box_0504" type="CollisionShape3D" parent="Bodies/casework_3_2"]
 position = Vector3(70.614, 0.501, 35.688)
 rotation = Vector3(-0.0, 1.4908, 0.0)
 shape = SubResource("s104")
@@ -4702,17 +4696,17 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0421" type="CollisionShape3D" parent="Bodies/casework_4_0"]
+[node name="Box_0419" type="CollisionShape3D" parent="Bodies/casework_4_0"]
 position = Vector3(83.73199, 1.205, 10.514)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s101")
 
-[node name="Box_0457" type="CollisionShape3D" parent="Bodies/casework_4_0"]
+[node name="Box_0455" type="CollisionShape3D" parent="Bodies/casework_4_0"]
 position = Vector3(74.88, 1.3235, 14.364)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s121")
 
-[node name="Box_0458" type="CollisionShape3D" parent="Bodies/casework_4_0"]
+[node name="Box_0456" type="CollisionShape3D" parent="Bodies/casework_4_0"]
 position = Vector3(74.88, 1.3235, 12.927)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s121")
@@ -4722,37 +4716,37 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0453" type="CollisionShape3D" parent="Bodies/casework_4_1"]
+[node name="Box_0451" type="CollisionShape3D" parent="Bodies/casework_4_1"]
 position = Vector3(81.642, 0.861, 15.416)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s123")
 
-[node name="Box_0454" type="CollisionShape3D" parent="Bodies/casework_4_1"]
+[node name="Box_0452" type="CollisionShape3D" parent="Bodies/casework_4_1"]
 position = Vector3(81.642, 0.861, 20.584)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s123")
 
-[node name="Box_0459" type="CollisionShape3D" parent="Bodies/casework_4_1"]
+[node name="Box_0457" type="CollisionShape3D" parent="Bodies/casework_4_1"]
 position = Vector3(74.88, 1.3235, 21.636)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s121")
 
-[node name="Box_0460" type="CollisionShape3D" parent="Bodies/casework_4_1"]
+[node name="Box_0458" type="CollisionShape3D" parent="Bodies/casework_4_1"]
 position = Vector3(74.88, 1.3235, 23.073)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s121")
 
-[node name="Box_0461" type="CollisionShape3D" parent="Bodies/casework_4_1"]
+[node name="Box_0459" type="CollisionShape3D" parent="Bodies/casework_4_1"]
 position = Vector3(73.77, 1.205, 15.692)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s101")
 
-[node name="Box_0494" type="CollisionShape3D" parent="Bodies/casework_4_1"]
+[node name="Box_0492" type="CollisionShape3D" parent="Bodies/casework_4_1"]
 position = Vector3(83.727, 1.205, 25.464)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s101")
 
-[node name="Box_0515" type="CollisionShape3D" parent="Bodies/casework_4_1"]
+[node name="Box_0513" type="CollisionShape3D" parent="Bodies/casework_4_1"]
 position = Vector3(75.958, 0.442, 28.959)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s116")
@@ -4762,22 +4756,22 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "casework"
 
-[node name="Box_0508" type="CollisionShape3D" parent="Bodies/casework_4_2"]
+[node name="Box_0506" type="CollisionShape3D" parent="Bodies/casework_4_2"]
 position = Vector3(77.264, 1.33727, 32.059)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 shape = SubResource("s125")
 
-[node name="Box_0509" type="CollisionShape3D" parent="Bodies/casework_4_2"]
+[node name="Box_0507" type="CollisionShape3D" parent="Bodies/casework_4_2"]
 position = Vector3(76.386, 0.501, 35.688)
 rotation = Vector3(-0.0, -1.6508, 0.0)
 shape = SubResource("s104")
 
-[node name="Box_0510" type="CollisionShape3D" parent="Bodies/casework_4_2"]
+[node name="Box_0508" type="CollisionShape3D" parent="Bodies/casework_4_2"]
 position = Vector3(75.9985, 0.9905, 38.33)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s102")
 
-[node name="Box_0511" type="CollisionShape3D" parent="Bodies/casework_4_2"]
+[node name="Box_0509" type="CollisionShape3D" parent="Bodies/casework_4_2"]
 position = Vector3(73.6495, 0.9905, 38.33)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s102")
@@ -4898,12 +4892,12 @@ shape = SubResource("s141")
 position = Vector3(18.0, 2.9145, 27.0)
 shape = SubResource("s138")
 
-[node name="Box_0370" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+[node name="Box_0368" type="CollisionShape3D" parent="Bodies/beam_1_1"]
 position = Vector3(24.0, 3.16, 25.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s140")
 
-[node name="Box_0373" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+[node name="Box_0371" type="CollisionShape3D" parent="Bodies/beam_1_1"]
 position = Vector3(30.0, 3.16, 25.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s140")
@@ -4925,62 +4919,57 @@ shape = SubResource("s142")
 position = Vector3(51.0, 2.9145, 9.0)
 shape = SubResource("s143")
 
-[node name="Box_0273" type="CollisionShape3D" parent="Bodies/beam_2_0"]
-position = Vector3(42.0, 3.22, 3.71)
-rotation = Vector3(-0.0, 1.5708, 0.0)
+[node name="Box_0319" type="CollisionShape3D" parent="Bodies/beam_2_0"]
+position = Vector3(36.0, 2.9145, 12.0)
 shape = SubResource("s144")
 
-[node name="Box_0321" type="CollisionShape3D" parent="Bodies/beam_2_0"]
-position = Vector3(36.0, 2.9145, 12.0)
-shape = SubResource("s145")
-
-[node name="Box_0324" type="CollisionShape3D" parent="Bodies/beam_2_0"]
+[node name="Box_0322" type="CollisionShape3D" parent="Bodies/beam_2_0"]
 position = Vector3(43.5, 3.16, 12.0)
-shape = SubResource("s146")
+shape = SubResource("s145")
 
 [node name="beam_2_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "beam"
 
-[node name="Box_0327" type="CollisionShape3D" parent="Bodies/beam_2_1"]
+[node name="Box_0325" type="CollisionShape3D" parent="Bodies/beam_2_1"]
 position = Vector3(45.0, 2.9145, 16.85)
 rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s146")
+
+[node name="Box_0374" type="CollisionShape3D" parent="Bodies/beam_2_1"]
+position = Vector3(43.5, 3.16, 24.0)
 shape = SubResource("s147")
 
-[node name="Box_0376" type="CollisionShape3D" parent="Bodies/beam_2_1"]
-position = Vector3(43.5, 3.16, 24.0)
+[node name="Box_0377" type="CollisionShape3D" parent="Bodies/beam_2_1"]
+position = Vector3(36.0, 2.9145, 27.0)
 shape = SubResource("s148")
 
-[node name="Box_0379" type="CollisionShape3D" parent="Bodies/beam_2_1"]
-position = Vector3(36.0, 2.9145, 27.0)
+[node name="Box_0380" type="CollisionShape3D" parent="Bodies/beam_2_1"]
+position = Vector3(42.0, 2.9145, 27.0)
 shape = SubResource("s149")
 
-[node name="Box_0382" type="CollisionShape3D" parent="Bodies/beam_2_1"]
-position = Vector3(42.0, 2.9145, 27.0)
+[node name="Box_0389" type="CollisionShape3D" parent="Bodies/beam_2_1"]
+position = Vector3(49.5, 3.035, 24.0)
 shape = SubResource("s150")
 
 [node name="Box_0391" type="CollisionShape3D" parent="Bodies/beam_2_1"]
-position = Vector3(49.5, 3.035, 24.0)
-shape = SubResource("s151")
-
-[node name="Box_0393" type="CollisionShape3D" parent="Bodies/beam_2_1"]
 position = Vector3(48.88, 3.105, 27.0)
-shape = SubResource("s152")
+shape = SubResource("s151")
 
 [node name="beam_2_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "beam"
 
-[node name="Box_0385" type="CollisionShape3D" parent="Bodies/beam_2_2"]
+[node name="Box_0383" type="CollisionShape3D" parent="Bodies/beam_2_2"]
 position = Vector3(43.5, 2.9145, 32.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s153")
+shape = SubResource("s152")
 
-[node name="Box_0397" type="CollisionShape3D" parent="Bodies/beam_2_2"]
+[node name="Box_0395" type="CollisionShape3D" parent="Bodies/beam_2_2"]
 position = Vector3(42.0, 2.9145, 36.0)
-shape = SubResource("s154")
+shape = SubResource("s153")
 
 [node name="beam_3_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -4992,98 +4981,98 @@ position = Vector3(54.0, 3.16, 10.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s140")
 
-[node name="Box_0432" type="CollisionShape3D" parent="Bodies/beam_3_0"]
+[node name="Box_0430" type="CollisionShape3D" parent="Bodies/beam_3_0"]
 position = Vector3(60.0, 3.16, 10.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s140")
 
-[node name="Box_0435" type="CollisionShape3D" parent="Bodies/beam_3_0"]
+[node name="Box_0433" type="CollisionShape3D" parent="Bodies/beam_3_0"]
 position = Vector3(66.0, 2.9145, 9.0)
 shape = SubResource("s142")
 
-[node name="Box_0475" type="CollisionShape3D" parent="Bodies/beam_3_0"]
+[node name="Box_0473" type="CollisionShape3D" parent="Bodies/beam_3_0"]
 position = Vector3(65.25, 2.9145, 12.0)
-shape = SubResource("s155")
+shape = SubResource("s154")
 
 [node name="beam_3_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "beam"
 
-[node name="Box_0388" type="CollisionShape3D" parent="Bodies/beam_3_1"]
+[node name="Box_0386" type="CollisionShape3D" parent="Bodies/beam_3_1"]
 position = Vector3(54.0, 3.16, 25.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s140")
 
-[node name="Box_0481" type="CollisionShape3D" parent="Bodies/beam_3_1"]
+[node name="Box_0479" type="CollisionShape3D" parent="Bodies/beam_3_1"]
 position = Vector3(70.5, 2.9145, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s156")
+shape = SubResource("s155")
 
-[node name="Box_0534" type="CollisionShape3D" parent="Bodies/beam_3_1"]
+[node name="Box_0532" type="CollisionShape3D" parent="Bodies/beam_3_1"]
 position = Vector3(60.0, 3.16, 25.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s140")
 
-[node name="Box_0540" type="CollisionShape3D" parent="Bodies/beam_3_1"]
+[node name="Box_0538" type="CollisionShape3D" parent="Bodies/beam_3_1"]
 position = Vector3(65.25, 2.9145, 24.0)
-shape = SubResource("s155")
+shape = SubResource("s154")
 
-[node name="Box_0546" type="CollisionShape3D" parent="Bodies/beam_3_1"]
+[node name="Box_0544" type="CollisionShape3D" parent="Bodies/beam_3_1"]
 position = Vector3(64.5, 2.9145, 27.0)
-shape = SubResource("s157")
+shape = SubResource("s156")
 
 [node name="beam_4_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "beam"
 
-[node name="Box_0429" type="CollisionShape3D" parent="Bodies/beam_4_0"]
+[node name="Box_0427" type="CollisionShape3D" parent="Bodies/beam_4_0"]
 position = Vector3(81.0, 2.9145, 9.0)
+shape = SubResource("s157")
+
+[node name="Box_0470" type="CollisionShape3D" parent="Bodies/beam_4_0"]
+position = Vector3(72.0, 3.16, 12.0)
 shape = SubResource("s158")
 
-[node name="Box_0472" type="CollisionShape3D" parent="Bodies/beam_4_0"]
-position = Vector3(72.0, 3.16, 12.0)
-shape = SubResource("s159")
-
-[node name="Box_0478" type="CollisionShape3D" parent="Bodies/beam_4_0"]
+[node name="Box_0476" type="CollisionShape3D" parent="Bodies/beam_4_0"]
 position = Vector3(78.75, 2.9145, 12.0)
-shape = SubResource("s155")
+shape = SubResource("s154")
 
 [node name="beam_4_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "beam"
 
-[node name="Box_0484" type="CollisionShape3D" parent="Bodies/beam_4_1"]
+[node name="Box_0482" type="CollisionShape3D" parent="Bodies/beam_4_1"]
 position = Vector3(73.5, 2.9145, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s156")
-
-[node name="Box_0537" type="CollisionShape3D" parent="Bodies/beam_4_1"]
-position = Vector3(72.0, 3.16, 24.0)
-shape = SubResource("s159")
-
-[node name="Box_0543" type="CollisionShape3D" parent="Bodies/beam_4_1"]
-position = Vector3(78.75, 2.9145, 24.0)
 shape = SubResource("s155")
 
-[node name="Box_0549" type="CollisionShape3D" parent="Bodies/beam_4_1"]
-position = Vector3(73.5, 2.9145, 27.0)
+[node name="Box_0535" type="CollisionShape3D" parent="Bodies/beam_4_1"]
+position = Vector3(72.0, 3.16, 24.0)
+shape = SubResource("s158")
+
+[node name="Box_0541" type="CollisionShape3D" parent="Bodies/beam_4_1"]
+position = Vector3(78.75, 2.9145, 24.0)
 shape = SubResource("s154")
 
-[node name="Box_0552" type="CollisionShape3D" parent="Bodies/beam_4_1"]
+[node name="Box_0547" type="CollisionShape3D" parent="Bodies/beam_4_1"]
+position = Vector3(73.5, 2.9145, 27.0)
+shape = SubResource("s153")
+
+[node name="Box_0550" type="CollisionShape3D" parent="Bodies/beam_4_1"]
 position = Vector3(81.0, 2.9145, 27.0)
-shape = SubResource("s160")
+shape = SubResource("s159")
 
 [node name="beam_4_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "beam"
 
-[node name="Box_0555" type="CollisionShape3D" parent="Bodies/beam_4_2"]
+[node name="Box_0553" type="CollisionShape3D" parent="Bodies/beam_4_2"]
 position = Vector3(81.0, 2.9145, 30.0)
-shape = SubResource("s161")
+shape = SubResource("s160")
 
 [node name="jamb_0_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5092,48 +5081,48 @@ metadata/fabric = "jamb"
 
 [node name="Box_0039" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(2.129, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0040" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(3.871, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0042" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(7.994, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0043" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(10.006, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0045" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(13.994, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0046" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(16.006, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0116" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(10.674, 1.47, 12.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0117" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(13.326, 1.47, 12.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0119" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(6.294, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0120" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(8.706, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0129" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
 position = Vector3(13.5, 1.2245, 14.104)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_0_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5142,56 +5131,56 @@ metadata/fabric = "jamb"
 
 [node name="Box_0122" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(4.454, 1.2245, 19.5)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0123" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(6.046, 1.2245, 19.5)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0125" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(10.5, 1.2245, 17.721)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0126" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(10.5, 1.2245, 15.879)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0128" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(13.5, 1.2245, 15.896)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0131" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(13.5, 1.2245, 21.871)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0132" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(13.5, 1.2245, 20.129)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0176" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(10.669, 1.47, 24.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0177" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(13.331, 1.47, 24.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0182" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(6.564, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0183" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(9.436, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0185" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
 position = Vector3(17.239, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_0_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5201,12 +5190,12 @@ metadata/fabric = "jamb"
 [node name="Box_0188" type="CollisionShape3D" parent="Bodies/jamb_0_2"]
 position = Vector3(0.0, 1.2245, 34.681)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0189" type="CollisionShape3D" parent="Bodies/jamb_0_2"]
 position = Vector3(-0.0, 1.2245, 31.319)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_1_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5215,51 +5204,51 @@ metadata/fabric = "jamb"
 
 [node name="Box_0048" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(20.239, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0049" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(21.761, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0134" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(18.064, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0135" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(19.936, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0259" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(24.0, 1.47, 11.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0260" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(24.0, 1.47, 9.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0262" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(30.0, 1.47, 11.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0263" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(30.0, 1.47, 9.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0265" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(32.239, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0266" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(33.761, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0322" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
+[node name="Box_0320" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
 position = Vector3(34.864, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_1_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5268,39 +5257,39 @@ metadata/fabric = "jamb"
 
 [node name="Box_0179" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(18.004, 1.2245, 24.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0180" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(19.996, 1.2245, 24.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0186" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(18.761, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0371" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+[node name="Box_0369" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(24.0, 1.47, 26.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0372" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+[node name="Box_0370" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(24.0, 1.47, 24.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0374" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+[node name="Box_0372" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(30.0, 1.47, 26.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0375" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+[node name="Box_0373" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(30.0, 1.47, 24.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
-
-[node name="Box_0380" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
-position = Vector3(34.904, 1.2245, 27.0)
 shape = SubResource("s162")
+
+[node name="Box_0378" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(34.904, 1.2245, 27.0)
+shape = SubResource("s161")
 
 [node name="jamb_2_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5309,97 +5298,97 @@ metadata/fabric = "jamb"
 
 [node name="Box_0253" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
 position = Vector3(38.029, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0254" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
 position = Vector3(39.971, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0256" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
 position = Vector3(44.029, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0257" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
 position = Vector3(45.971, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0268" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
 position = Vector3(50.294, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="Box_0269" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
 position = Vector3(51.706, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
+
+[node name="Box_0321" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
+position = Vector3(37.136, 1.2245, 12.0)
+shape = SubResource("s161")
 
 [node name="Box_0323" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
-position = Vector3(37.136, 1.2245, 12.0)
+position = Vector3(42.144, 1.47, 12.0)
 shape = SubResource("s162")
 
-[node name="Box_0325" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
-position = Vector3(42.144, 1.47, 12.0)
-shape = SubResource("s163")
-
-[node name="Box_0326" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
+[node name="Box_0324" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
 position = Vector3(44.856, 1.47, 12.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="jamb_2_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "jamb"
 
-[node name="Box_0328" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+[node name="Box_0326" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
 position = Vector3(45.0, 1.2245, 17.591)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0329" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+[node name="Box_0327" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
 position = Vector3(45.0, 1.2245, 16.109)
 rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s161")
+
+[node name="Box_0375" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+position = Vector3(42.134, 1.47, 24.0)
 shape = SubResource("s162")
 
-[node name="Box_0377" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
-position = Vector3(42.134, 1.47, 24.0)
-shape = SubResource("s163")
-
-[node name="Box_0378" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+[node name="Box_0376" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
 position = Vector3(44.866, 1.47, 24.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
+
+[node name="Box_0379" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+position = Vector3(37.096, 1.2245, 27.0)
+shape = SubResource("s161")
 
 [node name="Box_0381" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
-position = Vector3(37.096, 1.2245, 27.0)
-shape = SubResource("s162")
-
-[node name="Box_0383" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
 position = Vector3(40.759, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0384" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+[node name="Box_0382" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
 position = Vector3(43.241, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_2_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "jamb"
 
-[node name="Box_0386" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
+[node name="Box_0384" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
 position = Vector3(43.5, 1.2245, 32.746)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0387" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
+[node name="Box_0385" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
 position = Vector3(43.5, 1.2245, 31.254)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0398" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
+[node name="Box_0396" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
 position = Vector3(40.944, 1.2245, 36.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0399" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
+[node name="Box_0397" type="CollisionShape3D" parent="Bodies/jamb_2_2"]
 position = Vector3(43.056, 1.2245, 36.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_3_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5409,178 +5398,178 @@ metadata/fabric = "jamb"
 [node name="Box_0271" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(54.0, 1.47, 11.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
 [node name="Box_0272" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(54.0, 1.47, 9.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0433" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
+[node name="Box_0431" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(60.0, 1.47, 11.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0434" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
+[node name="Box_0432" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(60.0, 1.47, 9.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0436" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
+[node name="Box_0434" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(65.029, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0437" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
+[node name="Box_0435" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(66.971, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0473" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
+[node name="Box_0471" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(70.649, 1.47, 12.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0476" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
+[node name="Box_0474" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(64.004, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0477" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
+[node name="Box_0475" type="CollisionShape3D" parent="Bodies/jamb_3_0"]
 position = Vector3(66.496, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_3_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "jamb"
 
-[node name="Box_0389" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0387" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(54.0, 1.47, 26.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0390" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0388" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(54.0, 1.47, 24.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0482" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0480" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(70.5, 1.2245, 18.891)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0483" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0481" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(70.5, 1.2245, 17.109)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0535" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0533" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(60.0, 1.47, 26.796)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0536" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0534" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(60.0, 1.47, 24.204)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0538" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0536" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(70.649, 1.47, 24.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0541" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0539" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(64.004, 1.2245, 24.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0542" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0540" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(66.496, 1.2245, 24.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0547" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0545" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(63.6265, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0548" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
+[node name="Box_0546" type="CollisionShape3D" parent="Bodies/jamb_3_1"]
 position = Vector3(65.3735, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_4_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "jamb"
 
-[node name="Box_0430" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
+[node name="Box_0428" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
 position = Vector3(80.084, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0431" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
+[node name="Box_0429" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
 position = Vector3(81.916, 1.2245, 9.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0474" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
+[node name="Box_0472" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
 position = Vector3(73.351, 1.47, 12.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0479" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
+[node name="Box_0477" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
 position = Vector3(77.504, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0480" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
+[node name="Box_0478" type="CollisionShape3D" parent="Bodies/jamb_4_0"]
 position = Vector3(79.996, 1.2245, 12.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_4_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "jamb"
 
-[node name="Box_0485" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+[node name="Box_0483" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(73.5, 1.2245, 18.891)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0486" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+[node name="Box_0484" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(73.5, 1.2245, 17.109)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0539" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+[node name="Box_0537" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(73.351, 1.47, 24.0)
-shape = SubResource("s163")
+shape = SubResource("s162")
 
-[node name="Box_0544" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+[node name="Box_0542" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(77.504, 1.2245, 24.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0545" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+[node name="Box_0543" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(79.996, 1.2245, 24.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0550" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+[node name="Box_0548" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(72.444, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
+
+[node name="Box_0549" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+position = Vector3(74.556, 1.2245, 27.0)
+shape = SubResource("s161")
 
 [node name="Box_0551" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
-position = Vector3(74.556, 1.2245, 27.0)
-shape = SubResource("s162")
-
-[node name="Box_0553" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(80.157, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0554" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
+[node name="Box_0552" type="CollisionShape3D" parent="Bodies/jamb_4_1"]
 position = Vector3(81.843, 1.2245, 27.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="jamb_4_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "jamb"
 
-[node name="Box_0556" type="CollisionShape3D" parent="Bodies/jamb_4_2"]
+[node name="Box_0554" type="CollisionShape3D" parent="Bodies/jamb_4_2"]
 position = Vector3(80.133, 1.2245, 30.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
-[node name="Box_0557" type="CollisionShape3D" parent="Bodies/jamb_4_2"]
+[node name="Box_0555" type="CollisionShape3D" parent="Bodies/jamb_4_2"]
 position = Vector3(81.867, 1.2245, 30.0)
-shape = SubResource("s162")
+shape = SubResource("s161")
 
 [node name="table_0_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5590,18 +5579,18 @@ metadata/fabric = "table"
 [node name="Box_0061" type="CollisionShape3D" parent="Bodies/table_0_1"]
 position = Vector3(7.476, 0.4635, 18.847)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s164")
+shape = SubResource("s163")
 metadata/safe07_plan = "counter"
 
 [node name="Box_0069" type="CollisionShape3D" parent="Bodies/table_0_1"]
 position = Vector3(8.518, 0.3365, 20.186)
-shape = SubResource("s165")
+shape = SubResource("s164")
 metadata/safe07_plan = "counter"
 
 [node name="Box_0099" type="CollisionShape3D" parent="Bodies/table_0_1"]
 position = Vector3(16.256, 0.4635, 23.409)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s164")
+shape = SubResource("s163")
 metadata/safe07_plan = "counter"
 
 [node name="table_0_2" type="StaticBody3D" parent="Bodies"]
@@ -5612,7 +5601,7 @@ metadata/fabric = "table"
 [node name="Box_0149" type="CollisionShape3D" parent="Bodies/table_0_2"]
 position = Vector3(13.911, 0.3365, 35.628)
 rotation = Vector3(-0.0, -1.5708, 0.0)
-shape = SubResource("s165")
+shape = SubResource("s164")
 metadata/safe07_plan = "counter"
 
 [node name="table_2_1" type="StaticBody3D" parent="Bodies"]
@@ -5620,9 +5609,9 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "table"
 
-[node name="Box_0307" type="CollisionShape3D" parent="Bodies/table_2_1"]
+[node name="Box_0305" type="CollisionShape3D" parent="Bodies/table_2_1"]
 position = Vector3(49.402, 0.427, 22.964)
-shape = SubResource("s166")
+shape = SubResource("s165")
 metadata/safe07_plan = "counter"
 
 [node name="table_3_2" type="StaticBody3D" parent="Bodies"]
@@ -5630,16 +5619,16 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "table"
 
-[node name="Box_0504" type="CollisionShape3D" parent="Bodies/table_3_2"]
+[node name="Box_0502" type="CollisionShape3D" parent="Bodies/table_3_2"]
 position = Vector3(69.736, 0.468, 32.591)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s167")
+shape = SubResource("s166")
 metadata/safe07_plan = "counter"
 
-[node name="Box_0513" type="CollisionShape3D" parent="Bodies/table_3_2"]
+[node name="Box_0511" type="CollisionShape3D" parent="Bodies/table_3_2"]
 position = Vector3(71.697, 0.3365, 38.345)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s165")
+shape = SubResource("s164")
 metadata/safe07_plan = "counter"
 
 [node name="table_4_2" type="StaticBody3D" parent="Bodies"]
@@ -5647,10 +5636,10 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "table"
 
-[node name="Box_0507" type="CollisionShape3D" parent="Bodies/table_4_2"]
+[node name="Box_0505" type="CollisionShape3D" parent="Bodies/table_4_2"]
 position = Vector3(77.264, 0.468, 32.591)
 rotation = Vector3(-0.0, -1.5708, 0.0)
-shape = SubResource("s167")
+shape = SubResource("s166")
 metadata/safe07_plan = "counter"
 
 [node name="case_0_1" type="StaticBody3D" parent="Bodies"]
@@ -5661,16 +5650,16 @@ metadata/fabric = "case"
 [node name="Box_0062" type="CollisionShape3D" parent="Bodies/case_0_1"]
 position = Vector3(7.476, 1.112, 18.794)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s168")
+shape = SubResource("s167")
 
 [node name="Box_0070" type="CollisionShape3D" parent="Bodies/case_0_1"]
 position = Vector3(8.402, 0.857, 20.189)
-shape = SubResource("s168")
+shape = SubResource("s167")
 
 [node name="Box_0100" type="CollisionShape3D" parent="Bodies/case_0_1"]
 position = Vector3(16.256, 1.112, 23.356)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s168")
+shape = SubResource("s167")
 
 [node name="case_0_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5680,17 +5669,17 @@ metadata/fabric = "case"
 [node name="Box_0150" type="CollisionShape3D" parent="Bodies/case_0_2"]
 position = Vector3(13.908, 0.857, 35.512)
 rotation = Vector3(-0.0, -1.5708, 0.0)
-shape = SubResource("s168")
+shape = SubResource("s167")
 
 [node name="case_3_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "case"
 
-[node name="Box_0514" type="CollisionShape3D" parent="Bodies/case_3_2"]
+[node name="Box_0512" type="CollisionShape3D" parent="Bodies/case_3_2"]
 position = Vector3(71.813, 0.857, 38.342)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s168")
+shape = SubResource("s167")
 
 [node name="locker_0_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5700,17 +5689,17 @@ metadata/fabric = "locker"
 [node name="Box_0063" type="CollisionShape3D" parent="Bodies/locker_0_1"]
 position = Vector3(9.556, 1.101, 18.658)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s169")
+shape = SubResource("s168")
 
 [node name="locker_3_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "locker"
 
-[node name="Box_0512" type="CollisionShape3D" parent="Bodies/locker_3_2"]
+[node name="Box_0510" type="CollisionShape3D" parent="Bodies/locker_3_2"]
 position = Vector3(70.069, 1.101, 38.191)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s169")
+shape = SubResource("s168")
 
 [node name="check_seat_0_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -5720,7 +5709,7 @@ metadata/fabric = "check_seat"
 [node name="Box_0067" type="CollisionShape3D" parent="Bodies/check_seat_0_1"]
 position = Vector3(5.186, 0.468, 22.651)
 rotation = Vector3(0.0, -0.286, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="check_seat_0_2" type="StaticBody3D" parent="Bodies"]
@@ -5731,13 +5720,13 @@ metadata/fabric = "check_seat"
 [node name="Box_0154" type="CollisionShape3D" parent="Bodies/check_seat_0_2"]
 position = Vector3(17.54624, 0.468, 34.0145)
 rotation = Vector3(-0.0, -1.69704, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="Box_0156" type="CollisionShape3D" parent="Bodies/check_seat_0_2"]
 position = Vector3(17.582, 0.468, 32.1455)
 rotation = Vector3(0.0, -1.51602, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="check_seat_1_2" type="StaticBody3D" parent="Bodies"]
@@ -5748,7 +5737,7 @@ metadata/fabric = "check_seat"
 [node name="Box_0162" type="CollisionShape3D" parent="Bodies/check_seat_1_2"]
 position = Vector3(18.065, 0.468, 36.00282)
 rotation = Vector3(-0.0, 0.20735, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="check_seat_2_0" type="StaticBody3D" parent="Bodies"]
@@ -5756,16 +5745,16 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "check_seat"
 
-[node name="Box_0299" type="CollisionShape3D" parent="Bodies/check_seat_2_0"]
+[node name="Box_0297" type="CollisionShape3D" parent="Bodies/check_seat_2_0"]
 position = Vector3(47.253, 0.468, 14.5815)
 rotation = Vector3(-0.0, 3.00242, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
-[node name="Box_0302" type="CollisionShape3D" parent="Bodies/check_seat_2_0"]
+[node name="Box_0300" type="CollisionShape3D" parent="Bodies/check_seat_2_0"]
 position = Vector3(50.991, 0.468, 14.56495)
 rotation = Vector3(-0.0, -2.97264, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="check_seat_2_1" type="StaticBody3D" parent="Bodies"]
@@ -5773,22 +5762,22 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "check_seat"
 
-[node name="Box_0304" type="CollisionShape3D" parent="Bodies/check_seat_2_1"]
+[node name="Box_0302" type="CollisionShape3D" parent="Bodies/check_seat_2_1"]
 position = Vector3(51.44313, 0.468, 16.6065)
 rotation = Vector3(-0.0, 1.33586, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
+metadata/safe07_plan = "seat"
+
+[node name="Box_0304" type="CollisionShape3D" parent="Bodies/check_seat_2_1"]
+position = Vector3(51.60263, 0.468, 18.4755)
+rotation = Vector3(-0.0, 1.59696, 0.0)
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="Box_0306" type="CollisionShape3D" parent="Bodies/check_seat_2_1"]
-position = Vector3(51.60263, 0.468, 18.4755)
-rotation = Vector3(-0.0, 1.59696, 0.0)
-shape = SubResource("s170")
-metadata/safe07_plan = "seat"
-
-[node name="Box_0308" type="CollisionShape3D" parent="Bodies/check_seat_2_1"]
 position = Vector3(49.128, 0.468, 21.879)
 rotation = Vector3(-0.0, 0.263, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="check_seat_4_1" type="StaticBody3D" parent="Bodies"]
@@ -5796,10 +5785,10 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "check_seat"
 
-[node name="Box_0516" type="CollisionShape3D" parent="Bodies/check_seat_4_1"]
+[node name="Box_0514" type="CollisionShape3D" parent="Bodies/check_seat_4_1"]
 position = Vector3(74.84737, 0.468, 29.023)
 rotation = Vector3(-0.0, 1.51875, 0.0)
-shape = SubResource("s170")
+shape = SubResource("s169")
 metadata/safe07_plan = "seat"
 
 [node name="machine_0_1" type="StaticBody3D" parent="Bodies"]
@@ -5809,7 +5798,7 @@ metadata/fabric = "machine"
 
 [node name="Box_0142" type="CollisionShape3D" parent="Bodies/machine_0_1"]
 position = Vector3(4.484, 1.069, 29.848)
-shape = SubResource("s171")
+shape = SubResource("s170")
 metadata/safe07_plan = "counter"
 
 [node name="machine_0_2" type="StaticBody3D" parent="Bodies"]
@@ -5820,7 +5809,7 @@ metadata/fabric = "machine"
 [node name="Box_0143" type="CollisionShape3D" parent="Bodies/machine_0_2"]
 position = Vector3(4.484, 1.069, 36.39)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s171")
+shape = SubResource("s170")
 metadata/safe07_plan = "counter"
 
 [node name="machine_3_1" type="StaticBody3D" parent="Bodies"]
@@ -5828,10 +5817,10 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "machine"
 
-[node name="Box_0443" type="CollisionShape3D" parent="Bodies/machine_3_1"]
+[node name="Box_0441" type="CollisionShape3D" parent="Bodies/machine_3_1"]
 position = Vector3(62.589, 1.164, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s172")
+shape = SubResource("s171")
 metadata/safe07_plan = "counter"
 
 [node name="machine_4_1" type="StaticBody3D" parent="Bodies"]
@@ -5839,10 +5828,10 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "machine"
 
-[node name="Box_0456" type="CollisionShape3D" parent="Bodies/machine_4_1"]
+[node name="Box_0454" type="CollisionShape3D" parent="Bodies/machine_4_1"]
 position = Vector3(81.411, 1.164, 18.0)
 rotation = Vector3(-0.0, -1.5708, 0.0)
-shape = SubResource("s172")
+shape = SubResource("s171")
 metadata/safe07_plan = "counter"
 
 [node name="desk_0_1" type="StaticBody3D" parent="Bodies"]
@@ -5852,7 +5841,7 @@ metadata/fabric = "desk"
 
 [node name="Box_0192" type="CollisionShape3D" parent="Bodies/desk_0_1"]
 position = Vector3(5.25, 0.502, 24.0)
-shape = SubResource("s173")
+shape = SubResource("s172")
 metadata/safe07_plan = "counter"
 
 [node name="glass_0_1" type="StaticBody3D" parent="Bodies"]
@@ -5862,7 +5851,7 @@ metadata/fabric = "glass"
 
 [node name="Box_0193" type="CollisionShape3D" parent="Bodies/glass_0_1"]
 position = Vector3(5.25, 1.9475, 24.0)
-shape = SubResource("s174")
+shape = SubResource("s173")
 metadata/safe07_plan = "wall"
 
 [node name="glass_0_2" type="StaticBody3D" parent="Bodies"]
@@ -5873,18 +5862,7 @@ metadata/fabric = "glass"
 [node name="Box_0195" type="CollisionShape3D" parent="Bodies/glass_0_2"]
 position = Vector3(15.0, 1.345, 33.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s175")
-metadata/safe07_plan = "wall"
-
-[node name="glass_2_0" type="StaticBody3D" parent="Bodies"]
-collision_layer = 1
-collision_mask = 2
-metadata/fabric = "glass"
-
-[node name="Box_0274" type="CollisionShape3D" parent="Bodies/glass_2_0"]
-position = Vector3(42.0, 1.53, 3.71)
-rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s176")
+shape = SubResource("s174")
 metadata/safe07_plan = "wall"
 
 [node name="glass_2_1" type="StaticBody3D" parent="Bodies"]
@@ -5892,14 +5870,14 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "glass"
 
-[node name="Box_0392" type="CollisionShape3D" parent="Bodies/glass_2_1"]
+[node name="Box_0390" type="CollisionShape3D" parent="Bodies/glass_2_1"]
 position = Vector3(49.5, 1.345, 24.0)
-shape = SubResource("s177")
+shape = SubResource("s175")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0394" type="CollisionShape3D" parent="Bodies/glass_2_1"]
+[node name="Box_0392" type="CollisionShape3D" parent="Bodies/glass_2_1"]
 position = Vector3(48.88, 1.415, 27.0)
-shape = SubResource("s178")
+shape = SubResource("s176")
 metadata/safe07_plan = "wall"
 
 [node name="double_1_0" type="StaticBody3D" parent="Bodies"]
@@ -5910,7 +5888,7 @@ metadata/fabric = "double"
 [node name="Box_0217" type="CollisionShape3D" parent="Bodies/double_1_0"]
 position = Vector3(33.086, 0.4585, 4.43)
 rotation = Vector3(-0.0, -1.5708, 0.0)
-shape = SubResource("s179")
+shape = SubResource("s177")
 metadata/safe07_plan = "seat"
 
 [node name="bench_2_0" type="StaticBody3D" parent="Bodies"]
@@ -5921,7 +5899,7 @@ metadata/fabric = "bench"
 [node name="Box_0239" type="CollisionShape3D" parent="Bodies/bench_2_0"]
 position = Vector3(49.723, 0.4585, 11.472)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s180")
+shape = SubResource("s178")
 metadata/safe07_plan = "seat"
 
 [node name="telephone_1_0" type="StaticBody3D" parent="Bodies"]
@@ -5929,157 +5907,157 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "telephone"
 
-[node name="Box_0280" type="CollisionShape3D" parent="Bodies/telephone_1_0"]
+[node name="Box_0278" type="CollisionShape3D" parent="Bodies/telephone_1_0"]
 position = Vector3(32.56727, 1.449, 12.33693)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s181")
+shape = SubResource("s179")
 
-[node name="Box_0283" type="CollisionShape3D" parent="Bodies/telephone_1_0"]
+[node name="Box_0281" type="CollisionShape3D" parent="Bodies/telephone_1_0"]
 position = Vector3(30.33693, 1.449, 14.56727)
 rotation = Vector3(0.0, -1.5708, 0.0)
-shape = SubResource("s181")
+shape = SubResource("s179")
 
 [node name="telephone_1_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "telephone"
 
-[node name="Box_0281" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
+[node name="Box_0279" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
 position = Vector3(30.39656, 1.452, 18.0)
 rotation = Vector3(0.0, -1.5708, 0.0)
-shape = SubResource("s182")
+shape = SubResource("s180")
 
-[node name="Box_0282" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
+[node name="Box_0280" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
 position = Vector3(32.59397, 0.682, 18.0)
 rotation = Vector3(0.0, -1.5708, 0.0)
-shape = SubResource("s183")
+shape = SubResource("s181")
 
-[node name="Box_0284" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
+[node name="Box_0282" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
 position = Vector3(30.33693, 1.449, 21.43273)
 rotation = Vector3(0.0, -1.5708, 0.0)
-shape = SubResource("s181")
+shape = SubResource("s179")
 
-[node name="Box_0287" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
+[node name="Box_0285" type="CollisionShape3D" parent="Bodies/telephone_1_1"]
 position = Vector3(32.56727, 1.449, 23.66307)
-shape = SubResource("s181")
+shape = SubResource("s179")
 
 [node name="telephone_2_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "telephone"
 
-[node name="Box_0278" type="CollisionShape3D" parent="Bodies/telephone_2_0"]
+[node name="Box_0276" type="CollisionShape3D" parent="Bodies/telephone_2_0"]
 position = Vector3(36.0, 0.682, 14.59397)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s183")
+shape = SubResource("s181")
 
-[node name="Box_0279" type="CollisionShape3D" parent="Bodies/telephone_2_0"]
+[node name="Box_0277" type="CollisionShape3D" parent="Bodies/telephone_2_0"]
 position = Vector3(39.43273, 1.449, 12.33693)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s181")
+shape = SubResource("s179")
 
-[node name="Box_0292" type="CollisionShape3D" parent="Bodies/telephone_2_0"]
+[node name="Box_0290" type="CollisionShape3D" parent="Bodies/telephone_2_0"]
 position = Vector3(41.66307, 1.449, 14.56727)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s181")
+shape = SubResource("s179")
 
 [node name="telephone_2_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "telephone"
 
-[node name="Box_0277" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
+[node name="Box_0275" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
 position = Vector3(36.0, 1.453, 18.0)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s184")
-
-[node name="Box_0285" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
-position = Vector3(36.0, 1.452, 23.60344)
 shape = SubResource("s182")
 
-[node name="Box_0286" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
+[node name="Box_0283" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
+position = Vector3(36.0, 1.452, 23.60344)
+shape = SubResource("s180")
+
+[node name="Box_0284" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
 position = Vector3(36.0, 0.682, 21.40603)
-shape = SubResource("s183")
+shape = SubResource("s181")
+
+[node name="Box_0286" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
+position = Vector3(39.43273, 1.449, 23.66307)
+shape = SubResource("s179")
+
+[node name="Box_0287" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
+position = Vector3(41.60344, 1.452, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s180")
 
 [node name="Box_0288" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
-position = Vector3(39.43273, 1.449, 23.66307)
+position = Vector3(39.40603, 0.682, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s181")
 
 [node name="Box_0289" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
-position = Vector3(41.60344, 1.452, 18.0)
-rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s182")
-
-[node name="Box_0290" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
-position = Vector3(39.40603, 0.682, 18.0)
-rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s183")
-
-[node name="Box_0291" type="CollisionShape3D" parent="Bodies/telephone_2_1"]
 position = Vector3(41.66307, 1.449, 21.43273)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s181")
+shape = SubResource("s179")
 
 [node name="phone_2_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "phone"
 
-[node name="Box_0347" type="CollisionShape3D" parent="Bodies/phone_2_2"]
+[node name="Box_0345" type="CollisionShape3D" parent="Bodies/phone_2_2"]
 position = Vector3(40.811, 1.318, 31.998)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s185")
+shape = SubResource("s183")
 
 [node name="duct_2_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "duct"
 
-[node name="Box_0356" type="CollisionShape3D" parent="Bodies/duct_2_1"]
+[node name="Box_0354" type="CollisionShape3D" parent="Bodies/duct_2_1"]
 position = Vector3(49.833, 1.941, 29.754)
 rotation = Vector3(-0.0, -3.14159, 0.0)
-shape = SubResource("s186")
+shape = SubResource("s184")
 
 [node name="pipe_3_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "pipe"
 
-[node name="Box_0442" type="CollisionShape3D" parent="Bodies/pipe_3_1"]
+[node name="Box_0440" type="CollisionShape3D" parent="Bodies/pipe_3_1"]
 position = Vector3(61.069, 0.821, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
-shape = SubResource("s187")
+shape = SubResource("s185")
 
 [node name="pipe_3_2" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "pipe"
 
-[node name="Box_0498" type="CollisionShape3D" parent="Bodies/pipe_3_2"]
+[node name="Box_0496" type="CollisionShape3D" parent="Bodies/pipe_3_2"]
 position = Vector3(61.057, 1.386, 33.0)
-shape = SubResource("s188")
+shape = SubResource("s186")
+
+[node name="Box_0497" type="CollisionShape3D" parent="Bodies/pipe_3_2"]
+position = Vector3(67.943, 1.386, 33.0)
+shape = SubResource("s186")
+
+[node name="Box_0498" type="CollisionShape3D" parent="Bodies/pipe_3_2"]
+position = Vector3(62.921, 1.459, 38.649)
+shape = SubResource("s187")
 
 [node name="Box_0499" type="CollisionShape3D" parent="Bodies/pipe_3_2"]
-position = Vector3(67.943, 1.386, 33.0)
-shape = SubResource("s188")
-
-[node name="Box_0500" type="CollisionShape3D" parent="Bodies/pipe_3_2"]
-position = Vector3(62.921, 1.459, 38.649)
-shape = SubResource("s189")
-
-[node name="Box_0501" type="CollisionShape3D" parent="Bodies/pipe_3_2"]
 position = Vector3(66.079, 1.459, 38.649)
-shape = SubResource("s189")
+shape = SubResource("s187")
 
 [node name="pipe_4_1" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
 collision_mask = 2
 metadata/fabric = "pipe"
 
-[node name="Box_0455" type="CollisionShape3D" parent="Bodies/pipe_4_1"]
+[node name="Box_0453" type="CollisionShape3D" parent="Bodies/pipe_4_1"]
 position = Vector3(82.931, 0.821, 18.0)
 rotation = Vector3(-0.0, -1.5708, 0.0)
-shape = SubResource("s187")
+shape = SubResource("s185")
 
 [node name="Doors" type="Node3D" parent="."]
 
@@ -6102,7 +6080,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_00/Leaf_0"]
 position = Vector3(0.3995, 1.195, 0)
-shape = SubResource("s190")
+shape = SubResource("s188")
 
 [node name="Panel" parent="Doors/door_b3_00/Leaf_0" instance=ExtResource("p80")]
 position = Vector3(0.3995, 0.0, 0.0)
@@ -6118,7 +6096,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_00/Leaf_1"]
 position = Vector3(-0.3995, 1.195, 0)
-shape = SubResource("s190")
+shape = SubResource("s188")
 
 [node name="Panel" parent="Doors/door_b3_00/Leaf_1" instance=ExtResource("p80")]
 position = Vector3(-0.3995, 0.0, 0.0)
@@ -6134,7 +6112,7 @@ metadata/interaction = "door_b3_00"
 metadata/caption = "W 西梯"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_00/Interaction"]
-shape = SubResource("s191")
+shape = SubResource("s189")
 
 [node name="door_b3_01" type="Node3D" parent="Doors"]
 position = Vector3(9, 0, 9)
@@ -6155,7 +6133,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_01/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s192")
+shape = SubResource("s190")
 
 [node name="Panel" parent="Doors/door_b3_01/Leaf_0" instance=ExtResource("p81")]
 scale = Vector3(0.934, 1.0, 1.0)
@@ -6170,7 +6148,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_01/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s192")
+shape = SubResource("s190")
 
 [node name="Panel" parent="Doors/door_b3_01/Leaf_1" instance=ExtResource("p81")]
 rotation = Vector3(0, 3.14159, 0)
@@ -6185,7 +6163,7 @@ metadata/interaction = "door_b3_01"
 metadata/caption = "F1"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_01/Interaction"]
-shape = SubResource("s193")
+shape = SubResource("s191")
 
 [node name="door_survey" type="Node3D" parent="Doors"]
 position = Vector3(15, 0, 9)
@@ -6206,7 +6184,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_survey/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s192")
+shape = SubResource("s190")
 
 [node name="Panel" parent="Doors/door_survey/Leaf_0" instance=ExtResource("p82")]
 scale = Vector3(0.934, 1.0, 1.0)
@@ -6221,7 +6199,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_survey/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s192")
+shape = SubResource("s190")
 
 [node name="Panel" parent="Doors/door_survey/Leaf_1" instance=ExtResource("p82")]
 rotation = Vector3(0, 3.14159, 0)
@@ -6236,7 +6214,7 @@ metadata/interaction = "door_survey"
 metadata/caption = "检修封板"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_survey/Interaction"]
-shape = SubResource("s193")
+shape = SubResource("s191")
 
 [node name="door_b3_06" type="Node3D" parent="Doors"]
 position = Vector3(21, 0, 9)
@@ -6257,7 +6235,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_06/Leaf_0"]
 position = Vector3(0.689, 1.195, 0)
-shape = SubResource("s194")
+shape = SubResource("s192")
 
 [node name="Panel" parent="Doors/door_b3_06/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.689, 0.0, 0.0)
@@ -6272,7 +6250,7 @@ metadata/interaction = "door_b3_06"
 metadata/caption = "进线间"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_06/Interaction"]
-shape = SubResource("s195")
+shape = SubResource("s193")
 
 [node name="door_supply" type="Node3D" parent="Doors"]
 position = Vector3(7.5, 0, 12)
@@ -6293,7 +6271,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_supply/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s196")
+shape = SubResource("s194")
 
 [node name="Panel" parent="Doors/door_supply/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.134, 1.0, 1.0)
@@ -6308,7 +6286,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_supply/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s196")
+shape = SubResource("s194")
 
 [node name="Panel" parent="Doors/door_supply/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -6323,7 +6301,7 @@ metadata/interaction = "door_supply"
 metadata/caption = "设备仓"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_supply/Interaction"]
-shape = SubResource("s197")
+shape = SubResource("s195")
 
 [node name="door_b3_10" type="Node3D" parent="Doors"]
 position = Vector3(5.25, 0, 19.5)
@@ -6344,7 +6322,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_10/Leaf_0"]
 position = Vector3(0.362, 1.195, 0)
-shape = SubResource("s198")
+shape = SubResource("s196")
 
 [node name="Panel" parent="Doors/door_b3_10/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.362, 0.0, 0.0)
@@ -6360,7 +6338,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_10/Leaf_1"]
 position = Vector3(-0.362, 1.195, 0)
-shape = SubResource("s198")
+shape = SubResource("s196")
 
 [node name="Panel" parent="Doors/door_b3_10/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.362, 0.0, 0.0)
@@ -6376,7 +6354,7 @@ metadata/interaction = "door_b3_10"
 metadata/caption = "设备仓"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_10/Interaction"]
-shape = SubResource("s199")
+shape = SubResource("s197")
 
 [node name="door_supply_back" type="Node3D" parent="Doors"]
 position = Vector3(10.5, 0, 16.8)
@@ -6398,7 +6376,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_supply_back/Leaf_0"]
 position = Vector3(0.4245, 1.195, 0)
-shape = SubResource("s200")
+shape = SubResource("s198")
 
 [node name="Panel" parent="Doors/door_supply_back/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.4245, 0.0, 0.0)
@@ -6414,7 +6392,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_supply_back/Leaf_1"]
 position = Vector3(-0.4245, 1.195, 0)
-shape = SubResource("s200")
+shape = SubResource("s198")
 
 [node name="Panel" parent="Doors/door_supply_back/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.4245, 0.0, 0.0)
@@ -6430,7 +6408,7 @@ metadata/interaction = "door_supply_back"
 metadata/caption = "设备仓"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_supply_back/Interaction"]
-shape = SubResource("s201")
+shape = SubResource("s199")
 
 [node name="door_power_service" type="Node3D" parent="Doors"]
 position = Vector3(13.5, 0, 15)
@@ -6452,7 +6430,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_power_service/Leaf_0"]
 position = Vector3(0.412, 1.195, 0)
-shape = SubResource("s202")
+shape = SubResource("s200")
 
 [node name="Panel" parent="Doors/door_power_service/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.412, 0.0, 0.0)
@@ -6468,7 +6446,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_power_service/Leaf_1"]
 position = Vector3(-0.412, 1.195, 0)
-shape = SubResource("s202")
+shape = SubResource("s200")
 
 [node name="Panel" parent="Doors/door_power_service/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.412, 0.0, 0.0)
@@ -6484,7 +6462,7 @@ metadata/interaction = "door_power_service"
 metadata/caption = "电气廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_power_service/Interaction"]
-shape = SubResource("s203")
+shape = SubResource("s201")
 
 [node name="door_power" type="Node3D" parent="Doors"]
 position = Vector3(13.5, 0, 21)
@@ -6506,7 +6484,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_power/Leaf_0"]
 position = Vector3(0.3995, 1.195, 0)
-shape = SubResource("s190")
+shape = SubResource("s188")
 
 [node name="Panel" parent="Doors/door_power/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.3995, 0.0, 0.0)
@@ -6522,7 +6500,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_power/Leaf_1"]
 position = Vector3(-0.3995, 1.195, 0)
-shape = SubResource("s190")
+shape = SubResource("s188")
 
 [node name="Panel" parent="Doors/door_power/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.3995, 0.0, 0.0)
@@ -6538,7 +6516,7 @@ metadata/interaction = "door_power"
 metadata/caption = "电气廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_power/Interaction"]
-shape = SubResource("s191")
+shape = SubResource("s189")
 
 [node name="door_b3_14" type="Node3D" parent="Doors"]
 position = Vector3(19, 0, 12)
@@ -6559,7 +6537,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_14/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s204")
+shape = SubResource("s202")
 
 [node name="Panel" parent="Doors/door_b3_14/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(0.864, 1.0, 1.0)
@@ -6574,7 +6552,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_14/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s204")
+shape = SubResource("s202")
 
 [node name="Panel" parent="Doors/door_b3_14/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -6589,7 +6567,7 @@ metadata/interaction = "door_b3_14"
 metadata/caption = "电气授权"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_14/Interaction"]
-shape = SubResource("s205")
+shape = SubResource("s203")
 
 [node name="door_power_south" type="Node3D" parent="Doors"]
 position = Vector3(19, 0, 24)
@@ -6610,7 +6588,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_power_south/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s206")
+shape = SubResource("s204")
 
 [node name="Panel" parent="Doors/door_power_south/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(0.924, 1.0, 1.0)
@@ -6625,7 +6603,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_power_south/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s206")
+shape = SubResource("s204")
 
 [node name="Panel" parent="Doors/door_power_south/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -6640,7 +6618,7 @@ metadata/interaction = "door_power_south"
 metadata/caption = "电气授权"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_power_south/Interaction"]
-shape = SubResource("s207")
+shape = SubResource("s205")
 
 [node name="door_b3_16" type="Node3D" parent="Doors"]
 position = Vector3(8, 0, 27)
@@ -6661,7 +6639,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_16/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s208")
+shape = SubResource("s206")
 
 [node name="Panel" parent="Doors/door_b3_16/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.364, 1.0, 1.0)
@@ -6676,7 +6654,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_16/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s208")
+shape = SubResource("s206")
 
 [node name="Panel" parent="Doors/door_b3_16/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -6691,7 +6669,7 @@ metadata/interaction = "door_b3_16"
 metadata/caption = "装卸廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_16/Interaction"]
-shape = SubResource("s209")
+shape = SubResource("s207")
 
 [node name="door_b3_17" type="Node3D" parent="Doors"]
 position = Vector3(18, 0, 27)
@@ -6712,7 +6690,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_17/Leaf_0"]
 position = Vector3(0.689, 1.195, 0)
-shape = SubResource("s194")
+shape = SubResource("s192")
 
 [node name="Panel" parent="Doors/door_b3_17/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.689, 0.0, 0.0)
@@ -6727,7 +6705,7 @@ metadata/interaction = "door_b3_17"
 metadata/caption = "装卸廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_17/Interaction"]
-shape = SubResource("s195")
+shape = SubResource("s193")
 
 [node name="door_b3_03" type="Node3D" parent="Doors"]
 position = Vector3(39, 0, 9)
@@ -6748,7 +6726,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_03/Leaf_0"]
 position = Vector3(0.4495, 1.195, 0)
-shape = SubResource("s210")
+shape = SubResource("s208")
 
 [node name="Panel" parent="Doors/door_b3_03/Leaf_0" instance=ExtResource("p80")]
 position = Vector3(0.4495, 0.0, 0.0)
@@ -6764,7 +6742,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_03/Leaf_1"]
 position = Vector3(-0.4495, 1.195, 0)
-shape = SubResource("s210")
+shape = SubResource("s208")
 
 [node name="Panel" parent="Doors/door_b3_03/Leaf_1" instance=ExtResource("p80")]
 position = Vector3(-0.4495, 0.0, 0.0)
@@ -6780,7 +6758,7 @@ metadata/interaction = "door_b3_03"
 metadata/caption = "C 梯"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_03/Interaction"]
-shape = SubResource("s211")
+shape = SubResource("s209")
 
 [node name="door_b3_04" type="Node3D" parent="Doors"]
 position = Vector3(45, 0, 9)
@@ -6801,7 +6779,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_04/Leaf_0"]
 position = Vector3(0.4495, 1.195, 0)
-shape = SubResource("s210")
+shape = SubResource("s208")
 
 [node name="Panel" parent="Doors/door_b3_04/Leaf_0" instance=ExtResource("p80")]
 position = Vector3(0.4495, 0.0, 0.0)
@@ -6817,7 +6795,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_04/Leaf_1"]
 position = Vector3(-0.4495, 1.195, 0)
-shape = SubResource("s210")
+shape = SubResource("s208")
 
 [node name="Panel" parent="Doors/door_b3_04/Leaf_1" instance=ExtResource("p80")]
 position = Vector3(-0.4495, 0.0, 0.0)
@@ -6833,7 +6811,7 @@ metadata/interaction = "door_b3_04"
 metadata/caption = "D 梯"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_04/Interaction"]
-shape = SubResource("s211")
+shape = SubResource("s209")
 
 [node name="door_b3_23" type="Node3D" parent="Doors"]
 position = Vector3(33, 0, 9)
@@ -6854,7 +6832,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_23/Leaf_0"]
 position = Vector3(0.689, 1.195, 0)
-shape = SubResource("s194")
+shape = SubResource("s192")
 
 [node name="Panel" parent="Doors/door_b3_23/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.689, 0.0, 0.0)
@@ -6869,7 +6847,7 @@ metadata/interaction = "door_b3_23"
 metadata/caption = "维修更衣"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_23/Interaction"]
-shape = SubResource("s195")
+shape = SubResource("s193")
 
 [node name="door_b3_24" type="Node3D" parent="Doors"]
 position = Vector3(51, 0, 9)
@@ -6890,7 +6868,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_24/Leaf_0"]
 position = Vector3(0.634, 1.195, 0)
-shape = SubResource("s212")
+shape = SubResource("s210")
 
 [node name="Panel" parent="Doors/door_b3_24/Leaf_0" instance=ExtResource("p84")]
 position = Vector3(0.634, 0.0, 0.0)
@@ -6905,7 +6883,7 @@ metadata/interaction = "door_b3_24"
 metadata/caption = "卫生间"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_24/Interaction"]
-shape = SubResource("s213")
+shape = SubResource("s211")
 
 [node name="door_b3_25" type="Node3D" parent="Doors"]
 position = Vector3(36, 0, 12)
@@ -6926,7 +6904,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_25/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s214")
+shape = SubResource("s212")
 
 [node name="Panel" parent="Doors/door_b3_25/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.064, 1.0, 1.0)
@@ -6941,7 +6919,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_25/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s214")
+shape = SubResource("s212")
 
 [node name="Panel" parent="Doors/door_b3_25/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -6956,7 +6934,7 @@ metadata/interaction = "door_b3_25"
 metadata/caption = "值守"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_25/Interaction"]
-shape = SubResource("s215")
+shape = SubResource("s213")
 
 [node name="door_b3_28" type="Node3D" parent="Doors"]
 position = Vector3(45, 0, 16.85)
@@ -6978,7 +6956,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_28/Leaf_0"]
 position = Vector3(0.669, 1.195, 0)
-shape = SubResource("s216")
+shape = SubResource("s214")
 
 [node name="Panel" parent="Doors/door_b3_28/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.669, 0.0, 0.0)
@@ -6993,7 +6971,7 @@ metadata/interaction = "door_b3_28"
 metadata/caption = "运行控制室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_28/Interaction"]
-shape = SubResource("s217")
+shape = SubResource("s215")
 
 [node name="door_b3_29" type="Node3D" parent="Doors"]
 position = Vector3(36, 0, 27)
@@ -7014,7 +6992,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_29/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s218")
+shape = SubResource("s216")
 
 [node name="Panel" parent="Doors/door_b3_29/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.024, 1.0, 1.0)
@@ -7029,7 +7007,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_29/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s218")
+shape = SubResource("s216")
 
 [node name="Panel" parent="Doors/door_b3_29/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7044,7 +7022,7 @@ metadata/interaction = "door_b3_29"
 metadata/caption = "通风机房"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_29/Interaction"]
-shape = SubResource("s219")
+shape = SubResource("s217")
 
 [node name="door_b3_30" type="Node3D" parent="Doors"]
 position = Vector3(42, 0, 27)
@@ -7066,7 +7044,7 @@ metadata/fold = 1
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_30/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s220")
+shape = SubResource("s218")
 
 [node name="Panel" parent="Doors/door_b3_30/Leaf_0" instance=ExtResource("p85")]
 scale = Vector3(0.5845, 1.0, 1.0)
@@ -7082,7 +7060,7 @@ metadata/fold = 1
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_30/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s220")
+shape = SubResource("s218")
 
 [node name="Panel" parent="Doors/door_b3_30/Leaf_1" instance=ExtResource("p85")]
 scale = Vector3(0.5845, 1.0, 1.0)
@@ -7098,7 +7076,7 @@ metadata/fold = 1
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_30/Leaf_2"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s220")
+shape = SubResource("s218")
 
 [node name="Panel" parent="Doors/door_b3_30/Leaf_2" instance=ExtResource("p85")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7115,7 +7093,7 @@ metadata/fold = 1
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_30/Leaf_3"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s220")
+shape = SubResource("s218")
 
 [node name="Panel" parent="Doors/door_b3_30/Leaf_3" instance=ExtResource("p85")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7130,7 +7108,7 @@ metadata/interaction = "door_b3_30"
 metadata/caption = "备用出口"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_30/Interaction"]
-shape = SubResource("s221")
+shape = SubResource("s219")
 
 [node name="door_b3_32" type="Node3D" parent="Doors"]
 position = Vector3(43.5, 0, 32)
@@ -7152,7 +7130,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_32/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s222")
+shape = SubResource("s220")
 
 [node name="Panel" parent="Doors/door_b3_32/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(0.674, 1.0, 1.0)
@@ -7167,7 +7145,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_32/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s222")
+shape = SubResource("s220")
 
 [node name="Panel" parent="Doors/door_b3_32/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7182,7 +7160,7 @@ metadata/interaction = "door_b3_32"
 metadata/caption = "封闭"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_32/Interaction"]
-shape = SubResource("s223")
+shape = SubResource("s221")
 
 [node name="door_b3_02" type="Node3D" parent="Doors"]
 position = Vector3(81, 0, 9)
@@ -7203,7 +7181,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_02/Leaf_0"]
 position = Vector3(0.422, 1.195, 0)
-shape = SubResource("s224")
+shape = SubResource("s222")
 
 [node name="Panel" parent="Doors/door_b3_02/Leaf_0" instance=ExtResource("p80")]
 position = Vector3(0.422, 0.0, 0.0)
@@ -7219,7 +7197,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_02/Leaf_1"]
 position = Vector3(-0.422, 1.195, 0)
-shape = SubResource("s224")
+shape = SubResource("s222")
 
 [node name="Panel" parent="Doors/door_b3_02/Leaf_1" instance=ExtResource("p80")]
 position = Vector3(-0.422, 0.0, 0.0)
@@ -7235,7 +7213,7 @@ metadata/interaction = "door_b3_02"
 metadata/caption = "A 主梯"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_02/Interaction"]
-shape = SubResource("s225")
+shape = SubResource("s223")
 
 [node name="door_b3_37" type="Node3D" parent="Doors"]
 position = Vector3(66, 0, 9)
@@ -7256,7 +7234,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_37/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s210")
+shape = SubResource("s208")
 
 [node name="Panel" parent="Doors/door_b3_37/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(0.899, 1.0, 1.0)
@@ -7271,7 +7249,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_37/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s210")
+shape = SubResource("s208")
 
 [node name="Panel" parent="Doors/door_b3_37/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7286,7 +7264,7 @@ metadata/interaction = "door_b3_37"
 metadata/caption = "净水机房"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_37/Interaction"]
-shape = SubResource("s211")
+shape = SubResource("s209")
 
 [node name="door_pump" type="Node3D" parent="Doors"]
 position = Vector3(65.25, 0, 12)
@@ -7307,7 +7285,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_pump/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_pump/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.174, 1.0, 1.0)
@@ -7322,7 +7300,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_pump/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_pump/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7337,7 +7315,7 @@ metadata/interaction = "door_pump"
 metadata/caption = "进水泵房"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_pump/Interaction"]
-shape = SubResource("s227")
+shape = SubResource("s225")
 
 [node name="door_pump_east" type="Node3D" parent="Doors"]
 position = Vector3(78.75, 0, 12)
@@ -7358,7 +7336,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_pump_east/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_pump_east/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.174, 1.0, 1.0)
@@ -7373,7 +7351,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_pump_east/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_pump_east/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7388,7 +7366,7 @@ metadata/interaction = "door_pump_east"
 metadata/caption = "回流机组"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_pump_east/Interaction"]
-shape = SubResource("s227")
+shape = SubResource("s225")
 
 [node name="door_b3_44" type="Node3D" parent="Doors"]
 position = Vector3(70.5, 0, 18)
@@ -7410,7 +7388,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_44/Leaf_0"]
 position = Vector3(0.4095, 1.195, 0)
-shape = SubResource("s228")
+shape = SubResource("s226")
 
 [node name="Panel" parent="Doors/door_b3_44/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.4095, 0.0, 0.0)
@@ -7426,7 +7404,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_44/Leaf_1"]
 position = Vector3(-0.4095, 1.195, 0)
-shape = SubResource("s228")
+shape = SubResource("s226")
 
 [node name="Panel" parent="Doors/door_b3_44/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.4095, 0.0, 0.0)
@@ -7442,7 +7420,7 @@ metadata/interaction = "door_b3_44"
 metadata/caption = "进水泵房"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_44/Interaction"]
-shape = SubResource("s229")
+shape = SubResource("s227")
 
 [node name="door_b3_45" type="Node3D" parent="Doors"]
 position = Vector3(73.5, 0, 18)
@@ -7464,7 +7442,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_45/Leaf_0"]
 position = Vector3(0.4095, 1.195, 0)
-shape = SubResource("s228")
+shape = SubResource("s226")
 
 [node name="Panel" parent="Doors/door_b3_45/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.4095, 0.0, 0.0)
@@ -7480,7 +7458,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_45/Leaf_1"]
 position = Vector3(-0.4095, 1.195, 0)
-shape = SubResource("s228")
+shape = SubResource("s226")
 
 [node name="Panel" parent="Doors/door_b3_45/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.4095, 0.0, 0.0)
@@ -7496,7 +7474,7 @@ metadata/interaction = "door_b3_45"
 metadata/caption = "回流机组"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_45/Interaction"]
-shape = SubResource("s229")
+shape = SubResource("s227")
 
 [node name="door_pump_south" type="Node3D" parent="Doors"]
 position = Vector3(65.25, 0, 24)
@@ -7517,7 +7495,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_pump_south/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_pump_south/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.174, 1.0, 1.0)
@@ -7532,7 +7510,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_pump_south/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_pump_south/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7547,7 +7525,7 @@ metadata/interaction = "door_pump_south"
 metadata/caption = "进水泵房"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_pump_south/Interaction"]
-shape = SubResource("s227")
+shape = SubResource("s225")
 
 [node name="door_b3_43" type="Node3D" parent="Doors"]
 position = Vector3(78.75, 0, 24)
@@ -7568,7 +7546,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_43/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_b3_43/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(1.174, 1.0, 1.0)
@@ -7583,7 +7561,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_43/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s226")
+shape = SubResource("s224")
 
 [node name="Panel" parent="Doors/door_b3_43/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
@@ -7598,7 +7576,7 @@ metadata/interaction = "door_b3_43"
 metadata/caption = "回流机组"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_43/Interaction"]
-shape = SubResource("s227")
+shape = SubResource("s225")
 
 [node name="door_b3_46" type="Node3D" parent="Doors"]
 position = Vector3(64.5, 0, 27)
@@ -7619,7 +7597,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_46/Leaf_0"]
 position = Vector3(0.40075, 1.195, 0)
-shape = SubResource("s230")
+shape = SubResource("s228")
 
 [node name="Panel" parent="Doors/door_b3_46/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.40075, 0.0, 0.0)
@@ -7635,7 +7613,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_46/Leaf_1"]
 position = Vector3(-0.40075, 1.195, 0)
-shape = SubResource("s230")
+shape = SubResource("s228")
 
 [node name="Panel" parent="Doors/door_b3_46/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.40075, 0.0, 0.0)
@@ -7651,7 +7629,7 @@ metadata/interaction = "door_b3_46"
 metadata/caption = "旁路泄压"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_46/Interaction"]
-shape = SubResource("s231")
+shape = SubResource("s229")
 
 [node name="door_b3_47" type="Node3D" parent="Doors"]
 position = Vector3(73.5, 0, 27)
@@ -7672,7 +7650,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_47/Leaf_0"]
 position = Vector3(0.492, 1.195, 0)
-shape = SubResource("s232")
+shape = SubResource("s230")
 
 [node name="Panel" parent="Doors/door_b3_47/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.492, 0.0, 0.0)
@@ -7688,7 +7666,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_47/Leaf_1"]
 position = Vector3(-0.492, 1.195, 0)
-shape = SubResource("s232")
+shape = SubResource("s230")
 
 [node name="Panel" parent="Doors/door_b3_47/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.492, 0.0, 0.0)
@@ -7704,7 +7682,7 @@ metadata/interaction = "door_b3_47"
 metadata/caption = "机修间"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_47/Interaction"]
-shape = SubResource("s233")
+shape = SubResource("s231")
 
 [node name="door_b3_48" type="Node3D" parent="Doors"]
 position = Vector3(81, 0, 27)
@@ -7725,7 +7703,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_48/Leaf_0"]
 position = Vector3(0.3855, 1.195, 0)
-shape = SubResource("s234")
+shape = SubResource("s232")
 
 [node name="Panel" parent="Doors/door_b3_48/Leaf_0" instance=ExtResource("p83")]
 position = Vector3(0.3855, 0.0, 0.0)
@@ -7741,7 +7719,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_48/Leaf_1"]
 position = Vector3(-0.3855, 1.195, 0)
-shape = SubResource("s234")
+shape = SubResource("s232")
 
 [node name="Panel" parent="Doors/door_b3_48/Leaf_1" instance=ExtResource("p83")]
 position = Vector3(-0.3855, 0.0, 0.0)
@@ -7757,7 +7735,7 @@ metadata/interaction = "door_b3_48"
 metadata/caption = "检修前室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_48/Interaction"]
-shape = SubResource("s235")
+shape = SubResource("s233")
 
 [node name="door_b3_49" type="Node3D" parent="Doors"]
 position = Vector3(81, 0, 30)
@@ -7778,7 +7756,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_49/Leaf_0"]
 position = Vector3(0.3975, 1.195, 0)
-shape = SubResource("s236")
+shape = SubResource("s234")
 
 [node name="Panel" parent="Doors/door_b3_49/Leaf_0" instance=ExtResource("p80")]
 position = Vector3(0.3975, 0.0, 0.0)
@@ -7794,7 +7772,7 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b3_49/Leaf_1"]
 position = Vector3(-0.3975, 1.195, 0)
-shape = SubResource("s236")
+shape = SubResource("s234")
 
 [node name="Panel" parent="Doors/door_b3_49/Leaf_1" instance=ExtResource("p80")]
 position = Vector3(-0.3975, 0.0, 0.0)
@@ -7810,7 +7788,7 @@ metadata/interaction = "door_b3_49"
 metadata/caption = "检修前室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b3_49/Interaction"]
-shape = SubResource("s237")
+shape = SubResource("s235")
 
 [node name="Targets" type="Node3D" parent="."]
 
@@ -7824,7 +7802,7 @@ metadata/interaction = "supply_6"
 metadata/caption = "保险丝箱 · 按住 E 领取"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/supply_6"]
-shape = SubResource("s238")
+shape = SubResource("s236")
 
 [node name="order_console_4" type="Area3D" parent="Targets"]
 position = Vector3(0.368, 1.585, 18.843)
@@ -7836,7 +7814,7 @@ metadata/interaction = "order_console_4"
 metadata/caption = "检修端 / 物资通风"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/order_console_4"]
-shape = SubResource("s239")
+shape = SubResource("s237")
 
 [node name="order_note_4" type="Area3D" parent="Targets"]
 position = Vector3(0.237, 1.638, 18.258)
@@ -7848,7 +7826,7 @@ metadata/interaction = "order_note_4"
 metadata/caption = "检修记录 / 物资通风"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/order_note_4"]
-shape = SubResource("s240")
+shape = SubResource("s238")
 
 [node name="hide_supply" type="Area3D" parent="Targets"]
 position = Vector3(9.556, 1.17, 18.101)
@@ -7860,7 +7838,7 @@ metadata/interaction = "hide_supply"
 metadata/caption = "更衣柜 · 躲藏 / 离开"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/hide_supply"]
-shape = SubResource("s241")
+shape = SubResource("s239")
 
 [node name="supply_4" type="Area3D" parent="Targets"]
 position = Vector3(8.402, 0.898, 20.189)
@@ -7871,7 +7849,7 @@ metadata/interaction = "supply_4"
 metadata/caption = "物资箱 · 按住 E 搜索"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/supply_4"]
-shape = SubResource("s238")
+shape = SubResource("s236")
 
 [node name="supply_9" type="Area3D" parent="Targets"]
 position = Vector3(16.256, 1.153, 23.356)
@@ -7883,7 +7861,7 @@ metadata/interaction = "supply_9"
 metadata/caption = "保险丝箱 · 按住 E 领取"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/supply_9"]
-shape = SubResource("s238")
+shape = SubResource("s236")
 
 [node name="power" type="Area3D" parent="Targets"]
 position = Vector3(23.507, 1.446, 21.327)
@@ -7895,7 +7873,7 @@ metadata/interaction = "power"
 metadata/caption = "配电盘 · 校准回路"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/power"]
-shape = SubResource("s242")
+shape = SubResource("s240")
 
 [node name="supply_3" type="Area3D" parent="Targets"]
 position = Vector3(13.908, 0.898, 35.512)
@@ -7907,7 +7885,7 @@ metadata/interaction = "supply_3"
 metadata/caption = "物资箱 · 按住 E 搜索"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/supply_3"]
-shape = SubResource("s238")
+shape = SubResource("s236")
 
 [node name="valve" type="Area3D" parent="Targets"]
 position = Vector3(76.268, 1.429, 23.703)
@@ -7919,7 +7897,7 @@ metadata/interaction = "valve"
 metadata/caption = "冷却阀 · 按住 E 排障"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/valve"]
-shape = SubResource("s243")
+shape = SubResource("s241")
 
 [node name="order_console_0" type="Area3D" parent="Targets"]
 position = Vector3(75.932, 1.585, 12.368)
@@ -7930,7 +7908,7 @@ metadata/interaction = "order_console_0"
 metadata/caption = "检修端 / 旁路信号"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/order_console_0"]
-shape = SubResource("s239")
+shape = SubResource("s237")
 
 [node name="order_note_0" type="Area3D" parent="Targets"]
 position = Vector3(76.517, 1.638, 12.237)
@@ -7941,7 +7919,7 @@ metadata/interaction = "order_note_0"
 metadata/caption = "检修记录 / 旁路信号"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/order_note_0"]
-shape = SubResource("s240")
+shape = SubResource("s238")
 
 [node name="relay_pump" type="Area3D" parent="Targets"]
 position = Vector3(64.516, 1.477, 38.703)
@@ -7953,7 +7931,7 @@ metadata/interaction = "relay_pump"
 metadata/caption = "水务旁路 · 按住 E 重启"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/relay_pump"]
-shape = SubResource("s243")
+shape = SubResource("s241")
 
 [node name="hide_pump" type="Area3D" parent="Targets"]
 position = Vector3(70.069, 1.17, 37.634)
@@ -7965,7 +7943,7 @@ metadata/interaction = "hide_pump"
 metadata/caption = "更衣柜 · 躲藏 / 离开"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/hide_pump"]
-shape = SubResource("s241")
+shape = SubResource("s239")
 
 [node name="supply_7" type="Area3D" parent="Targets"]
 position = Vector3(71.813, 0.898, 38.342)
@@ -7977,7 +7955,7 @@ metadata/interaction = "supply_7"
 metadata/caption = "物资箱 · 按住 E 搜索"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/supply_7"]
-shape = SubResource("s238")
+shape = SubResource("s236")
 
 [node name="tape_4" type="Area3D" parent="Targets"]
 position = Vector3(75.918, 0.96, 29.682)
@@ -7989,7 +7967,7 @@ metadata/interaction = "tape_4"
 metadata/caption = "原始录音 · 按住 E 封存"
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/tape_4"]
-shape = SubResource("s244")
+shape = SubResource("s242")
 
 [node name="Mounts" type="Node3D" parent="."]
 

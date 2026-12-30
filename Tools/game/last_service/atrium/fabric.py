@@ -1,7 +1,7 @@
 """Interior section: finished planes are built on each side of the SAME structural wall."""
 from math import pi, ceil, sqrt, exp, floor, sin, cos
 from shop import at, box, grid, line, panel, paving, press, rod, ring, lathe, tint, dye, stock, Q, BOTH, O
-from drawing import H, SPIRALS, LIFTS, portions, merged, wall_frame, PNEUMATIC
+from drawing import H, RISE, SPIRALS, LIFTS, portions, merged, wall_frame, PNEUMATIC
 from plates import sign, NAMES
 
 # Skirt, base course, upper plaster, rail, floor transfer, floor base.
@@ -203,6 +203,17 @@ def window(dwg,g):
     frame={'B1':'1b2d47','B2':'546781','B3':'3f4447','B4':'442521','P':'514645'}[dwg.code]
     lo=.91; top=2.69
     with at(g.pos,(0,g.yaw,0)):
+        if set(pair)=={'C 梯','D 梯'}:
+            # One continuous fire screen through the slab. The spandrel in a
+            # conventional pair of storey windows hides the ENTIRE half-landing.
+            if dwg.depth==3:return
+            assert dwg.depth==2
+            lintel(dwg,w,2.977,frame)
+            box('Alloy',frame,(0,-RISE+.21,0),(w,.42,.216))
+            for lo,hi in [(-RISE+.42,-1.611),(-1.59,.687),(.705,2.977)]:
+                pane(w,lo,hi,1,frame,3)
+            dwg.solid((0,(2.977-RISE)*.5,0),(w,2.977+RISE,.211),'glass')
+            return
         if '后厨' in pair: return  # Independent pass with recess for the soup rail.
         if g.kind=='wicket':
             wicket(dwg,g,frame)

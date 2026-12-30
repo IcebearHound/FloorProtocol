@@ -112,14 +112,14 @@ class Scene:
         if self.dwg.code=='P' and not key.startswith('safe_room_'):return
         self.area(key,root,(0,1.217,0),(dr['width']+.115,2.422,.961 if dr['kind']=='pneumatic' else .573),dr['label'],0)
 
-    def write(self):
+    def write(self,loop=False):
         d=self.dwg
         self.ext.append('[ext_resource type="Script" path="res://scripts/campaign/section_sheet.gd" id="sheet"]')
         self.make(d.code,'')
         self.put('script','ExtResource("sheet")')
         self.meta(sheet=d.code)
         self.put('metadata/survey_offset',vec((-d.ox,d.y,-d.oz)))
-        cells,crossings=survey(d)
+        cells,crossings=([],[]) if loop else survey(d)
         if cells:
             for name,items in [('steps',cells),('crossings',crossings)]:
                 self.put('metadata/'+name,'PackedInt32Array('+','.join(map(str,items))+')')
@@ -135,19 +135,25 @@ class Scene:
         for i,(model,p,rot,scale,label,reach) in enumerate(d.pieces):
             self.make(label or '%s_%04d'%(model,i),'Details',p,rot,model=model,scale=scale)
             if reach: self.meta(reach=reach)
-        self.make('Bodies')
-        tags=defaultdict(list)
-        for i,(kind,p,size,rot) in enumerate(d.solids): tags[kind].append((i,p,size,rot))
-        for kind,rows in tags.items():
-            # Break long runs into regional bodies. Keeps physics queries local and
-            # prevents whole-floor broadphase tests on every moving foot.
-            buckets=defaultdict(list)
-            for i,p,size,rot in rows: buckets[(int(p[0]//18),int(p[2]//15))].append((i,p,size,rot))
-            for (u,v),subset in sorted(buckets.items()):
-                host=self.make(f'{kind}_{u}_{v}','Bodies',kind='StaticBody3D')
-                self.put('collision_layer',1); self.put('collision_mask',2)
-                self.meta(fabric=kind)
-                for i,p,size,rot in subset:self.solid('Box_%04d'%i,host,p,size,rot)
+        if loop:
+            host=self.make('Structure',kind='StaticBody3D')
+            self.put('collision_layer',0); self.put('collision_mask',0)
+            for i,(kind,p,size,rot) in enumerate(d.solids):
+                self.solid(f'{kind}_{i}',host,p,size,rot)
+        else:
+            self.make('Bodies')
+            tags=defaultdict(list)
+            for i,(kind,p,size,rot) in enumerate(d.solids): tags[kind].append((i,p,size,rot))
+            for kind,rows in tags.items():
+                # Break long runs into regional bodies. Keeps physics queries local and
+                # prevents whole-floor broadphase tests on every moving foot.
+                buckets=defaultdict(list)
+                for i,p,size,rot in rows: buckets[(int(p[0]//18),int(p[2]//15))].append((i,p,size,rot))
+                for (u,v),subset in sorted(buckets.items()):
+                    host=self.make(f'{kind}_{u}_{v}','Bodies',kind='StaticBody3D')
+                    self.put('collision_layer',1); self.put('collision_mask',2)
+                    self.meta(fabric=kind)
+                    for i,p,size,rot in subset:self.solid('Box_%04d'%i,host,p,size,rot)
         self.make('Doors')
         for key,row in d.motions.items(): self.door(key,row)
         self.make('Targets')
@@ -168,8 +174,9 @@ class Scene:
             self.put('distance_fade_begin',18 if kind=='work' else 25)
             self.put('distance_fade_length',5)
             self.meta(circuit=kind)
-        SECTION.mkdir(parents=True,exist_ok=True)
-        file=SECTION/(d.code.lower()+'.tscn')
+        folder=SECTION/'loop' if loop else SECTION
+        folder.mkdir(parents=True,exist_ok=True)
+        file=folder/(d.code.lower()+'.tscn')
         rows=['[gd_scene format=3]','']+self.ext+['']+self.sub+self.nodes
         file.write_text('\n'.join(rows)+'\n',encoding='utf8',newline='\n')
         print(file.name,len(self.taken),'nodes',len(d.doors),'portals',len(d.motions),'operable',

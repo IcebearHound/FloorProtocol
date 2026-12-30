@@ -134,16 +134,25 @@ def stairs(dwg,r):
                 dwg.solid((0,.996,0),(2.854,1.992,.151),'blank')
         else:
             middle(dwg)
+            if dwg.depth==1 and tag in ('A','W'):
+                dwg.solid((0,-HALF+1.246,.227),(1.481,2.492,.346),'valves')
             # Complete the slab edge between the top of one storey and the next.
             # C/D share a wall, so draw it only on the C side.
             for x in BOTH:
                 if x==-1 and tag=='D': continue
+                if x==1 and tag=='C':
+                    for lo,hi in ((0,1.27),(6.15,9)):
+                        with at((3,0,(lo+hi)/2),(0,Q,0)): spandrel(hi-lo)
+                    continue
                 with at((x*3,0,4.5),(0,Q,0)): spandrel(9)
             for z in (0,9):
                 with at((0,0,z)): spandrel(6)
             dwg.solid((0,-.413,0),(5.92,.852,.219),'wall')
             dwg.solid((0,-.413,9),(5.92,.852,.219),'wall')
-            for x in BOTH: dwg.solid((x*3,-.413,4.5),(.219,.852,9),'wall')
+            for x in BOTH:
+                if x==-1 and tag=='D':continue
+                runs=((0,1.27),(6.15,9)) if x==1 and tag=='C' else ((0,9),)
+                for lo,hi in runs:dwg.solid((x*3,-.413,(lo+hi)/2),(.219,.852,hi-lo),'wall')
         # Low datum and large landing letter are on the wall opposite the descending visitor.
         if dwg.depth<=3:
             benchmark(dwg.depth-1,(-1.906,1.907,8.887),.864,pi)

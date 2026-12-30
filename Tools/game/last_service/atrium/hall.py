@@ -175,10 +175,11 @@ def wicket_back(d,r):
         elif counter=='04 存根':
             # Pale slats descend just below the speaking grille. The under-slot is dark
             # until the return queue opens, when the fourth shutter becomes a landmark.
-            for i in range(14):
-                y=2.492-i*.091
-                box('Powder','838286',(0,y,-.21),(w-.067,.089,.056))
-                panel('Alloy','a3a2a6',(0,y+.013,-.179),(w-.082,.014))
+            d.piece('atrium_blind',(0,2.536,-.21),label='blind_04')
+            with at((0,2.52,-.267)):
+                box('Alloy',NEAR,O,(w,.196,.267))
+                for u in BOTH:
+                    box('Alloy','5b5d64',(u*(w/2-.063),-.7,.042),(.104,1.439,.139))
             with at((.772,1.187,.282),(-.234,0,0)):
                 box('Alloy','422a2a',O,(.539,.287,.044))
                 panel('AtrPublic',WHITE,(0,0,.024),(.517,.273),service(8))

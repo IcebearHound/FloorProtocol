@@ -1,0 +1,184 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/section_sheet.gd" id="sheet"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_loop_reel.glb" id="p0"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_light_office.glb" id="p1"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_light_brass.glb" id="p2"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_desk_number.glb" id="p3"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_clock.glb" id="p4"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bench.glb" id="p5"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_seat.glb" id="p6"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drawers.glb" id="p7"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_binders.glb" id="p8"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_lamp.glb" id="p9"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_roller.glb" id="p10"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(6.0, 0.278, 6.0)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(6.0, 0.17, 6.0)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(0.97, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(6.0, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s4"]
+size = Vector3(4.06, 0.815, 0.217)
+
+[sub_resource type="BoxShape3D" id="s5"]
+size = Vector3(4.06, 1.004, 0.894)
+
+[sub_resource type="BoxShape3D" id="s6"]
+size = Vector3(4.06, 1.235, 0.092)
+
+[sub_resource type="BoxShape3D" id="s7"]
+size = Vector3(6.0, 0.278, 4.5)
+
+[sub_resource type="BoxShape3D" id="s8"]
+size = Vector3(6.0, 0.17, 4.5)
+
+[sub_resource type="BoxShape3D" id="s9"]
+size = Vector3(2.345, 0.917, 0.591)
+
+[sub_resource type="BoxShape3D" id="s10"]
+size = Vector3(2.224, 0.958, 0.144)
+
+
+[node name="Reel" type="Node3D"]
+script = ExtResource("sheet")
+metadata/sheet = "Reel"
+metadata/survey_offset = Vector3(0, 0, 0)
+
+[node name="Index" type="Node3D" parent="."]
+
+[node name="Fabric" type="Node3D" parent="."]
+
+[node name="atrium_loop_reel" parent="Fabric" instance=ExtResource("p0")]
+
+[node name="Details" type="Node3D" parent="."]
+
+[node name="atrium_light_office_0000" parent="Details" instance=ExtResource("p1")]
+position = Vector3(0.0, 3.38, -2.462)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+metadata/reach = 16.0
+
+[node name="atrium_light_brass_0001" parent="Details" instance=ExtResource("p2")]
+position = Vector3(0.0, 3.38, 2.472)
+metadata/reach = 28.0
+
+[node name="Number" parent="Details" instance=ExtResource("p3")]
+position = Vector3(0.0, 2.879, 0.258)
+
+[node name="atrium_clock_0003" parent="Details" instance=ExtResource("p4")]
+position = Vector3(-0.018, 2.209, 5.848)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+metadata/reach = 16
+
+[node name="atrium_bench_0004" parent="Details" instance=ExtResource("p5")]
+position = Vector3(0.0, 0.0, 5.284)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="check_seat_0005" parent="Details" instance=ExtResource("p6")]
+position = Vector3(-0.571, 0.0, -1.593)
+rotation = Vector3(-0.0, -2.69559, 0.0)
+metadata/reach = 17
+
+[node name="atrium_drawers_0006" parent="Details" instance=ExtResource("p7")]
+position = Vector3(-1.309, 0.0, -4.038)
+metadata/reach = 13
+
+[node name="atrium_drawers_0007" parent="Details" instance=ExtResource("p7")]
+position = Vector3(0.0, 0.0, -4.038)
+metadata/reach = 13
+
+[node name="atrium_binders_0008" parent="Details" instance=ExtResource("p8")]
+position = Vector3(0.072, 1.293, -4.062)
+metadata/reach = 14
+
+[node name="atrium_lamp_0009" parent="Details" instance=ExtResource("p9")]
+position = Vector3(-1.335, 0.934, -0.472)
+rotation = Vector3(-0.0, 0.142, 0.0)
+metadata/reach = 17
+
+[node name="check_roller_0010" parent="Details" instance=ExtResource("p10")]
+position = Vector3(-0.687, 1.232, -0.753)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+metadata/reach = 11
+
+[node name="Structure" type="StaticBody3D" parent="."]
+collision_layer = 0
+collision_mask = 0
+
+[node name="slab_0" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, -0.139, 3.0)
+shape = SubResource("s0")
+
+[node name="soffit_1" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 3.465, 3.0)
+shape = SubResource("s1")
+
+[node name="wall_2" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-2.515, 1.69, 0.0)
+shape = SubResource("s2")
+
+[node name="wall_3" type="CollisionShape3D" parent="Structure"]
+position = Vector3(2.515, 1.69, 0.0)
+shape = SubResource("s2")
+
+[node name="wall_4" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 1.69, 6.0)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s3")
+
+[node name="beam_5" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 2.9725, 0.0)
+shape = SubResource("s4")
+
+[node name="desk_6" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 0.502, 0.0)
+shape = SubResource("s5")
+
+[node name="glass_7" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 1.9475, 0.0)
+shape = SubResource("s6")
+
+[node name="slab_8" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, -0.139, -2.25)
+shape = SubResource("s7")
+
+[node name="soffit_9" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 3.465, -2.25)
+shape = SubResource("s8")
+
+[node name="bench_10" type="CollisionShape3D" parent="Structure"]
+position = Vector3(0.0, 0.4585, 5.284)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s9")
+
+[node name="rail_11" type="CollisionShape3D" parent="Structure"]
+position = Vector3(-3.0, 0.481, 2.128)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s10")
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="Mounts" type="Node3D" parent="."]
+
+[node name="Circuit" type="Node3D" parent="."]
+
+[node name="work_000" type="OmniLight3D" parent="Circuit"]
+position = Vector3(0.0, 2.382, 0.376)
+light_color = Color(1.0, 0.92157, 0.8, 1)
+light_energy = 0.56
+omni_range = 2.3
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
