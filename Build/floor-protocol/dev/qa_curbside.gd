@@ -68,9 +68,18 @@ func run():
 			check(plate.get_meta(&"registration")==fleet.FLEET[i] and plate.get_meta(&"print")==i,"front and rear registration match")
 		var bodies: Array[RID]=[]
 		for child in colliders: bodies.append(child.get_rid())
-		for toe in contacts:
+		for index in contacts.size():
+			var toe: Vector3=contacts[index]
 			var hit=slot.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(toe+Vector3.UP*.43,toe-Vector3.UP*.65,0xffffffff,bodies))
-			check(not hit.is_empty() and absf(hit.position.y-toe.y)<.002,"actual tyre reaches surveyed ground "+str(i)+"/"+str(toe))
+			var grounded=not hit.is_empty() and absf(hit.position.y-toe.y)<.002
+			if not grounded:
+				var label=fleet.Stock.WHEELS[index] if installed else str(index)
+				print("KERB_MISS ",slot.name," wheel=",label," toe=",toe-c.ORIGIN,
+					" hit_y=",hit.position.y-c.ORIGIN.y if not hit.is_empty() else "none",
+					" delta_mm=",(hit.position.y-toe.y)*1000. if not hit.is_empty() else "none",
+					" collider=",hit.collider.get_path() if hit.get("collider") is Node else "none",
+					" shape=",hit.get("shape",-1)," normal=",hit.get("normal",Vector3.ZERO))
+			check(grounded,"actual tyre reaches surveyed ground "+str(i)+"/"+str(toe))
 		await inspect_vehicle(slot,Vector3(-2.32,.86,-2.91),Vector3(0,.46,-.21),"park"+str(i+1))
 	check(geometry.size()==expected.size() and fittings.size()==expected.size() and paints.size()==6,"one shared shell and contact mesh per fitted model, six finishes")
 	var depot=c.map.get_node("Buildings/B07")

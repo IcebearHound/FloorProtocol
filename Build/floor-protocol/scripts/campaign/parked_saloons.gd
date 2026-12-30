@@ -1,7 +1,7 @@
 extends "res://scripts/campaign/residential_mesh.gd"
 ## Six abandoned cars share the installed saloon and contact shadows.
 ## Without the optional game data, share a locally pressed body instead.
-## Retain each source transform, four static bodies and the real wheel centres.
+## Keep the shell, four static bodies and contact shadows on one parking root.
 const Stock=preload("res://scripts/campaign/street_coachwork.gd")
 const SIDE=Basis(Vector3.BACK,-PI*.5)
 const Street=preload("res://scripts/campaign/street_visibility.gd")
@@ -18,9 +18,15 @@ const FRONT=1.193
 const REAR=-1.246
 const PANE=5
 const OCCLUSION=6
-# Four tyres on each surveyed surface. The well apron stands above the
-# grass; the station plaza is a separate, slightly higher slab too.
-const CONTACT_Y=[-.16,-.16,.155,-.15,-.16,-.16]
+# Install runs before physics. Use the *finished* lots, not imported lawn
+# heights. The two middle stripes of B03/Lines_01 run 1.420 m west over
+# 4.787 m south. Centre the car between them, 60 cm down the bay so its
+# rear clears the raised diner terrace. diner_support uses the asphalt's
+# visible top (-3.28 mm), not the old centimetre-rounded collider.
+const DINER_PARK=Vector3(-7.9443,-.00328,9.7593)
+const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
+# The south plaza (Outer.south) is level at 0 from z=64.76 to 91.76.
+const CONTACT_Y=[-.16,-.16,.155,0.,-.16,-.16]
 const FLEET=["槐A·37K01","槐B·69411","槐A·08J74","槐A·10762","槐C·63418","槐B·5N282"]
 const CURB=["bwcdiligence","bwckoerier","bwc360","bwckoerier","bwcdiligence","bwc360"]
 const FINISHES=["869ba5","6a4543","dad4bb","435358","4f746c","9b8f76"]
@@ -51,7 +57,12 @@ static func install(map: Node3D):
 		if not slot or not slot.has_node("NormalCar1") or slot.has_node("Saloon"): continue
 		var source=slot.get_node("NormalCar1")
 		# Move the original static bodies with their replacement shell.
-		slot.position.y=CONTACT_Y[i]
+		if i==0 and map.has_node("Buildings/B03"):
+			var lot=Frame.relative(map,map.get_node("Buildings/B03"))
+			var bay=Transform3D(Basis(Vector3.UP,atan2(-1.42,4.787)),DINER_PARK)
+			slot.transform=Frame.relative(map,slot.get_parent()).affine_inverse()*lot*bay
+		else:
+			slot.position.y=CONTACT_Y[i]
 		for n in slot.get_children():
 			if n is MeshInstance3D and str(n.name).begins_with("NormalCar1"): n.hide()
 		var stock=pool[CURB[i]]
