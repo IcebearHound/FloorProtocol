@@ -17,7 +17,11 @@ UI.FindWindowExW.restype = win.HWND
 UI.GetWindowThreadProcessId.argtypes = [win.HWND, ct.POINTER(win.DWORD)]
 UI.GetDlgItemTextW.argtypes = [win.HWND, ct.c_int, win.LPWSTR, ct.c_int]
 UI.IsWindowVisible.argtypes = [win.HWND]
+UI.GetWindowLongW.argtypes = [win.HWND, ct.c_int]
+UI.GetWindowLongW.restype = win.LONG
 UI.PostMessageW.argtypes = [win.HWND, win.UINT, win.WPARAM, win.LPARAM]
+GWL_EXSTYLE = -20
+WS_EX_TOPMOST = 0x00000008
 
 
 def windows(proc, kind, title=None):
@@ -33,10 +37,13 @@ def window(proc, kind, title=None):
     return next(windows(proc, kind, title), None)
 
 
-def check_game_window(proc, expected, stage):
+def check_game_window(proc, expected, stage, *, topmost):
     handles = list(windows(proc, 'Engine'))
     if handles != [expected]:
         raise RuntimeError(f'{stage}: expected only HWND {expected}, found {handles}')
+    pinned = bool(UI.GetWindowLongW(expected, GWL_EXSTYLE) & WS_EX_TOPMOST)
+    if topmost is not None and pinned != topmost:
+        raise RuntimeError(f'{stage}: expected WS_EX_TOPMOST={topmost}, found {pinned}')
 
 
 def wait_for(proc, check, description, timeout=45):
@@ -48,7 +55,8 @@ def wait_for(proc, check, description, timeout=45):
     raise RuntimeError(f'Expected {description} for PID {proc.pid}, exit={proc.poll()}')
 
 
-def exercise(tmp, command):
+def exercise(tmp, player):
+    command = [player.resolve()] if player else [GODOT, '--path', ROOT / 'floor-protocol']
     profile, cache = tmp / 'profile', tmp / 'cache'
     profile.mkdir()
     cache.mkdir()
@@ -92,11 +100,13 @@ def exercise(tmp, command):
     try:
         first = launch('first')
         hwnd = wait_for(first, lambda: splash(first), 'loading window')
-        check_game_window(first, hwnd, 'preload')
+        # The offscreen editor probe is unfocusable. Check its interactive
+        # counterpart in qa_registry_entry.gd with --desktop-preload.
+        check_game_window(first, hwnd, 'preload', topmost=True if player else None)
         duplicate(launch('during-boot'))
         wait_for(first, lambda: b'FLOOR_PROTOCOL_READY' in jobs[first].read_bytes() and not splash(first),
                  'menu after preload', 180)
-        check_game_window(first, hwnd, 'menu')
+        check_game_window(first, hwnd, 'menu', topmost=False)
         print(f'PASS: preload and menu share one visible HWND {hwnd}', flush=True)
         duplicate(launch('in-menu'), close_box=True)
         close(first)
@@ -126,4 +136,4 @@ if __name__ == '__main__':
     parser.add_argument('--player', type=Path, help='Optional unpacked FloorProtocol.exe')
     player = parser.parse_args().player
     with TemporaryDirectory(prefix='floor-instance-') as folder:
-        exercise(Path(folder), [player.resolve()] if player else [GODOT, '--path', ROOT / 'floor-protocol'])
+        exercise(Path(folder), player)

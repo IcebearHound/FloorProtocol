@@ -50,6 +50,7 @@ var resources={}
 var card
 var desktop_window: Window
 var previous_title: String
+var previous_always_on_top: bool
 var previous_unresizable: bool
 var previous_fullscreen_shortcut: bool
 var caption: Label
@@ -66,12 +67,19 @@ var next_desk_submit=0
 var profiling="--profile-loading" in OS.get_cmdline_user_args()
 
 func _ready():
+	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless":
+		desktop_window=get_window()
+		# The player pins the engine splash at window creation. In the editor
+		# only this scene pins the card, so other tools keep their own flags.
+		previous_always_on_top=OS.has_feature("editor") and desktop_window.always_on_top
 	# Dedicated map/bake entries intentionally bypass the game menu lifecycle.
 	if "--street-map-v8" in OS.get_cmdline_user_args():
+		release_preload_pin()
 		preload("res://scripts/display_settings.gd").new().apply(get_window())
 		get_tree().change_scene_to_file.call_deferred("res://scenes/neighborhood/huaiyin_v8_preview.tscn")
 		return
-	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless" and not claim_instance():
+	if desktop_window and not claim_instance():
+		release_preload_pin()
 		OS.alert("《本层须知》已在运行，不能重复启动。\n请切换到已打开的游戏，或退出游戏后再试。","本层须知")
 		get_tree().quit()
 		return
@@ -81,7 +89,7 @@ func _ready():
 	get_window().close_requested.connect(close)
 	var panel=ColorRect.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless":
+	if desktop_window:
 		prepare_desktop(panel)
 	else:
 		panel.color=Card.BACK
@@ -110,13 +118,14 @@ func claim_instance() -> bool:
 func prepare_desktop(panel: ColorRect):
 	# The engine already opened the frameless card at its native size.
 	# A second Window would leave the original in Windows taskbar previews.
-	desktop_window=get_window()
 	previous_title=desktop_window.title
 	previous_unresizable=desktop_window.unresizable
 	previous_fullscreen_shortcut=desktop_window.fullscreen_shortcut_enabled
 	desktop_window.title="本层须知"
 	desktop_window.unresizable=true
 	desktop_window.fullscreen_shortcut_enabled=false
+	if not desktop_window.always_on_top and not desktop_window.unfocusable and not OS.has_feature("embedded_in_editor"):
+		desktop_window.always_on_top=true
 	desktop_window.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
 	desktop_window.window_input.connect(preload_input)
 	# Replace the desk pixels with transparent black before painting the
@@ -129,6 +138,10 @@ void fragment() { COLOR = vec4(0.0); }"""
 	ink.shader=clear
 	panel.material=ink
 
+func release_preload_pin():
+	if desktop_window and not previous_always_on_top and desktop_window.always_on_top:
+		desktop_window.always_on_top=false
+
 func preload_input(event: InputEvent):
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		desktop_window.start_drag()
@@ -138,6 +151,7 @@ func preload_input(event: InputEvent):
 func close():
 	if closing: return
 	closing=true
+	release_preload_pin()
 	# A minimized window may never emit frame_post_draw. If the card has
 	# not drawn, disarm the read instead of waiting for an invisible frame.
 	if not first_frame.is_null() and first_frame.is_connected(start): first_frame.disconnect(start)
@@ -352,6 +366,7 @@ func start():
 	progress.value=100
 	hide()
 	if desktop_window:
+		release_preload_pin()
 		desktop_window.window_input.disconnect(preload_input)
 		desktop_window.title=previous_title
 		desktop_window.unresizable=previous_unresizable
@@ -401,5 +416,6 @@ func close_game():
 
 func failed(path: String):
 	if closing: get_tree().quit(); return
+	release_preload_pin()
 	card.fail("启动资源读取失败，请关闭游戏后重试。")
 	push_error("Startup resource failed: "+path)

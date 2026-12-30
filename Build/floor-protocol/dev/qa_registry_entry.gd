@@ -126,8 +126,15 @@ func capture_preload(boot,label: String):
 		# Offscreen route probes can override the native desktop resolution.
 		var area=Vector2(root.size)
 		var scale=minf(area.x/boot.card.CARD.x,area.y/boot.card.CARD.y)
-		var bear=(area-boot.card.CARD*scale)*.5+Vector2(60,46)*scale
+		var bear=(area-boot.card.CARD*scale)*.5+Vector2(48,37)*scale
 		check(image.get_size()==root.size and image.get_pixel(0,0).a<.01 and image.get_pixelv(Vector2i(bear)).r>.68,"no matte or room behind the card: "+label)
+
+func check_desktop_card(card):
+	check(root.always_on_top and root.size==card.DESKTOP_SIZE and card.is_visible_in_tree(),"only the small preload window stays on top")
+	check(card.oversampling_with_scale==CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED,"glyphs account for the card scale inside the game canvas")
+	for label in [card.caption,card.amount]:
+		var pixels=root.get_final_transform()*label.get_global_transform_with_canvas()
+		check(pixels.get_scale().is_equal_approx(Vector2.ONE) and pixels.origin.is_equal_approx(pixels.origin.round()),"native, pixel-aligned preload text: "+label.text)
 
 func press(button: Button) -> bool:
 	var at=button.get_global_transform_with_canvas()*(button.size*.5)
@@ -180,6 +187,7 @@ func run():
 	if OS.get_name()=="Windows":
 		check_only_window("first draw")
 		check(boot.card.get_window()==root and root.borderless and root.unresizable and root.transparent and root.transparent_bg and not root.fullscreen_shortcut_enabled,"frameless card in the engine window")
+	if desktop: check_desktop_card(boot.card)
 	if "--capture-preload" in args:
 		while boot.progress.value<28.: await process_frame
 		await capture_preload(boot,"preload")
@@ -200,7 +208,7 @@ func run():
 		return
 	if desktop and "--capture-preload" in args:
 		while root.disable_3d: await process_frame
-		check(root.size==boot.Card.DESKTOP_SIZE and boot.card.is_visible_in_tree(),"card stays small during room warm-up")
+		check_desktop_card(boot.card)
 		await capture_preload(boot,"preload-room")
 	game=await boot.completed
 	measurements.menu_ms=Time.get_ticks_msec()-started
@@ -213,6 +221,7 @@ func run():
 		game.request_quit()
 		return
 	if desktop:
+		check(not root.always_on_top,"release the preload pin before showing the desk")
 		check(not root.borderless and root.mode==Window.MODE_WINDOWED and root.size.x>boot.Card.DESKTOP_SIZE.x and not game.display_settings.defer_window,"normal game window restored")
 		# Wait for the authored rail fade, then inspect the actual desktop
 		# handoff without replacing the player's pointer policy.
