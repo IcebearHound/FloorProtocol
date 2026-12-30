@@ -268,6 +268,8 @@ func route(loader):
 	var cuts=preload("res://scripts/campaign/vent_geometry_cut.gd")
 	var misses=cuts.cache_misses
 	var old=weakref(c.map)
+	var index=loader.resources.get(loader.startup_package_path)
+	var old_heat=weakref(c.handbook.phone.camera_app.sensors[true].view) if prepared else null
 	var at=Time.get_ticks_usec()
 	c.model.transition("intake")
 	c.five_day.commit()
@@ -283,6 +285,14 @@ func route(loader):
 	check(not loader.busy and not loader.visible,"ordinary updates on the same map have no curtain")
 	phase="reception"
 	for i in 90: await RenderingServer.frame_post_draw
+	if prepared:
+		check(old_heat.get_ref()==null and c.handbook.phone.camera_app.thermal_scene.prepared,"initial thermal world retired; intake lens remains prepared")
+		check(index and not index.pages.is_empty() and loader.resources.get(loader.startup_package_path)==index,"keep the validated page index")
+		if index:
+			var resident=0
+			for path in index.pages:
+				if loader.resources.has(path): resident+=1
+			check(resident==0,"intake no longer pins the old street's packed scenes")
 	if captures: await shot("reception")
 	# A host can move the party on before a dormitory door has settled.
 	var pivot=c.door_pivot(c.safe07.DOORS[0])

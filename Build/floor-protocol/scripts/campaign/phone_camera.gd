@@ -516,14 +516,22 @@ func stop():
 		phone.c.game.get_viewport().disable_3d=previous_disable_3d; main_suspended=false
 	view=null; camera=null; thermal_stage=null
 
-func release_sensors():
+# Only the covered trip to SAFE-07 can take ownership of the old world.
+# Do not leave a live lens or registry pointing at the retired proxies.
+func take_street_heat(map: Node3D) -> SubViewport:
+	if source_roots.is_empty() or source_roots[0]!=map or not sensors.has(true): return null
+	var old: SubViewport=sensors[true].view
+	release_sensors(old)
+	return old
+
+func release_sensors(keep: SubViewport=null):
 	if is_inside_tree():
 		var tree=get_tree()
 		if tree.node_added.is_connected(thermal_scene.added): tree.node_added.disconnect(thermal_scene.added)
 		if tree.node_removed.is_connected(thermal_scene.removed): tree.node_removed.disconnect(thermal_scene.removed)
 	stop(); thermal_scene.clear(true)
 	for sensor in sensors.values():
-		if is_instance_valid(sensor.view): sensor.view.queue_free()
+		if is_instance_valid(sensor.view) and sensor.view!=keep: sensor.view.queue_free()
 	sensors.clear(); source_world=null; source_roots.clear()
 
 func rear_frame() -> Array:

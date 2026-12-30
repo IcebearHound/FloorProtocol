@@ -136,6 +136,7 @@ var lobby_destination=""
 var lobby_preparing=false
 var arrival_film
 var departing_street: Node3D
+var departing_heat: SubViewport
 
 func project_arrival():
 	if is_instance_valid(arrival_film): return
@@ -160,17 +161,45 @@ func leave_street(previous: Node3D):
 	crossing("intake","槐荫里")
 	if is_instance_valid(arrival_film) and arrival_film.phase==arrival_film.LATCHED:
 		departing_street=previous
+		var camera=game.campaign.handbook.phone.camera_app
+		if is_instance_valid(camera): departing_heat=camera.take_street_heat(previous)
 	else: previous.queue_free()
+	release_street_pages(generation)
+
+# An actual street -> intake handoff consumes the street. Do not evict
+# pages from a cancelled entry or a map still waiting behind the desk.
+# Retain the validated index and shared templates. A later new game reads
+# missing pages through the usual ordered reader, never from a stale tree.
+func release_street_pages(ticket: int):
+	var index=resources.get(startup_package_path)
+	if not index or index.pages.is_empty(): return
+	var pages: PackedStringArray=index.pages
+	var released=0; var peak=0; var total=0; var at=0
+	while at<pages.size():
+		await get_tree().process_frame
+		if ticket!=generation or game.phase!="playing" or preloading or game.quitting: return
+		var start=Time.get_ticks_usec()
+		while at<pages.size():
+			if resources.erase(pages[at]): released+=1
+			at+=1
+			if Time.get_ticks_usec()-start>=900: break
+		var span=Time.get_ticks_usec()-start
+		peak=maxi(peak,span); total+=span
+	if "--profile-loading" in OS.get_cmdline_user_args():
+		print("STREET_EVICT pages=",released," total_ms=",total/1000.," peak_slice_ms=",peak/1000.)
 
 # The retired map leaves the physics world in one piece. Destroying the
 # entire district in one delete-queue flush can stall the projector for
 # seconds. Walk the detached tree from the leaves up, on the main thread.
 func clear_street_slice(profile: bool):
 	var until=Time.get_ticks_usec()+(3200 if arrival_film.phase==arrival_film.SHOWING else 11000)
-	var node: Node=departing_street
+	# The phone's old thermal viewport can hold as many proxies as the
+	# live district has mesh instances. Both trees share the same budget.
+	var root: Node=departing_heat if is_instance_valid(departing_heat) else departing_street
+	var node: Node=root
 	while is_instance_valid(node):
 		while node.get_child_count()>0: node=node.get_child(-1)
-		var parent=null if node==departing_street else node.get_parent()
+		var parent=null if node==root else node.get_parent()
 		var label=str(node.name,"/",node.get_class()) if profile else ""
 		var start=Time.get_ticks_usec() if profile else 0
 		node.free()
@@ -180,9 +209,11 @@ func clear_street_slice(profile: bool):
 		if Time.get_ticks_usec()>=until: break
 
 func discard_street():
-	if not is_instance_valid(departing_street): return
-	if departing_street.is_inside_tree(): departing_street.queue_free()
-	else: departing_street.free()
+	for root in [departing_heat,departing_street]:
+		if not is_instance_valid(root): continue
+		if root.is_inside_tree(): root.queue_free()
+		else: root.free()
+	departing_heat=null
 	departing_street=null
 
 func _exit_tree():
@@ -238,6 +269,10 @@ func complete_crossing(ticket: int,place: String):
 			await get_tree().process_frame
 	elif place=="intake":
 		if timing: timing.mark("settle")
+		if is_instance_valid(departing_heat):
+			var at=Time.get_ticks_usec()
+			departing_heat.get_parent().remove_child(departing_heat)
+			if timing.enabled: print("ARRIVAL_THERMAL detach_ms=",(Time.get_ticks_usec()-at)/1000.)
 		# The existing covered street -> intake transition is the last safe
 		# boundary before the lift. No construction during a playable tick.
 		if not game.facility_ready:
@@ -248,9 +283,12 @@ func complete_crossing(ticket: int,place: String):
 		if timing: timing.mark("sensors")
 		if is_instance_valid(arrival_film): arrival_film.roll()
 		while ticket==generation and is_instance_valid(arrival_film):
-			if is_instance_valid(departing_street):
+			if is_instance_valid(departing_street) or is_instance_valid(departing_heat):
+				var heat=is_instance_valid(departing_heat)
 				clear_street_slice(timing.enabled)
-				if timing and not is_instance_valid(departing_street): timing.mark("retired")
+				if heat and not is_instance_valid(departing_heat) and timing.enabled:
+					print("ARRIVAL_THERMAL retired_frame=",Engine.get_frames_drawn())
+				if not is_instance_valid(departing_street): timing.mark("retired")
 			elif arrival_film.phase==arrival_film.CLOSED: break
 			await get_tree().process_frame
 	if ticket!=generation: return

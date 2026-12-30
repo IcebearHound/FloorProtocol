@@ -41,6 +41,7 @@ var game=Theatre.new()
 var loader=Loader.new()
 var errors=[]
 var old_street: WeakRef
+var old_heat: WeakRef
 var capture_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 
 func _initialize():
@@ -71,7 +72,15 @@ func street(blocks: int):
 
 func play(blocks: int=1):
 	game.public.stage="intake"; game.public.five_day.history=["E-02"]
-	loader.leave_street(street(blocks))
+	var former=street(blocks)
+	var camera=game.handbook.phone.camera_app
+	camera.source_roots=[former]
+	camera.ensure_sensor(true,former.get_world_3d())
+	var heat=camera.sensors[true]
+	old_heat=weakref(heat.view)
+	for i in blocks: heat.stage.add_child(Node3D.new())
+	loader.leave_street(former)
+	check(loader.departing_heat==old_heat.get_ref() and heat.view.render_target_update_mode==SubViewport.UPDATE_DISABLED and camera.sensors.is_empty() and camera.source_roots.is_empty(),"old thermal view no longer draws or belongs to the live phone")
 	var film=loader.arrival_film
 	check(is_instance_valid(film) and loader.busy and game.ui_block and game.suspended,"input lock on arrival")
 	await process_frame
@@ -84,6 +93,7 @@ func settled():
 	while loader.busy and Time.get_ticks_msec()-start<5000: await process_frame
 	check(not loader.busy and not loader.visible and not is_instance_valid(loader.arrival_film),"retire projection")
 	check(not old_street.get_ref(),"no retired street left after a skip or cancellation")
+	check(not old_heat or not old_heat.get_ref(),"no retired thermal world after a skip or cancellation")
 	check(not game.ui_block and not game.suspended and not root.disable_3d and loader.panel.visible,"restore viewport and controls")
 
 func run():
@@ -97,6 +107,10 @@ func run():
 		check(not loader.busy and not is_instance_valid(loader.arrival_film),"no decoder on a headless server")
 		check(not old_street.get_ref(),"headless retirement remains immediate")
 	else:
+		var camera=preload("res://scripts/campaign/phone_camera.gd").new()
+		camera.process_mode=Node.PROCESS_MODE_DISABLED
+		game.add_child(camera)
+		game.handbook.phone.camera_app=camera
 		check(not loader.arrival_film.visible and not loader.busy,"keep the gate and the last receipt in view")
 		loader.gate_approach(.62)
 		check(loader.arrival_film.is_visible_in_tree() and loader.arrival_film.aperture>0.,"shutters in motion")
