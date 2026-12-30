@@ -12,6 +12,10 @@ func aim(target: Node3D):
 		var window=c.map.get_node("CashWindow")
 		var funds=c.public.funds
 		check(rail.pan.position.is_equal_approx(Vector3(0,rail.STOW,rail.HOME)) and is_zero_approx(window.get_node("SlidingSash").position.x),"open window, no kit during registration")
+		var staff=c.five_day.actors.get("fuel_staff")
+		check(is_instance_valid(staff) and staff.is_visible_in_tree() and staff.avatar.is_visible_in_tree()
+				and window.to_local(staff.global_position).distance_to(Vector3(0,-1.16,-.89))<.12
+				and not window.get_node("SlidingSash/AfterHours").visible,"on-duty clerk behind the open collection window")
 		if check(c.targets.has("fuel_spares_board"),"separate price card"):
 			await super.aim(c.targets.fuel_spares_board)
 			if check(c.aim()=="fuel_spares_board","right-hand card is readable from the real approach"):

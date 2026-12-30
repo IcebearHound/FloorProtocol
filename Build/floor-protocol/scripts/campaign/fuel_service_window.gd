@@ -50,6 +50,10 @@ func glazing(map: Node3D,host: Node3D):
 	var moving=new()
 	moving.sash()
 	var leaf=moving.mount(host,"SlidingSash",1,0.)
+	var slider=glass.duplicate()
+	slider.set_shader_parameter("opacity",.235)
+	slider.set_shader_parameter("glass_tint",Color("9ebbc6"))
+	slider.set_shader_parameter("weathering",.27)
 	# The sliding leaf parks on the shop side of the fixed return. Neither
 	# it nor the handle hangs over the employee or the hand-off.
 	for row in [
@@ -62,8 +66,13 @@ func glazing(map: Node3D,host: Node3D):
 		if key=="Transom":
 			stock(map,host,"B09/Frame_Windows_10","TransomFrame",center,Vector3(size.x,size.y,.117))
 		var pane=stock(map,leaf if key=="Sliding" else host,"B02/Glass_003",key+"Pane",center,Vector3(size.x-.014,size.y-.03,.014))
-		pane.material_override=glass
+		pane.material_override=slider if key=="Sliding" else glass
 		pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sign=new()
+	sign.after_hours()
+	var card=sign.mount(leaf,"AfterHours")
+	card.position=Vector3(1.252,.352,-.081)
+	Notices.letter(card,"Closed",Vector3(0,0,.009),Notices.CLOSED,.089,Livery.WHITE)
 	leaf.position.x=Notices.SHUT
 	stock(map,host,"B03/Blinds_03_001","Slats",Vector3(.513,1.79,-.112),Vector3(3.216,.855,.001))
 
@@ -74,7 +83,7 @@ func counter(map: Node3D,host: Node3D):
 	stock(map,host,"B04/Cash_register","Till",Vector3(-.909,.201,-.39),Vector3(.325,.322,.388),Basis(Vector3.UP,1.69-yaw))
 	stock(map,host,"B05/Payment_Terminal","CardReader",Vector3(1.223,-.034,-.334),Vector3(.205,.026,.123),Basis(Vector3.UP,-PI*.5))
 	Notices.letter(host,"ServiceSign",SLEEVE+Vector3(0,.045,.008),"社区领取",.076,Livery.WHITE)
-	Notices.letter(host,"CollectionState",SLEEVE+Vector3(0,-.057,.008),"暂停办理",.051,LACQUER)
+	Notices.letter(host,"CollectionState",SLEEVE+Vector3(0,-.057,.008),Notices.COLLECTION,.051,INK)
 	Notices.letter(host,"PriceSign",PRICES+Vector3(0,.045,.008),"备件询价",.076,Livery.WHITE)
 	Notices.letter(host,"PriceState",PRICES+Vector3(0,-.057,.008),"外场结账",.051,INK)
 	var lamp=task_light(host,Vector3(-.29,1.136,-.108),2.36,1.62)
@@ -115,9 +124,29 @@ func sash():
 		var x=1.252+side*.604
 		box(Vector3(x,.61,-.064),Vector3(.042,1.14,.046),ALLOY,METAL)
 		box(Vector3(x-side*.023,.61,-.064),Vector3(.006,1.09,.027),RUBBER)
-	for y in [.059,1.153]:
+	for y in [MAT_TOP+.019,1.153]:
 		box(Vector3(1.252,y,-.064),Vector3(1.21,.038,.046),ALLOY,METAL)
-	tube([Vector3(.653,.397,-.084),Vector3(.653,.397,-.135),Vector3(.653,.574,-.135),Vector3(.653,.574,-.084)],.012,INK)
+	# Continue the safety band across the moving glass. The lock stile
+	# laps the jamb; offset the pull into the light, not behind the post.
+	box(Vector3(1.252,.61,-.056),Vector3(1.158,.032,.002),LACQUER)
+	box(Vector3(1.252,.584,-.056),Vector3(1.158,.009,.002),Livery.WHITE)
+	box(Vector3(.699,.456,-.064),Vector3(.066,.291,.042),STEEL,METAL)
+	soft(Vector3(.697,.456,-.041),Vector3(.046,.006,.237),.015,RUBBER,PAINT,FACE)
+	for y in [.342,.57]:
+		rod(Vector3(.703,y,-.088),Vector3(.703,y,-.038),.012,STEEL,METAL,8)
+		rod(Vector3(.703,y,-.088),Vector3(.756,y,-.145),.014,STEEL)
+	rod(Vector3(.756,.332,-.145),Vector3(.756,.58,-.145),.017,INK,PAINT,12)
+
+func after_hours():
+	# Removable hanging card on the shop side of the glass.
+	soft(Vector3.ZERO,Vector3(.519,.011,.169),.017,Livery.WHITE,PAINT,FACE)
+	soft(Vector3(0,0,.006),Vector3(.503,.002,.153),.012,LACQUER,PAINT,FACE)
+	var hook=Vector3(0,.191,0)
+	rod(hook+Vector3.BACK*.01,hook-Vector3.BACK*.008,.021,ALLOY)
+	for x in [-.188,.188]:
+		var eye=Vector3(x,.068,0)
+		rod(eye-Vector3.BACK*.008,eye+Vector3.BACK*.008,.008,BRASS)
+		rod(eye,hook,.003,RUBBER,PAINT,6)
 
 func joinery():
 	# One continuous stone sill. The projection stops short of the original

@@ -143,6 +143,13 @@ func route():
 	await aim_at("dispatch-racks",map.to_global(Vector3(-36.12,1.07,68.94)),Vector3(-3.43,.58,-3.42),61.)
 	var depot=map.get_node("Buildings/B07/Depot")
 	var sill=map.get_node("CashWindow")
+	var leaf=sill.get_node("SlidingSash")
+	var pane=leaf.get_node("SlidingPane")
+	var card=leaf.get_node("AfterHours")
+	var on_shift=c.State.FiveDay.active(c.public) and c.public.five_day.event=="D2-03"
+	var glass=leaf.transform*pane.transform*pane.get_aabb()
+	check(pane.visible and (absf(glass.get_center().x)<.025 and glass.size.x>1.2)!=on_shift,"the glass itself covers the opening off shift")
+	check(card.visible!=on_shift and card.get_node("Closed").text=="暂停办理","closure card comes down for service")
 	for shot in [
 		["dispatch-entry",depot,Vector3(.16,1.59,-.35),Vector3(-.512,1.23,-3.68),68.],
 		["dispatch-aisle",depot,Vector3(-4.35,1.518,-1.42),Vector3(-4.36,1.063,-5.53),68.],

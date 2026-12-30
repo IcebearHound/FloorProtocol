@@ -187,6 +187,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 	var remote: Node3D
 	var throw_switch=0.
 	var head=-1
+	var hips=-1
 	var spine=-1
 	var chest=-1
 	var reply=0.
@@ -200,6 +201,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 		for i in rig.get_bone_count():
 			match actor.Motion.tag(rig.get_bone_name(i)):
 				"head": head=i
+				"hips": hips=i
 				"spine": spine=i
 				"chest": chest=i
 		# Character_09 uses the same Index chain on both skins. The fitted
@@ -212,6 +214,10 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 			var normal=Vector3.FORWARD if side=="right" else Vector3.BACK
 			var arm=chains[side]
 			arm.frame=Basis(normal,Vector3.UP,normal.cross(Vector3.UP))
+			# Fit the sleeve to the wrist axis and across the knuckles in
+			# bind space. The palm normal points down the arm on the lift.
+			var rest_hand=rig.get_bone_rest(arm.hand)
+			arm.sleeve=Basis.looking_at(rest_hand.origin,rest_hand.basis*arm.frame.z).inverse()
 			# Measured across each posed palm, before rolling the hand into
 			# the grip. Keep the outside fingers clear of the brass ferrules.
 			if side=="right":
@@ -240,6 +246,22 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 			"fuel_inspection":
 				jolt=smoothstep(.04,.20,t)*(1.-smoothstep(.29,.75,t))
 
+	# Sit back over the heels to lift, then transfer the weight to the
+	# counter. Keep both shoes planted and the actor's real mark unchanged.
+	func brace(axes: Basis,weight: float):
+		if weight<=0.: return
+		var ankles={}
+		for side in chains: ankles[side]=world_pose(chains[side].foot)
+		var parent=rig.get_bone_parent(hips)
+		var root=world_pose(parent) if parent>=0 else rig.global_transform
+		var seat=world_pose(hips).origin+axes*Vector3(0,-.048,-.142)*weight
+		rig.set_bone_pose_position(hips,root.affine_inverse()*seat)
+		for side in chains:
+			var leg=chains[side]
+			var outward=.24 if side=="left" else -.24
+			bend(leg.thigh,leg.shin,leg.foot,ankles[side].origin,actor.global_basis*Vector3(outward,0,1))
+			orient(leg.foot,ankles[side].basis.orthonormalized())
+
 	func wrist(side: String,pose: Transform3D,curl: float):
 		var arm=chains[side]
 		var goal=pose.origin-pose.basis*arm.pad
@@ -252,26 +274,30 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 		bend(arm.arm,arm.forearm,arm.hand,goal,drawer.global_basis*pole)
 		var elbow=world_pose(arm.forearm)
 		var palm=world_pose(arm.hand)
+		hand_error=maxf(hand_error,palm.origin.distance_to(goal))
 		var axis=(palm.origin-elbow.origin).normalized()
-		var old=palm.basis.orthonormalized()*arm.frame.x
-		var twist=old.slide(axis).signed_angle_to(pose.basis.x.slide(axis),axis)
-		orient(arm.forearm,Basis(axis,twist*.64)*elbow.basis.orthonormalized())
+		# The crossbar stays transverse even when the wrist rises past
+		# the elbow. Let the free hand lead the roll on the shout.
+		var across=(-drawer.global_basis.x).lerp(pose.basis.z,.26)
+		orient(arm.forearm,Basis.looking_at(axis,across)*arm.sleeve)
 		orient(arm.hand,pose.basis*arm.frame.inverse())
 		for i in arm.fingers.size():
 			var bone=arm.fingers[i]
 			rig.reset_bone_pose(bone)
 			orient(bone,Basis(-pose.basis.z,[.17,.66,.38][i]*curl)*world_pose(bone).basis.orthonormalized())
-		hand_error=maxf(hand_error,palm.origin.distance_to(goal))
+		hand_error=maxf(hand_error,world_pose(arm.hand).origin.distance_to(goal))
 
 	func _process_modification_with_delta(_delta: float):
 		if not is_instance_valid(drawer): return
 		var axes=drawer.global_basis.orthonormalized()
 		var yaw=(axes.inverse()*actor.global_basis.orthonormalized()).get_euler().y
-		var turn=smoothstep(.0,.96,absf(yaw))
+		var turn=smoothstep(0.,1.23,absf(yaw))
 		var out=clampf(inverse_lerp(HOME,OFFER,drawer.position.z),0.,1.)
 		lift=clampf(inverse_lerp(STOW,DECK,drawer.position.y),0.,1.)
 		var face=world_pose(head).basis.orthonormalized()
-		var lean=lerpf(.042,.193,lift)+.34*out-.056*turn-.035*jolt+.012*sin(actor.clock*2.2)
+		brace(axes,(1.-out)*(1.-.4*turn)*(1.-throw_switch))
+		# Lean into the horizontal push, not over the still rising grip.
+		var lean=lerpf(.042,.533,out)-.056*turn-.035*jolt+.012*sin(actor.clock*2.2)
 		orient(spine,Basis(axes.x,lean)*world_pose(spine).basis.orthonormalized())
 		orient(chest,Basis(axes.x,lean*.14)*world_pose(chest).basis.orthonormalized())
 		# The authoritative body still turns towards bay three. The eyes
@@ -289,7 +315,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 				continue
 			var grip=axes*Basis(Vector3.UP,.74+yaw*.41)*Basis(Vector3.RIGHT,-.53)*across
 			# Keep the rising fingers on this side of the planted left hand.
-			var stop=actor.global_position+axes*Vector3(-.114,lerpf(1.235,1.455,lift),.374)
+			var stop=actor.global_position+axes*Vector3(-.143,lerpf(1.235,1.455,lift),.431)
 			var reach=contact.interpolate_with(Transform3D(grip,stop),turn)
 			reach.origin+=axes.y*(.095*sin(PI*turn)+.033*turn*jolt)
 			if throw_switch>0.:

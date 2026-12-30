@@ -4,6 +4,7 @@ extends "res://scripts/campaign/route_objects.gd"
 const Mailroom=preload("res://scripts/campaign/dispatch_fittings.gd")
 const Depot=preload("res://scripts/campaign/parcel_depot.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
+const PICKUP_BOARD=Vector3(0,1.247,-.916)
 
 # These locations use authored coordinates. The laundry, fuel kiosk and
 # dispatch offset still need the live building or its moving parts.
@@ -223,18 +224,28 @@ func bakery():
 
 func dispatch():
 	locate(Vector3(-38.8,.96,68.51),PI)
-	# Suspended sorting lamp with a broad folded shade.
-	for x in [-.78,.78]: rod(Vector3(x,1.73,.09),Vector3(x,4.18,.09),.014,INK)
-	soft(Vector3(0,1.751,.09),Vector3(1.89,.162,.314),.051,ENAMEL)
-	soft(Vector3(0,1.663,.09),Vector3(1.84,.025,.275),.041,IVORY)
+	# Shallow twin diffuser, with the document camera bolted underneath.
+	for x in [-.78,.78]:
+		rod(Vector3(x,1.71,.09),Vector3(x,4.18,.09),.012,INK)
+		rod(Vector3(x,1.722,.09),Vector3(x,1.771,.09),.027,STEEL,METAL)
+	soft(Vector3(0,1.709,.09),Vector3(1.89,.055,.314),.024,STEEL,METAL)
+	for z in [-.009,.189]:
+		soft(Vector3(0,1.659,z),Vector3(1.824,.047,.094),.022,IVORY)
+	for x in [-.928,.928]:
+		box(Vector3(x,1.662,.09),Vector3(.035,.053,.298),NAVY)
+	box(Vector3(-.7,1.65,.05),Vector3(.086,.066,.062),STEEL,METAL)
 
-	# Hung behind the counter, not painted over the street in screen space.
-	for side in [-1,1]:
-		rod(Vector3(side*.655,1.26,-.91),Vector3(side*.655,4.18,-.91),.009,INK)
-	soft(Vector3(0,1.137,-.916),Vector3(1.62,.54,.026),.019,ENAMEL,METAL)
+	# Hang the board above the courier's head on its own bright drops.
+	# Both sockets remain visible past the camera and the lamp shade.
+	soft(PICKUP_BOARD,Vector3(1.62,.54,.026),.012,NAVY,METAL)
+	for x in [-.541,.541]:
+		var top=PICKUP_BOARD+Vector3(x,.27,0)
+		rod(top,Vector3(x,4.18,top.z),.016,STEEL,METAL)
+		box(top+Vector3.UP*.016,Vector3(.099,.038,.054),STEEL)
+		rod(top,top+Vector3.UP*.075,.032,STEEL,METAL)
 	for x in [-.783,.783]:
-		for y in [.892,1.382]:
-			rod(Vector3(x,y,-.926),Vector3(x,y,-.887),.013,BRASS)
+		for y in [-.245,.245]:
+			rod(PICKUP_BOARD+Vector3(x,y,-.01),PICKUP_BOARD+Vector3(x,y,.029),.013,BRASS)
 
 # Previously cached lots have a single mesh including the fixed tray
 # and painted needle. Retain both live labels, sign and lighting circuit.
@@ -242,6 +253,7 @@ static func refit_dispatch(host: MeshInstance3D):
 	var b=new()
 	b.dispatch()
 	host.mesh=b.bake()
+	host.get_node("Counter/Magpie").position=PICKUP_BOARD+Vector3.BACK*.015
 	Mailroom.install(host.get_node("Counter"))
 
 func dispatch_face(map: Node3D,host: Node3D):
@@ -260,7 +272,7 @@ func dispatch_face(map: Node3D,host: Node3D):
 	glaze.albedo_texture=preload("res://assets/fieldwork/dispatch.png")
 	glaze.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	glaze.roughness=.76; sign.material_override=glaze
-	counter.add_child(sign); sign.position=Vector3(0,1.137,-.901)
+	counter.add_child(sign); sign.position=PICKUP_BOARD+Vector3.BACK*.015
 	var clerk=counter.print_on(counter,Vector3(.015,.12,-.152),"当班   /   小 方",.042,INK)
 	clerk.name="Clerk"
 	var digits=counter.print_on(counter,Vector3(.015,.209,-.152),"",.073,Color("86ffce"))

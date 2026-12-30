@@ -154,6 +154,8 @@ static func install(map: Node3D,drawings: Dictionary):
 	trolleys(lot)
 	var plate=map.get_node("Dispatch/Counter/Magpie")
 	var enamel=fit.surface(INKJET)
+	enamel.roughness=.84
+	enamel.metallic_specular=.16
 	enamel.uv1_offset=Vector3(516./2048.,260./1024.,0)
 	enamel.uv1_scale=Vector3(632./2048.,184./1024.,1.)
 	plate.material_override=enamel
@@ -341,8 +343,8 @@ func shelf_bodies(depot: Node3D):
 func service_marks(depot: Node3D):
 	Notices.letter(depot,"PickupState",Vector3(.207,.511,-3.38),"取件出库",.192,PAPER)
 	Notices.letter(depot,"ShippingSign",SHIPPING+Vector3(0,.044,.015),"寄件 · 问题件",.071,PAPER)
-	Notices.letter(depot,"ShippingState",SHIPPING+Vector3(0,-.069,.015),"业务咨询",.052,OCEAN)
-	Notices.letter(depot,"Staging",Vector3(2.186,.871,-7.237),"待分拣",.067,OCEAN)
+	Notices.letter(depot,"ShippingState",SHIPPING+Vector3(0,-.078,.015),"业务咨询",.056,Color("ffdd87"))
+	Notices.letter(depot,"Staging",Vector3(2.186,.871,-7.237),"待分拣",.067,PAPER)
 
 func sorting(map: Node3D,lot: Node3D):
 	# Keep the rear cross-aisle open between 04 and the numbered rows.
@@ -386,9 +388,10 @@ func packing_desk():
 	# Carbon copies and the counter card in a weighted two-sided holder.
 	clipboard(Vector3(1.999,.96,-2.571),.136)
 	soft(Vector3(SHIPPING.x,.975,SHIPPING.z),Vector3(.506,.03,.144),.018,OCEAN)
-	box(Vector3(SHIPPING.x,1.027,SHIPPING.z),Vector3(.053,.086,.026),ALLOY,METAL)
+	box(Vector3(SHIPPING.x,1.027,SHIPPING.z-.018),Vector3(.053,.086,.026),ALLOY,METAL)
 	soft(SHIPPING,Vector3(.542,.016,.261),.014,SNOW,PAINT,FACE)
 	box(SHIPPING+Vector3(0,.044,.009),Vector3(.532,.149,.003),COBALT)
+	box(SHIPPING+Vector3(0,-.078,.009),Vector3(.532,.091,.003),NAVY)
 	# Flattened cartons, a stack of padded mailers and a used roll of tape.
 	for i in 6:
 		var rotation=Basis(Vector3.UP,.032*sin(i*4.12))
@@ -461,10 +464,13 @@ func bay(index: int):
 			box(Vector3(s*.775,h,0),Vector3(.037,.044,.405),COBALT)
 		rod(Vector3(s*.746,.256,-.193),Vector3(-s*.746,1.907,-.19),.013,ALLOY,PAINT,6)
 	box(Vector3(0,2.143,.201),Vector3(1.538,.053,.036),COBALT)
-	for s in [-1.,1.]:
-		box(Vector3(.163*s,2.186,.201),Vector3(.023,.117,.032),ALLOY)
 	var zone=floori(index/float(BAY_Z.size()))
-	zone_plate(zone,Vector3(0,2.334,.219))
+	if index%BAY_Z.size()==0:
+		# One number spanning the joint, with a foot on each top rail.
+		var joint=(BAY_Z.front()-BAY_Z.back())*.5*pose.basis.z.x
+		for s in [-1.,1.]:
+			box(Vector3(joint+.163*s,2.186,.201),Vector3(.023,.117,.032),ALLOY)
+		zone_plate(zone,Vector3(joint,2.334,.219))
 	for level in 5:
 		var top=.166+.416*level
 		box(Vector3(0,top-.021,0),Vector3(1.552,.042,.407),SNOW)
@@ -510,7 +516,7 @@ func rear_wall():
 			rod(Vector3(x,h-.213,-.405),Vector3(x,h-.041,-.09),.017,ALLOY,PAINT,6)
 		if i>0: fill_row(0,h,.139,3.304,61+i)
 	# The first shelf is reserved for the three actual sorting props.
-	box(Vector3(0,1.031,.352),Vector3(.457,.098,.008),SAFFRON)
+	box(Vector3(0,1.031,.352),Vector3(.457,.098,.008),OCEAN)
 	for x in [-.586,.614]:
 		box(Vector3(x,1.371,0),Vector3(.019,.582,.645),ALLOY)
 		box(Vector3(x,1.371,.326),Vector3(.027,.582,.016),COBALT)

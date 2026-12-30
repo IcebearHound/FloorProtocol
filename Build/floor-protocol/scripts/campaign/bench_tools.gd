@@ -131,7 +131,9 @@ func shoe():
 	# runs around the heel and a separate metal eye carries the pull loop.
 	var rot=Basis(Vector3.RIGHT,-atan2(.032,.14))
 	var center=Vector3(0,.016,0)
-	soft(center+rot.z*.003,Vector3(.053,.005,.139),.006,Color.WHITE,RUBBER,rot,.002)
+	# End the 5 mm top skin at the first tread, before its underside
+	# crosses the sole. The heel remains 72.5 mm along the slope.
+	soft(center+rot.z*.0065,Vector3(.053,.005,.132),.006,Color.WHITE,RUBBER,rot,.002)
 	soft(Vector3(0,.002,0),Vector3(.053,.004,.142),.004,Color.WHITE,RUBBER)
 	soft(Vector3(0,.015,.0665),Vector3(.053,.026,.009),.003,Color.WHITE,RUBBER)
 	for i in 13:

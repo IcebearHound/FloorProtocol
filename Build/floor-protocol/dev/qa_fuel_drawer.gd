@@ -22,6 +22,7 @@ var closest_edge=INF
 var hand_gap=INF
 var middle_error=0.
 var worst=0.
+var peak=""
 var wrist_error=0.
 var bar_error=0.
 var right_release=0.
@@ -62,10 +63,10 @@ func setup(detail: bool):
 	frame=Node3D.new(); body=Actor.new(); rack=Drawer.new(); player=User.new()
 	state={"collected":false}
 	f={"event":"D2-03","done":{},"world":{"fuel":state}}
-	view={"total_time":0.,"five_day":f}
+	view={"stage":"home","day":2,"total_time":0.,"supplies":{"flashlight":1},"five_day":f}
 	players={4:player}
 	channel={"current":{"source_key":"fuel_staff"},"current_voice":Cue.new()}
-	sample=-1.; worst=0.; wrist_error=0.; bar_error=0.; right_release=0.
+	sample=-1.; worst=0.; peak=""; wrist_error=0.; bar_error=0.; right_release=0.
 	closest_edge=INF; hand_gap=INF; middle_error=0.; edges.clear(); prev.clear(); tray_cues.clear()
 	root.add_child(frame)
 	frame.position=Vector3(3000,0,0)+WindowFrame.SILL
@@ -152,7 +153,11 @@ func observe():
 		var arm=duty.chains[side]
 		for i in [arm.arm,arm.forearm,arm.hand]:
 			var q=duty.world_pose(i).basis.orthonormalized().get_rotation_quaternion()
-			if prev.has(i): worst=maxf(worst,rad_to_deg(q.angle_to(prev[i])))
+			if prev.has(i):
+				var degrees=rad_to_deg(q.angle_to(prev[i]))
+				if degrees>worst:
+					worst=degrees
+					peak="%s t=%.2f yaw=%.3f pan=%s"%[duty.rig.get_bone_name(i),sample,body.rotation.y,rack.pan.position]
 			prev[i]=q
 		var offset=rack.pan.to_local(duty.world_pose(arm.hand).origin)-Drawer.BAR
 		var nearest=1.
@@ -247,6 +252,9 @@ func exercise(detail: bool):
 	check(tray_cues==["drawer_slide"],"one outward slide as the load approaches")
 	await snap("offer")
 	Items.effect(w,"D2-03","power",4)
+	check(view.physical_items.get("migrated",false) and view.supplies.flashlight==2
+			and Items.owned(view,1).get("flashlight")==1 and Items.owned(view,4).get("flashlight")==1,
+			"day two inventory reconciled for both members")
 	store.effect("D2-03","power",{})
 	f.done.power=true
 	for item in ["portable_power","tester","strap","alley_module"]:
@@ -274,6 +282,7 @@ func exercise(detail: bool):
 	check(closest_edge>=0. and closest_edge<.002 and middle_error<.002,"no cut across grip; hold the middle of each rubber sleeve")
 	check(hand_gap>.003,"right fingers clear planted left throughout the turn")
 	check(right_release>.038 and worst<13.,"right hand lifts; no elbow flip")
+	print("FUEL_PEAK ",peak," release mm %.3f"%(right_release*1000.))
 	print("FUEL_GRIP skin mm %.3f, wrist mm %.3f, max step %.2f deg/20ms, lip mm %.1f"%[bar_error*1000.,wrist_error*1000.,worst,1000.*(.4155-front)])
 	body.avatar.skeleton.skeleton_updated.disconnect(observe)
 	rack.sync(body,view,players,false)

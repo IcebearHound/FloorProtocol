@@ -5,10 +5,12 @@ const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const SPARES="fuel_spares_board"
 const SHIPPING="dispatch_enquiries"
 const CLOSED="暂停办理"
+const COLLECTION="应急物资"
 const SHUT=-1.244
 var collection: Label3D
 var prices: Label3D
 var leaf: Node3D
+var after_hours: Node3D
 var pickup: Label3D
 var shipping: Label3D
 var clerk: Label3D
@@ -49,6 +51,7 @@ func update(c,desk_open: bool,appointment: bool):
 			collection=window.get_node("CollectionState")
 			prices=window.get_node("PriceState")
 			leaf=window.get_node("SlidingSash")
+			after_hours=leaf.get_node("AfterHours")
 			contact(c,window.get_node("PriceSign"),SPARES,"备件询价",Vector3(1.302,-1.16,1.23))
 	if not is_instance_valid(pickup):
 		var depot=c.map.get_node_or_null("Buildings/B07/Depot")
@@ -61,7 +64,8 @@ func update(c,desk_open: bool,appointment: bool):
 		var shift=on_shift(c)
 		var position_x=0. if shift else SHUT
 		if not is_equal_approx(leaf.position.x,position_x): leaf.position.x=position_x
-		set_text(collection,collection_state(c) if shift else CLOSED)
+		if after_hours.visible==shift: after_hours.visible=not shift
+		set_text(collection,collection_state(c) if shift else COLLECTION)
 		set_text(prices,"外场结账" if sales(c) else "暂停销售")
 	if is_instance_valid(pickup):
 		var title="取件出库" if desk_open else "暂停取件"
