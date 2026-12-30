@@ -104,6 +104,21 @@ func check_verandas(frames: MultiMesh):
 		and bays.find_children("*","Light3D",true,false).is_empty(),"shared optical fittings without obstructions or extra lights")
 	check(slabs.visibility_range_end>=350. and slabs.multimesh.mesh.get("_surfaces")[0].lods.size()==4,
 		"gallery silhouette keeps two progressively lighter index lists")
+	var rack=bays.get_node("Racks")
+	check(rack.multimesh.mesh.get("_surfaces")[0].lods.size()==4,"the projecting arms and tube survive both rack LODs")
+	for item in ["Quilts","Washing"]:
+		check(outlasts(rack,bays.get_node(item)),"rack stays behind "+item)
+	for frame in ["Sliders","Rails"]:
+		check(outlasts(bays.get_node(frame),rack),frame+" support the racks through their full range")
+	check(outlasts(bays.get_node("Sliders"),bays.get_node("BalconyGlass")),"no glass left without stiles")
+
+func outlasts(support: MultiMeshInstance3D,item: MultiMeshInstance3D) -> bool:
+	# Compare the two distance spheres in world space, including the
+	# opposite extremes of hysteresis as the camera reverses direction.
+	var a=support.to_global(support.get_aabb().get_center())
+	var b=item.to_global(item.get_aabb().get_center())
+	var outer=item.visibility_range_end+item.visibility_range_end_margin
+	return support.visibility_range_end-support.visibility_range_end_margin>=outer+a.distance_to(b)
 
 func has_emblem(parent: Node3D,ink: String,kind: String) -> bool:
 	for plate in parent.get_children():

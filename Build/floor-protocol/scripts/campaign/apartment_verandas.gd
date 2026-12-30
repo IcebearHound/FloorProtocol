@@ -103,12 +103,14 @@ func structure():
 
 func enclose():
 	mount("Sliders",Forms.new().sliders(),260.)
-	mount("Rails",Forms.new().rails(),185.)
+	mount("Rails",Forms.new().rails(),200.)
 	locations["BalconyGlass"]=locations["Sliders"]
 	mount("BalconyGlass",Forms.new().glass(),239.,glass)
 
 func washing():
-	mount("Racks",Forms.new().airer(),103.)
+	# These batches have different AABB centres. Allow room for both
+	# visibility margins before retiring the supports behind the cloth.
+	mount("Racks",Forms.new().airer(),176.)
 	mount("Quilts",Forms.new().coverlet(),152.)
 	mount("Washing",Forms.new().washing(),99.)
 	mount("Herbs",Forms.new().herbs(),56.)
@@ -139,14 +141,20 @@ func service():
 	for pier in [[0,6.14],[1,9.32],[2,6.19],[3,3.09],[4,6.1],[5,9.13]]:
 		loom.pose=wall(pier[0],pier[1],0.)
 		riser(loom)
-	loom.pose=wall(0,.44,3.492)
-	# Stop at the lit gate instead of crossing the name or door path.
-	for row in [[0.,5.7,.162],[5.7,8.35,.194],[8.35,14.01,.298]]:
+	# Run under the four front corbels, outboard of the grille tops.
+	# The last shoe stops short of the portico and its lamp.
+	loom.pose=wall(0,0.,3.455)
+	var shoes=[3.-Forms.CORBEL,3.+Forms.CORBEL,12.-Forms.CORBEL,12.+Forms.CORBEL]
+	for x in shoes:
+		loom.box(Vector3(x,.076,.217),Vector3(.058,.055,.449),Forms.DEEP)
+		loom.box(Vector3(x,.019,.368),Vector3(.048,.109,.153),Forms.RAIL)
+	for span in 3:
+		var sag=[.102,.077,.111][span]
 		for wire in 2:
 			var path=PackedVector3Array()
 			for i in 9:
 				var t=i*.125
-				path.append(Vector3(lerpf(row[0],row[1],t),.064*wire-4.*(row[2]+.044*wire)*t*(1.-t),.125+wire*.061))
+				path.append(Vector3(lerpf(shoes[span],shoes[span+1],t),.047*wire-4.*(sag+.035*wire)*t*(1.-t),.327+wire*.081))
 			loom.sweep(path,.014 if wire else .021,Forms.INK,Forms.PAINT,5)
 	place("Bundles",Transform3D.IDENTITY,.87)
 	mount("Bundles",loom.mesh(),78.)
@@ -156,8 +164,10 @@ func riser(loom):
 	# Rubberised lines and the cream conduit share one clamped chase.
 	for pipe in [[-.072,.042,Forms.BONE],[.043,.027,Forms.DEEP]]:
 		var foot=Vector3(pipe[0],.238,.139)
-		loom.rod(foot,foot+Vector3.UP*27.42,pipe[1],pipe[2],Forms.PAINT,7)
-		loom.rod(foot,foot-Vector3.BACK*.146,pipe[1],pipe[2],Forms.PAINT,7)
+		var top=foot+Vector3.UP*27.42
+		loom.sweep(PackedVector3Array([foot-Vector3.BACK*.146,foot-Vector3.BACK*.057,
+			foot+Vector3.UP*.057,top-Vector3.UP*.057,top-Vector3.BACK*.057,top-Vector3.BACK*.146]),
+			pipe[1],pipe[2],Forms.PAINT,7)
 	for j in Plan.FLOORS:
 		var at=Vector3(-.02,2.892+j*4.,.106)
 		loom.box(at,Vector3(.246,.048,.207),Forms.RAIL)
@@ -173,9 +183,10 @@ func number_plate():
 	plate.box(Vector3.ZERO,Vector3(1.866,1.328,.066),Forms.IVORY)
 	plate.box(Vector3(0,0,.038),Vector3(1.803,1.262,.022),Color("235483"))
 	for s in [-1.,1.]:
+		plate.box(Vector3(.67*s,0,-.09),Vector3(.064,.94,.154),Forms.RAIL)
 		plate.box(Vector3(.847*s,0,.055),Vector3(.018,1.152,.016),Forms.IVORY)
 		plate.box(Vector3(0,.566*s,.055),Vector3(1.71,.018,.016),Forms.IVORY)
-	var board=plate.mount(root,"EnamelNumber",1,164.)
+	var board=plate.mount(root,"EnamelNumber",1,168.)
 	board.position=Vector3(6.,20.171,13.634)
 	board.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Signs.print_on(board,"槐 荫 公 寓",Vector3(0,.371,.065),.247,Forms.IVORY,Signs.SANS,74.)

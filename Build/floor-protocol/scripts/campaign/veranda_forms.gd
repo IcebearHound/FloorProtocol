@@ -15,6 +15,7 @@ const PITCH=.704
 const PROJECTION=1.15
 const SASH=1.102
 const HALF=2.464
+const CORBEL=2.323
 var part=PAINTED
 var coordinate=Vector2.ZERO
 var far_mark=0
@@ -76,8 +77,8 @@ func landing() -> ArrayMesh:
 		box(Vector3(s*2.495,.923,.498),Vector3(.047,.093,1.041),MOSS)
 		box(Vector3(s*2.439,1.073,.483),Vector3(.214,.041,1.04),BONE)
 		# Deep concrete haunches under the projecting slab.
-		box(Vector3(s*2.323,-.309,.397),Vector3(.22,.15,.81),BLIND)
-		box(Vector3(s*2.323,-.407,.223),Vector3(.216,.179,.589),RAIL,PAINT,Basis(Vector3.RIGHT,-.381))
+		box(Vector3(s*CORBEL,-.309,.397),Vector3(.22,.15,.81),BLIND)
+		box(Vector3(s*CORBEL,-.407,.223),Vector3(.216,.179,.589),RAIL,PAINT,Basis(Vector3.RIGHT,-.381))
 	mid_mark=count
 	box(Vector3(0,-.208,1.183),Vector3(5.119,.041,.052),BONE)
 	box(Vector3(0,3.619,1.156),Vector3(5.095,.061,.075),MOSS)
@@ -198,12 +199,14 @@ func condenser() -> ArrayMesh:
 # to the stiles. Cloth is attached to this tube, not to the glass.
 func airer() -> ArrayMesh:
 	part=RUST
+	box(Vector3(0,2.69,1.785),Vector3(5.231,.04,.044),ALLOY)
+	for s in [-1.,1.]:
+		box(Vector3(s*HALF,2.676,1.45),Vector3(.038,.056,.773),RAIL)
+	far_mark=count
 	for s in [-1.,1.]:
 		var x=s*HALF
-		box(Vector3(x,2.676,1.45),Vector3(.038,.056,.773),RAIL)
 		box(Vector3(x,2.368,1.134),Vector3(.066,.745,.064),DEEP)
 		rod(Vector3(x,2.059,1.156),Vector3(x,2.657,1.772),.021,DEEP,PAINT,5)
-	box(Vector3(0,2.69,1.785),Vector3(5.231,.04,.044),ALLOY)
 	mid_mark=count
 	for side in [-1.,1.]:
 		box(Vector3(2.598*side,2.69,1.785),Vector3(.048,.06,.06),OXIDE)
@@ -237,7 +240,7 @@ func coverlet() -> ArrayMesh:
 	return mesh()
 
 func washing() -> ArrayMesh:
-	# One old buttoned cotton jacket, a shorter vest and a hand towel.
+	# One old cotton jacket and a shorter underlayer.
 	for row in [[-.48,1.,Color("bcc8c6")],[.504,.727,Color("d4d2af")]]:
 		var x: float=row[0]
 		var size: float=row[1]
