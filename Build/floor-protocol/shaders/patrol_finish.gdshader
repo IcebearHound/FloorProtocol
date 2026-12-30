@@ -3,12 +3,24 @@ render_mode specular_schlick_ggx;
 
 uniform sampler2D weather : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D condensation : source_color, filter_linear_mipmap, repeat_enable;
-// Red half, blue half, dipped headlights, tail. Each parked unit has its own circuit.
+// Red half, blue half, dipped headlights, tail.
 instance uniform vec4 circuit = vec4(0.);
+// The +X public models have merged wheels. Both axles use 324 mm tyres.
+instance uniform vec3 tyres = vec3(0.);
 varying vec3 local;
 
 void vertex() {
 	local = VERTEX;
+	int tag = int(UV.x * 16.);
+	vec2 hub = vec2(local.x > 0.0 ? tyres.x : tyres.y, 0.32444);
+	vec2 rim = local.xy - hub;
+	if ((tag == 3 || tag == 4) && abs(local.z) > 0.73 && length(rim) < 0.33) {
+		float c = cos(tyres.z);
+		float s = sin(tyres.z);
+		mat2 turn = mat2(vec2(c,s),vec2(-s,c));
+		VERTEX.xy = hub + turn * rim;
+		NORMAL.xy = turn * NORMAL.xy;
+	}
 }
 
 void fragment() {

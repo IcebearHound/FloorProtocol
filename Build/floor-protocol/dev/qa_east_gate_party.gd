@@ -119,17 +119,40 @@ func reset_gate():
 
 # Read the same snapshots on both sides of the cut. This scene lives beside
 # CampRetreat because its first appearance predates the gate's physical props.
+func check_duty_car(unit,index: int):
+	var cars=preload("res://scripts/campaign/road_models.gd")
+	var path=cars.path_for(cars.DUTY[index])
+	if path.is_empty(): check(not unit.distant,"public model when game-only car is absent")
+	else:
+		check(unit.model.scene_file_path==path and unit.model.has_node("Driver") and unit.wheels.size()==4 and
+			unit.distant.visibility_range_begin==32. and unit.distant.visibility_range_end==110.,"fitted duty model, driver, wheels and original LOD")
+
 func check_patrol():
 	var fleet=w.camp.patrol
 	var f={"event":"D3-03","event_seconds":17.,"world":{"pizza":{"packed":false,"reel_at":17.}}}
 	var peer={"map":c.map,"public":{"five_day":f}}
 	fleet.sync(peer)
 	check(fleet.get_child_count()==0,"no patrol during the meal")
-	f.world.pizza.packed=true; f.event_seconds+=4.54; fleet.sync(peer)
+	f.world.pizza.packed=true; fleet.sync(peer)
 	var first=fleet.street
-	check(fleet.get_child_count()==2 and first.circuit.x>.99 and first.circuit.y==0.,"unit 12 throws the red reflection at the glass")
-	f.event_seconds+=.94; fleet.sync(peer)
-	check(first.circuit.y>.99 and first.circuit.x==0.,"seeking the film reaches the opposite half of the bar")
+	var second=fleet.aid
+	check_duty_car(first,0); check_duty_car(second,1)
+	check(first.position.x>150. and second.position.z< -200.,"approach from the two continuations of the street")
+	f.event_seconds=17.+4.54; fleet.sync(peer)
+	var passing=first.transform
+	check(first.circuit.x>.99 and first.circuit.y==0. and first.metres< -10.,"red sweep before reaching the glass")
+	f.event_seconds=17.+5.48; fleet.sync(peer)
+	check(first.circuit.y>.99 and first.circuit.x==0. and first.position.x<passing.origin.x and first.speed<12. and first.circuit.w>3.,"blue sweep, braking and still rolling")
+	var horn=first.siren
+	check(horn.get_parent()==first and horn.max_distance>horn.unit_size and horn.max_distance<100. and
+		horn.attenuation_model==AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE and horn.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD,
+		"looped siren follows the roof with a finite spatial range")
+	check(horn.volume_db<= -30. and horn.max_db<= -30.,"spoken order protects the near field as well")
+	f.event_seconds=17.+9.; fleet.sync(peer)
+	check(first.position.is_equal_approx(fleet.STREET) and first.speed==0. and first.collision_layer==1 and not horn.playing and
+		second.position.z< -90.,"cruiser settles and falls silent while the responder is still up the avenue")
+	f.event_seconds=17.+4.54; fleet.sync(peer)
+	check(first.transform.is_equal_approx(passing),"rewinding a checkpoint restores the same heading and position")
 	var crowd=preload("res://scripts/campaign/east_arrivals.gd").new()
 	crowd.install(c)
 	var paths=crowd.GROUPS.map(func(row): return row[5])
@@ -138,26 +161,51 @@ func check_patrol():
 	for mark in paths:
 		var path=crowd.route(mark,true).path
 		for point in path.get_baked_points():
-			var local=first.transform.affine_inverse()*point
-			if absf(local.x)<2.38: clearance=minf(clearance,absf(local.z))
+			if point.x<first.bay.x-3.2: continue
+			var side=point.z-first.bay.z
+			clearance=minf(clearance,absf(side)-(fleet.STREET_BEND if side<0. else 0.))
 	crowd.free()
-	check(clearance>1.38 and clearance<INF,"both waves pass outside the mirrors")
+	check(clearance>1.60 and clearance<INF,"both waves clear the swept lane, including the long run-in and the front bumper")
+	f.event_seconds=17.+15.; fleet.sync(peer,.6)
+	check(second.position.z<second.bay.z and second.speed>0. and second.siren.volume_db> -30.,"second approach continues beyond the call")
+	f.event_seconds=17.+20.64; fleet.sync(peer)
+	var kerb=second.transform
 	f.event="D3-04"; f.event_seconds=0.; f.world.camp={}; fleet.sync(peer)
-	var beam=fleet.aid.beam
+	var beam=second.beam
 	var wrist=c.targets.five_camp_survivor.global_position-Vector3.UP*.48
 	var ray=wrist-beam.global_position
-	check(first==fleet.street and beam.visible and ray.length()<beam.spot_range and
-		ray.angle_to(-beam.global_basis.z)<deg_to_rad(beam.spot_angle),"same street car; second car lights the kerb")
+	check(first==fleet.street and second==fleet.aid and second.transform==kerb and beam.visible and ray.length()<beam.spot_range and
+		ray.angle_to(-beam.global_basis.z)<deg_to_rad(beam.spot_angle),"same parked pair through the cut; beam covers the kerb")
 	f.world.camp.rescued=true; fleet.sync(peer)
-	check(not beam.visible and fleet.aid.circuit.w>0.,"lifting the woman extinguishes only the search beam")
+	check(not beam.visible and second.circuit.w>0.,"lifting the woman extinguishes only the search beam")
 	f.world.camp.locked=true; fleet.sync(peer)
-	check(first.circuit==Vector4.ZERO and fleet.aid.circuit==Vector4.ZERO,"lock leaves two unlit cars")
-	f.event="D4-02"; fleet.sync(peer)
-	check(fleet.get_child_count()==1 and not first.is_inside_tree() and fleet.watch.circuit==Vector4.ZERO,"next shift removes evening bodies and waits for clearance")
+	check(first.circuit==Vector4.ZERO and second.circuit==Vector4.ZERO,"lock leaves two unlit cars")
+	f.event="D3-05"; f.event_seconds=4.; fleet.sync(peer)
+	check(first==fleet.street and first.position.x<first.bay.x and second.transform==kerb,"staggered departure after the latch closes")
+	f.event_seconds=7.; fleet.sync(peer,1.)
+	check(second.position.z>second.bay.z and second.siren.volume_db> -18. and not first.siren.playing,"only the departing responder calls")
+	fleet.priority(true,.05); fleet.priority(false,.22)
+	check(fleet.duck==1.,"a gap in a line does not pump the siren")
+	fleet.silence()
+	check(not second.siren.playing and not first.engine.playing,"pause silences both lanes")
+	f.event_seconds=31.; fleet.sync(peer)
+	check(first.position.x< -250. and second.position.z>240.,"both routes continue well beyond the last camera")
+	f.event_seconds=33.; fleet.sync(peer)
+	check(fleet.get_child_count()==0,"evening cars released only after clearing the district")
+	f.event="D4-01"; f.event_seconds=0.; f.elapsed=700.; f.world.camp.patrol_at=700.; fleet.sync(peer)
+	var relief=fleet.watch
+	check(relief.position.z>210. and not relief.siren,"silent daylight patrol enters from the south")
+	check_duty_car(relief,2)
+	f.event="D4-02"; f.elapsed=709.; f.event_seconds=0.; fleet.sync(peer)
+	check(fleet.watch==relief and relief.metres< -30.,"fast transition does not teleport the watch car")
+	f.elapsed=725.; fleet.sync(peer)
+	check(relief.position.is_equal_approx(fleet.WATCH) and relief.circuit==Vector4.ZERO,"daylight car waits at the bay for clearance")
 	f.world.camp.daylight_route=true; fleet.sync(peer)
-	check(fleet.watch.circuit.z>0. and fleet.watch.circuit.x==0. and fleet.watch.circuit.y==0.,"the pedestrian route has steady running lights")
-	f.event="D4-03"; fleet.sync(peer)
-	check(fleet.get_child_count()==0,"no patrol collisions after the route closes")
+	check(relief.circuit.z>0. and relief.circuit.x==0. and relief.circuit.y==0.,"the pedestrian route has steady running lights")
+	f.event="D4-03"; f.world.camp.patrol_at=725.; f.event_seconds=6.; f.elapsed=731.; fleet.sync(peer)
+	check(fleet.watch==relief and relief.position.z<0. and relief.collision_layer==0,"watch drives north after the route closes")
+	f.event_seconds=34.; f.elapsed=759.; fleet.sync(peer)
+	check(fleet.get_child_count()==0,"watch clears without leaving a collision behind")
 
 func check_lattice():
 	var gate=c.compound_gates

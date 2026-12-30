@@ -75,6 +75,7 @@ func setup(world):
 	c.targets.five_camp_latch.set_meta("approach",c.targets.five_camp_latch.position+Vector3(-1.12,-.97,.21))
 
 func restore():
+	if is_instance_valid(patrol): patrol.silence()
 	patrol=null
 	thrum.clear()
 	if c and not original_gate.is_empty() and c.compound_gates.gates.has(KEY):
@@ -90,8 +91,11 @@ func restore():
 	original_gate={}; props=null; cart=null; pedestrian=null; pedestrian_body=null; wedge=null; wedge_body=null; fittings=null
 
 func initialize(event: String):
-	if event!="D3-04": return
 	var f=c.model.data.five_day
+	# Keep a single optional cue across event boundaries and checkpoint loads.
+	if event in ["D3-05","D4-01","D4-03"] and f.world.has("camp"):
+		f.world.camp["patrol_at"]=float(f.elapsed)-float(f.event_seconds)
+	if event!="D3-04": return
 	var at=Space.point(c,"east_gate",RAIL)
 	f.world["camp"]={"cart":[at.x,at.y,at.z],"cleared":false,"locked":false,"door_angle":0.0,"warning":false,"started":false,"rescued":false,"damaged":false,"impact":0.0,"dead":false}
 	var gate=c.compound_gates.state(KEY); gate.opening=1.0; gate.target=1.0; gate.pressure=0.0
@@ -508,7 +512,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 
 func visuals(delta: float=0.):
 	if not is_instance_valid(props): return
-	patrol.sync(c)
+	patrol.sync(c,delta)
 	var s=c.public.five_day.get("world",{}).get("camp",{}); props.visible=not s.is_empty()
 	cart.collision_layer=1 if props.visible else 0
 	if is_instance_valid(pedestrian_body): pedestrian_body.collision_layer=1 if props.visible else 0

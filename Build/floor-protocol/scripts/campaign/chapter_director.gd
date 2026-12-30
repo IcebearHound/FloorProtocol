@@ -2933,6 +2933,10 @@ func direct_goal() -> String:
 	if public.stage in SafeGuide.STAGES: return safe_guidance().text
 	return ""
 
+func silence_street():
+	_five_day.alley.silence()
+	if is_instance_valid(_five_day.camp.patrol): _five_day.camp.patrol.silence()
+
 func _process(delta: float):
 	model.finish_hand(false)
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_presentation",false) else null
@@ -2940,7 +2944,7 @@ func _process(delta: float):
 	# here would build the entire campaign before its incremental loader.
 	if game.phase!="playing" or game.campaign_loading.busy:
 		if _five_day!=null:
-			_five_day.alley.silence()
+			silence_street()
 			_five_day.clear_hold_attempt()
 		return
 	# Slow rendered frames may run several fixed ticks. Read-only HUD work
@@ -2950,12 +2954,12 @@ func _process(delta: float):
 	if not active:
 		field_calm.clear(self)
 		if _five_day!=null:
-			_five_day.alley.silence()
+			silence_street()
 			_five_day.clear_hold_attempt()
 		return
 	if game.solo_clock_held():
 		if _five_day!=null:
-			five_day.alley.silence()
+			silence_street()
 			five_day.pizza.cinema.finish(self)
 		return
 	# Advance once per rendered frame, not once per physics catch-up tick.
@@ -2973,7 +2977,7 @@ func _process(delta: float):
 	if State.FiveDay.active(public):
 		five_day.air.veil(self)
 		if paused or failure:
-			five_day.alley.silence()
+			silence_street()
 			five_day.pizza.cinema.finish(self)
 			five_day.evacuation.route.cargo_audio={}
 			five_day.medical_care.rest.suspend()

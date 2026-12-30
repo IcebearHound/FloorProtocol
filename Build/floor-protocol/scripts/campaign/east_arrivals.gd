@@ -92,23 +92,27 @@ func route(mark: Vector3,street: bool) -> Dictionary:
 	var offset=shop if street else gate
 	var line=offset+Vector3(60. if street else 35.2,0,lane)
 	var centre=line
-	if street:
-		# Fan the doubles around unit 12. Keep both ends of their paths and
-		# their crossing times; only the mark in front of the glass moves.
-		var side=lane-Patrol.STREET.z
-		# Allow for the sloping entry tangent at the bumper, not just the centre.
-		var clearance=maxf(0.,2.06-.45*absf(side))
-		centre.z+=clearance if side>=0. else -clearance
 	var start=-mark.z*11. if street else mark.z
 	var exit=mark.z*11. if street else lane*1.36
 	var tangent=Vector3(3.65,0,-mark.z*3.65 if street else 0.)
+	if street:
+		# Split before the car catches up, not just beside its final mark.
+		# The far lane also clears the .46 m bend towards the kerb.
+		var side=lane-Patrol.STREET.z
+		var outward=1. if side>=0. else -1.
+		var corridor=1.9+(Patrol.STREET_BEND if side<0. else 0.)
+		var spread=maxf(0.,corridor-.45*absf(side))
+		centre.z+=outward*spread
+		start=outward*maxf(corridor-absf(side),outward*start+spread)
+		tangent.z=clampf(tangent.z,-.17,.17)
 	var arm=Vector3.RIGHT*3.65
 	var path=Curve3D.new()
 	path.bake_interval=.32
 	path.add_point(line+Vector3(48,0,start))
 	path.add_point(line+Vector3(11,0,start),arm,-arm)
-	path.add_point(centre,tangent,-tangent)
+	path.add_point(centre,tangent,-tangent*.5 if street else -tangent)
 	var crossing=path.get_baked_length()
+	if street: path.add_point(centre+Vector3.LEFT*4.2,arm*.5,-arm*.5)
 	path.add_point(line+Vector3(-11,0,exit),arm,-arm)
 	path.add_point(line+Vector3(-44,0,exit))
 	return {"path":path,"metres":crossing,"at":mark.x}

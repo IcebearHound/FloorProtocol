@@ -176,7 +176,8 @@ func frame(c):
 	# Reflected patrol light reaches the shopfront. The gate keeps its own amber beacon.
 	var signal_pass=Edit.sweep(t)
 	street_beacon.light_color=Edit.RED if signal_pass>0. else Edit.BLUE
-	street_beacon.light_energy=absf(signal_pass)*1.64 if t>=Edit.TURN and t<Edit.GATE else 0.
+	var passing=smoothstep(Edit.TURN-.25,Edit.GLASS+1.,t)*(1.-smoothstep(Edit.TRACK,Edit.GATE,t))
+	street_beacon.light_energy=absf(signal_pass)*1.64*passing
 	gate_beacon.light_energy=absf(signal_pass)*3.1 if t>=Edit.GATE and t<Edit.SKY else 0.
 	if t<Edit.TRACK:
 		var phone=smoothstep(.55,2.51,t)

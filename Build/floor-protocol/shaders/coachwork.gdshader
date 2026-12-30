@@ -7,6 +7,8 @@ instance uniform vec2 lamps = vec2(0.0);
 instance uniform vec4 body_coat = vec4(0.0,0.0,0.0,-1.0);
 instance uniform vec4 rim_coat = vec4(0.0,0.0,0.0,-1.0);
 instance uniform float reverse_lamp = 0.0;
+// Only the two responding units supply pulse strengths and the roof line.
+instance uniform vec3 patrol_bar = vec3(0.0);
 varying vec3 local;
 varying flat float surface;
 
@@ -47,6 +49,10 @@ void fragment() {
 		light = vec3(0.86,0.97,1.0) * reverse_lamp * 2.3;
 	} else {
 		light = vec3(0.04,0.057,0.066) * metal * (0.48 + edge);
+	}
+	if (patrol_bar.z > 0.0 && local.y > patrol_bar.z + 0.012 && abs(local.z) < 1.12 && abs(local.x) < 0.94) {
+		vec3 pulse = local.x < 0.0 ? vec3(1.0,0.041,0.014) * patrol_bar.x : vec3(0.052,0.26,1.0) * patrol_bar.y;
+		light += pulse * (5.2 * smoothstep(0.08,0.28,abs(local.x)));
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? sqrt(base) : base;
 	CLEARCOAT = 0.7 * gloss;

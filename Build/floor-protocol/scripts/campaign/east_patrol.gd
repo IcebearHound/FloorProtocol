@@ -1,98 +1,37 @@
 extends Node3D
-## Street furniture for the alarm and the following daylight patrol. The crew
-## never owns these cars; everything below is derived from the shared story.
+## Presentation follows the same persisted clock as the meal and the gate.
+## Never spawn a replacement at the kerb, or advance a car on a private tween.
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Edit=preload("res://scripts/campaign/east_signal.gd")
-const Street=preload("res://scripts/campaign/street_visibility.gd")
-const Saloon=preload("res://scripts/campaign/parked_saloons.gd")
+const Cars=preload("res://scripts/campaign/road_models.gd")
+const Unit=preload("res://scripts/campaign/patrol_unit.gd")
+const Speech=preload("res://scripts/dialogue/qwen_voice.gd")
 const STREET=Vector3(60.,0.,-51.4)
+const STREET_BEND=.46
 const AID=Vector3(39.1,0.,-27.5)
 const WATCH=Vector3(39.1,0.,8.3)
+const STREET_STOP=7.85
+const AID_STOP=17.95
+const WATCH_STOP=19.4
+# Last chassis is > 140 m past the end of the playable street by then.
+const CLEAR=32.
 enum Shift { NONE, RETREAT, DAYLIGHT }
 var shift=Shift.NONE
 var street: Unit
 var aid: Unit
 var watch: Unit
+var clock=0.
+var hold=0.
+var duck=0.
 
-class Unit extends StaticBody3D:
-	var shell: MeshInstance3D
-	var bar: OmniLight3D
-	var beam: SpotLight3D
-	var circuit=Vector4.ZERO
-
-	func hull(at: Vector3,size: Vector3):
-		var hit=CollisionShape3D.new()
-		hit.shape=BoxShape3D.new()
-		hit.shape.size=size
-		hit.position=at
-		add_child(hit)
-
-	func fit(key: String,paint: ShaderMaterial,shadow: ArrayMesh):
-		var van=key=="watch"
-		var model=load("res://assets/rides/patrol/"+key+".glb").instantiate()
-		add_child(model)
-		shell=model if model is MeshInstance3D else model.find_children("*","MeshInstance3D",true,false)[0]
-		shell.material_override=paint
-		Street.landmark(shell)
-		collision_layer=1
-		collision_mask=0
-		hull(Vector3(0,.49,0),Vector3(4.64,.98,1.99) if van else Vector3(4.13,.98,1.81))
-		hull(Vector3(-.29,1.35,0) if van else Vector3(-.31,1.21,0),
-			Vector3(3.88,.75,1.89) if van else Vector3(1.85,.48,1.49))
-		# District contact patch is authored nose +Z, these GLBs nose +X.
-		var contact=MeshInstance3D.new()
-		contact.name="TyreContact"
-		contact.mesh=shadow
-		contact.rotation.y=PI*.5
-		contact.scale=Vector3(1.39,1.,1.126) if van else Vector3(1.26,1.,1.022)
-		contact.position.x=-.037 if van else .147
-		contact.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		Street.detail(contact,32.)
-		add_child(contact)
-		if van: return
-		bar=OmniLight3D.new()
-		bar.name="RoofSpill"
-		bar.position=Vector3(-.325,1.68,0)
-		bar.omni_range=5.4
-		bar.light_volumetric_fog_energy=0.
-		bar.distance_fade_enabled=true
-		bar.distance_fade_begin=23.
-		bar.distance_fade_length=9.
-		bar.hide()
-		add_child(bar)
-		if key!="aid": return
-		# A pool on the kerb, not a marker on the woman's body. No tracking
-		# once she gets up and no light following her double to the gate.
-		beam=SpotLight3D.new()
-		beam.name="Kerb"
-		beam.transform=Transform3D(Basis.IDENTITY,Vector3(2.16,.72,-.49)).looking_at(Vector3(7.,.18,-2.6))
-		beam.spot_range=9.
-		beam.spot_angle=26.
-		beam.spot_angle_attenuation=1.4
-		beam.light_color=Color("ffdfa4")
-		beam.light_energy=4.2
-		beam.light_volumetric_fog_energy=0.
-		beam.hide()
-		add_child(beam)
-
-	func light(sweep: float,front: float,rear: float):
-		var value=Vector4(maxf(sweep,0.),maxf(-sweep,0.),front,rear)
-		if value==circuit: return
-		circuit=value
-		shell.set_instance_shader_parameter(&"circuit",value)
-		if beam: beam.visible=front>0.
-		if bar:
-			bar.visible=absf(sweep)>.015
-			bar.light_color=Edit.RED if sweep>0. else Edit.BLUE
-			bar.light_energy=absf(sweep)*1.85
-
-func park(key: String,at: Vector3,yaw: float,paint: ShaderMaterial,shadow: ArrayMesh) -> Unit:
+func dispatch(key: String,code: String,bay: Vector3,forward: Vector3,lane: float) -> Unit:
 	var car=Unit.new()
-	car.name=key
-	car.position=at
-	car.rotation.y=yaw
-	car.fit(key,paint,shadow)
+	car.bay=bay
+	car.forward=forward
+	car.lane=lane
+	car.fit(key,code)
 	add_child(car)
+	car.seat_driver(code)
 	return car
 
 func change(c,next: int):
@@ -101,44 +40,86 @@ func change(c,next: int):
 		car.queue_free()
 	street=null; aid=null; watch=null
 	shift=next
+	clock=0.; hold=0.; duck=0.
 	if shift==Shift.NONE: return
-	var paint=ShaderMaterial.new()
-	paint.shader=preload("res://shaders/patrol_finish.gdshader")
-	paint.set_shader_parameter("weather",preload("res://assets/fieldwork/rain_limewash.png"))
-	paint.set_shader_parameter("condensation",preload("res://assets/fieldwork/carriage_condensation.png"))
-	var ground=Saloon.new()
-	ground.contact_patch()
-	var shadow=ground.bake()
 	if shift==Shift.RETREAT:
-		street=park("street",Space.point(c,"B06",STREET),PI,paint,shadow)
-		aid=park("aid",Space.point(c,"east_gate",AID),deg_to_rad(-80.),paint,shadow)
+		street=dispatch("street",Cars.DUTY[0],Space.point(c,"B06",STREET),Vector3.LEFT,STREET_BEND)
+		aid=dispatch("aid",Cars.DUTY[1],Space.point(c,"east_gate",AID),Vector3.BACK,-.41)
 	else:
-		watch=park("watch",Space.point(c,"east_gate",WATCH),PI*.5,paint,shadow)
+		watch=dispatch("watch",Cars.DUTY[2],Space.point(c,"east_gate",WATCH),Vector3.FORWARD,1.98)
 
-static func duty(f: Dictionary) -> int:
-	match f.event:
-		"D3-03": return Shift.RETREAT if Edit.running(f) else Shift.NONE
-		"D3-04","D3-05": return Shift.RETREAT
-		"D4-01","D4-02": return Shift.DAYLIGHT
-	return Shift.NONE
+func silence():
+	for car in get_children(): car.silence()
 
-func sync(c):
+static func speaking(c) -> bool:
+	if Speech.active_players>0: return true
+	if c is Node and (not c.actions.talking.is_empty() or not c.dialogue_audio.current.is_empty() or c.five_day.media.voice_active()): return true
+	# Also catch one-shot Voice clips outside the dialogue and broadcast decks.
+	var bus=AudioServer.get_bus_index(&"Voice")
+	return bus>=0 and maxf(AudioServer.get_bus_peak_volume_left_db(bus,0),AudioServer.get_bus_peak_volume_right_db(bus,0))> -53.
+
+func priority(occupied: bool,delta: float):
+	# Fast attack, hold across consonants, then ease back over a second.
+	hold=.32 if occupied else maxf(0.,hold-delta)
+	if hold>0.: duck=move_toward(duck,1.,delta*32.) if delta>0. else 1.
+	else: duck=move_toward(duck,0.,delta*1.15)
+
+# Signed seconds either side of a stop. Integrate smoothstep speed so the
+# tyre, bumper and sound all reach rest together, including after a seek.
+func roll(car: Unit,t: float,cruise: float,ramp: float,wail: float,front: float,rear: float,sweep: float,searching:=false):
+	var u=minf(absf(t)/ramp,1.)
+	var speed=cruise*smoothstep(0.,1.,u)
+	var run=absf(t)-.5*ramp if u>=1. else ramp*u*u*u*(1.-.5*u)
+	car.drive(signf(t)*cruise*run,speed)
+	var motor=smoothstep(.0,.9,absf(t))
+	var brake=smoothstep(-ramp,-ramp+.5,t)*(1.-smoothstep(-.4,0.,t))
+	car.light(sweep,maxf(front,.68*motor),maxf(rear,maxf(.57*motor,3.8*brake)),searching)
+	car.engine.pitch_scale=.78+speed*.045
+	car.mix(car.engine,motor,-22.-duck*9.,clock)
+	if car.siren: car.mix(car.siren,wail,-15.-duck*15.,clock)
+
+func sync(c,delta:=0.):
 	var f=c.public.five_day
-	var next=duty(f)
+	var camp=f.get("world",{}).get("camp",{})
+	var film=Edit.running(f)
+	var next=Shift.NONE
+	var leaving=f.event in ["D3-05","D3-06","D4-03","D4-04"]
+	var stamp=float(f.get("event_seconds",0.))
+	if film:
+		stamp=Edit.elapsed(f)
+		next=Shift.RETREAT
+	elif f.event=="D3-04":
+		stamp+=Edit.LENGTH
+		next=Shift.RETREAT
+	elif leaving or f.event in ["D4-01","D4-02"]:
+		# The optional host stamp carries a rolling car across fast chapter
+		# transitions. Old saves in the following event are already settled.
+		if f.event in ["D3-06","D4-02","D4-04"]:
+			stamp=maxf(stamp,float(f.elapsed)-float(camp.patrol_at)) if camp.has("patrol_at") else stamp+CLEAR
+		if not leaving or stamp<CLEAR:
+			next=Shift.RETREAT if f.event.begins_with("D3-") else Shift.DAYLIGHT
 	if next!=shift: change(c,next)
 	if shift==Shift.NONE: return
-	var camp=f.world.get("camp",{})
+	clock=clampf(clock+delta,stamp,stamp+.115) if c is Node and not c.game.authority else stamp
+	if leaving or film or (watch and clock<WATCH_STOP):
+		# Pre-duck from the first line through the tail of the urgent order,
+		# even on a seek before the first audio buffer has reached the bus.
+		priority((film and clock<Edit.SKY+.7) or speaking(c),delta)
 	if shift==Shift.DAYLIGHT:
-		# The van waits dark through the false visit. No all-clear until
-		# the actual pedestrian leaf is released; never signal the main gate.
 		var open=f.event=="D4-02" and camp.get("daylight_route",false)
-		watch.light(0.,.48 if open else 0.,.6 if open else 0.)
-		return
-	var film=f.event=="D3-03"
-	var lit=film or (f.event=="D3-04" and not camp.get("locked",false) and not f.get("failed",false))
-	var time=Edit.elapsed(f) if film else Edit.LENGTH+float(f.event_seconds)
-	var returning=lit and time>=Edit.TURN
-	var guiding=returning and not camp.get("started",false)
-	var searching=returning and not camp.get("rescued",false)
-	street.light(Edit.sweep(time) if guiding else 0.,.72 if guiding else 0.,.8 if guiding else 0.)
-	aid.light(Edit.sweep(time+.36) if returning else 0.,1. if searching else 0.,.8 if returning else 0.)
+		var run=maxf(0.,clock-2.) if leaving else minf(0.,clock-WATCH_STOP)
+		roll(watch,run,13.4,4.8,0.,.48 if open else 0.,.6 if open else 0.,0.)
+	elif leaving:
+		# The street unit clears first. One short departing call from the
+		# rescue car as it accelerates, not two overlapping loops.
+		var call=smoothstep(5.8,6.4,clock)*(1.-smoothstep(8.8,10.1,clock))
+		roll(street,maxf(0.,clock-1.6),14.2,5.1,0.,0.,0.,0.)
+		roll(aid,maxf(0.,clock-4.6),12.8,4.8,call,0.,0.,Edit.sweep(clock)*call)
+	else:
+		var lit=not camp.get("locked",false) and not f.get("failed",false)
+		var guide=lit and not camp.get("started",false)
+		var search=lit and not camp.get("rescued",false)
+		var approach=smoothstep(.6,1.4,clock)*(1.-smoothstep(STREET_STOP-1.7,STREET_STOP-.45,clock))
+		var response=smoothstep(9.2,10.4,clock)*(1.-smoothstep(AID_STOP-2.2,AID_STOP-.65,clock))
+		roll(street,minf(0.,clock-STREET_STOP),16.5,4.5,approach,.72 if guide else 0.,.8 if guide else 0.,Edit.sweep(clock) if guide else 0.)
+		roll(aid,minf(0.,clock-AID_STOP),12.3,4.8,response,1. if search else 0.,.8 if lit else 0.,Edit.sweep(clock+.36) if lit else 0.,search and clock>AID_STOP-.7)
