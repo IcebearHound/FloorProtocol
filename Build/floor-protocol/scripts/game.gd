@@ -23,7 +23,7 @@ const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
 const ROLES = ["接待员", "安保", "维修工", "临时员工"]
 const RULES = {
 	"bell": ["第二声铃响后，停止移动。", "首铃预告 4 秒；第二声后在走廊静止 4 秒。房间内可继续工作。"],
-	"quiet": ["静默时段，请勿开启有声设备。", "每 72 秒的最后 20 秒为静默时段；开启咖啡机、广播或诱饵会留下破绽。"],
+	"quiet": ["静默时段，避免噪音。", "每 72 秒的最后 20 秒，喊话、开咖啡机、播放广播、投放诱饵或触发警报都会留下破绽。"],
 	"light": ["黄灯期间，请关闭手电。", "走廊灯变黄后有 2 秒准备；在线摄像机会记录亮着的手电。按 F 关闭。"],
 	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。用 Ctrl 蹲下再通过。"]
 }
@@ -1233,6 +1233,8 @@ func _physics_process(delta):
 		expedition.tick(delta)
 	_tick_players(delta)
 	if phase!="playing": return
+	if is_instance_valid(campaign.facility_story) and campaign.facility_story.task_pending and not subway.active():
+		campaign.facility_story.checkpoint()
 	monsters.tick(delta)
 	monitoring.tick(delta)
 	_tick_mimic(delta)
@@ -1530,6 +1532,8 @@ func _apply_snapshot(payload: PackedByteArray):
 		if p.captured!=s.captured or p.position_revision!=s.get("revision",0):
 			p.remote_walk.reset()
 			p.position=s.pos; p.target_pos=s.pos; p.last_safe=s.pos
+			if p.local and p.position_revision==0 and state.get("refuge_until",0.)>state.elapsed:
+				p.yaw=s.yaw; p.pitch=s.pitch
 			if not p.local or not Folds.align(state,p,s):
 				p.velocity=Vector3.ZERO
 				if p.local:
@@ -2020,6 +2024,8 @@ func notify_player(id: int,message: String,duration: float=4):
 # out of snapshots: loading a save or reconnecting must not replay old tasks.
 func task_complete(result: String,actor: int=0):
 	if not authority or phase!="playing" or result.is_empty(): return
+	if state.get("campaign_mode",false) and not subway.active() and is_instance_valid(campaign.facility_story):
+		campaign.facility_story.task_completed()
 	var by=""
 	if roster.size()>1 and roster.has(actor): by=str(roster[actor].name)
 	broadcast(hud.tasks.message(result,by),2.)

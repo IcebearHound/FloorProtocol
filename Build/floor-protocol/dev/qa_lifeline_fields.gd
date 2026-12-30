@@ -20,7 +20,9 @@ func place():
 	game.state.rules=[]; game.state.mimic_active=false
 	game.roster[2]=game.roster[1].duplicate(true); game.roster[2].name="余晴"
 	game._spawn_player(2)
-	if c.enabled: c.attach_member(2,"field-peer-for-recovery".repeat(2))
+	if c.enabled:
+		game.connection_tokens[2]="field-peer-for-recovery".repeat(2)
+		c.attach_member(2,game.connection_tokens[2])
 	p=game.local_player; ally=game.players[2]
 	p.position=Vector3(.05,.01,16.); p.target_pos=p.position; p.last_safe=p.position
 	p.yaw=0.; p.pitch=-.38
@@ -87,6 +89,31 @@ func run():
 		await frames(10); await shot("revived")
 	check(not ally.downed and ally.health==40. and not p.revive_target,"complete three live circuits")
 	check(saved.load_game() and not saved.data.facility_players[token].downed and saved.data.facility_players[token].health==40.,"rolling checkpoint restores the living member")
+	check(ally.position.distance_to(p.position)<2.3,"teammate recall stays beside the helper")
+	# A completed task must survive a wipe before the next 45-second save.
+	# Do the two relays in reverse catalogue order and keep one member down
+	# in the last playable snapshot.
+	game.state.power_done=true
+	game.state.wing_relays.relay_pump=true
+	game.task_complete("泵房旁路已恢复",2)
+	ally.supplies.aid=2
+	v.down(ally)
+	game.state.wing_relays.relay_office=true
+	game.task_complete("西区通信已恢复",1)
+	await physics_frame; await physics_frame
+	check(not c.facility_story.task_pending and saved.load_game() and saved.data.facility_players[token].downed,"mixed party and work committed together")
+	v.down(p); v.tick(121.); v.tick(1.5)
+	check(game.phase=="result" and game.state.get("facility_wipe",false),"team wipe reached facility result")
+	c.start(true)
+	p=game.local_player; ally=game.players[2]
+	check(game.state.power_done and game.state.wing_relays.relay_pump and game.state.wing_relays.relay_office,"completed work retained")
+	check(game.players.values().all(func(member):return game.world.layout.at(member.position).id=="office" and not member.downed and member.health>=40 and member.safe_until>game.state.elapsed),"both identities rallied at latest relay")
+	check(p.position.distance_to(ally.position)>.64 and ally.supplies.aid==2,"separate positions and personal bag")
+	var rally=ally.position
+	ally.position=game.world.layout.SPAWN
+	c.facility_story.restore_member(2,token,true)
+	check(ally.position.distance_to(rally)<.1 and not ally.downed,"immediate reconnect uses rallied position")
+	check(saved.load_game() and not saved.data.facility_players[token].downed and saved.data.facility_players[token].counts.aid==2,"retry persisted to disk")
 	print("FIELD_LIFE checks=",checks.size()," failures=",failures)
 	game.return_menu(); await frames()
 	if failures.is_empty(): game.request_quit()

@@ -218,7 +218,7 @@ func noise(p,where: Vector3):
 	game.state.noise_at=game.state.elapsed+3
 	game.state.noise_active=false
 	if game.state.rules.has("quiet") and fmod(game.state.elapsed,72)>=52:
-		game.violate(p,20,"静默时段开启了有声设备。")
+		game.violate(p,20,"静默时段制造了噪音。")
 
 func exit_hiding(p):
 	if not p.hidden: return

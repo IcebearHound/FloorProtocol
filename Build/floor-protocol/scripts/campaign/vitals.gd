@@ -388,7 +388,11 @@ func tick(delta: float):
 				w.Rules.fail(c.model,"栅栏已经合实，深入站台的队员在追逐中遇难。可恢复至假广播前。","false_platform"); w.commit(); return
 		c.model.data.outcome="你倒下了。" if c.game.practice else "无人应答"
 		c.public=c.model.public_view(); c.failure=true; c.sync_state(); c.open_panel("failure")
-	else: c.game.finish(false,"全员遇难，无人应答。")
+	else:
+		# Only a death result on the campaign floor offers a team muster.
+		# Timeouts, detention, the platform and independent shifts keep their own recovery.
+		if c.enabled and not c.game.subway.active(): c.game.state["facility_wipe"]=true
+		c.game.finish(false,"全员遇难，无人应答。")
 func hint(p) -> String:
 	if p.downed and c.five_day.enabled() and c.five_day.false_platform.caught(p.peer_id): return "假站台 · 同伴可越过白线救援"
 	return ""

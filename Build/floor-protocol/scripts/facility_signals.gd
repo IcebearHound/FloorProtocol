@@ -3,7 +3,7 @@ extends RefCounted
 ## Only the two rules actually drawn for the shift appear on the wall.
 const Pad=preload("res://scripts/pad_caps.gd")
 static var painted={}
-const LABELS={"bell":["二次铃响","走廊止步"],"light":["走廊黄灯","关闭手电"],"quiet":["静默时段","禁用有声设备"],"crouch":["红框通道","低姿通过"]}
+const LABELS={"bell":["二次铃响","走廊止步"],"light":["走廊黄灯","关闭手电"],"quiet":["静默时段","避免噪音"],"crouch":["红框通道","低姿通过"]}
 const PATHS={
 	"bell":'M7 23h18l-2-4v-6a7 7 0 0 0-14 0v6z M14 27q2 3 4 0 M16 3v3 M3 13q0-5 3-8 M29 13q0-5-3-8',
 	"light":'M6 20l6 6-4 4-6-6z M10 24l6-6 5-1 2-2-7-7-2 2-1 5-6 6 M21 4l-1 3 M26 6l-3 3 M28 11l-3 1 M4 4l24 24',
@@ -41,7 +41,7 @@ static func signals(g,p) -> Array:
 		alerts.append(["crouch","低姿通过" if p.crouching else "Ctrl   蹲下",SAFE if p.crouching else WAIT,0.,0.])
 	var quiet=fmod(float(s.elapsed),72.)
 	if s.rules.has("quiet") and quiet>=52.:
-		alerts.append(["quiet","设备静默",WAIT,72.-quiet,20.])
+		alerts.append(["quiet",LABELS.quiet[1],WAIT,72.-quiet,20.])
 	return alerts
 
 static func draw(h,g,p):

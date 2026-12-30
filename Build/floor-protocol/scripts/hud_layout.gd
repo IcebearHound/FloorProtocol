@@ -140,7 +140,7 @@ static func draw(h):
 		h.text(Vector2(635,200),"准备静止" if part<40 else "保 持 静 止",23,AMBER,true)
 	elif g.is_yellow(): h.text(Vector2(651,200),"关闭手电",20,AMBER,true)
 	elif s.get("rules",[]).has("quiet") and fmod(s.get("elapsed",0),72)>=52:
-		h.text(Vector2(658,200),"静默时段",17,FADED,true)
+		h.text(Vector2(658,200),preload("res://scripts/facility_signals.gd").LABELS.quiet[1],17,FADED,true)
 	if s.get("blackout",false) and not g.guidance.campaign_facility(): h.text(Vector2(1237,93),"应急供电",14,RED)
 	if p.badge and not p.monitor:
 		h.rect(Rect2(1102,586,258,153),Color("e7dcc7"),Color("545356"))

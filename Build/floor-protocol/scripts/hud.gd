@@ -372,6 +372,8 @@ func facility_recovery_action() -> Dictionary:
 	if not saved.load_game(model.save_path) or saved.data.seed!=model.data.get("seed") or saved.data.stage=="complete":
 		return {"note":"没有可恢复的战役存档。"}
 	if not saved.facility_snapshot_wiped():
+		if game.state.get("facility_wipe",false) and saved.data.stage=="facility":
+			return {"caption":"从最近安全点恢复","entry":false}
 		return {"caption":"从最近战役检查点恢复","entry":false}
 	if saved.can_recover_facility_entry(game.reconnect_token.sha256_text()):
 		return {"caption":"从设施入口检查点恢复","entry":true}

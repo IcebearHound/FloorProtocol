@@ -235,7 +235,7 @@ static func rule_state(key: String,s: Dictionary,p) -> Array:
 		"quiet":
 			t=fmod(float(s.elapsed),72.)
 			var now=t>=52.
-			return ["设备静默中" if now else "静默时段","停用咖啡机、广播和诱饵，持续 20 秒。","解禁" if now else "静默",(72. if now else 52.)-t,20. if now else 52.,AMBER if now else LIVE]
+			return [Signals.LABELS.quiet[1] if now else "静默时段","20 秒内别喊话，也别用咖啡机、广播或诱饵。","解禁" if now else "静默",(72. if now else 52.)-t,20. if now else 52.,AMBER if now else LIVE]
 	var down=p.crouching
 	return ["红框门低姿通行","经过北侧红框门前先蹲下。","已蹲下" if down else ("B" if Pad.active else "Ctrl"),0.,0.,LIVE if down else AMBER]
 

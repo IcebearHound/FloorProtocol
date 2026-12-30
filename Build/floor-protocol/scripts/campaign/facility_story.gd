@@ -8,7 +8,9 @@ var custody: Node3D
 var medical: Node3D
 var transfer_print: Node3D
 var save_clock=0.0
+var task_pending=false
 var live_departures={}
+const Retry=preload("res://scripts/campaign/facility_retry.gd")
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
 const Print=preload("res://scripts/campaign/transfer_print.gd")
 const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管箱 · 按住 E 取回原物"},"campaign_manifest":{"pos":Vector3(-17,1.25,-6),"title":"转运原始名单 · 按住 E 核对"},"campaign_service":{"pos":Vector3(9,1.3,-58.4),"title":"备用维护出口 · 按住 E 联络接应"},"campaign_neighbor":{"pos":Vector3(12,1.25,17),"title":"同车邻居 · 按住 E 联系支援"}}
@@ -144,8 +146,25 @@ func can_write_rolling_checkpoint() -> bool:
 	# belongs in the save if a teammate can continue or come to their aid.
 	return game.authority and game.phase=="playing" and not game.subway.frozen() and can_record_rolling_party()
 
+func task_completed():
+	# A task may still owe the carrier, reward or timer part of its change.
+	# Preserve event order now, commit the whole transaction before combat.
+	Retry.record(game.state)
+	task_pending=true
+
+func retry_at_refuge():
+	var title=Retry.regroup(game)
+	if not checkpoint():
+		game.broadcast("已在%s集合，但进度保存失败。请稍后再保存。"%title,6)
+		return
+	game.broadcast("安全点 · %s　保护 %d 秒"%[title,int(Retry.GRACE)],4)
+
 func checkpoint() -> bool:
 	if not can_write_rolling_checkpoint(): return false
+	# A failed disk write must not become a synchronous retry every tick.
+	var saving_task=task_pending
+	task_pending=false
+	if game.state.get("metro",{}).get("stage","floor")=="floor": Retry.record(game.state)
 	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(game.state))
 	chapter.model.data["facility_peers"]={}
 	for id in chapter.member_tokens:
@@ -158,7 +177,9 @@ func checkpoint() -> bool:
 	if not live_departures.is_empty():
 		if not chapter.model.data.has("facility_players"): chapter.model.data.facility_players={}
 		for token in live_departures: chapter.model.data.facility_players[token]=live_departures[token]
-	if not chapter.model.save_game(): return false
+	if not chapter.model.save_game():
+		if saving_task: game.hud.notify("任务已完成，但进度保存失败。请稍后再保存。",6)
+		return false
 	live_departures.clear()
 	return true
 

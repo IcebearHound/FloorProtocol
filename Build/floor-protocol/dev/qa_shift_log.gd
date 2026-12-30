@@ -142,6 +142,7 @@ func proof():
 	check(Log.rule_state("bell",{"elapsed":40.},p)[5]==Log.RED and Log.rule_state("bell",{"elapsed":44.},p)[5]==Log.LIVE,"four-second stop")
 	check(Log.rule_state("light",{"elapsed":32.},p)[5]==Log.RED and Log.rule_state("light",{"elapsed":32.,"blackout":true},p)[5]==Log.DIM,"camera outage")
 	check(Log.rule_state("quiet",{"elapsed":52.},p)[3]==20. and Log.rule_state("quiet",{"elapsed":72.},p)[3]==52.,"quiet phase wraps")
+	check(Log.rule_state("quiet",{"elapsed":52.},p)[0]=="避免噪音","quiet rule names the action")
 	p.name_tag="陈秋实 / 东片区设备维修班代班  玩家姓名测试 / 000777"
 	s.rules=["crouch","light"]
 	s.elapsed=33.5; s.remaining=37.

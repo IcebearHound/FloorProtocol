@@ -207,6 +207,7 @@ func _exit_tree():
 func start(resume: bool=false, recover_facility_entry: bool=false, local_facility_resume: State=null):
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("campaign")
 	if not game.authority: return
+	var regroup=false
 	ready_peers.clear()
 	if resume:
 		if local_facility_resume!=null:
@@ -220,6 +221,7 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 				game.hud.notify("设施入口检查点不可用。请返回主菜单。",8); return
 			model.restore_checkpoint()
 		if game.phase=="result" and game.state.get("result","")=="failed":
+			regroup=game.state.get("facility_wipe",false) and model.data.stage=="facility"
 			vitals.recover_downed_on_retry()
 	else:
 		var seed_value=int(Time.get_unix_time_from_system())%2147483647
@@ -256,10 +258,15 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 	trace.mark("boot")
 	_send_boot()
 	if resume: attach_member(1,game.reconnect_token)
-	model.save_game()
+	if not regroup: model.save_game()
 	member_tokens[1]=game.reconnect_token.sha256_text()
 	for id in game.connection_tokens:
 		if game.players.has(id): attach_member(id,game.connection_tokens[id])
+	# attach_member restores the exact rolling pose again, including for
+	# guests with new connection IDs. Only move them once all bags are bound.
+	if regroup:
+		if game.subway.active(): model.save_game()
+		else: facility_story.retry_at_refuge()
 
 static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 	var cargo=data.get("five_day",{}).get("world",{}).get("cargo",{})
