@@ -1,5 +1,5 @@
 extends "res://scripts/campaign/five_day_board_hands.gd"
-## Reuse the original Skin arm extraction and source-rig IK, for every diner.
+## Keep every contact on the diner's Skin. The local view has its own jacket.
 var _meal: WeakRef
 var meal:
 	get: return _meal.get_ref() if _meal else null
@@ -30,6 +30,7 @@ var cup_error=INF
 # Recover their gradients in wrist space. The same sleeve can be bound with
 # opposite wrist roll, a single Index fan, a separate thumb or five chains.
 var grips={}
+var jacket
 var seat_vertex=[]
 var dish=Basis.IDENTITY
 const CUP_WRIST=Vector3(.093,.061,-.087)
@@ -51,6 +52,7 @@ func fit_hands():
 			for panel in equipment.palms[side].panels:
 				if panel[0]==body.mesh and panel[1]==0:
 					fit_hand(side,hand,body.skin.get_bind_pose(slot),data,panel[2])
+					if grips.has(side): grips[side].slot=slot
 			break
 
 func fit_hand(side: String,hand: int,bind: Transform3D,data: Array,panel: Dictionary):
@@ -136,6 +138,8 @@ func fit_hand(side: String,hand: int,bind: Transform3D,data: Array,panel: Dictio
 			joint=children[0]
 	profile.joints=joints
 	profile.axes=axes
+	profile.cuff=frame
+	profile.lining=origin+axes.z*3.*unit
 	profile.crease=crease
 	grips[side]=profile
 
@@ -290,6 +294,19 @@ func _process_modification_with_delta(_delta: float):
 		equipment.solve("right",goal)
 		equipment.orient_pizza_grip(PALM_AXIS)
 
+func build_arms():
+	if grips.has_all(["left","right"]):
+		player.arm_motion.fit_hand(equipment)
+		jacket=preload("res://scripts/campaign/booth_sleeves.gd").new()
+		jacket.cut(player.arm_motion.hand)
+	super.build_arms()
+	if jacket: jacket.mount(arms,copies,player.avatar.detailed_face)
+
+func extract(source: MeshInstance3D) -> Dictionary:
+	if jacket and source==player.avatar.detailed_face:
+		return jacket.palms(source,grips)
+	return super.extract(source)
+
 func update_arms():
 	# Seated blends the hips down 58 cm. Do not expose standing shoulders
 	# above the eye during that blend or a stale pose after resuming.
@@ -319,3 +336,4 @@ func capture():
 	lip_error=(held.global_transform*Vector3(meal.Slice.BITTEN[bite],.014,0)).distance_to(lip)
 	captured_frame=Engine.get_process_frames()
 	update_arms()
+	if jacket and arms.visible: jacket.follow(self)

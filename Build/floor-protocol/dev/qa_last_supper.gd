@@ -35,6 +35,59 @@ var dusk_pass
 # Skeleton3D restores the unmodified bones before frame_post_draw.
 var seated_contacts={}
 var side_shots={}
+var cuff_ring=AABB()
+var hems={"left":PackedVector3Array(),"right":PackedVector3Array()}
+
+func inspect_cuffs(hand,tag: String,arm: MeshInstance3D):
+	var jacket=hand.jacket
+	if not check(jacket!=null and jacket.coats.has_all(["left","right"]),"two walking sleeves at "+tag): return
+	if cuff_ring.size==Vector3.ZERO:
+		var panel=jacket.cloth.surface_get_arrays(0)
+		var xyz=panel[Mesh.ARRAY_VERTEX]
+		var uv=panel[Mesh.ARRAY_TEX_UV2]
+		var first=true
+		for i in xyz.size():
+			if uv[i].y<.6 or xyz[i].y<-.015: continue
+			cuff_ring=AABB(xyz[i],Vector3.ZERO) if first else cuff_ring.expand(xyz[i])
+			first=false
+		# Recover the real cut edge from the view mesh. The source UVs name
+		# the seam; its positions and bind slots come from the rendered copy.
+		var skin=arm.mesh.surface_get_arrays(0)
+		var tags=p.avatar.detailed_face.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		var stride=int(skin[Mesh.ARRAY_BONES].size()/tags.size())
+		for i in tags.size():
+			if tags[i].y!=-1.: continue
+			for j in stride:
+				if skin[Mesh.ARRAY_WEIGHTS][i*stride+j]<.999: continue
+				var slot=skin[Mesh.ARRAY_BONES][i*stride+j]
+				var side="left" if slot==hand.grips.left.slot else "right"
+				hems[side].append(arm.skin.get_bind_pose(slot)*skin[Mesh.ARRAY_VERTEX][i])
+	var eye=p.camera.get_camera_transform().affine_inverse()
+	var bottom=Vector3(0,1.,-1./p.camera.get_camera_projection().y.y).normalized()
+	var visible=arm.material_override==jacket.finish and cuff_ring.size.x>.058
+	for key in [&"skin",&"jacket",&"glove"]:
+		visible=visible and jacket.finish.get_shader_parameter(key)==p.arm_motion.hand.finish.get_shader_parameter(key)
+	for side in ["left","right"]:
+		var coat=jacket.coats[side]
+		var joint=arm.global_transform*hand.rig.get_bone_global_pose(hand.equipment.chains[side].hand)
+		var wrist=joint*hand.grips[side].cuff
+		var overlap=INF
+		var radius=0.
+		var inside=coat.mesh.global_transform.affine_inverse()*joint
+		for point in hems[side]:
+			var hem=inside*point-cuff_ring.get_center()
+			overlap=minf(overlap,-hem.y)
+			radius=maxf(radius,Vector2(hem.x,hem.z).length())
+		var lip=coat.mesh.to_global(cuff_ring.get_center())
+		var elbow=coat.bone_pose(coat.forearm).origin
+		var end=coat.bone_pose(coat.sleeve)*(Vector3.DOWN*.345)
+		var margin=-(eye*end).dot(bottom)
+		var flex=wrist.basis.y.angle_to(lip-elbow)
+		var gap=lip.distance_to(wrist.orthonormalized()*Vector3(0,.016,.003))
+		print("SUPPER_CUFF ",tag," ",side," bend_deg=",rad_to_deg(flex)," seat_mm=",gap*1000.," overlap_mm=",overlap*1000.," hem_radius_mm=",radius*1000.," shoulder_clear=",margin)
+		visible=visible and not hems[side].is_empty() and overlap>.001 and radius<.034
+		visible=visible and coat.visible() and coat.mesh.material_override==jacket.finish and gap<.004 and flex<.56 and margin>.06
+	check(visible,"both ribbed cuffs meet the wrists with the shoulder ends below frame: "+tag)
 
 func inspect_meal(hand,tag: String,prop: Node3D):
 	if DisplayServer.get_name()=="headless" or seated_contacts.has(tag): return
@@ -48,6 +101,7 @@ func inspect_meal(hand,tag: String,prop: Node3D):
 	for row in hand.copies:
 		if row.mesh==model.mesh and row.copy.is_visible_in_tree(): visible_arm=row.copy
 	if not is_instance_valid(visible_arm): return
+	inspect_cuffs(hand,tag,visible_arm)
 	var palm=hand.equipment.palms[side]
 	var marks=model.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
 	var rim=PackedVector3Array()
