@@ -24,6 +24,8 @@ var rest=0.
 var controls=0.
 var max_drop=.273
 var fitted_seat=-1
+var posed_seat=-1
+var posed_rig=0
 var opening_yaw=0.
 var panes=[]
 var body
@@ -246,6 +248,21 @@ func engage(p,v):
 		p.add_child(body)
 	active=true
 
+# The local skin shares its rig across mounts. The render callback can
+# precede the equipment modifier, especially when a snapshot seats us in
+# one step. Keep the boom until this seat has actually driven that rig.
+func posed(seat: int,rig: int):
+	posed_seat=seat; posed_rig=rig
+
+func pose_ready(p,rec: Dictionary) -> bool:
+	var e=p.equipment
+	if not is_instance_valid(e) or not is_instance_valid(e.rig): return true
+	var rig=e.rig.get_instance_id()
+	if posed_seat==rec.seat and posed_rig==rig and rec.bones.get("rig")==rig: return true
+	if not e.modification_processed.is_connected(posed):
+		e.modification_processed.connect(posed.bind(rec.seat,rig),CONNECT_ONE_SHOT)
+	return false
+
 func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 	drawn=pose
 	if rec.v.car and rec.seat!=fitted_seat:
@@ -253,7 +270,8 @@ func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 		# The authority keeps the same record but changes its seat and hip.
 		fit_car(rec)
 		rearm=Input.is_action_pressed(REAR)
-	if not p.game.ride_first_person or not rec.boarded:
+	if not rec.boarded: posed_seat=-1
+	if not rec.boarded or not pose_ready(p,rec) or not p.game.ride_first_person:
 		if active: release(p)
 		return
 	var now=rec.time+fraction/Engine.physics_ticks_per_second
@@ -340,6 +358,8 @@ func release(p):
 	hand_light=null
 
 func close(p,_rec: Dictionary):
+	if is_instance_valid(p.equipment) and p.equipment.modification_processed.is_connected(posed):
+		p.equipment.modification_processed.disconnect(posed)
 	if active: release(p)
 	clear_hint(p.game.campaign)
 	p.shoulder.reset(); p.study.reset()

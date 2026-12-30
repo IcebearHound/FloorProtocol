@@ -182,6 +182,20 @@ func driver_lenses(rec: Dictionary):
 	rides.Rider.place(p,rec,.016); await staged_frame(rec)
 	check(instruments(rec,true) and skin_visible() and is_equal_approx(p.camera.fov,fov),v.code+" return from rear to grips")
 
+# Inspect the FIRST exposure, not the settled screenshot a few ticks later.
+func first_eye(rec: Dictionary,label: String):
+	if rec.v.car: rec.measure=[]
+	for frame in 30:
+		await after_lens()
+		if rec.cabin.active: break
+	var solved=rec.bones.get("rig")==p.equipment.rig.get_instance_id()
+	if rec.v.car:
+		solved=solved and rec.measure.size()==4 and absf(rec.measure[0].x-rec.hip.x)<.025 and absf(rec.measure[0].z-rec.hip.z)<.025
+	check(rec.cabin.active and solved,label+" first eye frame uses this seat's solved body")
+	if shots and label in ["elva-0","take-wheel"]:
+		root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-eye-first-"+label+".png"))
+	rides.gauge.present(rec)
+
 func seat_sample(v,seat: int):
 	var label=v.code+"-"+str(seat)
 	var old=p.global_position
@@ -198,7 +212,7 @@ func seat_sample(v,seat: int):
 	if v.car: v.door_tick(v.clearance_for(seat)+.1)
 	v.display(false)
 	rides.Rider.place(p,rec,1.6)
-	await staged_frame(rec)
+	await first_eye(rec,label)
 	check(rec.boarded and view.active and skin_visible(),label+" remembered across vehicles; one local body")
 	check(instruments(rec,true),label+" split cockpit and correct place")
 	var eye=p.camera.global_position
@@ -223,7 +237,7 @@ func seat_sample(v,seat: int):
 		check(rides.local_manager(v.key),"passenger eligible for the driving prompt")
 		key(KEY_F); key(KEY_F,false); await staged_frame(rec)
 		check(rec.seat==0 and not view.active and normal_near() and instruments(rec,false),"handing over the wheel releases passenger lens")
-		v.door_tick(1.6); rides.Rider.place(p,rec,1.6); await staged_frame(rec)
+		v.door_tick(1.6); rides.Rider.place(p,rec,1.6); await first_eye(rec,"take-wheel")
 		var driver=view.drawn.affine_inverse()*p.camera.global_position
 		check(view.active and driver.x<0. and instruments(rec,true),"eye and instruments follow the same record to the driver's side")
 		await capture_view("eye-take-wheel")
