@@ -3,6 +3,7 @@ extends Node3D
 ## have no collision, speaker, name tag, inventory or saved state.
 const Seats=preload("res://assets/clinic_2013/survey.tres")
 const Staff=preload("res://scripts/staff_avatar.gd")
+const Ground=preload("res://scripts/campaign/home_footprints.gd")
 const NAMES=["IntakeReader","DispensaryWait"]
 const SKINS=["38_Female","15"]
 const BOTH=3
@@ -124,7 +125,73 @@ func fit():
 		part.visibility_range_end=32.
 		part.visibility_range_end_margin=2.
 		part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	ground_shoes()
+	if index==1: east_bounce()
 	perform(0.)
+
+# The walking receiver deliberately skips seated people. These ankles
+# stay planted; capture them once, in the ClinicFloor frame (y=0).
+func ground_shoes():
+	var marks=Ground.new()
+	# A broad penumbra below the shins, then a sole and two small pressure
+	# zones per foot. Keep the inner strip of terrazzo between shoes clear.
+	marks.footprint(Vector3(0,0,.416),Vector3(.625,.077,.597),Ground.Moving.BODY)
+	for side in ["left_","right_"]:
+		var at=joint(bones[side+"foot"]).origin
+		at.y=0.
+		# The black boots turn out by 31 mm between heel and toe.
+		var yaw=0. if index==0 else signf(at.x)*.16
+		var along=Vector3.BACK.rotated(Vector3.UP,yaw)
+		var span=Vector3(.207,.056,.356) if index==0 else Vector3(.224,.056,.325)
+		marks.footprint(at+along*.074,span,Ground.Moving.SOLE,yaw)
+		marks.footprint(at-along*.019,Vector3(.176,.05,.166),Ground.Moving.BODY,yaw)
+		marks.footprint(at+along*(.166 if index==0 else .15),Vector3(.19,.05,.19),Ground.Moving.BODY,yaw)
+	var batch=MultiMesh.new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.use_custom_data=true
+	batch.mesh=BoxMesh.new()
+	batch.instance_count=marks.poses.size()
+	for i in batch.instance_count:
+		batch.set_instance_transform(i,marks.poses[i])
+		batch.set_instance_custom_data(i,Color(float(marks.shapes[i])/3.,0.,0.))
+	var shade=ShaderMaterial.new()
+	shade.shader=Ground.Moving.CONTACT
+	shade.render_priority=preload("res://scripts/render_quality.gd").STREET_AIR_PRIORITY-2
+	var receiver=MultiMeshInstance3D.new()
+	receiver.name="ShoeContact"
+	receiver.multimesh=batch
+	receiver.transform=actor.transform.affine_inverse()
+	receiver.visibility_range_end=16.
+	receiver.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	Ground.fit(actor,receiver,shade,1)
+
+# The poster is behind the east bench. Return a little warm light from
+# the pharmacy side, leaving the print, its timing and its material alone.
+func east_bounce():
+	var bounce=SpotLight3D.new()
+	bounce.name="PharmacyBounce"
+	var source=Vector3(.62,1.49,.93)
+	bounce.position=actor.transform.affine_inverse()*source
+	bounce.basis=Basis.looking_at(Vector3(.03,1.10,.09)-source)
+	bounce.shadow_enabled=false
+	bounce.light_bake_mode=Light3D.BAKE_DISABLED
+	bounce.light_volumetric_fog_energy=0.
+	bounce.light_color=Color("fff0db")
+	bounce.light_energy=.58
+	bounce.light_specular=.105
+	bounce.light_size=.32
+	bounce.spot_angle=36.
+	bounce.spot_range=1.67
+	bounce.spot_attenuation=.75
+	bounce.distance_fade_enabled=true
+	bounce.distance_fade_begin=4.5
+	bounce.distance_fade_length=3.
+	actor.add_child(bounce)
+	# Fitted after the street's lamp registry: follow the existing circuit.
+	var strip=get_parent().get_node("CounterStrip")
+	var follow=func(): bounce.visible=strip.visible
+	strip.visibility_changed.connect(follow)
+	follow.call()
 
 func joint(id: int) -> Transform3D:
 	return global_transform.affine_inverse()*rig.global_transform*rig.get_bone_global_pose(id)

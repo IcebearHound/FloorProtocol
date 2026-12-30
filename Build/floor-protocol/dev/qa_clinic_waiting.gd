@@ -53,6 +53,34 @@ func skin_support(seat):
 		check(gap>=-.002 and gap<.009,"bearing on bench "+label)
 	skin.free()
 
+func shoe_view(seat,label: String):
+	var receiver: MultiMeshInstance3D=seat.actor.get_node("ShoeContact")
+	check(receiver.is_visible_in_tree() and receiver.get_meta("optical_only",false) and receiver.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"optical contact only "+label)
+	var floor_mesh: MeshInstance3D=lobby.get_parent().get_node("ClinicFloor")
+	var floor_faces: PackedVector3Array=(receiver.global_transform.affine_inverse()*floor_mesh.global_transform)*floor_mesh.mesh.get_faces()
+	var soles=0
+	var batch=receiver.multimesh
+	for i in batch.instance_count:
+		if roundi(3.*batch.get_instance_custom_data(i).r)!=Desk.Waiting.Ground.Moving.SOLE: continue
+		var sole=batch.get_instance_transform(i)
+		var side="left" if sole.origin.x>0. else "right"
+		var boot=seat.joint(seat.bones[side+"_foot"]).origin
+		var on_floor=true
+		for end in [-.093,.085]:
+			var at=sole.origin+sole.basis.z.normalized()*end
+			var height=INF
+			for k in range(0,floor_faces.size(),3):
+				var hit=Geometry3D.ray_intersects_triangle(at+Vector3.UP*.1,Vector3.DOWN,floor_faces[k],floor_faces[k+1],floor_faces[k+2])
+				if hit!=null: height=minf(height,absf(at.y-hit.y))
+			on_floor=on_floor and height<.002
+		check(on_floor and absf(sole.origin.x-boot.x)<.025 and absf(sole.origin.z-boot.z-.074)<.004,"heel and toe over terrazzo "+label+" "+side)
+		soles+=1
+	check(soles==2,"pair of soles "+label)
+	if label=="east":
+		var bounce: SpotLight3D=seat.actor.get_node("PharmacyBounce")
+		check(bounce.is_visible_in_tree() and not bounce.shadow_enabled and bounce.distance_fade_enabled,"near shadowless return")
+	await vista(label+"-soles",Life.LOBBY,seat.transform*Vector3(.38,.32,1.073),seat.transform*Vector3(0,.057,.478),41.)
+
 func corners(seat,label: String):
 	# This copy is held at the corners, not halfway up each long edge.
 	# Check both faces of the moving sheet, using the real skinned thumbs.
@@ -110,6 +138,7 @@ func inspect_bench(seat,at: Vector3,label: String):
 		await vista("west-copy",Life.LOBBY,Vector3(-11.47,1.36,4.88),Vector3(-11.08,.865,5.47),46.)
 	var eye=seat.transform*Vector3(.816,.632,.879)
 	await vista(label+"-profile",Life.LOBBY,eye,seat.transform*Vector3(0,.60,.21),76.)
+	await shoe_view(seat,label)
 
 func change_event(key: String):
 	c.State.FiveDay.enter(c.model,key)
@@ -125,6 +154,8 @@ func turn_away():
 func empty_benches(label: String):
 	for seat in seats:
 		check(not seat.occupied and not seat.is_processing() and not seat.actor.is_visible_in_tree() and (not seat.paper or not seat.paper.visible),"cleared "+label+" "+str(seat.name))
+		check(not seat.actor.get_node("ShoeContact").is_visible_in_tree(),"no residual shoe patches "+label+" "+str(seat.name))
+	check(not seats[1].actor.get_node("PharmacyBounce").is_visible_in_tree(),"no residual fill "+label)
 	await vista(label+"-hall",Life.LOBBY,Vector3(.42,1.58,9.79),Vector3(.84,1.59,3.17),130.)
 	await face_bench(WEST,seats[0].position+Vector3.UP*.84)
 	await capture(label+"-west")
