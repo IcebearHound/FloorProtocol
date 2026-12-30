@@ -11,6 +11,8 @@ const GLASS=Color(.12,.18,.22,.55)
 const RUBBER=Color("191a1e")
 const BULB=Color(1.,.87,.58,.28)
 const TAIL=Color(.96,.131,.04,.28)
+const ALLOY=Color(.6,.6,.6,.10)
+const SEALED_BEAM=Color(1.,.88,.64,.18)
 const AXLE=Basis(Vector3.BACK,-PI*.5)
 
 func panel(a: Vector3,b: Vector3,c: Vector3,d: Vector3,out: Vector3,ink: Color):
@@ -93,7 +95,13 @@ func casting(level: int) -> ArrayMesh:
 					var glass=(window and j==2) or (screens and j==3)
 					var ink=GLASS if glass else GOLD if j==0 else YELLOW
 					panel(last[j],last[j+1],edge[j+1],edge[j],flank if j<3 else Vector3.UP,ink)
-				panel(Vector3(0,.178,last[0].z),last[0],edge[0],Vector3(0,.178,z),Vector3.DOWN,RUBBER)
+				if level>0:
+					panel(Vector3(0,.178,last[0].z),last[0],edge[0],Vector3(0,.178,z),Vector3.DOWN,RUBBER)
+				elif side==1:
+					# One sill-to-sill belly pan instead of a centre seam
+					# buys ten triangles per distant car for the close wheels.
+					var across=Vector3(-1,1,1)
+					panel(last[0]*across,last[0],edge[0],edge[0]*across,Vector3.DOWN,RUBBER)
 			last=edge
 		for end in [-1,1]:
 			var z=2.13*end
@@ -141,8 +149,56 @@ func casting(level: int) -> ArrayMesh:
 		for j in 4: box(Vector3(0,.43+.042*j,2.151),Vector3(.534,.01,.017),NICKEL)
 	return bake()
 
-func lanterns() -> ArrayMesh:
+# The stock proxy has its four tyres baked into the distant shell. The
+# two nearest rings share these turned shoulders and pressed wheel faces
+# with the roof fittings. Unit-disc UVs keep the vents round on both sides.
+func disc(at: Vector3,axis: Basis,radius: float,crown: float,steps: int,finish: Color):
+	var k=count
+	tool.set_uv(Vector2.ZERO)
+	point(at+axis.y*crown,axis.y,finish)
+	for i in steps:
+		var a=TAU*i/steps
+		var uv=Vector2(cos(a),sin(a))
+		tool.set_uv(uv)
+		point(at+(axis.x*uv.x+axis.z*uv.y)*radius,axis.y,finish)
+	for i in steps:
+		tri(k,k+1+i,k+1+(i+1)%steps)
+	tool.set_uv(Vector2.ZERO)
+
+func running_gear(hubs: PackedVector3Array):
+	for hub in hubs:
+		var axis=AXLE if hub.x>0. else AXLE.inverse()
+		var r=hub.y
+		var lip=r*.69
+		turn(hub,[Vector2(0.,-.083),Vector2(r*.89,-.083),Vector2(r,-.056),
+			Vector2(r,.056),Vector2(r*.90,.084),Vector2(lip,.092)],RUBBER,PAINT,20,axis)
+		disc(hub+axis.y*.092,axis,lip,.008,20,ALLOY)
+
+func nose_trim():
+	# Split the grille at the radiator spine; seat each pair of chrome
+	# bezels on the receding wings rather than a flat bar across the nose.
+	for side in [-1,1]:
+		var face=Basis(Vector3.UP,side*.10)*Basis(Vector3.RIGHT,PI*.5)
+		for lens in [Vector3(.402*side,.535,2.067),Vector3(.558*side,.535,2.051)]:
+			turn(lens,[Vector2(.077,-.023),Vector2(.064,0.)],NICKEL,PAINT,12,face)
+			disc(lens,face,.064,.007,12,SEALED_BEAM)
+		var spine=Vector3(0,.537,2.069)
+		var edge=Vector3(.323*side,.537,2.055)
+		var rise=Vector3.UP*.076
+		panel(spine-rise,spine+rise,edge+rise,edge-rise,Vector3.BACK,RUBBER)
+		for j in 5:
+			var line=Vector3(0,(j-2)*.035,.005)
+			var lip=Vector3(0,.011,.006)
+			panel(spine+line,spine+line+lip,edge+line+lip,edge+line,Vector3.BACK,NICKEL)
+		var rail=Vector3(.322*side,.62,2.06)
+		var arch=Vector3(.683*side,.609,2.023)
+		var bevel=Vector3(0,.013,.004)
+		panel(rail,rail+bevel,arch+bevel,arch,Vector3.BACK,NICKEL)
+
+func lanterns(hubs: PackedVector3Array) -> ArrayMesh:
 	roof_lamp(1.217,2)
+	running_gear(hubs)
+	nose_trim()
 	for side in [-1,1]:
 		box(Vector3(side*.816,.53,-.018),Vector3(.011,.074,1.706),RUBBER)
 		for j in 14:

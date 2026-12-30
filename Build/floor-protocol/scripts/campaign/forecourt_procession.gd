@@ -49,8 +49,14 @@ func prepare(saloon: Node3D):
 		proxy_skin.set_shader_parameter("factory",true)
 		proxy_skin.set_shader_parameter("car_atlas",distant.get_active_material(0).get_shader_parameter("atlas"))
 		proxy_skin.set_shader_parameter("fit",saloon.transform*distant.transform)
+		# Diligence has symmetric axles. Retain the original mesh and
+		# its atlas; only this batch retires the baked-in proxy tyres.
+		proxy_skin.set_shader_parameter("axle",saloon.get_node("FL").position.abs())
+		var hubs=PackedVector3Array()
+		for key in ["FL","FR","RL","RR"]:
+			hubs.append(saloon.transform*saloon.get_node(key).position)
 		batch(1,2,distant.mesh,"NearFleet",proxy_skin)
-		batch(1,2,Stamp.new().lanterns(),"CabLamps",skin)
+		batch(1,2,Stamp.new().lanterns(hubs),"CabLamps",skin)
 	else:
 		batch(1,2,Stamp.new().casting(2),"NearFleet",skin)
 	batch(3,6,Stamp.new().casting(1),"MiddleFleet",skin)
