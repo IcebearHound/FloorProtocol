@@ -143,16 +143,20 @@ func click(at: Vector2):
 		ev.button_index=MOUSE_BUTTON_LEFT; ev.position=at; ev.global_position=at; ev.pressed=down
 		root.push_input(ev,true)
 
+# Match Game._load_settings in both editor runs and an isolated ZIP.
+func preferences_file() -> String:
+	return "user://preferences-five-day-v6-preview.cfg" if OS.has_feature("five-day-original-v6-preview") else "user://preferences.cfg"
+
 func run():
 	var args=OS.get_cmdline_user_args()
 	if dir.is_empty() or DisplayServer.get_name()=="headless" or "--development" not in args or FileAccess.file_exists("user://campaign-five-day-v2-dev.json"):
 		quit(2); return
 	if "--fsr-switch" in args:
-		if RenderingServer.get_current_rendering_method()!="forward_plus" or FileAccess.file_exists("user://preferences.cfg"):
+		if RenderingServer.get_current_rendering_method()!="forward_plus" or FileAccess.file_exists(preferences_file()):
 			quit(2); return
 		var native=ConfigFile.new()
 		native.set_value("graphics","fsr2_mode",0)
-		if native.save("user://preferences.cfg")!=OK: quit(2); return
+		if native.save(preferences_file())!=OK: quit(2); return
 	var desktop="--desktop-preload" in args
 	if not desktop: root.unfocusable=true
 	var title=root.title

@@ -384,8 +384,18 @@ func hold_background_read() -> bool:
 	if not preloading: return false
 	if game.quitting: return true
 	if foreground_claimed or busy or game.phase!="menu": return false
+	if game.menu_stage.pending_action in ["settings","exit"] or game.hud.modal=="settings" or game.menu_stage.page=="exit": return true
+	if game.menu_stage.pending_action in ["new","continue","chair"]: return false
 	var delay_us=750000 if integrated_pipelines else 2500000
-	return game.hud.modal=="settings" or game.menu_stage.page=="exit" or Time.get_ticks_usec()-early_started_us<delay_us
+	return Time.get_ticks_usec()-early_started_us<delay_us
+
+# A click starts the camera move 300 ms before the sheet opens. Signal
+# existing jobs now; the normal polling path resumes them when it closes.
+func pause_desk_readers():
+	if not hold_background_read(): return
+	if script_job: script_job.set_paused(true)
+	for reader in pending_requests.values():
+		if reader is StreetRead: reader.set_paused(true)
 
 func startup(force_residential: bool=false) -> bool:
 	if busy or preloading or startup_complete or game.campaign.active or game.phase!="menu": return false

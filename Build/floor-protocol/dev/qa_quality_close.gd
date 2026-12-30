@@ -37,7 +37,7 @@ class TargetProbe extends CompositorEffect:
 		return result
 
 func run():
-	if dir.is_empty() or "--development" not in OS.get_cmdline_user_args() or FileAccess.file_exists("user://preferences.cfg") or FileAccess.file_exists("user://campaign-five-day-v2-dev.json") or RenderingServer.get_current_rendering_method()!="forward_plus" or not RenderingServer.get_rendering_device():
+	if dir.is_empty() or "--development" not in OS.get_cmdline_user_args() or FileAccess.file_exists(preferences_file()) or FileAccess.file_exists("user://campaign-five-day-v2-dev.json") or RenderingServer.get_current_rendering_method()!="forward_plus" or not RenderingServer.get_rendering_device():
 		quit(2); return
 	if "--apartment" in OS.get_cmdline_user_args():
 		# Use the existing entry run, including its fresh adapter defaults.
@@ -46,7 +46,7 @@ func run():
 	var saved=ConfigFile.new()
 	saved.set_value("graphics","quality",1)
 	saved.set_value("graphics","fsr2_mode",3)
-	if saved.save("user://preferences.cfg")!=OK: quit(2); return
+	if saved.save(preferences_file())!=OK: quit(2); return
 	root.unfocusable=true
 	var boot=load("res://scenes/startup.tscn").instantiate()
 	root.add_child(boot); current_scene=boot
@@ -65,15 +65,33 @@ func run():
 			await process_frame
 		check(street_reader!=null,"settings opened during a real street read")
 	if check(press(game.menu_stage.buttons.settings),"open settings"):
+		if street_reader:
+			held_files=street_reader.count()
+			check(game.campaign_loading.hold_background_read(),"settings click holds prefetch before the desk animation")
 		await create_timer(.5).timeout
-		if street_reader: held_files=street_reader.count()
 		var area=game.hud.modal_controls
 		if check(press(area.find_child("SettingsTab4",true,false)),"open graphics"):
 			await exercise(area)
 	if street_reader:
-		check(street_reader.thread.is_alive() and street_reader.count()<=held_files+1,"the street read yields while changing quality")
-	check(saved.load("user://preferences.cfg")==OK and saved.get_value("graphics","quality")==2 and saved.get_value("graphics","fsr2_mode")==2,"both choices persisted")
+		print("QUALITY_READ click=",held_files," after=",street_reader.count()," total=",street_reader.total," joined=",not street_reader.thread.is_started())
+		if check(street_reader.thread.is_alive() and street_reader.count()<=held_files+1,"the street read yields while changing quality"):
+			await resume_and_leave()
+	check(saved.load(preferences_file())==OK and saved.get_value("graphics","quality")==2 and saved.get_value("graphics","fsr2_mode")==2,"both choices persisted")
 	close_and_measure()
+
+func resume_and_leave():
+	var before=street_reader.count()
+	game.hud.close_modal()
+	var until=Time.get_ticks_msec()+5000
+	while street_reader.count()==before and Time.get_ticks_msec()<until:
+		await process_frame
+	if not check(street_reader.count()>before and not game.campaign_loading.hold_background_read(),"closing settings resumes the same street read"): return
+	if not check(press(game.menu_stage.buttons.exit),"open exit confirmation"): return
+	var at=street_reader.count()
+	check(game.campaign_loading.hold_background_read(),"exit click immediately holds prefetch")
+	await create_timer(.5).timeout
+	check(game.menu_stage.page=="exit" and street_reader.thread.is_alive() and street_reader.count()<=at+1,"confirmation holds the active reader until close")
+	print("QUALITY_READ resumed=",at," on_exit=",street_reader.count())
 
 func close_after_entry():
 	if check(game.phase=="playing" and is_instance_valid(game.local_player),"apartment ready for quality switches"):
@@ -152,7 +170,7 @@ func observe_disposal_frame():
 	close_device.viewport_draw_calls+=int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 
 func close_and_measure():
-	print("QUALITY_CLOSE ",JSON.stringify({"times":measurements,"errors":failures}))
+	print("QUALITY_CLOSE ",JSON.stringify({"times":measurements,"errors":failures,"during_read":street_reader!=null}))
 	var generation=game.campaign_loading.generation
 	close_device.before=device_usage()
 	closing_at=Time.get_ticks_msec()

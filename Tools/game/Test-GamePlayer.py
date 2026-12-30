@@ -7,6 +7,9 @@ SceneTree driver. Never put override.cfg or test saves in the distribution.
 PLAYER_TIMING uses Windows process timestamps for each side. The original
 seconds field also includes waiting for peers and collecting their reports.
 Use boot for WM_CLOSE to exit, or menu for the split at final render sync.
+Use close-read to change quality during prefetch and close-home for the
+same exercise in the apartment. Both require Forward+ and check teardown.
+Use cancel for interrupted street assemblies followed by a real handoff.
 Use entry for two immediate starts with separate saves and the same graphics
 cache. It does not reset caches owned by the graphics driver.
 The optional CPU sample starts delayMs after sync; it totals all threads
@@ -69,7 +72,9 @@ FIXTURE = re.compile(r"""["'](?:res://dev/|\./)([a-zA-Z0-9_]+\.gd)["']""")
 BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandlerException)|'
                  r'leaked at exit|resources still in use at exit|RID allocations', re.M)
 DIRECT = 'boot'
-CASES = {'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
+CLOSE_CASES = {'close-read': '--during-read', 'close-home': '--apartment'}
+CASES = {**dict.fromkeys(CLOSE_CASES, 'quality_close'), 'cancel': 'loading_cancel_steps',
+         'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'triage': 'triage_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
          'setting': 'setting_relay',
@@ -267,7 +272,9 @@ def arguments(options, log, side):
         args += ['--relay-' + side]
         if side == 'third':
             args += ['--relay-guest']
-    if options.case == 'entry':
+    if options.case in CLOSE_CASES:
+        args += [CLOSE_CASES[options.case], '--profile-loading']
+    elif options.case == 'entry':
         args += ['--controls', '--profile-loading']
     elif options.case == 'menu':
         args += ['--exercise-exits', '--controls', '--profile-loading']
@@ -297,6 +304,20 @@ def validate(options, side, code, log, folder, sent):
         return sent and 'FLOOR_PROTOCOL_READY ' in log
     if 'RELEASE_ENTRY true true ' not in log:
         return False
+    if options.case in CLOSE_CASES:
+        # The same driver handles both settings panels. A menu-only close
+        # cannot count for the in-game camera or the live street reader.
+        sample = re.search(r'^QUALITY_CLOSE (\{[^\r\n]*\})\s*$', log, re.M)
+        if not sample:
+            return False
+        result = json.loads(sample[1])
+        key = 'apartment_2' if options.case == 'close-home' else 'preset_2'
+        return (result.get('during_read') is (options.case == 'close-read')
+                and not result['errors'] and len(result['times'].get(key, [])) == 2
+                and bool(re.search(r'^CLOSE_DESKTOP_MS \d+ failures=0\s*$', log, re.M))
+                and bool(re.search(r'^CLOSE_TREE_MS \d+ failures=0\b', log, re.M)))
+    if options.case == 'cancel':
+        return bool(re.search(r'^CANCEL_STEPS checks=[1-9]\d* failures=0\s*$', log, re.M))
     if options.case == 'lost':
         return bool(re.search(r'^LOST_STREET_END checks=[1-9]\d* failures=\[\]\s*$', log, re.M))
     if options.case == 'inbreath':
@@ -528,7 +549,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
             if options.memory and time.monotonic() >= next_sample:
                 next_sample = time.monotonic() + .5
                 memory.extend(memory_sample(jobs))
-            if options.case in ('entry', 'menu'):
+            if options.case in ('entry', 'menu') or options.case in CLOSE_CASES:
                 # Reuse this single player's existing 500 ms wait, with no
                 # extra renderer, log polling or profiler process.
                 at = time.time_ns() // 1_000_000
@@ -584,6 +605,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
         for line in log.splitlines():
             if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'FIVE_DAY_CONTINUOUS ',
                                                    'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ',
+                                                   'CLOSE_DESKTOP_MS ', 'CLOSE_TREE_MS ', 'CANCEL_STEPS ',
                                                    'PLUS_STREET ', 'PLUS_NEGATIVE_', 'PLUS_OK', 'INBREATH_FAIL ')):
                 print(line[:420])
         if not valid:
@@ -743,6 +765,8 @@ def main():
         parser.error('Use --profile-loading with a QA driver, not standalone boot')
     if options.case == 'entry' and (not options.output or options.renderer != 'forward_plus'):
         parser.error('Use --case entry with Forward+ and --output for the two startup traces')
+    if options.case in CLOSE_CASES and options.renderer != 'forward_plus':
+        parser.error('Use Forward+ to check quality switches and shutdown')
     if options.optics and options.case != 'menu':
         parser.error('--optics requires --case menu')
     if options.quality is not None and options.case != 'route':

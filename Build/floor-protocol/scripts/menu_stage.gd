@@ -34,7 +34,9 @@ var lighting=preload("res://scripts/menu_lighting.gd").new()
 var props: Node
 var pointer_mode=true
 var cursor=Vector2(-1,-1)
-var transition_busy=false
+var pending_action=""
+var transition_busy: bool:
+	get: return not pending_action.is_empty()
 var menu_epoch=0
 var feedback_until=0.0
 var feedback=""
@@ -180,7 +182,7 @@ func present(hud):
 	navigation.detach()
 	_silence()
 	feedback_until=0.
-	menu_epoch+=1; transition_busy=false
+	menu_epoch+=1; pending_action=""
 	page=""; buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null
 	object_labels.reset_layout()
 	props.reset_motion()
@@ -248,11 +250,13 @@ func choose(key: String,hud):
 				desk.knock(time)
 		"sign": feedback="灯还亮着。登记簿上，离岗那一栏却是空的。"; sign_flash=1.1
 		_:
-			transition_busy=true
+			pending_action=key
+			if key in ["settings","exit"]: game.campaign_loading.pause_desk_readers()
 			var epoch=menu_epoch
 			await get_tree().create_timer(.30).timeout
-			if epoch!=menu_epoch or game.phase!="menu" or hud.modal!="": transition_busy=false; return
-			transition_busy=false
+			if epoch!=menu_epoch: return
+			pending_action=""
+			if game.phase!="menu" or hud.modal!="": return
 			props.highlight(""); Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 			match key:
 				"new","continue","chair": hud.request_campaign()
@@ -320,7 +324,7 @@ func _layout_objects(delta: float=1.0/60.0):
 func clear_desk(hud):
 	navigation.detach(); _silence()
 	for child in hud.menu_controls.get_children(): child.queue_free()
-	menu_epoch+=1; props.highlight("")
+	menu_epoch+=1; pending_action=""; props.highlight("")
 	object_labels.reset_layout()
 	buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)

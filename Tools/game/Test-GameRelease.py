@@ -78,6 +78,26 @@ class FacilityPlayerTests(unittest.TestCase):
 
 
 class PlayerTimingTests(unittest.TestCase):
+    def test_close_cases_require_the_requested_view_and_complete_teardown(self):
+        notice = 'RELEASE_ENTRY true true test\n'
+        finish = 'CLOSE_DESKTOP_MS 30 failures=0\nCLOSE_TREE_MS 1630 failures=0 spans_ms={}\n'
+        for case, option, key in [('close-home', '--apartment', 'apartment_2'),
+                                  ('close-read', '--during-read', 'preset_2')]:
+            args = argparse.Namespace(case=case, renderer='forward_plus', gpu=0, captures=False)
+            flags = player['arguments'](args, 'run.log', 'run')
+            for flag in (option, '--profile-loading', '--prepared'):
+                self.assertIn(flag, flags)
+            reading = 'true' if case == 'close-read' else 'false'
+            sample = 'QUALITY_CLOSE {"during_read":%s,"errors":[],"times":{"%s":[{},{}]}}\n' % (reading, key)
+            for body in (sample, sample.replace(key, 'other') + finish, sample.replace(reading, 'null') + finish,
+                         sample + finish.replace('1630 failures=0', '1630 failures=1')):
+                self.assertFalse(player['validate'](args, 'run', 0, notice + body, None, False))
+            self.assertTrue(player['validate'](args, 'run', 0, notice + sample + finish, None, False))
+        args = argparse.Namespace(case='cancel')
+        for marker, ok in [('checks=0 failures=0', False), ('checks=12 failures=1', False),
+                           ('checks=12 failures=0', True)]:
+            self.assertEqual(player['validate'](args, 'run', 0, notice + 'CANCEL_STEPS ' + marker, None, False), ok)
+
     def test_retire_player_links(self):
         busy = PermissionError('image still mapped')
         busy.winerror = 32
