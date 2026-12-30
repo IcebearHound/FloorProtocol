@@ -105,7 +105,7 @@ func leaving_laundry(chapter,owner: String):
 	chapter.refresh_objective_hud(.1)
 	var address=chapter.dialogue_audio.current
 	var take=preload("res://scripts/dialogue/after_hours.gd").get_cut(address.speaker,address.text)
-	check(address.get("cinema","")=="east" and "所有人立即返回小区" in address.text and take.get("file","")=="east_call.wav","store the precise public address without playing a second copy")
+	check(address.get("cinema","")=="east" and address.text.begins_with("紧急通告。所有人立即返回小区！") and take.get("file","")=="east_order.wav","store the precise public address without playing a second copy")
 	check(chapter.objective_hud.visible and "东门" in chapter.objective.text,"the east gate objective appears when the broadcast ends")
 	chapter.dialogue_audio.current={}
 

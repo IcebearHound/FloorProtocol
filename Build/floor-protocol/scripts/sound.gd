@@ -4,6 +4,7 @@ const Hearing=preload("res://scripts/nearby_sounds.gd")
 const Wall=preload("res://scripts/through_wall.gd")
 var wall: Wall
 const Echo=preload("res://scripts/seventh_echo.gd")
+const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 var echo=Echo.new()
 var bearings: Control
 const EnemyVoices=preload("res://scripts/enemy_voices.gd")
@@ -371,6 +372,7 @@ func _process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active:
 		treads.patrol.clear()
 		var bed=-39. if game.campaign.public.stage in ["intake","safe_night"] else -30.
+		if EastSignal.running(game.campaign.public.get("five_day",{})): bed=-62.
 		drone.volume_db=lerpf(drone.volume_db,bed-12.*hush,minf(delta,1.))
 		return
 	var player=game.local_player
@@ -568,6 +570,9 @@ func update_music(delta: float):
 	# Let actual nearby movement cut through while the operator looks at a screen.
 	var monitor=game.phase=="playing" and is_instance_valid(game.local_player) and game.local_player.monitor
 	if monitor: target-=5
+	# Duck only the gameplay decks, never the Music bus or its saved fader.
+	# The non-looping east score seeks with the spoken order and picture.
+	if chapter and EastSignal.running(c.public.get("five_day",{})): target=-78.
 	update_sting(selection,chapter and c.paused,target,delta)
 	var quiet=chapter and not clue and not monitor and not game.ui_block and hush<.05 and c.actions.talking.is_empty()
 	wall.advance(self,selection,quiet and not incident,delta)

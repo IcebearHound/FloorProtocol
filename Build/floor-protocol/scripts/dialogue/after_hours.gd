@@ -4,7 +4,11 @@ extends RefCounted
 const DIRECTORY="res://assets/after_hours/"
 const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const TAKES={
-	"社区广播":{EastSignal.ADDRESS:["east_call.wav",7.86]},
+	"社区广播":{
+		EastSignal.ADDRESS:[EastSignal.ORDER_FILE,8.39],
+		# A recording in an older notebook must still match its transcript.
+		"全体注意！所有人立即返回小区，从东侧折叠门进入。重复一遍，所有人立即返回小区！":["east_call.wav",7.86]
+	},
 	"加油站店长":{
 		"哎！醒醒！看我这儿！":["bay00.wav",1.6],
 		"下午一点，有个开出租的来补胎，是喊过这么一声。":["bay02.wav",4.08],

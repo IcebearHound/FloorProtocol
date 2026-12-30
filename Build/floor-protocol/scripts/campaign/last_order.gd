@@ -148,10 +148,11 @@ func start(meal):
 	light(Vector3(60.9,3.06,-55.13),"B06",c,Color("a3c9e3"),9.2,2.12)
 	light(Vector3(33.1,3.52,-1.55),"east_gate",c,Color("ffbb81"),10.,2.3)
 	light(Vector3(41.1,4.,.1),"east_gate",c,Color("8caecb"),11.,1.6)
+	track("east_score.wav",0.,"Music")
 	track("east_street.wav",0.,"SFX")
 	track("pie04.wav",.02,"Voice",true)
 	track("pie05.wav",2.04,"Voice",true)
-	track("east_call.wav",Edit.CALL,"Voice")
+	track(Edit.ORDER_FILE,Edit.CALL,"Voice")
 	time=Edit.elapsed(c.public.five_day)
 
 func pose(c,zone: String,eye: Vector3,focus: Vector3) -> Transform3D:

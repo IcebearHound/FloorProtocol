@@ -13,6 +13,8 @@ var lineup={}
 var position_at_counter=Vector3.ZERO
 var public_address=false
 var street_mix=false
+var score_run=false
+var score_sky=false
 var stock=0
 var original_look=Vector2.ZERO
 var original_body=Vector3.ZERO
@@ -87,7 +89,10 @@ func watch():
 	if age>19.04 and age<19.8: snap("windows")
 	for cue in film.cues:
 		if not cue.player.playing: continue
-		if cue.file=="east_call.wav" and cue.player.bus==&"Voice" and film.caption.visible and "所有人" in film.caption.text: public_address=true
+		if cue.file=="east_score.wav" and cue.player.bus==&"Music" and absf(cue.player.get_playback_position()-age)<.4:
+			if age>film.Edit.TRACK and age<film.Edit.GATE: score_run=true
+			if age>film.Edit.SKY and age<film.Edit.SKY+2.: score_sky=true
+		if cue.file=="east_order.wav" and cue.player.bus==&"Voice" and film.caption.visible and "所有人" in film.caption.text: public_address=true
 		if cue.file=="east_street.wav" and cue.player.bus==&"SFX" and age>film.Edit.SKY: street_mix=true
 
 func aim(target: Node3D):
@@ -166,6 +171,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		"window":
 			check(seen_runner and lineup.size()>=4 and shots.has("pavement") and shots.has("gate"),"distinct moving residents at the glass, tracking shot and the converging crowd")
 			check(shots.has("sky") and shots.has("windows") and public_address and street_mix,"both horizons, window cut, subtitled call and separate effects")
+			check(score_run and score_sky,"non-looping Music score follows the street chase into the skyline cut")
 			var archive=c.public.dialogue_log.filter(func(row): return row.get("cinema","")=="east" and row.speaker=="社区广播")
 			check(archive.size()==1 and int(c.model.data.supplies.pizza)==stock+1,"one call in the log, no duplicate food")
 			check(not meal.cinema.active and p.camera.current and c.ui.visible and not game.pointer.screening and p.global_position.distance_to(position_at_counter)<.09,"give the lens back without moving to the window")
