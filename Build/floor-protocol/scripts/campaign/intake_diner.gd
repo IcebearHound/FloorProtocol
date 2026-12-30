@@ -3,24 +3,56 @@ extends "res://scripts/campaign/five_day_wound_visuals.gd"
 ## hand skin, not from a second, camera-relative pair of chopsticks.
 const China=preload("res://scripts/campaign/opposite_setting.gd")
 const Strap=preload("res://scripts/campaign/intake_strap.gd")
+const Gauze=preload("res://shaders/intake_gauze.gdshader")
 var utensil_error=INF
 var bowl_rig: Skeleton3D
 var bowl_contact: Vector3
+var wrap_front: Vector3
 
-# Keep the pad on the same side of the arm as the fingers turn over.
-# The injury profile belongs to this arm and is cleared at a rig change.
-func dress_forearm(pose: Transform3D,mode: String):
+# The healed wrap shares the intake arm's skinned triangles. A rigid pad
+# on three sampled sections cannot follow a wrist rolling under a receipt.
+func build_patient_arm(p) -> bool:
+	for row in meshes:
+		if row.has("cloth"): row.cloth.free()
+	return super.build_patient_arm(p)
+
+func wrap_arm():
+	for original in dressing.get_children(): original.hide()
+	for row in meshes:
+		var cloth=MeshInstance3D.new()
+		dressing.add_child(cloth)
+		cloth.mesh=row.copy.mesh
+		cloth.skin=row.copy.skin
+		cloth.skeleton=cloth.get_path_to(view_rig)
+		cloth.layers=row.copy.layers
+		cloth.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cloth.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		var cotton=ShaderMaterial.new()
+		cotton.shader=Gauze
+		cotton.set_shader_parameter("weave",preload("res://assets/fieldwork/clinic_linen.png"))
+		cloth.material_override=cotton
+		row.cloth=cloth
+
+func dress_forearm(pose: Transform3D):
 	var forearm=view_solver.world_pose(view_solver.chains.right.forearm)
+	# The seam stays fixed to the same arm through signing, scan and dinner.
+	if not meshes[0].has("cloth"):
+		wrap_arm()
+		wrap_front=forearm.basis.inverse()*pose.basis.z
 	var wrist=view_solver.world_pose(view_solver.chains.right.hand).origin
 	var axis=(wrist-forearm.origin).normalized()
 	var length=wrist.distance_to(forearm.origin)
 	pose.origin=wrist-axis*Strap.dressing_center(length)
-	if pad_profiles.has(mode):
-		var front=(forearm.basis*pad_profiles[mode].outward).slide(axis).normalized()
-		pose.basis=Basis(axis.cross(front),axis,front)
-	local_dressing(pose,mode,1.,true)
-	if pad_profiles.has(mode) and not pad_profiles[mode].has("outward"):
-		pad_profiles[mode].outward=forearm.basis.inverse()*pose.basis.z
+	var front=(forearm.basis*wrap_front).slide(axis).normalized()
+	pose.basis=Basis(axis.cross(front),axis,front)
+	dressing.global_transform=pose
+	dressing.show()
+	for row in meshes:
+		var cloth: MeshInstance3D=row.cloth
+		cloth.visible=row.copy.visible
+		cloth.global_transform=row.copy.global_transform
+		cloth.material_override.set_shader_parameter("mesh_to_wrap",cloth.transform)
+		cloth.material_override.set_shader_parameter("wrap_to_mesh",cloth.transform.basis.inverse())
 
 func cradle(dish: Node3D):
 	var wrist=view_solver.world_pose(view_solver.chains.right.hand).origin

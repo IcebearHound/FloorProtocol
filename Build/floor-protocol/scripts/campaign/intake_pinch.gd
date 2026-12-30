@@ -6,6 +6,7 @@ const Palm=preload("res://scripts/campaign/ward_push.gd")
 const Stock=preload("res://scripts/campaign/counterfoil_stock.gd")
 const BACK=Stock.HALF+Stock.CARBON+.0001
 const FACE=.0017
+const CONTACT_TOLERANCE=.00005
 var rig: Skeleton3D
 var thumb:=PackedByteArray()
 var links: Array
@@ -13,6 +14,7 @@ var frame: Basis
 var corner: Vector3
 var fitted=false
 var curl={}
+var ticket=false
 
 func fit(arm):
 	var solver=arm.view_solver
@@ -60,38 +62,66 @@ func fit(arm):
 	# world directions, so the grip follows a turning wrist.
 	for finger in palm.fingers:
 		var name=rig.get_bone_name(finger[0]).to_lower()
-		var bend=[0.,.032,.077,.105][finger[1]]
-		if "pinky" in name or "ring" in name: bend*=1.6
+		# Even the single-chain hands need a bent middle joint. On the
+		# articulated hands the outside fingers close progressively.
+		var bend=[0.,.14,.395,.32][finger[1]]
+		if "pinky" in name: bend*=1.8
+		elif "ring" in name: bend*=1.55
+		elif "middle" in name: bend*=1.24
 		bend_joint(solver,finger[0],axes*across,bend)
 	for i in arm.thumb_joints.size():
 		bend_joint(solver,arm.thumb_joints[i],axes*(-along if i==0 else -across),.21 if i==0 else .14)
 	points=solver.palm_points("right",axes)
-	# Fingers run just behind the sheet, not parallel to the eye plane.
-	var right=(-along-.055*across-.205*normal).normalized()
+	# A tangent at a clipped triangle alone can leave every finger pad
+	# behind the stock. Pitch about the grip until both a distal pad and
+	# the edge support it. Reuse the fit for the entire hand-off.
+	var right=(-along+.045*across).normalized()
 	var front=right.cross(across).normalized()
-	frame=Basis(right,front.cross(right),front)
-	seat_stock(points)
+	var flat=Basis(right,front.cross(right),front)
+	var best=INF
+	# A coarse hand can have a long facet under the trim. Seat the corner
+	# a few mm deeper in that case, still within the unprinted margin.
+	for inset in [.016,.0195,.013]:
+		var low=-.08; var high=.80
+		for pass_index in 8:
+			var pitch=(low+high)*.5
+			var plane=flat*Basis(Vector3.UP,pitch)
+			var seat=seat_stock(Transform3D(plane.transposed(),Vector3.ZERO)*points,inset)
+			if seat.is_empty():
+				high=pitch
+				continue
+			if seat.cost<best:
+				best=seat.cost
+				frame=plane*Basis(Vector3.RIGHT,-seat.roll)
+				corner=seat.corner
+				fitted=true
+			if best<.00035: return
+			if seat.distal>seat.rim: low=pitch
+			else: high=pitch
+		if best<.0009: break
 
-func seat_stock(points: PackedVector3Array):
-	var inverse=frame.transposed()
+func seat_stock(points: PackedVector3Array,inset: float) -> Dictionary:
 	var edge=INF
 	for i in points.size():
-		points[i]=inverse*points[i]
-		if thumb[i]: edge=minf(edge,points[i].x+.018)
+		if thumb[i]: edge=minf(edge,points[i].x)
+	var tip_x=edge
+	edge+=inset
 	# Never insert stock through the web where the two sides meet.
 	for pair in links:
 		if thumb[pair.x]!=thumb[pair.y]:
 			edge=minf(edge,minf(points[pair.x].x,points[pair.y].x)-.001)
-	# The 77 mm ticket and the longer receipt share a lower right corner.
-	# Leave 11 mm above the thumb on the narrower of the two.
+	# Let the middle finger disappear behind the longer sheet. Keep the
+	# thumb below the perforated top of the shorter dinner ticket.
 	var bottom=-INF
 	for i in points.size():
-		if thumb[i] and points[i].x<=edge: bottom=maxf(bottom,points[i].y-.066)
-	if not is_finite(bottom): return
-	var pads=[PackedVector2Array(),PackedVector2Array()]
+		if thumb[i] and points[i].x<=edge: bottom=maxf(bottom,points[i].y)
+	if not is_finite(bottom): return {}
+	bottom-=.066 if ticket else .078+inset
+	var pads=[PackedVector3Array(),PackedVector3Array()]
 	for i in points.size():
 		var p=points[i]
-		if p.x<=edge and p.y>=bottom: pads[thumb[i]].append(Vector2(p.y,p.z))
+		if p.x<=edge and p.y>=bottom: pads[thumb[i]].append(p)
+	var vertices=pads[0].size()
 	# Cut the long triangles at both stock edges. The closest part of
 	# a knuckle is often between two vertices, especially on short rigs.
 	for pair in links:
@@ -99,29 +129,48 @@ func seat_stock(points: PackedVector3Array):
 		var side=thumb[pair.x]
 		if (a.x<=edge)!=(b.x<=edge):
 			var cut=a.lerp(b,(edge-a.x)/(b.x-a.x))
-			if cut.y>=bottom: pads[side].append(Vector2(cut.y,cut.z))
+			if cut.y>=bottom: pads[side].append(cut)
 		if (a.y>=bottom)!=(b.y>=bottom):
 			var cut=a.lerp(b,(bottom-a.y)/(b.y-a.y))
-			if cut.x<=edge: pads[side].append(Vector2(bottom,cut.z))
-	if pads[0].is_empty() or pads[1].is_empty(): return
+			if cut.x<=edge: pads[side].append(cut)
+	if vertices==0 or pads[1].is_empty(): return {}
 	# Roll about paper X until a thumb pad sits on the print and the
 	# opposing fingers touch the back. The fit is constant through the
 	# whole offer, stamp and return; no per-frame mesh reads or sliding.
+	var back=BACK-Stock.CARBON if ticket else BACK
 	var lo=-.55; var hi=.55
 	for i in 13:
 		var angle=(lo+hi)*.5
-		var axis=Vector2(sin(angle),cos(angle))
+		var axis=Vector3(0,sin(angle),cos(angle))
 		var rear=-INF; var tip=INF
 		for p in pads[0]: rear=maxf(rear,axis.dot(p))
 		for p in pads[1]: tip=minf(tip,axis.dot(p))
-		var gap=tip-rear-BACK-FACE
-		if absf(gap)<.00005:
-			frame=frame*Basis(Vector3.RIGHT,-angle)
-			corner=Vector3(edge,(bottom-axis.x*rear)/axis.y,rear+BACK)
-			fitted=true
-			return
+		var gap=tip-rear-back-FACE
+		var seated=absf(gap)<CONTACT_TOLERANCE
+		if seated or i==12:
+			var distal=rear-.08; var rim=rear-.08; var inside=rear-.08
+			var closest=INF
+			for j in pads[0].size():
+				var p=pads[0][j]
+				var h=axis.dot(p)
+				if p.x>edge-.012: rim=maxf(rim,h)
+				else: distal=maxf(distal,h)
+				if j>=vertices: continue
+				closest=minf(closest,Vector2(edge-p.x,rear-h).length())
+				# Do not rely on a vertex sitting exactly on either trim:
+				# the live player may be kilometres from the world origin.
+				if p.x<edge-.0008 and p.y>bottom+.001:
+					inside=maxf(inside,h)
+			# If no roll can close the grip yet, the high side still
+			# tells the pitch search which way to turn.
+			var error=rear-inside+maxf(0.,closest-.008)+.12*(rear-distal)
+			error+=maxf(0.,.012-(edge-tip_x))
+			if not seated: error=INF
+			return {"roll":angle,"corner":Vector3(edge,(bottom-axis.y*rear)/axis.z,rear+back),
+				"cost":error,"distal":distal,"rim":rim}
 		if gap<0.: lo=angle
 		else: hi=angle
+	return {}
 
 func bend_joint(solver,bone: int,axis: Vector3,angle: float):
 	var rest=solver.world_pose(bone).basis.orthonormalized()
@@ -131,7 +180,9 @@ func bend_joint(solver,bone: int,axis: Vector3,angle: float):
 func hold(arm,piece: Node3D,size: Vector2,face: Basis,overhang: float) -> bool:
 	var solver=arm.view_solver
 	var chain=solver.chains.right
-	if rig!=arm.view_rig: fit(arm)
+	if rig!=arm.view_rig or ticket!=(overhang==0.):
+		ticket=overhang==0.
+		fit(arm)
 	for bone in curl: rig.set_bone_pose_rotation(bone,curl[bone])
 	if not fitted: return false
 	var hand=solver.world_pose(chain.hand)

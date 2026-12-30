@@ -145,7 +145,7 @@ func raise_evidence(c,lens: Camera3D,amount: float,slip: bool,compare_ticket:=fa
 	var patient=preload("res://scripts/campaign/five_day_care_identity.gd").token(c,p.peer_id)
 	var mode="ticket" if compare_ticket else "evidence"
 	if not c.safe07.CounterService.record_for(c.public,patient).is_empty():
-		arm.dress_forearm(pose,mode)
+		arm.dress_forearm(pose)
 	reader.hide()
 	wear_band(pose,mode)
 	return arm.palm_pose
@@ -194,7 +194,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		if prepare_arm(p) and setting.dining:
 			var grip=arm.eat(p,setting.pair[1])
 			if injured:
-				arm.dress_forearm(grip,"dinner")
+				arm.dress_forearm(grip)
 			seal.visible=row.get("medical",false)
 			reader.hide()
 			wear_band(grip,"dinner")
@@ -211,7 +211,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		# Turn the carbon copy towards the clerk and pull it back when
 		# the host returns the signed number. Keep the eyes free to look.
 		offer=smoothstep(.39,.80,t) if action=="register" else smoothstep(.84,1.34,settle)
-		reach=Vector3(.043,.028,.007)+Vector3(-.159,.056,-.110)*offer
+		reach=Vector3(.043,.050,.007)+Vector3(-.159,.056,-.110)*offer
 		# Lead with the thumb, then let the wrist settle under the paper.
 		reach.y+=.012*sin(offer*PI)-.56*(1.-extension)
 		reach.z+=.085*(1.-extension)
@@ -232,7 +232,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	var mode="paper" if signing else "cradle" if up else "exam"
 	arm.view_light.global_position=p.camera.to_global(Vector3(.023,.019,-.25))
 	arm.view_light.light_energy=.10 if comparing>0. else .17; arm.view_light.show()
-	if injured: arm.dress_forearm(pose,mode)
+	if injured: arm.dress_forearm(pose)
 	if row.get("register",false) or action=="register" and t>.27:
 		seal.visible=row.get("medical",false)
 		reader.visible=action=="medical"
