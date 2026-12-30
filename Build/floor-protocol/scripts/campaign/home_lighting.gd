@@ -110,7 +110,10 @@ func setup(chapter):
 	if not begin_setup(chapter): return
 	var materials={}; var meshes={}
 	for group in surface_groups(): prepare_surfaces(group[0],materials,meshes,group[1])
-	for job in Finish.steps(c.map,LAYER): job.call()
+	# Direct co-op entry may bind the paged street without setup_async.
+	var loading=c.game.campaign_loading
+	var patterns=loading.fitting_patterns if loading.pattern_task<0 else {}
+	for job in Finish.steps(c.map,LAYER,patterns): job.call()
 	for job in fixture_steps(): job.call()
 
 func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:

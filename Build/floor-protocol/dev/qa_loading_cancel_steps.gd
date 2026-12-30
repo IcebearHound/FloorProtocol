@@ -161,6 +161,9 @@ func run():
 		if phase=="pieces" and is_instance_valid(partial):
 			if prepared:
 				check(not loading.startup_package_path.is_empty(),"prepared route used the paged street")
+				check(loading.pattern_task<0 and loading.fitting_patterns.has("linen") and loading.fitting_patterns.linen.has("mesh"),"street assembly already owns baked fittings")
+				if loading.background_pipelines():
+					check(loading.player_motion_warmed and not is_instance_valid(game.local_player),"player surfaces submitted before street assembly without spawning")
 				check(loading.script_job==null and not loading.startup_media.is_empty() and loading.resources.has_all(loading.startup_media),"restart keeps or reloads every prop before attaching the street")
 			elif loading.startup_package_path.is_empty():
 				phases.append_array(["cabinets","render"])

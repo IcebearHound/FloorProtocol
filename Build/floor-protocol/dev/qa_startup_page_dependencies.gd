@@ -99,6 +99,26 @@ func page_checks(failures: Array):
 	var tail=retry.ordered(second,1)
 	if not start or start.pieces!=[a] or not tail or tail.pieces!=[b,c] or tail.parents!=[NodePath("B"),NodePath("C")]:
 		failures.append("Page retry must restore the original scenes and parents")
+	index.parent_slots=PackedInt32Array([0,1,1])
+	var old=Node3D.new()
+	var interrupted=index.page_reader(old)
+	interrupted.attach(interrupted.ordered(first,0).pieces[0])
+	old.free()
+	var shell=Node3D.new()
+	var replay=index.page_reader(shell)
+	for part in [replay.ordered(first,0),replay.ordered(second,1)]:
+		for packed in part.pieces:
+			if not replay.attach(packed): failures.append("Unable to attach prepared piece")
+	if shell.get_child_count()!=1 or shell.get_child(0).get_child_count()!=2 or shell.get_child(0).get_child(0).position.x!=2. or shell.get_child(0).get_child(1).position.x!=3.:
+		failures.append("Parent replay must use the new shell and authored sibling order")
+	shell.free()
+	index.parent_slots=PackedInt32Array([1,1,1])
+	var invalid=Node3D.new()
+	var broken_plan=index.page_reader(invalid)
+	broken_plan.ordered(first,0)
+	if broken_plan.attach(a)!=null: failures.append("Forward parent reference accepted")
+	invalid.free()
+	index.parent_slots=PackedInt32Array()
 	for broken in [PackedInt32Array([2]),PackedInt32Array([3]),PackedInt32Array()]:
 		index.page_slots[1]=broken
 		var bad=index.page_reader()
@@ -106,6 +126,23 @@ func page_checks(failures: Array):
 		if bad.ordered(second,1)!=null: failures.append("Accepted duplicate, missing or truncated page slots")
 	index.page_slots.clear()
 	if index.page_reader().ordered(first,0)!=first: failures.append("Legacy sequential pages must stay readable")
+
+func fitting_checks(patterns: Dictionary,failures: Array,renderer: String):
+	if not patterns.has_all(["linen","flats","counters"]) or patterns.flats.size()!=6 or patterns.counters.size()!=8:
+		failures.append("Missing residential meshes: "+renderer)
+		return
+	var entries=[patterns.linen]
+	for flat in patterns.flats.values():
+		for key in ["living","blinds","linen","fronts","kitchen","bath"]: entries.append(flat.get(key,{}))
+	for counter in patterns.counters.values(): entries.append(counter.get("faces",{}))
+	for entry in entries:
+		var mesh=entry.get("mesh")
+		if not mesh is ArrayMesh or mesh.get_surface_count()==0:
+			failures.append("Invalid fitting mesh: "+renderer)
+			continue
+		for i in mesh.get_surface_count():
+			if mesh.surface_get_array_len(i)==0 or not mesh.surface_get_material(i) is StandardMaterial3D:
+				failures.append("Missing fitting surface or finish: "+renderer)
 
 func run():
 	var failures=[]; var count=0
@@ -115,6 +152,15 @@ func run():
 	for renderer in ["forward_plus","gl_compatibility"]:
 		var path="res://assets/prepared/startup_"+renderer+".res"
 		var package=load(path)
+		fitting_checks(package.fitting_patterns,failures,renderer)
+		var count_slots=0
+		for slots in package.page_slots: count_slots+=slots.size()
+		if package.parent_slots.is_empty() or package.parent_slots.size()!=count_slots:
+			failures.append("Missing parent slots: "+renderer)
+		for i in package.parent_slots.size():
+			if package.parent_slots[i]<0 or package.parent_slots[i]>i:
+				failures.append("Invalid parent slot: "+renderer+" "+str(i))
+				break
 		var directory=str(package.pages[0]).get_base_dir()
 		var paths=[path]
 		for file in DirAccess.get_files_at(directory):

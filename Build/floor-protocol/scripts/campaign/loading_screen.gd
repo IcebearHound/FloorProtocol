@@ -525,10 +525,27 @@ func collect_patterns():
 			break
 		await get_tree().process_frame
 
-func prepare_startup(ticket: int) -> bool:
-	if pattern_task<0 and fitting_patterns.is_empty():
+func prepare_patterns():
+	if pattern_task>=0 or not fitting_patterns.is_empty(): return
+	if not startup_package_path.is_empty():
+		var index=resources.get(startup_package_path)
+		if not index: return # The shell reader still owns the index.
+		if not index.fitting_patterns.is_empty():
+			fitting_patterns=index.fitting_patterns
+			if "--profile-loading" in OS.get_cmdline_user_args():
+				print("FITTING_PATTERNS baked=true flats=",fitting_patterns.flats.size()," counters=",fitting_patterns.counters.size()," wait_ms=0")
+			return
+	# Source layouts, the bake itself and older indexes still have a CPU path.
+	if preloading:
 		var finishers=load("res://scripts/campaign/residential_finish.gd")
 		pattern_task=WorkerThreadPool.add_task(finishers.draw_patterns.bind(fitting_patterns),false,"Residential fittings")
+
+func prepare_startup(ticket: int) -> bool:
+	# A retry can reuse runtime scripts without having selected the index.
+	if startup_package_path.is_empty() and await Cache.check(self,ticket):
+		startup_package_path=Cache.path()
+	if ticket!=generation: return false
+	prepare_patterns()
 	if not is_instance_valid(game.campaign.ui): game.campaign.build_ui()
 	game.campaign.ui.hide()
 	# Stream and assemble each page once, continuing through actors, fixtures
@@ -547,10 +564,11 @@ func prepare_startup(ticket: int) -> bool:
 	caption.text="槐荫里 · 住户"
 	await get_tree().process_frame
 	if ticket!=generation: return false
-	prepare_player_avatar()
+	if not player_motion_warmed:
+		prepare_player_avatar().queue_free()
 	return await warm_startup_map(ticket)
 
-func prepare_player_avatar():
+func prepare_player_avatar() -> Node3D:
 	var role=game.selected_role
 	var skin=game.selected_skin
 	if not game.cast.allowed(skin): skin=game.cast.pool("staff")[role].key
@@ -561,8 +579,8 @@ func prepare_player_avatar():
 	avatar.build(false,role,skin)
 	# Keep the immutable animation cache, without transferring live skeleton/
 	# renderer instances into a new player hierarchy after a lighting draw.
-	avatar.queue_free()
 	player_motion_warmed=true
+	return avatar
 
 func prepare_activation(ticket: int) -> bool:
 	var chapter=game.campaign
@@ -674,7 +692,7 @@ func background_pipelines() -> bool:
 
 # Only outstanding mesh/surface requests count. The exact per-light shaders
 # can specialize in the background while the first views already render.
-func drain_materials(ticket: int):
+func drain_materials(ticket: int,stage: String):
 	var start=Time.get_ticks_msec()
 	var next_update=start+300
 	var previous=caption.text
@@ -689,8 +707,8 @@ func drain_materials(ticket: int):
 			next_update=now+200
 		await get_tree().process_frame
 	if ticket==generation and not game.quitting: caption.text=previous
-	if count and "--profile-loading" in OS.get_cmdline_user_args():
-		print("MATERIAL_QUEUE count=",count," ms=",Time.get_ticks_msec()-start)
+	if "--profile-loading" in OS.get_cmdline_user_args():
+		print("MATERIAL_QUEUE count=",count," ms=",Time.get_ticks_msec()-start," stage=",stage)
 
 func stage_player_view(ticket: int):
 	# The hands have their own world. Submit them before showing them,
@@ -705,7 +723,7 @@ func stage_player_view(ticket: int):
 			camera.cull_mask=0
 	await get_tree().process_frame
 	if is_instance_valid(camera):
-		await drain_materials(ticket)
+		await drain_materials(ticket,"player")
 		if is_instance_valid(camera): camera.cull_mask=layers
 
 func warm_startup_map(ticket: int) -> bool:
@@ -762,7 +780,7 @@ func warm_startup_map(ticket: int) -> bool:
 			await get_tree().process_frame
 		trace.mark("final_samplers")
 	if setup_complete and ticket==generation and background_pipelines():
-		await drain_materials(ticket)
+		await drain_materials(ticket,"home")
 	var complete=false
 	if setup_complete and ticket==generation:
 		caption.text="槐荫里 · 室内灯光"; progress.value=maxf(progress.value,94)
@@ -1019,6 +1037,10 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	progress.value=maxf(progress.value,98.)
 	await get_tree().process_frame
 	if ticket!=generation: return false
+	# Binding is incremental, but the main viewport is paused. Submit each
+	# completed facility batch before the roster and close-up view arrive.
+	var submit_facility=not game.facility_ready and background_pipelines() and not Cache.recording
+	if submit_facility: staging_parent()
 	while not game.facility_ready:
 		# Only a staged scene needs incremental binding. Keep the synchronous
 		# build path for maps without a baked floor and for direct round boots.
@@ -1027,6 +1049,7 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 		var trace=preload("res://scripts/campaign/loading_trace.gd").new("entry_facility")
 		if not is_instance_valid(staged) or staged.bind_step(game.world,FRAME_BUDGET_US):
 			game.prepare_facility_step()
+			if submit_facility: queue_surfaces()
 		trace.mark(facility_slice)
 		progress.value=maxf(progress.value,98.+.9*game.facility_step/game.FACILITY_STEPS)
 		await get_tree().process_frame
@@ -1121,6 +1144,11 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		for monster in ["res://assets/library/cast/wrapper/MonsterPSX.fbx","res://assets/library/cast/frankie/big frankie/big frankie.glb"]: paths.append(monster)
 		for i in load("res://scripts/campaign/residential_cast.gd").SKINS.size(): paths.append(load("res://scripts/campaign/residential_cast.gd").scene(i))
 		if preloading:
+			if background_pipelines() and not Cache.recording:
+				# Use the same model alias as the actual starting equipment.
+				var torch=load("res://scripts/held_prop_factory.gd").MODELS.flashlight
+				var manifest=game.world.library.manifest
+				paths.append(manifest.models[manifest.get("map_replacements",{}).get(torch,torch)])
 			# Read all startup assets before assembly, keeping the same progress
 			# range when Start claims this job midway through preparation.
 			if startup_media.is_empty(): startup_media=startup_asset_paths()
@@ -1320,9 +1348,23 @@ func finish_sensors(ticket: int,preview_camera: Camera3D=null) -> bool:
 			caption.text="校准现场镜头"; progress.value=maxf(progress.value,97)
 		if not await sensor.finish_preparation(self,ticket,preview_camera): return false
 	return ticket==generation
+# The real skinned input layout, hand shader and machined reflector are
+# needed by the first-person pass, not by the desk. Submit them alongside
+# the selected character before the street fills the compiler queue. Only
+# immutable assets survive this draw; the live rig owns its own callbacks.
+func prime_entry_surfaces() -> Node3D:
+	var avatar=prepare_player_avatar()
+	var hand=load("res://scripts/field_hand.gd").fitted_model()
+	avatar.add_child(hand)
+	var props=load("res://scripts/held_prop_factory.gd")
+	avatar.add_child(props.create("flashlight",game.world.library))
+	queue_surfaces()
+	return avatar
+
 func prepare_neighborhood(ticket: int):
 	caption.text="槐荫里 · 街道"
 	var package=resources[PACKAGE if startup_package_path.is_empty() else startup_package_path]
+	prepare_patterns()
 	if not startup_package_path.is_empty():
 		load("res://scripts/actor_motion.gd").library_cache.merge(package.motion_libraries,true)
 		load("res://scripts/cast.gd").profile_cache.merge(package.cast_profiles,true)
@@ -1349,12 +1391,17 @@ func prepare_neighborhood(ticket: int):
 		RenderingServer.light_omni_set_shadow_mode(fixture,RenderingServer.LIGHT_OMNI_SHADOW_DUAL_PARABOLOID)
 		RenderingServer.free_rid(fixture)
 	trace.mark("shell/attach")
+	var probe: Node3D
+	if preloading and not Cache.recording and background_pipelines():
+		probe=prime_entry_surfaces()
+		trace.mark("player_surfaces")
 	await get_tree().process_frame
+	if is_instance_valid(probe): probe.queue_free()
 	if ticket!=generation: return
 	if not startup_package_path.is_empty() and not package.pages.is_empty():
 		assembly_budget_start=Time.get_ticks_usec()
 		var page_paths=Array(package.pages)
-		var reader=package.page_reader()
+		var reader=package.page_reader(prepared_map)
 		for page_index in page_paths.size():
 			if ticket!=generation: return
 			# One page worker at a time avoids Godot 4.5 racing while two pages
@@ -1373,23 +1420,32 @@ func prepare_neighborhood(ticket: int):
 			if page_index+1<page_paths.size() and request_resources([page_paths[page_index+1]],0)!=OK:
 				finish(false); return
 			caption.text="槐荫里 · 街道"
-			# The file groups shared geometry; restore the authored parent and
-			# sibling order before any nodes are instantiated.
+			# The file groups shared geometry; restore the authored order
+			# before replaying the parent slots checked during the bake.
 			var page=reader.ordered(resources[page_paths[page_index]],page_index)
 			if not page:
 				push_error("Invalid startup page order: "+page_paths[page_index])
 				finish(false); game.hud.notify("街区场景不完整，请重新入住。",8); return
-			if not await assemble_pieces(page,ticket,start+half,half): return
+			if not await assemble_pieces(page,ticket,start+half,half,reader): return
 			if page_index%3==0 or page_index==page_paths.size()-1:
 				queue_surfaces()
 	else:
 		assembly_budget_start=Time.get_ticks_usec()
 		if not await assemble_pieces(package,ticket,0.0,1.0): return
+	trace.mark("street_pieces")
 	load("res://scripts/campaign/campaign_space.gd").prepare(prepared_map)
 	await finish_neighborhood(ticket,trace)
-func assemble_pieces(package,ticket: int,portion: float,span: float) -> bool:
+
+func assemble_pieces(package,ticket: int,portion: float,span: float,reader=null) -> bool:
+	var native=reader!=null and not reader.mounted.is_empty()
 	for i in package.pieces.size():
-		var piece=await incremental_scene.instantiate(package.pieces[i],prepared_map.get_node(package.parents[i]),self,ticket)
+		var piece: Node
+		if native:
+			piece=reader.attach(package.pieces[i])
+			incremental_scene.native_scenes+=1
+		else:
+			var parent=prepared_map.get_node_or_null(package.parents[i])
+			if parent: piece=await incremental_scene.instantiate(package.pieces[i],parent,self,ticket)
 		if ticket!=generation: return false
 		if not is_instance_valid(piece):
 			finish(false); game.hud.notify("街区场景不完整，请检查游戏文件。",8); return false
@@ -1453,17 +1509,22 @@ func finish_neighborhood(ticket: int,trace):
 		steps[i].call()
 		trace.mark("cabinet_step_"+str(i))
 	prepared_map.set_meta("prepared_runtime_layout",true)
-	# Instantiate one resident per event-loop turn; activation still assigns
-	# homes, interaction areas and chapter state in create_npc().
+	# Keep the same slice budget as the street. A fast cached resident
+	# need not cost a full refresh; activation still owns chapter state.
 	static_ready=true
 	if ticket!=generation: return
 	var residents=[]
-	for i in load("res://scripts/campaign/residential_cast.gd").SKINS.size():
-		caption.text="槐荫里 · 邻居"
-		await get_tree().process_frame
-		if ticket!=generation: return
-		var actor=resources[load("res://scripts/campaign/residential_cast.gd").scene(i)].instantiate()
+	var cast_data=load("res://scripts/campaign/residential_cast.gd")
+	caption.text="槐荫里 · 邻居"
+	budget_start=0
+	for i in cast_data.SKINS.size():
+		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
+			await get_tree().process_frame
+			if ticket!=generation: return
+			budget_start=Time.get_ticks_usec()
+		var actor=resources[cast_data.scene(i)].instantiate()
 		prepared_map.add_child(actor); residents.append(prepared_map.get_path_to(actor))
+	trace.mark("residents")
 	prepared_map.set_meta("prepared_residents",residents)
 	steps=[] if prepared_map.get_meta("prepared_runtime_render",false) else preparation.render_steps(prepared_map)
 	budget_start=0

@@ -42,8 +42,15 @@ var slider=0.
 func supports(key: String) -> bool:
 	return GRIPS.has(key) or SUPPORTS.has(key) or Document.supports(key) or Gear.supports(key)
 
+static func fitted_model() -> Node3D:
+	var instance=MODEL.instantiate()
+	var material=ShaderMaterial.new()
+	material.shader=FINISH
+	instance.get_node("Skeleton3D/FieldHand").material_override=material
+	return instance
+
 func build(player):
-	model=MODEL.instantiate()
+	model=fitted_model()
 	player.held_arms.add_child(model)
 	rig=model.get_node("Skeleton3D")
 	mesh=rig.get_node("FieldHand")
@@ -54,9 +61,7 @@ func build(player):
 	sleeve=rig.find_bone("UpperSleeve")
 	player.prepare_viewmodel(model)
 	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	finish=ShaderMaterial.new()
-	finish.shader=FINISH
-	mesh.material_override=finish
+	finish=mesh.material_override
 
 func visible() -> bool:
 	return is_instance_valid(mesh) and mesh.is_visible_in_tree()

@@ -179,7 +179,7 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 	directory=path.get_basename()+"_pages_"+str(Time.get_unix_time_from_system()).replace(".","_")
 	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(directory)) or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))!=OK:
 		push_error("Cannot create startup page directory: "+directory); return {}
-	for value in [package.shell,package.motion_libraries,package.cast_profiles,package.geometry_cuts,package.geometry_inputs]: collect(value,-1)
+	for value in [package.shell,package.motion_libraries,package.cast_profiles,package.geometry_cuts,package.geometry_inputs,package.fitting_patterns]: collect(value,-1)
 	package.page_slots=page_layout(package.pieces)
 	for number in package.page_slots.size():
 		for i in package.page_slots[number]: collect(package.pieces[i],number)

@@ -71,6 +71,19 @@ func run():
 	print("TRAVEL_RESULT ",JSON.stringify(failures))
 	game.request_quit()
 
+func verify_fittings(loader,map: Node3D):
+	var index=loader.resources.get(loader.startup_package_path)
+	if not index or index.fitting_patterns.is_empty():
+		check(not prepared and loader.fitting_patterns.has("elapsed_us"),"source or legacy route completed the CPU job")
+		return
+	var patterns=index.fitting_patterns
+	check(not index.parent_slots.is_empty() and loader.incremental_scene.native_scenes>=index.parent_slots.size(),"native street replay completed")
+	check(loader.pattern_task<0 and is_same(patterns,loader.fitting_patterns),"prepared street uses the index without a pattern worker")
+	for row in [["Buildings/HouseA/ReadingRoom",patterns.linen],["Buildings/NPCResidence/Floor1/Unit101/Living",patterns.flats[101].living],["Dispatch",patterns.counters.B07.faces]]:
+		var part=map.get_node_or_null(row[0])
+		if not check(part is MeshInstance3D and part.mesh==row[1].mesh,"reuse baked mesh: "+row[0]): continue
+		check(part.get_active_material(0)!=part.mesh.surface_get_material(0),"sampler edits stay local: "+row[0])
+
 func resume_route(loader,saved: String):
 	var c=game.campaign
 	var place=saved if saved in ["home","facility"] else "intake"
@@ -102,6 +115,15 @@ func resume_route(loader,saved: String):
 		check(loader.pattern_task<0 and loader.fitting_patterns.flats.size()==6 and loader.fitting_patterns.counters.size()==8,"one complete set of fitting patterns")
 		var flat=c.map.get_node("Buildings/NPCResidence/Floor1/Unit101")
 		check(flat.has_node("Living") and flat.has_node("ReadingLamp") and c.map.has_node("Dispatch/Counter/WeighPlaten"),"home and shop fittings mounted on resume")
+		verify_fittings(loader,c.map)
+		# A shorter curtain is not useful if the first live frames inherit
+		# the compiler stall. Keep this separate from click-to-control.
+		phase="resumed_living_room"
+		var before=pipelines()
+		for i in 90: await RenderingServer.frame_post_draw
+		var delta=pipelines()
+		for key in delta: delta[key]-=before[key]
+		print("LOAD_METRICS resumed_pipelines ",JSON.stringify(delta))
 		return
 	check(loader.startup_package_path.is_empty() and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
 	if place=="intake":
@@ -150,6 +172,7 @@ func route(loader):
 	await RenderingServer.frame_post_draw
 	if not check(backwards.is_empty() and last_value==100. and c.map_kind=="home" and c.active and not game.ui_block,"occupied home after continuous loading"): return
 	if prepared: check(not loader.startup_package_path.is_empty() and c.handbook.phone.camera_app.thermal_scene.prepared,"use baked street and camera")
+	verify_fittings(loader,c.map)
 	phase="living_room"
 	for i in 90: await RenderingServer.frame_post_draw
 	phase="intake"

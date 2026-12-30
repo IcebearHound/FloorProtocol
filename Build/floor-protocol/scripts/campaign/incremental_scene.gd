@@ -3,6 +3,7 @@ extends RefCounted
 ## inherited scenes, local resources and signal connections retain native Godot
 ## instantiation semantics. No active SceneTree is ever touched by a worker.
 const STATIC_TYPES=["Node","Node3D","MeshInstance3D","MultiMeshInstance3D","StaticBody3D","CollisionShape3D","CollisionPolygon3D","OmniLight3D","SpotLight3D","DirectionalLight3D","Label3D","Marker3D","OccluderInstance3D"]
+const NATIVE_LIMIT=48
 var streamed_nodes=0
 var native_scenes=0
 func instantiate(packed: PackedScene,parent: Node,loading,ticket: int) -> Node:
@@ -10,7 +11,7 @@ func instantiate(packed: PackedScene,parent: Node,loading,ticket: int) -> Node:
 	# Authored packages already split static branches into <=48 nodes. Native
 	# instantiation of these bounded chunks preserves all engine semantics and
 	# avoids scanning/setting every property twice in GDScript.
-	if state.get_node_count()<=48:
+	if state.get_node_count()<=NATIVE_LIMIT:
 		if ticket!=loading.generation or not is_instance_valid(parent): return null
 		var native=packed.instantiate(); parent.add_child(native); native_scenes+=1
 		return native

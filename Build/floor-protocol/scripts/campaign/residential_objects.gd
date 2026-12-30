@@ -5,20 +5,30 @@ const CLAY=Color("b95d40")
 const JADE=Color("69948a")
 const NAVY=Color("354957")
 
-# Only triangle data crosses the worker boundary. Like SurfaceTool.commit(),
-# keep finish order, but create a fresh mesh and materials for each live map.
+# Only triangle data crosses the worker boundary. Prepared packages already
+# contain the immutable mesh, with surfaces in the same finish order.
 func cut_pattern() -> Dictionary:
 	var faces={}
 	for finish in sections:
 		faces[finish]=sections[finish].commit_to_arrays()
 	return faces
 
-func mount_pattern(parent: Node3D,key: String,faces: Dictionary,layer=1) -> MeshInstance3D:
+func pattern_mesh(faces: Dictionary) -> ArrayMesh:
 	var mesh=ArrayMesh.new()
 	for finish in faces:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,faces[finish])
 		mesh.surface_set_material(mesh.get_surface_count()-1,surface(finish))
-	return mount_mesh(parent,key,mesh,layer)
+	return mesh
+
+func mount_pattern(parent: Node3D,key: String,faces: Dictionary,layer=1) -> MeshInstance3D:
+	if not faces.has("mesh"):
+		return mount_mesh(parent,key,pattern_mesh(faces),layer)
+	# Keep sampler and lighting edits local to this map, not the cached mesh.
+	var mesh: ArrayMesh=faces.mesh
+	var node=mount_mesh(parent,key,mesh,layer)
+	for i in mesh.get_surface_count():
+		node.set_surface_override_material(i,mesh.surface_get_material(i).duplicate())
+	return node
 
 func book(at: Vector3,tint: Color,angle: float,scale=1.):
 	var rot=Basis(Vector3.UP,angle)

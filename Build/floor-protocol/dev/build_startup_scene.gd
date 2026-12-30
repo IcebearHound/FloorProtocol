@@ -67,7 +67,7 @@ func free_partition_sources():
 		if is_instance_valid(node) and not node.get_parent(): node.free()
 func split(node: Node,parent: NodePath):
 	var children=[]
-	if sizes[node]>48 and node.get_script()==null and not locals[node]:
+	if sizes[node]>preload("res://scripts/campaign/incremental_scene.gd").NATIVE_LIMIT and node.get_script()==null and not locals[node]:
 		children=node.get_children()
 		for child in children: node.remove_child(child)
 	package.pieces.append(pack(node)); package.parents.append(parent)
@@ -147,7 +147,16 @@ func partition_copy(copy: Node3D):
 	free_partition_sources()
 	RenderingServer.force_sync()
 	var rebuilt=package.shell.instantiate()
-	for i in package.pieces.size(): rebuilt.get_node(package.parents[i]).add_child(package.pieces[i].instantiate())
+	# Record the native replay that is about to be checked against the
+	# original. Slot 0 is the shell; piece i becomes parent slot i+1.
+	var slots={rebuilt:0}
+	var plan=PackedInt32Array()
+	for i in package.pieces.size():
+		var parent=rebuilt.get_node(package.parents[i])
+		var piece=package.pieces[i].instantiate()
+		parent.add_child(piece)
+		plan.append(slots[parent])
+		slots[piece]=i+1
 	var actual={}; snapshot(rebuilt,".",actual)
 	var differences=[]
 	for path in expected:
@@ -163,13 +172,30 @@ func partition_copy(copy: Node3D):
 	if expected!=actual:
 		push_error("Startup partition parity: "+JSON.stringify(differences))
 		bake_game.campaign_loading.cancel(); return
+	package.parent_slots=plan
 	capture_valid=true
-	print("STARTUP_BAKE parity_nodes=",expected.size())
+	print("STARTUP_BAKE parity_nodes=",expected.size()," parent_slots=",plan.size())
 	# Detached roots are retained by the tables until serialization is complete.
 	free_partition_sources()
 	print("STARTUP_BAKE static_nodes=",package.source_nodes," pieces=",package.pieces.size())
 	frozen_resources.clear()
 	preload("res://scripts/campaign/vent_geometry_cut.gd").record_startup=true
+# Pack the same geometry that completed the source route. Keep anchors and
+# poses, never the live lamp, signal, cabinet hinge or a map's sampler edits.
+func bake_patterns(source: Dictionary) -> Dictionary:
+	var builder=preload("res://scripts/campaign/residential_objects.gd").new()
+	var result={"flats":{},"counters":{},"linen":{"mesh":builder.pattern_mesh(source.linen)}}
+	for number in source.flats:
+		var flat=source.flats[number].duplicate()
+		for key in ["living","blinds","linen","fronts","kitchen","bath"]:
+			flat[key]={"mesh":builder.pattern_mesh(flat[key])}
+		result.flats[number]=flat
+	for zone in source.counters:
+		var counter=source.counters[zone].duplicate()
+		counter.faces={"mesh":builder.pattern_mesh(counter.faces)}
+		result.counters[zone]=counter
+	return result
+
 func run():
 	if DisplayServer.get_name()=="headless": quit(2); return
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000); root.size=Vector2i(640,400)
@@ -230,6 +256,7 @@ func run():
 	package.motion_libraries=libraries
 	package.cast_profiles=preload("res://scripts/cast.gd").profile_cache.duplicate()
 	package.geometry_cuts=cut.startup_cuts.duplicate()
+	package.fitting_patterns=bake_patterns(game.campaign_loading.fitting_patterns)
 	var texture_snapshot=preload("res://dev/startup_texture_snapshot.gd").new()
 	texture_snapshot.freeze(package)
 	if texture_snapshot.failed: game.request_quit(); return

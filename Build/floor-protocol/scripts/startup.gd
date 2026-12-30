@@ -64,6 +64,7 @@ var service_fault=""
 var service_cancelled=false
 var game: Node
 var previous_disable_3d=false
+var next_desk_submit=0
 var profiling="--profile-loading" in OS.get_cmdline_user_args()
 
 func _ready():
@@ -160,7 +161,25 @@ func step(text: String,value: float):
 	# after assembly for first-use rendering instead of camping at 99%.
 	caption.text=text
 	progress.value=remap(value,85.,92.,READ_END,DESK_END) if value<=92. else remap(value,92.,99.,SERVICES_END,LIGHTS_START)
+	# Reuse existing assembly yields. Do not add a frame per piece or make
+	# a partially built desk visible. The last batch is sent at the barrier.
+	if read_job and is_instance_valid(game) and is_instance_valid(game.preview_camera) and Time.get_ticks_msec()>=next_desk_submit and can_submit_desk():
+		await submit_desk()
+	else:
+		await get_tree().process_frame
+
+func can_submit_desk() -> bool:
+	return not closing and not previous_disable_3d and DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method()=="forward_plus"
+
+func submit_desk():
+	var camera=game.preview_camera
+	var layers=camera.cull_mask
+	camera.cull_mask=0
+	get_viewport().disable_3d=false
 	await get_tree().process_frame
+	get_viewport().disable_3d=true
+	camera.cull_mask=layers
+	next_desk_submit=Time.get_ticks_msec()+120
 
 func read_content(scripts: ScriptBatch) -> String:
 	if scripts.start(SCRIPTS,profiling)!=OK: return MAIN
@@ -272,14 +291,7 @@ func finish_services() -> bool:
 	caption.text="装订住户档案"
 	# All desk meshes are registered. An empty view lets Forward+ queue
 	# their material pipelines now, while service scripts are still loading.
-	if not closing and not previous_disable_3d and DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method()=="forward_plus":
-		var camera=game.preview_camera
-		var layers=camera.cull_mask
-		camera.cull_mask=0
-		get_viewport().disable_3d=false
-		await get_tree().process_frame
-		get_viewport().disable_3d=true
-		camera.cull_mask=layers
+	if can_submit_desk(): await submit_desk()
 	while not read_job.collect(resources):
 		progress.value=lerpf(DESK_END,SERVICES_END,read_job.progress())
 		await get_tree().process_frame
@@ -354,6 +366,13 @@ func start():
 	queue_free()
 
 func warm_menu():
+	# The desk has already submitted its surfaces. With a warm Forward+
+	# cache, go straight to the two real presentation frames under the card.
+	var can_poll=can_submit_desk() and RenderingServer.has_method("get_pending_mesh_pipelines")
+	if can_poll and int(RenderingServer.call("get_pending_mesh_pipelines"))==0:
+		get_viewport().disable_3d=previous_disable_3d
+		if profiling: print("BOOT_DESK_SURFACES ready=true")
+		return
 	# Compatibility compiles material/light variants on their first draw.
 	# Reveal small batches behind the curtain so a cold driver cache cannot
 	# compile the whole room in one unresponsive frame. Preserve hidden props.
@@ -366,6 +385,9 @@ func warm_menu():
 	for i in visuals.size():
 		visuals[i].show()
 		if (i+1)%batch==0:
+			if can_poll and int(RenderingServer.call("get_pending_mesh_pipelines"))==0:
+				for j in range(i+1,visuals.size()): visuals[j].show()
+				break
 			progress.value=lerpf(LIGHTS_START,99.,float(i+1)/visuals.size())
 			await get_tree().process_frame
 			if closing: return
