@@ -113,7 +113,9 @@ func pump_route():
 	c.request("ride_order",v.key,"tow")
 	check(not service.in_lane(c,v) and row.fuel==Drive.TANK,"tow cannot be used as powered fast travel")
 	row.fuel=0.; v.powered=false; c.sync_state()
-	if not await deck() or not await button_on_deck("Fleet_motorcycle") or not await button_on_deck("RideTow"): return
+	if not await deck() or not await button_on_deck("Fleet_motorcycle"): return
+	check(screen.hud.buttons.has("RideRecall") and screen.hud.buttons.has("RideTow"),"a dry bike can return home or be towed to 02")
+	if not await button_on_deck("RideTow"): return
 	check(service.in_lane(c,v) and row.fuel==0.,"empty tow ends beside 02 without fuel")
 	await put_away()
 	var cap=v.frame*Drive.CAP
@@ -124,10 +126,15 @@ func pump_route():
 	if not check(c.rides.nearest(p)==v and service.can_fill(c.rides,p,v),"walk-up line of sight at 02"): return
 	Input.action_press("rules"); key(KEY_R); await step(20)
 	check(service.busy(v.key) and row.fuel==0.,"hose in flight, valve closed")
+	var meter=service.meter(c,p)
+	check(meter.get("progress",-1.)==0. and meter.get("key","")=="R","lifting the gun does not advance the tank ring")
 	Input.action_release("rules"); key(KEY_R,false); await step(58)
 	check(service.session.is_empty() and row.fuel==0.,"early release stows without filling")
 	Input.action_press("rules"); key(KEY_R); await step(98)
 	check(service.busy(v.key) and row.fuel>0. and row.fuel<2.,"fuel only while connected")
+	check(is_equal_approx(service.meter(c,p).get("progress",-1.),row.fuel/Drive.TANK),"hold ring reads actual litres")
+	c.update_interaction_prompt()
+	check(c.interaction_indicator.current.get("source")=="ride_fuel" and c.interaction_indicator.card_layout=="short_side","one unobstructed progress card beside the tank")
 	if DisplayServer.get_name()!="headless":
 		check(service.pump.reach>.95 and service.pump.cap.visible and service.grip(1)==service.pump.handle,"real gun and hand target")
 		await photo("pump")
@@ -137,7 +144,7 @@ func pump_route():
 	Input.action_release("rules"); key(KEY_R,false)
 	var partial=row.fuel
 	await step(66)
-	check(service.session.is_empty() and row.fuel==partial,"partial amount persists after return")
+	check(service.session.is_empty() and row.fuel==partial and service.meter(c,p).is_empty(),"partial amount persists after return and meter clears")
 	cargo_checkpoint(v.key)
 	Input.action_press("rules"); key(KEY_R); await step(550)
 	Input.action_release("rules"); key(KEY_R,false); await step(15)

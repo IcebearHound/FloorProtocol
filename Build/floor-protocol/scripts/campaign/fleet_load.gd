@@ -72,6 +72,7 @@ static func reserved(data: Dictionary) -> bool:
 static func valid(data: Dictionary) -> bool:
 	var ledger=data.physical_items
 	var holds=ledger.get("freight",{})
+	if not data.get("watch_round",{}) is Dictionary: return false
 	var rev=ledger.get("freight_revision",0)
 	if not holds is Dictionary or not (rev is int or rev is float) or not is_finite(rev) or rev<0 or rev!=floor(rev): return false
 	for key in holds:

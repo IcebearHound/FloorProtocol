@@ -44,7 +44,7 @@ class Phone extends Node:
 	var pointer={"focused":true}
 	var players={1:{"downed":false,"captured":false,"hidden":false,"lift_riding":false,"dev_flying":false,"dev_noclip":false,"death_until":0.,"position":Vector3.ZERO,"global_position":Vector3.ZERO}}
 	var roster={1:{"name":"小林"},2:{"name":"小许"}}
-	var public={"spiderbot":{"owned":true,"paired":true,"battery":78.,"lamp":true,"packed":false,"inputs":{"1":{}}},"five_day":{"event":"D4-02","done":{"power":true},"world":{"preparation":{},"lure":{}}}}
+	var public={"day":4,"spiderbot":{"owned":true,"paired":true,"battery":78.,"lamp":true,"packed":false,"inputs":{"1":{}}},"five_day":{"event":"D4-02","done":{"power":true},"world":{"preparation":{},"lure":{}}}}
 	var active=true
 	var map_kind="home"
 	var paused=false
@@ -180,7 +180,9 @@ func test():
 		await click_ui(drive)
 		check(not drive.has_focus() and phone.calls==["inspect"],"axes steal neither command nor focus")
 	check(screen.buttons.inspect.caption=="装载电池" and not screen.buttons.alarm.visible,"battery controls")
+	check(Bot.recall_mode(phone.public)=="direct","an earlier outing can return before picking up the cell")
 	f.world.preparation.cargo=true
+	check(Bot.recall_mode(phone.public)=="course","the delivery must travel the real course")
 	refresh()
 	check("0.12 / 3 kg" in screen.cargo_text and not screen.cargo_label.is_empty() and screen.cargo_label in screen.horizon.accessibility_name,"story battery and mass on the same telemetry")
 	f.world.preparation.erase("cargo")
@@ -215,7 +217,7 @@ func test():
 	s.inputs["2"]={"motion":[0,-1,0],"action":""}
 	phone.players[2]={}
 	refresh(Axes.pilot())
-	check(screen.status.text=="协同操控" and screen.team.visible and "小许：前进" in screen.team.text,"crew commands and local axes stay separate")
+	check(screen.status.text=="协同操控" and screen.team.visible and "小许：前进" in screen.team.text and "小许：前进" in screen.horizon.accessibility_name,"crew commands and local axes stay separate")
 	check(screen.speed==1.25 and screen.separation==55 and screen.charge==10 and not screen.buttons.lamp.active,"actual telemetry, not the input vector")
 	check(screen.buttons.alarm.active and screen.alerts.size()==3,"alarm, near limit and critical battery coexist")
 	await layout(1296,"sticks")
@@ -260,6 +262,7 @@ func test():
 	s.battery=70.; s.packed=true; refresh()
 	check(not screen.live and screen.status.text=="机器狗已收起","packed is distinct from an empty battery")
 	s.packed=false; f.event="D4-04"; f.done={"clear":true,"bot":true}
+	check(Bot.recall_mode(phone.public)=="night","night handoff cannot be replaced by a recall")
 	f.world.lure.route_index=1; f.world.preparation.alarm_on=true
 	open()
 	refresh()

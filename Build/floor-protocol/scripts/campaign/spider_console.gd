@@ -80,7 +80,7 @@ func build(bot):
 		status=readout(feed,"连接中",Vector2(57,14),89,18,Deck.White)
 		status.add_theme_constant_override("outline_size",0)
 		status.add_theme_font_override("font",Glass.emphasis())
-		team=readout(feed,"",Vector2(14,83),319,16,Deck.White)
+		team=readout(feed,"",Vector2(14,83),332,16,Deck.White)
 		team.add_theme_constant_override("outline_size",0)
 		team.add_theme_stylebox_override("normal",crew_plate())
 		team.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -217,6 +217,8 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=
 	var description=mode
 	if live:
 		description+="，机身电量 %d%%，速度 %.1f 米每秒，距我 %.1f 米"%[charge,speed,separation]
+		description+="，航向 %03d 度，"%heading+("已开灯" if lamp_on else "已关灯")
+		if members!="": description+="，"+members.replace("\n","，")
 		if docked: description+="，已停靠"
 		if nav.has("title"): description+="，"+nav.title
 		if cargo_label!="": description+="，运送"+cargo_label

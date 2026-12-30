@@ -2948,6 +2948,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
 			var seated=rides.riders.has(player.peer_id)
+			var fuel_meter=rides.service.meter(self,player)
+			if not fuel_meter.is_empty():
+				five_day.refresh_hold_attempt("")
+				interaction_indicator.present(fuel_meter)
+				prompt.text=""
+				return
 			var vehicle_hint="" if seated else rides.hint(player)
 			if seated or not vehicle_hint.is_empty():
 				five_day.refresh_hold_attempt("")

@@ -129,10 +129,27 @@ func can_fill(rides,p,v) -> bool:
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(start,cap+Vector3.UP*.05,9,excluded)).is_empty(): return false
 	return c.residential_space.supported(c,p.global_position)
 
+# Fill the familiar hold ring from the tank, not from a local timer.
+# Lifting the nozzle or aborting a connection must never show free fuel.
+func meter(c,p) -> Dictionary:
+	if session.get("actor")!=p.peer_id or session.returning: return {}
+	var v=c.rides.vehicles.get(session.key)
+	if not v: return {}
+	var value=level(c,v)*.01
+	var litres=Power.TANK*value
+	var progress=float(session.progress)
+	var step="提枪" if progress<.16 else "打开油盖" if progress<.57 else "插入油枪"
+	var status=step+"  ·  继续按住" if progress<1. else "松开即停  ·  约 %.1f 秒加满"%((Power.TANK-litres)/Power.FLOW)
+	return {"source":"ride_fuel","id":session.key,"key":"R","kind":"hold","status":"active",
+		"title":"92 号  %.2f/8 L"%litres,"status_text":status,"progress":value}
+
 func hint(rides,p,v) -> String:
 	var amount=level(rides.c,v)
 	if busy(v.key):
-		var verb="正在归枪" if session.returning else "同伴正在加油" if session.actor!=p.peer_id else "正在接枪" if session.progress<1. else "加油中 · 松开即停"
+		var verb="同伴正在加油"
+		if session.returning:
+			verb="油箱已满 · 自动归枪" if amount>=100. else "已停油 · 正在归枪"
+		elif session.actor==p.peer_id: verb="正在接枪" if session.progress<1. else "加油中 · 松开即停"
 		return "%s    %.2f / 8 L"%[verb,amount*Power.TANK*.01]
 	if not v.motor or v.seats[0]!=0 or not in_lane(rides.c,v): return ""
 	if amount>=100.: return "[ E ] 驾驶摩托车   ·   油箱已满"

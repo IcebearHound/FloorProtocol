@@ -155,6 +155,17 @@ func commit(id: int,response: String,save: bool=true):
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.sync_state()
 	if save: c.model.save_game()
 	if not response.is_empty(): c.send_message(id,response)
+# Until the yellow battery is lifted an earlier outing can still be
+# recovered. From that first pickup the drill owns the trip to the dock.
+static func recall_mode(data: Dictionary) -> String:
+	if int(data.day)>=5: return "closed"
+	var f=data.five_day
+	if f.event=="D4-04": return "night"
+	if f.event=="D4-02" and not f.done.has("lure"):
+		var prep=f.world.get("preparation",{})
+		if prep.get("cargo",false) or prep.get("fetch_returned",false): return "course"
+	return "direct"
+
 func recall(id: int,s: Dictionary):
 	if not c.aircraft.available(id) or c.life_view.sleeping: return
 	if not s.paired or s.packed: c.send_message(id,"先到充电座部署机器狗。"); return
@@ -164,9 +175,12 @@ func recall(id: int,s: Dictionary):
 		if other!=id: c.send_message(id,"队友正在控制机器狗，暂时不能召回。"); return
 	if dock_contact(s): c.send_message(id,"机器狗已在充电座上。"); return
 	var f=c.model.data.five_day
-	if f.event=="D4-04" or int(c.model.data.day)>=5:
-		c.send_message(id,"夜间任务中，无法调回机器狗。"); return
-	if f.event=="D4-02" and not f.done.has("lure"):
+	var mode=recall_mode(c.model.data)
+	if mode in ["night","closed"]:
+		c.send_message(id,"夜间任务中，无法调回机器狗。" if mode=="night" else "街区服务已结束。"); return
+	if mode=="course":
+		if s.battery<=0.:
+			c.send_message(id,"演练中电量耗尽 · 到机身旁按 Q 换电池，或按 E 收起后重新部署。"); return
 		# A delivery or the practice run must traverse the real course.
 		# Never warp into a checkpoint or credit a fetch from a distance.
 		var route=c.five_day.preparation.robot
@@ -238,7 +252,8 @@ func transact(id: int,value: String,station: String):
 		"pack":
 			release(0); s.packed=true; s.inventory_holder=str(c.member_tokens.get(id,""))
 			if c.five_day.enabled(): c.five_day.preparation.robot.packed()
-			commit(id,"机器狗已放入背包。回家中的充电座按 E 部署。"); return
+			var shipped=not LoadBay.hold(c.model.data,"spiderbot").is_empty()
+			commit(id,"机器狗已收起，货物已退回寄件人的背包。" if shipped else "机器狗已放入背包。回家中的充电座按 E 部署。"); return
 		"battery":
 			if s.battery>=95: c.send_message(id,"电量充足，保留电池。"); return
 			if not c.model.spend_from("battery",1,str(c.member_tokens.get(id,""))): c.send_message(id,"背包里没有备用电池。"); return
@@ -560,9 +575,13 @@ func tick(delta: float):
 				var load_ratio=LoadBay.ratio(c.model.data,"spiderbot")
 				var drain=.12+(.04 if s.lamp else 0.)+s.speed*(.045+.056*load_ratio)
 				s.battery=maxf(0.,last-delta*drain)
-				if last>20. and s.battery<=20. or last>0. and s.battery<=0.:
-					for id in sessions:
-						c.send_message(id,"机器狗电量耗尽 · 召回充电或到机身旁换电" if s.battery<=0. else "机器狗电量低于 20% · 请回充或更换电池")
+				if c.five_day.enabled() and (last>20. and s.battery<=20. or last>0. and s.battery<=0.):
+					var mode=recall_mode(c.model.data)
+					# The night controller has its own low-power and alarm handoff.
+					if mode not in ["night","closed"]:
+						var help="召回充电或到机身旁换电" if mode=="direct" else "到机身旁按 Q 换电池"
+						var note="机器狗电量耗尽 · "+help if s.battery<=0. else "机器狗电量低至 20% · 请回充或更换电池"
+						for id in sessions: c.send_message(id,note)
 				if s.battery<=0.: release(0)
 			s.position=[actor.position.x,actor.position.y,actor.position.z]; s.yaw=actor.rotation.y
 			if s.get("window_drop_pending",false) and actor.is_on_floor():

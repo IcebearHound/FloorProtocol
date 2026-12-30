@@ -150,19 +150,21 @@ func present(v,state: Dictionary,litres: float,dt: float,replica: bool):
 	hinge.rotation.x=-1.97*smoothstep(.16,.57,t)
 	var travel=smoothstep(.06,.79,t)
 	var tip=PARKED.lerp(at+Vector3.UP*.145,travel)
-	tip.y+=.312*sin(travel*PI)-.138*smoothstep(.78,.99,t)
-	# Aim the grip at the operator. The spring hose hangs below both
-	# terminals; its sweep never repositions the gun or drives the meter.
+	# The usual stance is between tank and pump. Pass the nozzle around
+	# the right shoulder and let the reel pay out on the same side.
 	var toward=to_local(state.grip)-at
+	var side=Vector3.UP.cross(toward).normalized()
+	tip+=(Vector3.UP*.312+side*.45)*sin(travel*PI)
+	tip.y-=.138*smoothstep(.78,.99,t)
 	var yaw=atan2(toward.x,toward.z)*travel
 	reach=smoothstep(.12,.65,t)
-	pose(tip,yaw,.19*sin(travel*PI),smoothstep(.93,1.,t) if not state.returning else 0.)
+	pose(tip,yaw,.19*sin(travel*PI),smoothstep(.93,1.,t) if not state.returning else 0.,side*.56*travel)
 
-func pose(tip: Vector3,yaw: float,tilt: float,pressure: float):
+func pose(tip: Vector3,yaw: float,tilt: float,pressure: float,around=Vector3.ZERO):
 	gun.transform=Transform3D(Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt),tip)
 	trigger.rotation.x=-pressure*.29
 	if previous==gun.transform: return
 	previous=gun.transform
 	var end=gun.transform*Vector3(0,.16,.45)
-	var sag=Vector3.DOWN*clampf(.83-.12*end.length(),.39,.83)
+	var sag=around+Vector3.DOWN*clampf(.83-.12*end.length(),.39,.83)
 	Lead.cable(hose,rubber,REEL,REEL+Vector3.BACK*.35+sag,end+gun.basis.z*.23+sag,end,Vector3.INF,.016,Color("96bc9d"))

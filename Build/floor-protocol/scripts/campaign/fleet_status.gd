@@ -94,13 +94,15 @@ static func robot(c,info: Dictionary):
 		return
 	range_to(c,info,bot.actor.global_position)
 	var docked=bot.dock_contact(state)
+	var recovery=bot.recall_mode(c.public)
 	info.link=bot.local_link() and state.battery>0.
 	info.speed=state.speed
 	info.status="已充满" if docked and state.battery>=100. else "充电中" if docked else "电量耗尽" if state.battery<=0. else "协同操控" if state.get("inputs",{}).size()>1 else "操控中" if state.operator!=0 else "待命"
 	info.caption="车库充电座  ·  "+("电量已满" if state.battery>=100. else Flight.clock(ceili((100.-state.battery)/bot.DOCK_RATE))+" 后充满") if docked else "直连图传  ·  60 m 内可接入"
 	if docked and not c.phone_power.chargers_powered(c.public):
 		info.status="已停靠"; info.caption=c.phone_power.outage_hint(c.public)
-	elif state.battery<=0. and not docked: info.caption="召回至充电座，或靠近机身更换电池"
+	elif state.battery<=0. and not docked:
+		info.caption="召回至充电座，或靠近机身更换电池" if recovery=="direct" else "确认安全后，靠近机身按 Q 换电池"
 	elif not info.link and state.battery>0.: info.caption="检查 Wi-Fi，并靠近到机器狗 60 m 内"
 	if not state.get("inputs",{}).is_empty():
 		var crew=[]
@@ -108,8 +110,15 @@ static func robot(c,info: Dictionary):
 		info.remark="操控  ·  "+"、".join(crew).left(22)
 	else: info.remark="照明"+("已开启" if state.lamp and state.battery>0. else "已关闭")
 	actions.append(["RobotView","camera","查看画面","monitor",false])
-	actions.append(["RobotConnect","manual","接入操控","connect",true])
-	if not docked: actions.append(["RobotRecall","rth","召回","robot_recall",false])
+	if state.battery>0.: actions.append(["RobotConnect","manual","接入操控","connect",true])
+	if not docked and recovery=="direct":
+		actions.append(["RobotRecall","rth","召回","robot_recall",state.battery<=0.])
+	elif not docked and recovery=="course" and info.link:
+		var f=c.public.five_day
+		var route=c.five_day.preparation.robot
+		if f.done.has("power") and route.can_return(f.world.preparation,bot.actor):
+			actions.append(["RobotRecall","rth","沿线回充","robot_recall",false])
+		else: info.caption="演练中  ·  接入图传，按路线完成当前操作"
 	if state.battery<95. and info.distance<2.4: actions.append(["RobotCell","cell","换电","cell",false])
 
 static func road(c,info: Dictionary,in_lens: bool):
@@ -164,9 +173,10 @@ static func road(c,info: Dictionary,in_lens: bool):
 	if mine: actions.append(["RidePark","down","下车","park",true])
 	elif not c.rides.riders.has(id) and c.rides.nearest(c.game.local_player)==v and c.rides.blocked(c.game.local_player,v)=="":
 		actions.append(["RideMount","road","坐后座" if driver else "上车","mount",true])
-	if not in_lens: actions.append(["RideView","camera","查看画面","view",actions.is_empty() and info.link])
+	var needs_tow=motor and info.energy<=0. and not service.in_lane(c,v)
+	if not in_lens: actions.append(["RideView","camera","查看画面","view",actions.is_empty() and info.link and not needs_tow])
 	if not busy and driver==0:
-		if motor and info.energy<=0. and not service.in_lane(c,v): actions.append(["RideTow","fuel","拖至油站","tow",true])
-		else: actions.append(["RideRecall","rth","召回","recall",not in_lens and not info.link])
+		if needs_tow: actions.append(["RideTow","fuel","拖至油站","tow",true])
+		actions.append(["RideRecall","rth","召回","recall",not in_lens and not info.link and not needs_tow])
 		if motor or info.energy>0.:
 			actions.append(["RideFind","lamp","停止闪灯" if v.locate_until>data.total_time else "闪灯寻车","locate",false])
