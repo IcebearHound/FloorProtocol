@@ -6,6 +6,7 @@ from fabric import shade, floor_uv
 from plates import benchmark, sign, datum, safety
 
 from egress import LIMITS
+from haul import installation, label as fleet
 RUN=3.48
 HALF=RISE*.5
 MID=2.8
@@ -210,18 +211,23 @@ def shaft(dwg,r):
             rod('Rubber','35312f',(s*2.18,-.82,2.572),(s*2.18,3.38,2.572),.053)
             for y in [.666,2.479]: box('Alloy','464b53',(s*2.711,y,6.288),(.417,.134,.087))
         if f1:
+            installation(dwg)
             dwg.flag('freight',(0,0,6.279))
             benchmark(dwg.depth-1,(-1.755,1.863,9.128),.461)
-            box('Alloy','313a46',(1.539,2.042,9.157),(.697,.239,.077))
-            box('Alloy','313a46',(-1.621,.629,9.157),(.546,.19,.079))
-            safety('呼叫货梯',(1.539,2.042,9.201),.679)
-            safety('当心夹脚',(-1.621,.629,9.203),.53)
+            box('Alloy','313a46',(1.783,2.042,9.157),(.697,.239,.077))
+            box('Alloy','313a46',(-1.767,.629,9.157),(.546,.19,.079))
+            safety('呼叫货梯',(1.783,2.042,9.201),.679)
+            safety('当心夹脚',(-1.767,.629,9.203),.53)
             for s in BOTH:
                 box('Steel','b8b9bc',(s*1.22,1.27,9.153),(.257,2.54,.139))
                 if s==1:
                     box('Powder','2a354a',(s*1.22,1.553,9.247),(.234,.533,.065))
-                    for i in BOTH: rod('Steel','e4ebf5',(s*1.22,1.548+i*.093,9.265),
-                                           (s*1.22,1.548+i*.093,9.319),.059,12,True)
+                    dwg.piece('atrium_keycap',(1.22,1.506,9.316),label='hall_call')
+                    box('Rubber','161315',(1.22,1.697,9.281),(.182,.111,.024))
+                    for i in BOTH:
+                        for y in [1.327,1.788]:
+                            rod('Steel','d4c3ac',(1.22+.081*i,y,9.265),
+                                (1.22+.081*i,y,9.291),.011,7,True)
         elif r.title=='F2':
             # Isolation receiving lift; locked controls to the surface. Only B2 has a sill.
             dwg.piece('check_freight',(0,0,6.279),scale=(1.487,1.047,2.103))
@@ -231,7 +237,7 @@ def shaft(dwg,r):
             box('Steel','9b9b9c',(0,1.271,3.832),(3.357,2.587,.126))
             dwg.solid((0,1.271,3.832),(3.357,2.587,.126),'wall')
             dwg.lamp((0,2.132,6.25),'ffe8d8',1.128,3.72,'lock')
-            sign('F2',(0,1.916,3.911),width=1.395)
+            fleet(7,(0,1.916,3.926),1.17)
 
 
 def core(dwg,r):
