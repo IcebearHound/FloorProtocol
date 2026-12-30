@@ -537,6 +537,7 @@ func _physics_process(delta):
 		shoulder.unwind(self)
 		if pace.latched or pace.seconds>0.:
 			if game.ui_block or not game.pointer.gameplay() or downed or hidden or captured or traversing or lift_riding: pace.reset()
+	if game.solo_clock_held(): return
 	# The body stays at its doorway/seat. Only the branch accepts steps.
 	if rail_phase!="":
 		velocity=Vector3.ZERO

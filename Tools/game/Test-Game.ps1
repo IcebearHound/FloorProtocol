@@ -190,6 +190,7 @@ if ($Play) {
         Add-Check 'quality_close' 'CLOSE_TREE_MS \d+ failures=0' -Window -GameArgs '--apartment'
     }
     Add-Check 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window
+    Add-Check 'solo_clock' 'HALLWAY [1-9]\d* checks; 0 failures' -Window
     Add-Check 'five_day_continuous' 'FIVE_DAY_CONTINUOUS \d+ checks 0 failures event=D1-02' -Window
 }
 if ($Loading) {

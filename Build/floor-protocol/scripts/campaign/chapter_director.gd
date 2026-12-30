@@ -2808,6 +2808,7 @@ func _process(delta: float):
 		field_calm.clear(self)
 		if _five_day!=null: _five_day.clear_hold_attempt()
 		return
+	if game.solo_clock_held(): return
 	# Advance once per rendered frame, not once per physics catch-up tick.
 	if home_lighting.dial.moving and not paused and not failure:
 		home_lighting.dial.advance(delta)

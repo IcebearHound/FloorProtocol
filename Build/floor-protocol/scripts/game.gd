@@ -1159,6 +1159,13 @@ func toggle_monitor():
 	else: hud.notify("终端电量耗尽。安保室可免费查看并充电。",4)
 	sound.ui("open" if local_player.monitor else "close")
 
+# The chapter handles its own Esc menu and shared pause votes. The facility
+# (including the train) uses the HUD settings sheet instead. Losing focus is
+# independent of both menus: never dismiss one or take the mouse on return.
+func solo_clock_held() -> bool:
+	if not practice or phase!="playing" or campaign_loading.busy: return false
+	return hud.modal=="settings" or not pointer.owns_focus()
+
 func _physics_process(delta):
 	# A blackout is local to the human crossing the extra flight. Never
 	# leave it on the train or main menu if the shift ends mid-step.
@@ -1168,6 +1175,10 @@ func _physics_process(delta):
 		return
 	if phase!="playing": return
 	if is_instance_valid(campaign_loading) and campaign_loading.busy: return
+	if solo_clock_held():
+		# Standalone shifts present the rescue strip here, above the HUD.
+		if not campaign.enabled and ui_block: campaign.vitals.view.present(campaign,local_player,false)
+		return
 	ground.sync()
 	var campaign_trace=preload("res://scripts/campaign/loading_trace.gd").new("game_fixed_tick") if is_instance_valid(campaign) and campaign.loading_trace_ticks>0 else null
 	if campaign.enabled: campaign.survival.tick(delta)

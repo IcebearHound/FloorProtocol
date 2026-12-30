@@ -338,6 +338,6 @@ func _process(delta: float):
 	if game.phase!="playing" or not chapter.enabled or chapter.active: return
 	chapter.phone_facility.tick(delta)
 	if game.world.targets.has("campaign_service"): game.world.targets.campaign_service.title=TARGETS.campaign_service.title+(" · 可集合撤离" if route_ready() else " · 需供电、泵房旁路和转运名单")
-	if game.authority:
+	if game.authority and not game.solo_clock_held():
 		save_clock+=delta
 		if save_clock>=45: save_clock=0; checkpoint()

@@ -298,7 +298,7 @@ func reset():
  if is_instance_valid(world): world.queue_free()
  world=null; world_map=null
 func _process(delta: float):
- if not c.enabled or c.game.phase!="playing" or c.game.campaign_loading.busy: return
+ if not c.enabled or c.game.phase!="playing" or c.game.campaign_loading.busy or c.game.solo_clock_held(): return
  if not is_instance_valid(world) or world_map!=c.map:
   if is_instance_valid(world): world.queue_free()
   world_map=c.map; world=preload("res://scripts/campaign/phone_chargers.gd").new(); world.power=self; c.add_child(world)
