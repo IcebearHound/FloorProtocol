@@ -226,8 +226,8 @@ func next_sheet(apps,f: Dictionary):
 	var construction=ordered.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty())
 	# Work is the page, not a list tucked behind the second action. Keep
 	# unrelated actions and record access available underneath the plan.
-	if not construction.is_empty():
-		work_plan(apps,f,construction)
+	if not construction.is_empty() and (construction.any(func(task):return task.required) or ordered[0] in construction):
+		work_plan(apps,f,construction,root)
 		var extra=ordered.filter(func(task): return Workflow.zone(f.event,task.id).is_empty())
 		var more=apps.phone.task_sheet.details(apps,"plan:"+str(c.public.get("seed",0))+":"+str(f.event),not extra.is_empty())
 		for task in extra: task_row(apps,more,f,task,false)
@@ -249,7 +249,10 @@ func next_sheet(apps,f: Dictionary):
 	if options.is_empty() and not ordered.is_empty(): return
 	var detail: VBoxContainer=apps.phone.task_sheet.details(apps,"story:"+str(c.public.get("seed",0))+":"+str(f.event),not options.is_empty())
 	apps.action(detail,"核验记录",apps.phone.open.bind("records"),"records")
-	for task in options: task_row(apps,detail,f,task,false)
+	for task in options:
+		if task not in construction: task_row(apps,detail,f,task,false)
+	# Optional extra hardware stays on the map, not in front of the next job.
+	if not construction.is_empty(): work_plan(apps,f,construction,detail)
 
 # The map and errand sheet are two entrances to the same app. Only
 # the destination handles read receipts, sending and purchase decisions.
@@ -340,6 +343,10 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		var tv=c.five_day.tv
 		if tv.live() and tv.can_receive(): button.call("看应急直播",tv.watch_phone)
 		else: button.call("电视回放",tv.open_record)
+	elif f.event=="D4-02" and task.id=="cache" and Rules.guide_station(f,task)=="phone":
+		button.call("看车库出口",func():
+			c.channel="garage"
+			apps.phone.open("monitor"))
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
 		var yard=task.station=="outdoor_monitor"
 		var monitor=yard or task.station=="fixed_alarm"
@@ -353,18 +360,16 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		var target=c.five_day.physical_key(task.station)
 		button.call("在地图中追踪",track.bind(apps,target,str(f.event)))
 
-func work_plan(apps,f: Dictionary,options: Array):
+func work_plan(apps,f: Dictionary,options: Array,root: Control):
 	var doors=f.event=="D3-05"
 	var session=[c.public.get("seed",0),f.event]
 	if session!=work_session:
 		work_session=session; work_zone=""
-	var root=c.panel_body
 	var head=apps.row(root)
-	var count=Workflow.done_in(f.done,Workflow.DOOR_KEYS) if doors else 0
-	if not doors:
-		for keys in Workflow.BOARD_ZONES.values(): count+=Workflow.done_in(f.done,keys)
-	apps.text(head,"守住四道门" if doors else "封住门窗",22,apps.INK)
-	var total=apps.text(head,"%02d / %02d"%[count,4 if doors else 10],21,apps.ACCENT)
+	var count=Workflow.done_in(f.done,Workflow.DOOR_KEYS) if doors else int(f.done.has("board_west_front"))+int(Workflow.bank_done(f.done))
+	apps.text(head,"守住四道门" if doors else "选装 · 其余门窗" if count==2 else "西卧北窗 ＋ 一组联动帘",22,apps.INK)
+	var progress="余 %d 处"%options.size() if not doors and count==2 else "%02d / %02d"%[count,4 if doors else 2]
+	var total=apps.text(head,progress,21,apps.ACCENT)
 	total.size_flags_horizontal=Control.SIZE_SHRINK_END; total.autowrap_mode=TextServer.AUTOWRAP_OFF
 	var selector=apps.row(root) if not doors else null
 	var plans={}

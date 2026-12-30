@@ -78,7 +78,12 @@ static func refresh(data: Dictionary,people: int):
 static func quote(data: Dictionary,task: String,people: int,wallet: int) -> Dictionary:
 	var key="bread" if task=="food" else "water"
 	var needs={}
-	needs[key]=bread_gap(data,people) if task=="food" else maxi(0,people*2-Reserve.total(data,key))
+	# The dispatch desk can collect both vendors' orders in one visit.
+	# Hospital loaves still arrive only on the separate, free E handoff.
+	if task=="desk":
+		needs.bread=maxi(0,bread_gap(data,people)-at_desk(data,people))
+		needs.water=maxi(0,people*2-Reserve.total(data,"water"))
+	else: needs[key]=bread_gap(data,people) if task=="food" else maxi(0,people*2-Reserve.total(data,key))
 	if task=="water": needs.parts=parts_missing(data)
 	var total=0
 	var lines=[]
@@ -100,7 +105,7 @@ static func checkout(model,task: String,people: int,buyer: int=0) -> String:
 	var ticket=quote(data,task,people,int(data.funds))
 	if ticket.goods.is_empty(): return ""
 	if not f.has("purchases"): f.purchases={}
-	if task=="water" and not f.has("cells_issued"):
+	if ticket.goods.has("water") and not f.has("cells_issued"):
 		f.cells_issued=f.purchases.has("water")
 	for item in ticket.goods:
 		var amount=ticket.goods[item]
@@ -110,10 +115,14 @@ static func checkout(model,task: String,people: int,buyer: int=0) -> String:
 		data.supplies[item]=int(data.supplies.get(item,0))+amount
 		f.purchases[item]={"quantity":amount,"paid":paid,"credit":cost-paid}
 	f.shopping_credit=int(f.get("shopping_credit",0))+ticket.credit
-	f.counter_sale={"serial":int(f.get("counter_sale",{}).get("serial",0))+1,"task":task,"buyer":buyer,"text":ticket.items+"　"+ticket.price}
+	var receipt="water" if task=="desk" and ticket.goods.has("water") else "food" if task=="desk" else task
+	f.counter_sale={"serial":int(f.get("counter_sale",{}).get("serial",0))+1,"task":receipt,"buyer":buyer,"text":ticket.items+"　"+ticket.price}
+	if task=="desk":
+		f.counter_sale["dispatch"]=true
+		refresh(data,people)
 	if ticket.paid>0:
 		if not data.has("wallet_log"): data.wallet_log=[]
-		var title=("饭店 · " if task=="food" else "便利店 · ")+ticket.items
+		var title=("驿站代取 · " if task=="desk" else "饭店 · " if task=="food" else "便利店 · ")+ticket.items
 		if ticket.credit>0: title+="（另赊 ¥%d）"%ticket.credit
 		data.wallet_log.append({"day":data.day,"delta":-ticket.paid,"balance":data.funds,"title":title})
 		f.counter_sale["wallet_title"]=title

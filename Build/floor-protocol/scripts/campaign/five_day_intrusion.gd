@@ -5,6 +5,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Sleeper=preload("res://scripts/campaign/cinder_hand.gd")
+const Plan=preload("res://scripts/campaign/house_priority.gd")
 const FRAME_SECONDS=1.5
 const DOORS=["interior_Door_004","interior_Door_006","interior_Door_001"]
 var POSTS:
@@ -83,12 +84,22 @@ func initialize(event: String):
 		if not token.is_empty(): night_housing[token]=c.Layout.assignment(c,int(id)).duplicate(true)
 	f.world.intrusion["night_housing"]=night_housing
 	f.world.intrusion["nightmare_until"]=float(c.model.data.total_time)+7.2
+	Plan.settle(f)
+	var priority=f.world.get("preparation",{}).get("priority","")
 	f.world.intrusion["viewed"]=[]; f.world.intrusion["activated"]=[]; f.world.intrusion["tense"]=false
 	w.night.sleep_scene(int(c.game.players.keys()[0]))
 	c.model.data.sleep_scene.nightmare=true; c.model.data.sleep_scene["still_nightmare"]=true
 	for room in f.world.intrusion.rooms:
 		var key="intruder_"+str(room)
-		w.spawn_actor(key,int(room),Space.point(c,"A02",Vector3(-17.2+int(room)*.65,.15,-15.8)),"approach")
+		# With the rear keeper double-bolted they come around the side
+		# lane, along the same curb used by the robot. Rejoin before the
+		# camera crossing; never invent a second, unverifiable entrance.
+		var at=Vector3(-17.2+int(room)*.65,.15,-15.8)
+		if priority=="rear": at=Vector3(-25.7-int(room)*.67,.15,-17.)
+		w.spawn_actor(key,int(room),Space.point(c,"A02",at),"approach")
+		if priority=="rear": f.world.actors[key]["side_lane"]=true
+		# Count on the actual approach, not the loading or nightmare clock.
+		if priority=="lens": f.world.actors[key]["early_warning"]=Plan.EXTRA_SECONDS
 		f.world.actors[key]["room"]=int(room)
 		f.world.actors[key]["leg"]=0
 
@@ -117,6 +128,14 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var room=int(state.room); body.travel_speed=1.55; body.max_step=.38 if state.phase=="upstairs" else .48; body.precise_steps=true; body.moving=false
 	match str(state.phase):
 		"approach":
+			if float(state.get("early_warning",0))>0:
+				state.early_warning=maxf(0.,float(state.early_warning)-delta)
+				return
+			if state.get("side_lane",false):
+				var bend=c.ORIGIN+Space.point(c,"A02",Vector3(-17.2+room*.65,.15,-17.))
+				body.move_direct(bend,delta)
+				if body.global_position.distance_to(bend)<.3: state.erase("side_lane")
+				return
 			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-17.2+room*.65,.15,-18.25))
 			body.move_direct(goal,delta)
 			if body.global_position.distance_to(goal)<.25: arrive(key,state,"shutter","garage_front")
@@ -189,7 +208,9 @@ func tick(delta: float):
 	# mark. Resume the door sequence as soon as the actual pursuit is over.
 	if members().any(func(key): return f.world.actors[key].has("door_hunt")): return
 	var s=f.world.intrusion
+	var was_awake=s.get("wake_ready",false)
 	s.wake_ready=float(c.model.data.total_time)>=float(s.nightmare_until)
+	if s.wake_ready and not was_awake: Plan.wake_notice(w)
 	if s.wake_ready: Sleeper.tick(w,s,delta)
 	var phase=str(s.phase)
 	if phase=="shutter" and float(s.damage_seconds)<2: phase=""
@@ -214,7 +235,7 @@ func tick(delta: float):
 	if all_phase("shutter") and not s.shutter_broken:
 		s.damage_seconds+=delta; s.phase="shutter"
 		var delay=16.0 if f.get("doors",{}).get("shutter",{}).get("reinforced",false) else 8.0
-		if float(s.damage_seconds)>=delay:
+		if float(s.damage_seconds)>=Plan.shutter_delay(f,delay):
 			s.shutter_broken=true; s.phase="garage"; break_door("shutter"); w.commit()
 	if all_phase("inner") and not s.inner_broken:
 		s.inner_seconds+=delta; s.phase="inner"

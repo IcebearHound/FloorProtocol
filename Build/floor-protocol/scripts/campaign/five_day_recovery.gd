@@ -32,11 +32,20 @@ func safe() -> bool:
 func patch_needed(key: String) -> bool:
 	return preload("res://scripts/campaign/five_day_workflow.gd").patch_needed(c.model.data,key)
 
+func work_guard(task: String,id: int) -> String:
+	var reason=guard(task)
+	if not reason.is_empty() or task not in ["patch_back","patch_side"] or not patch_needed(task.trim_prefix("patch_")): return reason
+	var physical=preload("res://scripts/campaign/physical_items.gd")
+	if not physical.held(c,id,"parts"): return "先从背包拿出一组维修材料。"
+	var job=w.Rules.find_task(c.model.data,task)
+	if not physical.aimed(c.game.players.get(id),w.action_target(job.station)): return "靠近破口，对准封板。"
+	return ""
+
 func guard(task: String) -> String:
 	if task not in ["repair_shutter","repair_inner","patch_back","patch_side","sweep_lower","sweep_0","sweep_1","sweep_2","repair","cache","rest"]: return ""
 	if not w.lure.loss.ended() or not safe(): return "还有威胁在附近，先退回房内关门。"
 	for key in w.reinforcement.DOORS:
-		if w.reinforcement.opening(key)>.025:
+		if c.model.flag(w.reinforcement.DOORS[key]+"_open") or w.reinforcement.opening(key)>.025:
 			var name={"front":"前门","back":"后门","shutter":"车库卷帘","inner":"车库通往屋内的小门"}.get(key,key)
 			return name+"尚未合实。先在当前一侧关好这处入口，再检查和修复。"
 	var requires=task.begins_with("repair_") or (task.begins_with("patch_") and patch_needed(task.trim_prefix("patch_")))
@@ -46,8 +55,7 @@ func guard(task: String) -> String:
 		for key in ["shutter","inner"]:
 			if f.get("doors",{}).get(key,{}).get("damage","")!="none" or not f.world.get("recovery",{}).get(key,false): return "两处被强行破开的门框尚未分别修复。"
 		if patch_needed("back") or patch_needed("side"): return "还有破窗未封堵，先处理缺口。"
-		for key in ["sweep_lower","sweep_0","sweep_1","sweep_2"]:
-			if not f.done.has(key): return "客厅和三间卧室还没搜完。"
+		if not f.done.has("sweep_lower") or not w.Rules.Work.checked_room(f): return "顺着楼梯的脚印，上楼查一间卧室。"
 	if task=="rest":
 		var storage=w.preparation.reserve.guard()
 		if not storage.is_empty(): return storage
@@ -71,7 +79,8 @@ func effect(task: String):
 	elif task.begins_with("patch_"):
 		var key=task.trim_prefix("patch_")
 		if not patch_needed(key): return
-		c.model.spend("parts")
+		if not c.model.spend("parts"): return
+		f.world.recovery[task]=true
 		if key=="back":
 			f.world.night.glass_fixed=true
 			if f.get("doors",{}).has("back"): f.doors.back.damage="temporary_board"
@@ -83,9 +92,9 @@ func dialogue(task: String) -> String:
 	if task.begins_with("patch_"): return "这扇窗封严了。"
 	if task=="sweep_lower": return "我没动。湿脚印自己往上走了几级。"
 	if task=="sweep_0": return "西卧室的电视没开。有人从里面擦过屏幕。"
-	if task=="sweep_1": return "南卧室的窗是封死的。水从床底下渗出来。"
+	if task=="sweep_1": return "窗台是干的。水从床底下渗出来。"
 	if task=="sweep_2": return "北卧室的枕头响了两声。上面只剩一块手机大小的湿印。"
-	if task=="repair": return "入口修复完毕。检查卫生间储备后，回卧室休息。"
+	if task=="repair": return "脚印没了。去一楼看看箱子还在不在。"
 	return ""
 
 func visuals():
@@ -143,11 +152,11 @@ func claim_work(event: String,task: String,who: Dictionary):
 	if f.event!=event or f.failed or job.is_empty() or not w.Rules.available(c.model.data,job): return
 	var station=str(job.station)
 	if id<=0 or who.get("station","")!=station or w.request_context(id,station).is_empty(): return
-	if not guard(task).is_empty(): return
+	if not work_guard(task,id).is_empty(): return
 	var primary=int(hold.get("actor",0))
 	if primary<=0 or primary==id: return
 	var input=w.inputs.get(primary,{})
 	var live=input.get("event","")==event and input.get("task","")==task and input.get("held",false) and float(c.model.data.total_time)-float(input.get("at",-1))<=.3
-	if live and not w.request_context(primary,station).is_empty(): return
+	if live and not w.request_context(primary,station).is_empty() and work_guard(task,primary).is_empty(): return
 	hold.actor=id; w.inputs.erase(primary)
 func finish_guard(task: String) -> String: return work.finish_guard(task)

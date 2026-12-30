@@ -54,7 +54,7 @@ const END={
 	"D4-01":"三个人轮流替对方作证。\n我把他们的名字写成了一圈。",
 	"D4-02":"水和吃的都收进了一楼卫生间。\n关了灯，我把过去的路又走了一遍。",
 	"D4-03":"录像断在车库。切回实时画面，\n卧室外面，站着人。",
-	"D4-04":"机器狗最后传回来的是北巷的地面。\n屋里都查过了。我还给它留着充电的地方。",
+	"D4-04":"机器狗最后传回来的是北巷的地面。\n我还给它留着充电的地方。",
 	"D5-01":"电视里说，暂定零点半撤离。\n外面挤满了人。地面上哪还有路？",
 	"D5-02":"三处锁扣都能扳动。只有三号锁座，\n在我掌心留了一弯红锈。",
 	"D5-03":"摇到最后几圈，手掌都硌麻了。\n我把拓印折好，夹回原图的同一段。",
@@ -190,7 +190,7 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("record"): return "卷帘底下，一双脚跨了进来。\n我把画面切到了卧室门口。"
 		"D4-04":
 			if d.has("seventh"): return "谢幕了。剪刀合上以前，\n幕布上那个我，还在给人行礼。"
-			if d.has("signal"): return "我白天才带它认过那条路。\n画面一黑，我下意识去看充电座。"
+			if d.has("signal"): return "画面一黑，我下意识去看充电座。\n它该倒着回来，慢慢对准。"
 			if active and facts.has("five_watch_alarm") and not d.has("clear"):
 				return "最后一枚手印也淡了。\n我贴着门听，没急着开。"
 		"D5-01":
@@ -372,6 +372,8 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 		var connection=Threads.for_page(data,id,active)
 		if not connection.is_empty(): entry["thread"]=connection
 		if id=="D4-03":
+			var choice=f.get("world",{}).get("preparation",{}).get("priority","")
+			entry.choice={"rear":"铜签扣在后门","lens":"监控提前六秒叫醒了我","store":"柜底多了两份口粮","siren":"警报接到了外墙"}.get(choice,"")
 			var palm=f.get("world",{}).get("intrusion",{}).get("palm",{})
 			if palm.get("released",-1.)>=0:
 				entry.body="照着它，它才松手。那节电池\n滚出来的时候，还是热的。"

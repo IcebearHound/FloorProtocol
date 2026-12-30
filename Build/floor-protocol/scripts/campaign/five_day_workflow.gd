@@ -15,6 +15,50 @@ const BOARD_ZONES={
 # pane and the bathroom are independent, as are both lock fittings.
 const FRONT=["board_entry_side","board_north","board_east"]
 const ROOMS=["board_west","board_south","board_north_room"]
+const TRACES=["sweep_0","sweep_1","sweep_2"]
+
+# The first seated frame gives us a reusable drilling jig. Subsequent
+# surveys can happen during the fit. The player still has to hold the
+# right kit against the actual leaf, with the handle in the correct state.
+static func template_ready(f: Dictionary) -> bool:
+	return f.get("event","")=="D3-05" and f.done.has("materials") and done_in(f.done,DOOR_KEYS)>0
+
+static func bank_done(done: Dictionary) -> bool:
+	return done_in(done,FRONT)==FRONT.size() or done_in(done,ROOMS)==ROOMS.size()
+
+static func checked_room(f: Dictionary) -> bool:
+	return done_in(f.done,TRACES)>0
+
+static func ready(data: Dictionary,task: String) -> bool:
+	var f=data.five_day
+	if f.event=="D4-02" and task=="windows": return bank_done(f.done)
+	if f.event=="D4-04" and task=="repair":
+		if not checked_room(f): return false
+		for side in ["back","side"]:
+			if not f.done.has("patch_"+side) and patch_needed(data,side): return false
+	return true
+
+# A choice of floor or bedroom is a live recommendation, not a permanent
+# branch. Leave all other handles and sights available to completionists.
+static func recommended(data: Dictionary,task: Dictionary) -> bool:
+	var f=data.five_day
+	match f.event:
+		"D3-05":
+			if task.id in INSPECTIONS and template_ready(f): return false
+		"D4-02":
+			if task.id in FRONT or task.id in ROOMS: return not bank_done(f.done)
+		"D4-04":
+			if task.id in TRACES: return not checked_room(f)
+			if task.id in ["patch_back","patch_side"]: return patch_needed(data,str(task.id).trim_prefix("patch_"))
+	return task.required
+
+static func project(data: Dictionary,task: Dictionary) -> Dictionary:
+	var primary=recommended(data,task)
+	if primary==task.required: return task
+	var shown=task.duplicate()
+	shown.required=primary
+	return shown
+
 static func circuit(task: String) -> Array:
 	if task in FRONT: return FRONT
 	if task in ROOMS: return ROOMS
@@ -69,22 +113,25 @@ static func work_progress(data: Dictionary) -> Dictionary:
 		if doors==DOOR_KEYS.size() or (doors==0 and not done.has("materials")): return {}
 		return {"text":"已固定门框 %d / 4"%doors,"fraction":doors/4.0,"bars":[[doors,4]]}
 	if f.get("event")=="D4-02" and done.has("pickup") and not done.has("windows"):
-		var lower=done_in(done,BOARD_ZONES["一楼"])
-		var upper=done_in(done,BOARD_ZONES["二楼"])
-		var windows=lower+upper
-		var locks=done_in(done,BOARD_ZONES["锁件"])
-		if windows==8 and locks==2: return {}
-		return {"text":"已封窗 %d / 8 · 锁件 %d / 2"%[windows,locks],"fraction":(windows+locks)/10.0,"bars":[[windows,8],[locks,2]],
-			"jobs":[["window","一楼",lower,3],["window","二楼",upper,5],["lock","锁件",locks,2]]}
+		var single=int(done.has("board_west_front"))
+		var linked=maxi(done_in(done,FRONT),done_in(done,ROOMS))
+		if linked==3 and single==1: return {}
+		return {"text":"西卧北窗 %d / 1 · 任一组联动帘 %d / 3"%[single,linked],"fraction":(single+linked)/4.0,"bars":[[single,1],[linked,3]],
+			"jobs":[["window","北窗",single,1],["window","联动",linked,3]]}
 	if f.get("event")=="D4-04" and done.has("signal"):
-		var repairs=0; var rooms=0
-		for key in ["repair_shutter","repair_inner"]:
-			if done.has(key): repairs+=1
-		for key in ["sweep_lower","sweep_0","sweep_1","sweep_2"]:
-			if done.has(key): rooms+=1
-		if repairs==2 and rooms==4: return {}
-		return {"text":"修门 %s / 2 · 搜查 %s / 4"%[repairs,rooms],"fraction":(repairs+rooms)/6.0,"bars":[[repairs,2],[rooms,4]],
-			"jobs":[["repair","修门",repairs,2],["search","搜查",rooms,4]]}
+		var repairs=done_in(done,["repair_shutter","repair_inner"])
+		var hinges=2
+		var recovery=f.get("world",{}).get("recovery",{})
+		for pane in ["back","side"]:
+			if recovery.get("patch_"+pane,false):
+				repairs+=1
+				hinges+=1
+			elif patch_needed(data,pane): hinges+=1
+		var traces=int(done.has("sweep_lower"))+int(checked_room(f))
+		if repairs==hinges and traces==2: return {}
+		var label="修补" if hinges>2 else "修门"
+		return {"text":"%s %d / %d · 脚印与卧室 %d / 2"%[label,repairs,hinges,traces],"fraction":(repairs+traces)/float(hinges+2),"bars":[[repairs,hinges],[traces,2]],
+			"jobs":[["repair",label,repairs,hinges],["search","搜查",traces,2]]}
 	return {}
 
 static func status(data: Dictionary) -> String:

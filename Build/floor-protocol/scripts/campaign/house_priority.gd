@@ -1,0 +1,151 @@
+extends RefCounted
+## One household, one brass service key. R at a real fixture changes where
+## the key is seated. Host receipts are conditional on the displayed turn;
+## two simultaneous operators cannot both select, or both pay an old quote.
+const ACTION="five_priority"
+const SITES={"garden_door_left":"rear","pantry":"lens","five_lower_stock":"store","five_fixed_alarm":"siren"}
+const NAME={"rear":"后门","lens":"监控","store":"口粮","siren":"警报"}
+const HINT={"rear":"顶死后门 · 脚步绕去车库","lens":"早醒 6 秒 · 多耗电","store":"口粮各加两份 · 卷帘少撑 4 秒","siren":"催它们下楼 · 巷口也听得见"}
+const EXTRA_SECONDS=6.
+const RECORD_COST=90.
+const RATIONS=2
+const MIN_ROBOT=60.
+const STAMP="parcel_desk"
+
+static func valid(prep: Dictionary) -> bool:
+	if prep.get("priority","") not in ["","rear","lens","store","siren"]: return false
+	var n=prep.get("priority_rev",0)
+	if not (n is int or n is float) or not is_finite(float(n)) or n<0 or n!=floor(n): return false
+	if prep.has("priority_settled") and (not prep.priority_settled is bool or not prep.priority_settled): return false
+	return true
+
+static func bedtime(f: Dictionary) -> String:
+	var seat=str(f.get("world",{}).get("preparation",{}).get("priority",""))
+	return "回卧室睡觉 · 今晚守"+NAME[seat] if seat in NAME else "可以上床了 · 铜签还没用"
+
+static func seated(f: Dictionary,station: String) -> bool:
+	var s=f.get("world",{}).get("preparation",{})
+	if f.get("event","")!="D4-02" or f.get("failed",false) or not f.get("done",{}).has("pickup"): return false
+	if not s.get("sleep",{}).is_empty() or not s.get("stock_received",false) or s.get("priority_settled",false): return false
+	match station:
+		"garden_door_left": return s.get("boarding",{}).get("latch",false)
+		"pantry": return s.get("backup_connected",false)
+		"five_fixed_alarm": return s.get("alarm_tested",false)
+		"five_lower_stock": return true
+	return false
+
+static func desk_turn(f: Dictionary,ticket: Dictionary) -> String:
+	return "desk:%d:%d:%d:%d:%d"%[int(f.get("counter_sale",{}).get("serial",0)),int(ticket.goods.get("bread",0)),int(ticket.goods.get("water",0)),ticket.paid,ticket.credit]
+
+static func key_turn(s: Dictionary) -> String:
+	return "key:%s:%d"%[s.get("priority",""),int(s.get("priority_rev",0))]
+
+static func turn_key(f: Dictionary,station: String,turn: String) -> bool:
+	if not seated(f,station): return false
+	var s=f.world.preparation
+	if turn!=key_turn(s): return false
+	var choice=SITES[station]
+	s["priority"]="" if s.get("priority","")==choice else choice
+	s["priority_rev"]=int(s.get("priority_rev",0))+1
+	return true
+
+static func offer(w,view: Dictionary,station: String,host: bool=false) -> Dictionary:
+	var f=view.get("five_day",{})
+	if f.get("event","")!="D4-02" or f.get("failed",false): return {}
+	var s=f.get("world",{}).get("preparation",{})
+	if station==STAMP:
+		if not f.done.has("order") or f.done.has("cache") or not s.get("sleep",{}).is_empty(): return {}
+		var balance=int(view.funds) if host else int(w.c.social.money())
+		var ticket=w.Rules.Run.quote(view,"desk",w.c.game.players.size(),balance)
+		if ticket.goods.is_empty(): return {}
+		return {"hint":"[ R ] 代购 "+ticket.items+"  "+ticket.price,"turn":desk_turn(f,ticket)}
+	if not seated(f,station): return {}
+	var seat=SITES[station]
+	var old=str(s.get("priority",""))
+	var label="取下铜签" if old==seat else "扣铜签" if old.is_empty() else "从"+NAME[old]+"移过来"
+	return {"hint":"[ R ] "+label+" · "+HINT[seat],"turn":key_turn(s)}
+
+static func press(w,station: String) -> bool:
+	var action=offer(w,w.c.public,station)
+	if action.is_empty(): return false
+	w.c.request(ACTION,action.turn,station)
+	return true
+
+static func request(w,id: int,value: String,station: String):
+	var c=w.c
+	if not c.game.authority or c.failure or c.paused or not c.member_tokens.has(id) or not w.Rules.active(c.model.data): return
+	if station!=STAMP and not SITES.has(station): return
+	if w.request_context(id,station).is_empty(): return
+	var player=c.game.players.get(id)
+	if player.focus_blocked or player.monitor or player.captured or player.inventory.bag_open or player.revive_target!=0 or player.lift_riding or (player.local and c.game.ui_block): return
+	var physical=load("res://scripts/campaign/physical_items.gd")
+	if not physical.aimed(player,c.targets.get(station)): return
+	var data=c.model.data
+	var ticket=offer(w,data,station,true)
+	if ticket.is_empty(): return
+	if value!=ticket.turn:
+		c.send_message(id,"东西挪过了，再看一眼。","activity")
+		return
+	if station==STAMP:
+		if c.model.wallet_actor.is_empty() or c.model.wallet_actor!=c.member_tokens[id]: return
+		var bought=w.Rules.Run.checkout(c.model,"desk",c.game.players.size(),id)
+		if bought.is_empty(): return
+		physical.reconcile(c,id)
+		c.model.record_activity("驿站代购",bought,id,station)
+	else:
+		if station=="garden_door_left" and not w.interaction.closed(station):
+			c.send_message(id,"先把门带上。","activity")
+			return
+		if not turn_key(data.five_day,station,value): return
+		var choice=SITES[station]
+		var release=data.five_day.world.preparation.priority==""
+		var line="铜签收回来了。" if release else NAME[choice]+" · "+HINT[choice]
+		c.model.record_activity("值夜铜签",line,id,station)
+		for peer in c.game.players: c.send_message(peer,line,"activity")
+	w.commit()
+
+# Resolve the shared choice only when the bed vote has committed. No
+# grant on tapping R, no extra food on a reload or on changing stations.
+static func settle(f: Dictionary):
+	var s=f.world.get("preparation",{})
+	if s.get("priority_settled",false) or not s.get("stock_received",false): return
+	s["priority_settled"]=true
+	var intrusion=f.world.intrusion
+	var panels=s.get("boarding",{})
+	var night=f.world.get("night",{})
+	if panels.get("west_front",false) and not panels.get("latch",false) and night.get("broken",false) and night.get("glass_fixed",false):
+		night.glass_fixed=false
+		if f.get("doors",{}).has("back"): f.doors.back.damage="glass"
+		intrusion["rear_loose"]=true
+	match s.get("priority",""):
+		"lens":
+			s.backup_seconds=maxf(0.,float(s.backup_seconds)-RECORD_COST)
+		"store":
+			var stock=f.world.reserve.goods
+			for key in ["bread","water"]: stock[key]=int(stock.get(key,0))+RATIONS
+
+static func shutter_delay(f: Dictionary,base: float) -> float:
+	var s=f.world.get("preparation",{})
+	if not s.get("priority_settled",false): return base
+	var weak=not s.get("boarding",{}).get("release",false)
+	return maxf(6.,base-(3. if weak else 0.)-(4. if s.get("priority","")=="store" else 0.))
+
+static func flank_after(f: Dictionary) -> int:
+	return 2 if f.world.get("preparation",{}).get("priority","")=="siren" else 4
+
+static func wake_notice(w):
+	var f=w.c.model.data.five_day
+	var s=f.world.intrusion
+	var choice=f.world.get("preparation",{}).get("priority","")
+	var line=""
+	match choice:
+		"rear": line="后门扛住了。脚步绕去车库了。"
+		"lens": line="监控把我叫早了六秒。电量掉了一截。"
+		"store": line="箱里多了两份面包、两瓶水。卷帘少了个夹子。"
+		"siren": line="外放接通了。留神北巷，那里也听得见。"
+	if s.get("rear_loose",false): line+="后门的板子松了。"
+	elif line.is_empty() and f.world.get("preparation",{}).get("priority_settled",false) and not f.world.preparation.get("boarding",{}).get("release",false):
+		line="锁罩还锈着。卷帘要撑不住了。"
+	if line.is_empty(): return
+	w.c.model.record_activity("夜里",line,0)
+	for peer in w.c.game.players: w.c.send_message(peer,line,"activity")

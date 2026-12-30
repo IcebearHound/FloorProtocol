@@ -3,10 +3,10 @@ extends Control
 const Flow=preload("res://scripts/campaign/five_day_workflow.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
-const PEACH=Color("ffbc8b")
-const CHALK=Color("beccd0")
-const INK=Color("13191e")
-const AQUA=Color("9ed3c3")
+const PEACH=Color("ffc56a")
+const CHALK=Color("e4d2fc")
+const INK=Color("241936")
+const CIRCUIT=Color("82ceff")
 # Short callouts fan out from the actual wall sockets. Normalized positions
 # keep the two adjacent panes by the entry individually selectable.
 const PINS={
@@ -61,6 +61,7 @@ func setup(c,where: String,options: Array,caption: Label,choose: Callable):
 		var peer=int(f.get("holds",{}).get(task.id,{}).get("actor",0))
 		var other=peer!=0 and peer!=player.peer_id
 		var text=c.five_day.Rules.action_words(c.public,task)
+		if not task.required: text="选装 · "+text
 		if other: text="同伴正在处理 · "+str(spec[0])
 		b.accessibility_name="追踪："+text
 		b.pressed.connect(choose.bind(c.five_day.physical_key(task.station),str(f.event)))
@@ -75,7 +76,7 @@ func activate():
 
 func chip(fill: Color,edge: Color) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new(); s.bg_color=fill; s.border_color=edge
-	s.set_corner_radius_all(6); s.set_border_width_all(1); s.set_content_margin_all(3)
+	s.set_corner_radius_all(19); s.set_border_width_all(1); s.set_content_margin_all(3)
 	return s
 
 func highlight(key: String):
@@ -87,8 +88,8 @@ func highlight(key: String):
 	message.text=points[key].text
 	for id in points:
 		var b=points[id].button; var hot=id==selected
-		var tint=CHALK if points[id].busy else AQUA if id in linked and linked.size()>1 else PEACH
-		b.add_theme_stylebox_override("normal",chip(tint if hot else Color("2c353b"),tint))
+		var tint=CHALK if points[id].busy else CIRCUIT if id in linked and linked.size()>1 else PEACH
+		b.add_theme_stylebox_override("normal",chip(tint if hot else Color("382754"),tint))
 		b.add_theme_color_override("font_color",INK if hot else tint)
 		b.add_theme_color_override("icon_normal_color",INK if hot else tint)
 	queue_redraw()
@@ -114,9 +115,9 @@ func _draw():
 	for y in range(8,int(size.y),16): draw_line(Vector2(0,y),Vector2(size.x,y),Color("ffffff09"))
 	var hull=PackedVector2Array()
 	for v in [Vector2(.135,.23),Vector2(.54,.23),Vector2(.54,.145),Vector2(.865,.145),Vector2(.865,.839),Vector2(.135,.839)]: hull.append(v*size)
-	draw_colored_polygon(hull,Color("25343c"))
-	hull.append(hull[0]); draw_polyline(hull,Color("84979e"),3,true)
-	var wall=Color("788990")
+	draw_colored_polygon(hull,Color("37274e"))
+	hull.append(hull[0]); draw_polyline(hull,Color("b295d7"),3,true)
+	var wall=Color("9683bf")
 	for pair in [[.23,.51],[.597,.839]]: line(Vector2(.454,pair[0]),Vector2(.454,pair[1]),wall,3)
 	if zone=="二楼":
 		line(Vector2(.54,.35),Vector2(.865,.35),wall,2.5)
@@ -142,7 +143,7 @@ func _draw():
 		var path=[Vector2(.545,.19),Vector2(.545,.177),Vector2(.70,.177),Vector2(.835,.177),Vector2(.835,.46)]
 		if zone=="二楼":
 			path=[Vector2(.70,.177),Vector2(.573,.177),Vector2(.573,.263),Vector2(.167,.263),Vector2(.167,.806),Vector2(.617,.806)]
-		var tint=AQUA if selected in linked else Color(AQUA,.68)
+		var tint=CIRCUIT if selected in linked else Color(CIRCUIT,.68)
 		for i in range(1,path.size()):
 			draw_dashed_line(path[i-1]*size,path[i]*size,tint,2.,5.,true,true)
 		for id in linked:
@@ -154,7 +155,7 @@ func _draw():
 			line(at,edge,tint,2.)
 	for key in finished:
 		var spec=PINS[key]; var at=Vector2(spec[1],spec[2])*size
-		draw_circle(at,10,AQUA,true,-1,true)
+		draw_circle(at,10,CIRCUIT,true,-1,true)
 		draw_polyline(PackedVector2Array([at+Vector2(-5,0),at+Vector2(-1,4),at+Vector2(5,-4)]),INK,2.4,true)
 	if here.x>=0:
 		var at=here*size
@@ -164,7 +165,7 @@ func _draw():
 	for key in points:
 		var spec=PINS[key]; var at=Vector2(spec[1],spec[2])*size
 		var b=points[key].button
-		var tint=AQUA if key in linked and linked.size()>1 else PEACH
+		var tint=CIRCUIT if key in linked and linked.size()>1 else PEACH
 		draw_line(at,b.position+b.size*.5,tint,1.5,true)
 		if key==selected: draw_arc(at,9.,0.,TAU,24,tint,1.6,true)
 		draw_circle(at,5,tint,true,-1,true)

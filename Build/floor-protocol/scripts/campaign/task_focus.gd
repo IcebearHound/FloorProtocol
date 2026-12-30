@@ -32,6 +32,11 @@ static func choose(view: Dictionary,tasks: Array,positions: Dictionary,at: Vecto
 	# Reserve free community stock before leaving on the same shopping trip.
 	for task in candidates:
 		if view.five_day.event=="D4-02" and task.id=="order": return task
+	# One stop is enough for the equipment and the optional joint order.
+	# Explicitly tracking either original shop still takes precedence.
+	if view.five_day.event=="D4-02" and view.five_day.done.has("order"):
+		for task in candidates:
+			if task.id=="pickup": return task
 	var free=candidates.filter(func(task): return int(view.five_day.get("holds",{}).get(task.id,{}).get("actor",peer)) in [0,peer])
 	if not free.is_empty(): candidates=free
 	# Stay on the current work pass. Walking past the upstairs monitor
@@ -75,6 +80,7 @@ func preferred_row(c,id: String) -> Dictionary:
 	if not tasks.is_empty() and tasks[0].id=="watch": return tasks[0]
 	if c.handbook.tracked_event==id:
 		for task in tasks:
+			if id=="D3-05" and task.id in Workflow.INSPECTIONS and Workflow.template_ready(f): continue
 			if c.handbook.task_uses_route_key(task,c.handbook.tracked_place): return task
 	var positions={}
 	var p=c.game.local_player
@@ -109,6 +115,7 @@ static func tracked_zone(tracked_event: String,place: String,id: String) -> Stri
 
 func ordered(c) -> Array:
 	var tasks=Rules.tasks(c.public); var first=current(c)
+	if Workflow.template_ready(c.public.get("five_day",{})): tasks=tasks.filter(func(task):return task.id not in Workflow.INSPECTIONS)
 	if first.is_empty(): return tasks
 	# The notebook and phone list destinations, not every still playable
 	# recording. Use the same live route as the map when a bulletin breaks.

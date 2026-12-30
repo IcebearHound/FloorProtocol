@@ -137,7 +137,7 @@ func viewed(id: int,action: String,key: String):
 	# A short inspection may finish while teammates are still looking.
 	# Don't ask the resident to switch away and break a live vote.
 	if not Shift.pending(f,c.game.players.size()):
-		c.send_message(id,"已看清"+str(SITES[key][3])+"。" if state.get("watch",{}).has("D4-02") else "已记录"+str(SITES[key][3])+"的现场视野。墙后区域仍不可见，切换另一机位交叉确认。")
+		c.send_message(id,"车库看清了，其他机位会自检。" if key=="garage" else "已看清"+str(SITES[key][3])+"。")
 	w.commit()
 
 # A click names one person in one exposure. It is never a relay pulse,
@@ -334,7 +334,7 @@ func monitor_controls(toolbar: Container=null):
 			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")
 		return
 	if c.channel not in SITES or c.public.five_day.event!="D4-02": return
-	if toolbar!=null: c.switchboard.hint.text="停留 1.5 秒记录画面。回放不算值守。"
+	if toolbar!=null: c.switchboard.hint.text="车库看清了，其他机位会自检。" if "garage" in state.get("viewed",[]) else "切到车库出口，停稳 1.5 秒。"
 	else: c.paragraph("检查门前与通道。镜头看不到墙后。")
 	c.request("five_view","start",c.channel)
 
@@ -350,14 +350,16 @@ func guard(task: String) -> String:
 		# pre-existing blackout would deadlock cameras -> power prerequisites.
 	if task in ["cache","rest"]:
 		if not s.get("backup_connected",false): return "请先将便携电源接回监控备用线路。"
-		if float(s.get("backup_seconds",0))<180*monitor_load(s,c.model.data.cameras.size()): return "监控备用电量不足三分钟。请取一节储备电池，到厨房物资台按 Q 补电后再休息。"
+		var recording=preload("res://scripts/campaign/house_priority.gd").RECORD_COST if s.get("priority","")=="lens" else 0.
+		if float(s.get("backup_seconds",0))<180*monitor_load(s,c.model.data.cameras.size())+recording: return "监控撑不到三分钟。带电池到厨房按 Q 补电，或取下监控铜签。"
 		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
 		for key in required():
-			if not c.model.data.cameras.has(key) or key not in s.get("viewed",[]): return "请在监控中逐一查看"+str(SITES[key][3])+"的真实画面。"
+			if not c.model.data.cameras.has(key): return "还缺"+str(SITES[key][3])+"的镜头。"
 			var why=installation_guard(key)
 			if not why.is_empty(): return why
 			if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): return str(SITES[key][3])+"摄像头已离线。请检查机位和备用供电。"
+		if "garage" not in s.get("viewed",[]): return "打开监控，看清车库出口。其他机位会自检。"
 		if not preload("res://scripts/campaign/household_tasks.gd").cameras_online(c.model.data): return "监控供电已经耗尽。到厨房物资台按 Q，用备用电池恢复监控专用电源。"
 	return ""
 

@@ -70,7 +70,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	var f=c.model.data.five_day; var s=f.world.lure; var prep=f.world.preparation
 	# Keep this isolated development entry honest until the next physical
 	# segment owns these outcomes; rules-only clicks must not destroy a bot.
-	var repair_reason=recovery.guard(task)
+	var repair_reason=recovery.work_guard(task,int(who.get("id",0)))
 	if not repair_reason.is_empty(): return repair_reason
 	if task=="signal" and not loss.ended(): return "机器狗仍在线，继续观察它的画面。"
 	if task=="distance":
@@ -93,7 +93,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 		if not downstairs() or not s.heard_lower: return "留在卧室，听清楼下警报旁的脚步与拍击。"
 	if task in ["bot","handoff"]:
 		if task=="handoff" and (not c.spiderbot.usable(int(who.id)) or not prep.get("alarm_on",false) or float(prep.get("alarm_energy",0))<=0 or not f.items.get("fixed_alarm",false)): return "固定警报仍需正常发声，机器狗接替前请保留这个声源。"
-		if not is_instance_valid(c.spiderbot.actor) or c.model.data.spiderbot.packed or c.model.data.spiderbot.battery<=0 or int(s.route_index)<w.preparation.robot.ROUTE.size() or not prep.get("bot_alarm",false): return "沿演练通道把机器狗开到侧院，按 R 开启警报。"
+		if not is_instance_valid(c.spiderbot.actor) or c.model.data.spiderbot.packed or c.model.data.spiderbot.battery<=0 or int(s.route_index)<w.preparation.robot.ROUTE.size() or not prep.get("bot_alarm",false): return "沿路标把机器狗开到侧院，按 R 开启警报。"
 		if c.spiderbot.actor.position.distance_to(w.preparation.robot.ROUTE[-1])>1.5: return "先让机器狗在侧院交接点持续发声，确认全部威胁下楼后再接替固定警报。"
 		if not downstairs(): return "仍有威胁未到楼下固定警报旁，请先完成诱导。"
 		if task=="bot" and float(s.get("bot_sound_seconds",0))<1.5: return "保持机器狗在侧院交接点发声，等警报稳定。"
@@ -210,6 +210,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float) -> b
 	body.travel_speed=1.55; body.max_step=.48 if state.phase in ["lure_exit","lure_follow","lure_back"] else .38; body.precise_steps=true; body.moving=false
 	if state.phase=="lure_down":
 		if float(c.model.data.total_time)<float(state.lure_depart): return true
+		if c.model.data.five_day.world.preparation.get("priority","")=="siren": body.travel_speed=2.05
 		# Walk around the upstairs parapet before selecting the descending
 		# navigation path. Its nearest polygon can otherwise cut this corner.
 		var approach=[Space.point(c,"A02",Vector3(-9.35,3.85,-25.4)),Space.point(c,"A02",Vector3(-9.35,3.85,-22.6))]
@@ -292,6 +293,7 @@ func tick(delta: float):
 	elif not f.done.has("bot"): s["bot_sound_seconds"]=0.0
 	if prep.get("alarm_on",false):
 		var load=.5 if prep.get("watch",{}).has("D4-04") else 1.
+		if prep.get("priority","")=="siren": load*=1.35
 		prep.alarm_energy=maxf(0,float(prep.alarm_energy)-delta*w.preparation.ALARM_DRAIN*load)
 		if prep.alarm_energy<=0:
 			prep.alarm_on=false; s.source="none"; s.heard_lower=false

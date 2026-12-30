@@ -146,6 +146,7 @@ func effect(event: String,task: String,_who: Dictionary):
 	if task=="materials": s.materials=true
 	elif task.ends_with("_check"): s.doors[key].inspected=true
 	elif task.ends_with("_fit"):
+		s.doors[key].inspected=true
 		s.doors[key].fitted=true
 		s.doors[key].phase="fitted"
 	elif task in DOORS: s.doors[task].locked=true
@@ -203,7 +204,10 @@ func inputs(delta: float,held: Dictionary):
 		if not Items.aimed(p,c.targets[DOORS[key]]): held.erase(id); continue
 		var work=work_state(key); work.actor=int(id)
 		if int(work.stage)<int(WORK_COUNTS[key]):
-			work.elapsed=minf(float(WORK_SECONDS[key]),float(work.elapsed)+minf(delta,.25))
+			# Reuse the first door's gauge. Keep both clamp positions,
+			# interruption and the spring; speed up only the repeated drive.
+			var rate=1.9 if Workflow.template_ready(f) else 1.
+			work.elapsed=minf(float(WORK_SECONDS[key]),float(work.elapsed)+minf(delta,.25)*rate)
 			if float(work.elapsed)>=float(WORK_SECONDS[key]):
 				work.stage=int(work.stage)+1; work.elapsed=0.0
 				c.game.sound.spatial("work",target.global_position,-21)
@@ -379,7 +383,7 @@ func place_work_target(key: String,f: Dictionary):
 	var target=c.targets.get("five_frame_"+key)
 	if not is_instance_valid(target) or not stations.has(key): return
 	var door=f.world.get("reinforcement",{}).get("doors",{}).get(key,{})
-	var working=f.event=="D3-05" and door.get("inspected",false) and not door.get("fitted",false)
+	var working=f.event=="D3-05" and (door.get("inspected",false) or f.get("holds",{}).has(key+"_fit")) and not door.get("fitted",false)
 	if not working:
 		if target.position!=stations[key].at: target.position=stations[key].at
 		target.set_meta("title",stations[key].title); return

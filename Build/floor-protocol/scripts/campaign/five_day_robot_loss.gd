@@ -4,6 +4,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 var FLANKS:
 	get: return [Space.point(c,"A02",Vector3(-51,.15,-5)),Space.point(c,"A02",Vector3(-47,.15,2))]
 const CUT_TIME=3.8
+const Plan=preload("res://scripts/campaign/house_priority.gd")
 const Watch=preload("res://scripts/campaign/under_watch.gd")
 var inspector
 const PREFS="user://five-day-camera.cfg"
@@ -47,7 +48,7 @@ func move(body: CharacterBody3D,state: Dictionary,delta: float):
 	if not is_instance_valid(bot) or f.event!="D4-04": return
 	if w.lure.safety.move(body,state,delta): return
 	if c.model.data.spiderbot.get("destroyed",false): state.phase="wreck_wait"
-	elif int(s.get("away_index",0))>=4 and s.get("source","")=="bot": state.phase="flank_approach"
+	elif int(s.get("away_index",0))>=Plan.flank_after(f) and s.get("source","")=="bot": state.phase="flank_approach"
 	if state.phase=="flank_wait": return
 	var angle=PI*.65 if int(state.flank)==0 else PI*1.6
 	var goal=bot.global_position+Vector3(cos(angle),0,sin(angle))*1.05

@@ -82,7 +82,7 @@ func grant():
 	var s=c.model.data.five_day.world.preparation
 	if not s.has("boarding"):
 		s["boarding"]={}; s["board_kits"]=TASKS.size()
-		c.model.record_activity("社区防护材料","客厅和卧室各有三扇联动帘。西卧北窗、浴室窗要手拉，另有两组门锁件。",0)
+		c.model.record_activity("社区防护材料","西卧北窗单拉。客厅、卧室的联动帘任选一组。后门锁片防撬，车库锁罩能多挡一阵。",0)
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
@@ -93,8 +93,11 @@ func guard(task: String) -> String:
 		if task=="board_bath" and (c.model.flag("bath_window_open") or absf(c.door_pivot("bath_window").rotation.y)>.03): return "先按 E 合上卫生间外窗，再固定封板。"
 		if task=="board_latch" and not w.interaction.closed("garden_door_left"): return "先关闭后门，让玻璃旁锁扣与门框对齐。"
 	if task in ["windows","cache","rest"]:
-		for key in TASKS:
-			if not s.get("boarding",{}).get(key,false): return "还有没落锁的窗帘或门扣。"
+		var panes=s.get("boarding",{})
+		if not panes.get("west_front",false): return "西卧室北窗要单独拉下来。"
+		for bank in [Flow.FRONT,Flow.ROOMS]:
+			if bank.all(func(id): return panes.get(id.trim_prefix("board_"),false)): return ""
+		return "客厅、卧室，选一组联动帘拉下来。"
 	return ""
 
 # Older saves can already have one or two independent panes secured.
@@ -131,7 +134,7 @@ func effect(task: String):
 	s.board_kits-=peers.size()
 
 func door_intercept(id: int,key: String) -> bool:
-	if sealed_window(c.model.data,key): c.send_message(id,"外窗已封板固定；机器狗从已演练的车库通道出入。"); return true
+	if sealed_window(c.model.data,key): c.send_message(id,"外窗封好了。机器狗走车库。"); return true
 	return false
 
 func navigation_goal(key: String,start: Vector3,destination: Vector3) -> Vector3:

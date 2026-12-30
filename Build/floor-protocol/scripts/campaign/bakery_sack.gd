@@ -73,6 +73,7 @@ func setup(c):
 func sync(c):
 	var f=c.public.five_day
 	var sale=f.get("counter_sale",{})
+	if sale.get("dispatch",false): sale={}
 	var serial=int(sale.get("serial",0))
 	if available and f.done.has("food") and serial>shown_serial and sale.get("task","")=="food" and is_visible_in_tree():
 		var person=c.game.players.get(int(sale.get("buyer",0)))

@@ -174,6 +174,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if focus=="rest": return ["准备过夜","门框已加固，睡前还得关好门。"]
 			if focus in ["weakness","release"]: return ["找出门锁弱点","门框加固了，锁扣还露在外面。"]
 			if not d.has("materials"): return ["加固四道门","东门合上了。老周昨天说过，\n配件就放在你家车库。"]
+			if Rules.Work.template_ready(f): return ["套用第一扇的孔距","对好门框就能装。\n听见咔哒一声，锁扣就落下了。"]
 			return ["加固四道门","东门挡住了人群，\n家里的薄门未必撑得住。"]
 		"D3-06":
 			if d.has("rest"): return ["查明窗边异响","刚躺下，窗边就传来呼吸声。"]
@@ -200,17 +201,22 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 		"D4-02":
 			if Rules.Run.waiting(f) and not d.has("food") and focus in ["pickup","food"]:
 				return ["去驿站取面包","昨天的帆布做成了担架。\n林护士把回礼捎到驿站了。"]
+			if focus=="pickup" and not f.get("world",{}).get("preparation",{}).has("supplement"): return ["这一趟能办完","驿站按 R 代购水和面包。\n按 E 领设备，不收钱。"]
+			if focus=="cache" and "garage" not in f.get("world",{}).get("preparation",{}).get("viewed",[]): return ["先看车库监控","看清卷帘底下的缝。\n其他机位让它自己查。"]
 			return preparation(d,focus)
 		"D4-03":
 			if d.has("record") and facts.has("five_watch_shadow"): return ["门外还有谁","红伞一停，门上的手也停了。\n还有哪扇门没看过？"]
 			if d.has("record"): return ["确认卧室外情况","切到卧室门外的实时画面。\n看清人影，别开门。"]
 			if d.has("wake") and f.world.get("intrusion",{}).get("inner_broken",false): return ["车库断线了","手机存下了断线前的画面。\n找到人影跨进车库的那一刻。"]
 			if d.has("wake"): return ["追查敲击声","醒来后敲击声还在，\n车库监控也许拍到了什么。"]
-			return ["床边的人","睡前封好了每一扇窗。\n屋里怎么还有人？"]
+			return ["床边的人","北窗的木帘没响过。\n屋里怎么还有人？"]
 		"D4-04":
-			if d.has("repair"): return ["准备继续过夜","屋里查完了，物资还得清点。" if not d.has("cache") else "门窗已修好，储备也清点过了。"]
-			if d.has("repair_shutter") and d.has("repair_inner"): return ["排查屋内隐患","车库两道门修好了，\n还得确认屋里是否安全。"]
-			if d.has("signal") and d.has("close"): return ["修门并搜屋","门锁被撞坏了，\n还不能确定屋里有没有人。"]
+			if d.has("repair"): return ["准备继续过夜","脚印断了，去清点物资。" if not d.has("cache") else "破口堵好了，储备也清点过了。"]
+			if focus in ["patch_back","patch_side"] and Rules.Work.patch_needed({"five_day":f},focus.trim_prefix("patch_")): return ["补上缺口","从一楼箱里拿一组维修材料。"]
+			if d.has("repair_shutter") and d.has("repair_inner"): return ["湿脚印上楼了","顺着脚印，挑一间卧室看看。"]
+			if d.has("signal") and d.has("close"):
+				var repairs=Rules.Work.work_progress({"five_day":f}).get("bars",[[0,2]])[0]
+				return ["修门并搜屋","还要 %d 组维修材料。\n一楼卫生间，洗衣机旁。"%(repairs[1]-repairs[0])]
 			if d.has("signal"): return ["封住回头路","机器狗失联了。\n它们随时可能折返。"]
 			if focus=="close": return ["封住回头路","它们出了车库，随时会折返。"]
 			if d.has("distance"): return ["盯住北巷","它们跟到了北巷，\n得看清它们会不会折返。"]
@@ -219,7 +225,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("clear"): return ["把它们引出屋","脚步声下楼了，\n机器狗能把响声带到院外。"]
 			if d.has("fixed") and facts.has("five_watch_alarm"): return ["手印没了","画面里看不见，不代表它走了。\n听听脚步停在哪一层。"]
 			if d.has("fixed"): return ["等脚步下楼","楼下警报响了。\n先看门前有没有人留下。"]
-			return ["引开卧室外的人","白天练过两种响声。\n先让他们离开卧室门口。"]
+			return ["引开卧室外的人","试响过的铃就在楼下。\n先让他们离开卧室门口。"]
 		"D5-01":
 			if d.has("broadcast"): return ["看看北窗外","零点半只是预计时间。\n出发前，电台还会报批次。"]
 			if facts.has("five_cut_shadow"): return ["清晨的电视声","剪了红线，影子跟回了家。\n北巷的画面却始终没回来。"]
@@ -325,8 +331,11 @@ static func preparation(d: Dictionary,focus: String) -> Array:
 	match focus:
 		"cameras": return ["补齐监控盲区","手机「家庭」列出了本队机位。\n点空位就能标出安装点。"]
 		"power": return ["保障监控供电","停电后，充电座靠备用电源。\n手机也能用充电宝。"]
-		"alarm","fetch","lure": return ["演练声响诱导","人跟着响声走。先在家里试试，\n能不能把声音送到院外。"]
+		"alarm": return ["试响楼下的铃","试三秒。要是再扣上铜签，\n北巷也能听见。"]
+		"fetch","lure": return ["让机器狗取电池","取完能收工。多跑一段北巷，\n夜里它就能认路。"]
 		"cache": return ["备好过夜物资","一楼卫生间有内锁。\n万一出不去，得在那里过夜。"]
-		"rest": return ["入睡前集合","充好手机，留一节备用电池。\n机器狗留在座上充到 80%。"]
-	if focus.begins_with("board_") or focus=="windows": return ["封好门窗","昨夜破的是玻璃和锁罩。\n不能只加固门框。"]
+		"rest": return ["入睡前集合","充好手机，留一节备用电池。\n机器狗留在座上充到 60%。"]
+		"board_latch": return ["保护后门玻璃","锁片挡撬。再扣铜签，\n它们就得绕去车库。"]
+		"board_release": return ["换掉锈锁罩","卷帘能再多挡三秒。"]
+	if focus.begins_with("board_") or focus=="windows": return ["封好门窗","西卧北窗单拉。客厅和卧室的\n联动帘，选一组就够。"]
 	return ["备齐今晚的补给","南侧人行门夜里就会关闭，\n物资和设备得趁现在带回来。"]

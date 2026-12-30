@@ -26,8 +26,8 @@ const LEGACY_TASK_HISTORY={
 		"到加油站的社区领取窗登记","在窗口看清三号位的人去了哪里","清点检修班：02 岛回拨或 01 岛查工卡","从外侧封住三号车道"],
 	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门","拍下后门玻璃边锁扣","查看外部释放机构与旧锁罩"],
 	"三人互相作证":["关闭侧边观察缝并确认他们离开"],
-	"最后采购与设备演练":["关闭并封住二楼卫生间外窗","强化后门玻璃旁锁扣防护","更换车库外部紧急释放锁罩","复核全屋封窗与两处锁扣防护","测试固定警报的声域与能耗","订购社区现货机器狗、室内监控和独立警报"],
-	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离"],
+	"最后采购与设备演练":["关闭并封住二楼卫生间外窗","强化后门玻璃旁锁扣防护","更换车库外部紧急释放锁罩","复核全屋封窗与两处锁扣防护","测试固定警报的声域与能耗","订购社区现货机器狗、室内监控和独立警报","窗和锁件都已固定"],
+	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离","复核入口修复、破窗防护和全屋净空"],
 	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
 	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
 	"把人照顾好":["稳定处理与包扎，允许中断","确认最低生存条件，全队交替休息至黎明"],
@@ -109,10 +109,11 @@ static func find_task(data: Dictionary,task_id: String) -> Dictionary:
 static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 	var event: String=data.five_day.event
 	var task_id: String=task.id
+	if event in Work.WORK_EVENTS: task=Work.project(data,task)
 	if event=="D4-02" and task_id=="lure":
 		# The historical heading is still needed for old activity logs.
 		var drill=task.duplicate()
-		drill.title="试响侧院警报，把机器狗送回充电座"
+		drill.title="选做 · 试响侧院警报，给机器狗录路"
 		return drill
 	# Keep the first installation tactile. Once a resident has done
 	# one pane, repeat fittings take a single short deliberate hold.
@@ -122,11 +123,13 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 		var count=Work.count_left(data.five_day,task_id)
 		if count>1:
 			board.title=("客厅" if task_id in Work.FRONT else "卧室")+"联动帘 · 拉下 %d 扇"%count
+			if board.required: board.title+="（任选一组）"
 		elif task_id=="board_west_front": board.title="手动拉下西卧室北窗的木帘"
 		return board
 	if event=="D4-04" and task_id.begins_with("sweep_"):
 		var check_room=task.duplicate()
 		check_room.seconds=.75
+		if task_id in Work.TRACES: check_room.title=("任选一间 · " if task.required else "选看 · ")+ACTION_WORDS["D4-04/"+task_id]
 		return check_room
 	if event=="D4-04" and task_id in ["patch_back","patch_side"] and not Work.patch_needed(data,task_id.trim_prefix("patch_")):
 		var inspection=task.duplicate(true)
@@ -183,6 +186,7 @@ static func applicable(data: Dictionary,task: Dictionary) -> bool:
 static func available(data: Dictionary,task: Dictionary) -> bool:
 	var f=data.five_day
 	if f.failed or task.is_empty() or (task.id!="watch" and f.done.has(task.id)) or not applicable(data,task): return false
+	if task.id in ["windows","repair"] and not Work.ready(data,task.id): return false
 	if task.id=="seventh": return hall_night(f)>0
 	if task.has("group") and f.branches.has(task.group): return false
 	# A verified correction supersedes the optional pre-air comparisons.
@@ -191,6 +195,7 @@ static func available(data: Dictionary,task: Dictionary) -> bool:
 	if f.event=="D5-05" and f.done.has("correction") and not f.branches.has("broadcast_choice"):
 		return task.id=="wait" and f.done.has("wire") and f.correction_published and not f.get("world",{}).get("false_platform",{}).get("opened",false)
 	for need in task.needs:
+		if f.event=="D3-05" and need in Work.INSPECTIONS and Work.template_ready(f): continue
 		if need=="visit_line" and prior_lesson(f): continue
 		if need=="rollcall" and Forecourt.precleared(f): continue
 		if need=="watch":
@@ -222,13 +227,14 @@ static func available_rows(data: Dictionary,station: String="") -> Array:
 	var result=[]
 	for task in current(data).tasks:
 		if (not station.is_empty() and task.station!=station) or not available(data,task): continue
+		var row=Work.project(data,task) if data.five_day.event in Work.WORK_EVENTS else task
 		# Crossing the physical line is a hazard, never a trackable errand.
 		if data.five_day.event=="D5-05" and task.id=="cross": continue
 		# Keep the call available at the handset for a second player, but
 		# never make it the escapee's next destination.
 		if task.id=="watch" or (station.is_empty() and data.five_day.event in ["D2-01","D4-01"] and task.id in ["escape","slit"]):
-			result.push_front(task)
-		else: result.append(task)
+			result.push_front(row)
+		else: result.append(row)
 	return result
 
 static func tasks(data: Dictionary,station: String="") -> Array:
@@ -360,7 +366,7 @@ const ACTION_WORDS={
 	"D4-04/sweep_0":"查看西卧室的电视",
 	"D4-04/sweep_1":"查看南卧室床脚",
 	"D4-04/sweep_2":"看看北卧室的枕头",
-	"D4-04/repair":"再看一遍门窗和各个房间",
+	"D4-04/repair":"看看破口都堵好了没",
 	"D4-04/seventh":"去楼梯转角，推开戏门",
 	"D4-04/rest":"上床休息，睡到天亮",
 	"D5-01/broadcast":"用客厅或卧室电视收看，也可按 Tab 打开手机直播；漏听可回放",
@@ -474,7 +480,7 @@ const RESULTS={
 	"D4-02/board_south":"南卧室外窗已封","D4-02/board_west":"西卧室西窗已封","D4-02/board_east":"客厅东窗已封",
 	"D4-02/board_north":"客厅北窗已封","D4-02/board_entry_side":"玄关侧窗已封","D4-02/board_north_room":"北卧室外窗已封",
 	"D4-02/board_bath":"二楼卫生间外窗已封","D4-02/board_latch":"后门锁片扣紧了","D4-02/board_release":"外面的锁罩换好了",
-	"D4-02/windows":"最后一处也固定好了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
+	"D4-02/windows":"西卧北窗和一组联动帘都落下了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
 	"D4-02/watch":"雨停了，监控电流稳了下来",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座","D4-02/lure":"试响完毕，机器狗已归位",
 	"D4-02/cache":"储备箱封好了","D4-02/rest":"睡下了",
@@ -484,7 +490,7 @@ const RESULTS={
 	"D4-04/signal":"机器狗失联","D4-04/close":"四道门都关上了","D4-04/repair_shutter":"卷帘已修好 · 维修材料 −1",
 	"D4-04/repair_inner":"内门已修好 · 维修材料 −1","D4-04/patch_back":"后门封板没问题了","D4-04/patch_side":"侧窗没问题了",
 	"D4-04/sweep_lower":"脚印还在往上走","D4-04/sweep_0":"西卧 · 手印在玻璃里面","D4-04/sweep_1":"南卧 · 床下在滴水",
-	"D4-04/sweep_2":"北卧 · 枕头响了两声","D4-04/repair":"门窗都封好了","D4-04/cache":"已清点储备",
+	"D4-04/sweep_2":"北卧 · 枕头响了两声","D4-04/repair":"门框修好了，脚印也断了","D4-04/cache":"已清点储备",
 	"D4-04/rest":"天亮了",
 	"D5-01/broadcast":"通告编号和频道记下了","D5-01/siege":"外面被围住了",
 	"D5-02/folder":"找到了旧图纸","D5-02/indicator":"地铁侧的闸门没电","D5-02/route":"两道闸不是同一个开关",
@@ -534,10 +540,13 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 		if device.get("packed",false): return "到车库充电座放下机器狗"
 		if not device.get("destroyed",false) and float(device.get("battery",100))<=0: return "带电池靠近机器狗，按 Q 更换"
 	if data.five_day.event=="D4-02":
+		if task.id=="rest": return preload("res://scripts/campaign/house_priority.gd").bedtime(data.five_day)
 		if task.id=="pickup" and data.five_day.world.get("preparation",{}).has("supplement"):
 			return "到驿站补领摄像头 ×%d"%int(data.five_day.world.preparation.supplement)
 		if task.id=="pickup" and Run.waiting(data.five_day) and not data.five_day.done.has("food"):
 			return "到驿站领设备包和面包"
+		if task.id=="pickup" and (not data.five_day.done.has("food") or not data.five_day.done.has("water")): return "到驿站领设备 · 可一起买口粮"
+		if task.id=="cache" and guide_station(data.five_day,task)=="phone": return "先看一眼车库监控，再去一楼备货"
 		if task.id=="lure":
 			var s=data.five_day.get("world",{}).get("preparation",{})
 			if s.get("escape_practiced",false) or s.has("turn_back"): return "把机器狗开回充电座"
@@ -564,6 +573,7 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 			"inner":
 				if flags.get("hall_door_open",false): return "关上车库内门，对齐插销"
 				return "把插销推到底" if second else "装上车库内门的插销座"
+	if data.five_day.event=="D4-04" and task.id in Work.TRACES: return task.title
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
@@ -658,6 +668,7 @@ static func guide_station(f: Dictionary,task: Dictionary) -> String:
 	if f.event=="D3-05" and task.get("id","")=="rest":
 		var leaf=Work.waiting_latch(f)
 		if not leaf.is_empty(): return Work.DOORS[leaf]
+	if f.event=="D4-02" and task.get("id","")=="cache" and "garage" not in f.get("world",{}).get("preparation",{}).get("viewed",[]): return "phone"
 	# These stations identify the physical target of the live link, not
 	# a safe place for the player to stand during the fourth night.
 	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
@@ -1240,6 +1251,10 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-04/arrive": f.gate_remaining=45.0
 		"D3-04/lock": f.branches.compound_locked=true; f.gate_remaining=-1.0
 		"D3-05/materials": items.repair_stock=4
+		"D3-05/front_fit","D3-05/back_fit","D3-05/shutter_fit","D3-05/inner_fit":
+			# The jig checks alignment on the same validated stroke. A
+			# previously inspected frame never asks for a second survey.
+			f.done[task_id.trim_suffix("_fit")+"_check"]=true
 		"D3-05/front","D3-05/back","D3-05/shutter","D3-05/inner":
 			if not f.has("doors"): f.doors={}
 			f.doors[task_id]={"reinforced":true,"damage":"none"}; items.repair_stock-=1
@@ -1261,6 +1276,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-02/pickup":
 			Run.collect_case(model.data,who.get("online",[1]).size())
 			items.spiderbot=true; items.fixed_alarm=true
+			publish_story_sms(model,"D4-02/night_shift","周师傅","西卧北窗自己拉，联动帘选一组。那枚铜签，后门、厨房电源、储备箱、警报器都能扣。按 R 换地方，睡前定。")
 			if who.get("online",[]).size()>1:
 				publish_story_sms(model,"D4-02/split_line","周师傅 · 通讯录","趁还在驿站，先把雨棚底下那台装上。回家接好电，你们一人看一路。奇怪，我在屋里，怎么听见雨打在卧室门上？")
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
@@ -1380,6 +1396,7 @@ static func valid(value: Variant) -> bool:
 	if value.get("world",{}).has("reserve") and not load("res://scripts/campaign/five_day_reserve.gd").valid(value.world.reserve): return false
 	var prep=value.get("world",{}).get("preparation",{})
 	if not prep is Dictionary: return false
+	if not preload("res://scripts/campaign/house_priority.gd").valid(prep): return false
 	if prep.has("turn_back") and not load("res://scripts/campaign/five_day_robot_practice.gd").valid_turn(prep): return false
 	if value.get("world",{}).has("broadcast") and not load("res://scripts/campaign/five_day_tv.gd").valid(value.world.broadcast): return false
 	if value.get("world",{}).has("siege") and not load("res://scripts/campaign/five_day_siege.gd").valid(value.world.siege): return false

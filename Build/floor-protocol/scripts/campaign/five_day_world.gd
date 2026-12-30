@@ -458,6 +458,7 @@ func narrative_station(key: String) -> bool:
 
 func owns(key: String) -> bool:
 	if tv.available(key): return true
+	if key=="garden_door_left" and preparation.Plan.seated(c.public.five_day,key): return true
 	if enabled() and reinforcement.rear_photo_offered(c.public,key): return true
 	# The receiver stays usable between programmes even when the only
 	# pending objective is the hatch. Its reader, not a task, owns E/Q.
@@ -504,7 +505,15 @@ func hint(key: String) -> String:
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
 		if not tip.is_empty() or key=="five_evac_phone": return tip
-	return _interaction_hint(key)
+	var hint_text=_interaction_hint(key)
+	if c.public.five_day.event=="D4-04":
+		var job=interaction.primary(key)
+		if job.get("id","") in ["patch_back","patch_side"] and c.game.local_player.inventory.equipped!="parts":
+			return "先拿出维修材料 · 一楼卫生间有储备"
+	if c.public.five_day.event=="D4-02":
+		var extra=preparation.Plan.offer(self,c.public,key)
+		if not extra.is_empty(): return (hint_text+"\n"+extra.hint).strip_edges()
+	return hint_text
 
 # Only the kitchen wall socket has this custody-aware preflight.
 # Read the same synced custody on host and client; host rules still own E.
@@ -783,6 +792,7 @@ func input(event: InputEvent) -> bool:
 		if code in [KEY_W,KEY_S] and underground.lift.riders.has(c.game.local_player.peer_id): return true
 		if code==KEY_J and not event.alt_pressed and not event.is_command_or_control_pressed(): return carbon.open()
 		if code not in [KEY_E,KEY_Q,KEY_C,KEY_R,KEY_SPACE]: return false
+		if code==KEY_R and c.public.five_day.event=="D4-02" and preparation.Plan.press(self,c.aim()): return true
 		if code==KEY_E and c.aim().begins_with("five_seventh_"):
 			seventh.press(c.aim()); return true
 		if code==KEY_E and c.aim() in [clinic.Visit.NOTE,clinic.Visit.KEY]:
@@ -994,6 +1004,9 @@ func task_refusal(id: int,action: String,event: String,task: String,attempt: Str
 
 func transact(id: int,action: String,value: String,station: String):
 	if not enabled() or not c.game.authority or c.failure or c.paused: return
+	if action==preparation.Plan.ACTION:
+		preparation.Plan.request(self,id,value,station)
+		return
 	if action==Rules.Rite.ACTION:
 		seventh.request(id,value,station)
 		return
@@ -1169,7 +1182,7 @@ func transact(id: int,action: String,value: String,station: String):
 			var reason=preparation.boarding.guard(task)
 			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
 		if event=="D4-04":
-			var reason=lure.recovery.guard(task)
+			var reason=lure.recovery.work_guard(task,id)
 			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
 		camp.claim_close(event,task,who)
 		reinforcement.claim_work(event,task,who)
@@ -1587,7 +1600,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if input.event=="D2-02" and input.task=="latch" and not laundry.can_slide(who): continue
 			if input.event in ["D5-06","D5-07"] and not world_guard(input.event,input.task,who).is_empty(): continue
 			if input.event=="D4-02" and input.task in ["board_bath","board_latch"] and not preparation.boarding.guard(input.task).is_empty(): continue
-			if input.event=="D4-04" and not lure.recovery.guard(input.task).is_empty(): continue
+			if input.event=="D4-04" and not lure.recovery.work_guard(input.task,int(id)).is_empty(): continue
 			if input.event=="D5-03" and not underground.repair.guard(input.task,int(id)).is_empty(): continue
 			if input.event=="D5-04" and input.task=="bar" and not underground.brace.guard(int(id)).is_empty(): continue
 			if (Rules.SkillCheck.selected(str(input.event),str(input.task)) or (input.event=="D5-03" and input.task=="module")) and not skill_checks.working(int(id),Rules.find_task(c.model.data,str(input.task))): continue

@@ -6,6 +6,8 @@ var ALARM:
 	get: return Space.point(c,"A02",Vector3(-12.82,1.6,-25.15))
 const ALARM_RADIUS=24.0
 const ALARM_DRAIN=.25
+const Plan=preload("res://scripts/campaign/house_priority.gd")
+var seals=preload("res://scripts/campaign/priority_seal.gd").new()
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -106,12 +108,12 @@ func setup(world):
 	stock.global_transform=w.station_target("parcel_desk").global_transform.translated_local(Vector3(-.047,-.136,-.02))
 	stock.build()
 
-func restore(): robot.restore(); surveillance.restore(); boarding.restore(); sack=null; stock=null; alarm_sound=null; beacon=null; alarm_model=null; last_cell=-1.
+func restore(): seals.reset(); robot.restore(); surveillance.restore(); boarding.restore(); sack=null; stock=null; alarm_sound=null; beacon=null; alarm_model=null; last_cell=-1.
 
 func initialize(event: String):
 	if event!="D4-02": return
 	c.model.data.five_day.world["preparation"]={"stock_received":false,"ordered_cameras":0,"installed":[],"alarm_tested":false,"alarm_energy":100.0,"alarm_seconds":0.0,"alarm_on":false,"fetch_returned":false,"lure_tested":false}
-	c.model.record_activity("社区现货通知","饭店卖面包，便利店有水。只买缺的，钱不够可以赊账。手机预约后到驿站借设备，随包免费补齐四节电池和六组维修件。",0)
+	c.model.record_activity("社区现货通知","驿站借设备，电池补到四节，维修件补到六组。面包和水能顺便代买，缺钱先赊。",0)
 
 func rooms() -> Array:
 	var result=[]
@@ -135,16 +137,19 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="pickup" and c.model.data.five_day.local_order.get("fulfillment","")!="community_stock": return "这是社区当天现货领取点，请先在手机中预约本地应急设备。"
 	if task=="alarm" and float(c.model.data.five_day.world.preparation.get("alarm_seconds",0))<2.95: return "按住测试键，听完警报声。"
 	if task in ["cache","rest"]:
-		if not robot.completed(c.model.data.five_day.world.preparation): return "先在侧院试响，再把机器狗开回充电座。"
+		var preparation=c.model.data.five_day.world.preparation
+		if not preparation.get("fetch_returned",false): return "把机器狗和电池一起送回充电座。"
+		if preparation.get("bot_alarm",false): return "先关掉机器狗的警报。"
+		if task=="rest" and preparation.get("priority","")=="store" and reserve.amount()>reserve.CAPACITY-2*Plan.RATIONS: return "储备箱留四格，才放得下备用口粮。"
 		for key in ["bread","water"]:
 			if reserve.total(c.model.data,key)<c.game.players.size()*2: return "队伍人数或库存已变化，请先按每人两份补足面包和饮水。"
 		var storage=reserve.guard()
 		if not storage.is_empty(): return storage
 	if task=="rest":
 		var device=c.model.data.spiderbot
-		if not device.packed and device.battery<80 and not c.phone_power.chargers_powered(c.model.data):
+		if not device.packed and device.battery<Plan.MIN_ROBOT and not c.phone_power.chargers_powered(c.model.data):
 			return c.phone_power.outage_hint(c.model.data)+"。也可以靠近机器狗按 Q 换电池。"
-		if not device.get("owned",false) or not device.paired or device.packed or float(device.battery)<80 or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(robot.DOCK)>.85: return "睡前请把机器狗配对部署在车库充电座，充至至少80%。不要收进背包，夜间需要直接远程接入。"
+		if not device.get("owned",false) or not device.paired or device.packed or float(device.battery)<Plan.MIN_ROBOT or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(robot.DOCK)>.85: return "把配过对的机器狗留在车库充电座，至少充到 60%。"
 		if not sleep.ready(): return "等所有人都上了自己的床，再一起入睡。"
 		for room in rooms():
 			if absf(c.door_pivot(w.intrusion.DOORS[int(room)]).rotation.y)>.03: return "请先合上各自卧室的房门，再入睡。"
@@ -243,6 +248,7 @@ func visuals():
 	if not is_instance_valid(stock): return
 	var f=c.public.five_day; var s=f.world.get("preparation",{})
 	surveillance.display_source(s)
+	seals.sync(self)
 	if f.event=="D4-02" and f.done.has("route") and not f.failed:
 		if not is_instance_valid(sack):
 			sack=preload("res://scripts/campaign/bakery_sack.gd").new()
@@ -257,6 +263,7 @@ func visuals():
 	var testing=f.event=="D4-02" and s.get("alarm_on",false)
 	var installed=testing or bool(s.get("alarm_tested",false))
 	var powered=installed and bool(s.get("alarm_on",false)) and float(s.get("alarm_energy",0))>0
+	alarm_sound.volume_db=-9. if f.event=="D4-04" and s.get("priority","")=="siren" else -13.
 	if is_instance_valid(alarm_model): alarm_model.present(installed,powered,float(c.public.total_time))
 	var energy=float(s.get("alarm_energy",-1))
 	if last_cell>=0. and energy>last_cell+1. and installed:
@@ -278,6 +285,6 @@ func dialogue(task: String) -> String:
 		"order": return "驿站取件码　"+str(c.model.data.five_day.local_order.number)
 		"pickup":
 			if c.game.players.size()>1: return "驿站员：先把门口雨棚那台装上。其余机位看手机「家庭」，点空位就能认路。工具箱在车库西侧。"
-			return "驿站员：设备都在这儿，单子对一下。折叠木帘也装好了。检修工具箱在车库西侧，沿导索能送到井口。"
+			return "驿站员：木帘到家拉一下就成。铜签只有一枚，挑个地方扣上。检修箱在车库西侧。"
 		"alarm": return "固定警报独立电池测试完成。停电后仍能发声，松开测试键后恢复待机。"
 	return ""

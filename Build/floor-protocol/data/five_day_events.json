@@ -1722,7 +1722,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1733,7 +1733,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1744,7 +1744,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1755,7 +1755,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1766,7 +1766,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1777,7 +1777,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1788,7 +1788,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1799,7 +1799,7 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
@@ -1810,25 +1810,16 @@
           "needs": [
             "pickup"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 3
         },
         {
           "id": "windows",
           "station": "side_window",
-          "title": "窗和锁件都已固定",
+          "title": "西卧北窗和一组联动帘已落下",
           "needs": [
-            "board_west_front",
-            "board_south",
-            "board_west",
-            "board_east",
-            "board_north",
-            "board_entry_side",
-            "board_north_room",
-            "board_bath",
-            "board_latch",
-            "board_release"
+            "board_west_front"
           ],
           "required": true,
           "mode": "interact"
@@ -1894,7 +1885,7 @@
           "needs": [
             "fetch"
           ],
-          "required": true,
+          "required": false,
           "mode": "interact"
         },
         {
@@ -1906,7 +1897,7 @@
             "water",
             "windows",
             "alarm",
-            "lure"
+            "fetch"
           ],
           "required": true,
           "mode": "interact"
@@ -2101,7 +2092,7 @@
             "signal",
             "close"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 4
         },
@@ -2113,7 +2104,7 @@
             "signal",
             "close"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 4
         },
@@ -2136,7 +2127,7 @@
           "needs": [
             "sweep_lower"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 2
         },
@@ -2147,7 +2138,7 @@
           "needs": [
             "sweep_lower"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 2
         },
@@ -2158,23 +2149,18 @@
           "needs": [
             "sweep_lower"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 2
         },
         {
           "id": "repair",
           "station": "repair_crate",
-          "title": "复核入口修复、破窗防护和全屋净空",
+          "title": "确认破口都堵好了，跟着脚印查一间卧室",
           "needs": [
             "repair_shutter",
             "repair_inner",
-            "patch_back",
-            "patch_side",
-            "sweep_lower",
-            "sweep_0",
-            "sweep_1",
-            "sweep_2"
+            "sweep_lower"
           ],
           "required": true,
           "mode": "interact"

@@ -18,6 +18,8 @@ static func destination(c) -> String:
 	if not post.is_empty(): return post
 	if Shift.needs_record(f):
 		return "garage" if f.world.intrusion.shutter_broken else "yard"
+	if f.event=="D4-02" and f.done.has("power") and not Shift.pending(f,c.game.players.size()):
+		return "" if "garage" in f.world.get("preparation",{}).get("viewed",[]) else "garage"
 	var rest=Shift.unchecked(c)
 	if not rest.is_empty(): return rest[0]
 	# Solo residents and older saves have no cooperative watch award.

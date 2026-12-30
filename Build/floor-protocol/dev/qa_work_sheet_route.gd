@@ -24,7 +24,7 @@ func worksheet(task_id: String) -> bool:
 	if not check(entry.size()==1,"daily work sheet uses the actual phone home"): return false
 	if not await opening_click(entry[0],"邻里互助"): return false
 	var f=c.public.five_day; var task=c.State.FiveDay.find_task(c.public,task_id)
-	var available=c.State.FiveDay.tasks(c.public).filter(func(t):return not Flow.zone(f.event,t.id).is_empty())
+	var available=c.State.FiveDay.tasks(c.public).filter(func(t):return not Flow.zone(f.event,t.id).is_empty() and not (Flow.template_ready(f) and t.id in Flow.INSPECTIONS))
 	if not check(c.panel_body.find_children("WorkPoint_*","Button",true,false).size()==available.size(),"one real work target per available site"): return false
 	if f.event=="D4-02":
 		for zone in ["锁件","二楼","一楼"]:
@@ -66,6 +66,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if ok and task_id=="board_west_front" and not c.public.five_day.done.has("board_south"):
 		var before=phone_open_count; var next=c.task_focus.current(c)
 		var waypoint=c.handbook.destination()
+		if Flow.bank_done(c.public.five_day.done):
+			return check(not c.State.FiveDay.find_task(c.public,"board_south").required and c.State.FiveDay.available(c.public,c.State.FiveDay.find_task(c.public,"board_south")) and before==phone_open_count,"witness plus one bank releases the objective; upstairs extras stay playable")
 		print("WORK_LINK next=",next.id," goal=",c.goal_text()," station=",next.station," waypoint=",waypoint," requested=",c.handbook.tracked_place)
 		return check(Flow.zone("D4-02",next.id)=="二楼" and c.goal_text()==next.title and waypoint==c.five_day.physical_key(next.station) and waypoint!=c.five_day.physical_key("five_"+task_id) and before==phone_open_count,"without reopening phone the real HUD and map pick another unfinished place on the selected floor")
 	return ok

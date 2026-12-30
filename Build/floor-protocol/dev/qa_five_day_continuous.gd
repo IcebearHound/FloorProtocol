@@ -925,6 +925,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if (event=="D2-02" and task_id=="load") or (event=="D3-01" and task_id=="place") or (event=="D3-06" and task_id=="dispose") or (event=="D4-02" and task_id in ["power","alarm"]) or (event=="D4-04" and task_id in ["repair_shutter","repair_inner"]):
 		var needed=preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id]
 		if not await take_out_owned(needed): return false
+	if event=="D4-04" and task_id in ["patch_back","patch_side"] and c.five_day.lure.recovery.patch_needed(task_id.trim_prefix("patch_")):
+		if not await take_out_owned("parts"): return false
 	if event=="D1-03" and task_id=="board" and not await d1_emergency_boards(): return false
 	if (event=="D5-04" and task_id=="bar") or (event=="D5-06" and task_id=="pin"):
 		var brace_item=preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id]
@@ -3175,7 +3177,12 @@ func fourth_day_lure_route():
 	if not await Survival.bottle(self,"actual clear-house recovery before entrance repairs",45): return
 	if not await walk_target("retrieve real repair materials from lower storage","five_lower_stock",point("bath_storage")): return
 	await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
-	for i in maxi(0,2-int(c.public.supplies.get("parts",0))):
+	var repairs=0
+	for frame in ["repair_shutter","repair_inner"]:
+		if not c.public.five_day.done.has(frame): repairs+=1
+	for glass in ["back","side"]:
+		if c.five_day.lure.recovery.patch_needed(glass): repairs+=1
+	for i in maxi(0,repairs-int(preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id).get("parts",0))):
 		if not await reserve_pickup("取出一份维修材料","parts"): return
 	if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	# Enter before sealing the inner door. Walking back through a sealed door

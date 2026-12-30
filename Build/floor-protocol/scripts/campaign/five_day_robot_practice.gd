@@ -288,7 +288,7 @@ func robot_action(id: int,action: String) -> bool:
 	if not f.done.has("power"): c.send_message(id,"先接好备用供电，再按顺序完成取物与诱导演练。"); return true
 	if action=="inspect":
 		if s.get("cargo",false) or s.get("lure_tested",false): toggle_return(id,s); return true
-		if s.get("fetch_returned",false): c.send_message(id,"取物已完成。打开车库卷帘，走通侧院标记路线，再按 R 测试机载警报。"); return true
+		if s.get("fetch_returned",false): c.send_message(id,"电池拿到了。现在能收工，也可以升起卷帘，去侧院试警报。"); return true
 		if not can_lift(s,bot): return true
 		s["cargo"]=true; c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
 	if action=="alarm":

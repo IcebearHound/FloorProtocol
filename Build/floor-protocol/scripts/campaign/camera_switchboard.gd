@@ -282,16 +282,14 @@ func refresh_signal():
 			var link=world.watch_link
 			var mine=link.posts.get(str(c.game.multiplayer.get_unique_id()),"")
 			if f.event=="D4-02":
-				hint.text="门窗都关好了，卧室里哪来的雨？" if f.done.has("windows") else "周师傅说，他听见雨打在卧室门上。"
+				hint.text="北窗都封好了，卧室里哪来的雨？" if f.done.has("windows") else "周师傅说，他听见雨打在卧室门上。"
 			elif link.get("approaching",false): hint.text="有人进了车库。听着脚步声，别开门。"
 			elif link.phase=="shut": hint.text="这次封哪边，得看同伴那一路。"
 			elif mine in world.preparation.get("uphill",[]): hint.text="白天往上流的那道水痕又出现了。"
 			elif mine.begins_with("room"): hint.text="你没开门。外面的人却知道你在看。"
 			else: hint.text="纸地图背面：我一回头，红伞就停。" if f.items.get("paper_map",false) else "红伞一停，楼上的脚步也停了。"
 		elif f.event=="D4-02" and world.get("preparation",{}).has("watch"):
-			var left=c.five_day.preparation.surveillance.required().filter(func(k):return k not in world.preparation.get("viewed",[]))
-			if left.is_empty(): hint.text="画面都看清了。收起手机，试试楼下的警报。" if not f.done.has("alarm") else "各路画面正常。"
-			else: hint.text="每路画面停稳 1.5 秒，才算看清。"
+			hint.text="车库出口看清了，其他机位会自检。" if "garage" in world.preparation.get("viewed",[]) else "切到车库出口，停稳 1.5 秒。"
 		elif f.event=="D4-03" and f.done.has("record") and world.get("intrusion",{}).has("watch_until"):
 			var seconds=ceili(float(world.intrusion.watch_until)-float(c.public.total_time))
 			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
