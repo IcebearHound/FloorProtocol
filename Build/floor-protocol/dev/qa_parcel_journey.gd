@@ -9,6 +9,26 @@ func directions_retired() -> bool:
 	var row=c.field_calm.lanes.feedback
 	return c.notice.text!=pickup_directions and (not row.is_visible_in_tree() or row.signature!=pickup_directions)
 
+# Observe the existing exposures without adding a stop to the handoff.
+func capture_endpoint(tag: String="endpoint"):
+	if DisplayServer.get_name()!="headless" and tag in ["dispatch-consult","dispatch-directions","desk","stub","dropped"]:
+		RenderingServer.frame_post_draw.connect(check_parcel_prompt.bind(tag),CONNECT_ONE_SHOT)
+	await super.capture_endpoint(tag)
+
+func check_parcel_prompt(tag: String):
+	var row=c.field_calm.lanes.feedback
+	match tag:
+		"dispatch-consult","dispatch-directions":
+			var directions=tag=="dispatch-directions"
+			check(row.is_visible_in_tree() and row.signature==c.notice.text and not row.signature.is_empty(),"readable at the right counter: "+tag)
+			check((c.notice_kind==c.actions.CounterCards.PICKUP_DIRECTIONS)==directions,"only the Q route can retire on arrival: "+tag)
+		"desk","stub":
+			var reader=c.map.get_node("Dispatch/Counter/Readout")
+			check(c.aim_key=="parcel_desk" and "[ E ] 核对取件码" in c.prompt.text and directions_retired(),"code check replaces directions before acceptance: "+tag)
+			check(not reader.text.is_empty() and reader.text==c.public.five_day.codes.parcel,"the actual SMS digits remain on the reader: "+tag)
+		"dropped":
+			check(c.aim_key=="five_cargo" and "[ E ] 捡起包裹" in c.prompt.text,"the unheld carton offers a ground pickup")
+
 func watch_collection():
 	if saw_collection or not c.public.five_day.done.has("parcel"): return
 	saw_collection=true

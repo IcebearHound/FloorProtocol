@@ -133,8 +133,21 @@ func refresh_fuel_directions(aimed: bool=false):
 		if not fuel.drawer or not fuel.counter_hint(p,c.public.five_day.done.has("isolate")).is_empty(): return
 	c.notice.text=""; c.notice_time=0.; c.notice_kind=""
 
+func refresh_pickup_directions():
+	if c.notice_kind!=CounterCards.PICKUP_DIRECTIONS or not CounterCards.awaiting_101(c): return
+	if c.game.ui_block or c.paused or c.failure or not c.game.pointer.gameplay(): return
+	# The desk is also a conversation target before the SMS. Retire Q's
+	# directions only when E can check the code on the sheet or the carton.
+	var w=c.five_day
+	if w.interaction.primary("parcel_desk").get("id","")!="parcel": return
+	var physical=preload("res://scripts/campaign/physical_items.gd")
+	var p=c.game.local_player
+	if not physical.aimed(p,w.action_target("parcel_desk")) or physical.give_target(c,p)>0: return
+	c.notice.text=""; c.notice_time=0.; c.notice_kind=""
+
 func context_hints(key: String) -> String:
 	if key=="five_fuel_counter": refresh_fuel_directions(true)
+	elif key=="parcel_desk": refresh_pickup_directions()
 	if c.public.stage=="intake" and c.safe07.enabled():
 		var id=c.game.multiplayer.get_unique_id()
 		var activity=c.public.safe07.get("activities",{}).get(str(id),{})

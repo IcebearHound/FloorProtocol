@@ -3175,7 +3175,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if trace: trace.mark("prompt/furniture")
 	if not panel.visible and actions.talking.is_empty() and not State.FiveDay.active(public) and Household.carrying(public,game.multiplayer.get_unique_id()):
 		prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · G 放下 / 到 101 门前直接签收"
-	if not panel.visible and actions.talking.is_empty() and State.FiveDay.active(public) and key=="five_cargo": prompt.text="[ E ] 接手包裹"
+	if not panel.visible and actions.talking.is_empty() and State.FiveDay.active(public) and key=="five_cargo":
+		var cargo=public.five_day.world.get("cargo",{})
+		prompt.text="[ E ] 捡起包裹" if int(cargo.get("holder",-1))==0 and not cargo.get("stored",false) else "[ E ] 接手包裹"
 	if prompt.text.is_empty() and not panel.visible and actions.talking.is_empty() and game.players.size()==2 and public.get("five_day",{}).get("event","")=="E-01" and public.five_day.done.has("sign"):
 		var route=five_day.evacuation.route
 		var p_local=game.local_player
