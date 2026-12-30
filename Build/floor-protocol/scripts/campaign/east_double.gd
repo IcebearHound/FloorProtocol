@@ -8,6 +8,7 @@ extends Node3D
 @export var glance: Array[int]=[]
 
 func _ready():
+	add_to_group(preload("res://scripts/campaign/moving_receivers.gd").RUNNERS)
 	if glance.is_empty(): return
 	var modifier=preload("res://scripts/campaign/retreat_look.gd").new()
 	modifier.name="ShoulderCheck"

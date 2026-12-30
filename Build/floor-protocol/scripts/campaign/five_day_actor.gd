@@ -26,6 +26,7 @@ func build_resident(skin: String,runner: Dictionary):
 		avatar.remove_from_group("dialogue_actors")
 		street_motion=Retreat.new()
 		Retreat.dress(avatar,runner)
+		avatar.add_to_group(preload("res://scripts/campaign/moving_receivers.gd").RUNNERS)
 
 func normal_door_waypoint(c,goal: Vector3) -> Vector3:
 	# Slide contacts may contain only the floor, or exhaust their iterations

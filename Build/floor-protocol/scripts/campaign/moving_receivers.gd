@@ -6,6 +6,7 @@ const Layers=preload("res://scripts/render_layers.gd")
 const CONTACT=preload("res://shaders/ground_contact.gdshader")
 const PROP=&"travelling_prop"
 const GHOST=&"silent_walkers"
+const RUNNERS=&"street_sprinters"
 enum { BODY, PARCEL, SOLE, FALLBACK }
 var game
 var map: Node3D
@@ -130,6 +131,33 @@ func feet(actor):
 		var flat=Basis(Vector3.UP,atan2(-toe.x.z,toe.x.x))
 		patch(at,flat,Vector3(.285,.425,.48-.26*pitch),SOLE)
 
+# The escape takes retain a real flight phase. Their toe base, unlike a
+# normal stride, can be level with the floor when the heel is 17 cm up.
+# Follow that joint instead of leaving a shadow under the lifted ankle.
+func sprint(actor):
+	var skin: Skeleton3D=actor.skeleton
+	var joints=pair(skin)
+	var at=actor.global_position
+	var frame=skin.global_transform
+	var z=actor.global_basis.z
+	patch(at,Basis(Vector3.UP,atan2(z.x,z.z)),Vector3(1.16,.54,1.54),BODY)
+	for side in 2:
+		var joint=joints[side]
+		var ankle=frame*skin.get_bone_global_pose(joint).origin
+		var tip=frame*skin.get_bone_global_pose(skin.get_bone_children(joint)[0]).origin
+		var axis=tip-ankle
+		var tilt=-axis.normalized().y
+		var roll=smoothstep(.30,.79,tilt)
+		# Clearances from the skinned heel and forefoot across the four
+		# fitted takes. Leave the height in world space for the depth test.
+		var heel=ankle.y-lerpf(.102,.089,smoothstep(.30,.46,tilt))
+		var ball=tip.y-lerpf(.009,.027,smoothstep(.54,.95,tilt))
+		var heading=Basis(Vector3.UP,atan2(axis.x,axis.z))
+		var seat=ankle.lerp(tip,roll)+heading.z*lerpf(-.018,.045,roll)
+		seat.y=minf(heel,ball)
+		var length=.31+.135*sin(PI*roll)-.082*roll
+		patch(seat,heading,Vector3(.306,.41,length),SOLE)
+
 func patch(at: Vector3,basis: Basis,extent: Vector3,shape: int):
 	# One depth-tested batch for both optical eyes and security cameras.
 	# No physics queries, separate lights or ground planes per character.
@@ -152,7 +180,8 @@ func sync():
 	# An apparition leaves no dialogue target. It still meets the pavement.
 	if get_tree().has_group(GHOST): actors.append_array(get_tree().get_nodes_in_group(GHOST))
 	var props=get_tree().get_nodes_in_group(PROP)
-	var count=3*actors.size()+props.size()
+	var runners=get_tree().get_nodes_in_group(RUNNERS) if get_tree().has_group(RUNNERS) else []
+	var count=3*(actors.size()+runners.size())+props.size()
 	if count>multimesh.instance_count:
 		multimesh.instance_count=nearest_po2(count)
 		marks.clear(); shapes.clear()
@@ -170,6 +199,8 @@ func sync():
 		if is_instance_valid(player) and player.avatar==actor: continue
 		route(actor)
 		if actor.global_basis.y.length()<1.5 and actor.locomotion!="seated": feet(actor)
+	for actor in runners:
+		if actor.is_visible_in_tree() and actor.get_viewport()==get_viewport() and map.is_ancestor_of(actor): sprint(actor)
 	for prop in props:
 		if not prop.is_visible_in_tree() or prop.get_viewport()!=get_viewport() or not map.is_ancestor_of(prop): continue
 		route(prop)

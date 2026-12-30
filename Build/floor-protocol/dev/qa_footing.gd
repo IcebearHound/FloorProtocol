@@ -56,6 +56,53 @@ func play(who,key: String,t: float):
 	print("SOLES ",who.appearance," ",key," ",positions)
 	return positions
 
+# Keep the two classes of runner on the same receiver: a resident who
+# continues towards the gate, and a single-take extra who leaves on the cut.
+func runners():
+	var crowd=load("res://scripts/campaign/east_arrivals.gd")
+	var extra=load(crowd.costume("31")).instantiate()
+	map.add_child(extra)
+	extra.animation.play("motion/run")
+	var period=extra.animation.current_animation_length
+	extra.animation.seek(period*.30,true)
+	extra.rotation.y+=1.03
+	var resident=load("res://scripts/campaign/five_day_actor.gd").new()
+	map.add_child(resident)
+	var role=crowd.Street.STREET[0]
+	resident.build_resident(crowd.Street.CAST+role.skin,role)
+	resident.avatar.set_process(false)
+	resident.avatar.animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	resident.avatar.animation.play("motion/run")
+	resident.avatar.animation.seek(role.take.period*.32,true)
+	resident.position=Vector3(-.43,0,-.53)
+	resident.rotation.y=1.03
+	cam.position=Vector3(.35,.68,2.26)
+	cam.look_at(map.global_position+Vector3.UP*.31)
+	receiver.hide()
+	var clear=await capture("runners-plain")
+	receiver.show()
+	var marked=await capture("runners")
+	check(receiver.used==6 and receiver.shapes.slice(0,6)==[M.BODY,M.SOLE,M.SOLE,M.BODY,M.SOLE,M.SOLE],"one shared contact batch for both running rigs")
+	check(darkened(clear,marked)>400,"visible steps in the street shot without light shadows")
+	resident.hide()
+	extra.animation.seek(period*.5,true)
+	await capture("push-off")
+	var first=receiver.marks[1].origin
+	var other=receiver.marks[2].origin
+	var rig: Skeleton3D=extra.skeleton
+	var joint=M.pair(rig).x
+	var ankle=map.to_local(rig.global_transform*rig.get_bone_global_pose(joint).origin)
+	var toe=map.to_local(rig.global_transform*rig.get_bone_global_pose(rig.get_bone_children(joint)[0]).origin)
+	check(ankle.y>.12 and first.distance_to(toe)<.06 and first.distance_to(ankle)>.12,"patch leaves the heel as it rises")
+	check(receiver.used==3 and first.y<.035 and other.y>.10,"push-off rests on the toe while the opposite shoe lifts clear")
+	extra.animation.seek(0.,true)
+	await capture("opposite")
+	check(receiver.marks[2].origin.y<.035 and receiver.marks[1].origin.y>.10,"opposite sole follows the next half-cycle")
+	extra.free()
+	resident.free()
+	await capture("cut")
+	check(receiver.used==0 and not has_group(M.RUNNERS),"cut and departure clear the entire batch")
+
 func run():
 	if path.is_empty(): quit(2); return
 	DirAccess.make_dir_recursive_absolute(path)
@@ -136,5 +183,7 @@ func run():
 		for i in 3: await process_frame
 		check(receiver.used==3 and receiver.shapes[1]==M.SOLE and M.pair(actor.skeleton).x>=0,look+" uses anatomical contacts")
 		actor.queue_free(); await process_frame
+	await process_frame
+	await runners()
 	print("FOOTING_QA failures=",failures)
 	quit(0 if failures==0 else 1)
