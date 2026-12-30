@@ -23,7 +23,7 @@ $env:FLOOR_PROTOCOL_QA_DIR = "$PWD/../test-results/cast-studio"
 
 ## 现场对白与 101 递接
 
-使用上述 Python 和 NumPy 运行 `& $env:FLOOR_CAST_PYTHON -B dev/cast/speech.py`，从工程内的原始单声道 PCM 重建 [speech_curves.gd](../../scripts/dialogue/speech_curves.gd)。更换录音时要同步重建。每秒取样 25 帧，每帧的两个 4 位分量分别表示开口和收唇。它们是频带能量估计，不是逐字音素标注。播放时按实际语音播放头插值；只有绑定在场人物的单段录音驱动嘴形，电话、喇叭和回放不会借用附近人脸。
+使用上述 Python 和 NumPy 运行 `& $env:FLOOR_CAST_PYTHON -B dev/cast/speech.py`，从工程内的原始单声道 PCM 重建 [speech_curves.gd](../../scripts/dialogue/speech_curves.gd)。更换录音时要同步重建。每秒取样 25 帧，每帧的两个 4 位分量分别表示开口和收唇。它们是频带能量估计，不是逐字音素标注。播放时按实际语音播放头插值。社区柜台、住户和 SAFE-07 服务人员按岗位或明确的说话人绑定；登记号、维修尾号按各段音频的实际时长切换嘴形。电话、喇叭和仅供取景的邻近人物不借用口型。
 
 用图形后端运行 `& $godot --path . --script res://dev/qa_101_portrait.gd`。和上文一样可指定图片输出目录。比较 `address.webp` → `offer.webp` 的视线和手腕、`hands.webp` 的袖口和钥匙、`line.webp` 的开口。路口实景仍由 `qa_first_offer.gd` 从 D1-02 检查点走到 D1-03。
 

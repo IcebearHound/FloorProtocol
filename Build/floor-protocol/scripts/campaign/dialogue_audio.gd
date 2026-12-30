@@ -132,19 +132,26 @@ func enqueue(entry: Dictionary):
 	pending.append(entry.duplicate(true))
 
 func update_origin():
-	if current.is_empty() or not is_instance_valid(current_voice) or not current.has("voice_source"):
+	if current.is_empty() or not is_instance_valid(current_voice):
 		if not articulation.track.is_empty(): articulation.clear()
+		return
+	if not current.has("voice_source"):
+		# Service-counter lines predate explicit source keys. Their audio
+		# emitter is a weak reference to the assigned worker, never the caller.
+		if not articulation.track.is_empty():
+			var source=current_voice.emitter
+			articulation.follow(current_voice,source.get_ref() if source!=null else null)
 		return
 	var origin=Origin.resolve(c,current)
 	if not origin.get("available",false):
 		articulation.clear(); current_voice.stop(); caption_until=0; return
 	if not origin.get("remote",false):
-		if not audible(current): articulation.clear(); current_voice.stop(); caption_until=0; return
+		if not audible(current,origin): articulation.clear(); current_voice.stop(); caption_until=0; return
 		current_voice.player.global_position=origin.at
 		articulation.follow(current_voice,origin.get("avatar"))
 
-func audible(entry: Dictionary) -> bool:
-	var origin=Origin.resolve(c,entry)
+func audible(entry: Dictionary,origin: Dictionary={}) -> bool:
+	if origin.is_empty(): origin=Origin.resolve(c,entry)
 	if not origin.get("available",false): return int(entry.get("actor",0))==c.game.multiplayer.get_unique_id()
 	if origin.get("remote",false): return int(entry.get("actor",0)) in [0,c.game.multiplayer.get_unique_id()]
 	var listener=c.game.players.get(c.game.multiplayer.get_unique_id())
@@ -180,10 +187,18 @@ func play(entry: Dictionary):
 	if explicit and not origin.get("available",false): return
 	var station=str(entry.get("station",""))
 	if not explicit and station.is_empty():
+		# Legacy neighbour answers recorded the full door name but no key.
+		for i in c.State.RESIDENTS.size():
+			if c.State.RESIDENTS[i][0]==entry.speaker and c.targets.has("neighbor_"+str(i)):
+				station="neighbor_"+str(i)
+				break
+	if not explicit and station.is_empty():
 		for key in c.targets:
 			if c.State.Voice.speaker(c.Layout.base_key(key))==str(entry.speaker): station=key; break
-	var actor=Actor.for_station(c,station) if not explicit else null
 	var remote=bool(origin.get("remote",false)) if explicit else remote_call(entry)
+	var assigned=Actor.for_station(c,station,false) if not explicit and not remote else null
+	var actor=assigned
+	if not explicit and not remote and not is_instance_valid(actor): actor=Actor.for_station(c,station)
 	if not explicit and not is_instance_valid(actor) and not remote: return
 	var tag=str(entry.speaker)+("/phone" if remote else "/world")+"/"+str(entry.get("source_key",""))
 	var voice=voices.get(tag)
@@ -212,7 +227,7 @@ func play(entry: Dictionary):
 		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),take.get_length())
 	elif voice.play_line(speaker,str(entry.text)):
 		var clip=Voice.lookup(speaker,str(entry.text))
-		articulation.begin(clip,origin.get("avatar"))
+		articulation.begin(clip,origin.get("avatar") if explicit else assigned)
 		var duration=float(clip.get("seconds",0))*Pace.SPEECH_RATE/voice.player.pitch_scale
 		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),duration)
 	if captioned and c.actions.transcript_until>0:

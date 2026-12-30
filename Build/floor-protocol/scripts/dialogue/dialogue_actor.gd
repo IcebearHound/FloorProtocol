@@ -8,7 +8,7 @@ static func find_avatar(root: Node) -> Node3D:
 		if found: return found
 	return null
 
-static func for_station(c,key: String) -> Node3D:
+static func for_station(c,key: String,allow_nearby: bool=true) -> Node3D:
 	var base=c.Layout.base_key(key)
 	if base in ["phone","alarm"]: return null
 	if c.map_kind=="intake" and base in ["register","medical","meal"]:
@@ -26,6 +26,8 @@ static func for_station(c,key: String) -> Node3D:
 	if key.begins_with("neighbor_"):
 		avatar=find_avatar(target.get_parent())
 		if avatar: return avatar
+	# A convenient framing target isn't proof that this mouth spoke.
+	if not allow_nearby: return null
 	var at=target.global_position
 	if base in ["visitor","vent"] and c.Layout.active(c):
 		at=c.Layout.home_point(c,"Visitor" if base=="visitor" else "Watcher",c.Layout.house_for_key(key))

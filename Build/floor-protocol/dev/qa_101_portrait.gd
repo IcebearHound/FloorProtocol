@@ -13,6 +13,9 @@ class Actions extends RefCounted:
 	func transcript(_entry): pass
 
 class Context extends Node:
+	const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
+	var map
+	var map_kind="intake"
 	var actions=Actions.new()
 	var game={}
 	var five_day={"actors":{}}
@@ -92,6 +95,26 @@ func dialogue():
 		await process_frame
 		audio.update_origin()
 	check(audio.articulation.track.is_empty() and actor.detailed_face.get_instance_shader_parameter(&"speech")==Vector2.ZERO,"same recorded line over a phone leaves the body still")
+	audio.interrupt_presentation()
+	# Exercise the old transcript path (station and peer, no voice_source).
+	# The registration playlist contains a prefix, three digit clips and a suffix.
+	c.map=view
+	actor.set_meta("resident_index",0)
+	var number=Speech.Voice.Sequences.sentence("safe07_registration","107")
+	audio.play({"id":32,"speaker":"接待员","text":number,"actor":peer,"station":"register","kind":"dialogue"})
+	check(audio.articulation.current==actor.detailed_face and audio.articulation.pieces.size()==5,"station binds the five S-107 pieces to its own clerk")
+	var opened=false
+	for i in 300:
+		await process_frame
+		audio.update_origin()
+		var sample=actor.detailed_face.get_instance_shader_parameter(&"speech")
+		if sample is Vector2 and sample.x>.16:
+			opened=true
+			break
+	check(opened,"station voice reaches the displayed face")
+	audio.interrupt_presentation()
+	check(audio.articulation.pieces.is_empty() and actor.detailed_face.get_instance_shader_parameter(&"speech")==Vector2.ZERO,"counter cancellation releases every segment")
+	actor.remove_meta("resident_index")
 	audio.reset()
 	for i in 6: await process_frame
 	c.free()
