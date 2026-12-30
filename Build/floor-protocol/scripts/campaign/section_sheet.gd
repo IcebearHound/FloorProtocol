@@ -15,6 +15,7 @@ var finished:=false
 # Filaments are replaceable, the metalwork is not. Give only each
 # independently switched strip its own material, within the normal budget.
 var diffusers: Dictionary={}
+var tube_positions: Dictionary={}
 
 static func ceiling_key(at: Vector3) -> Vector2i:
 	return Vector2i(roundi(at.x*100.),roundi(at.z*100.))
@@ -51,9 +52,13 @@ func coat(piece: Node3D):
 	for part in piece.find_children("*","MeshInstance3D",true,false):
 		var key:=String(part.name).trim_prefix("LS_")
 		var paint:=coating(key)
-		if key=="Lamp" and String(piece.name).begins_with("atrium_light_") and name in [&"B1",&"B2",&"B3"]:
-			paint=paint.duplicate() as ShaderMaterial
-			diffusers[ceiling_key(piece.position)]=paint
+		# Brass and sealed fittings use a printed lens, bare tubes use Lamp.
+		# The B1 island has the same brass housing but stays on the work rail.
+		if key in ["Lamp","AtrGlow"] and String(piece.name).begins_with("atrium_light_"):
+			var slot:=ceiling_key(piece.position)
+			if tube_positions.has(slot):
+				paint=paint.duplicate() as ShaderMaterial
+				diffusers[slot]=paint
 		part.material_override=paint
 		part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
@@ -62,9 +67,10 @@ func coat(piece: Node3D):
 			part.visibility_range_end_margin=1.4
 
 # Hinges and clasps use the same finish library as the bench they sit on.
-func piece(key: String,parent: Node3D,at:=Vector3.ZERO) -> Node3D:
+func piece(key: String,parent: Node3D,at:=Vector3.ZERO,factor:=1.) -> Node3D:
 	var model=load("res://assets/last_service/"+key+".glb").instantiate()
 	model.position=at
+	if factor!=1.: model.scale=Vector3.ONE*factor
 	parent.add_child(model)
 	coat(model)
 	return model
@@ -72,6 +78,10 @@ func piece(key: String,parent: Node3D,at:=Vector3.ZERO) -> Node3D:
 func finish_step(until_usec: int=0) -> bool:
 	if finished: return true
 	if pending.is_empty():
+		if name in [&"B1",&"B2",&"B3"]:
+			for light in $Circuit.get_children():
+				if light.get_meta("circuit")=="tube":
+					tube_positions[ceiling_key(light.position)]=true
 		pending.append_array($Details.get_children())
 		for door in $Doors.get_children():
 			for part in door.get_children():
@@ -82,6 +92,7 @@ func finish_step(until_usec: int=0) -> bool:
 		coat(piece)
 		if until_usec>0 and not pending.is_empty() and Time.get_ticks_usec()>=until_usec:
 			return false
+	tube_positions.clear()
 	finished=true
 	return true
 
