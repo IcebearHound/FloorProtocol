@@ -261,7 +261,7 @@ func picture(id: String) -> Texture2D:
 		elif book.rows[id].entry.has("registration"):
 			captures[id]=c.game.field_devices.seal.projection.source.texture
 		else:
-			captures[id]=c.services.photo(key) if c.services.photos.has(key) else null
+			captures[id]=c.services.photo(key)
 			if not captures[id]: captures[id]=book.rows[id].get("frame")
 	return captures[id]
 

@@ -11,6 +11,20 @@ var error=""
 var album=""
 var known={}
 var photos={}
+
+# The render and album index stay on the main thread. A worker gets
+# a private image, not the viewport or the current campaign.
+class Negative extends RefCounted:
+	var picture: Image
+	var keys: Array
+	var taken=Time.get_datetime_string_from_system()
+	var task=-1
+	var png=PackedByteArray()
+
+	func encode(copy: Image):
+		png=copy.save_png_to_buffer()
+
+var negatives: Array[Negative]=[]
 const Exposure=preload("res://scripts/campaign/repair_exposure.gd")
 var initialized=false
 var session=-1
@@ -104,7 +118,11 @@ func facts() -> Dictionary:
 
 func _process(_delta):
 	notifications.services=self
-	if not is_instance_valid(c) or not c.enabled or c.public.is_empty() or c.game.phase!="playing": initialized=false; return
+	var playing=is_instance_valid(c) and c.enabled and not c.public.is_empty() and c.game.phase=="playing"
+	# Finish the outgoing album before loading another index, even on
+	# an immediate return to the menu or a reload of the very same save.
+	if not negatives.is_empty(): collect_photos(not playing or not initialized or session!=c.boot_generation)
+	if not playing: initialized=false; return
 	if session!=c.boot_generation:
 		session=c.boot_generation; notifications.reset(); messages.clear(); unread.clear(); cooldowns.clear(); revision+=1; initialized=false
 		var apps=c.handbook.phone.apps
@@ -160,9 +178,13 @@ func capture(keys: Array,detail: String=""):
 			" shadow=",view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,calls))
 	view.queue_free()
 	if session!=target_session or c.boot_generation!=target_session or album!=target_album: return
-	var recorded=archive(shot,keys,"现场近照" if not detail.is_empty() else "本机发现时视角")
+	if detail.is_empty():
+		if shot and not shot.is_empty(): queue_photo(shot,keys)
+		trace.mark("queue")
+		return
+	var png=shot.save_png_to_buffer() if shot and not shot.is_empty() else PackedByteArray()
+	var recorded=archive(png,keys,"现场近照",Time.get_datetime_string_from_system())
 	trace.mark("archive")
-	if detail.is_empty(): return
 	# The gallery copy is deletable and has a 60-photo limit. An inspector's
 	# evidence must survive both a full camera roll and a user deleting a copy.
 	var printout=Exposure.new()
@@ -175,13 +197,41 @@ func capture(keys: Array,detail: String=""):
 			problem="相册已满，已存入记录与核验" if recorded and sensor.photos.size()>=60 else "仅存入记录与核验" if recorded else "保存失败，请检查磁盘空间"
 	printout.develop(c,detail,shot,problem)
 
-func archive(shot: Image,keys: Array,caption: String) -> bool:
-	if not shot or shot.is_empty(): return false
+func queue_photo(shot: Image,keys: Array):
+	var job=Negative.new()
+	job.keys=keys
+	job.picture=shot
+	job.task=WorkerThreadPool.add_task(job.encode.bind(shot.duplicate()),false,"Develop discovery photo")
+	if job.task<0: job.encode(shot)
+	negatives.append(job)
+
+func collect_photos(wait: bool):
+	# Keep capture order even if the second compression ends first.
+	while not negatives.is_empty():
+		var job: Negative=negatives.front()
+		if job.task>=0 and not wait and not WorkerThreadPool.is_task_completed(job.task): return
+		var trace=preload("res://scripts/campaign/loading_trace.gd").new("evidence")
+		if job.task>=0: WorkerThreadPool.wait_for_task_completion(job.task)
+		archive(job.png,job.keys,"本机发现时视角",job.taken)
+		negatives.pop_front()
+		trace.mark("flush" if wait else "commit")
+
+func _exit_tree():
+	collect_photos(true)
+
+func archive(png: PackedByteArray,keys: Array,caption: String,taken: String) -> bool:
+	if png.is_empty(): return false
 	var next=photos.duplicate()
 	for key in keys:
 		var path=album+"/"+str(key).sha256_text()+".png"
-		if shot.save_png(path)!=OK: return false
-		next[key]={"path":path,"time":Time.get_datetime_string_from_system(),"view":caption}
+		var pending=FileAccess.open(path+".tmp",FileAccess.WRITE)
+		if not pending: return false
+		pending.store_buffer(png)
+		pending.flush()
+		var status=pending.get_error()
+		pending.close()
+		if status!=OK or DirAccess.rename_absolute(path+".tmp",path)!=OK: return false
+		next[key]={"path":path,"time":taken,"view":caption}
 	var file=FileAccess.open(album+"/index.tmp",FileAccess.WRITE)
 	if not file: return false
 	file.store_string(JSON.stringify(next)); file.flush()
@@ -191,6 +241,9 @@ func archive(shot: Image,keys: Array,caption: String) -> bool:
 	return true
 
 func photo(key: String) -> Texture2D:
+	# The record desk can open on the very first frame after discovery.
+	for i in range(negatives.size()-1,-1,-1):
+		if key in negatives[i].keys: return ImageTexture.create_from_image(negatives[i].picture)
 	var path=str(photos.get(key,{}).get("path",""))
 	if path.is_empty() or not FileAccess.file_exists(path): return null
 	var image=Image.load_from_file(path)

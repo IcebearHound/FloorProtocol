@@ -152,17 +152,50 @@ func controller():
 
 func check_negative(kind: int):
 	var key_name="five_"+Path.FACTS[kind]
+	var preview: Texture2D
 	for frame in 12:
-		if c.services.photos.has(key_name): break
+		preview=c.services.photo(key_name)
+		if preview: break
 		await process_frame
-	var texture=c.services.photo(key_name)
-	if not check(is_instance_valid(texture) and texture.get_size()==Vector2(960,540),"discovery photo decodes from disk "+episode): return
+	if not check(is_instance_valid(preview) and preview.get_size()==Vector2(960,540),"discovery immediately viewable "+episode): return
+	var deadline=Time.get_ticks_msec()+2000
+	while not c.services.photos.has(key_name) and Time.get_ticks_msec()<deadline: await process_frame
+	if not check(c.services.photos.has(key_name),"discovery indexed on disk "+episode): return
+	var disk=Image.load_from_file(c.services.photos[key_name].path)
+	if not check(disk and disk.get_size()==Vector2i(960,540),"discovery photo decodes from disk "+episode): return
+	var shown=preview.get_image()
+	shown.convert(Image.FORMAT_RGB8)
+	disk.convert(Image.FORMAT_RGB8)
+	check(shown.get_data()==disk.get_data(),"discovery preview matches the archived pixels "+episode)
 	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if not folder.is_empty():
 		check(DirAccess.copy_absolute(c.services.photos[key_name].path,folder.path_join(episode+"-discovery.png"))==OK,"save discovery sample "+episode)
 
+func close_during_capture():
+	var folder=DirAccess.create_temp("lost-photo")
+	if not check(folder!=null,"private test album"): return
+	var service=preload("res://scripts/campaign/phone_services.gd").new()
+	root.add_child(service)
+	service.album=folder.get_current_dir()
+	var frame=Image.create(120,72,false,Image.FORMAT_RGB8)
+	frame.fill(Color.RED)
+	service.queue_photo(frame,["first","copy"])
+	var later=Image.create(120,72,false,Image.FORMAT_RGB8)
+	later.fill(Color.BLUE)
+	service.queue_photo(later,["copy"])
+	service._process(0.) # No active campaign: drain before a different save takes over.
+	check(service.negatives.is_empty() and service.photos.size()==2,"switching campaigns retires both jobs")
+	service.queue_photo(later,["last"])
+	service.free() # No frame to poll the last worker.
+	var index=JSON.parse_string(FileAccess.get_file_as_string(folder.get_current_dir().path_join("index.json")))
+	if not check(index is Dictionary and index.size()==3,"close persisted all captures"): return
+	for key in ["first","copy","last"]:
+		var disk=Image.load_from_file(index[key].path)
+		check(disk and disk.get_pixel(60,36)==(Color.RED if key=="first" else Color.BLUE),"ordered album after close "+key)
+
 func run():
 	root.unfocusable=true
+	close_during_capture()
 	visual=DisplayServer.get_name()!="headless"
 	game=preload("res://dev/qa_isolated_game.gd").new()
 	game.name="FloorProtocol"
