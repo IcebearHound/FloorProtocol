@@ -3,11 +3,12 @@ extends RefCounted
 ## The chase boom keeps solving behind us (including its wall fallback).
 ## Neither a turn of the head nor a lens switch changes replicated poses.
 const Body=preload("res://scripts/campaign/ride_body.gd")
+const Cars=preload("res://scripts/campaign/road_models.gd")
+const Glass=preload("res://shaders/ride_glass.gdshader")
 const PadMotion=preload("res://scripts/pad_motion.gd")
 const Caps=preload("res://scripts/pad_caps.gd")
 const REAR=preload("res://scripts/campaign/shoulder_check.gd").ACTION
 const EYE_NEAR=.028
-const MOUNT=.44
 var active=false
 var rear=false
 var gaze=Vector2.ZERO
@@ -20,6 +21,10 @@ var eye=Vector3.ZERO
 var tail=Vector3.ZERO
 var rest=0.
 var controls=0.
+var max_drop=.273
+var fitted_seat=-1
+var opening_yaw=0.
+var panes=[]
 var body
 var hand_light: Light3D
 var drawn=Transform3D.IDENTITY
@@ -34,26 +39,34 @@ func begin(p,rec: Dictionary):
 	p.study.reset(); p.shoulder.reset()
 	rearm=Input.is_action_pressed(REAR)
 	if rec.v.car:
-		fit_car(rec,p.game.campaign.rides.Round.Cars)
+		fit_car(rec)
+		prepare_glass(rec.v.model)
 	elif rec.v.motor:
 		# Look past the pilot's shoulder, not through the back of their head.
 		eye=Vector3(.236*rec.side,1.681,.61) if rec.seat else Vector3(0.,1.478,.15)
 		rest=-.127 if rec.seat else -.213
-		if rec.seat==0: controls=atan2(eye.y-1.19,eye.z+.202)
+		if rec.seat==0:
+			var fork=rec.v.steering
+			var grip=fork.position+fork.get_node("GripL").position
+			controls=atan2(eye.y-grip.y,eye.z-grip.z)
 	else:
 		eye=Vector3(0.,1.832,-.043)
 		rest=-.123
 
-func fit_car(rec: Dictionary,cars):
+func fit_car(rec: Dictionary):
 	var code=rec.v.code
-	var spec=cars.MODELS[code]
-	var roof=cars.roof(code)
+	var spec=Cars.MODELS[code]
+	var roof=Cars.roof(code)
 	var hip: Vector3=rec.hip
-	var row=cars.row_at(code,rec.seat)
-	eye=hip+Vector3(0.,.64,-.053)
+	var row=Cars.row_at(code,rec.seat)
+	fitted_seat=rec.seat
+	controls=0.; opening_yaw=0.
+	eye=hip+Vector3(0.,.64,-.077)
 	if code not in ["elva","spagattialfresco"]:
 		# The last row sits under the descending edge of the headliner.
 		eye.y=minf(eye.y,roof-(.192 if row else .151))
+		if code in ["frackcruiser91baero","frackenforcer"]: eye.y-=.028
+		if code=="spagattivongola": eye.y-=.014
 	if row:
 		# Use a gap between the headrests. On a full bench lean toward
 		# the window instead of moving over the middle passenger's lap.
@@ -62,18 +75,49 @@ func fit_car(rec: Dictionary,cars):
 			eye.x=signf(hip.x)*minf(ahead.x+.178,absf(hip.x)+.164)
 		elif hip.x!=0.:
 			eye.x=signf(hip.x)*maxf(absf(hip.x)-.169,ahead.x*.5 if ahead.w==3. else .149)
-		rest=-.082
+		rest=-.028
+		if code in Cars.DUTY:
+			# Real security partitions: the cruiser has a split sightline;
+			# the other two have a solid panel. Start at the nearest window,
+			# keeping the divider and the grilles intact. G still faces ahead.
+			var side=-signf(hip.x)
+			if code=="frackcruiser91baero":
+				opening_yaw=side*.42 if side!=0. else .135
+			else:
+				opening_yaw=side*.80 if side!=0. else 1.09
+			if code=="frackwarden": eye.y=hip.y+.568
 	else:
-		rest=-.151
+		rest=-.082 if code!="spagattishu" else -.056
 		if rec.seat==0:
-			var wheel=rec.v.model.get_node("Hull/Wheel").position
-			controls=atan2(eye.y-wheel.y,eye.z-wheel.z)
+			# Fit the seat's fore/aft travel to the actual wheel. Use the
+			# neutral grip 27 mm above its hub, not the rotating hand bones.
+			var wheel=rec.v.steering.position
+			var drop=eye.y-wheel.y-.027
+			max_drop=.058 if code=="spagattishu" else .103
+			var reach=drop/tan(.469+max_drop)+.012
+			eye.z=clampf(wheel.z+reach,hip.z-.077,hip.z+.028)
+			controls=atan2(drop,eye.z-wheel.z)
+	gaze=Vector2(opening_yaw,0.)
+	returning=false; idle=0.
 	# A rear check is taken at the trailing glass, inside the swept hull.
 	# It stays useful even with every headrest and every seat occupied.
 	tail=Vector3(0.,roof-.112,spec.hull.y+spec.size.z*.5-.118)
+	if code=="elva": tail.y=roof-.026 # Clear the raised air brake.
 
-func aboard(rec: Dictionary) -> bool:
-	return rec.boarded if rec.v.car else rec.time>=MOUNT
+func prepare_glass(model: Node3D):
+	# Door glass moves with its parent. Override only this instance's
+	# surface, sharing a shader per factory material, never the mesh.
+	var finishes={}
+	for pane in model.find_children("Glass","MeshInstance3D",true,false):
+		var stock=pane.get_active_material(0)
+		if not stock is StandardMaterial3D: continue
+		if not finishes.has(stock):
+			var inside=ShaderMaterial.new()
+			inside.shader=Glass
+			inside.set_shader_parameter("tint",stock.albedo_color)
+			inside.set_shader_parameter("finish",Vector2(stock.metallic,stock.roughness))
+			finishes[stock]=inside
+		panes.append({"pane":pane,"inside":finishes[stock],"prior":null})
 
 func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	if not event is InputEventKey: return false
@@ -85,7 +129,7 @@ func input(p,rec: Dictionary,event: InputEvent) -> bool:
 		returning=true; glance=Vector2.ZERO
 		return true
 	p.game.ride_first_person=not p.game.ride_first_person
-	gaze=Vector2.ZERO; glance=Vector2.ZERO; idle=0.; returning=false
+	gaze=Vector2(opening_yaw,0.); glance=Vector2.ZERO; idle=0.; returning=false
 	rearm=Input.is_action_pressed(REAR)
 	var chapter=p.game.campaign
 	if p.game.save_settings()!=OK:
@@ -99,7 +143,7 @@ func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	return true
 
 func look(p,rec: Dictionary,motion: Vector2) -> bool:
-	if not p.game.ride_first_person or not aboard(rec): return false
+	if not p.game.ride_first_person or not rec.boarded: return false
 	# FieldPad already applies the user's Y direction to stick samples.
 	if p.game.invert_y and not PadMotion.active: motion.y=-motion.y
 	var delta=-motion*p.game.sensitivity
@@ -152,37 +196,53 @@ func anchor(rec: Dictionary,bob: bool) -> Vector3:
 		# Pivot about the neck, not about the front axle or seat origin.
 		point.x-=sin(gaze.x)*.063
 		point.z+=(1.-cos(gaze.x))*.048
-		if not rec.v.car and not rec.v.motor:
+		if rec.v.car and rec.seat<2:
+			point.z-=.110*smoothstep(.39,1.16,-gaze.y)
+		elif not rec.v.motor:
 			point.z-=.091*smoothstep(.36,1.2,-gaze.y)
 	if not rec.v.car:
 		point.x=clampf(point.x,-.309,.309)
 	return point
 
+func engage(p,v):
+	for panel in panes:
+		panel.prior=panel.pane.get_surface_override_material(0)
+		panel.pane.set_surface_override_material(0,panel.inside)
+	# Include the eye skin in the same cabin bounce as the original
+	# sleeves. Never light the walking view or alter a shared material.
+	if is_instance_valid(v.reflection) and not (v.reflection.light_cull_mask&2):
+		hand_light=v.reflection; hand_light.light_cull_mask|=2
+	body=p.get_node_or_null("RidingSkin")
+	if not body:
+		body=Body.new(); body.name="RidingSkin"; body.hide()
+		p.add_child(body)
+	active=true
+
 func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 	drawn=pose
-	if not p.game.ride_first_person or not aboard(rec):
+	if rec.v.car and rec.seat!=fitted_seat:
+		# A parked passenger can move to the wheel without dismounting.
+		# The authority keeps the same record but changes its seat and hip.
+		fit_car(rec)
+		rearm=Input.is_action_pressed(REAR)
+	if not p.game.ride_first_person or not rec.boarded:
 		if active: release(p)
 		return
 	var now=rec.time+fraction/Engine.physics_ticks_per_second
 	var dt=clampf(now-previous_time,0.,.1)
 	previous_time=now
 	var m=rec.v.motion
-	if not active:
-		# Include the eye skin in the same cabin bounce as the original
-		# sleeves. Never light the walking view or alter a shared material.
-		var lamp=rec.v.reflection
-		if is_instance_valid(lamp) and not (lamp.light_cull_mask&2):
-			hand_light=lamp; hand_light.light_cull_mask|=2
 	if not active or absf(height-pose.origin.y)>.4:
 		height=pose.origin.y
 		bank=0. if rec.v.car else m.bank
 		load_pitch=0. if rec.v.car else m.pitch
 		dt=0.
-	active=true
-	# Keep grips or wheel near the lower third across the different racks.
-	# Limit downward pitch so a narrow field of view still shows the road.
+	if not active: engage(p,rec.v)
+	# Frame the grips below the road. A long bonnet or the upper rim of
+	# a low windscreen must not occupy the centre at narrow walking FOVs.
 	if controls>0.:
-		rest=clampf(atan(.596*tan(deg_to_rad(p.game.walking_fov)*.5))-controls,-.286,-.132)
+		var pitch=atan(.61*tan(deg_to_rad(p.game.walking_fov)*.5))-controls
+		rest=clampf(pitch,-max_drop,-.052 if rec.v.car else -.162)
 	advance(p,rec,dt)
 	if not rec.v.car:
 		height=lerpf(height,pose.origin.y,1.-exp(-19.*dt))
@@ -195,6 +255,11 @@ func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 	# balance over the pads rather than swinging out with cross-camber.
 	var origin=pose*point if rec.v.car else pose.origin+level*point
 	if not rec.v.car: origin.y=height+point.y
+	elif rear:
+		# The pitched body can carry a roof-mounted rear lens beyond the
+		# upright collision envelope when reversing up a kerb.
+		var over=(origin-pose.origin).dot(level.z)-tail.z
+		if over>0.: origin-=level.z*over
 	var aim=Vector2(PI,-.189)+glance if rear else Vector2(0.,rest)+gaze
 	var slope=asin(clampf(-pose.basis.z.y,-.32,.32))
 	aim.y+=slope*cos(aim.x)*.72
@@ -209,11 +274,6 @@ func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 	if not is_equal_approx(p.camera.near,EYE_NEAR): p.camera.near=EYE_NEAR
 	if p.camera.cull_mask!=mask: p.camera.cull_mask=mask
 	if p.camera.fov!=p.game.walking_fov: p.camera.fov=p.game.walking_fov
-	if not is_instance_valid(body):
-		body=p.get_node_or_null("RidingSkin")
-		if not body:
-			body=Body.new(); body.name="RidingSkin"; body.hide()
-			p.add_child(body)
 	if rear or not p.camera.current: body.hide()
 	else: body.follow(p.equipment)
 
@@ -221,7 +281,8 @@ func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 # used to see around another person's helmet or along the aisle.
 func portrait(p,rec: Dictionary) -> Transform3D:
 	var focus=eye
-	if rec.v.car: focus.x=rec.hip.x
+	if rec.v.car:
+		focus.x=rec.hip.x; focus.z=rec.hip.z-.067
 	elif rec.v.motor: focus.x=0.
 	focus.y-=.069
 	var base=drawn
@@ -229,7 +290,9 @@ func portrait(p,rec: Dictionary) -> Transform3D:
 	var target=base*focus
 	var turn=gaze.x if active else rec.orbit
 	var tilt=gaze.y if active else rec.pitch+.268
-	var reach=.415 if rec.v.car else .422 if rec.seat else .87
+	var reach=.422 if rec.seat else .87
+	if rec.v.car:
+		reach=.302 if rec.v.code=="frackenforcer" or rec.seat>1 else .354
 	var swing=clampf(turn,-.56,.56) if rec.v.car else turn
 	if not rec.v.car and rec.v.motor and rec.seat:
 		swing=clampf(turn,-.17,.17)-rec.side*.84
@@ -241,6 +304,9 @@ func portrait(p,rec: Dictionary) -> Transform3D:
 func release(p):
 	active=false; rear=false; glance=Vector2.ZERO
 	p.camera.near=saved_near
+	for panel in panes:
+		if is_instance_valid(panel.pane) and panel.pane.get_surface_override_material(0)==panel.inside:
+			panel.pane.set_surface_override_material(0,panel.prior)
 	if is_instance_valid(body): body.hide()
 	if is_instance_valid(hand_light): hand_light.light_cull_mask&=~2
 	hand_light=null

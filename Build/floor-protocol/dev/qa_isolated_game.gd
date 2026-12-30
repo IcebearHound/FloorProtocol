@@ -8,4 +8,4 @@ func _init():
 func _load_settings(_path: String="user://preferences.cfg"):
 	super._load_settings(qa_settings_path)
 func save_settings(_path: String="user://preferences.cfg"):
-	super.save_settings(qa_settings_path)
+	return super.save_settings(qa_settings_path)
