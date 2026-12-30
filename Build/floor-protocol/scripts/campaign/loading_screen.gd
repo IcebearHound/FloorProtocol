@@ -122,8 +122,6 @@ const PACKAGE="res://scenes/neighborhood/huaiyin_v6_package.res"
 class StreetRead extends ScriptBatch:
 	const CollisionStream=preload("res://scripts/campaign/street_collision_stream.gd")
 	var source_shell=""
-	var details={}
-	var detail_us=0
 	var stream: CollisionStream
 	var trace_collision="--profile-loading" in OS.get_cmdline_user_args()
 	var physics_tick=Engine.get_physics_frames()
@@ -139,11 +137,6 @@ class StreetRead extends ScriptBatch:
 		super.set_paused(value)
 
 	func load_uncached(path: String) -> Resource:
-		if details.has(path):
-			var at=Time.get_ticks_usec()
-			var mesh=super.load_uncached(path)
-			detail_us+=Time.get_ticks_usec()-at
-			return mesh
 		if not source_shell.is_empty() and path!=source_shell:
 			if not stream:
 				stream=CollisionStream.new()
@@ -165,11 +158,6 @@ class StreetRead extends ScriptBatch:
 			var shared=path.begins_with("res://assets/prepared/startup_") and "/shared_" in path
 			if shared or path.get_extension().to_lower() in ["png","jpg","jpeg"]:
 				files.append(path)
-		# These separate meshes are selected by _ready, not referenced
-		# by the packed scene or the FBX. Read after their textures and
-		# before the shell, on the same pausable, single resource lane.
-		for path in details:
-			if ResourceLoader.exists(path): files.append(path)
 		files.append(shell)
 		var result=super.read(files,profile)
 		if stream:
@@ -177,38 +165,8 @@ class StreetRead extends ScriptBatch:
 			stream=null
 		# The loaded shell owns its textures. Keep partial results for the
 		# main thread to retire on cancellation, just like a cancelled read.
-		for path in details: details[path]=result.get(path)
 		if result.has(shell): return {shell:result[shell]}
-		for path in details: result.erase(path)
 		return result
-
-# The v6 source pieces contain three distinct baked outfits, starting
-# with PocketPark. These are IO hints only: never fit, replace or advance
-# an actor here. The actual mesh and outfit decisions stay with the scene.
-var street_details: StreetRead
-
-func hint_street_details(reader: StreetRead):
-	if DisplayServer.get_name()=="headless": return
-	var avatar=ResourceLoader.get_cached_ref("res://scripts/staff_avatar.gd")
-	if not avatar: return
-	for skin in ["01","23_Female_Doctor","29_Female"]:
-		reader.details[avatar.detail_path("cast/psx/Character_"+skin)]=null
-	if foreground_claimed and background_pipelines() and game.selected_skin.begins_with("cast/psx/Character_") and game.cast.allowed(game.selected_skin):
-		reader.details[avatar.detail_path(game.selected_skin)]=null
-
-func release_street_details():
-	if not street_details: return
-	if street_details.trace_collision and not street_details.details.is_empty():
-		var retained=0
-		var details=street_details.details
-		for path in details:
-			if not details[path]: continue
-			var id=details[path].get_instance_id()
-			details[path]=null
-			var live=ResourceLoader.get_cached_ref(path)
-			if live and live.get_instance_id()==id: retained+=1
-		print("ENTRY_DETAILS requested=",details.size()," retained=",retained," read_ms=",street_details.detail_us/1000.)
-	street_details=null
 
 const SCENES=["res://scenes/neighborhood/huaiyin_v6.scn","res://scenes/safe07_intake.tscn"]
 # The host advertises a destination, never a client-supplied resource path.
@@ -582,20 +540,78 @@ func startup(force_residential: bool=false) -> bool:
 		hide()
 	return true
 
+# Spend only unused media slots during the common script pass. The
+# packed street and FBX files don't reference the meshes selected by
+# _ready. The first (PocketPark) mesh is also the mandatory repair
+# portrait; only that entry belongs in the persistent resource table.
+class DetailRead extends ScriptBatch:
+	var first=""
+	var pins={}
+	func collect(resources: Dictionary) -> bool:
+		if not super.collect(pins): return false
+		if pins.has(first): resources[first]=pins[first]
+		return true
+
+var street_details: DetailRead
+
+func read_street_details(profile: bool) -> String:
+	var avatar=ResourceLoader.get_cached_ref("res://scripts/staff_avatar.gd")
+	if not avatar: return ""
+	var paths=[]
+	for skin in ["01","23_Female_Doctor","29_Female"]:
+		paths.append(avatar.detail_path("cast/psx/Character_"+skin))
+	if foreground_claimed and background_pipelines() and game.selected_skin.begins_with("cast/psx/Character_") and game.cast.allowed(game.selected_skin):
+		var path=avatar.detail_path(game.selected_skin)
+		if path not in paths: paths.append(path)
+	var reader=DetailRead.new()
+	reader.first=paths.front()
+	if not ResourceLoader.exists(reader.first): return ""
+	reader.read_ahead=true; reader.is_media_batch=true
+	if reader.start(paths,profile)!=OK: return ""
+	street_details=reader
+	pending_requests[reader.first]=reader
+	return reader.first
+
+func release_street_details():
+	if not street_details: return
+	if "--profile-loading" in OS.get_cmdline_user_args():
+		var retained=0
+		var details=street_details.pins
+		for path in details:
+			var id=details[path].get_instance_id()
+			details[path]=null
+			var live=ResourceLoader.get_cached_ref(path)
+			if live and live.get_instance_id()==id: retained+=1
+		print("ENTRY_DETAILS loaded=",details.size()," retained=",retained)
+	street_details=null
+
+# The employee catalog and model manifest already belong to the desk.
+# Only admit the same script-free FBX imports as startup_asset_paths.
+# Never request a gameplay script to discover the rest of the registry.
+func desk_staff() -> Array:
+	var manifest=game.world.library.manifest
+	var paths=[]
+	for employee in game.cast.employees():
+		var key=manifest.get("map_replacements",{}).get(employee.key,employee.key)
+		var path=str(manifest.models.get(key,""))
+		if path.get_extension().to_lower()=="fbx" and path not in paths and not resources.has(path):
+			paths.append(path)
+	return paths
+
 # Cast imports share the existing serial resource lane. Waking the display
 # thread for each small file can otherwise consume the whole story overlap.
 const CAST_FORMATS=["glb","gltf","fbx","png"]
 const CAST_BATCH=16
 
-func request_imports(imports: Array,early_torch: String) -> Error:
+func request_imports(imports: Array,early_torch: String,desk: bool=false) -> Error:
 	var first: String=imports.front()
 	var files=[]
 	if preloading and pending_requests.is_empty():
 		for i in mini(CAST_BATCH,imports.size()):
 			var path: String=imports[i]
-			# Only the imported media already admitted by queue_cast. Never
-			# delay a torch submission, the street manifest, a page or a room.
-			if path==early_torch or path.get_extension().to_lower() not in CAST_FORMATS or path not in startup_media: break
+			# The early list contains only catalog FBXs. After handoff
+			# the full registry also admits the other imported media.
+			if path==early_torch or path.get_extension().to_lower() not in CAST_FORMATS or (not desk and path not in startup_media): break
 			files.append(path)
 	if files.size()>1:
 		var reader=ScriptBatch.new()
@@ -638,6 +654,9 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 	# the engine worker reads at most one model, texture or validated page.
 	Cache.begin_check()
 	var imports=[]
+	var staff=[]
+	var desk_request=false
+	var desk_started=false
 	var early_torch=""
 	var job=common
 	var pending=""
@@ -664,7 +683,8 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 				early_torch=queue_cast(models)
 				imports=models+imports
 			if common!=null and profile:
-				print("ENTRY_OVERLAP index=",resources.has(startup_package_path)," queued=",imports.size()," pending=",pending)
+				print("ENTRY_OVERLAP index=",resources.has(startup_package_path)," queued=",imports.size()," pending=",pending,
+					" details=",street_details.pins.size() if street_details else 0)
 			job=ScriptBatch.new()
 			if job.start(scripts,profile)!=OK:
 				finish(false); game.hud.notify("无法读取故事内容，请重新进入。",8); return false
@@ -676,6 +696,11 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 		if not pending.is_empty() and not read_in_progress(pending):
 			if not await read_resources([pending],ticket):
 				success=false; break
+			# If compilation won the race, queue_cast saw the in-flight
+			# batch as missing. Remove those exact hits after the join.
+			if desk_request and job!=common:
+				imports=imports.filter(func(path): return not resources.has(path))
+			desk_request=false
 			pending=""
 		if ticket!=generation: break
 		if not early_torch.is_empty() and resources.has(early_torch) and not hold_background_read():
@@ -705,9 +730,22 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 			source_pass=SourcePass.new()
 			source_pass.base=progress.value
 			start_source_pieces(ticket,source_pass)
-		if pending.is_empty() and not imports.is_empty() and not hold_background_read():
-			pending=imports.front()
-			if request_imports(imports,early_torch)!=OK:
+		# Source only. No head start on a late hit, a direct restore
+		# without a common compiler, or a prepared/recording path.
+		if (not desk_started and job==common and checked_index and startup_package_path.is_empty()
+				and not Cache.recording and DisplayServer.get_name()!="headless"
+				and pending.is_empty() and imports.is_empty() and pending_requests.is_empty() and not hold_background_read()):
+			desk_started=true
+			staff=desk_staff()
+			pending=read_street_details(profile)
+		# Rooms always go first. Stop borrowing new batches as soon as
+		# the compiler hands off; the regular registry covers any tail.
+		var desk=job==common and imports.is_empty() and not staff.is_empty()
+		var queue=staff if desk else imports
+		if pending.is_empty() and not queue.is_empty() and not hold_background_read():
+			desk_request=desk
+			pending=queue.front()
+			if request_imports(queue,early_torch,desk)!=OK:
 				finish(false); game.hud.notify("读取资源失败，请重新入住。",8)
 				success=false; break
 			if not preloading: caption.text="检查设备与通道"
@@ -1673,11 +1711,8 @@ func request_resources(paths: Array,start: int) -> Error:
 				continue
 			if preloading and (asset==PACKAGE or asset==startup_package_path):
 				var reader=StreetRead.new()
-				if asset==PACKAGE and not Cache.recording:
-					reader.source_shell=asset
-					hint_street_details(reader)
+				if asset==PACKAGE and not Cache.recording: reader.source_shell=asset
 				if reader.start([asset])==OK:
-					if asset==PACKAGE: street_details=reader
 					pending_requests[asset]=reader
 					continue
 			var error=ResourceLoader.load_threaded_request(asset)
@@ -1982,8 +2017,6 @@ func prepare_neighborhood(ticket: int):
 		assembly_budget_start=Time.get_ticks_usec()
 		if not await assemble_pieces(package,ticket,0.0,1.0): return
 	if not staged: trace.mark("street_pieces")
-	# The source reader has joined, and both the pieces and any player
-	# probe now own their meshes. No persistent secondary asset cache.
 	release_street_details()
 	load("res://scripts/campaign/campaign_space.gd").prepare(prepared_map)
 	await finish_neighborhood(ticket,trace,clinic)
