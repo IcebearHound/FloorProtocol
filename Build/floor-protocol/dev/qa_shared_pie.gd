@@ -70,6 +70,12 @@ func _initialize():
 			check(sealed(data),label+"closed cut sides and bite marks")
 			Props.close_pizza_cuts(piece,lip)
 			check(piece.get_node("IndexedPizza").mesh==mesh and mesh==Slice.Oven.portion(number,lip),label+"no double caps; geometry shared by trays")
+			if number in [2,6]:
+				var fresh=preload("res://scripts/campaign/five_day_assets.gd").instantiate("pizza")
+				Slice.cut(fresh,fresh.scene_file_path,bite,number)
+				Props.close_pizza_cuts(fresh,lip)
+				check(fresh.get_node("IndexedPizza").mesh==mesh and fresh.get_meta("pie_segment")==number and source.get_node("IndexedPizza").mesh==master,label+"an owned hand prop uses the tray mesh and leaves the source intact")
+				fresh.free()
 			var worst=0.; var reached=false
 			for i in points.size():
 				var p=points[i]

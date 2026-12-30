@@ -279,15 +279,18 @@ func ensure_hands():
 		var p=c.game.players[id]
 		if modifiers.has(id) or not is_instance_valid(p.equipment) or not is_instance_valid(p.equipment.rig): continue
 		var modifier=Hands.new(); p.equipment.rig.add_child(modifier); modifier.build(self,p); modifiers[id]=modifier
-		var source=w.Assets.instantiate("pizza"); var pieces=[]
+		var pieces=[]
 		# Take the exact segment that disappears from this side of the tray.
 		var segment=6 if int(seats.get(str(id),0))%4<2 else 2
 		for bite in 3:
-			var piece=Slice.build(source,bite,segment)
+			# Each hand owns these three fresh instances. Dress them in
+			# place rather than duplicating a live scene on the seating frame.
+			var piece=w.Assets.instantiate("pizza")
+			Slice.cut(piece,piece.scene_file_path,bite,segment)
 			preload("res://scripts/held_prop_factory.gd").close_pizza_cuts(piece,Slice.BITTEN[bite])
 			for mesh in piece.find_children("*","MeshInstance3D",true,false): mesh.scale.y*=.49
 			props.add_child(piece); piece.hide(); pieces.append(piece)
-		source.free(); slices[id]=pieces
+		slices[id]=pieces
 
 func bite() -> int:
 	var elapsed=float(c.public.five_day.world.pizza.elapsed)

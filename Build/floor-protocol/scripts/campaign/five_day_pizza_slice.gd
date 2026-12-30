@@ -5,8 +5,11 @@ extends RefCounted
 const BITTEN=[0.,.074,.138]
 const Oven=preload("res://scripts/campaign/baked_pie.gd")
 static func build(source: Node3D,bite: int=0,segment: int=0) -> Node3D:
-	var root=source.duplicate() as Node3D
-	if source.scene_file_path=="res://assets/five-day/pizza.glb" and root.has_node("IndexedPizza"):
+	return cut(source.duplicate() as Node3D,source.scene_file_path,bite,segment)
+
+# For an owned instance, the caller can skip duplicating the serving scene.
+static func cut(root: Node3D,source_path: String,bite: int,segment: int) -> Node3D:
+	if source_path=="res://assets/five-day/pizza.glb" and root.has_node("IndexedPizza"):
 		root.get_node("IndexedPizza").mesh=Oven.portion(segment,BITTEN[bite])
 		root.set_meta("pie_segment",segment)
 		return root
