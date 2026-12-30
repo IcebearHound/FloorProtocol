@@ -57,7 +57,9 @@ func mount(map: Node3D):
 	add_child(panels)
 	for node in [iron.mount(self,"Runners"),panels]:
 		node.set_meta("optical_only",true)
-		node.visibility_range_end=38.
+		# Match WardSills. DistantWard must cover the openings before the
+		# curtain drops out, even at the far end of its 49 +/- 5 m blend.
+		node.visibility_range_end=64.
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func hang(st: SurfaceTool,iron,width: float,height: float,index: int):

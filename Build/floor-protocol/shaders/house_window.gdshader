@@ -6,6 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // x: driven rain, y: remaining water, z: district lights.
 uniform vec3 storm = vec3(0.);
 uniform vec3 map_origin = vec3(0.);
+uniform vec4 window_horizon : source_color = vec4(0.);
 varying vec2 pane;
 varying vec3 along_pane;
 varying vec3 to_top;
@@ -85,7 +86,7 @@ float smudge(vec2 p) {
 		mix(grain(cell + vec2(0.0, 1.0)), grain(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 void fragment() {
-	float grazing = pow(1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 5.0);
+	float grazing = pow(clamp(1.0 - dot(normalize(NORMAL), normalize(VIEW)), 0., 1.), 5.0);
 	float pixel=max(fwidth(pane.x),fwidth(pane.y));
 	float fine=1.-smoothstep(.018,.052,pixel);
 	float dust=.263;
@@ -96,6 +97,11 @@ void fragment() {
 	SPECULAR = 0.45;
 	METALLIC = 0.0;
 	ALPHA = 0.11 + grazing * 0.25 + dust * 0.006;
+	// Only the installed sheets follow the district sky, not carried glass.
+	float d=length(VERTEX);
+	float reach=smoothstep(6.,38.,d)*window_horizon.a;
+	EMISSION=window_horizon.rgb*reach*(OUTPUT_IS_SRGB ? .42 : .16);
+	ALPHA+=.07*reach;
 	if (storm.y>0.) {
 		float mist=storm.y*smoothstep(.44,.96,dust)*.042;
 		vec4 bead=vec4(0.);
@@ -118,7 +124,8 @@ void fragment() {
 		SPECULAR+=.22*mask;
 		ROUGHNESS=mix(ROUGHNESS+mist,.085,mask);
 		ALBEDO=mix(ALBEDO,vec3(.15,.204,.223),.67*mask);
-		EMISSION=key*bead.w*(.84+.21*storm.z);
+		EMISSION+=key*bead.w*(.84+.21*storm.z);
 		ALPHA+=mist+mask*.46+bead.w*.085;
 	}
+	ALPHA*=1.-smoothstep(86.,172.,d)*window_horizon.a;
 }

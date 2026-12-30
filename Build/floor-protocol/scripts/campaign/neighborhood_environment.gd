@@ -211,6 +211,8 @@ func sync_clock(c,minute: int,night: bool):
 		surface.set_shader_parameter("glow_direction",glow_direction)
 		surface.set_shader_parameter("horizon",horizon)
 		surface.set_shader_parameter("afterglow",afterglow)
+	for glass in weather.reflections:
+		glass.set_shader_parameter("window_horizon",horizon)
 	if c.environment.sky.sky_material!=material_now: c.environment.sky.sky_material=material_now
 	lamps.set_level(street)
 	lamps.windows(hour,night,1.-twilight)

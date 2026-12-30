@@ -6,6 +6,8 @@ const FIELD=Vector2(420,300)
 const CENTRE=FIELD*.5
 const DROPS=preload("res://shaders/eaves_rain.gdshader")
 const EAVES=preload("res://assets/audio/registry_rain/eaves.ogg")
+const Glass=preload("res://scripts/campaign/huaiyin_building_glass.gd")
+const Street=preload("res://scripts/campaign/street_visibility.gd")
 # Stagger the samples so they cross a straight eave one at a time.
 const SKY_SAMPLES=[Vector3.ZERO,Vector3(1.6,0,.65),Vector3(-.65,0,1.6),Vector3(-1.6,0,-.65),Vector3(.65,0,-1.6)]
 # Rain intensity and residual surface water, in story time.
@@ -37,6 +39,7 @@ var outdoors=[]
 var cladding=[]
 var last_wall_wet=-1.
 var glazing: Array[ShaderMaterial]=[]
+var reflections: Array[ShaderMaterial]=[]
 var lanterns: Texture2D
 var lamp_height=0.
 var rain=0.
@@ -57,23 +60,21 @@ func mount(chapter):
 	cladding.append_array(c.map.get_meta("brick_facades",[]))
 	for place in c.map.get_node("Buildings").get_children():
 		if place.has_meta("rain_finishes"): cladding.append_array(place.get_meta("rain_finishes"))
-	# Use the three existing pane materials, including the two movable
-	# pizza doors after reparenting. The below-grade sheets stay dry.
-	for row in c.map.get_meta("transparent_building_windows",[]):
-		if not str(row.path).begins_with("Buildings/"): continue
-		var pane=c.map.get_node_or_null(row.path) as MeshInstance3D
-		if not pane: continue
-		var finish=pane.get_active_material(row.surface) as ShaderMaterial
-		if not finish or finish.shader!=preload("res://shaders/building_window.gdshader") or finish in cladding: continue
+	for pane in Glass.street_windows(c.map):
+		if pane not in cladding: cladding.append(pane)
+	# Include fitted storefronts already in rain_finishes. The station
+	# panes sharing the same glass stay dry below the street datum.
+	for finish in cladding:
+		if not finish is ShaderMaterial or finish.shader!=Glass.WINDOW: continue
 		finish.set_shader_parameter("district_origin",origin)
 		finish.set_shader_parameter("zinc",preload("res://assets/fieldwork/old_zinc.png"))
 		finish.set_shader_parameter("street",true)
-		cladding.append(finish)
+		reflections.append(finish)
 	var garden=c.map.get_node_or_null("Ground/GardenLandscape")
 	if garden: preload("res://scripts/campaign/courtyard_sedge.gd").in_season(garden,cladding)
 	# Prepared pages may have distinct copies. Resolve each source sheet
 	# once, including the intact but hidden original for the breakable bay.
-	for key in ["A02","A03"]:
+	for key in ["A02","A03","HouseA/Door_garden_door_left"]:
 		var house=c.map.get_node_or_null("Buildings/"+key)
 		if not house: continue
 		for mesh in house.get_children():
@@ -81,8 +82,11 @@ func mount(chapter):
 			if not str(mesh.name).begins_with("Glass") and not str(mesh.name).begins_with("garden_gate"): continue
 			for i in mesh.mesh.get_surface_count():
 				var skin=mesh.get_active_material(i) as ShaderMaterial
-				if not skin or skin.shader!=preload("res://shaders/house_window.gdshader") or skin in glazing: continue
+				if not skin or skin.shader!=preload("res://shaders/house_window.gdshader"): continue
+				Street.landmark(mesh)
+				if skin in glazing: continue
 				glazing.append(skin)
+				reflections.append(skin)
 				skin.set_shader_parameter("map_origin",origin)
 	# LevelPaving and the visible copy cut around the service shaft
 	# share this material, including on cached map pages.

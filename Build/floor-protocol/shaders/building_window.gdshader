@@ -5,6 +5,10 @@ uniform vec4 glass_tint : source_color = vec4(0.66, 0.78, 0.79, 1.0);
 uniform float weathering : hint_range(0.0, 1.0) = 0.25;
 uniform float opacity : hint_range(0.0, 1.0) = 0.145;
 uniform bool single_surface = false;
+uniform bool flyscreen = false;
+uniform sampler2D screen_mask : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec4 window_horizon : source_color = vec4(0.);
+uniform float pane_end = 172.;
 uniform bool street = false;
 uniform vec3 district_origin;
 uniform float wetness;
@@ -34,12 +38,21 @@ float smudge(vec2 p) {
 void fragment() {
 	vec2 dx=dFdx(pane.xy);
 	vec2 dy=dFdy(pane.xy);
+	// Filter the real weave while it is resolved. Once several texels
+	// share a pixel, use one translucent layer, never an alpha depth cut.
+	float weave=0.;
+	float wire=0.;
+	if(flyscreen) {
+		vec2 span=fwidth(UV)*vec2(textureSize(screen_mask,0));
+		weave=1.-smoothstep(.65,3.,max(span.x,span.y));
+		wire=texture(screen_mask,UV).a;
+	}
 	// Most imported panes already have opposing physical faces. Shade only
 	// the visible face; hospital quads explicitly opt into both directions.
 	if (!FRONT_FACING && !single_surface) discard;
 	vec3 n = normalize(NORMAL);
 	if (!FRONT_FACING) n = -n;
-	float grazing = pow(1.0 - abs(dot(n, normalize(VIEW))), 5.0);
+	float grazing = pow(clamp(1.0 - abs(dot(n, normalize(VIEW))), 0., 1.), 5.0);
 	float d=length(VERTEX);
 	float near_view=street && pane.z>-.32 ? 1.-smoothstep(9.,32.,d) : 1.;
 	float dirt=0.;
@@ -65,4 +78,16 @@ void fragment() {
 	SPECULAR = 0.55;
 	METALLIC = 0.0;
 	ALPHA = opacity + grazing * .36 + dirt * .24 + rain * .061;
+	if(flyscreen) {
+		ALBEDO=mix(ALBEDO,vec3(OUTPUT_IS_SRGB ? .30 : .075),weave);
+		ROUGHNESS=mix(ROUGHNESS,.68,weave);
+		ALPHA=mix(.22+.14*grazing+.04*rain,.72*wire,weave);
+	}
+	// Glass blends after street air. Let it pick up the same sky rather
+	// than laying another dark pane over a distant, already misted room.
+	if(street && pane.z>-.32) {
+		float reach=smoothstep(6.,38.,d)*(1.-weave);
+		EMISSION=window_horizon.rgb*reach*(OUTPUT_IS_SRGB ? .42 : .16);
+		ALPHA=(ALPHA+.07*reach)*(1.-smoothstep(.5*pane_end,pane_end,d));
+	}
 }

@@ -45,6 +45,7 @@ func check_street(lighting):
 		and home_finishes.any(func(m):return m.shader==preload("res://shaders/threshold.gdshader")),"paint, threshold and slate follow the real house datum")
 	check_roofs(cladding)
 	check_services(cladding)
+	check_window_ranges()
 	var entrance=c.map.get_node("Ground/SiteLandscape/AccessRoutes/A02_DoorWalk")
 	var plaza=c.map.get_node("Ground/GardenLandscape/LevelPaving")
 	if not plaza.is_visible_in_tree(): plaza=c.five_day.root.get_node("ServiceMaintenanceWell/LevelPaving")
@@ -90,6 +91,9 @@ func check_street(lighting):
 		var at=Clock.text(c.public)
 		var weather=c.neighborhood_environment.weather
 		var front=weather.forecast()
+		var horizon=sky.sky_material.get_shader_parameter("horizon")
+		check(weather.reflections.all(func(m):return m.get_shader_parameter("window_horizon")==horizon),
+			at+" glass reflects the current sky, including rain and dusk")
 		var fraction=lamps.flats.get_shader_parameter("lit_fraction")
 		check((lamps.residences+lamps.brick_windows+[lamps.skyline]).all(func(m):return is_equal_approx(m.get_shader_parameter("lit_fraction"),fraction)),
 			at+" the same room schedule reaches brick, tile, distant proxies and sky")
@@ -114,6 +118,11 @@ func check_street(lighting):
 			check(camera_env!=c.environment and camera_env.sky==sky and camera_env.ambient_light_energy>c.environment.ambient_light_energy,"remote low-light optics share the sky but not the gain")
 		await shot("street-"+event,home.to_local(c.ORIGIN+STREET_EYE),home.to_local(c.ORIGIN+STREET_AIM))
 		if event in ["D1-01","D3-06"] and "--evidence" in OS.get_cmdline_user_args():
+			# Approach the same west-facing screen across both old cutoff bands.
+			var centre=c.map.get_node("Buildings/B09/Mesh_22").global_position
+			for distance in [81.,69.,48.,36.,8.,1.5]:
+				var eye=centre+Vector3(-1.,.08,-.18).normalized()*distance
+				await shot("camp-window-%s-%s"%[event,distance],home.to_local(eye),home.to_local(centre))
 			await shot("outer-court-"+event,home.to_local(c.ORIGIN+Vector3(-126.,11.8,-110.4)),home.to_local(c.ORIGIN+Vector3(-169.,13.,-135.)))
 			await shot("outer-brick-"+event,home.to_local(c.ORIGIN+Vector3(-107.,5.7,120.5)),home.to_local(c.ORIGIN+Vector3(-114.,13.,159.)))
 			await shot("outer-belt-"+event,home.to_local(c.ORIGIN+Vector3(20.,31.,16.)),home.to_local(c.ORIGIN+Vector3(52.,36.,-422.)))
@@ -192,6 +201,42 @@ func check_services(cladding: Array):
 		check(piece.get_meta("optical_only",false) and piece.mesh.get_surface_count()==1 and piece.visibility_range_end<50.
 			and piece.get_child_count()==0,"one receding service trim without extra bodies: "+str(piece.name))
 
+func check_window_ranges():
+	var buildings=c.map.get_node("Buildings")
+	var camp=buildings.get_node("B09")
+	var sky_panes=c.neighborhood_environment.weather.reflections
+	var screen=camp.get_node("Mesh").get_active_material(0)
+	var nets=camp.find_children("Mesh*","MeshInstance3D",false,false)
+	var doors=camp.find_children("Door_Mesh*","MeshInstance3D",false,false)
+	var surrounds=camp.find_children("Frame_Windows*","MeshInstance3D",false,false)
+	var jambs=camp.find_children("Frame_Door*","MeshInstance3D",false,false)
+	var cloth=camp.find_children("Curtain*","MeshInstance3D",false,false)
+	var air=c.neighborhood_environment.air
+	check(screen in sky_panes and screen.get_shader_parameter("flyscreen")
+		and screen.get_shader_parameter("screen_mask")==preload("res://huaiyin_v6/assets/trailer/Mesh.png")
+		and nets.size()==41 and nets.all(func(n):return n.get_active_material(0)==screen)
+		and doors.size()==6 and doors.all(func(n):return n.get_active_material(2)==screen and n.get_active_material(0)!=screen and n.get_active_material(1)!=screen),
+		"all six trailers share a filtered screen, without painting over the door hardware")
+	check(surrounds.size()==42 and jambs.size()==12 and cloth.size()==24
+		and (surrounds+jambs+nets+doors+cloth).all(func(n):return n.visibility_range_end==0.)
+		and cloth.all(func(n):return n.get_active_material(0).render_priority<air.render_priority),
+		"screen, frame and curtains stay together; fabric receives street haze before the pane")
+	for pair in [["BoardingHouse","Terracotta"],["PottingHouse","SeedHouse"]]:
+		var lodge=buildings.get_node("ParkLodges/"+pair[0])
+		var pane=lodge.get_node("Glazing")
+		check(pane.material_override in sky_panes and pane.visibility_range_end==0. and lodge.get_node(pair[1]).visibility_range_end==0.,
+			pair[0]+" glazing stays with its opening beyond 80 m")
+	var rows=c.map.get_meta("transparent_building_windows",[]).filter(func(row):
+		return str(row.path).begins_with("Buildings/") and not str(row.path).begins_with("Buildings/B01/"))
+	check(rows.size()==57 and rows.all(func(row):
+		var pane=c.map.get_node_or_null(row.path)
+		return pane and pane.visibility_range_end==0. and pane.get_active_material(row.surface) in sky_panes),
+		"all above-ground panes without a distant replacement remain fitted, including hinged doors")
+	for key in ["A02/Glass_006","A03/Glass_007","HouseA/Door_garden_door_left/garden_gate"]:
+		var sheet=buildings.get_node(key)
+		check(sheet.visibility_range_end==0. and sheet.get_active_material(1 if key.ends_with("garden_gate") else 0) in sky_panes,
+			key+" keeps its near and distant weather")
+
 func check_clinic(ward,cladding: Array):
 	var upper=ward.get_parent().get_node("HospitalUpper")
 	var shell=upper.get_node("ClinicShell")
@@ -217,6 +262,8 @@ func check_clinic(ward,cladding: Array):
 		and far.visibility_range_begin+far.visibility_range_begin_margin<55. and sills.visibility_range_end==64.
 		and [shell,sills,far].all(func(part):return part.get_meta("optical_only",false) and part.get_child_count()==0 and part.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF),"clinic roof and wall stay, original modules retire behind the far screen, no extra shadow pass")
 	var shared=ward.get_parent().get_node("Tile_Wall_Window").get_active_material(1)
+	check(ward.get_children().all(func(n):return n.visibility_range_end>far.visibility_range_begin+far.visibility_range_begin_margin)
+		and shared.get_shader_parameter("pane_end")<=71.,"ward curtains stay until the distant backing covers all openings; glass blends out before its tiles")
 	var matched=0
 	for level in ["Floor2","Floor3"]:
 		for tile in upper.get_node(level).get_children():
