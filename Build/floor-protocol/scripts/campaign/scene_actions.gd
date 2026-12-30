@@ -131,9 +131,7 @@ func hints(key: String) -> String:
 		if cabinet.can_hide and c.five_day.enabled() and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()):
 			return "[ G ] 放下包裹后可躲藏"
 		return "[ Q ] 进入躲藏" if cabinet.can_hide else "[ E ] 储物" if CabinetPolicy.storage(key) else "[ E ] 检修柜" if CabinetPolicy.network(key) else ""
-	if key.begins_with("access_"):
-		if c.access.shafts.has(str(c.targets[key].get_meta("shaft",""))): return "同伴正在爬梯"
-		return "[ E ] "+str(c.targets[key].get_meta("title","使用梯道"))
+	if key.begins_with("access_"): return c.access.hint(key)
 	var station=key; key=c.Layout.base_key(key)
 	if key=="duty_partition":
 		return "[ E ] 敲门" if is_instance_valid(c.elevator.landing_door) and c.elevator.landing_door.reachable(c,c.game.local_player) else ""

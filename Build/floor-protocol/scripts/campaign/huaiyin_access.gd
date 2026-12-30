@@ -11,11 +11,18 @@ const INPUT_TIMEOUT=.35
 func reset():
 	for id in riders.keys(): finish(id,true)
 	riders.clear(); shafts.clear()
+func can_mount(p,target) -> bool:
+	if not target.has_meta("shaft") or p.downed or p.captured or p.hidden or p.lift_riding or p.traversing or p.restrained(): return false
+	return not c.Household.carrying(c.public,p.peer_id) and c.Reach.accessible(p,target)
+func hint(key: String,action: String="") -> String:
+	var target=c.targets[key]
+	if target.collision_layer==0 or not can_mount(c.game.local_player,target): return ""
+	if shafts.has(str(target.get_meta("shaft"))): return "同伴正在爬梯"
+	return "[ E ] "+(str(target.get_meta("title","使用梯道")) if action.is_empty() else action)
 func request(id: int,key: String):
 	if not c.game.authority or not c.active or c.paused or c.failure or not c.targets.has(key) or not c.game.players.has(id): return
 	var p=c.game.players[id]; var target=c.targets[key]
-	if not target.has_meta("shaft") or p.downed or p.captured or p.hidden or p.lift_riding or p.traversing or p.restrained() or c.Household.carrying(c.public,id): return
-	if not c.Reach.accessible(p,target,2.3): return
+	if not can_mount(p,target): return
 	if c.five_day.enabled():
 		var reason=c.five_day.underground.access_reason(key)
 		if not reason.is_empty(): c.send_message(id,reason); return

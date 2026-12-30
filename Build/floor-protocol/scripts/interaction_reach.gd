@@ -2,11 +2,14 @@ extends RefCounted
 ## Shared reach for camera selection and authoritative transactions.
 const RANGE=2.5
 const DISPENSER_RANGE=1.6
+const LADDER_RANGE=2.3
 const LOOK_RANGE=4.6 # Reading the train or shining a light, not operating a fixture.
 const EYE_OFFSET=Vector3(0,1.5,0)
 
 static func limit_for(key: String,requested: float=RANGE) -> float:
-	return minf(requested,DISPENSER_RANGE) if key.begins_with("water_") else requested
+	if key.begins_with("water_"): return minf(requested,DISPENSER_RANGE)
+	if key.begins_with("access_"): return minf(requested,LADDER_RANGE)
+	return requested
 
 static func may_be_near(target: Node3D,point: Vector3,range_limit: float=RANGE) -> bool:
 	# A swung-open leaf can be reachable when its fixed frame is far away.

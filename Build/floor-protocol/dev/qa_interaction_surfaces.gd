@@ -59,6 +59,54 @@ func dispenser_distance():
 	n.hydration=original
 	c.public=c.model.public_view()
 
+func ladder_covers():
+	var w=c.five_day
+	var u=w.underground
+	w.Rules.enter(c.model,"D2-04")
+	c.public=c.model.public_view()
+	w.initialize_event()
+	c.public=c.model.public_view()
+	u.visuals()
+	for shaft in ["H","N","P"]:
+		var key="access_"+shaft+"_down"
+		var lid=c.targets[key]
+		point_from(lid.global_position+Vector3(0,-.65,1.2),lid.global_position)
+		c.update_interaction_prompt()
+		check(c.Reach.accessible(p,lid),key+" within mounting distance on the street")
+		check(c.aim()!=key and c.presentation_aim()!=key and c.actions.hints(key).is_empty() and "梯道" not in c.prompt.text,key+" no ladder target or prompt during Zhou's call")
+		c.access.request(p.peer_id,key)
+		check(not p.traversing and c.access.shafts.is_empty(),key+" host rejects a stale request")
+		check(c.targets["access_"+shaft+"_up"].collision_layer!=0,shaft+" underground return is still active")
+	var ladder=c.targets[u.DESCENT]
+	check(ladder.collision_layer==0,"the bathroom is not an early shortcut")
+	# A stale snapshot may still show an open route after the host has closed it.
+	var f=c.public.five_day
+	f.event="D5-05"
+	f.world.false_platform={"opened":true}
+	u.visuals()
+	check(ladder.collision_layer!=0 and not u.access_reason(u.DESCENT).is_empty(),"replicated latch controls selection, host facts control admission")
+	f.world.false_platform.opened=false
+	u.visuals()
+	check(ladder.collision_layer==0,"closing the hatch releases the ray")
+	w.Rules.enter(c.model,"E-01")
+	c.public=c.model.public_view()
+	w.initialize_event()
+	c.model.data.five_day.done={"radio":true,"observe":true,"open":true}
+	c.public=c.model.public_view()
+	u.visuals()
+	point_from(w.approach("hatch"),c.targets.five_hatch.global_position)
+	check("[ E ]" in c.actions.hints(u.DESCENT) and "[ E ]" in w.hint("five_hatch"),"cleared ladder and hatch both offer descent")
+	c.access.request(p.peer_id,u.DESCENT)
+	check(p.traversing and c.access.riders.has(p.peer_id),"host accepts the advertised ladder")
+	c.access.finish(p.peer_id,true)
+	c.public.five_day.event="E-02"
+	c.public.five_day.done={}
+	u.visuals()
+	check("[ E ]" in w.hint("five_hatch"),"the hatch still leads to the station before departure")
+	c.public.five_day.world.evacuation.departed=true
+	u.visuals()
+	check(ladder.collision_layer==0 and c.actions.hints(u.DESCENT).is_empty(),"departure removes the ladder again")
+
 func drill():
 	await create_timer(.35).timeout
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
@@ -133,3 +181,4 @@ func drill():
 	check("取门边包裹" in c.prompt.text,"edge of the grey carton advertises pickup")
 	await tap(KEY_E)
 	check(ledger.orders[0].status=="claimed" and int(c.model.data.supplies.get("battery",0))==before+1,"E collects one verified order")
+	ladder_covers()

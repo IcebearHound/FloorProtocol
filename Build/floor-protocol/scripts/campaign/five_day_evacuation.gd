@@ -308,10 +308,10 @@ func input(event: InputEvent) -> bool:
 		record_key=c.aim(); c.open_panel("five_evac_record"); return true
 	if code==KEY_Q and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
 	if route.input(event): return true
-	if code==KEY_E and c.aim()=="five_hatch" and c.public.five_day.event=="E-01" and c.public.five_day.done.has("open"):
+	if code==KEY_E and c.aim()=="five_hatch" and w.underground.hatch_open(c.public.five_day):
 		if c.access.shafts.has(w.underground.SHAFT): return true
-		if c.game.authority: c.access.request(1,"access_A02_Bathroom_down")
-		else: c._access_request.rpc_id(1,"access_A02_Bathroom_down")
+		if c.game.authority: c.access.request(1,w.underground.DESCENT)
+		else: c._access_request.rpc_id(1,w.underground.DESCENT)
 		return true
 	return false
 func travel(s: Dictionary) -> float:

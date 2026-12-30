@@ -115,8 +115,9 @@ func exercise_focus(chapter):
 	var eye=p.camera.global_position
 	# Put the front face just inside/outside each limit. Even a centred
 	# reticle and an overlapping assist halo must not extend the reach.
-	for key in ["water_HouseA_0","phone"]:
-		var depth:=1.6 if key=="water_HouseA_0" else 2.5
+	var distances={"water_HouseA_0":1.6,"phone":2.5,"access_H_down":2.3,"access_A02_Bathroom_up":2.3}
+	for key in distances:
+		var depth: float=distances[key]
 		var prop=area(key,eye+Vector3.FORWARD*(depth+.08))
 		prop.get_child(0).shape.size=Vector3(.4,.6,.2)
 		chapter.targets={key:prop}

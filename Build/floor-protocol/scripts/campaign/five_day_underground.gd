@@ -3,6 +3,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Existing house access and sewer branch; separate physical gates own their state.
 const CABINET="cabinet_housea_tools"
 const SHAFT="A02_Bathroom"
+const DESCENT="access_"+SHAFT+"_down"
 const FLOOR=-10.07639
 const BINDINGS={"blue_folder":CABINET,"bypass_indicator":"five_bypass_indicator","hatch":"five_hatch","service_well":"five_well_control"}
 const GATES={"metro":-31.2,"municipal":-24.0}
@@ -22,6 +23,7 @@ var focus_sessions={}
 var page_open=false
 var next_pulse=0.0
 var original_access_layer=4
+var descent_layers={}
 var well=preload("res://scripts/campaign/five_day_well_geometry.gd").new()
 var lift=preload("res://scripts/campaign/five_day_well_lift.gd").new()
 var repair=preload("res://scripts/campaign/five_day_well_repair.gd").new()
@@ -45,7 +47,14 @@ func setup_base(world):
 	archive.global_transform=cabinet.global_transform*Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(.021,.214,-.025))
 	archive.reparent(cabinet.drawers[0].node,true)
 	var entry=c.map.get_node("Entrances/"+SHAFT); cover=c.map.get_node(entry.get_meta("cover_path"))
-	original_access_layer=c.targets["access_"+SHAFT+"_down"].collision_layer
+	original_access_layer=c.targets[DESCENT].collision_layer
+	# Only the bathroom can reopen. Disable interaction areas, never the
+	# solid covers, map markers or return ladders. Keep the exact map nodes.
+	for key in c.targets:
+		if not key.begins_with("access_") or not key.ends_with("_down"): continue
+		var area=c.targets[key]
+		descent_layers[area]=area.collision_layer
+		area.collision_layer=0
 	var at=entry.get_meta("shaft_center")
 	w.anchor("five_hatch","一楼卫生间 · 原木活地板门",at+Vector3(-.30,.15,.32),entry.get_meta("surface_position"))
 	w.anchor("five_bypass_indicator","地铁闸指示窗",Space.point(c,"A02",Vector3(-10.97,1.82,-29.2)),Space.point(c,"A02",Vector3(-11.7,.57,-29.2)))
@@ -146,8 +155,9 @@ func restore():
 		var cabinet=c.wardrobe.cabinets.rig(CABINET)
 		if is_instance_valid(cabinet) and cabinet.has_meta("selected_drawer"): cabinet.remove_meta("selected_drawer")
 		c.wardrobe.cabinets.invalidate()
-		var access=c.targets.get("access_"+SHAFT+"_down")
-		if is_instance_valid(access): access.collision_layer=original_access_layer
+	for area in descent_layers:
+		if is_instance_valid(area): area.collision_layer=descent_layers[area]
+	descent_layers.clear()
 	props=null; gates={}; gate_labels={}; archive=null; cover=null; lock_anchors=[]; focus_sessions={}; page_open=false
 
 func drawer_ready() -> bool:
@@ -302,13 +312,17 @@ func recover_operator(p):
 	c.rehouse_player(p.peer_id,point)
 	for peer in c.game.players: c.send_message(peer,"检修舱已回收。到井口救人。")
 
+func hatch_open(f: Dictionary) -> bool:
+	if f.event=="D5-05": return f.world.get("false_platform",{}).get("opened",false)
+	if f.event not in ["E-01","E-02"] or f.world.get("evacuation",{}).get("departed",false): return false
+	return f.event=="E-02" or f.done.has("open")
+
 func access_reason(key: String) -> String:
 	if not key.ends_with("_down"): return ""
-	if key=="access_"+SHAFT+"_down" and c.model.data.five_day.event in ["E-01","E-02"] and c.model.data.five_day.world.get("evacuation",{}).get("departed",false)==false:
-		return "" if c.model.data.five_day.event=="E-02" or c.model.data.five_day.done.has("open") else "先通过清晨正式广播、净空观察和双闸核验。"
-	if key=="access_"+SHAFT+"_down" and c.model.data.five_day.event=="D5-05" and c.model.data.five_day.world.get("false_platform",{}).get("opened",false): return ""
-	if key=="access_"+SHAFT+"_down": return "活地板暂时闭锁。先检查原图和固定点，等候独立撤离核验。"
-	return "当前地下检修通道尚未开放；请按已核实的检修任务使用指定入口。"
+	if key!=DESCENT: return "当前地下检修通道尚未开放；请按已核实的检修任务使用指定入口。"
+	if hatch_open(c.model.data.five_day): return ""
+	if c.model.data.five_day.event=="E-01": return "先通过清晨正式广播、净空观察和双闸核验。"
+	return "活地板暂时闭锁。先检查原图和固定点，等候独立撤离核验。"
 
 func visuals():
 	# The original ladder's surface approach is in the hall. Once the team
@@ -322,6 +336,10 @@ func visuals():
 	if c.public.five_day.event=="D5-05":
 		hatch_approach=entry.get_meta("shaft_center")+Vector3(-.08,.10,-.70)
 	c.targets.five_hatch.set_meta("approach",hatch_approach)
+	# Until the replicated route opens, the fittings and story latch own E.
+	var access=c.targets[DESCENT]
+	var layer=original_access_layer if hatch_open(c.public.five_day) else 0
+	if access.collision_layer!=layer: access.collision_layer=layer
 	lift.visuals()
 	repair.visuals()
 	watch.visuals()
@@ -340,8 +358,6 @@ func visuals():
 		at.y=(-10.0 if compact else FLOOR+.02)+float(s.gates[key])*(3.0 if compact else 4.7)
 		if gate.position!=at: gate.position=at
 	for key in lock_anchors: c.targets[key].collision_layer=4 if c.public.five_day.event=="D5-02" and c.public.five_day.done.has("route") else 0
-	# The broad original ladder trigger must not cover the three lid fittings.
-	c.targets["access_"+SHAFT+"_down"].collision_layer=0 if c.public.five_day.event in ["D5-02","D5-04","D5-06"] or (c.public.five_day.event=="D5-05" and not c.public.five_day.world.get("false_platform",{}).get("opened",false)) else original_access_layer
 	var inspecting=c.public.five_day.event=="D5-02" and c.public.five_day.done.has("route") and s.locks.size()<3
 	var struggling=c.public.five_day.event=="D5-06" and not c.public.five_day.done.has("release")
 	c.targets.five_hatch.collision_layer=0 if inspecting or struggling else 4
