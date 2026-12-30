@@ -20,6 +20,7 @@ const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
 const FLOOR="res://scenes/floor_07.tscn"
 const PLATFORM="res://scenes/metro_platform.tscn"
 var script_job
+var common_reader: ScriptBatch
 var pattern_task=-1
 var fitting_patterns={}
 var panel: ColorRect
@@ -311,18 +312,15 @@ func receive_round(path: String,assemble: bool) -> bool:
 func preload_common():
 	# Start after the boot script and media workers have retired. Overlap
 	# the desk's first GPU draws with the inventory check and a single
-	# ordered read of shared types, then their two packed scenes. No save
-	# selection, map instances or chapter state belong to this phase.
+	# ordered read of common types. Keep packed scenes on the asset lane:
+	# a second scene reader could register the same geometry concurrently.
 	Cache.begin_check()
 	if background_pipelines() and not Cache.recording: room_archive.open_device()
-	var paths=Runtime.SHARED.duplicate()
-	if ResourceLoader.exists(FLOOR): paths.append(FLOOR)
-	paths.append(PLATFORM)
 	var job=ScriptBatch.new()
 	# Never hold the menu for speculative work. The normal drain on
 	# entry/quit joins this job; any missing resource is retried on demand.
-	if job.start(paths,"--profile-loading" in OS.get_cmdline_user_args())==OK:
-		script_job=job
+	if job.start(Runtime.SHARED,"--profile-loading" in OS.get_cmdline_user_args())==OK:
+		script_job=job; common_reader=job
 
 func prime(owner):
 	game=owner
@@ -405,13 +403,16 @@ func startup(force_residential: bool=false) -> bool:
 	caption.text="槐荫里 · 准备入住"; progress.value=0
 	await get_tree().process_frame
 	if ticket!=generation: return false
-	# Join shared or cancelled reads before replacing their owner. The
-	# inventory is independent: prepare_runtime polls the same job while
-	# compiling the story, before it chooses either source or prepared data.
-	if script_job!=null or not pending_requests.is_empty(): await _collect_reads()
+	# Only the desk's ordered type reader can overlap the first street
+	# request. Retire all previous tickets before starting another one.
+	var common=common_reader
+	common_reader=null
+	if script_job!=common or not pending_requests.is_empty():
+		common=null
+		await _collect_reads()
 	while ticket==generation and hold_background_read(): await get_tree().process_frame
 	if ticket!=generation: return false
-	var complete=await prepare_runtime(ticket)
+	var complete=await prepare_runtime(ticket,common)
 	if complete: complete=await prepare_startup(ticket)
 	if ticket!=generation: return false
 	if not complete:
@@ -439,7 +440,26 @@ func startup(force_residential: bool=false) -> bool:
 		hide()
 	return true
 
-func prepare_runtime(ticket: int) -> bool:
+func queue_cast(assets: Array) -> String:
+	var early_torch=""
+	startup_media=startup_asset_paths()
+	# Only after the common reader has released the actual player types.
+	# A direct boot without that reader keeps the later assembly probe.
+	if integrated_pipelines and resources.has("res://scripts/player.gd"):
+		prime_shadow_mode()
+		if equipment_profile!=current_equipment_profile():
+			early_torch=torch_path()
+			if not resources.has(early_torch): assets.append(early_torch)
+	# The imported cast is a large part of the prop batch. Its FBX
+	# scenes have no attached scripts; read them like the GLTF models
+	# while the story compiles. The shell and pages retain priority.
+	for asset in startup_media:
+		if asset.get_extension().to_lower() in ["glb","gltf","fbx","png"] and asset!=early_torch and not resources.has(asset):
+			assets.append(asset)
+	if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
+	return early_torch
+
+func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 	if ticket!=generation: return false
 	var facility_only=not preloading and plate.destination=="facility"
 	if runtime_ready and (not facility_runtime_only or facility_only): return true
@@ -450,36 +470,32 @@ func prepare_runtime(ticket: int) -> bool:
 	Cache.begin_check()
 	var imports=[]
 	var early_torch=""
-	if preloading:
-		startup_media=startup_asset_paths()
-		# Only after the common reader has released the actual player types.
-		# A direct boot without that reader keeps the later assembly probe.
-		if integrated_pipelines and resources.has("res://scripts/player.gd"):
-			prime_shadow_mode()
-			if equipment_profile!=current_equipment_profile():
-				early_torch=torch_path()
-				if not resources.has(early_torch): imports.append(early_torch)
-		# The imported cast is a large part of the prop batch. Its FBX
-		# scenes have no attached scripts; read them like the GLTF models
-		# while the story compiles. The shell and pages retain priority.
-		for asset in startup_media:
-			if asset.get_extension().to_lower() in ["glb","gltf","fbx","png"] and asset!=early_torch and not resources.has(asset):
-				imports.append(asset)
-		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
-	var job=ScriptBatch.new()
-	if job.start(scripts,"--profile-loading" in OS.get_cmdline_user_args())!=OK:
-		finish(false); game.hud.notify("无法读取故事内容，请重新进入。",8); return false
-	script_job=job
+	var job=common
 	var pending=""
 	var checked_index=false
 	var queued_geometry=false
 	var queued_scenery=false
-	var queue_rooms=not preloading and not game.facility_ready
+	var queue_rooms=not game.facility_ready and (common!=null or not preloading)
 	var success=true
 	var scale_end=15.
 	if not preloading and plate.destination=="intake": scale_end=48.
 	if not preloading and plate.destination=="facility": scale_end=62.
-	while ticket==generation and not job.collect(resources):
+	while ticket==generation:
+		if job==null or job.collect(resources):
+			if job!=null and job!=common: break
+			# After the common types are joined it is safe to inspect the
+			# authored asset registry and start the single story compiler.
+			# Keep the current page request and its queue across this handoff.
+			if preloading:
+				var models=[]
+				early_torch=queue_cast(models)
+				imports=models+imports
+			if common!=null and "--profile-loading" in OS.get_cmdline_user_args():
+				print("ENTRY_OVERLAP index=",resources.has(startup_package_path)," queued=",imports.size()," pending=",pending)
+			job=ScriptBatch.new()
+			if job.start(scripts,"--profile-loading" in OS.get_cmdline_user_args())!=OK:
+				finish(false); game.hud.notify("无法读取故事内容，请重新进入。",8); return false
+			script_job=job
 		# A late settings/exit click can arrive after both lanes started.
 		# Finish the current file, then yield until the desk releases them.
 		if preloading: job.set_paused(hold_background_read())
@@ -502,12 +518,12 @@ func prepare_runtime(ticket: int) -> bool:
 				imports.push_front(startup_package_path)
 			if ticket!=generation: break
 		if queue_rooms and job.count()>Runtime.FACILITY_TYPES.size():
-			# Do not let the resource worker compile a script of its own.
-			# The facility types ahead of the story graph now have owners.
+			# Keep room reads on this same worker, after their scripts. A
+			# resident must not lose the handset/floor overlap at handoff.
 			queue_rooms=false
-			if ResourceLoader.exists(FLOOR): imports.append(FLOOR)
-			imports.append(PLATFORM)
-			if plate.destination=="facility": imports.append(DISPATCH)
+			imports.push_front(PLATFORM)
+			if ResourceLoader.exists(FLOOR): imports.push_front(FLOOR)
+			if not preloading and plate.destination=="facility": imports.append(DISPATCH)
 		if pending.is_empty() and not imports.is_empty() and not hold_background_read():
 			pending=imports.pop_front()
 			if request_resources([pending],0)!=OK:
@@ -526,8 +542,8 @@ func prepare_runtime(ticket: int) -> bool:
 					imports.push_front(PACKAGE)
 					queued_geometry=true
 			elif resources.has(startup_package_path):
-				# The first script in RUNTIME owns the page type. Nothing
-				# with an attached script may race the story compiler.
+				# Both jobs start with the page script. Only the manifest's
+				# explicitly safe pages may overlap further compilation.
 				imports=resources[startup_package_path].queue_geometry(imports,entry_focus)
 				queued_geometry=true
 		# On a source build the gardens and outbuildings cost much more
@@ -1752,6 +1768,7 @@ func _collect_reads():
 		job.set_paused(false)
 		while not job.collect(resources): await get_tree().process_frame
 		if script_job==job: script_job=null
+		if common_reader==job: common_reader=null
 	for asset in pending_requests.keys():
 		var reader=pending_requests.get(asset)
 		if reader is StreetRead:
