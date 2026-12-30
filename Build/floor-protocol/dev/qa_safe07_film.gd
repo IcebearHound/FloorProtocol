@@ -9,6 +9,8 @@ class Theatre extends Node:
 	var quitting=false
 	var ui_block=false
 	var authority=true
+	# This projection room stands in for an already assembled intake floor.
+	var facility_ready=true
 	var paused=false
 	var failure=false
 	var active=true
