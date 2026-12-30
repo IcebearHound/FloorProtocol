@@ -110,13 +110,18 @@ func solo_alarm() -> bool:
 	if not await ready_phone(): return false
 	if not check(book.page=="monitor" and c.channel==room,"Tab opens own bedroom without a multiplayer watch award"): return false
 	book.phone.open("terminal",false); await step(5)
-	if not await actual_button("警报控制"): return false
-	if not check(book.page=="monitor" and c.channel==room and not c.public.five_day.done.has("fixed"),"device card opens the control, never the map or an automatic start"): return false
-	if not await opening_click(c.five_day.lure.fixed_alarm_switch,"bedroom alarm"): return false
+	if not check(book.page=="terminal" and not c.public.five_day.done.has("fixed"),"opening family devices does not start the alarm by itself"): return false
+	if not await press("HomeAlarmStart"): return false
 	var f=c.public.five_day
-	var started=f.done.has("fixed") and f.world.preparation.alarm_on and f.world.lure.source=="fixed"
+	if not check(book.page=="terminal" and f.done.has("fixed") and f.world.preparation.alarm_on and f.world.lure.source=="fixed","one device tap sounds the alarm without switching pages"): return false
+	var card=control("FixedAlarm")
+	if not check(is_instance_valid(card) and control("HomeAlarmStart")==null and card.find_children("*","Label",true,false).any(func(label): return label.text=="响铃中"),"card reflects the host's ringing state"): return false
+	var epoch=f.world.lure.epoch
+	c.request("five_lure","alarm_on","handbook")
+	await step(3)
+	f=c.public.five_day
 	c.close_panel()
-	return check(started,"handset sounds the physical alarm")
+	return check(f.world.preparation.alarm_on and f.world.lure.epoch==epoch and not f.done.has("handoff"),"duplicate start cannot restart or hand off the alarm")
 
 func play_scene():
 	if not await join_at("arrived"): return

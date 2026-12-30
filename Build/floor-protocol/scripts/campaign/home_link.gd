@@ -57,12 +57,19 @@ static func readout(chapter) -> Dictionary:
 		if bot.get("destroyed",false): status="已损毁"
 		elif bot.get("paired",false): status="已配对" if handset.device_online("spiderbot") else "信号中断"
 		controller=[status,roundi(float(bot.get("battery",100)))]
-	var alarm=[]
+	var alarm={}
 	if prep.get("stock_received",false):
-		var status="响铃中" if prep.get("alarm_on",false) else "待机" if prep.get("alarm_tested",false) else "待测试"
-		var remote=""
-		if Flow.Shift.remote_alarm(view.five_day): remote="警报控制" if view.five_day.event=="D4-04" else "查看监控"
-		alarm=[status,ceili(float(prep.get("alarm_energy",100))),chapter.targets.has("five_fixed_alarm"),remote]
+		var f=view.five_day
+		var level=ceili(float(prep.get("alarm_energy",100)))
+		var status="响铃中" if prep.get("alarm_on",false) else "没电了" if level<=0 else "待机" if prep.get("alarm_tested",false) else "待测试"
+		var mode="locate" if chapter.targets.has("five_fixed_alarm") else ""
+		var blocked=""
+		if Flow.Shift.remote_alarm(f):
+			mode="monitor"
+			if Flow.Shift.alarm_shortcut(f) and not bot.get("destroyed",false):
+				mode="start"
+				blocked=chapter.five_day.lure.alarm_start_blocker(f) if connected else "请先连接家庭网络或开启蜂窝数据。"
+		alarm={"status":status,"level":level,"mode":mode,"blocked":blocked}
 	var shipment=""
 	var order=view.get("five_day",{}).get("order",{})
 	if slots.is_empty() and order.get("status","")=="paid":
@@ -101,9 +108,13 @@ func setup(handset):
 	if not view.bot.is_empty():
 		device("spiderbot","SpiderBot",view.bot[0],view.bot[1],"查看设备",phone.open.bind("spiderbot"))
 	if not view.alarm.is_empty():
-		var remote=view.alarm[3]
-		var action=remote if not remote.is_empty() else "定位设备" if view.alarm[2] else ""
-		device("fixed_alarm","独立警报器",view.alarm[0],view.alarm[1],action,locate if remote.is_empty() else Flow.open_alarm.bind(c))
+		var alarm=view.alarm
+		if alarm.mode=="start":
+			device("fixed_alarm","独立警报器",alarm.status,alarm.level,"开启固定警报",
+				c.request.bind("five_lure","alarm_on","handbook"),"HomeAlarmStart",alarm.blocked)
+		else:
+			var action="查看监控" if alarm.mode=="monitor" else "定位设备" if alarm.mode=="locate" else ""
+			device("fixed_alarm","独立警报器",alarm.status,alarm.level,action,Flow.open_alarm.bind(c) if alarm.mode=="monitor" else locate)
 
 func lens_grid(sockets: Array) -> GridContainer:
 	# Balance up to eleven sockets (nine new, two from the previous nights).
@@ -150,7 +161,7 @@ func choose(key: String,fitted: bool):
 	elif c.five_day.enabled() and c.five_day.preparation.surveillance.mark_site(key):
 		c.close_panel()
 
-func device(icon: String,title: String,detail: String,power: int,action: String,callback: Callable) -> VBoxContainer:
+func device(icon: String,title: String,detail: String,power: int,action: String,callback: Callable,primary_id: String="",blocked: String="") -> VBoxContainer:
 	var plate=PanelContainer.new(); plate.name=icon.capitalize().replace(" ",""); add_child(plate)
 	plate.add_theme_stylebox_override("panel",Glass.style("panel",11))
 	var group=VBoxContainer.new(); plate.add_child(group)
@@ -178,9 +189,14 @@ func device(icon: String,title: String,detail: String,power: int,action: String,
 		meter.custom_minimum_size=Vector2(76,24)
 		meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if not action.is_empty():
-		var key=phone.button(action,callback,127 if icon=="camera" else 107)
+		var primary=icon=="camera" or not primary_id.is_empty()
+		var key=phone.button(action,callback,127 if primary else 107)
 		key.icon=null; key.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		if icon=="camera": key.theme_type_variation="PhonePrimary"
+		if not primary_id.is_empty(): key.name=primary_id
+		if primary: key.theme_type_variation="PhonePrimary"
+		if not blocked.is_empty():
+			key.disabled=true
+			phone.apps.text(group,blocked,16,AMBER)
 		row.add_child(key)
 	return group
 

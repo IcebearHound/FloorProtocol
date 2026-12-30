@@ -149,7 +149,10 @@ func resume_actor(body: CharacterBody3D,state: Dictionary):
 func request(id: int,value: String):
 	if not active(): return
 	var f=c.model.data.five_day
-	if value in ["alarm","handoff_view"]:
+	if value in ["alarm","alarm_on","handoff_view"]:
+		# The family card only starts the speaker. A delayed tap must never
+		# silence a teammate's alarm, hand off to the robot or recall visitors.
+		if value=="alarm_on" and (not Shift.alarm_shortcut(f) or c.model.data.spiderbot.get("destroyed",false)): return
 		# A late or duplicate handoff request must never restart the fixed alarm.
 		if value=="handoff_view" and (not f.done.has("bot") or f.done.has("handoff") or not f.world.preparation.get("alarm_on",false)): return
 		# The fixed speaker uses the handset, not the robot's controller.
@@ -390,6 +393,11 @@ func viewed(id: int,action: String,key: String):
 	else:
 		session["pulse"]=now
 
+func alarm_start_blocker(f: Dictionary) -> String:
+	if not f.world.get("door_hunts",{}).is_empty(): return "先躲过门口的追击，再开警报。"
+	if w and not bedroom(c.game.multiplayer.get_unique_id()): return "回到自己卧室的床边，再开警报。"
+	return ""
+
 func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	var prep=f.world.get("preparation",{})
 	if f.done.has("signal"): return "机器狗已失联。下楼封门。"
@@ -407,8 +415,8 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 		if f.done.has("bot"): action="侧院响了。关掉屋里的警报。"
 		return action if has_receiver else "固定警报 %d%%    /    "%level+action
 	if float(prep.get("alarm_energy",100))<=0: return "固定警报没电了。需要到设备旁更换电池。"
-	if not f.world.get("door_hunts",{}).is_empty(): return "先躲过门口的追击，再开警报。"
-	if w and not bedroom(c.game.multiplayer.get_unique_id()): return "回到自己卧室的床边，再开警报。"
+	var blocked=alarm_start_blocker(f)
+	if not blocked.is_empty(): return blocked
 	if c.phone_power.level()<25: return "手机快没电了。先开警报，再到床边充电。"
 	if not f.done.has("fixed") and f.world.get("intrusion",{}).has("watch_until"):
 		var seconds=ceili(float(f.world.intrusion.watch_until)-float(c.public.total_time))
