@@ -32,7 +32,9 @@ static func available() -> bool:
 		checked=true
 		if ResourceLoader.exists(path()) and pages_present(): data=load(path())
 		if data and (data.version!=VERSION or data.renderer!=RenderingServer.get_current_rendering_method()): data=null
-		if data and OS.has_feature("editor") and data.inputs!=preload("res://scripts/campaign/offline_preparation.gd").current_inputs(): data=null
+		if data and OS.has_feature("editor"):
+			var offline=preload("res://scripts/campaign/offline_preparation.gd")
+			if not offline.inputs_match(data.inputs,offline.current_inputs()): data=null
 	return data!=null
 
 static func entry(scene_path: String) -> Dictionary:

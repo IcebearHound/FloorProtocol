@@ -36,7 +36,7 @@ const SERVICES=[
 	"res://scripts/spectator.gd", "res://scripts/campaign/survival.gd",
 	"res://scripts/campaign/nutrition_view.gd", "res://scripts/campaign/campaign_inventory.gd",
 	"res://scripts/campaign/item_introduction.gd", "res://scripts/campaign/scene_actions.gd",
-	"res://scripts/campaign/phone_facility.gd", "res://scripts/campaign/home_lighting.gd",
+	"res://scripts/campaign/phone_facility.gd",
 	"res://scripts/campaign/dialogue_audio.gd", "res://scripts/campaign/chapter_director.gd"
 ]
 const MenuData=preload("res://scripts/prepared_interactions_data.gd")

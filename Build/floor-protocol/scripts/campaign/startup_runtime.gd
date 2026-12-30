@@ -15,6 +15,8 @@ const FACILITY_TYPES=[
 ]
 # Keep the paged shell type (and its NeighborhoodPackage base class)
 # first: only once both are resident can the loader stream street pages.
+# editable_floor owns safe07_plant; facility_story owns the transfer print,
+# intake band and ward fittings. Their desk callers only need them in play.
 const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+[
 	"res://scripts/campaign/incremental_scene.gd",
 	"res://scripts/campaign/startup_scene_cache.gd",

@@ -17,6 +17,24 @@ static func current_inputs() -> Dictionary:
 	if validated_inputs.is_empty(): validated_inputs=inventory("res://",{})
 	return validated_inputs
 
+# Editor reuse only. Keep the full inventory (including timestamps) for
+# publication checks; a checkout may touch every otherwise identical script.
+# Neither the boot card nor HUD hold prompts author world or thermal data.
+const PRESENTATION_ONLY=["res://scripts/startup.gd","res://scripts/interaction_feedback.gd"]
+static func inputs_match(expected: Dictionary,current: Dictionary) -> bool:
+	if expected.is_empty() or expected.size()!=current.size(): return false
+	for file in expected:
+		if not current.has(file): return false
+		var before=expected[file]
+		var after=current[file]
+		if not before is Array or not after is Array or before.size()!=2 or after.size()!=2: return false
+		if before==after: continue
+		# Only .gd inputs already carry a content signature. Never treat
+		# two missing signatures or two asset placeholders as a match.
+		if not file.ends_with(".gd") or not before[1] is String or before[1].is_empty() or not after[1] is String or after[1].is_empty(): return false
+		if before[1]!=after[1] and file not in PRESENTATION_ONLY: return false
+	return true
+
 static func path() -> String:
 	return DIRECTORY+"world_"+RenderingServer.get_current_rendering_method()+".res"
 
@@ -61,7 +79,7 @@ static func available() -> bool:
 		if ResourceLoader.exists(path()): data=load(path())
 		if data and (data.version!=VERSION or data.renderer!=RenderingServer.get_current_rendering_method()): data=null
 		# Export is gated by a fresh bake; local source edits invalidate the bake.
-		if data and OS.has_feature("editor") and data.inputs!=current_inputs(): data=null
+		if data and OS.has_feature("editor") and not inputs_match(data.inputs,current_inputs()): data=null
 	return data!=null
 
 static func node_at(root: Node,path: Array) -> Node:

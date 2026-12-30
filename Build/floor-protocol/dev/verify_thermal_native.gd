@@ -38,7 +38,9 @@ func run():
 				ok=reject("Could not prepare residential materials")
 			else:
 				await RenderingServer.frame_post_draw
-				print("STARTUP_MATERIALS_READY renderer=",RenderingServer.get_current_rendering_method())
+				if RenderingServer.get_current_rendering_method()=="forward_plus":
+					ok=await prepare_other_sampler(game)
+				if ok: print("STARTUP_MATERIALS_READY renderer=",RenderingServer.get_current_rendering_method())
 	else: push_error("Fresh process never reached game boot")
 	var loading=game.campaign_loading
 	game.return_menu()
@@ -48,6 +50,21 @@ func run():
 	Thermal.data=null; Offline.data=null
 	preload("res://scripts/prepared_interactions.gd").data=null
 	call_deferred("finish",0 if ok else 1)
+
+# A bake on a discrete GPU otherwise only sees its default preset.
+# Exercise both source filtering and anisotropy on the same live materials,
+# in the disposable template profile, without booting the world twice.
+func prepare_other_sampler(game) -> bool:
+	var original=int(game.RenderQuality.value(game.graphics_quality,game.graphics_detail,"filter"))
+	var alternate=2 if original==0 else 0
+	game.set_graphics_detail("filter",alternate)
+	var sampling=game.render_quality_ticket
+	if sampling==null: return reject("Missing sampler traversal")
+	while not sampling.done: await process_frame
+	if sampling.report.get("status")!="completed": return reject("Incomplete sampler traversal")
+	await RenderingServer.frame_post_draw
+	print("STARTUP_MATERIAL_FILTERS first=",original," second=",alternate," changed=",sampling.report.get("materials_changed",0))
+	return true
 
 func reject(error: String) -> bool:
 	push_error(error); return false

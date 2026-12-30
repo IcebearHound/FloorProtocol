@@ -56,7 +56,10 @@ static func validate(cache_path: String,result: Dictionary):
 		var expected=normalized_inputs(data.get("inputs",{}))
 		var origin=origin_signature()
 		var verified=not expected.is_empty() and data.get("fingerprint","")==JSON.stringify(expected,"",true).sha256_text()
-		result.valid=verified and not origin.is_empty() and data.get("static_origin","")==origin and static_fingerprint(expected)==static_fingerprint(result.inputs)
+		result.valid=verified and not origin.is_empty() and data.get("static_origin","")==origin
+		if result.valid:
+			var inventory=preload("res://scripts/campaign/offline_preparation.gd")
+			result.valid=inventory.inputs_match(normalized_inputs(expected,true),normalized_inputs(result.inputs,true))
 		var thermal_path=preload("res://scripts/campaign/thermal_preparation.gd").path()
 		# The thermal baker requires these exact street pages. A staged
 		# build writes the thermal file AFTER this manifest, so its mtime

@@ -59,6 +59,9 @@ var FRAME_BUDGET_US: int:
 var incremental_scene=load("res://scripts/campaign/incremental_scene.gd").new()
 var preparation_save_attempts=0
 var player_motion_warmed=false
+var integrated_pipelines=false
+var shadow_mode_submitted=false
+var equipment_profile=[]
 var startup_package_path=""
 var assembly_budget_start=0
 var static_ready=false
@@ -357,7 +360,8 @@ func hold_background_read() -> bool:
 	if not preloading: return false
 	if game.quitting: return true
 	if foreground_claimed or busy or game.phase!="menu": return false
-	return game.hud.modal=="settings" or game.menu_stage.page=="exit" or Time.get_ticks_usec()-early_started_us<2500000
+	var delay_us=750000 if integrated_pipelines else 2500000
+	return game.hud.modal=="settings" or game.menu_stage.page=="exit" or Time.get_ticks_usec()-early_started_us<delay_us
 
 func startup(force_residential: bool=false) -> bool:
 	if busy or preloading or startup_complete or game.campaign.active or game.phase!="menu": return false
@@ -367,6 +371,7 @@ func startup(force_residential: bool=false) -> bool:
 		if saved.load_game() and (saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]): return false
 	generation+=1
 	var ticket=generation
+	integrated_pipelines=not Cache.recording and background_pipelines() and RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
 	preloading=true; foreground_claimed=false; startup_complete=false; player_motion_warmed=false; static_ready=false; waiting_for_start=false
 	caption.text="槐荫里 · 准备入住"; progress.value=0
 	await get_tree().process_frame
@@ -415,13 +420,21 @@ func prepare_runtime(ticket: int) -> bool:
 	# the engine worker reads at most one model, texture or validated page.
 	Cache.begin_check()
 	var imports=[]
+	var early_torch=""
 	if preloading:
 		startup_media=startup_asset_paths()
+		# Only after the common reader has released the actual player types.
+		# A direct boot without that reader keeps the later assembly probe.
+		if integrated_pipelines and resources.has("res://scripts/player.gd"):
+			prime_shadow_mode()
+			if equipment_profile!=current_equipment_profile():
+				early_torch=torch_path()
+				if not resources.has(early_torch): imports.append(early_torch)
 		# The imported cast is a large part of the prop batch. Its FBX
 		# scenes have no attached scripts; read them like the GLTF models
 		# while the story compiles. The shell and pages retain priority.
 		for asset in startup_media:
-			if asset.get_extension().to_lower() in ["glb","gltf","fbx","png"] and not resources.has(asset):
+			if asset.get_extension().to_lower() in ["glb","gltf","fbx","png"] and asset!=early_torch and not resources.has(asset):
 				imports.append(asset)
 		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	var job=ScriptBatch.new()
@@ -447,6 +460,12 @@ func prepare_runtime(ticket: int) -> bool:
 				success=false; break
 			pending=""
 		if ticket!=generation: break
+		if not early_torch.is_empty() and resources.has(early_torch) and not hold_background_read():
+			# Use the script compilation window, never a second model reader.
+			staging_parent()
+			submit_equipment(ticket)
+			early_torch=""
+			if "--profile-loading" in OS.get_cmdline_user_args(): print("ENTRY_EQUIPMENT stage=story")
 		if preloading and not checked_index and job.count()>0 and (Cache.checked or Cache.task>=0 and WorkerThreadPool.is_task_completed(Cache.task)):
 			checked_index=true
 			if await Cache.check(self,ticket):
@@ -498,10 +517,25 @@ func prepare_runtime(ticket: int) -> bool:
 		push_error("Failed to load gameplay script: "+job.fault)
 		finish(false); game.hud.notify("读取故事内容失败，请检查游戏文件。",8); return false
 	if not pending.is_empty() and not await read_resources([pending],ticket): return false
-	var slice_start=Time.get_ticks_usec()
-	# Build before the first mouth contact, not in a live 60 Hz hand pose.
-	# Share immutable meshes with the pack, the baker and every local player.
+	# Finish the same index request even when the script lane won the race.
+	# Facility/intake-only saves must not read a street index for these props.
+	if preloading:
+		if startup_package_path.is_empty() and await Cache.check(self,ticket):
+			startup_package_path=Cache.path()
+		if ticket!=generation: return false
+		if not startup_package_path.is_empty() and not resources.has(startup_package_path):
+			if not await read_resources([startup_package_path],ticket): return false
 	var meals=load("res://scripts/campaign/counter_meals.gd")
+	var index=resources.get(startup_package_path)
+	if index and not index.entry_props.is_empty():
+		var props=index.entry_props
+		meals.dishes.merge(props.dishes)
+		meals.bites.merge(props.bites)
+		meals.Slice.Oven.portions.merge(props.pizza)
+		install_motors(props)
+	# Legacy/source layouts use the same accessors. Hits are dictionary
+	# lookups; misses still finish before the first mouth contact.
+	var slice_start=Time.get_ticks_usec()
 	for key in meals.EDIBLES:
 		for tasted in [false,true]:
 			if ticket!=generation:return false
@@ -1069,6 +1103,12 @@ class HandsetPass:
 		done=true
 		if loading.generation==ticket: trace.mark("handset")
 
+func install_motors(props: Dictionary):
+	var ground=load("res://scripts/campaign/duty_vehicle.gd")
+	var air=load("res://scripts/campaign/airlift_rig.gd")
+	ground.motors.merge(props.motors)
+	if not air.motor_sound: air.motor_sound=props.rotor
+
 func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true) -> bool:
 	# Remote campaign boot and direct loader callers also enter here.
 	if (not runtime_ready or facility_runtime_only) and not await prepare_runtime(ticket): return false
@@ -1084,15 +1124,16 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		var warm_floor=not game.facility_ready and ResourceLoader.exists(FLOOR)
 		if warm_floor and request_resources([FLOOR],0)!=OK:
 			finish(false); game.hud.notify("读取设施失败，请重新入住。",8); return false
-		# Build the three immutable motor loops alongside phone warmup,
-		# not in the input tick that buys a bike or launches a drone.
+		# A source map or a legacy index still needs the original loops.
+		# Overlap those misses with phone warmup, never a live input tick.
 		var motors=-1
 		if path==SCENES[0]:
 			var ground=load("res://scripts/campaign/duty_vehicle.gd")
 			var air=load("res://scripts/campaign/airlift_rig.gd")
-			var prepare=func():
-				ground.drive_loop(false); ground.drive_loop(true); air.engine()
-			motors=WorkerThreadPool.add_task(prepare,false,"Vehicle audio")
+			if not air.motor_sound or not ground.motors.has_all([false,true]):
+				var prepare=func():
+					ground.drive_loop(false); ground.drive_loop(true); air.engine()
+				motors=WorkerThreadPool.add_task(prepare,false,"Vehicle audio")
 		overlap_handset=preloading and path==SCENES[0] and resources.has(FLOOR)
 		if not overlap_handset: await game.campaign.handbook.phone.warmup(self,ticket,preloading)
 		if motors>=0:
@@ -1144,11 +1185,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		for monster in ["res://assets/library/cast/wrapper/MonsterPSX.fbx","res://assets/library/cast/frankie/big frankie/big frankie.glb"]: paths.append(monster)
 		for i in load("res://scripts/campaign/residential_cast.gd").SKINS.size(): paths.append(load("res://scripts/campaign/residential_cast.gd").scene(i))
 		if preloading:
-			if background_pipelines() and not Cache.recording:
-				# Use the same model alias as the actual starting equipment.
-				var torch=load("res://scripts/held_prop_factory.gd").MODELS.flashlight
-				var manifest=game.world.library.manifest
-				paths.append(manifest.models[manifest.get("map_replacements",{}).get(torch,torch)])
+			if background_pipelines() and not Cache.recording: paths.append(torch_path())
 			# Read all startup assets before assembly, keeping the same progress
 			# range when Start claims this job midway through preparation.
 			if startup_media.is_empty(): startup_media=startup_asset_paths()
@@ -1348,18 +1385,40 @@ func finish_sensors(ticket: int,preview_camera: Camera3D=null) -> bool:
 			caption.text="校准现场镜头"; progress.value=maxf(progress.value,97)
 		if not await sensor.finish_preparation(self,ticket,preview_camera): return false
 	return ticket==generation
-# The real skinned input layout, hand shader and machined reflector are
-# needed by the first-person pass, not by the desk. Submit them alongside
-# the selected character before the street fills the compiler queue. Only
-# immutable assets survive this draw; the live rig owns its own callbacks.
-func prime_entry_surfaces() -> Node3D:
-	var avatar=prepare_player_avatar()
-	var hand=load("res://scripts/field_hand.gd").fitted_model()
-	avatar.add_child(hand)
-	var props=load("res://scripts/held_prop_factory.gd")
-	avatar.add_child(props.create("flashlight",game.world.library))
+func torch_path() -> String:
+	var torch=load("res://scripts/held_prop_factory.gd").MODELS.flashlight
+	var manifest=game.world.library.manifest
+	return manifest.models[manifest.get("map_replacements",{}).get(torch,torch)]
+
+func current_equipment_profile() -> Array:
+	return [game.graphics_quality,game.graphics_detail.duplicate()]
+
+# Submit the real skinned hand, shader and machined reflector. The driver
+# owns persistent cache validity. Only coalesce completed draws in-process.
+func submit_equipment(ticket: int):
+	var profile=current_equipment_profile()
+	if profile==equipment_profile: return
+	var probe=Node3D.new()
+	probe.hide(); probe.process_mode=Node.PROCESS_MODE_DISABLED
+	staging_view.add_child(probe)
+	probe.add_child(load("res://scripts/field_hand.gd").fitted_model())
+	probe.add_child(load("res://scripts/held_prop_factory.gd").create("flashlight",game.world.library))
 	queue_surfaces()
-	return avatar
+	RenderingServer.frame_post_draw.connect(finish_equipment.bind(ticket,weakref(probe),profile),CONNECT_ONE_SHOT)
+
+func finish_equipment(ticket: int,reference: WeakRef,profile: Array):
+	var probe=reference.get_ref()
+	if not probe or probe.is_queued_for_deletion(): return
+	if ticket==generation and probe.get_parent()==staging_view: equipment_profile=profile
+	probe.queue_free()
+
+func prime_shadow_mode():
+	# Request the facility's shadow variant before loading street meshes.
+	if shadow_mode_submitted or game.facility_ready or Cache.recording or RenderingServer.get_current_rendering_method()!="forward_plus": return
+	var fixture=RenderingServer.omni_light_create()
+	RenderingServer.light_omni_set_shadow_mode(fixture,RenderingServer.LIGHT_OMNI_SHADOW_DUAL_PARABOLOID)
+	RenderingServer.free_rid(fixture)
+	shadow_mode_submitted=true
 
 func prepare_neighborhood(ticket: int):
 	caption.text="槐荫里 · 街道"
@@ -1383,17 +1442,13 @@ func prepare_neighborhood(ticket: int):
 	trace.mark("shell/instantiate")
 	prepared_map.hide(); prepared_map.process_mode=Node.PROCESS_MODE_DISABLED
 	staging_parent().add_child(prepared_map)
-	# The shared round builds its facility just before handoff. Request
-	# its dual-paraboloid shadow variant before the first street batch so
-	# Forward+ won't revisit the entire city when the fixtures arrive.
-	if is_instance_valid(staging_view) and not game.facility_ready and not Cache.recording and RenderingServer.get_current_rendering_method()=="forward_plus":
-		var fixture=RenderingServer.omni_light_create()
-		RenderingServer.light_omni_set_shadow_mode(fixture,RenderingServer.LIGHT_OMNI_SHADOW_DUAL_PARABOLOID)
-		RenderingServer.free_rid(fixture)
+	if is_instance_valid(staging_view): prime_shadow_mode()
 	trace.mark("shell/attach")
 	var probe: Node3D
 	if preloading and not Cache.recording and background_pipelines():
-		probe=prime_entry_surfaces()
+		probe=prepare_player_avatar()
+		submit_equipment(ticket)
+		queue_surfaces()
 		trace.mark("player_surfaces")
 	await get_tree().process_frame
 	if is_instance_valid(probe): probe.queue_free()
@@ -1402,6 +1457,7 @@ func prepare_neighborhood(ticket: int):
 		assembly_budget_start=Time.get_ticks_usec()
 		var page_paths=Array(package.pages)
 		var reader=package.page_reader(prepared_map)
+		var ahead=0
 		for page_index in page_paths.size():
 			if ticket!=generation: return
 			# One page worker at a time avoids Godot 4.5 racing while two pages
@@ -1415,10 +1471,13 @@ func prepare_neighborhood(ticket: int):
 			# Waiting for IO already yielded this frame; do not charge that wait
 			# to assembly and immediately burn another frame for the first piece.
 			if Engine.get_process_frames()!=resource_frame: assembly_budget_start=Time.get_ticks_usec()
-			# The current page and its dependencies now have strong references.
-			# Read just the next page while the main thread assembles this one.
-			if page_index+1<page_paths.size() and request_resources([page_paths[page_index+1]],0)!=OK:
-				finish(false); return
+			# A whole run may have arrived during story compilation. Spend
+			# its assembly time reading the first actual gap, never a second
+			# concurrent request. Cancellation still owns the one pending page.
+			while ahead<page_paths.size() and resources.has(page_paths[ahead]): ahead+=1
+			if ahead<page_paths.size() and pending_requests.is_empty() and not hold_background_read():
+				if request_resources([page_paths[ahead]],0)!=OK:
+					finish(false); return
 			caption.text="槐荫里 · 街道"
 			# The file groups shared geometry; restore the authored order
 			# before replaying the parent slots checked during the bake.

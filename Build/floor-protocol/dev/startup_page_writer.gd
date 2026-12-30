@@ -17,6 +17,7 @@ var owners={}
 var shared={}
 var last_owner={}
 var first_scripted_page=-1
+var scripted_pages={}
 
 # Run on the final static tree, BEFORE recording per-mesh shadow streams.
 # Different doors and floors keep their own instances, masks, materials,
@@ -114,7 +115,9 @@ static func page_layout(pieces: Array) -> Array[PackedInt32Array]:
 	for key in batches:
 		var batch=batches[key]
 		var cost=0
-		if batch.size()>1 and key is ArrayMesh:
+		# A run of unique meshes can be as expensive as repeated assets.
+		# Charge the primary geometry once per identity, not once per copy.
+		if key is ArrayMesh:
 			for surface in key.get_surface_count(): cost+=key.surface_get_array_len(surface)
 		if not slots.is_empty() and (slots.size()+batch.size()>PAGE_SIZE or vertices+cost>SHARED_VERTICES_PER_PAGE):
 			layout.append(slots)
@@ -135,8 +138,9 @@ func collect(value,owner: int):
 	if value is Resource:
 		# Owners are visited in physical page order. Follow stored resources
 		# as well as packed node properties; a nested script also ends the prefix.
-		if owner>=0 and first_scripted_page<0 and (value is Script or value.get_script()!=null):
-			first_scripted_page=owner
+		if owner>=0 and (value is Script or value.get_script()!=null):
+			scripted_pages[owner]=true
+			if first_scripted_page<0: first_scripted_page=owner
 		if value is Script or value is Shader or value is Font or value is AudioStream or value is VideoStream: return
 		if value is Texture2D and not value.is_built_in() and not value is ImageTexture: return
 		if owners.has(value) and owners[value]!=owner: shared[value]=true
@@ -184,11 +188,15 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 	directory=path.get_basename()+"_pages_"+str(Time.get_unix_time_from_system()).replace(".","_")
 	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(directory)) or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))!=OK:
 		push_error("Cannot create startup page directory: "+directory); return {}
-	for value in [package.shell,package.motion_libraries,package.cast_profiles,package.geometry_cuts,package.geometry_inputs,package.fitting_patterns]: collect(value,-1)
+	for value in [package.shell,package.motion_libraries,package.cast_profiles,package.geometry_cuts,package.geometry_inputs,package.fitting_patterns,package.entry_props]: collect(value,-1)
 	package.page_slots=page_layout(package.pieces)
 	for number in package.page_slots.size():
 		for i in package.page_slots[number]: collect(package.pieces[i],number)
 	package.geometry_prefix=package.page_slots.size() if first_scripted_page<0 else first_scripted_page
+	# A single scripted piece only fences its own page. Keep later pure
+	# geometry eligible for spare I/O slots without changing replay order.
+	for number in range(package.geometry_prefix+1,package.page_slots.size()):
+		if not scripted_pages.has(number): package.geometry_tail.append(number)
 	split_large_meshes()
 	externalize(package)
 	if failed: discard_unpublished(); return {}
@@ -213,7 +221,7 @@ func write(package,path: String,can_publish: Callable=Callable()) -> Dictionary:
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary),ProjectSettings.globalize_path(path))!=OK:
 		push_error("Cannot replace startup index: "+path)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary)); discard_unpublished(); return {}
-	return {"pages":pages.size(),"geometry_prefix":package.geometry_prefix,"pieces":count,"shared_resources":saved,"directory":directory}
+	return {"pages":pages.size(),"geometry_prefix":package.geometry_prefix,"extra_geometry":package.geometry_tail.size(),"pieces":count,"shared_resources":saved,"directory":directory}
 
 func discard_unpublished():
 	# Only this call's previously nonexistent directory. Never sweep old

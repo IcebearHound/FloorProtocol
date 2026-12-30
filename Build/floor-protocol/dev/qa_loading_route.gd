@@ -79,6 +79,22 @@ func verify_fittings(loader,map: Node3D):
 	var patterns=index.fitting_patterns
 	check(not index.parent_slots.is_empty() and loader.incremental_scene.native_scenes>=index.parent_slots.size(),"native street replay completed")
 	check(loader.pattern_task<0 and is_same(patterns,loader.fitting_patterns),"prepared street uses the index without a pattern worker")
+	var block=map.get_node("Buildings/NPCResidence")
+	for i in 7:
+		var floor_node=block.get_node("Floor"+str(i+1))
+		check(floor_node.has_node("Porcelain") and floor_node.has_node("LandingInlay"),"fixed trim on floor "+str(i+1))
+	var dies=patterns.get("door_dies",{})
+	check(block.get_node("Floor1/Unit101/DoorFrame/Door/Fittings").mesh==dies.get("hardware"),"hinged door uses prepared hardware")
+	var props=index.entry_props
+	var meals=load("res://scripts/campaign/counter_meals.gd")
+	var ground=load("res://scripts/campaign/duty_vehicle.gd")
+	var air=load("res://scripts/campaign/airlift_rig.gd")
+	if check(props.has_all(["motors","rotor","dishes","bites","pizza"]),"street entry props"):
+		check(ground.drive_loop(true)==props.motors[true] and ground.drive_loop(false)==props.motors[false] and air.engine()==props.rotor,"reuse three baked motor loops")
+		for key in meals.MENU:
+			check(meals.portion(key,false)==props.dishes[key] and meals.portion(key,true)==props.bites[key],"reuse both meshes: "+key)
+		for after in [false,true]:
+			check(meals.portion("pizza",after) in props.pizza.values(),"reuse baked pizza portion")
 	var matches=[["Buildings/HouseA/ReadingRoom",patterns.linen],["Buildings/NPCResidence/Floor1/Unit101/Living",patterns.flats[101].living],["Dispatch",patterns.counters.B07.faces]]
 	if patterns.counters.B07.has("depot"):
 		matches.append(["Buildings/B07/Depot/Storefront",patterns.counters.B07.depot.front])

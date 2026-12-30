@@ -82,6 +82,8 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 			jobs.append(Wardrobes.louvres.bind(rig,layer))
 	var block=map.get_node_or_null("Buildings/NPCResidence")
 	if block and block.has_node("Floor1/Unit101"):
+		if patterns.has("door_dies"):
+			preload("res://scripts/campaign/apartment_joinery.gd").dies.merge(patterns.door_dies)
 		jobs.append_array(apartment_steps(block,map.get_node("ResidentialElevator"),patterns.get("flats",{})))
 	# Also refit cached neighbourhoods whose surface predates the close-up maps.
 	var path=map.get_node_or_null("Ground/GardenLandscape/LevelPaving")
@@ -97,6 +99,29 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 		jobs.append(preload("res://scripts/campaign/avenue_fittings.gd").install.bind(map))
 	return jobs
 
+# Use the same installers for the snapshot and an older street. Only
+# the live pass can install anything with switches or emission links.
+static func fixed_landings(block: Node3D,lift: Node3D,live: bool=false) -> Array:
+	var jobs=[]
+	if not block.has_node("WestGrille"): jobs.append(Portico.grille.bind(block,-1))
+	if not block.has_node("EastGrille"): jobs.append(Portico.grille.bind(block,1))
+	if not block.has_node("PostBoxes"): jobs.append(Lobby.post.bind(block))
+	if not block.has_node("CoirRunner"): jobs.append(Lobby.vestibule.bind(block))
+	# Preserve the source order but never bake the board's live bulb.
+	if live and not block.has_node("NoticeBoard"): jobs.append(Lobby.notices.bind(block))
+	for level in Layout.FLOORS:
+		var floor_node=block.get_node("Floor"+str(level+1))
+		if not floor_node.has_node("LandingInlay"):
+			jobs.append(Landings.floor_finish.bind(floor_node,lift.get_node("Landing"+str(level)),level))
+	return jobs
+
+static func bake_apartment(map: Node3D):
+	var block=map.get_node_or_null("Buildings/NPCResidence")
+	if not block or not block.has_node("Floor1/Unit101"): return
+	var lift=map.get_node("ResidentialElevator")
+	for job in preload("res://scripts/campaign/apartment_tiling.gd").steps(block,lift): job.call()
+	for job in fixed_landings(block,lift): job.call()
+
 static func apartment_steps(block: Node3D,lift: Node3D,flats: Dictionary={}) -> Array:
 	var jobs=preload("res://scripts/campaign/apartment_tiling.gd").steps(block,lift)
 	var front_101=block.get_node("Floor1/Unit101/DoorFrame")
@@ -108,15 +133,7 @@ static func apartment_steps(block: Node3D,lift: Node3D,flats: Dictionary={}) -> 
 		jobs.append_array(preload("res://scripts/campaign/apartment_verandas.gd").steps(block))
 		jobs.append(Portico.Elevation.skyline.bind(block))
 	if not block.has_node("Canopy"): jobs.append(Portico.street.bind(block))
-	if not block.has_node("WestGrille"): jobs.append(Portico.grille.bind(block,-1))
-	if not block.has_node("EastGrille"): jobs.append(Portico.grille.bind(block,1))
-	if not block.has_node("PostBoxes"): jobs.append(Lobby.post.bind(block))
-	if not block.has_node("CoirRunner"): jobs.append(Lobby.vestibule.bind(block))
-	if not block.has_node("NoticeBoard"): jobs.append(Lobby.notices.bind(block))
-	for level in Layout.FLOORS:
-		var floor_node=block.get_node("Floor"+str(level+1))
-		if not floor_node.has_node("LandingInlay"):
-			jobs.append(Landings.floor_finish.bind(floor_node,lift.get_node("Landing"+str(level)),level))
+	jobs.append_array(fixed_landings(block,lift,true))
 	for level in 2:
 		for i in 4:
 			var number=(level+1)*100+i+1

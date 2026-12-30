@@ -149,6 +149,39 @@ func prepared_inputs():
 	check(report.batches==1 and report.prepared_meshes==3 and report.surface_reads==1 and batch.transform*batch.mesh.get_faces()==expected,"replacement mesh reads live data, transforms remain live on a cache hit")
 	map.free()
 
+func prepared_plates():
+	var f=fixture()
+	var baked=Batches.record_inputs(f.map,true)
+	check(baked.plates==1 and baked.plate_bytes>0 and baked.plate_bytes<=Batches.PLATE_BUDGET,"bounded local shadow mesh baked")
+	var packed=PackedScene.new()
+	f.root.owner=f.map
+	for source in f.sources: source.owner=f.map
+	if packed.pack(f.map)!=OK:
+		check(false,"pack merged shadow mesh"); f.map.free(); return
+	f.map.free()
+	for change in ["none","move","replace","omit"]:
+		var map=packed.instantiate(); root.add_child(map)
+		var buildings=map.get_node("Buildings")
+		var sources=buildings.get_children()
+		var plate=sources[0].get_meta(Batches.PLATE).mesh
+		match change:
+			"move": sources[2].position.y+=.25
+			"replace":
+				sources[2].mesh=BoxMesh.new()
+				sources[2].material_override=StandardMaterial3D.new()
+			"omit": sources[2].hide()
+		var expected=PackedVector3Array()
+		for source in sources:
+			if source.visible: expected.append_array(source.transform*source.mesh.get_faces())
+		var report=Batches.build(map)
+		var batch=buildings.get_child(-1)
+		check(report.batches==1 and batch.transform*batch.mesh.get_faces()==expected,"exact shadow faces: "+change)
+		if change=="none":
+			check(report.prepared_batches==1 and report.surface_reads==0 and batch.mesh==plate,"reuse packed plate without a readback")
+		else:
+			check(report.prepared_batches==0 and batch.mesh!=plate,"rebuild only the changed cell: "+change)
+		map.free()
+
 func shared_guards():
 	var f=fixture()
 	var shared=StandardMaterial3D.new()
@@ -172,6 +205,7 @@ func shared_guards():
 func run():
 	await residence()
 	prepared_inputs()
+	prepared_plates()
 	await shared_guards()
 	mixed(false); mixed(true)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000)

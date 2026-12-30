@@ -105,9 +105,12 @@ func capture(map: Node3D):
 		var key=str(rig.get_meta("cabinet_key",""))
 		if key.begins_with("cabinet_housea_") or key in ["wardrobe","bath_storage"]:
 			lighting.prepare_surfaces(rig,materials,meshes)
+	# Install the fixed ceramics, signs, letterboxes and stair trim before
+	# sharing and capturing shadow geometry. Live door rigs stay out.
+	preload("res://scripts/campaign/residential_finish.gd").bake_apartment(map)
 	var shared=preload("res://dev/startup_page_writer.gd").share_geometry(map)
 	print("STARTUP_SHARED_GEOMETRY ",JSON.stringify(shared))
-	var shadows=preload("res://scripts/campaign/static_shadow_batches.gd").record_inputs(map)
+	var shadows=preload("res://scripts/campaign/static_shadow_batches.gd").record_inputs(map,true)
 	print("STARTUP_SHADOW_INPUTS ",JSON.stringify(shadows))
 	var centers={}; var home=map.get_node("Buildings/HouseA")
 	for mesh in map.get_node("Buildings/A02").find_children("*","MeshInstance3D",true,false):
@@ -259,6 +262,15 @@ func run():
 	package.cast_profiles=preload("res://scripts/cast.gd").profile_cache.duplicate()
 	package.geometry_cuts=cut.startup_cuts.duplicate()
 	package.fitting_patterns=bake_patterns(game.campaign_loading.fitting_patterns)
+	# All three panel styles and the hardware were built on the source run.
+	package.fitting_patterns.door_dies=preload("res://scripts/campaign/apartment_joinery.gd").dies.duplicate()
+	# The source path has already made both bite states and the three
+	# deterministic loops. Keep their exact meshes and PCM, not emitters.
+	var meals=preload("res://scripts/campaign/counter_meals.gd")
+	var ground=preload("res://scripts/campaign/duty_vehicle.gd")
+	var air=preload("res://scripts/campaign/airlift_rig.gd")
+	package.entry_props={"dishes":meals.dishes.duplicate(),"bites":meals.bites.duplicate(),
+		"pizza":meals.Slice.Oven.portions.duplicate(),"motors":ground.motors.duplicate(),"rotor":air.engine()}
 	var texture_snapshot=preload("res://dev/startup_texture_snapshot.gd").new()
 	texture_snapshot.freeze(package)
 	if texture_snapshot.failed: game.request_quit(); return

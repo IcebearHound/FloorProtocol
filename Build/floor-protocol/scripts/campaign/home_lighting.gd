@@ -146,7 +146,10 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 				loading.progress.value=maxf(loading.progress.value,92.+(.8*fraction if fitting else .8+.2*fraction))
 				# Submit new fittings during construction, not in a burst
 				# on the last frame before the first room view.
-				if now-submitted>=200000:
+				# Feed an idle integrated GPU earlier, but don't keep
+				# redrawing empty passes on an already saturated queue.
+				var elapsed=now-submitted
+				if elapsed>=200000 or (loading.integrated_pipelines and elapsed>=50000 and int(RenderingServer.call("get_pending_mesh_pipelines"))==0):
 					loading.queue_surfaces()
 					submitted=now
 				await chapter.get_tree().process_frame

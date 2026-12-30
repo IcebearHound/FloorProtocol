@@ -86,7 +86,14 @@ var neighborhood_environment:
 		if _neighborhood_environment==null: _neighborhood_environment=load("res://scripts/campaign/neighborhood_environment.gd").new()
 		return _neighborhood_environment
 	set(value): _neighborhood_environment=value
-var home_lighting=preload("res://scripts/campaign/home_lighting.gd").new()
+# The desk needs the save reader, not a street's furniture and receiver
+# scripts. Runtime.SHARED owns those types before the first chapter bind.
+var _home_lighting
+var home_lighting:
+	get:
+		if _home_lighting==null: _home_lighting=load("res://scripts/campaign/home_lighting.gd").new()
+		return _home_lighting
+	set(value): _home_lighting=value
 const State=preload("res://scripts/campaign/campaign_state.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
@@ -199,7 +206,7 @@ func _init():
 
 func _exit_tree():
 	model.finish_hand()
-	home_lighting.reset()
+	if _home_lighting!=null: _home_lighting.reset()
 	if _handbook!=null: _handbook.phone.dispose()
 	campaign_inventory.icon_cache.clear()
 	load("res://scripts/campaign/item_catalog.gd").icon_cache.clear()
@@ -465,7 +472,7 @@ func stop(closing: bool=false):
 	aircraft.reset()
 	fence_vault.reset()
 	receiving_boot=false; received_clock_sequence=-1
-	home_lighting.reset()
+	if _home_lighting!=null: _home_lighting.reset()
 	if _handbook!=null and _handbook.phone.camera_app: _handbook.phone.camera_app.release_sensors()
 	# Only a return to the desk can reuse this city's render state.
 	if not closing and is_instance_valid(map): load("res://scripts/campaign/huaiyin_render_budget.gd").set_quality(map,1)

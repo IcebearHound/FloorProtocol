@@ -180,12 +180,12 @@ func setup(chapter):
 				c.model.data.flags[door+"_angle"]=PI*.5 if c.model.data.stage=="intake" else 0.0
 		refresh_live()
 		c.public=c.model.public_view()
-	fittings=preload("res://scripts/campaign/safe07_fittings.gd").new()
+	fittings=load("res://scripts/campaign/safe07_fittings.gd").new()
 	c.map.add_child(fittings); fittings.install(c)
 	transfer=preload("res://scripts/campaign/safe07_transfer.gd").new()
 	c.map.add_child(transfer); transfer.install(c)
 	counters=CounterService.new(); c.map.add_child(counters); counters.setup(actors)
-	service_view=preload("res://scripts/campaign/intake_band.gd").new()
+	service_view=load("res://scripts/campaign/intake_band.gd").new()
 	c.map.add_child(service_view); service_view.setup(c)
 	pending_serving.clear()
 	for slot in range(8):

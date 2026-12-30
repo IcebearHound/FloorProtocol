@@ -282,7 +282,7 @@ func build():
 		return
 	preload("res://scripts/campaign/wall_returns.gd").fit(self)
 	load("res://scripts/ward_press.gd").fit(self)
-	var registry=preload("res://scripts/campaign/safe07_plant.gd").new()
+	var registry=load("res://scripts/campaign/safe07_plant.gd").new()
 	registry.begin(self,"Admissions",{})
 	registry.admissions(self)
 	registry.finish()

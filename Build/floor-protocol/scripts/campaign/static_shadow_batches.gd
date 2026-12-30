@@ -12,6 +12,10 @@ const STREAM=&"startup_shadow_input"
 # The pages are retained across visits. Bound their extra vertex payload and
 # favour the small meshes with the most render fences per byte.
 const STREAM_BUDGET=16*1024*1024
+const PLATE=&"startup_shadow_plate"
+const PART=&"startup_shadow_part"
+# Separate ceiling on merged payload, including instanced repetitions.
+const PLATE_BUDGET=8*1024*1024
 class Inputs:
 	var streams={}
 	var templates={}
@@ -19,6 +23,7 @@ class Inputs:
 	var references={}
 	var materials={}
 	var hits=0
+	var plates=0
 	var reads=0
 	var boxes=0
 
@@ -178,8 +183,8 @@ static func surface_count(key: Array,nodes: Array) -> int:
 
 # Called by the existing startup baker, never by an entering player. Store
 # one stream beside a real owner of the exact (possibly custom shadow) mesh.
-# Instance transforms, grouping, visibility and guards are always live.
-static func record_inputs(map: Node3D) -> Dictionary:
+# The current scene still decides membership, visibility and guards.
+static func record_inputs(map: Node3D,with_plates: bool=false) -> Dictionary:
 	var groups={}; var owners={}
 	var flats=map.get_node_or_null("Buildings/NPCResidence")
 	for node in candidates_for(map): group_candidate(node,map,groups,flats)
@@ -206,13 +211,65 @@ static func record_inputs(map: Node3D) -> Dictionary:
 		var surfaces=shadow_arrays(mesh,inputs)
 		owners[mesh].set_meta(STREAM,{"mesh":mesh,"surfaces":surfaces})
 		used+=entry[1]
-	return {"meshes":inputs.streams.size(),"bytes":used,"surface_reads":inputs.reads}
+	var report={"meshes":inputs.streams.size(),"bytes":used,"surface_reads":inputs.reads}
+	if with_plates: record_plates(groups,inputs,report)
+	return report
 
-static func merge_group(key: Array,groups: Dictionary,inputs: Inputs) -> Array:
-	var nodes: Array=groups[key]; var original_surfaces=surface_count(key,nodes)
-	if not original_surfaces: return [0,0,0,0]
+# A plate is just an immutable shadow mesh in the cell's local space.
+# Never serialize a batch node, an instance ID, a watch or a shadow flag.
+# Keep source references beside their own mesh, avoiding cross-page links.
+static func plate_source(mesh: Mesh):
+	if mesh is ArrayMesh: return mesh
+	if mesh is BoxMesh and mesh.get_script()==null:
+		return [mesh.size,mesh.subdivide_width,mesh.subdivide_height,mesh.subdivide_depth,mesh.flip_faces]
+	return null
+
+static func record_plates(groups: Dictionary,inputs: Inputs,report: Dictionary):
+	var used=0
+	var serial=0
+	for key in groups:
+		var nodes: Array=groups[key]
+		if not surface_count(key,nodes): continue
+		var cost=0
+		for node in nodes:
+			var shape=geometry(node)
+			# Only the bounded non-dynamic streams above and ordinary boxes.
+			if shape is ArrayMesh and inputs.streams.has(shape):
+				for surface in shape.get_surface_count():
+					var vertices=shape.surface_get_array_len(surface)
+					var indices=shape.surface_get_array_index_len(surface)
+					cost+=24*vertices+4*(indices if indices>0 else vertices)
+			elif shape is BoxMesh and shape.get_script()==null and shape.subdivide_width==0 and shape.subdivide_depth==0 and shape.subdivide_height==0:
+				cost+=24*24+36*4
+			else:
+				cost=0; break
+		if cost==0 or used+cost>PLATE_BUDGET: continue
+		var mesh=merged_mesh(key,nodes,inputs)
+		if not mesh: continue
+		used+=cost
+		serial+=1
+		nodes[0].set_meta(PLATE,{"mesh":mesh,"id":serial,"count":nodes.size(),"center":key[1],"cull":key[3]})
+		for i in nodes.size():
+			var node=nodes[i]
+			node.set_meta(PART,[serial,i,node.transform,plate_source(geometry(node))])
+	report.plates=serial
+	report.plate_bytes=used
+
+static func prepared_plate(key: Array,nodes: Array) -> ArrayMesh:
+	if not nodes[0].has_meta(PLATE): return null
+	var row=nodes[0].get_meta(PLATE)
+	if row.count!=nodes.size() or row.center!=key[1] or row.cull!=key[3]: return null
+	for i in nodes.size():
+		var node=nodes[i]
+		if not node.has_meta(PART): return null
+		var part=node.get_meta(PART)
+		if part[0]!=row.id or part[1]!=i or part[2]!=node.transform: return null
+		var source=plate_source(geometry(node))
+		if typeof(source)!=typeof(part[3]) or source!=part[3]: return null
+	return row.mesh
+
+static func merged_mesh(key: Array,nodes: Array,inputs: Inputs) -> ArrayMesh:
 	var center: Vector3=key[1]
-	var sources=[]
 	var positions=PackedVector3Array()
 	var normals=PackedVector3Array()
 	var indices=PackedInt32Array()
@@ -226,37 +283,49 @@ static func merge_group(key: Array,groups: Dictionary,inputs: Inputs) -> Array:
 		# Mesh octahedral encoding already normalizes each result.
 		var direction=Transform3D(pose.basis.inverse().transposed(),Vector3.ZERO) if key[9] else Transform3D.IDENTITY
 		for surface in shadow_arrays(geometry(node),inputs):
-			if surface.size()!=Mesh.ARRAY_MAX or not surface[Mesh.ARRAY_VERTEX] is PackedVector3Array: return [0,0,0,0]
+			if surface.size()!=Mesh.ARRAY_MAX or not surface[Mesh.ARRAY_VERTEX] is PackedVector3Array: return null
 			var points: PackedVector3Array=surface[Mesh.ARRAY_VERTEX]
-			if points.is_empty() or (surface[Mesh.ARRAY_NORMAL]!=null)!=key[9]: return [0,0,0,0]
+			if points.is_empty() or (surface[Mesh.ARRAY_NORMAL]!=null)!=key[9]: return null
 			var first=positions.size()
 			positions.append_array(pose*points)
 			if key[9]:
 				var directions: PackedVector3Array=surface[Mesh.ARRAY_NORMAL]
-				if directions.size()!=points.size(): return [0,0,0,0]
+				if directions.size()!=points.size(): return null
 				normals.append_array(direction*directions)
 			var start=indices.size()
 			if surface[Mesh.ARRAY_INDEX]==null or surface[Mesh.ARRAY_INDEX].is_empty():
-				if points.size()%3: return [0,0,0,0]
+				if points.size()%3: return null
 				indices.resize(start+points.size())
 				for j in points.size(): indices[start+j]=first+j
 			else:
 				var faces: PackedInt32Array=surface[Mesh.ARRAY_INDEX]
-				if faces.size()%3: return [0,0,0,0]
+				if faces.size()%3: return null
 				indices.append_array(faces)
 				if first>0:
 					for j in range(start,indices.size()): indices[j]+=first
-		sources.append([weakref(node),node.transform])
 	var vertex_count=indices.size()
-	if vertex_count==0: return [0,0,0,0]
+	if vertex_count==0: return null
 	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=positions
 	if key[9]: arrays[Mesh.ARRAY_NORMAL]=normals
 	arrays[Mesh.ARRAY_INDEX]=indices
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	if mesh.get_surface_count()!=1: return [0,0,0,0]
+	if mesh.get_surface_count()!=1: return null
 	mesh.surface_set_material(0,inputs.material_for(key[3]))
+	return mesh
+
+static func merge_group(key: Array,groups: Dictionary,inputs: Inputs) -> Array:
+	var nodes: Array=groups[key]; var original_surfaces=surface_count(key,nodes)
+	if not original_surfaces: return [0,0,0,0]
+	var center: Vector3=key[1]
+	var mesh=prepared_plate(key,nodes)
+	if mesh: inputs.plates+=1
+	else: mesh=merged_mesh(key,nodes,inputs)
+	if not mesh: return [0,0,0,0]
+	var vertex_count=mesh.surface_get_array_index_len(0)
+	var sources=[]
+	for node in nodes: sources.append([weakref(node),node.transform])
 	var batch=MeshInstance3D.new(); batch.name="StaticShadowBatch"; batch.mesh=mesh; batch.position=center
 	batch.layers=key[2]; batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	batch.gi_mode=GeometryInstance3D.GI_MODE_DISABLED; batch.ignore_occlusion_culling=key[7]; batch.extra_cull_margin=key[8]
@@ -298,6 +367,7 @@ static func merge_group(key: Array,groups: Dictionary,inputs: Inputs) -> Array:
 
 static func complete(map: Node3D,totals: Array,start: int,inputs: Inputs) -> Dictionary:
 	var result={"sources":totals[0],"surfaces":totals[1],"triangles":totals[2],"batches":totals[3],"build_ms":(Time.get_ticks_usec()-start)/1000.0}
+	result.prepared_batches=inputs.plates
 	result.prepared_meshes=inputs.hits; result.box_sizes=inputs.boxes; result.surface_reads=inputs.reads
 	map.set_meta("static_shadow_batches",result)
 	return result

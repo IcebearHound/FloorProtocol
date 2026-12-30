@@ -45,9 +45,10 @@ func observe_draw():
 	var stage=entry_stage()
 	var counts=pipelines()
 	var elapsed=now-last_draw
-	var lighting=game.campaign.home_lighting
+	# Observing a menu frame must not load the lighting graph itself.
+	var lighting=game.campaign._home_lighting
 	var key="entry_light" if game.phase=="playing" else "room_lights"
-	var light_peak=lighting.warming and elapsed>measurements.get(key+"_peak_ms",-1)
+	var light_peak=lighting!=null and lighting.warming and elapsed>measurements.get(key+"_peak_ms",-1)
 	var slow=profile_entry and elapsed>=100 and (slow_draws.size()<8 or elapsed>slow_draws.back().elapsed_ms)
 	if elapsed>longest_draw or light_peak or slow:
 		var change={}
@@ -76,7 +77,7 @@ func observe_draw():
 			measurements.longest_frame=sample
 			measurements.longest_frame_ms=elapsed
 	previous_stage=stage; previous_pipelines=counts; capture_ms=0; entry_starts=0
-	if lighting.warming:
+	if lighting!=null and lighting.warming:
 		measurements[key+"_ms"]=measurements.get(key+"_ms",0)+elapsed
 		measurements[key+"_frames"]=measurements.get(key+"_frames",0)+1
 	last_draw=now
@@ -230,7 +231,7 @@ func run():
 	loader.progress.value_changed.connect(measure)
 	game.pointer=MenuPointer.new(); game.pointer.game=game
 	await process_frame
-	check(game.campaign._five_day==null and not game.campaign.active,"first menu frame does not construct the campaign")
+	check(game.campaign._five_day==null and game.campaign._home_lighting==null and not game.campaign.active,"first menu frame does not construct the campaign or lighting")
 	check(loader.preloading and not loader.foreground_claimed,"menu owns one background job")
 	var ticket=loader.generation
 	var button=game.menu_stage.buttons.get("new")
@@ -309,7 +310,7 @@ func enter(loader,ticket: int,at: int):
 	var heat_path=preload("res://scripts/campaign/thermal_preparation.gd").path()
 	while game.phase!="playing" or loader.busy or loader.preloading:
 		await process_frame
-		if not shared_visibility and is_instance_valid(loader.staging_view) and game.campaign.home_lighting.warming:
+		if not shared_visibility and is_instance_valid(loader.staging_view) and game.campaign._home_lighting!=null and game.campaign._home_lighting.warming:
 			var staging=loader.staging_view
 			shared_visibility=staging.find_world_3d()==root.find_world_3d() and staging.use_occlusion_culling==root.use_occlusion_culling
 		var media_read=loader.script_job!=null and loader.script_job.is_media_batch
@@ -383,6 +384,7 @@ func enter(loader,ticket: int,at: int):
 		var lighting=c.home_lighting
 		check(lighting.warmed_map_id==lighting.map_id and not lighting.entry_pending and not lighting.warming and lighting.warmup_draws==8,"all eight complete light views precede control")
 		check(measurements.get("shadow_batches",{}).get("prepared_meshes",0)>0,"the live shadow pass consumed the matching street's prepared geometry")
+		check(measurements.get("shadow_batches",{}).get("prepared_batches",0)>0,"the live shadow pass reused complete shadow batches from the street pages")
 		check(shared_visibility and measurements.get("first_visible_primitives",0)>0,"room warmup uses the player's world and occlusion setting before the first full-size view")
 		check(drawn>=3 and fades>=2 and span>=0 and protected and loader.panel.modulate.a==1.,"first full-size draw behind the desk, gradual reveal, ready for next load")
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")

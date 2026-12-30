@@ -270,7 +270,7 @@ static func facility(g,key: String) -> Dictionary:
 			elif not s.get("wing_relays",{}).get("relay_pump",false): status="先重启泵房旁路"
 		duration=3.0
 		if key=="campaign_manifest":
-			duration=preload("res://scripts/campaign/transfer_print.gd").EXPOSURE
+			duration=load("res://scripts/campaign/transfer_print.gd").EXPOSURE
 	elif key.begins_with("supply_"):
 		if s.get("searched",{}).has(key): return {}
 		duration=2.0

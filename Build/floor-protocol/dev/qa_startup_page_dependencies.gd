@@ -92,6 +92,9 @@ func queue_checks(failures: Array):
 		failures.append("Read-ahead crossed a scripted page or changed prop order")
 	index.geometry_prefix=0
 	if index.queue_geometry(props)!=props: failures.append("Scripted first page must wait for assembly")
+	index.geometry_tail=PackedInt32Array([1,3])
+	if index.queue_geometry(props)!=["model","b","d"] or not writer.scripted_pages.has_all([3,4]):
+		failures.append("Read-ahead must cross gaps without loading a scripted page")
 
 func page_checks(failures: Array):
 	var writer=preload("res://dev/startup_page_writer.gd")
@@ -99,6 +102,9 @@ func page_checks(failures: Array):
 	var a=piece(mesh,1.)
 	var b=piece(triangle(),2.)
 	var c=piece(mesh,3.)
+	var large=writer.SHARED_VERTICES_PER_PAGE/2+1
+	if writer.page_layout([piece(points(large),1.),piece(points(large),2.)]).size()!=2:
+		failures.append("Unique large primary meshes must share the same vertex budget")
 	var slots=writer.page_layout([a,b,c])
 	if slots.size()!=1 or slots[0]!=PackedInt32Array([0,2,1]):
 		failures.append("Only identical mesh references should be paged together")
@@ -148,6 +154,9 @@ func fitting_checks(patterns: Dictionary,failures: Array,renderer: String):
 	if not patterns.has_all(["linen","flats","counters"]) or patterns.flats.size()!=6 or patterns.counters.size()!=8:
 		failures.append("Missing residential meshes: "+renderer)
 		return
+	var dies=patterns.get("door_dies",{})
+	if not dies.has_all(["frame","hardware","lever",0,1,2]):
+		failures.append("Missing apartment door templates: "+renderer)
 	var entries=[patterns.linen]
 	for flat in patterns.flats.values():
 		for key in ["living","blinds","linen","fronts","kitchen","bath"]: entries.append(flat.get(key,{}))
@@ -161,8 +170,27 @@ func fitting_checks(patterns: Dictionary,failures: Array,renderer: String):
 			if mesh.surface_get_array_len(i)==0 or not mesh.surface_get_material(i) is StandardMaterial3D:
 				failures.append("Missing fitting surface or finish: "+renderer)
 
+func inventory_checks(failures: Array):
+	var offline=preload("res://scripts/campaign/offline_preparation.gd")
+	var path="res://scripts/campaign/apartment_tiling.gd"
+	var scene="res://scenes/safe07_intake.tscn"
+	var menu="res://scripts/startup.gd"
+	var before={path:[1,"same"],scene:[1,0],menu:[1,"card"]}
+	var current=before.duplicate(true)
+	current[path][0]=2
+	current[menu][1]="new_card"
+	if not offline.inputs_match(before,current): failures.append("Timestamp-only touch or boot card invalidated world data")
+	current[path]=[1,"other"]
+	if offline.inputs_match(before,current): failures.append("A changed builder with the same timestamp must invalidate the bake")
+	current[path]=before[path]
+	current[scene][0]=2
+	if offline.inputs_match(before,current): failures.append("An unstamped asset edit must invalidate the bake")
+	current.erase(scene)
+	if offline.inputs_match(before,current): failures.append("Missing dependency was accepted")
+
 func run():
 	var failures=[]; var count=0
+	inventory_checks(failures)
 	geometry_checks(failures)
 	sharing_checks(failures)
 	page_checks(failures)
@@ -173,7 +201,13 @@ func run():
 		fitting_checks(package.fitting_patterns,failures,renderer)
 		if package.geometry_prefix<0 or package.geometry_prefix>package.pages.size():
 			failures.append("Invalid geometry prefix: "+renderer)
-		for file in package.pages.slice(0,maxi(package.geometry_prefix,0)):
+		var previous=package.geometry_prefix
+		for number in package.geometry_tail:
+			if number<=previous or number>=package.pages.size():
+				failures.append("Unordered or invalid geometry tail: "+renderer)
+			previous=number
+		var ahead=package.queue_geometry([])
+		for file in ahead:
 			for dependency in ResourceLoader.get_dependencies(file):
 				var target=str(dependency).split("::")[-1]
 				if target.ends_with(".gd") and target!="res://scripts/campaign/neighborhood_package.gd":
