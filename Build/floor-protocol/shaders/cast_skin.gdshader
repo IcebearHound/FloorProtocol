@@ -129,9 +129,39 @@ void fragment() {
 		ROUGHNESS = mix(.37,.18,cap);
 		SPECULAR = mix(.26,.37,cap);
 	} else if (eye > .6) {
-		albedo = mix(vec3(.013,.004,.005),vec3(.39,.32,.255)*COLOR.g, smoothstep(.09,.69,max(-expression,speech.x)));
+		float opening = smoothstep(.09,.69,max(-expression,speech.x));
+		vec3 enamel = vec3(.39,.32,.255)*COLOR.g;
 		ROUGHNESS = .5;
 		SPECULAR = .1;
+		if (-VERTEX.z<2.8 && thirst==0.) {
+			// portrait.py bakes a curved upper arch with 8 mm incisors.
+			// The scalloped bottom edge is geometry. Roll the enamel back
+			// into the contacts without cutting black lines through it.
+			float x = UV2.x;
+			float pixel = max(.12,fwidth(x));
+			float detail = (1.-smoothstep(.95,2.8,-VERTEX.z))*(1.-smoothstep(.72,2.,pixel));
+			float along = fract((x+.14+.026*(UV2.y+70.))*.125)*2.-1.;
+			float margin = (1.-abs(along))*4.;
+			float contact = 1.-smoothstep(.0,.38+.62*pixel,margin);
+			float roll = 1.-smoothstep(.0,1.88,margin);
+			float lateral = smoothstep(7.3,9.,abs(x));
+			// Recover crown height from the baked occlusion, independent
+			// of the two sculpts' different lip seam heights.
+			float arc = 1.-.74*smoothstep(2.,16.,abs(x));
+			float tip = smoothstep(.57,.89,COLOR.g/arc);
+			vec3 ivory = mix(vec3(.49,.425,.351),vec3(.52,.486,.425),tip);
+			ivory *= COLOR.g*(1.-.11*lateral)*(1.-.23*roll-.33*contact);
+			enamel = mix(enamel,ivory,detail);
+			vec3 side = dFdx(VERTEX)*dFdx(x)+dFdy(VERTEX)*dFdy(x);
+			side -= NORMAL*dot(NORMAL,side);
+			// A soft shoulder catches the key light on each tooth, not
+			// on the whole dental strip at once.
+			side /= max(.0000001,length(side));
+			NORMAL = normalize(NORMAL+side*along*(.13+.31*roll)*detail);
+			ROUGHNESS += (.11*contact-.065*tip)*detail;
+			SPECULAR *= mix(1.,opening*(1.-.65*roll),detail);
+		}
+		albedo = mix(vec3(.013,.004,.005),enamel,opening);
 	} else if (eye > .38) {
 		albedo = vec3(.033,.018,.017);
 		ROUGHNESS = .67;
@@ -140,7 +170,8 @@ void fragment() {
 		// Extend the cheek to the temples, ears and neck. The folds
 		// already have occlusion; a second tint leaves a red seam.
 		float footprint = length(fwidth(UV2));
-		float micro = 1.-smoothstep(.94,4.7,footprint);
+		float portrait = 1.-smoothstep(1.6,3.65,-VERTEX.z);
+		float micro = (1.-smoothstep(.94,4.7,footprint))*portrait;
 		vec3 average = textureLod(plate, cheek.xy, 4.).rgb;
 		tone = mix(tone, average, .64);
 		if (micro>0. && COLOR.r<1.) {
@@ -151,17 +182,28 @@ void fragment() {
 			tone += clamp(pores-blur,vec3(-.092),vec3(.092)) * (.52*micro);
 		}
 		albedo = mix(tone, albedo, COLOR.r);
-		float grain_mask = 1.-smoothstep(.45,1.5,footprint);
-		albedo *= COLOR.g * (1. + .06*grain_mask*(grain(floor(UV2 * 1.6))-.5));
+		float grain_mask = (1.-smoothstep(.45,1.5,footprint))*portrait;
+		albedo *= COLOR.g;
 		albedo = mix(albedo, vec3(.018,.004,.007), min(1.,COLOR.a*1.7));
-		// Fine, directionally brushed brow texture over the original brows.
-		vec2 brow = vec2(abs(UV2.x)-32.,UV2.y-21.);
-		brow.y += .01*brow.x*brow.x;
-		float arch = 1. - smoothstep(.69,1.,length(brow/vec2(28.,10.)));
-		float pigment = 1.-smoothstep(.18,.64,albedo.r / max(tone.r,.03));
-		float strand = UV2.y*3.1 - abs(UV2.x)*(.72-brow.x*.032);
-		albedo *= 1.+.19*sin(strand+2.*grain(floor(UV2*vec2(.3,1.2))))*(1.-smoothstep(1.7,3.4,fwidth(strand)))*pigment*arch;
-		float roots = min(1.,eye * 3.4) * (.86+.28*grain_mask*(grain(floor(UV2*2.6))-.5));
+		float roots = min(1.,eye * 3.4)*.86;
+		if (portrait>0.) {
+			albedo *= 1. + .06*grain_mask*(grain(floor(UV2 * 1.6))-.5);
+			// Fine, directionally brushed brow texture over the original brows.
+			vec2 brow = vec2(abs(UV2.x)-32.,UV2.y-21.);
+			brow.y += .01*brow.x*brow.x;
+			float arch = 1. - smoothstep(.69,1.,length(brow/vec2(28.,10.)));
+			float pigment = 1.-smoothstep(.18,.64,albedo.r / max(tone.r,.03));
+			float strand = UV2.y*3.1 - abs(UV2.x)*(.72-brow.x*.032);
+			albedo *= 1.+.19*sin(strand+2.*grain(floor(UV2*vec2(.3,1.2))))*(1.-smoothstep(1.7,3.4,fwidth(strand)))*pigment*arch*portrait;
+		}
+		if (eye>0. && micro>0.) {
+			// Short tapered growth at the scalp boundary uses the same
+			// mask as the groom, including at the temples and part.
+			float comb = UV2.x+.37*UV2.y*sin(UV2.x*.025);
+			float fringe = sin(4.7*comb+.63*sin(1.67*comb));
+			float soft = roots*(1.-roots);
+			roots = clamp(roots+soft*(.68*fringe*grain_mask-.43*micro),0.,1.);
+		}
 		albedo = mix(albedo, root_tone.rgb*.5, roots);
 		// Shallow texture relief, in metres in view space. The highlights
 		// turn with the actual key light rather than with the portrait.
@@ -174,14 +216,43 @@ void fragment() {
 		float lid = 1.-smoothstep(.4,1.,length(socket/vec2(21.,10.)));
 		float blood = (.77*flush+.58*lid+.51*nose+.68*lip)*COLOR.r*(1.-COLOR.a);
 		albedo *= mix(vec3(1.),vec3(1.05,.963,.946),blood);
+		if (micro>0. && lip>0.) {
+			// Short vertical furrows fan out over the vermilion. Preserve
+			// the cavity and leave the actual seam and speech socket fixed.
+			float line = UV2.x*(1.+.009*(UV2.y+69.))+.31*sin(UV2.x*1.39);
+			float crease = smoothstep(.31,1.,sin(line*4.4));
+			float flesh = lip*grain_mask*COLOR.r*(1.-COLOR.a);
+			albedo *= 1.+(.042-.131*crease)*flesh;
+			float bounce = smoothstep(.11,.93,COLOR.a)*lip*micro;
+			albedo += vec3(.014,.002,.001)*bounce*(1.-smoothstep(-71.,-65.,UV2.y));
+		}
 		float T = max(nose,.52*(1.-smoothstep(23.,68.,abs(UV2.x)))*smoothstep(15.,37.,UV2.y));
+		float neck = 0.;
+		if (portrait>0. && UV2.y < -88.) {
+			// UV2 is the continuous sculpt in mm, not the projected face
+			// photograph. Carry the cheek into the shadow below the jaw.
+			neck = smoothstep(88.,123.,-UV2.y)*(1.-COLOR.r)*portrait;
+			float weather = smoothstep(.11,.24,root_tone.g);
+			float x = UV2.x-28.*clamp(UV2.x/36.,-1.,1.);
+			float fold = UV2.y+144.-.0014*x*x+.036*x+1.47*sin(.083*x);
+			float furrow = 1.-smoothstep(.0,1.56,abs(fold));
+			furrow += .64*(1.-smoothstep(.0,1.3,abs(fold+15.+.056*x)));
+			float ridge = 1.-smoothstep(.0,2.2,abs(fold-1.81));
+			float tendon = abs(x)-29.+.59*(UV2.y+141.);
+			float band = smoothstep(-14.,0.,tendon)*(1.-smoothstep(.0,17.,tendon));
+			float lift = (.064*ridge-.141*furrow)*(.29+.71*weather)*grain_mask;
+			float warmth = .12*smoothstep(.27,.78,COLOR.g);
+			albedo *= 1.+(vec3(1.,.94,.9)*warmth+lift+.098*band)*neck;
+		}
 		float relief = dot(albedo,vec3(.36,.52,.12));
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 slope = dx*dFdx(relief)/max(dot(dx,dx),0.00000001) + dy*dFdy(relief)/max(dot(dy,dy),0.00000001);
 		NORMAL = normalize(NORMAL - clamp(slope*.00048,vec3(-.12),vec3(.12)));
-		ROUGHNESS = .62 - .12*T - .123*lip - .052*lid + .09*roots;
-		SPECULAR = .29 + .055*T + .075*lip - .07*roots;
+		// Rim light belongs on the moist lip, not the dark inner fold.
+		float surface_lip = lip*(1.-COLOR.a);
+		ROUGHNESS = .62 - .12*T - .123*surface_lip - .052*lid + .09*roots + .058*neck;
+		SPECULAR = (.29 + .055*T + .075*surface_lip - .07*roots - .055*neck)*(1.-.86*COLOR.a);
 	}
 	if (thirst > 0.0) {
 		if (eye > .8) {
