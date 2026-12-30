@@ -90,6 +90,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Hunt=preload("res://scripts/campaign/door_hunt.gd")
 const Actor=preload("res://scripts/campaign/five_day_actor.gd")
+const VisitingClothes=preload("res://scripts/campaign/visiting_clothes.gd")
 const Assets=preload("res://scripts/campaign/five_day_assets.gd")
 const BINDINGS={"router":"five_router","visitor":"visitor","home_door":"home_door","phone":"phone","parcel_desk":"parcel_desk","aunt_junction":"five_aunt","aunt_threshold":"door_302","parcel_shelf":"five_parcel_shelf","side_window":"five_side_window","phone_shop":"phone","phone_map":"phone","shop":"shop","shop_window":"five_shop_window","shop_register":"five_shop_register","pantry":"pantry","kitchen_charge":"five_kitchen_charge","bed":"bed","camera_entry":"camera_entry","camera_backyard":"camera_backyard"}
 var c
@@ -1493,6 +1494,8 @@ func actor_node(key: String,state: Dictionary) -> CharacterBody3D:
 		var retreat=camp.Retreat
 		var runner=retreat.STREET[retreat.index(key)] if key.begins_with(retreat.PREFIX) else {}
 		var actor=Actor.new(); actor.name="Story_"+key; root.add_child(actor); actor.build_resident(state.skin,runner)
+		if group_visit.owns_actor(key): VisitingClothes.silhouette(actor.avatar,VisitingClothes.PORCH)
+		elif intrusion.owns_actor(key): VisitingClothes.silhouette(actor.avatar,VisitingClothes.LANDING)
 		if Space.active(c): actor.precise_steps=true; actor.max_step=.36
 		actor.position=Vector3(state.position[0],state.position[1],state.position[2]); actors[key]=actor
 		actor.rotation.y=float(state.yaw)

@@ -61,15 +61,52 @@ func verify(body: MeshInstance3D,kit: MeshInstance3D,role: String):
 				count+=1 if coord.x>0. else -1
 		expect(count>110 if role=="returning" else count< -110,"brooch is on the intended side: "+role)
 
+func resident(skin: String):
+	var actor=Staff.new()
+	root.add_child(actor)
+	actor.set_meta("visitor_tell",true)
+	actor.build(false,3,skin)
+	if not graphics: actor.install_detail(true)
+	actor.set_process(false)
+	return actor
+
+func joint(actor,part: String) -> Transform3D:
+	var rig: Skeleton3D=actor.skeleton
+	return Staff.Motion.local_transform(rig,actor)*rig.get_bone_global_pose(rig.find_bone("mixamorig_"+part))
+
+# Left to right: same skin and idle frame, original / fourth day / fifth day.
+func compare(actor):
+	var original=resident(actor.appearance)
+	var porch=resident(actor.appearance)
+	original.position.x=-.8
+	actor.position.x=.8
+	Kit.silhouette(porch,Kit.PORCH)
+	for model in [original,porch,actor]:
+		model.animation.play("motion/idle",0.)
+		model.animation.seek(.17,true)
+		model.animation.pause()
+	var part="Head" if actor.appearance==Kit.RESIDENTS[0] else "LeftHand"
+	var reference=joint(original,part)
+	var first=joint(porch,part).origin-reference.origin
+	var last=joint(actor,part)
+	var shift=last.origin-reference.origin
+	expect(first.length()>.035 and first.length()<shift.length(),part+" develops across visits")
+	if part=="Head":
+		expect(shift.x>.035 and shift.y>.055 and last.basis.is_equal_approx(reference.basis),"neck slips sideways without turning the face")
+	else:
+		expect(shift.y<-.065 and last.basis.y.length()>reference.basis.y.length()*1.2,"one low wrist and long palm")
+	for fixed in ["RightHand","LeftFoot","RightFoot"]:
+		expect(joint(original,fixed).is_equal_approx(joint(actor,fixed)),part+" preserves "+fixed)
+	Kit.imitation(actor)
+	expect(last.is_equal_approx(joint(actor,part)) and reference.is_equal_approx(joint(original,part)),part+" refit neither stacks nor changes the original")
+	await photo("copies-"+part,Vector3(0,1.32,2.65),Vector3(0,1.14,0))
+	original.free()
+	porch.free()
+
 func run():
 	if graphics: camera_rig()
 	for row in [["07",[Kit.VEST]],["29_Female",[Kit.FIRST,Kit.RETURN]],["24_Female_Doctor",[Kit.FOB]],["23_Female_Doctor",[Kit.LISTENER]]]:
-		var actor=Staff.new()
-		root.add_child(actor)
-		actor.set_meta("visitor_tell",true)
-		actor.build(false,3,"cast/psx/Character_"+row[0])
-		if not graphics: actor.install_detail(true)
-		actor.set_process(false)
+		var actor=resident("cast/psx/Character_"+row[0])
 		var face=actor.detailed_face
 		var first=face.mesh
 		expect(not face.has_node("Trade"),"no clue on a regular "+row[0])
@@ -92,6 +129,7 @@ func run():
 			expect(face.get_node("Trade").mesh.resource_path==Kit.FOB,"a real nurse keeps the watch, not two bells")
 		else:
 			expect(face.get_node("Trade").mesh.resource_path==row[1].back(),"recognisable when copied: "+row[0])
+		if actor.appearance in [Kit.RESIDENTS[0],Kit.RESIDENTS[1]]: await compare(actor)
 		actor.free()
 	print("TRADE_RESULT failures=",failures)
 	quit(1 if failures else 0)
