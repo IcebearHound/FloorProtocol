@@ -139,12 +139,13 @@ func mount(w):
 	add_child(clouds)
 	asphalt=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
-	plane.size=Vector2(770.,10.8)
+	plane.size=Vector2(770.,2.*Procession.HALF_ROAD)
 	plane.subdivide_depth=12
 	plane.subdivide_width=511
 	asphalt.mesh=plane
 	asphalt.position=Vector3.UP*Procession.HEIGHT
 	mirror.shader=Slick
+	mirror.set_shader_parameter("profile",Procession.PROFILE)
 	mirror.set_shader_parameter("road",Tarmac)
 	asphalt.material_override=mirror
 	asphalt.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -5,6 +5,7 @@ render_mode cull_disabled, unshaded, shadows_disabled, fog_disabled;
 // Work in forecourt metres for the moving cars and in belt metres for
 // the paint, patches and wheel tracks travelling under them.
 uniform vec3 flood;
+uniform vec3 profile; // flat length, curvature, geometric grain
 uniform float crest;
 uniform float surge;
 uniform vec4 head_0;
@@ -21,8 +22,10 @@ void vertex() {
 	heave=sin(tile.x*2.04+tile.y-flood.x*1.32)+.47*sin(tile.y*4.97+flood.x*2.3);
 	// The two ends curl into the sky; the road is still continuous
 	// beneath the tyres. Mirror the same deformation under the water.
-	float bend=max(abs(tile.x)-14.,0.);
-	VERTEX.y+=heave*.018+.00118*bend*bend;
+	// The moving streaks use full heave below. Only the shallow grain
+	// displaces the contact surface (at most 1.47 times profile.z).
+	float bend=max(abs(tile.x)-profile.x,0.);
+	VERTEX.y+=heave*profile.z+profile.y*bend*bend;
 }
 
 // A cold underbody shadow and a pair of warm beams. Position and heading

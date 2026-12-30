@@ -1,13 +1,14 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
 
-// R: mouth cue, G: range, B: individual gait, A: side of the waterline.
+// R: mouth cue, G: range, B: individual gait, A: side and footing.
 // One vertex clock keeps thousands of actual car bodies in time with the
 // eight directional stems. Geometry, not alpha, reveals each silhouette.
 uniform sampler2D car_atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool factory=false;
 uniform mat4 fit;
 uniform vec3 axle;
+uniform vec3 grade; // highway origin X, flat length and curvature
 varying flat float channel;
 uniform float elapsed;
 uniform float presence;
@@ -54,7 +55,7 @@ void vertex() {
 	float breath=.5+.5*sin(phase*6.283+max(0.,age)*(1.38+1.13*phase));
 	float focus=surge+.44*repeat_call;
 	paint=COLOR.rgb;
-	sheet=vec3(km,show,INSTANCE_CUSTOM.a);
+	sheet=vec3(km,show,step(.5,INSTANCE_CUSTOM.a));
 	flicker=vec3(bulb,focus,breath);
 	// Stretch each lamp just enough to keep its two filaments visible at
 	// the horizon. The wheelbase never grows with the viewer's distance.
@@ -70,7 +71,17 @@ void vertex() {
 		NORMAL.x=-NORMAL.x;
 	}
 	VERTEX.xz*=show;
-	VERTEX.y=VERTEX.y*show+(1.-show)*(-1.13-.23*phase)+.045*wave+.34*surge;
+	// The inner alpha pair (.25/.75) straddles asphalt. Keep the
+	// original leap, then put each sole on the same longitudinal curve
+	// as the road. Off the shoulder, both the drift and bob continue.
+	float lift=0.;
+	if (abs(INSTANCE_CUSTOM.a-.5)<.375) {
+		wave*=1.-smoothstep(.21,.52,age);
+		float x=MODEL_MATRIX[3].x-grade.x+MODEL_MATRIX[0].x*VERTEX.x+MODEL_MATRIX[2].x*VERTEX.z;
+		float bend=max(abs(x)-grade.y,0.);
+		lift=grade.z*bend*bend;
+	}
+	VERTEX.y=VERTEX.y*show+(1.-show)*(-1.13-.23*phase)+.045*wave+.34*surge-lift;
 }
 
 // A pressed steel wheel: bright rolled lip, twelve recessed vents,

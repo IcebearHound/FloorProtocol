@@ -116,7 +116,7 @@ func casting(level: int) -> ArrayMesh:
 			if level==0:
 				# At the horizon a single dark patch under each shoulder
 				# keeps the tyres separate from the bright grille.
-				var foot=Vector3(side*.756,.16,end*1.29)
+				var foot=Vector3(side*.756,.147,end*1.29)
 				var depth=Vector3.BACK*.24
 				var rise=Vector3.UP*.147
 				panel(foot-depth-rise,foot-depth+rise,foot+depth+rise,foot+depth-rise,flank,RUBBER)

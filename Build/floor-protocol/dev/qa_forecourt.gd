@@ -199,6 +199,55 @@ func inspect_flank(stage,age: float):
 			p.apply_mouse_look(Vector2(wrapf(p.yaw-road_gaze.x,-PI,PI),p.pitch-road_gaze.y)/(game.sensitivity*p.study.scale))
 			road_gaze=Vector2.INF
 
+# Evaluate both edges of each fitted tread in the two near rings. The
+# road is sampled at PlaneMesh columns, not the smooth curve between them.
+# Bound the displacement over every ripple phase after the last rebound.
+func measure_seating(stage,badges):
+	var field=badges.multimesh
+	var shell=stage.procession.get_node("NearFleet").multimesh
+	var plane=stage.asphalt.mesh
+	var half_width=plane.size.y*.5
+	var pitch=plane.size.x/(plane.subdivide_width+1)
+	var profile=stage.mirror.get_shader_parameter("profile")
+	var grade=badges.material_override.get_shader_parameter("grade")
+	var stamp=badges.material_override.get_shader_parameter("elapsed")
+	var road_offset=badges.global_position.x-stage.asphalt.global_position.x
+	var grade_offset=badges.global_position.x-grade.x
+	var toes=PackedVector3Array()
+	var wheels={}
+	for v in field.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if absf(v.y)>.00001 or absf(v.z)<1. or absf(v.x)<.5: continue
+		if not toes.has(v): toes.append(v)
+		wheels[Vector2(signf(v.x),signf(v.z))]=true
+	if not check(wheels.size()==4,"four tread contacts on the actual near casting"): return
+	var low=INF; var high=-INF
+	var tested=0
+	var floating=0
+	var stable=true
+	for i in field.instance_count:
+		var frame=field.get_instance_transform(i)
+		var cue=field.get_instance_custom_data(i)
+		var seated=absf(cue.a-.5)<.375
+		if not seated: floating+=1
+		if not frame.is_equal_approx(shell.get_instance_transform(i)) or not cue.is_equal_approx(shell.get_instance_custom_data(i)): stable=false
+		for toe in toes:
+			var foot=frame*(toe if cue.a>.5 else Vector3(-toe.x,toe.y,toe.z))
+			if absf(foot.z)>half_width: continue
+			if not seated or stamp-cue.r*10.<.52: stable=false
+			var x=absf(foot.x+road_offset)
+			var col=floorf(x/pitch)*pitch
+			var u=maxf(0.,col-profile.x)
+			var v=maxf(0.,col+pitch-profile.x)
+			var bed=stage.asphalt.position.y+profile.y*lerpf(u*u,v*v,(x-col)/pitch)
+			var bend=maxf(0.,absf(foot.x+grade_offset)-grade.y)
+			var gap=bed-absf(foot.y)-grade.z*bend*bend
+			low=minf(low,gap-1.47*profile.z)
+			high=maxf(high,gap+1.47*profile.z)
+			tested+=1
+	print("FORECOURT_SEAT tread_samples=",tested," width=",half_width*2.," min_mm=",low*1000.," max_mm=",high*1000.," floating=",floating)
+	check(stable and tested>0 and floating>0 and low>=0. and high<.002,
+		"settled near tyres on both sides of the water clear asphalt by less than 2 mm; outer cars remain afloat")
+
 func observe_road():
 	var f=c.public.five_day
 	if f.event!="D2-03" or not f.world.fuel.has("road"): return
@@ -225,6 +274,7 @@ func observe_road():
 			func(batch):return batch.multimesh.visible_instance_count==batch.multimesh.instance_count),
 			"all 24 rings and reflections on the eight-voice clock, at most four batches")
 		snap("fuel-rings24")
+		measure_seating(stage,badges)
 	# Actual display intervals include the frame cap. Omit readback and
 	# encoding windows, not slow frames in the live animation.
 	if road_captures>0 or stage.wrap.visible:

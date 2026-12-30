@@ -7,6 +7,13 @@ const RINGS=24
 const SECTORS=8
 const DURATION=8.36
 const HEIGHT=3.69
+const HALF_ROAD=5.4
+# Flat run, rise per squared metre, physical ripple amplitude. The wet
+# surface still carries the full optical wave (oil_highway.gdshader).
+const PROFILE=Vector3(14.,.00118,.00025)
+# Allow 0.3675 mm both ways for grain and up to 0.668 mm above
+# the curve for the actual 770 / 512 m linear mesh spans.
+const SEAT=.0007
 const WIDTH=6.4
 const HORIZON=400.
 var skin=ShaderMaterial.new()
@@ -31,13 +38,15 @@ static func bearing(n: int,i: int) -> Vector3:
 	return Vector3(cos(angle),0.,sin(angle))
 
 static func altitude(r: float) -> float:
-	var far=maxf(r-14.,0.)
-	return HEIGHT+.00118*far*far
+	var far=maxf(r-PROFILE.x,0.)
+	return HEIGHT+PROFILE.y*far*far
 
 # The 24 rings have fixed physical radii. Budget the pair of images
 # together: 44 foreground, 288 intermediate, 4464 distant silhouettes.
 func prepare(saloon: Node3D):
 	skin.shader=Film
+	var grade=Vector3(global_position.x,PROFILE.x,PROFILE.y)
+	skin.set_shader_parameter("grade",grade)
 	skin.set_shader_parameter("car_atlas",Stamp.Print.BAYS)
 	if saloon:
 		# Reuse only the one-surface proxy. No doors, body instances or
@@ -46,6 +55,7 @@ func prepare(saloon: Node3D):
 		var distant=saloon.get_node("Distant")
 		proxy_skin=ShaderMaterial.new()
 		proxy_skin.shader=Film
+		proxy_skin.set_shader_parameter("grade",grade)
 		proxy_skin.set_shader_parameter("factory",true)
 		proxy_skin.set_shader_parameter("car_atlas",distant.get_active_material(0).get_shader_parameter("atlas"))
 		proxy_skin.set_shader_parameter("fit",saloon.transform*distant.transform)
@@ -81,13 +91,18 @@ func batch(first: int,last: int,mesh: Mesh,key: String,coat: ShaderMaterial):
 			var radial=bearing(n,i)
 			var seed=fposmod(n*.381+i*.718,1.)
 			var aim=Basis(Vector3.UP,atan2(-radial.x,-radial.z)+(seed-.5)*.43)
-			var incline=atan2(altitude(r)-HEIGHT,r)
+			# Project the whole yawed footprint: a wheel can still be on
+			# the shoulder when the centre is beyond the ragged road edge.
+			var reach=.92*absf(aim.x.z)+2.2*absf(aim.z.z)
+			var seated=absf(radial.z*r)<=HALF_ROAD+reach
+			var incline=0. if seated else atan2(altitude(r)-HEIGHT,r)
+			var raised=HEIGHT-SEAT if seated else altitude(r)+(.32+.004*r)*sin(i*4.1+n*.73)
 			for sign_y in [1.,-1.]:
-				var raised=altitude(r)+(.32+.004*r)*sin(i*4.1+n*.73)
 				var yaw=aim*Basis(Vector3.RIGHT,incline*sign_y)*Basis(Vector3.BACK,PI if sign_y>0 else 0.)
 				var at=radial*r+Vector3.UP*raised*sign_y
 				field.set_instance_transform(index,Transform3D(yaw,at))
-				field.set_instance_custom_data(index,Color(arrival(n,i)/10.,r/HORIZON,seed,1. if sign_y>0 else 0.))
+				var side=.5+sign_y*(.25 if seated else .5)
+				field.set_instance_custom_data(index,Color(arrival(n,i)/10.,r/HORIZON,seed,side))
 				index+=1
 	field.visible_instance_count=0
 	var fleet=MultiMeshInstance3D.new()
