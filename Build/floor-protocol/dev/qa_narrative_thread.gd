@@ -213,6 +213,46 @@ func fifth_day_traces():
 	f.done.dress=true
 	check("图示卡" in leaf(m.data,"D5-07").body,"no invented nursing lesson after dressing")
 
+func dawn_route():
+	const Brief=preload("res://scripts/campaign/field_brief.gd")
+	const Checks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
+	var m=fresh(); var f=m.data.five_day
+	f.history=["D5-03","D5-05"]
+	m.data.evidence.five_plate={}
+	Rules.enter(m,"E-01")
+	check(Rules.procedural_history({"speaker":"清晨地下出发","text":"复听清晨启动批次、区段与当次问答"}),"the old radio heading remains an activity, not speech")
+	var trip={"route":{"gate_secured":false},"live":{"1":"patient","2":"partner"}}
+	f.world.evacuation=trip
+	trip.sources=Checks.create({"model":m,"game":{"players":[1,2]},"member_tokens":{1:"patient",2:"partner"}})
+	play(m,["radio"])
+	var copy=m.data.evidence.five_dawn_broadcast.text
+	check(f.codes.section in copy and f.codes.answer in copy and trip.sources.radio.carriage in copy,"the transcribed pass includes section, challenge and carriage")
+	f.done.merge({"observe":true,"open":true})
+	var before=Pages.live_key(f,"")
+	check("影子" not in leaf(m.data,"E-01").body and "过闸" in Rules.objective(m.data),"do not start watching before everyone crosses")
+	trip.route.gate_secured=true
+	check(Pages.live_key(f,"")!=before and "停步" in Brief.story(f)[0] and "回头" in Rules.objective(m.data),"the gate closing changes the prompt before the next receipt")
+	f.done.steps=true
+	check("影子" in leaf(m.data,"E-01").body,"footprints only after looking back")
+	f.done.sign=true
+	var pair=leaf(m.data,"E-01").thread
+	check_thread(pair)
+	check(pair.back=="D5-03" and pair.second[1]==f.codes.section,"the switch refers back to the actual rubbing")
+	var badge=Checks.content("five_evac_receiver",trip,f)
+	var wall=Checks.content("five_evac_entrance",trip,f)
+	check("06:30" in badge and f.codes.section not in badge and f.codes.section in wall,"the first desk receipt cannot double as a check of the wall")
+	trip.sources.callback.registry.departed=true
+	check("2 / 2" in Checks.content("five_evac_phone",trip,f),"former registrants do not inflate the live party")
+	trip.sources.callback.registry.erase("partner")
+	check(Checks.registered_here(trip)==1 and not Checks.mismatch("answer",trip,f,trip.live.values()).is_empty(),"an old name cannot substitute for a present unregistered member")
+	Rules.enter(m,"E-02")
+	f.done={"batch":true,"route":true}
+	trip.line={"invited":false,"dial_at":0.}
+	m.data.total_time=2.
+	check("补登记" in Rules.objective(m.data),"invite only missing people to the handset")
+	trip.sources.callback.registry.partner=true
+	check("确认回电" in Rules.objective(m.data),"no extra registration once the live group is complete")
+
 func station_handoff():
 	const Brief=preload("res://scripts/campaign/field_brief.gd")
 	var m=fresh()
@@ -223,6 +263,7 @@ func station_handoff():
 	f.done.merge({"answer":true,"terminal":true,"train":true})
 	var early=Brief.story(f)
 	check("医务岗" in early[0] and "门还锁着" not in early[1],"the unlocked plunger does not supply the medical record")
+	check("掌印还" not in leaf(m.data,"E-02").body,"an untouched print disappears on release")
 	f.done.erase("train")
 	f.done.medical=true
 	f.world.evacuation={}
@@ -230,12 +271,63 @@ func station_handoff():
 	f.world.evacuation.knock_at=32.
 	check("按了一次" in Brief.story(f)[1],"the print answered only after a wrong touch")
 	f.done.train=true
+	check("掌印还" in leaf(m.data,"E-02").body,"the print stays only when the wrong switch was pressed")
 	f.done.board=true
 	check("等那张卡" in leaf(m.data,"E-02").body,"the nurse still holds the card")
 	f.world.evacuation.card_return={"returned":true}
 	check("传到" in leaf(m.data,"E-02").body,"the card changes hands aboard")
 	f.history.append("E-02")
 	check("下车" in leaf(m.data,"E-02").body and "登记" not in leaf(m.data,"E-02").body,"the reception desk comes after the blue gate")
+
+func ticket_and_card():
+	const Brief=preload("res://scripts/campaign/field_brief.gd")
+	const Checks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
+	const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
+	var m=fresh(); var f=m.data.five_day
+	f.history=["D4-02","D5-07","E-01"]
+	Rules.enter(m,"E-02")
+	f.injury={"token":"patient","time":32,"part":"前臂","treated":true}
+	m.data.evidence.merge({"ferry_return":{},"five_injury_record":{},"morning_stub":{}})
+	f.done={"batch":true,"route":true}
+	var trip={"line":{"invited":true,"dial_at":-1.}}
+	f.world.evacuation=trip
+	check("他说他上车" in Brief.story(f)[1] and "回拨" in Rules.objective(m.data),"a claim is not a callback")
+	trip.line={"invited":false,"returned":true,"dial_at":-1.}
+	var torn=leaf(m.data,"E-02")
+	check(torn.returned and torn.thread.back=="D4-02" and "踮起来" in torn.body,"the returned fare is recognized at the desk")
+	check_thread(torn.thread)
+	f.done.merge({"answer":true,"terminal":true,"medical":true,"train":true,"board":true})
+	trip.medical=f.injury.duplicate()
+	trip.card_return={"token":"patient","from":"partner","returned":true}
+	trip.ride_seconds=6.
+	var patient=leaf(m.data,"E-02","patient")
+	check(patient.returned and patient.thread.back=="D5-07" and "00:32" in patient.thread.first[1] and "传到" in patient.body,"the card reaches its owner without losing the stub")
+	check_thread(patient.thread)
+	check("递到同伴" in leaf(m.data,"E-02","partner").body,"the actual donor remembers handing over the card")
+	trip.card_return.from="medic"
+	check("护士" in leaf(m.data,"E-02","patient").body,"a solo traveller receives the same card from the medic")
+	check(Rules.guide_station(f,Rules.find_task(m.data,"arrive")).is_empty() and "下车" not in Rules.objective(m.data),"no route to the departed platform or premature invitation to get off")
+	trip.watch={"gone":-1.}
+	check("咔嚓" not in leaf(m.data,"E-02").body,"a torn ticket is not proof of seeing the conductor")
+	trip.watch.gone=18.
+	trip.ride_seconds=35.
+	check("咔嚓" in leaf(m.data,"E-02").body and "站名" in Rules.objective(m.data),"the passenger encounter ends before the stop decision")
+	f.history.append("E-02")
+	trip.arrived=true
+	check("下车" in leaf(m.data,"E-02").body,"keeping the stub cannot mask arrival")
+	m.data.stage="complete"
+	m.data.outcome="列车驶向南出口。"
+	m.data.facility_closeout={"transfer_aboard":1}
+	var note=Checks.departure_story(m.data)
+	check("00:32" in note and Closeout.present(m.data).keepsake=="stub","the last train preserves both the original injury minute and breakfast")
+	f.world.medical_care={"outside_voice":true}
+	note=Checks.departure_story(JSON.parse_string(JSON.stringify(m.data)))
+	check("门外" in note and "林护士" in note and printed(note.get_slice("\n\n",1)) and m.data.outcome=="列车驶向南出口。","continue echoes only the heard voice without rewriting the result")
+	trip.card_return.token="other"
+	check(Checks.departure_story(m.data)==m.data.outcome,"another patient's record cannot supply the ending")
+	trip.card_return.token="patient"
+	m.data.facility_closeout={}
+	check(Checks.departure_story(m.data)==m.data.outcome,"the first evacuation cannot establish the last passenger")
 
 func press_key(book,code):
 	var tap=InputEventKey.new(); tap.keycode=code; tap.pressed=true
@@ -318,7 +410,9 @@ func run():
 	paper_trail()
 	paired_witnesses()
 	fifth_day_traces()
+	dawn_route()
 	station_handoff()
+	ticket_and_card()
 	walkthrough()
 	await notebook()
 	print("NARRATIVE_THREAD ",checks," checks; ",failures.size()," failures")

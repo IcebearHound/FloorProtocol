@@ -11,6 +11,7 @@ const SkillCheck=preload("res://scripts/campaign/five_day_skill_check.gd")
 const Rite=preload("res://scripts/campaign/seventh_rite.gd")
 const Watch=preload("res://scripts/campaign/camera_watch_relay.gd")
 const Forecourt=preload("res://scripts/campaign/forecourt_shift.gd")
+const EvacChecks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
 const CATALOG="res://data/five_day_events.json"
 const FIRST_KNOCK={1:"D1-01",2:"D2-01",3:"D3-01",4:"D4-01"}
 const OTHER_EXITS=["garden_door_left","garden_door_right","garage_front","garage_rear"]
@@ -30,6 +31,7 @@ const LEGACY_TASK_HISTORY={
 	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
 	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
 	"把人照顾好":["稳定处理与包扎，允许中断","确认最低生存条件，全队交替休息至黎明"],
+	"清晨地下出发":["复听清晨启动批次、区段与当次问答"],
 	"再确认一次":["实地观察实际列车及车厢，与终端比对","列车驶向SAFE-07，进入第二幕登记"]
 }
 static var _events: Dictionary={}
@@ -390,19 +392,19 @@ const ACTION_WORDS={
 	"D5-07/rest":"靠墙歇到天亮",
 	"D5-07/comfort":"喝水或坐稳，缓一口气",
 	"D5-07/dress":"稳住手臂，包扎伤口",
-	"E-01/radio":"听清批次和口令，核对抄件上的段号",
+	"E-01/radio":"听清批次和口令，再看抄件上的段号",
 	"E-01/observe":"在活地板旁检查双闸",
 	"E-01/open":"打开地铁闸",
 	"E-01/steps":"停下，回头看闸后",
 	"E-01/sign":"按下拓印上的段号",
 	"E-01/bridge":"传过重物，扶伤者过桥",
 	"E-02/batch":"在黄线后向接应员报到",
-	"E-02/answer":"挂断来电，回拨社区",
+	"E-02/answer":"去左桌听来电，用通讯录回拨社区",
 	"E-02/terminal":"到右侧终端接通引导灯",
 	"E-02/route":"向接应员出示检修图",
 	"E-02/medical":"交伤情卡，一起点名",
 	"E-02/train":"放走异常车，按接应车上没有掌印的开门键",
-	"E-02/arrive":"凭票下车，全员通过蓝灯闸",
+	"E-02/arrive":"核对票上的站名和灯，再下车过蓝灯闸",
 	"E-02/board":"带上工具箱，全员登车"
 }
 
@@ -501,8 +503,8 @@ const RESULTS={
 	"D5-07/dress":"血没再渗出来","D5-07/record":"伤情卡已填好","D5-07/power_light":"灯亮了。门外监控已断电",
 	"D5-07/power_camera":"监控有电了。床边只剩手电","D5-07/comfort":"好些了","D5-07/rest":"天亮了",
 	"E-01/radio":"记下了通行信息","E-01/observe":"双闸落锁","E-01/open":"地铁侧已放行",
-	"E-01/steps":"它没跟过来","E-01/sign":"段号对上了","E-01/bridge":"过桥了",
-	"E-02/batch":"接应员认出了你的批次","E-02/route":"接应员接通了社区电话","E-02/answer":"社区确认了人数",
+	"E-01/steps":"脚步声停在闸后","E-01/sign":"段号对上了","E-01/bridge":"人和工具箱都过桥了",
+	"E-02/batch":"接应牌和清晨批次一致","E-02/route":"段号对上了，左桌的电话响了","E-02/answer":"回拨社区，口令和人数都对上了",
 	"E-02/terminal":"07 号门已通电","E-02/medical":"护士收下了伤情卡","E-02/train":"开门键已解锁",
 	"E-02/board":"全员到齐","E-02/arrive":"抵达 SAFE-07"
 }
@@ -601,6 +603,25 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		if holder==0 or (peer>0 and holder!=peer): return "先回家，关好前门"
 		return "带包裹回家，关好前门"
 	if data.five_day.event=="D5-05" and task.id=="radio": return "核对独立电池收音机的频道与报时"
+	if data.five_day.event=="E-01" and task.id=="steps":
+		var route=data.five_day.get("world",{}).get("evacuation",{}).get("route",{})
+		if not route.get("gate_secured",false): return "带上工具箱过闸，等铁闸落锁"
+	if data.five_day.event=="E-02":
+		var trip=data.five_day.get("world",{}).get("evacuation",{})
+		if task.id=="answer" and not trip.is_empty():
+			var phase=preload("res://scripts/campaign/yellow_line_call.gd").phase(data.five_day,float(data.get("total_time",0)))
+			match phase:
+				"accepted","returned": return "挂断来电，用通讯录原号码回拨社区"
+				"redial": return "等社区接听，对照清晨的口令"
+				"reply":
+					if trip.has("sources") and EvacChecks.registered_here(trip)<trip.get("live",{}).size():
+						return "让没登记的同伴到左桌补登记"
+					return "核对口令和在场人数，确认回电"
+		if task.id=="arrive":
+			if not trip.get("waiting",[]).is_empty(): return "等已登车的同伴重连"
+			if not trip.get("junction",{}).get("film",{}).is_empty(): return "全员已过闸，等待接应"
+			if float(trip.get("ride_seconds",0))<preload("res://scripts/campaign/five_day_train_departure.gd").DURATION:
+				return "坐稳，收好伤情卡，等车停靠" if trip.get("card_return",{}).get("returned",false) else "坐稳，等伤情卡传回来"
 	if data.five_day.event=="D1-01":
 		match task.id:
 			"admit": return "核对尾号，再给周师傅开门"
@@ -640,6 +661,9 @@ static func guide_station(f: Dictionary,task: Dictionary) -> String:
 	# These stations identify the physical target of the live link, not
 	# a safe place for the player to stand during the fourth night.
 	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
+	# Stops have their own ticket and gate. Do not pin the empty platform
+	# where the train stood at boarding.
+	if f.event=="E-02" and task.get("id","")=="arrive": return ""
 	if f.event=="D5-05":
 		# A pin set before the bulletin must not keep leading the crew
 		# towards the platform. The actual devices still allow replays.
@@ -1266,9 +1290,15 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D5-06/latch": f.branches.hatch_fixed=true
 		"D5-07/dress": f.injury.treated=true; items.medical_kit=false
 		"D5-07/record": items.medical_record=true; evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d，前臂咬伤，已使用密封用品包扎；交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
-		"E-01/radio": evidence(model,"dawn_broadcast","电池收音机正式频道","06:00，第"+f.codes.batch+"批。识别信息："+f.codes.answer+"。抄件上的维护段："+f.codes.section+"。黄线后先核验，再上开往 SAFE-07 的列车。")
+		"E-01/radio":
+			var trip=f.get("world",{}).get("evacuation",{})
+			var note="06:00，第"+f.codes.batch+"批。识别信息："+f.codes.answer+"。抄件上的维护段："+f.codes.section+"。黄线后先核验，再上开往 SAFE-07 的列车。"
+			if trip.get("sources",{}).has("radio"): note=EvacChecks.content("pipe",trip,f)
+			evidence(model,"dawn_broadcast","电池收音机正式频道",note)
 		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","07 号门。接应车里不该有人、积水或红灯笼。按没有掌印的开门键。")
-		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","开关压了下去。手印还留在另一边的玻璃上。")
+		"E-02/train":
+			var answered=f.get("world",{}).get("evacuation",{}).has("knock_at")
+			evidence(model,"train_observed","实际车厢与站台现场","换了另一侧，开门键才亮。那枚掌印还贴在玻璃上。" if answered else "车厢里是空的。按下没有掌印的开门键，灯转绿了。")
 	return effects
 
 static func owns_flashlight(data: Dictionary,who: Dictionary) -> bool:

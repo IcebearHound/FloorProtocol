@@ -58,9 +58,8 @@ func refresh():
 		c.close_panel()
 		return
 	var cb=s.sources.callback
-	var members=s.get("live",{}).values()
-	total=members.size()
-	counted=members.filter(func(token): return cb.registry.get(token,false)).size()
+	total=s.get("live",{}).size()
+	counted=reader.e.Checks.registered_here(s)
 	number_ok=cb.answer==s.sources.radio.answer and cb.answer==f.codes.answer
 	reply=cb.answer
 	seconds=call.elapsed(f,now)

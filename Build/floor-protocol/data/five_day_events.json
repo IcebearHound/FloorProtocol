@@ -2707,7 +2707,7 @@
         {
           "id": "radio",
           "station": "portable_radio",
-          "title": "复听清晨启动批次、区段与当次问答",
+          "title": "复听批次和识别语，核对通行抄件上的段号",
           "needs": [],
           "required": true,
           "mode": "interact"

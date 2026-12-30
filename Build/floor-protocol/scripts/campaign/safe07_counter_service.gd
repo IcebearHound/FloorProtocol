@@ -114,16 +114,9 @@ func setup(actors: Dictionary):
 			if index==2: tunic.fit(hands)
 
 static func record_for(view: Dictionary,patient: String) -> Dictionary:
-	if patient.is_empty(): return {}
 	var f: Dictionary=view.get("five_day",{})
-	var arrival: Dictionary=f.get("world",{}).get("evacuation",{})
-	var accepted: Dictionary=arrival.get("medical",{})
-	var injury: Dictionary=f.get("injury",{})
-	var returned=arrival.get("card_return",{})
-	if not arrival.get("arrived",false) or not returned.get("returned",false) or returned.get("token","")!=patient: return {}
-	if injury.get("token","")!=patient or accepted.get("token","")!=patient or not accepted.get("treated",false): return {}
-	if accepted.get("part","")=="" or not accepted.has("time"): return {}
-	return accepted
+	if not f.get("world",{}).get("evacuation",{}).get("arrived",false): return {}
+	return preload("res://scripts/campaign/five_day_evacuation_checks.gd").returned_record(f,patient)
 
 func mesh_box(parent: Node3D,span: Vector3,at: Vector3,tone: Color):
 	var model=MeshInstance3D.new()

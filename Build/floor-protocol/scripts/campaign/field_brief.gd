@@ -276,18 +276,29 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if care.get("guidance","")=="card": return ["处理前臂咬伤","医疗包里那张图示卡，\n现在用得上了。"]
 			return ["处理前臂咬伤","守住了盖板，手臂却被咬伤。\n林护士给的医疗包就在手边。"]
 		"E-01":
-			if d.has("sign"): return ["全员过桥","段号对上了，过桥要照应伤者。"]
-			if d.has("steps"): return ["确认站台方向","地下有岔路，拓印上有段号。"]
-			if d.has("open"): return ["确认身后安全","地铁闸已开，得防着有人跟上。"]
+			if d.has("sign"): return ["全员过桥","桥面有水，先扶稳。\n人和工具箱都得过到对岸。"]
+			if d.has("steps"): return ["找对岔路","脚步声留在了闸后。\n井下带回的拓印上有段号。"]
+			if d.has("open"):
+				if f.get("world",{}).get("evacuation",{}).get("route",{}).get("gate_secured",false):
+					return ["停步，回头看","铁闸落锁了。\n站着不动，听听还有几步。"]
+				return ["穿过地铁闸","最后一个人过去，闸才会落锁。\n别把工具箱留在这头。"]
 			if d.has("observe"): return ["只开地铁闸","市政那头的隔离栅落下了。\n井下修好的旁路现在能用了。"]
 			if d.has("radio"): return ["检查地下通道","批次记下了。昨晚还开着的\n那道市政隔离栅呢？"]
 			return ["确认出发批次","六点了。昨夜只更正了时间，\n还得听清这次让谁走。"]
 		"E-02":
 			var trip=f.get("world",{}).get("evacuation",{})
+			var call=trip.get("line",{})
 			if d.has("board"):
+				if not trip.get("waiting",[]).is_empty(): return ["等同伴回来","车上还给他留着座位。\n人齐了再走。"]
+				if not trip.get("junction",{}).get("film",{}).is_empty(): return ["过闸了","人到齐了。前面就是 SAFE-07。"]
+				if float(trip.get("ride_seconds",0))>=preload("res://scripts/campaign/five_day_train_departure.gd").DURATION:
+					return ["认准下车站","站名、灯的形状和数量都要对。\n没看准就留在车上，等下一圈。"]
+				if float(trip.get("watch",{}).get("gone",-1))>=0.:
+					if call.get("returned",false): return ["票剪好了","剪票声停了。走道又空了。"]
+					return ["车厢安静了","刚才那阵脚步声停了。\n座位上的人，一个都没少。"]
 				if trip.get("card_return",{}).get("returned",false):
-					return ["前往安全区","伤情卡从前排传回来了。\n进站别把它落在车上。"]
-				return ["前往安全区","车门关了。伤情卡还在护士手里。"]
+					return ["收好伤情卡","原来的伤情卡拿回来了。\n到 SAFE-07 还要交给医生。"]
+				return ["前往安全区","人到齐了，车门正在合上。\n伤情卡还在护士手里。"]
 			var missed=trip.has("knock_at")
 			if d.has("medical") and d.has("train"):
 				return ["带上箱子，登车","你松了手。里面那只手没有松。" if missed else "人点齐了，07 号门亮了绿灯。"]
@@ -296,10 +307,17 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				return ["去 07 号门","站里的终端说，\n来接我们的应该是辆空车。"]
 			if d.has("train"): return ["去医务岗点名","开关解锁了。护士还得见到伤者，\n核对那张伤情卡。"]
 			if d.has("terminal"): return ["交伤情卡给护士","07 号门通了电。\n开车前，护士要当面点一次名。"]
-			if d.has("answer"): return ["点亮黄线","社区确认了人数。"]
-			if d.has("route"): return ["站台来电","检修图刚递过去，电话就响了。"]
-			if d.has("batch"): return ["给接应员看图","把井下带回的检修图递到窗口。"]
-			return ["槐荫里站","检修图在工具箱里。"]
+			if d.has("answer"): return ["点亮引导灯","回拨核准了口令和人数。\n去右桌查接应车的车号。"]
+			if d.has("route"):
+				if float(call.get("dial_at",-1))>=0.: return ["核对社区回电","拿出清晨的抄件。\n对一遍口令，再数一遍人。"]
+				if call.get("returned",false): return ["回拨社区","004 号票递出去了。\n该用通讯录里的号码核对人数了。"]
+				if call.get("invited",false): return ["回拨社区","他说他上车了。\n可我们还在黄线这边。"]
+				return ["站台来电","墙上的段号和拓印一样。\n左桌的电话响了，号码不详。"]
+			if d.has("batch"): return ["给接应员看图","批次对上了。把车库找到的\n检修图递到窗口。"]
+			if "stop" in trip.get("receiver",{}).get("announced",[]):
+				if facts.has("five_wire_notice"): return ["留在黄线后","昨夜喇叭催我们免检上车。\n眼前这人却先问我们有几个。"]
+				return ["留在黄线后","等接应员亮出证件。\n手里的抄件上有批次。"]
+			return ["槐荫里站","沿灯带找核验区。\n检修图还在工具箱里。"]
 	return ["",""]
 
 static func preparation(d: Dictionary,focus: String) -> Array:

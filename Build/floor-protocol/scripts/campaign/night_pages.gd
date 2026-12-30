@@ -239,18 +239,49 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 					var memory="林护士教我填过这张卡。" if lesson else "我照着图示卡填好了。"
 					return "前臂，%02d:%02d。%s\n%s"%[minute/60,minute%60,memory,line]
 		"E-01":
+			if d.has("sign"): return "拓印折了三回，最后一位还很清楚。\n分流器上，同样的号码亮了。"
+			if d.has("steps"): return "我停了。身后又走了两步。\n影子撞上铁网，灯就灭了。"
+			if d.has("open") and world.get("evacuation",{}).get("route",{}).get("gate_secured",false):
+				return "门闩落下去了。\n我把脚跟也贴在地上，没再往前走。"
+			if d.has("observe"): return "昨晚我在图上划过的那条市政支路，\n现在横着一道落到底的栅。"
 			if d.has("radio") and facts.has("five_wire_notice") and f.get("codes",{}).has("batch"):
 				return "「第%s批」。我把昨晚那一格填上。\n又把抄件和拓印上的段号对了一遍。"%f.codes.batch
 			if d.has("radio"): return "收音机报了批次和口令。\n我把抄件和拓印摊在一起，核对段号。"
 		"E-02":
-			if not active: return END[id]
-			if world.get("evacuation",{}).get("card_return",{}).get("returned",false):
+			var trip=world.get("evacuation",{})
+			var call=trip.get("line",{})
+			var sent=call.get("returned",false) and facts.has("ferry_return")
+			var seen=float(trip.get("watch",{}).get("gone",-1))>=0.
+			if not active:
+				if sent and seen: return "下车后，我又摸了一遍口袋。\n004 号票只剩半张。人一个也没少。"
+				if call.get("invited",false): return "下车以后，我又点了一遍人。\n这次，没把电话里那个人算进去。"
+				return END[id]
+			if seen:
+				if sent: return "咔嚓，咔嚓，咔嚓。\n钳子一合上，过道里就没人了。"
+				if call.get("invited",false): return "「好。我上车了。」原来他没说谎。\n有人一回头，脚步声就断了。"
+				return "一抬头，过道里多了一个人。\n再数座位，一个人也没多。"
+			var card=trip.get("card_return",{})
+			if card.get("returned",false):
+				if card.get("from","")=="medic": return "护士把卡递回我手里。\n我又摸了一下昨晚填过的那一格。"
+				if not reader.is_empty() and card.get("from","")==reader: return "我捏着卡片的一角，\n递到同伴没受伤的那只手里。"
+				if companion(f,reader): return "我看着卡片传到同伴手里。\n从昨晚起，那条胳膊总算能歇歇了。"
 				return "伤情卡从前排一只手传到另一只手。\n从医院带出来时，时间那一格还是空的。"
 			if d.has("board"): return "工具箱塞进了座位底下。\n我还在看前排，等那张卡传回来。"
+			if d.has("train"):
+				if trip.has("knock_at"): return "换了另一边，开关亮了。\n玻璃上的掌印还没松开。"
+				return "玻璃那边没坐人，也没挂红灯笼。\n我按了干净的那一边。"
 			if d.has("medical"): return "我正要报受伤时间，护士低下了头。\n她已经在看那一格了。"
-			if d.has("train"): return "开关亮了。另一边玻璃上，\n那枚掌印还在。"
-			if d.has("answer"): return "第一天，等我打完电话的是老周。\n今天，黄线那头也有人肯等。"
-			if d.has("batch"): return "接应员把证件举在灯下。我想起老周，\n隔着猫眼，伸直了胳膊。"
+			if trip.has("knock_at"): return "我只按了一下。\n玻璃里面也有一只手按了一下。"
+			if d.has("answer"):
+				if call.get("invited",false): return "我答应把他算上。可回拨过去，\n名单上没有他的名字。"
+				if facts.has("five_repair_callback"): return "第一天，等我打完电话的是老周。\n今天，黄线那头也有人肯等。"
+				return "话筒里报的口令，和清晨的一样。\n我挨个数过去，人数也对得上。"
+			if d.has("route"):
+				if sent: return "黄线外那个人没上前。\n他看着我的脚，像在等我踮起来。"
+				if call.get("invited",false): return "我说，算他一个。\n电话里说他已经上车了。"
+				return "检修图还没折好，左边的电话就响了。\n我没有拨过号。"
+			if d.has("batch"): return "接应牌上的批次，跟抄件一样。\n我把检修图从箱子里抽出来。"
+			if "stop" in trip.get("receiver",{}).get("announced",[]): return "「先别过线。」\n头一回，有人拦住我，我反倒松了口气。"
 	return START[id] if active else END[id]
 
 ## Two players can finish unrelated steps in either order. The catalog (or
@@ -286,11 +317,16 @@ static func reader_for(c) -> String:
 static func live_key(f: Dictionary,reader: String) -> Array:
 	var w=f.get("world",{})
 	var platform=w.get("false_platform",{})
+	var trip=w.get("evacuation",{})
 	return [f.event,f.get("done",{}).keys(),f.get("branches",{}).duplicate(),
 		w.get("hospital_visit",{}).get("collected",false),w.get("pizza",{}).get("souvenir"),
 		2 in w.get("underground",{}).get("locks",[]),w.get("well_repair",{}).get("call_sent",false),
 		w.get("medical_care",{}).get("outside_voice",false),f.get("correction_published",false),
-		companion(f,reader),w.get("evacuation",{}).get("card_return",{}).get("returned",false),
+		companion(f,reader),trip.get("card_return",{}).get("returned",false),
+		not reader.is_empty() and trip.get("card_return",{}).get("from","")==reader,
+		trip.get("route",{}).get("gate_secured",false),"stop" in trip.get("receiver",{}).get("announced",[]),
+		trip.get("line",{}).get("invited",false),trip.get("line",{}).get("returned",false),
+		trip.has("knock_at"),float(trip.get("watch",{}).get("gone",-1))>=0.,
 		float(platform.get("seen",{}).get(reader,0.))>=3.,platform.get("returned",false)]
 
 static func pages(data: Dictionary,signal_note: String="",reader: String="") -> Array:
@@ -352,7 +388,6 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 			entry["fare"]=true
 			entry["returned"]=returned
 			if id=="D4-02": entry.body="敲了三下。船上站起来三个小人。\n我来回数了两遍。票是四号。"
-			if id=="E-02" and returned: entry.body="黄线外那个人没上前。\n他看着我的脚，像在等我踮起来。"
 		if marks and entry.day>=5:
 			entry["portraits"]=marks
 			entry["again"]=again

@@ -37,15 +37,54 @@ static func mismatch(task: String,s: Dictionary,f: Dictionary,tokens: Array) -> 
 			for key in ["car","carriage","destination"]:
 				if records.plate[key]!=records.terminal[key]: return "实际列车铭牌与独立终端不一致，暂缓登车。"
 	return ""
+
+# The notebook, the SAFE-07 doctor and the last train follow the same card.
+static func returned_record(f: Dictionary,patient: String) -> Dictionary:
+	if patient.is_empty(): return {}
+	var trip=f.get("world",{}).get("evacuation",{})
+	var accepted=trip.get("medical",{})
+	var returned=trip.get("card_return",{})
+	if not returned.get("returned",false) or returned.get("token","")!=patient: return {}
+	if f.get("injury",{}).get("token","")!=patient or accepted.get("token","")!=patient or not accepted.get("treated",false): return {}
+	if accepted.get("part","")=="" or not accepted.has("time"): return {}
+	return accepted
+
+# Rebuild only the display copy on Continue. The saved outcome stays verbatim.
+static func departure_story(data: Dictionary) -> String:
+	var original=str(data.get("outcome",""))
+	var receipt=data.get("facility_closeout")
+	if original.is_empty() or data.get("stage")!="complete" or not receipt is Dictionary or receipt.get("transfer_aboard")!=1: return original
+	var f=data.get("five_day",{})
+	var world=f.get("world",{})
+	if not world.get("evacuation",{}).get("arrived",false) or not data.get("evidence",{}).has("five_injury_record"): return original
+	var record=returned_record(f,f.get("injury",{}).get("token",""))
+	var minute=int(record.get("time",-1))
+	if minute<0 or minute>=1440: return original
+	if world.get("medical_care",{}).get("outside_voice",false):
+		return original+"\n\n那晚，门外的人催着开门。\n林护士没催。她等那只手自己伸过来。"
+	return original+"\n\n伤情卡上写着「%02d:%02d，前臂咬伤」。\n林护士把松了的绷带重新系好。"%[minute/60,minute%60]
+
+# Handset and notebook count people at the desk, not old registrations.
+static func registered_here(s: Dictionary) -> int:
+	var registry=s.get("sources",{}).get("callback",{}).get("registry",{})
+	var total=0
+	for token in s.get("live",{}).values():
+		if registry.get(token,false): total+=1
+	return total
+
 static func content(key: String,s: Dictionary,f: Dictionary) -> String:
 	var r=s.get("sources",{})
 	if r.is_empty(): return "等待独立设备记录。"
 	match key:
-		"pipe": return "独立电池收音机 · 正式频道\n%s · 第 %s 批 · 维护段 %s\n当次问答：%s\n维护入口黄线后先核验；目的地 %s，开放车厢 %s。"%[r.radio.time,r.radio.batch,r.radio.section,r.radio.answer,r.radio.destination,r.radio.carriage]
-		"five_evac_receiver": return "工作人员现场登记牌\n%s · 第 %s 批\n%s · 证件 %s\n维护入口墙面段号：%s\n接应员：图纸给我。后面的人也站到灯下来。"%[r.staff.time,r.staff.batch,r.staff.post,r.staff.credential,r.entrance.section]
-		"five_evac_phone": return "拨打此前登记的社区号码\n值守回应当次问答：%s\n已登记身份：%s\n可要求重说；反复核验不消耗物资。"%[r.callback.answer,r.callback.registry.size()]
-		"five_evac_terminal": return "操作独立站内终端 · 当前停靠\n车号 %s\n开放车厢 %s\n目的地 %s\n应急供电：07 号门。若门内有人回应，立即松手。"%[r.terminal.car,r.terminal.carriage,r.terminal.destination]
-		"five_evac_train": return "实际列车车身铭牌\n车号 %s · %s 车厢\n目的地 %s\n医务岗放行后，按门上的开关登车。"%[r.plate.car,r.plate.carriage,r.plate.destination]
+		"pipe": return "正式频道 · %s · 第%s批\n识别语：%s。黄线后先核验。\n通行抄件：维护段 %s，%s 车厢，开往 %s。"%[r.radio.time,r.radio.batch,r.radio.answer,r.radio.section,r.radio.carriage,r.radio.destination]
+		"five_evac_receiver": return "接应登记牌 · %s · 第%s批\n%s\n证件号：%s。先停在黄线后。"%[r.staff.time,r.staff.batch,r.staff.post,r.staff.credential]
+		"five_evac_entrance": return "墙上写着「%s」，段号 %s。\n检修图和井下铭牌的拓印都对得上。"%[r.entrance.post,r.entrance.section]
+		"five_evac_phone":
+			var total=s.get("live",{}).size()
+			var count="本队在场登记：%d / %d 人。"%[registered_here(s),total] if total>0 else "随行登记已核对。"
+			return "按通讯录原号码回拨社区。\n值守答复：「%s」。\n%s"%[r.callback.answer,count]
+		"five_evac_terminal": return "接应车信息 · 07 号门\n车号 %s · %s 车厢\n开往 %s。车停稳后再对照车身铭牌。"%[r.terminal.car,r.terminal.carriage,r.terminal.destination]
+		"five_evac_train": return "车身铭牌 · 07 号门\n车号 %s · %s 车厢\n开往 %s。车号、车厢和终点都与终端一致。"%[r.plate.car,r.plate.carriage,r.plate.destination]
 		"five_evac_medic": return "医务交接岗\n%s · 已包扎\n请全员到灯下清点，交接完整医疗记录。"%[f.injury.get("part","")]
 	return ""
 static func valid(records: Variant) -> bool:

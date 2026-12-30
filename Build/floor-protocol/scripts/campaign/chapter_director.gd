@@ -3847,7 +3847,7 @@ func apply_completed_result(view: Dictionary):
 	var receipt=Closeout.present(view)
 	game.state["campaign_closeout"]=receipt
 	game.state.result="success"
-	game.state.result_reason=view.get("outcome","")
+	game.state.result_reason=preload("res://scripts/campaign/five_day_evacuation_checks.gd").departure_story(view)
 	game.state.shift_grade=receipt.grade
 	game.state["campaign_summary"]=receipt.summary
 

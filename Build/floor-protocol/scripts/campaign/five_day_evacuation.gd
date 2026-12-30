@@ -468,7 +468,7 @@ func effect(event: String,task: String,id: int):
 			ride.prepare(); route.stow()
 		"arrive": s.arrived=true; journey.clear(); release_passengers()
 	if task in ["batch","route","answer","terminal","train"]:
-		var source={"batch":"five_evac_receiver","route":"five_evac_receiver","answer":"five_evac_phone","terminal":"five_evac_terminal","train":"five_evac_train"}[task]
+		var source={"batch":"five_evac_receiver","route":"five_evac_entrance","answer":"five_evac_phone","terminal":"five_evac_terminal","train":"five_evac_train"}[task]
 		var title={"batch":"接应员证件","route":"入口段号","answer":"社区回电","terminal":"站内终端","train":"车身铭牌"}[task]
 		w.Rules.evidence(c.model,"evac_"+task,title,Checks.content(source,s,f))
 func release_passengers(notify:=true):

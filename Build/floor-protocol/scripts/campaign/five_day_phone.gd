@@ -289,6 +289,9 @@ func app_action(apps,f: Dictionary,task: Dictionary) -> Dictionary:
 	return {"title":"打开"+{"shop":"商店","map":"地图","terminal":"监控"}[dest],"go":apps.phone.open.bind(dest)}
 
 func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
+	if f.event=="E-02" and task.id=="arrive":
+		apps.text(parent,Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id()),20)
+		return
 	if f.event=="D2-03" and task.id=="rollcall":
 		# Only one witness is needed. A pin is local, never a team commitment.
 		var checked=Rules.Forecourt.checked(f)
