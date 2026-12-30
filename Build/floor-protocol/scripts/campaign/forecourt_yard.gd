@@ -118,6 +118,7 @@ func install():
 	wear.mount(self,"WheelScuffs",1,42.).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var yard=Fittings.new(); yard.service()
 	yard.attach(self,"InspectionLane")
+	preload("res://scripts/campaign/forecourt_apron.gd").fit(self)
 	canopy_name()
 	preload("res://scripts/campaign/forecourt_soffit.gd").fit(self)
 	var gate=Sheet.GATE
