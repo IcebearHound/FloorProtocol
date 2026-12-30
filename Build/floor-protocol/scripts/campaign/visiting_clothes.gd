@@ -17,6 +17,7 @@ static func silhouette(actor,amount: float):
 	if not is_instance_valid(rig): return
 	match RESIDENTS.find(actor.appearance):
 		0:
+			stare(actor,amount)
 			# Offset the head without rolling it or disturbing the register.
 			# Split the shift across the skinned throat above the fixed collar.
 			var neck=rig.find_bone("mixamorig_Neck")
@@ -29,6 +30,7 @@ static func silhouette(actor,amount: float):
 				var shift=slip*(.4 if joint==neck else .6)
 				rig.set_bone_pose_position(joint,rig.get_bone_rest(joint).origin+parent.inverse()*shift)
 		1:
+			stare(actor,-amount)
 			# The white coat raises the right hand to speak and to warn.
 			# Let the idle left sleeve hang low, with a long narrow palm.
 			var elbow=rig.find_bone("mixamorig_LeftForeArm")
@@ -38,6 +40,28 @@ static func silhouette(actor,amount: float):
 			var hand=rig.get_bone_rest(wrist)
 			rig.set_bone_pose_position(wrist,hand.origin*(1.+.22*amount))
 			rig.set_bone_pose_scale(wrist,hand.basis.get_scale()*Vector3(1.,1.+.28*amount,1.))
+		2:
+			# The man with the notice still has ordinary proportions.
+			stare(actor,.78*amount)
+
+# Capture the final nod/tilt, including the porch and slat modifiers. The
+# viewer is resolved by each render pass, not by a host or a chosen target.
+static func stare(actor,smile: float):
+	var face: MeshInstance3D=actor.detailed_face
+	if not is_instance_valid(face) or not face.mesh.has_meta(&"lip_socket"): return
+	var rig: Skeleton3D=actor.skeleton
+	var head=rig.find_bone("mixamorig_Head")
+	if head<0: return
+	var socket: Transform3D=face.mesh.get_meta(&"lip_socket")
+	var update=eye_axes.bind(rig,face,head,socket.basis)
+	if not rig.skeleton_updated.is_connected(update): rig.skeleton_updated.connect(update)
+	update.call()
+	face.set_instance_shader_parameter(&"crooked_smile",smile)
+
+static func eye_axes(rig: Skeleton3D,face: MeshInstance3D,head: int,socket: Basis):
+	var frame=face.global_basis.inverse()*rig.global_basis*rig.get_bone_global_pose(head).basis*socket
+	face.set_instance_shader_parameter(&"stare_right",frame.x.normalized())
+	face.set_instance_shader_parameter(&"stare_up",frame.y.normalized())
 
 # The same three callers wait in the wrong queue, still carrying the
 # props visible through the timber. No new bodies, skins or scene lights.

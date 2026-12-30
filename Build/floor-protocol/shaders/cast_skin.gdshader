@@ -17,16 +17,31 @@ instance uniform vec4 offer = vec4(0.);
 // Only the private contact double thirsts. Shared town materials stay dry.
 instance uniform float thirst = 0.0;
 instance uniform float impression = 0.0;
+// Only late copies hold this expression. The sign picks the higher corner.
+instance uniform float crooked_smile = 0.0;
+instance uniform vec3 stare_right = vec3(1., 0., 0.);
+instance uniform vec3 stare_up = vec3(0., 1., 0.);
 
 void vertex() {
 	float cheek_pull = max(expression, offer.z);
 	float closure = max(blink, .105*cheek_pull - min(0., offer.y)*.063);
+	if (crooked_smile != 0.) {
+		// No answering squint or blink. Keep the existing attack pose.
+		closure = min(0., blink) - .065*abs(crooked_smile);
+	}
 	vec3 delta = vec3(0., CUSTOM0.x, CUSTOM0.y) * closure;
 	float opening = max(-expression, .92*speech.x);
 	delta.y -= opening * CUSTOM0.z;
 	// Move the corners and compress the lower eyelids on the same gesture.
 	float biased = cheek_pull*(1.+.14*sign(UV2.x)*offer.z);
 	delta += vec3(sign(UV2.x)*3.4, 5.3, 1.2)*CUSTOM0.w*biased;
+	if (crooked_smile != 0.) {
+		// Keep the seam free for speech and the silent jaw cycle. The
+		// corners stay pulled even when the speaker stops mid-sentence.
+		float hook = .84*abs(crooked_smile) + .42*sign(UV2.x)*crooked_smile;
+		float corner = CUSTOM0.w*(1. - smoothstep(12., 32., abs(UV2.y + 69.)));
+		delta += vec3(2.3*sign(UV2.x), 5.4, .8)*corner*max(0., hook - biased);
+	}
 	if (COLOR.b < .38 && COLOR.r > .01) {
 		vec2 mouth = vec2(UV2.x, UV2.y + 69.)/vec2(32., 15.);
 		float lip = (1. - smoothstep(.30, 1.23, length(mouth)))*speech.y;
@@ -55,11 +70,21 @@ void fragment() {
 	vec3 tone = skin_tone.rgb;
 	vec3 albedo = texture(plate, UV).rgb;
 	float eye = COLOR.b;
+	vec2 lock_shift = vec2(0.);
 	if (eye > .8) {
 		// Eye sockets and lash shadows stay on the head; the iris alone
 		// follows the gaze. The two globes have the same local UV2 frame.
 		float side = sign(UV.x - cheek.x + 37.*cheek.z);
 		vec2 local = UV2 - vec2(0., .39) - glance - offer.xy + vec2(side*offer.w, 0.);
+		if (crooked_smile != 0.) {
+			// VIEW starts at each cornea: close lenses naturally converge
+			// the eyes. Use the 12.1 mm globe, bounded by the lid opening.
+			vec3 sight = mat3(INV_VIEW_MATRIX)*VIEW;
+			vec3 right = normalize(mat3(MODEL_MATRIX)*stare_right);
+			vec3 up = normalize(mat3(MODEL_MATRIX)*stare_up);
+			lock_shift = clamp(12.1*vec2(dot(sight,right),dot(sight,up)), vec2(-4.6,-2.8), vec2(4.6,2.1));
+			local = UV2 - vec2(0., .39) - lock_shift;
+		}
 		float radius = length(local);
 		float angle = atan(local.y, local.x);
 		float fibres = sin(angle*39. + sin(angle*17.) + radius*.72);
@@ -70,7 +95,7 @@ void fragment() {
 		float wing = smoothstep(5.,12.,abs(UV2.x));
 		vec3 white = vec3(.415,.365,.329)*mix(vec3(1.),vec3(.72,.49,.46),wing);
 		albedo = mix(iris,white,smoothstep(5.62,6.62,radius));
-		float upper = UV2.y + .022*UV2.x*UV2.x + blink*6.;
+		float upper = UV2.y + .022*UV2.x*UV2.x + (crooked_smile != 0. ? min(blink,0.) : blink)*6.;
 		albedo *= 1. - .70*smoothstep(-1.6,4.5,upper);
 		albedo *= 1. - .37*smoothstep(1.2,5.,-UV2.y);
 		// A narrow reflection broken into two panes rather than one painted
@@ -127,7 +152,7 @@ void fragment() {
 	}
 	if (thirst > 0.0) {
 		if (eye > .8) {
-			float glint = 1.0-smoothstep(.33,.90,length(UV2-vec2(.15,.52)));
+			float glint = 1.0-smoothstep(.33,.90,length(UV2-vec2(.15,.52)-lock_shift));
 			albedo = mix(albedo, vec3(.004,.002,.003), thirst);
 			EMISSION = vec3(1.0,.71,.32)*glint*thirst;
 		} else if (eye > .6) {

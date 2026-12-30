@@ -97,11 +97,37 @@ func compare(actor):
 		expect(shift.y<-.065 and last.basis.y.length()>reference.basis.y.length()*1.2,"one low wrist and long palm")
 	for fixed in ["RightHand","LeftFoot","RightFoot"]:
 		expect(joint(original,fixed).is_equal_approx(joint(actor,fixed)),part+" preserves "+fixed)
+	var hooks=actor.skeleton.skeleton_updated.get_connections().size()
 	Kit.imitation(actor)
 	expect(last.is_equal_approx(joint(actor,part)) and reference.is_equal_approx(joint(original,part)),part+" refit neither stacks nor changes the original")
+	expect(hooks>0 and actor.skeleton.skeleton_updated.get_connections().size()==hooks,"only one gaze binding after refit")
 	await photo("copies-"+part,Vector3(0,1.32,2.65),Vector3(0,1.14,0))
+	if graphics:
+		var sign_x=1. if part=="Head" else -1.
+		expect(original.detailed_face.get_instance_shader_parameter(&"crooked_smile")==0.,"same skin without the stare")
+		expect(is_equal_approx(porch.detailed_face.get_instance_shader_parameter(&"crooked_smile"),sign_x*Kit.PORCH),"porch smile is weaker")
+		await closeups(actor,part,sign_x)
 	original.free()
 	porch.free()
+
+func closeups(actor,part: String,sign_x: float):
+	var face=actor.detailed_face
+	expect(face.get_instance_shader_parameter(&"crooked_smile")==sign_x,"opposite high corners")
+	# Try to break the stare with an ordinary blink and a random glance.
+	# The same paused nod must still look into both successive lenses.
+	actor.animation.play("motion/windup",0.)
+	actor.animation.seek(.38,true)
+	actor.animation.pause()
+	face.set_instance_shader_parameter(&"blink",1.)
+	face.set_instance_shader_parameter(&"glance",Vector2(.65,-.3))
+	var socket=actor.global_transform*joint(actor,"Head")*face.mesh.get_meta(&"lip_socket")
+	var aim=socket*Vector3(0,.034,-.012)
+	for side in [-1.,1.]:
+		var eye=aim+socket.basis*Vector3(.17*side,.036,.54)
+		await photo("stare-"+part+("-left" if side<0. else "-right"),eye,aim)
+	var right=face.global_basis*face.get_instance_shader_parameter(&"stare_right")
+	var up=face.global_basis*face.get_instance_shader_parameter(&"stare_up")
+	expect(right.normalized().dot(socket.basis.x.normalized())>.999 and up.normalized().dot(socket.basis.y.normalized())>.999,"stare follows tilted skull")
 
 func run():
 	if graphics: camera_rig()
