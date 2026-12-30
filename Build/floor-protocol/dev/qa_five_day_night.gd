@@ -5,6 +5,7 @@ func step():
 	await super.step()
 	# Manual QA drives physics without the chapter's presentation pass.
 	# Keep the moving bird, parcel and interaction areas on their real poses.
+	c.five_day.reinforcement.visuals()
 	c.five_day.night.visuals()
 
 func face(station: String):
@@ -36,9 +37,9 @@ func carry_to_bin():
 	var path=c.five_day.underground.well.navigation_path(route)
 	var index=1
 	check(float(c.door_pivot("garden_door_left").get_meta("opening",0))>.95,"the original sliding door stays open across reload")
-	check(not path.is_empty() and path[-1].distance_to(route.target_position)<.65,"route from fallen bird through rear door to container")
+	check(not path.is_empty() and path[-1].distance_to(route.target_position)<.65,"route from the front entrance to the original bins")
 	c.campaign_inventory.equip("contaminated_parcel")
-	for i in 560:
+	for i in 1150:
 		if index>=path.size(): break
 		var goal=path[index]
 		var direction=goal-p.global_position; direction.y=0
@@ -71,9 +72,17 @@ func run():
 	var f=c.model.data.five_day; var night=c.five_day.night; var p=game.local_player
 	p.position=c.five_day.approach("bed")
 	for i in 680: await step()
-	check(f.world.night.broken and not night.pane.visible and night.glass_body.collision_layer==0,"actual rear glass removed while original structural frame remains")
+	check(not f.world.night.broken and night.pane.visible,"sleep and elapsed time alone cannot spend the shatter")
+	await approach("back_door")
+	c.door_action(1,"garden_door_left")
+	check(not c.model.flag("garden_door_left_open") and c.five_day.hint("garden_door_left").is_empty(),"neither E nor a direct host request can open the intact patio door")
+	await step()
+	check(f.world.night.broken and night.fracture.web.is_visible_in_tree() and night.pane.visible,"a visible radial split starts on the first near tick")
+	c.door_action(1,"garden_door_left")
+	check(not c.model.flag("garden_door_left_open"),"the outer catch is still blocked during the impact")
+	for i in 90: await step()
+	check(f.done.has("breach") and night.fracture.rim.is_visible_in_tree() and not night.pane.visible and night.glass_body.collision_layer==0,"shattered pane leaves a jagged return on the real sliding frame")
 	check(float(c.door_pivot("garage_front").get_meta("opening",0))>.35 and float(c.door_pivot("garage_front").get_meta("opening",0))<.6,"damaged release leaves real garage shutter half-open")
-	await perform("breach")
 	await approach("garage_inner"); face("garage_inner")
 	var camera=p.camera.transform
 	for i in 60: await step()
@@ -85,10 +94,14 @@ func run():
 	p.yaw+=.2; night.pose(p)
 	check(is_equal_approx(p.camera.rotation.y,p.yaw-p.rotation.y),"camera skip permits free mouse look during remaining scene")
 	p.yaw-=.2
-	for i in 300:
+	for i in 135: await step()
+	check(not f.world.night.fallen and night.bird.bird.name=="HeadlessFowl" and night.bird.travel>0. and not night.pose(p),"slow crossing outlasts the short camera shot")
+	for i in 920:
 		await step()
 		if f.done.has("chicken") and f.world.night.fallen: break
-	check(f.done.has("chicken") and f.world.night.fallen,"chicken walks through actual doorway and falls in room")
+	var tap=c.targets.water_HouseA_0
+	var landing=tap.get_parent().to_global(tap.get_meta("approach"))
+	check(f.done.has("chicken") and f.world.night.fallen and night.chicken.global_position.distance_to(landing)<.19 and night.bird.tumble>.99,"chicken settles at the actual dispenser before wrapping unlocks")
 	if not f.world.night.fallen:
 		print("CHICKEN_STUCK ",night.chicken.position," rotation=",c.door_pivot("hall_door").rotation)
 		for i in night.chicken.get_slide_collision_count(): print("CHICKEN_HIT ",night.chicken.get_slide_collision(i).get_collider().get_path())
@@ -112,14 +125,32 @@ func run():
 	f=c.model.data.five_day; night=c.five_day.night
 	night.visuals()
 	check(f.world.night.wrapped and night.carrying(1) and not night.pane.visible,"serialized mid-carry scene reconstructs without resetting break or cargo")
+	await approach("home_door")
+	if not c.model.flag("home_door_open"): c.door_action(1,"home_door")
+	for i in 100: await step()
 	await carry_to_bin()
+	check(night.receiver.choose(c,p)==0,"aim at the first bin")
+	var second=night.receiver.bins[1].area
+	var look=(second.global_position-p.global_position-Vector3.UP*1.64).normalized()
+	p.yaw=atan2(-look.x,-look.z); p.pitch=asin(look.y)
+	check(night.receiver.choose(c,p)==1,"same task can target the second native bin")
 	for i in 190: c.five_day.transact(1,"five_hold","D3-06/dispose","contaminated_bin"); await step()
 	if not f.done.has("dispose"): print("DISPOSE ",c.notice.text," holds=",f.holds," lid=",f.world.night.lid)
-	check(f.done.has("dispose"),"disposal completes after actual walk and lid opening")
+	check(f.done.has("dispose") and int(f.world.night.get("bin",-1))==1,"the second lid accepts a real disposal")
 	for i in 65: await step()
 	check(f.world.night.disposed and not night.carrying(1) and float(f.world.night.lid)<.02,"container lid closes after actual carried disposal")
 	check(c.model.data.supplies.size()==food.size() and food.keys().all(func(key): return int(c.model.data.supplies.get(key,-1))==int(food[key])),"contamination never enters edible inventory")
-	for task in ["shutter","glass","bolt"]: await perform(task)
+	for task in ["shutter","glass","bolt"]:
+		var station=c.State.FiveDay.find_task(c.public,task).station
+		var door=c.five_day.physical_key(station)
+		await approach(station)
+		if c.model.flag(door+"_open"): c.door_action(1,door)
+		for i in 180: await step()
+		if task=="shutter":
+			check(f.done.has("shutter") and not f.holds.has("shutter"),"normal shutter lowering alone completes the task")
+		else:
+			face(station)
+			await perform(task)
 	check(night.boards.visible and f.doors.back.damage=="temporary_board","rear glass emergency boards follow actual sliding leaf")
 	await white_gate()
 	await perform("rest")

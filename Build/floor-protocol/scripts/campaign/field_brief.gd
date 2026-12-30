@@ -174,8 +174,8 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("rest"): return ["查明窗边异响","刚躺下，窗边就传来呼吸声。"]
 			if d.has("shutter") and d.has("glass") and d.has("bolt"): return ["回卧室休息","破口堵住了，插销也换好了。"]
 			if d.has("dispose"): return ["修补入口","污染物已清走，门窗还有破损。"]
-			if d.has("wrap"): return ["清走污染物","污染物包好了，得移到屋外。"]
-			if d.has("chicken"): return ["清走污染物","车库另备了包装布。\n地上的东西得裹好再搬。"]
+			if d.has("wrap"): return ["清走污染物","抱到家门口，两个垃圾桶都能放。"]
+			if d.has("chicken"): return ["清走污染物","饮水机前那只鸡没了头。\n用车库的包装布把它裹起来。"]
 			if d.has("breach"): return ["查看车库内门","后门玻璃碎了。\n车库那头也响了一声。"]
 			return ["查明夜里异响","刚加固的是门框。\n老周说能从碎玻璃旁够到锁。"]
 		"D4-01":

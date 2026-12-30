@@ -67,7 +67,7 @@ const DEFINITIONS={
 	"bypass_indicator":{"scene":"res://assets/five-day/authored/bypass_indicator.tscn","source":"Original model authored in dev/build_missing_five_day_models.gd; measured metre-scale low-poly geometry"},
 	"hatch_lock":{"scene":"res://assets/five-day/authored/hatch_lock.tscn","source":"Original model authored in dev/build_missing_five_day_models.gd; measured metre-scale low-poly geometry"},
 	"hatch_lock_corroded":{"scene":"res://assets/five-day/authored/hatch_lock_corroded.tscn","source":"Original model authored in dev/build_missing_five_day_models.gd; measured metre-scale low-poly geometry"},
-	"blood_chicken_animation":{"scene":"res://assets/five-day/authored/blood_chicken_animation.tscn","source":"Original procedural lip deformation / indexed chicken with authored injury movement; dev/build_five_day_motion_assets.gd"},
+	"blood_chicken_animation":{"scene":"res://assets/five-day/authored/blood_chicken_animation.tscn","source":"Original headless fowl, talons, mantle and gait; campaign/flight_feathers.gd and five_day_chicken_motion.gd"},
 	"broadcast_voice":{"audio":"res://assets/five-day/broadcast-v19/main.wav","source":"User-approved Build/broadcast-video-v19/main.wav; exact supplied PCM, not regenerated"},
 	"broadcast_test_tone":{"audio":"res://assets/five-day/authored/broadcast-test-tone.wav","source":"Original exact-script Mandarin synthesis / original procedural foley; speech-plan.json, dev/build_five_day_audio.py, dev/build_five_day_speech.ps1"},
 	"siege_mouth_animation":{"scene":"res://assets/five-day/authored/siege_mouth_animation.tscn","source":"Original procedural lip deformation / indexed chicken with authored injury movement; dev/build_five_day_motion_assets.gd"},

@@ -1468,7 +1468,7 @@
         {
           "id": "dispose",
           "station": "contaminated_bin",
-          "title": "移入院内带盖容器",
+          "title": "放进家门口任一垃圾桶",
           "needs": [
             "wrap"
           ],
@@ -1479,13 +1479,12 @@
         {
           "id": "shutter",
           "station": "garage_shutter",
-          "title": "关好卷帘门并加内侧止挡",
+          "title": "降下车库卷帘门",
           "needs": [
             "dispose"
           ],
           "required": true,
-          "mode": "hold",
-          "seconds": 3
+          "mode": "interact"
         },
         {
           "id": "glass",

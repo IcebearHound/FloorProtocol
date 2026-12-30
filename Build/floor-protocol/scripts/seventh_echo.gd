@@ -4,8 +4,9 @@ extends RefCounted
 ## its logical mood, including the shared tune for real and false callers.
 const Section=preload("res://scripts/campaign/safe07_score.gd")
 const ROOT="res://assets/audio/seventh_echo/"
-const THEMES=["procession","undertow","negative","carrier","peristalsis","rail","suture"]+Section.THEMES
-const TEXTURES=["lintel","siphon","crease","splice","rend","cable"]
+const THEMES=["procession","undertow","negative","carrier","peristalsis","rail","suture","hollow_roost"]+Section.THEMES
+const TEXTURES=["lintel","siphon","crease","splice","rend","cable","patio_impact","wing_drop","plank_seat",
+	"talon_0","talon_1","talon_2","talon_3","talon_4"]
 # Recording, mix level, optional cut-in foley. Empty cuts leave the first
 # beat to a physical knock, the handbell, a voice or a contact animation.
 const CUES={
@@ -31,6 +32,7 @@ const CUES={
 	"tether":["tendon",-17.,""],
 	"quarry":["rail",-19.,"cable"],
 	"iron":["rail",-17.,""],
+	"roost":["hollow_roost",-21.,""],
 	"circuit":["dead_circuit",-23.,"splice"],
 	"inspection":["suture",-21.,""],
 	"outage":["carrier",-16.,""],
@@ -123,7 +125,9 @@ static func beat(f: Dictionary,peer: int) -> String:
 			if done.has("pack") and not done.has("window"): return "glass"
 		"D3-06":
 			if world.get("night",{}).get("face_started",false) and not done.has("face"): return "bedside"
-			if done.has("breach") and not done.has("shutter"): return "iron"
+			var night=world.get("night",{})
+			if night.get("started",false) and not night.get("fallen",false): return "roost"
+			if done.has("breach") and not night.get("started",false): return "iron"
 		"D4-02","D4-03","D4-04":
 			var link=world.get("watch_link",{})
 			if link.get("event","")==event and link.get("posts",{}).has(str(peer)): return "receiver"
@@ -191,6 +195,7 @@ static func witnessed(c,p) -> String:
 	if air.occupant==p: return "four"
 	if is_instance_valid(c.life_view.dream): return "bedside"
 	if c.dialogue_audio.replay.active: return "picture"
+	if f.event=="D3-06" and beat(f,p.peer_id)=="roost": return "roost"
 	if p.advert.active: return "poster"
 	if w.seventh.night and is_instance_valid(w.seventh.house):
 		if w.seventh.inside(p.global_position): return "seventh"

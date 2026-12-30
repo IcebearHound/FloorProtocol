@@ -115,10 +115,18 @@ func catalogue():
 		check(loop is AudioStreamOggVorbis and loop.loop and loop.get_length()>40. and loop.resource_path in warmed,"prewarmed music loop: "+key)
 	for key in Sound.Echo.THEMES:
 		var stream=sound.music_streams.get(key)
-		check(stream is AudioStreamOggVorbis and stream.loop and stream.get_length()>30. and stream.resource_path in warmed,"incident loop: "+key)
+		if key=="hollow_roost":
+			# Three-second attack, followed by one five-second sustained phrase.
+			check(stream is AudioStreamOggVorbis and stream.loop and is_equal_approx(stream.loop_offset,3.) and absf(stream.get_length()-8.)<.05 and stream.resource_path in warmed,"garage sting loops only after its attack")
+		else:
+			check(stream is AudioStreamOggVorbis and stream.loop and stream.get_length()>30. and stream.resource_path in warmed,"incident loop: "+key)
 	for key in Sound.Echo.TEXTURES:
 		var clip=sound.samples.get(key)
-		check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>1. and clip.resource_path in warmed,"incident cut: "+key)
+		if key.begins_with("talon_") or key=="plank_seat":
+			var span=Vector2(.85,1.) if key=="plank_seat" else Vector2(.32,.56)
+			check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>span.x and clip.get_length()<span.y and clip.resource_path in warmed,"individual garage contact: "+key)
+		else:
+			check(clip is AudioStreamOggVorbis and not clip.loop and clip.get_length()>1. and clip.resource_path in warmed,"incident cut: "+key)
 	var section=Sound.Echo.Section
 	var shift={"terraced":true,"elapsed":74.,"section_file":{},"imprints":{}}
 	var wall=Vector3(-20.52,-8.4,-60.)
@@ -314,7 +322,14 @@ func incidents():
 	check(not cut.playing and sound.echo.cue=="silk","resuming mid-crossing is silent at the cut")
 	f.world.clinic.bed_clear=true; sound.update_music(.12)
 	check(sound.music_a.stream==sound.music_streams.triage,"ward bed resumes after the gurney")
-	f.event="D5-06"; f.world={"hatch_struggle":{"grabbed":false}}
+	f.event="D3-06"; f.done={"breach":true}; f.world={"night":{"started":false,"fallen":false}}
+	sound.update_music(.4)
+	check(sound.echo.cue=="iron","release rattles before the bird appears")
+	f.world.night.started=true; sound.update_music(.4)
+	check(sound.echo.cue=="roost" and sound.music_a.stream==sound.music_streams.hollow_roost,"garage cue starts with the actual entrance")
+	f.world.night.fallen=true; sound.update_music(.4)
+	check(sound.echo.cue=="" and sound.music_a.stream==sound.music_streams.hollow,"footsteps leave a quiet room after the fall")
+	f.event="D5-06"; f.done={}; f.world={"hatch_struggle":{"grabbed":false}}
 	sound.update_music(.4)
 	check(sound.music_a.stream==sound.music_streams.rail,"hatch under pressure")
 	f.world.hatch_struggle.grabbed=true; sound.update_music(.4)

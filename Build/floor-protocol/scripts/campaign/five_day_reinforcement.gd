@@ -102,10 +102,15 @@ func restore():
 	props=null; bolts={}; drivers={}; marks={}; previous_latches={}; crate=null; hardware={}; inner_keeper=null; stations={}
 
 func initialize(event: String):
-	if event!="D3-05": return
+	# A direct night checkpoint may not include the earlier workbench
+	# session. Display the same four already-fitted assemblies in that case.
+	var night=event=="D3-06"
+	if night and c.model.data.five_day.world.has("reinforcement"): return
+	if not night and event!="D3-05": return
 	var states={}
-	for key in DOORS: states[key]={"inspected":false,"fitted":false,"phase":"","tested":false,"locked":false}
-	c.model.data.five_day.world["reinforcement"]={"doors":states,"materials":false,"glass_checked":false,"release_checked":false}
+	for key in DOORS: states[key]={"inspected":night,"fitted":night,"phase":"seated" if night else "","tested":night,"locked":night}
+	c.model.data.five_day.world["reinforcement"]={"doors":states,"materials":night,"glass_checked":night,"release_checked":night}
+	if night: return
 	w.set_door("garage_rear",false)
 	c.model.record_activity("社区消息","明日可预约领取本地应急设备；社区现货当天到驿站自取，普通外地订单仍为次晨配送。",0)
 
@@ -275,7 +280,7 @@ func visuals():
 		var sites={}
 		for task in w.Rules.current(c.public).get("tasks",[]): sites[task.station]=true
 		for station in BINDINGS:
-			c.targets[BINDINGS[station]].collision_layer=4 if sites.has(station) else 0
+			c.targets[BINDINGS[station]].collision_layer=4 if sites.has(station) and work_event!="D3-06" else 0
 	var s=c.public.five_day.get("world",{}).get("reinforcement",{}); props.visible=not s.is_empty()
 	if work_event=="D3-05" and not s.is_empty():
 		if not is_instance_valid(crate):
@@ -309,20 +314,15 @@ func visuals():
 				var node=hardware[key][index]; var amount=clampf(progress*2-index,0,1) if key=="shutter" else progress
 				node.visible=amount>0
 				if key=="shutter":
+					var night=c.public.five_day.world.get("night",{})
+					if work_event=="D3-06" and night.get("broken",false):
+						amount=1.-smoothstep(.01,.16,opening(key)) if night.get("shutter_manual",false) else 0.
 					Receivers.close_arm(node,amount)
 				elif key=="inner":
 					if is_instance_valid(inner_keeper):
 						fit_inner_latch(node)
 						inner_keeper.visible=node.visible
-					var pin=node.get_node("SlidingPin"); var handle=node.get_node("ReleaseHandle")
-					var slid=.12*(1-clampf(progress*2-1,0,1))+.12*opening(key)
-					if is_instance_valid(inner_keeper): slid=.025-slid
-					var pin_position=pin.position; pin_position.x=slid
-					var handle_position=handle.position; handle_position.x=.028+slid
-					if pin.position!=pin_position: pin.position=pin_position
-					if handle.position!=handle_position: handle.position=handle_position
-					var intact=c.public.five_day.get("doors",{}).get("inner",{}).get("damage","")!="bolt"
-					pin.visible=intact; handle.visible=intact
+					seat_inner(node,progress)
 				elif key=="back":
 					var plate_rotation=node.rotation; plate_rotation.y=-.45*(1-amount)
 					if node.rotation!=plate_rotation: node.rotation=plate_rotation
@@ -346,6 +346,27 @@ func visuals():
 				clip_light.global_position=cam.global_position+cam.global_basis*Vector3(.09,-.10,-.16)
 				clip_light.look_at(mark.global_position)
 				clip_light.visible=true
+
+func seat_inner(node: Node3D,progress: float):
+	var damage=c.public.five_day.get("doors",{}).get("inner",{}).get("damage","")
+	var repair=w.night.progress("bolt") if damage=="bolt" else 0.
+	var pin=node.get_node("SlidingPin")
+	var handle=node.get_node("ReleaseHandle")
+	pin.visible=damage!="bolt" or repair>0.
+	handle.visible=pin.visible
+	# Align the replacement just outside the two saddles, push through
+	# the keeper, then swing its handle down into the detent.
+	var offer=1.-smoothstep(.03,.39,repair) if repair>0. else 0.
+	var push=smoothstep(.45,.82,repair) if repair>0. else clampf(progress*2.-1.,0.,1.)
+	var lift=1.-smoothstep(.82,.98,repair) if repair>0. else 0.
+	var offset=.12*(1.-push)+.12*opening("inner")
+	var shift=.025-offset if is_instance_valid(inner_keeper) else offset
+	var at=Vector3(shift,.025-.12*offer,.06+.21*offer)
+	var turn=Basis(Vector3.RIGHT,.228+1.34*lift)
+	if pin.position==at and handle.basis==turn: return
+	pin.position=at
+	handle.basis=turn
+	handle.position=pin.position+Vector3(.028,0,0)+turn*Vector3(0,.025,.0045)
 
 func hand_contact(p) -> Node3D:
 	if not is_instance_valid(props) or not props.is_visible_in_tree(): return null

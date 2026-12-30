@@ -1,6 +1,6 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Resume the natural D3-06 checkpoint. Go through the breach and wrapping,
-## then put the parcel down once before walking to the original yard bin.
+## then put the parcel down once before walking to the original driveway bins.
 const BUNDLE="contaminated_parcel"
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 
@@ -37,7 +37,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	await capture_endpoint("bundle-drop")
 	key(KEY_E); key(KEY_E,false); await step(14)
 	if not check(custody(p.peer_id) and p.inventory.equipped==BUNDLE and not c.panel.visible and parcel==world.night.package and parcel.visible and target.collision_layer==0,"E takes the same parcel back into both hands without another introduction"): return false
-	if not check(c.handbook.destination()=="five_night_bin" and "铁桶" in c.goal_text() and not c.public.five_day.done.has("dispose"),"taking it back restores the physical disposal step, not its completion"): return false
+	if not check(c.handbook.destination()=="five_night_bin" and "垃圾桶" in c.goal_text() and not c.public.five_day.done.has("dispose"),"taking it back restores the physical disposal step, not its completion"): return false
 	await capture_endpoint("bundle-return")
 	if not await super.physical(task_id,move_to_station): return false
-	return check(custody(0) and c.public.five_day.world.night.disposed and c.public.five_day.done.has("dispose") and target.collision_layer==0,"the yard bin consumes the one bundle and the ground stays clear")
+	return check(custody(0) and c.public.five_day.world.night.disposed and c.public.five_day.done.has("dispose") and target.collision_layer==0,"the chosen driveway bin consumes the one bundle and the ground stays clear")

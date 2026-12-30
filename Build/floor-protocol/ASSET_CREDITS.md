@@ -96,6 +96,10 @@ BACKROOMS 包的两张表面贴图用于新翼区；该用户提供的本地归�
 
 早期版本的合成工具只作历史参考。第三方音乐、33 个异响、值班室惊吓音轨与对白沿用各自来源和署名。
 
+## 夜里车库的动静
+
+无头鸡、羽片、落地动作及后门玻璃裂片由本项目程序建模与动画生成。门口的两个垃圾桶和桶盖沿用原住宅模型。`assets/audio/seventh_echo/` 中的配乐 hollow_roost、落爪声 talon_0 至 talon_4、玻璃撞碎声 patio_impact、落地声 wing_drop 和木板敲击声 plank_seat 由本项目使用 OpenAI Sound 生成并剪辑。其余门锁、五金、帆布和搬放声沿用工程既有素材。
+
 ## 0.7.1 原创合成音效（历史版本）
 
 assets/audio/attack_grab.wav、attack_hit.wav、attack_fall.wav、attack_breath.wav 由本工程 dev/generate_attack_audio.py 生成。使用确定性的噪声、滤波及正弦振荡合成衣物摩擦、重击和呼吸层，没有使用外部录音样本。沿用现有怪物、双臂和 Survival 手电模型及其原始来源记录。

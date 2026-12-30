@@ -95,7 +95,7 @@ func run():
 	game.state.metro={"stage":"docked","escort":-1,"at":game.state.elapsed,"verified":{},"inspected":{},"facts":{}}
 	game.state.floor_stage="metro"; p.hold_key="metro_register"; p.hold_progress=.65
 	data=Feedback.facility(game,"metro_register"); check(data.is_empty(),"pulse ticket owns the registration meter")
-	indicator.reset(); indicator.present(Feedback.hold("preview","移入院内带盖容器",3,1.2,true,"preview")); await frames()
+	indicator.reset(); indicator.present(Feedback.hold("preview","放进家门口任一垃圾桶",3,1.2,true,"preview")); await frames()
 	print("HOLD_AREA ",indicator.get_global_rect()," end=",indicator.get_global_rect().end," title=",indicator.title_label.size," status=",indicator.status_label.size," first prompt=",c.prompt.position.y)
 	check(indicator.get_global_rect().end.y<=minf(690.,c.prompt.get_global_rect().position.y),"hold card leaves room for world action prompts")
 	indicator.present(Feedback.hold("wide","把店里最后一支手电筒放回去",3,1.2,true,"preview")); await frames()

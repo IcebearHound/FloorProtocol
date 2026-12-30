@@ -391,6 +391,8 @@ func physical_key(station: String) -> String:
 	if station=="delivered_parcel": return "five_delivered_parcel"
 	var f=c.public.five_day
 	match f.event:
+		"D3-06":
+			if station in night.LEAVES: return night.LEAVES[station]
 		"D3-04":
 			if station=="compound_gate" and f.done.has("close"): return "five_camp_latch"
 		"D5-03":
@@ -410,6 +412,10 @@ func physical_key(station: String) -> String:
 	return fixed_stations.get(station,station)
 
 func approach(station: String) -> Vector3:
+	# Route to the stationary landing, never to the centre of a moving leaf.
+	if c.public.five_day.event=="D3-06" and station in night.LEAVES:
+		var frame=c.targets[reinforcement.BINDINGS[station]]
+		return frame.get_parent().to_global(frame.get_meta("approach"))
 	if station in ["home_door","visitor"]: return c.Layout.home_point(c,"EntryInside")
 	var target=station_target(station)
 	return target.get_parent().to_global(target.get_meta("approach",target.position)) if is_instance_valid(target) else c.ORIGIN
@@ -592,6 +598,8 @@ func _interaction_hint(key: String) -> String:
 		if Rules.available(c.public,option):
 			return "[ E ] 让三人进屋"+("  [ Q ] 看猫眼" if c.near_peephole() else "")
 		return "[ Q ] 看猫眼" if c.near_peephole() else ""
+	if c.public.five_day.event=="D3-06" and key in night.LEAVES.values():
+		return night.door_hint(key,interaction.primary(key))
 	if key==linked_door: return "[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门"
 	var physical_task=interaction.primary(key)
 	if not physical_task.is_empty():
@@ -787,15 +795,17 @@ func input(event: InputEvent) -> bool:
 			if c.game.local_player.inventory.equipped!="repair_pliers":
 				c.campaign_inventory.equip("repair_pliers"); return true
 		# The ordinary interaction operates the real leaf and its linked frame.
-		if code==KEY_E and aimed in c.door_keys(): c.request_door(aimed); return true
+		if code==KEY_E and aimed in c.door_keys():
+			if not night.crossing(c.public,aimed): c.request_door(aimed)
+			return true
 		if code==KEY_E and aimed=="five_medical_power": c.open_panel(aimed); return true
 		var item_task=interaction.primary(aimed)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
 		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true
-		if code!=KEY_E: return false
-		var task=interaction.primary(aimed)
+		var task=item_task
+		if code!=hold_key(str(c.public.five_day.event),task.get("id","")): return false
 		if task.is_empty():
 			if aimed=="five_router": c.request("cabinet","toggle",str(c.targets.five_router.get_meta("cabinet_proxy"))); return true
 			var door=operable_door(aimed)
@@ -870,8 +880,14 @@ func next_hold_attempt() -> String:
 	hold_attempt_serial+=1
 	return hold_attempt_nonce+"-"+str(hold_attempt_serial)
 
+static func hold_key(event: String,task: String) -> int:
+	return KEY_Q if event=="D3-06" and task in ["glass","bolt"] else KEY_E
+
+func holding_task() -> bool:
+	return Input.is_physical_key_pressed(hold_key(hold_event,local_hold))
+
 func refresh_hold_attempt(key: String) -> String:
-	if c==null or not enabled() or not c.active or c.game.phase!="playing" or c.paused or c.failure or c.game.ui_block or c.panel.visible or not c.actions.talking.is_empty() or not c.game.pointer.gameplay() or not Input.is_physical_key_pressed(KEY_E): return invalidate_hold_attempt()
+	if c==null or not enabled() or not c.active or c.game.phase!="playing" or c.paused or c.failure or c.game.ui_block or c.panel.visible or not c.actions.talking.is_empty() or not c.game.pointer.gameplay() or not holding_task(): return invalidate_hold_attempt()
 	if not c.game.authority and (not c.game.multiplayer.has_multiplayer_peer() or c.game.multiplayer.multiplayer_peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED): return invalidate_hold_attempt()
 	var p=c.game.local_player
 	if not is_instance_valid(p) or p.hidden or p.downed or p.captured or p.traversing or p.revive_target!=0 or p.monitor or p.lift_riding or p.death_until>c.game.state.get("elapsed",0): return invalidate_hold_attempt()
@@ -1065,7 +1081,7 @@ func transact(id: int,action: String,value: String,station: String):
 		if event=="D1-03" and task=="board":
 			var reason=window.emergency.guard(id)
 			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
-		if event in ["D5-06","D5-07"] or (event=="D2-02" and task=="latch"):
+		if event in ["D5-06","D5-07"] or (event=="D2-02" and task=="latch") or (event=="D3-06" and task in ["glass","bolt"]):
 			var reason=world_guard(event,task,who)
 			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
 		if event=="D5-04" and task=="bar" and not underground.brace.guard(id).is_empty(): task_refusal(id,action,event,task,attempt,underground.brace.guard(id)); return
@@ -1423,7 +1439,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	evacuation.journey.local_tick(delta)
 	underground.lift.local_tick(delta)
 	hatch_struggle.local_tick(delta)
-	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and Input.is_physical_key_pressed(KEY_E)
+	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and holding_task()
 	# One uninterrupted demonstration, three separately validated stages.
 	# Only the operator who finished a step can flow straight into the next.
 	if pressing and hold_event=="D3-02" and local_hold in ["surface","supplies"]:

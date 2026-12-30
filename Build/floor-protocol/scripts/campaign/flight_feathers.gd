@@ -1,11 +1,11 @@
 extends RefCounted
-## Distinct primary, covert and tail feathers sit on the indexed hen.
+## The mantle, sickles and hackles sit over the same tapered breast.
 ## Each feather is cupped around its shaft, with a nick in one edge.
 const PLUMAGE=preload("res://shaders/hen_plumage.gdshader")
-const CHEST=Color("b76938")
-const BUFF=Color("df9a56")
-const CHAR=Color("503025")
-const TAIL=Color("382828")
+const CHEST=Color("998877")
+const BUFF=Color("ebddbc")
+const CHAR=Color("392723")
+const TAIL=Color("19282a")
 var paper=SurfaceTool.new()
 var index=0
 var coated=[]
@@ -51,7 +51,7 @@ func layer(parent: Node3D,wild: bool) -> MeshInstance3D:
 func mantle(holder: Node3D):
 	for s in [-1.,1.]:
 		var lateral=Vector3(s,0,0)
-		# Long flight feathers fold over the back of the existing wings.
+		# Ragged flight feathers fan out behind the wrist.
 		for j in 9:
 			var t=j/8.
 			var start=Vector3(.065*s,.191+.038*t,-.052+.024*t)
@@ -75,10 +75,16 @@ func mantle(holder: Node3D):
 		for j in 9:
 			var t=j*.125
 			var a=t*PI
-			var start=Vector3(s*.032*sin(a),.327+.006*sin(21.*t),-.096-.036*cos(a))
+			var start=Vector3(s*.035*sin(a),.304+.012*sin(21.*t),-.092-.039*cos(a))
 			var end=Vector3(s*.074*sin(a),.248+.025*t+.006*sin(j*2.),-.067-.074*cos(a))
 			var normal=Vector3(s*sin(a),.05,-cos(a))
-			feather(start,end,normal*.011,normal.cross(Vector3.UP),.015,BUFF.lerp(CHEST,t),12)
+			feather(start,end,normal*.011,normal.cross(Vector3.UP),.015,Color("651b19").lerp(CHEST,t*.62),12)
+		for j in 7:
+			var a=(j+.5)*PI/7.
+			var radial=Vector3(s*sin(a),0,-cos(a))
+			var root=Vector3(0,.29,-.092)+radial*.033
+			feather(root,root+radial*.019+Vector3.UP*(.021+.012*cos(j*3.7)),radial*.005,radial.cross(Vector3.UP),.007,Color("612623"),10)
+
 	layer(holder,true)
 
 func scatter() -> Node3D:
@@ -98,27 +104,72 @@ func scatter() -> Node3D:
 	layer(root,false)
 	return root
 
-func fit(hen: Node3D):
-	var shape=PackedVector2Array()
-	for node in hen.find_children("*","MeshInstance3D",true,false):
-		if not node.mesh: continue
-		var transform=hen.global_transform.affine_inverse()*node.global_transform
-		for layer_id in node.mesh.get_surface_count():
-			var original=node.get_active_material(layer_id)
-			if not original is BaseMaterial3D: continue
-			var coat=ShaderMaterial.new(); coat.shader=PLUMAGE
-			coat.set_shader_parameter("to_hen",transform)
-			coat.set_shader_parameter("to_mesh",transform.affine_inverse())
-			coat.set_shader_parameter("source",original.albedo_texture)
-			coat.set_shader_parameter("down",original.albedo_color)
-			coat.set_shader_parameter("coloured",original.vertex_color_use_as_albedo)
-			node.set_surface_override_material(layer_id,coat)
-			for v in node.mesh.surface_get_arrays(layer_id)[Mesh.ARRAY_VERTEX]:
-				var p=transform*v
-				if p.x<=0. or p.y<.01: shape.append(Vector2(p.x,p.y))
-		node.extra_cull_margin=.12
-		coated.append(node)
+# Closed tubes in a moving cross-section. The last neck rings turn inward
+# to a dark recess. There is no hidden head, beak or comb under the ruff.
+func tube(rows: Array,axis: Vector3=Vector3.UP,sides: int=12):
+	var across=Vector3.RIGHT.slide(axis).normalized()
+	var along=across.cross(axis)
+	var base=index
+	for i in rows.size():
+		var row=rows[i]
+		for j in sides:
+			var a=TAU*j/sides
+			var offset=across*cos(a)*row[1]+along*sin(a)*row[2]
+			if row.size()>4:
+				offset+=Vector3.UP*(.004*sin(7.*a)+.002*cos(3.*a))
+			paper.set_color(row[3].darkened(.075*(1.+sin(a*5.))).srgb_to_linear())
+			paper.set_uv(Vector2(j/float(sides),i/float(rows.size())))
+			paper.add_vertex(row[0]+offset)
+			index+=1
+			if i:
+				var k=base+(i-1)*sides+j
+				var l=base+(i-1)*sides+(j+1)%sides
+				for id in [k,l,k+sides,l,l+sides,k+sides]: paper.add_index(id)
+
+func limb(a: Vector3,b: Vector3,thick: float,thin: float,dye: Color):
+	tube([[a,thick,thick,dye],[b,thin,thin,dye.lightened(.1)]],a.direction_to(b),9)
+
+func build(hen: Node3D):
+	tube([
+		[Vector3(0,.096,.012),0.,0.,CHAR],
+		[Vector3(0,.11,.006),.048,.075,CHAR],
+		[Vector3(0,.149,-.004),.076,.118,CHEST],
+		[Vector3(0,.192,-.006),.082,.132,BUFF],
+		[Vector3(0,.226,-.009),.073,.133,CHEST],
+		[Vector3(0,.259,-.026),.057,.105,BUFF],
+		[Vector3(0,.278,-.066),.043,.063,CHEST],
+		[Vector3(0,.292,-.088),.035,.043,Color("72201c")],
+		[Vector3(.003,.321,-.1),.028,.029,Color("5e1519"),true],
+		[Vector3(.003,.324,-.1),.021,.024,Color("b43b31"),true],
+		[Vector3(.003,.319,-.1),.015,.016,Color("4b070b"),true],
+		[Vector3(.003,.302,-.1),.012,.013,Color("1c0509")],
+		[Vector3(.003,.298,-.1),0.,0.,Color("100509")]
+	],Vector3.UP,32)
+	for s in [-1.,1.]:
+		var hock=Vector3(.036*s,.072,.026)
+		var pad=Vector3(.039*s,.009,-.009)
+		limb(Vector3(.038*s,.16,-.023),hock,.03,.009,CHEST)
+		limb(hock,pad,.009,.006,Color("b2864c"))
+		limb(hock,hock+Vector3(.008*s,.008,.021),.006,0.,Color("846043"))
+		for digit in [-1,0,1,2]:
+			var toe=Vector3(.023*digit,0,-.057+.014*abs(digit)) if digit!=2 else Vector3(.004*s,0,.031)
+			var knuckle=pad+toe*.72-Vector3.UP*.003
+			var tip=pad+toe-Vector3.UP*.001
+			limb(pad,knuckle,.0054,.0038,Color("b98252"))
+			limb(knuckle,tip,.0038,.003,Color("75513a"))
+			limb(tip,tip+toe*.18-Vector3.UP*.008,.003,0.,Color("332520"))
+	var body=MeshInstance3D.new(); body.name="BreastHocksAndTalons"
+	paper.generate_normals()
+	var mat=ShaderMaterial.new(); mat.shader=PLUMAGE
+	paper.set_material(mat); body.mesh=paper.commit()
+	hen.add_child(body); coated.append(body)
+	paper=SurfaceTool.new(); paper.begin(Mesh.PRIMITIVE_TRIANGLES); index=0
 	mantle(hen)
+	var shape=PackedVector2Array()
+	for node in coated:
+		node.extra_cull_margin=.12
+		for p in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if p.x<=0. or p.y<.01: shape.append(Vector2(p.x,p.y))
 	# The rolling silhouette rests first on a toe and then a wing. Cache
 	# the support heights from the existing mesh rather than fixing its Y.
 	for i in 22:
@@ -135,7 +186,7 @@ func move(hen: Node3D,time: float,travel: float,step_size: float,fall: float):
 	var amount=clampf(fall,0.,1.)*21.
 	var start=mini(20,floori(amount))
 	hen.rotation=Vector3(0.,.043*sin(time*5.)*live,fall*PI*.5)
-	hen.position.y=lerpf(floor_curve[start],floor_curve[start+1],amount-start)
+	hen.position.y=hen.scale.y*lerpf(floor_curve[start],floor_curve[start+1],amount-start)
 
 static func transfer() -> Node3D:
 	# One wet mark and broken drag, fixed at the landing point. No decal

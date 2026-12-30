@@ -1,28 +1,26 @@
 extends Node3D
-## Original injury walk and fall clips layered on the indexed chicken model.
+## Model coordinates share the folded feather atlas. One body surface and
+## one feather surface; both take the same distance from the host.
+const SIZE=2.06
+const STEP=.233*SIZE*.5
+const FALL=.69
 @export var elapsed=0.0
 @export var fallen=false
 var bird: Node3D
-func _ready():
-	bird=load("res://assets/five-day/chicken.scn").instantiate(); add_child(bird)
-
 var feathers=preload("res://scripts/campaign/flight_feathers.gd").new()
 var travel=-1.
-var touched=-1.
 var tumble=0.
-var fitted=false
 
-func present(at: float,down: bool,metres: float=-1.):
-	if not is_instance_valid(bird): return
-	if not fitted:
-		feathers.fit(bird)
-		fitted=true
-	if down and not fallen:
-		touched=(at-.5 if travel<0. else at)
-	elif not down: touched=-1.
+func _ready():
+	bird=Node3D.new()
+	bird.name="HeadlessFowl"
+	add_child(bird)
+	feathers.build(bird)
+	bird.scale=Vector3.ONE*SIZE
+
+func present(at: float,down: bool,metres: float,fallen_at: float):
 	elapsed=at; fallen=down
-	var distance=metres if metres>=0. else at*.85
-	tumble=smoothstep(0.,.43,at-touched) if down else 0.
-	var stride=smoothstep(0.,.098,distance)
-	feathers.move(bird,at,distance,stride,tumble)
-	travel=distance
+	travel=metres
+	tumble=smoothstep(.06,FALL,at-fallen_at) if down else 0.
+	var stride=smoothstep(0.,.12,metres)
+	feathers.move(bird,at,metres/SIZE,stride,tumble)

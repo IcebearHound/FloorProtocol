@@ -54,6 +54,7 @@ static func apply(map: Node3D):
 	Radio.refresh_baked(map)
 
 static func apply_house(home: Node3D,visual: Node3D):
+	if home.name=="HouseA": preload("res://scripts/campaign/yard_receiver.gd").face_house(visual)
 	var g=home.get_node("Gameplay")
 	var revision=int(g.get_meta("home_props_revision",0))
 	if revision>=3:

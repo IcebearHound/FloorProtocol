@@ -5,7 +5,7 @@ const Reach=preload("res://scripts/interaction_reach.gd")
 # hands, peepholes, remote cameras, documents or timed mechanical work.
 const SCENE_RANGE=7.5
 const SCENE_DOT=.85 # about 32 degrees either side of the gaze
-const SCENES=["D1-03/window","D1-05/bag","D1-05/refuse","D3-03/window","D3-06/breach"]
+const SCENES=["D1-03/window","D1-05/bag","D1-05/refuse","D3-03/window"]
 ## World facts complete from sight, movement and real door leaves. Choices
 ## still belong to the player; this adapter never decides whom to trust.
 const OBSERVE={
@@ -13,7 +13,7 @@ const OBSERVE={
 	"D1-03/window":1.0,"D1-05/bag":1.2,"D1-05/receipt":1.2,
 	"D2-01/label":1.2,"D2-01/real_label":1.2,
 	"D3-02/label":.73,"D3-03/window":1.0,
-	"D3-06/breach":1.0,"D5-02/indicator":1.2,
+	"D5-02/indicator":1.2,
 	# The operator already sights the plate for 2 s and the returned mark for 1.5 s
 	# in the physical guard. Only reconfirm the line of sight on this tick.
 	"D5-03/plate":.1,"D5-03/mark":.1,
@@ -24,7 +24,7 @@ const OUTCOMES=["D1-01/close","D1-02/escape","D1-05/refuse","D1-05/map","D1-05/s
 	"D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
-const PASSIVE=["D1-03/isolate","D2-01/escape","D4-01/escape","E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/empty","D3-06/chicken","D4-04/clear",
+const PASSIVE=["D1-03/isolate","D2-01/escape","D4-01/escape","E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D2-02/leave","D2-03/empty","D3-06/breach","D3-06/chicken","D3-06/shutter","D4-04/clear",
 	"D2-04/escape","D2-04/seventh","D3-06/seventh","D4-04/seventh",
 	"D4-04/sweep_lower","D4-04/sweep_0","D4-04/sweep_1","D4-04/sweep_2"] # Their adapters own sight and sound evidence.
 var _world: WeakRef

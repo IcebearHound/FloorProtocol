@@ -25,7 +25,7 @@ func sample_frame():
 	if cargo.is_empty() or not is_instance_valid(night.package): return
 	if night.door_view(c.public) and not night.skip_camera and not night.saved_cameras.is_empty():
 		if p.lamp.visible:
-			var ray=(night.chicken.global_position+Vector3.UP*.23-p.lamp.global_position).normalized()
+			var ray=(night.chicken.global_position+Vector3.UP*.41-p.lamp.global_position).normalized()
 			poorest=minf(poorest,-p.lamp.global_basis.z.dot(ray))
 			spot_samples+=1
 		elif not p.effective_flashlight(): dark_samples+=1
@@ -39,7 +39,8 @@ func sample_frame():
 			capture_endpoint("cinch-%d"%folds.size())
 	if not tracing: return
 	var receiver=night.receiver
-	hinge_error=maxf(hinge_error,receiver.hinge.position.distance_to(receiver.AXIS))
+	var selected=receiver.bins[int(cargo.get("bin",0))]
+	hinge_error=maxf(hinge_error,selected.lid.position.distance_to(selected.hinge))
 	var mod=night.contacts.get(p.peer_id)
 	if is_instance_valid(mod) and not mod.rig.skeleton_updated.is_connected(final_grasp):
 		mod.rig.skeleton_updated.connect(final_grasp)
@@ -50,12 +51,9 @@ func sample_frame():
 			capture_endpoint("bin-cast")
 	if not opening and float(cargo.lid)>.75 and not cargo.disposed:
 		opening=true
-		var base=receiver.parent.global_position
-		var ray=PhysicsRayQueryParameters3D.create(base+Vector3.UP,base-Vector3.UP,1)
-		ray.exclude=[night.bin_body.get_rid()]
-		var bottom=p.get_world_3d().direct_space_state.intersect_ray(ray)
-		print("PLINTH base=",receiver.parent.position," local datum=",night.BIN," floor=",bottom.get("position",Vector3.INF)-c.ORIGIN," mouth=",night.bin_body.position)
-		check(not bottom.is_empty() and base.distance_to(bottom.position)<.0015,"pedal and steel bin sit on the original wood deck")
+		var other=receiver.bins[1-int(cargo.get("bin",0))]
+		check(receiver.bins.size()==2 and receiver.bins.all(func(bin): return bin.body.get_meta("faces_driveway",false) and bin.lid.get_parent()==c.map.get_node("Buildings/A02") and absf(bin.closed.y.normalized().y)<.001),"both native bins have level lids and face the driveway")
+		check(not selected.lid.basis.is_equal_approx(selected.closed) and other.lid.basis.is_equal_approx(other.closed),"only the chosen lid pivots")
 		capture_endpoint("bin-open")
 	if opening and not resumed and not cargo.disposed:
 		if released_at<0 and float(cargo.lid)>=.995:
@@ -79,7 +77,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await capture_endpoint("plumage")
 		print("LAMP at threshold lit=",spot_samples," dark=",dark_samples," boresight=",poorest)
 		check(spot_samples+dark_samples>=2 and poorest>=.967,"a lit lamp covers the walking body up to free look; a dark lamp stays dark")
-		check(wing and n.bird.tumble>=.99,"feet travel bill first and the folded wing rests on the floor")
+		check(wing and n.bird.tumble>=.99,"headless bird walks forward and the folded wing rests on the floor")
 		return await super.physical(task_id,move_to_station)
 	if task_id!="dispose": return await super.physical(task_id,move_to_station)
 	print("HEM captured=",folds)

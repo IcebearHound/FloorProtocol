@@ -1920,7 +1920,7 @@ func input(event: InputEvent) -> bool:
 	if active and is_instance_valid(campaign_inventory.belt): campaign_inventory.belt.interrupt(event)
 	if event is InputEventKey and not event.echo:
 		var hold_code=event.physical_keycode if event.physical_keycode else event.keycode
-		if hold_code==KEY_E: five_day.clear_hold_attempt()
+		if _five_day!=null and hold_code==five_day.hold_key(five_day.hold_event,five_day.local_hold): five_day.clear_hold_attempt()
 		if hold_code==KEY_F2 and event.pressed and active and game.auto_watch and not game.ui_block and game.pointer.gameplay() and not event.is_command_or_control_pressed() and not event.alt_pressed:
 			field_calm.glance()
 			return true
@@ -2442,7 +2442,11 @@ func _door_cue(key: String,epoch: int):
 	if not is_instance_valid(map) or not map.is_ancestor_of(target) or not map.is_ancestor_of(pivot): return
 	var listener=game.local_player
 	if not is_instance_valid(listener) or not listener.is_inside_tree() or listener.global_position.distance_squared_to(target.global_position)>22.0*22.0: return
-	if is_instance_valid(game.sound): game.sound.spatial("door",target.global_position,-22)
+	if not is_instance_valid(game.sound): return
+	if public.get("five_day",{}).get("event","")=="D3-06":
+		if key=="garage_front": game.sound.spatial("slat_unroll",target.global_position,-17); return
+		if key=="garden_door_left": game.sound.spatial("lock_slide",target.global_position,-16); return
+	game.sound.spatial("door",target.global_position,-22)
 
 func neighbor_access(key: String,id: int=0) -> bool:
 	if five_day.enabled() and five_day.invitation.can_operate_door(key,id): return true

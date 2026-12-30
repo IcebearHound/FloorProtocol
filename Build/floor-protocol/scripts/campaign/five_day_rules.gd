@@ -135,7 +135,7 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 		return physical
 	if event=="D3-06" and task_id in ["breach","chicken"]:
 		var physical=task.duplicate(true); var night=data.five_day.get("world",{}).get("night",{})
-		physical.title=("查看后门玻璃与加固框" if night.get("broken",false) else "留意后门附近的动静") if task_id=="breach" else "留意车库内的动静" if night.get("started",false) else "和队友留在屋内，查看车库内门"
+		physical.title=("查看后门玻璃与加固框" if night.get("broken",false) else "留意后门附近的动静") if task_id=="breach" else "看着它走进客厅" if night.get("started",false) else "和队友留在屋内，查看车库内门"
 		return physical
 	if event=="D3-06" and task_id=="wrap":
 		var wrap=task.duplicate()
@@ -303,7 +303,7 @@ const ACTION_WORDS={
 	"D3-04/arrive":"跟着人群跑回东门","D3-04/track":"从黄把手这头推开车",
 	"D3-04/close":"转动门内的绞盘","D3-04/lock":"关紧绞盘旁的小门",
 	"D3-06/wrap":"用车库的包装布裹紧污染物",
-	"D3-06/dispose":"把包裹放进院里的铁桶",
+	"D3-06/dispose":"把包裹放进家门口任一垃圾桶",
 	"D3-06/seventh":"去楼梯转角，推开白门",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
 	"D4-01/callback":"回拨社区，问今天有没有人上门",
@@ -437,8 +437,8 @@ const RESULTS={
 	"D3-05/shutter":"卷帘门锁好了","D3-05/inner_check":"内门框查过了","D3-05/inner_fit":"内门螺栓装好了",
 	"D3-05/inner_test":"内门插销弹回来了","D3-05/inner":"车库内门锁好了","D3-05/weakness":"拍下了玻璃旁的锁扣",
 	"D3-05/release":"锁罩锈穿了，留了张照片","D3-05/rest":"躺下了",
-	"D3-06/breach":"后门那边有响动","D3-06/chicken":"插销断了，只出来一只鸡","D3-06/wrap":"用车库的包装布裹好了",
-	"D3-06/dispose":"容器盖紧了","D3-06/shutter":"卷帘门抵住了","D3-06/glass":"后门破口暂时封住了",
+	"D3-06/breach":"后门那边有响动","D3-06/chicken":"无头鸡倒在饮水机前","D3-06/wrap":"用车库的包装布裹好了",
+	"D3-06/dispose":"包裹放进了门口的垃圾桶","D3-06/shutter":"卷帘门抵住了","D3-06/glass":"后门破口暂时封住了",
 	"D3-06/bolt":"断插销换好了","D3-06/rest":"重新躺下了","D3-06/face":"玻璃上留了道擦痕",
 	"D4-01/ask":"门口有三个人","D4-01/callback":"接通了社区","D4-01/camera":"核对了门前录像",
 	"D4-01/reject":"没让他们进门","D4-01/open":"前门开了","D4-01/escape":"追来的脚步声远了",
@@ -539,6 +539,10 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		return preload("res://scripts/campaign/drum_rhythm.gd").instruction(data,peer)
 	if data.five_day.event=="D2-02" and task.id=="leave" and data.get("physical_items",{}).get("members",{}).size()>1:
 		return "所有人从正门离开洗衣房"
+	if data.five_day.event=="D3-06" and task.id in ["glass","bolt"]:
+		var door="garden_door_left" if task.id=="glass" else "hall_door"
+		if data.get("flags",{}).get(door+"_open",false):
+			return "先合上后门，再封住玻璃缺口" if task.id=="glass" else "先合上车库内门，再换插销"
 	if data.five_day.event=="D1-02" and task.id=="parcel": return "去驿站取 101 的包裹"
 	if data.five_day.event=="D4-01" and task.id=="slit":
 		return "留在屋里，等他们走远" if data.five_day.get("world",{}).get("group_visit",{}).get("slit",false) else "合上侧窗的观察缝"

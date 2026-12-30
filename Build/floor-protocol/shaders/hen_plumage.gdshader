@@ -1,13 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-// All coordinates stay on the bird, including the original mesh's offset.
-// travel is measured on the host's floor, not accumulated render time.
-uniform mat4 to_hen;
-uniform mat4 to_mesh;
-uniform sampler2D source : source_color, hint_default_white, filter_linear_mipmap;
-uniform vec4 down : source_color = vec4(1.);
-uniform bool coloured;
+// Native body and feather vertices share a metre-space bind pose.
 uniform bool quills;
 uniform bool shed;
 instance uniform vec4 gait;
@@ -20,7 +14,7 @@ float linear_step(float t) {
 }
 
 void vertex() {
-	vec3 p=quills ? VERTEX : (to_hen*vec4(VERTEX,1.)).xyz;
+	vec3 p=VERTEX;
 	skin=p;
 	if (!shed) {
 		float side=step(0.,p.x);
@@ -50,12 +44,12 @@ void vertex() {
 			p.x+=sign(p.x)*flare*.008*UV.y*sin(clock*18.)*alive;
 		}
 		float folded=1.-alive;
-		// Head droops to the low side of the wing. Let the feet draw in
+		// The neck folds to the low side of the wing. Draw the feet in
 		// separately, leaving the supporting breast clear of the floor.
 		p.x-=folded*(.055*head+.017*legs);
 		p.y+=folded*(-.014*head+legs*mix(.013,.042,side));
 		p.z+=folded*(head*.029+legs*mix(-.033,.049,side));
-		VERTEX=quills ? p : (to_mesh*vec4(p,1.)).xyz;
+		VERTEX=p;
 	}
 }
 
@@ -89,15 +83,9 @@ void fragment() {
 		ROUGHNESS=.66+.18*abs(u);
 		SPECULAR=.36;
 	} else {
-		vec3 core=texture(source,UV).rgb*down.rgb;
-		if (coloured) { core*=COLOR.rgb; }
-		float mantle=smoothstep(.05,.12,skin.y)*(1.-smoothstep(.294,.336,skin.y));
-		float neck=smoothstep(.236,.341,skin.y);
-		float bill=(1.-smoothstep(-.162,-.144,skin.z))*smoothstep(.321,.346,skin.y);
-		float comb=smoothstep(.41,.73,core.r-core.g);
-		core*=mix(vec3(1.),vec3(.56,.51,.38),comb*neck);
-		core*=mix(vec3(1.),vec3(.74,.47,.37),bill);
-		core*=1.-.63*smoothstep(.155,.182,-skin.z)*neck;
+		vec3 core=COLOR.rgb;
+		float mantle=smoothstep(.086,.137,skin.y)*(1.-smoothstep(.255,.294,skin.y));
+		float wound=smoothstep(.28,.302,skin.y)*(1.-smoothstep(-.06,-.04,skin.z));
 		// Scapulars wrap the breast, rather than forming rectangular
 		// bands. Break up the ends where rows of down overlap.
 		float az=atan(skin.x,-skin.z+.019);
@@ -109,7 +97,7 @@ void fragment() {
 		float layer=fract(p.y-(.3+.23*mixing)*pow(vane,2.6));
 		float hair=striation(p.x*36.+layer*8.);
 		float warmth=clamp(2.89*skin.y+.08-.56*skin.z,.05,1.);
-		vec3 colour=mix(vec3(.047,.014,.007),vec3(.415,.129,.025),warmth);
+		vec3 colour=mix(vec3(.042,.028,.022),vec3(.48,.39,.278),warmth);
 		colour*=.63+.34*mixing+.089*hair+.22*smoothstep(.08,.58,layer);
 		float fleck=smoothstep(.74,.98,mixing)*(1.-smoothstep(.04,.44,vane))*(1.-smoothstep(.09,.47,layer));
 		colour+=vec3(.17,.093,.056)*fleck;
@@ -117,7 +105,7 @@ void fragment() {
 		float feet=1.-smoothstep(.043,.103,skin.y);
 		core*=mix(vec3(1.),vec3(.53,.45,.38)*(1.+.17*striation(skin.y*1586.)),feet);
 		ALBEDO=mix(core,colour,mantle*.86);
-		SPECULAR=.17+.14*(1.-mantle);
-		ROUGHNESS=.87-.21*(1.-mantle);
+		SPECULAR=.21+.42*wound;
+		ROUGHNESS=.86-.61*wound;
 	}
 }

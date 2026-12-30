@@ -986,6 +986,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await clinic_guidance(): return false
 		for at in c.five_day.clinic.route_waypoints(c.five_day.physical_key(task.station),p.position):
 			if not await walk_line("public side of delivered medical trolley",at): return false
+	if move_to_station and event=="D3-06" and task_id=="dispose" and c.Layout.contains_home(c,p.position) and not c.model.flag("home_door_open"):
+		if not await walk("carry the bundle to the front entrance",point("home_door")): return false
+		await aim(c.targets.home_door)
+		if not check(c.aim()=="home_door","ordinary entrance remains usable with the parcel"): return false
+		key(KEY_E); key(KEY_E,false); await step(110)
+		if not check(c.model.flag("home_door_open"),"open the original front door on the way out"): return false
 	if move_to_station and event=="D4-02" and task_id=="board_bath":
 		# Prepared scenes retain an instance-relative NodePath, not a Node.
 		var doorway=preload("res://scripts/campaign/huaiyin_doors.gd").passage_link(c.door_pivot("interior_Door_005"))
@@ -1058,6 +1064,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
 		await step(2)
 	else: await aim(c.five_day.station_target(task.station))
+	if event=="D3-06" and task_id in ["shutter","glass","bolt"]:
+		return await night_door(task)
 	if event=="D1-02" and task_id in ["parcel","store"]:
 		var item_hint=c.five_day.hint(c.aim())
 		var expected_hint="[ E ] "+("把 101 的包裹放在餐桌上" if task_id=="store" else "核对取件码")
@@ -2361,6 +2369,41 @@ func switch_on_workroom(room: String,standing: Vector3) -> bool:
 	key(KEY_E); key(KEY_E,false); await step(6)
 	return check(lighting.switched(c.public,key_name) and lighting.fixtures[key_name].on,"normal E turns on original "+room+" bulbs before taking out materials")
 
+func night_door(task: Dictionary) -> bool:
+	var w=c.five_day
+	var door=w.physical_key(task.station)
+	var proxy=c.targets[w.reinforcement.BINDINGS[task.station]]
+	if not check(proxy.collision_layer==0 and c.aim()==door,"one normal door target, no second work area: "+door): return false
+	if c.model.flag(door+"_open"):
+		key(KEY_E); key(KEY_E,false)
+	for i in 300:
+		if w.interaction.closed(door): break
+		await step()
+	if not check(w.interaction.closed(door),"normal E closes "+door): return false
+	if task.id=="shutter":
+		await step(3)
+		return check(c.public.five_day.done.has("shutter") and not c.public.five_day.holds.has("shutter"),"one shutter operation; no second story command")
+	await aim(c.targets[door])
+	var hint=w.hint(c.aim())
+	if not check(c.aim()==door and "[ E ] 开门" in hint and "[ 按住 Q ]" in hint and not c.public.five_day.done.has(task.id),"ordinary and secondary actions share the leaf"): return false
+	var latch=w.reinforcement.hardware.inner[0]
+	var poses=[]
+	key(KEY_Q,true,true)
+	for i in 260:
+		if c.public.five_day.done.has(task.id): break
+		if i%6==0: held_poll(KEY_Q)
+		await step()
+		var fraction=w.night.progress(task.id)
+		if poses.size()<3 and fraction>=[.1,.44,.86][poses.size()]:
+			var grip=w.night.work_grip(task.id)
+			if is_instance_valid(grip) and grip.is_visible_in_tree():
+				poses.append(grip.transform)
+				await capture_endpoint("night-"+str(task.id)+"-"+str(poses.size()))
+	key(KEY_Q,false,true); await step(3)
+	if not check(poses.size()==3 and w.interaction.closed(door) and c.public.five_day.done.has(task.id),"Q animates the work without reopening the leaf: "+door): return false
+	if task.id=="glass": return check(w.night.boards.get_children().all(func(b): return b.visible and b.get_child(1).collision_layer==1),"all seven boards seated")
+	return check(poses[0].origin.distance_to(poses[1].origin)>.12 and absf(poses[1].origin.x-poses[2].origin.x)>.09 and not poses[2].basis.is_equal_approx(latch.get_node("ReleaseHandle").basis),"bolt offered, slid into keeper and handle turned down")
+
 func d3_06_wake_controls(expect_own_sleep: bool) -> bool:
 	# The story event changes before the original bed camera (7.2s) yields
 	# input. Do not send B through, recreate or bypass that presentation.
@@ -2444,7 +2487,6 @@ func third_day_route():
 		key(KEY_Q); key(KEY_Q,false); await step(4)
 		c.request("furniture","rest",mattress); await step(4)
 		if not check(c.furniture.session(p.peer_id).is_empty() and p.camera.current,"Q and a delayed nap request leave the player upright"): return
-		await step(10*60)
 		for task in ["breach","chicken","wrap","dispose","shutter","glass","bolt","seventh","rest","face"]:
 			if c.public.five_day.done.has(task): continue
 			if task=="wrap":

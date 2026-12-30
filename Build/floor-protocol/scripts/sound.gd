@@ -223,7 +223,7 @@ func finish_effect_voice(player):
 
 static func effect_priority(key: String) -> int:
 	if key.begins_with("safe07_"): return 2
-	if key=="cheek_slap": return 2
+	if key in ["cheek_slap","patio_impact","wing_drop"]: return 2
 	if key.begins_with("strike_") or key in ["lung_throat","lung_teeth","lung_squall"]: return 2
 	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
 	if key.begins_with("step") or key.begins_with("breath_") or key in ["work","cloth","click"]: return 0
@@ -436,7 +436,7 @@ func duck_for_cue(key: String,duration: float):
 	# reach this hook; a distant peer cannot score a private apparition.
 	echo.hear(key)
 	if key=="cheek_slap" or key.begins_with("strike_") or key.begins_with("safe07_"): music_duck_left=maxf(music_duck_left,duration+.25)
-	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","lift_seal","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
+	if key in ["patio_impact","wing_drop","door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","lift_seal","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 
 static func chapter_music(view: Dictionary) -> Dictionary:

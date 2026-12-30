@@ -177,7 +177,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if int(relay.get("switched_by",0))==player.peer_id and throw_age>=0. and throw_age<.37:
 			operate(chapter.five_day.alley.fittings.lever,throw_age,delta)
 			return
-	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-01","D2-02","D2-03","D2-04"] and Input.is_physical_key_pressed(KEY_E):
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-01","D2-02","D2-03","D2-04","D3-06"] and chapter.five_day.holding_task():
 		var contact=work_grip(chapter)
 		if is_instance_valid(contact):
 			work_reach=minf(.14,work_reach+delta)
@@ -497,6 +497,7 @@ func work_grip(chapter) -> Node3D:
 	var f=chapter.public.five_day
 	if day.hold_event!=f.event or not day.hold_attempt.get("live",false): return null
 	if int(f.holds.get(day.local_hold,{}).get("actor",0))!=player.peer_id: return null
+	if day.hold_event=="D3-06": return day.night.work_grip(day.local_hold)
 	if day.hold_event=="D2-04" and is_instance_valid(day.alley.fittings):
 		if not f.holds[day.local_hold].get("released",false):
 			return day.alley.fittings.handle(day.local_hold)
