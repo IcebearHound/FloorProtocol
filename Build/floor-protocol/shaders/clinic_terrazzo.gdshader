@@ -2,8 +2,7 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 #include "res://shaders/paving_joint.gdshaderinc"
 
-// One local metre grid across the stock MultiMeshes, new returns, stair
-// treads and threshold. Remove the large chapter offset in the vertex stage.
+// One local metre grid across the stock MultiMeshes, infill and entrance. Remove the large chapter offset in the vertex stage.
 uniform vec3 origin_m;
 uniform mat3 to_clinic;
 uniform sampler2D contact : repeat_disable, filter_linear_mipmap_anisotropic;
@@ -72,21 +71,20 @@ void fragment() {
 		float seam,rim,wear;
 		joint_profile(fract(p*.5),footprint,vec2(2.),seam,rim,wear);
 		float x=abs(p.x),z=abs(p.y);
-		float inner=lobby ? 2. : 4.;
-		float door=lobby ? min(abs(p.y+5.),abs(p.y-1.)) : abs(z-5.);
+		float inner=lobby ? 2. : (lab ? 4. : 5.1);
+		float door=lobby ? abs(p.y-1.) : (lab ? abs(p.y+(p.x<0. ? 3.85 : 4.965)) :
+			min(abs(p.y-4.49),abs(p.y+5.56)));
 		float opening=1.-smoothstep(-px.y,px.y,door-(lobby ? .5 : .87));
-		float side_door=lobby ? 1.-smoothstep(-px.x,px.x,abs(x-8.7)-1.02) : 0.;
+		float side_door=lobby ? 1.-smoothstep(-px.x,px.x,abs(x-(p.x<0. ? 9.45 : 8.7))-1.02) : 0.;
 		float outer=min(12.-x,10.-z);
 		float partition=abs(x-inner);
-		float wing=abs(p.y-(lobby ? 1.97 : 0.));
-		float aisle=partition;
-		if(lobby && p.y>1.97) aisle=10.;
-		if(door<(lobby ? .5 : .87)) aisle=10.;
+		float wing=abs(p.y-1.97);
+		// The two ward corridors are wider than diagnostics. Follow the
+		// actual wall run, stopping the inlay at every public junction.
+		bool crossing=lobby ? (p.y>1.97 || p.y< -6.8) : (lab ? p.y>(p.x<0. ? -.85 : 0.) :
+			(p.y> -2.05 && p.y<(p.x<0. ? .85 : 2.05)));
+		float aisle=crossing || opening>.5 ? 10. : partition;
 		if(lobby && x>inner && side_door<.5) aisle=min(aisle,wing);
-		// The lift lobby and the open nurses' station have no toe strip.
-		bool crossing=!lobby && ((p.x<0. && p.y>-.85 && p.y<1.95) ||
-			(!lab && p.x>0. && z<3.));
-		if(crossing) aisle=10.;
 		vec2 scale=vec2(1./24.,1./20.);
 		vec3 blocked=textureGrad(contact,p*scale+.5,dx*scale,dy*scale).rgb;
 		float contact_shadow=lobby ? blocked.r : (lab ? blocked.g : blocked.b);
@@ -96,7 +94,7 @@ void fragment() {
 		if(lobby && p.y>9. && x<1.89) { inset=0.; margin=0.; toe=0.; }
 		float lane=strip(x-inner+.316,.041,px.x)*(1.-opening);
 		float tracer=strip(x-inner+.379,.005,px.x)*(1.-opening);
-		if(crossing || (lobby && p.y>1.97)) { lane=0.; tracer=0.; }
+		if(crossing) { lane=0.; tracer=0.; }
 		float zone=mix(.19,.04,smoothstep(.04,.99,10.-z));
 		float line=max(inset,lane*(1.-smoothstep(9.57,9.65,z)));
 		float gold=max(seam,max(margin,tracer*(1.-smoothstep(9.57,9.65,z))));
@@ -120,41 +118,21 @@ void fragment() {
 			saddle=max(saddle,strip(p.y-9.939,.061,px.y)*entry);
 			groove=max(groove,strip(abs(p.y-9.939)-.032,.006,px.y)*entry);
 		}
-		float warning=strip(p.y+8.192,.035,px.y);
-		if(layer<1.5) warning=max(warning,strip(p.y+1.008,.035,px.y));
-		warning*=1.-smoothstep(1.19-px.x,1.19+px.x,x);
-		if(lobby && p.y< -5.) warning=0.;
+		if(lab) {
+			float clinic=1.-smoothstep(.87-px.x,.87+px.x,min(abs(p.x+5.48),abs(p.x-6.16)));
+			saddle=max(saddle,strip(p.y-6.11,.083,px.y)*clinic);
+			groove=max(groove,strip(abs(p.y-6.11)-.051,.0045,px.y)*clinic);
+		}
+		// Twin contrasting lines only at an active stair mouth, never
+		// at the old back landing, the hose cabinet or the third-floor guard.
+		float warning=max(strip(p.y+1.312,.029,px.y),strip(p.y+1.244,.009,px.y));
+		warning*=1.-smoothstep(.862-px.x,.862+px.x,abs(x-1.));
+		if((lobby && p.x>0.) || (layer>1.5 && p.x<0.)) warning=0.;
 		colour=mix(colour,dye*.78,warning);
 		colour=mix(colour,vec3(.31,.351,.33)*(1.-.59*groove+.66*chip),saddle);
 		rough=mix(rough,.364+.18*groove,saddle);
 		metal=mix(metal,.48,saddle);
 		relief-=groove*.001;
-	} else if(COLOR.a>.69) {
-		// Flush 40 mm contrasting nosing, textured in the direction of
-		// the tread. It never creates a second walking height.
-		float rib=strip(abs(fract(p.y/.008+.5)-.5)*.008,.00149,px.y);
-		colour*=1.-.157*rib+.54*chip;
-		relief-=rib*.00084;
-		rough=.643;
-	} else if(COLOR.a>.49) {
-		float foot=1.-smoothstep(.12,.31,h);
-		float rail=1.-smoothstep(.015,.127,1.02-h);
-		colour*=1.-.172*foot-.187*rail+.33*bloom;
-		colour=mix(colour,vec3(.581,.62,.53),strip(h-.904,.009,px.y));
-		rough=.47;
-	} else if(COLOR.a>.12) {
-		colour*=1.+chip*.89+bloom*.35;
-		if(COLOR.a<.3) {
-			float heel=1.-smoothstep(.012,.112,mod(p.y+1.2,.34));
-			colour*=.986-.16*heel;
-			rough=.559;
-		} else {
-			rough=.712;
-			ao=.90;
-		}
-	} else {
-		metal=COLOR.r>.77 ? .08 : .54;
-		rough=.388+chip*.18;
 	}
 	vec3 vx=dFdx(VERTEX),vy=dFdy(VERTEX);
 	vec3 slope=vx*dFdx(relief)/max(dot(vx,vx),1e-8)+vy*dFdy(relief)/max(dot(vy,vy),1e-8);

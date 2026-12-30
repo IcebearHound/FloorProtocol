@@ -48,7 +48,7 @@ func open(owner_ward,station: String):
 	add_child(sound); sound.stream=Rustle; sound.bus="SFX"; sound.volume_db=-14.
 	add_child(voice)
 	if key==Visit.KEY:
-		accessibility_name="探视分机。按 E 敲一到四下，听完两条线再按 A 或 D 接通。F 可重读留言。"
+		accessibility_name="病房电话。按 E 敲一到四下，听完两条线再按 A 或 D 接通。F 可重读留言。"
 		camera=Camera3D.new()
 		camera.name="FamilyIntercom"; camera.cull_mask=1048571
 		camera.near=.02; camera.far=40.; camera.environment=c.environment
@@ -57,7 +57,7 @@ func open(owner_ward,station: String):
 		camera.current=true
 		trial=int(c.public.five_day.get("visit_line",{}).get("serial",0))
 	else:
-		accessibility_name="探视留言 006。厂车窗前的两个人。按 E 抽出照片下的留言。"
+		accessibility_name="家属留言 006。厂车窗前的两个人。按 E 抽出照片下的留言。"
 		sound.play()
 	make_key("A","接甲线",choose.bind(0))
 	make_key("E","试音",press)
@@ -287,7 +287,7 @@ func archive():
 	var motion=0. if c.five_day.tv.cinema.reduced else 1.-smoothstep(0.,.315,page)
 	draw_paper(Picture if open else Memo,center+Vector2(-.041,.012)*area.size,area.size*.965,-.076,7. if open else 0.)
 	draw_paper(Memo if open else Picture,center+Vector2(0,24*motion),area.size,.011+.019*motion,0. if open else 11.)
-	strip("探视留言单 006　／　桂兰留给老钱" if open else "204　建档窗口　／　照片下压着一张粉红联",32.,Ink.WARM)
+	strip("家属留言单 006　／　桂兰留给老钱" if open else "204　建档窗口　／　照片底下有张粉色的纸",32.,Ink.WARM)
 
 func marks(at: Vector2,beats: Array,shown: int,hot: bool):
 	var start=at.x-60.
@@ -303,8 +303,8 @@ func trace():
 	var f=c.public.five_day
 	var live=trial>0 and typed.is_empty() and waiting<=0.
 	var words="敲一到四下，停手听回音。"
-	if waiting>0.: words="接线中……"
-	elif live: words="接哪条线给老钱？" if was_ready else "听两边。"
+	if waiting>0.: words="正在接通……"
+	elif live: words="哪边是桂兰？" if was_ready else "听听回音。"
 	var wide=minf(size.x-32.,652.)
 	var panel=Rect2((size.x-wide)*.5,16.,wide,61.)
 	Shade.shade(self,panel); draw_rect(panel,BACK)

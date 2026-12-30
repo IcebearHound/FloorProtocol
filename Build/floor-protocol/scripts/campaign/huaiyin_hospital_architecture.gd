@@ -6,7 +6,8 @@ extends RefCounted
 const WallFinish=preload("res://scripts/campaign/huaiyin_hospital_wall_finish.gd")
 const WallRemainder=preload("res://scripts/campaign/huaiyin_hospital_wall_remainder.gd")
 const ORPHANS=["Tile_Wall_half","Tile_Wall_Doorway_2","Tile_Corner","Tile_corner"]
-const REVISION=1
+const REVISION=2
+const SURVEY=preload("res://assets/clinic_2013/survey.tres")
 const EAST_WALL_TBN="res://assets/huaiyin-b01-east-wall-tbn.tres"
 const EAST_WALL_Z=[3.0,5.0,7.0,9.0]
 
@@ -45,7 +46,7 @@ static func apply(map: Node3D) -> Dictionary:
 	door_material.resource_name="Hospital door lining"; door_material.albedo_color=Color("98aaa2"); door_material.roughness=.78
 	var header_material=StandardMaterial3D.new()
 	header_material.resource_name="Hospital door header"; header_material.albedo_color=Color("c7d2ca"); header_material.roughness=.77
-	var report={"revision":REVISION,"removed":[],"new_floor_zero":[],"upper_openings":[],"rail_shifts":[],"left_door_hardware":[],"furniture":[]}
+	var report={"revision":REVISION,"removed":[],"new_floor_zero":[],"upper_openings":[],"left_door_hardware":[],"furniture":[]}
 	for n in remove:
 		var bound=local*n.global_transform*n.mesh.get_aabb()
 		report.removed.append({"path":str(map.get_path_to(n)),"min":str(bound.position),"max":str(bound.end),"source":n.get_meta("source_node")})
@@ -54,11 +55,15 @@ static func apply(map: Node3D) -> Dictionary:
 		# The old test opening at x=6 was occupied by the pharmacy desk and
 		# seated pharmacist (especially obvious from the care side). The clear
 		# bay at x=8.7 keeps staff and the whole clean desk in front of the wall.
-		for span in [Vector2(1.95,3.85),Vector2(3.85,5.75),Vector2(5.75,7.55),Vector2(9.85,10.925),Vector2(10.925,12.0)]:
+		# In front of registration the whole opening moves outboard. The
+		# eastern jamb stays on the stretcher route, clear of the stock desk.
+		var axis=9.45 if side<0 else 8.70
+		var split=(axis+1.15+12.)*.5
+		for span in [Vector2(1.95,3.85),Vector2(3.85,5.75),Vector2(5.75,axis-1.15),Vector2(axis+1.15,split),Vector2(split,12.)]:
 			var at=Vector3(side*(span.x+span.y)*.5,0,1.97)
 			var panel=wall_tile(repairs,source_mesh,surface_materials,wall_basis,at,span.y-span.x)
 			report.new_floor_zero.append({"path":str(map.get_path_to(panel)),"range_x":[minf(side*span.x,side*span.y),maxf(side*span.x,side*span.y)],"center_z":at.z})
-		opening(repairs,Vector3(side*8.70,0,1.97),false,2.30,door_material,header_material,true)
+		opening(repairs,Vector3(side*axis,0,1.97),false,2.30,door_material,header_material,true)
 	# Keep the three-seat public bench on the lobby side of the repaired wall.
 	# Its existing mesh and collider move as one. The pharmacy chair's back
 	# touched the new wall by 4 cm; it only needs 9 cm farther into the lobby.
@@ -75,24 +80,19 @@ static func apply(map: Node3D) -> Dictionary:
 				hardware.reparent(west_pivot,true)
 				report.left_door_hardware.append(str(map.get_path_to(hardware)))
 	for level in [2,3]:
-		var floor=upper.get_node("Floor"+str(level))
-		for x in [-4.0,4.0]:
-			for z in [-5.0,5.0]:
-				opening(floor,Vector3(x,0,z),true,2.0,door_material,header_material,false)
-				report.upper_openings.append({"floor":level,"center":[x,z],"clear_width":1.74,"clear_height":2.14})
-	for number in [1,2]:
-		var count=0
-		var stair=upper.get_node("Stair"+str(number))
-		for mesh in stair.get_children():
-			if not mesh is MeshInstance3D or not mesh.mesh is BoxMesh or absf(absf(mesh.position.x)-1.25)>.01: continue
-			var dims: Vector3=mesh.mesh.size
-			if not (dims.is_equal_approx(Vector3(.055,.96,.055)) or (is_equal_approx(dims.x,.07) and is_equal_approx(dims.y,.07) and dims.z>7)):
-				continue
-			# These rails/standing balusters crossed the actual upper-floor guard
-			# panel near the landing. Keep its plate, walking width and curb intact.
-			mesh.position.x=signf(mesh.position.x)*1.17
-			count+=1
-		report.rail_shifts.append({"flight":number,"pieces":count})
+		var floor_node=upper.get_node("Floor"+str(level))
+		var gates: Dictionary=SURVEY.get_meta("diagnostics_gates" if level==2 else "inpatient_gates")
+		# Rehang the actual headers with their physical children. A change
+		# of axis is required on 2F: the front pair now faces the gallery.
+		for head in floor_node.get_children():
+			if not head is MeshInstance3D or not head.mesh is BoxMesh: continue
+			if not head.mesh.size.is_equal_approx(Vector3(.18,.36,2.)): continue
+			var gate: Vector3=gates[quadrant(head.position)][0]
+			var across=absf(gate.z)==1.
+			head.position=Vector3(gate.x,2.32,gate.y)
+			head.rotation.y=0. if across else PI*.5
+			opening(floor_node,Vector3(gate.x,0,gate.y),across,2.,door_material,header_material,false)
+			report.upper_openings.append({"floor":level,"center":[gate.x,gate.y],"clear_width":1.74,"clear_height":2.14})
 	b.set_meta("hospital_architecture",report)
 	# Finish the four east perimeter tiles after the partitions have kept the original mesh.
 	var east:=finish_east_wall_shading(b,source_mesh as ArrayMesh)
@@ -103,6 +103,9 @@ static func apply(map: Node3D) -> Dictionary:
 	elif not WallRemainder.install(b,source_mesh as ArrayMesh,east):
 		push_error("B01 wall remainder: the verified interior walls and original two-surface window source are required.")
 	return report
+
+static func quadrant(at: Vector3) -> String:
+	return str((2 if at.z>0 else 0)+(1 if at.x>0 else 0))
 
 static func move_furniture(b: Node3D,map: Node3D,key: String,at: Vector3,report: Array):
 	var furniture=b.get_node_or_null(key) as MeshInstance3D

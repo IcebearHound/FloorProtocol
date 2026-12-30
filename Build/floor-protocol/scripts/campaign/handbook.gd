@@ -303,7 +303,7 @@ static func opening_crossing(path: PackedVector3Array,frame: Node3D,start: Vecto
 		if prev.z<=0 and next.z>0:
 			var cross=prev.lerp(next,-prev.z/(next.z-prev.z))
 			if absf(cross.x)<1.15 and absf(cross.y)<.45:
-				return {"position":frame.to_global(cross),"before":i,"title":"药房侧通口"}
+				return {"position":frame.to_global(cross),"before":i,"title":"药房旁的侧门"}
 		prev=next
 	return {}
 
@@ -316,7 +316,7 @@ func extension_navigation_path(query: NavigationPathQueryParameters3D, key: Stri
 	if panel==null or not corridor_hits(path,panel,panel.get_aabb()): return path
 	var hospital:=c.map.get_node_or_null("Buildings/B01") as Node3D
 	if hospital==null: return PackedVector3Array()
-	# The venue-authored opening is on the phone's side of the main atrium.
+	# Leave the ward on the pharmacy side, then cross to the phone by registration.
 	# Its centre is read from the live paged scene, never from the door panel.
 	var opening:=hospital.get_node_or_null("HospitalArchitecture/CarePassage2") as Node3D
 	if opening==null: return PackedVector3Array()

@@ -3,7 +3,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The printed woman herself keeps looking at the nurse.
 const SIDE=preload("res://assets/visiting_hours/glass.png")
 const FRONT=preload("res://assets/visiting_hours/eye.png")
-const PLACE=Vector3(4.45,1.755,2.020)
+const PLACE=Vector3(-4.537,1.755,2.020)
 const CENTRE=Vector3(.018,.051,.032)
 var ink=StandardMaterial3D.new()
 var watching=false

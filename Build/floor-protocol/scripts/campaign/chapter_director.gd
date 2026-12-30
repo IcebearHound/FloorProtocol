@@ -2874,8 +2874,8 @@ func goal_text() -> String:
 				var opening=handbook.extension_opening("five_medical_phone")
 				var player=game.local_player
 				if is_instance_valid(opening) and is_instance_valid(player) and opening.to_local(player.global_position).z<0:
-					return "走药房侧门回大厅\n楼梯旁有护士站内线"
-				return "在楼梯旁按留观门牌拨内线\n问桂兰在哪儿"
+					return "从药房旁的侧门回大厅\n院内电话在挂号窗口旁边"
+				return "用挂号窗口旁的院内电话打给留观区\n问问桂兰在哪儿"
 		return State.FiveDay.objective(public,game.multiplayer.get_unique_id() if game.is_inside_tree() else 0)
 	if public.stage in SafeGuide.STAGES: return safe_guidance().text
 	return ""

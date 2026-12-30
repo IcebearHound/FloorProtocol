@@ -54,7 +54,7 @@ func open(owner_ward):
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	theme=c.game.hud.theme
-	accessibility_name="护士站内线。按四至七选线，或用方向键选择，回车呼叫。F 抬头或低头。"
+	accessibility_name="院内电话。按四至七选线，或用方向键选择，回车呼叫。F 抬头或低头。"
 	hand.fit(phone.get_node("IvoryExchange"),c.game.local_player.equipment)
 	add_child(head)
 	head.configure("F","抬头",glance)

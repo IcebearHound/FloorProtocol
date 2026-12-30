@@ -18,20 +18,21 @@ var lift=-1.
 var contact=Vector3.INF
 var wrist_error=INF
 
-func at_desk(people: Dictionary,station: Vector3,receiving: bool) -> int:
+func at_desk(people: Dictionary,station: Vector3,receiving: bool,phone_stand: Vector3) -> int:
 	var nearest=INF
 	var id=0
 	for key in people:
 		var person=people[key]
 		if not is_instance_valid(person) or person.downed or person.hidden or person.captured: continue
 		var p=person.global_position-station
+		if absf(p.y)>.66: continue
+		# The phone is across the lobby, not at Lin's elbow. A caller
+		# gets her glance without also attracting people behind a wall.
+		var at_phone=phone_stand.is_finite() and person.global_position.distance_squared_to(phone_stand)<.81
 		# The passage beyond the back wall is much closer than the counter
 		# approach in plan. Do not greet somebody through that wall.
-		if absf(p.y)>.66 or p.x<-.56 or p.z>.22: continue
-		# The first visit is from the public face of the desk, a full
-		# tabletop farther away than the internal phone approach.
-		if p.length_squared()>(13. if receiving else 7.29): continue
-		var distance=p.distance_squared_to(Vector3(.41,0,-2.81 if receiving else -1.12))
+		if not at_phone and (p.x<-.56 or p.z>.22 or p.length_squared()>(13. if receiving else 7.29)): continue
+		var distance=person.global_position.distance_squared_to(phone_stand) if at_phone else p.distance_squared_to(Vector3(.41,0,-2.81 if receiving else -1.12))
 		if distance<nearest or (distance==nearest and int(key)<id):
 			nearest=distance; id=int(key)
 	return id
@@ -48,7 +49,11 @@ func observe(ward,f: Dictionary,s: Dictionary,home: float):
 	var closed=f.done.has("door")
 	var people=ward.c.game.players
 	var receiving=f.done.has("lane") and not f.done.has("label")
-	var id=at_desk(people,nurse.global_position,receiving) if closed or receiving else 0
+	var phone_stand=Vector3.INF
+	if closed and ward.active_key in ["five_medical_phone",ward.Visit.NOTE]:
+		var stop_at: Vector3=ward.Survey.get_meta("stations").five_medical_phone[1]
+		phone_stand=ward.c.map.get_node("Buildings/B01").to_global(stop_at)
+	var id=at_desk(people,nurse.global_position,receiving,phone_stand) if closed or receiving else 0
 	var entering=int(s.get("chair_leg",0))>0
 	var parked=f.done.has("wheelchair")
 	var side=entering and id==0
@@ -84,7 +89,7 @@ func observe(ward,f: Dictionary,s: Dictionary,home: float):
 		if receiving: prop=ward.fittings.clinic_card.global_position
 		# After 06, look up at the call board over the staircase rather
 		# than inviting the player to take a still-inactive medical card.
-		elif cue=="upstairs": prop=ward.c.targets.five_medical_phone.global_position+Vector3(2.915,1.29,.83)
+		elif cue=="upstairs": prop=ward.c.map.get_node("Buildings/B01").to_global(Vector3(-.04,2.245,3.13))
 		target=eye.lerp(prop,glance)
 		nod=.135*sin(PI*clampf((elapsed-.04)*3.5,0.,1.))
 	elif f.done.has("label"):

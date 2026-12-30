@@ -6,6 +6,8 @@ const Fit=preload("res://scripts/campaign/clinic_fit.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const FINISH=preload("res://shaders/clinic_lining.gdshader")
 const CEILING=2.5
+const WELL=Color("d7d7c7")
+var core: Dictionary=Fit.SURVEY.get_meta("core")
 const PITCH=3.2
 const FACE=.05
 const PANEL=Color(1,1,1,0)
@@ -50,7 +52,7 @@ func install(house: Node3D,floor_node: Node3D,level: int,windows: Array,casings:
 	for row in runs: partition(row[0],row[1])
 	partitions()
 	if deck==0: columns()
-	if deck<2: stair_return()
+	stair_return()
 	directory(floor_node)
 	var skin=ShaderMaterial.new()
 	skin.shader=FINISH
@@ -210,6 +212,10 @@ func partition(span: Vector4,openings: Array):
 	var guards=[span.z,span.w]
 	for face in [-1.,1.]:
 		turn_to(start,axis*face)
+		# Do not run a horizontal bumper, base or suspended ceiling
+		# across the pitched wall, handrail or half-floor signage.
+		if side and is_equal_approx(span.z,core.rear) and is_equal_approx(span.w,core.front) and signf(span.y)!=face: continue
+		if not side and is_equal_approx(span.y,core.rear) and is_equal_approx(span.z,-core.half) and face>0.: continue
 		var direction=-face if side else face
 		var cuts=[]
 		for hole in openings:
@@ -234,13 +240,12 @@ func partition(span: Vector4,openings: Array):
 func partitions():
 	if deck!=0: return
 	for s in [-1.,1.]:
-		# Keep the west service door and pressure leaf on the ground
-		# hall. The rear two openings have no leaf. All four retain their
-		# physical jambs and the original metre-wide aperture.
+		# Keep the paired live doors. The two openings into the low
+		# underside are now continuous wall at z=-5.
 		for face in [-1.,1.]:
 			turn_to(Vector3(2.*s,0,0),Vector3.RIGHT*face)
 			var cuts=[]
-			for z in [-5.,1.]:
+			for z in [1.]:
 				var x=-z*face
 				cuts.append(Vector4(x-.572,x+.572,0.,2.086))
 				# Liner through the full depth. Build it only once.
@@ -250,17 +255,19 @@ func partitions():
 					box(Vector3(x,2.0455,0),Vector3(1.144,.081,.186),portal)
 			var end=1.97-.05*s*face
 			var ends=Vector2(s*face,1.) if face>0. else Vector2(1.,s*face)
-			wall(-end if face>0. else -9.95,9.95 if face>0. else end,cuts,ends)
+			var rear: float=core.front if s*face<0. else core.rear
+			wall(-end if face>0. else rear,-rear if face>0. else end,cuts,ends)
 		for n in [-1.,1.]:
 			turn_to(Vector3(0,0,1.97),Vector3.BACK*n)
 			var dir=s*n
+			var passage=9.45 if s<0. else 8.70
 			var inside=2.-.05*n
 			wall(inside if dir>0. else -11.95,11.95 if dir>0. else -inside,
-				[Vector4(8.7*dir-1.15,8.7*dir+1.15,0.,CEILING)],
+				[Vector4(passage*dir-1.15,passage*dir+1.15,0.,CEILING)],
 				Vector2(-n,1.) if dir>0. else Vector2(1.,-n))
-	# 24 by 6 ceramic tiles above the waiting bench. A slim brass
+	# 24 by 6 ceramic tiles behind the receiving counter. A slim brass
 	# reveal and ceramic bead catch the light without a decal plane.
-	turn_to(Vector3(-4.9,1.76,2.02),Vector3.BACK)
+	turn_to(Vector3(4.607,1.76,2.02),Vector3.BACK)
 	for s in [-1.,1.]:
 		box(Vector3(2.007*s,0,.004),Vector3(.016,1.03,.012),BRASS)
 		box(Vector3(0,.507*s,.004),Vector3(3.998,.016,.012),BRASS)
@@ -280,23 +287,20 @@ func columns():
 		box(Vector3(0,2.455,0),Vector3(.468,.092,.468),WARM)
 
 func stair_return():
-	# The two open stairwells expose the zone between the ceiling tile and
-	# the upper gallery. No extension into the walk or over the guard.
+	# A full-height, uninterrupted liner. The stair mesh supplies the
+	# stepped dado, the handrails and the illumination over the turn.
+	var top=PITCH if deck<2 else CEILING
 	for s in [-1.,1.]:
-		turn_to(Vector3(2.*s,0,0),-Vector3.RIGHT*s)
-		field(-9.95 if s>0 else 0.,0. if s>0 else 9.95,CEILING,3.106,FACE if deck==0 else .003,WARM)
-	turn_to(Vector3(0,0,-10.),Vector3.BACK)
-	field(-2.,2.,CEILING,3.2,.074,WARM)
-	turn_to(Vector3.ZERO,Vector3.FORWARD)
-	field(-2.,2.,CEILING,3.1,.005,WARM)
+		turn_to(Vector3(core.half*s,0,0),-Vector3.RIGHT*s)
+		field(core.rear if s>0 else -core.front,core.front if s>0 else -core.rear,0.,top,FACE,WELL)
+	turn_to(Vector3(0,0,core.rear),Vector3.BACK)
+	field(-core.half,core.half,0.,top,FACE,WELL)
 
 func directory(floor_node: Node3D):
-	# Keep the actual letter and icon nodes. The four long boards used
-	# to float across the upper windows, and room plaques hung below the
-	# lintels. Seat them on solid piers and on the clear header height.
+	# The wall plates face out of the compact core, into the two
+	# circulation spines. Nothing is suspended in the walk or over glass.
 	if deck==0:
-		for s in [-1.,1.]:
-			level_plate(Vector3(s*1.95,1.804,-2.07),-s*Vector3.RIGHT)
+		level_plate(Vector3(-1.95,1.75,-.44),Vector3.RIGHT)
 		return
 	# SceneWayfinding supplies the deep blue ink, its matching pictogram
 	# and the white enamel panel. It may run either before or after this
@@ -313,7 +317,8 @@ func directory(floor_node: Node3D):
 			box(Vector3(0,.006,-.018),Vector3(1.892,.31,.014),ANODISED)
 		else:
 			var side=signf(board.position.z)
-			board.position=Vector3(side*2.854,1.79,side*9.919)
+			board.position=Vector3(side*2.088,1.79,-3.568)
+			board.rotation.y=side*PI*.5
 			backing.scale.x=1.944/size.x
 			for label in board.get_children():
 				if label is Label3D: label.scale=Vector3.ONE*.92
@@ -321,7 +326,7 @@ func directory(floor_node: Node3D):
 			box(Vector3(0,0,-.026),Vector3(1.984,.414,.016),ANODISED)
 			for s in [-1.,1.]:
 				rod(Vector3(.931*s,0,.022),Vector3(.931*s,0,.032),.011,WARM,PAINT,8)
-			level_plate(Vector3(-side*2.854,1.79,side*9.95),-side*Vector3.BACK)
+			level_plate(Vector3(side*2.05,1.79,-2.192),side*Vector3.RIGHT)
 
 func level_plate(at: Vector3,normal: Vector3):
 	turn_to(at,normal)

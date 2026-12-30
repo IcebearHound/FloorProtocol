@@ -146,14 +146,18 @@ func check_street(lighting):
 			await shot("ward-"+event,home.to_local(c.ORIGIN+Vector3(-78.4,1.46,-25.63)),home.to_local(c.ORIGIN+Vector3(-74.6,1.82,-23.17)))
 			await shot("clinic-sill",home.to_local(ward.to_global(Vector3(-3.92,1.48,-11.73))),home.to_local(ward.to_global(Vector3(-5.,1.73,-10.))))
 			await shot("clinic-entry",home.to_local(ward.to_global(Vector3(6.91,1.7,17.46))),home.to_local(ward.to_global(Vector3(.2,3.05,10.))))
-			await shot("clinic-ferry",home.to_local(ward.to_global(Vector3(-4.9,1.61,6.45))),home.to_local(ward.to_global(Vector3(-4.9,1.72,2.02))))
+			await shot("clinic-ferry",home.to_local(ward.to_global(Vector3(-4.27,1.58,4.23))),home.to_local(ward.to_global(Vector3(-4.537,1.755,2.05))))
 			await shot("clinic-doors",home.to_local(ward.to_global(Vector3(.07,1.54,2.83))),home.to_local(ward.to_global(Vector3(2.,1.32,.98))))
 			await shot("clinic-threshold",home.to_local(ward.to_global(Vector3(1.09,1.34,11.44))),home.to_local(ward.to_global(Vector3(-.16,.06,9.51))))
-			await shot("clinic-inlay",home.to_local(ward.to_global(Vector3(.53,4.76,-9.21))),home.to_local(ward.to_global(Vector3(-.11,2.78,-7.16))))
-			await shot("clinic-stair-edge",home.to_local(ward.to_global(Vector3(-.62,2.97,-3.7))),home.to_local(ward.to_global(Vector3(-1.83,3.33,-9.5))))
-			await shot("clinic-second-landing",home.to_local(ward.to_global(Vector3(.13,4.77,4.63))),home.to_local(ward.to_global(Vector3(0,4.94,9.9))))
-			await shot("clinic-diagnostics",home.to_local(ward.to_global(Vector3(1.21,4.83,3.31))),home.to_local(ward.to_global(Vector3(4.17,4.55,5.16))))
-			await shot("clinic-ward",home.to_local(ward.to_global(Vector3(-5.4,7.96,-3.22))),home.to_local(ward.to_global(Vector3(-10.8,7.61,-.29))))
+			await shot("clinic-hall",home.to_local(ward.to_global(Vector3(-.05,1.61,9.79))),home.to_local(ward.to_global(Vector3(-.64,1.42,1.47))))
+			await shot("clinic-rise",home.to_local(ward.to_global(Vector3(-.33,1.57,1.61))),home.to_local(ward.to_global(Vector3(-.16,1.47,-3.1))))
+			await shot("clinic-stair-edge",home.to_local(ward.to_global(Vector3(-1.01,3.15,-5.92))),home.to_local(ward.to_global(Vector3(.53,3.75,-3.75))))
+			await shot("clinic-inlay",home.to_local(ward.to_global(Vector3(.17,4.77,2.77))),home.to_local(ward.to_global(Vector3(-.03,4.64,-3.69))))
+			await shot("clinic-second-landing",home.to_local(ward.to_global(Vector3(1.16,4.77,-.81))),home.to_local(ward.to_global(Vector3(.27,4.82,3.54))))
+			await shot("clinic-diagnostics",home.to_local(ward.to_global(Vector3(-6.38,4.77,-2.32))),home.to_local(ward.to_global(Vector3(-5.81,4.44,-6.23))))
+			await shot("clinic-station",home.to_local(ward.to_global(Vector3(1.1,7.97,-.92))),home.to_local(ward.to_global(Vector3(-.52,7.85,3.33))))
+			await shot("clinic-ward",home.to_local(ward.to_global(Vector3(-4.32,7.97,4.81))),home.to_local(ward.to_global(Vector3(-9.91,7.67,5.67))))
+			await shot("clinic-telephone",home.to_local(ward.to_global(Vector3(-2.12,7.97,1.93))),home.to_local(ward.to_global(Vector3(-4.84,7.76,2.13))))
 			await shot("clinic-roof",home.to_local(ward.to_global(Vector3(-22.,18.,11.7))),home.to_local(ward.to_global(Vector3(-.4,7.6,-2.))))
 			await shot("clinic-distance",home.to_local(ward.to_global(Vector3(-69.,16.9,27.))),home.to_local(ward.to_global(Vector3(0,5.1,0))))
 			await shot("turn-"+event,home.to_local(c.ORIGIN+Vector3(-8.65,1.72,44.75)),home.to_local(c.ORIGIN+Vector3(-12.5,9,67)))
@@ -297,7 +301,7 @@ func check_clinic_lamps(house: Node3D,upper: Node3D):
 func check_clinic_routes(house: Node3D):
 	var survey=preload("res://assets/clinic_2013/survey.tres")
 	var doors: PackedVector3Array=survey.get_meta("thresholds").duplicate()
-	check(doors.size()==27 and c.map.get_meta("clinic_navigation",0)==survey.get_meta("triangles").size()/3,"installed all surveyed portal runs and the connected three-storey navmesh")
+	check(doors.size()==36 and c.map.get_meta("clinic_navigation",0)==survey.get_meta("triangles").size()/3,"installed all surveyed portal runs and the connected three-storey navmesh")
 	var space=house.get_world_3d().direct_space_state
 	var route=NavigationPathQueryParameters3D.new()
 	route.map=c.map.get_node("Navigation").neighborhood_map
@@ -311,7 +315,25 @@ func check_clinic_routes(house: Node3D):
 		counts[int(at.y/3.2)]+=1
 		capsule.transform.origin=house.to_global(at+Vector3.UP*.89)
 		check(space.intersect_shape(capsule,1).is_empty(),"a standing visitor fits the real opening "+str(at))
-	check(counts==[9,10,8],"thresholds distributed between outpatient, diagnostics, ward; pass-through windows are not doors")
+	check(counts==[12,12,12],"thresholds distributed between outpatient, diagnostics, ward; pass-through windows are not doors")
+	# A reachable upper floor is not enough: no diagonal link across the
+	# well, no furniture or retained box overhead in either walking lane.
+	for level in 2:
+		var bottom=level*3.2
+		var mid=bottom+1.6
+		doors.append(Vector3(0,mid+.08,-5.72))
+		var clear=true
+		for x in [-1.38,-1.,-.62,.62,1.,1.38]:
+			for step in 21:
+				var fraction=step*.05
+				var at=Vector3(x,mid+signf(x)*(1.-fraction)*1.6,-1.5-3.2*fraction)
+				capsule.transform.origin=house.to_global(at+Vector3.UP*.97)
+				if not space.intersect_shape(capsule,1).is_empty(): clear=false
+		for step in 21:
+			var at=Vector3(-1.38+.138*step,mid,-5.72)
+			capsule.transform.origin=house.to_global(at+Vector3.UP*.97)
+			if not space.intersect_shape(capsule,1).is_empty(): clear=false
+		check(clear,"two clear lanes and a full standing turn above floor "+str(level+1))
 	var stands: Dictionary=survey.get_meta("stations")
 	for key in stands: doors.append(stands[key][1])
 	for at in doors:
@@ -330,10 +352,10 @@ func check_clinic_deck(house: Node3D,upper: Node3D):
 		if part.material_override==finish: tiled+=part.multimesh.instance_count
 	check(hall.mesh.get_surface_count()==1 and stairs.mesh.get_surface_count()==1
 		and stairs.material_override==finish and tiled==450 and finish.get_shader_parameter("origin_m").is_equal_approx(house.global_position),
-		"lobby and open flights share their datum with the four original upper tile batches")
+		"lobby and new landing seams share a datum with all four original upper tile batches")
 	var ground=TriangleMesh.new()
 	ground.create_from_faces(hall.mesh.get_faces())
-	check(on_deck(ground,Vector3(1.64,0,9.991)) and on_deck(ground,Vector3(-8.7,0,1.97))
+	check(on_deck(ground,Vector3(1.64,0,9.991)) and on_deck(ground,Vector3(-9.45,0,1.97))
 		and ground.intersect_segment(Vector3(0,2.3,-3.8),Vector3(0,2.7,-3.8)).is_empty()
 		and not ground.intersect_segment(Vector3(2.06,2.3,-3.8),Vector3(2.06,2.7,-3.8)).is_empty(),
 		"flush lobby and side passage; ceiling stops at the original well")
@@ -342,16 +364,37 @@ func check_clinic_deck(house: Node3D,upper: Node3D):
 	var treads=0
 	var joints=0
 	for level in 2:
-		for i in 20:
-			var y=level*3.2+(i+1)*.16
-			var front=-1.2-i*.34
-			if on_deck(faces,Vector3(-1.08,y,front-.031)) and on_deck(faces,Vector3(0,y,front-.172)) and on_deck(faces,Vector3(1.08,y,front-.334)): treads+=1
-		var landing=(level+1)*3.2
-		for x in [-1.59,1.59]:
-			for z in [-8.39,-8.002,-7.998,-1.206,-1.194,-.007]:
-				if on_deck(faces,Vector3(x,landing,z)): joints+=1
-		check(not on_deck(faces,Vector3(.02,landing,-4.56)),"no false floor in stairwell "+str(level+1))
-	check(treads==40 and joints==24,"all 40 rises, inset nosings and both edges of all four returns share their physical heights")
+		var floor_node=house if level==0 else upper.get_node("Floor2")
+		var run=upper.get_node("Stair"+str(level+1)+"/Turnback")
+		check(run.has_node("Rise") and run.has_node("Return") and run.has_node("Turn")
+			and upper.has_node("Floor"+str(level+2)+"/LandingSlabs"),"paired ramps and landing bodies on "+str(level+1))
+		var stone=TriangleMesh.new()
+		var rails=TriangleMesh.new()
+		var parts=PackedVector3Array()
+		for key in ["CastStone","Body","Wood","Chrome"]:
+			var part=floor_node.get_node("Clinic2013/switchback_"+key)
+			var batch: MultiMesh=part.multimesh
+			var vertices=batch.get_instance_transform(0)*batch.mesh.get_faces()
+			if key=="CastStone": stone.create_from_faces(vertices)
+			else: parts.append_array(vertices)
+		rails.create_from_faces(parts)
+		var clear=true
+		for side in [-1.,1.]:
+			for i in 10:
+				var y=(1.6 if side>0 else 0.)+(i+1)*.16
+				var z=(-4.7 if side>0 else -1.5)+side*(i+.75)*.32
+				var step=Vector3(side*1.005,y,z)
+				if on_deck(stone,step+Vector3.LEFT*.77) and on_deck(stone,step) and on_deck(stone,step+Vector3.RIGHT*.77): treads+=1
+				for height in [.29,.77,.93,1.02,1.69]:
+					var at=step+Vector3.UP*height
+					if not rails.intersect_segment(at-Vector3.RIGHT*.65,at+Vector3.RIGHT*.65).is_empty(): clear=false
+			for z in [-4.705,-5.69,-6.47]:
+				if on_deck(stone,Vector3(side,1.6,z)): joints+=1
+			for z in [-9.4,-6.812,-1.488,-.007]:
+				if on_deck(faces,Vector3(side*1.59,(level+1)*3.2,z)): joints+=1
+		check(clear and on_deck(stone,Vector3(0,1.6,-5.68)),"level turn, timber grips and brackets outside clear width "+str(level+1))
+		check(not on_deck(faces,Vector3(.02,(level+1)*3.2,-4.56)),"no false floor in stairwell "+str(level+1))
+	check(treads==40 and joints==28,"four ten-riser flights, two turning platforms and four floor returns")
 
 func on_deck(faces: TriangleMesh,at: Vector3) -> bool:
 	var hit=faces.intersect_segment(at+Vector3.UP*.025,at-Vector3.UP*.025)
@@ -382,8 +425,8 @@ func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
 				var plate=board.get_node_or_null("Backing") as MeshInstance3D
 				if not plate or not plate.mesh is BoxMesh: continue
 				var bounds=board.transform*plate.transform*plate.get_aabb()
-				if absf(board.position.z)>9.:
-					if absf(board.position.x)-bounds.size.x*.5>1.78 and absf(board.position.x)+bounds.size.x*.5<3.95: signs+=1
+				if is_equal_approx(absf(board.position.x),2.088) and is_equal_approx(board.position.z,-3.568):
+					if bounds.position.z> -6.8 and bounds.end.z< -1.5 and bounds.size.z>1.9 and bounds.size.x<.07: signs+=1
 				elif bounds.position.y>=2.14 and bounds.end.y<=2.5: signs+=1
 		var tiles=decks[i].get_children()
 		if i==0: tiles.append_array(house.get_node("HospitalArchitecture").get_children())
@@ -404,14 +447,21 @@ func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
 		if panels[level].intersect_segment(at-out,at+out).is_empty() and not panels[level].intersect_segment(below-out,below+out).is_empty(): clear+=1
 	check(clear==70,"lining stops at each pane and closes under every sill")
 	var open=true
+	var shut=true
 	for side in [-1.,1.]:
-		for z in [-5.,1.]:
-			open=open and aperture(panels[0],Vector3(2.*side,0,z),Vector3.RIGHT,.48)
-		open=open and aperture(panels[0],Vector3(8.7*side,0,1.97),Vector3.BACK,.99)
-		for level in [1,2]:
-			for z in [-5.,5.]:
-				open=open and aperture(panels[level],Vector3(side*4.,0,z),Vector3.RIGHT,.85)
-	check(open and aperture(panels[0],Vector3(0,0,10.),Vector3.BACK,1.86),"skirting, ward rails and new jambs leave all 15 portal widths clear")
+		open=open and aperture(panels[0],Vector3(2.*side,0,1.),Vector3.RIGHT,.48)
+		open=open and aperture(panels[0],Vector3(8.7 if side>0. else -9.45,0,1.97),Vector3.BACK,.99)
+		shut=shut and not panels[0].intersect_segment(Vector3(1.8*side,1.,-5.),Vector3(2.2*side,1.,-5.)).is_empty()
+	var survey=preload("res://assets/clinic_2013/survey.tres")
+	for level in [1,2]:
+		var gates: Dictionary=survey.get_meta("diagnostics_gates" if level==1 else "inpatient_gates")
+		open=open and gates.size()==4
+		for row in gates.values():
+			var gate: Vector3=row[0]
+			var axis=Vector3.BACK if gate.z==2. else Vector3.RIGHT
+			open=open and aperture(panels[level],Vector3(gate.x,0,gate.y),axis,.85)
+	check(open and aperture(panels[0],Vector3(0,0,10.),Vector3.BACK,1.86),"skirting, ward rails and new jambs clear all 13 main entries")
+	check(shut,"both obsolete ground-floor apertures into the stairwell are sealed")
 
 func aperture(faces: TriangleMesh,centre: Vector3,axis: Vector3,reach: float) -> bool:
 	for x in [-reach,0.,reach]:

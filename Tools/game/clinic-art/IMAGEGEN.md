@@ -1,6 +1,6 @@
 # 槐荫社区医院 · 原画与实物印件
 
-内置 ImageGen 制作。文件均在 `Build/floor-protocol/assets/clinic_2013/`，未引用外部照片、病历或真实院名。`after_hours` 以 `lineup` 为底图，`sill` 以 `window_seat` 为参考，`sill_echo` 以 `sill` 为底图，其余独立生成。导向分区图、诊室编号和窗口字牌由 `typeset.cjs` 按实际平面排版。
+内置 ImageGen 制作。文件均在 `Build/floor-protocol/assets/clinic_2013/`，未引用外部照片、病历或真实院名。`after_hours` 以 `lineup` 为底图，`sill` 以 `window_seat` 为参考，`sill_echo` 以 `sill` 为底图。`carbon` 和 `signs_` 系列的定稿关系见下文。分区图、诊室小牌和方向箭头由 `typeset.cjs` 按实际平面排版。
 
 ## river.png
 
@@ -91,3 +91,47 @@ Use case: photorealistic historical scene; a single emotionally precise diegetic
 ## sill_echo.png
 
 Use case: image edit, a single very precise eerie continuity change for a Chinese ghost story. Keep the entire attached image AS IT IS, pixel-aligned and matching the warm colors, natural grain, rain, the words 我在 traced on the glass, the old 6-inch print on the sill and the enamel cup with the red flower in exactly the same place. Change ONLY ONE FIGURE inside the little paper photograph: replace the curly-haired woman in the red sweater in the bus window on the right of the paper print. She is gone. In her exact spot inside the bus, instead there is now an exact uncanny copy of the dark-haired Chinese man in the navy blue 1980s work coat on the left of the print. He too shows the BACK OF HIS HEAD to the viewer, same head, same short haircut, same age, same navy shirt, same raised knocking fist on the other side of the rainy bus window but facing away from us, as if about to knock on ANOTHER window further into the bus. It must read as two nearly identical copies of the SAME MAN, in the same position as the two figures in the original small print. We see only the back of two men's heads. They do NOT face each other and neither looks at us. Keep the original man, the original worn photograph's border, folds, scratches and light on the bus window. Keep the rest of the image entirely unchanged. No extra marks, faces or writing, no blood, monsters or visual effects. All the horror comes from this single tiny substitution.
+
+## 复写联定稿与搪瓷牌
+
+复写联沿用前文的粉色原稿。以下为最后一轮 ImageGen 编辑或生成指令；编辑稿依赖同轮生成的旧样张。以入库的最终 PNG 为准。六张横向三联版按上、中、下取材；病房号版按左上、右上、左下、右下取材。电话机面板和安静提示各自单独用一张。分片和裁边只在 `fixtures.py` 的 UV 中处理。听筒、卷线、按键、指示灯都由模型或实时代码提供。
+
+## carbon.png · 家属留言单（定稿）
+
+Edit this paper prop texture for a Chinese community hospital in 2013. Change ONLY the printed dark blue Chinese title at the top of the slip. It must read exactly “槐荫社区医院　家属留言单” (Huaiyin Community Hospital, Family Message Slip), in simplified Chinese. The entire second half of the title is now “家属留言单”, in the same printed font on the same line. Preserve all other details as closely as possible, especially the handwritten blue ballpoint message “老钱，记得厂车那扇窗吗？ / 你敲几下，我就跟着敲几下。 / 末了我总要多敲一下。 / 那一下，是说我也在。 / 桂兰” (slashes here only indicate separate lines, do NOT print slashes), the little red “№ 006”, top right “存根”, stamp bottom left, fine creases, salmon-pink paper and all proportions. No other changes. It is crucial all handwriting remains legible, informal and correct; the words are a puzzle. Straight-on scan, full bleed 3:2 landscape, no frame.
+
+## signs_family.png
+
+Edit this image of three stacked Chinese community hospital enamel signs. Same 2:1 composition and sharp real worn edges. Replace the entire wording of EACH sign, and replace the top pictogram. Top row, dark green; ivory pictogram of a single telephone receiver tilted diagonally. Four large clear Chinese characters “病房电话”, and smaller “WARD PHONE” below. Middle row, dark blue; ivory pictogram of the old desktop telephone just as now. Four large Chinese characters “院内电话”, and smaller “INTERNAL PHONE”. Bottom row, burgundy; keep the envelope pictogram and put four large Chinese characters “家属留言”, smaller “MESSAGES” below. Three signs only. No other text, arrows or numbers. Do not repeat the previous expressions. All three new legends must be clearly legible in Simplified Chinese.
+
+## signs_dial.png
+
+Precisely edit this cream horizontal faceplate texture for an old wall-mounted telephone. Preserve the immaculate registration of everything, size and aspect ratio, beautiful scholar-tree leaves, border, textured worn finish, large blank middle area and aligned bottom key names exactly “甲线” “试音” “乙线”. Only change the four large dark green Chinese characters in the top center: replace that whole large line by “病房电话”. The texts at the top should now read “槐荫社区医院” on the first line, “病房电话” on the larger second line, red “HY-06” on the third. No further changes. No new words, no other text, absolutely no buttons, no circles or extra objects.
+
+## signs_lobby.png
+
+These three enamel hospital signs need a single correction. Keep the first “西药房取药” and last “挂号收费” signs and icons unchanged. Retain same full bleed perfectly aligned layout, same sizes. On the BROWN MIDDLE sign, preserve the white carton with checkmark pictogram on the left but replace the entire wording on the right with large clear simplified Chinese “收货处” (only these three evenly spaced characters above), smaller English “DELIVERIES” (below). No other changes.
+
+## signs_floors.png
+
+Update ONLY the Chinese wording in these three stacked hospital signs for more natural naming. Preserve aligned left 1F, 2F, 3F labels, the English subtitles exactly as they are, colors and superb aged enamel wear, and SAME proportions and row placement. TOP: replace main text with exactly “门急诊” in three large, generously spaced characters. MIDDLE: put a small round interpunct with equal spacing either side, e.g. “医技 · 保健”. BOTTOM: replace main text with exactly “住院部”. Large perfect Chinese lettering. Nothing else.
+
+## signs_quiet.png
+
+Edit this old enamel hospital notice. Only change the large white Chinese text along the bottom green band to exactly “夜间请勿探视” in Simplified Chinese. Just six characters, large and clearly printed at the centre. Keep the original red ballpoint handwritten note “不要敲门” just below it. Keep the top heading “请保持安静”, the illustration and aged enamel exactly as they are. Same borderless square art texture.
+
+## signs_stairs.png
+
+Texture atlas, a separate companion to these Chinese community hospital enamel plaques circa 2012; exactly THE SAME aspect ratio landscape 2:1 sheet, same straight-on orthographic alignment, full bleed, THREE identical horizontal strips each 6:1 stacked vertically edge to edge without margins, no setting or cast shadows. Real photographed painted metal, inset keyline, little scuffs, screws at ends, the same warm-ivory bold Chinese lettering plus smaller all-cap English under, vertical divider at 22% of width, match the original system carefully. Absolutely replace ALL the lettering and icons. Top sign: deep jade green simple white pictogram of steps and arrow pointing diagonally UP to upper right on left of divider; centered Chinese “上 楼” on right above “UPSTAIRS”. Middle sign: midnight blue with icon of stairs and an arrow pointing diagonally DOWN toward LOWER LEFT on left of divider; bold “下 楼” above “DOWNSTAIRS”. Make both staircases lowest on left, highest on right. Bottom sign: intense safety green with classic ivory pictogram of human figure running through a rectangular door, Chinese “安全出口” above “EXIT”. Do not print any numbers or decorative accessories. Use simplified Chinese and accurate legible words.
+
+## signs_clinic.png
+
+Texture atlas, a separate companion to these Chinese community hospital enamel plaques circa 2012; exactly THE SAME aspect ratio landscape 2:1 sheet, same straight-on orthographic alignment, full bleed, THREE identical horizontal strips each 6:1 stacked vertically edge to edge without margins, no setting or cast shadows. Real photographed painted metal, inset keyline, little scuffs, screws at ends, the same warm-ivory bold Chinese lettering plus smaller all-cap English under, vertical divider at 22% of width, match the original system carefully. Absolutely replace ALL the lettering and icons. Top sign: deep Prussian blue panel with a white medical record folder pictogram to the left of divider, bold unambiguous simplified Chinese “204 建档窗口” on right above “HEALTH RECORDS”. Middle sign: muted deep wine red with icon of a tilted sample tube and a drop, “采血窗口” above “BLOOD COLLECTION”. Bottom sign: rich jade green, pictogram of a stethoscope, “全科门诊” above “GENERAL PRACTICE”. No arrows or extra labels. Top sign only has the number 204 just before 建档窗口. Other two have no numbers.
+
+## signs_nurse.png
+
+Texture atlas, a separate companion to these Chinese community hospital enamel plaques circa 2012; exactly THE SAME aspect ratio landscape 2:1 sheet, same straight-on orthographic alignment, full bleed, THREE identical horizontal strips each 6:1 stacked vertically edge to edge without margins, no setting or cast shadows. Real photographed painted metal, inset keyline, little scuffs, screws at ends, the same warm-ivory bold Chinese lettering plus smaller all-cap English under, vertical divider at 22% of width, match the original system carefully. Absolutely replace ALL the lettering and icons. Top sign: hospital jade green with a warm white elegant icon of a classic nurse's cap bearing a medical cross on the left, “护士站” in spaced bold characters above “NURSES' STATION”. Middle sign: deep dark brick red with ivory emergency heart and ECG heartbeat waveform icon, “急诊留观” above “EMERGENCY OBSERVATION”. Bottom sign: muted deep Prussian blue, minimalist ivory pictogram of an IV drip bottle hanging upside down, “输液厅” above “INFUSION ROOM”. ONLY the pictogram on left, and specified Chinese and English text; no numbers, arrows, additional labels or graphics.
+
+## signs_wards.png
+
+A production texture atlas. Square image. Four distinct SQUARE old ceramic enamel patient-room door badges from the same community hospital in China circa 2012. Front-on perfectly orthogonal, flat SECONDARY signage complementing the materials and colors of the reference, but a completely new layout and TEXT. EXACTLY a 2 by 2 equal grid like 4 tiles, NO background, no gaps, outer edges of badges touching edges of image. Each has a creamy ivory enamel field with clipped corners, chrome and dark petrol hairline border, silver screws, enormous dark teal condensed bold DIN numerals filling the upper two thirds, and a dark teal horizontal band containing warm white smaller bed numbers across the lower quarter. Subtle scuffing, a few tiny edge chips and stained adhesive ghosts, realistic and cared-for. Top LEFT tile: huge “301” above small “11 — 12 床”. Top RIGHT tile: huge “302” above small “13 — 14 床”. Bottom LEFT tile: huge “303” above small “15 — 16 床”. Bottom RIGHT tile: huge “304” above small “17 — 18 床”. These numbers and Chinese 床 are the only text, no symbols or English or other words; do not use bar dividers within the numbers. Identical typography, precisely centered across all four patients' plaques. No tilt, no perspective, no logos, no cast shadows, no walls.

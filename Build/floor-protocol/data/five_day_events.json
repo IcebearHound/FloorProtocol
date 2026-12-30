@@ -996,7 +996,7 @@
         {
           "id": "trolley",
           "station": "hospital_trolley",
-          "title": "把物资车推到核验台旁",
+          "title": "把物资车推到大厅右边的收货处",
           "needs": [
             "cargo"
           ],
@@ -1017,7 +1017,7 @@
         {
           "id": "label",
           "station": "hospital_table",
-          "title": "看核验台上的签收号",
+          "title": "看看收货处的签收号",
           "needs": [
             "lane"
           ],
@@ -1048,7 +1048,7 @@
         {
           "id": "extension",
           "station": "hospital_phone",
-          "title": "从楼梯旁的内线查桂兰在哪儿",
+          "title": "用挂号窗口旁的院内电话问问桂兰在哪儿",
           "needs": [
             "door"
           ],
@@ -1058,7 +1058,7 @@
         {
           "id": "visit_note",
           "station": "hospital_archive",
-          "title": "去二楼 204 建档窗，翻看桂兰的留言",
+          "title": "去二楼 204 建档窗口，翻看桂兰的留言",
           "needs": [
             "extension"
           ],
@@ -1068,7 +1068,7 @@
         {
           "id": "visit_line",
           "station": "hospital_relay",
-          "title": "到三楼红椅旁试音，替老钱接通一条线",
+          "title": "去三楼红椅子旁接电话，听听哪边是桂兰",
           "needs": [
             "visit_note"
           ],
@@ -1078,7 +1078,7 @@
         {
           "id": "kit",
           "station": "nurse",
-          "title": "回一楼核验台，找林护士领应急包",
+          "title": "回一楼收货处，找林护士拿应急包",
           "needs": [
             "visit_line"
           ],

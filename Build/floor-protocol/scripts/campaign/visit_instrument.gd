@@ -1,5 +1,5 @@
 extends Node3D
-## The 3F visitor intercom. The camera, indicator jewels, sound sources
+## The 3F ward phone. The camera, indicator jewels, sound sources
 ## and mouse hits all use the same local frame as the three brass seats.
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const Survey=preload("res://assets/clinic_2013/survey.tres")
@@ -99,9 +99,9 @@ func pose(camera: Camera3D,amount: float):
 	# back far enough to include the empty chair, not a duplicate on HUD.
 	var dims=camera.get_viewport().get_visible_rect().size
 	var aspect=dims.x/maxf(1.,dims.y)
-	var eye=Vector3(0,-.047,1.055).lerp(Vector3(-.454,.595,1.774),amount)
+	var eye=Vector3(.065,-.047,1.055).lerp(Vector3(-.454,.595,1.774),amount)
 	camera.global_transform=global_transform*Transform3D(Basis.IDENTITY,eye)
-	var tall=maxf(.815,1.148/maxf(.1,aspect))
+	var tall=maxf(.815,1.20/maxf(.1,aspect))
 	var wide=maxf(1.68,2.15/maxf(.1,aspect))
 	camera.fov=rad_to_deg(2.*atan(.5*lerpf(tall,wide,amount)/(eye.z-.05)))
 

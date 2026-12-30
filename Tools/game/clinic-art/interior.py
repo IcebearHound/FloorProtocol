@@ -2,6 +2,7 @@
 native WardWalls run; here we make their reveals, tracks and furniture.
 """
 from fixtures import *
+from stairwell import top_rail
 
 brass='ccac6a'
 
@@ -15,10 +16,10 @@ def frame(width,height,d=.046,finish=S,c=zinc,rim=.021):
 
 def sign(k,w,h,y,style):
     with at((0,y,0)):
-        if style in ('hang','plinth'):
+        if style in ('hang','plinth','blade'):
             for s in BOTH:
                 x=s*w*.359
-                if style=='hang':
+                if style!='plinth':
                     rod(S,zinc,(x,0,-.019),(x,2.49-y,-.019),.011,6)
                     box(M,gray,(x,2.488-y,-.019),(.072,.023,.068))
                 else:
@@ -28,6 +29,8 @@ def sign(k,w,h,y,style):
         plate(k,(0,0,.0015),w,h,D if k=='exit' else T)
         if style=='plinth':
             with at((0,0,-.047),(0,pi,0)): plate('wards',O,w,h)
+        if style=='blade':
+            with at((0,0,-.048),(0,pi,0)): plate(k,O,w,h)
         if style=='map':
             for s in BOTH:
                 for j in BOTH:
@@ -74,10 +77,18 @@ def doorway(w,k,low,top):
             box(S,gray,(s*(w*.5-.022),(low+top)*.5,0),(.064,top-low,.182))
         box(M,pool,(0,top-.025,0),(w,.05,.191))
         box(S,zinc,(0,top-.051,0),(w,.016,.196))
-        if k=='labglass':
+        if k in ('labglass','supply'):
             box(S,zinc,(0,(top+low)*.5,0),(.043,top-low,.14))
             box(M,deep,(0,low,0),(w,.066,.294))
             box('Frost','adcdc5',(0,(top+low)*.5,0),(w-.066,top-low-.048,.007))
+            return
+        if k=='cash':
+            # No centre stile here: see the receptionist and the live
+            # parcel on the original desk across the service aperture.
+            slab(bone,(0,low+.021,0),(w+.094,.042,.214))
+            for s in BOTH:
+                box('Frost','dfefe6',(s*w*.387,(low+top)*.5,0),(w*.188,top-low-.082,.008))
+                box(S,zinc,(s*w*.293,(low+top)*.5,0),(.024,top-low,.047))
             return
         box(M,pool,(0,low-.043,0),(w+.083,.088,.638))
         slab(bone,(0,low,0),(w+.121,.049,.668))
@@ -234,7 +245,7 @@ def call_box():
     plate('directory',(0,1.459,.119),.774,.401)
     box(S,seam,(0,1.235,.148),(.064,.044,.072))
     box(M,teal,(0,1.862,.172),(1.21,.338,.354))
-    plate('internal',(0,1.862,.355),1.035,.224)
+    plate('internal',(0,1.862,.355),1.159,.218)
     box(L,'ffe7bf',(0,1.69,.261),(.903,.017,.095))
     # There is a physical directory and pencil alongside the phone.
     for j in range(4):
@@ -279,29 +290,70 @@ def counter():
 
 
 def folder():
-    # One physical carbon copy and the original picture, partly tucked
-    # in the pocket, at the public half of the service hatch.
-    slab('987858',(0,.995,0),(.495,.019,.269),.018)
-    for i in range(4):
-        box(M,'e5d9c2',(rand(-.008,.008),1.007+.003*i,0),(.464,.003,.237))
-    with at((-.054,1.02,0),(-Q,0,.024)): art('carbon',O,.302,.201)
-    with at((.114,1.024,.026),(-Q,0,-.151)):
-        box(M,bone,O,(.189,.131,.002))
-        art('window_seat',(0,0,.0014),.181,.121)
-    box(M,'9c4837',(0,1.055,.135),(.498,.104,.022))
-    plate('notice',(0,1.055,.148),.419,.09)
-    for s in BOTH: box(M,'84614b',(s*.246,1.023,0),(.012,.063,.257))
+    # An inclined tray: the visitor can see the pink carbon and photograph
+    # over the brass lip from the standing mark, not just in close-up.
+    for s in BOTH:
+        box(M,'735338',(s*.198,1.033,-.106),(.052,.097,.036))
+    with at((0,1.047,0),(.394,0,0)):
+        slab('987858',O,(.495,.019,.269),.018)
+        for i in range(4):
+            box(M,'e5d9c2',(rand(-.008,.008),.012+.003*i,0),(.464,.003,.237))
+        with at((-.069,.025,0),(-Q,.024,0)): art('carbon',O,.302,.201)
+        with at((.101,.029,-.022),(-Q,-.131,0)):
+            box(M,bone,O,(.217,.149,.002))
+            art('window_seat',(0,0,.0014),.206,.137)
+        for s in BOTH:
+            box(M,'84614b',(s*.246,.016,0),(.012,.055,.257))
+    box(M,'9c4837',(0,1.022,.132),(.502,.074,.018))
+    plate('notice',(0,1.022,.142),.405,.067)
+
+
+def receiver():
+    # A dark moulded handset on a brass fork. Real twisted pair coils,
+    # rubber strain relief and the thin parting line along the bakelite.
+    ebon='243632'
+    with at((.537,1.013,.058)):
+        press(M,'68796f',(0,0,-.052),(.193,.437,.14),.049,.007,4)
+        press(M,'d0c9a8',(0,0,.013),(.182,.425,.04),.036,.006,4)
+        for s in BOTH:
+            box(S,brass,(s*.042,.083,.089),(.014,.021,.109))
+            rod(S,brass,(s*.042,.083,.142),(s*.042,.114,.142),.008,8,True)
+            rod(S,seam,(0,.176*s,.025),(0,.176*s,.036),.011,10,True)
+            y=.135*s
+            with at((0,y,.087),(-Q-s*.209,0,0)):
+                lathe(M,ebon,[(.072,.002,.002),(.068,.041,.042),(.057,.051,.057),
+                               (.041,.056,.058),(.018,.06,.061),(.002,.06,.062),
+                               (-.021,.063,.065),(-.029,.059,.062),(-.034,.013,.014)],24)
+                for h in (-.013,-.006,.001):
+                    with at((0,h,0),(Q,0,0)): ring(M,'162723',O,.061,.0024,24,5)
+                with at((0,.037,0),(Q,0,0)): ring(M,'4c6055',O,.057,.0016,24,5)
+        bend=[(0.,-.135,.121),(0.,-.083,.157),(0.,0.,.163),(0.,.083,.157),(0.,.135,.121)]
+        cable(M,ebon,bend,[.046,.032,.028,.032,.046],14,smooth=4,oval=.847,caps=True)
+        for s in BOTH:
+            cable(M,'364740',[(s*.028,-.119,.144),(s*.029,-.071,.157),(s*.027,0,.163),
+                              (s*.029,.071,.157),(s*.028,.119,.144)],.0018,6,smooth=3)
+        rod(M,rubber,(0,-.18,.104),(0,-.229,.104),.012,10,True)
+        for i in range(5): ring(M,ebon,(0,-.19-i*.008,.104),.012,.0024,10,5)
+        flex=[(0,-.229,.104)]
+        for i in range(211):
+            f=i/210.
+            phase=f*tau*26.
+            flex.append((.098*cos(f*pi)-.094+.011*sin(phase),
+                         -.242-.249*sin(pi*f)+f*.055,.104-.101*f+.011*cos(phase)))
+        flex.append((-.214,-.167,-.018))
+        cable(M,'24302e',flex,.0038,6)
 
 
 def relay():
-    # Unobtrusive three-key 90s extension in a bakelite housing. The
-    # three button faces and two pilot jewels are fitted by the game.
+    # A wall phone, the handset and flex sit outside the live brass keys.
+    # Both line lamps and all three contacts are fitted by the game.
+    receiver()
     box(S,gray,(0,1.005,-.035),(.817,.444,.112))
     press(M,'30413e',(0,1.018,.037),(.834,.412,.128),.026,.008,4)
     press(M,'d5d0b8',(0,1.018,.103),(.803,.385,.022),.024,.004,3)
     plate('switch',(0,1.018,.116),.795,.384)
     for x in (-.264,.264):
-        for y in (.084,.115):
+        for y in (.077,.101):
             for i in range(7):
                 u=x+(i-3)*.017
                 rod(M,dark,(u,1.018+y,.116),(u,1.018+y,.1172),.0055,9,True)
@@ -420,7 +472,7 @@ def station():
     for i in range(-8,9): box(M,'96b7a9',(i*.167,.555,.382),(.159,.842,.051))
     box(S,gray,(0,.098,.382),(2.918,.167,.069))
     box(M,teal,(0,.814,.39),(2.986,.334,.065))
-    plate('nurse',(0,.806,.424),1.981,.286)
+    plate('nurse',(0,.806,.424),1.847,.31)
     slab(bone,(0,1.026,.242),(2.984,.069,.408),.069)
     slab('c3d4c7',(0,.782,-.178),(2.319,.055,.573),.041)
     with at((.204,.814,-.087),(0,pi+.212,0)):
@@ -497,10 +549,64 @@ def bedlist(room):
         plate('ward'+str(room),(0,0,.004),.742,.46)
 
 
-def rail_notice(n):
-    # Top landing, above eye level at the last tread.
-    with at((0,0,0),(0,pi,0)):
-        sign('south'+str(n),2.756,.289,2.288,'hang')
+def bend(index):
+    # These plates point *to* each floor. A common backer and an explicit
+    # direction line leave no doubt this is the turning landing.
+    box(M,'475853',(0,3.174,-.071),(3.588,.742,.076))
+    box(M,'ccd2bc',(0,3.174,-.026),(3.562,.724,.025))
+    for s in BOTH:
+        x=.871*s
+        plate('level'+str(index+(2 if s>0 else 1)),(x,3.067,.005),1.67,.279)
+        plate('ascending' if s>0 else 'descending',(x,3.375,.008),1.531,.205)
+    box(M,'6e776c',(0,3.978,-.036),(1.238,.16,.136))
+    press(L,'e0f7e8' if index==0 else 'd0e3e6',(0,3.967,.042),(1.123,.112,.087),.039,.007,3)
+    for s in BOTH:
+        box(S,zinc,(.506*s,3.967,.047),(.029,.141,.103))
+
+
+def under():
+    # Close off the low headroom below the descending run. An inset fire
+    # cabinet on this face is not a door into the slab.
+    # Fill the triangular end below the return soffit. The face only
+    # rises to the underside of that flight; the upper posts stay open.
+    grid(M,'b7bdaa',(1,1),lambda u,v:(-1.029,(3.007-1.60*u)*v,-.01-3.2*u))
+    box(M,'cccdb9',(-.036,1.499,-.097),(1.989,3.005,.166))
+    box(M,'89b1a2',(-.036,.591,-.005),(1.989,1.182,.021))
+    box(M,deep,(-.036,1.197,-.002),(1.989,.037,.043))
+    box(M,deep,(-.036,.067,.003),(1.989,.134,.032))
+    with at((0,-.23,.078)): fire()
+    for s in BOTH:
+        box(S,gray,(s*.881,1.462,.003),(.037,2.915,.028))
+    box(M,pool,(0,2.476,.001),(1.911,.038,.026))
+
+
+def receiving():
+    # Overhead valance over the real dispatch table. No new screens at
+    # the operator, trolley or nurse's edge.
+    box(M,'70452d',(0,2.27,-.087),(2.69,.428,.252))
+    box(M,'dfd5b8',(0,2.47,-.104),(2.76,.059,.328))
+    for s in BOTH:
+        box(M,'75533f',(s*1.312,2.311,-1.456),(.081,.314,2.683))
+        box(S,brass,(s*1.312,2.146,-1.456),(.079,.015,2.683))
+        box(S,brass,(s*1.176,2.267,.045),(.019,.369,.006))
+    box(L,'ffe5ac',(0,2.048,-.097),(1.156,.018,.071))
+
+
+def play():
+    # Rounded kindergarten table, worn wooden counting beads, a few blocks
+    # put away in one short line by the last child before closing.
+    cylinder('ad8b63',(0,.431,0),.471,.071,G,32)
+    cylinder('e6ce97',(0,.468,0),.456,.008,G,32)
+    colors=['ae3e32','4b8294','dea044','5e9861']
+    for i,x in enumerate(BOTH):
+        for j,z in enumerate(BOTH):
+            cylinder(colors[i*2+j],(x*.242,.209,z*.242),.039,.412,M,9)
+    for i in range(3):
+        with at((-.181+i*.154,.515,-.209),(0,.32*i,0)):
+            press(G,colors[i],O,(.083,.083,.083),.009,.004,2)
+    rod(M,teal,(-.23,.543,.138),(.23,.543,.138),.009,7)
+    for s in BOTH: box(G,mahogany,(s*.229,.526,.138),(.03,.108,.065))
+    for i in range(6): ball(G,colors[i%4],(-.181+.059*i if i!=5 else .181,.543,.138),.027,10,6)
 
 
 def emergency_monitor():
@@ -573,7 +679,7 @@ def belongings(room):
 TRIM=dict(call_box=call_box,counter=counter,relay=relay,folder=folder,clipboard=clipboard,fire=fire,plug=plug,belongings=belongings,sharps=sharps,lift=lift,entrance=entrance,skirt=skirt,dispensary=dispensary,queue=queue,gas=gas,
           chair_number=chair_number,curtain=curtain,shade=shade,accessible=accessible,
           station=station,staff=staff,lab=lab,heart_trace=heart_trace,bay06=bay06,bedlist=bedlist,
-          rail_notice=rail_notice,vitals=emergency_monitor)
+          bend=bend,under=under,head=top_rail,receiving=receiving,play=play,vitals=emergency_monitor)
 
 
 def fit(a):

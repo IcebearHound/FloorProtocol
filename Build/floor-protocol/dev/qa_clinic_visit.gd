@@ -13,8 +13,10 @@ static func exclusive(h,key: String) -> bool:
 	var chemist=c.targets.hospital_pharmacy
 	var table=c.targets.five_medical_table
 	var phone=c.targets.five_medical_phone
+	var hospital=c.map.get_node("Buildings/B01")
 	return h.check(live==[key] and chemist.collision_layer&4 and Till.available(c.public,"hospital_pharmacy")
-		and table.global_position.distance_to(phone.global_position)>2.75
+		and hospital.to_local(phone.global_position).x< -3. and hospital.to_local(table.global_position).x>5.
+		and table.global_position.distance_to(phone.global_position)>8.
 		and minf(chemist.global_position.distance_to(table.global_position),chemist.global_position.distance_to(phone.global_position))>4.7,
 		"one active work surface, separate open dispensary: "+str(live))
 

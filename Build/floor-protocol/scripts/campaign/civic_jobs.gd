@@ -4,7 +4,7 @@ const Ticket=preload("res://scripts/campaign/carbon_ticket.gd")
 const Voice=preload("res://scripts/campaign/narrative_voice.gd")
 ## Public-building work is independent of the residents' introduction chain.
 const JOBS={
-	"hospital":{"title":"急救物资入柜","giver":"hospital_reception","speaker":"接诊护士","mode":"carry","tip":8,"reward":120,"item":"defibrillator","parcel":"急救物资箱","brief":"接诊台旁那箱补给，麻烦送到药房收货台。走廊要留给病人。交接完给你八块钱和一台便携起搏器，队友倒下时用得上。\n[药房收货] 大厅右侧，棕色物资核验台。"},
+	"hospital":{"title":"急救物资入柜","giver":"hospital_reception","speaker":"接诊护士","mode":"carry","tip":8,"reward":120,"item":"defibrillator","parcel":"急救物资箱","brief":"接诊台旁那箱补给，麻烦送到对面的收货处。走廊要留给病人。交接完给你八块钱和一台便携起搏器，队友倒下时用得上。\n[收货处] 在大厅右侧，认准棕色牌子。"},
 	"diner":{"title":"餐厅配餐归位","giver":"diner_service","speaker":"餐厅老板","mode":"carry","tip":6,"reward":80,"item":"bread","parcel":"封装餐盒","brief":"来得正好，取餐桌上的餐盒封好了，帮我搬到交接架。别搁后厨门口，里头端着热锅呢。忙完给你六块钱，再拿份面包。"},
 	"laundry":{"title":"洗衣房整理回收袋","giver":"laundry_service","speaker":"洗衣房店员","mode":"clean","tip":5,"reward":60,"item":"bandage","parcel":"回收袋","brief":"门口那两袋包装老绊脚，帮我收进筐里吧。五块钱，另有一包绷带，收完来拿。"},
 	"security":{"title":"门岗巡查","giver":"civic_security","speaker":"门卫老许","mode":"inspect","tip":5,"reward":60,"item":"battery","parcel":"门禁接点","brief":"大门两边的接点，你替我走一趟。两边都看，灯亮正常了回来报我。五块钱和一组电池，登记完给你。"},
@@ -44,7 +44,7 @@ static func label(v: Dictionary,key: String) -> String:
 	if job.is_empty(): return "到建筑内找委托人接取"
 	return "返回委托人交接" if job.step==2 else "现场进度 %s / 2"%job.step
 static func verb(key: String,step: int) -> String:
-	if key=="hospital" and step==1: return "在核验台交接急救物资箱"
+	if key=="hospital" and step==1: return "把急救物资箱交到收货处"
 	return ("提起" if step==0 else "放入交接处 · ")+JOBS[key].parcel if JOBS[key].mode=="carry" else "收进回收筐" if JOBS[key].mode=="clean" else "检查控制开关" if key=="water" else "检修门禁接点"
 static func act(s,action: String,value: String,who: Dictionary) -> String:
 	if not open(s.data): return "社区服务已暂停。已领取的物资保留在背包中。"
@@ -88,7 +88,7 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 			s.data.cargo={}
 	job.step+=1
 	job.actor=int(who.get("id",1))
-	if key=="hospital" and step==0: return "把箱子放在大厅右侧的棕色物资核验台。"
+	if key=="hospital" and step==0: return "把箱子搬到大厅右边的收货处。"
 	return "作业完成。"+("请回到工作人员处领取奖励。" if job.step==2 else "下一处已标记到手机地图。")
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary: return false

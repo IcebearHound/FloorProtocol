@@ -255,9 +255,16 @@ func inspect_grades():
 	for x in [-1.51,.17,1.51]:
 		line("B01 open sill",sill+Vector3(x,0,-.003),sill+Vector3(x,0,.003),30)
 	var ward_frame=Frame.relative(map,map.get_node("Buildings/B01"))
-	for h in [3.2,6.4]:
-		for x in [-1.59,1.59]:
-			line("B01 landing to gallery",ward_frame*Vector3(x,h,-8.63),ward_frame*Vector3(x,h,.44),118)
+	# Sweep the actual centreline and both sides of the new flights.
+	# Only the half landing connects them; neither gallery runs through air.
+	for h in [0.,3.2]:
+		for x in [.64,1.,1.36]:
+			var path=[Vector3(-x,h,.44),Vector3(-x,h,-1.5),Vector3(-x,h+1.6,-4.7),
+				Vector3(-x,h+1.6,-5.72),Vector3(x,h+1.6,-5.72),Vector3(x,h+1.6,-4.7),
+				Vector3(x,h+3.2,-1.5),Vector3(x,h+3.2,.44)]
+			for i in range(1,path.size()):
+				line("B01 turnback %.2f lane %.2f leg %d"%[h,x,i],ward_frame*path[i-1],ward_frame*path[i],64)
+		line("B01 rear infill",ward_frame*Vector3(.43,h+3.2,-8.92),ward_frame*Vector3(.43,h+3.2,-6.91))
 	line("B03 diner",Vector3(-93,-.0033,-61.2),Vector3(-93,.15,-58.46))
 	line("B04 laundry",Vector3(-47.25,.1344,-67),Vector3(-47.25,.15,-60.9))
 	line("B04 door sill",Vector3(-47.25,.1344,-68.93),Vector3(-47.25,.1344,-68.89),40)

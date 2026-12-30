@@ -79,18 +79,19 @@ void fragment() {
 		float reveal=0.;
 		if(side) {
 			// Door rebates, not continuous vertical lines through the heads.
-			float u=hall ? min(abs(p.x+5.),abs(p.x-1.)) : abs(abs(p.x)-5.);
-			float mask=1.-smoothstep(.08,.11,abs(abs(at.x)-(hall ? 2. : 4.)));
+			float u=hall ? abs(p.x-1.) : (labs ? abs(p.x+(at.x<0. ? 3.85 : 4.965)) :
+				min(abs(p.x-4.49),abs(p.x+5.56)));
+			float mask=1.-smoothstep(.08,.11,abs(abs(at.x)-(hall ? 2. : (labs ? 4. : 5.1))));
 			reveal=mask*(1.-smoothstep(.005,.18,abs(u-(hall ? .572 : 1.))))*(1.-smoothstep(2.04,2.27,h));
 		} else if(hall && abs(at.z-1.97)<.08) {
-			reveal=1.-smoothstep(.005,.16,abs(abs(abs(p.x)-8.7)-1.15));
+			reveal=1.-smoothstep(.005,.16,abs(abs(abs(p.x)-(p.x<0. ? 9.45 : 8.7))-1.15));
 		}
 		occlusion-=.19*toe+.14*ceiling+.239*rail+.214*reveal;
 		colour*=1.-.169*toe-.112*ceiling-.207*rail-.179*reveal;
 		// Fired landscape on one face only, with individual square edges
 		// in the glaze. All 144 tiles are in the same opaque wall draw.
-		if(hall && face.z>.98 && abs(at.z-2.02)<.007 && abs(p.x+4.9)<2. && abs(h-1.76)<.5) {
-			vec2 uv=vec2((p.x+6.9)*.25,2.26-h);
+		if(hall && face.z>.98 && abs(at.z-2.02)<.007 && abs(p.x-4.607)<2. && abs(h-1.76)<.5) {
+			vec2 uv=vec2((p.x-2.607)*.25,2.26-h);
 			// Crop the middle three quarters of the 3:1 original. Keep
 			// the bridge and round arches undistorted on the 4:1 ceramic.
 			vec2 uv_scale=vec2(.25,-.75);

@@ -8,6 +8,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[2]/'Build/floor-protocol/assets/clinic_2013'
 KEYS = ['outpatient', 'diagnostics', 'inpatient']
+# A single section controls the stair mesh, headroom, infill slabs, guard
+# bodies, directions on the boards and the navigation strips. Back and front
+# are finished-floor break lines, not the first and last nosing.
+CORE = dict(front=-1.50, turn=-4.70, rear=-6.80, half=2., rise=.16, count=10)
 # Footprints of modules, not their swept bounds at head height.
 SIZES = dict(
     waiting=(1.96,.61,.91), chair=(.48,.49,.87), stool=(.38,.38,.51),
@@ -32,7 +36,8 @@ class Level:
         self.walls, self.doors, self.solids, self.retained = [], [], [], []
         self.modules, self.rooms, self.pictures, self.signs = [], [], [], []
         self.tubes, self.lights, self.beds, self.trims = [], [], [], []
-        self.stations = {}
+        self.stations, self.gates = {}, []
+        self.core = CORE
 
     def station(self, name, aim, stand, extent):
         y=3.2*self.index
@@ -115,19 +120,47 @@ class Level:
         self.trim('lift',-9.9,.55,1,self.index+1)
         self.room('医梯',-10.98,.55,2.04,2.8,4)
 
-    def upper(self):
-        for side in (-1,1):
-            opening = (.55,2.8,'',0) if side<0 else (0,6.,'',0)
-            halls = [opening] if side<0 or self.index==2 else []
-            self.wall('x',4*side,-9.95,9.95,(-5,2,'-',0),(5,2,'-',0),*halls)
+    def gate(self,x,z,q,caption):
+        """Reuse an authored 2 m header, jambs, blue plaque and icon together.
+        The four routes are keyed by wing and end, not by original position.
+        """
+        assert q in (-1,1,2)
+        self.gates.append((x,z,q,caption))
+        return (z if q%2 else x,2,'-',q)
+
+    def stairs(self):
+        s=CORE
+        rear,front,half=s['rear'],s['front'],s['half']
+        self.room('楼梯',0,(rear+front)/2,2*half,front-rear,4)
+        if self.index:
+            for x in (-half,half): self.wall('x',x,rear,front)
+        self.wall('z',rear,-half,half)
+        if self.index<2:
+            self.item('switchback',0,0)
+            self.sign('up',-1.,front+.112,0,1.56,.26,2.292)
+            # Different approaches to the switchback see the floor they are
+            # heading to. Never show a level number as the mezzanine itself.
+            self.sign('level'+str(self.index+1),-1.,front+.018,2,1.56,.26,2.292,'reverse')
+            self.trim('bend',0,rear+.16,0,self.index)
+            self.light(0,-5.97,3.36,.65,'ffeac3' if self.index==0 else 'bcdad7',3.947)
+        if self.index:
+            self.sign('down',1.,front+.112,0,1.56,.26,2.292)
+            self.sign('level'+str(self.index+1),1.,front+.018,2,1.56,.26,2.292,'reverse')
+        else:
+            self.trim('under',1.,front+.01,0)
+            self.block(1.,front-.115,1.92,.24,2.5,label='hose')
+        if self.index==2:
+            self.trim('head',-1.,front,0)
+            self.block(-1.,front,2.01,.14,1.13,label='rail')
+        self.light(.01,-.637,3.41,.52,'efefe1')
+        self.tube(0,-.534)
+        if self.index==0: return
         self.shaft()
-        self.room('楼梯',0,-4.5,3.1,7.65,4)
-        for z in (-9.,3.6,7.9): self.tube(0,z)
-        self.light(0,-9.,3.42,.48)
-        self.light(0,4.,4.65,.53)
-        self.light(0,7.9,3.29,.41,'ffe8c7')
-        self.trim('rail_notice',0,-8.05,0,self.index+1)
-        self.sign('exit',0,.172,0,1.16,.24)
+        for side in (-1,1):
+            self.tube(3.46*side,-4.86,1)
+            self.tube(3.54*side,4.865,1)
+            self.light(3.38*side,-4.81,3.67,.49,'c5e3e0')
+            self.light(3.54*side,4.865,3.68,.5,'fff1cd')
 
     def restroom(self, x,z,q):
         self.item('toilet',x,z,q)
@@ -139,31 +172,47 @@ def outpatient():
     # Original pressure and service doors, body pivots and side passages
     # remain authoritative. Include their outlines in charts / navigation.
     for s in (-1,1):
-        a.wall('x',2*s,-9.95,1.97,(-5,1.26,'-',0),(1,1.26,'-',0),retained=True)
+        a.wall('x',2*s,CORE['rear'],1.97,(1,1.26,'-',0),retained=True)
+        # The return no longer opens under a stair. Rear tiles are replaced
+        # by the injection suite and the clean-side dispensary wall.
+        a.block(2*s,-5.,.14,1.30,2.5,label='wall')
+        a.block(2*s,-6.4,.14,.8,2.5,label='wall')
         a.wall('z',1.97,2 if s==1 else -11.95,11.95 if s==1 else -2,
-               (8.7*s,2.30,'-',0),retained=True)
+               (8.7 if s>0 else -9.45,2.30,'-',0),retained=True)
+    a.stairs()
     a.shaft()
+    # The consultation corridor leads to a single L-shaped dressing suite
+    # which occupies the old inaccessible rear of the stair. A glazed hatch
+    # passes supplies from clean preparation, never through used instruments.
     a.wall('z',-.85,-11.95,-8.15)
     a.wall('z',-.85,-5.85,-2.)
-    a.wall('x',-5.85,-9.95,-.85,(-6.5,1.63,'103',-1),(-2.13,1.41,'101',-1))
-    a.wall('x',-8.15,-9.95,-.85,(-8.49,1.4,'clean',1),(-5.73,1.48,'wc',1),(-2.13,1.41,'102',1))
-    for p,q in [(-11.95,-8.15),(-5.85,-2.)]: a.wall('z',-4.43,p,q)
-    a.wall('z',-7.15,-11.95,-8.15)
+    a.wall('x',-5.85,-9.95,-.85,(-6.42,1.63,'103',-1),(-2.13,1.41,'101',-1))
+    a.wall('x',-8.15,-9.95,-.85,(-8.87,1.4,'clean',1),(-6.38,1.48,'wc',1),(-2.13,1.41,'102',1))
+    for p,q in [(-11.95,-8.15),(-5.85,-2.)]: a.wall('z',-5.12,p,q)
+    a.wall('z',-7.66,-11.95,-8.15)
+    a.wall('x',2.,-9.95,-6.8,(-8.45,1.39,'supply',-1,1.,2.02))
     a.wall('z',-3.10,2.,11.95,(3.62,1.82,'105',0))
-    a.wall('x',8.36,-9.95,-3.10,(-7.94,1.54,'prep',-1),(-4.67,1.48,'dirty',-1))
-    a.wall('z',-6.35,8.36,11.95)
+    a.wall('x',5.72,-9.95,-6.8,(-7.93,1.47,'prep',1))
+    a.wall('z',-6.8,2.,5.72,(3.91,2.28,'supply',0,1.,2.02))
+    a.wall('x',8.82,-5.70,-3.1,(-4.4,1.43,'dirty',-1))
+    a.wall('z',-5.70,8.82,11.95)
     a.wall('x',8.10,-3.1,-.31)
     a.wall('z',-.31,8.10,11.95,(10.3,2.1,'104',0))
+    # Reception is a staffed enclosure with a side return, not a second
+    # freestanding delivery desk. Keep the old nurse and the west approach.
+    a.wall('x',-5.35,2.02,5.875,(3.174,1.39,'staff',1))
+    a.wall('x',-8.30,2.02,5.875)
+    a.wall('z',5.81,-8.30,-5.35,(-6.94,2.57,'cash',0,1.049,2.115))
     for label,x,z,w,d,k in [
-        ('全科一',-3.93,-2.64,3.85,3.58,0),('全科二',-10.08,-2.64,3.85,3.58,0),
-        ('注射换药',-3.93,-7.2,3.85,5.57,0),('卫生间',-10.08,-5.79,3.85,2.72,4),
-        ('保洁',-10.08,-8.56,3.85,2.8,4),('抢救室',10.05,-1.71,3.9,2.79,2),
-        ('输液厅',5.18,-6.55,6.36,6.9,1),('配液',10.18,-8.16,3.64,3.65,3),
-        ('污洗',10.18,-4.73,3.64,3.25,4),('留观 06',6.18,-1.8,3.84,2.46,2),
-        ('挂号收费',-7,5,3.18,2,0),('物资核验',6,3.68,3.06,2.59,3),
-        ('内线',3.03,2.98,2.,1.81,1),('西药房',10.74,7.24,2.51,3.11,0),
-        ('候诊',-10.74,6.7,1.96,5.09,1),
-        ('楼梯',0,-4.5,3.1,7.65,4)]: a.room(label,x,z,w,d,k)
+        ('101 全科一室',-3.93,-2.985,3.85,4.27,0),('102 全科二室',-10.08,-2.985,3.85,4.27,0),
+        ('103 注射换药',-3.93,-7.56,3.85,4.88,0),('处置',0.,-8.4,4.,3.2,0),
+        ('卫生间',-10.08,-6.39,3.85,2.54,4),('保洁',-10.08,-8.83,3.85,2.34,4),
+        ('104 抢救室',10.05,-1.71,3.9,2.79,2),('105 输液厅',7.,-6.55,10.,6.9,1),
+        ('配液',3.86,-8.4,3.72,3.2,3),('污洗',10.41,-4.4,3.18,2.6,4),
+        ('留观 06',6.18,-1.8,3.84,2.46,2),('挂号收费',-6.825,3.89,2.95,3.84,0),
+        ('收货处',6,3.68,3.06,2.59,3),('电话',-3.12,2.98,2.,1.81,1),
+        ('西药房',10.74,7.24,2.51,3.11,0),('候诊',-10.74,6.7,1.96,5.09,1)
+    ]: a.room(label,x,z,w,d,k)
     # Live desks, queue positions, call station and the cot's day-three rig.
     for x,z,w,d in [(-7,5,2.46,1.64),(-7,3.76,.86,.99),(6,4,2.46,1.64),
                     (11.24,7.15,1.,.85),(6.55,-1.515,2.15,1.21),(6.05,1.62,.55,.42),
@@ -171,34 +220,36 @@ def outpatient():
         a.block(x,z,w,d,1.05,retained=True,label='live')
     # Triage and queue. No new furniture within the actual gurney track.
     a.trim('entrance',0,10.,0)
-    a.trim('skirt',-7,5.82,0,'register')
+    a.trim('skirt',-6.94,5.881,0,'register')
     a.trim('skirt',6,4.82,0,'transfer')
+    a.trim('receiving',6.,4.937,0)
     a.station('five_medical_table',(5.35,1.2,4.53),(4.6,5.63),(.61,.36,.44))
     a.station('five_medical_nurse',(5.27,1.2,3.42),(4.19,3.91),(.66,.46,.48))
-    # Room to turn the chair and a continuous 2.35 m cross-aisle to the ward.
-    a.trim('call_box',2.915,2.084,0)
-    a.block(2.915,2.595,1.24,1.11,1.048,label='extension')
-    a.station('five_medical_phone',(2.915,1.163,2.847),(2.915,4.03),(.579,.34,.491))
+    # The phone and its photograph are across the entire lobby from stock.
+    # There is no common reach cone, not even before a story task is live.
+    a.trim('call_box',-3.12,2.084,0)
+    a.block(-3.12,2.595,1.24,1.11,1.048,label='extension')
+    a.station('five_medical_phone',(-3.12,1.163,2.847),(-3.12,4.03),(.579,.34,.491))
     a.trim('dispensary',11.89,7.15,-1)
     a.trim('counter',10.009,7.15,-1)
     a.block(10.009,7.15,.83,2.389,1.048,label='pharmacy')
     a.block(11.14,5.974,1.46,.092,2.47,label='return')
     a.station('hospital_pharmacy',(9.58,1.217,7.15),(8.443,7.15),(.259,.524,1.376))
     a.trim('queue',-.04,3.13,0)
-    a.light(2.93,2.95,1.45,.393,'ffdda6',1.673)
-    a.sign('register',-7.,5.63,0,2.33,.345)
-    a.sign('transfer',6.06,4.94,0,2.23,.345)
-    a.sign('pharmacy',9.693,7.15,-1,2.29,.345)
-    a.sign('gp',-8.70,2.095,0,2.12,.28,2.31,'wall')
-    a.sign('care',8.72,4.94,0,2.12,.314)
-    a.sign('stair',0,.413,0,2.16,.31)
+    a.light(-3.12,2.95,1.45,.393,'ffdda6',1.673)
+    a.sign('register',-6.94,5.943,0,1.992,.313,2.279,'wall')
+    a.sign('transfer',6.02,4.994,0,2.13,.348,2.266,'wall')
+    a.sign('pharmacy',9.693,7.15,-1,2.107,.351)
+    a.sign('gp',-9.68,5.27,0,2.041,.341)
+    a.sign('care',8.844,4.94,0,2.223,.36)
     a.sign('one',-7.,-.55,0,2.12,.3)
-    a.sign('exit',0,9.78,2,1.25,.244)
+    a.sign('infusion',6.64,-3.207,2,1.79,.29,2.26,'wall')
+    a.sign('exit',0,9.78,2,1.25,.211)
     a.sign('wards',-11.87,4.22,1,1.662,1.194,1.655,'map')
-    a.sign('hours',-10.86,2.086,0,1.65,1.01,1.69,'map')
-    a.sign('index',-3.64,4.63,0,1.79,1.17,1.38,'plinth')
-    a.block(-3.64,4.63,1.835,.435,1.99,label='kiosk')
-    a.picture('pennant',6.771,2.09,0,.746,1.119,1.668)
+    a.sign('hours',-11.292,2.086,0,1.171,.726,1.77,'map')
+    a.sign('index',2.977,2.526,0,1.694,1.108,1.384,'plinth')
+    a.block(2.977,2.526,1.735,.435,1.99,label='kiosk')
+    a.picture('pennant',7.079,2.09,0,.704,1.056,1.668)
     a.picture('doctor',-11.87,8.46,1,.86,1.29,1.58)
     a.picture('nonsmoking',11.87,3.65,-1,.74,1.11,1.67)
     a.picture('doctor',-4.29,-.764,0,.62,.93)
@@ -206,56 +257,61 @@ def outpatient():
     a.trim('clipboard',7.668,-2.983,0)
     a.trim('fire',-5.336,-.736,0)
     a.trim('plug',-5.747,-3.384,1)
-    a.trim('plug',-2.109,-6.94,-1)
-    a.item('waiting',-4.4,2.535)
+    a.trim('plug',-2.113,-6.217,-1)
+    a.item('rack',-5.018,5.136,1)
     for z in (6.11,8.36): a.item('waiting',-11.47,z,1)
     a.item('waiting',11.47,4.44,-1)
     a.item('plant',-10.56,9.35)
     a.item('plant',10.94,2.96)
-    a.item('rack',-10.85,2.5)
+    a.item('rack',-11.341,2.5)
     a.item('rack',10.43,9.49,2)
     # Two consultation rooms, different fits (examination / chronic care).
     a.item('workstation',-3.46,-3.05)
     a.item('chair',-3.31,-3.87)
     a.item('stool',-3.78,-2.34)
     a.item('basin',-2.37,-1.49,-1)
-    a.item('storage',-5.02,-4.087)
+    a.item('storage',-5.02,-4.764)
     a.picture('radiograph',-2.12,-3.06,-1,.86,.86)
     a.item('workstation',-10.36,-3.08)
     a.item('chair',-10.29,-3.88)
     a.item('stool',-10.56,-2.36)
     a.item('scale',-11.49,-1.83,1)
-    a.item('basin',-8.98,-4.06)
+    a.item('basin',-8.98,-4.74)
     a.picture('doctor',-11.88,-3.17,1,.69,1.035)
-    a.item('exam',-2.82,-7.64)
-    a.item('trolley',-4.26,-9.4)
-    a.item('screen',-4.8,-7.8)
-    a.item('basin',-4.78,-4.81,2)
-    a.item('pail',-5.43,-4.84)
-    a.item('bottles',-5.5,-8.91,1)
-    a.restroom(-11.53,-5.33,1)
-    a.item('basin',-9.51,-6.79)
+    a.item('bench',-10.76,-4.71)
+    a.item('exam',.139,-9.115,1)
+    a.item('lampstand',1.434,-9.373)
+    a.item('trolley',-1.491,-9.39)
+    a.item('exam',-4.54,-8.94,1)
+    a.trim('curtain',-2.218,-8.431,1,2.837,1.516,1)
+    a.item('basin',-4.901,-5.48,2)
+    a.item('pail',-5.488,-5.492)
+    a.item('bottles',-2.411,-6.035,-1)
+    a.item('stool',-.561,-8.307)
+    a.trim('plug',.37,-9.888,0)
+    a.restroom(-11.53,-6.08,1)
+    a.item('basin',-9.51,-7.27)
     a.item('mop',-10.86,-8.77)
     a.item('storage',-9.73,-9.54)
-    a.item('pail',-11.34,-7.61)
-    # Clean preparation at the far end, soiled return nearer the emergency bay.
-    for i in range(4):
-        x=2.797+1.277*i
-        a.item('recliner',x,-8.65)
-        a.item('drip',x+.604,-8.18)
-        a.trim('chair_number',x,-9.74,0,i+1)
-    a.item('waiting',5.71,-3.62,2)
-    a.item('trolley',2.585,-6.65,1)
-    a.item('basin',7.14,-3.48,2)
-    a.picture('nonsmoking',5.75,-3.224,2,.67,1.005)
-    a.item('bench',10.09,-9.51)
-    a.item('icebox',11.43,-8.61,-1)
-    a.item('bottles',9.3,-6.69,2)
-    a.item('basin',11.56,-7.28,-1)
-    a.item('basin',11.55,-4.54,-1)
-    a.item('bench',9.99,-5.88)
-    a.item('pail',11.36,-5.7)
-    a.item('pail',11.36,-3.91)
+    a.item('pail',-11.34,-8.051)
+    # Three window seats and two short-stay chairs. Keep a free aisle from
+    # each side of the hall to its own door. 06 belongs to observation.
+    for i,(x,z) in enumerate([(7.421,-8.75),(8.811,-8.75),(10.235,-8.75),
+                              (5.962,-3.961),(7.324,-3.961)]):
+        a.item('recliner',x,z,0 if i<3 else 2)
+        a.item('drip',x+(.611 if i<3 else -.611),z+(.469 if i<3 else -.449))
+        a.trim('chair_number',x,-9.79 if i<3 else -3.209,0 if i<3 else 2,i+1)
+    a.item('basin',2.45,-4.312,1)
+    a.item('trolley',2.585,-5.74,1)
+    a.picture('nonsmoking',5.828,-8.985,1,.67,1.005)
+    a.item('bench',3.067,-9.541)
+    a.item('icebox',4.376,-9.427)
+    a.item('bottles',5.364,-9.289,-1)
+    a.item('basin',2.35,-7.351,1)
+    a.item('basin',11.55,-4.196,-1)
+    a.item('bench',10.07,-5.297)
+    a.item('pail',11.36,-5.2)
+    a.item('pail',11.36,-3.56)
     a.item('rescue',10.44,-2.365,1)
     a.item('crash',8.69,-1.2,1)
     a.item('lampstand',11.52,-1.09,2)
@@ -263,68 +319,76 @@ def outpatient():
     a.trim('vitals',8.96,-2.998,0)
     a.trim('bay06',2.106,-1.32,1)
     for x,z,q in [(-7.,-6.,1),(-7.,-1.65,1),(-10.,-2.7,0),(-3.74,-2.44,0),
-                   (-3.55,-7.65,1),(-10.,-5.7,0),(-10.,-8.23,0),(5.,-6.08,0),
-                   (5.,-8.43,0),(10.12,-8.,0),(10.12,-4.76,0),(10.,-1.39,0),
-                   (3.83,-1.38,0),(-8.65,3.88,1),(-5.24,4.55,0),(-4.04,7.53,0),
-                   (-9.43,7.75,1),(10.63,7.19,1),(9.71,3.72,1),(-.02,6.91,0),
-                   (-.02,1.42,0),(4.04,6.26,0)]:
-        a.tube(x,z,q,'weak' if (x,z) in [(-10.,-8.23),(3.83,-1.38)] else 'cool')
-    for x,z,r in [(-7,-2,3.91),(-3.64,-7.5,3.5),(5,-7.6,4.24),(10,-1.7,2.62),
-                  (-10,-5.99,2.71),(-.2,6.92,4.52),(-9.49,7.61,3.48),(9.68,7.49,3.62)]:
+                   (-3.55,-7.65,1),(-.17,-8.03,0),(-10.,-6.37,0),(-10.,-8.75,0),
+                   (4.,-5.42,0),(7.034,-6.602,0),(9.851,-8.,0),(4.04,-8.295,0),
+                   (10.125,-4.4,0),(10.,-1.39,0),(3.83,-1.38,0),(-9.56,3.88,1),
+                   (-6.78,4.55,0),(-4.04,7.53,0),(-9.43,7.75,1),(10.63,7.19,1),
+                   (9.71,3.72,1),(-.02,6.91,0),(-3.067,3.623,0),(4.04,6.26,0)]:
+        a.tube(x,z,q,'weak' if (x,z) in [(-10.,-8.75),(3.83,-1.38)] else 'cool')
+    for x,z,r in [(-7,-2,3.91),(-3.64,-7.5,3.5),(-.3,-8.32,2.98),(7.62,-6.65,4.24),
+                  (3.77,-8.42,3.29),(10,-1.7,2.62),(-10,-5.99,2.71),(-.2,6.92,4.52),
+                  (-9.49,7.61,3.48),(-6.517,4.382,3.27),(9.68,7.49,3.62)]:
         a.light(x,z,r,.52)
     return a
 
 
 def diagnostics():
     a=Level(2)
-    a.upper()
-    a.wall('z',-6.11,-11.95,-4.,(-5.64,1.57,'206',0),(-9.64,1.48,'labglass',0,1.,2.02))
-    a.wall('z',-3.83,-11.95,-4.,(-10.93,1.37,'205',2),(-7.45,2.97,'draw',2,.88,2.08))
+    a.stairs()
+    # Front clinics share one continuous waiting gallery. 204 projects
+    # into it as a staffed island directly opposite the arrival flight.
+    # The rear short corridors lead to diagnostics, not more consulting rooms.
+    a.wall('x',-4.,-9.95,-.85,a.gate(-4.,-3.85,1,'采血 · 检验'),(-8.198,1.43,'205',1))
+    a.wall('x',4.,-9.95,0.,a.gate(4.,-4.965,-1,'心电 · B超'))
+    a.wall('z',-6.11,-7.87,-4.,(-5.931,2.766,'draw',0,.88,2.08))
+    a.wall('z',-4.83,-11.95,-7.87,(-10.68,1.5,'206',0))
+    a.wall('x',-7.87,-9.95,-4.83,(-8.19,1.46,'labglass',1,1.,2.02))
     a.wall('z',-.85,-11.95,-4.)
-    a.wall('z',1.95,-11.95,-4.)
-    a.wall('x',-9.35,1.95,4.36,(3.17,1.42,'wc',1))
-    a.wall('z',4.36,-11.95,-9.35)
-    a.wall('z',6.11,-11.95,-4.,(-9.86,1.62,'202',2),(-5.48,1.46,'201',2))
+    a.wall('z',1.95,-11.95,-4.71)
+    a.wall('x',-9.35,1.95,4.74,(3.27,1.42,'wc',1))
+    a.wall('z',4.74,-11.95,-9.35)
+    a.wall('z',6.11,-11.95,-2.34,(-9.86,1.62,'202',2),a.gate(-5.48,6.11,2,'201 中医科'))
     a.wall('x',-8.,6.11,9.95)
     a.wall('z',-6.11,4.,11.95,(6.64,1.62,'207',0))
     a.wall('z',-3.83,4.,11.95,(5.63,1.57,'208',2))
     a.wall('z',0.,4.,11.95)
-    a.wall('z',3.83,4.,11.95,(5.54,1.57,'204',0),(8.95,2.48,'archive',0,.96,2.03))
-    a.wall('z',6.11,4.,11.95,(6.26,1.71,'203',2),(10.48,1.33,'nursery',2))
+    for s in (-1,1): a.wall('x',s*2.34,3.55,9.95)
+    a.wall('z',3.55,-2.34,2.34,(-1.449,1.38,'204',2),(.791,2.499,'archive',2,.96,2.03))
+    a.wall('z',6.11,2.34,11.95,a.gate(6.16,6.11,2,'203 妇幼保健'),(10.48,1.33,'nursery',2))
     a.wall('x',9.14,6.11,9.95)
     for label,x,z,w,d,k in [
-        ('采血',-8,-2.34,8.,2.98,1),('检验科',-8,-8.06,8.,3.89,1),
-        ('卫生间',-10.68,3.16,2.65,2.41,4),('候诊',-6.68,4.02,5.35,4.14,3),
-        ('中医科',-6.,8.06,4.,3.89,0),('针灸理疗',-10.,8.06,4.,3.89,0),
-        ('超声检查',8.,-8.06,8.,3.89,1),('心电图',8.,-1.92,8.,3.83,1),
-        ('健康档案',8.,1.92,8.,3.83,3),('妇幼保健',6.57,8.06,5.14,3.89,0),
-        ('母婴室',10.57,8.06,2.86,3.89,0),('候检',0.,6.,6.67,5.81,3)]:
+        ('205 采血室',-5.935,-8.055,3.87,3.89,1),('206 检验科',-9.935,-7.415,4.13,5.17,1),
+        ('卫生间',-10.675,3.345,2.65,2.79,4),('候诊',-6.68,4.02,5.35,4.14,3),
+        ('201 中医科',-5.17,8.055,5.66,3.89,0),('202 针灸理疗',-10.,8.055,4.,3.89,0),
+        ('207 超声检查',8.,-8.055,8.,3.89,1),('208 心电图室',8.,-1.92,8.,3.83,1),
+        ('204 健康档案室',0.,6.775,4.68,6.45,3),('203 妇幼保健',5.74,8.055,6.8,3.89,0),
+        ('母婴室',10.57,8.055,2.86,3.89,0),('候检',0.,-8.4,4.,3.2,3),
+        ('儿童候诊',8.,2.9,7.62,5.1,3),('采血等候',-7.89,-2.31,7.02,2.92,3)]:
         a.room(label,x,z,w,d,k)
-    # Two-height counter: public seating outside, sharps bin & cold store
-    # behind the pass-through. Specimen transfer visible across the corridor.
-    for x in (-8.13,-6.75):
-        a.item('stool',x,-4.48)
-        a.item('chair',x,-3.09,2)
-    a.block(-7.45,-3.83,3.12,.68,.88,label='phlebotomy')
-    a.item('trolley',-10.69,-1.48,2)
-    a.item('pail',-9.76,-1.29)
-    a.item('basin',-8.8,-1.23,2)
-    a.item('bench',-6.49,-1.29,2)
-    a.item('fridge',-4.66,-1.42,2)
-    a.item('bottles',-4.38,-2.89,-1)
-    a.item('storage',-4.38,-8.76,-1)
-    a.item('bench',-6.65,-9.49)
-    a.item('bench',-8.14,-9.49)
-    a.trim('lab',-7.91,-9.48,0)
-    a.trim('sharps',-6.51,-1.321,2)
-    a.item('workstation',-11.14,-8.1,1)
-    a.item('chair',-10.3,-8.06,-1)
-    a.item('icebox',-9.91,-9.46)
-    a.item('basin',-8.04,-6.49,2)
-    a.sign('bio',-7.89,-6.018,0,1.09,.39,1.65,'wall')
-    a.picture('nonsmoking',-6.01,-.756,0,.69,1.035)
+    # An internal hand-off hatch links 205 directly to 206. No tubes,
+    # stools or sharps carts need to cross the waiting queue.
+    for x in (-6.596,-5.25):
+        a.item('stool',x,-5.434)
+        a.item('chair',x,-6.843)
+    a.block(-5.931,-6.11,2.82,.68,.88,label='phlebotomy')
+    a.item('trolley',-4.688,-9.461)
+    a.item('pail',-7.451,-6.881)
+    a.item('basin',-7.352,-9.589)
+    a.item('bench',-6.268,-9.566)
+    a.item('bench',-9.148,-9.563)
+    a.item('bench',-10.641,-9.563)
+    a.trim('lab',-9.836,-9.54,0)
+    a.trim('sharps',-6.513,-9.523,0)
+    a.item('workstation',-11.366,-7.614,1)
+    a.item('chair',-10.47,-7.55,-1)
+    a.item('fridge',-8.371,-5.89,-1)
+    a.item('basin',-9.243,-5.21,2)
+    a.sign('bio',-8.817,-4.724,0,1.09,.39,1.65,'wall')
+    for x in (-8.231,-5.693): a.item('waiting',x,-1.36,2)
+    a.item('rack',-11.415,-3.391,1)
+    a.picture('nonsmoking',-5.667,-.756,0,.69,1.035)
     a.trim('fire',3.878,-7.659,-1)
-    a.trim('plug',-4.095,9.213,-1)
+    a.trim('plug',-2.455,9.213,-1)
     a.trim('plug',11.889,-7.755,-1)
     # Two treatment / examination rooms with privacy, not wards.
     a.item('exam',10.07,-8.73,1)
@@ -353,7 +417,9 @@ def diagnostics():
     a.item('chair',-5.51,9.44,2)
     a.item('stool',-5.55,7.9)
     a.item('basin',-7.39,6.5)
-    a.picture('botany',-4.14,8.02,-1,.81,1.215)
+    a.item('exam',-3.033,8.44,2)
+    a.item('screen',-4.248,8.743,1)
+    a.picture('botany',-2.448,8.02,-1,.81,1.215)
     a.item('exam',-11.14,8.37,2)
     a.item('lamp',-10.23,8.64,2)
     a.item('stool',-10.25,7.91)
@@ -365,163 +431,211 @@ def diagnostics():
     a.item('plant',-8.66,2.58)
     a.restroom(-11.53,3.11,1)
     a.item('basin',-10.23,2.34)
-    # The cooler is locked on the staff side; the survey room has its own door.
-    for x in (5.02,6.33,7.64,8.95): a.item('bookcase',x,.356)
-    a.item('workstation',8.79,2.55)
-    a.item('chair',8.79,1.75)
-    a.item('bottles',11.48,2.62,-1)
-    a.item('trays',6.96,3.47,2)
-    a.block(8.95,3.83,2.53,.53,.96,label='counter')
-    a.trim('folder',8.365,4.02,0)
-    a.station('five_visit_carbon',(8.365,1.052,4.048),(8.36,5.127),(.542,.27,.254))
+    # Face the landing and keep records behind the glass. The carbon,
+    # photo, lamp and physical action target use the same shelf.
+    for s in (-1,1):
+        for z in (7.562,8.991): a.item('bookcase',s*1.964,z,-s)
+    a.item('workstation',.586,4.878,2)
+    a.item('chair',.586,5.699,2)
+    a.item('storage',-1.956,5.979,1)
+    a.item('trays',1.974,5.482,-1)
+    a.block(.791,3.55,2.56,.54,.96,label='counter')
+    a.trim('folder',.993,3.36,2)
+    a.station('five_visit_carbon',(.993,1.073,3.332),(.993,2.24),(.542,.27,.254))
+    a.light(.946,3.068,2.688,.73,'ffe3a7')
+    a.item('desk',3.567,9.499,2)
+    a.trim('staff',3.567,9.514,2)
+    a.item('chair',3.567,8.578,2)
     a.item('workstation',5.71,8.61,2)
     a.item('chair',5.68,9.41,2)
     a.item('shortseat',5.62,7.85,2)
     a.item('shortseat',6.09,7.85,2)
     a.item('scale',8.64,7.08,-1)
     a.item('cot',8.04,9.28,1)
-    a.item('basin',4.46,7.11,1)
+    a.item('basin',2.694,7.11,1)
     a.picture('vaccination',9.016,8.16,-1,.78,1.17)
     a.picture('vaccination',8.37,6.011,2,.74,1.11)
     a.item('recliner',10.06,8.83,2)
     a.item('basin',11.49,7.44,-1)
     a.item('bench',11.26,9.03,-1)
     a.item('pail',10.91,8.08)
-    # Landing: a directory at eye level before either junction; stairs clear.
-    a.sign('two',3.886,.12,-1,1.91,1.24,1.668,'map')
-    a.sign('south2',0,1.79,2,3.28,.328)
-    a.sign('north2',0,1.85,0,3.28,.328)
-    a.sign('sample',-7.43,-3.938,2,2.47,.25,2.282,'wall')
-    a.sign('filewindow',8.95,3.937,0,2.012,.268,2.282,'wall')
-    a.sign('lift',-7.11,-.713,0,1.61,.255,2.26,'wall')
-    for side in (-1,1):
-        a.item('waiting',3.435*side,7.526,-side)
-        a.item('waiting',3.516*side,-2.11,-side)
-        a.tube(7.1*side,-4.97)
-        a.tube(7.1*side,4.93)
-        a.light(6.3*side,-4.99,4.09,.49)
-        a.light(6.7*side,5.04,3.75,.5)
-    for x,z in [(-10.,-8),(-6.,-8),(-7.,-2.64),(-7.,.45),(-10.,8),(-6.,8),
-                (6.,-8.),(10.,-8.),(6.,-2.),(10.,-2.),(8.,2.),(6.,8.),(10.53,8.)]:
+    # Short seats and small play table mark the well-child bay. No queue
+    # in the cross aisle between the stairs, archive and passenger lift.
+    a.item('waiting',6.338,.534)
+    a.item('waiting',8.539,.534)
+    a.item('waiting',11.524,2.448,-1)
+    a.item('scale',4.493,.571)
+    a.item('plant',11.343,.472)
+    a.trim('play',9.31,2.496,1)
+    a.block(9.31,2.496,.943,.943,.51,label='play')
+    for x,z in [(10.176,2.522),(9.156,3.332),(8.438,2.484)]:
+        a.item('shortseat',x,z,1)
+    a.sign('two',2.448,4.919,1,1.91,1.199,1.71,'map')
+    a.sign('south2',0,.977,2,3.26,.315,2.296)
+    a.sign('north2',0,1.047,0,3.26,.315,2.296)
+    a.sign('sample',-5.931,-6.006,0,1.939,.299,2.273,'wall')
+    a.sign('filewindow',.791,3.435,2,2.292,.364,2.256,'wall')
+    a.sign('lift',-7.177,-.713,0,1.61,.255,2.26,'wall')
+    a.picture('vaccination',9.12,.108,0,.78,1.17)
+    a.picture('roster',6.322,.108,0,1.633,.817,1.721)
+    a.picture('pennant',-2.447,4.874,-1,.76,1.14)
+    a.item('waiting',-.983,-9.424)
+    a.item('waiting',1.061,-9.424)
+    a.item('plant',-2.607,-9.349)
+    a.item('rack',2.628,-9.392)
+    for x,z in [(-10.,-8),(-5.9,-8),(-7.,-3.33),(-7.,.45),(-10.,8),(-5.4,8),
+                (6.,-8.),(10.,-8.),(6.,-2.),(10.,-2.),(8.,2.),(6.,8.),(10.53,8.),
+                (-6.846,4.483),(8.361,4.976),(0.,-8.376),(0.,4.796),(0.,8.491)]:
         a.tube(x,z,0,'warm' if z>7 and x<0 else 'cool')
-    for x,z,col in [(-8.,-8.03,'d7fffe'),(9.29,-7.92,'c1f4ff'),(-6.,8.,'ffdfa9'),
-                    (-10.24,8.12,'ffd5ae'),(6.32,8.18,'ffe9c9'),(9.,-2.,'d3fcfb')]:
-        a.light(x,z,3.49,.46,col)
+    for x,z,col in [(-9.8,-7.63,'d7fffe'),(-6.,-7.28,'e2fff9'),(-6.62,-3.954,'edffff'),
+                    (9.29,-7.92,'c1f4ff'),(-6.,8.,'ffdfa9'),(-10.24,8.12,'ffd5ae'),
+                    (6.32,8.18,'ffe9c9'),(9.,-2.,'d3fcfb'),(7.6,3.21,'ffe8c1'),
+                    (0.,-8.22,'cee7f3'),(0.,7.44,'ffe7ba'),(-6.37,.54,'e2f9eb')]:
+        a.light(x,z,3.754,.53,col)
     return a
 
 
 def inpatient():
     a=Level(3)
-    a.upper()
-    a.wall('z',-3.5,-11.95,-4.)
-    a.wall('z',-.85,-11.95,-4.,(-5.33,1.46,'linen',0),(-8.61,1.42,'soiled',0))
-    a.wall('x',-7.12,-3.5,-.85)
-    a.wall('z',1.95,-11.95,-4.)
-    for z in (-3.,3.): a.wall('z',z,4.,11.95)
-    a.wall('x',7.58,-3.,3.,(-1.62,1.4,'treat',-1),(1.62,1.4,'duty',-1))
-    a.wall('z',0.,7.58,11.95)
-    a.room('污物间',-9.56,-2.18,4.88,2.65,4)
-    a.room('被服',-5.56,-2.18,3.12,2.65,3)
-    a.room('治疗室',9.79,-1.5,4.42,3.,1)
-    a.room('值班室',9.79,1.5,4.42,3.,3)
-    a.room('护士站',5.79,0,3.58,6.,0)
-    a.room('探视等候',.02,6.55,6.98,5.05,3)
-    a.item('linen',-4.94,-3.119)
-    a.item('linen',-6.36,-3.119)
-    a.item('mop',-10.88,-2.61)
-    a.item('basin',-8.52,-3.14)
-    a.item('pail',-9.51,-2.96)
-    a.item('pail',-10.24,-2.76)
-    a.item('bench',10.77,-.431,2)
-    a.item('basin',9.25,-.39,2)
-    a.item('bottles',9.41,-2.647)
-    a.item('trolley',10.68,-2.54)
-    a.item('fridge',11.43,-1.97,-1)
-    a.item('desk',10.49,.481)
-    a.item('chair',10.53,1.27,2)
-    a.item('exam',9.85,2.36,1)
-    a.item('storage',8.39,.363)
-    a.trim('staff',10.36,.5,0)
-    # A single open work island explicitly looking *across* the stairs.
-    a.trim('station',4.89,0,-1)
-    a.block(4.89,0,.83,2.97,1.09,label='station')
-    for s in (-1,1):
-        a.block(5.69,s*1.22,.79,.52,1.08,label='station')
-    a.item('chair',5.91,.22,-1)
-    a.trim('fire',3.878,8.848,-1)
-    a.item('trays',7.24,.05,-1)
-    a.picture('shift',7.459,.013,-1,1.62,.81,1.798)
-    a.sign('nurse',4.61,0,-1,2.404,.331)
-    a.sign('three',-3.89,-2.347,1,1.86,1.21,1.65,'map')
-    a.picture('lineup',-3.89,2.99,1,1.706,.853,1.688)
-    a.item('redchair',-3.421,3.387,1)
-    a.trim('relay',-3.845,2.536,1)
-    a.sign('visiting',-3.88,2.991,1,1.74,.268,2.305,'wall')
-    a.station('five_visit_relay',(-3.74,1.017,2.536),(-2.59,2.536),(.262,.451,.861))
-    a.sign('lift_back',-6.728,1.846,2,1.61,.255,2.26,'wall')
-    a.sign('quiet',-6.04,1.84,2,1.59,.44,1.58,'wall')
-    a.sign('south3',0,1.79,2,2.921,.326)
-    a.sign('north3',0,1.85,0,2.921,.326)
+    a.stairs()
+    # A wide central cross-aisle connects a visitor recess and lift lobby
+    # on the left to the two distinct utility rooms on the right. The
+    # nursing desk looks down both ward corridors and into the stair mouth.
     for side in (-1,1):
-        a.item('waiting',side*3.398,7.571,-side)
-        a.item('plant',side*3.317,8.91)
-        a.tube(side*3.24,5.,1)
-        a.tube(side*3.21,-5.,1)
-        a.light(3.12*side,5.,3.95,.43,'fff1cd')
-        a.light(3.12*side,-5.,3.96,.4,'c3e3da')
-    # Ward plumbing sits back to back on each facade; the entry sees
-    # the beds first. Bed roots are movable source furniture (Bay Six).
-    for wing,direction,room,number in [(-1,1,301,11),(1,1,302,13),(-1,-1,303,15),(1,-1,304,17)]:
-        x,z=wing,direction
-        edge=3. if x>0 else (3.5 if z<0 else 1.95)
-        side=-x
-        a.room(str(room)+' 病房',8*x,z*(edge+10)*.5,8,10-edge,0 if z>0 else 1)
-        a.room('卫',5.35*x,8.49*z,2.7,3.02,4)
-        a.wall('z',6.99*z,*sorted([4*x,6.70*x]))
-        a.wall('x',6.7*x,*sorted([6.99*z,9.95*z]),(8.086*z,1.42,'wc',x))
-        a.restroom(4.47*x,8.939*z,x)
-        a.item('basin',4.986*x,7.36*z,0 if z>0 else 2)
-        a.trim('shade',4.998*x,9.766*z,0 if z<0 else 2)
-        # Beds face across the front wards but toward the rear garden
-        # in 303/304. All eight call panels land on masonry, not in the glass.
+        a.wall('x',5.1*side,-9.95,-2.05,
+               a.gate(5.1*side,-5.56,-side,'病房 '+str(303 if side<0 else 304)))
+        a.wall('x',5.1*side,.85 if side<0 else 2.05,9.95,
+               a.gate(5.1*side,4.49,-side,'病房 '+str(301 if side<0 else 302)))
+        for z in (-2.05,2.05):
+            a.wall('z',z,*sorted((5.1*side,11.95*side)))
+        a.wall('x',2.39*side,6.28,9.95)
+    a.wall('z',6.28,-2.39,2.39,(-1.204,1.58,'treat',2))
+    a.wall('z',-6.8,-2.458,-2.)
+    a.wall('z',-6.8,2.,2.458)
+    a.wall('x',-2.458,-9.95,-6.8,(-8.446,1.48,'duty',-1))
+    a.wall('x',2.458,-9.95,-6.8)
+    a.wall('x',7.76,-2.05,2.05,(-1.017,1.365,'soiled',-1),(1.017,1.365,'linen',-1))
+    a.wall('z',0.,7.76,11.95)
+    a.wall('z',-.85,-11.95,-9.96)
+    a.room('污物间',9.88,-1.025,4.24,2.05,4)
+    a.room('被服间',9.88,1.025,4.24,2.05,3)
+    a.room('治疗室',0.,8.14,4.78,3.72,1)
+    a.room('值班室',0.,-8.40,4.916,3.2,3)
+    a.room('护士站',0.,4.39,4.78,3.78,0)
+    a.room('家属等候',-7.53,0,4.86,4.10,3)
+    # Dirty carts do not pass through treatment or the linen store.
+    a.item('linen',9.627,1.685,2)
+    a.item('linen',11.049,1.685,2)
+    a.item('trolley',11.28,.526)
+    a.item('mop',11.353,-1.512)
+    a.item('basin',9.847,-1.694)
+    a.item('pail',10.614,-1.724)
+    a.item('pail',11.372,-.441)
+    a.item('storage',-11.193,-1.688)
+    a.item('trolley',-10.153,-1.62)
+    a.item('bench',.079,9.557,2)
+    a.item('basin',1.65,6.707)
+    a.item('bottles',1.991,8.154,-1)
+    a.item('trolley',-1.887,8.17,1)
+    a.item('fridge',-1.701,9.424,2)
+    a.item('desk',-1.049,-7.262,2)
+    a.item('chair',-1.149,-8.132)
+    a.item('exam',1.677,-8.374)
+    a.item('storage',-.663,-9.62)
+    a.trim('staff',-1.049,-7.263,2)
+    a.trim('plug',.286,-6.906,2)
+    a.trim('fire',2.572,-8.283,1)
+    a.trim('station',0.,3.337,2)
+    a.block(0.,3.337,2.97,.83,1.09,label='station')
+    for s in (-1,1):
+        a.block(s*1.22,4.137,.52,.79,1.08,label='station')
+    a.item('chair',.195,4.355,2)
+    a.item('trays',1.99,5.945,2)
+    a.picture('shift',.981,6.17,2,1.62,.81,1.798)
+    a.sign('nurse',0.,3.065,2,2.104,.346)
+    a.sign('three',6.362,-1.941,0,1.86,1.144,1.73,'map')
+    # The blade faces the arriving family; the same name is on the wall
+    # and on the old faceplate. Keep the physical keys in their own frame.
+    a.picture('lineup',-4.991,2.17,1,1.706,.853,1.688)
+    a.item('redchair',-4.522,2.567,1)
+    a.trim('relay',-4.946,1.716,1)
+    a.sign('visiting',-4.981,2.171,1,1.737,.274,2.305,'wall')
+    a.sign('visiting',-4.065,.835,2,1.686,.278,2.301,'blade')
+    a.station('five_visit_relay',(-4.841,1.017,1.716),(-3.691,1.716),(.262,.451,.861))
+    a.sign('lift_back',-7.575,1.939,2,1.61,.255,2.26,'wall')
+    a.sign('hush',-7.542,1.94,2,.831,.831,1.64,'wall')
+    a.sign('south3',0,.985,2,3.21,.304,2.29)
+    a.sign('north3',0,1.054,0,3.21,.304,2.29)
+    a.item('waiting',-7.561,1.556,2)
+    a.item('waiting',-7.91,-1.59)
+    a.item('rack',-5.977,-1.675)
+    a.picture('pennant',-6.935,-1.941,0,.7,1.05,1.693)
+    a.item('waiting',4.57,-8.363,-1)
+    a.item('plant',3.591,-9.454)
+    a.item('waiting',-4.615,8.31,1)
+    a.item('plant',-3.648,9.38)
+    a.picture('nonsmoking',-2.506,7.635,-1,.72,1.08)
+    a.item('rack',6.068,1.688,2)
+    a.item('trolley',6.47,-1.611)
+    # Two different paired wet stacks. Entry doors open to a wash and
+    # privacy bay, never directly into the head of a bed. All heads land
+    # on opaque wall piers, not the glass. Front-right bed keeps its axes.
+    for x,z,room,number in [(-1,1,301,11),(1,1,302,13),(-1,-1,303,15),(1,-1,304,17)]:
+        a.room(str(room)+' 病房',8.548*x,z*6.025,6.9,7.95,0 if z>0 else 1)
+        a.sign('bed'+str(room),4.991*x,5.969 if z>0 else -4.072,-x,.589,.589,1.598,'wall')
         if z>0:
-            for i,dist in enumerate((3.291 if x<0 else 3.755,7.066)):
+            a.room('卫生间',6.33*x,7.304,2.46,2.728,4)
+            for edge in (5.94,8.668): a.wall('z',edge,*sorted([5.1*x,7.56*x]))
+            a.wall('x',7.56*x,5.94,8.668,(7.161,1.423,'wc',x))
+            a.restroom(5.536*x,7.789,x)
+            a.item('basin',6.262*x,6.31)
+            for i,dist in enumerate((3.262,7.066)):
                 a.beds.append((x*10.49,dist,number+i,0 if x>0 else 2))
                 a.block(x*10.49,dist,2.15,1.119,1.,retained=True,label='bed')
-                a.item('locker',11.435*x,dist+.864,side)
-                a.trim('gas',11.901*x,3.606 if x>0 and i==0 else dist,side,number+i)
-                a.item('drip',x*9.42,dist+.838,side)
-            a.trim('curtain',10.191*x,5.674,0,3.174,1.163 if x<0 else 1.689,x)
-            a.item('stool',8.866*x,4.38)
-            a.item('basin',6.92*x,edge+.357,0)
-            a.item('pail',6.289*x,edge+.382)
+                a.item('locker',11.435*x,dist+.864,-x)
+                a.trim('gas',11.901*x,dist,-x,number+i)
+                a.item('drip',x*9.42,dist+.838,-x)
+            a.trim('curtain',10.191*x,5.298,0,3.174,1.319,x)
+            a.item('stool',8.627*x,3.454)
+            a.item('basin',7.013*x,2.419)
+            a.item('pail',6.267*x,2.496)
             a.trim('belongings',10.352*x,9.156,2,room)
-            a.picture('doctor' if x<0 else 'nonsmoking',8.196*x,edge+.106,0,.69,1.035)
+            a.picture('doctor' if x<0 else 'nonsmoking',8.296*x,2.156,0,.69,1.035)
+            a.item('waiting',7.393*x,9.467,2)
+            a.trim('bedlist',6.498*x,5.835,2,room)
         else:
-            for i,dist in enumerate((7.053,10.376)):
-                a.beds.append((x*dist,-edge-1.362,number+i,-1))
-                a.block(x*dist,-edge-1.362,1.119,2.15,1.,retained=True,label='bed')
-                a.item('locker',x*(dist+.865),-edge-.486,2)
-                a.trim('gas',x*dist,-edge-.101,2,number+i)
-                a.item('drip',x*(dist+.822),-edge-2.204,2)
-            a.trim('curtain',8.677*x,-edge-1.786,1,3.274,2.67 if x>0 else 1.36,-1)
-            a.item('stool',11.35*x,-edge-1.34)
-            a.item('basin',5.127*x,-edge-.355,2)
-            a.item('pail',5.722*x,-edge-.344)
-            a.trim('belongings',10.356*x,-9.071,0,room)
-            a.item('plant',11.363*x,-8.473)
-        a.item('waiting',8.393*x,9.443*z,2 if z>0 else 0)
-        a.trim('bedlist',5.468*x,6.88*z,2 if z>0 else 0,room)
+            a.room('卫生间',10.766*x,-3.366,2.468,2.632,4)
+            a.wall('z',-4.682,*sorted([9.532*x,11.95*x]))
+            a.wall('x',9.532*x,-4.682,-2.05,(-3.49,1.406,'wc',-x))
+            a.restroom(11.556*x,-3.763,-x)
+            a.item('basin',10.272*x,-2.437,2)
+            for i,dist in enumerate((7.022,10.864)):
+                a.beds.append((x*dist,-8.44,number+i,1))
+                a.block(x*dist,-8.44,1.119,2.15,1.,retained=True,label='bed')
+                shift=1. if not i else -1.
+                a.item('locker',x*(dist+shift*.892),-9.456)
+                a.trim('gas',x*dist,-9.901,0,number+i)
+                a.item('drip',x*(dist+shift*.829),-7.466)
+            a.trim('curtain',8.875*x,-8.212,1,3.274,2.492 if x>0 else 1.34,1)
+            a.item('stool',6.123*x,-8.575)
+            a.item('basin',6.047*x,-2.416,2)
+            a.item('pail',5.471*x,-2.522)
+            a.item('waiting',7.654*x,-2.566,2)
+            a.trim('belongings',11.126*x,-5.644,-x,room)
+            a.trim('bedlist',10.642*x,-4.789,2,room)
         a.tube(7.46*x,5.04*z)
         a.tube(9.99*x,7.02*z,1,'warm' if room==301 else 'weak' if room==304 else 'cool')
         a.light(8.12*x,5.07*z,4.65,.57 if room!=304 else .29,'ffebc6' if z>0 else 'c4e8df')
         a.light(10.13*x,7.03*z,2.982,.29 if room!=304 else .11,'ffe4b7')
-    for x,z in [(5.,0.),(9.75,1.5),(9.75,-1.5),(-6.,-2.28),(-9.34,-2.12),(-6.6,.6)]:
-        a.tube(x,z,1 if x==5. else 0,'warm' if z>=0 else 'cool')
-    a.light(4.96,.04,4.127,.88,'fff1d7')
-    a.light(-3.12,2.9,2.561,.65,'ffdaa6')
-    a.light(-6.74,.48,3.648,.52,'d1efec')
-    a.light(9.74,-1.52,3.192,.48)
+    for x,z in [(0.,3.71),(0.,8.),(0.,-8.39),(9.65,1.02),(9.65,-1.02),
+                (6.428,.09),(-7.745,.048),(-3.825,1.922),(3.565,-8.093)]:
+        a.tube(x,z,0,'warm' if z>=0 else 'cool')
+    a.light(0.,3.671,4.127,.87,'fff1d7')
+    a.light(-4.01,1.86,2.56,.7,'ffd69f')
+    a.light(-7.353,.053,3.64,.47,'d1efec')
+    a.light(6.07,.01,3.12,.49)
+    a.light(0.,-8.131,3.124,.46,'efe9db')
+    a.light(0.,8.199,3.139,.49)
     return a
 
 

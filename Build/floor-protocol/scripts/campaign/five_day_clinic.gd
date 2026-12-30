@@ -3,11 +3,11 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Survey=preload("res://assets/clinic_2013/survey.tres")
 const Visit=preload("res://scripts/campaign/visit_line.gd")
 const DESKS={
-	"five_medical_table":"物资核验台 · 签收牌",
-	"five_medical_phone":"护士站内线",
+	"five_medical_table":"收货处 · 签收牌",
+	"five_medical_phone":"院内电话",
 	"five_medical_nurse":"林护士 · 应急包",
-	Visit.NOTE:"204 建档窗 · 探视留言",
-	Visit.KEY:"探视分机 · 甲线与乙线",
+	Visit.NOTE:"204 建档窗口 · 家属留言",
+	Visit.KEY:"病房电话",
 }
 const BINDINGS={"community_crate":"five_medical_trolley","hospital_trolley":"five_medical_trolley","hospital_lane":"five_medical_lane","hospital_table":"five_medical_table","hospital_wheelchair":"five_medical_wheelchair","hospital_isolation":"five_medical_isolation","hospital_phone":"five_medical_phone","nurse":"five_medical_nurse","hospital_archive":Visit.NOTE,"hospital_relay":Visit.KEY}
 const DOOR="service_Hospital_Door_swing"
@@ -167,7 +167,7 @@ func initialize(event: String):
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-02": return ""
 	var s=c.model.data.five_day.world.clinic
-	if task=="trolley" and int(s.cart_leg)<CART_ROUTE.size(): return "握住黄把手，把物资车推到棕色核验台前。"
+	if task=="trolley" and int(s.cart_leg)<CART_ROUTE.size(): return "握住黄把手，往大厅右边推。找棕色的“收货处”牌子。"
 	if task=="extension" and (not s.isolated or c.model.flag(DOOR+"_open")): return "先关好隔离门。"
 	if task=="lane" and not s.bed_clear: return "站在走廊侧边，让急救床完整通过。"
 	if task=="wheelchair" and int(s.chair_leg)<CHAIR_ROUTE.size(): return "扶稳轮椅，跟随病人通过已打开的隔离门。"
@@ -226,7 +226,7 @@ func push_feedback(task: String,peer: int,attempt: Dictionary) -> Dictionary:
 	var reply=str(attempt.get("state",""))
 	data.tip=""
 	if leg>=route.size():
-		data.status="pending"; data.status_text="已到核验台前" if trolley else "已通过隔离门"
+		data.status="pending"; data.status_text="已到收货处" if trolley else "已通过隔离门"
 		data.tip="等待现场确认"
 	elif owner>0 and owner!=peer or claim>0 and claim!=peer:
 		data.status="waiting"; data.status_text="同伴正在握把" if owner>0 and owner!=peer else "同伴正在接手"
@@ -237,7 +237,7 @@ func push_feedback(task: String,peer: int,attempt: Dictionary) -> Dictionary:
 		data.status="active"; data.status_text="松开即停"
 		var left=at.distance_to(route[leg])
 		for index in range(leg+1,route.size()): left+=route[index-1].distance_to(route[index])
-		data.title=("核验台" if trolley else "观察区")+"  %.1f m"%left
+		data.title=("收货处" if trolley else "观察区")+"  %.1f m"%left
 	elif not attempt.is_empty():
 		data.status="pending"; data.status_text="握紧把手"
 		data.tip=""
@@ -388,7 +388,7 @@ func close_extension():
 
 func door_intercept(id: int,key: String) -> bool:
 	if key==DOOR and c.model.data.five_day.world.get("clinic",{}).get("isolated",false) and not c.model.flag(DOOR+"_open"):
-		c.send_message(id,"隔离门已关。走药房侧通口，不回应门外询问。"); return true
+		c.send_message(id,"门关好了。别答话，从药房旁边的侧门出去。"); return true
 	return false
 
 func retire_sheet():
@@ -462,8 +462,8 @@ func dialogue(task: String) -> String:
 		"lane": return "急救床已通过。林护士看向帘子那边：被咬了会怎样还不知道，现在都先留院观察。"
 		"label": return "林护士抽走了信。签收牌边上有张便条：06 床找桂兰。轮椅上的人正往这边张望。"
 		"wheelchair": return "病人：护士，我老婆找着没有？她知不知道我在这儿？\n隔离门外随即传来几乎一样的询问。林护士：先把门拉上。"
-		"door": return "门关上了，门外还在问。绕过药房侧门，楼梯旁有部内线。"
-		"extension": return "内线护士核对登记：病人的妻子在另一隔离区，正在接受观察，没有到这扇门外来。"
+		"door": return "门关上了，外头还在问。走药房旁的侧门回大厅，去挂号窗口旁边打电话。"
+		"extension": return "护士查过了。桂兰还在另一边隔离，没来过这扇门。"
 		"visit_note": return "二楼那张厂车照片和老钱床头的一模一样。照片下面，桂兰把两个人的暗号写在了粉红联上。"
 		"visit_line": return Visit.receipt(c.model.data.five_day)
 		"surface": return "林护士把台面擦净，摊开一张和留言单差不多大的卡片。"

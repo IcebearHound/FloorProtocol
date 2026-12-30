@@ -1,6 +1,8 @@
 extends RefCounted
 ## B01, local metres after the turn to the road. Install before layout capture:
 ## real partitions, the thermal camera and both loading paths share the same fit.
+const Architecture=preload("res://scripts/campaign/huaiyin_hospital_architecture.gd")
+const Deck=preload("res://scripts/campaign/clinic_deck.gd")
 const ROOT="res://assets/clinic_2013/"
 const SURVEY=preload("res://assets/clinic_2013/survey.tres")
 const FLOORS=["outpatient","diagnostics","inpatient"]
@@ -17,6 +19,7 @@ var forms={}
 static func apply(map: Node3D):
 	var b=map.get_node("Buildings/B01")
 	if not b.has_meta("hospital_architecture") or b.has_node("Clinic2013"): return
+	Deck.reframe(b.get_node("HospitalUpper"))
 	services(b,map.get_node("Buildings/Hospital"))
 	var shop=new()
 	for i in 3:
@@ -57,6 +60,13 @@ func install(storey: Node3D,deck: int):
 	var beds: Array[Node3D]=[]
 	for item in storey.get_children():
 		var part=item.get_meta("source_node",item.get_meta("hospital_source_part",""))
+		if deck==0 and part=="Tile_Wall" and absf(absf(item.position.x)-2.)<.02 and item.position.z< -6.:
+			# The rear of the old stair is now 103 and the pass-through.
+			# Keep the surveyed source meshes for the window seam finish.
+			for solid in item.get_children():
+				if solid is StaticBody3D: solid.free()
+			item.hide()
+			continue
 		if deck>0:
 			if item.has_meta("hospital_prop"):
 				if deck==2 and item.get_meta("hospital_prop")=="bed_hospital":
@@ -64,8 +74,7 @@ func install(storey: Node3D,deck: int):
 				else: item.free()
 				continue
 			if part=="Tile_Wall":
-				# Leave the perimeter and every opening's original sill intact.
-				# The old x=±4 and z=0 solids may no longer back a visible wall.
+				# The new wing boundaries, not the old grid, own inside walls.
 				var bounds: AABB=item.transform*item.get_aabb()
 				var centre=bounds.get_center()
 				if absf(centre.x)<11.91 and absf(centre.z)<9.91:
@@ -129,17 +138,18 @@ func install(storey: Node3D,deck: int):
 
 static func lettering(board: Node3D,deck: int):
 	var point=board.position
+	var caption: String
+	if absf(point.z)>9.:
+		caption=("2F  医技 · 保健" if deck==1 else "3F  住院部") if point.z>0 else "楼梯  STAIRS"
+	else:
+		var gates: Dictionary=SURVEY.get_meta(FLOORS[deck]+"_gates")
+		var row: Array=gates[Architecture.quadrant(point)]
+		var gate: Vector3=row[0]
+		caption=row[1]
+		board.rotation.y=gate.z*PI*.5
+		board.position=Vector3(gate.x,2.32,gate.y)+board.basis.z*.112
 	for label in board.get_children():
-		if not label is Label3D: continue
-		if absf(point.z)>9.:
-			if label.text.begins_with("2F"): label.text="2F  医技 · 保健"
-			if label.text.begins_with("3F"): label.text="3F  住院 · 护理"
-		elif deck==1:
-			if point.x<0: label.text="采血 · 检验" if point.z<0 else "中医 · 理疗"
-			else: label.text="心电 · B超" if point.z<0 else "妇幼 · 建档"
-		else:
-			var room=301+(1 if point.x>0 else 0)+(2 if point.z<0 else 0)
-			label.text="病房 "+str(room)
+		if label is Label3D: label.text=caption
 
 static func place_beds(beds: Array[Node3D]):
 	var plan: PackedVector4Array=SURVEY.get_meta("beds")
@@ -170,7 +180,7 @@ func material(key: String) -> Material:
 	var skin=ShaderMaterial.new()
 	skin.resource_name="B01 "+key
 	skin.shader=FINISH
-	skin.set_shader_parameter("glow",EMITTERS.get(key,.028))
+	skin.set_shader_parameter("glow",EMITTERS.get(key,.186 if key.begins_with("Art_signs_") else .028))
 	var image=""
 	if key.begins_with("Art_"): image=key.trim_prefix("Art_")
 	elif key in ["Amber","EnamelInk","Vdu"]: image="enamel"
@@ -192,6 +202,9 @@ func material(key: String) -> Material:
 		skin.set_shader_parameter("failing",true)
 	skin.set_shader_parameter("surface",preload("res://assets/fieldwork/old_zinc.png"))
 	if key=="Textile": skin.set_shader_parameter("surface",preload("res://assets/fieldwork/clinic_linen.png"))
+	if key=="CastStone":
+		skin.set_shader_parameter("surface",preload("res://assets/fieldwork/huaiyin_aggregate.png"))
+		skin.set_shader_parameter("satin",.719)
 	if key=="Wood": skin.set_shader_parameter("surface",preload("res://assets/fieldwork/ash.png"))
 	finishes[key]=skin
 	return skin

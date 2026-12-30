@@ -4,6 +4,19 @@ shared edge at identical stations so the region never contains a T vertex.
 """
 from collections import defaultdict
 from math import floor,ceil
+from plan import CORE
+
+# Integer edges common to both gallery cuts and the 3D runs. A 50 cm
+# setback keeps a capsule off the ends of the centre handrails at each turn.
+MOUTH=round(CORE['front']*20)
+BEND=round(CORE['turn']*20)
+END=round(CORE['rear']*20)
+HALF=round(CORE['half']*20)
+SILL=MOUTH+10
+UP=(-HALF+11,-11)
+DOWN=(11,HALF-11)
+MID_RISE=CORE['rise']*CORE['count']
+PITCH=MID_RISE*2
 
 
 def clear_areas(level):
@@ -15,8 +28,10 @@ def clear_areas(level):
         pad=.346 if label=='wall' else .33
         blocks.append((floor(20*(x-w/2-pad)),floor(20*(z-d/2-pad)),
                        ceil(20*(x+w/2+pad)),ceil(20*(z+d/2+pad))))
-    # Well and its handrails. Keep the entire landing beyond either mouth.
-    blocks.append((-33, -177 if level.index else -190, 33,-15))
+    # Remove both runs even at the terminal floors. Their triangular
+    # winding, collars and mid-landing are supplied below, not a straight
+    # shortcut between the two galleries or a path under the return.
+    blocks.append((-HALF-9,END-9,HALF+9,SILL))
     if not level.index:
         for s in (-1,1): blocks.append((s*220-20,-190,s*220+20,-180))
     left,top,right,bottom=extents
@@ -38,7 +53,7 @@ def clear_areas(level):
         past=joined
     # A chair against a wall can leave a sliver. Keep only the network
     # reached from the front gallery, never artificial islands behind stock.
-    seen={i for i,(l,a,r,b) in enumerate(spans) if l<=0<=r and a<=56<b}
+    seen={i for i,(l,a,r,b) in enumerate(spans) if l<=0<=r and a<=0<b}
     todo=list(seen)
     while todo:
         l,a,r,b=spans[todo.pop()]
@@ -68,31 +83,44 @@ class Nav:
                 tri=(top[i],bottom[j+1],bottom[j]); j+=1
             self.triangles.append(tuple(self.point(*p) for p in tri))
 
+    def stair(self,y):
+        # Climb on the left, make the whole turn on a level landing,
+        # return on the right. The two mouths have exactly the same Z.
+        def flight(xs,profile):
+            for (z,h),(k,g) in zip(profile,profile[1:]):
+                self.strip([(x,z,h) for x in xs],[(x,k,g) for x in xs])
+        half=y+MID_RISE
+        for route,height in [(UP,y),(DOWN,y+PITCH)]:
+            flight(route,[(BEND-10,half),(BEND,half),(MOUTH,height),(SILL,height)])
+        flight(UP+DOWN,[(END+10,half),(BEND-10,half)])
+
     def level(self,a):
         deck=a.index
-        y=deck*3.2+.08
+        y=deck*PITCH+.08
         joins=defaultdict(set)
         spans=clear_areas(a)
-        if deck: joins[-177].update((-17,17))
-        if deck<2: joins[-15].update((-17,17))
+        if deck: joins[SILL].update(DOWN)
+        if deck<2: joins[SILL].update(UP)
         if not deck: joins[189].update((-31,29))
         for x,z,u,v in spans:
             joins[z].update((x,u))
             joins[v].update((x,u))
         def row(z): return [(x,z,y) for x in sorted(joins[z]) if l<=x<=r]
         for l,t,r,b in spans: self.strip(row(t),row(b))
-        for x,z,q,w,name,sill,_ in a.doors:
-            if sill: continue
-            assert any(l<=20*x<=r and u<=20*z<=v for l,u,r,v in spans),(deck+1,name,'no clear route')
+        doors=[(x,z,k) for x,z,q,w,k,low,_ in a.doors if not low]
+        doors.extend((x,z,caption) for x,z,q,caption in a.gates)
+        if not deck: doors.extend([(-9.45,1.97,'outpatient'),(8.7,1.97,'emergency')])
+        def reaches(x,z): return any(l<=20*x<=r and u<=20*z<=v for l,u,r,v in spans)
+        for x,z,name in doors:
+            assert reaches(x,z),(deck+1,name,'no clear route',x,z)
             self.visits.append((x,y,z))
+        for key,(_,stand,_) in a.stations.items():
+            assert reaches(stand[0],stand[2]),(deck+1,key,'cannot stand')
         if not deck:
             # First two points belong to the existing street ramp. Resolve
             # their actual surveyed positions at attachment, not by ID.
             self.strip([(-31,189,y),(29,189,y)],[(-31,200.77,y),(29,200.77,y)])
-        if deck<2:
-            profile=[(-177,y+3.2),(-160,y+3.2),(-24,y),(-15,y)]
-            for (z,h),(k,g) in zip(profile,profile[1:]):
-                self.strip([(-17,z,h),(17,z,h)],[(-17,k,g),(17,k,g)])
+        if deck<2: self.stair(y)
 
     def surface(self,levels):
         self.point(-31,200.77,.08)
@@ -130,11 +158,18 @@ def emit(levels, destination, shared, atlas=None):
     if atlas:
         shifts=[(atlas['queue'+str(n)][0]-atlas['queue0'][0],atlas['queue'+str(n)][1]-atlas['queue0'][1]) for n in range(5)]
         lines.append('metadata/calls = '+packed('PackedVector2Array',shifts))
+    lines.append('metadata/core = {'+', '.join('"%s": %s'%(k,numbers([v])) for k,v in CORE.items())+'}')
     stations=[]
     for a in levels:
         for key,points in a.stations.items():
             stations.append('"'+key+'": ['+', '.join('Vector3('+numbers(v)+')' for v in points)+']')
         prefix='metadata/'+a.name+'_'
+        if a.index:
+            # Match each original lintel and label by its old quadrant.
+            gates=['"%d": [Vector3(%s), "%s"]'%((2 if z>0 else 0)+(1 if x>0 else 0),
+                    numbers((x,z,q)),caption) for x,z,q,caption in a.gates]
+            assert len({(x>0,z>0) for x,z,q,c in a.gates})==4
+            lines.append(prefix+'gates = {'+', '.join(gates)+'}')
         walls=[]
         for axis,c,low,high,cuts,retained in a.walls:
             if retained: continue

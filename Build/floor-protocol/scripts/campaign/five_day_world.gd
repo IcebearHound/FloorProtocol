@@ -638,9 +638,9 @@ func _interaction_hint(key: String) -> String:
 		if path=="D3-04/survivor": return "[ 按住 E ] 拉她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
-		if path=="D3-02/extension": return "[ E ] 拨护士站内线"
+		if path=="D3-02/extension": return "[ E ] 打院内电话"
 		if path=="D3-02/visit_note": return "[ E ] 翻看照片和留言"
-		if path=="D3-02/visit_line": return "[ E ] 用探视分机"
+		if path=="D3-02/visit_line": return "[ E ] 接病房电话"
 		if path in ["D3-02/surface","D3-02/supplies","D3-02/record"]: return "[ 按住 Q ] 看林护士示范"
 		if path.begins_with("D4-02/board_"):
 			if path.ends_with("_release"): return "[ 按住 E ] 换锁罩"

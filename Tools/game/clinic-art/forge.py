@@ -13,6 +13,8 @@ from shop import FINISH, stock
 from plan import OUT, drawing
 from circulation import emit
 from fixtures import type_sheet, MODULES, SHARED, atlas
+from stairwell import switchback
+MODULES['switchback']=switchback
 
 
 def imports():
@@ -23,7 +25,7 @@ def imports():
         key=source.stem
         card=source.with_suffix('.png.import')
         params=card.read_text('utf8')
-        params=re.sub(r'process/size_limit=\d+', 'process/size_limit='+str(sizes.get(key,896)),params)
+        params=re.sub(r'process/size_limit=\d+', 'process/size_limit='+str(0 if key.startswith('signs_') else sizes.get(key,896)),params)
         card.write_text(params,encoding='utf8',newline='\n')
 
 

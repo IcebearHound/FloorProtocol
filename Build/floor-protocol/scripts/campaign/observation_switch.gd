@@ -42,7 +42,7 @@ func build(source: Node3D):
 	body.attach(self,"IvoryExchange")
 	var panel=Node3D.new()
 	add_child(panel); panel.transform=Mold.BED
-	ink(panel,Vector3(-.001,.0036,-.059),"护士站内线",.0122,Mold.CREAM)
+	ink(panel,Vector3(-.001,.0036,-.059),"院内电话",.0122,Mold.CREAM)
 	for n in LINES:
 		var seat=Mold.station(n)
 		if n<7: ink(panel,Vector3(seat.x,.00365,.065),LABELS[n-4],.0114,Mold.TYPE)

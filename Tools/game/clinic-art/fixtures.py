@@ -31,8 +31,31 @@ def type_sheet(filename):
     atlas.update(json.loads(filename.read_text('utf8')))
 
 
+# Photographed enamel is mapped into the actual metal frame, not pasted
+# over a second legend or squeezed into the low-resolution type atlas.
+# Sheets are 1774 x 887. Sample inside the seams even with mip filtering.
+LEGENDS={}
+for name,names in [('family',('visiting','internal','notice')),
+                   ('lobby',('pharmacy','transfer','register')),
+                   ('nurse',('nurse','care','infusion')),
+                   ('clinic',('filewindow','sample','gp')),
+                   ('floors',('level1','level2','level3')),
+                   ('stairs',('up','down','exit'))]:
+    for row,k in enumerate(names):
+        LEGENDS[k]=('signs_'+name,(.0018,(row+.013)/3,.9982,(row+.987)/3))
+for i in range(4):
+    left,top=(i%2)*.5,(i//2)*.5
+    LEGENDS['bed'+str(i+301)]=('signs_wards',(left+.003,top+.003,left+.497,top+.497))
+LEGENDS['switch']=('signs_dial',FULL)
+LEGENDS['hush']=('signs_quiet',FULL)
+
+
 def plate(key,p,w,h,style=T,color=WHITE):
-    panel(style,color,p,(w,h),atlas[key])
+    if key in LEGENDS:
+        field,uv=LEGENDS[key]
+        art(field,p,w,h,uv)
+    else:
+        panel(style,color,p,(w,h),atlas[key])
 
 
 def art(key,p,w,h,uv=FULL,steps=(1,1)):
@@ -663,5 +686,5 @@ MODULES=dict(waiting=waiting,chair=chair,shortseat=shortseat,redchair=redchair,s
              lamp=lamp,lampstand=lambda:lamp(True))
 # Repeated steelwork shares the same buffers across floors, including the
 # pumps on the 8 real hospital beds. Singletons stay in the storey batch.
-SHARED=('waiting','chair','stool','drip','locker','workstation','trolley','basin','exam',
+SHARED=('switchback','waiting','chair','stool','drip','locker','workstation','trolley','basin','exam',
         'recliner','storage','bottles','bench','pail','toilet','plant','bookcase')

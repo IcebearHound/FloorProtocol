@@ -310,15 +310,15 @@ const ACTION_WORDS={
 	"D3-01/place":"把帆布放进门外的绿箱子",
 	"D3-01/close":"回屋关门，等他取走箱子",
 	"D3-02/cargo":"去医院门口，扣紧物资车的绑带",
-	"D3-02/trolley":"握住黄把手，推到棕色核验台旁",
-	"D3-02/label":"看清核验台上的签收号",
+	"D3-02/trolley":"握住黄把手，把车推到大厅右边的收货处",
+	"D3-02/label":"看看收货处的签收号",
 	"D3-02/wheelchair":"推轮椅，送老钱去 06 床",
-	"D3-02/extension":"去楼梯旁拨内线，问桂兰在哪儿",
-	"D3-02/visit_note":"二楼 204 建档窗，找桂兰的留言",
-	"D3-02/visit_line":"三楼红椅旁试音，替老钱接线",
+	"D3-02/extension":"用挂号窗口旁的院内电话问问桂兰在哪儿",
+	"D3-02/visit_note":"去二楼 204 建档窗口，找桂兰的留言",
+	"D3-02/visit_line":"去三楼红椅子旁接电话，听听哪边是桂兰",
 	"D3-02/surface":"跟林护士收拾台面",
 	"D3-02/record":"看她在哪儿记下受伤时间",
-	"D3-02/kit":"回一楼核验台，找林护士领应急包",
+	"D3-02/kit":"回一楼收货处，找林护士拿应急包",
 	"D3-03/gather":"去小满披萨，找个靠窗的座位",
 	"D3-03/pack":"店主给你留了一盒披萨",
 	"D3-03/window":"街口传来广播声",
@@ -449,7 +449,7 @@ const RESULTS={
 	"D3-02/cargo":"绑带扣好了","D3-02/trolley":"车已停稳","D3-02/lane":"担架过去了",
 	"D3-02/label":"签收牌旁写着：06 床找桂兰","D3-02/wheelchair":"病人已到观察区","D3-02/door":"隔离门关好了",
 	"D3-02/extension":"桂兰在另一个区，托人留了张照片",
-	"D3-02/visit_note":"多敲的那一下，是说我也在","D3-02/visit_line":"替老钱接通了探视分机",
+	"D3-02/visit_note":"多敲的那一下，是说我也在","D3-02/visit_line":"替老钱接了电话",
 	"D3-02/surface":"桌子清好了","D3-02/supplies":"密封袋拆开了",
 	"D3-02/record":"学会了填受伤时间","D3-02/kit":"收好医疗包和护士站的图示卡",
 	"D3-03/gather":"坐下了","D3-03/share":"体力恢复了","D3-03/pack":"披萨装好了",
@@ -1217,16 +1217,17 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-01/place": items.cloth=false
 		"D3-01/close","D3-01/decline":
 			var cloth="后勤说看见蓝布边了，谢谢。" if task_id=="close" else "帆布你留着，不碍事。"
-			publish_story_sms(model,"D3-01/transfer","林护士",cloth+"门口有车物资，帮我推到棕色的核验台。要是碰见个拿老照片的大叔，叫他老钱。他坐轮椅，别让他一个人等。")
+			publish_story_sms(model,"D3-01/transfer","林护士",cloth+"医院门口有一车东西，麻烦你推到大厅右边的收货处。要是看见个坐轮椅、攥着张老照片的大叔，叫他一声老钱。别让他一个人等。")
 		"D3-02/label":
-			evidence(model,"find_guilan","核验台 · 签收牌边的便条","H03-17，签收。边上是林护士的笔迹：06 床，找桂兰。轮椅上的人手里捏着一张照片。")
+			evidence(model,"find_guilan","收货处 · 签收牌边的便条","H03-17，签收。边上是林护士的笔迹：06 床，找桂兰。轮椅上的人手里捏着一张照片。")
 		"D3-02/extension":
-			publish_story_sms(model,"D3-02/window","林护士","车上那封信是桂兰托人带的。原件我念给老钱听了，存根和照片在二楼 204 建档窗。三楼有两条探视线都说是她。你看看留言，帮我把她接给老钱。")
+			publish_story_sms(model,"D3-02/window","林护士","信念给老钱听了。他说桂兰来建档那天，给他留了张照片。你去二楼 204 窗口瞧瞧，照片下头还压着张纸。")
 		"D3-02/visit_note":
-			evidence(model,"factory_window","204 · 探视留言单 006","老钱，记得厂车那扇窗吗？你敲几下，我就跟着敲几下。末了我总要多敲一下。那一下，是说我也在。　桂兰")
+			publish_story_sms(model,"D3-02/phone","林护士","怪了，两通电话一起打进来，都说自己是桂兰。上三楼，红椅子旁边有部电话。帮老钱听听，哪头是桂兰。")
+			evidence(model,"factory_window","204 · 家属留言单 006","老钱，记得厂车那扇窗吗？你敲几下，我就跟着敲几下。末了我总要多敲一下。那一下，是说我也在。　桂兰")
 		"D3-02/visit_line":
 			f.branches.visit_line=Visit.HOME if int(who.circuit)==Visit.original(f) else Visit.ECHO
-			evidence(model,"visit_line","三楼探视分机 · 06 床",Visit.receipt(f))
+			evidence(model,"visit_line","三楼病房电话 · 06 床",Visit.receipt(f))
 		"D3-02/kit": items.medical_kit=true; items.medical_card=true; items.nurse_channel=true
 		"D3-03/share": effects.append("meal:all")
 		"D3-03/pack":
