@@ -4,6 +4,7 @@ extends "res://dev/qa_parcel_journey.gd"
 ## For a repair-only reshoot pass --pliers-only with FLOOR_PROTOCOL_CONTINUOUS_STOP=D1-02.
 var contact_frames={}
 var pliers_only="--pliers-only" in OS.get_cmdline_user_args()
+var gaze={}
 
 func remember_pose(label: String,t: float,seated: bool):
 	var pixels=root.get_texture().get_image()
@@ -39,14 +40,56 @@ func pinch_fitted(view,worker,nose: Vector2) -> bool:
 	print("WALK_PINCH index=",tip," thumb=",thumb," nose=",nose," gap=",middle.distance_to(nose)," palm=",facing," receiver=",inside)
 	return absf(facing)<.65 and inside>.25 and tip.y<nose.y-.004 and thumb.y>nose.y+.004 and middle.distance_to(nose)<.009
 
+# Use the final head socket and the two iris offsets actually combined by
+# cast_skin, not the requested aim or the worker's animation state.
+func read_gaze(worker,phase: String):
+	var face=worker.actor.detailed_face
+	if not is_instance_valid(face) or not worker.final_pose.has("head"): return
+	var lip=worker.final_pose.head*face.mesh.get_meta("lip_socket")
+	var ahead=lip.basis.z.normalized()
+	if phase=="waiting":
+		gaze.waiting=ahead
+		return
+	var cue=face.get_instance_shader_parameter(&"offer")
+	if not cue is Vector4 or not gaze.has("waiting"): return
+	var iris=Vector2(cue.x,cue.y)
+	var drift=face.get_instance_shader_parameter(&"glance")
+	if drift is Vector2: iris+=drift
+	var eyes=Vector3(0,.067,-.013)
+	var target=worker.bench.to_global(worker.plug_goal.origin) if phase=="plug" else worker.bench.tool.to_global(worker.Tool.GRIP*.5)
+	var aim=(target-lip*eyes).normalized()
+	var sight=(lip.basis*Vector3(iris.x,iris.y,12.)).normalized()
+	var drop=asin(clampf(gaze.waiting.y,-1.,1.))-asin(clampf(ahead.y,-1.,1.))
+	gaze[phase]=drop
+	print("WALK_GAZE ",phase," t=",worker.t," chin_deg=",rad_to_deg(drop)," iris_mm=",iris," head_dot=",ahead.dot(aim)," eye_dot=",sight.dot(aim))
+	if phase=="first":
+		if worker.t<.052: check(absf(drop)<.065,"first exchange frame does not snap the chin")
+	elif phase=="plug":
+		var offset=lip.affine_inverse()*target-eyes
+		var normal=offset.normalized()*8.
+		var expected=Vector4(clampf(normal.x,-2.7,2.7),clampf(normal.y,-2.1,1.6),0.,.35/maxf(.48,offset.length()))
+		check(worker.giver==null and cue.distance_to(expected)<.02,"ordinary connector gaze resumes after the handoff")
+	else:
+		check(iris.y<-.7 and sight.dot(aim)>ahead.dot(aim),"eyes turn down towards the real pliers: "+phase)
+		if phase=="pliers-catch": check(drop>.12,"chin follows the eyes to the receiving palm")
+		if phase=="pliers-release":
+			check(drop>gaze.get("pliers-offer",INF)+.055 and drop>=gaze.get("pliers-catch",INF)-.06,"head settles over the grip through release")
+
 func watch_contacts():
 	var day=c.five_day
 	var view=p.arm_motion
+	if pliers_only and current_endpoint()=="D1-01" and not gaze.has("plug"):
+		var hands=day.repair_tool.hands
+		if is_instance_valid(hands) and hands.t>=0.:
+			if not hands.working: read_gaze(hands,"waiting")
+			elif not gaze.has("first"): read_gaze(hands,"first")
+			elif hands.t>=1.38: read_gaze(hands,"plug")
 	if current_endpoint()=="D1-01" and not contact_frames.has("pliers-release"):
 		var worker=day.repair_tool.hands
 		if not is_instance_valid(worker) or not worker.working or worker.t<.074 or worker.t>=worker.LET_GO: return
 		var label="pliers-offer" if worker.t<worker.CATCH_AT else "pliers-catch" if worker.t<.32 else "pliers-release"
 		if contact_frames.has(label) or (label=="pliers-release" and worker.t<.336): return
+		if pliers_only: read_gaze(worker,label)
 		var tool=worker.bench.tool
 		var gap=INF
 		if worker.final_pose.has("right"):
@@ -92,6 +135,7 @@ func route():
 	# missed-contact frame for inspection if the fitted check failed.
 	var labels=["pliers-offer","pliers-catch","pliers-release"]
 	if not pliers_only: labels.append("carton-lift")
+	else: check(gaze.has_all(["first","pliers-offer","pliers-catch","pliers-release","plug"]),"observed the live gaze through the return to work")
 	for label in labels:
 		if not check(contact_frames.has(label),"captured "+label+" in motion"): continue
 		var path=output.get_basename()+"-"+label+"-detail.webp"

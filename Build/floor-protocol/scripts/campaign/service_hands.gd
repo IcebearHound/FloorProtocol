@@ -31,6 +31,8 @@ var withdraw=0.
 var final_pose={}
 var giver: WeakRef
 var offered=Transform3D.IDENTITY
+var watching_pliers=false
+const EYES=Vector3(0,.067,-.013)
 
 func attach(avatar,router):
 	actor=avatar
@@ -79,6 +81,7 @@ func update(held: bool,in_progress: bool,elapsed: float,eye: Vector3):
 func release():
 	if t<0.: return
 	giver=null
+	watching_pliers=false
 	final_pose.clear()
 	t=-1.; prior=-1.; customer=Vector3.INF
 	influence=0.
@@ -278,23 +281,63 @@ func _process_modification_with_delta(_delta: float):
 	var raise_arm=beat(.97,1.96,10.97,12.)
 	var relaxed=face*Basis(Vector3.LEFT,Vector3.DOWN,Vector3.BACK)
 	hand("left",relaxed.slerp(cradle,raise_arm),idle.lerp(carry,raise_arm).lerp(boot,contact),.23+.61*contact,face)
+	follow_receipt()
+
+# Only a live presentation has a giver. Do not replay the glance when
+# restoring a work clock, waiting for the tool, or observing a remote repair.
+func follow_receipt():
+	if not working or t>=1.36:
+		watching_pliers=false
+		return
+	if t<LET_GO:
+		var view=giver.get_ref() if giver else null
+		watching_pliers=view!=null and view.exchange==self
+	var follow=beat(.052,.27,.64,1.22)
+	if not watching_pliers or follow<=0. or not is_instance_valid(actor.detailed_face): return
+	# The chin follows the receiving hand, not the fast arc of the tool.
+	# Keep following as the giver withdraws; the normal plug pose takes over.
+	var head=world_pose(body.head)
+	var lip=head*actor.detailed_face.mesh.get_meta("lip_socket")
+	var palm=grip_of(chains.right).origin
+	var target=palm.lerp(bench.to_global(plug_goal.origin),move(.54,1.04))
+	var turn=Quaternion(lip.basis.z.normalized(),(target-lip*EYES).normalized())
+	var amount=minf(.62,.40/maxf(.001,turn.get_angle()))*follow
+	var nod=Basis(Quaternion.IDENTITY.slerp(turn,amount))
+	orient(body.head,nod*head.basis.orthonormalized())
 
 func grip_of(chain: Dictionary) -> Transform3D:
 	var wrist=world_pose(chain.hand)
 	var basis=wrist.basis.orthonormalized()*chain.local
 	return Transform3D(basis,wrist.origin+basis*chain.contact)
 
+func look_at_work():
+	var face=actor.detailed_face
+	if not is_instance_valid(face): return
+	var lip=final_pose.head*face.mesh.get_meta("lip_socket")
+	var offset=lip.affine_inverse()*bench.to_global(customer.lerp(plug_goal.origin,beat(.24,1.31,10.64,11.6)))-EYES
+	var aim=offset.normalized()*8.
+	var cue=Vector4(clampf(aim.x,-2.7,2.7),clampf(aim.y,-2.1,1.6),.0,.35/maxf(.48,offset.length()))
+	if watching_pliers and working:
+		# Resolve after the final tool and skull transforms. Suppress drift
+		# only in this instance's offer channel, leaving blink/speech intact.
+		var hinge=bench.tool.to_global(Tool.GRIP*.5)
+		var target=hinge.lerp(bench.to_global(plug_goal.origin),move(.41,.84))
+		var delta=lip.affine_inverse()*target-EYES
+		var sight=delta.normalized()*12.
+		var drift=face.get_instance_shader_parameter(&"glance")
+		if drift is Vector2: sight-=Vector3(drift.x,drift.y,0.)
+		var fix=Vector4(clampf(sight.x,-3.25,3.25),clampf(sight.y,-2.85,1.7),0.,.35/maxf(.41,delta.length()))
+		cue=cue.lerp(fix,beat(0.,.064,1.12,1.36))
+	face.set_instance_shader_parameter(&"offer",cue*influence)
+
 func follow_hands():
 	if t<0. or not is_instance_valid(bench) or not chains.right.has("contact"): return
 	var grip=grip_of(chains.right)
 	var left=grip_of(chains.left)
 	final_pose={"right":grip,"left":left,"head":world_pose(body.head),"hips":world_pose(body.hips)}
-	if is_instance_valid(actor.detailed_face):
-		var lip=world_pose(body.head)*actor.detailed_face.mesh.get_meta("lip_socket")
-		var offset=lip.affine_inverse()*bench.to_global(customer.lerp(plug_goal.origin,beat(.24,1.31,10.64,11.6)))-Vector3(0,.067,-.013)
-		var aim=offset.normalized()*8.
-		actor.detailed_face.set_instance_shader_parameter(&"offer",Vector4(clampf(aim.x,-2.7,2.7),clampf(aim.y,-2.1,1.6),.0,.35/maxf(.48,offset.length()))*influence)
-	if not working: return
+	if not working:
+		look_at_work()
+		return
 	# The tool is attached to the final blended wrist, not to the IK
 	# target. Ease onto the actual tray before opening the fingers.
 	var frame=Basis(-grip.basis.z,-grip.basis.y,-grip.basis.x)
@@ -311,6 +354,7 @@ func follow_hands():
 			# previous frame's hand or an unblended IK target.
 			view.follow_pliers(self,pose)
 	bench.tool.global_transform=pose.interpolate_with(bench.global_transform*bench.tray,move(10.6,RETURN_AT))
+	look_at_work()
 	bench.patch(plug_goal)
 	bench.replace_tip(t-CUT_AT)
 	if prior>=0. and t-prior<.38:
