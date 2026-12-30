@@ -11,8 +11,10 @@ const INFO={
 }
 const YAW=PI*.87
 const RADIUS=5.8
+# Keep right of the parked bike, then turn west between the two
+# planted banks (z = -15.5 and -13.9) rather than onto the kerb.
 const ROUTES={
-	"board":[Vector2(Power.PAD.x,-17.72),Vector2(-18.4,-14.45),Vector2(-27.1,-14.15),Vector2(-27.1,-41.),Vector2(-28.,-53.),Vector2(4.8,-54.),Vector2(5.,-65.)],
+	"board":[Vector2(-16.88,-17.72),Vector2(-16.88,-14.42),Vector2(-27.1,-14.7),Vector2(-27.1,-41.),Vector2(-28.,-53.),Vector2(4.8,-54.),Vector2(5.,-65.)],
 	"motorcycle":[Vector2(-20.4,-13.9),Vector2(-26.,-9.),Vector2(-28.,-3.1),Vector2(-44.,-.3),Vector2(-61.,0.),Vector2(-86.,-1.34),Vector2(-101.,-1.34),Vector2(MOTOR_STOP.x,MOTOR_STOP.z)]
 }
 const TURNS={
@@ -38,6 +40,8 @@ static func guide(key: String,at: Vector3) -> Dictionary:
 			best=distance; next=i
 		start=route[i]
 	var margin=2.8 if key=="motorcycle" else 1.46
+	# The normal advance cue would send riders into the bike's front wheel.
+	if key=="board" and next==1: margin=.76
 	if next<route.size()-1 and point.distance_to(route[next])<margin: next+=1
 	var goal=route[next]
 	return {"index":next+1,"text":TURNS[key][next],"offset":Vector3(goal.x-at.x,0,goal.y-at.z)}

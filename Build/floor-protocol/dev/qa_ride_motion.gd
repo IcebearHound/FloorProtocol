@@ -117,8 +117,10 @@ func service_checks():
 		var cost=Round.Power.cost(bike,reach,false,false,0.)
 		check(is_equal_approx(cost,100.) and Round.Power.cost(bike,-reach,true,false,1.)>cost and Round.Power.cost(bike,0.,true,true,1.)==0.,"energy follows loaded wheel travel")
 		check(Round.Power.valid({},bike) and not Round.Power.valid({"fuel" if bike else "charge":NAN},bike),"legacy and invalid energy readings")
-	var tank=Round.registered("motorcycle",Round.parking(Round.Power.LANE,PI))
-	fleet.watch_round.motorcycle=tank
+	# Match the order desk: a dot assignment inserts a StringName, not a save key.
+	var key=Round.next_key(fleet.watch_round,"motorcycle")
+	var tank=Round.registered(key,Round.parking(Round.Power.LANE,PI))
+	fleet.watch_round[key]=tank
 	var port=Round.Power.LANE+Round.Power.CAP.rotated(Vector3.UP,PI)
 	check(Round.Power.near_pump(port) and not Round.Power.near_pump(Round.MOTOR_STOP) and not Round.Power.near_pump(Round.Power.PUMP-Vector3.RIGHT*1.2),"only the marked side of 02 can refuel")
 	tank.fuel=0.
@@ -126,8 +128,11 @@ func service_checks():
 	check(Round.Power.fill(tank,0.,t)==0. and tank.fuel==0.,"releasing before insertion adds nothing")
 	Round.Power.fill(tank,t-.12,t+.25)
 	check(is_equal_approx(tank.fuel,Round.Power.FLOW*.25),"only the inserted fraction of the frame counts")
-	Round.Power.fill(tank,t,t+50.)
-	check(tank.fuel==Round.Power.TANK and Round.Power.fill(tank,t,t+1.)==0. and Round.valid(fleet),"pump stops exactly at capacity")
+	var before=tank.fuel
+	var added=Round.Power.fill(tank,t,t+50.)
+	check(tank.fuel==Round.Power.TANK and is_equal_approx(added,Round.Power.TANK-before),"pump stops exactly at capacity (%.3f + %.3f = %.3f L)"%[before,added,tank.fuel])
+	check(Round.Power.fill(tank,t,t+1.)==0. and tank.fuel==Round.Power.TANK,"continued hold delivers nothing to a full tank")
+	check(Round.valid(fleet),"fleet with a full tank is a valid save")
 	tank.fuel=-1.
 	check(not Round.valid(fleet),"reject negative fuel")
 
@@ -160,6 +165,9 @@ func _initialize():
 	check(Round.valid(data) and Round.payout(data,"board")==239,"advance comes out of first pay")
 	data.watch_round.board.park[2]=NAN
 	check(not Round.valid(data),"reject invalid parked coordinates")
+	var exit=Round.ROUTES.board[1]
+	check(Round.guide("board",Vector3(exit.x,.159,-15.57)).index==2,"stay in the driveway until past the parked motorcycle")
+	check(Round.guide("board",Vector3(exit.x,.159,-15.05)).index==3,"turn before crossing the garden edge")
 	for key in Round.KEYS:
 		var item=Round.INFO[key]
 		var route=Round.ROUTES[key]

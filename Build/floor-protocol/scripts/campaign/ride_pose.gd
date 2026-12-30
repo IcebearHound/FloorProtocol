@@ -39,6 +39,12 @@ static func restore(p,rec: Dictionary,at: Vector3):
 	if p.local:
 		p.consume_jump(); p.camera.cull_mask=rec.view_mask
 		p.camera.fov=p.game.walking_fov
+		# Several physics ticks can run before the next marker projection.
+		# Retire the old lens' arrows at the same instant as its camera.
+		var markers=p.game.campaign.handbook.markers
+		if is_instance_valid(markers):
+			markers.trail.clear()
+			markers.queue_redraw()
 		if is_instance_valid(rec.v.visuals): rec.v.visuals.transform=Transform3D.IDENTITY
 		p.camera.position=Vector3.UP*1.61; p.camera.rotation=Vector3(p.pitch,0,0)
 		p.game.sound.effect("step",-21.,1.06)

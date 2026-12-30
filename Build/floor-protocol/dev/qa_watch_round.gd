@@ -99,6 +99,12 @@ func exercise_board():
 	check(is_equal_approx(p.camera.fov,game.walking_fov),"restore walking FOV")
 	check(c.handbook.markers.trail.mode==c.handbook.markers.trail.Mode.WALK,"release the street overlay on dismount")
 
+func settle_trail():
+	# Several physics ticks can fit in a single slow frame. The camera
+	# and world markers still need a complete process pass after the turn.
+	await step(6)
+	await process_frame; await process_frame
+
 func exercise_trail(v):
 	var parked=v.frame
 	var lane=rides.road.candidate(false,c.ORIGIN+Vector3(-27.1,.159,-20.5),0.,rides.road.except(v))
@@ -109,12 +115,12 @@ func exercise_trail(v):
 	var original=[rec.orbit,rec.delay]
 	v.relocate(lane)
 	rec.orbit=0.; rec.delay=10.
-	await step(6); await process_frame
+	await settle_trail()
 	check(trail.mode==trail.Mode.CHASE and trail.strokes.size()>=2 and trail.anchor.is_finite() and Desk.INFO.board.to in trail.caption,"road chevrons follow the northbound pavement")
 	check(not trail.bounds.intersects(marks.reserved) and trail.bounds.end.y<marks.size.y-133. and c.instrument.mode!="walk","one AR route clear of the objective and gauges")
 	await photo("street-ar")
 	rec.orbit=PI
-	await step(6); await process_frame
+	await settle_trail()
 	check(trail.strokes.is_empty() and trail.badge.is_finite() and "回头" in trail.instruction,"orbiting behind the board gives a single turn-back cue")
 	await photo("street-behind")
 	rec.orbit=original[0]; rec.delay=original[1]
@@ -231,7 +237,9 @@ func exercise_shop(key: String):
 		desk.pressed.emit(); await step(5); button=c.panel_body.find_child("RideOrder_"+key,true,false)
 	if not check(is_instance_valid(button) and not button.disabled,"available order · "+key): return
 	if key=="motorcycle":
-		var scroll=c.panel_body.get_parent() as ScrollContainer
+		# The catalogue has its own scroll area inside the phone page.
+		var scroll=button.get_parent()
+		while scroll!=null and not scroll is ScrollContainer: scroll=scroll.get_parent()
 		if scroll: scroll.ensure_control_visible(button)
 	await photo("order-"+key)
 	button=c.panel_body.find_child("RideOrder_"+key,true,false)
