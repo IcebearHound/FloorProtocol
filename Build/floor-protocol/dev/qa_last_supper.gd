@@ -31,6 +31,53 @@ var phone_taken=false
 var wrist_at_cradle=false
 var dusk_pass
 
+# The running takes contain real flight phases. Compare their moving
+# support plane, not the ankles, to the collision under the same shot.
+var grade_hits=[0,0,0]
+var grade_samples=[0,0,0]
+var grade_peak=0.
+var grade_worst=""
+var kerb_steps=0
+
+func survey_runners(film,shot: int):
+	if film.arrivals.compact or grade_samples[shot]>=3: return
+	if film.time<[5.47,8.41,10.5][shot]+grade_samples[shot]*.68: return
+	grade_samples[shot]+=1
+	var lateral=Vector3.RIGHT if shot==2 else Vector3.BACK
+	var ray=PhysicsRayQueryParameters3D.new()
+	ray.collision_mask=1
+	var world=c.map.get_world_3d().direct_space_state
+	for row in film.arrivals.people:
+		var body=row.body
+		if not body.is_visible_in_tree() or not film.camera.is_position_in_frustum(body.global_position+Vector3.UP): continue
+		var point=body.global_position
+		ray.from=point+Vector3.UP*.26
+		ray.to=point-Vector3.UP*.43
+		var hit=world.intersect_ray(ray)
+		if hit.is_empty():
+			check(false,"missing running surface at "+str(body.position))
+			continue
+		grade_hits[shot]+=1
+		var error=absf(point.y-hit.position.y)
+		if error>.006:
+			# At a true kerb the support travels between two different
+			# surfaces. Both have to be within a single shoe's footprint.
+			var low=hit.position.y
+			var high=low
+			for side in [-.125,.125]:
+				ray.from=point+lateral*side+Vector3.UP*.26
+				ray.to=point+lateral*side-Vector3.UP*.43
+				var edge=world.intersect_ray(ray)
+				if not edge.is_empty():
+					low=minf(low,edge.position.y)
+					high=maxf(high,edge.position.y)
+			if high-low>.06 and point.y>=low-.006 and point.y<=high+.006 and error<.081:
+				kerb_steps+=1
+				continue
+		if error>grade_peak:
+			grade_peak=error
+			grade_worst=str(body.name)+" at "+str(body.position)+" hit "+str(hit.position-c.ORIGIN)
+
 # Sample the final Skin on exactly the arm copies visible to the diner.
 # Skeleton3D restores the unmodified bones before frame_post_draw.
 var seated_contacts={}
@@ -236,6 +283,7 @@ func watch():
 	var age=film.time
 	if age>5.4 and age<12.4 and film.arrivals.visible:
 		var shot=0 if age<film.Edit.TRACK else 1 if age<film.Edit.GATE else 2
+		survey_runners(film,shot)
 		var visible_people=0
 		if not full_cast and film.arrivals.people.size()>=42 and film.arrivals.people.size()==film.arrivals.GROUPS.size():
 			full_cast=film.arrivals.people.all(func(r):
@@ -385,6 +433,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(seen_runner and lineup.size()>=4 and shots.has("pavement") and shots.has("gate"),"distinct moving residents at the glass, tracking shot and the converging crowd")
 			check(full_cast and not is_instance_valid(meal.cinema.arrivals),"run-only manual doubles mounted for the cut and released on handoff")
 			check(meal.cinema.upcoming.is_empty() and meal.cinema.ready.is_empty() and meal.cinema.pending.is_empty(),"the handoff releases all temporary cast and audio references")
+			if not meal.Space.active(c) and DisplayServer.get_name()!="headless":
+				print("RUNNER_GRADE hits=",grade_hits," steps=",kerb_steps," peak_mm=",grade_peak*1000.," ",grade_worst)
+				check(grade_hits.min()>=10 and grade_peak<=.006,"all three running shots follow the real street, ramps and gate")
 			check(peak_extras.min()>=10 and sprints.size()>=2,"crowds fill all three angles; residents visibly sprint across the shop: "+str(peak_extras)+" / "+str(sprints.keys()))
 			check(shots.has("sky") and shots.has("windows") and public_address and street_mix,"inverted housing with lit windows, live handset through the window, subtitled call and separate effects")
 			check(score_run and score_sky,"non-looping Music score follows the street chase into the skyline cut")

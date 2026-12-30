@@ -154,12 +154,32 @@ func build_one():
 			rider.coat=coat
 	people.append(rider)
 
+# The north and south kerbs, crossing wings and sloped shop entrance all
+# occur within the tracking shot. Sample their profiles, not the coarse
+# driving plane. Only soften the vertical part of a step over one shoe.
+const Crossing=preload("res://scripts/campaign/huaiyin_crossings.gd")
+static func ramp(wing: float,inset: float) -> float:
+	var walk=Crossing.Paving.WALK
+	if inset>=Crossing.DEPTH: return walk
+	if inset<=-.125: return 0.
+	var lip=smoothstep(-.125,.125,inset)
+	var edge=clampf((absf(wing)-Crossing.MOUTH)/(Crossing.FLARE-Crossing.MOUTH),0.,1.)
+	var run=maxf(0.,inset/Crossing.DEPTH)
+	return walk*minf(1.,edge*lip+run)
+
 func pavement(at: Vector3,street: bool) -> float:
 	if compact: return .012 if street else .021
-	if street:
-		# The far stream steps up onto the south walk to pass the car.
-		return .026+.102*(1.-smoothstep(-58.6,-58.3,at.z))+.124*smoothstep(-50.17,-49.89,at.z)
-	return .026+.104*(1.-smoothstep(37.88,39.,at.x))
+	if not street:
+		# West of the tactile strip the walk meets the 155 mm courtyard.
+		if at.x<35.98: return lerpf(Crossing.COURT,Crossing.Paving.WALK,clampf((at.x-35.2)/.78,0.,1.))
+		return ramp(at.z,absf(at.x-40.63)-Crossing.HALF_ROAD)
+	if at.z< -58.46:
+		# B06's incline becomes a fall to grade past the brick surround.
+		var sill=lerpf(.02765,Crossing.Paving.BASE,clampf((at.x-68.3)/2.,0.,1.))
+		return lerpf(Crossing.Paving.WALK,sill,clampf((-58.46-at.z)/3.18,0.,1.))
+	if at.z> -47.6:
+		return Crossing.Paving.WALK*clampf((-45.5-at.z)/2.1,0.,1.)
+	return ramp(at.x-50.11,absf(at.z+53.03)-Crossing.HALF_ROAD)
 
 func sample(t: float,camera: Camera3D):
 	# Keep the tail of the crowd moving until the upward tilt clears it.
