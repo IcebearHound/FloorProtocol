@@ -177,6 +177,8 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 
 验收迷路用 `--case lost`。走真实的楼梯、街道和活地板梯道，检查两种攀爬方向、原端折返、暂停恢复，以及 **Q** 和手柄 **X** 不能跳过解谜。联机用 `--case lostrelay`，检查重连、手电接应和同一架梯子的交接；夜路上先靠近再碰到同伴，确认两人互不可见、各自解谜，先回来的人不会在原地再次陷入。多人连续接触、隔墙隔层和分开后再次接触见 `dev/qa_lost_passage.gd`。
 
+只拍夜路对照图时，在隔离的源码工程中把 `FLOOR_PROTOCOL_QA_DIR` 指向空目录，给图形引擎传入 `--script res://dev/lost_views.gd -- --road-photos arrival return`。两张图是同一视角的初见和折返。可加 `raised`（仰视）、`bend`（弯道）、`stop`（候车亭）、`bus` 和 `people`（进站和车窗）。此入口只取景，不进入战役或执行回归。
+
 设施袭击用上面实机路线生成的 `--save ../fp-check/route/transition.json`。搭配 `--case locker`，不屏息，检查破柜后扑过来的是开柜的巡逻者；搭配 `--case retry`，让凝视客在播放录音时抓住你，检查猫眼里睁开的第二只眼、读档后按 C 回头脱身和正常退出。
 
 检查 101 室的抓腕：用本版连续路线生成的 D1-02 测试存档，运行 `Test-GamePlayer.py <玩家包EXE> --case danger --danger-choice enter --resume D1-02 --save <测试存档>`，从进屋、挣脱一直走到倒地、重试。不要使用玩家存档。

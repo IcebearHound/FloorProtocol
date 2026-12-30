@@ -14,7 +14,8 @@ const VERSION = "0.24.0-dev.20261229"
 # Each touched resident now owns a distinct live detour and input serial.
 # Continuous sections replicate the occupied lane, not a landing revision.
 # Washer intakes replicate per resident; no single shared return slot.
-const NETWORK_PROTOCOL = 129
+# Night-road guests and the host must agree on bends and shelter positions.
+const NETWORK_PROTOCOL = 130
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")

@@ -3,6 +3,7 @@ extends "res://scripts/campaign/breath_lens.gd"
 ## field of view, party, collision and cover animation all remain in town.
 const Path=preload("res://scripts/campaign/lost_stride.gd")
 const Bay=preload("res://scripts/campaign/lost_architecture.gd")
+const Avenue=preload("res://scripts/campaign/lost_avenue.gd")
 const Guest=preload("res://scripts/campaign/airless.gd")
 const Hand=preload("res://scripts/campaign/extra_hand.gd")
 const Fit=preload("res://scripts/campaign/field_hardware.gd")
@@ -12,13 +13,13 @@ const RED=Color("fc5327")
 const COOL=Color("9bd3cc")
 const SUN=Color("ffb45e")
 const H=Path.RISE*8.
-const SPAN=[Vector3(0.,H,-Path.FLIGHT),Vector3(0.,0.,-Path.BLOCK),Vector3(0.,Path.SHAFT,0.)]
+const SPAN=[Vector3(0.,H,-Path.FLIGHT),Vector3.ZERO,Vector3(0.,Path.SHAFT,0.)]
 var cells=[]
 var base_section=0
 var last_power=-1.
 var last_turn=-1.
 var blink: ColorRect
-var street: ShaderMaterial
+var avenue: Avenue
 var shadow: Guest
 var bus: Node3D
 var headlights=[]
@@ -96,9 +97,25 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	env.fog_aerial_perspective=0.
 	env.fog_height_density=0.
 	trace.mark("viewport")
-	var architecture=Bay.new()
-	var pavement: PlaneMesh
 	var kit=Fit.new()
+	if kind==Path.ROAD:
+		avenue=Avenue.new()
+		avenue.install(self,kit)
+		trace.mark("street_and_cast")
+	else: install_vertical(kit,kind,shoes_mesh,trace)
+	kit.free()
+	key_light=lamp(Vector3.ZERO,PALE,0.,[3.9,6.,2.6][kind])
+	far_light=lamp(Vector3.ZERO,SUN,0.,[4.7,8.,2.9][kind])
+	caption=line_at(.802,23,PALE)
+	if avenue:
+		far_light.light_color=Avenue.BRAKE
+		far_light.light_specular=.217
+	else: lens.set_shader_parameter("wet",.0)
+	grade(0.,0.,0.,0.)
+	trace.mark("bays_and_lights")
+
+func install_vertical(kit,kind: int,shoes_mesh: Mesh,trace):
+	var architecture=Bay.new()
 	match kind:
 		Path.STAIR:
 			architecture.flight()
@@ -111,21 +128,13 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 			shadow.build(3)
 			shadow.rotation.z=PI
 			shadow.scale=Vector3.ONE*.82
-		Path.ROAD:
-			architecture.street()
-			pavement=PlaneMesh.new()
-			pavement.size=Vector2(4.46,Path.BLOCK)
-			street=ShaderMaterial.new()
-			street.shader=preload("res://shaders/lost_road.gdshader")
-			street.set_shader_parameter("stone",Bay.CONCRETE)
-			make_bus(kit)
 		Path.LADDER:
 			architecture.shaft()
 			make_hands()
 	trace.mark("geometry_and_cast")
 	var mesh=architecture.bake()
 	trace.mark("surfaces")
-	var radius=[4,3,5][kind]
+	var radius=4 if kind==Path.STAIR else 5
 	for index in range(-radius,radius+1):
 		var cell=MeshInstance3D.new()
 		cell.mesh=mesh
@@ -145,24 +154,6 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 				room_number.rotation.y=-PI*.5
 				lamps.append(kit.light(cell,Vector3(.25,H+2.19,-2.71),Color("ffcb87"),1.49,4.26))
 				lamps.append(kit.light(cell,Vector3(-1.16,H+1.26,-2.37),COOL,.65,2.56))
-			Path.ROAD:
-				var road=MeshInstance3D.new()
-				road.mesh=pavement
-				road.material_override=street
-				road.position.z=-Path.BLOCK*.5
-				cell.add_child(road)
-				for s in [-1,1]:
-					var z=-Path.STOP+s*2.59
-					for ink in [kit.print_on(cell,Vector3(3.66,1.8,z),"槐 荫 里",.29,PALE),
-							kit.print_on(cell,Vector3(3.67,1.42,z),"下一站　槐荫里",.174,COOL),
-							kit.print_on(cell,Vector3(2.18,2.22,-Path.STOP+2.84+s*.094),"07",.43,Bay.SOOT),
-							kit.print_on(cell,Vector3(2.18,1.211,-Path.STOP+2.84+s*.062),"候\n车",.242,PALE)]:
-						if s<0: ink.rotation.y=PI
-				var line=kit.print_on(cell,Vector3(2.04,2.712,-Path.STOP),"槐 荫 里　　　HUAIYINLI",.141,PALE)
-				line.rotation.y=-PI*.5
-				lamps.append(kit.light(cell,Vector3(3.16,2.24,-Path.STOP),COOL,2.31,4.96))
-				lamps.append(kit.light(cell,Vector3(-.67,4.57,-4.9),SUN,3.82,8.2))
-				lamps.append(kit.light(cell,Vector3(1.91,1.48,-Path.STOP+2.89),RED,1.03,3.57))
 			Path.LADDER:
 				kit.print_on(cell,Vector3(.056,-.141,-.797),"−07 m",.104,Bay.SOOT)
 				lamps.append(kit.light(cell,Vector3(-.28,.98,-.68),COOL,.49,1.59))
@@ -170,13 +161,6 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 		var energy=PackedFloat32Array()
 		for bulb in lamps: energy.append(bulb.light_energy)
 		cells.append({"node":cell,"index":index,"lamps":lamps,"pair":pair,"energy":energy,"gain":-1.})
-	kit.free()
-	key_light=lamp(Vector3.ZERO,PALE,0.,[3.9,6.,2.6][kind])
-	far_light=lamp(Vector3.ZERO,SUN,0.,[4.7,8.,2.9][kind])
-	caption=line_at(.802,23,PALE)
-	lens.set_shader_parameter("wet",.63 if kind==Path.ROAD else .0)
-	grade(0.,0.,0.,0.)
-	trace.mark("bays_and_lights")
 
 func line_at(y: float,size: int,dye: Color) -> Label:
 	var line=Label.new()
@@ -193,33 +177,6 @@ func line_at(y: float,size: int,dye: Color) -> Label:
 	line.anchor_left=0.; line.anchor_right=1.
 	line.offset_top=-26; line.offset_bottom=26
 	return line
-
-func make_bus(kit):
-	bus=Node3D.new()
-	room.add_child(bus)
-	var shell=Bay.new()
-	shell.night_bus()
-	shell.mount(bus,"LastBus",1,54.)
-	kit.print_on(bus,Vector3(0,2.975,5.178),"07　槐荫里 → 槐荫里",.153,SUN)
-	kit.print_on(bus,Vector3(0,.72,5.155),"0 7 0 7",.073,Bay.SOOT)
-	# The same passenger, head tilted at exactly the same angle, eight times.
-	for i in 8:
-		var rider=Guest.new()
-		bus.add_child(rider)
-		rider.build(1,true)
-		rider.position=Vector3(.811,.2,4.4-i*1.26)
-		rider.rotation.y=PI*.5
-		rider.pose(3.2,.18,.45,0.)
-	for x in [-.812,.812]:
-		var head=lamp(Vector3.ZERO,PALE,0.,7.4)
-		head.reparent(bus)
-		head.position=Vector3(x,.96,5.57)
-		headlights.append(head)
-	shadow=Guest.new()
-	set_root.add_child(shadow)
-	shadow.build(1)
-	shadow.rotation.y=-1.11
-	bus.hide()
 
 func make_hands():
 	var cloth=Bay.new()
@@ -262,35 +219,14 @@ func stairs(view,t: float,phase: float):
 
 func road(row,view,t: float,phase: float):
 	eye.position=Vector3(view.side,1.62+smoothstep(2.,2.28,absf(view.side))*.082,0.)
-	# Switch to the next stop midway between shelters, behind both
-	# windbreaks. This also works when approaching the stop backwards.
-	var wait=Path.stop_offset(phase)
-	var near_stop=1.-smoothstep(4.6,Path.BLOCK*.5,absf(wait))
-	shadow.visible=row.seen and row.out<0. and near_stop>0.
-	if shadow.visible:
-		shadow.position=Vector3(3.72,.088,wait-.84)
-		shadow.pose(t,clampf(.2+response,0.,1.),response,t*.03)
-	key_light.position=eye.position+Vector3(0,.36,-1.22)
-	key_light.light_color=COOL.lerp(SUN,light)
-	key_light.light_energy=.38+light*1.94
-	far_light.position=Vector3(2.6,1.16,wait)
-	far_light.light_color=RED
-	far_light.light_energy=(.62+.21*sin(t*4.))*near_stop if row.seen else 0.
+	var index=floori(view.at/Path.BLOCK)-base_section
+	avenue.wait_for_bus(self,row,t,index,phase)
 	# Only the host can call the bus. Keep its windows moving on the
 	# same clock even if a rescue cuts the ride short mid-approach.
 	var answer=row.answer
 	if answer>=Path.BOARD: answer=minf(1.,answer+(t-row.t)/Path.BUS_TIME)
 	var arriving=maxf(0.,(answer-Path.BOARD)/(1.-Path.BOARD))
-	var passing=smoothstep(.025,.72,arriving)
-	if passing<=0.:
-		if bus.visible:
-			bus.hide()
-			street.set_shader_parameter("passing",0.)
-		return
-	bus.show()
-	bus.position=set_root.position+Vector3(-.18,0.,-33.+31.7*passing+departure*departure*9.)
-	for head in headlights: head.light_energy=passing*1.43
-	street.set_shader_parameter("passing",passing*(1.-smoothstep(.05,.59,departure)))
+	avenue.drive(self,index,phase,smoothstep(.025,.81,arriving))
 
 func shaft(row,view,t: float):
 	var sign_y=-1. if row.up else 1.
@@ -327,23 +263,30 @@ func shaft(row,view,t: float):
 func place_bays(kind: int,section: int,phase: float,t: float):
 	# Walk the private camera rig through static bays. At a seam only
 	# the farthest bay moves; keep the whole ring near the origin on long walks.
-	if absi(section-base_section)>32: base_section=section
+	if absi(section-base_section)>32: base_section=section-posmod(section,2) if avenue else section
 	var here=section-base_section
 	var offset=Vector3(0.,0.,-phase)
 	if kind==Path.STAIR: offset.y=minf(phase/Path.GOING,8.)*Path.RISE
 	elif kind==Path.LADDER: offset=Vector3(0.,phase,0.)
-	var anchor=SPAN[kind]*here+offset
+	var frame=Avenue.Corner.track(here,phase) if avenue else Transform3D(Basis.IDENTITY,SPAN[kind]*here+offset)
 	var power=1.-smoothstep(.74,1.,sin(t*1.32))*smoothstep(.67,1.,sin(t*4.75))*.54
-	if anchor==set_root.position and power==last_power: return
-	if anchor!=set_root.position: set_root.position=anchor
+	if frame==set_root.transform and power==last_power: return
+	if frame!=set_root.transform: set_root.transform=frame
+	if avenue and last_power!=power:
+		for skin in avenue.skins: skin.set_shader_parameter("power",power)
 	last_power=power
 	var low=here-(cells.size()>>1)
+	# The outgoing bend can see into the street *after* the next one.
+	# Hand off the occluded cell while both bends still block the sightline.
+	if avenue and phase>=Path.BLOCK*.5: low+=1
 	var centre=here+phase/Path.PERIOD[kind]
 	for part in cells:
 		if part.index<low or part.index>=low+cells.size():
 			part.index=low+posmod(part.index-low,cells.size())
-			part.node.position=SPAN[kind]*part.index
-		var fade=1.-smoothstep(1.76,2.93,absf(part.index+.5-centre))
+			if avenue: part.node.transform=Avenue.Corner.start(part.index)
+			else: part.node.position=SPAN[kind]*part.index
+		var gap=absf(part.index+.5-centre)
+		var fade=1.-smoothstep(.77,1.49,gap) if avenue else 1.-smoothstep(1.76,2.93,gap)
 		var gain=power*fade if fade>.001 else 0.
 		if part.gain==gain: continue
 		part.gain=gain
@@ -356,7 +299,7 @@ func instructions(row) -> String:
 	if row.out>=0.:
 		if row.ending=="beam": return "这束光……是从外面照进来的。"
 		if row.ending=="back": return ""
-		return ["第七级。楼上的脚步还没停。","车里的人，怎么都长一个样？","它松手了。"][row.kind]
+		return ["第七级。楼上的脚步还没停。","","它松手了。"][row.kind]
 	if row.light>.1: return "有人在照我。"
 	if row.get("touched",false) and row.t<2.: return "刚才还挨着我……人呢？"
 	var late=row.t>17. or absf(row.at)>Path.PERIOD[row.kind]*3.4
@@ -367,12 +310,12 @@ func instructions(row) -> String:
 			if late: return "往下走七级，别跟着它上楼。"
 			if row.seen: return "又是一楼半。拖鞋的鞋尖……朝下。"
 		Path.ROAD:
-			if row.answer>=Path.BOARD: return "车来了。看看车窗。"
-			if row.seen and row.side>=Path.CANOPY: return "站住。等车。"
-			if not row.seen and row.side>Path.LANE: return "这站不停。退回车道，再走一站。"
-			if not row.seen and late: return "沿街往前，再走一站。"
-			if late: return "走进红灯亮着的候车亭，停下等车。"
-			if row.seen: return "下一站，怎么还是槐荫里？"
+			if row.answer>=Path.BOARD: return "车来了。"
+			if row.seen and row.side>=Path.CANOPY: return "别动。等它停。"
+			if not row.seen and row.side>Path.LANE: return "灯没亮。得去下一站。"
+			if not row.seen and late: return "拐过前面的弯，去下一站。"
+			if row.seen and late: return "到红灯亮着的候车亭里，停下等车。"
+			if row.seen and absf(Path.stop_offset(row.at))<6.: return "怎么又是槐荫里？"
 		Path.LADDER:
 			if row.answer>0.: return "别松开视线。"
 			if not row.seen and row.t>2.8:

@@ -6,8 +6,10 @@ const GOING=.28445
 const RISE=.2094
 const RUN=8.*GOING
 const FLIGHT=RUN+1.36
-const BLOCK=14.
-const STOP=6.
+# One straight and its blind bend. The same signed metres locate both the
+# host's windbreaks and the camera used by a predicting guest.
+const BLOCK=32.
+const STOP=8.
 const BAY=2.15
 const LANE=1.84
 const CANOPY=2.62

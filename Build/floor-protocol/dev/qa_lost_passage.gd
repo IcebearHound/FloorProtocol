@@ -1,19 +1,9 @@
-extends SceneTree
+extends "res://dev/lost_views.gd"
 ## Quick deterministic checks + optional offscreen render of all three moving sets.
-const Path=preload("res://scripts/campaign/lost_stride.gd")
-const Passage=preload("res://scripts/campaign/lost_passage.gd")
 const Lost=preload("res://scripts/campaign/lost_steps.gd")
 const Party=preload("res://scripts/campaign/lost_party.gd")
-const STEP=1./60.
 var checks=0
 var failures=0
-
-class Quiet:
-	extends RefCounted
-	var audible=0
-	func hold_breath(_amount): pass
-	func effect(_cue,_gain,_pitch): pass
-	func spatial(_cue,_at,_gain): audible+=1
 
 class Hold extends RefCounted:
 	var left=0.
@@ -83,10 +73,6 @@ class Transition extends RefCounted:
 	var previous_disable_3d=false
 	var game
 
-func _initialize():
-	root.unfocusable=true
-	run.call_deferred()
-
 func check(ok: bool,label: String):
 	checks+=1
 	if not ok:
@@ -101,9 +87,10 @@ func geometry():
 	for k in [Path.STAIR,Path.ROAD,Path.LADDER]:
 		for sign_y in [-1.,1.]:
 			var long=Path.begin(7,1,k,"test",sign_y<0.)
-			drive(long,Vector2(0,sign_y),60*300,-sign_y)
+			var seconds=maxi(300,ceili(51.*Path.PERIOD[k]/Path.SPEED[k]))
+			drive(long,Vector2(0,sign_y),60*seconds,-sign_y)
 			check(long.out<0. and absf(long.at)>Path.PERIOD[k]*50,"no forward or backward timeout %d %s"%[k,sign_y])
-			check(is_equal_approx(absf(long.at),Path.SPEED[k]*300.),"metres over five minutes")
+			check(is_equal_approx(absf(long.at),Path.SPEED[k]*seconds),"metres over at least five minutes")
 			Path.guide(long,16,1.1)
 			Path.guide(long,0,.01)
 			Path.guide(long,9,.77)
@@ -122,14 +109,15 @@ func geometry():
 	check(stairs.ending=="alone","down seven real treads")
 	check(absf(Path.treads(-.001))<.01 and absf(Path.treads(Path.FLIGHT)-8.)<.01,"step continuity")
 	var road=Path.begin(8,3,Path.ROAD,"D3-03",true)
-	drive(road,Vector2.UP,114)
+	var stride=STEP*Path.SPEED[Path.ROAD]
+	drive(road,Vector2.UP,roundi(Path.STOP/stride))
 	drive(road,Vector2.RIGHT,63)
 	drive(road,Vector2.ZERO,121)
-	check(not road.seen and road.out<0.,"first stop")
+	check(Path.shelter(road.at) and road.side>=Path.CANOPY and not road.seen and road.answer==0. and road.out<0.,"first stop does not call a bus")
 	drive(road,Vector2.UP,140)
-	check(Path.shelter(road.at) and road.at<9.,"windbreak")
+	check(Path.shelter(road.at) and road.at>Path.STOP+Path.BAY-stride,"the far windbreak stops a full stride")
 	drive(road,Vector2.LEFT,38)
-	drive(road,Vector2.UP,220)
+	drive(road,Vector2.UP,roundi((STATION-road.at)/stride))
 	drive(road,Vector2.RIGHT,58)
 	drive(road,Vector2.ZERO,60)
 	check(road.seen and road.answer>.2 and road.out<0.,"wait inside second shelter")
@@ -385,25 +373,37 @@ func witness_motion():
 	check(shadow.at==row.at and sound.audible==1,"no catch-up sound on returning to earshot")
 	shadow.free()
 
-func seams(stage,kind: int):
-	var period=Path.PERIOD[kind]
+func crossing(stage,stage_kind: int,section: int,near_at: float,next: int,far_at: float,expected: Vector3,recycled: int):
 	var positions={}
-	stage.place_bays(kind,0,period-.01,0.)
-	var before=stage.set_root.position
-	for part in stage.cells: positions[part.node]=part.node.position
-	stage.place_bays(kind,1,.01,0.)
+	stage.place_bays(stage_kind,section,near_at,0.)
+	var before=stage.set_root.transform
+	for part in stage.cells: positions[part.node]=part.node.transform
+	stage.place_bays(stage_kind,next,far_at,0.)
 	var moved=0
 	for part in stage.cells:
-		if positions[part.node]!=part.node.position: moved+=1
-	var travel=stage.set_root.position-before
-	var rise=.01*Path.RISE/Path.GOING if kind==Path.STAIR else 0.
-	var expected=Vector3.UP*.02 if kind==Path.LADDER else Vector3(0.,rise,-.02)
-	check(moved==1 and travel.distance_to(expected)<.0001,"one far bay recycled, no jump at the seam")
-	stage.place_bays(kind,0,period-.01,0.)
+		if positions[part.node]!=part.node.transform: moved+=1
+	var travel=stage.set_root.position-before.origin
+	check(moved==recycled and travel.distance_to(expected)<.0001,"only the covered bay moves; no jump at the seam")
+	check(stage.set_root.basis.z.distance_to(before.basis.z)<.003,"continuous heading across both hands")
+	stage.place_bays(stage_kind,section,near_at,0.)
 	var restored=true
 	for part in stage.cells:
-		if positions[part.node]!=part.node.position: restored=false
-	check(restored and stage.set_root.position==before,"backtracking restores the same bays")
+		if positions[part.node]!=part.node.transform: restored=false
+	check(restored and stage.set_root.transform==before,"backtracking restores the same bays")
+
+func seams(stage,kind: int):
+	var period=Path.PERIOD[kind]
+	if kind==Path.ROAD:
+		# The set recycles on the straight, never as the second station
+		# comes into view. Test both alternating turns, including a reverse.
+		var mid=period*.5
+		crossing(stage,kind,0,mid-.01,0,mid+.01,Vector3.FORWARD*.02,1)
+		crossing(stage,kind,0,period-.01,1,.01,Vector3.RIGHT*.02,0)
+		crossing(stage,kind,1,mid-.01,1,mid+.01,Vector3.RIGHT*.02,1)
+		crossing(stage,kind,-1,period-.01,0,.01,Vector3.FORWARD*.02,0)
+	else:
+		var expected=Vector3.UP*.02 if kind==Path.LADDER else Vector3(0.,.01*Path.RISE/Path.GOING,-.02)
+		crossing(stage,kind,0,period-.01,1,.01,expected,1)
 	for section in [-1,-84,83,0]:
 		stage.place_bays(kind,section,0.,0.)
 		var occupied={}
@@ -456,10 +456,10 @@ func guest_reveal(stage,kind: int,c):
 	stage.play(c,row,row,Vector2.ZERO,STEP)
 	if kind==Path.ROAD:
 		stage.play(c,row,row,Vector2.ZERO,.1)
-		var window=stage.bus.position.z
+		var window=stage.set_root.to_local(stage.bus.global_position).z
 		Path.guide(row,9,Path.HELP)
 		stage.play(c,row,row,Vector2.ZERO,STEP)
-		check(stage.bus.position.z>window and row.answer==.55 and row.ending=="beam","rescue during arrival never reverses the bus or boards it")
+		check(stage.set_root.to_local(stage.bus.global_position).z>window and row.answer==.55 and row.ending=="beam","rescue during arrival never reverses the bus or boards it")
 		return
 	var before=stage.shadow.position.z if kind==Path.STAIR else -stage.face.position.y
 	drive(row,Vector2.UP if kind==Path.STAIR else Vector2.ZERO,6,-1.15)
@@ -478,18 +478,20 @@ func render(kind: int,shots: Array,folder: String):
 	seams(stage,kind)
 	var row=Path.begin(1,1,kind,"test",true)
 	for shot in shots:
-		if kind==Path.LADDER: row.up=shot[1]>=0.
-		row.at=shot[1]; row.peak=Path.treads(row.at); row.t=4.+absf(row.at)*.2
-		row.seen=absf(row.at)>[5.,13.9,4.4][kind]
-		row.side=shot[4]; row.answer=shot[5]; row.out=shot[6]
-		if row.out>=0.: row.ending="alone"
-		stage.play(c,row,row,Vector2(shot[2],shot[3]),STEP)
-		if kind==Path.ROAD and row.out>=0.:
-			var relative=stage.bus.global_position-stage.eye.global_position
-			check(stage.bus.visible and absf(relative.z)<1.,"bus stops beside the traveller, not the origin")
-		await process_frame
-		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_image().save_png(folder.path_join(shot[0]+".png"))==OK,"write "+shot[0])
+		check(await photograph(stage,c,row,shot,folder)==OK,"write "+shot[0])
+		if kind!=Path.ROAD: continue
+		if shot[0] in ["arrival","bend","return"]:
+			var index=0 if shot[0]=="arrival" else 1
+			var bay=stage.cells.filter(func(cell): return cell.index==index)
+			check(bay.size()==1,"shelter stays assembled through the bend")
+			if bay.size()!=1: continue
+			var changed=index==1
+			var ad=bay[0].warning if changed else bay[0].ordinary
+			check(bay[0].advert.material_override==ad and bay[0].guest.visible==changed,"umbrella already waiting before the signal changes")
+			check(stage.avenue.lit==row.seen and not stage.bus.visible,"only a solved wait can summon a bus")
+		if row.out>=0.:
+			var relative=stage.set_root.global_basis.inverse()*(stage.bus.global_position-stage.eye.global_position)
+			check(stage.bus.visible and relative.x< -2. and absf(relative.z)<1.,"bus stops beside the traveller, not the origin")
 	guest_reveal(stage,kind,c)
 	if kind==Path.STAIR: coverage(stage)
 	else: stage.queue_free()
@@ -506,10 +508,7 @@ func run():
 		await render(Path.STAIR,[
 			["first",1.,0.,.31,0.,0.,-1.],["stairs",7.61,0.,.31,0.,0.,-1.],
 			["late",13.1,0.,.31,0.,0.,-1.],["back",12.1,PI,-.4,0.,.62,-1.]],folder)
-		await render(Path.ROAD,[
-			["street",14.3,0.,-.02,0.,0.,-1.],["stop",17.,-.87,.03,1.45,0.,-1.],
-			["inside",20.,-.85,-.09,3.05,.16,-1.],["bus",20.,.65,0.,3.15,.66,-1.],
-			["people",20.,1.57,-.02,3.22,1.,.29]],folder)
+		await render(Path.ROAD,ROAD_SHOTS,folder)
 		await render(Path.LADDER,[
 			["ladder",.81,0.,.58,0.,0.,-1.],["grip",5.1,0.,0.,0.,0.,-1.],
 			["below",6.4,0.,-1.21,0.,0.,-1.],["above",-6.4,0.,1.21,0.,0.,-1.]],folder)
