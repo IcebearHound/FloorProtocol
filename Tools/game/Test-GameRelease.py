@@ -44,6 +44,27 @@ class FacilityPlayerTests(unittest.TestCase):
 
 
 class PlayerTimingTests(unittest.TestCase):
+    def test_retire_player_links(self):
+        busy = PermissionError('image still mapped')
+        busy.winerror = 32
+        with contextlib.ExitStack() as stack:
+            folder = player['PlayerDirectory']()
+            stack.callback(folder.cleanup)
+            pause = stack.enter_context(patch('time.sleep'))
+            clean = stack.enter_context(patch.object(tempfile.TemporaryDirectory, 'cleanup'))
+            clean.side_effect = [busy, None]
+            folder.cleanup()
+            self.assertEqual(clean.call_count, 2)
+            pause.assert_called_once()
+            clean.side_effect = PermissionError('denied')
+            with self.assertRaisesRegex(PermissionError, 'denied'):
+                folder.cleanup()
+            self.assertEqual(clean.call_count, 3)
+            clean.side_effect = busy
+            with self.assertRaisesRegex(PermissionError, 'image still mapped'):
+                folder.cleanup()
+            self.assertLess(clean.call_count, 12)
+
     @unittest.skipUnless(os.name == 'nt', 'Windows process memory')
     def test_peer_memory_samples(self):
         # Keep the child alive with stdin; do not look it up again by PID.

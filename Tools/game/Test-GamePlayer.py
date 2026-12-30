@@ -612,6 +612,20 @@ def entry_pair(options, tmp):
     return True
 
 
+class PlayerDirectory(tempfile.TemporaryDirectory):
+    def cleanup(self):
+        # Windows can briefly retain an image section after GetExitCodeProcess
+        # reports success. Retry only that sharing violation, outside the clock.
+        for delay in (0.05, 0.1, 0.2, 0.4, 0.8):
+            try:
+                return super().cleanup()
+            except PermissionError as error:
+                if getattr(error, 'winerror', None) != 32:
+                    raise
+                time.sleep(delay)
+        super().cleanup()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('player', type=Path, help='Unpacked FloorProtocol.exe')
@@ -722,7 +736,7 @@ def main():
         options.output.mkdir(parents=True, exist_ok=False)
     # NTFS hard links stay on the source drive, even when TEMP is elsewhere.
     with ExitStack() as stack:
-        folders = [Path(stack.enter_context(tempfile.TemporaryDirectory(dir=p.parent.parent, prefix='fp-player-check-')))
+        folders = [Path(stack.enter_context(PlayerDirectory(dir=p.parent.parent, prefix='fp-player-check-')))
                    for p in players]
         if options.case == 'entry':
             return 0 if entry_pair(options, folders[0]) else 1
