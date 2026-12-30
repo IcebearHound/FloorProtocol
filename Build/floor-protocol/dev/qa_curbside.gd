@@ -11,6 +11,14 @@ func survey_run(slot: Node3D,contacts: Array,bodies: Array[RID]):
 		return
 	check(strip.is_visible_in_tree() and strip.mesh.get_surface_count()==1 and strip.visibility_range_end<=55.
 		and strip.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"one ranged pull-in without shadow geometry "+str(slot.name))
+	if slot.name in [&"FEATURE-2",&"FEATURE-6"]:
+		var coat=strip.material_override as ShaderMaterial
+		check(coat and coat.shader==preload("res://shaders/curbside_meadow.gdshader")
+			and not coat.get_shader_parameter("tree_edge"),"meadow follows the wheel line "+str(slot.name))
+	if slot.name==&"FEATURE-2":
+		var verge=slot.get_node_or_null("BackCourtVerge") as MeshInstance3D
+		check(verge and verge.mesh.get_surface_count()==2 and verge.visibility_range_end<=27.
+			and verge.get_child_count()==0 and verge.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"one short-range verge shared by both cars")
 	var triangles=TriangleMesh.new()
 	triangles.create_from_faces(strip.mesh.get_faces())
 	var data=strip.mesh.surface_get_arrays(0)
@@ -59,6 +67,11 @@ func standing_view(at: Vector3,focus: Vector3,tag: String):
 		return
 	await photograph(hit.position-c.ORIGIN+Vector3.UP*1.64,focus,tag)
 
+func grass_views():
+	await standing_view(Vector3(74.34,-.16,-82.18),Vector3(81.43,.36,-83.46),"park2-west")
+	await standing_view(Vector3(90.94,-.16,-82.78),Vector3(83.63,.35,-85.31),"park6-turn")
+	await standing_view(Vector3(91.02,-.16,-73.52),Vector3(90.86,.18,-81.56),"park6-lane")
+
 func run():
 	if DisplayServer.get_name()=="headless": quit(2); return
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -82,7 +95,9 @@ func run():
 	c.ui.hide(); game.hud.hide(); p.avatar.hide()
 	var geometry={}; var paints={}; var expected={}; var fittings={}
 	var fleet=preload("res://scripts/campaign/parked_saloons.gd")
+	var grass_only=OS.get_cmdline_user_args().has("--grass-parking-only")
 	for i in 6:
+		if grass_only and i not in [1,5]: continue
 		var slot=c.map.get_node("Decoration/FEATURE-"+str(i+1))
 		var shape=slot.get_node_or_null("Saloon")
 		var trim=slot.get_node_or_null("Hardware")
@@ -137,6 +152,10 @@ func run():
 			check(grounded,"actual tyre reaches surveyed ground "+str(i)+"/"+str(toe))
 		if i>0: survey_run(slot,contacts,bodies)
 		await inspect_vehicle(slot,Vector3(-2.32,.86,-2.91),Vector3(0,.46,-.21),"park"+str(i+1))
+	if grass_only:
+		await grass_views()
+		await finish()
+		return
 	check(geometry.size()==expected.size() and fittings.size()==expected.size() and paints.size()==6,"one shared shell and contact mesh per fitted model, six finishes")
 	var depot=c.map.get_node("Buildings/B07")
 	var utility=not fleet.Stock.Cars.path_for("bwchoogland").is_empty()
@@ -162,15 +181,16 @@ func run():
 	await inspect_vehicle(first,Vector3(3.17,.91,.04),Vector3(0,.64,.04),"profile")
 	await inspect_vehicle(third,Vector3(-2.12,1.68,-4.11),Vector3(0,.68,-.13),"departure")
 	await inspect_vehicle(third,Vector3(-1.43,.87,1.49),Vector3(-.7,.37,1.19),"rubber")
-	await standing_view(Vector3(74.34,-.16,-82.18),Vector3(81.43,.36,-83.46),"park2-west")
-	await standing_view(Vector3(90.94,-.16,-82.78),Vector3(83.63,.35,-85.31),"park6-turn")
-	await standing_view(Vector3(91.02,-.16,-73.52),Vector3(90.86,.18,-81.56),"park6-lane")
+	await grass_views()
 	await standing_view(Vector3(-40.64,.155,36.62),Vector3(-43.18,.46,31.04),"park3-yard")
 	await standing_view(Vector3(90.12,0,65.15),Vector3(95.02,.38,67.09),"park4-plaza")
 	await standing_view(Vector3(-93.72,0,41.45),Vector3(-88.96,.28,37.84),"park5-apron")
 	c.State.FiveDay.enter(c.model,"D1-05")
 	c.public=c.model.public_view(); c.update_stage()
 	await inspect_vehicle(first,Vector3(3.11,1.68,4.3),Vector3(0,.81,.18),"dusklight")
+	await finish()
+
+func finish():
 	print("CURB ",checks.size()," failures=",failures.size())
 	game.return_menu(); await game.campaign_loading.drain_requests()
 	await draw(); view.queue_free(); await process_frame; await process_frame

@@ -5,6 +5,7 @@ const Street=preload("res://scripts/campaign/street_visibility.gd")
 const LIFT=.0013 # above the grade, below the 3 and 5 mm contact shadows
 const HALF=1.44
 var coat=ShaderMaterial.new()
+var meadow=ShaderMaterial.new()
 var strip: SurfaceTool
 var gauge: Vector2
 var bay: int
@@ -16,14 +17,17 @@ func _init():
 	coat.set_shader_parameter("earth",preload("res://assets/threshold_lane/loam.png"))
 	coat.set_shader_parameter("straw",preload("res://assets/threshold_lane/couchgrass.png"))
 	coat.render_priority=-2
+	meadow.shader=preload("res://shaders/curbside_meadow.gdshader")
+	for key in ["earth","straw"]: meadow.set_shader_parameter(key,coat.get_shader_parameter(key))
+	meadow.render_priority=coat.render_priority
 
-func station(at: Vector2,across: Vector2,run: float,pressure: float,grass: float,rise:=0.):
+func station(at: Vector2,across: Vector2,run: float,pressure: float,grass: float,rise:=0.,bend:=0.):
 	for side in [-1.,1.]:
 		var p=at+across*HALF*side
 		strip.set_normal(Vector3.UP)
 		strip.set_uv(Vector2(HALF*side,run))
 		strip.set_uv2(gauge)
-		strip.set_color(Color(pressure,grass,1. if bay==3 else 0.,bay*.137))
+		strip.set_color(Color(pressure,grass,1. if bay==3 else bend,bay*.137))
 		strip.add_vertex(Vector3(p.x,rise+LIFT,p.y))
 	if count:
 		for i in [-2,-1,1,-2,1,0]: strip.add_index(count+i)
@@ -45,7 +49,7 @@ func behind_tower(feet: Vector3):
 	for j in range(10,-1,-1):
 		var a=j*PI/20.
 		var axis=Vector2(cos(a),-sin(a))
-		station(Vector2(-radius,turn)+radius*axis,axis,turn-radius*a,.81,.88)
+		station(Vector2(-radius,turn)+radius*axis,axis,turn-radius*a,.81,.88,0.,sin(2.*a))
 	line(-.37,.96,.94)
 	line(feet.z,.99,1.)
 	line(2.04,.68,.83)
@@ -63,7 +67,7 @@ func back_lane(origin: Vector3):
 	for j in 13:
 		var a=j*PI/24.
 		var axis=Vector2(cos(a),sin(a))
-		station(Vector2(-radius,start)+radius*axis,axis,start+radius*a,.83,.79)
+		station(Vector2(-radius,start)+radius*axis,axis,start+radius*a,.83,.79,0.,sin(2.*a))
 	# Follow the exact grade break in StreetGrades/BlockCourts. Leave
 	# the raised public walk untouched; only dust carries onto the ramp.
 	for z in [-78.,-72.,-65.,-61.64,-60.13,-59.05]:
@@ -115,9 +119,62 @@ func fit(slot: Node3D,number: int,origin: Vector3,feet: Vector3,layer: int):
 	patch.name="WheelRun"
 	patch.layers=layer
 	patch.mesh=strip.commit()
-	patch.material_override=coat
+	patch.material_override=meadow if number in [2,6] else coat
 	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	patch.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	patch.set_meta(&"optical_only",true)
 	Street.detail(patch,55. if number==6 else 42.)
 	slot.add_child(patch)
+	if number==2: verge(slot,origin,layer)
+
+# A single mesh for the sheltered T05 wall and the skirts of the two
+# existing tree wells between 2 and 6. Only on level ground outside the
+# door swings and the sweep of both turns. X, Z, diameter, bearing.
+const POCKETS=[
+	Vector4(76.45,-79.48,1.04,.7), Vector4(78.06,-79.29,.78,-1.6),
+	Vector4(83.36,-81.57,.83,2.4), Vector4(84.84,-82.13,.97,-.27),
+	Vector4(87.41,-81.65,.81,-2.1), Vector4(88.33,-82.33,.77,1.25),
+	Vector4(89.23,-81.35,.66,-.55), Vector4(89.53,-79.47,.64,2.65)
+]
+
+func verge(slot: Node3D,origin: Vector3,layer: int):
+	var litter=meadow.duplicate()
+	litter.set_shader_parameter("windfall",preload("res://assets/forecourt/sophora.png"))
+	litter.set_shader_parameter("tree_edge",true)
+	var scatter=SurfaceTool.new()
+	scatter.begin(Mesh.PRIMITIVE_TRIANGLES)
+	scatter.set_material(litter)
+	var bases=[]
+	for spot in POCKETS:
+		var base=Vector3(spot.x-origin.x,0.,spot.y-origin.z)
+		bases.append(base)
+		for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+			var d=(uv-Vector2(.5,.5)).rotated(spot.w)*spot.z
+			scatter.set_uv(uv)
+			scatter.set_normal(Vector3.UP)
+			scatter.add_vertex(base+Vector3(d.x,.002,d.y))
+	var mesh=scatter.commit()
+	# Share a single street tuft across the pockets, including its wind
+	# response. Distribute complete blades, not eight duplicate rings.
+	var tuft=preload("res://scripts/campaign/avenue_fittings.gd").new().tuft(1)
+	var source=tuft.surface_get_arrays(0)
+	var points=source[Mesh.ARRAY_VERTEX]
+	var blades=SurfaceTool.new()
+	blades.begin(Mesh.PRIMITIVE_TRIANGLES)
+	blades.set_material(tuft.surface_get_material(0))
+	for i in range(0,points.size(),3):
+		var k=i%bases.size()
+		for j in range(i,i+3):
+			blades.set_normal(source[Mesh.ARRAY_NORMAL][j])
+			blades.set_uv(source[Mesh.ARRAY_TEX_UV][j]*Vector2(1.,.74))
+			blades.add_vertex(bases[k]+points[j]*Vector3(.42*POCKETS[k].z,.69,.31))
+	blades.commit(mesh)
+	var part=MeshInstance3D.new()
+	part.name="BackCourtVerge"
+	part.mesh=mesh
+	part.layers=layer
+	part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	part.set_meta(&"optical_only",true)
+	Street.detail(part,27.)
+	slot.add_child(part)
