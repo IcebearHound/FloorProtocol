@@ -182,7 +182,6 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 	var chest=-1
 	var reply=0.
 	var jolt=0.
-	var intercom=false
 	var fitted=false
 
 	func attach(avatar,station):
@@ -221,15 +220,14 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 					i=rest[0]
 
 	func read(audio):
-		reply=0.; jolt=0.; intercom=false
+		reply=0.; jolt=0.
 		if not audio or not is_instance_valid(audio.current_voice): return
 		var voice=audio.current_voice
 		if not voice.active or not voice.player.playing: return
 		var t=voice.player.get_playback_position()
 		match audio.current.get("source_key",""):
 			"fuel_staff": reply=smoothstep(.05,.27,t)*(1.-smoothstep(.31,.65,t))
-			"fuel_intercom","fuel_inspection":
-				intercom=audio.current.source_key=="fuel_intercom"
+			"fuel_inspection":
 				jolt=smoothstep(.04,.20,t)*(1.-smoothstep(.29,.75,t))
 
 	func wrist(side: String,pose: Transform3D,curl: float):
@@ -263,8 +261,8 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 		orient(spine,Basis(axes.x,lean)*world_pose(spine).basis.orthonormalized())
 		orient(chest,Basis(axes.x,lean*.14)*world_pose(chest).basis.orthonormalized())
 		# The authoritative body still turns towards bay three. The eyes
-		# break first on the actual shout, then drop to the dead intercom.
-		var pitch=.07+.066*reply+(.17 if intercom else -.14)*jolt-.13*out+.25*throw_switch
+		# break first on the actual shout and settle back on the customer.
+		var pitch=.07+.066*reply-.14*jolt-.13*out+.25*throw_switch
 		var glance=Basis.from_euler(Vector3(pitch,.17*jolt+.08*turn,-.082*turn))
 		orient(head,axes*glance*axes.inverse()*face)
 		hand_error=0.

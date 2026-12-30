@@ -3,6 +3,16 @@ extends RefCounted
 ## between trial and receipt. Never assign a private call by text alone.
 const DIRECTORY="res://assets/after_hours/"
 const TAKES={
+	"加油站店长":{
+		"哎！醒醒！看我这儿！":["bay00.wav",1.6],
+		"下午一点，有个开出租的来补胎，是喊过这么一声。":["bay02.wav",4.08],
+		"可那都过去一个钟头了。他一直在那儿喝茶呢。":["bay03.wav",3.6],
+		"我敲了半天玻璃，你都没理我。":["bay04.wav",2.48],
+		"刚才喊「来个人」的……是你啊。":["bay05.wav",2.835]
+	},
+	"玩家":{
+		"店长，刚才有人喊「这儿漏了，来个人」。人呢？":["bay01.wav",3.76]
+	},
 	"许店长":{
 		"电池装好了，你按一下。":["shop01.wav",2.16504],
 		"别照我眼睛。对，就这个。":["shop02.wav",2.17],

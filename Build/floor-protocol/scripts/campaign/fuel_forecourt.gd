@@ -19,7 +19,6 @@ var handle: Node3D
 var lip: Node3D
 var mast: OmniLight3D
 var warning: StandardMaterial3D
-var receive: StandardMaterial3D
 var casters: AudioStreamPlayer3D
 var mesh_motor: AudioStreamPlayer3D
 var last_position=Vector3.INF
@@ -59,25 +58,14 @@ func setup(fuel):
 	life.fit(yard)
 	yard.add_child(clock); clock.setup(self)
 	yard.add_child(dispatch); dispatch.setup(self)
-	assemble_station(fuel.radio.position)
+	assemble_station(fuel.Space.point(fuel.c,"B02",Vector3(-110.8,1.11,15.826)))
 	bogie.fit(fuel.cart.get_child(1),"fuel")
 	assemble_cart()
 	assemble_gate(fuel.GATE_AT)
 	assemble_bay(fuel.GATE_AT+Vector3(0,0,Sheet.BAY.z-Sheet.GATE.z))
 
 func assemble_station(at: Vector3):
-	var dock=mount(self,at)
-	var fixed=Iron.new()
-	fixed.open_circuit()
-	fixed.attach(dock,"OpenCircuit")
-	print_on(dock,Vector3(.066,.392,-.107),"03    补胎对讲",.063)
-	receive=lens(dock,Vector3(.352,.394,-.086),.022,.012,GOLD,true)
-	# The unplugged power indicator must stay dark, even during the cry.
-	receive.emission_energy_multiplier=0.
-	receive.albedo_color=Color("302e28")
-	light(dock,Vector3(.03,.46,.64),Color("f7e2c5"),.48,1.42)
-	# Ticket slot and collection shelf on the outside of the glass.
-	var sill=mount(dock,Vector3(-1.27,-.355,-.06))
+	var sill=mount(self,at)
 	plate(sill,Vector3.ZERO,Vector3(1.04,.135,.14),Livery.OXIDE)
 	plate(sill,Vector3(-.28,0,.076),Vector3(.392,.101,.02),INK)
 	plate(sill,Vector3(-.28,0,.09),Vector3(.33,.023,.015),TRIM)
@@ -88,14 +76,14 @@ func assemble_cart():
 	crate=mount(self,Vector3.ZERO)
 	var hardware=Iron.new()
 	hardware.crate()
-	hardware.attach(crate,"ReturnsChest")
+	hardware.attach(crate,"StandbyBattery")
 	cart_grip=mount(crate,Vector3(.095,.85,.283))
-	print_on(crate,Vector3(0,.622,-.013),"回收待充",.078,INK).rotation.x=-PI/2
-	plate(crate,Vector3(0,.352,.256),Vector3(.333,.148,.019),INK)
-	print_on(crate,Vector3(0,.352,.268),"回 收",.092,GOLD)
+	print_on(crate,Vector3(0,.622,-.013),"备用蓄电池",.069,INK).rotation.x=-PI/2
+	plate(crate,Vector3(0,.352,.256),Vector3(.43,.148,.019),INK)
+	print_on(crate,Vector3(0,.352,.268),"备用蓄电池",.067,GOLD)
 	var tag=mount(crate,Vector3(0,.352,-.245),PI)
 	plate(tag,Vector3.ZERO,Vector3(.392,.188,.01),Livery.WHITE)
-	print_on(tag,Vector3(0,.032,.008),"旧电源回收",.066,Livery.SHADE)
+	print_on(tag,Vector3(0,.032,.008),"备用蓄电池",.066,Livery.SHADE)
 	print_on(tag,Vector3(0,-.046,.008),"推把在背面",.051,Livery.OXIDE)
 	light(crate,Vector3(.02,1.64,.57),Color("fae3c6"),1.05,2.7)
 	casters=emitter(crate,Vector3(0,.16,.24),"casters",-19.)

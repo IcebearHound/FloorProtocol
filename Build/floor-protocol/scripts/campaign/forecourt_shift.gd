@@ -4,13 +4,18 @@ extends RefCounted
 const CART=Vector3(-110,.01,28.8)
 const DOCK=Vector3(-110,.01,17.7)
 const REGISTER=Vector3(-110.8,.14,16.82)
-const RADIO=Vector3(-109.25,.14,16.82)
-const LOOKOUT=Vector3(-112,.14,16.96)
+const VERGE=Vector3(-105.5,.01,19.38)
 const GATE=Vector3(-102,.1,22)
-# The figure can walk past the passenger side. Sight is to their face,
-# not the buried centre of the chassis; the voice comes from the same aisle.
+# Timings are in replicated event seconds, first from the glance, then
+# from the first footfall close to the suspended taxi.
+const CROSS=.39
+const ARRIVED=1.36
+const CALL_OUT=9.65
+const BACK=10.62
+const AWAKE=11.64
+const WAKE_LINE="哎！醒醒！看我这儿！"
 const BAY=Vector3(-101.06,1.57,19.4)
-const DRIVER=3  # The driver at the table and his earlier self in the yard.
+const DRIVER=3  # Waiting under the striped awning.
 const CLAIM="five_fuel_owner"
 const PLATE="槐A·57216"
 const SWITCH_TIME=.85
@@ -78,7 +83,38 @@ static func precleared(f: Dictionary) -> bool:
 	return f.done.has("isolate") or f.done.has("power") or float(f.get("world",{}).get("fuel",{}).get("gate",0.))>0.
 
 static func calling(f: Dictionary) -> bool:
-	return f.get("event","")=="D2-03" and f.done.has("tag") and f.done.has("empty") and not f.done.has("rollcall") and not precleared(f)
+	return f.get("event","")=="D2-03" and f.done.has("manager") and not f.done.has("rollcall") and not precleared(f)
+
+# An older checkpoint may already have the cards out or the gate down.
+# Retire only the superseded clues. Never revoke a clearance or a receipt.
+static func restore_story(f: Dictionary):
+	var state=f.world.get("fuel",{})
+	if f.event!="D2-03" or state.get("road_version",false): return
+	f.done.erase("tag")
+	state.erase("echo_started")
+	if f.done.has("rollcall") or precleared(f) or not checked(f).is_empty() or state.has("echo_at"):
+		f.done["empty"]=true
+		f.done["manager"]=true
+	else:
+		f.done.erase("empty")
+	state["road_version"]=true
+	f.world.get("actors",{}).erase("fuel_shadow")
+
+static func valid_road(f: Dictionary) -> bool:
+	var state=f.get("world",{}).get("fuel",{})
+	if not state is Dictionary: return false
+	if not state.has("road"): return true
+	var road=state.road
+	if not road is Dictionary or f.event!="D2-03" or not f.done.has("cart") or f.done.has("empty"): return false
+	for key in ["opened","wave"]:
+		var time=road.get(key)
+		if not (time is float or time is int) or not is_finite(time) or time>f.event_seconds: return false
+	if road.opened<0 or not road.get("called") is bool: return false
+	if not road.get("witnesses",[]) is Array: return false
+	for id in road.get("witnesses",[]):
+		if not id is int or id<=0: return false
+	if road.wave==-1: return not road.called
+	return road.wave-road.opened>=ARRIVED-.001 and (not road.called or f.event_seconds-road.wave>=CALL_OUT-.001)
 
 static func first_contact(f: Dictionary) -> String:
 	if not checked(f).is_empty(): return CLOCK_FACE
@@ -145,7 +181,7 @@ static func around(start: Vector3,goal: Vector3,box: AABB,corners: Array) -> Arr
 	return bends
 
 static func trolley_turns(start: Vector3,goal: Vector3,cart: Vector3) -> Array:
-	# From the intercom to 01 the diagonal clips the docked trolley. The
+	# From the bay to the clerk the diagonal clips the docked trolley. The
 	# north pair of turns lies on the clear strip along the shop sill.
 	var bounds=AABB(cart-Vector3(.69,1,.69),Vector3(1.38,3.,1.38))
 	if bounds.intersects_segment(start,goal)==null: return []

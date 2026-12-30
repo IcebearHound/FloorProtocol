@@ -127,15 +127,15 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("load"): return "「帆布我等机器停了再取。」\n机器太响，我说得格外慢。"
 		"D2-03":
 			if facts.has("five_crew_return"):
-				if world.get("fuel",{}).has("claim_at"): return "「是我喊的。可那是一点半啊。」\n他碰翻了茶杯。墙上的钟正好两点。"
+				if world.get("fuel",{}).has("claim_at"): return "「是我喊的。可那是下午一点啊。」\n他碰翻了茶杯。墙上的钟正好两点。"
 				if Rules.Forecourt.counted(f): return "两张卡。两枚红章。十三点四十。\n签退钟的分针已经走到十二了。"
 				return "回执上印着十三点四十，两人签退。\n我看了眼手机。两点整。"
 			if facts.has("five_line_101") and "D1-03" in f.get("history",[]): return "我按了 101。\n昨天我家门外的声音，从油岛里传出来了。"
-			if d.has("empty") and d.has("tag"): return "那人已经走远了。旧对讲器还在喊。\n插头就垂在我眼前。"
-			if d.has("empty"): return "他出了围栏。那一声却没跟他走，\n倒像是一直在我右手边。"
-			if d.has("tag"): return "我想把音量拧大一点。\n顺着电线一看，插头就在窗外晃。"
-			if d.has("cart"): return "他一喊，我脚都迈出去了。\n值班员隔着玻璃也在找他。"
-			if d.has("register"): return "值班员指了指雨棚下的旧电源。\n又特意嘱咐我，价牌屏上的数不对。"
+			if d.has("manager"): return "一点钟，是司机在喊。\n两点钟，店长说他看着我的嘴。"
+			if d.has("empty"): return "公路没了。店长隔着玻璃看我。\n他敲的最后一下，我听见了。"
+			if world.get("fuel",{}).has("road"): return "轮胎朝着天。雨水从我鞋尖往上落。\n路的尽头还有路。"
+			if d.has("cart"): return "黄把手还没松，三号位就有人喊：\n「这儿漏了！来个人！」"
+			if d.has("register"): return "店长指了指雨棚下的备用蓄电池。\n又特意嘱咐我，价牌屏上的数不对。"
 		"D2-04":
 			if d.has("seventh"): return "我欠了欠身，算是还她一礼。\n再抬头，腕子上系了根红绸。"
 			if d.has("escape"): return END[id]

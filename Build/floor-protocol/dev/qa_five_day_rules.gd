@@ -49,20 +49,37 @@ func task_receipts():
 	for key in ["alarm","list","list","log","log","alarm"]: m.act("morning",key,who)
 	check(receipts.size()==3 and m.data.stage=="facility","only first copies and successful alarm count")
 
+func wake_on_road(m) -> Dictionary:
+	var f=m.data.five_day
+	var t=f.event_seconds
+	if not f.world.has("fuel"): f.world.fuel={"gate":0.}
+	f.world.fuel.road_version=true
+	f.world.fuel.road={"opened":t,"wave":-1.,"called":false}
+	check(Rules.settle_road(m).is_empty(),"no return without someone approaching")
+	f.world.fuel.road.wave=t+Rules.Forecourt.ARRIVED+.3
+	f.event_seconds=f.world.fuel.road.wave+Rules.Forecourt.CALL_OUT
+	check(Rules.settle_road(m).is_empty(),"no wake from an elapsed timer alone")
+	f.world.fuel.road.called=true
+	check(Rules.Forecourt.valid_road(m.normalize_json(JSON.parse_string(JSON.stringify(m.data))).five_day),"restore the real, called road")
+	check(Rules.settle_road(m).is_empty(),"the clerk speaks before we reappear")
+	f.event_seconds+=Rules.Forecourt.AWAKE-Rules.Forecourt.CALL_OUT+.01
+	return Rules.settle_road(m)
+
 func inspection_clearance():
-	for first in ["tag","empty"]:
+	for first in ["17","24"]:
 		var m=fresh(); Rules.enter(m,"D2-03")
 		var f=m.data.five_day
 		var desk=Rules.find_task(m.data,"rollcall")
 		var gate=Rules.find_task(m.data,"isolate")
 		var contact=context(desk)
-		for step in ["register","cart",first]:
-			if step==first:
-				check(Rules.primary(Rules.available_rows(m.data)).id=="empty","the voice, not the plug, is the first lead")
-			check(execute(m,step).ok,"D2-03 first observation "+first+": "+step)
-		check(not Rules.available(m.data,desk) and not Rules.available(m.data,gate),"one observation does not clear the lane")
-		check(execute(m,"tag" if first=="empty" else "empty").ok,"both observation orders work")
-		check(f.messages.filter(func(msg):return msg.get("message_id","")=="D2-03/check_crew").size()==1,"one work order after both clues")
+		for step in ["register","cart"]:
+			check(execute(m,step).ok,"D2-03 arriving: "+step)
+		check(Rules.primary(Rules.available_rows(m.data)).id=="empty" and Rules.find_task(m.data,"tag").is_empty(),"only look towards bay three")
+		check(not execute(m,"empty").ok and not execute(m,"manager").ok,"neither a forged gaze nor an early question can skip the wave")
+		check(wake_on_road(m).get("ok",false) and Rules.settle_road(m).is_empty(),"one shared awakening")
+		check(not Rules.available(m.data,desk) and not Rules.available(m.data,gate),"ask at the glass first")
+		check(execute(m,"manager").ok and not execute(m,"manager").ok,"the household asks once")
+		check(f.messages.filter(func(msg):return msg.get("message_id","")=="D2-03/check_crew").size()==1,"one work order after speaking to the clerk")
 		check(Rules.available(m.data,desk) and not Rules.start_hold(m,"D2-03","isolate",context(gate)).ok,"desk before shutter")
 		check(not Rules.act(m,"D2-03","rollcall",contact).ok,"paper is not a button")
 		contact.extension=Rules.Forecourt.DECOY
@@ -79,7 +96,7 @@ func inspection_clearance():
 		m.data=saved.duplicate(true); f=m.data.five_day
 		var reader=context(desk,2); reader.station="fuel_clock"
 		reader.online=[1,2]
-		var badge="17" if first=="tag" else "24"
+		var badge=first
 		f.world.fuel={"gate":0.,"checked":{}}
 		f.world.fuel.checked[badge]=7.4
 		m.data=m.normalize_json(JSON.parse_string(JSON.stringify(m.data)))
@@ -110,6 +127,9 @@ func inspection_clearance():
 		# order. Resume actual travel without fabricating the new evidence.
 		m.data=saved; f=m.data.five_day
 		f.world.fuel={"gate":.37}
+		f.done.erase("manager"); f.done.tag=true
+		Rules.Forecourt.restore_story(f)
+		check(f.done.has("manager") and not f.done.has("tag") and f.world.fuel.gate==.37,"no replay or moved grid on a legacy clearance")
 		check(not Rules.available(m.data,desk) and Rules.available(m.data,gate),"legacy gate resumes in mid-stroke")
 		for step in ["isolate","power","charge"]: check(execute(m,step).ok,"legacy closeout "+step)
 		check(f.event=="D2-04" and not m.has_fact("five_crew_return"),"no invented receipt after a legacy handoff")
@@ -263,12 +283,13 @@ func golden_path(branch: String,count: int):
 			check(not Rules.act(m,event,chosen.id,who).ok,"two of three leaving is not safe")
 			world.actors.group_c.phase="left"
 		receipts.clear()
-		var result=Rules.act(m,event,chosen.id,who)
+		var automatic=event=="D2-03" and chosen.id=="empty"
+		var result=wake_on_road(m) if automatic else Rules.act(m,event,chosen.id,who)
 		var path=event+"/"+chosen.id
 		if path in Rules.UNSAFE_CHOICES:
 			check(receipts.is_empty(),"unsafe choice never earns a success cue: "+path)
 		else:
-			check(receipts.size()==1 and receipts[0][1]==who.id and not receipts[0][0].is_empty(),"one credited completion: "+path)
+			check(receipts.size()==1 and receipts[0][1]==(0 if automatic else who.id) and not receipts[0][0].is_empty(),"one credited completion: "+path)
 		check(result.ok,"path "+branch+" n="+str(count)+" "+event+"/"+chosen.id+" "+result.text)
 		if not result.ok: break
 		var pending=str(m.data.five_day.event) in ["D1-01","D2-01","D3-01","D4-01"]

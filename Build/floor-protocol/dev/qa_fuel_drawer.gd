@@ -214,11 +214,11 @@ func exercise(detail: bool):
 	await snap("register")
 	channel.current.source_key="fuel_inspection"
 	for i in 26: await step(.32+i*.02,minf(1.23,.072*i),i*.02)
-	check(rack.duty.jolt>.2 and not rack.duty.intercom and rack.duty.reply==0.,"call from the inspection bay")
+	check(rack.duty.jolt>.2 and rack.duty.reply==0.,"call from the inspection bay")
 	await snap("call")
-	channel.current.source_key="fuel_intercom"
+	channel.current.source_key="fuel_staff"
 	for i in 13: await step(.84+i*.02,maxf(.67,1.23-i*.072),i*.02)
-	check(rack.duty.jolt>.95 and rack.duty.intercom and is_equal_approx(rack.pan.position.z,Drawer.HOME),"dead intercom; do not offer early")
+	check(rack.duty.reply>.9 and rack.duty.jolt==0. and is_equal_approx(rack.pan.position.z,Drawer.HOME),"clerk calls us back without offering the power kit early")
 	channel.current_voice.player.playing=false
 	f.done.isolate=true
 	player.position.z=7.

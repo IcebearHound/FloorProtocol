@@ -356,9 +356,14 @@ func clamp_center():
 	center=center.clamp(Vector2(atlas.bounds[0],atlas.bounds[1]),Vector2(atlas.bounds[0]+atlas.bounds[2],atlas.bounds[1]+atlas.bounds[3]))
 func reset_view():
 	zoom=1; center=sheet_bounds.get_center(); persist()
+func chart_position(p) -> Vector3:
+	var at=p.global_position
+	if chapter.five_day.enabled(): at=chapter.five_day.fuel.passage.street(at)
+	return chapter.map.to_local(at)
+
 func locate():
 	layer=-1
-	var at=chapter.map.to_local(chapter.game.local_player.global_position)
+	var at=chart_position(chapter.game.local_player)
 	center=Vector2(at.x,at.z); zoom=maxf(zoom,3)
 	persist(); refresh_readback()
 
@@ -381,7 +386,7 @@ func fuel_visit() -> bool:
 
 func frame_route():
 	fit_on_open=false
-	var origin=chapter.map.to_local(chapter.game.local_player.global_position)
+	var origin=chart_position(chapter.game.local_player)
 	var bounds=Rect2(Vector2(origin.x,origin.z),Vector2.ZERO)
 	if not stop_points.is_empty() and not chapter.public.five_day.done.has("map"):
 		layer=0
@@ -529,7 +534,7 @@ func _draw():
 	stop_marks.clear()
 	Print.draw_ground(self,lower,factor(),screen_point(Vector2.ZERO),street_blocks)
 	var me=chapter.game.local_player
-	var local=chapter.map.to_local(me.global_position)
+	var local=chart_position(me)
 	var here=screen_point(Vector2(local.x,local.z))
 	var look=chapter.map.global_basis.inverse()*(-me.global_basis.z)
 	var ahead=Vector2(look.x,look.z).normalized()
@@ -581,7 +586,7 @@ func _draw():
 		badge(screen_point(Vector2(at.x,at.z)),"pin","我的标点" if own else str(pin.get("name","队友"))+" 标点",true,12,Color("156a7b"))
 	for id in chapter.game.players:
 		var p=chapter.game.players[id]
-		var at=chapter.map.to_local(p.global_position)
+		var at=chart_position(p)
 		var label="你" if p==me else str(chapter.game.roster.get(id,{}).get("name","队友"))
 		if (at.y<-.5)!=lower: label+=" · "+("地下" if at.y<-.5 else "地面")
 		if p==me:

@@ -646,6 +646,14 @@ func rehouse_player(id: int,pos: Vector3):
 	if id!=1 and not game.practice: _housing_pose.rpc_id(id,pos)
 
 @rpc("authority","call_remote","reliable")
+func _forecourt_step(epoch: int,revision: int,at: Vector3):
+	if not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
+	var p=game.local_player
+	if revision<=p.trail_revision: return
+	five_day.fuel.passage.place(self,p,revision,at)
+	send_pose(p)
+
+@rpc("authority","call_remote","reliable")
 func _seventh_step(epoch: int,revision: int,entering: bool):
 	if not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
 	var p=game.local_player
@@ -686,6 +694,7 @@ func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	# The room can vanish while someone is offline. Resume at its threshold
 	# with their last reply intact, even if the household has moved on.
 	if five_day.enabled() and five_day.seventh.inside(saved_position): saved_position=five_day.seventh.landing()
+	if five_day.enabled(): saved_position=five_day.fuel.passage.saved_position(self,p,saved_position)
 	model.data.members[member_tokens[id]]={"identity":game.roster[id].duplicate(true),"stage":public.stage,"position":[saved_position.x,saved_position.y,saved_position.z],"outfit":p.home_outfit,"layout_revision":Layout.REVISION if Layout.active(self) else ""}
 	if access.riders.has(id): model.data.members[member_tokens[id]]["access_landing"]=true
 	model.data.members[member_tokens[id]]["personal_inventory"]=p.inventory.snapshot()
@@ -828,7 +837,7 @@ func in_conversation() -> bool:
 	return not actions.talking.is_empty() or not dialogue_audio.current.is_empty() or not dialogue_audio.pending.is_empty()
 
 func scene_has_floor() -> bool:
-	return in_conversation() or StoryFocus.foreground_scene(public) or (State.FiveDay.active(public) and five_day.seventh.in_scene())
+	return in_conversation() or StoryFocus.foreground_scene(public) or (State.FiveDay.active(public) and (five_day.seventh.in_scene() or public.five_day.get("world",{}).get("fuel",{}).has("road")))
 
 func refresh_objective_hud(delta: float=0.0):
 	var home_story=State.FiveDay.active(public)
@@ -849,6 +858,11 @@ func refresh_objective_hud(delta: float=0.0):
 	# the route back to the very handle the player needs to flee.
 	var marked=home_story and is_instance_valid(game.local_player) and five_day.Hunt.replaces_objective(public,game.local_player.peer_id)
 	objective_hud.visible=not marked and camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.showing_clock() and not (home_story and is_instance_valid(game.local_player) and five_day.pizza.seated(game.local_player.peer_id)) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	# Let the first view and the expanding procession play without a quest
+	# banner. Only restore walking help if nobody has approached for a while.
+	if home_story and public.five_day.event=="D2-03":
+		var road=public.five_day.world.get("fuel",{}).get("road",{})
+		if not road.is_empty() and (road.wave>=0. or public.five_day.event_seconds-road.opened<6.): objective_hud.hide()
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
@@ -2216,11 +2230,10 @@ func query_aim() -> String:
 	# Looking down into the loaded tote must not offer to close the door
 	# behind the player. Direct door hits still operate the real leaf.
 	if looking_into_carrier(camera) and public.five_day.done.has("place"): return ""
-	# When looking across the forecourt the door is behind the camera.
-	# Its side-pull assist must not steal the inspection. Direct hits above
-	# still operate the real door.
-	if five_day.enabled() and public.five_day.event=="D2-03" and public.five_day.done.has("cart") and not public.five_day.done.has("isolate") and five_day.fuel.observing_empty(p.peer_id):
-		return "" if public.five_day.done.has("empty") else "five_fuel_window"
+	# The cry has no interaction volume. Don't offer a door pull from
+	# behind the camera while turning towards the taxi.
+	if five_day.enabled() and public.five_day.event=="D2-03" and public.five_day.done.has("cart") and not public.five_day.done.has("empty"):
+		if five_day.fuel.passage.inside(p.position) or five_day.fuel.passage.sees_bay(self,p): return ""
 	return assisted_aim(p,q.from,-camera.global_basis.z,hit,Reach.RANGE)
 
 func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,physical_only:=false) -> String:
@@ -3412,7 +3425,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if pose.size()>23 and (not p.local or rides.riders.has(id)) and p.trail_revision<pose[23]:
 			p.trail_revision=pose[23]
 			p.remote_walk.reset()
-			if not p.local and five_day.enabled() and five_day.seventh.inside(p.position)!=five_day.seventh.inside(pose[0]):
+			if not p.local and five_day.enabled() and (five_day.seventh.inside(p.position)!=five_day.seventh.inside(pose[0]) or five_day.fuel.passage.inside(p.position)!=five_day.fuel.passage.inside(pose[0])):
 				p.position=pose[0]; p.reset_physics_interpolation()
 		# The independent walk channel may already be ahead of this reliable
 		# baseline. Keep the inventory and interactions, not its older stride.
@@ -3499,7 +3512,12 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 		boundary.return_player(p); return
 	var held=five_day.enabled() and is_finite(five_day.invitation.speed(id))
 	var accepted_start=p.target_pos if held else p.position
-	if not residential_space.contains(self,pos) or not accept_pose_path(p,pos,history,elapsed,speed,now,accepted_start):
+	# Only the host can change floors. A new trail on the road still has
+	# the ordinary speed, capsule sweep, jump and history requirements.
+	var permitted=residential_space.contains(self,pos)
+	if five_day.enabled() and five_day.fuel.passage.inside(p.position):
+		permitted=five_day.fuel.passage.inside(pos) and model.data.five_day.world.get("fuel",{}).has("road")
+	if not permitted or not accept_pose_path(p,pos,history,elapsed,speed,now,accepted_start):
 		# A single delayed sample can catch up. A broken trail cannot: the
 		# client predicts locally and normally ignores its own position in snapshots.
 		if p.trail_rejected_at<0: p.trail_rejected_at=now

@@ -141,12 +141,12 @@ static func place(c,episode: String):
 			here=Marks.Ground.floor_at(c,path,.31,3.6)+Vector3.UP*.023
 			facing=here+Vector3(-5.,1.12,-.78)
 		"Convoy":
-			f.done={"register":true,"cart":true,"tag":true}
+			f.done={"register":true,"cart":true}
 			var finish=w.fuel.CART_END
 			f.world.fuel.cart=[finish.x,finish.y,finish.z]
-			for task in ["register","cart","tag"]: w.fuel.effect(event,task,who)
-			here=w.approach("fuel_window")
-			facing=w.fuel.inspection_point()+Vector3.UP*1.94
+			for task in ["register","cart"]: w.fuel.effect(event,task,who)
+			here=w.fuel.passage.bay+Vector3(-8.9,.03,4.37)
+			facing=here+Vector3(-1.,1.51,-.15)
 		"Collar","Witness":
 			c.model.data.evidence.erase("five_hitcher")
 			f.done.ask=true

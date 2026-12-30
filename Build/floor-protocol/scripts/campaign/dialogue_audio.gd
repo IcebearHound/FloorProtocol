@@ -84,6 +84,11 @@ func door_speech(row: Dictionary) -> bool:
 	return row.get("station","")=="visitor" and row.get("source_key","")=="repair"
 
 func enqueue(entry: Dictionary):
+	# The call through the glass is timed to the return. Keep the history
+	# but don't let an older, unheard remark delay the wake cue.
+	if entry.get("station","")=="five_fuel_wake":
+		pending.clear()
+		if not current.is_empty(): interrupt_presentation()
 	# Putting the coat in answers the counter, even on a quick turn.
 	# Don't let old instructions push the player's line past the stop
 	# cue and the real echo past the moment the bolt is available.

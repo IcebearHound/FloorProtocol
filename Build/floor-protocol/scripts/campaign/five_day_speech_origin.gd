@@ -17,8 +17,7 @@ static func resolve(c,entry: Dictionary) -> Dictionary:
 			else: node=c.five_day.actors.get(key)
 		"player": node=c.game.players.get(int(entry.get("actor",0)))
 		"device":
-			if key=="fuel_intercom": node=c.five_day.fuel.radio
-			elif key=="pizza_radio": node=c.five_day.pizza.radio
+			if key=="pizza_radio": node=c.five_day.pizza.radio
 			elif key=="train_pa": node=c.five_day.evacuation.pa_speaker
 			else: node=c.targets.get(key)
 		"node":
@@ -36,10 +35,24 @@ static func resolve(c,entry: Dictionary) -> Dictionary:
 					return {"available":true,"remote":false,"at":fittings.knock.global_position}
 			if key=="fuel_inspection":
 				var bay=preload("res://scripts/campaign/forecourt_shift.gd").BAY
-				return {"available":true,"remote":false,"at":c.ORIGIN+Space.point(c,"B02",bay)}
+				var listener=c.game.local_player
+				var origin=c.ORIGIN+Space.point(c,"B02",bay)
+				if is_instance_valid(listener) and c.five_day.fuel.passage.inside(listener.global_position):
+					origin=c.five_day.fuel.passage.centre+Vector3.UP*1.8
+				return {"available":true,"remote":false,"at":origin}
 	if not is_instance_valid(node) or not node.is_inside_tree(): return {"available":false}
 	var avatar=Actor.find_avatar(node) if kind in ["actor","player","node"] else null
 	var at=Actor.eye(avatar) if is_instance_valid(avatar) else node.global_position+(Vector3.ZERO if kind=="device" else Vector3.UP*1.4)
+	# Carry the knock across the cut. Keep its bearing towards the glass
+	# even for a listener on the far side of the road, then let the next
+	# conversation come from the actual mouth behind the counter.
+	if key=="fuel_staff" and entry.get("station","")=="five_fuel_wake":
+		var listener=c.game.local_player
+		if is_instance_valid(listener):
+			var head=listener.global_position+Vector3.UP*1.5
+			var bearing=at-c.five_day.fuel.passage.street(listener.global_position)
+			bearing.y=0.
+			at=head+bearing.limit_length(1.85)
 	# The marker remains the sole audible source. Only articulation follows
 	# the resident actually staffing this window; no nearest-actor fallback.
 	if kind=="node" and key=="shop_staff" and c.public.get("five_day",{}).get("event","")=="D1-05":

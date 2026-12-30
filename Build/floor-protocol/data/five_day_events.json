@@ -725,7 +725,7 @@
         {
           "id": "cart",
           "station": "fuel_cart",
-          "title": "从雨棚下把回收车推回窗口白框",
+          "title": "把雨棚下的备用蓄电池推到窗口白框",
           "needs": [
             "register"
           ],
@@ -734,9 +734,9 @@
           "seconds": 8
         },
         {
-          "id": "tag",
-          "station": "fuel_panel",
-          "title": "查看三号对讲机的插头",
+          "id": "empty",
+          "station": "fuel_bay",
+          "title": "回头看三号位的黄出租",
           "needs": [
             "cart"
           ],
@@ -744,11 +744,11 @@
           "mode": "interact"
         },
         {
-          "id": "empty",
-          "station": "fuel_window",
-          "title": "从窗口看看黄出租旁的人去了哪儿",
+          "id": "manager",
+          "station": "fuel_counter",
+          "title": "问店长刚才是谁在喊",
           "needs": [
-            "cart"
+            "empty"
           ],
           "required": true,
           "mode": "interact"
@@ -758,8 +758,7 @@
           "station": "fuel_call",
           "title": "问问等车的司机，或到油岛查证",
           "needs": [
-            "tag",
-            "empty"
+            "manager"
           ],
           "required": true,
           "mode": "interact"
@@ -769,8 +768,7 @@
           "station": "fuel_gate",
           "title": "等三号补胎位落闸",
           "needs": [
-            "tag",
-            "empty",
+            "manager",
             "rollcall"
           ],
           "required": true,

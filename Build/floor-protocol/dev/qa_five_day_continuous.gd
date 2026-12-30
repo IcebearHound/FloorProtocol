@@ -967,7 +967,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await fuel_guidance(task_id): return false
 		if move_to_station and not await walk_target(task.station,c.five_day.physical_key(task.station),point(task.station)): return false
 		return await fuel_dial()
-	if event=="D2-03" and move_to_station and task_id in ["register","tag","empty","isolate"]:
+	if event=="D2-03" and task_id=="empty": return await cross_bay()
+	if event=="D2-03" and move_to_station and task_id in ["register","manager","isolate"]:
 		# A route can advance to a second corner while passing the lane.
 		for leg in 4:
 			var stops=c.five_day.fuel.route_waypoints(c.five_day.physical_key(task.station),p.global_position)
@@ -1054,13 +1055,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var actor=c.five_day.actors.get("laundry_admin")
 		if not check(is_instance_valid(actor),"actual laundry administrator remains at the counter"): return false
 		var delta=actor.global_position+Vector3.UP*1.5-p.camera.global_position
-		p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
-		await step(2)
-	elif event=="D2-03" and task_id=="empty":
-		# The observation anchor is the window position; the subject is the
-		# actual inspection bay outside it. Match the production sight guard.
-		var bay=c.five_day.fuel.inspection_point()
-		var delta=bay-p.camera.global_position
 		p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
 		await step(2)
 	else: await aim(c.five_day.station_target(task.station))
@@ -2207,16 +2201,51 @@ func route():
 	if not await boundary_checkpoint("D2-03"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D2-03": return
 	await fuel_route()
+func cross_bay() -> bool:
+	var passage=c.five_day.fuel.passage
+	var fuel=c.public.five_day.world.fuel
+	if not fuel.has("road"):
+		var delta=c.five_day.fuel.inspection_point()-p.camera.global_position
+		p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
+		for i in 120:
+			await step()
+			if passage.inside(p.global_position): break
+		if not check(passage.inside(p.global_position),"a look from the yellow handle admits us without E or a return to the counter"): return false
+		await step(95)
+		if not check(c.public.five_day.world.fuel.road.wave<0.,"the wave waits for feet, not the first look"): return false
+		await capture_endpoint("fuel-alone")
+	for i in 100:
+		if passage.inside(p.global_position) or c.public.five_day.done.has("empty"): break
+		await step()
+	fuel=c.public.five_day.world.fuel
+	if not fuel.has("road"): return c.public.five_day.done.has("empty")
+	if fuel.road.wave<0.:
+		if not await walk_line("approach the first inverted car",passage.centre+Vector3(-3.46,0.,-.58)): return false
+		await step(12)
+		if not check(c.public.five_day.world.fuel.road.wave>=0.,"footfall, not looking time, begins the procession"): return false
+	var tracked=passage.inside(p.global_position)
+	var offset=p.global_position-passage.centre
+	var bearing=p.yaw
+	var onset=c.public.five_day.world.fuel.road.wave
+	for i in 1150:
+		if c.public.five_day.done.has("empty"): break
+		if not check(c.public.five_day.world.fuel.road.wave==onset,"one common wavefront"): return false
+		if i==118: await capture_endpoint("fuel-crest")
+		if i==469: await capture_endpoint("fuel-horizon")
+		await step()
+	if not check(c.public.five_day.done.has("empty") and not passage.inside(p.global_position),"shop voice returns us to the station"): return false
+	if tracked:
+		var delta=p.global_position-passage.bay-offset
+		if not check(Vector2(delta.x,delta.z).length()<.19 and absf(angle_difference(bearing,p.yaw))<.03,"safe open ground retains the last position and heading from the road"): return false
+	return check(c.handbook.destination()=="five_fuel_counter","ask the manager before desk or driver")
+
 func fuel_route():
 	if not await drink_water(): return
 	for task in ["register","cart"]:
 		if c.public.five_day.done.has(task): continue
 		if not await physical(task): return
 		if task=="cart": await capture_endpoint("fuel-cart")
-	# Follow the caller first on the driver's route. Keep the independent
-	# plug-first case on the desk routes (no credit for an unseen crossing).
-	var observations=["empty","tag"] if OS.get_environment("FLOOR_PROTOCOL_FORECOURT_PROOF")=="driver" else ["tag","empty"]
-	for task in observations+["rollcall","isolate","power","charge"]:
+	for task in ["empty","manager","rollcall","isolate","power","charge"]:
 		if c.public.five_day.done.has(task): continue
 		if task=="rollcall" and c.five_day.fuel.Shift.precleared(c.public.five_day): continue
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")
@@ -2224,7 +2253,6 @@ func fuel_route():
 		var grants=physical_items.grants(c.public,"D2-03/power") if task=="power" else {}
 		if not await physical(task): return
 		await capture_endpoint("fuel-"+task)
-		if task=="empty" and not await wait_actor("fuel_shadow","bypassed"): return
 		if task=="power":
 			var owned_before=physical_items.owned(c.public,p.peer_id).duplicate(true)
 			if not check(owned_before.get("wedge",0)==2,"two stops for the alley, with no legacy duplication"): return

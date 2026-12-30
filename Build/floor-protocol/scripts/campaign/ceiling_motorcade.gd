@@ -2,7 +2,7 @@ extends "res://scripts/campaign/parked_saloons.gd"
 ## The same pressed body and fogged windows as the abandoned cars below,
 ## but no contact decal, collision or fixed wheels. One casting per stage.
 const Meshwork=preload("res://scripts/campaign/residential_mesh.gd")
-const FINISH=[Color("a8a495"),Color("677e87"),Color("743a37")]
+const FINISH=[Color("e9aa32"),Color("d89b2c"),Color("e1a032")]
 
 func coachwork() -> ArrayMesh:
 	shell()

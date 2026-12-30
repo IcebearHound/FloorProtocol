@@ -36,6 +36,7 @@ static func surface(p,c) -> String:
 	var ray=PhysicsRayQueryParameters3D.create(at+Vector3.UP*.16,at-Vector3.UP*.38,9,[p.get_rid()])
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or hit.normal.y<.5: return ""
+	if hit.collider.get_meta("forecourt_water",false): return "water"
 	if c.map_kind=="intake": return "tile"
 	if hit.position.y-c.ORIGIN.y< -1.5: return "vault"
 	if not is_instance_valid(c.map) or not c.map.is_ancestor_of(hit.collider): return "tile"

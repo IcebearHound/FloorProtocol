@@ -142,35 +142,45 @@ func extension():
 
 func convoy():
 	var stage=w.air.other.stage
-	var at=w.fuel.inspection_point()
-	await face(at+Vector3.UP*1.76)
-	await step(59)
-	if not check(is_instance_valid(stage),"cart reached window before the lights"): return
-	print("PLUS_BAY feet=",p.global_position-c.ORIGIN," position=",at-c.ORIGIN," gaze=",stage.witness)
-	check(w.fuel.observing_empty(1),"real inspection remains available under vehicles")
-	check(c.model.has_fact("five_highway"),"real window sightline sees the traffic")
+	var passage=w.fuel.passage
+	var f=c.model.data.five_day
+	if not check(is_instance_valid(stage) and not f.world.fuel.has("road"),"back to the bay, no involuntary crossing"): return
+	await face(w.fuel.inspection_point())
+	await step(93)
+	if not check(passage.inside(p.global_position) and f.world.fuel.road.wave<0.,"turn outside the counter, far enough to wait"): return
+	await face(passage.centre+Vector3.UP*2.72)
+	await take("alone")
 	if visual:
-		check(stage.traffic.size()==3 and stage.traffic[0].tires.size()==4 and stage.tide>.94,"wheels, roof and rain all present")
+		check(stage.visible_car and stage.traffic.size()==3 and not stage.traffic[1].roof.visible and stage.traffic[0].tires.size()==4,"one articulated taxi before the wave")
 		var drops=stage.drizzle.multimesh
 		check(drops.mesh is QuadMesh and drops.instance_count<=512 and stage.drizzle.is_visible_in_tree(),"one bounded field of upward rain")
+	Input.action_press("forward")
+	for i in 310:
+		if f.world.fuel.road.wave>=0.: break
+		await step()
+	Input.action_release("forward")
+	if not check(f.world.fuel.road.wave>=0.,"approach starts the wave"): return
+	await step(73)
+	await face(passage.centre+Vector3.UP*2.68)
+	await step(9)
+	check(c.model.has_fact("five_highway"),"look across the inverted road from its own surface")
+	var offset=p.global_position-passage.centre
+	if visual:
+		check(stage.procession.revealed>0 and stage.procession.revealed<24 and stage.chorus.fields.size()==8,"first rings and directional chorus")
 		for i in stage.traffic.size():
 			var front=stage.eclipse.get_shader_parameter(stage.LIGHTS[i])
 			var body=stage.traffic[i].roof
 			check(front is Vector4 and Vector2(front.x,front.y).distance_to(Vector2(body.position.x,body.position.z))<.003,"puddle follows car "+str(i))
-	await take("window")
-	c.rehouse_player(1,w.approach("fuel_gate")+Vector3(-1.08,.03,3.73))
-	await step(12)
-	await face(at+Vector3.UP*1.95)
-	await take("gate")
-	var f=c.model.data.five_day
-	for i in range(1,81):
-		f.world.fuel.gate=i/80.
-		if i==39: await take("sink")
-		await step(2)
-	if visual: check(stage.tide<.001 and not stage.visible,"rising water stops with the real gate")
-	f.done.isolate=true
-	await step(12)
-	check(not is_instance_valid(stage) and w.fuel.gate.collision_layer!=0,"invisible procession gone, sliding barrier stays physical")
+	await take("ring")
+	for i in 720:
+		if not f.world.fuel.has("road") or f.event_seconds-f.world.fuel.road.wave>=8.45: break
+		await step()
+	if not check(f.world.fuel.has("road") and f.event_seconds-f.world.fuel.road.wave>=8.45,"shared clock reaches the horizon before the wake cue"): return
+	if visual: check(stage.procession.revealed==24,"the last ring reaches the horizon")
+	await take("vast")
+	await step(235)
+	check(f.done.has("empty") and not is_instance_valid(stage) and not passage.inside(p.position),"the road vanishes when the manager calls")
+	check((p.position-passage.bay-offset).length()<.32 and w.fuel.gate.collision_layer!=0,"same relative position, real gate still physical")
 
 func exposure():
 	await step(27)

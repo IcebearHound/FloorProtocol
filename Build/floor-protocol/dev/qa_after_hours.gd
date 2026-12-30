@@ -27,7 +27,9 @@ func run():
 			check(reader.active and reader.player.playing and clip is AudioStreamWAV and clip.resource_path==path and absf(clip.get_length()-entry.seconds)<.001,"actual stream and caption clock: "+text)
 			reader.stop()
 			check(not reader.player.playing and reader.player.stream==null,"interrupt before next line: "+text)
-	check(recordings.size()==14,"complete set of retail conversations plus exposed visitor")
+	check(recordings.size()==20,"retail conversations, exposed visitor and the six forecourt takes")
+	var wake=preload("res://scripts/campaign/forecourt_shift.gd").WAKE_LINE
+	check(Voice.lookup("加油站店长",wake).get("file","")=="bay00.wav","wake line has its own voice, also on replay")
 	check(Voice.lookup("张阿姨 · 原号码","东西给我。").is_empty(),"the private number never borrows the imitator")
 	check(not Voice.playable({"file":"../shop01.wav","after_hours":true}),"a recording is a filename, not an arbitrary resource")
 	check(not Voice.playable({}) and not Voice.playable({"files":[]}),"no empty replay buttons")

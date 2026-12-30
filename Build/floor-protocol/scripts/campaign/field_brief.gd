@@ -108,17 +108,20 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if d.has("isolate"): return ["回窗口取电源","托盘推出来了。老周的工具和\n两枚门楔也在里面。"]
 			if d.has("rollcall") or Rules.Forecourt.precleared(f):
 				if f.get("world",{}).get("fuel",{}).get("obstructed",false): return ["闸停了","闸下的人先退到黄线外。\n里面的人沿车身从北口出来。"]
-				if Rules.Forecourt.attendant(f): return ["值班员在关闸","「是我喊的。可那是一点半啊。」\n身后的钟已经两点了。"]
+				if Rules.Forecourt.attendant(f): return ["值班员在关闸","「是我喊的。可那是下午一点啊。」\n身后的钟已经两点了。"]
 				if d.has("rollcall"): return ["帮忙关上三号闸","两位师傅早带着轮胎走了。\n别再让人循着喊声进去。"]
 				return ["帮忙关上三号闸","人已经出来了。手柄在闸外。"]
-			if d.has("tag") and d.has("empty"):
+			if d.has("manager"):
 				if not Rules.Forecourt.checked(f).is_empty(): return ["还有一个人呢","一个人已经签退了。另一张卡呢？\n也可以直接问问司机。"]
 				if facts.has("five_line_101"): return ["这是谁家的内线","价牌上的 101 不对。\n按纸单重拨，或回去问司机。"]
-				return ["问问等车的人","窗口左边，茶壶旁的司机\n跟刚才车旁那个人穿得一模一样。"]
-			if d.has("tag"): return ["黄车旁还有人吗","插头就垂在窗外。\n从窗口看看那人去了哪儿。"]
-			if d.has("empty"): return ["第二声就在耳边","那人已经走了。刚才响的，\n是窗台右边那台旧对讲机？"]
-			if d.has("cart"): return ["谁在喊漏气","黄出租旁有人招呼你过去。\n先在窗口看清楚，别钻进车道。"]
-			if d.has("register"): return ["给送货车让条路","值班员在找你的电源。搭把手，\n把黄把手的小车推回窗口白框。"]
+				return ["问问等车的人","店长指向茶壶旁的司机。\n他从下午一点等到了现在。"]
+			if d.has("empty"): return ["敲玻璃的人","三号位还是那辆黄出租。\n问问店长，刚才是谁在喊。"]
+			if f.get("world",{}).get("fuel",{}).has("road"):
+				var road=f.world.fuel.road
+				if road.wave<0.: return ["倒过来的公路","顺着逆流的雨，靠近黄出租。"]
+				return ["第三声","有人在敲玻璃。" if road.called else "「来个人。」"]
+			if d.has("cart"): return ["谁在喊漏气","回头看看三号位。\n黄出租旁边，好像有人在喊。"]
+			if d.has("register"): return ["给送货车让条路","握住黄把手，把备用蓄电池\n推到窗口旁的白框里。"]
 			if "D2-01" in f.get("history",[]): return ["别让监控也断电","今晚可能又停电。西门外的\n加油站给两个镜头备了电源。"]
 			return ["领取应急电源","今晚可能停电，社区在西门外\n加油站的窗口代发电源。"]
 		"D2-04":

@@ -54,18 +54,24 @@ func watch():
 		var voice=audio.current_voice.player
 		check(voice is AudioStreamPlayer3D and voice.global_position.distance_to(c.targets[src].global_position)<.12,"101 comes through the 02 speaker, not the house or window")
 		heard[src]=str(audio.current.text)
-	if src in ["fuel_inspection","fuel_intercom"] and not heard.has(src) and is_instance_valid(audio.current_voice) and audio.current_voice.player.playing:
-		var player=audio.current_voice.player
-		# The voice comes from the narrow open side of the yellow cab.
-		var expected=c.ORIGIN+store.Space.point(c,"B02",Vector3(-101.06,1.57,19.4)) if src=="fuel_inspection" else store.radio.global_position
-		check(player is AudioStreamPlayer3D and player.global_position.distance_to(expected)<.12,"physical voice origin: "+src)
-		if src=="fuel_intercom": check(is_zero_approx(stage.receive.emission_energy_multiplier),"the power lamp stays black while the disconnected set speaks")
-		check(box.is_visible_in_tree() and box.speaker.text==("三号位" if src=="fuel_inspection" else "对讲机"),"live subtitle gives only source: "+box.speaker.text)
-		clips[src]=player.stream.resource_path
-		heard[src]=str(audio.current.text)
-		print("SOURCE ",src," ",player.stream.resource_path.get_file()," ",player.global_position-c.ORIGIN)
-	if f.world.actors.get("fuel_shadow",{}).get("phase","")=="watching" and store.observing_empty(p.peer_id):
-		snap("figure")
+	var desk=audio.current.get("station","")
+	if (src=="fuel_inspection" or desk in ["five_fuel_wake","five_fuel_counter"]) and is_instance_valid(audio.current_voice) and audio.current_voice.player.playing:
+		var emitter=audio.current_voice.player
+		var line=str(audio.current.text)
+		if not heard.has(line):
+			check(emitter is AudioStreamPlayer3D,"world voice: "+line)
+			if src=="fuel_inspection":
+				var expected=store.passage.centre+Vector3.UP*1.8 if store.passage.inside(p.global_position) else c.ORIGIN+store.Space.point(c,"B02",store.Shift.BAY)
+				check(emitter.global_position.distance_to(expected)<.12 and box.speaker.text=="三号位","the first cry follows the actual cab")
+			if desk=="five_fuel_wake":
+				check(emitter.global_position.distance_to(p.camera.global_position)<2.4,"the clerk cuts through the water right beside the listener")
+			clips[line]=emitter.stream.resource_path.get_file()
+			heard[line]=src
+	if f.world.fuel.has("road"):
+		var apparition=c.five_day.air.other.stage
+		if is_instance_valid(apparition) and apparition.mounted and apparition.visible:
+			if apparition.procession.revealed==0 and apparition.visible_car: snap("first-cab")
+			if apparition.procession.revealed>=20: snap("all-cabs")
 	if f.world.fuel.gate>.36 and f.world.fuel.gate<.8 and not shots.has("lever"):
 		if store.Shift.attendant(f):
 			check(p.arm_motion.work_grip(c)!=stage.slide_grip and not f.holds.has("isolate"),"the player never grabs the shop-operated lever")
@@ -136,7 +142,7 @@ func fuel_dial() -> bool:
 	for frame in 360:
 		if heard.has(sheet.DESK): break
 		await step()
-	var expected=store.Story.door_reply(f.branches) if "D1-03" in f.history else store.Story.SPOKEN["D2-03/empty"][0]
+	var expected=store.Story.door_reply(f.branches) if "D1-03" in f.history else store.Story.SPOKEN["D2-03/cart"][0]
 	if not check(heard.has(sheet.DESK) and heard[sheet.DESK]==expected[1],"the actual saved voice branch answers"): return false
 	return await super.fuel_dial()
 
@@ -212,12 +218,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	match task_id:
 		"register":
 			await step(16); await capture_endpoint("counter")
-		"tag":
-			await step(60)
-			if OS.get_environment("FLOOR_PROTOCOL_FORECOURT_PROOF")=="driver":
-				if not check(c.public.five_day.done.has("empty") and c.handbook.destination()==c.five_day.fuel.Shift.CLAIM,"following the voice then the unplugged radio leads to the driver"): return false
-			elif not check(c.public.five_day.world.actors.fuel_shadow.phase=="watching" and not c.public.five_day.done.has("empty"),"no unseen crossing or empty-bay credit behind our back"): return false
-			await capture_endpoint("plug")
+		"manager":
+			for frame in 1600:
+				if clips.has("刚才喊「来个人」的……是你啊。"): break
+				await step()
+			await capture_endpoint("last-answer")
 		"empty":
 			if not check(c.aim()!="service_GasStation_Door_03" and not c.prompt.text.contains("开关门"),"no phantom door prompt over the bay"): return false
 			await step(36); await capture_endpoint("reply")
@@ -239,9 +244,13 @@ func route():
 	await super.route()
 	process_frame.disconnect(watch)
 	if not failures.is_empty(): return
-	check(shots.has("figure") and shots.has("current"),"saw the figure and a live socket before completion")
+	if DisplayServer.get_name()!="headless":
+		check(shots.has("first-cab") and shots.has("all-cabs"),"saw the first cab and outward wave")
+	check(shots.has("current"),"live socket before completion")
 	check(not choices and not popup,"no conversation selector or blocking equipment receipt")
-	check(heard.has("fuel_inspection") and heard.fuel_inspection==heard.get("fuel_intercom",""),"same call from the unplugged radio after the figure leaves")
-	check(not clips.get("fuel_inspection","").is_empty() and clips.fuel_inspection==clips.get("fuel_intercom",""),"both emitters play the identical recorded call")
+	check(heard.get("这儿漏了！来个人！")=="fuel_inspection" and clips.get(c.five_day.fuel.Shift.WAKE_LINE)=="bay00.wav","original call and distinct manager wake-up")
+	var dialogue=c.five_day.fuel.Story.SPOKEN["D2-03/manager"]
+	for i in dialogue.size():
+		check(clips.get(dialogue[i][1],"")=="bay%02d.wav"%(i+1),"actual world playback: "+dialogue[i][1])
 	check(sounds.size()==3,"actual rolling, shutter and contact audio: "+str(sounds))
 	check(current_endpoint()=="D2-04" and c.public.five_day.branches.backup_charged and c.five_day.fuel.charge_panel.last_level==1.0,"charged pack and meter reach full together")

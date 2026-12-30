@@ -380,6 +380,12 @@ func corridor_hits(path: PackedVector3Array, frame: Node3D, bounds: AABB, depart
 func navigation_route() -> Dictionary:
 	var empty={"path":PackedVector3Array(),"status":"empty","title":"选择任务或点击地图标点"}
 	if not c.active or not c.Layout.active(c) or not is_instance_valid(c.map) or not is_instance_valid(c.game.local_player): return empty
+	# Don't steer a handheld map across the void to the district navmesh.
+	if c.five_day.enabled() and c.five_day.fuel.passage.inside(c.game.local_player.global_position):
+		empty.title="三号位 · 黄出租"
+		empty.key="five_fuel_bay"
+		empty.goal=c.five_day.fuel.passage.bay
+		return empty
 	var selection=navigation_destination()
 	var output=selection.duplicate(); output.path=PackedVector3Array(); output.status="empty"
 	if not selection.has("goal"): return output

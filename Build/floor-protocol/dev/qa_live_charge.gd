@@ -145,7 +145,7 @@ func drill():
 	c.State.FiveDay.enter(c.model,"D2-03")
 	c.five_day.initialize_event()
 	var f=c.model.data.five_day
-	f.done={"register":true,"cart":true,"tag":true,"empty":true,"isolate":true,"power":true}
+	f.done={"register":true,"cart":true,"empty":true,"manager":true,"rollcall":true,"isolate":true,"power":true}
 	f.world.fuel.registered=true; f.world.fuel.gate=1.
 	c.State.FiveDay.apply_effects(c.model,"D2-03","power",{"id":1})
 	c.five_day.fuel.effect("D2-03","power",{"id":1})

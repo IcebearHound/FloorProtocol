@@ -115,7 +115,7 @@ static func beat(f: Dictionary,peer: int) -> String:
 		"D2-02":
 			if done.has("load") and not done.has("latch"): return "listen"
 		"D2-03":
-			if done.has("tag") and not done.has("isolate"): return "quarry"
+			if world.get("fuel",{}).has("road") and not world.fuel.road.called: return "quarry"
 		"D3-02":
 			var clinic=world.get("clinic",{})
 			if clinic.get("bed_crossing",false) and not clinic.get("bed_clear",false): return "silk"

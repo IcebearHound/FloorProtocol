@@ -40,6 +40,7 @@ func available() -> bool:
 		if is_instance_valid(player) and (player.hidden or player.lost): return false
 		if chapter.five_day.enabled() and chapter.five_day.seventh.in_scene(): return false
 		var f=chapter.public.get("five_day",{})
+		if f.get("event","")=="D2-03" and f.get("world",{}).get("fuel",{}).has("road"): return false
 		if f.get("event","")=="D5-03" and is_instance_valid(chapter.game.local_player) and chapter.game.local_player.traversing: return false
 		if f.get("event","")=="D3-03" and f.get("world",{}).get("pizza",{}).get("active",false): return false
 		if chapter.five_day.preparation.reserve.packing.active(): return false
@@ -123,7 +124,7 @@ func _process(_delta):
 			# A second distance to the ceiling is not a second route.
 			var socket=key.begins_with("camera_") and chapter.public.get("five_day",{}).get("event")=="D4-02"
 			var title="" if socket else chapter.handbook.marker_title(key)
-			var bay=key=="five_fuel_window" and chapter.Reach.accessible(chapter.game.local_player,target,chapter.five_day.interaction.SCENE_RANGE)
+			var bay=key=="five_fuel_bay"
 			if bay:
 				station=chapter.five_day.fuel.inspection_point(); title="三号位"; lead=Vector3.INF
 			elif key=="five_alley_panel" and story.get("event","")=="D2-04":

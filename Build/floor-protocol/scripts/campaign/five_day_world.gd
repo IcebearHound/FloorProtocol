@@ -510,12 +510,12 @@ func _interaction_hint(key: String) -> String:
 		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
 		return "[ E ] 凑近窗户  ·  也可以用手电照"
 	if key.begins_with("five_fuel_") and c.public.five_day.event=="D2-03":
-		if key=="five_fuel_panel" and c.public.five_day.done.has("cart") and not c.public.five_day.done.has("tag"): return "看清橙色插头"
 		if fuel.Shift.panel(key): return fuel.call_hint(key)
 		if key=="five_fuel_counter":
 			var pickup=c.public.five_day.done.has("isolate")
 			var tip=fuel.counter_hint(c.game.local_player,pickup)
 			if not tip.is_empty(): return tip
+			if c.public.five_day.done.has("empty") and not c.public.five_day.done.has("manager"): return "[ E ] 问店长刚才是谁在喊"
 			return "[ E ] 从托盘领取" if pickup else "[ E ] 核对社区预约"
 		if key in ["five_fuel_cart","five_fuel_gate"]:
 			var grip=fuel.grip_hint(key,c.game.local_player)

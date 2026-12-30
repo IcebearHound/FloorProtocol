@@ -8,7 +8,7 @@ const ANNEX=Rect2(-98.28,8.21,4.5,7.70)
 const CANOPY=Rect2(-124.112,25.387,21.675,16.727)
 const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const GATE=Vector2(Sheet.GATE.x,Sheet.GATE.z)
-const BAY=Vector2(Sheet.BAY.x,Sheet.BAY.z)
+const BAY=Vector2(Sheet.CAB.x,Sheet.CAB.z)
 const DOCK=Vector2(Sheet.DOCK.x,Sheet.DOCK.z)
 const CALL=Vector2(Sheet.CALL.x,Sheet.CALL.z)
 const CLOCK=Vector2(Sheet.CLOCK.x,Sheet.CLOCK.z)
@@ -113,12 +113,8 @@ static func lane(view,projection: Transform2D,state: Dictionary):
 	if gate>0.:
 		view.draw_line(a,b,INK,6.)
 		view.draw_dashed_line(a,b,Color("f6c360") if closed else finish,4.,5.)
-	var looking=view.live_route.get("key","")=="five_fuel_window"
-	if looking:
-		var start=projection*Vector2(Sheet.LOOKOUT.x,Sheet.LOOKOUT.z)
+	if view.live_route.get("key","")=="five_fuel_bay":
 		var target=projection*BAY
-		var dir=start.direction_to(target)
-		view.draw_dashed_line(start+dir*15.,target-dir*14.,RED,2.,5.,true)
 		view.draw_circle(target,12,CREAM)
 		view.draw_arc(target,12,0,TAU,32,RED,2.,true)
 
@@ -230,10 +226,10 @@ static func legends(view,font,state: Dictionary):
 		lettering(view,font,BAY+Vector2(.316,-3.234),"出口 ↑",RED)
 	if state.get("obstructed",false): lettering(view,font,GATE+Vector2(4.03,-.68),"车道有人",OCHRE)
 	elif float(state.get("gate",0))>=.99: lettering(view,font,GATE+Vector2(3.64,-.68),"已封闭",OCHRE)
-	elif view.live_route.get("key","")=="five_fuel_window": lettering(view,font,BAY+Vector2(3.75,0),"视线终点",RED)
+	elif view.live_route.get("key","")=="five_fuel_bay": lettering(view,font,BAY+Vector2(3.75,0),"黄出租",RED)
 	var count=state.get("checked",{}).size()
 	lettering(view,font,CLOCK+Vector2(-3.12,1.1),"01 · 工卡" if count==0 else "01 · %d/2 人"%count,RED)
 	lettering(view,font,CALL+Vector2(2.83,1.1),"02 · 已签退" if state.has("receipt_at") else "02 · 内线",RED)
 	lettering(view,font,PATROL,"P 巡线",BLUE)
-	lettering(view,font,DOCK+Vector2(-2.79,0),"回收",INK)
+	lettering(view,font,DOCK+Vector2(-2.79,0),"备用蓄电池",INK)
 	lettering(view,font,CANOPY.get_center(),"加油雨棚")

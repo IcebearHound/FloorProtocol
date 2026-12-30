@@ -1,11 +1,12 @@
 shader_type spatial;
-render_mode cull_disabled, unshaded, shadows_disabled;
+render_mode cull_disabled, unshaded, shadows_disabled, fog_disabled;
 
 // This is a piece of actual tarmac upside down, not a glowing portal.
 // Work in forecourt metres for the moving cars and in belt metres for
 // the paint, patches and wheel tracks travelling under them.
 uniform vec3 flood;
-uniform vec2 offset_xz;
+uniform float crest;
+uniform float surge;
 uniform vec4 head_0;
 uniform vec4 head_1;
 uniform vec4 head_2;
@@ -16,9 +17,12 @@ varying float heave;
 
 void vertex() {
 	tile=VERTEX.xz;
-	forecourt=tile+offset_xz;
+	forecourt=tile;
 	heave=sin(tile.x*2.04+tile.y-flood.x*1.32)+.47*sin(tile.y*4.97+flood.x*2.3);
-	VERTEX.y+=heave*.021;
+	// The two ends curl into the sky; the road is still continuous
+	// beneath the tyres. Mirror the same deformation under the water.
+	float bend=max(abs(tile.x)-14.,0.);
+	VERTEX.y+=heave*.018+.00118*bend*bend;
 }
 
 // A cold underbody shadow and a pair of warm beams. Position and heading
@@ -41,11 +45,11 @@ void fragment() {
 	vec2 film=texture(road,p*.119+vec2(0.,-.006*flood.x)).rg;
 	if (!OUTPUT_IS_SRGB) { film=sqrt(max(film,vec2(0.))); }
 	// Unequal shoulders and a ragged capillary edge, with no red outline.
-	float r=length(p*vec2(.99,1.107));
-	float edge=6.94*flood.y-r+clamp((film.x-.36)*1.38,-.41,.31)+.09*heave;
+	float r=length(p);
+	float edge=4.86-abs(p.y)+clamp((film.x-.36)*1.38,-.41,.31)+.09*heave;
 	if (edge<0.) { discard; }
 	float slide=p.x-flood.x*flood.z;
-	float crossway=p.y-.339+.016*heave+.032*(film.y-.32);
+	float crossway=p.y+.016*heave+.032*(film.y-.32);
 	vec2 path=vec2(slide,crossway);
 	vec3 grain=texture(road,path*.303).rgb;
 	if (!OUTPUT_IS_SRGB) { grain=sqrt(max(grain,vec3(0.))); }
@@ -61,16 +65,25 @@ void fragment() {
 	float yellow=(1.-smoothstep(.047,.064+aa,lane))*(1.-smoothstep(.295,.322+end,dash));
 	float runner=abs(abs(lane-1.63)-.686);
 	float rubber=1.-smoothstep(.07,.218,runner+grit*.067);
-	vec3 tar=vec3(.038,.05,.057)+grain*vec3(.26,.295,.312);
+	vec3 tar=vec3(.018,.025,.032)+grain*vec3(.18,.205,.238);
 	tar*=1.-.28*rubber;
-	tar=mix(tar,vec3(.69,.672,.567),chip*white*.74);
+	tar=mix(tar,vec3(.69,.672,.567),chip*white*.57);
 	tar=mix(tar,vec3(.815,.587,.212),chip*yellow*.91);
 	vec2 beams=spill(forecourt,head_0,grit)+spill(forecourt,head_1,grit)+spill(forecourt,head_2,grit);
 	float slick=smoothstep(.24,.52,film.g+grit*.24+heave*.04);
 	float rim=1.-smoothstep(.0,.21,edge);
 	vec3 tint=mix(vec3(.056,.11,.147),vec3(.119,.128,.113),smoothstep(.18,.41,film.x+grit*.11));
-	tar+=tint*(slick*.63+rim*.81);
+	tar+=tint*(slick*.49+rim*.93);
 	tar*=1.-.72*min(1.,beams.x);
 	tar+=vec3(.58,.417,.222)*beams.y*(.36+rough*1.32);
+	// A belt of cat's eyes accelerates before the paint tears loose.
+	float stud=length(vec2(mod(slide+1.62,3.24)-1.62,abs(crossway)-4.08));
+	float wake=(r-crest)/(.77+.043*crest);
+	float strike=crest<0.?0.:1./(1.+wake*wake);
+	float dash_lamp=(1.-smoothstep(.062,.13+aa,stud));
+	tar+=vec3(1.,.39,.095)*(dash_lamp*(.37+.89*surge)+rim*.34*strike);
+	tar+=vec3(.62,.83,.87)*strike*(.19+slick*.32+white*.93);
+	tar+=vec3(.8,.49,.16)*flood.y*(.035+.12*yellow);
+	tar=mix(tar,vec3(.071,.093,.104),smoothstep(48.,398.,r)*.9);
 	ALBEDO=OUTPUT_IS_SRGB?tar:tar*tar;
 }

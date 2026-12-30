@@ -184,7 +184,7 @@ func run():
 	check(f.world.fuel.obstructed and float(f.world.fuel.gate)==height,"teammate clear of the grid but still inside the lane stops the motor")
 	var exit=fuel.Shift.lane_turns(partner.position,fuel.Shift.APPROACH,.88)
 	check(not exit.is_empty() and exit.front().z<fuel.Shift.BAY.z and exit.back().x<fuel.Shift.GATE.x-fuel.Shift.RAIL,"a closed front leaves the north exit and guides around the outer rail")
-	var around=fuel.Shift.trolley_turns(fuel.Shift.RADIO,fuel.Shift.WALK_UP,fuel.Shift.DOCK)
+	var around=fuel.Shift.trolley_turns(fuel.Shift.REGISTER+Vector3.RIGHT*1.55,fuel.Shift.WALK_UP,fuel.Shift.DOCK)
 	check(not around.is_empty() and around.front().z<fuel.Shift.DOCK.z,"the alternate paper route stays on the public side of the parked cart")
 	fuel.inputs(.1,{})
 	check(not f.holds.has("isolate") and float(f.world.fuel.gate)==height,"releasing the lever keeps the actual gate height")

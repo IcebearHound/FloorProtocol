@@ -1,10 +1,10 @@
 extends RefCounted
 var charge_panel=preload("res://scripts/campaign/five_day_charge_panel.gd").new()
 const Space=preload("res://scripts/campaign/campaign_space.gd")
-const Sight=preload("res://scripts/campaign/five_day_interaction.gd")
+var passage=preload("res://scripts/campaign/forecourt_passage.gd").new()
 const Shift=preload("res://scripts/campaign/forecourt_shift.gd")
 const Story=preload("res://scripts/campaign/five_day_story_feedback.gd")
-const BINDINGS={"fuel_counter":"five_fuel_counter","fuel_cart":"five_fuel_cart","fuel_panel":"five_fuel_panel","fuel_window":"five_fuel_window","fuel_gate":"five_fuel_gate","fuel_call":Shift.DESK,"fuel_clock":Shift.CLOCK_FACE,"fuel_owner":Shift.CLAIM}
+const BINDINGS={"fuel_counter":"five_fuel_counter","fuel_cart":"five_fuel_cart","fuel_bay":"five_fuel_bay","fuel_gate":"five_fuel_gate","fuel_call":Shift.DESK,"fuel_clock":Shift.CLOCK_FACE,"fuel_owner":Shift.CLAIM}
 var CART_START:
 	get: return Space.point(c,"B02",Shift.CART)
 var CART_END:
@@ -18,7 +18,6 @@ var w:
 var c
 var cart: CharacterBody3D
 var gate: AnimatableBody3D
-var radio: Node3D
 var props: Node3D
 var stage: Node3D
 var gate_query=PhysicsShapeQueryParameters3D.new()
@@ -33,9 +32,11 @@ func setup(world):
 	original_staff=c.map.get_node("Buildings/GasStation/加油站值班员")
 	_stage_counter_display(c.map)
 	w.anchor("five_fuel_counter","加油站领取窗",Space.point(c,"B02",Vector3(-110.8,1.5,16.05)),Space.point(c,"B02",Shift.REGISTER))
-	w.anchor("five_fuel_cart","电源回收车",CART_START+Vector3(0,.8,.35),CART_START+Vector3(0,0,1.2))
-	w.anchor("five_fuel_panel","03 对讲机",Space.point(c,"B02",Vector3(-109.27,1.554,16.014)),Space.point(c,"B02",Shift.RADIO))
-	w.anchor("five_fuel_window","窗前观察点",Space.point(c,"B02",Vector3(-112,1.55,16.05)),Space.point(c,"B02",Shift.LOOKOUT))
+	w.anchor("five_fuel_cart","备用蓄电池",CART_START+Vector3(0,.8,.35),CART_START+Vector3(0,0,1.2))
+	w.anchor("five_fuel_bay","三号位 · 黄出租",Space.point(c,"B02",Shift.CAB+Vector3.UP*1.4),Space.point(c,"B02",Shift.VERGE))
+	# A landmark, never a required standing mark or an E interaction.
+	c.targets.five_fuel_bay.collision_layer=0
+	passage.setup(world)
 	w.anchor(Shift.CLAIM,"黄车司机 · 取车联",Space.point(c,"B02",Shift.TICKET),Space.point(c,"B02",Shift.WAIT))
 	c.targets[Shift.CLAIM].get_child(0).shape.size=Vector3(.69,.76,.38)
 	# Address the person or read his copy. Both go through the same
@@ -56,10 +57,8 @@ func setup(world):
 		for i in keys.size():
 			w.anchor(keys[i],"工卡" if on_clock else "内线按键",Space.point(c,"B02",Shift.button(i,on_clock)),operator_at)
 			c.targets[keys[i]].get_child(0).shape.size=Vector3(.59,.354,.105)
-	c.targets.five_fuel_panel.get_child(0).shape.size=Vector3(.68,.61,.24)
 	c.targets.five_fuel_gate.get_child(0).shape.size=Vector3(.48,.7,.3)
 	c.targets.five_fuel_cart.get_child(0).shape.size=Vector3(.58,.48,.24)
-	radio=preload("res://scripts/radio_prop.gd").place(props,Space.point(c,"B02",Vector3(-109.53,1.465,15.886)),0,.27)
 	cart=CharacterBody3D.new(); cart.name="SharedPowerCrate"; cart.collision_layer=1; cart.collision_mask=11; cart.floor_snap_length=.3; props.add_child(cart)
 	cart.set_meta("campaign_target","five_fuel_cart")
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.7,.8,.7); shape.position.y=.4; cart.add_child(shape)
@@ -79,25 +78,12 @@ func setup(world):
 
 func initialize(event: String):
 	if event!="D2-03": return
-	c.model.data.five_day.world["fuel"]={"cart":[CART_START.x,CART_START.y,CART_START.z],"cart_owner":0,"gate":0.0,"registered":false,"collected":false,"charged":false}
+	c.model.data.five_day.world["fuel"]={"road_version":true,"cart":[CART_START.x,CART_START.y,CART_START.z],"cart_owner":0,"gate":0.0,"registered":false,"collected":false,"charged":false}
 	w.spawn_actor("fuel_staff",4,Space.point(c,"B02",Vector3(-110.8,.14,14.7)),"counter")
 	c.model.data.five_day.world.actors.fuel_staff.skin="cast/psx/Character_09"; c.model.data.five_day.world.actors.fuel_staff.yaw=0.0
 
 func align_unused_cart(f: Dictionary):
-	# The old standing mark is now inside the cab. Only re-seat a witness
-	# on that old lane, never rewind someone who already left the bay.
-	var actor=f.world.get("actors",{}).get("fuel_shadow",{})
-	if actor.get("phase","") in ["watching","crossing"]:
-		var at=actor.position
-		var spot=Space.legacy(c,"B02",Vector3(at[0],at[1],at[2]))
-		if absf(spot.x-Shift.CAB.x)<1.1 and spot.z>Shift.REAR:
-			spot.x=Shift.BAY.x
-			var migrated=Space.point(c,"B02",spot)
-			actor.position=[migrated.x,migrated.y,migrated.z]
-			actor.skin=c.RESIDENT_SKINS[Shift.DRIVER]
-			if is_instance_valid(w.actors.get("fuel_shadow")):
-				w.actors.fuel_shadow.queue_free()
-				w.actors.erase("fuel_shadow")
+	Shift.restore_story(f)
 	# A pre-registration checkpoint from the previous apron has the stock
 	# crate outside the canopy. Never relocate a signed-for or moved cart.
 	if f.event!="D2-03" or f.done.has("register"): return
@@ -109,20 +95,16 @@ func align_unused_cart(f: Dictionary):
 
 func restore():
 	if is_instance_valid(original_staff): original_staff.show()
-	original_staff=null; props=null; cart=null; gate=null; radio=null
+	original_staff=null; props=null; cart=null; gate=null
 	if drawer: drawer.dismiss()
 	drawer=null; previous_gate=-1.0; stage=null; active_contacts=-1
 
 func guard(event: String,task: String,who: Dictionary) -> String:
 	if event!="D2-03": return ""
 	var state=c.model.data.five_day.world.fuel
-	if task in ["register","power"]: return counter_hint(c.game.players[who.id],task=="power",c.model.data)
+	if task in ["register","manager","power"]: return counter_hint(c.game.players[who.id],task=="power",c.model.data)
 	if task=="cart" and not cart_arrived(state): return "站在黄把手这头，按住推到窗口白框。"
 	if task=="isolate" and float(state.gate)<.99: return "从外侧拉到底，确保车道和闸下都没人。"
-	if task=="empty":
-		var shadow=w.actors.get("fuel_shadow")
-		var phase=c.model.data.five_day.world.actors.get("fuel_shadow",{}).get("phase","")
-		if phase in ["watching","crossing"] or is_instance_valid(shadow) and shadow.position.distance_to(inspection_point()-c.ORIGIN-Vector3.UP*Shift.BAY.y)<3.5: return "看着车旁的小口，等人影走出去。"
 	return ""
 
 func counter_hint(p,pickup: bool,view: Dictionary={}) -> String:
@@ -136,7 +118,7 @@ func counter_hint(p,pickup: bool,view: Dictionary={}) -> String:
 func grip_hint(key: String,p) -> String:
 	if key=="five_fuel_cart":
 		var at=p.global_position-cart.global_position
-		if absf(at.x)>.9 or at.z<.42 or at.z>1.9 or absf(at.y)>.65: return "绕到回收车的黄把手后面"
+		if absf(at.x)>.9 or at.z<.42 or at.z>1.9 or absf(at.y)>.65: return "绕到备用蓄电池的黄把手后面"
 	elif key=="five_fuel_gate":
 		var grip=p.global_position-c.ORIGIN-GATE_AT
 		if grip.z<.35 or grip.z>2.4 or absf(grip.x-1.4)>1.2 or absf(grip.y)>.65: return "到黄线外，靠近右侧橙色手柄"
@@ -226,7 +208,7 @@ func count_crew(who: Dictionary,value: String) -> bool:
 	if who.extension!=Shift.DECOY: return true
 	if not state.has("echo_at"):
 		state["echo_at"]=float(c.model.data.total_time)
-		var line=Story.door_reply(f.branches) if "D1-03" in f.history else Story.SPOKEN["D2-03/empty"][0]
+		var line=Story.door_reply(f.branches) if "D1-03" in f.history else Story.SPOKEN["D2-03/cart"][0]
 		c.model.record_dialogue(line[0],line[1],int(who.id),Shift.DESK,"device",Shift.DESK)
 		w.Rules.evidence(c.model,"line_101","加油站 · 价牌上的 101","按下 101，听筒里说：「"+str(line[1])+"」")
 		w.commit()
@@ -284,60 +266,28 @@ func effect(event: String,task: String,who: Dictionary):
 	var state=c.model.data.five_day.world.fuel
 	match task:
 		"register": state.registered=true
-		"cart":
-			state.cart_owner=0
-			w.spawn_actor("fuel_shadow",Shift.DRIVER,Space.point(c,"B02",Vector3(Shift.BAY.x,.01,Shift.BAY.z)),"watching")
-			c.model.data.five_day.world.actors.fuel_shadow.yaw=-1.77
-		"empty":
-			c.game.sound.spatial("radio",radio.global_position,-25)
+		"cart": state.cart_owner=0
 		"rollcall":
 			if who.station=="fuel_call": state["receipt_at"]=float(c.model.data.total_time)
 		"power": state.collected=true
 		"charge": state.charged=true
-	if task in ["tag","empty"] and not state.has("echo_started"):
-		state["echo_started"]=float(c.model.data.five_day.event_seconds)
 
-func owns_actor(key: String) -> bool: return key in ["fuel_shadow","fuel_staff"]
-
-func observing_empty(id: int) -> bool:
-	var p=c.game.players.get(id); var window=w.station_target("fuel_window")
-	if not is_instance_valid(p) or not is_instance_valid(window) or p.downed or p.hidden or p.traversing: return false
-	if p.get("focus_blocked")==true: return false
-	if p.local and c.game.ui_block: return false
-	if not c.Reach.accessible(p,window,Sight.SCENE_RANGE): return false
-	# The window is the observation position, not the thing being observed.
-	# The player must actually look out toward the now-empty inspection bay.
-	var eye=p.global_position+Vector3.UP*1.5
-	var bay=inspection_point()
-	var direction=bay-eye
-	if direction.length_squared()<.01: return true
-	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	return forward.dot(direction.normalized())>Sight.SCENE_DOT and c.game.clear_line(eye,bay)
+func owns_actor(key: String) -> bool: return key=="fuel_staff"
 
 func inspection_point() -> Vector3:
-	return c.ORIGIN+Space.point(c,"B02",Shift.BAY)
-
-func observing_plug(p) -> bool:
-	var target=w.station_target("fuel_panel")
-	return w.interaction.looking(p,target) and c.Reach.accessible(p,target,3.25)
+	return c.ORIGIN+Space.point(c,"B02",Shift.CAB+Vector3.UP*1.4)
 
 func route_waypoints(key: String,start: Vector3) -> Array:
 	# The baked street map predates this movable crate and descending grid.
 	# Keep guidance on the public side while preserving their real collisions.
-	if c.public.five_day.event!="D2-03" or not is_instance_valid(cart): return []
+	if c.public.five_day.event!="D2-03" or not is_instance_valid(cart) or passage.inside(start): return []
 	var state=c.public.five_day.world.get("fuel",{})
 	if state.is_empty(): return []
 	var at=start-c.ORIGIN; var crate=cart.position; var points=[]
 	if key=="five_fuel_cart" and at.z<crate.z+.7:
 		var side=-1. if at.x<crate.x and crate.z-at.z<5. else 1.
 		points.append(cart.global_position+Vector3(side*1.35,0,1.3))
-	elif key in ["five_fuel_panel","five_fuel_window"] and at.z>crate.z+.61:
-		# On release the operator is on the centre line of the trolley.
-		# Lead around the nearer strap, not through the parked crate.
-		var side=1. if key=="five_fuel_panel" else -1.
-		if (at.x-crate.x)*side<.83:
-			points.append(cart.global_position+Vector3(side*1.18,0,1.13))
-	elif key=="five_fuel_counter" and float(state.get("gate",0))>.99:
+	elif key=="five_fuel_counter" and c.public.five_day.done.has("cart"):
 		if at.z>GATE_AT.z+.2 and at.x>GATE_AT.x-2.1:
 			points.append(c.ORIGIN+GATE_AT+Vector3(-2.5,0,1.5))
 		if not state.get("collected",false) and at.z>crate.z+.45 and at.x>crate.x-1.1:
@@ -371,42 +321,17 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		var f=c.model.data.five_day
 		var look=0.
 		if f.event=="D2-03" and f.done.has("cart") and not f.done.has("isolate"):
-			look=.67 if f.done.has("empty") else 1.23
+			look=0. if f.done.has("empty") or f.world.fuel.get("road",{}).get("called",false) else 1.23
 			if Shift.attendant(f):
 				var t=float(c.model.data.total_time)-float(f.world.fuel.claim_at)
 				look=lerpf(-.32,.59,smoothstep(1.24,1.72,t))
 		body.rotation.y=rotate_toward(body.rotation.y,look,delta*3.6)
 		return
-	if state.phase=="watching":
-		body.moving=false
-		# Movement starts in the player's field of view, not on a hidden
-		# countdown while the player is still pushing or checking the plug.
-		if not c.game.players.keys().any(observing_empty):
-			state["seen_for"]=0.; return
-		state["seen_for"]=float(state.get("seen_for",0))+delta
-		if state.seen_for>=.52: state.phase="crossing"
-		return
-	if state.phase in ["crossing","behind"]:
-		var goal=c.ORIGIN+Space.point(c,"B02",Vector3(Shift.BAY.x,0,17. if state.phase=="crossing" else 7.))
-		body.travel_speed=2.0; body.move_direct(goal,delta)
-		if body.global_position.distance_to(goal)<.4: state.phase="behind" if state.phase=="crossing" else "bypassed"
-	elif state.phase=="bypassed":
-		# Don't leave a silent pedestrian parked in the patrol bay. Round
-		# the solid, windowless back of the shop before retiring the actor.
-		var street=Space.legacy(c,"B02",body.position)
-		var end=Vector3(-115.,0,-1.41) if street.z< -1.25 else Vector3(-105.7,0,-1.41)
-		var goal=c.ORIGIN+Space.point(c,"B02",end)
-		body.travel_speed=2.; body.move_direct(goal,delta)
-		if street.x> -114.6: return
-		var f=c.model.data.five_day
-		if f.event=="D2-03" and not f.done.has("rollcall") and not Shift.precleared(f): return
-		for p in c.game.players.values():
-			if is_instance_valid(p) and c.game.clear_line(p.global_position+Vector3.UP*1.5,body.global_position+Vector3.UP*1.2): return
-		state.phase="left"
 
 func inputs(delta: float,held: Dictionary):
 	var f=c.model.data.five_day
 	if f.event!="D2-03" or not f.world.has("fuel"): return
+	if f.done.has("cart") and not f.done.has("empty"): passage.tick(w)
 	if drawer and f.done.has("isolate"): drawer.offer(w.actors.get("fuel_staff"),c.model.data,c.game.players)
 	var state=f.world.fuel; var pushers=[]; var gate_held=false
 	for id in held.keys():
@@ -480,20 +405,18 @@ func contacts(f: Dictionary):
 	var mask=0
 	if f.event=="D2-03":
 		var d=f.done
-		if not d.has("register") or d.has("isolate") and not d.has("power"): mask|=1
+		if not d.has("register") or d.has("empty") and not d.has("manager") or d.has("isolate") and not d.has("power"): mask|=1
 		if d.has("register") and not d.has("cart"): mask|=2
-		if d.has("cart") and not d.has("tag"): mask|=4
-		if d.has("cart") and not d.has("empty"): mask|=8
-		if Shift.calling(f): mask|=16
-		if (d.has("rollcall") or Shift.precleared(f)) and not d.has("isolate") and not Shift.attendant(f): mask|=32
+		if Shift.calling(f): mask|=4
+		if (d.has("rollcall") or Shift.precleared(f)) and not d.has("isolate") and not Shift.attendant(f): mask|=8
 	if active_contacts==mask: return
 	active_contacts=mask
-	var targets=["five_fuel_counter","five_fuel_cart","five_fuel_panel","five_fuel_window",Shift.DESK,"five_fuel_gate"]
+	var targets=["five_fuel_counter","five_fuel_cart",Shift.DESK,"five_fuel_gate"]
 	for i in targets.size():
 		c.targets[targets[i]].collision_layer=4 if mask & (1<<i) else 0
-	c.targets[Shift.CLOCK_FACE].collision_layer=4 if mask & 16 else 0
-	c.targets[Shift.CLAIM].collision_layer=4 if mask & 16 else 0
-	for key in Shift.KEYS+Shift.CARDS: c.targets[key].collision_layer=4 if mask & 16 else 0
+	c.targets[Shift.CLOCK_FACE].collision_layer=4 if mask & 4 else 0
+	c.targets[Shift.CLAIM].collision_layer=4 if mask & 4 else 0
+	for key in Shift.KEYS+Shift.CARDS: c.targets[key].collision_layer=4 if mask & 4 else 0
 	if mask & 2: cart.set_meta("campaign_target","five_fuel_cart")
 	elif cart.has_meta("campaign_target"): cart.remove_meta("campaign_target")
 
@@ -525,11 +448,11 @@ func visuals():
 func dialogue(task: String) -> String:
 	match task:
 		"register": return "员工核对社区预约：应急电源给你们留着。先帮我把外头那箱移到窗口旁。价牌屏坏了，那上面的数不对。"
-		"cart": return "黄出租旁边：这儿漏了！来个人！\n员工抬头：等会儿，那边谁在？"
-		"tag": return "三号对讲机的插头垂在窗外，指示灯没亮。值班员说：电都拔了啊。"
-		"empty": return "黄车边只剩千斤顶。窗台上的对讲机又喊了一遍。"
+		"cart": return "黄出租旁边：这儿漏了！来个人！"
+		"empty": return "公路不见了。敲玻璃的是店长。"
+		"manager": return "店长记得，下午一点，黄出租来补过胎。"
 		"rollcall":
-			if Shift.attendant(c.model.data.five_day): return "司机碰翻了茶杯。「是我喊的。可那会儿才一点半。你看，我那轮子早拆了。」取车联上写着 13:40。"
+			if Shift.attendant(c.model.data.five_day): return "司机碰翻了茶杯。「是我喊的。可那会儿才下午一点。你看，我那轮子早拆了。」取车联上写着 13:40。"
 			if Shift.counted(c.model.data.five_day): return "17 号和 24 号卡片上，同一排红字：13:40，签退。"
 			return "补胎铺回执：两人已于 13:40 带走前胎。"
 		"isolate": return "闸底碰到地面的一刹那，价牌上的 101 灭了。"

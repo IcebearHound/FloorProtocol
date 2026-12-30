@@ -75,22 +75,19 @@ func shop():
 
 func forecourt():
 	var w=c.five_day
-	stage("D2-03",["register","cart","tag"])
+	stage("D2-03",["register","cart"])
 	var f=c.model.data.five_day
 	var bay=w.fuel.inspection_point()
-	var window=c.targets.five_fuel_window
-	var place=w.approach("fuel_window")+Vector3(0,0,5.)
+	var place=w.approach("fuel_counter")+Vector3(-1.28,0,6.75)
 	pose(place,bay,PI)
 	await snap("forecourt-turn")
-	check(not w.fuel.observing_empty(p.peer_id) and marks.marker_labels.any(func(label): return "三号位" in label.text),"the wider zone points to the bay; turning away is not evidence")
+	check(not w.fuel.passage.sees_bay(c,p) and marks.marker_labels.any(func(label): return "三号位" in label.text),"bay marker without a window prompt; back turned is not evidence")
 	pose(place,bay,deg_to_rad(26.))
+	check(not c.Reach.accessible(p,c.targets.five_fuel_counter) and w.request_context(p.peer_id,"fuel_counter").is_empty(),"ordinary hand reach stays short")
+	check(w.fuel.passage.sees_bay(c,p),"peripheral bay view away from the counter")
+	w.fuel.passage.tick(w)
+	check(f.world.fuel.has("road") and not f.done.has("empty"),"a glimpse immediately admits everyone; it is not a completed return")
 	await snap("forecourt")
-	check(not c.Reach.accessible(p,window) and w.request_context(p.peer_id,"fuel_window").is_empty(),"ordinary hand reach stays short")
-	check(w.fuel.observing_empty(p.peer_id),"peripheral bay view from six metres back")
-	for i in 6: w.interaction.tick(.1)
-	check(not f.done.has("empty"),"a short glance alone cannot award the clue")
-	for i in 8: w.interaction.tick(.1)
-	check(f.done.has("empty"),"host accepts a sustained view without returning to the window dot")
 
 func drill():
 	for control in c.objective_hud.get_parent().get_children():

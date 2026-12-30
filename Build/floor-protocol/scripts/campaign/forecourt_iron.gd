@@ -92,35 +92,6 @@ func crate():
 			rod(Vector3(q-.004,0,.27),Vector3(q+.004,0,.27),.036,Color.WHITE,COPPER,16)
 	pose=Transform3D.IDENTITY
 
-func open_circuit():
-	casting(Vector3(.12,.17,-.163),Vector3(.636,.728,.053),.027,ZINC)
-	casting(Vector3(.12,.17,-.133),Vector3(.602,.694,.019),.022,PAINT,Livery.PLATE)
-	soft(Vector3(.12,-.022,-.008),Vector3(.65,.044,.32),.024,Color.WHITE,IRON)
-	casting(Vector3(.12,.394,-.121),Vector3(.536,.121,.024),.017,RUBBER)
-	for x in [-.145,.385]:
-		for y in [.026,.485]: stud(Vector3(x,y,-.123))
-	# Leave an unmistakable void between brass prongs and wall socket.
-	casting(Vector3(.265,.21,-.107),Vector3(.218,.198,.047),.019,ZINC)
-	casting(Vector3(.265,.21,-.082),Vector3(.201,.18,.02),.016,PAINT,IVORY)
-	casting(Vector3(.265,.21,-.069),Vector3(.125,.101,.023),.011,IRON)
-	for x in [.241,.289]:
-		casting(Vector3(x,.21,-.056),Vector3(.015,.052,.008),.003,RUBBER,Color("555555"))
-	for y in [.145,.274]: stud(Vector3(.265,y,-.072),.69)
-	rod(Vector3(.352,.394,-.11),Vector3(.352,.394,-.087),.031,Color.WHITE,ZINC,18)
-	casting(Vector3(.26,.036,.042),Vector3(.1,.072,.083),.018,ORANGE)
-	for x in [.236,.284]: casting(Vector3(x,.094,.042),Vector3(.01,.051,.016),.002,COPPER)
-	for y in [.018,.031,.044]:
-		casting(Vector3(.26,y,.081),Vector3(.075,.005,.011),.002,RUBBER)
-	stud(Vector3(.26,.06,.083),.73)
-	# Supply-side ring and cable entering the dead receiver. Break the U
-	# curve into short arcs, not the faceted square cable from the prototype.
-	var path=[Vector3(.26,.036,.081),Vector3(.26,.036,.143),Vector3(.261,.019,.183),Vector3(.261,-.011,.202),Vector3(.259,-.061,.216),Vector3(.255,-.131,.218),Vector3(.236,-.204,.221),Vector3(.215,-.241,.216),Vector3(.174,-.265,.214),Vector3(.128,-.271,.212),Vector3(.086,-.261,.21),Vector3(.054,-.232,.206),Vector3(.036,-.18,.195),Vector3(.035,-.107,.182),Vector3(.043,-.044,.173),Vector3(.049,.008,.152),Vector3(.061,.041,.119),Vector3(.061,.042,.073)]
-	tube(path,.0125,Color.WHITE,ORANGE)
-	for i in 4:
-		var z=.09+.011*i
-		rod(Vector3(.26,.036,z),Vector3(.26,.036,z+.007),.016,Color.WHITE,RUBBER,12)
-	rod(Vector3(.061,.042,.071),Vector3(.061,.042,.115),.021,Color.WHITE,RUBBER,16)
-
 func warning_cage():
 	turn(Vector3.ZERO,[Vector2(.144,-.148),Vector2(.151,-.134),Vector2(.151,-.106),Vector2(.122,-.085),Vector2(.12,-.08),Vector2(0,-.08)],Color.WHITE,IRON)
 	for y in [-.066,.081,.128]:
