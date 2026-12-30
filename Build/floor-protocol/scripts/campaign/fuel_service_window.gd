@@ -71,8 +71,8 @@ func glazing(map: Node3D,host: Node3D):
 	var sign=new()
 	sign.after_hours()
 	var card=sign.mount(leaf,"AfterHours")
-	card.position=Vector3(1.252,.352,-.081)
-	Notices.letter(card,"Closed",Vector3(0,0,.009),Notices.CLOSED,.089,Livery.WHITE)
+	card.position=Vector3(1.252,.352,-.089)
+	Notices.plate(card,"Closed",Vector3(0,0,.009),Vector2(.501,.132),Notices.FUEL,Notices.CLOSED)
 	leaf.position.x=Notices.SHUT
 	stock(map,host,"B03/Blinds_03_001","Slats",Vector3(.513,1.79,-.112),Vector3(3.216,.855,.001))
 
@@ -82,10 +82,11 @@ func counter(map: Node3D,host: Node3D):
 	var yaw=(map.global_basis.inverse()*till.global_basis).orthonormalized().get_euler().y
 	stock(map,host,"B04/Cash_register","Till",Vector3(-.909,.201,-.39),Vector3(.325,.322,.388),Basis(Vector3.UP,1.69-yaw))
 	stock(map,host,"B05/Payment_Terminal","CardReader",Vector3(1.223,-.034,-.334),Vector3(.205,.026,.123),Basis(Vector3.UP,-PI*.5))
-	Notices.letter(host,"ServiceSign",SLEEVE+Vector3(0,.045,.008),"社区领取",.076,Livery.WHITE)
-	Notices.letter(host,"CollectionState",SLEEVE+Vector3(0,-.057,.008),Notices.COLLECTION,.051,INK)
-	Notices.letter(host,"PriceSign",PRICES+Vector3(0,.045,.008),"备件询价",.076,Livery.WHITE)
-	Notices.letter(host,"PriceState",PRICES+Vector3(0,-.057,.008),"外场结账",.051,INK)
+	# Preserve the enquiry plate's centre: it is also the original ray anchor.
+	Notices.plate(host,"ServiceSign",SLEEVE+Vector3(0,.045,.008),Vector2(.393,.105),Notices.FUEL,"社区领取")
+	Notices.plate(host,"CollectionState",SLEEVE+Vector3(0,-.057,.008),Vector2(.393,.088),Notices.FUEL,Notices.COLLECTION)
+	Notices.plate(host,"PriceSign",PRICES+Vector3(0,.045,.008),Vector2(.393,.105),Notices.FUEL,"备件询价")
+	Notices.plate(host,"PriceState",PRICES+Vector3(0,-.057,.008),Vector2(.393,.088),Notices.FUEL,"外场结账")
 	var lamp=task_light(host,Vector3(-.29,1.136,-.108),2.36,1.62)
 	lamp.spot_angle=65
 	lamp.light_specular=.48
@@ -138,15 +139,34 @@ func sash():
 	rod(Vector3(.756,.332,-.145),Vector3(.756,.58,-.145),.017,INK,PAINT,12)
 
 func after_hours():
-	# Removable hanging card on the shop side of the glass.
-	soft(Vector3.ZERO,Vector3(.519,.011,.169),.017,Livery.WHITE,PAINT,FACE)
-	soft(Vector3(0,0,.006),Vector3(.503,.002,.153),.012,LACQUER,PAINT,FACE)
-	var hook=Vector3(0,.191,0)
-	rod(hook+Vector3.BACK*.01,hook-Vector3.BACK*.008,.021,ALLOY)
-	for x in [-.188,.188]:
-		var eye=Vector3(x,.068,0)
-		rod(eye-Vector3.BACK*.008,eye+Vector3.BACK*.008,.008,BRASS)
+	# A pressed back and two eyelets on the shop side. The hook reaches
+	# the inside of the moving pane, not the stationary return beyond it.
+	soft(Vector3.ZERO,Vector3(.521,.015,.151),.012,ALLOY,METAL,FACE)
+	soft(Vector3(0,0,-.007),Vector3(.493,.005,.122),.01,LACQUER,PAINT,FACE)
+	var hook=Vector3(0,.191,-.013)
+	rod(hook,hook+Vector3.BACK*.031,.008,STEEL)
+	rod(hook+Vector3.BACK*.026,hook+Vector3.BACK*.031,.024,RUBBER,PAINT,16)
+	rod(hook-Vector3.BACK*.005,hook+Vector3.BACK*.002,.013,BRASS)
+	for x in [-.203,.203]:
+		var eye=Vector3(x,.058,-.013)
+		rod(eye-Vector3.BACK*.004,eye+Vector3.BACK*.011,.009,BRASS)
 		rod(eye,hook,.003,RUBBER,PAINT,6)
+
+func pocket(at: Vector3):
+	# Back-to-glass pads, folded side returns and a narrow shelf for the
+	# removable lower insert. The screw heads remain visible from the till.
+	soft(at,Vector3(.423,.01,.22),.012,ALLOY,METAL,FACE)
+	soft(at+Vector3(0,0,.005),Vector3(.405,.004,.21),.007,RUBBER,PAINT,FACE)
+	for side in [-1.,1.]:
+		var edge=at+Vector3(.204*side,0,0)
+		box(edge+Vector3(0,0,.006),Vector3(.01,.201,.009),STEEL,METAL)
+		for y in [-.081,.081]:
+			var pad=at+Vector3(.166*side,y,0)
+			rod(pad+Vector3.FORWARD*.0085,pad,.016,RUBBER,PAINT,12)
+			rod(pad+Vector3.FORWARD*.009,pad+Vector3.FORWARD*.008,.008,ALLOY)
+			rod(edge+Vector3(0,y,.009),edge+Vector3(0,y,.012),.004,BRASS)
+	for y in [-.104,-.01,.101]:
+		box(at+Vector3(0,y,.007),Vector3(.401,.004,.007),ALLOY,METAL)
 
 func joinery():
 	# One continuous stone sill. The projection stops short of the original
@@ -169,11 +189,7 @@ func joinery():
 		box(Vector3(span[0],.584,.009),Vector3(span[1],.009,.002),Livery.WHITE)
 	box(Vector3(.513,1.189,-.073),Vector3(3.23,.075,.206),ALLOY,METAL)
 	box(Vector3(-.29,1.143,-.108),Vector3(1.44,.026,.088),IVORY)
-	# A pair of matching changeable slips in acrylic pockets, not a floating sign.
-	for at in [SLEEVE,PRICES]:
-		soft(at,Vector3(.41,.009,.224),.011,Livery.WHITE,PAINT,FACE)
-		box(at+Vector3(0,.045,.005),Vector3(.395,.116,.002),LACQUER)
-		for x in [-.152,.152]: box(at+Vector3(x,.113,0),Vector3(.053,.028,.012),Color("d8caac"))
+	for at in [SLEEVE,PRICES]: pocket(at)
 	# Register, terminal and the clerk's cup all live behind glass.
 	box(Vector3(-.911,-.582,-.359),Vector3(.373,1.15,.473),Color("878577"))
 	soft(Vector3(-.907,.016,-.362),Vector3(.407,.048,.505),.014,STONE)

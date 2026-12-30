@@ -248,7 +248,7 @@ func dispatch():
 			rod(PICKUP_BOARD+Vector3(x,y,-.01),PICKUP_BOARD+Vector3(x,y,.029),.013,BRASS)
 
 # Previously cached lots have a single mesh including the fixed tray
-# and painted needle. Retain both live labels, sign and lighting circuit.
+# and painted needle. Retain the badge, live readout, sign and lighting circuit.
 static func refit_dispatch(host: MeshInstance3D):
 	var b=new()
 	b.dispatch()
@@ -273,8 +273,7 @@ func dispatch_face(map: Node3D,host: Node3D):
 	glaze.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	glaze.roughness=.76; sign.material_override=glaze
 	counter.add_child(sign); sign.position=PICKUP_BOARD+Vector3.BACK*.015
-	var clerk=counter.print_on(counter,Vector3(.015,.12,-.152),"当班   /   小 方",.042,INK)
-	clerk.name="Clerk"
+	var clerk=Depot.Notices.staff_badge(counter)
 	var digits=counter.print_on(counter,Vector3(.015,.209,-.152),"",.073,Color("86ffce"))
 	digits.name="Readout"
 	digits.font=preload("res://assets/fonts/Oswald-Variable.ttf")

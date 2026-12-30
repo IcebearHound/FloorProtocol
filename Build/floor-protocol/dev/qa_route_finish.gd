@@ -15,6 +15,15 @@ func follows(frame: Node3D,part: Node3D):
 	check(part.global_position.distance_to(before+frame.get_parent().global_basis*Vector3(2.,0,0))<.002,str(part.name)+" follows host")
 	frame.transform=home_pose
 
+func fuel_header(face: MeshInstance3D,right: bool) -> bool:
+	if not face.is_visible_in_tree() or not face.mesh is QuadMesh: return false
+	var ink=face.get_active_material(0) as StandardMaterial3D
+	if not ink or ink.albedo_texture!=preload("res://assets/fieldwork/fuel_plates.png"): return false
+	# Actual upper-left community and upper-right spares plates. Check both
+	# ends of the printed span so flipped UVs cannot satisfy the heading.
+	var x=.506 if right else .007
+	return face.basis.is_equal_approx(Basis.IDENTITY) and ink.uv1_offset.distance_to(Vector3(x,.007,0))<.003 and ink.uv1_scale.distance_to(Vector3(.487,.169,1))<.003
+
 func check_hatch(map: Node3D):
 	var host=map.get_node("CashWindow")
 	var glass=map.get_node("Buildings/B02/Glass_003")
@@ -32,7 +41,7 @@ func check_hatch(map: Node3D):
 	for key in ["Till","CardReader"]:
 		var reader=host.get_node(key)
 		check((reader.transform*reader.get_aabb()).end.z<-.12,key+" stays inside the shop")
-	check(not host.has_node("ChangeTray") and host.get_node("ServiceSign").text=="社区领取" and host.get_node("PriceSign").text=="备件询价","no outdoor payments; two distinct services")
+	check(not host.has_node("ChangeTray") and fuel_header(host.get_node("ServiceSign"),false) and fuel_header(host.get_node("PriceSign"),true),"no outdoor payments; two distinct services")
 	var attendant=AABB(Vector3(-.285,-1.16,-1.16),Vector3(.57,1.82,.54))
 	for key in ["Management","Management_009","Gadgets_01","Candy_002","Candy_005","Candy_003"]:
 		var prop=map.get_node("Buildings/B02/"+key)

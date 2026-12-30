@@ -27,6 +27,8 @@ const RETURN=AABB(Vector3(1.65,FLOOR,-3.405),Vector3(.69,1.12,1.295))
 const STAFF_STEP=AABB(Vector3(-.988,FLOOR,-4.693),Vector3(1.132,.2,.618))
 const OUTGOING=AABB(Vector3(3.655,FLOOR,-3.71),Vector3(.49,1.006,1.6))
 const SHIPPING=Vector3(1.995,1.176,-2.193)
+const PICKUP=Vector3(.207,.511,-3.379)
+const STAGING=Vector3(2.186,.871,-7.237)
 const SORT_X=[1.,2.2,3.4]
 const INCOMING=-6.46
 const SHELVED=Vector3(0,1.08,-7.595)
@@ -152,13 +154,31 @@ static func install(map: Node3D,drawings: Dictionary):
 	Aisles.connect_navigation(map,ENTRANCE,footprints())
 	fit.lighting(depot)
 	trolleys(lot)
-	var plate=map.get_node("Dispatch/Counter/Magpie")
-	var enamel=fit.surface(INKJET)
-	enamel.roughness=.84
-	enamel.metallic_specular=.16
-	enamel.uv1_offset=Vector3(516./2048.,260./1024.,0)
-	enamel.uv1_scale=Vector3(632./2048.,184./1024.,1.)
-	plate.material_override=enamel
+	# Older prepared counters can arrive ahead of the new shop. Keep the
+	# reader's live digits intact when fitting its removable employee badge.
+	var counter=map.get_node("Dispatch/Counter")
+	var badge=counter.get_node("Clerk")
+	if badge is Label3D:
+		badge.free()
+		Notices.staff_badge(counter)
+	var board=counter.get_node("Magpie")
+	# Keep the original green magpie enamel on the staff side, with its own
+	# outward normal. The customer side changes with the actual service.
+	var back=MeshInstance3D.new()
+	back.name="MagpieReverse"
+	back.mesh=board.mesh
+	back.material_override=board.material_override
+	back.rotation.y=PI
+	back.position=Vector3.FORWARD*.03
+	back.visibility_range_end=board.visibility_range_end
+	back.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	board.add_child(back)
+	# The new insert slides between the bolt rows at +/-245 mm. Keep the
+	# original full-depth face on the back without stretching the six glyphs.
+	var strip=QuadMesh.new()
+	strip.size=Vector2(1.594,.407)
+	board.mesh=strip
+	Notices.glaze(board,Notices.DEPOT,"请出示取件码")
 
 # Hook only this map's materials to power and weather. The order of the
 # surfaces comes from cut_pattern, even when loading a shared baked mesh.
@@ -341,10 +361,35 @@ func shelf_bodies(depot: Node3D):
 		counter.add_child(hit)
 
 func service_marks(depot: Node3D):
-	Notices.letter(depot,"PickupState",Vector3(.207,.511,-3.38),"取件出库",.192,PAPER)
-	Notices.letter(depot,"ShippingSign",SHIPPING+Vector3(0,.044,.015),"寄件 · 问题件",.071,PAPER)
-	Notices.letter(depot,"ShippingState",SHIPPING+Vector3(0,-.078,.015),"业务咨询",.056,Color("ffdd87"))
-	Notices.letter(depot,"Staging",Vector3(2.186,.871,-7.237),"待分拣",.067,PAPER)
+	# The rails also fit a pre-baked Shelving pattern: keep the existing
+	# weighted foot, shelf lip, bird mark and shipping enquiry ray in place.
+	soft(PICKUP,Vector3(1.165,.018,.301),.017,ALLOY,METAL,FACE)
+	soft(PICKUP+Vector3.BACK*.009,Vector3(1.142,.006,.282),.012,OCEAN,PAINT,FACE)
+	Notices.plate(depot,"PickupState",PICKUP+Vector3.BACK*.013,Vector2(1.088,.267),Notices.DEPOT,"取件出库")
+	soft(SHIPPING+Vector3.BACK*.01,Vector3(.537,.008,.256),.009,OCEAN,PAINT,FACE)
+	Notices.plate(depot,"ShippingSign",SHIPPING+Vector3(0,.044,.015),Vector2(.504,.132),Notices.DEPOT,"寄件·问题件")
+	Notices.plate(depot,"ShippingState",SHIPPING+Vector3(0,-.078,.015),Vector2(.504,.097),Notices.DEPOT,"业务咨询")
+	var back=Notices.plate(depot,"ShippingReverse",SHIPPING+Vector3(0,.044,-.01),Vector2(.49,.12),Notices.DEPOT,"槐荫驿站")
+	back.rotation.y=PI
+	Notices.plate(depot,"Staging",STAGING+Vector3.BACK*.002,Vector2(.433,.092),Notices.DEPOT,"待分拣")
+	for side in [-1.,1.]:
+		var pin=PICKUP+Vector3(.56*side,0,.009)
+		rod(pin,pin+Vector3.BACK*.007,.009,STEEL)
+		var edge=SHIPPING+Vector3(.26*side,0,0)
+		soft(edge+Vector3.BACK*.009,Vector3(.016,.018,.245),.004,ALLOY,METAL,FACE)
+		for y in [-.091,.091]:
+			rod(edge+Vector3(0,y,-.011),edge+Vector3(0,y,.02),.005,BRASS)
+		var clip=STAGING+Vector3(.221*side,0,-.005)
+		box(clip,Vector3(.01,.099,.018),STEEL,METAL)
+	# Twin grooves catch the lower insert. A triangular stay ties the back
+	# of the case to the metal shoe; neither print projects past the plinth.
+	for y in [-.026,.116]:
+		box(SHIPPING+Vector3(0,y,.012),Vector3(.51,.006,.01),STEEL,METAL)
+	soft(SHIPPING+Vector3(0,-.053,-.009),Vector3(.201,.012,.058),.008,OCEAN,PAINT,FACE)
+	soft(SHIPPING+Vector3(0,-.18,-.018),Vector3(.154,.014,.079),.009,ALLOY,METAL)
+	for side in [-1.,1.]:
+		rod(SHIPPING+Vector3(.023*side,-.176,-.049),SHIPPING+Vector3(.074*side,-.042,-.013),.009,ALLOY)
+	mount(depot,"PlateHardware",1,17.)
 
 func sorting(map: Node3D,lot: Node3D):
 	# Keep the rear cross-aisle open between 04 and the numbered rows.
@@ -390,8 +435,6 @@ func packing_desk():
 	soft(Vector3(SHIPPING.x,.975,SHIPPING.z),Vector3(.506,.03,.144),.018,OCEAN)
 	box(Vector3(SHIPPING.x,1.027,SHIPPING.z-.018),Vector3(.053,.086,.026),ALLOY,METAL)
 	soft(SHIPPING,Vector3(.542,.016,.261),.014,SNOW,PAINT,FACE)
-	box(SHIPPING+Vector3(0,.044,.009),Vector3(.532,.149,.003),COBALT)
-	box(SHIPPING+Vector3(0,-.078,.009),Vector3(.532,.091,.003),NAVY)
 	# Flattened cartons, a stack of padded mailers and a used roll of tape.
 	for i in 6:
 		var rotation=Basis(Vector3.UP,.032*sin(i*4.12))

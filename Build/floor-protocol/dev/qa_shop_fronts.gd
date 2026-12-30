@@ -4,6 +4,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 const Signs=preload("res://scripts/campaign/shop_signs.gd")
 const Joinery=preload("res://scripts/campaign/shop_joinery.gd")
 const Depot=preload("res://scripts/campaign/parcel_depot.gd")
+const Cards=preload("res://scripts/campaign/service_counter_cards.gd")
 var eye: Camera3D
 
 func aim_at(tag: String,center: Vector3,step_back: Vector3,angle: float):
@@ -86,6 +87,45 @@ func inspect_depot(map: Node3D,dark: bool):
 		var bounds=Signs.bounds(map,cart)
 		check(bounds.size.distance_to(cart.get_meta("postal_dimensions"))<.006 and absf(bounds.position.y-.152)<.005,"loaded trolley keeps its pavement footprint: "+str(i))
 
+# Independently index the photographed sheets in reading order, not by the
+# text requested by the presenter. Reject a blank, reversed or adjacent cell.
+func shows(face: MeshInstance3D,sheet: Texture2D,index: int,reverse=false,displayed=true) -> bool:
+	if face.is_visible_in_tree()!=displayed: return false
+	if not face.mesh is QuadMesh or not face.basis.is_equal_approx(Basis(Vector3.UP,PI) if reverse else Basis.IDENTITY): return false
+	var ink=face.get_active_material(0) as StandardMaterial3D
+	if not ink or ink.albedo_texture!=sheet or ink.emission_enabled or ink.cull_mode!=BaseMaterial3D.CULL_BACK: return false
+	var span=ink.uv1_scale
+	var uv=ink.uv1_offset+span*.5
+	return span.x>.47 and span.x<.5 and span.y>.13 and span.y<.18 and absf(uv.x-(.25+.5*(index%2)))<.01 and absf(uv.y-(floorf(index*.5)+.5)/6.)<.032
+
+func check_contact(face: MeshInstance3D,key: String,approach: Vector3):
+	var area=c.targets.get(key)
+	if not check(area is Area3D and area==c.map.get_node(key) and area.collision_layer==4,key+" retains a single live information target"): return
+	var pose=face.global_transform.translated_local(Vector3(0,-.044,.062))
+	check(area.global_transform.is_equal_approx(pose) and area.get_child(0).shape.size.is_equal_approx(Vector3(.51,.34,.096))
+		and c.map.to_global(area.get_meta("approach")).distance_to(face.get_parent().to_global(approach))<.003,key+" reader depth and approach")
+
+func inspect_plates(sill: Node3D,depot: Node3D,on_shift: bool):
+	var collection=Cards.collection_state(c) if on_shift else "应急物资"
+	var status=["应急物资","预约登记","已登记","值班问询","正在备货","请领取","已领取"].find(collection)
+	check(status>=0 and shows(sill.get_node("CollectionState"),Cards.FUEL,2+status) and shows(sill.get_node("ServiceSign"),Cards.FUEL,0),"collection window: "+collection)
+	check(shows(sill.get_node("PriceSign"),Cards.FUEL,1) and shows(sill.get_node("PriceState"),Cards.FUEL,9 if Cards.sales(c) else 10),"spares plate follows the original till")
+	var counter=c.map.get_node("Dispatch/Counter")
+	var staffed=c.household_view.courier.visible
+	var reserved=c.State.FiveDay.active(c.public) and c.public.five_day.event=="D4-02"
+	var pickup=6 if reserved else (4 if staffed else (5 if Cards.self_pickup(c) else 7))
+	check(shows(depot.get_node("PickupState"),Cards.DEPOT,pickup) and shows(depot.get_node("Staging"),Cards.DEPOT,8),"pickup status and sorting shelf")
+	check(shows(depot.get_node("ShippingSign"),Cards.DEPOT,0) and shows(depot.get_node("ShippingState"),Cards.DEPOT,2 if reserved else (1 if staffed else 3)),"shipping / exceptions and actual desk status")
+	var badge=counter.get_node("Clerk")
+	check(badge.visible==staffed and shows(badge,Cards.DEPOT,9,false,staffed) and counter.get_node("Readout") is Label3D,"employee insert follows Xiao Fang; live SMS display remains separate")
+	var board=counter.get_node("Magpie")
+	var back=board.get_node("MagpieReverse")
+	check(shows(board,Cards.DEPOT,10 if staffed and not reserved else 11),"request the pickup code only during attended parcel service")
+	check(shows(depot.get_node("ShippingReverse"),Cards.DEPOT,11,true) and back.is_visible_in_tree() and back.basis.is_equal_approx(Basis(Vector3.UP,PI))
+		and back.get_active_material(0).albedo_texture==preload("res://assets/fieldwork/dispatch.png"),"two staff sides read upright without mirrored lettering")
+	check_contact(sill.get_node("PriceSign"),Cards.SPARES,Vector3(1.302,-1.16,1.23))
+	check_contact(depot.get_node("ShippingSign"),Cards.SHIPPING,Vector3(1.975,-.012,-1.05))
+
 func route():
 	if not check(DisplayServer.get_name()!="headless","requires live shop facades"):return
 	await step(12)
@@ -149,13 +189,21 @@ func route():
 	var on_shift=c.State.FiveDay.active(c.public) and c.public.five_day.event=="D2-03"
 	var glass=leaf.transform*pane.transform*pane.get_aabb()
 	check(pane.visible and (absf(glass.get_center().x)<.025 and glass.size.x>1.2)!=on_shift,"the glass itself covers the opening off shift")
-	check(card.visible!=on_shift and card.get_node("Closed").text=="暂停办理","closure card comes down for service")
+	var closed=card.get_node("Closed")
+	check(card.visible!=on_shift and shows(closed,Cards.FUEL,11,false,not on_shift),"closure card comes down for service")
+	inspect_plates(sill,depot,on_shift)
 	for shot in [
 		["dispatch-entry",depot,Vector3(.16,1.59,-.35),Vector3(-.512,1.23,-3.68),68.],
 		["dispatch-aisle",depot,Vector3(-4.35,1.518,-1.42),Vector3(-4.36,1.063,-5.53),68.],
 		["dispatch-shipping",depot,Vector3(1.58,1.483,-1.012),Vector3(1.91,1.02,-3.038),61.],
+		["dispatch-return",depot,Vector3(2.83,1.396,-3.08),Vector3(2.015,1.137,-2.19),36.],
+		["dispatch-scale",depot,Vector3(.545,1.252,-2.378),Vector3(.123,.876,-3.55),53.],
+		["dispatch-magpie",depot,Vector3(1.1,2.07,-6.62),Vector3(0,2.21,-4.68),39.],
+		["dispatch-sorting",depot,Vector3(2.623,1.376,-5.642),Vector3(2.186,.884,-7.237),38.],
 		["dispatch-rear",depot,Vector3(3.061,1.478,-4.626),Vector3(.118,1.007,-7.535),67.],
 		["fuel-front",sill,Vector3(.502,.413,3.077),Vector3(.463,.432,0),50.],
+		["fuel-sleeve",sill,Vector3(-.521,.433,1.17),Vector3(-.46,.393,.02),41.],
+		["fuel-price",sill,Vector3(1.562,.456,1.2),Vector3(1.302,.38,.024),33.],
 		["fuel-inside",sill,Vector3(-.768,.463,-2.632),Vector3(.304,.105,-.16),67.]
 	]:
 		var frame=shot[1]

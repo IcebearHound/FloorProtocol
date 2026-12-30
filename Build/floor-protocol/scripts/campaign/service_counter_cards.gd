@@ -1,32 +1,77 @@
 extends RefCounted
 ## Posted information only. The original counter, till, courier and their
 ## server checks remain the sole paths to a purchase, pickup or job.
-const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const FUEL=preload("res://assets/fieldwork/fuel_plates.png")
+const DEPOT=preload("res://assets/fieldwork/depot_plates.png")
+# Inside the rolled rims on the two original 1448 x 1086 sheets. The hand-set
+# rows have different heights; keep the gutter out of the trilinear footprint.
+const WINDOW={
+	"社区领取":Rect2(10,8,705,184), "备件询价":Rect2(733,8,706,184),
+	"应急物资":Rect2(10,211,705,165), "预约登记":Rect2(733,211,706,165),
+	"已登记":Rect2(10,396,705,160), "值班问询":Rect2(733,396,706,160),
+	"正在备货":Rect2(10,577,705,159), "请领取":Rect2(733,577,706,159),
+	"已领取":Rect2(10,757,705,145), "外场结账":Rect2(733,757,706,145),
+	"暂停销售":Rect2(10,922,705,153), "暂停办理":Rect2(733,922,706,153)
+}
+const COUNTER={
+	"寄件·问题件":Rect2(11,13,703,159), "业务咨询":Rect2(734,13,702,159),
+	"仅办社区领取":Rect2(11,194,703,158), "暂停办理":Rect2(734,194,702,158),
+	"取件出库":Rect2(11,374,703,158), "自助取件":Rect2(734,374,702,158),
+	"社区物资领取":Rect2(11,555,703,156), "暂停取件":Rect2(734,555,702,156),
+	"待分拣":Rect2(11,733,703,159), "当班 / 小方":Rect2(734,733,702,159),
+	"请出示取件码":Rect2(11,915,703,157), "槐荫驿站":Rect2(734,915,702,157)
+}
 const SPARES="fuel_spares_board"
 const SHIPPING="dispatch_enquiries"
 const PICKUP_DIRECTIONS="dispatch_101_directions"
 const CLOSED="暂停办理"
 const COLLECTION="应急物资"
 const SHUT=-1.244
-var collection: Label3D
-var prices: Label3D
+var collection: MeshInstance3D
+var prices: MeshInstance3D
 var leaf: Node3D
 var after_hours: Node3D
-var pickup: Label3D
-var shipping: Label3D
-var clerk: Label3D
+var pickup: MeshInstance3D
+var shipping: MeshInstance3D
+var clerk: MeshInstance3D
+var overhead: MeshInstance3D
 
-static func letter(parent: Node3D,key: String,at: Vector3,words: String,height: float,color: Color) -> Label3D:
-	var ink=Label3D.new()
-	ink.name=key; ink.font=FONT; ink.font_size=64; ink.pixel_size=height/64.
-	ink.outline_size=0; ink.double_sided=false
-	ink.modulate=color; ink.text=words
-	ink.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ink.visibility_range_end=17.
-	parent.add_child(ink); ink.position=at
-	return ink
+static func plate(parent: Node3D,key: String,at: Vector3,size: Vector2,sheet: Texture2D,words: String) -> MeshInstance3D:
+	var face=MeshInstance3D.new()
+	var quad=QuadMesh.new()
+	quad.size=size
+	face.mesh=quad
+	face.name=key
+	face.position=at
+	face.visibility_range_end=17.
+	glaze(face,sheet,words)
+	parent.add_child(face)
+	return face
 
-static func contact(c,sign: Label3D,key: String,title: String,approach: Vector3):
+static func glaze(face: MeshInstance3D,sheet: Texture2D,words: String):
+	# Only the frame has a back. Ink faces +Z and never shines in a blackout.
+	var enamel=StandardMaterial3D.new()
+	enamel.albedo_texture=sheet
+	enamel.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	enamel.texture_repeat=false
+	enamel.roughness=.63
+	enamel.metallic_specular=.22
+	face.material_override=enamel
+	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	insert(face,words)
+
+static func insert(face: MeshInstance3D,words: String):
+	var enamel=face.material_override as StandardMaterial3D
+	var tile: Rect2=WINDOW[words] if enamel.albedo_texture==FUEL else COUNTER[words]
+	var corner=Vector3(tile.position.x/1448.,tile.position.y/1086.,0.)
+	if enamel.uv1_offset.is_equal_approx(corner): return
+	enamel.uv1_scale=Vector3(tile.size.x/1448.,tile.size.y/1086.,1.)
+	enamel.uv1_offset=corner
+
+static func staff_badge(counter: Node3D) -> MeshInstance3D:
+	return plate(counter,"Clerk",Vector3(.015,.12,-.152),Vector2(.236,.048),DEPOT,"当班 / 小方")
+
+static func contact(c,sign: MeshInstance3D,key: String,title: String,approach: Vector3):
 	var area=c.map.get_node_or_null(key)
 	if not area:
 		area=Area3D.new()
@@ -39,7 +84,7 @@ static func contact(c,sign: Label3D,key: String,title: String,approach: Vector3)
 	area.set_meta("campaign_target",key)
 	area.set_meta("title",title)
 	area.set_meta("approach",c.map.to_local(sign.get_parent().to_global(approach)))
-	# A thin readable surface in front of the paper, not a second hit on
+	# A thin readable surface in front of the enamel, not a second hit on
 	# the original scale or a volume behind the shop's glass collision.
 	area.global_transform=sign.global_transform.translated_local(Vector3(0,-.044,.062))
 	c.bind_target(area)
@@ -64,24 +109,24 @@ func update(c,desk_open: bool,appointment: bool):
 			pickup=depot.get_node("PickupState")
 			shipping=depot.get_node("ShippingState")
 			clerk=c.map.get_node("Dispatch/Counter/Clerk")
+			overhead=c.map.get_node("Dispatch/Counter/Magpie")
 			contact(c,depot.get_node("ShippingSign"),SHIPPING,"寄件与问题件",Vector3(1.975,-.012,-1.05))
 	if is_instance_valid(collection):
 		var shift=on_shift(c)
 		var position_x=0. if shift else SHUT
 		if not is_equal_approx(leaf.position.x,position_x): leaf.position.x=position_x
 		if after_hours.visible==shift: after_hours.visible=not shift
-		set_text(collection,collection_state(c) if shift else COLLECTION)
-		set_text(prices,"外场结账" if sales(c) else "暂停销售")
+		insert(collection,collection_state(c) if shift else COLLECTION)
+		insert(prices,"外场结账" if sales(c) else "暂停销售")
 	if is_instance_valid(pickup):
 		var title="取件出库" if desk_open else "暂停取件"
 		if not desk_open and self_pickup(c): title="自助取件"
 		if appointment: title="社区物资领取"
-		set_text(pickup,title)
-		set_text(shipping,"仅办社区领取" if appointment else ("业务咨询" if desk_open else CLOSED))
+		insert(pickup,title)
+		insert(shipping,"仅办社区领取" if appointment else ("业务咨询" if desk_open else CLOSED))
+		# The self-service and community cases do not ask for Xiao Fang's SMS code.
+		insert(overhead,"请出示取件码" if desk_open and not appointment else "槐荫驿站")
 		if clerk.visible!=desk_open: clerk.visible=desk_open
-
-static func set_text(ink: Label3D,words: String):
-	if ink.text!=words: ink.text=words
 
 static func sales(c) -> bool:
 	return c.Till.Rules.available(c.public,"gas_service")

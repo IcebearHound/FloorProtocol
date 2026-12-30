@@ -389,6 +389,8 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 ### 槐荫里沿街商铺 · assets/fieldwork
 
+加油站窗口和槐荫驿站的 24 款搪瓷铭牌（`fuel_plates.png`、`depot_plates.png`）由本项目使用 OpenAI ImageGen 原创生成，含图标、文字及营业、停办各版。窗夹、吊绳、插槽与台座按原柜台尺寸建模。游戏按实际业务状态换牌，取件码由原读码器实时显示。
+
 槐荫里街面灯箱的八张套色广告（`street_trade.webp`、`street_glass.webp`）与活动印层（`street_ghost.png`）由 [制版脚本](../../Tools/game/bake-street-ads.cjs) 绘制，字模沿用 Noto Serif SC、Noto Sans CJK SC 和 Oswald。异常版（`street_trade_after.png`、`street_glass_after.png`）由 OpenAI ImageGen 基于原版广告重绘；汽服与照相馆双联画（`street_film.png`）由 OpenAI ImageGen 为本项目生成，人物与品牌均为虚构。背光、倒影、换画和印层动作在游戏内渲染。
 
 小区门外、花园与电梯厅的摄影广告（`street_lift.png`、`street_avenue.png`）及对应异常画面（`street_lift_after.png`、`street_avenue_after.png`）由 OpenAI ImageGen 为本项目生成，人物、产品与场景为虚构。灯箱内的笑容、楼层灯光、海浪、视线、车灯、床单、脉搏和水面动作由游戏着色器驱动。
