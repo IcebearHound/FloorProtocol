@@ -3788,9 +3788,10 @@ func dawn_evacuation_route():
 			if not check(not p.traversing and p.position.y-c.ORIGIN.y< -9,"normal S descends real continuous ladder rail to maintenance floor"): return
 			if not check(evacuation.route.carrying(c.public,1),"actual carried case follows original ladder without dropping or duplication"): return
 		if not c.public.five_day.done.has("steps"):
-			for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-2.15,-9.305532,-30.5),Vector3(-2.15,-9.305532,-35)]:
+			for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-2.15,-9.305532,-30.5),point("underground_window")-c.ORIGIN]:
 				if not await walk_line("original dry branch and raised bank",c.ORIGIN+at): return
 			await step(195)
+			if not check(c.Reach.accessible(p,c.targets.five_evac_steps),"signed gate stop lets the runner inspect the closed grille"): return
 			if not await physical("steps",false): return
 		if not c.public.five_day.done.has("sign"):
 			if not await walk_line("original maintenance bank to signed junction",point("underground_junction")): return

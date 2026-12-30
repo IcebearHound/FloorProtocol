@@ -82,7 +82,8 @@ func setup(world):
 	# Aim at the actual person or equipment, not at empty air above the
 	# player's own shoes. The approach remains in the public lane.
 	for row in [
-		["five_evac_receiver","接应员",Vector3(-.38,1.39,0),Vector3(0,0,2.78)],
+		# Behind the 2.4 m greeting line, facing the badge within arm's reach.
+		["five_evac_receiver","接应员",Vector3(-.38,1.39,0),Vector3(-.38,0,2.43)],
 		["five_evac_phone","社区电话",Vector3(-1.2,.94,-.23),Vector3(-1.2,0,1.42)],
 		["five_evac_terminal","列车终端",Vector3(1.2,1.05,-.23),Vector3(1.2,0,1.42)],
 		["five_evac_medic","医务交接",Vector3(.38,1.39,0),Vector3(.39,0,1.92)]]:

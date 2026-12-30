@@ -75,7 +75,9 @@ func bedroom() -> bool:
 	Input.action_release("back")
 	if not landed:return false
 	if host:write("lower")
-	for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-2.15,-9.305532,-30.5),Vector3(-2.15,-9.305532,-35 if host else -36.1)]:
+	var stop=point("underground_window")-c.ORIGIN
+	if not host: stop.z+=.84
+	for at in [Vector3(-2.15,-10.07639,-27.93884),Vector3(-2.15,-9.305532,-30.5),stop]:
 		if not await walk_line("through isolation gate",c.ORIGIN+at):return false
 	if not await join_at("past"):return false
 	await step(20)

@@ -51,7 +51,9 @@ func build(owner,steps: Vector3,sign: Vector3):
 	var grille=c.targets.five_evac_steps
 	grille.position=gate+Vector3(0,1.34,-.15)
 	grille.get_child(0).shape.size=Vector3(1.43,1.99,.1)
-	grille.set_meta("approach",gate+Vector3(0,0,-3.15))
+	# Leave room for the gate to close behind the entire capsule, but
+	# keep the face of the grille inside the shared interaction range.
+	grille.set_meta("approach",gate+Vector3(0,0,-2.15))
 	gate_lamp=light(self,gate+Vector3(.12,2.26,-.52),Color("f9a362"),.11,2.55)
 	back_lamp=light(self,gate+Vector3(0,1.37,1.26),Color("ffa151"),0.,2.75)
 	brake=sound(gate+Vector3(0,1.,0),THUD)
@@ -270,7 +272,9 @@ func next_step() -> Dictionary:
 	if not f.done.has("steps"):
 		var at_gate=point.z<gate.z
 		var title="穿过铁网闸门" if not at_gate else "等身后的铁闸落锁" if not s.gate_secured else "停下，回头看闸后"
-		if at_gate and s.gate_secured and point.z<gate.z-4.6: title="回到闸前，听脚步"
+		if at_gate and s.gate_secured:
+			var eye=p.global_position+c.Reach.EYE_OFFSET
+			if eye.distance_to(c.Reach.nearest_surface(c.targets.five_evac_steps,eye))>c.Reach.RANGE: title="回到闸前，听脚步"
 		return {"key":"five_evac_steps","title":title}
 	if not f.done.has("sign"):
 		return {"key":"five_evac_sign","title":"对照拓印，按同号键" if absf(point.z-junction.z)<2. else "沿左墙找分流器"}
