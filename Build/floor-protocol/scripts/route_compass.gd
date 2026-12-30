@@ -7,6 +7,11 @@ const Air=preload("res://scripts/campaign/safe07_airlock.gd")
 const REPLAN=1.0
 const DRIFT=1.02
 const RANGE=6.25
+# First full-width row on the storey landing (atrium/egress.py).
+# The inclined handrail reaches v=6.737, leaving only .263 m to the
+# row centre for a .27 m body. Keep the turn inside the same .5 m cells.
+const TURN_ROW=7.
+const TURN_OUT=.2
 var steps=PackedVector3Array()
 var remaining=PackedFloat32Array()
 var start=0
@@ -35,10 +40,21 @@ func clear():
 	anchor=Vector3.INF
 	next=0.
 
+static func turn_bay(at: Vector3) -> Dictionary:
+	var well=Levels.flight(at)
+	if well.is_empty() or Levels.number(at)<=well.first: return {}
+	var uv=Levels.local(well,at)
+	if snappedf(uv.y,.5)!=TURN_ROW or absf(uv.x)>1.: return {}
+	return well
+
 func build(game,path:Array[Vector2i],target: Vector3):
 	focus=target
 	steps.resize(path.size())
-	for i in path.size(): steps[i]=Levels.point(path[i])
+	for i in path.size():
+		var step=Levels.point(path[i])
+		var well=turn_bay(step)
+		if not well.is_empty(): step.z+=well.sign*TURN_OUT
+		steps[i]=step
 	remaining.resize(path.size())
 	if not path.is_empty():
 		remaining[-1]=steps[-1].distance_to(Levels.seated(target))
@@ -78,6 +94,10 @@ func stair() -> String:
 	return ""
 
 func walkable(space,from: Vector3,to: Vector3) -> bool:
+	# A sweep can ignore the rail already touching its start. Cross the
+	# apron to the lane cell (|u|=1) before looking ahead up the flight.
+	var well=turn_bay(from)
+	if not well.is_empty() and absf(from.x-well.x)<.75 and Levels.local(well,to).y<TURN_ROW: return false
 	var feet=Levels.seated(from)
 	query.transform=Transform3D(Basis.IDENTITY,feet+Vector3.UP*.915)
 	query.motion=to-feet
