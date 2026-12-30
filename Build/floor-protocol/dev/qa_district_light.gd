@@ -270,8 +270,26 @@ func check_clinic(ward,cladding: Array):
 			if tile.get_meta("hospital_source_part","")=="Tile_Wall_Window" and tile.get_active_material(1)==shared: matched+=1
 	check(matched==48 and shared in cladding,"all three clinic floors use the same weathered glass")
 	check_ward_walls(ward.get_parent(),sills.multimesh,shared)
+	check_clinic_lamps(ward.get_parent(),upper)
 	check_clinic_routes(ward.get_parent())
 	check_clinic_deck(ward.get_parent(),upper)
+
+func check_clinic_lamps(house: Node3D,upper: Node3D):
+	var fit=preload("res://scripts/campaign/clinic_fit.gd")
+	var decks=[house,upper.get_node("Floor2"),upper.get_node("Floor3")]
+	for deck in decks.size():
+		var floor_name=fit.FLOORS[deck]
+		var rows: Array=fit.SURVEY.get_meta(floor_name+"_lights")
+		var fitted=decks[deck].get_node_or_null("Clinic2013")
+		var matched=0
+		for i in rows.size():
+			var row=rows[i]
+			if not fitted: break
+			var light=fitted.get_node_or_null("Ballast"+str(i)) as SpotLight3D
+			if (light and row.size()==4 and light.position.is_equal_approx(row[0])
+				and is_equal_approx(light.spot_range,row[1]) and is_equal_approx(light.light_energy,row[2])
+				and light.light_color.is_equal_approx(Color(row[3]))): matched+=1
+		check(matched==rows.size() and matched>0,"all surveyed positions, ranges, energies and tints for "+floor_name)
 
 func check_clinic_routes(house: Node3D):
 	var survey=preload("res://assets/clinic_2013/survey.tres")
