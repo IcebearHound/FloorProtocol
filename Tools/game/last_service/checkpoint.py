@@ -580,6 +580,31 @@ def parking():
                 press('Grey','f8f8f4',(0,-.077,0),(.081,.076,.004),.027,.001,4)
 
 
-MODELS = {'check_gate': gate, 'check_inner': lambda: gate(pi), 'check_leaf': leaf,
+def meter(row):
+    # A-side census. The carriage leaves 62 mm between door and pocket.
+    # Only the two recessed reels turn; their UV at rest is the real 00 page.
+    press('Rubber',INK,(0,0,.005),(.952,.231,.01),.028,.003,4)
+    press('Steel',ALLOY,(0,0,.015),(.937,.222,.024),.025,.007,4)
+    press('Oil',DEEP,(-.144,0,.026),(.62,.166,.009),.014,.003)
+    panel('Census',WHITE,(-.144,0,.031),(.608,.15),
+          (5/1536,(4+row*341)/1024,1530/1536,(337+row*341)/1024),(12,4))
+    studs((-.144,0,.027),(.572,.187),.0075)
+    press('Rubber',INK,(.304,0,.025),(.278,.205,.012),.014,.003)
+    press('Steel',ALLOY,(.304,0,.032),(.269,.199,.012),.012,.003)
+    press('Rubber',COAL,(.304,0,.038),(.255,.188,.008),.009,.002)
+    for cx in (.239,.37):
+        grid('MeterDrum',WHITE,(3,14),
+             lambda u,v:(cx+(u-.5)*.112,(.5-v)*.181,.054-.011*(v*2-1)**2),
+             (16/1536,704/1024,156/1536,1016/1024))
+        for sy in BOTH:
+            box('Oil',INK,(cx,sy*.091,.044),(.12,.005,.007))
+        box('Steel',COAL,(cx,0,.055),(.113,.0019,.0015))
+    box('Oil',DEEP,(.304,0,.047),(.011,.188,.013))
+    for x in (.17,.438):
+        rod('Steel',STEEL,(x,0,.034),(x,0,.043),.006,6,True)
+
+
+MODELS = {'check_headbook': lambda: meter(0), 'check_headscale': lambda: meter(1),
+          'check_gate': gate, 'check_inner': lambda: gate(pi), 'check_leaf': leaf,
           'check_lock': chamber, 'check_office': registry, 'check_tray': drawer,
           'check_receipt': receipt}

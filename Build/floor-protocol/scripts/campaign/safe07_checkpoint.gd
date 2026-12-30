@@ -10,6 +10,7 @@ const STOP=Color("ff3824")
 const PASS=Color("28e476")
 var stock: Cast
 var signals={}
+var census=preload("res://scripts/campaign/safe07_census.gd").new()
 var tray: Node3D
 var slip: Node3D
 var lost_power=false
@@ -102,7 +103,9 @@ func gate(world,key: String):
 		# A moveable box is the rail proxy, not a blank plate over the porthole.
 		Layers.set_mask(leaf,0)
 		leaf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		stock.piece("check_leaf",leaf).rotation.y=-PI*.5
+		var skin=stock.piece("check_leaf",leaf)
+		skin.rotation.y=-PI*.5
+		if outer: census.fit(skin,stock,side)
 		leaves.append(leaf)
 	door.leaves=leaves
 	door.slab=leaves[0]

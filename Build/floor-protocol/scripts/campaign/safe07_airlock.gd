@@ -112,6 +112,7 @@ static func tick(game):
 				else:
 					# Someone boarded through the release door as it shut.
 					cycle.entry=opening
+					cycle.erase("hold")
 					cycle.phase=BALANCE
 					cycle.until=s.elapsed+SEALED
 					game.broadcast_sound("safe07_bleed",Vector3(0.,2.48,4.33))

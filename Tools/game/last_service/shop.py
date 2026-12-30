@@ -81,6 +81,8 @@ FINISH = {
     'Unit': ('check_units', .337, .103, .271, .037, 0),
     'Station': ('check_survey', .36, .123, .305, .061, 0),
     'Storey': ('check_levels', .39, .103, .247, .06, 0),
+    'Census': ('check_headcount', .34, .127, .35, .043, 0),
+    'MeterDrum': ('check_headcount', .478, .056, .235, .14, 0),
     'PinkStub': ('check_carbonstub', .688, .01, .184, .055, 0),
     'ReturnSign': ('check_return_signs', .33, .143, .68, .044, 0),
     'Circular': ('check_notices', .64, .01, .205, .038, 0),

@@ -221,6 +221,8 @@ func render():
 			elif row.get("paired","")=="fact:morning_list": action="对照早餐名单"
 			elif other.begins_with("fact:measure:print:"): action="对照规程"
 			elif row.fact.begins_with("measure:print:") and not other.is_empty(): action="对照现场"
+			elif other=="fact:measure:rollcall": action="对照复秤"
+			elif other=="fact:measure:carbon": action="对照底联"
 			elif row.entry.has("cutting"):
 				match other:
 					"fact:measure:stub": action="对照存根"

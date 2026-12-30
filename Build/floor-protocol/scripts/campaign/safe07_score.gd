@@ -47,6 +47,7 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 	match key:
 		"queue":
 			retreat=swell(clock-book.get("tracks",INF),3.27)
+			retreat=maxf(retreat,swell(clock-book.get("rollcall",INF),3.21))
 			retreat=maxf(retreat,swell(clock-book.get("drawers",INF),1.59))
 			retreat=maxf(retreat,swell(clock-state.get("double_entry",{}).get("echo_at",INF),3.48))
 		"sounding":

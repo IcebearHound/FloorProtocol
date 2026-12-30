@@ -5,6 +5,8 @@ extends "res://dev/qa_five_day_continuous.gd"
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const SectionTest=preload("res://dev/qa_safe07_section.gd")
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
+const Census=preload("res://scripts/campaign/safe07_census.gd")
+const Underprint=preload("res://scripts/campaign/safe07_underprint.gd")
 const Plant=preload("res://scripts/campaign/safe07_plant.gd")
 const EXTRA=["door_screening","door_reception","door_staff","door_sterile","door_dispatch","door_custody"]
 var origin: Vector2i
@@ -146,12 +148,51 @@ func pressure_cycle():
 		await create_timer(.73).timeout
 		Air.tick(game)
 		check(not s.has("airlock") and not doors[other].opened,"empty lock returns to rest "+key)
+	for choice in ["sign","withdraw"]: return_weighing(choice)
 	var old={"elapsed":17.,"doors":{Air.A:true,Air.B:true}}
 	Air.resume(old)
 	check(not old.doors[Air.A] and old.doors[Air.B] and old.airlock.entry==Air.B,"legacy conflicting resume keeps original gate only")
 	s.elapsed=start
 	game.state=saved; p.safe_until=safety
 	game.world.imprint.present(game)
+
+func return_weighing(choice: String):
+	var s=game.state
+	var start=97.0 if choice=="sign" else 111.0
+	var at=p.position
+	var signed=choice=="sign"
+	var sight=game.world.imprint
+	var meter=game.world.checkpoint.census
+	s.elapsed=start
+	s.section_file={"entered":9.,"filed":18.,"choice":choice}
+	s.imprints={"tracks":6.,"reverse":false}
+	p.position=Vector3(0.,0.,4.34)
+	s.airlock={"entry":Air.B,"phase":Air.SEAL,"until":start}
+	Air.tick(game); sight.Cues.tick(game)
+	if not check(s.airlock.get("hold",0.)==Census.HOLD and s.imprints.get("weighed")==1,"B4: only a real return can start a weigh-in "+choice):
+		p.position=at
+		return
+	s.elapsed=start+.971
+	sight.present(game)
+	check(meter.last[0].y==(2 if signed else 1) and meter.last[1].y==(1 if signed else 2),"opposite leading wheels "+choice)
+	check(meter.prints[0].visible and not meter.prints[1].visible and not Underprint.transcript(s,1).has("measure:rollcall"),"a face before the knock, no early journal entry")
+	var resumed=s.duplicate(true)
+	Air.resume(resumed)
+	check(resumed.airlock.until==start+Census.HOLD and Census.stroke(resumed,0)==meter.last[0],"snapshot keeps the same asymmetric reading")
+	s.elapsed=start+1.62
+	sight.Cues.tick(game); sight.present(game)
+	check(meter.prints[1].visible and meter.last[1].y==2 and s.airlock.until==start+Census.HOLD,"palm, measured second person, no second hold")
+	s.elapsed=start+Census.HOLD+.01
+	Air.tick(game); sight.present(game)
+	check(game.world.doors[Air.A].opened and not game.world.doors[Air.B].opened and not meter.prints[0].visible,"end equalisation on time "+choice)
+	p.position.z=8.25
+	s.elapsed+=1.4
+	Air.tick(game); sight.Cues.tick(game); Air.tick(game)
+	s.elapsed+=.34; sight.present(game)
+	var n=1 if signed else 0
+	check(not s.has("airlock") and meter.last[0].y==n and meter.last[1].y==n and meter.prints[1].visible==signed,"the duplicate has no physical weight "+choice)
+	check(Underprint.transcript(s,1).get("measure:rollcall",{}).get("text","").contains("01" if signed else "00"),"empty chamber recorded "+choice)
+	p.position=at
 
 func impressions():
 	var trace=game.world.imprint

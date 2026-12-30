@@ -49,6 +49,8 @@ const RELATED={
 	"measure:personnel":["measure:stub","measure:voucher","measure:meal"],
 	"measure:meal":["measure:pipe","measure:voucher","measure:stub","measure:personnel"],
 	"measure:pipe":["measure:meal","measure:carbon"],
+	"measure:carbon":["measure:rollcall","measure:pipe"],
+	"measure:rollcall":["measure:carbon","measure:stub"],
 	"measure:refund":["measure:stub","measure:print:refund"],
 	"measure:valve":["measure:print:valve"],
 	"measure:sounding":["measure:print:sounding"],

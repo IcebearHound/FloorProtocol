@@ -2,6 +2,7 @@ extends RefCounted
 ## Authority-only cues. Store a few shift-relative times with the ordinary
 ## round state, never an animation queue, RPC, or a second set of locks.
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
+const Census=preload("res://scripts/campaign/safe07_census.gd")
 const WINDOW=Vector3(-12.21,.055,-16.89)
 const CABINET=Vector3(-14.155,-.499,-12.473)
 const PATTERN=2.58
@@ -29,15 +30,22 @@ static func tick(game):
 	if not s.has("imprints"): s["imprints"]={}
 	var book=s.imprints
 	var cycle=s.get("airlock",{})
-	# Only the first occupied equalisation gets a longer accumulator
-	# stroke. The anti-crush beams remain in sole control of both doors.
-	if not book.has("tracks") and cycle.get("phase",Air.IDLE)==Air.BALANCE and cycle.until-s.elapsed>Air.SEALED-.08:
+	Census.weigh(game)
+	# The first impression and the return weigh-in belong to distinct
+	# pressure strokes. No second extension during a saved equalisation.
+	if cycle.get("phase",Air.IDLE)==Air.BALANCE and not cycle.has("hold") and cycle.until-s.elapsed>Air.SEALED-.08:
+		var returning=Census.returning(s)
 		for p in game.players.values():
+			if not returning and book.has("tracks"): break
 			if not awake(s,p) or not Air.inside(p.position) or not calm(s,p): continue
-			cycle["hold"]=PATTERN
-			cycle.until=s.elapsed+PATTERN
-			book["reverse"]=cycle.entry==Air.B
-			enter(s,p,"tracks",3.61)
+			cycle["hold"]=Census.HOLD if returning else PATTERN
+			cycle.until=s.elapsed+cycle.hold
+			if returning:
+				book["weighed"]=book.headcount.n
+				enter(s,p,"rollcall",3.46)
+			else:
+				book["reverse"]=cycle.entry==Air.B
+				enter(s,p,"tracks",3.61)
 			break
 	if s.get("elevator_called",false): return
 	if s.elapsed<book.get("until",0.): return

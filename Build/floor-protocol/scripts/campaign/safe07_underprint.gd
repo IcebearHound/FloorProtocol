@@ -175,6 +175,16 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var text="未列入竣工图的留置室。进来时楼梯没有关，上行仍通西干管。"
 		if file.has("choice"): text="我在签收栏里只划了一道，两个名字一起消失了。" if file.choice=="withdraw" else "代签栏已经有我的字了。玻璃后面那个人还在等我签第二遍。"
 		out["measure:carbon"]={"source":"B4 留置底联","text":text,"day":day}
+	if marks.has("rollcall") and s.elapsed-marks.rollcall>=2.5:
+		var n=marks.weighed
+		var report="内闸闭锁。进闸 %02d 人。"%n
+		if file.choice=="sign":
+			report+="登记轮先走到了 %02d。玻璃响了一声，实测轮也跟了上去。"%(n+1)
+			if marks.has("emptylock"): report+="\n最后一个人出闸以后，两只表都停在 01。"
+		else:
+			report+="实测轮跳到 %02d，登记轮没动。手从玻璃上滑了下去，实测轮才退回来。"%(n+1)
+			if marks.has("emptylock"): report+="\n再看时，都是 00。"
+		out["measure:rollcall"]={"source":"外闸 A · 回程复秤","text":report,"day":day}
 	return out
 
 static func quiet(s: Dictionary) -> bool:

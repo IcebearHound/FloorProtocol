@@ -76,6 +76,7 @@ func present(game):
 	var book=s.get("imprints",{})
 	repeat_visit(game,s.get("double_entry",{}))
 	condensation(game,book)
+	game.world.checkpoint.census.present(game)
 	lantern(game,book)
 	files(game,book)
 	clinical.present(game,book)
