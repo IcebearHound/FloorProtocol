@@ -11,14 +11,17 @@ func drill():
 	var latch=c.door_pivot("home_door").get_node("Latch")
 	c.equip_owned_item(p.peer_id,"none")
 	await aim_at(inside,"home_door")
+	check(latch_keys_visible(),"show the bolt and peephole before reaching")
 	await tap(KEY_E)
 	await inspect(latch.grip,"bolt")
 	check(latch.short_press and not c.model.flag("home_door_open"),"fingers follow a blocked latch without admitting anyone")
 	await create_timer(.48).timeout
 	check(arm.contact.age<0. and not arm.hand.visible() and not arm.driver_hand.visible(),"both sleeves retired")
+	check(latch_keys_visible(),"bolt and peephole return with the hand at rest")
 	c.equip_owned_item(p.peer_id,"phone")
 	await aim_at(rig.exit_position()+rig.global_basis*Vector3(.50,0,.15),"cabinet_housea_side")
 	if not check(c.aim()=="cabinet_housea_side" and p.held_item.shows("phone"),"service door, right hand occupied"): return
+	check(c.icon_hints.is_visible_in_tree() and "[ E ] 检修柜" in c.prompt.text,"show the cabinet key before reaching")
 	await tap(KEY_E)
 	await inspect(rig.get_node("RightDoor"),"cabinet")
 	check(arm.contact.left and arm.hand.visible() and arm.item_models.phone.visible,"left turns the knob while the right still holds the handset")
@@ -26,11 +29,16 @@ func drill():
 	await process_frame
 	await process_frame
 	check(arm.contact.age<0. and not arm.driver_hand.visible(),"changing equipment cancels the reach, not the cabinet motor")
+	check(c.icon_hints.is_visible_in_tree() and "[ E ] 检修柜" in c.prompt.text,"cancellation restores the key before the motor stops")
 	await create_timer(.67).timeout
 	check(rig.opening>.92,"cabinet completes independently")
 	c._door_cue("home_door",c.session_clock_epoch-1,p.peer_id)
 	c._door_cue("home_door",c.session_clock_epoch,p.peer_id+1)
 	check(arm.contact.age<0.,"a stale cue or a teammate's door cannot take either hand")
+
+func latch_keys_visible() -> bool:
+	var strip=c.icon_hints
+	return strip.is_visible_in_tree() and is_instance_valid(strip.door_chip) and strip.door_chip.motion=="bolt" and strip.get_child_count()==2 and strip.get_child(1).get("motion")=="iris"
 
 func inspect(expected: Node3D,label: String):
 	var arm=p.arm_motion
@@ -46,4 +54,8 @@ func inspect(expected: Node3D,label: String):
 	print("WALK_CONTACT ",label," left=",action.left," wrist_m=",gap," projection=",actual.distance_to(target))
 	check(palm.visible() and palm.clip=="Clutch" and palm.curl>.94 and gap<.003,"closed fingers and fitted wrist: "+label)
 	check(actual.distance_to(target)<.024,"projected bore follows the moving fitting: "+label)
+	check(c.icon_hints.use_chips and not c.icon_hints.visible and not c.prompt.visible and "[ E ]" in c.prompt.text,"only the rendered strip yields to the hand: "+label)
+	if label=="bolt":
+		var feedback=c.field_calm.lanes.feedback
+		check(feedback.is_visible_in_tree() and "周师傅" in feedback.signature,"blocked latch still explains how to arrange the visit")
 	if DisplayServer.get_name()!="headless": await floor_test.shot("walk-"+label)

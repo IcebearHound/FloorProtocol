@@ -34,7 +34,7 @@ func _init(chapter):
 
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	size.y=40.
+	offset_bottom=40.
 
 func _process(delta):
 	var event=""

@@ -150,6 +150,26 @@ func append_status(fragment: String):
 func rattle():
 	if is_instance_valid(door_chip) and door_chip.motion in ["bolt","sealed"]: door_chip.rattle()
 
+# The fitted hand is the feedback for this toggle. Keep the controls live
+# underneath: releasing the grip or changing target restores them this frame.
+func yields_to_contact() -> bool:
+	if is_notice or not lanes: return false
+	var c=lanes.c
+	var player=c.game.local_player
+	if not is_instance_valid(player): return false
+	var reach=player.arm_motion.contact
+	if reach.age<0. or not is_instance_valid(reach.part) or not reach.loose_id.is_empty(): return false
+	if is_instance_valid(door_chip):
+		if door_chip.binding!="E" or not is_instance_valid(leaf): return false
+		# Only the plain latch and optional peephole. Never fold a warning,
+		# interlock, held action or another verb sharing the row.
+		for chip in get_children():
+			if not chip is DoorKey: return false
+		return leaf==reach.part or leaf.is_ancestor_of(reach.part)
+	if source.text not in ["[ E ] 检修柜","[ E ] 储物"]: return false
+	var cabinet=c.wardrobe.cabinets.rig(c.aim_key)
+	return is_instance_valid(cabinet) and cabinet.is_ancestor_of(reach.part)
+
 func ink_rect() -> Rect2:
 	# HFlow is centred. Reserve the keys themselves, not all 840 pixels
 	# of an otherwise empty row. Multiple rows use the whole column.
@@ -188,7 +208,7 @@ func _process(_delta):
 			var linked=not work.is_empty() and chip.binding=="按住 "+str(work.key)
 			chip.show_work(float(work.progress) if linked else 0.,linked and work.status=="active")
 	if not is_notice: source.visible=false
-	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible)
+	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible) and not yields_to_contact()
 	if not visible: return
 	var surface: Control=self
 	var height=get_minimum_size().y
