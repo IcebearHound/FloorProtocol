@@ -25,6 +25,41 @@ func view(event: String) -> Dictionary:
 	var model=State.new(); model.begin(261025); Rules.enter(model,event)
 	return model.public_view()
 
+class PictureRuntime extends Node:
+	var graphics_quality=1
+	var horror_fx=true
+	var phase="playing"
+	var ui_block=false
+	var state={}
+	var campaign={"active":true,"paused":false,"public":{}}
+
+func check_picture():
+	var host=PictureRuntime.new(); root.add_child(host)
+	var sensor=SubViewport.new()
+	sensor.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	host.add_child(sensor); FX.camera_fx(sensor,host.horror_fx)
+	var camera=sensor.get_node("RetroSecurityCamera")
+	var fx=FX.new(); fx.game=host; host.add_child(fx)
+	var film_copy=fx.vhs.get_node("BackBufferCopy")
+	var camera_copy=camera.get_node("BackBufferCopy")
+	check(fx.vhs.find_children("*","BackBufferCopy",true,false).size()==1 and film_copy.copy_mode==BackBufferCopy.COPY_MODE_VIEWPORT,"one fresh copy between film and tape")
+	host.campaign.public=view("D1-02")
+	fx._process(3.)
+	check(not film_copy.is_visible_in_tree() and camera_copy.is_visible_in_tree(),"quiet exploration parks tape but keeps the sensor signal")
+	var done=host.campaign.public.five_day.done
+	done.enter=true; fx._process(.016)
+	check(fx.vhs.effect_enabled and film_copy.is_visible_in_tree() and fx.vhs.intensity>.2,"the first committed danger frame tears the tape")
+	host.horror_fx=false; fx._process(.016)
+	check(not camera_copy.is_visible_in_tree() and not film_copy.is_visible_in_tree(),"disabling effects parks both copies")
+	host.horror_fx=true; fx._process(1.)
+	check(camera_copy.is_visible_in_tree() and film_copy.is_visible_in_tree(),"live signals recover on re-enable")
+	host.campaign.paused=true; fx._process(.016)
+	check(not film_copy.is_visible_in_tree(),"pause removes the tape copy")
+	host.campaign.paused=false; fx._process(1.)
+	done.escape=true; fx._process(3.)
+	check(not film_copy.is_visible_in_tree() and not fx.vhs.effect_enabled,"escape settles to clean film")
+	host.free()
+
 func check_briefs():
 	var repair=view("D1-01").five_day
 	repair.done.admit=true
@@ -115,6 +150,7 @@ func run():
 	DirAccess.make_dir_recursive_absolute(output)
 	check(Rules.catalog().size()==28,"all current authored events present")
 	check_briefs()
+	check_picture()
 	for id in Rules.catalog():
 		var data=view(id); var before=data.duplicate(true)
 		var brief=Brief.story(data.five_day)

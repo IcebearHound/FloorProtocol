@@ -8,27 +8,27 @@ const Household = preload("res://scripts/campaign/household_tasks.gd")
 const Experience = preload("res://scripts/campaign/five_day_experience.gd")
 var game
 var vhs
-var screen_copy: BackBufferCopy
 var tension := 0.0
 var burst := 0.0
 var last_cue := ""
-var sample_clock := 0.0
+var optical_enabled := true
+var last_signal := Vector3.ZERO
 
 func _ready():
 	vhs = VHS.instantiate()
 	vhs.name = "RetroHorrorVHS"
 	vhs.layer = 2 # Above film (1), below HUD (4) and campaign UI (8).
-	vhs.effect_enabled = false
+	switch_layer(vhs, false)
 	add_child(vhs)
 	vhs.apply_preset(WORN_TAPE)
 	vhs.set_parameter(&"intensity", 0.0)
 	vhs.set_parameter(&"flicker_amount", 0.0)
-	# A fresh screen copy preserves the existing film pass underneath this one.
-	screen_copy = BackBufferCopy.new()
-	screen_copy.name = "PreserveFilm"
-	screen_copy.copy_mode = BackBufferCopy.COPY_MODE_DISABLED
-	vhs.add_child(screen_copy)
-	vhs.move_child(screen_copy, 0)
+
+# Both addon scenes already put a viewport copy immediately before their effect.
+# Their own switch hides the rectangle, but not the copy. Park the whole layer.
+static func switch_layer(fx, enabled: bool):
+	if fx.effect_enabled != enabled: fx.set_effect_enabled(enabled)
+	if fx.visible != enabled: fx.visible = enabled
 
 ## Never consult impostor identities, train truth or enemies through walls.
 static func profile(home_active: bool, view: Dictionary, state: Dictionary) -> Dictionary:
@@ -52,11 +52,10 @@ static func profile(home_active: bool, view: Dictionary, state: Dictionary) -> D
 
 func _process(delta: float):
 	if not is_instance_valid(game): return
-	sample_clock -= delta
-	if sample_clock <= 0.0:
-		sample_clock = .1
+	if optical_enabled != game.horror_fx:
+		optical_enabled = game.horror_fx
 		for fx in get_tree().get_nodes_in_group("retro_optical_fx"):
-			if fx.effect_enabled != game.horror_fx: fx.set_effect_enabled(game.horror_fx)
+			switch_layer(fx, optical_enabled)
 	var c = game.campaign
 	var quality := 0 if game.graphics_quality == 0 else 1
 	if vhs.quality != quality: vhs.quality = quality
@@ -65,8 +64,7 @@ func _process(delta: float):
 		tension = 0.0
 		burst = 0.0
 		last_cue = ""
-		vhs.set_effect_enabled(false)
-		screen_copy.copy_mode = BackBufferCopy.COPY_MODE_DISABLED
+		switch_layer(vhs, false)
 		return
 	var target := profile(c.active, c.public, game.state)
 	var cue := str(target.cue)
@@ -77,10 +75,14 @@ func _process(delta: float):
 	tension = lerpf(tension, float(target.tension), 1.0 - exp(-delta * 1.5))
 	# Let the picture settle between threats. The tape tears on the cue,
 	# not on every glance at a label or a distant silhouette.
-	var strength := .025 + smoothstep(.24,.94,tension)*.35 + burst*.28
+	var strength := .025 * smoothstep(.24,.40,tension) + smoothstep(.24,.94,tension)*.35 + burst*.28
 	if game.ui_block: strength *= .30
-	vhs.set_effect_enabled(true)
-	screen_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	switch_layer(vhs, strength >= .001)
+	if not vhs.visible: return
+	# The shader animates independently once the envelope has settled.
+	var envelope := Vector3(tension, burst, strength)
+	if last_signal.is_equal_approx(envelope): return
+	last_signal = envelope
 	vhs.set_parameter(&"intensity", strength)
 	vhs.set_parameter(&"noise_amount", .012 + tension * .035 + burst * .055)
 	vhs.set_parameter(&"scanline_amount", .045 + tension * .075)
@@ -94,9 +96,10 @@ static func camera_fx(view: SubViewport, enabled: bool = true):
 	var fx = CCTV.instantiate()
 	fx.name = "RetroSecurityCamera"
 	fx.layer = 2
-	fx.effect_enabled = enabled
+	switch_layer(fx, enabled)
 	fx.hud_visible = false
 	view.add_child(fx)
+	fx.set_process(false) # Only updates the hidden timestamp, not the signal.
 	fx.apply_preset(CCTV_PRESET)
 	fx.quality = 0
 	fx.add_to_group("retro_optical_fx")

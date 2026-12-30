@@ -84,7 +84,14 @@ func exercise():
 	await choose("fps",game.display_settings.LIMITS.find(60))
 	await choose("vsync",0)
 	check(Engine.max_fps==60 and not game.display_settings.vsync,"pacing")
+	var grade=game.display_adjustment
+	var copy=grade.find_children("*","BackBufferCopy",false,false).front()
+	check(copy is BackBufferCopy and not copy.is_visible_in_tree(),"neutral grade skips its screen copy")
+	find_item("Slider_游戏亮度").value=1.10
+	check(copy.is_visible_in_tree() and is_equal_approx(grade.material.get_shader_parameter("brightness"),1.10),"brightness alone wakes the world grade")
+	find_item("Slider_游戏亮度").value=1.
 	find_item("Slider_对比度").value=1.15
+	check(grade.visible,"contrast alone wakes the world grade")
 	find_item("Slider_饱和度").value=.73
 	var surface=find_item("SettingsGuide").surface
 	check(not find_item("InspectDetail") and not find_item("LiveView"),"no separate scene preview")
@@ -94,7 +101,9 @@ func exercise():
 	await shot("display")
 	await click(find_item("ResetGrade"))
 	check(is_equal_approx(game.display_settings.saturation,1.) and is_equal_approx(game.display_settings.contrast,1.),"reset color")
+	check(not grade.visible and not copy.is_visible_in_tree(),"reset color parks the entire layer")
 	find_item("Slider_饱和度").value=.73
+	check(grade.visible and copy.is_visible_in_tree(),"saturation alone restores the post-film grade")
 	await click(find_item("SettingsTab4"))
 	await frames()
 	await click(find_item("Quality2"))

@@ -512,9 +512,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	return config.save(path)
 
 func apply_color():
-	display_adjustment.set_brightness(game_brightness)
-	display_adjustment.material.set_shader_parameter("contrast",display_settings.contrast)
-	display_adjustment.material.set_shader_parameter("saturation",display_settings.saturation)
+	display_adjustment.set_grade(game_brightness,display_settings.contrast,display_settings.saturation)
 
 func set_game_brightness(value: float):
 	game_brightness=clampf(value,.65,1.5)
