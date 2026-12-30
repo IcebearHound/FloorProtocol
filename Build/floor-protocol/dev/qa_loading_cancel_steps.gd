@@ -82,6 +82,27 @@ func check_optical_probe():
 	sensor.update(0.,Vector3.ZERO,40.)
 	check(sensor.entries.size()==2 and sensor.entries.has(real.get_instance_id()) and sensor.entries.has(id),"detached sources and late optical attachments stay out of live geometry")
 	check(sensor.registry_order.is_empty() and sensor.moving.has(id) and sensor.is_ready(),"prepared actors don't enter the source-only trim list")
+	var builds=sensor.counters.cell_builds
+	real.hide(); actor.position.x=80.
+	sensor.update(.3,Vector3(3,0,0),40.)
+	check(sensor.counters.cell_builds==builds and not sensor.wanted.has(id) and not sensor.wanted.has(real.get_instance_id()),"same cells still test moving bounds and visibility")
+	real.show(); actor.position.x=0.
+	sensor.update(.3,Vector3.ZERO,40.)
+	check(sensor.counters.cell_builds==builds and sensor.wanted.has(id) and sensor.wanted.has(real.get_instance_id()),"returning actor and visible geometry without rebuilding cells")
+	var extra=MeshInstance3D.new(); extra.mesh=prop.mesh; extra.position.x=42.
+	var extra_id=extra.get_instance_id()
+	world.add_child(extra)
+	while not sensor.pending.is_empty(): sensor.pump_registry()
+	sensor.update(.3,Vector3.ZERO,40.)
+	check(sensor.counters.cell_builds==builds+1 and not sensor.wanted.has(extra_id),"a static addition invalidates the window but stays beyond exact range")
+	sensor.update(.3,Vector3(3,0,0),40.)
+	check(sensor.counters.cell_builds==builds+1 and sensor.wanted.has(extra_id),"same cell rectangle still follows the exact lens centre")
+	extra.free()
+	sensor.update(.3,Vector3.ZERO,40.)
+	check(sensor.counters.cell_builds==builds+2 and extra_id not in sensor.cell_members,"a retired object leaves the cached selection")
+	sensor.update(.3,Vector3.ZERO,90.)
+	check(sensor.counters.cell_builds==builds+3,"quality range changes rebuild the static window")
+	sensor.update(.3,Vector3.ZERO,40.)
 	var proxy=sensor.entries.get(id,{}).get("proxy")
 	var destination=Node3D.new(); root.add_child(destination)
 	if is_instance_valid(proxy):

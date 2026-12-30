@@ -9,6 +9,10 @@ var roots=[]
 var pending=[]
 var entries={}
 var grid={}
+# Only the static grid membership is cached. Exact range, visibility and
+# moving sources must be tested at every selection, even in the same cell.
+var cell_window=Rect2i()
+var cell_members=[]
 var moving={}
 var active={}
 var stage: Node3D
@@ -23,7 +27,9 @@ var registry_order=[]
 var trim_at=0
 var proxy_count=0
 var selected_registry_count=-1
-var counters={"registered":0,"created":0,"transform_writes":0,"scans":0,"baked":0,"visited":0,"map_walks":0,"baked_rebuilds":0}
+var profile_selection="--profile-loading" in OS.get_cmdline_user_args()
+var counters={"registered":0,"created":0,"transform_writes":0,"scans":0,"cell_builds":0,"select_us":0,"select_peak_us":0,
+	"baked":0,"visited":0,"map_walks":0,"baked_rebuilds":0}
 var prepared=false
 var transfer_root: WeakRef
 var transfer_sources={}
@@ -76,6 +82,7 @@ func replace_roots(next_roots: Array):
 
 func clear(releasing_view: bool=false):
 	transfer_root=null; transfer_sources.clear()
+	cell_window=Rect2i(); cell_members.clear()
 	# Both baked chunks and live proxies belong to the sensor's viewport.
 	# When throwing that viewport away, release its tree once instead of
 	# queuing thousands of children for separate deletion first.
@@ -109,15 +116,12 @@ func install_chunk(source_root: Node3D,chunk: Node3D,rows: Array) -> bool:
 		var row=rows[i]
 		var generated=str(row.path).contains("@")
 		var source: Node
-		if generated:
+		if not generated: source=source_root.get_node_or_null(row.path)
+		if generated or not matches_source(source,row):
 			source=preload("res://scripts/campaign/offline_preparation.gd").node_at(source_root,row.address)
-		else:
-			source=source_root.get_node_or_null(row.path)
 			if not matches_source(source,row):
-				source=preload("res://scripts/campaign/offline_preparation.gd").node_at(source_root,row.address)
-		if not matches_source(source,row):
-			push_error("Thermal source mismatch: %s (%s), indexed source %s"%[row.path,row["class"],source.get_path() if is_instance_valid(source) else "missing"])
-			return false
+				push_error("Thermal source mismatch: %s (%s), indexed source %s"%[row.path,row["class"],source.get_path() if is_instance_valid(source) else "missing"])
+				return false
 		var id=source.get_instance_id()
 		if entries.has(id) or ids.has(id):
 			push_error("Thermal duplicate binding: %s; address %s"%[row.path,row.address])
@@ -144,6 +148,7 @@ func install_chunk(source_root: Node3D,chunk: Node3D,rows: Array) -> bool:
 	# Commit only a completely resolved chunk. On failure the caller still
 	# owns a detached subtree and no grid/registry entries refer to it.
 	stage.add_child(chunk)
+	cell_window=Rect2i()
 	for i in rows.size():
 		var source: Node3D=sources[i]; var baked=rows[i]; var proxy: Node3D=chunk.get_child(i)
 		var id=source.get_instance_id()
@@ -189,6 +194,7 @@ func remove_entry(id: int):
 	# Moving attachments were never put into static cells. Removing them
 	# doesn't invalidate the selection of any surviving prepared source.
 	if not moving.erase(id):
+		cell_window=Rect2i()
 		for cell in row.cells:
 			if grid.has(cell):
 				grid[cell].erase(id)
@@ -258,6 +264,7 @@ func register(node: Node3D):
 	if not prepared: registry_order.append(id)
 	if dynamic or cells.is_empty(): moving[id]=true
 	else:
+		cell_window=Rect2i()
 		for cell in cells:
 			if not grid.has(cell): grid[cell]=[]
 			grid[cell].append(id)
@@ -284,33 +291,51 @@ func pump_registry():
 			for child in node.get_children(): pending.append(weakref(child))
 
 func select_nearby():
+	var started=Time.get_ticks_usec() if profile_selection else 0
 	counters.scans+=1; wanted.clear(); candidates.clear(); candidate_at=0
 	selected_registry_count=counters.registered
-	var ids={}
 	var first=Vector2i(floori((center.x-radius)/CELL),floori((center.z-radius)/CELL))
 	var last=Vector2i(floori((center.x+radius)/CELL),floori((center.z+radius)/CELL))
-	for x in range(first.x,last.x+1):
-		for z in range(first.y,last.y+1):
-			for id in grid.get(Vector2i(x,z),[]): ids[id]=true
-	for id in moving: ids[id]=true
-	for id in ids:
-		if not entries.has(id): continue
-		var row=entries[id]; var source=row.source.get_ref()
-		if not is_instance_valid(source): continue
-		if row.dynamic: row.bounds=bounds_of(source)
-		# Keep nearby dynamic objects bound even while hidden. A door or actor
-		# becoming visible must update immediately, not wait for the next scan.
-		if (not row.dynamic and not source.is_visible_in_tree()) or distance_to(row.bounds,center)>radius*radius: continue
-		wanted[id]=true
-		if row.proxy==null: candidates.append(id)
-	candidates.sort_custom(func(a,b):return distance_to(entries[a].bounds,center)<distance_to(entries[b].bounds,center))
-	for id in active.keys():
-		if not wanted.has(id):
-			var row=entries[id]
-			if is_instance_valid(row.proxy): row.proxy.hide(); row.shown=false
-			active.erase(id)
-	for id in wanted:
-		if is_instance_valid(entries[id].proxy): active[id]=true
+	var window=Rect2i(first,last-first+Vector2i.ONE)
+	if window!=cell_window:
+		var ids={}
+		for x in range(first.x,last.x+1):
+			for z in range(first.y,last.y+1):
+				for id in grid.get(Vector2i(x,z),[]): ids[id]=true
+		cell_members=ids.keys()
+		cell_window=window
+		counters.cell_builds+=1
+	var limit=radius*radius
+	var distances={}
+	# Registration places an id in either the grid or moving (which also
+	# includes oversized ground surfaces), never both.
+	for group in [cell_members,moving]:
+		for id in group:
+			var row=entries[id]; var source=row.source.get_ref()
+			if not is_instance_valid(source): continue
+			if row.dynamic: row.bounds=bounds_of(source)
+			elif not source.is_visible_in_tree(): continue
+			var distance=distance_to(row.bounds,center)
+			if distance>limit: continue
+			wanted[id]=true
+			if row.proxy==null:
+				candidates.append(id)
+				distances[id]=distance
+			elif is_instance_valid(row.proxy): active[id]=true
+	# Source fallback creates nearby proxies first. Compare the distances
+	# already measured above rather than clipping the AABBs again per pair.
+	if candidates.size()>1: candidates.sort_custom(func(a,b): return distances[a]<distances[b])
+	var expired=[]
+	for id in active:
+		if wanted.has(id): continue
+		var row=entries[id]
+		if is_instance_valid(row.proxy): row.proxy.hide(); row.shown=false
+		expired.append(id)
+	for id in expired: active.erase(id)
+	if profile_selection:
+		var elapsed=Time.get_ticks_usec()-started
+		counters.select_us+=elapsed
+		counters.select_peak_us=maxi(counters.select_peak_us,elapsed)
 
 func create_proxy(id: int,baking: bool=false):
 	if not entries.has(id): return
