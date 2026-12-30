@@ -18,6 +18,7 @@ var beacon: StandardMaterial3D
 var lit=false
 var last_beam=0.
 var riders=[]
+var hubs=[]
 
 static func air(stage):
 	var env=stage.eye.environment
@@ -85,7 +86,7 @@ func install(stage,kit):
 	stage.bus=Node3D.new()
 	stage.room.add_child(stage.bus)
 	stage.bus.hide()
-	riders=await Coach.assemble(stage,kit,haze(Color("ffdf9b"),.83))
+	riders=await Coach.assemble(stage,kit,haze(Color("ffdf9b"),.83),hubs)
 	var surface=ShaderMaterial.new()
 	surface.shader=preload("res://shaders/lost_road.gdshader")
 	surface.set_shader_parameter("stone",preload("res://huaiyin_v6/assets/downtown/T_Concrete_Asphalt_BaseColor.png"))
@@ -273,6 +274,8 @@ func drive(stage,index: int,phase: float,passing: float):
 	var last=Corner.track(index,at+Coach.AXLE)*Vector3(-.18,0.,0.)
 	var axis=Basis.looking_at(last-first,Vector3.UP)
 	stage.bus.transform=Transform3D(axis,(first+last)*.5)
+	# Single distance clock: a late join and a full stop both preserve wheel phase.
+	for pivot in hubs: pivot.rotation.x=(Path.BLOCK+5.65-at)/Coach.RADIUS
 	Coach.turn_to_window(riders,stage.bus.to_local(stage.eye.global_position),passing)
 	for head in stage.headlights: head.light_energy=passing*1.46
 	for skin in skins:

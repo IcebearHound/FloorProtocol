@@ -2,6 +2,7 @@ extends "res://scripts/campaign/lost_architecture.gd"
 ## Night 07. The bonnet, side pillars and seat spacing belong to the
 ## same short wheelbase. +Z is the front, +X is the kerbside row.
 const Stop=preload("res://scripts/campaign/lost_shelter.gd")
+const Print=preload("res://scripts/campaign/forecourt_print.gd")
 const Guest=preload("res://scripts/campaign/airless.gd")
 const MIST=preload("res://assets/fieldwork/carriage_condensation.png")
 const SIDE_PANE=preload("res://shaders/lost_coach_glass.gdshader")
@@ -13,6 +14,7 @@ const BELT=Color("df9d52")
 const SEAL=Color("141b1d")
 const TIRE=Color("292c2a")
 const AXLE=3.28
+const RADIUS=.475
 const HALF=1.157
 const PITCH=1.214
 const LAMP_X=.81
@@ -80,13 +82,12 @@ func body():
 
 func wheels(z: float):
 	for side in [-1,1]:
-		var centre=Vector3(1.043*side,.474,z)
+		var centre=Vector3(1.043*side,RADIUS-.001,z)
 		var out=Vector3.RIGHT*side
-		rod(centre-out*.188,centre+out*.16,.475,TIRE,TYRE,32)
-		rod(centre+out*.121,centre+out*.174,.39,SOOT,TYRE,32)
-		rod(centre+out*.152,centre+out*.181,.29,NICKEL,METAL,24)
-		rod(centre+out*.167,centre+out*.187,.246,ASH,METAL,24)
-		rod(centre+out*.172,centre+out*.214,.127,STEEL,METAL,16)
+		# Brake rotor inside the rim; the pressed wheel is a moving part.
+		rod(centre-out*.188,centre+out*.143,.232,ASH,METAL,28)
+		box(centre+Vector3(0,-.131,-.528),Vector3(.331,.437,.034),SEAL,TYRE)
+		box(centre+Vector3(0,-.291,-.547),Vector3(.304,.026,.017),STEEL,METAL)
 		var arch=PackedVector3Array()
 		for k in 17:
 			var arc=PI*k/16.
@@ -96,6 +97,40 @@ func wheels(z: float):
 		sweep(arch,.024,STEEL)
 		# The near wall of the wheel well masks the steel floor pan.
 		rod(centre+out*.026,centre+out*.089,.473,SEAL,TYRE,32)
+
+func rim():
+	var axial=Basis(Vector3.BACK,-PI*.5)
+	turn(Vector3.ZERO,[Vector2(.277,-.158),Vector2(.407,-.155),Vector2(.455,-.126),
+		Vector2(RADIUS,-.093),Vector2(RADIUS,.091),Vector2(.463,.123),
+		Vector2(.431,.151),Vector2(.349,.168),Vector2(.316,.164),Vector2(.292,.151),
+		Vector2(.282,.119),Vector2(.277,-.158)],TIRE,TYRE,40,axial)
+	turn(Vector3.ZERO,[Vector2(.301,.133),Vector2(.304,.17),Vector2(.288,.188),
+		Vector2(.265,.183),Vector2(.23,.148),Vector2(.128,.174),Vector2(.108,.207),
+		Vector2(.077,.219),Vector2(0,.219)],STEEL,METAL,40,axial)
+	turn(Vector3.ZERO,[Vector2(.295,.181),Vector2(.286,.194),Vector2(.274,.189)],NICKEL,METAL,40,axial)
+	for i in 10:
+		var axis=Basis(Vector3.RIGHT,i*TAU/10.)
+		var vent=axis*Vector3(0,.211,0)
+		rod(vent+Vector3.RIGHT*.145,vent+Vector3.RIGHT*.174,.037,SEAL,TYRE,12)
+		var lug=axis*Vector3(0,.137,0)
+		rod(lug+Vector3.RIGHT*.167,lug+Vector3.RIGHT*.202,.019,NICKEL,METAL,6)
+		rod(lug+Vector3.RIGHT*.202,lug+Vector3.RIGHT*.208,.009,ASH,METAL,8)
+	rod(Vector3.RIGHT*.205,Vector3.RIGHT*.227,.079,NICKEL,METAL,24)
+	rod(Vector3.RIGHT*.227,Vector3.RIGHT*.235,.056,DECK,ENAMEL,24)
+	box(Vector3(.167,.351,0),Vector3(.009,.039,.051),PARCHMENT,TYRE)
+
+static func fit_axles(bus: Node3D,hubs: Array):
+	var press=new()
+	press.rim()
+	var rim_mesh=press.bake()
+	for side in [-1,1]:
+		for z in [-AXLE,AXLE]:
+			var pivot=Node3D.new()
+			pivot.position=Vector3(1.043*side,RADIUS-.001,z)
+			bus.add_child(pivot)
+			var wheel=press.mount_mesh(pivot,"Wheel",rim_mesh,1,54.)
+			if side<0: wheel.rotation.y=PI
+			hubs.append(pivot)
 
 func fascia():
 	soft(Vector3(0,2.925,5.064),Vector3(2.047,.32,.165),.047,SEAL,METAL)
@@ -125,6 +160,17 @@ func fascia():
 		rod(lamp-Vector3.BACK*.199,lamp-Vector3.BACK*.046,.218,SEAL,METAL,24)
 		rod(lamp-Vector3.BACK*.083,lamp-Vector3.BACK*.025,.182,NICKEL,METAL,24)
 		rod(lamp-Vector3.BACK*.033,lamp,.149,Color("fff4cd"),LIT,24)
+		# Fluted headlight lens, rain visor and recessed side indicator.
+		for k in range(-4,5):
+			var span=sqrt(.144*.144-k*k*.03*.03)
+			var flute=lamp+Vector3(k*.03,0,.002)
+			rod(flute-Vector3.UP*span,flute+Vector3.UP*span,.004,Color("dfd2aa"),GLAZE,6)
+		var brim=PackedVector3Array()
+		for k in 17:
+			var arc=k*PI/16.
+			brim.append(lamp+Vector3(.183*cos(arc),.18*sin(arc),-.005))
+		sweep(brim,.018,NICKEL,METAL)
+		soft(Vector3(side*.819,1.243,5.115),Vector3(.298,.128,.063),.031,SEAL,TYRE)
 		box(Vector3(side*.819,1.243,5.147),Vector3(.257,.088,.044),ORANGE,LIT)
 		box(Vector3(side*1.062,2.917,5.081),Vector3(.102,.095,.079),ORANGE,LIT)
 		box(Vector3(side*.929,.995,-5.126),Vector3(.211,.407,.078),SIGNAL,LIT)
@@ -175,7 +221,7 @@ func cabin():
 			box(hammer,Vector3(.052,.21,.041),CORD)
 			rod(hammer+Vector3(0,.093,-.059),hammer+Vector3(0,.093,.059),.039,SIGNAL,GLAZE,8)
 
-static func assemble(stage,kit,mist: ShaderMaterial) -> Array:
+static func assemble(stage,kit,mist: ShaderMaterial,hubs: Array) -> Array:
 	var bus=stage.bus
 	var shell=new()
 	await stage.split()
@@ -187,9 +233,10 @@ static func assemble(stage,kit,mist: ShaderMaterial) -> Array:
 	await stage.split()
 	shell.mount(bus,"LastBus",1,54.)
 	await stage.split()
-	Stop.print_at(kit,bus,Vector3(0,2.927,5.17),"07　槐荫里 → 槐荫里",.165,Color("ffd471"))
-	Stop.print_at(kit,bus,Vector3(0,.627,5.255),"槐 A·0707",.09,SEAL)
-	Stop.print_at(kit,bus,Vector3(1.176,1.259,0.),"槐　荫　公　交　　•　　夜　07",.09,Color("cfc196"),PI*.5)
+	fit_axles(bus,hubs)
+	Print.mount(bus,Vector3(0,2.927,5.17),Vector2(1.93,.247),Print.LANE,Print.BUS,0.,.91,54.)
+	Print.mount(bus,Vector3(0,.627,5.255),Vector2(.48,.148),Print.LANE,Print.BUS_ID,0.,.12,33.)
+	Print.mount(bus,Vector3(1.176,1.259,0.),Vector2(1.92,.131),Print.LANE,Print.NIGHT,PI*.5,.12,36.)
 	await stage.split()
 	var glass=ShaderMaterial.new()
 	glass.shader=SIDE_PANE

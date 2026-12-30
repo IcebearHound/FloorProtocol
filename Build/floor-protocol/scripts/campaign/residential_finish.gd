@@ -93,6 +93,8 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 		jobs.append(preload("res://scripts/campaign/kitchen_joinery.gd").fit.bind(map,visual,layer))
 	jobs.append_array(Street.steps(map,patterns.get("counters",{})))
 	jobs.append(preload("res://scripts/campaign/spring_works.gd").fit.bind(map))
+	if map.has_node("Buildings/B07/mailTruck") and not map.has_node("Buildings/B07/PostalVan"):
+		jobs.append(preload("res://scripts/campaign/delivery_bodies.gd").fit_mail.bind(map))
 	if map.has_node("Decoration/FEATURE-1/NormalCar1") and not map.has_node("Decoration/FEATURE-1/Saloon"):
 		jobs.append(preload("res://scripts/campaign/parked_saloons.gd").install.bind(map))
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and not map.has_node("Decoration/Roadside"):
