@@ -5,6 +5,7 @@ extends "res://scripts/campaign/casting_surface.gd"
 ## Never spawn another serving, trigger or saved object.
 const PRINT=preload("res://assets/night_round/one_each.png")
 const NOTICE=Vector3(3.22,1.975,-7.881)
+const COUNTER_NOTICE=Vector3(1.947,NOTICE.y,NOTICE.z)
 const SPAN=Vector2(.92,1.38)
 const WALL=Vector3(.105,1.339,-7.909)
 const STEP=.159
@@ -203,7 +204,7 @@ func screw(at: Vector3):
 	rod(at,at+Vector3.BACK*.009,.010,Color.WHITE,ZINC,12)
 	box(at+Vector3.BACK*.009,Vector3(.012,.0019,.0013),Color("46413b"),IRON,Basis(Vector3.BACK,.58))
 
-func rail(notice: Vector3):
+func cup_rail(notice: Vector3):
 	pose=Transform3D(Basis.IDENTITY,WALL)
 	casting(Vector3(0,.061,.0125),Vector3(2.124,.305,.023),.021,IRON,Color("718982"))
 	soft(Vector3(0,-.012,.103),Vector3(2.124,.024,.204),.022,LIGHT,ZINC)
@@ -262,13 +263,16 @@ static func piece(parent: Node3D,key: String,form: Mesh,at: Vector3) -> MeshInst
 	parent.add_child(item)
 	return item
 
-static func install(parent: Node3D,two: bool) -> MeshInstance3D:
-	# Each backsplash has its own return width, but identical drinking cups.
-	var at=NOTICE if two else Vector3(1.947,NOTICE.y,NOTICE.z)
+static func install_counter(parent: Node3D) -> MeshInstance3D:
+	return install(parent,false,COUNTER_NOTICE)
+
+static func install(parent: Node3D,two: bool,at: Vector3=NOTICE) -> MeshInstance3D:
+	# Both takes use the wall beyond the pressure reducers. Only the live
+	# kitchen is narrower. The extra diner changes a cup, not the room.
 	var kit=new()
-	if not shelves.has(two):
-		kit.rail(at)
-		shelves[two]=kit.bake()
+	if not shelves.has(at):
+		kit.cup_rail(at)
+		shelves[at]=kit.bake()
 	if not bulletin:
 		bulletin=kit.print_mesh()
 		var last=new(); last.cup(true,TWELFTH); twin=last.bake()
@@ -276,7 +280,7 @@ static func install(parent: Node3D,two: bool) -> MeshInstance3D:
 		extra.pose.origin=tag(TWELFTH+1)-seat(TWELFTH+1)+Vector3.BACK*.0013
 		extra.number(TWELFTH+1)
 		thirteenth=extra.bake()
-	piece(parent,"ReturnShelf",shelves[two],Vector3.ZERO)
+	piece(parent,"ReturnShelf",shelves[at],Vector3.ZERO)
 	piece(parent,"OneEach",bulletin,at)
 	piece(parent,"TeaTwelve",twin,seat(TWELFTH))
 	var copy=piece(parent,"SpareCup",twin,seat(TWELFTH+1))

@@ -12,9 +12,15 @@ uniform float clock = 0.;
 uniform float bleed = 0.;
 uniform vec4 impacts[4];
 varying vec2 plane;
+varying vec3 plane_x;
+varying vec3 plane_z;
 
 void vertex() {
 	plane = VERTEX.xz;
+	// Transform both ripple axes here. MODELVIEW_MATRIX is vertex-only;
+	// the tray and the ceiling film need their own view-space orientation.
+	plane_x = MODELVIEW_MATRIX[0].xyz;
+	plane_z = MODELVIEW_MATRIX[2].xyz;
 }
 
 // Signed slope rather than a painted white ring. A dispersing wave train
@@ -60,7 +66,7 @@ void fragment() {
 			cos(dot(plane,vec2(7.,-29.))-clock*2.7));
 	}
 	vec3 up = FRONT_FACING ? NORMAL : -NORMAL;
-	vec3 bend = mat3(MODELVIEW_MATRIX)*vec3(slope.x,0.,slope.y);
+	vec3 bend = plane_x*slope.x + plane_z*slope.y;
 	NORMAL = normalize(up + bend);
 	vec3 world_view = mat3(INV_VIEW_MATRIX)*VIEW;
 	vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);

@@ -128,7 +128,7 @@ func install(c):
 	paper.rotation.x=-.193
 	var light=OmniLight3D.new(); reader.add_child(light); light.position=Vector3(0,.065,.19); light.light_color=Color(MINT); light.light_energy=.22; light.omni_range=1.05
 	# Hang the canteen ledger where the player can see it behind the server.
-	spare=preload("res://scripts/campaign/twelve_cups.gd").install(c.safe07.hot,false)
+	spare=preload("res://scripts/campaign/twelve_cups.gd").install_counter(c.safe07.hot)
 	breakfast=meal_board(c.safe07.hot)
 	intercom=preload("res://scripts/campaign/safe07_intercom.gd").new()
 	add_child(intercom); intercom.install(self,c)

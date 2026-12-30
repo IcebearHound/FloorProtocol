@@ -86,9 +86,14 @@ func inspect_slots(part: MeshInstance3D,expected: Array):
 
 func run():
 	var actual=Fittings.new(); root.add_child(actual)
-	actual.spare=Rail.install(actual,false)
+	actual.spare=Rail.install_counter(actual)
 	var playback=Node3D.new()
 	var copy=Rail.install(playback,true)
+	var withdrawn=Node3D.new()
+	var single=Rail.install(withdrawn,false)
+	check(not single.visible and copy.visible,"withdrawing the ticket changes only the spare on tape")
+	check(withdrawn.get_node("ReturnShelf").mesh==playback.get_node("ReturnShelf").mesh,"both recordings reuse the same clamps")
+	check(withdrawn.get_node("OneEach").position==Rail.NOTICE and playback.get_node("OneEach").position==Rail.NOTICE,"the recorded notice stays put without the thirteenth diner")
 	var mug=actual.get_node("TeaTwelve")
 	check(not actual.spare.visible and copy.visible,"separate takes do not share visibility")
 	check(mug.mesh==copy.mesh and mug.mesh==actual.spare.mesh,"both chips have the identical physical shape")
@@ -96,6 +101,8 @@ func run():
 	var back=actual.get_node("ReturnShelf").mesh
 	check(back.get_surface_count()<=4 and mug.mesh.get_surface_count()==1,"batch the static fittings; do not draw 13 handles separately")
 	var card=actual.get_node("OneEach")
+	check(card.position==Rail.COUNTER_NOTICE and card.position.x-Rail.SPAN.x*.5>2.65*.5,"notice clears the live kitchen ledger")
+	check(back!=playback.get_node("ReturnShelf").mesh,"the narrower kitchen has its own wall clamps")
 	var normal=card.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
 	var bounds=card.mesh.get_aabb()
 	check(normal.size()>200 and normal[200].z>.88,"front of bowed paper faces diners")
@@ -148,7 +155,12 @@ func run():
 	var room=Node3D.new(); root.add_child(room)
 	var negative=preload("res://scripts/campaign/canteen_negative.gd").new()
 	negative.room_slice(room,actual)
-	inspect_notice(card,room)
+	# This room is the reverse shot with two pressure reducers. Test both
+	# ticket outcomes against that room, not the narrower service hatch.
+	inspect_notice(playback.get_node("OneEach"),room)
+	inspect_notice(withdrawn.get_node("OneEach"),room)
+	actual.hide()
+	root.add_child(playback)
 	if DisplayServer.get_name()!="headless" and not dir.is_empty():
 		# Use the actual sign from the replay, with its frame, meal ledger and heat lamp.
 		var plate=actual.group(room,Vector3(0,2.255,-7.81))
@@ -169,9 +181,10 @@ func run():
 		await expose(camera,Vector3(2.04,1.69,-6.15),Rail.NOTICE,46.,"print")
 		await expose(camera,EYE,MEAL,79.,"counter")
 		v.evidence={"morning_stub":{}}; actual.sync(v)
+		playback.hide(); root.add_child(withdrawn)
 		await expose(camera,Vector3(1.02,1.55,-7.15),Vector3(.934,1.405,-7.8),28.,"withdrawn")
 	room.free()
-	playback.free(); actual.free()
+	playback.free(); withdrawn.free(); actual.free()
 	await process_frame
 	print("TWELVE_CUPS ",checks," checks ",failed," failures")
 	quit(0 if failed==0 else 1)
