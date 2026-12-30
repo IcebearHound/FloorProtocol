@@ -146,7 +146,19 @@ func visitor_desk():
 	check(opened,"night greeting follows its own playback head")
 	check(voice.play_line("值班登记","登记册记载：041 / 配电检修；本班有效尾号为偶数。"),"register recording exists")
 	check(not voice.visitor_lips and actor.detailed_face.get_instance_shader_parameter(&"speech")==Vector2.ZERO,"register never borrows the visitor's face")
-	voice.free()
+	# play_line accepts a threaded request. Wait for the real recording,
+	# including the previous three cancelled voice choices in the loader.
+	var loader=Speech.Voice.loader
+	for i in 300:
+		await process_frame
+		if voice.player.playing and voice.player.get_playback_position()>0. and loader.waiting.is_empty(): break
+	check(voice.player.playing and voice.player.get_playback_position()>0.,"register playback actually starts")
+	check(not voice.visitor_lips and actor.detailed_face.get_instance_shader_parameter(&"speech")==Vector2.ZERO,"register stays off the face during playback")
+	check(is_instance_valid(loader) and loader.waiting.is_empty(),"all threaded speech reads collected")
+	voice.stop()
+	check(Speech.Voice.active_players==0 and voice.player.stream==null,"no speech player or stream left behind")
+	voice.queue_free()
+	await process_frame
 
 func run():
 	preload("res://scripts/sound.gd").ensure_buses()
@@ -223,6 +235,8 @@ func run():
 	await photo("neutral")
 	await dialogue()
 	await visitor_desk()
-	view.free()
+	hand.rig.skeleton_updated.disconnect(observe)
+	view.queue_free()
+	await process_frame
 	print("PORTRAIT_OK" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)

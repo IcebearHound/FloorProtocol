@@ -25,9 +25,20 @@ func _process(_delta):
 	for path in waiting.keys():
 		var status=ResourceLoader.load_threaded_get_status(path)
 		if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
-		var stream=ResourceLoader.load_threaded_get(path) if status==ResourceLoader.THREAD_LOAD_LOADED else null
+		# Even a failed request owns a user token until get() collects it.
+		# Each path was requested once regardless of subscriber count.
+		var stream=ResourceLoader.load_threaded_get(path) if status!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
 		remember(path,stream)
 		var subscribers=waiting[path]; waiting.erase(path)
 		for subscriber in subscribers:
 			var owner=subscriber.owner.get_ref()
 			if is_instance_valid(owner): owner.loaded(stream,subscriber.ticket)
+
+func _exit_tree():
+	# This loader lives at the root, beyond any one scene or textbox. On
+	# shutdown collect the last reads without starting playback on exit.
+	var outstanding=waiting.keys()
+	waiting.clear()
+	for path in outstanding:
+		if ResourceLoader.load_threaded_get_status(path)!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(path)
