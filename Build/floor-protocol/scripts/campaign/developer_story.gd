@@ -17,9 +17,10 @@ static func jump(c,source: String,target: String,epoch: int) -> String:
 	model.finish_hand()
 	c.remember_members(false)
 	var next=build(c,target)
+	if next.is_empty(): return "无法重建 %s 的前置任务，已保留原进度。"%target
 	# Save validation is defined on decoded JSON: live stock dictionaries
 	# can also contain StringName keys (e.g. the day-two flashlight).
-	if next.is_empty() or not model.valid(JSON.parse_string(JSON.stringify(next,"",true,true))): return "目标检查点未通过验证，已保留原进度。"
+	if not model.valid(JSON.parse_string(JSON.stringify(next,"",true,true))): return "%s 检查点未通过存档验证，已保留原进度。"%target
 	if not model.save_game(model.save_path+".before-jump"): return "无法备份存档，未跳转。"
 	var shared=c.developer_tools.shared
 	model.data=next
@@ -54,7 +55,8 @@ static func build(c,target: String) -> Dictionary:
 	var f=data.five_day
 	f.codes=previous.five_day.codes.duplicate()
 	f.world={"actors":{},"cargo":{},"serial":0}
-	var who={"id":1,"token":c.member_tokens[1],"online":c.game.players.keys()}
+	var host=c.member_tokens[1]
+	var online=c.game.players.keys()
 	# Only plot effects are projected. No task-completed signals, achievement
 	# receipts, hold inputs or personal wallet payments are replayed.
 	while f.event!=target and not (target=="intake" and Rules.current(data).next=="intake"):
@@ -64,8 +66,10 @@ static func build(c,target: String) -> Dictionary:
 				if CHOICES.get(task.group)!=task.id: continue
 				f.branches[task.group]=task.id
 			elif not task.required or not Rules.applicable(data,task): continue
+			var who={"id":1,"token":host,"online":online,"station":task.station}
+			if not prepare_call(sim,task.id,who): return {}
 			f.done[task.id]=true
-			if f.event=="D4-02" and task.id in ["route","food","water"]: continue
+			if f.event=="D4-02" and task.id in ["food","water"]: continue
 			Rules.apply_effects(sim,f.event,task.id,who)
 		if not Rules.complete(data): return {}
 		Rules.advance_event(sim)
@@ -92,11 +96,26 @@ static func build(c,target: String) -> Dictionary:
 	if not world_has_ferry(f): result.evidence.erase("ferry_return")
 	result.evidence.merge(data.evidence,true)
 	result.revision=int(previous.get("revision",0))+1
-	prepare_items(result,who.token)
+	prepare_items(result,host)
 	if target=="intake":
 		sim.data=result
 		Rules.advance_event(sim)
 	return result
+
+static func prepare_call(sim,task_id: String,who: Dictionary) -> bool:
+	var f=sim.data.five_day
+	match f.event+"/"+task_id:
+		"D2-03/rollcall":
+			who.extension=Rules.Forecourt.crew(f)
+		"D3-02/visit_line":
+			# Start before marking the task done. Advance only the simulated
+			# clock to the end of both replies, then connect the original line.
+			if not Rules.Visit.ring(sim.data,[0,320]): return false
+			f.elapsed=(f.visit_line.start+Rules.Visit.duration(f.visit_line))/1000.0
+			who.trial=f.visit_line.serial
+			who.circuit=Rules.Visit.original(f)
+		_: return true
+	return Rules.special_guard(sim,f.event,task_id,who).ok
 
 static func world_has_ferry(f: Dictionary) -> bool:
 	return f.world.get("preparation",{}).get("boarding",{}).get("west_front",false)

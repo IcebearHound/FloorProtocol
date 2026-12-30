@@ -75,6 +75,15 @@ func owner_route():
 	await shot("confirm")
 	if not await press("DebugConfirm"): return
 	if not check(current_endpoint()=="D5-03" and Stock.owned(c.public,1).get("blueprint",0)==1,"jump across days with blueprint"): return
+	if not check(copy.load_game(c.model.save_path) and not copy.loaded_backup and copy.data.five_day.event=="D5-03","cross-day jump reloads from primary"): return
+	var saved=copy.data.five_day
+	check(copy.has_fact("five_crew_return") and Plot.Forecourt.crew(saved) in copy.data.evidence.five_crew_return.text,"roll call used this campaign's extension")
+	if not check(Plot.Visit.result(saved)==Plot.Visit.HOME and saved.has("visit_line") and Plot.Visit.valid(saved) and not Plot.Visit.listening(copy.data),"completed call reaches Guilan"): return
+	check(copy.has_fact("five_visit_line") and copy.data.evidence.five_visit_line.text==Plot.Visit.receipt(saved),"hospital receipt matches the recording")
+	check(saved.messages.any(func(note): return note.get("message_id")=="D4-02/sill"),"the following morning includes the recording")
+	var broken=saved.duplicate()
+	broken.erase("visit_line")
+	check(not Plot.valid(broken),"a choice without its recording still fails validation")
 	check(not Jump.jump(c,"D1-02","D2-01",c.session_clock_epoch).is_empty() and not Jump.jump(c,"D5-03","bogus",c.session_clock_epoch).is_empty() and current_endpoint()=="D5-03","stale and unknown targets rejected")
 	if "--debug-all" in OS.get_cmdline_user_args():
 		for mission in Plot.catalog():
@@ -84,6 +93,8 @@ func owner_route():
 			var f=c.public.five_day
 			if not check(current_endpoint()==mission and f.history==Plot.catalog().keys().slice(0,Plot.catalog().keys().find(mission)) and not Plot.tasks(c.public).is_empty() and not c.failure,"playable "+mission): return
 			check(copy.load_game(c.model.save_path) and not copy.loaded_backup and copy.data.five_day.event==mission,"readback "+mission)
+			if mission=="D2-03": check(not copy.has_fact("five_crew_return"),"rewinding to the forecourt clears roll call")
+			if mission=="D3-02": check(not f.has("visit_line") and not copy.has_fact("five_visit_line") and Plot.Visit.result(f).is_empty(),"hospital starts before the call")
 			if mission=="D4-03":
 				if not await wait_for(func():return c.public.five_day.world.intrusion.wake_ready and not c.life_view.sleeping,"wake from the actual nightmare",50.): return
 			if mission=="D2-04": check(Stock.owned(c.public,1).get("alley_module",0)==1,"alley module")
