@@ -95,6 +95,9 @@ func dispose():
 	device=null; camera_app=null; backdrop=null; c=null
 
 func signature() -> int:
+	# The map updates its own route. Only rebuild when switching between
+	# the handset and the paper copy, not on every change of position.
+	if c.handbook.page=="map": return int(c.phone_power.level()>0)
 	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
 		return hash([c.session_clock_epoch,c.public.get("five_day",{}).get("event","")])
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
@@ -337,6 +340,11 @@ func reset_layout(reset_theme: bool=true):
 	if is_instance_valid(backdrop): backdrop.hide()
 	c.panel.position=Vector2(245,158); c.panel.size=Vector2(950,595); c.panel.custom_minimum_size=Vector2.ZERO
 	if reset_theme: c.panel.add_theme_stylebox_override("panel",c.game.hud.Adwit.box("panel"))
+
+func can_open_unpowered(page: String) -> bool:
+	if page=="map": return c.five_day.enabled() and c.public.five_day.items.get("paper_map",false)
+	return page in ["home","inventory","fridge"]
+
 func open(page: String,sound: bool=true):
 	response_profile={}; response_mark=Time.get_ticks_usec() if OS.get_environment("FLOOR_PROTOCOL_RESPONSE_PROBE")=="1" else 0
 	if page not in ["inventory","fridge"] and c.phone_power.dropped():
@@ -371,8 +379,7 @@ func open(page: String,sound: bool=true):
 	page=lock.gate(page)
 	trace_response("access_gate")
 	if page!="records" or apps.records_tab!=apps.line_page.TAB: apps.line_page.confirm=""
-	var paper_map=c.five_day.enabled() and c.public.five_day.items.get("paper_map",false) and page=="map"
-	if c.phone_power.level()<=0 and page not in ["home","inventory","fridge"] and not paper_map: page="home"
+	if c.phone_power.level()<=0 and not can_open_unpowered(page): page="home"
 	if c.active and c.actions.mandatory() and not c.failure: return
 	if c.panel.visible and (is_instance_valid(c.wardrobe.cabinets.rig(c.modal_key)) or c.Layout.base_key(c.modal_key)=="fridge"): c.close_panel()
 	# The rider rig owns both hands until dismount. Use the screen without
@@ -431,6 +438,7 @@ func open(page: String,sound: bool=true):
 	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot","drone"],c.panel,c.game.campaign_loading,page=="inventory")
 	trace_response("clear_and_show")
 	var bag=page in ["inventory","fridge"]
+	var paper_map=page=="map" and c.phone_power.level()<=0
 	var screen=c.panel.get_parent().size
 	if screen.x<100: screen=Vector2(1440,900)
 	var atlas=page=="tasks" and c.phone_facility.route_tasks_active()
@@ -454,7 +462,7 @@ func open(page: String,sound: bool=true):
 		apps.skin(); device.present(not was_phone); c.panel.set_deferred("size",device.SCREEN.size)
 	trace_response("skin_only")
 	c.panel.modulate=Color.WHITE
-	if not bag: settings.apply_screen()
+	if not bag and not paper_map: settings.apply_screen()
 	trace_response("brightness")
 	if page=="drone" and c.active and c.map_kind=="home" and c.five_day.enabled():
 		c.aircraft.screen.show(c.aircraft)
@@ -509,7 +517,7 @@ func open(page: String,sound: bool=true):
 		funds.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		funds.size_flags_stretch_ratio=2
 		funds.tooltip_text="巨信零钱"
-	if wide and app_icons.has(page):
+	if wide and not paper_map and app_icons.has(page):
 		var mark=TextureRect.new()
 		mark.texture=app_icons[page]; mark.custom_minimum_size=Vector2(36,36)
 		mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -525,10 +533,12 @@ func open(page: String,sound: bool=true):
 	if page=="inventory":
 		pack_lid=preload("res://scripts/campaign/pack_lid.gd").new()
 		pack_lid.mount(self,top)
-	if wide:
+	if wide and not paper_map:
 		wide_clock=c.label(time_text(),16); wide_clock.autowrap_mode=TextServer.AUTOWRAP_OFF; wide_clock.custom_minimum_size.x=54; wide_clock.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; wide_clock.add_theme_color_override("font_color",apps.INK); top.add_child(wide_clock)
 		wide_status=preload("res://scripts/campaign/phone_status.gd").new(); wide_status.phone=self; wide_status.light=true; top.add_child(wide_status)
-	var close_button=button("",c.close_panel,42); apps.Glass.circle(close_button,"close"); close_button.tooltip_text="收起背包" if bag else "收起手机"; top.add_child(close_button)
+	var close_button=button("",c.close_panel,42); apps.Glass.circle(close_button,"close")
+	close_button.tooltip_text="收起背包" if bag else "收起纸质地图" if paper_map else "收起手机"
+	top.add_child(close_button)
 	if page in ["lock","setup"]:
 		# There is no page behind the passcode until the phone is unlocked.
 		top.get_node("PhoneBack").hide()
@@ -596,7 +606,7 @@ func map_page():
 	if c.active and c.public.stage in c.SafeGuide.STAGES:
 		preload("res://scripts/campaign/safe07_plan.gd").new().page(apps)
 		return
-	if c.five_day.enabled(): c.five_day.phone.actions(apps,c.panel_body,"phone_map")
+	if c.five_day.enabled() and c.phone_power.level()>0: c.five_day.phone.actions(apps,c.panel_body,"phone_map")
 	var workspace=HBoxContainer.new(); workspace.add_theme_constant_override("separation",20); c.panel_body.add_child(workspace)
 	var sidebar=VBoxContainer.new(); sidebar.custom_minimum_size.x=260; sidebar.add_theme_constant_override("separation",14); workspace.add_child(sidebar)
 	var main=VBoxContainer.new(); main.size_flags_horizontal=Control.SIZE_EXPAND_FILL; workspace.add_child(main)
@@ -628,7 +638,7 @@ func map_disclosure(sidebar: Control,title: String,button_name: String,icon: Str
 	return extra
 
 func map_handoff(code: String) -> Dictionary:
-	if code.is_empty() or not c.five_day.enabled() or code.get_slice("/",0)!=c.public.five_day.event: return {}
+	if code.is_empty() or c.phone_power.level()<=0 or not c.five_day.enabled() or code.get_slice("/",0)!=c.public.five_day.event: return {}
 	var task=c.State.FiveDay.find_task(c.public,code.get_slice("/",1))
 	if task.is_empty() or not c.State.FiveDay.available(c.public,task): return {}
 	var link=c.five_day.phone.app_action(apps,c.public.five_day,task)
@@ -674,7 +684,7 @@ func neighborhood_map_tools(sidebar: Control,main: Control,map):
 	var update=func(row: Dictionary):
 		var stamping=is_instance_valid(map.errand) and not c.public.five_day.done.has("map")
 		var mobile=map.live_route.get("mobile",false)
-		primary.visible=not stamping
+		primary.visible=not stamping and (not mobile or c.phone_power.level()>0)
 		primary.text="打开任务" if mobile else "导航当前任务"
 		Signs.decorate(primary,"phone" if mobile else "route")
 		layer_row.visible=not stamping
@@ -741,7 +751,7 @@ func app_title(page: String) -> String:
 func home():
 	if c.phone_power.level()<=0:
 		line("电量耗尽",32); line("连接电源以开机。实体背包仍可使用。",17)
-		if c.five_day.enabled() and c.public.five_day.items.get("paper_map",false): c.panel_body.add_child(button("展开纸质街区简图",open.bind("map")))
+		if can_open_unpowered("map"): c.panel_body.add_child(button("展开纸质街区简图",open.bind("map")))
 		c.panel_body.add_child(button("打开实体背包",open.bind("inventory"))); return
 	if c.five_day.enabled():
 		c.five_day.phone_intro.shortcut(self,c.panel_body)
@@ -1394,7 +1404,7 @@ func tick():
 				content_signature=version
 			return
 	if c.game.get_viewport().gui_is_dragging(): return
-	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","call","terminal","notifications","home"]:
+	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","call","terminal","notifications","home","map"]:
 		if c.handbook.page=="records" and c.phone_power.level()>0:
 			var desk=c.panel_body.get_node_or_null("RecordDesk")
 			if desk and not desk.track.is_empty(): return

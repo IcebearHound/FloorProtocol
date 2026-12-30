@@ -1,6 +1,43 @@
 extends "res://dev/qa_story_persistence.gd"
 ## D1-05 scene fixture; marks originate exclusively from native phone-map GUI.
 var phone_map
+func visible_map():
+	for node in c.panel_body.find_children("*","Control",true,false):
+		if node.has_method("screen_point") and node.has_method("map_point") and node.is_visible_in_tree(): return node
+	return null
+
+func check_paper_map():
+	# The power node must actually run, including in a hidden QA window.
+	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+	game.pointer.setup(game)
+	var battery=c.phone_power.ensure(1)
+	var ui=c.handbook.phone
+	battery.level=0.
+	await process_frame; await process_frame
+	check(c.handbook.page=="home" and visible_map()==null,"running out of power closes the map before the paper copy is acquired")
+	c.close_panel()
+	var f=c.model.data.five_day
+	f.items.paper_map=true; f.done.paper_map=true; publish()
+	c.handbook.open()
+	var unfold: Button
+	for button in c.panel_body.find_children("*","Button",true,false):
+		if button.text=="展开纸质街区简图": unfold=button; break
+	check(is_instance_valid(unfold) and unfold.is_visible_in_tree(),"flat battery offers the acquired paper map without unlocking")
+	if not is_instance_valid(unfold): return
+	unfold.pressed.emit()
+	var sheet=visible_map()
+	for i in 3:
+		await process_frame
+		ui.tick()
+	check(c.handbook.page=="map" and is_instance_valid(sheet) and visible_map()==sheet and battery.level==0.,"paper map stays open across power and UI updates")
+	ui.open("camera",false)
+	check(c.handbook.page=="home" and not ui.camera_app.live,"the paper map does not power other apps")
+	battery.level=60.; ui.lock.unlocked=true; ui.open("map",false)
+	check(c.handbook.page=="map" and is_instance_valid(ui.wide_status),"charged phone opens the digital map")
+	battery.level=0.; ui.tick()
+	await process_frame; await process_frame
+	check(c.handbook.page=="map" and visible_map()!=null and not is_instance_valid(ui.wide_status),"depletion with a paper copy switches the open map to paper")
+
 func snap(tag: String):
 	await frames(8)
 	if DisplayServer.get_name()=="headless": return
@@ -40,8 +77,7 @@ func run():
 	c.request("five_act","D1-05/map","phone_map"); w.interaction.tick(.11)
 	check(not f.done.has("map"),"empty interact task cannot claim map objective")
 	c.handbook.phone.open("map",false); await frames(8)
-	for node in c.panel_body.find_children("*","Control",true,false):
-		if node.has_method("screen_point") and node.has_method("map_point"): phone_map=node; break
+	phone_map=visible_map()
 	check(c.handbook.page=="map" and is_instance_valid(phone_map) and phone_map.is_visible_in_tree(),"real phone map page contains visible native map control")
 	if not is_instance_valid(phone_map): await finish(); return
 	await snap("pair")
@@ -108,8 +144,9 @@ func run():
 	c.remember_members(); check(c.model.valid(c.model.data),"actual map evidence is save-valid")
 	check(c.model.save_game(),"completed actual destination evidence writes to disk")
 	var saved=c.State.new(); check(saved.load_game(c.model.save_path) and saved.data.five_day.done.has("map") and saved.data.five_day.world.map_places.size()==2 and ["home","shop"].all(func(place):return place in saved.data.five_day.world.map_places),"map_places and automatic map completion survive real disk restore")
+	await check_paper_map()
 	await finish()
 func finish():
-	FileAccess.open(output.path_join("persistence-map-marks.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D1-05 prerequisite fixture; native phone_map._gui_input clicks, host marker validation, automatic task completion and real disk roundtrip; not full campaign","checks":checks,"failures":failures},"\t"))
+	FileAccess.open(output.path_join("persistence-map-marks.json"),FileAccess.WRITE).store_string(JSON.stringify({"scope":"D1-05 fixture; native phone_map._gui_input clicks, host marker validation, automatic task completion, disk roundtrip and paper map after battery depletion; not full campaign","checks":checks,"failures":failures},"\t"))
 	print("STORY_MAP_MARKS checks=",checks.size()," failures=",failures.size())
 	c.stop(); game.queue_free(); await frames(2); await create_timer(.15).timeout; quit(0 if failures.is_empty() else 1)

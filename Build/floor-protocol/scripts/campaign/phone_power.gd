@@ -335,7 +335,8 @@ func _process(delta: float):
   if net_clock>=1. or (net_clock>=.14 and peers.values().any(func(s): return s.get("rapid",false))):
    net_clock=0; publish()
   if save_clock>=30: save_clock=0; c.model.save_game()
- if level()<=0 and (phone.camera_app.live or (c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["home","inventory","fridge"])): phone.open("home",false)
+ if level()<=0 and (phone.camera_app.live or (c.modal_key=="handbook" and c.panel.visible and not phone.can_open_unpowered(c.handbook.page))):
+  phone.open("home",false)
 
 func input(event: InputEvent) -> bool:
  if not c.enabled or c.game.ui_block or c.paused or c.failure or not c.game.pointer.gameplay() or not c.actions.talking.is_empty() or c.life_view.sleeping: return false
