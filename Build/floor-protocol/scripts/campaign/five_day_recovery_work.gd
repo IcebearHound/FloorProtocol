@@ -62,7 +62,7 @@ func geometry_ready(key: String) -> bool:
 
 func eligible(id: int,task: String) -> bool:
 	if not owns(task) or c.model.data.five_day.event!="D4-04": return false
-	var key=TASKS[task]; var p=c.game.players.get(id); var target=c.targets.get("five_frame_"+key)
+	var key=TASKS[task]; var p=c.game.players.get(id); var target=recovery.w.action_target(STATIONS[key])
 	if not geometry_ready(key) or not is_instance_valid(p) or not is_instance_valid(target): return false
 	if not recovery.guard(task).is_empty(): return false
 	# The common recovery guard checks physical leaves. Also reject a fresh
@@ -70,7 +70,7 @@ func eligible(id: int,task: String) -> bool:
 	for frame in recovery.w.reinforcement.DOORS:
 		if c.model.flag(recovery.w.reinforcement.DOORS[frame]+"_open"): return false
 	if recovery.w.request_context(id,STATIONS[key]).is_empty(): return false
-	return recovery.w.interaction.looking(p,target)
+	return preload("res://scripts/campaign/physical_items.gd").aimed(p,target)
 
 func progress(s: Dictionary) -> float:
 	return clampf((float(s.get("stage",0))+float(s.get("elapsed",0))/STEP_SECONDS)/STEPS,0,1)
@@ -125,16 +125,17 @@ func place_target(key: String,f: Dictionary):
 	if not is_instance_valid(target) or not recovery.w.Rules.available(c.public,recovery.w.Rules.find_task(c.public,task)): return
 	var s=f.world.get("recovery",{}).get("work",{}).get(key,{})
 	var step=mini(STEPS-1,maxi(0,int(s.get("stage",0))))
-	var at=Vector3.ZERO; var approach=Vector3.ZERO; var title=""
+	var at=Vector3.ZERO; var title=""
 	if key=="shutter":
 		# Repair the same garage-facing clamp surface used during fitting.
 		# The old far side is obscured by the closed original shutter leaf.
-		at=Vector3(-18.22 if step==0 else -14.79,.47,-19.42); approach=Vector3(at.x-(.4 if step==1 else 0.0),.4,-20.25)
+		at=Vector3(-18.22 if step==0 else -14.79,.47,-19.42)
 		title="右轨夹 · 校直后扣紧" if step==0 else "左轨夹 · 校直后扣紧"
 	else:
-		at=recovery.w.reinforcement.inner_work_site(step); approach=Vector3(-11.95,.57,-25.32)
+		at=recovery.w.reinforcement.inner_work_site(step)
 		title="内门 · 固定锁座" if step==0 else "内门 · 推入替换插销"
-	target.position=at if key=="inner" else Space.point(c,"A02",at); target.set_meta("approach",Space.point(c,"A02",approach)); target.set_meta("title",title)
+	target.position=at if key=="inner" else Space.point(c,"A02",at)
+	target.set_meta("title",title)
 
 func visuals():
 	if c.public.five_day.event!="D4-04": return

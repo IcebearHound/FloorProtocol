@@ -135,7 +135,7 @@ func drill():
 	pose(at,panel)
 	await snap("contact")
 	check(not marks.trail.badge.is_finite(),"no footsteps over the hands")
-	check(marks.contact.distance_to(p.camera.unproject_position(alley.panel_point()))<1. and marks.marker_labels.is_empty(),"the live tool stays marked without a second caption")
+	check(c.aim()=="five_alley_panel" and not marks.contact.is_finite() and marks.marker_labels.is_empty(),"native tool prompt replaces both marker and contact ring")
 	var hands=alley.fittings
 	for step in [1,2,3]:
 		c.public.five_day.world.alley.step=step

@@ -164,9 +164,6 @@ func follow_campaign_caption(box: Control):
 	box.visibility_changed.connect(func():
 		if not current.is_empty(): layout_card(current))
 
-func clinic_door(data: Dictionary) -> bool:
-	return data.get("event","")=="D3-02" and data.get("id","")=="door"
-
 # Build bottom-up in exactly the order the six physical catches engage.
 func draw_slats():
 	var rows=clampf(float(current.get("progress",0.)),0.,1.)*6.
@@ -241,7 +238,6 @@ func layout_card(data: Dictionary):
 	var beside_care=(data.get("event","")=="D3-02" and data.get("id","") in ["surface","supplies","record"]) or (data.get("event","")=="D5-07" and data.get("id","")=="dress")
 	var push=data.get("kind","")=="push_route"
 	var caption_visible=is_instance_valid(campaign_caption) and campaign_caption.is_visible_in_tree()
-	beside_care=beside_care or (clinic_door(data) and caption_visible)
 	var by_caption=push and caption_visible
 	var simple=data.get("kind","")=="hold" and not data.has("pressure") and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"] and not data.has("deadline") and str(data.get("title","")).length()<=14
 	if data.get("event","")=="D3-02" and (push or beside_care) and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"]:

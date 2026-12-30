@@ -343,6 +343,21 @@ func anchor(key: String,title: String,at: Vector3,approach: Vector3,asset: Strin
 	if not asset.is_empty():
 		var visual=Assets.instantiate(asset); root.add_child(visual); visual.position=at
 
+# Keep authored sites for route landings, prop placement, audio and records.
+# A shared object has exactly one ray target, including its moving leaves.
+func bind_leaf(site: String,leaf: String):
+	var marker=c.targets[site]
+	marker.set_meta("door_proxy",leaf)
+	marker.collision_layer=0
+
+func action_key(station: String) -> String:
+	var key=physical_key(station)
+	var marker=c.targets.get(key)
+	return str(marker.get_meta("door_proxy",key)) if is_instance_valid(marker) else key
+
+func action_target(station: String) -> Node3D:
+	return c.targets.get(action_key(station))
+
 func station_target(station: String) -> Node3D:
 	return c.targets.get(physical_key(station))
 
@@ -375,7 +390,7 @@ func dialogue_options(key: String):
 		if task.mode!="interact": continue
 		if task.station in phone.STATIONS: continue
 		if interaction.automatic(str(c.public.five_day.event),task) or interaction.door_action(str(c.public.five_day.event),task): continue
-		if physical_key(task.station)==key or key=="visitor" and task.station=="home_door":
+		if action_key(task.station)==key or key=="visitor" and task.station=="home_door":
 			c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)
 
 func route_waypoints(key: String,start: Vector3) -> Array:
@@ -434,7 +449,7 @@ func tasks_for(key: String) -> Array:
 		if c.public.five_day.event=="D5-04" and task.id=="bar":
 			var brace=c.public.five_day.world.get("hatch_brace",{})
 			if brace.get("mode","")!="carried" or int(brace.holder)!=c.game.local_player.peer_id: continue
-		if physical_key(task.station)==key: list.append(Rules.resolve_task(c.public,task))
+		if action_key(task.station)==key: list.append(Rules.resolve_task(c.public,task))
 	return list
 
 func narrative_station(key: String) -> bool:
@@ -442,6 +457,7 @@ func narrative_station(key: String) -> bool:
 
 func owns(key: String) -> bool:
 	if tv.available(key): return true
+	if enabled() and reinforcement.rear_photo_offered(c.public,key): return true
 	# The receiver stays usable between programmes even when the only
 	# pending objective is the hatch. Its reader, not a task, owns E/Q.
 	if key=="pipe" and enabled() and c.public.five_day.event=="D5-05": return true
@@ -471,6 +487,7 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
+	if c.targets.has(key) and c.targets[key].has_meta("door_proxy"): return ""
 	if key.begins_with("five_seventh_"): return seventh.hint(key)
 	if key in preparation.sleep.BEDS:
 		if Rules.hall_night(c.public.five_day): return seventh.bed_hint()
@@ -532,9 +549,6 @@ func _interaction_hint(key: String) -> String:
 			var grip=fuel.grip_hint(key,c.game.local_player)
 			if not grip.is_empty(): return grip
 	if key.begins_with("five_laundry_"):
-		# The seated brass bolt is the state indicator. Don't keep an Open
-		# prompt or a third completion caption over it.
-		if key=="five_laundry_back" and c.public.five_day.world.get("laundry",{}).get("latched",false): return ""
 		if key==laundry.Rhythm.GLASS and laundry.Rhythm.running(c.public): return laundry.hint(key)
 		var local_hint=laundry.hint(key)
 		if not local_hint.is_empty(): return local_hint
@@ -588,24 +602,12 @@ func _interaction_hint(key: String) -> String:
 				return ("[ E ] 调谐串音" if tuner else "[ E ] 听待命记录")+"  [ Q ] 加速守听"
 			if refuge_radio.Band.open_line(f): return "[ E ] 核对频道 · 调谐串音"
 			return "[ E ] 核对独立电池收音机 · 正式频道"
+	if key=="computer" and interaction.primary(key).get("id","")=="camera":
+		return c.actions.hints(key)+"  [ Q ] 回看门前来路录像"
 	var camera_hint=preparation.surveillance.hint(key)
 	if not camera_hint.is_empty(): return camera_hint
-	var spring_hint=reinforcement.hint(key)
-	if not spring_hint.is_empty(): return spring_hint
+	if not operable_door(key).is_empty(): return door_hint(key)
 	var lines=[]
-	var linked_door=operable_door(key)
-	if not linked_door.is_empty() and refuge.stopped(linked_door):
-		return "[ Q ] 看猫眼" if linked_door=="home_door" and c.near_peephole() else ""
-	if key=="five_board_bath" and c.public.flags.get("bath_window_open",false): return "[ E ] 合上外窗"
-	if key=="five_board_latch" and c.public.flags.get("garden_door_left_open",false): return "[ E ] 合上后门"
-	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"):
-		var option=Rules.find_task(c.public,"open")
-		if Rules.available(c.public,option):
-			return "[ E ] 让三人进屋"+("  [ Q ] 看猫眼" if c.near_peephole() else "")
-		return "[ Q ] 看猫眼" if c.near_peephole() else ""
-	if c.public.five_day.event=="D3-06" and key in night.LEAVES.values():
-		return night.door_hint(key,interaction.primary(key))
-	if key==linked_door: return "[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门"
 	var physical_task=interaction.primary(key)
 	if not physical_task.is_empty():
 		var charge_block=charge_blocker_hint(physical_task)
@@ -636,7 +638,6 @@ func _interaction_hint(key: String) -> String:
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
 		if path=="D3-02/extension": return "[ E ] 查看内线"
 		if path.begins_with("D4-02/board_"):
-			if path.ends_with("_latch"): return "[ 按住 E ] 扣紧锁片"
 			if path.ends_with("_release"): return "[ 按住 E ] 换锁罩"
 			var count=Rules.Work.count_left(c.public.five_day,path.get_slice("/",1))
 			return "[ 按住 E ] 联动落帘 × %d"%count if count>1 else "[ 按住 E ] 拉下木帘"
@@ -687,10 +688,7 @@ func _interaction_hint(key: String) -> String:
 	if not medical_hint.is_empty(): lines.push_front(medical_hint)
 	if key=="five_medical_power": return "[ E ] 看分电器" if c.public.five_day.branches.has("power_priority") else "[ E ] 切换供电"
 	var task=interaction.primary(key)
-	if not task.is_empty(): lines.push_front(("[ 按住 E ] " if task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,task))
-	elif not linked_door.is_empty(): lines.push_front("[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门")
-	if reinforcement.rear_photo_offered(c.public,key):
-		lines.append(reinforcement.REAR_PHOTO_HINT)
+	if not task.is_empty() and medical_hint.is_empty(): lines.push_front(("[ 按住 E ] " if task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,task))
 	var observation_hint=interaction.hint(key)
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
 	if key=="five_siege_window" and siege.available(): lines.append("[ Q ] 看窗外")
@@ -722,10 +720,43 @@ func _interaction_hint(key: String) -> String:
 	return "\n".join(lines)
 
 func operable_door(key: String) -> String:
-	var target=c.targets.get(key)
-	if not is_instance_valid(target): return ""
-	var door=str(target.get_meta("door_proxy",key))
-	return door if door in c.door_keys() and is_instance_valid(c.door_pivot(door)) else ""
+	return key if is_instance_valid(c.door_pivot(key)) else ""
+
+func door_hint(key: String) -> String:
+	var f=c.public.five_day
+	if refuge.stopped(key):
+		return "[ Q ] 看猫眼" if key=="home_door" and c.near_peephole() else ""
+	if key=="home_door" and f.event=="D4-01" and not f.done.has("open"):
+		var option=Rules.find_task(c.public,"open")
+		if Rules.available(c.public,option):
+			return "[ E ] 让三人进屋"+("  [ Q ] 看猫眼" if c.near_peephole() else "")
+		return "[ Q ] 看猫眼" if c.near_peephole() else ""
+	# Native locks, obstructions, peepholes and window transfers own their keys.
+	var label=c.actions.hints(key)
+	if label.is_empty() or not label.begins_with("[ E ]") or c.door_pivot(key).get_meta("door_obstructed",false): return label
+	var opened=c.public.flags.get(key+"_open",false)
+	var verb=("降下卷帘门" if opened else "升起卷帘门") if key=="garage_front" else ("关门" if opened else "开门")
+	label=label.replace("开关门",verb)
+	if reinforcement.rear_photo_offered(c.public,key): return label+"  "+reinforcement.REAR_PHOTO_HINT
+	var task=interaction.primary(key)
+	if task.is_empty():
+		var note=interaction.hint(key)
+		return label if note.is_empty() else label+"\n"+note
+	if f.event=="D3-05" and str(task.id).ends_with("_fit"):
+		var frame=str(task.id).get_slice("_",0)
+		var block=reinforcement.fitting_block(frame)
+		if not block.is_empty(): return label+"\n"+block
+	var action=Rules.action_words(c.public,task)
+	match str(f.event)+"/"+str(task.id):
+		"D2-02/latch": action="推上门闩"
+		"D3-05/weakness": return label+"  "+reinforcement.REAR_PHOTO_HINT
+		"D3-06/glass": action="封堵玻璃"
+		"D3-06/bolt": action="补插销"
+		"D4-02/board_latch": action="扣紧锁片"
+		"D4-02/board_bath": action="拉下木帘"
+		"D4-04/patch_back": action="修补后门封板"
+	var button=OS.get_keycode_string(work_button(key))
+	return label+"  [ "+("按住 " if task.mode=="hold" else "")+button+" ] "+action
 
 func input(event: InputEvent) -> bool:
 	if enabled() and tv.cinema.input(event): return true
@@ -800,7 +831,7 @@ func input(event: InputEvent) -> bool:
 			if c.game.local_player.inventory.equipped!="repair_pliers":
 				c.campaign_inventory.equip("repair_pliers"); return true
 		# The ordinary interaction operates the real leaf and its linked frame.
-		if code==KEY_E and aimed in c.door_keys():
+		if code==KEY_E and not operable_door(aimed).is_empty():
 			if not night.crossing(c.public,aimed): c.request_door(aimed)
 			return true
 		if code==KEY_E and aimed=="five_medical_power": c.open_panel(aimed); return true
@@ -810,18 +841,17 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
 		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true
 		var task=item_task
-		if code!=hold_key(str(c.public.five_day.event),task.get("id","")): return false
 		if task.is_empty():
+			if code!=KEY_E: return false
 			if aimed=="five_router": c.request("cabinet","toggle",str(c.targets.five_router.get_meta("cabinet_proxy"))); return true
-			var door=operable_door(aimed)
-			if not door.is_empty(): c.request_door(door,aimed); return true
 			if aimed=="phone": c.handbook.phone.apps.records_tab="回拨与资料"; c.handbook.open("records"); return true
 			return narrative_station(aimed)
+		if code!=work_button(aimed): return false
 		if task.id in ["entry_camera","side_camera"]:
 			c.camera_install.c=c; c.camera_install.begin(task.station); return true
 		if task.mode=="hold":
 			if c.public.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
-				if reinforcement.prepare(aimed,task): return true
+				if reinforcement.prepare(task): return true
 			# The physical inventory gets first refusal for drawing or
 			# mounting parts. Don't also request work with empty hands.
 			if preload("res://scripts/campaign/physical_items.gd").before_hold(c.public,c.game.local_player,task): return true
@@ -835,7 +865,7 @@ func request_context(id: int,station: String) -> Dictionary:
 	return station_context(id,station,c.Reach.RANGE)
 
 func station_context(id: int,station: String,reach: float) -> Dictionary:
-	var target=station_target(station); var p=c.game.players.get(id)
+	var target=action_target(station); var p=c.game.players.get(id)
 	if station=="hatch_edge" and hatch_struggle.pressers.has(id): target=c.targets.get(hatch_struggle.pressers[id].key)
 	if station=="bed" and (c.model.data.five_day.event in preparation.sleep.NIGHTS or c.model.data.five_day.event=="D4-03"): target=preparation.sleep.target(id)
 	if not is_instance_valid(target) or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return {}
@@ -885,8 +915,15 @@ func next_hold_attempt() -> String:
 	hold_attempt_serial+=1
 	return hold_attempt_nonce+"-"+str(hold_attempt_serial)
 
-static func hold_key(event: String,task: String) -> int:
-	return KEY_Q if event=="D3-06" and task in ["glass","bolt"] else KEY_E
+# E always operates the leaf. The front door already uses Q for its peephole.
+func work_button(key: String) -> int:
+	if key=="home_door": return KEY_R
+	return KEY_Q if key=="computer" or not operable_door(key).is_empty() else KEY_E
+
+func hold_key(event: String,task: String) -> int:
+	if task.is_empty() or event!=c.public.five_day.event: return KEY_E
+	var job=Rules.find_task(c.public,task)
+	return KEY_E if job.is_empty() else work_button(action_key(job.station))
 
 func holding_task() -> bool:
 	return Input.is_physical_key_pressed(hold_key(hold_event,local_hold))
@@ -897,7 +934,7 @@ func refresh_hold_attempt(key: String) -> String:
 	var p=c.game.local_player
 	if not is_instance_valid(p) or p.hidden or p.downed or p.captured or p.traversing or p.revive_target!=0 or p.monitor or p.lift_riding or p.death_until>c.game.state.get("elapsed",0): return invalidate_hold_attempt()
 	var task=Rules.find_task(c.public,local_hold)
-	if hold_event!=str(c.public.five_day.event) or not tracked_hold(hold_event,task) or not Rules.available(c.public,task) or physical_key(str(task.station))!=key: return invalidate_hold_attempt()
+	if hold_event!=str(c.public.five_day.event) or not tracked_hold(hold_event,task) or not Rules.available(c.public,task) or action_key(str(task.station))!=key: return invalidate_hold_attempt()
 	var scope=[p.peer_id,hold_event,local_hold,key,p.inventory.equipped,p.inventory.serial,p.inventory.busy(p),p.inventory.bag_open,p.monitor]
 	if not hold_attempt.get("live",false) or hold_attempt.get("scope",[])!=scope:
 		hold_attempt={"id":next_hold_attempt(),"live":true,"actor":p.peer_id,"event":hold_event,"task":local_hold,"scope":scope,"state":"requested","reason":""}
@@ -1096,6 +1133,9 @@ func transact(id: int,action: String,value: String,station: String):
 				if not underground.repair.module_cache_pending(task,id): task_refusal(id,action,event,task,attempt,reason)
 				elif not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"rejected",reason)
 				return
+		if event=="D4-02" and task in ["board_bath","board_latch"]:
+			var reason=preparation.boarding.guard(task)
+			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
 		if event=="D4-04":
 			var reason=lure.recovery.guard(task)
 			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
@@ -1107,15 +1147,13 @@ func transact(id: int,action: String,value: String,station: String):
 		clinic.prepare_hold(event,task,who)
 		lure.recovery.claim_work(event,task,who)
 		var started=Rules.start_hold(c.model,event,task,who)
-		if started.ok and event=="D2-02" and task=="latch" and c.model.flag(laundry.BACK+"_open"):
-			set_door(laundry.BACK,false)
 		var joined=started.ok or camp.assist_eligible(event,task,who)
 		if not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"accepted" if joined else "rejected","" if joined else str(started.text))
 		if joined: inputs[id]={"task":task,"event":event,"station":station,"held":true,"at":float(c.model.data.total_time)}
 		return
 	if action not in ["five_act","five_phone","five_network_view","five_sms_read","five_group_confirm","five_intrusion_confirm"]: return
 	if interaction.automatic(event,Rules.find_task(c.model.data,task)):
-		c.send_message(id,interaction.hint(physical_key(station))); return
+		c.send_message(id,interaction.hint(action_key(station))); return
 	if event=="D4-03" and task=="record":
 		if action!="five_intrusion_confirm":
 			if id==c.game.multiplayer.get_unique_id(): intrusion.open_replay()
@@ -1466,8 +1504,8 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		if not local_hold.is_empty(): c.request("five_hold_stop",hold_event+"/"+local_hold)
 		local_hold=""; hold_event=""; clear_hold_attempt()
 	elif hold_event=="D3-05" and local_hold.ends_with("_fit") and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.busy(c.game.local_player):
-		pulse=0 # Equip animation must finish before submitting normal, validated E pulses.
-	elif hold_event==str(c.public.five_day.event) and not held_task.is_empty() and Rules.available(c.public,held_task) and physical_key(held_task.station)==c.presentation_aim():
+		pulse=0 # Equip animation must finish before submitting validated work pulses.
+	elif hold_event==str(c.public.five_day.event) and not held_task.is_empty() and Rules.available(c.public,held_task) and action_key(held_task.station)==c.presentation_aim():
 		pulse-=delta
 		if pulse<=0:
 			pulse=.1
@@ -1494,6 +1532,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if input.event=="D1-03" and input.task=="board" and not window.emergency.guard(int(id)).is_empty(): continue
 			if input.event=="D2-02" and input.task=="latch" and not laundry.can_slide(who): continue
 			if input.event in ["D5-06","D5-07"] and not world_guard(input.event,input.task,who).is_empty(): continue
+			if input.event=="D4-02" and input.task in ["board_bath","board_latch"] and not preparation.boarding.guard(input.task).is_empty(): continue
 			if input.event=="D4-04" and not lure.recovery.guard(input.task).is_empty(): continue
 			if input.event=="D5-03" and not underground.repair.guard(input.task,int(id)).is_empty(): continue
 			if input.event=="D5-04" and input.task=="bar" and not underground.brace.guard(int(id)).is_empty(): continue

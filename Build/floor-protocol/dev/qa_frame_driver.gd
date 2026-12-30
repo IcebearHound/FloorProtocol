@@ -86,7 +86,7 @@ func observe():
 	var hand=arms.driver_hand
 	var contact=rig.hand_contact(p)
 	var shown_now=hand.visible() and arms.overlay.visible
-	if not Input.is_physical_key_pressed(KEY_E):
+	if not c.five_day.holding_task():
 		if timer>0. and not shown_now: hidden+=1
 		elif timer<0. and shown_now: slip+=1
 		timer=-.1

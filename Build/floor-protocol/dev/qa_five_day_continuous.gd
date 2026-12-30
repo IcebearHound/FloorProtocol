@@ -1063,7 +1063,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var delta=actor.global_position+Vector3.UP*1.5-p.camera.global_position
 		p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
 		await step(2)
-	else: await aim(c.five_day.station_target(task.station))
+	else: await aim(c.five_day.action_target(task.station))
 	if event=="D3-06" and task_id in ["shutter","glass","bolt"]:
 		return await night_door(task)
 	if event=="D1-02" and task_id in ["parcel","store"]:
@@ -1137,7 +1137,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step()
 		return check(c.public.five_day.done.has("train") and e.door_open>=.99,"a single dry-side press opens the paired leaves")
 	if c.five_day.interaction.automatic(event,task):
-		if event=="D3-05" and task_id.ends_with("_test"):
+		if event=="D3-02" and task_id=="door":
+			var door=c.five_day.clinic.DOOR
+			if not check(task.mode=="interact" and c.targets.five_medical_isolation.collision_layer==0 and c.aim()==door,"only the native isolation door is targetable"): return false
+			var hint=c.five_day.hint(door)
+			if not check(hint=="[ E ] 关门" and not c.public.five_day.done.has("door"),"one ordinary close prompt, no second hold"): return false
+			key(KEY_E); key(KEY_E,false)
+			if not check(not c.model.flag(door+"_open") and not c.model.data.five_day.holds.has("door"),"one tap moves the real leaf without creating a story hold"): return false
+		elif event=="D3-05" and task_id.ends_with("_test"):
 			var frame=task_id.get_slice("_",0)
 			var door=c.five_day.reinforcement.DOORS[frame]
 			if c.model.flag(door+"_open"):
@@ -1158,26 +1165,27 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for i in 1800:
 			if c.public.five_day.event!=event or c.public.five_day.done.has(task_id) or c.failure: break
 			await step()
+		if event=="D3-02" and task_id=="door":
+			if not check(c.five_day.interaction.closed(c.five_day.clinic.DOOR) and c.public.five_day.world.clinic.isolated and not c.public.five_day.holds.has("door"),"wheelchair delivered and door seated, isolation follows without another press"): return false
 		return check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"scene observation/outcome completed: "+event+"/"+task_id)
 	var aimed=c.aim(); var tasks=c.five_day.tasks_for(aimed); var index=-1
 	for i in tasks.size():
 		if tasks[i].id==task_id: index=i; break
-	if index<0 and ((event=="D3-05" and task_id.ends_with("_fit")) or (event=="D4-04" and task_id in ["repair_shutter","repair_inner"])):
-		var frame=task_id.get_slice("_",1) if event=="D4-04" else task_id.get_slice("_",0)
-		var target=c.five_day.station_target(task.station)
-		var original=c.targets[c.five_day.reinforcement.DOORS[frame]]
-		var query=PhysicsRayQueryParameters3D.create(p.camera.global_position,p.camera.global_position-p.camera.global_basis.z*c.Reach.RANGE,13)
-		query.collide_with_areas=true; query.exclude=[p.get_rid()]
-		var raw=p.get_world_3d().direct_space_state.intersect_ray(query)
-		query.exclude=[p.get_rid(),original.get_rid()]
-		var precise=p.get_world_3d().direct_space_state.intersect_ray(query)
-		print("FITTING_AIM_DIAGNOSTIC task=",task_id," aim=",aimed," eye=",p.camera.global_position-c.ORIGIN," target=",target.global_position-c.ORIGIN," accessible=",c.Reach.accessible(p,target)," opening=",c.five_day.reinforcement.opening(frame)," raw=",str(raw.get("collider").get_path()) if raw.has("collider") else ""," hit_at=",raw.get("position",c.ORIGIN)-c.ORIGIN," after_original_area=",str(precise.get("collider").get_path()) if precise.has("collider") else ""," box=",target.get_child(0).shape.size)
-		for offset in [-.2,-.4,-.6]:
-			var sample=target.global_position+Vector3(0,0,offset)
-			query.to=sample; query.exclude=[p.get_rid()]
-			var sample_hit=p.get_world_3d().direct_space_state.intersect_ray(query)
-			print("FITTING_SURFACE_SAMPLE at=",sample-c.ORIGIN," hit=",str(sample_hit.get("collider").get_path()) if sample_hit.has("collider") else ""," hit_at=",sample_hit.get("position",c.ORIGIN)-c.ORIGIN)
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
+	var work_key=KEY_E
+	if event=="D4-01" and task_id=="camera":
+		work_key=KEY_Q
+		var commands=c.five_day.hint(aimed)
+		if not check(aimed=="computer" and commands.count("[ E ]")==1 and commands.count("[ Q ]")==1,"monitor and saved recording have separate keys on the same terminal"): return false
+		key(KEY_E); key(KEY_E,false); await step(3)
+		if not check(c.panel.visible and c.modal_key=="handbook" and not c.public.five_day.done.has("camera"),"computer E still opens the household terminal, not the story replay"): return false
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	elif aimed in c.door_keys() and not c.five_day.interaction.door_action(event,task):
+		work_key=KEY_R if aimed=="home_door" else KEY_Q
+		var legend="[ "+("按住 " if task.mode=="hold" else "")+OS.get_keycode_string(work_key)+" ]"
+		var commands=c.five_day.hint(aimed)
+		var site=c.five_day.station_target(task.station)
+		if not check(aimed==c.five_day.action_key(task.station) and site.collision_layer==0 and commands.count("[ E ]")==1 and commands.count(legend)==1 and not "[ 按住 E ]" in commands,"one door, one ordinary E and one work key: "+task_id+" "+commands): return false
 	if event=="D2-02" and task_id=="coat":
 		if not check(aimed=="five_laundry_washer" and not p.submerged,"dryer pickup did not take the resident"): return false
 		await step(24)
@@ -1236,7 +1244,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
 	else:
-		key(KEY_E,true,task.mode=="hold"); await step()
+		key(work_key,true,task.mode=="hold"); await step()
 	if event=="D3-02" and task_id=="extension":
 		key(KEY_E,false)
 		if not check(is_instance_valid(c.five_day.clinic.extension_view) and game.ui_block and not c.public.five_day.done.has("extension"),"E inspects the actual nurses' switch without approving any line"): return false
@@ -1309,7 +1317,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var actual=c.optical_views[channel].get_node("OpticalCamera")
 		if not check(actual.global_position.distance_to(original_pose.origin)<.002 and actual.global_basis.z.dot(original_pose.basis.z)>.99999,"installed sensor reproduces preview origin and angle: "+channel): return false
 	if task.mode=="hold":
-		if not check(Input.is_physical_key_pressed(KEY_E),"physical held-key polling works"): return false
+		if not check(Input.is_physical_key_pressed(work_key),"physical held-key polling works"): return false
 		if event=="D3-02" and task_id in ["trolley","wheelchair"]:
 			# The player holds E only. Re-aiming or steering in the driver would
 			# conceal a dropped grip as the trolley turns or passes the door.
@@ -1412,41 +1420,31 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				if repairing:
 					var current_repair_stage=int(c.five_day.lure.recovery.work.state(repair_key).stage)
 					if current_repair_stage!=repair_stage and current_repair_stage<c.five_day.lure.recovery.work.STEPS:
-						key(KEY_E,false,true); await step(3)
-						if not await walk_target("next actual repair piece "+repair_key,c.five_day.physical_key(task.station),point(task.station)): return false
-						await aim(c.five_day.station_target(task.station))
-						if not check(c.aim()==c.five_day.physical_key(task.station),"normal ray selects next physical repair piece: "+repair_key): return false
-						key(KEY_E,true,true); await step()
+						if not check(c.aim()==aimed and c.five_day.local_hold==task_id,"repair advances without a second target: "+repair_key): return false
 						repair_stage=current_repair_stage
 				if fitting:
 					var frame=task_id.get_slice("_",0)
 					var current_stage=int(c.public.five_day.world.reinforcement.doors[frame].get("work",{}).get("stage",0))
 					if current_stage!=fitting_stage and current_stage<int(c.five_day.reinforcement.WORK_COUNTS[frame]):
-						# Each completed fitting exposes the next physical work area.
-						# Release, walk across and deliberately start its normal E hold.
-						key(KEY_E,false,true); await step(3)
-						if not await walk_target("next actual fitting "+frame,c.five_day.physical_key(task.station),point(task.station)): return false
-						await aim(c.five_day.station_target(task.station))
-						if not check(c.aim()==c.five_day.physical_key(task.station),"normal ray selects next physical fitting: "+frame): return false
-						key(KEY_E,true,true); await step()
+						if not check(c.aim()==aimed and c.five_day.local_hold==task_id,"next fitting stays on the same door: "+frame): return false
 						fitting_stage=current_stage
-				if i%6==0: held_poll(KEY_E)
+				if i%6==0: held_poll(work_key)
 				var needle=c.five_day.skill_checks.local_state()
 				if needle.get("phase","")=="active" and float(needle.clock)/c.five_day.skill_checks.Check.PERIOD>=float(needle.start)+c.five_day.skill_checks.Check.WIDTH*.5 and c.five_day.skill_checks.submitted_round!=needle.round:
 					key(KEY_SPACE); key(KEY_SPACE,false)
 				if i in [60,180,600]:
-					print("CONTINUOUS_HOLD_DIAGNOSTIC event=",event," task=",task_id," actual_aim=",c.aim()," displayed=",c.presentation_aim()," held_key=",Input.is_physical_key_pressed(KEY_E)," local_hold=",c.five_day.local_hold," progress=",c.public.five_day.holds.get(task_id,{})," position=",p.position-c.ORIGIN," ui_block=",game.ui_block," downed=",p.downed)
+					print("CONTINUOUS_HOLD_DIAGNOSTIC event=",event," task=",task_id," actual_aim=",c.aim()," displayed=",c.presentation_aim()," held_key=",Input.is_physical_key_pressed(work_key)," local_hold=",c.five_day.local_hold," progress=",c.public.five_day.holds.get(task_id,{})," position=",p.position-c.ORIGIN," ui_block=",game.ui_block," downed=",p.downed)
 				await step()
 				if fitting and not fitting_captured and float(c.public.five_day.holds.get(task_id,{}).get("progress",0))>=.5:
 					fitting_captured=true
 					var held_kit=p.arm_motion.item_models.get("repair_stock")
-					if not check(not c.panel.visible and p.inventory.equipped=="repair_stock" and is_instance_valid(held_kit) and held_kit.is_visible_in_tree() and held_kit.has_node("SpringKit"),"E alone fits with real stock visible and no backpack: "+task_id): return false
+					if not check(not c.panel.visible and p.inventory.equipped=="repair_stock" and is_instance_valid(held_kit) and held_kit.is_visible_in_tree() and held_kit.has_node("SpringKit"),"the work key fits with real stock visible and no backpack: "+task_id): return false
 					if task_id=="shutter_fit" and not c.public.five_day.done.has(task_id):
-						key(KEY_E,false,true); await step(2)
+						key(work_key,false,true); await step(2)
 						var stopped=c.public.five_day.world.reinforcement.doors.shutter.work.duplicate()
 						await step(24)
 						if not check(stopped==c.public.five_day.world.reinforcement.doors.shutter.work and not c.public.five_day.done.has(task_id),"releasing the clamp mid-turn stops all work without consuming stock"): return false
-						key(KEY_E,true,true); await step(4)
+						key(work_key,true,true); await step(4)
 					await capture_endpoint("door-fitting-"+task_id.get_slice("_",0))
 					if not check(p.held_arms.is_visible_in_tree() and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.004,"skinned wrist stays on fitting through presentation: "+task_id): return false
 				if event=="D3-02" and task_id in ["surface","supplies","record"] and not clinic_captured and float(c.public.five_day.holds.get(task_id,{}).get("progress",0))>=.8:
@@ -1480,7 +1478,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("night-window-face")
 		await step(5*60-90)
 	elif event=="D4-01" and task_id=="camera":
-		if not check(c.panel.visible and c.modal_key=="five_group_replay","normal computer action opens actual stored optical replay"): return false
+		if not check(c.panel.visible and c.modal_key=="five_group_replay","computer Q opens actual stored optical replay"): return false
 		if not check(c.public.five_day.world.group_visit.frames.size()>=3 and not c.five_day.group_visit.textures.is_empty(),"replay decodes actual captured frames"): return false
 		await capture_endpoint("group-approach-replay")
 		if OS.get_environment("FLOOR_PROTOCOL_INSPECT_TAPE")=="1":
@@ -1494,7 +1492,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				await step()
 			if not check(c.public.five_day.done.has("camera"),"actual complete visible replay automatically preserves camera evidence"): return false
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	key(KEY_E,false,task.mode=="hold"); await step(3)
+	key(work_key,false,task.mode=="hold"); await step(3)
 	if event=="D3-02" and task_id in ["trolley","wheelchair"] and not c.public.five_day.done.has(task_id):
 		var body=c.five_day.clinic.cart if task_id=="trolley" else c.five_day.clinic.chair
 		for i in body.get_slide_collision_count():
@@ -1511,7 +1509,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for peer in c.State.FiveDay.Work.circuit(task_id):
 			var pane=screens[peer.trim_prefix("board_")]
 			if not check(c.public.five_day.done.has(peer) and not c.public.five_day.holds.has(peer) and c.targets["five_"+peer].collision_layer==0 and pane.secured and pane.rows.all(func(row):return row.visible and row.get_child(1).collision_layer==1),"the same pull secures the entire circuit and retires its work points: "+peer): return false
-		if site in ["bath","release","latch"]:
+		if site=="latch":
+			if not check(c.aim()=="garden_door_left" and c.five_day.interaction.primary(c.aim()).is_empty(),"lock fitted: only the native door remains"): return false
+		elif site in ["bath","release"]:
 			await step(12)
 			if not check(c.aim()=="" and c.prompt.text=="","no through-wall door or switch action on finished "+site+": "+c.aim()): return false
 	if completed and event=="D1-02" and task_id=="parcel": return await draw_pickup("parcel")

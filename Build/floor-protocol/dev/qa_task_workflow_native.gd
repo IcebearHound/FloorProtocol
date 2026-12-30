@@ -17,10 +17,10 @@ func approach(station: String):
 	game.local_player.global_position=c.five_day.approach(station)
 	game.local_player.velocity=Vector3.ZERO
 	await frames(3)
-	var target=c.five_day.station_target(station)
+	var target=c.five_day.action_target(station)
 	check(c.Reach.accessible(game.local_player,target),"real work surface is reachable: "+station)
 func look(station: String):
-	var target=c.five_day.station_target(station); var p=game.local_player
+	var target=c.five_day.action_target(station); var p=game.local_player
 	var direction=(target.global_position-p.global_position-Vector3.UP*1.64).normalized()
 	p.yaw=atan2(-direction.x,-direction.z); p.pitch=asin(direction.y)
 	p.rotation.y=p.yaw; p.camera.rotation=Vector3(p.pitch,0,0)
@@ -79,7 +79,7 @@ func run():
 	check(not f.done.has("front_check"),"replicated remote-menu busy flag prevents inspection")
 	game.local_player.local=true; game.local_player.focus_blocked=false
 	# Put a real opaque collider between eye and work surface.
-	var target=w.station_target("front_frame"); var eye=game.local_player.global_position+Vector3.UP*1.5
+	var target=w.action_target("front_frame"); var eye=game.local_player.global_position+Vector3.UP*1.5
 	var blocker=StaticBody3D.new(); w.root.add_child(blocker); blocker.collision_layer=1
 	blocker.global_position=(eye+target.global_position)*.5
 	var shape=CollisionShape3D.new(); var box=BoxShape3D.new(); box.size=Vector3(.6,.6,.15); shape.shape=box; blocker.add_child(shape)

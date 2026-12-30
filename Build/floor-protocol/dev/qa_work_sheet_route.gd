@@ -79,7 +79,8 @@ func capture_endpoint(tag: String="endpoint"):
 	var part=locks.barrel if site=="latch" else locks.cap
 	var stock=c.public.five_day.world.preparation.board_kits
 	await super.capture_endpoint(tag)
-	key(KEY_E,false,true)
+	var command=KEY_Q if site=="latch" else KEY_E
+	key(command,false,true)
 	await step(7)
 	var pose=part.global_transform
 	var fraction=locks.rear if site=="latch" else locks.front
@@ -87,4 +88,4 @@ func capture_endpoint(tag: String="endpoint"):
 	print("LOCK_HOLD ",site," f=",fraction," apparent_tip=",p.camera.unproject_position(locks.contact(site)))
 	check(part.is_visible_in_tree() and pose==part.global_transform and fraction>.35 and fraction<1. and stock==c.public.five_day.world.preparation.board_kits,"released hardware stays in its seat without spending a kit: "+site)
 	await super.capture_endpoint("released-"+site)
-	key(KEY_E,true,true); await step(3)
+	key(command,true,true); await step(3)

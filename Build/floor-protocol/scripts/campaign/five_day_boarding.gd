@@ -52,7 +52,7 @@ func setup(world):
 	build("bath",bounds,Vector3.LEFT,Space.point(c,"A02",Vector3(-6.3,3.85,-23.35)),"二楼卫生间外窗")
 	# The inspection fittings carry the moving bolt and hood. No static duplicate.
 	w.anchor("five_board_latch","后门锁片",Space.point(c,"A02",Vector3(-9.25,1.4,-30.95)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9)))
-	c.targets.five_board_latch.set_meta("door_proxy","garden_door_left")
+	w.bind_leaf("five_board_latch","garden_door_left")
 	w.anchor("five_board_release","车库外 · 紧急释放锁罩",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.15,-17.9)))
 
 func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: String):
@@ -69,7 +69,7 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 	var at=bounds.get_center()+inward*.14
 	at.y=approach.y+1.25
 	w.anchor("five_board_"+key,title+" · 封板",at,approach)
-	if key=="bath": c.targets["five_board_"+key].set_meta("door_proxy","bath_window")
+	if key=="bath": w.bind_leaf("five_board_bath","bath_window")
 	var tag=Release.new()
 	props.add_child(tag)
 	labels[key]=tag
@@ -91,7 +91,7 @@ func guard(task: String) -> String:
 		if left<=0: return "先到驿站领折帘和锁件。"
 		if left<remaining(s,task).size(): return "这组折帘还缺材料。"
 		if task=="board_bath" and (c.model.flag("bath_window_open") or absf(c.door_pivot("bath_window").rotation.y)>.03): return "先按 E 合上卫生间外窗，再固定封板。"
-		if task=="board_latch" and w.reinforcement.opening("back")>.025: return "先关闭后门，让玻璃旁锁扣与门框对齐。"
+		if task=="board_latch" and not w.interaction.closed("garden_door_left"): return "先关闭后门，让玻璃旁锁扣与门框对齐。"
 	if task in ["windows","cache","rest"]:
 		for key in TASKS:
 			if not s.get("boarding",{}).get(key,false): return "还有没落锁的窗帘或门扣。"
@@ -212,8 +212,9 @@ func visuals():
 	var target_layer=4 if f.event=="D4-02" and s.has("boarding") else 0
 	for key in TASKS:
 		var target=c.targets.get("five_board_"+key)
+		if not is_instance_valid(target) or target.has_meta("door_proxy"): continue
 		var layer=0 if progress.get(key,false) else target_layer
-		if is_instance_valid(target) and target.collision_layer!=layer: target.collision_layer=layer
+		if target.collision_layer!=layer: target.collision_layer=layer
 	var closed=0
 	for key in boards:
 		if progress.get(key,false): closed+=1
@@ -238,7 +239,7 @@ func visuals():
 		var echo=key==s.get("first_screen","") or (closed==boards.size() and key==s.get("last_screen",""))
 		boards[key].present(c,hold,complete,echo)
 		var tag=labels[key]
-		tag.visible=target_layer!=0 and not complete and hold<.21
+		tag.visible=key!="bath" and target_layer!=0 and not complete and hold<.21
 		if tag.visible: tag.follow(hold)
 	ferry.present(c,boards.west_front)
 

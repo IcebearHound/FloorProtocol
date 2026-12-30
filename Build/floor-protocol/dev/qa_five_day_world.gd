@@ -10,7 +10,7 @@ func check(ok: bool,title: String):
 func frames(count: int=3):
 	for i in count: await physics_frame
 func approach(station: String) -> bool:
-	var target=c.five_day.station_target(station)
+	var target=c.five_day.action_target(station)
 	if not is_instance_valid(target): check(false,"missing world target "+station); return false
 	var pos=c.five_day.approach(station)
 	c.game.local_player.position=pos; c.game.local_player.velocity=Vector3.ZERO
@@ -26,7 +26,8 @@ func perform(task_id: String):
 	var event=str(c.model.data.five_day.event)
 	if c.five_day.interaction.automatic(event,task):
 		if task_id in ["close","escape","isolate"] and c.model.flag("home_door_open"): c.door_action(1,"home_door")
-		var player=game.local_player; var direction=(c.five_day.station_target(task.station).global_position-player.global_position-Vector3.UP*1.5).normalized()
+		if event=="D3-02" and task_id=="door" and c.model.flag(c.five_day.clinic.DOOR+"_open"): c.door_action(1,c.five_day.clinic.DOOR)
+		var player=game.local_player; var direction=(c.five_day.action_target(task.station).global_position-player.global_position-Vector3.UP*1.5).normalized()
 		player.yaw=atan2(-direction.x,-direction.z); player.rotation.y=player.yaw; player.pitch=asin(direction.y)
 		for i in 180:
 			await step()
@@ -63,7 +64,7 @@ func precision_begin(task: Dictionary):
 	# Keep this fixture in memory; never write a security profile from headless QA.
 	var lock=c.handbook.phone.lock; lock.load_profile(); lock.configured=true
 	c.close_panel(); c.game.ui_block=false
-	var p=game.local_player; var direction=(c.five_day.station_target(task.station).global_position-p.global_position-Vector3.UP*1.64).normalized()
+	var p=game.local_player; var direction=(c.five_day.action_target(task.station).global_position-p.global_position-Vector3.UP*1.64).normalized()
 	p.yaw=atan2(-direction.x,-direction.z); p.pitch=asin(direction.y); p.rotation.y=p.yaw; p.camera.rotation=Vector3(p.pitch,0,0)
 	await frames(); precision_key(true)
 	c.five_day.local_hold=str(task.id); c.five_day.hold_event=str(c.model.data.five_day.event)

@@ -78,8 +78,9 @@ static func campaign(c,key: String) -> Dictionary:
 	if task.is_empty() or task.get("mode","")!="hold" or str(f.event)=="D5-07" and str(task.id)=="rest": return {}
 	# Pressure edges and escape have their own physical input owners above.
 	if str(f.event)=="D5-06" and str(task.id) in ["press","release"]: return {}
-	var secondary=w.hold_key(str(f.event),str(task.id))==KEY_Q
-	if w.conversation(key) or (key==w.operable_door(key) and not secondary): return {}
+	var button=w.work_button(key)
+	var secondary=button!=KEY_E
+	if w.conversation(key): return {}
 	if not w.charge_blocker_hint(task).is_empty(): return {}
 	if preload("res://scripts/campaign/physical_items.gd").before_hold(c.public,p,task): return {}
 	var fitting=f.event=="D3-05" and str(task.id).ends_with("_fit")
@@ -87,8 +88,8 @@ static func campaign(c,key: String) -> Dictionary:
 	if fitting and not w.reinforcement.fitting_block(frame).is_empty(): return {}
 	var held=f.holds.get(str(task.id),{}); var progress=float(held.get("progress",0))
 	var requested=w.local_hold==str(task.id) and w.hold_event==str(f.event) and w.holding_task()
-	# Until a repair starts, keep both commands in the normal door strip.
-	if secondary and not requested: return {}
+	# A paused job keeps its partial progress in the same shortcut.
+	if secondary and not requested and held.is_empty(): return {}
 	var attempt=w.hold_attempt
 	var matching=requested and attempt.get("live",false) and int(attempt.get("actor",0))==id and str(attempt.get("event",""))==str(f.event) and str(attempt.get("task",""))==str(task.id)
 	if str(f.event)=="D3-02" and str(task.id) in ["trolley","wheelchair"]:
@@ -97,8 +98,8 @@ static func campaign(c,key: String) -> Dictionary:
 	var owns_hold=not held.is_empty() and int(held.get("actor",0))==id and not held.get("released",false)
 	var data=hold(str(task.id),str(task.title),float(task.get("seconds",1)),progress,accepted and owns_hold,"five_day")
 	data.event=str(f.event)
-	if secondary:
-		data.key="Q"
+	data.key=OS.get_keycode_string(button)
+	if f.event=="D3-06" and secondary:
 		data.title="固定应急板" if task.id=="glass" else ("对准插销座" if data.progress<.4 else "推入插销" if data.progress<.83 else "压下把手")
 	if f.event=="D5-06":
 		data.title={"bar":"拔出横杆","pin":"压进销座","latch":"扳下锁扣"}.get(str(task.id),data.title)
@@ -127,11 +128,11 @@ static func campaign(c,key: String) -> Dictionary:
 			data.status_text="取出配件"
 	if w.Rules.SkillCheck.selected(str(f.event),str(task.id)):
 		data.kind="skill_check"; data.tip="保持 E 操作 · 圆盘白区按空格成功，金区完美 · 松键暂停"
-		var skill=w.skill_checks.view(task,held) if not Input.is_physical_key_pressed(KEY_E) or accepted and owns_hold else {}
+		var skill=w.skill_checks.view(task,held) if not Input.is_physical_key_pressed(button) or accepted and owns_hold else {}
 		if not skill.is_empty():
 			data.skill_check=skill
 			if skill.phase in ["warning","active"]:
-				data.status_text="检定中 · 操作进度暂停" if skill.running else "检定已暂停 · 按住 E 继续"
+				data.status_text="检定中 · 操作进度暂停" if skill.running else "检定已暂停 · 按住 "+data.key+" 继续"
 			elif skill.phase=="miss": data.status="retry"; data.status_text="检定失误 · 准备重试"
 			elif skill.phase in ["good","great"]: data.status_text="完美检定 · 操作继续" if skill.phase=="great" else "检定成功 · 操作继续"
 	if not held.is_empty() and int(held.actor)!=id and not held.get("released",false): data.status="waiting"; data.tip="等待同伴完成此处操作"
@@ -175,7 +176,8 @@ static func campaign(c,key: String) -> Dictionary:
 	elif matching and not owns_hold:
 		data.erase("skill_check"); data.status="pending"; data.status_text="操作已接受 · 等待进度同步"
 		data.tip="保持 E · 进度以现场记录为准"
-	if secondary: data.tip=str(data.tip).replace("保持 E","保持 Q")
+	if secondary: data.tip=str(data.tip).replace("保持 E","保持 "+data.key)
+	if data.title!=task.title: data["stage_label"]=true
 	if f.event=="D2-04" and task.id=="isolate" and data.status=="idle" and w.local_hold.is_empty():
 		if c.phone_power.voice_online() and not c.phone_power.docked() and w.alley.offer():
 			data.status_text="按住 E　·　Tab 回拨周师傅"

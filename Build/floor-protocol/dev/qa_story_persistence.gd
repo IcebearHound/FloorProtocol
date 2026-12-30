@@ -115,7 +115,8 @@ func run():
 		var key=w.reinforcement.DOORS[door]
 		var station=w.reinforcement.BINDINGS.find_key("five_frame_"+door)
 		await at(station)
-		c.door_action(1,key,false,"five_frame_"+door); await settle()
+		check(w.action_key(station)==key and w.station_target(station).collision_layer==0,door+": only the native handle accepts input")
+		c.door_action(1,key); await settle()
 		check(c.model.flag(key+"_open") and w.reinforcement.opening(door)>.98,door+": ordinary frame operation opens physical leaf")
 		# A fitted spring catches on the first full closure. Install just
 		# this fixture after opening, so other leaves cannot auto-seat.
@@ -129,7 +130,7 @@ func run():
 		f=c.model.data.five_day
 		state=f.world.reinforcement.doors[door]
 		check(state.phase=="fitted" and c.model.flag(key+"_open") and not state.tested,door+": fitted open leaf survives disk restore")
-		await at(station); c.door_action(1,key,false,"five_frame_"+door); await settle()
+		await at(station); c.door_action(1,key); await settle()
 		check(not f.done.has(door+"_test"),door+": the spring cannot catch in a single frame")
 		for i in 3: w.reinforcement.inputs(.2,{})
 		check(f.done.has(door+"_test") and f.done.has(door) and state.tested and state.locked,door+": real closure tests and latches after restore")

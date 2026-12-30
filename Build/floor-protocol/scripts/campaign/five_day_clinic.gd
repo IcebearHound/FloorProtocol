@@ -49,7 +49,7 @@ func setup(world):
 		["five_medical_phone","护士站独立内线",Space.point(c,"B01",Vector3(-86.6,1.2,-40.4)),Space.point(c,"B01",Vector3(-85,.04,-40.4))],
 		["five_medical_nurse","林护士 · 医疗示范",Space.point(c,"B01",Vector3(-85.92,1.2,-39.83)),Space.point(c,"B01",Vector3(-84.88,.04,-40.28))]]:
 		w.anchor(row[0],row[1],row[2],row[3])
-	c.targets.five_medical_isolation.set_meta("door_proxy",DOOR)
+	w.bind_leaf("five_medical_isolation",DOOR)
 	cart=body("MedicalSupplyTrolley",Vector3(.7,.85,.7))
 	var freight=Node3D.new(); freight.name="SealedFreight"
 	cart.add_child(freight); freight.position.y=.7
@@ -150,13 +150,11 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="extension" and (not s.isolated or c.model.flag(DOOR+"_open")): return "先关好隔离门。"
 	if task=="lane" and not s.bed_clear: return "站在走廊侧边，让急救床完整通过。"
 	if task=="wheelchair" and int(s.chair_leg)<CHAIR_ROUTE.size(): return "扶稳轮椅，跟随病人通过已打开的隔离门。"
-	if task=="door":
-		var pivot=c.door_pivot(DOOR)
-		if is_instance_valid(pivot) and absf(pivot.rotation.y)>.06: return "等隔离门合实，先移开门扇旁的阻挡。"
+	if task=="door" and not w.interaction.closed(DOOR): return "等隔离门合实，先移开门扇旁的阻挡。"
 	return ""
 
 func prepare_hold(event: String,task: String,who: Dictionary):
-	if event!="D3-02" or task not in ["trolley","wheelchair","door","surface","supplies","record"]: return
+	if event!="D3-02" or task not in ["trolley","wheelchair","surface","supplies","record"]: return
 	var f=c.model.data.five_day; var hold=f.holds.get(task,{})
 	var job=w.Rules.find_task(c.model.data,task); var id=int(who.get("id",0))
 	if f.event!=event or f.failed or hold.is_empty() or job.is_empty() or not w.Rules.available(c.model.data,job): return
@@ -291,8 +289,6 @@ func inputs(delta: float,held: Dictionary):
 			var seconds=float(w.Rules.find_task(c.model.data,pair[0]).get("seconds",1))
 			var fraction=route_fraction(pair[4],pair[3],int(s[leg]),pair[2].position)
 			hold.progress=maxf(0,fraction*seconds-clampf(delta,0,.25))
-	for id in held:
-		if held[id].task=="door": w.set_door(DOOR,false)
 
 func tick(delta: float):
 	var f=c.model.data.five_day

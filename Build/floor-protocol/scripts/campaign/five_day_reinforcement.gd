@@ -1,6 +1,5 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
-const REAR_FRAME="five_frame_back"
 const REAR_PHOTO_HINT="[ Q ] 拍下锁扣"
 const BINDINGS={"front_frame":"five_frame_front","back_door":"five_frame_back","garage_shutter":"five_frame_shutter","garage_inner":"five_frame_inner","repair_crate":"five_repair_crate","garage_release":"five_garage_release"}
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
@@ -12,7 +11,6 @@ var w:
 var c
 var props: Node3D
 var bolts={}
-var marks={}
 var previous_latches={}
 var clip_light: SpotLight3D
 const Items=preload("res://scripts/campaign/physical_items.gd")
@@ -37,8 +35,10 @@ func setup(world):
 		["back","后门框与玻璃边锁扣",Space.point(c,"A02",Vector3(-9.25,1.5,-30.9)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9))],
 		["shutter","车库卷帘轨道",Space.point(c,"A02",Vector3(-16.5,1.5,-19.35)),Space.point(c,"A02",Vector3(-16.5,.4,-20.5))],
 		["inner","车库通往室内的小门",Space.point(c,"A02",Vector3(-12.86,1.5,-25.6)),Space.point(c,"A02",Vector3(-11.95,.57,-25.6))]]:
-		w.anchor("five_frame_"+row[0],row[1],row[2],row[3]); c.targets["five_frame_"+row[0]].set_meta("door_proxy",DOORS[row[0]]); stations[row[0]]={"at":row[2],"approach":row[3],"title":row[1]}
-		marks[row[0]]=make_marker(row[0])
+		var site="five_frame_"+row[0]
+		w.anchor(site,row[1],row[2],row[3])
+		w.bind_leaf(site,DOORS[row[0]])
+		stations[row[0]]={"at":row[2],"approach":row[3],"title":row[1]}
 	clip_light=SpotLight3D.new(); clip_light.name="WorkClip"; props.add_child(clip_light)
 	clip_light.light_color=Color("ffd9ab"); clip_light.light_energy=1.65
 	clip_light.spot_range=2.4; clip_light.spot_angle=27; clip_light.spot_angle_attenuation=1.25
@@ -98,8 +98,7 @@ func inner_work_site(step: int) -> Vector3:
 	return Space.point(c,"A02",Vector3(-12.76,1.13,-25.34 if step==0 else -25.19))
 
 func restore():
-	inserts.clear()
-	props=null; bolts={}; drivers={}; marks={}; previous_latches={}; crate=null; hardware={}; inner_keeper=null; stations={}
+	props=null; bolts={}; drivers={}; previous_latches={}; crate=null; hardware={}; inner_keeper=null; stations={}
 
 func initialize(event: String):
 	# A direct night checkpoint may not include the earlier workbench
@@ -132,7 +131,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="weakness" and (c.model.flag("garden_door_left_open") or opening("back")>=.025): return "等后门合实再拍。"
 	if task.ends_with("_fit") and not fit_complete(key):
 		var why=fit_access(key)
-		return why if not why.is_empty() else "继续安装当前固定件，再到下一处实体安装位。"
+		return why if not why.is_empty() else "保持对准门扇或门框，继续安装固定件。"
 	if task.ends_with("_test") and not s.doors[key].tested: return "门还没合实。"
 	if task in DOORS and (not s.doors[task].tested or opening(task)>.025): return "等锁扣弹回原位。"
 	if task=="rest":
@@ -163,21 +162,21 @@ func expose_glass():
 	w.Rules.evidence(c.model,"rear_detail","后门 · 玻璃边锁扣","门框已经固定。锁扣旁边只隔着一层玻璃。")
 
 func rear_photo_offered(view: Dictionary,key: String) -> bool:
-	if key!=REAR_FRAME or not w.Rules.active(view): return false
+	if key!=DOORS.back or not w.Rules.active(view): return false
 	var f=view.five_day
 	if f.event!="D3-05" or f.failed or not f.done.has("back") or f.done.has("weakness"): return false
 	var state=f.world.get("reinforcement",{})
 	if state.get("rear_photo_pending",false) or state.get("glass_checked",false): return false
 	if not state.get("doors",{}).get("back",{}).get("locked",false) or view.get("flags",{}).get("garden_door_left_open",false): return false
-	# Once all four are done, the same site offers the original E interaction.
+	# Once all four are done the normal weakness task takes over the same Q.
 	return not w.Rules.available(view,w.Rules.find_task(view,"weakness"))
 
 func take_rear_photo(id: int,station: String) -> bool:
-	if station!="back_door" or c.paused or c.failure or not c.game.authority or not rear_photo_offered(c.model.data,REAR_FRAME): return false
+	if station!="back_door" or c.paused or c.failure or not c.game.authority or not rear_photo_offered(c.model.data,DOORS.back): return false
 	if not is_instance_valid(c.door_pivot(DOORS.back)) or opening("back")>=.025: return false
 	var p=c.game.players.get(id)
 	var physical=preload("res://scripts/campaign/physical_items.gd")
-	if not physical.live(p) or p.focus_blocked or (p.local and c.game.ui_block) or not physical.aimed(p,c.targets.get(REAR_FRAME)): return false
+	if not physical.live(p) or p.focus_blocked or (p.local and c.game.ui_block) or not physical.aimed(p,c.targets.get(DOORS.back)): return false
 	c.model.data.five_day.world.reinforcement["rear_photo_pending"]=true
 	expose_glass()
 	return true
@@ -201,7 +200,7 @@ func inputs(delta: float,held: Dictionary):
 		if key not in DOORS or not fit_access(key).is_empty(): held.erase(id); continue
 		var p=c.game.players.get(id); var target=c.targets["five_frame_"+key]
 		if not Items.held(c,int(id),"repair_stock"): held.erase(id); continue
-		if not w.interaction.looking(p,target) or not Items.aimed(p,target): held.erase(id); continue
+		if not Items.aimed(p,c.targets[DOORS[key]]): held.erase(id); continue
 		var work=work_state(key); work.actor=int(id)
 		if int(work.stage)<int(WORK_COUNTS[key]):
 			work.elapsed=minf(float(WORK_SECONDS[key]),float(work.elapsed)+minf(delta,.25))
@@ -237,23 +236,11 @@ func fitting_block(key: String) -> String:
 	if int(Items.owned(c.public,c.game.local_player.peer_id).get("repair_stock",0))<=0: return "需要一组门框配件"
 	return ""
 
-func hint(target: String) -> String:
-	if c.public.five_day.event!="D3-05" or not target.begins_with("five_frame_"): return ""
-	var key=target.trim_prefix("five_frame_")
-	if key not in DOORS: return ""
-	var f=c.public.five_day
-	if f.done.has(key) or not f.done.has(key+"_check"): return ""
-	if f.done.has(key+"_fit"):
-		return "[ E ] "+("降下卷帘门" if key=="shutter" else "关门") if c.public.flags.get(DOORS[key]+"_open",false) else "锁扣回弹中"
-	var block=fitting_block(key)
-	return block if not block.is_empty() else "[ 按住 E ] "+w.Rules.action_words(c.public,w.Rules.find_task(c.public,key+"_fit"))
-
-func prepare(target: String,task: Dictionary) -> bool:
+func prepare(task: Dictionary) -> bool:
 	var key=str(task.id).get_slice("_",0)
 	var block=fitting_block(key)
 	if not block.is_empty():
-		if needs_handle(key): c.request_door(DOORS[key],target)
-		else: c.message(block,1.5,"activity")
+		c.message(block,1.5,"activity")
 		return true
 	var p=c.game.local_player
 	if p.inventory.equipped!="repair_stock" or p.inventory.busy(p):
@@ -272,15 +259,14 @@ func door_intercept(id: int,key: String) -> bool:
 
 func visuals():
 	if not is_instance_valid(props): return
-	# These work surfaces overlap the actual doors. Keep a station for
-	# the whole visit that uses it (including the optional detail photo),
-	# not for unrelated knocks, journeys or the replacement hardware.
+	# Work sites on a leaf never compete with it, even during a fitting.
 	if work_event!=c.public.five_day.event:
 		work_event=c.public.five_day.event
 		var sites={}
 		for task in w.Rules.current(c.public).get("tasks",[]): sites[task.station]=true
 		for station in BINDINGS:
-			c.targets[BINDINGS[station]].collision_layer=4 if sites.has(station) and work_event!="D3-06" else 0
+			var site=c.targets[BINDINGS[station]]
+			if not site.has_meta("door_proxy"): site.collision_layer=4 if sites.has(station) else 0
 	var s=c.public.five_day.get("world",{}).get("reinforcement",{}); props.visible=not s.is_empty()
 	if work_event=="D3-05" and not s.is_empty():
 		if not is_instance_valid(crate):
@@ -293,9 +279,7 @@ func visuals():
 		props.remove_child(crate)
 		crate.queue_free()
 		crate=null
-	if s.is_empty():
-		inserts.clear()
-		return
+	if s.is_empty(): return
 	var player=c.game.local_player
 	var lighting=c.public.five_day.event=="D3-05" and Items.live(player) and player.camera.current and player.inventory.equipped=="repair_stock" and not c.game.ui_block
 	clip_light.visible=false
@@ -327,25 +311,16 @@ func visuals():
 					var plate_rotation=node.rotation; plate_rotation.y=-.45*(1-amount)
 					if node.rotation!=plate_rotation: node.rotation=plate_rotation
 		drivers[key].sync(self,key,work,progress)
-		var mark=marks[key]
 		var working=c.public.five_day.event=="D3-05" and s.materials
 		var locked=bool(door.locked)
 		if working and previous_latches.has(key) and not previous_latches[key] and locked:
 			c.game.sound.spatial("battery_insert",c.targets["five_frame_"+key].global_position,-14)
 		previous_latches[key]=locked
-		var operated=drivers[key].operator_id>0
-		mark.visible=working and not operated and not c.public.five_day.done.has(key)
-		if mark.visible or operated:
-			var point=c.targets["five_frame_"+key].position
-			var inwards=Vector3.RIGHT if key=="inner" else Vector3.BACK if key=="back" else Vector3.FORWARD
-			mark.position=point+inwards*(.17 if key=="front" else .07)
-			var offset=clampf(float(door.get("seating",0))/SEAT_TIME,0,1)
-			mark.scale=Vector3.ONE*(1-.75*offset)
-			if lighting and w.interaction.looking(player,c.targets["five_frame_"+key]):
-				var cam=player.camera
-				clip_light.global_position=cam.global_position+cam.global_basis*Vector3(.09,-.10,-.16)
-				clip_light.look_at(mark.global_position)
-				clip_light.visible=true
+		if lighting and working and not c.public.five_day.done.has(key) and c.presentation_aim()==DOORS[key]:
+			var cam=player.camera
+			clip_light.global_position=cam.global_position+cam.global_basis*Vector3(.09,-.10,-.16)
+			clip_light.look_at(c.targets["five_frame_"+key].global_position)
+			clip_light.visible=true
 
 func seat_inner(node: Node3D,progress: float):
 	var damage=c.public.five_day.get("doors",{}).get("inner",{}).get("damage","")
@@ -378,21 +353,6 @@ func hand_contact(p) -> Node3D:
 	if not is_instance_valid(part) or part.operator_id!=p.peer_id: return null
 	return part.contact if is_instance_valid(part.contact) and part.contact.is_visible_in_tree() else null
 
-# Small, light-catching corner marks at the actual changing socket. They
-# share depth with the house so they can't be seen through a wall.
-func make_marker(key: String) -> Node3D:
-	var holder=Node3D.new(); holder.name="Guide_"+key; props.add_child(holder)
-	holder.rotation.y=PI if key in ["front","shutter"] else PI/2 if key=="inner" else 0
-	var paint=StandardMaterial3D.new(); paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color=Color("ffbd73"); paint.cull_mode=BaseMaterial3D.CULL_DISABLED
-	for side in [-1,1]:
-		for axis in [-1,1]:
-			var tick=MeshInstance3D.new(); holder.add_child(tick); tick.material_override=paint
-			var mesh=BoxMesh.new(); mesh.size=Vector3(.042,.007,.003); tick.mesh=mesh
-			tick.position=Vector3(side*.067,axis*.016,0); tick.rotation.z=side*axis*PI/4
-			tick.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return holder
-
 func dialogue(task: String) -> String:
 	# Let the work be heard. Only the two photo callbacks have a speaker.
 	if task=="weakness": return "玻璃边上的锁扣还露着。"
@@ -422,17 +382,18 @@ func place_work_target(key: String,f: Dictionary):
 	var working=f.event=="D3-05" and door.get("inspected",false) and not door.get("fitted",false)
 	if not working:
 		if target.position!=stations[key].at: target.position=stations[key].at
-		target.set_meta("approach",stations[key].approach); target.set_meta("title",stations[key].title); return
+		target.set_meta("title",stations[key].title); return
 	var stage=mini(int(door.get("work",{}).get("stage",0)),int(WORK_COUNTS[key])-1)
-	var at=Vector3.ZERO; var approach=Vector3.ZERO
+	# Only the hardware and its sound move. Navigation stays at the handle.
+	var at=Vector3.ZERO
 	match key:
-		"front": at=Vector3(-13.362 if stage==0 else -12.358,1.54,-19.195); approach=Vector3(at.x,.57,-20.1)
-		"back": at=Vector3(-8.155,1.268,-30.987); approach=Vector3(-8.4,.57,-29.9)
-		"shutter": at=Vector3(-18.22 if stage==0 else -14.79,.47,-19.42); approach=Vector3(at.x-(.4 if stage==1 else 0.0),.4,-20.25)
-		"inner": at=Vector3(-12.76,1.13,-25.32 if stage==0 else -25.19); approach=Vector3(-11.95,.57,-25.32)
+		"front": at=Vector3(-13.362 if stage==0 else -12.358,1.54,-19.195)
+		"back": at=Vector3(-8.155,1.268,-30.987)
+		"shutter": at=Vector3(-18.22 if stage==0 else -14.79,.47,-19.42)
+		"inner": at=Vector3(-12.76,1.13,-25.32 if stage==0 else -25.19)
 	var target_position=inner_work_site(stage) if key=="inner" and is_instance_valid(inner_keeper) else Space.point(c,"A02",at)
 	if target.position!=target_position: target.position=target_position
-	target.set_meta("approach",Space.point(c,"A02",approach)); target.set_meta("title",WORK_TITLES[key][stage])
+	target.set_meta("title",WORK_TITLES[key][stage])
 
 func claim_work(event: String,task: String,who: Dictionary):
 	# A teammate can take over a released fitting without spending another kit.

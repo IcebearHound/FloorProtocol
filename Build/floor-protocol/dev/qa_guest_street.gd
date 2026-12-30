@@ -306,7 +306,7 @@ func glass():
 	if not check(is_instance_valid(stage),"the glass belongs to the four-door job"): return
 	var pane=w.night.pane
 	var center=stage.pane(w).get_center()
-	var latch=c.targets.five_frame_back
+	var latch=w.action_target("back_door")
 	await face(center+Vector3.UP*.26)
 	await step(110)
 	render_sample()
@@ -324,7 +324,7 @@ func glass():
 	await step(33)
 	await face(latch.global_position)
 	print("PLUS_PANE ",p.position-c.ORIGIN," aimed=",c.aim()," info=",stage.shared," pose=",stage.face," image=",stage.pane(w).size)
-	check(c.aim()=="five_frame_back","the latch wins over the skin")
+	check(c.aim()=="garden_door_left","the original door still offers the photo over the skin")
 	key(KEY_Q)
 	await step(102)
 	var state=c.model.data.five_day.world.reinforcement

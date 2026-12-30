@@ -22,17 +22,17 @@ func image_at(site: String) -> bool:
 
 func aim(target: Node3D):
 	await super.aim(target)
-	if target in [c.targets.five_frame_back,c.targets.five_garage_release] and c.public.five_day.event=="D3-05" and c.public.five_day.done.has("back"):
+	if target in [c.targets.garden_door_left,c.targets.five_garage_release] and c.public.five_day.event=="D3-05" and c.public.five_day.done.has("back"):
 		await step(3)
 		var frame=c.panel.get_parent().get_node_or_null("InspectionFocus")
-		check(is_instance_valid(frame) and frame.is_visible_in_tree(),"the camera brackets appear at the available detail: "+target.name)
+		check(not is_instance_valid(frame),"no extra camera brackets over the native prompt: "+target.name)
 		await capture_endpoint("aim-"+target.name)
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not await super.physical(task_id,move_to_station): return false
 	if task_id=="back_test" and early:
-		await aim(c.targets.five_frame_back)
-		if not check(c.aim()=="five_frame_back" and c.five_day.reinforcement.rear_photo_offered(c.public,c.aim()),"closed rear door offers an early photograph"): return false
+		await aim(c.targets.garden_door_left)
+		if not check(c.aim()=="garden_door_left" and "[ Q ] 拍下锁扣" in c.five_day.hint(c.aim()) and c.five_day.reinforcement.rear_photo_offered(c.public,c.aim()),"closed rear door offers an early photograph"): return false
 		await capture_endpoint("early-aim")
 		key(KEY_Q); key(KEY_Q,false)
 		if not await image_at(Print.REAR): return false

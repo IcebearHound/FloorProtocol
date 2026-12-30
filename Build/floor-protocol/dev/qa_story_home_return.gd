@@ -56,7 +56,7 @@ func run():
 	game.players.erase(999); c.member_tokens.erase(999); ally.queue_free()
 	w.set_door("home_door",true); publish(); c.update_doors(10); await frames(); aim_leaf()
 	check(c.model.flag("home_door_open") and not w.interaction.closed("home_door"),"fixture starts with physically open front leaf")
-	check(c.aim() in ["home_door","five_frame_front"],"actual camera ray reaches native front leaf or linked frame")
+	check(c.aim()=="home_door","actual camera ray reaches native front leaf or linked frame")
 	ordinary_e()
 	check(not c.model.flag("home_door_open") and not w.interaction.closed("home_door"),"ordinary E requests close but moving leaf is not yet closed")
 	await motion(1)

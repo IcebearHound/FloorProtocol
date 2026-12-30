@@ -423,7 +423,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 # reflected about the centre of the equipment lens for the free hand.
 func drive_fastener(chapter,delta: float):
 	var handle=null
-	if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled() and Input.is_physical_key_pressed(KEY_E):
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled() and chapter.five_day.holding_task():
 		handle=chapter.five_day.reinforcement.hand_contact(player)
 	if not is_instance_valid(handle) or not player.camera.is_position_in_frustum(handle.global_position):
 		driver_age=0.

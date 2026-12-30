@@ -1003,7 +1003,7 @@ func clinic_door_hint(key: String) -> String:
 	var story: Dictionary=public.get("five_day",{})
 	if story.get("event","")!="D3-02" or not story.get("world",{}).get("clinic",{}).get("isolated",false): return ""
 	var clinic=five_day.clinic
-	if key not in [clinic.DOOR,clinic.BINDINGS.hospital_isolation] or public.get("flags",{}).get(clinic.DOOR+"_open",false): return ""
+	if key!=clinic.DOOR or public.get("flags",{}).get(clinic.DOOR+"_open",false): return ""
 	# E still gives the route explanation, but the isolated leaf will not open.
 	return "[ E ] 试试门闩"
 
@@ -2401,7 +2401,6 @@ func door_action(id: int,key: String,push: bool=false,source: String=""):
 	var target=targets[key]
 	if not source.is_empty() and source!=key:
 		if not targets.has(source) or str(targets[source].get_meta("door_proxy",""))!=key: return
-		target=targets[source]
 	if not Reach.accessible(game.players[id],target):
 		send_message(id,"请靠近门扇或对应锁扣操作。"); return
 	if game.players[id].downed or game.players[id].revive_target!=0: return
@@ -2887,6 +2886,7 @@ func _process(delta: float):
 	# beside the key. The counter remains visible above the room.
 	var cue=interaction_indicator
 	var repeated=not paused and is_instance_valid(cue) and cue.title_label.is_visible_in_tree() and cue.current.get("source","")=="five_day" and cue.current.get("event","")==instrument.stage and cue.title_label.text in [objective.text,instrument.last_goal]
+	if not icon_hints.work.is_empty() and not objective.text.is_empty() and objective.text in prompt.text: repeated=true
 	if not repeated and instrument.stage=="D1-01" and not paused and not failure and prompt.text.ends_with("递给周师傅") and objective.text=="把电线钳递给周师傅":
 		repeated=true
 	objective.visible=not repeated
@@ -2896,6 +2896,7 @@ func _process(delta: float):
 
 func update_interaction_prompt(receipt: Dictionary={}):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_presentation",false) else null
+	icon_hints.work={}
 	icon_hints.leaf=null
 	icon_hints.interlock={}
 	icon_hints.drive_axis=null
@@ -3081,6 +3082,9 @@ func update_interaction_indicator(key: String,receipt: Dictionary={}):
 		interaction_indicator.reset(); return
 	var feedback=load("res://scripts/interaction_feedback.gd")
 	var data=feedback.campaign(self,key)
+	if icon_hints.inline_work(data):
+		interaction_indicator.reset()
+		return
 	present_interaction(data,receipt,feedback.outcome(game,interaction_indicator.current))
 	if data.is_empty(): return
 	if data.source in ["revive","escape","assist","pressure","lift","ladder","packing","crossing"]: prompt.text=""

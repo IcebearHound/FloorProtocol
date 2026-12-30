@@ -16,6 +16,7 @@ var signature=""
 var matcher=RegEx.new()
 var use_chips=false
 var indicator: Control
+var work={}
 var is_notice=false
 var pad=null
 var meter: Control
@@ -43,6 +44,32 @@ func _ready():
 	source.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	size.x=840
 	if is_notice: source.self_modulate.a=0.
+
+# A normal hold uses the existing command chip from aim through release.
+# Skill checks, bandaging and the slat diagram have their own controls.
+func inline_work(data: Dictionary) -> bool:
+	if data.get("source","")!="five_day" or data.get("kind","") not in ["hold","push_route"]: return false
+	if data.has("wrap") or data.has("pressure") or data.has("deadline") or (data.event=="D1-03" and data.id=="board"): return false
+	var command="[ 按住 "+str(data.key)+" ] "
+	if command not in source.text:
+		# A different action (e.g. giving an item) already owns this key.
+		return ("[ "+str(data.key)+" ] ") in source.text
+	work=data
+	# Update just this verb. Leave adjacent handles and secondary commands intact.
+	if data.status=="active" and (data.kind=="push_route" or data.get("stage_label",false)):
+		for part in matcher.search_all(source.text):
+			if part.get_string(1).strip_edges()=="按住 "+str(data.key):
+				var verb=part.get_string(2).strip_edges()
+				source.text=source.text.replace(command+verb,command+str(data.title))
+				break
+	var note=""
+	match data.status:
+		"waiting": note=data.get("status_text","同伴正在操作")
+		"blocked": note=data.tip if not data.tip.is_empty() else data.get("status_text","暂时无法操作")
+		"pending": note=data.get("status_text","等待确认")
+		"active","idle","paused": note=data.get("status_text","")
+	if not note.is_empty(): source.text+="\n"+note
+	return true
 
 func rebuild(value: String):
 	drawn_cell=cell; drawn_tap=tap
@@ -136,6 +163,10 @@ func _process(_delta):
 	elif combined!=is_instance_valid(pair) or switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites or cell!=drawn_cell or tap!=drawn_tap: rebuild(value)
 	elif is_instance_valid(door_chip): door_chip.watch(leaf,requested_open)
 	if is_instance_valid(pair): pair.queue_redraw()
+	for chip in get_children():
+		if chip is Prompt and chip.binding.begins_with("按住 "):
+			var linked=not work.is_empty() and chip.binding=="按住 "+str(work.key)
+			chip.show_work(float(work.progress) if linked else 0.,linked and work.status=="active")
 	if not is_notice: source.visible=false
 	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible)
 	if not visible: return

@@ -50,7 +50,7 @@ func run():
 	var ring_out=Action.hint(&"move","Ctrl","铃在响，停步或按 Ctrl 蹲行")
 	screen.add_child(rain); screen.add_child(ring_out)
 	var ring=Indicator.new(); screen.add_child(ring)
-	var command={"kind":"hold","event":"D3-02","id":"door","key":"E","title":"关上隔离门","progress":.47,"status":"active","seconds":2.}
+	var command={"kind":"hold","event":"D3-02","id":"surface","key":"E","title":"清洁台面","progress":.47,"status":"active","seconds":2.}
 	var original=command.duplicate(true)
 	ring.present(command)
 	await settle()

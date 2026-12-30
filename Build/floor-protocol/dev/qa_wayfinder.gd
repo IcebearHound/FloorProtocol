@@ -81,16 +81,15 @@ func drill():
 		check(boards.labels.west.visible and not boards.labels.west is Label3D and not boards.labels.east.visible,"only unfinished panes carry tape")
 		f.holds.board_west={"actor":p.peer_id,"progress":.58,"station":"board_west"}
 		await settle("partial")
-		check(c.interaction_indicator.title_label.is_visible_in_tree() and not c.objective.visible and c.task_progress_bar.is_visible_in_tree() and c.instrument.has_diagram(),"hold title shown once; physical counts stay visible")
+		check(c.icon_hints.work.get("id","")=="board_west" and c.icon_hints.work.progress>0 and c.prompt.text.count("[ 按住 E ]")==1 and not c.interaction_indicator.visible and c.task_progress_bar.is_visible_in_tree() and c.instrument.has_diagram(),"one native hold command with progress; physical counts stay visible")
 		f.holds.erase("board_west")
-		# This is one bank of three blinds. The current workflow reports
-		# completion on the held action, not in a second milestone row.
+		# The count updates once; no second completion card over the native strip.
 		for id in boards.Flow.circuit("board_west"):
 			f.world.preparation.boarding[id.trim_prefix("board_")]=true
 			f.done[id]=true
 			f.world.preparation.board_kits-=1
 		await step_frames(2)
-		check(c.interaction_indicator.current.get("status")=="complete" and not c.milestone_receipt.visible,"one completion on the active hold")
+		check(c.icon_hints.work.is_empty() and not c.interaction_indicator.visible,"completed work leaves no duplicate action or completion card")
 		await create_timer(1.05).timeout
 		await settle("shut")
 		check(c.objective.visible and not c.interaction_indicator.visible and dial.stops==[[5,8],[1,2]],"completed circuit clears the reticle and advances the count")

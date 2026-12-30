@@ -119,7 +119,8 @@ func _process(_delta):
 		# real prop, never the navigation mesh's closest walking position.
 		if not manual and is_instance_valid(chapter.targets.get(key)):
 			var target=chapter.targets[key]
-			station=target.global_position
+			var action=str(target.get_meta("door_proxy",key))
+			station=chapter.targets.get(action,target).global_position
 			# The dial already measures walking distance to the socket.
 			# A second distance to the ceiling is not a second route.
 			var socket=key.begins_with("camera_") and chapter.public.get("five_day",{}).get("event")=="D4-02"
@@ -134,16 +135,18 @@ func _process(_delta):
 				if is_instance_valid(bag) and bag.is_visible_in_tree():
 					station=bag.global_position; title="透明袋"
 			var near=here.distance_squared_to(station)<21.16
-			var aimed=(bay or near) and chapter.presentation_aim()==key
+			var aimed=(bay or near) and chapter.presentation_aim()==action
 			if route.has("recover"):
 				station=route.goal+Vector3.UP*.17
 				title=route.title
 				near=here.distance_squared_to(station)<21.16
 				aimed=near and chapter.game.ground.target(chapter.game.local_player)==route.recover
 			active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(cue) and cue.visible))
-			if active and not camera.is_position_behind(station):
-				# The interaction prompt takes over the words. A small open
-				# diamond still locates the control without covering the hands.
+			# At a story object the normal prompt replaces the destination ring.
+			var clue=bay or (key=="five_shop_window" and story.get("event","")=="D1-05" and not story.done.has("bag"))
+			var story_prompt=chapter.five_day.enabled() and not clue
+			if aimed and story_prompt: active=true
+			if active and not story_prompt and not camera.is_position_behind(station):
 				var point=camera.unproject_position(station)
 				if Rect2(Vector2.ZERO,size).grow(-18.).has_point(point) and not reserved.has_point(point):
 					contact=point

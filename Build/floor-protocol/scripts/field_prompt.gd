@@ -9,6 +9,8 @@ var text=""
 var binding=""
 var primary=false
 var reserved_width=0.
+var work_fraction=0.
+var working=false
 
 # Keep E as the action identifier for animated prompts and the gamepad.
 static func legend(key: String) -> String:
@@ -47,7 +49,16 @@ func refresh_caps():
 	accessibility_name=Pad.label(legend(binding))+"  "+text
 	queue_redraw()
 
-func _draw(): paint(self,Vector2.ZERO,binding,text,primary)
+func show_work(fraction: float,active: bool):
+	if fraction==work_fraction and active==working: return
+	work_fraction=fraction; working=active; queue_redraw()
+
+func _draw():
+	paint(self,Vector2.ZERO,binding,text,primary or working)
+	if work_fraction<=0.: return
+	var span=reserved_width-4.
+	draw_rect(Rect2(2,42,span,3),Color("#ffffff30"))
+	draw_rect(Rect2(2,42,span*work_fraction,3),LIT if working else Ink.MUTED)
 
 static func pad_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit: bool) -> bool:
 	if not Pad.active or Pad.label(key)==key: return false

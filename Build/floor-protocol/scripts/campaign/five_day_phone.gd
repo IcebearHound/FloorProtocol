@@ -326,13 +326,13 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 			if is_instance_valid(goal):
 				var label=str(goal.get_meta("title","")).get_slice("/",0)
 				if not label.is_empty(): notes.append(label)
-			var action=c.five_day.interaction.primary(c.five_day.physical_key(task.station))
+			var action=c.five_day.interaction.primary(c.five_day.action_key(task.station))
 			var held: Dictionary=f.get("holds",{}).get(task.id,{})
 			if not held.is_empty() and not held.get("released",false) and int(held.get("actor",0))!=c.game.multiplayer.get_unique_id():
 				notes.append("同伴正在这里操作")
 			elif not action.is_empty() and action.id==task.id and action.mode=="hold" and Workflow.zone(f.event,task.id)!="":
 				var amount=float(held.get("progress",0))
-				notes.append("按住 E"+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""))
+				notes.append("按住 "+OS.get_keycode_string(c.five_day.hold_key(f.event,task.id))+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""))
 	if f.event=="D5-01" and task.id=="broadcast":
 		var tv=c.five_day.tv
 		if tv.live() and tv.can_receive(): button.call("看应急直播",tv.watch_phone)

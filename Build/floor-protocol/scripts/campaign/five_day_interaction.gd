@@ -20,7 +20,7 @@ const OBSERVE={
 	"D5-05/inspect":1.5,"E-01/steps":.08
 }
 const OUTCOMES=["D1-01/close","D1-02/escape","D1-05/refuse","D1-05/map","D1-05/store",
-	"D3-01/close","D3-02/lane",
+	"D3-01/close","D3-02/lane","D3-02/door",
 	"D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
@@ -81,10 +81,11 @@ func door_action(event: String,task: Dictionary) -> bool: return task_key(event,
 func primary(key: String) -> Dictionary:
 	var event=str(w.c.public.five_day.event)
 	for task in w.tasks_for(key):
-		# These targets double as real door proxies. Seat an open leaf
-		# before exposing an operation that requires it shut.
+		# The normal handle stays available while the work needs a closed leaf.
+		if event=="D2-02" and task.id=="latch" and w.c.public.flags.get(w.laundry.BACK+"_open",false): continue
 		if event=="D4-02" and task.id=="board_bath" and w.c.public.flags.get("bath_window_open",false): continue
 		if event=="D4-02" and task.id=="board_latch" and w.c.public.flags.get("garden_door_left_open",false): continue
+		if event=="D3-05" and str(task.id).ends_with("_fit") and w.reinforcement.needs_handle(str(task.id).get_slice("_",0)): continue
 		if event=="D3-05" and task.id=="rest" and not Workflow.waiting_latch(w.c.public.five_day).is_empty(): continue
 		if event=="D3-05" and task.id=="weakness" and w.c.public.flags.get("garden_door_left_open",false): continue
 		if event=="D5-05" and task.id=="cross": continue # The physical line is crossed on foot, never by pressing E.
@@ -103,6 +104,7 @@ func looking(p,target: Node3D,scene: bool=false,subject: Node3D=null,range_limit
 	if p.get("focus_blocked")==true: return false
 	if p.local and w.c.game.ui_block: return false
 	if not Reach.accessible(p,target,SCENE_RANGE if scene else range_limit): return false
+	if target.has_meta("interaction_peers") and preload("res://scripts/campaign/physical_items.gd").aimed(p,target,range_limit): return true
 	var eye=p.global_position+Reach.EYE_OFFSET
 	var direction=target.global_position-eye
 	if direction.length_squared()<.01: return true
@@ -119,6 +121,7 @@ func ready_outcome(key: String) -> bool:
 			return closed("home_door")
 		"D4-04/close":
 			return w.reinforcement.DOORS.values().all(func(door): return closed(door))
+		"D3-02/door": return closed(w.clinic.DOOR)
 		"D3-02/lane": return c.model.data.five_day.world.get("clinic",{}).get("bed_clear",false)
 		"D5-04/gather": return closed("bath_door")
 		"D5-05/wait": return c.model.data.five_day.correction_published and not c.model.data.five_day.world.get("false_platform",{}).get("opened",false)
@@ -193,7 +196,7 @@ func tick(delta: float):
 		if not automatic(event,task,c.model.data): continue
 		if name in OUTCOMES and not ready_outcome(name): continue
 		if spring_action(event,task): continue # Host spring, not an observation.
-		var target=w.station_target(str(task.station))
+		var target=w.action_target(str(task.station))
 		var scene=name in SCENES
 		for id in c.game.players:
 			var source=name+"/"+str(c.member_tokens.get(id,""))
@@ -201,7 +204,7 @@ func tick(delta: float):
 			# A closed front door and actual isolation are the evidence. The
 			# household need not stay within handle reach as the leaf settles.
 			# Optical outcomes likewise use their own camera/session evidence.
-			if name in ["D1-02/escape","D1-05/map","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			if name in ["D1-02/escape","D1-05/map","D3-02/door","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
 					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}

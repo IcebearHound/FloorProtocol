@@ -349,6 +349,7 @@ static func aimed(p,target: Node3D,range_limit: float=Reach.RANGE) -> bool:
 	if not hit.is_empty():
 		var collider=hit.collider
 		if collider==target or target.is_ancestor_of(collider) or collider.get_meta("campaign_target","")==target.get_meta("campaign_target","!"): return true
+		if not target_key.is_empty() and collider.get_meta("door_target","")==target_key: return true
 		# Never let an assisted request borrow another object's direct hit.
 		if collider.has_meta("campaign_target") or collider.has_meta("interaction") or collider.has_meta("door_target"): return false
 	# Recompute from this operator's accepted pose, including on the host.
@@ -394,7 +395,7 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 		return ""
 	var job=w.Rules.find_task(w.c.model.data,task)
 	if key.is_empty():
-		if GRANTS.has(event+"/"+task) and not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station","")))): return "对准实际物品 / 领取处，靠近后按 E 领取。"
+		if GRANTS.has(event+"/"+task) and not aimed(w.c.game.players.get(id),w.action_target(str(job.get("station","")))): return "对准实际物品 / 领取处，靠近后按 E 领取。"
 		return ""
 	# The spare and the wedge are single-use parts fitted directly into an
 	# aimed socket. They still come from this operator's real inventory.
@@ -409,7 +410,7 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 		if w.c.game.players[id].inventory.equipped==key: return "等手稳住，再试一次。"
 		if event+"/"+task in READY_HERE: return "按 E 拿出"+title
 		return "从背包拿出"+title
-	if not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station","")))): return "对准实际交接处，靠近后按 E。"
+	if not aimed(w.c.game.players.get(id),w.action_target(str(job.get("station","")))): return "靠近并对准实际操作位置。"
 	return ""
 static func effect(w,event: String,task: String,id: int):
 	var c=w.c; var token=str(c.member_tokens.get(id,"")); var inventory=bag(c.model.data,token); var path=event+"/"+task
@@ -545,6 +546,7 @@ static func input(c,event: InputEvent) -> bool:
 	if not legacy.is_empty(): c.request(legacy[0],legacy[1],c.aim()); return true
 	if not c.five_day.enabled(): return false
 	var aimed_key=c.aim(); var w=c.five_day
+	if aimed_key in c.door_keys(): return false
 	if aimed_key=="spider_dock" and w.preparation.robot.can_unpack():
 		c.campaign_inventory.equip("spiderbot"); return true
 	var task=w.interaction.primary(aimed_key)

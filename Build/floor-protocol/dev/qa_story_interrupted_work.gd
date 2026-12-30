@@ -120,7 +120,7 @@ func run():
 	var preparation=preload("res://scripts/campaign/five_day_preparation.gd").new(); preparation.w=world; preparation.c=campaign
 	preparation.boarding.w=world; preparation.boarding.c=campaign
 	var recovery=RecoveryClaimFixture.new(); recovery.w=world; recovery.c=campaign
-	for task in ["door","surface","supplies","record"]: handoff(clinic,"D3-02",task,"prepare_hold")
+	for task in ["surface","supplies","record"]: handoff(clinic,"D3-02",task,"prepare_hold")
 	handoff(group,"D4-01","slit","claim_work")
 	handoff(preparation,"D4-02","alarm","claim_work")
 	for task in ["west_front","south","west","east","north","entry_side","north_room","release"]: handoff(preparation,"D4-02","board_"+task,"claim_work")

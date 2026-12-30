@@ -86,6 +86,7 @@ func push(task_id: String) -> bool:
 	if not check(c.aim()==c.five_day.physical_key(station) and Input.get_vector("left","right","forward","back").is_zero_approx(),"stationary at "+task_id): return false
 	var start=p.global_position
 	key(KEY_E,true,true); await step(78)
+	if not check(c.icon_hints.work.get("id","")==task_id and c.icon_hints.work.progress>0. and c.prompt.text.count("[ 按住 E ]")==1 and not c.interaction_indicator.visible,"push distance and progress stay on one ordinary prompt: "+task_id): return false
 	key(KEY_E,false,true); await step(15)
 	var parked=body.global_position; var feet=p.global_position
 	var hand=p.equipment.push
@@ -128,6 +129,7 @@ func demonstrate() -> bool:
 	await aim(c.targets.five_medical_nurse)
 	if not check(c.aim()=="five_medical_nurse","normal aim selects the card and nurse"): return false
 	key(KEY_E,true,true); await step(38)
+	if not check(c.icon_hints.work.get("id","")=="surface" and not c.interaction_indicator.visible,"demonstration uses the regular hold chip"): return false
 	key(KEY_E,false,true); await step(5)
 	var kit=c.five_day.clinic.kit
 	var facing=kit.global_basis.z.normalized().dot((p.camera.global_position-kit.global_position).normalized())

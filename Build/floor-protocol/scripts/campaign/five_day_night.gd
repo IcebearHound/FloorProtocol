@@ -213,16 +213,6 @@ func crossing(view: Dictionary,key: String) -> bool:
 		return not s.get("broken",false) or s.get("release_pending",false)
 	return key=="hall_door" and opened and s.get("started",false) and not s.get("fallen",false)
 
-func door_hint(key: String,task: Dictionary) -> String:
-	if crossing(c.public,key): return ""
-	var opened=c.public.flags.get(key+"_open",false)
-	if key=="garage_front": return "[ E ] 降下卷帘门" if opened else "[ E ] 升起卷帘门"
-	var label="[ E ] 关门" if opened else "[ E ] 开门"
-	match task.get("id",""):
-		"glass": label+="  [ 按住 Q ] 封堵玻璃"
-		"bolt": label+="  [ 按住 Q ] 补插销"
-	return label
-
 func door_intercept(id: int,key: String) -> bool:
 	if c.model.data.five_day.event!="D3-06": return false
 	if crossing(c.model.data,key): return true

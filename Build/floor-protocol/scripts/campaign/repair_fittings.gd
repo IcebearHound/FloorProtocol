@@ -61,29 +61,7 @@ func install(w):
 	mark.position=frame.position+Vector3(.207,-.035,-.167)
 	mark.hide(); w.root.add_child(mark)
 
-class Focus extends Control:
-	func _draw():
-		var h=size*.5
-		var mint=Color("93e0cb")
-		for x in [-1.,1.]:
-			for y in [-1.,1.]:
-				var a=h+Vector2(x*h.x,y*h.y)
-				var corners=PackedVector2Array([a-Vector2(x*13.,0),a,a-Vector2(0,y*11.)])
-				draw_polyline(corners,Color("000000ac"),4.)
-				draw_polyline(corners,mint,2.)
-		var center=Vector2(h.x,0)
-		draw_rect(Rect2(center-Vector2(15,10),Vector2(30,20)),Color("101615dd"))
-		draw_rect(Rect2(center-Vector2(9,5),Vector2(18,11)),Color.WHITE,false,1.6)
-		draw_rect(Rect2(center-Vector2(4,8),Vector2(8,3)),Color.WHITE)
-		draw_arc(center,3.2,0,TAU,20,mint,1.5,true)
-
-var focus: Control
-func clear():
-	if is_instance_valid(focus): focus.queue_free()
-	focus=null
-
 func sync(c,f: Dictionary,closed: bool,light: SpotLight3D):
-	if is_instance_valid(focus): focus.hide()
 	mark.visible=f.event=="D3-05" and closed
 	if f.event!="D3-05" or not f.done.has("back") or f.done.has("release"): return
 	var back=not f.done.has("weakness")
@@ -93,16 +71,8 @@ func sync(c,f: Dictionary,closed: bool,light: SpotLight3D):
 	var camera=player.camera
 	var site="five_frame_back" if back else "five_garage_release"
 	var target=c.targets[site]
-	if target.global_position.distance_to(camera.global_position)>4.6 or c.presentation_aim()!=site: return
+	if target.global_position.distance_to(camera.global_position)>4.6 or c.presentation_aim()!=("garden_door_left" if back else site): return
 	var at=target.global_position+(Vector3(.037,-.073,-.015) if back else Vector3(0,.05,.038))
 	if not camera.is_position_in_frustum(at): return
-	if not is_instance_valid(focus):
-		focus=Focus.new(); focus.name="InspectionFocus"
-		focus.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		c.panel.get_parent().add_child(focus)
-	var span=clampf(164./camera.global_position.distance_to(at),92.,198.)
-	focus.size=Vector2(span,span*.65)
-	focus.position=(camera.unproject_position(at)-focus.size*.5).round()
-	focus.show(); focus.queue_redraw()
 	light.global_position=camera.global_position+camera.global_basis*Vector3(.09,-.10,-.16)
 	light.look_at(at); light.visible=true

@@ -38,7 +38,7 @@ func setup(world):
 	w.anchor("five_laundry_washer","04 洗衣",Space.point(c,"B04",Vector3(-45.84,.8,-73.72)),Space.point(c,"B04",Vector3(-45.84,.17,-74.65)))
 	w.anchor("five_laundry_dryer","04 烘干",Space.point(c,"B04",Vector3(-46.64,.8,-75.73)),Space.point(c,"B04",Vector3(-46.64,.17,-74.8)))
 	w.anchor("five_laundry_back","员工间",Space.point(c,"B04",Vector3(-48.53,1.4,-73.62)),Space.point(c,"B04",Vector3(-47.65,.17,-73.62)))
-	c.targets.five_laundry_back.set_meta("door_proxy",BACK)
+	w.bind_leaf("five_laundry_back",BACK)
 	c.targets.five_laundry_back.get_child(0).shape.size=Vector3(.37,.48,.93)
 	w.anchor("five_laundry_exit","洗衣房正门",Space.point(c,"B04",Vector3(-47.25,1.35,-67.3)),Space.point(c,"B04",Vector3(-47.25,.17,-66.5)))
 	c.targets.five_laundry_exit.collision_layer=0 # Wayfinding only, not an E target.
@@ -131,6 +131,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if task=="cloth" and (float(state.ready_at)<0 or float(c.model.data.total_time)<float(state.ready_at)): return "4号机器仍在运行，请在公共区等停机提示。"
 	if task=="admin" and (not state.voice or not seeing_admin(int(who.id))): return "看看柜台旁的管理员。"
 	if task=="voice" and (float(state.get("echo_at",-1))<0 or not listening(int(who.id)) or float(listened.get(str(c.member_tokens.get(int(who.id),"")),0))<ECHO_LENGTH): return "再听一会儿。"
+	if task=="latch" and not w.interaction.closed(BACK): return "先合上员工间门，再推上门闩。"
 	if task=="latch" and c.game.players.values().any(func(p): return room_inside(p.global_position)): return "还有队员在员工间内，先退回公共区再扣闩。"
 	if task=="coat" and not all_returned(state): return "每个人都得自己取衣。"
 	if task=="leave" and (not state.latched or not clear_exit()): return "还有人在洗衣房里。"
@@ -171,9 +172,8 @@ func complete(task: String,station: String):
 		w.finish_task("D2-02",task,{"id":nearest,"online":c.game.players.keys(),"station":station,"token":c.member_tokens.get(nearest,""),"all_here":true})
 
 func can_slide(who: Dictionary) -> bool:
-	# One continuous pull closes the real leaf first. A blocked leaf or a
-	# teammate crossing the threshold pauses the bolt instead of sealing it.
-	return not c.model.flag(BACK+"_open") and absf(c.door_pivot(BACK).rotation.y)<.06 and guard("D2-02","latch",who).is_empty()
+	# Reopening the door or walking through it pauses the bolt.
+	return guard("D2-02","latch",who).is_empty()
 
 func effect(event: String,task: String,_who: Dictionary):
 	if event!="D2-02": return
@@ -311,10 +311,6 @@ func hint(key: String) -> String:
 	var state=f.world.get("laundry",{})
 	if state.is_empty(): return ""
 	if f.event!="D2-02": return ""
-	if key=="five_laundry_back":
-		var opened=c.public.flags.get(BACK+"_open",false)
-		if f.done.has("voice"): return "[ 按住 E ] 拉上门，扣紧门闩" if opened else "[ 按住 E ] 推上门闩"
-		return "[ E ] 关门" if opened else "[ E ] 开门"
 	if key=="five_laundry_washer" and f.done.has("ticket") and not f.done.has("load"):
 		var p=c.game.local_player
 		if p.inventory.equipped=="dirty_sheet": return "[ E ] 放入外套"
