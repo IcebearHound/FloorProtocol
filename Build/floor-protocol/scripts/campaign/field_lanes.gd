@@ -9,6 +9,7 @@ var feedback
 var card_top=INF
 var card_shift=0.
 var layout=""
+var signout=Rect2()
 
 # The optional top-right slot follows the same floor as the director.
 # The physical receiver and the dialogue skip key have their own priority.
@@ -38,6 +39,7 @@ static func bounds(surface: Control,item: Control) -> Rect2:
 
 func occupied(surface: Control,include_prompt: bool,include_notice: bool) -> Array[Rect2]:
 	var boxes: Array[Rect2]=[]
+	if signout.has_area(): boxes.append(signout)
 	for item in [c.actions.textbox,c.interaction_indicator,c.objective_hud,c.survival.close_call.caption,c.five_day.carbon.cue]:
 		var area=bounds(surface,item)
 		if area.has_area(): boxes.append(area.grow(GAP))
@@ -52,7 +54,16 @@ func occupied(surface: Control,include_prompt: bool,include_notice: bool) -> Arr
 			boxes.append(Rect2(36,786,324,94))
 		if c.campaign_inventory.slots.is_visible_in_tree() and c.campaign_inventory.slots.modulate.a>.01:
 			boxes.append(c.campaign_inventory.slots.get_rect().grow(GAP))
-			boxes.append(c.handbook.quickbar.get_rect().grow(GAP))
+			var footer=c.handbook.quickbar.get_rect()
+			if signout.has_area():
+				# The right-aligned key row has a wide transparent lead-in.
+				# Leave the centre below the broadcast free for the notice.
+				var keys=c.handbook.quickbar.get_node_or_null("ActionHints")
+				if keys:
+					var ink=keys.get_combined_minimum_size().x
+					footer.position.x=footer.end.x-ink
+					footer.size.x=ink
+			boxes.append(footer.grow(GAP))
 	if include_prompt and hints.is_visible_in_tree(): boxes.append(hints.ink_rect().grow(GAP))
 	if include_notice and is_instance_valid(feedback) and feedback.is_visible_in_tree():
 		boxes.append(feedback.ink_rect().grow(GAP))
@@ -62,10 +73,53 @@ func occupied(surface: Control,include_prompt: bool,include_notice: bool) -> Arr
 	if receipt.has_area(): boxes.append(receipt.grow(GAP))
 	return boxes
 
-# A long, large-type walking subtitle can reach a held-action card even
-# after its authored switch to a side layout. Keep the original offsets
-# when the line clears, without moving or restarting the subtitle.
+# The 02 line keys stop being targets as soon as the call succeeds. Follow
+# the actual print, including on a restored shift, not the interaction ray.
+func signout_bounds(surface: Control) -> Rect2:
+	if not c.active or c.panel.visible or c.public.get("five_day",{}).get("event","")!="D2-03": return Rect2()
+	var stage=c.five_day.fuel.stage
+	var p=c.game.local_player
+	if not is_instance_valid(stage) or not is_instance_valid(p) or not p.camera.current: return Rect2()
+	var slip=stage.dispatch.slip
+	if not is_instance_valid(slip) or not slip.is_visible_in_tree(): return Rect2()
+	var eye: Camera3D=p.camera
+	var toward=eye.global_position-slip.global_position
+	if toward.length_squared()>10.24 or slip.global_basis.z.dot(toward)<=0.: return Rect2()
+	for face in slip.get_children():
+		if not face is MeshInstance3D or not face.mesh is QuadMesh or not face.is_visible_in_tree(): continue
+		# Reserve the full sheet at the first feed, rather than scrolling
+		# a sentence downwards as the printer extends the paper.
+		var pose: Transform3D=slip.global_transform.orthonormalized()*face.transform
+		var local=surface.get_global_transform_with_canvas().affine_inverse()
+		var half: Vector2=face.mesh.size*.5
+		var box=Rect2()
+		for i in 4:
+			var corner=pose*Vector3(-half.x if i%2==0 else half.x,-half.y if i<2 else half.y,0.)
+			if eye.is_position_behind(corner): return Rect2()
+			var point=local*eye.unproject_position(corner)
+			box=Rect2(point,Vector2.ZERO) if i==0 else box.expand(point)
+		if box.intersects(Rect2(Vector2.ZERO,surface.size)): return box.grow(GAP)
+	return Rect2()
+
+# Ev sets the walking baseline anew before this pass. Move only this
+# frame's reflowed band; never change its text, width, reveal or audio.
+func fit_signout(surface: Control):
+	signout=signout_bounds(surface)
+	if not signout.has_area(): return
+	var line=c.actions.textbox
+	if not line.is_visible_in_tree() or line.bottom_limit<=0. or line.reply_height>0.: return
+	var box=line.get_rect()
+	if not box.intersects(signout): return
+	var below=ceilf(signout.end.y+3.)
+	var limit=minf(line.bottom_limit,surface.size.y-16.)
+	if below+box.size.y<=limit:
+		line.position.y=maxf(below,minf(limit,surface.size.y*.9)-box.size.y)
+	else:
+		line.position.y=maxf(12.,floorf(signout.position.y-box.size.y-3.))
+
+# Fit the held-action card after the walking subtitle, before the key rows.
 func fit_card(surface: Control):
+	fit_signout(surface)
 	var card=c.interaction_indicator
 	if not card.visible: return
 	var box=card.get_rect()
@@ -73,8 +127,10 @@ func fit_card(surface: Control):
 		box.position.y-=card_shift
 	var top=box.position.y
 	var caption=bounds(surface,c.actions.textbox)
-	if caption.has_area() and box.intersects(caption.grow(GAP)):
-		var blocked: Array[Rect2]=[caption.grow(GAP)]
+	if (caption.has_area() and box.intersects(caption.grow(GAP))) or (signout.has_area() and box.intersects(signout)):
+		var blocked: Array[Rect2]=[]
+		if caption.has_area(): blocked.append(caption.grow(GAP))
+		if signout.has_area(): blocked.append(signout)
 		var task=bounds(surface,c.objective_hud)
 		if task.has_area(): blocked.append(task.grow(GAP))
 		top=nearest(box,blocked,surface.size.y-16.)
