@@ -115,7 +115,7 @@ func execution_pose(t: float,dropped: Transform3D):
 	player.held_light.basis=dropped.basis*Basis.from_euler(Vector3(falling*4,falling*2,-falling*3))
 	player.held_light.visible=t<.85
 func prepare_item(item: String):
-	var prop=Props.carried(item,player.game.world.library); stage.add_child(prop)
+	var prop=Props.carried(item,player.game.world.library,player); stage.add_child(prop)
 	if item=="phone":
 		lock_slip=preload("res://scripts/campaign/lock_slip.gd").new()
 		lock_slip.mount(prop.get_node("PhoneShell"))

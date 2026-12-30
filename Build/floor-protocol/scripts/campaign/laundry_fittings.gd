@@ -158,7 +158,7 @@ func setup(c,door: Node3D):
 	var rim=Cast.new()
 	rim.turn(Vector3.ZERO,[Vector2(.242,.016),Vector2(.222,.021),Vector2(.213,.025),Vector2(0.,.025)],Color("142123"),Cast.RUBBER,48,Cast.FACE)
 	rim.attach(mouth,"Aperture")
-	coat=Intake.Coat.create(true,"04")
+	coat=Intake.Coat.create(true)
 	mouth.add_child(coat)
 	mouth.hide()
 	plate(washer,"洗衣"); plate(dryer,"烘干")
@@ -202,7 +202,7 @@ func show_coat(c,f: Dictionary,state: Dictionary):
 	mouth.visible=open and draw<1.1
 	if mouth.visible:
 		var reader=c.game.players.get(owner,local)
-		Intake.Coat.stitch(coat.get_node("Owner"),reader.name_tag)
+		Intake.Coat.wear(coat,reader)
 		Intake.pull(coat,maxf(0.,draw))
 	if pending:
 		dial.text="脱水" if owner!=0 else "已取" if waiting else "取衣"

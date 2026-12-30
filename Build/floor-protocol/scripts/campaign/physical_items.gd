@@ -424,7 +424,16 @@ static func peer_target(c,p) -> int:
 	if not live(p) or p.lost: return 0
 	var eye=p.camera.global_position if p.local else p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*2.5,Passage.sight(p)|Passage.peers(p)|4); query.collide_with_areas=true; query.exclude=[p.get_rid()]
+	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*2.5,Passage.sight(p)|Passage.peers(p)|4)
+	var ignored: Array[RID]=[p.get_rid()]
+	if c.public.get("five_day",{}).get("event","")=="D2-02":
+		# A vanished resident's capsule still holds their place. The next
+		# E at 04 must not hand the canvas to somebody under the water.
+		for id in c.five_day.air.drums:
+			var submerged=c.game.players.get(id)
+			if submerged==p: return 0
+			if is_instance_valid(submerged): ignored.append(submerged.get_rid())
+	query.collide_with_areas=true; query.exclude=ignored
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty(): return 0
 	for id in c.game.players:

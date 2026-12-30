@@ -7,7 +7,7 @@ func run():
 	var dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if dir.is_empty(): quit(2); return
 	var library=preload("res://scripts/asset_library.gd").new()
-	var chapter={"game":{"world":{"library":library}},"board_length":1.58}
+	var chapter={"game":{"world":{"library":library},"local_player":{"name_tag":"落雨"}},"board_length":1.58}
 	var failed=[]
 	var props=preload("res://scripts/campaign/physical_items.gd")
 	var icons=preload("res://scripts/item_icons.gd")
@@ -36,6 +36,10 @@ func run():
 		if key in ["badge","resident_key","terminal","tapes"]:
 			var casting=mat.rig.get_node("Casting").mesh
 			if casting!=Mat.Props.Gear.castings[key] or casting.get_surface_count()<2: failed.append(key+" casting")
+		if key=="returned_coat":
+			var held=Mat.Props.carried(key,library,{"name_tag":"夜班登记员-1234567890"})
+			if mat.rig.get_node("Owner").text!="落雨" or held.get_node("Owner").text!="夜班登记员-1234567890": failed.append("04 collar does not follow its reader")
+			held.free()
 		if key=="dirty_laundry" and mat.rig.get_node("Laundry").mesh.get_surface_count()!=2: failed.append("shirt snaps")
 		if key=="clean_laundry" and not mat.rig.get_node("Laundry").mesh.surface_get_material(0).detail_enabled: failed.append("woven stripes")
 		if key=="well_bypass" and mat.rig.get_node("ModuleID").text!="BP-2": failed.append("serial")
@@ -131,7 +135,8 @@ func floor_models(items: Array,library,failed: Array,dir: String):
 		var unturned=Transform3D(Basis(Vector3.UP,-float(rows[id].get("yaw",0.))),Vector3.ZERO)
 		var size=library.bounds(body,unturned).size
 		if absf(size[size.max_axis_index()]-Ground.span(item))>.002: failed.append(item+" floor size")
-		if item in ["dirty_sheet","cloth","dirty_laundry","clean_laundry"] and size.x<.43: failed.append(item+" miniature fabric")
+		if item=="returned_coat" and body.get_node("Owner").text!="04": failed.append("loose coat kept a resident name")
+		if item in ["dirty_sheet","returned_coat","cloth","dirty_laundry","clean_laundry"] and size.x<.43: failed.append(item+" miniature fabric")
 		if Mat.Props.Gear.supports(item) or Mat.Docs.supports(item):
 			if body.global_basis.z.normalized().dot(Vector3.UP)<.99: failed.append(item+" face down")
 	var camera=Camera3D.new(); camera.projection=Camera3D.PROJECTION_ORTHOGONAL

@@ -1181,7 +1181,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await step(24)
 		if DisplayServer.get_name()!="headless":
 			var fittings=c.five_day.laundry.fittings
-			if not check(fittings.mouth.is_visible_in_tree() and fittings.coat.get_node("Owner").text==p.name_tag.strip_edges().left(10),"my name is on the real 04 collar"): return false
+			if not check(fittings.mouth.is_visible_in_tree() and fittings.coat.get_node("Owner").text==p.name_tag.strip_edges().left(16),"my name is on the real 04 collar"): return false
 		await capture_endpoint("laundry-collar")
 		key(KEY_E); key(KEY_E,false)
 		await step(4)

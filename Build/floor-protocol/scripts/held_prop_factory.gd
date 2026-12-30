@@ -14,6 +14,7 @@ const MODELS={"flashlight":"exploration/Flashlight","radio":"devices/radio"}
 const Gear=preload("res://scripts/campaign/issued_gear.gd")
 const Docs=preload("res://scripts/story_document_model.gd")
 const Laundry=preload("res://scripts/campaign/household_laundry.gd")
+const Coat=preload("res://scripts/laundry_coat.gd")
 
 # Enumerate the actual sources of inventory, not a second lens whitelist.
 static func inventory_keys() -> Array:
@@ -26,8 +27,9 @@ static func inventory_keys() -> Array:
 # tag together, never the wrist, the shared mesh or the washer insert.
 const BUNDLES={"dirty_laundry":.56,"clean_laundry":.52,"dirty_sheet":.44,"returned_coat":.44,"cloth":.48}
 
-static func carried(key: String,library) -> Node3D:
+static func carried(key: String,library,bearer=null) -> Node3D:
 	var prop=create(key,library)
+	if key=="returned_coat": Coat.wear(prop,bearer)
 	if BUNDLES.has(key):
 		var fit=Vector3.ONE*(BUNDLES[key]/library.bounds(prop).size.x)
 		for part in prop.get_children(): part.transform=part.transform.scaled(fit)
@@ -67,7 +69,7 @@ static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
 	if key=="revival": return preload("res://scripts/campaign/echo_charm.gd").make()
 	if key=="defibrillator": return preload("res://scripts/campaign/relay_monitor.gd").make()
 	if key=="cloth": return preload("res://scripts/linen_bundle.gd").create()
-	if key in ["dirty_sheet","returned_coat"]: return preload("res://scripts/laundry_coat.gd").create(key=="returned_coat")
+	if key in ["dirty_sheet","returned_coat"]: return Coat.create(key=="returned_coat")
 	if key=="powerbank": return preload("res://scripts/powerbank_model.gd").create()
 	if key=="drone": return preload("res://scripts/campaign/airlift_rig.gd").airframe()
 	if key=="drone_cell": return preload("res://scripts/campaign/airlift_rig.gd").cell()

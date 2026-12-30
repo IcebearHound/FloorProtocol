@@ -550,7 +550,7 @@ func solve(side: String,target: Vector3):
 
 func prepare_carried(key: String):
 	if items.has(key): return
-	var prop=Props.carried(key,library)
+	var prop=Props.carried(key,library,player)
 	prop.hide()
 	actor.add_child(prop)
 	items[key]=prop

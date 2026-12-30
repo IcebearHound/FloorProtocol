@@ -156,6 +156,12 @@ func laundry_round() -> bool:
 				await shot("laundry-witness-"+str(seen.size()+1))
 			if not await wait_for(func():return air.poses.has(resident) and air.poses[resident].age>=1.25,"witness sees the body taken",8.): return false
 			check(game.players[resident].avatar.global_basis.x.length()<.05,"no standing double in the aisle")
+			if p.peer_id==witness:
+				var toward=game.players[resident].global_position+Vector3.UP*1.23-p.camera.global_position
+				p.yaw=atan2(-toward.x,-toward.z)
+				p.pitch=atan2(toward.y,Vector2(toward.x,toward.z).length())
+				await step(3)
+				check(Items.peer_target(c,p)!=resident,"cannot hand an item to the invisible resident")
 		if not await wait_for(func():return not air.drums.has(resident) and Items.owned(c.public,resident).get("returned_coat",0)==1,"personal return",20.): return false
 		seen.append(resident)
 		if not check(c.public.five_day.world.laundry.taken.size()==seen.size(),"one claim per identity"): return false

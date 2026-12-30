@@ -113,6 +113,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	var length=1.58
 	if item=="window_boards": length=chapter.five_day.window.emergency.length if chapter is Node else chapter.board_length
 	rig=Props.create(item,library,number,length)
+	if item=="returned_coat": Props.Coat.wear(rig,chapter.game.get("local_player"))
 	if item=="case" and chapter is Node: rig.mark(chapter.game)
 	paper_record=[]
 	if Docs.supports(item) and chapter is Node: update_paper(chapter)
