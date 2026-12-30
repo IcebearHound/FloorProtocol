@@ -127,24 +127,6 @@ func drape(arm):
 	suit.set_bone_pose(id,upper.translated_local(-pivot))
 	suit.set_bone_pose(id+1,lower.translated_local(-pivot+Vector3.UP*LEG))
 
-# In a run the foot is planted for less than a third of the cycle.
-# Keep the planted part at street speed and limit lift behind the knee;
-# scaling the whole contact arc by the rush speed makes the boots skate.
-func tread(arm,t: float):
-	var contact=lerpf(.48,.274,run)
-	var swing=clampf(inverse_lerp(contact,1.,t),0.,1.)
-	var reach=minf(.42,contact*stride_length*.5)
-	var sweep=lerpf(reach,-reach,t/contact) if t<contact else lerpf(-reach,reach,smoothstep(0.,1.,swing))
-	var at=lerpf(arm.side*.063,sweep,moving)-hips.position.z
-	var lift=sin(PI*swing)*moving
-	var drop=hips.position.y-ANKLE-lift*lerpf(.069,.137,run)
-	var knee=acos(clampf(Vector2(at,drop).length()/(2.*LEG),0.,1.))
-	var hip=-atan2(at,drop)-knee
-	arm.thigh.rotation.x=hip
-	arm.shin.rotation.x=knee*2.
-	arm.boot.rotation.x=-hip-knee*2.+lift*.38
-	arm.boot.rotation.y=.058*arm.side
-
 # Pose consumes the already interpolated actor position. Gait, cloth and
 # audible footfalls all use travelled distance, including around corners.
 func animate(now: float,mood: String,pull: float) -> bool:
@@ -166,14 +148,18 @@ func animate(now: float,mood: String,pull: float) -> bool:
 	slip=lerpf(slip,1. if mood in ["miss","retreat","hit"] else 0.,spring)
 	var stride=stride_length
 	var landed=int(phase*2.)!=int((phase+travel/stride)*2.)
-	if not frozen: phase=fposmod(phase+travel/stride,1.)
-	var sway=sin(phase*TAU)*moving
+	if not frozen:
+		phase=fposmod(phase+travel/stride,1.)
+		sample_clock(now)
+	var shift=captured("root")
+	var torso=captured("hips")+captured("spine")
+	var sway=clampf(shift.x*23.,-1.,1.)
 	var t=now*2.04
 	var veil=.245 if washed else -.064
-	var bow=.063+.165*run+.102*absf(sway)*run+.433*strain-.134*slip+.046*listening
-	hips.position=Vector3(.022*sway,.966-.028*absf(sway)-.086*run-.091*strain,.04*strain-.052*slip)
-	chest.rotation=Vector3(bow+.015*sin(t),-.115*sway-.21*strain,.031*sway+veil*listening*.49)
-	head.rotation=Vector3(-bow*.91+.051+.022*sin(t*.7)-.091*listening,.1*sway+.086*sin(t*.61),veil+.073*sin(t*.48)-(.31 if washed else .088)*listening)
+	var bow=.063+torso.x+.433*strain-.134*slip+.046*listening
+	hips.position=Vector3(shift.x,.966+shift.y-.091*strain,shift.z+.04*strain-.052*slip)
+	chest.rotation=Vector3(bow,torso.y-.21*strain,torso.z+veil*listening*.49)
+	head.rotation=Vector3(-bow*.91+.051-.091*listening,.086*sin(t*.61),veil+.073*sin(t*.48)-(.31 if washed else .088)*listening)+captured("neck")+captured("head")
 	var target=.043 if washed else (1.-.029*run-.79*strain)
 	if mood=="call": target=.127 if washed else .96
 	if mood=="held": target=.042
@@ -194,18 +180,19 @@ func animate(now: float,mood: String,pull: float) -> bool:
 		cane.position=Vector3(-.298-.213*fold,1.291-.024*absf(sway)-.047*run-.117*strain,.337-.041*sway+.07*strain)
 		cane.rotation=Vector3(-.177+.149*run+.276*fold+.176*strain+.042*sin(t*.73),0.,-.226+.391*fold+.037*sway)
 	suit.set_bone_pose(Rig.BACK,chest.transform)
-	suit.set_bone_pose(Rig.TRAIN,Transform3D(Basis(Vector3.RIGHT,.026+.162*run+.067*sin(phase*TAU)*moving),Vector3.ZERO))
+	suit.set_bone_pose(Rig.TRAIN,Transform3D(Basis(Vector3.RIGHT,.026+.162*run+.067*sway),Vector3.ZERO))
 	var cord=Basis(Vector3.RIGHT,-.26-.42*absf(sway)-.22*run)*Basis(Vector3.BACK,.132*sway)
 	suit.set_bone_pose(Rig.CORD,chest.transform*Transform3D(cord,Rig.KNOT).translated_local(-Rig.KNOT))
 	for arm in limbs:
-		tread(arm,phase if arm.side<0 else fposmod(phase+.5,1.))
+		leg_pose(arm,stride)
+		arm.boot.rotation.y=.058*arm.side
 		drape(arm)
 		if arm.side<0:
 			hold(arm)
 		else:
-			arm.upper.rotation=Vector3(.353*sway-.082-.21*run-.91*strain,.11,.183+.147*listening+.32*strain)
-			arm.lower.rotation=Vector3(-.214-.275*run-.71*strain-1.28*listening*float(washed),0,-.122)
-			arm.hand.rotation=Vector3(.09+.056*sin(t)+.23*strain,-.21,-.14)
+			arm.upper.rotation=Vector3(-.082-.21*run-.91*strain,.11,.183+.147*listening+.32*strain)+captured("left_arm")*.82
+			arm.lower.rotation=Vector3(-.214-.71*strain-1.28*listening*float(washed),0,-.122)+captured("left_forearm")*.43
+			arm.hand.rotation=Vector3(.09+.23*strain,-.21,-.14)+captured("left_hand")
 		bind_sleeve(arm)
 	strap.position=cane.transform*(Vector3.DOWN*.184)
 	strap.rotation=Vector3(.16*sway-.116*run,.137*sin(t),-.46-.12*run if washed else -.12+.16*sway)

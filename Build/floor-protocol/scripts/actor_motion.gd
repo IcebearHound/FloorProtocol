@@ -1,12 +1,12 @@
 extends RefCounted
 
-# In-place, state-driven clips. Source locomotion is preferred; missing actions
-# are baked against each rig's own rest axes instead of assuming Mixamo axes.
+# Bake one in-place, retargeted library per fitted rig. The capture supplies
+# the performance; authored contacts and hit timing stay in the game layer.
+const Style=preload("res://scripts/style_motion.gd")
 const HeavySkin=preload("res://scripts/juggernaut_skin.gd")
 const Timeline=preload("res://scripts/execution_timeline.gd")
-# Revision 9 seats the support shoe instead of burying an extended toe and
-# separates waiting with a load or in a crouch from moving in those poses.
-const REVISION=9
+# Invalidate both the packaged residents and the prepared library signatures.
+const REVISION=10
 const CACHE_LIMIT=32
 static var library_cache: Dictionary={}
 # Rig-independent angle samples only, bounded by the authored clips and
@@ -20,8 +20,8 @@ static func samples(role: String,action: String,threat: bool,visitor: bool) -> P
 	if pose_curves.has(key): return pose_curves[key]
 	var frames=PackedVector3Array()
 	var moving=false
-	for k in (33 if role!="" else 1):
-		var t=float(k)/32
+	for k in (Style.FRAMES+1 if role!="" else 1):
+		var t=float(k)/Style.FRAMES
 		var v=visitor_pose(role,t) if visitor else pose(role,action,t,threat)
 		if k and v!=frames[0]: moving=true
 		frames.append(v)
@@ -29,43 +29,34 @@ static func samples(role: String,action: String,threat: bool,visitor: bool) -> P
 	pose_curves[key]=frames
 	return frames
 
-const DURATIONS={"climb":1.2,"offer":2.0,"sleep":4.0,"hide_crouch":2.0,"hide":2.0,"seated":3.2,"jump":.7,"bag":.65,"bag_hold":1.4,"equip":.46,"battery":.95,"aid":1.25,"lure":.75,"scan":.55,"tool":.7,"kill_grab":2.15,"kill_rake":2.15,"kill_slam":2.15,"inspect":3.2,"idle":2.8,"walk":.9,"run":.6,"crouch":1.25,"crouch_idle":2.8,"carry_idle":2.8,"interact":1.4,"carry":1.0,"windup":1.0,"attack":.65,"kill":2.15,"hurt":.5,"stun":1.5,"death":1.6,"hatch_trapped":1.5,"bandage_patient":2.0,"bandage_helper":1.8,"injured_guard":2.8}
-const LOOPS=["hatch_trapped","bandage_patient","bandage_helper","injured_guard","climb","offer","sleep","hide_crouch","hide","seated","jump","bag_hold","inspect","idle","walk","run","crouch","carry","crouch_idle","carry_idle","interact","stun"]
-
-# Half reach / fraction planted / height of hips over ankle / swing lift.
-# Dimensionless: evaluate in each rig's own leg lengths. The stance foot
-# sweeps backward at constant speed. On return the knee leads the ankle.
-const GAITS={
-	"walk":Vector4(.423,.5,.95,.156),
-	"run":Vector4(.488,.33,.879,.324),
-	"carry":Vector4(.383,.51,.94,.123),
-	"crouch":Vector4(.284,.53,.60,.092)
+const DURATIONS={
+	"idle":6.4,"walk":.9,"run":.6,"walk_back":1.,"run_back":.65,
+	"walk_left":.92,"walk_right":.92,"run_left":.63,"run_right":.63,
+	"crouch":1.25,"crouch_idle":4.2,"carry":1.,"carry_idle":4.2,
+	"crouch_back":1.25,"crouch_left":1.2,"crouch_right":1.2,
+	"carry_back":1.,"carry_left":.9,"carry_right":.9,
+	"jump":.72,"land":.19,"board":5.6,"bike":4.2,"pillion":4.2,
+	"climb":1.2,"offer":2.,"sleep":4.,"hide_crouch":2.,"hide":2.,"seated":3.2,
+	"bag":.65,"bag_hold":1.4,"equip":.46,"battery":.95,"aid":1.25,"lure":.75,
+	"scan":.55,"tool":.7,"kill_grab":2.15,"kill_rake":2.15,"kill_slam":2.15,
+	"inspect":3.2,"interact":1.4,"windup":1.,"attack":.65,"kill":2.15,"hurt":.5,
+	"stun":1.5,"death":1.6,"hatch_trapped":1.5,"bandage_patient":2.,
+	"bandage_helper":1.8,"injured_guard":2.8
 }
-static func cadence(action: String,speed: float) -> float:
-	var gait: Vector4=GAITS[action]
-	return clampf(speed*DURATIONS[action]*gait.y/(1.80*gait.x),.54,1.78)
+const GAITS=Style.GAITS
+const LOOPS=GAITS+Style.RIDES+[
+	"hatch_trapped","bandage_patient","bandage_helper","injured_guard",
+	"climb","offer","sleep","hide_crouch","hide","seated","bag_hold",
+	"inspect","idle","crouch_idle","carry_idle","interact","stun"
+]
 
-static func leg(action: String,left: bool,t: float) -> Vector3:
-	var rest=action=="crouch_idle"
-	var style: Vector4=GAITS["crouch" if rest else action]
-	var phase=fposmod(t+(.75 if left else .25),1.)
-	var flight=maxf(0.,(phase-style.y)/(1.-style.y))
-	var forward=2.*smoothstep(0.,1.,flight)-1. if phase>style.y else 1.-2.*phase/style.y
-	if rest:
-		flight=0.; forward=0.
-	var z=style.x*forward
-	var swing=pow(sin(PI*flight),2.)
-	var down=style.z-(.072 if action!="crouch" else .021)*forward*forward-style.w*swing
-	var knee=2.*acos(clampf(Vector2(z,down).length(),.05,1.))
-	var hip=-atan2(z,down)-.5*knee
-	# Cancel shank pitch while planted. Flex at push-off, lift the toe
-	# during recovery; no IK nodes or support raycasts run in the frame.
-	var toe=.46*sin(flight*TAU)*swing
-	return Vector3(hip,knee,toe-hip-knee)
+static func cadence(action: String,speed: float,leg_scale: float=1.) -> float:
+	var limit=2.38 if action.ends_with("_left") or action.ends_with("_right") else 1.97
+	return clampf(speed*DURATIONS[action]/(leg_scale*Style.stride(action)),.46,limit)
 
 static func tag(name: String) -> String:
 	var n=name.to_lower().replace("mixamorig_","").replace("mixamorig:","")
-	if n.begins_with("ctrl") or n.ends_with("end") or "twist" in n: return ""
+	if n.begins_with("ctrl") or n.ends_with("end") or "twist" in n or "pole" in n or "foot2" in n: return ""
 	if "_ik" in n or "finger" in n or "thumb" in n or "index" in n or "middle" in n or "pinky" in n or "ring" in n: return ""
 	var side="left" if n.begins_with("left") or n.ends_with(".l") else "right" if n.begins_with("right") or n.ends_with(".r") else ""
 	if side!="":
@@ -123,13 +114,26 @@ static func arm_clearance(key: String) -> float:
 		"30","09","24_Firefighter": return deg_to_rad(16.)
 	return 0.
 
-static func build(avatar: Node3D,idle_only: bool=false) -> Dictionary:
+# The wet-street optical duplicate needs just these three clips. Like the
+# idle-only camera recording, it must not evict full gameplay libraries.
+static func build(avatar: Node3D,idle_only: bool=false,optical_only: bool=false) -> Dictionary:
 	var rigs=[]
 	find_rigs(avatar.model,rigs)
 	var heavy=avatar.appearance.begins_with("cast/juggernaut/")
 	if rigs.is_empty():
 		auto_skin(avatar.model,heavy)
 		find_rigs(avatar.model,rigs)
+	for rig in rigs:
+		# Old generated A-pose skins ended at the shin. Supply the two
+		# ankle targets without renumbering any existing skin or weapon bind.
+		if rig.name=="GeneratedRig" and rig.get_bone_count()==13:
+			for side in ["left","right"]:
+				var shin=rig.find_bone(side+"leg")
+				var ankle=rig.get_bone_count()
+				rig.add_bone(side+"foot")
+				rig.set_bone_parent(ankle,shin)
+				rig.set_bone_rest(ankle,Transform3D(Basis.IDENTITY,rig.get_bone_rest(shin).origin*.75))
+				rig.reset_bone_pose(ankle)
 	var player=AnimationPlayer.new()
 	player.name="Motion"
 	player.set_meta("motion_revision",REVISION)
@@ -137,10 +141,9 @@ static func build(avatar: Node3D,idle_only: bool=false) -> Dictionary:
 	if splay>0.: player.set_meta("relaxed_arms",splay)
 	avatar.add_child(player)
 	player.root_node=NodePath("..")
-	# An isolated recording only needs the generated idle pose. Never let
-	# its partial library replace (or evict) full gameplay animations.
-	var signature="" if idle_only else cache_signature(avatar,rigs)
-	if not idle_only and library_cache.has(signature):
+	var partial=idle_only or optical_only
+	var signature="" if partial else cache_signature(avatar,rigs)
+	if not partial and library_cache.has(signature):
 		var cached=library_cache[signature]
 		library_cache.erase(signature); library_cache[signature]=cached
 		# Each actor owns its library; immutable clips are shared. A custom pose
@@ -151,6 +154,7 @@ static func build(avatar: Node3D,idle_only: bool=false) -> Dictionary:
 	var lib=AnimationLibrary.new()
 	var bones=0
 	var neutral={}
+	var leg_scale=1.
 	for rig in rigs:
 		var bases=[]; var globals=[]
 		for i in rig.get_bone_count():
@@ -167,7 +171,7 @@ static func build(avatar: Node3D,idle_only: bool=false) -> Dictionary:
 					var correction=Quaternion(direction,goal)
 					q=(inherited.inverse()*Basis(correction)*global_basis).get_rotation_quaternion()
 			bases.append(q); globals.append(inherited*Basis(q))
-		var soles=HeavySkin.sole_points(rig) if heavy and rig.name=="GeneratedRig" else {}
+		var soles=HeavySkin.sole_points(rig) if heavy and rig.name=="GeneratedRig" and rig.get_child(0).skin.get_bind_count()>=15 else {}
 		var legs={}
 		var tags=[]
 		for i in rig.get_bone_count():
@@ -179,55 +183,48 @@ static func build(avatar: Node3D,idle_only: bool=false) -> Dictionary:
 				joint=rig.get_bone_parent(joint)
 		var chain=legs.keys()
 		chain.sort()
-		neutral[rig.get_instance_id()]={"bases":bases,"globals":globals,"soles":soles,"chain":chain,"tags":tags}
-	var rest_foot=INF if idle_only else foot_height(avatar,rigs,neutral)
+		var lengths=Style.anatomy(rig,local_transform(rig,avatar),tags)
+		var scale_factor=Style.scale_for(lengths)
+		if not lengths.is_empty(): leg_scale=scale_factor
+		neutral[rig.get_instance_id()]={"bases":bases,"globals":globals,"soles":soles,
+			"chain":chain,"tags":tags,"legs":lengths,"scale":scale_factor,"torso":tags.count("chest")+tags.count("spine")}
+	var rest_foot=foot_height(avatar,rigs,neutral)
 	for action in DURATIONS:
 		if idle_only and action!="idle": continue
+		if optical_only and action not in ["idle","walk","run"]: continue
 		var clip=Animation.new()
 		var visitor=action=="windup" and avatar.get_meta("visitor_tell",false)
+		var source=Style.source(action,avatar.uncanny)
+		var data=Style.take(source)
+		var grounded=action in GAITS or action in Style.PLANTED
+		clip.set_meta("capture_take",source)
+		if action in GAITS: clip.set_meta("leg_scale",leg_scale)
 		clip.length=DURATIONS[action]
 		clip.loop_mode=Animation.LOOP_LINEAR if action in LOOPS else Animation.LOOP_NONE
 		for rig in rigs:
 			var baseline=neutral[rig.get_instance_id()]
 			baseline.track=clip.get_track_count()
-			for i in range(rig.get_bone_count()):
+			var feet=Style.fit_feet(baseline.legs,data,baseline.scale) if grounded else {}
+			for i in rig.get_bone_count():
 				var role=baseline.tags[i]
 				if action=="idle" and role!="": bones+=1
-				var base: Quaternion=baseline.bases[i]
-				var posed_basis: Basis=baseline.globals[i]
-				var axis_x=posed_basis.inverse()*Vector3.RIGHT
-				var axis_y=posed_basis.inverse()*Vector3.UP
-				var axis_z=posed_basis.inverse()*Vector3.BACK
 				var track=clip.add_track(Animation.TYPE_ROTATION_3D)
 				clip.track_set_path(track,NodePath(str(avatar.get_path_to(rig))+":"+rig.get_bone_name(i)))
-				# Only moving joints require 33 keys. Bind rotations and arm
-				# clearance are applied after looking up the common curve.
-				var angles_for_role=samples(role,action,avatar.uncanny,visitor)
-				var raise_arms=rig.name=="GeneratedRig" and action.begins_with("kill") and role.ends_with("_arm")
-				for k in (33 if (heavy and action=="idle") or raise_arms else angles_for_role.size()):
-					var t=float(k)/32
-					var angles=angles_for_role[0 if angles_for_role.size()==1 else k]
-					if splay>0. and role.ends_with("_forearm") and action in ["idle","walk","run","crouch","crouch_idle","hide","hide_crouch","seated","jump"]:
-						angles.z+=splay if role=="left_forearm" else -splay
-					if heavy and action=="idle": angles+=HeavySkin.breathe(role,t)
-					if raise_arms:
-						angles.z=(.32 if role.begins_with("left") else -.32)*smoothstep(0,.12,t*Timeline.DURATION)
-					clip.rotation_track_insert_key(track,t*clip.length,base*Quaternion(axis_x,angles.x)*Quaternion(axis_y,angles.y)*Quaternion(axis_z,angles.z))
-		# Body weight, impact and collapse, without displacing the authoritative root.
+				bake_joint(clip,track,rig,baseline,i,feet,data,action,avatar.uncanny,visitor,heavy,splay)
+		# Only the model moves. The capsule, network frame and jump parabola
+		# still belong to physics. A recorded flight phase is not a second jump.
 		var track=clip.add_track(Animation.TYPE_VALUE)
 		clip.track_set_path(track,NodePath(str(avatar.get_path_to(avatar.model))+":position"))
-		for k in range(33):
-			var t=float(k)/32
+		for k in Style.FRAMES+1:
+			var t=float(k)/Style.FRAMES
 			var offset=Vector3.ZERO
-			if (GAITS.has(action) or action=="crouch_idle") and is_finite(rest_foot):
-				# Keep the support foot at floor level; a fixed positive bob made
-				# both feet hover whenever the knees flexed.
-				offset.y=rest_foot-foot_height(avatar,rigs,neutral,clip,k)
-				if action=="run":
-					var lift=clampf((fposmod(t+.25,.5)-GAITS.run.y)/(.5-GAITS.run.y),0.,1.)
-					offset.y+=.024*pow(sin(PI*lift),2.)
+			if grounded:
+				offset=data.root[k]*leg_scale
+				if is_finite(rest_foot): offset.y=rest_foot-foot_height(avatar,rigs,neutral,clip,k)
+				if action.begins_with("run"):
+					offset.y+=minf(data.left_step[k].y,data.right_step[k].y)*leg_scale
 			if action=="hide_crouch" and is_finite(rest_foot): offset.y=rest_foot-foot_height(avatar,rigs,neutral,clip,k)
-			if action=="hatch_trapped" or (action in ["crouch","crouch_idle"] and not is_finite(rest_foot)): offset.y=-.36
+			if action=="hatch_trapped" or (action.begins_with("crouch") and not is_finite(rest_foot)): offset.y=-.36
 			if action=="seated": offset.y=-.58
 			if action=="death": offset.y=-.7*smoothstep(.05,.75,t)
 			if action.begins_with("kill"): offset=Timeline.body(t*Timeline.DURATION)
@@ -235,9 +232,8 @@ static func build(avatar: Node3D,idle_only: bool=false) -> Dictionary:
 			if visitor: offset.z=-.07*smoothstep(.1,.6,t)+.27*smoothstep(.68,1,t)
 			clip.track_insert_key(track,t*clip.length,avatar.model.position+offset)
 		lib.add_animation(action,clip)
-	if not idle_only: import_native(avatar,lib)
 	player.add_animation_library("motion",lib)
-	if idle_only:
+	if partial:
 		player.play("motion/idle"); player.seek(0,true)
 		return {"player":player,"bones":bones,"rigs":rigs.size()}
 	# Imported ankle pivots differ from the visible soles. Seat the actual
@@ -275,56 +271,46 @@ static func foot_height(avatar,rigs: Array,neutral: Dictionary,clip: Animation=n
 			else: lowest=minf(lowest,transform.origin.y)
 	return lowest
 
-static func import_native(avatar,lib: AnimationLibrary):
-	if not avatar.native_player or not ("wrapper" in avatar.appearance or "radiation" in avatar.appearance): return
-	var source=avatar.native_player
-	var source_root=source.get_node(source.root_node)
-	for name in source.get_animation_list():
-		var low=name.to_lower()
-		var action="walk" if "walk" in low else "run" if "run" in low else "idle" if "idle" in low else "attack" if "attack" in low else "hurt" if "hit reaction" in low else "stun" if "recover" in low else "death" if "dead" in low else ""
-		if action=="": continue
-		var clip=source.get_animation(name).duplicate(true)
-		var duration=DURATIONS[action]
-		var ratio=duration/maxf(.01,clip.length)
-		for track in range(clip.get_track_count()-1,-1,-1):
-			var path=clip.track_get_path(track)
-			var node=source_root.get_node_or_null(NodePath(path.get_concatenated_names()))
-			if not node is Skeleton3D or path.get_subname_count()==0 or clip.track_get_type(track)!=Animation.TYPE_ROTATION_3D:
-				clip.remove_track(track)
-				continue
-			clip.track_set_path(track,NodePath(str(avatar.get_path_to(node))+":"+path.get_concatenated_subnames()))
-			var times=[]
-			for k in range(clip.track_get_key_count(track)): times.append(clip.track_get_key_time(track,k)*ratio)
-			var order=range(times.size())
-			if ratio>1: order.reverse()
-			for k in order: clip.track_set_key_time(track,k,times[k])
-		if clip.get_track_count()==0: continue
-		clip.length=duration
-		clip.loop_mode=Animation.LOOP_LINEAR if action in LOOPS else Animation.LOOP_NONE
-		var reset=clip.add_track(Animation.TYPE_VALUE)
-		clip.track_set_path(reset,NodePath(str(avatar.get_path_to(avatar.model))+":position"))
-		clip.track_insert_key(reset,0,avatar.model.position)
-		lib.remove_animation(action)
-		lib.add_animation(action,clip)
-		if action=="attack" and "wrapper" in avatar.appearance:
-			# This wrapped body has a constrained source rig. Retimed native strikes
-			# preserve its binding and shoulder controls throughout the execution.
-			for name_key in ["kill","kill_grab","kill_rake","kill_slam"]:
-				var sequence=Animation.new(); sequence.length=Timeline.DURATION
-				for source_track in range(clip.get_track_count()):
-					if clip.track_get_type(source_track)!=Animation.TYPE_ROTATION_3D: continue
-					var track=sequence.add_track(Animation.TYPE_ROTATION_3D)
-					sequence.track_set_path(track,clip.track_get_path(source_track))
-					for k in range(87):
-						var seconds=k/86.0*Timeline.DURATION
-						var sample=Timeline.curve(seconds,[[0,.04],[.12,.40],[.45,.18],[.64,.06],[.78,.44],[1.10,.2],[1.29,.06],[1.43,.47],[2.15,.64]])
-						sequence.rotation_track_insert_key(track,seconds,clip.rotation_track_interpolate(source_track,sample))
-				var shift=sequence.add_track(Animation.TYPE_VALUE)
-				sequence.track_set_path(shift,NodePath(str(avatar.get_path_to(avatar.model))+":position"))
-				for k in range(87):
-					var seconds=k/86.0*Timeline.DURATION
-					sequence.track_insert_key(shift,seconds,avatar.model.position+Timeline.body(seconds))
-				lib.remove_animation(name_key); lib.add_animation(name_key,sequence)
+# Convert a motion in actor axes to local bone space by conjugating with
+# the fitted bind basis. No source names or skeleton paths leak into a track.
+static func bake_joint(clip: Animation,track: int,rig: Skeleton3D,fit: Dictionary,i: int,feet: Dictionary,data: Dictionary,action: String,threat: bool,visitor: bool,heavy: bool,splay: float):
+	var role: String=fit.tags[i]
+	var base: Quaternion=fit.bases[i]
+	if role=="":
+		clip.rotation_track_insert_key(track,0.,base)
+		return
+	var axes: Quaternion=fit.globals[i].get_rotation_quaternion()
+	var local=base*axes.inverse()
+	if feet.has(i):
+		for k in Style.FRAMES+1:
+			clip.rotation_track_insert_key(track,clip.length*k/Style.FRAMES,(local*feet[i][k]*axes).normalized())
+		return
+	var layer=samples(role,action,threat,visitor)
+	var channel="spine" if role=="chest" else role
+	if rig.name=="GeneratedRig":
+		if role.begins_with("left_"): channel=role.replace("left_","right_")
+		elif role.begins_with("right_"): channel=role.replace("right_","left_")
+	var amount=Style.weight(action,role) if data.has(channel) else 0.
+	if channel=="spine": amount/=maxi(1,fit.torso)
+	# Seated anchors already contain the bike/bench lean. Apply changes
+	# about this captured reference rather than adding a second forward bend.
+	var seated=action in ["seated","bike","pillion"]
+	var origin: Vector3=data[channel][0] if seated and amount>0. else Vector3.ZERO
+	var raise_arms=rig.name=="GeneratedRig" and action.begins_with("kill") and role.ends_with("_arm")
+	var clearance=splay>0. and role.ends_with("_forearm") and (action in GAITS or action in ["idle","crouch_idle","hide","hide_crouch","seated","jump","land"])
+	var count=Style.FRAMES+1 if amount>0. or raise_arms or (heavy and action=="idle") else layer.size()
+	for k in count:
+		var t=float(k)/Style.FRAMES
+		var angles=layer[0 if layer.size()==1 else k]
+		if clearance: angles.z+=splay if role=="left_forearm" else -splay
+		if heavy and action=="idle": angles+=HeavySkin.resting_bias(role)
+		if raise_arms: angles.z=(.32 if role.begins_with("left") else -.32)*smoothstep(0,.12,t*Timeline.DURATION)
+		var delta=Style.turn((data[channel][k]-origin)*amount) if amount>0. else Quaternion.IDENTITY
+		if role=="head" and not fit.tags.has("neck"):
+			var neck=data.neck[k]-data.neck[0] if seated else data.neck[k]
+			delta=Style.turn(neck*amount)*delta
+		var accent=Quaternion(Vector3.RIGHT,angles.x)*Quaternion(Vector3.UP,angles.y)*Quaternion(Vector3.BACK,angles.z)
+		clip.rotation_track_insert_key(track,t*clip.length,(local*delta*accent*axes).normalized())
 
 # A familiar raised hand, a head tilt, then a sudden change of weight.
 # End on the contact pose, not the start of a second windup.
@@ -344,11 +330,10 @@ static func pose(b: String,a: String,t: float,uncanny: bool) -> Vector3:
 	var p=Vector3.ZERO
 	var left=b.begins_with("left")
 	var side=1 if left else -1
-	var phase=t*TAU+(0 if left else PI)
-	var gait=sin(phase)
 	if a in ["hatch_trapped","bandage_patient","bandage_helper","injured_guard"]:
 		# Hold the bitten right forearm forward. Separate caregiver motion winds
 		# the dressing while the patient keeps the wound stable.
+		var phase=t*TAU+(0 if left else PI)
 		if b=="right_arm": p.x=-1.02; p.z=-.20
 		if b=="right_forearm": p.x=-.72
 		if b=="left_arm": p.x=-.45 if a=="hatch_trapped" else -.8
@@ -358,40 +343,24 @@ static func pose(b: String,a: String,t: float,uncanny: bool) -> Vector3:
 		if a=="hatch_trapped":
 			if b.ends_with("_thigh"): p.x=-.65
 			if b.ends_with("_shin"): p.x=1.10
-			if b=="right_arm": p.x+=.09*gait
-			if b=="spine": p.z=.035*gait
+			if b=="right_arm": p.x+=.09*sin(phase)
+			if b=="spine": p.z=.035*sin(phase)
 		if a=="bandage_helper":
-			if b.ends_with("_arm"): p.x=-1.12+.12*gait; p.z=side*.14
+			if b.ends_with("_arm"): p.x=-1.12+.12*sin(phase); p.z=side*.14
 			if b.ends_with("_forearm"): p.x=-.9+.16*sin(phase+PI/2)
-		if a=="injured_guard" and b=="spine": p.x=.08+.012*gait
+		if a=="injured_guard" and b=="spine": p.x=.08
 		return p
 	if a=="climb":
-		if b.ends_with("_arm"): p.x=-2.35+.28*gait; p.z=side*.15
-		if b.ends_with("_forearm"): p.x=-.55-.3*gait
-		if b.ends_with("_thigh"): p.x=-.85-.55*gait
-		if b.ends_with("_shin"): p.x=1.15+.5*gait
+		# Raise the HighKnees performance to the handhold. Fence grips
+		# refine these reaches after the character animation is applied.
+		if b.ends_with("_arm"): p.x=-2.35; p.z=side*.15
+		if b.ends_with("_forearm"): p.x=-.55
+		if b.ends_with("_thigh"): p.x=-.32
+		if b.ends_with("_shin"): p.x=.55
 		if b=="spine": p.x=.18
 		return p
-	var walk=GAITS.has(a)
-	if b=="head": p.z=sin(t*TAU)*.025+(.15 if uncanny else 0)
-	if a=="idle":
-		var breath=sin(TAU*t-.16)-.13*sin(2.*TAU*t)
-		if b=="spine": p.x=-.013*breath
-		if b=="head": p.x=.009*breath
-		if b.ends_with("_forearm"): p.x=-.058+.012*breath
-	if walk or a=="crouch_idle":
-		if b.ends_with("_thigh"): p.x=leg(a,left,t).x
-		if b.ends_with("_shin"): p.x=leg(a,left,t).y
-		if b.ends_with("_foot"): p.x=leg(a,left,t).z
-	if walk:
-		if b.ends_with("_arm"): p.x=gait*(.38 if a=="run" else .22)
-		if b.ends_with("_forearm"): p.x=-1.05+.10*gait if a=="run" else -.18
-		if b=="spine": p.x=.21 if a=="run" else .052
-		if a in ["run","walk"]:
-			var twist=sin(TAU*t)*(.135 if a=="run" else .081)
-			if b=="spine": p.y=twist
-			if b=="head": p.y=-twist; p.x=-.14 if a=="run" else -.03
-		if b=="hips": p.z=sin(t*TAU)*.014
+	if b=="head" and uncanny: p.z=.15
+	if a in ["idle","walk","walk_left","walk_right","walk_back"] and b.ends_with("_forearm"): p.x=-.058
 	if a in ["hide","hide_crouch"]:
 		# Still, arms down, no gait or broad idle gesture inside a narrow cabinet.
 		if b=="head": p=Vector3.ZERO
@@ -404,32 +373,26 @@ static func pose(b: String,a: String,t: float,uncanny: bool) -> Vector3:
 		if b=="right_arm": p.x=-1.05; p.z=-.12
 		if b=="right_forearm": p.x=-.42
 		if b=="left_forearm": p.x=-.12
-		if b=="head": p.x=.08+sin(t*TAU)*.02
+		if b=="head": p.x=.08
 	if a=="sleep":
 		if b.ends_with("_arm"): p.z=side*.10
 		if b.ends_with("_forearm"): p.x=-.12
 		if b.ends_with("_shin"): p.x=.08
-		if b=="spine": p.x=sin(t*TAU)*.014
 	if a=="seated":
 		if b.ends_with("_thigh"): p.x=-1.45
 		if b.ends_with("_shin"): p.x=1.48
 		if b.ends_with("_arm"): p.x=-.22
 		if b.ends_with("_forearm"): p.x=-.65
-	if a=="jump":
-		if b.ends_with("_thigh"): p.x=-.28
-		if b.ends_with("_shin"): p.x=.42
-		if b.ends_with("_arm"): p.z=side*.16
-		if b=="spine": p.x=.08
-	if a in ["crouch","crouch_idle"]:
-		if b=="spine": p.x=.46
-		if b=="head": p.x=-.32
-		if b.ends_with("_arm"): p.x=-.61+(.21*gait if walk else .08*side); p.z=side*.11
-		if b.ends_with("_forearm"): p.x=-1.15+.08*side
-	if a in ["interact","carry","carry_idle"]:
+	if a.begins_with("crouch"):
+		# Clear the knees in the deeper game crouch.
+		if b.ends_with("_arm"): p.x=-.34; p.z=side*.11
+		if b.ends_with("_forearm"): p.x=-.88
+		if b=="head": p.x=-.19
+	if a=="interact" or a.begins_with("carry"):
 		if b.ends_with("_arm"): p.x=-.75+(sin(t*TAU)*.09 if a=="interact" else 0)
 		if b.ends_with("_forearm"): p.x=-.6
 	if a in ["bag","bag_hold","equip","battery","aid","lure","scan","tool"]:
-		var reach=sin(t*PI) if a!="bag_hold" else .8+sin(t*TAU)*.06
+		var reach=sin(t*PI) if a!="bag_hold" else .8
 		if b=="head": p.x=.25*reach
 		if b=="spine": p.x=.12*reach
 		if b.ends_with("_arm"):
@@ -439,18 +402,15 @@ static func pose(b: String,a: String,t: float,uncanny: bool) -> Vector3:
 			p.x=-(1.45 if a in ["aid","battery"] else .85)*reach
 		if a=="lure" and not left and b.ends_with("_arm"): p.x=-1.6*sin(t*PI)
 		if a=="aid" and b=="left_forearm": p.x=-1.8*reach
-	if a=="inspect":
-		if b=="head": p.x=.20; p.z=.25*sin(t*TAU)
-		if b=="spine": p.x=.18
-		if b.ends_with("_arm"): p.x=-.38
+	if a=="inspect" and b=="head": p.x=.15
 	if a=="windup":
 		if b.ends_with("_arm"): p.x=.8*t; p.z=side*.3*t
 		if b=="spine": p.x=-.22*t
 		if b=="head": p.x=.2*t
 	if a=="attack":
 		var strike=sin(t*PI)
-		if b.ends_with("_arm"): p.x=-1.65*strike; p.z=-side*.3*strike
-		if b.ends_with("_forearm"): p.x=-.65*strike
+		if b.ends_with("_arm"): p.x=-1.18*strike; p.z=-side*.22*strike
+		if b.ends_with("_forearm"): p.x=-.32*strike
 		if b=="spine": p.x=.42*strike
 	if a.begins_with("kill"):
 		return Timeline.bone(b,a.trim_prefix("kill_"),t*Timeline.DURATION)
@@ -482,10 +442,10 @@ static func auto_skin(model: Node3D,heavy: bool=false):
 	var names=["hips","spine","head","leftarm","leftforearm","rightarm","rightforearm","leftupleg","leftleg","rightupleg","rightleg","lefthand","righthand"]
 	var points=[Vector3(0,.46,0),Vector3(0,.65,0),Vector3(0,.87,0),Vector3(-shoulder,.76,0),Vector3(-shoulder*1.25,.57,0),Vector3(shoulder,.76,0),Vector3(shoulder*1.25,.57,0),Vector3(-.10,.44,0),Vector3(-.10,.22,0),Vector3(.10,.44,0),Vector3(.10,.22,0),Vector3(-shoulder*1.4,.40,.015),Vector3(shoulder*1.4,.40,.015)]
 	var parents=[-1,0,1,1,3,1,5,0,7,0,9,4,6]
-	if heavy:
-		points=HeavySkin.POINTS
-		names.append_array(["leftfoot","rightfoot"])
-		parents.append_array([8,10])
+	if heavy: points=HeavySkin.POINTS
+	else: points.append_array([Vector3(-.10,.055,0),Vector3(.10,.055,0)])
+	names.append_array(["leftfoot","rightfoot"])
+	parents.append_array([8,10])
 	var globals=[]
 	for i in range(names.size()):
 		rig.add_bone(names[i])
@@ -518,7 +478,9 @@ static func auto_skin(model: Node3D,heavy: bool=false):
 				elif v.y<.30 or (v.y<.43 and absf(v.x)<shoulder*.9):
 					var thigh=7 if v.x<0 else 9
 					var blend=1-smoothstep(.20,.28,v.y)
-					ids.append_array([thigh,thigh+1,0,0]); weights.append_array([1-blend,blend,0.0,0.0])
+					var ankle=1.-smoothstep(.035,.095,v.y)
+					ids.append_array([thigh,thigh+1,13 if thigh==7 else 14,0])
+					weights.append_array([1.-blend,blend-ankle,ankle,0.])
 				else:
 					var upper=3 if v.x<0 else 5
 					var blend=1-smoothstep(.52,.64,v.y)

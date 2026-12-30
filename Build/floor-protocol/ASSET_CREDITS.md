@@ -1,5 +1,9 @@
 # 资产与许可
 
+## 角色动作 · 100STYLE
+
+玩家和人形 NPC 的动作库（`assets/motion/100style.tres`）改编自 **The 100STYLE Dataset - Ian Mason**（[作者与作品页](https://www.ianxmason.com/100style/) · [原始 BVH](https://zenodo.org/records/8127870) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。截取静止、前后走跑、左右侧移、双脚跳和风格动作，转换坐标和单位，消除整段位移，混合、重采样、对齐脚步并适配角色骨架。平衡车、摩托前后座和车厢坐姿用这些片段的重心和上身动作配合游戏内支撑点制作。未附原始 BVH。随包署名见 `licenses/100STYLE-CC-BY-4.0.txt`。
+
 ## 2026-12-29 无人机
 
 公开工程的四轴机架、配送挂具、商店图标和旋翼合成音由本项目制作。有授权的本地版本另使用 Omar Zarzoura 的 Tactical Drones and Recon UAVs / FPV Strike Drone（TacticalDrones3D v1.0 FREE Sample）。按随包许可改装为民用货运机：拆除原载荷，按材质合并机身部件，分离四个桨轴，增加货架、导航灯和纸箱。仅在完整游戏中使用，仓库不含原始文件、贴图或改装后的独立模型。

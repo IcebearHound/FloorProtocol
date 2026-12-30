@@ -2,6 +2,7 @@ extends RefCounted
 ## An occupied chair or bed owns the pose, not the generic seated clip used
 ## by vehicles and NPCs. Everything here is in metres and +Z is the cast's
 ## forward direction (the opposite of the player's camera).
+const Style=preload("res://scripts/style_motion.gd")
 var bed: bool
 var ward: bool
 var dining: bool
@@ -139,7 +140,7 @@ func pose(p,t: float,waiting: float=0.):
 		finish.y=surface+.112
 		hip=hip.lerp(finish,across)
 		heading-=entry_side*PI*.5*pivot
-	lean=.34*sin(sit*PI)+.065*sit+.009*sin(age*2.1)
+	lean=.34*sin(sit*PI)+.065*sit
 	forward=Basis(Vector3.UP,heading)
 	var body=forward*Basis(Vector3.RIGHT,-PI*.5*lie)
 	var root=hip-body*pelvis
@@ -217,12 +218,18 @@ func apply(e):
 	var body=e.actor.global_basis.orthonormalized()
 	var tuck=sin(lie*PI)
 	var support=.185 if not ward else .068
-	var bend=lerpf(lean,support,lie)+.19*tuck+.008*sin(age*1.87)
-	e.orient(bones.spine,body*Basis(Vector3.RIGHT,bend)*rest[bones.spine].basis.orthonormalized())
+	# This modifier resets the underlying animation to fit furniture. Put the
+	# captured upper body back, relative to its first frame, above fixed hips.
+	var data=Style.take("relaxed" if bed else "bike")
+	var phase=fposmod(age/4.2,1.)
+	var breath=Style.sample(data.spine,phase)-data.spine[0]
+	var bend=lerpf(lean,support,lie)+.19*tuck
+	e.orient(bones.spine,body*Basis(Vector3.RIGHT,bend)*Basis(Style.turn(breath*.64))*rest[bones.spine].basis.orthonormalized())
 	if bones.has("head"):
 		var chin=lerpf(.075*sit+.14*tuck+.064*lie,.64,reading)
 		var settle=(.126 if middle else -.085*entry_side)*lie*(1.-reading)
-		e.orient(bones.head,body*Basis(Vector3.UP,settle)*Basis(Vector3.RIGHT,chin)*rest[bones.head].basis.orthonormalized())
+		var gaze=Style.sample(data.head,phase)-data.head[0]
+		e.orient(bones.head,body*Basis(Vector3.UP,settle)*Basis(Vector3.RIGHT,chin)*Basis(Style.turn(gaze*.48*(1.-reading)))*rest[bones.head].basis.orthonormalized())
 	for side in e.chains:
 		var chain=e.chains[side]
 		var s=1. if side=="left" else -1.

@@ -33,6 +33,23 @@ $env:FLOOR_PROTOCOL_QA_DIR = "$PWD/../test-results/cast-studio"
 
 用独立目录运行 `dev/qa_trade_fit.gd` 看四人的正面、细节和侧向行走。检查 `double_bell-detail.webp`：两枚听头共用一根墨绿软管，两端都不能有耳塞。只改这件道具时，在烘焙命令末尾加 `-- double_bell`。北窗和错误的队伍用同一副；医院里的林护士仍戴怀表。用连续流程的 D1-02 存档运行 `dev/qa_gardenia.gd`，终点设为 D1-03。对照路口和门外的白花，检查按住 Shift 贴近、松手、Q 离开都不替玩家作答。
 
+## 玩家与人形 NPC 的 100STYLE 动作
+
+游戏直接加载 [原地动作库](../../assets/motion/100style.tres)。[裁切表和转换脚本](../import_100style.py) 中的 `CUTS` 指定每个源文件与起止帧。更新动作库时，从 [Ian Mason 的 100STYLE 原始压缩包](https://zenodo.org/records/8127870) 解出 `Frame_Cuts.csv` 和表内用到的 60 Hz BVH；保留风格子目录或放在同一目录均可。源文件放在工程外。许可与改编说明见 [CC BY 4.0 署名](../../licenses/100STYLE-CC-BY-4.0.txt)。
+
+使用独立的 Python 3.14.5 环境，在工程根目录运行：
+
+```powershell
+python -m pip install numpy==2.6.0 scipy==1.18.1
+python dev/import_100style.py <解压出的100STYLE目录>
+```
+
+转换器按原片的 YXZ 顺序解算骨架，去掉行进方向和跳跃抛物线。每个循环采样 32 等分，保留末端衔接帧。左、右脚的接触点分别对齐到周期的 1/4 和 3/4。静息叠加少量 Balance 的换重心，走路混合 Neutral 和 BigSteps，跑步混合 Neutral 和 Rushed。走、跑、蹲行和负重各有前进、后退、向左、向右四段独立录制。翻越用 HighKnees 的提膝和屈腿角度，手部再贴合围栏。起跳与落地共用 TwoFootJump_FR 的同一分界帧，腾空时只播放一次，落地由实际接地触发。
+
+[骨架适配](../../scripts/style_motion.gd)按角色的腿长、髋宽和关节轴生成脚踝轨迹与膝盖朝向。[动作库](../../scripts/actor_motion.gd)只移动模型，位移和碰撞归游戏控制。持物、护理、攻击与处决保留手部接触和事件时间轴。座位由场景定位；[骑乘](../../scripts/campaign/ride_pose.gd)用 Balance、BentKnees、WideLegs 分别驱动平衡车、驾驶位和后座，再解算脚踏、转把和扶手。修改数据或骨骼映射后同步递增 `actor_motion.gd` 的 `REVISION`，旧预置居民下次入场会刷新动作。
+
+统一验收入口：`dev/qa_100style.gd`（动作来源、脚步方向、第一视角、切换与跳跃）、`dev/qa_ground_stride.gd`（鞋底）、`dev/qa_ride_fitting.gd`（全套员工外观的三种骑姿）、`dev/qa_replay_motion.gd`（监控替身）。特殊体型和湿街角色另见 `dev/qa_juggernaut.gd`、`dev/qa_porters.gd` 和 `dev/qa_rain_guests.gd`。
+
 ## 小满披萨到东门的跑姿
 
 使用 [100STYLE 原始 60 Hz BVH](https://zenodo.org/records/8127870)（Ian Mason，CC BY 4.0）。从 `100STYLE.zip` 取出 Neutral、CrowdAvoidance、Rushed、Angry、Followed 五种风格的 `*_FR.bvh`，保留原文件名。无需全量解包或把素材放入工程。

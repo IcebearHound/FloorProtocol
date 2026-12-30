@@ -191,6 +191,7 @@ func build():
 	add_child(collider)
 	avatar=load("res://scripts/staff_avatar.gd").new()
 	add_child(avatar)
+	avatar.drives_view=local
 	avatar.build(false,role,skin)
 	# StaffAvatar is +Z forward; the player camera and movement use -Z.
 	avatar.rotation.y=PI
@@ -777,7 +778,7 @@ func _physics_process(delta):
 	if game.head_bob and not (crouching or dev_third_person or monitor) and is_instance_valid(game.campaign) and game.campaign.map_kind=="intake":
 		lean=game.campaign.safe07.table_lean(self)
 		target_height+=lean.y
-	var shake = sin(bob)*.022*minf(horizontal/3,1)*study.scale if game.head_bob else 0.0
+	var shake=avatar.stride_lift()*.022*minf(horizontal/3,1)*study.scale if game.head_bob and grounded else 0.
 	var camera_position=camera.position
 	if supported_before and grounded and fall_velocity<=0. and travel>.0005 and can_move and not (dev_third_person or monitor or guided or partner):
 		camera_position.y=tread_eye(camera_position.y,target_height,global_position.y-foot_start.y)

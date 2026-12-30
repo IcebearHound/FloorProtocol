@@ -11,7 +11,7 @@ static func carry_pose(player) -> Transform3D:
 	var down=smoothstep(0.,1.,player.held_item.lowered)
 	var step=0.
 	if player.game.head_bob and player.grounded:
-		step=sin(player.bob-.49)*clampf(Vector2(player.velocity.x,player.velocity.z).length()*.39,0.,1.)
+		step=player.avatar.stride_lift()*clampf(Vector2(player.velocity.x,player.velocity.z).length()*.39,0.,1.)
 	# On looking down, draw the parcel in and let the elbows unbend. Use
 	# the actual replicated pitch: the carton, hand skins and other cameras
 	# all retain the same pose. Keep the original low equipment swap endpoint.

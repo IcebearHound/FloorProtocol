@@ -1,5 +1,6 @@
 extends Node3D
 
+const Motion=preload("res://scripts/actor_motion.gd")
 var limbs: Array = []
 var head: Node3D
 var is_warden = false
@@ -95,9 +96,20 @@ func build(warden: bool = false, role: int = 0):
 
 func _process(delta):
 	clock += delta
-	var pace = clock*(5.6 if is_warden else 8.0)
-	for i in range(limbs.size()):
-		var target = sin(pace + (PI if i in [0,3] else 0.0)) * (.31 if moving else .012)
-		limbs[i].rotation.x = lerp(limbs[i].rotation.x,target,min(1.0,delta*10))
-	if is_instance_valid(head) and is_warden:
-		head.rotation.z = .17 + sin(clock*.43)*.04
+	var key="walk" if moving else "idle"
+	var data=Motion.Style.take(Motion.Style.source(key,is_warden))
+	var phase=fposmod(clock/Motion.DURATIONS[key],1.)
+	var blend=1.-exp(-delta*15.)
+	# Rigid proxy: project the shoe path onto its single hip link.
+	for i in range(0,limbs.size(),2):
+		var side="right_" if i==0 else "left_"
+		var step=Motion.Style.sample(data[side+"step"],phase) if moving else Vector3.ZERO
+		var target=-atan2(step.z,.79-step.y)
+		limbs[i].rotation.x=lerpf(limbs[i].rotation.x,target,blend)
+		limbs[i].position.y=lerpf(limbs[i].position.y,.06+.79*cos(target)+step.y,blend)
+		var swing=Motion.Style.sample(data[side+"arm"],phase)
+		limbs[i+1].rotation=limbs[i+1].rotation.lerp(swing,blend)
+	if is_instance_valid(head):
+		var look=Motion.Style.sample(data.head,phase)+Motion.Style.sample(data.neck,phase)
+		if is_warden: look.z+=.17
+		head.rotation=head.rotation.lerp(look,blend)

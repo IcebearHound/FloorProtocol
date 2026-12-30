@@ -2,6 +2,11 @@ extends RefCounted
 ## Use the live avatar's skinned skeleton after its normal animation pass.
 ## Attachments are in vehicle space, so both seats bank with the same frame,
 ## but only the driver's hands follow the rotating fork.
+const Motion=preload("res://scripts/actor_motion.gd")
+
+static func posture_for(motor: bool,seat: int) -> String:
+	return ("pillion" if seat==1 else "bike") if motor else "board"
+
 static func start(p,v,seat: int) -> Dictionary:
 	var rec={"v":v,"seat":seat,"start":p.global_position,"time":0.,"orbit":0.,"pitch":-.268,"delay":0.,"brake":false,"bones":{},"foot_error":0.,"view_mask":0,"avatar":p.avatar.visible,"flash":p.flashlight}
 	var approach=v.frame.affine_inverse()*p.global_position
@@ -11,7 +16,7 @@ static func start(p,v,seat: int) -> Dictionary:
 	p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO
 	p.campaign_pose_history.clear(); p.consume_jump()
 	p.crouching=false; p.grounded=true; p.flashlight=false
-	p.avatar.visible=true; p.avatar.locomotion="idle"; p.avatar.moving=false
+	p.avatar.visible=true; p.avatar.locomotion=posture_for(v.motor,seat); p.avatar.moving=false
 	if p.local:
 		rec.view_mask=p.camera.cull_mask
 		rec.ray=PhysicsRayQueryParameters3D.new()
@@ -52,6 +57,7 @@ static func place(p,rec: Dictionary,dt: float):
 	p.target_pos=p.position; p.yaw=v.motion.yaw; p.target_yaw=p.yaw
 	p.face_yaw(p.yaw); p.velocity=Vector3.ZERO; p.collision_mask=0
 	p.traversing=true; p.avatar.visible=true
+	p.avatar.locomotion=posture_for(v.motor,rec.seat); p.avatar.moving=false
 	# One set of samples per chassis. A passenger shares the driver's
 	# assembly but keeps an independent, obstruction-tested camera.
 	var snap=dt<=0. or rec.sample.origin.distance_squared_to(v.frame.origin)>1.
@@ -178,9 +184,19 @@ static func bind_body(e,rec: Dictionary):
 	var m=v.motion
 	var cruise=smoothstep(0.,4.,absf(m.speed))
 	var mount=smoothstep(0.,.44,rec.time)
+	var action=posture_for(bike,rec.seat)
+	var data=Motion.Style.take(action)
+	var phase=fposmod(rec.time/Motion.DURATIONS[action],1.)
+	var weight=Motion.Style.sample(data.root,phase)
 	var leaning=(.13 if back else .31)+.094*cruise+m.pitch if bike else m.pitch*1.25+.061*cruise
 	var shift=(.95 if back else .866) if bike else 1.202-.08*cruise-.055*absf(m.tilt)
 	var seat=Vector3(0,shift,.717 if back else .267) if bike else Vector3(m.bank*.39,shift,.025+m.pitch*.13)
+	# Balance_ID transfers load between the feet. Do not translate a
+	# seated rider off a saddle, nor drive either frame from the mocap.
+	if not bike:
+		seat+=Vector3(-weight.x*.76,weight.y,-weight.z*.52)*mount
+	else:
+		leaning+=clampf(-weight.z*1.6,-.018,.018)
 	var hips=bones.hips
 	var parent=rig.get_bone_parent(hips)
 	var frame=rig.global_basis if parent<0 else e.world_pose(parent).basis
@@ -231,8 +247,12 @@ static func bind_body(e,rec: Dictionary):
 			e.orient(arm.foot,base.basis*Basis(Vector3.UP,-s*.09)*from.inverse()*flat)
 			rec.foot_error=maxf(rec.foot_error,e.world_pose(arm.foot).origin.distance_to(goal))
 		if not bike:
-			var reach=absf(m.tilt)*.186+cruise*.06
-			var loose=base*(seat+Vector3(s*(.321+reach),.018+reach-s*m.bank*.55,-.156+s*m.steer*.13))
+			# Compress the recorded wide arm sweep at rest. As the board
+			# tips, open the arms and keep the captured left/right timing.
+			var hand=Motion.Style.sample(data[side+"_reach"],phase)
+			var spread=clampf(.44+.24*cruise+.32*absf(m.tilt),0.,1.)
+			var reach=Vector3(-hand.x*spread,hand.y-.225+.14*spread-s*m.bank*.55,-hand.z+s*m.steer*.13)
+			var loose=base*(seat+Vector3(s*.27,.0,-.09).lerp(reach,mount))
 			var shoulder=e.world_pose(arm.arm).origin
 			e.solve(side,shoulder+(loose-shoulder).limit_length(bones[side].arm*.948))
 			continue

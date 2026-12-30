@@ -127,7 +127,7 @@ func render(p,dt: float):
 		var base=partner if rider else p
 		anchor=base.avatar.global_position
 		heading=base.rotation.y
-		bob=sin(base.avatar.clock*11.)*.024 if base.avatar.moving else sin(base.avatar.clock*3.)*.006
+		bob=base.avatar.stride_lift()*.024 if base.avatar.moving else base.avatar.view_sway().y*4.
 		if p.local: camera(p,base,dt)
 	if not rider: return
 	var blend=smoothstep(0.,1.,amount)

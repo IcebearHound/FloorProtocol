@@ -30,13 +30,13 @@ static func sole_points(rig: Skeleton3D) -> Dictionary:
 		if not points.is_empty(): samples[foot]=points
 	return samples
 
-static func breathe(role: String,t: float) -> Vector3:
-	var breath=sin(t*TAU)
+# The tank and gauntlets still need clearance above the captured motion.
+static func resting_bias(role: String) -> Vector3:
 	match role:
-		"spine": return Vector3(.075+.032*breath,0,-.018)
-		"head": return Vector3(-.045-.035*breath,.055*cos(t*TAU),0)
-		"left_forearm": return Vector3(-.39+.045*breath,0,0)
-		"right_forearm": return Vector3(-.15+.032*breath,0,0)
+		"spine": return Vector3(.075,0,-.018)
+		"head": return Vector3(-.045,0,0)
+		"left_forearm": return Vector3(-.39,0,0)
+		"right_forearm": return Vector3(-.15,0,0)
 	return Vector3.ZERO
 
 static func bind_vertex(v: Vector3,surface: int,ids: PackedInt32Array,weights: PackedFloat32Array):

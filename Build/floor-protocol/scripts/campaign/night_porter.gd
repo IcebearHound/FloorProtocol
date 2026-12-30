@@ -3,6 +3,7 @@ extends Node3D
 ## A borrower keeps the actual teammate rig. Nothing here drives AI or hits.
 const Uniform=preload("res://scripts/campaign/night_uniform.gd")
 const Strike=preload("res://scripts/execution_timeline.gd")
+const Style=preload("res://scripts/style_motion.gd")
 const LEG=.45
 const ANKLE=.108
 var kind=""
@@ -28,6 +29,25 @@ var last=-1.
 var normal_width=1.
 var poised=0.
 var arm_length=1.
+var walk_take=Style.take("walk")
+var run_take=Style.take("run")
+var still_take=Style.take("idle")
+var step_at=0.
+var still_at=0.
+
+# The stitched coats have mesh joints rather than a Skeleton3D. Sample
+# the same bank using their distance clock. The negative-X boot sounds
+# at phase zero; in the capture the right foot plants at 3/4.
+func sample_clock(now: float):
+	step_at=fposmod(phase+.75,1.)
+	still_at=fposmod(now/6.4,1.)
+
+func captured(channel: String) -> Vector3:
+	var walk=Style.sample(walk_take[channel],step_at)
+	var fast=Style.sample(run_take[channel],step_at)
+	var rest=Style.sample(still_take[channel],still_at) if still_take.has(channel) else Vector3.ZERO
+	return rest.lerp(walk.lerp(fast,run),moving)
+
 var animated_bones: int:
 	get: return 3+6*limbs.size()+int(eye!=null)
 
@@ -105,23 +125,26 @@ func pose(m: Dictionary,now: float,windup: float,still:=false) -> bool:
 	stagger=lerpf(stagger,shock,blend)
 	inspect=lerpf(inspect,1. if m.mode=="inspect" else 0.,blend)
 	var breath=now*2.54+m.home*1.97
-	var sway=sin(TAU*phase)*moving
+	sample_clock(now+m.home*.37)
+	var shift=captured("root")
+	var torso=captured("hips")+captured("spine")
+	var sway=clampf(shift.x*24.,-1.,1.)
 	var braced=lean if kind=="brute" else 0.
 	var flinch=stagger*(1.-lunge)
 	var tension=maxf(braced,lunge)
-	var height=.95-.043*absf(sway)-.143*braced-.07*stagger-.08*inspect-.052*run
-	hips.position=Vector3(.038*sway,height,.068*tension-.08*stagger)
+	var height=.95+shift.y*.84-.143*braced-.07*stagger-.08*inspect
+	hips.position=Vector3(shift.x,height,shift.z+.068*tension-.08*stagger)
 	# Different tells: lowered shoulders, a cocked ear, a swivelling lens.
-	var bow=.11+.19*run+.45*braced+.34*lunge+.36*inspect-.35*flinch
-	var tilt=.048*sway+.019*sin(breath)
+	var bow=.11+torso.x+.45*braced+.34*lunge+.36*inspect-.35*flinch
+	var tilt=torso.z
 	if kind=="listener": tilt+=.17-.18*run
-	chest.rotation=Vector3(bow+.018*sin(breath),-.103*sway+.29*lean*(1.-braced),tilt)
+	chest.rotation=Vector3(bow,torso.y+.29*lean*(1.-braced),tilt)
 	head.position.y=.614+.011*sin(breath)+(.076 if kind=="listener" else 0.)-.056*braced
 	var look=.32*sin(breath*.7)*(1.-run) if not m.target else 0.
 	var roll=.15*sin(breath*.4) if kind=="watcher" else 0.
 	if kind=="listener": roll=.41+.183*sin(breath)*.6
 	elif kind=="stalker": roll=-.27+.23*smoothstep(.88,.99,cos(breath))
-	head.rotation=Vector3(-bow*.74+.24*stagger+.042*sin(breath*.72),look-.17*lean*(1.-braced),roll+.26*stagger)
+	head.rotation=Vector3(-bow*.74+.24*stagger,look-.17*lean*(1.-braced),roll+.26*stagger)+captured("neck")+captured("head")
 	badge.rotation=Vector3(-bow-.16-.23*absf(sway),.24*sin(breath),.14+.38*sway+.19*stagger)
 	if eye:
 		var fixed=m.target!=0 and m.mode in ["run","windup","attack"]
@@ -131,10 +154,12 @@ func pose(m: Dictionary,now: float,windup: float,still:=false) -> bool:
 		eye.scale=Vector3.ONE*(.72+.28*aperture)
 	for arm in limbs:
 		var side=arm.side
-		leg_pose(arm,phase if side<0 else fposmod(phase+.5,1.),height,stride)
-		var raise_arm=.34*side*sway-.22*run+.063*sin(breath+side)
-		var elbow=-.22-.56*run
-		var wide=.13+.048*sin(breath+side)
+		leg_pose(arm,stride)
+		var prefix="right_" if side<0 else "left_"
+		var swing=captured(prefix+"arm")
+		var raise_arm=swing.x-.22*run
+		var elbow=-.22+captured(prefix+"forearm").x*.62
+		var wide=.13+side*swing.z*.6
 		if kind=="brute":
 			raise_arm+=.79*braced
 			elbow-=.65*braced
@@ -149,19 +174,18 @@ func pose(m: Dictionary,now: float,windup: float,still:=false) -> bool:
 		if kind=="watcher": wide+=.18*run
 		arm.upper.rotation=Vector3(raise_arm-bow*.42-.77*inspect-.39*flinch,side*.071,side*(wide+.43*stagger))
 		arm.lower.rotation=Vector3(elbow-.22*inspect,0,-side*(.12+.12*lean))
-		arm.hand.rotation=Vector3(.18+.17*sin(breath+side),side*.41,-side*.16)
+		arm.hand.rotation=Vector3(.18,side*.41,-side*.16)+captured(prefix+"hand")
 	return landing
 
-func leg_pose(leg,t: float,height: float,stride: float):
-	# Stance foot travels backwards at ground speed. Solve two equal bones
-	# to its ankle and bend the knee forward, including the low charge pose.
-	var swing=clampf(t*2.-1.,0.,1.)
-	var lift=sin(PI*swing)*moving
-	var along=lerpf(.25,-.25,2.*t) if t<.5 else smoothstep(0.,1.,swing)*.5-.25
-	var forward=along*stride*moving+leg.side*.058*(1.-moving)-hips.position.z
-	var drop=height-ANKLE-lift*(.091+.153*run)
+func leg_pose(leg,stride: float):
+	var prefix="right_" if leg.side<0 else "left_"
+	var path=captured(prefix+"step")
+	var forward=path.z*stride/lerpf(walk_take.stride,run_take.stride,run)+leg.side*.058*(1.-moving)-hips.position.z
+	var drop=hips.position.y-ANKLE-path.y
+	var reach=sqrt(maxf(0.,4.*LEG*LEG-drop*drop))
+	forward=clampf(forward,-reach,reach)
 	var knee=acos(clampf(Vector2(forward,drop).length()/(LEG*2.),0.,1.))
 	var hip=-atan2(forward,drop)-knee
 	leg.thigh.rotation.x=hip
 	leg.shin.rotation.x=knee*2.
-	leg.boot.rotation.x=-hip-2.*knee+lift*.36
+	leg.boot.rotation.x=-hip-2.*knee+captured(prefix+"foot").x

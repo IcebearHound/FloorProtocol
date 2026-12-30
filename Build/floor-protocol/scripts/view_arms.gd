@@ -16,7 +16,6 @@ var surface: TextureRect
 var fill: DirectionalLight3D
 var optics=preload("res://scripts/campaign/beam_optics.gd").new()
 var lighting=preload("res://scripts/held_lighting.gd").new()
-var clock=0.0
 var receiver_lift=0.
 var chase_lower=0.
 var knock_at=-1.
@@ -143,7 +142,7 @@ func prepare_papers():
 		pending.append(model)
 	return pending
 
-func update(delta: float,running: bool=false,speed: float=0):
+func update(delta: float,running: bool=false,_speed: float=0):
 	if is_instance_valid(driver_hand.model): driver_hand.model.hide()
 	# Equipment belongs to the player's eyes. A fixed observation or narrative
 	# camera has no first-person hands layered over its image.
@@ -224,11 +223,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 		stage.add_child(folder); prepare_held(folder)
 		item_models.cargo=folder
 	var scanning=item=="detector"
-	clock+=delta
 	var blend=1-exp(-delta*12); var look=Vector2(player.yaw,player.pitch)
 	sway=sway.lerp(Vector2(angle_difference(last_look.x,look.x),look.y-last_look.y).limit_length(.08)*.3,blend); last_look=look
-	var amount=minf(speed/3,1) if player.game.head_bob else 0.0
-	var shift=Vector3(-sway.x,sway.y+sin(clock*1.7)*.002,0)+Vector3(sin(player.bob*.5)*.004,sin(player.bob)*.004,0)*amount
+	var shift=Vector3(-sway.x,sway.y,0)
+	if player.game.head_bob: shift+=player.avatar.view_sway()
 	var reach=sin(progress*PI) if acting else 0.0
 	var lower=Vector3(0,-.16,.06)*reach if action in ["equip","bag"] else Vector3(0,.02,-.02)*reach
 	var stow=smoothstep(0.,1.,player.held_item.lowered)

@@ -48,7 +48,10 @@ func lane():
 	var runner=Wick.Guest.new()
 	gallery.add_child(runner)
 	if not runner.dress():
-		check(false,"original runner and native clips"); return
+		check(false,"wrapped runner and retargeted library"); return
+	for name in ["idle","walk","run"]:
+		var clip=runner.player.get_animation("motion/"+name)
+		check(clip!=null and clip.get_meta("capture_take","")==("slump" if name=="idle" else name),"wrapped capture "+name)
 	runner.position=Vector3.ZERO
 	lens(Vector3(.12,1.41,4.36),Vector3(0,1.,0.),34.)
 	var step_count=0
@@ -70,7 +73,7 @@ func lane():
 			lens(Vector3(.366,1.62,2.22),runner.head+Vector3.UP*.032,22.)
 			await still("wick-profile")
 			lens(Vector3(.12,1.41,4.36),Vector3(0,1.,0.),34.)
-		check(runner.head.is_finite() and runner.floor_mark.transform.is_finite(),"finite native skin and wet contact")
+		check(runner.head.is_finite() and runner.floor_mark.transform.is_finite(),"finite retargeted skin and wet contact")
 	check(step_count>=6,"changes of planted foot")
 	check(floor_range.x>-.016 and floor_range.y<.08,"runner plants its feet, allowing a short flight phase")
 	runner.free()

@@ -72,16 +72,15 @@ static func phase_of(actor) -> float:
 	if not is_instance_valid(actor) or actor.get("animation_sleeping"): return INF
 	var clip=actor.get("animation")
 	if not is_instance_valid(clip) or not clip.is_playing(): return INF
-	if clip.current_animation not in ["motion/walk","motion/run"] or clip.current_animation_length<=0.: return INF
+	if String(clip.current_animation).trim_prefix("motion/") not in Motion.GAITS or clip.current_animation_length<=0.: return INF
 	return fposmod(2.*clip.current_animation_position/clip.current_animation_length-.5,2.)
 
 static func span(mode: String) -> float:
 	if mode=="charge": return .94
 	if mode=="inspect": return .46
 	if mode not in ["walk","run"]: return 0.
-	# The animation's backwards foot sweep equals the advance in stance.
-	var gait: Vector4=Motion.GAITS[mode]
-	return .9*gait.x/gait.y
+	# One sound per support change in the captured two-step cycle.
+	return Motion.Style.stride(mode)*.5
 
 static func floor_at(layout,at: Vector3) -> String:
 	var xy=Vector2(at.x,at.z)

@@ -2,6 +2,7 @@ extends "res://scripts/campaign/rain_guest.gd"
 ## Character_Monster_03 is an unskinned A pose. Refit only this local copy.
 ## Both wrists solve to fixed contacts while the shoulders haul the head up.
 const KEY="cast/psx/Character_Monster_03"
+const Style=preload("res://scripts/style_motion.gd")
 const Fingers=preload("res://shaders/rain_fingers.gdshader")
 const Porcelain=preload("res://shaders/rain_porcelain.gdshader")
 const Locks=preload("res://shaders/rain_tresses.gdshader")
@@ -20,6 +21,7 @@ var hands: Array[MeshInstance3D]=[]
 var temple=Transform3D.IDENTITY
 var mouth=Vector3.ZERO
 var strain=0.
+var searching=Style.take("inspect")
 
 func piece(parent: Node3D,label: String,material: Material) -> MeshInstance3D:
 	var node=MeshInstance3D.new()
@@ -96,6 +98,12 @@ func lean(eye: Vector3,age: float,watch: float,roll: float,beam: float):
 	var yaw=clampf(atan2(ray.x,ray.z),-.79,.79)*watch
 	var pitch=clampf(-atan2(ray.y,Vector2(ray.x,ray.z).length()),-.59,.39)*watch
 	var turn=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch+.57*(1.-watch))*Basis(Vector3.BACK,roll)
+	# Search with the captured neck and skull until the eyes find their
+	# target. Leave the knuckles, sill and reveal timing in window space.
+	var phase=fposmod(age/3.2,1.)
+	var glance=Style.sample(searching.neck,phase)-searching.neck[0]
+	glance+=Style.sample(searching.head,phase)-searching.head[0]
+	turn*=Basis(Style.turn(glance*(1.-watch)))
 	temple=Transform3D(turn,NECK-turn*NECK)
 	bones.set_bone_pose(1,temple)
 	mouth=position+temple*MOUTH

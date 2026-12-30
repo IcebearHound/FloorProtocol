@@ -1,17 +1,19 @@
 extends "res://scripts/campaign/rain_guest.gd"
-## The Wrapped V2 has its own lateral weight shifts and an asymmetric run.
-## Drive those clips with the same clock as the street, not a second timer.
+## Optical duplicate: use the same captured stride as the physical cast,
+## then fit the actual wrapped heel/toe contacts to the sloped wet street.
+const Motion=preload("res://scripts/actor_motion.gd")
 const KEY="cast/wrapper/MonsterPSX"
-const IDLE="MonsterPSX_Rig|Idle_Watchful"
-const WALK="MonsterPSX_Rig|Walk_Nervous"
-const RUN="MonsterPSX_Rig|Run_Frantic"
+const IDLE="motion/idle"
+const WALK="motion/walk"
+const RUN="motion/run"
 const Puddle=preload("res://shaders/rain_puddle.gdshader")
+var appearance=KEY
+var uncanny=true
 var skeleton: Skeleton3D
 var player: AnimationPlayer
 var skin: MeshInstance3D
 var floor_mark: MeshInstance3D
 var pose=""
-var base=Vector3.ZERO
 var probes=[]
 var joints={}
 var head_id=-1
@@ -23,12 +25,11 @@ func dress() -> bool:
 	skin=fit(KEY,true)
 	if not skin: return false
 	skeleton=skin.get_node_or_null(skin.skeleton) as Skeleton3D
-	player=model.find_children("*","AnimationPlayer",true,false).front()
-	if not skeleton or not player: return false
+	if not skeleton: return false
+	for native in model.find_children("*","AnimationPlayer",true,false):
+		native.stop(); native.active=false
+	player=Motion.build(self,false,true).player
 	player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	for action in [IDLE,WALK,RUN]:
-		if not player.has_animation(action): return false
-	base=model.position
 	skin.mesh=cast_piece("Bindings")
 	head_id=skeleton.find_bone("head")
 	if not foot_probes() or head_id<0: return false
@@ -78,8 +79,7 @@ func feet(frame: Transform3D,plane: Vector3) -> Vector2:
 	return low
 
 func listen(frame: Transform3D,beam: float,speed: float):
-	# The native walk studies the pavement. It tips the blindfold up before
-	# the feet accelerate, without cancelling the off-axis tilt of the run.
+	# Tip the blindfold up without cancelling the off-axis tilt of the run.
 	var bone=skeleton.get_bone_global_pose(head_id)
 	var rest=frame*skeleton.get_bone_global_rest(head_id)
 	var face=(frame*bone*rest.affine_inverse()).basis.z.normalized()
@@ -91,19 +91,18 @@ func listen(frame: Transform3D,beam: float,speed: float):
 
 func animate(dt: float,age: float,speed: float,beam: float,normal: Vector3,fade: float) -> bool:
 	var clip=IDLE if speed<.12 else WALK if speed<2.02 else RUN
-	var rate=.77+.29*beam if clip==IDLE else clampf(speed*.25,.75,1.58) if clip==RUN else clampf(speed*1.47,.66,1.87)
+	var rate=.77+.29*beam if clip==IDLE else Motion.cadence(clip.trim_prefix("motion/"),speed,player.get_animation(clip).get_meta("leg_scale"))
 	if pose!=clip:
 		player.play(clip,.18 if not pose.is_empty() else 0.)
 		pose=clip
 	if not player.is_playing(): player.play(clip)
 	player.advance(dt*rate)
-	model.position=base
 	var frame=global_transform.affine_inverse()*skeleton.global_transform
 	var plane=global_basis.inverse()*normal
 	listen(frame,beam,speed)
 	var low=feet(frame,plane)
 	var floor_gap=minf(low[0],low[1])
-	var flight=clampf(floor_gap-.058,.0,.066) if pose==RUN else 0.
+	var flight=clampf(floor_gap,.0,.026) if pose==RUN else 0.
 	var fold=Vector3.UP*((flight-floor_gap-.003)/plane.y)
 	model.position+=fold
 	var lead=0 if low[0]<low[1] else 1

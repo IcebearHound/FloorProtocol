@@ -16,12 +16,12 @@ var action_until=0.0
 var clock=0.0
 var animated_bones=0
 var native_player: AnimationPlayer
-var native_clips={}
 var dialogue_camera: Camera3D
 var dialogue_yaw=0.0
 var dialogue_active=false
 var animation_sleeping=false
-var animation_sleep_time=0.0
+var animation_skipped=0.
+var drives_view=false
 var animation_resume_active=true
 var animation_resume_mode=Node.PROCESS_MODE_INHERIT
 var motion_visibility: VisibleOnScreenNotifier3D
@@ -31,6 +31,10 @@ var blink_amount=0.
 var glance_at=0.
 var previous_mark=Vector3.INF
 var step_rate=1.
+var step_seconds=0.
+var gait_suffix=""
+var air_start=-1.
+var landing_until=0.
 # Measured stride of an actor-specific capture. Ordinary locomotion uses Motion.GAITS.
 var run_metres=0.
 var run_phase=0.
@@ -78,6 +82,7 @@ func _ready():
 
 func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false):
 	animation_sleeping=false
+	animation_skipped=0.
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("avatar "+skin)
 	uncanny=threat
 	head=Node3D.new()
@@ -93,7 +98,7 @@ func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false)
 	if native_player:
 		native_player.stop()
 		native_player.active=false
-	# Generated clips are fully in-place and share timing with server hit windows.
+	# 100STYLE is retargeted in-place; actions retain the server hit windows.
 	model.set_meta("equipment_rest_transform",model.transform)
 	var result=Motion.build(self,idle_only)
 	trace.mark("motion")
@@ -166,15 +171,20 @@ func change_appearance(key: String,threat: bool=false):
 		c.queue_free()
 	animation=null; skeleton=null; native_player=null; weapon=null
 	action=""; action_until=0
+	run_metres=0.; run_phase=0.
+	reset_stride()
+	air_start=-1.; landing_until=0.
 	build(threat,3,key)
 
 func play_action(value: String,duration: float=-1.0):
 	if not Motion.DURATIONS.has(value): return
+	if animation and not animation.has_animation("motion/"+value): return
 	if action==value and clock<action_until: return
+	air_start=-1.; landing_until=0.
 	action=value
 	action_until=clock+(Motion.DURATIONS[value] if duration<0 else duration)
 	if animation:
-		if animation_sleeping: animation_sleep_time=clock
+		animation_skipped=0.
 		animation.play("motion/"+value,.035 if value in ["windup","attack"] else .07)
 		animation.speed_scale=Motion.DURATIONS[value]/maxf(.05,action_until-clock)
 
@@ -222,14 +232,80 @@ func animation_visible() -> bool:
 	if Engine.get_process_frames()-int(motion_visibility.get_meta("grace_frame",0))<2: return true
 	return motion_visibility.is_on_screen()
 
+func reset_stride():
+	previous_mark=Vector3.INF
+	step_seconds=0.; step_rate=1.; gait_suffix=""
+
+# Measure the presented body, including remote interpolation. Keep time
+# across render frames without a physics tick instead of halving the pace.
+func stride_clip(next: String,delta: float) -> String:
+	var at=global_position
+	if not previous_mark.is_finite():
+		previous_mark=at
+		return next
+	step_seconds+=delta
+	var directional=next in Motion.Style.FORWARD and run_metres<=0.
+	var motion=at-previous_mark
+	motion.y=0.
+	var speed=0.
+	if step_seconds>.0001 and (motion.length_squared()>.0000001 or step_seconds>.1):
+		speed=motion.length()/step_seconds
+		var dt=step_seconds
+		step_seconds=0.; previous_mark=at
+		if speed<10.:
+			# +X is the actor's left. Hysteresis keeps a diagonal from
+			# cycling between clips as the mouse or a network sample turns.
+			if speed>.1 and directional:
+				var path=global_basis.orthonormalized().inverse()*motion
+				var lateral=absf(path.x)>absf(path.z)*(.86 if gait_suffix in ["_left","_right"] else 1.14)
+				gait_suffix=("_left" if path.x>0. else "_right") if lateral else "_back" if path.z<0. else ""
+			var key=next+gait_suffix if directional else next
+			var clip=animation.get_animation("motion/"+key)
+			var rate=Motion.cadence(key,speed,float(clip.get_meta("leg_scale",1.))*global_basis.y.length())
+			if next=="run" and run_metres>0.:
+				rate=clampf(speed*clip.length/run_metres,.62,1.34)
+			step_rate=lerpf(step_rate,rate,1.-exp(-dt*12.))
+	return next+gait_suffix if directional else next
+
+# The first-person camera, equipment and shoulder rider follow this clock
+# even when the renderer has put the full-body skeleton to sleep.
+func clip_phase() -> float:
+	if not animation or animation.current_animation_length<=0.: return 0.
+	return (animation.current_animation_position+animation_skipped)/animation.current_animation_length
+
+func stride_lift() -> float:
+	if not animation or not animation.is_playing(): return 0.
+	var key=String(animation.current_animation).trim_prefix("motion/")
+	if key not in Motion.GAITS: return 0.
+	var data=Motion.Style.take(key)
+	var height=Motion.Style.sample(data.root,fposmod(clip_phase(),1.)).y
+	return clampf((height-data.mean_y)*30.,-1.,1.)
+
+func view_sway() -> Vector3:
+	if not animation or not animation.is_playing() or animation.current_animation_length<=0.: return Vector3.ZERO
+	var key=String(animation.current_animation).trim_prefix("motion/")
+	if key not in Motion.GAITS and key not in ["idle","carry_idle","crouch_idle","jump","land"]: return Vector3.ZERO
+	var phase=clip_phase()
+	if key in Motion.LOOPS: phase=fposmod(phase,1.)
+	var data=Motion.Style.take(key)
+	var root=Motion.Style.sample(data.root,phase)
+	var shoulder=Motion.Style.sample(data.right_arm,phase)
+	var chest=Motion.Style.sample(data.spine,phase)
+	return Vector3(-root.x*.094,clampf(root.y*.055-chest.x*.021,-.009,.005),shoulder.x*.012)
+
 func _process(delta):
+	if clock==0. and animation and animation.current_animation=="motion/idle" and animation.is_playing() and animation.has_animation("motion/walk"):
+		# Stagger a row of residents without consuming the gameplay RNG.
+		# Manually sampled, idle-only camera doubles keep their exact phase.
+		animation.seek(float(get_instance_id()%997)/997.*animation.current_animation_length)
 	clock+=delta
 	var rendered=true
 	if animation:
+		if animation_sleeping and animation.is_playing(): animation_skipped+=delta*animation.speed_scale
 		rendered=animation_visible()
 		if not rendered:
 			if not animation_sleeping:
-				animation_sleeping=true; animation_sleep_time=clock; animation_resume_active=animation.active
+				animation_sleeping=true; animation_skipped=0.; animation_resume_active=animation.active
 				# In 4.5, inactive mixers discard every bone-track cache. Pausing
 				# only automatic processing keeps CCTV's short wakes inexpensive.
 				animation_resume_mode=animation.process_mode
@@ -238,35 +314,43 @@ func _process(delta):
 			animation_sleeping=false; animation.process_mode=animation_resume_mode; animation.active=animation_resume_active
 			# Generated clips contain pose tracks only. Catch up the current
 			# clip before showing it; story/action deadlines kept advancing.
-			if animation_resume_active: animation.advance(maxf(0,clock-animation_sleep_time))
+			if animation_resume_active and animation.speed_scale>0.: animation.advance(animation_skipped/animation.speed_scale)
+			animation_skipped=0.
 	if rendered:
 		face_dialogue()
 		if is_instance_valid(detailed_face): animate_eyes()
 	if not animation: return
 	if clock<action_until:
-		previous_mark=Vector3.INF
+		reset_stride()
 		return
 	action=""
 	var next=locomotion if locomotion!="idle" else "walk" if moving else "idle"
 	if is_instance_valid(dialogue_camera) and next not in ["offer","seated","death","stun"]: next="interact"
 	if not Motion.DURATIONS.has(next): next="idle"
 	if not moving and next in ["crouch","carry"]: next+="_idle"
-	if rendered and Motion.GAITS.has(next):
-		var at=global_position
-		if previous_mark.is_finite() and delta>.0001:
-			var speed=Vector2(at.x-previous_mark.x,at.z-previous_mark.z).length()/delta
-			# A teleport or late network sample isn't a stride.
-			if speed<10.:
-				var rate=Motion.cadence(next,speed)
-				if next=="run" and run_metres>0.:
-					rate=clampf(speed*animation.get_animation("motion/run").length/run_metres,.62,1.34)
-				step_rate=lerpf(step_rate,rate,1.-exp(-delta*12.))
-		previous_mark=at
+	if not animation.has_animation("motion/"+next): next="idle"
+	# One launch per actual airborne interval. A long fall holds the last
+	# flight frame. Only a return to free locomotion can trigger recovery.
+	if next=="jump":
+		if air_start>=0.: return
+		air_start=clock; landing_until=0.
+	elif next in Motion.GAITS or next in ["idle","crouch_idle","carry_idle"]:
+		if air_start>=0. and clock-air_start>.1: landing_until=clock+Motion.DURATIONS.land*.7
+		air_start=-1.
+		if clock<landing_until: next="land"
 	else:
-		previous_mark=Vector3.INF
-		step_rate=1.
+		air_start=-1.; landing_until=0.
+	if (rendered or drives_view) and Motion.GAITS.has(next):
+		next=stride_clip(next,delta)
+	else:
+		reset_stride()
 	animation.speed_scale=step_rate
 	if animation.current_animation!="motion/"+next or not animation.is_playing():
-		if animation_sleeping: animation_sleep_time=clock
-		animation.play("motion/"+next,.16)
+		var prior=String(animation.current_animation).trim_prefix("motion/")
+		var sync=next in Motion.GAITS and prior in Motion.GAITS and animation.current_animation_length>0.
+		var phase=fposmod(clip_phase(),1.) if sync else 0.
+		animation_skipped=0.
+		var blend=.045 if next in ["jump","land"] else .11 if prior=="land" or sync else .16
+		animation.play("motion/"+next,blend)
 		if next=="run" and run_metres>0.: animation.seek(run_phase*animation.current_animation_length)
+		elif sync: animation.seek(phase*animation.current_animation_length)
