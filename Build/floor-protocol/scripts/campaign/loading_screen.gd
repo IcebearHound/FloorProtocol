@@ -407,7 +407,7 @@ func pause_desk_readers():
 	if not hold_background_read(): return
 	if script_job: script_job.set_paused(true)
 	for reader in pending_requests.values():
-		if reader is StreetRead: reader.set_paused(true)
+		if reader is ScriptBatch: reader.set_paused(true)
 
 func startup(force_residential: bool=false) -> bool:
 	if busy or preloading or startup_complete or game.campaign.active or game.phase!="menu": return false
@@ -461,6 +461,33 @@ func startup(force_residential: bool=false) -> bool:
 		hide()
 	return true
 
+# Cast imports share the existing serial resource lane. Waking the display
+# thread for each small file can otherwise consume the whole story overlap.
+const CAST_FORMATS=["glb","gltf","fbx","png"]
+const CAST_BATCH=16
+
+func request_imports(imports: Array,early_torch: String) -> Error:
+	var first: String=imports.front()
+	var files=[]
+	if preloading and pending_requests.is_empty():
+		for i in mini(CAST_BATCH,imports.size()):
+			var path: String=imports[i]
+			# Only the imported media already admitted by queue_cast. Never
+			# delay a torch submission, the street manifest, a page or a room.
+			if path==early_torch or path.get_extension().to_lower() not in CAST_FORMATS or path not in startup_media: break
+			files.append(path)
+	if files.size()>1:
+		var reader=ScriptBatch.new()
+		reader.is_media_batch=true
+		if reader.start(files,"--profile-loading" in OS.get_cmdline_user_args())==OK:
+			pending_requests[first]=reader
+			for i in files.size(): imports.pop_front()
+			return OK
+	# No thread available, or a regular scene request: keep the original
+	# single-file route. The remaining files stay in their authored order.
+	imports.pop_front()
+	return request_resources([first],0)
+
 func queue_cast(assets: Array) -> String:
 	var early_torch=""
 	startup_media=startup_asset_paths()
@@ -475,7 +502,7 @@ func queue_cast(assets: Array) -> String:
 	# scenes have no attached scripts; read them like the GLTF models
 	# while the story compiles. The shell and pages retain priority.
 	for asset in startup_media:
-		if asset.get_extension().to_lower() in ["glb","gltf","fbx","png"] and asset!=early_torch and not resources.has(asset):
+		if asset.get_extension().to_lower() in CAST_FORMATS and asset!=early_torch and not resources.has(asset):
 			assets.append(asset)
 	if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	return early_torch
@@ -546,8 +573,8 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 			if ResourceLoader.exists(FLOOR): imports.push_front(FLOOR)
 			if not preloading and plate.destination=="facility": imports.append(DISPATCH)
 		if pending.is_empty() and not imports.is_empty() and not hold_background_read():
-			pending=imports.pop_front()
-			if request_resources([pending],0)!=OK:
+			pending=imports.front()
+			if request_imports(imports,early_torch)!=OK:
 				finish(false); game.hud.notify("读取资源失败，请重新入住。",8)
 				success=false; break
 			if not preloading: caption.text="检查设备与通道"
@@ -1421,7 +1448,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 
 func read_in_progress(asset: String) -> bool:
 	var reader=pending_requests.get(asset)
-	if reader is StreetRead:
+	if reader is ScriptBatch:
 		reader.set_paused(hold_background_read())
 		return reader.thread.is_alive()
 	return ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_IN_PROGRESS
@@ -1503,7 +1530,7 @@ func read_resources(paths: Array,ticket: int) -> bool:
 			push_error("Resource request failed near: "+str(paths[i])); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 		var asset=paths[i]
 		var reader=pending_requests.get(asset)
-		if reader is StreetRead:
+		if reader is ScriptBatch:
 			if runtime_ready: caption.text="槐荫里 · "+resource_label(asset)
 			while not reader.collect(resources):
 				reader.set_paused(hold_background_read())
@@ -1511,7 +1538,9 @@ func read_resources(paths: Array,ticket: int) -> bool:
 				await get_tree().process_frame
 				if ticket!=generation: return false
 			pending_requests.erase(asset)
-			if not resources.has(asset):
+			if reader.is_media_batch and "--profile-loading" in OS.get_cmdline_user_args():
+				print("ENTRY_IMPORTS files=",reader.count()," first=",asset)
+			if not reader.fault.is_empty() or not resources.has(asset):
 				push_error("Street read failed: "+reader.fault)
 				finish(false); game.hud.notify("读取街区失败，请重新入住。",8); return false
 		if not resources.has(asset):
@@ -1635,6 +1664,18 @@ func prepare_neighborhood(ticket: int):
 		cut.cache.entries.merge(package.geometry_cuts,true)
 		for entry in package.geometry_inputs: cut.remember_geometry(entry.mesh,entry)
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("assembly")
+	var order=[]
+	if not startup_package_path.is_empty() and not package.pages.is_empty():
+		order=package.read_order(entry_focus)
+		# Both script and prop lanes have joined. Use the same reader and
+		# ticket for the first gap while the main thread mounts the shell.
+		if pending_requests.is_empty() and not hold_background_read():
+			for number in order:
+				var path=package.pages[number]
+				if resources.has(path): continue
+				if request_resources([path],0)!=OK:
+					finish(false); game.hud.notify("读取街区失败，请重新入住。",8); return
+				break
 	prepared_map=package.shell.instantiate(); prepared_map.position=game.campaign.ORIGIN
 	# Select the layout's navigation before the shell enters the tree; its
 	# region must never publish the obsolete dispenser obstacles while loading.
@@ -1654,9 +1695,8 @@ func prepare_neighborhood(ticket: int):
 	await get_tree().process_frame
 	if is_instance_valid(probe): probe.queue_free()
 	if ticket!=generation: return
-	if not startup_package_path.is_empty() and not package.pages.is_empty():
+	if not order.is_empty():
 		assembly_budget_start=Time.get_ticks_usec()
-		var order=package.read_order(entry_focus)
 		var page_paths=[]
 		page_positions.clear()
 		for number in order:
@@ -1824,7 +1864,7 @@ func _collect_reads():
 		if common_reader==job: common_reader=null
 	for asset in pending_requests.keys():
 		var reader=pending_requests.get(asset)
-		if reader is StreetRead:
+		if reader is ScriptBatch:
 			reader.set_paused(false)
 			while not reader.collect(resources): await get_tree().process_frame
 			pending_requests.erase(asset)
@@ -1878,10 +1918,10 @@ func retire_requests():
 	generation+=1
 	if script_job: script_job.cancel()
 	for reader in pending_requests.values():
-		if reader is StreetRead:
-			# Returning to the desk keeps the in-flight shell for the next
-			# entry. Only a committed exit can discard unfinished work.
-			if game.quitting: reader.cancel()
+		if reader is ScriptBatch:
+			# Keep an in-flight shell for re-entry. A batch instead stops
+			# between files and hands back only its completed assets.
+			if reader.is_media_batch or game.quitting: reader.cancel()
 			else: reader.set_paused(false)
 
 func finish_cancel():
