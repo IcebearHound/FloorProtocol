@@ -7,6 +7,8 @@ uniform sampler2D prints : source_color, repeat_disable, filter_linear_mipmap_an
 uniform sampler2D enamel : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D labs : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D desk_art : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D keybed : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D forms : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 varying vec3 site;
 varying vec3 face;
@@ -23,7 +25,9 @@ void fragment() {
 	bool sign_face=UV.x>1. && UV.x<3.;
 	if(UV.x>=0.) {
 		vec3 ink;
-		if(UV.x>3.) ink=textureGrad(desk_art,UV-vec2(3.,0.),dx,dy).rgb;
+		if(UV.x>5.) ink=textureGrad(forms,UV-vec2(5.,0.),dx,dy).rgb;
+		else if(UV.x>4.) ink=textureGrad(keybed,UV-vec2(4.,0.),dx,dy).rgb;
+		else if(UV.x>3.) ink=textureGrad(desk_art,UV-vec2(3.,0.),dx,dy).rgb;
 		else if(UV.x>2.) ink=textureGrad(labs,UV-vec2(2.,0.),dx,dy).rgb;
 		else if(sign_face) ink=textureGrad(enamel,UV-vec2(1.,0.),dx,dy).rgb;
 		else ink=textureGrad(prints,UV,dx,dy).rgb;

@@ -23,6 +23,8 @@ static func install(map: Node3D,layer: int):
 	skin.set_shader_parameter("enamel",preload("res://assets/neighborhood_life/windows.png"))
 	skin.set_shader_parameter("labs",preload("res://assets/neighborhood_life/labs.png"))
 	skin.set_shader_parameter("desk_art",preload("res://assets/neighborhood_life/desk.png"))
+	skin.set_shader_parameter("keybed",preload("res://assets/neighborhood_life/keybed.png"))
+	skin.set_shader_parameter("forms",preload("res://assets/neighborhood_life/clinic_forms.png"))
 	skin.set_shader_parameter("grain",preload("res://assets/fieldwork/old_zinc.png"))
 	var refits=map.get_meta("thermal_refits",[])
 	var pieces=STOCK.instantiate()

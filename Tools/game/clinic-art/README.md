@@ -61,9 +61,13 @@ blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/
 
 只改工位和日用小件时，仅需最后一行。修改固定窗框、玻璃或墙上导视时，一并重制相应的楼层模型。原画与成品在 `assets/neighborhood_life/`：`windows.png`（一楼三块搪瓷牌和暂停牌）、`labs.png`（二楼两席）、`desk.png`（四块排队地贴、收费员工牌和终端界面）、`effects.png`（病历、交班、印花、街报、绘本等九格）均为本项目 ImageGen 原画。保留牌面比例、数字和图标。模型以 `plan.py` 的席位、诊桌、床头柜为基准分区烘焙，`neighborhood_life.gd` 在原楼层、住宅、信箱和商铺偏移节点下挂接，`clinic_windows.gd` 单独管理窗口行为。
 
+工位另用两张 ImageGen 原画。`rounds.py` 按 `keybed.png` 原图的分缝为每台键盘切出 73 个独立键帽。`clinic_forms.png` 上方是检验报告，左下是采血登记，右下是西药处方。改图时保持分区和朝向，改台面或换人时一并核对 `clinic_desk_work.gd` 的指腹落点。工作副本没有交互或交易逻辑。
+
 ## 统一验收入口
 
 对照 `01-02-queue` 和 `04-05-queue`：从脚印沿视线向上应能依次看到一米线、办事口、当班人员和唯一一组编号牌。近看 01 左侧仍可取社区物资，02 在岗人员为蓝色套装，04、05 无护栏横跨窗台。再看 `home-sofa` 的沙发扶手与搭巾。
+
+只复看五岗时，在下方窗口入口的用户参数末尾加 `--clinic-windows-only`。看 `02-contact-left/right` 的双手交替触键及腕托、`04-register` 的右手指行，和 `work` 下对应帧的 `gap`（蒙皮指腹相对印刷面的垂直距离，米；正为悬空，负为穿入）。对比 `03-form`、`near-hospital_pharmacy`、`03-wrong-window` 的脸和处方上沿，以及 `04-05-work-a/b`、`05-result` 的双手持单和转头看屏。
 
 - `dev/qa_clinic_windows.gd`：使用隔离存档和独立的 `FLOOR_PROTOCOL_QA_DIR`，图形模式 `--path Build/floor-protocol --resolution 1600x900 --script res://dev/qa_clinic_windows.gd -- --development --five-day-dev`。看 `clinic-windows.json` 的 `failed: 0` 和日志 `CLINIC_WINDOWS_OK`。先看 `01-03-hall`、`01-02-open`、`03-open`、`04-05-open`，再看 `near-*`、`01-wrong-window`、`02-balance`、`03-till`、`02-paused`、`04-05-paused` 和 `01-duty`。对照 `home-*`、`community-mail`、`diner-tea`、`grocer-tea` 和 `laundry-cloth` 核对日常物件。继续用 `qa_neighborhood_till.gd` 核对真实扣款、重复输入和持有者；两人联机另查 02 查询不泄露同伴余额、03 发药只给购买者。
 

@@ -19,8 +19,8 @@ PAINT, ALLOY, GLAZE, CLOTH = 'Grey', 'Steel', 'Enamel', 'Cotton'
 JADE, OAK, BLUE, WINE = '286762', 'a67047', '344b63', '984633'
 SEAM, ZINC, SHELL, MANILA = '2e3632', '8a9a99', 'ece5cc', 'd4af79'
 RECORD, REPORT, INDIGO, PEONY, CHECKS, TEA, PAPER, RABBIT, WRAP = range(9)
-# Negative U selects a solid finish; V carries its roughness. The four
-# other tiles are prints, lobby and lab plates, and the counter sheet.
+# Negative U selects a solid finish; V carries its roughness. Positive
+# tiles are prints, lobby/lab plates, counter sheet, keyboard and forms.
 for finish, rough in [(PAINT,.58),(ALLOY,.32),(GLAZE,.27),(CLOTH,.88)]:
     u = -2 if finish == ALLOY else -1
     UVS[finish] = (u,rough,u,rough)
@@ -65,9 +65,13 @@ def booklet(i, w=.158, d=.219, h=.009):
     box(PAINT,BLUE if i==RECORD else WINE,(-w*.5,h*.5,0),(.004,h+.001,d))
 
 
-def ledger():
+def ledger(register=False):
     slab((0,.005,0),(.213,.01,.301),OAK)
-    booklet(REPORT,.198,.276,.015)
+    if register:
+        box(PAINT,IVORY,(0,.0125,0),(.198,.005,.276))
+        paving(PAINT,WHITE,(0,.0157,0),(.198,.276),(5.004,.444,5.496,.995))
+    else:
+        booklet(REPORT,.198,.276,.015)
     press(ALLOY,ZINC,(0,.022,-.13),(.097,.015,.036),.006,.002)
     cable(ALLOY,STEEL,[(-.033,.029,-.124),(-.03,.031,-.097),(.03,.031,-.097),
                        (.033,.029,-.124)],.0024,5)
@@ -152,6 +156,37 @@ def stool():
     press(CLOTH,JADE,(0,1.127,-.228),(.459,.306,.062),.059,.01)
 
 
+def input_tray(padded):
+    # Pull-out support across the rear lip, then a cushioned heel rest
+    # beneath both wrists. Heights above Formica: rest 57.5, keys 31.5 mm.
+    if padded:
+        slab((0,-.012,.099),(.365,.022,.264),'445150')
+        slab((0,.015,.169),(.337,.034,.099),SEAM)
+        slab((0,.044,.169),(.331,.027,.094),'4e696b',CLOTH,.01)
+        for s in BOTH:
+            box(ALLOY,ZINC,(s*.158,-.035,.113),(.017,.025,.229))
+    slab((0,.01,0),(.343,.02,.127),'1c2428')
+    # Crop each die directly from the flat printed sheet. Keep the
+    # irregular function row, modifiers, Enter and the long space bar.
+    rows=[
+        [22,223,411,586,764,930,1095,1248,1400,1553,1702,1833,1930,2031,2154],
+        [22,194,358,523,681,842,997,1148,1297,1447,1597,1746,1844,1945,2154],
+        [22,273,436,599,759,917,1065,1216,1367,1514,1661,1805,1909,2015,2154],
+        [22,312,472,631,788,943,1097,1250,1401,1552,1702,1851,2154],
+        [22,383,545,701,856,1011,1165,1317,1467,1615,1759,1888,2154],
+        [22,218,406,600,1496,1702,1930,2154]]
+    ys=[15,115,236,353,466,584,705]
+    for j,row in enumerate(rows):
+        t,b=ys[j:j+2]
+        for l,r in zip(row,row[1:]):
+            x=((l+r)/4344-.5)*.3375
+            z=((t+b)/1448-.5)*.122
+            w,d=(r-l)*.3375/2172-.0017,(b-t)*.122/724-.0018
+            box(PAINT,'303438',(x,.0257,z),(w,.0114,d))
+            uv=(4+(l+7)/2172,(t+4)/724,4+(r-7)/2172,(b-7)/724)
+            paving(PAINT,WHITE,(x,.0315,z),(w,d),uv)
+
+
 def registration():
     # The beam and numbered enamel share a single height. Only the slim
     # divider descends between the two clerks, all the way to the sill.
@@ -171,10 +206,7 @@ def registration():
         paving(PAINT,WHITE,(x,.005,7.396),(.393,.393),desk_uv(i))
         with at((x,0,5.025)): stool()
         with at((x+.355,1.048,5.552),(0,.533,0)): terminal()
-        with at((x+.061,1.048,5.423),(0,.102,0)):
-            slab((0,.012,0),(.327,.024,.115),SEAM)
-            for j in range(4):
-                box(PAINT,'9faaa4',(0,.026,.036-j*.024),(.304,.009,.017))
+        with at((x+.036,1.048,5.434),(0,pi,0)): input_tray(i==1)
         slab((x,1.102,5.824),(.536,.022,.165),JADE if i==0 else BLUE)
         slab((x,1.113,5.823),(.487,.006,.141),ZINC,ALLOY)
     with at((-7.512,1.118,5.828),(0,.041,0)):
@@ -272,7 +304,7 @@ def samples():
         slab((x,.698,-6.783),(.457,.092,.387),JADE,CLOTH,.011)
         box(ALLOY,ZINC,(x,.237,-6.408),(.468,.024,.068))
     with at((-4.824,.905,-6.321),(0,.437,0),.82): terminal()
-    with at((-7.034,.905,-6.295),(0,pi-.044,0),.83): ledger()
+    with at((-7.034,.905,-6.295),(0,pi-.044,0),.83): ledger(True)
     # The right-hand draw window has a stopped rack, the left a gauze tray.
     with at((-4.88,.905,-6.058)):
         for y in (.012,.069): box(PAINT,JADE,(0,y,0),(.246,.017,.163))
@@ -522,8 +554,13 @@ def laundry():
 
 def bake():
     mill.FOLDER=OUT
-    for name in ('effects.png','windows.png','labs.png','desk.png'):
+    for name in ('effects.png','windows.png','labs.png','desk.png','keybed.png','clinic_forms.png'):
         mill.import_card(OUT/name)
+        if name in ('keybed.png','clinic_forms.png'):
+            card=OUT/(name+'.import')
+            limit=1280 if name=='keybed.png' else 768
+            text=card.read_text('utf8').replace('process/size_limit=0',f'process/size_limit={limit}')
+            card.write_text(text,encoding='utf8',newline='\n')
     batches={}
     for key,draw in [
         ('Reception',registration), ('Dispensary',dispensary),

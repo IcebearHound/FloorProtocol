@@ -10,6 +10,80 @@ var staff=[]
 var samples={}
 var windows_only="--clinic-windows-only" in OS.get_cmdline_user_args()
 
+# Decode the real hand skin only in this rendered drill. Never add a
+# modifier to the actor or substitute the equipment solver's fallback box.
+func hand_reader(work,sides: Array):
+	var reader=preload("res://scripts/actor_equipment.gd").new()
+	reader.actor=work.actor
+	reader.rig=work.rig
+	for side in sides: reader.chains[side]={"hand":work.bones[side+"_hand"]}
+	reader.cache_palms()
+	for side in sides:
+		check(not reader.palms[side].skin.is_empty(),"skinned palm "+str(work.station.name)+" "+side)
+	return reader
+
+func contact_points(work,reader,side: String) -> Dictionary:
+	var wrist: Vector3=work.desk.affine_inverse()*work.pose(work.bones[side+"_hand"]).origin
+	var pad=Vector3.INF
+	var heel=Vector3.INF
+	for point in reader.palm_points(side,work.desk.basis):
+		var v: Vector3=wrist+point
+		if point.z>.13 and v.y<pad.y: pad=v
+		if point.z<.055 and v.y<heel.y: heel=v
+	return {"pad":pad,"heel":heel}
+
+# A point inside the keyboard footprint can still fall between keys.
+# Ray against the printed triangles from the imported batch, not a box
+# at the intended target. Tile 4 is the key legends, 5 the draw register.
+func printed_gap(work,pad: Vector3,path: String,tile: int) -> float:
+	if not pad.is_finite(): return INF
+	var part=c.map.get_node(path)
+	var local: Transform3D=work.desk.affine_inverse()*part.global_transform
+	var streams=part.mesh.surface_get_arrays(0)
+	var points=streams[Mesh.ARRAY_VERTEX]
+	var uv=streams[Mesh.ARRAY_TEX_UV]
+	var index=streams[Mesh.ARRAY_INDEX]
+	var indexed=index!=null and not index.is_empty()
+	for i in range(0,index.size() if indexed else points.size(),3):
+		var a=index[i] if indexed else i
+		if floori(uv[a].x)!=tile: continue
+		var b=index[i+1] if indexed else i+1
+		var d=index[i+2] if indexed else i+2
+		var hit=Geometry3D.ray_intersects_triangle(pad+Vector3.UP*.2,Vector3.DOWN,local*points[a],local*points[b],local*points[d])
+		if hit!=null: return pad.y-hit.y
+	return INF
+
+func key_contacts(lens: Camera3D,room: Node3D):
+	var avatar=c.actions.DialogueActor.for_station(c,Desk.FEE,false)
+	var work=avatar.get_node_or_null("ClinicDeskWork") if is_instance_valid(avatar) else null
+	if not check(is_instance_valid(work),"02 keyboard actor"): return
+	lens.fov=24.
+	lens.look_at(room.to_global(Vector3(-6.404,1.14,5.373)))
+	var pending=["left","right"]
+	var reader=hand_reader(work,pending)
+	var deadline=Time.get_ticks_msec()+9000
+	var start=work.work_time
+	# Sample the plateau of each stroke even if the hand misses. Save
+	# that drawn frame; waiting another can show the release instead.
+	while not pending.is_empty() and work.work_time-start<6.5 and Time.get_ticks_msec()<deadline:
+		await RenderingServer.frame_post_draw
+		var cycle=work.key_cycle()
+		if cycle<=0. or cycle>=4.: continue
+		for side in pending.duplicate():
+			var phase=fposmod(cycle+(.25 if side=="left" else .75),1.)
+			if phase<.128 or phase>.38: continue
+			var contact=contact_points(work,reader,side)
+			var row=observe(Desk.FEE,"key_"+side)
+			row.merge(contact)
+			row.gap=printed_gap(work,contact.pad,Life.LOBBY+"/Reception",4)
+			var heel: Vector3=contact.heel
+			check(absf(row.gap)<.0035,"02 pad on individual key "+side)
+			check(absf(heel.x-.036)<.165 and absf(heel.z-.24)<.047 and absf(heel.y-.0575)<.005,"02 wrist supported "+side)
+			save_shot("02-contact-"+side)
+			pending.erase(side)
+	reader.free()
+	check(pending.is_empty(),"02 both keystrokes recorded; missing "+str(pending))
+
 # Read the actual mixer result in desk metres, not the requested targets.
 func observe(key: String,label: String) -> Dictionary:
 	var avatar=c.actions.DialogueActor.for_station(c,key,false)
@@ -21,12 +95,32 @@ func observe(key: String,label: String) -> Dictionary:
 		"head":head.basis.orthonormalized().get_rotation_quaternion(),
 		"left":local*work.pose(work.bones.left_hand).origin,"right":local*work.pose(work.bones.right_hand).origin}
 	if key==Desk.FEE:
-		# The left index stays on the keyboard while the right can cross
-		# over to the ledger. Measure from its real phalanx, not the wrist goal.
+		# Keep the original distal-joint range in addition to pad contact.
 		for index in work.rig.get_bone_count():
 			if str(work.rig.get_bone_name(index)).to_lower().ends_with("lefthandindex3"):
 				row.index=local*work.pose(index).origin
 				break
+	if key==Desk.DRAW and label in ["a","mid","b","register"]:
+		var reader=hand_reader(work,["right"])
+		row.merge(contact_points(work,reader,"right"))
+		reader.free()
+		row.gap=printed_gap(work,row.pad,Life.LABS+"/Samples",5)
+		check(absf(row.gap)<.004,"04 right fingertip on printed register "+label)
+	if key in [Desk.RX,Desk.LAB] and check(is_instance_valid(work.slip) and work.slip.is_visible_in_tree(),"working sheet "+key+" "+label):
+		var half: Vector2=work.slip.mesh.size*.5
+		var eye=c.actions.DialogueActor.eye(avatar)
+		var top=-INF
+		for sign_x in [-1.,1.]:
+			var corner=work.slip.to_global(Vector3(half.x*sign_x,half.y,0.))
+			top=maxf(top,corner.y)
+		row.sheet_top=top-work.desk.origin.y
+		row.eye_clearance=eye.y-top
+		if key==Desk.RX: check(row.eye_clearance>.065,"03 both corners below eyes "+label)
+		if key==Desk.LAB:
+			var page: Transform3D=local*work.slip.global_transform
+			var left: Vector3=page.affine_inverse()*row.left
+			var right: Vector3=page.affine_inverse()*row.right
+			check(left.x>half.x and right.x< -half.x and maxf(absf(left.z),absf(right.z))<.06,"05 hands flank report "+label)
 	if not samples.has(key): samples[key]={}
 	samples[key][label]=row
 	return row
@@ -50,6 +144,9 @@ func check_pair(keys: Array):
 
 func capture(label: String):
 	await RenderingServer.frame_post_draw
+	save_shot(label)
+
+func save_shot(label: String):
 	var frame=root.get_texture().get_image()
 	var saved=frame and not frame.is_empty() and frame.save_webp(dir.path_join(label+".webp"),false,.94)==OK
 	if check(saved,"capture "+label): shots.append(label)
@@ -71,6 +168,10 @@ func vista(label: String,path: String,eye: Vector3,look: Vector3,fov: float=62.,
 	lens.current=true
 	for i in 6: await process_frame
 	await capture(label)
+	if label=="02-keyboard": await key_contacts(lens,room)
+	if label=="03-form": observe(Desk.RX,"form")
+	if label=="04-register": observe(Desk.DRAW,"register")
+	if label=="05-result": observe(Desk.LAB,"result")
 	if not pair.is_empty():
 		for key in pair: observe(key,"a")
 		await create_timer(.62).timeout
@@ -119,6 +220,8 @@ func visit(key: String):
 	var addressed=observe(key,"talk")
 	if not addressed.is_empty() and not before.is_empty():
 		check(addressed.speaking and addressed.attention>.93 and addressed.head.angle_to(before.head)>.06,"turn from work "+key)
+		if key==Desk.RX:
+			check(before.get("sheet_top",-INF)-addressed.get("sheet_top",INF)>.045,"03 lowers prescription to speak")
 	if is_instance_valid(actor) and key!=Desk.RX:
 		var seat: Vector3=target.get_parent().to_local(actor.global_position)
 		var inset: float=target.position.z-seat.z
@@ -171,6 +274,7 @@ func drill():
 	await vista("01-02-work-a",Life.LOBBY,Vector3(-6.834,1.897,7.055),Vector3(-6.94,1.331,5.277),44.,[Desk.FRONT,Desk.FEE])
 	await vista("02-keyboard",Life.LOBBY,Vector3(-6.673,1.843,6.432),Vector3(-6.402,1.255,5.39),46.)
 	await vista("03-open",Life.LOBBY,Vector3(6.82,1.58,7.88),Vector3(10.,1.43,7.15),49.)
+	await vista("03-form",Life.LOBBY,Vector3(8.618,1.54,7.154),Vector3(11.1,1.21,7.15),23.)
 	if not windows_only:
 		await vista("waiting",Life.LOBBY,Vector3(-9.44,1.51,7.09),Vector3(-11.49,.72,7.14),67.)
 		await vista("101-doctor",Life.LOBBY,Vector3(-3.09,1.51,-1.92),Vector3(-3.41,1.04,-3.48))
@@ -178,6 +282,8 @@ func drill():
 	await vista("04-05-open",Life.LABS,Vector3(-5.9,1.57,-3.31),Vector3(-5.93,1.26,-6.13))
 	await vista("04-05-queue",Life.LABS,Vector3(-5.9,1.76,-2.44),Vector3(-5.93,.79,-5.82),70.)
 	await vista("04-05-work-a",Life.LABS,Vector3(-5.832,1.8,-4.596),Vector3(-5.93,1.16,-6.443),44.,[Desk.DRAW,Desk.LAB])
+	await vista("04-register",Life.LABS,Vector3(-6.891,1.746,-5.589),Vector3(-6.896,1.042,-6.345),43.)
+	await vista("05-result",Life.LABS,Vector3(-5.17,1.534,-5.367),Vector3(-5.236,1.192,-6.47),42.)
 	if not windows_only:
 		await vista("203-children",Life.LABS,Vector3(7.04,1.55,3.95),Vector3(9.31,1.22,2.5))
 		await vista("nurse-station",Life.WARD,Vector3(-.86,1.58,.54),Vector3(0,1.375,3.39))
