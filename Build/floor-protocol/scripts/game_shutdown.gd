@@ -178,9 +178,16 @@ func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=
 	await tree.physics_frame
 	await draw_boundary(tree)
 	mark("retire_game")
+	var cached=resources.size()
 	preload("res://scripts/resource_cache_lifecycle.gd").release()
+	var split_us=Time.get_ticks_usec()-last_us
 	resources.clear()
 	mark("clear_resources")
+	# Keep the original aggregate for historical profiles; do not include
+	# these two subdivisions a second time in the shutdown clock.
+	if profile:
+		print("CLOSE_CACHE ",JSON.stringify({"entries":cached,"static_ms":split_us/1000.,
+			"loader_ms":spans_ms.clear_resources-split_us/1000.}))
 	await draw_boundary(tree)
 	mark("final_sync")
 	if profile:

@@ -402,6 +402,12 @@ func enter(loader,ticket: int,at: int):
 	check(not loader.visible and not game.ui_block and c.active and c.ui.visible and c.objective_hud.is_visible_in_tree() and c.public.five_day.event=="D1-01","first playable room, no extra barrier")
 	check(max_requests<=1,"no simultaneous resource requests")
 	check(loader.preparation_save_attempts==0 and loader.pending_requests.is_empty(),"no staged saves or orphan reads")
+	if c.map.get_meta("layout_revision","")=="huaiyin-v6":
+		var weather=c.neighborhood_environment.weather
+		check(not c.map.has_meta("startup_street") and is_instance_valid(weather) and c.map.get_node_or_null("Atmosphere/PassingShower")==weather,"one live weather controller from this street")
+		check(c.map.has_node("Atmosphere/StreetAir") and c.map.has_node("Atmosphere/Lamplight"),"street air and lamp fittings survive handoff")
+		if root.use_occlusion_culling and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]:
+			check(c.five_day.root.has_node("OriginalUndergroundOcclusion"),"station occlusion reaches the live story")
 	check(loader.script_job==null and not loader.startup_media.is_empty() and loader.resources.has_all(loader.startup_media),"all startup media pinned and joined")
 	if loader.startup_package_path.is_empty():
 		check(loader.resources.has(loader.PACKAGE) and loader.resources.has_all(loader.source_scenery()),"source street and its scenery retained through handoff")
@@ -605,9 +611,14 @@ func graphics_checks(c):
 				if intervals.size()>=12 and tail>=3: break
 			var delta=pipelines()
 			for kind in delta: delta[kind]-=before[kind]
-			print("PRESET_FRAMES ",JSON.stringify({"tier":tier,"callback_ms":callback/1000.,
+			var sample={"tier":tier,"callback_ms":callback/1000.,
 				"frames":intervals.size(),"first_ms":intervals[0],"peak_ms":intervals.max(),
-				"peak_frame":intervals.find(intervals.max())+1,"pipeline_delta":delta}))
+				"peak_frame":intervals.find(intervals.max())+1,"pipeline_delta":delta}
+			if is_instance_valid(task) and task.done and task.report.get("status")=="completed":
+				var stats=task.report
+				sample.scene={"walk_ms":stats.preparation_usec/1000.,"apply_ms":stats.apply_usec/1000.,
+					"slice_peak_ms":stats.callback_max_usec/1000.,"visited":stats.visited,"edits":stats.materials_changed}
+			print("PRESET_FRAMES ",JSON.stringify(sample))
 			# Optional specializations can finish later. The controlled apartment
 			# must already have both depth formats when changing presets.
 			if forward:

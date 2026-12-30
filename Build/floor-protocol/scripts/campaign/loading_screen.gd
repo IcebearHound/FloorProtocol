@@ -864,6 +864,13 @@ func warm_startup_map(ticket: int) -> bool:
 		if setup_complete and ticket==generation and is_instance_valid(staging_view) and staging_view.render_target_update_mode==SubViewport.UPDATE_ONCE:
 			await get_tree().process_frame
 		trace.mark("final_samplers")
+	# The enclosure depends on the train and gate exclusions, not on which
+	# day the player selects. Build while the original walls are visible,
+	# after shadow fitting and before the room views warm occlusion.
+	if setup_complete and ticket==generation and not Cache.recording and is_instance_valid(staging_view) and staged.is_visible_in_tree() and chapter.five_day.prepared_for(staged):
+		chapter.five_day.prepare_underground_occlusion()
+		trace.mark("station_occlusion")
+		await get_tree().process_frame
 	if setup_complete and ticket==generation and background_pipelines():
 		await drain_materials(ticket,"home")
 	var complete=false
@@ -878,6 +885,13 @@ func warm_startup_map(ticket: int) -> bool:
 			staging_view.use_occlusion_culling=game.get_viewport().use_occlusion_culling
 		complete=await chapter.home_lighting.warmup(self,ticket,staging_view,lighting_progress)
 	trace.mark("shader_views")
+	# Keep the room probes free of StreetAir. Fit signs, lamp housings and
+	# rain receivers here rather than on the single live roster/spawn frame.
+	if complete and ticket==generation and not Cache.recording and is_instance_valid(staging_view) and staged.get_meta("layout_revision","")=="huaiyin-v6":
+		game.apply_neighborhood_graphics()
+		staged.set_meta("startup_street",chapter.neighborhood_environment.fit_street(chapter))
+		trace.mark("street_fittings")
+		await get_tree().process_frame
 	if complete and ticket==generation:
 		# A claimed load will submit the real camera immediately. Keep the
 		# speculative thermal preview for idle-menu preparation only.

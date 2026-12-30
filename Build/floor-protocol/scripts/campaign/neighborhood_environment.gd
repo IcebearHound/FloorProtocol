@@ -70,9 +70,6 @@ func update_v6(c):
 		map_id=c.map.get_instance_id()
 		var world=c.map.get_node("Atmosphere/WorldEnvironment")
 		c.environment=surface_environment(world.environment)
-		load("res://scripts/campaign/neighborhood_preparation.gd").apply_render(c.map)
-		# Direct entry and restored maps can bypass the staging viewport.
-		preload("res://scripts/campaign/city_detail_batches.gd").mount(c.map)
 		# Keep the prepared map's seamless noise; don't start new generators
 		# or edit the Sky shared with another instance or the editor.
 		var source=c.environment.sky.sky_material
@@ -91,23 +88,33 @@ func update_v6(c):
 		sun.shadow_normal_bias=.83
 		sun.shadow_blur=.91
 		world.environment=c.environment
-		air=install_air(c.map)
-		lamps=Lamps.new()
-		lamps.install(c.map,c.home_lighting.LAYER)
-		weather=preload("res://scripts/campaign/street_weather.gd").new()
-		weather.mount(c)
-		var booth=c.map.get_node_or_null("Buildings/SecurityBooth")
-		if booth and booth.has_node("ServiceDoor/SideLeaf") and not booth.has_node("SecondVisitor"):
-			preload("res://scripts/campaign/second_visitor.gd").new().mount(c,booth)
-		var tower=c.map.get_node_or_null("Buildings/T08/flat_Lshape_vertical_stripes")
-		if tower:
-			preload("res://scripts/campaign/seventh_window.gd").new().mount(c,tower)
+		# A direct or remote entry still installs the complete exterior.
+		var street=c.map.get_meta("startup_street",{})
+		if street.is_empty(): street=fit_street(c)
+		else: c.map.remove_meta("startup_street")
+		air=street.air; lamps=street.lamps; weather=street.weather
 	# update_environment and district_view can reset energy on stage changes.
 	last_minute=-1
 	var dial=c.home_lighting.dial
 	dial.observe(c.public)
 	sync_clock(c,dial.minute_now(),dial.night_now(c.public))
 	c.game.local_player.camera.environment=c.environment
+
+# Only map-bound fittings: no public clock, chapter event, camera or player.
+# Until activation the staged map owns the result, including on cancellation.
+func fit_street(c) -> Dictionary:
+	load("res://scripts/campaign/neighborhood_preparation.gd").apply_render(c.map)
+	preload("res://scripts/campaign/city_detail_batches.gd").mount(c.map)
+	var street={"air":install_air(c.map),"lamps":Lamps.new(),"weather":preload("res://scripts/campaign/street_weather.gd").new()}
+	street.lamps.install(c.map,c.home_lighting.LAYER)
+	street.weather.mount(c)
+	var booth=c.map.get_node_or_null("Buildings/SecurityBooth")
+	if booth and booth.has_node("ServiceDoor/SideLeaf") and not booth.has_node("SecondVisitor"):
+		preload("res://scripts/campaign/second_visitor.gd").new().mount(c,booth)
+	var tower=c.map.get_node_or_null("Buildings/T08/flat_Lshape_vertical_stripes")
+	if tower:
+		preload("res://scripts/campaign/seventh_window.gd").new().mount(c,tower)
+	return street
 
 func install_air(map: Node3D) -> ShaderMaterial:
 	var veil=MeshInstance3D.new()
