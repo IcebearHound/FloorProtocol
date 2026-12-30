@@ -106,18 +106,19 @@ func install(storey: Node3D,deck: int):
 		fixed.shape=forms[box.size]
 		fixed.position=box.get_center()
 		body.add_child(fixed)
+	# circulation.py groups x/y/z: [position, radius, energy, colour].
 	var lights: Array=SURVEY.get_meta(path+"_lights")
 	for i in lights.size():
 		var row=lights[i]
 		var lamp=SpotLight3D.new()
 		lamp.name="Ballast"+str(i)
 		lamp.position=row[0]
-		lamp.light_color=Color(row[4])
-		lamp.light_energy=row[3]
+		lamp.light_color=Color(row[3])
+		lamp.light_energy=row[2]
 		lamp.rotation.x=-PI*.5
 		lamp.spot_angle=68.
 		lamp.spot_angle_attenuation=.69
-		lamp.spot_range=row[2]
+		lamp.spot_range=row[1]
 		lamp.spot_attenuation=.98
 		lamp.light_specular=.26
 		lamp.light_bake_mode=Light3D.BAKE_DISABLED
