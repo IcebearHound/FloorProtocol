@@ -1030,6 +1030,30 @@ func at_pad():
 	q.face_at(L.ground(target.x,target.z-1.41),target)
 	q.check(p.aim_target()==File.PALM and g._near(p,File.PALM,File.REACH),"real left-hand thumbwheel")
 
+func phone_trial():
+	var key=File.KEYS[0]
+	var mark=g.world.targets[key].position
+	q.face_at(L.ground(mark.x,mark.z-1.41),mark)
+	p.hold_key=key; p.hold_progress=0.; p.station_latched=false
+	p.task_target=key; p.task_hold=true
+	var receipt=s.wristbands.duplicate(true)
+	var avatar=preload("res://scripts/campaign/phone_avatar.gd")
+	var photo=avatar.OwnPhoto.new()
+	photo.game=g
+	g.add_child(photo)
+	File.hold(g,p,key,File.HOLD*.67)
+	photo._process(0.)
+	q.check(photo.self_modulate.a>0. and photo.self_modulate.a<1.,"self portrait drains with the lever")
+	File.hold(g,p,key,File.HOLD*.34)
+	photo._process(0.)
+	q.check(is_zero_approx(photo.self_modulate.a) and s.section_file.has("offer"),"wristband holder sees an empty portrait")
+	p.task_hold=false; p.station_latched=false
+	p.task_target=""; p.hold_key=""
+	File.tick(g)
+	photo._process(0.)
+	q.check(not s.section_file.has("offer") and s.wristbands==receipt and is_equal_approx(photo.self_modulate.a,1.),"release restores the same image without changing the admission")
+	photo.free()
+
 # Exercise both accepted body poses in the same physics world. There is
 # no simulated packet, magic peer ID or travel exception in the desk code.
 func paired_signatures():
@@ -1055,7 +1079,11 @@ func paired_signatures():
 	s.wristbands[str(p.peer_id)]=s.replacement; s.wristbands.erase(str(guest.peer_id))
 	d.records.glass.present(g,s.section_file,s.elapsed)
 	q.check(together and d.records.glass.impression==1,"the same pane offers help to one viewer and begs the other")
+	guest.task_hold=false
+	phone_trial()
 	s.wristbands[str(p.peer_id)]={"serial":"S-341"}; s.wristbands[str(guest.peer_id)]=s.replacement
+	guest.task_hold=true
+	guest.last_packet=Time.get_ticks_msec()/1000.
 	q.face_at(L.ground(mark.x,mark.z-1.4),mark)
 	p.station_latched=false
 	File.hold(g,p,key,File.HOLD+.1)

@@ -299,6 +299,20 @@ static func owner(game) -> int:
 	var id=Admission.holder(game.state)
 	return id if id>0 and able(game.state,game.players.get(id)) else 0
 
+# Both the local phone and the inspection cuff read the same physical
+# stroke. A solo proposal may remain in the machine after the hand lifts.
+static func trial_pressure(game) -> float:
+	var p=game.local_player
+	var s=game.state
+	var file=s.get("section_file",{})
+	if not file.has("entered") or file.has("choice") or game.phase!="playing": return 0.
+	if not able(s,p) or not at_counter(p.position) or p.peer_id!=Admission.holder(s): return 0.
+	var offer=file.get("offer",{})
+	if offer.get("key")==KEYS[0] and offer.actor==p.peer_id:
+		if p.station_latched or (p.hold_key==PALM and p.hold_progress>0.): return 1.
+	if p.hold_key==KEYS[0]: return clampf(p.hold_progress/HOLD,0.,1.)
+	return 0.
+
 static func paired(game,p) -> bool:
 	for other in game.players.values():
 		if other!=p and able(game.state,other): return true

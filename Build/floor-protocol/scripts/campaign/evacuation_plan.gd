@@ -313,6 +313,32 @@ func diagram(layout,transform: Transform2D):
 			draw_circle(at,9.,BLUEPRINT,true,-1.,true)
 			Signs.stamp(self,at,"lock",14.,ALARM)
 
+# The carbon impression stops in the margin behind the west wall.
+# It cannot be clicked or used for routing; no room or person is revealed.
+func missing_flight():
+	if floors.chosen not in [0,3] or not guide.west_signal(): return
+	var run=Levels.STRAIGHTS[1]
+	var end=origin+Vector2(run.x,run.z)*plan_scale
+	var step=Vector2(run.sign*plan_scale,0.)
+	var gap=Vector2.DOWN*maxf(4.,run.span*plan_scale*.77)
+	var beat=fmod(Time.get_ticks_msec()*.001,3.6)
+	var opened=guide.game.state.section_file.has("opened")
+	var flash=exp(-4.*beat)+exp(-5.*absf(beat-1.34))
+	var red=Color("ff865f").lerp(Color("ffe3b1"),.55*flash)
+	var opacity=.9 if opened else .58+.39*flash
+	for flight in (2 if opened else 1):
+		var a=end+step*(run.first+flight*(Levels.RUN+run.mid))
+		var b=a+step*Levels.RUN
+		for side in [-1,1]:
+			draw_line(a+gap*side,b+gap*side,Color("1a1132"),3.6,true)
+			draw_line(a+gap*side,b+gap*side,Color(red,opacity),1.6,true)
+		var count=12 if plan_scale>=13. else 6
+		for i in count+1:
+			var at=a.lerp(b,float(i)/count)
+			draw_line(at-gap,at+gap,Color(red,opacity*(1.-.44*i/count)),1.2,true)
+	draw_arc(end,3.5+9.*flash,0.,TAU,26,Color(red,.85-.50*flash),1.6,true)
+	if opened: draw_dashed_line(end,end+step*(run.first+Levels.RUN*2+run.mid),red,1.5,4.,true,true)
+
 func ink_path() -> PackedVector2Array:
 	# The route solver samples every half metre. Anti-alias stair steps
 	# inside a room, keeping both sides of every actual doorway exact.
@@ -511,6 +537,7 @@ func _draw():
 	var start=project(p.global_position)
 	draw_rect(Rect2(Vector2.ZERO,size),BLUEPRINT)
 	diagram(layout,transform)
+	missing_flight()
 	banks.clear(); custody=Rect2()
 	if zoom<=1.:
 		compose_bank(WEST,false)

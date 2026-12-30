@@ -3,6 +3,16 @@ extends RefCounted
 const Portrait=preload("res://scripts/campaign/person_portrait.gd")
 static var player_views={}
 
+# Portrait textures can be shared by two identical outfits. Fade only the
+# owner's contact print, never the cached portrait or another viewer's copy.
+class OwnPhoto extends TextureRect:
+	const Underprint=preload("res://scripts/campaign/safe07_underprint.gd")
+	var game
+	func _process(_delta):
+		if not is_visible_in_tree() or not is_instance_valid(game): return
+		self_modulate.a=1.-smoothstep(.38,.97,Underprint.trial_pressure(game))
+
+
 # The same three faces as the pinned cards at the kennel. Rasterize each
 # once at 2x; opening the shop never needs a live animal or a 3D viewport.
 static var pet_faces={}
@@ -69,7 +79,14 @@ static func add(parent: Control,c,key: String,person: String,extent: int=48) -> 
 		holder.add_child(image)
 	elif key.begins_with("peer:") and c.game.players.has(int(key.trim_prefix("peer:"))):
 		var p=c.game.players[int(key.trim_prefix("peer:"))]
-		var image=TextureRect.new(); image.texture=player_texture(c,p); image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; image.mouse_filter=Control.MOUSE_FILTER_IGNORE; holder.add_child(image)
+		var self_print=p==c.game.local_player and c.game.state.has("section_file")
+		var image=OwnPhoto.new() if self_print else TextureRect.new()
+		if self_print: image.game=c.game
+		image.texture=player_texture(c,p)
+		image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		holder.add_child(image)
 	elif key.begins_with("peer:") or key.begins_with("friend:"):
 		var initial=Label.new(); initial.text=person.left(1); initial.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; initial.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; initial.add_theme_font_size_override("font_size",int(extent/2)); initial.mouse_filter=Control.MOUSE_FILTER_IGNORE; holder.add_child(initial)
 	else:

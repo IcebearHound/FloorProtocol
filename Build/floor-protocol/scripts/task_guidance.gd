@@ -188,6 +188,12 @@ func catalogue() -> Array:
 
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 
+# An annotation, never a second target beyond an unopened wall.
+func west_signal() -> bool:
+	var s=game.state
+	var mark=s.get("section_file",{})
+	return mark.has("matched") and not mark.has("choice") and not s.get("elevator_called",false)
+
 func handover(out: Array,s: Dictionary) -> Array:
 	var pair=preload("res://scripts/campaign/double_entry.gd")
 	if not s.reception_done: add_task(out,"reception",pair.label(s))
@@ -399,11 +405,12 @@ func draw(h):
 	var p=game.local_player
 	if game.ui_block or p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
 	if selected=="" or not game.world.targets.has(selected): return
+	# The field instrument owns both public bearings and loss of signal.
+	if campaign_facility(): return
 	if Levels.private_floor(p.position):
 		if Levels.off_hook(p.position): return
 		h.text(Vector2(55,172),"定位中断  ·  原路上行至西干管" if Levels.unlisted(p.position) else "退号复核  ·  西侧通转运廊",17,Color("efc398"))
 		return
-	if campaign_facility(): return # The field instrument draws an occlusion-safe marker.
 	var job={}
 	for entry in entries:
 		if entry.key==selected: job=entry; break

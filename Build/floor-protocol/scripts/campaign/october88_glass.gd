@@ -25,7 +25,69 @@ var literal=""
 var impression=-1
 var last_caption=""
 var hand
-var lifting=false
+var lifted=.0
+var lowered_at=-INF
+var phone: Node3D
+const Device=preload("res://scripts/campaign/phone_device.gd")
+const Avatar=preload("res://scripts/campaign/phone_avatar.gd")
+const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
+
+# This is a passive print on the handset. Opening the regular app would
+# take focus away from the lever, releasing the co-op interlock.
+func proof_phone(game,p):
+	phone=Node3D.new()
+	phone.name="CounterfoilPhone"
+	hand.add_child(phone)
+	var shell=Node3D.new()
+	phone.add_child(shell)
+	shell.scale=Vector3.ONE*Device.BODY_SCALE
+	Device.build_handset(shell)
+	var panel=shell.get_node("HandsetOLED")
+	var view=SubViewport.new()
+	view.size=Vector2i(242,395)
+	view.disable_3d=true
+	panel.add_child(view)
+	var ink=ColorRect.new()
+	ink.size=Vector2(view.size)
+	ink.color=Glass.BACKGROUND
+	view.add_child(ink)
+	var photo=Avatar.add(ink,game.campaign,"peer:"+str(p.peer_id),p.name_tag,180)
+	photo.size=Vector2(180,180)
+	photo.position=Vector2(31,78)
+	for line in [["我",25,25,Glass.BLUE],[p.name_tag,261,33,Glass.INK],[Admission.personal(game.state,p.peer_id).serial,315,30,Glass.APRICOT]]:
+		var label=Label.new()
+		label.position=Vector2(9,line[1])
+		label.size=Vector2(224,50)
+		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.add_theme_font_override("font",TYPE)
+		label.add_theme_font_size_override("font_size",line[2])
+		label.add_theme_color_override("font_color",line[3])
+		label.text=line[0]
+		ink.add_child(label)
+	panel.material_override.set_shader_parameter("work_order",view.get_texture())
+	Device.set_display(shell,Device.Display.WORK_ORDER)
+	hand.on_hand(phone)
+
+func rest_on_palm():
+	# Use the posed fingers, not a point in camera space. Lift the back
+	# lens clear of the pads, leaving the wristband exposed at the heel.
+	var arm=hand.arm
+	var solver=arm.view_solver
+	var basis=arm.palm_pose.basis*Basis(Vector3.RIGHT,-.28)
+	var wrist=solver.world_pose(solver.chains.right.hand).origin
+	var center=basis.inverse()*(arm.palm_pose.origin-wrist)+Vector3(-.014,.056,0.)
+	var height=-INF
+	for point in solver.palm_points("right",basis):
+		if absf(point.x-center.x)<.074 and absf(point.y-center.y)<.118:
+			height=maxf(height,point.z)
+	if not is_finite(height):
+		phone.hide()
+		return
+	center.z=height+.54*Device.BODY_SCALE
+	phone.global_transform=Transform3D(basis,wrist+basis*center)
+	phone.show()
 
 # No inventory/roster mutation. The disappearing number is on the
 # wearer's actual inspection rig, not the receipt used for verification.
@@ -33,22 +95,34 @@ func try_cuff(game,pending: Dictionary,t: float):
 	var p=game.local_player
 	var local=is_instance_valid(p) and fearful(game) and not game.ui_block and game.phase=="playing"
 	var show_band=local and not p.dev_third_person and p.camera.current and not p.monitor and not p.hidden and not p.downed and not p.captured and File.at_counter(p.position)
-	var testing=show_band and p.hold_key==File.KEYS[0] and p.hold_progress>0.
-	var proposed=show_band and pending.get("key","")==File.KEYS[0] and pending.actor==p.peer_id and (p.station_latched or p.hold_key==File.PALM)
-	if not testing and not proposed:
-		if lifting and is_instance_valid(hand): hand.hide_view()
-		lifting=false
+	var pressure=File.trial_pressure(game) if show_band else .0
+	if pressure>0.:
+		lifted=smoothstep(.04,.4,pressure)
+		lowered_at=t
+	# The face and number come back immediately, before the hand drops.
+	var lift=lifted*(1.-smoothstep(.085,.31,t-lowered_at)) if show_band and t>=lowered_at else .0
+	if lift<=.0:
+		if is_instance_valid(hand) and hand.cuff.visible: hand.hide_view()
+		if is_instance_valid(phone):
+			phone.hide()
+			phone.queue_free()
+			phone=null
+		lifted=.0
 		return
 	if not is_instance_valid(hand):
 		hand=preload("res://scripts/campaign/intake_band.gd").new()
 		mist.get_parent().add_child(hand)
 		hand.setup_hand(game.campaign)
 		hand.comparing=1.
-	lifting=true
-	var pressure=1. if proposed else clampf(p.hold_progress/File.HOLD,0.,1.)
-	hand.raise_evidence(game.campaign,p.camera,smoothstep(.04,.46,pressure),false)
+	hand.raise_evidence(game.campaign,p.camera,lift,false)
+	var power=game.campaign.phone_power
+	if not hand.fitted: hand.hide_view()
+	if hand.cuff.visible and power.carried() and power.level()>0.:
+		if not is_instance_valid(phone): proof_phone(game,p)
+		rest_on_palm()
+	elif is_instance_valid(phone): phone.hide()
 	var drained=smoothstep(.35,1.,pressure)
-	if proposed: drained*=.95+.04*sin((t-pending.at)*13.)
+	if pressure==1. and pending.has("at"): drained*=.95+.04*sin((t-pending.at)*13.)
 	hand.number.modulate=Color("092654").lerp(Color("ac28110a"),drained)
 
 

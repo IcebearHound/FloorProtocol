@@ -267,6 +267,11 @@ func describe():
 		"relay_pump": text="两道阀门都已就位。按住 E 合上泵房旁路。"
 		"emf": text="到安保室领取感应仪，消耗终端电量扫描附近的动静。"
 	if Pair.active(s) and job.key in preload("res://scripts/campaign/ninth_shift.gd").PRESS: text="对准替班钟按住 E，九号灯亮就松手。它能替全队挡一次凝视客。"
+	if guide.west_signal():
+		if job.key==Pair.STATION and s.power_done and Plan.Levels.number(guide.game.local_player.position)==3:
+			text="西干管的封板开了。回 B1 仍可按 E 冲印。" if s.section_file.has("opened") else "西干管尽头多了一截红阶。回 B1 可照常冲印。"
+		elif job.key in ["exit","campaign_service"] and s.section_file.has("last_call"):
+			text="07-乙 在西干管。要走，松手再按住 E。"
 	if text=="" and job.key.begins_with("tape_"): text="按住 E 收取原带。拿在手里按 T 回放，或在背包里选带。"
 	if text=="": text="沿亮线前往%s，对准设备按住 E。"%area
 	# Directions describe actions after dismissing the map, not the cursor.

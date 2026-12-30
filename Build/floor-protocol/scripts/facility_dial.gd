@@ -3,9 +3,9 @@ const Frame=preload("res://scripts/field_frame.gd")
 ## One instrument for motion and progress. The needle follows the next
 ## traversable bend; distance always refers to the actual tracked object.
 const PAPER=Color("f6ecdf")
-const DIM=Color("bdc5bc")
+const DIM=Color("c4cbe1")
 const AMBER=Color("ffc185")
-const MINT=Color("89e2ce")
+const MINT=Color("92ceff")
 const RED=Color("ff8063")
 const SMOKE=Color("0a1014db")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
@@ -16,7 +16,7 @@ const Pin=preload("res://scripts/shift_strip.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Brief=preload("res://scripts/facility_brief.gd")
 const Fault=preload("res://scripts/campaign/safe07_fault.gd")
-const EDGE=Color("56605f")
+const EDGE=Color("515e83")
 
 static func keycap(h,at: Vector2,key: String):
 	if preload("res://scripts/pad_caps.gd").draw(h.canvas,Rect2(at-Vector2.ONE,Vector2(25,25)),key,PAPER): return
@@ -268,8 +268,15 @@ static func draw(h,objective: String):
 	elif advice:
 		Ink.shade(c,Rect2(55,162,204,14))
 		keycap(h,Vector2(47,156),"R")
-		h.text(Vector2(77,173),"路线图",15,PAPER)
-		keycap(h,Vector2(142,156),"["); keycap(h,Vector2(169,156),"]")
-		h.text(Vector2(201,173),"切换目标",15,DIM)
+		if guide.west_signal() and Levels.number(p.position)==3 and job.key!="rescue":
+			h.text(Vector2(77,174),"西干管  ·  07-乙",17,AMBER)
+			for i in 4:
+				var q=Vector2(231.+8*i,159.+4*i)
+				c.draw_line(q,q+Vector2(8,0),RED,2.,true)
+				if i<3: c.draw_line(q+Vector2(8,0),q+Vector2(8,4),RED,2.,true)
+		else:
+			h.text(Vector2(77,173),"路线图",15,PAPER)
+			keycap(h,Vector2(142,156),"["); keycap(h,Vector2(169,156),"]")
+			h.text(Vector2(201,173),"切换目标",15,DIM)
 	Frame.dock(c)
 	landmark(h,g,p,job,ink)
