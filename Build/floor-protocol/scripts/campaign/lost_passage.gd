@@ -3,6 +3,7 @@ extends "res://scripts/campaign/breath_lens.gd"
 ## field of view, party, collision and cover animation all remain in town.
 const Path=preload("res://scripts/campaign/lost_stride.gd")
 const Bay=preload("res://scripts/campaign/lost_architecture.gd")
+const Landing=preload("res://scripts/campaign/lost_landing.gd")
 const Avenue=preload("res://scripts/campaign/lost_avenue.gd")
 const Guest=preload("res://scripts/campaign/airless.gd")
 const Hand=preload("res://scripts/campaign/extra_hand.gd")
@@ -149,9 +150,10 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	trace.mark("bays_and_lights")
 
 func install_vertical(kit,kind: int,shoes_mesh: Mesh,trace):
-	var architecture=Bay.new()
+	var architecture
 	match kind:
 		Path.STAIR:
+			architecture=Landing.new()
 			architecture.flight()
 			if shoes_mesh==null:
 				var felt=Bay.new()
@@ -163,6 +165,7 @@ func install_vertical(kit,kind: int,shoes_mesh: Mesh,trace):
 			shadow.rotation.z=PI
 			shadow.scale=Vector3.ONE*.82
 		Path.LADDER:
+			architecture=Bay.new()
 			architecture.shaft()
 			make_hands()
 	trace.mark("geometry_and_cast")
@@ -181,15 +184,13 @@ func install_vertical(kit,kind: int,shoes_mesh: Mesh,trace):
 			Path.STAIR:
 				pair=MeshInstance3D.new()
 				pair.mesh=shoes_mesh
-				pair.position=Vector3(.745,H+.05,-2.86)
+				pair.position=Landing.PAIR
 				cell.add_child(pair)
-				kit.print_on(cell,Vector3(0,H+2.46,-3.10),"一 楼 半",.245,PALE)
-				var room_number=kit.print_on(cell,Vector3(1.002,H+1.534,-Path.RUN-.68),"107",.127,Bay.SOOT)
-				room_number.rotation.y=-PI*.5
-				lamps.append(kit.light(cell,Vector3(.25,H+2.19,-2.71),Color("ffcb87"),1.49,4.26))
-				lamps.append(kit.light(cell,Vector3(-1.16,H+1.26,-2.37),COOL,.65,2.56))
+				var warm=kit.light(cell,Landing.LANDING+Vector3(.26,2.32,.51),Color("ffd49a"),1.58,4.26)
+				warm.light_specular=.46
+				lamps.append(warm)
+				lamps.append(kit.light(cell,Vector3(-1.08,H+1.41,-2.32),Color("8acde9"),.89,3.24))
 			Path.LADDER:
-				kit.print_on(cell,Vector3(.056,-.141,-.797),"−07 m",.104,Bay.SOOT)
 				lamps.append(kit.light(cell,Vector3(-.28,.98,-.68),COOL,.49,1.59))
 				lamps.append(kit.light(cell,Vector3(.31,1.03,-.67),RED,.39,1.51))
 		var energy=PackedFloat32Array()
@@ -327,7 +328,8 @@ func place_bays(kind: int,section: int,phase: float,t: float):
 		for i in part.lamps.size():
 			var bulb=part.lamps[i]
 			if bulb.visible!=(gain>0.): bulb.visible=gain>0.
-			if gain>0.: bulb.light_energy=part.energy[i]*gain
+			# Only the ceiling fixture flickers, not the courtyard outside.
+			if gain>0.: bulb.light_energy=part.energy[i]*(fade if kind==Path.STAIR and i==1 else gain)
 
 func instructions(row) -> String:
 	if row.out>=0.:

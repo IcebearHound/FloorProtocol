@@ -5,6 +5,7 @@ const Path=preload("res://scripts/campaign/lost_stride.gd")
 const LIT=5
 const WALL=6
 const WET=7
+const DEPTH_TAG=8
 const CONCRETE=preload("res://assets/library/residential_surfaces/Concrete033_2K_Color.jpg")
 const PLASTER=preload("res://assets/fieldwork/rain_limewash.png")
 const ZINC=preload("res://assets/fieldwork/old_zinc.png")
@@ -24,6 +25,8 @@ const Z=-Path.STOP
 const ORANGE=Color("ffb859")
 
 func surface(finish: int) -> StandardMaterial3D:
+	if finish==DEPTH_TAG:
+		return enamel_print(preload("res://assets/fieldwork/half_landing/depth_07.png"),.46)
 	if finish==LIT:
 		var lit=StandardMaterial3D.new()
 		lit.vertex_color_use_as_albedo=true
@@ -40,78 +43,56 @@ func surface(finish: int) -> StandardMaterial3D:
 		m.roughness=.81 if finish==WALL else .49 if finish==METAL else .23
 	return m
 
-func flight():
-	var banister=Color("622819")
-	var tile=Color("63746c")
-	var slope=Basis(Vector3.RIGHT,atan2(H,Path.RUN))
-	var pitch=Vector3(0,H,-Path.RUN)
-	box(Vector3(1.29,H*1.22,-L*.5),Vector3(.16,6.24,L),BONE,WALL)
-	box(Vector3(-1.54,H*1.22,-L*.5),Vector3(.14,6.24,L),ASH,WALL)
-	box(pitch*.5+Vector3.UP*3.15,Vector3(3.,.19,pitch.length()+.07),Color("887c70"),WALL,slope)
-	box(Vector3(0,H+3.15,-(L+Path.RUN)*.5),Vector3(3.,.19,L-Path.RUN+.063),Color("887c70"),WALL)
-	for i in 8:
-		var top=Vector3(0,(i+1)*Path.RISE,-(i+.5)*STEP)
-		box(top+Vector3.DOWN*.15,Vector3(2.48,.26,STEP),tile.darkened(.02*(i%2)),WET)
-		box(top,Vector3(2.48,.052,STEP+.024),Color("ad9d81"),WOOD)
-		box(top+Vector3(0,.022,.12),Vector3(2.48,.017,.044),BRASS,METAL)
-		for s in [-1,1]:
-			box(top+Vector3(s*.82,.032,.12),Vector3(.157,.013,.024),Color("799b87"),LIT)
-		box(top+Vector3(1.186,.43,0),Vector3(.05,.98,STEP),JADE,WET)
-		box(top+Vector3(1.14,.068,0),Vector3(.093,.15,STEP),ASH,WOOD)
-		var pin=top+Vector3(-.97,0,.023)
-		rod(pin,pin+Vector3.UP*.92,.018,STEEL)
-		for offset in [.085,.71]:
-			box(pin+Vector3.UP*offset,Vector3(.069,.041,.069),BRASS,METAL)
-	box(Vector3(0,H-.076,-Path.RUN-.68),Vector3(2.48,.19,1.36),BONE,WET)
-	for i in 3:
-		box(Vector3(0,H+.021,-Path.RUN-i*.455),Vector3(2.48,.002,.016),ASH)
-	for x in [-.97,1.05]:
-		var start=Vector3(x,1.04,0.)
-		rod(start,start+pitch,.044,banister,WOOD)
-		rod(start+pitch,start+Vector3(0,H,-L),.044,banister,WOOD)
-		for i in 2:
-			var pin=Vector3(x,H,-Path.RUN-.14-i*.79)
-			if x<0.: rod(pin,pin+Vector3.UP*1.04,.033,STEEL)
-			else: rod(pin+Vector3.UP*1.03,pin+Vector3(.18,.88,0.),.017,STEEL)
-	# A barred window and an apartment door with a mail slot at each landing.
-	var door=Vector3(1.16,H+1.136,-Path.RUN-.68)
-	box(door,Vector3(.12,2.28,1.28),Color("453124"),WOOD)
-	box(door-Vector3.RIGHT*.072,Vector3(.045,2.18,1.1),Color("455453"),GLAZE)
-	for i in 5:
-		box(door+Vector3(-.104,-.86+i*.127,0.),Vector3(.038,.062,.67),SOOT)
-	for s in [-1,1]:
-		box(door+Vector3(-.104,.37,s*.212),Vector3(.026,1.07,.38),JADE,METAL)
-		box(door+Vector3(-.122,.37,s*.212),Vector3(.022,.98,.305),ASH)
-	box(door+Vector3(-.13,.4,0),Vector3(.046,.16,.36),BRASS,METAL)
-	box(door+Vector3(-.13,-.22,0),Vector3(.038,.069,.33),SOOT)
-	rod(door+Vector3(-.101,-.18,.476),door+Vector3(-.195,-.18,.476),.049,BRASS)
-	var window=Vector3(-1.42,H+.89,-Path.RUN-.2)
-	box(window,Vector3(.13,2.72,1.83),Color("487c7e"),LIT)
-	for j in 6:
-		box(window+Vector3(.109,0,(j-2.5)*.341),Vector3(.13,2.73,.038),SOOT)
-	for y in [-1.34,-.75,.69,1.36]:
-		box(window+Vector3(.109,y,0),Vector3(.134,.061,1.84),ASH)
-	# Two suspension rods and a bright enamel floor number. The letters
-	# are real, front-facing type rather than a HUD waypoint.
-	for side in [-1,1]:
-		rod(Vector3(side*.38,H+2.51,-3.18),Vector3(side*.38,H+3.15,-3.18),.013,ASH)
-	box(Vector3(0,H+2.458,-3.18),Vector3(1.22,.46,.093),Color("453526"),WOOD)
-	box(Vector3(0,H+2.458,-3.124),Vector3(1.16,.4,.03),Color("243c34"),GLAZE)
-	# Seven scratches on the back can only be seen looking downstairs.
-	for i in 7:
-		var x=(i-3)*.093+(.059 if i>4 else 0.)
-		box(Vector3(x,H+2.46,-3.229),Vector3(.012,.19+.032*sin(i*9.),.009),BONE,PAINT,Basis(Vector3.BACK,.04*i-.21))
-	box(Vector3(0,H+2.735,-3.061),Vector3(1.23,.052,.1),Color("ffdea1"),LIT)
-	for x in [-.61,.61]:
-		box(Vector3(x,H+2.854,-2.49),Vector3(.14,.12,.74),STEEL,METAL)
-		box(Vector3(x,H+2.784,-2.49),Vector3(.088,.037,.663),ICE,LIT)
+# Baked front faces share the same mesh as their fittings. +Z faces the
+# reader; the reverse of a hanging sign is separate, never mirrored text.
+func transfer(at: Vector3,size: Vector2,finish: int):
+	use(finish)
+	var first=count
+	for uv in [Vector2(0,1),Vector2.ZERO,Vector2.RIGHT,Vector2.ONE]:
+		tool.set_uv(uv)
+		point(at+Vector3((uv.x-.5)*size.x,(.5-uv.y)*size.y,0.),Vector3.BACK,Color.WHITE)
+	tri(first,first+1,first+2)
+	tri(first,first+2,first+3)
+
+static func enamel_print(image: Texture2D,glow: float) -> StandardMaterial3D:
+	var mat=StandardMaterial3D.new()
+	mat.albedo_texture=image
+	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.texture_repeat=false
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold=.5
+	mat.roughness=.53
+	mat.metallic_specular=.19
+	mat.emission_enabled=true
+	mat.emission_texture=image
+	mat.emission=Color.WHITE
+	mat.emission_energy_multiplier=glow
+	return mat
+
 func slippers():
+	# Shared with the fourth tread at home. The open heel and the piping
+	# across the instep make the turn legible even in silhouette.
 	for s in [-1,1]:
-		var toe=Vector3(s*.096,0.,s*.053)
-		soft(toe,Vector3(.147,.047,.312),.069,Color("661910"))
-		soft(toe+Vector3.UP*.026,Vector3(.12,.022,.279),.052,Color("301a15"))
-		soft(toe+Vector3(0,.052,.059),Vector3(.145,.084,.158),.06,CORD,CLOTH)
-		box(toe+Vector3(0,.079,.004),Vector3(.145,.024,.03),Color("f9bd93"),CLOTH)
+		pose=Transform3D(Basis(Vector3.UP,s*.062),Vector3(s*.096,0.,s*.053))
+		soft(Vector3(0,-.006,0),Vector3(.147,.035,.312),.069,Color("731d14"))
+		soft(Vector3(0,.011,0),Vector3(.144,.012,.307),.068,Color("c34427"))
+		soft(Vector3(0,.017,0),Vector3(.124,.009,.286),.061,Color("562022"),CLOTH)
+		var binding=PackedVector3Array()
+		use(CLOTH)
+		for j in 8:
+			var a=j*PI/16.
+			for k in 13:
+				var b=(12-k)*PI/12.
+				var normal=Vector3(cos(b)*cos(a),sin(b)*cos(a),sin(a))
+				var p=Vector3(.072*normal.x,.012+.098*normal.y,-.008+.158*normal.z)
+				point(p,normal,Color("e33721").darkened(.18*absf(normal.x)))
+				if j==0: binding.append(p)
+			if j>0: join(count-26,13,false)
+		var toe=count
+		point(Vector3(0,.012,.15),Vector3.BACK,Color("e33721"))
+		for k in 12: tri(toe-13+k,toe-12+k,toe)
+		sweep(binding,.006,Color("f2b579"),CLOTH)
+	pose=Transform3D.IDENTITY
 
 func shaft():
 	var span=Path.SHAFT
@@ -144,8 +125,10 @@ func shaft():
 		var wrap=Vector3(-.2+.014*k,0,-.64)
 		rod(wrap,wrap+Vector3.RIGHT*.015,.037,CORD,CLOTH)
 	sweep(PackedVector3Array([Vector3(-.14,0,-.607),Vector3(-.1,-.093,-.59),Vector3(-.18,-.184,-.617),Vector3(-.14,-.267,-.601)]),.011,CORD,CLOTH)
-	box(Vector3(.056,-.14,-.847),Vector3(.37,.199,.069),Color("ad531c"),METAL)
-	box(Vector3(.056,-.14,-.807),Vector3(.338,.171,.014),Color("baa16a"),LIT)
+	for x in [-.087,.199]:
+		rod(Vector3(x,-.14,-1.08),Vector3(x,-.14,-.816),.021,STEEL)
+	soft(Vector3(.056,-.14,-.818),Vector3(.344,.032,.145),.031,RUST,METAL,Basis(Vector3.RIGHT,PI*.5))
+	transfer(Vector3(.056,-.14,-.799),Vector2(.36,.18),DEPTH_TAG)
 	# The front wall is less than a metre away; every clamp casts a rim.
 	for x in [-.292,.292]:
 		box(Vector3(x,1.04,-.933),Vector3(.124,.565,.12),ASH,METAL)

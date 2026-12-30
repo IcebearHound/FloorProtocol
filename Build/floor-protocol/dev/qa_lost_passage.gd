@@ -556,6 +556,13 @@ func run():
 		await backstreet()
 		await render(Path.STAIR,[
 			["first",1.,0.,.31,0.,0.,-1.],["stairs",7.61,0.,.31,0.,0.,-1.],
+			# Same sightline on successive flights: the instep must trade
+			# places with the heel, while 107 and the doormat stay put.
+			["shoes_up",1.83,-.49,-.76,.15,0.,-1.],
+			["shoes_down",Path.FLIGHT+1.83,-.49,-.76,.15,0.,-1.],
+			["door_107",Path.FLIGHT+2.54,-1.25,-.26,-.17,0.,-1.],
+			["rain_window",Path.FLIGHT+2.46,PI*.5,-.18,.3,0.,-1.],
+			["seven_marks",2.*Path.FLIGHT+1.68,PI,-.18,0.,0.,-1.],
 			["late",13.1,0.,.31,0.,0.,-1.],["back",12.1,PI,-.4,0.,.62,-1.]],folder)
 		await render(Path.ROAD,ROAD_SHOTS,folder)
 		await render(Path.LADDER,[
