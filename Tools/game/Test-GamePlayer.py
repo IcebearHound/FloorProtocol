@@ -82,7 +82,8 @@ CASES = {**dict.fromkeys(CLOSE_CASES, 'quality_close'), 'cancel': 'loading_cance
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
          'lost': 'lost_street', 'lostrelay': 'lost_relay', 'guest': 'guest_negative',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
-         'cabin': 'ride_cabin',
+         'cabin': 'ride_cabin', 'roadcars': 'road_cars', 'carcrew': 'car_relay',
+         'carpaint': 'paint_shop', 'carframes': 'car_performance',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
          'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
@@ -296,9 +297,13 @@ def arguments(options, log, side):
         args += ['--episode=' + options.episode]
     if options.case == 'guest':
         args += ['--extra-tour']
-    if options.captures and options.case in ('rides', 'riders', 'cabin', 'rail'):
+    if options.case == 'roadcars':
+        args += ['--all', '--full', '--pump']
+    if options.case == 'carframes':
+        args += ['--north']
+    if options.captures and options.case in ('rides', 'riders', 'cabin', 'rail', 'roadcars', 'carpaint', 'carframes'):
         args += ['--photos']
-    if options.case == 'cabin' and options.full_fleet:
+    if options.case in ('cabin', 'roadcars') and options.full_fleet:
         args += ['--full-fleet']
     return args
 
@@ -762,7 +767,7 @@ def main():
     parser.add_argument('--checkpoints', default='', help='Comma separated route stops for subsequent tests')
     parser.add_argument('--output', type=Path, help='New folder for results and follow-up test saves; default: discard')
     parser.add_argument('--captures', action='store_true', help='Keep captures in --output for visual review')
-    parser.add_argument('--full-fleet', action='store_true', help='Require every catalogued car in the cabin pass, including licensed models')
+    parser.add_argument('--full-fleet', action='store_true', help='Require every catalogued car for cabin or roadcars, including licensed models')
     options = parser.parse_args()
     if os.name != 'nt':
         parser.error('Windows player required')
@@ -807,8 +812,8 @@ def main():
         parser.error('--memory requires --output')
     if options.captures and not options.output:
         parser.error('Select a new --output directory for captured frames')
-    if options.full_fleet and options.case != 'cabin':
-        parser.error('--full-fleet requires --case cabin')
+    if options.full_fleet and options.case not in ('cabin', 'roadcars'):
+        parser.error('--full-fleet requires --case cabin or roadcars')
     if options.save:
         options.save = options.save.resolve(strict=True)
     if not options.save and (options.case in SAVE_CASES or options.resume):
@@ -832,7 +837,8 @@ def main():
         parser.error('Set --resume to the actual start event')
     options.resume = options.resume or {'doors': 'D1-03', 'false': 'D5-05', 'source': 'D5-05'}.get(options.case, '')
     options.end = options.end or {'doors': 'D1-04', 'false': 'D5-06', 'danger': 'D1-03', 'source': 'D5-06',
-                                  'rail': 'D1-01', 'rides': 'D1-01', 'cabin': 'D1-01'}.get(options.case, 'facility')
+                                  'rail': 'D1-01', 'rides': 'D1-01', 'cabin': 'D1-01', 'roadcars': 'D1-01',
+                                  'carpaint': 'D1-01', 'carframes': 'D1-01'}.get(options.case, 'facility')
     options.project = options.project.resolve(strict=True)
     options.player = options.player.resolve(strict=True)
     if options.output:
