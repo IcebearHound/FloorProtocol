@@ -4,14 +4,74 @@ extends Container
 const Ink=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const Keycap=preload("res://scripts/field_key.gd")
-const ICE=Color("a7e1d7")
-const AMBER=Color("ffc185")
-const DARK=Color("101a1e")
-const GAP=6
+const Desk=preload("res://scripts/campaign/camera_desk.gd")
+const Glass=Desk.Glass
+const Marks=preload("res://scripts/campaign/wayfinding.gd")
+const Art=preload("res://scripts/campaign/drone_art.gd")
+const ICE=Desk.LIVE
+const AMBER=Desk.HISTORY
+const DARK=Desk.WELL
+const GAP=8
 const PITCH=58
 var feed: TextureRect
 var reserve=[]
-var socket=StyleBoxFlat.new()
+
+# Use the same field bindings, focus and callbacks as the other devices.
+# Only the presentation belongs to the remote. A lit lamp / siren is feedback
+# from the robot, never an optimistic toggle on the local button.
+class Command extends Keycap:
+	var action_id: String
+	var active=false:
+		set(value):
+			if active==value: return
+			active=value
+			queue_redraw()
+
+	func symbol() -> Texture2D:
+		match action_id:
+			"connect": return Desk.Symbols.glyph("live")
+			"jump": return Art.icon("launch")
+			"alarm": return Marks.icon("alarm")
+			"release": return Desk.Symbols.glyph("lens")
+			"handoff": return Marks.icon("cctv")
+			"inspect":
+				match caption:
+					"装载电池": return Art.icon("cell")
+					"手动接管": return Art.icon("manual")
+					"沿线行驶": return Marks.icon("route")
+					"自动回充","直接回充": return Art.icon("dock")
+		return Marks.icon("tools")
+
+	func _draw():
+		var primary=action_id in ["connect","inspect","handoff"]
+		var accent=AMBER if action_id in ["handoff","alarm"] else ICE
+		var bg=accent if primary else Glass.LIFTED
+		if active: bg=Color("603c20") if action_id=="alarm" else Color("174b55")
+		if is_pressed(): bg=bg.darkened(.18)
+		elif is_hovered() or has_focus(): bg=bg.lightened(.13)
+		var box=Rect2(0,3,size.x,size.y-6)
+		draw_style_box(Glass.plate(bg,10),box)
+		if has_focus(): draw_style_box(Glass.style("focus"),box.grow(2))
+		var fg=DARK if primary else accent if active else Glass.INK
+		var at=Vector2(19,size.y*.5)
+		if action_id=="lamp":
+			lamp(self,at,fg,active)
+		else:
+			draw_texture_rect(symbol(),Rect2(at-Vector2(11,11),Vector2(22,22)),false,fg)
+		draw_string(Ink.BODY,Vector2(36,at.y+7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,fg)
+		var k=Rect2(size.x-key_width()-2,at.y-14,key_width()-6,28)
+		draw_style_box(Glass.plate(Color(DARK,.18 if primary else .60),6),k)
+		if Pad.active and Pad.cursor:
+			if is_hovered() or has_focus(): Pad.glyph(self,k,"A",fg)
+			else: draw_circle(k.get_center(),3,fg)
+		elif not Pad.draw(self,k,legend,fg):
+			Pad.mark(self,k.get_center(),22,legend,fg)
+
+	static func lamp(canvas: CanvasItem,at: Vector2,tint: Color,on: bool):
+		canvas.draw_arc(at+Vector2(1,0),8,-PI*.5,PI*.5,18,tint,2,true)
+		canvas.draw_line(at+Vector2(1,-8),at+Vector2(1,8),tint,2,true)
+		for i in [-5,0,5]:
+			canvas.draw_line(at+Vector2(-10,i+(0 if on else 3)),at+Vector2(-3,i),tint,1.8,true)
 
 class Steering extends Control:
 	var motion=Vector3.ZERO
@@ -52,16 +112,10 @@ class Steering extends Control:
 		queue_redraw()
 
 	func cap(at: Vector2,key: String,down: bool,direction=0):
-		var color=ICE if direction==0 else AMBER
+		var color=ICE if direction==0 else Desk.COLD
 		var rect=Rect2(at-Vector2(12,11),Vector2(24,22)) if not direction else Rect2(at-Vector2(14,14),Vector2(28,28))
-		if not down:
-			draw_rect(Rect2(rect.position+Vector2.DOWN*2,rect.size),Color("060b0e"))
-			draw_rect(rect,Color("233338"))
-			draw_rect(rect,Color("6c807e"),false,1.)
-		else:
-			rect.position.y+=1; at.y+=1
-			draw_rect(rect,color)
-		var ink=DARK if down else Ink.INK
+		draw_style_box(Glass.plate(color if down else Glass.LIFTED,5),rect)
+		var ink=DARK if down else Glass.INK
 		if direction:
 			var tip=at+Vector2(7*direction,0)
 			draw_line(at-Vector2(7*direction,0),tip,ink,2,true)
@@ -78,7 +132,7 @@ class Steering extends Control:
 			var radial=Vector2.from_angle(i*TAU/12.)
 			draw_line(centre+radial*20,centre+radial*24,Color(color,.72 if i%3==0 else .27),1.6,true)
 		var knob=centre+value.limit_length()*9.
-		draw_circle(knob,15,Color("213536"),true,-1.,true)
+		draw_circle(knob,15,Glass.LIFTED,true,-1.,true)
 		Pad.glyph(self,Rect2(knob-Vector2.ONE*16,Vector2.ONE*32),tag,color if live else Ink.INK,live)
 
 	func _draw():
@@ -86,7 +140,7 @@ class Steering extends Control:
 		var stride=Vector2(motion.x,motion.y)
 		if pad:
 			stick(Vector2(45,y),stride,"LS",ICE)
-			stick(Vector2(188,y),Vector2(-motion.z,0),"RS",AMBER)
+			stick(Vector2(188,y),Vector2(-motion.z,0),"RS",Desk.COLD)
 		else:
 			cap(Vector2(45,y-13),"W",motion.y<0)
 			cap(Vector2(18,y+12),"A",motion.x<0)
@@ -94,9 +148,9 @@ class Steering extends Control:
 			cap(Vector2(72,y+12),"D",motion.x>0)
 			cap(Vector2(171,y),"",motion.z>0,-1)
 			cap(Vector2(205,y),"",motion.z<0,1)
-		draw_line(Vector2(143,y-18),Vector2(143,y+18),Color(ICE,.21),1.)
-		for item in [[94,travel,ICE,stride.length()],[228,yaw,AMBER,absf(motion.z)]]:
-			var ink=item[2] if item[3]>0 else Ink.INK
+		draw_line(Vector2(143,y-18),Vector2(143,y+18),Glass.RULE,1.)
+		for item in [[94,travel,ICE,stride.length()],[228,yaw,Desk.COLD,absf(motion.z)]]:
+			var ink=item[2] if item[3]>0 else Glass.INK
 			draw_string(Ink.BODY,Vector2(item[0],y+5),item[1],HORIZONTAL_ALIGNMENT_CENTER,40,18,ink)
 			for i in 5:
 				var tone=Color(ink,1. if i<item[3]*5 else .23)
@@ -105,10 +159,6 @@ class Steering extends Control:
 func _init():
 	name="PilotRail"
 	mouse_filter=MOUSE_FILTER_IGNORE; focus_mode=FOCUS_NONE
-	socket.bg_color=Color("1b272a")
-	socket.border_color=Color("364446")
-	socket.set_border_width_all(1)
-	socket.set_corner_radius_all(5)
 
 # Plan for the widest real command at each position, not just the idle
 # caption. In particular, a 3 s siren or a new E action cannot shift video.
@@ -122,8 +172,11 @@ func prepare(video: TextureRect,keys: Dictionary,axes: Steering):
 		reserve.append(ceilf(Ink.BODY.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+button.key_width()+40)
 	for item in get_children():
 		if item is CheckBox:
-			reserve.append(item.get_combined_minimum_size().x)
 			item.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			item.add_theme_font_override("font",Ink.BODY)
+			item.add_theme_font_size_override("font_size",16)
+			item.add_theme_color_override("font_color",Glass.MUTED)
+			reserve.append(item.get_combined_minimum_size().x)
 	queue_sort()
 
 # Each entry is the exclusive end index and occupied width of a line.
@@ -159,19 +212,20 @@ func _notification(what: int):
 	var y=roundf((height-PITCH*lines.size())*.5)+2
 	var i=0
 	for row in lines:
-		var x=roundf((size.x-row[1])*.5)
+		# Keep movement on the left and the spectator switch / camera
+		# preference on the right. Only wrap tightly when space runs out.
+		var driving=lines.size()==1 and controls[0] is Steering
+		var x=12. if driving else roundf((size.x-row[1])*.5)
+		var space=(size.x-24.-row[1]) if driving else 0.
+		var gutter=minf(25.,space*.5)
 		while i<row[0]:
+			if driving and i==1: x+=gutter
+			if driving and controls[i] is Command and controls[i].action_id=="release": x+=space-gutter
 			fit_child_in_rect(controls[i],Rect2(x,y,widths[i],54))
 			x+=widths[i]+GAP; i+=1
 		y+=PITCH
 	queue_redraw()
 
 func _draw():
-	draw_rect(Rect2(Vector2.ZERO,size),Color("101a1c"))
-	draw_line(Vector2(0,1),Vector2(size.x,1),Color("53645e"),1.)
-	draw_line(Vector2(0,size.y-2),Vector2(size.x,size.y-2),Color("060b0d"),2.)
-	for item in get_children():
-		if not item.visible or not item is Keycap: continue
-		var r=item.get_rect().grow_individual(0,-2,0,-2)
-		draw_style_box(socket,r)
-		draw_rect(Rect2(r.get_center().x-10,r.position.y,20,2),Color(item.ink,.71))
+	draw_rect(Rect2(Vector2.ZERO,size),Glass.BACKGROUND)
+	draw_line(Vector2(0,0),Vector2(size.x,0),Glass.RULE,1.)

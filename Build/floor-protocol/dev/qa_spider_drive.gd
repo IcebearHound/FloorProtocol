@@ -27,7 +27,11 @@ class Course extends RefCounted:
 	func navigation():
 		if lift: return {"mode":"lift","title":"电池就位"}
 		if alarm: return {"mode":"test","title":"保持位置","elapsed":1.5,"duration":3.,"alarm":true}
-		return {"mode":"home","title":"返回充电座","auto":assist}
+		if home or follow:
+			var target=Vector3(0,0,-3)
+			return {"mode":"road","title":"北巷" if follow else "返回充电座","auto":assist,"night":follow,
+				"index":0,"target":target,"points":[target,Vector3(2,0,-3)]}
+		return {"mode":"home","title":"已停靠"}
 
 class Phone extends Node:
 	var game: Node
@@ -38,7 +42,8 @@ class Phone extends Node:
 	var preparation={"robot":Course.new()}
 	var state={"elapsed":12.}
 	var pointer={"focused":true}
-	var players={1:{"downed":false,"captured":false,"hidden":false,"lift_riding":false,"dev_flying":false,"dev_noclip":false,"death_until":0.,"position":Vector3.ZERO}}
+	var players={1:{"downed":false,"captured":false,"hidden":false,"lift_riding":false,"dev_flying":false,"dev_noclip":false,"death_until":0.,"position":Vector3.ZERO,"global_position":Vector3.ZERO}}
+	var roster={1:{"name":"小林"},2:{"name":"小许"}}
 	var public={"spiderbot":{"owned":true,"paired":true,"battery":78.,"lamp":true,"packed":false,"inputs":{"1":{}}},"five_day":{"event":"D4-02","done":{"power":true},"world":{"preparation":{},"lure":{}}}}
 	var active=true
 	var map_kind="home"
@@ -86,7 +91,7 @@ func refresh(command=Vector3.ZERO):
 	var available=bot.update_controls()
 	if not screen.dead:
 		var s=bot.state()
-		screen.steer(bot,s,phone.link and s.battery>0.,bot.connected(1))
+		screen.steer(bot,s,phone.link and not s.packed and s.battery>0.,bot.connected(1))
 	return available
 
 func press(code: Key,expected: String):
@@ -126,11 +131,18 @@ func layout(width: int,still=""):
 			if box.intersects(other): fits=false
 		used.append(box)
 	check(fits and screen.feed.get_rect().end.y==rail.position.y,"inside "+str(width)+" height "+str(rail.size.y))
+	var frame=screen.image_bounds(screen.feed.size)
+	check(screen.feed.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and frame.get_center().is_equal_approx(screen.feed.size*.5) and is_equal_approx(frame.size.aspect(),960./448.),"optical aspect "+str(width))
+	check(Rect2(Vector2.ZERO,screen.feed.size).encloses(screen.detail.get_rect()),"view switch inside "+str(width))
 	if width==1296: check(rail.size.y==68 and screen.feed.size.y==598,"original 598 px feed")
 	if not still.is_empty() and not path.is_empty() and DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
-		var image=root.get_texture().get_image().get_region(Rect2i(rail.get_global_rect()))
-		check(image.save_png(path.path_join("pilot-"+still+".png"))==OK,still)
+		var image=root.get_texture().get_image()
+		var controls=image.get_region(Rect2i(rail.get_global_rect()))
+		check(controls.save_png(path.path_join("pilot-"+still+".png"))==OK,still)
+		if width==1296:
+			var panel=image.get_region(Rect2i(screen.get_global_rect()))
+			check(panel.save_png(path.path_join("console-"+still+".png"))==OK,"console "+still)
 	return rail.size.y
 
 func test():
@@ -153,8 +165,13 @@ func test():
 	refresh()
 	var drive=screen.legends
 	check(drive.visible and not drive.pad and drive.mouse_filter==Control.MOUSE_FILTER_IGNORE and drive.focus_mode==Control.FOCUS_NONE,"display cannot receive mouse or focus")
+	check(screen.status.text=="手动操控" and screen.buttons.lamp.active,"remote reports the current lamp state")
 	if DisplayServer.get_name()=="headless":
 		await layout(1296)
+		await click_ui(screen.detail)
+		check(screen.minimal and screen.nav.mode=="lift" and screen.buttons.inspect.visible and phone.calls.is_empty(),"compact view keeps task and does not send commands")
+		await click_ui(screen.detail)
+		check(not screen.minimal,"restore full instruments")
 		await click_ui(screen.buttons.inspect)
 		check(phone.calls==["inspect"],"click passes through the rail to the real key")
 		var option=screen.strip.get_node("ReducedRobotRoll")
@@ -174,6 +191,7 @@ func test():
 	course.lift=false; course.home=true; course.assist=true
 	bot.input_vector=Vector3.RIGHT
 	refresh()
+	check(screen.status.text=="自动回充","assisted return is not manual drive")
 	check(drive.motion==Vector3.ZERO and screen.buttons.inspect.caption=="手动接管","assist and crew motion are not local input")
 	Caps.active=true; Axes.active=true
 	Axes.stride=Vector2(.4,-.6); Axes.turn=.7
@@ -184,8 +202,32 @@ func test():
 	check(drive.yaw=="左转","RS reverse")
 	course.home=false; course.assist=false; course.alarm=true
 	f.world.preparation.bot_alarm=true
+	s.battery=9.2; s.speed=1.25; s.lamp=false
+	phone.players[1].position=Vector3(55,0,0)
+	phone.players[1].global_position=phone.players[1].position
+	s.inputs["1"]={"motion":[0,0,0],"action":""}
+	s.inputs["2"]={"motion":[0,-1,0],"action":""}
+	phone.players[2]={}
 	refresh(Axes.pilot())
+	check(screen.status.text=="协同操控" and screen.team.visible and "小许：前进" in screen.team.text,"crew commands and local axes stay separate")
+	check(screen.speed==1.25 and screen.separation==55 and screen.charge==10 and not screen.buttons.lamp.active,"actual telemetry, not the input vector")
+	check(screen.buttons.alarm.active and screen.alerts.size()==3,"alarm, near limit and critical battery coexist")
 	await layout(1296,"sticks")
+	var view_key=InputEventKey.new()
+	view_key.physical_keycode=KEY_V; view_key.pressed=true
+	phone.calls.clear()
+	bot.input(view_key)
+	view_key.echo=true; bot.input(view_key)
+	view_key.pressed=false; view_key.echo=false; bot.input(view_key)
+	check(screen.minimal and phone.calls.is_empty(),"V toggles once without dispatching robot input")
+	refresh()
+	check(not screen.team.visible and screen.alerts.size()==3 and screen.nav.mode=="test","compact view keeps warnings and timer")
+	await layout(1296,"compact")
+	screen.detail.pressed.emit()
+	phone.players.erase(2); s.inputs.erase("2")
+	phone.players[1].global_position=Vector3.ZERO; phone.players[1].position=Vector3.ZERO
+	s.battery=78.; s.speed=0.
+	refresh()
 	press(KEY_R,"alarm")
 	for w in heights:
 		var height=await layout(w)
@@ -196,6 +238,7 @@ func test():
 	phone.pointer.focused=true; Axes.clear(); Axes.active=false; Caps.active=false
 	s.inputs.clear()
 	refresh()
+	check(screen.status.text=="旁观模式" and screen.alerts.size()==1,"spectator sees the live siren without owning the controls")
 	check(not drive.visible and screen.buttons.connect.visible and not screen.buttons.jump.visible,"spectator")
 	press(KEY_SPACE,"connect")
 	s.inputs["1"]={}; refresh(Vector3.LEFT)
@@ -203,7 +246,10 @@ func test():
 	check(not drive.visible and drive.motion==Vector3.ZERO and not screen.buttons.alarm.visible,"offline")
 	phone.link=true; s.battery=0.; refresh()
 	check(not drive.visible and not screen.buttons.lamp.visible,"empty battery")
-	s.battery=70.; f.event="D4-04"; f.done={"clear":true,"bot":true}
+	check(not screen.live and not screen.detail.visible and screen.status.text=="机身电量耗尽","no stale video controls on flat battery")
+	s.battery=70.; s.packed=true; refresh()
+	check(not screen.live and screen.status.text=="机器狗已收起","packed is distinct from an empty battery")
+	s.packed=false; f.event="D4-04"; f.done={"clear":true,"bot":true}
 	f.world.lure.route_index=1; f.world.preparation.alarm_on=true
 	open()
 	refresh()
@@ -212,14 +258,14 @@ func test():
 	var handoff_heights={}
 	for w in [1296,1136,960,736,640]: handoff_heights[w]=await layout(w,"handoff-"+str(w))
 	press(KEY_E,"handoff")
-	f.done.handoff=true; course.follow=true
+	f.done.handoff=true; course.alarm=false; course.follow=true
 	refresh()
 	for w in handoff_heights:
 		var height=await layout(w)
 		check(height==handoff_heights[w],"same feed after relay "+str(w))
 	check(not screen.buttons.handoff.visible and screen.buttons.inspect.caption=="沿线行驶","follow after handoff")
 	course.assist=true; refresh()
-	check(screen.buttons.inspect.caption=="手动接管","cancel follow")
+	check(screen.status.text=="自动循迹" and screen.buttons.inspect.caption=="手动接管","cancel follow")
 	press(KEY_Q,"release")
 	s.destroyed=true
 	open(); refresh()

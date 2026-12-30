@@ -139,7 +139,11 @@ func team_text(s: Dictionary) -> String:
 	for id in c.game.players:
 		var entry=s.get("inputs",{}).get(str(id),{})
 		var who=str(c.game.roster.get(id,{}).get("name","队员"))
-		lines.append(who+"："+("未接入" if entry.is_empty() else motion_text(entry.motion)+( " · "+entry.action if not entry.action.is_empty() else "")))
+		var intent="未接入"
+		if not entry.is_empty():
+			intent="自动循迹" if entry.get("following",false) else "自动回充" if entry.get("returning",false) else motion_text(entry.motion)
+			if not entry.action.is_empty(): intent+=" · "+entry.action
+		lines.append(who+"："+intent)
 	return "\n".join(lines)
 func commit(id: int,response: String,save: bool=true):
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.sync_state()
@@ -322,6 +326,9 @@ func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not is_instance_valid(console) or c.paused or c.failure: return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
 	if key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_LEFT,KEY_RIGHT]: return true
+	if key==KEY_V and not console.dead and console.live:
+		if event.pressed and not event.echo: console.toggle_detail()
+		return true
 	if key not in [KEY_E,KEY_F,KEY_SPACE,KEY_Q,KEY_R]: return false
 	if not event.pressed or event.echo: return true
 	if console.dead:
@@ -341,9 +348,25 @@ func page(phone):
 		load("res://scripts/campaign/horror_presentation.gd").camera_fx(viewport,c.game.horror_fx)
 		camera=Camera3D.new(); camera.fov=85; camera.near=.025; camera.far=140; camera.cull_mask=5; camera.environment=c.device_optical_environment(); viewport.add_child(camera)
 	console=preload("res://scripts/campaign/spider_console.gd").new()
+	c.panel_body.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	c.panel_body.add_child(console)
 	console.build(self)
 	update_controls()
+
+# Relay maintenance and the story course use the same camera-space target.
+# Relay nodes are in building space; the chassis and route use map space.
+func inspection_route(s: Dictionary,docked: bool) -> Dictionary:
+	if s.paid: return {}
+	for key in Rules.RELAYS:
+		if key in s.checked: continue
+		var relay=relay_node(key)
+		if not is_instance_valid(relay): return {}
+		var target=c.map.to_local(relay.global_position)
+		return {"mode":"road","title":"窗边继电器" if key=="duct_relay" else "室外继电器",
+			"target":target,"points":[target],"index":0,"checked":s.checked.size()}
+	if docked: return {"mode":"home","title":"检修完成","report":true}
+	var base=dock()
+	return {"mode":"road","title":"返回充电座","target":base,"points":[base],"index":0,"checked":s.checked.size()}
 
 func update_controls() -> Dictionary:
 	var available={}
@@ -395,13 +418,18 @@ func update_controls() -> Dictionary:
 		if not title.is_empty() and title!=button.caption: button.rename_verb(title)
 	return available
 
-func update_dock_lights(s: Dictionary):
+# The phone and the physical dock share one contact reading.
+func dock_contact(s: Dictionary) -> bool:
+	if not s.get("owned",true) or s.get("destroyed",false) or s.packed or s.speed>=.1: return false
+	var at=dock()
+	var grounded=actor.grounded() if c.game.authority else absf(actor.position.y-at.y)<.08
+	return grounded and actor.position.distance_to(at)<.7
+
+func update_dock_lights(s: Dictionary,docked: bool):
 	for house in dock_visuals:
 		var visual=dock_visuals[house]
 		if not is_instance_valid(visual): continue
-		var at=dock(house)
-		var grounded=actor.grounded() if c.game.authority else absf(actor.position.y-at.y)<.08
-		var charging=s.get("owned",true) and not s.get("destroyed",false) and not s.packed and home()==house and grounded and actor.position.distance_to(at)<.7 and s.speed<.1
+		var charging=home()==house and docked
 		var display="charged" if charging and s.battery>=99.99 else "charging" if charging else "standby"
 		load("res://scripts/campaign/spiderbot_dock.gd").set_status(visual,display)
 
@@ -423,7 +451,8 @@ func tick(delta: float):
 				sent_motion=vector; send_clock=.08
 				if c.game.authority: submit(local,vector)
 				else: c._spider_drive.rpc_id(1,vector)
-	update_dock_lights(s)
+	var docked=dock_contact(s)
+	update_dock_lights(s,docked)
 	if s.get("destroyed",false) and c.five_day.enabled():
 		c.five_day.lure.loss.wreck_tick(delta,s); return
 	if not s.get("owned",true):
@@ -486,13 +515,7 @@ func tick(delta: float):
 			if c.five_day.enabled() and c.public.five_day.event=="D4-02": optics=Basis(Vector3.RIGHT,-.12)
 			camera.global_transform=actor.global_transform*Transform3D(optics,Vector3(0,.28,-.245))
 		if viewing() and is_instance_valid(console) and not console.dead:
-			console.steer(self,s,online,connected(local))
-			if online and not s.paid and not c.five_day.enabled():
-				var next="duct_relay" if "duct_relay" not in s.checked else "landing_relay" if "landing_relay" not in s.checked else ""
-				var at=relay_node(next).global_position if not next.is_empty() and relay_node(next) else c.ORIGIN+dock()
-				var vector=at-actor.global_position; vector.y=0; var bearing=Vector3.FORWARD.rotated(Vector3.UP,actor.rotation.y).signed_angle_to(vector.normalized(),Vector3.UP)
-				var arrow="↑" if absf(bearing)<.5 else "↓" if absf(bearing)>2.5 else "←" if bearing>0 else "→"
-				console.route.text="%s %s · %s m"%[arrow,"返回充电座" if next.is_empty() else "继电器",roundi(vector.length())]
+			console.steer(self,s,online,connected(local),docked)
 	for house in c.Layout.HOUSES if c.Layout.active(c) else ["HouseA"]:
 		for key in Rules.RELAYS:
 			var relay=relay_node(key,house)
