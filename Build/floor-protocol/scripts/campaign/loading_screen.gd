@@ -28,6 +28,15 @@ var plate
 var caption: Label
 var progress: ProgressBar
 var prepared_map: Node3D
+# Only a foreground source entry can own this pass. It builds the real,
+# disabled tree while the story compiler and the single media reader run.
+class SourcePass:
+	var base=0.
+	var pieces=0.
+	var complete=false
+	var done=false
+
+var source_pass: SourcePass
 var prepared_path=""
 var startup_complete=false
 var facility_slice=""
@@ -559,6 +568,7 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 	var job=common
 	var pending=""
 	var checked_index=false
+	var profile="--profile-loading" in OS.get_cmdline_user_args()
 	var queued_geometry=false
 	var queued_scenery=false
 	var queue_rooms=not game.facility_ready and (common!=null or not preloading)
@@ -567,6 +577,9 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 	if not preloading and plate.destination=="intake": scale_end=48.
 	if not preloading and plate.destination=="facility": scale_end=62.
 	while ticket==generation:
+		var loop_ms=Time.get_ticks_msec() if profile else 0
+		var street=pending_requests.get(PACKAGE) if profile else null
+		var before=street.progress() if street is StreetRead else -1.
 		if job==null or job.collect(resources):
 			if job!=null and job!=common: break
 			# After the common types are joined it is safe to inspect the
@@ -576,16 +589,16 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 				var models=[]
 				early_torch=queue_cast(models)
 				imports=models+imports
-			if common!=null and "--profile-loading" in OS.get_cmdline_user_args():
+			if common!=null and profile:
 				print("ENTRY_OVERLAP index=",resources.has(startup_package_path)," queued=",imports.size()," pending=",pending)
 			job=ScriptBatch.new()
-			if job.start(scripts,"--profile-loading" in OS.get_cmdline_user_args())!=OK:
+			if job.start(scripts,profile)!=OK:
 				finish(false); game.hud.notify("无法读取故事内容，请重新进入。",8); return false
 			script_job=job
 		# A late settings/exit click can arrive after both lanes started.
 		# Finish the current file, then yield until the desk releases them.
 		if preloading: job.set_paused(hold_background_read())
-		progress.value=maxf(progress.value,scale_end*job.count()/scripts.size())
+		read_progress(scale_end*job.count()/scripts.size())
 		if not pending.is_empty() and not read_in_progress(pending):
 			if not await read_resources([pending],ticket):
 				success=false; break
@@ -596,7 +609,7 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 			staging_parent()
 			submit_equipment(ticket)
 			early_torch=""
-			if "--profile-loading" in OS.get_cmdline_user_args(): print("ENTRY_EQUIPMENT stage=story")
+			if profile: print("ENTRY_EQUIPMENT stage=story")
 		if preloading and not checked_index and job.count()>0 and (Cache.checked or Cache.task>=0 and WorkerThreadPool.is_task_completed(Cache.task)):
 			checked_index=true
 			if await Cache.check(self,ticket):
@@ -610,6 +623,14 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 			imports.push_front(PLATFORM)
 			if ResourceLoader.exists(FLOOR): imports.push_front(FLOOR)
 			if not preloading and plate.destination=="facility": imports.append(DISPATCH)
+		# The source package owns every static piece and all attached scripts
+		# are in SHARED + NEIGHBORHOOD. Mount between requests, before the
+		# next cast import, never while a second scene is being registered.
+		if (queued_scenery and foreground_claimed and pending.is_empty() and not Cache.recording
+				and not source_pass and not is_instance_valid(prepared_map)):
+			source_pass=SourcePass.new()
+			source_pass.base=progress.value
+			start_source_pieces(ticket,source_pass)
 		if pending.is_empty() and not imports.is_empty() and not hold_background_read():
 			pending=imports.front()
 			if request_imports(imports,early_torch)!=OK:
@@ -641,7 +662,14 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 			# displace the shell, scenery or the original cast queue.
 			imports=source_scenery()+imports+layout_caches(true)
 			queued_scenery=true
+		# Relate the existing ENTRY_FRAME clock to source dependency reads,
+		# the packed shell and the polling loop without per-file logging.
+		var yield_ms=Time.get_ticks_msec() if profile else 0
 		await get_tree().process_frame
+		if before>=0. and ticket==generation and Time.get_ticks_msec()-loop_ms>=100:
+			var now=Time.get_ticks_msec()
+			print("ENTRY_STREET engine_ms=",now," poll_ms=",yield_ms-loop_ms," between_ms=",now-yield_ms,
+				" fraction=",before,"->",street.progress()," scripts=",job.count())
 	if ticket!=generation or not success:
 		job.cancel()
 		while not job.collect(resources): await get_tree().process_frame
@@ -683,7 +711,7 @@ func prepare_runtime(ticket: int,common: ScriptBatch=null) -> bool:
 	if ticket!=generation:return false
 	facility_runtime_only=facility_only
 	runtime_ready=true
-	progress.value=maxf(progress.value,scale_end)
+	read_progress(scale_end)
 	return ticket==generation
 
 # Like the motion libraries, these patterns have no save or map owner. A
@@ -1480,7 +1508,16 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 	while handset and not handset.done: await get_tree().process_frame
 	if ticket!=generation or not loaded: return false
 	if assemble_neighborhood:
-		discard_map()
+		if source_pass and path==SCENES[0] and startup_package_path.is_empty():
+			var staged=source_pass
+			caption.text="槐荫里 · 街道"
+			var join_us=Time.get_ticks_usec()
+			while ticket==generation and staged==source_pass and not staged.done: await get_tree().process_frame
+			if ticket!=generation or staged!=source_pass: return false
+			if "--profile-loading" in OS.get_cmdline_user_args(): print("ENTRY_SOURCE_JOIN wait_ms=",(Time.get_ticks_usec()-join_us)/1000.)
+			if not staged.complete or not is_instance_valid(prepared_map):
+				finish(false); game.hud.notify("街区场景不完整，请检查游戏文件。",8); return false
+		else: discard_map()
 		if path==SCENES[0]: await prepare_neighborhood(ticket)
 		else:
 			prepared_map=resources[path].instantiate(); prepared_map.position=game.campaign.ORIGIN
@@ -1530,6 +1567,14 @@ func asset_progress(index: int,count: int,portion: float):
 	var value=15.+portion*5. if index==0 else 20.+20.*(index-1+portion)/(count-1)
 	if not preloading and plate.destination=="intake": value=48.+34.*(index+portion)/count
 	if not preloading and plate.destination=="facility": value=62.+26.*(index+portion)/count
+	read_progress(value)
+
+# Keep the original 15 + 25 + 35 points for scripts, media and pieces.
+# Whichever lane finishes first contributes only its own completed work.
+func read_progress(value: float):
+	if source_pass:
+		source_pass.base=maxf(source_pass.base,value)
+		value=source_pass.base+source_pass.pieces
 	progress.value=maxf(progress.value,value)
 
 func finish_startup_media(job: ScriptBatch,files: Array,ticket: int) -> bool:
@@ -1698,6 +1743,30 @@ func prime_shadow_mode():
 	RenderingServer.free_rid(fixture)
 	shadow_mode_submitted=true
 
+func start_source_pieces(ticket: int,staged: SourcePass):
+	var package=resources[PACKAGE]
+	var trace=load("res://scripts/campaign/loading_trace.gd").new("assembly")
+	mount_shell(package,trace)
+	await get_tree().process_frame
+	while staged==source_pass and ticket==generation and hold_background_read(): await get_tree().process_frame
+	if ticket!=generation or staged!=source_pass: return
+	assembly_budget_start=Time.get_ticks_usec()
+	staged.complete=await assemble_pieces(package,ticket,0.,1.,null,staged)
+	staged.done=true
+	if ticket==generation and staged.complete: trace.mark("street_pieces")
+
+func mount_shell(package,trace):
+	prepared_map=package.shell.instantiate(); prepared_map.position=game.campaign.ORIGIN
+	# Select the layout's navigation before the shell enters the tree; its
+	# region must never publish the obsolete dispenser obstacles while loading.
+	if not prepared_map.get_meta("prepared_runtime_layout",false):
+		prepare_legacy_navigation(prepared_map)
+	trace.mark("shell/instantiate")
+	prepared_map.hide(); prepared_map.process_mode=Node.PROCESS_MODE_DISABLED
+	staging_parent().add_child(prepared_map)
+	if is_instance_valid(staging_view): prime_shadow_mode()
+	trace.mark("shell/attach")
+
 func prepare_neighborhood(ticket: int):
 	caption.text="槐荫里 · 街道"
 	var package=resources[PACKAGE if startup_package_path.is_empty() else startup_package_path]
@@ -1724,16 +1793,16 @@ func prepare_neighborhood(ticket: int):
 				if request_resources([path],0)!=OK:
 					finish(false); game.hud.notify("读取街区失败，请重新入住。",8); return
 				break
-	prepared_map=package.shell.instantiate(); prepared_map.position=game.campaign.ORIGIN
-	# Select the layout's navigation before the shell enters the tree; its
-	# region must never publish the obsolete dispenser obstacles while loading.
-	if not prepared_map.get_meta("prepared_runtime_layout",false):
-		prepare_legacy_navigation(prepared_map)
-	trace.mark("shell/instantiate")
-	prepared_map.hide(); prepared_map.process_mode=Node.PROCESS_MODE_DISABLED
-	staging_parent().add_child(prepared_map)
-	if is_instance_valid(staging_view): prime_shadow_mode()
-	trace.mark("shell/attach")
+	var staged=source_pass!=null
+	source_pass=null
+	if not staged: mount_shell(package,trace)
+	var clinic: ClinicRead
+	if (staged and not prepared_map.get_meta("prepared_runtime_layout",false)
+			and script_job==null and pending_requests.is_empty()):
+		var reader=ClinicRead.new()
+		if reader.begin(load("res://scripts/campaign/clinic_fit.gd"))==OK:
+			clinic=reader
+			script_job=reader
 	var probe: Node3D
 	if preloading and not Cache.recording and background_pipelines():
 		probe=prepare_player_avatar()
@@ -1784,14 +1853,14 @@ func prepare_neighborhood(ticket: int):
 			if page_index%3==0 or page_index==page_paths.size()-1:
 				queue_surfaces()
 		page_positions.clear()
-	else:
+	elif not staged:
 		assembly_budget_start=Time.get_ticks_usec()
 		if not await assemble_pieces(package,ticket,0.0,1.0): return
-	trace.mark("street_pieces")
+	if not staged: trace.mark("street_pieces")
 	load("res://scripts/campaign/campaign_space.gd").prepare(prepared_map)
-	await finish_neighborhood(ticket,trace)
+	await finish_neighborhood(ticket,trace,clinic)
 
-func assemble_pieces(package,ticket: int,portion: float,span: float,reader=null) -> bool:
+func assemble_pieces(package,ticket: int,portion: float,span: float,reader=null,staged: SourcePass=null) -> bool:
 	var native=reader!=null and not reader.mounted.is_empty()
 	var profile=reader==null and "--profile-loading" in OS.get_cmdline_user_args()
 	var before_native=incremental_scene.native_scenes; var before_nodes=incremental_scene.streamed_nodes
@@ -1804,23 +1873,40 @@ func assemble_pieces(package,ticket: int,portion: float,span: float,reader=null)
 		else:
 			var parent=prepared_map.get_node_or_null(package.parents[i])
 			if parent: piece=await incremental_scene.instantiate(package.pieces[i],parent,self,ticket)
-		if ticket!=generation: return false
+		if ticket!=generation or staged!=source_pass: return false
 		if not is_instance_valid(piece):
+			# The staging owner must first join the compiler and media reader.
+			if staged: return false
 			finish(false); game.hud.notify("街区场景不完整，请检查游戏文件。",8); return false
 		# Notify the UI once per presented slice, not once per static prop.
 		if Time.get_ticks_usec()-assembly_budget_start>=FRAME_BUDGET_US:
-			progress.value=40.+(portion+float(i+1)/package.pieces.size()*span)*35.
+			var points=(portion+float(i+1)/package.pieces.size()*span)*35.
+			if staged:
+				staged.pieces=points
+				read_progress(staged.base)
+			else: progress.value=40.+points
 			var at=Time.get_ticks_usec() if profile else 0
-			await get_tree().process_frame; assembly_budget_start=Time.get_ticks_usec()
-			if ticket!=generation: return false
+			await get_tree().process_frame
+			while staged and staged==source_pass and ticket==generation and hold_background_read(): await get_tree().process_frame
+			if ticket!=generation or staged!=source_pass: return false
+			assembly_budget_start=Time.get_ticks_usec()
 			if profile:
 				yielded+=assembly_budget_start-at; yields+=1
 	if profile:
 		print("STREET_SOURCE pieces=",package.pieces.size()," native=",incremental_scene.native_scenes-before_native,
 			" streamed_nodes=",incremental_scene.streamed_nodes-before_nodes," outer_yields=",yields," outer_wait_ms=",yielded/1000.)
-	progress.value=40.+(portion+span)*35.
+	if staged:
+		staged.pieces=35.
+		read_progress(staged.base)
+	else: progress.value=40.+(portion+span)*35.
 	return ticket==generation
 func prepare_legacy_navigation(prepared_map: Node3D):
+	# All eleven setters below replace the same mesh. On a complete
+	# source layout only the final one can reach NavigationRegion3D._ready.
+	var courtyard=load("res://scripts/campaign/huaiyin_courtyard.gd")
+	if source_pass and prepared_map.get_meta("layout_revision","")=="huaiyin-v6" and ResourceLoader.exists(courtyard.NAVIGATION):
+		courtyard.prepare_navigation(prepared_map)
+		return
 	load("res://scripts/campaign/huaiyin_water_facilities.gd").prepare_navigation(prepared_map)
 	load("res://scripts/campaign/huaiyin_hospital.gd").prepare_navigation(prepared_map)
 	load("res://scripts/campaign/huaiyin_parcel_layout.gd").prepare_navigation(prepared_map)
@@ -1832,7 +1918,44 @@ func prepare_legacy_navigation(prepared_map: Node3D):
 	load("res://scripts/campaign/huaiyin_metro_layout.gd").prepare_navigation(prepared_map)
 	load("res://scripts/campaign/huaiyin_apartment.gd").prepare_navigation(prepared_map)
 	load("res://scripts/campaign/huaiyin_courtyard.gd").prepare_navigation(prepared_map)
-func finish_neighborhood(ticket: int,trace):
+
+# Pre-read only the source fit's own models and plates. Parse immutable
+# PackedScene state, never instantiate nodes or touch the tree on the worker.
+# Keep these temporary wrappers out of resources even on cancel/drain.
+class ClinicRead extends ScriptBatch:
+	var folder: String
+	var pins={}
+
+	func begin(fit) -> Error:
+		folder=fit.ROOT
+		var models={}
+		for floor_id in fit.FLOORS:
+			models[folder+floor_id+".glb"]=true
+			for key in fit.SURVEY.get_meta(floor_id+"_instances"):
+				models[folder+key+".glb"]=true
+		is_media_batch=true
+		read_ahead=true
+		return start(models.keys(),"--profile-loading" in OS.get_cmdline_user_args())
+
+	func read(paths: Array,profile: bool) -> Dictionary:
+		var models=super.read(paths,profile)
+		if models.size()!=paths.size(): return models
+		# The same LS_Art_* names consumed by ClinicFit.place, plus the
+		# shared Amber / EnamelInk / Vdu plate. No unrelated story photos.
+		var plates={folder+"enamel.png":true}
+		for model in models.values():
+			var state=model.get_state()
+			for i in state.get_node_count():
+				var part=str(state.get_node_name(i))
+				if part.begins_with("LS_Art_"):
+					plates[folder+part.trim_prefix("LS_Art_")+".png"]=true
+		models.merge(super.read(plates.keys(),profile))
+		return models
+
+	func collect(_resources: Dictionary) -> bool:
+		return super.collect(pins)
+
+func finish_neighborhood(ticket: int,trace,clinic: ClinicRead=null):
 	# All mutations remain on the main thread, with event-loop turns between
 	# bounded steps. Visibility tests need the map shown; its viewport is 3D-off.
 	# Directional lights reach the distant menu too. Exclude its render layer
@@ -1853,7 +1976,22 @@ func finish_neighborhood(ticket: int,trace):
 			await get_tree().process_frame
 			if ticket!=generation: return
 			budget_start=Time.get_ticks_usec()
-		if i==1:
+		if i==5 and clinic:
+			var wait_start=Time.get_ticks_usec()
+			while ticket==generation and not clinic.collect(resources):
+				clinic.set_paused(hold_background_read())
+				await get_tree().process_frame
+			if ticket!=generation: return
+			if script_job==clinic: script_job=null
+			if not clinic.fault.is_empty():
+				push_error("Source fitting read failed: "+clinic.fault)
+				finish(false); game.hud.notify("读取资源失败，请检查游戏文件。",8); return
+			if trace.enabled: print("ENTRY_CLINIC files=",clinic.pins.size()," wait_ms=",(Time.get_ticks_usec()-wait_start)/1000.)
+			# Keep the wait inside layout_step_5. The original builder still
+			# owns all loads, materials, solids, lighting and floor order.
+			steps[i].call()
+			clinic.pins.clear()
+		elif i==1:
 			if not await load("res://scripts/campaign/community_scene.gd").apply_async(prepared_map,self,ticket): return
 		elif i==2 and not load("res://scripts/campaign/offline_preparation.gd").available():
 			if not await load("res://scripts/campaign/shared_home.gd").prepare_async(prepared_map,self,ticket): return
@@ -2040,8 +2178,10 @@ func discard_map():
 	page_positions.clear()
 	prepared_initial={}; activating_prepared=false
 	if is_instance_valid(prepared_map):
-		if is_instance_valid(game.campaign.handbook.phone.camera_app): game.campaign.handbook.phone.camera_app.discard_prepared(prepared_map)
+		# An early street can be cancelled before handbook.gd has compiled.
+		if not source_pass and is_instance_valid(game.campaign.handbook.phone.camera_app): game.campaign.handbook.phone.camera_app.discard_prepared(prepared_map)
 		prepared_map.queue_free(); prepared_map=null
+	source_pass=null
 	prepared_path=""
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func finish(playing: bool,keep_prepared: bool=false):

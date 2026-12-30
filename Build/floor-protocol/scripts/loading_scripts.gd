@@ -50,7 +50,8 @@ func progress() -> float:
 func read(paths: Array,profile: bool) -> Dictionary:
 	var loaded={}
 	lock.lock()
-	total=paths.size()
+	# A reader can discover a second set of files from the first batch.
+	total=completed+paths.size()
 	lock.unlock()
 	for path in paths:
 		lock.lock()
