@@ -72,6 +72,7 @@ DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
+         'laundry': 'second_stride', 'laundrycrew': 'personal_kit_relay',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
          'lost': 'lost_street', 'lostrelay': 'lost_relay', 'guest': 'guest_negative',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
@@ -85,6 +86,7 @@ CASES = {'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
 MAINTENANCE_CASES = {'front', 'facility', 'retry', 'locker', 'compass', 'ward', 'stamp'}
 SAVE_CASES = MAINTENANCE_CASES | {'train', 'lens', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay', 'counter'}
+THREE_SIDES = {'crew', 'kit', 'laundrycrew'}
 RELAY_CASES = {name for name, driver in CASES.items() if driver.endswith(('_relay', '_party'))}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
         for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
@@ -306,6 +308,8 @@ def validate(options, side, code, log, folder, sent):
     if options.case == 'mapping':
         return bool(re.search(r'^RELAY_END side=host checks=[1-9]\d* failures=0\b', log, re.M))
     if side != 'run':
+        if options.case == 'laundrycrew' and f'LAUNDRY_RETURNS side={side} count=3' not in log:
+            return False
         return bool(re.search(rf'RELAY_END side={side} checks=[1-9]\d* failures=0\b', log))
     if options.case in ('entry', 'menu'):
         entry = re.search(r'^REGISTRY_ENTRY (\{[^\r\n]*\})\s*$', log, re.M)
@@ -427,6 +431,8 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
                            FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS=options.checkpoints)
         if options.scopes:
             environment['FLOOR_PROTOCOL_ROUTE_SCOPES'] = '1'
+        if options.case == 'laundrycrew':
+            environment['FLOOR_PROTOCOL_KIT_LAUNDRY'] = '1'
         if options.danger_choice:
             environment['FLOOR_PROTOCOL_EARLY_DANGER_CHOICE'] = options.danger_choice
         if options.quality is not None:
@@ -450,7 +456,7 @@ def exercise(options, tmp, guest_tmp=None, *, previous=None):
     startup.wShowWindow = subprocess.SW_HIDE
     try:
         sides = ['host', 'guest'] if relay else ['run']
-        if options.case in ('crew', 'kit'):
+        if options.case in THREE_SIDES:
             sides.append('third')
         for side in sides:
             user = tmp / side
@@ -625,7 +631,7 @@ def main():
     parser.add_argument('--memory', action='store_true', help='Sample Windows memory counters every 500 ms into --output/memory.tsv')
     parser.add_argument('--headless-host', action='store_true')
     parser.add_argument('--lag-third', action='store_true',
-                        help='Crew/kit: simulate 30-60 ms one-way delay and 2%% packet loss for the third player')
+                        help='Three-player cases: simulate 30-60 ms one-way delay and 2%% packet loss for the third player')
     parser.add_argument('--save', type=Path, help='Use only a checkpoint made by the matching test')
     parser.add_argument('--resume', choices=ENDS, default='')
     parser.add_argument('--end', choices=ENDS)
@@ -658,8 +664,8 @@ def main():
         parser.error('--optics requires --case menu')
     if options.quality is not None and options.case != 'route':
         parser.error('--quality requires --case route')
-    if options.lag_third and options.case not in ('crew', 'kit'):
-        parser.error('--lag-third requires --case crew or kit')
+    if options.lag_third and options.case not in THREE_SIDES:
+        parser.error('--lag-third requires --case crew, kit or laundrycrew')
     if options.headless_host and options.case == 'digest':
         parser.error('The two TVs in digest both need a renderer')
     if options.headless_host and options.case == 'watch':
@@ -674,8 +680,12 @@ def main():
         options.save = options.save.resolve(strict=True)
     if not options.save and (options.case in SAVE_CASES or options.resume):
         parser.error('This case requires a QA --save')
-    if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source', 'rain', 'rainwalk'):
+    if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source', 'rain', 'rainwalk', 'laundry'):
         parser.error('Only a continuous route accepts --resume')
+    if options.case == 'laundry':
+        if not options.save or options.resume not in ('', 'D2-02') or options.end not in (None, 'D2-04'):
+            parser.error('Laundry requires a fresh D2-02 QA --save and ends at D2-04')
+        options.resume, options.end = 'D2-02', 'D2-04'
     if options.case == 'rain':
         if not options.save or options.resume not in ('', 'D1-02') or options.end not in (None, 'D1-02'):
             parser.error('The rain case requires a D1-02 QA --save and ends at the same checkpoint')

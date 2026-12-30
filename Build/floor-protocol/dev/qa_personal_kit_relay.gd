@@ -133,9 +133,15 @@ func laundry_round() -> bool:
 	if not await wait_for(func():return not w.laundry.Rhythm.running(c.public),"real cycle stopped",20.): return false
 	if p.peer_id==collector and not await action(dryer): return false
 	if not await wait_for(func():return c.public.five_day.done.has("cloth"),"one shared canvas",10.): return false
+	# Keep a rendered witness in the aisle: the host watches both guests,
+	# then the second guest takes that place for the host's turn.
+	if not await approach(1,dryer,"witness-beside-dryer"): return false
 	var seen=[]
 	for resident in [collector,borrower,1]:
+		var witness=borrower if resident==1 else 1
 		if not await approach(resident,washer,"intake-"+str(resident)): return false
+		if p.peer_id==witness: await point_at(c.targets[washer])
+		if not await join_at("watching-"+str(resident)): return false
 		if p.peer_id==resident and not await action(washer): return false
 		if not await wait_for(func():return air.drums.has(resident),"04 pulled "+str(resident),10.): return false
 		if not check(p.submerged==(p.peer_id==resident) and (air.occupant==p)==p.submerged,"only the reader has the private lens"): return false
@@ -144,6 +150,10 @@ func laundry_round() -> bool:
 			if air.dip.dry!=1: await take(KEY_A if air.dip.dry==0 else KEY_D)
 			await take()
 		else:
+			if p.peer_id==witness:
+				if not await wait_for(func():return air.poses.has(resident) and air.poses[resident].age>=.76,"witness at the porthole",7.): return false
+				check(not is_instance_valid(air.stage),"witness keeps the street camera")
+				await shot("laundry-witness-"+str(seen.size()+1))
 			if not await wait_for(func():return air.poses.has(resident) and air.poses[resident].age>=1.25,"witness sees the body taken",8.): return false
 			check(game.players[resident].avatar.global_basis.x.length()<.05,"no standing double in the aisle")
 		if not await wait_for(func():return not air.drums.has(resident) and Items.owned(c.public,resident).get("returned_coat",0)==1,"personal return",20.): return false
@@ -154,5 +164,7 @@ func laundry_round() -> bool:
 			check(kit.get("returned_coat",0)==(1 if id in seen else 0) and kit.get("cloth",0)==(1 if id==collector else 0) and kit.get("wedge",0)==0,"personal coats, one canvas, no wedges")
 		if seen.size()<3:
 			if not check(not c.public.five_day.done.has("coat") and w.interaction.primary(washer).is_empty()==(p.peer_id in seen),"the next resident must use their own E"): return false
-			if not await approach(resident, dryer if resident==collector else w.physical_key("laundry_counter"),"aside-"+str(resident)): return false
-	return await wait_for(func():return c.public.five_day.done.has("coat") and c.public.five_day.world.get("backwash")=="dry","all three returns unlock the counter",8.)
+			if not await approach(resident,dryer if resident==borrower else w.physical_key("laundry_counter"),"aside-"+str(resident)): return false
+	if not await wait_for(func():return c.public.five_day.done.has("coat") and c.public.five_day.world.get("backwash")=="dry","all three returns unlock the counter",8.): return false
+	print("LAUNDRY_RETURNS side=",side," count=",seen.size())
+	return true
