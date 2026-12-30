@@ -202,9 +202,11 @@ static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 		if ACTOR in hunts.get("home_door",{}).get("keys",[]): hunts.erase("home_door")
 static func public_ledger(ledger: Dictionary) -> Dictionary:
 	var view=ledger.duplicate(true)
+	redact_ledger(view)
+	return view
+static func redact_ledger(view: Dictionary):
 	view.get("visit",{}).erase("mimic")
 	for row in view.get("orders",[]): row.erase("payer_wallet")
-	return view
 static func unit_price(row: Dictionary,item: String) -> int:
 	return int(LEGACY.get(item,-1)) if not row.has("tariff") else int(Catalog.DEFINITIONS[item].price)
 static func valid(value: Variant) -> bool:

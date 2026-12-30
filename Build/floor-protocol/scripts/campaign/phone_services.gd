@@ -173,7 +173,15 @@ func _process(_delta):
 		known=facts(); initialized=true; notifications.init(); return
 	notification_clock+=_delta
 	if notification_clock>=.1: notification_clock=0; notifications.observe()
-	var current=facts(); var fresh=[]
+	observe_discoveries()
+
+func observe_discoveries():
+	# During a chapter facts() is just a deep copy of the evidence ledger.
+	# Capture depends on membership, not the contents of existing rows. Keep
+	# our own key set even when a clue is removed and replaced in one frame.
+	var current=c.public.get("evidence",{}) if c.active else facts()
+	if current.size()==known.size() and current.has_all(known.keys()): return
+	var fresh=[]
 	for key in current:
 		# Originals in the archive already own their image. Do not take
 		# an extra photo of the player's feet or a half-turned printout.
@@ -181,7 +189,7 @@ func _process(_delta):
 		if key.begins_with("line_") and c.public.get("five_day",{}).get("night_line",{}).has(key.trim_prefix("line_")): continue
 		if key in Exposure.LABELS: capture([key],key)
 		else: fresh.append(key)
-	known=current
+	known=current.duplicate() if c.active else current
 	if not fresh.is_empty(): capture(fresh)
 
 func capture(keys: Array,detail: String=""):

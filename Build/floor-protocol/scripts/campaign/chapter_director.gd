@@ -3411,6 +3411,21 @@ func network_view(view: Dictionary) -> Dictionary:
 	result["session_clock"]={"epoch":session_clock_epoch,"sequence":session_clock_sequence,"elapsed":float(game.state.get("elapsed",0))}
 	return result
 
+# Used only while serializing a movement packet. Fork just the path to
+# historical evidence; the rest is read synchronously by var_to_bytes().
+static func motion_day(day: Dictionary) -> Dictionary:
+	var world=day.get("world",{})
+	var packet=day
+	for key in ["group_visit","intrusion"]:
+		var clip=world.get(key)
+		if not clip is Dictionary or not clip.has("frames"): continue
+		if is_same(packet,day):
+			packet=day.duplicate()
+			packet.world=world.duplicate()
+		packet.world[key]=clip.duplicate()
+		packet.world[key].erase("frames")
+	return packet
+
 func sync_state(reliable: bool=true):
 	load("res://scripts/campaign/physical_items.gd").reconcile(self)
 	if game.authority: public=model.public_view()
@@ -3442,10 +3457,7 @@ func sync_state(reliable: bool=true):
 			if snapshot_view.has(key): live[key]=snapshot_view[key]
 		# Historical JPEG evidence is sent with reliable actions/late-join state,
 		# never repeated in the movement stream. Receivers retain their clip.
-		if live.has("five_day"):
-			live.five_day=live.five_day.duplicate(true)
-			for clip in ["group_visit","intrusion"]:
-				if live.five_day.get("world",{}).has(clip): live.five_day.world[clip].erase("frames")
+		if live.has("five_day"): live.five_day=motion_day(live.five_day)
 		# Late chapters exceed a datagram even without the clips. Use the
 		# same compressed delta on the ordered reliable channel, not the
 		# entire dialogue / evidence archive ten times per second.

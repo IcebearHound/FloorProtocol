@@ -181,6 +181,17 @@ func close_during_capture():
 	var service=preload("res://scripts/campaign/phone_services.gd").new()
 	root.add_child(service)
 	service.album=folder.get_current_dir()
+	var clues={"registration":{"registration":"stub"}}
+	service.c={"active":true,"public":{"evidence":clues}}
+	service.observe_discoveries()
+	var initial=service.known
+	service.observe_discoveries()
+	check(is_same(initial,service.known) and not is_same(initial,clues),"unchanged ledger reuses its own membership snapshot")
+	clues.erase("registration")
+	clues["sheet"]={"cutting":true}
+	service.observe_discoveries()
+	check(service.known.has("sheet") and not service.known.has("registration") and service.negatives.is_empty(),"same-size exchange of originals does not queue a shutter")
+	service.c=null
 	var frame=Image.create(120,72,false,Image.FORMAT_RGB8)
 	frame.fill(Color.RED)
 	service.queue_photo(frame,["first","copy"])

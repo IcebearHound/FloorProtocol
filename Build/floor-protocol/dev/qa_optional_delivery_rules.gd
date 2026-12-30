@@ -120,6 +120,10 @@ func refund_to_absent_buyer():
 		if ledger.orders.is_empty(): check(false,"paid co-op order"); return
 		var row=ledger.orders[0]
 		check(row.payer_wallet==buyer and not Delivery.public_ledger(ledger).orders[0].has("payer_wallet"),"receipt is bound to a private buyer identity")
+		var view=m.public_view()
+		check(view.five_day.delivery==Delivery.public_ledger(ledger) and view.wallet_log.is_empty(),"project only the public receipt, never the wallet log")
+		view.five_day.delivery.orders.clear()
+		check(ledger.orders.size()==1 and row.payer_wallet==buyer,"projected orders are detached from the private receipt")
 		m.data.day=3; Delivery.arrive(m)
 		if device:
 			m.data.spiderbot.owned=true

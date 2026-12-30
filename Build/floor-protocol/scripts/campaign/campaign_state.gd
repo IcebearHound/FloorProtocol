@@ -147,6 +147,7 @@ func public_view() -> Dictionary:
 	# Select before copying: private histories/checkpoints can grow throughout
 	# the campaign and used to be deep-copied then discarded every fixed tick.
 	var view=data.duplicate(false)
+	if not local_wallet_token.is_empty(): view.erase("wallet_log")
 	view.erase("band_book")
 	if view.has("safe07"):
 		view.safe07=view.safe07.duplicate(false)
@@ -197,7 +198,8 @@ func public_view() -> Dictionary:
 		var live_set=view.five_day.world.get("broadcast",{})
 		if not live_set.get("finished",true): live_set.lamps=tv_lamps.duplicate()
 	if view.get("five_day",{}).has("delivery"):
-		view.five_day.delivery=preload("res://scripts/campaign/five_day_delivery.gd").public_ledger(view.five_day.delivery)
+		# The deep copy above already detached this ledger from the host.
+		preload("res://scripts/campaign/five_day_delivery.gd").redact_ledger(view.five_day.delivery)
 	return view
 
 func begin_five_day(seed_value: int):

@@ -210,6 +210,8 @@ func run():
 	# Late chapters retain two recorded clips. A large movement update
 	# must leave both in place, not resend the dialogue archive each tick.
 	var world=host.model.data.five_day.world
+	var plain={"world":{"actors":world.actors}}
+	check(is_same(Chapter.motion_day(plain),plain),"live serialization without clips uses the existing day")
 	world.group_visit={"frames":["upper landing"]}
 	world.intrusion={"frames":["lower landing"]}
 	host.model.data.dialogue_log=[]
@@ -224,6 +226,12 @@ func run():
 	host.game.players[remote].position.z=4.5
 	guest.live_bytes=0
 	await sync()
+	var source=host.public.five_day
+	var wire=Chapter.motion_day(source)
+	var expected=source.duplicate(true)
+	for key in ["group_visit","intrusion"]: expected.world[key].erase("frames")
+	check(wire==expected and is_same(wire.world.actors,source.world.actors) and is_same(wire.world.evacuation,source.world.evacuation),"movement payload only forks the two clip paths")
+	check(source.world.group_visit.frames==["upper landing"] and source.world.intrusion.frames==["lower landing"],"sending motion must retain both host originals")
 	var live=guest.public.five_day.world
 	check(guest.live_bytes>1200 and baseline is Array and is_same(baseline,guest.public.get("dialogue_log")),"large live packet leaves historical dialogue untouched")
 	check(live.has("evacuation") and live.evacuation.route.gate_secured and live.evacuation.samples==samples and guest.game.players[remote].target_pos.z==4.5,"gate and capsule arrive in the same compressed tick")
