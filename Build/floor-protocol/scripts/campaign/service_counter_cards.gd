@@ -65,8 +65,22 @@ static func insert(face: MeshInstance3D,words: String):
 	var tile: Rect2=WINDOW[words] if enamel.albedo_texture==FUEL else COUNTER[words]
 	var corner=Vector3(tile.position.x/1448.,tile.position.y/1086.,0.)
 	if enamel.uv1_offset.is_equal_approx(corner): return
+	var replacing=not enamel.uv1_offset.is_zero_approx()
 	enamel.uv1_scale=Vector3(tile.size.x/1448.,tile.size.y/1086.,1.)
 	enamel.uv1_offset=corner
+	if replacing and face.is_visible_in_tree() and RenderingServer.render_loop_enabled and face.get_viewport().scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2:
+		refresh_print(enamel,corner)
+
+static func refresh_print(enamel: StandardMaterial3D,corner: Vector3):
+	# A UV cut on a stationary opaque quad has zero velocity. Forward+ uses
+	# the transparent pass's alpha as the FSR2 reactive mask. Both sheets are
+	# RGB: the new ink is 100% opaque immediately, including its depth prepass.
+	enamel.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	for frame in 4:
+		await RenderingServer.frame_post_draw
+		if not enamel.uv1_offset.is_equal_approx(corner): return
+	# Once the old print has cleared, recover full temporal detail at rest.
+	enamel.transparency=BaseMaterial3D.TRANSPARENCY_DISABLED
 
 static func staff_badge(counter: Node3D) -> MeshInstance3D:
 	return plate(counter,"Clerk",Vector3(.015,.12,-.152),Vector2(.236,.048),DEPOT,"当班 / 小方")
