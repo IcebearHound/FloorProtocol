@@ -186,9 +186,11 @@ static func assemble(stage,kit,mist: ShaderMaterial) -> Array:
 	shell.cabin()
 	await stage.split()
 	shell.mount(bus,"LastBus",1,54.)
+	await stage.split()
 	Stop.print_at(kit,bus,Vector3(0,2.927,5.17),"07　槐荫里 → 槐荫里",.165,Color("ffd471"))
 	Stop.print_at(kit,bus,Vector3(0,.627,5.255),"槐 A·0707",.09,SEAL)
 	Stop.print_at(kit,bus,Vector3(1.176,1.259,0.),"槐　荫　公　交　　•　　夜　07",.09,Color("cfc196"),PI*.5)
+	await stage.split()
 	var glass=ShaderMaterial.new()
 	glass.shader=SIDE_PANE
 	glass.set_shader_parameter("mist",MIST)

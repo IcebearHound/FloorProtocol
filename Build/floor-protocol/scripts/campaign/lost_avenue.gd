@@ -157,16 +157,22 @@ func install(stage,kit):
 		var cell=Node3D.new()
 		cell.transform=Corner.start(index)
 		stage.room.add_child(cell)
+		# Only the first section has to build all the material pipelines.
+		# Keep each new family off the frame that registers the next one.
+		var first=stage.cells.is_empty()
 		put(cell,plan.pavement,"Macadam")
+		if first: await stage.split()
 		put(cell,plan.arc,"PipeBridge")
 		put(cell,plan.tiled,"Courts")
 		put(cell,plan.brick,"WalkUp")
+		if first: await stage.split()
 		put(cell,street,"ClosedShops").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		put(cell,shelter,"NightService").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		var crown=put(cell,Corner.LEAVES,"ScholarTree",leaf)
 		crown.scale=scale
 		crown.position=Corner.TREE+Vector3(-.89,5.58,.04)-bounds.get_center()*scale
 		Stop.lettering(kit,cell)
+		if first: await stage.split()
 		Corner.clearance(kit,cell,1 if posmod(index,2)==0 else -1)
 		var guest=Coach.Guest.new()
 		cell.add_child(guest)
@@ -175,11 +181,14 @@ func install(stage,kit):
 		guest.hide()
 		var umbrella=put(guest,silk,"DoubleSwallow")
 		umbrella.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		if first: await stage.split()
 		var advert=Stop.panel(cell,"DoubleSwallow",Stop.POSTER+Vector3.BACK*.081,Vector2(1.207,1.811),ordinary)
 		Stop.panel(cell,"Closed",Vector3(-4.703,2.941,-6.58),Vector2(3.31,.929),shop,PI*.5)
+		if first: await stage.split()
 		Stop.panel(cell,"Windbreak",Vector3(4.727,1.406,-Path.STOP),Vector2(4.956,1.855),glass,-PI*.5)
 		for s in [-1,1]:
 			Stop.panel(cell,"Wind",Vector3(3.619,1.393,-Path.STOP+s*2.479),Vector2(2.228,1.816),glass)
+		if first: await stage.split()
 		put(cell,signal_lens,"LastService",beacon).position=Stop.SIGNAL_AT-Vector3.RIGHT*.068
 		Stop.panel(cell,"BeaconGlow",Stop.SIGNAL_AT-Vector3.RIGHT*.128,Vector2.ONE*1.97,signal_glow)
 		Stop.panel(cell,"LampMist",Corner.LANTERN-Vector3.UP*.101,Vector2(5.8,4.79),lamp_fog)
