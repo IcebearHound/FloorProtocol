@@ -2562,6 +2562,9 @@ func update_stage(force: bool=false):
 				if _five_day!=null:
 					five_day.evacuation.journey.clear()
 					five_day.evacuation.release_passengers()
+				# The street is detached before it is freed in slices. Unbind hand
+				# sampling and node-added callbacks while the old house is still live.
+				if _home_lighting!=null: _home_lighting.reset()
 				game.campaign_loading.leave_street(map)
 			else: map.queue_free()
 		var path="res://scenes/safe07_intake.tscn" if kind=="intake" else home_scene
