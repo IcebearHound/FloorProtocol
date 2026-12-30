@@ -29,6 +29,12 @@ var right_release=0.
 var sample=-1.
 var checks=0
 var failures=0
+var on_shift=false
+var service_wrist=Vector3.ZERO
+var service_heading=Vector3.ZERO
+var switch_gap=INF
+var planted_feet={}
+var foot_error=0.
 
 var tray_cues=[]
 func spatial(key: String,at: Vector3,db: float):
@@ -144,6 +150,9 @@ func fit():
 
 # SkeletonModifier3D restores the base poses immediately after this signal.
 func observe():
+	measure(absf(body.rotation.y)<.001)
+
+func measure(right_on_bar: bool):
 	if sample==view.total_time: return
 	sample=view.total_time
 	var duty=rack.duty
@@ -180,7 +189,7 @@ func observe():
 			if absf(point.x-Drawer.HAND_X[side])<.078:
 				nearest=minf(nearest,Vector2(point.y,point.z).length()-.018)
 		limits[side]=hull
-		if side=="left" or absf(body.rotation.y)<.001:
+		if side=="left" or right_on_bar:
 			bar_error=maxf(bar_error,absf(nearest))
 			middle_error=maxf(middle_error,absf(middle))
 		elif body.rotation.y>1.2:
@@ -188,26 +197,49 @@ func observe():
 	var gaps=-limits.left-limits.right
 	hand_gap=minf(hand_gap,gaps[gaps.max_axis_index()])
 
+func observe_shift():
+	var duty=rack.duty
+	measure(is_zero_approx(duty.working) and is_zero_approx(duty.throw_switch) and absf(body.rotation.y)<.001)
+	for leg in duty.chains.values():
+		planted_feet[leg.foot]=duty.world_pose(leg.foot).origin
+	var hand=duty.world_pose(duty.chains.right.hand).origin
+	service_wrist=frame.to_local(hand)
+	var mouth=duty.world_pose(duty.head)*duty.socket
+	service_heading=frame.global_basis.inverse()*mouth.basis.z.normalized()
+	if duty.throw_switch>.999:
+		var offset=rack.remote.to_local(hand)
+		var nearest=INF
+		for v in duty.palm_points("right",rack.remote.global_basis):
+			var point=v+offset
+			if absf(point.x)<.075: nearest=minf(nearest,Vector2(point.y,point.z).length())
+		switch_gap=nearest-.027
+
 func step(t: float,yaw: float,at: float):
 	view.total_time=t; body.rotation.y=yaw
 	channel.current_voice.player.at=at
 	rack.offer(body,view,players)
-	rack.sync(body,view,players,true,channel,self)
+	rack.sync(body,view,players,true,channel,null if on_shift else self)
 	var hand=rack.duty
 	if sample<0.:
 		hand.cache_palms()
 		for side in ["left","right"]:
 			edges[side]=hand.push.edges(hand.palms[side])
 			check(not edges[side].is_empty(),"real skin edges "+side)
-		hand.rig.skeleton_updated.connect(observe)
+		hand.rig.skeleton_updated.connect(observe_shift if on_shift else observe)
 	body.avatar.clock=t
 	body.avatar.animation.seek(fposmod(t,.81),true)
 	hand.rig.advance(.02)
 	await process_frame
+	if on_shift:
+		# The modifier has just restored the underlying idle sample. Compare
+		# the actual posed ankles with that same sample, not a world mark.
+		for joint in planted_feet:
+			foot_error=maxf(foot_error,planted_feet[joint].distance_to(hand.world_pose(joint).origin))
 
 func run():
 	if DisplayServer.get_name()=="headless": await exercise(false)
 	await exercise(true)
+	await window_shift()
 	print("FUEL_DRAWER %d checks %d failures"%[checks,failures])
 	quit(1 if failures else 0)
 
@@ -285,6 +317,16 @@ func exercise(detail: bool):
 	print("FUEL_PEAK ",peak," release mm %.3f"%(right_release*1000.))
 	print("FUEL_GRIP skin mm %.3f, wrist mm %.3f, max step %.2f deg/20ms, lip mm %.1f"%[bar_error*1000.,wrist_error*1000.,worst,1000.*(.4155-front)])
 	body.avatar.skeleton.skeleton_updated.disconnect(observe)
+	if detail:
+		channel.current_voice.player.playing=true
+		channel.current.text=Drawer.Attendant.POWER
+		body.avatar.skeleton.skeleton_updated.connect(observe_shift)
+		for i in 53: await step(sample+.02,0.,sample+.02-rack.taken)
+		check(rack.duty.warning>.92 and service_wrist.y>.14 and is_equal_approx(rack.pan.position.y,Drawer.STOW),"warns the recipient only after seating the empty pan")
+		check(wrist_error<.002 and bar_error<.002 and closest_edge>=0. and hand_gap>.003 and worst<13.,"warning clears the original planted hand and grip")
+		await snap("warning")
+		body.avatar.skeleton.skeleton_updated.disconnect(observe_shift)
+		channel.current_voice.player.playing=false
 	rack.sync(body,view,players,false)
 	check(not rack.base.visible and rack.duty==null,"leave range")
 	player.held_item.current="none"
@@ -303,4 +345,62 @@ func exercise(detail: bool):
 	check(not rack.base.visible and rack.duty==null,"episode has changed")
 	await process_frame
 	check(body.avatar.skeleton.find_children("*","SkeletonModifier3D",false,false).all(func(n):return not n.name.begins_with("WindowDuty03")),"modifier retired")
+	frame.free()
+
+# Repeat just the service work with two visitors and the real transcript.
+# The original rail exercise above keeps its independent grip checks.
+func window_shift():
+	on_shift=true
+	planted_feet.clear()
+	setup(true)
+	var second=User.new()
+	frame.add_child(second); players[8]=second
+	second.position=Vector3(.54,-1.16,1.2)
+	player.position.x=-.42
+	var mark=body.global_transform
+	channel.current_voice.player.playing=false
+	for i in 62: await step(.02*i,0.,0.)
+	var duty=rack.duty
+	check(duty.visitor==8 and service_wrist.y>.06 and service_heading.y<-.12,"checks the stock above the sill for the nearer customer")
+	await snap("stock")
+	f.done.register=true
+	channel.current_voice.player.playing=true
+	channel.current.actor=4
+	channel.current.text=Drawer.Attendant.REGISTER
+	for i in 44: await step(sample+.02,0.,1.49+.02*i)
+	check(duty.visitor==4 and duty.indicate>.88 and service_wrist.y>.09,"registrant, not the nearest bystander, gets directions")
+	await snap("directions")
+	f.done.cart=true; f.done.empty=true; f.done.manager=true
+	channel.current.text=Drawer.Attendant.MANAGER[2][1]
+	for i in 63: await step(sample+.02,0.,1.01+.02*i)
+	var pointing=service_wrist
+	check(service_heading.x<-.22 and pointing.x<-.225 and pointing.y>.085,"eyes and hand lead to the driver under the awning")
+	await snap("driver")
+	var glance=duty.sight
+	await step(sample,0.,2.65)
+	check(duty.sight==glance and service_wrist.distance_to(pointing)<.0005,"paused exchange does not advance")
+	channel.current.text=Drawer.Attendant.MANAGER[4][1]
+	for i in 57: await step(sample+.02,0.,.98+.02*i)
+	check(duty.alert>.9 and service_heading.x>-.28 and service_wrist.distance_to(pointing)>.1,"returns to the speaker on recognition")
+	await snap("recognition")
+	channel.current_voice.player.playing=false
+	f.done.rollcall=true
+	for i in 35: await step(sample+.02,0.,0.)
+	state.claim_at=sample
+	for i in 44: await step(sample+.02,-minf(.32,.072*i),0.)
+	check(duty.throw_switch>.999 and absf(switch_gap)<.002,"palm on the depressed orange switch")
+	await snap("switch")
+	for i in 44:
+		var turn=lerpf(-.32,.59,smoothstep(1.24,1.72,sample+.02-state.claim_at))
+		await step(sample+.02,turn,0.)
+	for i in 11: await step(sample+.02,maxf(0.,.59-(i+1)*.072),0.)
+	check(duty.throw_switch==0. and duty.working==0. and body.global_position.is_equal_approx(mark.origin),"both hands ready, actor still at the real window")
+	print("FUEL_SHIFT wrist %.3f bar %.3f edge %.3f middle %.3f gap %.3f switch %.3f feet %.3f mm; peak "%[wrist_error*1000.,bar_error*1000.,closest_edge*1000.,middle_error*1000.,hand_gap*1000.,switch_gap*1000.,foot_error*1000.],peak)
+	check(planted_feet.size()==2 and foot_error<.003,"both feet retain the original idle sample during weight transfer")
+	check(wrist_error<.002 and bar_error<.002 and middle_error<.002 and closest_edge>=0. and hand_gap>.003,"shift keeps planted hand and clears both grips")
+	check(worst<13.,"continuous arm turns through the service poses")
+	duty.rig.skeleton_updated.disconnect(observe_shift)
+	rack.sync(body,view,players,false)
+	check(not duty.tracking and duty.portrait.get_instance_shader_parameter(&"offer")==Vector4.ZERO,"departing releases the clerk's eyes")
+	await process_frame
 	frame.free()
