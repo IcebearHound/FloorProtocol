@@ -1,9 +1,11 @@
 extends RefCounted
-## The case travels on two records, not four errands. Reading either
-## witness in each department is enough; unrelated repairs retain their
-## ordinary relay effects. A legacy shift never gains a new seal condition.
+## The case travels on two records. One witness per department is
+## enough. The fourth ticket proves a time, not a repair. Retain the
+## normal relay effects; a legacy shift never gains a new seal condition.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
+const FOURTH="return_stub"
+const RECEIPT="04 窗的存根：23:17 签收，23:29 到场。那人提前十二分钟签了自己的名字。"
 const SECOND=["facility_office","facility_cold"]
 const THIRD=["facility_dense","facility_outlet"]
 const KEYS=["stub_withdraw","stub_sign"]
@@ -17,6 +19,7 @@ static func active(s: Dictionary) -> bool:
 	return s.has("double_entry") and s.has("section_file")
 
 static func witness(s: Dictionary,keys: Array) -> bool:
+	if keys==SECOND and s.get("imprints",{}).get("refund",{}).has("claimed"): return true
 	var done=s.get("facility_done",{})
 	for key in keys:
 		if done.get(key,false): return true
@@ -27,7 +30,7 @@ static func signed(s: Dictionary) -> bool:
 
 static func unaccounted(s: Dictionary) -> String:
 	if not active(s): return ""
-	if not witness(s,SECOND): return "B2 · 查值班内线或冷链留存"
+	if not witness(s,SECOND): return "B2 · 查内线、冷柜或退号存根"
 	if not witness(s,THIRD): return "B3 · 查封存目录或给泵组泄压"
 	return ""
 
@@ -37,12 +40,13 @@ static func evidence(game,key: String) -> bool:
 	var file=s.section_file
 	var line=""
 	match key:
+		FOURTH: line=RECEIPT
 		"facility_office": line="内线录音：「我在中间平台。别放行，我还没到登记处。」"
 		"facility_cold": line="同一个手环，两个体温。相隔十二级台阶，同时送检。"
 		"facility_outlet": line="压力表归零了。最下端的回水口还在响，标高 −18.90 米。"
 		"facility_dense": line="封存目录夹着第四张交接单。收件地点：西干管 07-乙，−18.90 米。"
 		_: return false
-	var kind="voice" if key in SECOND else "depth"
+	var kind="voice" if key in SECOND or key==FOURTH else "depth"
 	if not file.has(kind): file[kind]=key
 	game.log_event("交接记录",line)
 	game.broadcast(line+("  ·  交接延长 60 秒" if key=="facility_dense" else "  ·  旁路可合闸" if key=="facility_outlet" else ""),5.6)
@@ -117,14 +121,15 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
 	if marks.has("headline"):
 		var issue="1988 年 10 月 12 日，第四版。《地下三层全部贯通》。看报的人只在电视上有，翻报纸的声音倒是在我背后。"
-		if marks.has("last_copy"): issue+=" 报纸里夹着 S-07 的夜餐券，盖了已领。桌上的那张还没用。"
-		out["measure:meal"]={"source":"职工休息室 · 槐荫晚报","text":issue,"day":day}
+		out["measure:meal"]={"source":"职工休息室 · 槐荫晚报","text":issue,"day":day,"cutting":"gazette"}
+		if marks.has("last_copy"):
+			out["measure:voucher"]={"source":"夜餐券 · 已领","text":"第四版里夹着一张 S-07，已经领过了。桌上那张还是完整的。两张都印着「一人一券」。","day":day,"cutting":"voucher"}
 	if marks.has("payroll"):
 		var order="电话挂断，针式打印机往外吐纸。纸头绕出了门，往人事科去了。"
 		if marks.has("payee"):
 			order="纸头钻进了对面那台打字机。整条纸上只印了一个人：赵建新，行政科副科长，1988 年 10 月调往办公室。每份都盖了注销。墙上的考勤钟又吐出一张他的卡。"
 			if marks.has("last_copy"): order+=" 他的档号和那两张夜餐券一样，都是 S-07。"
-		out["measure:personnel"]={"source":"人事科 · 调动记录","text":order,"day":day}
+		out["measure:personnel"]={"source":"人事科 · 调动记录","text":order,"day":day,"cutting":"dossier" if marks.has("payee") else "directory"}
 	var slip=marks.get("call_slip",{})
 	if slip.has("seen"):
 		var film="档案架里有一间亮着灯的复核室，蓝椅子、话筒、传递槽一样不少。里面那个人穿着我的衣服。"
@@ -151,9 +156,13 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var ink="出口灯箱挂在能滑动的吊轨上。背后的窗口和前面一样多。旧须知上画了三组脚印，最后一个人站回了登记窗。"
 		if marks.refund.has("released"): ink="退掉了交接、问询、登记。三下落章以后，还有第四声。最后那张纸从值班员那边退了回来。"
 		out["measure:refund"]={"source":"隔离转运 · 退号联","text":ink,"day":day}
+		if marks.refund.has("claimed"):
+			var copy="1988 年 10 月 12 日。23:17 签收，23:29 到场。\n抽出来的是粉色那联。隔着玻璃，另一张跟着我从左滑到了右。"
+			if marks.has("last_copy"): copy+="\n和晚报里那张夜餐券一样，编号 S-07。"
+			out["measure:stub"]={"source":"04 窗 · 退号存根","text":copy,"day":day,"cutting":"stub"}
 	if marks.has("ahead"):
 		out["measure:well"]={"source":"防火玻璃","text":"对面那跑楼梯有人。他走到一半，停下来等了我两秒。我抬头的时候，他已经转过去了。","day":day}
-	if file.has("voice"):
+	if file.has("voice") and file.voice!=FOURTH:
 		var line="「我在中间平台。别放行，我还没到登记处。」内线录音的时间在签收以后。" if file.voice==SECOND[0] else "同一条手环同时测出了两个体温。两个测点之间差一跑楼梯。"
 		out["measure:time"]={"source":"B2 到场复核","text":line,"day":day}
 	if file.has("depth"):

@@ -190,7 +190,7 @@ func render():
 		large.prepare(c,book.rows[zoom],picture(zoom)); large.custom_minimum_size.y=570
 		var bottom=apps.row(self)
 		hint(bottom,book.rows[zoom].source,20,Ink.INK)
-		control(bottom,"FoldPhoto","F    收起小票" if book.rows[zoom].fact.begins_with("carbon:") else "F    收起照片",toggle_zoom.bind(zoom),174)
+		control(bottom,"FoldPhoto","F    收起原件" if book.rows[zoom].entry.has("cutting") else "F    收起小票" if book.rows[zoom].fact.begins_with("carbon:") else "F    收起照片",toggle_zoom.bind(zoom),174)
 		return
 	var rack=selected in book.work_orders and fixed.is_empty()
 	if rack: device_copies()
@@ -213,6 +213,13 @@ func render():
 			var row=book.rows[selected]
 			if not Index.Negative.partner(book,selected).is_empty(): action="对照夹影"
 			elif row.get("paired","")=="fact:morning_list": action="对照早餐名单"
+			elif row.entry.has("cutting"):
+				match book.counterpart(selected):
+					"fact:measure:stub": action="对照存根"
+					"fact:measure:voucher": action="对照夜餐券"
+					"fact:measure:meal": action="对照晚报"
+					"fact:measure:pipe": action="对照标高"
+					"fact:measure:personnel": action="对照人事科"
 			elif row.has("frame"):
 				match book.counterpart(selected):
 					"fact:morning_bowl": action="对照碗底"
@@ -228,7 +235,9 @@ func render():
 func picture(id: String) -> Texture2D:
 	if not captures.has(id):
 		var key=book.rows[id].fact
-		if book.rows[id].has("plate"):
+		if book.rows[id].entry.has("cutting"):
+			captures[id]=Art.cutting(book.rows[id].entry.cutting)
+		elif book.rows[id].has("plate"):
 			captures[id]=load("res://assets/cast_detail/registry/"+book.rows[id].plate+".res")
 		elif key.begins_with("carbon:"):
 			var carbon=preload("res://scripts/campaign/carbon_ticket.gd")
@@ -288,7 +297,8 @@ func exhibit(host: Control,id: String,held: bool):
 	var prefix="Left" if held else "Right"
 	if picture(id):
 		var photo_text="放大底片" if row.has("plate") else "放大小票" if row.fact.begins_with("carbon:") else "查看现场" if original or media is Trace else "放大照片"
-		if row.has("frame") and picture(id)==row.frame: photo_text="放大定格"
+		if row.entry.has("cutting"): photo_text="放大原件"
+		elif row.has("frame") and picture(id)==row.frame: photo_text="放大定格"
 		control(buttons,prefix+"Photo",photo_text if held else "F    "+photo_text,toggle_zoom.bind(id))
 	if not held and book.quotes.has(row.fact):
 		control(buttons,"FindQuote","找到原话",open_quote.bind(book.quotes[row.fact]))

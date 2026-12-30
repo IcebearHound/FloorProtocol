@@ -393,9 +393,53 @@ func wickets():
 	q.check(not d.caught(s,p) and not d.refund.bulkhead.disabled and q.free_at(p.position) and p.position.is_equal_approx(Refund.place(3)+Refund.MARK),"the fourth office closes the eastern end")
 	q.check(g.clear_line(p.position+Vector3.UP,mouth+Vector3.UP) and not g.clear_line(p.position+Vector3.UP,Refund.END+Vector3(2,1,0)),"only the original transfer corridor is open")
 	returned(stub,"refund")
+	await fourth()
 	g.state=before; s=before
 	g.ground.sync()
 	d.refund.tick(g)
+
+func fourth():
+	var machine=d.refund.feed
+	var key=File.FOURTH
+	var entry=s.imprints.refund
+	s.facility_done={}; s.section_file={}
+	p.station_latched=false; p.hold_progress=.0
+	machine.hold(g,p,key,2.)
+	q.check(machine.field.collision_layer==0 and not File.witness(s,File.SECOND),"a stamp alone cannot collect a receipt")
+	s.elapsed=entry.released+machine.READY+.2
+	d.refund.tick(g)
+	await q.physics_frame; await q.physics_frame
+	# The terminal has no map cell. Sweep the reachable floor from the
+	# last stamp to the punch, not a straight ray through the glazing.
+	var destination=Refund.END+Vector3.LEFT*1.32
+	for i in 24:
+		var spot=p.position.lerp(destination,i/23.)
+		q.check(q.on_floor(spot) and q.free_at(spot+Vector3.UP*.064),"04 approach "+str(i))
+	cover(key)
+	machine.hold(g,p,key,machine.HOLD*.62)
+	q.check(not entry.has("claimed") and not File.transcript(s,1).has("measure:stub"),"no receipt from a partial pull")
+	q.face_at(destination,destination+Vector3.LEFT+Vector3.UP*1.64)
+	machine.hold(g,p,key,machine.HOLD)
+	q.check(p.hold_progress==.0 and not entry.has("claimed"),"letting the paper go resets the grip")
+	cover(key)
+	machine.hold(g,p,key,machine.HOLD+.02)
+	if not q.check(entry.has("claimed") and machine.field.collision_layer==0,"take the physical slip once"): return
+	var first=entry.claimed
+	s.elapsed+=.57
+	p.station_latched=false
+	machine.hold(g,p,key,2.)
+	d.refund.display(g)
+	q.check(entry.claimed==first and machine.duplicate.visible and not machine.original.visible,"only the carbon behind the glass remains")
+	var save=s.duplicate(true)
+	Resume.resume(save)
+	q.check(File.witness(save,File.SECOND) and not File.witness(save,File.THIRD) and save.facility_done.is_empty(),"standalone time proof saved, no forged repair")
+	for job in File.THIRD:
+		var branch=save.duplicate(true)
+		branch.facility_done[job]=true
+		q.check(File.signed(branch),"slip and depth agree: "+job)
+	var file=File.transcript(save,1).get("measure:stub",{})
+	var media=preload("res://scripts/campaign/record_media.gd")
+	q.check(file.get("cutting","")=="stub" and file.text.contains("23:17") and file.text.contains("23:29") and media.cutting(file.cutting).get_size()==Vector2(1536,1024),"the phone holds the original two timestamps")
 
 func contact(flight: int,dist: float,up: bool):
 	var x=L.LIP.x-flight*L.SHAFT_SPAN-dist

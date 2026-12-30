@@ -44,6 +44,12 @@ const LABELS={
 # Q still pins the selected record. Suggest a source only if the player
 # has actually found it. A/D and the strip remain free after that first turn.
 const RELATED={
+	"measure:stub":["measure:voucher","measure:personnel","measure:meal","measure:refund"],
+	"measure:voucher":["measure:stub","measure:personnel","measure:meal"],
+	"measure:personnel":["measure:stub","measure:voucher","measure:meal"],
+	"measure:meal":["measure:pipe","measure:voucher","measure:stub","measure:personnel"],
+	"measure:pipe":["measure:meal","measure:carbon"],
+	"measure:refund":["measure:stub"],
 	"five_aunt_sms":["five_aunt_callback","five_community_callback"],
 	"five_aunt_callback":["five_aunt_sms"], "five_community_callback":["five_aunt_callback","five_aunt_sms"],
 	"five_red_cord":["five_cut_shadow","five_hot_rice"],"five_hot_rice":["five_red_cord"],
@@ -83,7 +89,7 @@ func counterpart(id: String) -> String:
 # The station and the shelter share day 6 in the save. Zero is already
 # the desk's SAFE-07 heading, not a new date in the campaign.
 static func shelter_fact(key: String) -> bool:
-	return key in ["receipt","medic","meal","line_receipt"] or key.begins_with("morning_")
+	return key in ["receipt","medic","meal","line_receipt"] or key.begins_with("morning_") or key.begins_with("measure:")
 
 func collect(c):
 	var facts=c.services.facts()
@@ -114,6 +120,7 @@ func collect(c):
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
 		if key==PRINT: kind="底片"
+		elif f.has("cutting"): kind="原件"
 		elif key in Negative.FRAMES:
 			title=Negative.FRAMES[key]
 			kind="夹影"

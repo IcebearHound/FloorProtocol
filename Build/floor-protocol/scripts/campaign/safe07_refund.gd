@@ -14,6 +14,7 @@ const MARK=Vector3(.08,0.,-.536)
 const SETTLE=.76
 const HORIZON=7.17
 const NEAR=4
+var feed=preload("res://scripts/campaign/safe07_paper_feed.gd").new()
 var waiting={}
 var rails=[]
 var counters=[]
@@ -67,6 +68,7 @@ func install(map: Node3D,world):
 	series("check_wicket",bays)
 	stop=stock.piece("check_stop",room,END+Vector3.LEFT*1.22)
 	stop.rotation.y=-PI*.5
+	feed.fit(world,stop,stock)
 	var shade=bulb(stop,Vector3(0,2.224,-2.321),2.457,"ffe0bb")
 	shade.light_energy=1.185
 	bulkhead=solid(END+Vector3.RIGHT*.128+Vector3.UP*1.55,Vector3(.241,3.13,3.08),"")
@@ -128,6 +130,7 @@ func tick(game):
 	var b=s.imprints
 	var trimmed=s.elapsed-b.get("refund",{}).get("released",INF)>=CUT
 	close_end(trimmed)
+	feed.sync(s)
 	if trimmed and not b.refund.has("returned"):
 		var folded=Rect2(END.x-.24,L.QUEUE.position.y,L.QUEUE.end.x-END.x+.24,L.QUEUE.size.y)
 		var n=Returns.collect(s,b.refund,folded,START+Vector3(.87,.032,.035),13)
@@ -195,7 +198,7 @@ func listen(game,p,entry: Dictionary):
 	game.log_event("退号回执","交接、问询、登记。退了三联。墙那头又落了一次章。")
 	for person in game.players.values():
 		if L.QUEUE.has_point(Vector2(person.position.x,person.position.z)):
-			game.notify_player(person.peer_id,"退号联已齐。跟着回亮的灯，原路返回转运廊。",4.2)
+			game.notify_player(person.peer_id,"西边的路通了。东头……谁又盖了一次章？",4.2)
 
 func display(game):
 	if not is_instance_valid(game.local_player): return
@@ -204,6 +207,7 @@ func display(game):
 	var info=game.state.get("imprints",{}).get("refund",{})
 	var age=game.state.elapsed-info.get("released",INF)
 	close_end(age>=CUT)
+	feed.sync(game.state)
 	room.visible=here.x>4.9 and absf(here.z-START.z)<12. and absf(here.y-START.y)<3.15
 	if not room.visible: return
 	var t=game.state.elapsed
@@ -252,6 +256,7 @@ func display(game):
 	if book.has("transit"):
 		game.world.imprint.play(game,book.transit,"drawer_slide",START+Vector3(3.,1.927,-1.2),-6.)
 	wrong_side(p,age)
+	feed.display(game,p,info,age)
 
 func wrong_side(p,age: float):
 	# On the fourth stroke the applicant is on the employee side of

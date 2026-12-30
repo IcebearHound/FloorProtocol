@@ -57,7 +57,9 @@ func run():
 		if id in EXTRA: check(not blocked(game.world.doors[id]),"body crosses "+id)
 	# Do not re-bake a new graph for QA. Use the one players actually have.
 	for id in game.world.targets:
-		if id!="dossier" and id not in SectionTest.File.KEYS and not id.begins_with(SectionTest.Contact.KEY): check(approach(id),"routed, in reach and aimed "+id)
+		# No public nav cell ends in the folded hallway. Section.wickets
+		# sweeps this last stretch, verifies its floor and tests the live ray.
+		if id not in ["dossier",SectionTest.File.FOURTH] and id not in SectionTest.File.KEYS and not id.begins_with(SectionTest.Contact.KEY): check(approach(id),"routed, in reach and aimed "+id)
 	for at in [Vector2(-6.,14.),Vector2(10.5,10.),Vector2(-25.5,-13.),Vector2(-10.25,-22.),Vector2(22.,-23.),Vector2(-7.,-54.)]:
 		var place=Levels.ground(at.x,at.y)
 		check(layout.contains(at) and walkable(place) and on_floor(place),"added floor "+str(at))
@@ -292,6 +294,8 @@ func sightlines():
 		"depth":[Vector3(-71.62,1.609,-59.08),Vector3(-71.247,1.535,-61.30)],
 		"return_counter":[Vector3(74.684,1.612,-22.192),Vector3(78.149,1.473,-23.643)],
 		"return_terminal":[Vector3(40.23,1.61,-23.726),Vector3(45.038,1.492,-22.896)],
+		"return_slip":[Vector3(44.13,1.638,-23.082),Vector3(44.795,1.249,-23.01)],
+		"return_double":[Vector3(43.851,1.62,-23.626),Vector3(45.173,1.549,-23.29)],
 		"carriage":[Vector3(-16.41,1.62,-62.33),Vector3(-11.47,1.4,-64.933)],
 		"breaker":[Vector3(-33.029,1.613,-52.029),Vector3(-35.424,1.498,-50.451)],
 		"shadow":[Vector3(-35.026,1.638,-53.119),Vector3(-32.14,1.554,-47.943)],
@@ -315,7 +319,9 @@ func sightlines():
 			preload("res://scripts/campaign/safe07_relief.gd").open(game.state.imprints,4,leg,game.state.elapsed-7.)
 			game.state.imprints.water["crossed_first"]=game.state.elapsed-4.98
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}
-		if key=="return_terminal": game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
+		if key in ["return_terminal","return_slip","return_double"]:
+			game.state.imprints={"refund":{"step":3,"released":game.state.elapsed-3.4}}
+			if key=="return_double": game.state.imprints.refund["claimed"]=game.state.elapsed-.55
 		if key in ["staff","depth"]: game.state.imprints={"sounding":{"at":game.state.elapsed-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":game.state.elapsed-2.}}}}
 		if key in ["shadow","extra_shadow"]: game.state.imprints={"negative":{"index":2,"dark":game.state.elapsed-4.5}}
 		if key.begins_with("return_") or key in ["staff","depth","shadow","extra_shadow","backflow","west_drops"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617

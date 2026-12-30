@@ -81,6 +81,7 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 				var counter=book.get("refund",{})
 				retreat=swell(clock-counter.get("ink",INF),.94)
 				retreat=maxf(retreat,swell(clock-counter.get("released",INF)-1.07,2.13))
+				retreat=maxf(retreat,swell(clock-counter.get("claimed",INF),1.51))
 			retreat=maxf(retreat,swell(clock-file.get("filed",INF),4.57))
 	# Nearly drop to room tone for both taps. Only the player at the
 	# panel should hear the gap, not a teammate still at the file desk.

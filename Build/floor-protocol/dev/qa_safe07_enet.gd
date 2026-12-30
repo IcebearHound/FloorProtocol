@@ -187,7 +187,6 @@ class Transfer extends Probe:
 		ack.rpc_id(1,"reflected",failures.is_empty())
 
 	func operate(rising: bool) -> bool:
-		var p=game.local_player
 		var folds=game.world.depth.folds
 		var stage_before=0 if rising else 1
 		if not await wait_for(func():return marks("water").get("stage",-1)==stage_before and folds.drains[0].thread.visible):
@@ -199,15 +198,19 @@ class Transfer extends Probe:
 			if chosen: seen.append(row.key)
 		if seen.size()!=1:
 			check(false,"one distinct column on each peer"); return false
-		var aim=game.world.targets[seen[0]].position
+		return await pull(seen[0],func():return marks("water").get("stage",-1)==stage_before+1)
+
+	func pull(key: String,finished: Callable) -> bool:
+		var p=game.local_player
+		var aim=game.world.targets[key].position
 		var delta=aim-p.camera.global_position
 		look(atan2(-delta.x,-delta.z),atan2(delta.y,Vector2(delta.x,delta.z).length()))
-		if not await wait_for(func():return p.aim_target()==seen[0] and game._near(p,seen[0]),3.):
-			check(false,"physical valve ray "+seen[0]); return false
+		if not await wait_for(func():return p.aim_target()==key and game._near(p,key),3.):
+			check(false,"physical target ray "+key); return false
 		Input.action_press("interact")
-		var moved=await wait_for(func():return marks("water").get("stage",-1)==stage_before+1,5.)
+		var moved=await wait_for(finished,5.)
 		Input.action_release("interact")
-		check(moved,"real hold turns "+seen[0]+" from observed glass")
+		check(moved,"controller hold reaches host: "+key)
 		return moved
 
 	@rpc("authority","call_remote","reliable")
@@ -231,6 +234,11 @@ class Transfer extends Probe:
 		last_number.rpc_id(other)
 		if not await reported("01"): return
 		check(returned() and Windows.phase(game.players[other].position)<6.,"both players inside the restored corridor on host")
+		if not failures.is_empty(): return
+		collect_stub.rpc_id(other)
+		if not await reported("04"): return
+		var file=Depth.File
+		check(marks("refund").has("claimed") and file.witness(game.state,file.SECOND) and file.transcript(game.state,1).has("measure:stub"),"host files the original pulled by guest")
 
 	func cross_to(bay: int) -> bool:
 		var p=game.local_player
@@ -265,3 +273,13 @@ class Transfer extends Probe:
 		look(.0)
 		check(await wait_for(returned,6.),"guest sees six bays and the closed end after 01")
 		ack.rpc_id(1,"01",failures.is_empty())
+
+	@rpc("authority","call_remote","reliable")
+	func collect_stub():
+		var chute=game.world.depth.refund.feed
+		check(await walk(Windows.END+Vector3.LEFT*1.23),"guest approaches the fourth window on the restored floor")
+		check(await wait_for(func():return chute.field.collision_layer==4 and chute.original.visible,5.),"04 has a real slip after the fourth press")
+		if failures.is_empty():
+			await pull(Depth.File.FOURTH,func():return marks("refund").has("claimed"))
+			check(await wait_for(func():return not chute.original.visible and chute.duplicate.visible and chute.field.collision_layer==0,4.),"guest sees the inside carbon, cannot take another")
+		ack.rpc_id(1,"04",failures.is_empty())

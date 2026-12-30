@@ -283,7 +283,7 @@ func steps():
 	elif Pair.Depth.active(s):
 		var second=Pair.Depth.witness(s,Pair.Depth.SECOND)
 		var third=Pair.Depth.witness(s,Pair.Depth.THIRD)
-		milestones.append_array([["核验",s.reception_done],["复测" if second else "内线",second and third],["取档" if s.orders[Pair.LOCK].done else "底片",s.archive_done],["叫梯",g.director.Car.called(s)]])
+		milestones.append_array([["核验",s.reception_done],["复测" if second else "到场",second and third],["取档" if s.orders[Pair.LOCK].done else "底片",s.archive_done],["叫梯",g.director.Car.called(s)]])
 	else:
 		milestones.append_array([["接待",s.reception_done],["底片" if Pair.active(s) else "工单",s.orders[Pair.LOCK].done if Pair.active(s) else s.orders_done>=s.orders_required],["取档",s.archive_done],["叫梯",g.director.Car.called(s)]])
 	var pending=true

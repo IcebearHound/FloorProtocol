@@ -205,5 +205,75 @@ def terminus():
             box('Lamp','ff6335' if j==2 else FERROUS,(x,1.784+j*.101,-1.298),(.072,.071,.043))
 
 
-MODELS={'check_stop':terminus,'check_wicket':walkway,'check_punch':pigeonhole,'check_die':die,
+def perforator():
+    """Withdrawal side of the duplicate feed. Zero on the sill; the
+    removable sheet rests between two platen rollers. Rubber feet are
+    over the sill, the die and rack overhang the public side."""
+    for s in BOTH:
+        for z in [-.096,-.009]:
+            rod('Rubber',INK,(s*.169,.001,z),(s*.169,.019,z),.022,10)
+    # The unused length runs into this under-sill cassette. Keep the
+    # body clear of the steel ledge rather than scaling the typography.
+    press('Grey',MARINE,(0,-.069,.125),(.411,.144,.191),.016,.004)
+    press('Steel',SLATE,(0,-.066,.221),(.378,.106,.014),.009,.002)
+    for s in BOTH:
+        rod('Steel',ZINC,(s*.174,-.071,.226),(s*.174,-.071,.232),.006,8,True)
+    for i in range(4):
+        box('Grey',INK,(.0,-.049-i*.013,.229),(.292,.006,.003))
+    press('Steel',FERROUS,(0,.029,.049),(.472,.037,.362),.011,.002)
+    press('Grey','bfc2b9',(0,.067,.052),(.465,.067,.348),.012,.004)
+    press('Steel',SLATE,(-.026,.073,.222),(.376,.047,.017),.009,.002)
+    box('Steel',INK,(-.026,.076,.232),(.331,.014,.006))
+    for j in range(27):
+        box('Steel','b5ad9e',(-.18+j*.01188,.078,.236),(.007,.012,.003))
+    box('Steel',ZINC,(0,.104,.044),(.443,.01,.318))
+    # Narrow slot, fluted spindle and brass draw wheels.
+    press('Grey',FERROUS,(0,.111,.158),(.397,.026,.112),.006,.002)
+    box('Rubber',INK,(0,.125,.160),(.344,.004,.081))
+    for z in (.129,.191):
+        rod('Steel',ZINC,(-.213,.128,z),(.213,.128,z),.012,10,True)
+        rod('Rubber','28292b',(-.129,.128,z),(.129,.128,z),.022,16,True)
+        for s in BOTH:
+            x=s*.151
+            rod('Steel','be8744',(x-.015,.128,z),(x+.015,.128,z),.022,16,True)
+    # Copper clips, service seams and a run of louvres on the casing.
+    for s in BOTH:
+        x=s*.197
+        with at((x,0,0)):
+            press('Steel',ALLOY,(0,.123,.159),(.036,.062,.133),.007,.002)
+            for z in [.116,.197]:
+                rod('Steel',FERROUS,(.023*s,.129,z),(.017*s,.129,z),.009,8,True)
+            for z in (-.087,.041):
+                rod('Steel',SLATE,(0,.108,z),(0,.112,z),.006,8,True)
+            for j in range(9):
+                box('Grey',SLATE,(.0363*s,.072,-.069+j*.018),(.002,.027,.008))
+    press('Rubber',INK,(.187,.07,.23),(.058,.033,.013),.006,.001)
+    press('Lamp','fea33b',(.187,.07,.237),(.041,.017,.006),.004,.001)
+    # Starter guide behind the page. The black tongue masks the feed line.
+    with at((0,.1,.066),(-.31,0,0)):
+        press('Steel','858987',(0,.058,0),(.337,.118,.016),.01,.002)
+        box('Rubber',SLATE,(0,.105,.009),(.282,.013,.003))
+        for s in BOTH:
+            press('Steel',ZINC,(.157*s,.065,.012),(.014,.09,.009),.004,.002)
+
+
+def fourth():
+    # Pivot on the tear-off line, 303 x 202 mm pin feed stock. The upper
+    # edge curls towards the glass at one corner. All ink is a single scan.
+    def warp(u,v):
+        x=(u-.5)*.303
+        y=(1.-v)*.202
+        z=.008*(u-.52)**2+.0007*sin(5*pi*u+.8*v)
+        z-=.009*(1-v)**3+.011*u**8*(1.-v)**4
+        z-=.0018*abs(v-.801)
+        return x,y,z
+    grid('PinkStub',WHITE,(19,18),warp)
+    def back(u,v):
+        x,y,z=warp(u,v)
+        return x,y,z-.00062
+    grid('Paper','e2a397',(19,18),back,reverse=True)
+
+
+MODELS={'check_perforator':perforator,'check_stub04':fourth,
+        'check_stop':terminus,'check_wicket':walkway,'check_punch':pigeonhole,'check_die':die,
         'check_exitbox':exit_box}

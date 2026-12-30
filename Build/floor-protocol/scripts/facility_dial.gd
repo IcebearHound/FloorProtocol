@@ -201,7 +201,10 @@ static func draw(h,objective: String):
 		var back=state.get("section_file",{}).has("choice")
 		var line="沿原梯返回西干管" if back else "最后读数   −14.70 m"
 		if not Levels.unlisted(p.position):
-			line="退号完毕  ·  西侧通转运廊" if state.get("imprints",{}).get("refund",{}).has("released") else "最后读数   −10.50 m"
+			var receipt=state.get("imprints",{}).get("refund",{})
+			line="退号完毕  ·  西侧通转运廊" if receipt.has("released") else "最后读数   −10.50 m"
+			if preload("res://scripts/campaign/safe07_paper_feed.gd").offered(state):
+				line="04 窗有纸  ·  西侧可返回"
 		h.text(Vector2(45,96),line,20,PAPER)
 		Frame.dock(h.canvas)
 		return

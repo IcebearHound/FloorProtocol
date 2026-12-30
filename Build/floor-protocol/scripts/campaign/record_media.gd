@@ -30,13 +30,34 @@ var rotation_phase=0.:
 		rotation_phase=value
 		if sleeve: sleeve.material.set_shader_parameter("run",value*.435)
 
+# The same stock used by the printer, the reading room and the two-part
+# paper trail. Do not crop a teammate's view or stamp the document twice.
+const CUTTINGS={
+	"gazette":["personnel",Rect2(2,2,539,720)],
+	"dossier":["personnel",Rect2(545,2,539,720)],
+	"directory":["personnel",Rect2(2,726,539,720)],
+	"voucher":["supper",Rect2(546,1190,537,255)]
+}
+
+static func cutting(key: String) -> Texture2D:
+	if key=="stub": return load("res://assets/last_service/check_carbonstub.png")
+	var spec=CUTTINGS[key]
+	var leaf=AtlasTexture.new()
+	leaf.atlas=load("res://assets/last_service/check_"+spec[0]+".png")
+	leaf.region=spec[1]
+	leaf.filter_clip=true
+	return leaf
+
 func prepare(c,row: Dictionary,picture: Texture2D):
 	item=row
 	name="RecordMedia"
 	clip_contents=true
 	mouse_filter=MOUSE_FILTER_IGNORE
 	size_flags_horizontal=SIZE_EXPAND_FILL
-	if row.fact.begins_with("carbon:"):
+	if row.entry.has("cutting"):
+		still=picture
+		texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif row.fact.begins_with("carbon:"):
 		var ticket=preload("res://scripts/campaign/carbon_ticket.gd")
 		var site=row.fact.trim_prefix(ticket.NAME)
 		if ticket.SITES.has(site):

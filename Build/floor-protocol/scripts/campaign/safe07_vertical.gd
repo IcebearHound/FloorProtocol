@@ -63,7 +63,7 @@ func isolated(game) -> bool:
 	return held
 
 func hold(game,p,key: String,delta: float) -> bool:
-	return folds.manifold.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or File.hold(game,p,key,delta)
+	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
 	for car in cars: car.display(game)

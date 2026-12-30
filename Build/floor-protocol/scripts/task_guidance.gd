@@ -191,7 +191,7 @@ func handover(out: Array,s: Dictionary) -> Array:
 	var pair=preload("res://scripts/campaign/double_entry.gd")
 	if not s.reception_done: add_task(out,"reception",pair.label(s))
 	elif File.active(s) and not File.witness(s,File.SECOND):
-		add_task(out,"facility_office","B2 · 听值班内线",false,"有人还没下楼，却已经在 B1 签收。按住 E 调取内线，或查医务冷柜。")
+		add_task(out,"facility_office","B2 · 听值班内线",false,"有人还没下楼，却已经在 B1 签收。按住 E 听内线。医务冷柜、东转运廊的退号存根也能作证。")
 		add_task(out,"facility_cold","B2 · 改查冷链留存",true,"按住 E 校准温控，读出同号手环的记录。可替代值班内线。")
 	elif File.active(s) and not File.witness(s,File.THIRD):
 		add_task(out,"facility_dense","B3 · 查封存目录",false,"按住 E 翻出封存目录，查西干管的标高。也可以去泵房做压力复测。")

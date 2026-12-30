@@ -51,6 +51,7 @@ const TABLE={
 	"Unit":["res://assets/last_service/check_units.png",0.337,0.103,0.271,0.037,0],
 	"Station":["res://assets/last_service/check_survey.png",0.36,0.123,0.305,0.061,0],
 	"Storey":["res://assets/last_service/check_levels.png",0.39,0.103,0.247,0.06,0],
+	"PinkStub":["res://assets/last_service/check_carbonstub.png",0.688,0.01,0.184,0.055,0],
 	"ReturnSign":["res://assets/last_service/check_return_signs.png",0.33,0.143,0.68,0.044,0],
 	"Circular":["res://assets/last_service/check_notices.png",0.64,0.01,0.205,0.038,0],
 	"Interlock":["res://assets/last_service/check_interlock.png",0.442,0.122,0.238,0.073,0],

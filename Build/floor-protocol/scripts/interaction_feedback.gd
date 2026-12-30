@@ -213,6 +213,11 @@ static func facility(g,key: String) -> Dictionary:
 		if p.station_latched or not relief.inside(s.get("imprints",{}),p.position): return {}
 		duration=relief.HOLD
 		if not g._near(p,key): status="走到手轮正面"
+	elif key==stub.FOURTH:
+		var feed=preload("res://scripts/campaign/safe07_paper_feed.gd")
+		if not feed.offered(s) or p.station_latched: return {}
+		duration=feed.HOLD
+		if not g._near(p,key): status="靠近 04 窗"
 	elif key in stub.KEYS:
 		if s.get("section_file",{}).has("choice"): return {}
 		duration=stub.HOLD
@@ -270,6 +275,9 @@ static func facility(g,key: String) -> Dictionary:
 	data.tip=""
 	data.show_progress=false
 	if data.status=="active": data.status_text="按住不放"
+	if key==stub.FOURTH:
+		data.title="抽出退号存根"
+		data.show_progress=true
 	if key in stub.KEYS:
 		data.title="抽回底联" if key==stub.KEYS[0] else "替他签收"
 		data.tip="清除身份暴露 · 凝视客离场 90 秒" if key==stub.KEYS[0] else "保留重号 · 延迟封楼 120 秒"
@@ -302,6 +310,7 @@ static func outcome(g,previous: Dictionary) -> String:
 		if f.get("done",{}).has(id) or str(previous.get("event","")) in f.get("history",[]): return "complete"
 	if source=="facility":
 		var s=g.state
+		if id==preload("res://scripts/campaign/safe07_underprint.gd").FOURTH and s.get("imprints",{}).get("refund",{}).has("claimed"): return "complete"
 		if s.get("facility_done",{}).get(id,false) or s.get("wing_relays",{}).get(id,false) or id in s.get("tapes",[]): return "complete"
 		if id=="archive" and s.get("archive_done",false) or id=="dossier" and not s.get("case_ground",false): return "complete"
 		if id=="rescue" and not g.players.values().any(func(p): return p.captured): return "complete"
