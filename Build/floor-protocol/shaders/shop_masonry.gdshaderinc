@@ -138,6 +138,17 @@ void fragment() {
 			metal=.268;
 			tint*=.97+.48*grit;
 			relief=.009*(raw.g-.28)*fine+.001*grit;
+		} else if(finish==4 && UV.x>.390 && UV.x<.517 && UV.y<.126) {
+			// Only the brick swatch of Houses. Keep the shutter, window
+			// rebates and rolled roof on their original atlas islands.
+			vec2 joint=abs(fract(p/vec2(.30,.15)+.5)-.5)*vec2(.30,.15);
+			float grout=max(line_at(joint.x,.002,px.x),line_at(joint.y,.002,px.y));
+			float base_band=1.-smoothstep(.54-px.y,.54+px.y,here.y);
+			float stripe=line_at(here.y-1.04,.067,px.y);
+			tint=mix(vec3(.65,.69,.70),vec3(.051,.096,.16),base_band);
+			tint=mix(tint,vec3(.012,.133,.46),stripe);
+			tint*=1.+.49*grit-.31*grout*fine;
+			rough=.46+.27*grout;
 		} else if(finish==5 && !flat_top && here.y>4.28 && here.y<10.82) {
 			vec2 size=vec2(696.,839.);
 			vec2 aa=max(.55*(abs(du)+abs(dv))*size,vec2(.18));

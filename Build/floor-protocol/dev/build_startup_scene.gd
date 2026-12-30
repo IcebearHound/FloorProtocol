@@ -193,6 +193,8 @@ func bake_patterns(source: Dictionary) -> Dictionary:
 	for zone in source.counters:
 		var counter=source.counters[zone].duplicate()
 		counter.faces={"mesh":builder.pattern_mesh(counter.faces)}
+		if counter.has("depot"):
+			counter.depot=preload("res://scripts/campaign/parcel_depot.gd").bake_drawings(counter.depot)
 		result.counters[zone]=counter
 	return result
 

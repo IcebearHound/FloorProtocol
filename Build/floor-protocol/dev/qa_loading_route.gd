@@ -79,7 +79,11 @@ func verify_fittings(loader,map: Node3D):
 	var patterns=index.fitting_patterns
 	check(not index.parent_slots.is_empty() and loader.incremental_scene.native_scenes>=index.parent_slots.size(),"native street replay completed")
 	check(loader.pattern_task<0 and is_same(patterns,loader.fitting_patterns),"prepared street uses the index without a pattern worker")
-	for row in [["Buildings/HouseA/ReadingRoom",patterns.linen],["Buildings/NPCResidence/Floor1/Unit101/Living",patterns.flats[101].living],["Dispatch",patterns.counters.B07.faces]]:
+	var matches=[["Buildings/HouseA/ReadingRoom",patterns.linen],["Buildings/NPCResidence/Floor1/Unit101/Living",patterns.flats[101].living],["Dispatch",patterns.counters.B07.faces]]
+	if patterns.counters.B07.has("depot"):
+		matches.append(["Buildings/B07/Depot/Storefront",patterns.counters.B07.depot.front])
+		matches.append(["Buildings/B07/Depot/Shelving",patterns.counters.B07.depot.room])
+	for row in matches:
 		var part=map.get_node_or_null(row[0])
 		if not check(part is MeshInstance3D and part.mesh==row[1].mesh,"reuse baked mesh: "+row[0]): continue
 		check(part.get_active_material(0)!=part.mesh.surface_get_material(0),"sampler edits stay local: "+row[0])

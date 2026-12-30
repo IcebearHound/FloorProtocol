@@ -2,13 +2,14 @@ extends "res://scripts/campaign/route_objects.gd"
 ## Measure in the authored street frame. V8 translates whole lots; the two
 ## moving drum doors instead inherit their actual imported mesh transforms.
 const Mailroom=preload("res://scripts/campaign/dispatch_fittings.gd")
+const Depot=preload("res://scripts/campaign/parcel_depot.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 
 # These locations use authored coordinates. The laundry, fuel kiosk and
 # dispatch offset still need the live building or its moving parts.
 const FIXED=["B01","B03","B05","B06","B07","A01","A09","water-pump"]
 
-static func draw_counter(zone: String) -> Dictionary:
+static func draw_counter(zone: String,with_depot: bool=true) -> Dictionary:
 	var b=new()
 	match zone:
 		"B01": b.clinic()
@@ -19,7 +20,9 @@ static func draw_counter(zone: String) -> Dictionary:
 		"A01": b.cooler()
 		"A09": b.guard()
 		"water-pump": b.waterworks()
-	return {"faces":b.cut_pattern(),"pose":b.pose}
+	var result={"faces":b.cut_pattern(),"pose":b.pose}
+	if zone=="B07" and with_depot: result.depot=Depot.patterns()
+	return result
 
 static func steps(map: Node3D,counters: Dictionary={}) -> Array:
 	var jobs=[]
@@ -41,6 +44,8 @@ static func steps(map: Node3D,counters: Dictionary={}) -> Array:
 	if map.get_meta("layout_revision","")=="huaiyin-v6":
 		jobs.append_array(preload("res://scripts/campaign/clinic_elevation.gd").steps(map))
 		jobs.append_array(preload("res://scripts/campaign/shop_joinery.gd").steps(map))
+		if map.has_node("Buildings/B07/PostalEntrance") and not map.has_node("Buildings/B07/Depot"):
+			jobs.append(Depot.install.bind(map,counters.get("B07",{}).get("depot",{})))
 		jobs.append_array(preload("res://scripts/campaign/service_corner.gd").steps(map))
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and not map.has_node("StreetAds"):
 		jobs.append(preload("res://scripts/campaign/street_ads.gd").install.bind(map))
@@ -68,7 +73,7 @@ static func build(map: Node3D,zone: String,key: String,counter_pattern: Dictiona
 		b.laundry(map)
 		host=b.mount(map,key)
 	else:
-		if counter_pattern.is_empty(): counter_pattern=draw_counter(zone)
+		if counter_pattern.is_empty(): counter_pattern=draw_counter(zone,false)
 		# The parcel scale and its light inherit the dispatch drawing frame.
 		b.pose=counter_pattern.pose
 		host=b.mount_pattern(map,key,counter_pattern.faces)

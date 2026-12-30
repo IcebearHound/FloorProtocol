@@ -3,6 +3,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## D3-03 for the last invitation and D3-06 for the evening power cut.
 const Signs=preload("res://scripts/campaign/shop_signs.gd")
 const Joinery=preload("res://scripts/campaign/shop_joinery.gd")
+const Depot=preload("res://scripts/campaign/parcel_depot.gd")
 var eye: Camera3D
 
 func aim_at(tag: String,center: Vector3,step_back: Vector3,angle: float):
@@ -34,6 +35,41 @@ func inspect_street(map: Node3D):
 			check(matches==info[3].size(),key+"/"+info[0]+" only the designated cladding takes rain")
 	var glass=map.get_node("Buildings/B05/Glasses").get_active_material(0)
 	check(glass.shader==preload("res://shaders/building_window.gdshader") and glass.get_shader_parameter("street") and glass in weather.cladding,"grocery sightline uses the weathered transparent pane")
+
+func inspect_depot(map: Node3D,dark: bool):
+	var lot=map.get_node("Buildings/B07")
+	var depot=lot.get_node_or_null("Depot")
+	if not check(depot and depot.has_node("Storefront") and depot.has_node("Shelving"),"street-facing parcel shop fitted"): return
+	Depot.install(map,{})
+	check(lot.get_node("Depot")==depot and not lot.get_node("PostalEntrance/ParcelSign").visible,"single B07 lightbox replaces the old entrance title")
+	var weather=c.neighborhood_environment.weather
+	var face=depot.get_node("Storefront")
+	var glass=false
+	var header=false
+	for i in face.mesh.get_surface_count():
+		var m=face.get_active_material(i)
+		if m is ShaderMaterial:
+			glass=m in weather.cladding and m.get_shader_parameter("single_surface")
+		elif m.albedo_texture==Depot.PRINT and m.emission_enabled:
+			header=(m.emission_energy_multiplier==0.)==dark
+	check(glass and header and face.visibility_range_end==0.,"north pane takes rain and the full-width sign follows the circuit")
+	var shell=lot.get_node("Hangar1")
+	var triangles=shell.mesh.get_faces()
+	var pose=map.global_transform.affine_inverse()*shell.global_transform
+	var clear=true
+	for i in range(0,triangles.size(),3):
+		var center=pose*((triangles[i]+triangles[i+1]+triangles[i+2])/3.)
+		if center.z<64.85 and center.y<2.78 and center.x> -42.9 and center.x< -33.15: clear=false
+	check(clear,"no opaque warehouse wall behind the new windows")
+	var supports=depot.get_node("ShelfSupports")
+	check(supports.get_child_count()==3 and supports.get_children().all(func(s): return absf(s.position.x)>3.7 and s.shape.size==Depot.BAY_SIZE),"side racks have supports clear of the centre aisle")
+	for side in ["EastAisle","WestAisle"]:
+		var lamp=depot.get_node(side)
+		check(lamp.visible!=dark and lamp.get_meta("circuit")=="shop" and not lamp.shadow_enabled,side+" follows the shop outage")
+	for i in 5:
+		var cart=lot.get_node("mailBox-"+str(i))
+		var bounds=Signs.bounds(map,cart)
+		check(bounds.size.distance_to(cart.get_meta("postal_dimensions"))<.006 and absf(bounds.position.y-.152)<.005,"loaded trolley keeps its pavement footprint: "+str(i))
 
 func route():
 	if not check(DisplayServer.get_name()!="headless","requires live shop facades"):return
@@ -68,6 +104,7 @@ func route():
 	var invitation=c.public.day>3 or c.public.five_day.event=="D3-03" or "D3-03" in c.public.five_day.history
 	check(board.get_surface_override_material(0)==chalk and (chalk.uv1_offset.y>.5)==invitation,"counter chalk follows the actual invitation")
 	var dark=c.Household.evening(c.public)
+	inspect_depot(map,dark)
 	var spin=shop.get_node("Spin")
 	var connected=[title,chalk,spin.get_active_material(0),spin.get_active_material(1)]
 	check(absf(shop.get_node("Oven").position.z-shop.get_node("Studio").position.z)<.01,"lightboxes meet at shared edge")
@@ -87,6 +124,8 @@ func route():
 	await aim_at("laundry-joint",map.to_global(Vector3(-47.2448,.92,-68.91)),Vector3(.64,.7,2.08),59.)
 	await aim_at("arch",map.to_global(Vector3(61.113,7.94,-61.83)),Vector3(-6.91,-5.46,8.44),49.)
 	await aim_at("dispatch",map.to_global(Vector3(-38.8,2.52,64.76)),Vector3(-2.54,-.72,-6.1),54.)
+	await aim_at("dispatch-corner",map.to_global(Vector3(-40.6,2.05,65.6)),Vector3(-6.45,-.32,-5.51),55.)
+	await aim_at("dispatch-racks",map.to_global(Vector3(-36.12,1.07,68.94)),Vector3(-3.43,.58,-3.42),61.)
 	var menu=map.to_global(Signs.bounds(map,board).get_center())
 	await aim_at("pizza",menu+Vector3(2.45,0,9.24),Vector3(1.35,-1.42,8.86),47.)
 	await aim_at("chalk",menu-Vector3.UP*.71,Vector3(.32,-.73,4.6),47.)

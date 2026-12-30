@@ -188,20 +188,20 @@ func market():
 			rod(root,Vector3(x*s,3.879,1.463),.039,EDEN,PAINT,8)
 
 func dispatch():
-	# The parcel hall faces north after the site rotation. Pin the straps
-	# and shoes to the existing jambs; the 2.76 m opening stays untouched.
-	pose=Transform3D(Basis(Vector3.UP,PI),Vector3(-38.8,0,64.76))
-	for s in [-1.,1.]:
-		var x=s*1.454
-		box(Vector3(x,1.47,.304),Vector3(.064,2.802,.041),EDEN)
-		for h in [.324,.401,2.396,2.797]:
-			box(Vector3(x,h,.31),Vector3(.14,.043,.061),NICKEL)
-		rod(Vector3(x,2.512,.309),Vector3(x,3.046,1.037),.032,EDEN,PAINT,8)
-		box(Vector3(x,2.862,.332),Vector3(.152,.034,.068),GOLD)
-	for i in range(-5,6):
-		box(Vector3(.338*i,3.037,.647),Vector3(.036,.057,1.099),NICKEL)
-	box(Vector3(0,3.029,1.147),Vector3(3.6,.089,.065),JASPER)
-	box(Vector3(0,2.991,1.182),Vector3(3.616,.026,.023),GOLD)
+	# West loading shutter, two transom lights and the downpipe between
+	# them. Leave the projection under the new lightbox clear for CCTV.
+	pose=Transform3D(Basis(Vector3.UP,-PI/2),Vector3(-43.015,0,64.76))
+	for x in [1.5545,2.4455]:
+		pose.origin.z=64.76+x
+		surround(.785,2.119,2.881,NICKEL)
+	pose.origin.z=64.76
+	drain(3.41,-.16,4.09,NICKEL)
+	box(Vector3(6.,3.053,.061),Vector3(4.,.146,.16),INK)
+	box(Vector3(6.,2.986,.14),Vector3(4.,.028,.023),NICKEL)
+	for x in [4.067,7.933]:
+		box(Vector3(x,1.48,.036),Vector3(.126,3.,.099),INK)
+		for j in 5:
+			box(Vector3(x,.25+.165*j,.088),Vector3(.123,.07,.009),GOLD,PAINT,Basis(Vector3.BACK,.34))
 
 # Radial cuts leave a fine shadow line between the stones without the
 # overlapping fronts of tangent boxes. The backs die inside the wall.
