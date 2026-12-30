@@ -105,7 +105,7 @@ func assemble():
 	car.free()
 	quit()
 
-func photograph(car: Node3D) -> bool:
+func photograph(car: Node3D,file=PHOTO,aim=Vector3(0,.51,0),span=3.19) -> bool:
 	var view=SubViewport.new()
 	view.own_world_3d=true
 	view.transparent_bg=true
@@ -126,8 +126,7 @@ func photograph(car: Node3D) -> bool:
 	var eye=Camera3D.new()
 	view.add_child(eye)
 	eye.projection=Camera3D.PROJECTION_ORTHOGONAL
-	eye.size=3.19
-	var aim=Vector3(0,.51,0)
+	eye.size=span
 	eye.position=aim+Vector3(-4.,1.82,-3.16); eye.look_at(aim)
 	await process_frame; await RenderingServer.frame_post_draw
 	var image=view.get_texture().get_image()
@@ -138,4 +137,4 @@ func photograph(car: Node3D) -> bool:
 	icon.create_from_image(image,PortableCompressedTexture2D.COMPRESSION_MODE_LOSSLESS)
 	car.reparent(root)
 	view.free()
-	return ResourceSaver.save(icon,PHOTO)==OK
+	return ResourceSaver.save(icon,file)==OK

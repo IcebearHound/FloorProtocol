@@ -194,13 +194,13 @@ class Simplify:
         self.reorder.restype = None
         self.reorder.argtypes = [ptr, ptr, count, count]
 
-    def __call__(self, x, n, indices, goal, weight, error):
+    def __call__(self, x, n, indices, goal, weight, error, *, seams=None):
         out = np.empty_like(indices)
-        w = np.full(3, weight, np.float32)
+        w = np.broadcast_to(np.array(weight, np.float32), (n.shape[1],)).copy()
         length = self.reduce(out.ctypes.data, indices.ctypes.data, indices.size,
-                             x.ctypes.data, len(x), 12, n.ctypes.data, 12,
-                             w.ctypes.data, 3, None, max(12, goal * 3), error,
-                             4 | 8 | 32, None)
+                             x.ctypes.data, len(x), 12, n.ctypes.data, n.strides[0],
+                             w.ctypes.data, len(w), None if seams is None else seams.ctypes.data,
+                             max(12, goal * 3), error, 4 | 8 | 32, None)
         result = np.empty(length, "u4")
         self.reorder(result.ctypes.data, out.ctypes.data, length, len(x))
         return result.reshape(-1, 3)

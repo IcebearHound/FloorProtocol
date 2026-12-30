@@ -12,6 +12,10 @@
 
 公开工程的四轴机架、配送挂具、商店图标和旋翼合成音由本项目制作。有授权的本地版本另使用 Omar Zarzoura 的 Tactical Drones and Recon UAVs / FPV Strike Drone（TacticalDrones3D v1.0 FREE Sample）。按随包许可改装为民用货运机：拆除原载荷，按材质合并机身部件，分离四个桨轴，增加货架、导航灯和纸箱。仅在完整游戏中使用，仓库不含原始文件、贴图或改装后的独立模型。
 
+## 公路车辆
+
+**Vehicles by Bakerheit** · [Bakerheit](https://bakerheit.itch.io/) 的 BWC、Frack、Spagatti 车包（Bakerheit Credit License 1.0）。完整游戏中使用经座舱装配和多级简化的车辆；不随公开源码分发这些文件或改装模型。装配工具和游戏内驾驶、乘坐、换漆逻辑由项目制作。[本机资源装配](assets/rides/Elva.md)
+
 ## McLaren Elva
 
 项目方提供的 `McLaren_Elva.zip`（内含 `McLaren Elva.glb`），经确认可将优化模型随公开工程分发。拆分可动件，重做琥珀色车漆、内饰与灯组，补齐门槛、加油口和尾翼支撑，合批简化车身与轮胎，使用自制合成音效。原件未收入仓库。[资源与制作步骤](assets/rides/Elva.md)

@@ -110,6 +110,8 @@ Forward+ 默认开启 **FSR 2.2 质量**。已保存的档位（包括关闭）�
 
 [操作、剧情与回归检查](Build/floor-protocol/回线开发版.md) · [工程配置](Build/floor-protocol/project.godot) · [素材来源与许可](Build/floor-protocol/ASSET_CREDITS.md)
 
+**Vehicles by Bakerheit** · 完整游戏中的 BWC、Frack、Spagatti 车型使用 [Bakerheit](https://bakerheit.itch.io/) 车包。公开源码含 Elva 和[本机车辆装配工具](Build/floor-protocol/assets/rides/Elva.md)。
+
 ## 开发与导出
 
 **多会话协作时，以下验证和出包命令只在正式发布时集中执行一次。** 各模块提交源码和用例，列出待验收项。发布负责人固定候选提交，合并重复检查，遇到失败再把复现步骤和日志交给相应模块。修复后由同一负责人复测受影响的项目。详见[项目工作约定](AGENTS.md)。

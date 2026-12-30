@@ -13,3 +13,5 @@ preferences.cfg
 # Local, licensed Bikes adaptation. Distribute it only in the game PCK.
 /assets/rides/watch_round.scn
 /assets/rides/airlift.scn
+# Bakerheit vehicle packs: include compiled assets in the game only.
+/assets/rides/coachwork/

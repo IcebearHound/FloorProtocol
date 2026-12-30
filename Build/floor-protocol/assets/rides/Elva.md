@@ -19,3 +19,17 @@ py -3.12 dev/prepare_elva.py $zip "$work/opt.dll" "$work/elva.tmp"
 ```
 
 用图形后端同时重拍商店图。工具只处理该版 GLB 的拓扑；更换源文件须重新标定拆分与接触点。中间流和本机编译的库只用于制作，不随工程分发。
+
+## 在游戏内装配另外 15 款车
+
+**Vehicles by Bakerheit** · [作者主页](https://bakerheit.itch.io/)。Bakerheit Credit License 1.0 允许在完整游戏中使用；不得分发独立模型、贴图或改装数据。仓库只含工具与游戏逻辑，不含这些素材。请从作者处取得 BWC、Frack、Spagatti 的 GLB + Blend 版，在同一目录保留三个原 ZIP，不要解压到工程。单用公开源码可驾驶 Elva；缺少本地素材不会让旧车钥匙和车漆失效。
+
+先按上节准备 `$work/opt.dll`。以下命令在游戏工程目录内运行，`$packs` 是含三个 ZIP 的目录。使用全新的中间目录，只处理游戏选中的型号。
+
+```powershell
+py -3.12 -m pip install numpy==2.3.5 Pillow==13.0.0
+py -3.12 dev/prepare_coachwork.py $packs "$work/opt.dll" "$work/cars"
+& $Godot --path . --rendering-method forward_plus --script res://dev/bake_coachwork.gd -- "--source=$work/cars"
+```
+
+资源按游戏坐标装配到被 Git 忽略的 `assets/rides/coachwork/`。每个型号一份 .scn 和同名 .res。只在随游戏使用时需要该目录；联机的房主与客机应装入相同的车型。修改单车时，在 Python 命令末尾加该车的车型键（如 `bwcdiligence`）。菜单名、车身包络、悬架、座位和驾驶参数统一见 `scripts/campaign/road_models.gd`。模型都有独立的玻璃与舱门、可动方向盘、四轮和稀疏远景，使用相同的漆面函数。
