@@ -31,6 +31,7 @@ var phone_open_count=0
 var phone_was_open=false
 var call_timings=[]
 var call_skip_inputs=[]
+var saved_junction={}
 const Survival=preload("res://dev/qa_survival_inputs.gd")
 const DT=1.0/60.0
 const ENDPOINTS=["D1-01","D1-02","D1-03","D1-04","D1-05","D2-01","D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D3-06","D4-01","D4-02","D4-03","D4-04","D5-01","D5-02","D5-03","D5-04","D5-05","D5-06","D5-07","E-01","E-02","intake","safe_night","morning","facility"]
@@ -1096,7 +1097,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	var insert=false
 	if event=="E-02" and task_id=="train":
 		var trip=preload("res://dev/qa_night_trip.gd")
-		if not check(await trip.pass_impostors(c,capture_endpoint,false,step),"send two or three anomalous trains past the actual numbered door"): return false
+		var title="send two or three anomalous trains past the actual numbered door" if saved_junction.get("wave",0)==0 else "verify the remaining cars from the saved wave to the stopped reception train"
+		if not check(await trip.pass_impostors(c,capture_endpoint,false,step,saved_junction),title): return false
+		if not await train_checkpoint("E-02-train"): return false
 	if event=="E-02" and task_id in ["batch","route","answer","terminal","medical"]:
 		var target_id=c.aim()
 		if task_id=="batch":
@@ -1939,6 +1942,11 @@ func capture_medical_processing(original_token: String) -> bool:
 	if s.guidance=="nurse": key(KEY_E,false,true); await step(3)
 	await capture_endpoint("medical-processing")
 	return ok
+func train_checkpoint(tag: String) -> bool:
+	# Explicit probes only: a boundary-only run must not pause mid-journey.
+	if tag not in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false): return true
+	var saved=await save_checkpoint(tag)
+	return check(saved and not c.paused and not game.ui_block and not c.failure,"real E-02 pause save returns to the journey: "+tag)
 func train_ride_assertions(with_card: bool=false) -> bool:
 	await process_frame
 	var e=c.five_day.evacuation; var ride=e.ride; var s=c.public.five_day.world.evacuation
@@ -3864,9 +3872,10 @@ func dawn_evacuation_route():
 		if not await boundary_checkpoint("E-02"): return
 		if not wants_after("E-02"): return
 	if c.public.five_day.event=="E-02":
-		if not await Survival.bottle(self,"actual station approach with original carried water",45,false): return
-		if float(c.Nutrition.state(c.model.data,1).hunger)<25 and int(c.model.data.supplies.get("pizza",0))>0:
-			if not await preparation_meal("pizza"): return
+		if not c.public.five_day.done.has("board"):
+			if not await Survival.bottle(self,"actual station approach with original carried water",45,false): return
+			if float(c.Nutrition.state(c.model.data,1).hunger)<25 and int(c.model.data.supplies.get("pizza",0))>0:
+				if not await preparation_meal("pizza"): return
 		if not c.public.five_day.done.has("batch"):
 			for at in [Vector3(-30,-9.305532,-55.5),Vector3(-30,-9.305532,-74),Vector3(-28.6,-9.305532,-74),Vector3(-16.6,-5.88637,-74),Vector3(-8,-5.88637,-74),Vector3(-2,-5.88637,-73.58),Vector3(2,-5.88637,-73.58),Vector3(11,-10.07639,-74.08),Vector3(16,-10.07639,-74.82),point("station_receiver")-c.ORIGIN]:
 				if not await walk_line("original station walkway and public stair",c.ORIGIN+at): return
@@ -3902,9 +3911,15 @@ func dawn_evacuation_route():
 		var cabin_phases=[2.5,12.,33.]
 		var card_captured=false
 		var trip=preload("res://dev/qa_night_trip.gd").new()
+		var passenger=evacuation.journey.identity(p.peer_id)
+		var stop_requested="E-02-stop" in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false)
 		# Include the abduction, one timed siding and the mechanical release.
 		for i in 6600:
 			if c.public.stage=="intake" or c.failure: break
+			if stop_requested and trip.unlatched and p.rail_phase=="stop":
+				trip.release()
+				if not await train_checkpoint("E-02-stop"): return
+				stop_requested=false
 			trip.advance(c)
 			await step()
 			if cabin_inspect and c.public.stage=="home" and not cabin_phases.is_empty() and float(c.public.five_day.world.evacuation.ride_seconds)>=cabin_phases[0]:
@@ -3917,7 +3932,8 @@ func dawn_evacuation_route():
 				if not await train_ride_assertions(true): return
 				await capture_endpoint("train-card-returned")
 		trip.release()
-		if not check(c.public.stage=="intake" and c.public.five_day.world.evacuation.arrived and trip.boarded>=2 and trip.turned and trip.unlatched,"actual ride, rescue, ticket and reception film lead to SAFE-07 with treated identity and supplies"): return
+		var ride_title="actual ride, rescue, ticket and reception film lead to SAFE-07 with treated identity and supplies" if saved_junction.get("people",{}).is_empty() else "remaining stops match the saved ticket and rescue state through reception"
+		if not check(c.public.stage=="intake" and trip.completed_ride(c.public.five_day.world.evacuation,passenger,saved_junction),ride_title): return
 		if not await wait_actual_loading(): return
 		if not await boundary_checkpoint("intake"): return
 		if wants_after("intake"): await safe_intake_route()
@@ -5216,6 +5232,9 @@ func run():
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RETRY")=="1":
 			c.model.restore_checkpoint()
 			if not check(c.model.data.five_day.event==resume and not c.model.data.five_day.failed,"retry through the saved story checkpoint: "+resume): quit(1); return
+		if resume=="E-02":
+			# Freeze the actual checkpoint before setup advances the train clock.
+			saved_junction=c.model.data.five_day.world.get("evacuation",{}).get("junction",{}).duplicate(true)
 	elif not menu_start:
 		c.model.begin_five_day(26141001)
 	# Use a stable synthetic QA identity. Older actual checkpoints used the
