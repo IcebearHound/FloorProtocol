@@ -60,7 +60,7 @@ static func pending_amount(s: Dictionary,item: String) -> int:
 		if row.status not in ["claimed","refunded"]: count+=int(row.goods.get(item,0))
 	return count
 static func order_stock(data: Dictionary,item: String) -> int:
-	var count=total_owned(data,item)
+	var count=total_owned(data,item)+preload("res://scripts/campaign/fleet_load.gd").stock(data,item)
 	if item=="drone":
 		# Deploying or dropping an aircraft does not free a new pad slot.
 		var ledger=data.get("physical_items",{})

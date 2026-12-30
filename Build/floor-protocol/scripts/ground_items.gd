@@ -154,9 +154,11 @@ func line(p,from: Vector3,to: Vector3) -> Dictionary:
 	return p.get_world_3d().direct_space_state.intersect_ray(ray)
 
 func landing(p,rows: Dictionary,item: String) -> Array:
+	return landing_at(p,rows,item,p.global_position+Vector3.UP*.65,p.yaw)
+
+func landing_at(p,rows: Dictionary,item: String,start: Vector3,yaw: float) -> Array:
 	# Stay on this floor and on this side of a wall. Try the next free
 	# spot, or keep it in hand. Stacked props can hide a quest item.
-	var start=p.global_position+Vector3.UP*.65
 	# The centre ray alone can land a key halfway through a skirting board.
 	# Reserve this item at its rendered yaw, just off the floor.
 	var fixed_floor=not story() and Levels.on_site(game.state)
@@ -166,9 +168,9 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 	shape.size=Vector3.ONE*width
 	var test=PhysicsShapeQueryParameters3D.new()
 	test.shape=shape; test.collision_mask=Passage.sight(p); test.exclude=[p.get_rid()]
-	var facing=Basis(Vector3.UP,p.yaw)
+	var facing=Basis(Vector3.UP,yaw)
 	for offset in [0.,-.5,.5,-1.,1.,-1.5,1.5,PI]:
-		var direction=Vector3.FORWARD.rotated(Vector3.UP,p.yaw+offset)
+		var direction=Vector3.FORWARD.rotated(Vector3.UP,yaw+offset)
 		for reach in [.83,.52]:
 			var above=start+direction*reach
 			if not line(p,start,above).is_empty(): continue

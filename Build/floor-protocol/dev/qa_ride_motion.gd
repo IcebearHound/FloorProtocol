@@ -95,7 +95,44 @@ func simulation(hz: int,motor: bool,loaded: bool) -> float:
 	check(ride.speed==0. and absf(ride.tilt)<.001,"fully supported at rest")
 	return started
 
+func service_checks():
+	var fleet={}
+	Round.starter(fleet,1)
+	var row=fleet.watch_round.board
+	check(Round.Power.bay(Round.decode(row.park))==0 and row.charge==100.,"board starts on the garage coil")
+	check(Round.Power.bay(Round.Power.OLD_BOARD)<0 and Round.Power.bay(Round.Power.SPARE)==1,"second coil, not the driveway")
+	row.erase("charge")
+	row.park=Round.parking(Round.Power.OLD_BOARD,Round.YAW)
+	Round.service_records(fleet)
+	check(Round.Power.bay(Round.decode(row.park))==0 and Round.valid(fleet),"legacy default migrates indoors")
+	row.park=Round.parking(Round.Power.OLD_BOARD,Round.YAW)
+	row.charge=0.
+	Round.service_records(fleet)
+	check(row.charge==0. and Round.Power.bay(Round.decode(row.park))<0,"depleted vehicle at old address is not a legacy spawn")
+	row.charge=101.
+	check(not Round.valid(fleet),"reject overcharge")
+	row.charge=10.
+	for bike in [false,true]:
+		var reach=Round.Power.remaining(100.,bike)
+		var cost=Round.Power.cost(bike,reach,false,false,0.)
+		check(is_equal_approx(cost,100.) and Round.Power.cost(bike,-reach,true,false,1.)>cost and Round.Power.cost(bike,0.,true,true,1.)==0.,"energy follows loaded wheel travel")
+		check(Round.Power.valid({},bike) and not Round.Power.valid({"fuel" if bike else "charge":NAN},bike),"legacy and invalid energy readings")
+	var tank=Round.registered("motorcycle",Round.parking(Round.Power.LANE,PI))
+	fleet.watch_round.motorcycle=tank
+	var port=Round.Power.LANE+Round.Power.CAP.rotated(Vector3.UP,PI)
+	check(Round.Power.near_pump(port) and not Round.Power.near_pump(Round.MOTOR_STOP) and not Round.Power.near_pump(Round.Power.PUMP-Vector3.RIGHT*1.2),"only the marked side of 02 can refuel")
+	tank.fuel=0.
+	var t=Round.Power.CONNECT
+	check(Round.Power.fill(tank,0.,t)==0. and tank.fuel==0.,"releasing before insertion adds nothing")
+	Round.Power.fill(tank,t-.12,t+.25)
+	check(is_equal_approx(tank.fuel,Round.Power.FLOW*.25),"only the inserted fraction of the frame counts")
+	Round.Power.fill(tank,t,t+50.)
+	check(tank.fuel==Round.Power.TANK and Round.Power.fill(tank,t,t+1.)==0. and Round.valid(fleet),"pump stops exactly at capacity")
+	tank.fuel=-1.
+	check(not Round.valid(fleet),"reject negative fuel")
+
 func _initialize():
+	service_checks()
 	var kit=load(Vehicle.kit_path()).instantiate()
 	check(kit.get_node("Motorcycle/Steering/GripL")!=null and kit.get_node("Board/Right")!=null,"compiled dual saddle set")
 	kit.free()
@@ -130,7 +167,7 @@ func _initialize():
 		var street=Round.street_route(key+"_2",origin)
 		check(street.path.size()==route.size()+1 and street.path[0]==origin+item.bay and street.path[-1]==origin+item.goal and street.title==item.to,"same road and stop for duplicate "+key)
 		var first=Round.guide(key,item.bay).offset
-		check(first.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP,Round.YAW))>.9,"guidance starts along the exit, not through the garage")
+		check(first.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP,Round.yaw(key)))>.9,"guidance starts along the exit, not through the garage")
 		for i in route.size()-1:
 			var at=Vector3(route[i].x,.15,route[i].y)
 			var turn=Round.guide(key,at)

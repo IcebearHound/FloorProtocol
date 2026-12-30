@@ -160,8 +160,12 @@ func _process(delta: float):
 # Continuous copper-coloured tracer woven into the strain relief. Transport
 # the radial frame along the curve, so a vertical run can't flip the stripe.
 func flex(a: Vector3,b: Vector3,c1: Vector3,d: Vector3,bend:=Vector3.INF):
-	lead.clear_surfaces()
-	lead.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,wire)
+	cable(lead,wire,a,b,c1,d,bend)
+
+# The wall plug and the fuel dispenser share the same transported cable.
+static func cable(mesh: ImmediateMesh,material: Material,a: Vector3,b: Vector3,c1: Vector3,d: Vector3,bend:=Vector3.INF,radius:=.008,tracer:=Color("db8132")):
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,material)
 	var prev=PackedVector3Array()
 	var radial=Vector3.RIGHT
 	var p=a
@@ -188,8 +192,8 @@ func flex(a: Vector3,b: Vector3,c1: Vector3,d: Vector3,bend:=Vector3.INF):
 			var normal=radial*cos(angle)+across*sin(angle)
 			ring.append(normal)
 			if i==0: continue
-			lead.surface_set_color(Color("db8132") if j in [3,4] else Color("292927"))
-			lead.surface_set_normal(prev[j]); lead.surface_add_vertex(p+prev[j]*.008)
-			lead.surface_set_normal(normal); lead.surface_add_vertex(q+normal*.008)
+			mesh.surface_set_color(tracer if j in [3,4] else Color("292927"))
+			mesh.surface_set_normal(prev[j]); mesh.surface_add_vertex(p+prev[j]*radius)
+			mesh.surface_set_normal(normal); mesh.surface_add_vertex(q+normal*radius)
 		prev=ring; p=q
-	lead.surface_end()
+	mesh.surface_end()

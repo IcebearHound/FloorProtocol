@@ -33,8 +33,9 @@ const MARKS={
 		'<path fill="#fff4e1" d="M10 34Q8 34 9 32L13 26V21Q13 12 21 11Q24 4 27 11Q35 12 35 21V26L39 32Q40 34 38 34Z M19 36A5 5 0 0 0 29 36Z"/><circle cx="35" cy="13" r="5" fill="#ffdc6e" stroke="#e1466e" stroke-width="2"/>'],
 	"stocks":["244661","101a2b",
 		'<path d="M10 38V11M19 38V11M28 38V11M37 38V11" stroke="#46627c" stroke-width="1" opacity=".65"/><path d="M6 33L16 24L23 29L32 19L41 14" stroke-width="3.7" stroke="#54f2c1" fill="none"/><path d="M33 13L42 12L41 21" stroke-width="3" stroke="#54f2c1" fill="none"/>'],
-	"drone":["51cce5","2166ba",
-		'<path d="M13 13L35 35M13 35L35 13" stroke="white" stroke-width="3"/><g stroke="#d9faff" stroke-width="2.6" fill="none"><circle cx="13" cy="13" r="6"/><circle cx="35" cy="13" r="6"/><circle cx="13" cy="35" r="6"/><circle cx="35" cy="35" r="6"/></g><rect x="17" y="17" width="14" height="14" rx="4" fill="white"/><circle cx="24" cy="24" r="4" fill="#174b87"/>'],
+	"drone":["227380","0a2132",
+		'<g fill="none" stroke="#cfedf0" stroke-width="2.8"><path d="M8 16V8H16M32 8H40V16M8 32V40H16M32 40H40V32"/><path d="M12 30A13 13 0 1 1 36 30" stroke="#61f2c1" stroke-width="3.8"/></g>'+
+		'<path d="M21 25L33 16L26 29Z" fill="#fff"/><circle cx="24" cy="27" r="4" fill="white"/><path d="M19 35H29" stroke="#ffc263" stroke-width="2.8"/>'],
 	"network":["779cff","4354c5",
 		'<path d="M24 13L11 33H37Z" stroke="#cbd6ff" stroke-width="3" fill="none"/><circle cx="24" cy="13" r="7" fill="white"/><circle cx="11" cy="33" r="6" fill="#8ff7df"/><circle cx="37" cy="33" r="6" fill="#fff2ba"/>'],
 	"settings":["c5cdd7","596478",

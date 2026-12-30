@@ -570,6 +570,8 @@ func _process_modification_with_delta(_delta: float):
 		current_item=""; carrying=false; sync_items(); return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.rides.pose(self):
 		current_item=""; carrying=false; sync_items(); return
+	if is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.rides.service.third_person(self):
+		current_item=""; carrying=false; sync_items(); return
 	if push.pose(self):
 		current_item=""; carrying=false; sync_items(); return
 	if player.traversing and actor.locomotion=="seated":

@@ -12,7 +12,34 @@ func sample_feed():
 	calls.sort(); tris.sort()
 	print("FLIGHT_MEDIAN calls=",calls[8]," primitives=",tris[8]," resolution=",root.size)
 
+func flight_hints():
+	var cue=preload("res://scripts/campaign/flight_coach.gd").new()
+	cue.takeoff()
+	cue.advance(2.59,12.,Vector3.ZERO,false)
+	check(cue.hint=="","no wall of hints at launch")
+	cue.advance(.02,12.,Vector3.ZERO,false)
+	check(cue.hint=="Space","unfamiliar climb")
+	cue.advance(.28,12.,Vector3.ZERO,false)
+	check(cue.opacity()>.8,"climb fades in")
+	cue.advance(.27,12.,Vector3.UP,false)
+	cue.advance(.26,12.4,Vector3.ZERO,false)
+	check(cue.hint=="","dismiss learned climb")
+	cue.advance(4.,12.4,Vector3.ZERO,false)
+	cue.advance(2.21,12.4,Vector3.FORWARD,false)
+	check(cue.hint=="Shift","steady travel offers boost")
+	cue.advance(.1,12.4,Vector3.FORWARD,true)
+	cue.pause()
+	cue.advance(9.,12.4,Vector3.ZERO,false)
+	cue.advance(11.9,12.4,Vector3.ZERO,false)
+	check(cue.hint=="","resume resets dwell time")
+	cue.advance(.2,12.4,Vector3.ZERO,false)
+	check(cue.hint=="Ctrl","sustained level altitude offers descent")
+	cue.advance(.1,12.4,Vector3.DOWN,false)
+	cue.takeoff(); cue.advance(15.,9.,Vector3.FORWARD,false); cue.advance(15.,9.,Vector3.FORWARD,false)
+	check(cue.hint=="","learned controls stay quiet")
+
 func route():
+	flight_hints()
 	OS.set_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP","D1-05")
 	game.set_process(true); game.pointer.engaged=true
 	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
@@ -47,6 +74,17 @@ func route():
 	var hud=screen.hud
 	if not check(is_instance_valid(hud) and hud.live and is_instance_valid(screen.camera),"live cockpit"): return
 	check(hud.size*hud.scale==c.panel.get_parent().size and screen.camera.is_current() and screen.camera.get_viewport()==root,"one full-screen world pass")
+	key(KEY_S); key(KEY_S,false)
+	check(screen.coach.hint=="Ctrl","first S offers descent without remapping reverse")
+	hud.buttons.Devices.pressed.emit()
+	hud.popup.get_node("Fleet_board").pressed.emit()
+	await step(12)
+	check(screen.device=="board" and screen.coach.hint=="" and p.camera.is_current() and link.rigs[token].visible,"switch restores lens and quiets tips")
+	hud.buttons.Fleet_drone.pressed.emit()
+	await step(12)
+	check(hud.live and screen.camera.is_current() and hud.own,"return to same live feed")
+	key(KEY_S); key(KEY_S,false)
+	check(screen.coach.hint=="","S reminder is not repeated")
 	hud.buttons.DroneLoad.pressed.emit()
 	await photo("cargo")
 	if not check(hud.popup!=null and hud.popup.has_node("Load_sandwich"),"load from cargo grid"): return

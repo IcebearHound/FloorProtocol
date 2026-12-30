@@ -3,6 +3,9 @@ const PadMotion=preload("res://scripts/pad_motion.gd")
 const Rules=preload("res://scripts/campaign/spiderbot_rules.gd")
 const DOCK_RATE=3.0
 const BACKUP_LOAD=.2 # Same reserve draw per second as the drone pad.
+const LoadBay=preload("res://scripts/campaign/fleet_load.gd")
+const Case=preload("res://scripts/campaign/freight_case.gd")
+var cargo_case=Case.new()
 var c
 var actor
 var map_id=0
@@ -18,6 +21,7 @@ var sent_motion=Vector3.ZERO
 var window_transfer={}
 var dock_visuals={}
 func reset():
+	cargo_case=Case.new()
 	send_clock=0; sent_motion=Vector3.ZERO
 	if is_instance_valid(viewport): viewport.queue_free()
 	# Checkpoint retry can reset controllers while keeping the same map alive.
@@ -151,6 +155,42 @@ func commit(id: int,response: String,save: bool=true):
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.sync_state()
 	if save: c.model.save_game()
 	if not response.is_empty(): c.send_message(id,response)
+func recall(id: int,s: Dictionary):
+	if not c.aircraft.available(id) or c.life_view.sleeping: return
+	if not s.paired or s.packed: c.send_message(id,"先到充电座部署机器狗。"); return
+	if not c.phone_power.voice_online(id): c.send_message(id,"请先关闭飞行模式。"); return
+	if s.get("window_drop_pending",false): c.send_message(id,"等机器狗落稳再召回。"); return
+	for other in sessions:
+		if other!=id: c.send_message(id,"队友正在控制机器狗，暂时不能召回。"); return
+	if dock_contact(s): c.send_message(id,"机器狗已在充电座上。"); return
+	var f=c.model.data.five_day
+	if f.event=="D4-04" or int(c.model.data.day)>=5:
+		c.send_message(id,"夜间任务中，无法调回机器狗。"); return
+	if f.event=="D4-02" and not f.done.has("lure"):
+		# A delivery or the practice run must traverse the real course.
+		# Never warp into a checkpoint or credit a fetch from a distance.
+		var route=c.five_day.preparation.robot
+		var prep=f.world.get("preparation",{})
+		if not f.done.has("power") or not route.can_return(prep,actor):
+			c.send_message(id,"演练中 · 接入镜头，按路线提示完成当前操作。"); return
+		if not controls(id): transact(id,"connect","")
+		if controls(id) and not route.returning(s):
+			route.toggle_return(id,prep)
+			commit(id,"自动回充中 · 保持图传连接",false)
+		return
+	var at=dock()
+	var test=PhysicsShapeQueryParameters3D.new()
+	test.shape=actor.get_node("Chassis").shape
+	test.transform=Transform3D(Basis.IDENTITY,c.map.to_global(at)+Vector3.UP*.23)
+	test.collision_mask=11; test.exclude=[actor.get_rid()]
+	if not c.game.get_world_3d().direct_space_state.intersect_shape(test,1).is_empty():
+		c.send_message(id,"充电座被占用，腾出位置后再试。"); return
+	release(0)
+	actor.position=at; actor.rotation.y=-PI*.5; actor.velocity=Vector3.ZERO
+	actor.safe=actor.global_position; actor.ready_to_restore=true
+	s.position=[at.x,at.y,at.z]; s.speed=0.; s.yaw=actor.rotation.y
+	commit(id,"机器狗已召回充电座"+(" · 货物仍在托架上" if not LoadBay.hold(c.model.data,"spiderbot").is_empty() else ""))
+
 func transact(id: int,value: String,station: String):
 	if not c.game.authority or not is_instance_valid(actor): return
 	if value=="release": release(id); commit(id,"",false); return
@@ -172,6 +212,7 @@ func transact(id: int,value: String,station: String):
 		if expected=="spiderbot" and s.packed: return
 		if c.Layout.active(c) and expected=="spider_dock" and not s.packed and c.Layout.house_for_key(station)!=home(): c.send_message(id,"请先收起机器狗，再换到另一栋的充电座部署。"); return
 	match value:
+		"recall": recall(id,s); return
 		"dock":
 			if c.Layout.active(c):
 				var house=c.Layout.house_for_key(station)
@@ -200,7 +241,7 @@ func transact(id: int,value: String,station: String):
 			commit(id,"机器狗已放入背包。回家中的充电座按 E 部署。"); return
 		"battery":
 			if s.battery>=95: c.send_message(id,"电量充足，保留电池。"); return
-			if not c.model.spend("battery"): c.send_message(id,"背包里没有备用电池。"); return
+			if not c.model.spend_from("battery",1,str(c.member_tokens.get(id,""))): c.send_message(id,"背包里没有备用电池。"); return
 			s.battery=minf(100,s.battery+60); commit(id,"已更换备用电池。"); return
 		"report":
 			if s.paid: c.send_message(id,"检修报告已结算，不会重复领奖。"); return
@@ -466,6 +507,7 @@ func tick(delta: float):
 				if c.game.authority: submit(local,vector)
 				else: c._spider_drive.rpc_id(1,vector)
 	var supplied=c.phone_power.chargers_powered(c.model.data if c.game.authority else c.public)
+	cargo_case.display(actor,"spiderbot",LoadBay.hold(c.model.data if c.game.authority else c.public,"spiderbot"))
 	var docked=dock_contact(s)
 	update_dock_lights(s,docked,supplied)
 	if s.get("destroyed",false) and c.five_day.enabled():
@@ -513,12 +555,22 @@ func tick(delta: float):
 			if not c.residential_space.contains(c,actor.global_position): actor.global_position=actor.safe; actor.velocity=Vector3.ZERO; release(0)
 			elif actor.grounded(): actor.safe=actor.global_position
 			if supplied and dock_contact(s): charge_at_dock(s,delta)
-			elif s.operator!=0: s.battery=maxf(0,s.battery-delta*(.12+(.04 if s.lamp else 0)))
+			elif s.operator!=0 or s.speed>.01:
+				var last=float(s.battery)
+				var load_ratio=LoadBay.ratio(c.model.data,"spiderbot")
+				var drain=.12+(.04 if s.lamp else 0.)+s.speed*(.045+.056*load_ratio)
+				s.battery=maxf(0.,last-delta*drain)
+				if last>20. and s.battery<=20. or last>0. and s.battery<=0.:
+					for id in sessions:
+						c.send_message(id,"机器狗电量耗尽 · 召回充电或到机身旁换电" if s.battery<=0. else "机器狗电量低于 20% · 请回充或更换电池")
+				if s.battery<=0.: release(0)
 			s.position=[actor.position.x,actor.position.y,actor.position.z]; s.yaw=actor.rotation.y
 			if s.get("window_drop_pending",false) and actor.is_on_floor():
 				s.window_drop_pending=false; commit(0,"",true)
 	elif not s.packed:
-		actor.position=actor.position.lerp(Vector3(s.position[0],s.position[1],s.position[2]),minf(1,delta*15)); actor.rotation.y=lerp_angle(actor.rotation.y,s.yaw,minf(1,delta*15))
+		var dest=Vector3(s.position[0],s.position[1],s.position[2])
+		var blend=1. if dest.distance_squared_to(actor.position)>4. else minf(1.,delta*15.)
+		actor.position=actor.position.lerp(dest,blend); actor.rotation.y=lerp_angle(actor.rotation.y,s.yaw,blend)
 		if not c.paused and not c.failure: actor.animate(delta,s.speed)
 	if is_instance_valid(viewport):
 		update_controls()

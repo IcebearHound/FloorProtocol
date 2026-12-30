@@ -184,10 +184,9 @@ func effect(event: String,task: String,_who: Dictionary):
 
 func owned_cameras() -> int:
 	var count=int(c.model.data.supplies.get("camera",0))
-	# A handoff via the ground leaves the shared supply total until the
-	# next pickup. Don't open another parcel while a teammate picks it up.
-	for row in c.model.data.get("physical_items",{}).get("ground",{}).values():
-		if row.item=="camera" and row.region=="home": count+=1
+	# Loading a camera debits the bag and supplies. A loose camera, a
+	# delivery in flight or a parked pannier is not a missing loan.
+	count+=preload("res://scripts/campaign/fleet_load.gd").stock(c.model.data,"camera")
 	for key in surveillance.required():
 		if c.model.data.cameras.has(key): count+=1
 	return count

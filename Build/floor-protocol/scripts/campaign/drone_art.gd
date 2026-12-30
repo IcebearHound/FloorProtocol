@@ -1,6 +1,14 @@
 extends RefCounted
 ## Stroke icons are rasterized once, in white, so selected states only tint them.
 const PATHS={
+	"fleet":"M6 16V7h9 M33 7h9v9 M6 32v9h9 M33 41h9v-9 M13 29a12 12 0 1 1 22 0 M24 26l6-9 M27 27a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+	"spiderbot":"M6 22v-9l5-4h24l7 5v10H11Z M10 22l7 8-7 11 M28 23l7 8-6 10 M8 41h5 M27 41h5 M28 10v12 M34 16h3 M5 13L3 9",
+	"board":"M9 12q4 0 4 5v14q0 5-4 5t-4-5V17q0-5 4-5Z M39 12q4 0 4 5v14q0 5-4 5t-4-5V17q0-5 4-5Z M13 27h22 M13 21h22 M24 21v6 M19 35q5 4 10 0 M16 40q8 6 16 0",
+	"motorcycle":"M18 32a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M44 32a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M11 32l8-11h10l-8 11H11 M37 32l-9-22h-6 M30 14l6-2 M19 21l-8-4H5",
+	"fuel":"M4 42h25 M8 41V8q0-3 3-3h12q3 0 3 3v33 M8 19h18 M26 25h4q3 0 3 3v6a5 5 0 0 0 10 0V17L33 7 M37 12v6q0 4 6 4",
+	"camera":"M8 11h19q4 0 4 4v18q0 4-4 4H8q-4 0-4-4V15q0-4 4-4Z M31 20l12-8v24l-12-8 M11 18h7",
+	"lamp":"M10 23a14 14 0 1 1 28 0q0 6-7 12H17q-7-6-7-12 M18 41h12 M20 35l-2-14 6 4 6-4-2 14",
+	"road":"M12 6 3 42M36 6l9 36 M24 7v6 M24 22v6 M24 37v6",
 	"phone":"M15 4h18q4 0 4 4v32q0 4-4 4H15q-4 0-4-4V8q0-4 4-4Z M20 38h8 M20 5h8",
 	"timer":"M43 25a19 19 0 1 1-38 0a19 19 0 1 1 38 0 M24 13v12l9 5",
 	"bolt":"M29 3 9 28h13l-3 17 20-26H26Z",

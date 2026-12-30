@@ -8,9 +8,18 @@ const Rules=preload("res://scripts/campaign/spiderbot_rules.gd")
 const Desk=Drive.Desk
 const Glass=Desk.Glass
 const Marks=Drive.Marks
-const ICE=Desk.LIVE
-const AMBER=Desk.HISTORY
-const INSTRUMENT=Color("0a1017e6")
+const Deck=Drive.Deck
+const Bay=preload("res://scripts/campaign/fleet_load.gd")
+const Items=preload("res://scripts/campaign/item_catalog.gd")
+const ICE=Deck.Mint
+const AMBER=Deck.Amber
+const INSTRUMENT=Deck.Glass
+var vignette: TextureRect
+var instrument_box=Deck.box(Color(.014,.043,.062,.70),14,Color(1,1,1,.16))
+var notice_box=Deck.box(INSTRUMENT,12)
+var mode_letter="M"
+var cargo_text=""
+var cargo_label=""
 const BAR=68
 var feed: TextureRect
 var status: Label
@@ -51,6 +60,11 @@ func build(bot):
 	feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; add_child(feed)
 	feed.set_anchors_and_offsets_preset(PRESET_FULL_RECT); feed.offset_bottom=-BAR
 	feed.mouse_filter=MOUSE_FILTER_IGNORE; feed.clip_contents=true
+	vignette=TextureRect.new()
+	vignette.mouse_filter=MOUSE_FILTER_IGNORE
+	vignette.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	vignette.texture=Deck.vignette(true)
+	feed.add_child(vignette); vignette.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	horizon=Control.new(); feed.add_child(horizon); horizon.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	horizon.mouse_filter=MOUSE_FILTER_IGNORE; horizon.draw.connect(instruments)
 	var c=bot.c
@@ -63,18 +77,20 @@ func build(bot):
 		strip=recorder
 	else:
 		feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		status=readout(feed,"连接中",Vector2(46,10),100,19,Glass.INK)
+		status=readout(feed,"连接中",Vector2(57,14),89,18,Deck.White)
 		status.add_theme_constant_override("outline_size",0)
 		status.add_theme_font_override("font",Glass.emphasis())
-		team=readout(feed,"",Vector2(16,70),332,16,Glass.INK)
+		team=readout(feed,"",Vector2(14,83),319,16,Deck.White)
 		team.add_theme_constant_override("outline_size",0)
-		team.add_theme_stylebox_override("normal",Glass.plate(INSTRUMENT,10,10))
+		team.add_theme_stylebox_override("normal",crew_plate())
 		team.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		team.hide()
 		detail=Desk.command(feed,"wide","精简视图  ·  V",toggle_detail)
-		detail.name="SpiderView"
+		detail.name="SpiderView"; detail.icon=Deck.Art.icon("hide")
+		for state in ["normal","hover","pressed"]:
+			detail.add_theme_stylebox_override(state,Deck.box(Deck.Glass if state=="normal" else Color("25414b"),22,Color(1,1,1,.24)))
 		detail.set_anchors_preset(PRESET_TOP_RIGHT)
-		detail.position=Vector2(feed.size.x-50,7)
+		detail.position=Vector2(feed.size.x-55,11)
 		detail.hide()
 		strip=Drive.new()
 	add_child(strip)
@@ -103,9 +119,15 @@ func add_key(key: String,verb: String,action: String,callback: Callable) -> Butt
 	strip.add_child(b); buttons[action]=b
 	return b
 
+func crew_plate() -> StyleBoxFlat:
+	var plate=Deck.box(INSTRUMENT,13,Color(1,1,1,.13))
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: plate.set_content_margin(side,10)
+	return plate
+
 func toggle_detail():
 	minimal=not minimal
-	detail.icon=Desk.Symbols.glyph("compact" if minimal else "wide")
+	vignette.visible=not minimal
+	detail.icon=Deck.Art.icon("level" if minimal else "hide")
 	detail.tooltip_text="显示完整仪表  ·  V" if minimal else "精简视图  ·  V"
 	detail.accessibility_name=detail.tooltip_text
 	team.visible=not minimal and not team.text.is_empty()
@@ -163,7 +185,19 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=
 		if c.five_day.enabled() and c.public.five_day.event=="D4-04" and c.public.five_day.world.get("lure",{}).get("source","")=="bot":
 			warning="低电量 · 不要把它们引回家"
 		alerts.append(["power",warning,battery_tint()])
+	var manifest=Bay.manifest(Bay.hold(c.public,"spiderbot"))
+	if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("cargo",false): manifest={"battery":1}
+	cargo_text=""; cargo_label=""
+	if not manifest.is_empty():
+		var lines=[]
+		var grams=0
+		for item in manifest:
+			grams+=manifest[item]*Bay.GRAMS[item]
+			lines.append(Items.title(item)+" ×"+str(manifest[item]))
+		cargo_label="、".join(lines)
+		cargo_text=lines.front()+(" 等%d种"%lines.size() if lines.size()>1 else "")+"  ·  "+Bay.payload("spiderbot",grams)
 	mode_color=ICE if joined else Desk.COLD
+	mode_letter="S" if not joined else "A" if nav.get("auto",false) else "M"
 	var mode="协同操控" if s.get("inputs",{}).size()>1 else "手动操控"
 	if not joined: mode="旁观模式"
 	elif nav.get("auto",false):
@@ -185,6 +219,7 @@ func steer(bot,s: Dictionary,online: bool,joined: bool,on_dock:=false,supplied:=
 		description+="，机身电量 %d%%，速度 %.1f 米每秒，距我 %.1f 米"%[charge,speed,separation]
 		if docked: description+="，已停靠"
 		if nav.has("title"): description+="，"+nav.title
+		if cargo_label!="": description+="，运送"+cargo_label
 	else: description+="，"+offline_hint
 	if nav.has("recorded"):
 		description+="，夜间循迹已录 %d 段，共 %d 段"%[nav.recorded,nav.points.size()]
@@ -196,7 +231,7 @@ func near_limit() -> bool: return separation>=Rules.RANGE*.9
 
 func battery_tint() -> Color:
 	if docked and dock_powered: return ICE
-	return Desk.LOSS if charge<=10 else AMBER if charge<25 else ICE
+	return Deck.Coral if charge<=10 else AMBER if charge<25 else ICE
 
 func line(a: Vector2,b: Vector2,color: Color,width:=2.):
 	horizon.draw_line(a,b,color,width,true)
@@ -212,74 +247,62 @@ func triangle(at: Vector2,angle: float,r: float,color: Color):
 func glyph(texture: Texture2D,center: Vector2,side: float,tint: Color):
 	horizon.draw_texture_rect(texture,Rect2(center-Vector2.ONE*side*.5,Vector2.ONE*side),false,tint)
 
-func compass(width: float):
-	var center=Vector2(roundf(width*.5),28)
-	var span=minf(174.,center.x-368.)
-	if span>64:
-		# Use the unrounded camera bearing to scroll the tape through north.
-		var degrees=rad_to_deg(frame_heading)
-		var base=roundi(degrees/5.)
-		for step in range(base-9,base+10):
-			var x=(step*5.-degrees)*4.
-			if absf(x)<46 or absf(x)>span: continue
-			var tick=center+Vector2(x,-6)
-			var tint=Color(Glass.INK,clampf((span-absf(x))/36.,0.,.84))
-			var angle=posmod(step*5,360)
-			line(tick,tick+Vector2(0,12 if angle%15==0 else 6),tint,1.5)
-			if angle%90==0:
-				horizon.draw_string(Registry.INDEX,tick+Vector2(-12,27),["N","E","S","W"][angle/90],HORIZONTAL_ALIGNMENT_CENTER,24,15,tint)
-	horizon.draw_string(Registry.INDEX,center+Vector2(-39,8),"%03d°"%heading,HORIZONTAL_ALIGNMENT_CENTER,51,22,Glass.INK)
-	var cardinal=["N","NE","E","SE","S","SW","W","NW"][posmod(roundi(heading/45.),8)]
-	caption(center+Vector2(14,7),cardinal,ICE,17,Registry.INDEX)
-
 func motion_readout(width: float):
 	var wide=width>=860.
-	line(Vector2(139,15),Vector2(139,41),Glass.RULE,1)
-	if wide: glyph(Drive.Art.icon("mode"),Vector2(170,28),25,Desk.FAINT)
-	var value_x=191 if wide else 153
-	caption(Vector2(value_x,36),"%.1f"%speed,Glass.INK,23,Registry.INDEX)
-	caption(Vector2(value_x+38,35),"m/s",Desk.FAINT,16)
-	var light=Vector2(296 if wide else 242,28)
-	Drive.Command.lamp(horizon,light,ICE if lamp_on else Desk.FAINT,lamp_on)
-	if wide: caption(light+Vector2(18,6),"已开灯" if lamp_on else "已关灯",ICE if lamp_on else Desk.FAINT,16)
-	if width>=600: compass(width)
-	# The control link is local and range limited. Show the actual separation,
-	# never fabricated reception bars, internet availability or a ping.
-	var distance_ink=AMBER if near_limit() else Glass.INK
-	var link=Vector2(width-(335 if wide else 246),28)
-	glyph(Glass.glyph("signal"),link,23,distance_ink)
-	if wide: caption(link+Vector2(18,6),"距我",Desk.FAINT,16)
-	caption(link+Vector2(60 if wide else 18,7),"%.1f m"%separation,distance_ink,20,Registry.INDEX)
-	if wide: line(Vector2(width-207,15),Vector2(width-207,41),Glass.RULE,1)
+	var line_color=Color(Deck.White,.19)
+	line(Vector2(143,18),Vector2(143,46),line_color,1.)
+	if wide: glyph(Deck.Art.icon("mode"),Vector2(167,32),23,Deck.Pale)
+	var x=186 if wide else 153
+	caption(Vector2(x,40),"%.1f"%speed,Deck.White,23,Deck.Gauge)
+	caption(Vector2(x+38,39),"m/s",Deck.Pale,15)
+	var light=Vector2(270 if wide else 237,32)
+	Drive.Command.lamp(horizon,light,ICE if lamp_on else Deck.Pale,lamp_on)
+	if wide: caption(light+Vector2(19,6),"已开灯" if lamp_on else "已关灯",ICE if lamp_on else Deck.Pale,16)
+	if width>=600:
+		var span=clampf(width*.5-(368. if wide else 270.),0.,194.)
+		Deck.tape(horizon,Vector2(roundf(width*.5),22),frame_heading,span)
+	# Real separation, not simulated signal strength.
+	var tint=AMBER if near_limit() else Deck.White
+	var link=Vector2(width-(322 if wide else 238),32)
+	glyph(Deck.Art.icon("distance"),link,23,tint)
+	if wide: caption(link+Vector2(18,6),"距我",Deck.Pale,16)
+	caption(link+Vector2(58 if wide else 17,7),"%.1f m"%separation,tint,19,Deck.Gauge)
+	if wide: line(Vector2(width-208,18),Vector2(width-208,46),line_color,1.)
 
 func telemetry(width: float):
-	if minimal:
-		horizon.draw_style_box(Glass.plate(INSTRUMENT,10),Rect2(5,6,131,44))
-		horizon.draw_style_box(Glass.plate(INSTRUMENT,10),Rect2(width-210,6,204,44))
-	else:
-		horizon.draw_rect(Rect2(0,0,width,56),INSTRUMENT)
-		line(Vector2(0,56),Vector2(width,56),Glass.RULE,1)
-		motion_readout(width)
-	glyph(Desk.Symbols.glyph("live"),Vector2(25,28),28,mode_color)
+	var wide=width>=860.
+	var left=132 if minimal else 346 if wide else 250
+	var right=205 if minimal else 344 if wide else 254
+	horizon.draw_style_box(instrument_box,Rect2(8,7,left,50))
+	horizon.draw_style_box(instrument_box,Rect2(width-right-7,7,right,50))
+	if not minimal: motion_readout(width)
+	horizon.draw_circle(Vector2(32,32),17,mode_color,true,-1,true)
+	horizon.draw_string(Deck.Gauge,Vector2(15,39),mode_letter,HORIZONTAL_ALIGNMENT_CENTER,34,20,Deck.Night)
 	var tint=battery_tint()
-	if width>=860. or minimal:
-		var caption_text="机身"
-		if docked: caption_text="断电" if not dock_powered else "满电" if charge==100 else "充电"
-		caption(Vector2(width-191,34),caption_text,ICE if docked else Desk.FAINT,16)
-	var at=Vector2(width-149,20)
-	horizon.draw_style_box(Glass.plate(Color(tint,.25),4),Rect2(at,Vector2(32,16)))
-	horizon.draw_style_box(Glass.plate(tint,2),Rect2(at+Vector2(2,2),Vector2(maxf(2,charge*.28),12)))
-	line(at+Vector2(35,5),at+Vector2(35,11),tint,2)
-	caption(at+Vector2(44,15),"%d%%"%charge,tint,20,Registry.INDEX)
-	var y=70.
+	if wide or minimal:
+		var title="断电" if docked and not dock_powered else "满电" if docked and charge==100 else "充电" if docked else "机身"
+		caption(Vector2(width-194,38),title,AMBER if docked and not dock_powered else ICE if docked else Deck.Pale,16)
+	var at=Vector2(width-134,32)
+	glyph(Deck.Art.icon("bolt" if docked and dock_powered else "cell"),at,26,tint)
+	horizon.draw_rect(Rect2(at+Vector2(-11,13),Vector2(22,3)),Color(tint,.28))
+	horizon.draw_rect(Rect2(at+Vector2(-11,13),Vector2(charge*.22,3)),tint)
+	caption(at+Vector2(20,8),"%d%%"%charge,tint,21,Deck.Gauge)
+	var y=77.
 	for alert in alerts:
 		var note=alert[1]
 		var w=Registry.BODY.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+52
 		var origin=Vector2(width-w-16,y)
-		horizon.draw_style_box(Glass.plate(INSTRUMENT,9),Rect2(origin,Vector2(w,36)))
+		horizon.draw_style_box(notice_box,Rect2(origin,Vector2(w,36)))
 		Marks.stamp(horizon,origin+Vector2(20,18),alert[0],21,alert[2])
 		caption(origin+Vector2(38,24),note,alert[2],17)
 		y+=42
+	if not minimal and cargo_text!="":
+		var w=Registry.BODY.get_string_size(cargo_text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+58
+		var pos=Vector2(roundf((width-w)*.5),horizon.size.y-60)
+		if nav.is_empty() or pos.x>342.:
+			horizon.draw_style_box(notice_box,Rect2(pos,Vector2(w,38)))
+			glyph(Deck.Art.icon("cargo"),pos+Vector2(22,19),22,ICE)
+			caption(pos+Vector2(42,25),cargo_text,Deck.White,16)
 
 func no_feed(area: Vector2):
 	# A disabled SubViewport can retain its last frame. Never present it as live.
@@ -309,7 +332,7 @@ func strip_map(area: Vector2,tint: Color):
 	var ratio=minf(11.,minf(164./maxf(1,rect.size.x),104./maxf(1,rect.size.y)))
 	var center=area-Vector2(125,96)
 	var offset=center-rect.get_center()*ratio
-	horizon.draw_style_box(Glass.plate(INSTRUMENT,12),Rect2(center-Vector2(105,72),Vector2(210,144)))
+	horizon.draw_style_box(instrument_box,Rect2(center-Vector2(105,72),Vector2(210,144)))
 	for i in range(-4,5):
 		for j in range(-3,4): horizon.draw_circle(center+Vector2(20*i,20*j),1.1,Color(ICE,.26))
 	Marks.stamp(horizon,center+Vector2(-92,-58),"north",17,ICE)
@@ -378,7 +401,7 @@ func track_memory(area: Vector2):
 	if night and known==0: return
 	var origin=area-Vector2(230,218)
 	var count=nav.points.size()
-	horizon.draw_style_box(Glass.plate(INSTRUMENT,10),Rect2(origin,Vector2(210,42)))
+	horizon.draw_style_box(notice_box,Rect2(origin,Vector2(210,42)))
 	var following=nav.get("auto",false)
 	var label="循迹结束" if night and nav.index>=known and not following else "夜间循迹" if night else "路线录制"
 	var hue=ICE if night else AMBER
@@ -399,7 +422,7 @@ func guidance(area: Vector2):
 	var origin=Vector2(22,area.y-110)
 	var center=origin+Vector2(48,44)
 	var size_x=320 if nav.mode in ["shutter","wait"] else 262
-	horizon.draw_style_box(Glass.plate(INSTRUMENT,12),Rect2(origin,Vector2(size_x,88)))
+	horizon.draw_style_box(instrument_box,Rect2(origin,Vector2(size_x,88)))
 	var label: String=nav.title
 	var sub=""
 	if driving:
@@ -442,13 +465,13 @@ func guidance(area: Vector2):
 	if sub: caption(origin+Vector2(92,64),sub,tint,17)
 
 func _draw():
-	draw_rect(Rect2(Vector2.ZERO,size),Desk.WELL)
+	draw_rect(Rect2(Vector2.ZERO,size),Deck.Night)
 
 func instruments():
 	var area=horizon.size
 	if area.x<200: return
 	if dead:
-		horizon.draw_style_box(Glass.plate(INSTRUMENT,9),Rect2(12,12,238,48))
+		horizon.draw_style_box(notice_box,Rect2(12,12,238,48))
 		glyph(Desk.Symbols.glyph("lost"),Vector2(30,36),23,Desk.LOSS)
 		return
 	if not live:

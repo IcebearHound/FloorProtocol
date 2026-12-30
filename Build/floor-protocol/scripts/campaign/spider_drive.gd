@@ -8,9 +8,10 @@ const Desk=preload("res://scripts/campaign/camera_desk.gd")
 const Glass=Desk.Glass
 const Marks=preload("res://scripts/campaign/wayfinding.gd")
 const Art=preload("res://scripts/campaign/drone_art.gd")
-const ICE=Desk.LIVE
-const AMBER=Desk.HISTORY
-const DARK=Desk.WELL
+const Deck=preload("res://scripts/campaign/drone_hud.gd")
+const ICE=Deck.Mint
+const AMBER=Deck.Amber
+const DARK=Deck.Night
 const GAP=8
 const PITCH=58
 var feed: TextureRect
@@ -29,10 +30,10 @@ class Command extends Keycap:
 
 	func symbol() -> Texture2D:
 		match action_id:
-			"connect": return Desk.Symbols.glyph("live")
+			"connect": return Art.icon("manual")
 			"jump": return Art.icon("launch")
 			"alarm": return Marks.icon("alarm")
-			"release": return Desk.Symbols.glyph("lens")
+			"release": return Art.icon("camera")
 			"handoff": return Marks.icon("cctv")
 			"inspect":
 				match caption:
@@ -45,14 +46,14 @@ class Command extends Keycap:
 	func _draw():
 		var primary=action_id in ["connect","inspect","handoff"]
 		var accent=AMBER if action_id in ["handoff","alarm"] else ICE
-		var bg=accent if primary else Glass.LIFTED
-		if active: bg=Color("603c20") if action_id=="alarm" else Color("174b55")
+		var bg=accent if primary else Deck.Glass
+		if active: bg=Color("603c20") if action_id=="alarm" else Color("17463f")
 		if is_pressed(): bg=bg.darkened(.18)
 		elif is_hovered() or has_focus(): bg=bg.lightened(.13)
 		var box=Rect2(0,3,size.x,size.y-6)
-		draw_style_box(Glass.plate(bg,10),box)
+		draw_style_box(Deck.box(bg,13,Color(1,1,1,.21) if not primary and not active else Color(accent,.58)),box)
 		if has_focus(): draw_style_box(Glass.style("focus"),box.grow(2))
-		var fg=DARK if primary else accent if active else Glass.INK
+		var fg=DARK if primary else accent if active else Deck.White
 		var at=Vector2(19,size.y*.5)
 		if action_id=="lamp":
 			lamp(self,at,fg,active)
@@ -60,7 +61,7 @@ class Command extends Keycap:
 			draw_texture_rect(symbol(),Rect2(at-Vector2(11,11),Vector2(22,22)),false,fg)
 		draw_string(Ink.BODY,Vector2(36,at.y+7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,fg)
 		var k=Rect2(size.x-key_width()-2,at.y-14,key_width()-6,28)
-		draw_style_box(Glass.plate(Color(DARK,.18 if primary else .60),6),k)
+		draw_style_box(Deck.box(Color(DARK,.16 if primary else .60),6,Color(1,1,1,.16)),k)
 		if Pad.active and Pad.cursor:
 			if is_hovered() or has_focus(): Pad.glyph(self,k,"A",fg)
 			else: draw_circle(k.get_center(),3,fg)
@@ -114,7 +115,7 @@ class Steering extends Control:
 	func cap(at: Vector2,key: String,down: bool,direction=0):
 		var color=ICE if direction==0 else Desk.COLD
 		var rect=Rect2(at-Vector2(12,11),Vector2(24,22)) if not direction else Rect2(at-Vector2(14,14),Vector2(28,28))
-		draw_style_box(Glass.plate(color if down else Glass.LIFTED,5),rect)
+		draw_style_box(Deck.box(color if down else Color("1a333d"),6,Color(color,.40 if down else .25)),rect)
 		var ink=DARK if down else Glass.INK
 		if direction:
 			var tip=at+Vector2(7*direction,0)
@@ -227,5 +228,5 @@ func _notification(what: int):
 	queue_redraw()
 
 func _draw():
-	draw_rect(Rect2(Vector2.ZERO,size),Glass.BACKGROUND)
-	draw_line(Vector2(0,0),Vector2(size.x,0),Glass.RULE,1.)
+	draw_rect(Rect2(Vector2.ZERO,size),Deck.Night)
+	draw_line(Vector2(0,0),Vector2(size.x,0),Color(Deck.White,.17),1.)

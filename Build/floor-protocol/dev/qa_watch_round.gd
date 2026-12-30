@@ -21,6 +21,8 @@ func photo(label: String,angle=NAN,elevation=-.222):
 	if not saved.is_empty(): rec.orbit=saved[0]; rec.pitch=saved[1]; rec.delay=saved[2]
 
 func approach(actor,v,side: float):
+	# The board now faces out of the garage; approach from the open aisle.
+	if not v.motor and Desk.Power.bay(v.frame.origin-c.ORIGIN)>=0: side=-1.
 	actor.global_position=v.frame.origin+v.frame.basis.x*side*1.31+Vector3.UP*.04
 	actor.velocity=Vector3.ZERO; actor.target_pos=actor.position; actor.last_safe=actor.position
 	actor.yaw=wrapf(v.motion.yaw+side*PI*.5,-PI,PI); actor.target_yaw=actor.yaw; actor.face_yaw(actor.yaw); actor.pitch=-.52 if v.motor else -.83
@@ -61,6 +63,8 @@ func inspect_pose(actor,seat: int):
 
 func exercise_board():
 	var v=rides.vehicles.board
+	check(Desk.Power.bay(v.frame.origin-c.ORIGIN)==0,"physical board in the garage")
+	c.five_day.set_door("garage_front",true); c.sync_state(); await step(90)
 	await approach(p,v,1)
 	for n in 12:
 		if "平衡车" in c.prompt.text: break
@@ -245,6 +249,8 @@ func exercise_shop(key: String):
 	await step(46)
 
 func run_errand(key: String):
+	if key=="board":
+		c.five_day.set_door("garage_front",true); c.sync_state(); await step(90)
 	var v=rides.vehicles[key]
 	c.perform(1,"ride_order",key,"recall"); await step(5)
 	await approach(p,v,1)

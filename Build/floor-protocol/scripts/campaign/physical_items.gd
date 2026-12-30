@@ -229,6 +229,7 @@ static func reconcile(c,actor: int=0):
 	if actor==0 and not c.model.wallet_actor.is_empty(): token=c.model.wallet_actor
 	if not data.get("cargo",{}).is_empty(): archive_custody(data)
 	var ledger=_ledger(data)
+	preload("res://scripts/campaign/fleet_load.gd").reconcile(data)
 	var robot=data.get("spiderbot",{})
 	if robot.get("owned",false) and robot.get("packed",false) and str(robot.get("inventory_holder","")).is_empty(): robot.inventory_holder=token
 	ledger.members={}
@@ -709,4 +710,4 @@ static func valid(data: Dictionary) -> bool:
 			if not key is String or not (amount is int or amount is float) or not is_finite(float(amount)) or amount!=floor(amount) or amount<0 or amount>10000: return false
 	for id in ledger.members:
 		if not id is String or not id.is_valid_int() or not ledger.members[id] is String or not ledger.bags.has(ledger.members[id]): return false
-	return preload("res://scripts/campaign/drone_link.gd").valid(ledger)
+	return preload("res://scripts/campaign/fleet_load.gd").valid(data) and preload("res://scripts/campaign/drone_link.gd").valid(ledger)

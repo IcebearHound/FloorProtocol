@@ -330,7 +330,9 @@ func _process(delta: float):
  var phone=c.handbook.phone
  if docked() and (phone.camera_app.live or phone.juxin.world_show or c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["inventory","fridge"]):
   phone.juxin.world_show=false; phone.juxin.showing_code=false; c.close_panel()
- var next="scan" if phone.camera_app.live and phone.camera_app.scanning else "thermal" if phone.camera_app.live and phone.camera_app.thermal else "camera" if phone.camera_app.live else "monitor" if c.modal_key=="handbook" and c.panel.visible and c.handbook.page in ["monitor","spiderbot"] else "screen" if c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["inventory","fridge"] else "standby"
+ var panel_open=c.modal_key=="handbook" and c.panel.visible
+ var watching=panel_open and (c.handbook.page in ["monitor","spiderbot"] or c.handbook.page=="drone" and is_instance_valid(c.aircraft.screen.hud) and c.aircraft.screen.hud.live)
+ var next="scan" if phone.camera_app.live and phone.camera_app.scanning else "thermal" if phone.camera_app.live and phone.camera_app.thermal else "camera" if phone.camera_app.live else "monitor" if watching else "screen" if panel_open and c.handbook.page not in ["inventory","fridge"] else "standby"
  if c.active and c.map_kind=="home" and c.public.get("five_day",{}).get("event","")=="D5-01" and c.five_day.tv.cinema.mobile: next="monitor"
  if next!=mode: mode=next; request("mode",mode)
  if c.game.authority:

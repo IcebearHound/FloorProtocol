@@ -351,7 +351,7 @@ func parking_drill():
 	# A separate resume fixture: a second board parked square across the
 	# registrar's way back to the footpath. A diagonal may slide by itself;
 	# this head-on contact must use the clearance route.
-	var across=c.ORIGIN+rides.Round.INFO.board.bay+Vector3(.54,0.,1.64)
+	var across=c.ORIGIN+rides.Round.Power.OLD_BOARD+Vector3(.54,0.,1.64)
 	var parked=rides.road.candidate(false,across,0.,rides.road.except(null))
 	if not check(parked.origin.is_finite(),"a second board can park across the driveway"): return
 	var board=rides.create(rides.Round.next_key(rides.vehicles,"board"),parked)

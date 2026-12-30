@@ -65,7 +65,10 @@ func contact(at: Vector3) -> Vector3:
 
 func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF,previous=Basis.IDENTITY) -> Transform3D:
 	normal=Vector3.ZERO
-	if not c.residential_space.contains(c,at) or c.residential_space.inside_home(c,at): return BLOCKED
+	if not c.residential_space.contains(c,at): return BLOCKED
+	if c.residential_space.inside_home(c,at):
+		var local=at-c.ORIGIN
+		if motor or not Round.Power.GARAGE.has_point(Vector2(local.x,local.z)): return BLOCKED
 	var facing=Basis(Vector3.UP,angle)
 	var axle=facing.z*.825 if motor else facing.x*.337
 	# Measure a step against each tyre's own last height. The rear tyre
@@ -144,12 +147,35 @@ func bay(key: String,vehicle=null) -> Transform3D:
 	key=Round.kind(key)
 	var info=Round.INFO[key]
 	var result=Transform3D(Basis.IDENTITY,Vector3.INF)
+	if key=="board":
+		for bed in Round.Power.BEDS:
+			if reserved(bed,vehicle): continue
+			result=candidate(false,c.ORIGIN+bed,Round.yaw(key),except(vehicle))
+			if result.origin.is_finite(): return result
+		return BLOCKED
 	for offset in [Vector3.ZERO,Vector3.BACK*1.64,Vector3.BACK*3.2,Vector3.BACK*4.7]:
 		result=candidate(key=="motorcycle",c.ORIGIN+info.bay+offset,Round.YAW,except(vehicle))
 		if result.origin.is_finite(): break
 	return result
 
+func tow(vehicle) -> Transform3D:
+	var at=c.ORIGIN+Round.Power.LANE
+	for offset in [Vector3.ZERO,Vector3.FORWARD*.64,Vector3.BACK*.63]:
+		var stop=candidate(true,at+offset,PI,except(vehicle))
+		if stop.origin.is_finite(): return stop
+	return BLOCKED
+
+# Do not rely on the tyre probe hitting a second chassis in the same
+# physics step. There is exactly one inductive receiver per bed.
+func reserved(at: Vector3,vehicle) -> bool:
+	var index=Round.Power.bay(at)
+	if index<0: return false
+	for other in c.rides.vehicles.values():
+		if other!=vehicle and not other.motor and Round.Power.bay(other.frame.origin-c.ORIGIN)==index: return true
+	return false
+
 func restore(key: String,park: Array) -> Transform3D:
+	if Round.kind(key)=="board" and reserved(Round.decode(park),null): return bay(key)
 	var start=candidate(Round.kind(key)=="motorcycle",c.ORIGIN+Round.decode(park),park[3],except(null))
 	if not start.origin.is_finite(): start=bay(key)
 	return start

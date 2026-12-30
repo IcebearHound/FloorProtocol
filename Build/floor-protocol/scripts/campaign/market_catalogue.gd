@@ -6,7 +6,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SHORT={"powerbank":"充电宝","spiderbot":"检修机器狗","drone_cell":"无人机电池"}
 const USES={
 	"battery":"补充备用电源","parts":"修补受损的门","powerbank":"可充满手机 2 次",
-	"camera":"安装后远程查看","drone":"航拍、监控与运货","spiderbot":"移动巡查与检修",
+	"camera":"安装后远程查看","drone":"航拍、监控与运货","spiderbot":"遥控巡查、检修与运货",
 	"drone_cell":"飞行中也能换电","defibrillator":"紧急救援"
 }
 var shelf
@@ -227,7 +227,7 @@ func detail(s: Dictionary,item: String):
 		"powerbank": usage="停电时也能用。拿到手里按 E 连接手机，可边走边充。"
 		"drone":
 			var intro=preload("res://scripts/campaign/item_introduction.gd")
-			usage=intro.DESCRIPTIONS.get(item,"签收后打开手机「无人机」，可以航拍、悬停监控，也能运送一件物品。")
+			usage=intro.DESCRIPTIONS.get(item,"签收后打开手机「载具与设备」，可以航拍、悬停监控，也能运送一件物品。")
 		_: usage=c.campaign_inventory.inventory_notes(item)
 	if not usage.is_empty(): a.text(stock,usage,16)
 	var shipping=shelf.panel(shelf.contents)

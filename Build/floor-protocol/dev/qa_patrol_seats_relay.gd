@@ -1,6 +1,8 @@
 extends "res://dev/qa_bedside_relay.gd"
 ## Two native clients over loopback ENet. The fixture skips to the garage;
 ## actual phone requests, seat ownership, steering and exits cross the wire.
+const Hold=preload("res://scripts/campaign/fleet_load.gd")
+
 func expected_event(): return "D1-01"
 
 func owner_route():
@@ -41,6 +43,10 @@ func play_scene():
 		story.history=["D1-01","D1-02","D1-03","D1-04","D1-05","D2-01","D2-02"]
 		preload("res://scripts/campaign/five_day_rules.gd").enter(c.model,"D2-03")
 		c.social.account(guest_id).cents=800000
+		var stock=c.model.data.supplies
+		var sender=c.model.data.physical_items.bags[c.member_tokens[guest_id]]
+		stock.water=int(stock.get("water",0))+1
+		sender.water=int(sender.get("water",0))+1
 		c.model.data.revision+=1
 		c.phone_power.ensure(guest_id).cellular_seconds=600.
 		c.sync_state()
@@ -60,6 +66,15 @@ func play_scene():
 	p.yaw=wrapf(v.motion.yaw+(1. if host else -1.)*PI*.5,-PI,PI); p.face_yaw(p.yaw); p.pitch=-.3
 	await step(30)
 	if not await joined("aim"): return
+	var token=c.public.physical_items.members[str(p.peer_id)]
+	var water=int(c.public.physical_items.bags[token].get("water",0))
+	if not host:
+		var command="load:water:"+str(Hold.revision(c.public))
+		c.request("fleet",v.key,command)
+		c.request("fleet",v.key,command)
+	if not await wait_for(func():return Hold.hold(c.public,v.key).size()==1,"a single package is loaded at "+side,34.): return
+	check(int(c.public.physical_items.bags[token].get("water",0))==water-(0 if host else 1),"only sender debited at "+side)
+	if not await joined("loaded"): return
 	if not host: await take()
 	if not await wait_for(func(): return v.seats[0]==guest_id,"guest drives",34.): return
 	if host: await take()
@@ -86,7 +101,11 @@ func play_scene():
 	if not await wait_for(func(): return v.frame.origin.distance_to(at)>1. and absf(v.motion.speed)<.1,"braking replicated",20.): return
 	if not host: key(KEY_SPACE,false)
 	if not await joined("arrived"): return
+	if not await wait_for(func(): return c.rides.service.level(c,v)<100. and c.rides.service.level(c,v)>0.,"real fuel consumption visible on both seats at "+side,10.): return
 	check(p.global_position.distance_to(v.frame.origin)<.91,"local rider attached through movement")
+	if host:
+		c.request("fleet",v.key,"take:water:"+str(Hold.revision(c.public)))
+		check(Hold.weight(Hold.hold(c.public,v.key))==550,"no unloading while seated")
 	if host: await take()
 	if not await wait_for(func(): return v.seats==[guest_id,0],"host steps off without evicting guest",24.): return
 	if not await joined("passenger-off"): return
@@ -96,6 +115,10 @@ func play_scene():
 	await process_frame; await process_frame
 	check(trail.mode==trail.Mode.WALK,"street guidance clears on dismount at "+side)
 	if not await joined("walking"): return
+	if host: c.request("fleet",v.key,"take:water:"+str(Hold.revision(c.public)))
+	if not await wait_for(func():return Hold.hold(c.public,v.key).is_empty(),"handover at destination visible at "+side,34.): return
+	check(int(c.public.physical_items.bags[token].get("water",0))==water+(1 if host else -1),"sender and receiver balance at "+side)
+	if not await joined("delivered"): return
 	var end=game.players[guest_id].global_position
 	if not host: key(KEY_S)
 	if not await wait_for(func():return game.players[guest_id].global_position.distance_to(end)>.25,"new post-ride trail accepted",15.): return

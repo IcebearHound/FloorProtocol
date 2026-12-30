@@ -180,6 +180,12 @@ func test():
 		await click_ui(drive)
 		check(not drive.has_focus() and phone.calls==["inspect"],"axes steal neither command nor focus")
 	check(screen.buttons.inspect.caption=="装载电池" and not screen.buttons.alarm.visible,"battery controls")
+	f.world.preparation.cargo=true
+	refresh()
+	check("0.12 / 3 kg" in screen.cargo_text and not screen.cargo_label.is_empty() and screen.cargo_label in screen.horizon.accessibility_name,"story battery and mass on the same telemetry")
+	f.world.preparation.erase("cargo")
+	refresh()
+	check(screen.cargo_text.is_empty(),"empty saddle clears cargo telemetry")
 	var heights={}
 	for w in [1296,1136,960,736,640]:
 		heights[w]=await layout(w)

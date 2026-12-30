@@ -3,6 +3,7 @@ extends Control
 ## no viewport texture copies. Only transient menus allocate extra controls.
 const Power=preload("res://scripts/campaign/drone_power.gd")
 const Freight=preload("res://scripts/campaign/drone_freight.gd")
+const Cargo=preload("res://scripts/campaign/fleet_load.gd")
 const Art=preload("res://scripts/campaign/drone_art.gd")
 const Items=preload("res://scripts/campaign/item_catalog.gd")
 const Gauge=preload("res://assets/fonts/Oswald-Variable.ttf")
@@ -62,6 +63,9 @@ var looking_down=false
 var telemetry_shade=box(Color(.02,.05,.07,.4),17)
 var note_shade=box(Glass,12)
 var light_font: Font
+var coach
+var coach_shade=box(Glass,12)
+var keycap=box(Color(Mint,.12),6,Color(Mint,.56))
 
 func _ready():
 	mouse_filter=MOUSE_FILTER_STOP
@@ -80,11 +84,11 @@ func fit(bounds: Vector2):
 	scale=Vector2.ONE*k
 	size=bounds/k
 
-func shade():
+static func vignette(in_air: bool) -> GradientTexture2D:
 	var ramp=GradientTexture2D.new()
 	ramp.width=128; ramp.height=256
 	ramp.gradient=Gradient.new()
-	if live:
+	if in_air:
 		ramp.fill_to=Vector2.DOWN
 		ramp.gradient.offsets=PackedFloat32Array([0.,.14,.68,.89,1.])
 		ramp.gradient.colors=PackedColorArray([Color(.005,.015,.03,.8),Color(.005,.015,.03,0),Color(.005,.015,.03,0),Color(.005,.015,.03,.36),Color(.005,.015,.03,.82)])
@@ -92,7 +96,10 @@ func shade():
 		ramp.fill=GradientTexture2D.FILL_RADIAL
 		ramp.fill_from=Vector2(.5,.45); ramp.fill_to=Vector2(.5,1.1)
 		ramp.gradient.colors=PackedColorArray([Color("193441"),Color("050d15")])
-	backdrop.texture=ramp
+	return ramp
+
+func shade():
+	backdrop.texture=vignette(live)
 	backdrop.visible=not clear_view
 
 static func box(color: Color,r: int,border=Color.TRANSPARENT) -> StyleBoxFlat:
@@ -167,7 +174,7 @@ func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: in
 					button(self,"DroneLow","down","降至 6 m","降到卸货高度，再次点击或用方向控制取消",Vector2(162,56),command.bind("lower")).self_modulate=Amber
 				if loaded=="" or loaded in Freight.STORY:
 					button(self,"DroneExchange","cargo","取箱  F" if loaded=="" else "交接  F","在当前交接点取货或送达",Vector2(128,56),exchange,true)
-				button(self,"DroneHome","rth","返航","飞回充电底座  ·  R",Vector2(128,56),command.bind("return")).self_modulate=Mint
+				button(self,"DroneHome","rth","召回","自动返航至充电底座  ·  R",Vector2(128,56),command.bind("return")).self_modulate=Mint
 			elif phase=="return" and energy>Power.RETURN:
 				button(self,"DroneResume","manual","接管","退出返航，恢复手动飞行  ·  R",Vector2(128,56),command.bind("resume"))
 			button(self,"DronePack","pack","回收","连同剩余货物收回背包",Vector2(128,56),command.bind("pack"))
@@ -179,7 +186,7 @@ func configure(in_air: bool,pilot: bool,channel: String,loaded: String,count: in
 				tool("Previous","back","上一架",command.bind("cycle","prev"),42.)
 				tool("Next","next","下一架",command.bind("cycle","next"),42.)
 		else:
-			button(self,"DronePack","pack","收回背包","连同货物一起回收",Vector2(174,60),command.bind("pack"))
+			button(self,"DronePack","pack","召回背包","连同货物一起回收",Vector2(174,60),command.bind("pack"))
 		if energy>Power.RETURN:
 			button(self,"DroneLaunch","launch","起飞   ·   空格","面向空地起飞" if phase=="packed" else "从停机处起飞",Vector2(204,60),command.bind("launch"),true)
 	else:
@@ -353,7 +360,7 @@ func menu(next: String):
 		popup.size=Vector2(24+columns*82,24+ceili(float(goods.size())/columns)*76)
 		var i=0
 		for item in goods:
-			var tip=Items.title(item)+"  ×"+str(goods[item])
+			var tip=Items.title(item)+"  ×"+str(goods[item])+"  ·  "+Cargo.kg(Cargo.flight_grams(item))+" kg / 件"
 			if item in Freight.STORY: tip+="  ·  任务交接"
 			var b=button(popup,"Load_"+item,"","",tip,Vector2(76,70),choose.bind("load",item))
 			b.position=Vector2(14+(i%columns)*82,14+floori(float(i)/columns)*76)
@@ -412,10 +419,17 @@ func crosshair(at: Vector2):
 	draw_circle(at,2.2,Mint,true,-1,true)
 
 func compass():
-	var center=Vector2(size.x*.5,28)
-	var heading=fposmod(-rad_to_deg(yaw),360.)
-	var tick=roundi(heading/5.)
 	var edge=clampf(size.x*.5-(534 if size.x>=1340 else 468),96.,194.)
+	tape(self,Vector2(size.x*.5,28),-yaw,edge)
+
+static func bearing_label(canvas: Control,at: Vector2,text: String,px: int,ink: Color):
+	var pos=at.round()-Vector2(36,0)
+	canvas.draw_string(Gauge,pos+Vector2(1,2),text,HORIZONTAL_ALIGNMENT_CENTER,72.,px,Color(Shadow,ink.a*.58))
+	canvas.draw_string(Gauge,pos,text,HORIZONTAL_ALIGNMENT_CENTER,72.,px,ink)
+
+static func tape(canvas: Control,center: Vector2,angle: float,edge: float):
+	var heading=fposmod(rad_to_deg(angle),360.)
+	var tick=roundi(heading/5.)
 	for i in range(tick-10,tick+11):
 		var diff=float(i*5)-heading
 		var x=diff*3.7
@@ -423,14 +437,14 @@ func compass():
 		var major=i%6==0
 		var a=center+Vector2(x,0)
 		var tone=Color(White,clampf((edge-absf(x))/38.,0.,.94))
-		stroke(a,a+Vector2(0,12 if major else 6),tone,2. if major else 1.3)
+		canvas.draw_line(a,a+Vector2(0,12 if major else 6),tone,2. if major else 1.3,true)
 		if major:
 			var n=posmod(i*5,360)
-			label(a+Vector2(0,31),{0:"N",90:"E",180:"S",270:"W"}.get(n,str(n)),14,tone,true,Gauge)
-	draw_colored_polygon(PackedVector2Array([center+Vector2(-5,-11),center+Vector2(5,-11),center+Vector2(0,-5)]),Mint)
-	label(center+Vector2(0,23),"%03d°"%posmod(roundi(heading),360),23,Mint,true,Gauge)
+			bearing_label(canvas,a+Vector2(0,31),{0:"N",90:"E",180:"S",270:"W"}.get(n,str(n)),14,tone)
+	canvas.draw_colored_polygon(PackedVector2Array([center+Vector2(-5,-11),center+Vector2(5,-11),center+Vector2(0,-5)]),Mint)
+	bearing_label(canvas,center+Vector2(0,23),"%03d°"%posmod(roundi(heading),360),23,Mint)
 	var direction=posmod(roundi(heading/45.),8)
-	label(center+Vector2(0,44),["N","NE","E","SE","S","SW","W","NW"][direction],14,White,true,Gauge)
+	bearing_label(canvas,center+Vector2(0,44),["N","NE","E","SE","S","SW","W","NW"][direction],14,White)
 
 func scope():
 	var y=size.y*.5
@@ -518,17 +532,34 @@ func flight():
 		label(pos+Vector2(16,24),text,17,Mint)
 	if not own:
 		label(size-Vector2(135,62),"队友图传  /  只读",17,Pale,true)
-	elif load_key!="":
-		var cargo_name=Items.title(load_key)
+	if load_key!="":
+		var cargo_name=Items.title(load_key)+"   "+Cargo.payload("drone",Cargo.flight_grams(load_key))
 		var text_width=light_font.get_string_size(cargo_name,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-		var point=size-Vector2(262 if phase=="manual" or buttons.has("DroneResume") else 104,123)
+		var point=size-Vector2(262 if phase=="manual" or buttons.has("DroneResume") else 188,123)
 		draw_style_box(note_shade,Rect2(point-Vector2(text_width*.5+30,18),Vector2(text_width+60,36)))
 		draw_texture_rect(Items.ui_icon(load_key),Rect2(point-Vector2(text_width*.5+21,13),Vector2(26,26)),false)
 		label(point+Vector2(15,6),cargo_name,16,White,true)
+	if coach and coach.hint!="" and page=="" and own and phase=="manual":
+		teaching_cue()
 	if orbit:
 		draw_circle(origin,43,Color(Night,.46),true,-1,true)
 		draw_arc(origin,43,0,TAU,48,Color(White,.55),1.5,true)
 		draw_circle(origin+stick*38,10,Mint,true,-1,true)
+
+func teaching_cue():
+	var fade=coach.opacity()
+	var at=Vector2(roundf(size.x*.5),size.y-180.)
+	var cap=coach.hint
+	var w=light_font.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+22.
+	var left=at.x-(w+72.)*.5
+	draw_set_transform(Vector2(left,at.y))
+	coach_shade.bg_color=Color(Glass,fade*.82)
+	keycap.bg_color=Color(Mint,fade*.12); keycap.border_color=Color(Mint,fade*.56)
+	draw_style_box(coach_shade,Rect2(0,-22,w+72.,44))
+	draw_style_box(keycap,Rect2(7,-15,w,30))
+	draw_string(light_font,Vector2(7,6),cap,HORIZONTAL_ALIGNMENT_CENTER,w,16,Color(Mint,fade))
+	draw_string(light_font,Vector2(w+7.,6),coach.WORDS[cap],HORIZONTAL_ALIGNMENT_CENTER,60.,16,Color(White,fade))
+	draw_set_transform(Vector2.ZERO)
 
 func cell_color(level: float) -> Color:
 	return Coral if level<=Power.RETURN else Amber if level<=Power.WARNING else Mint
@@ -584,6 +615,11 @@ func pad():
 		if serial>0 and i<0:
 			draw_rect(Rect2(at+Vector2(-60,59),Vector2(120,4)),Color(Pale,.24))
 			draw_rect(Rect2(at+Vector2(-60,59),Vector2(1.2*energy,4)),accent)
+	var cargo_text="载重   "+Cargo.payload("drone",Cargo.flight_grams(load_key))
+	var seat=center+Vector2(0,138)
+	draw_style_box(note_shade,Rect2(seat-Vector2(99,20),Vector2(198,40)))
+	icon("cargo",seat-Vector2(74,0),Mint,21.)
+	label(seat+Vector2(14,6),cargo_text,17,White,true)
 	label(center+Vector2(0,193),caption,18,tone,true)
 
 func meter(at: Vector2,symbol: String,caption: String,number: String,tint: Color,level=-1.):

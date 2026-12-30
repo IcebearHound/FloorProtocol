@@ -5,11 +5,14 @@ const PadMotion=preload("res://scripts/pad_motion.gd")
 const Vehicle=preload("res://scripts/campaign/duty_vehicle.gd")
 const Round=preload("res://scripts/campaign/watch_round.gd")
 const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
+const Power=Round.Power
+const LoadBay=preload("res://scripts/campaign/fleet_load.gd")
 const Rider=preload("res://scripts/campaign/ride_pose.gd")
 const Display=preload("res://scripts/campaign/ride_display.gd")
 var c
 var road=preload("res://scripts/campaign/ride_space.gd").new()
 var vehicles={}
+var service=preload("res://scripts/campaign/ride_service.gd").new()
 var riders={}
 var gauge
 var timer=0.
@@ -17,6 +20,7 @@ var open_desk=false
 var dispatch=0
 
 func reset():
+	service.reset()
 	if is_instance_valid(gauge): gauge.queue_free()
 	gauge=null; timer=0.; open_desk=false
 	for id in riders.keys():
@@ -37,15 +41,19 @@ func create(key: String,at: Transform3D):
 	v.build(c,key,at,kit)
 	kit.free()
 	vehicles[key]=v
+	v.powered=service.level(c,v)>0.
 	return v
 
 func reconcile():
 	var fleet=c.public.get("watch_round",{})
 	if fleet.is_empty() or not ready():
-		if not vehicles.is_empty() or not riders.is_empty(): reset()
+		if not vehicles.is_empty() or not riders.is_empty() or is_instance_valid(service.station): reset()
 		return
+	service.install(c)
 	if not c.game.authority: return
 	road.setup(c)
+	Round.service_records(c.model.data)
+	fleet=c.model.data.watch_round
 	for key in fleet:
 		if vehicles.has(key) or fleet[key].park.is_empty(): continue
 		var at=road.restore(key,fleet[key].park)
@@ -55,7 +63,13 @@ func reconcile():
 
 func snapshot() -> Dictionary:
 	var out={}
-	for key in vehicles: out[key]=vehicles[key].snapshot()
+	for key in vehicles:
+		var v=vehicles[key]
+		var row=v.snapshot()
+		row.append(service.level(c,v))
+		row.append(v.locate_until)
+		if service.busy(key): row.append(service.session.duplicate())
+		out[key]=row
 	return out
 
 func motion_samples() -> Array:
@@ -82,9 +96,11 @@ func receive(positions: Dictionary):
 	if c.game.authority: return
 	var rows=c.public.get("ride_frames",{})
 	if rows.is_empty() or not ready():
-		if not vehicles.is_empty() or not riders.is_empty(): reset()
+		if not vehicles.is_empty() or not riders.is_empty() or is_instance_valid(service.station): reset()
 		return
 	road.setup(c)
+	service.install(c)
+	service.session={}
 	var occupied={}
 	var at=float(c.public.session_clock.elapsed)
 	for key in rows:
@@ -92,6 +108,11 @@ func receive(positions: Dictionary):
 		var v=vehicles.get(key)
 		if v==null: v=create(key,row[0])
 		v.receive(row,at)
+		if row.size()>14 and c.public.watch_round.has(key):
+			Power.set_level(c.public.watch_round[key],v.motor,row[14])
+			v.powered=row[14]>0.
+		if row.size()>15: v.locate_until=row[15]
+		if row.size()>16: service.session=row[16]
 		for i in v.seats.size():
 			var id=int(v.seats[i])
 			if id>0 and c.game.players.has(id): occupied[id]=[v,i]
@@ -120,15 +141,25 @@ func saved_position(id: int) -> Vector3:
 func transact(id: int,action: String,key: String,detail: String):
 	if not ready() or not c.game.authority or not c.game.players.has(id) or not c.member_tokens.has(id) or c.failure or c.life_view.sleeping: return
 	var p=c.game.players[id]
-	if p.downed or p.captured: return
+	if p.downed or p.captured or c.paused: return
 	if action=="ride_order":
 		if riders.has(id) or not Round.available(c.model.data,key): return
 		c.phone_power.ensure(id)
-		if c.phone_power.docked(id) or not c.phone_power.voice_online(id):
+		if not c.phone_power.carried(id) or not c.phone_power.voice_online(id):
 			c.send_message(id,"拿起手机并关闭飞行模式，值守台也接受短信调车。"); return
 		order(id,key,detail)
 		return
-	if c.paused: return
+	if action=="ride_find":
+		var target=vehicles.get(key)
+		if target==null or target.seats[0]!=0 or detail!=str(target.generation) or service.busy(key): return
+		if not c.phone_power.carried(id) or not c.phone_power.voice_online(id): return
+		if not target.motor and not target.powered: c.send_message(id,"车辆电量耗尽，请先召回充电。"); return
+		var now=float(c.model.data.total_time)
+		target.locate_until=0. if target.locate_until>now else now+12.
+		c.sync_state()
+		return
+	if action=="ride_fuel":
+		service.request(self,id,key,detail); return
 	if action=="ride_park":
 		if not riders.has(id): return
 		var rec=riders[id]
@@ -148,6 +179,7 @@ func transact(id: int,action: String,key: String,detail: String):
 	var seat=0 if v.seats[0]==0 else 1
 	if seat==0:
 		dispatch+=1; v.generation=dispatch
+	v.locate_until=0.
 	v.seats[seat]=id
 	attach(p,v,seat)
 	v.display(false)
@@ -157,15 +189,18 @@ func order(id: int,key: String,detail: String):
 	var data=c.model.data
 	var fleet=data.watch_round
 	var buying=detail.begins_with("buy:")
+	var tow=detail=="tow"
 	if buying:
 		if key not in Round.KEYS or detail!="buy:%d:%d"%[Round.INFO[key].price,fleet.size()]:
 			c.send_message(id,"车库或报价已更新，请核对后购买。"); return
 		key=Round.next_key(fleet,key)
-	elif detail!="recall" or not fleet.has(key): return
+	elif detail not in ["recall","tow"] or not fleet.has(key): return
 	var v=vehicles.get(key)
 	if v!=null and v.seats[0]!=0: c.send_message(id,"有人在车上，暂时不能调回。"); return
+	if service.busy(key): c.send_message(id,"请先归还油枪。"); return
+	if tow and (Round.kind(key)!="motorcycle" or Power.level(fleet[key],true)>0.): return
 	road.setup(c)
-	var at=road.bay(key,v)
+	var at=road.tow(v) if tow else road.bay(key,v)
 	var stored=not at.origin.is_finite()
 	var title=Round.label(key)
 	if buying:
@@ -176,18 +211,21 @@ func order(id: int,key: String,detail: String):
 		var a=Accounts.ensure(data,token)
 		if not a.has("garage"): a.garage=[]
 		a.garage.append(key)
-		fleet[key]={"advance":0,"paid":false,"park":[],"private":true}
+		fleet[key]=Round.registered(key,[],true)
 	elif stored:
-		c.send_message(id,"车库前有障碍，腾出车位再试。"); return
+		c.send_message(id,"02 岛加油位被占，请稍后再试。" if tow else "无线充电位被占，腾出一处再召回。" if Round.kind(key)=="board" else "车库前有障碍，腾出车位再试。"); return
 	if not stored:
 		if v!=null: v.relocate(at)
 		else: v=create(key,at)
+		dispatch+=1; v.generation=dispatch
 		park_record(v)
 	data.revision+=1
 	c.sync_state()
 	c.remember_members(false)
 	if not c.model.save_game(): c.send_message(id,c.model.error)
-	else: c.send_message(id,title+(" 已入库。车位腾空后可免费调出。" if stored else " 已停在 101 车库前。靠近按 E 上车。"))
+	elif stored: c.send_message(id,title+" 已入库，车位腾空后可免费调出。")
+	elif tow: c.send_message(id,title+" 已拖至加油站 02 岛。到油箱旁按住 R 加油。")
+	else: c.send_message(id,title+(" 已停在 101 车库前。" if v.motor else " 已停在 101 车库内无线充电位。")+"靠近按 E 上车。")
 
 func nearest(p):
 	if vehicles.is_empty() or p.traversing or p.hidden or p.lift_riding or p.dev_flying or p.downed or p.captured: return null
@@ -204,6 +242,10 @@ func nearest(p):
 	return best
 
 func blocked(p,v) -> String:
+	if service.busy(v.key) or service.session.get("actor")==p.peer_id: return "等油枪归位后再上车"
+	if service.level(c,v)<=0.:
+		if not v.motor: return "已耗尽 · 请用「载具与设备」召回充电" if service.charging_bay(self,v)<0 else "电量耗尽 · 等待无线充电"
+		return "油已用尽 · 用「载具与设备」拖至加油站"
 	if v.seats[0]!=0:
 		if not v.motor or v.seats[1]!=0: return "座位已满"
 		if v.rolling() or v.parking: return "等驾驶员停稳再坐后座"
@@ -217,10 +259,20 @@ func blocked(p,v) -> String:
 func hint(p) -> String:
 	var v=nearest(p)
 	if v==null: return ""
+	var fuel_hint=service.hint(self,p,v)
+	if fuel_hint!="": return fuel_hint
+	var receiving=service.charging_bay(self,v)>=0
+	if receiving and not c.public.flags.get("garage_front_open",false):
+		var level=service.level(c,v)
+		var power="充电位停电" if not c.phone_power.chargers_powered(c.public) else "充电中" if level<100. else "已充满"
+		return "平衡车  %d%% · %s  ·  驶出前打开卷帘"%[Power.percent(level),power]+("   [ E ] 上车" if level>0. else "")
 	var why=blocked(p,v)
 	if not why.is_empty(): return why
 	if v.seats[0]!=0: return "[ E ] 坐上摩托车后座"
-	return "[ E ] 驾驶"+Round.INFO[Round.kind(v.key)].name
+	var status=Power.reading(service.level(c,v),v.motor)
+	if receiving:
+		status+=" · 无线充电中" if v.powered and service.level(c,v)<100. and c.phone_power.chargers_powered(c.public) else " · 无线充电位"
+	return "[ E ] 驾驶"+Round.INFO[Round.kind(v.key)].name+"   ·   "+status
 
 func attach(p,v,seat: int):
 	var rec=Rider.start(p,v,seat)
@@ -305,7 +357,9 @@ func input(event: InputEvent) -> bool:
 			Rider.look(p,rec,event.screen_relative); return true
 		if event.is_action("pause") or event.is_action("fullscreen"): return false
 		return event is InputEventKey or event is InputEventMouseButton
-	if not event.is_action_pressed("interact") or not c.actions.talking.is_empty() or c.vitals.target(p)!=null: return false
+	if not c.actions.talking.is_empty() or c.vitals.target(p)!=null: return false
+	if service.input(self,p,event): return true
+	if not event.is_action_pressed("interact"): return false
 	var v=nearest(p)
 	if v==null: return false
 	var why=blocked(p,v)
@@ -356,8 +410,16 @@ func sign_receipt(v):
 	else: c.send_message(id,"%s · 回执已收，到账 ¥%d%s"%[info.title,pay,"（含平稳奖 ¥%d）"%Round.CLEAN_BONUS if v.clean else ""])
 
 func tick(dt: float):
-	if vehicles.is_empty(): return
-	if not ready(): reset(); return
+	if not ready():
+		if not vehicles.is_empty() or is_instance_valid(service.station): reset()
+		return
+	if vehicles.is_empty() and not is_instance_valid(service.station): return
+	service.update(self,dt)
+	var data=c.model.data if c.game.authority else c.public
+	for key in vehicles:
+		var v=vehicles[key]
+		v.freight.display(v.model,key,LoadBay.hold(data,key))
+		v.locator(data.total_time)
 	if c.game.authority and riders.is_empty():
 		if is_instance_valid(gauge) and gauge.visible: gauge.hide()
 		return
@@ -377,6 +439,7 @@ func tick(dt: float):
 			for id in v.seats:
 				if riders.has(id) and riders[id].time<.39: v.command(Vector2.ZERO,false,true)
 			var impact=v.advance(road,dt)
+			service.burn(c,v,LoadBay.ratio(c.model.data,key))
 			v.display(false)
 			if impact>=2.:
 				c.vitals.ride_impact(v.seats,clampi(roundi(impact*.28),1,4))
@@ -384,7 +447,7 @@ func tick(dt: float):
 			sign_receipt(v)
 			if v.parking and absf(v.motion.speed)<.1:
 				var seat=0 if v.dismount[0] else 1
-				drop(v.seats[seat],false); c.sync_state()
+				drop(v.seats[seat],not v.powered); c.sync_state()
 		else:
 			v.interpolate(dt); v.display(false)
 	for id in riders:
@@ -395,6 +458,7 @@ func tick(dt: float):
 	if is_instance_valid(gauge) and not riders.has(local_id): gauge.hide()
 
 func suspend():
+	service.suspend()
 	for v in vehicles.values():
 		if v.seats[0]!=0 and v.warm!=-1:
 			v.display(true); v.input_age=1.; v.warm=-1

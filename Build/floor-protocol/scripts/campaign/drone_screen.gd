@@ -3,7 +3,8 @@ extends RefCounted
 ## over the main viewport, using the same world and resolution as gameplay.
 const Power=preload("res://scripts/campaign/drone_power.gd")
 const Dock=preload("res://scripts/campaign/drone_dock.gd")
-const Deck=preload("res://scripts/campaign/drone_hud.gd")
+const Deck=preload("res://scripts/campaign/fleet_deck.gd")
+const Status=Deck.Status
 const ZOOM_FOV={1:74.,2:41.3,4:21.35}
 
 # The lens uses the same two ticks as the visible airframe, but remains
@@ -38,6 +39,11 @@ var camera: FlightLens
 var previous: Camera3D
 var airframe: Node3D
 var watch=""
+var device="drone"
+var selections={}
+var store_search="无人机"
+var stream=false
+var waiting_for_seat=0.
 var mine=""
 var sample_in=0.
 var refresh_in=0.
@@ -53,22 +59,32 @@ var stop_packets=0
 var last_notice=""
 var was_live=false
 var estimate_speed=0.
+var coach=preload("res://scripts/campaign/flight_coach.gd").new()
 
 func reset():
 	leave()
-	watch=""
+	watch=""; selections.clear()
 
 func local_token(chapter) -> String:
 	return chapter.public.get("physical_items",{}).get("members",{}).get(str(chapter.game.multiplayer.get_unique_id()),"")
 
+# External links still go through the normal phone, power and lock gates.
+func open_device(chapter,model: String,manifest=false):
+	chapter.handbook.open("drone")
+	if not is_instance_valid(hud) or not chapter.aircraft.viewing(): return
+	switch_to(model)
+	if manifest and hud.buttons.has("FleetCargo"): hud.menu("manifest")
+
 func show(link):
 	c=link.c
 	mine=local_token(c)
+	device="drone"; stream=false; store_search="无人机"; waiting_for_seat=0.
 	var rows=link.fleet(c.public)
 	if not rows.has(watch): watch=mine
 	var root=c.panel.get_parent()
 	c.panel.modulate.a=0.
 	hud=Deck.new()
+	hud.coach=coach
 	root.add_child(hud)
 	hud.action.connect(handle)
 	hud.dragged.connect(aim)
@@ -98,14 +114,22 @@ func leave():
 	if root and root.resized.is_connected(fit): root.resized.disconnect(fit)
 	if is_instance_valid(c) and is_instance_valid(c.panel): c.panel.modulate.a=1.
 	hud.hide(); hud.queue_free(); hud=null
-	c=null; mine=""; was_live=false
+	c=null; mine=""; was_live=false; stream=false; waiting_for_seat=0.
 
 func lower(active: bool):
 	descent=10. if active else 0.
 	if is_instance_valid(hud) and hud.buttons.has("DroneLow"):
 		hud.buttons.DroneLow.text="停止下降" if active else "降至 6 m"
 
+func quiet():
+	if coach.hint!="" and is_instance_valid(hud): hud.queue_redraw()
+	coach.pause()
+
+func teaching() -> bool:
+	return device=="drone" and hud.live and hud.own and hud.phase=="manual" and hud.page=="" and not hud.clear_view and not hud.precision and descent<=0. and hud.energy>Power.WARNING and c.game.pointer.focused
+
 func stop():
+	quiet()
 	if descent>0.: lower(false)
 	if is_instance_valid(hud):
 		hud.release_stick()
@@ -127,6 +151,21 @@ func handle(action: String,value: String):
 	if not is_instance_valid(hud): return
 	match action:
 		"home": c.handbook.open("home")
+		"device": switch_to(value)
+		"switch":
+			var keys=hud.info.units
+			if keys.size()<2: return
+			selections[device]=keys[posmod(keys.find(hud.info.key)+(1 if value=="next" else -1),keys.size())]
+			refresh_in=0.; update_plate()
+		"equipment": equipment(value)
+		"plate": stream=false; update_plate()
+		"center":
+			hud.cab_angle=Vector2(0,-.105 if device=="motorcycle" else .028)
+			hud.release_stick()
+		"manifest": hud.manifest(c)
+		"freight":
+			c.request("fleet",hud.info.key,value)
+			refresh_in=0.
 		"close": c.close_panel()
 		"watch": select_feed(value)
 		"shop":
@@ -135,8 +174,10 @@ func handle(action: String,value: String):
 			var chapter=c
 			chapter.handbook.phone.apps.store_section="商城"
 			chapter.five_day.delivery.aisle="补给"
-			chapter.rides.open_desk=false
+			store_search="无人机" if device=="drone" else "机器狗" if device=="spiderbot" else ""
+			chapter.rides.open_desk=store_search==""
 			chapter.handbook.open("shop")
+			if store_search!="无人机": return
 			var spare=chapter.panel_body.find_child("Product_drone_cell",true,false)
 			if spare:
 				await chapter.get_tree().process_frame
@@ -165,8 +206,73 @@ func handle(action: String,value: String):
 			c.request("drone",action,value)
 			refresh_in=0.
 
+func switch_to(model: String):
+	if model not in Status.NAMES: return
+	hud.menu("")
+	if model==device: return
+	stop(); release_lens()
+	waiting_for_seat=0.; stream=false
+	hud.note_time=0.; was_live=false; hud.clear_view=false; hud.zoom=1
+	device=model; refresh_in=0.
+	if model=="drone": select_feed(mine)
+	else: update_plate()
+
+func equipment(verb: String):
+	var data=hud.info
+	var id=c.game.multiplayer.get_unique_id()
+	if verb=="store": handle("shop",""); return
+	if verb=="bag": c.handbook.open("inventory"); return
+	if verb=="monitor": c.handbook.open("spiderbot"); return
+	if verb=="view":
+		if not data.link:
+			hud.toast("平衡车电量耗尽，请先召回充电" if data.energy<=0. else "请先关闭飞行模式"); return
+		stream=true; update_plate()
+		hud.toast("拖动环视  ·  滚轮变焦  ·  G 回正镜头")
+		return
+	if c.rides.riders.has(id) and verb!="park": hud.toast("请先靠停下车"); return
+	match verb:
+		"connect": c.request("spider","connect","")
+		"robot_recall": c.request("spider","recall","")
+		"cell": c.request("spider","battery","spiderbot")
+		"recall","tow": c.request("ride_order",data.key,verb)
+		"locate","mount","park":
+			var ride=c.rides.vehicles.get(data.key)
+			if not ride: return
+			var action={"locate":"ride_find","mount":"ride_mount","park":"ride_park"}[verb]
+			if verb=="mount": waiting_for_seat=1.6
+			c.request(action,data.key,str(ride.generation))
+			if verb=="park" and is_instance_valid(c): c.close_panel()
+	refresh_in=0.
+
+func update_plate():
+	var data=Status.inspect(c,device,selections,stream)
+	if stream and (not data.link or not data.drive):
+		stream=false
+		data=Status.inspect(c,device,selections,false)
+	if not stream: release_lens()
+	c.handbook.phone.backdrop.visible=not stream
+	hud.update_device(data,stream,c.phone_power.shown_percent())
+	hud.read_levels(Status.levels(c,mine,selections))
+	hud.manifest(c)
+	if is_instance_valid(camera): camera.environment=c.device_optical_environment()
+
 func key_event(event: InputEventKey,code: Key) -> bool:
 	if not is_instance_valid(hud): return false
+	if device!="drone":
+		if code==KEY_ESCAPE and hud.page=="" and not stream: return false
+		if code not in [KEY_ESCAPE,KEY_X,KEY_V,KEY_G,KEY_Q,KEY_E,KEY_F,KEY_R,KEY_SPACE,KEY_H]: return false
+		if event.echo or not event.pressed or not c.game.pointer.focused: return true
+		if code==KEY_ESCAPE:
+			if hud.page!="": hud.menu("")
+			elif stream: handle("plate","")
+		elif stream and hud.page=="":
+			if code==KEY_V: hud.toggle_clear()
+			elif code==KEY_X: hud.toggle_grid()
+			elif code==KEY_G: handle("center","")
+		elif code==KEY_F and not stream and hud.buttons.has("FleetCargo"): hud.menu("manifest")
+		return true
+	if code==KEY_S and event.pressed and not event.echo and teaching():
+		coach.reverse()
 	if code==KEY_ESCAPE and hud.page=="":
 		return false
 	if code not in [KEY_ESCAPE,KEY_H,KEY_X,KEY_G,KEY_C,KEY_F,KEY_V,KEY_Q,KEY_E,KEY_SPACE,KEY_R]: return false
@@ -190,6 +296,7 @@ func key_event(event: InputEventKey,code: Key) -> bool:
 	return true
 
 func refresh(link,rows: Dictionary,force=false):
+	hud.read_levels(Status.levels(c,mine,selections))
 	var channels={mine:"我的无人机"}
 	for id in c.game.players:
 		var token=c.public.physical_items.members.get(str(id),"")
@@ -210,6 +317,7 @@ func refresh(link,rows: Dictionary,force=false):
 	var bag=ledger.bags.get(mine,{})
 	if phase!=hud.phase:
 		hud.note_time=0.
+		if phase=="manual" and watch==mine: coach.takeoff()
 	if phase!=hud.phase or serial!=hud.serial or cells!=hud.cells or site!=hud.site or (hud.energy>Power.RETURN)!=(energy>Power.RETURN) or (hud.rate>0.)!=(charge_rate>0.):
 		force=true
 		if phase!="manual": stop()
@@ -239,6 +347,9 @@ func refresh(link,rows: Dictionary,force=false):
 	if is_instance_valid(camera): camera.environment=c.device_optical_environment()
 
 func aim(delta: Vector2):
+	if device!="drone":
+		if stream: pan_cab(-delta*.0042/hud.zoom)
+		return
 	if not hud.live or not hud.own or hud.phase!="manual": return
 	gimbal=NAN
 	# Accumulate distance, not mouse events. Distribute a flick over several
@@ -257,11 +368,24 @@ func send(motion: Vector3,pan: Vector2,boost: bool):
 func control(rows: Dictionary,dt: float):
 	if not is_instance_valid(hud): return
 	if not c.aircraft.viewing(): leave(); return
+	if device!="drone":
+		if not c.game.pointer.focused or hud.page!="":
+			hud.release_stick(); return
+		if stream:
+			var axis=Vector2(key(KEY_LEFT)-key(KEY_RIGHT)+key(KEY_Q)-key(KEY_E),key(KEY_UP)-key(KEY_DOWN))
+			if hud.orbit: axis-=hud.stick
+			pan_cab(axis.limit_length()*dt*2./hud.zoom)
+		return
 	if watch!=mine or not rows.has(mine): return
 	if not c.game.pointer.focused or hud.page!="" or rows[mine].phase!="manual":
 		stop(); return
 	var motion=Vector3(key(KEY_D)-key(KEY_A),key(KEY_SPACE)-key(KEY_CTRL),key(KEY_S)-key(KEY_W)).limit_length()
 	var boost=Input.is_key_pressed(KEY_SHIFT)
+	if teaching():
+		var fading=coach.hint!=""
+		coach.advance(dt,rows[mine].at[1],motion,boost)
+		if fading or coach.hint!="": hud.queue_redraw()
+	else: quiet()
 	if hud.precision and not boost: motion*=.28
 	if descent>0.:
 		# Pilot movement always wins. Approach slowly and leave the final
@@ -302,16 +426,35 @@ func control(rows: Dictionary,dt: float):
 		hud.boosted=boosted
 		hud.queue_redraw()
 
+func pan_cab(delta: Vector2):
+	var target=hud.cab_angle+delta
+	hud.cab_angle=target.clamp(Vector2(-2.2,-.91),Vector2(2.2,.68))
+
+func lens():
+	previous=c.get_viewport().get_camera_3d()
+	camera=FlightLens.new(); camera.name="FlightLens"
+	camera.near=.045; camera.far=240.; camera.cull_mask=5
+	camera.environment=c.device_optical_environment()
+	c.add_child(camera)
+	camera.make_current()
+
+func vehicle_optics(dt: float):
+	var v=c.rides.vehicles.get(hud.info.key)
+	if not v or not is_instance_valid(v.body):
+		stream=false; update_plate(); return
+	if not is_instance_valid(camera): lens()
+	var offset=Vector3(0,1.13,-.624) if v.motor else Vector3(0,.208,-.178)
+	var yaw=v.motion.yaw+hud.cab_angle.x
+	if hud.yaw!=yaw:
+		hud.yaw=yaw; hud.queue_redraw()
+	var basis=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,hud.cab_angle.y)
+	camera.follow(Transform3D(basis,v.frame*offset),ZOOM_FOV[hud.zoom],dt)
+
 func optics(craft,dt: float):
 	var fresh=not is_instance_valid(camera)
 	if fresh:
-		previous=c.get_viewport().get_camera_3d()
-		camera=FlightLens.new(); camera.name="FlightLens"
-		camera.near=.045; camera.far=240.; camera.cull_mask=5
-		camera.environment=c.device_optical_environment()
-		c.add_child(camera)
+		lens()
 		airframe=craft; airframe.hide()
-		camera.make_current()
 	# A level optical axis, independent of the body bank. Blend across north
 	# along the shortest arc, including when remote snapshots wrap at +/- pi.
 	var weight=1. if fresh else 1.-exp(-dt*32.)
@@ -324,7 +467,14 @@ func tick(link,rows: Dictionary,dt: float):
 	if not is_instance_valid(hud): return
 	if not link.viewing(): leave(); return
 	refresh_in-=dt
-	if refresh_in<=0. or hud.phase!=rows.get(watch,{}).get("phase","packed"):
+	if waiting_for_seat>0.:
+		waiting_for_seat-=dt
+		if c.rides.riders.has(c.game.multiplayer.get_unique_id()):
+			c.close_panel(); return
+	if device!="drone":
+		if refresh_in<=0.:
+			refresh_in=.2; update_plate()
+	elif refresh_in<=0. or hud.phase!=rows.get(watch,{}).get("phase","packed"):
 		refresh_in=.2
 		refresh(link,rows)
 	if c.notice.text!=last_notice:
@@ -334,6 +484,9 @@ func tick(link,rows: Dictionary,dt: float):
 	if hud.note_time>0:
 		hud.note_time-=dt
 		if hud.note_time<=0.: hud.queue_redraw()
+	if device!="drone":
+		if stream: vehicle_optics(dt)
+		return
 	if not hud.live or not rows.has(watch) or not link.rigs.has(watch): return
 	var craft=link.rigs[watch]
 	var row=rows[watch]

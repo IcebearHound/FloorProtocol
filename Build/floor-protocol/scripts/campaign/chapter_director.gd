@@ -1408,7 +1408,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
-	if (action in ["five_letter","five_cast","five_seventh"] or action.begins_with("night_")) and epoch<0: return
+	if (action in ["five_letter","five_cast","five_seventh","ride_fuel","ride_find","fleet"] or action.begins_with("night_")) and epoch<0: return
 	if active and game.players[id].rail_phase!="" and action not in ["retry","save","menu","pause_vote","leave"] and epoch<0: return
 	if epoch>=0:
 		var p=game.players[id]
@@ -1471,10 +1471,13 @@ func perform(id: int,action: String,value: String,station: String):
 	if fence_vault.sessions.has(id) and action not in ["retry","save","menu","pause_vote"]: return
 	if rides.riders.has(id) and action not in ["ride_park","retry","save","menu","pause_vote","leave"]:
 		if not rides.phone_request(id,action,value,station): return
+	if action=="fleet":
+		if enabled: preload("res://scripts/campaign/fleet_logistics.gd").request(self,id,value,station)
+		return
 	if action=="drone":
 		if enabled: aircraft.transact(id,value,station)
 		return
-	if action in ["ride_order","ride_mount","ride_park"]:
+	if action in ["ride_order","ride_mount","ride_park","ride_fuel","ride_find"]:
 		rides.transact(id,action,value,station)
 		return
 	if action=="five_exchange":

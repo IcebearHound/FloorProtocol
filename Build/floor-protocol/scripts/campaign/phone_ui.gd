@@ -4,7 +4,7 @@ const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
-const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","无人机"],["network","联机管理"],["settings","设置"]]
+const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","载具与设备"],["network","联机管理"],["settings","设置"]]
 const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","network"]
 const DOCK=["juxin","shop","map","camera"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
@@ -445,6 +445,7 @@ func open(page: String,sound: bool=true):
 	var wide=page in WIDE_APPS or atlas
 	var desired=Vector2(1096,646 if page=="inventory" else 730) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
 	if atlas: desired=desired.min(Vector2(1448,858))
+	if page=="spiderbot": desired=screen-Vector2(32,32)
 	if page=="network": desired=network.panel_size()
 	desired=desired.min(screen-Vector2(32,32))
 	c.panel.position=(screen-desired)*.5
@@ -460,6 +461,9 @@ func open(page: String,sound: bool=true):
 		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0; apps.skin()
 	else:
 		apps.skin(); device.present(not was_phone); c.panel.set_deferred("size",device.SCREEN.size)
+	if page=="spiderbot":
+		var deck=preload("res://scripts/campaign/drone_hud.gd")
+		c.panel.add_theme_stylebox_override("panel",deck.box(deck.Night,17,Color(deck.Mint,.19)))
 	trace_response("skin_only")
 	c.panel.modulate=Color.WHITE
 	if not bag and not paper_map: settings.apply_screen()
@@ -501,6 +505,8 @@ func open(page: String,sound: bool=true):
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	top.add_child(title)
+	if page=="spiderbot" and c.five_day.enabled():
+		spider_header(top,title)
 	if page=="home" and c.phone_power.level()>0:
 		title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		var date=apps.text(top,"第 %d 天"%int(c.public.get("day",1)) if c.five_day.enabled() else "值守中",16)
@@ -553,7 +559,7 @@ func open(page: String,sound: bool=true):
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
 		"stocks": exchange.show(apps)
-		"drone": apps.text(c.panel_body,"无人机仅在住宅街区可用。",18)
+		"drone": apps.text(c.panel_body,"载具与设备仅在住宅街区可用。",18)
 		"records": apps.records()
 		"call":
 			if not c.five_day.enabled() or not c.five_day.phone.contact(self,true):
@@ -574,8 +580,10 @@ func open(page: String,sound: bool=true):
 		"shop":
 			shop()
 			if was_open and previous_page=="drone" and is_instance_valid(apps.market_shelf):
-				apps.market_shelf.search.text="无人机"
-				apps.market_shelf.search_for("无人机")
+				var search=c.aircraft.screen.store_search
+				if not search.is_empty():
+					apps.market_shelf.search.text=search
+					apps.market_shelf.search_for(search)
 		"pets": pets()
 		"inventory": inventory()
 		"terminal": apps.family()
@@ -729,6 +737,27 @@ func neighborhood_map_tools(sidebar: Control,main: Control,map):
 		button.custom_minimum_size.x=108 if button==next_layer else 88
 		button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 
+func spider_header(top: HBoxContainer,title: Label):
+	var deck=preload("res://scripts/campaign/drone_hud.gd")
+	title.add_theme_color_override("font_color",deck.White)
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var fleet=c.aircraft.screen
+	for spec in [["Devices","fleet","载具与设备"],["Freight","cargo","货舱"]]:
+		if spec[0]=="Freight" and c.public.spiderbot.get("destroyed",false): continue
+		var link=button(spec[2],fleet.open_device.bind(c,"spiderbot",spec[0]=="Freight"),42)
+		link.name="Spider"+spec[0]; link.tooltip_text=spec[2]; link.accessibility_name=spec[2]
+		link.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		link.icon=deck.Art.icon(spec[1]); link.expand_icon=true
+		link.add_theme_font_size_override("font_size",17)
+		link.add_theme_constant_override("icon_max_width",23)
+		link.add_theme_constant_override("h_separation",7)
+		link.custom_minimum_size=Vector2(140 if spec[0]=="Devices" else 91,43)
+		for state in ["normal","hover","pressed"]:
+			link.add_theme_stylebox_override(state,deck.box(deck.Glass if state=="normal" else Color("25414b"),13,Color(1,1,1,.24)))
+		link.add_theme_color_override("icon_normal_color",deck.Mint)
+		link.add_theme_color_override("font_color",deck.White)
+		top.add_child(link)
+
 func app_title(page: String) -> String:
 	if page=="tasks" and c.phone_facility.route_tasks_active(): return "撤离行动"
 	if page=="terminal" and c.phone_facility.active(): return "值守台"
@@ -740,7 +769,7 @@ func app_title(page: String) -> String:
 	if page=="setup": return "欢迎"
 	if page=="lock": return "锁定屏幕"
 	if page=="monitor": return "SAFE-07   /   值守台" if not c.active else "家庭 · 监控"
-	if page=="spiderbot": return "SpiderBot"
+	if page=="spiderbot": return "机器狗  /  SpiderBot"
 	if page=="call": return "电话"
 	if page=="gallery": return "相册"
 	if page=="debug": return "开发者调试"

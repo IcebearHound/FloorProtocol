@@ -24,6 +24,11 @@ var boost=false
 var holding=true
 var parking=false
 var meters=0.
+var travel_this_tick=0.
+var powered=true
+var locate_until=0.
+var flashing=false
+var freight=preload("res://scripts/campaign/freight_case.gd").new()
 var clean=true
 var bump=0.
 var rebound=Vector3.ZERO
@@ -98,7 +103,7 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 		reflection.light_energy=.39 if motor else .32
 		reflection.omni_range=2.32; reflection.light_cull_mask=5
 		model.add_child(reflection)
-		mark_bay(chapter)
+		if motor: mark_bay(chapter)
 		ground_shadow()
 		engine=AudioStreamPlayer3D.new()
 		engine.stream=drive_loop(motor); engine.bus="SFX"
@@ -180,6 +185,7 @@ func under_gate(leaf: Transform3D,size: Vector3) -> bool:
 
 func relocate(at: Transform3D):
 	frame=at; playback.samples.clear()
+	locate_until=0.; flashing=false
 	motion.yaw=atan2(frame.basis.z.x,frame.basis.z.z); motion.stop()
 	wheel_yaw=motion.yaw
 	# Opening a gate on foot must not reset the odometer or clear a
@@ -203,10 +209,11 @@ func rolling() -> bool:
 
 # Return the closing speed once, not on every tick of the warning light.
 func advance(road,dt: float) -> float:
+	travel_this_tick=0.
 	if dt<=0.: return 0.
 	bump=maxf(0.,bump-dt)
 	input_age+=dt
-	var forced=parking or input_age>.34
+	var forced=not powered or parking or input_age>.34
 	var count=maxi(1,ceili(dt*60.-.0001))
 	var step=dt/count
 	var ignore=null
@@ -264,6 +271,7 @@ func advance(road,dt: float) -> float:
 			distance=signf(distance)*clampf(progress,0.,absf(distance))
 			motion.roll=fposmod(roll+distance,TAU*10.56)
 		frame=result
+		travel_this_tick+=absf(distance)
 		meters=minf(9999.,meters+absf(distance))
 	return 0.
 
@@ -338,14 +346,20 @@ func pose_parts(pose: Vector4):
 	elif drawn_parts.z!=pose.z: model.rotation.x=pose.z
 	drawn_parts=pose
 
+func locator(now: float):
+	var lit=locate_until>now and seats[0]==0 and fposmod(locate_until-now,1.1)<.63
+	if flashing==lit: return
+	flashing=lit
+	display(false)
+
 func display(suspended: bool):
 	if body.global_transform!=frame: body.global_transform=frame
-	var active=seats[0]!=0
+	var active=seats[0]!=0 and powered
 	if not active or suspended: visuals.transform=Transform3D.IDENTITY
 	if motor:
 		var fork=-motion.steer*lerpf(.36,.065,smoothstep(0.,10.,absf(motion.speed)))
 		parts=Vector4(-motion.roll/.33,-motion.roll/.32,-motion.bank,fork)
-		stand.visible=not active
+		stand.visible=seats[0]==0
 	else:
 		# Integrate the wheel difference across north; multiplying the
 		# wrapped absolute heading makes both wheels kick at +/- pi.
@@ -353,14 +367,15 @@ func display(suspended: bool):
 		wheel_yaw=motion.yaw
 		parts=Vector4(-motion.roll/.132+differential,-motion.roll/.132-differential,-motion.pitch*.75,0.)
 	pose_parts(parts)
-	var brightness=1 if active else 0
+	var lit=active or flashing
+	var brightness=1 if lit else 0
 	if active and (motion.brake or parking): brightness=2
 	if brightness!=warm:
 		warm=brightness
-		head.emission_energy_multiplier=2.2 if active else .015
+		head.emission_energy_multiplier=2.2 if lit else .015
 		tail.emission_energy_multiplier=[.07,.63,4.1][warm]
-		light.visible=active
-		if is_instance_valid(reflection): reflection.visible=active
+		light.visible=lit
+		if is_instance_valid(reflection): reflection.visible=lit
 	if not is_instance_valid(engine): return
 	if not active or suspended:
 		if engine.playing: engine.stop()

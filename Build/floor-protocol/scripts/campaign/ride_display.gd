@@ -12,6 +12,9 @@ var vehicle
 var passenger=false
 var hud=StyleBoxFlat.new()
 var readout=[]
+var energy=""
+var low=false
+var service_hint=""
 var trip=false
 var goal=false
 var more=0
@@ -36,7 +39,17 @@ func present(rec: Dictionary):
 	trip=Round.assignment(c.public,vehicle.key)
 	goal=trip and Round.at_stop(vehicle.key,vehicle.frame.origin-c.ORIGIN)
 	more=maxi(0,ceili(Round.INFO[Round.kind(vehicle.key)].distance-vehicle.meters)) if goal else 0
-	var next=[vehicle.key,passenger,vehicle.motor and vehicle.seats[1]>0,Caps.active,Caps.cursor,
+	var value=c.rides.service.level(c,vehicle)
+	low=value<=Round.Power.WARNING
+	energy=("油 " if vehicle.motor else "电 ")+Round.Power.reading(value,vehicle.motor)
+	service_hint=""
+	if not passenger:
+		if vehicle.motor and c.rides.service.in_lane(c,vehicle) and value<100.:
+			service_hint="%s 下车 · 按住 %s 加油"%[Caps.label("E"),Caps.label("R")]
+		elif not vehicle.motor and Round.Power.bay(vehicle.frame.origin-c.ORIGIN)>=0 and not c.public.flags.get("garage_front_open",false):
+			service_hint="先下车打开卷帘门"
+		elif low: service_hint="低油 · 前往加油站 02 岛" if vehicle.motor else "低电 · 返回 101 车库"
+	var next=[vehicle.key,energy,low,service_hint,passenger,vehicle.motor and vehicle.seats[1]>0,Caps.active,Caps.cursor,
 		m.speed,roundi(m.tilt*1760.),absf(m.tilt)>=m.WARNING,m.cut>0.,vehicle.bump>0.,
 		vehicle.parking,vehicle.clean,trip,goal,more]
 	if next!=readout:
@@ -64,6 +77,7 @@ func _draw():
 	caption(dial+Vector2(-36,22),"km/h" if m.speed>=-.05 else "倒车",AMBER,13,72)
 	var state="后座" if passenger else ("双载" if motor and vehicle.seats[1]>0 else "摩托" if motor else "平衡车")
 	caption(base+Vector2(112,27),state,AMBER,17)
+	caption(base+Vector2(177,27),energy,ALERT if low else GREEN,16,102)
 	var hint="低速自稳" if absf(m.speed)<3. else "巡航平稳"
 	if absf(m.speed)>m.CRUISE[int(motor)]+.3: hint="高速 · 弯前收速"
 	if fill>=m.WARNING: hint="向左压或收油" if m.tilt>0 else "向右压或收油"
@@ -71,6 +85,8 @@ func _draw():
 	elif vehicle.bump>0. and absf(m.speed)<1.: hint="道路受阻 · 调整方向" if not passenger else "道路受阻"
 	elif vehicle.parking: hint="减速靠停"
 	elif passenger: hint="驾驶员控制方向"
+	elif service_hint!="" and fill<m.WARNING:
+		hint=service_hint; ink=AMBER if low else GREEN
 	elif absf(m.speed)<.12: hint="停稳后可原地转向"
 	caption(base+Vector2(286,27),hint,ink,16,228)
 	var mid=base+Vector2(307,44)

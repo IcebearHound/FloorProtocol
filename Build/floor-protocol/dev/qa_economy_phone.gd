@@ -57,7 +57,7 @@ func route():
 	check(old>2000000,"loan settled")
 	var start=p.global_position
 	c.close_panel()
-	var outside=c.rides.vehicles.board.frame.origin+Vector3.RIGHT*1.8
+	var outside=c.ORIGIN+c.rides.Round.Power.OLD_BOARD+Vector3.RIGHT*1.8
 	p.global_position=outside; p.target_pos=outside; p.last_safe=outside
 	await step(6)
 	p.global_position=start; p.last_safe=start; p.target_pos=start

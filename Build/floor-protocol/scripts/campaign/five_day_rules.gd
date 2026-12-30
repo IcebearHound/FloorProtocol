@@ -1076,7 +1076,7 @@ static func enter(model,event_id: String):
 				f.messages=inbox
 		"D1-05":
 			if "D1-04" in f.history: publish_story_sms(model,"D1-05/zhou_blackout","周师傅 · 通讯录","别摸电闸，咱这一排都黑了。北门外许店长那儿还有电。趁他没打烊，去备支手电吧。")
-			publish_story_sms(model,"D1-05/watch_light","社区值守","巡线招募 · 自愿。商店「社区用车」订平衡车，到 101 车库前取车。出北门，在便利店前停稳，凭回执领巡线费。")
+			publish_story_sms(model,"D1-05/watch_light","社区值守","巡线招募 · 自愿。商店「社区用车」订平衡车，到 101 车库内的无线充电位取车。出北门，在便利店前停稳，凭回执领巡线费。")
 		"D2-02":
 			if "D2-01" in f.history: publish_story_sms(model,"D2-02/laundry","社区值守","洗衣房缺人，能帮忙洗件外套吗？还有一块干净帆布，想请你先收着。医院也在找布，愿意给的话，记得先看领条。")
 		"D2-03":
