@@ -30,7 +30,16 @@ func run():
 		path_log.store_line("us\taction\tpanel\ttravel_m\tpan_deg")
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 	scoped=OS.get_environment("FLOOR_PROTOCOL_ROUTE_SCOPES")=="1" and "--profile-loading" in OS.get_cmdline_user_args()
-	if scoped: physics_frame.connect(fixed_start)
+	if scoped:
+		stalls=FileAccess.open(folder.path_join("stalls.tsv"),FileAccess.WRITE)
+		if not stalls:
+			push_error("Cannot write long-frame timestamps")
+			quit(2)
+			return
+		stalls.store_line("us\tframe\tphase\tmode\tspan_us\tpre_draw_us\tpost_draw_us\tfirst_fixed_us\tphysics_ticks\tspans_over_4ms")
+		RenderingServer.frame_pre_draw.connect(route_pre_draw)
+		RenderingServer.frame_post_draw.connect(route_post_draw)
+		physics_frame.connect(fixed_start)
 	earlier=Time.get_ticks_usec()
 	process_frame.connect(sample_frame)
 	await super.run()
@@ -38,6 +47,9 @@ func run():
 	sink.close()
 	if scoped:
 		physics_frame.disconnect(fixed_start)
+		RenderingServer.frame_pre_draw.disconnect(route_pre_draw)
+		RenderingServer.frame_post_draw.disconnect(route_post_draw)
+		stalls.close()
 		write_costs(folder.path_join("scopes.tsv"))
 		if passage_log: passage_log.close()
 	if timing:
@@ -141,6 +153,28 @@ var cost_group=""
 var cost_totals={}
 var first_fixed=0
 var fixed_at=0
+var stalls: FileAccess
+var pre_us=0
+var post_us=0
+
+func route_pre_draw():
+	pre_us=Time.get_ticks_usec()
+
+func route_post_draw():
+	post_us=Time.get_ticks_usec()
+
+# Same process-to-process interval as frames.tsv. Offsets from its beginning,
+# not GPU durations; -1 means the signal did not occur in this interval.
+# Nested trace spans overlap. Keep their offsets instead of summing them.
+func trace_hitch(now: int,fixed: int):
+	var events=[]
+	for span in CostLog.samples:
+		if span.ms>=4. and span.ended_us>=earlier:
+			events.append([span.scope,span.label,span.started_us-earlier,span.ended_us-earlier])
+	stalls.store_line("%d\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s"%[
+		now,Engine.get_frames_drawn(),cost_group,now-earlier,
+		pre_us-earlier if pre_us>=earlier else -1,post_us-earlier if post_us>=earlier else -1,
+		first_fixed-earlier if first_fixed else -1,fixed-fixed_at,JSON.stringify(events)])
 
 func fixed_start():
 	if first_fixed==0: first_fixed=Time.get_ticks_usec()
@@ -184,6 +218,7 @@ func sample_costs(now: int,tag: String,mode: String):
 	sample_passage(now,tag)
 	var fixed=Engine.get_physics_frames()
 	if cost_group!="" and mode!="capture" and mode!="startup" and earlier>last_read:
+		if now-earlier>50000: trace_hitch(now,fixed)
 		if not cost_totals.has(cost_group): cost_totals[cost_group]={}
 		var row=cost_totals[cost_group]
 		tally(row,"interval",(now-earlier)*.001)
