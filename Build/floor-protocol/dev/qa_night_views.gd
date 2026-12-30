@@ -80,12 +80,15 @@ func run():
 		await shot(code+"-near")
 		await shot(code+"-contact",false,true)
 		assert(lens.clinch.visible and lens.clinch.skin.is_visible_in_tree())
+		if code=="ward": assert(not lens.stage.creature.is_visible_in_tree())
 		a.hurt=Trial.BRUISE-Trial.HOLD
 		lens.present(self,j,"A",self,a,false,.016)
 		assert(not lens.clinch.visible)
+		if code=="ward": assert(lens.stage.creature.is_visible_in_tree())
 		a.hurt=Trial.BRUISE
 		lens.present(self,j,"A",self,a,true,.016)
 		assert(not lens.clinch.visible)
+		if code=="ward": assert(lens.stage.creature.is_visible_in_tree())
 		a.hurt=0.
 		if code=="ward":
 			# The same floor and exit are seen from a fallen teammate’s
@@ -198,6 +201,7 @@ func ward_chase(angle: String) -> String:
 			if gap>1.01 or not is_equal_approx(distance,4.6) or not Trial.caught(row): return "hit without approach and full knockback"
 			if (angle!="forward")!=turned: return "missed the turn before impact"
 		if Trial.caught(row)!=lens.clinch.visible: return "portrait does not match the control lock at tick "+str(tick)
+		if lens.stage.creature.is_visible_in_tree()==lens.clinch.visible: return "expected one patient at tick "+str(tick)
 		if lens.clinch.visible and (not lens.clinch.skin.is_visible_in_tree() or lens.guide.visible): return "missing face or overlapping guide"
 		if not is_equal_approx(lens.lens.get_shader_parameter("bruise"),row.hurt): return "lens tint differs from the hit countdown"
 		if Trial.caught(row) and not Trial.point(row).is_equal_approx(at_hit): return "movement during the hold"
@@ -209,7 +213,7 @@ func ward_chase(angle: String) -> String:
 		shots+=1
 		var actor=lens.stage.creature.position
 		var shown=Trial.point(row).distance_to(Vector2(actor.x,-actor.z))
-		trace.append({"image":name,"tick":tick,"gap_m":distance,"drawn_gap_m":shown,"hurt":row.hurt,"clinch":lens.clinch.visible,"pitch":row.pitch,"yaw":row.yaw})
+		trace.append({"image":name,"tick":tick,"gap_m":distance,"drawn_gap_m":shown,"hurt":row.hurt,"clinch":lens.clinch.visible,"in_aisle":lens.stage.creature.is_visible_in_tree(),"pitch":row.pitch,"yaw":row.yaw})
 		if impact>=0 and tick-impact>=54: break
 	if impact<0 or hits!=1 or not is_equal_approx(health,83.-Trial.HIT.ward): return "expected exactly one ordinary ward hit"
 	if release!=impact+ceili(Trial.HOLD/dt) or row.hurt>0. or row.d<=at_hit.y: return "control or red fade did not recover"

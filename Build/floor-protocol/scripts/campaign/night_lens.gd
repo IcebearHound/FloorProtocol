@@ -206,6 +206,9 @@ func present(route,j: Dictionary,token: String,person,row: Dictionary,observing:
 		if row.hurt>0. and g.head_bob: eye.rotation.z+=.052*row.hurt*sin(local_age*31.)
 		if clinch:
 			clinch.advance(eye,row.hurt,observing,dt,g.sound)
+			# The close-up is the same patient. Keep tracking the knocked-back
+			# chair offscreen so it reappears in place when the grip releases.
+			if code=="ward": stage.creature.visible=not clinch.visible
 			if clinch.visible: guide.hide()
 		black=maxf(1.-smoothstep(.0,.283,elapsed),passage_camera(g.head_bob,local_age))
 		if code=="print": black=maxf(black,.354*smoothstep(.11,1.16,row.noise))
