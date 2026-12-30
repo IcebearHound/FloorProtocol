@@ -7,7 +7,7 @@ const Surface=preload("res://shaders/section_surface.gdshader")
 const Clear=preload("res://shaders/checkpoint_glass.gdshader")
 const Frost=preload("res://shaders/section_etch.gdshader")
 const TILES={"Emulsion":Vector2.ZERO,"Linoleum":Vector2(.5,0),"Shuttered":Vector2(0,.5),"Fibre":Vector2(.5,.5)}
-const NO_SHADOW=["Glass","Etch","Lamp","Dial","Beacon","AtrPulse","AtrFeed","AtrGlow","AtrCall","AtrOptics","AtrSignal"]
+const NO_SHADOW=["Glass","AtrBreath","Etch","Lamp","Dial","Beacon","AtrPulse","AtrFeed","AtrGlow","AtrCall","AtrOptics","AtrSignal"]
 var paints: Dictionary={}
 var pending: Array[Node]=[]
 var finished:=false
@@ -22,7 +22,7 @@ func coating(key: String) -> ShaderMaterial:
 	var mat:=ShaderMaterial.new()
 	paints[key]=mat
 	match key:
-		"Glass":
+		"Glass","AtrBreath":
 			mat.shader=Clear
 			mat.set_shader_parameter("wash",load(recipe[0]))
 		"Etch":

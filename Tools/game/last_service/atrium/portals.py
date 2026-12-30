@@ -1,7 +1,7 @@
 """Frames, hardware and leaf patterns. +Z is the south/east face of a portal."""
 from math import pi
 from shop import BOTH, O, Q, at, box, panel, paving, grid, rod, press, cable, stock, tint
-from plates import sign, NAMES, benchmark, datum, station
+from plates import sign, NAMES, benchmark, datum, station, safety
 from drawing import H, SPIRALS, PNEUMATIC, coords, pencil
 from fabric import lintel, etch, pane, band
 
@@ -68,13 +68,15 @@ def lever(s,slide):
                              (x-.153*s,0,.147),(x-.171*s,0,.128)],.017,9,caps=True)
 
 
-def leaf(style,slide):
+def leaf(style,slide,fold=False):
     """A 1 m die; scale across X for the actual clear width. Origin on threshold."""
     m,paint,rim,belt=STYLES[style]
     glazed=style not in ('plain','freight','blind','survey','night')
     art=style in ('court','survey')
+    if fold:glazed=True
     if glazed:
         left,right=(-.301,.284) if style in ('ward','iso') else (-.092,.183)
+        if fold:left,right=-.356,.356
         lo,hi=1.247,1.967
         for x0,x1,y0,y1 in [(-.5,left,lo,hi),(right,.5,lo,hi),(-.5,.5,.013,lo),(-.5,.5,hi,LEAF_H)]:
             box(m,paint,((x0+x1)*.5,(y0+y1)*.5,0),(x1-x0,y1-y0,.084),
@@ -116,7 +118,16 @@ def leaf(style,slide):
             for side in BOTH:
                 for y in [.084,.034+kick]:
                     panel('Alloy','69696e',(side*.43,y,.061),(.016,.016))
-            if style=='freight':
+            if fold:
+                # Opposed bogies run on the head track. Narrow dry seals and
+                # flush push plates clear the glass even while concertinaed.
+                for i in (-1,1):
+                    box('Rubber','211f28',(i*.486,1.214,.051),(.029,2.32,.011))
+                    for j in (.226,1.122,2.161):
+                        rod('Steel','bcc0cb',(i*.476,j-.056,.054),(i*.476,j+.056,.054),.012,8,True)
+                box('Steel','bcb6ab',(.0,1.044,.056),(.667,.118,.007))
+                panel('Rubber','47494f',(.0,1.044,.061),(.497,.042))
+            elif style=='freight':
                 for y in [.438,1.838,1.959]:
                     box('Alloy',rim,(0,y,.051),(.962,.068,.027))
                     panel('Steel','c0c2c2',(0,y,.066),(.931,.029))
@@ -155,7 +166,7 @@ def label(g,dwg,direction,cut,frame):
 def jambs(dwg,g,cut,style,move):
     w=g.w
     _,tone,rim,belt=STYLES[style]
-    recess=move in ('slide','lift','dispatch')
+    recess=move in ('slide','lift','dispatch','fold')
     lintel(dwg,w,cut,rim)
     metal='b0b1b3' if style not in ('court','survey') else 'c8aa79'
     for side in BOTH:
@@ -186,6 +197,17 @@ def jambs(dwg,g,cut,style,move):
                 panel('Steel',metal,(0,cut+.092,.186),(w+.257,.056))
                 panel('Rubber','1c2026',(0,cut+.073,.188),(w+.188,.01))
             label(g,dwg,s,cut,rim)
+            if dwg.code=='B2':
+                if '单向' in g.gate or g.index in (44,48,49,55,56,57,58,59):
+                    for x in (-.206,.206):
+                        box('Alloy',rim,(x,2.414,.164),(.024,.213,.04))
+                    box('Steel',metal,(0,2.325,.164),(.57,.195,.022))
+                if '单向' in g.gate:
+                    ahead=s==(-1 if g.index==47 else 1)
+                    safety('单向通行' if ahead else '禁止逆行',(0,2.315,.189),.556)
+                if g.index in (44,48,49,55,56,57,58,59):
+                    title='应急通道' if g.index in (48,49) else '双门联锁'
+                    safety(title,(0,2.324,.191),.558)
 
 
 def identity(dwg,g):
@@ -208,12 +230,25 @@ def gate(dwg,g,key):
                 sign(title,(0,2.927,.571),width=1.904)
                 sign('入闸' if inbound else '出闸',(-1.635,1.623,.525),width=.768)
                 station(7,(-1.644,1.169,.53),.404)
+                safety('双门联锁' if outer==inbound else '禁止逆行',(-1.642,2.04,.55),.718)
             else:
+                safety('当心夹手',(1.646,1.444,.444),.433)
                 sign('八角观察厅' if face==1 else '来访前厅',(0,2.749,.417),width=1.53)
     for s in BOTH:
         dwg.solid((s*1.622,1.299,.062 if outer else -.062),(1.156,2.604,.763),'pocket')
     dwg.lamp((0,2.473,.876 if outer else -.876),'fff4da',.86,2.72,'lock')
     return [('check_leaf',s*.525,1.29,0.,1.,s*1.083,0.,0.) for s in BOTH]
+
+
+def can_recess(d,g):
+    for room in (g.a,g.b):
+        r=d.rooms[room]
+        gap=min(g.x-r.l,r.r-g.x) if g.axis=='h' else min(g.z-r.t,r.b-g.z)
+        if gap<g.w+.07:return False
+    for aperture in d.windows+d.doors:
+        if aperture==g or aperture.key!=g.key:continue
+        if abs(aperture.run-g.run)<aperture.w*.5+g.w+.074:return False
+    return True
 
 
 def portal(dwg,g):
@@ -228,6 +263,8 @@ def portal(dwg,g):
     if dwg.code=='B1' and g.index==39: move='dispatch';style='freight'
     if g.gate in PNEUMATIC: move='pneumatic'
     if 'F1' in pair: move='lift'
+    if dwg.code!='P' and ((move=='slide' and not can_recess(dwg,g)) or g.gate=='转运外门'):
+        move='fold'
     cut=2.595 if move=='pneumatic' else 2.94 if move=='gap' else 2.449
     with at(g.pos,(0,g.yaw,0)):
         if move=='dispatch':
@@ -243,6 +280,13 @@ def portal(dwg,g):
             if move=='dispatch':lintel(dwg,g.w,cut,'33333b')
             else:jambs(dwg,g,cut,style,move)
             if move=='gap': return
+        if move=='fold':
+            part=width*.25
+            for side in BOTH:
+                for n in (1.5,.5):
+                    leaves.append(('atrium_'+style+'_fold',pencil(side*n*part),0.,0.,pencil(part),
+                                   0.,pencil(0. if side==-1 else pi),0.))
+        elif move!='pneumatic':
             double=width>1.44 or move in ('lift','dispatch','slide','sealed')
             pattern='atrium_'+style+('_hinge' if move=='swing' else '_runner')
             part=width*.5 if double else width
@@ -265,4 +309,4 @@ def portal(dwg,g):
         title=g.gate or (candidates[0] if candidates else next(n for n in pair if n))
         if move=='dispatch': title='正门电梯' if dwg.code=='B1' else '七号梯'
         dwg.motions[key]=dict(kind=move,label=title,axis=g.axis,pos=g.pos,rotation=pencil(g.yaw),
-                              width=width,gate=g.gate,rooms=[g.a,g.b],leaves=leaves,schedule=g.index)
+                              width=width,gate=g.gate,rooms=[g.a,g.b],leaves=leaves,schedule=g.index,fold=g.side if move=='fold' else 0)

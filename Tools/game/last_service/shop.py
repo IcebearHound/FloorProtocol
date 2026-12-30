@@ -65,6 +65,7 @@ FINISH = {
     'Notice': ('huaiyin_platform', .47, .08, .086, .1, 0),
     'Print': ('huaiyin_dawn', .55, .02, .19, .21, 0),
     'Track': ('opposite_track', .42, .14, .47, .1, 0),
+    'AtrBreath': ('carriage_condensation', .19, .19, .04, .26, 0),
     'Glass': ('carriage_condensation', .19, .19, .04, .26, 0),
     'Lamp': ('', .36, .06, 3.2, 0., 0),
     'Dial': ('', .32, .12, .96, 0., 0),
@@ -129,6 +130,7 @@ FINISH = {
     'AtrCanteen': ('atrium_canteen03', 0.54, 0.064, 0.037, 0.067, 0),
     'AtrBlanket': ('atrium_blanket03', 0.93, 0, 0, 0.248, 0),
     'AtrCheckup': ('atrium_receiving03', .51, .047, .065, .075, 0),
+    'AtrInterlock': ('atrium_interlock03', 0.355, 0.165, 0.141, 0.07, 0),
     'AtrDesk': ('atrium_desk03', .343, .142, .338, .043, 0),
     'AtrStaff': ('atrium_staff03', .343, .142, .338, .043, 0),
     'AtrClinic': ('atrium_clinic03', .343, .142, .338, .043, 0),
@@ -216,7 +218,7 @@ class Stock:
         """Bake contact at two scales. No runtime light map or live GI."""
         vs, fs = [], []
         for k, s in self.parts.items():
-            if FINISH[k][3] >= .5 or k in ('Glass', 'Steam'):
+            if FINISH[k][3] >= .5 or k in ('Glass', 'AtrBreath', 'Steam'):
                 continue
             fs.extend((s.tri+len(vs)).tolist())
             vs.extend(s.p.tolist())
@@ -226,7 +228,7 @@ class Stock:
         directions = [V((cos(a)*sqrt(1-y*y), y, sin(a)*sqrt(1-y*y)))
                       for a, y in [(j*2.4, j/6.-.917) for j in range(12)]]
         for k, s in self.parts.items():
-            if FINISH[k][3] >= .5 or k in ('Glass', 'Steam'):
+            if FINISH[k][3] >= .5 or k in ('Glass', 'AtrBreath', 'Steam'):
                 continue
             ao = []
             for p, n in zip(s.p.tolist(), s.n.tolist()):

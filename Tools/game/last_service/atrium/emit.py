@@ -103,6 +103,7 @@ class Scene:
             node=self.make('Leaf_%d'%i,root,(x-offset,y,z),kind='StaticBody3D')
             self.put('collision_layer',8); self.put('collision_mask',2)
             self.meta(slide=slide,swing=swing,airlock=dr['kind']=='pneumatic')
+            if dr['kind']=='fold':self.meta(fold=dr['fold'])
             if key.startswith('safe_room_'):
                 self.meta(hinge=True,door_key=key,open_angle=swing,campaign_target=key)
                 self.make('Leaf',node,(offset,1.225,0))

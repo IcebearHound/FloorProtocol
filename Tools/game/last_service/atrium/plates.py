@@ -153,3 +153,20 @@ def screen(n):
 
 def photo(n):
     return rect(n,[0,768,1536],[0,512,1024],5)
+
+
+SAFETY=['低姿通行','禁止逆行','双门联锁','单向通行','当心夹脚','当心夹手','呼叫货梯','应急通道']
+
+
+def safety(name,p,w=.48,turn=0.):
+    """Pressed, vitreous-enamel pressure-lock instruction plate."""
+    die=rect(SAFETY.index(name),[0,768,1536],[0,256,512,768,1024],2)
+    h=w/3.
+    with at(p,(0,turn,0)):
+        press('Alloy','433f41',O,(w+.005,h+.004,.022),.015,.002,4)
+        press('AtrInterlock','ffffff',(0,0,.012),(w,h,.006),.014,.001,4,die)
+        for u in BOTH:
+            for v in BOTH:
+                x,z=u*w*.466,v*h*.408
+                rod('Steel','8f877e',(x,z,.015),(x,z,.021),w*.011,9,True)
+                panel('Alloy','5b584f',(x,z,.0212),(w*.017,w*.0032))

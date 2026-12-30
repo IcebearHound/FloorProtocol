@@ -181,12 +181,12 @@ def etch(level,x,y,z,width,height):
     panel('Etch','ffffff',(x,y,z),(width,height),(.005,a,.995,b))
 
 
-def pane(width,lo,top,style,frame='333c49',divisions=1):
+def pane(width,lo,top,style,frame='333c49',divisions=1,finish='Glass'):
     mid=(lo+top)*.5
     if top<=lo: return
     for i in range(divisions):
         w=width/divisions; x=-width/2+w*(i+.5)
-        panel('Glass','fffefe',(x,mid,0),(w,top-lo))
+        panel(finish,'fffefe',(x,mid,0),(w,top-lo))
         if style>=0:
             h=min(w*.24,.285)
             etch(style,x,min(top-.18,lo+.235),.005,w-.046,h)
@@ -221,7 +221,8 @@ def window(dwg,g):
                     panel('Alloy',frame,(-w/2+x*1.5,lo*.5,.099),(.042,lo))
                 box('Steel','a2a5ad',(0,lo-.014,.108),(w,.07,.147))
         count=max(1,round(w/1.82))
-        pane(w,lo,top,1 if dwg.code=='B2' else 2,frame,count)
+        pane(w,lo,top,1 if dwg.code=='B2' else 2,frame,count,
+             'AtrBreath' if dwg.code=='B1' and '入闸' in pair and g.x==40 else 'Glass')
         box('Alloy',frame,(0,top-.292,0),(w,.05,.09))
         dwg.solid((0,top*.5,0),(w,top,.211),'glass')
 

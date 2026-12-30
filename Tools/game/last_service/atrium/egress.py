@@ -41,6 +41,11 @@ def clearance(d):
     for door in d.motions.values():
         x,_,z=door['pos']
         a=door['rotation']
+        if door['kind']=='fold':
+            for side in (-1,1):
+                u=side*(door['width']*.5-.085)
+                zoff=door['fold']*door['width']*.125
+                reserve(x+u*cos(a)+zoff*sin(a),z-u*sin(a)+zoff*cos(a),.18,door['width']*.25,a)
         for _,u,_,_,width,_,_,turn in door['leaves']:
             if not turn:continue
             side=-1 if turn<0 else 1

@@ -3,7 +3,7 @@ from math import atan2, cos, pi, hypot
 from shop import at, box, panel, paving, grid, rod, cable, press, line, O, BOTH, Q
 from drawing import SPIRALS, LIFTS, H, RISE
 from fabric import shade, floor_uv
-from plates import benchmark, sign, datum
+from plates import benchmark, sign, datum, safety
 
 from egress import LIMITS
 RUN=3.48
@@ -203,6 +203,10 @@ def shaft(dwg,r):
         if f1:
             dwg.flag('freight',(0,0,6.279))
             benchmark(dwg.depth-1,(-1.755,1.863,9.128),.461)
+            box('Alloy','313a46',(1.539,2.042,9.157),(.697,.239,.077))
+            box('Alloy','313a46',(-1.621,.629,9.157),(.546,.19,.079))
+            safety('呼叫货梯',(1.539,2.042,9.201),.679)
+            safety('当心夹脚',(-1.621,.629,9.203),.53)
             for s in BOTH:
                 box('Steel','b8b9bc',(s*1.22,1.27,9.153),(.257,2.54,.139))
                 if s==1:

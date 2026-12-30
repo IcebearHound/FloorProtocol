@@ -29,6 +29,7 @@ def dice(extra):
     dies.update(annex.DIES)
     dies.update(extra)
     for style in STYLES:
+        dies[style+'_fold']=lambda style=style:leaf(style,True,True)
         for slide in (False,True):
             uses=(style+'_runner' if slide else style+'_hinge')
             dies[uses]=lambda style=style,slide=slide:leaf(style,slide)

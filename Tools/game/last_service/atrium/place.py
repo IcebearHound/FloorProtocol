@@ -218,7 +218,14 @@ def terminal(d,key,x,z,turn=0,h=1.429):
     with at((x,h,z),(0,turn,0)):
         if key.startswith('facility_'):
             d.flag(key,(0,0,.183))
-        elif key in ('power','security'):
+        elif key=='power':
+            press('Powder','28334a',(0,.045,.248),(1.192,1.472,.277),.044)
+            for s in (-1.,1.):
+                for j in range(6):
+                    panel('Rubber','191e2e',(s*.56,.437-.166*j,.387),(.04,.072))
+                box('Steel','8b8a88',(s*.552,.026,.243),(.038,1.488,.214))
+            d.target(key,(0,.055,.493),(1.136,1.387,.432),TITLES[key])
+        elif key=='security':
             put(d,'terminal',0,.126)
             d.target(key,(0,.055,.493),(.719,.765,.307),TITLES[key])
         else:

@@ -1,5 +1,6 @@
 """B1 administration: security controls the cross passage, not the public lobby."""
 from place import *
+from plates import safety
 from hall import (arrivals, glass_lock, wicket_back, transfer, waiting, queue_room, locker_room)
 
 
@@ -159,7 +160,7 @@ def guard(d,r):
         put(d,'check_quilt',31.93,13.874,Q)
         put(d,'camera',30.173,16.874,Q,2.714)
         put(d,'double',31.044,16.708,Q)
-        issued(d,8,36.712,12.746)
+        put(d,'drawers',36.712,12.746)
         put(d,'bench',36.457,17.467,pi)
         put(d,'bin',37.997,16.737)
         d.flag('holding',(34.16,0,14.965))
@@ -179,6 +180,7 @@ def guard(d,r):
         folder(0,(47.946,.788,15.285),Q+.048)
         pen((47.866,.798,15.452),Q)
         put(d,'drawers',50.408,13.337,-Q)
+        issued(d,8,49.922,17.417,pi)
         put(d,'camera',50.832,16.824,-Q,2.561)
         put(d,'check_bulkhead',47.794,12.174,y=2.934)
         station(4,(45.149,1.592,15.159),.253,Q)
@@ -186,6 +188,26 @@ def guard(d,r):
         put(d,'camera',51.195,15.369,Q,2.672)
         station(4,(53.843,1.558,15.245),.351,-Q)
         ribbon([(52.5,12.581),(52.5,17.465)],'9f7e4e',.133)
+        # A pair of optical beams announce the old low-clearance rule.
+        with at((52.5,0,15.)):
+            d.flag('gate',O)
+            for s in BOTH:
+                x=1.296*s
+                box('Powder','aa322b',(x,1.247,0),(.131,2.494,.258))
+                box('Steel','514c4d',(x,.281,0),(.168,.562,.284))
+                box('Rubber','1b1719',(x-.067*s,1.458,0),(.022,1.614,.113))
+                for z in BOTH:
+                    box('Dial','f43718',(x,1.495,.131*z),(.05,1.756,.013))
+                for i in range(7):
+                    y=.84+.21*i
+                    rod('Alloy','171720',(x-.082*s,y,0),(x-.113*s,y,0),.039,10,True)
+                    rod('Dial','f85928',(x-.112*s,y,0),(x-.117*s,y,0),.016,8,True)
+                d.solid((x,1.257,0),(.22,2.514,.263),'jamb')
+            box('Powder','9e352c',(0,2.503,0),(2.723,.216,.267))
+            box('Dial','ffbca6',(0,2.389,0),(2.298,.034,.031))
+            for angle in (0,pi):
+                with at(rot=(0,angle,0)):safety('低姿通行',(0,2.619,.151),1.143)
+            d.lamp((0,2.118,0),'ff5632',.812,2.481,'sensor')
 
 
 def personnel(d,r):
