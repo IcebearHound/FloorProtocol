@@ -313,8 +313,10 @@ def western(d,r):
                 u=x+i*.115
                 rod('Alloy',GREY,(u,.165,9.237),(u,3.242,9.237),.034,7)
                 for h in [.487,1.684,2.832]:box('Steel',BRIGHT,(u,h,9.211),(.109,.088,.146))
+        record_case(d,'oct_line',15.294,11.879,pi)
         d.flag('false_depth',(14.991,0,10.484),pi)
-        d.flag('false_datum',(13.235,1.451,9.128))
+        put(d,'terminus',12.962,9.152,y=1.801,label='plate_end')
+        d.flag('false_datum',(12.962,1.801,9.193))
         d.flag('west_walk',(6.362,0,10.53),-Q)
         ribbon([(23.998,10.913),(12.416,10.913),(12.416,12)],HOT,.052)
         ribbon([(12.416,10.913),(2.962,10.913),(2.962,9.164)],HOT,.052)
@@ -518,18 +520,28 @@ def dead_letters(d,r):
                 d.solid((0,1.252,.144),(1.351,2.531,.286),'blank')
                 d.flag('scar_'+str(i),(0,1.627,.291))
                 d.lamp((0,1.239,.691),'f49d63',.174 if i==4 else .027,1.648,'void')
-    with at((50.481,0,29.754),(0,pi,0)):
+    with at((51.863,0,30.152),(0,pi,0)):
         for j in range(3):
             x=j*.65
-            y=1.619+j*.418
-            box('Alloy','5c5447',(x,y,0),(.472,.38,3.871))
+            y=2.634+j*.221
+            box('Alloy','5c5447',(x,y,0),(.472,.211,3.871))
             for v in (-1.886,-.33,1.721):
-                box('Steel','968676',(x,y,v),(.569,.437,.081))
+                box('Steel','968676',(x,y,v),(.569,.249,.081))
             for s in BOTH:
                 rod('Alloy',OLD,(x,y,s*1.592),(x,H,s*1.592),.015,8)
-        d.solid((.648,1.941,0),(1.819,1.283,3.82),'duct')
+        d.solid((.648,2.853,0),(1.819,.691,3.82),'duct')
     put(d,'drum',52.847,31.004,1.067)
     put(d,'toolbox',45.961,28.698,-.384)
+    # Side stops, horizontal bus and sprung catches for the impossible office.
+    for side in BOTH:
+        x=48.88+side*2.963
+        box('Alloy','292934',(x,1.394,27.142),(.148,2.854,.172))
+        for j in range(4):
+            box('Steel',GREY,(x,1.026+j*.521,27.171),(.181,.051,.213))
+    box('Alloy','32353b',(48.88,2.916,27.14),(6.124,.236,.247))
+    for x in (47.53,50.23):
+        box('Alloy','323544',(x,2.713,27.137),(.542,.117,.156))
+        panel('Dial','ffb372',(x,2.718,27.225),(.175,.024))
     d.flag('closet',(48.936,0,32.655))
     d.flag('sealed_view',(49.035,1.594,25.536))
     for i in range(5):

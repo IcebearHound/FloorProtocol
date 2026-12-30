@@ -23,32 +23,34 @@
 [ext_resource type="PackedScene" path="res://assets/last_service/check_cutout.glb" id="p19"]
 [ext_resource type="PackedScene" path="res://assets/last_service/check_throw.glb" id="p20"]
 [ext_resource type="PackedScene" path="res://assets/last_service/atrium_toolbox.glb" id="p21"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_clock.glb" id="p22"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_camera.glb" id="p23"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_box.glb" id="p24"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_double.glb" id="p25"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cart.glb" id="p26"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_reels.glb" id="p27"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_phone.glb" id="p28"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drawers.glb" id="p29"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_tray.glb" id="p30"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_contact.glb" id="p31"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_contact_key.glb" id="p32"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_ruby.glb" id="p33"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_0.glb" id="p34"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_1.glb" id="p35"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_2.glb" id="p36"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_enlarger.glb" id="p37"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_stool.glb" id="p38"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_blotter.glb" id="p39"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_binders.glb" id="p40"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_urn.glb" id="p41"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_return.glb" id="p42"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_button.glb" id="p43"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_receipt.glb" id="p44"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_survey_hinge.glb" id="p45"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_fire_runner.glb" id="p46"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_survey_runner.glb" id="p47"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_initial.glb" id="p22"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_clock.glb" id="p23"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_camera.glb" id="p24"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_box.glb" id="p25"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_double.glb" id="p26"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cart.glb" id="p27"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_reels.glb" id="p28"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_phone.glb" id="p29"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drawers.glb" id="p30"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_tray.glb" id="p31"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_contact.glb" id="p32"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_contact_key.glb" id="p33"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_roll.glb" id="p34"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_ruby.glb" id="p35"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_0.glb" id="p36"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_1.glb" id="p37"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_2.glb" id="p38"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_enlarger.glb" id="p39"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_stool.glb" id="p40"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_blotter.glb" id="p41"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_binders.glb" id="p42"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_urn.glb" id="p43"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_return.glb" id="p44"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_button.glb" id="p45"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_receipt.glb" id="p46"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_survey_hinge.glb" id="p47"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_fire_runner.glb" id="p48"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_survey_runner.glb" id="p49"]
 
 [sub_resource type="BoxShape3D" id="s0"]
 size = Vector3(12.0, 0.234, 9.0)
@@ -303,57 +305,63 @@ size = Vector3(4.01, 1.833, 0.21)
 size = Vector3(0.842, 1.376, 0.336)
 
 [sub_resource type="BoxShape3D" id="s84"]
-size = Vector3(1.388, 2.39, 0.111)
+size = Vector3(1.799, 1.674, 0.298)
 
 [sub_resource type="BoxShape3D" id="s85"]
-size = Vector3(1.503, 2.422, 0.573)
+size = Vector3(0.363, 0.118, 1.187)
 
 [sub_resource type="BoxShape3D" id="s86"]
-size = Vector3(0.934, 2.39, 0.111)
+size = Vector3(1.388, 2.39, 0.111)
 
 [sub_resource type="BoxShape3D" id="s87"]
-size = Vector3(1.983, 2.422, 0.573)
+size = Vector3(1.503, 2.422, 0.573)
 
 [sub_resource type="BoxShape3D" id="s88"]
-size = Vector3(1.078, 2.39, 0.111)
+size = Vector3(0.934, 2.39, 0.111)
 
 [sub_resource type="BoxShape3D" id="s89"]
-size = Vector3(1.193, 2.422, 0.573)
+size = Vector3(1.983, 2.422, 0.573)
 
 [sub_resource type="BoxShape3D" id="s90"]
-size = Vector3(1.074, 2.39, 0.111)
+size = Vector3(1.078, 2.39, 0.111)
 
 [sub_resource type="BoxShape3D" id="s91"]
-size = Vector3(2.263, 2.422, 0.573)
+size = Vector3(1.193, 2.422, 0.573)
 
 [sub_resource type="BoxShape3D" id="s92"]
-size = Vector3(1.348, 2.39, 0.111)
+size = Vector3(1.074, 2.39, 0.111)
 
 [sub_resource type="BoxShape3D" id="s93"]
-size = Vector3(1.463, 2.422, 0.573)
+size = Vector3(2.263, 2.422, 0.573)
 
 [sub_resource type="BoxShape3D" id="s94"]
-size = Vector3(1.198, 2.39, 0.111)
+size = Vector3(1.348, 2.39, 0.111)
 
 [sub_resource type="BoxShape3D" id="s95"]
-size = Vector3(1.313, 2.422, 0.573)
+size = Vector3(1.463, 2.422, 0.573)
 
 [sub_resource type="BoxShape3D" id="s96"]
-size = Vector3(0.754, 2.39, 0.111)
+size = Vector3(1.198, 2.39, 0.111)
 
 [sub_resource type="BoxShape3D" id="s97"]
-size = Vector3(1.623, 2.422, 0.573)
+size = Vector3(1.313, 2.422, 0.573)
 
 [sub_resource type="BoxShape3D" id="s98"]
-size = Vector3(0.562, 0.644, 0.314)
+size = Vector3(0.754, 2.39, 0.111)
 
 [sub_resource type="BoxShape3D" id="s99"]
-size = Vector3(0.579, 0.359, 0.346)
+size = Vector3(1.623, 2.422, 0.573)
 
 [sub_resource type="BoxShape3D" id="s100"]
-size = Vector3(0.654, 0.727, 0.358)
+size = Vector3(0.562, 0.644, 0.314)
 
 [sub_resource type="BoxShape3D" id="s101"]
+size = Vector3(0.579, 0.359, 0.346)
+
+[sub_resource type="BoxShape3D" id="s102"]
+size = Vector3(0.654, 0.727, 0.358)
+
+[sub_resource type="BoxShape3D" id="s103"]
 size = Vector3(0.749, 0.546, 0.369)
 
 
@@ -674,224 +682,235 @@ position = Vector3(24.164, 0.0, 9.145)
 [node name="atrium_ruler_0039" parent="Details" instance=ExtResource("p9")]
 position = Vector3(34.973, 0.0, 9.145)
 
-[node name="atrium_clock_0040" parent="Details" instance=ExtResource("p22")]
+[node name="plate_start" parent="Details" instance=ExtResource("p22")]
+position = Vector3(13.199, 1.875, 9.154)
+
+[node name="atrium_clock_0041" parent="Details" instance=ExtResource("p23")]
 position = Vector3(41.873, 1.932, 10.476)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_camera_0041" parent="Details" instance=ExtResource("p23")]
+[node name="atrium_camera_0042" parent="Details" instance=ExtResource("p24")]
 position = Vector3(41.788, 2.55, 10.857)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_hood_0042" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0043" parent="Details" instance=ExtResource("p11")]
 position = Vector3(3.0, 3.356, 24.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_hood_0043" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0044" parent="Details" instance=ExtResource("p11")]
 position = Vector3(3.0, 3.356, 19.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_hood_0044" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0045" parent="Details" instance=ExtResource("p11")]
 position = Vector3(3.0, 3.356, 14.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_ruler_0045" parent="Details" instance=ExtResource("p9")]
+[node name="atrium_ruler_0046" parent="Details" instance=ExtResource("p9")]
 position = Vector3(5.839, 0.0, 17.632)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_box_0046" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0047" parent="Details" instance=ExtResource("p25")]
 position = Vector3(5.423, 0.0, 13.719)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_clock_0047" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0048" parent="Details" instance=ExtResource("p23")]
 position = Vector3(4.075, 2.177, 26.857)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_double_0048" parent="Details" instance=ExtResource("p25")]
+[node name="atrium_double_0049" parent="Details" instance=ExtResource("p26")]
 position = Vector3(0.571, 0.0, 23.913)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_hood_0049" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0050" parent="Details" instance=ExtResource("p11")]
 position = Vector3(8.5, 3.356, 13.5)
 
-[node name="atrium_hood_0050" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0051" parent="Details" instance=ExtResource("p11")]
 position = Vector3(13.5, 3.356, 13.5)
 
-[node name="atrium_hood_0051" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0052" parent="Details" instance=ExtResource("p11")]
 position = Vector3(18.5, 3.356, 13.5)
 
-[node name="atrium_hood_0052" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0053" parent="Details" instance=ExtResource("p11")]
 position = Vector3(23.5, 3.356, 13.5)
 
-[node name="atrium_hood_0053" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0054" parent="Details" instance=ExtResource("p11")]
 position = Vector3(28.5, 3.356, 13.5)
 
-[node name="atrium_hood_0054" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0055" parent="Details" instance=ExtResource("p11")]
 position = Vector3(33.5, 3.356, 13.5)
 
-[node name="atrium_cart_0055" parent="Details" instance=ExtResource("p26")]
+[node name="atrium_cart_0056" parent="Details" instance=ExtResource("p27")]
 position = Vector3(20.633, 0.0, 12.58)
 rotation = Vector3(-0.0, 0.03, 0.0)
 
-[node name="atrium_print_box_0056" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0057" parent="Details" instance=ExtResource("p25")]
 position = Vector3(6.612, 0.0, 13.457)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0057" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0058" parent="Details" instance=ExtResource("p25")]
 position = Vector3(35.436, 0.0, 13.478)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_hood_0058" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0059" parent="Details" instance=ExtResource("p11")]
 position = Vector3(8.4, 3.356, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="beamer_0" parent="Details" instance=ExtResource("p27")]
+[node name="beamer_0" parent="Details" instance=ExtResource("p28")]
 position = Vector3(7.517, 0.976, 20.244)
 
-[node name="atrium_phone_0060" parent="Details" instance=ExtResource("p28")]
+[node name="atrium_phone_0061" parent="Details" instance=ExtResource("p29")]
 position = Vector3(9.283, 0.978, 20.285)
 rotation = Vector3(-0.0, 3.04959, 0.0)
 metadata/reach = 15
 
-[node name="check_seat_0061" parent="Details" instance=ExtResource("p15")]
+[node name="check_seat_0062" parent="Details" instance=ExtResource("p15")]
 position = Vector3(8.594, 0.0, 19.201)
 rotation = Vector3(0.0, -0.128, 0.0)
 
-[node name="atrium_lamp_0062" parent="Details" instance=ExtResource("p10")]
+[node name="atrium_lamp_0063" parent="Details" instance=ExtResource("p10")]
 position = Vector3(9.714, 0.979, 20.252)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(0.741, 0.741, 0.741)
 
-[node name="atrium_drawers_0063" parent="Details" instance=ExtResource("p29")]
+[node name="atrium_drawers_0064" parent="Details" instance=ExtResource("p30")]
 position = Vector3(10.245, 0.0, 17.594)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_folders_0064" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_folders_0065" parent="Details" instance=ExtResource("p17")]
 position = Vector3(10.212, 1.299, 17.746)
 rotation = Vector3(0.0, -1.4328, 0.0)
 metadata/reach = 15
 
-[node name="atrium_clock_0065" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0066" parent="Details" instance=ExtResource("p23")]
 position = Vector3(7.054, 2.021, 15.158)
 
-[node name="atrium_hood_0066" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0067" parent="Details" instance=ExtResource("p11")]
 position = Vector3(13.2, 3.356, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="beamer_1" parent="Details" instance=ExtResource("p27")]
+[node name="beamer_1" parent="Details" instance=ExtResource("p28")]
 position = Vector3(12.317, 0.976, 20.244)
 
-[node name="atrium_phone_0068" parent="Details" instance=ExtResource("p28")]
+[node name="atrium_phone_0069" parent="Details" instance=ExtResource("p29")]
 position = Vector3(14.083, 0.978, 20.285)
 rotation = Vector3(-0.0, 3.04959, 0.0)
 metadata/reach = 15
 
-[node name="check_seat_0069" parent="Details" instance=ExtResource("p15")]
+[node name="check_seat_0070" parent="Details" instance=ExtResource("p15")]
 position = Vector3(13.394, 0.0, 19.201)
 rotation = Vector3(0.0, -0.053, 0.0)
 
-[node name="atrium_print_box_0070" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0071" parent="Details" instance=ExtResource("p25")]
 position = Vector3(11.476, 0.0, 17.489)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_clock_0071" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0072" parent="Details" instance=ExtResource("p23")]
 position = Vector3(14.455, 2.087, 15.154)
 
-[node name="atrium_tray_0072" parent="Details" instance=ExtResource("p30")]
+[node name="atrium_tray_0073" parent="Details" instance=ExtResource("p31")]
 position = Vector3(13.036, 0.976, 20.197)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_hood_0073" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0074" parent="Details" instance=ExtResource("p11")]
 position = Vector3(18.0, 3.356, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="beamer_2" parent="Details" instance=ExtResource("p27")]
+[node name="beamer_2" parent="Details" instance=ExtResource("p28")]
 position = Vector3(17.117, 0.976, 20.244)
 
-[node name="atrium_phone_0075" parent="Details" instance=ExtResource("p28")]
+[node name="atrium_phone_0076" parent="Details" instance=ExtResource("p29")]
 position = Vector3(18.883, 0.978, 20.285)
 rotation = Vector3(-0.0, 3.04959, 0.0)
 metadata/reach = 15
 
-[node name="check_seat_0076" parent="Details" instance=ExtResource("p15")]
+[node name="check_seat_0077" parent="Details" instance=ExtResource("p15")]
 position = Vector3(18.194, 0.0, 19.201)
 rotation = Vector3(-0.0, 0.022, 0.0)
 
-[node name="atrium_drawers_0077" parent="Details" instance=ExtResource("p29")]
+[node name="atrium_drawers_0078" parent="Details" instance=ExtResource("p30")]
 position = Vector3(19.845, 0.0, 17.594)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_folders_0078" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_folders_0079" parent="Details" instance=ExtResource("p17")]
 position = Vector3(19.812, 1.299, 17.746)
 rotation = Vector3(0.0, -1.4328, 0.0)
 metadata/reach = 15
 
-[node name="atrium_clock_0079" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0080" parent="Details" instance=ExtResource("p23")]
 position = Vector3(16.654, 2.021, 15.158)
 
-[node name="atrium_hood_0080" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0081" parent="Details" instance=ExtResource("p11")]
 position = Vector3(22.8, 3.356, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="beamer_3" parent="Details" instance=ExtResource("p27")]
+[node name="beamer_3" parent="Details" instance=ExtResource("p28")]
 position = Vector3(21.917, 0.976, 20.244)
 
-[node name="atrium_phone_0082" parent="Details" instance=ExtResource("p28")]
+[node name="atrium_phone_0083" parent="Details" instance=ExtResource("p29")]
 position = Vector3(23.683, 0.978, 20.285)
 rotation = Vector3(-0.0, 3.04959, 0.0)
 metadata/reach = 15
 
-[node name="check_seat_0083" parent="Details" instance=ExtResource("p15")]
+[node name="check_seat_0084" parent="Details" instance=ExtResource("p15")]
 position = Vector3(22.994, 0.0, 19.201)
 rotation = Vector3(-0.0, 0.097, 0.0)
 
-[node name="atrium_lamp_0084" parent="Details" instance=ExtResource("p10")]
+[node name="atrium_lamp_0085" parent="Details" instance=ExtResource("p10")]
 position = Vector3(24.114, 0.979, 20.252)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(0.741, 0.741, 0.741)
 
-[node name="atrium_print_box_0085" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0086" parent="Details" instance=ExtResource("p25")]
 position = Vector3(21.076, 0.0, 17.489)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_clock_0086" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0087" parent="Details" instance=ExtResource("p23")]
 position = Vector3(24.055, 2.087, 15.154)
 
-[node name="atrium_tray_0087" parent="Details" instance=ExtResource("p30")]
+[node name="atrium_tray_0088" parent="Details" instance=ExtResource("p31")]
 position = Vector3(22.636, 0.976, 20.197)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 metadata/reach = 15
 
-[node name="atrium_hood_0088" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0089" parent="Details" instance=ExtResource("p11")]
 position = Vector3(8.4, 3.356, 24.0)
 
-[node name="atrium_hood_0089" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0090" parent="Details" instance=ExtResource("p11")]
 position = Vector3(13.2, 3.356, 24.0)
 
-[node name="atrium_hood_0090" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0091" parent="Details" instance=ExtResource("p11")]
 position = Vector3(18.0, 3.356, 24.0)
 
-[node name="atrium_hood_0091" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0092" parent="Details" instance=ExtResource("p11")]
 position = Vector3(22.8, 3.356, 24.0)
 
-[node name="atrium_hood_0092" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0093" parent="Details" instance=ExtResource("p11")]
 position = Vector3(27.6, 3.356, 24.0)
 
-[node name="press_0" parent="Details" instance=ExtResource("p31")]
+[node name="press_0" parent="Details" instance=ExtResource("p32")]
 position = Vector3(8.4, 0.0, 21.18)
 
-[node name="reed_0" parent="Details" instance=ExtResource("p32")]
+[node name="reed_0" parent="Details" instance=ExtResource("p33")]
 position = Vector3(8.4, 1.054, 21.616)
 
-[node name="atrium_double_0095" parent="Details" instance=ExtResource("p25")]
+[node name="film_blind_0" parent="Details" instance=ExtResource("p34")]
+position = Vector3(8.4, 2.464, 20.82)
+scale = Vector3(3.397, 0.118, 1.0)
+
+[node name="spectator_0" parent="Details" instance=ExtResource("p26")]
 position = Vector3(8.4, 0.0, 26.441)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="press_1" parent="Details" instance=ExtResource("p31")]
+[node name="press_1" parent="Details" instance=ExtResource("p32")]
 position = Vector3(13.2, 0.0, 21.18)
 
-[node name="reed_1" parent="Details" instance=ExtResource("p32")]
+[node name="reed_1" parent="Details" instance=ExtResource("p33")]
 position = Vector3(13.2, 1.054, 21.616)
+
+[node name="film_blind_1" parent="Details" instance=ExtResource("p34")]
+position = Vector3(13.2, 2.464, 20.82)
+scale = Vector3(3.397, 0.118, 1.0)
 
 [node name="cut_1" parent="Details" instance=ExtResource("p19")]
 position = Vector3(13.2, 0.0, 26.832)
@@ -901,21 +920,29 @@ rotation = Vector3(-0.0, -3.14159, 0.0)
 position = Vector3(13.682, 1.421, 26.533)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="press_2" parent="Details" instance=ExtResource("p31")]
+[node name="press_2" parent="Details" instance=ExtResource("p32")]
 position = Vector3(18.0, 0.0, 21.18)
 
-[node name="reed_2" parent="Details" instance=ExtResource("p32")]
+[node name="reed_2" parent="Details" instance=ExtResource("p33")]
 position = Vector3(18.0, 1.054, 21.616)
 
-[node name="atrium_double_0102" parent="Details" instance=ExtResource("p25")]
+[node name="film_blind_2" parent="Details" instance=ExtResource("p34")]
+position = Vector3(18.0, 2.464, 20.82)
+scale = Vector3(3.397, 0.118, 1.0)
+
+[node name="spectator_2" parent="Details" instance=ExtResource("p26")]
 position = Vector3(18.0, 0.0, 26.441)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="press_3" parent="Details" instance=ExtResource("p31")]
+[node name="press_3" parent="Details" instance=ExtResource("p32")]
 position = Vector3(22.8, 0.0, 21.18)
 
-[node name="reed_3" parent="Details" instance=ExtResource("p32")]
+[node name="reed_3" parent="Details" instance=ExtResource("p33")]
 position = Vector3(22.8, 1.054, 21.616)
+
+[node name="film_blind_3" parent="Details" instance=ExtResource("p34")]
+position = Vector3(22.8, 2.464, 20.82)
+scale = Vector3(3.397, 0.118, 1.0)
 
 [node name="cut_3" parent="Details" instance=ExtResource("p19")]
 position = Vector3(22.8, 0.0, 26.832)
@@ -925,347 +952,343 @@ rotation = Vector3(-0.0, -3.14159, 0.0)
 position = Vector3(23.282, 1.421, 26.533)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="press_4" parent="Details" instance=ExtResource("p31")]
+[node name="press_4" parent="Details" instance=ExtResource("p32")]
 position = Vector3(27.6, 0.0, 21.18)
 
-[node name="reed_4" parent="Details" instance=ExtResource("p32")]
+[node name="reed_4" parent="Details" instance=ExtResource("p33")]
 position = Vector3(27.6, 1.054, 21.616)
 
-[node name="atrium_double_0109" parent="Details" instance=ExtResource("p25")]
+[node name="film_blind_4" parent="Details" instance=ExtResource("p34")]
+position = Vector3(27.6, 2.464, 20.82)
+scale = Vector3(3.397, 0.118, 1.0)
+
+[node name="spectator_4" parent="Details" instance=ExtResource("p26")]
 position = Vector3(27.6, 0.0, 26.441)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_ruby_0110" parent="Details" instance=ExtResource("p33")]
+[node name="atrium_ruby_0116" parent="Details" instance=ExtResource("p35")]
 position = Vector3(26.0, 3.356, 2.457)
 
-[node name="atrium_ruby_0111" parent="Details" instance=ExtResource("p33")]
+[node name="atrium_ruby_0117" parent="Details" instance=ExtResource("p35")]
 position = Vector3(26.0, 3.356, 6.543)
 
-[node name="atrium_ruby_0112" parent="Details" instance=ExtResource("p33")]
+[node name="atrium_ruby_0118" parent="Details" instance=ExtResource("p35")]
 position = Vector3(30.0, 3.356, 2.457)
 
-[node name="atrium_ruby_0113" parent="Details" instance=ExtResource("p33")]
+[node name="atrium_ruby_0119" parent="Details" instance=ExtResource("p35")]
 position = Vector3(30.0, 3.356, 6.543)
 
-[node name="atrium_ruby_0114" parent="Details" instance=ExtResource("p33")]
+[node name="atrium_ruby_0120" parent="Details" instance=ExtResource("p35")]
 position = Vector3(34.0, 3.356, 2.457)
 
-[node name="atrium_ruby_0115" parent="Details" instance=ExtResource("p33")]
+[node name="atrium_ruby_0121" parent="Details" instance=ExtResource("p35")]
 position = Vector3(34.0, 3.356, 6.543)
 
-[node name="atrium_bath_0_0116" parent="Details" instance=ExtResource("p34")]
+[node name="atrium_bath_0_0122" parent="Details" instance=ExtResource("p36")]
 position = Vector3(24.912, 0.939, 6.496)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bath_1_0117" parent="Details" instance=ExtResource("p35")]
+[node name="atrium_bath_1_0123" parent="Details" instance=ExtResource("p37")]
 position = Vector3(24.912, 0.939, 5.767)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bath_1_0118" parent="Details" instance=ExtResource("p35")]
+[node name="atrium_bath_1_0124" parent="Details" instance=ExtResource("p37")]
 position = Vector3(24.912, 0.939, 4.635)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bath_2_0119" parent="Details" instance=ExtResource("p36")]
+[node name="atrium_bath_2_0125" parent="Details" instance=ExtResource("p38")]
 position = Vector3(24.912, 0.939, 3.906)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bath_2_0120" parent="Details" instance=ExtResource("p36")]
+[node name="atrium_bath_2_0126" parent="Details" instance=ExtResource("p38")]
 position = Vector3(24.912, 0.939, 2.774)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bath_0_0121" parent="Details" instance=ExtResource("p34")]
+[node name="atrium_bath_0_0127" parent="Details" instance=ExtResource("p36")]
 position = Vector3(24.912, 0.939, 2.045)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_bath_0_0122" parent="Details" instance=ExtResource("p34")]
+[node name="atrium_bath_0_0128" parent="Details" instance=ExtResource("p36")]
 position = Vector3(35.088, 0.939, 2.092)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bath_1_0123" parent="Details" instance=ExtResource("p35")]
+[node name="atrium_bath_1_0129" parent="Details" instance=ExtResource("p37")]
 position = Vector3(35.088, 0.939, 2.821)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bath_1_0124" parent="Details" instance=ExtResource("p35")]
+[node name="atrium_bath_1_0130" parent="Details" instance=ExtResource("p37")]
 position = Vector3(35.088, 0.939, 3.953)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bath_2_0125" parent="Details" instance=ExtResource("p36")]
+[node name="atrium_bath_2_0131" parent="Details" instance=ExtResource("p38")]
 position = Vector3(35.088, 0.939, 4.682)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bath_2_0126" parent="Details" instance=ExtResource("p36")]
+[node name="atrium_bath_2_0132" parent="Details" instance=ExtResource("p38")]
 position = Vector3(35.088, 0.939, 5.814)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_bath_0_0127" parent="Details" instance=ExtResource("p34")]
+[node name="atrium_bath_0_0133" parent="Details" instance=ExtResource("p36")]
 position = Vector3(35.088, 0.939, 6.543)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_enlarger_0128" parent="Details" instance=ExtResource("p37")]
+[node name="atrium_enlarger_0134" parent="Details" instance=ExtResource("p39")]
 position = Vector3(28.661, 0.841, 3.917)
 
-[node name="atrium_stool_0129" parent="Details" instance=ExtResource("p38")]
+[node name="atrium_stool_0135" parent="Details" instance=ExtResource("p40")]
 position = Vector3(28.442, 0.0, 5.123)
 
-[node name="atrium_bath_0_0130" parent="Details" instance=ExtResource("p34")]
+[node name="atrium_bath_0_0136" parent="Details" instance=ExtResource("p36")]
 position = Vector3(28.042, 0.843, 4.153)
 rotation = Vector3(-0.0, 0.023, 0.0)
 scale = Vector3(0.63, 0.63, 0.63)
 
-[node name="atrium_cup_0131" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_cup_0137" parent="Details" instance=ExtResource("p18")]
 position = Vector3(29.33, 0.842, 3.817)
 metadata/reach = 15
 
-[node name="atrium_enlarger_0132" parent="Details" instance=ExtResource("p37")]
+[node name="atrium_enlarger_0138" parent="Details" instance=ExtResource("p39")]
 position = Vector3(31.228, 0.841, 3.917)
 
-[node name="atrium_stool_0133" parent="Details" instance=ExtResource("p38")]
+[node name="atrium_stool_0139" parent="Details" instance=ExtResource("p40")]
 position = Vector3(31.009, 0.0, 5.123)
 
-[node name="atrium_bath_1_0134" parent="Details" instance=ExtResource("p35")]
+[node name="atrium_bath_1_0140" parent="Details" instance=ExtResource("p37")]
 position = Vector3(30.609, 0.843, 4.153)
 rotation = Vector3(-0.0, 0.023, 0.0)
 scale = Vector3(0.63, 0.63, 0.63)
 
-[node name="atrium_cup_0135" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_cup_0141" parent="Details" instance=ExtResource("p18")]
 position = Vector3(31.897, 0.842, 3.817)
 metadata/reach = 15
 
-[node name="atrium_print_box_0136" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0142" parent="Details" instance=ExtResource("p25")]
 position = Vector3(33.591, 0.0, 8.413)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_cart_0137" parent="Details" instance=ExtResource("p26")]
+[node name="atrium_cart_0143" parent="Details" instance=ExtResource("p27")]
 position = Vector3(26.983, 0.0, 8.191)
 rotation = Vector3(-0.0, 3.01759, 0.0)
 
-[node name="atrium_clock_0138" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0144" parent="Details" instance=ExtResource("p23")]
 position = Vector3(31.913, 2.07, 8.847)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_hood_0139" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0145" parent="Details" instance=ExtResource("p11")]
 position = Vector3(39.0, 3.356, 6.75)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_hood_0140" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0146" parent="Details" instance=ExtResource("p11")]
 position = Vector3(39.0, 3.356, 2.25)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0141" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0147" parent="Details" instance=ExtResource("p25")]
 position = Vector3(36.627, 0.0, 7.306)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0142" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0148" parent="Details" instance=ExtResource("p25")]
 position = Vector3(36.627, 0.0, 5.82)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0143" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0149" parent="Details" instance=ExtResource("p25")]
 position = Vector3(36.627, 0.0, 4.334)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0144" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0150" parent="Details" instance=ExtResource("p25")]
 position = Vector3(36.627, 0.0, 2.848)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0145" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0151" parent="Details" instance=ExtResource("p25")]
 position = Vector3(36.627, 0.0, 1.362)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0146" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0152" parent="Details" instance=ExtResource("p25")]
 position = Vector3(41.393, 0.0, 1.362)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_box_0147" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0153" parent="Details" instance=ExtResource("p25")]
 position = Vector3(41.393, 0.0, 2.848)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_box_0148" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0154" parent="Details" instance=ExtResource("p25")]
 position = Vector3(41.393, 0.0, 4.334)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_box_0149" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0155" parent="Details" instance=ExtResource("p25")]
 position = Vector3(41.393, 0.0, 5.82)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_box_0150" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0156" parent="Details" instance=ExtResource("p25")]
 position = Vector3(41.393, 0.0, 7.306)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_bureau_0151" parent="Details" instance=ExtResource("p14")]
+[node name="check_bureau_0157" parent="Details" instance=ExtResource("p14")]
 position = Vector3(39.036, 0.0, 2.244)
 
-[node name="check_seat_0152" parent="Details" instance=ExtResource("p15")]
+[node name="check_seat_0158" parent="Details" instance=ExtResource("p15")]
 position = Vector3(39.1, 0.0, 3.24593)
 rotation = Vector3(-0.0, 2.96983, 0.0)
 
-[node name="atrium_blotter_0153" parent="Details" instance=ExtResource("p39")]
+[node name="atrium_blotter_0159" parent="Details" instance=ExtResource("p41")]
 position = Vector3(38.97, 0.883, 2.478)
 rotation = Vector3(0.0, -0.138, 0.0)
 metadata/reach = 15
 
-[node name="atrium_lamp_0154" parent="Details" instance=ExtResource("p10")]
+[node name="atrium_lamp_0160" parent="Details" instance=ExtResource("p10")]
 position = Vector3(38.387, 0.883, 1.957)
 rotation = Vector3(-0.0, 0.128, 0.0)
 
-[node name="atrium_binders_0155" parent="Details" instance=ExtResource("p40")]
+[node name="atrium_binders_0161" parent="Details" instance=ExtResource("p42")]
 position = Vector3(39.702, 0.884, 1.986)
 rotation = Vector3(-0.0, 0.084, 0.0)
 metadata/reach = 15
 
-[node name="atrium_tray_0156" parent="Details" instance=ExtResource("p30")]
+[node name="atrium_tray_0162" parent="Details" instance=ExtResource("p31")]
 position = Vector3(39.694, 0.882, 2.431)
 rotation = Vector3(-0.0, 0.024, 0.0)
 metadata/reach = 15
 
-[node name="atrium_phone_0157" parent="Details" instance=ExtResource("p28")]
+[node name="atrium_phone_0163" parent="Details" instance=ExtResource("p29")]
 position = Vector3(38.383, 0.882, 2.47)
 metadata/reach = 15
 
-[node name="atrium_cart_0158" parent="Details" instance=ExtResource("p26")]
+[node name="atrium_cart_0164" parent="Details" instance=ExtResource("p27")]
 position = Vector3(37.833, 0.0, 5.611)
 rotation = Vector3(-0.0, 1.4868, 0.0)
 
-[node name="atrium_hood_0159" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0165" parent="Details" instance=ExtResource("p11")]
 position = Vector3(39.0, 3.356, 24.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_hood_0160" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0166" parent="Details" instance=ExtResource("p11")]
 position = Vector3(39.0, 3.356, 19.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_hood_0161" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0167" parent="Details" instance=ExtResource("p11")]
 position = Vector3(39.0, 3.356, 14.5)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_clock_0162" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0168" parent="Details" instance=ExtResource("p23")]
 position = Vector3(39.224, 2.128, 26.858)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_urn_0163" parent="Details" instance=ExtResource("p41")]
+[node name="atrium_urn_0169" parent="Details" instance=ExtResource("p43")]
 position = Vector3(40.901, 0.0, 26.393)
 
-[node name="atrium_print_box_0164" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0170" parent="Details" instance=ExtResource("p25")]
 position = Vector3(36.628, 0.0, 16.241)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_cart_0165" parent="Details" instance=ExtResource("p26")]
+[node name="atrium_cart_0171" parent="Details" instance=ExtResource("p27")]
 position = Vector3(36.586, 0.0, 18.459)
 rotation = Vector3(-0.0, 1.8448, 0.0)
 
-[node name="atrium_hood_0166" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0172" parent="Details" instance=ExtResource("p11")]
 position = Vector3(27.6, 3.356, 18.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="beamer_4" parent="Details" instance=ExtResource("p27")]
+[node name="beamer_4" parent="Details" instance=ExtResource("p28")]
 position = Vector3(26.717, 0.976, 20.244)
 
-[node name="atrium_phone_0168" parent="Details" instance=ExtResource("p28")]
+[node name="atrium_phone_0174" parent="Details" instance=ExtResource("p29")]
 position = Vector3(28.483, 0.978, 20.285)
 rotation = Vector3(-0.0, 3.04959, 0.0)
 metadata/reach = 15
 
-[node name="check_seat_0169" parent="Details" instance=ExtResource("p15")]
+[node name="check_seat_0175" parent="Details" instance=ExtResource("p15")]
 position = Vector3(27.794, 0.0, 19.201)
 rotation = Vector3(-0.0, 0.172, 0.0)
 
-[node name="atrium_drawers_0170" parent="Details" instance=ExtResource("p29")]
+[node name="atrium_drawers_0176" parent="Details" instance=ExtResource("p30")]
 position = Vector3(29.445, 0.0, 17.594)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_folders_0171" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_folders_0177" parent="Details" instance=ExtResource("p17")]
 position = Vector3(29.412, 1.299, 17.746)
 rotation = Vector3(0.0, -1.4328, 0.0)
 metadata/reach = 15
 
-[node name="atrium_clock_0172" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0178" parent="Details" instance=ExtResource("p23")]
 position = Vector3(26.254, 2.021, 15.158)
 
-[node name="atrium_ruby_0173" parent="Details" instance=ExtResource("p33")]
+[node name="atrium_ruby_0179" parent="Details" instance=ExtResource("p35")]
 position = Vector3(33.0, 3.356, 18.0)
 
-[node name="atrium_print_box_0174" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0180" parent="Details" instance=ExtResource("p25")]
 position = Vector3(30.588, 0.0, 19.209)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0175" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0181" parent="Details" instance=ExtResource("p25")]
 position = Vector3(30.588, 0.0, 17.728)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0176" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0182" parent="Details" instance=ExtResource("p25")]
 position = Vector3(30.588, 0.0, 16.247)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="atrium_print_box_0177" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0183" parent="Details" instance=ExtResource("p25")]
 position = Vector3(35.347, 0.0, 16.302)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_box_0178" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0184" parent="Details" instance=ExtResource("p25")]
 position = Vector3(35.347, 0.0, 17.783)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_print_box_0179" parent="Details" instance=ExtResource("p24")]
+[node name="atrium_print_box_0185" parent="Details" instance=ExtResource("p25")]
 position = Vector3(35.347, 0.0, 19.264)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_bureau_0180" parent="Details" instance=ExtResource("p14")]
+[node name="check_bureau_0186" parent="Details" instance=ExtResource("p14")]
 position = Vector3(32.878, 0.0, 18.093)
 
-[node name="check_seat_0181" parent="Details" instance=ExtResource("p15")]
+[node name="check_seat_0187" parent="Details" instance=ExtResource("p15")]
 position = Vector3(32.942, 0.0, 19.22036)
 rotation = Vector3(-0.0, 3.12607, 0.0)
 
-[node name="atrium_angle_0182" parent="Details" instance=ExtResource("p16")]
+[node name="atrium_angle_0188" parent="Details" instance=ExtResource("p16")]
 position = Vector3(32.202, 0.883, 17.873)
 rotation = Vector3(-0.0, 0.045, 0.0)
 
-[node name="atrium_folders_0183" parent="Details" instance=ExtResource("p17")]
+[node name="atrium_folders_0189" parent="Details" instance=ExtResource("p17")]
 position = Vector3(33.462, 0.879, 18.282)
 rotation = Vector3(0.0, -0.2, 0.0)
 metadata/reach = 15
 
-[node name="atrium_cup_0184" parent="Details" instance=ExtResource("p18")]
+[node name="atrium_cup_0190" parent="Details" instance=ExtResource("p18")]
 position = Vector3(32.921, 0.883, 17.767)
 rotation = Vector3(-0.0, 0.12, 0.0)
 metadata/reach = 15
 
-[node name="atrium_angle_0185" parent="Details" instance=ExtResource("p16")]
+[node name="atrium_angle_0191" parent="Details" instance=ExtResource("p16")]
 position = Vector3(31.66, 1.053, 20.743)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(0.892, 0.892, 0.892)
 
-[node name="atrium_clock_0186" parent="Details" instance=ExtResource("p22")]
+[node name="atrium_clock_0192" parent="Details" instance=ExtResource("p23")]
 position = Vector3(31.552, 2.441, 15.133)
 
-[node name="counterfoil" parent="Details" instance=ExtResource("p42")]
+[node name="counterfoil" parent="Details" instance=ExtResource("p44")]
 position = Vector3(33.0, 0.0, 21.0)
 scale = Vector3(0.87593, 1.0, 1.0)
 
-[node name="button_0" parent="Details" instance=ExtResource("p43")]
+[node name="button_0" parent="Details" instance=ExtResource("p45")]
 position = Vector3(32.36583, 1.279, 21.36)
 scale = Vector3(0.87593, 1.0, 1.0)
 
-[node name="bottom_0" parent="Details" instance=ExtResource("p44")]
+[node name="bottom_0" parent="Details" instance=ExtResource("p46")]
 position = Vector3(32.36583, 1.299, 21.238)
 scale = Vector3(0.87593, 1.48, 1.0)
 
-[node name="button_1" parent="Details" instance=ExtResource("p43")]
+[node name="button_1" parent="Details" instance=ExtResource("p45")]
 position = Vector3(33.63417, 1.279, 21.36)
 scale = Vector3(0.87593, 1.0, 1.0)
 
-[node name="bottom_1" parent="Details" instance=ExtResource("p44")]
+[node name="bottom_1" parent="Details" instance=ExtResource("p46")]
 position = Vector3(33.63417, 1.299, 21.238)
 scale = Vector3(0.87593, 1.48, 1.0)
 
-[node name="atrium_hood_0192" parent="Details" instance=ExtResource("p11")]
+[node name="atrium_hood_0198" parent="Details" instance=ExtResource("p11")]
 position = Vector3(33.0, 3.356, 24.0)
-
-[node name="atrium_transit_0193" parent="Details" instance=ExtResource("p8")]
-position = Vector3(34.914, 0.0, 25.956)
-rotation = Vector3(-0.0, 2.56759, 0.0)
-
-[node name="atrium_ruler_0194" parent="Details" instance=ExtResource("p9")]
-position = Vector3(31.941, 0.0, 26.873)
-rotation = Vector3(-0.0, -3.14159, 0.0)
 
 [node name="Bodies" type="Node3D" parent="."]
 
@@ -1654,7 +1677,7 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s40")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0222" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+[node name="Box_0225" type="CollisionShape3D" parent="Bodies/wall_1_1"]
 position = Vector3(30.0, 1.69, 26.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s23")
@@ -1698,7 +1721,7 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s42")
 metadata/safe07_plan = "wall"
 
-[node name="Box_0221" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+[node name="Box_0224" type="CollisionShape3D" parent="Bodies/wall_2_1"]
 position = Vector3(36.0, 1.69, 25.91)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s43")
@@ -1866,11 +1889,6 @@ shape = SubResource("s45")
 [node name="Box_0186" type="CollisionShape3D" parent="Bodies/casework_1_1"]
 position = Vector3(32.878, 0.442, 18.093)
 shape = SubResource("s49")
-
-[node name="Box_0220" type="CollisionShape3D" parent="Bodies/casework_1_1"]
-position = Vector3(34.914, 0.8565, 25.956)
-rotation = Vector3(-0.0, 2.56759, 0.0)
-shape = SubResource("s44")
 
 [node name="casework_2_0" type="StaticBody3D" parent="Bodies"]
 collision_layer = 1
@@ -2299,7 +2317,7 @@ shape = SubResource("s71")
 position = Vector3(33.0, 3.1165, 21.0)
 shape = SubResource("s75")
 
-[node name="Box_0223" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+[node name="Box_0226" type="CollisionShape3D" parent="Bodies/beam_1_1"]
 position = Vector3(30.0, 2.9145, 24.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s69")
@@ -2322,7 +2340,7 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "beam"
 
-[node name="Box_0226" type="CollisionShape3D" parent="Bodies/beam_2_1"]
+[node name="Box_0229" type="CollisionShape3D" parent="Bodies/beam_2_1"]
 position = Vector3(36.0, 2.9145, 24.0)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s76")
@@ -2453,12 +2471,12 @@ shape = SubResource("s77")
 position = Vector3(33.671, 1.2245, 15.0)
 shape = SubResource("s77")
 
-[node name="Box_0224" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+[node name="Box_0227" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(30.0, 1.2245, 25.006)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s77")
 
-[node name="Box_0225" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+[node name="Box_0228" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
 position = Vector3(30.0, 1.2245, 22.994)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s77")
@@ -2489,12 +2507,12 @@ collision_layer = 1
 collision_mask = 2
 metadata/fabric = "jamb"
 
-[node name="Box_0227" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+[node name="Box_0230" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
 position = Vector3(36.0, 1.2245, 24.826)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s77")
 
-[node name="Box_0228" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+[node name="Box_0231" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
 position = Vector3(36.0, 1.2245, 23.174)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 shape = SubResource("s77")
@@ -2633,6 +2651,30 @@ position = Vector3(23.282, 1.418, 26.673)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 shape = SubResource("s83")
 
+[node name="Box_0220" type="CollisionShape3D" parent="Bodies/panel_1_1"]
+position = Vector3(31.125, 1.593, 26.75)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s84")
+
+[node name="Box_0221" type="CollisionShape3D" parent="Bodies/panel_1_1"]
+position = Vector3(33.0, 1.593, 26.75)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s84")
+
+[node name="Box_0222" type="CollisionShape3D" parent="Bodies/panel_1_1"]
+position = Vector3(34.875, 1.593, 26.75)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s84")
+
+[node name="shelf_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "shelf"
+
+[node name="Box_0223" type="CollisionShape3D" parent="Bodies/shelf_1_1"]
+position = Vector3(30.324, 1.312, 22.011)
+shape = SubResource("s85")
+
 [node name="Doors" type="Node3D" parent="."]
 
 [node name="door_b4_00" type="Node3D" parent="Doors"]
@@ -2654,9 +2696,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_00/Leaf_0"]
 position = Vector3(0.694, 1.195, 0)
-shape = SubResource("s84")
+shape = SubResource("s86")
 
-[node name="Panel" parent="Doors/door_b4_00/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_00/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.694, 0.0, 0.0)
 scale = Vector3(1.388, 1.0, 1.0)
 
@@ -2669,7 +2711,7 @@ metadata/interaction = "door_b4_00"
 metadata/caption = "沉降观测梯"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_00/Interaction"]
-shape = SubResource("s85")
+shape = SubResource("s87")
 
 [node name="door_b4_01" type="Node3D" parent="Doors"]
 position = Vector3(15, 0, 9)
@@ -2690,9 +2732,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_01/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_01/Leaf_0" instance=ExtResource("p46")]
+[node name="Panel" parent="Doors/door_b4_01/Leaf_0" instance=ExtResource("p48")]
 scale = Vector3(0.934, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_01"]
@@ -2705,9 +2747,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_01/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_01/Leaf_1" instance=ExtResource("p46")]
+[node name="Panel" parent="Doors/door_b4_01/Leaf_1" instance=ExtResource("p48")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.934, 1.0, 1.0)
 
@@ -2720,7 +2762,7 @@ metadata/interaction = "door_b4_01"
 metadata/caption = "原梯返回"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_01/Interaction"]
-shape = SubResource("s87")
+shape = SubResource("s89")
 
 [node name="door_b4_02" type="Node3D" parent="Doors"]
 position = Vector3(21, 0, 9)
@@ -2741,9 +2783,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_02/Leaf_0"]
 position = Vector3(0.694, 1.195, 0)
-shape = SubResource("s84")
+shape = SubResource("s86")
 
-[node name="Panel" parent="Doors/door_b4_02/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_02/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.694, 0.0, 0.0)
 scale = Vector3(1.388, 1.0, 1.0)
 
@@ -2756,7 +2798,7 @@ metadata/interaction = "door_b4_02"
 metadata/caption = "总闸间"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_02/Interaction"]
-shape = SubResource("s85")
+shape = SubResource("s87")
 
 [node name="door_b4_06" type="Node3D" parent="Doors"]
 position = Vector3(3, 0, 12)
@@ -2777,9 +2819,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_06/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_06/Leaf_0" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_06/Leaf_0" instance=ExtResource("p49")]
 scale = Vector3(0.934, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_06"]
@@ -2792,9 +2834,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_06/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_06/Leaf_1" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_06/Leaf_1" instance=ExtResource("p49")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.934, 1.0, 1.0)
 
@@ -2807,7 +2849,7 @@ metadata/interaction = "door_b4_06"
 metadata/caption = "水准前廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_06/Interaction"]
-shape = SubResource("s87")
+shape = SubResource("s89")
 
 [node name="door_b4_08" type="Node3D" parent="Doors"]
 position = Vector3(8.4, 0, 15)
@@ -2828,9 +2870,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_08/Leaf_0"]
 position = Vector3(0.539, 1.195, 0)
-shape = SubResource("s88")
+shape = SubResource("s90")
 
-[node name="Panel" parent="Doors/door_b4_08/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_08/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.539, 0.0, 0.0)
 scale = Vector3(1.078, 1.0, 1.0)
 
@@ -2843,7 +2885,7 @@ metadata/interaction = "door_b4_08"
 metadata/caption = "底片内廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_08/Interaction"]
-shape = SubResource("s89")
+shape = SubResource("s91")
 
 [node name="door_b4_09" type="Node3D" parent="Doors"]
 position = Vector3(13.2, 0, 15)
@@ -2864,9 +2906,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_09/Leaf_0"]
 position = Vector3(0.539, 1.195, 0)
-shape = SubResource("s88")
+shape = SubResource("s90")
 
-[node name="Panel" parent="Doors/door_b4_09/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_09/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.539, 0.0, 0.0)
 scale = Vector3(1.078, 1.0, 1.0)
 
@@ -2879,7 +2921,7 @@ metadata/interaction = "door_b4_09"
 metadata/caption = "底片内廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_09/Interaction"]
-shape = SubResource("s89")
+shape = SubResource("s91")
 
 [node name="door_b4_10" type="Node3D" parent="Doors"]
 position = Vector3(18, 0, 15)
@@ -2900,9 +2942,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_10/Leaf_0"]
 position = Vector3(0.539, 1.195, 0)
-shape = SubResource("s88")
+shape = SubResource("s90")
 
-[node name="Panel" parent="Doors/door_b4_10/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_10/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.539, 0.0, 0.0)
 scale = Vector3(1.078, 1.0, 1.0)
 
@@ -2915,7 +2957,7 @@ metadata/interaction = "door_b4_10"
 metadata/caption = "底片内廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_10/Interaction"]
-shape = SubResource("s89")
+shape = SubResource("s91")
 
 [node name="door_b4_11" type="Node3D" parent="Doors"]
 position = Vector3(22.8, 0, 15)
@@ -2936,9 +2978,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_11/Leaf_0"]
 position = Vector3(0.539, 1.195, 0)
-shape = SubResource("s88")
+shape = SubResource("s90")
 
-[node name="Panel" parent="Doors/door_b4_11/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_11/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.539, 0.0, 0.0)
 scale = Vector3(1.078, 1.0, 1.0)
 
@@ -2951,7 +2993,7 @@ metadata/interaction = "door_b4_11"
 metadata/caption = "底片内廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_11/Interaction"]
-shape = SubResource("s89")
+shape = SubResource("s91")
 
 [node name="door_b4_14" type="Node3D" parent="Doors"]
 position = Vector3(6, 0, 24)
@@ -2973,9 +3015,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_14/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s90")
+shape = SubResource("s92")
 
-[node name="Panel" parent="Doors/door_b4_14/Leaf_0" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_14/Leaf_0" instance=ExtResource("p49")]
 scale = Vector3(1.074, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_14"]
@@ -2988,9 +3030,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_14/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s90")
+shape = SubResource("s92")
 
-[node name="Panel" parent="Doors/door_b4_14/Leaf_1" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_14/Leaf_1" instance=ExtResource("p49")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(1.074, 1.0, 1.0)
 
@@ -3003,7 +3045,7 @@ metadata/interaction = "door_b4_14"
 metadata/caption = "复核门"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_14/Interaction"]
-shape = SubResource("s91")
+shape = SubResource("s93")
 
 [node name="door_b4_03" type="Node3D" parent="Doors"]
 position = Vector3(30, 0, 9)
@@ -3024,9 +3066,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_03/Leaf_0"]
 position = Vector3(0.694, 1.195, 0)
-shape = SubResource("s84")
+shape = SubResource("s86")
 
-[node name="Panel" parent="Doors/door_b4_03/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_03/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.694, 0.0, 0.0)
 scale = Vector3(1.388, 1.0, 1.0)
 
@@ -3039,7 +3081,7 @@ metadata/interaction = "door_b4_03"
 metadata/caption = "底片暗室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_03/Interaction"]
-shape = SubResource("s85")
+shape = SubResource("s87")
 
 [node name="door_b4_04" type="Node3D" parent="Doors"]
 position = Vector3(39, 0, 9)
@@ -3060,9 +3102,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_04/Leaf_0"]
 position = Vector3(0.694, 1.195, 0)
-shape = SubResource("s84")
+shape = SubResource("s86")
 
-[node name="Panel" parent="Doors/door_b4_04/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_04/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.694, 0.0, 0.0)
 scale = Vector3(1.388, 1.0, 1.0)
 
@@ -3075,7 +3117,7 @@ metadata/interaction = "door_b4_04"
 metadata/caption = "原件留存"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_04/Interaction"]
-shape = SubResource("s85")
+shape = SubResource("s87")
 
 [node name="door_b4_05" type="Node3D" parent="Doors"]
 position = Vector3(30, 0, 12)
@@ -3096,9 +3138,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_05/Leaf_0"]
 position = Vector3(0.674, 1.195, 0)
-shape = SubResource("s92")
+shape = SubResource("s94")
 
-[node name="Panel" parent="Doors/door_b4_05/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_05/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.674, 0.0, 0.0)
 scale = Vector3(1.348, 1.0, 1.0)
 
@@ -3111,7 +3153,7 @@ metadata/interaction = "door_b4_05"
 metadata/caption = "底片内勤"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_05/Interaction"]
-shape = SubResource("s93")
+shape = SubResource("s95")
 
 [node name="door_b4_07" type="Node3D" parent="Doors"]
 position = Vector3(39, 0, 12)
@@ -3132,9 +3174,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_07/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_07/Leaf_0" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_07/Leaf_0" instance=ExtResource("p49")]
 scale = Vector3(0.934, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_07"]
@@ -3147,9 +3189,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_07/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_07/Leaf_1" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_07/Leaf_1" instance=ExtResource("p49")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.934, 1.0, 1.0)
 
@@ -3162,7 +3204,7 @@ metadata/interaction = "door_b4_07"
 metadata/caption = "签收解锁"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_07/Interaction"]
-shape = SubResource("s87")
+shape = SubResource("s89")
 
 [node name="door_b4_12" type="Node3D" parent="Doors"]
 position = Vector3(27.6, 0, 15)
@@ -3183,9 +3225,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_12/Leaf_0"]
 position = Vector3(0.539, 1.195, 0)
-shape = SubResource("s88")
+shape = SubResource("s90")
 
-[node name="Panel" parent="Doors/door_b4_12/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_12/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.539, 0.0, 0.0)
 scale = Vector3(1.078, 1.0, 1.0)
 
@@ -3198,7 +3240,7 @@ metadata/interaction = "door_b4_12"
 metadata/caption = "底片内廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_12/Interaction"]
-shape = SubResource("s89")
+shape = SubResource("s91")
 
 [node name="door_b4_13" type="Node3D" parent="Doors"]
 position = Vector3(33, 0, 15)
@@ -3219,9 +3261,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_13/Leaf_0"]
 position = Vector3(0.599, 1.195, 0)
-shape = SubResource("s94")
+shape = SubResource("s96")
 
-[node name="Panel" parent="Doors/door_b4_13/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_13/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.599, 0.0, 0.0)
 scale = Vector3(1.198, 1.0, 1.0)
 
@@ -3234,7 +3276,7 @@ metadata/interaction = "door_b4_13"
 metadata/caption = "底片内廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_13/Interaction"]
-shape = SubResource("s95")
+shape = SubResource("s97")
 
 [node name="door_b4_15" type="Node3D" parent="Doors"]
 position = Vector3(30, 0, 24)
@@ -3256,9 +3298,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_15/Leaf_0"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_15/Leaf_0" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_15/Leaf_0" instance=ExtResource("p49")]
 scale = Vector3(0.934, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_15"]
@@ -3271,9 +3313,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_15/Leaf_1"]
 position = Vector3(0.0, 1.195, 0)
-shape = SubResource("s86")
+shape = SubResource("s88")
 
-[node name="Panel" parent="Doors/door_b4_15/Leaf_1" instance=ExtResource("p47")]
+[node name="Panel" parent="Doors/door_b4_15/Leaf_1" instance=ExtResource("p49")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.934, 1.0, 1.0)
 
@@ -3286,7 +3328,7 @@ metadata/interaction = "door_b4_15"
 metadata/caption = "投影复核廊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_15/Interaction"]
-shape = SubResource("s87")
+shape = SubResource("s89")
 
 [node name="door_b4_16" type="Node3D" parent="Doors"]
 position = Vector3(36, 0, 24)
@@ -3308,9 +3350,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_16/Leaf_0"]
 position = Vector3(0.377, 1.195, 0)
-shape = SubResource("s96")
+shape = SubResource("s98")
 
-[node name="Panel" parent="Doors/door_b4_16/Leaf_0" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_16/Leaf_0" instance=ExtResource("p47")]
 position = Vector3(0.377, 0.0, 0.0)
 scale = Vector3(0.754, 1.0, 1.0)
 
@@ -3324,9 +3366,9 @@ metadata/airlock = false
 
 [node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_16/Leaf_1"]
 position = Vector3(-0.377, 1.195, 0)
-shape = SubResource("s96")
+shape = SubResource("s98")
 
-[node name="Panel" parent="Doors/door_b4_16/Leaf_1" instance=ExtResource("p45")]
+[node name="Panel" parent="Doors/door_b4_16/Leaf_1" instance=ExtResource("p47")]
 position = Vector3(-0.377, 0.0, 0.0)
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.754, 1.0, 1.0)
@@ -3340,7 +3382,7 @@ metadata/interaction = "door_b4_16"
 metadata/caption = "签收出口"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_16/Interaction"]
-shape = SubResource("s97")
+shape = SubResource("s99")
 
 [node name="Targets" type="Node3D" parent="."]
 
@@ -3355,7 +3397,7 @@ metadata/caption = "拉下照明总闸"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_light_main"]
-shape = SubResource("s98")
+shape = SubResource("s100")
 
 [node name="proof_clear_0" type="Area3D" parent="Targets"]
 position = Vector3(8.4, 1.054, 21.624)
@@ -3367,7 +3409,7 @@ metadata/caption = "核对投影"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_0"]
-shape = SubResource("s99")
+shape = SubResource("s101")
 
 [node name="proof_clear_1" type="Area3D" parent="Targets"]
 position = Vector3(13.2, 1.054, 21.624)
@@ -3379,7 +3421,7 @@ metadata/caption = "核对投影"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_1"]
-shape = SubResource("s99")
+shape = SubResource("s101")
 
 [node name="proof_light_1" type="Area3D" parent="Targets"]
 position = Vector3(13.682, 1.421, 26.399)
@@ -3392,7 +3434,7 @@ metadata/caption = "拉下照明总闸"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_light_1"]
-shape = SubResource("s100")
+shape = SubResource("s102")
 
 [node name="proof_clear_2" type="Area3D" parent="Targets"]
 position = Vector3(18.0, 1.054, 21.624)
@@ -3404,7 +3446,7 @@ metadata/caption = "核对投影"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_2"]
-shape = SubResource("s99")
+shape = SubResource("s101")
 
 [node name="proof_clear_3" type="Area3D" parent="Targets"]
 position = Vector3(22.8, 1.054, 21.624)
@@ -3416,7 +3458,7 @@ metadata/caption = "核对投影"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_3"]
-shape = SubResource("s99")
+shape = SubResource("s101")
 
 [node name="proof_light_3" type="Area3D" parent="Targets"]
 position = Vector3(23.282, 1.421, 26.399)
@@ -3429,7 +3471,7 @@ metadata/caption = "拉下照明总闸"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_light_3"]
-shape = SubResource("s100")
+shape = SubResource("s102")
 
 [node name="proof_clear_4" type="Area3D" parent="Targets"]
 position = Vector3(27.6, 1.054, 21.624)
@@ -3441,7 +3483,7 @@ metadata/caption = "核对投影"
 metadata/reach = 2.11
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_4"]
-shape = SubResource("s99")
+shape = SubResource("s101")
 
 [node name="stub_withdraw" type="Area3D" parent="Targets"]
 position = Vector3(32.36583, 1.322, 21.467)
@@ -3453,7 +3495,7 @@ metadata/caption = "抽回底联 · 注销重号 · 按住 E"
 metadata/reach = 2.18
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/stub_withdraw"]
-shape = SubResource("s101")
+shape = SubResource("s103")
 
 [node name="stub_sign" type="Area3D" parent="Targets"]
 position = Vector3(33.63417, 1.322, 21.467)
@@ -3465,7 +3507,7 @@ metadata/caption = "替他签收 · 留下两份登记 · 按住 E"
 metadata/reach = 2.18
 
 [node name="Bounds" type="CollisionShape3D" parent="Targets/stub_sign"]
-shape = SubResource("s101")
+shape = SubResource("s103")
 
 [node name="Mounts" type="Node3D" parent="."]
 
@@ -3489,7 +3531,7 @@ rotation = Vector3(0, 1.5708, 0)
 position = Vector3(15.0, 0.0, 10.484)
 
 [node name="grade" type="Marker3D" parent="Mounts"]
-position = Vector3(13.267, 1.926, 9.179)
+position = Vector3(13.199, 1.875, 9.196)
 
 [node name="first" type="Marker3D" parent="Mounts"]
 position = Vector3(3.227, 0.0, 24.0)
@@ -3576,6 +3618,26 @@ position = Vector3(32.985, 0.0, 19.961)
 [node name="receipts" type="Marker3D" parent="Mounts"]
 position = Vector3(33.0, 0.0, 21.0)
 metadata/scale_xz = 0.8759283529925731
+
+[node name="carbon_0" type="Marker3D" parent="Mounts"]
+position = Vector3(31.125, 1.593, 26.792)
+rotation = Vector3(0, -3.14159, 0)
+
+[node name="carbon_1" type="Marker3D" parent="Mounts"]
+position = Vector3(33.0, 1.593, 26.792)
+rotation = Vector3(0, -3.14159, 0)
+
+[node name="carbon_2" type="Marker3D" parent="Mounts"]
+position = Vector3(34.875, 1.593, 26.792)
+rotation = Vector3(0, -3.14159, 0)
+
+[node name="shears" type="Marker3D" parent="Mounts"]
+position = Vector3(35.839, 1.573, 22.011)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="meal" type="Marker3D" parent="Mounts"]
+position = Vector3(30.161, 1.517, 22.011)
+rotation = Vector3(0, 1.5708, 0)
 
 [node name="choice" type="Marker3D" parent="Mounts"]
 position = Vector3(33.008, 0.0, 23.07)

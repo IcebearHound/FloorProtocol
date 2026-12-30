@@ -34,7 +34,16 @@ def blind():
     box('Alloy',BRIGHT,(0,-1.277,.068),(.383,.021,.038))
 
 
-DIES={'blind':blind, 'desk_number':lambda:plate(0,O,1.479),
+def chainage(index):
+    # Enamel laid on a cast backing. The second print has the surveyed
+    # level of the opposite landing; it swaps in situ without moving bolts.
+    press('Alloy','39373b',(0,0,-.008),(.972,.656,.053),.04,.007)
+    press('Steel','c0b6a5',(0,0,.016),(.952,.637,.017),.031,.003)
+    press('AtrDatumShift',WHITE,(0,0,.027),(.939,.622,.012),.028,.002,5,
+          rect(index,[0,768,1536],[0,512,1024],5))
+
+
+DIES={'terminus':lambda:chainage(0),'initial':lambda:chainage(2),'blind':blind, 'desk_number':lambda:plate(0,O,1.479),
       'film_number':lambda:sign('复核 01',O,width=1.846,deep=True)}
 
 

@@ -134,6 +134,7 @@ FINISH = {
     'AtrIntake': ('atrium_service03', 0.43, 0.17, 0.127, 0.143, 0),
     'AtrMemo': ('atrium_papers03', 0.715, 0.042, 0.219, 0.053, 0),
     'AtrReel': ('atrium_repeat03', 0.32, 0.18, 0.084, 0.15, 0),
+    'AtrDatumShift': ('atrium_datumshift03', 0.312, 0.14, 0.063, 0.128, 0),
     'AtrDesk': ('atrium_desk03', .343, .142, .338, .043, 0),
     'AtrStaff': ('atrium_staff03', .343, .142, .338, .043, 0),
     'AtrClinic': ('atrium_clinic03', .343, .142, .338, .043, 0),

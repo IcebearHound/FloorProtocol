@@ -282,6 +282,7 @@ def clinical(d,r):
         put(d,'bin',35.471,6.138)
         plaque(0,(35.869,1.776,3.312),1.103,-Q)
     elif title=='医护后廊':
+        record_case(d,'oct_cancel',42,9.121)
         pair('←医护区','隔离病区→',42,10.518,0,1.74,back1='C 梯',back2='D 梯')
         put(d,'camera',30.933,11.809,pi,2.743)
         dispense(d,31.132,9)

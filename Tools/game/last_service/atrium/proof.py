@@ -263,6 +263,10 @@ def gallery(d):
             put(d,'check_contact_key',0,.436,y=1.054,label='reed_'+str(i))
             d.target('proof_clear_'+str(i),(0,1.054,.444),(.579,.359,.346),'核对投影',reach=2.11)
             d.flag('film_'+str(i),(0,1.773,-.242),span=3.384)
+            # The back of each aperture has a spring-loaded developing blind.
+            d.piece('check_roll',(0,2.464,-.36),scale=(3.397,.118,1),label='film_blind_'+str(i))
+            for s in BOTH:
+                box('Steel',DULL,(s*1.718,1.772,-.359),(.041,1.511,.062))
             strip('Brass',GILT,0,1.716,1.023,.053,.016)
             for j in BOTH:
                 strip('Brass',GILT,j*.486,1.511,.047,.461,.016)
@@ -284,7 +288,7 @@ def gallery(d):
         else:
             # The three sequential frames are a hint, not a fixed solution.
             photograph(i//2,(u,1.876,26.882),1.571,pi)
-            put(d,'double',u,26.441,pi)
+            put(d,'double',u,26.441,pi,label='spectator_'+str(i))
         if i<4:
             u+=2.4
             for z in (21.207,26.797):
@@ -334,7 +338,7 @@ def bridge(d,r):
         for x in [2.179,10.814,24.164,34.973]:
             put(d,'ruler',x,9.145)
             benchmark(8,(x+.412,1.486,9.129),.327)
-        benchmark(6,(13.264,1.924,9.134),.679)
+        put(d,'initial',13.199,9.154,y=1.875,label='plate_start')
         photograph(6,(16.953,1.871,9.131),1.077)
         photograph(8,(28.474,1.914,9.131),1.031)
         sign('↑原路返回',(15.03,1.951,11.843),pi,1.423)
@@ -348,7 +352,7 @@ def bridge(d,r):
             x=.675+j*.5
             strip('Powder','b5a195',x,11.424,.024,.191 if j%10 else .343,.009)
         d.flag('proof_lobby',(15,0,10.484))
-        d.flag('grade',(13.267,1.926,9.179))
+        d.flag('grade',(13.199,1.875,9.196))
     elif r.title=='底片内廊':
         for j in range(6):
             u=8.4+4.8*j
@@ -394,6 +398,7 @@ def shelf(d,r):
             filing(d,x,4.334,5,a,'print_box',1.486)
         desk(d,39.036,2.244,0,'records')
         photograph(13,(39,1.887,.152),1.729)
+        photograph(5,(40.921,1.731,8.866),1.443,pi)
         put(d,'cart',37.833,5.611,Q-.084)
         d.flag('original',(39,0,5.459))
     elif r.title=='回执库':
@@ -417,9 +422,21 @@ def shelf(d,r):
         put(d,'toolbox',22.241,6.019,-.351)
         d.lamp((18.717,2.237,3.523),'ffd89e',.632,2.478,'work')
     elif r.title=='底联签收室':
-        put(d,'transit',34.914,25.956,pi-.574)
-        put(d,'ruler',31.941,26.873,pi)
-        photograph(5,(33.361,1.731,26.871),1.819,pi)
+        for i in range(3):
+            record_case(d,'carbon_'+str(i),31.125+1.875*i,26.879,pi)
+        d.flag('shears',(35.839,1.573,22.011),-Q)
+        d.flag('meal',(30.161,1.517,22.011),Q)
+        d.solid((30.324,1.312,22.011),(.363,.118,1.187),'shelf')
+        # Mounts clear the sliding gate to the west and the hinged leaves to the east.
+        for x in (30.131,35.869):
+            for i in range(2):
+                copper=(x,2.288,21.679+i*.139)
+                rod('Brass',GILT,(x,1.953,copper[2]),(x,H,copper[2]),.018,9)
+                for h in (2.291,2.693,3.107):
+                    box('Steel',DULL,(x,h,copper[2]),(.08,.043,.072))
+            box('Alloy',NEAR,(x,1.661,22.011),(.059,1.443,1.742))
+            box('Brass',GILT,(x,2.213,22.011),(.096,.074,1.737))
+            box('Dial','ffce87',(x,2.164,22.011),(.107,.021,1.693))
         sign('底联签收室',(33,3.081,21.162),width=1.857)
         for x in [31.471,34.522]:
             strip('Brass',GILT,x,22.568,.048,1.879,.011)

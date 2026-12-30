@@ -38,6 +38,26 @@ def put(d,key,x,z,a=0,y=0,scale=1.,label='',size=True,reach=0):
             d.piece('check_cushion',(0,.306,.119),label='watch_pad' if label=='watch_sofa' else '')
 
 
+def record_case(d,tag,x,z,turn=0,y=1.593):
+    # Original castings in the three departments, with their witness copies
+    # side by side in the unregistered room. The case pivots stay in the survey.
+    with at((x,y,z),(0,turn,0)):
+        d.flag(tag,(0,0,.087))
+        box('Alloy','494550',(0,0,.011),(1.789,1.642,.062))
+        for h in [-.812,.812]:
+            box('Brass','ae8456',(0,h,.056),(1.757,.027,.085))
+        for s in BOTH:
+            box('Veneer','664434',(.872*s,0,.046),(.043,1.586,.098))
+            for j in [-.716,-.48,.48,.716]:
+                rod('Steel',BRIGHT,(.866*s,j,.093),(.866*s,j,.105),.013,8,True)
+            box('Steel',GREY,(s*.563,.881,.052),(.141,.173,.1))
+            rod('Steel',GREY,(s*.563,.93,.054),(s*.563,H-y,.054),.024,8)
+            box('Brass',COPPER,(s*.563,1.226,.052),(.071,.053,.083))
+        box('Alloy',NEAR,(0,.901,.183),(1.641,.113,.356))
+        box('Dial','ffe0bb',(0,.842,.284),(1.51,.018,.104))
+        d.solid((0,0,.129),(1.799,1.674,.298),'panel')
+
+
 def placard(idx,p,w,turn=0,floating=False):
     with at(p,(0,turn,0)):
         h=w*4/3
