@@ -6,6 +6,7 @@ const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const Waiting=preload("res://scripts/campaign/forecourt_waiting.gd")
 const Supplies=preload("res://scripts/campaign/forecourt_supply.gd")
+const Print=preload("res://scripts/campaign/forecourt_print.gd")
 const MotorPool=preload("res://scripts/campaign/forecourt_fleet.gd")
 const CabInk=Color("452e26")
 const Stamp=Color("a12d20")
@@ -84,8 +85,8 @@ func fit(yard):
 	rest.rest_stop()
 	var seats=rest.mount(self,"WaitForTyres",1,0.)
 	seats.position=counter
-	lettering(seats,Vector3(-1.39,2.446,.659),"等 候 处    ·    免 费 茶 水",.169,Stamp,37.)
-	lettering(seats,Vector3(0,.751,.134),"茶  水  自  取",.099,PAPER,21.)
+	Print.mount(seats,Vector3(-1.39,2.446,.659),Vector2(2.378,.339),Print.LED,Print.REST,0.,.08,37.)
+	Print.mount(seats,Vector3(0,.751,.134),Vector2(.949,.141),Print.LED,Print.CUP,0.,.08,21.)
 	# Read the current time and the time on the slip without a map or a
 	# HUD. Use the very same story clock as the punch machine on island 01.
 	var clock=mount(self,Vector3(-115.658,1.798,15.735))
@@ -123,7 +124,7 @@ func fit(yard):
 	rack.air_cart()
 	var air=rack.mount(self,"AirAndSpareTyres",1,0.)
 	air.position=Sheet.AIR
-	lettering(air,Vector3(0,1.45,1.02),"免费充气",.145,PAPER,24.)
+	Print.mount(air,Vector3(0,1.45,1.02),Vector2(.819,.323),Print.LANE,Print.INFLATE,0.,.09,24.)
 	yard.solid(Sheet.AIR+Vector3(0,.772,.05),Vector3(.862,1.547,2.13))
 	var cones=Supplies.new()
 	for p in [Vector3(-100.06,0,22.22),Vector3(-104.127,0,21.73),Vector3(-99.202,0,22.07)]:

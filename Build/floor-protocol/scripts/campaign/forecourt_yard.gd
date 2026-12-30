@@ -4,7 +4,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
 const Lines=preload("res://scripts/campaign/forecourt_lines.gd")
-const NUMBERS=preload("res://assets/fonts/Oswald-Variable.ttf")
+const Print=preload("res://scripts/campaign/forecourt_print.gd")
 var shell=StaticBody3D.new()
 
 class Fittings extends "res://scripts/campaign/casting_surface.gd":
@@ -119,6 +119,7 @@ func install():
 	var yard=Fittings.new(); yard.service()
 	yard.attach(self,"InspectionLane")
 	canopy_name()
+	preload("res://scripts/campaign/forecourt_soffit.gd").fit(self)
 	var gate=Sheet.GATE
 	var depth=gate.z-Sheet.REAR
 	for side in [-1,1]:
@@ -135,32 +136,30 @@ func install():
 			var root=mount(self,Vector3(x,4.974,z),PI if z<30 else 0.)
 			var metal=MeshInstance3D.new(); metal.mesh=plate_mesh
 			metal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(metal)
-			print_on(root,Vector3(0,.031,.133),"01" if x==Sheet.ISLAND_01 else "02",.986).font=NUMBERS
-			print_on(root,Vector3(0,.025,-.099),"01" if x==Sheet.ISLAND_01 else "02",.874).rotation.y=PI
+			var code=Print.ONE if x==Sheet.ISLAND_01 else Print.TWO
+			Print.mount(root,Vector3(0,.01,.13),Vector2(1.51,.926),Print.BAYS,code,0.,.18,67.)
+			Print.mount(root,Vector3(0,.01,-.097),Vector2(1.51,.926),Print.BAYS,code,PI,.18,67.)
 			if z<30:
 				plate(root,Vector3(0,-.758,0),Vector3(1.497,.402,.12),INK)
-				print_on(root,Vector3(0,-.754,.064),"工 卡" if x==Sheet.ISLAND_01 else "内 线",.275)
-				print_on(root,Vector3(0,-.754,-.064),"进 站 熄 火" if x==Sheet.ISLAND_01 else "严 禁 烟 火",.207).rotation.y=PI
+				Print.mount(root,Vector3(0,-.754,.064),Vector2(1.47,.383),Print.LANE,Print.CARDS+code)
+				Print.mount(root,Vector3(0,-.754,-.064),Vector2(1.47,.383),Print.LANE,Print.STOP+code,PI)
 	# The back of the service kiosks faces approaching drivers.
 	for x in [Sheet.ISLAND_01,Sheet.ISLAND_02]:
 		var placard=mount(self,Vector3(x,1.466,26.548))
 		plate(placard,Vector3.ZERO,Vector3(1.174,.812,.042),Livery.OXIDE)
-		plate(placard,Vector3(0,-.096,.022),Vector3(1.115,.561,.013),PAPER)
-		print_on(placard,Vector3(0,.286,.022),"便   民   服   务",.131)
-		print_on(placard,Vector3(0,-.091,.034),"免费茶水\n↑ 等候处" if x==Sheet.ISLAND_01 else "补胎充气\n03  →",.202,Livery.OXIDE)
+		Print.mount(placard,Vector3(0,0,.025),Vector2(1.15,.778),Print.BAYS,Print.TEA if x==Sheet.ISLAND_01 else Print.AIR)
 	# Projecting blade on the shop return, readable before turning the
 	# corner from the west gate. No free-standing obstruction in the walk.
 	var arm=mount(self,Vector3(-107.41,3.118,14.57))
 	var blade=Fittings.new(); blade.blade(); blade.attach(arm,"ServiceBlade")
-	print_on(arm,Vector3(0,.032,-.061),"社区领取  →",.249).rotation.y=PI
-	print_on(arm,Vector3(0,.032,.061),"←  社区领取",.249)
+	Print.mount(arm,Vector3(0,.032,-.061),Vector2(1.741,.531),Print.LANE,Print.RIGHT,PI)
+	Print.mount(arm,Vector3(0,.032,.061),Vector2(1.741,.531),Print.LANE,Print.LEFT)
 	var parking=mount(self,Sheet.PARK+Vector3(0,.01,0),PI)
-	var stencil=print_on(parking,Vector3.ZERO,"P    巡线",.74,Color("d8d8bf"))
+	var stencil=Print.mount(parking,Vector3.ZERO,Vector2(2.46,.74),Print.LED,Print.PARK,0.,0.,22.)
 	stencil.rotation.x=-PI*.5
-	stencil.visibility_range_end=22.
 	var rule=mount(self,Vector3(gate.x-Sheet.RAIL-.074,.765,gate.z-1.235),-PI*.5)
 	plate(rule,Vector3.ZERO,Vector3(1.46,.386,.045),Livery.OXIDE)
-	print_on(rule,Vector3(0,0,.027),"车辆架起   严禁钻入",.133)
+	Print.mount(rule,Vector3(0,0,.027),Vector2(1.443,.376),Print.LANE,Print.JACK)
 	var exit=mount(self,Vector3(gate.x-.78,.776,Sheet.REAR+.084))
 	plate(exit,Vector3.ZERO,Vector3(1.452,.382,.041),Livery.PLATE)
-	print_on(exit,Vector3(0,0,.025),"人员出口   →",.177)
+	Print.mount(exit,Vector3(0,0,.025),Vector2(1.435,.37),Print.LANE,Print.EXIT)
