@@ -201,7 +201,7 @@ func mount(w):
 	for i in LANES.size(): caravan(line,fleet,body,tyre,glass,i)
 	procession=Procession.new()
 	highway.add_child(procession)
-	procession.prepare(traffic[0].above)
+	procession.prepare(traffic[0].above,ash)
 	chorus=Echoes.new()
 	add_child(chorus)
 	chorus.prepare(w.c)
@@ -299,8 +299,8 @@ func sample(w,_state: Dictionary,_dt: float):
 	# copies out of the fog, without restarting the shared clock or sound.
 	var arrival=smoothstep(0.,.27,now-first_sight) if visible_car else 0.
 	procession.visible=visible_car
-	procession.spread(t,arrival)
 	var pressure=smoothstep(.02,7.8,t)*(1.-smoothstep(8.64,9.97,t))
+	procession.spread(t,arrival,Vector2(now,pressure))
 	var crest=Procession.front(t) if t>=0. else -1.
 	var echo=Procession.front(t-.68) if t>=.68 else -1.
 	var tail=Procession.front(t-2.17) if t>=2.17 else -1.

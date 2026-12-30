@@ -43,7 +43,7 @@ static func altitude(r: float) -> float:
 
 # The 24 rings have fixed physical radii. Budget the pair of images
 # together: 44 foreground, 288 intermediate, 4464 distant silhouettes.
-func prepare(saloon: Node3D):
+func prepare(saloon: Node3D,ash: Texture2D):
 	skin.shader=Film
 	var grade=Vector3(global_position.x,PROFILE.x,PROFILE.y)
 	skin.set_shader_parameter("grade",grade)
@@ -58,7 +58,11 @@ func prepare(saloon: Node3D):
 		proxy_skin.set_shader_parameter("grade",grade)
 		proxy_skin.set_shader_parameter("factory",true)
 		proxy_skin.set_shader_parameter("car_atlas",distant.get_active_material(0).get_shader_parameter("atlas"))
-		proxy_skin.set_shader_parameter("fit",saloon.transform*distant.transform)
+		var fit=saloon.transform*distant.transform
+		proxy_skin.set_shader_parameter("fit",fit)
+		proxy_skin.set_shader_parameter("fit_normal",fit.basis.inverse().transposed())
+		proxy_skin.set_shader_parameter("ash",ash)
+		proxy_skin.set_shader_parameter("bay",Vector4(global_position.x,global_position.y,global_position.z,HEIGHT))
 		# Diligence has symmetric axles. Retain the original mesh and
 		# its atlas; only this batch retires the baked-in proxy tyres.
 		proxy_skin.set_shader_parameter("axle",saloon.get_node("FL").position.abs())
@@ -116,12 +120,13 @@ func batch(first: int,last: int,mesh: Mesh,key: String,coat: ShaderMaterial):
 	add_child(fleet)
 	blocks.append({"field":field,"first":first,"ends":ends})
 
-func spread(t: float,arrival_weight: float):
+func spread(t: float,arrival_weight: float,storm: Vector2):
 	skin.set_shader_parameter("elapsed",t)
 	skin.set_shader_parameter("presence",arrival_weight)
 	if proxy_skin:
 		proxy_skin.set_shader_parameter("elapsed",t)
 		proxy_skin.set_shader_parameter("presence",arrival_weight)
+		proxy_skin.set_shader_parameter("storm",storm)
 	var reach=0
 	while reach<RINGS and t>=DURATION*pow((reach+1.)/RINGS,.78)-.16: reach+=1
 	if reach==revealed: return
