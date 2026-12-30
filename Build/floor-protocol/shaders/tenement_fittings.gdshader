@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode specular_disabled;
 
+#include "res://shaders/veranda_weave.gdshaderinc"
+
 uniform sampler2D zinc : source_color, repeat_enable, filter_linear_mipmap;
 varying float part;
 varying vec2 surface;
@@ -42,6 +44,8 @@ float strip(float distance_m,float radius,float px) {
 }
 
 void fragment() {
+	vec2 face_dx=dFdx(panel);
+	vec2 face_dy=dFdy(panel);
 	vec2 px=max(fwidth(panel)*.55,vec2(.001));
 	vec2 dx=dFdx(surface);
 	vec2 dy=dFdy(surface);
@@ -55,18 +59,10 @@ void fragment() {
 	}
 	vec3 paint=enamel*wear*exposure;
 	if(part==3. && casing>.5) {
-		// Compressor fan, stamped grille, service lid and enamel badge.
-		vec2 point=(panel+vec2(.095,0.))*vec2(1.66,1.);
-		float r=length(point);
-		float rim=1.-smoothstep(.35,.397,r);
-		float grille=.74-.37*smoothstep(.28,.358,r)-.31*(1.-smoothstep(.036,.089,r));
-		float slots=sin(panel.y*121.)*(1.-smoothstep(.006,.022,px.y));
-		float ring=strip(r-.326,.012,max(px.x*1.66,px.y));
-		float seam=strip(panel.x-.21,.008,px.x);
-		paint*=1.-rim*(grille+.138*slots)-seam*.54;
-		paint+=enamel*ring*.24;
-		float label=1.-smoothstep(.08,.11,max(abs(panel.x-.35),abs(panel.y-.26)*2.6));
-		paint=mix(paint,vec3(.057,.162,.204),label*detail);
+		// The aluminium fan and pressed motor cover use A01's weathered die.
+		vec2 uv=vec2(.5+panel.x,.5-panel.y);
+		vec3 fan=sample_piece(vec2(1.,0.),uv,face_dx,face_dy);
+		paint=fan*exposure*mix(vec3(.671),enamel,.714)*1.57;
 	} else if(part==2. && casing>.5) {
 		// Four folded panels over an opaque parapet. No alpha grille or
 		// actual bars at sub-pixel spacing.
@@ -78,7 +74,9 @@ void fragment() {
 	} else if(part==1. && casing>.5) {
 		float hem=strip(panel.y+.405,.024,px.y);
 		float cloth=.94+.14*sin(panel.x*28.+panel.y*1.6)+.08*cos(panel.x*48.);
-		paint*=mix(1.,mix(cloth,.57,hem),detail);
+		vec2 uv=vec2(.5+panel.x,.5-panel.y);
+		vec3 quilt=sample_piece(vec2(0.,1.),uv,face_dx,face_dy);
+		paint=(enamel.r>enamel.b ? quilt : quilt.bgr)*exposure*mix(1.,mix(cloth,.57,hem),detail);
 	}
 	ALBEDO=paint;
 	ROUGHNESS=.74;

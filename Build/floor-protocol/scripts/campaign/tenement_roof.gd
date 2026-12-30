@@ -6,6 +6,8 @@ const WALL=preload("res://shaders/tenement.gdshader")
 const IRON=preload("res://shaders/tenement_fittings.gdshader")
 const PLASTER=preload("res://assets/fieldwork/rain_limewash.png")
 const TIN=preload("res://assets/fieldwork/old_zinc.png")
+const Courts=preload("res://scripts/campaign/walkup_shell.gd")
+const WEAVE=preload("res://assets/fieldwork/veranda_weave.png")
 const PAINT=["c3bc9e","aeaa99","949993","c8bfaa","c1b496","babcb3"]
 const SKIRT=["6b7871","885746","596d75","777260","6b463a","465d64"]
 const SILL=Color("a29b88")
@@ -25,6 +27,7 @@ func _init():
 	var enamel=ShaderMaterial.new()
 	enamel.shader=IRON
 	enamel.set_shader_parameter("zinc",TIN)
+	enamel.set_shader_parameter("weave",WEAVE)
 	kit=BoxMesh.new()
 	kit.material=enamel
 
@@ -44,6 +47,8 @@ func fit(facade: MeshInstance3D,number: int):
 	var kind=str(facade.name)
 	var profile=1 if "brick" in kind else (2 if "vertical_stripes" in kind else 0)
 	coat.set_shader_parameter("frontage",profile)
+	coat.set_shader_parameter("residents",Courts.BRICK if profile==1 else Courts.TILE)
+	coat.set_shader_parameter("weave",WEAVE)
 	if profile==1:
 		coat.set_shader_parameter("clay",load("res://assets/cast_detail/registry/clay.res"))
 		coat.set_shader_parameter("pointing",load("res://assets/cast_detail/registry/mortar.res"))
@@ -115,6 +120,12 @@ func run(start: Vector3,width: float,outside: Vector3,first: float,step_m: float
 	box(pipe+Vector3.UP*3.78,front*.28+along*.3+Vector3.UP*.42,STEEL)
 	var bay=first
 	while bay<width:
+		# Continuous stacks, not a scatter of unrelated boxes. On square
+		# plans they flank the entrance. Leave both short L returns intact,
+		# including the reserved listening window at (16.5,10.38,-9).
+		var slot=roundi((bay-first)/step_m)
+		var choice=seed_value+roundi(outside.x+2.*outside.z)
+		var gallery=(step_m==6. and width>=18. and slot%3==posmod(choice,3)) or (step_m==3. and slot==1+2*posmod(choice,2))
 		for floor_no in range(1,roundi((top-1.)*.25)):
 			var pos=start+along*bay+Vector3.UP*(floor_no*4.+1.27)
 			box(pos+outside*.108,along*(2.28 if step_m==6. else 1.96)+front*.41+Vector3.UP*.14,SILL)
@@ -123,6 +134,9 @@ func run(start: Vector3,width: float,outside: Vector3,first: float,step_m: float
 			if step_m==6. and absf(pos.x-9.)<1.6 and absf(pos.z)<1.6: continue
 			var key=pos.x*9.1+pos.z*5.2+seed_value*18.13+floor_no*7.
 			var r=posmod(int(round(key)),17)
+			if gallery:
+				laundry(pos,along,outside,r,floor_no)
+				continue
 			if r<6:
 				var duct=pos+outside*.29+Vector3.DOWN*.48+along*(.28 if r<3 else -.25)
 				box(duct,along*1.02+front*.60+Vector3.UP*.61,IVORY if r%2 else SILL,3)
@@ -145,6 +159,36 @@ func run(start: Vector3,width: float,outside: Vector3,first: float,step_m: float
 		bay+=step_m
 	against=Vector3.ZERO
 	plane=0.
+
+func laundry(pos: Vector3,along: Vector3,outside: Vector3,r: int,level: int):
+	var depth=outside.abs()
+	var floor_at=pos-Vector3.UP*1.184
+	var slab=floor_at+outside*.489
+	var bow=slab+outside*.414
+	var steel=IVORY if r>7 else STEEL
+	box(slab,along*2.663+depth*1.034+Vector3.UP*.171,SILL)
+	box(bow+Vector3.UP*.531,along*2.571+depth*.144+Vector3.UP*.918,SLATE if r%3 else RUST,2)
+	box(bow+Vector3.UP*1.021,along*2.594+depth*.18+Vector3.UP*.083,IVORY)
+	for s in [-1.,1.]:
+		var post=along*1.228*s
+		box(slab+post+Vector3.UP*.557,along*.119+depth*.954+Vector3.UP*.966,SILL)
+		box(bow+post+Vector3.UP*2.246,along*.072+depth*.076+Vector3.UP*2.393,steel)
+	box(bow+Vector3.UP*3.418,along*2.598+depth*.135+Vector3.UP*.121,steel)
+	if r>=5:
+		# Slender aluminium tracks. Don't put an opaque card across the
+		# animated glass or duplicate its light on the projected frame.
+		box(bow+Vector3.UP*2.873,along*2.469+depth*.049+Vector3.UP*.055,steel)
+		for s in [-1.,1.]:
+			box(bow+along*.593*s+Vector3.UP*2.215,along*.041+depth*.051+Vector3.UP*2.332,steel)
+	if r in [0,3,6,10,16]:
+		var x=.456 if (level+seed_value)%2==0 else -.456
+		var quilt=Color("ab7254") if r==3 or r==10 else Color("93a7ac")
+		var at=bow+along*x+outside*.162
+		box(at+Vector3.UP*.781,along*1.119+depth*.048+Vector3.UP*.992,quilt,1)
+		box(at+Vector3.UP*1.259,along*1.119+depth*.219+Vector3.UP*.071,quilt)
+		box(bow+Vector3.UP*1.245+outside*.108,along*2.457+depth*.043+Vector3.UP*.046,IVORY)
+		for s in [-1.,1.]:
+			box(bow+along*1.205*s+outside*.066+Vector3.UP*1.245,along*.071+depth*.172+Vector3.UP*.054,steel)
 
 func roof(height: float,elbow: bool):
 	var origin=Vector3(13. if elbow else 6.,height,-5. if elbow and seed_value%2==0 else 5.+seed_value%5)

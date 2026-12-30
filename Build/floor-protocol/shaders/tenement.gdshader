@@ -4,6 +4,7 @@ render_mode specular_schlick_ggx;
 // All 18 sealed blocks keep their source entrance, warm render or brick,
 // and the same bay coordinates as their lit rooms and physical fittings.
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D residents : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D lime : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D clay : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D pointing : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -19,6 +20,7 @@ varying vec3 bearing;
 varying vec3 eye;
 
 #include "res://shaders/tenement_bay.gdshaderinc"
+#include "res://shaders/veranda_weave.gdshaderinc"
 
 void vertex() {
 	here=VERTEX;
@@ -28,6 +30,34 @@ void vertex() {
 
 float line_at(float d, float half_width, float pixel) {
 	return (1.-smoothstep(half_width-pixel,half_width+pixel,abs(d)))*min(1.,1.26*half_width/pixel);
+}
+
+vec3 fittings(vec2 cell,vec2 at,vec2 dx,vec2 dy) {
+	vec2 guard=clamp((abs(dx)+abs(dy))*.73,vec2(.012),vec2(.18));
+	vec2 uv=.25*(cell+clamp(at,guard,1.-guard));
+	vec3 sample_rgb=textureGrad(residents,uv,dx*.25,dy*.25).rgb;
+	return OUTPUT_IS_SRGB ? sample_rgb*sample_rgb : sample_rgb;
+}
+
+// Register the two lights to the real steel mullion (+420 mm) and
+// transom (+480 mm). Keep the parallax layer behind the photographed sash.
+vec3 household_window(vec2 pane,vec2 half_glass,vec2 dx,vec2 dy,vec3 seed) {
+	float pick=floor(seed.z*8.);
+	vec2 cell=vec2(mod(pick,4.),floor(pick*.25));
+	float rise=pick<4. ? .735 : .678;
+	float x=pane.x-.42;
+	float y=.48-pane.y;
+	vec2 pitch=vec2(.325/(half_glass.x+(x<0. ? .42 : -.42)),y<0. ? .31 : (rise-.326)/1.42);
+	vec2 uv=vec2(.5,.326)+vec2(x,y)*pitch;
+	return fittings(cell,uv,dx*pitch,dy*pitch);
+}
+
+bool loggia(vec2 centre,bool side) {
+	float choice=block+round(bearing.x+2.*bearing.z);
+	if (!elbow) return side && abs(centre.y-(5.5+6.*mod(choice,2.)))<.1;
+	if ((side && abs(centre.x-9.)<.2) || (!side && bearing.z<0.)) return false;
+	float bay=side ? centre.y-(bearing.x>0. ? -7.5 : 4.5) : centre.x-1.5;
+	return mod(round(bay/6.),3.)==mod(choice,3.);
 }
 
 // The recessed doors are on the west elevation, not at each end of a
@@ -52,6 +82,7 @@ vec3 entry(vec3 original,vec2 local,vec2 px,float half_w,float grain) {
 float contact_at(vec2 pane,vec2 px,bool side) {
 	vec2 centre=here.xz-(side ? vec2(0.,pane.x) : vec2(pane.x,0.));
 	if(elbow && abs(centre.x-9.)<1.6 && abs(centre.y)<1.6) return 0.;
+	if(loggia(centre,side)) return .36*fill(pane+vec2(0.,.613),vec2(1.324,1.805),px+.216);
 	float key=dot(centre,vec2(9.1,5.2))+block*18.13+floor(here.y*.25)*7.;
 	float r=mod(floor(key+.5),17.);
 	if(r<6.) {
@@ -115,6 +146,10 @@ void fragment() {
 	float splash=1.-smoothstep(.082,.62,here.y+.79*washout+runoff);
 	float crown=1.-smoothstep(.222,.436,top);
 	vec3 paint=wall_tint;
+	if(frontage!=1 && facing && detail>0.) {
+		float slips=max(lower,max(pier,jacket));
+		if(slips>0.) paint*=mix(vec3(1.),fired_clay(wall,dx,dy)*vec3(1.825,1.96,2.18),slips*detail*.88);
+	}
 	if(frontage==1) {
 		vec3 brick=vec3(.286,.139,.085);
 		if(detail>0.) {
@@ -158,8 +193,28 @@ void fragment() {
 	if(!facing || door) {
 		vec3 original=textureGrad(atlas,UV,ux,uy).rgb;
 		if(OUTPUT_IS_SRGB) original*=original;
+		if(door && bearing.x<-.7 && here.x>.071) {
+			// The recessed leaf takes the enamel grille; retain the lintel,
+			// real depth and returns cut into each of the original meshes.
+			vec2 rate=vec2(.291/door_w,-.328);
+			vec2 at=vec2(.5,.949)+vec2(door_x,here.y)*rate;
+			original=mix(original,fittings(vec2(2.,3.),at,dx*rate,dy*rate),.92);
+		}
 		paint=door ? entry(original,vec2(door_x,here.y),px,door_w,washout+runoff) : original*.76;
 		paint*=1.-.18*water;
+	} else if(end_wall && !window && here.y>4. && top>.95) {
+		// Small frosted bathroom vents and a continuous soil pipe at each
+		// gable end. Keep the pavement and T18's actual service boxes clear.
+		float offset=span<8.5 ? span-1.24 : 15.98-span;
+		vec2 uv=vec2(.682-offset/3.73,1.-h*.25);
+		vec2 rate=vec2(1./3.73,.25);
+		float pipe=1.-smoothstep(.048,.076,abs(uv.x-.682));
+		float vent=fill(uv-vec2(.394,.281),vec2(.214,.207),px*rate+.019);
+		float shape=max(pipe,vent);
+		if(shape>.001) {
+			vec3 trim_vent=fittings(vec2(1.,3.),uv,dx*rate,dy*rate);
+			paint=mix(paint,trim_vent*(1.-.209*water),shape);
+		}
 	} else if(window && top>.94) {
 		// Shaded lintel, angled plaster cheek, steel bead. The actual sill
 		// disappears into this projection when the viewer crosses the street.
@@ -184,6 +239,7 @@ void fragment() {
 			vec3 tint=mix(vec3(.028,.047,.059),vec3(.096,.155,.197),sky);
 			vec3 room=tint*(.661+.641*seed.x);
 			if(detail>0.) {
+				bool reserved=block==8. && bearing.z<-.7 && here.z< -8. && abs(here.x-16.5)<1.4 && abs(here.y-10.38)<1.2;
 				vec2 ray=room_ray(gaze,bearing,detail);
 				vec2 inside=pane-ray*.165;
 				float blind=drape(inside,seed);
@@ -191,6 +247,10 @@ void fragment() {
 				vec3 drapes=cloth*pleat_at(inside,px);
 				float open=fill(pane-ray*.089,half_glass,px);
 				vec3 chamber=mix(room*.66,drapes,blind*.74)*(.58+.42*smoothstep(-.97,.88,pane.y));
+				if(!reserved) {
+					vec3 lived=household_window(pane,half_glass,dx,dy,seed);
+					chamber=mix(chamber,lived,.793-.197*blind);
+				}
 				chamber=mix(vec3(.098,.103,.093),chamber,open);
 				vec3 reflection=tint*(1.02+.67*sky+.21*wetness);
 				chamber=mix(chamber,reflection,.167+.5*reflectance*reflectance);

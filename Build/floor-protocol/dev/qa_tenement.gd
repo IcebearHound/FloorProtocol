@@ -66,18 +66,24 @@ func run():
 		check(s.get_shader_parameter("elbow")==SHAPES[i].begins_with("flat_Lshape"),"use own floor plan "+SHAPES[i])
 		var profile=1 if "brick" in SHAPES[i] else (2 if "vertical_stripes" in SHAPES[i] else 0)
 		check(s.get_shader_parameter("frontage")==profile and (profile!=1 or (s.get_shader_parameter("clay") and s.get_shader_parameter("pointing"))),"distinct finish "+SHAPES[i])
+		check(s.get_shader_parameter("residents")== (Roof.Courts.BRICK if profile==1 else Roof.Courts.TILE)
+			and s.get_shader_parameter("weave")==Roof.WEAVE and kit.multimesh.mesh.material.get_shader_parameter("weave")==Roof.WEAVE,
+			"unit entrances, occupied glazing, appliances and washing use the same district sheets "+SHAPES[i])
 		var aligned=kit.multimesh.instance_count>40
+		var stacks=0
 		var retracting=0
 		var fixed=0
 		for part in kit.multimesh.instance_count:
 			var xf=kit.multimesh.get_instance_transform(part)
 			var anchor=kit.multimesh.get_instance_custom_data(part)
+			if is_equal_approx(xf.basis.y.y,.918) and is_equal_approx(anchor.r,.5): stacks+=1
 			if absf(anchor.g-.5)+absf(anchor.b-.5)>.2:
 				retracting+=1
 				if anchor.a<0. or anchor.a>1.: aligned=false
 			else: fixed+=1
 			if xf.origin.y-xf.basis.y.y*.5<3.45: aligned=false
 		check(fixed>=8 and retracting>20 and kit.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"persistent roof, retractable fittings "+SHAPES[i])
+		check(stacks>=6,"continuous upper-storey loggias "+SHAPES[i])
 		roof.fit(facade,18 if i==2 else i+8)
 		check(aligned and kit==facade.get_node("RainGoods") and s==facade.material_override and facade.find_children("*","MultiMeshInstance3D",false,false).size()==1,"one batch above the street "+SHAPES[i])
 	var service=row[2].get_node("Discharge")
