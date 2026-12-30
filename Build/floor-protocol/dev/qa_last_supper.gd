@@ -29,6 +29,7 @@ var echo=false
 var taps={}
 var phone_taken=false
 var wrist_at_cradle=false
+var dusk_pass
 
 func snap(tag: String):
 	if shots.has(tag): return
@@ -135,6 +136,7 @@ func hunger() -> float:
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	job=task_id
+	var before=game.render_quality_ticket
 	if task_id=="pack":
 		if not check(meal.fittings.box.is_visible_in_tree(),"real box on serving counter before pickup"): return false
 		stock=int(c.model.data.supplies.get("pizza",0))
@@ -168,6 +170,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				key(KEY_F); key(KEY_F,false); await step(8)
 				check(not meal.can_raise(p.peer_id) and p.flashlight==torch and not p.lamp.visible and p.inventory.equipped==in_hand and not "举杯" in c.handbook.quickbar.text,"F lifts a single drink and retires the cue")
 		"share":
+			if c.map.get_meta("layout_revision","")==c.Layout.REVISION:
+				dusk_pass=game.render_quality_ticket
+				check(dusk_pass!=null and dusk_pass!=before,"the dusk change schedules a fresh sampler pass on the live street")
+				var world=c.map.get_node("Atmosphere/WorldEnvironment")
+				check(world.environment==c.environment and p.camera.environment==c.environment and c.neighborhood_environment.last_night==c.home_lighting.dial.night_now(c.public),"the street and the player see the story clock immediately")
 			await step(12)
 			check(c.Household.evening(c.public) and c.State.FiveDay.minute(c.public)==1138,"the cut to evening occurs when standing up, not during the crossing")
 			snap("stood")
@@ -197,6 +204,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(wrist_at_cradle and phone_taken,"shopkeeper lifts the receiver to his ear and ringing stops: "+str(meal.fittings.receiver.wrist_error))
 			check(heard.size()==3,"service bell, cardboard and ringing phone play from the counter: "+str(heard.keys()))
 		"window":
+			if dusk_pass:
+				var report=dusk_pass.report
+				var batches=report.get("slices",[]).size()
+				print("SUPPER_DUSK batches=",batches," peak_us=",report.get("callback_max_usec")," visited=",report.get("visited")," materials=",report.get("materials"))
+				check(dusk_pass.done and report.get("status")=="completed" and batches>1 and report.materials>0 and report.retained_nodes==0 and report.retained_materials==0,"the whole street was sampled across frames and released before control returned")
 			check(seen_runner and lineup.size()>=4 and shots.has("pavement") and shots.has("gate"),"distinct moving residents at the glass, tracking shot and the converging crowd")
 			check(full_cast and not is_instance_valid(meal.cinema.arrivals),"run-only manual doubles mounted for the cut and released on handoff")
 			check(peak_extras.min()>=10 and sprints.size()>=2,"crowds fill all three angles; residents visibly sprint across the shop: "+str(peak_extras)+" / "+str(sprints.keys()))

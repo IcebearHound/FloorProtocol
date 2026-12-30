@@ -2662,6 +2662,12 @@ func update_stage(force: bool=false):
 	var signature=[map.get_instance_id(),public.stage,public.day,Household.evening(public)]
 	if stage_trace: stage_trace.mark("map_and_spawn")
 	if environment_signature!=signature:
+		# Only the light changed on this live street. The v6 street and
+		# player share the environment updated below. Map loads, stage
+		# transitions and explicit refreshes keep their original barriers.
+		var light_change=(active and not force and kind=="home" and map.is_inside_tree()
+			and map.get_meta("layout_revision","")==Layout.REVISION
+			and environment_signature.slice(0,3)==signature.slice(0,3))
 		environment_signature=signature
 		update_environment(); district_view.update(self); neighborhood_environment.update(self)
 		game.RenderQuality.environment(environment,game.graphics_quality,game.graphics_detail)
@@ -2670,6 +2676,10 @@ func update_stage(force: bool=false):
 		var loader=game.campaign_loading
 		if loader.activating_prepared and loader.background_paused and map.get_meta("startup_warmed",false):
 			map.set_meta("entry_samplers_pending",true)
+		elif light_change and not loader.busy and (game.render_quality_ticket==null or game.render_quality_ticket.done):
+			# Revisit newly mounted materials and secondary cameras without
+			# blocking input for a full city walk. A settings edit cancels it.
+			game.render_quality_ticket=game.DeferredQuality.scene_deferred(map,game.graphics_quality,1200,game.graphics_detail)
 		else:
 			game.RenderQuality.scene(map,game.graphics_quality,game.graphics_detail)
 	refresh_shop_shift()
