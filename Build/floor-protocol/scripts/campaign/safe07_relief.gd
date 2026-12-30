@@ -9,7 +9,7 @@ const REACH=2.09
 const PITCH=.379
 const TAP="bleed_"
 const ORDINAL=["Ⅰ","Ⅱ","Ⅲ"]
-const COLD=Color("527294")
+const Water=preload("res://scripts/campaign/safe07_water.gd")
 const LIGHT=Color("fff1d1")
 const CLEAR=Color("86c3ff")
 const HOT=Color("ff5626")
@@ -28,6 +28,11 @@ static func inside(b: Dictionary,pos: Vector3) -> bool:
 	return engaged(b) and L.flight(Vector2(pos.x,pos.z)).get("tag",-1)==b.water.leg
 
 func mount(map: Node3D,world):
+	var fill=Water.lens(Water.COLUMN)
+	var air=Water.lens(Water.BUBBLE)
+	var sphere=Water.drop()
+	var column=CylinderMesh.new()
+	column.height=1.; column.top_radius=.051; column.bottom_radius=.051; column.radial_segments=32
 	for i in 2:
 		var run=L.RETURNS[0] if i==0 else L.STRAIGHTS[0]
 		var at=L.corner(run,L.DEPTH-.093,-L.HALF,0.) if i==0 else L.corner(run,run.first+L.RUN+run.mid*.5,-L.HALF,-run.span+.093)
@@ -50,33 +55,30 @@ func mount(map: Node3D,world):
 			world.targets[key]["reach"]=REACH
 			world.targets[key]["front"]=panel.basis.z
 			var wheel=world.checkpoint.stock.piece("check_handwheel",panel,anchor)
-			var gauge=plunger(panel,Vector3(anchor.x,1.206,.221),COLD)
+			var gauge=glass(panel,Vector3(anchor.x,1.206,.221),column,fill)
 			var dot=flag(panel,Vector3(anchor.x,1.82,.203),Vector3(.123,.049,.018),LIGHT)
 			var bubbles=[]
 			for n in 3:
-				bubbles.append(flag(panel,Vector3(anchor.x,1.232,.278),Vector3(.079,.019,.017),LIGHT))
+				var bubble=glass(panel,Vector3(anchor.x,1.232,.25),sphere,air)
+				bubble.hide()
+				bubbles.append(bubble)
 			valves.append({"key":key,"gauge":gauge,"wheel":wheel,"fish":bubbles,"led":dot})
 		banks.append({"sheet":panel,"valves":valves,"light":lamp})
 
-static func glass(parent: Node3D,at: Vector3,mesh: Mesh,tint: Color) -> MeshInstance3D:
+static func glass(parent: Node3D,at: Vector3,mesh: Mesh,mat: Material) -> MeshInstance3D:
 	var part=MeshInstance3D.new()
-	var mat=StandardMaterial3D.new()
-	mat.albedo_color=tint; mat.roughness=.21
-	mat.emission_enabled=true; mat.emission=tint
 	part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	part.mesh=mesh; part.material_override=mat; part.position=at
 	part.visibility_range_end=12.
 	parent.add_child(part)
 	return part
 
-static func plunger(parent: Node3D,at: Vector3,tint: Color) -> MeshInstance3D:
-	var column=CylinderMesh.new()
-	column.height=1.; column.top_radius=.051; column.bottom_radius=.051; column.radial_segments=16
-	return glass(parent,at,column,tint)
-
 static func flag(parent: Node3D,at: Vector3,dims: Vector3,tint: Color) -> MeshInstance3D:
 	var shape=BoxMesh.new(); shape.size=dims
-	return glass(parent,at,shape,tint)
+	var mat=StandardMaterial3D.new()
+	mat.albedo_color=tint; mat.roughness=.21
+	mat.emission_enabled=true; mat.emission=tint
+	return glass(parent,at,shape,mat)
 
 func hold(game,p,key: String,delta: float) -> bool:
 	if not indices.has(key): return false
@@ -143,7 +145,6 @@ func display(game):
 			branch.gauge.visible=len>.004
 			branch.gauge.scale.y=maxf(.001,len)
 			branch.gauge.position.y=1.206+.5*len
-			branch.gauge.material_override.emission_energy_multiplier=.8 if reverse else .26
 			var cap=branch.led.material_override
 			cap.emission=HOT if active and recoil<.42 else CLEAR if shut or (in_use and not active) else LIGHT
 			cap.emission_energy_multiplier=.13 if not in_use else 1.56 if shut or not active or recoil<.42 else .73
@@ -159,8 +160,11 @@ func display(game):
 				var glint=branch.fish[j]
 				glint.visible=reverse
 				if reverse:
-					glint.position.y=1.237+.347*fposmod(.918*t+j/3.,1.)
-					glint.material_override.emission_energy_multiplier=2.11
+					var rise=fposmod(t*(.77+.102*j)+j*.34,1.)
+					var width=(.014+.004*j)*(.76+.24*smoothstep(.0,.39,rise))
+					glint.position.x=branch.gauge.position.x+.013*sin(j*4.7+rise*8.6)
+					glint.position.y=1.222+(len-.032)*rise
+					glint.scale=Vector3(width*1.16,width*(.88+.13*sin(rise*19.)),width)
 			var status="按住 E 转动" if active else "已复位" if in_use else "保压"
 			game.world.targets[branch.key].title="回水阀 "+ORDINAL[k]+" · "+status
 		if not in_use: continue

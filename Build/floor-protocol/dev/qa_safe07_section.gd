@@ -316,12 +316,36 @@ func continuations():
 		turn_cock(id,invalid)
 		q.check(w.has("recoil") and w.stage==0,"misreading springs back")
 		turn_cock(id,w.high)
+		d.folds.display(g,d)
+		var stream=flow.thread.multimesh
+		var peak=stream.get_instance_transform(0).origin
+		for j in stream.visible_instance_count:
+			var at_rest=stream.get_instance_transform(j).origin
+			if at_rest.y>peak.y: peak=at_rest
+		var held=stream.get_instance_transform(0)
+		s.elapsed+=.32
+		d.folds.display(g,d)
+		q.check(held.is_equal_approx(stream.get_instance_transform(0)) and flow.pan.scale==Vector3.ONE,"valve arrests the suspended water without resizing the tray")
 		var disk=s.duplicate(true)
 		Resume.resume(disk)
 		q.check(disk.imprints.water.stilled==w.touch and not w.has("restored"),"the held column stays in the air when resumed")
 		q.check(disk.imprints.water.stage==1 and not disk.imprints.has("seams"),"physical valve, not operator, persists")
 		turn_cock(id,w.empty)
-		s.elapsed+=1.5
+		s.elapsed+=.12
+		d.folds.display(g,d)
+		var expected=peak+Vector3.DOWN*4.905*.12*.12
+		var fell=false
+		for j in stream.visible_instance_count:
+			if stream.get_instance_transform(j).origin.distance_to(expected)<.001: fell=true
+		q.check(fell,"released water begins at the held position and accelerates down")
+		s.elapsed+=.573
+		d.folds.display(g,d)
+		var scattered=false
+		for j in stream.visible_instance_count:
+			var piece=stream.get_instance_transform(j)
+			if piece.origin.y>flow.route[0].y-flow.DRAIN.y and absf(piece.basis.y.normalized().y)<.96: scattered=true
+		q.check(scattered,"impact sends fragments outward above the floor")
+		s.elapsed+=.807
 		d.spans.release(g); d.spans.sync(g)
 		q.check(w.has("restored") and not d.caught(s,p),"manual release on the two working branches")
 		s.elapsed+=5.; q.face_at(at,at+way)

@@ -1,55 +1,88 @@
 shader_type spatial;
-render_mode blend_mix, cull_disabled, depth_draw_never, specular_schlick_ggx;
+render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, specular_schlick_ggx;
+#include "res://shaders/check_flow.gdshaderinc"
 
-// The room seen *in* the spill is the other floor of the observation
-// well. A reflected ray nudges the image as the witness changes sides.
+uniform sampler2D room : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D queue : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D beads : filter_linear_mipmap, repeat_enable;
-uniform bool overhead = true;
+uniform bool overhead = false;
+uniform bool tray = false;
 uniform float tide = 0.;
 uniform float clock = 0.;
 uniform float bleed = 0.;
-varying vec3 ray;
+uniform vec4 impacts[4];
+varying vec2 plane;
 
-void vertex(){
-	ray = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz - CAMERA_POSITION_WORLD;
+void vertex() {
+	plane = VERTEX.xz;
 }
 
-vec3 wave(vec2 q,float age) {
-	float len=length(q);
-	float dist=len-age*.578;
-	float w=exp(-26.*dist*dist)*(1.-smoothstep(.4,1.,age))*smoothstep(.0,.09,age);
-	return vec3(q/max(len,.004)*w*sin(63.*dist),w*(.49+.49*cos(63.*dist)));
+// Signed slope rather than a painted white ring. A dispersing wave train
+// bends the scene in opposite directions at its crest and trough.
+vec2 ripple(vec2 delta, float age, float speed, float wavelength) {
+	float r = length(delta);
+	float x = (r - speed*age) / wavelength;
+	float window = exp(-.53*x*x) * smoothstep(.0,.042,age) * (1. - smoothstep(.14,.89,age));
+	return delta/max(r,.001) * (sin(x*5.6) + .44*sin(x*9.1)) * window;
 }
 
 void fragment() {
-	vec2 p=UV-.5;
-	vec2 map=p*vec2(1.,.81);
-	vec2 offset=vec2(clock*.014,-clock*.023);
-	float film=texture(beads,UV*1.26+offset).r;
-	vec2 film2=texture(beads,UV*3.76-offset*1.49).rg;
-	float boundary=length(map)+.018*sin(28.*p.x-7.*p.y)+.021*cos(19.*p.y-8.*p.x)
-		+.134*(film-.5)+.048*(film2.r-.52);
-	float a=tide*.418-boundary;
-	if (a<-.01) discard;
-	vec3 rings=wave(map-vec2(-.164,.087),fract(clock*.65+.71))
-		+wave(map-vec2(.148,-.108),fract(clock*.786+.29))
-		+wave(map-vec2(-.081,-.119),fract(clock*.517))
-		+wave(map-vec2(.191,.063),fract(clock*.927));
-	rings+=wave(map,clamp(bleed*.59,0.,1.))*2.;
-	vec2 distort=.0165*rings.xy+.014*(film2-.5);
-	vec2 lens=.5+map*1.22+distort+.086*normalize(ray).xz;
-	vec3 reflection=texture(queue,lens).rgb;
-	float rim=1.-smoothstep(.002,.015,abs(a));
-	float fr=pow(1.-abs(normalize(ray).y),3.);
-	vec3 tint = overhead ? vec3(.078,.118,.172) : vec3(.049,.041,.038);
-	vec3 image = overhead ? reflection*vec3(.39,.578,.873) : tint;
-	ALBEDO = tint*.5+image*.19;
-	EMISSION=image*(.67+.38*fr)+vec3(.34,.53,.753)*(.163*rim+.194*rings.z+.14*fr);
-	if (!FRONT_FACING) NORMAL=-NORMAL;
-	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(distort.x,0.,distort.y)*7.);
-	ROUGHNESS=.107+film*.137;
-	SPECULAR=.95;
-	METALLIC=.287;
-	ALPHA=smoothstep(-.009,.006,a)*smoothstep(.005,.21,tide)*(overhead ? .92 : .69);
+	float wet = 1.;
+	float light = 0.;
+	vec2 slope = vec2(0.);
+	if (tray) {
+		// A fixed contact line below the bars. Only the normals move.
+		slope = .15*ripple(plane,clock,.337,.034);
+	} else {
+		// The damp boundary is tied to the concrete, not to the ripples.
+		float pores = texture(beads,UV*1.26).r;
+		float grain = texture(beads,UV*3.76).r;
+		float edge = length(plane) + .08*sin(5.*plane.x-1.7*plane.y)
+			+ .096*cos(4.*plane.y+1.6*plane.x) + .57*(pores-.5) + .19*(grain-.52);
+		float depth = tide*2.29 - edge;
+		if (depth < -.018 || tide < .002) { discard; }
+		wet = smoothstep(-.018,.04,depth)*smoothstep(.002,.19,tide);
+		light = .16 * (1.-smoothstep(.006,.037,abs(depth)));
+		for (int i=0; i<4; i++) {
+			vec4 emitter = impacts[i];
+			float cycle = fract((clock-bleed)*emitter.w + emitter.z);
+			float age = cycle/emitter.w + bleed;
+			slope += ripple(plane-emitter.xy,age,.72,.097)*.083;
+			if (!overhead && bleed > 0.) {
+				vec2 state = rising_water(cycle,emitter.w);
+				float v = residual_speed(state.y);
+				float contact = (v + sqrt(v*v + 19.62*(state.x-.024))) / 9.81;
+				slope += ripple(plane-emitter.xy,bleed-contact,.83,.112)*.14;
+			}
+		}
+		slope += ripple(plane,bleed*.49,1.98,.19)*.134;
+		slope += .012*vec2(sin(dot(plane,vec2(16.,5.))+clock*2.1),
+			cos(dot(plane,vec2(7.,-29.))-clock*2.7));
+	}
+	vec3 up = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 bend = mat3(MODELVIEW_MATRIX)*vec3(slope.x,0.,slope.y);
+	NORMAL = normalize(up + bend);
+	vec3 world_view = mat3(INV_VIEW_MATRIX)*VIEW;
+	vec3 ray = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+	float grazing = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
+	vec2 offset = vec2(bend.x,-bend.y)*(.003 + .021/max(1.,-VERTEX.z));
+	vec3 image = textureLod(room,SCREEN_UV + offset,0.).rgb;
+	// Grazing light picks up the long strip above the aisle, leaving
+	// the grit and the dark grating legible through the film.
+	float strip = exp(-94.*ray.x*ray.x)*smoothstep(.34,.85,ray.y);
+	vec3 sheen = vec3(.75,.88,1.) * (.23*strip + .06*grazing + light);
+	if (overhead) {
+		vec2 lens = vec2(.5) + vec2(plane.x,-plane.y)*.218 - .085*world_view.xz
+			+ vec2(slope.x,-slope.y)*.174;
+		vec3 chairs = texture(queue,lens).rgb*vec3(.34,.52,.81);
+		image = mix(image,chairs,.68+.27*grazing);
+	} else {
+		image *= vec3(.80,.87,.91);
+	}
+	ALBEDO = vec3(.003);
+	EMISSION = image + sheen;
+	ROUGHNESS = .085;
+	METALLIC = 0.;
+	SPECULAR = .25;
+	ALPHA = wet * (overhead ? .94 : .58+.34*grazing);
 }

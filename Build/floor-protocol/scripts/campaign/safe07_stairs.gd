@@ -203,12 +203,16 @@ func drain(pipe: Node3D,id: int):
 	# The same gauge tree is installed against the left wall of the
 	# turning stair and on the opposite side of the straight landing.
 	depth.risers[id]=pipe
-	var tray=pipe.transform*Vector3(-.115,.007,.353)
-	box(tray,Vector3(.547,.01,.296),ALLOY,BRUSH,pipe.basis)
-	box(tray+Vector3.UP*.006,Vector3(.502,.006,.25),INK,PAINT,pipe.basis)
+	# Bind the grate to the riser so it stays under the water on both
+	# the surveyed landing and its extended camera layer.
+	var shelf=new()
+	shelf.panes=panes
+	var tray=Vector3(-.115,.007,.353)
+	shelf.box(tray,Vector3(.547,.01,.296),ALLOY,BRUSH)
+	shelf.box(tray+Vector3.UP*.006,Vector3(.502,.006,.25),INK)
 	for i in 16:
-		var grate=tray+pipe.basis*Vector3((i-7.5)*.031,.011,.0)
-		box(grate,Vector3(.013,.009,.26),ALLOY,BRUSH,pipe.basis)
+		shelf.box(tray+Vector3((i-7.5)*.031,.011,.0),Vector3(.013,.009,.26),ALLOY,BRUSH)
+	shelf.mount(pipe,"DrainGrate",1,18.)
 
 func straight(r: Dictionary):
 	var span=r.span

@@ -2,6 +2,7 @@ extends RefCounted
 ## A bounded union of occupied neighbourhoods. Only remote, unoccupied
 ## pieces move. The client builds its own sightline; the host also keeps
 ## collision ahead of every accepted movement sample.
+const Water=preload("res://scripts/campaign/safe07_water.gd")
 const W=preload("res://scripts/campaign/safe07_walk.gd")
 const Span=preload("res://scripts/campaign/safe07_extension.gd")
 const Layers=preload("res://scripts/render_layers.gd")
@@ -204,13 +205,8 @@ func atmosphere(game,id: int):
 				stamp.box(Vector3(-.007,.001*side,.015*j-.021),Vector3(.051,.001,.004),Color("473f46"))
 		mesh=stamp.bake()
 	else:
-		var drop=SphereMesh.new()
-		drop.radius=.009; drop.height=.036
-		drop.radial_segments=8; drop.rings=4
-		var water=StandardMaterial3D.new()
-		water.albedo_color=Color("608ba4"); water.metallic=.63; water.roughness=.08
-		water.emission_enabled=true; water.emission=Color("65dcff"); water.emission_energy_multiplier=.87
-		drop.material=water
+		var drop=Water.drop()
+		drop.material=Water.lens()
 		mesh=drop
 	drift=MultiMeshInstance3D.new()
 	drift.layers=W.view(id)
@@ -231,40 +227,63 @@ func current(at: Vector3,row: Dictionary,now: float):
 	if fall>1.1:
 		drift.hide()
 		return
+	drift.show()
+	if view!=W.RETURN:
+		spray(mm,at,t-maxf(.0,stop),stop>=.0,maxf(.0,fall))
+		return
 	var collapse=1.-smoothstep(.17,1.02,fall)
+	for i in mm.instance_count:
+		# The vent above each third window blows the printed copies
+		# back along the ceiling against the travelling light.
+		var seed=i*.618034
+		var angle=TAU*seed
+		var x=Span.Refund.START.x+seed*4.6-t*(2.41+.34*cos(angle))
+		var dx=fposmod(x-at.x+12.,24.)-12.
+		var twist=t*2.94+angle
+		var pos=Vector3(at.x+dx,Span.Refund.START.y+2.33+.36*sin(twist),Span.Refund.START.z+.86*cos(twist))
+		var basis=Basis(Vector3.UP,twist)*Basis(Vector3.RIGHT,angle+t*4.)
+		var scale=collapse*smoothstep(1.1,2.36,absf(dx))*(1.-smoothstep(9.5,11.9,absf(dx)))
+		pos.y-=2.4*(1.-collapse)
+		mm.set_instance_transform(i,Transform3D(basis.scaled(Vector3.ONE*maxf(.001,scale)),pos))
+
+func spray(mm: MultiMesh,at: Vector3,clock: float,held: bool,fall: float):
+	# These drops rise off the current flight. Only a distant, faded
+	# emitter wraps when walking. Held water keeps its world position.
+	var count=0
 	for i in mm.instance_count:
 		var seed=i*.618034
 		var angle=TAU*seed
+		var side=1. if i%2 else -1.
+		var pace=.43+.37*absf(sin(i*17.3))
+		var u=fposmod(seed*13.76+clock*pace,1.)
+		var rise=3.71 if view==W.MAIN else 2.55
+		var height=rise*u*(.2+.8*u)
+		var above=height-4.905*fall*fall
+		if above<.0: continue
+		var fade=smoothstep(.0,.06,u)*(1.-smoothstep(.94,1.,u))
 		var pos=Vector3.ZERO
-		var basis=Basis.IDENTITY
-		var scale=collapse
-		if view==W.RETURN:
-			# The vent above each third window blows the printed copies
-			# back along the ceiling against the travelling light.
-			var x=Span.Refund.START.x+seed*4.6-t*(2.41+.34*cos(angle))
-			var dx=fposmod(x-at.x+12.,24.)-12.
-			var twist=t*2.94+angle
-			pos=Vector3(at.x+dx,Span.Refund.START.y+2.33+.36*sin(twist),Span.Refund.START.z+.86*cos(twist))
-			basis=Basis(Vector3.UP,twist)*Basis(Vector3.RIGHT,angle+t*4.)
-			scale*=smoothstep(1.1,2.36,absf(dx))*(1.-smoothstep(9.5,11.9,absf(dx)))
+		if view==W.MAIN:
+			var r=W.L.RETURNS[0]
+			pos.x=r.x+W.L.RUN*(.5+.45*sin(angle))
+			pos.z=r.z+side*(.227+.039*cos(angle+u*3.9))
+			var y=W.level(view,pos)+height+W.L.RISE*(i%3)
+			var span=3.*W.L.RISE
+			var dy=fposmod(y-at.y+span*.5,span)-span*.5
+			pos.y=at.y+dy+above-height
+			fade*=1.-smoothstep(4.85,span*.5,absf(dy))
 		else:
-			var time=t-maxf(.0,stop)
-			var side=1. if i%2 else -1.
-			if view==W.MAIN:
-				var r=W.L.RETURNS[0]
-				var y=seed*1.82+time*.93
-				var dy=fposmod(y-at.y+3.6,7.2)-3.6
-				pos=Vector3(r.x+W.L.RUN*(.5+.45*sin(angle)),at.y+dy,r.z+side*(.17+.043*cos(angle+time)))
-				scale*=1.-smoothstep(2.9,3.6,absf(dy))
-			else:
-				var x=seed*4.37-time*1.82
-				var dx=fposmod(x-at.x+9.,18.)-9.
-				pos=Vector3(at.x+dx,0,W.L.STRAIGHTS[0].z+side*1.133)
-				pos.y=W.level(view,pos)+.26+1.94*fposmod(seed+time*.49,1.)
-				scale*=1.-smoothstep(7.5,9.,absf(dx))
-			scale*=.65+.7*absf(sin(angle))
-		pos.y-=2.4*(1.-collapse)
-		mm.set_instance_transform(i,Transform3D(basis.scaled(Vector3.ONE*maxf(.001,scale)),pos))
+			var dx=fposmod(seed*4.37-u*.106-at.x+9.,18.)-9.
+			pos.x=at.x+dx
+			pos.z=W.L.STRAIGHTS[0].z+side*(1.115+.04*sin(angle+u*4.))
+			pos.y=W.level(view,pos)+above
+			fade*=1.-smoothstep(7.5,9.,absf(dx))
+		if fade<.07: continue
+		var speed=.0 if held else rise*pace*(.2+1.6*u)
+		if fall>.0: speed=-9.81*fall
+		var width=(.004+.007*absf(sin(angle*1.83)))*fade
+		mm.set_instance_transform(count,Water.streak(pos,Vector3.UP*speed,width,.004))
+		count+=1
+	mm.visible_instance_count=count
 
 func display(game):
 	if view<0 or not inks.has(view): return

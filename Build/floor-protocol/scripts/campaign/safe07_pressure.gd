@@ -7,7 +7,7 @@ const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const HERE=Rect2(1.27,-59.91,12.1,5.98)
 const CATCH=Vector3(7.494,0,-56.295)
 const HALO=Vector3(0,3.646,0)
-const BEADS=preload("res://assets/fieldwork/carriage_condensation.png")
+const Water=preload("res://scripts/campaign/safe07_water.gd")
 var patch: Node3D
 var ground: ShaderMaterial
 var roof: ShaderMaterial
@@ -46,39 +46,35 @@ func skin(inverted: bool) -> ShaderMaterial:
 	plane.size=Vector2(5.57,4.46)
 	mirror.mesh=plane
 	mirror.position=HALO if inverted else Vector3.UP*.024
-	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://shaders/check_inversion.gdshader")
-	mat.set_shader_parameter("queue",preload("res://assets/last_service/check_reflection.png"))
-	mat.set_shader_parameter("beads",BEADS)
-	mat.set_shader_parameter("overhead",inverted)
+	var mat=Water.film(inverted)
 	attach(mirror,mat)
 	return mat
 
 func rain() -> ShaderMaterial:
 	var points=MultiMesh.new()
-	var head=SphereMesh.new()
-	head.height=2.
-	head.radius=1.
-	head.radial_segments=7
-	head.rings=4
-	points.mesh=head
+	points.mesh=Water.drop()
+	# The first four emitters disturb both surfaces at their actual
+	# coordinates. The shader receives metres, phase and cycles/second.
+	var impacts=PackedVector4Array()
 	points.transform_format=MultiMesh.TRANSFORM_3D
 	points.use_custom_data=true
 	points.instance_count=197
 	var rng=RandomNumberGenerator.new()
 	rng.seed=71903
 	for i in points.instance_count:
-		var radius=sqrt(rng.randf())
+		var radius=sqrt(rng.randf())*(.42 if i<4 else 1.)
 		var x=cos(i*2.39996)*1.979*radius
 		var z=sin(i*2.39996)*1.627*radius
 		points.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(x,0,z)))
-		points.set_instance_custom_data(i,Color(rng.randf(),rng.randf_range(.462,.779),rng.randf(),.0))
+		var phase=rng.randf()
+		var pace=rng.randf_range(.462,.779)
+		points.set_instance_custom_data(i,Color(phase,pace,.97 if i<4 else rng.randf(),1. if i<4 else .0))
+		if i<4: impacts.append(Vector4(x,z,phase,pace))
+	for skin_mat in [ground,roof]: skin_mat.set_shader_parameter("impacts",impacts)
 	var spray=MultiMeshInstance3D.new()
 	spray.multimesh=points
 	spray.custom_aabb=AABB(Vector3(-2.28,-.17,-1.85),Vector3(4.56,4.11,3.7))
-	var mat=ShaderMaterial.new()
-	mat.shader=preload("res://shaders/check_rain.gdshader")
-	mat.render_priority=1
+	var mat=Water.lens(Water.SPRAY)
 	attach(spray,mat)
 	return mat
 
@@ -114,7 +110,7 @@ func present(game,book: Dictionary):
 	var v=game.state.elapsed-stop
 	patch.visible=t>=0. and v<4.44
 	if not patch.visible: return
-	var time=t+.591*clampf(v,0.,2.6)
+	var time=t-maxf(.0,v)
 	var bleed=smoothstep(.021,.63,v)*(1.-smoothstep(.85,2.74,v))
 	var drain=1.-smoothstep(1.17,3.86,v)
 	var flow=smoothstep(.19,1.873,t)*(1.-smoothstep(.44,1.964,v))
@@ -122,9 +118,9 @@ func present(game,book: Dictionary):
 	roof.set_shader_parameter("tide",smoothstep(1.11,4.71,t)*drain)
 	for mat in [roof,ground]:
 		mat.set_shader_parameter("bleed",maxf(.0,v))
-		mat.set_shader_parameter("clock",time)
+		mat.set_shader_parameter("clock",t)
 	fall.set_shader_parameter("clock",time)
-	fall.set_shader_parameter("bleed",bleed)
+	fall.set_shader_parameter("discharge",maxf(.0,v))
 	fall.set_shader_parameter("flow",flow)
 	glint.light_energy=(.846+.093*sin(t*4.21)+bleed*.795)*flow
 	var bottom=patch.global_position
