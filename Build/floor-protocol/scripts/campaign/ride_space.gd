@@ -215,12 +215,15 @@ func bay(key: String,vehicle=null) -> Transform3D:
 	return result
 
 func tow(vehicle,model="motorcycle") -> Transform3D:
-	var at=c.ORIGIN+Round.Power.LANE
-	if Round.is_car(model): at+=Vector3(.36,0,1.2)
+	var ignore=except(vehicle)
+	if Round.is_car(model):
+		for offset in [0.,.39,-.19]:
+			var at=c.ORIGIN+Round.Power.CAR_LANE+Vector3.RIGHT*offset
+			var stop=automobile(model,at,PI,ignore)
+			if stop.origin.is_finite() and Round.Power.near_pump(stop*Round.Cars.cap(model)-c.ORIGIN,true): return stop
+		return BLOCKED
 	for offset in [Vector3.ZERO,Vector3.FORWARD*.64,Vector3.BACK*.63]:
-		var stop
-		if Round.is_car(model): stop=automobile(model,at+offset,PI,except(vehicle))
-		else: stop=candidate(true,at+offset,PI,except(vehicle))
+		var stop=candidate(true,c.ORIGIN+Round.Power.LANE+offset,PI,ignore)
 		if stop.origin.is_finite(): return stop
 	return BLOCKED
 

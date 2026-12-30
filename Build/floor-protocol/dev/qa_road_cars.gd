@@ -17,13 +17,38 @@ func route():
 	power.settings.airplane=false; power.settings.cellular=true; power.cellular_seconds=600.
 	c.model.data.five_day.branches.network_repaired=true
 	c.sync_state(); await step(5)
+	var list=Cars.keys() if "--all" in OS.get_cmdline_user_args() else [key_car]
+	check("elva" in Cars.keys(),"base model installed")
+	if "--full-fleet" in OS.get_cmdline_user_args():
+		for model in Cars.MODELS:
+			check(model in list,"vehicle pass includes "+model)
+	print("CAR FLEET ",list)
+	for code in list:
+		key_car=code
+		if not check(not Cars.path_for(key_car).is_empty(),"installed "+key_car): continue
+		if "--pump-only" in OS.get_cmdline_user_args():
+			c.perform(1,"ride_order",key_car,"loan")
+			await step(5)
+			if check(rides.vehicles.has(key_car),"issued before tow: "+key_car): await pump(rides.vehicles[key_car])
+		else: await test_model()
+		clear_actors()
+		p.global_position=origin; p.last_safe=origin; p.target_pos=origin; p.velocity=Vector3.ZERO
+		if rides.vehicles.has(key_car): c.perform(1,"ride_order",key_car,"store")
+		await step(5)
+	rides.reset()
+	c.model.data=baseline; c.sync_state()
+	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
+	await step(9)
+
+func test_model():
 	var token=c.member_tokens[1]
 	var data=c.model.data
 	var balance=c.social.cents()
-	check(not Cars.path_for(key_car).is_empty(),"installed "+key_car)
+	var spots=0
 	for slot in [94.4,90.75,80.65,77.02]:
 		var at=rides.delivery_at(key_car,Vector3(slot,.159,69.6),0.)
-		print("CAR SLOT ",slot," ",at.origin-c.ORIGIN)
+		if at.origin.is_finite(): spots+=1
+	check(spots==0 if key_car in Cars.DUTY else spots>=1,"dealership slots: "+key_car+" "+str(spots))
 	check(not rides.delivery_at(key_car,Vector3(0,0,417),0.).origin.is_finite(),"out-of-bounds appointment")
 	c.perform(1,"ride_order",key_car,"buy:0:1")
 	check(not data.watch_round.has(key_car),"no car sales at the duty desk")
@@ -55,25 +80,43 @@ func route():
 		await on_road(v)
 		if not rides.riders.is_empty():
 			for who in rides.riders.keys(): rides.leave(who)
-		var charge=Desk.Power.level(data.watch_round[key_car],true)
+		var charge=Desk.Power.level(data.watch_round[key_car],true,key_car)
 		c.perform(1,"ride_order",key_car,"store")
 		check(not rides.vehicles.has(key_car) and fresh.park.is_empty(),"return to garage")
 		c.perform(1,"ride_order",key_car,"recall")
-		check(rides.vehicles.has(key_car) and is_equal_approx(Desk.Power.level(fresh,true),charge),"recall keeps fuel")
+		check(rides.vehicles.has(key_car) and is_equal_approx(Desk.Power.level(fresh,true,key_car),charge),"recall keeps fuel")
 		if rides.vehicles.has(key_car):
 			var file="user://temporary-car.json"
 			var other=c.model.get_script().new()
 			c.remember_member(1)
 			var ok=c.model.save_game(file) and other.load_game(file)
 			check(ok,"vehicle save and reload without seat occupants")
-			if ok: check(Desk.valid(other.data) and is_equal_approx(Desk.Power.level(other.data.watch_round[key_car],true),charge),"fuel survives checkpoint")
+			if ok: check(Desk.valid(other.data) and is_equal_approx(Desk.Power.level(other.data.watch_round[key_car],true,key_car),charge),"fuel survives checkpoint")
 			if other is Node: other.free()
-	clear_actors()
-	rides.reset()
-	c.model.data=baseline; c.sync_state()
-	p.global_position=origin; p.last_safe=origin; p.target_pos=origin; p.velocity=Vector3.ZERO
-	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
-	await step(9)
+		if "--pump" in OS.get_cmdline_user_args() and rides.vehicles.has(key_car):
+			await pump(rides.vehicles[key_car])
+
+func pump(v):
+	var row=c.model.data.watch_round[v.key]
+	var service=rides.service
+	row.fuel=0.; v.powered=false; c.sync_state()
+	c.request("ride_order",v.key,"tow"); await step(4)
+	if not check(service.in_lane(c,v) and row.fuel==0.,"dry tow to 02: "+v.code):
+		print("CAR TOW ",v.key," at ",v.frame.origin-c.ORIGIN," cap ",v.frame*v.cap()-c.ORIGIN-Desk.Power.PUMP," fuel ",row.fuel," ",c.notice.text)
+		return
+	var cap=v.frame*v.cap()
+	var spot=Vector3(cap.x-.716,v.frame.origin.y+.04,cap.z)
+	p.global_position=spot; p.target_pos=spot; p.last_safe=spot; p.velocity=Vector3.ZERO
+	p.yaw=-PI*.5; p.target_yaw=p.yaw; p.face_yaw(p.yaw); p.pitch=-.78
+	await step(20)
+	if not check(rides.nearest(p)==v and service.can_fill(rides,p,v),"right-rear cap reachable: "+v.code):
+		print("CAR PUMP ",v.code," at ",v.frame.origin-c.ORIGIN," foot ",p.global_position-c.ORIGIN," cap ",cap-c.ORIGIN," nearest ",rides.nearest(p)==v," hint ",rides.hint(p))
+		return
+	Input.action_press("rules"); key(KEY_R); await step(92)
+	check(service.busy(v.key) and row.fuel>0. and row.fuel<Desk.Power.flow(v.key),"hold R feeds tank after contact: "+v.code)
+	await photo("car-"+v.code+"-pump")
+	Input.action_release("rules"); key(KEY_R,false); await step(60)
+	check(service.session.is_empty() and v.powered and row.fuel>0.,"partial tank preserved and nozzle stowed")
 
 func clear_actors():
 	for id in range(2,9):
@@ -100,7 +143,7 @@ func body_fit(v,actor):
 	var rec=rides.riders[actor.peer_id]
 	if not rec.has("measure") or rec.measure.is_empty(): return
 	var to_seat=v.hull.global_transform.affine_inverse()
-	print("CAR FIT ",actor.peer_id," seat ",rec.seat," hip ",rec.measure[0]," head ",rec.measure[1]," hands ",rec.measure[2]," feet ",rec.measure[3]," camera ",to_seat*p.camera.global_position)
+	print("CAR FIT ",v.code," id ",actor.peer_id," seat ",rec.seat," hip ",rec.measure[0]," head ",rec.measure[1]," hands ",rec.measure[2]," feet ",rec.measure[3]," camera ",to_seat*p.camera.global_position)
 
 var samples=[]
 var prev_frame=0
@@ -129,7 +172,7 @@ func on_road(v):
 	if not check(v.seats[0]==1,"driver takes left seat · "+c.notice.text): return
 	check(v.car and v.seats.size()==Cars.seat_count(key_car) and not v.ready_to_move(),"entry keeps parking brake on")
 	rides.riders[1].measure=[]
-	await photo("car-"+v.code+"-open",1.66,-.22)
+	await photo("car-"+v.code+"-open")
 	await step(58); await process_frame
 	check(v.ready_to_move() and p.traversing and p.camera.cull_mask==1048573,"driver settled, chase view")
 	body_fit(v,p)
@@ -143,6 +186,8 @@ func on_road(v):
 	body_fit(v,passenger)
 	rides.accept(2,c.session_clock_epoch,v.generation,Vector2(1,1),true,false)
 	check(v.stick==Vector2.ZERO,"passenger cannot steer")
+	if "--full" in OS.get_cmdline_user_args():
+		await fill_cabin(v)
 	await photo("car-"+v.code+"-front",PI,-.147)
 	await photo("car-"+v.code+"-rear",-.63,-.178)
 	await photo("car-"+v.code+"-chase")
@@ -156,7 +201,7 @@ func on_road(v):
 	await step(62)
 	sample_end("launch")
 	print("CAR DRIVE ",v.frame.origin-c.ORIGIN," · ",v.motion.speed," m/s · ",v.meters," m")
-	check(v.motion.speed>2. and v.meters>1.,"loaded car accelerates down the lane")
+	check(v.motion.speed>2. and v.meters>1. and v.clean,"loaded car accelerates down the lane: "+v.code)
 	await photo("car-"+v.code+"-moving")
 	Input.action_press("right")
 	await step(8)
@@ -164,10 +209,45 @@ func on_road(v):
 	await photo("car-"+v.code+"-corner",1.16,-.21)
 	Input.action_release("right"); Input.action_release("forward")
 	c.perform(2,"ride_park",v.key,str(v.generation)); await step(42)
-	await photo("car-"+v.code+"-step",-1.71,-.25)
+	await photo("car-"+v.code+"-step",1.41,-.25)
 	await step(92)
 	check(v.seats[0]==1 and v.seats[1]==0 and not passenger.traversing,"independent passenger stop and exit")
 	check(not v.rolling() and before.distance_to(v.frame.origin)>1. and rides.service.level(c,v)<100.,"physical travel consumed fuel")
 	tap_e(); await step(73)
 	check(not rides.riders.has(1) and not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571,"driver clears chassis, restores walking camera")
 	check(c.handbook.markers.trail.mode==c.handbook.markers.trail.Mode.WALK,"street arrows return to walk")
+	if "--full" in OS.get_cmdline_user_args() and v.occupied():
+		var old=v.generation
+		var next=v.seats[2]
+		if next==0: return
+		c.perform(next,"ride_take",v.key,str(old))
+		await step(84)
+		check(next!=0 and v.seats[0]==next and v.generation!=old and v.ready_to_move(),"remaining passenger takes wheel")
+		for id in v.seats.duplicate():
+			if id!=0: c.perform(id,"ride_park",v.key,str(v.generation))
+		await step(70*(v.seats.size()-2))
+		check(not v.occupied() and not v.parking,"queued occupants exit without losing a request: "+str(v.seats))
+
+func fill_cabin(v):
+	# Fill outboard seats before the middle of a three-wide bench.
+	var order=[]
+	for i in range(2,v.seats.size()):
+		if Cars.hip(v.code,i).x!=0.: order.append(i)
+	for i in range(2,v.seats.size()):
+		if Cars.hip(v.code,i).x==0.: order.append(i)
+	for i in order:
+		var hip=Cars.hip(v.code,i)
+		var person=new_passenger(i+1)
+		await to_door(person,v,-1. if hip.x<0. else 1.,hip.z)
+		c.perform(person.peer_id,"ride_mount",v.key,str(v.generation))
+		if not check(v.seats[i]==person.peer_id,"assigned "+v.code+" "+Cars.place(v.code,i)+" "+str(v.seats)): return
+		rides.riders[person.peer_id].measure=[]
+		await step(19)
+	await step(89); await process_frame
+	check(v.ready_to_move() and not v.seats.has(0),"all "+str(v.seats.size())+" aboard, doors shut")
+	for i in order: body_fit(v,game.players[i+1])
+	var extra=new_passenger(8)
+	await to_door(extra,v,1.,.2)
+	c.perform(8,"ride_mount",v.key,str(v.generation))
+	check(8 not in v.seats and not extra.traversing,"no extra passengers on "+v.code)
+	extra.global_position=origin; extra.target_pos=origin; extra.last_safe=origin

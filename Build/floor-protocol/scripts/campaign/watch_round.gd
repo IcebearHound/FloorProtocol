@@ -117,7 +117,7 @@ static func yaw(key: String) -> float:
 static func registered(key: String,park: Array,personal:=false) -> Dictionary:
 	var record={"park":park,"paid":false,"advance":0}
 	if personal: record["private"]=true
-	Power.set_level(record,kind(key)!="board",100.)
+	Power.set_level(record,kind(key)!="board",100.,key)
 	return record
 
 static func service_records(data: Dictionary):
@@ -129,7 +129,7 @@ static func service_records(data: Dictionary):
 		if record.has("fuel" if motor else "charge"): continue
 		if not motor and not record.park.is_empty() and decode(record.park).distance_to(Power.OLD_BOARD)<.045 and absf(angle_difference(record.park[3],YAW))<.001:
 			record.park=parking(Power.PAD,yaw(key))
-		Power.set_level(record,motor,100.)
+		Power.set_level(record,motor,100.,key)
 
 static func starter(data: Dictionary,players: int):
 	if data.has("watch_round"): return
@@ -177,7 +177,7 @@ static func valid(data: Dictionary) -> bool:
 		var rec=fleet[key]
 		if not rec is Dictionary or not rec.get("private",false) is bool or not rec.get("paid") is bool: return false
 		if not Accounts.integer(rec.get("advance")) or rec.advance<0 or rec.advance>(6 if kind(key)=="motorcycle" else 2): return false
-		if not Power.valid(rec,kind(key)!="board") or not Paint.valid(rec.get("paint",{})): return false
+		if not Power.valid(rec,kind(key)!="board",key) or not Paint.valid(rec.get("paint",{})): return false
 		if is_car(key):
 			var model=kind(key)
 			if rec.paid or rec.advance!=0: return false

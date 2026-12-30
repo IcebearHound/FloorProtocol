@@ -52,16 +52,16 @@ func third_person(e) -> bool:
 
 func level(c,v) -> float:
 	var d=c.model.data if c.game.authority else c.public
-	return Power.level(d.get("watch_round",{}).get(v.key,{}),v.motor)
+	return Power.level(d.get("watch_round",{}).get(v.key,{}),v.motor,v.code)
 
 func burn(c,v,load_ratio: float):
 	var row=c.model.data.watch_round.get(v.key)
 	if row==null or v.travel_this_tick<=0.: return
-	var old=Power.level(row,v.motor)
+	var old=Power.level(row,v.motor,v.code)
 	if old<=0.: return
-	var used=Power.cost(v.motor,v.travel_this_tick,v.boost and not v.holding,v.motor and v.seats.size()-v.seats.count(0)>1,load_ratio)
+	var used=Power.road_cost(v,load_ratio)
 	var now=maxf(0.,old-used)
-	Power.set_level(row,v.motor,now)
+	Power.set_level(row,v.motor,now,v.code)
 	v.powered=now>0.
 	if not v.powered:
 		v.parking=true; v.dismount[0]=true
@@ -136,12 +136,13 @@ func meter(c,p) -> Dictionary:
 	var v=c.rides.vehicles.get(session.key)
 	if not v: return {}
 	var value=level(c,v)*.01
-	var litres=Power.TANK*value
+	var capacity=Power.tank(v.code)
+	var litres=capacity*value
 	var progress=float(session.progress)
 	var step="提枪" if progress<.16 else "打开油盖" if progress<.57 else "插入油枪"
-	var status=step+"  ·  继续按住" if progress<1. else "松开即停  ·  约 %.1f 秒加满"%((Power.TANK-litres)/Power.FLOW)
+	var status=step+"  ·  继续按住" if progress<1. else "松开即停  ·  约 %.1f 秒加满"%((capacity-litres)/Power.flow(v.code))
 	return {"source":"ride_fuel","id":session.key,"key":"R","kind":"hold","status":"active",
-		"title":"92 号  %.2f/8 L"%litres,"status_text":status,"progress":value}
+		"title":"92 号  %.2f/%d L"%[litres,capacity],"status_text":status,"progress":value}
 
 func hint(rides,p,v) -> String:
 	var amount=level(rides.c,v)
@@ -150,12 +151,13 @@ func hint(rides,p,v) -> String:
 		if session.returning:
 			verb="油箱已满 · 自动归枪" if amount>=100. else "已停油 · 正在归枪"
 		elif session.actor==p.peer_id: verb="正在接枪" if session.progress<1. else "加油中 · 松开即停"
-		return "%s    %.2f / 8 L"%[verb,amount*Power.TANK*.01]
+		var capacity=Power.tank(v.code)
+		return "%s    %.2f / %d L"%[verb,amount*capacity*.01,capacity]
 	if not v.motor or v.occupied() or not in_lane(rides.c,v): return ""
 	if amount>=100.: return "" if v.car else "[ E ] 驾驶摩托车   ·   油箱已满"
 	if not session.is_empty(): return "油枪使用中，等同伴归枪"
 	var prompt="按住 %s 加油"%Caps.label("R") if can_fill(rides,p,v) else "对准右后侧加油口" if v.car else "靠近并看向油箱加油"
-	return prompt+"   ·   "+Power.reading(amount,true)+("   [ E ] 驾驶" if amount>0. else "")
+	return prompt+"   ·   "+Power.reading(amount,true,v.code)+("   [ E ] 驾驶" if amount>0. else "")
 
 func input(rides,p,event: InputEvent) -> bool:
 	if event.is_action_released("rules") and holding!="":
@@ -207,7 +209,7 @@ func update(rides,dt: float):
 	var v=rides.vehicles.get(session.get("key",""))
 	if c.game.authority and not session.is_empty(): advance(rides,v,dt)
 	if is_instance_valid(pump):
-		pump.present(v,session,level(c,v)*.01*Power.TANK if v!=null else 0.,dt,not c.game.authority)
+		pump.present(v,session,level(c,v)*.01*Power.tank(v.code) if v!=null else 0.,dt,not c.game.authority)
 
 func advance(rides,v,dt: float):
 	var c=rides.c
@@ -218,7 +220,7 @@ func advance(rides,v,dt: float):
 	if session.returning:
 		session.progress=maxf(0.,session.progress-dt/Power.STOW)
 		if session.progress>0.: return
-		var added=(level(c,v)-session.start)*Power.TANK*.01 if v!=null else 0.
+		var added=(level(c,v)-session.start)*Power.tank(v.code)*.01 if v!=null else 0.
 		session={}
 		if added>0.:
 			c.model.data.revision+=1
@@ -229,9 +231,9 @@ func advance(rides,v,dt: float):
 	var before=float(session.progress)*Power.CONNECT
 	session.progress=minf(1.,(before+dt)/Power.CONNECT)
 	var row=c.model.data.watch_round[v.key]
-	Power.fill(row,before,before+dt)
+	Power.fill(row,before,before+dt,v.code)
 	v.powered=row.fuel>0.
-	if row.fuel>=Power.TANK: session.returning=true
+	if row.fuel>=Power.tank(v.code): session.returning=true
 
 func suspend():
 	holding=""

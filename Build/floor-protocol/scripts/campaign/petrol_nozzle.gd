@@ -57,7 +57,7 @@ func install(chapter):
 		steel.box(Vector3(0,.125+.04*s,.046),Vector3(.121,.026,.043),Color.WHITE,Kit.IRON)
 	steel.rod(REEL+Vector3.BACK*.031,REEL-Vector3.BACK*.047,.045,Color.WHITE,Kit.ZINC,16)
 	steel.attach(self,"Dispenser")
-	label(self,Vector3(0,.45,.05),"92  /  摩托自助",.00165,WHITE)
+	label(self,Vector3(0,.45,.05),"92  /  自助加油",.00165,WHITE)
 	readout=label(self,Vector3(0,.32,.056),"请先熄火",.0015,GREEN)
 	# A low stencil leaves the trolley aisle and the story's blue P untouched.
 	var paint=Kit.new()
@@ -67,7 +67,7 @@ func install(chapter):
 			paint.box(corner-Vector3.RIGHT*x*.23,Vector3(.51,.004,.057),Kit.BELT)
 			paint.box(corner-Vector3.BACK*z*.295,Vector3(.057,.004,.64),Kit.BELT)
 	paint.attach(self,"MotorcycleLane").global_transform=Transform3D(Basis.IDENTITY,chapter.ORIGIN)
-	var stencil=label(self,Vector3.ZERO,"92    摩 托",.0047,Kit.BELT)
+	var stencil=label(self,Vector3.ZERO,"92    自 助",.0047,Kit.BELT)
 	stencil.global_transform=Transform3D(Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-PI*.5),chapter.ORIGIN+Power.LANE+Vector3(0,.015,-1.19))
 	build_gun()
 	build_cap()
@@ -144,9 +144,10 @@ func present(v,state: Dictionary,litres: float,dt: float,replica: bool):
 	var t=progress
 	var pouring=t>=1. and not state.returning
 	sound("lift" if state.returning else "pour" if pouring else "take")
-	var words="%.2f / 8 L"%litres
+	var capacity=Power.tank(v.code)
+	var words="%.2f / %d L"%[litres,capacity]
 	if readout.text!=words: readout.text=words
-	readout.modulate=GREEN if litres>=Power.TANK else Kit.BELT
+	readout.modulate=GREEN if litres>=capacity else Kit.BELT
 	hinge.rotation.x=-1.97*smoothstep(.16,.57,t)
 	var travel=smoothstep(.06,.79,t)
 	var tip=PARKED.lerp(at+Vector3.UP*.145,travel)

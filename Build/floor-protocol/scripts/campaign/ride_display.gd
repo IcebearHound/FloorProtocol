@@ -42,7 +42,7 @@ func present(rec: Dictionary):
 	more=maxi(0,ceili(Round.INFO[Round.kind(vehicle.key)].distance-vehicle.meters)) if goal else 0
 	var value=c.rides.service.level(c,vehicle)
 	low=value<=Round.Power.WARNING
-	energy=("油 " if vehicle.motor else "电 ")+Round.Power.reading(value,vehicle.motor)
+	energy=("油 " if vehicle.motor else "电 ")+Round.Power.reading(value,vehicle.motor,vehicle.code)
 	service_hint=""
 	if not passenger:
 		if vehicle.motor and c.rides.service.in_lane(c,vehicle) and value<100.:
@@ -117,7 +117,7 @@ func draw_car():
 	var origin=Vector2(roundf(size.x*.5)-298.,size.y-143.)
 	draw_set_transform(origin)
 	draw_style_box(hud,Rect2(0,0,596,125))
-	var gear="P" if v.seats[0]==0 or v.parking else "R" if m.speed<-.065 else str(m.gear)
+	var gear="P" if v.seats[0]==0 or (v.parking or v.locked) and not v.rolling() else "R" if m.speed<-.065 else str(m.gear)
 	var dial=Vector2(63,64)
 	var start=-PI*1.2
 	for tick in 36:
@@ -151,12 +151,15 @@ func draw_car():
 		draw_rect(Rect2(at-Vector2(5,7),Vector2(10,10)),ink)
 		draw_rect(Rect2(at+Vector2(-6,5),Vector2(12,3)),ink)
 	draw_line(Vector2(19,87),Vector2(577,87),Color("394843"))
-	var keys="W / S 加速或倒车    A / D 转向    Shift 运动    空格 手刹    E 下车"
-	if Caps.active: keys="RT 加速    LT 制动 / 倒车    左摇杆转向    L3 运动    A 手刹    Y 下车"
+	var keys="W / S 前进倒车    A / D 转向    Shift 运动    空格 手刹    C 视角    E 下车"
+	if Caps.active: keys="RT 加速    LT 制动倒车    左摇杆转向    L3 运动    A 手刹    ← 视角    Y 下车"
 	var tone=DIM
 	if passenger:
-		keys="右摇杆环顾    LB 手机    Y 请求停车下车" if Caps.active else "鼠标环顾    Tab 手机    E 请求停车下车"
-		if v.seats[0]==0: keys="X 接手驾驶    Y 下车" if Caps.active else "F 接手驾驶    E 下车"
+		keys="右摇杆环顾    ← 视角    LB 手机    Y 请求停车下车" if Caps.active else "鼠标环顾    C 视角    Tab 手机    E 请求停车下车"
+		if v.seats[0]==0:
+			if v.powered and c.rides.local_manager(v.key):
+				keys="X 接手驾驶    Y 下车" if Caps.active else "F 接手驾驶    E 下车"
+			else: keys=("等车主驾驶" if v.powered else "油量耗尽")+"    "+("Y" if Caps.active else "E")+" 下车"
 	if v.parking:
 		keys="减速靠停" if v.rolling() else "正在下车"
 		tone=AMBER

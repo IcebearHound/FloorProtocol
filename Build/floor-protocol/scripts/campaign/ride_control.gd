@@ -20,12 +20,14 @@ var riders={}
 var gauge
 var timer=0.
 var open_desk=false
+var catalogue_choice=""
+var paint_target=""
 var dispatch=0
 
 func reset():
 	service.reset()
 	if is_instance_valid(gauge): gauge.queue_free()
-	gauge=null; timer=0.; open_desk=false
+	gauge=null; timer=0.; open_desk=false; catalogue_choice=""; paint_target=""
 	for id in riders.keys():
 		var rec=riders[id]
 		riders.erase(id)
@@ -143,7 +145,7 @@ func receive(positions: Dictionary):
 		if v==null: v=create(key,row[0])
 		v.receive(row,at)
 		if row.size()>14 and c.public.watch_round.has(key):
-			Power.set_level(c.public.watch_round[key],v.motor,row[14])
+			Power.set_level(c.public.watch_round[key],v.motor,row[14],v.code)
 			v.powered=row[14]>0.
 		if row.size()>15: v.locate_until=row[15]
 		if row.size()>16 and not row[16].is_empty(): service.session=row[16]
@@ -281,7 +283,7 @@ func garage(id: int,action: String,key: String,detail: String):
 		text+=" 已入库，车漆和油量已保留。"
 	elif trial or detail in ["recall","tow"]:
 		var tow=detail=="tow"
-		if tow and Power.level(fleet[key],true)>0.: return
+		if tow and Power.level(fleet[key],true,key)>0.: return
 		road.setup(c)
 		var at=road.tow(v,model) if tow else road.bay(model,v)
 		if not at.origin.is_finite():
@@ -345,13 +347,22 @@ func order(id: int,key: String,detail: String):
 	elif tow: c.send_message(id,title+" 已拖至加油站 02 岛。到油箱旁按住 R 加油。")
 	else: c.send_message(id,title+(" 已停在 101 车库前。" if v.motor else " 已停在 101 车库内无线充电位。")+"靠近按 E 上车。")
 
+# Host state stays behind the authority boundary. A client reads only its
+# own wallet, which can arrive one snapshot after a new registration.
+func local_manager(key: String) -> bool:
+	if not c.public.get("watch_round",{}).has(key): return false
+	if c.game.authority:
+		var id=c.game.multiplayer.get_unique_id()
+		return Round.can_manage(c.model.data,c.member_tokens.get(id,""),key)
+	return not c.public.watch_round[key].get("private",false) or key in c.social.own.get("garage",[])
+
 # An owner may drive their private car and invite the team aboard.
 # A public car can change drivers without evicting the other seats.
 func may_drive(p,v) -> bool:
 	if not v.car: return true
 	if c.game.authority:
 		return Round.can_manage(c.model.data,c.member_tokens.get(p.peer_id,""),v.key)
-	return not c.public.watch_round[v.key].get("private",false) or v.key in c.social.own.get("garage",[])
+	return local_manager(v.key)
 
 func seat_for(p,v) -> int:
 	if not v.car: return v.seats.find(0)
@@ -416,7 +427,7 @@ func hint(p) -> String:
 	if not why.is_empty(): return why
 	if v.car:
 		var seat=seat_for(p,v)
-		var status=Power.reading(service.level(c,v),true)
+		var status=Power.reading(service.level(c,v),true,v.code)
 		var places=v.seats.size()
 		return "[ E ] %s  ·  %s  ·  %d/%d 座  ·  %s"%["驾驶" if seat==0 else "坐进"+Cars.place(v.code,seat),Round.label(v.key),places-v.seats.count(0),places,status]
 	if v.seats[0]!=0: return "[ E ] 坐上摩托车后座"
@@ -533,6 +544,8 @@ func input(event: InputEvent) -> bool:
 		if c.services.notifications.skip_key(event): return false
 		var rec=riders[p.peer_id]
 		if rec.get("cabin")!=null and rec.cabin.input(p,rec,event): return true
+		if rec.v.car and event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode==KEY_G or event.keycode==KEY_G):
+			rec.delay=0.; rec.returning=true; return true
 		if rec.v.car and event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode==KEY_F or event.keycode==KEY_F) and rec.seat>0 and rec.v.seats[0]==0:
 			c.request("ride_take",rec.v.key,str(rec.v.generation))
 			return true
@@ -566,7 +579,10 @@ func drive(p,rec,dt: float):
 	var move=Vector2.ZERO if interrupted else PadMotion.wheel()
 	if rec.v.car and PadMotion.active and not interrupted:
 		if not rec.get("released",false) and absf(PadMotion.pedals)<.07: rec.released=true
-		if absf(PadMotion.pedals)>.01: move.y=PadMotion.pedals if rec.get("released",false) else 0.
+		# Separate steering from the pedals. Pushing the stick into a
+		# diagonal must not launch the car or engage reverse at a stop.
+		move.y=PadMotion.pedals if rec.get("released",false) else 0.
+		move.x*=.64+.36*absf(move.x)
 	var braking=interrupted or Input.is_action_pressed("jump")
 	var sprint=not interrupted and Input.is_action_pressed("sprint")
 	if c.game.authority: rec.v.command(move,sprint,braking); return

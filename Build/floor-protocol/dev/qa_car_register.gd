@@ -38,12 +38,29 @@ func _initialize():
 	check(Round.add_private(data,bob,"elva",[0,0,NAN,0])=="" and Round.add_private(data,"","elva",[])=="","reject invalid appointment")
 	check(data==previous,"failed requests are atomic")
 	for model in Cars.MODELS:
+		if model not in Cars.DUTY:
+			var stock=Paint.SAMPLES.get(model,[])
+			check(stock.size()==2 and Paint.pigment_code(stock[0]) and Paint.pigment_code(stock[1]),"material-first colours: "+model)
 		var places=[]
 		for i in Cars.seat_count(model):
 			var hip=Cars.hip(model,i)
 			check(hip.is_finite() and hip not in places and not Cars.place(model,i).is_empty(),model+" seat "+str(i))
 			places.append(hip)
 		var trial=Round.registered(model,[])
+		var serial=model+"_2"
+		var power=Round.Power
+		var cap=power.tank(serial)
+		check(cap>power.TANK and trial.fuel==cap and power.level(trial,true,serial)==100.,"full model-specific tank: "+model)
+		power.set_level(trial,true,25.,model)
+		check(trial.fuel==cap*.25 and power.level(trial,true,serial)==25. and power.valid(trial,true,serial),"litres survive new serial: "+model)
+		check(power.fill(trial,0.,power.CONNECT,model)==0.,"unconnected pump: "+model)
+		var delta=power.fill(trial,power.CONNECT,power.CONNECT+1.,serial)
+		check(is_equal_approx(delta,power.flow(model)) and trial.fuel<cap,"one second of fuel: "+model)
+		power.fill(trial,power.CONNECT,power.CONNECT+70.,model)
+		check(trial.fuel==cap and power.fill(trial,1.,2.,model)==0.,"stop at tank capacity: "+model)
+		trial.fuel=cap+.01
+		check(not power.valid(trial,true,model),"reject overfill: "+model)
+		trial.fuel=cap
 		var state={"watch_round":{model:trial}}
 		check(Round.valid(state),model+" independent of resource availability")
 		if model in Cars.DUTY:

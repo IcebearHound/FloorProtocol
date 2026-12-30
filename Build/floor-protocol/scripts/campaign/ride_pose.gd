@@ -35,6 +35,8 @@ static func start(p,v,seat: int) -> Dictionary:
 		rec.mask=1048573; rec.fov=p.game.walking_fov
 		rec.cabin=Cabin.new()
 		rec.cabin.begin(p,rec)
+		if v.car:
+			rec.returning=false; rec.glance=false; rec.rearm=Input.is_action_pressed(Cabin.REAR)
 		p.arm_motion.conceal(); p.lamp.visible=false; p.pace.reset()
 	return rec
 
@@ -61,6 +63,10 @@ static func restore(p,rec: Dictionary,at: Vector3):
 
 static func look(p,rec: Dictionary,motion: Vector2):
 	if rec.get("cabin")!=null and rec.cabin.look(p,rec,motion): return
+	if rec.v.car:
+		if rec.glance: return
+		rec.returning=false
+		if p.game.invert_y and not Cabin.PadMotion.active: motion.y=-motion.y
 	rec.orbit=wrapf(rec.orbit-motion.x*p.game.sensitivity,-PI,PI)
 	rec.pitch=clampf(rec.pitch-motion.y*p.game.sensitivity,-.72,.09)
 	rec.delay=1.55
@@ -146,37 +152,61 @@ static func follow_car(p,rec: Dictionary,dt: float,snap: bool):
 	var speed=absf(m.speed)
 	var pace=smoothstep(2.,35.,speed)
 	var pitch=-.244+.043*pace
-	if rec.delay<=0.:
-		var follow=smoothstep(.23,3.85,speed)*dt
+	# A glance is a cut to the opposite end of the car, not a half-orbit
+	# through a wall. Preserve a passenger's inspection angle on release.
+	var chapter=p.game.campaign
+	var held=Input.is_action_pressed(Cabin.REAR)
+	if not held or not rec.boarded or p.game.ride_first_person or p.game.ui_block or chapter.modal_key=="handbook" or not p.game.pointer.gameplay():
+		rec.rearm=held
+	var glance=held and not rec.rearm
+	if glance!=rec.glance:
+		snap=true; rec.rise=0.; rec.glance=glance
+	if not glance and (rec.returning or rec.delay<=0. and rec.seat==0):
+		var follow=(3.5 if rec.returning else smoothstep(.23,3.85,speed))*dt
 		rec.orbit=lerp_angle(rec.orbit,0.,1.-exp(-4.45*follow))
 		rec.pitch=lerpf(rec.pitch,pitch,1.-exp(-3.18*follow))
-	var behind=(m.speed<-.86 or rec.reverse>.8 and m.speed<.26) and rec.delay<=0.
+		if rec.returning and absf(angle_difference(rec.orbit,0.))<.006 and absf(pitch-rec.pitch)<.006:
+			rec.orbit=0.; rec.pitch=pitch; rec.returning=false
+	var behind=rec.seat==0 and (m.speed<-.86 or rec.reverse>.8 and m.speed<.26) and rec.delay<=0.
 	rec.reverse=move_toward(rec.reverse,1. if behind else 0.,dt*1.78)
 	var look=0. if rec.delay>0. else m.steer*-.073*smoothstep(1.,9.,m.speed)
 	var horizon=p.yaw+look
 	rec.heading=horizon if snap else lerp_angle(rec.heading,horizon,1.-exp(-dt*lerpf(14.,8.4,pace)))
-	var orbit=rec.heading+rec.orbit+smoothstep(0.,1.,rec.reverse)*PI
-	var face=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,rec.pitch)
+	# Let the local player actually see their door and footing. Ease
+	# behind the car as it closes. A manual orbit always takes priority.
+	var reveal=0.
+	var approach=0.
+	if not rec.boarded and rec.delay<=0.:
+		var passage=CarPose.passage(rec)
+		if not passage.get("swap",false):
+			reveal=1.-smoothstep(.39,1.,v.phases[rec.seat])
+			approach=passage.side*reveal*1.207
+	var orbit=rec.heading+rec.orbit+approach+smoothstep(0.,1.,rec.reverse)*PI
+	var boom_pitch=rec.pitch-.054*reveal
+	if glance:
+		orbit=p.yaw+(0. if rec.reverse>.5 else PI)
+		boom_pitch=pitch
+	var face=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,boom_pitch)
 	var space=p.get_world_3d().direct_space_state
 	rec.height=v.frame.origin.y if snap else lerpf(rec.height,v.frame.origin.y,1.-exp(-dt*13.5))
 	var anchor=v.frame.origin
 	anchor.y=rec.height+maxf(1.05,Cars.roof(v.code)*.762)+.135*pace
-	var length=5.88+v.spec.size.z*.14+.54*pace
+	var length=5.18+v.spec.size.z*.13+.39*pace-.74*reveal
 	var gap=clearance(space,rec.ray,anchor,face,length)
 	# Lift the boom over a short wall instead of abruptly switching to a
 	# first-person view. Retract immediately, extend with hysteresis.
 	if gap<3.42 or rec.rise>.003:
-		var high=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,rec.pitch-.86)
+		var high=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,boom_pitch-.86)
 		var room=clearance(space,rec.ray,anchor,high,length)
 		var amount=1.-smoothstep(1.21,3.42,gap) if room>gap+.35 else 0.
 		rec.rise=maxf(amount,move_toward(rec.rise,0.,dt*2.84))
 		if rec.rise>0.:
-			face=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,maxf(-1.36,rec.pitch-.86*rec.rise))
+			face=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,maxf(-1.36,boom_pitch-.86*rec.rise))
 			gap=clearance(space,rec.ray,anchor,face,length)
 	var close=gap<(.91 if rec.eye else .69)
 	var retract=gap<rec.gap-.17
 	rec.gap=gap if snap or gap<rec.gap else lerpf(rec.gap,gap,1.-exp(-5.25*dt))
-	var fov=clampf(p.game.walking_fov-14.,59.,73.)+pace*10.2
+	var fov=clampf(p.game.walking_fov-14.,59.,73.)+pace*8.7
 	rec.fov=fov if snap else lerpf(rec.fov,fov,1.-exp(-dt*6.6))
 	rec.mask=1048569 if close else 1048573
 	var chase=Transform3D(face,CarPose.eye(rec,v.hull.global_transform) if close else anchor+face.z*rec.gap)

@@ -5,7 +5,22 @@ const Cars=preload("res://scripts/campaign/road_models.gd")
 const FINISHES=["pearl","metallic","matte","satin","flip","carbon"]
 const NAMES=["珠光","金属","哑光","缎面","变色","碳纤维"]
 const BARE=Vector4(0.,0.,0.,-1.)
+# Samples of each unshadowed panel and alloy. Selecting a different
+# material first should keep the car's family colour, not turn it grey.
+const SAMPLES={
+	"board":["248e90","248e90"],"motorcycle":["cc3728","acaeae"],
+	"elva":["ff8214","414553"],"bwc360":["64768b","9e9e9e"],
+	"bwccommissaris":["343a47","a0a2a3"],"bwcdiligence":["96784c","aeaeab"],
+	"bwchoogland":["91999f","9e9e9e"],"bwcklomp":["1a4289","9d9d9d"],
+	"bwckoerier":["701e22","b3b4b5"],"frackhearth":["264e3b","b6b8b9"],
+	"frackhomestead":["5c5851","b7b8b9"],"frackstampede":["b71c24","abacab"],
+	"spagattialfresco":["c3bea7","9a9a97"],"spagattishu":["9a1d22","b1b2b1"],
+	"spagattivongola":["185c94","9b9b96"]
+}
 static var substrates={}
+
+static func pigment_code(code: String) -> bool:
+	return code.length()==6 and code.to_lower()==code and code.is_valid_hex_number(false) and not code.begins_with("-") and not code.begins_with("+")
 
 static func valid(value) -> bool:
 	if not value is Dictionary or value.size()>4: return false
@@ -15,8 +30,7 @@ static func valid(value) -> bool:
 	for pair in [["body","finish"],["rim","rim_finish"]]:
 		if value.has(pair[0])!=value.has(pair[1]): return false
 		if not value.has(pair[0]): continue
-		var code=value[pair[0]]
-		if code.length()!=6 or code.to_lower()!=code or not code.is_valid_hex_number(false) or code.begins_with("-") or code.begins_with("+"): return false
+		if not pigment_code(value[pair[0]]): return false
 		if value[pair[1]] not in FINISHES: return false
 	return true
 
