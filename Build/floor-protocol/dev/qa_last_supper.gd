@@ -154,8 +154,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var door=c.model.flag("pizza_entry_0_open")
 			key(KEY_E); key(KEY_E,false); await step(5)
 			check(c.model.flag("pizza_entry_0_open")==door and meal.seated(p.peer_id) and c.prompt.text.is_empty(),"seated E does not operate furniture or doors")
+			if DisplayServer.get_name()!="headless": check(meal.cinema.next_file>0,"standing early interrupts a real read-ahead")
 			key(KEY_SPACE); key(KEY_SPACE,false); await step(8)
 			check(not meal.seated(p.peer_id) and not c.public.five_day.done.has("share") and hunger()<=start_hunger and not meal.fittings.box.visible,"standing early grants neither food nor leftovers")
+			check(meal.cinema.upcoming.is_empty() and meal.cinema.ready.is_empty() and meal.cinema.pending.is_empty(),"early exit retains neither the crowd nor a pending read")
 			check(not pin.visible and not c.model.data.five_day.world.pizza.has("souvenir"),"leaving early removes the cup action without a keepsake")
 			check(p.global_position.distance_to(original_body)<.08 and Vector2(p.yaw,p.pitch).distance_to(original_look)<.02,"standing restores the aisle and original view")
 			await aim(c.targets.five_pizza_table)
@@ -170,6 +172,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				key(KEY_F); key(KEY_F,false); await step(8)
 				check(not meal.can_raise(p.peer_id) and p.flashlight==torch and not p.lamp.visible and p.inventory.equipped==in_hand and not "举杯" in c.handbook.quickbar.text,"F lifts a single drink and retires the cue")
 		"share":
+			if DisplayServer.get_name()!="headless":
+				var roll=meal.cinema
+				check(roll.next_file>0 and roll.next_file<=roll.TRACKS.size()+16 and not roll.active and not is_instance_valid(roll.arrivals),"only the first wave is read before pickup, without mounting actors")
 			if c.map.get_meta("layout_revision","")==c.Layout.REVISION:
 				dusk_pass=game.render_quality_ticket
 				check(dusk_pass!=null and dusk_pass!=before,"the dusk change schedules a fresh sampler pass on the live street")
@@ -211,6 +216,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				check(dusk_pass.done and report.get("status")=="completed" and batches>1 and report.materials>0 and report.retained_nodes==0 and report.retained_materials==0,"the whole street was sampled across frames and released before control returned")
 			check(seen_runner and lineup.size()>=4 and shots.has("pavement") and shots.has("gate"),"distinct moving residents at the glass, tracking shot and the converging crowd")
 			check(full_cast and not is_instance_valid(meal.cinema.arrivals),"run-only manual doubles mounted for the cut and released on handoff")
+			check(meal.cinema.upcoming.is_empty() and meal.cinema.ready.is_empty() and meal.cinema.pending.is_empty(),"the handoff releases all temporary cast and audio references")
 			check(peak_extras.min()>=10 and sprints.size()>=2,"crowds fill all three angles; residents visibly sprint across the shop: "+str(peak_extras)+" / "+str(sprints.keys()))
 			check(shots.has("sky") and shots.has("windows") and public_address and street_mix,"inverted housing with lit windows, live handset through the window, subtitled call and separate effects")
 			check(score_run and score_sky,"non-looping Music score follows the street chase into the skyline cut")

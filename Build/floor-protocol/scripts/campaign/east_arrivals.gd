@@ -78,6 +78,18 @@ var shop=Vector3.ZERO
 var gate=Vector3.ZERO
 var compact=false
 
+# The phone call introduces eight doubles and about four residents a
+# second. Read their clothes together, leaving the gate wave until last.
+static func queue_costumes(paths: Array[String]):
+	var resident=0
+	for i in GROUPS.size():
+		paths.append(Avatar.detail_path(Street.CAST+GROUPS[i][0]))
+		if i%2==1 and resident<Street.FRONT:
+			paths.append(Avatar.detail_path(Street.CAST+Street.STREET[resident].skin))
+			resident+=1
+	for i in range(resident,Street.STREET.size()):
+		paths.append(Avatar.detail_path(Street.CAST+Street.STREET[i].skin))
+
 func install(c):
 	name="OtherStreets"
 	shop=Space.offset(c,"B06")

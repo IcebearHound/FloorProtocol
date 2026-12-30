@@ -8,6 +8,12 @@ const Arrivals=preload("res://scripts/campaign/east_arrivals.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const SCOPE=2.35
 const RETURN=20.14
+const AUDIO="res://assets/after_hours/"
+const TRACKS=[
+	["east_score.wav",0.,"Music",false],["east_street.wav",0.,"SFX",false],
+	["pie04.wav",.02,"Voice",true],["pie05.wav",2.04,"Voice",true],
+	[Edit.ORDER_FILE,Edit.CALL,"Voice",false]
+]
 var active=false
 var time=0.
 var camera: Camera3D
@@ -26,6 +32,40 @@ var saved_ui=true
 var hidden={}
 var opening=Transform3D.IDENTITY
 var lips=preload("res://scripts/dialogue/articulation.gd").new()
+
+# Read only immutable resources, one at a time. All skeletons, poses and
+# sound players still belong to their original cues on the host clock.
+var upcoming: Array[String]=[]
+var ready: Array[Resource]=[]
+var pending=""
+var next_file=0
+
+func collect_read():
+	if pending.is_empty(): return
+	var asset=ResourceLoader.load_threaded_get(pending)
+	if asset: ready.append(asset)
+	pending=""
+
+func release_reads():
+	collect_read()
+	ready.clear()
+	upcoming.clear()
+	next_file=0
+
+func read_ahead(rolling: bool):
+	if DisplayServer.get_name()=="headless": return
+	if upcoming.is_empty():
+		for cue in TRACKS: upcoming.append(AUDIO+cue[0])
+		Arrivals.queue_costumes(upcoming)
+	if not pending.is_empty():
+		if ResourceLoader.load_threaded_get_status(pending)==ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+		collect_read()
+	# If the player lingers at the till, hold only the first wave.
+	if next_file>=upcoming.size() or (not rolling and next_file>=TRACKS.size()+16): return
+	var path=upcoming[next_file]
+	next_file+=1
+	if not ResourceLoader.has_cached(path) and ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path)==OK:
+		pending=path
 
 func rect() -> ColorRect:
 	var surface=ColorRect.new()
@@ -87,7 +127,7 @@ func light(at: Vector3,zone: String,c,tint: Color,reach: float,energy: float):
 
 func track(file: String,start: float,bus: String,shop: bool=false):
 	var player=AudioStreamPlayer.new()
-	player.stream=load("res://assets/after_hours/"+file)
+	player.stream=load(AUDIO+file)
 	player.bus=bus
 	player.volume_db=-1.5 if bus=="Voice" else -2.
 	scene.add_child(player)
@@ -158,11 +198,7 @@ func start(meal):
 	gate_beacon=light(Vector3(35.56,2.63,1.91),"east_gate",c,Color("ff4c26"),8.,0.)
 	light(Vector3(33.1,3.52,-1.55),"east_gate",c,Color("ffbb81"),10.,2.3)
 	light(Vector3(41.1,4.,.1),"east_gate",c,Color("8caecb"),11.,1.6)
-	track("east_score.wav",0.,"Music")
-	track("east_street.wav",0.,"SFX")
-	track("pie04.wav",.02,"Voice",true)
-	track("pie05.wav",2.04,"Voice",true)
-	track(Edit.ORDER_FILE,Edit.CALL,"Voice")
+	for cue in TRACKS: track(cue[0],cue[1],cue[2],cue[3])
 	time=Edit.elapsed(c.public.five_day)
 
 func pose(c,zone: String,eye: Vector3,focus: Vector3) -> Transform3D:
@@ -225,10 +261,15 @@ func frame(c):
 func present(meal,delta: float):
 	var c=meal.c
 	var f=c.public.five_day
+	var blocked=c.paused or c.failure or (c.panel.visible and c.modal_key=="pause")
 	if not Edit.running(f):
+		if f.get("event")=="D3-03" and not f.get("failed",false) and not active and not is_instance_valid(arrivals):
+			var seat=f.world.get("pizza",{})
+			if seat.get("eaten",false) or (seat.get("active",false) and seat.elapsed>.5):
+				if not blocked and not c.game.campaign_loading.busy: read_ahead(false)
+				return
 		finish(c,true)
 		return
-	var blocked=c.paused or c.failure or (c.panel.visible and c.modal_key=="pause")
 	if blocked or not is_instance_valid(c.game.local_player) or c.game.campaign_loading.busy:
 		finish(c)
 		return
@@ -237,6 +278,11 @@ func present(meal,delta: float):
 	# resync or a mid-call load seek the tape, never replay the first line.
 	var stamp=Edit.elapsed(f)
 	time=stamp if c.game.authority else clampf(time+delta,stamp,stamp+.115)
+	# A late join or saved mid-call resumes normally, without requesting
+	# a second copy of the crowd that is about to be placed immediately.
+	if not upcoming.is_empty():
+		if time<Edit.TURN: read_ahead(true)
+		elif time>=Edit.SKY: release_reads()
 	if not camera.current: camera.current=true
 	c.game.ui_block=true
 	# A partner standing at the till must not fill the lens. Keep the
@@ -259,6 +305,7 @@ func present(meal,delta: float):
 	mix(meal.fittings.host)
 
 func finish(c,release_cast: bool=false):
+	if release_cast and not upcoming.is_empty(): release_reads()
 	if is_instance_valid(arrivals):
 		arrivals.hide()
 		if release_cast:
