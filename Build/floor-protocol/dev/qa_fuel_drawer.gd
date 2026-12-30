@@ -34,7 +34,7 @@ func spatial(key: String,at: Vector3,db: float):
 	tray_cues.append(key)
 	check(at.is_equal_approx(rack.pan.global_position) and db<0.,"sound follows the moving pan")
 	var outward=key=="drawer_slide"
-	var when=rack.sent+.34 if outward else rack.taken+.86
+	var when=rack.sent+Drawer.PUSH_CUE if outward else rack.taken+Drawer.REST_CUE
 	check(view.total_time>=when and view.total_time-when<.0201 and db==(-12. if outward else -13.),"original sound cue and level "+key)
 
 class Cue:
@@ -121,14 +121,19 @@ func fit():
 		check(box.position.x>-.468 and box.end.x<.229 and box.position.z>-.185 and box.end.z<.185,str(part.name)+" inside the raised edges")
 		for other in boxes: check(not other.grow(.004).intersects(box),"four millimetres between bodies")
 		boxes.append(box)
-	var guides=rack.base.get_aabb()
+		check(box.end.y+rack.pan.position.y<0.,str(part.name)+" below the sill until requested")
+	var shelf=rack.base.get_aabb()
 	var pan=rack.pan.get_aabb()
-	check(absf(guides.position.y)<.0002 and absf(guides.end.y-rack.pan.position.y-pan.position.y)<.0002,"sill to runners to pan")
-	check(pan.position.x>-.4905 and pan.end.x<.243,"sash on left; terminal on right")
-	check(pan.position.y+rack.pan.position.y>=.0459,"10 mm above the original change tray")
+	var top=-INF
+	for s in rack.base.mesh.get_surface_count():
+		for v in rack.base.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			if v.x>pan.position.x: top=maxf(top,v.y)
+	check(absf(top-rack.pan.position.y-pan.position.y)<.0002,"tray rests on its shelf")
+	check(shelf.end.z<-.129 and rack.pan.position.z+pan.end.z<-.129,"shelf and tray on the shop side")
+	check(pan.position.x>-.49 and pan.end.x<.243,"fits the rubber mat")
 	check(not rack.base.find_children("*","CollisionObject3D",true,false),"no aiming or collision change")
 	# Candy_003 uses mesh Candy_002, 341 x 168 x 588 mm, not its namesake.
-	var display=AABB(Vector3(-.56,-.064,-.829),Vector3(.342,.168,.588))
+	var display=AABB(Vector3(.614,-.064,-.829),Vector3(.342,.168,.588))
 	for node in [rack.base,rack.pan]:
 		for s in node.mesh.get_surface_count():
 			var clear=true
@@ -225,14 +230,19 @@ func exercise(detail: bool):
 	for i in 15: await step(1.10+i*.02,maxf(0.,.67-i*.072),.25)
 	check(rack.duty.jolt==0. and rack.sent<0.,"silence, waiting for a member to come back")
 	player.position.z=1.41
-	var last=rack.pan.position.z
+	var last=rack.pan.position
 	var smooth=true
-	for i in 43:
-		await step(1.4+i*.02,0.,0.)
-		if i==15: check(not rack.ready(view) and rack.pan.position.z>Drawer.HOME,"no grant in mid-travel")
-		smooth=smooth and rack.pan.position.z>=last and rack.pan.position.z-last<.010
-		last=rack.pan.position.z
-	check(smooth and is_equal_approx(last,Drawer.OFFER),"loaded pan rolls out")
+	var steps=ceili(Drawer.SLIDE_TIME/.02)+4
+	for i in steps:
+		var elapsed=i*.02
+		await step(1.4+elapsed,0.,0.)
+		var at=rack.pan.position
+		if elapsed<Drawer.SLIDE_TIME-.001: check(not rack.ready(view),"no grant in mid-travel")
+		if elapsed<Drawer.LIFT_TIME: check(is_equal_approx(at.z,Drawer.HOME),"lift behind the ledge")
+		else: check(absf(at.y+rack.pan.get_aabb().position.y-WindowFrame.MAT_TOP)<.0002,"tray on the mat")
+		smooth=smooth and at.y>=last.y and at.z>=last.z and last.distance_to(at)<.022
+		last=at
+	check(smooth and is_equal_approx(last.z,Drawer.OFFER),"loaded pan rises then slides out")
 	check(rack.ready(view) and is_equal_approx(float(state.offer_at),1.4),"actual end stop authorizes collection once")
 	check(tray_cues==["drawer_slide"],"one outward slide as the load approaches")
 	await snap("offer")
@@ -246,9 +256,10 @@ func exercise(detail: bool):
 	player.item="portable_power"
 	var front=0.
 	var copies=0
-	for i in 51:
+	for i in ceili(Drawer.RETURN_TIME/.02)+4:
 		if i>0: player.held_item.update(player,.02)
-		await step(2.26+i*.02,0.,0.)
+		await step(1.4+(steps+i)*.02,0.,0.)
+		if rack.pan.position.y<Drawer.DECK-.001: check(is_equal_approx(rack.pan.position.z,Drawer.HOME),"clear ledge before lowering")
 		if i==3:
 			check(rack.loadout.is_visible_in_tree(),"supported while the previous equipment lowers")
 			await snap("receive")
@@ -256,7 +267,7 @@ func exercise(detail: bool):
 		if player.held_item.current==player.item and rack.loadout.visible: copies+=1
 	check(copies==0 and player.held_item.shows("portable_power"),"one visible battery at pickup")
 	check(front<.376 and front>.36,"stops inside the sill lip")
-	check(not rack.loadout.visible and is_equal_approx(rack.pan.position.z,Drawer.HOME),"empty pan returns")
+	check(not rack.loadout.visible and rack.pan.position.is_equal_approx(Vector3(0,Drawer.STOW,Drawer.HOME)),"empty pan returns")
 	await snap("return")
 	check(sample>3. and wrist_error<.002 and bar_error<.002,"both real palms track the bar")
 	print("FUEL_SEAT min edge mm %.3f, centre error mm %.3f, separation mm %.3f"%[closest_edge*1000.,middle_error*1000.,hand_gap*1000.])

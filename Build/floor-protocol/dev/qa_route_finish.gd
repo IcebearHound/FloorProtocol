@@ -22,12 +22,19 @@ func check_hatch(map: Node3D):
 	var upper=host.get_node("TransomFrame")
 	var fitted_top=upper.transform*upper.get_aabb()
 	check(not glass.visible and absf(fitted_top.end.y-original.end.y)<.01 and absf(fitted_top.get_center().x-original.get_center().x)<.01,"service sash fits the original facade")
-	var opening=AABB(Vector3(-.43,.15,-.1),Vector3(.86,.52,.2))
-	for key in ["TillPane","RaisedPane","RadioPane","TransomPane"]:
+	var opening=AABB(Vector3(-.57,.076,-.135),Vector3(1.16,1.035,.27))
+	for key in ["TillPane","SlidingSash/SlidingPane","RadioPane","TransomPane"]:
 		var pane=host.get_node(key)
 		check(pane.mesh==glass.mesh and not opening.intersects(pane.transform*pane.get_aabb()),key+" leaves the hand-off clear")
-	var attendant=AABB(Vector3(-.245,.14,-1.12),Vector3(.49,.58,.46))
-	for key in ["Management_009","Candy_002","Candy_005"]:
+	var leaf=host.get_node("SlidingSash")
+	var on_duty=c.State.FiveDay.active(c.public) and c.public.five_day.event=="D2-03"
+	check(is_zero_approx(leaf.position.x)==on_duty and (leaf.transform*leaf.get_aabb()).intersects(opening)!=on_duty,"slide shut off shift")
+	for key in ["Till","CardReader"]:
+		var reader=host.get_node(key)
+		check((reader.transform*reader.get_aabb()).end.z<-.12,key+" stays inside the shop")
+	check(not host.has_node("ChangeTray") and host.get_node("ServiceSign").text=="社区领取" and host.get_node("PriceSign").text=="备件询价","no outdoor payments; two distinct services")
+	var attendant=AABB(Vector3(-.285,-1.16,-1.16),Vector3(.57,1.82,.54))
+	for key in ["Management","Management_009","Gadgets_01","Candy_002","Candy_005","Candy_003"]:
 		var prop=map.get_node("Buildings/B02/"+key)
 		var box=host.global_transform.affine_inverse()*prop.global_transform*prop.get_aabb()
 		check(not box.intersects(attendant),key+" clear of the D2-03 attendant")

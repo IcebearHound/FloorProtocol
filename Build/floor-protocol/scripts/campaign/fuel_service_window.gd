@@ -4,7 +4,12 @@ extends "res://scripts/campaign/route_objects.gd"
 const SILL=Vector3(-110.8,1.30,15.59)
 const Livery=preload("res://scripts/campaign/petrol_eaves.gd")
 const LACQUER=Livery.OXIDE
-const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Notices=preload("res://scripts/campaign/service_counter_cards.gd")
+const SLEEVE=Vector3(-.858,.38,.016)
+const PRICES=Vector3(1.302,.38,.016)
+const STONE=Color("d3cfc3")
+const ALLOY=Color("a6a8a6")
+const MAT_TOP=.046
 
 static func install(map: Node3D,offset: Vector3):
 	# The station is a street landmark even outside the collection shift.
@@ -42,99 +47,107 @@ func glazing(map: Node3D,host: Node3D):
 	glass.shader=preload("res://shaders/building_window.gdshader")
 	glass.set_shader_parameter("opacity",.092)
 	glass.set_shader_parameter("weathering",.19)
-	# Recess the two fixed panes into slim timber liners. The raised sash
-	# rides on the customer side, forward of the original glazing plane.
-	var liner=map.get_node("Buildings/B03/Window_frame_03").get_active_material(0).duplicate()
-	liner.albedo_color=Color("a9a5a0")
+	var moving=new()
+	moving.sash()
+	var leaf=moving.mount(host,"SlidingSash",1,0.)
+	# The sliding leaf parks on the shop side of the fixed return. Neither
+	# it nor the handle hangs over the employee or the hand-off.
 	for row in [
-		["Till",Vector3(-.815,.595,0),Vector2(.60,1.19)],
-		["Radio",Vector3(1.33,.595,0),Vector2(1.616,1.19)],
-		["Raised",Vector3(.003,.98,.073),Vector2(1.04,.42)],
+		["Till",Vector3(-.858,.61,0),Vector2(.50,1.13)],
+		["Radio",Vector3(1.376,.61,0),Vector2(1.502,1.13)],
+		["Sliding",Vector3(1.252,.61,-.064),Vector2(1.25,1.13)],
 		["Transom",Vector3(.513,1.714,0),Vector2(3.248,1.066)]
 	]:
 		var key=row[0]; var center=row[1]; var size=row[2]
-		match key:
-			"Transom":
-				stock(map,host,"B09/Frame_Windows_10","TransomFrame",center,Vector3(size.x,size.y,.117))
-			"Raised":
-				stock(map,host,"B09/Frame_Windows_06","RaisedFrame",center,Vector3(.095,size.y,size.x),Basis(Vector3.UP,PI/2))
-			_:
-				var frame=stock(map,host,"B03/Window_frame_03",key+"Frame",center,Vector3(size.x,size.y,.13))
-				frame.material_override=liner
-		var pane=stock(map,host,"B02/Glass_003",key+"Pane",center,Vector3(size.x-.014,size.y-.03,.014))
+		if key=="Transom":
+			stock(map,host,"B09/Frame_Windows_10","TransomFrame",center,Vector3(size.x,size.y,.117))
+		var pane=stock(map,leaf if key=="Sliding" else host,"B02/Glass_003",key+"Pane",center,Vector3(size.x-.014,size.y-.03,.014))
 		pane.material_override=glass
 		pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	leaf.position.x=Notices.SHUT
 	stock(map,host,"B03/Blinds_03_001","Slats",Vector3(.513,1.79,-.112),Vector3(3.216,.855,.001))
 
 func counter(map: Node3D,host: Node3D):
-	# The laundry till faces opposite ways in the two layouts. Its keys
-	# should face the attendant inside, not the customer behind the glass.
+	# The donor register faces opposite ways in the two layouts.
 	var till=map.get_node("Buildings/B04/Cash_register")
 	var yaw=(map.global_basis.inverse()*till.global_basis).orthonormalized().get_euler().y
-	stock(map,host,"B04/Cash_register","Till",Vector3(-.823,.269,-.355),Vector3(.39,.342,.43),Basis(Vector3.UP,1.81-yaw))
-	stock(map,host,"B03/Tray","ChangeTray",Vector3(-.127,.018,.189),Vector3(.403,.036,.283))
-	stock(map,host,"B05/Payment_Terminal","CardReader",Vector3(.316,.083,.245),Vector3(.246,.025,.146),Basis(Vector3.RIGHT,.32)*Basis(Vector3.UP,PI/2))
-	var sign=Label3D.new()
-	sign.name="ServiceSign"; sign.font=FONT; sign.font_size=80; sign.pixel_size=.00116
-	sign.text="值 班 窗 口"; sign.outline_size=0; sign.modulate=PAPER
-	sign.position=Vector3(0,.991,.148)
-	host.add_child(sign)
+	stock(map,host,"B04/Cash_register","Till",Vector3(-.909,.201,-.39),Vector3(.325,.322,.388),Basis(Vector3.UP,1.69-yaw))
+	stock(map,host,"B05/Payment_Terminal","CardReader",Vector3(1.223,-.034,-.334),Vector3(.205,.026,.123),Basis(Vector3.UP,-PI*.5))
+	Notices.letter(host,"ServiceSign",SLEEVE+Vector3(0,.045,.008),"社区领取",.076,Livery.WHITE)
+	Notices.letter(host,"CollectionState",SLEEVE+Vector3(0,-.057,.008),"暂停办理",.051,LACQUER)
+	Notices.letter(host,"PriceSign",PRICES+Vector3(0,.045,.008),"备件询价",.076,Livery.WHITE)
+	Notices.letter(host,"PriceState",PRICES+Vector3(0,-.057,.008),"外场结账",.051,INK)
 	var lamp=task_light(host,Vector3(-.29,1.136,-.108),2.36,1.62)
 	lamp.spot_angle=65
 	lamp.light_specular=.48
 
 func workstation(map: Node3D,host: Node3D):
-	# The old monitor was at the attendant's head. Face the original screen
-	# and keyboard down the length of the bench, behind the hand-off point.
-	# Move intact nodes so each collider follows its own tabletop prop.
-	for item in [
-		["Management_009",Vector2(-.10,-1.874),-PI/2],
-		["Management_006",Vector2(-.184,-1.575),0.],
-		["Management_007",Vector2(.143,-1.586),0.],
-		["Management_002",Vector2(.045,-1.147),0.],
-		# Shelf and backing move together, clear of the clerk's shoulder.
-		["Candy_002",Vector2(-.444,-1.032),0.],
-		["Candy_005",Vector2(-.435,-1.2346),0.],
-		["Candy_003",Vector2(-.389,-.535),0.]
-	]:
-		var node=map.get_node("Buildings/B02/"+item[0])
-		var local=host.global_transform.affine_inverse()*node.global_transform
-		var original=(local*node.get_aabb()).get_center()
-		local.basis=Basis(Vector3.UP,item[2])*Basis(Vector3.RIGHT,-PI/2)*Basis.from_scale(local.basis.get_scale())
-		local.origin=Vector3(item[1].x,original.y,item[1].y)-local.basis*node.get_aabb().get_center()
+	# The imported 4.4 m checkout used to run straight through the clerk.
+	# Shift the bench and its stock as intact nodes (including collisions),
+	# leaving the overhead monitor and the pillar's original mount in place.
+	var shop=map.get_node("Buildings/B02")
+	var frame=host.global_transform.affine_inverse()
+	var bench=shop.get_node("Management")
+	var shift=.973-(frame*bench.global_transform*bench.get_aabb()).get_center().x
+	var centres={
+		"Management_009":Vector2(.856,-1.98),
+		"Management_002":Vector2(.858,-1.536),
+		"Pack_lighters":Vector2(1.214,-2.217),
+		"Gadgets_01":Vector2(1.208,-.91)
+	}
+	for key in ["Management","Management_001","Management_002","Management_003","Management_004","Management_005",
+			"Management_006","Management_007","Management_009","Management_010","Management_011","Gadgets","Gadgets_01",
+			"Candy","Candy_001","Candy_002","Candy_003","Candy_004","Candy_005","Pack_lighters"]:
+		var node=shop.get_node(key)
+		var local=frame*node.global_transform
+		if centres.has(key):
+			var at=centres[key]
+			var height=(local*node.get_aabb()).get_center().y
+			if key=="Management_009":
+				local.basis=Basis(Vector3.RIGHT,-PI/2)*Basis.from_scale(local.basis.get_scale())
+			local.origin=Vector3(at.x,height,at.y)-local.basis*node.get_aabb().get_center()
+		else:
+			local.origin.x+=shift
 		node.global_transform=host.global_transform*local
 
+func sash():
+	for side in [-1.,1.]:
+		var x=1.252+side*.604
+		box(Vector3(x,.61,-.064),Vector3(.042,1.14,.046),ALLOY,METAL)
+		box(Vector3(x-side*.023,.61,-.064),Vector3(.006,1.09,.027),RUBBER)
+	for y in [.059,1.153]:
+		box(Vector3(1.252,y,-.064),Vector3(1.21,.038,.046),ALLOY,METAL)
+	tube([Vector3(.653,.397,-.084),Vector3(.653,.397,-.135),Vector3(.653,.574,-.135),Vector3(.653,.574,-.084)],.012,INK)
+
 func joinery():
-	# Flush return on the inside for the register. The battery and tester
-	# already occupy the centre of the interior bench in D2-03.
-	soft(Vector3(-.813,-.034,-.406),Vector3(.60,.068,.537),.018,LACQUER)
-	soft(Vector3(-.816,.049,-.353),Vector3(.583,.098,.531),.014,RUBBER)
-	soft(Vector3(-.284,-.033,.139),Vector3(1.687,.066,.553),.026,STEEL,METAL)
-	soft(Vector3(-.284,-.029,.149),Vector3(1.69,.031,.551),.027,LACQUER)
-	box(Vector3(-.284,-.011,.416),Vector3(1.635,.006,.003),BRASS,METAL)
-	# Sight stripes on the fixed panes; the forecourt intercom sits in front.
-	for span in [[-.815,.58],[1.33,1.576]]:
-		box(Vector3(span[0],.514,.009),Vector3(span[1],.037,.002),LACQUER)
-		box(Vector3(span[0],.481,.009),Vector3(span[1],.014,.002),Livery.WHITE)
-	# Pair of sash channels and a bent steel pull on the raised leaf.
-	for side in [-1,1]:
-		var x=.517*side
-		box(Vector3(x,.595,.059),Vector3(.053,1.19,.149),LACQUER)
-		box(Vector3(x,.595,.134),Vector3(.012,1.18,.007),STEEL,METAL)
-		for y in [.077,1.118]: rod(Vector3(x,y,.136),Vector3(x,y,.143),.012,STEEL)
-		rod(Vector3(side*.197,.81,.104),Vector3(side*.197,.81,.207),.013,STEEL)
-	rod(Vector3(-.21,.81,.196),Vector3(.21,.81,.196),.015,STEEL)
-	rod(Vector3(-.147,.81,.196),Vector3(.147,.81,.196),.018,RUBBER,PAINT)
-	soft(Vector3(0,.99,.125),Vector3(.677,.03,.168),.019,Livery.RED,PAINT,FACE)
-	for side in [-1,1]:
-		rod(Vector3(side*.304,.99,.078),Vector3(side*.304,.99,.145),.009,BRASS)
-	box(Vector3(.513,1.189,-.108),Vector3(3.23,.075,.149),LACQUER)
+	# One continuous stone sill. The projection stops short of the original
+	# outer lip; brackets take it back to the wall rather than a cash slot.
+	soft(Vector3(-.176,.008,.142),Vector3(1.87,.064,.542),.023,STONE)
+	box(Vector3(-.176,-.016,.412),Vector3(1.814,.009,.006),ALLOY,METAL)
+	soft(Vector3(-.118,MAT_TOP-.003,.134),Vector3(.809,.006,.514),.018,Color("697371"))
+	for x in [-.849,.503]:
+		box(Vector3(x,-.147,.108),Vector3(.043,.25,.022),ALLOY,METAL)
+		box(Vector3(x,-.034,.234),Vector3(.044,.021,.277),ALLOY,METAL)
+		rod(Vector3(x,-.254,.109),Vector3(x,-.034,.331),.013,ALLOY)
+	# Side return closes the gap under the right pane.
+	box(Vector3(1.445,.008,.009),Vector3(1.38,.064,.272),STONE)
+	for x in [-1.094,-.606,.62,2.119]:
+		box(Vector3(x,.608,0),Vector3(.04,1.142,.064),ALLOY,METAL)
+	# The lower bead is interrupted by the transfer mat, not a trip rail.
+	for span in [[-.85,.51],[1.37,1.525]]:
+		for y in [.059,1.153]: box(Vector3(span[0],y,0),Vector3(span[1],.038,.061),ALLOY,METAL)
+		box(Vector3(span[0],.61,.009),Vector3(span[1],.032,.002),LACQUER)
+		box(Vector3(span[0],.584,.009),Vector3(span[1],.009,.002),Livery.WHITE)
+	box(Vector3(.513,1.189,-.073),Vector3(3.23,.075,.206),ALLOY,METAL)
 	box(Vector3(-.29,1.143,-.108),Vector3(1.44,.026,.088),IVORY)
-	# Non-slip insert on the floor of the metal tray and a cabled POS cradle.
-	soft(Vector3(-.127,.014,.189),Vector3(.366,.004,.248),.017,LACQUER)
-	for i in 3:
-		var at=Vector3(-.214+.064*i,.016,.136+.031*(i%2))
-		rod(at,at+Vector3.UP*.004,.018,BRASS if i==1 else STEEL,METAL,20)
-	soft(Vector3(.316,.013,.245),Vector3(.133,.026,.19),.023,RUBBER)
-	soft(Vector3(.316,.057,.226),Vector3(.131,.04,.191),.019,RUBBER,PAINT,Basis(Vector3.RIGHT,.32))
-	tube([Vector3(.316,.11,.134),Vector3(.316,.107,.092),Vector3(.321,.065,.054),Vector3(.385,.016,.056),Vector3(.472,.01,.055),Vector3(.505,.01,.062)],.006,INK,PAINT)
+	# A pair of matching changeable slips in acrylic pockets, not a floating sign.
+	for at in [SLEEVE,PRICES]:
+		soft(at,Vector3(.41,.009,.224),.011,Livery.WHITE,PAINT,FACE)
+		box(at+Vector3(0,.045,.005),Vector3(.395,.116,.002),LACQUER)
+		for x in [-.152,.152]: box(at+Vector3(x,.113,0),Vector3(.053,.028,.012),Color("d8caac"))
+	# Register, terminal and the clerk's cup all live behind glass.
+	box(Vector3(-.911,-.582,-.359),Vector3(.373,1.15,.473),Color("878577"))
+	soft(Vector3(-.907,.016,-.362),Vector3(.407,.048,.505),.014,STONE)
+	soft(Vector3(1.223,-.0585,-.334),Vector3(.134,.023,.212),.013,RUBBER)
+	tube([Vector3(1.226,-.043,-.429),Vector3(1.25,-.064,-.484),Vector3(1.396,-.064,-.51),Vector3(1.449,-.102,-.51),Vector3(1.444,-.277,-.51)],.005,INK)
+	mug(Vector3(1.019,-.07,-.307),Livery.WHITE,-.86)

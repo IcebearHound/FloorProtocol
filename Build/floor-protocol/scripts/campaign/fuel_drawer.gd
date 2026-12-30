@@ -1,17 +1,26 @@
 extends RefCounted
-## One sliding transfer pan for the D2-03 service kit. Distances are
+## The D2-03 kit is kept on a shelf inside, below the window. Distances are
 ## in the +Z customer frame of the actual sash, in both street layouts.
-const SILL=preload("res://scripts/campaign/fuel_service_window.gd").SILL
+const WindowFrame=preload("res://scripts/campaign/fuel_service_window.gd")
+const SILL=WindowFrame.SILL
 const Assets=preload("res://scripts/campaign/five_day_assets.gd")
 const LOWER=preload("res://scripts/held_item_state.gd").LOWER_TIME
 const DETAIL="res://assets/cast_detail/09.res"
-const HOME=-.034
+const HOME=-.344
+const STOW=-.438
+const DECK=WindowFrame.MAT_TOP+.020
 const OFFER=.158
-const SLIDE_TIME=.71
+const LIFT_TIME=.72
+const SLIDE_TIME=LIFT_TIME+.82
+const RETURN_START=.27
+const LOWER_AT=RETURN_START+.82
+const RETURN_TIME=LOWER_AT+LIFT_TIME
+const PUSH_CUE=SLIDE_TIME-.37
+const REST_CUE=RETURN_TIME-.06
 const BAR=Vector3(0,.231,-.35)
 const HAND_X={"right":-.124,"left":.093}
 const Shift=preload("res://scripts/campaign/forecourt_shift.gd")
-const REMOTE=Vector3(-.525,.244,-.311)
+const REMOTE=Vector3(-.575,.244,-.311)
 var base: Node3D
 var pan: MeshInstance3D
 var remote: Node3D
@@ -20,26 +29,24 @@ var wedges=[]
 var duty
 var sent=-INF
 var taken=-INF
-var position_at_pickup=HOME
+var position_at_pickup=Vector3(0,STOW,HOME)
 var previous=-1.
 
 class Press extends "res://scripts/campaign/casting_surface.gd":
 	const IRONWORK=Color("c9c8b5")
 	const GRIP=Color("473e31")
 
-	func tracks():
-		# The short remote to the left of the tray has the same orange
-		# crossbar as the emergency lever. It is behind the glass.
+	func shelf():
+		# The rear edge of the sill is at -.129; the tray is lifted
+		# behind it. No runners, catch or switch on the customer's side.
+		var top=STOW-.020
+		soft(Vector3(-.22,top-.016,HOME),Vector3(.968,.032,.423),.015,IRONWORK,ZINC)
+		for x in [-.659,.206]:
+			box(Vector3(x,(top-1.196)*.5,HOME),Vector3(.026,top+1.196,.374),IRONWORK,IRON)
+		box(Vector3(-.617,(top+.052)*.5,-.311),Vector3(.144,.052-top,.125),IRONWORK,IRON)
 		box(REMOTE-Vector3(.028,.103,.005),Vector3(.182,.182,.118),IRONWORK,IRON)
 		box(REMOTE-Vector3(.028,.103,-.057),Vector3(.167,.166,.012),INK)
 		box(REMOTE-Vector3(0,.088,-.066),Vector3(.034,.112,.011),IRONWORK)
-		# The guide shoes fasten to the bare steel either side of the
-		# change tray. A 10 mm gap above its rim lets coins stay in it.
-		for x in [-.393,.155]:
-			soft(Vector3(x,.008,.125),Vector3(.069,.016,.479),.012,Color.WHITE,RUBBER)
-			soft(Vector3(x,.024,.078),Vector3(.052,.019,.576),.007,IRONWORK,ZINC)
-			soft(Vector3(x,.039,.078),Vector3(.043,.014,.561),.006,Color.WHITE,RUBBER)
-			for z in [-.192,.335]: box(Vector3(x,.037,z),Vector3(.055,.01,.009),BELT)
 
 	func tray():
 		var middle=-.1195
@@ -65,8 +72,8 @@ class Press extends "res://scripts/campaign/casting_surface.gd":
 				rod(at+Vector3.RIGHT*.072*end,at+Vector3.RIGHT*.078*end,.019,BELT,PAINT,16)
 
 func mount(parent: Node3D,at: Vector3):
-	var guides=Press.new(); guides.tracks()
-	base=guides.attach(parent,"CounterRails")
+	var rack=Press.new(); rack.shelf()
+	base=rack.attach(parent,"CounterShelf")
 	base.position=at
 	var key=Press.new()
 	key.rod(Vector3(-.085,0,0),Vector3(.084,0,0),.027,Color("ed812d"),Press.PAINT,14)
@@ -75,7 +82,7 @@ func mount(parent: Node3D,at: Vector3):
 	remote.position=REMOTE+Vector3.BACK*.088
 	var slide=Press.new(); slide.tray()
 	pan=slide.attach(base,"TransferPan")
-	pan.position=Vector3(0,.066,HOME)
+	pan.position=Vector3(0,STOW,HOME)
 	loadout=Node3D.new(); loadout.name="CounterKit"; pan.add_child(loadout)
 	# Original metre-scale bodies. Both probes point along the pan, and
 	# the folded strap sits in front, clear of the pack's rubber feet.
@@ -138,7 +145,7 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 	sent=float(f.world.fuel.get("offer_at",-INF)) if f.done.has("isolate") else -INF
 	if not picked: taken=-INF
 	elif taken==-INF:
-		position_at_pickup=pan.position.z
+		position_at_pickup=pan.position
 		taken=now-2. if previous<0. else now
 	var time=now-taken
 	if picked:
@@ -148,20 +155,22 @@ func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,soun
 		if loadout.visible:
 			loadout.visible=time<LOWER and not players.values().any(func(p): return is_instance_valid(p) and p.held_item.current=="portable_power")
 		var release=smoothstep(.0,LOWER,time)
-		var start=position_at_pickup+.019*release
-		pan.position.z=lerpf(start,HOME,smoothstep(.27,.92,time))
+		var start=position_at_pickup.z+.019*release
+		pan.position.z=lerpf(start,HOME,smoothstep(RETURN_START,LOWER_AT,time))
+		pan.position.y=lerpf(position_at_pickup.y,STOW,smoothstep(LOWER_AT,RETURN_TIME,time))
 	else:
 		loadout.show()
 		var include_pair=not f.get("items",{}).get("wedge",false)
 		for stop in wedges: stop.visible=include_pair
-		pan.position.z=lerpf(HOME,OFFER,smoothstep(.07,SLIDE_TIME,now-sent)) if sent!=-INF else HOME
-	# The slide includes its own end stop. Start it under the attendant's
-	# push, not at dialogue end or when a remote player receives the item.
+		var elapsed=now-sent if sent!=-INF else 0.
+		pan.position.y=lerpf(STOW,DECK,smoothstep(0.,LIFT_TIME,elapsed))
+		pan.position.z=lerpf(HOME,OFFER,smoothstep(LIFT_TIME,SLIDE_TIME,elapsed))
+	# The slide belongs to the push; the catch to the return to the shelf.
 	if sound and previous>=0. and now-previous<.25:
 		if previous<reached and now>=reached: sound.spatial("drawer_catch",remote.global_position,-17.)
-		if not picked and previous<sent+.34 and now>=sent+.34:
+		if not picked and previous<sent+PUSH_CUE and now>=sent+PUSH_CUE:
 			sound.spatial("drawer_slide",pan.global_position,-12.)
-		elif picked and previous<taken+.86 and now>=taken+.86:
+		elif picked and previous<taken+REST_CUE and now>=taken+REST_CUE:
 			sound.spatial("drawer_catch",pan.global_position,-13.)
 	previous=now
 	base.show()
@@ -183,6 +192,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 	var reply=0.
 	var jolt=0.
 	var fitted=false
+	var lift=0.
 
 	func attach(avatar,station):
 		bind(avatar); name="WindowDuty03"
@@ -236,7 +246,10 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 		pose.basis*=arm.roll
 		var outward=1. if side=="left" else -1.
 		reach_with_clavicle(arm,goal)
-		bend(arm.arm,arm.forearm,arm.hand,goal,drawer.global_basis*Vector3(.09*outward,-1.,-.19))
+		# Bring the elbows out when working below the waist. A straight
+		# downward pole becomes parallel to the forearm on the low shelf.
+		var pole=Vector3(.38*outward,-.78,-.47).lerp(Vector3(.09*outward,-1.,-.19),lift)
+		bend(arm.arm,arm.forearm,arm.hand,goal,drawer.global_basis*pole)
 		var elbow=world_pose(arm.forearm)
 		var palm=world_pose(arm.hand)
 		var axis=(palm.origin-elbow.origin).normalized()
@@ -256,8 +269,9 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 		var yaw=(axes.inverse()*actor.global_basis.orthonormalized()).get_euler().y
 		var turn=smoothstep(.0,.96,absf(yaw))
 		var out=clampf(inverse_lerp(HOME,OFFER,drawer.position.z),0.,1.)
+		lift=clampf(inverse_lerp(STOW,DECK,drawer.position.y),0.,1.)
 		var face=world_pose(head).basis.orthonormalized()
-		var lean=.193+.34*out-.056*turn-.035*jolt+.012*sin(actor.clock*2.2)
+		var lean=lerpf(.042,.193,lift)+.34*out-.056*turn-.035*jolt+.012*sin(actor.clock*2.2)
 		orient(spine,Basis(axes.x,lean)*world_pose(spine).basis.orthonormalized())
 		orient(chest,Basis(axes.x,lean*.14)*world_pose(chest).basis.orthonormalized())
 		# The authoritative body still turns towards bay three. The eyes
@@ -275,7 +289,7 @@ class Attendant extends "res://scripts/campaign/linen_grip.gd":
 				continue
 			var grip=axes*Basis(Vector3.UP,.74+yaw*.41)*Basis(Vector3.RIGHT,-.53)*across
 			# Keep the rising fingers on this side of the planted left hand.
-			var stop=actor.global_position+axes*Vector3(-.052,1.455,.374)
+			var stop=actor.global_position+axes*Vector3(-.114,lerpf(1.235,1.455,lift),.374)
 			var reach=contact.interpolate_with(Transform3D(grip,stop),turn)
 			reach.origin+=axes.y*(.095*sin(PI*turn)+.033*turn*jolt)
 			if throw_switch>0.:

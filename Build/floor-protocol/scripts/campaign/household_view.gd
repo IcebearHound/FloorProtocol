@@ -13,6 +13,7 @@ var apartment_lamps=[]
 var blackout_seen=false
 var cargo_audio={}
 var job_signature=[]
+var counter_cards
 const Tasks=preload("res://scripts/campaign/household_tasks.gd")
 
 func panel(key: String):
@@ -52,6 +53,7 @@ func update():
 	var v=c.public; var t=v.get("home_tasks",{})
 	if map_id!=c.map.get_instance_id():
 		map_id=c.map.get_instance_id()
+		counter_cards=preload("res://scripts/campaign/service_counter_cards.gd").new()
 		# Establish the restored state before any local or remote action sounds.
 		cargo_audio=cargo_signature(v.get("cargo",{}))
 		apartment_lamps.clear(); blackout_seen=false
@@ -115,6 +117,7 @@ func update():
 	var community_collection=c.State.FiveDay.active(v) and v.five_day.event=="D4-02"
 	courier.visible=v.stage=="home" and (v.day<=2 or community_collection)
 	if c.targets.has("parcel_desk"): c.targets.parcel_desk.collision_layer=4 if courier.visible else 0
+	if c.Layout.active(c): counter_cards.update(c,courier.visible,community_collection)
 	update_jobs()
 	var parcel=c.map.get_node_or_null("ParcelAtDesk")
 	if parcel: parcel.visible=t.get("manifest",false) and v.stage=="home" and v.day==1 and not t.get("parcel_done",false) and cargo.get("item","")!="parcel"

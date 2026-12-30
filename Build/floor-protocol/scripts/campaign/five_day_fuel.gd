@@ -32,6 +32,14 @@ func setup(world):
 	original_staff=c.map.get_node("Buildings/GasStation/加油站值班员")
 	_stage_counter_display(c.map)
 	w.anchor("five_fuel_counter","加油站领取窗",Space.point(c,"B02",Vector3(-110.8,1.5,16.05)),Space.point(c,"B02",Shift.REGISTER))
+	# Looking at the employee or the card on the left pane reaches the same
+	# counter. Keep the original front box for reach and hand-off validation.
+	var window=CollisionShape3D.new()
+	window.name="WindowReach"
+	window.shape=BoxShape3D.new()
+	window.shape.size=Vector3(1.525,.67,.096)
+	window.position=Vector3(-.268,.164,-.353)
+	c.targets.five_fuel_counter.add_child(window)
 	w.anchor("five_fuel_cart","备用蓄电池",CART_START+Vector3(0,.8,.35),CART_START+Vector3(0,0,1.2))
 	w.anchor("five_fuel_bay","三号位 · 黄出租",Space.point(c,"B02",Shift.CAB+Vector3.UP*1.4),Space.point(c,"B02",Shift.VERGE))
 	# A landmark, never a required standing mark or an E interaction.

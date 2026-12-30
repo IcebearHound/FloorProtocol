@@ -3,6 +3,26 @@ extends "res://dev/qa_forecourt.gd"
 ## Look at the tray before and after using the actual collection input.
 var offered=false
 var retired=false
+var checked_prices=false
+
+func aim(target: Node3D):
+	if not checked_prices and current_endpoint()=="D2-03" and target==c.targets.five_fuel_counter and not c.public.five_day.done.has("register") and c.Reach.accessible(p,target):
+		checked_prices=true
+		var rail=c.five_day.fuel.drawer
+		var window=c.map.get_node("CashWindow")
+		var funds=c.public.funds
+		check(rail.pan.position.is_equal_approx(Vector3(0,rail.STOW,rail.HOME)) and is_zero_approx(window.get_node("SlidingSash").position.x),"open window, no kit during registration")
+		if check(c.targets.has("fuel_spares_board"),"separate price card"):
+			await super.aim(c.targets.fuel_spares_board)
+			if check(c.aim()=="fuel_spares_board","right-hand card is readable from the real approach"):
+				key(KEY_E); key(KEY_E,false); await step(3)
+				check("维修材料" in c.notice.text and "外场" in c.notice.text,"published prices and original till")
+				await capture_endpoint("fuel-inquiry")
+				key(KEY_Q); key(KEY_Q,false); await step(3)
+				check("左边" in c.notice.text and c.public.funds==funds and not c.public.five_day.done.has("register"),"wrong window points left without registering")
+	await super.aim(target)
+	if checked_prices and target==c.targets.get("five_fuel_counter") and not c.public.five_day.done.has("register"):
+		await capture_endpoint("fuel-open")
 
 func no_proxies() -> bool:
 	for prop in c.five_day.physical_sources.values():
@@ -25,13 +45,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not await super.physical(task_id,move_to_station): return false
 	if task_id!="power": return true
 	var rail=c.five_day.fuel.drawer
-	for i in 120:
-		if is_equal_approx(rail.pan.position.z,rail.HOME): break
+	var home=Vector3(0,rail.STOW,rail.HOME)
+	for i in 210:
+		if rail.pan.position.is_equal_approx(home): break
 		await step()
 	await capture_endpoint("returned")
 	print("POWER_SLIDE closed=",rail.pan.position.z," held=",p.inventory.equipped)
-	retired=not rail.loadout.visible and is_equal_approx(rail.pan.position.z,rail.HOME)
-	return check(offered and retired and no_proxies() and p.inventory.equipped=="portable_power","attendant retracts the empty drawer after the transfer")
+	retired=not rail.loadout.visible and rail.pan.position.is_equal_approx(home)
+	return check(checked_prices and offered and retired and no_proxies() and p.inventory.equipped=="portable_power","attendant stows the empty tray after the transfer")
 
 func route():
 	await super.route()

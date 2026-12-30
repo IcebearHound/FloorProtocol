@@ -4,6 +4,8 @@ extends "res://scripts/campaign/route_objects.gd"
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const Signs=preload("res://scripts/campaign/shop_signs.gd")
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
+const Aisles=preload("res://scripts/campaign/parcel_aisles.gd")
+const Notices=preload("res://scripts/campaign/service_counter_cards.gd")
 const PRINT=preload("res://assets/fieldwork/parcel_depot.png")
 const CARD=preload("res://assets/fieldwork/carton.png")
 const ENTRANCE=Transform3D(Basis(Vector3.UP,PI),Vector3(-38.8,0.,64.76))
@@ -12,8 +14,22 @@ const COBALT=Color("085cba")
 const OCEAN=Color("133e68")
 const SNOW=Color("e6eded")
 const ALLOY=Color("98abb4")
-const BAYS=[Vector3(-5.55,-.16,-2.91),Vector3(-5.55,-.16,-4.54),Vector3(3.98,-.16,-2.91)]
+const FLOOR=-.16
+# From the door: wall row 01, then 02 and 03 back to back. Zone 04
+# wraps the original shelving at the rear. Keep the ramp (first 2 m)
+# and the loading shutter free of shelving, tables and loose packages.
+const ROW_X=[-5.49,-3.293,-2.837]
+const BAY_Z=[-2.91,-4.54]
 const BAY_SIZE=Vector3(1.6,2.18,.45)
+const TILL=AABB(Vector3(-1.012,FLOOR,-4.095),Vector3(2.024,1.12,.69))
+const WING=AABB(Vector3(1.012,FLOOR,-4.095),Vector3(1.328,1.12,.69))
+const RETURN=AABB(Vector3(1.65,FLOOR,-3.405),Vector3(.69,1.12,1.295))
+const STAFF_STEP=AABB(Vector3(-.988,FLOOR,-4.693),Vector3(1.132,.2,.618))
+const OUTGOING=AABB(Vector3(3.655,FLOOR,-3.71),Vector3(.49,1.006,1.6))
+const SHIPPING=Vector3(1.995,1.176,-2.193)
+const SORT_X=[1.,2.2,3.4]
+const INCOMING=-6.46
+const SHELVED=Vector3(0,1.08,-7.595)
 const WHITE_LIGHT=Color("e0f1ff")
 enum { INKJET=5, BACKLIT, FLUORESCENT, PAPERBOARD, WINDOW }
 
@@ -23,7 +39,9 @@ static func patterns() -> Dictionary:
 	front.shopfront()
 	var room=new()
 	room.ceiling()
-	for i in BAYS.size(): room.bay(i)
+	for i in ROW_X.size()*BAY_Z.size(): room.bay(i)
+	room.packing_desk()
+	room.despatch_bins()
 	room.rear_wall()
 	return {"front":front.cut_pattern(),"room":room.cut_pattern()}
 
@@ -129,6 +147,9 @@ static func install(map: Node3D,drawings: Dictionary):
 	Street.detail(stock,42.)
 	stock.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fit.shelf_bodies(depot)
+	fit.service_marks(depot)
+	fit.sorting(map,lot)
+	Aisles.connect_navigation(map,ENTRANCE,footprints())
 	fit.lighting(depot)
 	trolleys(lot)
 	var plate=map.get_node("Dispatch/Counter/Magpie")
@@ -278,7 +299,22 @@ func lighting(depot: Node3D):
 		light.set_meta("circuit","shop")
 
 static func bay_pose(i: int) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP,PI*.5 if i<2 else -PI*.5),BAYS[i])
+	var row=floori(i/float(BAY_Z.size()))
+	return Transform3D(Basis(Vector3.UP,-PI*.5 if row==1 else PI*.5),Vector3(ROW_X[row],FLOOR,BAY_Z[i%BAY_Z.size()]))
+
+# Consolidate touching sections for the route mesh: no route down a
+# 6 mm seam, or across the return to reach the front of the scale.
+static func footprints() -> Array:
+	var half=BAY_SIZE.z*.5
+	var length=BAY_Z.front()-BAY_Z.back()+BAY_SIZE.x
+	var back=BAY_Z.back()-BAY_SIZE.x*.5
+	return [
+		Rect2(ROW_X[0]-half,back,BAY_SIZE.z,length),
+		Rect2(ROW_X[1]-half,back,ROW_X[2]-ROW_X[1]+BAY_SIZE.z,length),
+		Rect2(TILL.position.x,STAFF_STEP.position.z,TILL.size.x+WING.size.x,TILL.end.z-STAFF_STEP.position.z),
+		Rect2(RETURN.position.x,RETURN.position.z,RETURN.size.x,RETURN.size.z),
+		Rect2(OUTGOING.position.x,OUTGOING.position.z,OUTGOING.size.x,OUTGOING.size.z)
+	]
 
 func shelf_bodies(depot: Node3D):
 	var body=StaticBody3D.new()
@@ -286,12 +322,122 @@ func shelf_bodies(depot: Node3D):
 	depot.add_child(body)
 	var shape=BoxShape3D.new()
 	shape.size=BAY_SIZE
-	for i in BAYS.size():
+	for i in ROW_X.size()*BAY_Z.size():
 		var support=CollisionShape3D.new()
 		support.shape=shape
 		support.transform=bay_pose(i)
 		support.position.y+=BAY_SIZE.y*.5
 		body.add_child(support)
+	var counter=StaticBody3D.new()
+	counter.name="PackingBench"
+	depot.add_child(counter)
+	for part in [WING,RETURN,OUTGOING,STAFF_STEP]:
+		var hit=CollisionShape3D.new()
+		hit.shape=BoxShape3D.new()
+		hit.shape.size=part.size
+		hit.position=part.get_center()
+		counter.add_child(hit)
+
+func service_marks(depot: Node3D):
+	Notices.letter(depot,"PickupState",Vector3(.207,.511,-3.38),"取件出库",.192,PAPER)
+	Notices.letter(depot,"ShippingSign",SHIPPING+Vector3(0,.044,.015),"寄件 · 问题件",.071,PAPER)
+	Notices.letter(depot,"ShippingState",SHIPPING+Vector3(0,-.069,.015),"业务咨询",.052,OCEAN)
+	Notices.letter(depot,"Staging",Vector3(2.186,.871,-7.237),"待分拣",.067,OCEAN)
+
+func sorting(map: Node3D,lot: Node3D):
+	# Keep the rear cross-aisle open between 04 and the numbered rows.
+	# Move each real crate with its own imported body, not a visual copy.
+	for i in 2:
+		Frame.place(map,lot.get_node("woodPackage-"+str(i)),ENTRANCE*Vector3([-5.086,-4.062][i],FLOOR+.002,-7.381))
+	# The three optional work orders formerly appeared in the customer
+	# queue. The original Prop, Action and completion share one new mark.
+	for i in SORT_X.size():
+		var job=map.get_node("NeighborhoodJobs/job_sorting_"+str(i))
+		var at=Vector3(SORT_X[i],FLOOR+.002,INCOMING)
+		job.transform=Frame.relative(map,job.get_parent()).affine_inverse()*ENTRANCE*Transform3D(Basis.IDENTITY,at)
+		job.get_node("Action").set_meta("approach",Vector3(0,.04,.86))
+		var placed=Vector3(0,SHELVED.y,SHELVED.z-INCOMING)
+		if job.get_node("Prop").position.is_equal_approx(job.get_meta("shelved")):
+			job.get_node("Prop").position=placed
+		job.set_meta("shelved",placed)
+		job.get_node("Complete").position=placed+Vector3(0,.251,.286)
+
+func packing_desk():
+	# Ground the old dispatch counter and the clerk's measured mark on the
+	# lower shop slab. Do not move the pan, the SMS reader or either wrist.
+	box(Vector3(0,-.078,-3.75),Vector3(1.948,.164,.623),NAVY)
+	box(STAFF_STEP.get_center()-Vector3.UP*.006,STAFF_STEP.size-Vector3.UP*.012,OCEAN)
+	box(STAFF_STEP.get_center()+Vector3.UP*.094,Vector3(1.132,.012,.618),RUBBER)
+	# Brush strip and enamel front continue around the L. The short side
+	# offers a writing surface without strangers reaching across the scale.
+	for section in [WING,RETURN]:
+		var mid=section.get_center()
+		var w=section.size.x; var d=section.size.z
+		box(Vector3(mid.x,-.094,mid.z),Vector3(w-.077,.132,d-.081),NAVY)
+		box(Vector3(mid.x,.443,mid.z),Vector3(w-.04,.946,d-.041),SNOW)
+		box(Vector3(mid.x,.938,mid.z),Vector3(w,.044,d),Color("d7a46b"),WOOD)
+		box(Vector3(mid.x,.516,section.end.z-.016),Vector3(w-.04,.402,.017),COBALT)
+		box(Vector3(mid.x,.094,section.end.z-.019),Vector3(w-.04,.006,.007),ALLOY)
+		for s in [-1.,1.]:
+			box(Vector3(mid.x+(w*.5-.015)*s,.516,mid.z),Vector3(.018,.402,d-.021),COBALT)
+	# Front graphic on the original desk; no drawer pulls facing the queue.
+	print_face(Vector3(-.599,.511,-3.382),.411,.292,Rect2(0,256,272,192))
+	print_face(Vector3(1.995,.506,-2.114),.61,.117,Rect2(1024,592,512,96))
+	# Carbon copies and the counter card in a weighted two-sided holder.
+	clipboard(Vector3(1.999,.96,-2.571),.136)
+	soft(Vector3(SHIPPING.x,.975,SHIPPING.z),Vector3(.506,.03,.144),.018,OCEAN)
+	box(Vector3(SHIPPING.x,1.027,SHIPPING.z),Vector3(.053,.086,.026),ALLOY,METAL)
+	soft(SHIPPING,Vector3(.542,.016,.261),.014,SNOW,PAINT,FACE)
+	box(SHIPPING+Vector3(0,.044,.009),Vector3(.532,.149,.003),COBALT)
+	# Flattened cartons, a stack of padded mailers and a used roll of tape.
+	for i in 6:
+		var rotation=Basis(Vector3.UP,.032*sin(i*4.12))
+		var at=Vector3(2.002,.967+.014*i,-3.746)
+		box(at,Vector3(.524,.014,.449),KRAFT if i%2 else Color("ad794c"),PAPERBOARD,rotation)
+		if i==5: box(at+Vector3.UP*.007,Vector3(.006,.001,.443),Color("6b4b34"),PAINT,rotation)
+	mailer(Vector3(2.025,1.044,-3.761),Vector3(.374,.065,.305),74)
+	turn(Vector3(1.868,.96,-3.138),[Vector2(.081,0.),Vector2(.081,.05),Vector2(.048,.05),Vector2(.048,0.)],Color("d4a353"),GLAZE,28)
+	turn(Vector3(1.868,.96,-3.138),[Vector2(.048,0.),Vector2(.048,.051),Vector2(.043,.051),Vector2(.043,0.)],PAPER,PAINT,20)
+	box(Vector3(1.94,.961,-3.042),Vector3(.13,.002,.049),Color("dfbb71"),PAINT,Basis(Vector3.UP,-.48))
+	# Thermal printer: the strip curls out of its slot onto the oak.
+	locate(Vector3(1.362,.96,-3.795))
+	soft(Vector3(0,.083,0),Vector3(.339,.166,.306),.037,INK)
+	soft(Vector3(0,.177,-.005),Vector3(.342,.048,.305),.042,Color("515e67"))
+	box(Vector3(0,.126,.151),Vector3(.252,.03,.013),RUBBER)
+	box(Vector3(.125,.203,.089),Vector3(.024,.005,.012),Color("91d3b4"),GLAZE)
+	rod(Vector3(-.119,.096,.161),Vector3(.119,.096,.161),.012,ALLOY)
+	box(Vector3(0,.114,.18),Vector3(.166,.002,.063),PAPER,PAINT,Basis(Vector3.RIGHT,.39))
+	box(Vector3(0,.054,.229),Vector3(.166,.002,.115),PAPER,PAINT,Basis(Vector3.RIGHT,1.1))
+	box(Vector3(0,.002,.307),Vector3(.166,.002,.108),PAPER)
+	print_face(Vector3(0,.004,.306),.139,.044,waybill(5),Basis(Vector3.RIGHT,-PI*.5))
+	tube([Vector3(0,.06,-.149),Vector3(0,.03,-.233),Vector3(-.052,.01,-.297),Vector3(-.056,-.021,-.331),Vector3(-.056,-.247,-.328)],.006,RUBBER)
+	pose=Transform3D.IDENTITY
+
+func despatch_bins():
+	# Two outbound cages against the short wall, on the packing side of
+	# the queue. Neither the bins nor their castors enter the shutter run.
+	for i in 2:
+		locate(Vector3(OUTGOING.get_center().x,FLOOR,-2.51-.8*i),-PI*.5)
+		for side in [-1.,1.]:
+			for back in [-1.,1.]:
+				var hub=Vector3(side*.304,.052,back*.151)
+				rod(hub-Vector3.RIGHT*.02,hub+Vector3.RIGHT*.02,.052,RUBBER,PAINT,10)
+				box(Vector3(side*.355,.54,back*.222),Vector3(.029,.876,.028),ALLOY,METAL)
+		box(Vector3(0,.122,0),Vector3(.75,.052,.478),OCEAN)
+		for side in [-1.,1.]:
+			box(Vector3(side*.353,.923,0),Vector3(.034,.069,.447),COBALT)
+			for j in 4: box(Vector3(side*.353,.507,-.133+.09*j),Vector3(.012,.768,.011),ALLOY)
+			box(Vector3(0,.929,.22*side),Vector3(.744,.068,.035),COBALT)
+		for j in 8:
+			box(Vector3((j-3.5)*.086,.509,.218),Vector3(.012,.75,.012),ALLOY)
+		for level in 3:
+			var h=.148+.216*level
+			carton(Vector3(-.164,h,0),Vector3(.32,.214,.392),18+i+level)
+			carton(Vector3(.169,h,-.01),Vector3(.299,.214,.368),44+i+level)
+		mailer(Vector3(.145,.797,.028),Vector3(.328,.105,.292),29+i)
+		box(Vector3(0,.692,.228),Vector3(.49,.166,.014),OCEAN)
+		print_face(Vector3(0,.692,.238),.482,.154,Rect2(288,800,352,112))
+	pose=Transform3D.IDENTITY
 
 func zone_plate(index: int,at: Vector3):
 	box(at,Vector3(.494,.278,.025),OCEAN)
@@ -317,7 +463,8 @@ func bay(index: int):
 	box(Vector3(0,2.143,.201),Vector3(1.538,.053,.036),COBALT)
 	for s in [-1.,1.]:
 		box(Vector3(.163*s,2.186,.201),Vector3(.023,.117,.032),ALLOY)
-	zone_plate(index,Vector3(0,2.334,.219))
+	var zone=floori(index/float(BAY_Z.size()))
+	zone_plate(zone,Vector3(0,2.334,.219))
 	for level in 5:
 		var top=.166+.416*level
 		box(Vector3(0,top-.021,0),Vector3(1.552,.042,.407),SNOW)
@@ -325,6 +472,12 @@ func bay(index: int):
 		shelf_ticket(level,Vector3(-.651,top-.029,.227))
 		fill_row(0.,top,0.,1.478,19*index+level)
 	pose=Transform3D.IDENTITY
+	# Put a number on the aisle end too. The long-face tags alone are
+	# edge-on to someone stepping in from the street.
+	if index%BAY_Z.size()==0:
+		var end=Vector3(ROW_X[zone],1.716,BAY_Z[0]+BAY_SIZE.x*.5+.014)
+		box(end,Vector3(.441,.254,.026),OCEAN)
+		print_face(end+Vector3.BACK*.015,.43,.242,Rect2(zone*256,448,256,144))
 
 func rear_wall():
 	# Wrap the original rear rack. Keep the six authored parcels and their
@@ -348,15 +501,25 @@ func rear_wall():
 	box(Vector3(-.3,1.997,.302),Vector3(.032,.75,.027),COBALT)
 	# Long consignments below, light packets above. Cantilever brackets
 	# are fixed above the existing oversized packages, not in the aisle.
-	pose.origin=Vector3(2.186,-.16,-7.635)
+	pose.origin=Vector3(2.186,FLOOR,SHELVED.z)
 	for i in 3:
-		var h=1.094+i*.454
-		box(Vector3(0,h-.021,0),Vector3(3.37,.042,.534),SNOW)
-		box(Vector3(0,h-.026,.273),Vector3(3.37,.056,.024),COBALT)
+		var h=[SHELVED.y,1.71,2.153][i]
+		box(Vector3(0,h-.021,0),Vector3(3.37,.042,.677),SNOW)
+		box(Vector3(0,h-.028,.343),Vector3(3.37,.056,.024),COBALT)
 		for x in [-1.521,-.42,.421,1.521]:
-			rod(Vector3(x,h-.213,-.365),Vector3(x,h-.049,-.09),.017,ALLOY,PAINT,6)
-		fill_row(0,h,.061,3.304,61+i)
+			rod(Vector3(x,h-.213,-.405),Vector3(x,h-.041,-.09),.017,ALLOY,PAINT,6)
+		if i>0: fill_row(0,h,.139,3.304,61+i)
+	# The first shelf is reserved for the three actual sorting props.
+	box(Vector3(0,1.031,.352),Vector3(.457,.098,.008),SAFFRON)
+	for x in [-.586,.614]:
+		box(Vector3(x,1.371,0),Vector3(.019,.582,.645),ALLOY)
+		box(Vector3(x,1.371,.326),Vector3(.027,.582,.016),COBALT)
 	pose=Transform3D.IDENTITY
+	for x in SORT_X:
+		for side in [-1.,1.]:
+			var corner=Vector3(x+.391*side,FLOOR+.004,INCOMING+.324)
+			box(corner-Vector3.RIGHT*side*.088,Vector3(.208,.005,.032),SAFFRON)
+			box(corner+Vector3.FORWARD*.103,Vector3(.032,.005,.177),SAFFRON)
 
 func fill_row(x: float,y: float,z: float,width: float,seed_id: int):
 	# Different parcel proportions and gaps without consuming story RNG.

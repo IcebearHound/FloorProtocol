@@ -66,12 +66,8 @@ func setup(fuel):
 	assemble_bay(fuel.GATE_AT+Vector3(0,0,Sheet.BAY.z-Sheet.GATE.z))
 
 func assemble_station(at: Vector3):
-	var sill=mount(self,at)
-	plate(sill,Vector3.ZERO,Vector3(1.04,.135,.14),Livery.OXIDE)
-	plate(sill,Vector3(-.28,0,.076),Vector3(.392,.101,.02),INK)
-	plate(sill,Vector3(-.28,0,.09),Vector3(.33,.023,.015),TRIM)
-	print_on(sill,Vector3(.196,0,.075),"社区领取",.071)
-	light(sill,Vector3(-.11,1.31,-.32),Color("fff0ca"),.15,1.8)
+	# The shop owns the counter and the notice on the glass, even off shift.
+	light(self,at+Vector3(-.11,1.31,-.32),Color("fff0ca"),.15,1.8)
 
 func assemble_cart():
 	crate=mount(self,Vector3.ZERO)

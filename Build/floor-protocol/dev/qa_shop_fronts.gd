@@ -62,7 +62,22 @@ func inspect_depot(map: Node3D,dark: bool):
 		if center.z<64.85 and center.y<2.78 and center.x> -42.9 and center.x< -33.15: clear=false
 	check(clear,"no opaque warehouse wall behind the new windows")
 	var supports=depot.get_node("ShelfSupports")
-	check(supports.get_child_count()==3 and supports.get_children().all(func(s): return absf(s.position.x)>3.7 and s.shape.size==Depot.BAY_SIZE),"side racks have supports clear of the centre aisle")
+	check(supports.get_child_count()==6 and supports.get_children().all(func(s): return s.position.x< -2.6 and s.shape.size==Depot.BAY_SIZE),"wall run and both faces of the island retain the entrance aisle")
+	check(depot.get_node("PackingBench").get_child_count()==4 and Depot.OUTGOING.position.x-Depot.RETURN.end.x>1.3,"two worktops and bins leave room for unloading")
+	check(map.has_meta("parcel_aisles") and c.targets.has("dispatch_enquiries"),"new aisle network and separate shipping contact")
+	var nav=map.get_node("Navigation").neighborhood_map
+	var from=depot.to_global(Vector3(0,.19,.6))
+	var stops=[Vector3(-4.439,-.12,-4.835),Vector3(-1.823,-.12,-4.83),Vector3(0,-.12,-2.5),Vector3(2.993,-.12,-3.34)]
+	for i in 3:
+		var job=map.get_node("NeighborhoodJobs/job_sorting_"+str(i))
+		var at=depot.to_local(job.global_position)
+		var shelf=depot.to_local(job.to_global(job.get_meta("shelved")))
+		check(absf(at.z-Depot.INCOMING)<.005 and absf(shelf.z-Depot.SHELVED.z)<.005 and absf(shelf.y-.922)<.005,"job on floor and shelf "+str(i))
+		stops.append(depot.to_local(job.to_global(job.get_node("Action").get_meta("approach"))))
+	for at in stops:
+		var to=depot.to_global(at)
+		var path=NavigationServer3D.map_get_path(nav,from,to,true)
+		check(not path.is_empty() and path[-1].distance_to(to)<.12,"walk through the entrance to "+str(at))
 	for side in ["EastAisle","WestAisle"]:
 		var lamp=depot.get_node(side)
 		check(lamp.visible!=dark and lamp.get_meta("circuit")=="shop" and not lamp.shadow_enabled,side+" follows the shop outage")
@@ -126,6 +141,19 @@ func route():
 	await aim_at("dispatch",map.to_global(Vector3(-38.8,2.52,64.76)),Vector3(-2.54,-.72,-6.1),54.)
 	await aim_at("dispatch-corner",map.to_global(Vector3(-40.6,2.05,65.6)),Vector3(-6.45,-.32,-5.51),55.)
 	await aim_at("dispatch-racks",map.to_global(Vector3(-36.12,1.07,68.94)),Vector3(-3.43,.58,-3.42),61.)
+	var depot=map.get_node("Buildings/B07/Depot")
+	var sill=map.get_node("CashWindow")
+	for shot in [
+		["dispatch-entry",depot,Vector3(.16,1.59,-.35),Vector3(-.512,1.23,-3.68),68.],
+		["dispatch-aisle",depot,Vector3(-4.35,1.518,-1.42),Vector3(-4.36,1.063,-5.53),68.],
+		["dispatch-shipping",depot,Vector3(1.58,1.483,-1.012),Vector3(1.91,1.02,-3.038),61.],
+		["dispatch-rear",depot,Vector3(3.061,1.478,-4.626),Vector3(.118,1.007,-7.535),67.],
+		["fuel-front",sill,Vector3(.502,.413,3.077),Vector3(.463,.432,0),50.],
+		["fuel-inside",sill,Vector3(-.768,.463,-2.632),Vector3(.304,.105,-.16),67.]
+	]:
+		var frame=shot[1]
+		var at=frame.to_global(shot[3])
+		await aim_at(shot[0],at,frame.to_global(shot[2])-at,shot[4])
 	var menu=map.to_global(Signs.bounds(map,board).get_center())
 	await aim_at("pizza",menu+Vector3(2.45,0,9.24),Vector3(1.35,-1.42,8.86),47.)
 	await aim_at("chalk",menu-Vector3.UP*.71,Vector3(.32,-.73,4.6),47.)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Primary actions stay on E. More than one alternate uses the existing field panel.
 const Water=preload("res://scripts/campaign/dispenser_meter.gd")
+const CounterCards=preload("res://scripts/campaign/service_counter_cards.gd")
 const KEYS=[KEY_E,KEY_Q]
 const NAMES=["E","Q"]
 var c
@@ -118,6 +119,7 @@ func context_hints(key: String) -> String:
 	return text
 
 func hints(key: String) -> String:
+	if key in [CounterCards.SPARES,CounterCards.SHIPPING]: return CounterCards.hint(c,key)
 	var safe_hint=c.safe07.hint(key)
 	# A completed intake counter already shows its own stamped display.
 	# Do not resurrect the legacy interaction on top of the returned slip.
@@ -208,6 +210,11 @@ func input(event: InputEvent) -> bool:
 	var key=talking if not talking.is_empty() else c.aim()
 	var base=c.Layout.base_key(key)
 	if c.safe07.input(key,code): return true
+	if key in [CounterCards.SPARES,CounterCards.SHIPPING]:
+		var reply_text=CounterCards.notice(c,key,code)
+		if reply_text.is_empty(): return false
+		c.message(reply_text,5.,"activity")
+		return true
 	var cabinet=c.wardrobe.cabinets.rig(key)
 	if is_instance_valid(cabinet):
 		CabinetPolicy.apply(cabinet)

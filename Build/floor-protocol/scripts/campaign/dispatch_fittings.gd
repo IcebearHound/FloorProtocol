@@ -115,23 +115,14 @@ func worktop():
 
 func cupboard():
 	worktop()
-	casting(Vector3(0,-.49,.331),Vector3(2.,.902,.025),.015,JADE,Color("c2ded6"))
-	casting(Vector3(0,-.88,.345),Vector3(1.997,.115,.017),.01,IRON)
-	for side in [-1.,1.]:
-		var x=.489*side
-		casting(Vector3(x,-.254,.344),Vector3(.929,.319,.013),.023,RUBBER)
-		casting(Vector3(x,-.253,.357),Vector3(.921,.307,.033),.02,JADE)
-		# Stamped recessed lip, ticket window and curved bail pull.
-		casting(Vector3(x,-.234,.375),Vector3(.831,.185,.008),.021,JADE,Color("b1bfc1"))
-		casting(Vector3(x,-.234,.38),Vector3(.811,.165,.011),.013,JADE)
-		casting(Vector3(x,-.203,.387),Vector3(.179,.067,.012),.007,COPPER)
-		label(Vector3(x,-.203,.394),.146,.047,Basis.IDENTITY,Color("d4c19d"),Rect2(.072,0,.928,.71))
-		printed(Vector3(x,-.206,.395),"寄 存" if side<0 else "退 回",.027,true)
-		for dx in [-.113,.113]: stud(Vector3(x+dx,-.283,.386),1.)
-		sweep([Vector3(x-.113,-.283,.389),Vector3(x-.112,-.283,.404),Vector3(x-.098,-.29,.418),Vector3(x+.098,-.29,.418),Vector3(x+.112,-.283,.404),Vector3(x+.113,-.283,.389)],.01,LIGHT,COPPER,10)
-		for i in 4:
-			casting(Vector3(x,-.645+.031*i,.344),Vector3(.316,.018,.009),.008,RUBBER)
-			casting(Vector3(x,-.639+.031*i,.349),Vector3(.322,.016,.014),.006,JADE)
+	# The public side is a continuous shopfront panel. Files, parcels and
+	# the cash drawer belong on the staff side, not at the customer's knees.
+	casting(Vector3(0,-.482,.336),Vector3(2.,.886,.032),.008,PAINT,Color("e6eded"))
+	casting(Vector3(0,-.444,.355),Vector3(2.,.402,.016),.005,PAINT,Color("085cba"))
+	casting(Vector3(0,-.898,.337),Vector3(1.994,.115,.031),.007,ZINC)
+	for x in [-.983,.983]:
+		casting(Vector3(x,-.439,.352),Vector3(.02,.79,.006),.003,ZINC)
+		for y in [-.114,-.777]: stud(Vector3(x,y,.356),.58)
 
 func reader():
 	# Preserve the height where Xiao Fang's left wrist comes to rest,

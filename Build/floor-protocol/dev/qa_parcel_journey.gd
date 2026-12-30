@@ -17,6 +17,18 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	var w=c.five_day
 	if c.public.five_day.event!="D1-02": return await super.physical(task_id,move_to_station)
 	if task_id=="parcel":
+		if not check(c.targets.has("dispatch_enquiries"),"shipping desk beside the pickup counter"): return false
+		var questions=c.targets.dispatch_enquiries
+		if not await walk("shipping desk",c.map.to_global(questions.get_meta("approach"))): return false
+		await aim(questions)
+		if not check(c.aim()=="dispatch_enquiries","shipping card is reachable from the ramp"): return false
+		var waiting=w.parcel
+		key(KEY_E); key(KEY_E,false); await step(3)
+		if not check("面单" in c.notice.text and "封箱" in c.notice.text,"shipping and damaged parcel advice"): return false
+		await capture_endpoint("dispatch-consult")
+		key(KEY_Q); key(KEY_Q,false); await step(3)
+		if not check("左边" in c.notice.text and waiting==w.parcel and not c.public.five_day.done.has("parcel") and not w.carrying(c.public,p.peer_id),"wrong counter directs to the original scale without issuing 101"): return false
+		await capture_endpoint("dispatch-directions")
 		if not await walk("parcel_desk",point("parcel_desk")): return false
 		var box=w.parcel
 		if not check(is_instance_valid(box) and box.visible and box.has_node("AuntWaybill"),"101 slip is on counter before collection"): return false
