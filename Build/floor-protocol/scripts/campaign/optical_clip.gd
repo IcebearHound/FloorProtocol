@@ -4,6 +4,7 @@ extends VBoxContainer
 const Registry=preload("res://scripts/registry_skin.gd")
 const Keycap=preload("res://scripts/field_key.gd")
 const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
+const Bank=preload("res://scripts/campaign/lens_bank.gd")
 const TAPE=Color("ffba82")
 const ICE=Color("9ad7cb")
 const BLACK=Color("090e10")
@@ -12,6 +13,10 @@ const FONT=Registry.BODY
 const NUMBER=Registry.INDEX
 
 signal matched(pair: String)
+signal identified(frame: int,subject: int)
+var recognized={}
+var recognized_before_credit=false
+var filed=false
 var feed: TextureRect
 var glass: Control
 var caption: Label
@@ -108,6 +113,7 @@ func set_frames(source: Array,textures: Array):
 
 func sync(allowed: bool,done: bool,pair: Array):
 	ready_to_mark=allowed
+	if pair.size()==2: filed=true
 	if done and not credited:
 		credited=true
 		if pair.size()==2 and images.size()==rows.size() and not Evidence.validate(rows,Evidence.encode(pair),group).is_empty():
@@ -157,9 +163,22 @@ func advance(delta: float):
 func mark(at: Vector2):
 	if comparing or images.is_empty(): return
 	playing=false; message=""
+	var pixel=at.round().clamp(Vector2.ZERO,Evidence.SIZE-Vector2.ONE)
+	var frame=source_index()
+	if frame<0: refresh(); return
+	var subject=Evidence.hit_box(Evidence.still_boxes(rows[frame],group),at)
+	if subject>=0:
+		recognized[Vector2i(frame,subject)]=true
+		var p=rows[frame].subjects[subject]
+		pixel=Vector2(p[0],p[1])
+		message="已识别人影"
+		if group and rows[frame].subjects.size()!=3: message="已识别　·　找三人同框的画面"
+		elif not group and not credited and rows[frame].get("phase","")!="garage": message="已识别　·　再看跨进车库的那一帧"
+		if not credited and ready_to_mark and Evidence.usable(rows[frame],group): recognized_before_credit=true
+		identified.emit(frame,subject)
+		if not Evidence.matches(rows[frame],pixel,group): refresh(); return
 	if not can_pair or (not ready_to_mark and not credited):
 		refresh(); return
-	var pixel=at.round().clamp(Vector2.ZERO,Evidence.SIZE-Vector2.ONE)
 	var hit=[index,int(pixel.x),int(pixel.y)]
 	if not rows[index].has("subjects"):
 		message="旧底片　·　换一帧标记"
@@ -167,16 +186,18 @@ func mark(at: Vector2):
 		message="没看清三个人。再找找。" if group else "没看清。换一帧找找人影。"
 	elif marks.size()==1 and int(marks[0][0])==index:
 		marks.clear(); message="已取消标记"
+	elif not group and not credited and Evidence.entry_index(rows)>=0 and rows[index].get("phase","")=="release":
+		message="还在卷帘外　·　再看下一帧"
 	elif marks.size()==1 and not Evidence.distinct(rows[marks[0][0]],rows[index],group):
 		message="他们还在原地。把录像往前或往后拖。" if group else "还是同一个镜头。换另一边。"
 	else:
 		if is_instance_valid(sound): sound.effect("recorder_arm",-20)
 		if marks.size()!=1: marks=[hit]
 		else:
-			marks.append(hit); comparing=true; pending_age=0
+			marks.append(hit); comparing=true; pending_age=0; message=""
 			if marks[0][0]>marks[1][0]: marks.reverse()
-			# A night sighting can arrive between the first and second mark.
-			if not credited or (not group and ready_to_mark): matched.emit(Evidence.encode(marks))
+			if not filed and (not credited or (ready_to_mark and (not group or recognized_before_credit))):
+				matched.emit(Evidence.encode(marks))
 	refresh()
 
 func describe():
@@ -184,6 +205,8 @@ func describe():
 	if text.is_empty():
 		if comparing:
 			text=("三个人，一路同行。" if group else "从侧院到车库。") if credited else "正在核对两帧…"
+		elif group and ready_to_mark and not credited and source_index()>=0 and Evidence.usable(rows[source_index()],true):
+			text="三人同框　·　单击人影框识别"
 		elif not group and marks.is_empty() and not credited and Evidence.entry_index(rows)>=0:
 			text="找到跨进车库的人影"
 		elif returns_to_live and marks.is_empty() and playing:
@@ -196,7 +219,7 @@ func describe():
 		elif not rows[index].has("subjects"):
 			text="旧底片　·　换一帧标记"
 		elif marks.size()==1:
-			text="换一帧，再点一次他们" if group else ("找车库里的人影" if rows[marks[0][0]].camera=="yard" else "回到侧院，找人影")
+			text="已识别　·　可另选一帧对照" if credited else "换一帧，再点一次他们" if group else ("找车库里的人影" if rows[marks[0][0]].camera=="yard" else "回到侧院，找人影")
 		elif credited: text="已留存　·　点人影对照"
 		else: text="历史画面　·　点出同框的三人" if group else "在侧院和车库各点一次人影"
 	if caption.text!=text: caption.text=text
@@ -306,11 +329,18 @@ func draw_glass():
 	var frame=image_rect()
 	if comparing:
 		draw_compare(frame); return
-	badge(frame.position+Vector2(12,12),camera(index)+"    "+stamp(index),TAPE)
+	var source=source_index()
+	if source<0: return
+	badge(frame.position+Vector2(12,12),camera(source)+"    "+stamp(source),TAPE)
 	var line=("回放" if playing else "定格")+"    %02d / %02d"%[index+1,images.size()]
 	badge(Vector2(frame.end.x-139,frame.position.y+12),line,WHITE)
 	if pointer.x<0 and not credited and can_pair and ready_to_mark:
 		badge(Vector2(frame.position.x+12,frame.end.y-46),"拖动底片　·　← → 逐帧",WHITE)
+	var boxes=Evidence.still_boxes(rows[source],group)
+	var hovered=Evidence.hit_box(boxes,pointer)
+	for i in boxes.size():
+		var rect=Rect2(frame.position+boxes[i].position*frame.size/Evidence.SIZE,boxes[i].size*frame.size/Evidence.SIZE)
+		Bank.VisitorBox.paint(glass,rect,recognized.has(Vector2i(source,i)),hovered==i)
 	for m in marks:
 		if int(m[0])!=index: continue
 		var position_px=frame.position+Evidence.point(m)*frame.size/Evidence.SIZE

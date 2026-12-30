@@ -1,7 +1,7 @@
 extends Node
 const Transport=preload("res://scripts/campaign/camera_transport.gd")
 var controls: Transport
-## Local optical frames, never inferred actor coordinates or hidden identities.
+## Local optical frames with screen-space bounds only for visible story targets.
 class GpuFrameRequest extends RefCounted:
 	# Only RenderingDevice work runs on the render thread. A weak receiver and
 	# a monotonic channel token make delayed delivery safe across map changes.
@@ -116,6 +116,13 @@ func note_sample(key: String,view: Dictionary):
 	if int(view.get("day",0))>0 and view.has("stage") and view.has("clock"):
 		stamp["story_day"]=int(view.day)
 		stamp["story_clock"]=PhoneClock.text(view)
+	# Freeze the projected silhouettes with the exposure, before readback.
+	var f=view.get("five_day",{})
+	if f.get("event","") in ["D4-01","D4-03","D4-04","D5-04"]:
+		var boxes=chapter.five_day.preparation.surveillance.targets(f,key)
+		if not boxes.is_empty():
+			stamp["targets"]=boxes
+			stamp["beat"]=f.event
 	sample_stamps[key]=stamp
 
 func capture_stamp(key: String,sampled: float) -> Dictionary:
@@ -158,16 +165,20 @@ func _receive_optical_frame(key: String,id: int,img: Image):
 func _store_optical_frame(key: String,img: Image,stamp: Dictionary):
 	img.resize(320,180,Image.INTERPOLATE_BILINEAR)
 	if not frames.has(key): frames[key]=[]
-	var frame={"image":img,"total":stamp.total}
-	if stamp.has("story_day") and stamp.has("story_clock"):
-		frame["story_day"]=stamp.story_day
-		frame["story_clock"]=stamp.story_clock
+	var frame=stamp.duplicate()
+	frame["image"]=img
 	frames[key].append(frame)
 	if frames[key].size()>LIMIT:
 		frames[key].pop_front()
 		if key==chapter.channel and selected>=0: selected=maxi(0,selected-1)
 	sample_at[key]=stamp.total
 	refresh()
+
+func displayed(key: String) -> Dictionary:
+	if selected<0 or key!=chapter.channel or not is_instance_valid(feed) or not feed.is_visible_in_tree(): return {}
+	var list=frames.get(key,[])
+	if selected>=list.size() or shown_image!=list[selected].image or feed.texture!=shown: return {}
+	return list[selected]
 
 func build(parent: VBoxContainer,texture: TextureRect,status: Label=null):
 	feed=texture; reset_replay()

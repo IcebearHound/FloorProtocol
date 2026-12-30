@@ -23,7 +23,15 @@ static func entry_sample(s: Dictionary,at: float) -> bool:
 	var start=float(s.frames[index].at)
 	return at>=start-.000001 and at<=float(s.get("crossing_until",start))+.000001
 
-static func project(view: SubViewport,actors: Dictionary,keys: Array) -> Array:
+# A manual hit belongs to a specific visible person. A later arrival
+# cannot inherit the first person's crossing or a previous exit attempt.
+static func inside(s: Dictionary,actor: Dictionary,at: float) -> bool:
+	return at>=float(actor.get("entered_at",INF))-.000001 and at<=float(s.get("stairs_epoch",INF))
+
+static func exited(actor: Dictionary,at: float) -> bool:
+	return actor.get("crossed_exit",false) and at>=float(actor.get("crossed_at",INF))-.000001
+
+static func project(view: SubViewport,actors: Dictionary,keys: Array,boxes: Array=[]) -> Array:
 	var camera=view.get_node("OpticalCamera") as Camera3D
 	var points=[]
 	for key in keys:
@@ -36,7 +44,13 @@ static func project(view: SubViewport,actors: Dictionary,keys: Array) -> Array:
 		var side=camera.global_basis.x*.22
 		if not (visible_to(camera,chest) or visible_to(camera,chest-side) or visible_to(camera,chest+side)): continue
 		var at=camera.unproject_position(chest)*SIZE/Vector2(view.size)
-		points.append([roundi(at.x),roundi(at.y)])
+		points.append([clampi(roundi(at.x),0,383),clampi(roundi(at.y),0,215)])
+		var box=project_box(camera,body.global_position,Vector2(view.size))
+		# Keep the save JSON-native. Each rectangle and chest point belong
+		# to the same person in this exposure, even after the actor leaves.
+		var start=(box.position*SIZE).floor()
+		var end=(box.end*SIZE).ceil()
+		boxes.append([int(start.x),int(start.y),int(end.x-start.x),int(end.y-start.y)])
 	return points
 
 static func visible_to(camera: Camera3D,at: Vector3) -> bool:
@@ -67,15 +81,43 @@ static func visitor_box(view: SubViewport,body: Node3D) -> Rect2:
 			seen=true
 			break
 	if not seen: return Rect2()
+	return project_box(eye,feet,Vector2(view.size))
+
+static func project_box(eye: Camera3D,feet: Vector3,pixels: Vector2) -> Rect2:
+	var right=eye.global_basis.x
 	var depth=right.cross(Vector3.UP)
-	var bounds=Rect2(eye.unproject_position(chest),Vector2.ZERO)
+	var bounds=Rect2(eye.unproject_position(feet+Vector3.UP*1.07),Vector2.ZERO)
 	for x in [-.35,.35]:
 		for z in [-.27,.27]:
 			var base=feet+right*x+depth*z
 			bounds=bounds.expand(eye.unproject_position(base))
 			bounds=bounds.expand(eye.unproject_position(base+Vector3.UP*1.9))
-	var pixels=Vector2(view.size)
 	return Rect2(bounds.position/pixels,bounds.size/pixels).intersection(Rect2(0,0,1,1))
+
+# Older stills have only measured chest positions. Use their original
+# aim tolerance, not an inferred position from today's 3D scene.
+static func still_boxes(row: Dictionary,group: bool) -> Array:
+	var points=row.get("subjects",[])
+	var saved=row.get("boxes",[])
+	var result=[]
+	var radius=Vector2(13,27) if group else Vector2(21,39)
+	for i in points.size():
+		var p=Vector2(points[i][0],points[i][1])
+		var box=Rect2(p-radius,2.*radius)
+		if i<saved.size() and saved[i].size()==4:
+			var b=saved[i]
+			box=Rect2(b[0],b[1],b[2],b[3])
+		result.append(box.intersection(Rect2(Vector2.ZERO,SIZE)))
+	return result
+
+static func hit_box(boxes: Array,at: Vector2) -> int:
+	var nearest=-1
+	var distance=INF
+	for i in boxes.size():
+		if not boxes[i].has_point(at): continue
+		var d=at.distance_squared_to(boxes[i].get_center())
+		if d<distance: nearest=i; distance=d
+	return nearest
 
 static func point(mark: Array) -> Vector2:
 	return Vector2(mark[1],mark[2])

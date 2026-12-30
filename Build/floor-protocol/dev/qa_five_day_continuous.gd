@@ -2899,13 +2899,17 @@ func inspect_recording(group: bool) -> bool:
 	move.position=stop; move.global_position=stop; move.relative=stop-start
 	root.push_input(move,true); mouse(root,stop,false); await step(3)
 	if not check(not deck.playing and deck.index==first and not deck.dragging,"dragging back across the strip selects and releases a still"): return false
-	await tap_image(deck,Vector2(217,104) if group else Vector2(172,85))
+	var boxes=deck.Evidence.still_boxes(deck.rows[first],group)
+	if not check(not boxes.is_empty(),"the first occupied still has a clickable silhouette: "+label): return false
+	await tap_image(deck,boxes[0].get_center())
 	await capture_endpoint(label+"-focus")
-	if not check(deck.marks.size()==1 and not c.public.five_day.done.has(task),"first real hit is a bookmark only"): return false
+	if not check(deck.marks.size()==1 and c.public.five_day.done.has(task)==group,"one click identifies the trio; the yard alone is not a garage crossing"): return false
 	var pos=tape_frame(deck,second); mouse(root,pos,true); mouse(root,pos,false); await step(4)
 	if not check(deck.index==second,"pointer selects a second contact sheet frame"): return false
 	if not group and not check(c.public.five_day.done.has("record") and not deck.comparing and deck.watched<1.0,"seeking to the crossing earns credit before the second mark"): return false
-	await tap_image(deck,Vector2(143,125) if group else Vector2(204,108))
+	boxes=deck.Evidence.still_boxes(deck.rows[second],group)
+	if not check(not boxes.is_empty(),"the second occupied still has a clickable silhouette: "+label): return false
+	await tap_image(deck,boxes[0].get_center())
 	await step(5)
 	await capture_endpoint(label+"-compare")
 	var pair=c.public.five_day.world[slot].get("pair",[])
@@ -2927,13 +2931,13 @@ func recognized_at_door(camera: String) -> bool:
 	# These residents are already at the door. Allow a UI refresh, not
 	# the old 2.5 second dwell or the subsequent pounding animation.
 	for i in 18:
-		var box=c.switchboard.visitor
-		if is_instance_valid(box) and box.is_visible_in_tree() and box.disabled and box.channel==camera: break
+		var box=c.switchboard.markers.front() if not c.switchboard.markers.is_empty() else null
+		if is_instance_valid(box) and box.is_visible_in_tree() and box.confirmed and box.channel==camera: break
 		await step()
 	var s=c.public.five_day.world.intrusion
-	var target=c.switchboard.visitor
+	var target=c.switchboard.markers.front() if not c.switchboard.markers.is_empty() else null
 	if not check(s.viewed.count(camera)==1 and s.activated.count(camera)==1,"one visible visitor immediately registers once: "+camera): return false
-	return check(is_instance_valid(target) and target.channel==camera and target.is_visible_in_tree() and target.disabled,"the target has an acknowledged marker: "+camera)
+	return check(is_instance_valid(target) and target.channel==camera and target.is_visible_in_tree() and target.confirmed and not target.disabled,"the target has an acknowledged, still clickable marker: "+camera)
 
 # FLOOR_PROTOCOL_INSPECT_TAPE=monitor: the player returns after the line
 # was cut, without a co-op watch or a trip through the records app.

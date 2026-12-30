@@ -138,6 +138,7 @@ func break_in() -> bool:
 	if not check(not c.public.five_day.done.has("record"),"the shutter alone is not a sighting"): return false
 	await shot("garage")
 	if not await wait_for(func():return c.public.five_day.done.has("record"),"a live sighting confirms entry",15.): return false
+	if not check(c.switchboard.markers.any(func(box): return box.channel=="garage" and box.is_visible_in_tree() and box.exposure==null and not box.disabled),"a live garage target remains clickable before the cut"): return false
 	var s=c.public.five_day.world.intrusion
 	if not check(same_phone() and "garage" in s.captured and not s.inner_broken and c.public.cameras.garage.online and not is_instance_valid(c.switchboard.tape) and not c.public.five_day.done.has("live"),"live crossing confirms entry before the cut, not the bedroom"): return false
 	if not await staff("D4-03"): return false

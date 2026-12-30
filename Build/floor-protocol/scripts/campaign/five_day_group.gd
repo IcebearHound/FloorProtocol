@@ -264,8 +264,9 @@ func capture_frame(version: int):
 	var frame=view.get_texture().get_image()
 	if frame==null or frame.is_empty(): return
 	frame.resize(384,216)
-	var points=Evidence.project(view,w.actors,members())
-	f.world.group_visit.frames.append({"at":float(c.model.data.total_time),"subjects":points,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.72))})
+	var boxes=[]
+	var points=Evidence.project(view,w.actors,members(),boxes)
+	f.world.group_visit.frames.append({"at":float(c.model.data.total_time),"subjects":points,"boxes":boxes,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.72))})
 	w.commit()
 
 func open_replay():
@@ -277,6 +278,7 @@ func panel(key: String) -> bool:
 	replay_deck=preload("res://scripts/campaign/optical_clip.gd").new()
 	replay_deck.build(c,true)
 	replay_deck.matched.connect(mark_pair)
+	replay_deck.identified.connect(identify_person)
 	var close=replay_deck.action(KEY_ESCAPE,"Esc","关闭",c.close_panel)
 	close.name="GroupReplayClose"
 	textures=[]; replay_index=0; replay_age=0; replay_submitted=false; replay_started=false; replay_retry_clock=0
@@ -287,6 +289,10 @@ func panel(key: String) -> bool:
 
 func mark_pair(pair: String):
 	c.request("five_group_confirm","D4-01/camera/"+pair,replay_station)
+
+func identify_person(frame: int,subject: int):
+	if not replay_started or replay_submitted or not Evidence.usable(replay_deck.rows[frame],true): return
+	c.request("five_group_confirm","D4-01/camera/person:%d:%d"%[frame,subject],replay_station)
 
 func refresh_replay():
 	var f=c.public.five_day
@@ -302,7 +308,7 @@ func refresh_replay():
 		replay_started=true
 		replay_deck.restart()
 		c.request("five_group_view","start",replay_station)
-	replay_deck.sync(eligible,not active or replay_submitted,archive.get("pair",[]))
+	replay_deck.sync(replay_started,not active or replay_submitted,archive.get("pair",[]))
 
 func visuals(delta: float):
 	update_privacy_screen()

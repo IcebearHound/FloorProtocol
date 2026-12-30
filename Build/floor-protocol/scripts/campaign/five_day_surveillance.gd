@@ -5,6 +5,7 @@ const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 var shift=Shift.new()
 const Flow=preload("res://scripts/campaign/camera_watch_flow.gd")
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 var flow=Flow.new()
 ## Layout offsets stay fixed for the life of one map. Sample them once,
 ## not again for each installed lens on every physics step.
@@ -106,6 +107,9 @@ func install(id: int,key: String) -> bool:
 	return true
 
 func viewed(id: int,action: String,key: String):
+	if action.begins_with("identify:"):
+		identify(id,action,key)
+		return
 	if c.model.data.five_day.event=="D5-04": w.refuge.viewed(id,action,key); return
 	shift.receive(c,id,action,key)
 	if action.begins_with("signal:"): return
@@ -135,6 +139,63 @@ func viewed(id: int,action: String,key: String):
 	if not Shift.pending(f,c.game.players.size()):
 		c.send_message(id,"已看清"+str(SITES[key][3])+"。" if state.get("watch",{}).has("D4-02") else "已记录"+str(SITES[key][3])+"的现场视野。墙后区域仍不可见，切换另一机位交叉确认。")
 	w.commit()
+
+# A click names one person in one exposure. It is never a relay pulse,
+# a camera installation check, or evidence of an empty door.
+func identify(id: int,action: String,key: String):
+	var f=c.model.data.five_day
+	var parts=action.split(":")
+	if parts.size()!=4 or parts[1]!=f.event or not c.model.data.cameras.has(key): return
+	var subject=parts[2]; var stamp=parts[3]
+	var actor=f.world.actors.get(subject,{})
+	if actor.is_empty() or not c.phone_power.can_operate(id) or c.game.players[id].captured: return
+	var local=id==c.game.multiplayer.get_unique_id()
+	var live=stamp=="live"
+	var at=float(c.model.data.total_time)
+	var boxes={}
+	if live:
+		if not Shift.live(c,id,key) or (local and live_channel(c)!=key): return
+		boxes=targets(f,key)
+		if not boxes.has(subject): return
+	else:
+		if not stamp.is_valid_float() or not is_finite(float(stamp)) or float(stamp)<0 or float(stamp)>at+.000001: return
+		at=float(stamp)
+		if c.phone_power.modes.get(id,"")!="monitor" or not c.phone_power.carried(id) or c.phone_power.level_for(id)<=0: return
+		if local:
+			var frame=c.optical_archive.displayed(key)
+			if frame.get("beat","")!=f.event or absf(frame.total-at)>.000001: return
+			boxes=frame.targets
+			if not boxes.has(subject): return
+	match f.event:
+		"D4-01":
+			if key!="entry" or not w.group_visit.owns_actor(subject) or not f.done.has("ask") or f.done.has("camera"): return
+			var rows=f.world.group_visit.frames
+			if rows.size()<3 or at<float(rows[0].at)-.000001: return
+			if live or local:
+				if boxes.size()!=3: return
+			elif not w.group_visit.all_phase("waiting"): return
+			w.finish_task("D4-01","camera",{"id":id,"online":c.game.players.keys(),"station":"phone","all_here":false,"token":c.member_tokens.get(id,"")})
+		"D4-03":
+			if not w.intrusion.owns_actor(subject): return
+			if key=="garage":
+				# A click can still catch someone just inside, even if the
+				# automatic crossing sample or the JPEG missed that step.
+				if actor.has("entered_at"):
+					if Evidence.inside(f.world.intrusion,actor,at):
+						w.intrusion.confirm_entry(id,true)
+				elif not live and not f.world.actors.values().any(func(a):return a.has("entered_at")):
+					# Pre-marker saves only have a shared crossing interval.
+					w.intrusion.viewed(id,"archive:"+stamp,key)
+			elif key.begins_with("room") and subject=="intruder_"+key.trim_prefix("room"):
+				if live: w.intrusion.viewed(id,"watch",key)
+				else: w.intrusion.recorded_room(key,at)
+		"D4-04":
+			if key!="yard" or not w.intrusion.owns_actor(subject) or not f.done.has("handoff") or f.done.has("outside"): return
+			if not actor.get("crossed_exit",false) or (not live and not Evidence.exited(actor,at)): return
+			var seen=f.world.lure.outside_seen
+			if subject not in seen:
+				seen.append(subject)
+				w.commit()
 
 func installing() -> bool:
 	var f=c.public.five_day
@@ -182,30 +243,65 @@ static func live_channel(c) -> String:
 	if not c.public.cameras.has(c.channel) or not Household.camera_online(c.public,c.channel) or not c.handbook.phone.device_online("monitor"): return ""
 	return c.channel
 
+# Shared by the live overlay and the recorder at exposure time. Never
+# reconstruct historical boxes from actors' current positions.
+func targets(f: Dictionary,key: String) -> Dictionary:
+	var boxes={}
+	var actors=f.get("world",{}).get("actors",{})
+	if key.is_empty() or actors.is_empty() or not w: return boxes
+	if key.begins_with("room") and (f.event=="D4-03" or (f.event=="D4-04" and not f.done.has("fixed"))):
+		var room=w.intrusion.room_box(f,key)
+		if room.has_area(): boxes["intruder_"+key.trim_prefix("room")]=room
+		return boxes
+	var subjects=[]
+	if f.event=="D4-01" and key=="entry":
+		subjects=["group_0","group_1","group_2"]
+	elif f.event in ["D4-03","D4-04"] and (key in ["yard","garage"] or key.begins_with("room")):
+		for actor in actors:
+			if w.intrusion.owns_actor(actor): subjects.append(actor)
+	elif f.event=="D5-04" and key in ["entry","yard"]:
+		subjects=["siege_0" if key=="entry" else "well_watcher"]
+	for subject in subjects:
+		if actors.get(subject,{}).get("phase","left")=="left": continue
+		var box=Evidence.visitor_box(c.optical_views.get(key),w.actors.get(subject))
+		if box.has_area(): boxes[subject]=box
+	return boxes
+
 func observe_visuals():
 	sync_sites()
 	flow.present(c)
-	# The minute timeline has its own sampled images. Report the exposure
-	# being displayed, not the current clock or the time of a slider click.
-	if c.channel=="garage" and Shift.needs_record(c.public.five_day) and is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0:
-		observe_garage_sample()
-	else: archive_at=-1.
-	# Only a visible, selected live viewport sends the continuing observation.
-	# Closing the phone or switching feeds breaks the host's short heartbeat.
 	var f=c.public.five_day
-	if f.event not in ["D4-02","D4-03","D4-04"]: watch_key=""; return
 	var key=live_channel(c)
+	var frame={}
+	if c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(c.optical_archive):
+		frame=c.optical_archive.displayed(c.channel)
+	var boxes=targets(f,key) if frame.is_empty() else frame.get("targets",{})
+	var known=[]
+	if frame.get("beat",f.event)==f.event:
+		if f.event=="D4-01" and f.done.has("camera"): known=boxes.keys()
+		elif f.event=="D4-03" and c.channel=="garage" and f.done.has("record"):
+			for subject in boxes:
+				if Evidence.inside(f.world.intrusion,f.world.actors.get(subject,{}),frame.get("total",c.public.total_time)): known.append(subject)
+		elif f.event=="D4-04" and c.channel=="yard":
+			for subject in f.world.get("lure",{}).get("outside_seen",[]):
+				if frame.is_empty() or Evidence.exited(f.world.actors.get(subject,{}),frame.total): known.append(subject)
+		elif f.event in ["D4-03","D4-04"] and c.channel in f.world.get("intrusion",{}).get("viewed",[]):
+			known=["intruder_"+c.channel.trim_prefix("room")]
+	if is_instance_valid(c.switchboard): c.switchboard.track_visitors(c.channel,boxes,known,frame.get("image"))
+	if c.channel=="garage" and Shift.needs_record(f) and not frame.is_empty():
+		if archive_at!=frame.total and Evidence.entry_sample(f.world.intrusion,frame.total):
+			archive_at=frame.total
+			c.request("five_view","archive:"+String.num(archive_at,9),"garage")
+	else: archive_at=-1.
+	# Only the live viewport sends continuing observations. Lure and refuge
+	# have separate empty-route checks; a green target never counts as clear.
+	if f.event not in ["D4-02","D4-03"]: watch_key=""; return
 	if key not in mounts: key=""
 	var action="watch"
-	if f.event in ["D4-03","D4-04"]:
-		var bounds=w.intrusion.room_box(f,key)
-		var known=bounds.has_area() and key in f.world.intrusion.viewed
-		if is_instance_valid(c.switchboard): c.switchboard.track_visitor(key,bounds,known)
-		# The alarm has its own empty-door check. A green box is not an all-clear.
-		if f.event=="D4-04": watch_key=""; return
+	if f.event=="D4-03":
 		# Keep the relay alive on an empty landing. The very first sighting
 		# changes the action and is sent without waiting for the next pulse.
-		if key.begins_with("room") and (not bounds.has_area() or known): action="pulse"
+		if key.begins_with("room") and (not f.done.has("record") or boxes.is_empty() or not known.is_empty()): action="pulse"
 	if key!=watch_key and not watch_key.is_empty():
 		var previous=watch_key
 		watch_key=""; c.request("five_view","stop",previous)
@@ -214,18 +310,10 @@ func observe_visuals():
 	if watch_key==key and watch_action==action and now-watch_at<.22 and now>=watch_at: return
 	watch_key=key; watch_action=action; watch_at=now; c.request("five_view",action,key)
 
-func observe_garage_sample():
-	var archive=c.optical_archive
-	if c.modal_key!="handbook" or c.handbook.page!="monitor" or not is_instance_valid(c.camera_feed) or not c.camera_feed.is_visible_in_tree(): return
-	var rows=archive.frames.get("garage",[])
-	if archive.selected>=rows.size() or c.camera_feed.texture!=archive.shown: return
-	var frame=rows[archive.selected]
-	if archive.shown_image!=frame.image or archive_at==frame.total: return
-	if not w.intrusion.Evidence.entry_sample(c.public.five_day.world.intrusion,frame.total): return
-	archive_at=frame.total
-	c.request("five_view","archive:"+String.num(archive_at,9),"garage")
-
 func monitor_controls(toolbar: Container=null):
+	if c.public.five_day.event=="D4-01" and c.channel=="entry" and toolbar!=null:
+		c.switchboard.hint.text="三人同框时，单击任一人影框。"
+		return
 	if c.public.five_day.event=="D5-04":
 		w.refuge.controls(toolbar)
 		return

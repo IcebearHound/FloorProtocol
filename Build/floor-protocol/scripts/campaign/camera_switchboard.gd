@@ -1,5 +1,5 @@
 extends HBoxContainer
-## Only the large live lens can register a visitor or a crossing. Directory
+## Only the selected live or recorded image can register a visitor. Directory
 ## previews and multi-view use the recorder's existing background cadence.
 const Registry=preload("res://scripts/registry_skin.gd")
 const Bank=preload("res://scripts/campaign/lens_bank.gd")
@@ -13,7 +13,7 @@ var switches={}
 var channels=[]
 var bank: Bank
 var dropout: Bank.Dropout
-var visitor: Bank.VisitorBox
+var markers=[]
 var stage: VBoxContainer
 var power: Bank.Supply
 var hint: Label
@@ -200,7 +200,7 @@ func follow(key: String):
 	if is_instance_valid(tape):
 		tape.hide(); tape.queue_free(); tape=null; stage.show()
 	if key!=c.channel:
-		if is_instance_valid(visitor): visitor.hide()
+		track_visitors("",{})
 		c.channel=key; c.camera_view=c.optical_views[key]
 		c.camera_feed.texture=c.camera_view.get_texture()
 		if is_instance_valid(archive):
@@ -211,23 +211,44 @@ func follow(key: String):
 		c.update_cameras()
 		c.game.sound.effect("switch",-19.)
 
-func track_visitor(key: String,bounds: Rect2,known: bool):
-	if not bounds.has_area() or key!=c.channel or is_instance_valid(tape):
-		if is_instance_valid(visitor): visitor.hide()
-		return
-	if not is_instance_valid(visitor):
-		visitor=Bank.VisitorBox.new()
-		c.camera_feed.add_child(visitor)
-		# The relay's handprints and direction controls stay above the marker.
-		c.camera_feed.move_child(visitor,0)
-		visitor.pressed.connect(identify_visitor)
-	visitor.track(key,bounds,known)
+func track_visitors(key: String,targets: Dictionary,known: Array=[],image: Image=null):
+	if key!=c.channel or is_instance_valid(tape): targets={}
+	# The relay may mirror the live texture, never a recorded exposure.
+	var mirrored=image==null and is_instance_valid(watch) and watch.glass.is_visible_in_tree() and watch.glass.material.get_shader_parameter("mirrored")
+	var n=0
+	for actor in targets:
+		if n==markers.size():
+			var marker=Bank.VisitorBox.new()
+			marker.z_index=1
+			c.camera_feed.add_child(marker)
+			# Direction controls retain pointer priority.
+			c.camera_feed.move_child(marker,0)
+			marker.pressed.connect(identify_visitor.bind(marker))
+			markers.append(marker)
+		var bounds: Rect2=targets[actor]
+		if mirrored: bounds.position.x=1.-bounds.end.x
+		markers[n].track(key,actor,bounds,actor in known,image,targets.size()>1)
+		n+=1
+	for i in range(n,markers.size()):
+		markers[i].hide()
+		markers[i].exposure=null
 
-func identify_visitor():
-	if c.paused or c.failure or not c.game.pointer.focused or not visitor.is_visible_in_tree() or visitor.disabled: return
-	if c.public.five_day.event!="D4-03" or c.switchboard!=self: return
-	if c.five_day.preparation.surveillance.live_channel(c)!=visitor.channel: return
-	c.request("five_view","watch",visitor.channel)
+func identify_visitor(box: Bank.VisitorBox):
+	if c.paused or c.failure or not c.game.pointer.focused or not box.is_visible_in_tree(): return
+	if c.switchboard!=self or box.channel!=c.channel or is_instance_valid(tape): return
+	var event=c.public.five_day.event
+	var stamp="live"
+	if box.exposure!=null:
+		var frame=c.optical_archive.displayed(box.channel)
+		if frame.get("image")!=box.exposure or not frame.get("targets",{}).has(box.subject): return
+		event=frame.beat
+		stamp=String.num(frame.total,9)
+	elif c.five_day.preparation.surveillance.live_channel(c)!=box.channel: return
+	box.acknowledge()
+	# Identifying someone is never a vote that the route is clear.
+	if event!=c.public.five_day.event or event=="D5-04": return
+	if event=="D4-01" and markers.filter(func(m):return m.visible).size()!=3: return
+	c.request("five_view","identify:%s:%s:%s"%[event,box.subject,stamp],box.channel)
 
 func refresh_signal():
 	# build_monitor attaches the feed after building the selector.
@@ -242,7 +263,9 @@ func refresh_signal():
 		if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("care_camera_paused",false):
 			loss="暂停"
 	dropout.indicate(loss,c.optical_samples.has(c.channel))
-	if is_instance_valid(visitor) and (replay or not loss.is_empty() or visitor.channel!=c.channel): visitor.hide()
+	for marker in markers:
+		if marker.channel!=c.channel or not loss.is_empty() or marker.exposure!=(c.optical_archive.shown_image if replay else null):
+			marker.hide()
 	if mosaic.visible:
 		if can_preview(): return
 		wall(false)
@@ -251,6 +274,8 @@ func refresh_signal():
 		if not is_instance_valid(watch) and (world.has("watch_link") or world.get("preparation",{}).has("watch")):
 			watch=preload("res://scripts/campaign/camera_watch_glass.gd").new()
 			c.camera_feed.add_child(watch); watch.install(c)
+			# Opaque shader at feed depth, markers at 1, relay controls at 2.
+			watch.z_index=2; watch.glass.z_index=-2
 		if is_instance_valid(watch): watch.update(replay,loss)
 		var f=c.public.five_day
 		if f.event in ["D4-02","D4-03"] and world.has("watch_link"):
@@ -272,17 +297,17 @@ func refresh_signal():
 			hint.text="它们正盯着镜头。还有 %d 秒，看看别的门口。"%seconds if seconds>0 else "又开始砸门了。别开门。"
 		elif f.event=="D4-03" and f.done.has("record"):
 			if not c.channel.begins_with("room"): hint.text="有人进了车库。切到卧室门外。"
-			elif replay: hint.text="按「返回实时」，看看门外的人影。"
+			elif replay: hint.text="单击框内人影识别，或返回实时查看门外。"
 			elif c.channel in world.intrusion.viewed: hint.text="已识别门外的人影。别开门。"
 			else: hint.text="人影出现时自动识别，也可以单击框内。"
 		elif Shift.needs_record(f):
 			var s=world.intrusion
 			if c.channel not in ["yard","garage"]: hint.text="切到车库出口，看看楼下出了什么事。"
-			elif s.inner_broken and replay: hint.text="按「返回实时」，回看车库断线前的录像。"
+			elif replay: hint.text="单击跨进车库的人影。错过了就返回实时调取入口录像。"
 			elif s.inner_broken: hint.text="车库断线了。正在调取入口录像…" if c.five_day.intrusion.Evidence.recordable(s) else "车库断线了。录像还不完整。"
 			elif not s.shutter_broken: hint.text="楼下在撬卷帘。别开门，盯着入口。"
 			elif s.phase=="inner": hint.text="它们走出了画面。内门在响。"
-			elif "garage" in s.captured: hint.text="它们进来了。别下楼。"
+			elif "garage" in s.captured: hint.text="它们进来了。单击人影，别下楼。"
 			else: hint.text="有人在抬卷帘。看门底下。"
 	elif is_instance_valid(watch): watch.hide()
 

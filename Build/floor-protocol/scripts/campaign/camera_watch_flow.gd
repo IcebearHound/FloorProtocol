@@ -5,6 +5,7 @@ const Shift=preload("res://scripts/campaign/camera_watch_shift.gd")
 const Posts=preload("res://scripts/campaign/camera_watch_posts.gd")
 var previous=""
 var cut_at=-1.
+var follow_at=-1.
 
 static func open_alarm(c):
 	# Keep the normal offline/locked phone flow if the live shortcut fails.
@@ -43,7 +44,7 @@ static func hands_free(c) -> bool:
 func present(c):
 	var f=c.public.five_day
 	if f.event not in Shift.Relay.TITLES:
-		previous=""; cut_at=-1.; return
+		previous=""; cut_at=-1.; follow_at=-1.; return
 	var post=Shift.assigned(c)
 	var entry=Shift.needs_record(f)
 	var cut=entry and (f.world.intrusion.inner_broken or f.world.intrusion.phase=="inner") and c.five_day.intrusion.Evidence.recordable(f.world.intrusion)
@@ -54,6 +55,8 @@ func present(c):
 	var viewing=c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(c.switchboard) and c.switchboard.is_visible_in_tree()
 	var replay=is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0
 	if not viewing or not cut or replay or c.channel not in ["yard","garage"]: cut_at=-1.
+	var crossed=f.event=="D4-03" and f.done.has("record") and c.channel=="garage"
+	if not viewing or not crossed or replay or is_instance_valid(c.switchboard.tape): follow_at=-1.
 	if c.paused or c.failure or c.game.campaign_loading.busy or c.receiving_boot: return
 	if not viewing:
 		# Only a live team shift can call a resident to the handset.
@@ -62,11 +65,16 @@ func present(c):
 		if changed and called and not c.panel.visible and hands_free(c): open(c)
 		return
 	if replay or is_instance_valid(c.switchboard.tape) or not c.handbook.phone.device_online("monitor"): return
+	# Credit is immediate. Give the player a beat to see and click the
+	# crossing before the automatic cut; a manual seek/switch cancels it.
+	if crossed and changed and follow_at<0: follow_at=float(c.public.total_time)+1.2
+	if follow_at>=0:
+		if float(c.public.total_time)<follow_at: return
+		follow_at=-1.
+		if not post.is_empty() or not Shift.pending(f,c.game.players.size()): c.switchboard.follow(destination(c))
+		return
 	if changed and not post.is_empty():
 		c.switchboard.follow(post)
-		return
-	if changed and f.event=="D4-03" and f.done.has("record") and c.channel=="garage" and not Shift.pending(f,c.game.players.size()):
-		c.switchboard.follow(destination(c))
 		return
 	if not entry or c.channel not in ["yard","garage"]: return
 	if changed and garage and c.channel=="yard": c.switchboard.follow("garage")

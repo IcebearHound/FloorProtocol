@@ -1077,7 +1077,7 @@ func transact(id: int,action: String,value: String,station: String):
 		return
 	if action=="five_group_view":
 		var player=c.game.players.get(id)
-		if c.model.data.five_day.event!="D4-01" or c.model.data.five_day.world.group_visit.frames.size()<3 or not is_instance_valid(player) or player.downed or player.hidden or player.traversing: return
+		if c.model.data.five_day.event!="D4-01" or c.model.data.five_day.done.has("camera") or c.model.data.five_day.world.group_visit.frames.size()<3 or not is_instance_valid(player) or player.downed or player.hidden or player.traversing: return
 		if station=="computer":
 			if request_context(id,station).is_empty(): return
 		elif station!="phone" or c.phone_power.level_for(id)<=0: return
@@ -1110,11 +1110,14 @@ func transact(id: int,action: String,value: String,station: String):
 		if not c.phone_power.can_operate(id) or c.phone_power.level_for(id)<=0: return
 		who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")}
 	if who.is_empty(): task_refusal(id,action,event,task,attempt,"请到现场，在无遮挡的操作位置继续。"); return
-	# Seeing the crossing already completed the task. A player who was
-	# comparing prints may still file their first pair, never a second award.
-	if action=="five_intrusion_confirm" and event=="D4-03" and task=="record" and c.model.data.five_day.event==event and c.model.data.five_day.done.has("record"):
-		var saved=c.model.data.five_day.world.intrusion
-		if not saved.has("pair") and verify_replay(intrusion.replay_sessions.get(id,{}),value,who,false) and who.has("optical_pair"):
+	# A single sighting may finish the task before the optional comparison.
+	# Only the original session can still file a first pair, never a second award.
+	var porch=action=="five_group_confirm" and event=="D4-01" and task=="camera"
+	var entry=action=="five_intrusion_confirm" and event=="D4-03" and task=="record"
+	if (porch or entry) and c.model.data.five_day.event==event and c.model.data.five_day.done.has(task):
+		var saved=c.model.data.five_day.world["group_visit" if porch else "intrusion"]
+		var sessions=group_visit.replay_sessions if porch else intrusion.replay_sessions
+		if not saved.has("pair") and verify_replay(sessions.get(id,{}),value,who,porch) and who.has("optical_pair"):
 			saved["pair"]=who.optical_pair
 			commit()
 		return
@@ -1208,6 +1211,15 @@ func transact(id: int,action: String,value: String,station: String):
 func verify_replay(session: Dictionary,value: String,who: Dictionary,group: bool) -> bool:
 	if session.get("token","!")!=c.member_tokens.get(int(who.id),"") or session.get("station","")!=who.station: return false
 	var rows=c.model.data.five_day.world["group_visit" if group else "intrusion"].frames
+	if group and value.begins_with("D4-01/camera/person:"):
+		var proof=value.trim_prefix("D4-01/camera/person:").split(":")
+		if proof.size()!=2 or not proof[0].is_valid_int() or not proof[1].is_valid_int(): return false
+		var i=int(proof[0]); var subject=int(proof[1])
+		if i<0 or i>=rows.size() or subject<0 or subject>=3: return false
+		var row=rows[i]
+		if str(row.get("jpeg","")).is_empty() or row.get("subjects",[]).size()!=3: return false
+		var p=row.subjects[subject]
+		return group_visit.Evidence.matches(row,Vector2(p[0],p[1]),true)
 	if not group:
 		var entry=intrusion.Evidence.entry_index(rows)
 		if entry>=0 and value=="D4-03/record/entry:"+str(entry): return true
@@ -1218,6 +1230,9 @@ func verify_replay(session: Dictionary,value: String,who: Dictionary,group: bool
 	# A pair is a separate, active investigation of two distinct viewpoints.
 	var pair=preload("res://scripts/campaign/optical_evidence.gd").validate(rows,value.get_slice("/",2),group)
 	if pair.is_empty(): return false
+	if not group and not c.model.data.five_day.done.has("record"):
+		var crossing=intrusion.Evidence.entry_index(rows)
+		if crossing>=0 and crossing not in [pair[0][0],pair[1][0]]: return false
 	who["optical_pair"]=pair
 	return true
 
@@ -1368,7 +1383,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 		if not finished.is_empty(): return finished
 	var lure_reason=lure.guard(event,task,who)
 	if not lure_reason.is_empty(): return lure_reason
-	var intrusion_reason=intrusion.guard(event,task)
+	var intrusion_reason=intrusion.guard(event,task,who)
 	return intrusion_reason if not intrusion_reason.is_empty() else preparation.guard(event,task,who)
 
 func door_intercept(id: int,key: String) -> bool:

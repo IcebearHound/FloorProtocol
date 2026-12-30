@@ -196,11 +196,16 @@ func tick(delta: float):
 	if phase=="garage":
 		var opening=w.reinforcement.opening("shutter")
 		if opening>.6 and opening<.95 and "release" not in s.captured: phase="release"
-		elif not members().any(func(key): return Space.legacy(c,"A02",w.actors[key].position).z< -19.5 and Space.legacy(c,"A02",w.actors[key].position).z> -21.5): phase=""
 		else:
+			for key in members():
+				var z=Space.legacy(c,"A02",w.actors[key].position).z
+				if z>=-19.5 or z<=-21.5: continue
+				crossing=true
+				var actor=f.world.actors[key]
+				if not actor.has("entered_at"): actor["entered_at"]=float(c.model.data.total_time)
 			# The public clock advances at the end of this physics step.
-			crossing=true
-			s["crossing_until"]=float(c.model.data.total_time)+delta
+			if crossing: s["crossing_until"]=float(c.model.data.total_time)+delta
+			else: phase=""
 	if phase in ["approach","shutter","release","garage","inner"] and phase not in s.captured and not capture_pending and DisplayServer.get_name()!="headless":
 		var camera="yard" if phase in ["approach","shutter"] else "garage"
 		if preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,camera):
@@ -222,10 +227,10 @@ func tick(delta: float):
 	if s.phase=="stairs" and members().all(func(key): return f.world.actors[key].phase in ["waiting","looking","pounding"]):
 		s.phase="bedrooms"; w.commit()
 
-func guard(event: String,task: String) -> String:
+func guard(event: String,task: String,who: Dictionary={}) -> String:
 	if event!="D4-03": return ""
 	if task=="wake" and not c.model.data.five_day.world.intrusion.wake_ready: return "远处有持续撬动和撞击声。"
-	if task=="record" and not Evidence.recordable(c.model.data.five_day.world.intrusion): return "看车库入口，留意卷帘下的人影。"
+	if task=="record" and not who.get("saw_entry",false) and not Evidence.recordable(c.model.data.five_day.world.intrusion): return "看车库入口，留意卷帘下的人影。"
 	if task=="live":
 		var relay=Shift.guard(c)
 		if not relay.is_empty(): return relay
@@ -238,9 +243,7 @@ func guard(event: String,task: String) -> String:
 func room_box(f: Dictionary,key: String) -> Rect2:
 	if not key.begins_with("room") or not f.world.has("intrusion"): return Rect2()
 	var s=f.world.intrusion
-	if f.event=="D4-03":
-		if not f.done.has("record"): return Rect2()
-	elif f.event!="D4-04" or f.done.has("fixed") or key not in s.viewed: return Rect2()
+	if f.event!="D4-03" and (f.event!="D4-04" or f.done.has("fixed") or key not in s.viewed): return Rect2()
 	var visitor="intruder_"+key.trim_prefix("room")
 	var actor=f.world.actors.get(visitor,{})
 	if actor.get("phase","") not in ["upstairs","waiting","looking","pounding"] or actor.has("door_hunt"): return Rect2()
@@ -249,6 +252,10 @@ func room_box(f: Dictionary,key: String) -> Rect2:
 	var body=w.actors.get(visitor)
 	if not is_instance_valid(body) or body.position.y<POSTS[room].y-.38: return Rect2()
 	return Evidence.visitor_box(c.optical_views.get(key),body)
+
+func confirm_entry(id: int,saw_entry: bool=false):
+	if not Shift.needs_record(c.model.data.five_day): return
+	w.finish_task("D4-03","record",{"id":id,"online":c.game.players.keys(),"station":"phone","all_here":false,"token":c.member_tokens.get(id,""),"saw_entry":saw_entry})
 
 func viewed(id: int,action: String,key: String):
 	var f=c.model.data.five_day; var s=f.world.intrusion; var player=c.game.players.get(id)
@@ -262,12 +269,25 @@ func viewed(id: int,action: String,key: String):
 			var stamp=action.trim_prefix("archive:")
 			if not stamp.is_valid_float() or not Evidence.entry_sample(s,float(stamp)): return
 		else: return
-		w.finish_task("D4-03","record",{"id":id,"online":c.game.players.keys(),"station":"phone","all_here":false,"token":c.member_tokens.get(id,"")})
+		confirm_entry(id)
 		return
-	if action!="watch" or f.event!="D4-03" or key in s.viewed or not Shift.live(c,id,key): return
+	if action!="watch" or f.event!="D4-03" or not f.done.has("record") or key in s.viewed or not Shift.live(c,id,key): return
 	if not f.world.get("preparation",{}).get("backup_connected",false): return
 	if id==c.game.multiplayer.get_unique_id() and w.preparation.surveillance.live_channel(c)!=key: return
 	if not room_box(f,key).has_area(): return
+	register_room(key)
+
+func recorded_room(key: String,at: float):
+	var f=c.model.data.five_day; var s=f.world.intrusion
+	if not f.done.has("record") or key in s.viewed or not f.world.preparation.get("backup_connected",false): return
+	var actor=f.world.actors["intruder_"+key.trim_prefix("room")]
+	if actor.has("door_hunt") or actor.phase not in ["upstairs","waiting","looking","pounding"]: return
+	if key!="room"+str(int(actor.room)) or int(actor.room) not in s.rooms: return
+	if at<float(s.get("stairs_epoch",INF))+int(actor.room)*.8-.000001: return
+	register_room(key)
+
+func register_room(key: String):
+	var f=c.model.data.five_day; var s=f.world.intrusion
 	var actor=f.world.actors["intruder_"+key.trim_prefix("room")]
 	if key not in s.activated:
 		s.activated.append(key)
@@ -286,8 +306,9 @@ func capture_frame(version: int,key: String,phase: String):
 	if frame==null or frame.is_empty(): return
 	frame.resize(384,216)
 	var s=c.model.data.five_day.world.intrusion
-	var points=Evidence.project(view,w.actors,members()) if phase!="inner" else []
-	s.frames.append({"at":float(c.model.data.total_time),"camera":key,"phase":phase,"subjects":points,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.75))}); s.captured.append(phase)
+	var boxes=[]
+	var points=Evidence.project(view,w.actors,members(),boxes) if phase!="inner" else []
+	s.frames.append({"at":float(c.model.data.total_time),"camera":key,"phase":phase,"subjects":points,"boxes":boxes,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.75))}); s.captured.append(phase)
 	w.commit()
 
 func open_replay(): c.open_panel("five_intrusion_replay")
@@ -322,6 +343,11 @@ func connect_own_live():
 func mark_pair(pair: String):
 	c.request("five_intrusion_confirm","D4-03/record/"+pair,"phone")
 
+func identify_person(frame: int,_subject: int):
+	if not replay_started or not Shift.needs_record(c.public.five_day): return
+	if frame==Evidence.entry_index(replay_deck.rows):
+		c.request("five_intrusion_confirm","D4-03/record/entry:"+str(frame),"phone")
+
 func panel(key: String) -> bool:
 	if key!="five_intrusion_replay": return false
 	prepare_replay(false)
@@ -341,6 +367,7 @@ func prepare_replay(inline_clip: bool):
 		replay_deck.mount(c,c.switchboard,false)
 	else: replay_deck.build(c,false)
 	replay_deck.matched.connect(mark_pair)
+	replay_deck.identified.connect(identify_person)
 	textures=[]; replay_started=false; replay_retry_at=0.; replay_cut=-1.
 	replay_feed=replay_deck.feed
 	replay_live=replay_deck.action(KEY_E,"E","看门外",connect_own_live)
@@ -388,7 +415,7 @@ func tick_replay(state: Dictionary,delta: float):
 		# The task is already credited. Keep the crossing on screen for a
 		# brief beat before handing the monitor back to the live lens.
 		if inline_clip or on_duty:
-			if replay_started and (showing or legacy) and replay_deck.marks.is_empty():
+			if replay_started and (showing or legacy) and not replay_deck.comparing:
 				if replay_cut<0: replay_cut=float(c.public.total_time)+.7
 				replay_deck.caption.text="有人进来了　·　转到"+c.Layout.camera_label(channel)+"实况"
 				if float(c.public.total_time)>=replay_cut:

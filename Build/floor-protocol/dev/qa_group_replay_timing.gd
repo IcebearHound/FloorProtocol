@@ -181,12 +181,27 @@ func run():
 	for code in [KEY_LEFT,KEY_LEFT,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_A,KEY_W,KEY_ENTER]:
 		tap(deck,code)
 	check(deck.comparing and deck.marks[0][0]==0 and c.requests.size()==original_count,"archived inspection sorts without rewriting a filed result")
+	reset_case()
+	rows=c.model.data.five_day.world.group_visit.frames
+	rows[0].subjects=[[58,90],[114,93],[156,88]]
+	rows[0].boxes=[[36,51,44,98],[99,60,30,70],[146,55,20,66]]
+	deck=w.group_visit.replay_deck
+	deck.set_frames(rows,w.group_visit.textures)
+	deck.mark(Vector2(300,60))
+	check(not host_done() and c.requests.is_empty(),"empty pixels cannot identify the trio")
+	for bad in ["person:0:3","person:1:0","person:-1:1","person:0:bad"]:
+		c.request("five_group_confirm","D4-01/camera/"+bad,"computer")
+		check(not host_done(),"reject an absent frame or person: "+bad)
+	deck.mark(Vector2(38,53))
+	check(host_done() and deck.watched==0 and deck.recognized.has(Vector2i(0,0)),"one click inside the box, away from the torso, confirms three people together")
+	check(not c.model.data.five_day.world.group_visit.has("pair"),"recognition alone does not invent a comparison")
 	var shots=[
 		{"camera":"yard","phase":"approach","jpeg":"a","subjects":[[75,89]]},
 		{"camera":"yard","phase":"shutter","jpeg":"b","subjects":[[110,124]]},
 		{"camera":"garage","phase":"garage","jpeg":"c","subjects":[[165,117]]},
 		{"camera":"garage","phase":"inner","jpeg":"d","subjects":[]}]
 	check(Evidence.possible(shots,false) and not Evidence.possible(shots.slice(0,2),false),"night investigation needs both locations")
+	check(Evidence.hit_box(Evidence.still_boxes(shots[2],false),Vector2(165,117))==0 and Evidence.still_boxes(shots[3],false).is_empty(),"legacy chest coordinates give a box only on the occupied still")
 	for bad in ["0:75:89:1:110:124","0:75:89:3:165:117","0:75:89:2:12:30"]:
 		check(Evidence.validate(shots,bad,false).is_empty(),"reject same camera, missing person or empty wall: "+bad)
 	check(Evidence.validate(shots,"2:165:117:0:75:89",false)==[[0,75,89],[2,165,117]],"garage and yard are filed in chronological order")

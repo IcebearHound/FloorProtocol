@@ -100,7 +100,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if task=="outside":
 		if not outside(): return "还有入侵者尚未穿过车库出口。机器狗保持在出口附近发声。"
 		for key in w.intrusion.members():
-			if key not in s.outside_seen: return "切到侧院实时画面，看清它们是否全部走出。"
+			if key not in s.outside_seen: return "看侧院实况，或在回放中单击走出车库的人影。"
 	return ""
 
 func effect(event: String,task: String,_who: Dictionary):
@@ -238,7 +238,9 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float) -> b
 		body.move_direct(c.ORIGIN+goal,delta)
 		if Vector2(body.position.x-goal.x,body.position.z-goal.z).length()<.25 and absf(body.position.y-goal.y)<.5:
 			state.lure_leg+=1
-			if int(state.lure_leg)>=EXIT.size(): state.phase="lure_follow"; state.crossed_exit=true
+			if int(state.lure_leg)>=EXIT.size():
+				state.phase="lure_follow"; state.crossed_exit=true
+				state["crossed_at"]=float(c.model.data.total_time)
 	elif state.phase=="lure_follow":
 		var bot=c.spiderbot.actor
 		if is_instance_valid(bot) and c.model.data.five_day.world.preparation.get("bot_alarm",false) and body.global_position.distance_to(bot.global_position)<w.preparation.robot.ALARM_RADIUS:
@@ -404,8 +406,9 @@ func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	if f.done.has("handoff"):
 		if Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
 		if f.done.has("outside"): return "都出来了。往北巷走。"
-		if c.channel!="yard" or (is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0): return "切回侧院，盯着车库出口。"
-		return "别出声。等最后一个也跟出去。"
+		if c.channel!="yard": return "切回侧院，盯着车库出口。"
+		if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return "单击走出车库的人影，别漏掉最后一个。"
+		return "盯着出口，也可以逐个单击走出来的人影。"
 	if prep.get("alarm_on",false):
 		var level=ceili(float(prep.alarm_energy))
 		if f.world.has("watch_link"): return "保持楼下警报响着，先在各自机位合闸。"

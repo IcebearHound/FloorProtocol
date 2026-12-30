@@ -118,6 +118,11 @@ class Supply extends Label:
 # and draw on the handset, never into the lens or its recorded frames.
 class VisitorBox extends Button:
 	var channel=""
+	var subject=""
+	var exposure: Image
+	var confirmed=false
+	var compact=false
+	var picked=false
 	var top=0.
 
 	func _init():
@@ -131,35 +136,53 @@ class VisitorBox extends Button:
 		mouse_entered.connect(queue_redraw)
 		mouse_exited.connect(queue_redraw)
 
-	func track(key: String,bounds: Rect2,known: bool):
+	func track(key: String,id: String,bounds: Rect2,known: bool,image: Image,crowded: bool):
 		var area=get_parent_control().size
 		var frame=Vector2(16,9)*minf(area.x/16.,area.y/9.)
 		if frame.x<90 or frame.y<46: hide(); return
-		var span=(bounds.size*frame).max(Vector2(90,46)).min(frame)
+		var small=crowded or bounds.size.x*frame.x<70.
+		var span=(bounds.size*frame).max(Vector2(24,32) if small else Vector2(90,46)).min(frame)
 		var at=(bounds.get_center()*frame-span*.5).clamp(Vector2.ZERO,frame-span)
-		top=25. if at.y>=25. else 0.
+		top=25. if not small and at.y>=25. else 0.
 		position=((area-frame)*.5+at-Vector2(0,top)).round()
 		size=(span+Vector2(0,top)).round()
-		if channel!=key or disabled!=known:
-			channel=key; disabled=known
-			mouse_filter=MOUSE_FILTER_IGNORE if known else MOUSE_FILTER_STOP
-			accessibility_name="已识别门外人影" if known else "单击识别门外人影"
-			queue_redraw()
+		if channel!=key or subject!=id or exposure!=image or not visible:
+			channel=key; subject=id; exposure=image; picked=false
+		if confirmed!=(known or picked) or compact!=small or accessibility_name.is_empty():
+			confirmed=known or picked; compact=small; update_label()
 		show()
 
-	func _draw():
-		var tint=MINT if disabled else Color.WHITE if is_hovered() else AMBER
-		var rect=Rect2(2,top+2,size.x-4,size.y-top-4)
-		draw_rect(rect,Color(tint,.42),false,1.)
+	func acknowledge():
+		picked=true; confirmed=true; update_label()
+
+	func update_label():
+		accessibility_name="已识别人影" if confirmed else "单击识别人影"
+		queue_redraw()
+
+	# Use exactly the same brackets in the live lens and on JPEG stills.
+	static func paint(surface: Control,rect: Rect2,known: bool,hot: bool):
+		if not rect.has_area(): return
+		var tint=MINT if known else Color.WHITE if hot else AMBER
+		var length=minf(14.,minf(rect.size.x,rect.size.y)*.32)
+		surface.draw_rect(rect,Color(tint,.42),false,1.)
 		for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
 			var point=rect.position+corner*rect.size
-			var direction=Vector2.ONE-2.*corner
-			var bracket=PackedVector2Array([point+Vector2(14*direction.x,0),point,point+Vector2(0,14*direction.y)])
-			draw_polyline(bracket,SOCKET,5.)
-			draw_polyline(bracket,tint,2.5)
+			var delta=(Vector2.ONE-2.*corner)*length
+			var bracket=PackedVector2Array([point+Vector2(delta.x,0),point,point+Vector2(0,delta.y)])
+			surface.draw_polyline(bracket,SOCKET,5.)
+			surface.draw_polyline(bracket,tint,2.5)
+		if known:
+			var mark=Rect2(rect.end-Vector2(17,17),Vector2(17,17))
+			surface.draw_rect(mark,SOCKET)
+			surface.draw_texture_rect(Desk.Symbols.glyph("check"),mark,false,tint)
+
+	func _draw():
+		var rect=Rect2(2,top+2,size.x-4,size.y-top-4)
+		paint(self,rect,confirmed,is_hovered())
+		if compact: return
+		var tint=MINT if confirmed else AMBER
 		draw_rect(Rect2(0,0,90,25),SOCKET)
-		if disabled: draw_texture_rect(Desk.Symbols.glyph("check"),Rect2(7,4,17,17),false,tint)
-		draw_string(Ink.BODY,Vector2(28 if disabled else 12,18),"已识别" if disabled else "单击识别",HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
+		draw_string(Ink.BODY,Vector2(21 if confirmed else 12,18),"已识别" if confirmed else "单击识别",HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
 
 # A disconnected SubViewport retains its last pixels. Mark the TextureRect
 # only, never the source being recorded. Replay has its own archive marker.

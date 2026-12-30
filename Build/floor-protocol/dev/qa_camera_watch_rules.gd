@@ -78,6 +78,11 @@ func _initialize():
 	s.crossing_until=11.2
 	check(Evidence.entry_index(s.frames)==1 and Evidence.recordable(s),"the actual entry works before the inner door breaks, without a frame quota")
 	check(Evidence.entry_sample(s,10.) and Evidence.entry_sample(s,11.2) and not Evidence.entry_sample(s,9.99) and not Evidence.entry_sample(s,11.21),"only DVR exposures during the crossing count")
+	var later={"entered_at":10.8,"crossed_exit":true,"crossed_at":29.}
+	check(not Evidence.inside(s,later,10.) and Evidence.inside(s,later,11.4) and not Evidence.inside(s,{},10.),"a manual hit can catch the second visitor inside but not credit them outside")
+	check(not Evidence.exited(later,28.) and Evidence.exited(later,29.),"only a frame after the correct person's exit can count for the yard")
+	later.crossed_exit=false
+	check(not Evidence.exited(later,30.),"recalling the alarm invalidates a previous exit")
 	s.frames[1].subjects=[]
 	check(not Evidence.recordable(s),"an empty garage shot is not a sighting")
 	s.frames[1].erase("subjects")

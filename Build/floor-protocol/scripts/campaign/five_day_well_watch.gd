@@ -1,5 +1,7 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
+const Bank=preload("res://scripts/campaign/lens_bank.gd")
 ## Local optical frames are deliberately delayed; they are never a safety certificate.
 const DELAY=2.0
 const INTERVAL=.5
@@ -17,6 +19,7 @@ var camera_model: Node3D
 var viewport: SubViewport
 var camera: Camera3D
 var feed: TextureRect
+var marker: Bank.VisitorBox
 var face: Control
 var seen=false
 var checked=false
@@ -60,15 +63,19 @@ func panel(key: String) -> bool:
 	c.panel_body.add_child(face)
 	face.mount(c)
 	feed=face.feed
+	marker=Bank.VisitorBox.new()
+	feed.add_child(marker); marker.hide()
+	# Recognizing a person in a delayed image is not a safety check.
+	marker.pressed.connect(marker.acknowledge)
 	face.update_state(c.public.five_day,online(),-1.,false,0.)
 	viewport=SubViewport.new(); viewport.size=Vector2i(640,360); viewport.world_3d=c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; w.root.add_child(viewport)
-	camera=Camera3D.new(); viewport.add_child(camera); camera.global_position=eye(); camera.look_at(c.ORIGIN+SUBJECT); camera.fov=78; camera.near=.035; camera.cull_mask=1048571; camera.environment=c.environment; camera.current=true
+	camera=Camera3D.new(); camera.name="OpticalCamera"; viewport.add_child(camera); camera.global_position=eye(); camera.look_at(c.ORIGIN+SUBJECT); camera.fov=78; camera.near=.035; camera.cull_mask=1048571; camera.environment=c.environment; camera.current=true
 	next_sample=0; return true
 
 func clear():
 	epoch+=1; pending=false; frames=[]; displayed_at=-1; opener_token=""
 	if is_instance_valid(viewport): viewport.queue_free()
-	viewport=null; camera=null; feed=null; face=null; seen=false
+	viewport=null; camera=null; feed=null; marker=null; face=null; seen=false
 
 func sample():
 	if pending or not is_instance_valid(viewport) or DisplayServer.get_name()=="headless": return
@@ -76,11 +83,12 @@ func sample():
 	# Keep the observation and its optical sample inseparable. Never use
 	# current motion to caption a two-second-old frame.
 	var observed=c.public.five_day.world.well_repair.surface_people>0
+	var bounds=Evidence.visitor_box(source,w.actors.get(w.underground.aid.ACTOR))
 	source.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	if epoch!=version or not is_instance_valid(source): return
 	var picture=source.get_texture().get_image()
-	if online() and not picture.is_empty(): frames.append({"seen":observed,"time":float(c.public.total_time),"texture":ImageTexture.create_from_image(picture)})
+	if online() and not picture.is_empty(): frames.append({"seen":observed,"bounds":bounds,"time":float(c.public.total_time),"texture":ImageTexture.create_from_image(picture)})
 	pending=false
 
 func visuals():
@@ -94,7 +102,7 @@ func visuals():
 	var f=c.public.five_day
 	if not online():
 		if pending: epoch+=1; pending=false
-		frames.clear(); feed.texture=null; displayed_at=-1.; seen=false; next_sample=0.
+		frames.clear(); feed.texture=null; marker.hide(); displayed_at=-1.; seen=false; next_sample=0.
 		face.update_state(f,false,-1.,false,0.)
 		return
 	var now=float(c.public.total_time)
@@ -102,9 +110,11 @@ func visuals():
 	while not frames.is_empty() and now-float(frames[0].time)>=DELAY:
 		var frame=frames.pop_front()
 		feed.texture=frame.texture; displayed_at=frame.time; seen=frame.seen
+		if frame.bounds.has_area(): marker.track("well",w.underground.aid.ACTOR,frame.bounds,false,null,false)
+		else: marker.hide()
 	var delay=now-displayed_at if displayed_at>=0 else -1.
 	if delay>DELAY+1.5:
-		feed.texture=null; seen=false
+		feed.texture=null; marker.hide(); seen=false
 	elif delay>=DELAY and feed.texture!=null and f.done.has("rubbing") and int(f.world.well_lift.owner)==p.peer_id:
 		checked=true
 	var warmup=clampf((now-float(frames[0].time))/DELAY,0.,1.) if not frames.is_empty() else 0.

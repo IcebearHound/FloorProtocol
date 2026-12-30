@@ -14,6 +14,14 @@ class Context extends RefCounted:
 	var optical_samples={}
 	var channel="entry"
 	var modal_key="monitor"
+	var five_day:
+		get: return self
+	var preparation:
+		get: return self
+	var surveillance:
+		get: return self
+	var projected=Rect2(.12,.3,.2,.45)
+	func targets(_f,_key): return {"group_0":projected}
 	func label(text: String,size: int):
 		var node=Label.new(); node.text=text; node.add_theme_font_size_override("font_size",size); return node
 class UnsupportedView extends RefCounted:
@@ -52,12 +60,17 @@ func run():
 	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
 	var reference=c.optical_views.entry.get_texture().get_image(); reference.resize(320,180,Image.INTERPOLATE_BILINEAR)
 	c.active=true; var native_async=RenderingServer.get_rendering_device()!=null
+	c.public.five_day={"event":"D4-01"}
+	var original=c.projected
 	archive.note_sample("entry",c.public)
+	c.projected=Rect2(.73,.2,.14,.33)
+	c.public.erase("five_day")
 	archive.capture()
 	if native_async: check(archive._readback_pending.size()==1 and archive.frames.is_empty(),"request reserves one channel without fabricating an early frame")
 	for repeat in 32: archive.capture()
 	await settle_pending()
 	check(archive.frames.entry.size()==1,"in-flight channel cannot queue duplicate frames")
+	check(archive.frames.entry[0].targets.group_0==original and archive.frames.entry[0].beat=="D4-01","delayed readback keeps the person's bounds and story beat at exposure time")
 	check(archive.frames.entry[0].image.get_data()==reference.get_data(),"stored resized optical frame equals the exact original native pixels")
 	check(archive.frames.entry[0].story_day==2 and archive.frames.entry[0].story_clock=="08:01" and archive.frames.entry[0].total==1.1,"original frame day/clock/request time are retained")
 	archive.capture(); await process_frame

@@ -171,24 +171,37 @@ func visitor_box():
 	check(not Evidence.visitor_box(view,body).has_area(),"no target through a closed wall")
 	view.free()
 	if not bounds.has_area(): return
-	board.track_visitor("room0",bounds,false)
+	board.track_visitors("room0",{"intruder_0":bounds})
 	await process_frame
-	var box=board.visitor
+	var box=board.markers[0]
 	var screen=c.camera_feed.get_global_rect()
 	var video=Vector2(16,9)*minf(screen.size.x/16.,screen.size.y/9.)
 	var source=screen.get_center()-video*.5+bounds.get_center()*video
 	check(box.get_global_rect().has_point(source) and screen.encloses(box.get_global_rect()),"hit area follows the letterboxed video")
 	click(box,true); click(box,false)
-	check(c.requests==[["five_view","watch"]] and c.observed=="room0","one click requests recognition on the selected large feed")
+	check(c.requests==[["five_view","identify:D4-03:intruder_0:live"]] and c.observed=="room0" and box.confirmed,"one click identifies the selected visitor on the large feed")
 	c.requests.clear()
-	c.optical_archive.slider.value=0
-	board.identify_visitor()
+	var tape=c.optical_archive
+	var prior=tape.frames.room0[0]
+	prior.targets={"intruder_0":Rect2(.08,.25,.13,.41)}
+	prior.beat="D4-03"
+	tape.frames.room0[1].image=prior.image.duplicate()
+	tape.slider.value=0
+	board.identify_visitor(box)
 	board.refresh_signal()
-	check(not box.visible and c.requests.is_empty(),"a stale click cannot identify a replay")
-	c.optical_archive.resume_button.pressed.emit()
-	board.track_visitor("room0",bounds,true)
-	check(box.visible and box.disabled and box.mouse_filter==Control.MOUSE_FILTER_IGNORE,"the receipt stays visible without swallowing other controls")
-	board.track_visitor("",Rect2(),false)
+	check(not box.visible and c.requests.is_empty(),"a live marker cannot identify a replay")
+	board.track_visitors("room0",prior.targets,[],prior.image)
+	check(not box.confirmed and not box.get_global_rect().has_point(source),"DVR uses the old position, not the current visitor")
+	click(box,true); click(box,false)
+	check(c.requests==[["five_view","identify:D4-03:intruder_0:"+String.num(112.,9)]] and box.confirmed,"DVR click names the exposure, not the wall clock")
+	c.requests.clear()
+	tape.slider.value=1
+	board.identify_visitor(box)
+	check(c.requests.is_empty(),"seeking rejects a marker from the previous frame")
+	tape.resume_button.pressed.emit()
+	board.track_visitors("room0",{"intruder_0":bounds},["intruder_0"])
+	check(box.visible and box.confirmed and not box.disabled,"a recognized visitor remains clickable")
+	board.track_visitors("",{})
 	check(not box.visible,"no residual target after leaving the lens")
 
 func interruption():
@@ -209,6 +222,15 @@ func interruption():
 	await photo("freeze")
 	tape.slider.value=0; await process_frame; await process_frame
 	check(tape.replay_mark.visible and not board.dropout.visible and tape.selected==0,"archive takes precedence")
+	var frame=tape.displayed("garage")
+	frame.beat="D4-03"
+	frame.targets={"intruder_0":Rect2(.14,.32,.12,.37),"intruder_1":Rect2(.57,.30,.12,.37)}
+	board.track_visitors("garage",frame.targets,[],frame.image)
+	board.refresh_signal()
+	click(board.markers[1],true); click(board.markers[1],false)
+	check(not board.markers[0].confirmed and board.markers[1].confirmed and c.requests==[["five_view","identify:D4-03:intruder_1:"+String.num(112.,9)]] and c.observed=="garage","offline garage replay identifies only the person clicked")
+	c.requests.clear()
+	board.track_visitors("",{})
 	var controls=tape.controls
 	check(not controls.following.disabled and not controls.play.disabled and controls.previous.disabled,"history starts at the first real exposure")
 	controls.following.pressed.emit()
