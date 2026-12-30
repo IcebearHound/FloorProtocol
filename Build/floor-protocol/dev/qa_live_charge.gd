@@ -72,6 +72,8 @@ func report_cue(expected: String):
 	var screen=p.camera.get_viewport().get_visible_rect()
 	var hold=cue.current
 	check(screen.encloses(rect) and rect.encloses(cue.status_label.get_global_rect()),"whole prompt within the viewport")
+	check(hold.key=="E" and cue.dial.is_visible_in_tree() and rect.encloses(cue.dial.get_global_rect()) and cue.key_label.text==cue.Pad.label("E"),"mapped hold key and progress ring stay together")
+	check(c.icon_hints.work.is_empty() and "[ 按住 E ]" not in c.prompt.text and not c.icon_hints.is_visible_in_tree(),"no second command strip across the plug")
 	check(not cue.title_label.visible and not cue.amount_label.visible and not cue.tip_label.visible and c.objective.is_visible_in_tree(),"task named once, actual pack displays percent")
 	check(absf(float(hold.progress)-panel.last_level)<.035 and "便携电源" in cue.dial.accessibility_name,"accessible ring shows the authoritative counter")
 	var direction=p.camera.unproject_position(panel.needle.global_position)
@@ -81,6 +83,25 @@ func report_cue(expected: String):
 		var projected=p.arm_motion.view_camera.unproject_position(at)/Vector2(p.arm_motion.viewport.size)
 		safe=safe and not rect.grow(46.).has_point(projected*screen.size)
 	check(safe,"prompt clears the coil, coupling and fingers")
+	# The slack loop and both wrists are in the hands viewport, not the
+	# wall camera. Inspect the live cable surface, including its return bend.
+	var arms=p.arm_motion
+	var scale_to_hud=screen.size/Vector2(arms.viewport.size)
+	var pack=arms.item_models.portable_power.get_child(0)
+	var clear=rect.grow(46.)
+	for hand in [panel.plug.hand,arms.hand]:
+		var wrist=hand.bone_pose(hand.wrist).origin
+		check(not clear.has_point(arms.view_camera.unproject_position(wrist)*scale_to_hud),"clear of charging wrist "+hand.clip)
+	check(not clear.has_point(arms.view_camera.unproject_position(pack.get_node("Charge").global_position)*scale_to_hud),"pack percent remains readable")
+	var cable=panel.plug.stage.get_node("Flex")
+	var points=cable.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var margin=rect.grow(10.)
+	var lead_clear=not points.is_empty()
+	for v in points:
+		if margin.has_point(arms.view_camera.unproject_position(cable.to_global(v))*scale_to_hud):
+			lead_clear=false
+			break
+	check(lead_clear,"live charging lead clears the dial")
 	print("CUE ",root.size," box=",rect," status=",cue.status_label.text," accessible=",cue.dial.accessibility_name)
 
 func report_fit():

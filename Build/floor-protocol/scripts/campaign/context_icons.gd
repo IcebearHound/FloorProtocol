@@ -58,6 +58,8 @@ func inline_work(data: Dictionary) -> bool:
 	if command not in source.text:
 		# A different action (e.g. giving an item) already owns this key.
 		return ("[ "+str(data.key)+" ] ") in source.text
+	# The outlet's side dial keeps the plug, lead and pack meter in view.
+	if data.event=="D2-03" and data.id=="charge": return false
 	work=data
 	# Update just this verb. Leave adjacent handles and secondary commands intact.
 	if data.status=="active" and (data.kind=="push_route" or data.get("stage_label",false)):

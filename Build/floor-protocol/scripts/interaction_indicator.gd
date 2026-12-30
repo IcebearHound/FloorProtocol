@@ -255,8 +255,12 @@ func layout_card(data: Dictionary):
 	var layout="short_side" if simple and (slats.visible or caption_visible or push or data.get("source","")=="ride_fuel" or data.get("event","") in ["D2-04","D3-02","D3-04","D3-06","D5-06"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
 	# The pack itself shows percent; keep the key and release cue clear
 	# of both hands. A refusal or a teammate still gets the whole explanation.
-	if data.get("event","")=="D2-03" and data.get("id","")=="charge" and data.get("status","") in ["idle","active","paused","pending","complete"]:
-		layout="outlet"
+	if data.get("event","")=="D2-03" and data.get("id","")=="charge":
+		if data.get("status","") in ["idle","active","paused","pending","complete"]:
+			layout="outlet"
+		else:
+			beside_care=true
+			layout="care"
 	if layout!=card_layout:
 		if layout=="instrument" or card_layout=="instrument":
 			add_theme_stylebox_override("panel",Controls.panel() if layout=="instrument" else shell)
