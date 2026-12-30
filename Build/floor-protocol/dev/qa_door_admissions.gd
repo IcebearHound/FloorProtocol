@@ -154,6 +154,24 @@ func guarded_handle(door: String,key_name: String,phase: String,post: Vector3):
 	stand(wardrobe.exit_position(),wardrobe.view_yaw())
 	w.Hunt.tick(w,10.01)
 	if not check(not row.chasing and not row.has("door_hunt"),key_name+" stops without waiting for a chapter task"): return
+	if door==w.intrusion.DOORS[0]:
+		# Reappear on the guard's side of the same door without touching
+		# the handle, both during the walk back and once back on station.
+		for returning in [true,false]:
+			if not returning: w.Hunt.returning(w,body,row,.016)
+			w.Hunt.tick(w,.016)
+			if not check(not row.chasing and row.has("hunt_post")==returning,"losing sight still protects the resident"): return
+			stand(body.global_position.lerp(at,.45),0.)
+			d.total_time+=10.01
+			w.Hunt.tick(w,.016)
+			var track=w.Hunt.for_player(d,p.peer_id)
+			if not check(row.chasing and row.target==p.peer_id and track.get("seconds",-1)==0. and w.Hunt.valid(f.world),"visible resident starts a fresh bedroom pursuit"): return
+			if not check(p.health==75. and not row.has("tell") and c.model.flag(door+"_open"),"reacquisition does not replay opening damage"): return
+			stand(wardrobe.exit_position(),wardrobe.view_yaw())
+			w.Hunt.tick(w,9.99)
+			if not check(row.chasing,"second chase requires its own ten seconds of cover"): return
+			w.Hunt.tick(w,.02)
+			if not check(not row.chasing and not row.has("door_hunt"),"fresh cover releases the same guard again"): return
 	check(w.Hunt.returning(w,body,row,.016) and not row.has("hunt_post"),"the guard can resume its original route")
 	row.phase="left"
 

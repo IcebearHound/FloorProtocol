@@ -3,6 +3,7 @@ extends RefCounted
 ## sight clock. Only the host can assign a target or settle the whole visit.
 const HIDE_SECONDS=10.0
 const RECOVERY=1.55
+const BEDROOM_SIGHT=4.0
 const STORY={"D1-03":"isolate","D2-01":"escape","D4-01":"escape"}
 const Pursuit=preload("res://scripts/campaign/five_day_pursuit.gd")
 
@@ -238,10 +239,38 @@ static func resolved(w,key: String,track: Dictionary,delta: float) -> bool:
 	track.seconds+=delta
 	return float(track.seconds)+.00001>=HIDE_SECONDS
 
+# Hiding ends the pursuit, not the guard's watch. An already open door
+# won't fire opened() again, and the walk back to hunt_post can be blocked.
+static func watch_bedrooms(w):
+	var c=w.c; var f=c.model.data.five_day
+	if f.event=="D4-04" and f.world.lure.source!="none": return
+	for key in w.intrusion.members():
+		var row=f.world.actors[key]
+		if row.phase not in ["waiting","looking","pounding"] or row.has("door_hunt"): continue
+		var door=w.intrusion.DOORS[int(row.room)]
+		if f.world.get("door_hunts",{}).has(door): continue
+		# Away from an opened bedroom the lure has its own human pursuit.
+		if f.event=="D4-04" and not row.has("hunt_post") and not c.model.flag(door+"_open"): continue
+		var body=w.actors.get(key)
+		if not is_instance_valid(body): continue
+		var target=null; var nearest=BEDROOM_SIGHT*BEDROOM_SIGHT
+		for player in c.game.players.values():
+			if absf(player.global_position.y-body.global_position.y)>1.5: continue
+			var gap=body.global_position.distance_squared_to(player.global_position)
+			if gap>nearest or not Pursuit.sees(c,body,player): continue
+			if gap==nearest and target!=null and player.peer_id>target.peer_id: continue
+			target=player; nearest=gap
+		if target==null: continue
+		# Resume on the actual visible resident, with a fresh cover clock and
+		# ordinary attack windup, never another instant opening hit.
+		row.target=target.peer_id
+		begin(w,door,[key],true)
+
 static func tick(w,delta: float):
 	var c=w.c; var f=c.model.data.five_day
 	if c.game.players.is_empty(): return
 	restore(w)
+	if f.event in ["D4-03","D4-04"]: watch_bedrooms(w)
 	var hunts=f.world.get("door_hunts",{})
 	for door in hunts.keys():
 		var hunt=hunts[door]; var survivor=0
