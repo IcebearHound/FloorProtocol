@@ -1159,7 +1159,7 @@
         {
           "id": "window",
           "station": "pizza_window",
-          "title": "看看街上出了什么事",
+          "title": "街口的广播响了",
           "needs": [
             "pack"
           ],

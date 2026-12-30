@@ -9,6 +9,10 @@ var lip=0.
 var meal
 var occupied_door=false
 var seen_runner=false
+var lineup={}
+var position_at_counter=Vector3.ZERO
+var public_address=false
+var street_mix=false
 var stock=0
 var original_look=Vector2.ZERO
 var original_body=Vector3.ZERO
@@ -65,13 +69,26 @@ func watch():
 		if phone.wrist_error<.012 and phone.ear_error<.005 and not rig.ring.playing:
 			phone_taken=true
 			print("RECEIVER palm=",phone.wrist_error," ear=",phone.ear_error)
-	if s.packed and s.passed:
-		for i in 3:
-			var actor=c.five_day.actors.get("camp_flee_"+str(i))
+	var film=meal.cinema
+	if not film.active or not film.camera.current: return
+	var age=film.time
+	if age>5.4 and age<9.95:
+		for key in f.world.actors:
+			if not key.begins_with(meal.Retreat.PREFIX): continue
+			var actor=c.five_day.actors.get(key)
 			if not is_instance_valid(actor) or not actor.moving: continue
-			var at=actor.global_position+Vector3.UP
-			if p.camera.is_position_in_frustum(at) and absf(at.x-c.targets.five_pizza_window.global_position.x)<.8:
-				seen_runner=true; snap("street")
+			if not film.camera.is_position_in_frustum(actor.global_position+Vector3.UP): continue
+			if actor.avatar.animation.current_animation!="motion/run": continue
+			lineup[key]=actor.avatar.run_phase
+			if age<film.Edit.TRACK: seen_runner=true; snap("street")
+			else: snap("pavement")
+	if age>10.45 and age<12.4 and film.arrivals.visible and film.arrivals.people.size()==film.arrivals.GROUPS.size(): snap("gate")
+	if age>17.45 and age<18.39 and film.mask.get_shader_parameter("beat")>4.: snap("sky")
+	if age>19.04 and age<19.8: snap("windows")
+	for cue in film.cues:
+		if not cue.player.playing: continue
+		if cue.file=="east_call.wav" and cue.player.bus==&"Voice" and film.caption.visible and "所有人" in film.caption.text: public_address=true
+		if cue.file=="east_street.wav" and cue.player.bus==&"SFX" and age>film.Edit.SKY: street_mix=true
 
 func aim(target: Node3D):
 	await super.aim(target)
@@ -97,6 +114,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var pin=c.handbook.quickbar.get_node_or_null("RaiseCup")
 			check(pin and pin.is_visible_in_tree() and c.handbook.quickbar.get_meta("action_footer_cues",[]).size()==1,"one cue on the cup, not two prompts")
 			check(meal.drinks.cups[0].has_node("Sun") and meal.drinks.cups[2].has_node("Moon"),"matching sun and moon cups")
+			check(meal.drinks.cups.filter(func(cup): return cup.visible).size()==2 and not meal.drinks.unclaimed.visible and meal.food.filter(func(tray): return tray.visible).size()==1,"one diner, one empty setting, one shared pie")
 			start_hunger=hunger()
 			var door=c.model.flag("pizza_entry_0_open")
 			key(KEY_E); key(KEY_E,false); await step(5)
@@ -131,6 +149,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(bites.size()==3 and contact<.004 and not occupied_door,"three progressively smaller slices meet the mouth on skinned hand without door prompt")
 			check(absf(hunger()-minf(start_hunger+45.,100.))<1.4 and p.stamina>=p.stamina_limit()-1.,"exactly one hunger and stamina refill")
 		"pack":
+			position_at_counter=p.global_position
 			await step(62); snap("ring")
 			await step(52); snap("answering")
 			await step(67); snap("phone")
@@ -138,11 +157,18 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var s=c.model.data.five_day.world.pizza
 			check(c.State.FiveDay.minute(c.public)==1139 and meal.fittings.rim.light_energy>0,"street already lit before turning around")
 			check(int(c.model.data.supplies.pizza)==stock+1 and not meal.fittings.box.visible,"one box becomes one real inventory portion")
-			check(not s.crossing and not s.passed and not c.public.five_day.done.has("window"),"waiting with back to street does not spend the crossing")
+			var film=meal.cinema
+			check(film.active and film.camera.current and game.ui_block and not c.ui.visible and not s.passed,"the film has the lens and controls at the counter")
+			key(KEY_E); key(KEY_E,false); await step(4)
+			check(not c.panel.visible and not c.public.five_day.done.has("window") and c.public.five_day.gate_remaining<0,"another press cannot skip or start the timer")
 			check(wrist_at_cradle and phone_taken,"shopkeeper lifts the receiver to his ear and ringing stops: "+str(meal.fittings.receiver.wrist_error))
 			check(heard.size()==3,"service bell, cardboard and ringing phone play from the counter: "+str(heard.keys()))
 		"window":
-			check(seen_runner and c.public.five_day.event=="D3-04" and c.public.five_day.gate_remaining<0,"real runner crosses our view before camp begins; gate clock stays off")
+			check(seen_runner and lineup.size()>=4 and shots.has("pavement") and shots.has("gate"),"distinct moving residents at the glass, tracking shot and the converging crowd")
+			check(shots.has("sky") and shots.has("windows") and public_address and street_mix,"both horizons, window cut, subtitled call and separate effects")
+			var archive=c.public.dialogue_log.filter(func(row): return row.get("cinema","")=="east" and row.speaker=="社区广播")
+			check(archive.size()==1 and int(c.model.data.supplies.pizza)==stock+1,"one call in the log, no duplicate food")
+			check(not meal.cinema.active and p.camera.current and c.ui.visible and not game.pointer.screening and p.global_position.distance_to(position_at_counter)<.09,"give the lens back without moving to the window")
 	return true
 
 func route():

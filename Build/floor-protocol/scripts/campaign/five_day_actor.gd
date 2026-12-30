@@ -1,5 +1,7 @@
 extends "res://scripts/campaign/neighborhood_pursuer.gd"
 var pursuit=preload("res://scripts/campaign/five_day_pursuit.gd").new()
+const Retreat=preload("res://scripts/campaign/east_retreat.gd")
+var street_motion
 var max_step=.24
 var precise_steps=false
 var step_guard=preload("res://scripts/player_motion_guard.gd").new()
@@ -9,6 +11,9 @@ func near(goal: Vector3,radius: float) -> bool:
 ## Shared physical body for normal visitors and exposed mimics. Unlike the old
 ## door encounter, a normal visitor does not carry a weapon or auto-open doors.
 func build(skin: String):
+	build_resident(skin,{})
+
+func build_resident(skin: String,runner: Dictionary):
 	can_jump=false
 	collision_layer=2; collision_mask=9; floor_snap_length=.3
 	var shape=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new()
@@ -16,7 +21,11 @@ func build(skin: String):
 	original_collider=shape
 	avatar=load("res://scripts/staff_avatar.gd").new(); add_child(avatar)
 	avatar.set_meta("visitor_tell",true)
-	avatar.build(false,3,skin)
+	avatar.build(false,3,skin,not runner.is_empty())
+	if not runner.is_empty():
+		avatar.remove_from_group("dialogue_actors")
+		street_motion=Retreat.new()
+		Retreat.dress(avatar,runner)
 
 func normal_door_waypoint(c,goal: Vector3) -> Vector3:
 	# Slide contacts may contain only the floor, or exhaust their iterations

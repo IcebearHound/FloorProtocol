@@ -877,6 +877,14 @@ func seventh_door() -> bool:
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.done.has(task_id): return true
 	if task_id=="seventh": return await seventh_door()
+	if c.public.five_day.event=="D3-03" and task_id=="window":
+		# Hands off, still facing the counter. No path, aiming, clicks or
+		# client acknowledgements are necessary to finish the transmission.
+		for frame in 2100:
+			if c.public.five_day.event!="D3-03" or c.failure: break
+			await step()
+		await step(3)
+		return check(not c.failure and c.public.five_day.event=="D3-04" and c.public.five_day.gate_remaining<0,"the broadcast returns control before the gate countdown")
 	if c.public.five_day.event=="D3-03" and task_id=="share" and c.five_day.pizza.seated(p.peer_id):
 		# The authority starts the meal when everyone sits. Do not interact
 		# with the booth a second time or walk while the camera is seated.
@@ -2434,6 +2442,7 @@ func third_day_route():
 	var crossed_d3_sleep=false
 	if c.public.five_day.event=="D3-03":
 		for task in ["gather","share","pack","window"]:
+			if c.public.five_day.event!="D3-03": break
 			if c.public.five_day.done.has(task): continue
 			if not await physical(task): return
 		if not check(c.public.five_day.event=="D3-04","real shared meal, packed food and window lead to camp retreat"): return

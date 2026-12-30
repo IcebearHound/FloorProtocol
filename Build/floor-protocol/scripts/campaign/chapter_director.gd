@@ -1,4 +1,5 @@
 extends Node
+const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
@@ -1390,6 +1391,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
+	if active and EastSignal.blocks(model.data.get("five_day",{}),action,value): return
 	if action=="five_return":
 		if active and epoch==session_clock_epoch and ready_peers.has(id): five_day.air.choose(five_day,id,value)
 		return
@@ -1454,6 +1456,7 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if active and EastSignal.blocks(model.data.get("five_day",{}),action,value): return
 	if active and _five_day!=null and game.players.has(id) and model.data.get("five_day",{}).get("event","")=="E-02":
 		var journey=five_day.evacuation.journey
 		if action in ["night_train","night_rescue","night_step","night_seen"]:
@@ -1920,6 +1923,23 @@ func _notice(text: String,kind: String=""):
 
 var handling_input=false
 var input_aim_cache={}
+# Before the mouse / pad adapters can open bags, operate the counter
+# again, or treat the turn as an inspection. Never swallow pause or F1.
+func diner_input(event: InputEvent) -> bool:
+	if _five_day==null or failure or paused or game.campaign_loading.busy: return false
+	if not EastSignal.running(public.get("five_day",{})): return false
+	if panel.visible and modal_key=="pause": return false
+	if event.is_action_pressed("pause") or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_START):
+		five_day.pizza.cinema.finish(self)
+		paused=game.practice
+		open_panel("pause")
+	elif event.is_action_pressed("fullscreen"):
+		game.display_settings.toggle(game.get_window())
+		game.save_settings()
+	elif event is InputEventKey and event.pressed and event.physical_keycode==KEY_F1:
+		game.pointer.release()
+	return true
+
 func input(event: InputEvent) -> bool:
 	if active and is_instance_valid(campaign_inventory.belt): campaign_inventory.belt.interrupt(event)
 	if event is InputEventKey and not event.echo:
@@ -2851,7 +2871,9 @@ func _process(delta: float):
 			_five_day.clear_hold_attempt()
 		return
 	if game.solo_clock_held():
-		if _five_day!=null: five_day.alley.silence()
+		if _five_day!=null:
+			five_day.alley.silence()
+			five_day.pizza.cinema.finish(self)
 		return
 	# Advance once per rendered frame, not once per physics catch-up tick.
 	if home_lighting.dial.moving and not paused and not failure:
@@ -2869,6 +2891,7 @@ func _process(delta: float):
 		five_day.air.veil(self)
 		if paused or failure:
 			five_day.alley.silence()
+			five_day.pizza.cinema.finish(self)
 			five_day.evacuation.route.cargo_audio={}
 			five_day.medical_care.rest.suspend()
 		else: five_day.update_visuals(delta)
@@ -3507,7 +3530,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 			p.trail_accepted_at=now
 			p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 			return
-	if slap.stunned(self,id) or (_five_day!=null and five_day.alley.locked(model.data,id)):
+	if EastSignal.running(model.data.get("five_day",{})) or slap.stunned(self,id) or (_five_day!=null and five_day.alley.locked(model.data,id)):
 		# Keep receiving heartbeats without banking travel time or steering
 		# the struck body from a packet already in flight at contact.
 		p.trail_accepted_at=now

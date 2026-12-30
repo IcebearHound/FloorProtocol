@@ -5,6 +5,7 @@ var game
 var focused=false
 var engaged=false
 var resume_pending=false
+var screening=false
 
 func setup(owner):
 	game=owner
@@ -92,6 +93,7 @@ func refresh():
 	var can_capture=focus and not blocked()
 	if resume_pending and can_capture: engaged=true; resume_pending=false
 	var wanted=Input.MOUSE_MODE_CAPTURED if can_capture and engaged else Input.MOUSE_MODE_VISIBLE
+	if screening and focus and engaged and game.phase=="playing": wanted=Input.MOUSE_MODE_HIDDEN
 	if wanted==Input.MOUSE_MODE_CAPTURED and Input.mouse_mode!=wanted and not _cursor_inside_window():
 		release()
 		return

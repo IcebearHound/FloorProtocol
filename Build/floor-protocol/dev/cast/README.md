@@ -33,6 +33,12 @@ $env:FLOOR_PROTOCOL_QA_DIR = "$PWD/../test-results/cast-studio"
 
 用独立目录运行 `dev/qa_trade_fit.gd` 看四人的正面、细节和侧向行走。检查 `double_bell-detail.webp`：两枚听头共用一根墨绿软管，两端都不能有耳塞。只改这件道具时，在烘焙命令末尾加 `-- double_bell`。北窗和错误的队伍用同一副；医院里的林护士仍戴怀表。用连续流程的 D1-02 存档运行 `dev/qa_gardenia.gd`，终点设为 D1-03。对照路口和门外的白花，检查按住 Shift 贴近、松手、Q 离开都不替玩家作答。
 
+## 小满披萨到东门的跑姿
+
+使用 [100STYLE 原始 60 Hz BVH](https://zenodo.org/records/8127870)（Ian Mason，CC BY 4.0）。从 `100STYLE.zip` 取出 Neutral、CrowdAvoidance、Rushed、Angry、Followed 五种风格的 `*_FR.bvh`，保留原文件名。无需全量解包或把素材放入工程。
+
+在独立的 Python 3.10 环境安装 `numpy==1.26.4 scipy==1.15.3`，从工程根目录运行 `python dev/cast/bake_retreat.py <动捕目录>`。输出 `assets/after_hours/escape_*.tres`。裁切帧号、衔接和摆臂在脚本里；[骨架适配](../../scripts/campaign/retreat_take.gd)按每人的静止姿态和实际腿长换算步幅。[街口居民](../../scripts/campaign/east_retreat.gd)由主机沿街移动，[东门汇入的人群](../../scripts/campaign/east_arrivals.gd)只在该镜头按行进距离采样，不参与门锁判定。
+
 ## 标定与数据
 
 - [fits.json](fits.json) 的键是原文件名去掉 `Character_` 的部分。`ring` 记录原网格一侧从前到后的颈圈高度。`shape` 依次是头宽、头高缩放，下颌、面颊、鼻梁偏移，眼睑开度比例，颈部半径和眼高。站姿空间以毫米计，+Y 向上、+Z 朝前。

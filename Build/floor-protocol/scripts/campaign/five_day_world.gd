@@ -1490,7 +1490,9 @@ func spawn_actor(key: String,person: int,at: Vector3,phase: String):
 
 func actor_node(key: String,state: Dictionary) -> CharacterBody3D:
 	if not is_instance_valid(actors.get(key)):
-		var actor=Actor.new(); actor.name="Story_"+key; root.add_child(actor); actor.build(state.skin)
+		var retreat=camp.Retreat
+		var runner=retreat.STREET[retreat.index(key)] if key.begins_with(retreat.PREFIX) else {}
+		var actor=Actor.new(); actor.name="Story_"+key; root.add_child(actor); actor.build_resident(state.skin,runner)
 		if Space.active(c): actor.precise_steps=true; actor.max_step=.36
 		actor.position=Vector3(state.position[0],state.position[1],state.position[2]); actors[key]=actor
 		actor.rotation.y=float(state.yaw)
@@ -2198,7 +2200,9 @@ func update_visuals(delta: float):
 		# Keep the saved identity without building an avatar just to hide it on resume.
 		if departed and not is_instance_valid(actors.get(key)): continue
 		var body=actor_node(key,state)
-		if not c.game.authority:
+		if not c.game.authority and body.street_motion:
+			body.street_motion.follow(body,state,c.public.total_time,delta)
+		elif not c.game.authority:
 			body.position=body.position.lerp(Vector3(state.position[0],state.position[1],state.position[2]),minf(1,delta*15))
 			body.rotation.y=lerp_angle(body.rotation.y,float(state.yaw),minf(1,delta*15)); body.moving=state.moving
 			if state.chasing: body.avatar.locomotion="jump" if state.get("hopping",false) else "run" if state.moving else "idle"
@@ -2215,7 +2219,11 @@ func update_visuals(delta: float):
 		if key=="aunt":
 			window_pose(body,state)
 			invitation.doorstep(body)
-		if body.moving and key.begins_with("camp_flee_"): body.avatar.locomotion="run"
+		if body.street_motion:
+			camp.Retreat.present(c,key,body)
+			# The shot has its own stereo approach and pass-by, including
+			# the other streets. Resume positional feet after the cut.
+			if pizza.SignalTime.running(c.public.five_day): continue
 		c.game.sound.treads.resident(c,body,key,state,rush,foot_clocks)
 	if trace: trace.mark("visuals/story_actors")
 	visitors.visuals()

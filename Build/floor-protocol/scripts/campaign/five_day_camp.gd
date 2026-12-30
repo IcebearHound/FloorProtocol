@@ -3,6 +3,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const KEY="compound_G-E"
 const BINDINGS={"camp_survivor":"five_camp_survivor","compound_gate":"five_camp_gate","compound_track":"five_camp_track"}
 const WARNING_X=52.0
+const Retreat=preload("res://scripts/campaign/east_retreat.gd")
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -172,8 +173,9 @@ func effect(event: String,task: String,_who: Dictionary):
 			state.door_angle=0.0 if state.daylight_route else PI/2
 		return
 	if event=="D3-03" and task=="pack":
-		for i in 3:
-			w.spawn_actor("camp_flee_"+str(i),i+3,Space.point(c,"B06",Vector3(63.45+i*1.72,.05,-59.7-.29*i)),"fleeing")
+		# No timer, victim or pursuer yet. The camera can see the gate.
+		var gate=c.compound_gates.state(KEY)
+		gate.opening=1.; gate.target=1.
 		return
 	if event!="D3-04": return
 	var s=c.model.data.five_day.world.camp
@@ -427,29 +429,8 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			state["disperse_leg"]=leg+1
 			if leg>=route.size()-1: state.phase="left"
 		return
-	if key.begins_with("camp_flee_"):
-		var story=c.model.data.five_day
-		var meal=story.world.get("pizza",{})
-		if story.event=="D3-03" and not meal.get("crossing",true):
-			body.moving=false; return
-		var lane=float(int(key.right(1)))*.54
-		var route=[Space.point(c,"B06",Vector3(60,.05,-59.7)),Space.point(c,"east_gate",Vector3(43,.05,-59.1)),Space.point(c,"east_gate",Vector3(43,.05,-9))]
-		# The baked shortest path crosses the trolley. Pass its east end
-		# before turning into the open half of the gate, in separate lanes.
-		for point in [Vector3(37.32+lane,.13,-5.86),Vector3(37.32+lane,.13,.05+lane),Vector3(32,.13,.05+lane),Vector3(25,.13,-1.6+lane)]:
-			route.append(Space.point(c,"east_gate",point))
-		var leg=int(state.get("leg",0))
-		if leg>=route.size(): state.phase="left"; body.moving=false; return
-		if leg==3 and Space.legacy(c,"east_gate",body.position).z> -3.:
-			# Older snapshots can already be beside the cart.
-			leg=4; state.leg=4
-		body.travel_speed=3.1
-		if leg<3: body.travel(c,c.ORIGIN+route[leg],delta)
-		else: body.move_direct(c.ORIGIN+route[leg],delta)
-		body.avatar.locomotion="run" if body.moving else "idle"
-		if story.event=="D3-03" and not meal.get("passed",true) and Space.legacy(c,"B06",body.global_position-c.ORIGIN).x<=61.8:
-			meal.passed=true
-		if body.near(c.ORIGIN+route[leg],.52 if leg<3 else .19): state["leg"]=leg+1
+	if key.begins_with(Retreat.PREFIX):
+		Retreat.move(c,key,body,state,delta)
 		return
 	var f=c.model.data.five_day; var s=f.world.get("camp",{})
 	if s.is_empty(): return

@@ -52,9 +52,13 @@ func supper_count():
 	advance(1)
 	await sync()
 	check(guest.public.inbreath.guest.view.count==2 and f.world.pizza.covers==2 and host.model.has_fact("five_hungry_table"),"party size remains two after standing")
-	f.world.pizza.packed=true
-	advance(1)
-	await sync()
+	var signal_time=preload("res://scripts/campaign/east_signal.gd")
+	f.done.pack=true
+	signal_time.begin(f,remote)
+	advance(120)
+	await sync(true)
+	var reel=guest.public.five_day
+	check(signal_time.running(reel) and is_equal_approx(signal_time.elapsed(reel),6.) and reel.world.pizza.packer==remote,"the distant peer reads the same call without approaching or looking out of the window")
 	check(not guest.public.inbreath.has("guest"),"taking the food leaves no extra plate")
 
 func block(at: Vector3,extent: Vector3):

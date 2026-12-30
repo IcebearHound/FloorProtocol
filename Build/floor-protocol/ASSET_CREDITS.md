@@ -411,6 +411,10 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 assets/after_hours/ 的便利店与披萨店台词用原创文本和虚构人物描述经上述 Qwen3-TTS VoiceDesign 离线分角色连录，按呼吸分句，店外顾客加隔窗滤波。101 被当面拆穿后的四个字取自原有两段录音剪接，不使用真人参考。游戏内只播放分轨 PCM，不下载、运行或随包分发模型。
 
+小满披萨店外的紧急广播（`assets/after_hours/east_call.wav`）由本项目原创台词经 Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice 的社区广播预设 Dylan 离线合成，再制作号筒频响与街巷回声。`east_street.wav` 使用 OpenAI Sound 为本项目生成的人群脚步，与本项目制作的继电器、扩音器和楼体异响分层混合。倒悬小区的上下两幅底图（`assets/fieldwork/horizon_below.png`、`horizon_above.png`）由本项目使用 OpenAI ImageGen 生成。
+
+街口与东门居民的跑姿（`assets/after_hours/escape_*.tres`）改编自 **The 100STYLE Dataset - Ian Mason**（[作者与作品页](https://www.ianxmason.com/100style/) · [原始动捕数据](https://zenodo.org/records/8127870) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。从 Neutral、CrowdAvoidance、Rushed、Angry、Followed 的 FR 片段截取跑步与回望，修正行进轴、摆臂、重心、脚跟与循环接缝，重定向到项目已有的人物骨架。未附原始 BVH。
+
 assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-TTS VoiceDesign 离线合成（版本同上），另制按键音、听筒落座和线路底噪。车窗的回忆与物件重新使用 exchange_night、behind_glass、carriage_condensation、night_seats、clinic_linen、folded_linen、shelter_tag、vulcanite 与 old_brass 等原画。
 
 ### SAFE-07 交接区、七号梯与地下设施

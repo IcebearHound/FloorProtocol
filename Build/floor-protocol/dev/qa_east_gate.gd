@@ -202,7 +202,9 @@ func route():
 	print("GATE_VIEW ",errors," runners=",crossings.keys()," max y=",highest," cart clearance=",closest," sounds=",sounds.keys())
 	check(c.public.five_day.world.camp.damaged and c.public.five_day.gate_remaining<0,"the double hits the closed gate after the deadline clears")
 	check(errors.size()==3 and errors.values().max()<.02,"both visible wrists follow each moving grip after reaching it")
-	if not skipped: check(crossings.size()==3 and highest<.4 and closest>1.,"all three diners stay off the trolley")
+	if not skipped:
+		var residents=c.public.five_day.world.actors.keys().filter(func(k): return k.begins_with("camp_flee_"))
+		check(residents.size() in [3,c.five_day.camp.Retreat.STREET.size()] and crossings.size()==residents.size() and highest<.4 and closest>1.,"the whole returning crowd clears the trolley, including three-person legacy saves")
 	else:
 		var fit=c.five_day.camp.fittings
 		check(c.public.five_day.world.actors.camp_survivor.phase=="left" and fit.rescue.visible and not fit.spill.visible,"after the time cut only the dropped torch remains at the curb")

@@ -160,7 +160,7 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 				return ["帮医院送货","布交给后勤了。林护士另托你\n把门口那车密封用品推进去。"]
 			return ["帮医院送货","林护士想请你搭把手。\n医院门口还有一车密封用品。"]
 		"D3-03":
-			if d.has("pack"): return ["看看窗外","电话响了。店主只问了一句：\n「你说谁进去了？」"]
+			if d.has("pack"): return ["街口传来广播声","电话响了。店主只问了一句：\n「你说谁进去了？」"]
 			if d.has("share"): return ["给路上留一份","最后一炉，\n店主说要给大家带上。"]
 			if d.has("gather"): return ["一起吃晚饭","汽水倒好了。今天他请客。"]
 			return ["趁热吃","忙完医院的事，小满披萨来电。\n明天歇业，窗边那桌留给你们。"]

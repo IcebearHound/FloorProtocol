@@ -15,7 +15,9 @@ const VERSION = "0.24.0-dev.20261229"
 # Continuous sections replicate the occupied lane, not a landing revision.
 # Washer intakes replicate per resident; no single shared return slot.
 # Night-road guests and the host must agree on bends and shelter positions.
-const NETWORK_PROTOCOL = 130
+# The last order transfers all views to a host-timed scene. Older peers
+# would still wait for a manual inspection at the restaurant window.
+const NETWORK_PROTOCOL = 131
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
@@ -971,6 +973,9 @@ func _input(event):
 		return
 	# A modal, hit or seat may have taken over since the press.
 	if event is InputEventMouseButton and not event.pressed and field_mouse.release(event.button_index):
+		get_viewport().set_input_as_handled()
+		return
+	if phase=="playing" and is_instance_valid(campaign) and campaign.active and campaign.diner_input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if phase=="playing" and is_instance_valid(local_player) and local_player.restrained() and not local_player.lost and not ui_block and not (is_instance_valid(campaign) and campaign.paused):

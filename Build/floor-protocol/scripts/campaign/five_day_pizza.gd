@@ -4,6 +4,9 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## avatar/camera use the booth pose; no collision teleport into native furniture.
 const BINDINGS={"pizza_table":"five_pizza_table","pizza_counter":"five_pizza_counter","pizza_window":"five_pizza_window"}
 const MEAL_SECONDS=7.0
+const SignalTime=preload("res://scripts/campaign/east_signal.gd")
+const Retreat=preload("res://scripts/campaign/east_retreat.gd")
+var cinema=preload("res://scripts/campaign/last_order.gd").new()
 const CALLER="小满披萨 · 原登记电话"
 const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 var _world: WeakRef
@@ -105,7 +108,9 @@ func cancel(id: int):
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-03": return ""
 	var s=c.model.data.five_day.world.pizza
-	if task=="window" and not s.get("passed",true): return "脚步声越来越近了。"
+	if task=="window":
+		var f=c.model.data.five_day
+		if not SignalTime.running(f) or SignalTime.elapsed(f)<SignalTime.LENGTH: return "广播响了。"
 	if task=="gather" and not together(): return "请让全队进入店内卡座旁。"
 	if task=="share" and (not s.active or float(s.elapsed)<MEAL_SECONDS or not together()): return "坐下分享这顿饭，按空格可随时起身。"
 	return ""
@@ -125,19 +130,28 @@ func effect(event: String,task: String,who: Dictionary):
 			var profile=Nutrition.state(c.model.data,id); profile.hunger=minf(100,float(profile.hunger)+45)
 			c.game.players[id].stamina=c.game.players[id].stamina_limit()
 	elif task=="pack":
-		# Also arm the crossing on saves made in the previous diner before
-		# pickup. Older saves already carrying the box keep their runners.
-		s.packed=true; s.crossing=false; s.passed=false
+		SignalTime.begin(c.model.data.five_day,int(who.id))
+
+func crossing(f: Dictionary,s: Dictionary):
+	# A save from the former window interaction may already have some
+	# residents in the street. Resume them without awarding a second box.
+	if not s.has("reel_at"): SignalTime.begin(f,int(s.get("initiator",0)))
+	var t=SignalTime.elapsed(f)
+	Retreat.stage(w,t)
+	s.crossing=t>=Retreat.FIRST
+	if t<SignalTime.LENGTH or c.game.players.is_empty(): return
+	s.passed=true
+	var present=c.game.players.keys()
+	var id=int(s.get("packer",0))
+	if not id in present: id=int(present[0])
+	w.finish_task("D3-03","window",{"id":id,"online":present,"station":"pizza_window","token":c.member_tokens.get(id,"")})
 
 func tick(delta: float):
 	var f=c.model.data.five_day; var s=f.world.get("pizza",{})
 	if f.event!="D3-03": return
-	# Start the crossing as someone reaches the glass, not when the box
-	# changes hands behind them. Pre-existing saves already sent the group.
-	if s.get("packed",false) and not s.get("crossing",true):
-		for p in c.game.players.values():
-			if w.interaction.looking(p,c.targets.five_pizza_window,true):
-				s.crossing=true; break
+	if SignalTime.running(f):
+		crossing(f,s)
+		return
 	if not s.get("active",false): return
 	var ids=c.game.players.keys(); var changed=ids.size()!=s.seats.size()
 	for id in ids:
@@ -155,6 +169,16 @@ func seated(id: int) -> bool:
 	return c.public.five_day.event=="D3-03" and s.get("active",false) and s.get("seats",{}).has(str(id))
 
 func pose(p) -> bool:
+	if c and SignalTime.running(c.public.get("five_day",{})):
+		release(p)
+		p.velocity=Vector3.ZERO
+		p.avatar.moving=false
+		p.avatar.locomotion="idle"
+		if p.local:
+			p.consume_jump()
+			p.arm_motion.conceal()
+			p.lamp.visible=false
+		return true
 	if not seated(p.peer_id):
 		release(p); return false
 	var entering=not saved.has(p.peer_id)
@@ -178,6 +202,7 @@ func release(p):
 	saved.erase(p.peer_id)
 
 func restore():
+	cinema.finish(c)
 	drinks.clear()
 	if c:
 		for p in c.game.players.values(): release(p)
@@ -196,6 +221,7 @@ func visuals(delta: float=0.):
 	if is_instance_valid(fittings):
 		fittings.sync(self,s,delta)
 		drinks.sync(s,props.visible,settings)
+	cinema.present(self,delta)
 	if not props.visible:
 		for p in c.game.players.values(): release(p)
 		return
@@ -228,7 +254,7 @@ func dialogue(task: String) -> String:
 		"gather": return "店主：坐。汽水都倒好了，碰一个吧。"
 		"share": return "吃完了。柜台上的铃响了一声。"
 		"pack": return "店主：托着底，烫。\n电话响了。店主：喂？……你说谁进去了？"
-		"window": return "东侧街口的人群正从营地方向跑来。社区广播：附近居民尽快返回小区，从东侧折叠门进入。"
+		"window": return "社区广播："+SignalTime.ADDRESS
 	return ""
 
 func mouth_amount() -> float:

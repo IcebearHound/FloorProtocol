@@ -1,4 +1,5 @@
 extends RefCounted
+const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 ## Authored event/task routing. No punctuation or keyword-based speech guessing.
 const Sequences=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const OWN_WORDS="帆布我等机器停了再取。"
@@ -53,7 +54,7 @@ const SPOKEN={
 	"D3-02/kit":[["林护士","这个带上。里面有张卡，怎么用都画着，别扔。这包是给住户备的，你拿着。"]],
 	"D3-03/gather":[["披萨店主","坐。汽水都倒好了，碰一个吧。"]],
 	"D3-03/pack":[["披萨店主","托着底，烫。"],["披萨店主","喂？……你说谁进去了？"]],
-	"D3-03/window":[["社区广播","附近居民尽快返回小区，从东侧折叠门进入。"]],
+	"D3-03/window":[["社区广播",EastSignal.ADDRESS]],
 	"D3-04/survivor":[[Sequences.GATE_VOICE,Sequences.GATE_WARNING]],
 	"D3-05/weakness":[["周师傅 · 照片回访","玻璃旁边也得挡一下，从这儿能伸手进去。"]],
 	"D3-05/release":[["周师傅 · 照片回访","外头那锁，罩子都烂了，得换。"]],
@@ -97,7 +98,7 @@ const MIXED_ACTIVITY={
 	"D3-02/record":"林护士用手指点了点卡片上填时间的那一格。",
 	"D3-02/kit":"应急医疗包、图示卡与护士站频道已收入随身记录。",
 	"D3-03/pack":"店主把最后一炉装进纸盒，每人留了一份。",
-	"D3-03/window":"东侧街口的人群从营地方向跑来。",
+	"D3-03/window":"人群挤向东门。天上倒过来的那排窗户，也亮了。",
 	"D3-04/survivor":"扶起了白衣女人。她也往东门跑了。",
 	"D3-05/weakness":"后门玻璃旁锁扣可从缺口触及，明日补板。",
 	"D3-05/release":"车库外部释放机构旧锁罩失去保护，明日更换。"
@@ -153,6 +154,9 @@ static func record(model,event: String,task: String,narrative: String,who: Dicti
 		assert(source.size()==2,"Authored speech needs an explicit source: "+str(line[0]))
 		var actor=0 if str(line[0]) in ["社区广播","车内广播","槐荫站接应员"] or key=="D2-01/delivery_spoken" else int(who.id)
 		model.record_dialogue(str(line[0]),str(line[1]),actor,station,str(source[0]),str(source[1]))
+		# These recordings run from the shared edit clock, including for
+		# people far from the counter. Keep the replayable transcript.
+		if key in ["D3-03/pack","D3-03/window"]: model.data.dialogue_log.back()["cinema"]="east"
 		# The rule owner advances before recording the last spoken reply.
 		# Distinguish that reply from speech inside the new assignment.
 		var next=model.data.five_day.get("event",event)

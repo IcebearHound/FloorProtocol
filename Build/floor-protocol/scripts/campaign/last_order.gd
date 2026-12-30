@@ -1,0 +1,246 @@
+extends RefCounted
+## One live counter, a forced turn through its doorway, two street angles
+## and the two horizons. Each viewport follows the same saved host time.
+const Edit=preload("res://scripts/campaign/east_signal.gd")
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Arrivals=preload("res://scripts/campaign/east_arrivals.gd")
+const Ink=preload("res://scripts/registry_skin.gd")
+const SCOPE=2.35
+const RETURN=20.14
+var active=false
+var time=0.
+var camera: Camera3D
+var scene: Node3D
+var arrivals
+var layer: CanvasLayer
+var picture: ColorRect
+var mask: ShaderMaterial
+var caption: Label
+var bars=[]
+var cues=[]
+var saved_ui=true
+var hidden={}
+var opening=Transform3D.IDENTITY
+var lips=preload("res://scripts/dialogue/articulation.gd").new()
+
+func rect() -> ColorRect:
+	var surface=ColorRect.new()
+	surface.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	surface.color=Color.BLACK
+	layer.add_child(surface)
+	return surface
+
+func compose():
+	picture=rect()
+	picture.color=Color.WHITE
+	mask=ShaderMaterial.new()
+	mask.shader=preload("res://shaders/second_neighborhood.gdshader")
+	mask.set_shader_parameter("below",load("res://assets/fieldwork/horizon_below.png"))
+	mask.set_shader_parameter("above",load("res://assets/fieldwork/horizon_above.png"))
+	picture.material=mask
+	for i in 4: bars.append(rect())
+	caption=Label.new()
+	Ink.type(caption,Ink.BODY,26,Ink.INK)
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	caption.add_theme_constant_override("outline_size",5)
+	caption.add_theme_color_override("font_outline_color",Color("07090ae0"))
+	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layer.add_child(caption)
+
+func aperture():
+	var screen=picture.get_viewport_rect().size
+	var width=minf(screen.x,screen.y*SCOPE)
+	var frame=Vector2(width,width/SCOPE)
+	var gap=(screen-frame)*.5
+	var amount=smoothstep(0.,.51,time)*(1.-smoothstep(RETURN,Edit.LENGTH,time))
+	picture.position=gap
+	picture.size=frame
+	for i in 2:
+		var strip=bars[i]
+		strip.size=Vector2(screen.x,ceilf(gap.y*amount))
+		strip.position=Vector2(0,(screen.y-strip.size.y)*i)
+		strip=bars[i+2]
+		strip.size=Vector2(ceilf(gap.x*amount),screen.y)
+		strip.position=Vector2((screen.x-strip.size.x)*i,0)
+	var words=Edit.line(time)
+	caption.visible=not words.is_empty()
+	if caption.text!=words: caption.text=words
+	var px=clampi(roundi(width/54.),18,34)
+	if caption.get_theme_font_size("font_size")!=px: caption.add_theme_font_size_override("font_size",px)
+	caption.size=Vector2(width,px*2.)
+	caption.position=Vector2(gap.x,minf(gap.y+frame.y+6.,screen.y-caption.size.y-12.))
+	mask.set_shader_parameter("beat",time-Edit.SKY if time<RETURN else -1.)
+	mask.set_shader_parameter("iris",1.-smoothstep(RETURN,Edit.LENGTH,time) if time>=RETURN else 0.)
+
+func light(at: Vector3,zone: String,c,tint: Color,reach: float,energy: float):
+	var lamp=OmniLight3D.new()
+	scene.add_child(lamp)
+	lamp.position=Space.point(c,zone,at)
+	lamp.light_color=tint
+	lamp.omni_range=reach
+	lamp.light_energy=energy
+	lamp.light_volumetric_fog_energy=0.
+
+func track(file: String,start: float,bus: String,shop: bool=false):
+	var player=AudioStreamPlayer.new()
+	player.stream=load("res://assets/after_hours/"+file)
+	player.bus=bus
+	player.volume_db=-1.5 if bus=="Voice" else -2.
+	scene.add_child(player)
+	cues.append({"player":player,"at":start,"end":start+player.stream.get_length(),"file":file,"shop":shop,"fired":false})
+
+func mix(host):
+	for cue in cues:
+		if time<cue.at: continue
+		var player=cue.player
+		if time>=cue.end:
+			if player.playing: player.stop()
+			continue
+		var elapsed=time-cue.at
+		if not cue.fired:
+			cue.fired=true
+			player.play(elapsed)
+			if cue.shop: lips.begin(cue,host)
+		elif player.playing and absf(player.get_playback_position()-elapsed)>.38:
+			player.seek(elapsed)
+		if cue.shop: lips.follow({"active":player.playing,"player":player},host)
+	if time>=4.76 and not lips.track.is_empty(): lips.clear()
+
+func start(meal):
+	var c=meal.c
+	c.actions.finish(true)
+	c.close_panel()
+	if not c.dialogue_audio.current.is_empty(): c.dialogue_audio.interrupt_presentation()
+	saved_ui=c.ui.visible
+	c.ui.hide()
+	c.game.ui_block=true
+	c.game.pointer.screening=true
+	c.game.pointer.refresh()
+	active=true
+	scene=Node3D.new()
+	scene.name="TheOtherWindows"
+	meal.w.root.add_child(scene)
+	camera=Camera3D.new()
+	camera.name="CounterToEastGate"
+	camera.near=.028
+	camera.far=220.
+	camera.cull_mask=1048571
+	camera.environment=c.environment
+	camera.keep_aspect=Camera3D.KEEP_WIDTH
+	scene.add_child(camera)
+	var p=c.game.local_player
+	# Use the operator's own angle only at the till. A distant teammate
+	# cuts here too, instead of flying through a wall or the other booths.
+	opening=pose(c,"B06",Vector3(59.84,1.62,-66.14),Vector3(60,1.31,-67.3))
+	var eye=p.camera.global_transform
+	if eye.origin.distance_to(opening.origin)<1.15 and eye.basis.z.dot(opening.basis.z)>.48:
+		opening=eye
+	camera.global_transform=opening
+	camera.current=true
+	layer=CanvasLayer.new()
+	layer.layer=121
+	scene.add_child(layer)
+	compose()
+	arrivals=Arrivals.new()
+	scene.add_child(arrivals)
+	arrivals.install(c)
+	light(Vector3(60.9,3.06,-55.13),"B06",c,Color("a3c9e3"),9.2,2.12)
+	light(Vector3(33.1,3.52,-1.55),"east_gate",c,Color("ffbb81"),10.,2.3)
+	light(Vector3(41.1,4.,.1),"east_gate",c,Color("8caecb"),11.,1.6)
+	track("east_street.wav",0.,"SFX")
+	track("pie04.wav",.02,"Voice",true)
+	track("pie05.wav",2.04,"Voice",true)
+	track("east_call.wav",Edit.CALL,"Voice")
+	time=Edit.elapsed(c.public.five_day)
+
+func pose(c,zone: String,eye: Vector3,focus: Vector3) -> Transform3D:
+	var base=c.ORIGIN+Space.offset(c,zone)
+	return Transform3D(Basis.IDENTITY,base+eye).looking_at(base+focus,Vector3.UP)
+
+func frame(c):
+	var t=time
+	var view: Transform3D
+	var lens: float
+	if t<Edit.TRACK:
+		var phone=smoothstep(.55,2.51,t)
+		var front=pose(c,"B06",Vector3(59.76+.64*phone,1.51+.06*phone,-66.07-.26*phone),
+				Vector3(60.03+.16*phone,1.31+.23*phone,-67.41-.28*phone))
+		var glass=smoothstep(Edit.GLASS,Edit.TRACK,t)
+		var door=pose(c,"B06",Vector3(59.95,1.37-.18*glass,-62.45+.34*glass),
+				Vector3(60.88-2.05*glass,1.15,-57.47))
+		var turn=smoothstep(Edit.TURN,Edit.GLASS,t)
+		view=opening.interpolate_with(front,smoothstep(.0,.64,t)).interpolate_with(door,turn)
+		lens=lerpf(82.-21.*phone,85.-7.*glass,turn)
+	elif t<Edit.GATE:
+		# Waist-high tracking shot on the shop side of the pavement.
+		var walk=(t-Edit.TRACK)/(Edit.GATE-Edit.TRACK)
+		view=pose(c,"B06",Vector3(63.58-4.72*walk,1.01+.045*walk,-60.8),
+				Vector3(60.09-4.43*walk,1.02,-57.3))
+		lens=75.
+	elif t<RETURN:
+		var push=smoothstep(Edit.GATE,Edit.SKY,t)
+		var lift=smoothstep(12.14,Edit.SKY,t)
+		view=pose(c,"east_gate",Vector3(45.08-2.88*push,1.26-.21*push,3.76-.68*push),
+				Vector3(35.16,1.16+3.4*lift,-.27))
+		lens=62.-7.*push
+	else:
+		var home=c.game.local_player.camera
+		camera.keep_aspect=home.keep_aspect
+		camera.global_transform=home.global_transform
+		camera.fov=home.fov
+		return
+	camera.global_transform=view
+	var screen=picture.get_viewport_rect().size
+	camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(lens*.5))*maxf(1.,screen.x/maxf(screen.y*SCOPE,1.))))
+
+func present(meal,delta: float):
+	var c=meal.c
+	var f=c.public.five_day
+	if not Edit.running(f):
+		finish(c)
+		return
+	var blocked=c.paused or c.failure or (c.panel.visible and c.modal_key=="pause")
+	if blocked or not is_instance_valid(c.game.local_player) or c.game.campaign_loading.busy:
+		finish(c)
+		return
+	if not active: start(meal)
+	# Between ordered host samples, interpolate at most one update. On
+	# resync or a mid-call load seek the tape, never replay the first line.
+	var stamp=Edit.elapsed(f)
+	time=stamp if c.game.authority else clampf(time+delta,stamp,stamp+.115)
+	if not camera.current: camera.current=true
+	c.game.ui_block=true
+	# A partner standing at the till must not fill the lens. Keep the
+	# collision bodies and network positions in place.
+	for p in c.game.players.values():
+		if is_instance_valid(p.avatar) and p.avatar.visible:
+			if not hidden.has(p.avatar): hidden[p.avatar]=true
+			p.avatar.hide()
+	aperture()
+	frame(c)
+	arrivals.sample(time)
+	mix(meal.fittings.host)
+
+func finish(c):
+	if not active: return
+	active=false
+	lips.clear()
+	for cue in cues:
+		if is_instance_valid(cue.player): cue.player.stop()
+	for actor in hidden:
+		if is_instance_valid(actor): actor.show()
+	hidden.clear()
+	if is_instance_valid(layer): layer.hide()
+	if is_instance_valid(scene):
+		scene.hide()
+		scene.queue_free()
+	cues.clear(); bars.clear()
+	scene=null; layer=null; camera=null; mask=null; picture=null; arrivals=null; caption=null
+	if not is_instance_valid(c): return
+	if is_instance_valid(c.game.local_player): c.game.local_player.camera.current=true
+	if is_instance_valid(c.ui): c.ui.visible=saved_ui
+	c.game.ui_block=c.paused or c.failure or c.panel.visible or c.life_view.sleeping or c.game.campaign_loading.busy
+	c.game.pointer.screening=false
+	if c.game.ui_block: c.game.pointer.suspend()
+	else: c.game.pointer.resume_from_ui()

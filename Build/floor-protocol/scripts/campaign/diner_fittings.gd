@@ -56,11 +56,11 @@ func pendant(parent: Node3D,at: Vector3,energy: float):
 func build(meal):
 	host=meal.props.get_node("PizzaHost")
 	for food in meal.food:
-		var tray=mount(self,food.position)
+		var tray=mount(food,Vector3.ZERO)
 		disc(tray,Vector3(0,-.016,0),.215,.198,.023,RED)
 		disc(tray,Vector3(0,-.004,0),.211,.211,.004,CREAM)
 		disc(tray,Vector3(0,-.002,0),.201,.201,.002,PAPER)
-		pendant(tray,Vector3(0,1.18,0),.85)
+		pendant(self,food.position+Vector3(0,1.18,0),.85)
 	# Warm spill through the glass meets the cold street at the runners.
 	var window=meal.c.targets.five_pizza_window.position
 	spill=light(self,window+Vector3(-.32,.64,.43),WARM,0.,4.35)
@@ -142,17 +142,17 @@ func sync(meal,s: Dictionary,delta: float):
 		if last==1 and phase==2: bell.play()
 		if last==2 and phase==3: rustle.play(); cue=0
 		last=phase
-	elapsed+=delta
+	if phase==3 and meal.SignalTime.running(meal.c.public.five_day):
+		elapsed=meal.SignalTime.elapsed(meal.c.public.five_day)
+	else: elapsed+=delta
 	var pickup=smoothstep(0.,.37,elapsed) if phase==3 else 0.
 	var serving=smoothstep(0.,.53,elapsed) if phase==2 else 1.
 	box.visible=phase==2 or (phase==3 and pickup<1.)
 	box.position=Vector3(0,.098*sin(PI*pickup),lerpf(-.065,.071,serving)+.485*pickup)
 	box.rotation.x=.22*pickup
-	if phase==3 and cue>=0:
-		if cue==0 and elapsed>.54: ring.play(); cue=1
-		if cue>0 and elapsed>1.+.26*cue:
-			meal.c.game.sound.spatial("step",meal.c.targets.five_pizza_window.global_position+Vector3(2.4-.4*cue,-1.4,1.76),-16.)
-			cue=cue+1 if cue<4 else -1
+	if phase==3 and cue==0 and elapsed>.54:
+		if elapsed<1.3: ring.play()
+		cue=-1
 	var phone_on=phase==3 and elapsed>.54 and elapsed<6.
 	call_led.emission_energy_multiplier=0. if not phone_on else (3.+2.9*cos(elapsed*24.) if elapsed<1.55 else 1.5)
 	receiver.sync(minf(elapsed,maxf(0.,7.2-elapsed)) if phase==3 else 0.)

@@ -21,17 +21,24 @@ class Host extends RefCounted:
 	var map
 	var game={"players":{}}
 	var member_tokens={}
-	var model={"data":{"five_day":{"event":"D3-03","world":{}}}}
+	var model={"data":{"five_day":{"event":"D3-03","event_seconds":31.4,"world":{"actors":{}}}}}
 	var public={}
 	var completed=0
+	var window_peer=0
 	var meal=Meal.new()
 	func enabled(): return true
 	func send_message(_id,_message): pass
 	func commit(): public=JSON.parse_string(JSON.stringify(model.data))
+	func spawn_actor(key,_person,at,phase):
+		model.data.five_day.world.actors[key]={"position":[at.x,at.y,at.z],"phase":phase}
 	func finish_task(event,task,who):
 		if meal.guard(event,task,who).is_empty():
 			completed+=1
-			meal.effect(event,task,who); commit()
+			meal.effect(event,task,who)
+			if task=="window":
+				window_peer=who.id
+				model.data.five_day.event="D3-04"
+			commit()
 var failures=[]
 var checks=0
 func _initialize(): call_deferred("run")
@@ -122,8 +129,30 @@ func run():
 		check(s.covers==n and meal.Booth.places(s,1).size()==n,"a departure at the till cannot rewrite the receipt")
 		for p in host.game.players.values():
 			check(meal.Nutrition.state(data,p.peer_id).hunger==68. and p.stamina==120.,"one portion per identity")
-			p.free()
-		check(meal.guard("D3-03","window",who).is_empty(),"old saves without crossing data can proceed")
+		var f=data.five_day
+		var cut=meal.SignalTime
+		check(not meal.guard("D3-03","window",who).is_empty(),"no crossing before collection")
+		if n==1:
+			# A packed save before the automatic crossing: keep its resident.
+			s.packed=true
+			f.world.actors.camp_flee_0={"skin":"original","leg":1}
+			meal.tick(.05)
+		else: meal.effect("D3-03","pack",who)
+		var counter=host.game.players[1]
+		if n>1: host.game.players.erase(1)
+		f.event_seconds+=6.
+		meal.tick(.05); host.commit()
+		var replay=host.public.five_day
+		check(cut.running(replay) and is_equal_approx(cut.elapsed(replay),6.) and cut.blocks(replay,"five_act","window") and not cut.blocks(replay,"save",""),"no manual completion, save retains the broadcast position")
+		check(replay.world.actors.size()==meal.Retreat.STREET.size() and replay.world.actors.camp_flee_10.skin!=replay.world.actors.camp_flee_0.skin,"independent residents including two-digit slots")
+		if n==1: check(replay.world.actors.camp_flee_0.leg==1,"never reset a returning resident")
+		f.event_seconds=s.reel_at+cut.LENGTH-.05
+		meal.tick(.05)
+		check(not meal.guard("D3-03","window",who).is_empty() and host.completed==1,"no reward before the last frame")
+		f.event_seconds+=.1; meal.tick(.1); meal.tick(.1)
+		check(host.completed==2 and f.event=="D3-04" and not cut.running(f) and host.window_peer in host.game.players,"automatic handoff once even when the packer left")
+		host.game.players[1]=counter
+		for p in host.game.players.values(): p.free()
 		meal.c=null
 	print("SUPPER_PARTY ",checks," checks ",failures.size()," failures")
 	quit(0 if failures.is_empty() else 1)

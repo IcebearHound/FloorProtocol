@@ -33,6 +33,7 @@ func tick():
 	for entry in records:
 		if int(entry.get("id",0))<=seen: continue
 		seen=int(entry.id)
+		if entry.get("cinema","")=="east": continue
 		if Rules.procedural_history(entry): continue
 		# A carried phone belongs to its caller; broadcasts explicitly use id 0.
 		if remote_call(entry) and int(entry.get("actor",0)) not in [0,c.game.multiplayer.get_unique_id()]: continue
@@ -41,6 +42,10 @@ func tick():
 	# The actor's physical attack supersedes her earlier spoken invitation.
 	# Keep the phone call, other speakers, and the original transcript intact.
 	var f: Dictionary=c.public.get("five_day",{})
+	if preload("res://scripts/campaign/east_signal.gd").running(f):
+		# A quick collection can supersede a queued remark about the toast.
+		if not pending.is_empty(): pending=pending.filter(func(row): return row.get("source_key","")!="pizza_host")
+		return
 	# Don't tell someone to examine a badge after they've already shown
 	# the diagram and moved to the landline. Keep the full exchange on file.
 	if f.get("event","")=="E-02" and f.done.has("route"):

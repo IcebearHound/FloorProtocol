@@ -2,7 +2,9 @@ extends RefCounted
 ## Cut together by speaker, not by task. The shop voices keep their timbre
 ## between trial and receipt. Never assign a private call by text alone.
 const DIRECTORY="res://assets/after_hours/"
+const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const TAKES={
+	"社区广播":{EastSignal.ADDRESS:["east_call.wav",7.86]},
 	"加油站店长":{
 		"哎！醒醒！看我这儿！":["bay00.wav",1.6],
 		"下午一点，有个开出租的来补胎，是喊过这么一声。":["bay02.wav",4.08],

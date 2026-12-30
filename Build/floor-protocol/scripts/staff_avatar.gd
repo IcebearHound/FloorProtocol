@@ -31,6 +31,9 @@ var blink_amount=0.
 var glance_at=0.
 var previous_mark=Vector3.INF
 var step_rate=1.
+# Measured stride of an actor-specific capture. Ordinary locomotion uses Motion.GAITS.
+var run_metres=0.
+var run_phase=0.
 
 func _ready():
 	add_to_group("dialogue_actors")
@@ -254,7 +257,10 @@ func _process(delta):
 			var speed=Vector2(at.x-previous_mark.x,at.z-previous_mark.z).length()/delta
 			# A teleport or late network sample isn't a stride.
 			if speed<10.:
-				step_rate=lerpf(step_rate,Motion.cadence(next,speed),1.-exp(-delta*12.))
+				var rate=Motion.cadence(next,speed)
+				if next=="run" and run_metres>0.:
+					rate=clampf(speed*animation.get_animation("motion/run").length/run_metres,.62,1.34)
+				step_rate=lerpf(step_rate,rate,1.-exp(-delta*12.))
 		previous_mark=at
 	else:
 		previous_mark=Vector3.INF
@@ -263,3 +269,4 @@ func _process(delta):
 	if animation.current_animation!="motion/"+next or not animation.is_playing():
 		if animation_sleeping: animation_sleep_time=clock
 		animation.play("motion/"+next,.16)
+		if next=="run" and run_metres>0.: animation.seek(run_phase*animation.current_animation_length)

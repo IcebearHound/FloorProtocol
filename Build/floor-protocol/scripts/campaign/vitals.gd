@@ -1,6 +1,7 @@
 extends RefCounted
 ## Runtime health belongs to Player. Only the host changes it; identity records
 ## persist it, while normal player snapshots replicate it to the team.
+const EastSignal=preload("res://scripts/campaign/east_signal.gd")
 const Life=preload("res://scripts/campaign/lifeline.gd")
 var line=Life.new()
 const REVIVE_TIME=3.0
@@ -90,6 +91,7 @@ func _damage(p,amount: float,visitor: String,hit: Dictionary) -> bool:
 	var admission=hit.get("admission",false)
 	if not c.game.authority or p.downed or p.captured or (not admission and c.survival.clock()<p.hurt_until): return false
 	if c.five_day.night.protected_scene() or c.five_day.tv.cinematic_viewer(p.peer_id): return false
+	if EastSignal.running(c.model.data.get("five_day",{})): return false
 	if not visitor.is_empty():
 		c.five_day.drop_cargo(p.peer_id)
 		if visitor=="aunt": c.five_day.community_call.note_attack_hit(p.peer_id)
@@ -111,7 +113,7 @@ func _damage(p,amount: float,visitor: String,hit: Dictionary) -> bool:
 func deprivation_tick(delta: float):
 	if delta<=0 or not c.enabled or not c.active or c.game.phase!="playing" or not c.game.authority or c.paused or c.failure: return
 	if c.map_kind=="intake" and c.public.get("stage","") in ["intake","safe_night"]: return
-	if c.life_view.sleeping or c.five_day.night.protected_scene(): return
+	if c.life_view.sleeping or c.five_day.night.protected_scene() or EastSignal.running(c.model.data.get("five_day",{})): return
 	var now=c.survival.clock()
 	for p in c.game.players.values():
 		if p.downed or p.captured or p.death_until>now: continue
@@ -133,6 +135,7 @@ func rail_protected(p) -> bool:
 	return p.rail_phase!="" or (c.active and p.traversing and c.five_day.evacuation.ride.active(c.public))
 
 func nutrition_protected_ids() -> Array:
+	if c.active and EastSignal.running(c.model.data.get("five_day",{})): return c.game.players.keys()
 	var ids=[]
 	for p in c.game.players.values():
 		if rail_protected(p) or c.five_day.tv.cinematic_viewer(p.peer_id): ids.append(p.peer_id)
