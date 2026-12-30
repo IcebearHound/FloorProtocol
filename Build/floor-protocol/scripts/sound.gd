@@ -558,6 +558,7 @@ func update_music(delta: float):
 			"at_the_door","dead_circuit": gain=3.
 	if game.phase=="menu" and is_instance_valid(game.hud) and game.hud.modal=="cg": target=-55.0
 	if game.phase=="playing" and game.ui_block: target-=7.0
+	if game.phase=="playing" and is_inside_tree() and get_tree().has_group("phone_soundtrack"): target=-80.
 	if chapter:
 		target-=14.*hush
 		if not game.ui_block and not c.actions.talking.is_empty(): target-=7.0

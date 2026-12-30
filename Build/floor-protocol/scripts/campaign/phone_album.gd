@@ -1,4 +1,5 @@
 extends HBoxContainer
+signal photo_deleted
 ## Full-size pixels stay with the two shots on the light table. The roll
 ## keeps one small preview per frame, in the camera's original order.
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
@@ -346,4 +347,5 @@ func erase():
 	if not camera.delete_photo(confirmed):
 		info.text="删除失败，照片仍保留在相册中。"
 		return
-	camera.phone.open("gallery",false)
+	if photo_deleted.has_connections(): photo_deleted.emit()
+	else: camera.phone.open("gallery",false)

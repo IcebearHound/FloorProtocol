@@ -14,6 +14,8 @@ var generation=0
 var album=""
 var photos=[]
 var selected=""
+var clip=preload("res://scripts/campaign/phone_clip.gd").new()
+var latest_video=false
 var avatar_was_visible=false
 var selfie_actor: Node3D
 var portrait=preload("res://scripts/campaign/phone_portrait.gd").new()
@@ -57,10 +59,13 @@ func watch_sources():
 	if not tree.node_added.is_connected(thermal_scene.added): tree.node_added.connect(thermal_scene.added)
 	if not tree.node_removed.is_connected(thermal_scene.removed): tree.node_removed.connect(thermal_scene.removed)
 
+static func album_path(view: Dictionary) -> String:
+	return "user://phone/"+str(view.get("evidence_album",view.get("seed",0)))
+
 func storage():
-	var path="user://phone/"+str(phone.c.public.get("evidence_album",phone.c.public.get("seed",0)))
+	var path=album_path(phone.c.public)
 	if album==path: return
-	stop(); album=path; photos=[]; selected=""
+	stop(); album=path; photos=[]; selected=""; latest_video=false
 	DirAccess.make_dir_recursive_absolute(album)
 	if FileAccess.file_exists(album+"/album.json"):
 		var data=JSON.parse_string(FileAccess.get_file_as_string(album+"/album.json"))
@@ -104,14 +109,27 @@ func switch_mode():
 # Visible controls and shortcuts always run the same camera action.
 func command(key: Key):
 	if not live or scanning or not phone.c.game.pointer.owns_focus(): return
+	if is_instance_valid(finder): finder.message=""
 	match key:
 		KEY_ESCAPE: phone.open("home"); return
 		KEY_TAB: phone.c.close_panel(); return
 		KEY_G: phone.open("gallery"); return
+		KEY_V:
+			if clip.output: finish_clip()
+			elif DisplayServer.get_name()=="headless": finder.notify("当前无法录像",true)
+			elif thermal and not thermal_scene.is_ready(): finder.notify("请等待热成像校准")
+			elif not clip.begin(self): finder.notify("无法保存录像，请检查磁盘空间",true)
+			else:
+				preview_clock=0
+				finder.notify("开始录像 · 最长 20 秒")
+			finder.refresh()
+			return
 		KEY_P,KEY_ENTER,KEY_KP_ENTER: capture(); return
 		KEY_T:
+			if clip.output: finish_clip()
 			thermal=not thermal; switch_mode(); phone.c.game.sound.ui("tab")
 		KEY_C:
+			if clip.output: finish_clip()
 			generation+=1; busy=false; front=not front; bearing=Vector2.ZERO
 			if not front: portrait.clear()
 			update_fov(); update_camera(); phone.c.game.sound.ui("tab")
@@ -119,7 +137,6 @@ func command(key: Key):
 			generation+=1; busy=false
 			zoom=2.0 if zoom==1 else 1.0; update_fov(); phone.c.game.sound.ui("adjust")
 	if is_instance_valid(finder):
-		finder.message=""
 		finder.refresh()
 
 func update_fov():
@@ -155,9 +172,9 @@ func input(event: InputEvent) -> bool:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if event.pressed and not event.echo:
 			if scanning and key==KEY_ESCAPE: phone.open("juxin"); return true
-			if scanning and key in [KEY_P,KEY_ENTER,KEY_KP_ENTER,KEY_T,KEY_C,KEY_Z,KEY_G]: return true
+			if scanning and key in [KEY_P,KEY_ENTER,KEY_KP_ENTER,KEY_T,KEY_C,KEY_Z,KEY_G,KEY_V]: return true
 			if scanning and key==KEY_TAB: phone.c.close_panel(); return true
-			if key in [KEY_ESCAPE,KEY_TAB,KEY_G,KEY_P,KEY_ENTER,KEY_KP_ENTER,KEY_T,KEY_C,KEY_Z]:
+			if key in [KEY_ESCAPE,KEY_TAB,KEY_G,KEY_P,KEY_ENTER,KEY_KP_ENTER,KEY_T,KEY_C,KEY_Z,KEY_V]:
 				command(key); return true
 		# Only movement actions are forwarded; camera shortcuts cannot activate world items.
 		for action in ["left","right","forward","back","jump","crouch","sprint"]:
@@ -430,9 +447,28 @@ func _process(delta):
 	if preview_clock<=0:
 		preview_clock=1.0/[24.0,30.0,60.0][graphics_quality()]
 		view.render_target_update_mode=SubViewport.UPDATE_ONCE
+		if clip.output:
+			if clip.elapsed()>=clip.LIMIT_MS or not game.pointer.owns_focus(): finish_clip()
+			elif clip.elapsed()>=clip.next and not RenderingServer.frame_post_draw.is_connected(record_frame):
+				RenderingServer.frame_post_draw.connect(record_frame,CONNECT_ONE_SHOT)
 	update_camera()
 
+func record_frame():
+	if not clip.output: return
+	if not is_instance_valid(view) or not clip.take(view.get_texture().get_image()):
+		finish_clip(false)
+
+func finish_clip(ok: bool=true):
+	if RenderingServer.frame_post_draw.is_connected(record_frame):
+		RenderingServer.frame_post_draw.disconnect(record_frame)
+	var saved=clip.finish(ok)
+	if saved: latest_video=true
+	if is_instance_valid(finder):
+		finder.notify("已存入「视频」" if saved else "录像未保存",not saved)
+		finder.refresh()
+
 func stop():
+	if clip.output: finish_clip()
 	portrait.clear()
 	if is_instance_valid(scan_ui):
 		scan_ui.dismiss()
@@ -512,7 +548,7 @@ func store_picture(picture: Image,lens: String,infrared: bool=false,magnificatio
 		photos.front().frame=frame
 		photos.front().scene=phone.c.public.get("stage","home")
 		photos.front().taken=int(Time.get_unix_time_from_system())
-	if save_index(): selected=filename; return ""
+	if save_index(): selected=filename; latest_video=false; return ""
 	photos.pop_front(); DirAccess.remove_absolute(album+"/"+filename)
 	return "相册索引写入失败，照片未保存。"
 

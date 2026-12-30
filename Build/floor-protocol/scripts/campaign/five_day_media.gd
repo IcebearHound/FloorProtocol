@@ -40,16 +40,22 @@ func play_section(kind: String,at: Vector3,codes: Dictionary,offset=0.0):
 		if not clip.is_empty() and offset<Approved.duration(clip):
 			speech.stream=load(Approved.audio(clip)); speech.play(maxf(0,offset))
 		return
-	for fragment in plan.sections.get(kind,[]):
-		if fragment.has("file"): queued.append(fragment.file)
-		else:
-			for character in str(codes.get(fragment.code,"")):
-				var path="token-"+str(character.unicode_at(0))+".wav"
-				if ResourceLoader.exists(DIR+path): queued.append(path)
+	queued=legacy_section(plan,kind,codes)
 	while not queued.is_empty():
 		var stream=load(DIR+str(queued.pop_front()))
 		if offset>=stream.get_length(): offset-=stream.get_length(); continue
 		speech.stream=stream; speech.play(maxf(0,offset)); break
+
+static func legacy_section(script: Dictionary,kind: String,codes: Dictionary) -> Array:
+	var files=[]
+	for fragment in script.sections.get(kind,[]):
+		if fragment.has("file"): files.append(fragment.file)
+		else:
+			for character in str(codes.get(fragment.code,"")):
+				var path="token-"+str(character.unicode_at(0))+".wav"
+				if ResourceLoader.exists(DIR+path): files.append(path)
+	return files
+
 func one_shot(key: String,file: String,at: Vector3,volume=-18.0):
 	if seen.has(key): return
 	seen[key]=true; var p=player(file,volume,20); p.global_position=at; p.finished.connect(p.queue_free); p.play()

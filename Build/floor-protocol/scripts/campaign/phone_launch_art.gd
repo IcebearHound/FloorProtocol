@@ -9,6 +9,9 @@ const MARKS={
 	"camera": ["e9eef2","72859d",
 		'<path d="M11 14H16L19 10H29L32 14H37Q41 14 41 18V33Q41 37 37 37H11Q7 37 7 33V18Q7 14 11 14" fill="#212734"/>'+
 		'<circle cx="24" cy="25" r="10" fill="#080d1c" stroke="#7684a0" stroke-width="2"/><circle cx="24" cy="25" r="6" fill="#314877"/><circle cx="21" cy="22" r="2.8" fill="#97dfea"/><circle cx="36" cy="18" r="1.7" fill="#ffbf62"/>'],
+	"video":["f97686","9d2878",
+		'<rect x="7" y="10" width="34" height="28" rx="6" fill="#fff6ef"/><path fill="#c9386a" d="M21 17L32 24L21 31Z"/>'+
+		'<path d="M12 15V17M12 23V25M12 31V33M36 15V17M36 23V25M36 31V33" stroke="#d13e77" stroke-width="2.6"/>'],
 	"news":["ff8668","cb3444",
 		'<rect x="12" y="14" width="28" height="24" rx="3" fill="#faad95"/><rect x="8" y="9" width="27" height="29" rx="3" fill="#fff9ee"/>'+
 		'<path d="M13 15H29M13 31H29M24 21H29M24 26H29" stroke="#bd3541" stroke-width="2.4"/><path d="M12 20H20V27H12Z" fill="#ec634c"/>'],

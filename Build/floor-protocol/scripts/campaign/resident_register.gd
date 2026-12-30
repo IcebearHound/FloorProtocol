@@ -24,6 +24,7 @@ var resident=0
 var residents=[]
 var keys=[]
 var video
+var album=""
 var shown=false
 var cassette
 var transport={}
@@ -33,6 +34,7 @@ var sound
 var reduce_motion=false
 
 func install(c):
+	album=preload("res://scripts/campaign/phone_camera.gd").album_path(c.public)
 	sound=c.game.sound
 	reduce_motion=not c.game.head_bob or not c.game.horror_fx
 	residents=c.State.RESIDENTS
@@ -127,6 +129,10 @@ func flip():
 	if not video:
 		video=Tape.new()
 		video.mount(self,reduce_motion)
+		# Only turning the actual case over files its tape on this handset.
+		DirAccess.make_dir_recursive_absolute(album)
+		var receipt=FileAccess.open(album.path_join("door101.seen"),FileAccess.WRITE)
+		if receipt: receipt.close()
 		video.position=SHEET.position
 		video.transport_changed.connect(refresh)
 		hotspot("PausePicture",SHEET,"播放或暂停录像",play)

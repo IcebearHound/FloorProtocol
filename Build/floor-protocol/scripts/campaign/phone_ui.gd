@@ -4,9 +4,9 @@ const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const HomeLink=preload("res://scripts/campaign/home_link.gd")
-const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","载具与设备"],["network","联机管理"],["achievements","成就"],["settings","设置"]]
-const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","network"]
-const DOCK=["juxin","shop","map","camera"]
+const APPS=[["juxin","巨信"],["camera","相机"],["video","视频"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["stocks","股市"],["drone","载具与设备"],["network","联机管理"],["achievements","成就"],["settings","设置"]]
+const WIDE_APPS=["drone","map","news","records","monitor","spiderbot","gallery","video","network"]
+const DOCK=["juxin","shop","map","video","camera"]
 const QUICK=["notifications","achievements","settings"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
 const INSPECTION_HEIGHT=222.0
@@ -98,7 +98,7 @@ func dispose():
 func signature() -> int:
 	# The map updates its own route. Only rebuild when switching between
 	# the handset and the paper copy, not on every change of position.
-	if c.handbook.page in ["map","achievements"]: return int(c.phone_power.level()>0)
+	if c.handbook.page in ["map","achievements","video"]: return int(c.phone_power.level()>0)
 	if c.handbook.page=="debug" and c.developer_tools.section=="任务":
 		return hash([c.session_clock_epoch,c.public.get("five_day",{}).get("event","")])
 	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
@@ -251,7 +251,7 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	for app in APPS:
 		var icon=TextureRect.new(); icon.texture=app_icons[app[0]]; icon.custom_minimum_size=Vector2(44,44); row.add_child(icon)
 	var glyphs=Button.new(); glyphs.theme=glass; glyphs.theme_type_variation=&"HandsetApp"
-	glyphs.text="槐荫里 巨信 相机 新闻 地图 邻里互助 记录与核验 家庭 商店 背包 通知中心 联机管理 成就 设置 聊天 联系人 角色 钱包 0123456789"
+	glyphs.text="槐荫里 巨信 相机 视频 新闻 地图 邻里互助 记录与核验 家庭 商店 背包 通知中心 联机管理 成就 设置 聊天 联系人 角色 钱包 0123456789"
 	row.add_child(glyphs)
 	if is_instance_valid(device): device.show(); device.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
@@ -278,6 +278,7 @@ func prepare_first_stack():
 		return
 
 func closed(teardown: bool=false):
+	if is_instance_valid(c.panel_body) and c.panel_body.has_node("PhoneVideo"): c.clear_panel()
 	juxin.outbound.clear()
 	c.aircraft.screen.leave()
 	if is_instance_valid(dividers) and is_instance_valid(dividers.scroll):
@@ -571,7 +572,16 @@ func open(page: String,sound: bool=true):
 		"scan":
 			if online(): camera_app.page(true)
 			else: apps.offline()
-		"gallery": camera_app.gallery()
+		"gallery":
+			var library=button("视频",open.bind("video"),94)
+			library.icon=app_icons.video; library.expand_icon=true
+			library.add_theme_constant_override("icon_max_width",25)
+			top.add_child(library); top.move_child(library,wide_clock.get_index())
+			camera_app.gallery()
+		"video":
+			var library=preload("res://scripts/campaign/phone_video.gd").new()
+			c.panel_body.add_child(library)
+			library.setup(self,previous_page=="gallery")
 		"news": news.page()
 		"character": c.character_panel.c=c; c.character_panel.page(self)
 		"messages": messages()
@@ -822,7 +832,9 @@ func home():
 	body.add_child(tray)
 	var dock=apps.row(tray)
 	dock.add_theme_constant_override("separation",4)
-	for key in DOCK: launcher_icon(dock,key,juxin.unread_total() if key=="juxin" else 0)
+	for key in DOCK:
+		var icon=launcher_icon(dock,key,juxin.unread_total() if key=="juxin" else 0)
+		icon.custom_minimum_size.x=72
 	trace_response("app_grid")
 
 func launcher_icon(parent: Control,key: String,unread: int=0) -> Button:

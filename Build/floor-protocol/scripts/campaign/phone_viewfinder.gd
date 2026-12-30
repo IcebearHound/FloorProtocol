@@ -8,8 +8,8 @@ const GOLD=Color("ffcd73")
 const NIGHT=Color("101114")
 const HEAT=[Color("101747"),Color("49306c"),Color("a52a64"),Color("e45038"),Color("ffb34e"),Color("ffffd5")]
 const Pad=preload("res://scripts/pad_caps.gd")
-const LENS_PAD={"Esc":"B","Tab":"LB","T":"X","Z":"Y","P":"RT","C":"←","G":"→"}
-const KEYS={KEY_ESCAPE:["Esc","返回"],KEY_TAB:["Tab","收起"],KEY_T:["T","热成像"],KEY_Z:["Z","变焦"],KEY_P:["P","拍摄"],KEY_C:["C","翻转"],KEY_G:["G","相册"]}
+const LENS_PAD={"Esc":"B","Tab":"LB","T":"X","Z":"Y","P":"RT","C":"←","G":"→","V":"↑"}
+const KEYS={KEY_ESCAPE:["Esc","返回"],KEY_TAB:["Tab","收起"],KEY_T:["T","热成像"],KEY_Z:["Z","变焦"],KEY_P:["P","拍摄"],KEY_C:["C","翻转"],KEY_G:["G","相册"],KEY_V:["V","录像"]}
 var sensor
 var buttons={}
 var status: Control
@@ -68,6 +68,8 @@ func layout():
 		button.position=Vector2(36 if key==KEY_ESCAPE else size.x-148,22)
 		button.size=Vector2(112,46)
 	var step=minf(130.,size.x*.093)
+	buttons[KEY_V].position=Vector2(162,22)
+	buttons[KEY_V].size=Vector2(146,46)
 	var index=-2
 	for key in [KEY_T,KEY_Z,KEY_P,KEY_C,KEY_G]:
 		var button=buttons[key]
@@ -105,6 +107,7 @@ func refresh():
 	clock=sensor.phone.time_text()
 	aim=sensor.phone.c.game.pointer.gameplay()
 	calibrating=sensor.thermal and not sensor.thermal_scene.is_ready()
+	buttons[KEY_V].accessibility_name="停止录像" if sensor.clip.output else "开始录像"
 	contact.sample()
 	queue_redraw()
 
@@ -115,7 +118,7 @@ func _process(_delta):
 	if sensor.phone.time_text()!=clock or sensor.phone.c.game.pointer.gameplay()!=aim or (sensor.thermal and not sensor.thermal_scene.is_ready())!=calibrating:
 		refresh()
 	contact.tick()
-	if calibrating: queue_redraw()
+	if calibrating or sensor.clip.output: queue_redraw()
 
 func text(at: Vector2,value: String,px: int,tint=INK,font=Ink.BODY):
 	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
@@ -150,6 +153,16 @@ func dial(key: int):
 	var active=(key==KEY_T and sensor.thermal) or (key==KEY_Z and sensor.zoom>1.) or (key==KEY_C and sensor.front)
 	var ink=GOLD if hit or active else INK
 	var at=b.position+b.size*.5
+	if key==KEY_V:
+		var running=sensor.clip.output!=null
+		panel(at,b.size,Color("9f2735") if running else Color(NIGHT,.74),22,Color(ink,.5 if hit else .26))
+		if running:
+			draw_rect(Rect2(at+Vector2(-57,-6),Vector2(12,12)),INK)
+			shortcut(at+Vector2(12,0),"V","停止 %02d"%(sensor.clip.elapsed()/1000),ink)
+		else:
+			draw_circle(at+Vector2(-48,0),7,Color("ff555f"),true,-1,true)
+			shortcut(at+Vector2(10,0),"V","录像",ink)
+		return
 	if key in [KEY_ESCAPE,KEY_TAB]:
 		panel(at,b.size,Color(NIGHT,.8 if hit else .45),22,Color(ink,.55 if hit else .22))
 		shortcut(at,KEYS[key][0],KEYS[key][1],ink)
