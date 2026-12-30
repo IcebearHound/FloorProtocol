@@ -42,6 +42,14 @@ const MODELS={
 		"axles":Vector4(.735,.325,-1.23,1.23),"drive":Vector4(33,6.89,10.92,1.15),"rows":[Vector4(.41,.408,.224,2)]}
 }
 
+static func installed_mask() -> int:
+	var mask=0
+	var bit=1
+	for model in MODELS:
+		if not path_for(model).is_empty(): mask|=bit
+		bit<<=1
+	return mask
+
 static func keys() -> Array:
 	var out=[]
 	for model in MODELS:

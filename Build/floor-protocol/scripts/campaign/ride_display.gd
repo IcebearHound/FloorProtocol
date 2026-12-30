@@ -10,6 +10,7 @@ const INK=Color("101615ec")
 var c
 var vehicle
 var passenger=false
+var place=0
 var hud=StyleBoxFlat.new()
 var readout=[]
 var energy=""
@@ -30,7 +31,7 @@ func prepare(chapter):
 	hide()
 
 func present(rec: Dictionary):
-	vehicle=rec.v; passenger=rec.seat==1
+	vehicle=rec.v; place=rec.seat; passenger=place!=0
 	visible=not c.game.ui_block and c.modal_key!="handbook" and c.game.pointer.gameplay() and c.actions.talking.is_empty()
 	if not visible: return
 	# No need to rebuild the 33 ticks and shape every caption while
@@ -52,6 +53,9 @@ func present(rec: Dictionary):
 	var next=[vehicle.key,energy,low,service_hint,passenger,vehicle.motor and vehicle.seats[1]>0,Caps.active,Caps.cursor,
 		m.speed,roundi(m.tilt*1760.),absf(m.tilt)>=m.WARNING,m.cut>0.,vehicle.bump>0.,
 		vehicle.parking,vehicle.clean,trip,goal,more]
+	if vehicle.car:
+		next=[vehicle.key,energy,low,service_hint,place,Caps.active,roundi(absf(m.speed)*3.6),roundi(m.rpm/100.),m.gear,m.speed<-.065,
+			m.skid>.45,vehicle.boost,vehicle.seats.duplicate(),vehicle.locked,vehicle.rolling(),vehicle.parking,vehicle.bump>0.]
 	if next!=readout:
 		readout=next
 		queue_redraw()
@@ -61,6 +65,7 @@ func caption(at: Vector2,value: String,tone: Color,px=16,span=-1.):
 
 func _draw():
 	if not is_instance_valid(c) or vehicle==null or not is_instance_valid(vehicle.body): return
+	if vehicle.car: draw_car(); return
 	var m=vehicle.motion
 	var motor=vehicle.motor
 	var fill=absf(m.tilt)
@@ -103,6 +108,64 @@ func _draw():
 	if Caps.active:
 		keys="右摇杆环顾    LB 手机    RT 请驾驶员靠停并下车" if passenger else "左摇杆行驶与转向   L3 加速   A 刹车   LB 手机   RT 下车"
 	caption(base+Vector2(95,76),keys,DIM,15,423)
+
+func draw_car():
+	var v=vehicle; var m=v.motion
+	var speed=roundi(absf(m.speed)*3.6)
+	var rpm=clampf(m.rpm/7700.,0.,1.)
+	var accent=ALERT if rpm>.91 else AMBER if v.boost else GREEN
+	var origin=Vector2(roundf(size.x*.5)-298.,size.y-143.)
+	draw_set_transform(origin)
+	draw_style_box(hud,Rect2(0,0,596,125))
+	var gear="P" if v.seats[0]==0 or v.parking else "R" if m.speed<-.065 else str(m.gear)
+	var dial=Vector2(63,64)
+	var start=-PI*1.2
+	for tick in 36:
+		var a=start+PI*1.4*tick/35.
+		var d=Vector2.from_angle(a)
+		var tint=Color("42534f") if tick>rpm*35. else ALERT if tick>31 else accent
+		draw_line(dial+d*44.,dial+d*(53. if tick%5==0 else 50.),tint,3.1,true)
+	caption(dial+Vector2(-46,4),str(speed),TEXT,34,92)
+	caption(dial+Vector2(-39,24),"km/h",DIM,14,78)
+	caption(Vector2(114,43),gear,accent,28,43)
+	caption(Vector2(109,65),"运动" if v.boost else "巡航",DIM,14,54)
+	var rail=Vector2(177.,18.)
+	draw_line(Vector2(168,16),Vector2(168,82),Color("3b4843"),1.)
+	var model=Round.Cars.name_for(v.code)
+	caption(rail+Vector2(5,14),model,TEXT,19,275)
+	var rev="%d rpm"%(roundi(m.rpm/100.)*100)
+	caption(rail+Vector2(5,40),rev,DIM,14)
+	caption(rail+Vector2(120,40),energy,ALERT if low else GREEN,15)
+	var fuel=clampf(c.rides.service.level(c,v)/100.,0.,1.)
+	draw_rect(Rect2(183,71,231,5),Color("3b4843"))
+	draw_rect(Rect2(183,71,231*fuel,5),ALERT if low else GREEN)
+	var seat_name=Round.Cars.place(v.code,place)
+	caption(Vector2(433,31),seat_name,AMBER,15,86)
+	caption(Vector2(433,57),"%d / %d 座"%[v.seats.size()-v.seats.count(0),v.seats.size()],DIM,14,86)
+	var rows=Round.Cars.MODELS[v.code].rows.size()
+	for i in v.seats.size():
+		var hip=Round.Cars.hip(v.code,i)
+		var r=Round.Cars.row_at(v.code,i)
+		var at=Vector2(548.+signf(hip.x)*17.,45.+(r-(rows-1)*.5)*21.)
+		var ink=AMBER if i==place else GREEN if v.seats[i]>0 else Color("50635d")
+		draw_rect(Rect2(at-Vector2(5,7),Vector2(10,10)),ink)
+		draw_rect(Rect2(at+Vector2(-6,5),Vector2(12,3)),ink)
+	draw_line(Vector2(19,87),Vector2(577,87),Color("394843"))
+	var keys="W / S 加速或倒车    A / D 转向    Shift 运动    空格 手刹    E 下车"
+	if Caps.active: keys="RT 加速    LT 制动 / 倒车    左摇杆转向    L3 运动    A 手刹    Y 下车"
+	var tone=DIM
+	if passenger:
+		keys="右摇杆环顾    LB 手机    Y 请求停车下车" if Caps.active else "鼠标环顾    Tab 手机    E 请求停车下车"
+		if v.seats[0]==0: keys="X 接手驾驶    Y 下车" if Caps.active else "F 接手驾驶    E 下车"
+	if v.parking:
+		keys="减速靠停" if v.rolling() else "正在下车"
+		tone=AMBER
+	elif v.locked: keys="请等乘员坐稳、车门关闭"
+	elif v.bump>0. and speed<2: keys="前方受阻，换向后再起步"; tone=ALERT
+	elif not passenger and service_hint!="" and speed<6: keys=service_hint; tone=AMBER
+	elif m.skid>.45 and not passenger: keys="后轮打滑 · 松开手刹，反打方向"; tone=AMBER
+	caption(Vector2(15,112),keys,tone,16,566)
+	draw_set_transform(Vector2.ZERO)
 
 # WorldMarkers owns steering. Keep the fare and the stop action with
 # the controls instead of running a second compass above the road.

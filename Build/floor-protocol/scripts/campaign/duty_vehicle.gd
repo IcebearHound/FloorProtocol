@@ -9,6 +9,9 @@ const MIN_IMPACT=1.25
 static var motors={}
 var key=""
 var motor=false
+var car=false
+var code=""
+var paint_code=""
 var body: StaticBody3D
 var footprint: AABB
 var visuals: Node3D
@@ -57,7 +60,7 @@ static func kit_path() -> String:
 	return HERITAGE if ResourceLoader.exists(HERITAGE) else FLEET
 
 func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
-	key=kind; motor=kind.get_slice("_",0)=="motorcycle"; motion.motor=motor
+	key=kind; code=kind.get_slice("_",0); motor=code=="motorcycle"; motion.motor=motor
 	if motor: seats=[0,0]
 	body=StaticBody3D.new()
 	body.name="PatrolBike" if motor else "PatrolBoard"
@@ -141,6 +144,12 @@ static func stroke(builder: SurfaceTool,from: Vector2,to: Vector2):
 	for at in [from-line,from+line,to+line,from-line,to+line,to-line]:
 		builder.add_vertex(Vector3(at.x,0.,at.y))
 
+func cap() -> Vector3:
+	return preload("res://scripts/campaign/ride_power.gd").CAP
+
+func occupied() -> bool:
+	return seats.count(0)<seats.size()
+
 # Wheel contacts must still read when the district sun atlas is disabled.
 # One small radial texture and one draw for both tyres and the chassis.
 func ground_shadow():
@@ -157,10 +166,17 @@ func ground_shadow():
 	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	var builder=SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES); builder.set_normal(Vector3.UP)
-	patch(builder,Vector2.ZERO,Vector2(1.34,2.86) if motor else Vector2(1.14,.62),.32)
-	for s in [-1.,1.]:
-		var at=Vector2(0.,.825*s) if motor else Vector2(.337*s,0.)
-		patch(builder,at,Vector2(.44,.65) if motor else Vector2(.29,.35),.63)
+	if car:
+		var spec=preload("res://scripts/campaign/road_models.gd").MODELS[code]
+		patch(builder,Vector2(0.,spec.hull.y),Vector2(spec.hull.x*1.9,spec.size.z*1.44),.54)
+		for s in [-1.,1.]:
+			for z in [spec.axles.z,spec.axles.w]:
+				patch(builder,Vector2(s*spec.axles.x,z),Vector2(.54,.77),.84)
+	else:
+		patch(builder,Vector2.ZERO,Vector2(1.34,2.86) if motor else Vector2(1.14,.62),.32)
+		for s in [-1.,1.]:
+			var at=Vector2(0.,.825*s) if motor else Vector2(.337*s,0.)
+			patch(builder,at,Vector2(.44,.65) if motor else Vector2(.29,.35),.63)
 	var shadow=MeshInstance3D.new()
 	shadow.name="TyreContacts"; shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shadow.set_meta("optical_only",true)
@@ -197,7 +213,7 @@ func relocate(at: Transform3D):
 
 func park_inputs():
 	stick=Vector2.ZERO; boost=false; input_age=1.; holding=true
-	parking=false; bump=0.; dismount=[false,false]
+	parking=false; bump=0.; dismount.resize(seats.size()); dismount.fill(false)
 	rebound=Vector3.ZERO; rebound_left=0.
 
 func command(move: Vector2,sprinting: bool,braking: bool):
@@ -278,12 +294,16 @@ func advance(road,dt: float) -> float:
 # Decelerate to rest over the same short interval at any tick rate.
 # Check the whole hull again: another wall or a pedestrian may be behind
 # us. Never bounce off the rebound itself or award patrol mileage for it.
+func road_test(road,at: Vector3,yaw: float,ignore: Array[RID]) -> Transform3D:
+	if car: return road.automobile(code,at,yaw,ignore,frame.origin,frame.basis)
+	return road.candidate(motor,at,yaw,ignore,frame.origin,frame.basis)
+
 func bounce(road,step: float,ignore: Array[RID]):
 	var before=rebound_left/REBOUND_TIME
 	rebound_left=maxf(0.,rebound_left-step)
 	var after=rebound_left/REBOUND_TIME
 	var travel=rebound*(before*before-after*after)
-	var next=road.candidate(motor,frame.origin+travel,motion.yaw,ignore,frame.origin,frame.basis)
+	var next=road_test(road,frame.origin+travel,motion.yaw,ignore)
 	if not next.origin.is_finite():
 		rebound_left=0.
 		return
@@ -299,9 +319,9 @@ func glide(road,travel: Vector3,direction: float,step: float,ignore: Array[RID])
 	var at=frame.origin+along+normal*minf(.006,travel.length()*.3)
 	var heading=along*direction
 	var yaw=rotate_toward(motion.yaw,atan2(-heading.x,-heading.z),step*1.85)
-	var next=road.candidate(motor,at,yaw,ignore,frame.origin,frame.basis)
+	var next=road_test(road,at,yaw,ignore)
 	if next.origin.is_finite(): motion.yaw=yaw
-	else: next=road.candidate(motor,at,motion.yaw,ignore,frame.origin,frame.basis)
+	else: next=road_test(road,at,motion.yaw,ignore)
 	if next.origin.is_finite():
 		motion.speed*=exp(-step*3.5*absf(normal.dot(travel.normalized())))
 	return next

@@ -34,6 +34,7 @@ static func pledged(d: Dictionary) -> Array:
 static func assets(d: Dictionary,a: Dictionary) -> Array:
 	var available=["credit","home"]
 	for key in d.get("watch_round",{}):
+		if not LOANS.has(Fleet.kind(key)): continue
 		if not d.watch_round[key].get("private",false) or key in a.get("garage",[]): available.append(key)
 	return available
 
@@ -179,6 +180,7 @@ static func valid(d: Dictionary) -> bool:
 		if not Market.valid(a) or not a.get("loans",{}) is Dictionary or not a.get("garage",[]) is Array: return false
 		for vehicle in a.get("garage",[]):
 			if not d.get("watch_round",{}).has(vehicle) or vehicle in owned: return false
+			if Fleet.is_car(vehicle) and not d.watch_round[vehicle].get("private",false): return false
 			owned.append(vehicle)
 		for asset in a.get("loans",{}):
 			var value=a.loans[asset]
@@ -186,6 +188,8 @@ static func valid(d: Dictionary) -> bool:
 			if asset=="credit": continue
 			if asset in used: return false
 			used.append(asset)
+	for vehicle in d.get("watch_round",{}):
+		if Fleet.is_car(vehicle) and d.watch_round[vehicle].get("private",false) and vehicle not in owned: return false
 	if not d.get("gifts",[]) is Array or d.get("gifts",[]).size()>64 or not Cash.integer(d.get("gift_serial",0)): return false
 	var ids=[]
 	for g in d.get("gifts",[]):

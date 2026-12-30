@@ -13,6 +13,8 @@ var query=PhysicsShapeQueryParameters3D.new()
 var ray=PhysicsRayQueryParameters3D.new()
 var bike=BoxShape3D.new()
 var board=BoxShape3D.new()
+var shells={}
+var compression=Vector4.ZERO
 var normal=Vector3.ZERO
 var soil=RID()
 
@@ -86,6 +88,51 @@ func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vect
 	# Substeps bound angular tip travel. Sweep translation and also check
 	# the final rotated hull (cast_motion alone skips initial penetrations).
 	var hull=bike if motor else board
+	if not passable(hull,facing,at,LIFT,ignore,from,previous): return BLOCKED
+	var slope=atan2(back.y-front.y,axle.length()*2.)
+	var slope_axis=Vector3.LEFT if motor else Vector3.BACK
+	return Transform3D(facing*Basis(slope_axis,slope),at)
+
+# Four sprung contact patches. Use the axle plane for chassis attitude;
+# the residual height at each corner belongs to the suspension only.
+func automobile(model: String,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF,previous=Basis.IDENTITY) -> Transform3D:
+	normal=Vector3.ZERO
+	if not c.residential_space.contains(c,at) or c.residential_space.inside_home(c,at): return BLOCKED
+	var spec=Round.Cars.MODELS[model]
+	var ax=spec.axles
+	var facing=Basis(Vector3.UP,angle)
+	soil=RID(); ray.exclude=ignore
+	var h=Vector4.ZERO
+	for i in 4:
+		var wheel=Vector3(-ax.x if i%2==0 else ax.x,0.,ax.z if i<2 else ax.w)
+		var probe=at+facing*wheel
+		probe.y+=(previous*wheel).y
+		var point=contact(probe)
+		if not point.is_finite(): return BLOCKED
+		h[i]=point.y
+	var centre=contact(at)
+	if not centre.is_finite(): return BLOCKED
+	var front=(h.x+h.y)*.5
+	var rear=(h.z+h.w)*.5
+	var span=ax.w-ax.z
+	var rise=(rear-front)/span
+	var camber=(h.y-h.x+h.w-h.z)/4./ax.x
+	at.y=front-ax.z*rise
+	if absf(centre.y-at.y)>STEP or absf(rise)>.295 or absf(camber)>.275: return BLOCKED
+	var twist=(h.x-h.y-h.z+h.w)*.25
+	if absf(twist)>.155: return BLOCKED
+	if not shells.has(model):
+		var box=BoxShape3D.new()
+		box.size=Round.Cars.envelope(model)+Vector3(.028,-.25,.028)
+		shells[model]=box
+	var hull=shells[model]
+	var lift=Vector3.UP*(hull.size.y*.5+STEP+.006)+facing.z*spec.hull.y
+	if not passable(hull,facing,at,lift,ignore,from,previous): return BLOCKED
+	compression=Vector4(twist,-twist,-twist,twist)
+	var slope=Basis(Vector3.LEFT,atan(rise))*Basis(Vector3.BACK,atan(camber))
+	return Transform3D(facing*slope,at)
+
+func passable(hull,facing: Basis,at: Vector3,lift: Vector3,ignore: Array[RID],from: Vector3,previous: Basis) -> bool:
 	if query.shape!=hull: query.shape=hull
 	# On a bank the downhill wheel still sits on paving. Don't let the
 	# upright nose box mistake the sampled soil itself for a wall. Trees,
@@ -95,15 +142,15 @@ func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vect
 		hull_ignore.append(soil)
 		query.exclude=hull_ignore
 	else: query.exclude=ignore
-	query.transform=Transform3D(facing,at+LIFT)
+	query.transform=Transform3D(facing,at+lift)
 	query.motion=Vector3.ZERO
 	if not space.intersect_shape(query,1).is_empty():
-		if not from.is_finite() or not separating(at-from,absf(facing.x.dot(previous.z))<.00001): return BLOCKED
+		if not from.is_finite() or not separating(at-from,absf(facing.x.dot(previous.z))<.00001): return false
 	if from.is_finite() and from.distance_squared_to(at)>.0000001:
-		query.transform.origin=from+LIFT
+		query.transform.origin=from+lift
 		query.motion=at-from
 		var sweep=space.cast_motion(query)
-		if sweep.size()!=2: return BLOCKED
+		if sweep.size()!=2: return false
 		if sweep[0]<.999:
 			# A thin obstacle may be hit in transit but not overlap the
 			# final box. Only a real contact supplies an impact normal.
@@ -112,10 +159,8 @@ func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vect
 			var contact_info=space.get_rest_info(query)
 			normal=contact_info.get("normal",Vector3.ZERO)
 			normal.y=0.; normal=normal.normalized()
-			return BLOCKED
-	var slope=atan2(back.y-front.y,axle.length()*2.)
-	var slope_axis=Vector3.LEFT if motor else Vector3.BACK
-	return Transform3D(facing*Basis(slope_axis,slope),at)
+			return false
+	return true
 
 # A walker can step inside the clearance around a parked or slow bike.
 # Only translate OUT of existing overlaps: each pair is a point on our
@@ -145,6 +190,17 @@ func separating(travel: Vector3,straight: bool) -> bool:
 
 func bay(key: String,vehicle=null) -> Transform3D:
 	key=Round.kind(key)
+	if Round.is_car(key):
+		# The 101 forecourt points into a raised planter after six metres.
+		# Queue along the through streets instead, clear of both bike routes.
+		var ignore=except(vehicle)
+		for lane in [Vector3(-26.6,-20.6,0.),Vector3(-27.25,-9.2,PI),Vector3(-36.,-1.6,PI*.5),Vector3(-43.,-1.6,PI*.5),Vector3(-50.,-1.6,PI*.5)]:
+			var point=c.ORIGIN+Vector3(lane.x,.16,lane.y)
+			var space_at=automobile(key,point,lane.z,ignore)
+			if not space_at.origin.is_finite(): continue
+			var ahead=space_at.origin-space_at.basis.z*6.
+			if automobile(key,ahead,lane.z,ignore,space_at.origin,space_at.basis).origin.is_finite(): return space_at
+		return BLOCKED
 	var info=Round.INFO[key]
 	var result=Transform3D(Basis.IDENTITY,Vector3.INF)
 	if key=="board":
@@ -158,10 +214,13 @@ func bay(key: String,vehicle=null) -> Transform3D:
 		if result.origin.is_finite(): break
 	return result
 
-func tow(vehicle) -> Transform3D:
+func tow(vehicle,model="motorcycle") -> Transform3D:
 	var at=c.ORIGIN+Round.Power.LANE
+	if Round.is_car(model): at+=Vector3(.36,0,1.2)
 	for offset in [Vector3.ZERO,Vector3.FORWARD*.64,Vector3.BACK*.63]:
-		var stop=candidate(true,at+offset,PI,except(vehicle))
+		var stop
+		if Round.is_car(model): stop=automobile(model,at+offset,PI,except(vehicle))
+		else: stop=candidate(true,at+offset,PI,except(vehicle))
 		if stop.origin.is_finite(): return stop
 	return BLOCKED
 
@@ -175,6 +234,9 @@ func reserved(at: Vector3,vehicle) -> bool:
 	return false
 
 func restore(key: String,park: Array) -> Transform3D:
+	if Round.is_car(key):
+		var saved=automobile(Round.kind(key),c.ORIGIN+Round.decode(park),park[3],except(null))
+		return saved if saved.origin.is_finite() else bay(key)
 	if Round.kind(key)=="board" and reserved(Round.decode(park),null): return bay(key)
 	var start=candidate(Round.kind(key)=="motorcycle",c.ORIGIN+Round.decode(park),park[3],except(null))
 	if not start.origin.is_finite(): start=bay(key)
@@ -192,9 +254,22 @@ func exit_for(p,vehicle,seat: int) -> Vector3:
 	var avoid: Array[RID]=[p.get_rid(),vehicle.body.get_rid()]
 	var side=-1. if seat==0 else 1.
 	var seat_at=at+face.z*(.72 if seat==1 else .24) if vehicle.motor else at
+	var choices=[]
+	if vehicle.car:
+		var hip=Round.Cars.hip(vehicle.code,seat)
+		side=-1. if hip.x<0. else 1.
+		var out=vehicle.footprint.size.x*.5+.591
+		seat_at=at+face*Vector3(hip.x,0.,hip.z)
+		for offset in [0.,.65,-.65,1.24,-1.24]:
+			for direction in [side,-side]:
+				choices.append(Vector2(out*direction,hip.z+offset))
+		choices.append(Vector2(0.,vehicle.footprint.end.z+.65))
+		choices.append(Vector2(0.,vehicle.footprint.position.z-.65))
+	else:
+		choices=[Vector2(side*.96,0),Vector2(-side*.96,0),Vector2(side*.96,-.59),Vector2(-side*.96,-.59),Vector2(side*.96,.59),Vector2(-side*.96,.59),Vector2(0,1.64),Vector2(0,-1.64)]
 	var q=c.residential_space.query(seat_at); q.exclude=avoid
-	for local in [Vector2(side,0),Vector2(-side,0),Vector2(side,-.59),Vector2(-side,-.59),Vector2(side,.59),Vector2(-side,.59),Vector2(0,1.64),Vector2(0,-1.64)]:
-		var target=at+face*Vector3(local.x*.96,0,local.y)
+	for local in choices:
+		var target=at+face*Vector3(local.x,0,local.y)
 		ray.exclude=avoid
 		var spot=ground(target)
 		if not spot.is_finite() or not c.residential_space.contains(c,spot): continue

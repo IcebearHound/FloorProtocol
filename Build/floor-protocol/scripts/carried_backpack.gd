@@ -22,6 +22,11 @@ func _process(_delta: float):
 	# Resting unshoulders the bag; its harness must not pierce the
 	# backrest, or prop the sleeper up above the mattress.
 	if is_instance_valid(player.equipment) and player.equipment.rest_motion: visible=false
+	# A full-size pack is stowed before entering an enclosed seat. Keep
+	# the equipped inventory intact and restore the harness on landing.
+	if player.traversing and player.avatar.locomotion=="seated":
+		visible=false
+		return
 	for mesh in find_children("*","MeshInstance3D",true,false):
 		preload("res://scripts/render_layers.gd").set_mask(mesh,4 if player.local else 1)
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if player.local else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

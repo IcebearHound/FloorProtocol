@@ -1,0 +1,295 @@
+extends "res://scripts/campaign/duty_vehicle.gd"
+## The network body is authoritative. Wheel phase, springs, exhaust,
+## glass, doors and instruments belong to the interpolated display.
+const Cars=preload("res://scripts/campaign/road_models.gd")
+const CarMotion=preload("res://scripts/campaign/car_motion.gd")
+const OPEN_TIME=1.16
+const EXIT_TIME=.98
+const TYRES=["FL","FR","RL","RR"]
+const DOORS=["DoorL","DoorR","RearL","RearR"]
+const AXIS=Vector3(0,.28,.96)
+const LOOPS=["Low","Boost","Asphalt","Slip"]
+static var sounds={}
+var spec: Dictionary
+var hull: Node3D
+var wing: Node3D
+var wheel_axis=AXIS
+var hinge={}
+var door_target={}
+var door_state={}
+var rubber=[]
+var calipers=[]
+var optics=[]
+var sound={}
+var phases=[]
+var passages={}
+var shocks=Vector4.ZERO
+var spin=0.
+var spoiler=0.
+var impact_age=0.
+var locked=false
+var screen=Vector4.ZERO
+
+func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
+	key=kind; code=key.get_slice("_",0); car=true; motor=true
+	spec=Cars.MODELS[code]
+	seats.resize(Cars.seat_count(code)); seats.fill(0)
+	phases.resize(seats.size()); phases.fill(0.)
+	motion=CarMotion.new(); motion.tune(code)
+	body=StaticBody3D.new(); body.name="StreetCar"
+	body.set_meta("gameplay_dynamic",true)
+	body.collision_mask=0; body.collision_layer=1
+	chapter.map.add_child(body)
+	var collision=CollisionShape3D.new()
+	collision.shape=BoxShape3D.new()
+	collision.shape.size=Cars.envelope(code)-Vector3(.035,.12,.035)
+	collision.position=Vector3(0.,collision.shape.size.y*.5+.087,spec.hull.y)
+	body.add_child(collision)
+	footprint=AABB(collision.position-collision.shape.size*.5,collision.shape.size)
+	visuals=Node3D.new(); visuals.name="RideVisuals"
+	body.add_child(visuals)
+	model=kit; visuals.add_child(model)
+	hull=model.get_node("Hull")
+	steering=hull.get_node("Wheel")
+	wheel_axis=steering.get_meta("axis",AXIS)
+	wing=hull.get_node_or_null("Wing")
+	for name in TYRES: rubber.append(model.get_node(name))
+	for name in ["BrakeL","BrakeR"]:
+		if model.has_node(name): calipers.append(model.get_node(name))
+	for key_name in DOORS:
+		if hull.has_node(key_name):
+			hinge[key_name]=hull.get_node(key_name)
+			door_state[key_name]=0.
+	# The two LOD representations must receive identical paint and lamps.
+	optics=[hull.get_node("Lights" if code=="elva" else "Shell"),model.get_node("Distant")]
+	if DisplayServer.get_name()!="headless":
+		ground_shadow()
+		light=SpotLight3D.new(); hull.add_child(light)
+		light.position=Vector3(0.,clampf(spec.size.y*.45,.57,.86),footprint.position.z+.24)
+		light.spot_range=27.; light.spot_angle=32.
+		light.rotation.x=-.094; light.light_energy=4.5
+		light.light_cull_mask=1; light.light_color=Color("e7f2ff")
+		light.distance_fade_enabled=true; light.distance_fade_begin=31.; light.distance_fade_length=8.
+		reflection=OmniLight3D.new(); hull.add_child(reflection)
+		reflection.position=Vector3(0.,Cars.roof(code)*.82,-.35)
+		reflection.light_color=Color("ffdbb6")
+		reflection.light_energy=.27; reflection.omni_range=1.83; reflection.light_cull_mask=5
+		audio_setup()
+	relocate(initial)
+
+func audio_setup():
+	# Only the first non-Elva needs to resolve the common audio bank.
+	if code!="elva" and sounds.is_empty():
+		var donor=load(Cars.path_for("elva")).instantiate()
+		for child in donor.get_children():
+			if child is AudioStreamPlayer3D: sounds[str(child.name)]=child.stream
+		donor.free()
+	for key_name in LOOPS+["Seal","Unlock","Impact"]:
+		var player=model.get_node_or_null(key_name)
+		if player==null:
+			player=AudioStreamPlayer3D.new(); player.stream=sounds[key_name]
+			player.unit_size=5.; player.max_distance=49.; player.attenuation_filter_cutoff_hz=6200
+			player.position=Vector3(0.,.51,1.43 if key_name in ["Low","Boost"] else .04)
+			model.add_child(player)
+		player.bus="SFX"; sound[key_name]=player
+
+func cap() -> Vector3:
+	return Cars.cap(code)
+
+func clearance_for(seat: int) -> float:
+	return OPEN_TIME+.23*maxi(0,Cars.row_at(code,seat)-1)
+
+func door_for(seat: int,side: float) -> String:
+	var door=("Rear" if Cars.row_at(code,seat)>0 else "Door")+("L" if side<0. else "R")
+	return door if hinge.has(door) else ("DoorL" if side<0. else "DoorR")
+
+func begin(seat: int,where: Vector3):
+	var approach=frame.affine_inverse()*where
+	var side=-1. if approach.x<0. else 1.
+	var target=Cars.hip(code,seat)
+	if absf(approach.x)<.32 and target.x!=0.: side=signf(target.x)
+	phases[seat]=0.
+	passages[seat]={"at":approach,"side":side}
+	cue("Unlock",-10.)
+
+func remove_rider(seat: int):
+	phases[seat]=0.
+	passages.erase(seat)
+	door_tick(0.)
+
+func ready_to_move() -> bool:
+	if parking: return false
+	for i in seats.size():
+		if seats[i]!=0 and phases[i]<1.: return false
+	return true
+
+func door_tick(dt: float):
+	locked=false
+	for door in hinge: door_target[door]=0.
+	for i in seats.size():
+		if seats[i]==0 or not passages.has(i): continue
+		var out=dismount[i] and passages[i].get("out",false)
+		phases[i]=move_toward(phases[i],0. if out else 1.,dt/(EXIT_TIME if out else clearance_for(i)))
+		if not out and phases[i]>=1.: continue
+		locked=true
+		if passages[i].get("swap",false): continue
+		var key_name=door_for(i,passages[i].side)
+		var t=phases[i]
+		var amount=smoothstep(.015,.265,t)*(1.-smoothstep(.729,.988,t))
+		door_target[key_name]=maxf(door_target[key_name],amount)
+	for door in hinge:
+		var was=door_state[door]
+		var amount=door_target[door]
+		if was==amount: continue
+		if amount==0. and was>0.: cue("Seal",-8.)
+		door_state[door]=amount
+		var side=-1. if door.ends_with("L") else 1.
+		if code=="elva":
+			hinge[door].basis=Basis(Vector3.UP,side*.54*amount)*Basis(Vector3.RIGHT,-1.15*amount)
+		elif code=="frackhearth" and door.begins_with("Rear"):
+			var part=hinge[door]
+			part.position=part.get_meta("shut")+Vector3(side*.127*smoothstep(0.,.23,amount),0.,.9*smoothstep(.14,1.,amount))
+		else: hinge[door].rotation.y=side*amount*1.045
+
+func packet() -> Array:
+	return [phases.duplicate(),passages.duplicate(true),dismount.duplicate(),motion.rpm,motion.gear,motion.skid,motion.pedal,motion.drift,shocks,spoiler]
+
+func receive(row: Array,at: float):
+	var prior=seats
+	var was=bump
+	super.receive(row,at)
+	var state=row[17]
+	passages=state[1]; dismount=state[2]
+	# Correct drift without repeatedly restarting the local doorway curve.
+	for i in seats.size():
+		if prior[i]!=seats[i] or absf(phases[i]-state[0][i])>.104 or state[0][i] in [0.,1.]:
+			phases[i]=state[0][i]
+		if prior[i]==0 and seats[i]!=0 and phases[i]<.69: cue("Unlock",-10.)
+	motion.rpm=state[3]; motion.gear=state[4]; motion.skid=state[5]; motion.pedal=state[6]; motion.drift=state[7]
+	shocks=state[8]; spoiler=state[9]
+	if bump>was+.31: cue("Impact",-6.)
+
+func interpolate(dt: float):
+	var origin=frame.origin
+	super.interpolate(dt)
+	spin=wrapf(spin+(frame.origin-origin).dot(frame.basis.z)/spec.axles.y,-PI,PI)
+	motion.rack=-atan(minf(tan(.636),motion.drive.z*motion.wheelbase/maxf(1.,motion.speed*motion.speed))*lerpf(1.,1.65,motion.drift))*motion.steer
+
+func advance(road,dt: float) -> float:
+	travel_this_tick=0.
+	if dt<=0.: return 0.
+	input_age+=dt
+	bump=maxf(0.,bump-dt)
+	motion.forced=not powered or parking or locked or input_age>.34
+	motion.mass=1.+.044*(seats.size()-seats.count(0)-1)
+	var count=maxi(1,ceili(dt*90.-.0001))
+	var step=dt/count
+	var ignore=null
+	for i in count:
+		if rebound_left>0.:
+			if ignore==null: ignore=road.except(self)
+			bounce(road,step,ignore)
+			continue
+		var was=motion.yaw
+		var old=absf(motion.speed)
+		motion.grade=-frame.basis.z.y*8.
+		var travel=motion.advance(step,stick,boost,holding)
+		if travel.length_squared()<.0000000001: continue
+		if ignore==null: ignore=road.except(self)
+		var next=road_test(road,frame.origin+travel,motion.yaw,ignore)
+		if not next.origin.is_finite():
+			var hit=road.normal
+			motion.yaw=was; motion.turn.rate=0.
+			# Release a caught corner by trying a straight retreat, never
+			# turning or advancing through an untested section of the hull.
+			var straight=-frame.basis.z*motion.speed*step
+			straight.y=0.
+			next=road_test(road,frame.origin+straight,was,ignore)
+			if not next.origin.is_finite():
+				if road.normal!=Vector3.ZERO: hit=road.normal
+				if hit!=Vector3.ZERO and absf(travel.normalized().dot(hit))<.64:
+					road.normal=hit
+					next=glide(road,travel,signf(motion.speed),step,ignore)
+			if not next.origin.is_finite():
+				var closing=old*maxf(0.,-travel.normalized().dot(hit))
+				var fresh=bump<=0.
+				motion.stop(); bump=.58
+				if not fresh or closing<MIN_IMPACT: return 0.
+				clean=false; rebound=hit*minf(.43,closing*.026); rebound_left=REBOUND_TIME
+				motion.pitch_rate=-minf(1.2,.09*closing)
+				cue("Impact",lerpf(-12.,-2.,smoothstep(1.,15.,closing)))
+				return closing
+			motion.lateral*=.31
+		var delta=next.origin-frame.origin
+		var travel_m=clampf(delta.dot(travel.normalized()),0.,travel.length())
+		frame=next
+		shocks=shocks.lerp(road.compression,1.-exp(-step*27.))
+		travel_this_tick+=travel_m
+		meters=minf(9999.,meters+travel_m)
+		spin=wrapf(spin+delta.dot(next.basis.z)/spec.axles.y,-PI,PI)
+	var open=1. if absf(motion.speed)>17. or motion.brake and absf(motion.speed)>7. else 0.
+	spoiler=move_toward(spoiler,open,dt*(3.8 if motion.brake else 2.4))
+	return 0.
+
+func pose_parts(pose: Vector4):
+	if drawn_parts==pose and screen==shocks: return
+	drawn_parts=pose; screen=shocks
+	hull.rotation=Vector3(pose.y,0.,pose.z)
+	steering.basis=Basis(wheel_axis,pose.w*2.19)
+	var half=spec.axles.x
+	var turn_scale=tan(pose.w)*half/motion.wheelbase
+	for i in 4:
+		var tyre=rubber[i]
+		var side=-1. if i%2==0 else 1.
+		var angle=atan(tan(pose.w)/(1.+side*turn_scale)) if i<2 else 0.
+		var axle=Basis(Vector3.UP,angle)
+		var rolling=Basis(Vector3.RIGHT,pose.x)
+		if code=="elva" and side<0.: rolling*=Basis(Vector3.UP,PI)
+		tyre.basis=axle*rolling
+		tyre.position.y=spec.axles.y+shocks[i]
+		if i<calipers.size():
+			calipers[i].basis=axle
+			calipers[i].position.y=tyre.position.y
+
+func cue(name: String,db: float):
+	if not sound.has(name): return
+	var player=sound[name]; player.volume_db=db; player.play()
+
+func loop(name: String,pitch: float,amplitude: float):
+	var player=sound[name]
+	if amplitude<.001:
+		if player.playing: player.stop()
+		return
+	player.pitch_scale=clampf(pitch,.41,2.18); player.volume_db=linear_to_db(amplitude)
+	if not player.playing: player.play()
+
+func display(suspended: bool):
+	if body.global_transform!=frame: body.global_transform=frame
+	var active=seats[0]!=0 and powered
+	if not active or suspended: visuals.transform=Transform3D.IDENTITY
+	parts=Vector4(spin,motion.pitch,motion.bank,motion.rack)
+	pose_parts(parts)
+	if wing!=null: wing.rotation.x=-spoiler*(.48 if motion.brake else .264)
+	var lit=active or flashing
+	var level=2 if active and (motion.brake or parking) else 1 if lit else 0
+	if active and motion.speed<-.08: level+=4
+	if warm!=level:
+		warm=level
+		if light:
+			light.visible=lit
+			reflection.visible=lit
+		for piece in optics:
+			piece.set_instance_shader_parameter("lamps",Vector2(3.1 if lit else 0.,[0.,.58,3.8][level%4]))
+			if code!="elva": piece.set_instance_shader_parameter("reverse_lamp",float(level>=4))
+	if sound.is_empty(): return
+	if not active or suspended:
+		for player in sound.values():
+			if player.playing and (suspended or player.stream.loop_mode!=AudioStreamWAV.LOOP_DISABLED): player.stop()
+		return
+	var blend=smoothstep(2410.,3850.,motion.rpm)
+	var gain=.183+motion.pedal*.142+smoothstep(2100.,6100.,motion.rpm)*.096
+	var rpm=motion.rpm*spec.drive.w
+	loop("Low",rpm/1920.,sqrt(1.-blend)*gain)
+	loop("Boost",rpm/5280.,sqrt(blend)*gain)
+	loop("Asphalt",.67+absf(motion.speed)*.031,smoothstep(.3,24.,absf(motion.speed))*.24)
+	loop("Slip",.88+absf(motion.speed)*.012,motion.skid*.44)

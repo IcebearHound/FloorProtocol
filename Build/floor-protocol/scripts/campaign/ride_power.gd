@@ -64,11 +64,11 @@ static func rate(power,data: Dictionary) -> float:
 	if power.mains(data): return 100./CHARGE_SECONDS
 	return 50./CHARGE_SECONDS if power.chargers_powered(data) else 0.
 
-static func near_pump(cap: Vector3) -> bool:
+static func near_pump(cap: Vector3,car:=false) -> bool:
 	var d=cap-PUMP
 	# A bike behind the island, on top of it or at the occupied southern
 	# dispenser cannot borrow this hose through the pump casing.
-	return d.x>=1.04 and absf(d.y)<.52 and absf(d.z)<=1.68 and d.length()<=HOSE
+	return d.x>=1.04 and absf(d.y)<(.68 if car else .52) and absf(d.z)<=1.68 and d.length()<=HOSE
 
 static func fill(record: Dictionary,before: float,after: float) -> float:
 	var amount=maxf(0.,after-maxf(before,CONNECT))*FLOW

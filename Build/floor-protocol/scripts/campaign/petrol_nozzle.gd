@@ -134,7 +134,7 @@ func present(v,state: Dictionary,litres: float,dt: float,replica: bool):
 		if step!="rest": stow()
 		return
 	cap.show()
-	cap.global_transform=v.frame.translated_local(Power.CAP)
+	cap.global_transform=v.frame.translated_local(v.cap())
 	var at=to_local(cap.global_position)
 	# A remote hand animates between ordinary snapshot ticks. Its visual
 	# clock cannot get ahead of a confirmed insertion or open the valve.

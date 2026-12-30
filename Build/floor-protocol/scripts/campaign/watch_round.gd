@@ -2,6 +2,9 @@ extends RefCounted
 ## The registry is part of the story checkpoint. Input, occupied seats,
 ## animation phase and unfinished journeys are deliberately session-only.
 const Power=preload("res://scripts/campaign/ride_power.gd")
+const Cars=preload("res://scripts/campaign/road_models.gd")
+const Paint=preload("res://scripts/campaign/ride_paint.gd")
+const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const CLEAN_BONUS=80
 const MOTOR_STOP=preload("res://scripts/campaign/forecourt_shift.gd").PARK
 const KEYS=["board","motorcycle"]
@@ -64,7 +67,9 @@ static func kind(key: String) -> String:
 	return key.get_slice("_",0)
 
 static func label(key: String) -> String:
-	return INFO[kind(key)].name+" #"+(key.get_slice("_",1) if "_" in key else "1")
+	var model=kind(key)
+	var title=INFO[model].name if INFO.has(model) else Cars.name_for(model)
+	return title+" #"+(key.get_slice("_",1) if "_" in key else "1")
 
 static func next_key(fleet: Dictionary,model: String) -> String:
 	if not fleet.has(model): return model
@@ -72,13 +77,47 @@ static func next_key(fleet: Dictionary,model: String) -> String:
 	while fleet.has(model+"_"+str(index)): index+=1
 	return model+"_"+str(index)
 
+static func is_car(key: String) -> bool:
+	return Cars.MODELS.has(kind(key))
+
+static func can_manage(data: Dictionary,token: String,key: String) -> bool:
+	var record=data.get("watch_round",{}).get(key,{})
+	return not record.is_empty() and (not record.get("private",false) or key in data.get("personal_wallets",{}).get(token,{}).get("garage",[]))
+
+static func valid_park(park: Array) -> bool:
+	if park.size()!=4: return false
+	for n in park:
+		if not (n is float or n is int) or not is_finite(n): return false
+	var at=decode(park)
+	# PlantedTerrain_01 crests at 1.1444 m plus the 4 mm wheel offset.
+	return absf(at.x)<=260 and absf(at.z)<=260 and at.y>=-.6 and at.y<=1.15 and absf(park[3])<=PI+.001
+
+# The 4S transaction owns the payment, save and publication. All validation
+# precedes writes, including the vehicle's durable, per-owner serial.
+static func add_private(data: Dictionary,token: String,model: String,park: Array,paint: Dictionary={}) -> String:
+	if token.length()!=64 or (model!="motorcycle" and not Cars.saleable(model)): return ""
+	if not data.get("watch_round") is Dictionary or not available(data,model): return ""
+	if (not park.is_empty() and not valid_park(park)) or not Paint.valid(paint): return ""
+	var wallets=data.get("personal_wallets",{})
+	if not wallets is Dictionary or not wallets.get(token) is Dictionary: return ""
+	var account=wallets[token]
+	if not account.get("garage",[]) is Array: return ""
+	var key=next_key(data.watch_round,model)
+	if key in account.get("garage",[]): return ""
+	var row=registered(key,park.duplicate(),true)
+	if not paint.is_empty(): row.paint=paint.duplicate()
+	if not account.has("garage"): account.garage=[]
+	account.garage.append(key)
+	data.watch_round[key]=row
+	return key
+
 static func yaw(key: String) -> float:
 	return PI if kind(key)=="board" else YAW
 
 static func registered(key: String,park: Array,personal:=false) -> Dictionary:
 	var record={"park":park,"paid":false,"advance":0}
 	if personal: record["private"]=true
-	Power.set_level(record,kind(key)=="motorcycle",100.)
+	Power.set_level(record,kind(key)!="board",100.)
 	return record
 
 static func service_records(data: Dictionary):
@@ -86,7 +125,7 @@ static func service_records(data: Dictionary):
 	# player's trip, a parked bike or a flat battery on load or retry.
 	for key in data.get("watch_round",{}):
 		var record=data.watch_round[key]
-		var motor=kind(key)=="motorcycle"
+		var motor=kind(key)!="board"
 		if record.has("fuel" if motor else "charge"): continue
 		if not motor and not record.park.is_empty() and decode(record.park).distance_to(Power.OLD_BOARD)<.045 and absf(angle_difference(record.park[3],YAW))<.001:
 			record.park=parking(Power.PAD,yaw(key))
@@ -102,10 +141,10 @@ static func starter(data: Dictionary,players: int):
 		data.watch_round[key]=registered(key,parking(at,yaw(key)))
 
 static func available(data: Dictionary,key: String) -> bool:
-	return INFO.has(kind(key)) and data.has("five_day") and int(data.get("day",0)) in [1,2,3,4]
+	return (INFO.has(kind(key)) or not Cars.path_for(kind(key)).is_empty()) and data.has("five_day") and int(data.get("day",0)) in [1,2,3,4]
 
 static func assignment(data: Dictionary,key: String) -> bool:
-	if not available(data,key): return false
+	if is_car(key) or not available(data,key): return false
 	var f=data.five_day
 	var model=kind(key)
 	if not f.has("order"): return false
@@ -129,21 +168,24 @@ static func parking(at: Vector3,yaw: float) -> Array:
 static func valid(data: Dictionary) -> bool:
 	var fleet=data.get("watch_round",{})
 	if not fleet is Dictionary: return false
+	var shared={}
 	for key in fleet:
-		if not key is String or not INFO.has(kind(key)): return false
+		if not key is String or not (INFO.has(kind(key)) or is_car(key)): return false
 		if key!=kind(key):
 			var n=key.get_slice("_",1)
 			if not n.is_valid_int() or int(n)<2 or key!=kind(key)+"_"+str(int(n)): return false
 		var rec=fleet[key]
 		if not rec is Dictionary or not rec.get("private",false) is bool or not rec.get("paid") is bool: return false
-		if not preload("res://scripts/campaign/phone_accounts.gd").integer(rec.get("advance")) or rec.advance<0 or rec.advance>(6 if kind(key)=="motorcycle" else 2): return false
-		if not Power.valid(rec,kind(key)=="motorcycle"): return false
+		if not Accounts.integer(rec.get("advance")) or rec.advance<0 or rec.advance>(6 if kind(key)=="motorcycle" else 2): return false
+		if not Power.valid(rec,kind(key)!="board") or not Paint.valid(rec.get("paint",{})): return false
+		if is_car(key):
+			var model=kind(key)
+			if rec.paid or rec.advance!=0: return false
+			if model in Cars.DUTY and (rec.get("private",false) or not rec.get("paint",{}).is_empty()): return false
+			if not rec.get("private",false):
+				if shared.has(model): return false
+				shared[model]=true
 		if not rec.get("park") is Array: return false
-		if rec.park.is_empty() and rec.get("private",false): continue
-		if rec.park.size()!=4: return false
-		for n in rec.park:
-			if not (n is float or n is int) or not is_finite(n): return false
-		var at=decode(rec.park)
-		# PlantedTerrain_01 crests at 1.1444 m plus the 4 mm wheel offset.
-		if absf(at.x)>260 or absf(at.z)>260 or at.y<-.6 or at.y>1.15 or absf(rec.park[3])>PI+.001: return false
+		if rec.park.is_empty() and (rec.get("private",false) or is_car(key)): continue
+		if not valid_park(rec.park): return false
 	return true

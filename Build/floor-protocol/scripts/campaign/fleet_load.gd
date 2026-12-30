@@ -12,12 +12,13 @@ const GRAMS={
 }
 # Mission handoffs stay aircraft-only, with their own custody rules.
 const AIR_TASK={"sealed_file":1100,"cloth":830,"portable_power":2000,"alley_module":480,"wedge":210,"repair_stock":950,"fixed_alarm":650}
-const CAPACITY={"drone":2000,"spiderbot":3000,"board":1500,"motorcycle":8000}
-const SLOTS={"drone":1,"spiderbot":4,"board":2,"motorcycle":10}
+const CAPACITY={"drone":2000,"spiderbot":3000,"board":1500,"motorcycle":8000,"car":24000}
+const SLOTS={"drone":1,"spiderbot":4,"board":2,"motorcycle":10,"car":24}
 const BOT="spiderbot"
 
 static func kind(key: String) -> String:
-	return key.get_slice("_",0)
+	var model=key.get_slice("_",0)
+	return "car" if preload("res://scripts/campaign/road_models.gd").MODELS.has(model) else model
 
 static func flight_grams(item: String) -> int:
 	return GRAMS.get(item,AIR_TASK.get(item,0))
@@ -78,7 +79,7 @@ static func valid(data: Dictionary) -> bool:
 	var rev=ledger.get("freight_revision",0)
 	if not holds is Dictionary or not (rev is int or rev is float) or not is_finite(rev) or rev<0 or rev!=floor(rev): return false
 	for key in holds:
-		if not key is String or key!=BOT and (kind(key) not in ["motorcycle","board"] or not data.get("watch_round",{}).has(key)): return false
+		if not key is String or key!=BOT and (kind(key) not in ["motorcycle","board","car"] or not data.get("watch_round",{}).has(key)): return false
 		var rows=holds[key]
 		if not rows is Array or rows.is_empty() or rows.size()>SLOTS[kind(key)]: return false
 		for entry in rows:

@@ -4,10 +4,12 @@ extends RefCounted
 static var active=false
 static var stride=Vector2.ZERO
 static var turn=0.
+static var pedals=0.
 
 static func clear():
 	stride=Vector2.ZERO
 	turn=0.
+	pedals=0.
 
 static func walk() -> Vector2:
 	return stride if active else Input.get_vector("left","right","forward","back")

@@ -16,7 +16,7 @@ static func lock(c,key: String,data: Dictionary) -> String:
 	else:
 		var ride=c.rides.vehicles.get(key)
 		if ride==null: return "请先调出车辆"
-		if ride.seats[0]!=0 or ride.rolling(): return "停车下车后再装卸"
+		if ride.occupied() or ride.rolling(): return "停车下车后再装卸"
 		if c.rides.service.busy(key): return "请先归还油枪"
 	return ""
 
@@ -24,6 +24,10 @@ static func nearby(c,key: String,p) -> bool:
 	var eye=p.global_position+Vector3.UP*(1.05 if p.crouching else 1.53)
 	var body=c.spiderbot.actor if key==DOG else c.rides.vehicles[key].body
 	var target=body.global_position+Vector3.UP*(.27 if key==DOG else .84 if LoadBay.kind(key)=="motorcycle" else .19)
+	if LoadBay.kind(key)=="car":
+		var v=c.rides.vehicles[key]
+		var local=v.frame.affine_inverse()*p.global_position
+		target=v.frame*Vector3(clampf(local.x,-.82,.82),.79,clampf(local.z,0.,v.footprint.end.z-.12))
 	if absf(body.global_position.y-p.global_position.y)>.64 or eye.distance_to(target)>2.32: return false
 	var test=PhysicsRayQueryParameters3D.create(eye,target,9,[p.get_rid(),body.get_rid()])
 	return p.get_world_3d().direct_space_state.intersect_ray(test).is_empty()

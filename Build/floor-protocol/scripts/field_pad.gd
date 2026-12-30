@@ -277,6 +277,12 @@ func binding(k: int) -> int:
 			if k==JOY_BUTTON_LEFT_SHOULDER: return KEY_LEFT
 			if k==JOY_BUTTON_RIGHT_SHOULDER: return KEY_RIGHT
 		if person.downed and k==JOY_BUTTON_Y: return KEY_X
+		if mode=="field" and on_route() and game.campaign.active:
+			var ride=game.campaign.rides.riders.get(person.peer_id)
+			if ride!=null and ride.v.car:
+				if k in [RT,LT]: return 0
+				if k==JOY_BUTTON_Y: return KEY_E
+				if k==JOY_BUTTON_X and ride.seat!=0: return KEY_F
 		if not person.recall_dials.is_empty():
 			if k in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_LEFT_SHOULDER]: return KEY_LEFT
 			if k in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_RIGHT_SHOULDER]: return KEY_RIGHT
@@ -451,7 +457,11 @@ func _physics_process(dt):
 	if mode=="pin": gesture(movement)
 	elif mode in ["field","camera","bot"]:
 		Axes.stride=movement
-		if mode=="field": sidestep(movement.x)
+		if mode=="field":
+			sidestep(movement.x)
+			var gas=Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)
+			var braking=Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT)
+			Axes.pedals=clampf((gas-.055)/.945,0.,1.)-clampf((braking-.055)/.945,0.,1.)
 		if mode=="bot": Axes.turn=thumb.walk(right).x if right_ready else 0.
 
 func _process(dt):

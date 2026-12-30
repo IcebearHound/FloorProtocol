@@ -5,6 +5,9 @@ const PadMotion=preload("res://scripts/pad_motion.gd")
 const Vehicle=preload("res://scripts/campaign/duty_vehicle.gd")
 const Round=preload("res://scripts/campaign/watch_round.gd")
 const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
+const Cars=Round.Cars
+const Paint=Round.Paint
+const Car=preload("res://scripts/campaign/street_car.gd")
 const Power=Round.Power
 const LoadBay=preload("res://scripts/campaign/fleet_load.gd")
 const Rider=preload("res://scripts/campaign/ride_pose.gd")
@@ -36,13 +39,39 @@ func ready() -> bool:
 	return is_instance_valid(c) and c.active and c.map_kind=="home" and is_instance_valid(c.map) and c.Layout.active(c) and c.five_day.enabled() and int(c.public.day)<5
 
 func create(key: String,at: Transform3D):
-	var kit=load(Vehicle.kit_path()).instantiate()
-	var v=Vehicle.new()
+	var model=Round.kind(key)
+	var car=Round.is_car(key)
+	var scene=Cars.path_for(model) if car else Vehicle.kit_path()
+	var kit=load(scene).instantiate()
+	var v=Car.new() if car else Vehicle.new()
 	v.build(c,key,at,kit)
-	kit.free()
+	if not car: kit.free()
 	vehicles[key]=v
 	v.powered=service.level(c,v)>0.
+	var data=c.model.data if c.game.authority else c.public
+	repaint(v,data.watch_round[key].get("paint",{}))
 	return v
+
+func repaint(v,paint: Dictionary):
+	var code=Paint.encode(paint)
+	if v.paint_code==code: return
+	if v.paint_code!="" or not paint.is_empty(): Paint.apply(v.code,v.model,paint)
+	v.paint_code=code
+
+func retire(key: String):
+	var v=vehicles[key]
+	if is_instance_valid(v.pad): v.pad.free()
+	if is_instance_valid(v.body): v.body.free()
+	vehicles.erase(key)
+
+# Caller supplies a district-local point, never the raw world coordinates.
+func delivery_at(model: String,local_position: Vector3,yaw: float) -> Transform3D:
+	if not ready() or not c.game.authority or not local_position.is_finite() or not is_finite(yaw): return road.BLOCKED
+	if model!="motorcycle" and not Cars.saleable(model): return road.BLOCKED
+	road.setup(c)
+	var at=c.ORIGIN+local_position
+	if model=="motorcycle": return road.candidate(true,at,yaw,road.except(null))
+	return road.automobile(model,at,yaw,road.except(null))
 
 func reconcile():
 	var fleet=c.public.get("watch_round",{})
@@ -55,7 +84,11 @@ func reconcile():
 	Round.service_records(c.model.data)
 	fleet=c.model.data.watch_round
 	for key in fleet:
-		if vehicles.has(key) or fleet[key].park.is_empty(): continue
+		if not Round.available(c.model.data,key): continue
+		if vehicles.has(key):
+			repaint(vehicles[key],fleet[key].get("paint",{}))
+			continue
+		if fleet[key].park.is_empty(): continue
 		var at=road.restore(key,fleet[key].park)
 		if not at.origin.is_finite(): continue
 		var v=create(key,at)
@@ -68,7 +101,8 @@ func snapshot() -> Dictionary:
 		var row=v.snapshot()
 		row.append(service.level(c,v))
 		row.append(v.locate_until)
-		if service.busy(key): row.append(service.session.duplicate())
+		if service.busy(key) or v.car: row.append(service.session.duplicate() if service.busy(key) else {})
+		if v.car: row.append(v.packet())
 		out[key]=row
 	return out
 
@@ -112,7 +146,8 @@ func receive(positions: Dictionary):
 			Power.set_level(c.public.watch_round[key],v.motor,row[14])
 			v.powered=row[14]>0.
 		if row.size()>15: v.locate_until=row[15]
-		if row.size()>16: service.session=row[16]
+		if row.size()>16 and not row[16].is_empty(): service.session=row[16]
+		repaint(v,c.public.watch_round[key].get("paint",{}))
 		for i in v.seats.size():
 			var id=int(v.seats[i])
 			if id>0 and c.game.players.has(id): occupied[id]=[v,i]
@@ -123,6 +158,8 @@ func receive(positions: Dictionary):
 			var end=positions[id][0] if positions.has(id) else rec.start
 			Rider.restore(c.game.players[id],rec,end)
 		riders.erase(id)
+	for key in vehicles.keys():
+		if not rows.has(key): retire(key)
 	for id in occupied:
 		if not riders.has(id): attach(c.game.players[id],occupied[id][0],occupied[id][1])
 	for v in vehicles.values(): v.display(c.paused)
@@ -142,16 +179,12 @@ func transact(id: int,action: String,key: String,detail: String):
 	if not ready() or not c.game.authority or not c.game.players.has(id) or not c.member_tokens.has(id) or c.failure or c.life_view.sleeping: return
 	var p=c.game.players[id]
 	if p.downed or p.captured or c.paused: return
-	if action=="ride_order":
-		if riders.has(id) or not Round.available(c.model.data,key): return
-		c.phone_power.ensure(id)
-		if not c.phone_power.carried(id) or not c.phone_power.voice_online(id):
-			c.send_message(id,"拿起手机并关闭飞行模式，值守台也接受短信调车。"); return
-		order(id,key,detail)
+	if action in ["ride_order","ride_paint"]:
+		garage(id,action,key,detail)
 		return
 	if action=="ride_find":
 		var target=vehicles.get(key)
-		if target==null or target.seats[0]!=0 or detail!=str(target.generation) or service.busy(key): return
+		if target==null or target.occupied() or detail!=str(target.generation) or service.busy(key): return
 		if not c.phone_power.carried(id) or not c.phone_power.voice_online(id): return
 		if not target.motor and not target.powered: c.send_message(id,"车辆电量耗尽，请先召回充电。"); return
 		var now=float(c.model.data.total_time)
@@ -160,12 +193,30 @@ func transact(id: int,action: String,key: String,detail: String):
 		return
 	if action=="ride_fuel":
 		service.request(self,id,key,detail); return
+	if action=="ride_take":
+		var rec=riders.get(id)
+		if rec==null or not rec.v.car or rec.seat==0: return
+		var v=rec.v
+		if key!=v.key or detail!=str(v.generation) or v.seats[0]!=0 or not v.ready_to_move() or v.rolling() or not v.powered: return
+		if not may_drive(p,v): c.send_message(id,"请由车主接手驾驶。"); return
+		var previous=Cars.hip(v.code,rec.seat)
+		v.seats[rec.seat]=0; v.remove_rider(rec.seat)
+		v.seats[0]=id; dispatch+=1; v.generation=dispatch
+		v.phases[0]=0.; v.passages[0]={"swap":true,"side":-1.,"at":previous}
+		rec.seat=0; rec.hip=Cars.hip(v.code,0); rec.time=0.; rec.boarded=false
+		rec.previous_parts=v.parts; rec.parts=v.parts
+		c.sync_state(); return
 	if action=="ride_park":
 		if not riders.has(id): return
 		var rec=riders[id]
 		var v=rec.v
 		if key!=v.key or detail!=str(v.generation): return
-		if v.rolling():
+		if v.car:
+			if v.dismount[rec.seat]: return
+			v.dismount[rec.seat]=true; v.parking=true
+			if v.rolling() and rec.seat!=0: c.send_message(v.seats[0],"同伴要下车，正在减速。")
+			c.sync_state()
+		elif v.rolling():
 			v.parking=true; v.dismount[rec.seat]=true
 			c.send_message(v.seats[0],"同伴要下车，正在减速。" if rec.seat==1 else "正在靠停，停稳后下车。")
 		else:
@@ -176,14 +227,79 @@ func transact(id: int,action: String,key: String,detail: String):
 	if detail!=str(v.generation) or nearest(p)!=v: return
 	var why=blocked(p,v)
 	if not why.is_empty(): c.send_message(id,why); return
-	var seat=0 if v.seats[0]==0 else 1
+	var seat=seat_for(p,v)
+	if seat<0: return
 	if seat==0:
 		dispatch+=1; v.generation=dispatch
 	v.locate_until=0.
 	v.seats[seat]=id
+	if v.car: v.begin(seat,p.global_position)
 	attach(p,v,seat)
 	v.display(false)
 	c.sync_state()
+
+func garage(id: int,action: String,key: String,detail: String):
+	var data=c.model.data
+	var fleet=data.watch_round
+	if not Round.available(data,key) or riders.has(id): return
+	c.phone_power.ensure(id)
+	if not c.phone_power.carried(id) or not c.phone_power.voice_online(id):
+		c.send_message(id,"拿起手机并关闭飞行模式，值守台也接受短信调车。"); return
+	if action=="ride_order" and not Round.is_car(key):
+		order(id,key,detail); return
+	var token=c.member_tokens[id]
+	var model=Round.kind(key)
+	var trial=action=="ride_order" and detail=="loan"
+	if trial:
+		if key!=model or not Round.is_car(model): return
+		for entry in fleet:
+			if Round.kind(entry)==model and not fleet[entry].get("private",false):
+				c.send_message(id,"同款公车已经登记，请在车库里调出。"); return
+		key=Round.next_key(fleet,model)
+	elif not Round.can_manage(data,token,key):
+		c.send_message(id,"只有车主能更改这辆车。"); return
+	var v=vehicles.get(key)
+	if service.busy(key) or (v!=null and (v.occupied() or v.rolling())):
+		c.send_message(id,"等乘员下车、油枪归位后再操作。"); return
+	var text=Round.label(key)
+	if action=="ride_paint":
+		if model in Cars.DUTY or detail.length()>91: return
+		var pair=detail.split(":")
+		if pair.size()!=2 or pair[0]!=Paint.encode(fleet[key].get("paint",{})):
+			c.send_message(id,"漆面已更新，请重新预览。"); return
+		var paint=Paint.decode(pair[1])
+		if paint==null or pair[0]==pair[1]: return
+		if paint.is_empty(): fleet[key].erase("paint")
+		else: fleet[key].paint=paint
+		if v: repaint(v,paint)
+		text+=" 已恢复原厂涂装。" if paint.is_empty() else " 已换上新涂装。"
+	elif detail=="store":
+		if v==null and fleet[key].park.is_empty(): return
+		if not LoadBay.hold(data,key).is_empty(): c.send_message(id,"请先清空车内物资。"); return
+		fleet[key].park=[]
+		if v: retire(key)
+		text+=" 已入库，车漆和油量已保留。"
+	elif trial or detail in ["recall","tow"]:
+		var tow=detail=="tow"
+		if tow and Power.level(fleet[key],true)>0.: return
+		road.setup(c)
+		var at=road.tow(v,model) if tow else road.bay(model,v)
+		if not at.origin.is_finite():
+			c.send_message(id,"02 岛东侧被占，请稍后再试。" if tow else "车位都被占了，请先把闲置的车收回车库。"); return
+		if trial: fleet[key]=Round.registered(key,[])
+		if v==null: v=create(key,at)
+		else: v.relocate(at)
+		dispatch+=1; v.generation=dispatch
+		park_record(v)
+		var location=at.origin-c.ORIGIN
+		if tow: text+=" 已拖至 02 岛，靠近右后加油口按住 R。"
+		else: text+=" 已停在"+("西门内侧" if location.x< -30. else "101 西侧的南北路")+"，靠近按 E 上车。"
+	else: return
+	data.revision+=1
+	c.sync_state()
+	c.remember_members(false)
+	if not c.model.save_game(): c.send_message(id,c.model.error)
+	else: c.send_message(id,text)
 
 func order(id: int,key: String,detail: String):
 	var data=c.model.data
@@ -195,8 +311,10 @@ func order(id: int,key: String,detail: String):
 			c.send_message(id,"车库或报价已更新，请核对后购买。"); return
 		key=Round.next_key(fleet,key)
 	elif detail not in ["recall","tow"] or not fleet.has(key): return
+	if not buying and not Round.can_manage(data,c.member_tokens[id],key):
+		c.send_message(id,"只有车主能调回这辆车。"); return
 	var v=vehicles.get(key)
-	if v!=null and v.seats[0]!=0: c.send_message(id,"有人在车上，暂时不能调回。"); return
+	if v!=null and v.occupied(): c.send_message(id,"有人在车上，暂时不能调回。"); return
 	if service.busy(key): c.send_message(id,"请先归还油枪。"); return
 	if tow and (Round.kind(key)!="motorcycle" or Power.level(fleet[key],true)>0.): return
 	road.setup(c)
@@ -227,6 +345,30 @@ func order(id: int,key: String,detail: String):
 	elif tow: c.send_message(id,title+" 已拖至加油站 02 岛。到油箱旁按住 R 加油。")
 	else: c.send_message(id,title+(" 已停在 101 车库前。" if v.motor else " 已停在 101 车库内无线充电位。")+"靠近按 E 上车。")
 
+# An owner may drive their private car and invite the team aboard.
+# A public car can change drivers without evicting the other seats.
+func may_drive(p,v) -> bool:
+	if not v.car: return true
+	if c.game.authority:
+		return Round.can_manage(c.model.data,c.member_tokens.get(p.peer_id,""),v.key)
+	return not c.public.watch_round[v.key].get("private",false) or v.key in c.social.own.get("garage",[])
+
+func seat_for(p,v) -> int:
+	if not v.car: return v.seats.find(0)
+	if v.seats[0]==0 and may_drive(p,v): return 0
+	if v.seats[0]==0: return -1
+	var closest=INF
+	var choice=-1
+	var local=v.frame.affine_inverse()*p.global_position
+	for i in range(1,v.seats.size()):
+		if v.seats[i]!=0: continue
+		var hip=Cars.hip(v.code,i)
+		var cost=Vector2(local.x-hip.x,local.z-hip.z).length_squared()
+		# Fill adjacent outboard positions before the centre bench.
+		if hip.x==0.: cost+=1.55
+		if cost<closest: closest=cost; choice=i
+	return choice
+
 func nearest(p):
 	if vehicles.is_empty() or p.traversing or p.hidden or p.lift_riding or p.dev_flying or p.downed or p.captured: return null
 	var best=null
@@ -234,6 +376,10 @@ func nearest(p):
 	var forward=Vector3.FORWARD.rotated(Vector3.UP,p.yaw if p.local else p.target_yaw)
 	for v in vehicles.values():
 		var gap=v.frame.origin-p.global_position
+		if v.car:
+			var at=v.frame.affine_inverse()*p.global_position
+			var point=Vector3(clampf(at.x,-.78,.78),0.,clampf(at.z,-1.45,1.75))
+			gap=v.frame*point-p.global_position
 		if absf(gap.y)>.51: continue
 		gap.y=0.
 		if gap.length()>distance or gap.normalized().dot(forward)<.38: continue
@@ -246,9 +392,9 @@ func blocked(p,v) -> String:
 	if service.level(c,v)<=0.:
 		if not v.motor: return "已耗尽 · 请用「载具与设备」召回充电" if service.charging_bay(self,v)<0 else "电量耗尽 · 等待无线充电"
 		return "油已用尽 · 用「载具与设备」拖至加油站"
-	if v.seats[0]!=0:
-		if not v.motor or v.seats[1]!=0: return "座位已满"
-		if v.rolling() or v.parking: return "等驾驶员停稳再坐后座"
+	if not v.seats.has(0): return "座位已满"
+	if v.car and seat_for(p,v)<0: return "车主上车后，队友可以同乘"
+	if v.rolling() or v.parking: return "请等车辆停稳"
 	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return "先放下货物再上车"
 	if p.inventory.busy(p) or p.revive_target!=0 or not c.furniture.session(p.peer_id).is_empty() or not p.hold_key.is_empty() or is_instance_valid(c.five_day.clinic.pushed_by(p.peer_id)): return "先结束手上的操作"
 	for hold in c.public.five_day.get("holds",{}).values():
@@ -268,6 +414,11 @@ func hint(p) -> String:
 		return "平衡车  %d%% · %s  ·  驶出前打开卷帘"%[Power.percent(level),power]+("   [ E ] 上车" if level>0. else "")
 	var why=blocked(p,v)
 	if not why.is_empty(): return why
+	if v.car:
+		var seat=seat_for(p,v)
+		var status=Power.reading(service.level(c,v),true)
+		var places=v.seats.size()
+		return "[ E ] %s  ·  %s  ·  %d/%d 座  ·  %s"%["驾驶" if seat==0 else "坐进"+Cars.place(v.code,seat),Round.label(v.key),places-v.seats.count(0),places,status]
 	if v.seats[0]!=0: return "[ E ] 坐上摩托车后座"
 	var status=Power.reading(service.level(c,v),v.motor)
 	if receiving:
@@ -278,10 +429,10 @@ func attach(p,v,seat: int):
 	var rec=Rider.start(p,v,seat)
 	riders[p.peer_id]=rec
 	if p.local:
-		rec.patrol=Round.street_route(v.key,c.ORIGIN)
+		if not v.car: rec.patrol=Round.street_route(v.key,c.ORIGIN)
 		p.update_avatar_shadows()
 		timer=0.
-		c.game.sound.effect("step_metal",-18.,.93 if v.motor else 1.3)
+		if not v.car: c.game.sound.effect("step_metal",-18.,.93 if v.motor else 1.3)
 		if not is_instance_valid(gauge):
 			gauge=Display.new(); gauge.prepare(c)
 	Rider.place(p,rec,0.)
@@ -291,12 +442,36 @@ func leave(id: int):
 	drop(id,true)
 	if c.active and c.game.authority: c.sync_state()
 
+func exits(v):
+	# Resolve one safe doorway at a time. The second person tests against
+	# the newly grounded first person, even when both pressed E together.
+	var seat=v.dismount.find(true)
+	if seat<0: return
+	var id=int(v.seats[seat])
+	if not riders.has(id) or not c.game.players.has(id): return
+	var p=c.game.players[id]
+	var passage=v.passages[seat]
+	if not passage.get("out",false):
+		if v.phases[seat]<1.: return
+		var at=road.exit_for(p,v,seat)
+		if not at.is_finite():
+			v.dismount[seat]=false; v.parking=v.dismount.has(true)
+			c.send_message(id,"车门被挡住了，挪到空地再下车。")
+		else:
+			passage.at=v.frame.affine_inverse()*at
+			passage.side=-1. if passage.at.x<0. else 1.
+			passage.out=true; passage.erase("swap")
+			v.cue("Unlock",-11.)
+		c.sync_state()
+	elif v.phases[seat]<=0.:
+		drop(id,not v.powered); c.sync_state()
+
 func drop(id: int,forced: bool) -> bool:
 	if not riders.has(id): return false
 	var rec=riders[id]
 	var v=rec.v
 	var leaving=[id]
-	if rec.seat==0 and v.motor and v.seats[1]!=0: leaving.append(v.seats[1])
+	if rec.seat==0 and v.motor and not v.car and v.seats[1]!=0: leaving.append(v.seats[1])
 	var exits={}
 	for who in leaving:
 		if not c.game.players.has(who): continue
@@ -304,25 +479,34 @@ func drop(id: int,forced: bool) -> bool:
 		var dest=road.exit_for(p,v,riders[who].seat)
 		if not dest.is_finite() or (exits.has(id) and dest.distance_to(exits[id])<.59):
 			if not forced:
-				v.parking=false; v.dismount=[false,false]
+				if v.car:
+					v.passages[rec.seat].erase("out")
+					v.dismount[rec.seat]=false; v.parking=v.dismount.has(true)
+				else:
+					v.parking=false; v.dismount.fill(false)
 				c.send_message(id,"旁边太窄，挪到空地再下车。")
 				return false
 			dest=c.residential_space.restore_position(c,riders[who].start,p.last_safe)
 		exits[who]=dest
+	v.dismount[rec.seat]=false
 	if rec.seat==0:
+		var pending=v.dismount.duplicate()
 		v.motion.stop()
 		v.park_inputs()
+		if v.car: v.dismount=pending
 		park_record(v)
 	for who in leaving:
 		var current=riders[who]
 		v.seats[current.seat]=0; riders.erase(who)
+		if v.car: v.remove_rider(current.seat)
 		if c.game.players.has(who):
 			var p=c.game.players[who]
 			Rider.restore(p,current,exits[who])
 			if not p.local:
 				p.trail_revision+=1; p.trail_accepted_at=-1.
 			if p.local and is_instance_valid(gauge): gauge.hide()
-	v.dismount=[false,false]; v.parking=false
+	if not v.car: v.dismount.fill(false)
+	v.parking=v.dismount.has(true)
 	v.display(false)
 	return true
 
@@ -348,6 +532,10 @@ func input(event: InputEvent) -> bool:
 		if c.modal_key=="handbook" or event.is_action("terminal"): return false
 		if c.services.notifications.skip_key(event): return false
 		var rec=riders[p.peer_id]
+		if rec.get("cabin")!=null and rec.cabin.input(p,rec,event): return true
+		if rec.v.car and event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode==KEY_F or event.keycode==KEY_F) and rec.seat>0 and rec.v.seats[0]==0:
+			c.request("ride_take",rec.v.key,str(rec.v.generation))
+			return true
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 			if not c.game.pointer.input(event): c.game.field_mouse.interact()
 			return true
@@ -376,6 +564,9 @@ func accept(id: int,epoch: int,generation: int,move: Vector2,sprint: bool,brake:
 func drive(p,rec,dt: float):
 	var interrupted=c.game.ui_block or c.modal_key=="handbook" or not c.game.pointer.gameplay() or not c.actions.talking.is_empty()
 	var move=Vector2.ZERO if interrupted else PadMotion.wheel()
+	if rec.v.car and PadMotion.active and not interrupted:
+		if not rec.get("released",false) and absf(PadMotion.pedals)<.07: rec.released=true
+		if absf(PadMotion.pedals)>.01: move.y=PadMotion.pedals if rec.get("released",false) else 0.
 	var braking=interrupted or Input.is_action_pressed("jump")
 	var sprint=not interrupted and Input.is_action_pressed("sprint")
 	if c.game.authority: rec.v.command(move,sprint,braking); return
@@ -418,7 +609,7 @@ func tick(dt: float):
 	var data=c.model.data if c.game.authority else c.public
 	for key in vehicles:
 		var v=vehicles[key]
-		v.freight.display(v.model,key,LoadBay.hold(data,key))
+		if not v.car: v.freight.display(v.model,key,LoadBay.hold(data,key))
 		v.locator(data.total_time)
 	if c.game.authority and riders.is_empty():
 		if is_instance_valid(gauge) and gauge.visible: gauge.hide()
@@ -434,16 +625,23 @@ func tick(dt: float):
 		if p.local and rec.seat==0: drive(p,rec,dt)
 	for key in vehicles:
 		var v=vehicles[key]
+		if v.car and v.occupied():
+			v.door_tick(dt)
+			if v.seats[0]==0 and c.game.authority and v.parking: exits(v)
 		if v.seats[0]==0: continue
 		if c.game.authority:
-			for id in v.seats:
-				if riders.has(id) and riders[id].time<.39: v.command(Vector2.ZERO,false,true)
+			if not v.car:
+				for id in v.seats:
+					if riders.has(id) and riders[id].time<.39: v.command(Vector2.ZERO,false,true)
 			var impact=v.advance(road,dt)
 			service.burn(c,v,LoadBay.ratio(c.model.data,key))
 			v.display(false)
 			if impact>=2.:
 				c.vitals.ride_impact(v.seats,clampi(roundi(impact*.28),1,4))
 			if v.rebound_left>0.: continue
+			if v.car:
+				if v.parking and not v.rolling(): exits(v)
+				continue
 			sign_receipt(v)
 			if v.parking and absf(v.motion.speed)<.1:
 				var seat=0 if v.dismount[0] else 1

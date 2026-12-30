@@ -3,6 +3,9 @@ extends RefCounted
 ## Attachments are in vehicle space, so both seats bank with the same frame,
 ## but only the driver's hands follow the rotating fork.
 const Motion=preload("res://scripts/actor_motion.gd")
+const Cars=preload("res://scripts/campaign/road_models.gd")
+const CarPose=preload("res://scripts/campaign/car_pose.gd")
+const Cabin=preload("res://scripts/campaign/ride_cabin.gd")
 
 static func posture_for(motor: bool,seat: int) -> String:
 	return ("pillion" if seat==1 else "bike") if motor else "board"
@@ -16,7 +19,9 @@ static func start(p,v,seat: int) -> Dictionary:
 	p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO
 	p.campaign_pose_history.clear(); p.consume_jump()
 	p.crouching=false; p.grounded=true; p.flashlight=false
-	p.avatar.visible=true; p.avatar.locomotion=posture_for(v.motor,seat); p.avatar.moving=false
+	rec.boarded=false
+	if v.car: CarPose.start(rec)
+	p.avatar.visible=true; p.avatar.locomotion="seated" if v.car else posture_for(v.motor,seat); p.avatar.moving=false
 	if p.local:
 		rec.view_mask=p.camera.cull_mask
 		rec.ray=PhysicsRayQueryParameters3D.new()
@@ -26,11 +31,15 @@ static func start(p,v,seat: int) -> Dictionary:
 		rec.gap=0.; rec.eye=false; rec.height=v.frame.origin.y
 		rec.chase=p.camera.global_transform
 		rec.input=Vector2.ZERO; rec.sprint=false
-		if v.motor: rec.pitch=-.36
+		if v.motor and not v.car: rec.pitch=-.36
+		rec.mask=1048573; rec.fov=p.game.walking_fov
+		rec.cabin=Cabin.new()
+		rec.cabin.begin(p,rec)
 		p.arm_motion.conceal(); p.lamp.visible=false; p.pace.reset()
 	return rec
 
 static func restore(p,rec: Dictionary,at: Vector3):
+	if rec.get("cabin")!=null: rec.cabin.close(p,rec)
 	p.global_position=at; p.target_pos=p.position; p.last_safe=at
 	p.velocity=Vector3.ZERO; p.traversing=false; p.collision_mask=9
 	p.grounded=true; p.motion_guard.air_since=-1; p.campaign_pose_history.clear()
@@ -51,6 +60,7 @@ static func restore(p,rec: Dictionary,at: Vector3):
 		p.update_avatar_shadows()
 
 static func look(p,rec: Dictionary,motion: Vector2):
+	if rec.get("cabin")!=null and rec.cabin.look(p,rec,motion): return
 	rec.orbit=wrapf(rec.orbit-motion.x*p.game.sensitivity,-PI,PI)
 	rec.pitch=clampf(rec.pitch-motion.y*p.game.sensitivity,-.72,.09)
 	rec.delay=1.55
@@ -59,11 +69,16 @@ static func place(p,rec: Dictionary,dt: float):
 	var v=rec.v
 	rec.time+=dt
 	var seat=v.frame.origin+v.frame.basis.z*(.72 if rec.seat==1 else .26 if v.motor else 0.)
+	if v.car:
+		var point=CarPose.position(rec)
+		seat=v.frame*Vector3(point.x,0.,point.z)
+		rec.boarded=v.phases[rec.seat]>=1. and not CarPose.passage(rec).get("out",false)
+	else: rec.boarded=rec.time>=.44
 	if p.global_position!=seat: p.global_position=seat
 	p.target_pos=p.position; p.yaw=v.motion.yaw; p.target_yaw=p.yaw
 	p.face_yaw(p.yaw); p.velocity=Vector3.ZERO; p.collision_mask=0
 	p.traversing=true; p.avatar.visible=true
-	p.avatar.locomotion=posture_for(v.motor,rec.seat); p.avatar.moving=false
+	p.avatar.locomotion="seated" if v.car else posture_for(v.motor,rec.seat); p.avatar.moving=false
 	# One set of samples per chassis. A passenger shares the driver's
 	# assembly but keeps an independent, obstruction-tested camera.
 	var snap=dt<=0. or rec.sample.origin.distance_squared_to(v.frame.origin)>1.
@@ -75,6 +90,9 @@ static func place(p,rec: Dictionary,dt: float):
 	if not p.local: return
 	p.update_stamina(dt,false)
 	rec.delay=maxf(0.,rec.delay-dt)
+	if v.car:
+		follow_car(p,rec,dt,snap)
+		return
 	if rec.delay<=0.:
 		# Ease out of the shoulder view as we clear the garage rather
 		# than whipping the whole boom back at the first metre/second.
@@ -115,11 +133,56 @@ static func place(p,rec: Dictionary,dt: float):
 	# The third-person lens frames the road and the rear wheel, rather
 	# than rendering the full peripheral area of the walking camera.
 	var fov=p.game.walking_fov if close else maxf(58.,p.game.walking_fov-16.)
+	rec.mask=mask; rec.fov=fov
 	if p.camera.fov!=fov: p.camera.fov=fov
 	var eye=p.global_position+Vector3.UP*(1.46 if v.motor else 1.73)
 	var chase=Transform3D(face,eye if close else anchor+face.z*rec.gap)
 	rec.previous_chase=chase if snap or retract or close!=rec.eye else rec.chase
 	rec.chase=chase; rec.eye=close
+	p.camera.global_transform=chase
+
+static func follow_car(p,rec: Dictionary,dt: float,snap: bool):
+	var v=rec.v; var m=v.motion
+	var speed=absf(m.speed)
+	var pace=smoothstep(2.,35.,speed)
+	var pitch=-.244+.043*pace
+	if rec.delay<=0.:
+		var follow=smoothstep(.23,3.85,speed)*dt
+		rec.orbit=lerp_angle(rec.orbit,0.,1.-exp(-4.45*follow))
+		rec.pitch=lerpf(rec.pitch,pitch,1.-exp(-3.18*follow))
+	var behind=(m.speed<-.86 or rec.reverse>.8 and m.speed<.26) and rec.delay<=0.
+	rec.reverse=move_toward(rec.reverse,1. if behind else 0.,dt*1.78)
+	var look=0. if rec.delay>0. else m.steer*-.073*smoothstep(1.,9.,m.speed)
+	var horizon=p.yaw+look
+	rec.heading=horizon if snap else lerp_angle(rec.heading,horizon,1.-exp(-dt*lerpf(14.,8.4,pace)))
+	var orbit=rec.heading+rec.orbit+smoothstep(0.,1.,rec.reverse)*PI
+	var face=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,rec.pitch)
+	var space=p.get_world_3d().direct_space_state
+	rec.height=v.frame.origin.y if snap else lerpf(rec.height,v.frame.origin.y,1.-exp(-dt*13.5))
+	var anchor=v.frame.origin
+	anchor.y=rec.height+maxf(1.05,Cars.roof(v.code)*.762)+.135*pace
+	var length=5.88+v.spec.size.z*.14+.54*pace
+	var gap=clearance(space,rec.ray,anchor,face,length)
+	# Lift the boom over a short wall instead of abruptly switching to a
+	# first-person view. Retract immediately, extend with hysteresis.
+	if gap<3.42 or rec.rise>.003:
+		var high=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,rec.pitch-.86)
+		var room=clearance(space,rec.ray,anchor,high,length)
+		var amount=1.-smoothstep(1.21,3.42,gap) if room>gap+.35 else 0.
+		rec.rise=maxf(amount,move_toward(rec.rise,0.,dt*2.84))
+		if rec.rise>0.:
+			face=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,maxf(-1.36,rec.pitch-.86*rec.rise))
+			gap=clearance(space,rec.ray,anchor,face,length)
+	var close=gap<(.91 if rec.eye else .69)
+	var retract=gap<rec.gap-.17
+	rec.gap=gap if snap or gap<rec.gap else lerpf(rec.gap,gap,1.-exp(-5.25*dt))
+	var fov=clampf(p.game.walking_fov-14.,59.,73.)+pace*10.2
+	rec.fov=fov if snap else lerpf(rec.fov,fov,1.-exp(-dt*6.6))
+	rec.mask=1048569 if close else 1048573
+	var chase=Transform3D(face,CarPose.eye(rec,v.hull.global_transform) if close else anchor+face.z*rec.gap)
+	rec.previous_chase=chase if snap or retract or close!=rec.eye else rec.chase
+	rec.chase=chase; rec.eye=close
+	p.camera.fov=rec.fov; p.camera.cull_mask=rec.mask
 	p.camera.global_transform=chase
 
 # The avatar solver reads the visual assembly after the player's render
@@ -135,8 +198,13 @@ static func render(p,rec: Dictionary):
 		var a=rec.previous_parts; var b=rec.parts
 		if a!=b:
 			rec.v.pose_parts(Vector4(lerp_angle(a.x,b.x,fraction),lerp_angle(a.y,b.y,fraction),lerpf(a.z,b.z,fraction),lerpf(a.w,b.w,fraction)))
-	if p.local and rec.previous_chase!=rec.chase:
-		p.camera.global_transform=rec.previous_chase.interpolate_with(rec.chase,fraction)
+	if not p.local: return
+	p.camera.global_transform=rec.previous_chase.interpolate_with(rec.chase,fraction)
+	if rec.get("cabin")!=null:
+		p.camera.cull_mask=rec.mask; p.camera.fov=rec.fov
+		var pose=rec.previous_sample.interpolate_with(rec.sample,fraction)
+		if rec.v.car: pose=pose*rec.v.hull.transform
+		rec.cabin.present(p,rec,fraction,pose)
 
 static func clearance(space,q,anchor: Vector3,face: Basis,gap: float) -> float:
 	for margin in [Vector3.ZERO,face.x*.17,-face.x*.17,face.y*.106,-face.y*.106]:
@@ -186,6 +254,9 @@ static func bind_body(e,rec: Dictionary):
 			if chain.has("thigh") and chain.has("shin") and chain.has("foot"):
 				bones[side].leg=span(e,chain.thigh,chain.shin,chain.foot)
 	if not bones.has("hips") or not bones.has("spine"): return
+	if v.car:
+		CarPose.bind(e,rec)
+		return
 	var base=v.model.global_transform.orthonormalized()
 	var m=v.motion
 	var cruise=smoothstep(0.,4.,absf(m.speed))

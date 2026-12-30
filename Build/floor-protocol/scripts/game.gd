@@ -20,7 +20,7 @@ const VERSION = "0.24.0"
 # All peers need the snack keys, bite models and shared boost rules.
 # HY-07 uses a sorted physical door register, stacked flights and a three-stop F1.
 # The 07 relief contact, personal wristbands and B4 shears need matching peers.
-const NETWORK_PROTOCOL = 136
+const NETWORK_PROTOCOL = 137
 const Sliding=preload("res://scripts/sliding_door.gd")
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
@@ -633,7 +633,7 @@ func _connected():
 	if boot_args.has("--join-test"):
 		selected_skin=cast.pool("staff")[OS.get_process_id()%81].key
 		reconnect_token=Crypto.new().generate_random_bytes(24).hex_encode()
-	_register_employee.rpc_id(1,display_name,selected_role,NETWORK_PROTOCOL,selected_skin,reconnect_token)
+	_register_employee.rpc_id(1,display_name,selected_role,NETWORK_PROTOCOL,selected_skin,reconnect_token,preload("res://scripts/campaign/road_models.gd").installed_mask())
 
 func _connection_failed():
 	if phase!="connecting": return
@@ -737,11 +737,15 @@ func _sync_lobby():
 	for id in room_peers(): _lobby_update.rpc_id(id,roster,state_name)
 
 @rpc("any_peer","call_remote","reliable")
-func _register_employee(employee_name: String,role: int,protocol_version: int=1,skin: String="",resume_token: String=""):
+func _register_employee(employee_name: String,role: int,protocol_version: int=1,skin: String="",resume_token: String="",fleet_mask: int=0):
 	if not authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if protocol_version!=NETWORK_PROTOCOL:
 		_message.rpc_id(id,"房主使用联机协议 %s，请换用相同版本再连接。"%NETWORK_PROTOCOL,12)
+		return
+	var required=preload("res://scripts/campaign/road_models.gd").installed_mask()
+	if (fleet_mask & required)!=required:
+		_message.rpc_id(id,"缺少房主使用的街区车型。请换用包含相同车辆的完整游戏再加入。",12)
 		return
 	if id<=1: return
 	if roster.has(id): return

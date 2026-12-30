@@ -59,7 +59,7 @@ func burn(c,v,load_ratio: float):
 	if row==null or v.travel_this_tick<=0.: return
 	var old=Power.level(row,v.motor)
 	if old<=0.: return
-	var used=Power.cost(v.motor,v.travel_this_tick,v.boost and not v.holding,v.motor and v.seats[1]!=0,load_ratio)
+	var used=Power.cost(v.motor,v.travel_this_tick,v.boost and not v.holding,v.motor and v.seats.size()-v.seats.count(0)>1,load_ratio)
 	var now=maxf(0.,old-used)
 	Power.set_level(row,v.motor,now)
 	v.powered=now>0.
@@ -107,17 +107,17 @@ func charge(rides,dt: float):
 		for i in slots.size(): station.present(i,rate>0.,slots[i],float(data.total_time))
 
 func in_lane(c,v) -> bool:
-	return v.motor and Power.near_pump(v.frame*Power.CAP-c.ORIGIN)
+	return v.motor and Power.near_pump(v.frame*v.cap()-c.ORIGIN,v.car)
 
 func can_fill(rides,p,v) -> bool:
 	var c=rides.c
-	if not is_instance_valid(p) or v==null or not in_lane(c,v) or v.seats[0]!=0 or v.rolling(): return false
+	if not is_instance_valid(p) or v==null or not in_lane(c,v) or v.occupied() or v.rolling(): return false
 	if p.restrained() or p.traversing or p.perch.active() or p.hidden or p.lift_riding or p.dev_flying or p.dev_noclip or p.downed or p.captured: return false
 	if p.inventory.busy(p) or p.inventory.bag_open or p.monitor or p.revive_target or not p.hold_key.is_empty() or p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return false
 	if c.life_view.sleeping or not c.furniture.session(p.peer_id).is_empty() or c.fence_vault.sessions.has(p.peer_id) or is_instance_valid(c.five_day.clinic.pushed_by(p.peer_id)): return false
 	for hold in c.public.five_day.get("holds",{}).values():
 		if int(hold.get("actor",0))==p.peer_id: return false
-	var cap=v.frame*Power.CAP
+	var cap=v.frame*v.cap()
 	var offset=cap-p.global_position
 	if absf(offset.y-1.)>.37 or Vector2(offset.x,offset.z).length()>1.48: return false
 	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
@@ -151,10 +151,10 @@ func hint(rides,p,v) -> String:
 			verb="油箱已满 · 自动归枪" if amount>=100. else "已停油 · 正在归枪"
 		elif session.actor==p.peer_id: verb="正在接枪" if session.progress<1. else "加油中 · 松开即停"
 		return "%s    %.2f / 8 L"%[verb,amount*Power.TANK*.01]
-	if not v.motor or v.seats[0]!=0 or not in_lane(rides.c,v): return ""
-	if amount>=100.: return "[ E ] 驾驶摩托车   ·   油箱已满"
+	if not v.motor or v.occupied() or not in_lane(rides.c,v): return ""
+	if amount>=100.: return "" if v.car else "[ E ] 驾驶摩托车   ·   油箱已满"
 	if not session.is_empty(): return "油枪使用中，等同伴归枪"
-	var prompt="按住 %s 加油"%Caps.label("R") if can_fill(rides,p,v) else "靠近并看向油箱加油"
+	var prompt="按住 %s 加油"%Caps.label("R") if can_fill(rides,p,v) else "对准右后侧加油口" if v.car else "靠近并看向油箱加油"
 	return prompt+"   ·   "+Power.reading(amount,true)+("   [ E ] 驾驶" if amount>0. else "")
 
 func input(rides,p,event: InputEvent) -> bool:
