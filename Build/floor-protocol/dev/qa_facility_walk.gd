@@ -275,7 +275,7 @@ func train(route: String="maintenance"):
 		if not await move_to(Vector2(-.55,52.8)) or not await move_to(Vector2(-4.45,52.8)): return
 		if not await scan("metro_skip"): return
 		if not check(m.stage=="arriving","called the next train"): return
-	if not check(not game.subway.unsafe_train() and m.rejected>0,"selected by punched observations"): return
+	if not check(not game.subway.unsafe_train() and m.inspected.size()==3 and m.rejected==m.cycle-1 and m.cycle<=3,"selected by punched observations, including a genuine first service"): return
 	var nurse={}
 	for actor in m.actors:
 		var key="person_n"+str(actor.id)

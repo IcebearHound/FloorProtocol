@@ -14,7 +14,35 @@ func hold_for(seconds: float):
 	await key_event(KEY_E,false)
 	await floor_test.wait(.12)
 
+func paper_trials() -> bool:
+	var railcar=preload("res://scripts/subway.gd")
+	var rng=RandomNumberGenerator.new()
+	var first=[false,false]
+	var levels={}
+	for draw in 128:
+		rng.seed=3117+draw
+		var board={"cycle":0}
+		var streak=0
+		for i in 12:
+			board.cycle+=1
+			var lights=railcar.service(board,rng)
+			var bad=lights.red_lights or lights.window_shadow or lights.destination!="南出口"
+			streak=streak+1 if bad else 0
+			if not check(streak<3,"third consecutive unsuitable train"): return false
+			if i==0: first[int(bad)]=true
+		var reference=Pulse.pattern("S-521")
+		var real=Pulse.sample({"reference":reference},false,draw*19,{"1":{"serial":"S-210"}})
+		if not check(real.size()==6 and real!=Pulse.pattern("S-210"),"six-tooth nurse print, no live wristband"): return false
+		var legible=0
+		for i in 6:
+			if i>0 and not check(real[i]-real[i-1]>=8,"waveforms never overlap"): return false
+			if absi(real[i]-reference[i])>=4: legible+=1
+		if not check(legible>=2,"legible under tracing paper"): return false
+		levels[str(real)]=true
+	return check(first.has(false)==false and levels.size()>24,"no fixed first service or fixed real trace")
+
 func drill():
+	if not paper_trials(): return
 	p=game.local_player
 	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
 	var s=game.subway
@@ -72,7 +100,7 @@ func drill():
 		await key_event(KEY_E,false)
 		await floor_test.wait(.22)
 		print("PULSE ",a.id," read=",a.sample," key=",p.hold_key," progress=",p.hold_progress," target=",p.task_target)
-		if not check(not a.sample.is_empty() and m.escort==-1,"full sample is evidence, never auto-approval"): return
+		if not check(a.sample.size()==m.reference.size() and m.escort==-1,"full sample is evidence, never auto-approval"): return
 		if a.sample==m.reference: echo=a.id
 		else: real=a.id
 		await floor_test.shot("trace"+str(a.id))

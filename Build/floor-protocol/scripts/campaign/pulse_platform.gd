@@ -46,8 +46,23 @@ static func pattern(band: String) -> Array:
 static func target(m: Dictionary,state: Dictionary={}) -> String:
 	return m.get("reference_serial",state.get("replacement",{}).get("serial","重号"))
 
-static func sample(m: Dictionary,copy: bool) -> Array:
-	return m.reference.duplicate() if copy else [14,36,58,80]
+# Both strips are printed on the same six-tooth drum. A different patient
+# must disagree by at least 11 px at two peaks even on the small foil.
+# Sample only on the host, once. Stored prints (including old four-beat
+# tickets) are never regenerated when changing trains or loading the save.
+static func sample(m: Dictionary,copy: bool,start: int=0,worn: Dictionary={}) -> Array:
+	if copy: return m.reference.duplicate()
+	for step in Replacement.COUNT:
+		var n=Replacement.FIRST+posmod(start+step*73,Replacement.COUNT)
+		var serial_no="S-"+str(n)
+		if worn.values().any(func(band): return band.get("serial")==serial_no): continue
+		var trace=pattern(serial_no)
+		if m.reference.size()!=trace.size(): return trace
+		var clear=0
+		for i in trace.size():
+			if absi(int(m.reference[i])-trace[i])>=4: clear+=1
+		if clear>=2: return trace
+	return []
 
 static func personal(state: Dictionary,peer: int) -> Dictionary:
 	var m=state.metro
@@ -117,7 +132,8 @@ static func take(s,p,a,dt: float):
 	p.hold_progress=0.
 	# The sample is shared. The person holding the reader may be anyone,
 	# including a late arrival after the original patient disconnected.
-	a.sample=sample(m,s.truth[a.id])
+	var first=s.game.rng.randi_range(0,Replacement.COUNT-1)
+	a.sample=sample(m,s.truth[a.id],first,s.game.state.get("wristbands",{}))
 	s.game.task_complete("采集脉搏样本",p.peer_id)
 	s.game.broadcast_sound("recorder_arm",a.pos+Vector3.UP*1.26)
 	var count=m.actors.filter(func(other): return not other.sample.is_empty()).size()

@@ -79,6 +79,7 @@ static func train(h,at: Vector2,c: Color):
 
 const Foil=preload("res://scripts/campaign/ticket_foil.gd")
 const TICKET=preload("res://assets/second_name/overprint.png")
+const SLIP=preload("res://assets/pulse_foil/strip.png")
 const Sea=Color("163d83")
 const Cinnabar=Color("ab3423")
 const Perf=Color("27241b8f")
@@ -317,34 +318,36 @@ static func trace(h,s,m,a,p):
 	var selected=m.escort==a.id
 	var read=not a.sample.is_empty()
 	var press=p.hold_key==Pulse.key(a.id) and p.hold_progress>0.
-	var ink=Mint if selected else Sun
 	var x=456
 	# The response sits directly below the recorded signature.
-	h.canvas.draw_style_box(glass(),Rect2(x,557,528,192))
-	h.text(Vector2(x+20,589),"林护士   /   "+Pulse.SEATS[a.id],22,Milk)
-	h.text(Vector2(x+394,587),"同行票已交" if selected else "腕带   102",17,ink)
+	# A paper pulled from the reader, not another floating dialogue window.
+	var sheet_rect=Rect2(x-53,530,634,228)
+	h.canvas.draw_texture_rect(SLIP,Rect2(sheet_rect.position+Vector2(5,9),sheet_rect.size),false,Color("0205148a"))
+	h.canvas.draw_texture_rect(SLIP,sheet_rect,false)
+	h.text(Vector2(x+20,589),"林护士   /   "+Pulse.SEATS[a.id],22,Ink)
+	h.text(Vector2(x+394,587),"同行票已交" if selected else "腕带   102",17,Stamp if selected else Ink)
 	if not signed_in:
-		center(h,Vector2(720,655),"先到电梯旁登记脉搏",20,Milk)
+		center(h,Vector2(720,655),"先到电梯旁登记脉搏",20,Ink)
 	else:
 		for j in 21:
-			h.rect(Rect2(x+116+19*j,605,1,92),Color("294777"))
+			h.rect(Rect2(x+116+19*j,605,1,92),Color("3d528d35"))
 		for row in 2:
 			var y=630+48*row
-			var c=Mint if row==0 else Sun
+			var c=Cinnabar if row==0 else Sea
 			h.text(Vector2(x+21,y+6),Pulse.target(m,s.game.state) if row==0 else "腕带 "+Pulse.SEATS[a.id],18,c)
 			var start=Vector2(x+116,y)
 			if row==0 or read:
 				samples(h,start,380,m.reference if row==0 else a.sample,c,20)
 			else:
-				h.line(start,start+Vector2.RIGHT*380,Dim)
+				h.line(start,start+Vector2.RIGHT*380,Rule)
 				if press:
 					var tip=start+Vector2.RIGHT*380*clampf(p.hold_progress/Pulse.SAMPLE,0.,1.)
 					h.line(start,tip,c,3.)
 					h.rect(Rect2(tip-Vector2(1,25),Vector2(2,41)),c)
 					for r in [15,9,4]: h.canvas.draw_circle(tip,r,Color(c,.1 if r>5 else 1.))
 		var pos=fmod(s.game.state.elapsed,3.)/3.
-		h.rect(Rect2(x+116+pos*380,605,2,92),Color("b5d9ff89"))
-		center(h,Vector2(720,733),WHY,18,Milk)
+		h.rect(Rect2(x+116+pos*380,605,2,92),Color("173f8565"))
+		center(h,Vector2(720,730),WHY,18,Ink)
 	var key=Pulse.key(a.id)
 	if not signed_in or selected: return
 	if not s.game._near(p,key,Pulse.RANGE):
@@ -397,13 +400,15 @@ static func strip(h,s,m,p):
 	if arrival:
 		h.rect(Rect2(42,152,382*clampf((s.game.state.elapsed-m.at)/7.,0,1),2),Sun)
 		if m.cycle==1:
-			h.canvas.draw_style_box(glass(),Rect2(458,659,524,76))
+			# The remembered voice floats over the actual platform.
+			var shadow=Color("090a20")
 			# The first train brought us to the shelter. This ticket is the
 			# return favour, not another invitation to board the same train.
 			var helped=s.game.campaign.public.get("five_day",{}).get("items",{}).get("medical_card",false)
 			var memory="她去隔离区查那两张伤情卡。这次，换我们接她。" if helped else "「我只有一个人。别信另一张脸。」"
-			center(h,Vector2(720,688),memory,20,Milk)
-			center(h,Vector2(720,718),"102   /   林护士",16,Mint)
+			for line in [[memory,688,20,Milk],["102   /   林护士",718,16,Mint]]:
+				h.canvas.draw_string_outline(h.font,Vector2(418,line[1]),line[0],HORIZONTAL_ALIGNMENT_CENTER,604,line[2],5,shadow)
+				center(h,Vector2(720,line[1]),line[0],line[2],line[3])
 
 static func cancelled(h,m):
 	var a=m.actors[m.escort]
@@ -430,7 +435,11 @@ static func cancelled(h,m):
 			icon(h,i,at,ink)
 			center(h,at+Vector2(0,46),word,19,ink)
 	for j in 44: h.rect(Rect2(805+j*10,479,6,1),Rule)
-	h.text(Vector2(814,531),"两个人，只有一个心跳。" if echo else "票面不符，到调度台换车。",20,Ink)
+	if echo and Pass.mismatch(m):
+		h.text(Vector2(814,513),"两个人，只有一个心跳。",19,Ink)
+		h.text(Vector2(814,541),"车票也不符："+Pass.observed(m,Pass.discrepancy(m))+"。",18,Stamp)
+	else:
+		h.text(Vector2(814,531),"两个人，只有一个心跳。" if echo else "票面不符，到调度台换车。",20,Ink)
 	h.rect(Rect2(1134,493,105,59),Color.TRANSPARENT,Stamp)
 	h.rect(Rect2(1138,497,97,51),Color.TRANSPARENT,Stamp)
 	center(h,Vector2(1186,531),"作 废",23,Stamp)

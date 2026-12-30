@@ -135,14 +135,20 @@ func ticket_input(event: InputEvent) -> bool:
 		return true
 	return game.hud.rules_visible and not event.is_action_pressed("fullscreen")
 
+# Cap the streak rather than reserving a particular train number. Even
+# declining a good train never starts an unbounded run of false departures.
+static func service(m: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
+	var streak=int(m.get("unfit_run",mini(int(m.get("cycle",1))-1,2)))
+	var bad=streak<2 and rng.randf()<.58
+	m.unfit_run=streak+1 if bad else 0
+	var anomaly=rng.randi_range(0,2) if bad else -1
+	return {"destination":"回收站" if anomaly==0 else "南出口","red_lights":anomaly==1,"window_shadow":anomaly==2}
+
 func next_train():
 	var m=game.state.metro
 	m.cycle+=1; m.stage="arriving"; m.at=game.state.elapsed; m.inspected={}
 	pulse.gaze.clear()
-	# There is always a safe service by the third train, so bad RNG cannot end a run.
-	var bad=m.cycle==1 or (m.cycle==2 and game.rng.randf()<.55)
-	var anomaly=game.rng.randi_range(0,2) if bad else -1
-	m.facts={"destination":"回收站" if anomaly==0 else "南出口","red_lights":anomaly==1,"window_shadow":anomaly==2}
+	m.facts=service(m,game.rng)
 	travel=0; client_travel=0
 
 func unsafe_train() -> bool:
@@ -222,6 +228,7 @@ func request_depart(p):
 			m.finale="companion"
 			var subject=preload("res://scripts/campaign/replacement.gd").label(game.state)
 			m.result_reason=subject+" 的脉搏漏了一拍。她也漏了。"
+			if unsafe_train(): m.result_reason+="　"+Pass.brief(m,"metro_depart")[1]
 		else: m.result_reason="列车过了南站，没有停。"
 	else:
 		m.stage="departing"
