@@ -1,4 +1,6 @@
 extends "res://scripts/floor_qa.gd"
+const TerminalFace=preload("res://scripts/campaign/terminal_display.gd")
+const Caps=preload("res://scripts/pad_caps.gd")
 
 func find_approach(key: String) -> bool:
 	var at=game.world.targets[key].position
@@ -68,25 +70,36 @@ func _ready():
 	var ally=game.players[77]; ally.set_physics_process(false)
 	check(find_approach("rescue"),"rescue_panel_accessible")
 	var reader=game.world.terminals.rescue
+	var was_active=Caps.active; var was_cursor=Caps.cursor
+	Caps.cursor=false; Caps.active=false; reader.sync(game)
+	check(reader.plate==TerminalFace.Plate.KEY and reader.keycap.visible and reader.keycap.text=="E","identity_ready_has_keyboard_cap")
+	Caps.active=true; reader.sync(game)
+	check(reader.keycap.text=="RT" and reader.action.text=="查验本人身份","identity_key_switch_does_not_rewrite_caption")
+	Caps.active=was_active; Caps.cursor=was_cursor; reader.sync(game)
 	var initial_exposure=p.exposure
 	var releases=game.state.rescues
 	p.exposure=76. # Above passive recovery; an empty hold cannot heal.
 	reader.inquire(game)
 	check(reader.engaged and reader.status.text=="核验中","empty_station_reads_local_identity")
+	check(reader.plate==TerminalFace.Plate.SCAN and not reader.keycap.visible,"identity_scan_hides_input")
 	held("rescue",.85); reader.sync(game)
 	check(reader.detail.text=="个人暴露度" and reader.status.text=="76%" and reader.action.text.begins_with(game.ROLES[p.role]),"identity_uses_real_role_and_exposure")
+	check(reader.plate==TerminalFace.Plate.BADGE and reader.face.get_shader_parameter("strip_map")==TerminalFace.Readings,"identity_badge_uses_receipt_art")
 	held("rescue",3.65)
 	check(p.exposure==76. and game.state.rescues==releases and p.hold_progress==0.,"empty_station_does_not_bank_a_release")
 	p.exposure=initial_exposure
 	game.capture_player(ally)
 	held("rescue",.65); reader.sync(game)
 	check(ally.captured and reader.engaged and is_equal_approx(reader.progress,p.hold_progress/game.expedition.rescue_time(p)),"occupied_station_tracks_hold")
+	check(reader.plate==TerminalFace.Plate.DOWN and reader.keycap.visible and reader.face.get_shader_parameter("strip_map")==TerminalFace.Actions,"release_pressed_art_tracks_real_hold")
 	game._accept_input(p.peer_id,{"hold":false,"target":"","pitch":p.pitch})
 	game._tick_players(.05); reader.sync(game)
 	check(ally.captured and reader.progress==0.,"interrupted_scan_returns_to_ready")
+	check(reader.plate==TerminalFace.Plate.KEY and reader.keycap.visible,"interrupted_release_restores_key")
 	held("rescue",4.5)
 	reader.sync(game)
 	check(reader.status.text=="已解封" and game.state.rescues==releases+1,"one_release_receipt")
+	check(reader.plate==TerminalFace.Plate.DONE and not reader.keycap.visible,"release_receipt_is_not_a_second_action")
 	check(not ally.captured,"actual_hold_rescues_teammate",p.hold_progress)
 	# Capturing a player with a container open must not strand the bag lock.
 	p.inventory.bag_open=true; game.capture_player(p); game.release_player(p)

@@ -3,6 +3,7 @@ extends RefCounted
 ## balance jobs compare pair sums, never the three hidden dial positions.
 const Ninth=preload("res://scripts/campaign/ninth_shift.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
+const Controls=preload("res://scripts/field_controls.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const INK=Color("f2e8d9")
 const GOLD=Color("ffbf83")
@@ -169,7 +170,7 @@ static func draw(h,key: String):
 
 static func cooldown(h,left: float,span: float):
 	if left<=0: return
-	h.line(Vector2(568,517),Vector2(568+304*clampf(left/span,0.,1.),517),GOLD,2.)
+	h.line(Vector2(585,521),Vector2(585+270*clampf(left/span,0.,1.),521),GOLD,2.)
 
 # The receiver opens on its auxiliary bank. The next bank contains
 # the physical 1–3 keys used by both the sequencer and the dials.
@@ -181,27 +182,25 @@ static func panel_hint(left: float,rotary=false,aligned=false) -> String:
 	return "View → RB　选数字按 A　RT 提交" if Pad.active else "1 / 2 / 3  调旋钮      E  提交"
 
 static func sequence(h,digits: Array,step: int,left: float):
-	h.rect(Rect2(568,517,304,88),CASE)
+	h.canvas.draw_style_box(Controls.panel(),Rect2(564,514,312,94))
 	for i in 3:
 		var at=Vector2(644+i*76,545)
 		var live=i==step and left<=0
 		var color=MINT if i<step else GOLD if live else DIM
-		h.rect(Rect2(at-Vector2(21,17),Vector2(42,36)),color if live else Color.TRANSPARENT,color)
-		centered(h,at+Vector2(0,8),str(digits[i]),22,CASE if live else color)
+		Controls.key(h.canvas,at,46.,live or i<step,color)
+		centered(h,at+Vector2(0,8),str(digits[i]),22,CASE if live or i<step else color)
 		if i<2: h.line(at+Vector2(27,0),at+Vector2(49,0),color,1.5)
 	centered(h,Vector2(720,591),panel_hint(left),16,DIM if left>0 else INK)
 	cooldown(h,left,1.)
 
 static func balance(h,job: Dictionary,left: float):
-	h.rect(Rect2(568,517,304,173),CASE)
+	h.canvas.draw_style_box(Controls.panel(),Rect2(564,514,312,179))
 	var aligned=true
 	for i in 3:
 		var at=Vector2(625+i*95,562)
-		var needle=Vector2.UP.rotated(job.values[i]*PI*.5)
-		h.canvas.draw_arc(at,24,0,TAU,36,Color("546663"),2.,true)
-		for q in 4: h.canvas.draw_circle(at+Vector2.UP.rotated(q*PI*.5)*24.,2.,GOLD if q==job.values[i] else DIM)
-		h.line(at+needle*15,at+needle*23,GOLD,3.)
-		centered(h,at+Vector2(0,7),str(job.values[i]),20,INK)
+		Controls.rotary(h.canvas,at,job.values[i])
+		for q in 4: h.canvas.draw_circle(at+Vector2.UP.rotated(q*PI*.5)*29.,2.5,GOLD if q==job.values[i] else DIM)
+		centered(h,at+Vector2(0,7),str(job.values[i]),18,INK)
 		centered(h,at+Vector2(0,50),"%d  %s"%[i+1,"ABC"[i]],17,GOLD)
 		var j=(i+1)%3
 		var value=job.values[i]+job.values[j]

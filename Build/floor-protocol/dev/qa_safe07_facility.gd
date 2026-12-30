@@ -42,6 +42,7 @@ func run():
 		var unit=game.world.targets[key].area.get_node("Terminal")
 		unit.sync(game)
 		check(unit==game.world.terminals[key] and unit.get_node("Glass").is_visible_in_tree() and unit.status.text=="断电" and unit.face.get_shader_parameter("fill")==0.,"inset service panel shows its own power interlock "+key)
+		check(unit.plate==preload("res://scripts/campaign/terminal_display.gd").Plate.LOCK and not unit.keycap.visible,"power interlock displays a lock instead of a key "+key)
 	for part in game.world.get_node("Floor07/Areas/ward/Props").get_children():
 		if part.get_meta("asset_key","")=="haunted/curtain":
 			check(not part.visible or not is_equal_approx(part.position.x,28.8),"no old drape across a visible ward opening "+str(part.name))

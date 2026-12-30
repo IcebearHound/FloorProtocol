@@ -82,7 +82,18 @@ func run():
 	# old generic 3-second assumption for subway checks and engineer valves.
 	game.state.facility_done={}; game.state.power_done=true; p.hold_key="facility_office"; p.hold_progress=2.5; p.task_hold=true; p.task_target="facility_office"
 	data=Feedback.facility(game,"facility_office"); check(data.seconds==5 and is_equal_approx(data.progress,.5),"facility work reads the catalog duration")
-	game.state.power_done=false; check(Feedback.facility(game,"facility_office").status=="blocked","locked facility shows its prerequisite"); game.state.power_done=true
+	game.state.power_done=false
+	var locked=Feedback.facility(game,"facility_office")
+	check(locked.status=="blocked","locked facility shows its prerequisite")
+	indicator.reset(); indicator.present(locked)
+	check(not indicator.key_label.visible and indicator.dial.accessibility_name==locked.status_text,"locked plate replaces the input with its prerequisite")
+	game.state.power_done=true
+	indicator.present(Feedback.hold("facility_office","提取通信授权",5,2.5,true,"facility"))
+	var legend=preload("res://scripts/pad_caps.gd").label("E")
+	check(indicator.key_label.text==legend and (indicator.key_label.visible or indicator.dial.accessibility_name==legend),"hold restores the control after a lock")
+	indicator.present({},"complete")
+	check(not indicator.key_label.visible and indicator.dial.accessibility_name=="已完成","confirmed work does not offer a second hold")
+	indicator.reset()
 	game.state.overheat=false
 	check(Feedback.facility(game,"valve").is_empty(),"normal cooling does not offer a repair")
 	game.state.overheat=true

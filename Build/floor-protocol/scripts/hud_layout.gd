@@ -55,7 +55,7 @@ static func draw(h):
 		elif g.field_devices.inspecting(): g.field_devices.cabinet.inspection.cue(h)
 		else:
 			var center=Vector2(720,809)
-			h.canvas.draw_circle(center,28.,Color("090e11e6"))
+			preload("res://scripts/field_controls.gd").lens(h.canvas,center,23.,AMBER)
 			h.canvas.draw_arc(center,23.,-PI/2,-PI/2+TAU*clampf(p.hold_progress/2.,0.,1.),48,AMBER,3.,true)
 			if not Pad.draw(h.canvas,Rect2(center-Vector2(15,13),Vector2(30,26)),"E",PAPER):
 				h.canvas.draw_string(h.font,center+Vector2(-20,7),"E",HORIZONTAL_ALIGNMENT_CENTER,40,20,PAPER)

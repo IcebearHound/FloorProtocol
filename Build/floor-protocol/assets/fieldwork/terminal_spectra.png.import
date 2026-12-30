@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cera5whd6kub3"
-path="res://.godot/imported/terminal_marks.svg-a27be689588c57138b65aa41331f041b.ctex"
+uid="uid://b8cr01wibycdp"
+path="res://.godot/imported/terminal_spectra.png-5df96da7f62aa93fd025a14d4515c01f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/fieldwork/terminal_marks.svg"
-dest_files=["res://.godot/imported/terminal_marks.svg-a27be689588c57138b65aa41331f041b.ctex"]
+source_file="res://assets/fieldwork/terminal_spectra.png"
+dest_files=["res://.godot/imported/terminal_spectra.png-5df96da7f62aa93fd025a14d4515c01f.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=0
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

@@ -437,6 +437,8 @@ assets/turnback/platform-drop.wav 为使用 OpenAI Sound 生成并剪辑的站�
 
 SAFE-07 值守电话的机身、听筒、滑梭及按键由本项目建模。assets/ward_castings/oxblood.png 为使用 OpenAI ImageGen 生成的深红胶木纹理。
 
+SAFE-07 嵌墙屏的走廊底图、十二种设备图标、操作和回执图集，以及检修面板、键帽、旋钮与状态灯（`assets/fieldwork/terminal_{fascia,spectra,actions,readings,housing,controls,lamps}.png`）由本项目使用 OpenAI ImageGen 原创生成。设备名称、键位、工牌、读数与进度由游戏实时排印。
+
 护士站内线由本项目建模。assets/visiting_hours/ivory.png（象牙色机壳）、glass.png 和 eye.png（探视海报的两幅印样）均为 OpenAI ImageGen 生成的原创美术，玻璃中的倒影随游戏内线索变化。
 
 住宅厨房的门框、嵌板、五金件为本项目建模。assets/scullery/lacquer.png（漆木）、gabbro.png（磨面石）与 swallow.png（双燕瓷砖）是 OpenAI ImageGen 生成的原创材质。

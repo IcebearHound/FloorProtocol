@@ -4,6 +4,7 @@ extends RefCounted
 const Ink=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const Icons=preload("res://scripts/action_ui.gd")
+const Controls=preload("res://scripts/field_controls.gd")
 const TOP=690.
 const HEIGHT=34.
 const EDGE=10.
@@ -15,8 +16,6 @@ const SECOND=Color("dededb")
 const ITEM=Color("83e4d1")
 const COUNT=Color("ffcf78")
 static var plate: StyleBoxFlat
-static var hot: StyleBoxFlat
-static var cold: StyleBoxFlat
 
 # Keep names and counts separate at the source. A tape ID, B-07 or a
 # teammate's display name must never be mistaken for a stack size.
@@ -67,7 +66,7 @@ static func cap(surface: CanvasItem,at: Vector2,key: String,primary: bool):
 		surface.draw_line(at+Vector2(17,23),at+Vector2(21,11),Color(SECOND,.48),1.2,true)
 		at.x+=25.
 	var box=Rect2(at+Vector2(0,6),Vector2(21,22))
-	surface.draw_style_box(hot if primary else cold,box)
+	Controls.key(surface,box.get_center(),26.,primary,LIGHT)
 	# Leave room for the tail of Oswald's Q inside the key edge.
 	Pad.mark(surface,box.get_center()-Vector2(0,1.5),20.,key,Ink.BASE if primary else SECOND)
 
@@ -93,8 +92,6 @@ static func draw_row(surface: CanvasItem,parts: Array,area: Rect2,progress=-1.,i
 	if not plate:
 		plate=skin(Color("0b1015e6"),6,Color("f4ebd820"))
 		plate.shadow_size=4; plate.shadow_color=Color("03060855"); plate.shadow_offset=Vector2(0,1)
-		hot=skin(LIGHT,3)
-		cold=skin(Color("ffffff08"),3,Color("e4e2da85"))
 	surface.draw_style_box(plate,area)
 	var at=area.position+Vector2(EDGE,0)
 	var primary=true

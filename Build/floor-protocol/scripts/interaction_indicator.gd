@@ -3,6 +3,7 @@ extends PanelContainer
 const Chrome=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const Ribbon=preload("res://scripts/field_ribbon.gd")
+const Controls=preload("res://scripts/field_controls.gd")
 const PAPER=Color("f1ede6")
 const MUTED=Color("b7b2ad")
 const AMBER=Color("e3c6a6")
@@ -110,13 +111,20 @@ func draw_supply():
 	var progress=float(current.progress) if current.status in ["active","paused"] else -1.
 	Ribbon.draw_row(self,supply_parts,Rect2(Vector2.ZERO,size),progress)
 
+func receipt(data: Dictionary) -> bool:
+	return data.get("source","")=="facility" and data.get("status","") in ["blocked","complete"]
+
 func draw_progress():
 	if current.is_empty(): return
 	var center=dial.size*.5
 	var value=clampf(float(current.get("progress",0)),0,1)
 	var color=key_label.get_theme_color("font_color")
 	var radius=22 if card_layout in COMPACT else 32
-	dial.draw_circle(center,radius,Color("0d1012"),true,-1,true)
+	if receipt(current):
+		Controls.lamp(dial,center,radius,current.status=="complete")
+		return
+	if current.get("source","")=="facility": Controls.lens(dial,center,radius,color)
+	else: dial.draw_circle(center,radius,Color("0d1012"),true,-1,true)
 	dial.draw_arc(center,radius,-PI*.5,PI*1.5,96,Color(color,.28),3,true)
 	if value>0 and (amount_label.visible or card_layout in COMPACT or current.get("source","")=="facility"):
 		dial.draw_arc(center,radius,-PI*.5,-PI*.5+TAU*value,96,color,4,true)
@@ -190,6 +198,8 @@ func layout_card(data: Dictionary):
 	packing_cue.visible=packing
 	var supply=data.get("source","")=="facility" and str(data.get("id","")).begins_with("supply_")
 	inset.visible=not (escape or wrap or crossing or packing or supply)
+	if not inset.visible and card_layout=="instrument":
+		add_theme_stylebox_override("panel",shell)
 	# A special cue can also be a hold (e.g. helping a trapped partner).
 	if not inset.visible: grow_vertical=GROW_DIRECTION_END
 	shell.shadow_size=0 if not inset.visible else 6
@@ -248,6 +258,8 @@ func layout_card(data: Dictionary):
 	if data.get("event","")=="D2-03" and data.get("id","")=="charge" and data.get("status","") in ["idle","active","paused","pending","complete"]:
 		layout="outlet"
 	if layout!=card_layout:
+		if layout=="instrument" or card_layout=="instrument":
+			add_theme_stylebox_override("panel",Controls.panel() if layout=="instrument" else shell)
 		card_layout=layout
 		title_label.visible=layout!="outlet"
 		status_label.get_parent().alignment=BoxContainer.ALIGNMENT_CENTER if layout=="outlet" else BoxContainer.ALIGNMENT_BEGIN
@@ -304,13 +316,16 @@ func render(data: Dictionary):
 	var color=RED if status in ["wrong","blocked","failed","retry"] else GREEN if status in ["complete","secured"] else AMBER
 	var key=str(data.get("key","E"))
 	key_label.text=Pad.label(key); key_label.add_theme_color_override("font_color",color)
-	key_label.visible=Pad.token(key).is_empty()
+	key_label.visible=not receipt(data) and Pad.token(key).is_empty()
 	dial.accessibility_name=key_label.text if not key_label.visible else ""
 	key_label.add_theme_font_size_override("font_size",17 if key_label.text.length()>3 else 25)
 	dial.queue_redraw()
 	title_label.text=str(data.get("title","持续交互"))
 	var names={"idle":"按住","active":"按住不放","paused":"按住继续","waiting":"同伴正在操作","wrong":"方向反了","blocked":"暂时无法操作","complete":"✓ 已完成","failed":"操作失败"}
 	status_label.text=str(data.get("status_text",names.get(status,"持续操作"))) if status not in ["complete","failed"] else names[status]
+	if receipt(data):
+		if status=="complete": status_label.text="已完成"
+		dial.accessibility_name=status_label.text
 	status_label.add_theme_color_override("font_color",color)
 	var progress=clampf(float(data.get("progress",0)),0,1)
 	var seconds=float(data.get("seconds",0))
