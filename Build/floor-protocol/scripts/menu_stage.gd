@@ -51,7 +51,7 @@ var exit_flicker=preload("res://scripts/menu_exit_flicker.gd").new()
 var exit_state={}
 var horror_audio: Node3D
 var object_labels=preload("res://scripts/menu_object_labels.gd").new()
-const PRIMARY=["new","continue","network","identity","modes","achievements","settings","exit"]
+const PRIMARY=["new","network","identity","modes","achievements","settings","exit"]
 var base_camera=Vector3(.405,2.103,4.92)
 var focus=Vector3(-.123,1.378,-1.1)
 # Keep the tool/editor entry and the live menu in precisely the same order.
@@ -213,9 +213,6 @@ func choose(key: String,hud):
 	if key=="achievements":
 		hud.open_modal(key)
 		return
-	if key=="continue" and is_instance_valid(buttons.get(key)) and buttons[key].disabled:
-		feedback="还没有可读取的调查进度。"; feedback_until=time+2.
-		return
 	if key in ["glass","door"]:
 		_knock(passage if key=="glass" else door,Vector2(.5,.48))
 		return
@@ -258,8 +255,7 @@ func choose(key: String,hud):
 			transition_busy=false
 			props.highlight(""); Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 			match key:
-				"new","chair": hud.request_new_campaign(func(): game.campaign_loading.begin())
-				"continue": hud.request_resume_campaign()
+				"new","continue","chair": hud.request_campaign()
 				"settings": hud.open_modal("settings")
 				_: dialog(key,hud)
 			return

@@ -8,7 +8,8 @@ func run():
 	await create_timer(.4).timeout
 	check(stage.camera.position.distance_to(camera_before)>.0001,"idle camera motion is active")
 	check(stage.scene.get_node("RoomDust").emitting,"foreground particles animate")
-	check(stage.buttons.new.get_node(stage.buttons.new.focus_neighbor_bottom)==(stage.buttons.network if stage.buttons.continue.disabled else stage.buttons.continue),"keyboard navigation follows menu order")
+	check(stage.navigation.panel.choices.get_child_count()==7 and not stage.navigation.panel.choices.has_node("Menu_continue"),"one campaign entry on the rail")
+	check(stage.buttons.new.get_node(stage.buttons.new.focus_neighbor_bottom)==stage.buttons.network,"keyboard navigation goes straight from Start to Network")
 	if is_instance_valid(game.sound.music_a):
 		check(game.sound.music_mode=="menu" and game.sound.music_a.playing,"menu BGM starts automatically")
 		check(game.sound.music_a.stream==game.sound.music_streams.register and game.sound.music_a.stream.loop,"menu BGM loops")

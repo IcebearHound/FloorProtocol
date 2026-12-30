@@ -118,10 +118,7 @@ func arrange(stage,delta: float=1./60.):
 				target=hit_anchor
 			elif not limits.grow(-9.).has_point(target):
 				button.hide(); continue
-		var hint=item.hint
-		if key=="continue":
-			hint="尚无存档" if button.disabled else "继续调查  "+stage.buttons[key].text.get_slice("    /    ",1)
-		button.prepare(ratio,(not wide and key!="tape") or key in MARKERS,hint,not wide and key=="tape")
+		button.prepare(ratio,(not wide and key!="tape") or key in MARKERS,item.hint,not wide and key=="tape")
 		var pin=target.clamp(limits.position+Vector2.ONE*16,limits.end-Vector2.ONE*16)
 		if button.marker and wide:
 			var old=marker_centers.get(key,pin)

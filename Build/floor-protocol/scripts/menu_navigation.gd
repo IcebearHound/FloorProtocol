@@ -90,7 +90,7 @@ func _room_keyboard(event: InputEvent) -> bool:
 		return true
 	else:
 		# Measure from the drawn controls, not scene order. Suppress very
-		# oblique jumps, including to the disabled resume shortcut.
+		# oblique jumps between labels.
 		var score=INF
 		var origin=current.get_global_rect().get_center()
 		for other in labels.values():

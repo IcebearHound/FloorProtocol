@@ -12,7 +12,7 @@ var movement: Tween
 
 func _init():
 	face.base_font=Visual.DISPLAY; face.spacing_glyph=4
-	custom_minimum_size=Vector2(0,55)
+	custom_minimum_size=Vector2(0,63)
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	set_meta("ui_audio_bound",true)
 	add_theme_font_override("font",face)

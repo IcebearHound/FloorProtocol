@@ -4,7 +4,7 @@ extends Node
 const LAYER=1 << 19
 const SPECS=[
 	["new","residential_paper_stack","值班簿","开始调查"],
-	["continue","Baked_Node3D_7","封存档案","继续上次调查"],
+	["continue","Baked_Node3D_7","封存档案","开始调查"],
 	["network","residential_desk_phone_with_cable","值班电话","联机值守"],
 	["identity","IdentityFrame","身份档案","身份与外观"],
 	["modes","TimetableBacking","值班安排表","特别值班"],

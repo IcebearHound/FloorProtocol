@@ -1,7 +1,7 @@
 extends RefCounted
 const Visual=preload("res://scripts/registry_skin.gd")
 const Archive=preload("res://scripts/shift_archive.gd")
-const LABELS={"new":"开始调查","continue":"继续调查","network":"联机值守","identity":"身份与外观","modes":"特别值班","achievements":"夜班成就","settings":"游戏设置","exit":"退出游戏"}
+const LABELS={"new":"开始调查","network":"联机值守","identity":"身份与外观","modes":"特别值班","achievements":"夜班成就","settings":"游戏设置","exit":"退出游戏"}
 
 const SurfaceButton=preload("res://scripts/menu_object_tag.gd")
 const DESCRIPTIONS={
@@ -60,26 +60,20 @@ static func present(stage,hud):
 	stage.entry_tween.tween_property(content,"modulate:a",1.0,.42).set_trans(Tween.TRANS_SINE)
 
 static func sync_resume(stage):
-	if not is_instance_valid(stage.buttons.get("continue")): return
-	# Both physical and keyboard entries share the reader's backup recovery.
+	var start=stage.buttons.get("new")
+	if not is_instance_valid(start): return
 	var files=Archive.scan(stage.game)
 	var latest=Archive.latest(files,stage.game.campaign.model.save_path)
-	var can_resume=not latest.is_empty()
-	stage.navigation.focus_key="continue" if can_resume else "new"
-	stage.buttons.new.prefer(not can_resume)
-	var resume=stage.buttons["continue"]
-	resume.prefer(can_resume); resume.text=LABELS["continue"]
-	for b in [resume,stage.room_buttons["continue"]]:
-		b.disabled=not can_resume
-		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if can_resume else Control.CURSOR_ARROW
-	if can_resume:
-		var many=files.filter(func(r):return r.ready).size()>1
-		var token="选卷" if many else "备份" if latest.backup else latest.chapter
-		resume.text+="    /    "+token
-		resume.description="最近 · "+latest.beat if many else latest.beat
-	else:
-		resume.description="还没有可读取的调查进度"
-	var keys=stage.PRIMARY.filter(func(k): return not stage.buttons[k].disabled)
+	stage.navigation.focus_key="new"
+	start.prefer(true)
+	start.text=LABELS.new
+	start.description=DESCRIPTIONS.new
+	if not latest.is_empty():
+		start.text+="    /    "+("备份" if latest.backup else latest.chapter)
+		start.description="最近 · %s　　选择存档，读取进度或开始新调查。"%latest.beat
+	elif files.any(func(r): return r.used):
+		start.description="存档无法读取。请选择一卷开始新调查。"
+	var keys=stage.PRIMARY
 	for i in keys.size():
 		var b=stage.buttons[keys[i]]
 		b.focus_neighbor_top=b.get_path_to(stage.buttons[keys[posmod(i-1,keys.size())]])

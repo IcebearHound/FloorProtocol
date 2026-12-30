@@ -1,12 +1,14 @@
 extends "res://dev/qa_room_arrival.gd"
 ## Uses only fresh campaign filenames in the isolated profile. --late-new
 ## chooses a blank book during the temporary street bind. --read-copy
-## asks the real Continue control to restore the backup in book 02.
+## asks Start > Read to restore the backup in book 02; --overwrite
+## starts fresh in that same isolated slot through both confirmation steps.
 const Files=preload("res://scripts/shift_archive.gd")
 const Menu=preload("res://scripts/bloodlines_menu.gd")
 var h
 var cases=[]
 var launch_count=0
+var last_read=false
 
 func tap(code: Key):
 	for down in [true,false]:
@@ -15,8 +17,9 @@ func tap(code: Key):
 		root.push_input(ev,true)
 		await frames(2)
 
-func action():
+func action(read: bool=false):
 	launch_count+=1
+	last_read=read
 
 func missing(s: String):
 	check(false,s)
@@ -48,7 +51,7 @@ func run():
 	if not reader.load_game(source): missing("genuine input save"); return
 	if cases.any(func(path):return FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")): quit(2); return
 	check(cases[0]==base and Files.paths(cases[2])==cases,"original namespace and every sidecar lead to the same three books")
-	h.request_new_campaign(action)
+	h._open_books(action,Files.Mode.CHOOSE)
 	check(launch_count==1 and h.modal.is_empty(),"no picker or extra click on first entry")
 	if not reader.save_game(): missing("seed book");return
 	var first=Files.imprint(base)
@@ -73,27 +76,36 @@ func run():
 	await click(desk.buttons.new); await create_timer(.65).timeout
 	var tray=h.modal_controls
 	if not is_instance_valid(tray) or h.modal!=h.CAMPAIGN_OVERWRITE:missing("menu opens physical files");return
-	check(tray.index==1 and tray.back.has_focus() and "启用" in tray.take.text,"empty second book suggested, cancel focused")
+	check(tray.index==0 and tray.take.has_focus() and "读取" in tray.take.text and tray.overwrite.visible,"single readable save offers both actions and defaults to Read")
 	check(tray.cards[0].record.ready and not tray.cards[2].record.ready and tray.cards[2].record.used,"damaged book isn't described as blank")
 	check(tray.cards[0].record.beat==reader.FiveDay.field_title(reader.data),"document face follows actual chapter")
 	await shot("open")
-	await click(tray.cards[0]); await create_timer(.21).timeout
-	check("覆盖" in tray.take.text and launch_count==1,"a single click cannot erase")
+	await click(tray.overwrite)
+	check(tray.confirming and tray.back.has_focus() and "确认覆盖 01" in tray.take.text and Files.imprint(base)==first,"overwrite requires confirmation and defaults to Cancel")
 	await shot("replace")
 	await tap(KEY_ESCAPE)
+	check(not tray.confirming and tray.overwrite.visible and "读取" in tray.take.text,"Escape cancels only the pending overwrite")
+	await click(tray.overwrite)
+	await click(tray.cards[2])
+	check(not tray.confirming and tray.take.disabled and tray.overwrite.visible,"changing books disarms confirmation; damaged book can only be replaced")
+	await click(tray.cards[1])
+	check(not tray.take.disabled and "启用 02" in tray.take.text and not tray.overwrite.visible,"blank volume only offers a new investigation")
+	await shot("blank")
+	await tap(KEY_ESCAPE)
 	check(h.modal.is_empty() and c.model.save_path==base and Files.imprint(base)==first,"cancel preserves path and every byte")
-	h.request_new_campaign(action); await frames()
+	h._open_books(action,Files.Mode.CHOOSE); await frames()
 	tray=h.modal_controls
+	await click(tray.cards[1])
 	var other=c.State.new(); other.begin_five_day(1704)
 	if not other.save_game(cases[1]+".bak"): missing("simulate a concurrent save"); return
 	await click(tray.take); await frames()
 	check(tray.changed and tray.take.disabled and launch_count==1,"stale blank cannot overwrite a new copy")
 	await click(tray.back)
 	Menu.sync_resume(desk)
-	await click(desk.buttons["continue"]); await create_timer(.63).timeout
+	await click(desk.buttons.new); await create_timer(.63).timeout
 	tray=h.modal_controls
-	if not is_instance_valid(tray) or not tray.resume: missing("desk Continue must offer both playable volumes");return
-	check(tray.cards[2].disabled and tray.cards[1].record.backup,"unreadable disabled; recovered volume marked")
+	if not is_instance_valid(tray) or tray.mode!=Files.Mode.CHOOSE: missing("Start offers both playable volumes");return
+	check(tray.cards[1].record.backup and tray.cards[tray.index].record==Files.latest(Files.scan(game),base),"most recent readable book suggested, including a backup")
 	await click(tray.cards[1]); await create_timer(.2).timeout
 	check("备份" in tray.take.text and "02" in tray.take.text,"real action and slot number")
 	await shot("copy")
@@ -102,19 +114,43 @@ func run():
 		await wait_ready()
 		check(c.active and c.model.data.get("seed")==1704 and c.model.save_path==cases[1] and c.public.five_day.event=="D1-01","live Continue uses a backup in a secondary book")
 		await shot("restored")
+	elif "--overwrite" in OS.get_cmdline_user_args():
+		await click(tray.overwrite)
+		await click(tray.take)
+		await wait_ready()
+		check(c.active and c.model.save_path==cases[1] and c.public.five_day.event=="D1-01","confirmed overwrite opens the first day in book 02")
+		check(other.load_game(cases[1]) and not other.loaded_backup and other.data.seed!=1704 and other.data.seed==c.model.data.seed,"book 02 now holds the new campaign rather than the old backup")
+		await shot("restarted")
 	else:
 		await tap(KEY_ESCAPE)
 		var pending=Files.imprint(cases[1])
+		h.request_resume_campaign(); await frames()
+		tray=h.modal_controls
+		check(tray.cards[2].disabled and not tray.overwrite.visible,"read-only picker cannot replace damaged books")
+		await tap(KEY_ESCAPE)
 		game.campaign_loading.select_save_path(cases[1])
 		h.request_new_campaign(action)
 		await frames()
 		tray=h.modal_controls
-		check("覆盖" in tray.take.text,"all folders occupied warns about overwrite")
+		check("覆盖" in tray.take.text and not tray.overwrite.visible,"new-only picker warns when all folders are occupied")
+		await tap(KEY_ESCAPE)
+		h._open_books(action,Files.Mode.CHOOSE); await frames()
+		tray=h.modal_controls
 		await click(tray.cards[2])
+		await click(tray.overwrite)
+		check(launch_count==1 and c.model.save_path==cases[1] and "确认覆盖 03" in tray.take.text,"requesting overwrite does not switch the active book")
 		await click(tray.take)
-		check(c.model.save_path==cases[2] and launch_count==2,"only confirmation selects the indicated book")
+		check(c.model.save_path==cases[2] and launch_count==2 and not last_read,"only confirmation starts fresh in the indicated book")
 		game.campaign_loading.select_save_path(base)
 		check(Files.imprint(cases[1])==pending and Files.imprint(base)==first,"inactive histories intact")
+		h._open_books(action,Files.Mode.CHOOSE); await frames()
+		tray=h.modal_controls
+		await click(tray.cards[1])
+		await click(tray.overwrite)
+		if not other.save_game(cases[1]): missing("simulate an edit before final confirmation"); return
+		await click(tray.take)
+		check(tray.changed and tray.take.disabled and not tray.overwrite.visible and c.model.save_path==base and launch_count==2,"a changed volume cannot be replaced")
+		await click(tray.back)
 		if "--late-new" in OS.get_cmdline_user_args():
 			var fresh="user://qa-open-book-%d.json"%Time.get_ticks_usec()
 			var vols=Files.paths(fresh)
@@ -122,9 +158,10 @@ func run():
 			var older=c.State.new(); older.begin_five_day(711)
 			if not older.save_game(fresh):missing("separate archive");return
 			var receipt=Files.imprint(fresh)
-			h.request_new_campaign(game.campaign_loading.begin)
+			h.request_campaign()
 			await frames()
 			tray=h.modal_controls
+			await click(tray.cards[1])
 			game.campaign_loading.startup(true)
 			while game.campaign_loading.preloading and game.campaign_loading.activation_model==null: await process_frame
 			check(game.campaign_loading.activation_model!=null and tray.index==1,"actual street has temporary chapter before confirmation")

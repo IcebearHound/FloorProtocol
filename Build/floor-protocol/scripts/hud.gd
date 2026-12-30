@@ -234,25 +234,29 @@ func close_modal(capture_mouse: bool=true):
 		game.sound.ui("close")
 		game.pointer.resume_from_ui()
 
+func request_campaign():
+	_open_books(game.campaign_loading.begin,Archive.Mode.CHOOSE)
+
 func request_resume_campaign():
-	_open_books(func():game.campaign_loading.begin(true),true)
+	_open_books(game.campaign_loading.begin,Archive.Mode.READ_ONLY)
 
 func request_new_campaign(launch: Callable):
-	_open_books(launch,false)
+	_open_books(launch,Archive.Mode.NEW_ONLY)
 
-func _open_books(launch: Callable,resume: bool):
+func _open_books(launch: Callable,mode: Archive.Mode):
 	var source=String(game.phase)
 	if not launch.is_valid() or not _can_launch_new_campaign(source) or not modal.is_empty(): return
 	var path=String(game.campaign.model.save_path)
 	var records=Archive.scan(game)
-	var play=records.filter(func(r): return r.ready)
-	if not resume and not records.any(func(r): return r.used):
-		launch.call()
-		return
-	if resume and play.is_empty():
-		notify("没有可继续的调查。")
-		return
-	if resume and play.size()==1 and not play[0].backup and play[0].path==path:
+	if mode==Archive.Mode.READ_ONLY:
+		var play=records.filter(func(r): return r.ready)
+		if play.is_empty():
+			notify("没有可继续的调查。")
+			return
+		if play.size()==1 and not play[0].backup and play[0].path==path:
+			launch.call(true)
+			return
+	elif not records.any(func(r): return r.used):
 		launch.call()
 		return
 	var focused=get_viewport().gui_get_focus_owner()
@@ -265,7 +269,7 @@ func _open_books(launch: Callable,resume: bool):
 		close_modal()
 		var restore_focus=previous_focus.get_ref() if previous_focus else null
 		if is_instance_valid(restore_focus) and restore_focus.is_visible_in_tree(): restore_focus.grab_focus()
-	var confirm=func(entry):
+	var confirm=func(entry,read: bool):
 		if modal!=CAMPAIGN_OVERWRITE or modal_controls!=active_panel.get_ref(): return
 		if not launch.is_valid() or not _can_launch_new_campaign(source) or game.campaign.model.save_path!=path:
 			close_modal()
@@ -276,8 +280,9 @@ func _open_books(launch: Callable,resume: bool):
 			return
 		game.campaign_loading.select_save_path(entry.path)
 		close_modal(false)
-		launch.call()
-	modal_controls.install(self,records,resume,cancel,confirm)
+		if read: launch.call(true)
+		else: launch.call()
+	modal_controls.install(self,records,mode,cancel,confirm)
 
 func _can_launch_new_campaign(source: String) -> bool:
 	if source not in ["menu","lobby","result"] or game.phase!=source: return false

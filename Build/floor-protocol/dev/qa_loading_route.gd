@@ -76,7 +76,12 @@ func resume_route(loader,saved: String):
 	var deadline=Time.get_ticks_msec()+120000
 	while not game.menu_stage.room_interactive() and Time.get_ticks_msec()<deadline: await process_frame
 	check(not loader.preloading and not is_instance_valid(loader.prepared_map),"no speculative street assembly for "+saved)
-	if not check(press(game.menu_stage.buttons["continue"]),"continue from the desk"): return
+	if not check(press(game.menu_stage.buttons.new),"open the saved investigation from Start"): return
+	while game.menu_stage.transition_busy and Time.get_ticks_msec()<deadline: await process_frame
+	if not check(game.hud.modal==game.hud.CAMPAIGN_OVERWRITE,"a single save still offers a choice"): return
+	var tray=game.hud.modal_controls
+	if not check(tray.index==0 and tray.overwrite.visible and tray.take.text.begins_with("读取"),"read or replace the saved book"): return
+	if not check(press(tray.take),"read the selected book"): return
 	var seen=false
 	while game.phase!="playing" or loader.busy:
 		if Time.get_ticks_msec()>deadline: check(false,"continue timeout"); return

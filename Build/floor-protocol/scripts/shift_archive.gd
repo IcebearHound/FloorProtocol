@@ -1,6 +1,8 @@
 extends RefCounted
 ## Three physical books per campaign namespace. The original path stays
 ## book 01; the game, achievement photos and hosts still use one live model.
+enum Mode { CHOOSE, NEW_ONLY, READ_ONLY }
+
 const LATE={"intake":"抵达接待处","safe_night":"接待处 · 夜里","morning":"第二天清晨","facility":"进入设施","complete":"末班车 · 交班"}
 
 static func paths(current: String) -> Array:
