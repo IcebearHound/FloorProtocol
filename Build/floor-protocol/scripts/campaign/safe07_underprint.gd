@@ -4,6 +4,8 @@ extends RefCounted
 ## normal relay effects; a legacy shift never gains a new seal condition.
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
+const SWITCH="night_call"
+const TRACE="01 窗吐出一张转接单。23:17，主叫 07-乙，标高 −18.90 米。来电是从楼下打上来的。"
 const FOURTH="return_stub"
 const RECEIPT="04 窗的存根：23:17 签收，23:29 到场。那人提前十二分钟签了自己的名字。"
 const SECOND=["facility_office","facility_cold"]
@@ -19,6 +21,7 @@ static func active(s: Dictionary) -> bool:
 	return s.has("double_entry") and s.has("section_file")
 
 static func witness(s: Dictionary,keys: Array) -> bool:
+	if keys==THIRD and s.get("imprints",{}).get("ring",{}).has("closed"): return true
 	if keys==SECOND and s.get("imprints",{}).get("refund",{}).has("claimed"): return true
 	var done=s.get("facility_done",{})
 	for key in keys:
@@ -31,7 +34,7 @@ static func signed(s: Dictionary) -> bool:
 static func unaccounted(s: Dictionary) -> String:
 	if not active(s): return ""
 	if not witness(s,SECOND): return "B2 · 查内线、冷柜或退号存根"
-	if not witness(s,THIRD): return "B3 · 查封存目录或给泵组泄压"
+	if not witness(s,THIRD): return "B3 · 复测密档、泵房或交换室"
 	return ""
 
 static func evidence(game,key: String) -> bool:
@@ -40,6 +43,7 @@ static func evidence(game,key: String) -> bool:
 	var file=s.section_file
 	var line=""
 	match key:
+		SWITCH: line=TRACE
 		FOURTH: line=RECEIPT
 		"facility_office": line="内线录音：「我在中间平台。别放行，我还没到登记处。」"
 		"facility_cold": line="同一个手环，两个体温。相隔十二级台阶，同时送检。"
@@ -119,6 +123,17 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		if s.elapsed-marks.overprint>=5.04:
 			impression+="\n图纸已经变回去，留底上还有那个人。" if file.choice=="withdraw" else "\n最下面那盏红灯，一直没灭。"
 		out["measure:asbuilt_recall"]={"source":"竣工剖面图 · 复拍","text":impression,"day":day,"cutting":"asbuilt_recall"}
+	if marks.has("ring"):
+		var circuit=marks.ring
+		var entry="进来时正对 01 窗。再回头看，门的位置已经装了四台齐整的线柜。铜铃下有一块黑玻璃。"
+		if circuit.turns>0: entry="绕着总机房一直向前。过了 04，按图就该回到 01。多出来的那一面却挂了块红牌。"
+		if circuit.has("wrong"): entry="我按错了，四只簧片一起落下去。门还是四台线柜。"
+		if circuit.has("reply"): entry="回铃以后，耳机慢慢转到正面。玻璃后面有人戴着它。我只看得见耳机。"
+		out["measure:ring"]={"source":"交换室 · 接线记录","text":entry,"day":day}
+		if circuit.has("closed"):
+			var message="主叫 07-乙，标高 −18.90 米。被叫 05 总机。第五席已经没了，第一窗的纸上还有它的号码。"
+			if marks.get("refund",{}).has("claimed"): message+="\n这通电话拨出的时间和 04 窗的签收时间一模一样。"
+			out["measure:patchlog"]={"source":"夜班转接单 · 23:17","text":message,"day":day,"cutting":"patchlog"}
 	if marks.has("folded"):
 		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。第一次 −08.40 米，第二次 −10.50 米。水往表里滴。","day":day}
 	var loop=marks.get("water",{})

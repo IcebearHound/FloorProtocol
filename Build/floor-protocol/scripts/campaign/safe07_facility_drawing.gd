@@ -39,7 +39,7 @@ static func survey(world):
 	sheet.stair_shell()
 	for p in sheet.shell: sheet.extent=sheet.extent.expand(p)
 	for row in sheet.fittings:
-		if row[2] in ["vessel","machine","well","conveyor"]:
+		if row[2] in ["vessel","machine","well","conveyor","switchroom"]:
 			var footprint=Rect2(row[0],row[1])
 			sheet.landmarks.append(footprint.grow(footprint.size.x*.41) if row[2]=="well" else footprint)
 		if row[2]=="vessel":
@@ -49,7 +49,7 @@ static func survey(world):
 				sheet.partitions.append(center+Vector2.RIGHT.rotated(j*TAU/24.)*radius)
 				sheet.partitions.append(center+Vector2.RIGHT.rotated((j+1)*TAU/24.)*radius)
 			continue
-		if row[2] in ["well","machine"]:
+		if row[2] in ["well","machine","switchroom"]:
 			var corner=row[0]
 			var edge=row[1]
 			for side in [0,1]:
@@ -92,6 +92,16 @@ func fixed_equipment(millwork: Node3D):
 	fittings=props+fittings
 
 func stair_shell():
+	# The public plan deliberately closes after four turns. Its broken
+	# southern wall and inset core are the way back from the switchboard.
+	var center=Vector2(L.EXCHANGE.x,L.EXCHANGE.z)
+	var half=L.LOBBY.size.x*.5
+	var x=L.EXTERIOR
+	var sill=L.LOBBY.end.y-center.y
+	var path=[Vector2(-half,sill),Vector2(-half,x),Vector2(-x,x),Vector2(-x,-x),Vector2(x,-x),Vector2(x,x),Vector2(half,x),Vector2(half,sill)]
+	for k in range(1,path.size()):
+		shell.append(center+path[k-1]); shell.append(center+path[k])
+	fittings.append([center-Vector2.ONE*L.CORE,Vector2.ONE*L.CORE*2.,"switchroom"])
 	# Neither the travelling-office screen nor the inspection shutter
 	# appears as a doorway on the municipal plan.
 	shell.append_array(PackedVector2Array([Vector2(-21.4,-61.55),Vector2(-21.4,-58.45),Vector2(-17.92,-64.4),Vector2(-4.18,-64.4)]))

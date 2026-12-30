@@ -195,6 +195,10 @@ func proof():
 	s["section_file"]={"choice":"sign","filed":18.}
 	var prints=Log.leaves(s)
 	check(prints.size()==10 and prints.has("measure:asbuilt") and prints.has("measure:asbuilt_recall") and click(Log.thumb(9)),"both prints and tenth original fit without a third row")
+	s.imprints.notices["ring"]=21.
+	s.imprints["ring"]={"closed":29.,"turns":1,"reply":27.}
+	prints=Log.leaves(s)
+	check(prints.size()==12 and prints.has("measure:patchlog") and prints.has("measure:print:ring") and click(Log.thumb(11)) and Log.thumb(11).end.y<=678.,"both rows of six fit on the shift desk")
 	if prints.has("measure:asbuilt_recall"): click(Log.thumb(prints.keys().find("measure:asbuilt_recall")))
 	await shot("carbons-pad")
 	s.erase("section_file")

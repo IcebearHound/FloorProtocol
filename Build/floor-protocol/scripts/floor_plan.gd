@@ -108,6 +108,11 @@ func define():
 # corridor schedule, patrol routes, printed maps and evacuation mesh.
 const Section=preload("res://scripts/campaign/safe07_levels.gd")
 func contains(point: Vector2) -> bool:
+	if Section.LOBBY.has_point(point): return true
+	var ring=Section.switchroom(point)
+	if ring>=0:
+		var center=Section.EXCHANGE+Section.CORD*ring
+		return maxf(absf(center.x-point.x),absf(center.z-point.y))>=Section.CORE
 	if Section.SHAFT.has_point(point) or Section.QUEUE.has_point(point) or Section.SERVICE.has_point(point) or Section.LOWER.has_point(point): return true
 	for z in zones:
 		if Geometry2D.is_point_in_polygon(point,z.poly): return true
@@ -122,6 +127,9 @@ func name_passage(bounds: Rect2,title: String,flooring="concrete"):
 	passage_names.append({"bounds":bounds,"id":"corridor","title":title,"ch":0,"wall":"concrete","floor":flooring,"color":Color("a68b70")})
 
 func at(pos: Vector3) -> Dictionary:
+	var line=Vector2(pos.x,pos.z)
+	if Section.switchroom(line)>=0 or Section.LOBBY.has_point(line):
+		return {"id":"switchroom","title":"电话交换室","ch":0,"wall":"plaster","floor":"tile","color":Color("aa6843")}
 	if Section.QUEUE.has_point(Vector2(pos.x,pos.z)):
 		return {"id":"refund","title":"退号复核","ch":0,"wall":"plaster","floor":"tile","color":Color("31588c")}
 	if Section.SHAFT.has_point(Vector2(pos.x,pos.z)):

@@ -94,6 +94,9 @@ func catalogue():
 		if key.begins_with("step_") or "/field/" in paths[key]:
 			check(stream is AudioStreamWAV and not stream.stereo and not known.has(stream),"positional cue requires its own mono stream: "+key)
 			known[stream]=true
+	for key in ["b3_tap","b3_burr"]:
+		check(Hearing.kind(key)==Hearing.BELL and Sound.effect_priority(key)==2,"B3 positional bells share the hearing category, not an effect slot: "+key)
+	check(sound.samples.b3_tap.get_length()<.56 and sound.samples.b3_burr.get_length()>1.05,"B3 short strike and sustained armature")
 	var ui_paths=UI.paths()
 	for key in UI.LEVELS:
 		var stream=sound.ui_audio.samples.get(key)

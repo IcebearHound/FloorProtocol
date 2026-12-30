@@ -55,7 +55,8 @@ func surfaces():
 	# Four folded decks split in two; three cargo sheets become four.
 	# Ten cuts produce twenty wall returns. Two W walls move into its
 	# stair casing; the water lift splits each side wall in two.
-	check(floors==80 and roofs==80 and walls==278 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
+	# The public telephone lobby cuts wall 214 into two live returns.
+	check(floors==80 and roofs==80 and walls==279 and walls==game.world.layout.wall_segments.size(),"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
 
 func circuit(bank):
 	var on=0

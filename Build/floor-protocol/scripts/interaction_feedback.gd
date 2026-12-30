@@ -198,7 +198,15 @@ static func ladder(c,p,rail: Dictionary) -> Dictionary:
 static func facility(g,key: String) -> Dictionary:
 	var p=g.local_player; var s=g.state; var duration=0.0; var status=""
 	var stub=preload("res://scripts/campaign/safe07_underprint.gd")
-	if key.begins_with("proof_"):
+	var bell=preload("res://scripts/campaign/safe07_circuit.gd")
+	if key in bell.KEYS:
+		var logbook=s.get("imprints",{})
+		if p.station_latched or not bell.inside(logbook,p.position) or logbook.ring.has("reply"): return {}
+		duration=bell.HOLD[bell.KEYS.find(key)]
+		if not g._near(p,key): status="靠近总机按键"
+		elif logbook.ring.lines.contains("_"): status="看分机铜铃下的灯，抄齐四路"
+		elif s.elapsed<logbook.ring.get("next_at",-INF): status="等待回铃键复位"
+	elif key.begins_with("proof_"):
 		var contact=preload("res://scripts/campaign/safe07_contact.gd")
 		var book=s.get("imprints",{})
 		if p.station_latched or not contact.inside(book,p.position): return {}
@@ -275,6 +283,9 @@ static func facility(g,key: String) -> Dictionary:
 	data.tip=""
 	data.show_progress=false
 	if data.status=="active": data.status_text="按住不放"
+	if key in bell.KEYS:
+		data.show_progress=true
+		data.tip="四路分机   ·   "+bell.legend(s.imprints.ring.lines)
 	if key==stub.FOURTH:
 		data.title="抽出退号存根"
 		data.show_progress=true

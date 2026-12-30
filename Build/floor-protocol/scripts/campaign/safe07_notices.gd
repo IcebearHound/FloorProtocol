@@ -9,6 +9,7 @@ const READ=.38
 const CELL=4.
 # Same four trimmed faces as works_notice() in last_service/risers.py.
 const STOCK={
+	"ring":[Rect2(4,4,1246,1246),"回铃规程 · 电话交换室","逐窗听铃，按号记下。\n圆点是短铃，横线是长铃。\n第五窗，照原样回铃。"],
 	"valve":[Rect2(3,3,621,621),"平台检修图 · 回水联锁","先止倒灌，再通空管。"],
 	"refund":[Rect2(630,3,621,621),"退号须知 · 转运窗口","03 → 02 → 01\n逐窗站定，见章再走。"],
 	"sounding":[Rect2(3,630,621,621),"下梯作业 · 水准点","面朝上层，倒退十二级。"],
@@ -93,7 +94,8 @@ const CUTTINGS={
 static func cutting(key: String) -> Texture2D:
 	if key in PLAN: return load("res://assets/last_service/check_"+key+".png")
 	if key=="stub": return load("res://assets/last_service/check_carbonstub.png")
-	var spec=["notices",STOCK[key][0]] if STOCK.has(key) else CUTTINGS[key]
+	if key=="patchlog": return load("res://assets/last_service/check_patchlog.png")
+	var spec=["ringing" if key=="ring" else "notices",STOCK[key][0]] if STOCK.has(key) else CUTTINGS[key]
 	var leaf=AtlasTexture.new()
 	leaf.atlas=load("res://assets/last_service/check_"+spec[0]+".png")
 	leaf.region=spec[1]

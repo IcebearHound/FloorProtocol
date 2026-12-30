@@ -60,8 +60,8 @@ func run():
 	# Do not re-bake a new graph for QA. Use the one players actually have.
 	for id in game.world.targets:
 		# No public nav cell ends in the folded hallway. Section.wickets
-		# sweeps this last stretch, verifies its floor and tests the live ray.
-		if id not in ["dossier",SectionTest.File.FOURTH] and id not in SectionTest.File.KEYS and not id.begins_with(SectionTest.Contact.KEY): check(approach(id),"routed, in reach and aimed "+id)
+		# and Section.switchboard sweep this last stretch, verifies its floor and tests the live ray.
+		if id not in SectionTest.Exchange.KEYS and id not in ["dossier",SectionTest.File.FOURTH] and id not in SectionTest.File.KEYS and not id.begins_with(SectionTest.Contact.KEY): check(approach(id),"routed, in reach and aimed "+id)
 	for at in [Vector2(-6.,14.),Vector2(10.5,10.),Vector2(-25.5,-13.),Vector2(-10.25,-22.),Vector2(22.,-23.),Vector2(-7.,-54.)]:
 		var place=Levels.ground(at.x,at.y)
 		check(layout.contains(at) and walkable(place) and on_floor(place),"added floor "+str(at))
@@ -318,6 +318,10 @@ func sightlines():
 		"aisle":[Vector3(-20.923,1.573,-50.855),Vector3(-17.869,1.391,-51.592)],
 		"miniature":[Vector3(-17.79,1.572,-51.349),Vector3(-17.993,1.479,-52.041)],
 		"inventory":[Vector3(22.253,1.638,2.155),Vector3(24.001,1.027,4.268)],
+		"phone_entry":[Vector3(23.18,1.58,-51.93),Vector3(22.53,1.54,-55.75)],
+		"phone_one":[Vector3(38.357,1.595,-57.431),Vector3(38.556,1.555,-59.627)],
+		"phone_five":[Vector3(48.482,1.594,-63.148),Vector3(50.777,1.587,-63.204)],
+		"phone_voucher":[Vector3(22.176,1.42,-58.467),Vector3(22.756,1.066,-59.288)],
 		"machine":[Vector3(5.923,1.417,-54.258),Vector3(4.214,1.091,-56.672)],
 		"standby":[Vector3(12.246,1.582,-16.608),Vector3(16.764,1.113,-18.504)],
 		"rain":[Vector3(4.726,1.581,-55.06),Vector3(9.014,2.081,-56.371)],
@@ -365,7 +369,12 @@ func sightlines():
 			if key=="return_double": game.state.imprints.refund["claimed"]=game.state.elapsed-.55
 		if key in ["staff","depth"]: game.state.imprints={"sounding":{"at":game.state.elapsed-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":game.state.elapsed-2.}}}}
 		if key in ["shadow","extra_shadow"]: game.state.imprints={"negative":{"index":2,"dark":game.state.elapsed-4.5}}
-		if key.begins_with("return_") or key in ["staff","depth","shadow","extra_shadow","backflow","west_drops"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
+		if key.begins_with("phone_"):
+			var sample=SectionTest.Exchange.code(game.state)
+			var t=game.state.elapsed
+			game.state.imprints={"ring":{"at":t-8.,"lines":sample,"sent":sample,"turns":1,"strike":t-1.5,"reply":t-1.5}}
+			if key=="phone_voucher": game.state.imprints.ring["closed"]=t-1.75
+		if key.begins_with("phone_") or key.begins_with("return_") or key in ["staff","depth","shadow","extra_shadow","backflow","west_drops"]: p.position=Levels.place(frames[key][0])-Vector3.UP*1.617
 		else: p.position=observer
 		trace.previous=-INF
 		trace.present(game)
@@ -399,7 +408,8 @@ func survey_maps(layout):
 		var a=drawing.shell[i]; var b=drawing.shell[i+1]
 		if Geometry2D.segment_intersects_segment(a,b,Vector2(0.,18.),Vector2(0.,21.))!=null:
 			car_gap=false
-	check(car_gap and drawing.shell.size()==(layout.wall_segments.size()+29)*2,"lift alcove replaces the old wall on all plans")
+	check(car_gap and drawing.shell.size()==(layout.wall_segments.size()+29+7)*2,"lift alcove replaces the old wall on all plans")
+	check(drawing.extent.end.x<32.+Levels.EXTERIOR and drawing.extent.position.y<=-69.65 and drawing.fittings.any(func(row):return row[2]=="switchroom"),"only the four-sided public exchange is on the survey")
 	var bounds=game.monitoring.AREAS[1].grow(3.)
 	var ink=PackedVector2Array()
 	drawing.clip(drawing.partitions,bounds,ink)

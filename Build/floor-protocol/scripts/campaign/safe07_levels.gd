@@ -30,6 +30,13 @@ const CARS=[
 	{"x":-17.,"z":-23.39,"upper":1,"tag":6},
 	{"x":18.70,"z":-48.50,"upper":2,"tag":7}
 ]
+# Physical public switchroom and its two overlapping four-sided sections.
+# The aperture to the old service hall remains outside either return seam.
+const EXCHANGE=Vector3(22.50,-8.4,-63.30)
+const CORD=Vector3(16.,0.,0.)
+const EXTERIOR=6.36
+const CORE=3.6
+const LOBBY=Rect2(21.1,-56.94,2.8,2.341)
 const QUEUE=Rect2(25.7,-24.53,112.,3.04)
 const LOWER=Rect2(-35.6,-58.45,9.88,32.45)
 const SERVICE=Rect2(-35.6,-61.55,14.2,3.10)
@@ -120,7 +127,18 @@ static func place(at: Vector3) -> Vector3:
 	at.y+=height(at.x,at.z)
 	return at
 
+static func switchroom(point: Vector2) -> int:
+	if absf(point.y-EXCHANGE.z)>=EXTERIOR: return -1
+	var x=point.x-EXCHANGE.x
+	var i=roundi(x/CORD.x)
+	if i<0 or i>2 or absf(x-i*CORD.x)>=EXTERIOR: return -1
+	return i
+
+static func off_hook(at: Vector3) -> bool:
+	return switchroom(Vector2(at.x,at.z))>0
+
 static func public_pin(at: Vector3) -> Vector3:
+	if off_hook(at): return Vector3(EXCHANGE.x,EXCHANGE.y,-53.18)
 	# The last hardwired reader is on the authorised side of the panel.
 	if QUEUE.has_point(Vector2(at.x,at.z)): return Vector3(24.36,-4.2,-23.01)
 	return Vector3(-20.,-8.4,-60.) if private_floor(at) else at
@@ -131,7 +149,7 @@ static func number(at: Vector3) -> int:
 	return clampi(1+roundi(-height(at.x,at.z)/RISE),1,4)
 
 static func private_floor(at: Vector3) -> bool:
-	return QUEUE.has_point(Vector2(at.x,at.z)) or unlisted(at)
+	return QUEUE.has_point(Vector2(at.x,at.z)) or unlisted(at) or off_hook(at)
 
 static func unlisted(at: Vector3) -> bool:
 	return at.x< -21.48 and at.z< -25.97 and (LOWER.has_point(Vector2(at.x,at.z)) or SERVICE.has_point(Vector2(at.x,at.z)) or SHAFT.has_point(Vector2(at.x,at.z)))
@@ -140,6 +158,7 @@ static func survey(point: Vector2) -> bool:
 	# Passenger-only hydraulic cars are never a short A* link across an
 	# open shaft. All three departments have fixed, step-only alternatives.
 	if in_car(point,.07)!=-1: return false
+	if switchroom(point)>=0 or LOBBY.has_point(point): return false
 	if SHAFT.has_point(point) or QUEUE.has_point(point) or LOWER.has_point(point) or SERVICE.has_point(point): return false
 	for run in RETURNS:
 		if absf(point.y-run.z)>.27: continue

@@ -71,7 +71,7 @@ static func effects(ids: Array) -> Dictionary:
 	for key in ["metro_arrival","metro_chime","metro_depart"]: paths[key]="res://assets/audio/"+key+".wav"
 	var field=[
 		"spindle_stop","spindle_return","door_knock","door_pound","locker_tap","locker_rattle",
-		"lift_chime","handset","radio","record",
+		"lift_chime","handset","radio","record","b3_tap","b3_burr",
 		"skill_check_warning","skill_check_good","skill_check_great","skill_check_miss",
 		"desk_paper","desk_mug","desk_pen","desk_knock","desk_chair"
 	]
@@ -227,7 +227,7 @@ static func effect_priority(key: String) -> int:
 	if key.begins_with("strike_") or key in ["lung_throat","lung_teeth","lung_squall"]: return 2
 	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
 	if key.begins_with("step") or key.begins_with("breath_") or key in ["work","cloth","click"]: return 0
-	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2
+	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","b3_tap","b3_burr","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2
 	return 1
 
 func take_effect_voice(pool: Array,key: String,priority: int):

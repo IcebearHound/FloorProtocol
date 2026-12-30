@@ -226,6 +226,7 @@ func render():
 			elif row.entry.has("cutting"):
 				match other:
 					"fact:measure:stub": action="对照存根"
+					"fact:measure:patchlog": action="对照转接单"
 					"fact:measure:voucher": action="对照夜餐券"
 					"fact:measure:meal": action="对照晚报"
 					"fact:measure:pipe": action="对照标高"

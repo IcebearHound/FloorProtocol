@@ -4,8 +4,9 @@ extends RefCounted
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const Sheet=preload("res://scripts/campaign/safe07_map_key.gd")
-const REGIONS=[Rect2(),Rect2(-35.,-23.4,66.5,44.4),Rect2(-21.,-49.1,55.,32.),Rect2(-25.,-64.4,58.9,21.8)]
+const REGIONS=[Rect2(),Rect2(-35.,-23.4,66.5,44.4),Rect2(-21.,-49.1,55.,32.),Rect2(-25.,-69.66,58.9,27.06)]
 const COLORS=[Color("f4f5f9"),Color("ffdb94"),Color("9fcfff"),Color("ffac85")]
+const CENTRAL=preload("res://assets/last_service/check_exchange.png")
 const W=84.
 var chosen=0
 var tabs=[]
@@ -63,7 +64,7 @@ func status(plan,p):
 	elif current<0:
 		var badge=Rect2(plan.size.x*.5-119.,50.,89.,29.)
 		plan.draw_texture_rect_region(Sheet.ANNEX_ART,badge,Rect2(Sheet.Signs.index_tile(7)))
-		var note="最后读数  −14.70 m" if L.unlisted(p.position) else "最后读数  −10.50 m"
+		var note="最后读数  −14.70 m" if L.number(p.position)>=3 else "最后读数  −10.50 m"
 		var pen=badge.position+Vector2(99.,20.)
 		plan.draw_string_outline(Ink.BODY,pen,note,HORIZONTAL_ALIGNMENT_LEFT,155.,15,5,Sheet.GROUND)
 		plan.draw_string(Ink.BODY,pen,note,HORIZONTAL_ALIGNMENT_LEFT,155.,15,Sheet.ALERT)
@@ -81,7 +82,23 @@ static func elevator(canvas: Control,c: Vector2,d: float,ink: Color):
 		for a in [-1,1]:
 			canvas.draw_line(p+apex,p+apex*.34+Vector2.RIGHT*a*d*.256,ink,1.3,true)
 
+static func exchange(origin: Vector2,scale_m: float) -> Rect2:
+	var center=origin+Vector2(L.EXCHANGE.x,L.EXCHANGE.z)*scale_m
+	var half=Vector2.ONE*L.CORE*scale_m
+	return Rect2(center-half,half*2.)
+
 static func stairs(canvas: Control,origin: Vector2,scale_m: float,wall=false):
+	var core=exchange(origin,scale_m)
+	canvas.draw_rect(core,Color("ccb996") if wall else Color("132440"))
+	canvas.draw_rect(core,Color("26324b") if wall else Sheet.FLOOR,false,1.8)
+	var bar=Vector2.ONE*scale_m*.594
+	for k in 4:
+		var direction=Vector2.DOWN.rotated(k*PI*.5)
+		var center=core.get_center()+direction*scale_m*3.04
+		var size=bar*(Vector2(1.,.365) if k%2 else Vector2(.365,1.))
+		canvas.draw_rect(Rect2(center-size,size*2.),Color("9e361d") if wall else Sheet.GOLD)
+	var caption=Vector2(1.,.25)*clampf(scale_m*6.45,32.,109.)
+	canvas.draw_texture_rect_region(CENTRAL,Rect2(core.get_center()-caption*.5,caption),Rect2(891,448,878,214))
 	for run in L.RETURNS+[L.STRAIGHTS[0]]:
 		var bounds=L.region(run)
 		var fill=Color("cbb593") if wall else Color("485571") if run.upper==1 else Color("375781")
@@ -108,7 +125,7 @@ static func stairs(canvas: Control,origin: Vector2,scale_m: float,wall=false):
 		elevator(canvas,at,clampf(scale_m*1.014,7.,14.),tint(car.upper))
 
 static func stamps(origin: Vector2,scale_m: float) -> Array:
-	var marks=[]
+	var marks=[exchange(origin,scale_m)]
 	for run in L.RETURNS+[L.STRAIGHTS[0]]:
 		marks.append(Rect2(origin+L.region(run).position*scale_m,L.region(run).size*scale_m))
 	for car in L.CARS:

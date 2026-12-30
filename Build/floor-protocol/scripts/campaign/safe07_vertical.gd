@@ -9,6 +9,7 @@ var risers={}
 var datums={}
 var lamps={}
 var cars=[]
+var exchange=preload("res://scripts/campaign/safe07_switchroom.gd").new()
 var chart=preload("res://scripts/campaign/safe07_cutaway.gd").new()
 var notices=preload("res://scripts/campaign/safe07_notices.gd").new()
 var folds=preload("res://scripts/campaign/safe07_folds.gd").new()
@@ -24,6 +25,7 @@ func fit(map: Node3D,world):
 	chart.fit(map.get_node("FacilityJoinery"),world)
 	folds.fit(self)
 	folds.manifold.mount(map,world)
+	exchange.install(map,world)
 	records.install(map,world)
 	contact.install(map,world,records)
 	refund.install(map,world)
@@ -42,6 +44,7 @@ func tick(game):
 	sounding.tick(game)
 	records.tick(game)
 	contact.tick(game)
+	exchange.circuit.tick(game)
 	File.tick(game)
 	notices.observe(game)
 
@@ -50,6 +53,7 @@ func enclosure(s: Dictionary,p) -> String:
 	if folds.Water.inside(b,p.position): return "valve"
 	if refund.inside(b,p.position): return "refund"
 	if sounding.inside(b,p.position): return "sounding"
+	if exchange.circuit.inside(b,p.position): return "ring"
 	if contact.inside(b,p.position): return "negative"
 	return ""
 
@@ -61,6 +65,7 @@ func reading(s: Dictionary,p) -> Array:
 	var tag=enclosure(s,p)
 	var row=[]
 	match tag:
+		"ring": row=exchange.circuit.reading(marks)
 		"negative": row=contact.reading(marks)
 		"sounding": row=sounding.reading(marks,p)
 		"refund": row=refund.reading(marks)
@@ -78,7 +83,7 @@ func isolated(game) -> bool:
 	return held
 
 func hold(game,p,key: String,delta: float) -> bool:
-	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or File.hold(game,p,key,delta)
+	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or exchange.circuit.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
 	chart.display(game)
@@ -88,6 +93,7 @@ func display(game):
 	sounding.display(game)
 	records.display(game)
 	contact.display(game)
+	exchange.display(game)
 
 static func resume(s: Dictionary):
 	# Never replay motion or connect a new occupant to an old peer ID.

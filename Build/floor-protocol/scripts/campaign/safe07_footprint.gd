@@ -32,6 +32,7 @@ static func draw(canvas: Control,details: Array,origin: Vector2,scale_m: float):
 	for row in details:
 		if row[2] in ["seat","counter"] and scale_m<8.: continue
 		var rect=Rect2(origin+row[0]*scale_m,(row[1]*scale_m).max(Vector2(1.6,1.6)))
+		if row[2]=="switchroom": continue # enamel and switchblock in safe07_terrace_key
 		if row[2]=="vessel":
 			tank(canvas,rect.get_center(),rect.size.x*.5)
 			continue

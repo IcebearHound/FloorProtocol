@@ -12,6 +12,7 @@ static func case_stop(at: Vector3) -> Vector3:
 
 static func address(at: Vector3) -> String:
 	var point=Vector2(at.x,at.z)
+	if L.off_hook(at): return "B3 货梯 2，电话交换室外"
 	if L.QUEUE.has_point(point): return "B2 转运廊，退号入口"
 	if L.unlisted(at): return "B3 西干管，07-乙检修板前"
 	var id=L.in_car(point,.244)

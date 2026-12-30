@@ -10,7 +10,8 @@ const VERSION = "0.24.0-dev.20261229"
 # Terraced walk samples and the two independent freight shafts.
 # Two-way seams keep view and gait and carry dashboard state for each visitor.
 # Unlisted return wickets and lower inspections change walkable geometry.
-const NETWORK_PROTOCOL = 125
+# Five corners around a square: quarter-turn seam and two switchboard keys.
+const NETWORK_PROTOCOL = 126
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Freight=preload("res://scripts/campaign/safe07_freight.gd")

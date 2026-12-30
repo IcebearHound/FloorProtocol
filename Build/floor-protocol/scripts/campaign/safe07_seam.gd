@@ -40,7 +40,7 @@ static func align(s: Dictionary,p,packet: Dictionary) -> bool:
 	if packet.get("revision",-1)!=op.get("rev",-2) or s.elapsed-op.at>AGE: return false
 	if op.flip:
 		p.yaw=packet.yaw; p.target_yaw=p.yaw; p.face_yaw(p.yaw)
-		p.velocity=p.velocity.rotated(Vector3.UP,PI)
+		p.velocity=p.velocity.rotated(Vector3.UP,op.get("turn",PI))
 		if p.camera: p.camera.rotation=Vector3(p.pitch,0.,0.)
 	p.reset_physics_interpolation()
 	return true
@@ -51,10 +51,11 @@ static func free_landing(game,p,at: Vector3) -> bool:
 	var query=p.motion_guard.motion_query(at,p,true)
 	return p.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
-static func relocate(game,p,destination: Vector3,flip:=false,iris:=false):
+static func relocate(game,p,destination: Vector3,flip:=false,iris:=false,turn:=PI):
 	var op=game.state.imprints.get("seams",{}).get(p.peer_id,{})
 	if not iris or op.is_empty() or op.has("rev"): op=reserve(game.state,p,iris)
-	var angle=PI if flip else 0.
+	var angle=turn if flip else 0.
+	if flip and turn!=PI: op["turn"]=turn
 	var velocity=p.velocity.rotated(Vector3.UP,angle)
 	var gait=p.bob; var stride=p.foot_clock; var landed=p.grounded
 	Guard.place(p,destination,wrapf(p.yaw+angle,-PI,PI))

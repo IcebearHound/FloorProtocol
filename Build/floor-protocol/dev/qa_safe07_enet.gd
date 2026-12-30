@@ -1,6 +1,6 @@
 extends "./qa_v6_door_network.gd"
 ## Two real peers. Start with a reported incident at the intercom.
-## --section (host only) continues with paired landings and return windows.
+## --section (host only) continues with paired landings return windows and the telephone ring.
 ## Only stage the pair at the approach to each area. After that, all moves,
 ## turns, stamps and interactions go through the two real controllers.
 func run():
@@ -14,6 +14,7 @@ class Transfer extends Probe:
 	const InputView=preload("res://dev/qa_five_day_continuous.gd").ReviewPointer
 	const Guard=preload("res://scripts/player_motion_guard.gd")
 	const Depth=preload("res://scripts/campaign/safe07_vertical.gd")
+	const Line=preload("res://scripts/campaign/safe07_circuit.gd")
 	const Windows=preload("res://scripts/campaign/safe07_refund.gd")
 	const GUEST_START=Vector3(5.83,-2.1,-18.79)
 	var port:int
@@ -145,7 +146,7 @@ class Transfer extends Probe:
 	func section():
 		var s=game.state
 		var depth=game.world.depth
-		# Isolate the two spatial rules, not the players, clock or snapshot loop.
+		# Isolate the spatial rules, not the players, clock or snapshot loop.
 		game.director.automatic=false; game.monsters.automatic=false
 		s.monsters=[]; s.rules=[]; s.night_phase="calm"; s.mimic_active=false
 		if not await wait_for(func():return not c.facility_story.landing.fault.quiet(s),25.):
@@ -169,6 +170,7 @@ class Transfer extends Probe:
 		check(marks("water").has("restored") and not depth.isolated(game),"guest frees both players on host")
 		if not failures.is_empty(): return
 		await returns()
+		if failures.is_empty(): await exchange()
 
 	@rpc("authority","call_remote","reliable")
 	func descend():
@@ -244,6 +246,81 @@ class Transfer extends Probe:
 		if not await reported("04"): return
 		var file=Depth.File
 		check(marks("refund").has("claimed") and file.witness(game.state,file.SECOND) and file.transcript(game.state,1).has("measure:stub"),"host files the original pulled by guest")
+
+	# Neither client is handed a code. The host reads the first three,
+	# the guest approaches the last one backwards round the exchange.
+	func exchange():
+		var hall=Line.centre(0)+Vector3(0,0,7.14)
+		stage(1,hall+Vector3.RIGHT*.51,.0)
+		stage(other,hall+Vector3.LEFT*.51,.0)
+		clockwise.rpc_id(other)
+		if not await cross_wire(0.,1,0.): return
+		var center=Line.centre(1)
+		if not await listen(1,0): return
+		if not await walk(center+Vector3(5.,0,5.)) or not await listen(1,1): return
+		if not await walk(center+Vector3(5.,0,-5.)) or not await listen(1,2): return
+		if not await reported("last extension"): return
+		var logbook=marks("ring")
+		check(logbook.lines==Line.code(game.state) and game.world.depth.isolated(game),"players at opposite sides of the glass share four letters")
+		if not failures.is_empty(): return
+		call_back.rpc_id(other)
+		if not await reported("return call"): return
+		var s=game.state
+		check(marks("ring").has("closed") and not game.world.depth.isolated(game),"guest's fourth press returns the pair")
+		check(Line.room_index(game.players[other].position)==0 and Line.room_index(game.local_player.position)==0,"both peers on the four-sided floor")
+		check(Depth.File.signed(s) and Depth.File.transcript(s,1).has("measure:patchlog"),"two receipts, one time, no proxy repairs")
+
+	func cross_wire(direction: float,section: int,expected: float) -> bool:
+		var p=game.local_player
+		var revision=p.position_revision
+		look(direction)
+		Input.action_press("forward")
+		var entered=await wait_for(func():return Line.room_index(p.position)==section and p.position_revision>revision,5.)
+		Input.action_release("forward")
+		var intact=entered and cos(p.yaw-expected)>.96 and game.world.depth.caught(game.state,p)
+		check(intact,"seam changes only floor and measured angle: "+str([direction,expected]))
+		return intact
+
+	func listen(section: int,edge: int) -> bool:
+		var n=Line.SIDES[section][edge]
+		var window=Line.face(section,edge)
+		var position=window*Vector3(-.67,0,1.46)
+		if not await walk(position):
+			check(false,"approach "+str(n)); return false
+		var delta=window*Vector3(-1.595,1.596,.242)-game.local_player.camera.global_position
+		look(atan2(-delta.x,-delta.z),atan2(delta.y,Vector2(delta.x,delta.z).length()))
+		var got=await wait_for(func():return marks("ring").get("lines","____")[n-1]!="_",5.)
+		check(got,"listen 0"+str(n))
+		return got
+
+	@rpc("authority","call_remote","reliable")
+	func clockwise():
+		var p=game.local_player
+		var center=Line.centre(2)
+		var staged=await wait_for(func():return Line.room_index(p.position)==-1 and absf(p.position.z-Line.centre(0).z-7.14)<.22,5.)
+		if not staged or not await cross_wire(.0,1,0.) or not await cross_wire(PI*.5,2,PI*.5):
+			ack.rpc_id(1,"last extension",false); return
+		if not await walk(center+Vector3(-5.,0,5.)) or not await walk(center+Vector3(-5.,0,-5.)):
+			ack.rpc_id(1,"last extension",false); return
+		if not await listen(2,2) or not await cross_wire(-PI*.5,1,0.) or not await cross_wire(PI,2,PI*.5):
+			ack.rpc_id(1,"last extension",false); return
+		var arrived=await walk(center+Vector3(-5.,0,-5.)) and await walk(center+Vector3(-5.12,0,0.))
+		ack.rpc_id(1,"last extension",arrived and failures.is_empty())
+
+	@rpc("authority","call_remote","reliable")
+	func call_back():
+		var p=game.local_player
+		if not await wait_for(func():return not marks("ring").get("lines","____").contains("_"),5.):
+			ack.rpc_id(1,"return call",false); return
+		var pattern=marks("ring").lines
+		for k in 4:
+			var release=await wait_for(func():return not p.station_latched and game.state.elapsed>=marks("ring").get("next_at",.0),3.)
+			var want=pattern.left(k+1)
+			if not release or not await pull(Line.KEYS[int(pattern[k])],func():return marks("ring").get("sent","")==want):
+				ack.rpc_id(1,"return call",false); return
+		var arrived=await wait_for(func():return Line.room_index(p.position)==0 and game.world.depth.exchange.call_slip.visible,6.)
+		check(arrived and marks("ring").has("closed") and not game.world.depth.caught(game.state,p),"first window returns on guest")
+		ack.rpc_id(1,"return call",failures.is_empty())
 
 	func cross_to(bay: int) -> bool:
 		var p=game.local_player

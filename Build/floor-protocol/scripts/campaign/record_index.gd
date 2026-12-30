@@ -44,7 +44,9 @@ const LABELS={
 # Q still pins the selected record. Suggest a source only if the player
 # has actually found it. A/D and the strip remain free after that first turn.
 const RELATED={
-	"measure:stub":["measure:voucher","measure:personnel","measure:meal","measure:refund"],
+	"measure:ring":["measure:print:ring","measure:patchlog"],
+	"measure:patchlog":["measure:stub","measure:pipe","measure:ring","measure:print:ring"],
+	"measure:stub":["measure:patchlog","measure:voucher","measure:personnel","measure:meal","measure:refund"],
 	"measure:voucher":["measure:stub","measure:personnel","measure:meal"],
 	"measure:personnel":["measure:stub","measure:voucher","measure:meal"],
 	"measure:meal":["measure:pipe","measure:voucher","measure:stub","measure:personnel"],

@@ -24,6 +24,13 @@ static func lift_sheet(a,index: int) -> Rect2:
 
 # All numbered cuts precede removal of any row from wall_segments.
 static func cut(a):
+	# Show only the surveyed square, never the two hidden continuations.
+	var center=Vector2(Levels.EXCHANGE.x,Levels.EXCHANGE.z)
+	var d=Levels.EXTERIOR
+	var public_hall=Rect2(center-Vector2.ONE*d,Vector2.ONE*d*2.)
+	for piece in [public_hall,Levels.LOBBY]:
+		a.plan.corridors.append(a.plan.poly([piece.position,Vector2(piece.end.x,piece.position.y),piece.end,Vector2(piece.position.x,piece.end.y)]))
+	a.cut("corridor",214,Levels.LOBBY.position.x,Levels.LOBBY.end.x)
 	# The west wall terminates at a sliding inspection panel. To the
 	# north are three sealed windows, not walkable openings.
 	a.cut("corridor",218,-61.55,-58.45)

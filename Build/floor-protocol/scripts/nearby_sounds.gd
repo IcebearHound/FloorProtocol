@@ -29,7 +29,7 @@ static func kind(cue: String) -> int:
 	if cue=="step" or cue.begins_with("step_"): return TREAD
 	if cue in ["door","door_knock","door_pound","spindle_stop","spindle_return","locker_tap","rain_tap","locker_rattle","lift_seal","five_glass","attack_hit"]: return IMPACT
 	if cue in ["dry_cup","bed_drip","attack_breath","attack_grab","five_reverse_breath","stray_tick"] or cue.begins_with("alien_") or cue.begins_with("porter_") or cue.begins_with("enemy_"): return VOICE
-	if cue in ["bell","bed_ring","lift_chime","metro_chime","scanner","supper_answer","supper_ping"]: return BELL
+	if cue in ["bell","bed_ring","b3_tap","b3_burr","lift_chime","metro_chime","scanner","supper_answer","supper_ping"]: return BELL
 	return -1
 
 func mount(g: Node,layer: CanvasLayer):

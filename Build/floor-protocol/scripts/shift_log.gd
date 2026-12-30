@@ -46,7 +46,7 @@ static func leaves(s: Dictionary) -> Dictionary:
 	return pages_found
 
 static func thumb(i: int) -> Rect2:
-	return Rect2(710+98*(i%5),512+86*floori(i/5.),86,76)
+	return Rect2(710+82*(i%6),512+86*floori(i/6.),76,76)
 
 static func turn_sheet(g,items: Dictionary,step: int):
 	if items.is_empty(): return

@@ -194,7 +194,7 @@ func handover(out: Array,s: Dictionary) -> Array:
 		add_task(out,"facility_office","B2 · 听值班内线",false,"有人还没下楼，却已经在 B1 签收。按住 E 听内线。医务冷柜、东转运廊的退号存根也能作证。")
 		add_task(out,"facility_cold","B2 · 改查冷链留存",true,"按住 E 校准温控，读出同号手环的记录。可替代值班内线。")
 	elif File.active(s) and not File.witness(s,File.THIRD):
-		add_task(out,"facility_dense","B3 · 查封存目录",false,"按住 E 翻出封存目录，查西干管的标高。也可以去泵房做压力复测。")
+		add_task(out,"facility_dense","B3 · 查封存目录",false,"按住 E 翻出封存目录，查西干管的标高。也可到泵房泄压，或去二号货梯外的电话交换室回铃。")
 	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"B1 · 拼合 06 号底片")
 	elif not s.archive_done: add_task(out,"archive","取走出楼档案")
 	elif s.case_ground: add_task(out,"dossier","找回遗落档案")
@@ -399,6 +399,7 @@ func draw(h):
 	if game.ui_block or p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
 	if selected=="" or not game.world.targets.has(selected): return
 	if Levels.private_floor(p.position):
+		if Levels.off_hook(p.position): return
 		h.text(Vector2(55,172),"定位中断  ·  原路上行至西干管" if Levels.unlisted(p.position) else "退号复核  ·  西侧通转运廊",17,Color("efc398"))
 		return
 	if campaign_facility(): return # The field instrument draws an occlusion-safe marker.

@@ -18,6 +18,8 @@ const FALL=Rect2(-1.7,-21.31,8.87,8.44)
 static func cue(state: Dictionary,at: Vector3) -> String:
 	if not state.has("terraced"): return ""
 	var point=Vector2(at.x,at.z)
+	if L.switchroom(point)>0: return "duplicate"
+	if L.switchroom(point)==0 or L.LOBBY.has_point(point): return "queue"
 	if L.SERVICE.has_point(point) or L.SHAFT.has_point(point): return "sounding"
 	if L.LOWER.has_point(point) or L.QUEUE.has_point(point): return "duplicate"
 	var book=state.get("imprints",{})
@@ -46,6 +48,8 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 	var retreat=.0
 	match key:
 		"queue":
+			if L.switchroom(Vector2(at.x,at.z))==0:
+				return -12.*swell(clock-book.get("ring",{}).get("closed",INF),3.91)
 			retreat=swell(clock-book.get("tracks",INF),3.27)
 			retreat=maxf(retreat,swell(clock-book.get("rollcall",INF),3.21))
 			retreat=maxf(retreat,swell(clock-book.get("overprint",INF)-1.26,3.87))
@@ -63,6 +67,10 @@ static func adjustment(state: Dictionary,key: String,at: Vector3) -> float:
 			retreat=maxf(retreat,swell(clock-water.get("restored",INF),2.475))
 			retreat=maxf(retreat,swell(clock-book.get("ahead",INF)-1.37,1.83))
 		"duplicate":
+			if L.off_hook(at):
+				var call=book.get("ring",{})
+				var phase=maxf(swell(clock-call.get("strike",INF),1.61),swell(clock-call.get("reply",INF),2.76))
+				return -4.55-10.*phase
 			retreat=swell(clock-book.get("train",INF),1.72)
 			if TEA.has_point(Vector2(at.x,at.z)):
 				retreat=maxf(swell(clock-book.get("edition",INF)-.573,3.02),swell(clock-book.get("last_copy",INF),1.848))

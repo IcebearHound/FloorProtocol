@@ -203,7 +203,8 @@ static func draw(h,objective: String):
 		h.text(Vector2(45,61),"07  /  信标中断",19,AMBER)
 		var back=state.get("section_file",{}).has("choice")
 		var line="沿原梯返回西干管" if back else "最后读数   −14.70 m"
-		if not Levels.unlisted(p.position):
+		if Levels.off_hook(p.position): line="电话交换室   ·   −14.70 m"
+		elif not Levels.unlisted(p.position):
 			var receipt=state.get("imprints",{}).get("refund",{})
 			line="退号完毕  ·  西侧通转运廊" if receipt.has("released") else "最后读数   −10.50 m"
 			if preload("res://scripts/campaign/safe07_paper_feed.gd").offered(state):

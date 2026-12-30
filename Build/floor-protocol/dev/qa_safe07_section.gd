@@ -9,6 +9,7 @@ const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Seal=preload("res://scripts/campaign/double_entry.gd")
 const Contact=preload("res://scripts/campaign/safe07_contact.gd")
 const Staff=preload("res://scripts/campaign/safe07_sounding.gd")
+const Exchange=preload("res://scripts/campaign/safe07_circuit.gd")
 const Refund=preload("res://scripts/campaign/safe07_refund.gd")
 const Resume=preload("res://scripts/campaign/safe07_vertical.gd")
 var q
@@ -45,6 +46,7 @@ func inspect(probe):
 	correspondence()
 	conjugates()
 	await wickets()
+	switchboard()
 	await staff_walk()
 	for i in d.cars.size(): await freight(i)
 	await records()
@@ -257,7 +259,7 @@ func clip(tag: String,point: Vector3,front: Vector3,corner: Vector2):
 	var page=File.transcript(copy,1).get(key,{})
 	if q.check(page.get("cutting","")==tag and d.reading(s,p).size()==3,"filed only the witnessed rule, retained after resume "+tag):
 		var leaf=preload("res://scripts/campaign/record_media.gd").cutting(tag)
-		q.check(leaf is AtlasTexture and leaf.region==Rect2(corner,Vector2(621,621)) and leaf.atlas.get_size()==Vector2(1254,1254),"same illustrated quadrant as the physical print "+tag)
+		q.check(leaf is AtlasTexture and leaf.region==Rect2(corner,Vector2.ONE*(1246 if tag=="ring" else 621)) and leaf.atlas.get_size()==Vector2(1254,1254),"same crop as the physical print "+tag)
 		var index=preload("res://scripts/campaign/record_index.gd").new()
 		index.collect(q.c)
 		var observation="fact:measure:"+tag
@@ -378,6 +380,7 @@ func returned(stub: Dictionary,tag: String):
 	q.check(rows["1"].charge==1 and rows["1"].owner=="a".repeat(64) and rows["1"].yaw==.89 and rows["2"].tape=="tape_0" and rows["3"].at==[-3.,.014,8.],"unchanged charge, owner, evidence and other rooms")
 	for at in [one,two]:
 		var survived=at.x<Refund.END.x and at.x>Refund.START.x if tag=="refund" else at.x>L.LIP.x and L.unlisted(at)
+		if tag=="ring": survived=Exchange.room_index(at)==0
 		q.check(survived and q.on_floor(at) and q.free_at(at+Vector3.UP*.035),"belongings within reach "+str(at))
 	g.ground.sync()
 	q.check(one.distance_to(two)>.58 and g.ground.visuals["1"]==stub.model and stub.model.global_position.distance_to(one+stub.offset)<.001,"client model follows the same ledger key")
@@ -385,6 +388,7 @@ func returned(stub: Dictionary,tag: String):
 	Resume.resume(disk)
 	g.state=disk
 	if tag=="refund": d.refund.tick(g)
+	elif tag=="ring": d.exchange.circuit.tick(g)
 	else: d.sounding.tick(g)
 	q.check(disk.ground_serial==stub.serial+1 and disk.ground==rows,"resume does not send stock twice")
 	g.state=s
@@ -517,6 +521,116 @@ func contact(flight: int,dist: float,up: bool):
 	q.face_at(place,place+Vector3.UP*1.64+(Vector3.RIGHT if up else Vector3.LEFT))
 	s.elapsed+=.16
 	d.sounding.tick(g)
+
+func switchboard():
+	var before=s.duplicate(true)
+	var safe=p.safe_until
+	s.imprints={}; s.section_file={}; s.facility_done={}
+	var board=d.exchange
+	var circuit=board.circuit
+	var public_room=Exchange.centre(0)
+	var cellar=Exchange.centre(1)
+	var extra=Exchange.centre(2)
+	for i in 24:
+		var sill=public_room+Vector3.BACK*(10.15-.20*i)
+		q.check(g.world.layout.contains(Vector2(sill.x,sill.z)) and q.on_floor(sill) and q.free_at(sill+Vector3.UP*.065),"cut in wall 214, floor to first telephone "+str(i))
+	for section in 3:
+		for edge in 4:
+			var window=Exchange.face(section,edge)
+			for i in range(-10,11):
+				var at=window*Vector3(.5*i,0,1.42)
+				q.check(q.on_floor(at) and q.free_at(at+Vector3.UP*.049) and g.world.layout.contains(Vector2(at.x,at.z)),"continuous elbow "+str([section,edge,i]))
+	q.face_at(public_room+Vector3.BACK*5.14,public_room+Vector3(0,1.64,3.6))
+	p.velocity=Vector3.FORWARD*1.87
+	circuit.tick(g)
+	if not q.check(d.caught(s,p) and s.imprints.has("ring") and p.position.is_equal_approx(cellar+Vector3.BACK*5.14),"the door behind window 01 is now a bank of cabinets"): return
+	var record=s.imprints.ring
+	var first=Exchange.face(1,0)
+	clip("ring",first*Vector3(1.611,1.644,.157),first.basis.z,Vector2(4,4))
+	# Pass both seams in both directions. The hidden turn is after 04;
+	# the other overlap duplicates 01. Neither seam consumes a number.
+	for i in 8:
+		var back=i%2==1
+		var offset=Vector3(1.57,0,-5.13) if back else Vector3(-5.13,0,1.57)
+		var section=2 if back else 1
+		var velocity=Vector3.RIGHT if back else Vector3.BACK
+		var expected=Vector3.FORWARD if back else Vector3.LEFT
+		var start=Exchange.centre(section)+offset
+		q.face_at(start,start+velocity+Vector3.UP*1.64)
+		p.velocity=velocity
+		s.elapsed+=7.3
+		circuit.tick(g)
+		q.check(Exchange.room_index(p.position)==3-section and p.velocity.distance_to(expected)<.01 and d.caught(s,p) and q.on_floor(p.position),"fifth corner preserves along-wall velocity "+str(i))
+		var pose=s.imprints.seams[p.peer_id]
+		q.check(pose.rev==p.position_revision and is_equal_approx(pose.turn,Exchange.ELBOW*(1 if back else -1)),"quarter turn is in the host correction")
+		p.position=cellar+Vector3(-1.54,0,5.02)
+		circuit.tick(g)
+		q.check(p.position.distance_to(extra+Vector3(-1.54,0,5.02))<.01 and d.caught(s,p),"same 01 marker on both sides of the overlap")
+		p.position=extra+Vector3(1.53,0,5.02)
+		circuit.tick(g)
+		q.check(p.position.distance_to(cellar+Vector3(1.53,0,5.02))<.01 and d.caught(s,p),"reverse walk never leaves the office")
+	q.check(record.lines=="____" and not File.witness(s,File.THIRD),"elapsed time, blind turns and old handovers are not a call")
+	key_call(0)
+	q.check(record.sent=="" and not record.has("reply"),"keyed code without reading the indicators rejected")
+	p.velocity=Vector3.ZERO
+	var correct=Exchange.code(s)
+	for i in [3,1,2,0]:
+		var bay=Exchange.face(1,i)
+		var from=bay*Vector3(-.874,0,1.61)
+		q.face_at(from,bay*board.INDICATOR)
+		s.elapsed+=.64
+		circuit.tick(g); board.display(g)
+		s.elapsed+=Exchange.OBSERVE+.05
+		circuit.tick(g)
+		q.check(record.lines[i]==correct[i] and board.panels[1][i].lenses[int(correct[i])].visible,"legible by sight in any order 0"+str(i+1))
+	if not q.check(record.lines==correct,"four different extensions"): return
+	for i in 4: key_call(1-int(correct[i]))
+	q.check(record.sent=="" and record.has("wrong") and not record.has("reply") and d.isolated(g),"bad reply resets the keys and keeps the number")
+	s.elapsed+=1.8
+	for i in 2: key_call(int(correct[i]))
+	var copy=s.duplicate(true)
+	Resume.resume(copy)
+	q.check(copy.imprints.ring.sent==correct.left(2) and not copy.imprints.has("seams"),"only the completed pair survives disk load")
+	g.state=copy; s=copy
+	record=s.imprints.ring
+	var gear=leave_effects()
+	for i in [2,3]: key_call(int(correct[i]))
+	if not q.check(record.has("reply") and d.caught(s,p),"only a complete manual reply throws the transfer"): return
+	s.elapsed+=1.65
+	circuit.tick(g); board.display(g)
+	q.check(board.headset.position.y>1.80 and not File.transcript(s,1).has("measure:patchlog"),"headset rises before the voucher prints")
+	s.elapsed+=.513
+	circuit.tick(g)
+	s.elapsed+=1.35
+	board.display(g)
+	q.check(not d.caught(s,p) and Exchange.room_index(p.position)==0 and board.call_slip.visible and q.free_at(p.position+Vector3.UP*.04),"fifth desk gives way to the first and only exit")
+	returned(gear,"ring")
+	q.check(record.has("closed") and File.witness(s,File.THIRD) and not File.witness(s,File.SECOND) and s.facility_done.is_empty(),"measured height without a forged inspection or receipt")
+	s.imprints["refund"]={"released":2.,"claimed":3.}
+	var pair=preload("res://scripts/campaign/record_index.gd").new()
+	pair.collect(q.c)
+	q.check(pair.counterpart("fact:measure:stub")=="fact:measure:patchlog" and pair.counterpart("fact:measure:patchlog")=="fact:measure:stub","pair both 23:17 originals")
+	for edge in 4:
+		p.position=Exchange.face(0,edge)*Vector3(0,0,1.41)
+		circuit.tick(g)
+		q.check(not d.caught(s,p) and Exchange.room_index(p.position)==0,"once a square, always a square")
+	s=before; g.state=s; g.ground.sync()
+	p.safe_until=safe; p.station_latched=false; p.velocity=Vector3.ZERO
+	board.display(g)
+
+func key_call(bit: int):
+	var key=Exchange.KEYS[bit]
+	cover(key)
+	s.elapsed+=1.04
+	p.station_latched=false; p.hold_progress=.0
+	var row=s.imprints.ring
+	var before=row.sent
+	d.hold(g,p,key,.127)
+	q.check(row.sent==before,"no accidental edge press "+key)
+	d.hold(g,p,key,Exchange.HOLD[bit])
+	var after=row.sent
+	d.hold(g,p,key,1.)
+	q.check(row.sent==after and p.station_latched,"one detent per physical release "+key)
 
 func staff_walk():
 	var before=s.duplicate(true)
