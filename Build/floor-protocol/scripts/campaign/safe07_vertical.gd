@@ -9,6 +9,7 @@ var risers={}
 var datums={}
 var lamps={}
 var cars=[]
+var notices=preload("res://scripts/campaign/safe07_notices.gd").new()
 var folds=preload("res://scripts/campaign/safe07_folds.gd").new()
 var contact=preload("res://scripts/campaign/safe07_contact.gd").new()
 var sounding=preload("res://scripts/campaign/safe07_sounding.gd").new()
@@ -40,19 +41,31 @@ func tick(game):
 	records.tick(game)
 	contact.tick(game)
 	File.tick(game)
+	notices.observe(game)
+
+func enclosure(s: Dictionary,p) -> String:
+	var b=s.get("imprints",{})
+	if folds.Water.inside(b,p.position): return "valve"
+	if refund.inside(b,p.position): return "refund"
+	if sounding.inside(b,p.position): return "sounding"
+	if contact.inside(b,p.position): return "negative"
+	return ""
 
 func caught(s: Dictionary,p) -> bool:
-	var b=s.get("imprints",{})
-	return folds.Water.inside(b,p.position) or refund.inside(b,p.position) or sounding.inside(b,p.position) or contact.inside(b,p.position)
+	return not enclosure(s,p).is_empty()
 
 func reading(s: Dictionary,p) -> Array:
 	var marks=s.get("imprints",{})
-	if contact.inside(marks,p.position): return contact.reading(marks)
-	if sounding.inside(marks,p.position): return sounding.reading(marks,p)
-	if refund.inside(marks,p.position): return refund.reading(marks)
-	if folds.Water.inside(marks,p.position):
-		return ["中间平台  /  "+Levels.LETTERS[marks.water.leg],"回水联锁  ·  水位未齐" if marks.water.stage==0 else "回水联锁  ·  倒灌已止"]
-	return []
+	var tag=enclosure(s,p)
+	var row=[]
+	match tag:
+		"negative": row=contact.reading(marks)
+		"sounding": row=sounding.reading(marks,p)
+		"refund": row=refund.reading(marks)
+		"valve": row=["中间平台  /  "+Levels.LETTERS[marks.water.leg],"回水联锁  ·  水位未齐" if marks.water.stage==0 else "回水联锁  ·  倒灌已止"]
+		_: return []
+	if marks.get("notices",{}).has(tag): row.append(true)
+	return row
 
 func isolated(game) -> bool:
 	var held=false

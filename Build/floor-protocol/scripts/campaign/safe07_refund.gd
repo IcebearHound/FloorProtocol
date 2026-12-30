@@ -75,6 +75,8 @@ func install(map: Node3D,world):
 	bulkhead.disabled=true
 	stop.hide()
 	for i in COUNT:
+		world.depth.notices.pin("refund",place(i)+Vector3(-1.256,1.575,-1.338),Vector3.BACK)
+		world.depth.notices.pin("refund",place(i)+Vector3(.934,1.837,1.501),Vector3.FORWARD)
 		Carbon.sign_face(room,place(i)+Vector3(.093,2.454,-1.328),.0,i%3,1.814)
 	# Only the actuators, guest lights and paper within reading distance
 	# need individual nodes. They change section well behind the viewer.

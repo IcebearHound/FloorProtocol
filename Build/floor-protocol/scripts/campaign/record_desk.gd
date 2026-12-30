@@ -50,6 +50,11 @@ func setup(owner_apps,history: bool):
 	var compare=apps.record_target.begins_with(Index.COMPARE)
 	var target=Index.normalize(apps.record_target.trim_prefix(Index.COMPARE))
 	apps.record_target=""
+	# An explicit notification, zoom or pinned comparison always wins.
+	if target.is_empty() and not history and not c.active and not state.has(mode) and is_instance_valid(c.game.local_player) and c.game.world.depth:
+		var zone=c.game.world.depth.enclosure(c.game.state,c.game.local_player)
+		if not zone.is_empty():
+			target="fact:measure:print:"+zone if book.rows.has("fact:measure:print:"+zone) else "fact:measure:"+zone
 	if book.rows.has(target) and history==(book.rows[target].reel.mode!="facts"):
 		mode=book.rows[target].reel.mode
 		state[mode]=target
@@ -211,17 +216,20 @@ func render():
 		var action="结束对照" if not fixed.is_empty() else "对照甲片" if plate else "并排对照"
 		if fixed.is_empty():
 			var row=book.rows[selected]
+			var other=book.counterpart(selected)
 			if not Index.Negative.partner(book,selected).is_empty(): action="对照夹影"
 			elif row.get("paired","")=="fact:morning_list": action="对照早餐名单"
+			elif other.begins_with("fact:measure:print:"): action="对照规程"
+			elif row.fact.begins_with("measure:print:") and not other.is_empty(): action="对照现场"
 			elif row.entry.has("cutting"):
-				match book.counterpart(selected):
+				match other:
 					"fact:measure:stub": action="对照存根"
 					"fact:measure:voucher": action="对照夜餐券"
 					"fact:measure:meal": action="对照晚报"
 					"fact:measure:pipe": action="对照标高"
 					"fact:measure:personnel": action="对照人事科"
 			elif row.has("frame"):
-				match book.counterpart(selected):
+				match other:
 					"fact:morning_bowl": action="对照碗底"
 					"fact:morning_stub": action="对照餐票存根"
 		var compare=control(tools,"PinRecord","Q    "+action,pin,184)

@@ -43,6 +43,8 @@ var cast_index=0
 var cast_select: OptionButton
 var equip_button: Button
 var journal_page=0
+var journal_leaf=""
+var journal_prints={}
 var interaction_indicator: PanelContainer
 var survival_overlay: CanvasLayer
 var facility_recapture_texture: Texture2D
@@ -124,6 +126,7 @@ func fit_canvas():
 	canvas.fit(game.phase in ["playing","result"])
 
 func show_menu():
+	journal_prints.clear()
 	tasks.clear()
 	fit_canvas()
 	recorder.clear()
@@ -138,6 +141,8 @@ func show_menu():
 	if is_instance_valid(game.menu_stage): game.menu_stage.present(self)
 
 func show_game():
+	journal_leaf=""
+	journal_prints.clear()
 	tasks.clear()
 	fit_canvas()
 	recorder.clear()
@@ -155,7 +160,14 @@ func toggle_rules():
 		if shift.standalone(game):
 			game.guidance.refresh()
 			shift.follow(game.guidance)
-	else: game.pointer.resume_from_ui()
+			if game.world.depth:
+				var mark=game.world.depth.enclosure(game.state,game.local_player)
+				if game.state.get("imprints",{}).get("notices",{}).has(mark):
+					journal_page=3
+					journal_leaf="measure:print:"+mark
+	else:
+		journal_prints.clear()
+		game.pointer.resume_from_ui()
 
 func toggle_pause():
 	if modal=="settings": close_modal()

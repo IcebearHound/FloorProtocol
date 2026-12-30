@@ -30,23 +30,8 @@ var rotation_phase=0.:
 		rotation_phase=value
 		if sleeve: sleeve.material.set_shader_parameter("run",value*.435)
 
-# The same stock used by the printer, the reading room and the two-part
-# paper trail. Do not crop a teammate's view or stamp the document twice.
-const CUTTINGS={
-	"gazette":["personnel",Rect2(2,2,539,720)],
-	"dossier":["personnel",Rect2(545,2,539,720)],
-	"directory":["personnel",Rect2(2,726,539,720)],
-	"voucher":["supper",Rect2(546,1190,537,255)]
-}
-
 static func cutting(key: String) -> Texture2D:
-	if key=="stub": return load("res://assets/last_service/check_carbonstub.png")
-	var spec=CUTTINGS[key]
-	var leaf=AtlasTexture.new()
-	leaf.atlas=load("res://assets/last_service/check_"+spec[0]+".png")
-	leaf.region=spec[1]
-	leaf.filter_clip=true
-	return leaf
+	return preload("res://scripts/campaign/safe07_notices.gd").cutting(key)
 
 func prepare(c,row: Dictionary,picture: Texture2D):
 	item=row

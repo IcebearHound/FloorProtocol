@@ -49,7 +49,10 @@ const RELATED={
 	"measure:personnel":["measure:stub","measure:voucher","measure:meal"],
 	"measure:meal":["measure:pipe","measure:voucher","measure:stub","measure:personnel"],
 	"measure:pipe":["measure:meal","measure:carbon"],
-	"measure:refund":["measure:stub"],
+	"measure:refund":["measure:stub","measure:print:refund"],
+	"measure:valve":["measure:print:valve"],
+	"measure:sounding":["measure:print:sounding"],
+	"measure:negative":["measure:print:negative"],
 	"five_aunt_sms":["five_aunt_callback","five_community_callback"],
 	"five_aunt_callback":["five_aunt_sms"], "five_community_callback":["five_aunt_callback","five_aunt_sms"],
 	"five_red_cord":["five_cut_shadow","five_hot_rice"],"five_hot_rice":["five_red_cord"],
@@ -81,6 +84,9 @@ func counterpart(id: String) -> String:
 	var row=rows.get(id,{})
 	if row.has("paired"): return row.paired
 	var key=row.get("fact","")
+	if key.begins_with("measure:print:"):
+		var field="fact:measure:"+key.trim_prefix("measure:print:")
+		return field if rows.has(field) else ""
 	for other in RELATED.get(key,[]):
 		var target="fact:"+str(other)
 		if rows.has(target): return target
@@ -120,6 +126,7 @@ func collect(c):
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
 		if key==PRINT: kind="底片"
+		elif key.begins_with("measure:print:"): kind="规程"
 		elif f.has("cutting"): kind="原件"
 		elif key in Negative.FRAMES:
 			title=Negative.FRAMES[key]

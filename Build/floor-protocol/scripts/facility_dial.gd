@@ -184,9 +184,12 @@ static func off_grid(h,reading: Array):
 	var p=h.game.local_player
 	if reading.is_empty() or h.game.ui_block or p.monitor or p.task_hold or h.rules_visible or h.backpack.visible or h.modal!="": return
 	Frame.dock(h.canvas,Frame.NW)
-	Ink.corner(h.canvas,Rect2(0,0,442,144))
+	Ink.corner(h.canvas,Rect2(0,0,442,169 if reading.size()>2 else 144))
 	h.text(Vector2(45,61),reading[0],18,AMBER)
 	h.text(Vector2(45,93),reading[1],20,PAPER)
+	if reading.size()>2:
+		var origin="手机  /  记录与核验" if is_instance_valid(h.game.campaign) and h.game.campaign.enabled else "交接台  /  现场留底"
+		h.text(Vector2(45,125),"规程已收录    ·    "+origin,16,DIM)
 	Frame.dock(h.canvas)
 
 static func draw(h,objective: String):

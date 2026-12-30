@@ -111,12 +111,13 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 	var out={}
 	var file=s.get("section_file",{})
 	var marks=s.get("imprints",{})
+	preload("res://scripts/campaign/safe07_notices.gd").append(out,marks,day)
 	if marks.has("folded"):
 		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。第一次 −08.40 米，第二次 −10.50 米。水往表里滴。","day":day}
 	var loop=marks.get("water",{})
 	if not loop.is_empty():
-		var note="检修图上画了两根管：满的倒灌，空的等着通水。先止倒灌，再通空管。中间水位不动的不要碰。"
-		if loop.stage==1: note="关了倒灌那一路，水珠还排在半空，像一条拐过弯的线。检修单下面还有半句：再通空管。"
+		var note="刚才的脚印还湿着。接水盘里少了一滴，表里多了一滴。手轮上方钉着一张检修图。"
+		if loop.stage==1: note="关了倒灌那一路，水珠排在半空，像一条拐过弯的线。另两只表的刻度还是对不上。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
 	if marks.has("headline"):
@@ -144,16 +145,17 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		if marks.has("bed_return"): chart="隔壁也挂上了 S-07。刚才那张床平了。护理交接单上两行“空”都划掉了，边上只写了个 1。"
 		out["measure:admission"]={"source":"隔离病区 · 护理交接","text":chart,"day":day}
 	if marks.has("negative"):
-		var note="停电复核：一人一影。关掉廊灯后会有底片垂下来。往旁边站，看清重叠的两道人影再按窗台的铜片。"
+		var note="隔着五扇窗子看进去，五张桌上是同一份值班记录。总闸旁边钉着一张冲印规程。"
+		if marks.negative.has("dark"): note="灯灭了。玻璃后面落下五张底片。我挪了半步，底片上的手也跟着挪了半步。"
 		if marks.negative.has("clear"): note="我往旁边让了让，那只手还贴在原处。按下铜片后，玻璃里面敲了一声，墙背后又敲了一声。"
 		out["measure:negative"]={"source":"留置室 · 显影记录","text":note,"day":day}
 	if marks.has("sounding"):
 		var dial=marks.sounding
-		var text="一层记两跑，每跑十二级。往上走也在下沉，水准数最深到了 −%.2f 米。鞋印全朝上。"%(.1*(189+21*dial.deepest))
+		var text="一层记两跑，每跑十二级。往上走也在下沉，水准数最深到了 −%.2f 米。铜钉对面的纸倒是一张新的。"%(.1*(189+21*dial.deepest))
 		if dial.has("restored"): text+=" 我学着鞋印倒了十二步。灯再亮时，尽头的铁板那边还多走了一步。"
 		out["measure:sounding"]={"source":"B4 · 铜钉读数","text":text,"day":day}
 	if marks.has("refund"):
-		var ink="出口灯箱挂在能滑动的吊轨上。背后的窗口和前面一样多。旧须知上画了三组脚印，最后一个人站回了登记窗。"
+		var ink="出口灯箱挂在能滑动的吊轨上。背后的窗口和前面一样多。每个窗口边都贴了一张退号须知。"
 		if marks.refund.has("released"): ink="退掉了交接、问询、登记。三下落章以后，还有第四声。最后那张纸从值班员那边退了回来。"
 		out["measure:refund"]={"source":"隔离转运 · 退号联","text":ink,"day":day}
 		if marks.refund.has("claimed"):

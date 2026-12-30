@@ -33,6 +33,7 @@ func mount(map: Node3D,world):
 		var at=L.corner(run,L.DEPTH-.093,-L.HALF,0.) if i==0 else L.corner(run,run.first+L.RUN+run.mid*.5,-L.HALF,-run.span+.093)
 		var panel=world.checkpoint.stock.piece("check_relief",map.get_node("Staircases"),at)
 		panel.rotation.y=-PI*.5 if i==0 else 0.
+		world.depth.notices.pin("valve",panel.transform*Vector3(0,2.229,.064),panel.basis.z)
 		var lamp=OmniLight3D.new()
 		lamp.position=Vector3(0,2.09,.442); lamp.omni_range=2.47
 		lamp.light_color=Color("fff3de")

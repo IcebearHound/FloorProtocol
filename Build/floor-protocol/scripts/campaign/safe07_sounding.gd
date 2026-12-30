@@ -41,6 +41,7 @@ func install(map: Node3D,world):
 		walls.append(Transform3D(Basis.IDENTITY,point))
 		ramp_support(point,-1.,2.92)
 		var rest=point+Vector3(-4.35,-RISE,0.)
+		world.depth.notices.pin("sounding",rest+Vector3(0,1.657,1.352),Vector3.FORWARD)
 		solid(rest+Vector3.DOWN*.09,Vector3(1.74,.18,3.10),"")
 		solid(rest+Vector3.UP*3.017,Vector3(1.74,.325,3.10),"")
 		var soffit=solid(point+Vector3(-L.RUN*.5,1.961,0),Vector3(4.067,.302,3.1),"")

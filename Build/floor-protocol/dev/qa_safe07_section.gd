@@ -196,6 +196,36 @@ func survey(r):
 		if not L.private_floor(at) and not q.walkable(sample): misses.append(at)
 	q.check(misses.is_empty(),"actual landings, pitches and headroom "+str(r.tag)+" / "+str(misses))
 
+func clip(tag: String,point: Vector3,front: Vector3,corner: Vector2):
+	var key="measure:print:"+tag
+	var floor_at=L.seated(point+front*1.08)
+	q.check(q.on_floor(floor_at) and q.free_at(floor_at+Vector3.UP*.05),"readable standing place "+tag)
+	s.elapsed+=.68
+	var was_blocked=p.focus_blocked
+	p.focus_blocked=false
+	q.face_at(floor_at,floor_at+Vector3.UP*1.64+front)
+	d.notices.observe(g); s.elapsed+=.5; d.notices.observe(g)
+	q.check(not File.transcript(s,1).has(key),"no text or plate by mere proximity "+tag)
+	q.face_at(floor_at,point)
+	d.notices.observe(g); s.elapsed+=.19
+	p.focus_blocked=true
+	d.notices.observe(g); s.elapsed+=.5
+	p.focus_blocked=false
+	d.notices.observe(g)
+	q.check(not File.transcript(s,1).has(key),"reading must be uninterrupted "+tag)
+	s.elapsed+=.42; d.notices.observe(g)
+	var copy=s.duplicate(true)
+	Resume.resume(copy)
+	var page=File.transcript(copy,1).get(key,{})
+	if q.check(page.get("cutting","")==tag and d.reading(s,p).size()==3,"filed only the witnessed rule, retained after resume "+tag):
+		var leaf=preload("res://scripts/campaign/record_media.gd").cutting(tag)
+		q.check(leaf is AtlasTexture and leaf.region==Rect2(corner,Vector2(621,621)) and leaf.atlas.get_size()==Vector2(1254,1254),"same illustrated quadrant as the physical print "+tag)
+		var index=preload("res://scripts/campaign/record_index.gd").new()
+		index.collect(q.c)
+		var observation="fact:measure:"+tag
+		q.check(index.counterpart("fact:"+key)==observation and index.counterpart(observation)=="fact:"+key,"desk can pair the sheet with the observation "+tag)
+	p.focus_blocked=was_blocked
+
 func conjugates():
 	for point in [Vector2(4.28,-18.79),Vector2(-8.78,-22.)]:
 		var id=0 if point.x>0 else 1
@@ -233,6 +263,7 @@ func conjugates():
 		var jet=bank.sheet.transform*Vector3(bank.valves[w.high].gauge.position.x,1.607,.277)
 		q.check(flow.thread.visible and flow.route[0].is_equal_approx(d.risers[id].transform*flow.DRAIN) and flow.route[-1].distance_to(jet)<.001,"backflow starts in the real tray and reaches the overflowing tube "+str(id))
 		q.check(bank.valves[w.high].fish[0].visible and not bank.valves[w.empty].gauge.visible,"two distinct cues at eye height")
+		clip("valve",bank.sheet.transform*Vector3(0,2.229,.064),bank.sheet.basis.z,Vector2(3,3))
 		turn_cock(id,invalid)
 		q.check(w.has("recoil") and w.stage==0,"misreading springs back")
 		turn_cock(id,w.high)
@@ -373,6 +404,7 @@ func wickets():
 		s.elapsed+=4.
 		d.refund.tick(g)
 		q.check(d.caught(s,p) and p.position.is_equal_approx(Refund.place(16 if i%2 else 17)) and q.on_floor(p.position),"no time or reverse release "+str(i))
+	clip("refund",Refund.place(17)+Vector3(.934,1.837,1.501),Vector3.FORWARD,Vector2(630,3))
 	at_window(17,false)
 	q.check(s.imprints.refund.step==0,"yellow box alone does not stamp")
 	at_window(17)
@@ -465,6 +497,12 @@ func staff_walk():
 	s.elapsed+=310.
 	d.sounding.tick(g)
 	q.check(d.caught(s,p) and s.imprints.sounding.deepest>6,"no timeout or fixed lap count")
+	var paper=L.LIP+L.INTERVAL*8+Vector3(-4.35,-.443,1.352)
+	q.face_at(L.seated(paper+Vector3.FORWARD*1.08),paper)
+	d.notices.observe(g); s.elapsed+=1.; d.notices.observe(g)
+	q.check(not File.transcript(s,1).has("measure:print:sounding"),"no recording behind the sealed west wall")
+	s.section_file["opened"]=s.elapsed
+	clip("sounding",paper,Vector3.FORWARD,Vector2(3,630))
 	contact(6,4.78,true)
 	for j in range(1,13): contact(7,.29*j,j!=8)
 	q.check(d.caught(s,p) and s.imprints.sounding.readers[p.peer_id].steps==0,"looking away breaks a partial circuit")
@@ -516,6 +554,7 @@ func projections():
 		s.elapsed+=2.713
 		d.contact.tick(g)
 		q.check(d.caught(s,p) and absf(Contact.phase(p.position)-z)>3.98,"both stiles repeat "+str(i))
+	clip("negative",t+Vector3.BACK*Contact.WIDTH*1.5+Vector3(-1.468,1.667,-.651),Vector3.RIGHT,Vector2(630,630))
 	var id=s.imprints.negative.index
 	var correct=Contact.RELEASE+str(id)
 	press_contact(correct)

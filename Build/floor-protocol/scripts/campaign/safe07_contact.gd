@@ -85,6 +85,7 @@ func install(map: Node3D,world,office):
 func breaker(world,root,stock,bay: Vector3,i: int):
 	var cabinet=stock.piece("check_cutout",root,bay+Vector3.LEFT*1.58)
 	cabinet.rotation.y=PI*.5
+	world.depth.notices.pin("negative",cabinet.transform*Vector3(.651,1.667,.112),cabinet.basis.z)
 	var bar=stock.piece("check_throw",cabinet,Vector3(-.482,1.421,.299))
 	bar.rotation.x=.07
 	var key=SHUNT+str(i)
@@ -135,7 +136,7 @@ static func tick(game):
 		if not book.has("negative"):
 			if file.has("at_desk") or u<.291 or u>ROWS-.291: continue
 			book["negative"]={"at":s.elapsed,"index":posmod(s.seed+7,ROWS),"turns":0}
-			game.log_event("留置值班记录","复核门后的房间还是复核门。总闸旁有张旧规程，写着「一人一影」。")
+			game.log_event("留置值班记录","复核门后的房间还是复核门。总闸旁有张卷了边的旧规程。")
 		var record=book.negative
 		if not record.has("aisle"): record["aisle"]={}
 		record.aisle[p.peer_id]=true

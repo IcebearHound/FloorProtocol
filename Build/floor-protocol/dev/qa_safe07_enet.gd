@@ -150,10 +150,11 @@ class Transfer extends Probe:
 		s.monsters=[]; s.rules=[]; s.night_phase="calm"; s.mimic_active=false
 		if not await wait_for(func():return not c.facility_story.landing.fault.quiet(s),25.):
 			check(false,"trip ends before examining the gauges"); return
-		stage(1,Vector3(5.83,-2.1,-17.23),-PI*.5)
+		stage(1,Vector3(5.83,-2.1,-17.23),PI*.5)
 		stage(other,GUEST_START,PI*.5)
 		descend.rpc_id(other)
 		if not await reported("reflected"): return
+		check(marks("notices").has("valve") and Depth.File.transcript(s,1).has("measure:print:valve"),"host can reread the guest's sheet without facing it")
 		check(depth.isolated(game) and marks("water").get("stage",-1)==0,"both peers held by the same unsolved riser")
 		var budget=s.remaining
 		var clock=s.elapsed
@@ -162,7 +163,7 @@ class Transfer extends Probe:
 		if not c.facility_story.checkpoint(): check(false,"rolling checkpoint at a half-open interlock"); return
 		var copy=bytes_to_var(Marshalls.base64_to_raw(c.model.data.facility_snapshot))
 		Depth.resume(copy)
-		check(copy.imprints.water.stage==1 and copy.imprints.water.has("stilled") and not copy.imprints.has("seams"),"checkpoint restores valve position without replaying remote movement")
+		check(copy.imprints.water.stage==1 and copy.imprints.water.has("stilled") and copy.imprints.get("notices",{}).has("valve") and not copy.imprints.has("seams"),"checkpoint restores valve position without replaying remote movement")
 		complete_stroke.rpc_id(other)
 		if not await reported("equalised"): return
 		check(marks("water").has("restored") and not depth.isolated(game),"guest frees both players on host")
@@ -184,6 +185,10 @@ class Transfer extends Probe:
 			# Clear the glass balustrade before moving across the landing.
 			check(await walk(Vector3(5.83,-2.1,-16.27)),"guest reaches upper side of landing")
 			check(await walk(Vector3(5.83,-2.1,-17.83)),"guest stands to the other side of the valve plate")
+			var sheet=game.world.depth.folds.manifold.banks[0].sheet
+			var offset=sheet.transform*Vector3(0.,2.229,.064)-p.camera.global_position
+			look(atan2(-offset.x,-offset.z),atan2(offset.y,Vector2(offset.x,offset.z).length()))
+			check(await wait_for(func():return marks("notices").has("valve"),3.),"guest holds flyer in view; receipt comes back on ordinary snapshot")
 		ack.rpc_id(1,"reflected",failures.is_empty())
 
 	func operate(rising: bool) -> bool:

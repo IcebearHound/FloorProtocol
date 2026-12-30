@@ -18,7 +18,8 @@ const HOVER=Color("29413c")
 const LIVE=Signals.SAFE
 const AMBER=Signals.WAIT
 const RED=Signals.STOP
-const TABS=["本层须知","检修工单","任务导向"]
+const TABS=["本层须知","检修工单","任务导向","现场留底"]
+const Sheets=preload("res://scripts/campaign/safe07_notices.gd")
 const PER_PAGE=9
 static var shell: Texture2D
 static var lamps={}
@@ -29,8 +30,32 @@ static func standalone(g) -> bool:
 static func shown(g) -> bool:
 	return standalone(g) and g.hud.rules_visible and g.hud.modal.is_empty() and not g.ui_block and not g.local_player.monitor and not g.hud.backpack.visible
 
-static func tab(i: int) -> Rect2:
-	return Rect2(244+202*i,178,193,51)
+static func tab(i: int,compact:=false) -> Rect2:
+	if compact: return Rect2(244+174*i,178,170,51)
+	return Rect2(244+202*i,178,166 if i==3 else 193,51)
+
+# There is no phone in an independent night shift. Show the fourth
+# divider only after a real sheet has been found, with no empty slots
+# for undiscovered prints (in particular the unlisted floor).
+static func leaves(s: Dictionary) -> Dictionary:
+	if s.get("imprints",{}).is_empty(): return {}
+	var pages_found={}
+	var entries=preload("res://scripts/campaign/safe07_underprint.gd").transcript(s,1)
+	for id in entries:
+		if entries[id].has("cutting"): pages_found[id]=entries[id]
+	return pages_found
+
+static func thumb(i: int) -> Rect2:
+	return Rect2(710+98*(i%5),512+86*floori(i/5.),86,76)
+
+static func turn_sheet(g,items: Dictionary,step: int):
+	if items.is_empty(): return
+	var ids=items.keys()
+	var current=maxi(0,ids.find(g.hud.journal_leaf))
+	var next=ids[posmod(current+step,ids.size())]
+	if next==g.hud.journal_leaf: return
+	g.hud.journal_leaf=next
+	g.sound.ui("tab")
 
 static func progress(i: int) -> Rect2:
 	return Rect2(802,279+48*i,394,45)
@@ -125,41 +150,46 @@ static func checklist(g) -> Array:
 
 static func input(g,event: InputEvent) -> bool:
 	var h=g.hud
+	if not event is InputEventKey and not event is InputEventMouseButton: return false
+	var items=leaves(g.state)
+	var count=3 if items.is_empty() else 4
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key in [KEY_ESCAPE,KEY_R]:
 			h.toggle_rules()
 			return true
-		if key in [KEY_1,KEY_2,KEY_3]:
+		if key>=KEY_1 and key<KEY_1+count:
 			select(g,key-KEY_1)
 			return true
 		if key in [KEY_LEFT,KEY_RIGHT]:
-			select(g,posmod(h.journal_page+(-1 if key==KEY_LEFT else 1),3))
+			select(g,posmod(h.journal_page+(-1 if key==KEY_LEFT else 1),count))
 			return true
-		if h.journal_page==2 and key in [KEY_PAGEUP,KEY_PAGEDOWN]:
-			flip(g,-1 if key==KEY_PAGEUP else 1)
+		if h.journal_page in [2,3] and key in [KEY_PAGEUP,KEY_PAGEDOWN]:
+			if h.journal_page==3: turn_sheet(g,items,-1 if key==KEY_PAGEUP else 1)
+			else: flip(g,-1 if key==KEY_PAGEUP else 1)
 			return true
 	if not event is InputEventMouseButton or not event.pressed: return false
-	if h.journal_page==2 and event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
-		flip(g,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+	if h.journal_page in [2,3] and event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+		if h.journal_page==3: turn_sheet(g,items,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+		else: flip(g,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 		return true
 	if event.button_index!=MOUSE_BUTTON_LEFT: return false
 	var at=h.canvas.get_global_transform_with_canvas().affine_inverse()*event.position
 	if CLOSE.has_point(at):
 		h.toggle_rules()
 		return true
-	for i in range(3):
-		if tab(i).has_point(at):
+	for i in range(count):
+		if tab(i,count==4 and Pad.active).has_point(at):
 			select(g,i)
 			return true
 	match h.journal_page:
 		0:
-			var items=checklist(g)
-			for i in range(items.size()):
+			var jobs_left=checklist(g)
+			for i in range(jobs_left.size()):
 				if not progress(i).has_point(at): continue
-				var key=items[i][5]
+				var key=jobs_left[i][5]
 				if key=="tickets": select(g,1)
-				elif not items[i][4]: trace(g,key)
+				elif not jobs_left[i][4]: trace(g,key)
 				break
 		1:
 			var jobs=tickets(g)
@@ -178,6 +208,12 @@ static func input(g,event: InputEvent) -> bool:
 					if target(i).has_point(at):
 						trace(g,guide.entries[index].key)
 						break
+		3:
+			for i in items.size():
+				if not thumb(i).has_point(at): continue
+				h.journal_leaf=items.keys()[i]
+				g.sound.ui("tab")
+				break
 	return true
 
 # Use the same 48 and 72 s clocks as the floor. The alarm phase and the
@@ -267,18 +303,24 @@ static func draw(h,g,p,s):
 	h.rect(CLOSE,Color("554933") if over else Color("171815bf"),AMBER if over else Color("7f7867"))
 	cap(h,1039,77,"R","B",AMBER if over else PAPER)
 	label(h,1089,99,"收起",18,PAPER)
-	for i in range(3):
-		var box=tab(i)
+	var items=leaves(s)
+	var compact=Pad.active and not items.is_empty()
+	if h.journal_page==3 and items.is_empty(): h.journal_page=0
+	for i in range(3 if items.is_empty() else 4):
+		var box=tab(i,compact)
 		var x=box.position.x
 		var chosen=h.journal_page==i
 		over=box.has_point(mouse)
 		var ink=LIVE if chosen else PAPER if over else DIM
 		h.rect(box,Color("1b3731") if chosen else HOVER if over else Color("101918"))
 		if chosen: h.rect(Rect2(x,226,box.size.x,3),LIVE)
-		if Pad.active: icon(h,["alarm_on","repair","track"][i],x+36,203,26,ink)
+		if Pad.active: icon(h,["alarm_on","repair","track","file"][i],x+36,203,26,ink)
 		else: cap(h,x+23,189,str(i+1),"",ink)
-		label(h,x+72,211,TABS[i],21,ink)
-	if Pad.active:
+		label(h,x+(64 if i==3 else 72),211,TABS[i],21,ink)
+	if compact:
+		cap(h,949,189,"","LB",DIM)
+		cap(h,991,189,"","RB",DIM)
+	elif Pad.active:
 		cap(h,856,189,"","LB",DIM)
 		cap(h,901,189,"","RB",DIM)
 		label(h,947,210,"切换",16,DIM)
@@ -290,9 +332,36 @@ static func draw(h,g,p,s):
 		0: overview(h,g,p,s,mouse)
 		1: repairs(h,g,s,mouse)
 		2: routes(h,g,p,mouse)
+		3: originals(h,items,mouse)
 	# Printed below the screen, between the two metal ribs.
-	var rail=["查阅时，夜班照常计时","同伴查到的读数会同步到这里","直线距离   /   收起后跟随路标"][h.journal_page]
+	var rail=["查阅时，夜班照常计时","同伴查到的读数会同步到这里","直线距离   /   收起后跟随路标","同班留底   /   对准现场规程即可收录"][h.journal_page]
 	label(h,536,788,rail,16,Color("d1c5aa"),368,HORIZONTAL_ALIGNMENT_CENTER)
+
+static func place_sheet(h,key: String,area: Rect2):
+	if not h.journal_prints.has(key): h.journal_prints[key]=Sheets.cutting(key)
+	var texture=h.journal_prints[key]
+	var span=texture.get_size()
+	var ratio=minf(area.size.x/span.x,area.size.y/span.y)
+	h.canvas.draw_texture_rect(texture,Rect2(area.get_center()-span*ratio*.5,span*ratio),false)
+
+static func originals(h,items: Dictionary,mouse: Vector2):
+	var ids=items.keys()
+	if not items.has(h.journal_leaf): h.journal_leaf=ids[0]
+	var page=items[h.journal_leaf]
+	place_sheet(h,page.cutting,Rect2(244,248,426,426))
+	h.line(Vector2(688,251),Vector2(688,674),Color("575155"))
+	label(h,710,276,page.source,23,AMBER)
+	number(h,1070,278,"%02d / %02d"%[ids.find(h.journal_leaf)+1,ids.size()],24,PAPER,126)
+	h.canvas.draw_multiline_string(Ink.BODY,Vector2(710,323),page.text,HORIZONTAL_ALIGNMENT_LEFT,482.,19,6,PAPER,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
+	label(h,710,490,"原件留底",18,AMBER)
+	if ids.size()>1:
+		label(h,845,490,"选择下方原件" if Pad.active else "滚轮  /  PgUp  PgDn   翻页",16,PAPER,350,HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in ids.size():
+		var slot=thumb(i)
+		var active=ids[i]==h.journal_leaf
+		var hot=slot.has_point(mouse)
+		place_sheet(h,items[ids[i]].cutting,slot.grow(-5.))
+		h.canvas.draw_rect(slot,AMBER if active else PAPER if hot else Color("4c4643"),false,2. if active else 1.)
 
 static func overview(h,g,p,s,mouse: Vector2):
 	label(h,244,264,"本班警戒",17,DIM)

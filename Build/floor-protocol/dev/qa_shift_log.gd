@@ -43,6 +43,8 @@ class Desk extends Control:
 	var ui_block=false
 	var rules_visible=true
 	var journal_page=0
+	var journal_leaf=""
+	var journal_prints={}
 	var local_player=Player.new()
 	var players={}
 	var seen=[]
@@ -176,6 +178,22 @@ func proof():
 	g.position=Vector2.ZERO; g.scale=root.get_visible_rect().size/g.size
 	await shot("trace-two")
 	check(press(KEY_1) and g.journal_page==0 and press(KEY_2) and g.journal_page==1 and press(KEY_3) and g.journal_page==2,"all numbered controls")
+	check(Log.leaves(s).is_empty() and not press(KEY_4) and g.journal_page==2,"no traces of unseen procedures")
+	s["imprints"]={"notices":{"valve":2.13},"refund":{"released":3.6,"claimed":5.84}}
+	check(press(KEY_4) and g.journal_page==3 and Log.leaves(s).size()==2,"only the witnessed sheet and released stub")
+	check(click(Log.thumb(0)) and g.journal_leaf=="measure:print:valve","original two-glass diagram")
+	await shot("source")
+	check(press(KEY_PAGEDOWN) and g.journal_leaf=="measure:stub","page to the pink original")
+	check(click(Log.thumb(0),MOUSE_BUTTON_WHEEL_DOWN) and g.journal_leaf=="measure:print:valve","wheel wraps between two records")
+	Pad.active=true; Pad.cursor=true
+	check(press(KEY_RIGHT) and g.journal_page==0 and click(Log.tab(3,true)) and g.journal_page==3,"compact shoulder circuit and touch target")
+	s.imprints.notices.merge({"sounding":12.,"negative":15.,"refund":9.})
+	s.imprints.merge({"payroll":5.,"headline":6.,"last_copy":7.})
+	check(Log.leaves(s).size()==8 and click(Log.thumb(7)) and Log.leaves(s).has(g.journal_leaf),"second row is reachable, no speculative filing")
+	await shot("carbons-pad")
+	check(press(KEY_3) and g.journal_page==2,"resume targets")
+	Pad.active=false; Pad.cursor=false
+	s.erase("imprints")
 	check(click(Log.CLOSE) and not g.rules_visible,"close badge")
 	check(pad.binding(JOY_BUTTON_RIGHT_SHOULDER)==KEY_B,"RB returns to the unified backpack binding")
 	g.rules_visible=true
