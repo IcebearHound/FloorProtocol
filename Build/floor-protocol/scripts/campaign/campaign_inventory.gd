@@ -154,6 +154,9 @@ func inventory_notes(key: String) -> String:
 		if key=="water": return action+"喝一瓶。身上没有响瓶时，会用空瓶做一个。\n"+recovery
 		if key=="energy_drink":
 			return action+"饮用。%d 秒内体力恢复加快 %d%%，效果结束后才能再喝。\n饥饿或缺水仍会限制体力上限。"%[Catalog.Food.DEFINITIONS[key].boost,Catalog.Food.RECOVERY_BONUS]
+		if key=="energy_bar":
+			return action+"吃一根。%d 秒内体力恢复加快 %d%%。已有加速时只补饱食，不延长倒计时。"%[Catalog.Food.DEFINITIONS[key].boost,Catalog.Food.RECOVERY_BONUS]
+		if key=="compressed_biscuit": return action+"食用。不补水，长途出门记得带水。\n"+recovery
 		if key in Catalog.Food.CANS: return action+"饮用，最多补到 100 点。\n"+recovery
 		return action+("喝汤" if key=="food" else "食用")+"，最多补到 100 点。\n"+recovery
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"

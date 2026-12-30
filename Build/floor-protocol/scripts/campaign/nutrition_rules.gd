@@ -59,10 +59,12 @@ static func restore_consumed(data: Dictionary,id: int,item: String):
 	if not FOODS.has(item) or not data.get("nutrition",{}).has(str(id)): return
 	var n=data.nutrition[str(id)]
 	for field in ["hunger","hydration"]: n[field]=minf(100,float(n[field])+FOODS[item][field])
-	if FOODS[item].has("boost"): n.energy_left=float(FOODS[item].boost)
+	# A bar can still feed a hungry player during a boost, but cannot
+	# reset, shorten or stack the drink's recovery clock.
+	if FOODS[item].has("boost") and n.get("energy_left",0.)<=0.: n.energy_left=float(FOODS[item].boost)
 static func useful(needs: Dictionary,item: String) -> bool:
 	if needs.is_empty() or not FOODS.has(item): return false
-	if FOODS[item].has("boost"): return needs.get("energy_left",0.)<=0.
+	if item=="energy_drink": return needs.get("energy_left",0.)<=0.
 	for field in ["hunger","hydration"]:
 		if FOODS[item][field]>0 and needs[field]<100: return true
 	return false
@@ -72,7 +74,7 @@ static func consume(model,id: int,item: String) -> String:
 	if not model.data.get("nutrition",{}).has(str(id)): return "个人状态尚未就绪。"
 	var n=model.data.nutrition[str(id)]
 	if not useful(n,item):
-		if FOODS[item].has("boost"): return "体力恢复加速中，%d 秒后可再喝。"%ceili(n.energy_left)
+		if item=="energy_drink": return "体力恢复加速中，%d 秒后可再喝。"%ceili(n.energy_left)
 		return "状态充足，保留这份补给。"
 	if not model.spend(item): return "背包里没有这份补给。"
 	restore_consumed(model.data,id,item)

@@ -6,7 +6,7 @@ static var icon_cache: Dictionary={}
 const STORY_ICONS=["portable_power","tester","strap","alley_module","repair_stock","evac_toolbox","window_boards","well_bypass","well_toolbox","hatch_brace","hatch_bar","contaminated_parcel","cloth","paper_map","wedge","medical_kit","medical_card","medical_record","blueprint","plate_rubbing","replacement_glass","fixed_alarm","care_kit","care_dressing","care_water","dirty_canvas"]
 static func survival_icon(key: String) -> Texture2D:
 	return Icons.survival_texture(key)
-const SHOP_ITEMS=["flashlight","food","water","bread","sandwich","muffin","battery","bandage","powerbank"]+Food.CANS
+const SHOP_ITEMS=["flashlight","food","water","bread","sandwich","muffin","battery","bandage","powerbank"]+Food.PACKAGED
 const DEFINITIONS={
 	"phone":{"name":"手机","icon":"phone"},
 	"powerbank":{"name":"充电宝 · 两次满充","icon":"powerbank","price":99},
@@ -21,6 +21,9 @@ const DEFINITIONS={
 	"energy_drink":Food.DEFINITIONS.energy_drink,
 	"electrolyte":Food.DEFINITIONS.electrolyte,
 	"red_bean_milk":Food.DEFINITIONS.red_bean_milk,
+	"energy_bar":Food.DEFINITIONS.energy_bar,
+	"chocolate":Food.DEFINITIONS.chocolate,
+	"compressed_biscuit":Food.DEFINITIONS.compressed_biscuit,
 	"rattle":{"name":"响瓶","icon":"rattle"},
 	"parts":{"name":"维修材料","icon":"parts","price":28},
 	"battery":{"name":"电池","icon":"battery","price":8},
@@ -106,7 +109,7 @@ static func icon(key: String) -> Texture2D:
 	if key=="drone": return preload("res://scripts/campaign/airlift_icon.gd").texture()
 	if key=="drone_cell": return preload("res://scripts/campaign/airlift_icon.gd").cell()
 	if key=="sealed_file": return preload("res://scripts/campaign/sealed_file.gd").icon()
-	if key in Food.CANS: return Icons.field_texture(key)
+	if key in Food.PACKAGED: return Icons.field_texture(key)
 	if key=="rattle": return preload("res://scripts/campaign/rattle_bottle.gd").stamp_icon()
 	if key in STORY_ICONS:
 		var story="story_prop:"+key

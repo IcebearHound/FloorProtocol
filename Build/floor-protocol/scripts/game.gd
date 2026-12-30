@@ -18,7 +18,8 @@ const VERSION = "0.24.0-dev.20261229"
 # The last order transfers all views to a host-timed scene. Older peers
 # would still wait for a manual inspection at the restaurant window.
 # Peers share the canned drink IDs, sip animation and personal recovery clock.
-const NETWORK_PROTOCOL = 132
+# All peers need the snack keys, bite models and shared boost rules.
+const NETWORK_PROTOCOL = 133
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")

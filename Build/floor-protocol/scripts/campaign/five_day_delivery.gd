@@ -21,7 +21,7 @@ const WAIT_SECONDS=18.0
 const OBSERVE_SECONDS=1.2
 const WINDOWS=["D2-02","D2-03","D3-02","D3-03","D4-02"]
 const AISLES={"补给":["water","bread","battery","drone","drone_cell","parts","powerbank","camera","spiderbot"],
-	"餐食":["food","dumplings","noodle_soup","pizza","sandwich","muffin","curry"]+Catalog.Food.CANS,
+	"餐食":["food","dumplings","noodle_soup","pizza","sandwich","muffin","curry"]+Catalog.Food.PACKAGED,
 	"医护":["bandage","aid","medicine","defibrillator"]}
 const GOODS=AISLES["补给"]+AISLES["餐食"]+AISLES["医护"]
 var aisle="补给"

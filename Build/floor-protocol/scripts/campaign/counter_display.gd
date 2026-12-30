@@ -29,7 +29,7 @@ var rung=0.
 func stock(items: Array,library):
 	name="CounterDisplay"
 	size=FRAME
-	columns=2 if items.size()<=4 else 3 if items.size()==9 else 4
+	columns=2 if items.size()<=4 else 3 if items.size()==9 else 5 if items.size()>12 else 4
 	count=items.size()
 	rows=ceili(float(count)/columns)
 	cell=FRAME/Vector2(columns,rows)
@@ -137,7 +137,7 @@ func _draw():
 		var key=pieces[i].item
 		var item=Rules.Catalog.DEFINITIONS[key]
 		var tile=slot(i)
-		var w=minf(cell.x-44.,190.)
+		var w=cell.x-12. if columns==5 else minf(cell.x-44.,190.)
 		var tag=Rect2(tile.get_center().x-w*.5,tile.end.y-50.,w,35.)
 		draw_rect(Rect2(tag.position+Vector2(1,4),tag.size),Color("0000008d"))
 		draw_rect(tag,Color("ffc77a") if selection==i else Color("dfd6b7"))

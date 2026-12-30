@@ -55,11 +55,11 @@ func run():
 		var camera=root.get_camera_3d()
 		camera.position=Vector3(0,0,1.)
 		camera.rotation=Vector3.ZERO
-		camera.fov=29
+		camera.fov=36
 		for i in shelves.size():
 			var prop=shelves[i]
 			prop.rotation=Vector3(.93 if i<4 else .55,.21,0)
-			prop.position=Vector3((i-1.5 if i<4 else (i-5)*1.19)*.205,.107 if i<4 else -.108,0.)
+			prop.position=Vector3((i%5-2)*.21,.107 if i<5 else -.108,0.)
 		await frames(7)
 		await capture("servings")
 		for prop in shelves:prop.rotation=Vector3(.12,.22,0)

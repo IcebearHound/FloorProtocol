@@ -627,7 +627,7 @@ func ration_pose(item: String,t: float,offset: Vector3) -> Transform3D:
 	elif item!="water":
 		# Ease back from the lips before the hand drops. The cut edge
 		# faces the lens; keep the bowl steady enough to see inside.
-		var pastry=item in ["bread","muffin","sandwich"]
+		var pastry=item in ["bread","muffin","sandwich"] or item in Props.Meals.SNACKS
 		raise=smoothstep(.13,.83,t)*(1.-smoothstep(.98,1.34,t))
 		turn=.43+raise*.42 if pastry else .05
 		end=Vector3(.051,-.146,-.235) if pastry else Vector3(.039,-.14,-.282)

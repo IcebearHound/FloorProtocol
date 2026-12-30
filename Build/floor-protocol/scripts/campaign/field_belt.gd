@@ -11,7 +11,7 @@ const MINT=Color("93dccc")
 # The archive viewer owns the wheel when aimed at the live negative.
 # A phone has its own key; a quest item can be pocketed without dropping it.
 const NIGHT=["flashlight","fuse","case","aid","detector","lure","battery","tapes","tool","powerbank"]
-const SUGGESTED=["flashlight","repair_pliers","powerbank","bandage","aid","medicine","water","bread","food","paper_map"]+preload("res://scripts/campaign/food_catalog.gd").CANS
+const SUGGESTED=["flashlight","repair_pliers","powerbank","bandage","aid","medicine","water","bread","food","paper_map"]+preload("res://scripts/campaign/food_catalog.gd").PACKAGED
 var detents=[]
 var icons=[]
 var choice=""

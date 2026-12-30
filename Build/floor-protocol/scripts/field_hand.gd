@@ -15,6 +15,7 @@ const GRIPS={
 # and grip. Bent dishes, feet and straps often sit well above the lowest vertex.
 const SUPPORTS={
 	"food":[-.0258,.63,"Bowl"], "curry":[-.0258,.63,"Bowl"], "noodle_soup":[-.0258,.63,"Bowl"],
+	"energy_bar":[-.027,.43,"Carry"], "chocolate":[-.027,.43,"Carry"], "compressed_biscuit":[-.027,.43,"Carry"],
 	"dumplings":[-.028,.63,"Carry"], "muffin":[-.0285,.63,"Cup"],
 	"sandwich":[-.02205,.79,"Bowl"], "bread":[-.0286,.73,"Bowl"],
 	"aid":[.0043,-.265,"Carry"], "revival":[0.,-.30,"Carry"], "defibrillator":[-.03,-.35,"Carry"],

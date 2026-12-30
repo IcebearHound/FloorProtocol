@@ -27,11 +27,13 @@ func display(game,item: String):
 		if inv.Catalog.Food.DEFINITIONS.has(item):
 			var n=c.public.get("nutrition",{}).get(str(p.peer_id),{})
 			var remaining=c.Nutrition.energy_seconds(c.public,p.peer_id) if def.has("boost") else 0
-			if remaining>0: note="回体加速中，%d 秒后可再喝"%remaining
+			if item=="energy_bar" and n.get("hunger",100.)>=100.: note="饱食已满，留到饿了再吃"
+			elif item=="energy_bar" and remaining>0: note="只补饱食，回体加速还剩 %d 秒"%remaining
+			elif remaining>0: note="回体加速中，%d 秒后可再喝"%remaining
 			elif def.has("boost"): note="体力恢复速度 +%d%%   ·   持续 %d 秒"%[inv.Catalog.Food.RECOVERY_BONUS,def.boost]
 			for spec in [["hunger","饱食",Color("e8b36f")],["hydration","水分",Color("95bfdb")]]:
 				var key=spec[0]
-				if remaining==0 and n.has(key) and def[key]>0:
+				if (remaining==0 or item=="energy_bar") and n.has(key) and def[key]>0:
 					next.append([spec[1],n[key],100.,minf(100.-n[key],def[key]),spec[2]])
 		elif def.has("heal"):
 			next.append(["生命",p.health,p.max_health(),minf(p.max_health()-p.health,def.heal),INK])

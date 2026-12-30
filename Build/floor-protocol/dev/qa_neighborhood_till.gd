@@ -46,8 +46,8 @@ func drill():
 		var item={"shop":"water","diner_service":"pizza","hospital_pharmacy":"bandage","gas_service":"battery"}[station]
 		var goal=till.items.find(item)
 		if station=="diner_service":
-			await tap(KEY_S); await tap(KEY_D)
-			check(till.items[till.selected]=="sandwich","four-column shelf moves down then right")
+			await tap(KEY_S)
+			check(till.items[till.selected]=="sandwich","five-column shelf moves down one row")
 			await tap(KEY_A)
 		else:await click(till.shelf.buttons[goal])
 		await create_timer(.25).timeout

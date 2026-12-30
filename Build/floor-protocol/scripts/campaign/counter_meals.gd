@@ -1,7 +1,8 @@
 extends "res://scripts/campaign/prop_surface.gd"
 ## Bag, equipment viewport, shop and shared table use the same solid.
 const Kitchen=preload("res://scripts/campaign/porcelain_kitchen.gd")
-const MENU=["food","noodle_soup","curry","dumplings","sandwich","muffin","bread"]
+const SNACKS=preload("res://scripts/campaign/food_catalog.gd").SNACKS
+const MENU=["food","noodle_soup","curry","dumplings","sandwich","muffin","bread"]+SNACKS
 const Slice=preload("res://scripts/campaign/five_day_pizza_slice.gd")
 const EDIBLES=MENU+["pizza"]
 static var bites={}
@@ -11,7 +12,9 @@ static var uncapped: ArrayMesh
 static func portion(key: String,after: bool) -> ArrayMesh:
 	if key=="pizza": return Slice.Oven.portion(0,Slice.BITTEN[1 if after else 0])
 	var cache=bites if after else dishes
-	if not cache.has(key):cache[key]=Kitchen.new().cook(key,after)
+	if not cache.has(key):
+		var cook=preload("res://scripts/campaign/pocket_snack.gd").new() if key in SNACKS else Kitchen.new()
+		cache[key]=cook.cook(key,after)
 	return cache[key]
 
 static func serve(key: String) -> MeshInstance3D:

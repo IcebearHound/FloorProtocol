@@ -145,6 +145,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		"wedge": yaw=1.01
 		"food","noodle_soup","curry","dumplings": yaw=.18; pitch=.8
 		"bread","sandwich": yaw=.27; pitch=.54
+		"energy_bar","chocolate","compressed_biscuit": yaw=.32; pitch=1.08
 		"powerbank": yaw=-.383; pitch=.243
 		"phone": yaw=-.36; pitch=.16
 		"replacement_glass": yaw=-.33; pitch=.28

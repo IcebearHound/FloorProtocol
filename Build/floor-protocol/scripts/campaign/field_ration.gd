@@ -13,6 +13,7 @@ var condition=""
 var label=""
 var gain_food=0
 var gain_water=0
+var gain_seconds=0
 var pack_hint=false
 const ALERT=20.0
 const HOLD=.65
@@ -107,9 +108,10 @@ func present(c,p,shown: bool):
 	var title="缺水" if primary=="hydration" else "饥饿"
 	var action=""
 	var pack=false
-	var food=0; var water=0
+	var food=0; var water=0; var seconds=0
 	if not selected.is_empty():
 		var portion=Nutrition.FOODS[selected]
+		if n.get("energy_left",0.)<=0.: seconds=int(portion.get("boost",0))
 		action="喝瓶装水" if selected=="water" else ("吃" if Catalog.Food.verb(selected)==&"eat" else "喝")+portion.name
 		# Use the same rounded gauge difference as the confirmed receipt.
 		food=roundi(minf(100,n.hunger+portion.hunger))-roundi(n.hunger)
@@ -123,14 +125,14 @@ func present(c,p,shown: bool):
 			action="查看预留物资"; pack=true
 		elif primary=="hydration": action="寻找饮水机"
 		else: action="查看背包"; pack=true
-	if selected!=item or title!=need or critical!=urgent or note!=detail or action!=label or food!=gain_food or water!=gain_water:
+	if selected!=item or title!=need or critical!=urgent or note!=detail or action!=label or food!=gain_food or water!=gain_water or seconds!=gain_seconds:
 		need=title; condition=primary; item=selected; urgent=critical; detail=note
-		label=action; gain_food=food; gain_water=water; pack_hint=pack
+		label=action; gain_food=food; gain_water=water; gain_seconds=seconds; pack_hint=pack
 		art=Catalog.ui_icon(item) if not item.is_empty() else null
 		accessibility_name=need+"，"+detail+"。"+("按住 N " if art else "B " if pack_hint else "")+label
 		if gain_food>0: accessibility_name+="，饱食 +%d"%gain_food
 		if gain_water>0: accessibility_name+="，水分 +%d"%gain_water
-		if item=="energy_drink": accessibility_name+="，体力恢复加速 %d 秒"%Nutrition.FOODS[item].boost
+		if gain_seconds>0: accessibility_name+="，体力恢复加速 %d 秒"%gain_seconds
 		queue_redraw()
 	show()
 
@@ -162,7 +164,7 @@ func _draw():
 	draw_string(Registry.BODY,Vector2(61,50),label,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Registry.INK)
 	if gain_food>0: benefit(58,"hunger",gain_food)
 	if gain_water>0: benefit(118 if gain_food>0 else 58,"hydration",gain_water)
-	if item=="energy_drink": draw_string(Registry.BODY,Vector2(116,72),"回体 %ds"%Nutrition.FOODS[item].boost,HORIZONTAL_ALIGNMENT_LEFT,70,15,HOLD_INK)
+	if gain_seconds>0: draw_string(Registry.BODY,Vector2(116,72),"回体 %ds"%gain_seconds,HORIZONTAL_ALIGNMENT_LEFT,70,15,HOLD_INK)
 	var center=Vector2(211,55)
 	var down=not held.is_empty()
 	draw_circle(center,22,HOLD_INK if down else Color("1c2426"),true,-1,true)

@@ -73,8 +73,10 @@ static func field_asset_id(key: String) -> String:
 	return FIELD_ART_ALIASES.get(key,"")
 
 static func field_texture(key: String) -> Texture2D:
-	if key in Food.CANS:
-		if not textures.has(key): textures[key]=preload("res://scripts/campaign/drink_can.gd").icon(key)
+	if key in Food.PACKAGED:
+		if not textures.has(key):
+			var art=preload("res://scripts/campaign/drink_can.gd") if key in Food.CANS else preload("res://scripts/campaign/pocket_snack.gd")
+			textures[key]=art.icon(key)
 		return textures[key]
 	var asset=field_asset_id(key)
 	if asset.is_empty(): return null

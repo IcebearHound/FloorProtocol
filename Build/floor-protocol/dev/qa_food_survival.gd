@@ -55,8 +55,9 @@ func run():
 			check(s.data.supplies[key]==1 and Fridge.used(Fridge.contents(Domestic.flags(s.data,house)))==0,key+" retrieval conserves stock "+house)
 		if key!="water":
 			var icon=Catalog.icon(key)
-			if key in Food.CANS:
-				check(icon!=null and icon==Catalog.ui_icon(key) and Food.verb(key)==&"drink",key+" has a shared icon and drink action")
+			if key in Food.PACKAGED:
+				var verb=&"drink" if key in Food.CANS else &"eat"
+				check(icon!=null and icon==Catalog.ui_icon(key) and Food.verb(key)==verb,key+" has a shared icon and matching action")
 				check(key in Catalog.SHOP_ITEMS and key in Delivery.AISLES["餐食"] and Delivery.valid_goods({key:1},false),key+" in-store and online")
 			else:
 				check(icon is AtlasTexture and icon.region.size==Vector2(96,96) and icon.atlas.resource_path.ends_with(Food.DEFINITIONS[key].sprite+".png"),key+" uses its named Food Inventory Sprites frame")
@@ -66,6 +67,20 @@ func run():
 	check(s.save_game() and loaded.load_game(s.save_path) and loaded.data.supplies==s.data.supplies,"all new food stocks survive save/load with exact counts")
 	Nutrition.bind(loaded.data,3,"food-test-host")
 	check(Nutrition.energy_seconds(loaded.data,3)==45 and Nutrition.energy_seconds(loaded.data,2)==0,"boost follows identity across reload and rebind")
+	var snack=State.new(); snack.begin(42); Nutrition.bind(snack.data,1,"snack-owner")
+	var needs=Nutrition.state(snack.data,1)
+	snack.data.supplies.energy_bar=2; snack.data.supplies.energy_drink=1
+	Nutrition.consume(snack,1,"energy_bar")
+	check(snack.data.supplies.energy_bar==2 and not needs.has("energy_left"),"no bar spent when full")
+	needs.hunger=30.
+	Nutrition.consume(snack,1,"energy_bar")
+	check(needs.hunger==62. and needs.energy_left==25. and Nutrition.recovery_factor(snack.data,1)==1.5,"bar starts a shorter boost")
+	Nutrition.tick(snack.data,5.,{1:true})
+	Nutrition.consume(snack,1,"energy_drink")
+	Nutrition.consume(snack,1,"energy_bar")
+	check(snack.data.supplies.energy_drink==1 and snack.data.supplies.energy_bar==0 and needs.hunger>93. and needs.energy_left==20.,"bar still feeds; neither item refreshes the shared clock")
+	Nutrition.tick(snack.data,20.,{1:true})
+	check(Nutrition.recovery_factor(snack.data,1)==1.,"bar expires normally")
 	for invalid in [-1.,46.,"45",INF]:
 		var broken=Nutrition.initial(); broken.energy_left=invalid
 		check(not Nutrition.valid({"nutrition_profiles":{"owner":broken}}),"reject invalid boost time "+str(invalid))
