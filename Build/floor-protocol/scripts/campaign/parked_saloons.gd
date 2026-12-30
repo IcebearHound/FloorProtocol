@@ -21,9 +21,9 @@ const OCCLUSION=6
 # Install runs before physics. Use the *finished* lots, not imported lawn
 # heights. The two middle stripes of B03/Lines_01 run 1.420 m west over
 # 4.787 m south. Centre the car between them, 60 cm down the bay so its
-# rear clears the raised diner terrace. diner_support uses the asphalt's
-# visible top (-3.28 mm), not the old centimetre-rounded collider.
-const DINER_PARK=Vector3(-7.9443,-.00328,9.7593)
+# rear clears the raised diner terrace. All four tyres land on the
+# measured B03/Asphalt/AssetCollision plane (-5.6595 mm).
+const DINER_PARK=Vector3(-7.9443,-.0056595,9.7593)
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 # The south plaza (Outer.south) is level at 0 from z=64.76 to 91.76.
 const CONTACT_Y=[-.16,-.16,.155,0.,-.16,-.16]
