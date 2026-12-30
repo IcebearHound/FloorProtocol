@@ -2,32 +2,46 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## The continuous route owns movement, E actions and the personal checkpoint.
 ## Add actual phone hit tests and verify directions at the moments of handoff.
 func tap_label(caption: String) -> bool:
-	for button in c.panel_body.find_children("*","Button",true,false):
-		if button.text==caption: return await opening_click(button,caption)
-	return check(false,"missing phone control: "+caption)
+	var resolve=route_phone_button.bind(caption,false)
+	return await opening_click(resolve.call(),caption,resolve)
+
+func open_pass() -> bool:
+	key(KEY_TAB); key(KEY_TAB,false); await step(5)
+	if not await ready_phone(): return false
+	# A fresh evidence notification can take Tab into a nested app.
+	if c.handbook.page!="tasks":
+		if not await phone_back_home() or not await tap_label("接待单"): return false
+	return check(c.handbook.page=="tasks","phone opens personal reception card")
 
 func safe_intake_route():
 	if not check(c.safe_guidance().key=="register" and c.handbook.destination()=="register","arrival guides this player to registration"): return
-	key(KEY_TAB); key(KEY_TAB,false); await step(5)
-	if not await ready_phone(): return
-	if not await tap_label("接待单"): return
-	if not check(c.handbook.page=="tasks","home opens personal reception card"): return
+	if not await open_pass(): return
 	var slip=c.panel_body.find_child("ResidentPass",true,false)
 	if not check(is_instance_valid(slip) and slip.serial.is_empty() and not slip.repeated,"no code before the band is issued"): return
-	check(c.handbook.phone.time_text().begins_with("20:"),"arrival meal is at night, before bed")
+	var clock=preload("res://scripts/campaign/phone_clock.gd")
+	var minute=clock.minutes(c.public)
+	check(minute>=clock.ANCHORS.intake and minute<clock.ANCHORS.safe_night and c.handbook.phone.time_text()==clock.format_time(minute),"the phone shows the reception evening before bed")
 	await capture_endpoint("reception-slip")
 	if not await tap_label("查看交接区平面图"): return
 	var plan=c.panel_body.find_child("ReceptionFloorPlan",true,false)
 	if not check(is_instance_valid(plan) and plan.is_visible_in_tree(),"native plan is visible on the player’s phone"): return
-	var walls=plan.details.filter(func(piece): return piece[2]=="wall")
-	if not check(walls.size()>=4 and plan.details==plan.Details.scan(c.map) and not plan.itinerary.route.is_empty(),"the displayed room walls and route match the active building"): return
+	var actual=plan.Drawing.reception(c.map)
+	var shown=plan.drawing
+	if not check(shown.shell.size()+shown.partitions.size()>=100 and shown.shell==actual.shell and shown.partitions==actual.partitions and shown.fittings==actual.fittings and shown.rooms==actual.rooms,"displayed walls, fittings and room index match the active P sheet"): return
+	var route=plan.itinerary.route
+	if not check(not route.is_empty() and route.back().distance_to(preload("res://scripts/campaign/safe07_route.gd").APPROACH.register)<.01,"arrival route ends on the public side of the registration counter"): return
 	check(plan.pass_view.bed==-1,"no bed highlighted before registration")
 	await capture_endpoint("reception-map")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
 	if not check(not c.panel.visible and not game.ui_block,"map dismiss restores field control"): return
 	await super.safe_intake_route()
 	check(played,"post-meal fork was exercised at the actual table")
+
+func safe07_bed_route(id: int,token: String):
+	await super.safe07_bed_route(id,token)
 	if c.public.stage=="morning":
+		var place=c.safe07.service_view.setting
+		check(place.mode=="breakfast" and place.sticks.visible==expect_mark(),"the selected dinner mark survives the natural wake")
 		var door=c.safe07.room_for(int(c.safe07.live_row(p.peer_id).bed))
 		if c.aim()==door: check(c.safe07.hint(door).contains("敲门"),"the wake view offers both door actions at the same reach")
 		check(c.handbook.destination()==door and c.goal_text().contains("门外"),"on waking investigate the assigned door before revealing breakfast")
@@ -35,7 +49,7 @@ func safe_intake_route():
 func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictionary:
 	var expected={"register":"register","medical":"medical","take":"meal","eat":"safe_meal_table","meal_bowl":"safe_meal_table","closed_door":c.safe07.BED_KEYS[int(c.safe07.live_row(id).bed)],"sleep":""}
 	if expected.has(phase): check(c.handbook.destination()==expected[phase] and c.goal_text()==c.safe_guidance().text,"HUD and route follow personal state: "+phase)
-	var sample=await super.safe07_observe(tag,phase,id,token)
+	# Capture transient service state before screenshot encoding can outlast it.
 	if phase in c.safe07.DURATIONS:
 		var dial=c.instrument
 		check(dial.mode=="service" and dial.service==phase and dial.progress>0 and dial.progress<100 and not dial.needle.visible and not dial.via.visible,"action replaces directions on dial: "+phase)
@@ -47,8 +61,8 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 		check(not c.safe07.profile(id).has("rested_sticks"),"premature input cannot mark a bowl")
 		print("ECHO during: ",place.last_bite," rice ",place.rice.scale," player ",p.global_position)
 	if phase=="sleep":
-		check(c.safe07.valid(c.public),"bedtime retains a valid record")
-	return sample
+		check(c.safe07.valid(c.model.data) and not c.public.safe07.has("profiles") and c.safe07.live_row(id).get("rested_sticks",false)==expect_mark(),"valid private bedtime record projects only the personal mark")
+	return await super.safe07_observe(tag,phase,id,token)
 
 var played=false
 func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:
@@ -74,11 +88,14 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 			var revision=c.model.data.revision
 			c.safe07.perform(p.peer_id,"safe07","rest_sticks","safe_meal_table")
 			check(c.model.data.revision==revision and c.model.data.nutrition[str(p.peer_id)].hunger<=before[str(p.peer_id)].hunger,"repeated request spends nothing and duplicates no nutrition")
+		else:
+			check(not c.safe07.live_row(p.peer_id).get("rested_sticks",false) and not c.safe07.profile(p.peer_id).get("rested_sticks",false),"leaving without Q keeps both copies unmarked")
 		await read_pass(false)
 	return await super.walk_line(label,to,sprint,precision)
 
 func expect_mark() -> bool:
 	var args=OS.get_cmdline_user_args()
+	if "--marked" in args and "--unmarked" in args: return check(false,"choose only one dinner mark expectation")
 	if played or "--unmarked" in args or "--marked" in args: return not "--unmarked" in args
 	return c.safe07.profile(p.peer_id).get("rested_sticks",false)
 
@@ -96,22 +113,18 @@ func morning_conversation(station: String,choice: String) -> bool:
 	var ok=await choose_evidence(station,choice)
 	if ok and station=="meal":
 		await step(18)
+		var left=choice=="list"
+		check(choice in ["list","withdraw"] and c.public.evidence.has("morning_list") and c.public.evidence.has("morning_bowl")==left and c.public.evidence.has("morning_stub")!=left,"breakfast commits exactly the selected evidence")
 		check(c.safe07.service_view.setting.sticks.is_visible_in_tree()==(choice=="list" and expect_mark()),"marker leaves with the recalled serving")
 		await read_pass(true)
 	return ok
 
 func read_pass(dawn: bool):
-	key(KEY_TAB); key(KEY_TAB,false); await step(5)
-	if not await ready_phone(): return
-	# Tab on a fresh evidence notification opens that record first.
-	if c.handbook.page not in ["home","tasks"]:
-		print("PASS VIA ",c.handbook.page)
-		var back=c.panel_body.find_child("PhoneBack",true,false)
-		if not await opening_click(back,"back from notification"): return
-	if c.handbook.page!="tasks" and not await tap_label("接待单"): return
+	if not await open_pass(): return
 	var slip=c.panel_body.find_child("ResidentPass",true,false)
-	if not check(is_instance_valid(slip) and slip.serial=="S-"+str(c.public.code) and slip.room.contains("%02d"%[c.safe07.live_row(p.peer_id).bed+1]),"personal band and actual bunk on phone"): return
-	check(slip.repeated==dawn and slip.resident.get("rested_sticks",false)==expect_mark(),"phone only prints an observed duplicate and own mark")
+	var band=c.public.wristbands[str(p.peer_id)]
+	if not check(is_instance_valid(slip) and slip.serial==band.serial and slip.room.contains("%02d"%[c.safe07.live_row(p.peer_id).bed+1]),"personal band and actual bunk on phone"): return
+	check(slip.repeated==(dawn and band.serial==c.public.replacement.serial) and slip.resident.get("rested_sticks",false)==expect_mark(),"phone only prints an observed duplicate and own mark")
 	await capture_endpoint("breakfast-stubs" if dawn else "meal-stub")
 	if dawn:
 		if not await tap_label("早餐名单"): return

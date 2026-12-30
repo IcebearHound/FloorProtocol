@@ -1817,6 +1817,7 @@ func boundary_checkpoint(event: String) -> bool:
 	if not check(saved,"requested route checkpoint exists: "+event): return false
 	return check(not c.paused and not game.ui_block and not c.failure,"actual pause save returns to playable boundary: "+event)
 func save_checkpoint(tag: String="") -> bool:
+	if current_endpoint()=="safe_night": return copy_safe_night(tag)
 	# Use the real pause menu so partial route recovery retains the actual pose
 	# and personal inventory, as well as the task progress already autosaved.
 	if not await acknowledge_items(): return false
@@ -1854,6 +1855,29 @@ func save_checkpoint(tag: String="") -> bool:
 			check(wrote,"wrote real route checkpoint: "+path)
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	return wrote
+
+# The sleep shot owns input. Preserve the host's committed file, not a
+# pause save made seven seconds later or a synthesized checkpoint.
+func copy_safe_night(tag: String) -> bool:
+	var result=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
+	var path="res://qa/continuous-checkpoint-safe_night.json" if result.is_empty() else result.get_basename()+("-"+tag if not tag.is_empty() else "")+"-save.json"
+	var bytes=FileAccess.get_file_as_bytes(c.model.save_path)
+	if not check(not bytes.is_empty() and c.model.deposit.get("ok",false),"host committed the night autosave"): return false
+	var snapshot=FileAccess.open(path,FileAccess.WRITE)
+	if not check(snapshot!=null,"can open night checkpoint: "+path): return false
+	var wrote=snapshot.store_buffer(bytes)
+	snapshot.close()
+	var saved=c.State.new()
+	if not check(wrote and saved.load_game(path) and not saved.loaded_backup and saved.data.stage=="safe_night","the original night autosave loads directly: "+path): return false
+	var token=c.member_tokens[p.peer_id]
+	var member=saved.data.get("members",{}).get(token,{})
+	var resident=saved.data.get("safe07",{}).get("profiles",{}).get(token,{})
+	var original=safe07_read_profile(token)
+	var scene=saved.data.get("sleep_scene",{})
+	if c.life_view.sleeping and not check(scene.get("safe07_points",{}).has(str(p.peer_id)) and is_equal_approx(float(scene.started),float(c.public.sleep_scene.started)),"autosave belongs to this sleep shot"): return false
+	var matches=["register","medical","meal_taken","meal","bed","rested_sticks"].all(func(field):return resident.get(field)==original.get(field))
+	return check(member.has("position") and member.has("personal_inventory") and matches and resident.get("meal",false),"night checkpoint preserves this resident's care, bed and inventory")
+
 func capture_endpoint(tag: String="endpoint"):
 	if DisplayServer.get_name()=="headless": return
 	var result_path=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
@@ -2061,7 +2085,11 @@ func route():
 		check(true,"already-reached endpoint stops before later tasks, including natural save recovery")
 		return
 	if c.public.stage=="morning": return
-	if c.public.stage=="safe_night": return
+	if c.public.stage=="safe_night":
+		if not check(not c.life_view.sleeping and not c.public.get("sleep_scene",{}).has("safe07_points") and c.safe07.ready.is_empty(),"night reload requires fresh consent, not a restored camera"): return
+		safe07_evidence={"schema":1,"arrival_stage":"safe_night","id":p.peer_id,"token":c.member_tokens[p.peer_id]}
+		await safe07_bed_route(p.peer_id,c.member_tokens[p.peer_id])
+		return
 	if c.public.stage=="intake":
 		await safe_intake_route(); return
 	if str(c.public.five_day.event) in ["E-01","E-02"]:
@@ -4076,7 +4104,7 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 	elif phase=="sleep":
 		valid=at.stage=="safe_night" and at.sleeping and at.ui_block and at.sleep_camera_current and scene.get("nightmare",true)==false and scene.get("safe07_points",{}).has(str(id)) and at.sleep_age>=1.4 and at.sleep_age<float(scene.get("duration",0)) and at.sleep_fade_alpha>=0 and at.sleep_fade_alpha<.95 and at.avatar_locomotion=="sleep" and not c.failure
 	elif phase=="meal_bowl": valid=at.stage=="intake" and at.bowl_visible and at.profile.get("meal_taken",false) and not at.profile.get("meal",true)
-	elif phase=="closed_door": valid=at.stage=="intake" and safe.inside_room(p,int(at.profile.get("bed",-1))) and safe.door_closed(safe.room_for(int(at.profile.get("bed",-1))))
+	elif phase=="closed_door": valid=at.stage==safe07_evidence.arrival_stage and not at.sleeping and safe.inside_room(p,int(at.profile.get("bed",-1))) and safe.door_closed(safe.room_for(int(at.profile.get("bed",-1))))
 	at["observation_valid"]=valid
 	check(valid,"actual SAFE-07 rendered observation: "+tag)
 	var result_path=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
@@ -4198,6 +4226,10 @@ func safe_intake_route():
 			var benefit=not nutrition_before_eat.is_empty() and absf(float(nutrition.get("hunger",-1))-minf(100,float(nutrition_before_eat.hunger)+55))<.05 and absf(float(nutrition.get("hydration",-1))-minf(100,float(nutrition_before_eat.hydration)+45))<.05
 			if not check(benefit and not safe.bowls.has(id) and row.meal_taken and row.meal,"actual table meal grants capped +55 hunger/+45 hydration and removes the consumed bowl"): return
 			safe07_evidence["meal"]={"before":nutrition_before_eat,"after":nutrition.duplicate(true),"benefit_observed":benefit,"bowl_removed":not safe.bowls.has(id),"bowl_instance":bowl_id}
+	await safe07_bed_route(id,token)
+
+func safe07_bed_route(id: int,token: String):
+	var safe=c.safe07
 	var profile=safe07_read_profile(token); var bed=int(profile.get("bed",-1))
 	if not check(bed>=0 and bed<safe.BED_KEYS.size() and profile.register and profile.medical and profile.meal,"same personal identity completes care and owns an actual assigned bed"): return
 	var door=safe.room_for(bed); var doorway_x=c.map.to_local(c.targets[door].global_position).x
@@ -4247,8 +4279,7 @@ func safe_intake_route():
 	var scene=c.public.get("sleep_scene",{}).duplicate(true)
 	var point=c.map.to_global(safe.BED_POINTS[bed]); var points=scene.get("safe07_points",{}).get(str(id),[])
 	if not check(scene.get("nightmare",true)==false and absf(float(scene.get("duration",0))-7.2)<.001 and points.size()==3 and Vector3(points[0],points[1],points[2]).distance_to(point)<.01,"real safe_night scene uses original assigned bed point and full 7.2-second safe sleep"): return
-	# This is a milestone, never a paused endpoint. Native physics keeps running
-	# through this observation, encoding, and the natural wake below.
+	# Native physics continues through the shot. Never pause for a night copy.
 	for frame in 300:
 		if float(c.model.data.total_time)-float(scene.started)>=2.0: break
 		await step()
@@ -4263,6 +4294,9 @@ func safe_intake_route():
 	print("REST_FRAME lens=",lens," position=",p.avatar.global_position-point," axis=",p.avatar.global_basis.y," top_level=",p.avatar.top_level)
 	if not check(absf(lens.x)<.035 and lens.z<-.73 and lens.y>.13 and -c.life_view.sleep_camera.global_basis.z.z>.3,"sleeping view stays above this pillow and looks along the mattress"): return
 	if not check(p.avatar.top_level and p.avatar.global_basis.y.dot(Vector3.FORWARD)>.96 and (p.avatar.global_position-point).distance_to(Vector3.BACK*.88)<.035,"resting rig lies lengthwise rather than into the aisle"): return
+	var selected=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false)
+	if ("safe_night" in selected or "all" in selected) and not copy_safe_night("safe_night"): return
+	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="safe_night": return
 	for frame in 600:
 		if c.public.stage=="morning" and not c.life_view.sleeping: break
 		await step()
@@ -5296,6 +5330,10 @@ func run():
 		var token=c.member_tokens.get(1,""); var saved=resume_members.get(token,{})
 		if not check(saved.has("position") and saved.has("personal_inventory"),"loaded checkpoint contains the same host's actual pose and inventory"): quit(1); return
 		var xyz=saved.position; var expected=Vector3(xyz[0],xyz[1],xyz[2])
+		# The shot autosaves care, but doesn't replace a previous stage's
+		# member pose. attach_member uses the real arrival spawn in that case.
+		if resume=="safe_night" and saved.get("stage","")!=resume:
+			expected=c.map.get_node("Spawn").global_position
 		print("CONTINUOUS_RESTORE expected=",expected-c.ORIGIN," actual=",p.position-c.ORIGIN)
 		if not check(p.position.distance_to(expected)<.65,"actual saved pose restores within collision-safe tolerance"): game.request_quit(); return
 		print("CONTINUOUS_RESTORE_INVENTORY expected=",saved.personal_inventory," actual=",p.inventory.snapshot())
@@ -5334,6 +5372,7 @@ func run():
 		response_result=await response_probe.run(self); response_probe.queue_free()
 	await capture_endpoint()
 	var result={"checks":checks,"failures":failures,"event":c.public.five_day.event,"stage":c.public.stage,"endpoint":current_endpoint(),"done":c.public.five_day.done,"history":c.public.five_day.history,"world":c.public.five_day.world,"journeys":journeys,"steps":steps,"stop_requested":OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP"),"resume_checkpoint":resume,"failed_resume":failed_resume,"scope":"fresh save" if resume.is_empty() else "resume actual failed route's pause-menu save" if failed_resume else "resume actual pause-menu checkpoint from continuous route"}
+	if resume=="safe_night": result.scope="resume actual host autosave from SAFE-07 sleep"
 	result["stop_after_task"]=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")
 	result["qa_timing"]=qa_timing
 	result["safe07"]=safe07_evidence
