@@ -12,9 +12,13 @@ const RANGE=6.25
 # row centre for a .27 m body. Keep the turn inside the same .5 m cells.
 const TURN_ROW=7.
 const TURN_OUT=.2
+const DOOR_ROW=7.5
+# The widest open leaf ends at v=8.1; leave room for the capsule.
+const DOOR_CLEAR=7.8
 var steps=PackedVector3Array()
 var remaining=PackedFloat32Array()
 var start=0
+var turning=false
 var gates=[]
 var threshold=""
 var passage=""
@@ -35,6 +39,7 @@ func clear():
 	remaining.clear()
 	gates.clear()
 	start=0
+	turning=false
 	threshold=""
 	passage=""
 	anchor=Vector3.INF
@@ -93,11 +98,37 @@ func stair() -> String:
 			return Levels.LETTERS[step.tag]+" 梯"+sign_hint
 	return ""
 
+func landing_turn(here: Vector3) -> Vector3:
+	# The nearest grid cell may already be on the apron while the body
+	# is still beside the rail. A sweep ignores an overlapping start.
+	var well=Levels.flight(here)
+	if well.is_empty() or Levels.number(here)<=well.first: return Vector3.INF
+	var at=Levels.local(well,here)
+	if at.y<Levels.EDGE-.5: return Vector3.INF
+	var level=Levels.datum(Levels.number(here))
+	for i in range(start+1,mini(start+7,steps.size())):
+		var ahead=Levels.local(well,steps[i])
+		if absf(ahead.x)>2.: break
+		# Finish the run in its own lane before turning towards the door
+		# or the opposite flight. Stay outside both rail ends.
+		if at.y<TURN_ROW+.1 and ahead.y>=TURN_ROW:
+			var lane=at.x if absf(at.x)<.5 else signf(at.x)*clampf(absf(at.x),1.,2.)
+			return Levels.corner(well,lane,level,TURN_ROW+TURN_OUT)
+		# The door swings into the well. Cross the leaf tips on axis,
+		# then move across the apron before entering the next run.
+		if ahead.y>=8. and ahead.y>at.y and absf(ahead.x)<.5:
+			if at.y<DOOR_CLEAR and absf(at.x)>.35: return Levels.corner(well,0.,level,DOOR_ROW)
+			break
+		if at.y>=TURN_ROW and ahead.y<TURN_ROW:
+			if at.y>DOOR_CLEAR:
+				# Hold the current doorway axis, including the offset A entrance.
+				return Levels.corner(well,at.x,level,DOOR_ROW)
+			if absf(at.x)<.75 or at.x*ahead.x<0.:
+				return Levels.corner(well,signf(ahead.x),level,TURN_ROW+TURN_OUT)
+			break
+	return Vector3.INF
+
 func walkable(space,from: Vector3,to: Vector3) -> bool:
-	# A sweep can ignore the rail already touching its start. Cross the
-	# apron to the lane cell (|u|=1) before looking ahead up the flight.
-	var well=turn_bay(from)
-	if not well.is_empty() and absf(from.x-well.x)<.75 and Levels.local(well,to).y<TURN_ROW: return false
 	var feet=Levels.seated(from)
 	query.transform=Transform3D(Basis.IDENTITY,feet+Vector3.UP*.915)
 	query.motion=to-feet
@@ -118,11 +149,18 @@ func steer(guide,p,now: float) -> bool:
 	next=now+.064
 	threshold=""
 	passage=""
+	turning=false
 	var distance=INF
 	for i in range(start,mini(steps.size(),start+17)):
 		var sq=here.distance_squared_to(steps[i])
 		if sq<distance: start=i; distance=sq
 	if distance>DRIFT*DRIFT: return false
+	var bend=landing_turn(here)
+	if bend.is_finite():
+		turning=true
+		guide.waypoint=bend+Vector3.UP*1.25
+		guide.routed=true
+		return true
 	var space=game.get_world_3d().direct_space_state
 	var end=mini(steps.size()-1,start+13)
 	for gate in gates:

@@ -120,8 +120,9 @@ func approach(key: String) -> bool:
 			door=guide.turns.threshold
 			direction=guide.waypoint
 			# Follow a short tread-by-tread leg around the centre glass.
-			# A 2D projection can cut directly to the landing below us.
-			if door.is_empty() and path.size()>1:
+			# Never look past a live landing turn: even path[0] can be
+			# beyond a rail tip the player has not walked around yet.
+			if door.is_empty() and not guide.turns.turning and path.size()>1:
 				var i=mini(2,path.size()-1)
 				if i>1 and not guide.turns.walkable(p.get_world_3d().direct_space_state,p.position,path[i]): i=1
 				direction=path[i]+Vector3.UP*1.3
