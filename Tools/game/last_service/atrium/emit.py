@@ -1,0 +1,160 @@
+"""Write editable Godot scene nodes; no imported IDs or .godot cache dependencies."""
+from collections import defaultdict
+from math import pi
+from pathlib import Path
+import json
+from shop import GAME, FOLDER, dye
+from drawing import coords, pencil
+
+SECTION = GAME/'scenes/section'
+ZERO=(0.,0.,0.)
+
+
+def raw(v):
+    return json.dumps(v,ensure_ascii=False,separators=(', ',': '))
+
+
+def vec(v):
+    return 'Vector3('+', '.join(str(pencil(x)) for x in v)+')'
+
+
+def ident(v):
+    return ''.join(c if c.isalnum() or c in '-_' else '_' for c in v)
+
+
+def cols(v):
+    return 'Color('+', '.join(str(pencil(c/255)) for c in bytes.fromhex(v))+', 1)'
+
+
+class Scene:
+    def __init__(self,dwg):
+        self.dwg=dwg
+        self.shapes={}
+        self.draw={}
+        self.ext=[]
+        self.sub=[]
+        self.nodes=[]
+        self.taken=set()
+
+    def source(self,value):
+        if value not in self.draw:
+            key='p%d'%len(self.draw)
+            where='assets/last_service/'+value+'.glb'
+            if not (GAME/where).is_file(): raise FileNotFoundError(where)
+            self.ext.append(f'[ext_resource type="PackedScene" path="res://{where}" id="{key}"]')
+            self.draw[value]='ExtResource("'+key+'")'
+        return self.draw[value]
+
+    def shape(self,size):
+        key=coords(size)
+        if key not in self.shapes:
+            id='s%d'%len(self.shapes)
+            self.shapes[key]='SubResource("'+id+'")'
+            self.sub.extend([f'[sub_resource type="BoxShape3D" id="{id}"]','size = '+vec(size),''])
+        return self.shapes[key]
+
+    def put(self,k,v):
+        self.nodes.append(k+' = '+str(v))
+
+    def meta(self,**row):
+        for k,v in row.items(): self.put('metadata/'+k,raw(v))
+
+    def make(self,name,parent='.',at=ZERO,rot=ZERO,kind='Node3D',model=None,scale=(1.,1.,1.)):
+        path=name if parent in ('', '.') else parent+'/'+name
+        if path in self.taken: raise KeyError(path)
+        self.taken.add(path)
+        source=' instance='+self.source(model) if model else ''
+        t='' if model else f' type="{kind}"'
+        base='' if not parent else f' parent="{parent}"'
+        self.nodes.extend(['',f'[node name="{name}"{t}{base}{source}]'])
+        if tuple(at)!=ZERO: self.put('position',vec(at))
+        if tuple(rot)!=ZERO: self.put('rotation',vec(rot))
+        if tuple(scale)!=(1,1,1): self.put('scale',vec(scale))
+        return path
+
+    def solid(self,name,parent,p,size,rot=ZERO):
+        self.make(name,parent,p,rot,'CollisionShape3D')
+        self.put('shape',self.shape(size))
+
+    def area(self,key,parent,pos,size,title,yaw,other=None):
+        host=self.make('Interaction' if parent!='Targets' else key,parent,pos,(0,yaw,0),'Area3D')
+        self.put('collision_layer',4); self.put('collision_mask',0)
+        self.put('monitoring','false')
+        self.meta(interaction=key,caption=title)
+        if other: self.meta(**other)
+        self.solid('Bounds',host,ZERO,size)
+
+    def door(self,key,dr):
+        root=self.make(key,'Doors',dr['pos'],(0,dr['rotation'],0))
+        self.meta(mechanism=dr['kind'],gate=dr['gate'],rooms=dr['rooms'],clear_width=dr['width'],
+                  title=dr['label'],schedule=dr['schedule'])
+        h=2.56 if dr['kind']=='pneumatic' else 2.39
+        # The moving transform lives on each rigid leaf; the ray target stays at the sill.
+        for i,(model,x,y,z,w,slide,yaw,swing) in enumerate(dr['leaves']):
+            offset=w*.5*(1 if i==0 else -1) if swing else 0.
+            # For a hinged leaf the pivot is at its own jamb; for a runner at its centre.
+            node=self.make('Leaf_%d'%i,root,(x-offset,y,z),kind='StaticBody3D')
+            self.put('collision_layer',8); self.put('collision_mask',2)
+            self.meta(slide=slide,swing=swing,airlock=dr['kind']=='pneumatic')
+            self.solid('Contact',node,(offset,h*.5-y,0),(1.05 if model=='check_leaf' else w,h,.152 if y else .111))
+            self.make('Panel',node,(offset,0.,0.),(0,yaw,0),model=model,scale=(w,1.,1.))
+        self.area(key,root,(0,1.217,0),(dr['width']+.115,2.422,.961 if dr['kind']=='pneumatic' else .573),dr['label'],0)
+
+    def write(self):
+        d=self.dwg
+        self.ext.append('[ext_resource type="Script" path="res://scripts/campaign/section_sheet.gd" id="sheet"]')
+        self.make(d.code,'')
+        self.put('script','ExtResource("sheet")')
+        self.meta(sheet=d.code)
+        self.put('metadata/survey_offset',vec((-d.ox,d.y,-d.oz)))
+        self.make('Index')
+        for r in d.rooms:
+            self.make('%02d_%s'%(r.index,ident(r.title)),'Index',(r.x,0,r.z),kind='Marker3D')
+            self.meta(caption=r.title,plan_id=r.index,use=r.use,category=r.cat)
+            self.put('metadata/extent',vec((r.w,3.38,r.d)))
+        self.make('Fabric')
+        for name in d.bays:
+            self.make(name,'Fabric',model=name)
+        self.make('Details')
+        for i,(model,p,rot,scale,label,reach) in enumerate(d.pieces):
+            self.make(label or '%s_%04d'%(model,i),'Details',p,rot,model=model,scale=scale)
+            if reach: self.meta(reach=reach)
+        self.make('Bodies')
+        tags=defaultdict(list)
+        for i,(kind,p,size,rot) in enumerate(d.solids): tags[kind].append((i,p,size,rot))
+        for kind,rows in tags.items():
+            # Break long runs into regional bodies. Keeps physics queries local and
+            # prevents whole-floor broadphase tests on every moving foot.
+            buckets=defaultdict(list)
+            for i,p,size,rot in rows: buckets[(int(p[0]//18),int(p[2]//15))].append((i,p,size,rot))
+            for (u,v),subset in sorted(buckets.items()):
+                host=self.make(f'{kind}_{u}_{v}','Bodies',kind='StaticBody3D')
+                self.put('collision_layer',1); self.put('collision_mask',2)
+                self.meta(fabric=kind)
+                for i,p,size,rot in subset:self.solid('Box_%04d'%i,host,p,size,rot)
+        self.make('Doors')
+        for key,row in d.motions.items(): self.door(key,row)
+        self.make('Targets')
+        for key,(pos,size,title,yaw,meta) in d.targets.items():self.area(key,'Targets',pos,size,title,yaw,meta)
+        self.make('Mounts')
+        for key,(pos,turn,row) in d.fittings.items():
+            self.make(key,'Mounts',pos,(0,turn,0),'Marker3D')
+            self.meta(**row)
+        self.make('Circuit')
+        for i,(p,c,energy,reach,kind,direction) in enumerate(d.lamps):
+            self.make('%s_%03d'%(kind,i),'Circuit',p,kind='OmniLight3D')
+            self.put('light_color',cols(c))
+            self.put('light_energy',pencil(energy))
+            self.put('omni_range',pencil(reach))
+            self.put('omni_attenuation',1.12 if kind=='tube' else 1.37)
+            self.put('light_volumetric_fog_energy',.4)
+            self.put('distance_fade_enabled','true')
+            self.put('distance_fade_begin',18 if kind=='work' else 25)
+            self.put('distance_fade_length',5)
+            self.meta(circuit=kind)
+        SECTION.mkdir(parents=True,exist_ok=True)
+        file=SECTION/(d.code.lower()+'.tscn')
+        rows=['[gd_scene format=3]','']+self.ext+['']+self.sub+self.nodes
+        file.write_text('\n'.join(rows)+'\n',encoding='utf8',newline='\n')
+        print(file.name,len(self.taken),'nodes',len(d.doors),'portals',len(d.motions),'operable',
+              len(d.windows),'windows',len(d.lamps),'luminaires',len(d.solids),'solids',len(d.pieces),'objects')

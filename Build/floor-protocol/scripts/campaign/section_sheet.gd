@@ -1,0 +1,80 @@
+@tool
+extends Node3D
+## Native, movable fittings. The dies have vertex AO and UVs but no embedded
+## textures. Each sheet owns its light circuit and can be opened on its own.
+const Stock=preload("res://scripts/campaign/night_stock.gd")
+const Surface=preload("res://shaders/section_surface.gdshader")
+const Clear=preload("res://shaders/checkpoint_glass.gdshader")
+const Frost=preload("res://shaders/section_etch.gdshader")
+const TILES={"Emulsion":Vector2.ZERO,"Linoleum":Vector2(.5,0),"Shuttered":Vector2(0,.5),"Fibre":Vector2(.5,.5)}
+const NO_SHADOW=["Glass","Etch","Lamp","Dial","Beacon","AtrPulse","AtrFeed","AtrGlow","AtrCall","AtrOptics","AtrSignal"]
+var paints: Dictionary={}
+var pending: Array[Node]=[]
+var finished:=false
+
+func _ready():
+	if Engine.is_editor_hint() or not get_parent().has_meta("section_stream"):
+		finish_step()
+
+func coating(key: String) -> ShaderMaterial:
+	if paints.has(key): return paints[key]
+	var recipe: Array=Stock.TABLE[key]
+	var mat:=ShaderMaterial.new()
+	paints[key]=mat
+	match key:
+		"Glass":
+			mat.shader=Clear
+			mat.set_shader_parameter("wash",load(recipe[0]))
+		"Etch":
+			mat.shader=Frost
+			mat.render_priority=1
+			mat.set_shader_parameter("mask_print",load(recipe[0]))
+		_:
+			mat.shader=Surface
+			if not recipe[0].is_empty(): mat.set_shader_parameter("stock",load(recipe[0]))
+			mat.set_shader_parameter("grain",recipe[1])
+			mat.set_shader_parameter("metal",recipe[2])
+			mat.set_shader_parameter("light_output",recipe[3])
+			mat.set_shader_parameter("relief_mm",recipe[4])
+			if TILES.has(key): mat.set_shader_parameter("panel_origin",TILES[key])
+	return mat
+
+func coat(piece: Node3D):
+	var reach:=float(piece.get_meta("reach",0))
+	for part in piece.find_children("*","MeshInstance3D",true,false):
+		var key:=String(part.name).trim_prefix("LS_")
+		part.material_override=coating(key)
+		part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		if reach>0:
+			part.visibility_range_end=reach
+			part.visibility_range_end_margin=1.4
+
+func finish_step(until_usec: int=0) -> bool:
+	if finished: return true
+	if pending.is_empty():
+		pending.append_array($Details.get_children())
+		for door in $Doors.get_children():
+			for part in door.get_children():
+				if part is StaticBody3D: pending.append(part.get_node("Panel"))
+		pending.append_array($Fabric.get_children())
+	while not pending.is_empty():
+		var piece:=pending.pop_back() as Node3D
+		coat(piece)
+		if until_usec>0 and not pending.is_empty() and Time.get_ticks_usec()>=until_usec:
+			return false
+	finished=true
+	return true
+
+func shift_frame(piece: Node3D,key: String,uv: Vector2):
+	# One monitor or contact print can lie without changing all the others.
+	var node:=piece.find_child("LS_"+key,true,false) as MeshInstance3D
+	var mat:=coating(key)
+	if uv!=Vector2.ZERO:
+		mat=mat.duplicate() as ShaderMaterial
+		mat.set_shader_parameter("frame_offset",uv)
+	node.material_override=mat
+
+func emission(key: String,tint: Color):
+	if paints.has(key):
+		paints[key].set_shader_parameter("exposure",Vector3(tint.r,tint.g,tint.b))

@@ -1,0 +1,4427 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/section_sheet.gd" id="sheet"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b4_00.glb" id="p0"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b4_01.glb" id="p1"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b4_02.glb" id="p2"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b4_10.glb" id="p3"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b4_11.glb" id="p4"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_b4_12.glb" id="p5"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_flight.glb" id="p6"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_bulkhead.glb" id="p7"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_transit.glb" id="p8"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_ruler.glb" id="p9"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_lamp.glb" id="p10"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_hood.glb" id="p11"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_breaker.glb" id="p12"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_rack.glb" id="p13"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_bureau.glb" id="p14"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_seat.glb" id="p15"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_angle.glb" id="p16"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_folders.glb" id="p17"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cup.glb" id="p18"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_cutout.glb" id="p19"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_throw.glb" id="p20"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_toolbox.glb" id="p21"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_clock.glb" id="p22"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_camera.glb" id="p23"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_box.glb" id="p24"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_double.glb" id="p25"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cart.glb" id="p26"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_reels.glb" id="p27"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_phone.glb" id="p28"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drawers.glb" id="p29"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_tray.glb" id="p30"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_contact.glb" id="p31"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_contact_key.glb" id="p32"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_ruby.glb" id="p33"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_0.glb" id="p34"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_1.glb" id="p35"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_bath_2.glb" id="p36"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_enlarger.glb" id="p37"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_stool.glb" id="p38"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_blotter.glb" id="p39"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_binders.glb" id="p40"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_urn.glb" id="p41"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_return.glb" id="p42"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_button.glb" id="p43"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_receipt.glb" id="p44"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_survey_hinge.glb" id="p45"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_fire_runner.glb" id="p46"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_survey_runner.glb" id="p47"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(12.0, 0.234, 9.0)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(6.0, 0.17, 15.0)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(4.8, 0.17, 6.0)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(6.0, 0.17, 9.0)
+
+[sub_resource type="BoxShape3D" id="s4"]
+size = Vector3(42.0, 0.17, 3.0)
+
+[sub_resource type="BoxShape3D" id="s5"]
+size = Vector3(30.0, 0.17, 3.0)
+
+[sub_resource type="BoxShape3D" id="s6"]
+size = Vector3(12.0, 0.17, 9.0)
+
+[sub_resource type="BoxShape3D" id="s7"]
+size = Vector3(24.0, 0.17, 6.0)
+
+[sub_resource type="BoxShape3D" id="s8"]
+size = Vector3(6.0, 0.17, 6.0)
+
+[sub_resource type="BoxShape3D" id="s9"]
+size = Vector3(12.0, 0.241, 2.72)
+
+[sub_resource type="BoxShape3D" id="s10"]
+size = Vector3(4.38, 0.241, 6.28)
+
+[sub_resource type="BoxShape3D" id="s11"]
+size = Vector3(3.24, 0.241, 2.8)
+
+[sub_resource type="BoxShape3D" id="s12"]
+size = Vector3(6.0, 0.241, 2.72)
+
+[sub_resource type="BoxShape3D" id="s13"]
+size = Vector3(3.49, 1.044, 0.101)
+
+[sub_resource type="BoxShape3D" id="s14"]
+size = Vector3(0.115, 1.047, 4.04953)
+
+[sub_resource type="BoxShape3D" id="s15"]
+size = Vector3(2.791, 1.044, 0.101)
+
+[sub_resource type="BoxShape3D" id="s16"]
+size = Vector3(2.717, 0.191, 4.09953)
+
+[sub_resource type="BoxShape3D" id="s17"]
+size = Vector3(0.127, 2.39, 6.28)
+
+[sub_resource type="BoxShape3D" id="s18"]
+size = Vector3(3.28, 2.2, 0.212)
+
+[sub_resource type="BoxShape3D" id="s19"]
+size = Vector3(5.24, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s20"]
+size = Vector3(7.24, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s21"]
+size = Vector3(9.0, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s22"]
+size = Vector3(27.0, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s23"]
+size = Vector3(2.0, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s24"]
+size = Vector3(25.26, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s25"]
+size = Vector3(10.86, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s26"]
+size = Vector3(1.795, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s27"]
+size = Vector3(3.59, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s28"]
+size = Vector3(0.64, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s29"]
+size = Vector3(1.28, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s30"]
+size = Vector3(6.0, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s31"]
+size = Vector3(1.86, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s32"]
+size = Vector3(42.0, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s33"]
+size = Vector3(4.24, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s34"]
+size = Vector3(7.48, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s35"]
+size = Vector3(7.26, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s36"]
+size = Vector3(4.13, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s37"]
+size = Vector3(2.335, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s38"]
+size = Vector3(1.635, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s39"]
+size = Vector3(0.995, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s40"]
+size = Vector3(8.0, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s41"]
+size = Vector3(2.24, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s42"]
+size = Vector3(11.18, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s43"]
+size = Vector3(2.18, 3.38, 0.214)
+
+[sub_resource type="BoxShape3D" id="s44"]
+size = Vector3(0.829, 1.713, 0.824)
+
+[sub_resource type="BoxShape3D" id="s45"]
+size = Vector3(1.419, 2.168, 0.723)
+
+[sub_resource type="BoxShape3D" id="s46"]
+size = Vector3(1.165, 0.917, 0.591)
+
+[sub_resource type="BoxShape3D" id="s47"]
+size = Vector3(0.487, 0.936, 0.523)
+
+[sub_resource type="BoxShape3D" id="s48"]
+size = Vector3(1.179, 1.284, 0.561)
+
+[sub_resource type="BoxShape3D" id="s49"]
+size = Vector3(0.959, 2.483, 1.039)
+
+[sub_resource type="BoxShape3D" id="s50"]
+size = Vector3(1.029, 2.449, 0.918)
+
+[sub_resource type="BoxShape3D" id="s51"]
+size = Vector3(1.912, 0.884, 1.202)
+
+[sub_resource type="BoxShape3D" id="s52"]
+size = Vector3(0.976, 1.002, 0.632)
+
+[sub_resource type="BoxShape3D" id="s53"]
+size = Vector3(1.148, 0.974, 0.476)
+
+[sub_resource type="BoxShape3D" id="s54"]
+size = Vector3(0.423, 0.556, 0.432)
+
+[sub_resource type="BoxShape3D" id="s55"]
+size = Vector3(0.426, 0.742, 0.426)
+
+[sub_resource type="BoxShape3D" id="s56"]
+size = Vector3(2.291, 0.822, 0.764)
+
+[sub_resource type="BoxShape3D" id="s57"]
+size = Vector3(3.104, 0.974, 0.647)
+
+[sub_resource type="BoxShape3D" id="s58"]
+size = Vector3(6.877, 0.939, 1.104)
+
+[sub_resource type="BoxShape3D" id="s59"]
+size = Vector3(1.933, 0.841, 1.185)
+
+[sub_resource type="BoxShape3D" id="s60"]
+size = Vector3(2.854, 1.992, 0.151)
+
+[sub_resource type="BoxShape3D" id="s61"]
+size = Vector3(6.0, 0.278, 15.0)
+
+[sub_resource type="BoxShape3D" id="s62"]
+size = Vector3(4.8, 0.278, 6.0)
+
+[sub_resource type="BoxShape3D" id="s63"]
+size = Vector3(6.0, 0.278, 9.0)
+
+[sub_resource type="BoxShape3D" id="s64"]
+size = Vector3(42.0, 0.278, 3.0)
+
+[sub_resource type="BoxShape3D" id="s65"]
+size = Vector3(30.0, 0.278, 3.0)
+
+[sub_resource type="BoxShape3D" id="s66"]
+size = Vector3(12.0, 0.278, 9.0)
+
+[sub_resource type="BoxShape3D" id="s67"]
+size = Vector3(24.0, 0.278, 6.0)
+
+[sub_resource type="BoxShape3D" id="s68"]
+size = Vector3(6.0, 0.278, 6.0)
+
+[sub_resource type="BoxShape3D" id="s69"]
+size = Vector3(1.52, 0.931, 0.217)
+
+[sub_resource type="BoxShape3D" id="s70"]
+size = Vector3(2.0, 0.931, 0.217)
+
+[sub_resource type="BoxShape3D" id="s71"]
+size = Vector3(1.21, 0.931, 0.217)
+
+[sub_resource type="BoxShape3D" id="s72"]
+size = Vector3(3.52, 0.89, 0.217)
+
+[sub_resource type="BoxShape3D" id="s73"]
+size = Vector3(2.28, 0.931, 0.217)
+
+[sub_resource type="BoxShape3D" id="s74"]
+size = Vector3(1.48, 0.931, 0.217)
+
+[sub_resource type="BoxShape3D" id="s75"]
+size = Vector3(1.33, 0.931, 0.217)
+
+[sub_resource type="BoxShape3D" id="s76"]
+size = Vector3(4.01, 0.527, 0.217)
+
+[sub_resource type="BoxShape3D" id="s77"]
+size = Vector3(1.64, 0.931, 0.217)
+
+[sub_resource type="BoxShape3D" id="s78"]
+size = Vector3(0.111, 2.449, 0.337)
+
+[sub_resource type="BoxShape3D" id="s79"]
+size = Vector3(3.52, 1.004, 0.894)
+
+[sub_resource type="BoxShape3D" id="s80"]
+size = Vector3(4.01, 1.048, 1.052)
+
+[sub_resource type="BoxShape3D" id="s81"]
+size = Vector3(3.52, 1.16, 0.092)
+
+[sub_resource type="BoxShape3D" id="s82"]
+size = Vector3(4.01, 1.833, 0.21)
+
+[sub_resource type="BoxShape3D" id="s83"]
+size = Vector3(0.842, 1.376, 0.336)
+
+[sub_resource type="BoxShape3D" id="s84"]
+size = Vector3(1.388, 2.39, 0.111)
+
+[sub_resource type="BoxShape3D" id="s85"]
+size = Vector3(1.503, 2.422, 0.573)
+
+[sub_resource type="BoxShape3D" id="s86"]
+size = Vector3(0.934, 2.39, 0.111)
+
+[sub_resource type="BoxShape3D" id="s87"]
+size = Vector3(1.983, 2.422, 0.573)
+
+[sub_resource type="BoxShape3D" id="s88"]
+size = Vector3(1.078, 2.39, 0.111)
+
+[sub_resource type="BoxShape3D" id="s89"]
+size = Vector3(1.193, 2.422, 0.573)
+
+[sub_resource type="BoxShape3D" id="s90"]
+size = Vector3(1.074, 2.39, 0.111)
+
+[sub_resource type="BoxShape3D" id="s91"]
+size = Vector3(2.263, 2.422, 0.573)
+
+[sub_resource type="BoxShape3D" id="s92"]
+size = Vector3(1.348, 2.39, 0.111)
+
+[sub_resource type="BoxShape3D" id="s93"]
+size = Vector3(1.463, 2.422, 0.573)
+
+[sub_resource type="BoxShape3D" id="s94"]
+size = Vector3(1.198, 2.39, 0.111)
+
+[sub_resource type="BoxShape3D" id="s95"]
+size = Vector3(1.313, 2.422, 0.573)
+
+[sub_resource type="BoxShape3D" id="s96"]
+size = Vector3(0.754, 2.39, 0.111)
+
+[sub_resource type="BoxShape3D" id="s97"]
+size = Vector3(1.623, 2.422, 0.573)
+
+[sub_resource type="BoxShape3D" id="s98"]
+size = Vector3(0.562, 0.644, 0.314)
+
+[sub_resource type="BoxShape3D" id="s99"]
+size = Vector3(0.579, 0.359, 0.346)
+
+[sub_resource type="BoxShape3D" id="s100"]
+size = Vector3(0.654, 0.727, 0.358)
+
+[sub_resource type="BoxShape3D" id="s101"]
+size = Vector3(0.749, 0.546, 0.369)
+
+
+[node name="B4" type="Node3D"]
+script = ExtResource("sheet")
+metadata/sheet = "B4"
+metadata/survey_offset = Vector3(-42, -12.6, -28)
+
+[node name="Index" type="Node3D" parent="."]
+
+[node name="00_沉降观测梯" type="Marker3D" parent="Index"]
+position = Vector3(6.0, 0, 4.5)
+metadata/caption = "沉降观测梯"
+metadata/plan_id = 0
+metadata/use = "十二级重复段、铜钉与水准尺"
+metadata/category = "no"
+metadata/extent = Vector3(12, 3.38, 9)
+
+[node name="01_07-乙" type="Marker3D" parent="Index"]
+position = Vector3(15.0, 0, 4.5)
+metadata/caption = "07-乙"
+metadata/plan_id = 1
+metadata/use = "原路上行至 B3"
+metadata/category = "stairs"
+metadata/extent = Vector3(6, 3.38, 9)
+
+[node name="02_总闸间" type="Marker3D" parent="Index"]
+position = Vector3(21.0, 0, 4.5)
+metadata/caption = "总闸间"
+metadata/plan_id = 2
+metadata/use = "观察窗照明回路"
+metadata/category = "svc"
+metadata/extent = Vector3(6, 3.38, 9)
+
+[node name="03_底片暗室" type="Marker3D" parent="Index"]
+position = Vector3(30.0, 0, 4.5)
+metadata/caption = "底片暗室"
+metadata/plan_id = 3
+metadata/use = "暗室、底片冲印"
+metadata/category = "file"
+metadata/extent = Vector3(12, 3.38, 9)
+
+[node name="04_原件留存" type="Marker3D" parent="Index"]
+position = Vector3(39.0, 0, 4.5)
+metadata/caption = "原件留存"
+metadata/plan_id = 4
+metadata/use = ""
+metadata/category = "file"
+metadata/extent = Vector3(6, 3.38, 9)
+
+[node name="05_水准前廊" type="Marker3D" parent="Index"]
+position = Vector3(21.0, 0, 10.5)
+metadata/caption = "水准前廊"
+metadata/plan_id = 5
+metadata/use = ""
+metadata/category = "hall"
+metadata/extent = Vector3(42, 3.38, 3)
+
+[node name="06_复核门" type="Marker3D" parent="Index"]
+position = Vector3(3.0, 0, 19.5)
+metadata/caption = "复核门"
+metadata/plan_id = 6
+metadata/use = "窗口重复段入口"
+metadata/category = "no"
+metadata/extent = Vector3(6, 3.38, 15)
+
+[node name="07_回程廊" type="Marker3D" parent="Index"]
+position = Vector3(39.0, 0, 19.5)
+metadata/caption = "回程廊"
+metadata/plan_id = 7
+metadata/use = "签收后解闩，通往 07-乙"
+metadata/category = "hall"
+metadata/extent = Vector3(6, 3.38, 15)
+
+[node name="08_底片内廊" type="Marker3D" parent="Index"]
+position = Vector3(21.0, 0, 13.5)
+metadata/caption = "底片内廊"
+metadata/plan_id = 8
+metadata/use = "外窗后的独立通道"
+metadata/category = "file"
+metadata/extent = Vector3(30, 3.38, 3)
+
+[node name="09_复核_01" type="Marker3D" parent="Index"]
+position = Vector3(8.4, 0, 18.0)
+metadata/caption = "复核 01"
+metadata/plan_id = 9
+metadata/use = "复核窗 01、铜片与投影"
+metadata/category = "no"
+metadata/extent = Vector3(4.8, 3.38, 6)
+
+[node name="10_复核_02" type="Marker3D" parent="Index"]
+position = Vector3(13.2, 0, 18.0)
+metadata/caption = "复核 02"
+metadata/plan_id = 10
+metadata/use = "复核窗 02、铜片与投影"
+metadata/category = "no"
+metadata/extent = Vector3(4.8, 3.38, 6)
+
+[node name="11_复核_03" type="Marker3D" parent="Index"]
+position = Vector3(18.0, 0, 18.0)
+metadata/caption = "复核 03"
+metadata/plan_id = 11
+metadata/use = "复核窗 03、铜片与投影"
+metadata/category = "no"
+metadata/extent = Vector3(4.8, 3.38, 6)
+
+[node name="12_复核_04" type="Marker3D" parent="Index"]
+position = Vector3(22.8, 0, 18.0)
+metadata/caption = "复核 04"
+metadata/plan_id = 12
+metadata/use = "复核窗 04、铜片与投影"
+metadata/category = "no"
+metadata/extent = Vector3(4.8, 3.38, 6)
+
+[node name="13_复核_05" type="Marker3D" parent="Index"]
+position = Vector3(27.6, 0, 18.0)
+metadata/caption = "复核 05"
+metadata/plan_id = 13
+metadata/use = "复核窗 05、铜片与投影"
+metadata/category = "no"
+metadata/extent = Vector3(4.8, 3.38, 6)
+
+[node name="14_回执库" type="Marker3D" parent="Index"]
+position = Vector3(33.0, 0, 18.0)
+metadata/caption = "回执库"
+metadata/plan_id = 14
+metadata/use = "底联存根与签收原件"
+metadata/category = "file"
+metadata/extent = Vector3(6, 3.38, 6)
+
+[node name="15_投影复核廊" type="Marker3D" parent="Index"]
+position = Vector3(18.0, 0, 24.0)
+metadata/caption = "投影复核廊"
+metadata/plan_id = 15
+metadata/use = "断电显影、横移比对"
+metadata/category = "visit"
+metadata/extent = Vector3(24, 3.38, 6)
+
+[node name="16_底联签收室" type="Marker3D" parent="Index"]
+position = Vector3(33.0, 0, 24.0)
+metadata/caption = "底联签收室"
+metadata/plan_id = 16
+metadata/use = "底联、原始回执和签收抽屉"
+metadata/category = "no"
+metadata/extent = Vector3(6, 3.38, 6)
+
+[node name="Fabric" type="Node3D" parent="."]
+
+[node name="atrium_b4_00" parent="Fabric" instance=ExtResource("p0")]
+
+[node name="atrium_b4_01" parent="Fabric" instance=ExtResource("p1")]
+
+[node name="atrium_b4_02" parent="Fabric" instance=ExtResource("p2")]
+
+[node name="atrium_b4_10" parent="Fabric" instance=ExtResource("p3")]
+
+[node name="atrium_b4_11" parent="Fabric" instance=ExtResource("p4")]
+
+[node name="atrium_b4_12" parent="Fabric" instance=ExtResource("p5")]
+
+[node name="Details" type="Node3D" parent="."]
+
+[node name="check_flight_0000" parent="Details" instance=ExtResource("p6")]
+position = Vector3(6.0, 0.0, 6.28)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+scale = Vector3(1.0, 1.0, 1.207)
+
+[node name="check_bulkhead_0001" parent="Details" instance=ExtResource("p7")]
+position = Vector3(6.0, 0.589, 0.126)
+
+[node name="atrium_transit_0002" parent="Details" instance=ExtResource("p8")]
+position = Vector3(1.841, 0.0, 4.766)
+rotation = Vector3(-0.0, 1.6378, 0.0)
+
+[node name="atrium_ruler_0003" parent="Details" instance=ExtResource("p9")]
+position = Vector3(1.841, 0.0, 0.113)
+
+[node name="atrium_lamp_0004" parent="Details" instance=ExtResource("p10")]
+position = Vector3(0.903, 0.826, 2.172)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0005" parent="Details" instance=ExtResource("p11")]
+position = Vector3(1.841, 3.314, 5.249)
+
+[node name="atrium_transit_0006" parent="Details" instance=ExtResource("p8")]
+position = Vector3(10.159, 0.0, 4.766)
+rotation = Vector3(0.0, -1.5038, 0.0)
+
+[node name="atrium_ruler_0007" parent="Details" instance=ExtResource("p9")]
+position = Vector3(10.159, 0.0, 0.113)
+
+[node name="atrium_lamp_0008" parent="Details" instance=ExtResource("p10")]
+position = Vector3(11.097, 0.826, 3.49)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_hood_0009" parent="Details" instance=ExtResource("p11")]
+position = Vector3(10.159, 3.314, 5.249)
+
+[node name="check_bulkhead_0010" parent="Details" instance=ExtResource("p7")]
+position = Vector3(13.152, 2.697, 8.865)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="atrium_hood_0011" parent="Details" instance=ExtResource("p11")]
+position = Vector3(21.0, 3.356, 6.75)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0012" parent="Details" instance=ExtResource("p11")]
+position = Vector3(21.0, 3.356, 2.25)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_breaker_0013" parent="Details" instance=ExtResource("p12")]
+position = Vector3(19.6875, 0.0, 0.873)
+
+[node name="atrium_breaker_0014" parent="Details" instance=ExtResource("p12")]
+position = Vector3(20.6685, 0.0, 0.873)
+
+[node name="atrium_breaker_0015" parent="Details" instance=ExtResource("p12")]
+position = Vector3(21.6495, 0.0, 0.873)
+
+[node name="atrium_breaker_0016" parent="Details" instance=ExtResource("p12")]
+position = Vector3(22.6305, 0.0, 0.873)
+
+[node name="atrium_rack_0017" parent="Details" instance=ExtResource("p13")]
+position = Vector3(23.338, 0.0, 3.727)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_rack_0018" parent="Details" instance=ExtResource("p13")]
+position = Vector3(23.338, 0.0, 4.855)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="check_bureau_0019" parent="Details" instance=ExtResource("p14")]
+position = Vector3(19.943, 0.0, 5.162)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="check_seat_0020" parent="Details" instance=ExtResource("p15")]
+position = Vector3(20.97726, 0.0, 5.098)
+rotation = Vector3(-0.0, -1.69811, 0.0)
+
+[node name="atrium_angle_0021" parent="Details" instance=ExtResource("p16")]
+position = Vector3(19.723, 0.883, 5.838)
+rotation = Vector3(-0.0, 1.6158, 0.0)
+
+[node name="atrium_folders_0022" parent="Details" instance=ExtResource("p17")]
+position = Vector3(20.132, 0.879, 4.578)
+rotation = Vector3(-0.0, 1.3708, 0.0)
+metadata/reach = 15
+
+[node name="atrium_cup_0023" parent="Details" instance=ExtResource("p18")]
+position = Vector3(19.617, 0.883, 5.119)
+rotation = Vector3(-0.0, 1.6908, 0.0)
+metadata/reach = 15
+
+[node name="master_switch" parent="Details" instance=ExtResource("p19")]
+position = Vector3(18.192, 0.0, 3.194)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="master_throw" parent="Details" instance=ExtResource("p20")]
+position = Vector3(18.491, 1.421, 3.676)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_toolbox_0026" parent="Details" instance=ExtResource("p21")]
+position = Vector3(22.241, 0.0, 6.019)
+rotation = Vector3(0.0, -0.351, 0.0)
+
+[node name="atrium_hood_0027" parent="Details" instance=ExtResource("p11")]
+position = Vector3(2.33333, 3.356, 10.5)
+
+[node name="atrium_hood_0028" parent="Details" instance=ExtResource("p11")]
+position = Vector3(7.0, 3.356, 10.5)
+
+[node name="atrium_hood_0029" parent="Details" instance=ExtResource("p11")]
+position = Vector3(11.66667, 3.356, 10.5)
+
+[node name="atrium_hood_0030" parent="Details" instance=ExtResource("p11")]
+position = Vector3(16.33333, 3.356, 10.5)
+
+[node name="atrium_hood_0031" parent="Details" instance=ExtResource("p11")]
+position = Vector3(21.0, 3.356, 10.5)
+
+[node name="atrium_hood_0032" parent="Details" instance=ExtResource("p11")]
+position = Vector3(25.66667, 3.356, 10.5)
+
+[node name="atrium_hood_0033" parent="Details" instance=ExtResource("p11")]
+position = Vector3(30.33333, 3.356, 10.5)
+
+[node name="atrium_hood_0034" parent="Details" instance=ExtResource("p11")]
+position = Vector3(35.0, 3.356, 10.5)
+
+[node name="atrium_hood_0035" parent="Details" instance=ExtResource("p11")]
+position = Vector3(39.66666, 3.356, 10.5)
+
+[node name="atrium_ruler_0036" parent="Details" instance=ExtResource("p9")]
+position = Vector3(2.179, 0.0, 9.145)
+
+[node name="atrium_ruler_0037" parent="Details" instance=ExtResource("p9")]
+position = Vector3(10.814, 0.0, 9.145)
+
+[node name="atrium_ruler_0038" parent="Details" instance=ExtResource("p9")]
+position = Vector3(24.164, 0.0, 9.145)
+
+[node name="atrium_ruler_0039" parent="Details" instance=ExtResource("p9")]
+position = Vector3(34.973, 0.0, 9.145)
+
+[node name="atrium_clock_0040" parent="Details" instance=ExtResource("p22")]
+position = Vector3(41.873, 1.932, 10.476)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_camera_0041" parent="Details" instance=ExtResource("p23")]
+position = Vector3(41.788, 2.55, 10.857)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_hood_0042" parent="Details" instance=ExtResource("p11")]
+position = Vector3(3.0, 3.356, 24.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0043" parent="Details" instance=ExtResource("p11")]
+position = Vector3(3.0, 3.356, 19.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0044" parent="Details" instance=ExtResource("p11")]
+position = Vector3(3.0, 3.356, 14.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_ruler_0045" parent="Details" instance=ExtResource("p9")]
+position = Vector3(5.839, 0.0, 17.632)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_print_box_0046" parent="Details" instance=ExtResource("p24")]
+position = Vector3(5.423, 0.0, 13.719)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_clock_0047" parent="Details" instance=ExtResource("p22")]
+position = Vector3(4.075, 2.177, 26.857)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="atrium_double_0048" parent="Details" instance=ExtResource("p25")]
+position = Vector3(0.571, 0.0, 23.913)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0049" parent="Details" instance=ExtResource("p11")]
+position = Vector3(8.5, 3.356, 13.5)
+
+[node name="atrium_hood_0050" parent="Details" instance=ExtResource("p11")]
+position = Vector3(13.5, 3.356, 13.5)
+
+[node name="atrium_hood_0051" parent="Details" instance=ExtResource("p11")]
+position = Vector3(18.5, 3.356, 13.5)
+
+[node name="atrium_hood_0052" parent="Details" instance=ExtResource("p11")]
+position = Vector3(23.5, 3.356, 13.5)
+
+[node name="atrium_hood_0053" parent="Details" instance=ExtResource("p11")]
+position = Vector3(28.5, 3.356, 13.5)
+
+[node name="atrium_hood_0054" parent="Details" instance=ExtResource("p11")]
+position = Vector3(33.5, 3.356, 13.5)
+
+[node name="atrium_cart_0055" parent="Details" instance=ExtResource("p26")]
+position = Vector3(20.633, 0.0, 12.58)
+rotation = Vector3(-0.0, 0.03, 0.0)
+
+[node name="atrium_print_box_0056" parent="Details" instance=ExtResource("p24")]
+position = Vector3(6.612, 0.0, 13.457)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0057" parent="Details" instance=ExtResource("p24")]
+position = Vector3(35.436, 0.0, 13.478)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_hood_0058" parent="Details" instance=ExtResource("p11")]
+position = Vector3(8.4, 3.356, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="beamer_0" parent="Details" instance=ExtResource("p27")]
+position = Vector3(7.517, 0.976, 20.244)
+
+[node name="atrium_phone_0060" parent="Details" instance=ExtResource("p28")]
+position = Vector3(9.283, 0.978, 20.285)
+rotation = Vector3(-0.0, 3.04959, 0.0)
+metadata/reach = 15
+
+[node name="check_seat_0061" parent="Details" instance=ExtResource("p15")]
+position = Vector3(8.594, 0.0, 19.201)
+rotation = Vector3(0.0, -0.128, 0.0)
+
+[node name="atrium_lamp_0062" parent="Details" instance=ExtResource("p10")]
+position = Vector3(9.714, 0.979, 20.252)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+scale = Vector3(0.741, 0.741, 0.741)
+
+[node name="atrium_drawers_0063" parent="Details" instance=ExtResource("p29")]
+position = Vector3(10.245, 0.0, 17.594)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_folders_0064" parent="Details" instance=ExtResource("p17")]
+position = Vector3(10.212, 1.299, 17.746)
+rotation = Vector3(0.0, -1.4328, 0.0)
+metadata/reach = 15
+
+[node name="atrium_clock_0065" parent="Details" instance=ExtResource("p22")]
+position = Vector3(7.054, 2.021, 15.158)
+
+[node name="atrium_hood_0066" parent="Details" instance=ExtResource("p11")]
+position = Vector3(13.2, 3.356, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="beamer_1" parent="Details" instance=ExtResource("p27")]
+position = Vector3(12.317, 0.976, 20.244)
+
+[node name="atrium_phone_0068" parent="Details" instance=ExtResource("p28")]
+position = Vector3(14.083, 0.978, 20.285)
+rotation = Vector3(-0.0, 3.04959, 0.0)
+metadata/reach = 15
+
+[node name="check_seat_0069" parent="Details" instance=ExtResource("p15")]
+position = Vector3(13.394, 0.0, 19.201)
+rotation = Vector3(0.0, -0.053, 0.0)
+
+[node name="atrium_print_box_0070" parent="Details" instance=ExtResource("p24")]
+position = Vector3(11.476, 0.0, 17.489)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_clock_0071" parent="Details" instance=ExtResource("p22")]
+position = Vector3(14.455, 2.087, 15.154)
+
+[node name="atrium_tray_0072" parent="Details" instance=ExtResource("p30")]
+position = Vector3(13.036, 0.976, 20.197)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+metadata/reach = 15
+
+[node name="atrium_hood_0073" parent="Details" instance=ExtResource("p11")]
+position = Vector3(18.0, 3.356, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="beamer_2" parent="Details" instance=ExtResource("p27")]
+position = Vector3(17.117, 0.976, 20.244)
+
+[node name="atrium_phone_0075" parent="Details" instance=ExtResource("p28")]
+position = Vector3(18.883, 0.978, 20.285)
+rotation = Vector3(-0.0, 3.04959, 0.0)
+metadata/reach = 15
+
+[node name="check_seat_0076" parent="Details" instance=ExtResource("p15")]
+position = Vector3(18.194, 0.0, 19.201)
+rotation = Vector3(-0.0, 0.022, 0.0)
+
+[node name="atrium_drawers_0077" parent="Details" instance=ExtResource("p29")]
+position = Vector3(19.845, 0.0, 17.594)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_folders_0078" parent="Details" instance=ExtResource("p17")]
+position = Vector3(19.812, 1.299, 17.746)
+rotation = Vector3(0.0, -1.4328, 0.0)
+metadata/reach = 15
+
+[node name="atrium_clock_0079" parent="Details" instance=ExtResource("p22")]
+position = Vector3(16.654, 2.021, 15.158)
+
+[node name="atrium_hood_0080" parent="Details" instance=ExtResource("p11")]
+position = Vector3(22.8, 3.356, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="beamer_3" parent="Details" instance=ExtResource("p27")]
+position = Vector3(21.917, 0.976, 20.244)
+
+[node name="atrium_phone_0082" parent="Details" instance=ExtResource("p28")]
+position = Vector3(23.683, 0.978, 20.285)
+rotation = Vector3(-0.0, 3.04959, 0.0)
+metadata/reach = 15
+
+[node name="check_seat_0083" parent="Details" instance=ExtResource("p15")]
+position = Vector3(22.994, 0.0, 19.201)
+rotation = Vector3(-0.0, 0.097, 0.0)
+
+[node name="atrium_lamp_0084" parent="Details" instance=ExtResource("p10")]
+position = Vector3(24.114, 0.979, 20.252)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+scale = Vector3(0.741, 0.741, 0.741)
+
+[node name="atrium_print_box_0085" parent="Details" instance=ExtResource("p24")]
+position = Vector3(21.076, 0.0, 17.489)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_clock_0086" parent="Details" instance=ExtResource("p22")]
+position = Vector3(24.055, 2.087, 15.154)
+
+[node name="atrium_tray_0087" parent="Details" instance=ExtResource("p30")]
+position = Vector3(22.636, 0.976, 20.197)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+metadata/reach = 15
+
+[node name="atrium_hood_0088" parent="Details" instance=ExtResource("p11")]
+position = Vector3(8.4, 3.356, 24.0)
+
+[node name="atrium_hood_0089" parent="Details" instance=ExtResource("p11")]
+position = Vector3(13.2, 3.356, 24.0)
+
+[node name="atrium_hood_0090" parent="Details" instance=ExtResource("p11")]
+position = Vector3(18.0, 3.356, 24.0)
+
+[node name="atrium_hood_0091" parent="Details" instance=ExtResource("p11")]
+position = Vector3(22.8, 3.356, 24.0)
+
+[node name="atrium_hood_0092" parent="Details" instance=ExtResource("p11")]
+position = Vector3(27.6, 3.356, 24.0)
+
+[node name="press_0" parent="Details" instance=ExtResource("p31")]
+position = Vector3(8.4, 0.0, 21.18)
+
+[node name="reed_0" parent="Details" instance=ExtResource("p32")]
+position = Vector3(8.4, 1.054, 21.616)
+
+[node name="atrium_double_0095" parent="Details" instance=ExtResource("p25")]
+position = Vector3(8.4, 0.0, 26.441)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="press_1" parent="Details" instance=ExtResource("p31")]
+position = Vector3(13.2, 0.0, 21.18)
+
+[node name="reed_1" parent="Details" instance=ExtResource("p32")]
+position = Vector3(13.2, 1.054, 21.616)
+
+[node name="cut_1" parent="Details" instance=ExtResource("p19")]
+position = Vector3(13.2, 0.0, 26.832)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="knife_1" parent="Details" instance=ExtResource("p20")]
+position = Vector3(13.682, 1.421, 26.533)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="press_2" parent="Details" instance=ExtResource("p31")]
+position = Vector3(18.0, 0.0, 21.18)
+
+[node name="reed_2" parent="Details" instance=ExtResource("p32")]
+position = Vector3(18.0, 1.054, 21.616)
+
+[node name="atrium_double_0102" parent="Details" instance=ExtResource("p25")]
+position = Vector3(18.0, 0.0, 26.441)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="press_3" parent="Details" instance=ExtResource("p31")]
+position = Vector3(22.8, 0.0, 21.18)
+
+[node name="reed_3" parent="Details" instance=ExtResource("p32")]
+position = Vector3(22.8, 1.054, 21.616)
+
+[node name="cut_3" parent="Details" instance=ExtResource("p19")]
+position = Vector3(22.8, 0.0, 26.832)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="knife_3" parent="Details" instance=ExtResource("p20")]
+position = Vector3(23.282, 1.421, 26.533)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="press_4" parent="Details" instance=ExtResource("p31")]
+position = Vector3(27.6, 0.0, 21.18)
+
+[node name="reed_4" parent="Details" instance=ExtResource("p32")]
+position = Vector3(27.6, 1.054, 21.616)
+
+[node name="atrium_double_0109" parent="Details" instance=ExtResource("p25")]
+position = Vector3(27.6, 0.0, 26.441)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="atrium_ruby_0110" parent="Details" instance=ExtResource("p33")]
+position = Vector3(26.0, 3.356, 2.457)
+
+[node name="atrium_ruby_0111" parent="Details" instance=ExtResource("p33")]
+position = Vector3(26.0, 3.356, 6.543)
+
+[node name="atrium_ruby_0112" parent="Details" instance=ExtResource("p33")]
+position = Vector3(30.0, 3.356, 2.457)
+
+[node name="atrium_ruby_0113" parent="Details" instance=ExtResource("p33")]
+position = Vector3(30.0, 3.356, 6.543)
+
+[node name="atrium_ruby_0114" parent="Details" instance=ExtResource("p33")]
+position = Vector3(34.0, 3.356, 2.457)
+
+[node name="atrium_ruby_0115" parent="Details" instance=ExtResource("p33")]
+position = Vector3(34.0, 3.356, 6.543)
+
+[node name="atrium_bath_0_0116" parent="Details" instance=ExtResource("p34")]
+position = Vector3(24.912, 0.939, 6.496)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_bath_1_0117" parent="Details" instance=ExtResource("p35")]
+position = Vector3(24.912, 0.939, 5.767)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_bath_1_0118" parent="Details" instance=ExtResource("p35")]
+position = Vector3(24.912, 0.939, 4.635)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_bath_2_0119" parent="Details" instance=ExtResource("p36")]
+position = Vector3(24.912, 0.939, 3.906)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_bath_2_0120" parent="Details" instance=ExtResource("p36")]
+position = Vector3(24.912, 0.939, 2.774)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_bath_0_0121" parent="Details" instance=ExtResource("p34")]
+position = Vector3(24.912, 0.939, 2.045)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_bath_0_0122" parent="Details" instance=ExtResource("p34")]
+position = Vector3(35.088, 0.939, 2.092)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_bath_1_0123" parent="Details" instance=ExtResource("p35")]
+position = Vector3(35.088, 0.939, 2.821)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_bath_1_0124" parent="Details" instance=ExtResource("p35")]
+position = Vector3(35.088, 0.939, 3.953)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_bath_2_0125" parent="Details" instance=ExtResource("p36")]
+position = Vector3(35.088, 0.939, 4.682)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_bath_2_0126" parent="Details" instance=ExtResource("p36")]
+position = Vector3(35.088, 0.939, 5.814)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_bath_0_0127" parent="Details" instance=ExtResource("p34")]
+position = Vector3(35.088, 0.939, 6.543)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_enlarger_0128" parent="Details" instance=ExtResource("p37")]
+position = Vector3(28.661, 0.841, 3.917)
+
+[node name="atrium_stool_0129" parent="Details" instance=ExtResource("p38")]
+position = Vector3(28.442, 0.0, 5.123)
+
+[node name="atrium_bath_0_0130" parent="Details" instance=ExtResource("p34")]
+position = Vector3(28.042, 0.843, 4.153)
+rotation = Vector3(-0.0, 0.023, 0.0)
+scale = Vector3(0.63, 0.63, 0.63)
+
+[node name="atrium_cup_0131" parent="Details" instance=ExtResource("p18")]
+position = Vector3(29.33, 0.842, 3.817)
+metadata/reach = 15
+
+[node name="atrium_enlarger_0132" parent="Details" instance=ExtResource("p37")]
+position = Vector3(31.228, 0.841, 3.917)
+
+[node name="atrium_stool_0133" parent="Details" instance=ExtResource("p38")]
+position = Vector3(31.009, 0.0, 5.123)
+
+[node name="atrium_bath_1_0134" parent="Details" instance=ExtResource("p35")]
+position = Vector3(30.609, 0.843, 4.153)
+rotation = Vector3(-0.0, 0.023, 0.0)
+scale = Vector3(0.63, 0.63, 0.63)
+
+[node name="atrium_cup_0135" parent="Details" instance=ExtResource("p18")]
+position = Vector3(31.897, 0.842, 3.817)
+metadata/reach = 15
+
+[node name="atrium_print_box_0136" parent="Details" instance=ExtResource("p24")]
+position = Vector3(33.591, 0.0, 8.413)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="atrium_cart_0137" parent="Details" instance=ExtResource("p26")]
+position = Vector3(26.983, 0.0, 8.191)
+rotation = Vector3(-0.0, 3.01759, 0.0)
+
+[node name="atrium_clock_0138" parent="Details" instance=ExtResource("p22")]
+position = Vector3(31.913, 2.07, 8.847)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="atrium_hood_0139" parent="Details" instance=ExtResource("p11")]
+position = Vector3(39.0, 3.356, 6.75)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0140" parent="Details" instance=ExtResource("p11")]
+position = Vector3(39.0, 3.356, 2.25)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0141" parent="Details" instance=ExtResource("p24")]
+position = Vector3(36.627, 0.0, 7.306)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0142" parent="Details" instance=ExtResource("p24")]
+position = Vector3(36.627, 0.0, 5.82)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0143" parent="Details" instance=ExtResource("p24")]
+position = Vector3(36.627, 0.0, 4.334)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0144" parent="Details" instance=ExtResource("p24")]
+position = Vector3(36.627, 0.0, 2.848)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0145" parent="Details" instance=ExtResource("p24")]
+position = Vector3(36.627, 0.0, 1.362)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0146" parent="Details" instance=ExtResource("p24")]
+position = Vector3(41.393, 0.0, 1.362)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_print_box_0147" parent="Details" instance=ExtResource("p24")]
+position = Vector3(41.393, 0.0, 2.848)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_print_box_0148" parent="Details" instance=ExtResource("p24")]
+position = Vector3(41.393, 0.0, 4.334)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_print_box_0149" parent="Details" instance=ExtResource("p24")]
+position = Vector3(41.393, 0.0, 5.82)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_print_box_0150" parent="Details" instance=ExtResource("p24")]
+position = Vector3(41.393, 0.0, 7.306)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="check_bureau_0151" parent="Details" instance=ExtResource("p14")]
+position = Vector3(39.036, 0.0, 2.244)
+
+[node name="check_seat_0152" parent="Details" instance=ExtResource("p15")]
+position = Vector3(39.1, 0.0, 3.24593)
+rotation = Vector3(-0.0, 2.96983, 0.0)
+
+[node name="atrium_blotter_0153" parent="Details" instance=ExtResource("p39")]
+position = Vector3(38.97, 0.883, 2.478)
+rotation = Vector3(0.0, -0.138, 0.0)
+metadata/reach = 15
+
+[node name="atrium_lamp_0154" parent="Details" instance=ExtResource("p10")]
+position = Vector3(38.387, 0.883, 1.957)
+rotation = Vector3(-0.0, 0.128, 0.0)
+
+[node name="atrium_binders_0155" parent="Details" instance=ExtResource("p40")]
+position = Vector3(39.702, 0.884, 1.986)
+rotation = Vector3(-0.0, 0.084, 0.0)
+metadata/reach = 15
+
+[node name="atrium_tray_0156" parent="Details" instance=ExtResource("p30")]
+position = Vector3(39.694, 0.882, 2.431)
+rotation = Vector3(-0.0, 0.024, 0.0)
+metadata/reach = 15
+
+[node name="atrium_phone_0157" parent="Details" instance=ExtResource("p28")]
+position = Vector3(38.383, 0.882, 2.47)
+metadata/reach = 15
+
+[node name="atrium_cart_0158" parent="Details" instance=ExtResource("p26")]
+position = Vector3(37.833, 0.0, 5.611)
+rotation = Vector3(-0.0, 1.4868, 0.0)
+
+[node name="atrium_hood_0159" parent="Details" instance=ExtResource("p11")]
+position = Vector3(39.0, 3.356, 24.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0160" parent="Details" instance=ExtResource("p11")]
+position = Vector3(39.0, 3.356, 19.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_hood_0161" parent="Details" instance=ExtResource("p11")]
+position = Vector3(39.0, 3.356, 14.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_clock_0162" parent="Details" instance=ExtResource("p22")]
+position = Vector3(39.224, 2.128, 26.858)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="atrium_urn_0163" parent="Details" instance=ExtResource("p41")]
+position = Vector3(40.901, 0.0, 26.393)
+
+[node name="atrium_print_box_0164" parent="Details" instance=ExtResource("p24")]
+position = Vector3(36.628, 0.0, 16.241)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_cart_0165" parent="Details" instance=ExtResource("p26")]
+position = Vector3(36.586, 0.0, 18.459)
+rotation = Vector3(-0.0, 1.8448, 0.0)
+
+[node name="atrium_hood_0166" parent="Details" instance=ExtResource("p11")]
+position = Vector3(27.6, 3.356, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="beamer_4" parent="Details" instance=ExtResource("p27")]
+position = Vector3(26.717, 0.976, 20.244)
+
+[node name="atrium_phone_0168" parent="Details" instance=ExtResource("p28")]
+position = Vector3(28.483, 0.978, 20.285)
+rotation = Vector3(-0.0, 3.04959, 0.0)
+metadata/reach = 15
+
+[node name="check_seat_0169" parent="Details" instance=ExtResource("p15")]
+position = Vector3(27.794, 0.0, 19.201)
+rotation = Vector3(-0.0, 0.172, 0.0)
+
+[node name="atrium_drawers_0170" parent="Details" instance=ExtResource("p29")]
+position = Vector3(29.445, 0.0, 17.594)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_folders_0171" parent="Details" instance=ExtResource("p17")]
+position = Vector3(29.412, 1.299, 17.746)
+rotation = Vector3(0.0, -1.4328, 0.0)
+metadata/reach = 15
+
+[node name="atrium_clock_0172" parent="Details" instance=ExtResource("p22")]
+position = Vector3(26.254, 2.021, 15.158)
+
+[node name="atrium_ruby_0173" parent="Details" instance=ExtResource("p33")]
+position = Vector3(33.0, 3.356, 18.0)
+
+[node name="atrium_print_box_0174" parent="Details" instance=ExtResource("p24")]
+position = Vector3(30.588, 0.0, 19.209)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0175" parent="Details" instance=ExtResource("p24")]
+position = Vector3(30.588, 0.0, 17.728)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0176" parent="Details" instance=ExtResource("p24")]
+position = Vector3(30.588, 0.0, 16.247)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+
+[node name="atrium_print_box_0177" parent="Details" instance=ExtResource("p24")]
+position = Vector3(35.347, 0.0, 16.302)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_print_box_0178" parent="Details" instance=ExtResource("p24")]
+position = Vector3(35.347, 0.0, 17.783)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="atrium_print_box_0179" parent="Details" instance=ExtResource("p24")]
+position = Vector3(35.347, 0.0, 19.264)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+
+[node name="check_bureau_0180" parent="Details" instance=ExtResource("p14")]
+position = Vector3(32.878, 0.0, 18.093)
+
+[node name="check_seat_0181" parent="Details" instance=ExtResource("p15")]
+position = Vector3(32.942, 0.0, 19.22036)
+rotation = Vector3(-0.0, 3.12607, 0.0)
+
+[node name="atrium_angle_0182" parent="Details" instance=ExtResource("p16")]
+position = Vector3(32.202, 0.883, 17.873)
+rotation = Vector3(-0.0, 0.045, 0.0)
+
+[node name="atrium_folders_0183" parent="Details" instance=ExtResource("p17")]
+position = Vector3(33.462, 0.879, 18.282)
+rotation = Vector3(0.0, -0.2, 0.0)
+metadata/reach = 15
+
+[node name="atrium_cup_0184" parent="Details" instance=ExtResource("p18")]
+position = Vector3(32.921, 0.883, 17.767)
+rotation = Vector3(-0.0, 0.12, 0.0)
+metadata/reach = 15
+
+[node name="atrium_angle_0185" parent="Details" instance=ExtResource("p16")]
+position = Vector3(31.66, 1.053, 20.743)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+scale = Vector3(0.892, 0.892, 0.892)
+
+[node name="atrium_clock_0186" parent="Details" instance=ExtResource("p22")]
+position = Vector3(31.552, 2.441, 15.133)
+
+[node name="counterfoil" parent="Details" instance=ExtResource("p42")]
+position = Vector3(33.0, 0.0, 21.0)
+scale = Vector3(0.87593, 1.0, 1.0)
+
+[node name="button_0" parent="Details" instance=ExtResource("p43")]
+position = Vector3(32.36583, 1.279, 21.36)
+scale = Vector3(0.87593, 1.0, 1.0)
+
+[node name="bottom_0" parent="Details" instance=ExtResource("p44")]
+position = Vector3(32.36583, 1.299, 21.238)
+scale = Vector3(0.87593, 1.48, 1.0)
+
+[node name="button_1" parent="Details" instance=ExtResource("p43")]
+position = Vector3(33.63417, 1.279, 21.36)
+scale = Vector3(0.87593, 1.0, 1.0)
+
+[node name="bottom_1" parent="Details" instance=ExtResource("p44")]
+position = Vector3(33.63417, 1.299, 21.238)
+scale = Vector3(0.87593, 1.48, 1.0)
+
+[node name="atrium_hood_0192" parent="Details" instance=ExtResource("p11")]
+position = Vector3(33.0, 3.356, 24.0)
+
+[node name="atrium_transit_0193" parent="Details" instance=ExtResource("p8")]
+position = Vector3(34.914, 0.0, 25.956)
+rotation = Vector3(-0.0, 2.56759, 0.0)
+
+[node name="atrium_ruler_0194" parent="Details" instance=ExtResource("p9")]
+position = Vector3(31.941, 0.0, 26.873)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+
+[node name="Bodies" type="Node3D" parent="."]
+
+[node name="soffit_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "soffit"
+
+[node name="Box_0000" type="CollisionShape3D" parent="Bodies/soffit_0_0"]
+position = Vector3(6.0, 3.497, 4.5)
+shape = SubResource("s0")
+
+[node name="soffit_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "soffit"
+
+[node name="Box_0050" type="CollisionShape3D" parent="Bodies/soffit_0_1"]
+position = Vector3(3.0, 3.465, 19.5)
+shape = SubResource("s1")
+
+[node name="Box_0059" type="CollisionShape3D" parent="Bodies/soffit_0_1"]
+position = Vector3(8.4, 3.465, 18.0)
+shape = SubResource("s2")
+
+[node name="Box_0064" type="CollisionShape3D" parent="Bodies/soffit_0_1"]
+position = Vector3(13.2, 3.465, 18.0)
+shape = SubResource("s2")
+
+[node name="soffit_1_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "soffit"
+
+[node name="Box_0022" type="CollisionShape3D" parent="Bodies/soffit_1_0"]
+position = Vector3(21.0, 3.465, 4.5)
+shape = SubResource("s3")
+
+[node name="Box_0033" type="CollisionShape3D" parent="Bodies/soffit_1_0"]
+position = Vector3(21.0, 3.465, 10.5)
+shape = SubResource("s4")
+
+[node name="Box_0054" type="CollisionShape3D" parent="Bodies/soffit_1_0"]
+position = Vector3(21.0, 3.465, 13.5)
+shape = SubResource("s5")
+
+[node name="Box_0133" type="CollisionShape3D" parent="Bodies/soffit_1_0"]
+position = Vector3(30.0, 3.465, 4.5)
+shape = SubResource("s6")
+
+[node name="soffit_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "soffit"
+
+[node name="Box_0069" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
+position = Vector3(18.0, 3.465, 18.0)
+shape = SubResource("s2")
+
+[node name="Box_0074" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
+position = Vector3(22.8, 3.465, 18.0)
+shape = SubResource("s2")
+
+[node name="Box_0121" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
+position = Vector3(18.0, 3.465, 24.0)
+shape = SubResource("s7")
+
+[node name="Box_0174" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
+position = Vector3(27.6, 3.465, 18.0)
+shape = SubResource("s2")
+
+[node name="Box_0179" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
+position = Vector3(33.0, 3.465, 18.0)
+shape = SubResource("s8")
+
+[node name="Box_0219" type="CollisionShape3D" parent="Bodies/soffit_1_1"]
+position = Vector3(33.0, 3.465, 24.0)
+shape = SubResource("s8")
+
+[node name="soffit_2_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "soffit"
+
+[node name="Box_0143" type="CollisionShape3D" parent="Bodies/soffit_2_0"]
+position = Vector3(39.0, 3.465, 4.5)
+shape = SubResource("s3")
+
+[node name="soffit_2_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "soffit"
+
+[node name="Box_0169" type="CollisionShape3D" parent="Bodies/soffit_2_1"]
+position = Vector3(39.0, 3.465, 19.5)
+shape = SubResource("s1")
+
+[node name="landing_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "landing"
+
+[node name="Box_0001" type="CollisionShape3D" parent="Bodies/landing_0_0"]
+position = Vector3(6.0, -0.1205, 7.64)
+shape = SubResource("s9")
+
+[node name="Box_0002" type="CollisionShape3D" parent="Bodies/landing_0_0"]
+position = Vector3(2.19, -0.1205, 3.14)
+shape = SubResource("s10")
+
+[node name="Box_0004" type="CollisionShape3D" parent="Bodies/landing_0_0"]
+position = Vector3(9.81, -0.1205, 3.14)
+shape = SubResource("s10")
+
+[node name="Box_0006" type="CollisionShape3D" parent="Bodies/landing_0_0"]
+position = Vector3(6.0, -2.2205, 1.4)
+shape = SubResource("s11")
+
+[node name="Box_0019" type="CollisionShape3D" parent="Bodies/landing_0_0"]
+position = Vector3(15.0, -0.1205, 7.64)
+shape = SubResource("s12")
+
+[node name="rail_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "rail"
+
+[node name="Box_0003" type="CollisionShape3D" parent="Bodies/rail_0_0"]
+position = Vector3(4.34, 0.51, 4.54)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s13")
+
+[node name="Box_0005" type="CollisionShape3D" parent="Bodies/rail_0_0"]
+position = Vector3(7.66, 0.51, 4.54)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s13")
+
+[node name="Box_0008" type="CollisionShape3D" parent="Bodies/rail_0_0"]
+position = Vector3(4.77, -0.72979, 4.34677)
+rotation = Vector3(-0.54295, 0.0, 0.0)
+shape = SubResource("s14")
+
+[node name="Box_0009" type="CollisionShape3D" parent="Bodies/rail_0_0"]
+position = Vector3(7.23, -0.72979, 4.34677)
+rotation = Vector3(-0.54295, 0.0, 0.0)
+shape = SubResource("s14")
+
+[node name="Box_0011" type="CollisionShape3D" parent="Bodies/rail_0_0"]
+position = Vector3(4.398, 0.51, 1.4)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s15")
+
+[node name="Box_0013" type="CollisionShape3D" parent="Bodies/rail_0_0"]
+position = Vector3(7.602, 0.51, 1.4)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s15")
+
+[node name="flight_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "flight"
+
+[node name="Box_0007" type="CollisionShape3D" parent="Bodies/flight_0_0"]
+position = Vector3(6.0, -1.13177, 4.58934)
+rotation = Vector3(-0.54295, 0.0, 0.0)
+shape = SubResource("s16")
+
+[node name="wall_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "wall"
+
+[node name="Box_0010" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(4.398, -0.877, 3.138)
+shape = SubResource("s17")
+
+[node name="Box_0012" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(7.602, -0.877, 3.138)
+shape = SubResource("s17")
+
+[node name="Box_0014" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(6.0, -1.1, 0.0)
+shape = SubResource("s18")
+
+[node name="Box_0035" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(2.62, 1.69, 9.0)
+shape = SubResource("s19")
+
+[node name="Box_0036" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(10.38, 1.69, 9.0)
+shape = SubResource("s20")
+
+[node name="Box_0038" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(12.0, 1.69, 4.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s21")
+
+[node name="Box_0078" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(0.0, 1.69, 13.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s22")
+
+[node name="Box_0079" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(1.0, 1.69, 12.0)
+shape = SubResource("s23")
+
+[node name="Box_0080" type="CollisionShape3D" parent="Bodies/wall_0_0"]
+position = Vector3(16.63, 1.69, 12.0)
+shape = SubResource("s24")
+
+[node name="wall_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "wall"
+
+[node name="Box_0081" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(6.0, 1.69, 17.43)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s25")
+
+[node name="Box_0082" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(6.8975, 1.69, 15.0)
+shape = SubResource("s26")
+
+[node name="Box_0083" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(10.8, 1.69, 15.0)
+shape = SubResource("s27")
+
+[node name="Box_0084" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(15.6, 1.69, 15.0)
+shape = SubResource("s27")
+
+[node name="Box_0086" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(6.32, 1.69, 21.0)
+shape = SubResource("s28")
+
+[node name="Box_0087" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(10.8, 1.69, 21.0)
+shape = SubResource("s29")
+
+[node name="Box_0088" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(15.6, 1.69, 21.0)
+shape = SubResource("s29")
+
+[node name="Box_0090" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(10.8, 1.69, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s30")
+
+[node name="Box_0091" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(15.6, 1.69, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s30")
+
+[node name="Box_0128" type="CollisionShape3D" parent="Bodies/wall_0_1"]
+position = Vector3(6.0, 1.69, 26.07)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s31")
+
+[node name="wall_1_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "wall"
+
+[node name="Box_0034" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+position = Vector3(21.0, 1.69, 0.0)
+shape = SubResource("s32")
+
+[node name="Box_0037" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+position = Vector3(18.12, 1.69, 9.0)
+shape = SubResource("s33")
+
+[node name="Box_0039" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+position = Vector3(18.0, 1.69, 4.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s21")
+
+[node name="Box_0157" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+position = Vector3(25.5, 1.69, 9.0)
+shape = SubResource("s34")
+
+[node name="Box_0158" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+position = Vector3(34.5, 1.69, 9.0)
+shape = SubResource("s34")
+
+[node name="Box_0160" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+position = Vector3(24.0, 1.69, 4.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s21")
+
+[node name="Box_0190" type="CollisionShape3D" parent="Bodies/wall_1_0"]
+position = Vector3(34.37, 1.69, 12.0)
+shape = SubResource("s35")
+
+[node name="wall_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "wall"
+
+[node name="Box_0085" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(20.4, 1.69, 15.0)
+shape = SubResource("s27")
+
+[node name="Box_0089" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(20.4, 1.69, 21.0)
+shape = SubResource("s29")
+
+[node name="Box_0092" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(20.4, 1.69, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s30")
+
+[node name="Box_0127" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(21.0, 1.69, 27.0)
+shape = SubResource("s32")
+
+[node name="Box_0192" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(25.2, 1.69, 15.0)
+shape = SubResource("s27")
+
+[node name="Box_0193" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(30.27, 1.69, 15.0)
+shape = SubResource("s36")
+
+[node name="Box_0194" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(34.8325, 1.69, 15.0)
+shape = SubResource("s37")
+
+[node name="Box_0195" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(25.2, 1.69, 21.0)
+shape = SubResource("s29")
+
+[node name="Box_0196" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(30.1775, 1.69, 21.0)
+shape = SubResource("s38")
+
+[node name="Box_0197" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(35.5025, 1.69, 21.0)
+shape = SubResource("s39")
+
+[node name="Box_0198" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(25.2, 1.69, 18.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s30")
+
+[node name="Box_0199" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(30.0, 1.69, 19.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s40")
+
+[node name="Box_0222" type="CollisionShape3D" parent="Bodies/wall_1_1"]
+position = Vector3(30.0, 1.69, 26.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s23")
+
+[node name="wall_2_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "wall"
+
+[node name="Box_0159" type="CollisionShape3D" parent="Bodies/wall_2_0"]
+position = Vector3(40.88, 1.69, 9.0)
+shape = SubResource("s41")
+
+[node name="Box_0161" type="CollisionShape3D" parent="Bodies/wall_2_0"]
+position = Vector3(36.0, 1.69, 4.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s21")
+
+[node name="Box_0189" type="CollisionShape3D" parent="Bodies/wall_2_0"]
+position = Vector3(42.0, 1.69, 13.5)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s22")
+
+[node name="Box_0191" type="CollisionShape3D" parent="Bodies/wall_2_0"]
+position = Vector3(41.0, 1.69, 12.0)
+shape = SubResource("s23")
+
+[node name="wall_2_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "wall"
+
+[node name="Box_0188" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+position = Vector3(36.0, 1.69, 17.59)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s42")
+
+[node name="Box_0221" type="CollisionShape3D" parent="Bodies/wall_2_1"]
+position = Vector3(36.0, 1.69, 25.91)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s43")
+
+[node name="casework_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "casework"
+
+[node name="Box_0015" type="CollisionShape3D" parent="Bodies/casework_0_0"]
+position = Vector3(1.841, 0.8565, 4.766)
+rotation = Vector3(-0.0, 1.6378, 0.0)
+shape = SubResource("s44")
+
+[node name="Box_0017" type="CollisionShape3D" parent="Bodies/casework_0_0"]
+position = Vector3(10.159, 0.8565, 4.766)
+rotation = Vector3(0.0, -1.5038, 0.0)
+shape = SubResource("s44")
+
+[node name="Box_0051" type="CollisionShape3D" parent="Bodies/casework_0_0"]
+position = Vector3(5.423, 1.084, 13.719)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0056" type="CollisionShape3D" parent="Bodies/casework_0_0"]
+position = Vector3(6.612, 1.084, 13.457)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="casework_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "casework"
+
+[node name="Box_0052" type="CollisionShape3D" parent="Bodies/casework_0_1"]
+position = Vector3(0.571, 0.4585, 23.913)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s46")
+
+[node name="Box_0061" type="CollisionShape3D" parent="Bodies/casework_0_1"]
+position = Vector3(8.594, 0.468, 19.201)
+rotation = Vector3(0.0, -0.128, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0062" type="CollisionShape3D" parent="Bodies/casework_0_1"]
+position = Vector3(10.245, 0.642, 17.594)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s48")
+
+[node name="Box_0066" type="CollisionShape3D" parent="Bodies/casework_0_1"]
+position = Vector3(13.394, 0.468, 19.201)
+rotation = Vector3(0.0, -0.053, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0067" type="CollisionShape3D" parent="Bodies/casework_0_1"]
+position = Vector3(11.476, 1.084, 17.489)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0122" type="CollisionShape3D" parent="Bodies/casework_0_1"]
+position = Vector3(8.4, 0.4585, 26.441)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s46")
+
+[node name="casework_1_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "casework"
+
+[node name="Box_0023" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(19.6875, 1.2415, 0.873)
+shape = SubResource("s49")
+
+[node name="Box_0024" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(20.6685, 1.2415, 0.873)
+shape = SubResource("s49")
+
+[node name="Box_0025" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(21.6495, 1.2415, 0.873)
+shape = SubResource("s49")
+
+[node name="Box_0026" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(22.6305, 1.2415, 0.873)
+shape = SubResource("s49")
+
+[node name="Box_0027" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(23.338, 1.2245, 3.727)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s50")
+
+[node name="Box_0028" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(23.338, 1.2245, 4.855)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s50")
+
+[node name="Box_0029" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(19.943, 0.442, 5.162)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s51")
+
+[node name="Box_0030" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(20.97726, 0.468, 5.098)
+rotation = Vector3(-0.0, -1.69811, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0031" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(22.241, 0.501, 6.019)
+rotation = Vector3(0.0, -0.351, 0.0)
+shape = SubResource("s52")
+
+[node name="Box_0055" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(20.633, 0.487, 12.58)
+rotation = Vector3(-0.0, 0.03, 0.0)
+shape = SubResource("s53")
+
+[node name="Box_0057" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(35.436, 1.084, 13.478)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0137" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(28.442, 0.278, 5.123)
+shape = SubResource("s54")
+
+[node name="Box_0139" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(31.009, 0.278, 5.123)
+shape = SubResource("s54")
+
+[node name="Box_0140" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(33.591, 1.084, 8.413)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0141" type="CollisionShape3D" parent="Bodies/casework_1_0"]
+position = Vector3(26.983, 0.487, 8.191)
+rotation = Vector3(-0.0, 3.01759, 0.0)
+shape = SubResource("s53")
+
+[node name="casework_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "casework"
+
+[node name="Box_0071" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(18.194, 0.468, 19.201)
+rotation = Vector3(-0.0, 0.022, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0072" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(19.845, 0.642, 17.594)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s48")
+
+[node name="Box_0076" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(22.994, 0.468, 19.201)
+rotation = Vector3(-0.0, 0.097, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0077" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(21.076, 1.084, 17.489)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0124" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(18.0, 0.4585, 26.441)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s46")
+
+[node name="Box_0126" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(27.6, 0.4585, 26.441)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s46")
+
+[node name="Box_0176" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(27.794, 0.468, 19.201)
+rotation = Vector3(-0.0, 0.172, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0177" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(29.445, 0.642, 17.594)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s48")
+
+[node name="Box_0180" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(30.588, 1.084, 19.209)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0181" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(30.588, 1.084, 17.728)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0182" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(30.588, 1.084, 16.247)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0183" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(35.347, 1.084, 16.302)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0184" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(35.347, 1.084, 17.783)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0185" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(35.347, 1.084, 19.264)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0186" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(32.878, 0.442, 18.093)
+shape = SubResource("s51")
+
+[node name="Box_0187" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(32.942, 0.468, 19.22036)
+rotation = Vector3(-0.0, 3.12607, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0220" type="CollisionShape3D" parent="Bodies/casework_1_1"]
+position = Vector3(34.914, 0.8565, 25.956)
+rotation = Vector3(-0.0, 2.56759, 0.0)
+shape = SubResource("s44")
+
+[node name="casework_2_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "casework"
+
+[node name="Box_0144" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(36.627, 1.084, 7.306)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0145" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(36.627, 1.084, 5.82)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0146" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(36.627, 1.084, 4.334)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0147" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(36.627, 1.084, 2.848)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0148" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(36.627, 1.084, 1.362)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0149" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(41.393, 1.084, 1.362)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0150" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(41.393, 1.084, 2.848)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0151" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(41.393, 1.084, 4.334)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0152" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(41.393, 1.084, 5.82)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0153" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(41.393, 1.084, 7.306)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0154" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(39.036, 0.442, 2.244)
+shape = SubResource("s51")
+
+[node name="Box_0155" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(39.1, 0.468, 3.24593)
+rotation = Vector3(-0.0, 2.96983, 0.0)
+shape = SubResource("s47")
+
+[node name="Box_0156" type="CollisionShape3D" parent="Bodies/casework_2_0"]
+position = Vector3(37.833, 0.487, 5.611)
+rotation = Vector3(-0.0, 1.4868, 0.0)
+shape = SubResource("s53")
+
+[node name="casework_2_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "casework"
+
+[node name="Box_0170" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+position = Vector3(40.901, 0.371, 26.393)
+shape = SubResource("s55")
+
+[node name="Box_0171" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+position = Vector3(36.628, 1.084, 16.241)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s45")
+
+[node name="Box_0172" type="CollisionShape3D" parent="Bodies/casework_2_1"]
+position = Vector3(36.586, 0.487, 18.459)
+rotation = Vector3(-0.0, 1.8448, 0.0)
+shape = SubResource("s53")
+
+[node name="table_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "table"
+
+[node name="Box_0016" type="CollisionShape3D" parent="Bodies/table_0_0"]
+position = Vector3(0.843, 0.411, 2.831)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s56")
+
+[node name="Box_0018" type="CollisionShape3D" parent="Bodies/table_0_0"]
+position = Vector3(11.157, 0.411, 2.831)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s56")
+
+[node name="table_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "table"
+
+[node name="Box_0060" type="CollisionShape3D" parent="Bodies/table_0_1"]
+position = Vector3(8.4, 0.487, 20.253)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s57")
+
+[node name="Box_0065" type="CollisionShape3D" parent="Bodies/table_0_1"]
+position = Vector3(13.2, 0.487, 20.253)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s57")
+
+[node name="table_1_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "table"
+
+[node name="Box_0134" type="CollisionShape3D" parent="Bodies/table_1_0"]
+position = Vector3(24.743, 0.4695, 4.294)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s58")
+
+[node name="Box_0135" type="CollisionShape3D" parent="Bodies/table_1_0"]
+position = Vector3(35.257, 0.4695, 4.294)
+rotation = Vector3(-0.0, -1.5708, 0.0)
+shape = SubResource("s58")
+
+[node name="Box_0136" type="CollisionShape3D" parent="Bodies/table_1_0"]
+position = Vector3(28.661, 0.4205, 3.976)
+shape = SubResource("s59")
+
+[node name="Box_0138" type="CollisionShape3D" parent="Bodies/table_1_0"]
+position = Vector3(31.228, 0.4205, 3.976)
+shape = SubResource("s59")
+
+[node name="table_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "table"
+
+[node name="Box_0070" type="CollisionShape3D" parent="Bodies/table_1_1"]
+position = Vector3(18.0, 0.487, 20.253)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s57")
+
+[node name="Box_0075" type="CollisionShape3D" parent="Bodies/table_1_1"]
+position = Vector3(22.8, 0.487, 20.253)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s57")
+
+[node name="Box_0175" type="CollisionShape3D" parent="Bodies/table_1_1"]
+position = Vector3(27.6, 0.487, 20.253)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s57")
+
+[node name="blank_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "blank"
+
+[node name="Box_0020" type="CollisionShape3D" parent="Bodies/blank_0_0"]
+position = Vector3(16.486, 0.996, 6.233)
+shape = SubResource("s60")
+
+[node name="slab_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "slab"
+
+[node name="Box_0049" type="CollisionShape3D" parent="Bodies/slab_0_1"]
+position = Vector3(3.0, -0.139, 19.5)
+shape = SubResource("s61")
+
+[node name="Box_0058" type="CollisionShape3D" parent="Bodies/slab_0_1"]
+position = Vector3(8.4, -0.139, 18.0)
+shape = SubResource("s62")
+
+[node name="Box_0063" type="CollisionShape3D" parent="Bodies/slab_0_1"]
+position = Vector3(13.2, -0.139, 18.0)
+shape = SubResource("s62")
+
+[node name="slab_1_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "slab"
+
+[node name="Box_0021" type="CollisionShape3D" parent="Bodies/slab_1_0"]
+position = Vector3(21.0, -0.139, 4.5)
+shape = SubResource("s63")
+
+[node name="Box_0032" type="CollisionShape3D" parent="Bodies/slab_1_0"]
+position = Vector3(21.0, -0.139, 10.5)
+shape = SubResource("s64")
+
+[node name="Box_0053" type="CollisionShape3D" parent="Bodies/slab_1_0"]
+position = Vector3(21.0, -0.139, 13.5)
+shape = SubResource("s65")
+
+[node name="Box_0132" type="CollisionShape3D" parent="Bodies/slab_1_0"]
+position = Vector3(30.0, -0.139, 4.5)
+shape = SubResource("s66")
+
+[node name="slab_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "slab"
+
+[node name="Box_0068" type="CollisionShape3D" parent="Bodies/slab_1_1"]
+position = Vector3(18.0, -0.139, 18.0)
+shape = SubResource("s62")
+
+[node name="Box_0073" type="CollisionShape3D" parent="Bodies/slab_1_1"]
+position = Vector3(22.8, -0.139, 18.0)
+shape = SubResource("s62")
+
+[node name="Box_0120" type="CollisionShape3D" parent="Bodies/slab_1_1"]
+position = Vector3(18.0, -0.139, 24.0)
+shape = SubResource("s67")
+
+[node name="Box_0173" type="CollisionShape3D" parent="Bodies/slab_1_1"]
+position = Vector3(27.6, -0.139, 18.0)
+shape = SubResource("s62")
+
+[node name="Box_0178" type="CollisionShape3D" parent="Bodies/slab_1_1"]
+position = Vector3(33.0, -0.139, 18.0)
+shape = SubResource("s68")
+
+[node name="Box_0218" type="CollisionShape3D" parent="Bodies/slab_1_1"]
+position = Vector3(33.0, -0.139, 24.0)
+shape = SubResource("s68")
+
+[node name="slab_2_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "slab"
+
+[node name="Box_0142" type="CollisionShape3D" parent="Bodies/slab_2_0"]
+position = Vector3(39.0, -0.139, 4.5)
+shape = SubResource("s63")
+
+[node name="slab_2_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "slab"
+
+[node name="Box_0168" type="CollisionShape3D" parent="Bodies/slab_2_1"]
+position = Vector3(39.0, -0.139, 19.5)
+shape = SubResource("s61")
+
+[node name="beam_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "beam"
+
+[node name="Box_0040" type="CollisionShape3D" parent="Bodies/beam_0_0"]
+position = Vector3(6.0, 2.9145, 9.0)
+shape = SubResource("s69")
+
+[node name="Box_0043" type="CollisionShape3D" parent="Bodies/beam_0_0"]
+position = Vector3(15.0, 2.9145, 9.0)
+shape = SubResource("s70")
+
+[node name="Box_0093" type="CollisionShape3D" parent="Bodies/beam_0_0"]
+position = Vector3(3.0, 2.9145, 12.0)
+shape = SubResource("s70")
+
+[node name="beam_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "beam"
+
+[node name="Box_0096" type="CollisionShape3D" parent="Bodies/beam_0_1"]
+position = Vector3(8.4, 2.9145, 15.0)
+shape = SubResource("s71")
+
+[node name="Box_0099" type="CollisionShape3D" parent="Bodies/beam_0_1"]
+position = Vector3(13.2, 2.9145, 15.0)
+shape = SubResource("s71")
+
+[node name="Box_0108" type="CollisionShape3D" parent="Bodies/beam_0_1"]
+position = Vector3(8.4, 2.935, 21.0)
+shape = SubResource("s72")
+
+[node name="Box_0111" type="CollisionShape3D" parent="Bodies/beam_0_1"]
+position = Vector3(13.2, 2.935, 21.0)
+shape = SubResource("s72")
+
+[node name="Box_0129" type="CollisionShape3D" parent="Bodies/beam_0_1"]
+position = Vector3(6.0, 2.9145, 24.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s73")
+
+[node name="beam_1_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "beam"
+
+[node name="Box_0046" type="CollisionShape3D" parent="Bodies/beam_1_0"]
+position = Vector3(21.0, 2.9145, 9.0)
+shape = SubResource("s69")
+
+[node name="Box_0162" type="CollisionShape3D" parent="Bodies/beam_1_0"]
+position = Vector3(30.0, 2.9145, 9.0)
+shape = SubResource("s69")
+
+[node name="Box_0200" type="CollisionShape3D" parent="Bodies/beam_1_0"]
+position = Vector3(30.0, 2.9145, 12.0)
+shape = SubResource("s74")
+
+[node name="beam_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "beam"
+
+[node name="Box_0102" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(18.0, 2.9145, 15.0)
+shape = SubResource("s71")
+
+[node name="Box_0105" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(22.8, 2.9145, 15.0)
+shape = SubResource("s71")
+
+[node name="Box_0114" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(18.0, 2.935, 21.0)
+shape = SubResource("s72")
+
+[node name="Box_0117" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(22.8, 2.935, 21.0)
+shape = SubResource("s72")
+
+[node name="Box_0206" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(27.6, 2.9145, 15.0)
+shape = SubResource("s71")
+
+[node name="Box_0209" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(33.0, 2.9145, 15.0)
+shape = SubResource("s75")
+
+[node name="Box_0212" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(27.6, 2.935, 21.0)
+shape = SubResource("s72")
+
+[node name="Box_0215" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(33.0, 3.1165, 21.0)
+shape = SubResource("s76")
+
+[node name="Box_0223" type="CollisionShape3D" parent="Bodies/beam_1_1"]
+position = Vector3(30.0, 2.9145, 24.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s70")
+
+[node name="beam_2_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "beam"
+
+[node name="Box_0165" type="CollisionShape3D" parent="Bodies/beam_2_0"]
+position = Vector3(39.0, 2.9145, 9.0)
+shape = SubResource("s69")
+
+[node name="Box_0203" type="CollisionShape3D" parent="Bodies/beam_2_0"]
+position = Vector3(39.0, 2.9145, 12.0)
+shape = SubResource("s70")
+
+[node name="beam_2_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "beam"
+
+[node name="Box_0226" type="CollisionShape3D" parent="Bodies/beam_2_1"]
+position = Vector3(36.0, 2.9145, 24.0)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s77")
+
+[node name="jamb_0_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "jamb"
+
+[node name="Box_0041" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
+position = Vector3(5.234, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0042" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
+position = Vector3(6.766, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0044" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
+position = Vector3(13.994, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0045" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
+position = Vector3(16.006, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0094" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
+position = Vector3(1.994, 1.2245, 12.0)
+shape = SubResource("s78")
+
+[node name="Box_0095" type="CollisionShape3D" parent="Bodies/jamb_0_0"]
+position = Vector3(4.006, 1.2245, 12.0)
+shape = SubResource("s78")
+
+[node name="jamb_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "jamb"
+
+[node name="Box_0097" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
+position = Vector3(7.789, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0098" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
+position = Vector3(9.011, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0100" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
+position = Vector3(12.589, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0101" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
+position = Vector3(13.811, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0103" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
+position = Vector3(17.389, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0130" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
+position = Vector3(6.0, 1.2245, 25.146)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s78")
+
+[node name="Box_0131" type="CollisionShape3D" parent="Bodies/jamb_0_1"]
+position = Vector3(6.0, 1.2245, 22.854)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s78")
+
+[node name="jamb_1_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "jamb"
+
+[node name="Box_0047" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
+position = Vector3(20.234, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0048" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
+position = Vector3(21.766, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0163" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
+position = Vector3(29.234, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0164" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
+position = Vector3(30.766, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0201" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
+position = Vector3(29.254, 1.2245, 12.0)
+shape = SubResource("s78")
+
+[node name="Box_0202" type="CollisionShape3D" parent="Bodies/jamb_1_0"]
+position = Vector3(30.746, 1.2245, 12.0)
+shape = SubResource("s78")
+
+[node name="jamb_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "jamb"
+
+[node name="Box_0104" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(18.611, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0106" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(22.189, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0107" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(23.411, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0207" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(26.989, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0208" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(28.211, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0210" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(32.329, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0211" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(33.671, 1.2245, 15.0)
+shape = SubResource("s78")
+
+[node name="Box_0224" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(30.0, 1.2245, 25.006)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s78")
+
+[node name="Box_0225" type="CollisionShape3D" parent="Bodies/jamb_1_1"]
+position = Vector3(30.0, 1.2245, 22.994)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s78")
+
+[node name="jamb_2_0" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "jamb"
+
+[node name="Box_0166" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
+position = Vector3(38.234, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0167" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
+position = Vector3(39.766, 1.2245, 9.0)
+shape = SubResource("s78")
+
+[node name="Box_0204" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
+position = Vector3(37.994, 1.2245, 12.0)
+shape = SubResource("s78")
+
+[node name="Box_0205" type="CollisionShape3D" parent="Bodies/jamb_2_0"]
+position = Vector3(40.006, 1.2245, 12.0)
+shape = SubResource("s78")
+
+[node name="jamb_2_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "jamb"
+
+[node name="Box_0227" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+position = Vector3(36.0, 1.2245, 24.826)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s78")
+
+[node name="Box_0228" type="CollisionShape3D" parent="Bodies/jamb_2_1"]
+position = Vector3(36.0, 1.2245, 23.174)
+rotation = Vector3(-0.0, 1.5708, 0.0)
+shape = SubResource("s78")
+
+[node name="desk_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "desk"
+
+[node name="Box_0109" type="CollisionShape3D" parent="Bodies/desk_0_1"]
+position = Vector3(8.4, 0.502, 21.0)
+shape = SubResource("s79")
+
+[node name="Box_0112" type="CollisionShape3D" parent="Bodies/desk_0_1"]
+position = Vector3(13.2, 0.502, 21.0)
+shape = SubResource("s79")
+
+[node name="desk_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "desk"
+
+[node name="Box_0115" type="CollisionShape3D" parent="Bodies/desk_1_1"]
+position = Vector3(18.0, 0.502, 21.0)
+shape = SubResource("s79")
+
+[node name="Box_0118" type="CollisionShape3D" parent="Bodies/desk_1_1"]
+position = Vector3(22.8, 0.502, 21.0)
+shape = SubResource("s79")
+
+[node name="Box_0213" type="CollisionShape3D" parent="Bodies/desk_1_1"]
+position = Vector3(27.6, 0.502, 21.0)
+shape = SubResource("s79")
+
+[node name="Box_0216" type="CollisionShape3D" parent="Bodies/desk_1_1"]
+position = Vector3(33.0, 0.524, 21.079)
+shape = SubResource("s80")
+
+[node name="glass_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "glass"
+
+[node name="Box_0110" type="CollisionShape3D" parent="Bodies/glass_0_1"]
+position = Vector3(8.4, 1.91, 21.0)
+shape = SubResource("s81")
+
+[node name="Box_0113" type="CollisionShape3D" parent="Bodies/glass_0_1"]
+position = Vector3(13.2, 1.91, 21.0)
+shape = SubResource("s81")
+
+[node name="glass_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "glass"
+
+[node name="Box_0116" type="CollisionShape3D" parent="Bodies/glass_1_1"]
+position = Vector3(18.0, 1.91, 21.0)
+shape = SubResource("s81")
+
+[node name="Box_0119" type="CollisionShape3D" parent="Bodies/glass_1_1"]
+position = Vector3(22.8, 1.91, 21.0)
+shape = SubResource("s81")
+
+[node name="Box_0214" type="CollisionShape3D" parent="Bodies/glass_1_1"]
+position = Vector3(27.6, 1.91, 21.0)
+shape = SubResource("s81")
+
+[node name="Box_0217" type="CollisionShape3D" parent="Bodies/glass_1_1"]
+position = Vector3(33.0, 1.954, 20.907)
+shape = SubResource("s82")
+
+[node name="panel_0_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "panel"
+
+[node name="Box_0123" type="CollisionShape3D" parent="Bodies/panel_0_1"]
+position = Vector3(13.682, 1.418, 26.673)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s83")
+
+[node name="panel_1_1" type="StaticBody3D" parent="Bodies"]
+collision_layer = 1
+collision_mask = 2
+metadata/fabric = "panel"
+
+[node name="Box_0125" type="CollisionShape3D" parent="Bodies/panel_1_1"]
+position = Vector3(23.282, 1.418, 26.673)
+rotation = Vector3(-0.0, -3.14159, 0.0)
+shape = SubResource("s83")
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="door_b4_00" type="Node3D" parent="Doors"]
+position = Vector3(6, 0, 9)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [0, 5]
+metadata/clear_width = 1.388
+metadata/title = "沉降观测梯"
+metadata/schedule = 0
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_00"]
+position = Vector3(-0.694, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = 1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_00/Leaf_0"]
+position = Vector3(0.694, 1.195, 0)
+shape = SubResource("s84")
+
+[node name="Panel" parent="Doors/door_b4_00/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.694, 0.0, 0.0)
+scale = Vector3(1.388, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_00"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_00"
+metadata/caption = "沉降观测梯"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_00/Interaction"]
+shape = SubResource("s85")
+
+[node name="door_b4_01" type="Node3D" parent="Doors"]
+position = Vector3(15, 0, 9)
+metadata/mechanism = "slide"
+metadata/gate = "原梯返回"
+metadata/rooms = [1, 5]
+metadata/clear_width = 1.868
+metadata/title = "原梯返回"
+metadata/schedule = 1
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_01"]
+position = Vector3(-0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = -0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_01/Leaf_0"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_01/Leaf_0" instance=ExtResource("p46")]
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_01"]
+position = Vector3(0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_01/Leaf_1"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_01/Leaf_1" instance=ExtResource("p46")]
+rotation = Vector3(0, 3.14159, 0)
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_01"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_01"
+metadata/caption = "原梯返回"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_01/Interaction"]
+shape = SubResource("s87")
+
+[node name="door_b4_02" type="Node3D" parent="Doors"]
+position = Vector3(21, 0, 9)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [2, 5]
+metadata/clear_width = 1.388
+metadata/title = "总闸间"
+metadata/schedule = 2
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_02"]
+position = Vector3(-0.694, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = 1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_02/Leaf_0"]
+position = Vector3(0.694, 1.195, 0)
+shape = SubResource("s84")
+
+[node name="Panel" parent="Doors/door_b4_02/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.694, 0.0, 0.0)
+scale = Vector3(1.388, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_02"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_02"
+metadata/caption = "总闸间"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_02/Interaction"]
+shape = SubResource("s85")
+
+[node name="door_b4_06" type="Node3D" parent="Doors"]
+position = Vector3(3, 0, 12)
+metadata/mechanism = "slide"
+metadata/gate = ""
+metadata/rooms = [5, 6]
+metadata/clear_width = 1.868
+metadata/title = "水准前廊"
+metadata/schedule = 6
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_06"]
+position = Vector3(-0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = -0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_06/Leaf_0"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_06/Leaf_0" instance=ExtResource("p47")]
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_06"]
+position = Vector3(0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_06/Leaf_1"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_06/Leaf_1" instance=ExtResource("p47")]
+rotation = Vector3(0, 3.14159, 0)
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_06"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_06"
+metadata/caption = "水准前廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_06/Interaction"]
+shape = SubResource("s87")
+
+[node name="door_b4_08" type="Node3D" parent="Doors"]
+position = Vector3(8.4, 0, 15)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [8, 9]
+metadata/clear_width = 1.078
+metadata/title = "底片内廊"
+metadata/schedule = 8
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_08"]
+position = Vector3(-0.539, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_08/Leaf_0"]
+position = Vector3(0.539, 1.195, 0)
+shape = SubResource("s88")
+
+[node name="Panel" parent="Doors/door_b4_08/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.539, 0.0, 0.0)
+scale = Vector3(1.078, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_08"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_08"
+metadata/caption = "底片内廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_08/Interaction"]
+shape = SubResource("s89")
+
+[node name="door_b4_09" type="Node3D" parent="Doors"]
+position = Vector3(13.2, 0, 15)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [8, 10]
+metadata/clear_width = 1.078
+metadata/title = "底片内廊"
+metadata/schedule = 9
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_09"]
+position = Vector3(-0.539, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_09/Leaf_0"]
+position = Vector3(0.539, 1.195, 0)
+shape = SubResource("s88")
+
+[node name="Panel" parent="Doors/door_b4_09/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.539, 0.0, 0.0)
+scale = Vector3(1.078, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_09"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_09"
+metadata/caption = "底片内廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_09/Interaction"]
+shape = SubResource("s89")
+
+[node name="door_b4_10" type="Node3D" parent="Doors"]
+position = Vector3(18, 0, 15)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [8, 11]
+metadata/clear_width = 1.078
+metadata/title = "底片内廊"
+metadata/schedule = 10
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_10"]
+position = Vector3(-0.539, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_10/Leaf_0"]
+position = Vector3(0.539, 1.195, 0)
+shape = SubResource("s88")
+
+[node name="Panel" parent="Doors/door_b4_10/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.539, 0.0, 0.0)
+scale = Vector3(1.078, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_10"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_10"
+metadata/caption = "底片内廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_10/Interaction"]
+shape = SubResource("s89")
+
+[node name="door_b4_11" type="Node3D" parent="Doors"]
+position = Vector3(22.8, 0, 15)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [8, 12]
+metadata/clear_width = 1.078
+metadata/title = "底片内廊"
+metadata/schedule = 11
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_11"]
+position = Vector3(-0.539, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_11/Leaf_0"]
+position = Vector3(0.539, 1.195, 0)
+shape = SubResource("s88")
+
+[node name="Panel" parent="Doors/door_b4_11/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.539, 0.0, 0.0)
+scale = Vector3(1.078, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_11"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_11"
+metadata/caption = "底片内廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_11/Interaction"]
+shape = SubResource("s89")
+
+[node name="door_b4_14" type="Node3D" parent="Doors"]
+position = Vector3(6, 0, 24)
+rotation = Vector3(0, 1.5708, 0)
+metadata/mechanism = "slide"
+metadata/gate = ""
+metadata/rooms = [6, 15]
+metadata/clear_width = 2.148
+metadata/title = "复核门"
+metadata/schedule = 14
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_14"]
+position = Vector3(-0.537, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = -1.115
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_14/Leaf_0"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s90")
+
+[node name="Panel" parent="Doors/door_b4_14/Leaf_0" instance=ExtResource("p47")]
+scale = Vector3(1.074, 1.0, 1.0)
+
+[node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_14"]
+position = Vector3(0.537, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 1.115
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_14/Leaf_1"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s90")
+
+[node name="Panel" parent="Doors/door_b4_14/Leaf_1" instance=ExtResource("p47")]
+rotation = Vector3(0, 3.14159, 0)
+scale = Vector3(1.074, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_14"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_14"
+metadata/caption = "复核门"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_14/Interaction"]
+shape = SubResource("s91")
+
+[node name="door_b4_03" type="Node3D" parent="Doors"]
+position = Vector3(30, 0, 9)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [3, 5]
+metadata/clear_width = 1.388
+metadata/title = "底片暗室"
+metadata/schedule = 3
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_03"]
+position = Vector3(-0.694, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = 1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_03/Leaf_0"]
+position = Vector3(0.694, 1.195, 0)
+shape = SubResource("s84")
+
+[node name="Panel" parent="Doors/door_b4_03/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.694, 0.0, 0.0)
+scale = Vector3(1.388, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_03"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_03"
+metadata/caption = "底片暗室"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_03/Interaction"]
+shape = SubResource("s85")
+
+[node name="door_b4_04" type="Node3D" parent="Doors"]
+position = Vector3(39, 0, 9)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [4, 5]
+metadata/clear_width = 1.388
+metadata/title = "原件留存"
+metadata/schedule = 4
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_04"]
+position = Vector3(-0.694, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = 1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_04/Leaf_0"]
+position = Vector3(0.694, 1.195, 0)
+shape = SubResource("s84")
+
+[node name="Panel" parent="Doors/door_b4_04/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.694, 0.0, 0.0)
+scale = Vector3(1.388, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_04"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_04"
+metadata/caption = "原件留存"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_04/Interaction"]
+shape = SubResource("s85")
+
+[node name="door_b4_05" type="Node3D" parent="Doors"]
+position = Vector3(30, 0, 12)
+metadata/mechanism = "swing"
+metadata/gate = "底片内勤"
+metadata/rooms = [5, 8]
+metadata/clear_width = 1.348
+metadata/title = "底片内勤"
+metadata/schedule = 5
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_05"]
+position = Vector3(-0.674, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_05/Leaf_0"]
+position = Vector3(0.674, 1.195, 0)
+shape = SubResource("s92")
+
+[node name="Panel" parent="Doors/door_b4_05/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.674, 0.0, 0.0)
+scale = Vector3(1.348, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_05"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_05"
+metadata/caption = "底片内勤"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_05/Interaction"]
+shape = SubResource("s93")
+
+[node name="door_b4_07" type="Node3D" parent="Doors"]
+position = Vector3(39, 0, 12)
+metadata/mechanism = "slide"
+metadata/gate = "签收解锁"
+metadata/rooms = [5, 7]
+metadata/clear_width = 1.868
+metadata/title = "签收解锁"
+metadata/schedule = 7
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_07"]
+position = Vector3(-0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = -0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_07/Leaf_0"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_07/Leaf_0" instance=ExtResource("p47")]
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_07"]
+position = Vector3(0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_07/Leaf_1"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_07/Leaf_1" instance=ExtResource("p47")]
+rotation = Vector3(0, 3.14159, 0)
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_07"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_07"
+metadata/caption = "签收解锁"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_07/Interaction"]
+shape = SubResource("s87")
+
+[node name="door_b4_12" type="Node3D" parent="Doors"]
+position = Vector3(27.6, 0, 15)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [8, 13]
+metadata/clear_width = 1.078
+metadata/title = "底片内廊"
+metadata/schedule = 12
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_12"]
+position = Vector3(-0.539, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_12/Leaf_0"]
+position = Vector3(0.539, 1.195, 0)
+shape = SubResource("s88")
+
+[node name="Panel" parent="Doors/door_b4_12/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.539, 0.0, 0.0)
+scale = Vector3(1.078, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_12"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_12"
+metadata/caption = "底片内廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_12/Interaction"]
+shape = SubResource("s89")
+
+[node name="door_b4_13" type="Node3D" parent="Doors"]
+position = Vector3(33, 0, 15)
+metadata/mechanism = "swing"
+metadata/gate = ""
+metadata/rooms = [8, 14]
+metadata/clear_width = 1.198
+metadata/title = "底片内廊"
+metadata/schedule = 13
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_13"]
+position = Vector3(-0.599, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_13/Leaf_0"]
+position = Vector3(0.599, 1.195, 0)
+shape = SubResource("s94")
+
+[node name="Panel" parent="Doors/door_b4_13/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.599, 0.0, 0.0)
+scale = Vector3(1.198, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_13"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_13"
+metadata/caption = "底片内廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_13/Interaction"]
+shape = SubResource("s95")
+
+[node name="door_b4_15" type="Node3D" parent="Doors"]
+position = Vector3(30, 0, 24)
+rotation = Vector3(0, 1.5708, 0)
+metadata/mechanism = "slide"
+metadata/gate = ""
+metadata/rooms = [15, 16]
+metadata/clear_width = 1.868
+metadata/title = "投影复核廊"
+metadata/schedule = 15
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_15"]
+position = Vector3(-0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = -0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_15/Leaf_0"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_15/Leaf_0" instance=ExtResource("p47")]
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_15"]
+position = Vector3(0.467, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.975
+metadata/swing = 0.0
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_15/Leaf_1"]
+position = Vector3(0.0, 1.195, 0)
+shape = SubResource("s86")
+
+[node name="Panel" parent="Doors/door_b4_15/Leaf_1" instance=ExtResource("p47")]
+rotation = Vector3(0, 3.14159, 0)
+scale = Vector3(0.934, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_15"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_15"
+metadata/caption = "投影复核廊"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_15/Interaction"]
+shape = SubResource("s87")
+
+[node name="door_b4_16" type="Node3D" parent="Doors"]
+position = Vector3(36, 0, 24)
+rotation = Vector3(0, 1.5708, 0)
+metadata/mechanism = "swing"
+metadata/gate = "签收出口"
+metadata/rooms = [16, 7]
+metadata/clear_width = 1.508
+metadata/title = "签收出口"
+metadata/schedule = 16
+
+[node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_16"]
+position = Vector3(-0.754, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = -1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_16/Leaf_0"]
+position = Vector3(0.377, 1.195, 0)
+shape = SubResource("s96")
+
+[node name="Panel" parent="Doors/door_b4_16/Leaf_0" instance=ExtResource("p45")]
+position = Vector3(0.377, 0.0, 0.0)
+scale = Vector3(0.754, 1.0, 1.0)
+
+[node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b4_16"]
+position = Vector3(0.754, 0.0, 0.0)
+collision_layer = 8
+collision_mask = 2
+metadata/slide = 0.0
+metadata/swing = 1.5708
+metadata/airlock = false
+
+[node name="Contact" type="CollisionShape3D" parent="Doors/door_b4_16/Leaf_1"]
+position = Vector3(-0.377, 1.195, 0)
+shape = SubResource("s96")
+
+[node name="Panel" parent="Doors/door_b4_16/Leaf_1" instance=ExtResource("p45")]
+position = Vector3(-0.377, 0.0, 0.0)
+rotation = Vector3(0, 3.14159, 0)
+scale = Vector3(0.754, 1.0, 1.0)
+
+[node name="Interaction" type="Area3D" parent="Doors/door_b4_16"]
+position = Vector3(0, 1.217, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "door_b4_16"
+metadata/caption = "签收出口"
+
+[node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_16/Interaction"]
+shape = SubResource("s97")
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="proof_light_main" type="Area3D" parent="Targets"]
+position = Vector3(18.614, 1.429, 3.676)
+rotation = Vector3(0, 1.5708, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_light_main"
+metadata/caption = "拉下照明总闸"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_light_main"]
+shape = SubResource("s98")
+
+[node name="proof_clear_0" type="Area3D" parent="Targets"]
+position = Vector3(8.4, 1.054, 21.624)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_clear_0"
+metadata/caption = "核对投影"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_0"]
+shape = SubResource("s99")
+
+[node name="proof_clear_1" type="Area3D" parent="Targets"]
+position = Vector3(13.2, 1.054, 21.624)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_clear_1"
+metadata/caption = "核对投影"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_1"]
+shape = SubResource("s99")
+
+[node name="proof_light_1" type="Area3D" parent="Targets"]
+position = Vector3(13.682, 1.421, 26.399)
+rotation = Vector3(0, -3.14159, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_light_1"
+metadata/caption = "拉下照明总闸"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_light_1"]
+shape = SubResource("s100")
+
+[node name="proof_clear_2" type="Area3D" parent="Targets"]
+position = Vector3(18.0, 1.054, 21.624)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_clear_2"
+metadata/caption = "核对投影"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_2"]
+shape = SubResource("s99")
+
+[node name="proof_clear_3" type="Area3D" parent="Targets"]
+position = Vector3(22.8, 1.054, 21.624)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_clear_3"
+metadata/caption = "核对投影"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_3"]
+shape = SubResource("s99")
+
+[node name="proof_light_3" type="Area3D" parent="Targets"]
+position = Vector3(23.282, 1.421, 26.399)
+rotation = Vector3(0, -3.14159, 0)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_light_3"
+metadata/caption = "拉下照明总闸"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_light_3"]
+shape = SubResource("s100")
+
+[node name="proof_clear_4" type="Area3D" parent="Targets"]
+position = Vector3(27.6, 1.054, 21.624)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "proof_clear_4"
+metadata/caption = "核对投影"
+metadata/reach = 2.11
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/proof_clear_4"]
+shape = SubResource("s99")
+
+[node name="stub_withdraw" type="Area3D" parent="Targets"]
+position = Vector3(32.36583, 1.322, 21.467)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "stub_withdraw"
+metadata/caption = "抽回底联 · 注销重号 · 按住 E"
+metadata/reach = 2.18
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/stub_withdraw"]
+shape = SubResource("s101")
+
+[node name="stub_sign" type="Area3D" parent="Targets"]
+position = Vector3(33.63417, 1.322, 21.467)
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+metadata/interaction = "stub_sign"
+metadata/caption = "替他签收 · 留下两份登记 · 按住 E"
+metadata/reach = 2.18
+
+[node name="Bounds" type="CollisionShape3D" parent="Targets/stub_sign"]
+shape = SubResource("s101")
+
+[node name="Mounts" type="Node3D" parent="."]
+
+[node name="sounding" type="Marker3D" parent="Mounts"]
+position = Vector3(6.0, 0.0, 6.28)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="rim" type="Marker3D" parent="Mounts"]
+position = Vector3(6.0, 0.0, 7.864)
+
+[node name="stair_07-乙" type="Marker3D" parent="Mounts"]
+position = Vector3(15.0, 0.0, 0.0)
+metadata/first = 3
+metadata/last = 4
+
+[node name="master" type="Marker3D" parent="Mounts"]
+position = Vector3(18.647, 1.429, 3.676)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="proof_lobby" type="Marker3D" parent="Mounts"]
+position = Vector3(15.0, 0.0, 10.484)
+
+[node name="grade" type="Marker3D" parent="Mounts"]
+position = Vector3(13.267, 1.926, 9.179)
+
+[node name="first" type="Marker3D" parent="Mounts"]
+position = Vector3(3.227, 0.0, 24.0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="staff_negative" type="Marker3D" parent="Mounts"]
+position = Vector3(28.779, 0.0, 13.531)
+
+[node name="copy_0" type="Marker3D" parent="Mounts"]
+position = Vector3(8.544, 0.0, 19.313)
+
+[node name="copy_1" type="Marker3D" parent="Mounts"]
+position = Vector3(13.344, 0.0, 19.313)
+
+[node name="copy_2" type="Marker3D" parent="Mounts"]
+position = Vector3(18.144, 0.0, 19.313)
+
+[node name="copy_3" type="Marker3D" parent="Mounts"]
+position = Vector3(22.944, 0.0, 19.313)
+
+[node name="film_0" type="Marker3D" parent="Mounts"]
+position = Vector3(8.4, 1.773, 20.938)
+metadata/span = 3.384
+
+[node name="film_1" type="Marker3D" parent="Mounts"]
+position = Vector3(13.2, 1.773, 20.938)
+metadata/span = 3.384
+
+[node name="leaflet_1" type="Marker3D" parent="Mounts"]
+position = Vector3(12.549, 1.667, 26.714)
+rotation = Vector3(0, -3.14159, 0)
+
+[node name="film_2" type="Marker3D" parent="Mounts"]
+position = Vector3(18.0, 1.773, 20.938)
+metadata/span = 3.384
+
+[node name="film_3" type="Marker3D" parent="Mounts"]
+position = Vector3(22.8, 1.773, 20.938)
+metadata/span = 3.384
+
+[node name="leaflet_3" type="Marker3D" parent="Mounts"]
+position = Vector3(22.149, 1.667, 26.714)
+rotation = Vector3(0, -3.14159, 0)
+
+[node name="film_4" type="Marker3D" parent="Mounts"]
+position = Vector3(27.6, 1.773, 20.938)
+metadata/span = 3.384
+
+[node name="gallery" type="Marker3D" parent="Mounts"]
+position = Vector3(6.0, 0.0, 24.0)
+rotation = Vector3(0, 1.5708, 0)
+metadata/pitch = 4.8
+metadata/rows = 5
+
+[node name="threshold" type="Marker3D" parent="Mounts"]
+position = Vector3(29.886, 0.008, 24.0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="film_18" type="Marker3D" parent="Mounts"]
+position = Vector3(30.002, 1.646, 0.336)
+
+[node name="darkroom" type="Marker3D" parent="Mounts"]
+position = Vector3(29.836, 0.0, 5.926)
+
+[node name="drying" type="Marker3D" parent="Mounts"]
+position = Vector3(28.608, 1.742, 1.648)
+
+[node name="original" type="Marker3D" parent="Mounts"]
+position = Vector3(39.0, 0.0, 5.459)
+
+[node name="frame_19" type="Marker3D" parent="Mounts"]
+position = Vector3(41.788, 1.821, 16.149)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="post" type="Marker3D" parent="Mounts"]
+position = Vector3(39.0, 0.0, 23.851)
+
+[node name="copy_4" type="Marker3D" parent="Mounts"]
+position = Vector3(27.744, 0.0, 19.313)
+
+[node name="clerk_2" type="Marker3D" parent="Mounts"]
+position = Vector3(32.985, 0.0, 19.961)
+
+[node name="receipts" type="Marker3D" parent="Mounts"]
+position = Vector3(33.0, 0.0, 21.0)
+metadata/scale_xz = 0.8759283529925731
+
+[node name="choice" type="Marker3D" parent="Mounts"]
+position = Vector3(33.008, 0.0, 23.07)
+
+[node name="Circuit" type="Node3D" parent="."]
+
+[node name="landing_000" type="OmniLight3D" parent="Circuit"]
+position = Vector3(6.0, 0.318, 0.716)
+light_color = Color(1.0, 0.72549, 0.45882, 1)
+light_energy = 1.22
+omni_range = 4.55
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "landing"
+
+[node name="landing_001" type="OmniLight3D" parent="Circuit"]
+position = Vector3(6.0, 2.161, 7.392)
+light_color = Color(1.0, 0.87059, 0.6902, 1)
+light_energy = 0.923
+omni_range = 4.68
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "landing"
+
+[node name="work_002" type="OmniLight3D" parent="Circuit"]
+position = Vector3(1.182, 1.337, 2.269)
+light_color = Color(1.0, 0.74902, 0.53725, 1)
+light_energy = 0.395
+omni_range = 2.357
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="landing_003" type="OmniLight3D" parent="Circuit"]
+position = Vector3(1.841, 2.109, 5.258)
+light_color = Color(0.92549, 0.65882, 0.39216, 1)
+light_energy = 0.678
+omni_range = 3.741
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "landing"
+
+[node name="work_004" type="OmniLight3D" parent="Circuit"]
+position = Vector3(10.818, 1.337, 3.393)
+light_color = Color(1.0, 0.74902, 0.53725, 1)
+light_energy = 0.395
+omni_range = 2.357
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="landing_005" type="OmniLight3D" parent="Circuit"]
+position = Vector3(10.159, 2.109, 5.258)
+light_color = Color(0.92549, 0.65882, 0.39216, 1)
+light_energy = 0.678
+omni_range = 3.741
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "landing"
+
+[node name="landing_006" type="OmniLight3D" parent="Circuit"]
+position = Vector3(13.736, 2.404, 7.927)
+light_color = Color(1.0, 0.8902, 0.72941, 1)
+light_energy = 0.915
+omni_range = 4.39
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "landing"
+
+[node name="vault_007" type="OmniLight3D" parent="Circuit"]
+position = Vector3(21.0, 2.338, 6.75)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_008" type="OmniLight3D" parent="Circuit"]
+position = Vector3(21.0, 2.338, 2.25)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="work_009" type="OmniLight3D" parent="Circuit"]
+position = Vector3(19.834, 1.465, 5.593)
+light_color = Color(1.0, 0.86275, 0.59608, 1)
+light_energy = 0.517
+omni_range = 1.973
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="work_010" type="OmniLight3D" parent="Circuit"]
+position = Vector3(18.717, 2.237, 3.523)
+light_color = Color(1.0, 0.84706, 0.61961, 1)
+light_energy = 0.632
+omni_range = 2.478
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="vault_011" type="OmniLight3D" parent="Circuit"]
+position = Vector3(2.33333, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_012" type="OmniLight3D" parent="Circuit"]
+position = Vector3(7.0, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_013" type="OmniLight3D" parent="Circuit"]
+position = Vector3(11.66667, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.413
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_014" type="OmniLight3D" parent="Circuit"]
+position = Vector3(16.33333, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_015" type="OmniLight3D" parent="Circuit"]
+position = Vector3(21.0, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_016" type="OmniLight3D" parent="Circuit"]
+position = Vector3(25.66667, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_017" type="OmniLight3D" parent="Circuit"]
+position = Vector3(30.33333, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.413
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_018" type="OmniLight3D" parent="Circuit"]
+position = Vector3(35.0, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_019" type="OmniLight3D" parent="Circuit"]
+position = Vector3(39.66666, 2.338, 10.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_020" type="OmniLight3D" parent="Circuit"]
+position = Vector3(3.0, 2.338, 24.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_021" type="OmniLight3D" parent="Circuit"]
+position = Vector3(3.0, 2.338, 19.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.127
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_022" type="OmniLight3D" parent="Circuit"]
+position = Vector3(3.0, 2.338, 14.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.413
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_023" type="OmniLight3D" parent="Circuit"]
+position = Vector3(8.5, 2.338, 13.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_024" type="OmniLight3D" parent="Circuit"]
+position = Vector3(13.5, 2.338, 13.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_025" type="OmniLight3D" parent="Circuit"]
+position = Vector3(18.5, 2.338, 13.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.413
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_026" type="OmniLight3D" parent="Circuit"]
+position = Vector3(23.5, 2.338, 13.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_027" type="OmniLight3D" parent="Circuit"]
+position = Vector3(28.5, 2.338, 13.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_028" type="OmniLight3D" parent="Circuit"]
+position = Vector3(33.5, 2.338, 13.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_029" type="OmniLight3D" parent="Circuit"]
+position = Vector3(8.4, 2.338, 18.0)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="slide_030" type="OmniLight3D" parent="Circuit"]
+position = Vector3(7.537, 1.468, 20.636)
+light_color = Color(0.97647, 0.85882, 0.60784, 1)
+light_energy = 0.421
+omni_range = 1.831
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="vault_031" type="OmniLight3D" parent="Circuit"]
+position = Vector3(13.2, 2.338, 18.0)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="slide_032" type="OmniLight3D" parent="Circuit"]
+position = Vector3(12.337, 1.468, 20.636)
+light_color = Color(0.97647, 0.85882, 0.60784, 1)
+light_energy = 0.421
+omni_range = 1.831
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="vault_033" type="OmniLight3D" parent="Circuit"]
+position = Vector3(18.0, 2.338, 18.0)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="slide_034" type="OmniLight3D" parent="Circuit"]
+position = Vector3(17.137, 1.468, 20.636)
+light_color = Color(0.97647, 0.85882, 0.60784, 1)
+light_energy = 0.421
+omni_range = 1.831
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="vault_035" type="OmniLight3D" parent="Circuit"]
+position = Vector3(22.8, 2.338, 18.0)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="slide_036" type="OmniLight3D" parent="Circuit"]
+position = Vector3(21.937, 1.468, 20.636)
+light_color = Color(0.97647, 0.85882, 0.60784, 1)
+light_energy = 0.421
+omni_range = 1.831
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="work_037" type="OmniLight3D" parent="Circuit"]
+position = Vector3(8.4, 2.382, 21.376)
+light_color = Color(1.0, 0.83922, 0.60784, 1)
+light_energy = 0.56
+omni_range = 2.3
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="work_038" type="OmniLight3D" parent="Circuit"]
+position = Vector3(13.2, 2.382, 21.376)
+light_color = Color(1.0, 0.83922, 0.60784, 1)
+light_energy = 0.56
+omni_range = 2.3
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="work_039" type="OmniLight3D" parent="Circuit"]
+position = Vector3(18.0, 2.382, 21.376)
+light_color = Color(1.0, 0.83922, 0.60784, 1)
+light_energy = 0.56
+omni_range = 2.3
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="work_040" type="OmniLight3D" parent="Circuit"]
+position = Vector3(22.8, 2.382, 21.376)
+light_color = Color(1.0, 0.83922, 0.60784, 1)
+light_energy = 0.56
+omni_range = 2.3
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="slide_041" type="OmniLight3D" parent="Circuit"]
+position = Vector3(8.4, 2.338, 24.0)
+light_color = Color(1.0, 0.88627, 0.6902, 1)
+light_energy = 1.097
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="slide_042" type="OmniLight3D" parent="Circuit"]
+position = Vector3(13.2, 2.338, 24.0)
+light_color = Color(1.0, 0.88627, 0.6902, 1)
+light_energy = 1.097
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="slide_043" type="OmniLight3D" parent="Circuit"]
+position = Vector3(18.0, 2.338, 24.0)
+light_color = Color(1.0, 0.88627, 0.6902, 1)
+light_energy = 1.097
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="slide_044" type="OmniLight3D" parent="Circuit"]
+position = Vector3(22.8, 2.338, 24.0)
+light_color = Color(1.0, 0.88627, 0.6902, 1)
+light_energy = 1.097
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="slide_045" type="OmniLight3D" parent="Circuit"]
+position = Vector3(27.6, 2.338, 24.0)
+light_color = Color(1.0, 0.88627, 0.6902, 1)
+light_energy = 1.097
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="slide_046" type="OmniLight3D" parent="Circuit"]
+position = Vector3(8.4, 2.377, 21.678)
+light_color = Color(1.0, 0.79608, 0.46667, 1)
+light_energy = 0.571
+omni_range = 2.679
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="slide_047" type="OmniLight3D" parent="Circuit"]
+position = Vector3(13.2, 2.377, 21.678)
+light_color = Color(1.0, 0.79608, 0.46667, 1)
+light_energy = 0.571
+omni_range = 2.679
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="work_048" type="OmniLight3D" parent="Circuit"]
+position = Vector3(12.594, 2.298, 26.451)
+light_color = Color(1.0, 0.87451, 0.69412, 1)
+light_energy = 0.639
+omni_range = 2.43
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="slide_049" type="OmniLight3D" parent="Circuit"]
+position = Vector3(18.0, 2.377, 21.678)
+light_color = Color(1.0, 0.79608, 0.46667, 1)
+light_energy = 0.571
+omni_range = 2.679
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="slide_050" type="OmniLight3D" parent="Circuit"]
+position = Vector3(22.8, 2.377, 21.678)
+light_color = Color(1.0, 0.79608, 0.46667, 1)
+light_energy = 0.571
+omni_range = 2.679
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="work_051" type="OmniLight3D" parent="Circuit"]
+position = Vector3(22.194, 2.298, 26.451)
+light_color = Color(1.0, 0.87451, 0.69412, 1)
+light_energy = 0.639
+omni_range = 2.43
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="slide_052" type="OmniLight3D" parent="Circuit"]
+position = Vector3(27.6, 2.377, 21.678)
+light_color = Color(1.0, 0.79608, 0.46667, 1)
+light_energy = 0.571
+omni_range = 2.679
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="negative_053" type="OmniLight3D" parent="Circuit"]
+position = Vector3(26.0, 2.338, 2.457)
+light_color = Color(1.0, 0.24706, 0.18039, 1)
+light_energy = 0.844
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_054" type="OmniLight3D" parent="Circuit"]
+position = Vector3(26.0, 2.338, 6.543)
+light_color = Color(1.0, 0.24706, 0.18039, 1)
+light_energy = 0.844
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_055" type="OmniLight3D" parent="Circuit"]
+position = Vector3(30.0, 2.338, 2.457)
+light_color = Color(1.0, 0.24706, 0.18039, 1)
+light_energy = 0.844
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_056" type="OmniLight3D" parent="Circuit"]
+position = Vector3(30.0, 2.338, 6.543)
+light_color = Color(1.0, 0.24706, 0.18039, 1)
+light_energy = 0.844
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_057" type="OmniLight3D" parent="Circuit"]
+position = Vector3(34.0, 2.338, 2.457)
+light_color = Color(1.0, 0.24706, 0.18039, 1)
+light_energy = 0.844
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_058" type="OmniLight3D" parent="Circuit"]
+position = Vector3(34.0, 2.338, 6.543)
+light_color = Color(1.0, 0.24706, 0.18039, 1)
+light_energy = 0.844
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_059" type="OmniLight3D" parent="Circuit"]
+position = Vector3(24.611, 2.11, 6.155)
+light_color = Color(0.69804, 0.73725, 0.92941, 1)
+light_energy = 0.227
+omni_range = 1.67
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_060" type="OmniLight3D" parent="Circuit"]
+position = Vector3(24.611, 2.11, 4.294)
+light_color = Color(0.69804, 0.73725, 0.92941, 1)
+light_energy = 0.227
+omni_range = 1.67
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_061" type="OmniLight3D" parent="Circuit"]
+position = Vector3(24.611, 2.11, 2.433)
+light_color = Color(0.69804, 0.73725, 0.92941, 1)
+light_energy = 0.227
+omni_range = 1.67
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_062" type="OmniLight3D" parent="Circuit"]
+position = Vector3(35.389, 2.11, 2.433)
+light_color = Color(0.69804, 0.73725, 0.92941, 1)
+light_energy = 0.227
+omni_range = 1.67
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_063" type="OmniLight3D" parent="Circuit"]
+position = Vector3(35.389, 2.11, 4.294)
+light_color = Color(0.69804, 0.73725, 0.92941, 1)
+light_energy = 0.227
+omni_range = 1.67
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="negative_064" type="OmniLight3D" parent="Circuit"]
+position = Vector3(35.389, 2.11, 6.155)
+light_color = Color(0.69804, 0.73725, 0.92941, 1)
+light_energy = 0.227
+omni_range = 1.67
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="work_065" type="OmniLight3D" parent="Circuit"]
+position = Vector3(28.661, 1.36, 4.056)
+light_color = Color(0.67059, 0.63529, 0.91373, 1)
+light_energy = 0.323
+omni_range = 1.137
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="work_066" type="OmniLight3D" parent="Circuit"]
+position = Vector3(31.228, 1.36, 4.056)
+light_color = Color(0.67059, 0.63529, 0.91373, 1)
+light_energy = 0.323
+omni_range = 1.137
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="vault_067" type="OmniLight3D" parent="Circuit"]
+position = Vector3(39.0, 2.338, 6.75)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_068" type="OmniLight3D" parent="Circuit"]
+position = Vector3(39.0, 2.338, 2.25)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="work_069" type="OmniLight3D" parent="Circuit"]
+position = Vector3(38.389, 1.241, 2.064)
+light_color = Color(1.0, 0.74902, 0.43922, 1)
+light_energy = 0.46
+omni_range = 1.853
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="vault_070" type="OmniLight3D" parent="Circuit"]
+position = Vector3(39.0, 2.338, 24.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_071" type="OmniLight3D" parent="Circuit"]
+position = Vector3(39.0, 2.338, 19.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_072" type="OmniLight3D" parent="Circuit"]
+position = Vector3(39.0, 2.338, 14.5)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.413
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="vault_073" type="OmniLight3D" parent="Circuit"]
+position = Vector3(27.6, 2.338, 18.0)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"
+
+[node name="slide_074" type="OmniLight3D" parent="Circuit"]
+position = Vector3(26.737, 1.468, 20.636)
+light_color = Color(0.97647, 0.85882, 0.60784, 1)
+light_energy = 0.421
+omni_range = 1.831
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "slide"
+
+[node name="negative_075" type="OmniLight3D" parent="Circuit"]
+position = Vector3(33.0, 2.338, 18.0)
+light_color = Color(1.0, 0.24706, 0.18039, 1)
+light_energy = 0.844
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="work_076" type="OmniLight3D" parent="Circuit"]
+position = Vector3(32.447, 1.465, 17.984)
+light_color = Color(1.0, 0.86275, 0.59608, 1)
+light_energy = 0.517
+omni_range = 1.973
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="negative_077" type="OmniLight3D" parent="Circuit"]
+position = Vector3(32.123, 1.899, 20.583)
+light_color = Color(1.0, 0.47451, 0.31373, 1)
+light_energy = 0.443
+omni_range = 2.23
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "negative"
+
+[node name="work_078" type="OmniLight3D" parent="Circuit"]
+position = Vector3(27.6, 2.382, 21.376)
+light_color = Color(1.0, 0.83922, 0.60784, 1)
+light_energy = 0.56
+omni_range = 2.3
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="work_079" type="OmniLight3D" parent="Circuit"]
+position = Vector3(33.0, 2.113, 21.473)
+light_color = Color(1.0, 0.82745, 0.55686, 1)
+light_energy = 0.812
+omni_range = 2.849
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="vault_080" type="OmniLight3D" parent="Circuit"]
+position = Vector3(33.0, 2.338, 24.0)
+light_color = Color(1.0, 0.81961, 0.60392, 1)
+light_energy = 0.731
+omni_range = 4.496
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 25
+distance_fade_length = 5
+metadata/circuit = "vault"

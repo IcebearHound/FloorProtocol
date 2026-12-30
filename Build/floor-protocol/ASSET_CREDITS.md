@@ -545,6 +545,8 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 槐荫里站的陶板壁画《过江》、水磨石骨料与 24 款导向和设备标牌（`assets/fieldwork/huaiyin_{dawn,aggregate,signpost,services,marquee,portals,returns,fittings}.png`）由本项目使用 OpenAI ImageGen 原创生成。站厅拱肋、值班室、灯箱、屏蔽门和壁画分片按站体尺寸构造；车次与交接状态由游戏实时绘制。
 
+七号设施新分区的 B1–B4、接驳安置站及家具机电模型（`assets/last_service/atrium_*.glb`）由本项目按[测绘底图和制作源](../../Tools/game/last_service/atrium/README.md)构造。对应印刷品、老照片、观察窗蚀花、织物、建材、机组编号与出厂铭牌、医用监护画面、导视和门牌（`assets/last_service/atrium_*.png`）由本项目用 OpenAI ImageGen 原创生成。资产中的人物和标记为虚构。
+
 七号设施的周转箱、寄存箱、内衬和五金由本项目在 [dispatch.py](../../Tools/game/last_service/dispatch.py) 建模。号牌、领用存根、搭扣封签、漆面与提带（`assets/last_service/check_issue.png`、`check_pledge.png`、`check_lacquer.png`）由本项目用 OpenAI ImageGen 原创生成。
 
 末班接应的岛式站台、车厢、剪票员、八种异常遭遇、返程隔离闸、接应厅和地面接应处（`assets/last_service/*.glb`）由本项目在 `Tools/game/last_service/` 建模。瓷砖与锈蚀层、婚服与行李皮面、面模、阅片灯与寄存票、剪票员面模与暗房底片等五张图集（`salt.png`、`passage.png`、`effigies.png`、`carbon.png`、`silver_halide.png`）由本项目使用 OpenAI ImageGen 原创生成。车身钢材、站内版画、纱布和旧面具复用工程已有的 `assets/fieldwork/` 素材；站名、信号、回执和人员数量由游戏按本局状态显示。
