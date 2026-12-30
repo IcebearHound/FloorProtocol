@@ -323,7 +323,7 @@ func trace():
 	elif not typed.is_empty():
 		var centre=panel.get_center()
 		marks(centre,typed,typed.size(),interval<.145)
-		draw_rect(Rect2(centre-Vector2(68.,-20.),136.*(1.-interval*1000./Visit.WAIT),2.),Ink.WARM)
+		draw_rect(Rect2(centre-Vector2(68.,-20.),Vector2(136.*(1.-interval*1000./Visit.WAIT),2.)),Ink.WARM)
 		words=""
 	if not words.is_empty():
 		var w=maxf(1.,wide-384.) if live else wide
