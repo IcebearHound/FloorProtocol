@@ -145,9 +145,12 @@ func start(meal):
 	layer.layer=121
 	scene.add_child(layer)
 	compose()
-	arrivals=Arrivals.new()
-	scene.add_child(arrivals)
-	arrivals.install(c)
+	# Keep the cast under the meal rather than under the temporary
+	# camera. Pausing drops the camera and audio, not all 42 fitted rigs.
+	if not is_instance_valid(arrivals):
+		arrivals=Arrivals.new()
+		meal.props.add_child(arrivals)
+		arrivals.install(c)
 	light(Vector3(60.9,3.06,-55.13),"B06",c,Color("a3c9e3"),10.8,2.35)
 	light(Vector3(65.5,3.32,-49.4),"B06",c,Color("94aeca"),11.,1.32)
 	light(Vector3(72.28,3.9,-53.71),"B06",c,Color("78b2cf"),10.,1.6)
@@ -211,7 +214,7 @@ func present(meal,delta: float):
 	var c=meal.c
 	var f=c.public.five_day
 	if not Edit.running(f):
-		finish(c)
+		finish(c,true)
 		return
 	var blocked=c.paused or c.failure or (c.panel.visible and c.modal_key=="pause")
 	if blocked or not is_instance_valid(c.game.local_player) or c.game.campaign_loading.busy:
@@ -235,7 +238,12 @@ func present(meal,delta: float):
 	arrivals.sample(time,camera)
 	mix(meal.fittings.host)
 
-func finish(c):
+func finish(c,release_cast: bool=false):
+	if is_instance_valid(arrivals):
+		arrivals.hide()
+		if release_cast:
+			arrivals.queue_free()
+			arrivals=null
 	if not active: return
 	active=false
 	lips.clear()
@@ -250,7 +258,7 @@ func finish(c):
 		scene.queue_free()
 	cues.clear(); bars.clear()
 	street_beacon=null; gate_beacon=null
-	scene=null; layer=null; camera=null; mask=null; picture=null; arrivals=null; caption=null
+	scene=null; layer=null; camera=null; mask=null; picture=null; caption=null
 	if not is_instance_valid(c): return
 	if is_instance_valid(c.game.local_player): c.game.local_player.camera.current=true
 	if is_instance_valid(c.ui): c.ui.visible=saved_ui

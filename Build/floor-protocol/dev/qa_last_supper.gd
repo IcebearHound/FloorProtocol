@@ -11,6 +11,7 @@ var occupied_door=false
 var seen_runner=false
 var lineup={}
 var peak_extras=[0,0,0]
+var full_cast=false
 var first_stride={}
 var sprints={}
 var position_at_counter=Vector3.ZERO
@@ -80,6 +81,10 @@ func watch():
 	if age>5.4 and age<12.4 and film.arrivals.visible:
 		var shot=0 if age<film.Edit.TRACK else 1 if age<film.Edit.GATE else 2
 		var visible_people=0
+		if not full_cast and film.arrivals.people.size()>=42 and film.arrivals.people.size()==film.arrivals.GROUPS.size():
+			full_cast=film.arrivals.people.all(func(r):
+				return not r.body.is_processing() and not r.body.animation.has_animation("motion/idle") and r.body.animation.has_animation("motion/run") and r.body.animation.callback_mode_process==AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			)
 		for rider in film.arrivals.people:
 			var extra=rider.body
 			if not extra.is_visible_in_tree() or extra.animation.current_animation!="motion/run": continue
@@ -184,6 +189,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(heard.size()==3,"service bell, cardboard and ringing phone play from the counter: "+str(heard.keys()))
 		"window":
 			check(seen_runner and lineup.size()>=4 and shots.has("pavement") and shots.has("gate"),"distinct moving residents at the glass, tracking shot and the converging crowd")
+			check(full_cast and not is_instance_valid(meal.cinema.arrivals),"run-only manual doubles mounted for the cut and released on handoff")
 			check(peak_extras.min()>=10 and sprints.size()>=2,"crowds fill all three angles; residents visibly sprint across the shop: "+str(peak_extras)+" / "+str(sprints.keys()))
 			check(shots.has("sky") and shots.has("windows") and public_address and street_mix,"both horizons, window cut, subtitled call and separate effects")
 			check(score_run and score_sky,"non-looping Music score follows the street chase into the skyline cut")

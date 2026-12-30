@@ -109,11 +109,8 @@ func build_one():
 	var row=GROUPS[i]
 	var actor=Avatar.new()
 	add_child(actor)
-	actor.build(false,3,Street.CAST+row[0],true)
-	actor.remove_from_group("dialogue_actors")
+	actor.build_double(Street.CAST+row[0])
 	Street.dress(actor,{"take":row[1],"height":row[2],"phase":row[3]})
-	actor.set_process(false)
-	actor.animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	actor.animation.play("motion/run")
 	var rider={"body":actor,"yaw":actor.rotation.y,"street":route(row[5],true),"gate":route(row[6],false)}
 	if i<REAR.size():

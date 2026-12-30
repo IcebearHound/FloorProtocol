@@ -202,7 +202,7 @@ func release(p):
 	saved.erase(p.peer_id)
 
 func restore():
-	cinema.finish(c)
+	cinema.finish(c,true)
 	drinks.clear()
 	if c:
 		for p in c.game.players.values(): release(p)

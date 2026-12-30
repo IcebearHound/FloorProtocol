@@ -81,7 +81,7 @@ func _ready():
 	if animation.has_animation("motion/"+locomotion):
 		animation.play("motion/"+locomotion); animation.seek(0,true)
 
-func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false):
+func mount_model(threat: bool,role: int,skin: String):
 	animation_sleeping=false
 	animation_skipped=0.
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("avatar "+skin)
@@ -99,8 +99,27 @@ func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false)
 	if native_player:
 		native_player.stop()
 		native_player.active=false
-	# 100STYLE is retargeted in-place; actions retain the server hit windows.
 	model.set_meta("equipment_rest_transform",model.transform)
+	return trace
+
+# A cinematic double gets just its fitted take from the shot. Creating
+# and grounding a second, never-played idle clip for every extra would
+# add work during the phone call and unused tracks on every mixer.
+func build_double(skin: String):
+	mount_model(false,3,skin)
+	remove_from_group("dialogue_actors")
+	set_process(false)
+	animation=AnimationPlayer.new()
+	animation.name="Motion"
+	animation.root_node=NodePath("..")
+	animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	add_child(animation)
+	animation.add_animation_library("motion",AnimationLibrary.new())
+	install_detail()
+
+func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false):
+	var trace=mount_model(threat,role,skin)
+	# 100STYLE is retargeted in-place; actions retain the server hit windows.
 	var result=Motion.build(self,idle_only)
 	trace.mark("motion")
 	animation=result.player
