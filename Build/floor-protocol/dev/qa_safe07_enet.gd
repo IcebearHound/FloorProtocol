@@ -202,8 +202,8 @@ class Transfer extends Probe:
 	func operate(rising: bool) -> bool:
 		var folds=game.world.depth.folds
 		var stage_before=0 if rising else 1
-		if not await wait_for(func():return marks("water").get("stage",-1)==stage_before and folds.drains[0].thread.visible):
-			check(false,"water arc visible before stroke"); return false
+		if not await wait_for(func():return marks("water").get("stage",-1)==stage_before and folds.flows[0].skin.get_shader_parameter("volume")>.9 and game.world.depth.spans.view==0):
+			check(false,"water covers the stair before the valve stroke"); return false
 		await get_tree().process_frame
 		var seen=[]
 		for row in folds.manifold.banks[0].valves:

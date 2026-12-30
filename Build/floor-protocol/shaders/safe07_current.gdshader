@@ -9,6 +9,7 @@ uniform float start;
 uniform vec3 tint : source_color;
 uniform float return_wave;
 uniform bool inward;
+uniform bool upstream;
 varying float metres;
 void vertex() {
 	metres = dot((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, axis) - start;
@@ -16,7 +17,7 @@ void vertex() {
 
 void fragment() {
 	float depth = abs(metres);
-	float d = mod(travel + (inward ? depth : -depth), 32.0);
+	float d = mod(travel + (inward ? depth : (upstream ? metres : -depth)), 32.0);
 	float head = smoothstep(0.0, 0.46, d) * exp(-d * 0.42);
 	float after = smoothstep(2.9, 3.45, d) * exp(-max(0.0, d-3.4) * 1.13);
 	float ticks = 0.32 + 0.68 * smoothstep(0.02, 0.11, fract(depth / 0.29));

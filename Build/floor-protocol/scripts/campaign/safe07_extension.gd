@@ -39,6 +39,7 @@ static func driver(id: int) -> ShaderMaterial:
 	var ink=ShaderMaterial.new()
 	ink.shader=Current
 	ink.set_shader_parameter("axis",AXES[id])
+	ink.set_shader_parameter("upstream",id in [W.MAIN,W.WEST])
 	ink.set_shader_parameter("start",AXES[id].dot(origin(id)))
 	ink.set_shader_parameter("tint",Color(INKS[id]))
 	return ink

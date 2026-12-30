@@ -340,9 +340,11 @@ func sightlines():
 		"backflow":[Vector3(4.608,1.57,-15.974),Vector3(6.62,1.38,-17.879)],
 		"drain_film":[Vector3(5.943,.604,-19.052),Vector3(6.517,.018,-19.371)],
 		"valve_air":[Vector3(5.82,1.507,-17.84),Vector3(6.64,1.45,-17.53)],
-		"west_drops":[Vector3(-12.208,1.56,-21.786),Vector3(-10.32,1.61,-22.1)],
-		"west_held":[Vector3(-11.39,1.537,-22.1),Vector3(-10.32,1.803,-22.16)],
-		"west_splash":[Vector3(-11.39,.461,-22.1),Vector3(-10.32,.083,-22.16)],
+		"a_bend":[Vector3(4.371,1.53,-16.19),Vector3(5.786,.09,-17.677)],
+		"a_uphill":[Vector3(2.03,1.11,-18.44),Vector3(4.231,.044,-18.82)],
+		"west_rise":[Vector3(-10.39,.91,-21.72),Vector3(-12.86,.037,-22.07)],
+		"west_held":[Vector3(-10.39,.91,-21.72),Vector3(-12.86,.037,-22.07)],
+		"west_drain":[Vector3(-10.39,.91,-21.72),Vector3(-12.86,.037,-22.07)],
 		"cross_landing":[Vector3(-1.36,1.64,-43.79),Vector3(2.277,1.66,-43.94)],
 		"unit_lift":[Vector3(18.33,1.59,-44.8),Vector3(18.61,1.45,-48.45)],
 		"staff":[Vector3(-71.4,1.597,-60.657),Vector3(-66.4,1.614,-59.653)],
@@ -364,7 +366,8 @@ func sightlines():
 	var observer=p.position
 	var lanes={
 		"backflow":Passage.MAIN,"drain_film":Passage.MAIN,"valve_air":Passage.MAIN,
-		"west_drops":Passage.WEST,"west_held":Passage.WEST,"west_splash":Passage.WEST,
+		"a_bend":Passage.MAIN,"a_uphill":Passage.MAIN,
+		"west_rise":Passage.WEST,"west_held":Passage.WEST,"west_drain":Passage.WEST,
 		"return_counter":Passage.RETURN,"return_run":Passage.RETURN,"staff":Passage.STAFF,
 		"depth":Passage.STAFF,"shadow":Passage.PRINT,"extra_shadow":Passage.PRINT
 	}
@@ -380,12 +383,11 @@ func sightlines():
 			game.state.imprints={"flight":leg}
 			preload("res://scripts/campaign/safe07_relief.gd").open(game.state.imprints,4,leg,game.state.elapsed-7.)
 			var water=game.state.imprints.water
-			water["crossed_first"]=game.state.elapsed-4.98
-			if key in ["west_held","west_splash"]:
+			if key in ["west_held","west_drain"]:
 				water.stage=1
 				water["touch"]=game.state.elapsed-2.
 				water["stilled"]=water.touch
-			if key=="west_splash":
+			if key=="west_drain":
 				water.stage=2
 				water["restored"]=game.state.elapsed-.693
 		if key=="carriage": game.state.imprints={"train":game.state.elapsed-4.48,"clerk":p.avatar.appearance}

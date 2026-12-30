@@ -6,6 +6,7 @@ const Ground=preload("res://scripts/ground_items.gd")
 const File=preload("res://scripts/campaign/safe07_underprint.gd")
 const Car=preload("res://scripts/campaign/safe07_freight.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
+const Course=preload("res://scripts/campaign/safe07_watercourse.gd")
 const Folds=preload("res://scripts/campaign/safe07_folds.gd")
 const Seal=preload("res://scripts/campaign/double_entry.gd")
 const Contact=preload("res://scripts/campaign/safe07_contact.gd")
@@ -272,6 +273,44 @@ func floor_in_section(at: Vector3,id: int):
 	var hit=g.get_world_3d().direct_space_state.intersect_ray(ray)
 	q.check(not hit.is_empty() and absf(hit.position.y-at.y)<.036 and hit.normal.y>.65,"real support on extended section "+str([id,at]))
 
+func check_runoff(flow,id: int):
+	var here=d.spans.pieces[Vector2i(id,0)]
+	var below=d.spans.pieces[Vector2i(id,1)]
+	var sheet=here.get_node("Runoff")
+	q.check(d.spans.drift==null and sheet.is_visible_in_tree() and sheet.layers==Passage.view(id) and sheet.material_override==flow.skin,"only a surface on the active stair, no airborne spray")
+	var data=sheet.mesh.surface_get_arrays(0)
+	var points=data[Mesh.ARRAY_VERTEX]
+	var path=data[Mesh.ARRAY_TEX_UV]
+	var across=Course.COLUMNS
+	var seam=true
+	for j in across:
+		var end=points.size()-across+j
+		if (here.position+points[end]).distance_to(below.position+points[j])>.001 or absf(path[end].y-flow.length_m)>.001: seam=false
+	q.check(seam,"both banks meet the next landing in position and in flow phase")
+	# Sample the actual centreline, not a line on the capsule ramp.
+	var flights=2 if id==Passage.MAIN else 1
+	var steps={}
+	var risers={}
+	var continuous=true
+	for j in range(across>>1,points.size(),across):
+		var at=points[j]
+		if j>=across and (at.y>points[j-across].y+.001 or at.distance_to(points[j-across])>.19 or path[j].y<=path[j-across].y): continuous=false
+		for n in flights:
+			var origin=Vector3(1.7,.0,-16.27) if id==Passage.MAIN else Vector3(-14.5,.0,-22.)
+			if n==1: origin=Vector3(5.18,-2.1,-18.79)
+			if absf(at.z-origin.z)>.002: continue
+			var x=(at.x-origin.x)*(1. if n==0 else -1.)
+			var h=(origin.y-at.y)/.175
+			var step=floori(h)
+			if step>=0 and step<12 and absf(h-step-.5)<.002 and absf(x-(step+.5)*.29)<.04: steps[Vector2i(n,step)]=true
+			var lip=roundi(h)
+			if lip>0 and lip<12 and absf(h-lip)<.03 and absf(x-lip*.29-.018)<.002: risers[Vector2i(n,lip)]=true
+	q.check(continuous and steps.size()==12*flights and risers.size()==11*flights,"water touches every tread and riser and follows the apron")
+	var before=flow.skin.get_shader_parameter("advance_m")
+	s.elapsed+=.21
+	d.folds.display(g,d)
+	q.check(flow.skin.get_shader_parameter("advance_m")>before and flow.skin.get_shader_parameter("volume")>.99,"sample offset moves crests toward smaller, higher stations")
+
 func continuations():
 	for point in [Vector2(4.28,-18.79),Vector2(-8.78,-22.)]:
 		var id=0 if point.x>0 else 1
@@ -306,53 +345,36 @@ func continuations():
 		s.elapsed+=173.
 		p.velocity=Vector3.ZERO; d.folds.tick(g)
 		q.check(d.isolated(g) and w.stage==0,"no timeout or lap count clears the landing")
-		var flow=d.folds.drains[id]
+		var flow=d.folds.flows[id]
 		var bank=d.folds.manifold.banks[id]
 		d.folds.display(g,d)
-		var jet=bank.sheet.transform*Vector3(bank.valves[w.high].gauge.position.x,1.607,.277)
-		q.check(flow.thread.visible and flow.route[0].is_equal_approx(d.risers[id].transform*flow.DRAIN) and flow.route[-1].distance_to(jet)<.001,"backflow starts in the real tray and reaches the overflowing tube "+str(id))
+		check_runoff(flow,id)
 		q.check(bank.valves[w.high].fish[0].visible and not bank.valves[w.empty].gauge.visible,"two distinct cues at eye height")
 		clip("valve",bank.sheet.transform*Vector3(0,2.229,.064),bank.sheet.basis.z,Vector2(3,3))
 		turn_cock(id,invalid)
 		q.check(w.has("recoil") and w.stage==0,"misreading springs back")
 		turn_cock(id,w.high)
 		d.folds.display(g,d)
-		var stream=flow.thread.multimesh
-		var peak=stream.get_instance_transform(0).origin
-		for j in stream.visible_instance_count:
-			var at_rest=stream.get_instance_transform(j).origin
-			if at_rest.y>peak.y: peak=at_rest
-		var held=stream.get_instance_transform(0)
-		s.elapsed+=.32
+		var held=flow.skin.get_shader_parameter("advance_m")
+		s.elapsed+=.52
 		d.folds.display(g,d)
-		q.check(held.is_equal_approx(stream.get_instance_transform(0)) and flow.pan.scale==Vector3.ONE,"valve arrests the suspended water without resizing the tray")
+		q.check(is_equal_approx(held,flow.skin.get_shader_parameter("advance_m")) and flow.skin.get_shader_parameter("turbulence")<.01,"valve stops uphill travel on the steps")
 		var disk=s.duplicate(true)
 		Resume.resume(disk)
-		q.check(disk.imprints.water.stilled==w.touch and not w.has("restored"),"the held column stays in the air when resumed")
+		q.check(disk.imprints.water.stilled==w.touch and not w.has("restored"),"the valve closing time survives resume")
 		q.check(disk.imprints.water.stage==1 and not disk.imprints.has("seams"),"physical valve, not operator, persists")
 		turn_cock(id,w.empty)
-		s.elapsed+=.12
+		s.elapsed+=.69
 		d.folds.display(g,d)
-		var expected=peak+Vector3.DOWN*4.905*.12*.12
-		var fell=false
-		for j in stream.visible_instance_count:
-			if stream.get_instance_transform(j).origin.distance_to(expected)<.001: fell=true
-		q.check(fell,"released water begins at the held position and accelerates down")
-		s.elapsed+=.573
-		d.folds.display(g,d)
-		var scattered=false
-		for j in stream.visible_instance_count:
-			var piece=stream.get_instance_transform(j)
-			if piece.origin.y>flow.route[0].y-flow.DRAIN.y and absf(piece.basis.y.normalized().y)<.96: scattered=true
-		q.check(scattered,"impact sends fragments outward above the floor")
-		s.elapsed+=.807
+		q.check(flow.skin.get_shader_parameter("advance_m")<held and flow.skin.get_shader_parameter("volume")<.8,"restored stair drains downhill")
+		s.elapsed+=.81
 		d.spans.release(g); d.spans.sync(g)
 		q.check(w.has("restored") and not d.caught(s,p),"manual release on the two working branches")
 		s.elapsed+=5.; q.face_at(at,at+way)
 		p.velocity=way; d.folds.tick(g); s.elapsed+=.38; d.folds.tick(g)
 		q.check(p.position==at,"clear in both directions only after release")
 		d.folds.display(g,d)
-		q.check(not flow.thread.visible and bank.valves.all(func(v):return v.gauge.visible and not v.fish[0].visible),"drops fall away and the empty glass refills")
+		q.check(not flow.surveyed.visible and flow.skin.get_shader_parameter("volume")==.0 and bank.valves.all(func(v):return v.gauge.visible and not v.fish[0].visible),"water recedes and the empty glass refills")
 	s.imprints={}
 	q.face_at(Vector3(-1.27,-6.3,-43.98),Folds.SILL)
 	d.folds.tick(g)

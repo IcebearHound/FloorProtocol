@@ -1,9 +1,9 @@
 extends RefCounted
-## Physical sizes in metres. One optical pass for the two stairwells,
-## the sight glasses and the reverse rain in the pump room.
-enum { DROP, SPRAY, COLUMN, BUBBLE }
+## Physical sizes in metres. Shared optics for the sight glasses, drip
+## trays and the independent reverse rain in the pump room.
+enum { SPRAY=1, COLUMN, BUBBLE }
 
-static func lens(kind:=DROP) -> ShaderMaterial:
+static func lens(kind: int) -> ShaderMaterial:
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://shaders/check_rain.gdshader")
 	mat.set_shader_parameter("kind",kind)
@@ -20,18 +20,9 @@ static func film(overhead: bool,tray:=false) -> ShaderMaterial:
 		if overhead: mat.set_shader_parameter("queue",preload("res://assets/last_service/check_reflection.png"))
 	return mat
 
-# Unit diameter, with the long axis following the current, not world Y.
+# Unit diameter for the air inside the gauges and the pump spray.
 static func drop() -> SphereMesh:
 	var sphere=SphereMesh.new()
 	sphere.radius=.5; sphere.height=1.
 	sphere.radial_segments=12; sphere.rings=6
 	return sphere
-
-static func streak(at: Vector3,velocity: Vector3,diameter: float,exposure:=.005) -> Transform3D:
-	var speed=velocity.length()
-	var up=velocity/speed if speed>.001 else Vector3.UP
-	var right=up.cross(Vector3.BACK if absf(up.z)<.94 else Vector3.RIGHT).normalized()
-	var length=diameter+minf(speed*exposure,.075)
-	# A moving highlight gets longer but never becomes a fat capsule.
-	var width=diameter*sqrt(diameter/length)
-	return Transform3D(Basis(right*width,up*length,right.cross(up)*width),at)

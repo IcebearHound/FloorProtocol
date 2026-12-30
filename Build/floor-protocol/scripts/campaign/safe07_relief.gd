@@ -107,7 +107,7 @@ func hold(game,p,key: String,delta: float) -> bool:
 		for member in game.players.values():
 			if book.get("walks",{}).get(member.peer_id,-1)==id.x or L.flight(Vector2(member.position.x,member.position.z)).get("tag",-1)==id.x:
 				member.safe_until=maxf(member.safe_until,s.elapsed+5.)
-				game.notify_player(member.peer_id,"三根管子齐平了。水正往下滴。",3.8)
+				game.notify_player(member.peer_id,"三根管子齐平了。水顺着台阶退下去了。",3.8)
 		book["until"]=maxf(book.get("until",.0),s.elapsed+3.4)
 		game.log_event("回水联锁","水准点回到 −08.40 米。交接单在这一段多记了 %d 级台阶。"%(12*w.count))
 	else:

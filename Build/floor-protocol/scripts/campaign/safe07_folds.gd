@@ -10,16 +10,17 @@ const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Flow=preload("res://scripts/campaign/safe07_backflow.gd")
 const SILL=Vector3(.5,-4.69,-43.94)
 const Avatar=preload("res://scripts/staff_avatar.gd")
-var drains=[]
+var flows=[]
 var twin
 var current_plate=-1
 var manifold=Water.new()
 
 func fit(depth):
+	var field=Flow.eddies()
 	for id in 2:
-		var drain=Flow.new()
-		drain.fit(depth.risers[id])
-		drains.append(drain)
+		var flow=Flow.new()
+		flow.fit(depth.risers[id],id,field)
+		flows.append(flow)
 
 static func leg(at: Vector3) -> int:
 	return L.flight(Vector2(at.x,at.z)).get("tag",-1)
@@ -60,7 +61,7 @@ static func landing(game,p,b: Dictionary,id: int):
 	if not b.has("folded"):
 		b["folded"]=now
 		game.log_event("水准复测","中间平台  /  −08.40 → −10.50  /  下行多出十二级")
-		game.notify_player(p.peer_id,"又多了一跑。回头看，接水盘里的水正在往上滴。",3.7)
+		game.notify_player(p.peer_id,"又多了一跑。回头看，水正沿着台阶往上爬。",3.7)
 	elif w.count==3:
 		game.notify_player(p.peer_id,"阀箱上钉着检修图。哪一根管子在倒灌？",4.1)
 
@@ -78,7 +79,6 @@ func tick(game):
 			if d<3.12 and d>.0 and direction(p.position,id)==1 and p.velocity.x*(1 if id else -1)>.0 and s.elapsed>=b.get("until",.0) and Cues.calm(s,p):
 				b["flight"]=id
 				Water.open(b,s.seed,id,s.elapsed)
-				b.water["crossed_first"]=s.elapsed
 				Cues.enter(s,p,"extra",4.29)
 		if Water.engaged(b) and id==b.water.leg and (Walk.lane(s,p)==id or Walk.common(id,p.position)):
 			Walk.enter(s,p,id)
@@ -116,12 +116,15 @@ func display(game,depth):
 		if current_plate>=0: Press.change(depth.datums[current_plate],"section",Stair.crop(3,1),.32)
 		if active>=0: Press.change(depth.datums[active],"section",Stair.crop(3,2),.43)
 		current_plate=active
-	for id in [0,1]:
-		var loop=b.get("water",{})
-		drains[id].display(game,manifold.banks[id],loop if loop.get("leg",-1)==id else {})
+	for flow in flows: flow.display(now,b.get("water",{}))
 	if b.has("extra"):
 		var sound=game.world.imprint
 		var at=depth.datums[b.flight].global_position
+		var main=b.flight==Walk.MAIN
+		var r=L.RETURNS[0] if main else L.STRAIGHTS[0]
+		var x=L.RUN*.5 if main else r.first+r.mid+L.RUN*1.5
+		var foot=L.corner(r,x,-1.5*L.HALF,-r.span*.5 if main else .0)
+		sound.play(game,b.extra+.26,"lung_wash",foot,-12.)
 		sound.play(game,b.extra,"case_clasp",at,-7.)
 		sound.play(game,b.extra+.427,"step_wet",at-Vector3.UP,-6.)
 		sound.play(game,b.extra+1.217,"desk_knock",at,-9.)

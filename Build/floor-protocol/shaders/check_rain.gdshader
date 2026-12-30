@@ -3,9 +3,9 @@ render_mode blend_mix, cull_back, depth_draw_never, shadows_disabled, specular_s
 #include "res://shaders/check_flow.gdshaderinc"
 
 // These lenses distort the opaque room behind them, not the HUD or an
-// extra camera. kind: free drop, pump spray, sight glass, air in water.
+// extra camera. kind: 1 pump spray, 2 sight glass, 3 air in water.
 uniform sampler2D room : hint_screen_texture, repeat_disable, filter_linear;
-uniform int kind = 0;
+uniform int kind = 1;
 uniform float clock = 0.;
 uniform float discharge = 0.;
 uniform float flow = 0.;

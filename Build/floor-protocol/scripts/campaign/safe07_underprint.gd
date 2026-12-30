@@ -135,11 +135,11 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 			if marks.get("refund",{}).has("claimed"): message+="\n这通电话拨出的时间和 04 窗的签收时间一模一样。"
 			out["measure:patchlog"]={"source":"夜班转接单 · 23:17","text":message,"day":day,"cutting":"patchlog"}
 	if marks.has("folded"):
-		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。第一次 −08.40 米，第二次 −10.50 米。水往表里滴。","day":day}
+		out["measure:step"]={"source":"平台复测","text":"两跑，每跑十二级。在中间平台抄了两次表。第一次 −08.40 米，第二次 −10.50 米。脚下的水逆着坡往上流。","day":day}
 	var loop=marks.get("water",{})
 	if not loop.is_empty():
-		var note="刚才的脚印还湿着。接水盘里少了一滴，表里多了一滴。手轮上方钉着一张检修图。"
-		if loop.stage==1: note="关了倒灌那一路，水珠排在半空，像一条拐过弯的线。另两只表的刻度还是对不上。"
+		var note="我往下走，水却从鞋尖漫到鞋跟，拐过平台又往上爬。手轮上方钉着一张检修图。"
+		if loop.stage==1: note="关了倒灌那一路，水停在台阶边沿。另两只表的刻度还是对不上。"
 		if loop.has("restored"): note="三管水位相平，台阶才接上。计步器多记了 %d 级，值班员的登记册里也多了一个我。"%(loop.count*12)
 		out["measure:valve"]={"source":"回水联锁 · "+L.LETTERS[loop.leg]+" 梯","text":note,"day":day}
 	if marks.has("headline"):
