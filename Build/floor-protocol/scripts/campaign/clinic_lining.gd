@@ -311,7 +311,7 @@ func directory(floor_node: Node3D):
 		var size: Vector3=backing.mesh.size
 		if not is_equal_approx(size.y,.38) or not is_equal_approx(size.z,.055): continue
 		if is_equal_approx(size.x,1.85):
-			board.position.y=2.337
+			if deck==1: board.position.y=2.337
 			backing.scale.y=.298/size.y
 			pose=board.transform
 			box(Vector3(0,.006,-.018),Vector3(1.892,.31,.014),ANODISED)

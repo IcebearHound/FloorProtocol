@@ -18,7 +18,8 @@ MODULES['switchback']=switchback
 
 
 def imports():
-    sizes={'window_seat':1280,'carbon':1536,'contact':0,'roster':1024,'chart':640,'enamel':0,'shift':1024,'pharmacy':1280,'lineup':1152,'after_hours':1152,
+    sizes={'window_seat':1280,'carbon':1536,'contact':0,'roster':1024,'vinyl_wait':1152,
+           'vinyl_inpatient':0,'vinyl_hall':0,'vinyl_lab':0,'vinyl_outpatient':1280,'chart':640,'enamel':0,'shift':1024,'pharmacy':1280,'lineup':1152,'after_hours':1152,
            'paint':1024,'river':0,'files':768,'sonogram':768,'booklet':512,'radiograph':768}
     for source in sorted(OUT.glob('*.png')):
         mill.import_card(source)

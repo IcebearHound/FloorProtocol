@@ -33,7 +33,7 @@ def type_sheet(filename):
 
 # Photographed enamel is mapped into the actual metal frame, not pasted
 # over a second legend or squeezed into the low-resolution type atlas.
-# Sheets are 1774 x 887. Sample inside the seams even with mip filtering.
+# Six triple strips and two 2×2 sheets. Stay inside seams under mip filtering.
 LEGENDS={}
 for name,names in [('family',('visiting','internal','notice')),
                    ('lobby',('pharmacy','transfer','register')),
@@ -43,9 +43,11 @@ for name,names in [('family',('visiting','internal','notice')),
                    ('stairs',('up','down','exit'))]:
     for row,k in enumerate(names):
         LEGENDS[k]=('signs_'+name,(.0018,(row+.013)/3,.9982,(row+.987)/3))
-for i in range(4):
+for i,key in enumerate((11,13,16,'gym')):
     left,top=(i%2)*.5,(i//2)*.5
-    LEGENDS['bed'+str(i+301)]=('signs_wards',(left+.003,top+.003,left+.497,top+.497))
+    crop=(left+.003,top+.003,left+.497,top+.497)
+    LEGENDS['bay'+str(key)]=('signs_wards',crop)
+    LEGENDS['card'+str(key)]=('signs_staff',crop)
 LEGENDS['switch']=('signs_dial',FULL)
 LEGENDS['hush']=('signs_quiet',FULL)
 

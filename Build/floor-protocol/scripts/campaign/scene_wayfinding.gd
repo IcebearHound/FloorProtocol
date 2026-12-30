@@ -15,7 +15,8 @@ const CAPTIONS={
 	"槐荫里站·北街入口":"metro","↑地铁检修通道":"metro","↑站厅·出口":"stairs","槐荫里站\n应急集合点":"bus",
 	"地下检修间":"tools","备件·工具":"tools","槐荫公寓·住户入口":"apartment","槐荫驿站·收发入口":"parcel",
 	"今日营业\n饮水配送/店内收银":"shop","推门·门卫值守":"door","保安值守·遇险求助":"guard","社区宠物照护/阿岚":"dog",
-	"槐荫社区医院HUAIYINHOSPITAL":"medical","2F医技·保健":"medical","3F住院·护理":"bed","3F住院部":"bed","楼梯STAIRS":"stairs",
+	"槐荫社区医院HUAIYINHOSPITAL":"medical","2F医技·保健":"medical","3F住院·护理":"bed","3F住院部":"bed","3F康复病区":"bed","楼梯STAIRS":"stairs",
+	"11—12床":"bed","13—15床":"bed","16—18床":"bed","康复训练室":"medical",
 	"采血·检验":"medical","201中医科":"medical","203妇幼保健":"medical","中医·理疗":"medical","心电·B超":"medical","妇幼·建档":"medical",
 	"楼梯/STAIRS":"stairs","槐荫公寓\n电梯·楼梯↑":"lift","饮水点/WATER\n请节约用水":"water",
 	"西寝室":"bed","东寝室":"bed","公共餐厅":"meal","接待登记":"register","医务检查":"medical",
@@ -85,7 +86,7 @@ static func letter(label: Label3D):
 	var reserved=side*1.26
 	if width<=0: return
 	if text=="槐荫里站·北街入口": label.pixel_size*=1.32
-	elif text in ["2F医技·保健","3F住院·护理","3F住院部","楼梯STAIRS"]: label.pixel_size*=1.26
+	elif text in ["2F医技·保健","3F住院·护理","3F住院部","3F康复病区","楼梯STAIRS"]: label.pixel_size*=1.26
 	elif kind in ["medical","bed"] and label.get_parent().has_node("Backing"): label.pixel_size*=1.08
 	elif text in ["西寝室","东寝室","公共餐厅","接待登记","医务检查","03/集中配餐"]: label.pixel_size*=1.12
 	elif text in ["←黄线核验区","登车←","登车↑","检修区/07","07/西寝室","07/东寝室","收款窗口"]: label.pixel_size*=.97

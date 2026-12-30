@@ -111,6 +111,21 @@ class Nav:
         doors.extend((x,z,caption) for x,z,q,caption in a.gates)
         if not deck: doors.extend([(-9.45,1.97,'outpatient'),(8.7,1.97,'emergency')])
         def reaches(x,z): return any(l<=20*x<=r and u<=20*z<=v for l,u,r,v in spans)
+        # A printed arrow must describe a walkable trip, even halfway
+        # around a counter. Sample every 5 cm against the same inset as the
+        # visitor capsule. Endpoints remain just outside the door tracks.
+        def check_path(path,label):
+            for (x,z),(u,v) in zip(path,path[1:]):
+                n=ceil(20*max(abs(u-x),abs(v-z)))
+                for j in range(n+1):
+                    assert reaches(x+(u-x)*j/n,z+(v-z)*j/n),(a.name,label,x,z,u,v)
+        for route in a.routes:
+            for path in route['paths']: check_path(path,route['label'])
+        for kind,x,z,q,*_ in a.trims:
+            if kind=='bars': check_path([(x-2.25,z),(x+2.25,z)],kind)
+        for x,z,number,q in a.beds:
+            dx,dz=((-1,0),(0,1),(1,0))[q]
+            assert reaches(x+dx*1.72,z+dz*1.72),('bed foot',number)
         for x,z,name in doors:
             assert reaches(x,z),(deck+1,name,'no clear route',x,z)
             self.visits.append((x,y,z))
@@ -166,8 +181,13 @@ def emit(levels, destination, shared, atlas=None):
         prefix='metadata/'+a.name+'_'
         if a.index:
             # Match each original lintel and label by its old quadrant.
-            gates=['"%d": [Vector3(%s), "%s"]'%((2 if z>0 else 0)+(1 if x>0 else 0),
-                    numbers((x,z,q)),caption) for x,z,q,caption in a.gates]
+            gates=[]
+            for x,z,q,caption in a.gates:
+                slot=(2 if z>0 else 0)+(1 if x>0 else 0)
+                # Bed and therapy labels head the small duty card on the
+                # jamb; diagnostic signs retain a full-width lintel.
+                extra=', Vector3('+numbers(a.rosters[caption])+')' if a.rosters else ''
+                gates.append('"%d": [Vector3(%s), "%s"%s]'%(slot,numbers((x,z,q)),caption,extra))
             assert len({(x>0,z>0) for x,z,q,c in a.gates})==4
             lines.append(prefix+'gates = {'+', '.join(gates)+'}')
         walls=[]
@@ -189,6 +209,8 @@ def emit(levels, destination, shared, atlas=None):
             if key in shared: poses[key].append('Vector4('+numbers((x,y,z,q))+')')
         lines.append(prefix+'instances = {'+',\n'.join('"'+key+'": ['+', '.join(p)+']' for key,p in poses.items())+'}')
     lines.append('metadata/stations = {'+',\n'.join(stations)+'}')
+    assert sorted(n for x,z,n,q in levels[-1].beds)==list(range(11,19))
+    assert any(q==0 for x,z,n,q in levels[-1].beds),'06 needs one unrotated source bed'
     lines.append('metadata/beds = '+packed('PackedVector4Array',sorted(levels[-1].beds,key=lambda p:(p[3]!=0,p[2]))))
     nav=Nav()
     vertices,triangles=nav.surface(levels)

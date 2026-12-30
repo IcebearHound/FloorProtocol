@@ -140,14 +140,20 @@ static func lettering(board: Node3D,deck: int):
 	var point=board.position
 	var caption: String
 	if absf(point.z)>9.:
-		caption=("2F  医技 · 保健" if deck==1 else "3F  住院部") if point.z>0 else "楼梯  STAIRS"
+		caption=("2F  医技 · 保健" if deck==1 else "3F  康复病区") if point.z>0 else "楼梯  STAIRS"
 	else:
 		var gates: Dictionary=SURVEY.get_meta(FLOORS[deck]+"_gates")
 		var row: Array=gates[Architecture.quadrant(point)]
 		var gate: Vector3=row[0]
 		caption=row[1]
 		board.rotation.y=gate.z*PI*.5
-		board.position=Vector3(gate.x,2.32,gate.y)+board.basis.z*.112
+		if deck==2:
+			# The enamel blade reads down the aisle. On the wall the same
+			# number heads the staff card, not a second full-size sign.
+			board.position=row[2]
+			board.scale=Vector3.ONE*.352
+		else:
+			board.position=Vector3(gate.x,2.32,gate.y)+board.basis.z*.112
 	for label in board.get_children():
 		if label is Label3D: label.text=caption
 
@@ -156,8 +162,8 @@ static func place_beds(beds: Array[Node3D]):
 	if beds.size()!=plan.size():
 		push_error("B01 requires the eight original bed frames and their solid children.")
 		return
-	# Pillow is at local +X. Start on the right so the first frame keeps
-	# its authored axes when Observation06 borrows the same two surfaces.
+	# Pillow is at local +X. The survey puts the unturned frame (18) first;
+	# Observation06 borrows the same two surfaces in those original axes.
 	for i in beds.size():
 		var bed=beds[i]
 		var point=plan[i]
@@ -190,10 +196,13 @@ func material(key: String) -> Material:
 		if key=="Art_lineup":
 			skin.set_shader_parameter("late_shift",preload("res://assets/clinic_2013/after_hours.png"))
 			skin.set_shader_parameter("silver_print",true)
-	if key=="Chrome":
+	if key.begins_with("Art_vinyl_"):
+		skin.set_shader_parameter("satin",.652)
+		skin.set_shader_parameter("alloy",0.)
+	elif key=="Chrome":
 		skin.set_shader_parameter("alloy",.61)
 		skin.set_shader_parameter("satin",.334)
-	elif key=="Textile":
+	elif key in ["Textile","Art_coverlet"]:
 		skin.set_shader_parameter("cloth",true)
 		skin.set_shader_parameter("satin",.834)
 	elif key=="Wood":
@@ -201,7 +210,7 @@ func material(key: String) -> Material:
 	elif key=="Cold" or key=="Amber":
 		skin.set_shader_parameter("failing",true)
 	skin.set_shader_parameter("surface",preload("res://assets/fieldwork/old_zinc.png"))
-	if key=="Textile": skin.set_shader_parameter("surface",preload("res://assets/fieldwork/clinic_linen.png"))
+	if key in ["Textile","Art_coverlet"]: skin.set_shader_parameter("surface",preload("res://assets/fieldwork/clinic_linen.png"))
 	if key=="CastStone":
 		skin.set_shader_parameter("surface",preload("res://assets/fieldwork/huaiyin_aggregate.png"))
 		skin.set_shader_parameter("satin",.719)
@@ -239,7 +248,7 @@ func place(parent: Node3D,key: String,poses: Array):
 		item.set_meta(Street.MANAGED,true)
 		item.material_override=material(finish)
 		item.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-		if finish in ["Frost","Lamp","Cold","Amber","Vdu"]: item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if finish in ["Frost","Lamp","Cold","Amber","Vdu"] or finish.begins_with("Art_vinyl_"): item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		item.visibility_range_end=43. if poses.is_empty() else 32.
 		item.visibility_range_end_margin=2.
 		parent.add_child(item)

@@ -150,13 +150,19 @@ func check_street(lighting):
 			await shot("clinic-doors",home.to_local(ward.to_global(Vector3(.07,1.54,2.83))),home.to_local(ward.to_global(Vector3(2.,1.32,.98))))
 			await shot("clinic-threshold",home.to_local(ward.to_global(Vector3(1.09,1.34,11.44))),home.to_local(ward.to_global(Vector3(-.16,.06,9.51))))
 			await shot("clinic-hall",home.to_local(ward.to_global(Vector3(-.05,1.61,9.79))),home.to_local(ward.to_global(Vector3(-.64,1.42,1.47))))
+			await shot("clinic-entry-strips",home.to_local(ward.to_global(Vector3(-.06,1.62,9.98))),home.to_local(ward.to_global(Vector3(-.08,.39,5.982))))
 			await shot("clinic-rise",home.to_local(ward.to_global(Vector3(-.33,1.57,1.61))),home.to_local(ward.to_global(Vector3(-.16,1.47,-3.1))))
 			await shot("clinic-stair-edge",home.to_local(ward.to_global(Vector3(-1.01,3.15,-5.92))),home.to_local(ward.to_global(Vector3(.53,3.75,-3.75))))
 			await shot("clinic-inlay",home.to_local(ward.to_global(Vector3(.17,4.77,2.77))),home.to_local(ward.to_global(Vector3(-.03,4.64,-3.69))))
 			await shot("clinic-second-landing",home.to_local(ward.to_global(Vector3(1.16,4.77,-.81))),home.to_local(ward.to_global(Vector3(.27,4.82,3.54))))
+			await shot("clinic-test-strips",home.to_local(ward.to_global(Vector3(.643,4.77,-1.374))),home.to_local(ward.to_global(Vector3(.15,3.612,1.64))))
 			await shot("clinic-diagnostics",home.to_local(ward.to_global(Vector3(-6.38,4.77,-2.32))),home.to_local(ward.to_global(Vector3(-5.81,4.44,-6.23))))
 			await shot("clinic-station",home.to_local(ward.to_global(Vector3(1.1,7.97,-.92))),home.to_local(ward.to_global(Vector3(-.52,7.85,3.33))))
-			await shot("clinic-ward",home.to_local(ward.to_global(Vector3(-4.32,7.97,4.81))),home.to_local(ward.to_global(Vector3(-9.91,7.67,5.67))))
+			await shot("clinic-bed-strips",home.to_local(ward.to_global(Vector3(.46,7.98,-1.46))),home.to_local(ward.to_global(Vector3(-.16,6.93,2.637))))
+			await shot("clinic-ward-door",home.to_local(ward.to_global(Vector3(-2.66,7.95,2.93))),home.to_local(ward.to_global(Vector3(-5.37,7.61,5.03))))
+			await shot("clinic-ward",home.to_local(ward.to_global(Vector3(-4.32,7.97,5.56))),home.to_local(ward.to_global(Vector3(-9.91,7.67,5.67))))
+			await shot("clinic-foot-tags",home.to_local(ward.to_global(Vector3(6.56,7.95,6.12))),home.to_local(ward.to_global(Vector3(8.68,7.55,3.38))))
+			await shot("clinic-training",home.to_local(ward.to_global(Vector3(-5.535,7.96,-5.35))),home.to_local(ward.to_global(Vector3(-9.97,7.615,-6.04))))
 			await shot("clinic-telephone",home.to_local(ward.to_global(Vector3(-2.12,7.97,1.93))),home.to_local(ward.to_global(Vector3(-4.84,7.76,2.13))))
 			await shot("clinic-roof",home.to_local(ward.to_global(Vector3(-22.,18.,11.7))),home.to_local(ward.to_global(Vector3(-.4,7.6,-2.))))
 			await shot("clinic-distance",home.to_local(ward.to_global(Vector3(-69.,16.9,27.))),home.to_local(ward.to_global(Vector3(0,5.1,0))))
@@ -277,17 +283,27 @@ func check_clinic(ward,cladding: Array):
 			if tile.get_meta("hospital_source_part","")=="Tile_Wall_Window" and tile.get_active_material(1)==shared: matched+=1
 	check(matched==48 and shared in cladding,"all three clinic floors use the same weathered glass")
 	check_ward_walls(ward.get_parent(),sills.multimesh,shared)
-	check_clinic_lamps(ward.get_parent(),upper)
+	check_clinic_fit(ward.get_parent(),upper)
 	check_clinic_routes(ward.get_parent())
 	check_clinic_deck(ward.get_parent(),upper)
 
-func check_clinic_lamps(house: Node3D,upper: Node3D):
+func check_clinic_fit(house: Node3D,upper: Node3D):
 	var fit=preload("res://scripts/campaign/clinic_fit.gd")
 	var decks=[house,upper.get_node("Floor2"),upper.get_node("Floor3")]
+	var sheets=[{"hall":4,"outpatient":2,"wait":2},{"lab":4,"wait":2},{"inpatient":4}]
 	for deck in decks.size():
 		var floor_name=fit.FLOORS[deck]
 		var rows: Array=fit.SURVEY.get_meta(floor_name+"_lights")
 		var fitted=decks[deck].get_node_or_null("Clinic2013")
+		for sheet in sheets[deck]:
+			var finish="vinyl_"+sheet
+			var tape=fitted.get_node_or_null(floor_name+"_Art_"+finish) as MeshInstance3D if fitted else null
+			var coat=tape.material_override as ShaderMaterial if tape else null
+			# Each print occupies a single quad; count all 14 arrows
+			# and the four queue lines, not just the six texture batches.
+			check(coat and coat.get_shader_parameter("plate")==load(fit.ROOT+finish+".png")
+				and tape.mesh.get_surface_count()==1 and tape.mesh.surface_get_array_index_len(0)==6*sheets[deck][sheet]
+				and absf(tape.get_aabb().get_center().y-.005)<.002, floor_name+" directional floor print: "+sheet)
 		var matched=0
 		for i in rows.size():
 			var row=rows[i]
@@ -316,6 +332,23 @@ func check_clinic_routes(house: Node3D):
 		capsule.transform.origin=house.to_global(at+Vector3.UP*.89)
 		check(space.intersect_shape(capsule,1).is_empty(),"a standing visitor fits the real opening "+str(at))
 	check(counts==[12,12,12],"thresholds distributed between outpatient, diagnostics, ward; pass-through windows are not doors")
+	# Query the real foot of each cot, not just the point in the doorway.
+	# The two rear corners serve different purposes: beds only on the east.
+	var numbers=[]
+	var floor_three=house.get_node("HospitalUpper/Floor3")
+	for bed in floor_three.get_children():
+		if bed.get_meta("hospital_prop","")!="bed_hospital": continue
+		var no=int(bed.get_meta("inpatient_number",0))
+		numbers.append(no)
+		var model=bed.find_children("*","MeshInstance3D",true,false)[0]
+		var pose: Transform3D=bed.transform*model.transform
+		var centre: Vector3=(pose*model.get_aabb()).get_center()
+		check((centre.x<0.)==(no<=12) and (centre.z<0.)==(no>=16),"number on the correct side of the desk: "+str(no))
+		var foot=centre-pose.basis.x.normalized()*1.72
+		doors.append(Vector3(foot.x,6.48,foot.z))
+	numbers.sort()
+	check(numbers==range(11,19),"eight distinct beds in the nursing unit")
+	for x in [-6.,-8.96,-11.22]: doors.append(Vector3(x,6.48,-5.829))
 	# A reachable upper floor is not enough: no diagonal link across the
 	# well, no furniture or retained box overhead in either walking lane.
 	for level in 2:
@@ -405,7 +438,10 @@ func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
 	var panels=[]
 	var replaced=0
 	var frames=0
-	var signs=0
+	var landings=0
+	var headers=0
+	var cards={}
+	var expected=["康复训练室","16—18床","11—12床","13—15床"]
 	for i in decks.size():
 		var run=decks[i].get_node("WardWalls")
 		var skin=run.material_override
@@ -426,8 +462,19 @@ func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
 				if not plate or not plate.mesh is BoxMesh: continue
 				var bounds=board.transform*plate.transform*plate.get_aabb()
 				if is_equal_approx(absf(board.position.x),2.088) and is_equal_approx(board.position.z,-3.568):
-					if bounds.position.z> -6.8 and bounds.end.z< -1.5 and bounds.size.z>1.9 and bounds.size.x<.07: signs+=1
-				elif bounds.position.y>=2.14 and bounds.end.y<=2.5: signs+=1
+					if bounds.position.z> -6.8 and bounds.end.z< -1.5 and bounds.size.z>1.9 and bounds.size.x<.07: landings+=1
+				elif i==1:
+					if bounds.position.y>=2.14 and bounds.end.y<=2.5: headers+=1
+				else:
+					# Read down the corridor from the projecting blade. Across
+					# it, the small blue strip must clear the roster and jamb.
+					var centre: Vector3=bounds.get_center()
+					var slot=(2 if centre.z>0. else 0)+(1 if centre.x>0. else 0)
+					for label in board.get_children():
+						if not label is Label3D or label.text!=expected[slot]: continue
+						if (absf(absf(centre.x)-4.991)<.01 and absf(absf(centre.z)-3.917)<.01
+							and bounds.position.y>1.79 and bounds.end.y<1.96 and absf(bounds.size.z-.65)<.01
+							and board.basis.z.x*centre.x<0.): cards[slot]=true
 		var tiles=decks[i].get_children()
 		if i==0: tiles.append_array(house.get_node("HospitalArchitecture").get_children())
 		for tile in tiles:
@@ -436,7 +483,8 @@ func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
 			if source=="Tile_Wall_Window" and tile.visible and tile.mesh.get_surface_count()==2 and tile.get_active_material(1)==glass:
 				if tile.mesh.surface_get_array_index_len(0)==240 and not tile.find_children("*","CollisionShape3D",true,false).is_empty(): frames+=1
 	check(replaced==132 and frames==70,"42 lobby tiles, two piers and 88 upper tiles retired; all 70 glazed openings retain physical support")
-	check(signs==12,"eight room plaques above clear height and four landing signs beside, not covering, the panes")
+	check(landings==4 and headers==4,"four landing signs clear the panes and four clinic plaques clear the doorways")
+	check(cards.size()==4,"bed ranges and therapy name on the four matching ward cards, facing into the aisle")
 	var clear=0
 	for i in sills.instance_count:
 		var pose=sills.get_instance_transform(i)

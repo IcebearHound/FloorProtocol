@@ -3,6 +3,9 @@ native WardWalls run; here we make their reveals, tracks and furniture.
 """
 from fixtures import *
 from stairwell import top_rail
+from recovery import bars, wheel
+from vinyl import lay
+from ward import bed_linen, slider, privacy, cardigan, basin_under_bed
 
 brass='ccac6a'
 
@@ -115,7 +118,7 @@ def doorway(w,k,low,top):
     for s in BOTH: box(M,seam,(0,.008,.052*s),(w-.111,.003,.009))
     # A parked sliding leaf on the room side with a narrow safety light.
     # Keep both door jambs and the full reach of the corridor clear.
-    pocket={'101':1,'102':-1,'103':-1,'104':1,'105':1,'201':1,'202':-1,
+    pocket={'wc':1,'101':1,'102':-1,'103':-1,'104':1,'105':1,'201':1,'202':-1,
             '203':-1,'204':-1,'205':-1,'206':1,'207':-1,'208':1}
     if k in pocket:
         side=pocket[k]
@@ -396,7 +399,7 @@ def queue():
 
 
 def gas(number):
-    with at(scale=(.636 if number==13 else .868 if number else 1,1.,1.)):
+    with at(scale=(.868 if number else 1,1.,1.)):
         headrail(number)
 
 
@@ -447,10 +450,23 @@ def curtain(track,filled,side):
 
 
 def shade():
-    # Half-height louvres in the four en suites.
-    for s in BOTH: box(M,gray,(s*.654,1.433,0),(.041,1.04,.052))
-    for i in range(14):
-        with at((0,.973+i*.067,0),(.411,0,0)): box(M,'b2c7ba',O,(1.328,.074,.027))
+    # A substantial division post between the shared sashes: no daylight
+    # seam across the end of the partition, even from the outside.
+    box(S,'84938c',(0,1.749,.01),(.169,1.086,.098))
+    for s in BOTH: box(M,seam,(s*.082,1.749,-.027),(.013,1.06,.028))
+
+
+def return_panel():
+    # Laminate stall return with stainless shoes; stop short of the
+    # ceiling and keep the whole bottom edge off the wet floor.
+    box(M,'87a69f',(0,1.051,0),(1.074,1.746,.032))
+    for s in BOTH:
+        box(S,zinc,(s*.537,1.047,0),(.026,1.807,.048))
+        box(S,gray,(0,1.053+s*.88,0),(1.079,.025,.048))
+        x=.451*s
+        cylinder(zinc,(x,.087,0),.019,.174,S)
+        cylinder(gray,(x,.013,0),.046,.026,S)
+    box(S,gray,(0,1.939,0),(1.098,.038,.05))
 
 
 def accessible():
@@ -472,7 +488,7 @@ def station():
     for i in range(-8,9): box(M,'96b7a9',(i*.167,.555,.382),(.159,.842,.051))
     box(S,gray,(0,.098,.382),(2.918,.167,.069))
     box(M,teal,(0,.814,.39),(2.986,.334,.065))
-    plate('nurse',(0,.806,.424),1.847,.31)
+    art('signs_counter',(0,.806,.424),1.463,.319,(0.,.181,1.,.835))
     slab(bone,(0,1.026,.242),(2.984,.069,.408),.069)
     slab('c3d4c7',(0,.782,-.178),(2.319,.055,.573),.041)
     with at((.204,.814,-.087),(0,pi+.212,0)):
@@ -541,12 +557,6 @@ def heart_trace():
 
 def bay06():
     sign('bay06',1.144,.282,1.69,'wall')
-
-
-def bedlist(room):
-    with at((0,1.671,0)):
-        frame(.742,.46)
-        plate('ward'+str(room),(0,0,.004),.742,.46)
 
 
 def bend(index):
@@ -653,17 +663,17 @@ def sharps():
         vial(.052+i*.146,.866,.108,cream,.145,.048,blue)
 
 
-def belongings(room):
+def belongings(kind):
     # A pair of worn slippers, soft luggage or fruit. The last bed has
     # no visitor; leave its shoes both pointing towards the exit.
     with at((-.186,.041,.076)):
         for s in BOTH:
-            with at((s*.084,0,.043*s),(0,.26*s if room!=304 else .01,0)):
+            with at((s*.084,0,.043*s),(0,.26*s if kind!='shoes' else .01,0)):
                 slab(deep,(0,-.029,0),(.12,.023,.263),.059)
-                press(M,blue if room!=301 else wine,(0,.008,-.055),(.119,.068,.081),.031,.004)
-    if room==304: return
+                press(M,blue if kind!='fruit' else wine,(0,.008,-.055),(.119,.068,.081),.031,.004)
+    if kind=='shoes': return
     with at((.247,.132,0),(0,.161,0)):
-        if room==301:
+        if kind=='fruit':
             cylinder(mahogany,(0,-.029,0),.207,.204,M,14)
             for i in range(8):
                 ball(M,pick(('bb4430','d6923d','92a650')),(.124*cos(i*.81),.101,.124*sin(i*.81)),.058,8,5)
@@ -677,12 +687,14 @@ def belongings(room):
 
 
 TRIM=dict(call_box=call_box,counter=counter,relay=relay,folder=folder,clipboard=clipboard,fire=fire,plug=plug,belongings=belongings,sharps=sharps,lift=lift,entrance=entrance,skirt=skirt,dispensary=dispensary,queue=queue,gas=gas,
-          chair_number=chair_number,curtain=curtain,shade=shade,accessible=accessible,
-          station=station,staff=staff,lab=lab,heart_trace=heart_trace,bay06=bay06,bedlist=bedlist,
+          chair_number=chair_number,curtain=curtain,shade=shade,accessible=accessible,return_panel=return_panel,
+          station=station,staff=staff,lab=lab,heart_trace=heart_trace,bay06=bay06,bed_linen=bed_linen,slider=slider,
+          bars=bars,wheel=wheel,privacy=privacy,cardigan=cardigan,basin_under_bed=basin_under_bed,
           bend=bend,under=under,head=top_rail,receiving=receiving,play=play,vitals=emergency_monitor)
 
 
 def fit(a):
+    lay(a)
     for key,x,z,q,y in a.modules:
         if key not in SHARED:
             with at((x,y,z),(0,q*Q,0)): MODULES[key]()

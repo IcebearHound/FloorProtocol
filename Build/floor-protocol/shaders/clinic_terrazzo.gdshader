@@ -73,7 +73,7 @@ void fragment() {
 		float x=abs(p.x),z=abs(p.y);
 		float inner=lobby ? 2. : (lab ? 4. : 5.1);
 		float door=lobby ? abs(p.y-1.) : (lab ? abs(p.y+(p.x<0. ? 3.85 : 4.965)) :
-			min(abs(p.y-4.49),abs(p.y+5.56)));
+			abs(z-5.56));
 		float opening=1.-smoothstep(-px.y,px.y,door-(lobby ? .5 : .87));
 		float side_door=lobby ? 1.-smoothstep(-px.x,px.x,abs(x-(p.x<0. ? 9.45 : 8.7))-1.02) : 0.;
 		float outer=min(12.-x,10.-z);

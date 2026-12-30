@@ -80,7 +80,7 @@ void fragment() {
 		if(side) {
 			// Door rebates, not continuous vertical lines through the heads.
 			float u=hall ? abs(p.x-1.) : (labs ? abs(p.x+(at.x<0. ? 3.85 : 4.965)) :
-				min(abs(p.x-4.49),abs(p.x+5.56)));
+				abs(abs(p.x)-5.56));
 			float mask=1.-smoothstep(.08,.11,abs(abs(at.x)-(hall ? 2. : (labs ? 4. : 5.1))));
 			reveal=mask*(1.-smoothstep(.005,.18,abs(u-(hall ? .572 : 1.))))*(1.-smoothstep(2.04,2.27,h));
 		} else if(hall && abs(at.z-1.97)<.08) {
