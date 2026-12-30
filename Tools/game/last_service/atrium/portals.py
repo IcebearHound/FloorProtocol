@@ -152,9 +152,6 @@ def label(g,dwg,direction,cut,frame):
                  ('B3',31):'备用出口',('P',21):'接驳候车'}
         if not other: other=outside.get((dwg.code,g.index),'')
         else: return
-    if other=='值班廊' and dwg.code=='B1': other='员工通道'
-    if other=='交档廊': other='交档大厅'
-    if other=='护理廊': other='隔离病区' if direction<0 else '医护后廊'
     # No opposing "waiting room" plaque on the public side of a counter.
     if other not in NAMES: return
     if g.kind=='gap' and not g.gate and other in ('交档大厅','员工通道','八角观察厅','接驳候车'): return
@@ -305,7 +302,7 @@ def portal(dwg,g):
                 dwg.solid((0,1.2,0),(width,2.4,.14),'blank')
                 return
         if key in dwg.motions: raise ValueError(key)
-        candidates=[n for n in pair if n in NAMES]
+        candidates=[n for n in pair if n and not n.endswith(('廊','通道'))]
         title=g.gate or (candidates[0] if candidates else next(n for n in pair if n))
         if move=='dispatch': title='正门电梯' if dwg.code=='B1' else '七号梯'
         dwg.motions[key]=dict(kind=move,label=title,axis=g.axis,pos=g.pos,rotation=pencil(g.yaw),

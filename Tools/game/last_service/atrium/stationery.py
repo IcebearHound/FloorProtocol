@@ -210,7 +210,7 @@ def bookcase():
         else: folders((0,y+.019,-.088),1.152,0)
 
 
-def clock():
+def clock(running=False):
     rod('Alloy',NEAR,(0,0,0),(0,0,.078),.294,40,True)
     ring('Steel',BRIGHT,(0,0,.083),.27,.013,42,7)
     rod('Powder','f2eddf',(0,0,.076),(0,0,.086),.262,40,True)
@@ -218,6 +218,7 @@ def clock():
         with at(rot=(0,0,-i*tau/60)):
             panel('Alloy',NEAR,(0,.224 if i%5==0 else .238,.087),
                   (.014,.053) if i%5==0 else (.005,.025))
+    if running: return
     # 23:17. The fourth window's second hand is never allowed past 7.
     for i,w,h,z,c in [(56.42,.022,.143,.089,NEAR),(17,.016,.21,.091,NEAR),(7,.005,.241,.093,RUSSET)]:
         with at(rot=(0,0,-i*tau/60)):panel('Oil',c,(0,h*.42,z),(w,h))
@@ -259,7 +260,7 @@ def framed(n):
 
 DIES={'bench':lambda:steel_seats(O,4),'double':lambda:steel_seats(O,2),
       'phone':lambda:phone(O,False),'angle':task_lamp,'folders':lambda:papers(O),
-      'lamp':banker,'tray':holder,'type':lambda:monitor(False),'monitor':monitor,'clock':clock,
+      'lamp':banker,'tray':holder,'type':lambda:monitor(False),'monitor':monitor,'clock':clock,'countdown':lambda:clock(True),
       'blotter':blotter,'binders':cards,'cup':cup,'cart':rack,'stacks':bookcase,
       'locker':lambda:cabinet('coat'),'drawers':lambda:cabinet('drawers')}
 

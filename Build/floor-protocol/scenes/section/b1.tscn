@@ -80,28 +80,29 @@
 [ext_resource type="PackedScene" path="res://assets/last_service/check_gate.glb" id="p76"]
 [ext_resource type="PackedScene" path="res://assets/last_service/check_cutaway.glb" id="p77"]
 [ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_0.glb" id="p78"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_teleprinter.glb" id="p79"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_platen.glb" id="p80"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_tractor.glb" id="p81"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_timeclock.glb" id="p82"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_3.glb" id="p83"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_calendar.glb" id="p84"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_hand.glb" id="p85"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_television.glb" id="p86"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_meal.glb" id="p87"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drinks.glb" id="p88"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cooler.glb" id="p89"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_plain_runner.glb" id="p90"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_deposit.glb" id="p91"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_fire_hinge.glb" id="p92"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_freight_runner.glb" id="p93"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_court_hinge.glb" id="p94"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_office_runner.glb" id="p95"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_office_fold.glb" id="p96"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_plain_hinge.glb" id="p97"]
-[ext_resource type="PackedScene" path="res://assets/last_service/check_leaf.glb" id="p98"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_office_hinge.glb" id="p99"]
-[ext_resource type="PackedScene" path="res://assets/last_service/atrium_plain_fold.glb" id="p100"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_countdown.glb" id="p79"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_teleprinter.glb" id="p80"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_platen.glb" id="p81"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_tractor.glb" id="p82"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_timeclock.glb" id="p83"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_print_3.glb" id="p84"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_calendar.glb" id="p85"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_hand.glb" id="p86"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_television.glb" id="p87"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_meal.glb" id="p88"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_drinks.glb" id="p89"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_cooler.glb" id="p90"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_plain_runner.glb" id="p91"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_deposit.glb" id="p92"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_fire_hinge.glb" id="p93"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_freight_runner.glb" id="p94"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_court_hinge.glb" id="p95"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_office_runner.glb" id="p96"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_office_fold.glb" id="p97"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_plain_hinge.glb" id="p98"]
+[ext_resource type="PackedScene" path="res://assets/last_service/check_leaf.glb" id="p99"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_office_hinge.glb" id="p100"]
+[ext_resource type="PackedScene" path="res://assets/last_service/atrium_plain_fold.glb" id="p101"]
 
 [sub_resource type="BoxShape3D" id="s0"]
 size = Vector3(6.0, 0.241, 2.72)
@@ -934,6 +935,8 @@ metadata/use = "西侧人员梯 · B1–B3"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(6, 277, 712, 128)
 
 [node name="01_F1" type="Marker3D" parent="Index"]
 position = Vector3(9.0, 0, 4.5)
@@ -943,6 +946,8 @@ metadata/use = "西货梯 · 封装物料，分层授权"
 metadata/category = "stairs"
 metadata/skin = "iron"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(730, 549, 712, 125)
 
 [node name="02_F2_井道" type="Marker3D" parent="Index"]
 position = Vector3(75.0, 0, 4.5)
@@ -952,6 +957,8 @@ metadata/use = "隔离专梯 · 本层没有门"
 metadata/category = "blind"
 metadata/skin = "iron"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrWorksway"
+metadata/die = Rect2i(6, 4, 712, 132)
 
 [node name="03_A_主梯" type="Marker3D" parent="Index"]
 position = Vector3(81.0, 0, 4.5)
@@ -961,6 +968,8 @@ metadata/use = "东侧人员梯 · B1–B3"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(730, 140, 712, 129)
 
 [node name="04_卷宗分拣" type="Marker3D" parent="Index"]
 position = Vector3(18.0, 0, 4.5)
@@ -970,6 +979,8 @@ metadata/use = "档案装卸、到件分拣"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(12, 3.38, 9)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 4, 712, 140)
 
 [node name="05_档案后廊" type="Marker3D" parent="Index"]
 position = Vector3(12.0, 0, 10.5)
@@ -979,6 +990,8 @@ metadata/use = "封装交接、借调出入"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(24, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 4, 712, 133)
 
 [node name="06_密集档案库" type="Marker3D" parent="Index"]
 position = Vector3(5.25, 0, 15.75)
@@ -988,6 +1001,8 @@ metadata/use = "手摇密集架分列两侧，中央通道可直通柜后"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(10.5, 3.38, 7.5)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 4, 712, 140)
 
 [node name="07_授权档案室" type="Marker3D" parent="Index"]
 position = Vector3(13.5, 0, 15.75)
@@ -997,6 +1012,8 @@ metadata/use = "旧档封存、专卷留底"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(6.0, 3.38, 7.5)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 152, 712, 137)
 
 [node name="08_调卷室" type="Marker3D" parent="Index"]
 position = Vector3(18.75, 0, 15.75)
@@ -1006,6 +1023,8 @@ metadata/use = "调卷、核准、转运核对"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(4.5, 3.38, 7.5)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 152, 712, 137)
 
 [node name="09_移交" type="Marker3D" parent="Index"]
 position = Vector3(22.5, 0, 15.75)
@@ -1015,6 +1034,8 @@ metadata/use = "装卸内廊、档案移交"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(3, 3.38, 7.5)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(6, 150, 712, 141)
 
 [node name="10_柜后内廊" type="Marker3D" parent="Index"]
 position = Vector3(12.0, 0, 21.0)
@@ -1024,6 +1045,8 @@ metadata/use = "工作人员通道、出库交接"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(24, 3.38, 3.0)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 297, 712, 135)
 
 [node name="11_04_存根" type="Marker3D" parent="Index"]
 position = Vector3(3.0, 0, 24.75)
@@ -1033,6 +1056,8 @@ metadata/use = "退号 · 存根窗，平时落闸"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(6, 3.38, 4.5)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(730, 277, 712, 127)
 
 [node name="12_03_封存" type="Marker3D" parent="Index"]
 position = Vector3(9.0, 0, 24.75)
@@ -1042,6 +1067,8 @@ metadata/use = "出楼封存、交接"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(6, 3.38, 4.5)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(6, 277, 712, 127)
 
 [node name="13_02_复核" type="Marker3D" parent="Index"]
 position = Vector3(15.0, 0, 24.75)
@@ -1051,6 +1078,8 @@ metadata/use = "名单留底、复核与问询"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(6, 3.38, 4.5)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(730, 139, 712, 130)
 
 [node name="14_01_收件" type="Marker3D" parent="Index"]
 position = Vector3(21.0, 0, 24.75)
@@ -1060,6 +1089,8 @@ metadata/use = "收件核对、登记档案"
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(6, 3.38, 4.5)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(6, 139, 712, 130)
 
 [node name="15_交档厅" type="Marker3D" parent="Index"]
 position = Vector3(12.0, 0, 30.0)
@@ -1069,6 +1100,8 @@ metadata/use = "面向四个窗口的退号廊"
 metadata/category = "visit"
 metadata/skin = "court"
 metadata/extent = Vector3(24, 3.38, 6)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(6, 683, 712, 128)
 
 [node name="16_交档廊" type="Marker3D" parent="Index"]
 position = Vector3(27.0, 0, 28.5)
@@ -1078,6 +1111,8 @@ metadata/use = ""
 metadata/category = "visit"
 metadata/skin = "court"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 145, 712, 133)
 
 [node name="17_库区廊" type="Marker3D" parent="Index"]
 position = Vector3(27.0, 0, 10.5)
@@ -1087,6 +1122,8 @@ metadata/use = ""
 metadata/category = "file"
 metadata/skin = "records"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 4, 712, 133)
 
 [node name="18_安保值守室" type="Marker3D" parent="Index"]
 position = Vector3(36.0, 0, 4.5)
@@ -1096,6 +1133,8 @@ metadata/use = "安保台、监控基准、区内广播"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(12, 3.38, 9)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 297, 712, 135)
 
 [node name="19_门禁机房" type="Marker3D" parent="Index"]
 position = Vector3(45.0, 0, 4.5)
@@ -1105,6 +1144,8 @@ metadata/use = "门禁机线、查验直线"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 440, 712, 131)
 
 [node name="20_员工盥洗" type="Marker3D" parent="Index"]
 position = Vector3(51.0, 0, 4.5)
@@ -1114,6 +1155,8 @@ metadata/use = "清洁用品、卫生间"
 metadata/category = "guard"
 metadata/skin = "tile"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrAnnex"
+metadata/die = Rect2i(6, 719, 712, 121)
 
 [node name="21_值守后廊" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 10.5)
@@ -1123,6 +1166,8 @@ metadata/use = ""
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(24, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 145, 712, 133)
 
 [node name="22_身份待核验室" type="Marker3D" parent="Index"]
 position = Vector3(34.25, 0, 15.0)
@@ -1132,6 +1177,8 @@ metadata/use = "隔窗等候、留置门"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(8.5, 3.38, 6)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 440, 712, 131)
 
 [node name="23_收容复核" type="Marker3D" parent="Index"]
 position = Vector3(41.75, 0, 15.0)
@@ -1141,6 +1188,8 @@ metadata/use = "监视玻璃、复核台"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(6.5, 3.38, 6)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 579, 712, 127)
 
 [node name="24_问询室" type="Marker3D" parent="Index"]
 position = Vector3(48.0, 0, 15.0)
@@ -1150,6 +1199,8 @@ metadata/use = "复核问询、独立记录"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(6, 3.38, 6)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 579, 712, 127)
 
 [node name="25_门禁" type="Marker3D" parent="Index"]
 position = Vector3(52.5, 0, 15.0)
@@ -1159,6 +1210,8 @@ metadata/use = "值守后廊人员门禁"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(3, 3.38, 6)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 428, 712, 133)
 
 [node name="26_八角观察厅" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 24.0)
@@ -1168,6 +1221,8 @@ metadata/use = "办事等候、八角玻璃观察岛"
 metadata/category = "visit"
 metadata/skin = "court"
 metadata/extent = Vector3(24, 3.38, 12)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(730, 683, 712, 128)
 
 [node name="27_07_问询登记" type="Marker3D" parent="Index"]
 position = Vector3(33.0, 0, 34.5)
@@ -1177,6 +1232,8 @@ metadata/use = "问询录音、夜班登记、07 窗"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(6, 4, 712, 127)
 
 [node name="28_入闸" type="Marker3D" parent="Index"]
 position = Vector3(38.0, 0, 34.5)
@@ -1186,6 +1243,8 @@ metadata/use = "独立双气动门 · 向北入区"
 metadata/category = "lock"
 metadata/skin = "lock"
 metadata/extent = Vector3(4, 3.38, 9)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(6, 412, 712, 127)
 
 [node name="29_玻璃核验室" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 34.5)
@@ -1195,6 +1254,8 @@ metadata/use = "双侧观察、证件核验、放行按钮"
 metadata/category = "guard"
 metadata/skin = "lock"
 metadata/extent = Vector3(4, 3.38, 9)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(6, 547, 712, 128)
 
 [node name="30_出闸" type="Marker3D" parent="Index"]
 position = Vector3(46.0, 0, 34.5)
@@ -1204,6 +1265,8 @@ metadata/use = "独立双气动门 · 向南离区"
 metadata/category = "lock"
 metadata/skin = "lock"
 metadata/extent = Vector3(4, 3.38, 9)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(730, 412, 712, 127)
 
 [node name="31_原始回执" type="Marker3D" parent="Index"]
 position = Vector3(51.0, 0, 34.5)
@@ -1213,6 +1276,8 @@ metadata/use = "原始回执、寄存交班"
 metadata/category = "guard"
 metadata/skin = "guard"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(730, 4, 712, 127)
 
 [node name="32_卫生间" type="Marker3D" parent="Index"]
 position = Vector3(27.0, 0, 43.5)
@@ -1222,6 +1287,8 @@ metadata/use = "来访者卫生间"
 metadata/category = "visit"
 metadata/skin = "tile"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrAnnex"
+metadata/die = Rect2i(730, 719, 712, 121)
 
 [node name="33_来访前厅" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 43.5)
@@ -1231,6 +1298,8 @@ metadata/use = "正门电梯厅、候号席、夜间入口、竣工图"
 metadata/category = "visit"
 metadata/skin = "court"
 metadata/extent = Vector3(24, 3.38, 9)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(730, 547, 712, 128)
 
 [node name="34_B-07_寄存" type="Marker3D" parent="Index"]
 position = Vector3(57.0, 0, 43.5)
@@ -1240,6 +1309,8 @@ metadata/use = "寄存柜、签收副联"
 metadata/category = "visit"
 metadata/skin = "court"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrDesk"
+metadata/die = Rect2i(6, 819, 712, 126)
 
 [node name="35_员工廊" type="Marker3D" parent="Index"]
 position = Vector3(57.0, 0, 10.5)
@@ -1249,6 +1320,8 @@ metadata/use = ""
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 286, 712, 134)
 
 [node name="36_值班廊" type="Marker3D" parent="Index"]
 position = Vector3(57.0, 0, 28.5)
@@ -1258,6 +1331,8 @@ metadata/use = ""
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 428, 712, 133)
 
 [node name="37_内线机房" type="Marker3D" parent="Index"]
 position = Vector3(63.0, 0, 4.5)
@@ -1267,6 +1342,8 @@ metadata/use = "办公值班内线、录音"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 714, 712, 116)
 
 [node name="38_通信配线" type="Marker3D" parent="Index"]
 position = Vector3(69.0, 0, 4.5)
@@ -1276,6 +1353,8 @@ metadata/use = "行政通信、内线配线"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 838, 712, 110)
 
 [node name="39_内勤走廊" type="Marker3D" parent="Index"]
 position = Vector3(72.0, 0, 10.5)
@@ -1285,6 +1364,8 @@ metadata/use = ""
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(24, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 286, 712, 134)
 
 [node name="40_人事科" type="Marker3D" parent="Index"]
 position = Vector3(65.25, 0, 15.75)
@@ -1294,6 +1375,8 @@ metadata/use = "打字机和工卡、人员信息"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(10.5, 3.38, 7.5)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 714, 712, 116)
 
 [node name="41_旧办公室" type="Marker3D" parent="Index"]
 position = Vector3(78.75, 0, 15.75)
@@ -1303,6 +1386,8 @@ metadata/use = "废弃办公区、旧人事卷"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(10.5, 3.38, 7.5)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(6, 4, 712, 138)
 
 [node name="42_员工休息室" type="Marker3D" parent="Index"]
 position = Vector3(65.25, 0, 23.25)
@@ -1312,6 +1397,8 @@ metadata/use = "休息、夜餐与电视机"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(10.5, 3.38, 7.5)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 838, 712, 110)
 
 [node name="43_茶水间" type="Marker3D" parent="Index"]
 position = Vector3(76.5, 0, 23.25)
@@ -1321,6 +1408,8 @@ metadata/use = "茶水储备"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(6.0, 3.38, 7.5)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(6, 956, 712, 126)
 
 [node name="44_储藏间" type="Marker3D" parent="Index"]
 position = Vector3(81.75, 0, 23.25)
@@ -1330,6 +1419,8 @@ metadata/use = "茶水储备、日杂"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(4.5, 3.38, 7.5)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(730, 4, 712, 138)
 
 [node name="45_员工通道" type="Marker3D" parent="Index"]
 position = Vector3(72.0, 0, 19.5)
@@ -1339,6 +1430,8 @@ metadata/use = ""
 metadata/category = "hall"
 metadata/skin = "office"
 metadata/extent = Vector3(3.0, 3.38, 15)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(6, 818, 712, 125)
 
 [node name="46_更衣前室" type="Marker3D" parent="Index"]
 position = Vector3(72.0, 0, 30.0)
@@ -1348,6 +1441,8 @@ metadata/use = "员工入口、更衣、考勤"
 metadata/category = "staff"
 metadata/skin = "office"
 metadata/extent = Vector3(24, 3.38, 6)
+metadata/legend = "AtrStaff"
+metadata/die = Rect2i(730, 956, 712, 126)
 
 [node name="Fabric" type="Node3D" parent="."]
 
@@ -3233,7 +3328,7 @@ position = Vector3(51.656, 1.996, 47.866)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(0.941, 0.941, 0.941)
 
-[node name="atrium_clock_0457" parent="Details" instance=ExtResource("p23")]
+[node name="closing_bell" parent="Details" instance=ExtResource("p79")]
 position = Vector3(30.173, 2.251, 42.048)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
@@ -3334,11 +3429,11 @@ position = Vector3(61.106, 0.882, 3.077)
 rotation = Vector3(-0.0, 1.7108, 0.0)
 metadata/reach = 15
 
-[node name="check_teleprinter_0481" parent="Details" instance=ExtResource("p79")]
+[node name="check_teleprinter_0481" parent="Details" instance=ExtResource("p80")]
 position = Vector3(65.007, 0.814, 3.611)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="check_platen_0482" parent="Details" instance=ExtResource("p80")]
+[node name="check_platen_0482" parent="Details" instance=ExtResource("p81")]
 position = Vector3(65.16901, 1.132, 3.611)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
@@ -3498,10 +3593,10 @@ metadata/reach = 15
 [node name="check_bureau_0520" parent="Details" instance=ExtResource("p37")]
 position = Vector3(66.895, 0.0, 14.563)
 
-[node name="office_machine" parent="Details" instance=ExtResource("p79")]
+[node name="office_machine" parent="Details" instance=ExtResource("p80")]
 position = Vector3(66.895, 0.881, 14.563)
 
-[node name="office_platen" parent="Details" instance=ExtResource("p80")]
+[node name="office_platen" parent="Details" instance=ExtResource("p81")]
 position = Vector3(66.895, 1.199, 14.401)
 
 [node name="check_seat_0523" parent="Details" instance=ExtResource("p38")]
@@ -3535,7 +3630,7 @@ position = Vector3(63.222, 0.882, 18.078)
 rotation = Vector3(-0.0, -3.00159, 0.0)
 metadata/reach = 15
 
-[node name="check_tractor_0530" parent="Details" instance=ExtResource("p81")]
+[node name="check_tractor_0530" parent="Details" instance=ExtResource("p82")]
 position = Vector3(66.728, 0.803, 18.834)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
@@ -3564,7 +3659,7 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 position = Vector3(64.351, 2.039, 19.337)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="staff_punch" parent="Details" instance=ExtResource("p82")]
+[node name="staff_punch" parent="Details" instance=ExtResource("p83")]
 position = Vector3(66.314, 1.375, 12.198)
 
 [node name="atrium_clock_0538" parent="Details" instance=ExtResource("p23")]
@@ -3698,7 +3793,7 @@ rotation = Vector3(-0.0, 0.429, 0.0)
 position = Vector3(82.512, 0.0, 18.667)
 metadata/reach = 15
 
-[node name="atrium_print_3_0571" parent="Details" instance=ExtResource("p83")]
+[node name="atrium_print_3_0571" parent="Details" instance=ExtResource("p84")]
 position = Vector3(83.867, 2.12, 16.231)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
@@ -3735,10 +3830,10 @@ position = Vector3(62.446, 0.0, 20.252)
 [node name="watch_pad" parent="Details" instance=ExtResource("p63")]
 position = Vector3(62.446, 0.306, 20.371)
 
-[node name="watch_dial" parent="Details" instance=ExtResource("p84")]
+[node name="watch_dial" parent="Details" instance=ExtResource("p85")]
 position = Vector3(62.446, 1.913, 19.731)
 
-[node name="watch_hand" parent="Details" instance=ExtResource("p85")]
+[node name="watch_hand" parent="Details" instance=ExtResource("p86")]
 position = Vector3(62.446, 2.051, 19.893)
 
 [node name="check_settee_0583" parent="Details" instance=ExtResource("p62")]
@@ -3749,11 +3844,11 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 position = Vector3(61.268, 0.306, 23.218)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 
-[node name="watch_tv" parent="Details" instance=ExtResource("p86")]
+[node name="watch_tv" parent="Details" instance=ExtResource("p87")]
 position = Vector3(63.656, 0.921, 26.317)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="check_meal_0586" parent="Details" instance=ExtResource("p87")]
+[node name="check_meal_0586" parent="Details" instance=ExtResource("p88")]
 position = Vector3(63.595, 0.0, 23.282)
 rotation = Vector3(-0.0, 0.054, 0.0)
 
@@ -3769,10 +3864,10 @@ rotation = Vector3(-0.0, 0.325, 0.0)
 position = Vector3(61.193, 0.0, 25.013)
 metadata/reach = 15
 
-[node name="dispenser" parent="Details" instance=ExtResource("p88")]
+[node name="dispenser" parent="Details" instance=ExtResource("p89")]
 position = Vector3(67.002, 0.0, 20.337)
 
-[node name="atrium_cooler_0591" parent="Details" instance=ExtResource("p89")]
+[node name="atrium_cooler_0591" parent="Details" instance=ExtResource("p90")]
 position = Vector3(69.592, 0.0, 20.233)
 
 [node name="tape_1_cassette" parent="Details" instance=ExtResource("p33")]
@@ -3820,7 +3915,7 @@ metadata/reach = 14
 [node name="atrium_basin_0601" parent="Details" instance=ExtResource("p68")]
 position = Vector3(78.188, 0.0, 19.637)
 
-[node name="atrium_cooler_0602" parent="Details" instance=ExtResource("p89")]
+[node name="atrium_cooler_0602" parent="Details" instance=ExtResource("p90")]
 position = Vector3(74.321, 0.0, 20.114)
 
 [node name="atrium_cup_0603" parent="Details" instance=ExtResource("p56")]
@@ -3843,7 +3938,7 @@ position = Vector3(76.579, 0.908, 20.161)
 rotation = Vector3(0.0, -0.31209, 0.0)
 metadata/reach = 15
 
-[node name="check_meal_0607" parent="Details" instance=ExtResource("p87")]
+[node name="check_meal_0607" parent="Details" instance=ExtResource("p88")]
 position = Vector3(76.528, 0.0, 25.331)
 
 [node name="check_seat_0608" parent="Details" instance=ExtResource("p38")]
@@ -4042,7 +4137,7 @@ rotation = Vector3(-0.0, -3.14159, 0.0)
 position = Vector3(78.775, 0.0, 31.422)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="punchclock" parent="Details" instance=ExtResource("p82")]
+[node name="punchclock" parent="Details" instance=ExtResource("p83")]
 position = Vector3(69.308, 1.267, 32.625)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
@@ -4067,11 +4162,11 @@ rotation = Vector3(-0.0, 1.5708, 0.0)
 position = Vector3(61.339, 0.0, 31.858)
 metadata/reach = 15
 
-[node name="atrium_plain_runner_0664" parent="Details" instance=ExtResource("p90")]
+[node name="atrium_plain_runner_0664" parent="Details" instance=ExtResource("p91")]
 position = Vector3(71.488, 0.0, 33.0)
 scale = Vector3(1.024, 1.0, 1.0)
 
-[node name="atrium_plain_runner_0665" parent="Details" instance=ExtResource("p90")]
+[node name="atrium_plain_runner_0665" parent="Details" instance=ExtResource("p91")]
 position = Vector3(72.512, 0.0, 33.0)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 scale = Vector3(1.024, 1.0, 1.0)
@@ -4096,36 +4191,36 @@ position = Vector3(54.536, 3.38, 45.66)
 rotation = Vector3(-0.0, 1.5708, 0.0)
 metadata/reach = 14
 
-[node name="atrium_deposit_0670" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0670" parent="Details" instance=ExtResource("p92")]
 position = Vector3(55.288, 0.0, 39.633)
 
-[node name="atrium_deposit_0671" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0671" parent="Details" instance=ExtResource("p92")]
 position = Vector3(56.796, 0.0, 39.633)
 
-[node name="atrium_deposit_0672" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0672" parent="Details" instance=ExtResource("p92")]
 position = Vector3(58.304, 0.0, 39.633)
 
-[node name="atrium_deposit_0673" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0673" parent="Details" instance=ExtResource("p92")]
 position = Vector3(59.438, 0.0, 42.275)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_deposit_0674" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0674" parent="Details" instance=ExtResource("p92")]
 position = Vector3(59.438, 0.0, 43.783)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_deposit_0675" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0675" parent="Details" instance=ExtResource("p92")]
 position = Vector3(59.438, 0.0, 45.291)
 rotation = Vector3(-0.0, -1.5708, 0.0)
 
-[node name="atrium_deposit_0676" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0676" parent="Details" instance=ExtResource("p92")]
 position = Vector3(58.226, 0.0, 47.444)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_deposit_0677" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0677" parent="Details" instance=ExtResource("p92")]
 position = Vector3(56.718, 0.0, 47.444)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
-[node name="atrium_deposit_0678" parent="Details" instance=ExtResource("p91")]
+[node name="atrium_deposit_0678" parent="Details" instance=ExtResource("p92")]
 position = Vector3(55.21, 0.0, 47.444)
 rotation = Vector3(-0.0, -3.14159, 0.0)
 
@@ -8406,7 +8501,7 @@ metadata/airlock = false
 position = Vector3(0.3995, 1.195, 0)
 shape = SubResource("s211")
 
-[node name="Panel" parent="Doors/door_b1_00/Leaf_0" instance=ExtResource("p92")]
+[node name="Panel" parent="Doors/door_b1_00/Leaf_0" instance=ExtResource("p93")]
 position = Vector3(0.3995, 0.0, 0.0)
 scale = Vector3(0.799, 1.0, 1.0)
 
@@ -8422,7 +8517,7 @@ metadata/airlock = false
 position = Vector3(-0.3995, 1.195, 0)
 shape = SubResource("s211")
 
-[node name="Panel" parent="Doors/door_b1_00/Leaf_1" instance=ExtResource("p92")]
+[node name="Panel" parent="Doors/door_b1_00/Leaf_1" instance=ExtResource("p93")]
 position = Vector3(-0.3995, 0.0, 0.0)
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.799, 1.0, 1.0)
@@ -8459,7 +8554,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s213")
 
-[node name="Panel" parent="Doors/door_b1_01/Leaf_0" instance=ExtResource("p93")]
+[node name="Panel" parent="Doors/door_b1_01/Leaf_0" instance=ExtResource("p94")]
 scale = Vector3(0.934, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b1_01"]
@@ -8474,7 +8569,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s213")
 
-[node name="Panel" parent="Doors/door_b1_01/Leaf_1" instance=ExtResource("p93")]
+[node name="Panel" parent="Doors/door_b1_01/Leaf_1" instance=ExtResource("p94")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.934, 1.0, 1.0)
 
@@ -8510,7 +8605,7 @@ metadata/airlock = false
 position = Vector3(0.452, 1.195, 0)
 shape = SubResource("s215")
 
-[node name="Panel" parent="Doors/door_b1_03/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_03/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.452, 0.0, 0.0)
 scale = Vector3(0.904, 1.0, 1.0)
 
@@ -8526,7 +8621,7 @@ metadata/airlock = false
 position = Vector3(-0.452, 1.195, 0)
 shape = SubResource("s215")
 
-[node name="Panel" parent="Doors/door_b1_03/Leaf_1" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_03/Leaf_1" instance=ExtResource("p95")]
 position = Vector3(-0.452, 0.0, 0.0)
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.904, 1.0, 1.0)
@@ -8563,7 +8658,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s217")
 
-[node name="Panel" parent="Doors/door_dense_back/Leaf_0" instance=ExtResource("p95")]
+[node name="Panel" parent="Doors/door_dense_back/Leaf_0" instance=ExtResource("p96")]
 scale = Vector3(0.864, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_dense_back"]
@@ -8578,7 +8673,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s217")
 
-[node name="Panel" parent="Doors/door_dense_back/Leaf_1" instance=ExtResource("p95")]
+[node name="Panel" parent="Doors/door_dense_back/Leaf_1" instance=ExtResource("p96")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.864, 1.0, 1.0)
 
@@ -8614,7 +8709,7 @@ metadata/airlock = false
 position = Vector3(0.619, 1.195, 0)
 shape = SubResource("s219")
 
-[node name="Panel" parent="Doors/door_archive_back/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_archive_back/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.619, 0.0, 0.0)
 scale = Vector3(1.238, 1.0, 1.0)
 
@@ -8650,7 +8745,7 @@ metadata/airlock = false
 position = Vector3(0.664, 1.195, 0)
 shape = SubResource("s221")
 
-[node name="Panel" parent="Doors/door_b1_06/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_06/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.664, 0.0, 0.0)
 scale = Vector3(1.328, 1.0, 1.0)
 
@@ -8687,7 +8782,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s223")
 
-[node name="Panel" parent="Doors/door_b1_07/Leaf_0" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_07/Leaf_0" instance=ExtResource("p97")]
 scale = Vector3(0.587, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b1_07"]
@@ -8703,7 +8798,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s223")
 
-[node name="Panel" parent="Doors/door_b1_07/Leaf_1" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_07/Leaf_1" instance=ExtResource("p97")]
 scale = Vector3(0.587, 1.0, 1.0)
 
 [node name="Leaf_2" type="StaticBody3D" parent="Doors/door_b1_07"]
@@ -8719,7 +8814,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s223")
 
-[node name="Panel" parent="Doors/door_b1_07/Leaf_2" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_07/Leaf_2" instance=ExtResource("p97")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.587, 1.0, 1.0)
 
@@ -8736,7 +8831,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s223")
 
-[node name="Panel" parent="Doors/door_b1_07/Leaf_3" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_07/Leaf_3" instance=ExtResource("p97")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.587, 1.0, 1.0)
 
@@ -8772,7 +8867,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s225")
 
-[node name="Panel" parent="Doors/door_dense/Leaf_0" instance=ExtResource("p95")]
+[node name="Panel" parent="Doors/door_dense/Leaf_0" instance=ExtResource("p96")]
 scale = Vector3(0.834, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_dense"]
@@ -8787,7 +8882,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s225")
 
-[node name="Panel" parent="Doors/door_dense/Leaf_1" instance=ExtResource("p95")]
+[node name="Panel" parent="Doors/door_dense/Leaf_1" instance=ExtResource("p96")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.834, 1.0, 1.0)
 
@@ -8823,7 +8918,7 @@ metadata/airlock = false
 position = Vector3(0.624, 1.195, 0)
 shape = SubResource("s227")
 
-[node name="Panel" parent="Doors/door_archive/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_archive/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.624, 0.0, 0.0)
 scale = Vector3(1.248, 1.0, 1.0)
 
@@ -8859,7 +8954,7 @@ metadata/airlock = false
 position = Vector3(0.599, 1.195, 0)
 shape = SubResource("s229")
 
-[node name="Panel" parent="Doors/door_archive_service/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_archive_service/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.599, 0.0, 0.0)
 scale = Vector3(1.198, 1.0, 1.0)
 
@@ -8880,7 +8975,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [10, 11]
 metadata/clear_width = 1.058
-metadata/title = "柜后内廊"
+metadata/title = "04 存根"
 metadata/schedule = 12
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b1_12"]
@@ -8895,7 +8990,7 @@ metadata/airlock = false
 position = Vector3(0.529, 1.195, 0)
 shape = SubResource("s231")
 
-[node name="Panel" parent="Doors/door_b1_12/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_12/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.529, 0.0, 0.0)
 scale = Vector3(1.058, 1.0, 1.0)
 
@@ -8905,7 +9000,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b1_12"
-metadata/caption = "柜后内廊"
+metadata/caption = "04 存根"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b1_12/Interaction"]
 shape = SubResource("s232")
@@ -8916,7 +9011,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [10, 12]
 metadata/clear_width = 1.058
-metadata/title = "柜后内廊"
+metadata/title = "03 封存"
 metadata/schedule = 13
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b1_13"]
@@ -8931,7 +9026,7 @@ metadata/airlock = false
 position = Vector3(0.529, 1.195, 0)
 shape = SubResource("s231")
 
-[node name="Panel" parent="Doors/door_b1_13/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_13/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.529, 0.0, 0.0)
 scale = Vector3(1.058, 1.0, 1.0)
 
@@ -8941,7 +9036,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b1_13"
-metadata/caption = "柜后内廊"
+metadata/caption = "03 封存"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b1_13/Interaction"]
 shape = SubResource("s232")
@@ -8952,7 +9047,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [10, 13]
 metadata/clear_width = 1.058
-metadata/title = "柜后内廊"
+metadata/title = "02 复核"
 metadata/schedule = 14
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b1_14"]
@@ -8967,7 +9062,7 @@ metadata/airlock = false
 position = Vector3(0.529, 1.195, 0)
 shape = SubResource("s231")
 
-[node name="Panel" parent="Doors/door_b1_14/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_14/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.529, 0.0, 0.0)
 scale = Vector3(1.058, 1.0, 1.0)
 
@@ -8977,7 +9072,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b1_14"
-metadata/caption = "柜后内廊"
+metadata/caption = "02 复核"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b1_14/Interaction"]
 shape = SubResource("s232")
@@ -8988,7 +9083,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [10, 14]
 metadata/clear_width = 1.058
-metadata/title = "柜后内廊"
+metadata/title = "01 收件"
 metadata/schedule = 15
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b1_15"]
@@ -9003,7 +9098,7 @@ metadata/airlock = false
 position = Vector3(0.529, 1.195, 0)
 shape = SubResource("s231")
 
-[node name="Panel" parent="Doors/door_b1_15/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_15/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.529, 0.0, 0.0)
 scale = Vector3(1.058, 1.0, 1.0)
 
@@ -9013,7 +9108,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b1_15"
-metadata/caption = "柜后内廊"
+metadata/caption = "01 收件"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b1_15/Interaction"]
 shape = SubResource("s232")
@@ -9040,7 +9135,7 @@ metadata/airlock = false
 position = Vector3(0.612, 1.195, 0)
 shape = SubResource("s233")
 
-[node name="Panel" parent="Doors/door_b1_18/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_18/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.612, 0.0, 0.0)
 scale = Vector3(1.224, 1.0, 1.0)
 
@@ -9056,7 +9151,7 @@ metadata/airlock = false
 position = Vector3(-0.612, 1.195, 0)
 shape = SubResource("s233")
 
-[node name="Panel" parent="Doors/door_b1_18/Leaf_1" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_18/Leaf_1" instance=ExtResource("p95")]
 position = Vector3(-0.612, 0.0, 0.0)
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(1.224, 1.0, 1.0)
@@ -9093,7 +9188,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_security/Leaf_0" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_security/Leaf_0" instance=ExtResource("p98")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9129,7 +9224,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_b1_21/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_21/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9165,7 +9260,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_b1_22/Leaf_0" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_b1_22/Leaf_0" instance=ExtResource("p98")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9202,7 +9297,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_security_back/Leaf_0" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_security_back/Leaf_0" instance=ExtResource("p97")]
 scale = Vector3(0.467, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_security_back"]
@@ -9218,7 +9313,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_security_back/Leaf_1" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_security_back/Leaf_1" instance=ExtResource("p97")]
 scale = Vector3(0.467, 1.0, 1.0)
 
 [node name="Leaf_2" type="StaticBody3D" parent="Doors/door_security_back"]
@@ -9234,7 +9329,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_security_back/Leaf_2" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_security_back/Leaf_2" instance=ExtResource("p97")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.467, 1.0, 1.0)
 
@@ -9251,7 +9346,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_security_back/Leaf_3" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_security_back/Leaf_3" instance=ExtResource("p97")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.467, 1.0, 1.0)
 
@@ -9288,7 +9383,7 @@ metadata/fold = -1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_b1_24/Leaf_0" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_24/Leaf_0" instance=ExtResource("p97")]
 scale = Vector3(0.467, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b1_24"]
@@ -9304,7 +9399,7 @@ metadata/fold = -1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_b1_24/Leaf_1" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_24/Leaf_1" instance=ExtResource("p97")]
 scale = Vector3(0.467, 1.0, 1.0)
 
 [node name="Leaf_2" type="StaticBody3D" parent="Doors/door_b1_24"]
@@ -9320,7 +9415,7 @@ metadata/fold = -1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_b1_24/Leaf_2" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_24/Leaf_2" instance=ExtResource("p97")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.467, 1.0, 1.0)
 
@@ -9337,7 +9432,7 @@ metadata/fold = -1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s237")
 
-[node name="Panel" parent="Doors/door_b1_24/Leaf_3" instance=ExtResource("p96")]
+[node name="Panel" parent="Doors/door_b1_24/Leaf_3" instance=ExtResource("p97")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.467, 1.0, 1.0)
 
@@ -9373,7 +9468,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_b1_25/Leaf_0" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_b1_25/Leaf_0" instance=ExtResource("p98")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9409,7 +9504,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_b1_26/Leaf_0" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_b1_26/Leaf_0" instance=ExtResource("p98")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9445,7 +9540,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_b1_27/Leaf_0" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_b1_27/Leaf_0" instance=ExtResource("p98")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9481,7 +9576,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s238")
 
-[node name="Panel" parent="Doors/door_holding/Leaf_0" instance=ExtResource("p90")]
+[node name="Panel" parent="Doors/door_holding/Leaf_0" instance=ExtResource("p91")]
 scale = Vector3(0.664, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_holding"]
@@ -9496,7 +9591,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s238")
 
-[node name="Panel" parent="Doors/door_holding/Leaf_1" instance=ExtResource("p90")]
+[node name="Panel" parent="Doors/door_holding/Leaf_1" instance=ExtResource("p91")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.664, 1.0, 1.0)
 
@@ -9532,7 +9627,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s239")
 
-[node name="Panel" parent="Doors/door_b1_29/Leaf_0" instance=ExtResource("p90")]
+[node name="Panel" parent="Doors/door_b1_29/Leaf_0" instance=ExtResource("p91")]
 scale = Vector3(0.669, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b1_29"]
@@ -9547,7 +9642,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s239")
 
-[node name="Panel" parent="Doors/door_b1_29/Leaf_1" instance=ExtResource("p90")]
+[node name="Panel" parent="Doors/door_b1_29/Leaf_1" instance=ExtResource("p91")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.669, 1.0, 1.0)
 
@@ -9583,7 +9678,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_reception_back/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_reception_back/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9619,7 +9714,7 @@ metadata/airlock = false
 position = Vector3(0.614, 1.195, 0)
 shape = SubResource("s241")
 
-[node name="Panel" parent="Doors/door_b1_31/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_31/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.614, 0.0, 0.0)
 scale = Vector3(1.228, 1.0, 1.0)
 
@@ -9655,7 +9750,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_b1_32/Leaf_0" instance=ExtResource("p94")]
+[node name="Panel" parent="Doors/door_b1_32/Leaf_0" instance=ExtResource("p95")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -9691,7 +9786,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_reception/Leaf_0" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_reception/Leaf_0" instance=ExtResource("p99")]
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_reception"]
 position = Vector3(0.525, 1.29, 0.0)
@@ -9705,7 +9800,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_reception/Leaf_1" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_reception/Leaf_1" instance=ExtResource("p99")]
 
 [node name="Interaction" type="Area3D" parent="Doors/door_reception"]
 position = Vector3(0, 1.217, 0)
@@ -9739,7 +9834,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_entry_side/Leaf_0" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_entry_side/Leaf_0" instance=ExtResource("p99")]
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_entry_side"]
 position = Vector3(0.525, 1.29, 0.0)
@@ -9753,7 +9848,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_entry_side/Leaf_1" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_entry_side/Leaf_1" instance=ExtResource("p99")]
 
 [node name="Interaction" type="Area3D" parent="Doors/door_entry_side"]
 position = Vector3(0, 1.217, 0)
@@ -9788,7 +9883,7 @@ metadata/airlock = false
 position = Vector3(0.612, 1.195, 0)
 shape = SubResource("s233")
 
-[node name="Panel" parent="Doors/door_b1_42/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_b1_42/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.612, 0.0, 0.0)
 scale = Vector3(1.224, 1.0, 1.0)
 
@@ -9804,7 +9899,7 @@ metadata/airlock = false
 position = Vector3(-0.612, 1.195, 0)
 shape = SubResource("s233")
 
-[node name="Panel" parent="Doors/door_b1_42/Leaf_1" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_b1_42/Leaf_1" instance=ExtResource("p100")]
 position = Vector3(-0.612, 0.0, 0.0)
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(1.224, 1.0, 1.0)
@@ -9841,7 +9936,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_screening/Leaf_0" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_screening/Leaf_0" instance=ExtResource("p99")]
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_screening"]
 position = Vector3(0.525, 1.29, 0.0)
@@ -9855,7 +9950,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_screening/Leaf_1" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_screening/Leaf_1" instance=ExtResource("p99")]
 
 [node name="Interaction" type="Area3D" parent="Doors/door_screening"]
 position = Vector3(0, 1.217, 0)
@@ -9889,7 +9984,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_entry/Leaf_0" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_entry/Leaf_0" instance=ExtResource("p99")]
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_entry"]
 position = Vector3(0.525, 1.29, 0.0)
@@ -9903,7 +9998,7 @@ metadata/airlock = true
 position = Vector3(0.0, -0.01, 0)
 shape = SubResource("s243")
 
-[node name="Panel" parent="Doors/door_entry/Leaf_1" instance=ExtResource("p98")]
+[node name="Panel" parent="Doors/door_entry/Leaf_1" instance=ExtResource("p99")]
 
 [node name="Interaction" type="Area3D" parent="Doors/door_entry"]
 position = Vector3(0, 1.217, 0)
@@ -9938,7 +10033,7 @@ metadata/airlock = false
 position = Vector3(0.559, 1.195, 0)
 shape = SubResource("s245")
 
-[node name="Panel" parent="Doors/door_b1_37/Leaf_0" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_b1_37/Leaf_0" instance=ExtResource("p98")]
 position = Vector3(0.559, 0.0, 0.0)
 scale = Vector3(1.118, 1.0, 1.0)
 
@@ -9974,7 +10069,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s247")
 
-[node name="Panel" parent="Doors/door_b1_39/Leaf_0" instance=ExtResource("p93")]
+[node name="Panel" parent="Doors/door_b1_39/Leaf_0" instance=ExtResource("p94")]
 scale = Vector3(1.634, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b1_39"]
@@ -9989,7 +10084,7 @@ metadata/airlock = false
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s247")
 
-[node name="Panel" parent="Doors/door_b1_39/Leaf_1" instance=ExtResource("p93")]
+[node name="Panel" parent="Doors/door_b1_39/Leaf_1" instance=ExtResource("p94")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(1.634, 1.0, 1.0)
 
@@ -10025,7 +10120,7 @@ metadata/airlock = false
 position = Vector3(0.422, 1.195, 0)
 shape = SubResource("s249")
 
-[node name="Panel" parent="Doors/door_b1_02/Leaf_0" instance=ExtResource("p92")]
+[node name="Panel" parent="Doors/door_b1_02/Leaf_0" instance=ExtResource("p93")]
 position = Vector3(0.422, 0.0, 0.0)
 scale = Vector3(0.844, 1.0, 1.0)
 
@@ -10041,7 +10136,7 @@ metadata/airlock = false
 position = Vector3(-0.422, 1.195, 0)
 shape = SubResource("s249")
 
-[node name="Panel" parent="Doors/door_b1_02/Leaf_1" instance=ExtResource("p92")]
+[node name="Panel" parent="Doors/door_b1_02/Leaf_1" instance=ExtResource("p93")]
 position = Vector3(-0.422, 0.0, 0.0)
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.844, 1.0, 1.0)
@@ -10078,7 +10173,7 @@ metadata/airlock = false
 position = Vector3(0.649, 1.195, 0)
 shape = SubResource("s251")
 
-[node name="Panel" parent="Doors/door_b1_44/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_b1_44/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.649, 0.0, 0.0)
 scale = Vector3(1.298, 1.0, 1.0)
 
@@ -10114,7 +10209,7 @@ metadata/airlock = false
 position = Vector3(0.619, 1.195, 0)
 shape = SubResource("s219")
 
-[node name="Panel" parent="Doors/door_b1_45/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_b1_45/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.619, 0.0, 0.0)
 scale = Vector3(1.238, 1.0, 1.0)
 
@@ -10150,7 +10245,7 @@ metadata/airlock = false
 position = Vector3(0.649, 1.195, 0)
 shape = SubResource("s251")
 
-[node name="Panel" parent="Doors/door_office/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_office/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.649, 0.0, 0.0)
 scale = Vector3(1.298, 1.0, 1.0)
 
@@ -10187,7 +10282,7 @@ metadata/airlock = false
 position = Vector3(0.604, 1.195, 0)
 shape = SubResource("s253")
 
-[node name="Panel" parent="Doors/door_office_east/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_office_east/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.604, 0.0, 0.0)
 scale = Vector3(1.208, 1.0, 1.0)
 
@@ -10224,7 +10319,7 @@ metadata/airlock = false
 position = Vector3(0.644, 1.195, 0)
 shape = SubResource("s235")
 
-[node name="Panel" parent="Doors/door_lounge/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_lounge/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.644, 0.0, 0.0)
 scale = Vector3(1.288, 1.0, 1.0)
 
@@ -10246,7 +10341,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [45, 41]
 metadata/clear_width = 1.188
-metadata/title = "员工通道"
+metadata/title = "旧办公室"
 metadata/schedule = 51
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_office_north"]
@@ -10261,7 +10356,7 @@ metadata/airlock = false
 position = Vector3(0.594, 1.195, 0)
 shape = SubResource("s255")
 
-[node name="Panel" parent="Doors/door_office_north/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_office_north/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.594, 0.0, 0.0)
 scale = Vector3(1.188, 1.0, 1.0)
 
@@ -10271,7 +10366,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_office_north"
-metadata/caption = "员工通道"
+metadata/caption = "旧办公室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_office_north/Interaction"]
 shape = SubResource("s256")
@@ -10283,7 +10378,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [45, 43]
 metadata/clear_width = 1.198
-metadata/title = "员工通道"
+metadata/title = "茶水间"
 metadata/schedule = 52
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b1_52"]
@@ -10298,7 +10393,7 @@ metadata/airlock = false
 position = Vector3(0.599, 1.195, 0)
 shape = SubResource("s229")
 
-[node name="Panel" parent="Doors/door_b1_52/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_b1_52/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.599, 0.0, 0.0)
 scale = Vector3(1.198, 1.0, 1.0)
 
@@ -10308,7 +10403,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b1_52"
-metadata/caption = "员工通道"
+metadata/caption = "茶水间"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b1_52/Interaction"]
 shape = SubResource("s230")
@@ -10335,7 +10430,7 @@ metadata/airlock = false
 position = Vector3(0.559, 1.195, 0)
 shape = SubResource("s245")
 
-[node name="Panel" parent="Doors/door_b1_53/Leaf_0" instance=ExtResource("p99")]
+[node name="Panel" parent="Doors/door_b1_53/Leaf_0" instance=ExtResource("p100")]
 position = Vector3(0.559, 0.0, 0.0)
 scale = Vector3(1.118, 1.0, 1.0)
 
@@ -10372,7 +10467,7 @@ metadata/airlock = false
 position = Vector3(0.612, 1.195, 0)
 shape = SubResource("s233")
 
-[node name="Panel" parent="Doors/door_b1_43/Leaf_0" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_b1_43/Leaf_0" instance=ExtResource("p98")]
 position = Vector3(0.612, 0.0, 0.0)
 scale = Vector3(1.224, 1.0, 1.0)
 
@@ -10388,7 +10483,7 @@ metadata/airlock = false
 position = Vector3(-0.612, 1.195, 0)
 shape = SubResource("s233")
 
-[node name="Panel" parent="Doors/door_b1_43/Leaf_1" instance=ExtResource("p97")]
+[node name="Panel" parent="Doors/door_b1_43/Leaf_1" instance=ExtResource("p98")]
 position = Vector3(-0.612, 0.0, 0.0)
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(1.224, 1.0, 1.0)
@@ -10426,7 +10521,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s257")
 
-[node name="Panel" parent="Doors/door_b1_48/Leaf_0" instance=ExtResource("p100")]
+[node name="Panel" parent="Doors/door_b1_48/Leaf_0" instance=ExtResource("p101")]
 scale = Vector3(0.3795, 1.0, 1.0)
 
 [node name="Leaf_1" type="StaticBody3D" parent="Doors/door_b1_48"]
@@ -10442,7 +10537,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s257")
 
-[node name="Panel" parent="Doors/door_b1_48/Leaf_1" instance=ExtResource("p100")]
+[node name="Panel" parent="Doors/door_b1_48/Leaf_1" instance=ExtResource("p101")]
 scale = Vector3(0.3795, 1.0, 1.0)
 
 [node name="Leaf_2" type="StaticBody3D" parent="Doors/door_b1_48"]
@@ -10458,7 +10553,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s257")
 
-[node name="Panel" parent="Doors/door_b1_48/Leaf_2" instance=ExtResource("p100")]
+[node name="Panel" parent="Doors/door_b1_48/Leaf_2" instance=ExtResource("p101")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.3795, 1.0, 1.0)
 
@@ -10475,7 +10570,7 @@ metadata/fold = 1
 position = Vector3(0.0, 1.195, 0)
 shape = SubResource("s257")
 
-[node name="Panel" parent="Doors/door_b1_48/Leaf_3" instance=ExtResource("p100")]
+[node name="Panel" parent="Doors/door_b1_48/Leaf_3" instance=ExtResource("p101")]
 rotation = Vector3(0, 3.14159, 0)
 scale = Vector3(0.3795, 1.0, 1.0)
 
@@ -10836,6 +10931,23 @@ position = Vector3(3.0, 0.0, 0.0)
 metadata/first = 1
 metadata/last = 3
 
+[node name="pilot_B1_00" type="Marker3D" parent="Mounts"]
+position = Vector3(42.0, 2.991, 39.307)
+
+[node name="pilot_B1_01" type="Marker3D" parent="Mounts"]
+position = Vector3(30.158, 2.059, 25.071)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="pilot_B1_02" type="Marker3D" parent="Mounts"]
+position = Vector3(15.624, 2.059, 9.143)
+
+[node name="pilot_B1_03" type="Marker3D" parent="Mounts"]
+position = Vector3(55.681, 2.059, 11.84)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="pilot_B1_04" type="Marker3D" parent="Mounts"]
+position = Vector3(75.333, 2.059, 9.142)
+
 [node name="hall_1" type="Marker3D" parent="Mounts"]
 position = Vector3(10.22, 1.547, 9.317)
 
@@ -10917,6 +11029,9 @@ rotation = Vector3(0, -3.14159, 0)
 [node name="registration" type="Marker3D" parent="Mounts"]
 position = Vector3(33.0, 1.099, 38.924)
 
+[node name="bell_pin" type="Marker3D" parent="Mounts"]
+position = Vector3(33.736, 1.026, 39.219)
+
 [node name="supply_0" type="Marker3D" parent="Mounts"]
 position = Vector3(30.75, 0.673, 36.472)
 rotation = Vector3(0, 1.5708, 0)
@@ -10931,9 +11046,17 @@ rotation = Vector3(0, -3.14159, 0)
 [node name="deposit_slip" type="Marker3D" parent="Mounts"]
 position = Vector3(51.09, 1.12, 39.143)
 
+[node name="map_B1_0" type="Marker3D" parent="Mounts"]
+position = Vector3(30.209, 1.682, 46.366)
+rotation = Vector3(0, 1.5708, 0)
+
 [node name="asbuilt" type="Marker3D" parent="Mounts"]
 position = Vector3(47.783, 1.559, 47.734)
 rotation = Vector3(0, 3.14159, 0)
+
+[node name="roster" type="Marker3D" parent="Mounts"]
+position = Vector3(30.129, 1.82, 40.891)
+rotation = Vector3(0, 1.5708, 0)
 
 [node name="arrival" type="Marker3D" parent="Mounts"]
 position = Vector3(42.0, 0.0, 45.928)
@@ -10952,6 +11075,10 @@ rotation = Vector3(0, 3.14159, 0)
 position = Vector3(81.0, 0.0, 0.0)
 metadata/first = 1
 metadata/last = 3
+
+[node name="map_B1_1" type="Marker3D" parent="Mounts"]
+position = Vector3(81.01, 1.682, 11.795)
+rotation = Vector3(0, -3.14159, 0)
 
 [node name="personnel" type="Marker3D" parent="Mounts"]
 position = Vector3(66.895, 0.0, 14.563)
@@ -12368,6 +12495,18 @@ distance_fade_length = 5
 metadata/circuit = "tube"
 
 [node name="work_115" type="OmniLight3D" parent="Circuit"]
+position = Vector3(30.704, 2.239, 46.366)
+light_color = Color(1.0, 0.93725, 0.79216, 1)
+light_energy = 0.326
+omni_range = 1.86
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="work_116" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.738, 39.948)
 light_color = Color(1.0, 0.87059, 0.61176, 1)
 light_energy = 0.922
@@ -12379,7 +12518,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="lock_116" type="OmniLight3D" parent="Circuit"]
+[node name="lock_117" type="OmniLight3D" parent="Circuit"]
 position = Vector3(38.0, 2.473, 39.876)
 light_color = Color(1.0, 0.95686, 0.8549, 1)
 light_energy = 0.86
@@ -12391,7 +12530,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "lock"
 
-[node name="lock_117" type="OmniLight3D" parent="Circuit"]
+[node name="lock_118" type="OmniLight3D" parent="Circuit"]
 position = Vector3(46.0, 2.473, 39.876)
 light_color = Color(1.0, 0.95686, 0.8549, 1)
 light_energy = 0.86
@@ -12403,7 +12542,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "lock"
 
-[node name="work_118" type="OmniLight3D" parent="Circuit"]
+[node name="work_119" type="OmniLight3D" parent="Circuit"]
 position = Vector3(33.0, 2.382, 39.376)
 light_color = Color(1.0, 0.92157, 0.8, 1)
 light_energy = 0.56
@@ -12415,7 +12554,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="work_119" type="OmniLight3D" parent="Circuit"]
+[node name="work_120" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.0, 2.382, 39.376)
 light_color = Color(1.0, 0.92157, 0.8, 1)
 light_energy = 0.56
@@ -12427,7 +12566,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="landing_120" type="OmniLight3D" parent="Circuit"]
+[node name="landing_121" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.0, 0.313, 0.728)
 light_color = Color(1.0, 0.93725, 0.84314, 1)
 light_energy = 1.07
@@ -12439,7 +12578,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="landing_121" type="OmniLight3D" parent="Circuit"]
+[node name="landing_122" type="OmniLight3D" parent="Circuit"]
 position = Vector3(79.736, 2.404, 7.927)
 light_color = Color(1.0, 0.8902, 0.72941, 1)
 light_energy = 0.915
@@ -12451,7 +12590,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="tube_122" type="OmniLight3D" parent="Circuit"]
+[node name="tube_123" type="OmniLight3D" parent="Circuit"]
 position = Vector3(57.0, 2.91, 10.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12463,7 +12602,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_123" type="OmniLight3D" parent="Circuit"]
+[node name="tube_124" type="OmniLight3D" parent="Circuit"]
 position = Vector3(63.0, 2.91, 2.25)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12475,7 +12614,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_124" type="OmniLight3D" parent="Circuit"]
+[node name="tube_125" type="OmniLight3D" parent="Circuit"]
 position = Vector3(63.0, 2.91, 6.75)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12487,7 +12626,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_125" type="OmniLight3D" parent="Circuit"]
+[node name="tube_126" type="OmniLight3D" parent="Circuit"]
 position = Vector3(69.0, 2.91, 2.25)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12499,7 +12638,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_126" type="OmniLight3D" parent="Circuit"]
+[node name="tube_127" type="OmniLight3D" parent="Circuit"]
 position = Vector3(69.0, 2.91, 6.75)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12511,7 +12650,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_127" type="OmniLight3D" parent="Circuit"]
+[node name="tube_128" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.4, 2.91, 10.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12523,7 +12662,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_128" type="OmniLight3D" parent="Circuit"]
+[node name="tube_129" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.2, 2.91, 10.5)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -12535,7 +12674,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_129" type="OmniLight3D" parent="Circuit"]
+[node name="tube_130" type="OmniLight3D" parent="Circuit"]
 position = Vector3(72.0, 2.91, 10.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12547,7 +12686,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_130" type="OmniLight3D" parent="Circuit"]
+[node name="tube_131" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.8, 2.91, 10.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12559,7 +12698,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_131" type="OmniLight3D" parent="Circuit"]
+[node name="tube_132" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.6, 2.91, 10.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12571,7 +12710,19 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_132" type="OmniLight3D" parent="Circuit"]
+[node name="work_133" type="OmniLight3D" parent="Circuit"]
+position = Vector3(81.01, 2.239, 11.3)
+light_color = Color(1.0, 0.93725, 0.79216, 1)
+light_energy = 0.326
+omni_range = 1.86
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="tube_134" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.625, 2.91, 13.875)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12583,7 +12734,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_133" type="OmniLight3D" parent="Circuit"]
+[node name="tube_135" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.625, 2.91, 17.625)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12595,7 +12746,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_134" type="OmniLight3D" parent="Circuit"]
+[node name="tube_136" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.875, 2.91, 13.875)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12607,7 +12758,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_135" type="OmniLight3D" parent="Circuit"]
+[node name="tube_137" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.875, 2.91, 17.625)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12619,7 +12770,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_136" type="OmniLight3D" parent="Circuit"]
+[node name="tube_138" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.125, 2.91, 13.875)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12631,7 +12782,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_137" type="OmniLight3D" parent="Circuit"]
+[node name="tube_139" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.125, 2.91, 17.625)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12643,7 +12794,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_138" type="OmniLight3D" parent="Circuit"]
+[node name="tube_140" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.375, 2.91, 13.875)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12655,7 +12806,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_139" type="OmniLight3D" parent="Circuit"]
+[node name="tube_141" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.375, 2.91, 17.625)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12667,7 +12818,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_140" type="OmniLight3D" parent="Circuit"]
+[node name="work_142" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.00656, 1.465, 14.45362)
 light_color = Color(1.0, 0.86275, 0.59608, 1)
 light_energy = 0.517
@@ -12679,7 +12830,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="tube_141" type="OmniLight3D" parent="Circuit"]
+[node name="tube_143" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.625, 2.91, 21.375)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12691,7 +12842,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_142" type="OmniLight3D" parent="Circuit"]
+[node name="tube_144" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.625, 2.91, 25.125)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12703,7 +12854,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_143" type="OmniLight3D" parent="Circuit"]
+[node name="tube_145" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.875, 2.91, 21.375)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12715,7 +12866,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_144" type="OmniLight3D" parent="Circuit"]
+[node name="tube_146" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.875, 2.91, 25.125)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12727,7 +12878,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_145" type="OmniLight3D" parent="Circuit"]
+[node name="tube_147" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.5, 2.91, 21.375)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12739,7 +12890,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_146" type="OmniLight3D" parent="Circuit"]
+[node name="tube_148" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.5, 2.91, 25.125)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12751,7 +12902,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_147" type="OmniLight3D" parent="Circuit"]
+[node name="tube_149" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.75, 2.91, 21.375)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12763,7 +12914,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_148" type="OmniLight3D" parent="Circuit"]
+[node name="tube_150" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.75, 2.91, 25.125)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12775,7 +12926,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_149" type="OmniLight3D" parent="Circuit"]
+[node name="tube_151" type="OmniLight3D" parent="Circuit"]
 position = Vector3(72.0, 2.91, 14.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12787,7 +12938,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_150" type="OmniLight3D" parent="Circuit"]
+[node name="tube_152" type="OmniLight3D" parent="Circuit"]
 position = Vector3(72.0, 2.91, 19.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12799,7 +12950,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_151" type="OmniLight3D" parent="Circuit"]
+[node name="tube_153" type="OmniLight3D" parent="Circuit"]
 position = Vector3(72.0, 2.91, 24.5)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 0.937
@@ -12811,7 +12962,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_152" type="OmniLight3D" parent="Circuit"]
+[node name="tube_154" type="OmniLight3D" parent="Circuit"]
 position = Vector3(57.0, 2.91, 28.5)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -12823,7 +12974,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_153" type="OmniLight3D" parent="Circuit"]
+[node name="tube_155" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.4, 2.91, 30.0)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12835,7 +12986,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_154" type="OmniLight3D" parent="Circuit"]
+[node name="tube_156" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.2, 2.91, 30.0)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12847,7 +12998,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_155" type="OmniLight3D" parent="Circuit"]
+[node name="tube_157" type="OmniLight3D" parent="Circuit"]
 position = Vector3(72.0, 2.91, 30.0)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12859,7 +13010,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_156" type="OmniLight3D" parent="Circuit"]
+[node name="tube_158" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.8, 2.91, 30.0)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12871,7 +13022,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_157" type="OmniLight3D" parent="Circuit"]
+[node name="tube_159" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.6, 2.91, 30.0)
 light_color = Color(1.0, 0.92549, 0.86667, 1)
 light_energy = 1.28
@@ -12883,7 +13034,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_158" type="OmniLight3D" parent="Circuit"]
+[node name="tube_160" type="OmniLight3D" parent="Circuit"]
 position = Vector3(57.0, 2.824, 41.25)
 light_color = Color(0.95294, 0.91765, 0.84706, 1)
 light_energy = 1.28
@@ -12895,7 +13046,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_159" type="OmniLight3D" parent="Circuit"]
+[node name="tube_161" type="OmniLight3D" parent="Circuit"]
 position = Vector3(57.0, 2.824, 45.75)
 light_color = Color(0.95294, 0.91765, 0.84706, 1)
 light_energy = 1.28
@@ -12907,7 +13058,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_160" type="OmniLight3D" parent="Circuit"]
+[node name="work_162" type="OmniLight3D" parent="Circuit"]
 position = Vector3(57.187, 1.037, 42.213)
 light_color = Color(1.0, 0.8549, 0.57647, 1)
 light_energy = 0.529

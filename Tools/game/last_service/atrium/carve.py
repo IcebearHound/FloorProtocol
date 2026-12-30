@@ -16,7 +16,7 @@ from portals import portal, leaf, STYLES
 from rises import core
 from overhead import ceiling, switches
 from emit import Scene
-import haul,overhead,stationery,commons,administration,medical,plant,proof,annex,recurrence
+import waybook,haul,overhead,stationery,commons,administration,medical,plant,proof,annex,recurrence
 
 
 def dice(extra):
@@ -58,6 +58,7 @@ def form(dwg,r):
     fronts(dwg,r,dwg.skin(r))
     core(dwg,r)
     ceiling(dwg,r)
+    waybook.post(dwg,r)
     if dwg.code=='B1':administration.dress(dwg,r)
     elif dwg.code=='B2':medical.dress(dwg,r)
     elif dwg.code=='B3':plant.dress(dwg,r)

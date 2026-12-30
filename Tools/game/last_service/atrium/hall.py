@@ -69,8 +69,8 @@ def arrivals(d):
     put(d,'camera',45.313,47.56,pi,2.617)
     put(d,'camera',30.145,40.116,Q,2.709)
     put(d,'print_0',51.656,47.866,pi,1.996,.941,label='night_photo')
-    put(d,'clock',30.173,42.048,Q,2.251)
-    placard(0,(30.128,1.952,41.064),.865,Q)
+    put(d,'countdown',30.173,42.048,Q,2.251,label='closing_bell')
+    d.flag('roster',(30.129,1.82,40.891),Q)
     # A night bell, the original recorder, and a ticket issuer on three different datums.
     put(d,'check_issuer',30.682,42.284,Q)
     put(d,'bin',30.562,42.991)
@@ -144,6 +144,12 @@ def wicket_back(d,r):
             folder(1,(-1.057,1.027,.219),-.119)
             pen((-.849,1.033,.215),-.216)
             cassette(d,0,1.167,1.026,.242,-.137)
+            with at((.736,1.026,.219)):
+                # Spun brass shell with an independently sprung cap.
+                rod('Rubber',NEAR,O,(0,.018,0),.095,24,True)
+                rod('Brass',COPPER,(0,.018,0),(0,.028,0),.084,24,True)
+                ball('Brass','bf9652',(0,.042,0),(.079,.061,.079),24)
+                d.flag('bell_pin',O)
             box('Alloy',NEAR,(-1.521,1.878,.052),(.742,.466,.143))
             panel('AtrCall',WHITE,(-1.521,1.878,.126),(.691,.417),service(7))
             put(d,'channel_0',-.622,-.743,pi-.219,.897,.746)

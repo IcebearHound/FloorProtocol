@@ -6,6 +6,7 @@ import json
 from shop import GAME, FOLDER, dye
 from drawing import coords, pencil
 from egress import survey
+from plates import NAMES
 
 SECTION = GAME/'scenes/section'
 ZERO=(0.,0.,0.)
@@ -128,6 +129,11 @@ class Scene:
             self.make('%02d_%s'%(r.index,ident(r.title)),'Index',(r.x,0,r.z),kind='Marker3D')
             self.meta(caption=r.title,plan_id=r.index,use=r.use,category=r.cat,skin=d.skin(r))
             self.put('metadata/extent',vec((r.w,3.38,r.d)))
+            if not loop:
+                handle,(x,y,x1,y1)=NAMES[r.title]
+                self.meta(legend=handle)
+                self.put('metadata/die','Rect2i(%d, %d, %d, %d)'%(
+                    round(x*1448),round(y*1086),round((x1-x)*1448),round((y1-y)*1086)))
         self.make('Fabric')
         for name in d.bays:
             self.make(name,'Fabric',model=name)

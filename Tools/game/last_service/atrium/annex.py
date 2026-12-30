@@ -593,7 +593,7 @@ def waiting(d,r):
         put(d,'trunk_0',27.114,31.437,.226)
         put(d,'trunk_1',33.21,31.443,pi+.216)
         board((26.134,1.882,21.133))
-        board((34.06,1.882,21.133))
+        # Replaced by the measured landing sheet in waybook.py.
         put(d,'clock',30.023,32.825,pi,2.951)
         put(d,'camera',24.416,32.589,Q*.497,2.611)
         for v in [29.978,23.412]:arrow(30,v,0,GOLD)

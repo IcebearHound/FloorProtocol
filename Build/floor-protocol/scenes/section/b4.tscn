@@ -380,6 +380,8 @@ metadata/use = "十二级重复段、铜钉与水准尺"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(12, 3.38, 9)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 570, 712, 116)
 
 [node name="01_07-乙" type="Marker3D" parent="Index"]
 position = Vector3(15.0, 0, 4.5)
@@ -389,6 +391,8 @@ metadata/use = "原路上行至 B3"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(730, 413, 712, 128)
 
 [node name="02_总闸间" type="Marker3D" parent="Index"]
 position = Vector3(21.0, 0, 4.5)
@@ -398,6 +402,8 @@ metadata/use = "观察窗照明回路"
 metadata/category = "svc"
 metadata/skin = "vault"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 570, 712, 116)
 
 [node name="03_底片暗室" type="Marker3D" parent="Index"]
 position = Vector3(30.0, 0, 4.5)
@@ -407,6 +413,8 @@ metadata/use = "暗室、底片冲印"
 metadata/category = "file"
 metadata/skin = "vault"
 metadata/extent = Vector3(12, 3.38, 9)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 439, 712, 123)
 
 [node name="04_原件留存" type="Marker3D" parent="Index"]
 position = Vector3(39.0, 0, 4.5)
@@ -416,6 +424,8 @@ metadata/use = ""
 metadata/category = "file"
 metadata/skin = "vault"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 439, 712, 123)
 
 [node name="05_水准前廊" type="Marker3D" parent="Index"]
 position = Vector3(21.0, 0, 10.5)
@@ -425,6 +435,8 @@ metadata/use = ""
 metadata/category = "hall"
 metadata/skin = "vault"
 metadata/extent = Vector3(42, 3.38, 3)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 694, 712, 114)
 
 [node name="06_复核门" type="Marker3D" parent="Index"]
 position = Vector3(3.0, 0, 19.5)
@@ -434,6 +446,8 @@ metadata/use = "窗口重复段入口"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(6, 3.38, 15)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 938, 712, 144)
 
 [node name="07_回程廊" type="Marker3D" parent="Index"]
 position = Vector3(39.0, 0, 19.5)
@@ -443,6 +457,8 @@ metadata/use = "签收后解闩，通往 07-乙"
 metadata/category = "hall"
 metadata/skin = "vault"
 metadata/extent = Vector3(6, 3.38, 15)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 938, 712, 144)
 
 [node name="08_底片内廊" type="Marker3D" parent="Index"]
 position = Vector3(21.0, 0, 13.5)
@@ -452,6 +468,8 @@ metadata/use = "外窗后的独立通道"
 metadata/category = "file"
 metadata/skin = "vault"
 metadata/extent = Vector3(30, 3.38, 3)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 694, 712, 114)
 
 [node name="09_复核_01" type="Marker3D" parent="Index"]
 position = Vector3(8.4, 0, 18.0)
@@ -461,6 +479,8 @@ metadata/use = "复核窗 01、铜片与投影"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(4.8, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 4, 712, 138)
 
 [node name="10_复核_02" type="Marker3D" parent="Index"]
 position = Vector3(13.2, 0, 18.0)
@@ -470,6 +490,8 @@ metadata/use = "复核窗 02、铜片与投影"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(4.8, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 4, 712, 138)
 
 [node name="11_复核_03" type="Marker3D" parent="Index"]
 position = Vector3(18.0, 0, 18.0)
@@ -479,6 +501,8 @@ metadata/use = "复核窗 03、铜片与投影"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(4.8, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 150, 712, 134)
 
 [node name="12_复核_04" type="Marker3D" parent="Index"]
 position = Vector3(22.8, 0, 18.0)
@@ -488,6 +512,8 @@ metadata/use = "复核窗 04、铜片与投影"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(4.8, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 150, 712, 134)
 
 [node name="13_复核_05" type="Marker3D" parent="Index"]
 position = Vector3(27.6, 0, 18.0)
@@ -497,6 +523,8 @@ metadata/use = "复核窗 05、铜片与投影"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(4.8, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 292, 712, 139)
 
 [node name="14_回执库" type="Marker3D" parent="Index"]
 position = Vector3(33.0, 0, 18.0)
@@ -506,6 +534,8 @@ metadata/use = "底联存根与签收原件"
 metadata/category = "file"
 metadata/skin = "vault"
 metadata/extent = Vector3(6, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 292, 712, 139)
 
 [node name="15_投影复核廊" type="Marker3D" parent="Index"]
 position = Vector3(18.0, 0, 24.0)
@@ -515,6 +545,8 @@ metadata/use = "断电显影、横移比对"
 metadata/category = "visit"
 metadata/skin = "vault"
 metadata/extent = Vector3(24, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(6, 816, 712, 114)
 
 [node name="16_底联签收室" type="Marker3D" parent="Index"]
 position = Vector3(33.0, 0, 24.0)
@@ -524,6 +556,8 @@ metadata/use = "底联、原始回执和签收抽屉"
 metadata/category = "no"
 metadata/skin = "vault"
 metadata/extent = Vector3(6, 3.38, 6)
+metadata/legend = "AtrProof"
+metadata/die = Rect2i(730, 816, 712, 114)
 
 [node name="Fabric" type="Node3D" parent="."]
 
@@ -2806,7 +2840,7 @@ metadata/mechanism = "slide"
 metadata/gate = ""
 metadata/rooms = [5, 6]
 metadata/clear_width = 1.868
-metadata/title = "水准前廊"
+metadata/title = "复核门"
 metadata/schedule = 6
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_06"]
@@ -2846,7 +2880,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_06"
-metadata/caption = "水准前廊"
+metadata/caption = "复核门"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_06/Interaction"]
 shape = SubResource("s89")
@@ -2857,7 +2891,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [8, 9]
 metadata/clear_width = 1.078
-metadata/title = "底片内廊"
+metadata/title = "复核 01"
 metadata/schedule = 8
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_08"]
@@ -2882,7 +2916,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_08"
-metadata/caption = "底片内廊"
+metadata/caption = "复核 01"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_08/Interaction"]
 shape = SubResource("s91")
@@ -2893,7 +2927,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [8, 10]
 metadata/clear_width = 1.078
-metadata/title = "底片内廊"
+metadata/title = "复核 02"
 metadata/schedule = 9
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_09"]
@@ -2918,7 +2952,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_09"
-metadata/caption = "底片内廊"
+metadata/caption = "复核 02"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_09/Interaction"]
 shape = SubResource("s91")
@@ -2929,7 +2963,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [8, 11]
 metadata/clear_width = 1.078
-metadata/title = "底片内廊"
+metadata/title = "复核 03"
 metadata/schedule = 10
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_10"]
@@ -2954,7 +2988,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_10"
-metadata/caption = "底片内廊"
+metadata/caption = "复核 03"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_10/Interaction"]
 shape = SubResource("s91")
@@ -2965,7 +2999,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [8, 12]
 metadata/clear_width = 1.078
-metadata/title = "底片内廊"
+metadata/title = "复核 04"
 metadata/schedule = 11
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_11"]
@@ -2990,7 +3024,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_11"
-metadata/caption = "底片内廊"
+metadata/caption = "复核 04"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_11/Interaction"]
 shape = SubResource("s91")
@@ -3212,7 +3246,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [8, 13]
 metadata/clear_width = 1.078
-metadata/title = "底片内廊"
+metadata/title = "复核 05"
 metadata/schedule = 12
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_12"]
@@ -3237,7 +3271,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_12"
-metadata/caption = "底片内廊"
+metadata/caption = "复核 05"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_12/Interaction"]
 shape = SubResource("s91")
@@ -3248,7 +3282,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [8, 14]
 metadata/clear_width = 1.198
-metadata/title = "底片内廊"
+metadata/title = "回执库"
 metadata/schedule = 13
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_13"]
@@ -3273,7 +3307,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_13"
-metadata/caption = "底片内廊"
+metadata/caption = "回执库"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_13/Interaction"]
 shape = SubResource("s97")
@@ -3285,7 +3319,7 @@ metadata/mechanism = "slide"
 metadata/gate = ""
 metadata/rooms = [15, 16]
 metadata/clear_width = 1.868
-metadata/title = "投影复核廊"
+metadata/title = "底联签收室"
 metadata/schedule = 15
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b4_15"]
@@ -3325,7 +3359,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b4_15"
-metadata/caption = "投影复核廊"
+metadata/caption = "底联签收室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b4_15/Interaction"]
 shape = SubResource("s89")

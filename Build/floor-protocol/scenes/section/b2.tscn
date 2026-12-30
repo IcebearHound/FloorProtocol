@@ -1019,6 +1019,8 @@ metadata/use = "西侧人员梯 · B1–B3"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(6, 277, 712, 128)
 
 [node name="01_F1" type="Marker3D" parent="Index"]
 position = Vector3(9.0, 0, 4.5)
@@ -1028,6 +1030,8 @@ metadata/use = "西货梯 · 封装物料，分层授权"
 metadata/category = "stairs"
 metadata/skin = "iron"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(730, 549, 712, 125)
 
 [node name="02_F2" type="Marker3D" parent="Index"]
 position = Vector3(75.0, 0, 4.5)
@@ -1037,6 +1041,8 @@ metadata/use = "担架专梯 · 地面至 B2"
 metadata/category = "stairs"
 metadata/skin = "iron"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(6, 682, 712, 128)
 
 [node name="03_A_主梯" type="Marker3D" parent="Index"]
 position = Vector3(81.0, 0, 4.5)
@@ -1046,6 +1052,8 @@ metadata/use = "东侧人员梯 · B1–B3"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(730, 140, 712, 129)
 
 [node name="04_C_梯" type="Marker3D" parent="Index"]
 position = Vector3(39.0, 0, 4.5)
@@ -1055,6 +1063,8 @@ metadata/use = "双梯西跑 C · B2–B3"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(730, 277, 712, 128)
 
 [node name="05_D_梯" type="Marker3D" parent="Index"]
 position = Vector3(45.0, 0, 4.5)
@@ -1064,6 +1074,8 @@ metadata/use = "双梯东跑 D · B2–B3"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(6, 413, 712, 128)
 
 [node name="06_E_检修梯" type="Marker3D" parent="Index"]
 position = Vector3(81.0, 0, 34.5)
@@ -1073,6 +1085,8 @@ metadata/use = "独立设备梯 · 不进病室"
 metadata/category = "stairs"
 metadata/skin = "stair"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(6, 549, 712, 125)
 
 [node name="07_物资接收" type="Marker3D" parent="Index"]
 position = Vector3(14.25, 0, 6.0)
@@ -1082,6 +1096,8 @@ metadata/use = "医用物资接收 · 从 F1 卸货、验收、拆外包"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(4.5, 3.38, 12)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 828, 712, 122)
 
 [node name="08_洁净备货" type="Marker3D" parent="Index"]
 position = Vector3(20.25, 0, 4.5)
@@ -1091,6 +1107,8 @@ metadata/use = "仅接收验收后的内包装，外箱原路回收"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(7.5, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 828, 712, 122)
 
 [node name="09_换班前室" type="Marker3D" parent="Index"]
 position = Vector3(3.0, 0, 10.5)
@@ -1100,6 +1118,8 @@ metadata/use = "西梯至更衣室 · 东墙与收货前室完全隔开"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(6, 299, 712, 138)
 
 [node name="10_收货前室" type="Marker3D" parent="Index"]
 position = Vector3(9.0, 0, 10.5)
@@ -1109,6 +1129,8 @@ metadata/use = "仅供 F1 卸货 · 不通更衣区"
 metadata/category = "hall"
 metadata/skin = "clinic"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(730, 150, 712, 141)
 
 [node name="11_洁净廊" type="Marker3D" parent="Index"]
 position = Vector3(20.25, 0, 10.5)
@@ -1118,6 +1140,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(7.5, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 569, 712, 114)
 
 [node name="12_更衣室" type="Marker3D" parent="Index"]
 position = Vector3(4.5, 0, 14.25)
@@ -1127,6 +1151,8 @@ metadata/use = "医护换装"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(9, 3.38, 4.5)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 570, 712, 129)
 
 [node name="13_洗手穿戴" type="Marker3D" parent="Index"]
 position = Vector3(4.5, 0, 18.75)
@@ -1136,6 +1162,8 @@ metadata/use = "手消，更换工作鞋"
 metadata/category = "ward"
 metadata/skin = "tile"
 metadata/extent = Vector3(9, 3.38, 4.5)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 570, 712, 129)
 
 [node name="14_缓冲" type="Marker3D" parent="Index"]
 position = Vector3(10.5, 0, 16.5)
@@ -1145,6 +1173,8 @@ metadata/use = "二次更衣、手消"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(3, 3.38, 9)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 569, 712, 114)
 
 [node name="15_洁净库" type="Marker3D" parent="Index"]
 position = Vector3(14.25, 0, 16.5)
@@ -1154,6 +1184,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(4.5, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 958, 712, 124)
 
 [node name="16_净廊" type="Marker3D" parent="Index"]
 position = Vector3(18.0, 0, 16.5)
@@ -1163,6 +1195,8 @@ metadata/use = "更衣区与医护后廊直接相通，不经过配药或留观"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(3.0, 3.38, 9)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 691, 712, 115)
 
 [node name="17_医务冷链" type="Marker3D" parent="Index"]
 position = Vector3(21.75, 0, 16.5)
@@ -1172,6 +1206,8 @@ metadata/use = "冷柜、测温探头"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(4.5, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 958, 712, 124)
 
 [node name="18_医护内廊" type="Marker3D" parent="Index"]
 position = Vector3(12.0, 0, 22.5)
@@ -1181,6 +1217,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(24, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 691, 712, 115)
 
 [node name="19_医护值班" type="Marker3D" parent="Index"]
 position = Vector3(5.25, 0, 28.5)
@@ -1190,6 +1228,8 @@ metadata/use = "值班、休息"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(10.5, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 707, 712, 113)
 
 [node name="20_卫浴" type="Marker3D" parent="Index"]
 position = Vector3(13.5, 0, 28.5)
@@ -1199,6 +1239,8 @@ metadata/use = "医护洗手间、淋浴"
 metadata/category = "ward"
 metadata/skin = "tile"
 metadata/extent = Vector3(6.0, 3.38, 9)
+metadata/legend = "AtrAnnex"
+metadata/die = Rect2i(6, 719, 712, 121)
 
 [node name="21_备药室" type="Marker3D" parent="Index"]
 position = Vector3(20.25, 0, 28.5)
@@ -1208,6 +1250,8 @@ metadata/use = "药品调配"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(7.5, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 707, 712, 113)
 
 [node name="22_医护廊" type="Marker3D" parent="Index"]
 position = Vector3(27.0, 0, 10.5)
@@ -1217,6 +1261,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 814, 712, 121)
 
 [node name="23_供给廊" type="Marker3D" parent="Index"]
 position = Vector3(27.0, 0, 22.5)
@@ -1226,6 +1272,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 814, 712, 121)
 
 [node name="24_治疗准备" type="Marker3D" parent="Index"]
 position = Vector3(33.0, 0, 4.5)
@@ -1235,6 +1283,8 @@ metadata/use = "医护备物间"
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 429, 712, 133)
 
 [node name="25_卫生间" type="Marker3D" parent="Index"]
 position = Vector3(51.0, 0, 4.5)
@@ -1244,6 +1294,8 @@ metadata/use = "洗手、清洁柜"
 metadata/category = "clean"
 metadata/skin = "tile"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrAnnex"
+metadata/die = Rect2i(730, 719, 712, 121)
 
 [node name="26_医护后廊" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 10.5)
@@ -1253,6 +1305,8 @@ metadata/use = "双梯前室、观察窗"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(24, 3.38, 3)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(730, 299, 712, 138)
 
 [node name="27_留观一室" type="Marker3D" parent="Index"]
 position = Vector3(35.25, 0, 16.5)
@@ -1262,6 +1316,8 @@ metadata/use = "留观床位"
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(10.5, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 286, 712, 135)
 
 [node name="28_值班廊" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 16.5)
@@ -1271,6 +1327,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(3.0, 3.38, 9)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 428, 712, 133)
 
 [node name="29_留观二室" type="Marker3D" parent="Index"]
 position = Vector3(48.75, 0, 16.5)
@@ -1280,6 +1338,8 @@ metadata/use = "短时观察、监护"
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(10.5, 3.38, 9)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 286, 712, 135)
 
 [node name="30_交接窗" type="Marker3D" parent="Index"]
 position = Vector3(31.5, 0, 22.5)
@@ -1289,6 +1349,8 @@ metadata/use = "配药交接 · 双面传递柜，只交药品不通人"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(3, 3.38, 3)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(6, 951, 712, 131)
 
 [node name="31_留观前室" type="Marker3D" parent="Index"]
 position = Vector3(43.5, 0, 22.5)
@@ -1298,6 +1360,8 @@ metadata/use = "两室共用的进床前室 · 西端为配药交接窗"
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(21, 3.38, 3)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 429, 712, 133)
 
 [node name="32_担架转运廊" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 25.5)
@@ -1307,6 +1371,8 @@ metadata/use = "临床至隔离的单独转运线"
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(24, 3.38, 3)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(6, 584, 712, 133)
 
 [node name="33_诊疗室" type="Marker3D" parent="Index"]
 position = Vector3(34.5, 0, 30.75)
@@ -1316,6 +1382,8 @@ metadata/use = "临床检查、急救站"
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(9, 3.38, 7.5)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 144, 712, 134)
 
 [node name="34_分诊" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 30.75)
@@ -1325,6 +1393,8 @@ metadata/use = "分诊登记"
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(6, 3.38, 7.5)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 4, 712, 132)
 
 [node name="35_处置室" type="Marker3D" parent="Index"]
 position = Vector3(49.5, 0, 30.75)
@@ -1334,6 +1404,8 @@ metadata/use = ""
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(9, 3.38, 7.5)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(730, 144, 712, 134)
 
 [node name="36_接诊前厅" type="Marker3D" parent="Index"]
 position = Vector3(42.0, 0, 36.75)
@@ -1343,6 +1415,8 @@ metadata/use = "独立医务入口、等候席"
 metadata/category = "visit"
 metadata/skin = "clinic"
 metadata/extent = Vector3(24, 3.38, 4.5)
+metadata/legend = "AtrClinic"
+metadata/die = Rect2i(6, 4, 712, 132)
 
 [node name="37_护理廊" type="Marker3D" parent="Index"]
 position = Vector3(57.0, 0, 10.5)
@@ -1352,6 +1426,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(6, 943, 712, 139)
 
 [node name="38_转运廊" type="Marker3D" parent="Index"]
 position = Vector3(57.0, 0, 25.5)
@@ -1361,6 +1437,8 @@ metadata/use = ""
 metadata/category = "clean"
 metadata/skin = "clinic"
 metadata/extent = Vector3(6, 3.38, 3)
+metadata/legend = "AtrFoyer"
+metadata/die = Rect2i(730, 943, 712, 139)
 
 [node name="39_防护储备" type="Marker3D" parent="Index"]
 position = Vector3(63.0, 0, 4.5)
@@ -1370,6 +1448,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 150, 712, 137)
 
 [node name="40_穿戴间" type="Marker3D" parent="Index"]
 position = Vector3(69.0, 0, 4.5)
@@ -1379,6 +1459,8 @@ metadata/use = "穿戴后进入隔离侧"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(6, 3.38, 9)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(6, 295, 712, 138)
 
 [node name="41_清洁前室" type="Marker3D" parent="Index"]
 position = Vector3(64.5, 0, 10.5)
@@ -1388,6 +1470,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(9, 3.38, 3)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(6, 150, 712, 137)
 
 [node name="42_担架接收" type="Marker3D" parent="Index"]
 position = Vector3(73.5, 0, 10.5)
@@ -1397,6 +1481,8 @@ metadata/use = "F2 专用接收缓冲"
 metadata/category = "sick"
 metadata/skin = "isolation"
 metadata/extent = Vector3(9, 3.38, 3)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 295, 712, 138)
 
 [node name="43_应急闸" type="Marker3D" parent="Index"]
 position = Vector3(79.5, 0, 10.5)
@@ -1406,6 +1492,8 @@ metadata/use = "仅应急通行"
 metadata/category = "lock"
 metadata/skin = "isolation"
 metadata/extent = Vector3(3, 3.38, 3)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(730, 584, 712, 133)
 
 [node name="44_设备廊" type="Marker3D" parent="Index"]
 position = Vector3(82.5, 0, 18.0)
@@ -1415,6 +1503,8 @@ metadata/use = "机务独立通路"
 metadata/category = "svc"
 metadata/skin = "iron"
 metadata/extent = Vector3(3, 3.38, 18)
+metadata/legend = "AtrWorksway"
+metadata/die = Rect2i(730, 144, 712, 130)
 
 [node name="45_护理站" type="Marker3D" parent="Index"]
 position = Vector3(64.5, 0, 16.5)
@@ -1424,6 +1514,8 @@ metadata/use = "观察、床头呼叫"
 metadata/category = "ward"
 metadata/skin = "scrub"
 metadata/extent = Vector3(9, 3.38, 9)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 4, 712, 138)
 
 [node name="46_洗消" type="Marker3D" parent="Index"]
 position = Vector3(62.25, 0, 22.5)
@@ -1433,6 +1525,8 @@ metadata/use = ""
 metadata/category = "ward"
 metadata/skin = "tile"
 metadata/extent = Vector3(4.5, 3.38, 3)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(6, 717, 712, 118)
 
 [node name="47_脱卸" type="Marker3D" parent="Index"]
 position = Vector3(66.75, 0, 22.5)
@@ -1442,6 +1536,8 @@ metadata/use = ""
 metadata/category = "lock"
 metadata/skin = "tile"
 metadata/extent = Vector3(4.5, 3.38, 3)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 717, 712, 118)
 
 [node name="48_隔离廊" type="Marker3D" parent="Index"]
 position = Vector3(70.5, 0, 18.0)
@@ -1451,6 +1547,8 @@ metadata/use = "病区转运线"
 metadata/category = "sick"
 metadata/skin = "isolation"
 metadata/extent = Vector3(3, 3.38, 12)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(730, 445, 712, 131)
 
 [node name="49_一室前室" type="Marker3D" parent="Index"]
 position = Vector3(73.5, 0, 15.0)
@@ -1460,6 +1558,8 @@ metadata/use = "病室独立前室"
 metadata/category = "lock"
 metadata/skin = "isolation"
 metadata/extent = Vector3(3, 3.38, 6)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(6, 441, 712, 131)
 
 [node name="50_隔离一室" type="Marker3D" parent="Index"]
 position = Vector3(78.0, 0, 15.0)
@@ -1469,6 +1569,8 @@ metadata/use = "病室、观察窗与床旁监护"
 metadata/category = "sick"
 metadata/skin = "isolation"
 metadata/extent = Vector3(6, 3.38, 6)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 441, 712, 131)
 
 [node name="51_二室前室" type="Marker3D" parent="Index"]
 position = Vector3(73.5, 0, 21.0)
@@ -1478,6 +1580,8 @@ metadata/use = "病室独立前室"
 metadata/category = "lock"
 metadata/skin = "isolation"
 metadata/extent = Vector3(3, 3.38, 6)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(6, 580, 712, 129)
 
 [node name="52_隔离二室" type="Marker3D" parent="Index"]
 position = Vector3(78.0, 0, 21.0)
@@ -1487,6 +1591,8 @@ metadata/use = "病室、观察窗与床旁监护"
 metadata/category = "sick"
 metadata/skin = "isolation"
 metadata/extent = Vector3(6, 3.38, 6)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 580, 712, 129)
 
 [node name="53_转运缓冲" type="Marker3D" parent="Index"]
 position = Vector3(64.5, 0, 25.5)
@@ -1496,6 +1602,8 @@ metadata/use = "联锁气动门"
 metadata/category = "lock"
 metadata/skin = "isolation"
 metadata/extent = Vector3(9, 3.38, 3)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(6, 843, 712, 115)
 
 [node name="54_隔离前室" type="Marker3D" parent="Index"]
 position = Vector3(73.5, 0, 25.5)
@@ -1505,6 +1613,8 @@ metadata/use = ""
 metadata/category = "sick"
 metadata/skin = "isolation"
 metadata/extent = Vector3(9, 3.38, 3)
+metadata/legend = "AtrLatch"
+metadata/die = Rect2i(6, 445, 712, 131)
 
 [node name="55_污物间" type="Marker3D" parent="Index"]
 position = Vector3(79.5, 0, 25.5)
@@ -1514,6 +1624,8 @@ metadata/use = "回收柜、独立消毒"
 metadata/category = "sick"
 metadata/skin = "isolation"
 metadata/extent = Vector3(3, 3.38, 3)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 843, 712, 115)
 
 [node name="56_机务通道" type="Marker3D" parent="Index"]
 position = Vector3(72.0, 0, 28.5)
@@ -1523,6 +1635,8 @@ metadata/use = ""
 metadata/category = "svc"
 metadata/skin = "iron"
 metadata/extent = Vector3(24, 3.38, 3)
+metadata/legend = "AtrCores"
+metadata/die = Rect2i(730, 951, 712, 131)
 
 [node name="57_医用供氧" type="Marker3D" parent="Index"]
 position = Vector3(64.5, 0, 34.5)
@@ -1532,6 +1646,8 @@ metadata/use = "供氧汇流排"
 metadata/category = "plant"
 metadata/skin = "iron"
 metadata/extent = Vector3(9, 3.38, 9)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(6, 966, 712, 116)
 
 [node name="58_负压机房" type="Marker3D" parent="Index"]
 position = Vector3(73.5, 0, 34.5)
@@ -1541,6 +1657,8 @@ metadata/use = "隔离机务、排风"
 metadata/category = "plant"
 metadata/skin = "iron"
 metadata/extent = Vector3(9, 3.38, 9)
+metadata/legend = "AtrWard"
+metadata/die = Rect2i(730, 966, 712, 116)
 
 [node name="Fabric" type="Node3D" parent="."]
 
@@ -10233,7 +10351,7 @@ metadata/mechanism = "slide"
 metadata/gate = ""
 metadata/rooms = [32, 33]
 metadata/clear_width = 1.878
-metadata/title = "担架转运廊"
+metadata/title = "诊疗室"
 metadata/schedule = 34
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_medical"]
@@ -10273,7 +10391,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_medical"
-metadata/caption = "担架转运廊"
+metadata/caption = "诊疗室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_medical/Interaction"]
 shape = SubResource("s262")
@@ -10337,7 +10455,7 @@ metadata/mechanism = "slide"
 metadata/gate = ""
 metadata/rooms = [32, 34]
 metadata/clear_width = 1.878
-metadata/title = "担架转运廊"
+metadata/title = "分诊"
 metadata/schedule = 36
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_36"]
@@ -10377,7 +10495,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_36"
-metadata/caption = "担架转运廊"
+metadata/caption = "分诊"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_36/Interaction"]
 shape = SubResource("s262")
@@ -10441,7 +10559,7 @@ metadata/mechanism = "slide"
 metadata/gate = ""
 metadata/rooms = [32, 35]
 metadata/clear_width = 1.878
-metadata/title = "担架转运廊"
+metadata/title = "处置室"
 metadata/schedule = 38
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_medical_east"]
@@ -10481,7 +10599,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_medical_east"
-metadata/caption = "担架转运廊"
+metadata/caption = "处置室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_medical_east/Interaction"]
 shape = SubResource("s262")
@@ -11209,7 +11327,7 @@ metadata/mechanism = "fold"
 metadata/gate = ""
 metadata/rooms = [48, 49]
 metadata/clear_width = 1.998
-metadata/title = "隔离廊"
+metadata/title = "一室前室"
 metadata/schedule = 55
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_55"]
@@ -11284,7 +11402,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_55"
-metadata/caption = "隔离廊"
+metadata/caption = "一室前室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_55/Interaction"]
 shape = SubResource("s285")
@@ -11383,7 +11501,7 @@ metadata/mechanism = "fold"
 metadata/gate = ""
 metadata/rooms = [48, 51]
 metadata/clear_width = 1.998
-metadata/title = "隔离廊"
+metadata/title = "二室前室"
 metadata/schedule = 57
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_57"]
@@ -11458,7 +11576,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_57"
-metadata/caption = "隔离廊"
+metadata/caption = "二室前室"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_57/Interaction"]
 shape = SubResource("s285")
@@ -11853,7 +11971,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [56, 57]
 metadata/clear_width = 1.428
-metadata/title = "机务通道"
+metadata/title = "医用供氧"
 metadata/schedule = 63
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_63"]
@@ -11878,7 +11996,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_63"
-metadata/caption = "机务通道"
+metadata/caption = "医用供氧"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_63/Interaction"]
 shape = SubResource("s291")
@@ -11889,7 +12007,7 @@ metadata/mechanism = "slide"
 metadata/gate = ""
 metadata/rooms = [56, 58]
 metadata/clear_width = 1.698
-metadata/title = "机务通道"
+metadata/title = "负压机房"
 metadata/schedule = 64
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_64"]
@@ -11929,7 +12047,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_64"
-metadata/caption = "机务通道"
+metadata/caption = "负压机房"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_64/Interaction"]
 shape = SubResource("s293")
@@ -11940,7 +12058,7 @@ metadata/mechanism = "swing"
 metadata/gate = ""
 metadata/rooms = [56, 6]
 metadata/clear_width = 1.508
-metadata/title = "机务通道"
+metadata/title = "E 检修梯"
 metadata/schedule = 65
 
 [node name="Leaf_0" type="StaticBody3D" parent="Doors/door_b2_65"]
@@ -11982,7 +12100,7 @@ collision_layer = 4
 collision_mask = 0
 monitoring = false
 metadata/interaction = "door_b2_65"
-metadata/caption = "机务通道"
+metadata/caption = "E 检修梯"
 
 [node name="Bounds" type="CollisionShape3D" parent="Doors/door_b2_65/Interaction"]
 shape = SubResource("s295")
@@ -12091,11 +12209,34 @@ position = Vector3(3.0, 0.0, 0.0)
 metadata/first = 1
 metadata/last = 3
 
+[node name="pilot_B2_00" type="Marker3D" parent="Mounts"]
+position = Vector3(23.136, 2.059, 11.846)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="pilot_B2_01" type="Marker3D" parent="Mounts"]
+position = Vector3(46.073, 2.059, 11.842)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="pilot_B2_02" type="Marker3D" parent="Mounts"]
+position = Vector3(49.568, 2.059, 38.852)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="pilot_B2_03" type="Marker3D" parent="Mounts"]
+position = Vector3(66.599, 2.059, 11.849)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="pilot_B2_04" type="Marker3D" parent="Mounts"]
+position = Vector3(76.538, 2.059, 27.157)
+
 [node name="hall_2" type="Marker3D" parent="Mounts"]
 position = Vector3(10.22, 1.547, 9.317)
 
 [node name="freight" type="Marker3D" parent="Mounts"]
 position = Vector3(9.0, 0.0, 6.279)
+
+[node name="map_B2_0" type="Marker3D" parent="Mounts"]
+position = Vector3(2.442, 1.682, 11.789)
+rotation = Vector3(0, -3.14159, 0)
 
 [node name="hide_medical" type="Marker3D" parent="Mounts"]
 position = Vector3(5.863, 0.0, 15.346)
@@ -12116,6 +12257,10 @@ metadata/last = 3
 position = Vector3(45.0, 0.0, 0.0)
 metadata/first = 2
 metadata/last = 3
+
+[node name="map_B2_1" type="Marker3D" parent="Mounts"]
+position = Vector3(38.81, 1.682, 11.795)
+rotation = Vector3(0, -3.14159, 0)
 
 [node name="oct_cancel" type="Marker3D" parent="Mounts"]
 position = Vector3(42.0, 1.593, 9.208)
@@ -12315,7 +12460,19 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_010" type="OmniLight3D" parent="Circuit"]
+[node name="work_010" type="OmniLight3D" parent="Circuit"]
+position = Vector3(2.442, 2.239, 11.294)
+light_color = Color(1.0, 0.93725, 0.79216, 1)
+light_energy = 0.326
+omni_range = 1.86
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="tube_011" type="OmniLight3D" parent="Circuit"]
 position = Vector3(9.0, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12327,7 +12484,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_011" type="OmniLight3D" parent="Circuit"]
+[node name="tube_012" type="OmniLight3D" parent="Circuit"]
 position = Vector3(20.25, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12339,7 +12496,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_012" type="OmniLight3D" parent="Circuit"]
+[node name="tube_013" type="OmniLight3D" parent="Circuit"]
 position = Vector3(2.25, 2.91, 14.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12351,7 +12508,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_013" type="OmniLight3D" parent="Circuit"]
+[node name="tube_014" type="OmniLight3D" parent="Circuit"]
 position = Vector3(6.75, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12363,7 +12520,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_014" type="OmniLight3D" parent="Circuit"]
+[node name="tube_015" type="OmniLight3D" parent="Circuit"]
 position = Vector3(2.25, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12375,7 +12532,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_015" type="OmniLight3D" parent="Circuit"]
+[node name="tube_016" type="OmniLight3D" parent="Circuit"]
 position = Vector3(6.75, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12387,7 +12544,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_016" type="OmniLight3D" parent="Circuit"]
+[node name="tube_017" type="OmniLight3D" parent="Circuit"]
 position = Vector3(10.5, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12399,7 +12556,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_017" type="OmniLight3D" parent="Circuit"]
+[node name="tube_018" type="OmniLight3D" parent="Circuit"]
 position = Vector3(10.5, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12411,7 +12568,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_018" type="OmniLight3D" parent="Circuit"]
+[node name="tube_019" type="OmniLight3D" parent="Circuit"]
 position = Vector3(14.25, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12423,7 +12580,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_019" type="OmniLight3D" parent="Circuit"]
+[node name="tube_020" type="OmniLight3D" parent="Circuit"]
 position = Vector3(14.25, 2.91, 18.75)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12435,7 +12592,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_020" type="OmniLight3D" parent="Circuit"]
+[node name="tube_021" type="OmniLight3D" parent="Circuit"]
 position = Vector3(18.0, 2.91, 14.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -12447,7 +12604,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_021" type="OmniLight3D" parent="Circuit"]
+[node name="tube_022" type="OmniLight3D" parent="Circuit"]
 position = Vector3(18.0, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12459,7 +12616,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_022" type="OmniLight3D" parent="Circuit"]
+[node name="tube_023" type="OmniLight3D" parent="Circuit"]
 position = Vector3(21.75, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12471,7 +12628,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_023" type="OmniLight3D" parent="Circuit"]
+[node name="tube_024" type="OmniLight3D" parent="Circuit"]
 position = Vector3(21.75, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12483,7 +12640,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_024" type="OmniLight3D" parent="Circuit"]
+[node name="work_025" type="OmniLight3D" parent="Circuit"]
 position = Vector3(21.619, 1.379, 13.541)
 light_color = Color(0.4902, 0.66667, 1.0, 1)
 light_energy = 0.514
@@ -12495,7 +12652,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="tube_025" type="OmniLight3D" parent="Circuit"]
+[node name="tube_026" type="OmniLight3D" parent="Circuit"]
 position = Vector3(2.4, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12507,7 +12664,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_026" type="OmniLight3D" parent="Circuit"]
+[node name="tube_027" type="OmniLight3D" parent="Circuit"]
 position = Vector3(7.2, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12519,7 +12676,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_027" type="OmniLight3D" parent="Circuit"]
+[node name="tube_028" type="OmniLight3D" parent="Circuit"]
 position = Vector3(12.0, 2.91, 22.5)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -12531,7 +12688,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_028" type="OmniLight3D" parent="Circuit"]
+[node name="tube_029" type="OmniLight3D" parent="Circuit"]
 position = Vector3(16.8, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12543,7 +12700,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_029" type="OmniLight3D" parent="Circuit"]
+[node name="tube_030" type="OmniLight3D" parent="Circuit"]
 position = Vector3(21.6, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12555,7 +12712,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_030" type="OmniLight3D" parent="Circuit"]
+[node name="tube_031" type="OmniLight3D" parent="Circuit"]
 position = Vector3(2.625, 2.91, 26.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12567,7 +12724,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_031" type="OmniLight3D" parent="Circuit"]
+[node name="tube_032" type="OmniLight3D" parent="Circuit"]
 position = Vector3(2.625, 2.91, 30.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12579,7 +12736,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_032" type="OmniLight3D" parent="Circuit"]
+[node name="tube_033" type="OmniLight3D" parent="Circuit"]
 position = Vector3(7.875, 2.91, 26.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12591,7 +12748,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_033" type="OmniLight3D" parent="Circuit"]
+[node name="tube_034" type="OmniLight3D" parent="Circuit"]
 position = Vector3(7.875, 2.91, 30.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12603,7 +12760,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_034" type="OmniLight3D" parent="Circuit"]
+[node name="work_035" type="OmniLight3D" parent="Circuit"]
 position = Vector3(2.21, 1.465, 26.614)
 light_color = Color(1.0, 0.86275, 0.59608, 1)
 light_energy = 0.517
@@ -12615,7 +12772,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="tube_035" type="OmniLight3D" parent="Circuit"]
+[node name="tube_036" type="OmniLight3D" parent="Circuit"]
 position = Vector3(13.5, 2.91, 26.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12627,7 +12784,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_036" type="OmniLight3D" parent="Circuit"]
+[node name="tube_037" type="OmniLight3D" parent="Circuit"]
 position = Vector3(13.5, 2.91, 30.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12639,7 +12796,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_037" type="OmniLight3D" parent="Circuit"]
+[node name="tube_038" type="OmniLight3D" parent="Circuit"]
 position = Vector3(18.375, 2.91, 26.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12651,7 +12808,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_038" type="OmniLight3D" parent="Circuit"]
+[node name="tube_039" type="OmniLight3D" parent="Circuit"]
 position = Vector3(18.375, 2.91, 30.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12663,7 +12820,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_039" type="OmniLight3D" parent="Circuit"]
+[node name="tube_040" type="OmniLight3D" parent="Circuit"]
 position = Vector3(22.125, 2.91, 26.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12675,7 +12832,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_040" type="OmniLight3D" parent="Circuit"]
+[node name="tube_041" type="OmniLight3D" parent="Circuit"]
 position = Vector3(22.125, 2.91, 30.75)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12687,7 +12844,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="landing_041" type="OmniLight3D" parent="Circuit"]
+[node name="landing_042" type="OmniLight3D" parent="Circuit"]
 position = Vector3(39.0, 0.313, 0.728)
 light_color = Color(1.0, 0.93725, 0.84314, 1)
 light_energy = 1.07
@@ -12699,7 +12856,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="landing_042" type="OmniLight3D" parent="Circuit"]
+[node name="landing_043" type="OmniLight3D" parent="Circuit"]
 position = Vector3(37.736, 2.404, 7.927)
 light_color = Color(1.0, 0.8902, 0.72941, 1)
 light_energy = 0.915
@@ -12711,7 +12868,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="landing_043" type="OmniLight3D" parent="Circuit"]
+[node name="landing_044" type="OmniLight3D" parent="Circuit"]
 position = Vector3(45.0, 0.313, 0.728)
 light_color = Color(1.0, 0.93725, 0.84314, 1)
 light_energy = 1.07
@@ -12723,7 +12880,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="landing_044" type="OmniLight3D" parent="Circuit"]
+[node name="landing_045" type="OmniLight3D" parent="Circuit"]
 position = Vector3(43.736, 2.404, 7.927)
 light_color = Color(1.0, 0.8902, 0.72941, 1)
 light_energy = 0.915
@@ -12735,7 +12892,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="tube_045" type="OmniLight3D" parent="Circuit"]
+[node name="tube_046" type="OmniLight3D" parent="Circuit"]
 position = Vector3(27.0, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12747,7 +12904,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_046" type="OmniLight3D" parent="Circuit"]
+[node name="tube_047" type="OmniLight3D" parent="Circuit"]
 position = Vector3(33.0, 2.91, 2.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12759,7 +12916,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_047" type="OmniLight3D" parent="Circuit"]
+[node name="tube_048" type="OmniLight3D" parent="Circuit"]
 position = Vector3(33.0, 2.91, 6.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12771,7 +12928,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_048" type="OmniLight3D" parent="Circuit"]
+[node name="tube_049" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.0, 2.91, 2.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12783,7 +12940,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_049" type="OmniLight3D" parent="Circuit"]
+[node name="tube_050" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.0, 2.91, 6.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12795,7 +12952,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_050" type="OmniLight3D" parent="Circuit"]
+[node name="tube_051" type="OmniLight3D" parent="Circuit"]
 position = Vector3(32.4, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12807,7 +12964,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_051" type="OmniLight3D" parent="Circuit"]
+[node name="tube_052" type="OmniLight3D" parent="Circuit"]
 position = Vector3(37.2, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12819,7 +12976,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_052" type="OmniLight3D" parent="Circuit"]
+[node name="tube_053" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.91, 10.5)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -12831,7 +12988,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_053" type="OmniLight3D" parent="Circuit"]
+[node name="tube_054" type="OmniLight3D" parent="Circuit"]
 position = Vector3(46.8, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12843,7 +13000,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_054" type="OmniLight3D" parent="Circuit"]
+[node name="tube_055" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.6, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12855,7 +13012,19 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_055" type="OmniLight3D" parent="Circuit"]
+[node name="work_056" type="OmniLight3D" parent="Circuit"]
+position = Vector3(38.81, 2.239, 11.3)
+light_color = Color(1.0, 0.93725, 0.79216, 1)
+light_energy = 0.326
+omni_range = 1.86
+omni_attenuation = 1.37
+light_volumetric_fog_energy = 0.4
+distance_fade_enabled = true
+distance_fade_begin = 18
+distance_fade_length = 5
+metadata/circuit = "work"
+
+[node name="tube_057" type="OmniLight3D" parent="Circuit"]
 position = Vector3(27.0, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12867,7 +13036,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_056" type="OmniLight3D" parent="Circuit"]
+[node name="tube_058" type="OmniLight3D" parent="Circuit"]
 position = Vector3(32.625, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12879,7 +13048,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_057" type="OmniLight3D" parent="Circuit"]
+[node name="tube_059" type="OmniLight3D" parent="Circuit"]
 position = Vector3(32.625, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12891,7 +13060,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_058" type="OmniLight3D" parent="Circuit"]
+[node name="tube_060" type="OmniLight3D" parent="Circuit"]
 position = Vector3(37.875, 2.91, 14.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -12903,7 +13072,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_059" type="OmniLight3D" parent="Circuit"]
+[node name="tube_061" type="OmniLight3D" parent="Circuit"]
 position = Vector3(37.875, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12915,7 +13084,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="bed_060" type="OmniLight3D" parent="Circuit"]
+[node name="bed_062" type="OmniLight3D" parent="Circuit"]
 position = Vector3(30.56, 2.21, 14.101)
 light_color = Color(1.0, 0.95686, 0.87451, 1)
 light_energy = 0.597
@@ -12927,7 +13096,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "bed"
 
-[node name="tube_061" type="OmniLight3D" parent="Circuit"]
+[node name="tube_063" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.91, 14.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -12939,7 +13108,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_062" type="OmniLight3D" parent="Circuit"]
+[node name="tube_064" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -12951,7 +13120,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_063" type="OmniLight3D" parent="Circuit"]
+[node name="tube_065" type="OmniLight3D" parent="Circuit"]
 position = Vector3(46.125, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12963,7 +13132,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_064" type="OmniLight3D" parent="Circuit"]
+[node name="tube_066" type="OmniLight3D" parent="Circuit"]
 position = Vector3(46.125, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12975,7 +13144,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_065" type="OmniLight3D" parent="Circuit"]
+[node name="tube_067" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.375, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -12987,7 +13156,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="bed_066" type="OmniLight3D" parent="Circuit"]
+[node name="bed_068" type="OmniLight3D" parent="Circuit"]
 position = Vector3(53.44, 2.21, 14.237)
 light_color = Color(1.0, 0.95686, 0.87451, 1)
 light_energy = 0.597
@@ -12999,7 +13168,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "bed"
 
-[node name="tube_067" type="OmniLight3D" parent="Circuit"]
+[node name="tube_069" type="OmniLight3D" parent="Circuit"]
 position = Vector3(31.5, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13011,7 +13180,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_068" type="OmniLight3D" parent="Circuit"]
+[node name="tube_070" type="OmniLight3D" parent="Circuit"]
 position = Vector3(35.625, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13023,7 +13192,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_069" type="OmniLight3D" parent="Circuit"]
+[node name="tube_071" type="OmniLight3D" parent="Circuit"]
 position = Vector3(40.875, 2.91, 22.5)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -13035,7 +13204,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_070" type="OmniLight3D" parent="Circuit"]
+[node name="tube_072" type="OmniLight3D" parent="Circuit"]
 position = Vector3(46.125, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13047,7 +13216,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_071" type="OmniLight3D" parent="Circuit"]
+[node name="tube_073" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.375, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13059,7 +13228,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_072" type="OmniLight3D" parent="Circuit"]
+[node name="work_074" type="OmniLight3D" parent="Circuit"]
 position = Vector3(33.376, 2.382, 22.5)
 light_color = Color(1.0, 0.92157, 0.8, 1)
 light_energy = 0.56
@@ -13071,7 +13240,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="tube_073" type="OmniLight3D" parent="Circuit"]
+[node name="tube_075" type="OmniLight3D" parent="Circuit"]
 position = Vector3(32.4, 2.91, 25.5)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -13083,7 +13252,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_074" type="OmniLight3D" parent="Circuit"]
+[node name="tube_076" type="OmniLight3D" parent="Circuit"]
 position = Vector3(37.2, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13095,7 +13264,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_075" type="OmniLight3D" parent="Circuit"]
+[node name="tube_077" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13107,7 +13276,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_076" type="OmniLight3D" parent="Circuit"]
+[node name="tube_078" type="OmniLight3D" parent="Circuit"]
 position = Vector3(46.8, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13119,7 +13288,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_077" type="OmniLight3D" parent="Circuit"]
+[node name="tube_079" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.6, 2.91, 25.5)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -13131,7 +13300,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_078" type="OmniLight3D" parent="Circuit"]
+[node name="tube_080" type="OmniLight3D" parent="Circuit"]
 position = Vector3(32.25, 2.91, 28.875)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13143,7 +13312,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_079" type="OmniLight3D" parent="Circuit"]
+[node name="tube_081" type="OmniLight3D" parent="Circuit"]
 position = Vector3(32.25, 2.91, 32.625)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13155,7 +13324,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_080" type="OmniLight3D" parent="Circuit"]
+[node name="tube_082" type="OmniLight3D" parent="Circuit"]
 position = Vector3(36.75, 2.91, 28.875)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13167,7 +13336,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_081" type="OmniLight3D" parent="Circuit"]
+[node name="tube_083" type="OmniLight3D" parent="Circuit"]
 position = Vector3(36.75, 2.91, 32.625)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13179,7 +13348,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_082" type="OmniLight3D" parent="Circuit"]
+[node name="work_084" type="OmniLight3D" parent="Circuit"]
 position = Vector3(38.221, 1.876, 32.849)
 light_color = Color(0.76863, 0.8549, 1.0, 1)
 light_energy = 0.395
@@ -13191,7 +13360,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="tube_083" type="OmniLight3D" parent="Circuit"]
+[node name="tube_085" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.91, 28.875)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13203,7 +13372,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_084" type="OmniLight3D" parent="Circuit"]
+[node name="tube_086" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.91, 32.625)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13215,7 +13384,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_085" type="OmniLight3D" parent="Circuit"]
+[node name="tube_087" type="OmniLight3D" parent="Circuit"]
 position = Vector3(47.25, 2.91, 28.875)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13227,7 +13396,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_086" type="OmniLight3D" parent="Circuit"]
+[node name="tube_088" type="OmniLight3D" parent="Circuit"]
 position = Vector3(47.25, 2.91, 32.625)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13239,7 +13408,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_087" type="OmniLight3D" parent="Circuit"]
+[node name="tube_089" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.75, 2.91, 28.875)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13251,7 +13420,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_088" type="OmniLight3D" parent="Circuit"]
+[node name="tube_090" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.75, 2.91, 32.625)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13263,7 +13432,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_089" type="OmniLight3D" parent="Circuit"]
+[node name="work_091" type="OmniLight3D" parent="Circuit"]
 position = Vector3(45.779, 1.876, 28.685)
 light_color = Color(0.76863, 0.8549, 1.0, 1)
 light_energy = 0.395
@@ -13275,7 +13444,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="work_090" type="OmniLight3D" parent="Circuit"]
+[node name="work_092" type="OmniLight3D" parent="Circuit"]
 position = Vector3(47.184, 1.465, 28.882)
 light_color = Color(1.0, 0.86275, 0.59608, 1)
 light_energy = 0.517
@@ -13287,7 +13456,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="tube_091" type="OmniLight3D" parent="Circuit"]
+[node name="tube_093" type="OmniLight3D" parent="Circuit"]
 position = Vector3(32.4, 2.91, 36.75)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13299,7 +13468,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_092" type="OmniLight3D" parent="Circuit"]
+[node name="tube_094" type="OmniLight3D" parent="Circuit"]
 position = Vector3(37.2, 2.91, 36.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13311,7 +13480,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_093" type="OmniLight3D" parent="Circuit"]
+[node name="tube_095" type="OmniLight3D" parent="Circuit"]
 position = Vector3(42.0, 2.91, 36.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13323,7 +13492,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_094" type="OmniLight3D" parent="Circuit"]
+[node name="tube_096" type="OmniLight3D" parent="Circuit"]
 position = Vector3(46.8, 2.91, 36.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13335,7 +13504,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_095" type="OmniLight3D" parent="Circuit"]
+[node name="tube_097" type="OmniLight3D" parent="Circuit"]
 position = Vector3(51.6, 2.91, 36.75)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13347,7 +13516,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="lock_096" type="OmniLight3D" parent="Circuit"]
+[node name="lock_098" type="OmniLight3D" parent="Circuit"]
 position = Vector3(75.0, 2.132, 6.25)
 light_color = Color(1.0, 0.9098, 0.84706, 1)
 light_energy = 1.128
@@ -13359,7 +13528,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "lock"
 
-[node name="landing_097" type="OmniLight3D" parent="Circuit"]
+[node name="landing_099" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.0, 0.313, 0.728)
 light_color = Color(1.0, 0.93725, 0.84314, 1)
 light_energy = 1.07
@@ -13371,7 +13540,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="landing_098" type="OmniLight3D" parent="Circuit"]
+[node name="landing_100" type="OmniLight3D" parent="Circuit"]
 position = Vector3(79.736, 2.404, 7.927)
 light_color = Color(1.0, 0.8902, 0.72941, 1)
 light_energy = 0.915
@@ -13383,7 +13552,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="tube_099" type="OmniLight3D" parent="Circuit"]
+[node name="tube_101" type="OmniLight3D" parent="Circuit"]
 position = Vector3(57.0, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13395,7 +13564,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_100" type="OmniLight3D" parent="Circuit"]
+[node name="tube_102" type="OmniLight3D" parent="Circuit"]
 position = Vector3(63.0, 2.91, 2.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13407,7 +13576,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_101" type="OmniLight3D" parent="Circuit"]
+[node name="tube_103" type="OmniLight3D" parent="Circuit"]
 position = Vector3(63.0, 2.91, 6.75)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13419,7 +13588,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_102" type="OmniLight3D" parent="Circuit"]
+[node name="tube_104" type="OmniLight3D" parent="Circuit"]
 position = Vector3(69.0, 2.91, 2.25)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13431,7 +13600,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_103" type="OmniLight3D" parent="Circuit"]
+[node name="tube_105" type="OmniLight3D" parent="Circuit"]
 position = Vector3(69.0, 2.91, 6.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13443,7 +13612,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_104" type="OmniLight3D" parent="Circuit"]
+[node name="tube_106" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.25, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13455,7 +13624,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_105" type="OmniLight3D" parent="Circuit"]
+[node name="tube_107" type="OmniLight3D" parent="Circuit"]
 position = Vector3(66.75, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13467,7 +13636,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_106" type="OmniLight3D" parent="Circuit"]
+[node name="tube_108" type="OmniLight3D" parent="Circuit"]
 position = Vector3(71.25, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13479,7 +13648,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_107" type="OmniLight3D" parent="Circuit"]
+[node name="tube_109" type="OmniLight3D" parent="Circuit"]
 position = Vector3(75.75, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13491,7 +13660,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_108" type="OmniLight3D" parent="Circuit"]
+[node name="tube_110" type="OmniLight3D" parent="Circuit"]
 position = Vector3(79.5, 2.91, 10.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13503,7 +13672,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_109" type="OmniLight3D" parent="Circuit"]
+[node name="tube_111" type="OmniLight3D" parent="Circuit"]
 position = Vector3(82.5, 2.541, 18.0)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.51
@@ -13515,7 +13684,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_110" type="OmniLight3D" parent="Circuit"]
+[node name="tube_112" type="OmniLight3D" parent="Circuit"]
 position = Vector3(82.5, 2.541, 24.0)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.791
@@ -13527,7 +13696,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_111" type="OmniLight3D" parent="Circuit"]
+[node name="tube_113" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.25, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13539,7 +13708,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_112" type="OmniLight3D" parent="Circuit"]
+[node name="tube_114" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.25, 2.91, 18.75)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13551,7 +13720,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_113" type="OmniLight3D" parent="Circuit"]
+[node name="tube_115" type="OmniLight3D" parent="Circuit"]
 position = Vector3(66.75, 2.91, 14.25)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13563,7 +13732,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_114" type="OmniLight3D" parent="Circuit"]
+[node name="tube_116" type="OmniLight3D" parent="Circuit"]
 position = Vector3(66.75, 2.91, 18.75)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13575,7 +13744,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="work_115" type="OmniLight3D" parent="Circuit"]
+[node name="work_117" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.828, 1.424, 16.408)
 light_color = Color(1.0, 0.87451, 0.63922, 1)
 light_energy = 0.519
@@ -13587,7 +13756,7 @@ distance_fade_begin = 18
 distance_fade_length = 5
 metadata/circuit = "work"
 
-[node name="tube_116" type="OmniLight3D" parent="Circuit"]
+[node name="tube_118" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.25, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13599,7 +13768,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_117" type="OmniLight3D" parent="Circuit"]
+[node name="tube_119" type="OmniLight3D" parent="Circuit"]
 position = Vector3(66.75, 2.91, 22.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13611,7 +13780,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_118" type="OmniLight3D" parent="Circuit"]
+[node name="tube_120" type="OmniLight3D" parent="Circuit"]
 position = Vector3(70.5, 2.91, 15.0)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 0.937
@@ -13623,7 +13792,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_119" type="OmniLight3D" parent="Circuit"]
+[node name="tube_121" type="OmniLight3D" parent="Circuit"]
 position = Vector3(70.5, 2.91, 21.0)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13635,7 +13804,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_120" type="OmniLight3D" parent="Circuit"]
+[node name="tube_122" type="OmniLight3D" parent="Circuit"]
 position = Vector3(73.5, 2.91, 15.0)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13647,7 +13816,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_121" type="OmniLight3D" parent="Circuit"]
+[node name="tube_123" type="OmniLight3D" parent="Circuit"]
 position = Vector3(78.0, 2.91, 15.0)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 1.28
@@ -13659,7 +13828,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="bed_122" type="OmniLight3D" parent="Circuit"]
+[node name="bed_124" type="OmniLight3D" parent="Circuit"]
 position = Vector3(80.318, 2.171, 13.485)
 light_color = Color(1.0, 0.94118, 0.86275, 1)
 light_energy = 0.701
@@ -13671,7 +13840,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "bed"
 
-[node name="tube_123" type="OmniLight3D" parent="Circuit"]
+[node name="tube_125" type="OmniLight3D" parent="Circuit"]
 position = Vector3(73.5, 2.91, 21.0)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13683,7 +13852,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_124" type="OmniLight3D" parent="Circuit"]
+[node name="tube_126" type="OmniLight3D" parent="Circuit"]
 position = Vector3(78.0, 2.91, 21.0)
 light_color = Color(0.88627, 0.90588, 1.0, 1)
 light_energy = 1.28
@@ -13695,7 +13864,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="bed_125" type="OmniLight3D" parent="Circuit"]
+[node name="bed_127" type="OmniLight3D" parent="Circuit"]
 position = Vector3(80.318, 2.171, 19.485)
 light_color = Color(0.77255, 0.8549, 1.0, 1)
 light_energy = 0.701
@@ -13707,7 +13876,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "bed"
 
-[node name="landing_126" type="OmniLight3D" parent="Circuit"]
+[node name="landing_128" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.0, 0.313, 38.272)
 light_color = Color(1.0, 0.93725, 0.84314, 1)
 light_energy = 1.07
@@ -13719,7 +13888,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="landing_127" type="OmniLight3D" parent="Circuit"]
+[node name="landing_129" type="OmniLight3D" parent="Circuit"]
 position = Vector3(82.264, 2.404, 31.073)
 light_color = Color(1.0, 0.8902, 0.72941, 1)
 light_energy = 0.915
@@ -13731,7 +13900,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "landing"
 
-[node name="tube_128" type="OmniLight3D" parent="Circuit"]
+[node name="tube_130" type="OmniLight3D" parent="Circuit"]
 position = Vector3(57.0, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13743,7 +13912,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_129" type="OmniLight3D" parent="Circuit"]
+[node name="tube_131" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.25, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13755,7 +13924,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_130" type="OmniLight3D" parent="Circuit"]
+[node name="tube_132" type="OmniLight3D" parent="Circuit"]
 position = Vector3(66.75, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13767,7 +13936,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_131" type="OmniLight3D" parent="Circuit"]
+[node name="tube_133" type="OmniLight3D" parent="Circuit"]
 position = Vector3(71.25, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13779,7 +13948,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_132" type="OmniLight3D" parent="Circuit"]
+[node name="tube_134" type="OmniLight3D" parent="Circuit"]
 position = Vector3(75.75, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13791,7 +13960,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_133" type="OmniLight3D" parent="Circuit"]
+[node name="tube_135" type="OmniLight3D" parent="Circuit"]
 position = Vector3(79.5, 2.91, 25.5)
 light_color = Color(0.87059, 0.91765, 1.0, 1)
 light_energy = 0.937
@@ -13803,7 +13972,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_134" type="OmniLight3D" parent="Circuit"]
+[node name="tube_136" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.4, 2.541, 28.5)
 light_color = Color(1.0, 0.92941, 0.80784, 1)
 light_energy = 0.791
@@ -13815,7 +13984,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_135" type="OmniLight3D" parent="Circuit"]
+[node name="tube_137" type="OmniLight3D" parent="Circuit"]
 position = Vector3(67.2, 2.541, 28.5)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.51
@@ -13827,7 +13996,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_136" type="OmniLight3D" parent="Circuit"]
+[node name="tube_138" type="OmniLight3D" parent="Circuit"]
 position = Vector3(72.0, 2.541, 28.5)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.791
@@ -13839,7 +14008,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_137" type="OmniLight3D" parent="Circuit"]
+[node name="tube_139" type="OmniLight3D" parent="Circuit"]
 position = Vector3(76.8, 2.541, 28.5)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.791
@@ -13851,7 +14020,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_138" type="OmniLight3D" parent="Circuit"]
+[node name="tube_140" type="OmniLight3D" parent="Circuit"]
 position = Vector3(81.6, 2.541, 28.5)
 light_color = Color(1.0, 0.92941, 0.80784, 1)
 light_energy = 0.51
@@ -13863,7 +14032,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_139" type="OmniLight3D" parent="Circuit"]
+[node name="tube_141" type="OmniLight3D" parent="Circuit"]
 position = Vector3(62.25, 2.541, 32.25)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.51
@@ -13875,7 +14044,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_140" type="OmniLight3D" parent="Circuit"]
+[node name="tube_142" type="OmniLight3D" parent="Circuit"]
 position = Vector3(66.75, 2.541, 32.25)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.791
@@ -13887,7 +14056,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_141" type="OmniLight3D" parent="Circuit"]
+[node name="tube_143" type="OmniLight3D" parent="Circuit"]
 position = Vector3(66.75, 2.541, 36.75)
 light_color = Color(1.0, 0.92941, 0.80784, 1)
 light_energy = 0.51
@@ -13899,7 +14068,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_142" type="OmniLight3D" parent="Circuit"]
+[node name="tube_144" type="OmniLight3D" parent="Circuit"]
 position = Vector3(71.25, 2.541, 32.25)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.791
@@ -13911,7 +14080,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_143" type="OmniLight3D" parent="Circuit"]
+[node name="tube_145" type="OmniLight3D" parent="Circuit"]
 position = Vector3(71.25, 2.541, 36.75)
 light_color = Color(1.0, 0.92941, 0.80784, 1)
 light_energy = 0.51
@@ -13923,7 +14092,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_144" type="OmniLight3D" parent="Circuit"]
+[node name="tube_146" type="OmniLight3D" parent="Circuit"]
 position = Vector3(75.75, 2.541, 32.25)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.791
@@ -13935,7 +14104,7 @@ distance_fade_begin = 25
 distance_fade_length = 5
 metadata/circuit = "tube"
 
-[node name="tube_145" type="OmniLight3D" parent="Circuit"]
+[node name="tube_147" type="OmniLight3D" parent="Circuit"]
 position = Vector3(75.75, 2.541, 36.75)
 light_color = Color(1.0, 0.8549, 0.67059, 1)
 light_energy = 0.791

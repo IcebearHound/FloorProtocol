@@ -798,6 +798,7 @@ def eastern(d,r):
         put(d,'hydrant',83.853,10.514,-Q)
         put(d,'camera',83.754,10.557,-Q,2.503)
         caution(2,(64.098,1.697,9.133),.524)
+        d.flag('return_poster',(71.553,1.746,9.135))
         d.flag('suction',(71.968,0,10.463))
     elif t in ('进水泵房','回流机组'):
         pump_hall(d,r,t=='回流机组')
