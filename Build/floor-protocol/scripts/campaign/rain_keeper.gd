@@ -156,9 +156,10 @@ func animate(now: float,mood: String,pull: float) -> bool:
 	# The red figure stops in mid-step, not in a new, neutral idle pose.
 	var frozen=mood=="held" and not washed and not snap
 	if not frozen:
-		run=lerpf(run,1. if mood in ["closing","rush","strike"] else 0.,spring)
-		moving=lerpf(moving,1. if travel>.00015 else 0.,spring)
 		var pace=travel/maxf(.001,dt)
+		var fast=mood in ["closing","rush","strike"] or (washed and mood=="call" and pace>3.2)
+		run=lerpf(run,1. if fast else 0.,spring)
+		moving=lerpf(moving,1. if travel>.00015 else 0.,spring)
 		stride_length=lerpf(stride_length,lerpf(1.31,clampf(2.35+.122*pace,2.58,3.87),run),spring)
 	listening=lerpf(listening,1. if mood in ["listen","held","call","lost"] else 0.,spring)
 	strain=lerpf(strain,1. if mood in ["strike","snatch"] else 0.,spring)

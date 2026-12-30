@@ -45,6 +45,7 @@ class Runner extends Node3D:
 
 class Block extends Node3D:
 	var ORIGIN=Vector3.ZERO
+	var map_kind=""
 	var authority=false
 	var paused=false
 	var rain
@@ -72,6 +73,7 @@ class Block extends Node3D:
 		root=self; c=self; game=self; five_day=self; vitals=self; sound=self
 	func spatial(key: String,point: Vector3,_volume: float,source: Node3D=null):
 		cues.append([key,point,source])
+	func hold_breath(_weight: float): pass
 	func approach(id: String) -> Vector3:
 		return Vector3(0,0,94) if id=="home_door" else Vector3.ZERO
 	func clear_line(a: Vector3,b: Vector3) -> bool:
@@ -150,6 +152,16 @@ func saves():
 	expect(s.lock[0]==3.,"a client presentation cannot steer the authoritative strike")
 	s.at=[0.,0.,INF]
 	expect(not Rules.valid(s) and not Story.valid(f),"non-finite placement")
+	s=Rules.route(Rules.ASH,71)
+	s.at=[0.,0.,0.]; s.echo=[0.,0.,1.65]; s.yaw=0.; s.mode="listen"; s.quiet=1
+	s.bell=12.6
+	expect(Rules.valid(s),"older street saves still accept the distant warning")
+	s.veer=1
+	expect(not Rules.valid(s),"no shoulder pass before both replies")
+	s.quiet=2; Rules.finish(s,"silence")
+	expect(Rules.valid(JSON.parse_string(JSON.stringify(s))),"a peer can see the same harmless exit")
+	s.veer=2
+	expect(not Rules.valid(s),"invalid direction of the head turn")
 
 func timers():
 	var profiles={}
@@ -165,14 +177,16 @@ func timers():
 			var closest=gap
 			var saw=false
 			for i in 264:
+				var before=s.mode
 				var pace=Rules.step(s,.05,gap,true,false,true)
-				if s.mode=="snatch": s.rush=minf(26.,gap+8.7)/11.65
+				if before!="snatch" and s.mode=="snatch":
+					s.rush=Rules.bell_runout(gap)/Rules.BELL_RUSH if day==Rules.ASH else 8.74/9.6
 				if s.mode=="rush": saw=true
 				gap+=.05*(5.-pace)
 				closest=minf(closest,gap)
 				if s.mode=="gone": break
 			expect(closest>Rules.REACH,"escape margin seed %s / %d"%[day,seed_value])
-			if day==Rules.ASH: expect(saw,"the bell is not bypassed by straight sprinting")
+			if day==Rules.ASH: expect(saw and closest<3.1,"a full sprint is a near miss, not a distant charge: %d"%seed_value)
 	expect(profiles.size()==512,"different thresholds on both streets")
 	var s=Rules.route(Rules.INK,174)
 	s.peer=17
@@ -239,6 +253,24 @@ func guest_footing():
 	expect(stage.coat.position.z>mark.z and stage.coat.position.z<s.at[2] and stage.coat.phase!=stride,"ordinary interpolated strides resume on release")
 	stage.free()
 
+func guest_bell():
+	var stage=Walk.Stage.new()
+	var s=Rules.route(Rules.ASH,133)
+	s.peer=runner.peer_id; s.at=[0.,0.,-1.65]; s.echo=[0.,0.,0.]; s.yaw=0.
+	s.mode="listen"; s.quiet=1
+	stage.start(site,s)
+	for i in 45:
+		s.time+=DT
+		stage.present(s,DT)
+	expect(stage.coat.head.rotation.z<-.82 and stage.shadow.slick.get_shader_parameter("tilt")>.9,"the hood and the road bend together")
+	expect("还在听" in Rules.hint(s,runner.peer_id) and Rules.hint(s,23).is_empty(),"silence still matters after the clapper stops")
+	s.quiet=2; Rules.finish(s,"silence")
+	s.veer=-1; s.at=[0.,0.,5.4]; s.time=1.21
+	stage.present(s,DT)
+	var back=stage.coat.head.global_basis.z.normalized().dot(stage.coat.global_basis.z.normalized())
+	expect(back<-.85 and stage.coat.visible and Rules.hint(s,runner.peer_id).is_empty(),"a late snapshot faces backward without another attack prompt")
+	stage.free()
+
 func run(day: String,control: String):
 	site.hits=0
 	runner.position=Vector3.ZERO; runner.yaw=PI; runner.health=100.; runner.crouching=false
@@ -265,6 +297,8 @@ func run(day: String,control: String):
 		runner.hidden=false
 	var closest=INF
 	var passed=false
+	var stops=[]
+	var lock=[]
 	var started=0.
 	var last_noise=Vector3.INF
 	var fixed_yaw=INF
@@ -292,7 +326,10 @@ func run(day: String,control: String):
 		if control=="buddy" and s.mode=="held" and not is_finite(fixed_yaw):
 			fixed_yaw=s.yaw
 		if control=="buddy" and s.mode=="held" and s.time<.65: velocity.x=1.12
-		if control=="still" and s.mode in ["listen","call"]: velocity.z=0.
+		if control in ["still","barricade"] and "call" in states: velocity.z=0.
+		if control=="barricade" and s.mode=="listen" and s.quiet==1 and not is_instance_valid(wall):
+			wall=site.box(runner.position+Vector3(0,1.37,2.3),Vector3(11.,2.8,.24))
+			await physics_frame
 		if control=="ride" and s.mode=="closing": site.rides.riders[runner.peer_id]={}
 		if control=="dodge" and s.mode=="snatch" and s.time<.05:
 			sidestep=1.26
@@ -324,8 +361,12 @@ func run(day: String,control: String):
 			closest=minf(closest,walk.body.position.distance_to(runner.position))
 			if walk.body.position.z>runner.position.z: passed=true
 			if wall and walk.body.position.z>=wall.position.z-.45: touched_wall=true
+		if control=="dodge" and s.mode=="rush":
+			expect(lock==[s.echo,s.lock],"a sidestep leaves the wet strike lane behind")
 		if states.is_empty() or states[-1]!=s.mode:
 			states.append(s.mode)
+			if s.mode=="snatch": lock=[s.echo.duplicate(),s.lock.duplicate()]
+			if s.mode=="listen": stops.append(Walk.Ground.flat(walk.body.position-Walk.Ground.read(s.echo)).length())
 			expect(Rules.valid(JSON.parse_string(JSON.stringify(s))),"save state "+day+"/"+s.mode)
 		if s.mode=="gone" or wall and s.mode=="miss": break
 		if i%48==0: await physics_frame
@@ -336,7 +377,11 @@ func run(day: String,control: String):
 	else: expect(site.hits==0,"unfair contact: "+control)
 	if control=="wall": expect(touched_wall and states.has("miss"),"closed barrier consumes a charge")
 	if control=="glance": expect(states.has("held") and s.outcome=="gate","hold gaze to reach the gate")
-	if control in ["quiet","still"]: expect(s.outcome=="silence" and s.quiet==2,"two silent replies lose the listener")
+	if control in ["quiet","still","barricade"]:
+		expect(s.outcome=="silence" and s.quiet==2,"two silent replies lose the listener")
+		expect(stops.size()==2 and absf(stops[0]-4.4)<.15 and absf(stops[1]-1.65)<.15,"close on the last sound twice: "+str(stops))
+	if control=="still": expect(s.has("veer") and passed and closest>.95,"a clean escape passes the shoulder without crossing the player")
+	if control=="barricade": expect(not passed and not s.has("veer"),"no exit run through a wall")
 	if control=="dodge": expect("rush" in states and passed,"a sidestep lets the blind rush pass")
 	if control=="ride": expect(s.outcome=="ride","a ride breaks pursuit")
 	if control=="resume": expect(resumed,"tested interrupted charge")
@@ -541,11 +586,12 @@ func exercise():
 	await physics_frame
 	await guest_turn()
 	guest_footing()
+	guest_bell()
 	await kerb()
 	await wick_lane()
 	await linked()
 	for trial in ["walk","sprint","glance","wall","ride","resume","resume_road","buddy"]: await run(Rules.INK,trial)
-	for trial in ["walk","sprint","still","quiet","dodge"]: await run(Rules.ASH,trial)
+	for trial in ["walk","sprint","still","barricade","quiet","dodge","wall","ride"]: await run(Rules.ASH,trial)
 	site.queue_free()
 	await process_frame
 	print("RAIN fixture checks=",assertions," failures=",failures.size())

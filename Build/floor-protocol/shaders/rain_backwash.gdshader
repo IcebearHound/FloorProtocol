@@ -11,6 +11,7 @@ uniform float pressure;
 uniform float reach;
 uniform float limit;
 uniform float bell;
+uniform float tilt = 0.;
 uniform float ink;
 uniform bool white;
 // Project into the actual floor, with separate height checks for the
@@ -40,13 +41,16 @@ void fragment(){
 			float chord=delta+.084*(grit.g-.5);
 			wave+=exp(-16.*abs(chord))+.21*exp(-21.*abs(chord+.141));
 		}
-		wave*=.32+.68*pressure;
+		wave*=(.32+.68*pressure)*(1.-tilt);
 	}
 	// Stretch early in the approach. The ribbed top reaches the runner
 	// before either of the keeper's real feet does.
 	float length_m=min(reach,limit+.26)*(.984+.016*sin(5.*age));
 	float v=p.y/max(.3,length_m);
 	float sway=sin(age*4.48)*.037*v+.032*sin(1.77*p.y+age);
+	// The boots stay put. The neck in the water bends with the head
+	// behind the player, even if they never look over their shoulder.
+	sway+=tilt*smoothstep(.55,.84,v)*.53;
 	vec2 uv=vec2(.5+(p.x+sway)/(2.31+1.445*v),1.-v);
 	vec2 blur=(tile-.5)*.039+.014*(grit-.5);
 	uv+=blur;
@@ -65,7 +69,7 @@ void fragment(){
 	vec3 base=mix(vec3(.007,.012,.013),vec3(.063,.095,.098),grit.x);
 	base+=tint*(spec*.208+rim*.194)*(.38+tile.x);
 	base=mix(base,vec3(.0018,.0022,.0038),min(1.,body*1.6));
-	base+=tint*(wave*.91+hem*.061*pressure+rim*spec*.145);
+	base+=tint*(wave*.91+hem*(.061*pressure+.57*tilt)+rim*spec*.145);
 	float opacity=body*(.635+.232*tile.x)+film*(.27+.19*spec)+wave*.799;
 	ALBEDO=OUTPUT_IS_SRGB ? pow(base,vec3(.4545)) : base;
 	ALPHA=ink*end*(1.-smoothstep(1.25,2.076,abs(p.x)))*clamp(opacity,0.,.914);

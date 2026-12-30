@@ -5,6 +5,10 @@ const INK="D1-05"
 const ASH="D2-03"
 const LINGER=2.48
 const REACH=1.32
+const BELL_DRAW=.98
+const BELL_RUSH=11.65
+const FIRST_STOP=4.4
+const LAST_STOP=1.65
 
 static func leg(f: Dictionary) -> String:
 	match f.get("event",""):
@@ -24,10 +28,12 @@ static func route(event: String,seed_value: int) -> Dictionary:
 	var rng=random_stream(seed_value,402 if white else 207)
 	return {
 		"event":event,"peer":0,"mode":"track","time":0.,"age":0.,
-		"exit":rng.randf_range(9.,12.5),"lead":rng.randf_range(11.1,14.1),
+		"exit":rng.randf_range(6.5,8.4) if white else rng.randf_range(9.,12.5),
+		"lead":rng.randf_range(9.4,11.6) if white else rng.randf_range(11.1,14.1),
 		"pace":rng.randf_range(6.94,7.81) if white else rng.randf_range(5.45,5.92),
-		"bell":rng.randf_range(9.76,12.66),"warning":rng.randf_range(1.21,1.59),
-		"delay":rng.randf_range(.68,.96) if white else rng.randf_range(.88,1.12),"quiet":0,"noted":0.,
+		"bell":rng.randf_range(7.6,8.6) if white else rng.randf_range(9.76,12.66),
+		"warning":rng.randf_range(1.21,1.59),
+		"delay":rng.randf_range(.48,.71) if white else rng.randf_range(.88,1.12),"quiet":0,"noted":0.,
 		"stare":0.,"force":0.,"rush":0.,"attempt":0,"outcome":""
 	}
 
@@ -47,9 +53,15 @@ static func miss(s: Dictionary):
 static func running(s: Dictionary) -> bool:
 	return not s.is_empty() and s.mode not in ["track","gone","retreat","hit"]
 
+# Lock once, before the arm goes up. A full 5 m/s sprint should just
+# outrun the hand; losing speed or stopping in the lane is dangerous.
+static func bell_runout(gap: float) -> float:
+	var head_start=gap+5.*BELL_DRAW
+	return minf(26.,(head_start-2.05)*BELL_RUSH/(BELL_RUSH-5.))
+
 # Speed request in metres/second. Collision, targets, capture and escape
 # are resolved by the authoritative walk in the actual street.
-static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,noisy: bool) -> float:
+static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,noisy: bool,echo_gap: float=-1.) -> float:
 	if s.mode in ["gone","track"]: return 0.
 	s.time+=dt; s.age+=dt
 	var t=float(s.time)
@@ -66,7 +78,7 @@ static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,no
 		if t>s.rush:
 			miss(s)
 			return 0.
-		return 11.65 if s.event==ASH else 9.6
+		return BELL_RUSH if s.event==ASH else 9.6
 	if s.mode=="miss":
 		if t>1.42:
 			if s.attempt>=2: finish(s,"sidestep")
@@ -85,7 +97,7 @@ static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,no
 			if s.stare<=0.: change(s,"closing")
 			return 0.
 	if s.mode=="snatch":
-		if t>=(.98 if s.event==ASH else .86):
+		if t>=(BELL_DRAW if s.event==ASH else .86):
 			s.attempt+=1
 			change(s,"rush")
 		return 0.
@@ -96,12 +108,19 @@ static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,no
 		s.force=minf(1.,s.force+dt*.8)
 		var pace=s.pace+2.71*smoothstep(6.,14.,gap)
 		return lerpf(2.46,pace,smoothstep(.0,1.,s.force))
+	# The boots keep coming after yours stop. Brake at the last sound,
+	# not at the current position of someone quietly backing away.
+	if echo_gap<0.: echo_gap=gap
+	var last=s.quiet>0
 	if s.mode=="call":
 		if t>=s.warning:
 			s.noted=0.
 			change(s,"listen")
 			return 0.
-		return 3.82*(1.-smoothstep(.23,s.warning,t)) if gap>5.6 else 0.
+		var room=maxf(0.,echo_gap-(LAST_STOP if last else FIRST_STOP))
+		var pace=6.4*(1.-smoothstep(.54,s.warning,t))
+		if last: pace=6.1*smoothstep(.22,.38,t)*(1.-smoothstep(.86,s.warning,t))
+		return minf(pace,room/maxf(dt,.001))
 	if s.mode=="listen":
 		s.noted=move_toward(s.noted,1. if noisy and clear else 0.,dt*(1. if noisy and clear else 2.))
 		if s.noted>=.21:
@@ -113,20 +132,23 @@ static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,no
 			else: change(s,"lost")
 		return 0.
 	if s.mode=="lost":
-		if t>1.33: change(s,"closing")
+		if t>.96: change(s,"closing")
 		return 0.
-	# Late bell for a quiet crossing, or early if the runner is gaining.
-	if clear and (gap<s.bell or t>=3.13 and gap<21.):
+	# Older walks saved a longer first bell distance. Never give the
+	# second warning from the same spot as the first one.
+	var toll=3.75 if last else minf(8.6,s.bell)
+	if echo_gap<.92 or (clear and echo_gap<=toll):
 		change(s,"call")
 		return 0.
-	return s.pace*smoothstep(.04,.8,t)
+	return (s.pace+1.8*smoothstep(7.,14.,echo_gap))*smoothstep(.02,.44,t)
 
 static func hint(s: Dictionary,peer: int) -> String:
 	if not running(s) or int(s.peer)!=peer: return ""
 	if s.mode in ["snatch","rush"]: return "向侧面闪开" if s.event==ASH or s.mode=="rush" else "回头盯住红伞"
 	if s.event==INK:
 		if s.mode in ["closing","wake"]: return "按住 Alt 回望红伞"
-	elif s.mode in ["call","listen"]: return "铃在响，停步或按 Ctrl 蹲行"
+	elif s.mode=="call": return "铃在响，停步或按 Ctrl 蹲行"
+	elif s.mode=="listen": return "它还在听，停步或按 Ctrl 蹲行"
 	return ""
 
 static func point_ok(point: Variant) -> bool:
@@ -146,6 +168,9 @@ static func valid(s: Variant) -> bool:
 	if s.pace<5. or s.pace>8. or s.rush>2.4 or s.force>1. or s.stare>1.: return false
 	if s.exit>13. or s.lead>15. or s.warning>1.6 or s.delay>1.2 or s.bell>13.: return false
 	if s.has("first") and not point_ok(s.first): return false
+	if s.has("veer"):
+		if not (s.veer is float or s.veer is int) or absf(s.veer)!=1.: return false
+		if s.event!=ASH or s.quiet!=2 or s.outcome!="silence" or s.mode not in ["retreat","gone"]: return false
 	if s.mode=="track": return not s.has("at")
 	if s.mode=="gone": return true
 	if s.mode in ["rush","snatch"] and not point_ok(s.get("lock")): return false

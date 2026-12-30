@@ -17,7 +17,10 @@ var last_foot=-10.
 var elapsed=0.
 var step_count=0
 var white=false
-var second=false
+var double_toll=false
+var next_beat=0.
+var turned=false
+var tilt=0.
 var last_hold=-10.
 var anchor=Vector3.ZERO
 var across=Vector3.ZERO
@@ -49,6 +52,7 @@ func start(world,s: Dictionary):
 	bronze=AudioStreamPlayer3D.new()
 	bronze.bus="SFX"; bronze.stream=BELL
 	bronze.unit_size=5.; bronze.max_distance=27.
+	if white: bronze.max_db=-6.
 	add_child(bronze)
 
 func ring(pitch: float,level: float):
@@ -75,8 +79,9 @@ func signal_mode(s: Dictionary):
 				last_hold=elapsed
 				fx.spatial("enemy_umbrella_hold",coat.head.global_position,-13.,coat.head)
 		"call":
-			second=false; wave=.001
-			ring(.655,-6.)
+			double_toll=s.get("quiet",0)==0
+			wave=.001
+			ring(.655 if double_toll else .47,-6.)
 		"listen": fx.spatial("enemy_keeper_listen",coat.head.global_position,-8.,coat.head)
 		"lost":
 			wave=0.
@@ -92,8 +97,40 @@ func signal_mode(s: Dictionary):
 		"miss": fx.spatial("attack_fall",at,-12.)
 		"hit": fx.spatial("attack_grab",at,-15.)
 		"retreat":
-			fx.spatial("cloth",at,-12.)
-			if s.outcome in ["silence","gate"]: fx.spatial("rain_tap",at+Vector3.UP*.37,-9.)
+			if s.has("veer"):
+				if s.time<.3: fx.spatial("sleeve_swish",at,-11.)
+			else:
+				fx.spatial("cloth",at,-12.)
+				if s.outcome in ["silence","gate"]: fx.spatial("rain_tap",at+Vector3.UP*.37,-9.)
+
+# Only the collector hears their own heart. Let the rain and the
+# keeper's intake of breath stand alone once the player has stopped.
+func pulse(runner,gap: float):
+	if not is_instance_valid(runner) or runner!=c.game.local_player or not runner.camera.current or c.game.ui_block: return
+	if gap>16.: return
+	var near=1.-smoothstep(1.6,13.,gap)
+	var fx=c.game.sound
+	if mode in ["call","listen"]: fx.hold_breath(1.)
+	if mode not in ["closing","call","snatch","rush"] or elapsed<next_beat: return
+	next_beat=elapsed+lerpf(.82,.43,near)
+	fx.effect("heart",lerpf(-25.,-15.,near),lerpf(.89,1.13,near))
+
+func listen_back(s: Dictionary,dt: float):
+	var lean=0.
+	if mode=="listen":
+		lean=smoothstep(.23,.43,s.time)*(.99 if s.quiet>0 else .36)
+		# Clamp the clapper in the palm instead of letting the long
+		# pitched tail mask the last breath.
+		if bronze.playing: bronze.volume_db=move_toward(bronze.volume_db,-70.,dt*237.)
+	tilt=lerpf(tilt,lean,1.-exp(-18.*dt))
+	coat.head.rotation.z-=tilt
+	shadow.slick.set_shader_parameter("tilt",tilt)
+	if mode!="retreat" or not s.has("veer"): return
+	# The feet and chest still face down the road.
+	coat.head.rotation.y+=s.veer*PI*smoothstep(.96,1.13,s.time)
+	if not turned and s.time>=1.06:
+		turned=true
+		if s.time<1.36: c.game.sound.spatial("rain_tap",coat.head.global_position,-9.)
 
 func shadow_path(s,p,gap: float,press: float,delta: float):
 	if not is_instance_valid(p) or p!=c.game.local_player or not p.camera.current:
@@ -108,7 +145,11 @@ func shadow_path(s,p,gap: float,press: float,delta: float):
 		shadow.hide(); return
 	if mode in ["call","listen"]: wave+=delta
 	else: wave=0.
-	if not captured or across==Vector3.ZERO:
+	if white and captured:
+		var echo=to_global(Ground.read(s.echo))
+		across=Ground.flat(to_global(Ground.read(s.lock))-echo).normalized()
+		anchor=echo-across*.69
+	elif not captured or across==Vector3.ZERO:
 		if threat!=Vector3.ZERO:
 			bearing=threat if bearing==Vector3.ZERO else bearing.lerp(threat,clampf(delta*8.,0.,1.)).normalized()
 		across=bearing
@@ -139,8 +180,10 @@ func present(s: Dictionary,delta: float):
 	var press=1.-smoothstep(2.,16.,gap)
 	if mode in ["call","listen","rush","snatch"]: press=1.
 	if mode in ["miss","held","hit","lost","retreat"]: press=0.
+	var passing=mode=="retreat" and s.has("veer")
 	var pose="strike" if mode=="rush" else mode
-	if coat.animate(elapsed,pose,press) and elapsed-last_foot>.124 and mode in ["closing","rush","call"]:
+	if passing: pose="closing" if s.time<.9 else "waiting"
+	if coat.animate(elapsed,pose,press) and elapsed-last_foot>.124 and (passing or mode in ["closing","rush","call"]):
 		step_count+=1
 		last_foot=elapsed
 		var foot=coat.limbs[step_count%2].boot
@@ -154,19 +197,25 @@ func present(s: Dictionary,delta: float):
 	following=lerpf(following,turn,1.-exp(-4.2*dt))
 	coat.head.rotation.y+=following
 	if moved: signal_mode(s)
-	if mode=="call" and not second and s.time>.65:
-		second=true
+	if white:
+		listen_back(s,dt)
+		pulse(runner,gap)
+	if mode=="call" and double_toll and s.time>.65:
+		double_toll=false
 		ring(.523,-8.)
 	if bronze.playing: bronze.global_position=coat.chime.global_position
 	lamp.global_position=coat.chime.to_global(Vector3(0,.16,.217)) if white else coat.cane.to_global(Vector3(0,.66,.12))
 	var goal_light=(.41+.83*press)*(1.+.103*sin(elapsed*6.))
-	if white: goal_light*=.42 if mode=="call" else .17
+	if white: goal_light*=.58 if mode=="call" else .17+.32*tilt
 	var gone=mode in ["retreat","hit"]
+	var fade_start=1.39 if passing else .63
+	var fade_end=2.36 if passing else 1.83
 	if gone:
-		goal_light*=1.-smoothstep(.11,.87,s.time)
-		if s.time>.63: coat.dissolve(smoothstep(.63,1.83,s.time))
+		if passing: goal_light=.78*(1.-smoothstep(fade_start,fade_end,s.time))
+		else: goal_light*=1.-smoothstep(.11,.87,s.time)
+		if s.time>fade_start: coat.dissolve(smoothstep(fade_start,fade_end,s.time))
 	lamp.light_energy=lerpf(lamp.light_energy,goal_light,1.-exp(-8.*dt))
-	coat.visible=not gone or s.time<1.88
+	coat.visible=not gone or s.time<fade_end+.05
 	if is_instance_valid(c.game.local_player) and coat.global_position.distance_squared_to(c.game.local_player.global_position)<.57:
 		coat.hide()
 	shadow_path(s,runner,gap,press,dt)

@@ -252,7 +252,7 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	elif consuming or pushing: context=Action.cue(&"")
 	elif not warning.is_empty():
 		if walk.mode in ["listen","call"]:
-			context=Action.cue(&"move","Ctrl",warning,"铃响就停，或蹲行")
+			context=Action.cue(&"move","Ctrl",warning,"它还在听，停步或蹲行" if walk.mode=="listen" else "铃响就停，或蹲行")
 		elif walk.mode=="rush" or walk.mode=="snatch" and walk.event==Rain.ASH:
 			context=Action.cue(&"move","A|D",warning,"向侧面闪开")
 		else:

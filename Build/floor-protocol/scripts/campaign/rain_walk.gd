@@ -15,6 +15,7 @@ var weather: Director
 var home: Vector3
 var start: Vector3
 var prints: Array[Vector3]=[]
+var runout: Array[Vector3]=[]
 var corner=Vector3.INF
 var since_probe=0.
 var blocked=0.
@@ -48,6 +49,7 @@ func prepare(camera: Camera3D):
 
 func reset_trail():
 	prints.clear()
+	runout.clear()
 	corner=Vector3.INF; since_probe=0.; blocked=0.; blind=0.
 	if is_instance_valid(body):
 		c.five_day.chase_lanes.erase(body.get_instance_id())
@@ -163,9 +165,47 @@ func aim(s: Dictionary,p):
 	var ray=Ground.flat(p.global_position-body.global_position)
 	var direction=ray.normalized() if ray.length()>.03 else body.global_basis.z
 	body.rotation.y=atan2(direction.x,direction.z)
-	var length=minf(26.,ray.length()+8.7) if leg==Rules.ASH else 8.74
+	var length=Rules.bell_runout(ray.length()) if leg==Rules.ASH else 8.74
 	s.lock=Ground.save(to_local(body.global_position+direction*length))
-	s.rush=length/(11.65 if leg==Rules.ASH else 9.6)
+	s.rush=length/(Rules.BELL_RUSH if leg==Rules.ASH else 9.6)
+
+# On the second silent reply it bolts past the empty footprint. Pick
+# one clear shoulder, once. This is already a successful escape: no
+# contact checks, no target updates and no route through a closed gate.
+func pass_shoulder(s: Dictionary,echo: Vector3):
+	var at=body.global_position
+	var line=Ground.flat(echo-at)
+	if line.length()<1.1 or line.length()>2.4: return
+	var forward=line.normalized()
+	var end=Ground.floor_at(c,echo+forward*5.4)
+	if not end.is_finite() or Ground.through_gate(c,end,home): return
+	var preferred=1 if s.bell>8.1 else -1
+	for side in [preferred,-preferred]:
+		var shoulder=Ground.floor_at(c,echo-forward*.3+forward.cross(Vector3.UP)*side*1.34)
+		if not shoulder.is_finite() or Ground.through_gate(c,shoulder,home): continue
+		if not c.residential_space.valid_motion(c,at,shoulder) or not c.residential_space.valid_motion(c,shoulder,end): continue
+		runout.assign([shoulder,end])
+		s.veer=side
+		return
+
+func run_past(s: Dictionary,dt: float):
+	if not is_instance_valid(body):
+		# Loaded during the exit: fade where the save left the coat.
+		s.erase("veer")
+		return
+	if runout.is_empty() or s.time<.12 or s.time>1.: return
+	var at=body.global_position
+	var goal=runout.front()
+	body.travel_speed=10.8
+	body.move_direct(goal,dt)
+	if Ground.flat(goal-body.global_position).length()<.06:
+		runout.pop_front()
+	elif Ground.flat(body.global_position-at).dot(Ground.flat(goal-at).normalized())<dt*body.travel_speed*.8:
+		# A gate can close after the sweep was reserved.
+		runout.clear()
+		s.erase("veer")
+	s.at=Ground.save(body.position)
+	s.yaw=body.rotation.y
 
 func collision(s: Dictionary,p):
 	var gap=body.global_position-p.global_position
@@ -194,22 +234,17 @@ func follow(s: Dictionary,p,dt: float):
 		return
 	# Don't let the detour planner follow information the pursuer hasn't
 	# seen or heard. In particular, crouching round a corner is silent.
-	if clear and (leg==Rules.INK or noisy):
+	if clear and (leg==Rules.INK or (noisy and s.mode not in ["snatch","rush"])):
 		remember(s,feet)
 		s.echo=Ground.save(to_local(feet))
-	var speed=Rules.step(s,dt,gap,clear,watching,noisy)
+	var trail=to_global(Ground.read(s.echo))
+	var speed=Rules.step(s,dt,gap,clear,watching,noisy,Ground.flat(at-trail).length())
 	if s.mode=="snatch" and was!="snatch": aim(s,p)
+	if s.outcome=="silence": pass_shoulder(s,trail)
 	if s.mode in ["closing","call"] and speed>0.:
-		var trail=to_global(Ground.read(s.echo))
-		# A silent person isn't a moving homing beacon. At the last sound
-		# strike the bell again rather than pinning them to a corner.
-		if leg==Rules.ASH and trail.distance_to(at)<.92 and s.mode=="closing":
-			Rules.change(s,"call")
-			blocked=0.
-		else:
-			body.travel_speed=speed
-			body.move_direct(footpath(trail,dt),dt)
-			blocked=blocked+dt if body.global_position.distance_to(at)<dt*speed*.21 else 0.
+		body.travel_speed=speed
+		body.move_direct(footpath(trail,dt),dt)
+		blocked=blocked+dt if body.global_position.distance_to(at)<dt*speed*.21 else 0.
 	elif s.mode=="rush" and speed>0.:
 		var goal=to_global(Ground.read(s.lock))
 		var towards=Ground.flat(goal-at).normalized()
@@ -244,6 +279,7 @@ func tick(dt: float):
 		return
 	if s.mode in ["hit","retreat"]:
 		Rules.step(s,dt,0.,false,false,false)
+		if s.has("veer"): run_past(s,dt)
 		return
 	var p=c.game.players.get(int(s.peer))
 	if not available(p):

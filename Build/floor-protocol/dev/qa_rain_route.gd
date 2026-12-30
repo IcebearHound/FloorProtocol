@@ -58,6 +58,8 @@ func watch():
 		prints[tag]=true
 		if s.mode in ["closing","call"] and s.time>.31: photo(tag+"-forward-"+s.mode)
 	if s.mode in ["rush","snatch","listen","miss","hit","retreat"] and s.time>.18: photo(tag+"-"+s.mode)
+	if s.mode=="listen" and s.quiet==1 and s.time>.68: photo(tag+"-last-breath")
+	if s.mode=="retreat" and s.has("veer") and s.time>1.17 and s.time<1.39: photo(tag+"-backward-glance")
 
 func step(count: int=1):
 	await super.step(count)
