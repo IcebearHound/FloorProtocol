@@ -148,14 +148,20 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 		var fitting=phase=="fittings"
 		var jobs=Finish.steps(c.map,LAYER,patterns) if fitting else fixture_steps()
 		var label="槐荫里 · 布置街区" if fitting else "槐荫里 · 住户灯光"
+		# The source-layout fitting pass spans many frames. A slow present
+		# (including our own empty SurfacePass) builds no new materials.
+		# On a claimed discrete-GPU load, pace intermediate warmups by work
+		# alone. Keep the first/last submissions and the pre-room drain.
+		var by_work=(fitting and loading.foreground_claimed and loading.startup_package_path.is_empty()
+			and loading.background_pipelines() and RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_DISCRETE_GPU)
 		var work=0; var peak=0; var slowest=-1
+		var last_work=0; var intermediate=0
 		for i in jobs.size():
-			var start=Time.get_ticks_usec() if trace.enabled else 0
+			var start=Time.get_ticks_usec() if trace.enabled or by_work else 0
 			jobs[i].call()
 			var now=Time.get_ticks_usec()
-			if trace.enabled:
-				work+=now-start
-				if now-start>peak: peak=now-start; slowest=i
+			if trace.enabled or by_work: work+=now-start
+			if trace.enabled and now-start>peak: peak=now-start; slowest=i
 			if now-clock>=loading.FRAME_BUDGET_US:
 				loading.caption.text="%s  %d / %d"%[label,i+1,jobs.size()]
 				var fraction=float(i+1)/jobs.size()
@@ -164,17 +170,18 @@ func setup_async(chapter,loading,ticket: int,patterns: Dictionary={}) -> bool:
 				# on the last frame before the first room view.
 				# Feed an idle integrated GPU earlier, but don't keep
 				# redrawing empty passes on an already saturated queue.
-				var elapsed=now-submitted
+				var elapsed=work-last_work if by_work else now-submitted
 				if elapsed>=200000 or (loading.integrated_pipelines and elapsed>=50000 and int(RenderingServer.call("get_pending_mesh_pipelines"))==0):
 					loading.queue_surfaces()
-					submitted=now
+					submitted=now; last_work=work; intermediate+=1
 				await chapter.get_tree().process_frame
 				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
 				clock=Time.get_ticks_usec()
 		trace.mark(phase)
 		if trace.enabled and slowest>=0:
 			print("HOME_FIT_WORK phase=",phase," jobs=",jobs.size()," callbacks_ms=",work/1000.,
-				" peak_ms=",peak/1000.," index=",slowest," method=",jobs[slowest].get_method())
+				" peak_ms=",peak/1000.," index=",slowest," method=",jobs[slowest].get_method(),
+				" by_work=",by_work," intermediate_requests=",intermediate)
 	return ticket==loading.generation
 
 func fixture_steps() -> Array:
