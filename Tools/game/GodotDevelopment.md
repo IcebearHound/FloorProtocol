@@ -152,6 +152,31 @@ Forward+ 同时开启 `overlap_mesh_pipelines` 和 `base_motion_vectors` 时，�
 
 补导入仍会重新生成目标资源。仅当整份 `.import` 与新结果逐字节相同时才保留原文件和修改时间，避免让依赖它的地图误判过期。`Test-ImportQueue.ps1` 会验证重复导入不改时间、确有差异则写回。源文件或设置变化后仍须按原流程更新预制数据。
 
+### 菜单预读和首入地图
+
+菜单先按值班室脚本的顺序读取贴图、音频和着色器，再用剩余时间读取公共脚本要用的媒体。只收集字面量引用；场景和模型仍走原有资源队列。菜单就绪时不再开始新文件，已读资源由公共脚本保留至读取完成或取消。用 `script_reuse` 检查线程间是否复用和释放资源，用 `registry_entry` 对照 `BOOT_MEDIA`、`BOOT_SERVICE_WAIT_MS`、`SCRIPT_RESOURCE` 和 `engine_ms`。不要只看预读数量。
+
+### 分开测夜路入口、遮挡和回程
+
+从仓库根目录运行。`$player` 指向解压后的 `FloorProtocol.exe`，`$save` 指向 D3-03 验收存档副本。改测楼梯时，换用 D1-05 的存档，指定 `--resume D1-05 --end D2-01`。
+
+```powershell
+$reports = Join-Path $env:TEMP ("fp-night-" + [guid]::NewGuid().ToString("N"))
+py -B Tools/game/Test-GamePlayer.py $player --case route --save $save --resume D3-03 --end D3-04 --scopes --output "$reports/route"
+py -B Tools/game/Test-GamePlayer.py $player --case lost --profile-loading --captures --output "$reports/walk"
+py -B Tools/game/Test-GamePlayer.py $player --case lostrelay --headless-host --output "$reports/pair"
+```
+
+- 按 `frame` 对齐 `frames.tsv`、`passage.tsv` 和 `viewport.tsv`。对比触发前、转入和回街的帧间隔；不能把同一个峰值移到走路途中就算解决。私景全遮挡时，`street_off=1` 对应主视口可见和阴影绘制均为零，私景仍有绘制。
+- `lost_fit/piece` 记录单次装配的主线程用时，`lost_fit/finish` 是提前到达时当帧补齐的剩余工作。用 `EVIDENCE_FRAME` 定位取证帧；`evidence/readback` 是读图，`queue` 是移交后台编码，`commit` 是落盘和提交索引，`flush` 包含切档、打开相册或退场时等待未完成任务的时间。
+- 用 `lost` 实走报告核对两次梯井取证：键相同，但新索引应指向本次画面，预览与磁盘解码的 RGB 像素逐点一致。`lostrelay` 双人用例检查断线重连、同伴接应和两名玩家各自的视角；无画面房主不计作双渲染性能测试。
+
+### 复现第三天前门及维修拍照
+
+- `./Tools/game/Test-Game.ps1 -HotPaths` 中的 `aim_candidates` 用实际碰撞体检查同一户的门框和门扇。射线先碰到猫眼感应区时，须直接命中后面的本户前门才能安装。距离、墙壁、另一户和别的门扇仍须挡住工具。
+- 同组的 `print_roll` 检查快门时刻、切档、相册已满和摄像头先释放。相册和核验档案各有一份 PNG，删除相册副本不能影响核验。照片可立即预览，压缩只做一次，`evidence/roll` 单独记录写入相册和索引的开销。
+- 用 `dev/qa_repair_exposure.gd` 从 D3-05 修缮前的存档复走，目标设为 D3-06。按住 R 拧紧前门固定件，再核对后门锁扣和卷帘锁罩的实景、两份原图、语音回查和退出相册后的移动。若要检查提前拍照，从装后门之前的存档开始并设置 `FLOOR_PROTOCOL_EARLY_PHOTO=1`。
+
 ## 从原始源码编译
 
 在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP14 沿用 FP13 的工具链：Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
