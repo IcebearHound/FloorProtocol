@@ -113,6 +113,8 @@ func play(key: String,group: StringName=&""):
 	var wallet_notify=key=="notify" and group==&"wallet"
 	var time_key="wallet_notify" if wallet_notify else key
 	if group==&"task": time_key="task_complete"
+	var observation=key=="notify" and group==&"observation"
+	if observation: time_key="observation"
 	var gap=100 if key in ["hover","adjust"] else 70
 	if now-int(last_times.get(time_key,-1000))<gap: return
 	# A slow/reentrant callback can exceed 70 ms without advancing the frame.
@@ -124,6 +126,9 @@ func play(key: String,group: StringName=&""):
 	player.stop()
 	if player==zipper: zipper=null
 	player.volume_db=LEVELS[key]
+	# A lighter, shorter cue than a phone message. Reset the shared voice on reuse.
+	player.pitch_scale=1.18 if observation else 1.
+	if observation: player.volume_db-=4.
 	if group==&"inventory" and key in ["open","close"]:
 		# Reverse a zipper without cutting unrelated UI feedback.
 		if is_instance_valid(zipper): zipper.stop()

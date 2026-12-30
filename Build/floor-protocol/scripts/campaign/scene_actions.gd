@@ -18,6 +18,7 @@ const DialogueActor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const CabinetPolicy=preload("res://scripts/campaign/cabinet_policy.gd")
 var camera: Camera3D
 var lens: Control
+var observation_hint: Control
 var evidence_focus: Control
 var transcript_until=0
 var invitation_call_caption_layout={}
@@ -42,6 +43,8 @@ func setup(chapter,screen: Control):
 	textbox.enable_choices(); textbox.choices.confirmed.connect(submit_choice)
 	lens=preload("res://scripts/campaign/door_lens.gd").new()
 	screen.add_child(lens); screen.move_child(lens,c.panel.get_index())
+	observation_hint=preload("res://scripts/campaign/observation_hint.gd").new(chapter)
+	screen.add_child(observation_hint); screen.move_child(observation_hint,c.panel.get_index())
 	lens.phone_requested.connect(func():
 		if lens.visible and c.Layout.base_key(talking)=="visitor" and not mandatory():
 			finish(); c.handbook.open())

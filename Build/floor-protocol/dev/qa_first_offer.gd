@@ -6,11 +6,13 @@ func route():
 	if not await phone("sms"): return
 	if not await physical("parcel"): return
 	var meeting=c.five_day.invitation
+	var hint=c.actions.observation_hint
 	await step(28)
 	if not check(not meeting.greeted and c.goal_text()=="抱着包裹走到回家路口","no invitation before the turn"): return
 	await capture_endpoint("parcel-road")
 	if not await phone("private_call"): return
 	if not check(not meeting.greeted and c.goal_text()=="抱着包裹走到回家路口","the call does not reveal who might be ahead"): return
+	if not check(not hint.visible and hint.heard.is_empty(),"no hint or chime for the unseen woman"): return
 	await step(36)
 	key(KEY_G); key(KEY_G,false); await step(24)
 	if not check(c.goal_text()=="捡起 101 的包裹" and c.handbook.unscoped_destination()=="five_cargo","set-down before the invitation re-pins the real parcel"): return
@@ -24,6 +26,7 @@ func route():
 	await step(53)
 	await capture_endpoint("red-cord")
 	if not check(meeting.greeted and c.goal_text()=="她不是说不回来吗？","question arrives with the woman, not the carton"): return
+	if not check(hint.heard.has("flower"),"the first sighting points out the lapel even after an early call"): return
 	var hold=meeting.welcome
 	if not check(is_instance_valid(hold) and hold.rung and hold.reach>.83 and hold.pendant.is_visible_in_tree(),"pressed sleeve, two raised hands, audible keys"): return
 	# Modifier poses are restored after the last skeleton_updated signal.

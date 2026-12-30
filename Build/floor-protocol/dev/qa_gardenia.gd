@@ -22,6 +22,12 @@ func route():
 	if not await walk("door mirror",point("visitor")): return
 	await aim(c.targets.home_door)
 	var done=c.public.five_day.done.duplicate()
+	var hint=c.actions.observation_hint
+	var ui=game.sound.ui_audio
+	var sounds=[]
+	var listen=func(action,group):
+		if group==&"observation": sounds.append([action,str(ui.pool[ui.cursor-1].bus)])
+	ui.cue_accepted.connect(listen)
 	key(KEY_Q); key(KEY_Q,false); await step(12)
 	if not check(c.actions.talking=="visitor","Q at 101's return visit"): return
 	var lens=c.actions.lens
@@ -30,15 +36,25 @@ func route():
 	check(lens.camera.global_position.distance_to(optical.origin)<.001 and optical.origin.z>c.door_pivot("home_door").global_position.z+.057,"live eye clears the lens, glass glint and retaining pins")
 	if not check(lens.caller==body and lens.still==0.,"no automatic comparison"): return
 	inspect_pin(Kit.RETURN)
+	for i in 60:
+		if hint.is_visible_in_tree() and hint.modulate.a>.8: break
+		await step(2)
+	if not check(hint.is_visible_in_tree() and hint.cue=="return" and hint.mouse_filter==Control.MOUSE_FILTER_IGNORE,"single non-interactive flower reminder over the lens"): return
 	await capture_endpoint("glass")
 	key(KEY_SHIFT)
 	await step(105)
 	var axis=body.global_position+Vector3.UP*1.495-lens.camera.global_position
 	print("GLASS ",axis," facing=",body.global_basis.z.dot(-axis.normalized())," angle=",(lens.normal*Vector3.FORWARD).dot(axis.normalized())," fov=",lens.camera.fov," dwell=",lens.still)
 	check(lens.zoom and lens.camera.fov<65 and lens.still>1.,"lean to recall which lapel")
+	check(not hint.visible,"the recollection replaces the reminder")
 	await capture_endpoint("second-flower")
 	key(KEY_SHIFT,false); await step(54)
 	check(not lens.zoom and lens.still==0. and is_equal_approx(lens.camera.fov,lens.resting_fov),"lean releases")
 	key(KEY_Q); key(KEY_Q,false); await step(6)
 	check(c.actions.talking=="" and not lens.visible and not is_instance_valid(lens.caller),"unhook view")
+	key(KEY_Q); key(KEY_Q,false); await step(36)
+	check(lens.visible and not hint.visible,"reopening the lens does not repeat a studied clue")
+	key(KEY_Q); key(KEY_Q,false); await step(6)
+	ui.cue_accepted.disconnect(listen)
+	if not ui.pool.is_empty(): check(sounds==[["notify","UI"]],"one local observation sound across two visits")
 	check(c.public.five_day.done==done and not c.model.flag("home_door_open"),"viewing changes no choices")
