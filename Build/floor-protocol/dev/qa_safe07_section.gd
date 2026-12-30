@@ -858,8 +858,18 @@ func records():
 	s.elapsed+=2.
 	File.tick(g)
 	q.check(s.section_file.has("knock") and not s.section_file.has("opened") and not g.clear_line(west+Vector3.UP,west+Vector3(-3,1,0)),"a watched wall is still solid")
+	# A second observer can face the wall during the whole opening stroke.
+	var bystander=preload("res://scripts/player.gd").new()
+	bystander.peer_id=975
+	bystander.position=west+Vector3.BACK*.72
+	bystander.target_yaw=PI*.5
+	g.players[bystander.peer_id]=bystander
+	var practice=g.practice
+	g.practice=true
 	q.face_at(west,west+Vector3(2,1.6,0))
-	File.tick(g); s.elapsed+=2.; d.records.display(g)
+	File.tick(g)
+	g.players.erase(bystander.peer_id); bystander.free(); g.practice=practice
+	s.elapsed+=2.; d.records.display(g)
 	await q.physics_frame; await q.physics_frame
 	if not q.check(s.section_file.has("opened") and g.clear_line(west+Vector3.UP,west+Vector3(-3,1,0)),"back to wall opens the actual passage"): return
 	survey(L.STRAIGHTS[1])
@@ -869,11 +879,24 @@ func records():
 	File.tick(g); File.tick(g)
 	q.check(s.section_file.has("entered") and is_equal_approx(s.remaining,time+64.) and g.monitoring.region(inside)==-1,"hidden floor is off-grid, allowance once")
 	await projections()
+	p.station_latched=false
+	q.check(File.last_call(g,p) and File.last_call(g,p),"late bell cannot turn the same press into a departure")
+	p.station_latched=false
+	q.check(not File.last_call(g,p),"release and press again can leave without choosing")
+	at_pad()
+	File.tick(g)
+	File.hold(g,p,File.PALM,File.COMPARE+.1)
+	q.check(s.section_file.has("compared") and not s.section_file.has("choice"),"compare without signing")
+	s.elapsed+=.82; d.records.display(g)
+	var panes=d.records.glass
+	q.check(is_equal_approx(panes.stamps[0].position.x,panes.stamps[1].position.x) and panes.names[0].text==File.October.resident(s) and panes.names[0].text==panes.names[1].text,"two impressions line up on the actual glass")
+	paired_signatures()
 	var campaign=g.campaign.public
 	g.campaign.public=campaign.duplicate(true)
 	for key in File.KEYS:
 		var mark=g.world.targets[key].position
 		q.face_at(L.ground(mark.x,mark.z-1.41),mark)
+		p.station_latched=false
 		File.tick(g)
 		q.check(p.aim_target()==key and g._near(p,key,File.REACH),"real glass service slot "+key)
 		if key==File.KEYS[2]: case_history(key,mark)
@@ -882,10 +905,26 @@ func records():
 		File.hold(g,p,key,File.HOLD-.16)
 		q.check(not s.section_file.has("choice"),"no partial receipt")
 		File.hold(g,p,key,.18)
+		if not q.check(s.section_file.has("offer") and not s.section_file.has("choice") and s.remaining==before.remaining,"preview has no effect "+key): continue
+		var disk=s.duplicate(false)
+		File.reset_transient(disk)
+		q.check(not disk.section_file.has("offer") and s.section_file.has("offer"),"no stale consent on disk "+key)
+		File.hold(g,p,key,2.)
+		q.check(s.section_file.has("offer") and not s.section_file.has("choice"),"one hold cannot confirm "+key)
+		p.station_latched=false
+		File.hold(g,p,key,File.HOLD+.1)
+		q.check(not s.section_file.has("offer") and not s.section_file.has("choice"),"return unused preview "+key)
+		p.station_latched=false
+		File.hold(g,p,key,File.HOLD+.1)
+		s.elapsed+=File.SETTLE+.1
+		at_pad()
+		p.station_latched=false
+		File.hold(g,p,File.PALM,File.CONFIRM+.1)
 		var choice=["withdraw","sign","retire"][File.KEYS.find(key)]
 		var other=File.KEYS[1 if choice=="withdraw" else 0]
 		var next=g.world.targets[other].position
 		q.face_at(L.ground(next.x,next.z-1.41),next)
+		p.station_latched=false
 		File.hold(g,p,other,File.HOLD+.1)
 		var saved=s.duplicate(true)
 		Resume.resume(saved)
@@ -922,16 +961,50 @@ func case_history(key: String,mark: Vector3):
 		var tag=File.October.TAGS[i]
 		q.check(q.on_floor(where) and q.free_at(where+Vector3.UP*.05),"review floor "+tag)
 		q.face_at(where,point)
-		d.notices.observe(g); s.elapsed+=.19; d.notices.observe(g)
-		q.check(not s.imprints.notices.has(tag),"passing glance cannot file "+tag)
-		s.elapsed+=.26; d.notices.observe(g)
-		q.check(File.transcript(s,1).has("measure:"+tag),"photographed in B4 "+tag)
+		var copy=File.October.COPIES[i]
+		var machine=d.records.machines[i*2+1]
+		q.check(p.aim_target()==copy and g._near(p,copy,File.October.REACH),"copy reachable and aimed "+tag)
+		d.notices.observe(g); s.elapsed+=1.5; d.notices.observe(g)
+		q.check(not s.imprints.notices.has(tag),"looking alone cannot file "+tag)
+		p.hold_key=copy; p.station_latched=false; p.hold_progress=.0
+		d.hold(g,p,copy,.91*File.October.HOLD[i])
+		d.records.display(g)
+		q.check(not s.imprints.notices.has(tag),"no credit for a partial stroke "+tag)
+		d.hold(g,p,copy,.11*File.October.HOLD[i])
+		d.records.display(g)
+		if i<2:
+			d.hold(g,p,copy,1.)
+			q.check(File.October.reel(s,i).has("armed") and not s.imprints.notices.has(tag),"requires a fresh second stroke "+tag)
+			if i==0:
+				q.check(machine.last_count==8 and machine.contacts[8].emission_energy_multiplier==.0,"eighth and ninth separated")
+			else:
+				q.check(is_equal_approx(machine.slips[1].position.x,machine.slips[0].position.x) and is_equal_approx(machine.minute_hand.rotation.z,-TAU*17./60.),"both clocks show 23:17 and the punches coincide")
+			p.station_latched=false
+			d.hold(g,p,copy,File.October.SECOND+.02)
+		else:
+			q.check(machine.last_count==6 and machine.counter.text.contains("23:17"),"six lamps wind twelve minutes")
+		q.check(not s.imprints.notices.has(tag),"wait for runout "+tag)
 		if i==1:
-			var clock=d.records.machines[3]
-			s.elapsed+=1.34; d.records.display(g)
-			q.check(not clock.slips[0].visible and not clock.slips[1].visible and not clock.returned.visible,"both S-07 cards disappear together")
-			s.elapsed+=1.3; d.records.display(g)
-			q.check(clock.returned.visible and not clock.slips[1].visible,"one replacement emerges after cancellation")
+			s.elapsed+=.52; d.records.display(g)
+			q.check(machine.slips[1].position.x-machine.slips[0].position.x>.26 and machine.slips.all(func(leaf):return leaf.visible and leaf.material_override.albedo_texture==October.CARD),"both cards carry a fresh cancellation")
+			s.elapsed+=.82; d.records.display(g)
+			q.check(not machine.slips[0].visible and not machine.slips[1].visible and not machine.returned.visible,"both S-07 cards disappear together")
+		s.elapsed+=File.October.RUNOUT[i]+.1
+		File.October.tick(g)
+		d.records.display(g)
+		if i==0: q.check(machine.last_count==9,"ninth call")
+		if i==1: q.check(machine.returned.visible and not machine.slips[1].visible,"one replacement emerges after cancellation")
+		q.check(File.transcript(s,1).has("measure:"+tag),"proof filed in B4 "+tag)
+		var stamp=s.imprints.notices.get(tag,-1.)
+		p.station_latched=false
+		d.hold(g,p,copy,File.October.HOLD[i]+.1)
+		if i<2:
+			p.station_latched=false
+			d.hold(g,p,copy,File.October.SECOND+.1)
+		s.elapsed+=File.October.RUNOUT[i]+.1
+		File.October.tick(g)
+		q.check(s.imprints.notices.get(tag,-2.)==stamp and File.October.reel(s,i).is_empty(),"replay never changes the first receipt "+tag)
+		p.station_latched=false; p.hold_key=""
 	var saved=s.duplicate(true)
 	Resume.resume(saved)
 	q.check(File.solved(saved) and File.transcript(saved,1).has("measure:relief"),"three imprints survive a change of operator")
@@ -951,3 +1024,69 @@ func case_history(key: String,mark: Vector3):
 	evidence.erase("morning_bowl"); evidence["morning_stub"]={}
 	File.contacts(g)
 	q.check(File.lock_reason(s)=="","returned meal chit fits the same lock")
+
+func at_pad():
+	var target=g.world.targets[File.PALM].position
+	q.face_at(L.ground(target.x,target.z-1.41),target)
+	q.check(p.aim_target()==File.PALM and g._near(p,File.PALM,File.REACH),"real left-hand thumbwheel")
+
+# Exercise both accepted body poses in the same physics world. There is
+# no simulated packet, magic peer ID or travel exception in the desk code.
+func paired_signatures():
+	var original=s.duplicate(true)
+	var practice=g.practice
+	g.practice=true
+	var guest=preload("res://scripts/player.gd").new()
+	guest.game=g; guest.peer_id=974
+	g.add_child(guest); guest.set_physics_process(false); guest.set_process(false)
+	guest.collision_mask=9
+	g.players[guest.peer_id]=guest
+	s.replacement={"name":"试印员","serial":"S-562"}
+	s.wristbands={str(p.peer_id):{"serial":"S-341"},str(guest.peer_id):s.replacement}
+	var key=File.KEYS[1]
+	var mark=g.world.targets[key].position
+	guest.position=L.ground(mark.x,mark.z-1.28)
+	var offset=mark-(guest.position+Vector3.UP*1.64)
+	guest.yaw=atan2(-offset.x,-offset.z); guest.pitch=atan2(offset.y,Vector2(offset.x,offset.z).length())
+	guest.last_packet=Time.get_ticks_msec()/1000.
+	guest.task_hold=true; guest.task_target=key; guest.hold_key=key
+	d.records.glass.present(g,s.section_file,s.elapsed)
+	var together=d.records.glass.impression==0
+	s.wristbands[str(p.peer_id)]=s.replacement; s.wristbands.erase(str(guest.peer_id))
+	d.records.glass.present(g,s.section_file,s.elapsed)
+	q.check(together and d.records.glass.impression==1,"the same pane offers help to one viewer and begs the other")
+	s.wristbands[str(p.peer_id)]={"serial":"S-341"}; s.wristbands[str(guest.peer_id)]=s.replacement
+	q.face_at(L.ground(mark.x,mark.z-1.4),mark)
+	p.station_latched=false
+	File.hold(g,p,key,File.HOLD+.1)
+	q.check(not s.section_file.has("offer"),"a witness cannot override the resident")
+	at_pad()
+	File.hold(g,guest,key,File.HOLD+.1)
+	s.elapsed+=1.
+	if q.check(s.section_file.get("offer",{}).get("pair",false),"resident controls lever"):
+		p.station_latched=false; p.task_hold=true; p.task_target=File.PALM; p.hold_key=File.PALM
+		File.hold(g,p,File.PALM,.78)
+		guest.task_hold=false
+		File.tick(g)
+		q.check(not s.section_file.has("offer") and not s.section_file.has("choice") and p.hold_progress==.0,"releasing lever vetoes a partial countersignature")
+		p.task_hold=false; p.hold_key=""; p.task_target=""
+		guest.task_hold=true; guest.station_latched=false
+		File.hold(g,guest,key,File.HOLD+.1)
+		guest.downed=true
+		File.tick(g)
+		q.check(not s.section_file.has("offer") and not File.paired(g,p) and File.owner(g)==0,"incapacity drops proposal, not a vote")
+		guest.downed=false; guest.station_latched=false
+		File.hold(g,guest,key,File.HOLD+.1)
+		g.players.erase(guest.peer_id)
+		File.tick(g)
+		q.check(not s.section_file.has("offer") and File.owner(g)==0,"disconnect cannot leave a dead handle")
+		g.players[guest.peer_id]=guest; guest.station_latched=false
+		File.hold(g,guest,key,File.HOLD+.1)
+		s.elapsed+=1.
+		p.station_latched=false
+		File.hold(g,p,File.PALM,File.CONFIRM+.1)
+		q.check(s.section_file.get("choice")=="sign" and is_equal_approx(s.remaining,original.remaining+120.),"two separate active controls commit exactly once")
+	g.players.erase(guest.peer_id); guest.free()
+	g.practice=practice
+	s=original; g.state=s
+	p.station_latched=false; p.hold_progress=.0

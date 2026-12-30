@@ -175,21 +175,27 @@ func present(game,file: Dictionary):
 	if mask!=last_lamps:
 		for i in 7: lamps[i].emission_energy_multiplier=1.66 if mask&(1<<i) else .027
 		last_lamps=mask
-	if released: shown="只剪岗号   姓名留底"
+	var pending=file.get("offer",{}).get("key")==File.KEYS[2]
+	if released: shown="等左窗落印" if pending else "只剪岗号   姓名留底"
 	if shown!=last_status:
 		last_status=shown; status.text=shown
 		game.world.targets[File.KEYS[2]].title=File.CAPTIONS[2]+" · 按住 E" if released else shown
 	var title=("已下班   " if retired else "当值人   ")+Case.resident(s)
 	if title!=last_title:
-		for label in cards: label.text=title
+		for label in cards:
+			label.text=title
+			label.pixel_size=minf(.071,1.52/maxi(1,title.length()))/56.
 		last_title=title
 	var progress=1. if retired else .0
 	if released:
 		for p in game.players.values():
-			if p.hold_key==File.KEYS[2]: progress=maxf(progress,p.hold_progress/File.HOLD)
+			if p.hold_key==File.KEYS[2]: progress=maxf(progress,.49*p.hold_progress/File.HOLD)
+		if pending: progress=.49
 	for i in 2:
 		var side=i*2.-1.
 		blades[i].rotation.z=side*(.492-.5*smoothstep(.0,1.,progress))
+		# Take the sag out of both silk halves before a single fibre is cut.
+		cords[i].scale.y=1.-.82*smoothstep(.0,.49,progress) if not retired else lerpf(.18,1.,smoothstep(.0,.42,age))
 		cords[i].rotation.z=side*1.48*smoothstep(.0,.684,age) if retired else .0
 	grip.visible=not released and not retired
 	receipt.visible=retired and age>.342

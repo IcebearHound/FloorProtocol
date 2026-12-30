@@ -67,7 +67,8 @@ func run():
 	for id in game.world.targets:
 		# No public nav cell ends in the folded hallway. Section.wickets
 		# and Section.switchboard sweep this last stretch, verifies its floor and tests the live ray.
-		if id not in SectionTest.Exchange.KEYS and id not in ["dossier",SectionTest.File.FOURTH] and id not in SectionTest.File.KEYS and not id.begins_with(SectionTest.Contact.KEY): check(approach(id),"routed, in reach and aimed "+id)
+		if id in [Underprint.PALM,Underprint.FOURTH,"dossier"] or id in Underprint.KEYS or id in Underprint.October.COPIES: continue
+		if id not in SectionTest.Exchange.KEYS and not id.begins_with(SectionTest.Contact.KEY): check(approach(id),"routed, in reach and aimed "+id)
 	for at in [Vector2(-6.,14.),Vector2(10.5,10.),Vector2(-25.5,-13.),Vector2(-10.25,-22.),Vector2(22.,-23.),Vector2(-7.,-54.)]:
 		var place=Levels.ground(at.x,at.y)
 		check(layout.contains(at) and walkable(place) and on_floor(place),"added floor "+str(at))

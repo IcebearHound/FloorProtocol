@@ -51,6 +51,7 @@ func sight(game,p,known: Dictionary) -> Dictionary:
 	var yaw=p.yaw if p.local else p.target_yaw
 	var face=Vector3(-sin(yaw)*cos(p.pitch),sin(p.pitch),-cos(yaw)*cos(p.pitch))
 	for indexed in cells[id]:
+		if indexed.tag in October.TAGS: continue # Filed by the hand-operated machines only.
 		if lane>=0 and indexed.tag!=Passage.TAGS[lane]: continue
 		var sheet=indexed
 		if offset!=Vector3.ZERO:
@@ -86,7 +87,6 @@ func observe(game):
 			known[sheet.tag]=t
 			book["notices"]=known
 			if sheet.tag=="asbuilt_recall": Cues.enter(game.state,p,"overprint",5.44)
-			elif sheet.tag in October.TAGS: October.seen(game,p,sheet.tag)
 			held.erase(id)
 
 static func append(out: Dictionary,marks: Dictionary,day: int):

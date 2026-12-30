@@ -54,7 +54,10 @@ func _ready():
 	check(game.world.doors.size()>=30,"all_area_thresholds_have_doors",game.world.doors.size())
 	var origin=game.reachable_cell(game.world.layout.SPAWN)
 	for key in game.world.targets:
-		if key=="dossier" or key in preload("res://scripts/campaign/safe07_underprint.gd").KEYS: continue
+		# The unlisted walk is deliberately excluded from public A*.
+		# qa_safe07_section walks the desk and its back copies instead.
+		var counterfoil=preload("res://scripts/campaign/safe07_underprint.gd")
+		if key in ["dossier",counterfoil.PALM] or key in counterfoil.KEYS or key in counterfoil.October.COPIES: continue
 		var target=game.world.targets[key]; var candidates: Array=[]
 		for x in range(-5,6):
 			for z in range(-5,6):

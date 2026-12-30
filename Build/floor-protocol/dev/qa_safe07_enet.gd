@@ -1,6 +1,7 @@
 extends "./qa_v6_door_network.gd"
 ## Two real peers. Start with a reported incident at the intercom.
 ## --section (host only) continues with paired landings return windows and the telephone ring.
+## Add --counterfoil on the host for the west-main door and two-person desk.
 ## Only stage the pair at the approach to each area. After that, all moves,
 ## turns, stamps and interactions go through the two real controllers.
 func run():
@@ -172,6 +173,7 @@ class Transfer extends Probe:
 		if not failures.is_empty(): return
 		await returns()
 		if failures.is_empty(): await exchange()
+		if failures.is_empty() and "--counterfoil" in OS.get_cmdline_user_args(): await counterfoil()
 
 	@rpc("authority","call_remote","reliable")
 	func descend():
@@ -372,3 +374,66 @@ class Transfer extends Probe:
 			await pull(Depth.File.FOURTH,func():return marks("refund").has("claimed"))
 			check(await wait_for(func():return not chute.original.visible and chute.duplicate.visible and chute.field.collision_layer==0,4.),"guest sees the inside carbon, cannot take another")
 		ack.rpc_id(1,"04",failures.is_empty())
+
+	# Use both receipts actually earned above, then stage at the approaches
+	# to the two fixtures. The separate contact-printer walk is in Section.
+	func counterfoil():
+		var file=game.state.section_file
+		var wall=Depth.Levels.ground(-19.81,-60.)
+		var watch=wall+Vector3.BACK*.58
+		stage(1,wall+Vector3.FORWARD*.48,PI*.5)
+		stage(other,watch,PI*.5)
+		watch_opening.rpc_id(other,watch)
+		look(PI*.5)
+		var ready=await wait_for(func():return file.get("readers",[]).has(1) and file.get("readers",[]).has(other) and game.state.elapsed-file.knock>.93,8.)
+		if not ready: check(false,"both players examined the same seal"); return
+		look(-PI*.5)
+		if not await reported("watched opening"): return
+		check(file.has("opened"),"the other witness could keep watching")
+		var id=Depth.File.Admission.holder(game.state)
+		if id not in [1,other]: check(false,"one playout wristband belongs to this pair"); return
+		for peer in [1,other]:
+			var key=Depth.File.KEYS[1] if peer==id else Depth.File.PALM
+			var slot=game.world.targets[key].position
+			stage(peer,Depth.Levels.ground(slot.x,slot.z-1.38),PI)
+		desk_remote.rpc_id(other)
+		var signed=await desk_stroke()
+		if not await reported("countersign"): return
+		check(signed and file.get("choice","")=="sign" and not file.has("offer"),"one countersigned receipt on host")
+
+	@rpc("authority","call_remote","reliable")
+	func watch_opening(at: Vector3):
+		if not await wait_for(func():return game.local_player.position.distance_to(at)<.25,5.):
+			ack.rpc_id(1,"watched opening",false)
+			return
+		look(PI*.5)
+		var raised=await wait_for(func():return game.state.section_file.has("opened") and game.world.depth.records.panel.position.y> -5.7,11.)
+		ack.rpc_id(1,"watched opening",raised and sin(game.local_player.yaw)>.9)
+
+	@rpc("authority","call_remote","reliable")
+	func desk_remote():
+		var signed=await desk_stroke()
+		ack.rpc_id(1,"countersign",signed and failures.is_empty())
+
+	func desk_stroke() -> bool:
+		var p=game.local_player
+		if not await wait_for(func():return game.state.section_file.has("at_desk") and Depth.File.at_counter(p.position),7.):
+			check(false,"both local bodies arrive at the glass"); return false
+		var mine=Depth.File.Admission.holder(game.state)==p.peer_id
+		var glass=game.world.depth.records.glass
+		var visible=await wait_for(func():return glass.impression==int(mine) and glass.mist.visible and glass.names[0].text==Depth.File.October.resident(game.state),6.)
+		check(visible,"viewer-specific pane, shared public name")
+		var key=Depth.File.KEYS[1] if mine else Depth.File.PALM
+		var offset=game.world.targets[key].position-p.camera.global_position
+		look(atan2(-offset.x,-offset.z),atan2(offset.y,Vector2(offset.x,offset.z).length()))
+		if not await wait_for(func():return not p.station_latched and p.aim_target()==key and game._near(p,key),4.):
+			check(false,"control under the proper hand "+key); return false
+		if not mine:
+			var ready=await wait_for(func():return game.state.elapsed-game.state.section_file.get("offer",{}).get("at",INF)>Depth.File.SETTLE+.18,8.)
+			if not ready: check(false,"witness sees a fresh offer"); return false
+			check(game.state.section_file.offer.actor!=p.peer_id and not game.state.section_file.has("choice"),"preview reaches witness before commitment")
+		Input.action_press("interact")
+		var signed=await wait_for(func():return game.state.section_file.get("choice","")=="sign",10.)
+		Input.action_release("interact")
+		check(signed,"both controllers complete the same selection "+key)
+		return signed

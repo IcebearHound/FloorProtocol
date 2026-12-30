@@ -30,7 +30,7 @@ func _ready():
 	await get_tree().physics_frame
 	var origin=game.reachable_cell(Vector3(0,0,12.5))
 	for key in game.world.targets:
-		if key in Counterfoil.KEYS: continue # covered from B4 by qa_safe07_section
+		if key in Counterfoil.KEYS or key==Counterfoil.PALM or key in Counterfoil.October.COPIES: continue # covered from B4 by qa_safe07_section
 		var target=game.world.targets[key]
 		var candidates: Array=[]
 		for x in range(-6,7):

@@ -365,6 +365,9 @@ func on_hold(p,key: String,delta: float) -> bool:
 		if p.monitor or p.inventory.bag_open or p.inventory.busy(p) or (p.local and p.turn_phase<1.) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.exit.area):
 			p.hold_progress=0.
 			return true
+		if preload("res://scripts/campaign/safe07_underprint.gd").hold_departure(game,p):
+			p.hold_progress=0.
+			return true
 	p.hold_progress+=delta
 	if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s):
 		p.hold_progress=0

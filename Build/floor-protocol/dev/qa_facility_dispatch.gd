@@ -269,6 +269,11 @@ func call_lift():
 	await floor_test.shot("take-file")
 	await tap(KEY_E); await floor_test.wait(.85)
 	if not check(p.inventory.equipped=="case" and not s.elevator_called and game.hud.interaction_indicator.visible,"one tap takes the owned dossier out, not into the lift"): return
+	var file=preload("res://scripts/campaign/safe07_underprint.gd")
+	if file.active(s) and file.signed(s) and not s.section_file.has("choice") and not s.section_file.has("last_call"):
+		await key_event(KEY_E,true); await floor_test.wait(.34)
+		if not check(p.station_latched and p.hold_progress==0. and not s.case_delivered and s.section_file.has("last_call"),"two witnesses ring once before the lift takes a file"): return
+		await key_event(KEY_E,false); await floor_test.wait(.17)
 	await key_event(KEY_E,true)
 	await floor_test.wait(.48); await floor_test.shot("file")
 	var reader=lift.intake

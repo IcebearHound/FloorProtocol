@@ -14,6 +14,7 @@ const Hunt=preload("res://scripts/exposure_hunt.gd")
 const Retry=preload("res://scripts/campaign/facility_retry.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
+const Counterfoil=preload("res://scripts/campaign/safe07_underprint.gd")
 const Print=preload("res://scripts/campaign/transfer_print.gd")
 const Band=preload("res://scripts/campaign/replacement.gd")
 const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管箱 · 按住 E 取回原物"},"campaign_manifest":{"pos":Vector3(-17,1.25,-6),"title":"转运原始名单 · 按住 E 核对"},"campaign_service":{"pos":Vector3(9,1.3,-58.4),"title":"备用维护出口 · 按住 E 联络接应"},"campaign_neighbor":{"pos":Vector3(12,1.25,17),"title":"同车邻居 · 按住 E 联系支援"}}
@@ -87,6 +88,9 @@ func hold(p,key: String,delta: float) -> bool:
 		p.hold_progress=0
 		return true
 	if not TARGETS.has(key) or not game._near(p,key): p.hold_progress=0; return true
+	if key=="campaign_service" and route_ready() and Counterfoil.hold_departure(game,p):
+		p.hold_progress=0.
+		return true
 	p.hold_progress+=delta
 	if p.hold_progress<(Print.EXPOSURE if key=="campaign_manifest" else 3.): return true
 	p.hold_progress=0

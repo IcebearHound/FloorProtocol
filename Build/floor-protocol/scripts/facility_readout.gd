@@ -88,7 +88,9 @@ static func aim(h,key: String):
 		if g.local_player.station_latched: stamp(h,"松开手轮")
 		elif g._near(g.local_player,key): stamp(h,g.world.targets[key].title)
 		return
-	if key in preload("res://scripts/campaign/safe07_underprint.gd").KEYS:
+	var counterfoil=preload("res://scripts/campaign/safe07_underprint.gd")
+	if counterfoil.October.index(key)>=0: return
+	if key in counterfoil.KEYS or key==counterfoil.PALM:
 		if s.get("section_file",{}).has("choice"): stamp(h,g.world.targets[key].title)
 		return
 	# The built-in displays show stock, faults and timers. Don't offer a

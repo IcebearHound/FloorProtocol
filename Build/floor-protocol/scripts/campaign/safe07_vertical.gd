@@ -57,6 +57,7 @@ func tick(game):
 		Returns.collect(s,s.imprints.negative,Rect2(),Passage.INLET+Vector3(-.61,.025,.98),3,Passage.PRINT)
 	spans.release(game)
 	spans.sync(game)
+	File.October.tick(game)
 	File.tick(game)
 	notices.observe(game)
 
@@ -99,7 +100,7 @@ func isolated(game) -> bool:
 	return held
 
 func hold(game,p,key: String,delta: float) -> bool:
-	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or exchange.circuit.hold(game,p,key,delta) or File.hold(game,p,key,delta)
+	return folds.manifold.hold(game,p,key,delta) or refund.feed.hold(game,p,key,delta) or contact.hold(game,p,key,delta) or exchange.circuit.hold(game,p,key,delta) or File.October.hold(game,p,key,delta) or File.hold(game,p,key,delta)
 
 func display(game):
 	spans.display(game)
@@ -124,7 +125,7 @@ static func resume(s: Dictionary):
 	if marks.has("negative"): marks.negative.erase("aisle")
 	if marks.has("sounding"): marks.sounding["readers"]={}
 	marks.erase("crossing"); marks.erase("revision")
-	s.get("section_file",{}).erase("knock")
+	File.reset_transient(s)
 	var moved=s.get("terraced",false)
 	s["terraced"]=true
 	if s.get("metro",{}).get("stage","floor")!="floor": return

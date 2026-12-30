@@ -32,6 +32,7 @@ var cancelled: MeshInstance3D
 var clerk_plate: MeshInstance3D
 var machines=[]
 var release=Shears.new()
+var glass=preload("res://scripts/campaign/october88_glass.gd").new()
 var tea=preload("res://scripts/campaign/relief_desk.gd").new()
 var worker
 var duplicate
@@ -56,6 +57,7 @@ func install(map: Node3D,world):
 	clerk_plate=lower.clerk_plate; cancelled=lower.cancelled
 	machines=Station.assemble(map,world)
 	release.install(lower.room,world,DESK)
+	glass.install(lower.room,world,DESK,panel)
 	tea.install(lower.room,DESK)
 	# Do not let a thin ray skirt one side of the automatic machinery.
 	# These shells deliberately carry no public plan marks.
@@ -249,6 +251,12 @@ func reclaim(world):
 func tick(game):
 	var s=game.state
 	var b=s.imprints
+	var file=s.get("section_file",{})
+	if file.has("matched") and not file.has("opened") and not file.has("beckon"):
+		for p in game.players.values():
+			if Cues.awake(s,p) and absf(p.position.y-WEST.y)<1.4 and Rect2(-18.8,-64.4,18.6,5.).has_point(Vector2(p.position.x,p.position.z)):
+				file["beckon"]=s.elapsed
+				break
 	if s.get("elevator_called",false) or s.elapsed<b.get("until",0.) or b.has("train"): return
 	for p in game.players.values():
 		if not Rect2(-18.617,-64.344,15.124,3.783).has_point(Vector2(p.position.x,p.position.z)): continue
@@ -256,7 +264,7 @@ func tick(game):
 		# Listen for the relays even if approaching from the opposite end.
 		var x=clampf(p.position.x,-16.91,-5.25)
 		if not game.director.observing(p,Vector3(x,-8.332,-64.235)) and absf(p.velocity.x)<.73: continue
-		b["clerk"]=s.get("double_entry",{}).get("face",p.avatar.appearance)
+		b["clerk"]=Admission.likeness(s,s.get("double_entry",{}).get("face",p.avatar.appearance))
 		Cues.enter(s,p,"train",GIRO+.71)
 		game.log_event("通风检修廊","过了三间办公室，叫号灯都写着 07。窗口在向西走。")
 		return
@@ -278,12 +286,14 @@ func display(game):
 		audio.play(game,file.opened,"desk_knock",Vector3(-18.71,-6.84,-60.),-1.)
 		audio.play(game,file.opened+.31,"drawer_slide",WEST+Vector3.UP*2.016,-4.)
 		audio.play(game,file.opened+1.77,"lift_seal",WEST+Vector3.UP*2.319,-9.)
+	glass.west(game,file,t,WEST)
 	office_run(game,b,t)
 	var known=b.get("notices",{})
 	for machine in machines: machine.present(game,known)
 	release.present(game,file)
 	tea.present(game,file)
 	file_lift(game,file,t)
+	glass.present(game,file,t)
 	desk_action(game,file,t)
 
 func office_run(game,b: Dictionary,t: float):
@@ -294,9 +304,11 @@ func office_run(game,b: Dictionary,t: float):
 		var open=smoothstep(.134+i*.18,1.35+i*.18,age)
 		curtains[i].scale.y=1.501*maxf(1.-open,.017)
 		curtains[i].visible=open<1.
-	var active=age>0. and age<GIRO+4.6
+	var beckon=t-game.state.get("section_file",{}).get("beckon",INF)
+	var second=age>=GIRO+4.6 and beckon>=0. and beckon<4.3
+	var active=(age>0. and age<GIRO+4.6) or second
 	if is_instance_valid(worker): worker.visible=active
-	if not active: return
+	if not active or not b.has("clerk"): return
 	var audio=game.world.imprint
 	for i in 3:
 		var at=LEDGE+Vector3(PITCH*i,1.895,0)
@@ -310,6 +322,9 @@ func office_run(game,b: Dictionary,t: float):
 	elif worker.appearance!=b.clerk: worker.change_appearance(b.clerk)
 	worker.position=LEDGE+Vector3(3.*PITCH,-2.37*smoothstep(GIRO+3.59,GIRO+4.54,age),-2.886)
 	worker.rotation.y=lerpf(-1.17,.23,smoothstep(3.127,5.543,age))
+	if second:
+		worker.position=LEDGE+Vector3(3.*PITCH,-2.37*smoothstep(3.43,4.28,beckon),-2.886)
+		worker.rotation.y=PI+.91*smoothstep(1.84,2.86,beckon)
 
 func file_lift(game,file: Dictionary,t: float):
 	var age=t-file.get("filed",INF)
@@ -347,6 +362,7 @@ func desk_action(game,file: Dictionary,t: float):
 		for p in game.players.values():
 			if p.hold_key==File.KEYS[i]: progress=maxf(progress,p.hold_progress/File.HOLD)
 		var stroke=smoothstep(.0,.49,t-file.get("filed",INF))
+		if file.get("offer",{}).get("key")==File.KEYS[i]: progress=1.
 		if choice==File.CHOICES[i]: progress=1.
 		keys[i].position.y=1.279-.037*progress
 		trays[i].scale.y=1.48*(1.-progress*.72)*(.067+.933*(1.-stroke))
@@ -361,13 +377,23 @@ func desk_action(game,file: Dictionary,t: float):
 	if not is_instance_valid(duplicate):
 		duplicate=Avatar.new(); room.add_child(duplicate)
 		duplicate.remove_from_group("dialogue_actors")
-		duplicate.build(false,0,own,true)
-		Cuff.wear(duplicate,Admission.public_card(game.state).serial)
+		duplicate.build(false,0,own)
+		Cuff.wear(duplicate,File.October.band(game.state))
 	elif duplicate.appearance!=own:
 		duplicate.change_appearance(own)
-		Cuff.wear(duplicate,Admission.public_card(game.state).serial)
+		Cuff.wear(duplicate,File.October.band(game.state))
 	var depth_in=1.-smoothstep(.0,1.78,t-file.at_desk)
-	duplicate.position=DESK+Vector3(-.381,-1.974*smoothstep(.85,1.877,t-file.get("filed",INF)) if index==10 else .0,.541+.746*depth_in)
+	var testing=file.get("offer",{}).get("key","")
+	var cutting=testing==File.KEYS[2]
+	var signing=testing==File.KEYS[1]
+	var pleading=(glass.fearful(game) or cutting) and choice.is_empty()
+	duplicate.locomotion="offer" if signing else "stun" if pleading else "offer" if choice.is_empty() else "idle"
+	if is_instance_valid(duplicate.detailed_face):
+		var smile=.72 if choice.is_empty() and not pleading else .0
+		duplicate.detailed_face.set_instance_shader_parameter("crooked_smile",smile)
+		duplicate.detailed_face.set_instance_shader_parameter("expression",-.67-.17*sin(t*6.) if pleading else .0)
+		duplicate.detailed_face.set_instance_shader_parameter("speech",Vector2(.6+.28*sin(t*5.),.4) if pleading else Vector2.ZERO)
+	duplicate.position=DESK+Vector3(-1.81,-1.974*smoothstep(.85,1.877,t-file.get("filed",INF)) if index==10 else .0,.756+.67*depth_in+(.079*absf(sin(t*4.47)) if pleading else .0))
 	duplicate.rotation.y=PI+.311*sin(minf(2.93,t-file.at_desk))
 	# No per-viewer impostor. From across the room a witness can watch
 	# both copies turn towards one another, even if the host is elsewhere.
@@ -377,7 +403,10 @@ func desk_action(game,file: Dictionary,t: float):
 		if toward.z<-.14 and absf(toward.y)<1.9 and toward.length_squared()<28.:
 			var turn=clampf(wrapf(atan2(toward.x,toward.z)-PI,-PI,PI),-.94,.94)
 			duplicate.rotation.y=lerp_angle(duplicate.rotation.y,PI+turn,smoothstep(.88,2.14,t-file.at_desk))
+	if signing:
+		var writing=t-file.offer.at
+		duplicate.position+=Vector3(.084*sin(18.*writing),-.057*absf(sin(8.1*writing)),-.097)*smoothstep(.0,.26,writing)
 	if retired:
 		var depart=smoothstep(.23,1.86,t-file.filed)
-		duplicate.position+=Vector3(-1.916,0,1.091)*depart
-		duplicate.rotation.y+=1.989*smoothstep(.0,.61,t-file.filed)
+		duplicate.position+=Vector3(1.916,0,1.091)*depart
+		duplicate.rotation.y-=1.989*smoothstep(.0,.61,t-file.filed)

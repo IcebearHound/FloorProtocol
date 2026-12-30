@@ -305,6 +305,10 @@ func drill():
 		if not check(guide.selected==key,"next "+key+" observed "+guide.selected): return
 		if not reach(key): return
 		floor_test.held(key,5.1)
+		if key=="campaign_service" and p.station_latched and game.state.get("section_file",{}).has("last_call"):
+			if not check(not game.subway.active() and p.hold_progress==0,"first knock interrupts departure"): return
+			game._accept_input(p.peer_id,{"pos":p.position,"yaw":p.yaw,"pitch":p.pitch,"hold":false,"target":key})
+			floor_test.held(key,5.1)
 		if key=="campaign_manifest":
 			check(p.hold_progress==0 and preload("res://scripts/interaction_feedback.gd").facility(game,key).is_empty(),"completed manifest cannot restart a held task")
 			await floor_test.wait(.25); await floor_test.shot("03-manifest")

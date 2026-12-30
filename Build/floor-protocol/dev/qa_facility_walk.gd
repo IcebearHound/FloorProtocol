@@ -150,8 +150,15 @@ func operate(key: String,seconds: float) -> bool:
 	await key_event(KEY_E,true)
 	var until=game.state.elapsed+seconds+.45
 	var shot=false
+	var released=false
 	while game.state.elapsed<until and not stopped() and not game.subway.active():
 		face(game.world.targets[key].position)
+		if key=="campaign_service" and not released and p.station_latched and game.state.get("section_file",{}).has("last_call"):
+			released=true
+			if not check(p.hold_progress==0 and not game.subway.active(),"last call returns the handle"): return false
+			await key_event(KEY_E,false); await floor_test.wait(.2)
+			await key_event(KEY_E,true)
+			until=game.state.elapsed+seconds+.45
 		if not shot and p.hold_progress>seconds*.42:
 			shot=true
 			await floor_test.shot("working-"+key)

@@ -241,11 +241,21 @@ static func facility(g,key: String) -> Dictionary:
 		if not feed.offered(s) or p.station_latched: return {}
 		duration=feed.HOLD
 		if not g._near(p,key): status="靠近 04 窗"
-	elif key in stub.KEYS:
+	elif stub.October.index(key)>=0:
+		var machine=stub.October.index(key)
+		duration=stub.October.duration(s,machine)
+		if not g._near(p,key): status="走到柜前"
+		elif stub.October.reel(s,machine).has("finish"): status=stub.October.prompt(s,machine)
+		elif p.station_latched: status="松开簧片"
+	elif key in stub.KEYS or key==stub.PALM:
 		if s.get("section_file",{}).has("choice"): return {}
-		duration=stub.HOLD
+		duration=stub.duration(s,key)
 		if not g._near(p,key): status="靠近签收台"
-		elif key==stub.KEYS[2]: status=stub.lock_reason(s)
+		else: status=stub.reason(g,p,key)
+		var offer=s.get("section_file",{}).get("offer",{})
+		if offer.get("actor")==p.peer_id and offer.key==key and p.station_latched:
+			status="等同伴按左窗 · 松手撤回" if offer.pair else "松手，去左窗落印"
+		elif p.station_latched and status.is_empty(): status="松开后再按"
 	elif g.facilities.JOBS.has(key):
 		if s.get("facility_done",{}).get(key,false): return {}
 		duration=float(g.facilities.JOBS[key].duration); status=g.facilities.blocked_reason(key)
@@ -312,10 +322,15 @@ static func facility(g,key: String) -> Dictionary:
 	if key==stub.FOURTH:
 		data.title="抽出退号存根"
 		data.show_progress=true
-	if key in stub.KEYS:
-		var index=stub.KEYS.find(key)
-		data.title=["抽回底联","替对方签收","注销 07 临时岗"][index]
-		data.tip=["清除身份暴露 · 凝视客离场 90 秒","保留重号 · 延迟封楼 120 秒","保留本人 · 切断交班回线"][index]
+	if stub.October.index(key)>=0:
+		var machine=stub.October.index(key)
+		data.title=stub.October.prompt(s,machine)
+		data.tip=stub.October.CLUES[machine] if stub.October.reel(s,machine).is_empty() else ""
+		data.show_progress=true
+	if key in stub.KEYS or key==stub.PALM:
+		var description=stub.instructions(g,p,key)
+		data.title=description[0]
+		data.tip=description[1]
 		data.show_progress=true
 	if key in g.facilities.VALVES:
 		data.title="关进水阀" if key=="facility_inlet" else "开泄压阀"
@@ -351,6 +366,7 @@ static func outcome(g,previous: Dictionary) -> String:
 		if f.get("done",{}).has(id) or str(previous.get("event","")) in f.get("history",[]): return "complete"
 	if source=="facility":
 		var s=g.state
+		if id==preload("res://scripts/campaign/safe07_underprint.gd").PALM and s.get("section_file",{}).has("choice"): return "complete"
 		if id==preload("res://scripts/campaign/safe07_underprint.gd").FOURTH and s.get("imprints",{}).get("refund",{}).has("claimed"): return "complete"
 		if s.get("facility_done",{}).get(id,false) or s.get("wing_relays",{}).get(id,false) or id in s.get("tapes",[]): return "complete"
 		if id=="archive" and s.get("archive_done",false) or id=="dossier" and not s.get("case_ground",false): return "complete"

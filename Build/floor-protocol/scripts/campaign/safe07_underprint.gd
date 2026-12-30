@@ -5,6 +5,13 @@ extends RefCounted
 const L=preload("res://scripts/campaign/safe07_levels.gd")
 const Cues=preload("res://scripts/campaign/safe07_imprints.gd")
 const October=preload("res://scripts/campaign/october88_case.gd")
+const Admission=preload("res://scripts/campaign/replacement.gd")
+const PALM="stub_palm"
+const SHORT=["抽回底联","代为签收","剪断交班线"]
+const COSTS=["两联同消，你的名字也会被抹掉","另一个你留下，替你值夜班","剪掉岗号。两个人的名字都留下"]
+const CONFIRM=1.48
+const COMPARE=.86
+const SETTLE=.65
 const SWITCH="night_call"
 const TRACE="01 窗吐出一张转接单。23:17，主叫 07-乙，标高 −18.90 米。来电是从楼下打上来的。"
 const FOURTH="return_stub"
@@ -16,7 +23,7 @@ const CAPTIONS=["抽回底联 · 注销重号","替对方签收 · 留下两份�
 const CHOICES=["withdraw","sign","retire"]
 const STAMPS=["已注销重号","已代为签收","临时岗已撤 · 人名保留"]
 const REACH=2.18
-const HOLD=1.56
+const HOLD=.94
 const END=Vector3(-21.196,-8.25,-60.)
 const DEAD_END=Rect2(-21.38,-61.96,2.814,3.92)
 
@@ -62,7 +69,7 @@ static func lock_reason(s: Dictionary) -> String:
 	var known=s.get("imprints",{}).get("notices",{})
 	for i in October.TAGS.size():
 		if not known.has(October.TAGS[i]):
-			return "看清对墙的"+["八人合影","考勤钟","回线架"][i]
+			return ["对墙点名，听完第九声","对墙叠卡，再试一次注销","对墙回拨六盏灯"][i]
 	if not file.get("brake",false): return "下层制动杆无人接应"
 	if not file.get("receipt",false): return "接待台缺夏禾的交班联"
 	if not file.get("meal",false): return "缺第十三份早餐的凭据"
@@ -98,12 +105,19 @@ static func looking(p) -> bool:
 	return dir.dot(eye.direction_to(END+Vector3.UP*1.55))>.68
 
 static func tick(game):
+	if not game.authority: return
 	var s=game.state
-	if not s.has("section_file") or s.get("elevator_called",false): return
+	if not s.has("section_file"): return
 	var file=s.section_file
-	if file.has("matched") and not file.has("note") and s.elapsed-file.matched>5.8:
+	check_offer(game)
+	if s.get("elevator_called",false): return
+	if active(s) and signed(s) and not file.has("matched"):
+		file["matched"]=s.elapsed
+		game.log_event("交接单背面","07-乙，西干管。图纸在这里少画了一层。")
+	if file.has("matched") and not file.has("opened") and not file.has("note") and s.elapsed-file.matched>5.8:
 		file["note"]=true
-		game.broadcast("纸背的铅笔字：B3 通风检修廊往西。看清封板，听到第一声再转身。",5.8)
+		game.broadcast("「B3 通风廊西头，07-乙。下面还有个人没上来。」",4.3)
+		game.broadcast_sound("desk_knock",END+Vector3.UP*1.3)
 	if not witness(s,SECOND) or not witness(s,THIRD): return
 	if file.has("opened"):
 		if not file.has("choice"): contacts(game)
@@ -118,31 +132,40 @@ static func tick(game):
 				s.remaining+=64.
 				game.log_event("未列入图纸的楼层","B4 留置底联  /  −18.90 米  /  交接钟复位 64 秒")
 				game.broadcast("交接钟复位，退了 64 秒。楼梯还在。",3.8)
-			if not file.has("at_desk") and p.position.z> -35. and file.has("entered"):
+			if not file.has("at_desk") and at_counter(p.position) and file.has("entered"):
 				file["at_desk"]=s.elapsed
 				var who=October.resident(s)
 				game.log_event("七楼 · 三天前","上班栏写着"+who+"。上一位值班员的离岗栏还是空的。")
-				var cue="剪口朝着岗号，不会碰到名字。" if solved(s) else "底联对面有三只旧案柜。"
+				var cue="剪口朝着岗号。" if solved(s) else "身后三台机器，还能按。"
 				game.broadcast("「你总算来了。等你换班，等了三天。」　"+cue,5.2)
 		return
 	var target
-	var facing=false
-	var near=false
+	var present=[]
+	var readers=file.get("readers",[])
 	for p in game.players.values():
-		if not Cues.awake(s,p) or p.dev_noclip or p.dev_flying: continue
-		if not DEAD_END.has_point(Vector2(p.position.x,p.position.z)): continue
-		near=true
+		if not Cues.awake(s,p) or p.dev_noclip or p.dev_flying or p.focus_blocked: continue
+		if absf(p.position.y-END.y)>1.7 or not DEAD_END.has_point(Vector2(p.position.x,p.position.z)): continue
+		present.append(p.peer_id)
 		if looking(p):
-			facing=true
-			if not file.has("knock") and Cues.calm(s,p) and s.elapsed>=s.imprints.get("until",0.):
+			if not file.has("knock") and Cues.calm(s,p):
 				file["knock"]=s.elapsed
 				Cues.enter(s,p,"end_stop",5.53)
-				game.notify_player(p.peer_id,"板后敲了一下。纸背上写的是「背对封板」。",4.1)
-		elif sin(p.yaw if p.local else p.target_yaw)<-.53:
-			target=p
-	if not near: file.erase("knock")
-	if not file.has("knock") or s.elapsed<file.knock+.84: return
-	if facing or not target or not Cues.calm(s,target): return
+			if file.has("knock") and p.peer_id not in readers:
+				readers.append(p.peer_id)
+				game.notify_player(p.peer_id,"咚。　牌上多了一行字：请背对封板。",3.7)
+		elif p.peer_id in readers and sin(p.yaw if p.local else p.target_yaw)<-.53:
+			if Cues.calm(s,p): target=p
+	# Each witness owns their turn. A bystander facing away never opens
+	# the wall, and another player watching the door can see it move.
+	if not file.has("knock"): return
+	var waiting=readers.filter(func(id): return id in present)
+	if waiting.is_empty():
+		file.erase("knock")
+		file.erase("readers")
+		return
+	file["readers"]=waiting
+	if not target or s.elapsed<file.knock+.84: return
+	file.erase("readers")
 	file["opened"]=s.elapsed
 	Cues.enter(s,target,"return_knock",4.79)
 	game.log_event("西干管 07-乙","第二声从墙的这一面传来。检修终点后面还有一跑楼梯。")
@@ -238,6 +261,9 @@ static func transcript(s: Dictionary,day: int) -> Dictionary:
 		var shift="上一班失踪三天。每过两分钟，茶又热了。101 拔了，乙排还有个 101。"
 		shift+="\n洗衣房的声音总慢半拍。这里，%s 还没落笔，底联上已经有了签名。"%October.resident(s)
 		out["measure:relief_book"]={"source":"七楼 · 交班簿留底","text":shift,"day":day}
+	if file.has("compared"):
+		var label=October.resident(s)
+		out["measure:palm"]={"source":"留置台 · 掌纹复核","text":"第一联："+label+"。\n第二联："+label+"。\n两只手叠在一起，连掌心那道断纹都对上了。","day":day}
 	if file.has("entered"):
 		var text="交接钟背面写着「复位 64 秒」。楼梯没关，上行仍通西干管。"
 		match file.get("choice"):
@@ -264,36 +290,194 @@ static func quiet(s: Dictionary) -> bool:
 	var f=s.get("section_file",{})
 	return f.get("choice")=="withdraw" and s.elapsed-f.filed<90.
 
-static func hold(game,p,key: String,delta: float) -> bool:
-	if key not in KEYS: return false
+# The live peer on the public band owns the choice. Hiding, using the
+# phone or being on a different floor must not silently transfer consent.
+static func able(s: Dictionary,p) -> bool:
+	return is_instance_valid(p) and not (p.captured or p.downed or p.death_until>s.elapsed)
+
+static func owner(game) -> int:
+	var id=Admission.holder(game.state)
+	return id if id>0 and able(game.state,game.players.get(id)) else 0
+
+static func paired(game,p) -> bool:
+	for other in game.players.values():
+		if other!=p and able(game.state,other): return true
+	return false
+
+static func cancel(game):
+	var file=game.state.section_file
+	if not file.has("offer"): return
+	file.erase("offer")
+	for actor in game.players.values():
+		if actor.hold_key==PALM or actor.hold_key in KEYS:
+			actor.hold_progress=.0
+			if actor.task_hold: actor.station_latched=true
+
+static func reset_transient(s: Dictionary):
+	# A save may only be a shallow copy of the playing state.
+	if s.has("section_file"):
+		var file=s.section_file.duplicate()
+		for key in ["offer","drums","last_call","knock","readers"]: file.erase(key)
+		s.section_file=file
+	elif s.has("imprints") and s.imprints.has("drums"):
+		s.imprints=s.imprints.duplicate()
+		s.imprints.erase("drums")
+
+# A carrier in B1 must not disable the desk underneath another player.
+# A missing or incapacitated wristband never becomes a dead exit lock.
+static func hold_departure(game,p) -> bool:
+	if p.station_latched or last_call(game,p): return true
+	var s=game.state
+	if not active(s) or not signed(s) or s.section_file.has("choice") or s.elevator_called: return false
+	var holder=owner(game)
+	for ally in game.players.values():
+		if ally==p or not able(s,ally): continue
+		var below=L.unlisted(ally.position)
+		if not below and (ally.peer_id!=holder or ally.position.distance_to(p.position)<=7.): continue
+		p.station_latched=true
+		game.notify_player(p.peer_id,"楼下还有人。等同伴上来再交档。" if below else "先请 "+October.band(s)+" 到门边。",3.6)
+		return true
+	return false
+
+static func last_call(game,p) -> bool:
+	var s=game.state
+	if not game.authority or not active(s) or not signed(s): return false
+	var file=s.section_file
+	if file.has("choice") or s.get("elevator_called",false): return false
+	if p.station_latched: return true
+	if file.has("last_call"): return false
+	file["last_call"]=s.elapsed
+	# Several players can touch the reader in the same tick. None of
+	# those original presses authorises departure after the knock.
+	for actor in game.players.values():
+		if actor==p or (actor.task_hold and actor.task_target in ["exit","campaign_service"]):
+			actor.hold_progress=.0
+			actor.station_latched=true
+	var line="西干管 07-乙 又报到一个%s。"%October.resident(s)
+	if file.has("entered"): line="下面的%s还在等你签收。"%October.resident(s)
+	game.broadcast(line+"　松手再按，照常离开。",5.4)
+	game.broadcast_sound("desk_knock",p.position+Vector3.UP*1.5)
+	game.log_event("末班点名",line)
+	return true
+
+static func check_offer(game):
+	var s=game.state
+	var file=s.section_file
+	if not file.has("offer"): return
+	var pending=file.offer
+	var p=game.players.get(pending.actor)
+	if not able(s,p) or owner(game)!=pending.owner or paired(game,p)!=pending.pair \
+		or p.get_instance_id()!=pending.body or Admission.personal(s,p.peer_id).serial!=pending.serial \
+		or s.get("elevator_called",false) or file.has("choice") or not at_counter(p.position):
+		cancel(game)
+		return
+	if pending.key==KEYS[2]:
+		contacts(game)
+		if not lock_reason(s).is_empty():
+			cancel(game)
+			return
+	# The lever is spring-loaded with two live operators. The original
+	# hand must STILL hold the selected lever when the other palm lands.
+	if pending.pair and (not p.station_latched or not p.task_hold or p.task_target!=pending.key or not October.operable(game,p,pending.key,REACH)):
+		cancel(game)
+
+static func at_counter(at: Vector3) -> bool:
+	return at.z> -34.8 and at.z< -31.13 and at.x> -35.59 and at.x< -25.71 and at.y< -10.
+
+static func reason(game,p,key: String) -> String:
 	var s=game.state
 	var file=s.get("section_file",{})
+	if not file.has("entered") or file.has("choice"): return "本班已结"
+	if s.get("elevator_called",false): return "撤离电梯已召回"
 	var exposure=s.get("imprints",{}).get("negative",{})
-	if not exposure.is_empty() and not exposure.has("clear"):
-		p.hold_progress=0.
-		return true
-	if not file.has("entered") or file.has("choice") or p.focus_blocked or not game._near(p,key,REACH):
-		p.hold_progress=0.
-		return true
-	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets[key].area,REACH+.25):
-		p.hold_progress=0.
-		return true
+	if not exposure.is_empty() and not exposure.has("clear"): return "先复核冲印窗"
+	var pending=file.get("offer",{})
+	if key==PALM:
+		if pending.is_empty(): return ""
+		if pending.pair and pending.actor==p.peer_id: return "请同伴按掌印"
+		if not pending.pair and pending.actor!=p.peer_id: return "等当事人落印"
+		if s.elapsed-pending.at<SETTLE: return "等纸停稳再按"
+		return ""
 	if key==KEYS[2]:
-		if not Cues.awake(s,p) or p.dev_flying or p.dev_noclip:
-			p.hold_progress=.0
-			return true
-		contacts(game)
-		var reason=lock_reason(s)
-		if p.station_latched or not reason.is_empty():
-			p.hold_progress=0.
-			if not p.station_latched and not reason.is_empty():
-				p.station_latched=true
-				game.notify_player(p.peer_id,reason,3.2)
-				game.broadcast_sound("drawer_catch",game.world.targets[key].position)
-			return true
+		var locked=lock_reason(s)
+		if not locked.is_empty(): return locked
+	if not pending.is_empty() and pending.actor!=p.peer_id: return "同伴已选，去左边按掌印"
+	var id=owner(game)
+	if id!=0 and id!=p.peer_id: return "等 "+October.band(s)+" 本人试压"
+	return ""
+
+static func instructions(game,p,key: String) -> Array:
+	var s=game.state
+	var pending=s.get("section_file",{}).get("offer",{})
+	if key==PALM:
+		if pending.is_empty(): return ["叠合两枚掌印","比对姓名和腕带"]
+		var i=KEYS.find(pending.key)
+		return ["落印 · "+SHORT[i],COSTS[i]]
+	var i=KEYS.find(key)
+	if pending.get("key")==key and pending.actor==p.peer_id:
+		if pending.pair or p.station_latched: return ["试签 · "+SHORT[i],""]
+		return ["再按撤回试签","要落印，去左窗"]
+	return ["试压 · "+SHORT[i],COSTS[i]]
+
+static func duration(s: Dictionary,key: String) -> float:
+	if key!=PALM: return HOLD
+	return CONFIRM if s.get("section_file",{}).has("offer") else COMPARE
+
+static func hold(game,p,key: String,delta: float) -> bool:
+	if key!=PALM and key not in KEYS: return false
+	var s=game.state
+	if not s.has("section_file") or not October.operable(game,p,key,REACH) or not at_counter(p.position):
+		p.hold_progress=0.
+		return true
+	var file=s.section_file
+	check_offer(game)
+	if p.station_latched:
+		p.hold_progress=0.
+		return true
+	if key==KEYS[2]: contacts(game)
+	var blocked=reason(game,p,key)
+	if not blocked.is_empty():
+		p.hold_progress=.0
+		p.station_latched=true
+		game.notify_player(p.peer_id,blocked,2.5)
+		game.broadcast_sound("drawer_catch",game.world.targets[key].position)
+		return true
 	p.hold_progress+=delta
-	if p.hold_progress<HOLD: return true
+	if p.hold_progress<duration(s,key): return true
 	p.hold_progress=0.
+	p.station_latched=true
+	if key==PALM:
+		if not file.has("offer"):
+			file["compared"]=s.elapsed
+			game.broadcast_sound("desk_knock",game.world.targets[key].position)
+			game.notify_player(p.peer_id,"连指纹的断口都一样。两行都是 "+October.resident(s)+"。",3.8)
+			return true
+		var offer=file.offer
+		commit(game,game.players[offer.actor],offer.key)
+		return true
+	if file.get("offer",{}).get("key")==key:
+		cancel(game)
+		game.notify_player(p.peer_id,"退回了。还没落印。",2.3)
+		return true
+	var pair=paired(game,p)
+	file["offer"]={"key":key,"at":s.elapsed,"pair":pair,"owner":owner(game),"actor":p.peer_id,
+		"serial":Admission.personal(s,p.peer_id).serial,"body":p.get_instance_id()}
+	var preview=SHORT[KEYS.find(key)]
+	for other in game.players.values():
+		if other!=p and other.task_hold and (other.task_target in KEYS or other.task_target==PALM):
+			other.hold_progress=0.
+			other.station_latched=true
+		if other==p:
+			game.notify_player(p.peer_id,"别松手。等同伴按左窗掌印，松手就撤回。" if pair else "松手，去左窗落印。再按原处就撤回。",4.)
+		elif able(s,other) and at_counter(other.position):
+			game.notify_player(other.peer_id,preview+"？　要签，就按左窗掌印。",3.7)
+	game.broadcast_sound("desk_paper",game.world.targets[key].position)
+	return true
+
+static func commit(game,p,key: String):
+	var s=game.state
+	var file=s.section_file
+	cancel(game)
 	var selected=KEYS.find(key)
 	file["choice"]=CHOICES[selected]
 	file["filed"]=s.elapsed
@@ -304,7 +488,7 @@ static func hold(game,p,key: String,delta: float) -> bool:
 		s.get("grip",{}).clear(); game.director.contact.clear()
 		for member in game.players.values():
 			if not member.captured: member.exposure=0.
-		finding="底联已抽回。身份暴露归零，凝视客 90 秒内不会再出现。"
+		finding="两联都白了。凝视客认不出你，离开了 90 秒。"
 	elif file.choice=="sign":
 		s.remaining+=120.
 		finding="另一个%s接了班。封楼推迟两分钟。"%October.resident(s)
@@ -314,4 +498,3 @@ static func hold(game,p,key: String,delta: float) -> bool:
 	game.task_complete(CAPTIONS[selected],p.peer_id)
 	game.broadcast(finding+" 从原梯返回。",6.1)
 	game.broadcast_sound("record",game.world.targets[key].position)
-	return true

@@ -60,7 +60,7 @@ static func sign_at(parent: Node3D,at: Vector3,width: float,row: int) -> MeshIns
 	skin.uv1_offset=Vector3(.002,(PLATES[row]+2.)/1254.,0.)
 	return plate
 
-func seal(parent: Node3D,at: Vector3,index: int,r: float):
+func seal(parent: Node3D,at: Vector3,index: int,r: float,sheet: Texture2D=SEALS,columns:=3.) -> MeshInstance3D:
 	turn(at,[Vector2(r*1.10,-.024),Vector2(r*1.10,.01),Vector2(r*1.05,.021),
 		Vector2(r,.021),Vector2(r,.01),Vector2(0,.01)],Color.WHITE,COPPER,48,FACE)
 	var face=MeshInstance3D.new()
@@ -68,16 +68,17 @@ func seal(parent: Node3D,at: Vector3,index: int,r: float):
 	tool_face.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 65:
 		var v=Vector2.ZERO if i==64 else Vector2.from_angle(TAU*i/64.)
-		tool_face.set_uv(Vector2((index+.5+.49*v.x)/3.,.5-.49*v.y))
+		tool_face.set_uv(Vector2((index+.5+.49*v.x)/columns,.5-.49*v.y))
 		tool_face.set_normal(Vector3.BACK)
 		tool_face.add_vertex(at+Vector3(v.x*r,v.y*r,.013))
 	for i in 64:
 		tool_face.add_index(64); tool_face.add_index((i+1)%64); tool_face.add_index(i)
-	face.mesh=tool_face.commit(); face.material_override=stock(SEALS,.36)
+	face.mesh=tool_face.commit(); face.material_override=stock(sheet,.36)
 	face.name="Woodcut"
 	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	face.visibility_range_end=13.
 	parent.add_child(face)
+	return face
 
 func jewel(parent: Node3D,at: Vector3,r: float,tint: Color) -> StandardMaterial3D:
 	rod(at,at+Vector3.BACK*.017,r*1.32,Color.WHITE,COPPER,20)
