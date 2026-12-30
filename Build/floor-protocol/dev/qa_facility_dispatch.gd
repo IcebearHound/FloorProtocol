@@ -89,8 +89,10 @@ func drill():
 	var search=game.hud.interaction_indicator
 	if not check(search.visible and search.card_layout=="supply" and search.size.y<=34 and search.current.progress>0. and search.current.progress<1.,"the live search fits on one low strip with an in-flight progress line"): return
 	if not check(chest.amount>.27 and not game.state.searched.has("supply_campaign"),"latch lifts before search commits"): return
+	if not check(chest.clasps.levers[1].basis.z.y>.25 and chest.lock.position.y<.56 and chest.lid.basis.z.y>0.,"both catches and the sliding lock clear before the tray rises"): return
 	await key_event(KEY_E,false); await floor_test.wait(.55)
 	if not check(chest.amount==0. and not p.inventory.bag_open,"interrupting the search closes the lid"): return
+	if not check(chest.clasps.bails[0].basis.is_equal_approx(Basis.IDENTITY) and chest.lid.basis.is_equal_approx(Basis.IDENTITY),"wire bail reseats on interrupted search"): return
 	await key_event(KEY_E,true); await floor_test.wait(2.45); await key_event(KEY_E,false)
 	var stock=game.state.containers.supply_campaign.items
 	if not check(p.storage_key=="supply_campaign" and chest.amount==1. and chest.displays.battery.visible and stock.battery==3,"opened drawer and actual storage agree"): return

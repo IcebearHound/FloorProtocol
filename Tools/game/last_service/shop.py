@@ -81,6 +81,9 @@ FINISH = {
     'Unit': ('check_units', .337, .103, .271, .037, 0),
     'Station': ('check_survey', .36, .123, .305, .061, 0),
     'Storey': ('check_levels', .39, .103, .247, .06, 0),
+    'CrateSeal': ('check_pledge', .636, .05, .141, .069, 0),
+    'ToolCoat': ('check_lacquer', .389, .285, .038, .146, 0),
+    'ToolStrap': ('check_lacquer', .756, .014, .036, .34, 0),
     'CallSlip': ('check_patchlog', .647, .015, .265, .041, 0),
     'SwitchInk': ('check_exchange', .337, .16, .32, .066, 0),
     'BellRules': ('check_ringing', .633, .01, .236, .032, 0),
@@ -98,7 +101,8 @@ FINISH = {
     'Civic': ('check_service', .48, .1, .21, .06, 0),
     'Counterfoil': ('check_carbon', .44, .09, .26, .05, 0),
 }
-UVS = {'Xray': TL, 'Breath': TR, 'Parcel': BL, 'Chipped': BR, 'Linen': RIGHT, 'Cotton': LEFT,
+UVS = {'ToolCoat': (.004,.004,.996,.495), 'ToolStrap': (.004,.504,.996,.995),
+       'Xray': TL, 'Breath': TR, 'Parcel': BL, 'Chipped': BR, 'Linen': RIGHT, 'Cotton': LEFT,
        'Tiles': TL, 'Plaster': TR, 'Scale': BL, 'Suitcase': BL, 'Shirt': TR,
        'Silk': TL, 'Fin': BR, 'Face': LEFT, 'Mask': RIGHT, 'Veil': TL}
 

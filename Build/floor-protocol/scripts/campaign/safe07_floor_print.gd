@@ -63,11 +63,23 @@ static func fit(map: Node3D,dressing,labels: Dictionary):
 	if labels.has("archive_label"):
 		Press.face(labels.archive_label,Vector3(0,.006,0),Vector2(.298,.227),
 			"records/custody",Rect2i(614,840,635,409),Basis(Vector3.RIGHT,-PI*.5))
+	# One set of surface materials for the whole floor. Each case keeps
+	# its own hinges, number plate and occupancy even on the same finish.
+	var stockroom=preload("res://scripts/campaign/night_cast.gd").new()
 	for key in dressing.supply_lights:
 		var item: Node3D=dressing.collected_nodes[key]
 		var anchor: Label3D=dressing.supply_lights[key]
 		var stock=int(key.trim_prefix("supply_"))
 		mute(anchor)
+		if stock not in [6,9]:
+			var carrier=preload("res://scripts/campaign/safe07_dispatch_case.gd").new()
+			item.get_node("chest").hide()
+			item.add_child(carrier)
+			var area: Area3D=null if dressing is Dictionary else dressing.world.targets[key].area
+			carrier.install(stockroom,stock,area)
+			dressing.stock_plates[key]={"face":carrier.label,"cell":stock,"carrier":carrier}
+			continue
+		# Dedicated fuse stands keep their own mechanics and state plates.
 		# Flush into the lid, readable from above. Use the authored chest,
 		# not the interaction Area3D, as the datum even on a raised bench.
 		var extent: Vector3=item.get_meta("normalized_size")
@@ -76,6 +88,7 @@ static func fit(map: Node3D,dressing,labels: Dictionary):
 		var face=Press.face(anchor,point,Vector2(extent.x*.86,extent.x*.29),
 			"stores",stock_cell(stock),axes,.31)
 		dressing.stock_plates[key]={"face":face,"cell":stock,"dim":false}
+	stockroom.free()
 
 static func inset(anchor: Label3D,title: String,size: Vector2,at: Vector3):
 	mute(anchor)

@@ -6,9 +6,7 @@ const Items=preload("res://scripts/storage.gd")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Digits=preload("res://scripts/campaign/safe07_digits.gd")
 var monitor=preload("res://scripts/campaign/custody_monitor.gd").new()
-const BAND=Color("d27d3d")
-const SEA=Color("233c62")
-const FOAM=Color("131725")
+var clasps=preload("res://scripts/campaign/safe07_clasps.gd").new()
 var game
 var lid: Node3D
 var lock: Node3D
@@ -45,46 +43,29 @@ func build(chapter,scene):
 	target_lid=CollisionShape3D.new()
 	target_lid.shape=BoxShape3D.new(); target_lid.shape.size=Vector3(.88,.141,.65)
 	target.add_child(target_lid)
-	plate(self,Vector3(0,.297,0),Vector3(.804,.54,.56),SEA)
+	var stock=preload("res://scripts/campaign/night_cast.gd").new()
+	stock.piece("check_deposit",self)
+	clasps.install(stock,self,Vector3(.291,.613,.328))
 	for side in [-1,1]:
-		plate(self,Vector3(0,.363,side*.285),Vector3(.81,.56,.028),SEA)
-		plate(self,Vector3(side*.405,.36,0),Vector3(.036,.572,.604),CAST)
-		plate(self,Vector3(side*.428,.4,0),Vector3(.015,.17,.292),INK)
-		plate(self,Vector3(side*.447,.43,0),Vector3(.035,.041,.215),TRIM)
-		for z in [-.268,.268]:
-			plate(self,Vector3(side*.372,.357,z),Vector3(.063,.635,.069),TRIM)
-			plate(self,Vector3(side*.372,.06,z),Vector3(.112,.11,.104),INK)
-		for x in [-.271,.271]:
-			plate(self,Vector3(x,.394,side*.299),Vector3(.041,.567,.016),BAND)
 		badge(Vector3(0,.335,side*.312),PI if side<0 else 0.,Vector2(.396,.244))
 	# The aisle approaches the narrow end. Seat the third plate below
 	# its carrying handle, rather than floating a number in front of it.
 	badge(Vector3(.425,.221,0),PI/2,Vector2(.274,.18))
-	plate(self,Vector3(0,.103,0),Vector3(.862,.047,.635),INK)
-	tray=mount(self,Vector3(0,.556,0))
-	plate(tray,Vector3(0,-.018,0),Vector3(.765,.037,.521),FOAM)
-	plate(tray,Vector3(0,.013,0),Vector3(.79,.031,.015),CAST)
-	for x in [-.133,.133]: plate(tray,Vector3(x,.013,0),Vector3(.013,.031,.54),CAST)
-	lid=mount(self,Vector3(0,.674,-.302))
+	tray=stock.piece("check_deposit_tray",self,Vector3(0,.556,0))
+	# Put the pin at the true centre of the cast hinge. The inspection
+	# camera, ticket and monitor stay on the same leaf as the lid target.
+	lid=stock.piece("check_deposit_cover",self,Vector3(0,.674,-.312))
 	place_lid()
-	plate(lid,Vector3(0,.045,.3),Vector3(.865,.083,.633),SEA)
-	plate(lid,Vector3(0,-.002,.30),Vector3(.824,.015,.575),INK)
-	for side in [-1,1]:
-		plate(lid,Vector3(.375*side,.045,.30),Vector3(.057,.103,.64),TRIM)
-		for i in 3: plate(lid,Vector3((.194+i*.055)*side,.09,.305),Vector3(.026,.014,.448),CAST)
-		plate(lid,Vector3(.284*side,.051,.605),Vector3(.177,.055,.029),BAND)
-	var cover=mount(lid,Vector3(0,.092,.306))
+	var cover=mount(lid,Vector3(0,.0948,.312))
 	cover.rotation.x=-PI/2
 	plate(cover,Vector3.ZERO,Vector3(.316,.422,.008),PAPER)
 	Press.face(cover,Vector3(0,0,.0055),Vector2(.316,.422),"records/custody",Rect2i(4,4,618,825))
 	Digits.put(cover,Vector3(0,-.080,.007),stamp,.037,INK)
-	var back=mount(lid,Vector3(0,-.014,.31))
+	var back=mount(lid,Vector3(0,-.014,.32))
 	back.rotation.x=PI/2
 	monitor.mount_lid(back,stamp)
-	lock=mount(self,Vector3(0,.647,.346))
-	plate(lock,Vector3.ZERO,Vector3(.19,.124,.045),TRIM)
-	plate(lock,Vector3(0,0,.027),Vector3(.164,.102,.018),INK)
-	lamp=lit(plate(lock,Vector3(0,0,.04),Vector3(.109,.021,.008),GOLD),GOLD)
+	lock=stock.piece("check_deposit_lock",self,Vector3(0,.647,.346))
+	lamp=lit(plate(lock,Vector3(0,0,.028),Vector3(.109,.021,.006),GOLD),GOLD)
 	light(self,Vector3(-.207,1.28,.34),Color("deedff"),.62,2.26)
 	beam=light(self,Vector3(0,1.06,.147),GREEN,0.,1.04)
 	var library=game.world.library
@@ -102,10 +83,11 @@ func build(chapter,scene):
 		displays[key]=holder
 		holder.hide()
 	add_child(inspection)
-	inspection.build(self)
+	inspection.build(self,stock)
+	stock.free()
 
 func place_lid():
-	target_lid.global_transform=lid.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.045,.30))
+	target_lid.global_transform=lid.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.032,.312))
 
 func _process(delta):
 	if game.phase!="playing" or not game.state.get("campaign_mode",false): return
@@ -118,9 +100,12 @@ func _process(delta):
 		for p in game.players.values():
 			if p.hold_key==KEY: goal=maxf(goal,minf(.91,p.hold_progress/2.))
 	if amount!=goal:
+		var previous=amount
 		amount=move_toward(amount,goal,delta*3.4)
-		lock.position.y=lerpf(.647,.521,smoothstep(0.,.21,amount))
-		lid.rotation.x=-1.86*smoothstep(.18,1.,amount)
+		if not opened and is_visible_in_tree(): clasps.clicks(game.sound,previous,amount,.06,.146)
+		lock.position.y=lerpf(.647,.54,smoothstep(0.,.21,amount))
+		clasps.pose(amount/.151,(amount-.084)/.151)
+		lid.rotation.x=-1.86*smoothstep(.235,1.,amount)
 		place_lid()
 		var raised=smoothstep(.49,1.,amount)
 		tray.position.y=.556+.164*raised

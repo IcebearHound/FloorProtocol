@@ -254,17 +254,21 @@ func _process(_delta):
 		if key.begins_with("tape_"): collected_nodes[key].visible=not opened
 		else:
 			supply_lights[key].modulate=Color("676a78") if opened else Color("e3c187")
+			var items: Dictionary=s.get("containers",{}).get(key,{}).get("items",{})
 			var count=0
-			for value in s.get("containers",{}).get(key,{"items":{}}).items.values(): count+=int(value)
-			var fuse=int(s.get("containers",{}).get(key,{"items":{}}).items.get("fuse",0))
+			for value in items.values(): count+=int(value)
+			var fuse=int(items.get("fuse",0))
 			var box_name="保险丝箱" if key in ["supply_6","supply_9"] or fuse>0 else "物资箱"
 			world.targets[key].title=(box_name+" · E 存取 · %s 份" % count) if opened else box_name+" · 按住 E 搜索"
 			if key in ["supply_6","supply_9"]:
 				supply_lights[key].text="保险丝 / FUSE"+(" · 空" if fuse==0 else " ×1")
 				supply_lights[key].modulate=Color("e3c187") if fuse>0 else Color("676a78")
 			if stock_plates.has(key):
-				var fuses=fuse if key in ["supply_6","supply_9"] else -1
-				preload("res://scripts/campaign/safe07_floor_print.gd").refresh_stock(stock_plates[key],opened,fuses)
+				var plate=stock_plates[key]
+				if plate.has("carrier"):
+					plate.carrier.sync(world.game,_delta,opened,items)
+				else:
+					preload("res://scripts/campaign/safe07_floor_print.gd").refresh_stock(plate,opened,fuse)
 	world.targets.valve.title="冷却阀 · 按住 E 排障" if s.get("overheat",false) else "冷却阀 · 温度正常"
 	world.targets.medical_station.title="应急稳定站 · 剩余 %s 份" % s.get("medical_uses",0)
 	for i in range(5):

@@ -10,7 +10,7 @@ var rails={}
 var wells={}
 var active=false
 
-func build(box):
+func build(box,stock):
 	name="CustodyInspection"
 	chest=box
 	lens=Camera3D.new(); add_child(lens)
@@ -19,19 +19,13 @@ func build(box):
 	warm.light_specular=.22; warm.hide()
 	for key in box.displays:
 		var holder=box.displays[key]
-		var block=mount(box.tray,holder.position)
+		# The lined pad and runners stay in the drawer if another
+		# player takes its contents during inspection.
+		var block=stock.piece("check_deposit_pad",box.tray,holder.position)
 		wells[key]=block
-		# The pads and their metal runners stay in the drawer even
-		# when somebody at the other side of the table takes the item.
-		plate(block,Vector3(0,.004,0),Vector3(.232,.009,.226),Color("263336"))
-		for side in [-1,1]:
-			plate(block,Vector3(.113*side,.012,0),Vector3(.006,.013,.221),CAST)
 		var bar=plate(block,Vector3(0,.016,.104),Vector3(.174,.009,.008),TRIM)
 		rails[key]=lit(bar,GREEN)
 		rails[key].emission_energy_multiplier=0.
-		var base=plate(block,Vector3(0,.01,-.013),Vector3(.208,.018,.163),Color("101a1b"))
-		for side in [-1,1]:
-			plate(base,Vector3(0,.008,.071*side),Vector3(.18,.012,.013),Color("3a4948"))
 		holder.position.z-=.013
 		holder.position.y=.021
 

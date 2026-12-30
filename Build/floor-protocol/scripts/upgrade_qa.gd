@@ -91,15 +91,35 @@ func _ready():
 	p.supplies.battery=0; p.supplies.aid=0; s.team_fuses=0
 	game.storage.open(p,"supply_0")
 	check(p.storage_key=="","unsearched_container_cannot_open")
-	game.expedition.on_hold(p,"supply_0",2.1); await wait()
+	var plates=game.world.dressing.stock_plates
+	var count=0
+	for point in plates:
+		if not plates[point].has("carrier"): continue
+		count+=1
+		var rig=plates[point].carrier
+		check(rig.target_lid.get_parent()==game.world.targets[point].area and rig.label.get_parent()==rig.lid and not rig.get_parent().get_node("chest").visible,"hinged_case_"+point)
+	check(count==8 and not plates.supply_6.has("carrier") and not plates.supply_9.has("carrier"),"fuse_stands_are_not_portable_cases")
+	var crate=plates.supply_0.carrier
+	p.hold_key="supply_0"; p.hold_progress=.76
+	await wait(.24)
+	check(crate.clasps.levers[0].basis.z.y>.25 and crate.clasps.levers[1].basis.is_equal_approx(Basis.IDENTITY) and crate.lid.basis.is_equal_approx(Basis.IDENTITY) and crate.wells.is_empty(),"first_catch_moves_before_search_commits")
+	p.hold_key=""; p.hold_progress=0.
+	await wait(.24)
+	check(crate.amount==0. and crate.clasps.levers[0].basis.is_equal_approx(Basis.IDENTITY) and not s.searched.has("supply_0"),"interrupted_search_keeps_seal")
+	game.expedition.on_hold(p,"supply_0",2.1); await wait(.61)
+	check(crate.amount==1. and crate.lid.basis.z.y>.9 and crate.wells.size()==3 and crate.wells.battery.cells[0].visible and not crate.wells.battery.cells[1].visible,"shared_stock_appears_inside_open_case")
 	check(p.storage_key=="supply_0" and game.hud.backpack.container=="supply_0" and game.hud.backpack.visible,"search_opens_storage_GUI")
 	check(p.supplies.battery==0 and s.containers.supply_0.items.battery==1,"search_does_not_auto_take_loot")
 	await shot("storage")
 	game.storage.action(p,"container_transfer","take:supply_0:battery:1")
 	game.storage.action(p,"container_transfer","take:supply_0:battery:1")
 	check(p.supplies.battery==1 and s.containers.supply_0.items.battery==0,"repeated_take_cannot_duplicate")
+	await wait()
+	check(not crate.wells.battery.visible and crate.wells.aid.visible,"empty_well_tracks_shared_withdrawal")
 	game.storage.action(p,"container_transfer","put:supply_0:battery:1")
 	check(p.supplies.battery==0 and s.containers.supply_0.items.battery==1,"deposit_returns_item_to_world")
+	await wait()
+	check(crate.wells.battery.visible and crate.amount==1.,"deposit_refills_original_well")
 	game.storage.action(p,"container_transfer","take:supply_0:aid:24")
 	check(p.supplies.aid==2 and s.containers.supply_0.items.aid==0,"take_stack_transfers_available_amount")
 	p.supplies.battery=3; game.storage.action(p,"container_transfer","take:supply_0:battery:24")
