@@ -30,12 +30,16 @@ func _init(storey:=0):
 	level=storey
 	seed=storey*97
 	ribbon.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+# Geometry can be drawn without touching a shader, mesh RID or live node.
+# Assign the shared finish only on the main thread, for every mounting path.
+static func wall_glaze() -> ShaderMaterial:
 	if not glaze:
 		glaze=ShaderMaterial.new()
 		glaze.shader=preload("res://shaders/apartment_glaze.gdshader")
 		glaze.set_shader_parameter("porcelain",preload("res://assets/fieldwork/jade_porcelain.png"))
 		glaze.set_shader_parameter("oxide",OXIDE)
-	ribbon.set_material(glaze)
+	return glaze
 
 func run(x: float,z: float,ex: float,ez: float,y:=0.,rise:=0.,cut: float=-.003,returns:=Vector2.ONE):
 	var a=Vector3(x,y,z)
@@ -72,9 +76,15 @@ func run(x: float,z: float,ex: float,ez: float,y:=0.,rise:=0.,cut: float=-.003,r
 		prev=point
 
 func mount(parent: Node3D,title: String,base:=0.) -> MeshInstance3D:
+	return mount_arrays(parent,title,ribbon.commit_to_arrays(),base)
+
+static func mount_arrays(parent: Node3D,title: String,arrays: Array,base: float) -> MeshInstance3D:
+	var porcelain=ArrayMesh.new()
+	porcelain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	porcelain.surface_set_material(0,wall_glaze())
 	var wall=MeshInstance3D.new()
 	wall.name=title
-	wall.mesh=ribbon.commit()
+	wall.mesh=porcelain
 	wall.position.y=base
 	# These are thin opaque linings over existing shadow-casting walls.
 	wall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -236,15 +246,24 @@ static func coat(parent: Node3D,materials: Array):
 					# Neither the wall nor its collider uses either material.
 					mesh.hide()
 
-static func floor_finish(floor_node: Node3D,index: int,materials: Array):
-	coat(floor_node,materials)
+static func draw_storey(index: int) -> Array:
 	var b=new(index)
 	b.perimeter()
 	b.core()
 	if index<2: b.apartments()
-	b.mount(floor_node,"Porcelain",index*Plan.STOREY)
+	return b.ribbon.commit_to_arrays()
 
-static func steps(block: Node3D,lift: Node3D) -> Array:
+static func draw_storeys() -> Dictionary:
+	var drawings={}
+	for i in Plan.FLOORS: drawings[i]=draw_storey(i)
+	return drawings
+
+static func floor_finish(floor_node: Node3D,index: int,materials: Array,arrays: Array=[]):
+	coat(floor_node,materials)
+	if arrays.is_empty(): arrays=draw_storey(index)
+	mount_arrays(floor_node,"Porcelain",arrays,index*Plan.STOREY)
+
+static func steps(block: Node3D,lift: Node3D,drawings: Dictionary={}) -> Array:
 	var remaining={}
 	for i in Plan.FLOORS:
 		var floor_node=block.get_node("Floor"+str(i+1))
@@ -255,5 +274,5 @@ static func steps(block: Node3D,lift: Node3D) -> Array:
 	for group in [block.get_node_or_null("RenderBatches"),block.get_node_or_null("SurfaceBatches"),lift]:
 		if group: jobs.append(coat.bind(group,materials))
 	for i in remaining:
-		jobs.append(floor_finish.bind(remaining[i],i,materials))
+		jobs.append(floor_finish.bind(remaining[i],i,materials,drawings.get(i,[])))
 	return jobs

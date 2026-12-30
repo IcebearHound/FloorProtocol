@@ -13,9 +13,13 @@ static var dies={}
 static func floor_finish(floor_node: Node3D,landing: Node3D,index: int):
 	var y=index*Plan.STOREY
 	var stair=floor_node.get_node("StairCore")
-	var waiting=new()
-	waiting.surround()
-	var trim=waiting.mount(floor_node,"LandingInlay",1,26.)
+	# All seven landings use the same fixed surround, just like the rails.
+	# Keep the placement, labels, controls and lights local to each floor.
+	if not dies.has("surround"):
+		var waiting=new()
+		waiting.surround()
+		dies.surround=waiting.bake()
+	var trim=Type.instance(floor_node,"LandingInlay",dies.surround,26.)
 	trim.position.y=y+(.02 if index==0 else 0.)
 	for root in [floor_node,stair,landing]:
 		for sign in root.get_children():

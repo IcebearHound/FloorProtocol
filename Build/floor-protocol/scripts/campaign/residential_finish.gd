@@ -12,7 +12,7 @@ const Street=preload("res://scripts/campaign/street_fittings.gd")
 
 # Run alongside the street read, once per loader. Only CPU arrays and layout
 # constants survive the job; the caller joins it before reading the result.
-static func draw_patterns(result: Dictionary):
+static func draw_patterns(result: Dictionary,source_tiles: bool=false):
 	var started=Time.get_ticks_usec()
 	var flats={}
 	for number in Layout.OCCUPIED_UNITS:
@@ -22,6 +22,10 @@ static func draw_patterns(result: Dictionary):
 	result.flats=flats
 	result.counters=counters
 	result.linen=bedroom_linen()
+	if source_tiles:
+		var at=Time.get_ticks_usec()
+		result.entry_tiles=preload("res://scripts/campaign/apartment_tiling.gd").draw_storeys()
+		result.tiles_us=Time.get_ticks_usec()-at
 	result.elapsed_us=Time.get_ticks_usec()-started
 
 static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
@@ -84,7 +88,7 @@ static func steps(map: Node3D,layer: int,patterns: Dictionary={}) -> Array:
 	if block and block.has_node("Floor1/Unit101"):
 		if patterns.has("door_dies"):
 			preload("res://scripts/campaign/apartment_joinery.gd").dies.merge(patterns.door_dies)
-		jobs.append_array(apartment_steps(block,map.get_node("ResidentialElevator"),patterns.get("flats",{})))
+		jobs.append_array(apartment_steps(block,map.get_node("ResidentialElevator"),patterns.get("flats",{}),patterns.get("entry_tiles",{})))
 	# Also refit cached neighbourhoods whose surface predates the close-up maps.
 	var path=map.get_node_or_null("Ground/GardenLandscape/LevelPaving")
 	if path and path.material_override is ShaderMaterial and path.material_override.shader==preload("res://shaders/courtyard_slab.gdshader") and not path.material_override.get_shader_parameter("aggregate"):
@@ -129,8 +133,8 @@ static func bake_apartment(map: Node3D):
 	for job in preload("res://scripts/campaign/apartment_tiling.gd").steps(block,lift): job.call()
 	for job in fixed_landings(block,lift): job.call()
 
-static func apartment_steps(block: Node3D,lift: Node3D,flats: Dictionary={}) -> Array:
-	var jobs=preload("res://scripts/campaign/apartment_tiling.gd").steps(block,lift)
+static func apartment_steps(block: Node3D,lift: Node3D,flats: Dictionary={},tiles: Dictionary={}) -> Array:
+	var jobs=preload("res://scripts/campaign/apartment_tiling.gd").steps(block,lift,tiles)
 	var front_101=block.get_node("Floor1/Unit101/DoorFrame")
 	if not front_101.has_node("ReturnLanding"):
 		jobs.append_array(preload("res://scripts/campaign/swallow_landing.gd").steps(front_101))

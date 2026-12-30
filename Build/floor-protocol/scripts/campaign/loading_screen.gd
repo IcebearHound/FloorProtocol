@@ -737,7 +737,10 @@ func prepare_patterns():
 	# Source layouts, the bake itself and older indexes still have a CPU path.
 	if preloading:
 		var finishers=load("res://scripts/campaign/residential_finish.gd")
-		pattern_task=WorkerThreadPool.add_task(finishers.draw_patterns.bind(fitting_patterns),false,"Residential fittings")
+		# The paged street already owns its tiling. Only draw the seven
+		# source floors alongside the existing CPU-only fittings job.
+		var source_tiles=startup_package_path.is_empty() and not Cache.recording
+		pattern_task=WorkerThreadPool.add_task(finishers.draw_patterns.bind(fitting_patterns,source_tiles),false,"Residential fittings")
 
 func prepare_startup(ticket: int) -> bool:
 	# A retry can reuse runtime scripts without having selected the index.
@@ -964,6 +967,12 @@ func warm_startup_map(ticket: int) -> bool:
 	caption.text="槐荫里 · 室内材质"
 	queue_surfaces(true)
 	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket,fitting_patterns)
+	if ticket==generation and fitting_patterns.has("entry_tiles"):
+		# The live mesh now owns each surface. A retry without patterns can
+		# always use the same main-thread drawing path as direct co-op.
+		if trace.enabled: print("FITTING_TILES floors=",fitting_patterns.entry_tiles.size()," worker_ms=",fitting_patterns.tiles_us/1000.)
+		fitting_patterns.erase("entry_tiles")
+		fitting_patterns.erase("tiles_us")
 	trace.mark("receivers_and_fixtures")
 	var static_quality
 	if setup_complete and ticket==generation:
