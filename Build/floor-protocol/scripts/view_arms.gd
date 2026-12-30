@@ -30,6 +30,7 @@ var shown_item="flashlight"
 var hand=preload("res://scripts/field_hand.gd").new()
 var driver_hand=preload("res://scripts/field_hand.gd").new()
 const Contact=preload("res://scripts/walk_contact.gd")
+const CartGrip=preload("res://scripts/campaign/battery_cart_grip.gd")
 var contact=Contact.new()
 var presented_contact=false
 var glass_part: Node3D
@@ -283,7 +284,7 @@ func update_pose(delta: float,running: bool):
 				forecourt_lower=1.
 				pushed_cart=chapter.five_day.local_hold=="cart"
 			work_reach=minf(.14,work_reach+delta)
-			operate(fitting,work_reach,delta)
+			operate(fitting,work_reach,delta,chapter.five_day.hold_event=="D2-03" and pushed_cart)
 			return
 	work_reach=0.
 	if is_instance_valid(glass_part):
@@ -866,16 +867,19 @@ func follow_through(age: float,delta: float):
 
 # Stow the model, not the inventory slot. Match the rotating pin even
 # when the player changes their gaze, aspect ratio or field of view.
-func operate(handle: Node3D,age: float,delta: float):
+func operate(handle: Node3D,age: float,delta: float,cart: bool=false):
 	for model in item_models.values(): model.hide()
 	player.held_detector.hide(); player.held_light.hide(); player.lamp.hide()
 	shown_item="none"
-	var at=handle.global_position
+	var at=handle.to_global(CartGrip.AXLE) if cart else handle.global_position
 	if not player.camera.is_position_in_frustum(at): return
 	if not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return
 	var uv=player.camera.unproject_position(at)/player.camera.get_viewport().get_visible_rect().size
-	var seat=view_camera.project_position(uv*Vector2(viewport.size),.60)
 	if not lighting.update(player,player.game.campaign,delta,true): fill.light_energy=.53
+	if cart:
+		CartGrip.push(self,handle,at,uv,age)
+		return
+	var seat=view_camera.project_position(uv*Vector2(viewport.size),.60)
 	reach_hand(player.equipment,age,seat,true)
 
 # Project the moving handle into the equipment lens. The wrist follows the

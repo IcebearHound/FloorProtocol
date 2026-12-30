@@ -18,6 +18,78 @@ var road_intervals={"solo":[],"rings":[],"horizon":[]}
 var road_captures=0
 var road_gaze=Vector2.INF
 var first_printed=false
+var wheel_side: Image
+
+# Near-unit-weight skin samples in millimetres, in each joint's bind
+# coordinates. Check both the curl around the tread and the opposed thumb,
+# not the wrist socket alone. No coupling to the fitted finger rotations.
+const WHEEL_PADS={
+	"IndexMid":Vector3(-2.275,10.111,-9.250),
+	"MiddleMid":Vector3(-1.602,11.734,-9.681),
+	"RingMid":Vector3(-.167,10.545,-10.670),
+	"LittleBase":Vector3(8.189,25.234,-8.437),
+	"ThumbTip":Vector3(-4.400,9.478,7.870)
+}
+
+func inspect_push(bay):
+	# Match capture_endpoint("wheels") without stalling the held input.
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var view=p.arm_motion
+	var palm=view.hand
+	var lens=view.view_camera
+	var camera=p.camera
+	var size=Vector2(view.viewport.size)/camera.get_viewport().get_visible_rect().size
+	var origin=Vector3(.095,.85,.270)
+	var hub=bay.crate.to_global(origin)
+	var axis=bay.crate.global_basis.x
+	var rim=hub+axis.cross(camera.global_position-hub).normalized()*.034
+	var bore=palm.model.to_global(Vector3(0,.001,-.003))
+	var depth=-lens.to_local(bore).z
+	var center=lens.project_position(camera.unproject_position(hub)*size,depth)
+	var end=lens.project_position(camera.unproject_position(hub+axis*.069)*size,depth)
+	var across=(end-center).normalized()
+	var edge=lens.project_position(camera.unproject_position(rim)*size,depth)
+	var radius=(edge-center).slide(across).length()
+	var gap=bore.distance_to(center)
+	var aligned=across.dot(palm.model.global_basis.x)
+	check(gap<.008 and aligned>.997 and palm.curl>.99,"rolling grip follows the actual knurled axle")
+	var clearances={}
+	var wrapped=true
+	for key in WHEEL_PADS:
+		var point=palm.bone_pose(palm.rig.find_bone(key))*(WHEEL_PADS[key]*.001)
+		var radial=(point-center).slide(across)
+		var clearance=radial.length()-radius
+		clearances[key]=snappedf(clearance*1000.,.01)
+		var oppose=radial.dot(palm.model.global_basis.y)*(-1. if key=="ThumbTip" else 1.)
+		wrapped=wrapped and oppose>.006 and absf((point-center).dot(across))<.069 and clearance>-.0015 and clearance<.0035
+	print("FORECOURT_GRIP axis=",aligned," center_mm=",gap*1000.," radius_mm=",radius*1000.," pads_mm=",clearances)
+	check(wrapped,"thumb opposes all four pads at the rubber surface")
+	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").is_empty(): return
+	# One diagnostic exposure of the live skinned arm. Only this camera
+	# sees the original cart mesh reprojected into the close-up lens.
+	var side=SubViewport.new()
+	side.size=Vector2i(720,512)
+	side.world_3d=lens.get_world_3d()
+	side.render_target_update_mode=SubViewport.UPDATE_ONCE
+	root.add_child(side)
+	var up=(camera.global_basis.inverse()*bay.crate.global_basis.y).slide(across).normalized()
+	var frame=Basis(across,up,across.cross(up))
+	var shell=MeshInstance3D.new()
+	shell.mesh=bay.crate.get_node("StandbyBattery").mesh
+	shell.layers=1<<18
+	shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shell.transform=Transform3D(frame.scaled(Vector3.ONE*radius/.034),center).translated_local(-origin)
+	side.add_child(shell)
+	var detail=Camera3D.new()
+	detail.cull_mask=2|shell.layers
+	detail.fov=37.; detail.near=.01
+	side.add_child(detail)
+	detail.global_position=center+frame*Vector3(-.17,-.045,-.16)
+	detail.look_at(center,up)
+	await RenderingServer.frame_post_draw
+	wheel_side=side.get_texture().get_image()
+	side.queue_free()
 
 # This route opened the real map before the trolley. The slot stays
 # occupied on every leg; inspect the composite and both actual sleeves.
@@ -247,6 +319,7 @@ func push():
 		if i==57:
 			if not check(p.arm_motion.work_grip(c)==store.stage.cart_grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"a hand on the rolling trolley instead of the phone"): return false
 			snap("wheels")
+			if DisplayServer.get_name()!="headless": inspect_push(store.stage)
 	key(KEY_E,false,true); await step(14)
 	var stopped=store.cart.global_position; var feet=p.global_position
 	var before=store.remaining(c.public.five_day.world.fuel)
@@ -421,6 +494,9 @@ func route():
 	else: await super.route()
 	if DisplayServer.get_name()!="headless": RenderingServer.frame_post_draw.disconnect(observe_road)
 	process_frame.disconnect(watch)
+	var output=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
+	if shots.has("wheels") and not output.is_empty() and DisplayServer.get_name()!="headless":
+		check(wheel_side!=null and not wheel_side.is_empty() and wheel_side.save_webp(output.get_basename()+"-wheels-side-detail.webp",true,.92)==OK,"write the thumb-side exposure")
 	if not failures.is_empty(): return
 	if DisplayServer.get_name()!="headless":
 		check(shots.has("first-cab") and shots.has("all-cabs"),"saw the first cab and outward wave")
