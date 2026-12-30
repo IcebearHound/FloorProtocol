@@ -4031,7 +4031,12 @@ func safe_intake_route():
 	var bowl_id=0; var nutrition_before_eat={}; var servings_before=0
 	for serving in safe.serving_bowls:
 		if is_instance_valid(serving) and serving.is_visible_in_tree(): servings_before+=1
-	for job in [{"action":"register","station":"register","field":"register","at":Vector3(-7,0,5.25),"anchor":Vector3(-7,0,5.25)},{"action":"medical","station":"medical","field":"medical","at":Vector3(7,0,5.25),"anchor":Vector3(7,0,5.25)},{"action":"take","station":"meal","field":"meal_taken","at":Vector3(0,0,-3.76),"anchor":Vector3(0,0,-1)},{"action":"eat","station":"safe_meal_table","field":"meal","at":Vector3(.12,0,-3.11),"anchor":Vector3(0,0,-3.15)}]:
+	var stops=preload("res://scripts/campaign/safe07_route.gd").APPROACH
+	for job in [
+			{"action":"register","station":"register","field":"register","at":stops.register,"anchor":stops.register},
+			{"action":"medical","station":"medical","field":"medical","at":stops.medical,"anchor":stops.medical},
+			{"action":"take","station":"meal","field":"meal_taken","at":stops.meal,"anchor":Vector3(17.978,0,-16.65)},
+			{"action":"eat","station":"safe_meal_table","field":"meal","at":stops.safe_meal_table,"anchor":stops.safe_meal_table}]:
 		if safe07_read_profile(token).get(job.field,false): continue
 		# Reach the meal table through the original central doorway and its
 		# unobstructed front approach in the actual authored navigation graph.
@@ -4059,7 +4064,7 @@ func safe_intake_route():
 		if job.action=="eat":
 			var xyz=observed.bowl_local_xyz
 			var local_bowl=Vector3(xyz[0],xyz[1],xyz[2]) if xyz.size()==3 else Vector3.INF
-			if not check(observed.bowl_instance==bowl_id and observed.bowl_visible and local_bowl.distance_to(c.map.get_node("Safe07MealTable").position+Vector3(-.4,.10,0))<.035,"same actual serving bowl rests on original meal table while eating"): return
+			if not check(observed.bowl_instance==bowl_id and observed.bowl_visible and local_bowl.distance_to(c.map.marker("setting").origin+Vector3.UP*.041)<.035,"same actual serving bowl rests on the assigned mat while eating"): return
 		for frame in 600:
 			if safe07_read_profile(token).get(job.field,false): break
 			await step()
@@ -4087,9 +4092,8 @@ func safe_intake_route():
 			safe07_evidence["meal"]={"before":nutrition_before_eat,"after":nutrition.duplicate(true),"benefit_observed":benefit,"bowl_removed":not safe.bowls.has(id),"bowl_instance":bowl_id}
 	var profile=safe07_read_profile(token); var bed=int(profile.get("bed",-1))
 	if not check(bed>=0 and bed<safe.BED_KEYS.size() and profile.register and profile.medical and profile.meal,"same personal identity completes care and owns an actual assigned bed"): return
-	var door=safe.room_for(bed); var doorway_x=-8.0 if door=="safe_room_left" else 8.0
-	if not await walk_line("return from meal table to original SAFE-07 front hall",c.map.to_global(Vector3(0,0,-1))): return
-	if not await walk_line("original assigned-room doorway approach",c.map.to_global(Vector3(doorway_x,0,-1))): return
+	var door=safe.room_for(bed); var doorway_x=c.map.to_local(c.targets[door].global_position).x
+	if not await safe07_walk_anchor("assigned-room doorway approach",Vector3(doorway_x,0,-7.5)): return
 	var pivot=c.door_pivot(door)
 	if not check(is_instance_valid(pivot),"assigned SAFE-07 room has its original door leaf"): return
 	if not c.model.flag(door+"_open"):
@@ -4100,7 +4104,7 @@ func safe_intake_route():
 		if c.model.flag(door+"_open") and absf(pivot.rotation.y)>1.0: break
 		await step()
 	if not check(c.model.flag(door+"_open") and absf(pivot.rotation.y)>1.0,"original assigned SAFE-07 door is physically open before crossing"): return
-	if not await walk_line("ordinary walk through original assigned SAFE-07 doorway",c.map.to_global(Vector3(doorway_x,0,-3.15))): return
+	if not await walk_line("ordinary walk through assigned SAFE-07 doorway",c.map.to_global(Vector3(doorway_x,0,-10.58))): return
 	if not check(safe.inside_room(p,bed),"actual controller is inside its assigned SAFE-07 sleeping room"): return
 	await aim(c.targets[door])
 	if not check(c.aim()==door,"normal ray selects assigned door from inside the room"): return
@@ -4113,10 +4117,8 @@ func safe_intake_route():
 	if not door_observation.observation_valid: return
 	safe07_evidence["door"]=door_observation
 	var bed_key=str(safe.BED_KEYS[bed]); var target=c.targets[bed_key]
-	var bedside=c.map.to_local(target.global_position); bedside.y=0
-	# The widened partition leaves a full bedside lane in both wings.
-	if not await walk_line("original front lane inside assigned SAFE-07 room",c.map.to_global(Vector3(bedside.x,0,-3.15))): return
-	if not await walk_line("original side of personally assigned SAFE-07 bed",c.map.to_global(bedside)): return
+	var bedside=c.map.to_local(target.global_position); bedside.y=0.
+	if not await safe07_walk_anchor("lane to assigned bed",bedside+Vector3.BACK*1.63): return
 	await aim(target)
 	if not check(c.aim()==bed_key and safe.inside_room(p,bed) and safe.door_closed(door) and c.Reach.accessible(p,target,1.75),"normal ray reaches personal SAFE-07 bed behind the actually closed door"): return
 	var lights=safe.fittings.ward.bedside
@@ -4230,25 +4232,27 @@ func morning_door_swing(_door: String):
 
 func morning_to_facility():
 	var safe=c.safe07; var bed=int(safe.live_row(p.peer_id).bed); var door=safe.room_for(bed)
-	var x=-8 if door=="safe_room_left" else 8
+	var x=c.map.to_local(c.targets[door].global_position).x
+	var stops=preload("res://scripts/campaign/safe07_route.gd").APPROACH
 	if safe.inside_room(p,bed):
-		if not await walk_line("morning inside door",c.map.to_global(Vector3(x,0,-3.15))): return
+		if not await safe07_walk_anchor("ward centre",Vector3(x,0,-12.61)): return
+		if not await walk_line("morning inside door",c.map.to_global(Vector3(x,0,-10.46))): return
 		if safe.door_closed(door):
 			await aim(c.targets[door])
 			if not check(c.aim()==door,"morning latch reachable from bedroom"): return
 			key(KEY_E); key(KEY_E,false); await morning_door_swing(door)
-		if not await walk_line("morning hallway",c.map.to_global(Vector3(x,0,-1))): return
+		if not await walk_line("morning hallway",c.map.to_global(Vector3(x,0,-7.49))): return
 	if not c.public.evidence.has("morning_list"):
-		if not await safe07_walk_anchor("breakfast",Vector3(0,0,-1)): return
-		if not await walk_line("morning counter",c.map.to_global(Vector3(0,0,-3.76))): return
+		if not await safe07_walk_anchor("breakfast",Vector3(17.978,0,-16.65)): return
+		if not await walk_line("morning counter",c.map.to_global(stops.meal)): return
 		if not check(safe.serving_bowls[0].visible and safe.fittings.spare.is_visible_in_tree(),"the extra breakfast is still on the rack and a second chipped cup appeared behind it"): return
 		var choice="withdraw" if OS.get_environment("FLOOR_PROTOCOL_BREAKFAST")=="withdraw" else "list"
 		if not check(not safe.actors[1].is_visible_in_tree() and not safe.actors[0].is_visible_in_tree() and not c.actions.conversation("medical"),"no overnight doctor or clerk visible or able to greet players from a closed desk"): return
 		if not await morning_conversation("meal",choice): return
 		if not check(c.public.evidence.has("morning_list") and safe.serving_bowls[0].visible==(choice=="list") and safe.fittings.spare.is_visible_in_tree()==(choice=="list"),"chosen meal, count and visible serving agree"): return
-		if not await walk_line("return to lobby",c.map.to_global(Vector3(0,0,-1))): return
+		if not await safe07_walk_anchor("return to lobby",Vector3(12,0,-7.5)): return
 	if not c.public.evidence.has("morning_log"):
-		var reader=c.map.to_local(c.targets.morning_log.global_position); reader.y=0; reader.z=-.72
+		var reader=stops.morning_log
 		if not await safe07_walk_anchor("read independent door log",reader): return
 		await aim(c.targets.medical)
 		await capture_endpoint("safe07-off-duty")
@@ -4258,7 +4262,7 @@ func morning_to_facility():
 		key(KEY_E); key(KEY_E,false); await step(9)
 		if not check(c.public.evidence.has("morning_log") and not safe.serving_bowls[0].visible,"log and missing bowl visible after revisiting the counter"): return
 	if not c.public.has("safe07_dispatch"):
-		if not await safe07_walk_anchor("report contradiction",Vector3(0,0,5.5)): return
+		if not await safe07_walk_anchor("report contradiction",stops.alarm): return
 		if not await morning_conversation("alarm","alarm"): return
 	if not check(c.active and c.public.stage=="morning" and c.public.has("safe07_dispatch") and c.safe_guidance().key=="transfer_lift" and not game.ui_block,"the report releases the listener and calls the physical car without moving them"): return
 	await take_transfer()
@@ -4266,7 +4270,7 @@ func morning_to_facility():
 func take_transfer():
 	var landing=c.safe07.transfer
 	var threshold=landing.global_position
-	var waiting=threshold+Vector3.FORWARD*2.22
+	var waiting=c.map.to_global(c.safe07.Hall.LOBBY)
 	if not await safe07_walk_anchor("seven lift lobby",c.map.to_local(waiting)): return
 	await aim(c.targets.transfer_lift)
 	for tick in 190:
@@ -4274,25 +4278,25 @@ func take_transfer():
 		await step()
 	if not check(c.active and landing.stop.collision_layer==0 and not c.public.safe07_dispatch.has("full_at"),"car waits at the landing, with a clear sill, until everyone walks in"): return
 	await capture_endpoint("lift-recalled")
-	if not await walk_line("walk into the transfer car",threshold+Vector3.BACK*1.31): return
+	if not await walk_line("walk into the transfer car",threshold+Vector3.FORWARD*1.31): return
 	await step(5)
 	if not check(c.public.safe07_dispatch.has("full_at"),"the car senses a passenger only beyond the door"): return
-	if not await walk_line("change mind before closing",threshold+Vector3.FORWARD*.95): return
+	if not await walk_line("change mind before closing",threshold+Vector3.BACK*.95): return
 	await step(85)
 	if not check(c.active and not c.public.safe07_dispatch.has("full_at") and landing.stop.collision_layer==0,"stepping out cancels automatic departure"): return
-	if not await walk_line("walk back inside the same car",threshold+Vector3(.23,0,1.84)): return
+	if not await walk_line("walk back inside the same car",threshold+Vector3(.23,0,-1.84)): return
 	for tick in 145:
 		if landing.stop.collision_layer!=0: break
 		await step()
-	if not check(c.active and landing.stop.collision_layer==1 and p.position.z>threshold.z+.6,"in-car interlock engages without trapping a body in the track"): return
+	if not check(c.active and landing.stop.collision_layer==1 and p.position.z<threshold.z-.6,"in-car interlock engages without trapping a body in the track"): return
 	await step(134)
 	if not check(not c.objective_hud.visible,"no walking arrow points back at a seat during descent"): return
 	await capture_endpoint("lift-descending")
 	await step(135)
 	if not check(c.active and landing.cabin.count_text.text.contains("02") and c.public.safe07_dispatch.aboard==1,"phantom second contact never changes the host roster"): return
 	await capture_endpoint("lift-extra")
-	p.yaw=0.; p.pitch=0.; await step(3)
-	var original=p.position-threshold
+	p.yaw=PI; p.pitch=0.; await step(3)
+	var original=(p.position-threshold).rotated(Vector3.UP,PI)
 	for tick in 215:
 		if not c.active: break
 		await step()

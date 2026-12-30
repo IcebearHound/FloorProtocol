@@ -80,10 +80,10 @@ class Transfer extends Probe:
 
 	func exercise():
 		var a=c.ORIGIN+Hall.LIFT
-		c.rehouse_player(1,a+Vector3(-.54,0,-1.4))
-		c.rehouse_player(other,a+Vector3(.54,0,-1.4))
+		c.rehouse_player(1,a+Vector3(.54,0,1.4))
+		c.rehouse_player(other,a+Vector3(-.54,0,1.4))
 		await get_tree().create_timer(.58).timeout
-		check(await walk(a+Vector3(-.54,0,1.67)),"host walks across the actual sill")
+		check(await walk(a+Vector3(.54,0,-1.67)),"host walks across the actual sill")
 		await get_tree().create_timer(1.87).timeout
 		var call=c.public.safe07_dispatch
 		check(call.party==2 and call.aboard==1 and not call.has("full_at") and c.safe07.transfer.stop.collision_layer==0,"one body cannot shut the doors on the other player")
@@ -105,7 +105,7 @@ class Transfer extends Probe:
 	func board():
 		var a=c.ORIGIN+Hall.LIFT
 		check(c.public.safe07_dispatch.aboard==1 and not c.public.safe07_dispatch.has("full_at"),"guest can wait outside the open doors")
-		check(await walk(a+Vector3(.54,0,1.67)),"guest walks into the car")
+		check(await walk(a+Vector3(-.54,0,-1.67)),"guest walks into the car")
 		var ready=await wait_for(func():return not c.active and game.state.has("intake_arrival") and c.facility_story.landing.stop.collision_layer==0,75.)
 		check(ready and game.local_player.position.distance_to(Car.LANDING+Vector3(.54,0,1.67))<.39,"guest reaches the lower car at the same offset")
 		ack.rpc_id(1,"arrived",ready)

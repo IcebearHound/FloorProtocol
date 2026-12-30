@@ -16,7 +16,7 @@ var well: OmniLight3D
 
 func install(c):
 	name="TransferLift"
-	position=Hall.LIFT; rotation.y=PI
+	position=Hall.LIFT
 	build_frame(c.game.world,true)
 	cabin.build_car(true)
 	motor(0.,false)
@@ -70,15 +70,13 @@ static func traction_sound() -> AudioStreamWAV:
 	return wav
 
 static func restore_point(at: Vector3,called: bool) -> Vector3:
-	var point=Hall.safe_return(at)
-	var local=point-Hall.LIFT
-	# The back of the old open hall now straddles this locked threshold.
-	if absf(local.x)<3.20 and local.z>-.46:
-		if not called or absf(local.x)>=1.32 and local.z<.88: return Hall.LOBBY
-	return point
+	var local=at-Hall.LIFT
+	if absf(local.x)<2.966 and local.z>=-3.334 and local.z<.53:
+		return at if called and aboard(local,false) else Hall.LOBBY
+	return Hall.safe_return(at)
 
 static func aboard(local: Vector3,locked: bool) -> bool:
-	return absf(local.x)<1.52 and local.z>=(.57 if locked else .91) and local.z<3.23 and local.y>=-.27 and local.y<2.59
+	return absf(local.x)<1.52 and -local.z>=(.57 if locked else .91) and -local.z<3.23 and local.y>=-.27 and local.y<2.59
 
 func manifest(c,call: Dictionary,now: float) -> bool:
 	var locked=now>=float(call.get("full_at",INF))+Car.DWELL
@@ -149,8 +147,8 @@ func follow(c) -> bool:
 	panel.modulate=color
 	counter.text="%02d / %02d"%[call.aboard,call.party] if ready else "S-"+str(c.public.code)
 	var message="正在关门" if close>=0. else "即将下行" if call.has("full_at") else "等候同伴" if call.aboard>0 else "请  进"
-	var depth=7.*smoothstep(.04,5.23,ride)
-	if ride>=0.: message="↓   %02d"%clampi(floori(depth+.5),1,7)
+	var depth=6.3*smoothstep(.04,5.23,ride)
+	if ride>=0.: message="↓   %.1f m"%depth
 	# One extra contact appears between floors; the host roster never changes.
 	var ghost=ride>=3.43
 	var dim=1.-smoothstep(4.83,5.24,ride)*.91

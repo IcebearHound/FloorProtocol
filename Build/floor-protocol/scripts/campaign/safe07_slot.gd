@@ -51,8 +51,8 @@ func build(c,f,key: String):
 static func light_wedge() -> ArrayMesh:
 	var data=[]; data.resize(Mesh.ARRAY_MAX)
 	data[Mesh.ARRAY_VERTEX]=PackedVector3Array([
-		Vector3(-.85,.014,0),Vector3(.85,.014,0),
-		Vector3(-.85,0,0),Vector3(.85,0,0),
+		Vector3(-.643,.014,0),Vector3(.643,.014,0),
+		Vector3(-.643,0,0),Vector3(.643,0,0),
 		Vector3(-1.29,0,1.18),Vector3(1.29,0,1.18)])
 	data[Mesh.ARRAY_INDEX]=PackedInt32Array([0,2,1,1,2,3,2,4,3,3,4,5])
 	var mesh=ArrayMesh.new()
@@ -124,12 +124,12 @@ func escape(c,age: float,before: float):
 		c.map.add_child(runner); runner.remove_from_group("dialogue_actors")
 		runner.build(false,0,c.game.local_player.avatar.appearance)
 		runner.moving=true; runner.locomotion="run"
-	var side=-1 if door.ends_with("left") else 1
-	var start=Vector3(side*8.,0,-.47); var turn=Vector3(side*2.57,0,-.47)
-	var end=Vector3(side*2.57,0,-3.25)
-	var toward=clampf((age-.53)/1.79,0.,1.)
-	runner.position=start.lerp(turn,toward) if age<2.32 else turn.lerp(end,(age-2.32)/.90)
-	runner.rotation.y=-side*lerpf(PI*.5,PI,smoothstep(2.18,2.47,age))
+	# One figure in the corridor, escaping towards the other sleeping room.
+	# It never crosses the check gate or runs through the lockers.
+	var side=1. if door.ends_with("left") else -1.
+	var x=-26. if side>0. else -10.
+	runner.position=Vector3(x+side*maxf(age-.53,0.)*3.52,0,-7.739+.356*smoothstep(.53,1.,age))
+	runner.rotation.y=side*lerpf(PI,PI*.5,smoothstep(.37,.71,age))
 	for step in 9:
 		var at=.54+step*.30
 		if before<at and at<=age: c.game.sound.spatial("step_heavy",runner.global_position,-13-step*.7)

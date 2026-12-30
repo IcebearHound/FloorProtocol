@@ -7,7 +7,7 @@ const CARE=[
 	["register","接待台","到接待台签收保管清单","接待员在核对清单"],
 	["medical","医务台","去医务台找陈医生做体检","陈医生正在给你做检查"],
 	["meal","配餐台","到配餐台领取你的热饭","配餐员正在递给你热饭"],
-	["safe_meal_table","餐桌","把碗放上右侧的绿餐垫","趁热吃"]
+	["safe_meal_table","餐桌","把碗放在中排空座的餐垫上","趁热吃"]
 ]
 
 static func brief(view: Dictionary,key: String,patient: String="") -> Array:
@@ -81,7 +81,7 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 				return point(station[0],station[1],station[3] if action==station[0] else station[2])
 	var bed=int(row.get("bed",-1))
 	if bed<0 or bed>=Intake.BED_KEYS.size(): return point("","寝室","等候分配床位")
-	var room="西寝室" if Intake.BED_POINTS[bed].x<0 else "东寝室"
+	var room="西寝室" if Intake.Knock.room_for(bed)=="safe_room_left" else "东寝室"
 	var door=Intake.Knock.room_for(bed)
 	var label="%s · %02d 床"%[room,bed+1]
 	if row.get("ready",false): return point("",label,"你已安顿好，等同伴就寝")

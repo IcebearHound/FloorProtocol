@@ -2698,9 +2698,11 @@ func create_npc(kind: String):
 		else:
 			actor=load("res://scripts/staff_avatar.gd").new(); map.add_child(actor)
 			actor.build(false,i%4,"cast/psx/Character_17_Female_Police" if i==0 else "cast/psx/Character_25_Doctor" if i==1 else skins[(i*11+7)%skins.size()].key)
-		actor.position=Vector3(-7 if i==0 else 7 if i==1 else 0,0,2 if i<2 else -6) if kind=="intake" else State.Jobs.HOMES[i]
-		if kind=="home" and Layout.active(self): actor.position=map.to_local(Layout.resident_home(self,i))
-		actor.rotation.y=0.0 if kind=="intake" else PI
+		if kind=="intake":
+			actor.transform=map.marker("actor_"+str(i))
+		else:
+			actor.position=map.to_local(Layout.resident_home(self,i)) if Layout.active(self) else State.Jobs.HOMES[i]
+			actor.rotation.y=PI
 		if i==0: npc=actor
 		actor.set_meta("resident_index",i)
 		if kind=="home":
@@ -3274,6 +3276,7 @@ func update_doors(delta: float):
 			var opened=bool(public.flags.get(key+"_open",false))
 			var angle=float(public.flags.get(key+"_angle",pivot.get_meta("open_angle",PI*.5))) if opened else 0.0
 			Separation.advance(self,pivot,angle,delta)
+		safe07.hall.update(self,delta)
 		return
 	if map_kind!="home": return
 	for key in door_nodes:
@@ -3834,10 +3837,13 @@ func enter_facility():
 		var p=game.players.values()[i]
 		var row=Vector3((i%4-1.5)*.65,0,floorf(i/4.0))
 		if by_lift:
-			# Same yaw and relative footprint on both sides of the door.
-			# A lagging peer may not have the last reliable walk packet yet.
+			# Opposed landings: preserve each rider's place and view *in the car*.
 			var at=departure[p.peer_id]
-			if not preload("res://scripts/campaign/safe07_transfer.gd").aboard(at,true): at=row+Vector3.BACK*1.32
+			if preload("res://scripts/campaign/safe07_transfer.gd").aboard(at,true):
+				at=Vector3(-at.x,at.y,-at.z)
+			else:
+				at=row+Vector3.BACK*1.32
+			p.yaw=wrapf(p.yaw+PI,-PI,PI); p.target_yaw=p.yaw
 			p.position=preload("res://scripts/campaign/dispatch_car.gd").LANDING+at
 			p.velocity=Vector3.ZERO
 			if game.authority: p.position_revision+=1

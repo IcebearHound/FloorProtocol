@@ -22,6 +22,7 @@ STYLES = {
     'court':('Veneer','eed0aa','55342a','a8793f'),
     'office':('Powder','f5eee0','23334d','385581'),
     'fire':('Powder','9e382e','3a2c32','f0ece1'),
+    'night':('Powder','587096','293249','b58e56'),
     'plain':('Powder','8593a6','242e43','d8cfc1'),
     'ward':('Powder','e6e9e9','3d547d','486c9d'),
     'iso':('Powder','e8ddd3','432b2b','af3724'),
@@ -36,6 +37,7 @@ LEAF_H=2.388
 def style_for(dwg,g):
     pair=dwg.names(g)
     names=set(pair)
+    if dwg.code=='P' and g.index in (0,1): return 'night'
     if g.gate=='检修封板': return 'blind'
     if names & SPIRALS: return 'fire'
     if 'F1' in pair or 'F2' in pair or '七号梯' in pair: return 'freight'
@@ -69,7 +71,7 @@ def lever(s,slide):
 def leaf(style,slide):
     """A 1 m die; scale across X for the actual clear width. Origin on threshold."""
     m,paint,rim,belt=STYLES[style]
-    glazed=style not in ('plain','freight','blind','survey')
+    glazed=style not in ('plain','freight','blind','survey','night')
     art=style in ('court','survey')
     if glazed:
         left,right=(-.301,.284) if style in ('ward','iso') else (-.092,.183)
@@ -87,6 +89,7 @@ def leaf(style,slide):
         box('Alloy',rim,(x,1.2,0),(.019,2.397,.104))
     for turn,s in ((0,1),(pi,-1)):
         with at(O,(0,turn,0)):
+            if style=='night': continue  # The live brass latch and meal chute own both faces.
             if style=='blind':
                 # A service panel rather than an advertised fourth floor.
                 for i in range(2):
@@ -227,13 +230,18 @@ def portal(dwg,g):
     if 'F1' in pair: move='lift'
     cut=2.595 if move=='pneumatic' else 2.94 if move=='gap' else 2.449
     with at(g.pos,(0,g.yaw,0)):
+        if move=='dispatch':
+            # Both the host roster and the contacts are in safe07_landing.
+            # The in-editor placeholder is removed together with its body.
+            cut=2.85
         leaves=[]
         width=pencil(g.w-.132)
         if move=='pneumatic':
             leaves=gate(dwg,g,key)
             width=2.1
         else:
-            jambs(dwg,g,cut,style,move)
+            if move=='dispatch':lintel(dwg,g.w,cut,'33333b')
+            else:jambs(dwg,g,cut,style,move)
             if move=='gap': return
             double=width>1.44 or move in ('lift','dispatch','slide','sealed')
             pattern='atrium_'+style+('_hinge' if move=='swing' else '_runner')

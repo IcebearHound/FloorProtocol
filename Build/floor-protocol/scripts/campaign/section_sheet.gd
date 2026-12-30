@@ -78,3 +78,28 @@ func shift_frame(piece: Node3D,key: String,uv: Vector2):
 func emission(key: String,tint: Color):
 	if paints.has(key):
 		paints[key].set_shader_parameter("exposure",Vector3(tint.r,tint.g,tint.b))
+
+# Both sides share a light pipe. Its lens seats on the real strike plate
+# of the jamb, not on the moving steel or on the player's screen.
+static func strike(door: Node3D) -> StandardMaterial3D:
+	var material:=StandardMaterial3D.new()
+	material.emission_enabled=true
+	material.emission_energy_multiplier=2.25
+	material.roughness=.3
+	var glass:=BoxMesh.new()
+	glass.size=Vector3(.092,.025,.006)
+	glass.material=material
+	for side in [-1.,1.]:
+		var lens:=MeshInstance3D.new()
+		lens.position=Vector3(side*(float(door.get_meta("clear_width"))*.5+.075),1.451,side*.24)
+		lens.mesh=glass
+		lens.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lens.visibility_range_end=14.
+		door.add_child(lens)
+	return material
+
+static func signal_lens(lens: StandardMaterial3D,permitted: bool,open: bool,moving: bool):
+	var color=Color("ffa546") if moving else Color("5dbb88") if open else Color("addcff") if permitted else Color("eb4732")
+	if lens.albedo_color==color: return
+	lens.albedo_color=color
+	lens.emission=color

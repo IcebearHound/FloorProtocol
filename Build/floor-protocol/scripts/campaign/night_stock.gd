@@ -97,6 +97,7 @@ const TABLE={
 	"AtrRatings":["res://assets/last_service/atrium_ratings03.png",0.41,0.382,0.055,0.028,0],
 	"AtrCanteen":["res://assets/last_service/atrium_canteen03.png",0.54,0.064,0.037,0.067,0],
 	"AtrBlanket":["res://assets/last_service/atrium_blanket03.png",0.93,0,0,0.248,0],
+	"AtrCheckup":["res://assets/last_service/atrium_receiving03.png",0.51,0.047,0.065,0.075,0],
 	"AtrDesk":["res://assets/last_service/atrium_desk03.png",0.343,0.142,0.338,0.043,0],
 	"AtrStaff":["res://assets/last_service/atrium_staff03.png",0.343,0.142,0.338,0.043,0],
 	"AtrClinic":["res://assets/last_service/atrium_clinic03.png",0.343,0.142,0.338,0.043,0],

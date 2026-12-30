@@ -13,7 +13,7 @@ const AMBER=Color("9d5233")
 const VERMILION=Color("ba3e21")
 const CUP=Color("fff1d1")
 const TWELFTH=11
-static var shelf: ArrayMesh
+static var shelves={}
 static var twin: ArrayMesh
 static var bulletin: ArrayMesh
 
@@ -203,7 +203,7 @@ func screw(at: Vector3):
 	rod(at,at+Vector3.BACK*.009,.010,Color.WHITE,ZINC,12)
 	box(at+Vector3.BACK*.009,Vector3(.012,.0019,.0013),Color("46413b"),IRON,Basis(Vector3.BACK,.58))
 
-func rail():
+func rail(notice: Vector3):
 	pose=Transform3D(Basis.IDENTITY,WALL)
 	casting(Vector3(0,.061,.0125),Vector3(2.124,.305,.023),.021,IRON,Color("718982"))
 	soft(Vector3(0,-.012,.103),Vector3(2.124,.024,.204),.022,LIGHT,ZINC)
@@ -219,9 +219,7 @@ func rail():
 		if i<TWELFTH:
 			pose.basis=Basis(Vector3.UP,.19*sin(i*3.6))
 			cup(false,i)
-	# Keep both the wall clamps and the bowed sheet to the right of the
-	# two reducers on the recording. The east return starts at x = 3.91.
-	pose=Transform3D(Basis.IDENTITY,NOTICE)
+	pose=Transform3D(Basis.IDENTITY,notice)
 	casting(Vector3(0,0,-.014),Vector3(SPAN.x+.048,SPAN.y+.05,.027),.012,IRON,Color("213e3b"))
 	for y in [-.68,.68]:
 		casting(Vector3(0,y,.009),Vector3(.974,.03,.019),.006,ZINC,Color("927458"))
@@ -265,17 +263,21 @@ static func piece(parent: Node3D,key: String,form: Mesh,at: Vector3) -> MeshInst
 	return item
 
 static func install(parent: Node3D,two: bool) -> MeshInstance3D:
-	if not shelf:
-		var kit=new(); kit.rail()
-		shelf=kit.bake()
+	# Each backsplash has its own return width, but identical drinking cups.
+	var at=NOTICE if two else Vector3(1.947,NOTICE.y,NOTICE.z)
+	var kit=new()
+	if not shelves.has(two):
+		kit.rail(at)
+		shelves[two]=kit.bake()
+	if not bulletin:
 		bulletin=kit.print_mesh()
 		var last=new(); last.cup(true,TWELFTH); twin=last.bake()
 		var extra=new(); extra.contact()
 		extra.pose.origin=tag(TWELFTH+1)-seat(TWELFTH+1)+Vector3.BACK*.0013
 		extra.number(TWELFTH+1)
 		thirteenth=extra.bake()
-	piece(parent,"ReturnShelf",shelf,Vector3.ZERO)
-	piece(parent,"OneEach",bulletin,NOTICE)
+	piece(parent,"ReturnShelf",shelves[two],Vector3.ZERO)
+	piece(parent,"OneEach",bulletin,at)
 	piece(parent,"TeaTwelve",twin,seat(TWELFTH))
 	var copy=piece(parent,"SpareCup",twin,seat(TWELFTH+1))
 	piece(copy,"LooseSlip",thirteenth,Vector3.ZERO)

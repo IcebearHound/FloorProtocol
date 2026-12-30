@@ -5,7 +5,8 @@ const Motion=preload("res://scripts/actor_motion.gd")
 const ChartFont=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const Press=preload("res://scripts/campaign/safe07_print.gd")
 const Print=preload("res://scripts/campaign/safe07_reception_print.gd")
-const CHART_AT=Vector3(6.88,.981,2.74)
+const CHART_AT=Vector3(12.175,.981,-2.136)
+var hot: Node3D
 const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
 
 class CounterPose extends SkeletonModifier3D:
@@ -103,7 +104,8 @@ var base={}
 var report={}
 var medical_key=""
 
-func setup(actors: Dictionary):
+func setup(actors: Dictionary,rail: Node3D):
+	hot=rail
 	for index in [0,1,2]:
 		var actor=actors.get(index)
 		if not is_instance_valid(actor): continue
@@ -153,11 +155,11 @@ func sign(actor,form: Node3D,age: float,duration: float):
 func breakfast(actor):
 	var hands=poses.get(2)
 	if not is_instance_valid(hands) or not is_instance_valid(actor): return
-	actor.position=base[2]+Vector3(.054,0,.171)
+	actor.position=base[2]+hot.basis*Vector3(.054,0,.171)
 	var indicating=1.0 if actor.dialogue_active else .0
 	hands.show_hands({
-		"left":to_global(Vector3(.263,1.019+.205*indicating,-5.251+.066*indicating)),
-		"right":to_global(Vector3(-.136,1.014,-5.277))
+		"left":hot.to_global(Vector3(.263,1.019+.205*indicating,-5.251+.066*indicating)),
+		"right":hot.to_global(Vector3(-.136,1.014,-5.277))
 	},.093*indicating-.12,.184*indicating)
 	hands.lean=.244
 
@@ -207,7 +209,7 @@ func serve(actor,bowl_node: Node3D,slot_at: Vector3,age: float,duration: float):
 	bowl_node.position=HotPlate.pass_at(slot_at,t)
 	var arrive=smoothstep(.015,.211,t)*(1.-smoothstep(.656,.946,t))
 	var grip=HotPlate.pass_at(slot_at,minf(t,.56))
-	actor.position=base[2]+Vector3(grip.x*.97,0,.184)*arrive
+	actor.position=base[2]+hot.basis*Vector3(grip.x*.97,0,.184)*arrive
 	var hands=poses.get(2)
 	if is_instance_valid(hands):
 		var reach=smoothstep(.037,.212,t)*(1.-smoothstep(.566,.773,t))
@@ -215,8 +217,8 @@ func serve(actor,bowl_node: Node3D,slot_at: Vector3,age: float,duration: float):
 			var wrist=Vector3(.190+.027*(1.-reach),.043+.14*(1.-reach),-.126)
 			var angle=lerpf(.78,1.21,inverse_lerp(-5.326,-5.018,grip.z))*arrive
 			hands.show_hands({
-				"left":to_global(grip+wrist),
-				"right":to_global(grip+Vector3(.003-wrist.x,wrist.y,wrist.z))
+				"left":hot.to_global(grip+wrist),
+				"right":hot.to_global(grip+Vector3(.003-wrist.x,wrist.y,wrist.z))
 			},-.61*angle)
 			hands.lean=angle
 			hands.approach=reach

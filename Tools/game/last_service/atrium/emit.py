@@ -75,12 +75,18 @@ class Scene:
     def solid(self,name,parent,p,size,rot=ZERO):
         self.make(name,parent,p,rot,'CollisionShape3D')
         self.put('shape',self.shape(size))
+        if parent.startswith('Bodies/'):
+            role=parent.split('/')[1].rsplit('_',2)[0]
+            if role in ['wall','glass','pocket','blank','bedhead']: self.meta(safe07_plan='wall')
+            if role in ['table','pass','desk','machine','rack','payphone']: self.meta(safe07_plan='counter')
+            if role in ['diner','bench','double','check_seat']:self.meta(safe07_plan='seat')
 
     def area(self,key,parent,pos,size,title,yaw,other=None):
         host=self.make('Interaction' if parent!='Targets' else key,parent,pos,(0,yaw,0),'Area3D')
         self.put('collision_layer',4); self.put('collision_mask',0)
         self.put('monitoring','false')
         self.meta(interaction=key,caption=title)
+        if self.dwg.code=='P':self.meta(campaign_target=key,title=title)
         if other: self.meta(**other)
         self.solid('Bounds',host,ZERO,size)
 
@@ -96,8 +102,12 @@ class Scene:
             node=self.make('Leaf_%d'%i,root,(x-offset,y,z),kind='StaticBody3D')
             self.put('collision_layer',8); self.put('collision_mask',2)
             self.meta(slide=slide,swing=swing,airlock=dr['kind']=='pneumatic')
+            if key.startswith('safe_room_'):
+                self.meta(hinge=True,door_key=key,open_angle=swing,campaign_target=key)
+                self.make('Leaf',node,(offset,1.225,0))
             self.solid('Contact',node,(offset,h*.5-y,0),(1.05 if model=='check_leaf' else w,h,.152 if y else .111))
             self.make('Panel',node,(offset,0.,0.),(0,yaw,0),model=model,scale=(w,1.,1.))
+        if self.dwg.code=='P' and not key.startswith('safe_room_'):return
         self.area(key,root,(0,1.217,0),(dr['width']+.115,2.422,.961 if dr['kind']=='pneumatic' else .573),dr['label'],0)
 
     def write(self):

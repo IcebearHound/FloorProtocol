@@ -2,6 +2,7 @@
 from place import *
 import medical
 from fabric import lintel
+from plates import rect as panel_crop
 
 NUT='8e5134'
 SOUP='af3b26'
@@ -18,6 +19,14 @@ def card(i,x,y,z,w,turn=0,paper=False):
             press('Veneer',NUT,(0,0,.026),(w+.081,w*.667+.082,.052),.02)
             press('Alloy','565057',(0,0,.054),(w+.027,w*.667+.023,.017),.017)
         panel('AtrCanteen',WHITE,(0,0,.003 if paper else .064),(w,w*.667),service(i))
+
+
+def checkup(n,p,w,yaw=0):
+    """Equal-square medical and custody prints, hung from the finished face."""
+    with at(p,(0,yaw,0)):
+        box('Veneer','554435',(0,0,.016),(w+.031,w+.031,.033))
+        box('Alloy','b7b3af',(0,0,.034),(w+.012,w+.012,.008))
+        panel('AtrCheckup',WHITE,(0,0,.039),(w,w),panel_crop(n,[0,512,1024,1536],[0,512,1024],6))
 
 
 def wrap(i):
@@ -254,7 +263,7 @@ def dorm(d,r):
                 x=1.983*s
                 put(d,'tartan' if i in (2,5,7) else 'bunk',x,z,label='cot_'+str(i))
                 d.flag('pillow_'+str(i),(x,.824,z))
-                d.target(key,(x,.653,z),(1.336,.613,1.944),'铺位 %02d · 休息'%(i+1),slot=i)
+                d.target(key,(x,.747,z),(1.336,.613,2.329),'铺位 %02d · 休息'%(i+1),slot=i)
                 put(d,'bedside',x+s*.969,z-.704)
                 put(d,'cup',x+s*.881,z-.541,y=.857)
                 if i%3==0:folder(3,(x+s*.914,.845,z-.701),.238,w=.161)
@@ -276,7 +285,7 @@ def dorm(d,r):
                     else:
                         box('Alloy',NEAR,(0,1.171,-.23),(1.673,.153,.152))
                         box('Powder',BONE,(0,1.182,-.13),(1.668,.11,.097))
-                        box('Powder',BONE,(0,1.944,-.189),(.894,.102,.271))
+                        # The working batten clips to the power chase at runtime.
                     for j in BOTH:
                         outlet=(.667*j,1.307,.09) if not row else (.667*j,1.189,-.078)
                         with at(outlet):
@@ -284,7 +293,7 @@ def dorm(d,r):
                             for t in BOTH:box('Rubber',FLINT,(.017*t,.014,.009),(.008,.016,.003))
         put(d,'radiator',0,.15)
         put(d,'radiator',3.849,3.779,-Q)
-        card(7,0,1.937,.12,1.326)
+        checkup(5,(0,1.913,.114),.945)
         board((-3.866,1.66,3.742),Q)
         put(d,'clock',2.233,11.84,pi,y=2.139)
         filing(d,-1.961,11.475,2,pi,'locker')
@@ -352,7 +361,7 @@ def supper(d):
     put(d,'extinguisher',49.965,.426)
     put(d,'clock',46.583,11.814,pi,2.13)
     for col,x in enumerate([38.604,42.332,46.097]):
-        for row,z in enumerate(([2.315,5.691,9.339] if col!=1 else [2.315,6.153])):
+        for row,z in enumerate(([2.077,5.835,9.105] if col!=1 else [2.077,6.153])):
             main=row==1 and col==1
             alcove(d,x,z,0,2.212,.799,1.36,False)
             with at((x,0,z)):
@@ -369,7 +378,7 @@ def supper(d):
                     for j in BOTH:
                         if main and j<0: continue
                         put(d,'diner',(.742 if main else .578)*j,s*(1.035+rand(-.094,.117)),(0 if s<0 else pi)+rand(-.329,.174))
-                if main:put(d,'check_seat',.051,-1.084,.029,label='unclaimed')
+                if main:put(d,'diner',.051,-1.084,.029,label='unclaimed')
     ribbon([(43.072,10.992),(47.978,10.992),(47.978,4.35),(49.647,4.35)],'b35f2e',.044)
     arrow(49.218,4.354,-Q,'b06336')
 
@@ -386,6 +395,13 @@ def galley(d,r):
         card(8,56.618,1.766,11.849,1.11,pi)
         return
     # Laundry sink, draining board and stock pots under a working extractor.
+    # Stainless backsplash supporting the live ledger and the thirteen-cup
+    # rail. Keep the kitchen pass open on both sides of the cook.
+    with at((53.946,0,4.914),(0,-Q,0)):
+        box('Powder','dfd8cb',(0,1.263,0),(3.951,2.521,.063))
+        for s in BOTH:box('Steel',GREY,(s*1.997,1.319,0),(.055,2.649,.087))
+        box('Steel',GREY,(0,2.609,0),(4.049,.124,.126))
+        d.solid((0,1.316,0),(4.017,2.635,.088),'wall')
     for x in [52.076,53.024,53.966]:put(d,'basin',x,.135)
     card(6,53.053,2.239,.143,1.049)
     for j in range(2):put(d,'pantry',57.696,.611+j*1.155)
@@ -429,7 +445,7 @@ def luggage(d,r):
         card(1,.132,1.687,25.376,1.227,Q)
     elif t=='01 行李登记':
         d.target('register',(18,1.217,22.764),(1.749,.738,.701),'行李登记 · 核对副联')
-        d.flag('actor_0',(18,0,21.623))
+        d.flag('actor_0',(17.808,0,21.623))
         d.flag('register',(18,1.063,22.498))
         queue(d,18,22.597,1,NUT)
         put(d,'phone',16.184,22.227,pi,1.03)
@@ -472,7 +488,7 @@ def consultation(d,r):
         for x in [39.601,48.196,56.932]:
             board((x,1.895,29.848),pi)
         pendant('02 医务检查',41.072,24.416,0,'↑安置区',1.836)
-        medical.plaque(0,(47.76,1.894,22.652),1.496,0,False,1.547)
+        checkup(0,(47.76,1.951,22.613),1.218)
         put(d,'hydrant',59.847,23.434,-Q)
         ribbon([(36.242,26.713),(41.211,26.713),(41.211,23.211)],BLUE_RIM)
         arrow(41.217,23.757,0,BLUE_RIM)
@@ -494,9 +510,11 @@ def consultation(d,r):
         put(d,'sanitizer',36.14,18.158,Q,1.489)
         put(d,'clock',41.025,15.212,0,2.922)
         desk(d,45.759,16.592,0,'clinical')
-        medical.plaque(2,(45.637,1.911,15.142),2.23,0,False,1.8)
+        checkup(2,(46.81,1.944,15.115),1.118)
+        checkup(3,(44.873,1.948,15.116),1.117)
+        checkup(4,(36.114,1.843,17.532),.697,Q)
         board((46.453,1.895,22.367),pi)
-        medical.plaque(1,(36.127,1.937,20.889),1.675,Q,False,1.746)
+        checkup(1,(36.114,1.928,20.889),1.076,Q)
         put(d,'bench',47.436,21.055,-Q)
         put(d,'radiator',38.03,22.348,pi)
         d.lamp((42.204,2.364,19.185),'fff6e8',.742,3.219,'work')
@@ -513,6 +531,7 @@ def consultation(d,r):
     put(d,'stool',55.738,17.777,.261)
     medical.towels(d,59.385,20.228,-Q,2,True)
     put(d,'basin',49.355,22.334,pi)
+    checkup(4,(49.34,1.873,22.382),.642,pi)
     put(d,'disposer',50.48,21.931)
     medical.call((49.625,1.545,15.141),0)
     put(d,'cart',52.029,21.892,pi)
@@ -538,12 +557,7 @@ def dispatch(d,r):
         card(8,24.122,1.368,9.323,1.008,Q)
         sign('值班电话',(29.814,1.859,9.183),-Q,width=.913)
     elif t=='七号梯':
-        d.flag('lift',(33,0,12))
-        for s in BOTH:
-            with at((33+s*2.176,0,12.153)):
-                box('Powder',BLUE_RIM,(0,1.478,0),(.341,2.931,.161))
-                box('Lamp','ffeacc',(0,2.171,.087),(.137,1.149,.041))
-        station(2,(35.622,1.735,12.138),.492)
+        d.flag('lift',(33,0,12.232))
         d.lamp((33,2.718,12.847),'fff6db',1.322,3.392,'lock')
     elif t=='更衣':
         with at((r.x,0,r.t)):
@@ -588,8 +602,15 @@ def waiting(d,r):
         with at((30,0,18)):
             for j in BOTH:
                 x=j*1.609
-                put(d,'detector',x,0)
-                strip_metal(d,x,0,3.728,Q)
+                for sign_z in BOTH:
+                    with at((x,0,1.842*sign_z),(0,0. if sign_z>0 else pi,0)):
+                        box('Steel',GREY,(0,.561,0),(.356,1.06,.246))
+                        box('Rubber',NEAR,(0,.066,0),(.403,.119,.356))
+                        box('Powder',BLUE_RIM,(0,1.228,0),(.368,.326,.268))
+                        station(7,(0,1.232,.139),.276)
+                        box('Dial',GOLD,(0,1.408,0),(.333,.029,.219))
+                        d.solid((0,.699,0),(.368,1.409,.268),'turnstile')
+                strip_metal(d,x,0,3.306,Q)
                 strip_metal(d,j*3.782,0,3.742,0)
                 box('Steel',BRIGHT,(j*2.036,.017,0),(.078,.036,4.816))
                 put(d,'hydrant',j*5.859,-1.016,-Q*j)
@@ -618,11 +639,13 @@ def waiting(d,r):
         put(d,'hydrant',7.222,14.84,pi)
         put(d,'radiator',2.418,14.846,pi)
         put(d,'radiator',15.028,14.846,pi)
-        d.target('morning_log',(21.845,1.431,12.139),(.875,.998,.519),'打卡机 · 末班值守')
-        d.lamp((21.806,2.275,12.687),'ffeacc',.514,2.396,'work')
+        d.flag('dorm_passage',(12,0,13.5))
         station(7,(5.798,1.451,12.139),.457)
     elif t=='用餐廊':
         pendant('餐厅',38.527,13.513,-Q,'↑安置区',1.551)
+        d.target('morning_log',(39.07,1.431,14.691),(.875,.998,.519),'打卡机 · 末班值守',pi)
+        d.flag('punch',(39.07,1.431,14.867),pi)
+        d.lamp((39.044,2.275,14.361),'ffeacc',.514,2.396,'work')
         put(d,'drinks',59.312,13.451,-Q)
         put(d,'bin',58.434,14.565)
         put(d,'double',53.386,12.599)

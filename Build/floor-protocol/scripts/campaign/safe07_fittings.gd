@@ -89,18 +89,11 @@ func nameplate(c,door: String,face: Node3D,inside: bool):
 		column+=1
 
 func install(c):
-	preload("res://scripts/campaign/shift_fittings.gd").intake(self)
-	preload("res://scripts/campaign/safe07_concourse.gd").install(c.map)
 	for door in c.safe07.DOORS:
 		var pivot=c.door_pivot(door)
 		if not is_instance_valid(pivot): continue
 		var leaf=pivot.get_node_or_null("Leaf")
 		if not is_instance_valid(leaf): continue
-		var rolled=StandardMaterial3D.new()
-		Clock.coat(rolled,Clock.JADE)
-		rolled.uv1_scale=Vector3.ONE*1.48
-		rolled.albedo_color=Color(1.64,1.19,1.26)
-		leaf.material_override=rolled
 		var inside=group(leaf,Vector3(0,0,-.046),PI)
 		var outside=group(leaf,Vector3(0,0,.046))
 		var feed=group(outside,Vector3(.075,.082,.008))
@@ -114,7 +107,7 @@ func install(c):
 			detail.stile(-side)
 			detail.attach(face,"PressedSteel")
 			nameplate(c,door,face,face==inside)
-			var latch=group(face,Vector3(-.69 if face==inside else .69,-.127,.03))
+			var latch=group(face,Vector3(-.529 if face==inside else .529,-.127,.03))
 			detail=Clock.new(); detail.faceplate(side); detail.attach(latch,"Rose")
 			slab(latch,Vector3(0,.108,.037),Vector3(.081,.017,.005),MINT,true)
 			var lever=group(latch,Vector3(0,-.01,.06))
@@ -122,8 +115,8 @@ func install(c):
 			if face==inside: levers[door]=lever
 		var slot=preload("res://scripts/campaign/safe07_slot.gd").new()
 		slots[door]=slot; inside.add_child(slot); slot.build(c,self,door)
-	# The old trigger was suspended across the open east bedroom doorway.
-	var reader=group(self,c.targets.morning_log.position)
+	var reader=group(self,Vector3.ZERO)
+	reader.transform=c.map.marker("punch")
 	var metal=Clock.new(); metal.reader(); metal.attach(reader,"PunchClock")
 	metal=Clock.new(); metal.stamp(); hands=metal.attach(reader,"LastEntry")
 	Press.face(reader,Vector3(0,.222,.128),Vector2(.428,.063),Print.PLATES,Print.READER,Basis.IDENTITY,.48)
@@ -135,8 +128,8 @@ func install(c):
 	paper.rotation.x=-.193
 	var light=OmniLight3D.new(); reader.add_child(light); light.position=Vector3(0,.065,.19); light.light_color=Color(MINT); light.light_energy=.22; light.omni_range=1.05
 	# Hang the canteen ledger where the player can see it behind the server.
-	spare=preload("res://scripts/campaign/twelve_cups.gd").install(self,false)
-	breakfast=meal_board(self)
+	spare=preload("res://scripts/campaign/twelve_cups.gd").install(c.safe07.hot,false)
+	breakfast=meal_board(c.safe07.hot)
 	intercom=preload("res://scripts/campaign/safe07_intercom.gd").new()
 	add_child(intercom); intercom.install(self,c)
 	ward=preload("res://scripts/campaign/safe07_shift.gd").new()

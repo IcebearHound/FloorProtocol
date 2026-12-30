@@ -48,6 +48,8 @@ func run():
 	c.map.add_child(kit)
 	var ward=Ward.new()
 	kit.add_child(ward)
+	c.safe07.hot=Node3D.new(); c.map.add_child(c.safe07.hot)
+	c.safe07.hot.transform=c.safe07.Hall.pass_pose(c.map)
 	ward.build(kit,c)
 	var life=Pose.new(); life.c=c
 	life.sleep_camera=resident.camera
@@ -76,7 +78,7 @@ func run():
 			var pos=resident.camera.unproject_position(bird.global_position)
 			well_framed=well_framed and line.to_global(Vector3.UP*display.DROP).distance_to(display.anchors[i])<.0001 and (pos/size-Vector2(.5,.5)).length()<.048
 			var box=bird.global_transform*bird.get_aabb()
-			well_framed=well_framed and box.position.y>2.1 and box.end.y<2.58 and box.position.z> -9.686
+			well_framed=well_framed and box.position.y>2.1 and box.end.y<2.58 and box.position.z> -20.895
 		check(well_framed and not origin.is_equal_approx(line.global_transform),"centred sway, wall clearance and fixed hook "+str(i))
 		await still("pillow-%02d"%(i+1))
 		life.sleep_frame(scene,4.61)
@@ -85,10 +87,10 @@ func run():
 		c.public.stage=stage
 		ward.set_shift(c)
 		c.update_environment()
-		resident.camera.position=Vector3(-7.08,1.68,-2.85)
-		resident.camera.look_at(Vector3(-6.84,1.49,-6.6))
+		resident.camera.position=Vector3(-25.29,1.68,-11.92)
+		resident.camera.look_at(Vector3(-26.,1.49,-16.4))
 		await still(stage+"-aisle")
-		resident.camera.position=Vector3(-7.73,1.84,-4.41)
+		resident.camera.position=Vector3(-27.71,1.84,-14.4)
 		resident.camera.look_at(display.lines[0].global_position)
 		await still(stage+"-fold")
 	c.ui.free(); c.map.free(); resident.free()

@@ -132,17 +132,13 @@ var pilots=[]
 var ghost: MeshInstance3D
 
 func install(ward,c):
-	var map=c.map
-	map.get_node("office_mug").hide()
-	for node in map.get_children():
-		if node is MeshInstance3D and node.position.is_equal_approx(Vector3(0,.935,-5)):
-			node.hide()
-		elif node is Label3D and node.text=="03  /  配餐台":
-			node.hide()
+	var station=c.safe07.hot
+	var empty=Node3D.new(); ward.vacant.add_child(empty)
+	empty.transform=station.transform
 	stove()
-	var body=attach(ward,"BainMarie")
+	var body=attach(station,"BainMarie")
 	body.position=Vector3(0,0,-5)
-	Print.pass_plate(ward)
+	Print.pass_plate(station)
 	# Each indicator follows a particular physical bowl as it leaves.
 	var lens=StandardMaterial3D.new()
 	lens.albedo_color=Color("ffc26c"); lens.emission_enabled=true
@@ -153,15 +149,15 @@ func install(ward,c):
 		var node=MeshInstance3D.new()
 		node.mesh=lamp; node.position=at+Vector3(signf(at.x)*.16,-.03,0.)
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ward.add_child(node); pilots.append(node)
+		station.add_child(node); pilots.append(node)
 	var mat=new(); mat.scale_pan()
-	var scale=mat.attach(ward.vacant,"Thirteen")
+	var scale=mat.attach(empty,"Thirteen")
 	scale.position=EXTRA-Vector3.UP*(FOOT+.014)
 	# When the log claims the other diner took the bowl, steam is all
 	# that's left on the empty scale. Taking the paper alone leaves it cold.
 	ghost=plume()
 	ghost.name="AfterHeat"
-	ward.vacant.add_child(ghost); ghost.position=EXTRA+Vector3.UP*.107
+	empty.add_child(ghost); ghost.position=EXTRA+Vector3.UP*.107
 	ghost.rotation.y=-.19
 	ghost.scale=Vector3(.82,.88,.82); ghost.hide()
 

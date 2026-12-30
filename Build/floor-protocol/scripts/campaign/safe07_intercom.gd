@@ -43,14 +43,7 @@ var shown=-1
 
 func install(_f,c):
 	name="CallBox07"
-	position=Vector3(0,1.385,7.196); rotation.y=PI
-	var unit=c.map.get_node("haunted_phone")
-	# Both the static phone and its collision travel with the handset.
-	unit.position=Vector3(-.635,1.173,6.992)
-	unit.get_node("phone").hide()
-	var reach=c.targets.alarm.get_child(0)
-	reach.shape=reach.shape.duplicate()
-	reach.shape.size=Vector3(1.8,1.34,.553)
+	transform=c.map.marker("alarm")
 	var body=Parts.new()
 	body.cabinet(CENTER); body.ticks(SPAN,Tape.LAST,Tape.RATE)
 	body.attach(self,"EnamelHousing")

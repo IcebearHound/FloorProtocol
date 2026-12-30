@@ -39,7 +39,7 @@ func run():
 	await game.campaign_loading.begin(true)
 	if not check(c.active and c.map_kind=="intake" and is_instance_valid(game.local_player),"intake starts with a real controller"): quit(1); return
 	var car=c.safe07.transfer
-	var seat=car.Hall.LIFT+Vector3(.32,0,1.44)
+	var seat=car.Hall.LIFT+Vector3(.32,0,-1.44)
 	check(car.restore_point(seat,false)==car.Hall.LOBBY and car.restore_point(seat,true)==seat,"only a recalled car can accept a saved passenger inside")
 	var old_panel=car.Hall.LIFT+Vector3(-2.37,0,-.18)
 	check(car.restore_point(old_panel,false)==car.Hall.LOBBY and car.restore_point(old_panel,true)==car.Hall.LOBBY,"the wider cabinet never traps an older save")

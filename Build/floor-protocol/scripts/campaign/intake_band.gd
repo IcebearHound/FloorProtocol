@@ -30,14 +30,8 @@ var comparing:=0.
 func setup(c):
 	name="IntakeBand"
 	setup_hand(c)
-	var table=c.map.get_node("Safe07MealTable")
-	# Replace the old slab, preserving the same body, sightline and
-	# reach area. The user's mat and the guest share a single top.
 	var bench=preload("res://scripts/campaign/folding_place.gd").new()
-	bench.table()
-	table.material_override=null
-	table.mesh=bench.bake()
-	place=mount(self,table.position+Vector3(-.4,.064,0),-PI*.5)
+	place=mount(self,c.map.marker("setting").origin)
 	var mat=bench.get_script().new()
 	mat.tray()
 	mat.attach(place,"StitchedMat")
@@ -47,8 +41,9 @@ func setup(c):
 	var edge=mount(place,Vector3(0,-.072,.306))
 	Press.face(edge,Vector3(0,0,.009),Vector2(.229,.094),Print.TOKENS,Print.DINING,Basis.IDENTITY,.46)
 	for i in range(3):
-		var at=[Vector3(-7.46,1.93,3.18),Vector3(6.57,1.93,3.18),Vector3(-.45,2.1,-4.83)][i]
-		lamps.append(light(self,at,Color("b7fff5") if i==1 else Color("ffdaa1"),.255,2.13))
+		var worker=c.map.marker("actor_"+str(i))
+		var at=worker*Vector3(-.395,1.971,.707)
+		lamps.append(light(self,at,Color("dce9ff") if i==1 else Color("ffdaa1"),.255,2.13))
 	setup_stub(c)
 
 func setup_hand(c):

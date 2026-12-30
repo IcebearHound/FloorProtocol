@@ -36,7 +36,7 @@ func issue(c):
 	serial=""; room=""
 	if resident.get("register",false): serial="S-"+str(c.public.code)
 	if bed>=0 and bed<c.safe07.BED_POINTS.size():
-		room="%s寝室  %02d 床"%["西" if c.safe07.BED_POINTS[bed].x<0 else "东",bed+1]
+		room="%s寝室  %02d 床"%["西" if c.safe07.room_for(bed)=="safe_room_left" else "东",bed+1]
 	var facts=c.public.get("evidence",{})
 	morning=c.public.stage=="morning"
 	repeated=morning and resident.get("meal_taken",false) and facts.has("morning_list")

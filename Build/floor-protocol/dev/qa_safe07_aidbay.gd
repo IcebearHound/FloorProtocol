@@ -61,24 +61,23 @@ class Probe extends RefCounted:
 		check(true,tag+" clears occupied work zone")
 
 	func sight_lines(dawn: bool):
-		for x in [-7.,7.]:
+		for tag in ["RegistryStation","PulseStation"]:
+			var top=parts.keys().filter(func(node):return node.name==tag).front().position
+			var eye=top+Vector3(.18,.608,1.39)
 			if dawn:
-				# The east shift board is seen obliquely from the door reader.
-				var rear=Vector3(x-.9,1.64,-.72)
 				for j in 7:
-					for y in [1.055,1.11,1.212,1.28]:
-						check(clear_line(rear,Vector3(x+(j-3)*.135,y,3.135)),"off-duty lettering "+str(x))
+					for y in [-.117,.09]:
+						check(clear_line(eye,top+Vector3((j-3)*.135,(.52 if tag=="RegistryStation" else .227)+y,.244)),"off-duty lettering "+tag)
 			else:
-				var eye=Vector3(x,1.64,5.21)
 				for dx in [-.22,.22]:
-					for z in [2.76,3.02,3.194,3.36]:
-						check(clear_line(eye,Vector3(x+dx,.969,z)),"hands, copy, chart or lettering")
-					check(clear_line(eye,Vector3(x+.84+.73*dx,1.12,3.208)),"live status")
-				check(clear_line(eye,Vector3(x,1.1,4.)),"original action target")
+					for z in [-.247,0.,.183,.36]:
+						check(clear_line(eye,top+Vector3(dx,.047,z)),"hands, copy, chart or lettering")
+					check(clear_line(eye,top+Vector3(.832+.73*dx,.166,.312)),"live status")
+				check(clear_line(eye,top+Vector3(0,.18,.41)),"actual action target")
 
 	func run(root):
 		var ward=Ward.new(); root.add_child(ward)
-		Bay.install(ward); Bay.install(ward)
+		for i in 2: Bay.install(ward,Vector3(-12,1.024,1.498),Vector3(12.295,.956,-1.876))
 		check(ward.find_children("*","CollisionObject3D",true,false).is_empty(),"no replacement target or solid")
 		check(ward.find_children("*","Light3D",true,false).is_empty(),"no added lights")
 		for node in ward.find_children("*","MeshInstance3D",true,false): measure(node)

@@ -5,7 +5,7 @@ const Cast=preload("res://scripts/campaign/casting_surface.gd")
 const INK=preload("res://assets/night_round/lucky_paper.png")
 const GLOW=preload("res://shaders/lucky_paper.gdshader")
 const EYE=Vector3(0,.067,0)
-const DROP=.836
+const DROP=1.096
 const BRASS=Color("ebb46a")
 const RED=Color("bd3a25")
 const YAW=[.54,2.72,-.34,3.56,2.62,.42,3.57,-.58]
@@ -92,7 +92,7 @@ func hang(beds: Array):
 	var silk=hanger()
 	var clamps=Cast.new()
 	for i in beds.size():
-		var at=Vector3(beds[i].x,3.12,beds[i].z-.205)
+		var at=Vector3(beds[i].x,3.38,beds[i].z-.205)
 		clamps.turn(at,[Vector2(.004,-.012),Vector2(.008,.003),Vector2(.009,.02),Vector2(.034,.036),Vector2(.037,.057),Vector2(.022,.089)],BRASS,Cast.METAL,16)
 		var line=MeshInstance3D.new()
 		line.name="String%02d"%(i+1)

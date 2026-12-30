@@ -43,9 +43,9 @@ func stile(n: float):
 	for sign_y in [-1.,1.]:
 		var y=-.899 if sign_y<0. else .9
 		var pad=SALT if sign_y<0. else Color("ad977a")
-		casting(Vector3(0,y,.004),Vector3(1.693,.49,.013),.024,ZINC,pad)
-		casting(Vector3(0,y,.011),Vector3(1.634,.442,.009),.021,IRON,SALT)
-		for x in [-.782,0.,.782]:
+		casting(Vector3(0,y,.004),Vector3(1.218,.49,.013),.024,ZINC,pad)
+		casting(Vector3(0,y,.011),Vector3(1.174,.442,.009),.021,IRON,SALT)
+		for x in [-.554,0.,.554]:
 			for t in [-1.,1.]: stud(Vector3(x,y+.193*t,.016),.72)
 		if sign_y<0.:
 			for i in 7:
@@ -56,16 +56,16 @@ func stile(n: float):
 		else:
 			for t in [-1.,1.]:
 				for j in 3:
-					var x=t*(.612+.037*j)
+					var x=t*(.489+.026*j)
 					rod(Vector3(x,y-.106,.014),Vector3(x,y+.106,.014),.008,LIGHT,ZINC)
 			# A reinforced crossbar runs across the top window blank.
 			casting(Vector3(0,y,.022),Vector3(.935,.064,.016),.013,ZINC)
 			casting(Vector3(0,y,.033),Vector3(.83,.016,.003),.004,COPPER)
-	for x in [-.871,.871]:
-		casting(Vector3(x,0,.002),Vector3(.038,2.42,.018),.008,ZINC,OLD)
+	for x in [-.621,.621]:
+		casting(Vector3(x,0,.002),Vector3(.038,2.293,.018),.008,ZINC,OLD)
 		for y in [-1.15,-.658,0.,.658,1.15]: stud(Vector3(x,y,.011),.72)
 	for y in [-.84,.68]:
-		var x=-n*.863
+		var x=-n*.638
 		var a=Vector3(x,y,.024)
 		for q in [-1,0,1]:
 			rod(a+Vector3.UP*(q*.069-.033),a+Vector3.UP*(q*.069+.033),.021,LIGHT,ZINC,16)

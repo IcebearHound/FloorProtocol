@@ -1,6 +1,6 @@
 extends "res://dev/qa_five_day_continuous.gd"
-## Geometry and movement coverage complement the story run. This takes
-## the two outside routes the scripted dinner does not normally need.
+## Check the new front / back separation, both sensor-controlled clinical
+## entries, the opposed car and the actual west and east dormitory aisles.
 const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
 const Paths=preload("res://scripts/campaign/safe07_route.gd")
 const Plan=preload("res://scripts/campaign/safe07_footprint.gd")
@@ -9,8 +9,8 @@ func survey():
 	var space=c.residential_space
 	var nav=c.handbook.navigation
 	nav.build(c)
-	var deck=c.map.get_node("GroundPlan")
-	check(Plan.scan(deck).size()>=25 and Plan.scan(c.map.get_node("TransferHall")).size()>=40,"floor plan reads the installed structure")
+	var deck=c.map.get_node("P")
+	check(Plan.scan(deck).size()>=100 and deck.get_node("Index").get_child_count()==23,"floor plan reads the installed structure")
 	var cabin=c.map.to_local(c.targets.transfer_lift.global_position)
 	cabin.y=0.
 	nav.plan(c,Paths.APPROACH.alarm,cabin)
@@ -19,12 +19,12 @@ func survey():
 	var arrival=c.map.to_global(Hall.SPAWN)
 	var locked=space.restore_position(c,c.map.to_global(cabin),arrival)
 	check(locked.distance_to(c.map.to_global(Hall.LOBBY))<.01,"an old arrival is not stranded behind the shutter")
-	var inside_wall=c.map.to_global(Vector3(-10.93,0,.86))
+	var inside_wall=c.map.to_global(Vector3(-11.795,0,1.51))
 	var recovered=c.map.to_local(space.restore_position(c,inside_wall,arrival))
-	check(recovered.x< -11. and Hall.safe_return(recovered)==recovered,"a wall retry stays on the public side of the baggage office")
+	check(recovered.z>1.957 and Hall.safe_return(recovered)==recovered,"a wall retry stays on the public side of the baggage office")
 	var claim=c.map.to_local(c.targets.register.global_position)
-	check(nav.waypoint(c,"register",Vector3(-7,0,4.18),claim)==claim,"the handoff does not point back to the waiting line")
-	check(not space.contains(c,c.map.to_global(Vector3(0,0,-9))) and not space.contains(c,c.map.to_global(Vector3(-15,0,-1))),"controller rejects both cut-outs of the apron")
+	check(nav.waypoint(c,"register",Vector3(-12,0,2.69),claim)==claim,"the handoff does not point back to the waiting line")
+	check(not space.contains(c,c.map.to_global(Vector3(7,0,10))) and not space.contains(c,c.map.to_global(Vector3(-17,0,11))),"controller rejects both cut-outs of the apron")
 	var blocked=[]
 	var count=0
 	for i in nav.points.size():
@@ -34,47 +34,48 @@ func survey():
 			var b=nav.points[j]
 			if a.distance_to(cabin)<.04 or b.distance_to(cabin)<.04: continue
 			count+=1
-			if not space.valid_motion(c,c.map.to_global(a),c.map.to_global(b)) or not space.valid_motion(c,c.map.to_global(b),c.map.to_global(a)):
-				blocked.append([a,b])
-	check(blocked.is_empty(),"both directions of %d open edges pass the host capsule sweep: %s"%[count,blocked])
+			# The doors are not all open at one time, by design. Check static
+			# furniture and walls along EVERY link; exercise leaves on foot below.
+			for dir in [[a,b],[b,a]]:
+				var probe=space.query(c.map.to_global(dir[0]))
+				probe.collision_mask=1; probe.motion=dir[1]-dir[0]
+				var physics=game.get_world_3d().direct_space_state
+				var clear=physics.cast_motion(probe)
+				probe.motion=Vector3.ZERO
+				if clear.size()!=2 or clear[0]<.995 or not physics.intersect_shape(probe,1).is_empty(): blocked.append(dir)
+	check(blocked.is_empty(),"both directions of %d structural edges pass the host capsule sweep: %s"%[count,blocked])
 	for i in 8:
 		var berth=c.targets[c.safe07.BED_KEYS[i]]
-		var foot=berth.global_position
+		var foot=berth.global_position+Vector3.BACK*1.63
 		foot.y=c.ORIGIN.y
 		var bed=c.safe07.BED_POINTS[i]
-		check(absf(c.map.to_local(foot).z-bed.z)<.01 and space.clear_position(c,foot),"clear physical approach to assigned bed "+str(i+1))
+		check(absf(c.map.to_local(foot).z-bed.z-1.63)<.01 and space.clear_position(c,foot),"clear physical approach to assigned bed "+str(i+1))
 		var landing=Hall.SPAWN+Vector3((i%4)*.65,0,floorf(i/4.)*.85)
 		check(space.clear_position(c,c.map.to_global(landing)),"arrival clear for peer "+str(i+1))
-	for protected in [Vector3(-7,0,1.4),Vector3(9,0,2.3),Vector3(0,0,-6),Vector3(0,0,8.2),Vector3(2.5,0,8.74),Vector3(4.42,0,11.3),Vector3(-16,0,4)]:
+	for protected in [Vector3(-7,0,1.4),Vector3(-25,0,.47),Vector3(-3,0,-15),Vector3(25,0,-18),Vector3(27,0,-10),Vector3(-16,0,10)]:
 		var safe=Hall.safe_return(protected)
 		check(safe!=protected and space.clear_position(c,c.map.to_global(safe)),"restore a legacy position outside staff rooms "+str(protected))
-	for valid in [Hall.SPAWN,Hall.LOBBY,cabin,Vector3(-11.45,0,-6.68),Vector3(12.15,0,5.21),Vector3(0,0,-3.15)]:
+	for valid in [Hall.SPAWN,Hall.LOBBY,cabin,Vector3(-11.45,0,-7.5),Vector3(12.15,0,5.21),Vector3(0,0,-3.15)]:
 		check(Hall.safe_return(valid)==valid,"no displacement of a valid return "+str(valid))
-	for side in [-1.,1.]:
-		var front=Vector3(7*side,0,5.25)
-		check(not space.valid_motion(c,c.map.to_global(front),c.map.to_global(Vector3(front.x,0,-1))),"cannot cut through service island")
-		var mid=Vector3(side*12.19,0,-6.68)
-		var plan=preload("res://scripts/campaign/residential_navigation.gd").new()
-		plan.build(c)
-		var aim=plan.waypoint(c,"register",mid,c.map.to_local(c.targets.register.global_position))
-		check(aim!=mid and Paths.clear(c,mid,aim),"bearing from washroom clears the return")
+	for point in [Vector3(-12,0,2.83),Vector3(12.2,0,3.95)]:
+		check(not space.valid_motion(c,c.map.to_global(point),c.map.to_global(Vector3(point.x,0,-4.6))),"cannot cut through the two service counters")
+	for x in [-26.,-10.]:
+		var mid=Vector3(x,0,-16.19)
+		var aim=nav.waypoint(c,"register",mid,claim)
+		check(aim!=mid and Paths.clear(c,mid,aim),"bearing finds the headboard aisle before turning")
+	var sensors=c.safe07.hall
+	for id in [Hall.WING,Hall.SOUTH]:
+		check(not sensors.permits(c,p.peer_id,id,1.) and sensors.permits(c,p.peer_id,id,-1.),"no entry without clearance, egress free: "+str(id))
 
 func detour():
-	for point in [
-		Vector3(-7,0,7.29),Vector3(-7,0,5.25),Vector3(-12.19,0,5.25),
-		Vector3(-12.19,0,-1),Vector3(-8,0,-1),Vector3(-8,0,-3.15),
-		Vector3(-6.8,0,-3.15),Vector3(-6.8,0,-6.68),Vector3(-12.18,0,-6.68),
-		Vector3(-12.18,0,-8.55),Vector3(-12.18,0,-3.92),Vector3(-12.18,0,-6.68),
-		Vector3(-6.8,0,-6.68),Vector3(-6.8,0,-3.15),Vector3(-8,0,-3.15),
-		Vector3(-8,0,-1),Vector3(8,0,-1),Vector3(8,0,-3.15),
-		Vector3(9.8,0,-3.15),Vector3(9.8,0,-6.68),Vector3(12.18,0,-6.68),
-		Vector3(12.574,0,-7.774),Vector3(14.21,0,-7.774),Vector3(12.574,0,-7.774),
-		Vector3(12.574,0,-8.832),Vector3(14.21,0,-8.832),Vector3(12.574,0,-8.832),
-		Vector3(12.18,0,-6.68),Vector3(9.8,0,-6.68),Vector3(9.8,0,-3.15),
-		Vector3(8,0,-3.15),Vector3(8,0,-1),Vector3(12.19,0,-1),
-		Vector3(12.19,0,5.25),Vector3(14.15,0,5.25),Hall.LOBBY
-	]:
-		if not await walk_line("SAFE-07 outside circuit",c.map.to_global(point),false,.087): return
+	if not await walk_line("south detector",c.map.to_global(Vector3(0,0,1.14))): return
+	await step(66)
+	check(not c.safe07.hall.gates[Hall.SOUTH].goal,"outer sensor waits for examination")
+	if not await safe07_walk_anchor("treatment room",Vector3(24,0,-.19)): return
+	if not await safe07_walk_anchor("medical passage",Vector3(19,0,-2.25)): return
+	if not await safe07_walk_anchor("clinical desk",Paths.APPROACH.medical): return
+	if not await safe07_walk_anchor("baggage handoff",Paths.APPROACH.register): return
+	check(not c.model.flag("register") and not c.model.flag("medical"),"opening a ward threshold never grants clinical progress")
 
 func run():
 	root.unfocusable=true

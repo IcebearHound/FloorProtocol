@@ -155,7 +155,7 @@ class Drawing:
             if solid:
                 if len(solid)==3:
                     w,h,d=solid
-                    self.solid((0,h/2,0),solid)
+                    self.solid((0,h/2,0),solid,key.removeprefix('atrium_') if key in ('atrium_bench','atrium_double','check_seat','atrium_diner') else 'casework')
                 else:
                     self.solid(*solid)
         assert stock.frame==before

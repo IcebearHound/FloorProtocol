@@ -18,17 +18,17 @@ func inspect_registers(assigned: int) -> bool:
 
 func inspect_mounts(door: String) -> bool:
 	var pivot=c.door_pivot(door); var leaf=pivot.get_node("Leaf")
-	var solid=leaf.get_node("Body/Shape")
+	var solid=pivot.get_node("Contact")
 	# door_interactions.gd deliberately pairs the fixed jamb trigger with
 	# one moving Area3D. Only the original physical leaf may block travel.
 	var moving=pivot.get_node_or_null("LeafInteraction")
 	var fixed=c.targets[door]
 	var shapes=pivot.find_children("*","CollisionShape3D",true,false)
 	print("DORM_MOUNT ",door," solid=",solid.shape.size," shapes=",shapes.map(func(node):return pivot.get_path_to(node)))
-	if not check(not solid.disabled and solid.shape.size.is_equal_approx(Vector3(1.8,2.45,.085)) and solid.get_parent() is StaticBody3D,"unchanged physical slab: "+door): return false
+	if not check(not solid.disabled and solid.shape.size.is_equal_approx(Vector3(1.318,2.39,.111)) and solid.get_parent() is StaticBody3D,"physical swing slab: "+door): return false
 	if not check(moving is Area3D and moving.get_meta("door_secondary",false) and moving.get_meta("campaign_target","")==door and fixed.get_path_to(moving) in fixed.get_meta("interaction_peers",[]),"both reach surfaces point to the same door: "+door): return false
-	var reach=moving.get_node("Shape")
-	if not check(shapes.size()==2 and shapes.has(solid) and shapes.has(reach) and not reach.disabled and reach.shape.size.is_equal_approx(Vector3(1.85,2.3,.4)),"one solid and one moving trigger, no other hit targets: "+door): return false
+	var reach=moving.get_node("Bounds")
+	if not check(shapes.size()==2 and shapes.has(solid) and shapes.has(reach) and not reach.disabled and reach.shape.size.is_equal_approx(Vector3(1.433,2.422,.573)),"one solid and one moving reach: "+door): return false
 	var slot=c.safe07.fittings.slots[door]
 	var outside=leaf.find_child("MealChute",true,false)
 	var inside=leaf.to_local(slot.global_position); var hall=leaf.to_local(outside.global_position)
@@ -53,7 +53,7 @@ func close_from_hall(door: String,x: float) -> bool:
 	if c.model.flag(door+"_open"):
 		key(KEY_E); key(KEY_E,false); await step(72)
 	if not check(c.safe07.door_closed(door) and not c.safe07.hint(door).contains("敲门"),"ordinary E latches from hall, no Q outside: "+door): return false
-	if not await walk_line("read outside register",c.map.to_global(Vector3(x,0,-.89))): return false
+	if not await walk_line("read outside register",c.map.to_global(Vector3(x,0,-7.967))): return false
 	await aim(c.targets[door]); await capture_endpoint("hall-"+door)
 	return inspect_mounts(door)
 
@@ -63,9 +63,11 @@ func route():
 	if not failures.is_empty() or not check(c.public.stage=="morning","woke in the bedroom"): return
 	var safe=c.safe07; var bed=int(safe.live_row(p.peer_id).bed)
 	var door=safe.room_for(bed); var other=safe.DOORS[1-safe.DOORS.find(door)]
-	var x=-8. if door=="safe_room_left" else 8.
+	var x=c.map.to_local(c.targets[door].global_position).x
+	var second=c.map.to_local(c.targets[other].global_position).x
 	if not inspect_registers(-1): return
-	if not await walk_line("morning inside door",c.map.to_global(Vector3(x,0,-3.15))): return
+	if not await safe07_walk_anchor("ward centre",Vector3(x,0,-12.61)): return
+	if not await walk_line("morning inside door",c.map.to_global(Vector3(x,0,-10.46))): return
 	var slot=safe.fittings.slots[door]
 	for line in 2:
 		var expected=3+line
@@ -76,9 +78,9 @@ func route():
 	if not check(c.aim()==door,"normal E can open the occupied latch"): return
 	key(KEY_E); key(KEY_E,false); await morning_door_swing(door)
 	if not inspect_mounts(door): return
-	if not await walk_line("morning hallway",c.map.to_global(Vector3(x,0,.22))): return
+	if not await walk_line("morning hallway",c.map.to_global(Vector3(x,0,-7.5))): return
 	if not await close_from_hall(door,x): return
-	if not await walk_line("cross the main hall",c.map.to_global(Vector3(0,0,-1))): return
-	if not await walk_line("approach the opposite door",c.map.to_global(Vector3(-x,0,-1))): return
-	if not await close_from_hall(other,-x): return
+	if not await walk_line("cross the dorm hall",c.map.to_global(Vector3(-18,0,-7.5))): return
+	if not await walk_line("approach the opposite door",c.map.to_global(Vector3(second,0,-7.5))): return
+	if not await close_from_hall(other,second): return
 	check(slot.paper.is_visible_in_tree() and not safe.fittings.slots[other].paper.visible and not c.public.safe07.knocks.has(other),"only the occupied room retains its physical receipt")

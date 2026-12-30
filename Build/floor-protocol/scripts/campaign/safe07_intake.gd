@@ -3,9 +3,15 @@ extends RefCounted
 ## care is token-owned, and only physically settled peers enter the sleep shot.
 const Setting=preload("res://scripts/campaign/opposite_setting.gd")
 const CounterService=preload("res://scripts/campaign/safe07_counter_service.gd")
+const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
+var hall=Hall.new()
+var hot: Node3D
 const VERSION=1
 const BED_KEYS=["sleep","safe_bed_1","safe_bed_2","safe_bed_3","safe_bed_4","safe_bed_5","safe_bed_6","safe_bed_7"]
-const BED_POINTS=[Vector3(-8,.82,-4.7),Vector3(-5.4,.82,-4.7),Vector3(6,.82,-4.7),Vector3(8.6,.82,-4.7),Vector3(-8,.82,-8.65),Vector3(-5.4,.82,-8.65),Vector3(6,.82,-8.65),Vector3(8.6,.82,-8.65)]
+const BED_POINTS=[
+	Vector3(-27.983,.824,-14.69),Vector3(-24.017,.824,-14.69),Vector3(-11.983,.824,-14.69),Vector3(-8.017,.824,-14.69),
+	Vector3(-27.983,.824,-19.282),Vector3(-24.017,.824,-19.282),Vector3(-11.983,.824,-19.282),Vector3(-8.017,.824,-19.282)
+]
 const Knock=preload("res://scripts/campaign/safe07_knock.gd")
 const DOORS=Knock.DOORS
 const DURATIONS={"register":2.4,"medical":4.8,"take":1.48,"eat":3.4}
@@ -138,6 +144,9 @@ func reset():
 	fittings=null; own_patient=""
 	if is_instance_valid(counters): counters.queue_free()
 	counters=null; pending_serving.clear()
+	hall.gates.clear()
+	if is_instance_valid(hot): hot.queue_free()
+	hot=null
 	for dish in bowls.values()+serving_bowls:
 		if is_instance_valid(dish): dish.queue_free()
 	map_id=0; work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); staff_work.clear()
@@ -149,19 +158,10 @@ func setup(chapter):
 	map_id=c.map.get_instance_id(); work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); staff_work.clear()
 	for actor in c.map.get_children():
 		if actor.has_meta("resident_index"): actors[int(actor.get_meta("resident_index"))]=actor
-	# The original Area3Ds mark the bedside aisle, not the furniture.
-	# Keep those anchors; the visible mattress is also a real aim/LOS
-	# surface for this same bed, never a second sleep action.
-	for furniture in c.map.get_children():
-		if furniture.get_meta("asset_key","")!="haunted/bed": continue
-		for i in BED_POINTS.size():
-			if Vector2(furniture.position.x,furniture.position.z).distance_to(Vector2(BED_POINTS[i].x,BED_POINTS[i].z))>.05: continue
-			var target=c.targets[BED_KEYS[i]]
-			for body in furniture.get_children():
-				if body is StaticBody3D:
-					body.set_meta("campaign_target",BED_KEYS[i])
-					target.set_meta("interaction_peers",[target.get_path_to(body)])
-			break
+	hall.setup(c)
+	hot=Node3D.new(); hot.name="KitchenPass"
+	c.map.add_child(hot)
+	hot.transform=Hall.pass_pose(c.map)
 	if c.game.authority:
 		migrate()
 		if c.model.data.has("safe07_dispatch"):
@@ -184,12 +184,12 @@ func setup(chapter):
 	c.map.add_child(fittings); fittings.install(c)
 	transfer=preload("res://scripts/campaign/safe07_transfer.gd").new()
 	c.map.add_child(transfer); transfer.install(c)
-	counters=CounterService.new(); c.map.add_child(counters); counters.setup(actors)
+	counters=CounterService.new(); c.map.add_child(counters); counters.setup(actors,hot)
 	service_view=load("res://scripts/campaign/intake_band.gd").new()
 	c.map.add_child(service_view); service_view.setup(c)
 	pending_serving.clear()
 	for slot in range(8):
-		var dish=bowl(); c.map.add_child(dish); dish.position=rack_position(slot); serving_bowls.append(dish)
+		var dish=bowl(); hot.add_child(dish); dish.position=rack_position(slot); serving_bowls.append(dish)
 
 func migrate():
 	if c.model.data.has("safe07"): return
@@ -336,7 +336,8 @@ func room_for(bed: int) -> String:
 
 func inside_room(p,bed: int) -> bool:
 	var at=c.map.to_local(p.global_position)
-	return absf(at.y)<.65 and at.z< -2.25 and at.z> -9.95 and (at.x> -15.6 and at.x< -3.55 if room_for(bed)=="safe_room_left" else at.x>4. and at.x<15.6)
+	var room=Hall.ROOMS[DOORS.find(room_for(bed))]
+	return absf(at.y)<.65 and room.has_point(Vector2(at.x,at.z))
 
 func door_closed(door: String) -> bool:
 	var pivot=c.door_pivot(door)
@@ -480,8 +481,7 @@ func input(key: String,code: int) -> bool:
 func bowl() -> Node3D:
 	var root=Node3D.new()
 	var vessel=Setting.porcelain()
-	# This service bowl lives in the map frame; the second one lives on
-	# the rotated place setting. Both stamps should face the actual seat.
+	# Stamps from the pass and the opposite setting face the actual guest.
 	vessel.rotation.y=-PI*.5
 	root.add_child(vessel)
 	CounterService.fill_bowl(root)
@@ -518,7 +518,7 @@ func visuals(delta: float):
 		var slot=int(pending_serving.slot)
 		if row.get("meal_taken",false) and not row.get("meal",false) and c.game.players.has(peer) and not bowls.has(peer):
 			bowls[peer]=serving_bowls[slot]
-			serving_bowls[slot]=bowl(); c.map.add_child(serving_bowls[slot])
+			serving_bowls[slot]=bowl(); hot.add_child(serving_bowls[slot])
 		if not active_work.has(str(peer)) or active_work[str(peer)].action!="take":
 			pending_serving.clear()
 	for slot in range(serving_bowls.size()):

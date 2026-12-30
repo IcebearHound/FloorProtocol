@@ -33,14 +33,13 @@ func check_hatch(map: Node3D):
 		check(not box.intersects(attendant),key+" clear of the D2-03 attendant")
 
 func check_ward():
-	var ward=c.safe07.fittings.ward
 	for i in c.safe07.BED_POINTS.size():
 		var key=c.safe07.BED_KEYS[i]
 		var target=c.targets[key]
-		var body=target.get_node(target.get_meta("interaction_peers")[0])
-		var bed=ward.get_node("WardBed%02d"%(i+1))
+		var surface=target.get_node("Bounds")
+		var bed=c.map.get_node("P/Details/cot_"+str(i))
 		var point=bed.to_local(c.map.to_global(c.safe07.BED_POINTS[i]))
-		check(bed.is_visible_in_tree() and not body.get_parent().get_node("bed/Cama").visible and body.get_meta("campaign_target")==key,key+" keeps its original aim surface")
+		check(bed.is_visible_in_tree() and not surface.disabled and surface.shape.size.z>=2.165 and target.get_meta("campaign_target")==key,key+" includes the entire aim surface")
 		check(absf(point.x)<.01 and absf(point.z)<.1 and bed.find_children("*","CollisionObject3D",true,false).is_empty(),key+" centred on sleep point without extra collision")
 
 func run():
@@ -152,13 +151,13 @@ func run():
 	fitted(c.map,["EastDorm","WestDorm","IntakeJoinery"])
 	check_ward()
 	for row in [
-		["beds",Vector3(-6.65,1.6,-3.2),Vector3(-7.75,1,-5.4)],
-		["ward",Vector3(7.22,1.6,-4.12),Vector3(7.13,1.21,-7.4)],
-		["safe",Vector3(0,1.62,6.2),Vector3(0,1,0)],
-		["safe2",Vector3(0,1.65,0),Vector3(6,1,4)],
-		["intake",Vector3(-5.6,1.63,5.85),Vector3(-7,1.04,3)],
-		["medic",Vector3(6.1,1.64,5.54),Vector3(7,1.08,3)],
-		["meal",Vector3(0.01,1.62,-2.4),Vector3(0,1,-5.2)],
+		["beds",Vector3(-26,1.6,-12.4),Vector3(-27.98,1,-14.69)],
+		["ward",Vector3(-10.17,1.6,-12.42),Vector3(-8.017,1.21,-19.28)],
+		["safe",Vector3(0,1.62,9.41),Vector3(-.42,1,0)],
+		["safe2",Vector3(-1.87,1.65,-7.56),Vector3(2.93,1,-8.79)],
+		["intake",Vector3(-12.37,1.63,4.36),Vector3(-12,1.19,1.5)],
+		["medic",Vector3(11.45,1.64,.67),Vector3(12.295,1.08,-1.876)],
+		["meal",Vector3(18.39,1.62,-16.77),Vector3(21.09,1.15,-16.65)],
 	]: await still(cam,c.map,row[0],row[1],row[2])
 	c.model.data.stage="facility"; c.public=c.model.public_view(); c.enter_facility()
 	await frames(4); game.hud.hide(); p.avatar.hide(); p.camera.hide()

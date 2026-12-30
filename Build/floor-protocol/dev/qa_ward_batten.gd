@@ -114,27 +114,28 @@ func photograph(audit):
 	c.map.add_child(kit)
 	var ward=load("res://scripts/campaign/safe07_shift.gd").new()
 	kit.add_child(ward)
+	c.safe07.hot=Node3D.new(); c.map.add_child(c.safe07.hot)
+	c.safe07.hot.transform=c.safe07.Hall.pass_pose(c.map)
 	ward.build(kit,c)
 	ward.get_node("GoodNight").set_process(false)
 	var installed=ward.find_children("Batten*","MeshInstance3D",false,false)
 	audit.check(installed.size()==4,"four installed pairs")
-	var wall=c.map.get_node("GroundPlan/WestHead")
-	var plane=(wall.global_transform*wall.get_aabb()).end.z
+	var plane=-20.895 # inside face of the north exterior wall
 	for i in installed.size():
 		var pair=installed[i]
 		var gap=(pair.global_transform*pair.get_aabb()).position.z-plane
 		audit.check(gap>=-.003 and gap<=0. and pair.mesh==installed[0].mesh,"on intake wall")
-		audit.check(pair.position==ward.lamps_on[i].position and pair.visible,"same live tube")
+		audit.check(pair.position==ward.lamps_on[i+4].position and pair.visible,"same live tube")
 	for stage in ["intake","morning","safe_night"]:
 		c.public.stage=stage
 		ward.set_shift(c)
 		c.update_environment()
-		for i in 4:
+		for i in 8:
 			audit.check(ward.lamps_on[i].visible==(stage!="safe_night") and (ward.morning_lamps[i].light_energy>0.)==ward.lamps_on[i].visible,"original light state "+stage)
 		if stage=="intake":
-			await still(audit,guest.camera,"bedhead-aisle",Vector3(-7.08,1.68,-2.85),Vector3(-6.84,1.49,-6.6),74.)
+			await still(audit,guest.camera,"bedhead-aisle",Vector3(-26,1.68,-12.66),Vector3(-27.82,1.49,-19.06),74.)
 		if stage=="morning":
-			await still(audit,guest.camera,"bedhead-ports",Vector3(7.92,1.51,-9.025),Vector3(8.38,1.43,-9.83),46.)
-		await still(audit,guest.camera,"bedhead-"+stage,Vector3(-7.45,1.65,-8.43),Vector3(-8.,1.717,-9.79),48.)
+			await still(audit,guest.camera,"bedhead-ports",Vector3(-8.09,1.51,-20.01),Vector3(-8.28,1.43,-20.8),46.)
+		await still(audit,guest.camera,"bedhead-"+stage,Vector3(-27.46,1.65,-19.29),Vector3(-27.98,1.717,-20.69),48.)
 	c.ui.free(); c.map.free(); guest.free(); c.free()
 	await process_frame

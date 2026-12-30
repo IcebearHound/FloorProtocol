@@ -9,7 +9,7 @@ func marker_contacts(tag: String):
 	var mat=tag=="opposite"
 	var hob=tag=="safe07-list-reach"
 	if not mat and not expect_mark(): return
-	var surface=place if mat else c.map if hob else place.opposite if tag=="across" else c.safe07.serving_bowls[0]
+	var surface=place if mat else c.safe07.hot if hob else place.opposite if tag=="across" else c.safe07.serving_bowls[0]
 	var height=.004 if mat else .955 if hob else .038
 	var rim=not mat and not hob
 	var error=0.
@@ -55,7 +55,7 @@ func safe07_walk_anchor(label: String,at: Vector3) -> bool:
 		await capture_endpoint("checked-band")
 	if not await super.safe07_walk_anchor(label,at): return false
 	if label=="meal":
-		if not await walk_line("old dining-table reach",c.map.to_global(Vector3(0,0,-2.1))): return false
+		if not await walk_line("outer dining aisle beyond arm reach",c.map.to_global(Vector3(17.978,0,-16.65))): return false
 		c.request("safe07","take","meal")
 		await step(2)
 		var id=p.peer_id
@@ -78,7 +78,7 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	if not check(safe.work.has(id) and safe.work[id].station==station,"first attempt actually begins: "+station): return false
 	if station=="safe_meal_table":
 		if not check(props.setting.guest.shadow.visible and not props.papers.clipped,"the first reply arrives before leaving the table"): return false
-	var away=Vector3.FORWARD if station in ["register","medical"] else Vector3.BACK
+	var away=Vector3.LEFT if station=="meal" else Vector3.BACK
 	if not await super.walk_line("leave "+station,at+away*1.34): return false
 	await step(5)
 	if not check(not safe.work.has(id) and safe.profile(id)==before and is_equal_approx(hp,p.health),"walking away grants no completion or health: "+station): return false
@@ -103,7 +103,7 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 		var top=fabric.to_global(Vector3.UP*.5)
 		print("STITCH ",phase," hip=",fabric.global_position.distance_to(hip)," collar=",top.distance_to(edge))
 		check(fabric.is_visible_in_tree() and suit.linen.is_visible_in_tree() and suit.skirt.is_visible_in_tree() and fabric.global_position.distance_to(hip)<.002 and top.distance_to(edge)<.002,"kitchen apron follows live hips and collar: "+phase)
-		check(c.map.to_local(hip).z< -5.74,"attendant stays behind the hob: "+phase)
+		check(c.safe07.hot.to_local(hip).z< -5.74,"attendant stays behind the hob: "+phase)
 	var line=c.safe07.fittings.ward.pass_rail
 	if phase=="register":
 		var clear=INF
@@ -123,7 +123,7 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 					clear=minf(clear,maxf(xy,absf(offset.y)-.077))
 			endpoints=endpoints and line.pass_at(here,1.).distance_to(line.COUNTER)<.001
 		print("BAIN_MARIE clearance_mm=",clear*1000," support_mm=",above*1000)
-		check(clear>.005 and above>-.0002 and endpoints and not c.map.get_node("office_mug").is_visible_in_tree(),"all eight bowls have a clear slide onto the lip")
+		check(clear>.005 and above>-.0002 and endpoints and c.safe07.hot.has_node("BainMarie"),"all eight bowls have a clear slide onto the lip")
 	if phase in ["register","meal_bowl"]:
 		var lit=line.pilots.filter(func(n):return n.is_visible_in_tree()).size()
 		check(lit==(8 if phase=="register" else 7),"only the occupied pads are on: "+phase)
@@ -147,14 +147,16 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 		check(paper.clip.is_visible_in_tree() and paper.clip.global_position.distance_to(rim)<.002 and paper.ticket.to_global(paper.TONGUE).distance_to(rim)<.002,"ticket and spring clip meet real porcelain: "+phase)
 	if phase in ["register","medical","take","meal_bowl"]:
 		check(arm.source_rig==p.equipment.rig and arm.patient_arm.is_visible_in_tree() and arm.meshes.size()>0,"original local rig presents its own arm: "+phase)
-		check(arm.dressing.is_visible_in_tree()==not c.safe07.CounterService.record_for(c.public,token).is_empty(),"dressing agrees with personal medical handoff: "+phase)
+		check(arm.dressing.is_visible_in_tree()==(not c.safe07.CounterService.record_for(c.public,token).is_empty()),"dressing agrees with personal medical handoff: "+phase)
 		if phase=="meal_bowl":
-			var table=c.map.get_node("Safe07MealTable")
+			var table=c.map.get_node("P/Mounts/setting")
 			var bowl=props.setting.opposite
 			var pos=table.to_local(bowl.global_position)
-			var support=table.get_aabb().end.y
-			check(table.mesh is ArrayMesh and not table.material_override and table.get_node("Body/Shape").shape!=null and props.place.has_node("StitchedMat"),"pressed meal table retains the original solid and the player's single mat")
-			check(absf(pos.x-.274)<.001 and absf(pos.z-.025)<.001 and absf(pos.y+bowl.get_child(0).get_aabb().position.y-support)<.001,"opposite bowl rests on its worn ring")
+			var point=c.map.to_local(table.global_position)
+			var top=PhysicsRayQueryParameters3D.create(table.global_position+Vector3.UP*.35,table.global_position-Vector3.UP*.24,1)
+			var hit=c.game.get_world_3d().direct_space_state.intersect_ray(top)
+			check(not hit.is_empty() and absf(c.map.to_local(hit.position).y-point.y)<.012 and props.place.has_node("StitchedMat"),"real table top under the player's single mat")
+			check(absf(pos.x-.025)<.001 and absf(pos.z+.674)<.001 and absf(pos.y+bowl.get_child(0).get_aabb().position.y)<.003,"opposite bowl rests on its worn ring")
 		check(props.cuff.is_visible_in_tree() and props.number.text=="S-"+str(c.public.code),"wrist carries the registered number: "+phase)
 		var point=p.camera.unproject_position(props.number.global_position)
 		check(point.y<p.camera.get_viewport().get_visible_rect().size.y*.73 and not p.held_item.shows("phone"),"number readable above caption and no second handheld: "+phase)

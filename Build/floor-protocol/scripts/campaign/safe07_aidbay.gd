@@ -1,8 +1,6 @@
 extends "res://scripts/campaign/casting_surface.gd"
-## The two donated benches are 2 m across, with a 1.95 x 1.13 m insert.
-## The local origin is the top of that insert. The clerk and doctor sit
-## on -Z; the player sees that side from the dormitory in the morning.
-const TOP=.955
+## Day sets and closed trays are anchored to the real counter tops. The
+## shuttered wicket has a narrower sill than the medical workbench.
 const ENAMEL=Color("4779b0")
 const BOTTLE=Color("254579")
 const TAR=Color("283141")
@@ -11,12 +9,12 @@ const OCHRE=Color("d4a763")
 const RUST=Color("984635")
 const DIAL=Basis(Vector3.RIGHT,-1.39)
 
-static func install(ward: Node3D):
+static func install(ward: Node3D,register: Vector3,clinic: Vector3):
 	if ward.has_node("PulseStation"): return
 	for medical in [false,true]:
-		var at=Vector3(7 if medical else -7,TOP,3)
+		var at=clinic if medical else register
 		var station=new()
-		station.pedestals(medical)
+		if medical: station.pedestals()
 		if medical: station.pressure_set()
 		else: station.sorter()
 		station.attach(ward,"PulseStation" if medical else "RegistryStation").position=at
@@ -30,8 +28,8 @@ static func install(ward: Node3D):
 		else: work.seal()
 		work.attach(ward.serving,"Dressings" if medical else "StampPad").position=at
 
-func pedestals(medical: bool):
-	var shade=ENAMEL if medical else Color("736256")
+func pedestals():
+	var shade=ENAMEL
 	# Rolled return and dark gasket finish the white laminate without
 	# covering either printed mark or the plate on the visitor's side.
 	for side in [-1,1]:
@@ -42,7 +40,7 @@ func pedestals(medical: bool):
 		# Wheels sit inside the workbench legs, leaving a clear knee well.
 		for dx in [-.153,.153]:
 			for z in [-.348,.205]:
-				var axle=Vector3(x+dx,-TOP+.039,z)
+				var axle=Vector3(x+dx,-.956+.039,z)
 				rod(axle-Vector3.RIGHT*.014,axle+Vector3.RIGHT*.014,.039,TAR,PAINT,12)
 				box(axle+Vector3.UP*.035,Vector3(.044,.038,.031),LIGHT,ZINC)
 		for y in [-.852,-.224]:
@@ -65,12 +63,8 @@ func pedestals(medical: bool):
 				var level=-.835+.30*i
 				for j in 3:
 					var pos=Vector3(x+.009*sin(i+j),level+.039+.077*j,-.133+.018*sin(3*j+i))
-					if medical:
-						soft(pos,Vector3(.32,.077,.474),.035,BONE if j!=1 else Color("a8cbe6"),CLOTH,Basis.IDENTITY,.026)
-						box(pos+Vector3(0,0,-.237),Vector3(.256,.005,.003),ENAMEL)
-					else:
-						box(pos,Vector3(.33,.075,.455),OCHRE if (i+j)%2 else BONE)
-						box(pos+Vector3(0,0,-.229),Vector3(.064,.076,.006),shade)
+					soft(pos,Vector3(.32,.077,.474),.035,BONE if j!=1 else Color("a8cbe6"),CLOTH,Basis.IDENTITY,.026)
+					box(pos+Vector3(0,0,-.237),Vector3(.256,.005,.003),ENAMEL)
 
 func pressure_set():
 	# Aneroid dial faces the clinician. Its shell and hose swivel remain
@@ -105,7 +99,7 @@ func pressure_set():
 
 func sorter():
 	# Folded steel sorter; tabs and loose sheets, not more floating signage.
-	var at=Vector3(.699,0,-.332)
+	var at=Vector3(.699,0,-.294)
 	soft(at+Vector3.UP*.011,Vector3(.445,.022,.277),.018,BOTTLE)
 	for i in 3:
 		var back=at+Vector3(0,.075,(i-1)*.076)
@@ -124,7 +118,7 @@ func after_hours(medical: bool):
 	for side in [-1,1]:
 		soft(Vector3(.527*side,.006,.196),Vector3(.073,.012,.214),.015,TAR)
 		box(Vector3(.545*side,.014,.14),Vector3(.041,.016,.028),LIGHT,ZINC)
-	var at=Vector3(-.715,0,-.25)
+	var at=Vector3(-.715,0,-.25 if medical else -.224)
 	if medical:
 		soft(at+Vector3.UP*.082,Vector3(.428,.164,.286),.031,ENAMEL)
 		soft(at+Vector3.UP*.143,Vector3(.43,.013,.288),.032,TAR)
@@ -161,7 +155,7 @@ func dressing_tray():
 		rod(handle+Vector3(0,.003,-.021),at+Vector3(.118-side*.007,.04,-.091),.004,LIGHT,ZINC)
 
 func seal():
-	var at=Vector3(-.637,0,.364)
+	var at=Vector3(-.637,0,.319)
 	soft(at+Vector3.UP*.014,Vector3(.198,.028,.137),.023,TAR)
 	soft(at+Vector3.UP*.027,Vector3(.176,.012,.114),.019,RUST)
 	var stamp=at+Vector3(-.192,0,.022)

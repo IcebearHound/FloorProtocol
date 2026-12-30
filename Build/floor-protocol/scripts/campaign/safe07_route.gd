@@ -3,43 +3,49 @@ extends RefCounted
 ## stops, not the positions of documents on a worktop or inside a hatch.
 const Hall=preload("res://scripts/campaign/safe07_concourse.gd")
 const APPROACH={
-	"register":Vector3(-7,0,5.25),"medical":Vector3(7,0,5.25),
-	"meal":Vector3(0,0,-3.76),"safe_meal_table":Vector3(0,0,-3.15),
-	"morning_log":Vector3(6.1,0,-.72),"alarm":Vector3(0,0,5.5)
+	"register":Vector3(-12,0,2.887),"medical":Vector3(12.295,0,-.63),
+	"meal":Vector3(19.731,0,-16.65),"safe_meal_table":Vector3(12.332,0,-13.45),
+	"morning_log":Vector3(9.07,0,-7.5),"alarm":Vector3(-1.125,0,-7.5)
 }
 
+static func stop(x: float,z: float) -> Vector3:
+	return Vector3(x,0.,z)
+
 static func build(nav):
-	var middle=Vector3(0,0,5.25)
-	var cross=Vector3(0,0,-1)
-	var queue=Vector3(-7,0,9.32)
-	nav.chain([Hall.SPAWN,queue,Vector3(-7,0,7.28),APPROACH.register])
-	nav.chain([Vector3(-9.32,0,9.32),queue,Vector3(-3.62,0,9.32)])
-	nav.chain([APPROACH.register,Vector3(-3.56,0,5.25),middle,Hall.LOBBY,APPROACH.medical])
-	nav.chain([Hall.LOBBY,Hall.LIFT+Vector3.FORWARD*.86,Hall.LIFT+Vector3.BACK*1.77])
-	nav.chain([APPROACH.alarm,middle,Vector3(0,0,3.35),Vector3(0,0,.365),cross,APPROACH.safe_meal_table,APPROACH.meal])
-	nav.chain([Vector3(6.1,0,-1),APPROACH.morning_log])
-	nav.chain([Vector3(12.19,0,5.25),Vector3(14.15,0,5.25)])
-	nav.chain([cross,Vector3(3.15,0,-1),Vector3(3.15,0,-3.52)])
-	for side in [-1,1]:
-		var wrap=Vector3(side*12.19,0,5.25)
-		var door=Vector3(side*8,0,-1)
-		nav.chain([Vector3(side*7,0,5.25),wrap,Vector3(side*12.19,0,1.905),Vector3(side*12.19,0,-1),door,Vector3(side*6.1,0,-1),Vector3(side*3.15,0,-1),cross])
-		var entry=Vector3(side*8,0,-3.15)
-		nav.chain([door,entry])
-		# Pass the fully swung leaf before turning down the bed aisle.
-		var inner=7.56 if side>0 else -6.8
-		var outer=9.8 if side>0 else -4.2
-		var join=Vector3(inner,0,-6.68)
-		for lane in [inner,outer]:
-			nav.chain([entry,Vector3(lane,0,-3.15),Vector3(lane,0,-4.7),Vector3(lane,0,-6.68),Vector3(lane,0,-8.65)])
-		var dressing=Vector3(12.18*side,0,-6.68)
-		var junction=Vector3(12.18*side,0,-5.87)
-		nav.chain([Vector3(outer,0,-6.68),join])
-		nav.chain([Vector3((outer if side>0 else inner),0,-6.68),dressing,junction,Vector3(12.18*side,0,-3.85)])
-		nav.chain([junction,Vector3(14.04*side,0,-5.87),Vector3(14.04*side,0,-3.85)])
-		nav.chain([dressing,Vector3(12.18*side,0,-8.573)])
-		for z in [-7.774,-8.832]:
-			nav.chain([dressing,Vector3(12.574*side,0,z),Vector3(14.21*side,0,z)])
+	# The south waiting area and north delivery corridor only meet through
+	# the two opposed doors. Door movements never sever the graph.
+	var cross=stop(0,4.5)
+	var through=stop(0,-7.5)
+	var meal_entry=stop(12,-7.5)
+	nav.chain([Hall.SPAWN,stop(0,6.55),cross,stop(0,1.36),stop(0,-1.42),stop(0,-4.62),through])
+	nav.chain([cross,stop(-5.91,4.5),stop(-9.17,4.5),stop(-9.17,5.62),stop(-12,5.62),APPROACH.register])
+	nav.chain([stop(-12,5.62),stop(-14.81,5.62),stop(-14.81,3.37)])
+	nav.chain([cross,stop(6.,4.5),stop(11,4.5),stop(11,2.32),stop(11,.85),stop(12.295,.377),APPROACH.medical])
+	nav.chain([stop(11,4.5),stop(16,4.5),stop(24,4.5),stop(24,2.41),stop(24,-.19),stop(19.,-.19),stop(19.,-2.25),stop(16.12,-2.25),stop(15.,-.27),APPROACH.medical])
+	nav.chain([stop(-26,-7.5),stop(-18,-7.5),stop(-10,-7.5),stop(-7.29,-7.5),stop(-4.82,-7.5),
+		APPROACH.alarm,through,Hall.LOBBY,APPROACH.morning_log,meal_entry,stop(19.,-7.5),stop(26.,-7.5)])
+	nav.chain([Hall.LOBBY,Hall.LIFT+Hall.CAR])
+	var left=stop(10.46,-10.045)
+	var right=stop(14.19,-10.045)
+	var landing=stop(12,-10.045)
+	var table=stop(12.332,-12.253)
+	nav.chain([meal_entry,landing,table,APPROACH.safe_meal_table])
+	nav.chain([left,landing,right,stop(17.978,-10.045),stop(17.978,-13.515),stop(17.978,-16.65),APPROACH.meal])
+	for entry in [left,right]:
+		nav.chain([entry,stop(entry.x,-12.253),table])
+		nav.chain([stop(entry.x,-12.253),stop(entry.x,-16.973),stop(entry.x,-19.092)])
+	nav.chain([stop(left.x,-16.973),stop(right.x,-16.973),stop(17.978,-16.973),stop(17.978,-16.65)])
+	for i in 2:
+		var center=Hall.ROOMS[i].get_center().x
+		var inner=stop(center,-12.61)
+		var join=stop(center,-17.096)
+		nav.chain([stop(center,-7.5),stop(center,-10.72),inner,stop(center,-14.69),join,stop(center,-19.28)])
+		for side in [-1,1]:
+			var reach=center+side*1.98
+			nav.chain([inner,stop(reach,-12.61),stop(reach,-13.04)])
+			nav.chain([join,stop(reach,-17.096),stop(reach,-17.684)])
+		var turn=center+(6 if not i else -6)
+		nav.chain([inner,stop((turn+center)*.5,-12.61),stop((turn+center)*.5,-12.),stop(turn,-12.),stop(turn,-16.22)])
 
 # Eye-height rays clear bench seats and tabletops which stop a body.
 # A horizontal cast also handles moving door leaves and the lift sill.
@@ -60,7 +66,13 @@ static func waypoint(nav,c,key: String,start: Vector3,goal: Vector3) -> Vector3:
 	var now=Time.get_ticks_msec()
 	var end=APPROACH.get(key,Vector3(goal.x,0.,goal.z))
 	if key.begins_with("safe_room_"):
-		end.z=-3.15 if start.z< -2. else -1.
+		# Aim at the latch on this side until someone opens the door.
+		var door=c.safe07.DOORS.find(key)
+		if door>=0:
+			var room=Hall.ROOMS[door]
+			end=stop(room.get_center().x,-10.72 if room.has_point(Vector2(start.x,start.z)) else -7.5)
+	elif key in c.safe07.BED_KEYS:
+		end=stop(goal.x,goal.z+1.63)
 	if nav.selected!=key or end!=nav.last_goal or now-nav.last_plan_at>365:
 		nav.selected=key; nav.last_goal=end; nav.last_plan_at=now
 		nav.plan(c,start,end)

@@ -15,14 +15,14 @@ func compare_stubs(safe,slot) -> bool:
 
 func safe07_walk_anchor(label: String,at: Vector3) -> bool:
 	if label=="report contradiction" and "--return-counter" in OS.get_cmdline_user_args():
-		if not await super.safe07_walk_anchor("check warming pad",Vector3(0,0,-1)): return false
-		if not await walk_line("inspect scale",c.map.to_global(Vector3(0,0,-3.76))): return false
+		if not await super.safe07_walk_anchor("check warming pad",Vector3(17.978,0,-16.65)): return false
+		if not await walk_line("inspect scale",c.map.to_global(Vector3(19.731,0,-16.65))): return false
 		var rail=c.safe07.fittings.ward.pass_rail
 		await aim(rail.ghost)
 		var warm=c.public.evidence.has("morning_bowl")
 		if not check(not c.safe07.serving_bowls[0].visible and rail.ghost.is_visible_in_tree()==warm and not rail.pilots.any(func(n):return n.visible),"the empty scale remembers only the disputed bowl"): return false
 		await capture_endpoint("after-heat" if warm else "cold-scale")
-		if not await walk_line("past the meal ticket",c.map.to_global(Vector3(0,0,-1))): return false
+		if not await walk_line("past the meal ticket",c.map.to_global(Vector3(17.978,0,-16.65))): return false
 	return await super.safe07_walk_anchor(label,at)
 
 func knock_path() -> bool:
@@ -33,7 +33,8 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	if distant:
 		var intake=c.safe07; var latch=intake.room_for(int(intake.live_row(p.peer_id).bed))
 		# The regular morning checkpoint is saved *after* walking 60 cm from the bed.
-		if not await super.walk_line("return to bedside",c.map.to_global(Vector3(-6.8,0,-4.63)),false,.08): return false
+		var x=c.map.to_local(c.targets[latch].global_position).x
+		if not await super.walk_line("return to bedside",c.map.to_global(Vector3(x,0,-11.543)),false,.02): return false
 		await aim(c.targets[latch])
 		if not check(c.aim()==latch and intake.hint(latch).contains("敲门") and not c.Reach.accessible(p,c.targets[latch],2.),"both wake options are available before approaching the slot"): return false
 		key(KEY_Q); key(KEY_Q,false); await step(24)
@@ -84,14 +85,14 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	while c.public.total_time<answer+taps.back()-taps.front()+.1: await step()
 	if not check(slot.lit==[3,3] and not slot.paper.visible and not safe.service_view.ticket.visible and not c.public.evidence.has("morning_echo"),"matched answer does not give the ticket early"): return false
 	var room_lamps=safe.fittings.ward
-	if not check(room_lamps.diffusers.size()==6 and room_lamps.ward_light.size()==2 and room_lamps.resting.size()==2,"each dormitory has a joined lamp and the hall keeps its six diffusers"): return false
+	if not check(room_lamps.bulbs.size()==c.map.get_node("P/Circuit").get_child_count() and room_lamps.resting.size()==2,"room lights run on separate branches of the installed circuit"): return false
 	if not check(room_lamps.dimmed.is_empty(),"the player's taps do not trigger the extra beat"): return false
 	await capture_endpoint("answered")
 	await step(78)
 	if not check(slot.lit==[3,4] and slot.paper.is_visible_in_tree() and c.public.evidence.has("morning_echo") and not c.public.evidence.has("morning_list"),"fourth beat prints a duplicate without resolving breakfast"): return false
 	if not compare_stubs(safe,slot): return false
 	var socket=room_lamps.resting[door]
-	if not check(room_lamps.dimmed.get(door,0.)>.1 and not room_lamps.dimmed.has(other) and socket[0].light_energy<socket[2],"the extra beat drains only this room"): return false
+	if not check(not socket.is_empty() and room_lamps.dimmed.get(door,0.)>.1 and not room_lamps.dimmed.has(other) and socket.all(func(part):return part[0].light_energy<part[1]),"the extra beat drains every lamp in just this room"): return false
 	await capture_endpoint("carbon")
 	physics_frame.disconnect(monitor_knocks)
 	print("AUDIBLE ",heard.values())
@@ -122,7 +123,7 @@ func morning_door_swing(door: String):
 			if ward.complete.has(door): break
 			await step()
 		var lamp=ward.resting[door]
-		check(ward.complete.has(door) and is_equal_approx(lamp[0].light_energy,lamp[2]) and lamp[1].albedo_color.is_equal_approx(lamp[3]),"press and diffuser both recover once")
+		check(ward.complete.has(door) and lamp.all(func(part):return is_equal_approx(part[0].light_energy,part[1]) and part[0].light_color.is_equal_approx(part[2])),"light temperature and intensity both recover once")
 	else:
 		check(not c.safe07.fittings.ward.dimmed.has(door),"direct exit does not forge a fourth beat")
 	await capture_endpoint("visitor")

@@ -208,7 +208,7 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 		opposite.hide()
 		var bowl=c.safe07.serving_bowls[0]
 		sticks.visible=marked and bowl.visible
-		if sticks.visible: on_counter(c.map,0.)
+		if sticks.visible: on_counter(c.safe07.hot,0.)
 		return
 	var eating=task.get("action","")=="eat"
 	var other_guest=c.public.safe07.activities.values().any(func(a): return a.action=="eat") and not eating
@@ -238,9 +238,9 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 
 # The close-up sets the pair down behind the scale before the bowl
 # leaves it. A hand taking just the ticket never touches the pair.
-func on_counter(map: Node3D,k: float):
+func on_counter(rail: Node3D,k: float):
 	var across=HotPlate.EXTRA+Vector3(-.169,RIM_LIFT,.014)
 	var rest=Vector3(across.x,HotPlate.TOP+.00355,-5.026)
 	var at=across.lerp(rest,k)+Vector3.UP*(.071*sin(k*PI))
 	var pose=Basis(Vector3.UP,PI*.5+.085)*Basis(Vector3.RIGHT,-lerpf(RIM_SLOPE,FLAT_SLOPE,k))
-	sticks.global_transform=map.global_transform*Transform3D(pose,at)
+	sticks.global_transform=rail.global_transform*Transform3D(pose,at)

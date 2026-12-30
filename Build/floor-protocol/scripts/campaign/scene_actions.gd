@@ -497,8 +497,8 @@ func begin(key: String):
 		return
 	bind_actor()
 	if key=="meal" and c.public.stage=="morning" and c.safe07.enabled():
-		camera.global_position=c.map.to_global(Vector3(-.08,1.78,-3.17))
-		camera.fov=50; camera.look_at(c.map.to_global(Vector3(0,1.216,-5.22)))
+		camera.global_position=c.safe07.hot.to_global(Vector3(-.08,1.78,-3.17))
+		camera.fov=50; camera.look_at(c.safe07.hot.to_global(Vector3(0,1.216,-5.22)))
 		evidence_focus.enter(c,key)
 
 func bind_actor():

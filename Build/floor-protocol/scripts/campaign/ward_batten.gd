@@ -2,7 +2,7 @@ extends "res://scripts/campaign/casting_surface.gd"
 ## Fixed parts only. The shift owns the diffuser and spill. Fit all four
 ## using the same die, then let the builder go with the other build locals.
 const BONE=Color("fff5db")
-const SAGE=Color("48746d")
+const SAGE=Color("4c6083")
 const DARK=Color("273534")
 const SLOT=Color("121c1e")
 const ALLOY=Color("c5d3ca")
@@ -108,8 +108,8 @@ func services():
 	rod(socket,socket+Vector3.BACK*.012,.036,SLOT,PAINT,16)
 	turn(socket,[Vector2(.042,.001),Vector2(.042,.009),Vector2(.035,.019),
 			Vector2(.022,.019),Vector2(.022,.008)],ALLOY,ZINC,16,FACE)
-	box(Vector3(.341,0,-.13),Vector3(.255,.115,.007),Color("789786"))
-	box(Vector3(.341,-.031,-.126),Vector3(.19,.008,.002),Color("506f65"))
+	box(Vector3(.341,0,-.13),Vector3(.255,.115,.007),Color("8b99b6"))
+	box(Vector3(.341,-.031,-.126),Vector3(.19,.008,.002),Color("485878"))
 	for s in [-1,1]:
 		var bracket=Vector3(.341+.118*s,-.006,-.117)
 		box(bracket,Vector3(.015,.094,.036),BONE,IRON)

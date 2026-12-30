@@ -128,6 +128,7 @@ FINISH = {
     'AtrRatings': ('atrium_ratings03', 0.41, 0.382, 0.055, 0.028, 0),
     'AtrCanteen': ('atrium_canteen03', 0.54, 0.064, 0.037, 0.067, 0),
     'AtrBlanket': ('atrium_blanket03', 0.93, 0, 0, 0.248, 0),
+    'AtrCheckup': ('atrium_receiving03', .51, .047, .065, .075, 0),
     'AtrDesk': ('atrium_desk03', .343, .142, .338, .043, 0),
     'AtrStaff': ('atrium_staff03', .343, .142, .338, .043, 0),
     'AtrClinic': ('atrium_clinic03', .343, .142, .338, .043, 0),
