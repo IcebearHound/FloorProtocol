@@ -4,8 +4,20 @@ extends "res://dev/qa_forecourt.gd"
 var offered=false
 var retired=false
 var checked_prices=false
+var directions=""
+var saw_counter=false
+
+func directions_retired() -> bool:
+	var row=c.field_calm.lanes.feedback
+	return not directions.is_empty() and c.notice.text!=directions and (not row.is_visible_in_tree() or row.signature!=directions)
+
+func watch_counter():
+	if saw_counter or c.aim_key!="five_fuel_counter" or "[ E ] 核对社区预约" not in c.prompt.text: return
+	saw_counter=true
+	check(directions_retired(),"first actionable counter frame retires only the left-window directions")
 
 func aim(target: Node3D):
+	var watch_open=false
 	if not checked_prices and current_endpoint()=="D2-03" and target==c.targets.five_fuel_counter and not c.public.five_day.done.has("register") and c.Reach.accessible(p,target):
 		checked_prices=true
 		var rail=c.five_day.fuel.drawer
@@ -21,12 +33,27 @@ func aim(target: Node3D):
 			if check(c.aim()=="fuel_spares_board","right-hand card is readable from the real approach"):
 				key(KEY_E); key(KEY_E,false); await step(3)
 				check("维修材料" in c.notice.text and "外场" in c.notice.text,"published prices and original till")
+				var prices=c.notice.text
 				await capture_endpoint("fuel-inquiry")
+				await super.aim(target)
+				check(c.aim()=="five_fuel_counter" and c.notice.text==prices,"turning to the clerk keeps the E price quote")
+				await super.aim(c.targets.fuel_spares_board)
+				check(c.aim()=="fuel_spares_board","Q still addresses the right-hand card")
 				key(KEY_Q); key(KEY_Q,false); await step(3)
 				check("左边" in c.notice.text and c.public.funds==funds and not c.public.five_day.done.has("register"),"wrong window points left without registering")
+				directions=c.notice.text
+				await capture_endpoint("fuel-directions")
+				watch_open=DisplayServer.get_name()!="headless"
+				if watch_open:
+					var row=c.field_calm.lanes.feedback
+					check(row.is_visible_in_tree() and row.signature==directions,"Q directions are legible before turning")
+					RenderingServer.frame_post_draw.connect(watch_counter)
 	await super.aim(target)
 	if checked_prices and target==c.targets.get("five_fuel_counter") and not c.public.five_day.done.has("register"):
 		await capture_endpoint("fuel-open")
+	if watch_open:
+		RenderingServer.frame_post_draw.disconnect(watch_counter)
+		check(saw_counter,"observed the real registration offer before pressing E")
 
 func no_proxies() -> bool:
 	for prop in c.five_day.physical_sources.values():
@@ -47,6 +74,8 @@ func fuel_follow_public_map() -> bool:
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not await super.physical(task_id,move_to_station): return false
+	if task_id=="register":
+		return check(c.public.five_day.done.has("register") and directions_retired(),"no stale directions under the clerk's confirmation")
 	if task_id!="power": return true
 	var rail=c.five_day.fuel.drawer
 	var home=Vector3(0,rail.STOW,rail.HOME)

@@ -49,6 +49,8 @@ func panel(key: String):
 
 func update():
 	var c=chapter
+	# A restored or teammate-completed job can change without a local ray.
+	c.actions.refresh_fuel_directions()
 	if c.map_kind!="home" or not is_instance_valid(c.map): return
 	var v=c.public; var t=v.get("home_tasks",{})
 	if map_id!=c.map.get_instance_id():
