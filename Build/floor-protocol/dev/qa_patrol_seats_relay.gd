@@ -112,11 +112,13 @@ func play_scene():
 	else:
 		await take(KEY_C)
 		if "--photos" in OS.get_cmdline_user_args(): await shot("handlebars")
-		key(KEY_ALT); await step(6); await process_frame; await process_frame
+		# Never read the physics tick's temporary chase pose before the
+		# rider has composed this frame. Idle timers also work headless.
+		key(KEY_ALT); await step(6); await process_frame; await create_timer(0.).timeout
 		var eye=v.frame.affine_inverse()*p.camera.global_position
 		check(camera_mode.rear and eye.z>.8 and eye.z<1.1,"two-up rear view clears passenger inside bike envelope")
 		if "--photos" in OS.get_cmdline_user_args(): await shot("two-up-rear")
-		key(KEY_ALT,false); await step(6); await process_frame; await process_frame
+		key(KEY_ALT,false); await step(6); await process_frame; await create_timer(0.).timeout
 	var skin=p.get_node_or_null("RidingSkin")
 	if not check(camera_mode.active and is_instance_valid(skin) and skin.is_visible_in_tree(),"independent local rider skin at "+side): return
 	if not await joined("both-eyes"): return

@@ -120,16 +120,23 @@ func prepare_glass(model: Node3D):
 			finishes[stock]=inside
 		panes.append({"pane":pane,"inside":finishes[stock],"prior":null})
 
-# Use the chapter's own key chips. They switch to pad glyphs on takeover
-# and avoid the dashboard, route and held tasks without a second HUD.
-func hint(chapter,rec: Dictionary,first: bool):
-	offered=true
-	if chapter.game.ride_first_person:
-		chapter.message("[ C ] 跟车视角    [ G ] 回正    [ 按住 Alt ] 回望",2.8,HINT)
-	elif not first and rec.eye:
-		chapter.message("离开障碍后恢复跟车",1.8,HINT)
+# The split dashboard owns C/G. Only teach the extra hold once, with the
+# chapter's own key chip, and get out of the way when it is used.
+func hint(c,rec: Dictionary) -> bool:
+	if c.notice_time>0. or not c.notice.visible or not c.actions.talking.is_empty(): return false
+	if not c.game.ride_first_person:
+		if not rec.eye: return false
+		c.message("离开障碍后恢复跟车",1.8,HINT)
 	else:
-		chapter.message("[ C ] 切换第一人称",2.8 if first else 1.6,HINT)
+		if offered or not rec.boarded: return false
+		offered=true
+		if rec.v.car and rec.seat!=0 and rec.v.seats[0]!=0: return false
+		c.message("[ 按住 Alt ] 回望",2.,HINT)
+	return true
+
+func clear_hint(c):
+	if is_instance_valid(c) and c.notice_kind==HINT and is_instance_valid(c.notice):
+		c.notice.text=""; c.notice_kind=""; c.notice_time=0.
 
 func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	if not event is InputEventKey: return false
@@ -144,11 +151,10 @@ func input(p,rec: Dictionary,event: InputEvent) -> bool:
 	gaze=Vector2(opening_yaw,0.); glance=Vector2.ZERO; idle=0.; returning=false
 	rearm=Input.is_action_pressed(REAR)
 	var chapter=p.game.campaign
+	clear_hint(chapter)
 	if p.game.save_settings()!=OK:
 		chapter.message("视角已切换，偏好未能保存。",2.2)
-	elif (chapter.notice_time<=0. or chapter.notice_kind==HINT) and chapter.actions.talking.is_empty():
-		hint(chapter,rec,false)
-	else:
+	elif not hint(chapter,rec):
 		p.game.sound.ui("tab")
 	return true
 
@@ -170,9 +176,13 @@ func advance(p,rec: Dictionary,dt: float):
 	var interrupted=p.game.ui_block or chapter.modal_key=="handbook" or not p.game.pointer.gameplay() or not chapter.actions.talking.is_empty()
 	var held=Input.is_action_pressed(REAR)
 	if interrupted or not held: rearm=held
+	if held and not rearm and not rear:
+		offered=true
+		clear_hint(chapter)
 	rear=held and not rearm
 	if not rear: glance=Vector2.ZERO
 	if interrupted or rear: return
+	if not offered and rec.time>=.6 and chapter.modal_key.is_empty(): hint(chapter,rec)
 	idle+=dt
 	# A parked driver or a passenger can keep looking at a landmark.
 	# A moving driver eases back only after they stop moving the mouse.
@@ -238,10 +248,6 @@ func engage(p,v):
 
 func present(p,rec: Dictionary,fraction: float,pose: Transform3D):
 	drawn=pose
-	if not offered and rec.boarded and rec.time>=.6:
-		var c=p.game.campaign
-		if c.notice_time<=0. and c.notice.visible and c.modal_key.is_empty() and not p.game.ui_block and p.game.pointer.gameplay():
-			hint(c,rec,true)
 	if rec.v.car and rec.seat!=fitted_seat:
 		# A parked passenger can move to the wheel without dismounting.
 		# The authority keeps the same record but changes its seat and hip.
@@ -335,7 +341,5 @@ func release(p):
 
 func close(p,_rec: Dictionary):
 	if active: release(p)
-	var c=p.game.campaign
-	if c.notice_kind==HINT and is_instance_valid(c.notice):
-		c.notice.text=""; c.notice_kind=""; c.notice_time=0.
+	clear_hint(p.game.campaign)
 	p.shoulder.reset(); p.study.reset()

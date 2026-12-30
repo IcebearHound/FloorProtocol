@@ -8,14 +8,14 @@ var eye_skin
 var walk_near=0.
 var walk_mask=0
 var seen=0
-signal lens_frame
 
 func after_lens():
-	# Sample after Player._process, not between a physics chase solve
-	# and the interpolated eye lens. Also works without a display server.
+	# SceneTree flushes deferred calls between process_frame and _process.
+	# At that point the physics boom still owns the camera. Inspect the
+	# actual exposure, or the end of the idle pass on a headless server.
 	await process_frame
-	emit_signal.call_deferred("lens_frame")
-	await lens_frame
+	if DisplayServer.get_name()=="headless": await create_timer(0.).timeout
+	else: await RenderingServer.frame_post_draw
 
 func press_view(code: int):
 	key(code); key(code,false)
@@ -44,6 +44,10 @@ func skin_visible() -> bool:
 func normal_near() -> bool:
 	return is_equal_approx(p.camera.near,walk_near) and (not is_instance_valid(eye_skin) or not eye_skin.visible)
 
+func instruments(rec: Dictionary,inside: bool,rear=false) -> bool:
+	var dash=rides.gauge
+	return dash.is_visible_in_tree() and dash.vehicle==rec.v and dash.place==rec.seat and dash.inside==inside and dash.rear==rear
+
 func board_view():
 	var v=rides.vehicles.board
 	c.five_day.set_door("garage_front",true); c.sync_state(); await step(90)
@@ -56,7 +60,12 @@ func board_view():
 	var view=rec.cabin
 	check(not view.active and not game.ride_first_person and normal_near(),"new profile keeps the chase lens")
 	await press_view(KEY_C)
-	if not check(view.active and skin_visible() and (p.camera.cull_mask&6)==2,"C shows the original rig without the head or walking props"): return
+	var switched=check(view.active and game.ride_first_person,"C activates the mounted eye")
+	var fitted=check(skin_visible(),"original live rig without walking props")
+	var layers=check((p.camera.cull_mask&6)==2,"eye shows sleeves and boots, not head; mask="+str(p.camera.cull_mask))
+	if not (switched and fitted and layers):
+		if shots: root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-eye-board-failed.png"))
+		return
 	check(is_equal_approx(p.camera.fov,game.walking_fov) and p.camera.near<walk_near,"eye FOV and cockpit near plane")
 	var prefs=ConfigFile.new()
 	check(prefs.load(game.qa_settings_path)==OK and prefs.get_value("control","ride_first_person",false),"seat preference persisted outside chapter save")
@@ -75,6 +84,8 @@ func board_view():
 	var prior=view.gaze
 	Input.action_press(Rear); await step(4); await after_lens()
 	check(view.rear and p.camera.global_basis.z.dot(v.frame.basis.z)<-.9 and not eye_skin.visible,"hold rear without a 180 degree spin")
+	await step(2)
+	check(instruments(rec,true,true) and c.notice_kind!=view.HINT,"board rear label replaces the one-time hold hint")
 	rides.Rider.look(p,rec,Vector2(-150,33))
 	Input.action_release(Rear); await step(4); await after_lens()
 	check(not view.rear and view.gaze==prior and skin_visible(),"release restores the exact prior gaze")
@@ -93,6 +104,7 @@ func board_view():
 	await settle_trail()
 	var trail=c.handbook.markers.trail
 	check(trail.mode==trail.Mode.HELMET and not rec.eye,"explicit eye projection does not require a wall")
+	check(instruments(rec,true),"board uses the split cockpit instruments")
 	await capture_view("eye-board")
 	rides.Rider.look(p,rec,Vector2(335,0))
 	Input.action_press("forward"); await step(168)
@@ -103,7 +115,7 @@ func board_view():
 	await press_view(KEY_TAB)
 	if not await ready_phone(): return
 	await step(40)
-	check(not view.rear and absf(v.motion.speed)<.01,"phone interrupts rear check and brakes without unseating")
+	check(not view.rear and not rides.gauge.visible and absf(v.motion.speed)<.01,"phone hides instruments, interrupts rear check and brakes without unseating")
 	var phone=c.handbook.phone
 	phone.open("camera"); await step(10)
 	if not check(phone.camera_app.live and c.modal_key=="handbook","mounted phone lens is live"): return
@@ -137,18 +149,38 @@ func sight_clear(model: Node3D,eye: Vector3,forward: Vector3) -> bool:
 				return false
 	return true
 
-func driver_lenses(v):
+# In the staged shots the physics loop is paused. Sample the cockpit
+# after the new eye has rendered, just as the next live tick would.
+func staged_frame(rec: Dictionary):
+	await after_lens()
+	rides.gauge.present(rec)
+	await after_lens()
+
+func driver_lenses(rec: Dictionary):
+	var v=rec.v
 	var fov=game.walking_fov
 	for angle in [game.VIEW_MIN,game.VIEW_MAX]:
 		game.walking_fov=angle; await after_lens()
 		check(is_equal_approx(p.camera.fov,angle) and sight_clear(v.model,p.camera.global_position,-p.camera.global_basis.z),v.code+" clear driving line at "+str(angle))
 	game.walking_fov=fov
-	Input.action_press(Rear); await after_lens()
+	Input.action_press(Rear)
+	rides.Rider.place(p,rec,.016); await staged_frame(rec)
 	var at=v.frame.affine_inverse()*p.camera.global_position
 	check(p.camera.global_basis.z.dot(v.frame.basis.z)<-.9 and at.z<v.spec.hull.y+v.spec.size.z*.5-.1 and is_instance_valid(eye_skin) and not eye_skin.visible,v.code+" rear check inside the swept vehicle")
+	check(instruments(rec,true,true) and not rec.glance,v.code+" first-person rear label without spinning the chase boom")
 	await capture_view("eye-rear-"+v.code)
-	Input.action_release(Rear); await after_lens()
-	check(skin_visible() and is_equal_approx(p.camera.fov,fov),v.code+" return from rear to grips")
+	if v.code=="elva":
+		# Alt belongs to the mode where it started. Switching either way
+		# while it is still held must not start another half turn.
+		key(KEY_C); key(KEY_C,false)
+		rides.Rider.place(p,rec,.016); await staged_frame(rec)
+		check(instruments(rec,false) and not rec.glance and normal_near(),"held rear does not bleed into chase")
+		key(KEY_C); key(KEY_C,false)
+		rides.Rider.place(p,rec,.016); await staged_frame(rec)
+		check(instruments(rec,true) and not rec.cabin.rear and skin_visible(),"switch back to forward before releasing Alt")
+	Input.action_release(Rear)
+	rides.Rider.place(p,rec,.016); await staged_frame(rec)
+	check(instruments(rec,true) and skin_visible() and is_equal_approx(p.camera.fov,fov),v.code+" return from rear to grips")
 
 func seat_sample(v,seat: int):
 	var label=v.code+"-"+str(seat)
@@ -166,10 +198,9 @@ func seat_sample(v,seat: int):
 	if v.car: v.door_tick(v.clearance_for(seat)+.1)
 	v.display(false)
 	rides.Rider.place(p,rec,1.6)
-	await after_lens()
-	rides.gauge.present(rec)
-	await after_lens()
+	await staged_frame(rec)
 	check(rec.boarded and view.active and skin_visible(),label+" remembered across vehicles; one local body")
+	check(instruments(rec,true),label+" split cockpit and correct place")
 	var eye=p.camera.global_position
 	var forward=-p.camera.global_basis.z
 	var local=view.drawn.affine_inverse()*eye
@@ -185,15 +216,17 @@ func seat_sample(v,seat: int):
 		check(local.y>1.4 and (local.z<.2 if seat==0 else local.z>.54 and absf(local.x)>.16),label+" pilot or over-shoulder pillion")
 	await capture_view("eye-"+label)
 	if seat==0:
-		if v.code in ["elva","spagattishu","frackwarden"]: await driver_lenses(v)
+		if v.code in ["elva","spagattishu","frackwarden"]: await driver_lenses(rec)
 		rides.Rider.look(p,rec,Vector2(0,280 if not game.invert_y else -280))
 		await capture_view("eye-controls-"+label)
 	if v.code=="elva" and seat==1:
-		key(KEY_F); key(KEY_F,false); await after_lens()
-		check(rec.seat==0 and not view.active and normal_near(),"handing over the wheel releases passenger lens")
-		v.door_tick(1.6); rides.Rider.place(p,rec,1.6); await after_lens()
+		check(rides.local_manager(v.key),"passenger eligible for the driving prompt")
+		key(KEY_F); key(KEY_F,false); await staged_frame(rec)
+		check(rec.seat==0 and not view.active and normal_near() and instruments(rec,false),"handing over the wheel releases passenger lens")
+		v.door_tick(1.6); rides.Rider.place(p,rec,1.6); await staged_frame(rec)
 		var driver=view.drawn.affine_inverse()*p.camera.global_position
-		check(view.active and driver.x<0.,"same record refitted to driver's side")
+		check(view.active and driver.x<0. and instruments(rec,true),"eye and instruments follow the same record to the driver's side")
+		await capture_view("eye-take-wheel")
 	if v.car:
 		v.passages[rec.seat].out=true
 		rides.Rider.place(p,rec,.016); await after_lens()
@@ -226,6 +259,7 @@ func parked_fleet():
 		expected+=number
 		var key_name=Desk.next_key(c.model.data.watch_round,model)
 		c.model.data.watch_round[key_name]=Desk.registered(key_name,Desk.parking(stage.origin-c.ORIGIN,0.))
+		c.sync_state()
 		var v=rides.create(key_name,stage)
 		for seat in number:
 			await seat_sample(v,seat)
