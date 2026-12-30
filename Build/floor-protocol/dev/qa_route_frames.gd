@@ -39,6 +39,7 @@ func run():
 	if scoped:
 		physics_frame.disconnect(fixed_start)
 		write_costs(folder.path_join("scopes.tsv"))
+		if passage_log: passage_log.close()
 	if timing:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),false)
 		timing.close()
@@ -153,7 +154,34 @@ func tally(row: Dictionary,label: String,ms: float):
 	sample[1]+=ms
 	sample[2]=maxf(sample[2],ms)
 
+# The borrowed street has a second viewport. Keep its previous draw and
+# current cover/return state keyed by frame, without changing frames.tsv.
+var passage_log: FileAccess
+var passage_live=false
+
+func sample_passage(now: int,tag: String):
+	var mine=c.five_day.air.lost.mine if is_instance_valid(c) and c.active and is_instance_valid(p) and p.lost else null
+	if not mine and not passage_live: return
+	passage_live=mine!=null
+	if not passage_log:
+		var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+		passage_log=FileAccess.open(folder.path_join("passage.tsv"),FileAccess.WRITE)
+		if not passage_log:
+			push_error("Could not save passage timing")
+			return
+		passage_log.store_line("frame\tus\tphase\tkind\tout_s\tstreet_off\tvisible_draws\tshadow_draws\tfixed_us\tsetup_ms")
+	var room=mine.stage.room if mine and is_instance_valid(mine.stage) else null
+	var calls=Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME
+	var setup=0.
+	for span in CostLog.samples:
+		if span.scope.begins_with("lost/"): setup+=span.ms
+	passage_log.store_line("%d\t%d\t%s\t%d\t%.4f\t%d\t%d\t%d\t%d\t%.3f"%[
+		Engine.get_frames_drawn(),now,tag,mine.row.kind if mine else -1,mine.row.out if mine else -1.,
+		int(root.disable_3d),room.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,calls) if room else 0,
+		room.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,calls) if room else 0,now-first_fixed if first_fixed else 0,setup])
+
 func sample_costs(now: int,tag: String,mode: String):
+	sample_passage(now,tag)
 	var fixed=Engine.get_physics_frames()
 	if cost_group!="" and mode!="capture" and mode!="startup" and earlier>last_read:
 		if not cost_totals.has(cost_group): cost_totals[cost_group]={}
