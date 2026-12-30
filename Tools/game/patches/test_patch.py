@@ -17,7 +17,7 @@ def field(data):
     return struct.pack("<I", len(data)) + data
 
 
-def fixture(folder):
+def fixture(folder, extra=None):
     folder.mkdir()
     for name in ("FloorProtocol.exe", "FloorSakura.exe", "ASSET_CREDITS.md", "a.dll", "save.dat",
                  "licenses/中文/license.txt"):
@@ -31,6 +31,7 @@ def fixture(folder):
     entries = {"project.binary": settings, "data/story.json": b"{}",
                "scripts/a.gd.remap": b'[remap]\n\npath="res://scripts/a.gdc"\n',
                "scripts/a.gdc": b"old", "assets/keep": b"keep"}
+    entries.update(extra or {})
     body = bytearray(112)
     index = struct.pack("<I", len(entries))
     for name, data in entries.items():

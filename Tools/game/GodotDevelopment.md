@@ -258,6 +258,22 @@ $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 }
 ```
 
+## 修改剧情、物品或运行时脚本后增量导出
+
+在同一工作目录使用同一套 FP14 引擎。**首次**允许完整准备时加 `-Incremental` 建立本地基线；**后续**用 `-IncrementalOnly`，不能安全复用时只报告原因并停止，不会悄悄重烘焙。每次指定不同的新目录。
+
+```powershell
+./Tools/game/Build-Game.ps1 -ReleaseBundle -Incremental -OutputExecutable ../Base/FloorProtocol.exe
+# 在同一份源码修改事件、价格或任务逻辑后
+./Tools/game/Build-Game.ps1 -ReleaseBundle -IncrementalOnly -OutputExecutable ../Trial01/FloorProtocol.exe
+```
+
+- 每次自动与最近一次带开关的完整构建比较；保留原目录与工程内 `qa/offline-preparation/incremental-v1.json`。不把上次增量输出当下一次基线。旧包、截断的导出和其他检出不能补登记为基线。两种开关都不传时沿用原完整流程。
+- 仅支持现有的 `data/five_day_events.json`、`data/five_day_broadcast.json` 和部分运行时脚本（包括 `item_catalog.gd`、`campaign_inventory.gd`、`five_day_rules.gd`，范围见 [LIVE](patches/incremental.py)）。JSON 不调用引擎；脚本先在原工程做 `--check-only`，再用隔离的脚本工程只导出变更的压缩 GDScript。原资源映射不变。
+- 命中跳过整库导入、世界/热成像/分页生成、着色器重烘焙和整包 Godot 导出。仍须顺序复制原 PCK 的数据区、写变动和新索引，预留完整游戏空间。输出是普通独立目录，不需要玩家打补丁。沿用页面、着色器、Windows 版本检查、声明文件和联机桥构建。
+- 新增、删除文件，改版本、引擎、模板、静态资产、资源引用或白名单外逻辑时，用 `-Incremental` 允许重新全量构建。脚本错误和验证错误直接失败。保留已验证的素材与文件时间，不要在导出中同时改工程；大型资产按文件元数据识别变更。不要用此模式复用手工替换过内容并保留原时间的底包或素材。
+- 离线用例：`py -B Tools/game/patches/test_incremental.py -v`（模拟引擎和 PCK）。统一验收时分别修改事件和物品，检查日志仅含对应文件、脚本为 .gdc，独立运行核对两处改动，再验证静态资源变化触发严格模式拒绝。新候选照常实测，不能继承旧包验收记录。
+
 ## 正式发布的合并验收入口
 
 在本机完成导入后，关闭游戏和编辑器，从仓库根目录运行：

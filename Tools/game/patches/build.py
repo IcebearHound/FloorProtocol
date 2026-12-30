@@ -9,7 +9,8 @@ import struct
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-identity = runpy.run_path(str(HERE.parent / "Verify-GamePackage.py"))["packed_identity"]
+verify = runpy.run_path(str(HERE.parent / "Verify-GamePackage.py"))
+identity = verify["packed_identity"]
 ENTRY = struct.Struct("<QQ16sI")
 LIMIT = 16 << 20
 
@@ -53,7 +54,7 @@ def replacement(root, name, entries, read):
     if name.endswith(".json"):
         json.loads(text, parse_constant=invalid_constant)
     else:
-        for path in re.findall(r'(?:preload|load)\(\s*["\']res://([^"\']+)', text):
+        for path in re.findall(r'(?:preload|load)\(\s*["\']res://([^"\']+)["\']\s*\)', text):
             if not any(path + ext in entries for ext in ("", ".remap", ".import")):
                 raise ValueError(f"Missing dependency: {path}")
     if name in entries and name + ".remap" not in entries:
@@ -65,7 +66,8 @@ def replacement(root, name, entries, read):
     raise ValueError(f"Missing or incompatible base resource: {name}")
 
 
-def make_tail(pack, project, names):
+def make_tail(pack, project, names, *, tokens=None):
+    """Use compiled replacements for incremental exports; ZIP fixes use source."""
     with pack.open("rb") as stream:
         base, cut, entries = read_index(stream)
 
@@ -82,9 +84,20 @@ def make_tail(pack, project, names):
         changes = {}
         for name in sorted(set(names)):
             change = replacement(project.resolve(), name, entries, read)
+            if tokens is not None and name.endswith(".gd"):
+                compiled = name + "c"
+                if not change or change[0] != [name + ".remap", compiled]:
+                    raise ValueError(f"Expected compiled base script: {name}")
+                original, new = read(compiled), tokens[name]
+                if (len(new) < 16 or new[:4] != b"GDSC" or new[:8] != original[:8]
+                        or new[8:12] == bytes(4)):
+                    raise ValueError(f"Wrong script format: {compiled}")
+                if new != original:
+                    changes[compiled] = ([compiled], new)
+                continue
             if change:
                 changes[name] = change
-    if not changes:
+    if not changes and tokens is None:
         raise ValueError("No changed resources")
     tail = bytearray()
     for name, (obsolete, data) in changes.items():
