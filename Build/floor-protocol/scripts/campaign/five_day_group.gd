@@ -65,6 +65,8 @@ func initialize(event: String):
 	street_stalls.clear(); street_detours.clear()
 	if event!="D4-01": return
 	var f=c.model.data.five_day
+	# The previous night's trip to the bin is not an invitation.
+	if c.model.flag("home_door_open"): w.set_door("home_door",false)
 	f.world["group_visit"]={"age":0.0,"frames":[],"next_frame":0.0,"slit":false,"slit_progress":0.0,"departure":false}
 	for i in 3:
 		w.spawn_actor("group_"+str(i),[2,0,1][i],Space.point(c,"A02",Vector3(-22+i*.7,.2,-13+i*.3)),"arriving")

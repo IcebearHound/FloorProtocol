@@ -47,6 +47,29 @@ func initialize(event: String):
 func state() -> Dictionary: return c.model.data.five_day.world.get("siege",{})
 func owns(key: String) -> bool: return key.begins_with("siege_")
 
+# An opened entrance can be heard from the first ranks, even though the
+# resident behind it is still inside the house bounds. Sample the approach
+# once on a successful handle action, not once per actor per physics tick.
+func responders(door: String) -> Array:
+	if door not in w.refuge.DOORS.values() or not state().get("deployed",false): return []
+	var world=c.model.data.five_day.world
+	if world.get("well_aid",{}).get("alarm_on",false): return []
+	var side=w.refuge.DOORS.find_key(door)
+	var outside: Vector3=w.refuge.OUTSIDE[side]
+	var eye=c.ORIGIN+Vector3.UP*1.25
+	var distances={}
+	for key in world.actors:
+		if not owns(key) or (w.refuge.active() and key in w.refuge.ACTORS): continue
+		var row=world.actors[key]
+		if row.phase!="siege_wait" or row.chasing or row.has("door_hunt") or row.has("hunt_post"): continue
+		var at=Vector3(row.position[0],row.position[1],row.position[2])
+		var gap=at-outside
+		if gap.z< -1. or absf(gap.x)>3.5 or absf(gap.y)>1. or gap.length_squared()>8.*8.: continue
+		if c.game.clear_line(eye+at,eye+outside): distances[key]=gap.length_squared()
+	var keys=distances.keys()
+	keys.sort_custom(func(a,b): return distances[a]<distances[b])
+	return keys.slice(0,3)
+
 func supported(at: Vector3) -> bool:
 	var space=c.map.get_world_3d().direct_space_state
 	var shape=CapsuleShape3D.new(); shape.radius=.29; shape.height=1.74
@@ -78,8 +101,8 @@ func deploy():
 	s.deployed=true; w.commit()
 
 func move(body,state: Dictionary,delta: float):
-	# The crowd stays outside in the morning. Exposed people can still attract
-	# nearby individuals; walls and closed boards remain real protection.
+	# Unassigned neighbours still react to exposed people on the street.
+	# Door responders already took the host's normal pursuit path.
 	var target=null
 	for p in c.game.players.values():
 		if p.downed or p.hidden or p.traversing: continue

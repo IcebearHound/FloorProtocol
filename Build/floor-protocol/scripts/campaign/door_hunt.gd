@@ -6,6 +6,7 @@ const RECOVERY=1.55
 const BEDROOM_SIGHT=4.0
 const STORY={"D1-03":"isolate","D2-01":"escape","D4-01":"escape"}
 const Pursuit=preload("res://scripts/campaign/five_day_pursuit.gd")
+enum Start { ADMISSION, RESTORE, ALERT }
 
 static func valid_track(track: Variant) -> bool:
 	if not track is Dictionary or track.get("mode") not in ["","corner","cabinet"] or not track.get("token") is String: return false
@@ -80,7 +81,7 @@ static func reset_cover(c,id: int):
 		for track in tracks(hunt):
 			if int(track.target)==id: track.mode=""; track.seconds=0.
 
-static func victim(w,door: String,assigned: Array=[]):
+static func victim(w,door: String,assigned: Array=[],nearby: bool=false):
 	var c=w.c; var target=c.targets.get(door)
 	if not is_instance_valid(target): return null
 	var best=null; var seated=false; var nearest=INF
@@ -88,7 +89,9 @@ static func victim(w,door: String,assigned: Array=[]):
 		if not Pursuit.exposed(p) or p.peer_id in assigned: continue
 		var eye=door=="home_door" and w.visitors.peek.watching(p.peer_id)
 		if seated and not eye: continue
-		var distance=target.global_position.distance_squared_to(p.global_position+Vector3.UP)
+		var gap=target.global_position-(p.global_position+Vector3.UP)
+		var distance=gap.length_squared()
+		if nearby and (distance>3.2*3.2 or absf(gap.y)>1.6 or not for_player(c.model.data,p.peer_id).is_empty()): continue
 		if best==null or (eye and not seated) or distance<nearest or (distance==nearest and p.peer_id<best.peer_id):
 			best=p; seated=eye; nearest=distance
 	return best
@@ -102,11 +105,13 @@ static func admit(w,keys: Array,opener: int):
 # A scripted breach or a sound behind an empty door is not an invitation.
 static func opened(w,door: String):
 	var c=w.c; var f=c.model.data.five_day; var rows=f.world.actors
+	if not c.game.authority or not c.model.flag(door+"_open") or f.world.get("door_hunts",{}).has(door): return
 	if door=="home_door" and f.get("delivery",{}).get("visit",{}).get("mimic",false):
 		if rows.get(w.delivery.ACTOR,{}).get("phase","")=="waiting":
 			begin(w,door,[w.delivery.ACTOR])
 			return
 	var keys=[]
+	var mode=Start.ADMISSION
 	if f.event in ["D4-03","D4-04"]:
 		for key in w.intrusion.members():
 			var row=rows[key]
@@ -114,6 +119,10 @@ static func opened(w,door: String):
 			match row.phase:
 				"waiting","looking","pounding":
 					if door==w.intrusion.DOORS[int(row.room)]: keys.append(key)
+					# The second west bedroom leaf is NOT the guard's post.
+					# Opening it alerts the same guard, without a hit across the room.
+					elif door=="bedroom_door" and int(row.room)==0:
+						keys.append(key); mode=Start.ALERT
 				"shutter":
 					if door=="garage_front": keys.append(key)
 				"inner":
@@ -121,8 +130,13 @@ static func opened(w,door: String):
 	if w.refuge.active() and not w.refuge.state().is_empty():
 		for key in w.refuge.ACTORS:
 			var side=w.refuge.ACTORS[key]; var actor=w.actors.get(key)
+			if rows.get(key,{}).has("door_hunt"): continue
 			if door==w.refuge.DOORS[side] and is_instance_valid(actor) and rows.get(key,{}).get("phase","left")!="left" and actor.position.distance_to(w.refuge.OUTSIDE[side])<=.55:
 				keys.append(key)
+	if keys.is_empty() and f.event in ["D5-01","D5-02","D5-03","D5-04"]:
+		# Someone already at the latch takes precedence over the street.
+		begin(w,door,w.siege.responders(door),Start.ALERT)
+		return
 	# In the narrow hall the guards wait single file, room 0 at the
 	# front. Leave that lane to entrants during the attack recovery.
 	if door=="hall_door": keys.sort_custom(func(a,b): return rows[a].room>rows[b].room)
@@ -132,27 +146,36 @@ static func opened(w,door: String):
 		if first!=null:
 			var lane=first.global_position.x-c.ORIGIN.x
 			keys.sort_custom(func(a,b): return absf(rows[a].position[0]-lane)<absf(rows[b].position[0]-lane))
-	if not keys.is_empty(): begin(w,door,keys)
+	if not keys.is_empty(): begin(w,door,keys,mode)
 
-static func begin(w,door: String,keys: Array,resuming: bool=false):
+static func begin(w,door: String,keys: Array,mode: Start=Start.ADMISSION):
 	var c=w.c; var f=c.model.data.five_day; var world=f.world
 	if not c.game.authority or keys.is_empty() or world.get("door_hunts",{}).has(door): return
+	var resuming=mode==Start.RESTORE
+	var alert=mode==Start.ALERT
 	var leader=str(keys[0]); var now=float(c.model.data.total_time)
 	var task=STORY.get(f.event,"") if leader in ["aunt","fake_courier","group_0","group_1","group_2"] else ""
 	if not world.has("door_hunts"): world.door_hunts={}
-	var hunt={"keys":keys.duplicate(),"task":task,"tracks":{}}
-	world.door_hunts[door]=hunt
+	var hunt={"keys":[],"task":task,"tracks":{}}
 	var assigned=[]
 	# Freeze the roster before any damage: an impact can lock a player,
 	# close the lens, down a teammate, save the game or publish a snapshot.
 	for i in keys.size():
 		var key=keys[i]
-		var actor=world.actors[key]; var body=w.actor_node(key,actor)
-		var p=c.game.players.get(int(actor.target)) if resuming else victim(w,door,assigned)
+		var actor=world.actors[key]
+		var p=c.game.players.get(int(actor.target)) if resuming else victim(w,door,assigned,alert)
+		# Only those standing at a door may enter unassigned. Never funnel
+		# an entire street into an empty house, or mark a bystander upstairs.
+		if alert and p==null: break
+		hunt.keys.append(key)
+		var body=w.actor_node(key,actor)
 		var id=int(actor.target) if resuming else (p.peer_id if p!=null else 0)
 		actor["door_hunt"]=door
 		actor.erase("tell"); body.pursuit.reset()
-		if task.is_empty() and key!=w.delivery.ACTOR and not actor.has("hunt_post"):
+		# The street already has its own home route. A temporary post would
+		# override the alarm / refuge assignment if the day advances mid-hunt.
+		var street=alert and actor.phase=="siege_wait"
+		if not street and task.is_empty() and key!=w.delivery.ACTOR and not actor.has("hunt_post"):
 			actor["hunt_post"]=actor.position.duplicate()
 		if id<=0 or id in assigned:
 			# The tail of the attack order is first through the gap.
@@ -162,13 +185,18 @@ static func begin(w,door: String,keys: Array,resuming: bool=false):
 		hunt.tracks[key]={"target":id,"token":c.member_tokens.get(id,""),"mode":"","seconds":0.0}
 		actor.chasing=true; actor.target=id
 		if resuming: continue
-		actor.hit_at=now; actor.until=now+RECOVERY
 		body.pursuit.trail=p.global_position; body.pursuit.seen_at=now
 		var to=p.global_position-body.global_position
 		if Vector2(to.x,to.z).length()>.01: body.rotation.y=atan2(to.x,to.z)
+		if alert:
+			actor.until=now
+			continue
+		actor.hit_at=now; actor.until=now+RECOVERY
 		if key=="fake_courier": actor["printing"]=true
 		actor["tell"]={"phase":"hit","id":id,"end":now+.58}
-	if resuming: return
+	if hunt.keys.is_empty(): return
+	world.door_hunts[door]=hunt
+	if mode!=Start.ADMISSION: return
 	for key in hunt.tracks:
 		var p=c.game.players[hunt.tracks[key].target]
 		c.vitals.damage(p,22 if key=="fake_courier" else 20 if key in w.refuge.ACTORS else 25,key,{"admission":true})
@@ -193,9 +221,9 @@ static func restore(w):
 	if f.world.get("door_hunts",{}).has("home_door"): return
 	if f.event in STORY and f.done.has("open") and not f.done.has(STORY[f.event]):
 		var keys=w.group_visit.members() if f.event=="D4-01" else ["aunt" if f.event=="D1-03" else "fake_courier"]
-		if not keys.is_empty() and rows.get(keys[0],{}).get("chasing",false): begin(w,"home_door",keys,true)
+		if not keys.is_empty() and rows.get(keys[0],{}).get("chasing",false): begin(w,"home_door",keys,Start.RESTORE)
 	elif rows.get(w.delivery.ACTOR,{}).get("chasing",false):
-		begin(w,"home_door",[w.delivery.ACTOR],true)
+		begin(w,"home_door",[w.delivery.ACTOR],Start.RESTORE)
 
 static func pursuers(c,id: int) -> Array:
 	var world=c.model.data.five_day.world; var result=[]
@@ -264,7 +292,7 @@ static func watch_bedrooms(w):
 		# Resume on the actual visible resident, with a fresh cover clock and
 		# ordinary attack windup, never another instant opening hit.
 		row.target=target.peer_id
-		begin(w,door,[key],true)
+		begin(w,door,[key],Start.RESTORE)
 
 static func tick(w,delta: float):
 	var c=w.c; var f=c.model.data.five_day
@@ -308,7 +336,7 @@ static func finish(w,hunt,id: int):
 		if id==0:
 			row.erase("printing"); row.erase("hunt_post")
 			if is_instance_valid(body): Pursuit.stop(body)
-		elif not row.has("hunt_post"): row["withdraw_by"]=float(c.model.data.total_time)+6.
+		elif not row.has("hunt_post") and row.phase!="siege_wait": row["withdraw_by"]=float(c.model.data.total_time)+6.
 	if id==0: return
 	if not hunt.task.is_empty():
 		var task=w.Rules.find_task(c.model.data,hunt.task)

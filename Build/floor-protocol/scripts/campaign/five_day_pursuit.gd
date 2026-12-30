@@ -1,7 +1,7 @@
 extends RefCounted
 ## One per resident. The host alone retains the trail, the committed direction
 ## and the intended body. A save or a returning peer cannot resume a pending hit.
-const TELL=.58
+const TELL=.53
 const RECOVER=.72
 const COOLDOWN=1.8
 var origin=Vector3.INF

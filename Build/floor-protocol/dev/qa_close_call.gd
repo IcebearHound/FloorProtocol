@@ -138,7 +138,9 @@ func route():
 	key(KEY_E); key(KEY_E,false)
 	check(w.carrying(c.model.data,p.peer_id),"E picks up the same package after leaving cover")
 	p.camera.rotation=Vector3.ZERO
-	advance(.05); advance(.6)
+	advance(.05); advance(.52)
+	check(p.health==hp and row.get("tell",{}).get("phase")=="windup","the last 10 ms still allow a step")
+	advance(.02)
 	print("CONTACT initial=",hp," hit=",p.health," carrying=",w.carrying(c.model.data,p.peer_id))
 	check(p.health==hp-25 and not w.carrying(c.model.data,p.peer_id),"standing still permits one real hit and drops the package")
 	check(f.world.get("community_call",{}).get("hits",{}).has(c.member_tokens[p.peer_id]),"a real wound, unlike a miss, changes the community call")

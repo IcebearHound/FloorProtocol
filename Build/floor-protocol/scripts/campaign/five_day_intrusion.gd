@@ -97,14 +97,23 @@ func all_phase(phase: String) -> bool:
 	var keys=members()
 	return not keys.is_empty() and keys.all(func(key): return c.model.data.five_day.world.actors[key].phase==phase)
 
-func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
+# Opening a moment before the guard reaches the post must not bypass it.
+# Only a player-opened passage can alert the guard, not a scripted breach.
+func arrive(key: String,state: Dictionary,phase: String,door: String):
+	state.phase=phase
+	var s=c.model.data.five_day.world.intrusion
+	if (phase=="shutter" and s.shutter_broken) or (phase=="inner" and s.inner_broken): return
+	if phase=="waiting" and int(state.room)==0 and not c.model.flag(door+"_open"): door="bedroom_door"
+	if c.model.flag(door+"_open"): w.Hunt.begin(w,door,[key],w.Hunt.Start.ALERT)
+
+func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var s=c.model.data.five_day.world.intrusion
 	var room=int(state.room); body.travel_speed=1.55; body.max_step=.38 if state.phase=="upstairs" else .48; body.precise_steps=true; body.moving=false
 	match str(state.phase):
 		"approach":
 			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-17.2+room*.65,.15,-18.25))
 			body.move_direct(goal,delta)
-			if body.global_position.distance_to(goal)<.25: state.phase="shutter"
+			if body.global_position.distance_to(goal)<.25: arrive(key,state,"shutter","garage_front")
 		"shutter":
 			body.rotation.y=PI
 			if s.shutter_broken and w.reinforcement.opening("shutter")>.95:
@@ -117,7 +126,7 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			var difference=body.global_position-goal
 			if Vector2(difference.x,difference.z).length()<.22 and absf(difference.y)<.5:
 				state.leg+=1
-				if int(state.leg)>=route.size(): state.phase="inner"
+				if int(state.leg)>=route.size(): arrive(key,state,"inner","hall_door")
 		"inner":
 			body.rotation.y=PI/2
 			if s.inner_broken and w.reinforcement.opening("inner")>.95:
@@ -130,7 +139,7 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 				body.move_direct(c.ORIGIN+route[leg],delta)
 				if body.near(c.ORIGIN+route[leg],.18): state["stair_leg"]=leg+1
 			else: body.travel(c,c.ORIGIN+POSTS[room],delta)
-			if body.global_position.distance_to(c.ORIGIN+POSTS[room])<.3: state.phase="waiting"
+			if body.global_position.distance_to(c.ORIGIN+POSTS[room])<.3: arrive(key,state,"waiting",DOORS[room])
 		"waiting","pounding":
 			var door=c.door_pivot(DOORS[room])
 			if is_instance_valid(door):

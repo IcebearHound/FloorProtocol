@@ -64,7 +64,9 @@ func check_entry(keys: Array):
 		await take("group-foyer")
 
 func story(event: String,keys: Array):
+	if event=="D4-01": w.set_door("home_door",true)
 	await prepare(event)
+	if event=="D4-01" and not check(not c.model.flag("home_door_open"),"last night's open door must not bypass this morning's decision"): return
 	var rows=c.model.data.five_day.world.actors
 	for i in keys.size():
 		var key=keys[i]; var actor=w.actor_node(key,rows[key])
@@ -138,7 +140,9 @@ func guarded_handle(door: String,key_name: String,phase: String,post: Vector3):
 	var at=c.targets[door].global_position
 	at.y=c.ORIGIN.y+post.y
 	stand(at,0.)
+	w.set_door("bath_door",true)
 	w.Hunt.opened(w,"bath_door")
+	w.set_door("bath_door",false)
 	if not check(not row.chasing and p.health==100.,"unrelated handle cannot summon "+key_name): return
 	if front:
 		var latch=w.refuge.state().doors[w.refuge.ACTORS[key_name]]
@@ -147,7 +151,12 @@ func guarded_handle(door: String,key_name: String,phase: String,post: Vector3):
 		check(not c.model.flag(door+"_open") and not row.chasing,"bolted "+door+" refuses without a hit")
 		latch.charge=0.
 	c.door_action(p.peer_id,door)
-	if not check(c.model.flag(door+"_open") and row.chasing and row.get("door_hunt","")==door and p.health==(80. if front else 75.),"successful "+door+" admits "+key_name): return
+	if phase=="upstairs":
+		if not check(not row.chasing and p.health==100.,"an early opening does not hit across the stairs"): return
+		w.intrusion.move(key_name,body,row,1./60.)
+	var alert=door=="bedroom_door" or phase=="upstairs"
+	var health=100. if alert else 80. if front else 75.
+	if not check(c.model.flag(door+"_open") and row.chasing and row.get("door_hunt","")==door and p.health==health,"successful "+door+" admits "+key_name+" from "+phase): return
 	if not check(w.Hunt.valid(f.world) and row.has("hunt_post"),"a scripted guard retains its post"): return
 	p.impact.release()
 	var wardrobe=c.wardrobe.cabinets.rig("cabinet_housea_upper" if post.y<2 else "cabinet_housea_foyer")
@@ -166,7 +175,7 @@ func guarded_handle(door: String,key_name: String,phase: String,post: Vector3):
 			w.Hunt.tick(w,.016)
 			var track=w.Hunt.for_player(d,p.peer_id)
 			if not check(row.chasing and row.target==p.peer_id and track.get("seconds",-1)==0. and w.Hunt.valid(f.world),"visible resident starts a fresh bedroom pursuit"): return
-			if not check(p.health==75. and not row.has("tell") and c.model.flag(door+"_open"),"reacquisition does not replay opening damage"): return
+			if not check(p.health==health and not row.has("tell") and c.model.flag(door+"_open"),"reacquisition does not replay opening damage"): return
 			stand(wardrobe.exit_position(),wardrobe.view_yaw())
 			w.Hunt.tick(w,9.99)
 			if not check(row.chasing,"second chase requires its own ten seconds of cover"): return
@@ -180,6 +189,10 @@ func late_doors():
 	f.history.append("D4-01"); f.event="D4-03"; d.day=4
 	f.world.intrusion={"shutter_broken":false,"inner_broken":false}
 	guarded_handle(w.intrusion.DOORS[0],"intruder_0","pounding",w.intrusion.POSTS[0])
+	if not failed.is_empty(): return
+	guarded_handle("bedroom_door","intruder_0","waiting",w.intrusion.POSTS[0])
+	if not failed.is_empty(): return
+	guarded_handle(w.intrusion.DOORS[0],"intruder_0","upstairs",w.intrusion.POSTS[0])
 	if not failed.is_empty(): return
 	guarded_handle("hall_door","intruder_0","inner",w.Space.point(c,"A02",Vector3(-13.6,.57,-25.6)))
 	if not failed.is_empty(): return
@@ -361,7 +374,51 @@ func parking_drill():
 	check(passed_board and group.all_phase("left") and group.street_detours.is_empty(),"resumed registrar rounds the second board and rejoins the footpath")
 	check(max_step<.15 and board.body.global_transform.is_equal_approx(parked) and bike.body.global_transform.is_equal_approx(pose),"no forced displacement of either vehicle or walker")
 
+# Use the deployed crowd, not an actor artificially placed at the handle.
+func crowd_drill():
+	await prepare("D5-01")
+	if not await at_door(): return
+	var d=c.model.data; var f=d.five_day; var rows=f.world.actors
+	if not check(w.siege.state().deployed,"real street deployment"): return
+	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
+	game.set_process(false); c.set_process(false)
+	var nearby=w.siege.responders("home_door")
+	if not check(not nearby.is_empty() and w.siege.responders("bath_door").is_empty(),"street has a clear approach only to the exterior entrance"): return
+	var lead=nearby.front(); var body=w.actors[lead]; var start=body.global_position
+	c.door_action(p.peer_id,"home_door")
+	var hunt=f.world.get("door_hunts",{}).get("home_door",{})
+	if not check(hunt.get("keys",[])==[lead] and rows[lead].target==p.peer_id and w.Hunt.valid(f.world),"only the nearest caller pursues the solo opener"): return
+	w.Hunt.opened(w,"home_door")
+	check(p.health==100. and not rows[lead].has("tell") and body.global_position==start,"no remote hit, teleport or duplicate admission")
+	var warned=false
+	for frame in 360:
+		d.total_time+=1./60.
+		c.update_doors(1./60.)
+		w.Hunt.tick(w,1./60.)
+		w.move_actors(1./60.)
+		if rows[lead].get("tell",{}).get("phase")=="windup": warned=true
+		if p.health<100.: break
+		await step()
+	if not check(warned and p.health==75. and start.distance_to(body.global_position)>2. and body.global_position.distance_to(p.global_position)<=1.6,"waiting at the actual open door permits a telegraphed melee hit"): return
+	break_sight()
+	if not check(not rows[lead].has("hunt_post") and not rows[lead].chasing and f.event=="D5-01","cover releases the street actor without completing a story task"): return
+	f.event="D5-03"
+	w.set_door("home_door",false)
+	var at=c.targets.garage_front.global_position
+	at.y=c.ORIGIN.y+.175
+	stand(at+Vector3.FORWARD,PI)
+	p.impact.release(); p.health=100.; p.hurt_until=0.
+	f.world.well_aid.alarm_on=true
+	c.door_action(p.peer_id,"garage_front")
+	if not check(c.model.flag("garage_front_open") and f.world.door_hunts.is_empty(),"working service alarm diverts the crowd for the well route"): return
+	c.door_action(p.peer_id,"garage_front")
+	f.world.well_aid.alarm_on=false
+	c.door_action(p.peer_id,"garage_front")
+	check(f.world.door_hunts.has("garage_front") and w.Hunt.valid(f.world) and p.health==100.,"an unguarded shutter also attracts a real approach")
+
 func receipt():
+	if "--crowd" in OS.get_cmdline_user_args():
+		await crowd_drill(); return
 	if "--parking" in OS.get_cmdline_user_args():
 		await parking_drill(); return
 	if "--party" in OS.get_cmdline_user_args():
