@@ -27,9 +27,15 @@ void fragment() {
 	float body = (.63+.37*smoothstep(.0,.36,t))*(1.-.27*edge*edge);
 	float tuft = body*(1.+.165*lock);
 	float white = smoothstep(.79,.99,fine)*.23;
-	ALBEDO = hair_color.rgb * variation * COLOR.r * 2.12 * mix(1., tuft+white, silver);
-	ROUGHNESS = .54 + .16 * wide - .027*silver;
-	SPECULAR = .158 * variation + .024*silver*body;
-	RIM = .046;
+	// Keep dark partings and fine flyaways distinct under the ceiling
+	// light. Bands run along each lock, not across the skull in screen UV.
+	float root = smoothstep(.02,.33,t);
+	float sweep = t*8.1+.014*u+.76*lock;
+	float sheen = (.5+.5*cos(sweep))*(1.-smoothstep(.55,2.6,fwidth(sweep)));
+	float crown = (.79+.21*root)*(1.-.13*edge*edge)*(1.+.086*lock*resolve);
+	ALBEDO = hair_color.rgb * variation * COLOR.r * 2.12 * mix(crown,tuft+white,silver);
+	ROUGHNESS = .585 + .125*wide - .13*sheen - .027*silver;
+	SPECULAR = .159*variation+.024*silver*body+.049*sheen*root;
+	RIM = .039 + .049*root*edge*edge;
 	RIM_TINT = .82;
 }

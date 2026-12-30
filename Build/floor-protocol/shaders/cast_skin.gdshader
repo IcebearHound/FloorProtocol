@@ -32,6 +32,10 @@ void vertex() {
 	vec3 delta = vec3(0., CUSTOM0.x, CUSTOM0.y) * closure;
 	float opening = max(-expression, .92*speech.x);
 	delta.y -= opening * CUSTOM0.z;
+	// A voiced jaw hinges behind the upper teeth. Keep the original seam
+	// and all authored silent openings, including the inverted portrait.
+	float voiced = min(speech.x, opening);
+	delta.z -= .19*voiced*max(CUSTOM0.z,0.);
 	// Move the corners and compress the lower eyelids on the same gesture.
 	float biased = cheek_pull*(1.+.14*sign(UV2.x)*offer.z);
 	delta += vec3(sign(UV2.x)*3.4, 5.3, 1.2)*CUSTOM0.w*biased;
@@ -47,6 +51,11 @@ void vertex() {
 		float lip = (1. - smoothstep(.30, 1.23, length(mouth)))*speech.y;
 		delta.z += lip*3.45;
 		delta.x -= lip*UV2.x*.19;
+		// Rounded vowels project the centre; wide vowels tighten the
+		// cheek at both corners without cancelling a scripted smile.
+		float spread = max(0.,voiced-speech.y)*CUSTOM0.w;
+		delta.x += sign(UV2.x)*spread*1.43;
+		delta.y += spread*.54;
 		vec2 brow = vec2(abs(UV2.x)-30., UV2.y-23.)/vec2(25., 12.);
 		float raise = 1. - smoothstep(.15, 1.34, length(brow));
 		delta.y += raise*(offer.z*(2.6-.92*sign(UV2.x)) + speech.x*.87);
@@ -87,8 +96,10 @@ void fragment() {
 		}
 		float radius = length(local);
 		float angle = atan(local.y, local.x);
+		float pixel = clamp(fwidth(radius), .14, 3.);
+		float resolve = 1.-smoothstep(.22,1.05,pixel);
 		float fibres = sin(angle*39. + sin(angle*17.) + radius*.72);
-		vec3 iris = iris_tint.rgb * (1.14 + .21*fibres + .09*sin(angle*62.));
+		vec3 iris = iris_tint.rgb * (1.14 + resolve*(.21*fibres + .09*sin(angle*62.)));
 		iris *= 1. - .36*clamp(local.y/5., -.9, .9);
 		iris = mix(iris, vec3(.011,.006,.006), smoothstep(4.4,5.9,radius));
 		iris = mix(vec3(.003,.002,.003), iris, smoothstep(2.14,2.64,radius));
@@ -100,15 +111,17 @@ void fragment() {
 		albedo *= 1. - .37*smoothstep(1.2,5.,-UV2.y);
 		// A narrow reflection broken into two panes rather than one painted
 		// dot. Keep its energy across a sub-pixel footprint in the hallway.
-		float pixel = clamp(fwidth(radius), .14, 3.);
 		vec2 window = local - vec2(-1.38,1.12);
 		float edge = length(window*vec2(.82,1.22));
 		float reflection = 1.-smoothstep(.20,.80+.48*pixel,edge);
 		reflection *= .66+.34*smoothstep(.02,.27,abs(window.x-.25));
 		float bounce = 1.-smoothstep(.0,.68+.28*pixel,length(local-vec2(2.26,-1.52)));
 		albedo += (vec3(.57,.64,.72)*reflection + vec3(.23,.20,.16)*bounce)/(1.+.29*pixel);
-		ROUGHNESS = .25;
-		SPECULAR = .34;
+		// The corneal cap is wetter than the sclera. Its real highlight
+		// moves with the lamp, while the reflected window stays readable.
+		float cap = 1.-smoothstep(4.8,7.4,radius);
+		ROUGHNESS = mix(.37,.18,cap);
+		SPECULAR = mix(.26,.37,cap);
 	} else if (eye > .6) {
 		albedo = mix(vec3(.013,.004,.005),vec3(.39,.32,.255)*COLOR.g, smoothstep(.09,.69,max(-expression,speech.x)));
 		ROUGHNESS = .5;
@@ -120,13 +133,20 @@ void fragment() {
 	} else {
 		// Extend the cheek to the temples, ears and neck. The folds
 		// already have occlusion; a second tint leaves a red seam.
-		vec2 offset = abs(fract(UV2 / 47.) - .5) * 44. - 11.;
-		vec3 pores = texture(plate, cheek.xy + offset * cheek.zw).rgb;
+		float footprint = length(fwidth(UV2));
+		float micro = 1.-smoothstep(.94,4.7,footprint);
 		vec3 average = textureLod(plate, cheek.xy, 4.).rgb;
-		vec3 blur = textureLod(plate, cheek.xy + offset * cheek.zw, 2.5).rgb;
-		tone = mix(tone, average, .64) + clamp(pores-blur,vec3(-.092),vec3(.092)) * .52;
+		tone = mix(tone, average, .64);
+		if (micro>0. && COLOR.r<1.) {
+			vec2 offset = abs(fract(UV2 / 47.) - .5) * 44. - 11.;
+			vec2 sample_uv = cheek.xy+offset*cheek.zw;
+			vec3 pores = textureLod(plate,sample_uv,clamp(log2(max(.1,footprint*1.47)),0.,2.5)).rgb;
+			vec3 blur = textureLod(plate,sample_uv,2.5).rgb;
+			tone += clamp(pores-blur,vec3(-.092),vec3(.092)) * (.52*micro);
+		}
 		albedo = mix(tone, albedo, COLOR.r);
-		albedo *= COLOR.g * (.97 + .06 * grain(floor(UV2 * 1.6)));
+		float grain_mask = 1.-smoothstep(.45,1.5,footprint);
+		albedo *= COLOR.g * (1. + .06*grain_mask*(grain(floor(UV2 * 1.6))-.5));
 		albedo = mix(albedo, vec3(.018,.004,.007), min(1.,COLOR.a*1.7));
 		// Fine, directionally brushed brow texture over the original brows.
 		vec2 brow = vec2(abs(UV2.x)-32.,UV2.y-21.);
@@ -135,20 +155,27 @@ void fragment() {
 		float pigment = 1.-smoothstep(.18,.64,albedo.r / max(tone.r,.03));
 		float strand = UV2.y*3.1 - abs(UV2.x)*(.72-brow.x*.032);
 		albedo *= 1.+.19*sin(strand+2.*grain(floor(UV2*vec2(.3,1.2))))*(1.-smoothstep(1.7,3.4,fwidth(strand)))*pigment*arch;
-		float roots = min(1.,eye * 3.4) * (.72+.28*grain(floor(UV2*2.6)));
+		float roots = min(1.,eye * 3.4) * (.86+.28*grain_mask*(grain(floor(UV2*2.6))-.5));
 		albedo = mix(albedo, root_tone.rgb*.5, roots);
 		// Shallow texture relief, in metres in view space. The highlights
 		// turn with the actual key light rather than with the portrait.
 		float nose = 1.-smoothstep(.24,1.,length(vec2(UV2.x,UV2.y+19.)/vec2(23.,35.)));
 		float lip = 1.-smoothstep(.2,1.,length(vec2(UV2.x,UV2.y+68.)/vec2(30.,12.)));
+		// Vascular warmth reaches the cheekbone, not the beard, whites
+		// or lip cavity. Keep pigmentation tied to each portrait.
+		vec2 socket = vec2(abs(UV2.x)-33.,UV2.y);
+		float flush = 1.-smoothstep(.1,1.,length((socket+vec2(-8.,26.))/vec2(26.,21.)));
+		float lid = 1.-smoothstep(.4,1.,length(socket/vec2(21.,10.)));
+		float blood = (.77*flush+.58*lid+.51*nose+.68*lip)*COLOR.r*(1.-COLOR.a);
+		albedo *= mix(vec3(1.),vec3(1.05,.963,.946),blood);
 		float T = max(nose,.52*(1.-smoothstep(23.,68.,abs(UV2.x)))*smoothstep(15.,37.,UV2.y));
 		float relief = dot(albedo,vec3(.36,.52,.12));
 		vec3 dx = dFdx(VERTEX);
 		vec3 dy = dFdy(VERTEX);
 		vec3 slope = dx*dFdx(relief)/max(dot(dx,dx),0.00000001) + dy*dFdy(relief)/max(dot(dy,dy),0.00000001);
 		NORMAL = normalize(NORMAL - clamp(slope*.00048,vec3(-.12),vec3(.12)));
-		ROUGHNESS = .62 - .12*T - .123*lip;
-		SPECULAR = .29 + .055*T + .075*lip;
+		ROUGHNESS = .62 - .12*T - .123*lip - .052*lid + .09*roots;
+		SPECULAR = .29 + .055*T + .075*lip - .07*roots;
 	}
 	if (thirst > 0.0) {
 		if (eye > .8) {

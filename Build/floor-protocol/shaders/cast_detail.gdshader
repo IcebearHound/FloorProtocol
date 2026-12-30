@@ -109,6 +109,24 @@ vec3 lace(vec2 p) {
 	return texture(tailoring, panel.xy + panel.zw*at).rgb;
 }
 
+// Rest coordinates are millimetres below the eyes and across the spread
+// arms. The drag lines fan out from the armhole and compress at the waist.
+// No world-space noise, displacement of the wrist seam or extra draw.
+float tension(vec2 p, float cut_height) {
+	float x = abs(p.x);
+	float side = smoothstep(48.,168.,x);
+	float arm = smoothstep(169.,242.,x);
+	float underarm = 1.-smoothstep(0.,165.,abs(p.y-335.+.24*x));
+	float waist = smoothstep(372.,519.,p.y)*(1.-smoothstep(540.,664.,p.y));
+	float drape = p.y+.34*x + 13.*sin(.018*p.x+cut_height*.031);
+	float stress = thread(.067*drape+.56*sin(p.x*.052));
+	float pull = (.63*stress-.37*thread(.113*drape+.05*p.x))*underarm*side;
+	float tuck = thread(.082*(p.y-.14*p.x)+.94*sin(p.x*.029)) * waist;
+	float gather = thread(.114*x+.049*p.y+1.75*sin(x*.037-p.y*.023));
+	float elbow = 1.-smoothstep(12.,155.,abs(x-435.));
+	return mix(pull+.68*tuck,gather*(.29+.6*elbow),arm);
+}
+
 void vertex() {
 	if (fitted_gloves && UV2.y < 0.) VERTEX = vec3(0.);
 	palm_side=clamp(VERTEX.x*8.,-1.,1.);
@@ -130,9 +148,13 @@ void fragment() {
 	float valid = style < 0 ? 0. : smoothstep(.00065,.004,max(cloth.r,max(cloth.g,cloth.b)));
 	vec3 base;
 	float dye = COLOR.r;
+	float skin = 0.;
 	float plate = 0.;
+	float close_layer = 1.-smoothstep(2.9,7.8,length(VERTEX));
 	vec3 flesh = skin_tone.rgb * vec3(.87,.86,.86);
 	if (UV2.y < 0.) {
+		// Close-up prop copies use the red channel as a different hand mask.
+		skin = COLOR.r <= .05 ? 1. : 0.;
 		float nail = (1. - smoothstep(.78,1.16,length((UV-vec2(0.,9.))/vec2(4.9,7.2)))) * COLOR.a;
 		float folds = stripe(UV.y-24.,1.) + stripe(UV.y-46.,1.);
 		base = flesh * COLOR.g * mix(vec3(1.),vec3(1.07,.88,.91),smoothstep(87.,170.,-UV2.y));
@@ -149,7 +171,7 @@ void fragment() {
 			plate = nail;
 			dye = 0.;
 		}
-		if (style==0 && COLOR.r<=.05) {
+		if (style==0 && COLOR.r<=.05 && close_layer>0.) {
 			// The palm projection reverses on the back of each hand. Compare
 			// its signed area to the surface in mm, independent of API Y flip.
 			vec2 du = dFdx(UV2);
@@ -159,9 +181,9 @@ void fragment() {
 			float facing = -palm_side*projected/max(.0001,dot(area,area));
 			float back = max(COLOR.a,smoothstep(-.42,.47,facing));
 			vec3 relief = weathered(base,back,COLOR.a,nail,UV2,UV);
-			base = mix(base,relief,.82*smoothstep(1.,36.,-UV2.y));
-			base *= vec3(.905,.879,.875);
-			plate = nail;
+			base = mix(base,relief,.82*smoothstep(1.,36.,-UV2.y)*close_layer);
+			base *= mix(vec3(1.),vec3(.905,.879,.875),close_layer);
+			plate = nail*close_layer;
 		}
 	} else if (COLOR.b < .5) {
 		float seam = stripe(UV.y-2.4,.56) * (.62+.38*thread(UV.x*2.8));
@@ -239,6 +261,7 @@ void fragment() {
 			rib *= 1.-.26*stripe(edge+5.,1.);
 			float coverage = 1.-smoothstep(374.,435.,v);
 			base = mix(base,mix(rib,flesh*COLOR.b,bare),coverage);
+			skin = bare*coverage;
 			dye *= 1.-bare*coverage;
 		}
 		// Cover the old painted cuff before the fabric gives way to skin.
@@ -246,6 +269,7 @@ void fragment() {
 		if (sleeveless) {
 			float arm = smoothstep(.04,.56,COLOR.g)*smoothstep(112.,157.,abs(UV2.x));
 			base = mix(base,flesh*COLOR.b,arm);
+			skin = max(skin,arm);
 			dye *= 1.-arm;
 		} else if (COLOR.g>0.) {
 			float d = (COLOR.g-.5)*284.;
@@ -269,6 +293,7 @@ void fragment() {
 				flesh *= vec3(.924,.90,.889)*(.69+.31*smoothstep(1.,8.,d));
 			}
 			base = mix(base,finish,smoothstep(-118.,-16.,d));
+			skin = bare;
 			base = mix(base, flesh*(.81+.17*smoothstep(.0,28.,d)),bare);
 			dye *= 1.-bare;
 		}
@@ -279,16 +304,49 @@ void fragment() {
 			float tint = max(calf,waist * (1.-smoothstep(146.,189.,abs(UV2.x))));
 			float warm = smoothstep(.002,.052,base.r-base.b);
 			float relief = dot(base,vec3(.299,.587,.114));
-			vec3 skin = flesh * (.72+.41*min(.85,relief));
-			base = mix(base,skin,tint*warm);
+			vec3 exposed = flesh * (.72+.41*min(.85,relief));
+			base = mix(base,exposed,tint*warm);
+			skin = max(skin,tint*warm);
 			dye *= 1.-tint*warm;
 		}
 	}
 	float luma = dot(base, vec3(.299,.587,.114));
 	base = mix(base, cloth_color.rgb * (.45 + luma * .9), dye * cloth_color.a);
+	// Distinct responses for bare forearms, cotton, knit and the hospital
+	// smock. The close layer fades before the garment becomes sub-pixel.
+	float fibre = 0.;
+	if (UV2.y > 0. && COLOR.b > .5 && close_layer > 0.) {
+		float weave = thread(UV2.x*2.34+UV2.y*.83)*thread(UV2.y*3.1);
+		float folded = tension(UV2,drop) * (style==0 ? .48 : 1.);
+		float cloth_mask = (1.-skin)*smoothstep(106.,168.,UV2.y)*(1.-smoothstep(678.,754.,UV2.y));
+		fibre = (.041*weave + .107*folded)*cloth_mask*close_layer;
+		base *= 1.+fibre;
+		// Contact at the cuff, colour at the elbow and a broad tendon
+		// plane prevent the cut from reading as two different people.
+		float arm = smoothstep(219.,315.,abs(UV2.x))*(1.-smoothstep(496.,657.,UV2.y));
+		float elbow = fillet(abs(UV2.x)-439.,57.);
+		float compression = fillet((COLOR.g-.5)*284.-2.,6.);
+		float runner = thread(UV2.y*.077+abs(UV2.x)*.019);
+		base *= mix(vec3(1.),vec3(1.03,.965,.94)*(1.-.13*compression+.036*runner)*mix(vec3(1.),vec3(.94,.87,.86),elbow),arm*skin*close_layer);
+		// Differentiate height in view metres, then project the slope
+		// back into the tangent plane (no tangents in the skinned atlas).
+		float h = (.013*folded+.00041*weave)*cloth_mask + .00125*runner*arm*skin;
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		vec3 slope = dx*dFdx(h)/max(1.e-8,dot(dx,dx)) + dy*dFdy(h)/max(1.e-8,dot(dy,dy));
+		slope -= NORMAL*dot(slope,NORMAL);
+		NORMAL = normalize(NORMAL-clamp(slope*.19,vec3(-.17),vec3(.17))*close_layer);
+	}
 	ALBEDO = base;
-	ROUGHNESS = .8-.42*plate;
-	SPECULAR = .18+.2*plate;
-	RIM = .1;
+	float cloth_roughness = style==0 ? .89 : (style==1 ? .71 : .81);
+	if (UV2.y < 0. && COLOR.r > .05) {
+		ROUGHNESS = .8-.42*plate;
+		SPECULAR = .18+.2*plate;
+		RIM = .1;
+	} else {
+		ROUGHNESS = mix(cloth_roughness-fibre*.26,.62,skin)-.24*plate;
+		SPECULAR = mix(.19,.29,skin)+.09*plate;
+		RIM = mix(style==0 ? .16 : .092,.039,skin);
+	}
 	RIM_TINT = .68;
 }
