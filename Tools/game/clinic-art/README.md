@@ -22,7 +22,7 @@
 
 ### 顺着地贴走
 
-- 正门两侧先分挂号收费和西药房。蓝线绕开推车，红线沿收货处外侧拐进急诊。挂号后从窗口左边进全科，沿走廊继续去注射换药。
+- 正门两侧先分挂号收费和西药房。绿线尽头按脚印分成 01 挂号分诊、02 缴费查询两队，二楼采血室前同样按 04、05 分流。地贴不占轮椅通道。蓝线绕开推车，红线沿收货处外侧拐进急诊。挂号后从窗口左边进全科，沿走廊继续去注射换药。
 - 二楼先分心电、B 超和采血、检验。再往前走到建档窗口，两边是妇幼保健和中医理疗。棕线在 201 门口分岔，另一头接 202。挂号、取药、采血、建档四处有黄色一米线，收货处不排队。
 - 三楼找人只看床号。譬如找 14 床，出楼梯顺左前方的绿线，看到「13—15床」双面牌就进门。门旁是主管医生和责任护士，进门先看床尾牌，床头灯旁也标着同一个号码。康复训练室门口挂开放时间。
 - 三张平面图按看牌人的朝向排版，红点标的是牌子的位置。地贴和图上的色带共用 `plan.py` 的 `route`，顺序对应各张原画从上往下的印件（6、4、4）。转弯点按走廊中线录入，箭头不要压到门轨或操作台下。
@@ -59,9 +59,11 @@ blender --background --factory-startup -t 4 --python-exit-code 1 --python "$src/
 blender --background --factory-startup -t 3 --python-exit-code 1 --python "$src/rounds.py"
 ```
 
-只改窗口和日用小件时，仅需最后一行。原画与成品在 `assets/neighborhood_life/`：`windows.png`（一楼三块搪瓷牌和暂停牌）、`labs.png`（二楼两席）与 `effects.png`（病历、交班、印花、街报、绘本等九格）均为本项目 ImageGen 原画。保留牌面比例、数字和图标。模型以 `plan.py` 的席位、诊桌、床头柜为基准分区烘焙，`neighborhood_life.gd` 在原楼层、住宅、信箱和商铺偏移节点下挂接，`clinic_windows.gd` 单独管理窗口行为。
+只改工位和日用小件时，仅需最后一行。修改固定窗框、玻璃或墙上导视时，一并重制相应的楼层模型。原画与成品在 `assets/neighborhood_life/`：`windows.png`（一楼三块搪瓷牌和暂停牌）、`labs.png`（二楼两席）、`desk.png`（四块排队地贴、收费员工牌和终端界面）、`effects.png`（病历、交班、印花、街报、绘本等九格）均为本项目 ImageGen 原画。保留牌面比例、数字和图标。模型以 `plan.py` 的席位、诊桌、床头柜为基准分区烘焙，`neighborhood_life.gd` 在原楼层、住宅、信箱和商铺偏移节点下挂接，`clinic_windows.gd` 单独管理窗口行为。
 
 ## 统一验收入口
+
+对照 `01-02-queue` 和 `04-05-queue`：从脚印沿视线向上应能依次看到一米线、办事口、当班人员和唯一一组编号牌。近看 01 左侧仍可取社区物资，02 在岗人员为蓝色套装，04、05 无护栏横跨窗台。再看 `home-sofa` 的沙发扶手与搭巾。
 
 - `dev/qa_clinic_windows.gd`：使用隔离存档和独立的 `FLOOR_PROTOCOL_QA_DIR`，图形模式 `--path Build/floor-protocol --resolution 1600x900 --script res://dev/qa_clinic_windows.gd -- --development --five-day-dev`。看 `clinic-windows.json` 的 `failed: 0` 和日志 `CLINIC_WINDOWS_OK`。先看 `01-03-hall`、`01-02-open`、`03-open`、`04-05-open`，再看 `near-*`、`01-wrong-window`、`02-balance`、`03-till`、`02-paused`、`04-05-paused` 和 `01-duty`。对照 `home-*`、`community-mail`、`diner-tea`、`grocer-tea` 和 `laundry-cloth` 核对日常物件。继续用 `qa_neighborhood_till.gd` 核对真实扣款、重复输入和持有者；两人联机另查 02 查询不泄露同伴余额、03 发药只给购买者。
 

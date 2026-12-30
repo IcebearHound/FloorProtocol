@@ -135,7 +135,7 @@ func crown(left: float,right: float,mitre: Vector2):
 	course(left,right,mitre,[Vector2(2.408,.049),Vector2(2.408,.067),Vector2(2.427,.075),
 		Vector2(2.489,.075),Vector2(2.5,.081)],[RUBBER,WARM,WARM,ANODISED])
 
-func edging(left: float,right: float,mitre: Vector2):
+func edging(left: float,right: float,mitre: Vector2,rail: bool=true):
 	if right-left<.06: return
 	# The toe rolls up from the floor. Keep the relief within the old
 	# collision profile; no second extrusion buried in the return wall.
@@ -143,6 +143,7 @@ func edging(left: float,right: float,mitre: Vector2):
 		Vector2(.144,.063),Vector2(.154,.055),Vector2(.154,.049)],
 		[RUBBER,toe,toe,ANODISED,WARM])
 	crown(left,right,mitre)
+	if not rail: return
 	# Extruded resilient bump strip. A fine recessed centre line, rounded
 	# shoulders and end shoes; do not wrap metal across a door opening.
 	course(left,right,mitre,[Vector2(.912,.049),Vector2(.912,.069),Vector2(.923,.082),
@@ -167,6 +168,11 @@ func wall(left: float,right: float,cuts: Array,ends: Vector2=Vector2.ONE,tees: A
 			var centre=Vector3((cut.x+cut.y)*.5,cut.z-.023,.073)
 			# Curtain tracks are 161 mm from the centre of the wall.
 			box(centre,Vector3(cut.y-cut.x+.089,.048,.104),WARM)
+			# 205: terminate both runs at the jambs. The 1.08 m handrail
+			# would otherwise bridge the 88 cm accessible counter.
+			if deck==1 and is_equal_approx(cut.z,.88) and cut.y-cut.x>2.7:
+				stops.append(Vector3(cut.x,cut.y,0.))
+				edging(cut.x,cut.y,Vector2.ZERO,false)
 		else:
 			stops.append(Vector3(cut.x,cut.y,0.))
 			if cut.w<2.4: crown(cut.x,cut.y,Vector2.ZERO)

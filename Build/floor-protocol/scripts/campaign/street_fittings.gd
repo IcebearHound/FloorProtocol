@@ -107,9 +107,8 @@ func clinic():
 			rod(Vector3(x,-1.048,z),Vector3(x,-.977,z),.031,RUBBER,PAINT)
 			rod(Vector3(x,-.33,z),Vector3(x,-.25,z),.027,ENAMEL,PAINT)
 
-	# The main hospital desk is separate from the pharmacy. Keep the
-	# wheelchair corner and the civic copy-paper parcel free.
-	locate(Vector3(-73.649,1.048,-41.411),PI)
+	# Reception stock now sits on the rear credenza, not in the two seats.
+	locate(Vector3(-73.649,1.048,-39.161),PI)
 	files(Vector3(.591,0,-.51),6,0)
 	clipboard(Vector3(.778,0,.036),.23)
 	stamp(Vector3(.481,0,.068))

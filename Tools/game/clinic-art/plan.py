@@ -300,7 +300,7 @@ def outpatient():
     a.station('hospital_pharmacy',(9.58,1.217,7.15),(8.443,7.15),(.259,.524,1.376))
     a.trim('queue',-.04,3.13,0)
     a.light(-3.12,2.95,1.45,.393,'ffdda6',1.673)
-    a.sign('register',-6.94,5.943,0,1.992,.313,2.279,'wall')
+    # The two numbered desks share a single fascia in rounds.registration.
     a.sign('transfer',6.02,4.994,0,2.13,.348,2.266,'wall')
     a.sign('pharmacy',9.693,7.15,-1,2.107,.351)
     a.sign('gp',-9.68,5.27,0,2.041,.341)
@@ -551,7 +551,7 @@ def diagnostics():
     a.sign('two',-6.79,1.846,2,1.921,1.261,1.735,'map')
     a.sign('south2',0,.977,2,3.26,.315,2.296)
     a.sign('north2',0,1.047,0,3.26,.315,2.296)
-    a.sign('sample',-5.931,-6.006,0,1.939,.299,2.273,'wall')
+    # Two separate service plates are fitted above the 205 transom.
     a.sign('filewindow',.791,3.435,2,2.292,.364,2.256,'wall')
     a.sign('lift',-7.177,-.713,0,1.61,.255,2.26,'wall')
     a.picture('vaccination',9.12,.108,0,.78,1.17)

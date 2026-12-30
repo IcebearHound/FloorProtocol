@@ -19,8 +19,8 @@ PAINT, ALLOY, GLAZE, CLOTH = 'Grey', 'Steel', 'Enamel', 'Cotton'
 JADE, OAK, BLUE, WINE = '286762', 'a67047', '344b63', '984633'
 SEAM, ZINC, SHELL, MANILA = '2e3632', '8a9a99', 'ece5cc', 'd4af79'
 RECORD, REPORT, INDIGO, PEONY, CHECKS, TEA, PAPER, RABBIT, WRAP = range(9)
-# Negative U selects a solid finish; V carries its roughness. The two
-# positive tiles are the nine-print sheet and the four enamel plates.
+# Negative U selects a solid finish; V carries its roughness. The four
+# other tiles are prints, lobby and lab plates, and the counter sheet.
 for finish, rough in [(PAINT,.58),(ALLOY,.32),(GLAZE,.27),(CLOTH,.88)]:
     u = -2 if finish == ALLOY else -1
     UVS[finish] = (u,rough,u,rough)
@@ -29,6 +29,11 @@ for finish, rough in [(PAINT,.58),(ALLOY,.32),(GLAZE,.27),(CLOTH,.88)]:
 def print_uv(i):
     x, y = i%3, i//3
     return ((x+.019)/3,(y+.019)/3,(x+.981)/3,(y+.981)/3)
+
+
+def desk_uv(i):
+    x,y=i%2,i//2
+    return (3+(x+.01)/2,(y+.01)/3,3+(x+.99)/2,(y+.99)/3)
 
 
 def plate(i, x,y,z, w):
@@ -118,30 +123,89 @@ def bottle():
                        (.104,.116,0),(.068,.122,0)],.013,7,smooth=2)
 
 
+def terminal():
+    # A shallow 4:3 LCD. The staff side gets the register, the public
+    # side sees the moulded back, fan slots, swivel and cable grommet.
+    slab((0,.012,0),(.226,.024,.161),SEAM)
+    box(ALLOY,ZINC,(0,.097,.033),(.062,.159,.038))
+    press(PAINT,'353f44',(0,.219,0),(.348,.263,.051),.013,.006)
+    press(PAINT,'253137',(0,.222,.032),(.269,.189,.031),.012,.004)
+    for j in range(9):
+        box(PAINT,'131e20',((j-4)*.024,.285,.049),(.012,.04,.004))
+    box(ALLOY,ZINC,(0,.189,.05),(.089,.104,.011))
+    with at((0,.221,-.026),(0,pi,0)):
+        panel(GLAZE,WHITE,O,(.316,.231),desk_uv(5))
+    cable(PAINT,SEAM,[(.072,.142,.046),(.066,.058,.096),(.098,.01,.083),
+                      (.141,.004,.052),(.173,.003,-.073)],.004,6,smooth=2)
+
+
+def stool():
+    # High work seat and a suspended foot ring below the desk.
+    disc((0,.026,0),.242,.032,SEAM,PAINT,16)
+    disc((0,.058,0),.048,.757)
+    with at((0,.398,0),(Q,0,0)): ring(ALLOY,STEEL,O,.22,.014,18,6)
+    for s in BOTH:
+        rod(ALLOY,ZINC,(s*.219,.398,0),(0,.392,0),.012,6)
+        rod(ALLOY,ZINC,(s*.196,.815,-.151),(s*.196,1.198,-.26),.016,7)
+    slab((0,.819,0),(.46,.049,.414),SEAM)
+    slab((0,.876,.007),(.47,.068,.441),JADE,CLOTH,.012)
+    press(CLOTH,JADE,(0,1.127,-.228),(.459,.306,.062),.059,.01)
+
+
 def registration():
-    # Sill 1.091; split INSIDE the two fixed side lights, not through the
-    # nurse at x=-7 or the existing parcel. Distinct paper and cashier wells.
-    for x in (-7.684,-6.884,-6.196):
-        box(ALLOY,ZINC,(x,1.58,5.893),(.029,.975,.089))
-        box(GLAZE,JADE,(x,1.571,5.94),(.016,.954,.006))
-    box(GLAZE,JADE,(-6.94,1.933,5.923),(2.49,.269,.098))
-    box(ALLOY,STEEL,(-6.94,1.797,5.93),(2.49,.022,.109))
-    for i,x in enumerate((-7.345,-6.52)):
-        plate(i,x,1.936,5.991,.797)
-        slab((x,1.102,5.824),(.535,.022,.165),JADE if i==0 else BLUE)
+    # The beam and numbered enamel share a single height. Only the slim
+    # divider descends between the two clerks, all the way to the sill.
+    box(ALLOY,ZINC,(-6.94,1.594,5.857),(.037,1.006,.115))
+    box(GLAZE,JADE,(-6.94,1.594,5.918),(.016,.996,.009))
+    box(GLAZE,JADE,(-6.94,2.255,5.903),(2.531,.317,.098))
+    box(ALLOY,STEEL,(-6.94,2.096,5.848),(2.53,.024,.349))
+    box(GLAZE,IVORY,(-6.94,2.065,5.717),(1.987,.038,.085))
+    # Keep the 1.048 m top and civic parcel position. Space under the
+    # working edge is now open for the two seated avatars' knees.
+    slab((-7,1.018,5.563),(2.46,.06,.49),'a3bcb0')
+    box(ALLOY,ZINC,(-7,.968,5.339),(2.42,.044,.039))
+    for x in (-8.112,-6.94,-5.826):
+        box(PAINT,'728e84',(x,.494,5.539),(.092,.988,.404))
+    for i,x in enumerate((-7.44,-6.44)):
+        plate(i,x,2.25,5.991,.966)
+        paving(PAINT,WHITE,(x,.005,7.396),(.393,.393),desk_uv(i))
+        with at((x,0,5.025)): stool()
+        with at((x+.355,1.048,5.552),(0,.533,0)): terminal()
+        with at((x+.061,1.048,5.423),(0,.102,0)):
+            slab((0,.012,0),(.327,.024,.115),SEAM)
+            for j in range(4):
+                box(PAINT,'9faaa4',(0,.026,.036-j*.024),(.304,.009,.017))
+        slab((x,1.102,5.824),(.536,.022,.165),JADE if i==0 else BLUE)
         slab((x,1.113,5.823),(.487,.006,.141),ZINC,ALLOY)
-    with at((-7.399,1.118,5.828),(0,.041,0)):
+    with at((-7.512,1.118,5.828),(0,.041,0)):
         booklet(RECORD,.122,.158,.005)
+    with at((-7.104,1.091,5.818)): tin()
+    with at((-6.72,1.048,5.498),(0,pi-.065,0)): ledger()
+    # Photo ID in a folded acrylic counter stand. The work surface, not
+    # the moving skeleton, owns the badge and the individual paper items.
+    with at((-6.066,1.091,5.842)):
+        slab((0,.006,0),(.166,.012,.09),BLUE)
+        with at((0,.084,.009),(-.131,0,0)):
+            press(ALLOY,ZINC,O,(.152,.152,.011),.01,.002)
+            panel(GLAZE,WHITE,(0,0,.006),(.142,.142),desk_uv(4))
     # Two way counter microphone and coiled lead. No glowing dummy controls.
-    disc((-6.261,1.093,5.841),.046,.018,SEAM,PAINT)
-    cable(ALLOY,ZINC,[(-6.261,1.102,5.841),(-6.261,1.236,5.844),(-6.28,1.28,5.881)],.006)
-    ball(PAINT,SEAM,(-6.28,1.28,5.882),(.018,.019,.029),9,5)
+    disc((-6.799,1.093,5.841),.046,.018,SEAM,PAINT)
+    cable(ALLOY,ZINC,[(-6.799,1.102,5.841),(-6.799,1.236,5.844),(-6.781,1.28,5.881)],.006)
+    ball(PAINT,SEAM,(-6.781,1.28,5.882),(.018,.019,.029),9,5)
     # Receipting machine, red tear blade and a curled strip of thermal paper.
-    with at((-6.462,1.116,5.817)):
+    with at((-6.579,1.116,5.817)):
         press(PAINT,SHELL,(0,.053,0),(.193,.105,.122),.012,.006)
         box(PAINT,SEAM,(0,.106,0),(.131,.006,.023))
         box(GLAZE,WINE,(0,.11,.014),(.134,.008,.003))
         grid(PAINT,WHITE,(2,8),lambda u,v:((u-.5)*.104,.11+.063*sin(pi*v),.12*v),reverse=True)
+    # Files, stamp, clipboard and medicines occupy this rear counter.
+    with at((-7,0,3.76),(0,pi,0),.815): stool()
+    box(PAINT,JADE,(-7,.504,2.544),(2.349,.992,.969))
+    slab((-7,1.018,2.545),(2.42,.06,1.03),'a3bcb0')
+    for j in range(5):
+        x=-7.93+j*.466
+        box(PAINT,'7c9c90',(x,.549,3.04),(.456,.871,.029))
+        box(ALLOY,ZINC,(x,.826,3.074),(.157,.019,.046))
     # A shaded ventilation return on the back office wall, above staff.
     for x in (-7.303,-6.106):
         press(PAINT,SHELL,(x,2.199,2.108),(.91,.339,.178),.034,.009)
@@ -197,12 +261,18 @@ def cuff():
 def samples():
     row, place = seat(labs,0,1)
     with row, place: booklet(RECORD)
-    # Hang the two local plates from the existing aluminium header,
-    # above the sightline between a standing visitor and a seated nurse.
+    # One higher fascia and two padded risers on the surveyed chairs.
+    box(PAINT,BLUE,(-5.931,2.253,-6.023),(2.789,.345,.071))
+    box(ALLOY,ZINC,(-5.931,2.056,-6.14),(2.749,.042,.22))
+    box(GLAZE,IVORY,(-5.931,2.016,-6.196),(2.362,.039,.088))
     for k,x in enumerate((-6.596,-5.25)):
-        for dx in (-.371,.371):
-            rod(ALLOY,ZINC,(x+dx,2.051,-6.07),(x+dx,1.84,-6.068),.008)
-        plate(k+4,x,1.826,-6.039,1.088)
+        plate(k+4,x,2.249,-5.948,1.184)
+        paving(PAINT,WHITE,(x,.005,-4.256),(.392,.392),desk_uv(k+2))
+        slab((x,.569,-6.783),(.388,.166,.35),SEAM)
+        slab((x,.698,-6.783),(.457,.092,.387),JADE,CLOTH,.011)
+        box(ALLOY,ZINC,(x,.237,-6.408),(.468,.024,.068))
+    with at((-4.824,.905,-6.321),(0,.437,0),.82): terminal()
+    with at((-7.034,.905,-6.295),(0,pi-.044,0),.83): ledger()
     # The right-hand draw window has a stopped rack, the left a gauze tray.
     with at((-4.88,.905,-6.058)):
         for y in (.012,.069): box(PAINT,JADE,(0,y,0),(.246,.017,.163))
@@ -452,15 +522,15 @@ def laundry():
 
 def bake():
     mill.FOLDER=OUT
-    for name in ('effects.png','windows.png','labs.png'):
+    for name in ('effects.png','windows.png','labs.png','desk.png'):
         mill.import_card(OUT/name)
     batches={}
     for key,draw in [
         ('Reception',registration), ('Dispensary',dispensary),
-        ('ClosedFee',lambda: shutter((-6.54,1.469,5.707),0,.636)),
+        ('ClosedFee',lambda: shutter((-6.44,1.576,5.707),0,.964,.954)),
         ('ClosedRx',lambda: shutter((9.813,1.527,7.15),-Q,.88)),
-        ('ClosedDraw',lambda: shutter((-6.596,1.184,-6.303),0,1.261,.55)),
-        ('ClosedLab',lambda: shutter((-5.25,1.184,-6.303),0,1.261,.55)),
+        ('ClosedDraw',lambda: shutter((-6.596,1.38,-6.16),0,1.303,.934)),
+        ('ClosedLab',lambda: shutter((-5.25,1.38,-6.16),0,1.303,.934)),
         ('Waiting',waiting_room), ('Consultation',consultation), ('Infusion',infusion),
         ('Samples',samples), ('Paediatrics',paediatrics), ('Records',records),
         ('Station',rounds), ('Family',family), ('Bedside',bedside), ('Night',night),

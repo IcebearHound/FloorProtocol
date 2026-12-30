@@ -18,11 +18,12 @@ const TESTS="Buildings/B01/HospitalUpper/Floor2/Clinic2013"
 const CASHIER="收费员小陶"
 const TECH="采血员小孟"
 const ANALYST="检验员小杜"
+const TRIAGE_SEAT=Vector3(-7.44,.425,5.025)
 # Anchor all the fittings, staff, listener and closure on the same deck.
 const DESKS={
-	FEE:{"room":HALL,"person":CASHIER,"skin":"29_Female","at":Vector3(-6.199,.04,3.798),"shutter":"ClosedFee"},
-	DRAW:{"room":TESTS,"person":TECH,"skin":"25_Doctor","at":Vector3(-6.596,0,-6.815),"shutter":"ClosedDraw"},
-	LAB:{"room":TESTS,"person":ANALYST,"skin":"26_Doctor","at":Vector3(-5.25,0,-6.815),"shutter":"ClosedLab"}
+	FEE:{"room":HALL,"person":CASHIER,"skin":"37_Female","at":Vector3(-6.44,.425,5.025),"shutter":"ClosedFee"},
+	DRAW:{"room":TESTS,"person":TECH,"skin":"25_Doctor","at":Vector3(-6.596,.26,-6.776),"shutter":"ClosedDraw"},
+	LAB:{"room":TESTS,"person":ANALYST,"skin":"26_Doctor","at":Vector3(-5.25,.26,-6.776),"shutter":"ClosedLab"}
 }
 
 static func outpatient(view: Dictionary) -> bool:
@@ -42,13 +43,53 @@ static func fit_window(hall: Node3D,key: String,x: float,title: String) -> Area3
 		hall.add_child(window)
 	var upstairs=key in [DRAW,LAB]
 	var shape=BoxShape3D.new()
-	shape.size=Vector3(1.12,.71,.088) if upstairs else Vector3(.712,.727,.12)
+	shape.size=Vector3(1.12,.84,.088) if upstairs else Vector3(.854,.87,.12)
+	if key==FRONT:
+		# Retain the free ray to the civic pickup at X=-7.80 beside 01.
+		shape.size.x=.65
+		window.get_child(0).position.x=.065
 	window.get_child(0).shape=shape
-	window.position=Vector3(x,1.285,-5.786) if upstairs else Vector3(x,1.47,5.95)
-	window.set_meta("approach",Vector3(x,.04,-4.765) if upstairs else Vector3(x,.04,6.76))
+	window.position=Vector3(x,1.41,-5.786) if upstairs else Vector3(x,1.56,5.95)
+	window.set_meta("approach",Vector3(x,.04,-4.765) if upstairs else Vector3(x,.04,6.9))
 	window.set_meta("title",title)
 	window.set_meta("public_side",Vector3.BACK)
 	return window
+
+static func task_light(room: Node3D,at: Vector3,faces: Vector3):
+	# One shielded strip per pair, aimed back into the booth. No independent
+	# glow on the signs or the terminals when the street circuit goes out.
+	var strip=SpotLight3D.new()
+	strip.name="CounterStrip"
+	strip.set_meta("circuit","shop")
+	strip.light_color=Color("ffefdc")
+	strip.light_energy=.89
+	strip.light_specular=.16
+	strip.light_bake_mode=Light3D.BAKE_DISABLED
+	strip.spot_range=1.99
+	strip.spot_angle=58.
+	strip.spot_attenuation=.75
+	strip.distance_fade_enabled=true
+	strip.distance_fade_begin=8.
+	strip.distance_fade_length=3.
+	strip.transform=Transform3D(Basis.looking_at(faces-at),at)
+	room.add_child(strip)
+
+static func furnish(map: Node3D):
+	var hall=map.get_node(HALL)
+	# Keep the old desk's collision and the civic parcel intact. The new
+	# station fills that footprint with two seats and a shallow worktop.
+	hall.get_node("ReceptionTable").hide()
+	hall.get_node("ReceptionChair").hide()
+	var nurse=hall.get_node("接诊护士")
+	# This existing seated scene includes a 16 cm cushion offset.
+	nurse.position=TRIAGE_SEAT-Vector3.UP*.16
+	hall.get_node("Nurse").position=nurse.position
+	var reserve=map.get_node("Buildings/B01/HospitalUpper")
+	for name in ["Med_1","Med_14","Med_3"]:
+		var item=reserve.get_node(name)
+		item.position.z-=2.25
+	task_light(map.get_node(LOBBY),Vector3(-6.94,2.036,5.716),Vector3(-6.94,1.55,5.08))
+	task_light(map.get_node(TESTS),Vector3(-5.93,1.972,-6.196),Vector3(-5.93,1.4,-6.73))
 
 static func staff(map: Node3D,key: String):
 	var row=DESKS[key]
@@ -61,11 +102,10 @@ static func staff(map: Node3D,key: String):
 	hall.add_child(desk)
 	var clerk=preload("res://scripts/staff_avatar.gd").new()
 	desk.add_child(clerk)
-	clerk.build(false,3,"cast/psx/Character_"+row.skin,key==FEE)
-	if key!=FEE:
-		clerk.locomotion="seated"
-		clerk.animation.play("motion/seated")
-		clerk.animation.seek(0,true)
+	clerk.build(false,3,"cast/psx/Character_"+row.skin)
+	clerk.locomotion="seated"
+	clerk.animation.play("motion/seated")
+	clerk.animation.seek(0,true)
 	var refits=map.get_meta("thermal_refits",[])
 	refits.append_array(clerk.find_children("*","MeshInstance3D",true,false))
 	map.set_meta("thermal_refits",refits)
@@ -75,8 +115,8 @@ static func install(c):
 	if not hall or not c.map.has_node(LOBBY+"/ClosedFee"): return
 	# Both a staged activation and a direct map can have bound the old broad
 	# box already. Keep its identity; publish the two finished surfaces once.
-	c.bind_target(fit_window(hall,FRONT,-7.345,"01 · 挂号分诊"))
-	c.bind_target(fit_window(hall,FEE,-6.52,"02 · 缴费查询"))
+	c.bind_target(fit_window(hall,FRONT,TRIAGE_SEAT.x,"01 · 挂号分诊"))
+	c.bind_target(fit_window(hall,FEE,DESKS[FEE].at.x,"02 · 缴费查询"))
 	var labs=c.map.get_node(TESTS)
 	c.bind_target(fit_window(labs,DRAW,DESKS[DRAW].at.x,"04 · 采血问询"))
 	c.bind_target(fit_window(labs,LAB,DESKS[LAB].at.x,"05 · 检验问询"))

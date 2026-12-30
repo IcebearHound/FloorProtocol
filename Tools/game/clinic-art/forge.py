@@ -9,6 +9,9 @@ sys.dont_write_bytecode=True
 ROOT=Path(__file__).resolve().parent
 sys.path[:0]=[str(ROOT),str(ROOT.parent/'last_service')]
 import mill
+# mill prepends last_service, which also has a stairwell module. Resolve
+# the clinic stair and top rail from this drawing set, not the SAFE kit.
+sys.path.insert(0,str(ROOT))
 from shop import FINISH, stock
 from plan import OUT, drawing
 from circulation import emit

@@ -66,6 +66,12 @@ func visit(key: String):
 	var actor=action.dialogue_actor
 	check(is_instance_valid(actor) and actor.is_visible_in_tree() and actor not in staff and actor==action.DialogueActor.for_station(c,key,false),"on-duty speaker "+key)
 	staff.append(actor)
+	if is_instance_valid(actor) and key!=Desk.RX:
+		var seat: Vector3=target.get_parent().to_local(actor.global_position)
+		var inset: float=target.position.z-seat.z
+		var height=.26 if key in [Desk.DRAW,Desk.LAB] else .425
+		check(actor.locomotion=="seated" and absf(seat.x-target.position.x)<.07 and absf(seat.y-height)<.06 and inset>.71 and inset<1.1,"seated at own counter "+key)
+		if key==Desk.FEE: check(actor.appearance=="cast/psx/Character_37_Female","cashier in blue uniform")
 	match key:
 		Desk.FRONT:
 			await ask(key,"route","101","01-triage")
@@ -95,18 +101,20 @@ func drill():
 	var bag=c.campaign_inventory.contents().duplicate(true)
 	await vista("home-calendar",Life.HOME,Vector3(-4.28,5.43,.88),Vector3(-5.398,5.29,-1.82))
 	await vista("home-breakfast",Life.HOME,Vector3(3.47,2.19,1.56),Vector3(3.57,1.47,.06))
-	await vista("home-sofa",Life.HOME,Vector3(5.89,1.74,4.43),Vector3(4.35,1.09,2.76))
+	await vista("home-sofa",Life.HOME,Vector3(5.265,1.81,4.013),Vector3(4.285,1.11,2.773),66.)
 	await vista("community-mail","Buildings/NPCResidence/PostBoxes",Vector3(.09,.38,1.49),Vector3(0,.14,0))
 	await vista("diner-tea","BreakfastService",Vector3(-95.66,2.09,-77.38),Vector3(-96.31,1.434,-78.37))
 	await vista("grocer-tea","TillFittings",Vector3(3.11,2.42,-75.48),Vector3(4.54,1.96,-75.98))
 	await vista("laundry-cloth","WashHouse",Vector3(-44.88,2.21,-74.47),Vector3(-44.39,1.64,-73.03))
 	await vista("01-03-hall",Life.LOBBY,Vector3(.42,1.58,9.79),Vector3(.84,1.59,3.17),130.)
 	await vista("01-02-open",Life.LOBBY,Vector3(-6.92,1.59,8.22),Vector3(-6.94,1.47,5.87),55.)
+	await vista("01-02-queue",Life.LOBBY,Vector3(-6.87,1.76,8.95),Vector3(-6.94,.81,6.23),72.)
 	await vista("03-open",Life.LOBBY,Vector3(6.82,1.58,7.88),Vector3(10.,1.43,7.15),49.)
 	await vista("waiting",Life.LOBBY,Vector3(-9.44,1.51,7.09),Vector3(-11.49,.72,7.14),67.)
 	await vista("101-doctor",Life.LOBBY,Vector3(-3.09,1.51,-1.92),Vector3(-3.41,1.04,-3.48))
 	await vista("105-infusion",Life.LOBBY,Vector3(8.02,1.56,-6.33),Vector3(8.58,1.18,-8.85))
 	await vista("04-05-open",Life.LABS,Vector3(-5.9,1.57,-3.31),Vector3(-5.93,1.26,-6.13))
+	await vista("04-05-queue",Life.LABS,Vector3(-5.9,1.76,-2.44),Vector3(-5.93,.79,-5.82),70.)
 	await vista("203-children",Life.LABS,Vector3(7.04,1.55,3.95),Vector3(9.31,1.22,2.5))
 	await vista("nurse-station",Life.WARD,Vector3(-.86,1.58,.54),Vector3(0,1.375,3.39))
 	await vista("beds-13-15",Life.WARD,Vector3(8.56,1.61,5.74),Vector3(8.68,1.,2.49))

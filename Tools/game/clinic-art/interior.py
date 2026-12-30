@@ -86,20 +86,24 @@ def doorway(w,k,low,top):
             box('Frost','adcdc5',(0,(top+low)*.5,0),(w-.066,top-low-.048,.007))
             return
         if k=='cash':
-            # No centre stile here: see the receptionist and the live
-            # parcel on the original desk across the service aperture.
+            # Short side lights leave two one-metre service apertures.
+            # The central mullion belongs to the numbered counter unit.
             slab(bone,(0,low+.021,0),(w+.094,.042,.214))
             for s in BOTH:
-                box('Frost','dfefe6',(s*w*.387,(low+top)*.5,0),(w*.188,top-low-.082,.008))
-                box(S,zinc,(s*w*.293,(low+top)*.5,0),(.024,top-low,.047))
+                box('Frost','dfefe6',(s*w*.438,(low+top)*.5,0),(w*.104,top-low-.082,.008))
+                box(S,zinc,(s*w*.386,(low+top)*.5,0),(.024,top-low,.047))
             return
         box(M,pool,(0,low-.043,0),(w+.083,.088,.638))
         slab(bone,(0,low,0),(w+.121,.049,.668))
         for s in (-1,0,1):
             box(S,gray,(s*w*.492,(low+top)*.5,0),(.042,top-low,.096))
+        # Keep the 204 records hatch as drawn. Only 205 gets a short
+        # transom clear of the seated technicians' sightline.
+        lip=.207 if k=='draw' else .609
+        height=lip-.047
         for s in BOTH:
-            box('Frost','d9e1dd',(s*w*.245,top-.319,-.011),(w*.482,.562,.009))
-            box(S,gray,(s*w*.245,top-.609,-.01),(w*.481,.032,.055))
+            box('Frost','d9e1dd',(s*w*.245,top-.038-height*.5,-.011),(w*.482,height,.009))
+            box(S,gray,(s*w*.245,top-lip,-.01),(w*.481,.032,.055))
             if k=='draw':
                 slab('54807e',(s*w*.234,low+.069,.083),(.382,.088,.213),.045)
                 vial(-.349*s,low+.025,-.098,cap=wine)
@@ -227,7 +231,11 @@ def skirt(which):
     for i in range(14):
         box(M,'7ba696' if which=='register' else '7e9ba2',((i-6.5)*.155,.391,.037),(.145,.394,.021))
     box(M,color,(0,.692,.043),(2.229,.367,.045))
-    plate(('receipt' if which=='transfer' else which),(0,.684,.068),1.427 if which=='transfer' else 1.866,.299)
+    if which=='transfer':
+        plate('receipt',(0,.684,.068),1.427,.299)
+    else:
+        for y in (.524,.832):
+            box(S,zinc,(0,y,.071),(2.211,.013,.012))
 
 
 def call_box():

@@ -6,6 +6,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D prints : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D enamel : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D labs : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D desk_art : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 varying vec3 site;
 varying vec3 face;
@@ -19,14 +20,16 @@ void fragment() {
 	vec3 base=COLOR.rgb;
 	vec2 dx=dFdx(UV),dy=dFdy(UV);
 	float rough=UV.y;
-	bool sign_face=UV.x>1.;
+	bool sign_face=UV.x>1. && UV.x<3.;
 	if(UV.x>=0.) {
 		vec3 ink;
-		if(UV.x>2.) ink=textureGrad(labs,UV-vec2(2.,0.),dx,dy).rgb;
+		if(UV.x>3.) ink=textureGrad(desk_art,UV-vec2(3.,0.),dx,dy).rgb;
+		else if(UV.x>2.) ink=textureGrad(labs,UV-vec2(2.,0.),dx,dy).rgb;
 		else if(sign_face) ink=textureGrad(enamel,UV-vec2(1.,0.),dx,dy).rgb;
 		else ink=textureGrad(prints,UV,dx,dy).rgb;
 		if(OUTPUT_IS_SRGB) ink*=ink;
-		base*=ink;
+		// Pale reflective numerals still follow power and torch lighting.
+		base*=sign_face ? min(vec3(1.),ink*1.28) : ink;
 		rough=sign_face ? .34 : .76;
 	}
 	vec2 p=face.y>max(face.x,face.z) ? site.xz : vec2(face.x>face.z ? site.z : site.x,site.y);
