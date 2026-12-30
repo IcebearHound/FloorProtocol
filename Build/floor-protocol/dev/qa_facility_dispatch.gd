@@ -264,6 +264,7 @@ func call_lift():
 	if not await reach_reader(): return
 	await look_at_site(game.world.targets.exit.position,"before")
 	if not check(p.aim_target()=="exit" and game.director.lift_step(p)=="off","real button in reach"): return
+	check(on_glass(lift.car,"B1/来访核验"),"B1 stop on the lobby glass, not the car number")
 	s.power_done=true; s.fuses_installed=true
 	await floor_test.wait(.22)
 	check(lift.status=="待交接" and not game.hud.interaction_indicator.visible,"reader requires more than power")
@@ -317,6 +318,8 @@ func call_lift():
 	check(p.hold_progress==0 and not game.hud.interaction_indicator.visible and deadline==s.elevator_ready_at and not game.subway.active(),"no progress, repeated call or early departure")
 	await key_event(KEY_E,false)
 	await floor_test.shot("waiting")
+	var eta=lift.status.replace(" ","").trim_prefix("到站")
+	check(eta.ends_with("秒") and on_glass(lift.sign,"到站"+eta) and on_glass(lift.car,"接驳梯"+eta) and on_glass(lift.tag,"来梯上行"),"reader and car show the same recall countdown")
 	if not await move_to(Vector2(0,16.)): return
 	await look_at_site(Vector3(0,1.52,20.),"en-route")
 	Input.action_press("forward"); await floor_test.wait(1.85)
@@ -329,6 +332,8 @@ func call_lift():
 	await floor_test.wait(.87)
 	await floor_test.shot("arrived")
 	if not check(lift.status=="已到站" and game.director.lift_step(p)=="enter" and not game.hud.interaction_indicator.visible,"walk in; arrival never enables E travel"): return
+	for panel in [lift.car,lift.sign,lift.tag]:
+		check(panel.face.is_visible_in_tree() and is_instance_valid(panel.depth_glass) and not panel.depth_glass.visible,"printed arrival replaces recall glass "+str(panel.get_path()))
 	if not await reach_reader(): return
 	await look_at_site(game.world.targets.exit.position,"after-call")
 	if not check(p.aim_target()=="exit","reader remains physically targetable"): return
@@ -356,3 +361,7 @@ func call_lift():
 		check(lift.cabin.reflection and lift.cabin.count_text.text.ends_with("02  /  01") and game.director.outside_lift()==0,"only the display counted an extra passenger")
 	await floor_test.wait(1.55)
 	check(game.subway.active(),"walk-in sends the actual party to the platform")
+
+func on_glass(panel,legend: String) -> bool:
+	var glass=panel.depth_glass
+	return is_instance_valid(glass) and glass.is_visible_in_tree() and glass.text.replace(" ","")==legend and not panel.face.visible

@@ -28,6 +28,9 @@ const SCREENS=[
 ]
 const MEALS=["晚餐·本批12份","早餐·本批13份","早餐·12份撤1份"]
 const LINES=["内线","来电","通话"]
+# 07 is the car number. The surveyed B1 stop and recall messages are
+# electronic legends, not floor numbers on the old 01..07 strip.
+const LANDING=["B1/来访核验","B1/核验层","B1到站","来梯上行"]
 static var frames={}
 
 static func _static_init():
@@ -74,9 +77,9 @@ func tint():
 
 func select_frame():
 	var key=text.replace(" ","")
-	# The inbound car measures 6.3 m, not seven floors. Decimal readings do
-	# not exist on the fixed 01..07 landing negatives or the ticket dies.
-	if key.begins_with("↓") and key.ends_with("m"):
+	var depth=key.begins_with("↓") and key.ends_with("m")
+	var eta=key.ends_with("秒") and (key.begins_with("接驳梯") or key.begins_with("到站"))
+	if depth or eta or key in LANDING:
 		if number: number.hide()
 		if face: face.hide()
 		if not depth_glass:
@@ -85,11 +88,13 @@ func select_frame():
 			depth_glass.font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 			depth_glass.font_size=96
 			depth_glass.outline_size=0
-			depth_glass.pixel_size=minf(span.y/136.,span.x/426.)
 			depth_glass.position.z=.001
 			depth_glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if face: depth_glass.layers=face.layers
 			add_child(depth_glass)
+		# The same glass changes from a short reading to a full stop name.
+		var width=depth_glass.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,depth_glass.font_size).x
+		depth_glass.pixel_size=minf(span.y/136.,span.x/maxf(426.,width*1.04))
 		depth_glass.text=text
 		depth_glass.modulate=modulate
 		depth_glass.show()

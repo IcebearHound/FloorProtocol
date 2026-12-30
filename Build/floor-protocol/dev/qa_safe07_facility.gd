@@ -118,7 +118,8 @@ func glazing(layout):
 func closed_doors():
 	for key in game.world.doors:
 		var d=game.world.doors[key]
-		check(not d.opened and not game.state.doors[key] and not through(d) and rays(d,false),"shut and blocking "+key)
+		check(not d.opened and not game.state.doors[key] and not through(d),"shut and blocking "+key)
+		check(rays(d,false),"closed leaf and meeting seal "+key)
 		for side in [-1.,1.]:
 			var at=d.root.to_global(Vector3(0,0,side*.90))
 			face_at(at,game.world.targets[key].position)
@@ -177,6 +178,7 @@ func pressure_cycle():
 		var pair=Air.PAIRS[channel]
 		await cross_lock(channel,pair[0])
 		if not Air.ONEWAY.has(pair[1]): await cross_lock(channel,pair[1])
+		s=game.state
 		# A guest saved between leaves with no surviving timer can always
 		# call either face, even on a normally one-way route.
 		for key in pair:
@@ -216,7 +218,8 @@ func cross_lock(channel: String,key: String):
 	game._action(p.peer_id,"door",key)
 	if not check(entry.opened and s.has(channel) and not Air.request(game,exit_gate.key,b+inward),"exclusive request "+key): return
 	await stroke(.81)
-	check(rays(entry,true) and rays(exit_gate,false) and sweep(p.position,center),"walk to the middle with opposite side closed "+key)
+	check(rays(entry,true) and sweep(p.position,center),"walk to the middle "+key)
+	check(not exit_gate.opened and exit_gate.amount==0. and rays(exit_gate,false),"opposite side closed "+exit_gate.key)
 	p.position=a
 	s.elapsed+=6.; Air.tick(game)
 	check(entry.opened and entry.amount==1. and not Air.trips(game,a+Vector3.UP*Levels.RISE,key),"safety beam belongs to this deck "+key)
@@ -236,17 +239,25 @@ func cross_lock(channel: String,key: String):
 	Air.tick(game); audio.present(game)
 	if key==Air.A:
 		check(audio.tracks[0].visible and audio.tracks[7].visible and not audio.tracks[9].visible,"wet steps climb the inner glass in sequence")
-	var snapshot=s.duplicate(true)
-	Air.resume(snapshot)
-	check(snapshot[channel].phase==Air.BALANCE and snapshot[channel].until==s[channel].until and rays(entry,false) and rays(exit_gate,false),"sealed interval survives reload "+key)
+	# Restore the actual leaf poses and continue on the decoded clock, not
+	# the still-live pre-save dictionary. Report relay and contact separately.
+	var deadline=s[channel].until
+	game.state=bytes_to_var(var_to_bytes(s))
+	s=game.state
+	c.facility_story._restore_door_poses()
+	var restored=s.get(channel,{})
+	check(restored.get("phase")==Air.BALANCE and restored.get("entry")==key and restored.get("until")==deadline,"sealed interval survives reload "+key)
+	check(entry.amount==0. and exit_gate.amount==0. and rays(entry,false) and rays(exit_gate,false),"both seals after reload "+key)
 	s.elapsed+=duration*.30; Air.tick(game)
 	await stroke(.81)
-	check(exit_gate.opened and rays(exit_gate,true) and rays(entry,false) and sweep(center,b+inward*1.2),"opposite passage clear "+exit_gate.key)
+	check(exit_gate.opened and rays(exit_gate,true) and sweep(center,b+inward*1.2),"opposite passage clear "+exit_gate.key)
+	check(not entry.opened and entry.amount==0. and rays(entry,false),"entry stays sealed during release "+key)
 	p.position=b; s.elapsed+=2.; Air.tick(game)
 	check(exit_gate.opened and not entry.opened,"exit beam holds open "+key)
 	p.position=b+inward*1.2; Air.tick(game)
 	await stroke(.81); Air.tick(game)
-	check(not s.has(channel) and not exit_gate.opened and rays(exit_gate,false),"empty lock parks "+key)
+	check(not s.has(channel) and not exit_gate.opened and exit_gate.amount==0.,"empty lock parks "+key)
+	check(rays(exit_gate,false),"parked exit seal "+exit_gate.key)
 
 func return_weighing(choice: String):
 	var s=game.state
@@ -551,10 +562,14 @@ func through(d) -> bool:
 func rays(d,opened: bool) -> bool:
 	var edge=d.opening_width*.4
 	if d.mechanism=="fold": edge=minf(edge,d.opening_width*.5-.222)
-	for u in [-edge,-edge*.45,0.,edge*.45,edge]:
+	var samples=[-edge,-edge*.45,0.,edge*.45,edge]
+	if d.mechanism=="fold": samples.append_array([-d.opening_width*.25,d.opening_width*.25])
+	for u in samples:
 		var a=d.root.to_global(Vector3(u,1.25,-.56))
 		var b=d.root.to_global(Vector3(u,1.25,.56))
-		if game.clear_line(a,b)!=opened: return false
+		if game.clear_line(a,b)!=opened or game.clear_line(b,a)!=opened or (not opened and game.clear_line(a,b,8)):
+			print("DOOR_CONTACT ",d.key," local_x=",u," expected_open=",opened," stroke=",d.amount)
+			return false
 	return true
 
 func face_at(place: Vector3,target: Vector3):
@@ -731,7 +746,8 @@ func exhibit(key: String,lane: int):
 			book.refund={"step":3,"released":t-3.4}
 			if key=="return_double": book.refund.claimed=t-.55
 		"staff","depth":
-			book.sounding={"at":t-29.,"readers":{p.peer_id:{"landings":10,"last":6,"arm":7,"steps":4,"arrived":t-2.}}}
+			var reader={"landings":10,"last":6,"arm":7,"steps":4,"farthest":1.16,"arrived":t-2.}
+			book.sounding={"at":t-29.,"deepest":reader.landings,"readers":{p.peer_id:reader}}
 		"shadow","extra_shadow": book.negative={"at":t-6.8,"index":2,"dark":t-4.5}
 		"carbon": s.section_file={"entered":t-5.,"at_desk":t-2.5}
 	if key.begins_with("phone_"):

@@ -97,6 +97,10 @@ class Scene:
         self.meta(mechanism=dr['kind'],gate=dr['gate'],rooms=dr['rooms'],clear_width=dr['width'],
                   title=dr['label'],schedule=dr['schedule'])
         h=2.56 if dr['kind']=='pneumatic' else 2.39
+        # Opposed leaves need a compressible lip. Coplanar box ends can
+        # round apart in world space, leaking a ray down the closed seam.
+        # Only the contact extends 1 mm per edge; keep the hinges and rails.
+        split=len(dr['leaves'])>1 and self.dwg.code!='P' and dr['kind']!='dispatch'
         # The moving transform lives on each rigid leaf; the ray target stays at the sill.
         for i,(model,x,y,z,w,slide,yaw,swing) in enumerate(dr['leaves']):
             offset=w*.5*(1 if i==0 else -1) if swing else 0.
@@ -108,7 +112,8 @@ class Scene:
             if key.startswith('safe_room_'):
                 self.meta(hinge=True,door_key=key,open_angle=swing,campaign_target=key)
                 self.make('Leaf',node,(offset,1.225,0))
-            self.solid('Contact',node,(offset,h*.5-y,0),(1.05 if model=='check_leaf' else w,h,.152 if y else .111))
+            span=(1.05 if model=='check_leaf' else w)+(.002 if split else 0.)
+            self.solid('Contact',node,(offset,h*.5-y,0),(span,h,.152 if y else .111))
             self.make('Panel',node,(offset,0.,0.),(0,yaw,0),model=model,scale=(w,1.,1.))
         if self.dwg.code=='P' and not key.startswith('safe_room_'):return
         self.area(key,root,(0,1.217,0),(dr['width']+.115,2.422,.961 if dr['kind']=='pneumatic' else .573),dr['label'],0)
