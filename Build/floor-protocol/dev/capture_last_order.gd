@@ -7,6 +7,7 @@ extends SceneTree
 ## --write-movie <dir>/order.png --script res://dev/capture_last_order.gd
 ## -- --development --five-day-dev. Keep the matching WAV; the LAST_ORDER
 ## marks locate each take, excluding startup and the reposition between them.
+## Append --booth-only to stop after the receipt instead.
 const SIZE=Vector2i(1920,1080)
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Edit=preload("res://scripts/campaign/east_signal.gd")
@@ -87,6 +88,9 @@ func record():
 		return
 	print("LAST_ORDER bill frame=",Engine.get_frames_drawn())
 	for frame in 112: await process_frame
+	if "--booth-only" in OS.get_cmdline_user_args():
+		await end_take(game)
+		return
 	# The operator's second mark is the till. After the pickup the game
 	# alone drives the lens, the sound buses and the return to first person.
 	chapter.rehouse_player(1,chapter.ORIGIN+Space.point(chapter,"B06",Vector3(59.84,.08,-66.14)))
@@ -118,6 +122,9 @@ func record():
 		quit(2)
 		return
 	for frame in 58: await process_frame
+	await end_take(game)
+
+func end_take(game):
 	# Keep the root render target valid for MovieWriter through its last
 	# frame. Normal desktop shutdown retires the Windows viewport early.
 	game.return_menu()

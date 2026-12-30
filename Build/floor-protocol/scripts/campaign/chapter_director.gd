@@ -2944,7 +2944,10 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/five_day_visuals")
 	if is_instance_valid(stamina_status): stamina_status.visible=false
 	refresh_objective_hud(delta)
-	crosshair.visible=camera_install.key.is_empty() and not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	# While seated, the cup and the stand-up key are the only controls.
+	# Do not put the aiming dot in the middle of the split in the pie.
+	var no_aim=is_instance_valid(game.local_player) and (wardrobe.hidden(game.local_player) or five_day.pizza.seated(game.local_player.peer_id))
+	crosshair.visible=not no_aim and camera_install.key.is_empty() and not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty()
 	if preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
 		campaign_inventory.slots.hide(); handbook.quickbar.hide(); crosshair.hide()
 	if handbook.phone.camera_app.live:

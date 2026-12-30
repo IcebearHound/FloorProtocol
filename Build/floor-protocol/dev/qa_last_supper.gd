@@ -142,7 +142,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	match task_id:
 		"gather":
 			await step(41)
-			check(not c.objective_hud.visible and "举杯" in c.handbook.quickbar.text and not "背包" in c.handbook.quickbar.text,"the seated footer replaces unavailable inventory and waypoint hints")
+			check(not c.objective_hud.visible and not c.crosshair.visible and "举杯" in c.handbook.quickbar.text and not "背包" in c.handbook.quickbar.text,"only the cup and stand-up controls at the table; no reticle on the meal")
 			if not check(meal.seated(p.peer_id) and p.avatar.locomotion=="seated" and not c.panel.visible,"one E begins the actual seat pose without choices"): return false
 			var pin=c.handbook.quickbar.get_node_or_null("RaiseCup")
 			check(pin and pin.is_visible_in_tree() and c.handbook.quickbar.get_meta("action_footer_cues",[]).size()==1,"one cue on the cup, not two prompts")
@@ -172,7 +172,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			check(c.Household.evening(c.public) and c.State.FiveDay.minute(c.public)==1138,"the cut to evening occurs when standing up, not during the crossing")
 			snap("stood")
 			print("TOAST palm=",grip," echo=",echo," ice=",taps)
-			check(c.objective_hud.visible and "背包" in c.handbook.quickbar.text,"standing returns the normal HUD")
+			check(c.objective_hud.visible and c.crosshair.visible and "背包" in c.handbook.quickbar.text,"standing returns the normal HUD and aim point")
 			var album=meal.fittings.Album
 			var photo=album.NEXT_DOOR if decline else album.EMPTY
 			check(meal.fittings.booth_print.get_meta("photo")==photo and meal.fittings.counter_print.get_meta("photo")==photo and c.public.five_day.world.pizza.get("souvenir")==photo,"the same photograph travels from the table to the till")
