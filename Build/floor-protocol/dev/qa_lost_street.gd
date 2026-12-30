@@ -187,8 +187,20 @@ func close_during_capture():
 	var later=Image.create(120,72,false,Image.FORMAT_RGB8)
 	later.fill(Color.BLUE)
 	service.queue_photo(later,["copy"])
+	check(service.negatives.size()==2 and service.negatives.back().task<0 and service.photos.is_empty(),"only one writer owns the album; no early index publication")
+	if DisplayServer.get_name()!="headless":
+		check(service.photo("copy").get_image().get_pixel(60,36)==Color.BLUE,"last queued exposure is immediately visible")
 	service._process(0.) # No active campaign: drain before a different save takes over.
 	check(service.negatives.is_empty() and service.photos.size()==2,"switching campaigns retires both jobs")
+	var first=service.photos["first"]
+	var before=service.revision
+	var blocked=folder.get_current_dir().path_join("index.tmp")
+	check(DirAccess.make_dir_absolute(blocked)==OK,"simulate unwritable index")
+	service.queue_photo(later,["first","failed"])
+	service.collect_photos(true)
+	check(not service.photos.has("failed") and is_same(service.photos["first"],first) and service.revision==before,"failed index is not published")
+	check(Image.load_from_file(first.path).get_pixel(60,36)==Color.RED,"failed index preserves previous original")
+	check(DirAccess.remove_absolute(blocked)==OK,"restore test folder")
 	service.queue_photo(later,["last"])
 	service.free() # No frame to poll the last worker.
 	var index=JSON.parse_string(FileAccess.get_file_as_string(folder.get_current_dir().path_join("index.json")))

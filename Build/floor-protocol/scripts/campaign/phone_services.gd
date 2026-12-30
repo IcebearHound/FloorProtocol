@@ -12,8 +12,8 @@ var album=""
 var known={}
 var photos={}
 
-# The render and album index stay on the main thread. A worker gets
-# a private image, not the viewport or the current campaign.
+# One writer per album. The worker only sees the shutter image, paths and
+# a private index. Never pass it the scene tree, live ledger or camera roll.
 class Negative extends RefCounted:
 	var picture: Image
 	var keys: Array
@@ -24,8 +24,38 @@ class Negative extends RefCounted:
 	var task=-1
 	var png=PackedByteArray()
 
-	func encode(copy: Image):
+	var recorded=false
+	var encode_us=0
+	var write_us=0
+	var queued_us=Time.get_ticks_usec()
+	var additions={}
+
+	func develop(copy: Image,folder: String,index: Dictionary):
+		var start=Time.get_ticks_usec()
 		png=copy.save_png_to_buffer()
+		var encoded=Time.get_ticks_usec()
+		encode_us=encoded-start
+		recorded=archive(folder,index)
+		write_us=Time.get_ticks_usec()-encoded
+
+	func archive(folder: String,index: Dictionary) -> bool:
+		if png.is_empty(): return false
+		index.merge(additions,true)
+		var file=FileAccess.open(folder+"/index.tmp",FileAccess.WRITE)
+		if not file: return false
+		file.store_string(JSON.stringify(index)); file.flush()
+		var status=file.get_error(); file.close()
+		if status!=OK: return false
+		for item in additions.values():
+			var path: String=item.path
+			var pending=FileAccess.open(path+".tmp",FileAccess.WRITE)
+			if not pending: return false
+			pending.store_buffer(png)
+			pending.flush()
+			status=pending.get_error()
+			pending.close()
+			if status!=OK or DirAccess.rename_absolute(path+".tmp",path)!=OK: return false
+		return DirAccess.rename_absolute(folder+"/index.tmp",folder+"/index.json")==OK
 
 var negatives: Array[Negative]=[]
 const Exposure=preload("res://scripts/campaign/repair_exposure.gd")
@@ -189,27 +219,42 @@ func capture(keys: Array,detail: String=""):
 
 func queue_photo(shot: Image,keys: Array,detail: String=""):
 	var job=Negative.new()
-	job.keys=keys
+	job.keys=keys.duplicate()
+	var caption="现场近照" if not detail.is_empty() else "本机发现时视角"
+	for key in keys:
+		var path=album+"/"+str(key).sha256_text()+".png"
+		job.additions[key]={"path":path,"time":job.taken,"view":caption}
 	job.picture=shot
 	if not detail.is_empty():
 		job.sensor=c.handbook.phone.prepare_camera(c)
 		job.entry=job.sensor.begin_print(Exposure.LABELS[detail],collect_photos.bind(true))
 		job.printout=Exposure.new()
 		job.printout.develop(c,detail,shot,"")
-	job.task=WorkerThreadPool.add_task(job.encode.bind(shot.duplicate()),false,"Develop discovery photo")
-	if job.task<0: job.encode(shot)
 	negatives.append(job)
+	if negatives.size()==1: start_writer(job)
+
+func start_writer(job: Negative):
+	# Only the head has a task. The next snapshot must include every prior
+	# success, but never a failed shot, even for two exposures of one clue.
+	var develop=job.develop.bind(job.picture.duplicate(),album,photos.duplicate(true))
+	job.task=WorkerThreadPool.add_task(develop,false,"Archive discovery photo")
+	if job.task<0: develop.call()
 
 func collect_photos(wait: bool):
-	# Keep capture order even if the second compression ends first.
 	while not negatives.is_empty():
 		var job: Negative=negatives.front()
 		if job.task>=0 and not wait and not WorkerThreadPool.is_task_completed(job.task): return
 		var trace=preload("res://scripts/campaign/loading_trace.gd").new("evidence")
 		if job.task>=0: WorkerThreadPool.wait_for_task_completion(job.task)
 		var closeup=not job.entry.is_empty()
-		var recorded=archive(job.png,job.keys,"现场近照" if closeup else "本机发现时视角",job.taken)
+		var recorded=job.recorded
+		if recorded:
+			# Keep the identity of unrelated entries used by open record views.
+			photos=photos.duplicate()
+			photos.merge(job.additions,true)
+			revision+=1
 		negatives.pop_front()
+		if not negatives.is_empty(): start_writer(negatives.front())
 		trace.mark("flush" if wait else "commit")
 		if closeup:
 			# One lossless encode, two independent files. Deleting or filling
@@ -223,29 +268,13 @@ func collect_photos(wait: bool):
 					if recorded and error==job.sensor.ROLL_FULL: problem="相册已满，已存入记录与核验"
 				job.printout.finish(problem)
 
+		if trace.enabled:
+			print("EVIDENCE_WRITE frame=",Engine.get_frames_drawn()," saved=",recorded,
+				" encode_ms=",job.encode_us/1000.," archive_ms=",job.write_us/1000.,
+				" total_ms=",(Time.get_ticks_usec()-job.queued_us)/1000.," flush=",wait)
+
 func _exit_tree():
 	collect_photos(true)
-
-func archive(png: PackedByteArray,keys: Array,caption: String,taken: String) -> bool:
-	if png.is_empty(): return false
-	var next=photos.duplicate()
-	for key in keys:
-		var path=album+"/"+str(key).sha256_text()+".png"
-		var pending=FileAccess.open(path+".tmp",FileAccess.WRITE)
-		if not pending: return false
-		pending.store_buffer(png)
-		pending.flush()
-		var status=pending.get_error()
-		pending.close()
-		if status!=OK or DirAccess.rename_absolute(path+".tmp",path)!=OK: return false
-		next[key]={"path":path,"time":taken,"view":caption}
-	var file=FileAccess.open(album+"/index.tmp",FileAccess.WRITE)
-	if not file: return false
-	file.store_string(JSON.stringify(next)); file.flush()
-	var status=file.get_error(); file.close()
-	if status!=OK or DirAccess.rename_absolute(album+"/index.tmp",album+"/index.json")!=OK: return false
-	photos=next; revision+=1
-	return true
 
 func photo(key: String) -> Texture2D:
 	# The record desk can open on the very first frame after discovery.

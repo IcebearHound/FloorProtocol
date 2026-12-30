@@ -168,7 +168,8 @@ py -B Tools/game/Test-GamePlayer.py $player --case lostrelay --headless-host --o
 ```
 
 - 按 `frame` 对齐 `frames.tsv`、`passage.tsv` 和 `viewport.tsv`。对比触发前、转入和回街的帧间隔；不能把同一个峰值移到走路途中就算解决。私景全遮挡时，`street_off=1` 对应主视口可见和阴影绘制均为零，私景仍有绘制。
-- `lost_fit/piece` 记录单次装配的主线程用时，`lost_fit/finish` 是提前到达时当帧补齐的剩余工作。用 `EVIDENCE_FRAME` 定位取证帧；`evidence/readback` 是读图，`queue` 是移交后台编码，`commit` 是落盘和提交索引，`flush` 包含切档、打开相册或退场时等待未完成任务的时间。
+- `lost_fit/piece` 记录单次装配的主线程用时，`lost_fit/finish` 是提前到达时当帧补齐的剩余工作。用 `EVIDENCE_FRAME` 定位取证帧；`evidence/readback` 是读图，`queue` 是交给后台归档，`commit` 是主线程收齐结果并更新记录，`flush` 包含切档、打开相册或退场时等待未完成任务的时间。
+- `EVIDENCE_WRITE` 另记每张图的无损编码（encode_ms）、原图和核验索引落盘（archive_ms）、排队到收齐（total_ms，含维修近照写相册）及核验保存结果。对比原来同步写盘的版本时，分别看取证到回街整段最慢帧与保存总延迟；不要把后台耗时叠加到主线程，也不要只比较提交耗时。
 - 用 `lost` 实走报告核对两次梯井取证：键相同，但新索引应指向本次画面，预览与磁盘解码的 RGB 像素逐点一致。`lostrelay` 双人用例检查断线重连、同伴接应和两名玩家各自的视角；无画面房主不计作双渲染性能测试。
 
 ### 复现第三天前门及维修拍照
