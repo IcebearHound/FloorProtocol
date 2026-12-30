@@ -150,17 +150,21 @@ func controller():
 	await step(100)
 	check(not p.restrained() and p.position.distance_to(original)<.15 and c.model.has_fact("five_borrowed_floor"),"thumbsticks solve the staircase without switching to mouse or keyboard")
 
-func check_negative(kind: int):
+func check_negative(kind: int,previous: Variant):
 	var key_name="five_"+Path.FACTS[kind]
 	var preview: Texture2D
+	# Ladder and Dawn rediscover the same fact in opposite directions.
+	# Neither its old path nor the old index entry proves this shot landed.
 	for frame in 12:
-		preview=c.services.photo(key_name)
-		if preview: break
+		if not is_same(previous,c.services.photos.get(key_name)) or c.services.negatives.any(func(job): return key_name in job.keys):
+			preview=c.services.photo(key_name)
+			break
 		await process_frame
 	if not check(is_instance_valid(preview) and preview.get_size()==Vector2(960,540),"discovery immediately viewable "+episode): return
 	var deadline=Time.get_ticks_msec()+2000
-	while not c.services.photos.has(key_name) and Time.get_ticks_msec()<deadline: await process_frame
-	if not check(c.services.photos.has(key_name),"discovery indexed on disk "+episode): return
+	while is_same(previous,c.services.photos.get(key_name)) and Time.get_ticks_msec()<deadline: await process_frame
+	var entry=c.services.photos.get(key_name)
+	if not check(entry!=null and not is_same(previous,entry),"new discovery indexed on disk "+episode): return
 	var disk=Image.load_from_file(c.services.photos[key_name].path)
 	if not check(disk and disk.get_size()==Vector2i(960,540),"discovery photo decodes from disk "+episode): return
 	var shown=preview.get_image()
@@ -224,9 +228,10 @@ func run():
 			elif at=="Pad": await controller()
 			else:
 				var path=lost.mine
+				var previous=c.services.photos.get("five_"+Path.FACTS[kind])
 				if not await Walk.solve(self): print("LOST_UNRESOLVED ",path.row," look=",path.aim," actual=",p.position-c.ORIGIN)
 				check(not lost.available(c,kind) and lost.paths.is_empty() and not lost.mine and not is_instance_valid(path.stage),"one durable discovery and cleanup")
-				if visual: await check_negative(kind)
+				if visual: await check_negative(kind,previous)
 			if visual: check(not root.disable_3d,"street visible after "+at)
 			print("LOST_STREET ",at," checks=",checks," failures=",failed)
 	Walk.release()
