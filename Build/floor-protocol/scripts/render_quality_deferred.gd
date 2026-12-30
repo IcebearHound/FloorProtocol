@@ -94,20 +94,11 @@ func _process(_delta: float):
 	# The active camera and world were updated by the settings callback.
 	# Apply the rest as we find them; never retain the whole city between
 	# frames or drain a list of thousands of nodes on the next click.
-	var complete := false
-	while true:
-		var node := next_walk_node(owner)
-		if not node:
-			complete = true
-			break
-		discovered += 1
-		if node is GeometryInstance3D or node is WorldEnvironment or node is Camera3D:
-			var action_start := Time.get_ticks_usec()
-			apply_node(node)
-			apply_usec += Time.get_ticks_usec() - action_start
-			visited += 1
-			if ticket.done: return
-		if Time.get_ticks_usec() - slice_start >= budget_usec: break
+	# Leave room on the first draw for new render targets and the atlas.
+	# Still start immediately, even for a one-microsecond request.
+	var allowance := mini(budget_usec, 650) if slices.is_empty() else budget_usec
+	var complete := walk_slice(owner, slice_start + allowance)
+	if ticket.done: return
 	for i in walk_nodes.size():
 		var parent := walk_nodes[i]
 		var index := walk_indices[i]
@@ -123,33 +114,48 @@ func _process(_delta: float):
 	slices.back()["callback_usec"] = callback_usec
 	ticket.report["callback_max_usec"] = maxi(int(ticket.report.get("callback_max_usec", 0)), callback_usec)
 
-func next_walk_node(owner: Node) -> Node:
-	# One child at a time avoids an atomic get_children/find_children allocation
-	# on large parents. find_children includes internal children, so both child
-	# APIs explicitly include them. The owner itself is never selected.
+func walk_slice(owner: Node, deadline: int) -> bool:
+	# Validate the path on each descent and resume, rather than repeating
+	# is_ancestor_of() for every leaf in a row. No whole-row allocations.
 	while not walk_nodes.is_empty():
 		var top := walk_nodes.size()-1
-		var parent: Node = walk_nodes[top]
-		if not is_instance_valid(parent) or parent.is_queued_for_deletion() or (parent != owner and not owner.is_ancestor_of(parent)):
+		var parent := walk_nodes[top]
+		var first := walk_indices[top]
+		var end := 0
+		if is_instance_valid(parent) and not parent.is_queued_for_deletion() and (parent == owner or owner.is_ancestor_of(parent)):
+			end = parent.get_child_count(true)
+		if first >= end:
 			walk_nodes.pop_back()
 			walk_indices.pop_back()
 			continue
-		var child_index: int = walk_indices[top]
-		if child_index >= parent.get_child_count(true):
-			walk_nodes.pop_back()
-			walk_indices.pop_back()
-			continue
-		walk_indices[top] = child_index+1
-		var child := parent.get_child(child_index,true)
-		if parent is SubViewport and child.has_meta(Quality.THERMAL_PROXIES):
-			thermal_branches += 1
-			continue
-		if child.is_queued_for_deletion(): continue
-		if child.get_child_count(true) > 0:
-			walk_nodes.append(child)
-			walk_indices.append(0)
-		return child
-	return null
+		var viewport := parent is SubViewport
+		for i in range(first, end):
+			var child := parent.get_child(i, true)
+			walk_indices[top] = i+1
+			if viewport and child.has_meta(Quality.THERMAL_PROXIES):
+				thermal_branches += 1
+				continue
+			if child.is_queued_for_deletion(): continue
+			discovered += 1
+			var revisit := child.get_child_count(true) > 0
+			if revisit:
+				walk_nodes.append(child)
+				walk_indices.append(0)
+			var geometry := child is GeometryInstance3D
+			var now := Time.get_ticks_usec()
+			if geometry or child is WorldEnvironment or child is Camera3D:
+				var start := now
+				var before := edits_count
+				apply_node(child)
+				if ticket.done: return false
+				now = Time.get_ticks_usec()
+				apply_usec += now - start
+				visited += 1
+				# Resource changes can synchronously detach a branch.
+				revisit = revisit or not geometry or before != edits_count
+			if now >= deadline: return false
+			if revisit: break
+	return true
 
 func apply_node(node: Node):
 	if node is GeometryInstance3D:

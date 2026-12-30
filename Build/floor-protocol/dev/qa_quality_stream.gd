@@ -88,6 +88,25 @@ func run():
 	aisle.get_child(0).free()
 	if not moving.done: await moving.finished
 	check(moving.report.materials_changed==32 and moving.report.retained_nodes==0,"a retiring sibling cannot skip the next mesh")
+	# Move a whole row out of the active view between two slices. Its
+	# remaining children must stay untouched, but the next row is live.
+	var owner=Node3D.new(); street.add_child(owner)
+	var row=Node3D.new(); owner.add_child(row)
+	var other=Node3D.new(); street.add_child(other)
+	var leading=MeshInstance3D.new(); leading.mesh=first.mesh
+	leading.material_override=StandardMaterial3D.new()
+	row.add_child(leading)
+	var last=MeshInstance3D.new(); last.mesh=first.mesh
+	last.material_override=StandardMaterial3D.new()
+	row.add_child(last)
+	var next=MeshInstance3D.new(); next.mesh=first.mesh
+	next.material_override=StandardMaterial3D.new()
+	owner.add_child(next)
+	var moved=Jobs.scene_deferred(owner,2,1)
+	while not moved.done and leading.material_override.texture_filter!=ANISO: await process_frame
+	row.reparent(other)
+	if not moved.done: await moved.finished
+	check(moved.report.status=="completed" and last.material_override.texture_filter==MIPS and next.material_override.texture_filter==ANISO,"skip a detached row without losing its next sibling")
 	await process_frame # The final ticket emits from inside its worker.
 	street.free()
 	print("QUALITY_STREAM checks=",checks," failures=",failures)
