@@ -21,11 +21,9 @@ func setup(store):
 
 func description(item: String) -> String:
 	var info=Catalog.DEFINITIONS[item]
-	var effects=[]
-	if info.get("hunger",0)>0: effects.append("饱食 +%d"%int(info.hunger))
-	if info.get("hydration",0)>0: effects.append("解渴 +%d"%int(info.hydration))
-	if info.has("heal"): effects.append("生命 +%d"%int(info.heal))
-	return "  ".join(effects) if not effects.is_empty() else USES.get(item,"")
+	if item in Catalog.Food.DEFINITIONS: return Catalog.Food.benefit(item)
+	if info.has("heal"): return "生命 +%d"%int(info.heal)
+	return USES.get(item,"")
 
 func price(item: String) -> int:
 	return int(Catalog.DEFINITIONS[item].price)

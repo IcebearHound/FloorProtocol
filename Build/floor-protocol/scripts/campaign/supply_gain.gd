@@ -16,7 +16,9 @@ static func readings(data: Dictionary,player,item: String) -> Dictionary:
 	if Catalog.Food.DEFINITIONS.has(item):
 		var n=data.get("nutrition",{}).get(str(player.peer_id),{})
 		if n.is_empty(): return {}
-		return {"饱食":n.hunger,"水分":n.hydration}
+		var values={"饱食":n.hunger,"水分":n.hydration}
+		if Catalog.Food.DEFINITIONS[item].has("boost"): values["回体加速"]=n.get("energy_left",0.)
+		return values
 	if item=="battery": return {"备用电":data.power}
 	if Catalog.DEFINITIONS.get(item,{}).has("heal"): return {"生命":player.health}
 	return {}
@@ -26,8 +28,9 @@ static func change(before: Dictionary,after: Dictionary) -> String:
 	for key in before:
 		if after[key]<=before[key]: continue
 		var amount=roundi(after[key])-roundi(before[key])
-		result.append(key+(" +%d"%amount if amount>0 else " +<1"))
-	return "    ".join(result)
+		if key=="回体加速": result.append("回体加速 %d秒"%amount)
+		else: result.append(key+(" +%d"%amount if amount>0 else " +<1"))
+	return ("  " if after.has("回体加速") else "    ").join(result)
 
 func _ready():
 	name="SupplyGain"

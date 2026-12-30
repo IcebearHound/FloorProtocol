@@ -7,6 +7,7 @@ const Document=preload("res://scripts/story_document_model.gd")
 const Gear=preload("res://scripts/campaign/issued_gear.gd")
 const GRIPS={
 	"flashlight":"Torch", "battery":"Cell", "fuse":"Fuse", "water":"Bottle", "rattle":"Bottle",
+	"energy_drink":"Bottle", "electrolyte":"Bottle", "red_bean_milk":"Bottle",
 	"detector":"Reader", "powerbank":"Bottle", "phone":"Paper", "lure":"Recorder", "tool":"Meter", "repair_pliers":"Pliers",
 	"hatch_bar":"Bar", "hatch_brace":"Brace"
 }

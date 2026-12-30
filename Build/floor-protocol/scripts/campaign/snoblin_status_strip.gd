@@ -32,6 +32,11 @@ var damage_flash=false
 var previous_ratio=-1.0
 var changed_from=0.
 var running=false
+var energy=0
+func set_energy(seconds: int):
+	if energy==seconds: return
+	energy=seconds; queue_redraw()
+
 func set_run(next: bool):
 	if running==next: return
 	running=next; queue_redraw()
@@ -164,6 +169,10 @@ func draw_stride():
 	if rearm>0.:
 		draw_rect(Rect2(TRACK.position.x+TRACK.size.x*rearm-1,8,2,13),Color("ffddb3"))
 	numeral(Vector2(131,21),str(roundi(value)),31,18,tone,HORIZONTAL_ALIGNMENT_RIGHT)
+	if energy>0:
+		var gold=Color("ffcc64")
+		draw_colored_polygon(PackedVector2Array([Vector2(176,4),Vector2(184,4),Vector2(179,12),Vector2(184,12),Vector2(172,25),Vector2(175,16),Vector2(170,16)]),gold)
+		numeral(Vector2(187,21),"%ds"%energy,32,17,gold)
 
 func numeral(at: Vector2,text: String,width: int,pt: int,tone: Color,align=HORIZONTAL_ALIGNMENT_CENTER):
 	draw_string_outline(Registry.INDEX,at,text,align,width,pt,4,Color("081114b8"))

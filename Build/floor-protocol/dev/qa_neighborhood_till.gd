@@ -47,6 +47,8 @@ func drill():
 		var goal=till.items.find(item)
 		if station=="diner_service":
 			await tap(KEY_S); await tap(KEY_D)
+			check(till.items[till.selected]=="sandwich","four-column shelf moves down then right")
+			await tap(KEY_A)
 		else:await click(till.shelf.buttons[goal])
 		await create_timer(.25).timeout
 		if not check(till.selected==goal,"input picks "+item):

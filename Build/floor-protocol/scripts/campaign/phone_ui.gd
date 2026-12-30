@@ -1171,7 +1171,7 @@ func refresh_inventory_detail():
 			use_id=&"stow" if equipped=="powerbank" else &"equip"
 			use_label="收起充电宝" if equipped=="powerbank" else ("拿到手中 · E 连接充电" if c.phone_power.state().get("source","")=="" and c.phone_power.level()<99.9 else "拿出充电宝")
 	if inspect and available and Catalog.Food.DEFINITIONS.has(selected_item):
-		use_id=&"soup" if selected_item=="food" else &"drink" if selected_item=="water" else &"eat"
+		use_id=Catalog.Food.verb(selected_item)
 	if waiting>0: use_label="稍候  %.1f s"%maxf(.1,waiting)
 	Action.bind(inventory_use,use_id,use_label)
 	inventory_equip.visible=available and not inv.use_places_in_hand(selected_item)

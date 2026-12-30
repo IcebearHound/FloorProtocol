@@ -1,8 +1,9 @@
 extends RefCounted
 ## Small sealed goods only. Tools, quest bundles, charged devices and
 ## unique records never enter this hold. Quantities and limits use grams.
-const GOODS=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]
+const GOODS=["water","food","bread","sandwich","muffin","pizza","dumplings","curry","noodle_soup","battery","drone_cell","parts","bandage","aid","medicine","defibrillator","camera"]+preload("res://scripts/campaign/food_catalog.gd").CANS
 const GRAMS={
+	"energy_drink":275,"electrolyte":355,"red_bean_milk":265,
 	"water":550,"food":400,"bread":180,"sandwich":240,"muffin":120,
 	"pizza":650,"dumplings":420,"curry":520,"noodle_soup":680,
 	"battery":120,"drone_cell":360,"parts":800,"bandage":60,"aid":480,

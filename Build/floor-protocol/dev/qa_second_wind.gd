@@ -7,7 +7,7 @@ const Audio=preload("res://scripts/sound.gd")
 const Actor=preload("res://scripts/player.gd")
 class Stage extends Node:
 	const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
-	var public={"nutrition":{"1":{"hunger":100.,"hydration":100.}}}
+	var public={"stage":"home","nutrition":{"1":{"hunger":100.,"hydration":100.}}}
 	var game
 	var enabled=false
 	var active=true
@@ -65,6 +65,24 @@ func exert(hydration: float,hz: int,carry_on: bool):
 			expect(heard==(Air.WINDED if carry_on else Air.RELEASE),"observed the player's response")
 	expect(count==2 and second-first>1.1,"no repeated loop or stacked takes")
 	print("WIND hydration=",hydration," hz=",hz," to_lock=",carry_on," at=",first," ",second," count=",count)
+
+func energy_drink():
+	var data=hall.campaign.public
+	var n=data.nutrition["1"]
+	hall.campaign.Nutrition.restore_consumed(data,1,"energy_drink")
+	p.stamina=0.; p.sprint_exhausted=true
+	p.update_stamina(1.,false)
+	expect(is_equal_approx(p.stamina,28.5) and p.sprint_exhausted,"boost speeds recovery without skipping the rearm threshold")
+	n.hydration=5.
+	p.stamina=0.; p.update_stamina(1.,false)
+	expect(is_equal_approx(p.stamina,14.25) and p.stamina_limit()==p.max_stamina()*.5,"boost respects the dehydration cap")
+	n.hydration=0.
+	p.update_stamina(1.,false)
+	expect(p.stamina==0.,"no running on an empty hydration bar")
+	hall.campaign.Nutrition.tick(data,45.,{1:true})
+	n.hydration=100.; n.hunger=100.
+	p.update_stamina(1.,false)
+	expect(is_equal_approx(p.stamina,19.),"ordinary recovery resumes at expiry")
 
 func cues():
 	var bank=Audio.effects([])
@@ -162,6 +180,7 @@ func run():
 	hall.add_child(hall.campaign)
 	hall.pointer=hall; hall.sound=hall
 	p.game=hall
+	energy_drink()
 	for hz in [30,60,120]:
 		exert(100.,hz,true)
 		exert(5.,hz,true)

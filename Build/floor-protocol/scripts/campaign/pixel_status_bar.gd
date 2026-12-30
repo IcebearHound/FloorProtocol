@@ -32,6 +32,10 @@ static func update_stamina(bar: TextureProgressBar,p):
 	var posture="蹲行" if bar.low else "保持跑步" if bar.rhythm==2 else "奔跑" if bar.running else ""
 	var limit=p.stamina_limit()
 	var state="体力 %d / %d"%[roundi(p.stamina),roundi(limit)]
+	var c=p.game.campaign
+	var seconds=c.Nutrition.energy_seconds(c.public,p.peer_id) if is_instance_valid(c) and c.active else 0
+	bar.set_energy(seconds)
+	if seconds>0: state+=" · 体力恢复加速还剩 %d 秒"%seconds
 	if capacity<1.: state+=" · 完整上限 %d · 灰色斜纹部分暂不可用"%roundi(p.max_stamina())
 	if p.sprint_exhausted and limit>0.: state+=" · 回气中，恢复到 %d 可跑"%ceili(limit*p.SPRINT_REARM)
 	elif bar.reserve>0. and bar.ratio<=bar.reserve: state+=" · 体力将尽"

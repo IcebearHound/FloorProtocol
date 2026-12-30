@@ -294,6 +294,7 @@ func draw_receipt():
 			feature(919,y,"meal","饱食     +%d"%info.hunger)
 			y+=35.
 		if info.hydration>0: feature(919,y,"water","水分     +%d"%info.hydration)
+		if info.has("boost"): feature(919,y+35.,"power","回体速度 +%d%% · %d 秒"%[Rules.Catalog.Food.RECOVERY_BONUS,info.boost])
 	elif info.has("heal"): feature(919,y,"medical","生命     +%d"%info.heal)
 	elif key=="defibrillator":feature(919,y,"medical","急救倒下的同伴")
 	elif key=="battery":feature(919,y,"power","备用电   +%d"%c.campaign_inventory.POWER_PER_CELL)

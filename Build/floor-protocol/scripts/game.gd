@@ -17,7 +17,8 @@ const VERSION = "0.24.0-dev.20261229"
 # Night-road guests and the host must agree on bends and shelter positions.
 # The last order transfers all views to a host-timed scene. Older peers
 # would still wait for a manual inspection at the restaurant window.
-const NETWORK_PROTOCOL = 131
+# Peers share the canned drink IDs, sip animation and personal recovery clock.
+const NETWORK_PROTOCOL = 132
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")

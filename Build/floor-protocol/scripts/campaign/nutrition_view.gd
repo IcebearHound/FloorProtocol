@@ -51,6 +51,10 @@ func prepare(c):
 			var material=StandardMaterial3D.new(); material.albedo_color=Color(.58,.83,.94,.67); material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; stream.material_override=material; stream.hide(); node.add_child(stream)
 		prototypes[key]=node
 	for key in Food.ITEMS:
+		if key in Food.CANS:
+			var can=preload("res://scripts/campaign/drink_can.gd").make(key,true)
+			c.add_child(can); can.hide(); can.process_mode=Node.PROCESS_MODE_DISABLED; prototypes[key]=can
+			continue
 		if key=="water":
 			var bottle=preload("res://scripts/held_prop_factory.gd").create("water",library)
 			preload("res://scripts/campaign/counter_meals.gd").open_bottle(bottle,true)
@@ -66,8 +70,8 @@ func play(c,id: int,item: String,station: String="",mode: String="drink"):
 	clear_hands(id)
 	if props.has(id) and is_instance_valid(props[id]): props[id].queue_free()
 	var key="bottle" if item=="water" else item if Food.DEFINITIONS.has(item) else "battery" if item=="battery" else "aid"
-	var drinking=item=="water" and station.is_empty() and mode=="drink"
-	if drinking: key="water"
+	var drinking=item in Food.DRINKS and station.is_empty() and mode=="drink"
+	if drinking: key=item
 	var prop
 	if item=="apple":
 		var index=c.Fruit.TARGETS.find(station)
@@ -138,7 +142,7 @@ func tick(c,delta: float):
 		elif t<.7: prop.global_position=fx.source.lerp(hand,smoothstep(.35 if not fx.station.is_empty() else 0,.7,t))
 		elif t<1.15: prop.global_position=hand.lerp(mouth if fx.mode!="fill" else hand,smoothstep(.7,.95,t))
 		else: prop.global_position=(mouth if fx.mode!="fill" else hand).lerp(hand+Vector3.DOWN*.4,smoothstep(1.15,1.5,t))
-		prop.rotation=Vector3(-.6 if fx.item=="water" and fx.mode!="fill" and t>.9 and t<1.15 else 0,yaw,0)
+		prop.rotation=Vector3(-.6 if fx.item in Food.DRINKS and fx.mode!="fill" and t>.9 and t<1.15 else 0,yaw,0)
 		var stream=prop.get_node_or_null("WaterStream")
 		if stream:
 			stream.visible=t<.35 and not fx.station.is_empty(); stream.global_position=fx.source+Vector3.UP*.148

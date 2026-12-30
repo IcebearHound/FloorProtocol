@@ -1,6 +1,7 @@
 extends RefCounted
 ## Host-owned personal needs; identity profiles remain private to the save.
-const FOODS=preload("res://scripts/campaign/food_catalog.gd").DEFINITIONS
+const Food=preload("res://scripts/campaign/food_catalog.gd")
+const FOODS=Food.DEFINITIONS
 const STAGES=["home"]
 const DAY_SECONDS=1200.0
 const HUNGER_PER_DAY=40.0
@@ -30,6 +31,15 @@ static func tick(data: Dictionary,delta: float,players: Dictionary,protected_ids
 		var n=data.nutrition[str(id)]
 		n.hunger=maxf(0,float(n.hunger)-delta*HUNGER_PER_DAY/DAY_SECONDS)
 		n.hydration=maxf(0,float(n.hydration)-delta*WATER_PER_DAY/DAY_SECONDS)
+		# Count down only the owner's active play, just like hunger and thirst.
+		if n.has("energy_left"):
+			n.energy_left-=delta
+			if n.energy_left<=0.: n.erase("energy_left")
+static func energy_seconds(data: Dictionary,id: int) -> int:
+	return ceili(data.get("nutrition",{}).get(str(id),{}).get("energy_left",0.)) if data.get("stage") in STAGES else 0
+static func recovery_factor(data: Dictionary,id: int) -> float:
+	var factor=stamina_factor(data,id)
+	return factor*(1.+Food.RECOVERY_BONUS*.01) if energy_seconds(data,id)>0 else factor
 static func stamina_factor(data: Dictionary,id: int) -> float:
 	var n=state(data,id); var lowest=minf(n.hunger,n.hydration)
 	return clampf(lowest/LOW_THRESHOLD,0.0,1.0)
@@ -49,8 +59,10 @@ static func restore_consumed(data: Dictionary,id: int,item: String):
 	if not FOODS.has(item) or not data.get("nutrition",{}).has(str(id)): return
 	var n=data.nutrition[str(id)]
 	for field in ["hunger","hydration"]: n[field]=minf(100,float(n[field])+FOODS[item][field])
+	if FOODS[item].has("boost"): n.energy_left=float(FOODS[item].boost)
 static func useful(needs: Dictionary,item: String) -> bool:
 	if needs.is_empty() or not FOODS.has(item): return false
+	if FOODS[item].has("boost"): return needs.get("energy_left",0.)<=0.
 	for field in ["hunger","hydration"]:
 		if FOODS[item][field]>0 and needs[field]<100: return true
 	return false
@@ -59,7 +71,9 @@ static func consume(model,id: int,item: String) -> String:
 	if not FOODS.has(item) or model.data.stage not in STAGES: return "当前阶段无法使用这份补给。"
 	if not model.data.get("nutrition",{}).has(str(id)): return "个人状态尚未就绪。"
 	var n=model.data.nutrition[str(id)]
-	if not useful(n,item): return "状态充足，保留这份补给。"
+	if not useful(n,item):
+		if FOODS[item].has("boost"): return "体力恢复加速中，%d 秒后可再喝。"%ceili(n.energy_left)
+		return "状态充足，保留这份补给。"
 	if not model.spend(item): return "背包里没有这份补给。"
 	restore_consumed(model.data,id,item)
 	return "已使用%s，饱食度 %s · 水分 %s。"%[FOODS[item].name,roundi(n.hunger),roundi(n.hydration)]
@@ -118,6 +132,8 @@ static func valid(data: Dictionary) -> bool:
 		if not data.get(key,{}) is Dictionary: return false
 		for entry in data.get(key,{}).values():
 			if not entry is Dictionary: return false
+			var left=entry.get("energy_left",0.)
+			if not (left is int or left is float) or not is_finite(left) or left<0 or left>FOODS.energy_drink.boost: return false
 			var used=entry.get("drawn_sources",[])
 			if not used is Array or used.size()>1024: return false
 			var seen={}

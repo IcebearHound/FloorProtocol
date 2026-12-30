@@ -8,6 +8,7 @@ const Caps=preload("res://scripts/pad_caps.gd")
 const RISK=Color("ee8b69")
 var rows=[]
 var rescue=false
+var boost_note=""
 var font: Font
 
 func _ready():
@@ -17,6 +18,7 @@ func _ready():
 
 func display(game,item: String):
 	var next=[]
+	var note=""
 	var p=game.local_player
 	var c=game.campaign
 	if c.active and c.public.get("stage","")=="home" and is_instance_valid(p):
@@ -24,9 +26,12 @@ func display(game,item: String):
 		var def=inv.Catalog.DEFINITIONS.get(item,{})
 		if inv.Catalog.Food.DEFINITIONS.has(item):
 			var n=c.public.get("nutrition",{}).get(str(p.peer_id),{})
+			var remaining=c.Nutrition.energy_seconds(c.public,p.peer_id) if def.has("boost") else 0
+			if remaining>0: note="回体加速中，%d 秒后可再喝"%remaining
+			elif def.has("boost"): note="体力恢复速度 +%d%%   ·   持续 %d 秒"%[inv.Catalog.Food.RECOVERY_BONUS,def.boost]
 			for spec in [["hunger","饱食",Color("e8b36f")],["hydration","水分",Color("95bfdb")]]:
 				var key=spec[0]
-				if n.has(key) and def[key]>0:
+				if remaining==0 and n.has(key) and def[key]>0:
 					next.append([spec[1],n[key],100.,minf(100.-n[key],def[key]),spec[2]])
 		elif def.has("heal"):
 			next.append(["生命",p.health,p.max_health(),minf(p.max_health()-p.health,def.heal),INK])
@@ -47,12 +52,13 @@ func display(game,item: String):
 		row.append(row[3]>0 and difference==0)
 		row[3]=difference
 		row[1]=before
-	if rows==next and rescue==(item=="defibrillator"): return
+	if rows==next and rescue==(item=="defibrillator") and note==boost_note: return
+	boost_note=note
 	rescue=item=="defibrillator"
 	rows=next
 	font=game.hud.font
-	visible=rescue or not rows.is_empty()
-	custom_minimum_size.y=37 if rescue else rows.size()*37
+	visible=rescue or not rows.is_empty() or not boost_note.is_empty()
+	custom_minimum_size.y=37 if rescue else (rows.size()+int(not boost_note.is_empty()))*37
 	queue_redraw()
 
 func _draw():
@@ -67,6 +73,8 @@ func _draw():
 		draw_rect(Rect2(size.x-65,13,64,9),Color("485150"))
 		draw_rect(Rect2(size.x-65,13,32,9),GOOD)
 		return
+	if not boost_note.is_empty():
+		draw_string(font,Vector2(0,rows.size()*37+23),boost_note,HORIZONTAL_ALIGNMENT_LEFT,size.x,16,GOOD)
 	for i in rows.size():
 		var row=rows[i]
 		var y=i*37.+17.

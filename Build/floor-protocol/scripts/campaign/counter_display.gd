@@ -29,7 +29,7 @@ var rung=0.
 func stock(items: Array,library):
 	name="CounterDisplay"
 	size=FRAME
-	columns=4 if items.size()>4 and items.size()<=8 else 3 if items.size()>8 else 2
+	columns=2 if items.size()<=4 else 3 if items.size()==9 else 4
 	count=items.size()
 	rows=ceili(float(count)/columns)
 	cell=FRAME/Vector2(columns,rows)
@@ -58,7 +58,7 @@ func stock(items: Array,library):
 		var product=Props.create(item,library)
 		var mount=Node3D.new(); mount.name="Stock_"+item
 		surface.add_child(mount); mount.add_child(product)
-		var base=Basis.from_euler(ANGLES.get(item,Vector3(.77,.17,0.)))
+		var base=Basis.from_euler(Vector3(.22,.42,-.11) if item in Rules.Catalog.Food.CANS else ANGLES.get(item,Vector3(.77,.17,0.)))
 		var box=library.bounds(product,Transform3D(base,Vector3.ZERO))
 		product.position-=base.inverse()*box.get_center()
 		var factor=minf(minf(252.,cell.x*.78)/box.size.x,minf(212.,cell.y-74.)/box.size.y)

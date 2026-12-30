@@ -835,7 +835,7 @@ func update_stamina(delta: float,running: bool):
 	if perch.active() or (perch.amount>0. and sprint_exhausted): return
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): return
 	var recovery=28.0 if game.state.get("elapsed",0)<coffee_until else 19.0
-	if is_instance_valid(game.campaign) and game.campaign.active: recovery*=game.campaign.Nutrition.stamina_factor(game.campaign.public,peer_id)
+	if is_instance_valid(game.campaign) and game.campaign.active: recovery*=game.campaign.Nutrition.recovery_factor(game.campaign.public,peer_id)
 	var limit=stamina_limit()
 	stamina=clampf(stamina+delta*(-pace.cost() if running else recovery),0,limit)
 	if stamina<=0: sprint_exhausted=true

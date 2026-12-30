@@ -1,6 +1,8 @@
 extends SceneTree
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Food=Catalog.Food
+const Can=preload("res://scripts/campaign/drink_can.gd")
+const Delivery=preload("res://scripts/campaign/five_day_delivery.gd")
 const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 const Fridge=preload("res://scripts/campaign/fridge_storage.gd")
 const Domestic=preload("res://scripts/campaign/domestic.gd")
@@ -24,10 +26,25 @@ func run():
 		Nutrition.consume(s,1,key)
 		check(n.hunger==10+Food.DEFINITIONS[key].hunger and n.hydration==10+Food.DEFINITIONS[key].hydration and s.data.supplies[key]==1,key+" applies both declared values and consumes one")
 		check(s.data.nutrition["2"]==Nutrition.initial(),key+" does not restore another player")
+		if key=="energy_drink":
+			check(Nutrition.recovery_factor(s.data,1)==1.5 and Nutrition.recovery_factor(s.data,2)==1.,"recovery boost is personal")
+			n.hunger=50. # Keep baseline recovery unrestricted throughout the 45 s.
+			Nutrition.tick(s.data,5.,{1:true})
+			Nutrition.consume(s,1,key)
+			check(n.energy_left==40. and s.data.supplies[key]==1,"repeat cannot spend or extend an active can")
+			Nutrition.tick(s.data,40.,{1:true})
+			check(not n.has("energy_left") and Nutrition.recovery_factor(s.data,1)==1.,"ordinary recovery after expiry")
 		n.hunger=99.0; n.hydration=99.0; Nutrition.consume(s,1,key)
-		check(n.hunger<=100 and n.hydration<=100,key+" caps both needs at 100")
+		check(n.hunger<=100 and n.hydration<=100 and s.data.supplies[key]==0,key+" caps both needs at 100 and consumes exactly one")
 		n.hunger=100.0; n.hydration=100.0; s.data.supplies[key]=1; Nutrition.consume(s,1,key)
-		check(s.data.supplies[key]==1,key+" cannot waste stock at full needs")
+		check(s.data.supplies[key]==1,key+" does not spend again at full needs")
+		if key=="energy_drink":
+			Nutrition.tick(s.data,45.,{1:true})
+			n.hunger=100.; n.hydration=100.
+			Nutrition.consume(s,1,key)
+			check(s.data.supplies[key]==0 and n.energy_left==45.,"a fresh boost is useful even at full hydration")
+			Nutrition.tick(s.data,45.,{1:true})
+			s.data.supplies[key]=1
 		n.hunger=100.0; n.hydration=20.0; Nutrition.consume(s,1,key)
 		check(s.data.supplies[key]==(0 if Food.DEFINITIONS[key].hydration>0 else 1),key+" thirst-only use follows declared hydration")
 		for house in ["HouseA","HouseB"]:
@@ -38,11 +55,20 @@ func run():
 			check(s.data.supplies[key]==1 and Fridge.used(Fridge.contents(Domestic.flags(s.data,house)))==0,key+" retrieval conserves stock "+house)
 		if key!="water":
 			var icon=Catalog.icon(key)
-			check(icon is AtlasTexture and icon.region.size==Vector2(96,96) and icon.atlas.resource_path.ends_with(Food.DEFINITIONS[key].sprite+".png"),key+" uses its named Food Inventory Sprites frame")
+			if key in Food.CANS:
+				check(icon!=null and icon==Catalog.ui_icon(key) and Food.verb(key)==&"drink",key+" has a shared icon and drink action")
+				check(key in Catalog.SHOP_ITEMS and key in Delivery.AISLES["餐食"] and Delivery.valid_goods({key:1},false),key+" in-store and online")
+			else:
+				check(icon is AtlasTexture and icon.region.size==Vector2(96,96) and icon.atlas.resource_path.ends_with(Food.DEFINITIONS[key].sprite+".png"),key+" uses its named Food Inventory Sprites frame")
 			s.data.funds=100; var before=s.data.supplies[key]; s.act("buy",key)
 			check(s.data.supplies[key]==before+1 and s.data.funds==100-Food.DEFINITIONS[key].price,key+" can be purchased at declared price")
 	var loaded=State.new()
 	check(s.save_game() and loaded.load_game(s.save_path) and loaded.data.supplies==s.data.supplies,"all new food stocks survive save/load with exact counts")
+	Nutrition.bind(loaded.data,3,"food-test-host")
+	check(Nutrition.energy_seconds(loaded.data,3)==45 and Nutrition.energy_seconds(loaded.data,2)==0,"boost follows identity across reload and rebind")
+	for invalid in [-1.,46.,"45",INF]:
+		var broken=Nutrition.initial(); broken.energy_left=invalid
+		check(not Nutrition.valid({"nutrition_profiles":{"owner":broken}}),"reject invalid boost time "+str(invalid))
 	s.data.flags.fridge_storage={"curry":6}; s.data.supplies.noodle_soup=1
 	Domestic.act(s,"fridge","store:noodle_soup")
 	check(s.data.supplies.noodle_soup==1 and Fridge.used(s.data.flags.fridge_storage)==6,"full fridge refuses transfer without losing food")
@@ -57,6 +83,11 @@ func run():
 		if key=="water": continue
 		c.nutrition_view.play(c,1,key)
 		var prop=c.nutrition_view.props[1]
+		if key in Food.CANS:
+			var spare=preload("res://scripts/held_prop_factory.gd").create(key,game.world.library)
+			check(prop.get_node("Can").mesh==Can.body(key,true) and spare.get_node("Can").mesh==Can.body(key) and Can.body(key)!=Can.body(key,true),key+" opens only the consumed can")
+			spare.free()
+			continue
 		var id="IndexedPizza" if key=="pizza" else "Serving_"+key
 		var dish=prop.find_child(id,true,false)
 		check(dish is MeshInstance3D and dish.mesh==Meals.portion(key,false),key+" animation serves the matching whole dish")

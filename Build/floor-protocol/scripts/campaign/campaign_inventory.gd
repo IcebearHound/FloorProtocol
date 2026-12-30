@@ -124,6 +124,7 @@ func notes_caption(key: String) -> String:
 			var facts=[]
 			if spec.hunger>0: facts.append("饱食 +%d"%spec.hunger)
 			if spec.hydration>0: facts.append("水分 +%d"%spec.hydration)
+			if spec.has("boost"): facts.append("回体加速 %d 秒"%spec.boost)
 			return "    ".join(facts)
 		if key=="battery": return "每节    备用电 +%d"%POWER_PER_CELL
 		if key=="phone" and not cached_phone_task.is_empty(): return "待办事项"
@@ -151,6 +152,9 @@ func inventory_notes(key: String) -> String:
 		var recovery="饱食和水分都达到 %d 点时，\n每秒恢复 %s 点生命。"%[c.Nutrition.RECOVERY_THRESHOLD,c.Nutrition.RECOVERY_HP_PER_SECOND]
 		var action="在背包里按 E 或右键"
 		if key=="water": return action+"喝一瓶。身上没有响瓶时，会用空瓶做一个。\n"+recovery
+		if key=="energy_drink":
+			return action+"饮用。%d 秒内体力恢复加快 %d%%，效果结束后才能再喝。\n饥饿或缺水仍会限制体力上限。"%[Catalog.Food.DEFINITIONS[key].boost,Catalog.Food.RECOVERY_BONUS]
+		if key in Catalog.Food.CANS: return action+"饮用，最多补到 100 点。\n"+recovery
 		return action+("喝汤" if key=="food" else "食用")+"，最多补到 100 点。\n"+recovery
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
 	var cargo=str(c.public.get("cargo",{}).get("item",""))
@@ -522,7 +526,7 @@ func quick_cue(held: String) -> Dictionary:
 				return Action.cue(&"use","RMB|T","右键 / T 使用 "+title,title)
 			return Action.cue(&"use","T","T 使用 "+title,title)
 		if allows_food_right_click(item) and has_inventory_use(item):
-			var id: StringName=&"soup" if item=="food" else &"drink" if item=="water" else &"eat"
+			var id=Catalog.Food.verb(item)
 			return Action.cue(id,"RMB|T" if held==item else "T",("右键 / T 使用 " if held==item else "T 使用 ")+title,title)
 		if (Catalog.DEFINITIONS.get(item,{}).has("heal") or item=="battery") and has_inventory_use(item):
 			return Action.cue(&"use","T","T 使用 "+title,title)

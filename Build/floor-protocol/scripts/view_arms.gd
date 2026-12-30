@@ -275,11 +275,15 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var center=Vector3(.176,-.14,-.395) if key!="terminal" else Vector3(.209,-.133,-.505)
 			model.transform=Transform3D(Basis.from_euler(Vector3(-.24,-.25,.09)),center+shift+lower)
 		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
+		elif key in Props.Catalog.Food.CANS and (model.visible or key==item):
+			var can=model.get_node("Can")
+			var shell=Props.Can.body(key,not meal.is_empty() and key==item)
+			if can.mesh!=shell: can.mesh=shell
 		if model.visible and key in Props.Meals.MENU:
 			Props.Meals.tasted(model,key,false)
 			model.transform=ration_pose(key,0.,shift+lower)
-		elif model.visible and (key in Props.ON_PALM or key in ["water","rattle"]) and key not in Props.SUPPLIES:
-			var pitch=.12 if key in ["water","rattle"] else .25
+		elif model.visible and (key in Props.ON_PALM or key in Props.BOTTLE_GRIP) and key not in Props.SUPPLIES:
+			var pitch=.12 if key in Props.BOTTLE_GRIP else .25
 			var turn=-.9 if key in ["tester","wedge"] else .18
 			var angles=Vector3(.42,-.69,.025) if key=="repair_pliers" else Vector3(pitch,turn,-.05)
 			model.transform=Transform3D(Basis.from_euler(angles),Vector3(.245,-.213,-.51)+shift+lower)
@@ -617,7 +621,10 @@ func ration_pose(item: String,t: float,offset: Vector3) -> Transform3D:
 	var tilt=.12+raise*(1.40+.09*smoothstep(.85,1.04,t))
 	var turn=-.52
 	var lower=1.16
-	if item!="water":
+	if item in Props.Catalog.Food.CANS:
+		turn=.18
+		end.z+=.1-Props.Can.HEIGHT[item]*.001
+	elif item!="water":
 		# Ease back from the lips before the hand drops. The cut edge
 		# faces the lens; keep the bowl steady enough to see inside.
 		var pastry=item in ["bread","muffin","sandwich"]

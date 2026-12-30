@@ -148,6 +148,7 @@ static func update(casework: Node3D,f: Dictionary,powered: bool,angle: float):
 		if item=="water":
 			if not Spring.sealed: Spring.cast_bottle()
 			product.mesh=Spring.sealed
+		elif item in Stock.Catalog.Food.CANS: product.mesh=preload("res://scripts/campaign/drink_can.gd").body(item)
 		else: product.mesh=Food.portion(item,false)
 		var box=product.mesh.get_aabb()
 		var k=minf(1.,minf(.312/box.size.y,.359/maxf(box.size.x,box.size.z)))

@@ -55,6 +55,7 @@ static func choose(view: Dictionary,id: int,people: int) -> String:
 	for key in Nutrition.FOODS:
 		var food=Nutrition.FOODS[key]
 		if food[primary]<=0 or int(owned.get(key,0))<=0 or held_back(view,people,key): continue
+		if not Nutrition.useful(n,key): continue
 		var value=float(food[primary])
 		if n[other]<=ALERT: value+=minf(food[other],35.0)
 		if value>score: score=value; best=key
@@ -109,7 +110,7 @@ func present(c,p,shown: bool):
 	var food=0; var water=0
 	if not selected.is_empty():
 		var portion=Nutrition.FOODS[selected]
-		action="喝瓶装水" if selected=="water" else ("喝" if selected=="food" else "吃")+portion.name
+		action="喝瓶装水" if selected=="water" else ("吃" if Catalog.Food.verb(selected)==&"eat" else "喝")+portion.name
 		# Use the same rounded gauge difference as the confirmed receipt.
 		food=roundi(minf(100,n.hunger+portion.hunger))-roundi(n.hunger)
 		water=roundi(minf(100,n.hydration+portion.hydration))-roundi(n.hydration)
@@ -129,6 +130,7 @@ func present(c,p,shown: bool):
 		accessibility_name=need+"，"+detail+"。"+("按住 N " if art else "B " if pack_hint else "")+label
 		if gain_food>0: accessibility_name+="，饱食 +%d"%gain_food
 		if gain_water>0: accessibility_name+="，水分 +%d"%gain_water
+		if item=="energy_drink": accessibility_name+="，体力恢复加速 %d 秒"%Nutrition.FOODS[item].boost
 		queue_redraw()
 	show()
 
@@ -160,6 +162,7 @@ func _draw():
 	draw_string(Registry.BODY,Vector2(61,50),label,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Registry.INK)
 	if gain_food>0: benefit(58,"hunger",gain_food)
 	if gain_water>0: benefit(118 if gain_food>0 else 58,"hydration",gain_water)
+	if item=="energy_drink": draw_string(Registry.BODY,Vector2(116,72),"回体 %ds"%Nutrition.FOODS[item].boost,HORIZONTAL_ALIGNMENT_LEFT,70,15,HOLD_INK)
 	var center=Vector2(211,55)
 	var down=not held.is_empty()
 	draw_circle(center,22,HOLD_INK if down else Color("1c2426"),true,-1,true)
