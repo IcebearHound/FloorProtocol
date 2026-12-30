@@ -8,7 +8,9 @@ const ONSITE="D2-04/onsite"
 const TIP_ID="D2-04/zhou_fence"
 # Street navigation starts here, beyond the forecourt and shop corner.
 const ROAD_Z=-63.
-const CLEAR_SECONDS=1.5
+const RELEASE_GAP=1.85
+const BLOWS=[.35,.86,1.38,2.46]
+const VANISH=2.66
 var pad: MeshInstance3D
 var focus: Area3D
 ## One host clock owns the reveal, collision gate and pursuit. All transforms
@@ -17,7 +19,7 @@ const BINDINGS={"alley_panel":"five_alley_panel","alley_gate":"five_alley_gate",
 var PANEL:
 	get: return Space.point(c,"B05",Vector3(24.3,1.25,-85.9))
 var START:
-	get: return Space.point(c,"B05",Vector3(26,.16,-90.5))
+	get: return Space.point(c,"B05",Vector3(26.4,.16,-91.6))
 var GATE:
 	get: return Space.point(c,"B05",Vector3(27.05,.15,-79.5))
 var _world: WeakRef
@@ -40,6 +42,8 @@ var wedge_visual: Node3D
 var cover_hinge: Node3D
 var previous_step=-1
 var previous_gate=-1.0
+var footprints: Array[Vector3]=[]
+var tracked=0
 
 func setup(world):
 	w=world; c=w.c
@@ -103,7 +107,12 @@ func setup(world):
 			mesh.position=Vector3((i*1.12 if side==0 else -(i+1)*1.12),0,0)-bounds.position*mesh.scale; body.add_child(mesh)
 		var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(3.35,2.25,.12); collision.position=Vector3(sign*1.675,1.125,0); body.add_child(collision)
 
+func silence():
+	if is_instance_valid(fittings) and is_instance_valid(fittings.wail) and fittings.wail.playing: fittings.wail.stop()
+
 func restore():
+	silence()
+	footprints.clear(); tracked=0
 	strings.restore()
 	pad=null; focus=null
 	lenses.clear()
@@ -113,7 +122,7 @@ func restore():
 
 func initialize(event: String):
 	if event!="D2-04": return
-	c.model.data.five_day.world["alley"]={"step":0,"light_at":-1.0,"lamps":0,"gate":0.0,"wedged_until":-1.0,"closing":false,"escaped":false,"clear_seconds":0.0}
+	c.model.data.five_day.world["alley"]={"step":0,"light_at":-1.0,"lamps":0,"gate":0.0,"wedged_until":-1.0,"closing":false,"escaped":false}
 
 # A caller can reach Zhou from the box, not from the kitchen. The physical
 # task stays independent, including when the phone has no charge or signal.
@@ -151,11 +160,13 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D2-04": return ""
 	var f=c.model.data.five_day; var s=f.world.alley
 	if task=="wedge":
-		if not f.items.get("wedge",false): return "没带门楔，往便利店跑！"
+		if not f.items.get("wedge",false): return "没带门楔，快跑回家！"
 		return gate_warning(f.world.get("actors",{}))
 	if task=="escape":
-		if not f.world.actors.has("alley_figure") or f.world.actors.alley_figure.phase not in ["pursuit","leaving"]: return "灯正在依次亮起，留意巷道尽头。"
-		if float(s.clear_seconds)<CLEAR_SECONDS: return "全员跑到便利店外的大路上。"
+		var row=f.world.actors.get("alley_figure",{})
+		if row.get("phase","")!="pounding" or not safe_team(): return "跑回家，进屋关好前门！"
+		var body=w.actors.get("alley_figure")
+		if not is_instance_valid(body) or not at_door(body) or float(c.model.data.total_time)-float(s.pound_at)<VANISH: return "别开门！"
 	return ""
 
 func prepare_hold(event: String,task: String,who: Dictionary):
@@ -184,7 +195,11 @@ func effect(event: String,task: String,who: Dictionary):
 		"wedge":
 			s.closing=true; s["pulled_at"]=float(c.model.data.total_time)
 			s["pulled_by"]=int(who.id)
-		"escape": s.escaped=true; f.world.actors.alley_figure.phase="leaving"
+		"escape":
+			s.escaped=true
+			var row=f.world.actors.alley_figure
+			row.phase="left"; row.moving=false
+			footprints.clear(); tracked=0
 
 # Share eligibility, not authority. A client previews the last replicated
 # actors; the host tests its own live bodies again before spending the wedge.
@@ -217,26 +232,54 @@ func in_gate_sweep(body,gate: Vector3,closed: float=0.) -> bool:
 	var nearest=axis*clampf(local.dot(axis),0.,3.35)
 	return nearest.distance_squared_to(local)<.52*.52
 
-func on_road(p) -> bool:
-	var at=Space.legacy(c,"B05",p.global_position-c.ORIGIN)
-	return (at.z>=ROAD_Z and absf(at.y)<=.9) or c.residential_space.inside_home(c,p.global_position)
+# The breaker operator is held from the switch throw, including the brief
+# darkness. Remote teammates elsewhere never have their view taken over.
+func locked(view: Dictionary,id: int) -> bool:
+	var f=view.get("five_day",{})
+	if f.get("event","")!="D2-04" or f.get("failed",false): return false
+	var row=f.world.get("actors",{}).get("alley_figure",{})
+	return row.get("phase","") in ["wall","turn","rush"] and int(row.target)==id
+
+func face_runner(p,delta: float):
+	var s=c.public.five_day.world.alley
+	if float(c.public.total_time)-float(s.light_at)<.24: return
+	var ray=figure_point()-p.camera.global_position
+	var follow=1.-exp(-delta*10.)
+	p.yaw=lerp_angle(p.yaw,atan2(-ray.x,-ray.z),follow)
+	p.pitch=lerpf(p.pitch,atan2(ray.y,Vector2(ray.x,ray.z).length()),follow)
+	p.target_yaw=p.yaw
+
+# The home's volume includes the outside steps. Test the interior side of
+# the fixed frame even while the hinged leaf is still swinging.
+func inward() -> Vector3:
+	var direction=c.Layout.home_point(c,"EntryInside")-c.Layout.home_point(c,"Visitor")
+	direction.y=0.
+	return direction.normalized()
+
+func inside(p) -> bool:
+	if not c.residential_space.inside_home(c,p.global_position): return false
+	return (p.global_position-c.targets.home_door.global_position).dot(inward())>.58
 
 func chaseable(body,p) -> bool:
-	return body.pursuit.exposed(p) and not on_road(p)
+	return body.pursuit.exposed(p) and not inside(p)
+
+func household_inside() -> bool:
+	for p in c.game.players.values():
+		if p.downed or p.traversing or not inside(p): return false
+	return not c.game.players.is_empty()
 
 func safe_team() -> bool:
-	var body=w.actors.get("alley_figure")
-	if not is_instance_valid(body): return false
-	if c.model.data.five_day.world.actors.get("alley_figure",{}).get("phase","") not in ["pursuit","leaving"]: return false
-	for p in c.game.players.values():
-		if p.downed or p.traversing: return false
-		if on_road(p): continue
-		# A lead can still earn an early escape on the forecourt. Once on
-		# the road, a close pursuer can neither reset the clock nor hit.
-		var at=Space.legacy(c,"B05",p.global_position-c.ORIGIN)
-		if at.z< -69.5 or absf(at.y)>.9: return false
-		if p.global_position.distance_to(body.global_position)<11: return false
-	return not c.game.players.is_empty()
+	return household_inside() and w.interaction.closed("home_door")
+
+func doorstep() -> Vector3:
+	var at=c.targets.home_door.global_position-inward()*.74
+	at.y=c.Layout.home_point(c,"Visitor").y
+	return at
+
+func at_door(body) -> bool:
+	var gap=c.targets.home_door.global_position-body.global_position
+	gap.y=0.
+	return body.near(doorstep(),.42) and gap.dot(inward())>.31
 
 func tick(delta: float):
 	var f=c.model.data.five_day
@@ -249,16 +292,32 @@ func tick(delta: float):
 			if float(s.gate)>=1: s.closing=false; s.wedged_until=now+7
 	elif float(s.wedged_until)>0 and now>=float(s.wedged_until):
 		if not gate_occupied(): s.gate=maxf(0,float(s.gate)-delta*1.3)
-	if f.event=="D2-04" and not s.escaped:
-		s.clear_seconds=float(s.clear_seconds)+delta if safe_team() else 0.0
-		if float(s.clear_seconds)>=CLEAR_SECONDS and w.Rules.available(c.model.data,w.Rules.find_task(c.model.data,"escape")):
-			# The outcome is the team's physical escape, even when nobody stays
-			# within interaction reach of the convenience-store rendezvous marker.
-			for id in c.game.players:
-				var p=c.game.players[id]
-				if p.downed or p.hidden or p.traversing: continue
-				w.finish_task("D2-04","escape",{"id":int(id),"online":c.game.players.keys(),"station":"shop_safe","token":c.member_tokens.get(id,""),"all_here":true})
-				break
+	if f.event!="D2-04" or s.escaped: return
+	var row=f.world.actors.get("alley_figure",{})
+	if row.get("phase","") not in ["pursuit","pounding"]: return
+	var home=household_inside()
+	s["arrived"]=home
+	if home and c.model.flag("home_door_open") and not s.get("slammed",false):
+		# Only after the last capsule crosses. The ordinary leaf animation,
+		# separation and collision still have to finish before the first hit.
+		w.set_door("home_door",false)
+		s["slammed"]=true
+	if not home and s.get("slammed",false): s.slammed=false
+	var body=w.actors.get("alley_figure")
+	if not home or not w.interaction.closed("home_door") or not is_instance_valid(body) or not at_door(body):
+		if row.phase=="pounding":
+			row.phase="pursuit"; s.erase("pound_at")
+		return
+	if row.phase!="pounding":
+		body.pursuit.reset(); body.velocity=Vector3.ZERO; body.moving=false
+		var toward=inward()
+		body.rotation.y=atan2(toward.x,toward.z)
+		row.yaw=body.rotation.y
+		row.erase("tell"); row.moving=false; row.phase="pounding"
+		s["pound_at"]=now
+	if now-float(s.pound_at)<VANISH: return
+	var id=c.game.players.keys()[0]
+	w.finish_task("D2-04","escape",{"id":int(id),"online":c.game.players.keys(),"station":"home_door","token":c.member_tokens.get(id,""),"all_here":true})
 
 func owns_actor(key: String) -> bool: return key=="alley_figure"
 
@@ -272,44 +331,81 @@ func panel_point() -> Vector3:
 	var part=fittings.lever if step==3 else fittings.handle(["isolate","module","cover"][step])
 	return part.global_position
 
-func running_out(p) -> bool:
-	var at=p.global_position-c.ORIGIN-GATE
-	# A physical exit, not a sight check. Include the whole gate and the
-	# turn towards the road, but not someone in the shop behind the wall.
-	return absf(at.y)<1.6 and at.z> -5.2 and at.z<14. and at.x> -3.6 and at.x<5.4
+# Short-lived samples, not a second authority or extra network traffic.
+# Follow the actual bends a runner took through the street. Rejoining,
+# changing targets and the fence shortcut fall back to native navigation.
+func remember(p):
+	if tracked!=p.peer_id:
+		footprints.clear(); tracked=p.peer_id
+	var at=p.global_position
+	if Space.legacy(c,"B05",at-c.ORIGIN).z<ROAD_Z: return
+	if not footprints.is_empty():
+		var last=footprints.back()
+		if at.distance_squared_to(last)<.36: return
+		if at.distance_to(last)>2. or absf(at.y-last.y)>.65: footprints.clear()
+	footprints.append(at)
+	if footprints.size()>96: footprints.pop_front()
 
-func witnessed() -> bool:
-	var face=figure_point()
-	for p in c.game.players.values():
-		if p.downed or p.hidden or p.traversing: continue
-		if running_out(p): return true
-		if p.get("focus_blocked")==true or (p.local and c.game.ui_block): continue
-		var eye=p.global_position+Vector3.UP*(1.02 if p.crouching else 1.52)
-		if absf(eye.y-face.y)>2.5 or eye.distance_squared_to(face)>22.*22.: continue
-		var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-		# Let a peripheral glimpse of either the face or the torso count
-		# from anywhere along the lane, even beside the cabinet or a pole.
-		for at in [face,face-Vector3.UP*.55]:
-			if forward.dot(eye.direction_to(at))>.62 and c.game.clear_line(eye,at): return true
-	return false
+func run_street(body,target: Vector3,home: bool,delta: float):
+	while not footprints.is_empty() and body.near(footprints[0],.26):
+		footprints.pop_front()
+	# Never trail a resident through the front door, even if it is open.
+	var trace_home=home and not footprints.is_empty() and footprints.back().distance_to(target)<3. and not body.near(target,3.)
+	if home and not trace_home:
+		footprints.clear()
+		var porch=c.Layout.home_point(c,"Visitor")
+		if at_door(body):
+			body.velocity=Vector3.ZERO
+			return
+		if body.near(porch,1.25) or body.near(target,1.5):
+			body.move_direct(target,delta)
+			return
+		target=porch
+	elif not footprints.is_empty():
+		target=footprints[0]
+	if (not home or trace_home) and body.near(target,2.4):
+		body.move_direct(target,delta)
+		c.compound_gates.contact(body)
+		if not body.moving and not footprints.is_empty(): footprints.clear()
+	else:
+		body.travel(c,target,delta)
+		# Don't keep steering into a missed footfall behind a closing gate.
+		if not body.moving and not footprints.is_empty(): footprints.clear()
+
+func release_runner(state: Dictionary,s: Dictionary,now: float):
+	state.phase="pursuit"
+	# Leave enough time for a half-turn before the first possible windup.
+	state.until=now+.88
+	s["pull_at"]=state.until
+	if not s.get("calling",false) and c.game.players.has(int(state.target)):
+		s["calling"]=true
+		preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,"D2-04","chase_call","",{"id":int(state.target)},"alley_light")
 
 func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var s=c.model.data.five_day.world.alley; var now=float(c.model.data.total_time); var elapsed=now-float(s.light_at)
 	body.moving=false
+	if s.escaped or state.phase=="leaving": # Retire the walk-back in older saves.
+		state.phase="left"; body.velocity=Vector3.ZERO; return
 	if state.phase=="wall":
-		# The wall mark comes from the older map; find this street's
-		# pavement with the same body before the light exposes the shoes.
 		if not body.is_on_floor(): body.move_direct(body.global_position,delta)
-		# Give someone listening at the box a chance to see the turn.
-		# Running for the exit or looking away cannot freeze the pursuit.
-		if elapsed>=2.4 and (elapsed>=5.4 or witnessed()):
+		if elapsed>=2.4:
 			state.phase="turn"; state["turned_at"]=now
 	elif state.phase=="turn":
 		var turning=now-float(state.get("turned_at",float(s.light_at)+2.4))
-		body.rotation.y=lerp_angle(-PI/2,0,clampf(turning/1.2,0,1))
-		if turning>=1.8:
-			state.phase="pursuit"; state.until=now+.6
-			s["pull_at"]=now+.6
+		body.rotation.y=lerp_angle(-PI/2,0,smoothstep(.15,1.12,turning))
+		if turning>=1.42:
+			state.phase="rush"; state["rush_at"]=now
+	elif state.phase=="rush":
+		var operator=c.game.players.get(int(state.target))
+		var age=now-float(state.rush_at)
+		# Loss of the operator or a blocked lane must not strand a camera.
+		if not body.pursuit.exposed(operator) or age>2.6:
+			release_runner(state,s,now); return
+		body.travel_speed=lerpf(1.7,6.8,smoothstep(0.,.65,age))
+		body.move_direct(operator.global_position,delta)
+		if body.near(operator.global_position,RELEASE_GAP):
+			body.velocity=Vector3.ZERO
+			release_runner(state,s,now)
 	elif state.phase=="pursuit":
 		if body.position.z>=GATE.z-.6: s["loose"]=true
 		if not s.get("loose",false) and Strings.tick(self,body,s,now,delta): return
@@ -318,8 +414,11 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			p=null
 			for candidate in c.game.players.values():
 				if chaseable(body,candidate): p=candidate; state.target=candidate.peer_id; break
-		if p==null or now<float(state.until): return
-		var target=p.global_position
+		if now<float(state.until): return
+		var home=household_inside()
+		if p==null and not home: return
+		if p!=null: remember(p)
+		var target=doorstep() if home else p.global_position
 		# The open shortcut buys one hesitation under the sign.
 		if not s.has("glare_at") and not s.closing and float(s.wedged_until)<0 and body.position.z>=GATE.z-1.4 and target.z>c.ORIGIN.z+GATE.z+1.0:
 			s["glare_at"]=now
@@ -345,26 +444,23 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			# The actor pulls back before the wedged leaves swing toward it.
 			# Without this, its own collision would hold the door shut forever.
 			body.travel_speed=2.8; body.move_direct(c.ORIGIN+START,delta); return
-		# This surveyed side lane is outside the legacy navmesh. Swept physical
-		# segments lead around the shop corner before native street navigation.
+		# The street is a navigation handoff, never an immunity boundary.
+		# Cross the full verge before turning west, even after a long wedge.
+		var at=Space.legacy(c,"B05",body.position)
+		var goal=Space.legacy(c,"B05",target-c.ORIGIN)
 		var corner=c.ORIGIN+Space.point(c,"B05",Vector3(25,.16,-74.5))
-		# Reaching the surveyed corner advances the route. Its z is -74.5,
-		# so using z < -73 alone would aim here forever after arrival.
-		if body.near(corner,.4) or Space.legacy(c,"B05",body.position).z>= -73: state["exit_corner_passed"]=true
-		if not state.get("exit_corner_passed",false) and Space.legacy(c,"B05",body.position).z< -73 and Space.legacy(c,"B05",p.position-c.ORIGIN).z> -73: target=corner
-		body.travel_speed=3.85 if s.get("loose",false) else Strings.speed(s,now)
-		if body.travel_speed<.05:
-			body.pursuit.present_target(c,body,p,1.4)
-			return
-		if not s.get("calling",false):
-			s["calling"]=true
-			preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,"D2-04","chase_call","",{"id":int(state.target)},"alley_light")
-		if Space.legacy(c,"B05",body.position).z<ROAD_Z: body.move_direct(target,delta)
-		else: body.travel(c,target,delta)
-		body.pursuit.present_target(c,body,p,1.4)
-	elif state.phase=="leaving":
-		body.travel_speed=2.4; body.move_direct(c.ORIGIN+START,delta)
-		if body.position.distance_to(START)<.4: state.phase="left"
+		if body.near(corner,.4) or at.z>=-73.: state["exit_corner_passed"]=true
+		if at.z>=ROAD_Z: state["street"]=true
+		var distance=body.global_position.distance_to(target)
+		body.travel_speed=lerpf(3.55,6.65,smoothstep(3.,11.,distance)) if s.get("loose",false) else Strings.speed(s,now)
+		if body.travel_speed>=.05:
+			if state.get("street",false):
+				run_street(body,target,home,delta)
+			else:
+				if not state.get("exit_corner_passed",false) and goal.z> -73.: target=corner
+				elif goal.z>=ROAD_Z: target=c.ORIGIN+Space.point(c,"B05",Vector3(24,.16,-62.))
+				body.move_direct(target,delta)
+		if p!=null: body.pursuit.present_target(c,body,p,1.4)
 
 func visuals():
 	if not is_instance_valid(props): return
@@ -377,7 +473,8 @@ func visuals():
 		if focus.collision_layer!=layer: focus.collision_layer=layer
 	props.visible=not s.is_empty()
 	for hinge in hinges: hinge.get_child(0).collision_layer=1 if props.visible else 0
-	if s.is_empty(): return
+	if s.is_empty():
+		silence(); return
 	var holds=c.public.five_day.holds
 	var isolate_progress=clampf(float(holds.get("isolate",{}).get("progress",0))/float(w.Rules.find_task(c.public,"isolate").get("seconds",1)),0,1)
 	var module_progress=clampf(float(holds.get("module",{}).get("progress",0))/float(w.Rules.find_task(c.public,"module").get("seconds",1)),0,1)
@@ -407,7 +504,7 @@ func visuals():
 	previous_gate=float(s.gate)
 	fittings.refresh(s,float(c.public.total_time),isolate_progress)
 	var body=w.actors.get("alley_figure")
-	if is_instance_valid(body):
+	if is_instance_valid(body) and c.public.five_day.world.actors.has("alley_figure"):
 		var state=c.public.five_day.world.actors.alley_figure
 		body.visible=state.phase!="left" and int(s.lamps)>=3
 		if body.visible and not body.avatar.has_node("AuthoredSmile"):
@@ -418,6 +515,7 @@ func visuals():
 		body.avatar.model.rotation.z=-.14*sin(PI*recoil)
 		fittings.passage(self,body,state,s,float(c.public.total_time))
 		strings.present(self,body,state,s,float(c.public.total_time))
+	else: silence()
 
 func dialogue(task: String) -> String:
 	match task:
@@ -426,6 +524,6 @@ func dialogue(task: String) -> String:
 		"module": return "周师傅：对，卡扣往你这边扳。\n封装快拆模块接口匹配，卡扣已锁定。"
 		"cover": return "盖板锁扣扣紧，合闸位置已可操作。"
 		"light": return "第一盏灯亮了。周师傅：亮了吗？"
-		"wedge": return "门楔卡住近路门，抵挡只能维持片刻，继续去大路！"
-		"escape": return "周师傅：人都出来了吗？先回家。四处门都检查一下，我把要修的位置发给你。\n前门、后门、车库卷帘门、车库室内小门。"
+		"wedge": return "铁门只能挡一会儿，快跑回家！"
+		"escape": return "门外突然安静了。"
 	return ""

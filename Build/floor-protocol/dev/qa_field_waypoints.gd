@@ -151,34 +151,32 @@ func drill():
 	c.public=c.model.public_view()
 	w.update_visuals(0.)
 	await snap("glance")
-	check(not marks.trail.badge.is_finite(),"no footsteps into the reveal")
-	check(marks.visible and not marks.marker_labels.is_empty() and not marks.bend.is_finite(),"lamp reveal directs the gaze, not a walk towards the exit")
-	pose(at,alley.figure_point(),.12)
-	await snap("figure")
-	check(anchored(alley.figure_point()+Vector3.UP*.51),"reveal follows the real figure above her face")
+	check(not marks.trail.badge.is_finite() and marks.marker_labels.is_empty(),"no arrow or label over the locked reveal")
 	var actor=w.actors.alley_figure
 	var state=f.world.actors.alley_figure
-	pose(c.ORIGIN+alley.PANEL+Vector3(3.3,-1.09,.3),alley.figure_point(),deg_to_rad(45.))
-	check(alley.witnessed(),"peripheral view from the side of the lane")
+	check(alley.locked(c.public,p.peer_id) and not alley.locked(c.public,2),"the operator alone is held")
 	alley.move("alley_figure",actor,state,.016)
-	check(state.phase=="turn","the visible turn starts before the timeout")
-	c.model.data.total_time+=2.
+	check(state.phase=="turn","turn does not depend on a voluntary glance")
+	c.model.data.total_time+=1.5
+	alley.move("alley_figure",actor,state,.016)
+	c.public=c.model.public_view()
+	check(state.phase=="rush" and alley.locked(c.public,p.peer_id),"the rush itself is still locked")
+	actor.global_position=p.global_position+Vector3.FORWARD*1.84
 	alley.move("alley_figure",actor,state,.016)
 	c.public=c.model.public_view()
 	w.update_visuals(0.)
-	check(state.phase=="pursuit" and c.handbook.destination()=="five_shop_safe","escape route wins over the optional cord")
+	c.handbook.tracked_place="five_alley_gate"
+	c.handbook.map_route_mode="pin"
+	check(state.phase=="pursuit" and not alley.locked(c.public,p.peer_id),"near contact releases both controls")
+	check(c.handbook.destination()=="home_door" and c.handbook.navigation_destination().key=="home_door","escape route overrides the cord and manual pin")
 	pose(at,c.ORIGIN+alley.GATE+Vector3(0.,1.4,0.))
 	await snap("escape")
-	check(not marks.marker_labels.any(func(label): return "巷子尽头" in label.text),"no stale gaze target in a pursuit")
-	pose(c.ORIGIN+alley.GATE+Vector3(-3.,0.,11.),panel)
-	check(alley.safe_team(),"leaving by the shop forecourt counts")
-	var saved=actor.global_position
-	actor.global_position=p.global_position+Vector3.FORWARD*8.
-	check(not alley.safe_team(),"a close pursuer still prevents escape")
-	actor.global_position=saved
+	check("跑回家" in c.goal_text(),"the task agrees with the route")
+	pose(w.approach("shop_safe"),c.targets.home_door.global_position)
 	for i in 16: alley.tick(.1)
-	check(f.done.has("escape") and not f.done.has("wedge"),"settled escape is awarded without standing on a single point")
-	check(c.handbook.destination()=="five_seventh_door","escape leads to the stair landing for the required visit before bed")
+	await snap("road")
+	check(not f.done.has("escape") and c.handbook.navigation_route().key=="home_door","the old finish keeps leading home")
+	c.handbook.map_route_mode="task"; c.handbook.tracked_place=""
 	c.handbook.open("map",false)
 	await process_frame; await process_frame
 	check(not marks.is_visible_in_tree(),"phone hides the guide")

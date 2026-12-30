@@ -2244,6 +2244,17 @@ func fuel_route():
 func secure_alley() -> bool:
 	return await physical("wedge",false)
 
+func run_home() -> bool:
+	Input.action_press("sprint")
+	var reached=await walk("sprint home from the road",c.Layout.home_point(c,"Visitor"))
+	Input.action_release("sprint")
+	if not reached: return false
+	if not c.model.flag("home_door_open"):
+		await aim(c.targets.home_door)
+		if not check(c.aim()=="home_door","ordinary handle on the outside"): return false
+		key(KEY_E); key(KEY_E,false); await step(48)
+	return await walk_line("clear the front leaf",point("home_door")+c.five_day.alley.inward()*.75)
+
 func alley_route():
 	if not await drink_water(): return
 	if not c.public.five_day.done.has("call"):
@@ -2260,13 +2271,19 @@ func alley_route():
 	if not await secure_alley(): return
 	for at in [Vector3(25,.16,-74.5),Vector3(24,.16,-62),Vector3(24,.16,-58.7)]:
 		if not await walk_line("escape along surveyed shop lane",c.ORIGIN+at,true): return
-	for i in 180:
-		if float(c.public.five_day.world.alley.clear_seconds)>=1.5: break
-		await step()
-	if not await physical("escape",false): return
+	if not check(not c.public.five_day.done.has("escape") and c.handbook.destination()=="home_door","street still dangerous; route home"): return
+	if not await run_home(): return
+	await aim(c.targets.home_door)
+	if not await wait_actor("alley_figure","pounding",1500): return
+	if not check(c.five_day.alley.safe_team() and not c.public.five_day.done.has("escape"),"door shuts behind the last runner before pounding"): return
+	await capture_endpoint("alley-front-door")
+	if not await wait_actor("alley_figure","left",300): return
+	await step(2)
+	var a=c.five_day.alley
+	if not check(c.public.five_day.done.has("escape") and not c.five_day.actors.alley_figure.visible and not a.fittings.wail.playing,"last blow cuts the pursuit, body and voice together"): return
 	if not await seventh_door(): return
 	if not await physical("rest"): return
-	if not check(c.public.five_day.event=="D3-01","actual repair, reveal, sprint and safe road lead into third day"): return
+	if not check(c.public.five_day.event=="D3-01","actual repair, reveal, sprint home and pounding lead into third day"): return
 	if not await boundary_checkpoint("D3-01"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D3-01": await hospital_route()
 func hospital_route():

@@ -2113,7 +2113,7 @@ func update_visuals(delta: float):
 			if state.chasing: body.avatar.locomotion="jump" if state.get("hopping",false) else "run" if state.moving else "idle"
 		# The alley sprint has its own host phase, not the roaming AI's
 		# chasing flag. Both peers should see and hear running feet.
-		var rush=key=="alley_figure" and state.phase=="pursuit"
+		var rush=key=="alley_figure" and state.phase in ["rush","pursuit"]
 		if key=="alley_figure": body.avatar.locomotion="run" if rush and state.moving else "idle"
 		body.pursuit.present(c,body,state)
 		if state.has("door_hunt") or body.has_meta("closet_grip") or body.has_meta("hunt_face"):

@@ -895,6 +895,10 @@ func refresh_objective_hud(delta: float=0.0):
 		work={}
 		side_goal=""
 	elif home_story:
+		if State.FiveDay.running_home(public.five_day):
+			brief=FieldBrief.story(public.five_day)
+			action=goal_text()
+			side_goal=""; work={}
 		var reply=five_day.seventh.guide()
 		if reply.is_empty(): reply=five_day.air.guide(self)
 		if not reply.is_empty():
@@ -1929,6 +1933,8 @@ func dispatch_input(event: InputEvent) -> bool:
 		if event.is_action_pressed("fullscreen"):
 			game.display_settings.toggle(game.get_window()); game.save_settings(); return true
 		return load("res://scripts/watch_break.gd").shortcut(panel_body,event)
+	if not game.ui_block and _five_day!=null and five_day.alley.locked(public,game.multiplayer.get_unique_id()):
+		if event is InputEventKey and event.pressed and not event.is_action_pressed("pause") and not event.is_action_pressed("fullscreen"): return true
 	if not rides.vehicles.is_empty() and rides.input(event): return true
 	if not game.ui_block and is_instance_valid(game.local_player) and fence_vault.sessions.has(game.local_player.peer_id) and fence_vault.input(event,game.local_player): return true
 	if _five_day!=null and is_instance_valid(five_day.clinic.extension_view): return five_day.clinic.extension_view.key_input(event)
@@ -2724,6 +2730,10 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if State.FiveDay.running_home(public.five_day):
+			if is_instance_valid(game.local_player) and five_day.alley.inside(game.local_player) and not public.five_day.world.alley.get("arrived",false):
+				return "等同伴跑回家！"
+			return State.FiveDay.task_instruction(public,{},game.multiplayer.get_unique_id())
 		if public.five_day.event=="D1-01" and public.five_day.done.has("admit") and not public.five_day.done.has("pliers"):
 			var tool=public.five_day.get("world",{}).get("repair_tool",{})
 			if tool.get("mode","")!="repairing" and public.flags.get("cabinets",{}).get("cabinet_housea_side",{}).get("open",false) and is_instance_valid(game.local_player):
@@ -2804,7 +2814,9 @@ func _process(delta: float):
 	# The first menu frame has no active hold. Going through the lazy getter
 	# here would build the entire campaign before its incremental loader.
 	if game.phase!="playing" or game.campaign_loading.busy:
-		if _five_day!=null: _five_day.clear_hold_attempt()
+		if _five_day!=null:
+			_five_day.alley.silence()
+			_five_day.clear_hold_attempt()
 		return
 	# Slow rendered frames may run several fixed ticks. Read-only HUD work
 	# belongs to the final visible state, not each intermediate simulation step.
@@ -2812,9 +2824,13 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/survival_hud")
 	if not active:
 		field_calm.clear(self)
-		if _five_day!=null: _five_day.clear_hold_attempt()
+		if _five_day!=null:
+			_five_day.alley.silence()
+			_five_day.clear_hold_attempt()
 		return
-	if game.solo_clock_held(): return
+	if game.solo_clock_held():
+		if _five_day!=null: five_day.alley.silence()
+		return
 	# Advance once per rendered frame, not once per physics catch-up tick.
 	if home_lighting.dial.moving and not paused and not failure:
 		home_lighting.dial.advance(delta)
@@ -2830,6 +2846,7 @@ func _process(delta: float):
 	if State.FiveDay.active(public):
 		five_day.air.veil(self)
 		if paused or failure:
+			five_day.alley.silence()
 			five_day.evacuation.route.cargo_audio={}
 			five_day.medical_care.rest.suspend()
 		else: five_day.update_visuals(delta)
@@ -3400,6 +3417,10 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		# The independent walk channel may already be ahead of this reliable
 		# baseline. Keep the inventory and interactions, not its older stride.
 		if not p.local and p.remote_walk.through>=0 and p.remote_walk.through>=received_clock_sequence and p.free_remote_walk(): continue
+		if p.local and _five_day!=null and five_day.alley.locked(public,id):
+			# Reconcile movement predicted during the breaker round trip.
+			p.position=pose[0]; p.target_pos=pose[0]; p.velocity=Vector3.ZERO
+			p.campaign_pose_history.clear()
 		if not p.local: p.target_pos=pose[0]; p.target_yaw=pose[1]; p.pitch=pose[2]; p.flashlight=pose[3]; p.crouching=pose[4]; p.velocity=pose[5]; p.grounded=pose[6]; p.yaw=pose[1]
 	shoulders.apply_snapshot(self,positions)
 	if _five_day!=null: five_day.air.receive(five_day)
@@ -3453,7 +3474,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 			p.trail_accepted_at=now
 			p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
 			return
-	if slap.stunned(self,id):
+	if slap.stunned(self,id) or (_five_day!=null and five_day.alley.locked(model.data,id)):
 		# Keep receiving heartbeats without banking travel time or steering
 		# the struck body from a packet already in flight at contact.
 		p.trail_accepted_at=now

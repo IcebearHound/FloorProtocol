@@ -18,6 +18,10 @@ var lit_gate=false
 var contact: AudioStreamPlayer3D
 var impact: AudioStreamPlayer3D
 var last_hit=-1.
+var wail: AudioStreamPlayer3D
+var last_blow=-1.
+var last_swing=-1.
+var slammed=false
 var lights_out=0
 var outline: OmniLight3D
 var twist
@@ -44,7 +48,7 @@ func handle(id: String) -> Node3D:
 	return null
 
 # Track the real rig. The face turns before the feet; a held door knocks
-# the shoulders back. The hitbox and the player's camera never shake.
+# the shoulders back without shifting the collision capsule.
 class Pivot extends SkeletonModifier3D:
 	var body: Node3D
 	var spine=-1
@@ -140,6 +144,11 @@ func setup(alley,mounting: Node3D):
 	clatter=voice(bar,Vector3(0,1.45,0),preload("res://assets/five-day/authored/alley-chain.wav"))
 	strike=voice(self,alley.START+Vector3.UP*1.52,preload("res://assets/five-day/authored/alley-strike.wav"))
 
+	wail=voice(self,alley.START,preload("res://assets/audio/enemy/alley_wail.wav"))
+	wail.max_distance=0.
+	wail.max_db=-10.
+	wail.panning_strength=.83
+
 func voice(parent: Node3D,at: Vector3,clip: AudioStream):
 	var out=AudioStreamPlayer3D.new()
 	parent.add_child(out); out.bus="SFX"; out.position=at
@@ -213,10 +222,50 @@ func bind(alley,body):
 			"spine": twist.spine=i
 	skin.add_child(twist)
 
+# One continuous source per scene, outside the one-shot enemy voice pool.
+# Keep distance and bearing audible even while a wedge buys a long lead.
+func pursuit_sound(alley,body,actor: Dictionary,s: Dictionary,now: float):
+	var c=alley.c
+	var p=c.game.local_player
+	if actor.phase not in ["turn","rush","pursuit","pounding"] or c.paused or c.failure or c.public.five_day.failed or not is_instance_valid(p):
+		alley.silence()
+		return
+	var door=c.targets.home_door.global_position
+	if not slammed and s.get("slammed",false):
+		if not s.has("pound_at"): c.game.sound.spatial("door",door,-10)
+	slammed=s.get("slammed",false)
+	var shut=not c.public.flags.get("home_door_open",false) and alley.inside(p)
+	var pounding=actor.phase=="pounding"
+	var gap=p.global_position.distance_to(body.global_position)
+	wail.global_position=body.global_position+Vector3.UP*1.43
+	wail.unit_size=maxf(3.4,gap*.36)
+	wail.volume_db=-20. if shut else -14. if actor.phase=="turn" else -11.
+	wail.pitch_scale=.79 if shut else .88+.16*(1.-smoothstep(2.,13.,gap))+.035*sin(now*2.3)
+	wail.attenuation_filter_cutoff_hz=950. if shut else 7800.
+	if not wail.playing:
+		wail.play(fposmod(now-float(actor.get("turned_at",s.light_at)),wail.stream.get_length()))
+	if not pounding: return
+	# Start each arm stroke ahead of the contact. Read host time, not a
+	# replayable queue, so a late join never dumps four bangs in one frame.
+	for beat in alley.BLOWS:
+		var at=float(s.pound_at)+beat
+		var age=now-at
+		if age>=-.25 and age<0. and at!=last_swing:
+			last_swing=at
+			body.play_action("attack",.5)
+		if age>=0. and age<.2 and at!=last_blow:
+			last_blow=at
+			c.game.sound.spatial("door_pound",door,-4 if beat==alley.BLOWS.back() else -8)
+			if p.global_position.distance_squared_to(door)<49.:
+				p.set_meta("community_impact",Time.get_ticks_msec())
+
 func passage(alley,body,actor: Dictionary,s: Dictionary,now: float):
-	if actor.phase=="left": return
+	pursuit_sound(alley,body,actor,s,now)
+	if actor.phase=="left":
+		outline.light_energy=0.
+		return
 	if body.visible and not is_instance_valid(twist): bind(alley,body)
-	var chasing=actor.phase=="pursuit" and not s.escaped
+	var chasing=actor.phase in ["rush","pursuit","pounding"] and not s.escaped
 	# The bulbs still have power. Their pools of light recede behind
 	# her actual position, never on an unrelated chase timer.
 	var dark=0
@@ -248,5 +297,5 @@ func passage(alley,body,actor: Dictionary,s: Dictionary,now: float):
 	if is_instance_valid(twist):
 		var turn=now-float(actor.get("turned_at",now))
 		twist.early=1.34*smoothstep(0.,.36,turn)*(1.-smoothstep(.36,1.19,turn)) if actor.phase=="turn" else 0.
-		twist.bend=.51*smoothstep(.16,.98,turn)*(1.-smoothstep(1.53,2.14,turn)) if actor.phase in ["turn","pursuit"] else 0.
+		twist.bend=.51*smoothstep(.16,.98,turn)*(1.-smoothstep(1.53,2.14,turn)) if actor.phase in ["turn","rush","pursuit"] else 0.
 		twist.recoil=-.35*sin(PI*clampf(age/.58,0.,1.)) if hit>=0. else 0.

@@ -96,14 +96,8 @@ func _process(_delta):
 			if is_instance_valid(paper):
 				paper_pin=Point.project(self,camera,paper,chapter.game.local_player)
 				if paper_pin.is_finite(): reading=aimed_key
-		var reveal=not busy and story.get("event","")=="D2-04" and story.get("world",{}).get("actors",{}).get("alley_figure",{}).get("phase","") in ["wall","turn"]
-		if reveal and not chapter.five_day.alley.running_out(chapter.game.local_player):
-			# Look towards the third pool of light, don't walk into it.
-			# Let the actual turn fill the view once she's facing us.
-			busy=true
-			var face=chapter.five_day.alley.figure_point()
-			if story.world.actors.alley_figure.phase=="wall" or -camera.global_basis.z.dot(camera.global_position.direction_to(face))<.85:
-				marker(face+Vector3.UP*.51,"巷子尽头",AMBER,camera,Vector2.ZERO,"locate",false,Guide.LOOK)
+		# Her face owns the frame until the operator can actually move.
+		if chapter.five_day.alley.locked(chapter.public,chapter.game.local_player.peer_id): busy=true
 		var key="" if busy else chapter.handbook.destination()
 		if key=="five_evac_support" and chapter.game.players.size()>1 and chapter.five_day.evacuation.route.pair.near(chapter.game.local_player):
 			busy=true; key=""

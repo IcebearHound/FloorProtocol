@@ -390,7 +390,7 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 		var p=w.c.game.players.get(id)
 		if not live(p) or p.inventory.bag_open or p.monitor or p.inventory.busy(p): return "先腾出手。"
 		if int(owned(w.c.model.data,id).get(key,0))<1:
-			return "让带备用模块的人来换。" if task=="module" else "你没带门楔，直接往便利店跑！"
+			return "让带备用模块的人来换。" if task=="module" else "你没带门楔，直接跑回家！"
 	elif not held(w.c,id,key):
 		var title=load(CatalogPath).title(key)
 		if int(owned(w.c.model.data,id).get(key,0))<=0: return "需要"+title

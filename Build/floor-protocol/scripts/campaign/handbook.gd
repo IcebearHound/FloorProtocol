@@ -37,7 +37,12 @@ func open(selected: String="home",sound: bool=true):
 	if c.actions.mandatory(): return
 	phone.open(selected,sound)
 
+func running_home() -> bool:
+	return c.five_day.enabled() and c.State.FiveDay.running_home(c.public.five_day)
+
 func destination() -> String:
+	# Keep pins intact for later, but don't send a runner back to the cord.
+	if running_home(): return "home_door"
 	if c.five_day.enabled() and c.five_day.seventh.in_scene(): return ""
 	if c.five_day.Hunt.replaces_objective(c.public,c.game.multiplayer.get_unique_id()): return ""
 	var key=unscoped_destination()
@@ -155,6 +160,7 @@ func map_pin_position(pin) -> Vector3:
 	return c.map.to_global(point) if point.is_finite() else Vector3.INF
 
 func marker_title(key: String) -> String:
+	if key=="home_door" and running_home(): return "家门" if c.public.five_day.world.alley.get("arrived",false) else "跑回家"
 	if key in c.State.Civic.Archive.PLACES and c.five_day.enabled():
 		if key==c.State.Civic.Archive.KEEP: return "A04 · 旧屋看护人"
 		return "A04 · 红灯下" if key==c.State.Civic.Archive.ROOM else "A04 · 廊下木桌"
@@ -189,6 +195,12 @@ func navigation_destination() -> Dictionary:
 	# handheld action can open it. Keep the pin for a genuine return.
 	if c.active and c.public.get("five_day",{}).get("event","")=="D5-05" and c.State.FiveDay.platform_sealed(c.public.five_day):
 		return {"title":c.goal_text(),"sealed":true}
+	if running_home():
+		# Aim for the reachable porch on the outside of a closed leaf.
+		# Once opened, lead the runner over the threshold, not back outside.
+		var inside=c.public.flags.get("home_door_open",false) or c.public.five_day.world.alley.get("arrived",false)
+		var home=c.Layout.home_point(c,"EntryInside" if inside else "Visitor")
+		return {"key":"home_door","pin":false,"goal":home,"title":marker_title("home_door")}
 	if map_route_mode=="pin":
 		var own=c.game.multiplayer.get_unique_id()
 		var pin=c.map_pins.get(str(own),c.map_pins.get(own,{}))

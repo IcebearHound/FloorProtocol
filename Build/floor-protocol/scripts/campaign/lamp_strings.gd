@@ -1,7 +1,7 @@
 extends RefCounted
 ## The poles pull the figure, not the other way round. A steady torch
 ## severs one cable at a time. A shout, a closing gate and an ally cannot
-## multiply the charge, and the path to the road remains a physical one.
+## multiply the charge, and the path home remains a physical one.
 const Tenant=preload("res://scripts/campaign/airless.gd")
 const Street=preload("res://scripts/campaign/dusk_lamps.gd")
 const CUT_TIME=.663
@@ -37,7 +37,11 @@ static func lit(c,p,body) -> bool:
 static func tick(alley,body,s: Dictionary,now: float,delta: float) -> bool:
 	var c=alley.c
 	if not s.has("pull_at"): s["pull_at"]=now
-	if int(s.get("cut",0))>=3: return true
+	if int(s.get("cut",0))>=3:
+		# The fall buys one head start. A severed puppet can run on her own.
+		if now-float(s.get("snap",-10.))<2.2: return true
+		s["loose"]=true
+		return false
 	var watch=false
 	for p in c.game.players.values():
 		if lit(c,p,body):
@@ -50,7 +54,7 @@ static func tick(alley,body,s: Dictionary,now: float,delta: float) -> bool:
 		s["snap"]=now
 		charge=0.
 		if s.cut==3:
-			alley.w.Rules.evidence(c.model,"three_wires","后巷 · 路灯","最后一根线断掉，她悬在原地，鞋尖还离地半寸。拉着她走的，是灯。")
+			alley.w.Rules.evidence(c.model,"three_wires","后巷 · 路灯","最后一根线断了。她的鞋尖第一次落到了地上。")
 	s["burn"]=charge
 	if watch or now-float(s.get("snap",-10.))<.25:
 		body.pursuit.reset()
@@ -114,7 +118,7 @@ func ribbon(a: Vector3,b: Vector3,width: float,view: Vector3,col: Color,taut: fl
 
 func present(alley,body,state: Dictionary,s: Dictionary,now: float):
 	if poles.is_empty() or DisplayServer.get_name()=="headless": return
-	var live=state.phase in ["turn","pursuit"] and not s.escaped and not s.get("loose",false)
+	var live=state.phase in ["turn","rush","pursuit"] and not s.escaped and not s.get("loose",false)
 	var age=now-float(state.get("turned_at",now))
 	if not live and not is_instance_valid(strands): return
 	if not is_instance_valid(strands): make(alley.props)

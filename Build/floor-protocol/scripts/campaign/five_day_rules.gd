@@ -288,8 +288,8 @@ const ACTION_WORDS={
 	"D2-04/cover":"扣紧盖板",
 	"D2-04/light":"推上黄开关",
 	"D2-04/wedge":"通过铁门，拉下黄绳",
-	"D2-04/escape":"穿过铁门，跑上便利店外的大路！",
-	"D2-04/seventh":"回家，看看楼梯转角的喜门",
+	"D2-04/escape":"别停，跑回家！",
+	"D2-04/seventh":"看看楼梯转角的喜门",
 	"D2-04/rest":"上楼，躺到自己的床上",
 	"D3-01/ask":"去前门，隔门问他找谁",
 	"D3-01/hospital":"打医院总机，核对领条上的号码",
@@ -421,7 +421,7 @@ const RESULTS={
 	"D2-03/charge":"电源充满了",
 	"D2-04/call":"周师傅的来电","D2-04/isolate":"绿灯亮了","D2-04/module":"模块装好了",
 	"D2-04/cover":"盖板扣好了","D2-04/light":"灯亮了","D2-04/wedge":"门只能挡一会儿",
-	"D2-04/escape":"甩掉了","D2-04/rest":"天亮了",
+	"D2-04/escape":"门外安静了","D2-04/rest":"天亮了",
 	"D2-04/seventh":"红绸系在了我的手上",
 	"D3-06/seventh":"第七席撤了，碗还是热的",
 	"D4-04/seventh":"红线断了，影子回来了",
@@ -624,6 +624,9 @@ static func refuge_goal(f: Dictionary) -> String:
 	if not f.done.has("radio"): return "radio"
 	return "correction" if f.correction_published else "wait"
 
+static func running_home(f: Dictionary) -> bool:
+	return f.get("event","")=="D2-04" and f.done.has("light") and not f.done.has("escape")
+
 static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 	return task_instruction(data,primary(options),peer)
 
@@ -659,12 +662,13 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 	if f.event=="D3-01" and f.done.has("donate") and not f.done.has("place"):
 		var courier=f.get("world",{}).get("actors",{}).get("hospital_logistics",{})
 		if courier.get("phase","")=="backing_off": return "等他退到台阶外"
-	if f.event=="D2-04" and f.done.has("light") and not f.done.has("escape"):
+	if running_home(f):
 		var actor=f.get("world",{}).get("actors",{}).get("alley_figure",{})
-		if int(f.get("world",{}).get("alley",{}).get("cut",0))>=3: return "全员到便利店外的大路集合"
-		if actor.get("phase","") in ["wall","turn"]: return "看巷子尽头的第三盏灯"
-		if float(f.get("world",{}).get("alley",{}).get("burn",0.))>.02 and not f.world.alley.get("loose",false): return "别挪开光束！"
-		if f.done.has("wedge"): return "别停，跑上便利店外的大路！"
+		if actor.get("phase","")=="pounding": return "别开门！"
+		if actor.get("phase","") in ["wall","turn","rush"] and int(actor.get("target",0))==peer: return "等她靠近，转身跑回家！"
+		if f.world.get("alley",{}).get("arrived",false):
+			return "关上前门！" if data.get("flags",{}).get("home_door_open",false) else "留在屋里，别开门"
+		return "别停，跑回家！"
 	if f.event=="D5-05":
 		var platform=f.get("world",{}).get("false_platform",{})
 		if platform_sealed(f): return "栅栏落下了"

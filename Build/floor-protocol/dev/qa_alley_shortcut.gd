@@ -117,20 +117,22 @@ func walk(label: String,to: Vector3) -> bool:
 				await step()
 				if c.five_day.reinforcement.opening("back")>.99: break
 		return check(c.model.flag(SLIDE+"_open") and c.five_day.reinforcement.opening("back")>.99,"the original rear exit opens")
-	if label=="bed":
-		await glance(c.five_day.alley.Saddle.MARK); await capture_endpoint("look-home")
-		if not await super.walk("back across the street",c.ORIGIN+ROAD): return false
-		if not await leap(false): return false
-		for i in range(CUT.size()-2,-1,-1):
-			if not await walk_line("yard home "+str(i),c.ORIGIN+CUT[i]): return false
-		if not await walk_line("enter patio",c.ORIGIN+PORCH): return false
-		if not await super.walk_line("inside the rear door",point("back_door")): return false
-		if not check(journeys[-1].frames<90,"directly through the open patio door on return"): return false
-		if not await close_door(SLIDE): return false
 	if not await super.walk(label,to): return false
 	if label=="alley_panel" and not callback: return await ring()
 	if label=="alley_panel" and c.public.five_day.done.has("isolate"):
 		return check(advice().size()==1,"isolating does not replay this caller's advice")
+	return true
+
+func run_home() -> bool:
+	await glance(c.five_day.alley.Saddle.MARK); await capture_endpoint("look-home")
+	if not await super.walk("back across the street",c.ORIGIN+ROAD): return false
+	if not await leap(false): return false
+	for i in range(CUT.size()-2,-1,-1):
+		if not await walk_line("yard home "+str(i),c.ORIGIN+CUT[i]): return false
+	if not await walk_line("enter patio",c.ORIGIN+PORCH): return false
+	if not await super.walk_line("inside the rear door",point("back_door")): return false
+	if not check(journeys[-1].frames<90,"directly through the open patio door on return"): return false
+	if not await close_door(SLIDE): return false
 	return true
 
 func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:

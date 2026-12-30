@@ -871,8 +871,8 @@
         },
         {
           "id": "escape",
-          "station": "shop_safe",
-          "title": "跑到便利店外的大路上",
+          "station": "home_door",
+          "title": "跑回家，躲进门内",
           "needs": [
             "light"
           ],

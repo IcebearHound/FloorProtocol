@@ -261,7 +261,7 @@ func alley():
 	check(not w.alley.safe_team(),"recognition never substitutes for leaving the lane")
 	c.rehouse_player(1,w.approach("shop_safe"))
 	await step(118)
-	check(c.public.five_day.done.has("escape"),"the actual road clears the danger")
+	check(not c.public.five_day.done.has("escape") and row.get("loose",false) and body.global_position.distance_to(at)>.5,"three cuts buy a head start, not a permanent stop")
 
 func storm():
 	var pressure=w.air.storm

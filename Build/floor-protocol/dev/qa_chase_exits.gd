@@ -72,39 +72,53 @@ func road_escape():
 	check(not a.safe_team(),"a close pursuer still threatens the approach")
 	actor.global_position=c.ORIGIN+a.START
 	a.tick(.5)
-	check(f.world.alley.clear_seconds>0.,"an early lead at the forecourt still counts")
-	p.global_position=c.ORIGIN+a.GATE
-	a.tick(.1)
-	check(f.world.alley.clear_seconds==0.,"returning to the lane resets progress")
-	# Cross the kerb during a real windup, still within contact distance.
+	check(not f.done.has("escape") and not a.safe_team(),"forecourt lead never ends pursuit")
+	# Cross the old kerb during a real windup without leaving contact range.
 	p.global_position=c.ORIGIN+a.GATE+Vector3(-3.,0.,16.3)
 	actor.global_position=p.global_position+Vector3.FORWARD*.95
 	a.move("alley_figure",actor,row,.016)
 	actor.pursuit.resolve(w,"alley_figure",actor,row)
-	check(row.get("tell",{}).get("phase")=="windup","the last stretch before the road is dangerous")
+	check(row.get("tell",{}).get("phase")=="windup","last stretch before the road is dangerous")
 	var health=p.health
 	p.global_position+=Vector3.BACK*.35
 	c.model.data.total_time+=.6
 	a.move("alley_figure",actor,row,.016)
 	actor.pursuit.resolve(w,"alley_figure",actor,row)
-	check(p.health==health and row.get("tell",{}).get("phase")=="miss","a pending swing misses on the street")
+	check(p.health<health and row.get("tell",{}).get("phase")=="hit","stepping onto the street does not cancel a connected blow")
+	actor.pursuit.reset()
 	p.global_position=w.approach("shop_safe")
 	actor.global_position=p.global_position+Vector3.FORWARD*1.2
-	check(a.safe_team(),"the marked goal is safe at close range")
+	for i in 20:
+		c.model.data.total_time+=.1
+		a.tick(.1)
+	check(not f.done.has("escape") and not a.safe_team(),"the old marker has no safe radius or timeout")
+	w.set_door("home_door",true,p.peer_id)
+	p.global_position=w.approach("pantry")
 	var other=p.get_script().new()
 	other.peer_id=2
 	game.add_child(other)
 	game.players[2]=other
-	other.global_position=c.ORIGIN+a.GATE
-	check(not a.safe_team() and a.chaseable(actor,other) and not a.chaseable(actor,p),"wait for a teammate still in the lane; only that player is exposed")
+	other.global_position=w.approach("shop_safe")
+	a.tick(.1)
+	check(c.model.flag("home_door_open") and a.chaseable(actor,other) and not a.chaseable(actor,p),"hold for the last runner; the player inside is protected")
 	game.players.erase(2)
 	other.free()
-	p.global_position+=Vector3.LEFT*7.
-	actor.global_position=p.global_position+Vector3.FORWARD*1.2
-	check(w.request_context(p.peer_id,"shop_safe").is_empty(),"road extends beyond the marker")
-	check(a.safe_team(),"the street is safe even with the figure on the runner's heels")
-	a.move("alley_figure",actor,row,.016)
-	check(actor.pursuit.offer.is_empty(),"no new attack on the road")
-	for i in 16: a.tick(.1)
-	check(f.done.has("escape") and f.world.alley.escaped and row.phase=="leaving" and not f.done.has("wedge"),"the runner escapes without a wedge or a distance check on the street")
+	a.tick(.1)
+	check(not c.model.flag("home_door_open") and row.phase=="pursuit","door can shut, but the pursuer is still on the road")
+	actor.global_position=a.doorstep()
+	a.tick(.1)
+	check(row.phase=="pounding" and not f.done.has("escape"),"only the actual front step starts pounding")
+	c.model.data.total_time+=1.
+	w.set_door("home_door",true,p.peer_id)
+	a.tick(.1)
+	check(row.phase=="pursuit" and not f.world.alley.has("pound_at"),"reopening interrupts the blows")
+	w.set_door("home_door",false)
+	a.tick(.1)
+	c.model.data.total_time+=a.BLOWS.back()
+	a.tick(.1)
+	check(row.phase=="pounding" and not f.done.has("escape"),"still present at the last contact")
+	c.model.data.total_time+=.3
+	a.tick(.1)
+	w.update_visuals(0.)
+	check(f.done.has("escape") and f.world.alley.escaped and row.phase=="left" and not actor.visible and actor.collision_layer==0,"immediate disappearance, no walk back")
 	check(c.handbook.destination()=="five_seventh_door","guidance advances to the landing")

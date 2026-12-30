@@ -122,15 +122,14 @@ static func story(f: Dictionary,focus: String="",facts: Dictionary={}) -> Array:
 			if "D2-01" in f.get("history",[]): return ["别让监控也断电","今晚可能又停电。西门外的\n加油站给两个镜头备了电源。"]
 			return ["领取应急电源","今晚可能停电，社区在西门外\n加油站的窗口代发电源。"]
 		"D2-04":
-			if d.has("escape"): return ["回家休整","已经甩开追兵，后巷不宜久留。"]
-			if d.has("wedge"): return ["逃出后巷","铁门只能挡一会儿。"]
+			if d.has("escape"): return ["楼梯那边","门外没了声音。楼梯转角多了一扇门。"]
 			if d.has("light"):
 				var alley=f.get("world",{}).get("alley",{})
-				var cut=int(alley.get("cut",0))
-				if cut>=3: return ["灯线断了","她动不了了。穿过铁门去大路。"]
-				if alley.get("loose",false): return ["离开后巷","她挣开了。别让她追上！"]
-				if int(alley.get("lamps",0))<3: return ["离开后巷","灯亮了，巷子尽头有人影。"]
-				return ["路灯在牵着她走","用手电照住她，照断灯线 %d / 3\n或直接穿过铁门。"%cut]
+				if alley.get("arrived",false): return ["门外的脚步","她跟到了家门口。"]
+				if d.has("wedge"): return ["跑回家","铁门只能挡她一会儿。"]
+				if alley.get("loose",false): return ["跑回家","她还在追。冲进家门！"]
+				if int(alley.get("lamps",0))<3: return ["第三盏灯","巷子尽头有人。"]
+				return ["跑回家","穿过铁门，别在路口停下。"]
 			if d.has("call"): return ["给后巷送电","便利店后巷又黑了。\n周师傅会教你怎么用测试器。"]
 			return ["老周的电话","电源刚充满。来电是老周，\n头一天上门修网的那位。"]
 		"D3-01":
