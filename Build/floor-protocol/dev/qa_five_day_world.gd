@@ -46,6 +46,21 @@ func perform(task_id: String):
 			c.five_day.transact(1,"five_act","D3-02/extension"+wrong,task.station)
 			check(not c.model.data.five_day.done.has(task_id),"unmatched extension rejected: "+wrong)
 		c.five_day.transact(1,"five_act","D3-02/extension/06",task.station)
+	elif event=="D3-02" and task_id=="visit_note":
+		c.five_day.transact(1,"five_act","D3-02/visit_note/read",task.station)
+	elif event=="D3-02" and task_id=="visit_line":
+		var visit=c.five_day.clinic.Visit
+		var f=c.model.data.five_day
+		for forged in ["/A/1","/listen/0,,300","/listen/0,300/X"]:
+			c.five_day.transact(1,"five_act","D3-02/visit_line"+forged,task.station)
+			check(not f.has("visit_line") and not f.done.has(task_id),"reject malformed visit "+forged)
+		c.five_day.transact(1,"five_act","D3-02/visit_line/listen/0,300",task.station)
+		if not f.has("visit_line"): check(false,"legitimate phrase"); return
+		var patch="D3-02/visit_line/"+("A" if visit.original(f)==0 else "B")+"/"+str(f.visit_line.serial)
+		c.five_day.transact(1,"five_act",patch,task.station)
+		check(not f.done.has(task_id),"server waits through both replies")
+		for i in 196: await step()
+		c.five_day.transact(1,"five_act",patch,task.station)
 	else: c.five_day.transact(1,"five_act",event+"/"+task_id,task.station)
 	check(c.model.data.five_day.event!=event or c.model.data.five_day.done.has(task_id),"world action "+event+"/"+task_id)
 	if c.model.data.five_day.event==event and not c.model.data.five_day.done.has(task_id): print("ACTION_DIAG ",task_id," notice=",c.notice.text," holds=",c.model.data.five_day.holds," inputs=",c.five_day.inputs)

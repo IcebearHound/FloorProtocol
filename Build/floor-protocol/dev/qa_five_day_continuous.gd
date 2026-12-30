@@ -1,6 +1,7 @@
 extends SceneTree
 ## Fresh-save route: no event/item prefill, player teleport, or forced-open doors.
 ## Desktop focus is isolated; movement/collision, task keys, and menus are real.
+const HospitalVisit=preload("res://dev/qa_clinic_visit.gd")
 class ReviewPointer extends "res://scripts/pointer_policy.gd":
 	func gameplay(): return true
 	func owns_focus(): return true
@@ -1245,8 +1246,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
 	else:
 		key(work_key,true,task.mode=="hold"); await step()
+	if event=="D3-02" and task_id in ["visit_note","visit_line"]:
+		key(KEY_E,false)
+		if not HospitalVisit.exclusive(self,aimed): return false
+		if task_id=="visit_note": return await HospitalVisit.at_window(self)
+		return await HospitalVisit.at_relay(self)
 	if event=="D3-02" and task_id=="extension":
 		key(KEY_E,false)
+		if not HospitalVisit.exclusive(self,"five_medical_phone"): return false
 		if not check(is_instance_valid(c.five_day.clinic.extension_view) and game.ui_block and not c.public.five_day.done.has("extension"),"E inspects the actual nurses' switch without approving any line"): return false
 		await step(20)
 		await capture_endpoint("observation-panel")
@@ -2349,11 +2356,12 @@ func hospital_route():
 		if not await boundary_checkpoint("D3-02"): return
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D3-02": return
 	if not await drink_water(): return
-	for task in ["cargo","trolley","lane","label","wheelchair","door","extension","surface","supplies","record","kit"]:
+	for task in ["cargo","trolley","lane","label","wheelchair","door","extension","visit_note","visit_line","kit"]:
 		if c.public.five_day.done.has(task): continue
+		if task in ["visit_note","visit_line"] and c.five_day.Rules.prior_lesson(c.public.five_day): continue
 		if task=="kit" and not await Survival.hospital_fill(self): return
 		if not await physical(task): return
-	if not check(c.public.five_day.event=="D3-03","actual hospital supply trolley, wheelchair, isolation and nurse demonstration finish third-day hospital"): return
+	if not check(c.public.five_day.event=="D3-03","actual supply trolley, wheelchair, isolation, family visit and bag handoff finish the hospital without a required lesson"): return
 	if not await boundary_checkpoint("D3-03"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D3-03": await third_day_route()
 func switch_on_workroom(room: String,standing: Vector3) -> bool:

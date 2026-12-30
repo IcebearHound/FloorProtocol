@@ -1,5 +1,5 @@
 extends RefCounted
-## Existing two-second E holds drive real props and the original nurse rig.
+## Optional two-second Q holds drive real props and the original nurse rig.
 const Demonstrator=preload("res://scripts/campaign/clinic_hands.gd")
 const Fittings=preload("res://scripts/campaign/casting_surface.gd")
 
@@ -17,6 +17,7 @@ var passenger: Demonstrator
 var phase=""
 var progress=0.0
 var homes={}
+var passage: Curve3D
 func setup(owner):
 	_clinic=weakref(owner)
 	hands=Demonstrator.new()
@@ -105,21 +106,41 @@ func patient():
 	passenger.glance=listener.turn if is_instance_valid(listener) else 0.
 	passenger.acknowledge=0.
 
-func return_to_chair(lead: Vector3,t: float):
+# The isolation leaf stays sealed. Take the same unobstructed side
+# passage as the player; the old straight line crossed the return wall.
+func ward_path(lead: Vector3,end: Vector3) -> Curve3D:
+	var path=Curve3D.new()
+	path.add_point(lead)
+	var b=clinic.c.map.get_node_or_null("Buildings/B01")
+	if is_instance_valid(b):
+		for tile in [Vector2(5.63,2.61),Vector2(8.26,2.61),Vector2(8.62,2.52),Vector2(8.75,2.19),
+			Vector2(8.75,.64),Vector2(8.6,.32),Vector2(8.21,.19),Vector2(5.98,.19),
+			Vector2(5.64,.34),Vector2(5.53,.73),Vector2(5.50,1.27)]:
+			var at=clinic.props.to_local(b.to_global(Vector3(tile.x,0,tile.y)))
+			at.y=lead.y
+			path.add_point(at)
+	path.add_point(end)
+	return path
+
+func return_to_chair(lead: Vector3,seconds: float):
 	var nurse=clinic.nurse
 	var seat=clinic.chair
 	var end=seat.position+seat.basis*Vector3(-.552,0,.41)
 	end.y=homes.nurse.y
-	var heading=end-lead
+	if not passage: passage=ward_path(lead,end)
+	var length=passage.get_baked_length()
+	var distance=clampf((seconds-.26)*1.38,0.,length)
+	var heading=passage.sample_baked(minf(length,distance+.234))-passage.sample_baked(maxf(0.,distance-.146))
 	var arrival=seat.position-end
-	nurse.position=lead.lerp(end,smoothstep(.19,.92,t))
-	nurse.rotation.y=lerp_angle(PI,atan2(heading.x,heading.z),smoothstep(.07,.34,t))
-	nurse.rotation.y=lerp_angle(nurse.rotation.y,atan2(arrival.x,arrival.z),smoothstep(.68,.94,t))
-	nurse.locomotion="interact" if t>=1 else "walk" if t>.19 else "idle"
+	var behind=seconds-.26-length/1.38
+	nurse.position=passage.sample_baked(distance)
+	nurse.rotation.y=lerp_angle(PI,atan2(heading.x,heading.z),smoothstep(0.,.38,seconds))
+	nurse.rotation.y=lerp_angle(nurse.rotation.y,atan2(arrival.x,arrival.z),smoothstep(-.28,.08,behind))
+	nurse.locomotion="interact" if behind>=0. else "walk" if seconds>.26 else "idle"
 	if passenger.shoulder.is_finite():
-		hands.attention=smoothstep(.797,1.,t)
+		hands.attention=smoothstep(-.09,.27,behind)
 		hands.shoulder=passenger.shoulder
-		passenger.acknowledge=smoothstep(.56,.965,t)*(1.-passenger.glance)
+		passenger.acknowledge=smoothstep(-.59,.19,behind)*(1.-passenger.glance)
 
 func visuals():
 	if not is_instance_valid(clinic.nurse): return
@@ -153,8 +174,8 @@ func visuals():
 		place_pen(progress if phase=="record" else 0.)
 		package(progress if phase=="supplies" else 1. if s.get("supplies",false) else 0.)
 	elif s.get("kit",false):
-		var back=clampf(float(f.get("event_seconds",0))/1.5,0,1) if f.event in ["D3-02","D3-03"] else 1.0
-		return_to_chair(work_at,back)
+		var seconds=float(f.get("event_seconds",0)) if f.event in ["D3-02","D3-03"] else 60.
+		return_to_chair(work_at if s.get("surface",false) else homes.nurse,seconds)
 	else:
 		clinic.nurse.locomotion="idle"
 		clinic.nurse.position=homes.nurse
@@ -186,6 +207,7 @@ func restore():
 	hands=null
 	passenger=null
 	homes={}
+	passage=null
 	hand=-1
 	left=-1
 	phase=""

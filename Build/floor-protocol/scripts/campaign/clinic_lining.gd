@@ -2,6 +2,7 @@ extends "res://scripts/campaign/residential_mesh.gd"
 ## Physical support stays on the surveyed wall, opening and stair modules.
 ## Rebuild their visible faces as uninterrupted runs: one opaque surface per
 ## level plus the original separately sortable windows and moving doors.
+const Fit=preload("res://scripts/campaign/clinic_fit.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const FINISH=preload("res://shaders/clinic_lining.gdshader")
 const CEILING=2.5
@@ -44,7 +45,9 @@ func install(house: Node3D,floor_node: Node3D,level: int,windows: Array,casings:
 			var placement=(local*panel.global_transform).affine_inverse()*frame
 			casings[stock]=new().window(stock,placement,row[1],row[2])
 		lights.append([panel,casings[stock],panel.get_active_material(1)])
-	perimeter(holes)
+	var runs: Array=Fit.SURVEY.get_meta(Fit.FLOORS[deck]+"_runs")
+	perimeter(holes,runs)
+	for row in runs: partition(row[0],row[1])
 	partitions()
 	if deck==0: columns()
 	if deck<2: stair_return()
@@ -52,10 +55,10 @@ func install(house: Node3D,floor_node: Node3D,level: int,windows: Array,casings:
 	var skin=ShaderMaterial.new()
 	skin.shader=FINISH
 	skin.set_shader_parameter("floor_number",deck)
-	skin.set_shader_parameter("calcite",preload("res://assets/fieldwork/rain_limewash.png"))
+	skin.set_shader_parameter("calcite",preload("res://assets/clinic_2013/paint.png"))
 	skin.set_shader_parameter("grain",preload("res://assets/fieldwork/old_zinc.png"))
 	skin.set_shader_parameter("levels",preload("res://assets/fieldwork/clinic_levels.svg"))
-	if deck==0: skin.set_shader_parameter("river",preload("res://assets/fieldwork/clinic_river.svg"))
+	if deck==0: skin.set_shader_parameter("river",preload("res://assets/clinic_2013/river.png"))
 	if deck==2: skin.set_shader_parameter("ash",preload("res://assets/fieldwork/ash.png"))
 	var run=Street.mount(self,floor_node,"WardWalls")
 	run.material_override=skin
@@ -177,7 +180,7 @@ func wall(left: float,right: float,cuts: Array,ends: Vector2=Vector2.ONE,tees: A
 		start=stop.y; join_left=stop.z
 	edging(start,right,Vector2(join_left,ends.y))
 
-func perimeter(holes: Dictionary):
+func perimeter(holes: Dictionary,runs: Array):
 	for normal in [Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT]:
 		var long_side=absf(normal.z)>.5
 		var radius=10. if long_side else 12.
@@ -187,56 +190,82 @@ func perimeter(holes: Dictionary):
 		var tees=[]
 		if deck==0 and normal==Vector3.FORWARD:
 			cuts.append(Vector4(-2.,2.,0.,CEILING))
-		elif long_side:
-			tees=[-2.,2.] if deck==0 else [-4.,4.]
-		else:
-			tees=[-1.97*normal.x if deck==0 else 0.]
+		elif deck==0:
+			tees=[-2.,2.] if long_side else [-1.97*normal.x]
+		for row in runs:
+			var span: Vector4=row[0]
+			if (span.x>.5)!=long_side: continue
+			var direction=normal.z if long_side else normal.x
+			var edge=span.z if direction>0. else span.w
+			if absf(direction*edge+radius-FACE)<.01:
+				tees.append(span.y*(normal.z if long_side else -normal.x))
 		wall(-half,half,cuts,Vector2.ONE,tees)
 
+# Both faces of the very same run used by the body generator. Coordinates
+# in the drawing increase along world X or Z; turn them into wall stations.
+func partition(span: Vector4,openings: Array):
+	var side=span.x>.5
+	var start=Vector3(span.y,0,0) if side else Vector3(0,0,span.y)
+	var axis=Vector3.RIGHT if side else Vector3.BACK
+	var guards=[span.z,span.w]
+	for face in [-1.,1.]:
+		turn_to(start,axis*face)
+		var direction=-face if side else face
+		var cuts=[]
+		for hole in openings:
+			var a=hole.x*direction
+			var b=hole.y*direction
+			cuts.append(Vector4(minf(a,b),maxf(a,b),hole.z,hole.w))
+			if face>0. and hole.w==CEILING and hole.y-hole.x>2.1:
+				guards.append(hole.x)
+				guards.append(hole.y)
+		var left=span.z if direction>0. else -span.w
+		var right=span.w if direction>0. else -span.z
+		wall(left,right,cuts,Vector2.ZERO)
+	# Capped free ends at the open nurses' station, cross aisles and
+	# corners. The eight retained room headers already have two jambs.
+	for station in guards:
+		if absf(station)>=(9.94 if side else 11.94): continue
+		var x=-station if side else station
+		box(Vector3(x,1.25,0),Vector3(.116,2.5,.116),WARM)
+		box(Vector3(x,.079,0),Vector3(.14,.158,.14),toe)
+		box(Vector3(x,1.0,0),Vector3(.149,.164,.149),guard)
+
 func partitions():
+	if deck!=0: return
 	for s in [-1.,1.]:
 		# Keep the west service door and pressure leaf on the ground
 		# hall. The rear two openings have no leaf. All four retain their
 		# physical jambs and the original metre-wide aperture.
-		if deck==0:
-			for face in [-1.,1.]:
-				turn_to(Vector3(2.*s,0,0),Vector3.RIGHT*face)
-				var cuts=[]
-				for z in [-5.,1.]:
-					var x=-z*face
-					cuts.append(Vector4(x-.572,x+.572,0.,2.086))
-					# Liner through the full depth. Build it only once.
-					if face>0.:
-						for j in [-1.,1.]:
-							box(Vector3(x+.536*j,1.0025,0),Vector3(.072,2.005,.186),portal)
-						box(Vector3(x,2.0455,0),Vector3(1.144,.081,.186),portal)
-				var end=1.97-.05*s*face
-				var ends=Vector2(s*face,1.) if face>0. else Vector2(1.,s*face)
-				wall(-end if face>0. else -9.95,9.95 if face>0. else end,cuts,ends)
-			for n in [-1.,1.]:
-				turn_to(Vector3(0,0,1.97),Vector3.BACK*n)
-				var dir=s*n
-				var inside=2.-.05*n
-				wall(inside if dir>0. else -11.95,11.95 if dir>0. else -inside,
-					[Vector4(8.7*dir-1.15,8.7*dir+1.15,0.,CEILING)],
-					Vector2(-n,1.) if dir>0. else Vector2(1.,-n))
-		else:
-			for face in [-1.,1.]:
-				turn_to(Vector3(s*4.,0,0),Vector3.RIGHT*face)
-				wall(-9.95,9.95,[Vector4(-6.,-4.,0.,CEILING),Vector4(4.,6.,0.,CEILING)],
-					Vector2.ONE,[0.] if face*s>0. else [])
-				turn_to(Vector3.ZERO,Vector3.BACK*face)
-				if face*s>0.: wall(4.05,11.95,[])
-				else: wall(-11.95,-4.05,[])
-	if deck==0:
-		# 24 by 6 ceramic tiles above the waiting bench. A slim brass
-		# reveal and ceramic bead catch the light without a decal plane.
-		turn_to(Vector3(-4.9,1.76,2.02),Vector3.BACK)
-		for s in [-1.,1.]:
-			box(Vector3(2.007*s,0,.004),Vector3(.016,1.03,.012),BRASS)
-			box(Vector3(0,.507*s,.004),Vector3(3.998,.016,.012),BRASS)
-			box(Vector3(2.026*s,0,.003),Vector3(.022,1.074,.021),BONE)
-			box(Vector3(0,.526*s,.003),Vector3(4.03,.022,.021),BONE)
+		for face in [-1.,1.]:
+			turn_to(Vector3(2.*s,0,0),Vector3.RIGHT*face)
+			var cuts=[]
+			for z in [-5.,1.]:
+				var x=-z*face
+				cuts.append(Vector4(x-.572,x+.572,0.,2.086))
+				# Liner through the full depth. Build it only once.
+				if face>0.:
+					for j in [-1.,1.]:
+						box(Vector3(x+.536*j,1.0025,0),Vector3(.072,2.005,.186),portal)
+					box(Vector3(x,2.0455,0),Vector3(1.144,.081,.186),portal)
+			var end=1.97-.05*s*face
+			var ends=Vector2(s*face,1.) if face>0. else Vector2(1.,s*face)
+			wall(-end if face>0. else -9.95,9.95 if face>0. else end,cuts,ends)
+		for n in [-1.,1.]:
+			turn_to(Vector3(0,0,1.97),Vector3.BACK*n)
+			var dir=s*n
+			var inside=2.-.05*n
+			wall(inside if dir>0. else -11.95,11.95 if dir>0. else -inside,
+				[Vector4(8.7*dir-1.15,8.7*dir+1.15,0.,CEILING)],
+				Vector2(-n,1.) if dir>0. else Vector2(1.,-n))
+	# 24 by 6 ceramic tiles above the waiting bench. A slim brass
+	# reveal and ceramic bead catch the light without a decal plane.
+	turn_to(Vector3(-4.9,1.76,2.02),Vector3.BACK)
+	for s in [-1.,1.]:
+		box(Vector3(2.007*s,0,.004),Vector3(.016,1.03,.012),BRASS)
+		box(Vector3(0,.507*s,.004),Vector3(3.998,.016,.012),BRASS)
+		box(Vector3(2.026*s,0,.003),Vector3(.022,1.074,.021),BONE)
+		box(Vector3(0,.526*s,.003),Vector3(4.03,.022,.021),BONE)
 
 func columns():
 	# Two square rear piers formerly carried the same wall atlas. Match

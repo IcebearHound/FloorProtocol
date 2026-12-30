@@ -131,6 +131,8 @@ static func record(model,event: String,task: String,narrative: String,who: Dicti
 	# Keep the receipt and a different operator's first chance to hear it.
 	if key=="D2-04/onsite": speech=SPOKEN["D2-04/isolate"]
 	if key=="D2-04/isolate" and who.get("token","") in model.data.five_day.world.get("alley",{}).get("callbacks",[]): speech=[]
+	if key=="D3-02/kit" and not model.data.five_day.world.get("clinic",{}).get("recorded",false):
+		speech=SPOKEN["D3-02/record"]+SPOKEN["D3-02/kit"]
 	if key=="D3-03/share":
 		var memory=model.data.five_day.world.get("pizza",{}).get("souvenir")
 		var album=preload("res://scripts/campaign/booth_album.gd")

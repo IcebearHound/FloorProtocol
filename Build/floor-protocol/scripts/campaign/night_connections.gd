@@ -63,6 +63,12 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 			if facts.has("five_hospital_callback"):
 				return pair("淋湿的领条",["门外 · 医院后勤","领取单　H03-17"],["总机转护士站 · 林护士","H03-17，是我们派去的。"],"他也说了那两个字。等着。","D1-01")
 		"D3-02":
+			if b.get("visit_line")=="guilan":
+				return pair("多敲一下",["厂车窗边 · 桂兰","那一下，是说我也在。"],["一楼 · 老钱","他又添了一下。"],"门外学得会说话，学不会最后这一下。","D2-02")
+			if b.get("visit_line")=="repeat":
+				return pair("多敲一下",["厂车窗边 · 桂兰","末了我总要多敲一下。"],["三楼 · 我接的那条线","护士，我老婆找着没有？"],"那一声落在了没接的那条线上。","D2-02")
+			if d.has("visit_note"):
+				return pair("两张照片",["一楼 · 老钱膝头","厂车，靠窗的座位。"],["二楼 · 桂兰的留言","你敲几下，我就跟着敲几下。"],"门外也有人跟着他学。","D2-02")
 			if d.has("wheelchair") or not active:
 				return pair("隔离门两边",["轮椅上的人","护士，我老婆找着没有？"],["隔离门外","护士，我老婆找着没有？"],"这次，被学去的是一句求人帮忙的话。","D2-02")
 		"D3-06":
@@ -98,7 +104,8 @@ static func for_page(data: Dictionary,id: String,active: bool) -> Dictionary:
 			if facts.has("five_injury_record") and "D3-02" in history:
 				var minute=int(f.get("injury",{}).get("time",-1))
 				if minute>=0:
-					return pair("留白的那一格",["第三天 · 林护士","要是真伤着了，记一下几点。"],["伤情卡 · 时间","%02d:%02d　前臂咬伤"%[minute/60,minute%60]],"这回，不用她指给我看了。","D3-02")
+					var cue=["第三天 · 林护士","要是真伤着了，记一下几点。"] if w.get("clinic",{}).get("recorded",true) else ["第三天 · 应急包","卡片上单留了一格，填时间。"]
+					return pair("留白的那一格",cue,["伤情卡 · 时间","%02d:%02d　前臂咬伤"%[minute/60,minute%60]],"这回，我记得该填哪一格。","D3-02")
 		"E-01":
 			if facts.has("five_correction") and facts.has("five_dawn_broadcast") and codes.has("batch"):
 				return pair("等到了",["夜里 · 更正通告","推迟到今天六点。"],["清晨 · 正式频道","第"+str(codes.batch)+"批，黄线后核验。"],"这回终于说到我们了。","D5-05")

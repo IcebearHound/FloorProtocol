@@ -134,7 +134,56 @@ func inspection_clearance():
 		for step in ["isolate","power","charge"]: check(execute(m,step).ok,"legacy closeout "+step)
 		check(f.event=="D2-04" and not m.has_fact("five_crew_return"),"no invented receipt after a legacy handoff")
 
+func hospital_trials():
+	var m=fresh()
+	Rules.enter(m,"D3-02")
+	var f=m.data.five_day
+	var task=Rules.find_task(m.data,"visit_line")
+	var contact=context(task)
+	f.done.extension=true
+	check(not Rules.Visit.ring(m.data,[0]),"no family intercom before the carbon copy")
+	var legacy=m.data.duplicate(true)
+	legacy.five_day.holds.surface={"station":"nurse","progress":.3,"actor":1}
+	check(Rules.prior_lesson(legacy.five_day) and Rules.primary(Rules.available_rows(legacy,"nurse")).get("id")=="kit"
+		and not Rules.available(legacy,task) and not Rules.available(legacy,Rules.find_task(legacy,"visit_note")),"actual pre-renovation lesson keeps the existing handoff")
+	check(execute(m,"visit_note").ok and not Rules.prior_lesson(f),"ordinary phone saves do get the new visit")
+	for wire in ["","1","0,120","0,965","0,320,288","0,344,555,834,1012","0,0.15","0,,0","-0"]:
+		check(Rules.Visit.parse(wire).is_empty(),"reject malformed phrase: "+wire)
+	check(not Rules.act(m,"D3-02",task.id,contact).ok,"no guessed answer before a phrase")
+	for line in ["1000","1001"]:
+		f.codes.repair=line
+		for beats in [[0],[0,175,653,1613]]:
+			check(Rules.Visit.ring(m.data,beats) and not Rules.Visit.ring(m.data,[0]),"one household transmission at a time")
+			var rows=Rules.Visit.timetable(f)
+			var side=Rules.Visit.original(f)
+			check(side==int(line)%2 and rows[side].size()==beats.size()+1 and rows[1-side].size()==beats.size(),"either circuit can be the extra knock")
+			for row in rows:
+				for i in beats.size(): check(row[i]-row[0]==beats[i],"player's actual spacing survives")
+			var restored=m.normalize_json(JSON.parse_string(JSON.stringify(f)))
+			check(Rules.Visit.valid(restored) and Rules.Visit.timetable(restored)==rows,"restore the ongoing lamp sequence")
+			for answer in [Rules.Visit.HOME,Rules.Visit.ECHO]:
+				restored.branches.visit_line=answer
+				var lobby=Rules.Visit.downstairs(restored)
+				var extra=int(answer==Rules.Visit.HOME)
+				check(lobby[0].size()==beats.size()+extra and lobby[1].size()==beats.size()+2*extra and lobby[1][0]-lobby[0].back()==Rules.Visit.NEXT,"the return at the stair foot is a conversation or a perfect echo")
+				var tape=Rules.Visit.recording(restored)
+				var reply=rows[side if answer==Rules.Visit.HOME else 1-side]
+				check(tape[0]==beats and tape[1].size()==reply.size(),"record the routed line only")
+				for i in reply.size(): check(tape[1][i]-tape[1][0]==reply[i]-reply[0],"personalized voice message survives to day four")
+			restored.branches.erase("visit_line")
+			restored.visit_line.start+=30000
+			check(not Rules.Visit.valid(restored),"impossible future line cannot lock a save")
+			contact.circuit=side; contact.trial=f.visit_line.serial
+			check(not Rules.act(m,"D3-02",task.id,contact).ok,"cannot answer during the other line")
+			f.elapsed+=8.
+			contact.trial-=1
+			check(not Rules.act(m,"D3-02",task.id,contact).ok,"reject a delayed choice from another trial")
+			contact.trial+=1
+	check(Rules.act(m,"D3-02",task.id,contact).ok and not Rules.act(m,"D3-02",task.id,contact).ok,"one final connection")
+	check(Rules.primary(Rules.available_rows(m.data,"nurse")).id=="kit" and Rules.available(m.data,Rules.find_task(m.data,"surface")),"handoff and optional demonstration share no mandatory hold")
+
 func run():
+	hospital_trials()
 	task_receipts()
 	inspection_clearance()
 	var m=fresh()
@@ -270,6 +319,12 @@ func golden_path(branch: String,count: int):
 		if chosen.is_empty(): check(false,"unreachable progression "+event+" "+branch); break
 		var who=context(chosen); who.online=range(1,count+1)
 		if event=="D2-03" and chosen.id=="rollcall": who.extension=Rules.Forecourt.crew(m.data.five_day)
+		if event=="D3-02" and chosen.id=="visit_line":
+			var f=m.data.five_day
+			check(Rules.Visit.ring(m.data,[0,327]),"send a phrase from 3F")
+			who.circuit=Rules.Visit.original(f) if branch=="safe" else 1-Rules.Visit.original(f)
+			who.trial=f.visit_line.serial
+			for i in 13: Rules.tick(m,.25,who.online)
 		if chosen.id=="seventh": roll(m,who.online)
 		if chosen.mode!="interact":
 			Rules.start_hold(m,event,chosen.id,who)
@@ -303,6 +358,8 @@ func golden_path(branch: String,count: int):
 	check(m.data.stage=="intake","all five days lead to SAFE-07 for "+branch+" n="+str(count))
 	check(m.data.five_day.history.size()==28,"all story events recorded once")
 	if m.data.stage!="intake": return
+	check(Rules.Visit.result(m.data.five_day)==(Rules.Visit.HOME if branch=="safe" else Rules.Visit.ECHO),"the household keeps the line it actually chose")
+	check(m.data.five_day.messages.filter(func(msg):return msg.get("message_id","")=="D4-02/sill" and msg.text==Rules.Visit.follow_up(m.data.five_day)).size()==1,"one personal follow-up the next day")
 	check(m.data.five_day.injury.treated,"actual pin operator receives a treated injury")
 	check(m.data.five_day.items.medical_record,"medical record survives train arrival")
 	check(m.data.five_day.items.parcel_stored,"aunt parcel remains in House")

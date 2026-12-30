@@ -905,7 +905,7 @@
       "id": "D3-01",
       "day": 3,
       "minute": 480,
-      "title": "染血的领条",
+      "title": "蓝布边",
       "tasks": [
         {
           "id": "ask",
@@ -983,7 +983,7 @@
       "id": "D3-02",
       "day": 3,
       "minute": 600,
-      "title": "门的两边",
+      "title": "多敲一下",
       "tasks": [
         {
           "id": "cargo",
@@ -996,7 +996,7 @@
         {
           "id": "trolley",
           "station": "hospital_trolley",
-          "title": "把车推到洁净桌旁",
+          "title": "把物资车推到核验台旁",
           "needs": [
             "cargo"
           ],
@@ -1017,7 +1017,7 @@
         {
           "id": "label",
           "station": "hospital_table",
-          "title": "看桌上的签收牌",
+          "title": "看核验台上的签收号",
           "needs": [
             "lane"
           ],
@@ -1027,7 +1027,7 @@
         {
           "id": "wheelchair",
           "station": "hospital_wheelchair",
-          "title": "推病人进观察区",
+          "title": "推老钱去 06 床",
           "needs": [
             "label"
           ],
@@ -1048,7 +1048,7 @@
         {
           "id": "extension",
           "station": "hospital_phone",
-          "title": "打内线问病人的家属在哪儿",
+          "title": "从楼梯旁的内线查桂兰在哪儿",
           "needs": [
             "door"
           ],
@@ -1056,47 +1056,67 @@
           "mode": "interact"
         },
         {
-          "id": "surface",
-          "station": "nurse",
-          "title": "留意林护士的示范",
+          "id": "visit_note",
+          "station": "hospital_archive",
+          "title": "去二楼 204 建档窗，翻看桂兰的留言",
           "needs": [
             "extension"
           ],
           "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "visit_line",
+          "station": "hospital_relay",
+          "title": "到三楼红椅旁试音，替老钱接通一条线",
+          "needs": [
+            "visit_note"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "kit",
+          "station": "nurse",
+          "title": "回一楼核验台，找林护士领应急包",
+          "needs": [
+            "visit_line"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "surface",
+          "station": "nurse",
+          "title": "跟林护士收拾台面",
+          "needs": [
+            "visit_line"
+          ],
+          "required": false,
           "mode": "hold",
           "seconds": 2
         },
         {
           "id": "supplies",
           "station": "nurse",
-          "title": "看她拆开密封袋",
+          "title": "跟林护士检查密封袋",
           "needs": [
             "surface"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 2
         },
         {
           "id": "record",
           "station": "nurse",
-          "title": "在卡上记下时间",
+          "title": "认清伤情卡上记时间的格子",
           "needs": [
             "supplies"
           ],
-          "required": true,
+          "required": false,
           "mode": "hold",
           "seconds": 2
-        },
-        {
-          "id": "kit",
-          "station": "nurse",
-          "title": "收好医疗包、图示卡与护士站联系频道",
-          "needs": [
-            "record"
-          ],
-          "required": true,
-          "mode": "interact"
         }
       ],
       "groups": [],

@@ -40,6 +40,7 @@ static func layout_steps(map: Node3D) -> Array:
 		preload("res://scripts/campaign/huaiyin_sewer_layout.gd").connect_navigation.bind(map),
 		preload("res://scripts/campaign/huaiyin_pizza_layout.gd").connect_navigation.bind(map),
 		preload("res://scripts/campaign/security_booth_door.gd").connect_navigation.bind(map),
+		preload("res://scripts/campaign/clinic_navigation.gd").connect_navigation.bind(map),
 	]
 static func apply_layout(map: Node3D):
 	preload("res://scripts/campaign/psx_case.gd").refresh_typography(map)

@@ -6,6 +6,7 @@ const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Avatar=preload("res://scripts/campaign/phone_avatar.gd")
 const Echo=preload("res://scripts/campaign/crossed_minutes.gd")
 const Prints=preload("res://scripts/campaign/listener_prints.gd")
+const VisitRecording=preload("res://scripts/campaign/visit_recording.gd")
 const Market=preload("res://scripts/campaign/phone_market.gd")
 const INK=Glass.INK
 const MUTED=Glass.MUTED
@@ -711,6 +712,8 @@ func incoming_sms(item: Dictionary):
 		stamp="第 %d 天  %s"%[int(item.get("day",1)),stamp]
 	var column=bubble(str(item.from).get_slice(" · ",0)+" · "+stamp,str(item.text),"",false,0,c.services.notifications.sms_key(item),"npc:"+str(item.from))
 	if item.get("message_id","")==Prints.KEY: Prints.new().attach(column,c)
+	if item.get("message_id","")==VisitRecording.KEY and VisitRecording.available(c.public.five_day):
+		VisitRecording.new().attach(column,c.public.five_day)
 	return column
 
 func at_tail() -> bool:

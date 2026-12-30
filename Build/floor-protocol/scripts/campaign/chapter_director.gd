@@ -2290,6 +2290,8 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# across a wall corner, or from a broad story cone on a missed switch.
 		if key.begins_with("home_light_"):
 			compact=true; pad=.18
+		if key in ["hospital_pharmacy","five_medical_table","five_medical_phone","five_medical_nurse","five_visit_carbon","five_visit_relay"]:
+			compact=true; pad=.16
 		if door_nodes.has(key): pad=.24
 		var cost:=Focus.surface(target,eye,edge,pad)
 		if door_nodes.has(key) and distance>=1.9 and alignment<.996 and not is_finite(cost): continue
@@ -2822,8 +2824,8 @@ func goal_text() -> String:
 				var opening=handbook.extension_opening("five_medical_phone")
 				var player=game.local_player
 				if is_instance_valid(opening) and is_instance_valid(player) and opening.to_local(player.global_position).z<0:
-					return "从药房侧门绕到护士站\n按观察区门牌拨内线"
-				return "按观察区门牌拨内线\n问清家属在哪儿"
+					return "走药房侧门回大厅\n楼梯旁有护士站内线"
+				return "在楼梯旁按留观门牌拨内线\n问桂兰在哪儿"
 		return State.FiveDay.objective(public,game.multiplayer.get_unique_id() if game.is_inside_tree() else 0)
 	if public.stage in SafeGuide.STAGES: return safe_guidance().text
 	return ""

@@ -1,4 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
+const Visit=preload("res://scripts/campaign/visit_line.gd")
+const HIT=preload("res://assets/audio/field/desk_knock.wav")
 const Deck=preload("res://scripts/campaign/roller_deck.gd")
 const Joinery=preload("res://scripts/campaign/ward_joinery.gd")
 var bogie=Deck.new()
@@ -12,6 +14,7 @@ const RAP=preload("res://assets/five-day/authored/ward-rap.wav")
 const HOSE=Color("18474a")
 var rest: Node3D
 var stamp: Node3D
+var envelope: Node3D
 var clips=[]
 var grips=[]
 var snap: AudioStreamPlayer3D
@@ -25,12 +28,16 @@ var leaf: Node3D
 var shutter: Node3D
 var shutter_offset: Transform3D
 var slats=[]
-var name_tag: Label3D
 var active_echo=false
 var locked=-1
 var latch=0.
 var turn=0.
 var listener
+var return_tape=[]
+var return_heads=[0,0]
+var return_time=0.
+var return_speakers=[]
+var answered=false
 
 # He tries to see who is pushing. The doorway clears his sightline on
 # the bend, so letting go also arrests the turn. No time-based cutaway.
@@ -73,6 +80,15 @@ func build(ward):
 		var led=plate(clip,Vector3(0,.017,-.087),Vector3(.032,.004,.018),GOLD)
 		grips.append(lit(led,GOLD))
 	preload("res://scripts/campaign/post_carton.gd").sterile(shell.get_child(0))
+	# The little brown letter rides under the near edge of a blue strap.
+	envelope=mount(shell,Vector3(-.052,.181,-.013),PI+.038)
+	envelope.rotation.x=-PI*.5
+	plate(envelope,Vector3.ZERO,Vector3(.249,.142,.0012),Color("cfa971"))
+	plate(envelope,Vector3(.0,.049,.0009),Vector3(.201,.002,.0004),WIRE)
+	for i in 5:
+		plate(envelope,Vector3(-.1,.037-.017*i,.001),Vector3(.012,.011,.001),Color("e6cb95"))
+	print_on(envelope,Vector3(-.012,0,.0026),"给 老 钱",.033,Color("19435f"))
+	print_on(envelope,Vector3(.047,-.048,.0026),"006",.016,WIRE)
 	light(cart,Vector3(.13,1.42,-.44),Color("ffefce"),.55,1.62)
 	snap=sound(cart,BUCKLE,Vector3.UP*.89,-15.)
 	for obj in [cart,ward.chair,ward.bed]:
@@ -85,8 +101,12 @@ func build(ward):
 	plate(rest,Vector3.ZERO,Vector3(.43,.029,.245),HOSE)
 	var sign_face=mount(rest,Vector3(0,.133,-.01)); sign_face.rotation.x=-.22
 	var frame=Joinery.new(); frame.desk_holder(); frame.attach(sign_face,"Counterfoil")
-	print_on(sign_face,Vector3(0,.072,.017),"洁 净 物 资  /  签 收",.038,TEAL)
+	print_on(sign_face,Vector3(0,.072,.017),"物 资 核 验  /  签 收",.038,TEAL)
 	clinic_card=print_on(sign_face,Vector3(0,-.025,.017),"H03-17",.097,INK)
+	var memo=mount(sign_face,Vector3(-.062,-.091,.022))
+	memo.rotation.z=-.031
+	plate(memo,Vector3.ZERO,Vector3(.25,.052,.002),Color("ffe9a6"))
+	print_on(memo,Vector3(0,0,.003),"06 床　找桂兰",.028,Color("203d69"))
 	stamp=mount(sign_face,Vector3(.17,-.077,.022)); stamp.rotation.z=.14
 	plate(stamp,Vector3.ZERO,Vector3(.124,.058,.006),WIRE)
 	print_on(stamp,Vector3(0,0,.006),"送 达",.032)
@@ -103,20 +123,30 @@ func build(ward):
 	for i in 3:
 		for side in [-1,1]:
 			plate(space,Vector3((i-1)*.31,.001,side*.137),Vector3(.062,.004,.337),GOLD).rotation.y=-side*.58
-	var building=ward.c.map.get_node_or_null("Buildings/Hospital/药师陈姐")
-	if is_instance_valid(building):
-		for label in building.find_children("*","Label3D",true,false):
-			if label.visible and label.text=="药师陈姐":
-				name_tag=label
-				var pharmacy=mount(self,desk.position+Vector3(-1.31,-.084,1.072),PI*.5)
-				plate(pharmacy,Vector3.ZERO,Vector3(.306,.136,.012),TEAL)
-				print_on(pharmacy,Vector3(0,0,.009),"药房   陈药师",.04)
-				break
 	var gate=ward.c.targets.five_medical_isolation.position
 	var outside=gate+Vector3(.73,.2,0)
 	knock=sound(self,RAP,outside,-8.)
+	for point in [ward.c.targets.five_medical_phone.position,gate+Vector3(-.53,.21,0)]:
+		var speaker=sound(self,HIT,point,-7.)
+		speaker.max_polyphony=3; speaker.max_distance=7.5
+		return_speakers.append(speaker)
 	relay=light(self,gate+Vector3(.5,.22,0),Color("ff722e"),0,2.6)
 	sentry=light(self,Vector3(lane.x,1.7,lane.z),Color("ffbf52"),0.,2.8)
+	# An unframed print between his thumbs. It stays on his lap when
+	# one hand leaves the armrest and reaches for his chest.
+	var lap=mount(ward.patient,Vector3(.008,.572,.23))
+	lap.rotation=Vector3(-1.43,.124,0.)
+	plate(lap,Vector3.ZERO,Vector3(.248,.167,.002),PAPER)
+	var print_face=MeshInstance3D.new()
+	var photo=QuadMesh.new()
+	photo.size=Vector2(.234,.156)
+	var gloss=StandardMaterial3D.new()
+	gloss.albedo_texture=preload("res://assets/clinic_2013/window_seat.png")
+	gloss.roughness=.45
+	photo.material=gloss
+	print_face.mesh=photo; print_face.position.z=.0015
+	print_face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lap.add_child(print_face)
 	# Repeat the patient's location on the chair's back, facing the helper.
 	var rig=ward.patient.skeleton
 	if is_instance_valid(rig):
@@ -130,9 +160,6 @@ func build(ward):
 	plate(tag_back,Vector3.ZERO,Vector3(.286,.106,.009),PAPER)
 	print_on(tag_back,Vector3(0,0,.006),"观察区  /  06",.037,INK)
 	light(ward.chair,Vector3(.14,1.17,-.86),Color("fff6de"),.24,.73)
-
-func _exit_tree():
-	if is_instance_valid(name_tag): name_tag.show()
 
 func fit_leaf(pivot: Node3D):
 	if not is_instance_valid(pivot): return
@@ -164,7 +191,6 @@ func echo():
 	active_echo=true; knock.play()
 
 func refresh(f: Dictionary,s: Dictionary,pivot: Node3D):
-	if is_instance_valid(name_tag): name_tag.hide()
 	# The crate is loaded with the rest of the district on D1, but the
 	# room itself is not in use until the real D3 handoff.
 	if not is_instance_valid(room):
@@ -182,10 +208,45 @@ func refresh(f: Dictionary,s: Dictionary,pivot: Node3D):
 		for mat in grips: mat.emission=GREEN if next else GOLD
 	cloth.visible=f.world.get("hospital_visit",{}).get("donated",false)
 	stamp.visible=f.done.has("label") or s.get("isolated",false)
+	envelope.visible=not stamp.visible
 	sentry.light_energy=1.53 if s.bed_crossing and not s.bed_clear else 0.
+
+	# A local, one-pass exchange on the player's return from the wards.
+	# No extra objective, client verdict or auto-completion at this desk.
+	if not answered and f.event=="D3-02" and not Visit.result(f).is_empty():
+		var ward=ward_owner.get_ref()
+		var p=ward.c.game.local_player
+		if is_instance_valid(p) and not ward.c.game.ui_block and is_instance_valid(ward.phone):
+			var from_phone=p.global_position-ward.phone.global_position
+			if absf(from_phone.y+1.05)<.84 and Vector2(from_phone.x,from_phone.z).length()<4.6:
+				return_tape=Visit.downstairs(f)
+				answered=true
+
+func playback(delta: float):
+	var ward=ward_owner.get_ref()
+	if not ward or not is_instance_valid(ward.phone): return
+	return_time+=delta
+	var now=roundi(return_time*1000.)
+	var switches=[ward.phone.spill,relay]
+	for i in 2:
+		var row=return_tape[i]
+		var head=return_heads[i]
+		while head<row.size() and row[head]<=now:
+			if now-row[head]<150:
+				var speaker=return_speakers[i]
+				speaker.pitch_scale=1.17 if i==0 else .93
+				speaker.play()
+			head+=1
+		return_heads[i]=head
+		var glow=0. if head==0 else 1.-smoothstep(48.,175.,float(now-row[head-1]))
+		switches[i].light_energy=.107+.67*glow if i==0 else 1.42*glow
+		if i==1:
+			for slit in slats: slit.emission_energy_multiplier=glow*1.42
+	if now>return_tape[1].back()+200: return_tape.clear()
 
 func _process(delta):
 	if not is_visible_in_tree() or locked<0: return
+	if not return_tape.is_empty(): playback(delta)
 	bogie.roll()
 	if is_instance_valid(leaf): shutter.global_transform=leaf.global_transform*shutter_offset
 	latch=move_toward(latch,float(locked),delta*3.1)

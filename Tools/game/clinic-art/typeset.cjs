@@ -1,0 +1,292 @@
+// Three physical orientation plans and one press sheet. No OS text, network
+// fonts or per-sign SubViewports. Pass GAME, the JSON drawing and temp folder.
+'use strict';
+const fs = require('fs'), path = require('path');
+const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+const [game,drawing,temp] = process.argv.slice(2);
+const levels=JSON.parse(fs.readFileSync(drawing,'utf-8'));
+const dir=path.resolve(__dirname,'../../../Build/floor-protocol/assets/clinic_2013');
+for (const [name,file] of [['Hei','NotoSansCJKsc-Regular.otf'],['Song','NotoSerifSC-Variable.ttf'],['Index','Oswald-Variable.ttf']]) {
+  if(!GlobalFonts.registerFromPath(path.join(game,'assets/fonts',file),name)) throw Error(file);
+}
+const sheet=createCanvas(3072,2816), ctx=sheet.getContext('2d');
+const uv={}, cut=[], chalk='#fffbed', navy='#15425a', jade='#166760', old='#7c2c28', yellow='#f4c270';
+const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+function type(text,x,y,size,color=chalk,font='Hei',style='bold',align='center',max=3000) {
+  ctx.fillStyle=color;
+  ctx.font=style+' '+size+'px '+font;
+  ctx.textAlign=align;
+  ctx.textBaseline='middle';
+  const width=ctx.measureText(text).width;
+  ctx.save();ctx.translate(x,y);ctx.scale(Math.min(1,max/width),1);ctx.fillText(text,0,0);ctx.restore();
+}
+function box(x,y,w,h,col,stroke=2) {
+  ctx.strokeStyle=col;ctx.lineWidth=stroke;ctx.strokeRect(x,y,w,h);
+}
+function emblem(x,y,r,c) {
+  ctx.strokeStyle=c;ctx.lineWidth=r*.092;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+  rect(x-.217*r,y-.731*r,r*.434,r*1.462,c);
+  rect(x-.731*r,y-.217*r,r*1.462,r*.434,c);
+}
+function label(k,w,h,bg,fn){cut.push({k,w,h,bg,fn});}
+const floorNames=['门诊急诊','医技保健','住院护理'];
+const titles=['OUTPATIENT   /   EMERGENCY','DIAGNOSTICS   /   FAMILY HEALTH','INPATIENT   /   NURSING'];
+const info=[
+ [['挂号收费','入口左侧'],['西药房','入口右侧'],['全科一、二','101 · 102'],['注射换药','103'],['抢救室','104'],['输液厅','105'],['留观区','06 床']],
+ [['中医科','201'],['针灸理疗','202'],['妇幼保健','203'],['健康档案','204'],['采血 / 检验','205 · 206'],['B 超检查','207'],['心电图','208']],
+ [['护士站','楼梯右侧'],['病房 301','11 · 12 床'],['病房 302','13 · 14 床'],['病房 303','15 · 16 床'],['病房 304','17 · 18 床'],['值班室','护士站内'],['探视对讲','红椅旁']]
+];
+function plan(a,w,h){
+  const n=a.index, ink=[jade,navy,'#496550'][n];
+  rect(0,0,w,99,ink);rect(0,94,w,5,'#c89e57');
+  type((n+1)+'F',66,48,69,chalk,'Index');
+  type(floorNames[n]+'  平面示意图',142,38,38,chalk,'Hei','bold','left');
+  type(titles[n],144,73,18,'#e0eedb','Index','normal','left');
+  emblem(w-284,48,25,chalk);
+  type('槐荫社区医院',w-239,47,30,chalk,'Song','bold','left');
+  const scale=24.6, px=x=>329+scale*x, pz=z=>374+scale*z;
+  const floorRect=(x,z,dx,dz,c)=>rect(px(x-dx/2),pz(z-dz/2),dx*scale,dz*scale,c);
+  floorRect(0,0,24,20,'#faf7eb');
+  const colors=['#beddd2','#c9dbe3','#f5c8ae','#eae0bb','#deded0'];
+  for(const [,x,z,width,depth,k] of a.rooms) floorRect(x,z,width,depth,colors[k]);
+  for(let i=0;i<11;i++) floorRect(0,-7.95+.488*i,2.69,.06,'#82918d');
+  for(const [m,c,min,max,voids] of a.walls) {
+    let start=min;
+    for (const [u,v,sill] of [...voids,[max,max,0]]) {
+      const mid=(start+u)/2;
+      if(m==='x') floorRect(c,mid,.147,u-start,navy);
+      else floorRect(mid,c,u-start,.147,navy);
+      if(sill) {
+        if(m==='x') floorRect(c,(u+v)/2,.066,v-u,jade);
+        else floorRect((u+v)/2,c,v-u,.066,jade);
+      }
+      start=v;
+    }
+  }
+  box(px(-12),pz(-10),24*scale,20*scale,navy,5);
+  if(!n) {
+    floorRect(0,10,3.78,.39,'#faf7eb');
+    type('▲  正门',px(0),pz(9.317),22,old);
+  }
+  for (const [name,x,z,width,d,k] of a.rooms) {
+    let offset=0;
+    if(n===2 && name.endsWith('病房')) offset=x<0?-.733:.733;
+    const size=Math.min(24,Math.max(16,Math.floor((width*scale-9)/name.length)));
+    type(name,px(x+offset),pz(z),size,k===2?old:navy,'Hei','bold','center',width*scale-9);
+  }
+  rect(653,127,309,42,ink);
+  type('科室索引',669,147,23,chalk,'Hei','bold','left');
+  for (const [i,[name,no]] of info[n].entries()) {
+    type(name,658,200+i*50,23,navy,'Hei','bold','left');
+    type(no,957,200+i*50,21,ink,'Hei','normal','right');
+    rect(658,225+i*50,303,1,'#92aa9e');
+  }
+  type('医用电梯检修停用',660,562,22,old,'Hei','bold','left');
+  type('行动不便请联系护士',660,596,21,navy,'Hei','normal','left');
+  rect(31,h-18,w-62,3,ink);
+}
+
+for(const [i,key] of ['index','two','three'].entries()) label(key,990,650,'#f2f1e5',(w,h)=>plan(levels[i],w,h));
+label('wards',622,432,'#ebe9d7',(w,h)=>{
+  rect(0,0,w,74,jade);emblem(48,38,24,chalk);
+  type('槐荫社区医院  楼层索引',98,38,34,chalk,'Hei','bold','left');
+  for(let i=0;i<3;i++){
+    const y=140+108*i;
+    rect(26,y-43,78,79,[old,navy,jade][i]);
+    type((3-i)+'F',65,y-4,48,chalk,'Index');
+    type(floorNames[2-i],128,y-20,32,jade,'Hei','bold','left');
+    type(['护士站　病房 301—304　值班室','采血　检验　心电　B超　中医　妇幼','挂号收费　全科　抢救　输液　药房'][i],129,y+16,22,navy,'Hei','normal','left');
+    rect(25,y+47,w-50,2,'#a9bbaa');
+  }
+});
+label('hours',642,392,'#efece1',(w,h)=>{
+  rect(0,0,w,72,navy); type('门 诊 服 务 时 间',w/2,34,36);
+  for(const [i,[txt,when]] of [['普通门诊','8:00 — 12:00    14:00 — 17:00'],['抽血时间','周一至周六     8:00 — 10:00'],['急诊值班','夜间请按铃联络值班人员'],['取药须知','请凭收费单在药房窗口取药']].entries()) {
+    let y=118+i*72;
+    type(txt,27,y,29,i===2?old:jade,'Hei','bold','left');
+    type(when,205,y,26,navy,'Hei','normal','left',412);
+    rect(22,y+33,w-44,1,'#98b1a4');
+  }
+});
+const rooms={
+  101:['全科一诊室','GENERAL PRACTICE'],102:['全科二诊室','GENERAL PRACTICE'],
+  103:['注射换药室','TREATMENT'],104:['抢救室','RESUSCITATION'],105:['输液厅','INFUSION'],
+  201:['中医科','CHINESE MEDICINE'],202:['针灸理疗室','PHYSIOTHERAPY'],203:['妇幼保健室','MATERNAL & CHILD HEALTH'],
+  204:['健康档案室','HEALTH RECORDS'],205:['采血室','BLOOD COLLECTION'],206:['检验科','LABORATORY'],
+  207:['B 超室','ULTRASOUND'],208:['心电图室','E C G'],
+  clean:['保洁间','HOUSEKEEPING'],wc:['卫生间','TOILET'],prep:['配液室','PREPARATION'],
+  dirty:['污洗间','UTILITY'],nursery:['母婴室','NURSING ROOM'],linen:['被服间','CLEAN LINEN'],
+  soiled:['污物间','DIRTY UTILITY'],treat:['治疗室','TREATMENT'],duty:['值班室','ON CALL']
+};
+for(const [k,[name,en]] of Object.entries(rooms)){
+  const c=k==='104'?old:k.startsWith('2')?navy:jade;
+  label(k,408,88,'#f6f6eb',(w,h)=>{
+    rect(0,h-5,w,5,c);rect(0,0,105,h,c);
+    if(!isNaN(+k)) type(k,52,42,47,chalk,'Index');
+    else if(k==='wc') type('WC',52,42,45,chalk,'Index');
+    else emblem(52,41,25,chalk);
+    type(name,254,29,40,c,'Hei','bold','center',284);
+    type(en,254,65,19,c,'Index','normal','center',278);
+  });
+}
+const guide={
+  register:['挂 号　收 费','REGISTRATION   /   PAYMENT'], pharmacy:['西药房　取药','DISPENSARY'],
+  transfer:['物资核验台','CLEAN SUPPLIES'],visiting:['探 视 对 讲','FAMILY INTERCOM'],
+  nurse:['护 士 站','NURSES’ STATION'], gp:['全科门诊　卫生间  ↑','OUTPATIENT   /   WC'], care:['抢救　留观　输液  ↑','EMERGENCY   /   INFUSION'],
+  stair:['↑  楼梯　2F　3F','STAIRS'],one:['全科诊室　换药室','GENERAL PRACTICE'],
+  north2:['←  采血 · 检验      心电 · B超  →','LABORATORY                         ECG   /   ULTRASOUND'],
+  south2:['←  妇幼 · 档案      中医 · 理疗  →','FAMILY HEALTH                        PHYSIOTHERAPY'],
+  south3:['←  302 病房        301 病房  →','13 — 14                                       11 — 12'],
+  north3:['←  303 病房        304 病房  →','15 — 16                                       17 — 18'],
+  sample:['采 血 窗 口','BLOOD COLLECTION'],filewindow:['204　建档窗口','HEALTH RECORDS'],
+  lift:['←  医用电梯','HOSPITAL LIFT'],lift_back:['医用电梯  →','HOSPITAL LIFT'],exit:['安全出口','EXIT'],discharge:['请出示收费单','PAYMENT RECEIPT'],
+  vista:['槐 荫 社 区 医 院','HUAIYIN   COMMUNITY   HOSPITAL'],silent:['夜 间 急 诊','NIGHT SERVICE'],
+};
+for(const [k,[s,e]] of Object.entries(guide)){
+  const c=k==='care'||k==='silent'?old:k==='exit'?'#08743e':k==='transfer'?'#7c492c':['nurse','pharmacy'].includes(k)?jade:navy;
+  const wide=k.startsWith('south')||k.startsWith('north');
+  label(k,wide?832:584,92,c,(w,h)=>{
+    rect(0,h-5,w,5,k==='exit'?'#c9fff0':yellow);
+    type(s,w/2,30,44,chalk,'Hei','bold','center',w-28);
+    type(e,w/2,69,20,'#dddcc7','Index','normal','center',w-24);
+  });
+}
+for(const [k,s,color] of [['quiet','请　保　持　安　静',navy],['bio','非工作人员请勿入内',old],
+ ['closed','电梯检修　暂停使用',old],['attendant','夜间值班　请按铃',old],['wash','洗　手　处',jade],
+ ['bay06','留观区　06',old],['samplebin','医疗废物',old],['trash','生活垃圾',navy],
+ ['internal','护士站内线',jade],['local','院 内 专 用',navy],['receipt','洁净物资签收',old],['order','请凭单取药',jade],
+ ['pharmacist','值班药师　陈',navy],['notice','探视留言　06',old],['notes','住院病历',jade],['rack','健康教育资料',jade],['automatic','自动门　请勿倚靠',old]]) {
+  label(k,356,78,'#f5f0db',(w,h)=>{
+    box(4,4,w-8,h-8,color,3);
+    type(s,w*.5,38,41,color,'Hei','bold','center',w-32);
+  });
+}
+for(let no of [1,2,3,4,11,12,13,14,15,16,17,18]) {
+  label('b'+no,123,80,no>10?jade:navy,(w,h)=>{
+    type(('0'+no).slice(-2),w/2,37,64,chalk,'Index');
+    box(3,3,w-6,h-6,'#dee8d9',2);
+  });
+}
+for(let i=0;i<4;i++){
+  label('ward'+(301+i),339,211,'#f4f0db',(w,h)=>{
+    rect(0,0,w,56,jade);
+    type((301+i)+' 病房　床位卡',w*.5,27,32);
+    for(let n=0;n<2;n++) {
+      const y=96+72*n;
+      type(String(11+i*2+n),42,y,39,navy,'Index');
+      type('床',83,y+1,22,navy);
+      rect(112,y+19,195,2,'#93a99d');
+      type(n?'Ⅱ　普食':'Ⅰ　流质',208,y-1,23,old,'Song');
+    }
+  });
+}
+label('hydrant',237,128,old,(w,h)=>{
+  type('消 火 栓',w/2,37,43,chalk);
+  type('火 警  119',w/2,91,30,'#f3dfcb');
+});
+const drawerNames=('白术 茯苓 当归 白芍 山药 陈皮 甘草 黄芪 党参 丹参 远志 桂枝 白芷 连翘 桔梗 柴胡 苦参 杜仲 夏枯草 苏叶 葛根 川芎 沉香 金银花 百合 杏仁 菊花 紫苏 藿香 陈艾 茯神 桃仁 大枣 茶叶 半夏 丹皮 山楂 桑叶 薄荷 厚朴 黄芩 玉竹 莲子 枸杞 麦冬 栀子 红花 砂仁 川贝').split(' ');
+drawerNames.forEach((s,i)=>label('herb'+i,81,32,'#dfcb9b',(w,h)=>type(s,w/2,15,26,'#442818','Song','bold','center',w-6)));
+label('directory',359,186,'#f1ebd1',(w,h)=>{
+  rect(0,0,w,41,jade);type('院 内 分 机 表',w/2,20,28,chalk);
+  for(const [i,word] of ['04　换药室','05　西药房','06　留观区','07　停　用'].entries()){
+    const yy=73+65*Math.floor(i/2),xx=(i%2)*170+93;
+    type(word,xx,yy,27,i===3?old:navy,'Hei','normal','center',148);
+    rect(xx-74,yy+23,148,2,'#b6aca1');
+    if(i===3) rect(xx-69,yy,138,3,old);
+  }
+});
+const calls=['请  006  号    到  101  诊室  就诊','请  006  号家属   到留观区','006  号家属   请到三楼探视','006  号    正 在 通 话','请  006  号    来认领  006  号'];
+for (const [i,copy] of calls.entries()) label('queue'+i,816,105,'#141917',(w,h)=>{
+  type(copy,w/2,50,56,'#ff562b','Hei','bold','center',w-24);
+  for(let x=0;x<w;x+=4) rect(x,0,1,h,'rgba(21,18,10,.51)');
+  for(let y=0;y<h;y+=4) rect(0,y,w,1,'rgba(21,18,10,.55)');
+});
+label('switch',795,384,'#e3debe',(w,h)=>{
+  box(13,13,w-26,h-26,'#556963',2);
+  rect(70,31,160,3,'#416461');rect(565,31,160,3,'#416461');
+  type('槐荫社区医院',w/2,32,27,'#2a5750','Song');
+  type('探 视 分 机',w/2,88,33,'#2b4a47');
+  type('HY — 06',w/2,119,20,'#913726','Index');
+  for(const [name,xx] of [['甲　线',134],['试　音',w/2],['乙　线',661]]){
+    type(name,xx,306,37,'#23443d');
+    rect(xx-48,335,96,3,'#8e3d24');
+  }
+});
+label('records',412,267,'#c1d7c6',(w,h)=>{
+  rect(0,0,w,35,'#206968');type('槐荫社区医院    门诊工作站',14,18,17,chalk,'Hei','normal','left');
+  rect(5,43,91,h-46,'#56877b');
+  for(let i=0;i<5;i++)type(['病人列表','门诊记录','检验申请','处方管理','退出系统'][i],50,64+i*28,15);
+  type('就诊序号：006',117,65,23,navy,'Hei','bold','left');
+  for(let i=0;i<7;i++) {
+    rect(106,94+i*23,296,21,i%2?'#c4e4d7':'#e7f1e4');
+    type(['编号       状态         科室','004         完成        101','005         完成        102','006         候诊        101','007         候诊        102','008         复诊        101','009         挂号        102'][i],114,105+i*23,16,i===3?old:navy,'Hei','normal','left');
+  }
+});
+function wave(w,h,paper) {
+  const c=paper?'#803c3a':'#a3ffba';
+  for(let i=0;i<w;i+=8) rect(i,0,1,h,paper?'#eec5b3':'#1a3832');
+  for(let i=0;i<h;i+=8) rect(0,i,w,1,paper?'#eec5b3':'#1a3832');
+  for(let j=0;j<3;j++){
+    const y=h*(.26+.303*j);
+    ctx.beginPath();
+    for(let i=0;i<w*.79;i++) {
+      const s=(i*1.3)%92;
+      const d=Math.exp(-Math.pow((s-33)/5.1,2))*.12-Math.exp(-Math.pow((s-47)/2,2))*.21+
+        Math.exp(-Math.pow((s-50)/1.59,2))*.94-Math.exp(-Math.pow((s-53)/2.41,2))*.3+Math.exp(-Math.pow((s-71)/6,2))*.19;
+      ctx.lineTo(i,y-(d+.019*Math.sin(i/9+j))*h*.21);
+    }
+    ctx.lineWidth=2;ctx.strokeStyle=c;ctx.stroke();
+    type(['76','98','16'][j],w*.89,y-15,40,c,'Index');
+  }
+}
+label('pulse',377,236,'#071511',(w,h)=>wave(w,h,false));
+label('trace',345,210,'#fbedda',(w,h)=>wave(w,h,true));
+// Fixed order + gutters keep mip filtering from bleeding a neighbour's text.
+rect(0,0,sheet.width,sheet.height,'#376162');
+cut.sort((a,b)=>b.h-a.h || b.w-a.w);
+let x=5,y=5,shelf=0;
+for(const tile of cut) {
+  const {k,w,h,bg,fn}=tile;
+  if(x+w+5>sheet.width){y+=shelf+10;x=5;shelf=0;}
+  if(y+h+5>sheet.height) throw Error([k,x,y,h].join(':'));
+  ctx.save();ctx.translate(x,y);rect(-5,-5,w+10,h+10,bg);
+  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();fn(w,h);ctx.restore();
+  uv[k]=[(x+.5)/sheet.width,(y+.5)/sheet.height,(x+w-.5)/sheet.width,(y+h-.5)/sheet.height];
+  x+=w+10;shelf=Math.max(h,shelf);
+}
+fs.writeFileSync(path.join(dir,'enamel.png'),sheet.toBuffer('image/png'));
+fs.writeFileSync(path.join(temp,'type.json'),JSON.stringify(uv));
+console.log(Object.keys(uv).length,'plates, last baseline',y+shelf);
+
+// Separate, linear contact field: one 5 cm penumbra per real support,
+// one channel per deck. The moving D3 cot/locker carry their own shadows.
+const ppm=48, sw=ppm*24, sh=ppm*20, field=createCanvas(sw,sh);
+const fc=field.getContext('2d'), raster=fc.createImageData(sw,sh);
+const clamp=(x,lo,hi)=>Math.min(Math.max(x,lo),hi);
+for(let i=3;i<raster.data.length;i+=4) raster.data[i]=255;
+for(const level of levels) {
+  function shade(x,z,w,d,sigma,density) {
+    const u=(x+12)*ppm, v=(z+10)*ppm, r=w*ppm*.5, s=d*ppm*.5, a=sigma*ppm;
+    const x0=clamp(Math.floor(u-r-3*a),0,sw),x1=clamp(Math.ceil(u+r+3*a),0,sw);
+    const y0=clamp(Math.floor(v-s-3*a),0,sh),y1=clamp(Math.ceil(v+s+3*a),0,sh);
+    for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++) {
+      const dx=Math.max(Math.abs(i+.5-u)-r,0), dz=Math.max(Math.abs(j+.5-v)-s,0);
+      const value=density*Math.exp(-(dx*dx+dz*dz)/(2*a*a));
+      const k=4*(j*sw+i)+level.index;
+      raster.data[k]=255-(255-raster.data[k])*(1-value);
+    }
+  }
+  for(const [x,z,w,d,h,y,k] of [...level.solids,...level.retained]) {
+    if(y>0 || k==='shaft' || (k==='live' && z<2)) continue;
+    if(k==='wall') {shade(x,z,w,d,.106,.61); continue;}
+    if(['bed','chair','stool','redchair','recliner','exam','waiting','trolley','drip','shortseat','desk','workstation'].includes(k)) {
+      shade(x,z,w*.62,d*.62,k==='drip'?.092:.168,k==='drip'?.19:.55);
+      if(!['stool','drip'].includes(k)) for(const side of [-1,1])for(const end of [-1,1]) {
+        shade(x+side*w*.386,z+end*d*.37,.04,.04,.057,.51);
+      }
+    } else shade(x,z,w*.941,d*.941,.081,.74);
+  }
+}
+fc.putImageData(raster,0,0);
+fs.writeFileSync(path.join(dir,'contact.png'),field.toBuffer('image/png'));

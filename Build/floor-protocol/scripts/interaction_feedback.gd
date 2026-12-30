@@ -75,10 +75,15 @@ static func campaign(c,key: String) -> Dictionary:
 				else: data.status_text="别松手" if down else "按住 E"
 		return data
 	var task=w.interaction.primary(key)
+	# E is always the handoff. Only show a Q progress strip while actually
+	# watching the optional demonstration, never over the ordinary prompt.
+	if key=="five_medical_nurse" and w.hold_event=="D3-02" and w.local_hold in ["surface","supplies","record"] and w.holding_task():
+		task=w.Rules.find_task(c.public,w.local_hold)
+		if not w.Rules.available(c.public,task): return {}
 	if task.is_empty() or task.get("mode","")!="hold" or str(f.event)=="D5-07" and str(task.id)=="rest": return {}
 	# Pressure edges and escape have their own physical input owners above.
 	if str(f.event)=="D5-06" and str(task.id) in ["press","release"]: return {}
-	var button=w.work_button(key)
+	var button=w.work_button(key,task.id)
 	var secondary=button!=KEY_E
 	if w.conversation(key): return {}
 	if not w.charge_blocker_hint(task).is_empty(): return {}
@@ -101,6 +106,7 @@ static func campaign(c,key: String) -> Dictionary:
 	data.key=OS.get_keycode_string(button)
 	if f.event=="D3-06" and secondary:
 		data.title="固定应急板" if task.id=="glass" else ("对准插销座" if data.progress<.4 else "推入插销" if data.progress<.83 else "压下把手")
+	if f.event=="D3-02" and secondary: data.tip=""; data.seconds=0
 	if f.event=="D5-06":
 		data.title={"bar":"拔出横杆","pin":"压进销座","latch":"扳下锁扣"}.get(str(task.id),data.title)
 		data.tip=""

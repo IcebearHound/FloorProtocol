@@ -16,7 +16,7 @@ const START={
 	"D2-03":"社区给我留了台电源。\n今晚要是再停电，门口那双眼睛还能用。",
 	"D2-04":"刚充满电，电话亮了。是老周。\n这回轮到他找我了。",
 	"D3-01":"从洗衣房带回的帆布还叠得好好的。\n门外有人。我想起社区提过的领条。",
-	"D3-02":"护士站刚托我送一车密封用品。\n不知道能不能见到接我电话的林护士。",
+	"D3-02":"林护士托我送一车密封用品。\n还说，碰见个拿照片的，就叫他老钱。",
 	"D3-03":"小满明天歇业。店主留了靠窗那一桌。\n我已经很久没跟人好好吃过一顿饭了。",
 	"D3-04":"店主让我托住盒底，别把晚饭撒了。\n我现在只想赶在东门关上以前进去。",
 	"D3-05":"小区门那么厚，合上时还直打颤。\n家里那四扇呢？",
@@ -149,8 +149,11 @@ static func recollection(f: Dictionary,id: String,active: bool,reader: String=""
 			if d.has("hospital"): return "林护士认得 H03-17。\n等我挂了电话，门外的人还在等。"
 			if d.has("ask"): return "外面那个人说，可以等我打完电话。\n老周那天也是这么等着。"
 		"D3-02":
+			if b.get("visit_line")=="guilan": return "老钱接过去，比她又多敲了一下。\n走到一楼，还听见他们在敲。"
+			if b.get("visit_line")=="repeat": return "我把老钱的声音接给了老钱。\n他没再问了。"
+			if d.has("visit_note"): return "厂车玻璃上全是雾。他们就隔着雾，\n你一下，我一下。"
 			if d.has("record"): return "「要是真伤着了，记一下几点。」\n我把那张卡翻过来看了看。"
-			if d.has("extension"): return "他妻子在另一个区。挂了内线，\n我才发现手还按在隔离门上。"
+			if d.has("extension"): return "挂了内线，林护士发来短信。\n他妻子叫桂兰。她也带着那张照片。"
 			if d.has("wheelchair"): return "他问护士，老婆找着没有。\n门外跟着问了一遍，一字不差。"
 			if (d.has("cargo") or d.has("lane")) and b.get("donation")=="donate":
 				return "H03-17，早上写在绿箱子上。\n这几笔，我已经认得了。"

@@ -41,7 +41,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await aim(c.targets.five_medical_nurse)
 			await step(23)
 			await capture_endpoint("acknowledge")
-			if not check(not first_approach and r.cue=="teach" and r.indicate==0. and r.support>.99 and r.lift>0. and r.wrist_error<.01,"06 brings hand back to desk before lesson"): return false
-		"surface":
-			return check(not r.active and ward.demo.hands.offering,"no idle greeting can override the lesson or signed card")
+			if not check(not first_approach and r.cue=="upstairs" and r.indicate==0. and r.support>.99 and r.lift>0. and r.wrist_error<.01,"06 brings the hand back down; her gaze now directs us upstairs"): return false
 	return true
+
+func demonstrate() -> bool:
+	if not await super.demonstrate(): return false
+	var hands=c.five_day.clinic.demo.hands
+	return check(not hands.reception.active and hands.offering,"no idle greeting can override the lesson or signed card")

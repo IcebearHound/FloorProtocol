@@ -49,7 +49,7 @@ void fragment() {
 		vec2 f=vec2(.173,.207);
 		vec3 wash=textureGrad(calcite,p*f,dx*f,dy*f).rgb;
 		if(OUTPUT_IS_SRGB) wash*=wash;
-		tint=wash.g-.49;
+		tint=wash.g-.61;
 		// Chalky upper paint changes to a washable material at the chair
 		// rail. The standing joints move to the back of the dado trim.
 		vec3 upper=hall ? vec3(.728,.714,.602) : (labs ? vec3(.679,.732,.708) : vec3(.747,.707,.581));
@@ -91,8 +91,10 @@ void fragment() {
 		// in the glaze. All 144 tiles are in the same opaque wall draw.
 		if(hall && face.z>.98 && abs(at.z-2.02)<.007 && abs(p.x+4.9)<2. && abs(h-1.76)<.5) {
 			vec2 uv=vec2((p.x+6.9)*.25,2.26-h);
-			vec2 uv_scale=vec2(.25,-1.);
-			vec3 ink=textureGrad(river,uv,dx*uv_scale,dy*uv_scale).rgb;
+			// Crop the middle three quarters of the 3:1 original. Keep
+			// the bridge and round arches undistorted on the 4:1 ceramic.
+			vec2 uv_scale=vec2(.25,-.75);
+			vec3 ink=textureGrad(river,vec2(uv.x,.125+.75*uv.y),dx*uv_scale,dy*uv_scale).rgb;
 			if(OUTPUT_IS_SRGB) ink*=ink;
 			vec2 edge=abs(fract(uv*vec2(24.,6.)+.5)-.5)/6.;
 			float gap=detail*max(seam(edge.x,.00138,px.x),seam(edge.y,.00138,px.y));

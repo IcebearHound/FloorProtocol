@@ -66,6 +66,22 @@ func restore_position(chapter,pos: Vector3,fallback: Vector3) -> Vector3:
 					var local=chapter.map.to_local(next)
 					if transfer.restore_point(local,called)!=local: continue
 				if clear_position(chapter,next): return next
+		# The 2013 interior replaced some formerly empty bays with a lift
+		# shaft, beds and cabinets. Keep old saves on the same storey rather
+		# than returning a stranded visitor all the way to the housing estate.
+		if chapter.map.has_meta("clinic_navigation"):
+			var wing=chapter.map.get_node("Buildings/B01")
+			var point=wing.to_local(pos)
+			if absf(point.x)<12. and absf(point.z)<10. and point.y>-.35 and point.y<7.6:
+				var best=INF
+				var landing=Vector3.INF
+				for threshold in preload("res://assets/clinic_2013/survey.tres").get_meta("thresholds"):
+					if absf(threshold.y-point.y)>1.6: continue
+					var distance=threshold.distance_squared_to(point)
+					var at=wing.to_global(threshold)
+					if distance<best and clear_position(chapter,at):
+						best=distance; landing=at
+				if landing.is_finite(): return landing
 	return fallback
 func inside_home(chapter,pos: Vector3) -> bool:
 	if Layout.active(chapter): return Layout.contains_home(chapter,pos)

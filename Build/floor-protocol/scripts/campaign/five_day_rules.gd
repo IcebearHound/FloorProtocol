@@ -2,6 +2,7 @@ extends RefCounted
 ## Host-owned story state. World adapters prove reach, held inputs, geometry,
 ## safe routes and actor positions before submitting a task. UI owns no truth.
 const VERSION=2
+const Visit=preload("res://scripts/campaign/visit_line.gd")
 const Work=preload("res://scripts/campaign/five_day_workflow.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Tape=preload("res://scripts/campaign/night_line.gd")
@@ -14,6 +15,8 @@ const CATALOG="res://data/five_day_events.json"
 const FIRST_KNOCK={1:"D1-01",2:"D2-01",3:"D3-01",4:"D4-01"}
 const OTHER_EXITS=["garden_door_left","garden_door_right","garage_front","garage_rear"]
 const LEGACY_TASK_HISTORY={
+	"染血的领条":["隔门问他找谁","拨医院总机转护士站，核对人员与领取单","让他放下箱子，往后退","把帆布放进绿箱子","回屋关门，让他取件","留下帆布"],
+	"门的两边":["扣紧箱上的绑带","把车推到洁净桌旁","退到黄线里，让担架先过","看桌上的签收牌","推病人进观察区","关上隔离门","打内线问病人的家属在哪儿","留意林护士的示范","看她拆开密封袋","在卡上记下时间","收好医疗包、图示卡与护士站联系频道"],
 	"停电便利店":["照向透明袋：只有两节散装电池","查看收银记录：今天只卖出一支手电"],
 	"两个快递员":["查看速冻披萨旧面单与保温箱"],
 	"洗衣房：门后的人":["看见真管理员始终在柜台"],
@@ -151,7 +154,13 @@ static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 		var owned=task.duplicate(true); owned.title="请店长检查现有手电并现场试亮"; return owned
 	return task
 
+# A pre-renovation save may already have the nurse's pen in mid-air.
+# Only grandfather an actual lesson, never an ordinary unfinished call.
+static func prior_lesson(f: Dictionary) -> bool:
+	return f.event=="D3-02" and not f.done.has("visit_line") and (f.done.has("surface") or f.get("holds",{}).has("surface"))
+
 static func applicable(data: Dictionary,task: Dictionary) -> bool:
+	if task.id in ["visit_note","visit_line"] and prior_lesson(data.five_day): return false
 	# A solo household and an older night without street lenses keep the
 	# original route. A larger daytime crew must test its additional lines.
 	if task.id=="watch": return Watch.pending(data.five_day,data.get("housing",{}).size())
@@ -175,6 +184,7 @@ static func available(data: Dictionary,task: Dictionary) -> bool:
 	if task.id=="seventh": return hall_night(f)>0
 	if task.has("group") and f.branches.has(task.group): return false
 	for need in task.needs:
+		if need=="visit_line" and prior_lesson(f): continue
 		if need=="rollcall" and Forecourt.precleared(f): continue
 		if need=="watch":
 			if Watch.pending(f,data.get("housing",{}).size()): return false
@@ -291,12 +301,15 @@ const ACTION_WORDS={
 	"D3-01/place":"把帆布放进门外的绿箱子",
 	"D3-01/close":"回屋关门，等他取走箱子",
 	"D3-02/cargo":"去医院门口，扣紧物资车的绑带",
-	"D3-02/trolley":"握住黄把手，推到洁净桌旁",
-	"D3-02/label":"看清桌上的签收号",
-	"D3-02/wheelchair":"推轮椅，送病人进观察区",
-	"D3-02/extension":"按观察区门牌拨内线，核对家属位置",
+	"D3-02/trolley":"握住黄把手，推到棕色核验台旁",
+	"D3-02/label":"看清核验台上的签收号",
+	"D3-02/wheelchair":"推轮椅，送老钱去 06 床",
+	"D3-02/extension":"去楼梯旁拨内线，问桂兰在哪儿",
+	"D3-02/visit_note":"二楼 204 建档窗，找桂兰的留言",
+	"D3-02/visit_line":"三楼红椅旁试音，替老钱接线",
+	"D3-02/surface":"跟林护士收拾台面",
 	"D3-02/record":"看她在哪儿记下受伤时间",
-	"D3-02/kit":"收好医疗包、图示卡和护士站频道",
+	"D3-02/kit":"回一楼核验台，找林护士领应急包",
 	"D3-03/gather":"去小满披萨，找个靠窗的座位",
 	"D3-03/pack":"店主给你留了一盒披萨",
 	"D3-03/window":"到窗边看看街口",
@@ -423,8 +436,10 @@ const RESULTS={
 	"D3-01/ask":"他说他来收帆布","D3-01/hospital":"转到了护士站","D3-01/donate":"他放下了箱子",
 	"D3-01/place":"帆布已放好","D3-01/close":"前门关好了","D3-01/decline":"留下了帆布",
 	"D3-02/cargo":"绑带扣好了","D3-02/trolley":"车已停稳","D3-02/lane":"担架过去了",
-	"D3-02/label":"签收号和箱签对上了","D3-02/wheelchair":"病人已到观察区","D3-02/door":"隔离门关好了",
-	"D3-02/extension":"家属在另一个区","D3-02/surface":"桌子清好了","D3-02/supplies":"密封袋拆开了",
+	"D3-02/label":"签收牌旁写着：06 床找桂兰","D3-02/wheelchair":"病人已到观察区","D3-02/door":"隔离门关好了",
+	"D3-02/extension":"桂兰在另一个区，托人留了张照片",
+	"D3-02/visit_note":"多敲的那一下，是说我也在","D3-02/visit_line":"替老钱接通了探视分机",
+	"D3-02/surface":"桌子清好了","D3-02/supplies":"密封袋拆开了",
 	"D3-02/record":"学会了填受伤时间","D3-02/kit":"收好医疗包和护士站的图示卡",
 	"D3-03/gather":"坐下了","D3-03/share":"体力恢复了","D3-03/pack":"披萨装好了",
 	"D3-03/window":"看清了街上的动静",
@@ -484,6 +499,9 @@ const RESULTS={
 }
 
 static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) -> String:
+	if event=="D3-02" and task.id=="visit_line":
+		var answer=Visit.reply(story)
+		if not answer.is_empty(): return answer
 	if event=="D2-03" and Forecourt.attendant(story):
 		if task.id=="rollcall": return "司机：「是我喊的。可那是下午一点啊。」"
 		if task.id=="isolate": return "值班员关了闸，回窗口取电源"
@@ -703,7 +721,7 @@ static func field_title(data: Dictionary) -> String:
 	const TITLES={
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
-		"D3-01":"门外的领条","D3-02":"门的两边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
+		"D3-01":"蓝布边","D3-02":"多敲一下","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
 		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"楼下的铃声",
 		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"失电区段","D5-04":"最后一间房",
 		"D5-05":"浴室里的广播","D5-06":"脚下的敲门声","D5-07":"等天亮",
@@ -995,6 +1013,8 @@ static func special_guard(model,event_id: String,task_id: String,who: Dictionary
 		return result(false,"还有人没从门里回来。")
 	var all_here=["D1-05/rest","D2-04/rest","D3-03/gather","D3-04/lock","D3-05/rest","D3-06/chicken","D3-06/rest","D4-02/rest","D4-04/rest","D5-04/gather","D5-05/back","D5-07/rest","E-02/medical","E-02/board"]
 	var key=event_id+"/"+task_id
+	if key=="D3-02/visit_line" and not Visit.patchable(model.data,who):
+		return result(false,"两条线都听完，再替老钱接。")
 	if key=="D2-03/rollcall":
 		if who.station=="fuel_owner":
 			if not f.get("world",{}).has("fuel") or who.get("claim","")!=Forecourt.PLATE: return result(false,"看清司机递来的取车联。")
@@ -1154,6 +1174,18 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 			evidence(model,"cut_shadow","灯影戏 · 戏门","我走开以后，影子还在幕上行礼。"+bow+"剪断红线，它才肯走。")
 		"D3-01/hospital": evidence(model,"hospital_callback","医院总机转护士站","林护士认得 H03-17。来人早上搬过伤员，白衣服还没换。她说，只收干净帆布，放在门外就行。")
 		"D3-01/place": items.cloth=false
+		"D3-01/close","D3-01/decline":
+			var cloth="后勤说看见蓝布边了，谢谢。" if task_id=="close" else "帆布你留着，不碍事。"
+			publish_story_sms(model,"D3-01/transfer","林护士",cloth+"门口有车物资，帮我推到棕色的核验台。要是碰见个拿老照片的大叔，叫他老钱。他坐轮椅，别让他一个人等。")
+		"D3-02/label":
+			evidence(model,"find_guilan","核验台 · 签收牌边的便条","H03-17，签收。边上是林护士的笔迹：06 床，找桂兰。轮椅上的人手里捏着一张照片。")
+		"D3-02/extension":
+			publish_story_sms(model,"D3-02/window","林护士","车上那封信是桂兰托人带的。原件我念给老钱听了，存根和照片在二楼 204 建档窗。三楼有两条探视线都说是她。你看看留言，帮我把她接给老钱。")
+		"D3-02/visit_note":
+			evidence(model,"factory_window","204 · 探视留言单 006","老钱，记得厂车那扇窗吗？你敲几下，我就跟着敲几下。末了我总要多敲一下。那一下，是说我也在。　桂兰")
+		"D3-02/visit_line":
+			f.branches.visit_line=Visit.HOME if int(who.circuit)==Visit.original(f) else Visit.ECHO
+			evidence(model,"visit_line","三楼探视分机 · 06 床",Visit.receipt(f))
 		"D3-02/kit": items.medical_kit=true; items.medical_card=true; items.nurse_channel=true
 		"D3-03/share": effects.append("meal:all")
 		"D3-03/pack":
@@ -1175,7 +1207,9 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-06/bolt": f.doors.inner.damage="none"
 		"D4-01/callback": evidence(model,"group_callback","原社区号码","今日只有室外巡查，没有入户工单。")
 		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","登记表上写着「侧巷，同行：无」。录像里，三人在同一条路上。")
-		"D4-02/route": Run.refresh(model.data,who.get("online",[1]).size())
+		"D4-02/route":
+			Run.refresh(model.data,who.get("online",[1]).size())
+			if not Visit.result(f).is_empty(): publish_story_sms(model,"D4-02/sill","林护士",Visit.follow_up(f))
 		"D4-02/food","D4-02/water": Run.checkout(model,task_id,who.get("online",[1]).size(),int(who.id))
 		"D4-02/order":
 			if Run.reserve_case(model.data,who.get("online",[1]).size())>0:
@@ -1351,7 +1385,7 @@ static func valid(value: Variant) -> bool:
 		var n=value.get(key)
 		if not (n is int or n is float) or not is_finite(float(n)): return false
 	if value.elapsed<0 or value.event_seconds<0 or value.pressure<0 or value.pressure>100: return false
-	if not Rite.valid(value) or not Forecourt.valid_road(value): return false
+	if not Visit.valid(value) or not Rite.valid(value) or not Forecourt.valid_road(value): return false
 	if value.wire_finished_at< -1 or value.wire_finished_at>value.elapsed: return false
 	if value.has("correction_delay"):
 		var delay=value.correction_delay

@@ -382,7 +382,7 @@ func conversation(key: String) -> bool:
 	# A shared counter can first host dialogue, then a real latch or repair.
 	# Its physical work must keep E instead of reopening an empty choice menu.
 	if not tasks.is_empty() and not tasks.any(func(task): return task.mode=="interact" and not interaction.automatic(str(c.public.five_day.event),task)): return false
-	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_clinic_nurse","five_medical_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
+	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_clinic_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
 
 func dialogue_options(key: String):
 	if delivery.panel(key): return
@@ -636,7 +636,10 @@ func _interaction_hint(key: String) -> String:
 		if path=="D3-04/survivor": return "[ 按住 E ] 拉她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
-		if path=="D3-02/extension": return "[ E ] 查看内线"
+		if path=="D3-02/extension": return "[ E ] 拨护士站内线"
+		if path=="D3-02/visit_note": return "[ E ] 翻看照片和留言"
+		if path=="D3-02/visit_line": return "[ E ] 用探视分机"
+		if path in ["D3-02/surface","D3-02/supplies","D3-02/record"]: return "[ 按住 Q ] 看林护士示范"
 		if path.begins_with("D4-02/board_"):
 			if path.ends_with("_release"): return "[ 按住 E ] 换锁罩"
 			var count=Rules.Work.count_left(c.public.five_day,path.get_slice("/",1))
@@ -646,7 +649,9 @@ func _interaction_hint(key: String) -> String:
 		if path=="D4-02/food":
 			var quote=Rules.Run.quote(c.public,"food",c.game.players.size(),int(c.social.money()))
 			return "[ E ] 买"+quote.items+"　"+quote.price if not quote.goods.is_empty() else ""
-		if path=="D3-02/kit": return "[ E ] 接过医疗包"
+		if path=="D3-02/kit":
+			if c.public.five_day.done.has("record"): return "[ E ] 接过应急包"
+			return "[ E ] 接过应急包　[ 按住 Q ] 看示范"
 		if path=="D3-02/cargo": return "[ E ] 扣紧绑带"
 		if path=="D3-02/trolley" and c.public.five_day.world.clinic.get("crate_loaded",false): return "[ 按住 E ] 推车"
 		if path=="D3-01/place":
@@ -778,6 +783,8 @@ func input(event: InputEvent) -> bool:
 		if code not in [KEY_E,KEY_Q,KEY_C,KEY_R,KEY_SPACE]: return false
 		if code==KEY_E and c.aim().begins_with("five_seventh_"):
 			seventh.press(c.aim()); return true
+		if code==KEY_E and c.aim() in [clinic.Visit.NOTE,clinic.Visit.KEY]:
+			clinic.open_visit(c.aim()); return true
 		if code==KEY_E and c.aim()=="five_medical_phone" and clinic.line_live():
 			clinic.open_extension(); return true
 		if code==KEY_E and c.aim() in exchange.Desk.SETS:
@@ -836,6 +843,11 @@ func input(event: InputEvent) -> bool:
 			return true
 		if code==KEY_E and aimed=="five_medical_power": c.open_panel(aimed); return true
 		var item_task=interaction.primary(aimed)
+		if code==KEY_Q and aimed=="five_medical_nurse":
+			for lesson in tasks_for(aimed):
+				if lesson.mode=="hold":
+					item_task=lesson
+					break
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
@@ -846,7 +858,7 @@ func input(event: InputEvent) -> bool:
 			if aimed=="five_router": c.request("cabinet","toggle",str(c.targets.five_router.get_meta("cabinet_proxy"))); return true
 			if aimed=="phone": c.handbook.phone.apps.records_tab="回拨与资料"; c.handbook.open("records"); return true
 			return narrative_station(aimed)
-		if code!=work_button(aimed): return false
+		if code!=work_button(aimed,task.id): return false
 		if task.id in ["entry_camera","side_camera"]:
 			c.camera_install.c=c; c.camera_install.begin(task.station); return true
 		if task.mode=="hold":
@@ -919,14 +931,15 @@ func next_hold_attempt() -> String:
 	return hold_attempt_nonce+"-"+str(hold_attempt_serial)
 
 # E always operates the leaf. The front door already uses Q for its peephole.
-func work_button(key: String) -> int:
+func work_button(key: String,task: String="") -> int:
+	if key=="five_medical_nurse" and task in ["surface","supplies","record"]: return KEY_Q
 	if key=="home_door": return KEY_R
 	return KEY_Q if key=="computer" or not operable_door(key).is_empty() else KEY_E
 
 func hold_key(event: String,task: String) -> int:
 	if task.is_empty() or event!=c.public.five_day.event: return KEY_E
 	var job=Rules.find_task(c.public,task)
-	return KEY_E if job.is_empty() else work_button(action_key(job.station))
+	return KEY_E if job.is_empty() else work_button(action_key(job.station),task)
 
 func holding_task() -> bool:
 	return Input.is_physical_key_pressed(hold_key(hold_event,local_hold))
@@ -1100,6 +1113,9 @@ func transact(id: int,action: String,value: String,station: String):
 	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
 	var rule_check=Rules.guard(c.model,event,task,who)
 	if not rule_check.ok: task_refusal(id,action,event,task,attempt,rule_check.text); return
+	if event=="D3-02":
+		if task=="visit_note" and (action!="five_act" or value!="D3-02/visit_note/read"): return
+		if task=="visit_line" and (action!="five_act" or not clinic.visit_request(who,value)): return
 	if event=="D2-02" and task=="coat":
 		if action=="five_act": laundry.take_coat(who)
 		return

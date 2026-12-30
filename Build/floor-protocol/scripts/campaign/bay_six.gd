@@ -7,7 +7,7 @@ const BED=Vector3(6.55,0,-1.515)
 const LOCKER=Vector3(6.048,0,1.621)
 const CALL=Vector3(5.238,1.569,1.854)
 const HEAD=Vector3(.919,2.085,.981)
-const ANNIVERSARY=preload("res://assets/bay_six/anniversary.png")
+const ANNIVERSARY=preload("res://assets/clinic_2013/window_seat.png")
 var cot: MeshInstance3D
 var photograph: MeshInstance3D
 var curtain: MeshInstance3D
@@ -36,6 +36,9 @@ func install(room,hospital: Node3D,rig,patient_chair: Node3D):
 	var front=Transform3D(Joinery.TILT,LOCKER+Joinery.PHOTO)
 	var print_material=StandardMaterial3D.new()
 	print_material.albedo_texture=ANNIVERSARY
+	# The same factory bus photo is tucked into the folder upstairs.
+	print_material.uv1_scale=Vector3(8./9.,1.,1.)
+	print_material.uv1_offset=Vector3(1./18.,0.,0.)
 	print_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	print_material.roughness=.55
 	photograph=MeshInstance3D.new()

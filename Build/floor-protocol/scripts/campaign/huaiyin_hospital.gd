@@ -2,6 +2,7 @@ extends RefCounted
 ## One-time assembly of the three-storey hospital; ground-floor gameplay stays in its frame.
 const ADDITION="res://scenes/neighborhood/hospital_upper.scn"
 const NAVIGATION="res://assets/huaiyin-v6-navigation-hospital.res"
+const Fit=preload("res://scripts/campaign/clinic_fit.gd")
 const Architecture=preload("res://scripts/campaign/huaiyin_hospital_architecture.gd")
 static func contains(map: Node3D,position: Vector3) -> bool:
 	var hospital=map.get_node_or_null("Buildings/B01")
@@ -11,7 +12,7 @@ static func contains(map: Node3D,position: Vector3) -> bool:
 static func apply(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	if map.has_meta("hospital_refinement"):
-		Architecture.apply(map); return
+		Architecture.apply(map); Fit.apply(map); return
 	var visual=map.get_node("Buildings/B01")
 	var removed=[]
 	for node in visual.get_children():
@@ -44,6 +45,7 @@ static func apply(map: Node3D):
 		job.rotate_y(PI)
 	map.set_meta("hospital_refinement",{"revision":1,"removed_ceiling_tiles":removed,"floor_count":3,"front":"north road"})
 	Architecture.apply(map)
+	Fit.apply(map)
 static func prepare_navigation(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	var region=map.get_node_or_null("Navigation")

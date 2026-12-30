@@ -1,6 +1,15 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
-const BINDINGS={"community_crate":"five_medical_trolley","hospital_trolley":"five_medical_trolley","hospital_lane":"five_medical_lane","hospital_table":"five_medical_table","hospital_wheelchair":"five_medical_wheelchair","hospital_isolation":"five_medical_isolation","hospital_phone":"five_medical_phone","nurse":"five_medical_nurse"}
+const Survey=preload("res://assets/clinic_2013/survey.tres")
+const Visit=preload("res://scripts/campaign/visit_line.gd")
+const DESKS={
+	"five_medical_table":"物资核验台 · 签收牌",
+	"five_medical_phone":"护士站内线",
+	"five_medical_nurse":"林护士 · 应急包",
+	Visit.NOTE:"204 建档窗 · 探视留言",
+	Visit.KEY:"探视分机 · 甲线与乙线",
+}
+const BINDINGS={"community_crate":"five_medical_trolley","hospital_trolley":"five_medical_trolley","hospital_lane":"five_medical_lane","hospital_table":"five_medical_table","hospital_wheelchair":"five_medical_wheelchair","hospital_isolation":"five_medical_isolation","hospital_phone":"five_medical_phone","nurse":"five_medical_nurse","hospital_archive":Visit.NOTE,"hospital_relay":Visit.KEY}
 const DOOR="service_Hospital_Door_swing"
 # The source hospital prop was a metre wide at stock scale; its wheels
 # and grips went through the half-open ward door despite the .72 m chassis.
@@ -30,6 +39,8 @@ var card: Node3D
 var phone
 var printed
 var extension_view
+var intercom
+var active_key=""
 var fittings: Node3D
 var sheet: MeshInstance3D
 var nurse: Node3D
@@ -43,23 +54,33 @@ func setup(world):
 	# the original height can eclipse the grip after the body settles on floor.
 	for row in [["five_medical_trolley",CART_PICKUP_TITLE,CART_START+Vector3(0,1,0),CART_START+Vector3(0,0,-1.2)],
 		["five_medical_lane","让出急救通道",Space.point(c,"B01",Vector3(-83.4,1,-42.8)),Space.point(c,"B01",Vector3(-83.4,.04,-42.8))],
-		["five_medical_table","洁净桌 · 送达标签",Space.point(c,"B01",Vector3(-86,1.2,-40.94)),Space.point(c,"B01",Vector3(-85.05,.04,-42.04))],
 		["five_medical_wheelchair","病人轮椅 · 握把",CHAIR_START+Vector3(0,1,0),CHAIR_START+Vector3(0,0,-1.2)],
-		["five_medical_isolation","病区隔离门",Space.point(c,"B01",Vector3(-83.1,1.42,-37.4)),Space.point(c,"B01",Vector3(-84,.04,-37.4))],
-		["five_medical_phone","护士站独立内线",Space.point(c,"B01",Vector3(-86.6,1.2,-40.4)),Space.point(c,"B01",Vector3(-85,.04,-40.4))],
-		["five_medical_nurse","林护士 · 医疗示范",Space.point(c,"B01",Vector3(-85.92,1.2,-39.83)),Space.point(c,"B01",Vector3(-84.88,.04,-40.28))]]:
+		["five_medical_isolation","病区隔离门",Space.point(c,"B01",Vector3(-83.1,1.42,-37.4)),Space.point(c,"B01",Vector3(-84,.04,-37.4))]]:
 		w.anchor(row[0],row[1],row[2],row[3])
+	# Physical props, reticles and waypoints have one source. The portable
+	# hand demonstration also runs without a district scene or a map origin.
+	var b=c.map.get_node_or_null("Buildings/B01")
+	var pose=Transform3D(Basis(Vector3.UP,PI),Space.point(c,"B01",Vector3(-80.64845,0,-36.41154)))
+	if is_instance_valid(b): pose=w.root.global_transform.affine_inverse()*b.global_transform
+	for key in DESKS:
+		var site=Survey.get_meta("stations")[key]
+		w.anchor(key,DESKS[key],pose*site[0],pose*site[1])
+		c.targets[key].get_child(0).shape.size=site[2]
+	for key in BINDINGS.values(): c.targets[key].collision_layer=0
+	active_key=""
+	if is_instance_valid(b):
+		intercom=preload("res://scripts/campaign/visit_instrument.gd").new()
+		props.add_child(intercom)
+		intercom.fit(b,c.targets[Visit.KEY],c.targets[Visit.NOTE])
 	w.bind_leaf("five_medical_isolation",DOOR)
 	cart=body("MedicalSupplyTrolley",Vector3(.7,.85,.7))
 	var freight=Node3D.new(); freight.name="SealedFreight"
 	cart.add_child(freight); freight.position.y=.7
 	var cooler=w.Assets.instantiate("insulated_box")
 	freight.add_child(cooler); cooler.position.y=-.194
-	cart.set_meta("campaign_target","five_medical_trolley")
 	cart.add_child(w.Assets.instantiate("trolley"))
 	chair=body("PatientWheelchair",Vector3(.72,1.2,1.15)); var frame=w.Assets.instantiate("wheelchair")
 	chair.add_child(frame); frame.scale*=CHAIR_SCALE
-	chair.set_meta("campaign_target","five_medical_wheelchair")
 	patient=load("res://scripts/staff_avatar.gd").new(); chair.add_child(patient); patient.build(false,3,"cast/psx/Character_Male_34"); patient.locomotion="seated"; patient.position=Vector3(0,.134,.048)
 	bed=body("CrossingEmergencyBed",Vector3(1.25,1.05,3.0)); bed.add_child(preload("res://assets/five-day/bed.scn").instantiate()); bed.rotation.y=PI/2
 	kit=preload("res://scripts/campaign/field_clinic.gd").kit(.28); props.add_child(kit); kit.position=Space.point(c,"B01",Vector3(-85.93,1.161,-40.50)); kit.rotation.y=2.02
@@ -82,7 +103,7 @@ func restore():
 	close_extension()
 	retire_sheet()
 	if is_instance_valid(phone): phone.restore()
-	phone=null; printed=null
+	phone=null; printed=null; intercom=null; active_key=""
 	demo.restore(); medical_card.restore()
 	props=null; cart=null; chair=null; bed=null; fittings=null; nurse=null
 	card=null; kit=null; dressing=null; care_pose=""
@@ -146,7 +167,7 @@ func initialize(event: String):
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-02": return ""
 	var s=c.model.data.five_day.world.clinic
-	if task=="trolley" and int(s.cart_leg)<CART_ROUTE.size(): return "按住把手，跟随用品车到洁净桌前。"
+	if task=="trolley" and int(s.cart_leg)<CART_ROUTE.size(): return "握住黄把手，把物资车推到棕色核验台前。"
 	if task=="extension" and (not s.isolated or c.model.flag(DOOR+"_open")): return "先关好隔离门。"
 	if task=="lane" and not s.bed_clear: return "站在走廊侧边，让急救床完整通过。"
 	if task=="wheelchair" and int(s.chair_leg)<CHAIR_ROUTE.size(): return "扶稳轮椅，跟随病人通过已打开的隔离门。"
@@ -205,7 +226,7 @@ func push_feedback(task: String,peer: int,attempt: Dictionary) -> Dictionary:
 	var reply=str(attempt.get("state",""))
 	data.tip=""
 	if leg>=route.size():
-		data.status="pending"; data.status_text="已到洁净桌前" if trolley else "已通过隔离门"
+		data.status="pending"; data.status_text="已到核验台前" if trolley else "已通过隔离门"
 		data.tip="等待现场确认"
 	elif owner>0 and owner!=peer or claim>0 and claim!=peer:
 		data.status="waiting"; data.status_text="同伴正在握把" if owner>0 and owner!=peer else "同伴正在接手"
@@ -216,7 +237,7 @@ func push_feedback(task: String,peer: int,attempt: Dictionary) -> Dictionary:
 		data.status="active"; data.status_text="松开即停"
 		var left=at.distance_to(route[leg])
 		for index in range(leg+1,route.size()): left+=route[index-1].distance_to(route[index])
-		data.title=("洁净桌" if trolley else "观察区")+"  %.1f m"%left
+		data.title=("核验台" if trolley else "观察区")+"  %.1f m"%left
 	elif not attempt.is_empty():
 		data.status="pending"; data.status_text="握紧把手"
 		data.tip=""
@@ -334,6 +355,26 @@ func prepare_switch():
 	props.add_child(printed)
 	printed.hang(source.get_parent())
 
+func open_visit(key: String):
+	if is_instance_valid(extension_view) or active_key!=key: return
+	if not c.Reach.accessible(c.game.local_player,c.targets[key]): return
+	extension_view=preload("res://scripts/campaign/visit_view.gd").new()
+	extension_view.open(self,key)
+
+# After station_context and the ordinary host guard. Listen is not a task
+# receipt. Patching needs a finished trial, not a client-supplied answer.
+func visit_request(who: Dictionary,value: String) -> bool:
+	if value.count("/")!=3: return false
+	var action=value.get_slice("/",2)
+	var wire=value.get_slice("/",3)
+	if action=="listen":
+		if Visit.ring(c.model.data,Visit.parse(wire)): w.commit()
+		return false
+	if action not in ["A","B"] or not wire.is_valid_int(): return false
+	who["trial"]=int(wire)
+	who["circuit"]=0 if action=="A" else 1
+	return Visit.patchable(c.model.data,who)
+
 func open_extension():
 	if not line_live() or is_instance_valid(extension_view): return
 	if not c.Reach.accessible(c.game.local_player,c.targets.five_medical_phone): return
@@ -356,12 +397,33 @@ func retire_sheet():
 		sheet.queue_free()
 	sheet=null
 
+# Inactive areas must leave the ray AND aim assistance, not just lose
+# their captions. The pharmacy belongs to civic service, never this list.
+func select_station(f: Dictionary):
+	var next=""
+	if f.event=="D3-02" and not f.failed:
+		for task in w.Rules.available_rows(c.public):
+			if BINDINGS.has(task.station):
+				# Isolation is a landing only. Its real swing leaf owns E.
+				if task.station!="hospital_isolation": next=BINDINGS[task.station]
+				break
+	if next==active_key: return
+	if not active_key.is_empty(): c.targets[active_key].collision_layer=0
+	active_key=next
+	if not next.is_empty(): c.targets[next].collision_layer=4
+	for key in ["five_medical_trolley","five_medical_wheelchair"]:
+		var moving=cart if key=="five_medical_trolley" else chair
+		if key==next: moving.set_meta("campaign_target",key)
+		elif moving.has_meta("campaign_target"): moving.remove_meta("campaign_target")
+
 func visuals(delta: float=0.):
 	if not is_instance_valid(props): return
 	var s=c.public.five_day.world.get("clinic",{})
 	props.visible=not s.is_empty()
 	for node in [cart,chair,bed]: node.collision_layer=1 if props.visible else 0
 	var f=c.public.five_day
+	select_station(f)
+	if is_instance_valid(intercom): intercom.present(c.public,active_key,delta)
 	var linen=f.event=="D3-02" and s.get("collected",false) and not f.done.has("extension") and not f.get("failed",false)
 	if not linen and is_instance_valid(sheet): retire_sheet()
 	if s.is_empty(): return
@@ -393,16 +455,18 @@ func visuals(delta: float=0.):
 
 func dialogue(task: String) -> String:
 	match task:
-		"cargo": return "两条橙色绑带已经扣紧。箱签写着 H03-17。"
+		"cargo": return "箱签也是 H03-17。蓝带底下压着个旧信封，上面写着「给老钱」，右下角是 006。"
 		"trolley":
 			var donated=c.model.data.five_day.world.get("hospital_visit",{}).get("donated",false)
 			return ("林护士：早上那块帆布也是你们给的吧？谢谢。\n" if donated else "")+"林护士：放这张桌子。那边别放，脏的还没收。谢了，正等这个。\n有抓伤的，也有自己摔的。你往边上让让，车要过。"
 		"lane": return "急救床已通过。林护士看向帘子那边：被咬了会怎样还不知道，现在都先留院观察。"
-		"label": return "密封用品 · H03-17。交接记录与箱签相符，物资送入洁净区。"
+		"label": return "林护士抽走了信。签收牌边上有张便条：06 床找桂兰。轮椅上的人正往这边张望。"
 		"wheelchair": return "病人：护士，我老婆找着没有？她知不知道我在这儿？\n隔离门外随即传来几乎一样的询问。林护士：先把门拉上。"
-		"door": return "隔离门已合实。经药房侧通口到护士站，用座机核对家属位置。"
+		"door": return "门关上了，门外还在问。绕过药房侧门，楼梯旁有部内线。"
 		"extension": return "内线护士核对登记：病人的妻子在另一隔离区，正在接受观察，没有到这扇门外来。"
-		"surface": return "林护士腾出洁净操作面，待回收的污染用品留在另一侧。"
+		"visit_note": return "二楼那张厂车照片和老钱床头的一模一样。照片下面，桂兰把两个人的暗号写在了粉红联上。"
+		"visit_line": return Visit.receipt(c.model.data.five_day)
+		"surface": return "林护士把台面擦净，摊开一张和留言单差不多大的卡片。"
 		"supplies": return "林护士示范从医疗包取出密封用品，检查包装，将未使用用品保留在干净一侧。"
 		"record": return "林护士翻到记录页：要是真伤着了，记一下几点。送来时给我们看。"
 		"kit": return "这个带上。里面有张卡，怎么用都画着，别扔。这包是给住户备的，你拿着。\n应急医疗包、图示卡及护士站频道已存入随身记录。"

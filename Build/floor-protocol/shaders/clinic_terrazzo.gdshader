@@ -6,6 +6,7 @@ render_mode specular_schlick_ggx;
 // treads and threshold. Remove the large chapter offset in the vertex stage.
 uniform vec3 origin_m;
 uniform mat3 to_clinic;
+uniform sampler2D contact : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D aggregate : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D lime : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 site;
@@ -81,13 +82,21 @@ void fragment() {
 		float aisle=partition;
 		if(lobby && p.y>1.97) aisle=10.;
 		if(door<(lobby ? .5 : .87)) aisle=10.;
-		if(x>inner && side_door<.5) aisle=min(aisle,wing);
+		if(lobby && x>inner && side_door<.5) aisle=min(aisle,wing);
+		// The lift lobby and the open nurses' station have no toe strip.
+		bool crossing=!lobby && ((p.x<0. && p.y>-.85 && p.y<1.95) ||
+			(!lab && p.x>0. && z<3.));
+		if(crossing) aisle=10.;
+		vec2 scale=vec2(1./24.,1./20.);
+		vec3 blocked=textureGrad(contact,p*scale+.5,dx*scale,dy*scale).rgb;
+		float contact_shadow=lobby ? blocked.r : (lab ? blocked.g : blocked.b);
 		float toe=1.-smoothstep(.078,.336,min(outer,aisle));
 		float inset=strip(outer-.308,.047,major);
 		float margin=strip(outer-.375,.006,major);
 		if(lobby && p.y>9. && x<1.89) { inset=0.; margin=0.; toe=0.; }
 		float lane=strip(x-inner+.316,.041,px.x)*(1.-opening);
 		float tracer=strip(x-inner+.379,.005,px.x)*(1.-opening);
+		if(crossing || (lobby && p.y>1.97)) { lane=0.; tracer=0.; }
 		float zone=mix(.19,.04,smoothstep(.04,.99,10.-z));
 		float line=max(inset,lane*(1.-smoothstep(9.57,9.65,z)));
 		float gold=max(seam,max(margin,tracer*(1.-smoothstep(9.57,9.65,z))));
@@ -98,7 +107,8 @@ void fragment() {
 		colour=mix(colour,vec3(.463,.339,.164),gold*.83);
 		metal=.49*gold;
 		rough=.463+.23*chip+.24*bloom+.128*toe-.083*gold;
-		ao-=.132*toe;
+		ao-=.132*toe+.33*contact_shadow;
+		colour*=1.-.385*contact_shadow;
 		relief+=.00048*rim-.00078*seam;
 		// Flush transfer plates rather than another plane over the door.
 		float saddle=strip(partition,.079,px.x)*opening;

@@ -31,6 +31,9 @@ class World extends RefCounted:
 	func anchor(key,title,at,approach):
 		var area=Area3D.new(); root.add_child(area); area.name=key; area.position=at; area.set_meta("title",title); area.set_meta("approach",approach)
 		var shape=CollisionShape3D.new(); area.add_child(shape); shape.shape=BoxShape3D.new(); c.targets[key]=area
+	func bind_leaf(site: String,leaf: String):
+		c.targets[site].set_meta("door_proxy",leaf)
+		c.targets[site].collision_layer=0
 	func set_door(_key,_open): pass
 	func approach(_key): return Vector3.ZERO
 var c=Context.new()
@@ -67,6 +70,9 @@ func run():
 	w.c=c; w.root=Node3D.new(); root.add_child(w.root); c.map=Node3D.new(); w.root.add_child(c.map)
 	c.model.begin_five_day(81352); Rules.enter(c.model,"D3-02"); c.model.data.five_day["world"]={}; w.clinic.setup(w); w.clinic.initialize("D3-02"); view()
 	var f=c.model.data.five_day; var s=f.world.clinic; var provider=w.clinic.medical_card; var original=provider.paper; var demo=w.clinic.demo
+	# The isolated rig has no district visual tick to park it at bed 06.
+	w.clinic.chair.position=w.clinic.CHAIR_ROUTE.back()
+	w.clinic.chair.rotation.y=-PI*.5
 	var supply_before=c.model.data.supplies.duplicate(true); var items_before=f.items.duplicate(true); var dialogue_before=c.model.data.get("dialogue_log",[]).duplicate(true)
 	check(w.clinic.nurse.appearance=="cast/psx/Character_24_Female_Doctor" and w.clinic.nurse.animation.has_animation("motion/interact"),"original nurse and existing interact animation reused")
 	check(demo.hand>=0 and demo.left>=0 and is_instance_valid(demo.hands) and demo.hands.rig==w.clinic.nurse.skeleton and demo.hands.chains.right.arm>=0,"original nurse arms and writing IK resolve original rig")
@@ -75,7 +81,7 @@ func run():
 	check(Card.DIAGRAM.contains("circle") and Card.DIAGRAM.contains("#aa4b39") and Card.STEPS.size()==3,"physical card contains clock, clean/dirty and package pictograms")
 	check(provider.labels.all(func(label): return label.billboard==BaseMaterial3D.BILLBOARD_DISABLED and not label.no_depth_test) and not provider.record_label.top_level,"printed captions remain attached depth-tested faces, no floating rule billboard")
 	hold("surface",.2); var dirty_from=demo.dirty.global_position; hold("surface",.9)
-	check(demo.dirty.global_position.distance_to(dirty_from)>.15 and demo.clean.visible,"ordinary E clean hold physically moves original dirty cloth and reveals clean surface")
+	check(demo.dirty.global_position.distance_to(dirty_from)>.15 and demo.clean.visible,"optional Q clean hold physically moves original dirty cloth and reveals clean surface")
 	var mat=demo.clean.get_node("canvas")
 	var cover=mat.global_transform*mat.get_aabb()
 	check(provider.face.global_position.y>cover.end.y and provider.face.global_position.y-cover.end.y<.005,"printed face sits on the clean mat without sinking into it")
@@ -86,7 +92,7 @@ func run():
 		await process_frame; await process_frame
 		check(demo.hands.package_error<.005 and gap.abs().length()<.003,"nurse's skinned fingers meet cotton and turning seal at "+str(phase))
 	demo.hands.modification_processed.disconnect(measure)
-	check(w.clinic.dressing.global_position.distance_to(package_from)>.02 and absf(demo.seal.rotation.z)>1,"ordinary E supply hold visibly lifts sealed original package and peels flap")
+	check(w.clinic.dressing.global_position.distance_to(package_from)>.02 and absf(demo.seal.rotation.z)>1,"optional Q supply hold visibly lifts sealed original package and peels flap")
 	check(demo.seal.visible and w.clinic.kit.visible,"hospital sample shows seal and retains reserved emergency kit")
 	w.clinic.effect("D3-02","supplies",{"id":1}); hold("record",.2); var pen_from=demo.pen.global_position
 	hold("record",.9)
@@ -94,7 +100,7 @@ func run():
 	# SkeletonModifier3D restores the base pose after skinning. Measure
 	# during the modification, not the unposed idle rig in the next tick.
 	print("WRITING_GEOMETRY wrist_error=",demo.hands.wrist_error," pen=",demo.pen.global_position," nurse=",w.clinic.nurse.global_position)
-	check(demo.pen.global_position.distance_to(pen_from)>.08 and demo.pen.visible,"ordinary E record hold physically traces pen over same paper")
+	check(demo.pen.global_position.distance_to(pen_from)>.08 and demo.pen.visible,"optional Q record hold physically traces pen over same paper")
 	check(demo.hands.writing and demo.hands.wrist_error<.035,"original articulated writing wrist reaches actual pen on original paper")
 	check(provider.demo_written and provider.record_label.text.contains("10 : 00") and provider.record.is_empty(),"nurse demonstration prints marked sample time without inventing injury record")
 	w.clinic.effect("D3-02","record",{}); w.clinic.effect("D3-02","kit",{}); f.holds={}; view(); demo.visuals()
@@ -104,7 +110,7 @@ func run():
 	check(c.model.data.supplies==supply_before and f.items==items_before and c.model.data.get("dialogue_log",[])==dialogue_before,"physical demonstration neither spends real supplies nor adds voice/dialogue")
 	for key in ["surface","supplies","record"]:
 		var task=Rules.catalog()["D3-02"].tasks.filter(func(row): return row.id==key)[0]
-		check(task.mode=="hold" and task.seconds==2 and task.station=="nurse","original ordinary E two-second task retained: "+key)
+		check(task.mode=="hold" and task.seconds==2 and task.station=="nurse" and not task.required,"optional two-second demonstration retained: "+key)
 	var restored=State.new(); var path="user://qa-clinic-medical-card.json"
 	var saved=c.model.save_game(path); var loaded=restored.load_game(path); print("CLINIC_SAVE saved=",saved," loaded=",loaded," valid=",c.model.valid(c.model.data))
 	check(saved and loaded and restored.data.five_day.world.clinic.get("recorded",false) and restored.data.five_day.world.clinic.get("kit",false) and not restored.data.five_day.world.clinic.has("demo"),"actual checkpoint preserves completed original clinic flags without new required fields")

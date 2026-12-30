@@ -58,6 +58,7 @@ func observe(ward,f: Dictionary,s: Dictionary,home: float):
 	var next="receive"
 	if side: next="watch" if closed else "steady" if parked else "clear"
 	if id: next="receipt" if receiving else "teach" if f.done.has("extension") else "direct"
+	if id and ward.active_key in [ward.Visit.NOTE,ward.Visit.KEY]: next="upstairs"
 	if next!=cue or guest!=id: elapsed=0.
 	cue=next; guest=id
 	elapsed+=dt
@@ -81,6 +82,9 @@ func observe(ward,f: Dictionary,s: Dictionary,home: float):
 		var glance=smoothstep(.31,.69,elapsed)*(1.-smoothstep(1.48,2.03,elapsed))
 		var prop=handset if cue=="direct" else ward.card.global_position
 		if receiving: prop=ward.fittings.clinic_card.global_position
+		# After 06, look up at the call board over the staircase rather
+		# than inviting the player to take a still-inactive medical card.
+		elif cue=="upstairs": prop=ward.c.targets.five_medical_phone.global_position+Vector3(2.915,1.29,.83)
 		target=eye.lerp(prop,glance)
 		nod=.135*sin(PI*clampf((elapsed-.04)*3.5,0.,1.))
 	elif f.done.has("label"):

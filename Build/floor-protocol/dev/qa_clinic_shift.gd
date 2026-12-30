@@ -128,20 +128,21 @@ func demonstrate() -> bool:
 	if not await walk("nurse",point("nurse")): return false
 	await aim(c.targets.five_medical_nurse)
 	if not check(c.aim()=="five_medical_nurse","normal aim selects the card and nurse"): return false
-	key(KEY_E,true,true); await step(38)
+	if not check("按住 Q" in c.five_day.hint(c.aim()),"the demonstration is separate from the E handoff"): return false
+	key(KEY_Q,true,true); await step(38)
 	if not check(c.icon_hints.work.get("id","")=="surface" and not c.interaction_indicator.visible,"demonstration uses the regular hold chip"): return false
-	key(KEY_E,false,true); await step(5)
+	key(KEY_Q,false,true); await step(5)
 	var kit=c.five_day.clinic.kit
 	var facing=kit.global_basis.z.normalized().dot((p.camera.global_position-kit.global_position).normalized())
 	if not check(kit.is_visible_in_tree() and facing>.46 and kit.has_node("LowerHinge/ClinicStock"),"reserve case label faces the player at the nurse's desk"):return false
 	var paused=float(c.public.five_day.holds.get("surface",{}).get("progress",0))
 	await step(18)
 	if not check(paused>0 and paused==c.public.five_day.holds.surface.progress,"letting go leaves the demonstration at this exact point"): return false
-	key(KEY_E,true,true)
+	key(KEY_Q,true,true)
 	for i in 540:
 		if c.public.five_day.done.has("record") or c.failure: break
 		await step()
-	await step(18); key(KEY_E,false,true); await step(2)
+	await step(18); key(KEY_Q,false,true); await step(2)
 	await capture_endpoint("signed")
 	if not check(ink_on_lid(kit),"printed red pulse and case label survive at the actual world offset"):return false
 	var s=c.public.five_day.world.clinic
@@ -151,7 +152,11 @@ func demonstrate() -> bool:
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	job=task_id
 	if task_id in ["trolley","wheelchair"]: return await push(task_id)
-	if task_id=="surface": return await demonstrate()
+	if task_id=="label" and not HospitalVisit.exclusive(self,"five_medical_table"): return false
+	if task_id=="kit":
+		if not HospitalVisit.exclusive(self,"five_medical_nurse"): return false
+		if not await HospitalVisit.pharmacy(self): return false
+		if not await demonstrate(): return false
 	if not await super.physical(task_id,move_to_station): return false
 	var ward=c.five_day.clinic
 	match task_id:

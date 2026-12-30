@@ -167,7 +167,7 @@ func hint(key: String) -> String:
 		if event=="D4-04" and str(task.id).begins_with("sweep_"): return examine("按住细看")
 		if name=="D5-03/plate": return examine("按住看铭牌")
 		if name=="D5-03/mark": return "红针回到绿线了吗？"
-		if name=="D3-02/label": return examine("按住看箱签")
+		if name=="D3-02/label": return examine("按住看签收牌")
 		if name=="D3-03/window": return examine("按住看街口")
 		if name=="D1-05/bag":
 			var player=w.c.game.local_player

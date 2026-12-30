@@ -29,6 +29,7 @@ static func apply(map: Node3D,house: Node3D):
 	var upper=house.get_node("HospitalUpper")
 	var coat=ShaderMaterial.new()
 	coat.shader=FINISH
+	coat.set_shader_parameter("contact",preload("res://assets/clinic_2013/contact.png"))
 	coat.set_shader_parameter("origin_m",house.global_position)
 	coat.set_shader_parameter("to_clinic",house.global_basis.inverse())
 	coat.set_shader_parameter("aggregate",preload("res://assets/fieldwork/huaiyin_aggregate.png"))

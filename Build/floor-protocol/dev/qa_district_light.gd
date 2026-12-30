@@ -270,7 +270,35 @@ func check_clinic(ward,cladding: Array):
 			if tile.get_meta("hospital_source_part","")=="Tile_Wall_Window" and tile.get_active_material(1)==shared: matched+=1
 	check(matched==48 and shared in cladding,"all three clinic floors use the same weathered glass")
 	check_ward_walls(ward.get_parent(),sills.multimesh,shared)
+	check_clinic_routes(ward.get_parent())
 	check_clinic_deck(ward.get_parent(),upper)
+
+func check_clinic_routes(house: Node3D):
+	var survey=preload("res://assets/clinic_2013/survey.tres")
+	var doors: PackedVector3Array=survey.get_meta("thresholds").duplicate()
+	check(doors.size()==27 and c.map.get_meta("clinic_navigation",0)==survey.get_meta("triangles").size()/3,"installed all surveyed portal runs and the connected three-storey navmesh")
+	var space=house.get_world_3d().direct_space_state
+	var route=NavigationPathQueryParameters3D.new()
+	route.map=c.map.get_node("Navigation").neighborhood_map
+	route.path_search_max_polygons=32768
+	route.start_position=house.to_global(Vector3(0,.08,10.32))
+	var result=NavigationPathQueryResult3D.new()
+	var capsule=c.residential_space.query(route.start_position)
+	capsule.shape.radius=.30
+	var counts=[0,0,0]
+	for at in doors:
+		counts[int(at.y/3.2)]+=1
+		capsule.transform.origin=house.to_global(at+Vector3.UP*.89)
+		check(space.intersect_shape(capsule,1).is_empty(),"a standing visitor fits the real opening "+str(at))
+	check(counts==[9,10,8],"thresholds distributed between outpatient, diagnostics, ward; pass-through windows are not doors")
+	var stands: Dictionary=survey.get_meta("stations")
+	for key in stands: doors.append(stands[key][1])
+	for at in doors:
+		route.target_position=house.to_global(at)
+		NavigationServer3D.query_path(route,result)
+		var path=result.path
+		check(path.size()>=2 and path[0].distance_to(route.start_position)<.25 and path[-1].distance_to(route.target_position)<.26,
+			"continuous path from the public approach to "+str(at))
 
 func check_clinic_deck(house: Node3D,upper: Node3D):
 	var hall=house.get_node("ClinicFloor")
@@ -326,7 +354,8 @@ func check_ward_walls(house: Node3D,sills: MultiMesh,glass: Material):
 			"one shadow-tight, dry lining for hospital floor "+str(i+1))
 		if i==0:
 			var river=skin.get_shader_parameter("river")
-			check(river and river.get_width()==1536 and river.get_height()==384,"waiting-hall tile painting uses its full 4:1 plate")
+			check(river==preload("res://assets/clinic_2013/river.png") and river.get_width()>=1536
+				and river.get_width()==3*river.get_height(),"3:1 waiting-hall landscape, cropped to the 4:1 ceramic without stretching")
 		else:
 			for board in decks[i].get_children():
 				var plate=board.get_node_or_null("Backing") as MeshInstance3D
