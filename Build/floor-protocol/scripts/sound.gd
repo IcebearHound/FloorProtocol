@@ -563,8 +563,7 @@ func update_music(delta: float):
 	if is_instance_valid(game.reception) and game.reception.talking: target-=7.0
 	var clue=music_duck_left>0 or preload("res://scripts/dialogue/qwen_voice.gd").active_players>0
 	if selection.has("event") and c.five_day is RefCounted:
-		var speech=c.five_day.media.speech
-		clue=clue or (is_instance_valid(speech) and speech.playing and not speech.stream_paused)
+		clue=clue or c.five_day.media.voice_active()
 	if clue: target-=9.0
 	# Let actual nearby movement cut through while the operator looks at a screen.
 	var monitor=game.phase=="playing" and is_instance_valid(game.local_player) and game.local_player.monitor

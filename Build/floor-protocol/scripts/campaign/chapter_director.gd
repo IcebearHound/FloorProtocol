@@ -2280,7 +2280,7 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# Give the whole visible surface and its own attendant priority over
 		# a nearer but off-axis station. Keep the broad cone out of the small
 		# gaps around the telephone, screen, receiver and seat.
-		var compact: bool=base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("furniture_") or key.begins_with("water_")
+		var compact: bool=base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("five_tv_") or key.begins_with("furniture_") or key.begins_with("water_")
 		var pad:=Focus.margin(distance,compact)
 		# Measure a small switch from the edges of its plate. No attraction
 		# across a wall corner, or from a broad story cone on a missed switch.

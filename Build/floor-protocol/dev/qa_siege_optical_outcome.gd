@@ -10,8 +10,17 @@ class FixturePlayer extends Node3D:
 class FixtureGame extends RefCounted:
 	var authority=true
 	var players={}
+class Handset extends RefCounted:
+	var powered=true
+	var held=true
+	func voice_online(_id: int) -> bool: return powered
+	func carried(_id: int) -> bool: return held
+class Residence extends RefCounted:
+	func inside_home(_c,at: Vector3) -> bool: return at.x<0.
 class FixtureContext extends RefCounted:
 	var game=FixtureGame.new()
+	var phone_power=Handset.new()
+	var residential_space=Residence.new()
 	var model=State.new()
 	var public={}
 	var member_tokens={1:"a".repeat(64),2:"b".repeat(64)}
@@ -53,6 +62,37 @@ func reset_fixture():
 	s.sessions={}; s.count=3; w.tv.cinema_sessions={}; w.tv.sessions={}; w.interaction.reset(); w.commit()
 func pulse(token: String=""):
 	s.sessions[1]={"token":c.member_tokens[1] if token.is_empty() else token,"at":float(c.model.data.total_time)}
+
+func handset_checks():
+	reset_fixture()
+	var tv=w.tv
+	tv.state().elapsed=tv.LEAD+1.
+	p.position=Vector3(4,.5,1)
+	tv.request(1,"cinema","")
+	check(not tv.receiving(1),"outdoors cannot claim a television")
+	c.phone_power.held=false
+	tv.request(1,"cinema","phone")
+	check(not tv.receiving(1),"a docked or dropped handset cannot start a session")
+	c.phone_power.held=true
+	tv.request(1,"cinema","phone")
+	tv.request(1,"cinema_pulse","window")
+	tv.tick(.2); s.tick(.2)
+	check(tv.receiving(1) and not tv.cinematic_viewer(1) and not tv.observing_street(1),"mobile reception outside confers neither shelter nor a watch at home")
+	check(tv.receipt(1).seconds.size()==1 and tv.receipt(1).seen.is_empty() and s.state().observed.is_empty(),"only the time actually aired reaches this member")
+	var heard=tv.receipt(1).seconds.duplicate()
+	c.phone_power.powered=false
+	tv.request(1,"cinema_pulse",""); tv.tick(.2)
+	check(not tv.receiving(1) and tv.receipt(1).seconds==heard,"loss of power or signal ends listening")
+	c.phone_power.powered=true
+	tv.request(1,"cinema_pulse","window")
+	check(not tv.receiving(1),"a stale pulse cannot resume reception")
+	p.position=Vector3(-3,.5,1)
+	tv.request(1,"cinema","phone")
+	tv.request(1,"cinema_pulse","")
+	check(tv.cinematic_viewer(1) and not tv.observing_street(1),"indoor security feeds do not count as the aperture")
+	tv.request(1,"cinema_stop","")
+	check(not tv.receiving(1),"closing a phone releases the session")
+
 func observe(seconds: float):
 	for i in ceili(seconds/.25):
 		c.model.data.total_time+=.25; pulse(); s.tick(.25)
@@ -86,6 +126,7 @@ func captions():
 func run():
 	root.add_child(p); w.c=c; w.siege=s; s.c=c; s._world=weakref(w)
 	w.tv.c=c; w.tv.w=w; w.interaction.setup(w)
+	handset_checks()
 	reset_fixture()
 	captions()
 	var task=Rules.find_task(c.model.data,"siege")

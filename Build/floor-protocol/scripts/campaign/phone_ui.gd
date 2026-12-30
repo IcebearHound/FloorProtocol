@@ -755,6 +755,7 @@ func home():
 		c.panel_body.add_child(button("打开实体背包",open.bind("inventory"))); return
 	if c.five_day.enabled():
 		c.five_day.phone_intro.shortcut(self,c.panel_body)
+		preload("res://scripts/campaign/broadcast_link.gd").mount(self)
 		if not c.five_day.phone.contact(self) and c.public.five_day.event=="D4-02":
 			preload("res://scripts/campaign/supply_pass.gd").mount(self)
 	trace_response("first_step")

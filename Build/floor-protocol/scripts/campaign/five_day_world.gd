@@ -441,6 +441,7 @@ func narrative_station(key: String) -> bool:
 	return key.begins_with("five_") or key in ["phone","visitor","parcel_desk","door_302","shop"] or key in laundry.BINDINGS.values()
 
 func owns(key: String) -> bool:
+	if tv.available(key): return true
 	# The receiver stays usable between programmes even when the only
 	# pending objective is the hatch. Its reader, not a task, owns E/Q.
 	if key=="pipe" and enabled() and c.public.five_day.event=="D5-05": return true
@@ -504,6 +505,8 @@ func charge_blocker_hint(task: Dictionary) -> String:
 	return "身上没有便携电源 · 先取回电源再充电"
 
 func _interaction_hint(key: String) -> String:
+	if tv.available(key):
+		return "[ E ] 看直播\n[ Q ] 电视回放" if tv.live() else "[ E / Q ] 电视回放"
 	if key=="spider_dock": return preparation.robot.dock_hint()
 	if preparation.robot.at_shutter(key):
 		if not c.public.flags.get("garage_front_open",false): return "[ E ] 升起卷帘"
@@ -690,9 +693,6 @@ func _interaction_hint(key: String) -> String:
 		lines.append(reinforcement.REAR_PHOTO_HINT)
 	var observation_hint=interaction.hint(key)
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
-	if key=="television" and c.public.five_day.world.has("broadcast"):
-		if tv.live(): lines.append("[ E ] 看直播")
-		lines.append("[ Q ] 电视回放")
 	if key=="five_siege_window" and siege.available(): lines.append("[ Q ] 看窗外")
 	if key in underground.repair.slots:
 		var n=underground.repair.slots.find(key)+1
@@ -771,8 +771,10 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_Q and (c.aim() in [underground.lift.CONTROL,underground.lift.DOOR] or underground.lift.riders.has(c.game.local_player.peer_id)): c.request("five_well_lift","door",""); return true
 		if code in [KEY_E,KEY_Q,KEY_R] and underground.field_input(c.aim(),code): return true
 		if code==KEY_Q and c.aim()=="five_siege_window" and siege.available(): siege.open_peek(); return true
-		if code==KEY_E and c.aim()=="television" and tv.live(): tv.cinema.start(); return true
-		if code==KEY_Q and c.aim()=="television" and c.public.five_day.world.has("broadcast"): tv.open_record(); return true
+		if code in [KEY_E,KEY_Q] and tv.available(c.aim()):
+			if code==KEY_E and tv.live(): tv.cinema.start(c.aim())
+			else: tv.open_record()
+			return true
 		if code==KEY_Q and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
 		if code==KEY_Q and preparation.replace_cell(c.aim()): return true
 		if code==KEY_Q and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"): c.request("five_well_aid","preview",""); return true

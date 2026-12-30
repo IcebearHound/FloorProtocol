@@ -7,6 +7,8 @@ const DURATION=191.0
 const LEAD=8.0
 const TAIL=7.0
 const Media=preload("res://scripts/campaign/five_day_broadcast_media.gd")
+const SETS={"television":"TV_03","five_tv_west":"TV_03_001","five_tv_south":"TV_FiveDaySouth","five_tv_north":"TV_04"}
+const BEDROOMS=["five_tv_west","five_tv_south","five_tv_north"]
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -72,7 +74,7 @@ func setup(world):
 	if Media.matches(c.public.five_day.codes):
 		ready_video=VideoStreamPlayer.new(); ready_video.name="ApprovedBroadcastV19"
 		ready_video.stream=load(Media.path("main")); ready_video.expand=true; ready_video.size=Vector2(1024,768)
-		# The same supplied PCM plays at the television through a 3D source.
+		# The shared PCM is routed once by five_day_media, not by the decoder.
 		ready_video.volume_db=-80; viewport.add_child(ready_video)
 	trace.mark("video_decoder")
 	for node in c.map.get_node("Buildings/A02").get_children()+[south_tv]:
@@ -84,9 +86,36 @@ func setup(world):
 			var shader=preload("res://shaders/tv_cover.gdshader")
 			var material=ShaderMaterial.new(); material.shader=shader; material.set_shader_parameter("programme",viewport.get_texture()); material.set_shader_parameter("origin",Vector2(box.position.x,box.position.z)); material.set_shader_parameter("extent",Vector2(box.size.x,box.size.z))
 			bindings.append({"node":node,"surface":i,"original":old,"material":material,"bezel":bezel}); node.set_surface_override_material(i,material)
-			screens.append({"node":node,"point":box.get_center(),"name":str(node.name),"front":front})
+			var key=SETS.find_key(str(node.name))
+			if key in BEDROOMS: fit_receiver(key,bezel,front)
+			screens.append({"node":node,"point":box.get_center(),"name":str(node.name),"front":front,"key":key})
 	trace.mark("screen_materials")
 	cinema.setup(self)
+
+func fit_receiver(key: String,bezel: MeshInstance3D,front: Vector3):
+	# The casing is already in metres, unlike the scaled source mesh. The
+	# selectable face sits just ahead of its solid, including the rotated set.
+	var at=w.root.to_local(bezel.global_position+front*.04)
+	# The foot of the north bed is closer to its chest of drawers.
+	var approach=at+front*(1.05 if key=="five_tv_north" else 1.35)
+	approach.y=3.86
+	w.anchor(key,"卧室电视",at,approach)
+	var target=c.targets[key]
+	target.global_basis=bezel.global_basis
+	var span=bezel.get_aabb().size
+	target.get_child(0).shape.size=Vector3(span.x,span.y,.14)
+	target.collision_layer=0
+
+func nearest_set(eye: Vector3) -> Vector3:
+	var best=c.targets.television.global_position
+	var distance=INF
+	for screen in screens:
+		var point=screen.node.to_global(screen.point)
+		var d=eye.distance_squared_to(point)
+		if d<distance:
+			best=point
+			distance=d
+	return best
 
 func restore():
 	if c: cinema.finish()
@@ -197,11 +226,15 @@ func request(id: int,action: String,value: String):
 		return
 	if action=="cinema_stop": cinema_sessions.erase(id); return
 	if action=="cinema":
-		if c.model.data.five_day.event!="D5-01" or float(state().elapsed)>=LEAD+duration()+TAIL or not c.residential_space.inside_home(c,p.global_position): return
-		cinema_sessions[id]={"token":c.member_tokens.get(id,""),"at":float(c.model.data.total_time),"origin":p.global_position}
+		if c.model.data.five_day.event!="D5-01" or float(state().elapsed)>=LEAD+duration()+TAIL: return
+		var mobile=value=="phone"
+		if mobile:
+			if state().finished or not can_receive(id): return
+		elif not c.residential_space.inside_home(c,p.global_position): return
+		cinema_sessions[id]={"token":c.member_tokens.get(id,""),"at":float(c.model.data.total_time),"origin":p.global_position,"phone":mobile}
 		return
 	if action=="cinema_pulse":
-		if not cinematic_viewer(id): return
+		if not receiving(id): return
 		var lens=cinema_sessions[id]
 		lens.at=float(c.model.data.total_time)
 		var time=float(state().elapsed)-LEAD
@@ -231,7 +264,7 @@ func request(id: int,action: String,value: String):
 		c.model.data.five_day.holds["broadcast"]={"actor":id,"progress":DURATION,"station":"television"}
 		w.finish_task("D5-01","broadcast",{"id":id,"online":c.game.players.keys(),"station":"television","token":c.member_tokens.get(id,""),"all_here":true})
 
-func cinematic_viewer(id: int) -> bool:
+func receiving(id: int) -> bool:
 	# Direct SAFE-07 loads never set up the home television. Such a player
 	# has no cinematic session and receives ordinary vitals processing.
 	var session=cinema_sessions.get(id,{})
@@ -240,9 +273,16 @@ func cinematic_viewer(id: int) -> bool:
 	if c.map_kind!="home": return false
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p): return false
+	if session.get("phone",false) and not can_receive(id):
+		cinema_sessions.erase(id); return false
 	if session.token!=c.member_tokens.get(id,"!") or float(c.model.data.total_time)-float(session.at)>.65 or p.global_position.distance_to(session.origin)>.8:
 		cinema_sessions.erase(id); return false
 	return not p.downed and not p.hidden and not p.traversing
+
+func cinematic_viewer(id: int) -> bool:
+	# A handset outside can receive the speech, not shelter from a pursuer
+	# or credit for standing watch at the north window.
+	return receiving(id) and (not cinema_sessions[id].get("phone",false) or c.residential_space.inside_home(c,c.game.players[id].global_position))
 
 func observing_street(id: int) -> bool:
 	if not cinematic_viewer(id) or sessions.has(id) or c.model.data.five_day.event!="D5-01": return false
@@ -278,7 +318,7 @@ func tick(delta: float):
 			if float(r.reading[key])>=read_time(shot) and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
 			# A tuner covers the live set. Credit only the displayed preset.
 			continue
-		if c.model.data.five_day.event!="D5-01" or float(s.elapsed)<LEAD or float(s.elapsed)>LEAD+duration() or not (watching_tv(int(id)) or cinematic_viewer(int(id))): continue
+		if c.model.data.five_day.event!="D5-01" or float(s.elapsed)<LEAD or float(s.elapsed)>LEAD+duration() or not (receiving(int(id)) or watching_tv(int(id))): continue
 		# Split boundary frames between the sections actually shown. A stalled
 		# rendering frame cannot grant several seconds of unobserved material.
 		var end=float(s.elapsed)-LEAD; var start=end-clampf(delta,0,.25)
@@ -335,6 +375,21 @@ func show_record_page(index: int):
 func live() -> bool:
 	var f=c.public.five_day
 	return f.event=="D5-01" and f.world.has("broadcast") and not f.world.broadcast.finished
+
+func available(key: String) -> bool:
+	return SETS.has(key) and c!=null and c.public.five_day.world.has("broadcast")
+
+func can_receive(id: int=0) -> bool:
+	# Civil emergency reception follows the cellular alert channel, not
+	# the apartment router or a paid data bundle.
+	return c.phone_power.carried(id) and c.phone_power.voice_online(id)
+
+func watch_phone():
+	if not live(): open_record(); return
+	if not can_receive():
+		c.message("收不到应急信号，检查手机电量和飞行模式，或去电视旁收看。")
+		return
+	cinema.start("phone")
 
 func open_record():
 	record_complete_view=false
@@ -423,6 +478,9 @@ func set_signal(powered: bool,finished: bool):
 	var signal_mode="off" if not powered else "closed" if finished else "live"
 	if signal_mode==last_signal: return
 	last_signal=signal_mode
+	for screen in screens:
+		if screen.key in BEDROOMS:
+			c.targets[screen.key].collision_layer=4 if powered or finished else 0
 	# A closed station transmits the same card in every room. Bind it
 	# directly, including on a late join, without rendering the old decoder.
 	var live_image=signal_mode=="live"

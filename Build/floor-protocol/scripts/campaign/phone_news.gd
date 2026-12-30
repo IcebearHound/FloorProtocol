@@ -89,6 +89,7 @@ func page():
 		article(a,root)
 		return
 	selected=-1
+	preload("res://scripts/campaign/broadcast_link.gd").mount(phone)
 	if available.is_empty() and not phone.online():
 		a.offline()
 		return

@@ -7,9 +7,9 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var speech: AudioStreamPlayer3D
+var receiver: AudioStreamPlayer
 var queued=[]
 var seen={}
-var shot_id=0
 var previous_event=""
 var section=""
 var drip: AudioStreamPlayer3D
@@ -20,9 +20,11 @@ func player(file: String,volume: float,distance: float) -> AudioStreamPlayer3D:
 	if not file.is_empty(): p.stream=load(DIR+file)
 	return p
 func setup(world):
-	_world=weakref(world); c=w.c; seen={}; shot_id=0; previous_event=""; section=""
+	_world=weakref(world); c=w.c; seen={}; previous_event=""; section=""
 	plan=JSON.parse_string(FileAccess.get_file_as_string(DIR+"speech-plan.json"))
 	speech=player("",-15,26); speech.bus="Voice"; speech.finished.connect(next_clip)
+	receiver=AudioStreamPlayer.new(); receiver.name="BroadcastMonitor"; receiver.bus="Voice"; receiver.volume_db=-3
+	w.root.add_child(receiver)
 	drip=player("evac-drips.wav",-27,15); drip.finished.connect(func():
 		if drip.get_meta("loop_active",false): drip.play())
 	motor=player("motor-fault.wav",-27,9); motor.finished.connect(func():
@@ -51,28 +53,58 @@ func play_section(kind: String,at: Vector3,codes: Dictionary,offset=0.0):
 func one_shot(key: String,file: String,at: Vector3,volume=-18.0):
 	if seen.has(key): return
 	seen[key]=true; var p=player(file,volume,20); p.global_position=at; p.finished.connect(p.queue_free); p.play()
+
+func voice_active() -> bool:
+	for source in [speech,receiver]:
+		if is_instance_valid(source) and source.playing and not source.stream_paused: return true
+	return false
+
+# One soundtrack per listener. Changing lenses never hands the programme to
+# a remote 3D listener, nor does it restart the sentence at a new camera.
+func broadcast_sound(state: Dictionary,codes: Dictionary,p):
+	var time=float(state.elapsed)-w.tv.LEAD
+	var approved=Approved.matches(codes)
+	if time<0 or state.finished or time>=w.tv.Film.duration(codes):
+		if receiver.playing: receiver.stop()
+		if speech.playing: speech.stop()
+		if time<0 and not approved: one_shot("test-tone","broadcast-test-tone.wav",c.targets.television.global_position,-26)
+		return
+	var path: String
+	if approved:
+		path=Approved.audio("main")
+	else:
+		var shot=w.tv.Film.frame(time,codes)
+		path=DIR+"day-%02d.wav"%int(shot.id)
+		time-=float(shot.start)
+	var source=receiver if w.tv.cinema.active else speech
+	if source==receiver:
+		if speech.playing: speech.stop()
+	else:
+		if receiver.playing: receiver.stop()
+		if not is_instance_valid(p): return
+		speech.global_position=w.tv.nearest_set(p.global_position+Vector3.UP*1.55)
+	if not source.stream or source.stream.resource_path!=path:
+		source.stream=load(path)
+	# Some old utterances end before their title cards do.
+	if time>=source.stream.get_length():
+		if source.playing: source.stop()
+	elif not source.playing or absf(source.get_playback_position()-time)>.6:
+		source.play(time)
+
 func visuals():
 	if not is_instance_valid(speech): return
 	var f=c.public.get("five_day",{}); var event=str(f.get("event","")); var now=float(c.public.get("total_time",0))
 	if event!=previous_event:
 		if not (section=="correction" and event in ["D5-05","D5-06","D5-07"]): speech.stop(); queued=[]; section=""
-		previous_event=event; shot_id=0
-	speech.stream_paused=c.paused or c.failure or c.modal_key=="five_broadcast_master"; drip.stream_paused=c.paused or c.failure; motor.stream_paused=drip.stream_paused
-	if speech.stream_paused: return
+		receiver.stop()
+		previous_event=event
+	var muted=c.paused or c.failure or c.modal_key=="five_broadcast_master"
+	speech.stream_paused=muted; receiver.stream_paused=muted
+	drip.stream_paused=c.paused or c.failure; motor.stream_paused=drip.stream_paused
+	if muted: return
 	var world=f.get("world",{}); var broadcast=world.get("broadcast",{}); var p=c.game.local_player
 	if event=="D5-01" and not broadcast.is_empty():
-		var elapsed=float(broadcast.elapsed)-8.0
-		if Approved.matches(f.codes):
-			if elapsed>=0 and elapsed<Approved.MAIN_DURATION:
-				if section!="main": play_section("main",c.targets.television.global_position,f.codes,elapsed)
-				elif absf(speech.get_playback_position()-elapsed)>.6: speech.play(elapsed)
-			elif elapsed>=Approved.MAIN_DURATION and section=="main": speech.stop()
-		elif elapsed<0: one_shot("test-tone","broadcast-test-tone.wav",c.targets.television.global_position,-26)
-		elif elapsed<191:
-			var shot=w.tv.Film.frame(elapsed,f.codes)
-			if int(shot.id)!=shot_id:
-				shot_id=int(shot.id); speech.stop(); queued=[]; speech.stream=load(DIR+"day-%02d.wav"%shot_id)
-				speech.global_position=c.targets.television.global_position; speech.play(maxf(0,elapsed-float(shot.start)))
+		broadcast_sound(broadcast,f.codes,p)
 	if event=="D5-05":
 		if float(f.get("event_seconds",0))<3 and not seen.has("glass-steps"):
 			one_shot("glass-steps","glass-footsteps.wav",c.targets.hall_door.global_position,-20)
@@ -109,6 +141,6 @@ func visuals():
 		if not motor.playing: motor.play()
 	else: motor.stop()
 func restore():
-	for p in [speech,drip,motor]:
+	for p in [speech,receiver,drip,motor]:
 		if is_instance_valid(p): p.stop()
-	speech=null; drip=null; motor=null; queued=[]; seen={}; previous_event=""; section=""
+	speech=null; receiver=null; drip=null; motor=null; queued=[]; seen={}; previous_event=""; section=""

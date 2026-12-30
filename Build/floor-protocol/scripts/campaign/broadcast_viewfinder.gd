@@ -3,6 +3,7 @@ extends Control
 ## The inset samples the same live set, never a second clock or decoder.
 const Ink=preload("res://scripts/registry_skin.gd")
 const FieldKey=preload("res://scripts/field_key.gd")
+const Feeds=preload("res://scripts/campaign/broadcast_feeds.gd")
 const SIGNAL=Color("ff8466")
 const AMBER=Color("ffcb83")
 const TEXT_SIZE=27
@@ -15,6 +16,7 @@ var bulletin_key
 var record_key
 var focus_key
 var street=false
+var remote=false
 var focused=false
 var live=false
 var left=0
@@ -24,6 +26,13 @@ var progress=0.
 var knock=0.
 var track_size=12
 var closeups
+var stations: Array[Button]=[]
+var channel=Feeds.MAIN
+var airtime=0.
+var carrier: ColorRect
+var handset: ColorRect
+var picture: TextureRect
+var battery=-1
 
 func scan_input(event: InputEvent) -> bool:
 	return is_instance_valid(closeups) and closeups.respond(event)
@@ -79,7 +88,7 @@ func install(parent: CanvasLayer,close: Callable,focus: Callable):
 	inset.hide()
 	apply_lens(true,false)
 
-func link_live(tv,toggle: Callable,record: Callable):
+func link_live(tv,toggle: Callable,record: Callable,select: Callable,mobile: bool):
 	window_key=verb("F","看窗外",toggle)
 	verbs.move_child(window_key,1)
 	record_key=verb("R","选段",record)
@@ -90,8 +99,64 @@ func link_live(tv,toggle: Callable,record: Callable):
 	inset.texture=tv.viewport.get_texture()
 	inset.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	inset.size=Vector2(256,192)
-	inset.position=Vector2(36,90)
+	inset.position=Vector2(36,142)
 	inset.hide()
+	if mobile:
+		handset=backdrop()
+		handset.color=Color("060a0c")
+		picture=TextureRect.new()
+		handset.add_child(picture)
+		picture.mouse_filter=MOUSE_FILTER_IGNORE
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		picture.offset_top=132; picture.offset_bottom=-90
+	carrier=backdrop()
+	carrier.material=ShaderMaterial.new()
+	carrier.material.shader=preload("res://shaders/broadcast_carrier.gdshader")
+	for i in Feeds.NAMES.size():
+		var button=Button.new()
+		button.name="Channel"+str(i+1)
+		button.focus_mode=FOCUS_NONE
+		button.flat=true
+		button.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+		button.accessibility_name="%d · %s"%[i+1,Feeds.PLACES[i]]
+		for state in ["normal","hover","pressed","focus","disabled"]:
+			button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		button.pressed.connect(select.bind(i))
+		stations.append(button)
+		add_child(button)
+	resized.connect(place_stations)
+	place_stations()
+
+func backdrop() -> ColorRect:
+	var mat=ColorRect.new()
+	get_parent().add_child(mat)
+	get_parent().move_child(mat,0)
+	mat.mouse_filter=MOUSE_FILTER_IGNORE
+	mat.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mat.hide()
+	return mat
+
+func place_stations():
+	var pitch=clampf(floorf((size.x-60.)/stations.size()),94.,110.)
+	var origin=roundf((size.x-pitch*stations.size())*.5)
+	for i in stations.size():
+		stations[i].position=Vector2(origin+i*pitch+2,80)
+		stations[i].size=Vector2(pitch-4,42)
+
+func tune(index: int,time: float,reduced: bool,charge: int):
+	channel=index; airtime=time; battery=charge
+	if handset:
+		handset.visible=channel==Feeds.MAIN
+		picture.texture=inset.texture if live else preload("res://assets/fieldwork/signoff.png")
+	carrier.visible=remote
+	if remote:
+		carrier.material.set_shader_parameter("seconds",0. if reduced else time)
+		carrier.material.set_shader_parameter("interference",0. if reduced else Feeds.breakup(channel,time))
+	for i in stations.size():
+		stations[i].visible=live
+		stations[i].disabled=i==Feeds.NORTH and not window_key.visible
 
 func place_caption():
 	var extent=Ink.BODY.get_multiline_string_size(subtitle.text,HORIZONTAL_ALIGNMENT_CENTER,-1,TEXT_SIZE)
@@ -99,13 +164,14 @@ func place_caption():
 	subtitle_backing.position=Vector2((size.x-subtitle_backing.size.x)*.5,size.y-subtitle_backing.size.y-24).round()
 	subtitle.size=subtitle_backing.size
 
-func apply_lens(outside: bool,close_up: bool):
+func apply_lens(outside: bool,close_up: bool,other: bool=false):
 	street=outside
+	remote=other
 	focused=close_up
 	if closeups and not (street and focused): closeups.fold()
-	focus_key.visible=street
+	focus_key.visible=street or remote
 	focus_key.rename_verb("看全景" if focused else "看近些")
-	if window_key: window_key.rename_verb("看电视" if street else "看窗外")
+	if window_key: window_key.rename_verb("回直播" if street else "看窗外")
 	queue_redraw()
 
 func programme(time_left: int,shot: Dictionary,count: int,words: String,can_look: bool,tap: float):
@@ -119,15 +185,41 @@ func programme(time_left: int,shot: Dictionary,count: int,words: String,can_look
 	if bulletin_key: bulletin_key.visible=live
 	window_key.visible=can_look
 	knock=tap
-	inset.visible=live and street
+	inset.visible=live and (street or remote)
 	if subtitle.text!=words:
 		subtitle.text=words
 		subtitle_backing.visible=not words.is_empty()
 		if subtitle_backing.visible: place_caption()
 	queue_redraw()
 
+func draw_stations():
+	for i in stations.size():
+		var b=stations[i]
+		var r=b.get_rect()
+		var selected=i==channel
+		var color=Color("162326") if selected else Color("88918f") if b.disabled else Ink.INK
+		draw_rect(r,AMBER if selected else Color("344343f6") if b.is_hovered() else Color("0a1218df"))
+		draw_string(Ink.INDEX,r.position+Vector2(10,29),str(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,20,color if selected else Ink.WARM)
+		draw_string(Ink.BODY,r.position+Vector2(21,28),Feeds.NAMES[i],HORIZONTAL_ALIGNMENT_CENTER,r.size.x-30,18,color)
+		if Feeds.motion(i,airtime):
+			draw_circle(r.position+Vector2(r.size.x-9,9),4,Color("a02a20") if selected else SIGNAL)
+	var edge=stations.back().get_rect().end
+	if size.x-edge.x>=163 and not (street and focused):
+		draw_rect(Rect2(edge.x+9,80,142,42),Color("0a1218df"))
+		draw_circle(edge+Vector2(22,-21),4,SIGNAL)
+		draw_string(Ink.BODY,edge+Vector2(32,-15),"异动   滚轮切换",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.INK)
+	if battery>=0:
+		draw_string(Ink.BODY,Vector2(36,107),"手机  ·  电量 %d%%"%battery,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Ink.INK)
+	if not remote: return
+	var base=inset.position+Vector2(0,inset.size.y)
+	var clock=maxi(0,floori(airtime))
+	draw_rect(Rect2(base,Vector2(inset.size.x,44)),Color("0a1218ef"))
+	draw_string(Ink.BODY,base+Vector2(10,29),Feeds.PLACES[channel],HORIZONTAL_ALIGNMENT_LEFT,-1,17,Ink.INK)
+	draw_string(Ink.INDEX,base+Vector2(170,29),"07:%02d:%02d"%[clock/60,clock%60],HORIZONTAL_ALIGNMENT_RIGHT,74,17,AMBER)
+
 func _draw():
 	if live:
+		draw_stations()
 		draw_circle(Vector2(42,39),6,SIGNAL)
 		draw_string(Ink.BODY,Vector2(58,47),"直播",HORIZONTAL_ALIGNMENT_LEFT,-1,19,SIGNAL)
 		draw_string(Ink.INDEX,Vector2(117,48),"%02d:%02d"%[left/60,left%60],HORIZONTAL_ALIGNMENT_LEFT,-1,24,Ink.INK)
@@ -139,8 +231,8 @@ func _draw():
 			if amount>0.:
 				bar.size.x*=amount
 				draw_rect(bar,SIGNAL if i+1==section else Ink.WARM)
-		if street: draw_rect(Rect2(inset.position,inset.size).grow(2),Color("171d20"))
-		elif knock>0. and window_key.visible:
+		if inset.visible: draw_rect(Rect2(inset.position,inset.size).grow(2),Color("171d20"))
+		if not street and knock>0. and window_key.visible:
 			var at=window_key.global_position+Vector2(30,27)
 			for i in 3:
 				draw_arc(at,29+i*6,PI*.82,PI*1.18,10,Color(AMBER,knock*(1.-.25*i)),2.,true)
