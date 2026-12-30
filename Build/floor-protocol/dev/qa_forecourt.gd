@@ -8,10 +8,28 @@ var sounds={}
 var choices=false
 var popup=false
 
+# This route opened the real map before the trolley. The slot stays
+# occupied on every leg; inspect the composite and both actual sleeves.
+func check_phone_pose(tag: String,raised: bool,working: bool=false):
+	var view=p.arm_motion
+	var model=view.item_models.get("phone")
+	var screen=is_instance_valid(model) and model.is_visible_in_tree() and view.surface.is_visible_in_tree()
+	var arm=p.held_arms.is_visible_in_tree() and view.hand.visible() and view.surface.is_visible_in_tree()
+	var kept=p.inventory.equipped=="phone" and p.held_item.current=="phone"
+	var pose=screen==raised and arm==(raised or working) and not view.driver_hand.visible()
+	if not raised and not working: pose=pose and not view.has_subject()
+	print("FORECOURT_HAND ",tag," slot=",p.inventory.equipped," screen=",screen," arm=",arm," lowered=",view.forecourt_lower)
+	check(kept and pose,"handset stays assigned; visible phone and working hand match "+tag)
+
 # Measure the actual phone after its navigation button has framed the
 # walked leg. A close-up must separate the approach from the player;
 # on the way home the whole long route must still fit on one sheet.
 func capture_endpoint(tag: String="endpoint"):
+	if tag in ["fuel-cart","fuel-alone","fuel-crest","fuel-horizon","fuel-order","fuel-wrong-line","fuel-one-card","fuel-receipt","fuel-rollcall"]:
+		check_phone_pose(tag,false)
+	elif tag=="wheels": check_phone_pose(tag,false,true)
+	elif tag in ["released","reply","fuel-look-away"] or tag.begins_with("fuel-leg-") and tag.ends_with("-world"):
+		check_phone_pose(tag,true)
 	await super.capture_endpoint(tag)
 	if not (tag.begins_with("fuel-leg-") and tag.ends_with("-map") or tag in ["fuel-map-cart","fuel-map-rollcall","fuel-map-cards","fuel-map-line","fuel-map-charge"]): return
 	var view
@@ -129,7 +147,16 @@ func fuel_dial() -> bool:
 	if not check(c.aim()==sheet.DESK and sheet.crew(f) in c.five_day.hint(c.aim()),"work order exposes the accessible number"): return false
 	var dispatch=store.stage.dispatch
 	check(sheet.crew(f) in dispatch.extension.text and dispatch.keys[0].number.text==sheet.dial(f,0) and dispatch.keys[1].number.text==sheet.dial(f,1),"both manufactured keys and work sheet carry the saved extensions")
+	await step(12)
 	await capture_endpoint("fuel-order")
+	# Same location, same story state: only the reader's gaze changed.
+	p.yaw+=PI*.5
+	await step(22)
+	await capture_endpoint("fuel-look-away")
+	await aim(c.targets[sheet.DESK])
+	await step(12)
+	if not check(c.aim()==sheet.DESK,"return to the same physical order without an inventory switch"): return false
+	check_phone_pose("fuel-order-again",false)
 	key(KEY_E); key(KEY_E,false); await step(6)
 	if not check(not c.public.five_day.done.has("rollcall") and not c.public.five_day.world.fuel.has("echo_at"),"paper does not auto-select a line"): return false
 	var wrong=sheet.KEYS[1-sheet.crew_key(f)]
@@ -200,6 +227,7 @@ func ask_driver() -> bool:
 		var model=cab.get_node("Saloon")
 		check(model.has_node("FR") and model.has_node("RL") and model.has_node("RR") and not model.has_node("FL"),"cab has only the three intact tyres")
 		check(not model.has_node("Distant") and model.get_node("Hull/Shell").visibility_parent.is_empty(),"no fourth wheel on the surveillance camera")
+	await step(12)
 	await capture_endpoint("fuel-receipt")
 	key(KEY_E); key(KEY_E,false)
 	for frame in 120:

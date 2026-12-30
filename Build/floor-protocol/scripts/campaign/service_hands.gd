@@ -5,6 +5,9 @@ const Bench=preload("res://scripts/campaign/service_router.gd")
 const Tool=preload("res://scripts/campaign/service_crimper.gd")
 const CATCH_AT=.19
 const LET_GO=.485
+# Zhou takes both insulated handles at Tool.GRIP. Offer the closed
+# forging by its other end, between the rivet and the ground teeth.
+const OFFER_PAD=Vector3(.036,0.,0.)
 const CUT_AT=3.69
 const CRIMP_AT=6.23
 const CONNECT_AT=9.22
@@ -215,7 +218,10 @@ func _process_modification_with_delta(_delta: float):
 	stance(origin,face)
 	var draw=beat(CATCH_AT,.58,.64,1.16)
 	var greet=origin+face*Vector3(-.129,1.382-.057*draw,.318-.084*draw)
-	var early=face*Basis.from_euler(Vector3(-.085,-.054,.19*draw))*Basis(Vector3.LEFT,Vector3.FORWARD,Vector3.DOWN)
+	# Present the handles to the worker on the viewer's left, not across
+	# the giver's palm. Roll the head up to expose the rivet; Zhou reaches
+	# over the grips while the giver supports the nose from below.
+	var early=face*Basis.from_euler(Vector3(.61,.29,.13*draw))*Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP)
 	var catch=Transform3D(early,greet-early*Tool.GRIP)
 	var raised=Transform3D(bench.tray.basis*Basis(Vector3.RIGHT,-.81),Vector3(.147,.25,.57))
 	var tool=catch.interpolate_with(raised,move(.55,2.04)).interpolate_with(tool_goal,move(2.4,3.35))

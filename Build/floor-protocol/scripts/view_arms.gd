@@ -18,6 +18,8 @@ var optics=preload("res://scripts/campaign/beam_optics.gd").new()
 var lighting=preload("res://scripts/held_lighting.gd").new()
 var receiver_lift=0.
 var chase_lower=0.
+var forecourt_lower=0.
+var pushed_cart=false
 var knock_at=-1.
 var sway=Vector2.ZERO
 var last_look=Vector2.ZERO
@@ -186,6 +188,42 @@ func update(delta: float,running: bool=false,_speed: float=0):
 	if overlay.visible:
 		set_drawing(player.game.campaign_loading.busy or player.held_item.phase!="ready" or has_subject())
 
+func answering(chapter) -> bool:
+	if not is_instance_valid(chapter) or not chapter.active: return false
+	var line=chapter.dialogue_audio.current
+	return line.get("station","")=="phone" and int(line.get("actor",0))==player.peer_id and (line.get("voice_source","")=="phone" or line.has("community_call"))
+
+# Test the face of the actual stand, not the current objective. The island's
+# interaction areas retire as soon as clearance is granted, before the signed
+# slip emerges. Keep the view clear until the reader looks or walks away.
+func reading_stand(chapter,key: String,front: float,drop: float) -> bool:
+	var stand=chapter.targets.get(key)
+	if not is_instance_valid(stand): return false
+	var to=stand.global_position-player.camera.global_position-Vector3.UP*drop
+	if to.z*front<.18 or to.length_squared()>6.25: return false
+	return -player.camera.global_basis.z.dot(to.normalized())>(.78 if forecourt_lower>.5 else .86)
+
+func forecourt_focus(chapter,f: Dictionary) -> bool:
+	var fuel=chapter.five_day.fuel
+	var state=f.world.get("fuel",{})
+	if state.is_empty(): return false
+	# A distant peer can start the crossing. Only the actual witnesses
+	# anticipate it; everyone else lowers on arrival in the road space.
+	if state.has("road"):
+		var road=state.road
+		if fuel.passage.inside(player.global_position): return true
+		if player.peer_id in road.get("witnesses",[]) and f.event_seconds-road.opened<fuel.Shift.CROSS: return true
+	if f.done.has("register") and not f.done.has("empty") and is_instance_valid(fuel.cart) and fuel.cart.is_visible_in_tree():
+		if fuel.grip_hint("five_fuel_cart",player).is_empty() and reading_stand(chapter,"five_fuel_cart",1.,0.):
+			# Letting go mid-route returns the phone, even at a standstill.
+			# On docking, keep it down until we turn from the handle.
+			if f.done.has("cart"): return pushed_cart
+			return not pushed_cart and int(state.get("cart_owner",0)) in [0,player.peer_id]
+	pushed_cart=false
+	if not f.done.has("manager") or not is_instance_valid(fuel.stage) or not fuel.stage.is_visible_in_tree(): return false
+	var sheet=fuel.Shift
+	return reading_stand(chapter,sheet.DESK,1.,.34) or reading_stand(chapter,sheet.CLOCK_FACE,1.,.25) or reading_stand(chapter,sheet.CLAIM,-1.,0.)
+
 func update_pose(delta: float,running: bool):
 	if is_instance_valid(driver_hand.model): driver_hand.model.hide()
 	if player.held_item.current!="repair_stock": driver_age=0.
@@ -238,6 +276,9 @@ func update_pose(delta: float,running: bool):
 			if chapter.five_day.hold_event=="D2-01":
 				glaze(fitting,chapter.five_day.window.press,delta)
 				return
+			if chapter.five_day.hold_event=="D2-03":
+				forecourt_lower=1.
+				pushed_cart=chapter.five_day.local_hold=="cart"
 			work_reach=minf(.14,work_reach+delta)
 			operate(fitting,work_reach,delta)
 			return
@@ -304,14 +345,28 @@ func update_pose(delta: float,running: bool):
 		shift+=Vector3(.023,-.041,.026)*sin(PI*contact.age/Contact.LIFE)
 	var reach=sin(progress*PI) if acting else 0.0
 	var lower=Vector3(0,-.16,.06)*reach if action in ["equip","bag"] else Vector3(0,.02,-.02)*reach
-	var stow=smoothstep(0.,1.,player.held_item.lowered)
+	# Blend only the local view rig. The held slot, shared actor, device
+	# panel, real calls and live tools keep their own pose and timing.
+	var at_station=is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D2-03"
+	if at_station and not chapter.rides.riders.has(player.peer_id) and item not in ["none","cargo","nutrition","terminal","detector","revival","defibrillator"]:
+		var busy=item=="phone" and (answering(chapter) or receiver_lift>0. or chapter.handbook.phone.juxin.world_show)
+		if item=="flashlight" and player.effective_flashlight(): busy=true
+		var rest=not busy and not player.downed and not player.traversing and forecourt_focus(chapter,chapter.public.five_day)
+		forecourt_lower=move_toward(forecourt_lower,1. if rest else 0.,delta*(6.25 if rest else 4.6))
+	else:
+		forecourt_lower=0.; pushed_cart=false
+	if forecourt_lower>=1.:
+		stow_for_contact(delta)
+		return
+	var lowering=maxf(player.held_item.lowered,forecourt_lower)
+	var stow=smoothstep(0.,1.,lowering)
 	var swing=Basis.IDENTITY
 	if stow>0. and meal.is_empty() and Grip.supports(item):
 		# The old straight drop spent most of the switch below the screen.
 		# Draw in an arc from the right hip, leaving the last part of the
 		# travel for clearing large objects. Reversal retraces the same arc.
 		lower+=Vector3(.052,-.19,.05)*stow+Vector3(0,-.46,.13)*pow(stow,4)
-		swing=Basis.from_euler(Vector3(-.18,.04,-.22)*smoothstep(.15,1.,player.held_item.lowered))
+		swing=Basis.from_euler(Vector3(-.18,.04,-.22)*smoothstep(.15,1.,lowering))
 	else: lower+=Vector3(0,-.65,.18)*stow
 	# Keep the road clear while sprinting from the alley. A glance
 	# lowers the arm without cycling equipment or changing custody.
@@ -446,8 +501,7 @@ func update_pose(delta: float,running: bool):
 				preload("res://scripts/campaign/phone_device.gd").sync_portable(screen,chapter,player.peer_id,code)
 				lock_slip.offer(chapter)
 			var sharing=is_instance_valid(chapter) and chapter.handbook.phone.juxin.world_show and not code.is_empty()
-			var line=chapter.dialogue_audio.current if is_instance_valid(chapter) and chapter.active else {}
-			var at_ear=not sharing and line.get("station","")=="phone" and int(line.get("actor",0))==player.peer_id and (line.get("voice_source","")=="phone" or line.has("community_call"))
+			var at_ear=not sharing and answering(chapter)
 			receiver_lift=move_toward(receiver_lift,1. if at_ear else 0.,delta*5.) if model.visible and not sharing else 0.
 			var lift=smoothstep(0.,1.,receiver_lift)
 			var angle=Vector3(-.05,PI-.19 if sharing else -.19,.04)+Vector3(.14,-1.1,-.18)*lift
@@ -536,8 +590,8 @@ func bridge_carton(day,delta: float) -> bool:
 	var size=cam.get_viewport().get_visible_rect().size
 	if cam.unproject_position(box.global_position).y>size.y*1.32: return false
 	var t=slide.travel if not pan else slide.release
-	var extend=1.-smoothstep(.086,slide.SET_DOWN,t) if giving else smoothstep(.0,.145,t)
-	var grasp=1.-smoothstep(.059,.143,t) if giving else smoothstep(.054,.164,t)
+	var extend=1.-smoothstep(.086,slide.SET_DOWN,t) if giving else smoothstep(.0,.097,t)
+	var grasp=1.-smoothstep(.059,.143,t) if giving else smoothstep(.026,.108,t)
 	stow_for_contact(delta)
 	prepare_hand(player.equipment)
 	if not is_instance_valid(driver_hand.model): driver_hand.build(player)
@@ -545,21 +599,35 @@ func bridge_carton(day,delta: float) -> bool:
 	driver_hand.model.show()
 	var axis=cam.get_camera_transform().basis.inverse()*box.global_basis
 	var grip=Basis(Vector3.BACK,Vector3.LEFT,Vector3.DOWN)
+	var focal=view_camera.get_camera_projection().y.y/cam.get_camera_projection().y.y
+	var eye=view_camera.global_position
+	var bottom=Vector3(0,1,-1./view_camera.get_camera_projection().y.y).normalized()
 	for side in [-1.,1.]:
 		var palm=hand if side>0. else driver_hand
-		var rim=box.to_global(Vector3(side*day.Grip.RIM,day.Grip.RISE,.096))
+		# Carry's middle fingertip is 89 mm forward of its wrist rest.
+		# The thumb rests 85 mm higher, just on the lid seam.
+		var rim=box.to_global(Vector3(side*day.Grip.RIM,day.Grip.RISE,.007))
 		if cam.is_position_behind(rim):
 			palm.model.hide()
 			continue
 		var uv=cam.unproject_position(rim)/size
-		var seat=view_camera.project_position(uv*Vector2(viewport.size),.615)
+		var depth=clampf(-cam.to_local(rim).z*focal,.54,.86)
+		var seat=view_camera.project_position(uv*Vector2(viewport.size),depth)
 		var face=axis
 		if side<0.:
 			seat=Basis.FLIP_X*seat
 			face=Basis.FLIP_X*face*Basis.FLIP_X
-		seat=Vector3(.36,-.48,-.34).lerp(seat,extend)
+		seat=Vector3(.36,-.48,-.34).lerp(seat-face*grip*Vector3(-.089,0.,-.013),extend)
 		seat.x+=.034*(1.-grasp)
 		var error=palm.place(Transform3D(face*grip,seat),"Carry",grasp)
+		var pad=carton_pad(palm)
+		if grasp>0. and pad.z<-.02:
+			var touch=view_camera.project_position(uv*Vector2(viewport.size),-pad.z)
+			if side<0.: touch=Basis.FLIP_X*touch
+			var correction=(touch-pad)*grasp
+			palm.model.global_position+=correction
+			pad+=correction
+		tuck_sleeve(eye,bottom,palm,pad)
 		if side<0.:
 			driver_error=error
 			palm.model.global_transform=Transform3D(Basis.FLIP_X,Vector3.ZERO)*palm.model.global_transform
@@ -567,9 +635,13 @@ func bridge_carton(day,delta: float) -> bool:
 	player.held_arms.show()
 	return true
 
+func carton_pad(palm) -> Vector3:
+	# Point on the inside skin of the baked middle distal phalanx.
+	return palm.bone_pose(palm.rig.find_bone("MiddleTip"))*Vector3(-.001,.017,-.010)
+
 # The pocket snips point along -Z; the forged working pair points along
-# +X. Exchange the casting at its rivet, then open the fingers on the
-# rubber grip only after Zhou has closed his hand. No input/camera lock.
+# +X. Turn the symmetric casting over at its rivet to offer the handles
+# first. Open the fingers only after Zhou has closed his hand.
 func pass_pliers(worker):
 	var prop=item_models.get("repair_pliers")
 	if not is_instance_valid(prop) or not prop.is_visible_in_tree() or not hand.visible() or not contact.available(player): return
@@ -577,7 +649,7 @@ func pass_pliers(worker):
 	exchange=worker; offer_ticks=Time.get_ticks_msec()
 	offer_start=prop.global_transform
 	var basis=player.camera.get_camera_transform().basis*offer_start.basis
-	var frame=Basis(-basis.z,basis.x,-basis.y)
+	var frame=Basis(-basis.z,-basis.x,basis.y)
 	var pin=offer_start*Vector3(0,0,-.023)
 	worker.offered=Transform3D(frame,overlay_to_world(pin))
 	worker.giver=weakref(self)
@@ -585,25 +657,30 @@ func pass_pliers(worker):
 
 func follow_pliers(worker,tool: Transform3D):
 	var cam=player.camera
-	var pad=tool*Vector3(-.046,0.,0.)
+	var t=worker.t
+	var land=smoothstep(0.,worker.CATCH_AT,t)
+	# Slide the presenting fingers up the closed tool before its handles
+	# arrive in Zhou's palm. Do not superimpose two fists on one grip.
+	var pad=tool*Vector3(-.055,0.,0.).lerp(worker.OFFER_PAD,smoothstep(.0,.155,t))
 	if not cam.is_position_in_frustum(pad) or not is_instance_valid(player.equipment):
 		exchange=null
 		player.held_arms.hide()
 		return
 	var uv=cam.unproject_position(pad)/cam.get_viewport().get_visible_rect().size
-	var t=worker.t
-	var land=smoothstep(0.,worker.CATCH_AT,t)
-	var relax=smoothstep(worker.CATCH_AT-.012,.31,t)
-	var back=smoothstep(.233,worker.LET_GO,t)
+	var relax=smoothstep(worker.CATCH_AT,.308,t)
+	var back=smoothstep(.273,worker.LET_GO,t)
 	var axis=cam.get_camera_transform().basis.inverse()*tool.basis
-	var frame=Basis(axis.y,-axis.z,-axis.x)
-	var depth=lerpf(-offer_start.origin.z,.67,land)
+	var frame=Basis(-axis.y,axis.z,-axis.x)
+	var depth=lerpf(-offer_start.origin.z,.78,land)
 	var seat=view_camera.project_position(uv*Vector2(viewport.size),depth)
-	var pose=Transform3D(frame,seat-frame*Vector3(0,0,.023))
-	pose.origin=pose.origin.lerp(Vector3(.265,-.51,-.339),back)+Vector3(.035,0,.036)*sin(PI*back)
-	pose.basis=pose.basis.slerp(offer_start.basis,back)
+	var socket=Vector3(0,0,.032)
+	var turn=frame.slerp(offer_start.basis,back)
+	var retreat=seat.lerp(Vector3(.265,-.51,-.39),back)+Vector3(.045,-.024,.026)*sin(PI*back)
+	var pose=Transform3D(turn,retreat-turn*socket)
 	prepare_hand(player.equipment)
 	grip_error=hand.place(pose,"Pliers",1.-relax)
+	var bottom=Vector3(0,1,-1./view_camera.get_camera_projection().y.y).normalized()
+	tuck_sleeve(view_camera.global_position,bottom,hand,retreat)
 	player.held_arms.show()
 
 func fit_clutch(uv: Vector2,axis: Vector3,extension: float,pressure: float,roll: float,left: bool):
@@ -708,7 +785,7 @@ func ratchet_clutch(handle: Marker3D,uv: Vector2) -> float:
 	tuck_sleeve(eye,Vector3(0,1,-1./lens).normalized())
 	return error
 
-func tuck_sleeve(eye: Vector3,normal: Vector3,palm=null):
+func tuck_sleeve(eye: Vector3,normal: Vector3,palm=null,anchor: Vector3=Vector3.INF):
 	# The sleeve is 345 mm long and open at the shoulder. Keep its last
 	# 10 mm and the whole 60 mm radius below the bottom frustum plane.
 	const LENGTH=.335
@@ -726,7 +803,7 @@ func tuck_sleeve(eye: Vector3,normal: Vector3,palm=null):
 	palm.rig.set_bone_pose_rotation(palm.sleeve,Quaternion(Vector3.DOWN,elbow.basis.inverse()*shoulder))
 	var excess=height-LENGTH*drop
 	if excess>0.:
-		var ray=palm.model.global_position-eye
+		var ray=(anchor if anchor.is_finite() else palm.model.global_position)-eye
 		palm.model.global_position-=ray*minf(.55,excess/maxf(.001,normal.dot(ray)))
 
 # Anchor the palm to the granted moving part. A paused latch keeps
