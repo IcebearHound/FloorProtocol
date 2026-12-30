@@ -80,10 +80,13 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(e.push.error<.036,"hand targets fit authored skeleton"): return false
 		key(KEY_G); key(KEY_G,false); await step(22)
 		await aim(w.moving_parcel); await step(4)
+		var landed=inspect_landing(w,box)
 		await capture_endpoint("dropped")
 		if not check(c.aim()=="five_cargo" and box.visible and not w.carrying(c.public,p.peer_id) and not c.handbook.quickbar.text.contains("放下包裹"),"G releases one sealed box at the real pickup area"): return false
+		if not landed: return false
 		key(KEY_E); key(KEY_E,false); await step(40)
 		if not check(w.carrying(c.public,p.peer_id) and box==w.parcel and box.visible and p.inventory.equipped=="parcel","E recovers the same object"): return false
+		if not check(w.moving_parcel.collision_layer==0 and e.push.active and e.push.targets.size()==2 and e.push.error<.036,"pickup retires the floor target and restores both carrying wrists"): return false
 		if not check(w.dispatch.lamp==light and not light.pool.visible,"a dropped handoff never relights the post"): return false
 		return true
 	if task_id=="pressure":
@@ -102,6 +105,50 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(w.parcel.visible and w.parcel.position.distance_to(w.station_target("parcel_shelf").global_position-c.ORIGIN)<.002,"same closed box rests on the table"): return false
 		return await post_receipt(w)
 	return ok
+
+# Separate a leaked carrying arm from the deliberate second passenger.
+# Inspect the ordinary dropped frame, without waiting for its slip to open.
+func inspect_landing(w,box: Node3D) -> bool:
+	var pickup=w.moving_parcel
+	var shell=box.get_node("SealedCarton") as MeshInstance3D
+	var label=box.get_node("AuntWaybill/Adhesive") as MeshInstance3D
+	var bounds=shell.get_aabb()
+	var offset=box.global_position.distance_to(pickup.global_position)
+	var lid=shell.to_local(label.global_position).y-bounds.end.y
+	if not check(box==w.parcel and c.map.find_children("Parcel101","Node3D",true,false).size()==1 and offset<.002 and pickup.collision_layer==4,"one landed carton centred in its pickup volume"): return false
+	if not check(label.is_visible_in_tree() and label.global_basis.z.normalized().dot(Vector3.UP)>.999 and lid>=0. and lid<.004,"101 remains face up against the sealed lid"): return false
+	var direct=preload("res://scripts/campaign/physical_items.gd").aimed(p,pickup,2.2)
+	if not check(direct and c.Reach.accessible(p,pickup,2.2),"the host ray reaches the original carton through the display"): return false
+	# G stores the character origin, not the bottom of the capsule. Report
+	# the actual tape-to-floor clearance separately from pickup registration.
+	var inset=p.collider.position.y-p.collider.shape.height*.5
+	var gaps=[]
+	for uv in [Vector2.ZERO,Vector2(-1,-1),Vector2(-1,1),Vector2(1,-1),Vector2(1,1)]:
+		var foot=shell.to_global(Vector3(.189*uv.x,bounds.position.y,.15*uv.y))
+		var query=PhysicsRayQueryParameters3D.create(foot+Vector3.UP*.12,foot+Vector3.DOWN*.12,9)
+		query.exclude=[p.get_rid()]
+		var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty() or hit.normal.y<.95: break
+		gaps.append((foot.y-hit.position.y)*1000.)
+	print("PARCEL_LANDING tape_mm=",gaps," sole_above_origin_mm=",inset*1000.," lid_mm=",lid*1000.," pickup_mm=",offset*1000.)
+	if not check(gaps.size()==5 and gaps.max()-gaps.min()<6. and gaps.max()<4. and gaps.min()>-1000.*inset-4.,"centre and corners reach the same floor within the carrier's origin inset"): return false
+	if DisplayServer.get_name()=="headless": return true
+	var arms=p.equipment.push
+	var worn=is_instance_valid(arms.sleeves) and arms.sleeves.is_visible_in_tree()
+	if not check(not arms.active and not worn and not p.held_arms.is_visible_in_tree(),"neither the carrier nor the release sleeves remain over the label"): return false
+	var guest=w.air.other.stage
+	if not check(is_instance_valid(guest) and guest.get_script()==preload("res://scripts/campaign/parcel_tenant.gd") and guest.get_parent()==box and guest.fingers.size()==2 and guest.tears.size()==2,"both passenger hands belong to the 101 encounter"): return false
+	var linked=guest.shared.carrier==0
+	for i in 2:
+		var hand=guest.fingers[i]
+		var tear=guest.tears[i]
+		var cut=shell.to_local(tear.global_position)
+		linked=linked and hand.get_meta("optical_only",false) and hand.visible==tear.visible
+		linked=linked and absf(cut.y-bounds.end.y)<.003 and bounds.grow(.003).has_point(cut)
+		if hand.visible:
+			linked=linked and (hand.global_position-tear.global_position).slide(box.global_basis.y.normalized()).length()<.003
+	print("PARCEL_PASSENGER age=",guest.time-guest.shared.at," open=",guest.opened," slip=",guest.chit.visible," reader=",guest.reading)
+	return check(linked,"only optical hands emerge with the two tears in the carton lid")
 
 func post_receipt(w) -> bool:
 	var scene=w.air.other.stage
