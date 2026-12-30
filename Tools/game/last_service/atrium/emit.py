@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 from shop import GAME, FOLDER, dye
 from drawing import coords, pencil
+from egress import survey
 
 SECTION = GAME/'scenes/section'
 ZERO=(0.,0.,0.)
@@ -117,10 +118,14 @@ class Scene:
         self.put('script','ExtResource("sheet")')
         self.meta(sheet=d.code)
         self.put('metadata/survey_offset',vec((-d.ox,d.y,-d.oz)))
+        cells,crossings=survey(d)
+        if cells:
+            for name,items in [('steps',cells),('crossings',crossings)]:
+                self.put('metadata/'+name,'PackedInt32Array('+','.join(map(str,items))+')')
         self.make('Index')
         for r in d.rooms:
             self.make('%02d_%s'%(r.index,ident(r.title)),'Index',(r.x,0,r.z),kind='Marker3D')
-            self.meta(caption=r.title,plan_id=r.index,use=r.use,category=r.cat)
+            self.meta(caption=r.title,plan_id=r.index,use=r.use,category=r.cat,skin=d.skin(r))
             self.put('metadata/extent',vec((r.w,3.38,r.d)))
         self.make('Fabric')
         for name in d.bays:

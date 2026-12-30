@@ -5,7 +5,7 @@ from drawing import SPIRALS, LIFTS, H, RISE
 from fabric import shade, floor_uv
 from plates import benchmark, sign, datum
 
-LIMITS = {'A 主梯':(1,3),'W 西梯':(1,3),'C 梯':(2,3),'D 梯':(2,3),'E 检修梯':(2,3),'07-乙':(3,4)}
+from egress import LIMITS
 RUN=3.48
 HALF=RISE*.5
 MID=2.8
