@@ -62,7 +62,9 @@ func check_street(lighting):
 	var goods=c.map.get_node("Buildings").find_children("RainGoods","MultiMeshInstance3D",true,false)
 	check(goods.size()==18 and goods.all(func(g):return g.get_parent() in lamps.towers and g.get_parent().material_override.shader==preload("res://shaders/tenement.gdshader")),"only the eighteen sealed blocks carry the new skins and fittings")
 	var residence=c.map.get_node("Buildings/NPCResidence").get_meta("rain_finishes",[])
-	check(residence.size()==3 and residence.all(func(m):return m in cladding)
+	var galleries=c.map.get_node("Buildings/NPCResidence/Verandas")
+	check(residence.size()==5 and residence.all(func(m):return m in cladding)
+		and galleries.get_node("Landings").material_override in residence and galleries.get_node("BalconyGlass").material_override in residence
 		and lamps.towers.all(func(g):return g.material_override in cladding),"one weather binding for both glazing distances, the apartment and all 18 exterior walls")
 	var pipes=c.map.get_node("Buildings/T18/flat_square_concrete/Discharge")
 	print("SERVICE_LANE ",pipes.get_aabb())

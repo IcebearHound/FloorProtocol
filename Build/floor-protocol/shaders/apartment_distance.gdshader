@@ -10,7 +10,7 @@ void fragment() {
 	// insert receives depth haze at this facade, not at the next building.
 	if (dot(VERTEX,VERTEX)<2916.) discard;
 	float sky = smoothstep(-.08,.31,-(mat3(INV_VIEW_MATRIX)*VIEW).y);
-	vec3 tint = distant_glass(at,pixel,sky);
+	vec3 tint = distant_glass(at,pixel,sky,old_curtain(at,pixel));
 	ALBEDO = OUTPUT_IS_SRGB ? sqrt(tint) : tint;
 	ROUGHNESS = .39;
 	SPECULAR = .28;

@@ -105,7 +105,7 @@ static func apartment_steps(block: Node3D,lift: Node3D,flats: Dictionary={}) -> 
 	if not block.has_node("Casements") and block.has_node("../A01/flat_Lshape_large_alt"):
 		jobs.append(Portico.elevations.bind(block))
 		jobs.append(Portico.Elevation.glazing.bind(block))
-		jobs.append(Portico.Elevation.shades.bind(block))
+		jobs.append_array(preload("res://scripts/campaign/apartment_verandas.gd").steps(block))
 		jobs.append(Portico.Elevation.skyline.bind(block))
 	if not block.has_node("Canopy"): jobs.append(Portico.street.bind(block))
 	if not block.has_node("WestGrille"): jobs.append(Portico.grille.bind(block,-1))

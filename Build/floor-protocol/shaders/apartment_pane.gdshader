@@ -18,7 +18,8 @@ void fragment() {
 	if (d>68.) discard;
 	float far_view = FRONT_FACING ? smoothstep(31.,51.,d) : 0.;
 	float sky = smoothstep(-.08,.31,-(mat3(INV_VIEW_MATRIX)*VIEW).y);
-	vec3 tint = distant_glass(at,pixel,sky);
+	vec4 cloth = FRONT_FACING ? old_curtain(at,pixel) : vec4(0.);
+	vec3 tint = distant_glass(at,pixel,sky,cloth);
 	float alpha = 1.;
 	float rough = .39;
 	if (far_view<1.) {
@@ -37,6 +38,8 @@ void fragment() {
 		reflection = mix(reflection,vec3(.25,.219,.18),tide*(.19+film*.26));
 		float water = wetness*(.09+.55*film+.36*tide);
 		float opacity = .226+.35*glint+.075*film+.115*tide+.14*water;
+		reflection=mix(reflection,cloth.rgb*(.87-.32*apron),.866*cloth.a);
+		opacity=mix(opacity,.948,cloth.a);
 		alpha = mix(opacity,1.,far_view);
 		tint = mix(reflection,tint,far_view);
 		rough = mix(.18+.113*tide+.075*film-.064*water,.39,far_view);

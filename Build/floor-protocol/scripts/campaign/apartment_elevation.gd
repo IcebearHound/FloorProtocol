@@ -5,6 +5,7 @@ const Tiling=preload("res://scripts/campaign/apartment_tiling.gd")
 const SHELL=preload("res://shaders/apartment_elevation.gdshader")
 const GLASS=preload("res://shaders/apartment_pane.gdshader")
 const DISTANCE=preload("res://shaders/apartment_distance.gdshader")
+const WEAVE=preload("res://assets/fieldwork/veranda_weave.png")
 const LEADER=.356
 const GLASS_DEPTH=.24
 const COPING=28.85
@@ -20,6 +21,7 @@ static func coat(block: Node3D):
 	wall.set_shader_parameter("block_from_skin",block.global_transform.affine_inverse()*skin.global_transform)
 	wall.set_shader_parameter("lime",preload("res://assets/fieldwork/rain_limewash.png"))
 	wall.set_shader_parameter("zinc",Tiling.OXIDE)
+	wall.set_shader_parameter("weave",WEAVE)
 	skin.material_override=wall
 	block.set_meta("rain_finishes",[wall])
 	# A warm top arris and shaded underside on each projecting floor line.
@@ -121,7 +123,7 @@ static func batch(host: Node3D,title: String,mesh: Mesh,material: Material,items
 		var xf: Transform3D=items[i][0]
 		xf.origin-=xf.basis.z*depth
 		multi.set_instance_transform(i,xf)
-		multi.set_instance_custom_data(i,Color(items[i][1],0,0))
+		multi.set_instance_custom_data(i,Color(items[i][1],items[i][2] if items[i].size()>2 else 0.,0))
 	var node=MultiMeshInstance3D.new()
 	node.name=title
 	node.layers=layer
@@ -150,8 +152,13 @@ static func glazing(block: Node3D):
 				var xf: Transform3D=inverse*pane.global_transform
 				xf.origin-=xf.basis.z*GLASS_DEPTH
 				xf.basis=Basis(-xf.basis.x,xf.basis.y,-xf.basis.z)
-				var seed=posmod(roundi(xf.origin.dot(Vector3(71,29,59))),101)*.01
-				var item=[xf,seed]
+				var code=roundi(xf.origin.dot(Vector3(71,29,59)))
+				var seed=posmod(code*(code+31),1009)/1009.
+				# Keep the occupied floors, the circulation spine above the gate
+				# and both east stair windows clear at every distance.
+				var east=xf.origin.x>10.4 and xf.origin.z>=-6.1 and xf.origin.z<.1
+				var hall=xf.origin.z>13.4 and xf.origin.x>-.1
+				var item=[xf,seed,1. if level>=2 and not east and not hall else 0.]
 				# Distinct sorting bounds for the two occupied floors. Never
 				# merge glass on opposite sides, or across an L return.
 				var key=[Vector3i(xf.basis.z.round()),roundi(xf.origin.dot(xf.basis.z)),level<2,pane.layers]
@@ -166,6 +173,8 @@ static func glazing(block: Node3D):
 	near_glass.set_shader_parameter("zinc",Tiling.OXIDE)
 	var distant=ShaderMaterial.new()
 	distant.shader=DISTANCE
+	near_glass.set_shader_parameter("weave",WEAVE)
+	distant.set_shader_parameter("weave",WEAVE)
 	var sheet=originals[0].mesh
 	var sheets=Node3D.new()
 	sheets.name="Casements"
@@ -183,34 +192,6 @@ static func glazing(block: Node3D):
 	# Keep the surveyed transforms, colliders and metadata in place. Only
 	# the identical visual quads now come from the coplanar batches.
 	for source in originals: source.hide()
-
-# A folded zinc hood on a few of the occupied bays. The bracing bears on
-# the two piers, never on the open pane, the entrance or the east stairs.
-func hood(at: Vector3,angle: float,finish: Color):
-	pose=Transform3D(Basis(Vector3.UP,angle),at)
-	var pitch=Basis(Vector3.RIGHT,.236)
-	var ridge=Vector3(0,3.44,.357)
-	box(ridge,Vector3(1.898,.041,.774),finish,PAINT,pitch)
-	box(Vector3(0,3.503,.021),Vector3(1.918,.133,.056),PEWTER)
-	for i in range(-3,4):
-		box(ridge+pitch*Vector3(i*.306,.029,0),Vector3(.024,.022,.777),PEWTER,PAINT,pitch)
-	box(Vector3(0,3.314,.727),Vector3(1.925,.102,.055),JASPER)
-	box(Vector3(0,3.269,.755),Vector3(1.946,.021,.021),PEWTER)
-	for s in [-1.,1.]:
-		var foot=Vector3(.825*s,2.903,.03)
-		box(foot+Vector3.UP*.259,Vector3(.074,.656,.063),JASPER)
-		box(ridge+pitch*Vector3(.825*s,-.057,0),Vector3(.054,.076,.76),JASPER,PAINT,pitch)
-		rod(foot,Vector3(.825*s,3.303,.629),.027,PEWTER,PAINT,6)
-
-static func shades(block: Node3D):
-	var rack=new()
-	for x in [-9.,-6.]: rack.hood(Vector3(x,4.,13.5),0.,JASPER)
-	for z in [-3.,0.,9.]: rack.hood(Vector3(-10.5,4.,z),-PI/2,Color("7b928c"))
-	rack.hood(Vector3(10.5,4.,6.),PI/2,Color("7c6753"))
-	var hoods=rack.mount(block,"RainHoods",1,96.)
-	hoods.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hoods.visibility_range_end_margin=3.
-	hoods.set_meta("optical_only",true)
 
 static func skyline(block: Node3D):
 	var b=new()

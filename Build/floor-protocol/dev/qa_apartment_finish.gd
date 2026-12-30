@@ -7,6 +7,9 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const VIEWS=[
 	["sill-return",Vector3(-3.91,1.64,14.92),Vector3(-2.52,1.59,13.31),59],
 	["south-wash",Vector3(-8.24,1.66,29.6),Vector3(.59,11.8,13.48),68],
+	["a01-rain-corner",Vector3(15.6,1.67,24.2),Vector3(3.27,12.,13.5),69],
+	["a01-drying",Vector3(-4.,1.69,21.76),Vector3(-6.08,9.5,14.41),59],
+	["a01-inside-slider",Vector3(-7.87,5.64,11.74),Vector3(-8.97,5.71,14.85),68],
 	["east-stair",Vector3(19.82,2.83,4.22),Vector3(10.48,7.6,-2.974),63],
 	["overrun",Vector3(55.,15.,52.),Vector3(0.,18.9,1.2),39],
 	["apartment-horizon",Vector3(108.,23.,35.),Vector3(2.9,15.,3.7),28],
@@ -74,6 +77,33 @@ func check_elevations():
 	check(kit.get_children().all(func(g):return g.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and g.get_child_count()==0)
 		and distance.visibility_range_begin<30. and distance.visibility_range_end>=350. and apartments.get_node("LiftOverrun").visibility_range_end>=350.,
 		"glass and frames add no lights, blockers or shadow pass; skyline persists")
+	check_verandas(frames)
+
+func check_verandas(frames: MultiMesh):
+	var bays=apartments.get_node("Verandas")
+	var slabs=bays.get_node("Landings")
+	var panes=bays.get_node("BalconyGlass").multimesh
+	var bars=bays.get_node("Sliders").multimesh
+	var rails=bays.get_node("Rails").multimesh
+	var level_pairs=0
+	for i in slabs.multimesh.instance_count:
+		var seat=slabs.multimesh.get_instance_transform(i)
+		var left=false; var right=false
+		if seat.origin.y<3.99: continue
+		for j in frames.instance_count:
+			var local=seat.affine_inverse()*frames.get_instance_transform(j)
+			if local.basis.z.z<.999 or absf(local.origin.y-2.23)>.05 or absf(local.origin.z)>.02: continue
+			if absf(local.origin.x+1.5)<.02: left=true
+			if absf(local.origin.x-1.5)<.02: right=true
+		if left and right: level_pairs+=1
+	check(level_pairs==42 and panes.buffer==bars.buffer and panes.instance_count+rails.instance_count==level_pairs,
+		"all 42 casts serve real pairs on 2F–7F; open rails and sliders are complementary")
+	var fittings=bays.find_children("*","MultiMeshInstance3D",true,false)
+	var batched=fittings.all(func(n):return n.get_meta("optical_only",false) and n.multimesh.mesh.get_surface_count()==1 and n.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	check(batched and fittings.size()<=14 and bays.find_children("*","CollisionObject3D",true,false).is_empty()
+		and bays.find_children("*","Light3D",true,false).is_empty(),"shared optical fittings without obstructions or extra lights")
+	check(slabs.visibility_range_end>=350. and slabs.multimesh.mesh.get("_surfaces")[0].lods.size()==4,
+		"gallery silhouette keeps two progressively lighter index lists")
 
 func has_emblem(parent: Node3D,ink: String,kind: String) -> bool:
 	for plate in parent.get_children():

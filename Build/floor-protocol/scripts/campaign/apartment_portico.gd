@@ -80,6 +80,10 @@ static func street(block: Node3D):
 	blue.address(Vector3(-1.978,2.6,.052))
 	blue.mount(hood,"Address",1,33.)
 	Joinery.print_on(hood,"住 户 入 口",Vector3(0,2.943,.217),.121,PARCHMENT,Joinery.SANS,22.)
+	for side in [-1,1]:
+		var poem="一\n院\n春\n风\n迎\n旧\n客" if side>0 else "万\n家\n灯\n火\n照\n归\n人"
+		var couplet=Joinery.print_on(hood,poem,Vector3(1.482*side,1.437,.353),.128,Color("ffe0a2"),Joinery.BRUSH,21.)
+		couplet.line_spacing=roundi(.246/couplet.pixel_size-couplet.font.get_height(couplet.font_size))
 
 func address(at: Vector3):
 	# The same cracked cobalt and bone slip as A02, with a straight
@@ -127,6 +131,14 @@ func canopy():
 		box(Vector3(side*1.407,1.432,.207),Vector3(.028,2.871,.015),SHADE,ZINC)
 		box(Vector3(side*1.513,.17,.098),Vector3(.235,.345,.238),SHADE,IRON)
 		box(Vector3(side*1.513,.346,.198),Vector3(.237,.016,.05),SHADE,ZINC)
+		# Last spring's faded couplets. Folded leaves rest behind the
+		# rain lips; even the inner edge of the lip clears the 2.78 m gate.
+		var post=Vector3(side*1.482,1.437,.274)
+		box(post,Vector3(.173,2.058,.137),LIGHT,IRON)
+		box(post+Vector3(0,0,.072),Vector3(.157,1.944,.006),Color("b13c28") if side>0 else Color("a73520"),CLOTH)
+		for edge in [-1.,1.]:
+			box(post+Vector3(edge*.069,0,.076),Vector3(.004,1.913,.001),Color("d4ad6f"),CLOTH)
+			box(post+Vector3(0,edge*.939,.076),Vector3(.14,.005,.001),Color("d4ad6f"),CLOTH)
 		# Inside, the lining is centred on the 6.00 m bay instead.
 		box(Vector3(side*1.567-.095,1.412,-.24),Vector3(.154,2.826,.099),Color.WHITE,IRON)
 		box(Vector3(side*1.567-.095,1.415,-.29),Vector3(.101,2.83,.036),LIGHT,JADE)
