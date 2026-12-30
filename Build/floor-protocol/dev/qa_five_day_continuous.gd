@@ -2978,9 +2978,16 @@ func recognized_at_door(camera: String) -> bool:
 		if is_instance_valid(box) and box.is_visible_in_tree() and box.confirmed and box.channel==camera: break
 		await step()
 	var s=c.public.five_day.world.intrusion
-	var target=c.switchboard.markers.front() if not c.switchboard.markers.is_empty() else null
 	if not check(s.viewed.count(camera)==1 and s.activated.count(camera)==1,"one visible visitor immediately registers once: "+camera): return false
-	return check(is_instance_valid(target) and target.channel==camera and target.is_visible_in_tree() and target.confirmed and not target.disabled,"the target has an acknowledged, still clickable marker: "+camera)
+	# The last sighting advances to D4-04 during physics. As in remote_robot(),
+	# inspect the live overlay after the resulting handset layout has drawn.
+	await process_frame; await process_frame
+	var target=c.switchboard.markers.front() if not c.switchboard.markers.is_empty() else null
+	var ready=is_instance_valid(target) and target.channel==camera and target.is_visible_in_tree() and target.confirmed and not target.disabled
+	if not ready:
+		print("DOOR_OPTICS event=",c.public.five_day.event," live=",c.five_day.preparation.surveillance.live_channel(c)," size=",c.camera_feed.size," markers=",c.switchboard.markers.size()," first=",[target.channel,target.subject,target.is_visible_in_tree(),target.confirmed,target.disabled] if is_instance_valid(target) else [])
+		await capture_endpoint("door-optics-"+camera)
+	return check(ready,"the target has an acknowledged, still clickable marker: "+camera)
 
 # FLOOR_PROTOCOL_INSPECT_TAPE=monitor: the player returns after the line
 # was cut, without a co-op watch or a trip through the records app.
