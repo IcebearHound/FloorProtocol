@@ -72,6 +72,7 @@ DIRECT = 'boot'
 CASES = {'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'triage': 'triage_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'compass': 'live_compass', 'ward': 'ward_night', 'stamp': 'stamp', 'counter': 'counter_relay',
+         'setting': 'setting_relay',
          'laundry': 'second_stride', 'laundrycrew': 'personal_kit_relay',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
          'lost': 'lost_street', 'lostrelay': 'lost_relay', 'guest': 'guest_negative',
@@ -86,7 +87,7 @@ CASES = {'readers': 'pack_readers', 'menu': 'registry_entry', 'entry': 'registry
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
 WALK_CASES = {'front', 'facility', 'triage'}
 MAINTENANCE_CASES = WALK_CASES | {'retry', 'locker', 'compass', 'ward', 'stamp'}
-SAVE_CASES = MAINTENANCE_CASES | {'train', 'lens', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay', 'counter'}
+SAVE_CASES = MAINTENANCE_CASES | {'train', 'lens', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay', 'counter', 'setting'}
 THREE_SIDES = {'crew', 'kit', 'laundrycrew'}
 RELAY_CASES = {name for name, driver in CASES.items() if driver.endswith(('_relay', '_party'))}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
