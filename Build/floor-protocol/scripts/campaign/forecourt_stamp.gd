@@ -102,3 +102,12 @@ func casting(level: int) -> ArrayMesh:
 		box(Vector3(0,1.299,-.14),Vector3(.552,.029,.265),RUBBER)
 	box(Vector3(0,1.369,-.14),Vector3(.493,.134,.218),BULB)
 	return bake()
+
+func lanterns() -> ArrayMesh:
+	box(Vector3(0,1.246,-.14),Vector3(.566,.052,.28),RUBBER)
+	box(Vector3(0,1.347,-.14),Vector3(.522,.163,.253),BULB)
+	for side in [-1,1]:
+		box(Vector3(side*.816,.53,-.018),Vector3(.011,.074,1.706),RUBBER)
+		for j in 14:
+			box(Vector3(side*.824,.511+.038*(j%2),-.799+.12*j),Vector3(.012,.037,.116),IVORY)
+	return bake()

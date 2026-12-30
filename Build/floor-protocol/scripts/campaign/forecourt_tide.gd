@@ -7,6 +7,7 @@ const Echoes=preload("res://scripts/campaign/forecourt_chorus.gd")
 const Shroud=preload("res://shaders/forecourt_smoke.gdshader")
 const Banks=preload("res://shaders/forecourt_banks.gdshader")
 const Sign=preload("res://scripts/campaign/forecourt_garage.gd")
+const Stock=preload("res://scripts/campaign/street_coachwork.gd")
 const Fleet=preload("res://scripts/campaign/ceiling_motorcade.gd")
 const Tarmac=preload("res://assets/library/services/Gas_station/AsphaltDamaged.jpg")
 const Slick=preload("res://shaders/oil_highway.gdshader")
@@ -52,11 +53,18 @@ func tick(w,_dt: float):
 			remember(w,"highway","加油站 · 三号位","雨水倒着爬回公路。第一辆黄出租喊了声「来个人」。水纹每过一圈，就多一圈车。最近的三块车牌，都是 101。")
 			return
 
-func caravan(fleet,body,tyre,glass,slot: int):
+func caravan(line: Stock,fleet,body,tyre,glass,slot: int):
 	var roof=branch(highway,LANES[slot])
 	var hull=branch(roof,Vector3.ZERO)
 	hull.rotation.z=PI
-	var wheels=fleet.assemble(hull,body,tyre,glass,slot)
+	var above=line.mount(hull,Fleet.FINISH[slot],1,false,true)
+	var wheels=[]
+	if above:
+		for key in Stock.WHEELS: wheels.append(above.get_node(key))
+		var cuffs=Fleet.new()
+		cuffs.conduits()
+		Fleet.part(hull,cuffs.bake(),"WindowSeals")
+	else: wheels=fleet.assemble(hull,body,tyre,glass,slot)
 	var kit=Fit.new()
 	var meter=Sign.new()
 	meter.taximeter()
@@ -66,16 +74,14 @@ func caravan(fleet,body,tyre,glass,slot: int):
 	var waterline=branch(under,LANES[slot])
 	var below=branch(waterline,Vector3.ZERO)
 	below.rotation.z=PI
-	var wet_wheels=fleet.assemble(below,body,tyre,glass,slot)
+	var reflection=line.mount(below,Fleet.FINISH[slot],1,false,true)
+	var wet_wheels=[]
+	if reflection:
+		for key in Stock.WHEELS: wet_wheels.append(reflection.get_node(key))
+	else: wet_wheels=fleet.assemble(below,body,tyre,glass,slot)
 	Fleet.part(below,badge.mesh,"Cab03")
-	for end in [-1,1]:
-		var taxi=kit.print_on(hull,Vector3(0,1.345,-.14+.138*end),"出  租",.112,Color("40281c"))
-		taxi.rotation.y=PI if end<0 else 0.
-		taxi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var label=kit.print_on(hull,Vector3(0,.286,2.163*end),"槐 · 101",.101,Color("fff1c8"))
-		label.rotation=Vector3(0.,PI if end<0 else 0.,PI)
-		label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		label.visibility_range_end=19.
+	Stock.meter(hull,above!=null,true)
+	Stock.meter(below,above!=null,true)
 	var glow=kit.light(hull,Vector3(0,.83,2.34),Color("ffc08b"),1.6,4.9)
 	glow.shadow_enabled=false
 	glow.light_cull_mask=1
@@ -90,11 +96,12 @@ func caravan(fleet,body,tyre,glass,slot: int):
 		hand.flesh.set_shader_parameter("ambient",.22)
 		hand.flesh.set_shader_parameter("cuff",-.107)
 		grips.append(hand)
-	traffic.append({"roof":roof,"tires":wheels,"front":glow,"grips":grips,"reflection":waterline,"wet_wheels":wet_wheels})
+	traffic.append({"roof":roof,"tires":wheels,"front":glow,"grips":grips,"reflection":waterline,"wet_wheels":wet_wheels,"above":above,"below":reflection})
 
 func mount(w):
 	position=w.fuel.passage.centre-w.c.ORIGIN
 	highway=branch(self,Vector3.ZERO)
+	highway.set_meta(&"optical_only",true)
 	under=branch(highway,Vector3.ZERO)
 	under.scale.y=-1.
 	var noise=FastNoiseLite.new()
@@ -185,14 +192,15 @@ func mount(w):
 	highway.add_child(drizzle)
 	drizzle.forecourt()
 	var fleet=Fleet.new()
-	var body=fleet.coachwork()
-	var tyre=Fleet.wheel()
-	var glass=Fleet.lenses()
-	lens=glass.surface_get_material(0)
-	for i in LANES.size(): caravan(fleet,body,tyre,glass,i)
+	var line=Stock.new()
+	var body=fleet.coachwork() if not line.scene else null
+	var tyre=Fleet.wheel() if not line.scene else null
+	var glass=Fleet.lenses() if not line.scene else null
+	if glass: lens=glass.surface_get_material(0)
+	for i in LANES.size(): caravan(line,fleet,body,tyre,glass,i)
 	procession=Procession.new()
 	highway.add_child(procession)
-	procession.prepare()
+	procession.prepare(traffic[0].above)
 	chorus=Echoes.new()
 	add_child(chorus)
 	chorus.prepare(w.c)
@@ -300,7 +308,7 @@ func sample(w,_state: Dictionary,_dt: float):
 	if t>=0.: pulse=1.-smoothstep(.16,.66,t)
 	var hush=smoothstep(9.1,9.32,t)
 	var roll=now*1.41+maxf(0.,t)*maxf(0.,t)*.089
-	lens.albedo_color=Color("ffb875").lerp(Color("fffeda"),.33+pulse*.56).lerp(Color("241914"),hush)
+	if lens: lens.albedo_color=Color("ffb875").lerp(Color("fffeda"),.33+pulse*.56).lerp(Color("241914"),hush)
 	mirror.set_shader_parameter("flood",Vector3(roll,pressure,1.21))
 	mirror.set_shader_parameter("crest",crest)
 	mirror.set_shader_parameter("surge",pressure)
@@ -331,8 +339,14 @@ func sample(w,_state: Dictionary,_dt: float):
 		var source=Vector4(at.x,at.z,dir.x,dir.z)
 		mirror.set_shader_parameter(LIGHTS[i],source)
 		eclipse.set_shader_parameter(LIGHTS[i],source)
+		if lane.above:
+			var bulbs=Vector2(1.15+pulse*2.13,.48+recoil*1.21)*out*(1.-hush)
+			Stock.lamps(lane.above,bulbs)
+			Stock.lamps(lane.below,bulbs)
 		for j in lane.tires.size():
-			lane.tires[j].rotation.x=roll*5.62*(-1. if j<2 else 1.)
+			# Factory wheels all share +X. The old castings used
+			# outward-facing hubs, mirrored on the driver's side.
+			lane.tires[j].rotation.x=roll*5.62*(-1. if lane.above or j<2 else 1.)
 			lane.wet_wheels[j].rotation.x=lane.tires[j].rotation.x
 		lane.front.light_energy=(1.22+recoil*2.34)*out*(1.-hush)
 		for j in 2:

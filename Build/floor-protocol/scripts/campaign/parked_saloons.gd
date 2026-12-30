@@ -1,6 +1,8 @@
 extends "res://scripts/campaign/residential_mesh.gd"
-## Six abandoned cars share one pressed shell and one close-range trim.
+## Six abandoned cars share the installed saloon and contact shadows.
+## Without the optional game data, share a locally pressed body instead.
 ## Retain each source transform, four static bodies and the real wheel centres.
+const Stock=preload("res://scripts/campaign/street_coachwork.gd")
 const SIDE=Basis(Vector3.BACK,-PI*.5)
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const END=Basis(Vector3.RIGHT,PI*.5)
@@ -20,17 +22,25 @@ const OCCLUSION=6
 # grass; the station plaza is a separate, slightly higher slab too.
 const CONTACT_Y=[-.16,-.16,.155,-.15,-.16,-.16]
 const FLEET=["槐A·37K01","槐B·69411","槐A·08J74","槐A·10762","槐C·63418","槐B·5N282"]
+const CURB=["bwcdiligence","bwckoerier","bwc360","bwckoerier","bwcdiligence","bwc360"]
 const FINISHES=["869ba5","6a4543","dad4bb","435358","4f746c","9b8f76"]
 
 static func install(map: Node3D):
+	var pool={}
+	var needs_local=false
+	for key in CURB:
+		if pool.has(key): continue
+		pool[key]=Stock.new(key)
+		if not pool[key].scene: needs_local=true
 	var body=new()
 	var detail=new()
-	body.shell()
-	body.cabin()
-	body.wheels(detail)
+	if needs_local:
+		body.shell()
+		body.cabin()
+		body.wheels(detail)
+		detail.fittings()
 	detail.contact_patch()
-	detail.fittings()
-	var casting=body.bake()
+	var casting=body.bake() if needs_local else null
 	var brightwork=detail.bake()
 	for i in 6:
 		var slot=map.get_node_or_null("Decoration/FEATURE-"+str(i+1))
@@ -38,24 +48,13 @@ static func install(map: Node3D):
 		var source=slot.get_node("NormalCar1")
 		# Move the original static bodies with their replacement shell.
 		slot.position.y=CONTACT_Y[i]
-		for end in [-1,1]:
-			var plate=Label3D.new()
-			plate.name="FrontPlate" if end>0 else "RearPlate"
-			plate.text=FLEET[i]
-			plate.font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
-			plate.font_size=56; plate.outline_size=0; plate.pixel_size=.00128
-			plate.scale.x=.84
-			plate.modulate=Color("f4f1e2")
-			plate.shaded=true; plate.double_sided=false
-			Street.detail(plate,14.)
-			plate.position=Vector3(0,.286,2.159*end)
-			plate.rotation.y=0. if end>0 else PI
-			plate.layers=source.layers
-			plate.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			slot.add_child(plate)
 		for n in slot.get_children():
 			if n is MeshInstance3D and str(n.name).begins_with("NormalCar1"): n.hide()
-		for part in [casting,brightwork]:
+		var stock=pool[CURB[i]]
+		if stock.scene: stock.mount(slot,Color(FINISHES[i]),source.layers)
+		Stock.registration(slot,FLEET[i],stock.scene!=null,source.layers)
+		for part in [null if stock.scene else casting,brightwork]:
+			if not part: continue
 			var shape=MeshInstance3D.new()
 			shape.name="Saloon" if part==casting else "Hardware"
 			shape.layers=source.layers

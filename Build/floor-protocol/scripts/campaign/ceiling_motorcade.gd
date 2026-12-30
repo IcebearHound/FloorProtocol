@@ -25,6 +25,13 @@ func coachwork() -> ArrayMesh:
 			box(Vector3(s*(.322+.084*j),.582,-2.143),Vector3(.008,.126,.006),Color("712724"),GLAZE)
 		for end in [-1,1]:
 			box(Vector3(.19*s,.286,2.16*end),Vector3(.012,.014,.009),CHROME,METAL)
+	conduits()
+	for j in 5:
+		box(Vector3(0,.472+j*.032,2.139),Vector3(.476,.009,.013),CHROME,METAL)
+	return bake()
+
+func conduits():
+	for s in [-1,1]:
 		# Hose fittings actually pass through the turned window seal.
 		turn(Vector3(s*.714,.869,.387),[Vector2(.095,-.041),Vector2(.099,.016),
 			Vector2(.086,.018),Vector2(.078,.027),Vector2(.064,.027)],Color("918274"),METAL,16,
@@ -37,9 +44,6 @@ func coachwork() -> ArrayMesh:
 				var center=Vector3(s*(.667+.155*sin(t*PI*.92)),.79+.507*t,.375+t*.022)
 				run.append(center+offset.rotated(Vector3.UP,t*5.8))
 			sweep(run,.027,Color("251d1a") if i%2==0 else Color("4b2820"),GLAZE,6)
-	for j in 5:
-		box(Vector3(0,.472+j*.032,2.139),Vector3(.476,.009,.013),CHROME,METAL)
-	return bake()
 
 # One finish on a moving part. The highlights travel with the stamped
 # slots and bolts; the left/right orientation is set on the static pivot.

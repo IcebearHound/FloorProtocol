@@ -16,6 +16,7 @@ func _ready():
 	preload("res://scripts/campaign/five_day_fuel.gd")._stage_counter_display(map)
 	preload("res://scripts/campaign/neighborhood_preparation.gd").restore_fuel_monitor_glass(map)
 	for job in preload("res://scripts/campaign/street_fittings.gd").steps(map): job.call()
+	preload("res://scripts/campaign/parked_saloons.gd").install(map)
 	var environment=WorldEnvironment.new(); add_child(environment); environment.environment=Environment.new(); environment.environment.background_mode=Environment.BG_COLOR; environment.environment.background_color=Color("7990a0"); environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; environment.environment.ambient_light_color=Color("cfdae0"); environment.environment.ambient_light_energy=.75
 	var sun=DirectionalLight3D.new(); add_child(sun); sun.rotation_degrees=Vector3(-48,-24,0); sun.light_energy=.85
 	player=preload("res://scripts/world/v8_preview_player.gd").new(); add_child(player); player.position=Vector3(-9,.12,35)

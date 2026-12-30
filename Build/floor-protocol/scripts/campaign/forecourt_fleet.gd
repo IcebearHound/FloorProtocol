@@ -1,6 +1,10 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## These are parked customers, not ride spawns. The two saloons share a
 ## casting. The taxi really has three wheels; the fourth arch is open.
+const Stock=preload("res://scripts/campaign/street_coachwork.gd")
+const Print=preload("res://scripts/campaign/forecourt_print.gd")
+var line=Stock.new()
+var shell_lights: Node3D
 const Sheet=preload("res://scripts/campaign/forecourt_shift.gd")
 const Street=preload("res://scripts/campaign/street_visibility.gd")
 const Car=preload("res://scripts/campaign/parked_saloons.gd")
@@ -60,14 +64,6 @@ class FloatBody extends "res://scripts/campaign/parked_saloons.gd":
 		for i in 6: box(Vector3(0,1.664+i*.046,.259),Vector3(.798,.021,.014),BLACK,CLOTH)
 		for j in 4: box(Vector3(0,.474+.038*j,2.14),Vector3(.447,.012,.016),CHROME,METAL)
 
-func label(body: Node3D,at: Vector3,word: String,height: float,ink: Color,angle:=0.) -> Label3D:
-	var l=print_on(body,at,word,height,ink)
-	l.rotation.y=angle
-	l.shaded=true
-	l.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Street.detail(l,31. if height>.1 else 13.)
-	return l
-
 func collision(parent: Node3D,at: Vector3,extent: Vector3):
 	var shape=CollisionShape3D.new()
 	shape.shape=BoxShape3D.new()
@@ -86,18 +82,21 @@ func park(parent: Node3D,id: String,at: Vector3,colour: Color,number: String,bod
 		collision(frame,Vector3(0,1.405,-1.),Vector3(1.73,1.39,2.21))
 		collision(frame,Vector3(0,1.132,.817),Vector3(1.43,.812,1.43))
 	else: collision(frame,Vector3(0,.974,-.197),Vector3(1.411,.473,2.06))
-	var shell=MeshInstance3D.new(); frame.add_child(shell); shell.mesh=body
-	var coat=body.surface_get_material(0).duplicate()
-	coat.set_shader_parameter("finish",colour)
-	shell.set_surface_override_material(0,coat)
-	Street.landmark(shell)
+	var modern=at!=Sheet.MILK and line.scene!=null
+	if modern:
+		var skin=line.mount(frame,colour,1,at==Sheet.CAB)
+		if at==Sheet.CAB: shell_lights=skin
+	else:
+		var shell=MeshInstance3D.new(); frame.add_child(shell); shell.mesh=body
+		var coat=body.surface_get_material(0).duplicate()
+		coat.set_shader_parameter("finish",colour)
+		shell.set_surface_override_material(0,coat)
+		Street.landmark(shell)
 	if trim:
 		var hardware=MeshInstance3D.new(); frame.add_child(hardware); hardware.mesh=trim
 		Street.detail(hardware,29.)
 		hardware.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for end in [-1,1]:
-		var plate_number=label(frame,Vector3(0,.286,2.168*end),number,.072,FLOUR,0. if end>0 else PI)
-		plate_number.scale.x=.84
+	Stock.registration(frame,number,modern)
 	return frame
 
 func fit():
@@ -106,9 +105,10 @@ func fit():
 	customers.name="Afternoon"
 	var shell=Car.new()
 	var trim=Car.new()
-	shell.shell(); shell.cabin(); shell.wheels(trim)
-	trim.contact_patch(); trim.fittings()
-	var shared=shell.bake()
+	if not line.scene:
+		shell.shell(); shell.cabin(); shell.wheels(trim); trim.fittings()
+	trim.contact_patch()
+	var shared=shell.bake() if not line.scene else null
 	var detail=trim.bake()
 	var family=park(customers,"PackedForTheRoad",Sheet.FAMILY,OXBLOOD,"槐C·67N30",shared,detail)
 	var goods=Kit.new(); goods.luggage(); goods.attach(family,"RopedBags")
@@ -119,20 +119,21 @@ func fit():
 	var hubs=Car.new(); van.wheels(hubs); hubs.contact_patch()
 	var milk=park(customers,"MilkRound",Sheet.MILK,MILK_BLUE,"槐B·32M58",van.bake(),hubs.bake())
 	for side in [-1,1]:
-		label(milk,Vector3(.878*side,1.504,-1.),"槐 荫 鲜 奶",.29,Color("22416c"),side*PI*.5)
-		label(milk,Vector3(.879*side,1.056,-1.),"早 晚 两 趟     ·     送 奶 到 家",.096,FLOUR,side*PI*.5)
-	label(milk,Vector3(.441,1.278,-2.161),"冷  藏",.148,Color("294579"),PI)
+		Print.mount(milk,Vector3(.878*side,1.529,-1.),Vector2(1.68,.71),Print.BAYS,Print.MILK,side*PI*.5)
+	Print.mount(milk,Vector3(.441,1.278,-2.161),Vector2(.51,.145),Print.LANE,Print.COLD,PI)
 	var taxi=Car.new(); var bright=Car.new()
-	taxi.shell(); taxi.cabin(); taxi.wheels(bright,true)
-	bright.contact_patch(true); bright.fittings()
-	cab=park(self,"Puncture",Sheet.CAB,SUNFLOWER,Sheet.PLATE,taxi.bake(),bright.bake())
+	if not line.scene:
+		taxi.shell(); taxi.cabin(); taxi.wheels(bright,true); bright.fittings()
+	bright.contact_patch(true)
+	cab=park(self,"Puncture",Sheet.CAB,SUNFLOWER,Sheet.PLATE,taxi.bake() if not line.scene else null,bright.bake())
 	var service=Kit.new()
 	service.taximeter()
-	service.missing_wheel()
+	service.missing_wheel(Stock.HUB if line.scene else Vector3(.692,.265,1.193))
 	service.attach(cab,"ThreeWheels")
+	Stock.meter(cab,line.scene!=null,false)
 	for side in [-1,1]:
-		label(cab,Vector3(0,1.346,-.14+.137*side),"出  租",.112,Color("40281c"),0. if side>0 else PI)
-		label(cab,Vector3(side*.823,.404,.299),"槐荫客运",.082,Color("3a2519"),side*PI*.5)
+		Print.mount(cab,Vector3(side*.823,.404,.299),Vector2(.428,.109),Print.LANE,Print.PASSENGER,side*PI*.5)
+	if line.scene: return
 	var bulb=BoxMesh.new()
 	bulb.size=Vector3(.093,.083,.018)
 	lamps=StandardMaterial3D.new()
@@ -153,4 +154,6 @@ func present(working: bool,occupied: bool,hazard: bool,now: float):
 	if occupied!=has_cab:
 		has_cab=occupied; cab.visible=occupied; cab.collision_layer=1 if occupied else 0
 	if occupied:
-		lamps.emission_energy_multiplier=3.7 if hazard and fmod(now,.89)<.37 else 0.
+		var blink=hazard and fmod(now,.89)<.37
+		if shell_lights: Stock.lamps(shell_lights,Vector2(1.38,3.8) if blink else Vector2.ZERO)
+		else: lamps.emission_energy_multiplier=3.7 if blink else 0.

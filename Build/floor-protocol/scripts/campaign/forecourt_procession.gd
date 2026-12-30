@@ -10,6 +10,7 @@ const HEIGHT=3.69
 const WIDTH=6.4
 const HORIZON=400.
 var skin=ShaderMaterial.new()
+var proxy_skin: ShaderMaterial
 var blocks=[]
 var revealed=0
 
@@ -35,13 +36,26 @@ static func altitude(r: float) -> float:
 
 # The 24 rings have fixed physical radii. Budget the pair of images
 # together: 44 foreground, 288 intermediate, 4464 distant silhouettes.
-func prepare():
+func prepare(saloon: Node3D):
 	skin.shader=Film
-	batch(1,2,2,"NearFleet")
-	batch(3,6,1,"MiddleFleet")
-	batch(7,RINGS,0,"HorizonFleet")
+	if saloon:
+		# Reuse only the one-surface proxy. No doors, body instances or
+		# individual lights in the rings. The roof lantern and checkers
+		# share the proxy's exact transforms, cue times and ripple.
+		var distant=saloon.get_node("Distant")
+		proxy_skin=ShaderMaterial.new()
+		proxy_skin.shader=Film
+		proxy_skin.set_shader_parameter("factory",true)
+		proxy_skin.set_shader_parameter("car_atlas",distant.get_active_material(0).get_shader_parameter("atlas"))
+		proxy_skin.set_shader_parameter("fit",saloon.transform*distant.transform)
+		batch(1,2,distant.mesh,"NearFleet",proxy_skin)
+		batch(1,2,Stamp.new().lanterns(),"CabLamps",skin)
+	else:
+		batch(1,2,Stamp.new().casting(2),"NearFleet",skin)
+	batch(3,6,Stamp.new().casting(1),"MiddleFleet",skin)
+	batch(7,RINGS,Stamp.new().casting(0),"HorizonFleet",skin)
 
-func batch(first: int,last: int,level: int,key: String):
+func batch(first: int,last: int,mesh: Mesh,key: String,coat: ShaderMaterial):
 	var count=0
 	var ends=[]
 	for n in range(first,last+1):
@@ -50,7 +64,7 @@ func batch(first: int,last: int,level: int,key: String):
 	var field=MultiMesh.new()
 	field.transform_format=MultiMesh.TRANSFORM_3D
 	field.use_custom_data=true
-	field.mesh=Stamp.new().casting(level)
+	field.mesh=mesh
 	field.instance_count=count
 	var index=0
 	for n in range(first,last+1):
@@ -73,7 +87,7 @@ func batch(first: int,last: int,level: int,key: String):
 	fleet.name=key
 	fleet.multimesh=field
 	fleet.custom_aabb=AABB(Vector3(-350,-150,-350),Vector3(700,300,700))
-	fleet.material_override=skin
+	fleet.material_override=coat
 	fleet.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	fleet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fleet.set_meta("optical_only",true)
@@ -83,6 +97,9 @@ func batch(first: int,last: int,level: int,key: String):
 func spread(t: float,arrival_weight: float):
 	skin.set_shader_parameter("elapsed",t)
 	skin.set_shader_parameter("presence",arrival_weight)
+	if proxy_skin:
+		proxy_skin.set_shader_parameter("elapsed",t)
+		proxy_skin.set_shader_parameter("presence",arrival_weight)
 	var reach=0
 	while reach<RINGS and t>=DURATION*pow((reach+1.)/RINGS,.78)-.16: reach+=1
 	if reach==revealed: return

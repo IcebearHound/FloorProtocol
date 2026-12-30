@@ -25,7 +25,8 @@ func run():
 	p.set_physics_process(false)
 	game.set_process(false); game.set_physics_process(false); c.set_process(false)
 	c.ui.hide(); game.hud.hide(); p.avatar.hide()
-	var geometry={}; var paints={}
+	var geometry={}; var paints={}; var expected={}
+	var fleet=preload("res://scripts/campaign/parked_saloons.gd")
 	for i in 6:
 		var slot=c.map.get_node("Decoration/FEATURE-"+str(i+1))
 		var shape=slot.get_node_or_null("Saloon")
@@ -33,23 +34,45 @@ func run():
 		print("KERB ",slot.name," ",slot.global_position-c.ORIGIN)
 		check(is_instance_valid(shape) and is_instance_valid(trim),"matched original vehicle "+str(i))
 		if not shape or not trim: continue
-		geometry[shape.mesh]=true; geometry[trim.mesh]=true
-		paints[shape.get_active_material(0).get_shader_parameter("finish")]=true
+		var key=fleet.CURB[i]
+		var installed=not fleet.Stock.Cars.path_for(key).is_empty()
+		expected[key if installed else "casting"]=true
+		geometry[trim.mesh]=true
+		var contacts=[]
+		var bounds: AABB
+		if installed:
+			check(shape.get_meta(&"stock","")==key,"installed civilian model "+key)
+			var shell=shape.get_node("Hull/Shell")
+			geometry[shell.mesh]=true
+			paints[shell.get_instance_shader_parameter("body_coat")]=true
+			var proxy=shape.get_node("Distant")
+			check(proxy.visibility_range_begin>0. and shell.get_node(shell.visibility_parent)==proxy,"per-camera distance switch")
+			bounds=shape.transform*proxy.get_aabb()
+			for wheel in fleet.Stock.WHEELS:
+				var rim=shape.get_node(wheel)
+				var toe=rim.get_aabb().get_center()
+				toe.y=rim.get_aabb().position.y
+				contacts.append(rim.to_global(toe))
+		else:
+			geometry[shape.mesh]=true
+			paints[shape.get_active_material(0).get_shader_parameter("finish")]=true
+			bounds=shape.get_aabb()
+			for z in [1.193,-1.246]:
+				for x in [-.69,.69]: contacts.append(shape.to_global(Vector3(x,bounds.position.y,z)))
 		check(shape.is_visible_in_tree() and not slot.get_node("NormalCar1").visible,"no blue body showing through")
-		var bounds=shape.get_aabb()
 		check(bounds.size.x<1.89 and bounds.size.z<4.34 and bounds.size.y<1.23 and absf(bounds.position.y)<.012,"same footprint and tyre contacts")
 		var colliders=slot.find_children("*","StaticBody3D",true,false)
 		check(colliders.size()==4 and colliders.all(func(n):return n.collision_layer!=0),"original shell and tyre collision live")
-		check(slot.get_node("FrontPlate").text==slot.get_node("RearPlate").text,"front and rear registration match")
+		for end in ["FrontPlate","RearPlate"]:
+			var plate=slot.get_node(end)
+			check(plate.get_meta(&"registration")==fleet.FLEET[i] and plate.get_meta(&"print")==i,"front and rear registration match")
 		var bodies: Array[RID]=[]
 		for child in colliders: bodies.append(child.get_rid())
-		for z in [1.193,-1.246]:
-			for x in [-.69,.69]:
-				var toe=shape.to_global(Vector3(x,bounds.position.y,z))
-				var hit=slot.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(toe+Vector3.UP*.43,toe-Vector3.UP*.65,0xffffffff,bodies))
-				check(not hit.is_empty() and absf(hit.position.y-toe.y)<.002,"actual tyre reaches surveyed ground "+str(i)+"/"+str(x)+"/"+str(z))
+		for toe in contacts:
+			var hit=slot.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(toe+Vector3.UP*.43,toe-Vector3.UP*.65,0xffffffff,bodies))
+			check(not hit.is_empty() and absf(hit.position.y-toe.y)<.002,"actual tyre reaches surveyed ground "+str(i)+"/"+str(toe))
 		await inspect_vehicle(slot,Vector3(-2.32,.86,-2.91),Vector3(0,.46,-.21),"park"+str(i+1))
-	check(geometry.size()==2 and paints.size()==6,"two shared meshes and six finishes")
+	check(geometry.size()==expected.size()+1 and paints.size()==6,"one shell per fitted model, one shared trim and six finishes")
 	var first=c.map.get_node("Decoration/FEATURE-1")
 	var third=c.map.get_node("Decoration/FEATURE-3")
 	await inspect_vehicle(first,Vector3(2.68,1.2,3.93),Vector3(0,.68,.25),"approach")
