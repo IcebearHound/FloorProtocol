@@ -120,6 +120,35 @@ const PACKAGE="res://scenes/neighborhood/huaiyin_v6_package.res"
 # graph has been uploaded. Keep one reader and pin each dependency until
 # the shell has reused it. ScriptBatch checks cancellation between files.
 class StreetRead extends ScriptBatch:
+	const CollisionStream=preload("res://scripts/campaign/street_collision_stream.gd")
+	var source_shell=""
+	var stream: CollisionStream
+	var trace_collision="--profile-loading" in OS.get_cmdline_user_args()
+	var physics_tick=Engine.get_physics_frames()
+	var submitted_tick=-1
+
+	# Only the main thread grants a new slot. Polling several times in
+	# one physics tick or missing a few frames never banks extra work.
+	func set_paused(value: bool):
+		if not value:
+			lock.lock()
+			physics_tick=Engine.get_physics_frames()
+			lock.unlock()
+		super.set_paused(value)
+
+	func load_uncached(path: String) -> Resource:
+		if not source_shell.is_empty() and path!=source_shell:
+			if not stream:
+				stream=CollisionStream.new()
+				stream.prepare(source_shell,trace_collision)
+			lock.lock()
+			var tick=submitted_tick if paused or cancelled else physics_tick
+			lock.unlock()
+			if submitted_tick!=tick:
+				submitted_tick=tick
+				stream.advance()
+		return super.load_uncached(path)
+
 	func read(paths: Array,profile: bool) -> Dictionary:
 		var shell=paths[0]
 		var files=[]
@@ -131,6 +160,9 @@ class StreetRead extends ScriptBatch:
 				files.append(path)
 		files.append(shell)
 		var result=super.read(files,profile)
+		if stream:
+			stream.finish(result.has(shell))
+			stream=null
 		# The loaded shell owns its textures. Keep partial results for the
 		# main thread to retire on cancellation, just like a cancelled read.
 		if result.has(shell): return {shell:result[shell]}
@@ -1599,6 +1631,7 @@ func request_resources(paths: Array,start: int) -> Error:
 				continue
 			if preloading and (asset==PACKAGE or asset==startup_package_path):
 				var reader=StreetRead.new()
+				if asset==PACKAGE and not Cache.recording: reader.source_shell=asset
 				if reader.start([asset])==OK:
 					pending_requests[asset]=reader
 					continue
@@ -2112,7 +2145,11 @@ func _collect_reads():
 		var reader=pending_requests.get(asset)
 		if reader is ScriptBatch:
 			reader.set_paused(false)
-			while not reader.collect(resources): await get_tree().process_frame
+			while not reader.collect(resources):
+				# A retired street still completes for re-entry. Pace its
+				# remaining shapes even without the original polling loop.
+				if reader is StreetRead: reader.set_paused(false)
+				await get_tree().process_frame
 			pending_requests.erase(asset)
 			continue
 		while ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:

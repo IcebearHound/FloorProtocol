@@ -47,6 +47,9 @@ func progress() -> float:
 	lock.unlock()
 	return fraction
 
+func load_uncached(path: String) -> Resource:
+	return ResourceLoader.load(path)
+
 func read(paths: Array,profile: bool) -> Dictionary:
 	var loaded={}
 	lock.lock()
@@ -68,7 +71,7 @@ func read(paths: Array,profile: bool) -> Dictionary:
 		# A local source edit can retire a hint between preparation and
 		# launch. Only the script that uses the asset requires it to exist.
 		if read_ahead and not resource and not ResourceLoader.exists(path): continue
-		if not resource: resource=ResourceLoader.load(path)
+		if not resource: resource=load_uncached(path)
 		if not resource:
 			fault=path
 			break
