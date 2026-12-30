@@ -178,9 +178,13 @@ func cabin():
 static func assemble(stage,kit,mist: ShaderMaterial) -> Array:
 	var bus=stage.bus
 	var shell=new()
+	await stage.split()
 	shell.body()
+	await stage.split()
 	shell.fascia()
+	await stage.split()
 	shell.cabin()
+	await stage.split()
 	shell.mount(bus,"LastBus",1,54.)
 	Stop.print_at(kit,bus,Vector3(0,2.927,5.17),"07　槐荫里 → 槐荫里",.165,Color("ffd471"))
 	Stop.print_at(kit,bus,Vector3(0,.627,5.255),"槐 A·0707",.09,SEAL)
@@ -191,6 +195,7 @@ static func assemble(stage,kit,mist: ShaderMaterial) -> Array:
 	Stop.panel(bus,"Front",Vector3(0,2.171,5.023),Vector2(2.143,1.181),glass)
 	var riders=[]
 	for i in SEATS:
+		if i%2==0: await stage.split()
 		var z=seat_z(i)
 		Stop.panel(bus,"Rain",Vector3(HALF-.06,2.161,z),Vector2(1.12,1.129),glass,PI*.5)
 		var rider=Guest.new()

@@ -41,6 +41,9 @@ var light=0.
 var departure=0.
 var loading
 var covered_street: Viewport
+signal next_piece
+var preparing=false
+var fitted_frame=-1
 
 func rest_street(opaque: bool):
 	# Only the traveller's main 3D pass is behind the full-screen image.
@@ -73,9 +76,35 @@ func display(shown: bool):
 func _exit_tree():
 	restore_street()
 
+func prepare_street(fov: float):
+	hide()
+	preparing=true
+	fitted_frame=Engine.get_process_frames()
+	install(Path.ROAD,fov)
+
+# Wait on this stage, not the tree: retiring the stage also cancels the
+# unfinished build. Direct entry and late network corrections stay synchronous.
+func split():
+	if preparing: await next_piece
+
+func fit_more(finish: bool=false):
+	if not preparing: return
+	if not finish and fitted_frame==Engine.get_process_frames(): return
+	fitted_frame=Engine.get_process_frames()
+	if finish: preparing=false
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("lost_fit")
+	next_piece.emit()
+	trace.mark("finish" if finish else "piece")
+
+func finish_street(fov: float):
+	fit_more(true)
+	eye.fov=clampf(fov,56.,89.)
+	Avenue.match_quality(self)
+
 func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("lost/"+Path.FACTS[kind])
 	open("LostPassage",36)
+	if preparing: room.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	# A brief drop in exposure between the two images, not a black cut.
 	blink=ColorRect.new()
 	blink.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -99,9 +128,14 @@ func install(kind: int,fov: float,shoes_mesh: Mesh=null):
 	trace.mark("viewport")
 	var kit=Fit.new()
 	if kind==Path.ROAD:
+		var sliced=preparing
+		if sliced: set_root.add_child(kit)
 		avenue=Avenue.new()
-		avenue.install(self,kit)
-		trace.mark("street_and_cast")
+		await avenue.install(self,kit)
+		preparing=false
+		# Each slice has its own CPU clock. Do not count the time between frames.
+		if sliced: trace.last=Time.get_ticks_usec()
+		else: trace.mark("street_and_cast")
 	else: install_vertical(kit,kind,shoes_mesh,trace)
 	kit.free()
 	key_light=lamp(Vector3.ZERO,PALE,0.,[3.9,6.,2.6][kind])

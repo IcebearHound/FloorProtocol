@@ -15,8 +15,14 @@ var returning={}
 var footprints: Dictionary[int,Vector3]={}
 var probe=0.
 var shoes: MeshInstance3D
+var waiting: Steps.Passage
+
+func discard_street():
+	if is_instance_valid(waiting): waiting.queue_free()
+	waiting=null
 
 func clear():
+	discard_street()
 	for path in paths.values(): path.clear()
 	paths.clear()
 	mine=null
@@ -371,9 +377,33 @@ func fourth_tread(w):
 	var heading=PI*.5 if view.evidence.has("five_borrowed_floor") else -PI*.5
 	if not is_equal_approx(shoes.rotation.y,heading): shoes.rotation.y=heading
 
+# Build only the local, silent scenery during the walk from the ward.
+# This never advances the host's distance sample or creates a traveller.
+func prepare_street(c):
+	var p=c.game.local_player
+	var f=c.public.five_day
+	if f.event!="D3-03" or f.done.has("gather") or c.public.evidence.has("five_"+Path.FACTS[Path.ROAD]) or skipped.has(Path.ROAD):
+		discard_street()
+		return
+	if is_instance_valid(waiting) and waiting.get_parent()!=p: discard_street()
+	if is_instance_valid(waiting):
+		waiting.fit_more()
+	elif is_instance_valid(p.camera):
+		waiting=Steps.Passage.new()
+		waiting.loading=c.game.campaign_loading
+		p.add_child(waiting)
+		waiting.prepare_street(p.camera.fov)
+
 func present(w,dt: float):
 	fourth_tread(w)
 	if mine:
+		if is_instance_valid(waiting):
+			if mine.row.kind==Path.ROAD and waiting.get_parent()==mine.traveller and not is_instance_valid(mine.stage):
+				mine.stage=waiting
+				waiting=null
+				mine.stage.finish_street(mine.traveller.camera.fov)
+			else: discard_street()
 		mine.present(w.c,dt,shoes)
 		return
+	if waiting or w.c.public.five_day.event=="D3-03": prepare_street(w.c)
 	for path in paths.values(): path.present(w.c,dt,shoes)

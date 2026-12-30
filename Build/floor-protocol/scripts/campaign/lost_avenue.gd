@@ -40,6 +40,11 @@ static func air(stage):
 	sky.ground_horizon_color=sky.sky_horizon_color
 	sky.ground_bottom_color=Color("0d1114")
 	env.sky.sky_material=sky
+	match_quality(stage)
+	stage.lens.shader=LENS
+
+static func match_quality(stage):
+	var env=stage.eye.environment
 	var main=stage.get_tree().root
 	stage.room.msaa_3d=main.msaa_3d
 	stage.room.anisotropic_filtering_level=main.anisotropic_filtering_level
@@ -57,7 +62,6 @@ static func air(stage):
 		env.glow_strength=.86
 		env.glow_bloom=.052
 		env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
-	stage.lens.shader=LENS
 
 static func haze(tint: Color,amount: float) -> ShaderMaterial:
 	var mat=ShaderMaterial.new()
@@ -81,7 +85,7 @@ func install(stage,kit):
 	stage.bus=Node3D.new()
 	stage.room.add_child(stage.bus)
 	stage.bus.hide()
-	riders=Coach.assemble(stage,kit,haze(Color("ffdf9b"),.83))
+	riders=await Coach.assemble(stage,kit,haze(Color("ffdf9b"),.83))
 	var surface=ShaderMaterial.new()
 	surface.shader=preload("res://shaders/lost_road.gdshader")
 	surface.set_shader_parameter("stone",preload("res://huaiyin_v6/assets/downtown/T_Concrete_Asphalt_BaseColor.png"))
@@ -93,8 +97,10 @@ func install(stage,kit):
 	surface.set_shader_parameter("signal_at",Stop.SIGNAL_AT)
 	var blueprints=[]
 	for hand in [1,-1]:
+		await stage.split()
 		var bend=Corner.new()
 		bend.bend(hand)
+		await stage.split()
 		var crossing=Corner.curve(hand,Corner.STRAIGHT+6.)*Vector3(0.,4.13,0.)
 		var road=surface.duplicate()
 		road.set_shader_parameter("crossing",crossing)
@@ -103,11 +109,14 @@ func install(stage,kit):
 		skins.append(road)
 		blueprints.append({"pavement":Corner.paving(hand,road),"arc":bend.bake(),"tiled":Corner.tenement(1,hand),"brick":Corner.tenement(-1,hand),"centre":crossing})
 	var base=Corner.new()
-	base.straight()
+	await base.straight(stage)
+	await stage.split()
 	var street=base.bake()
+	await stage.split()
 	var shade=Stop.new()
 	shade.canopy()
 	var shelter=shade.bake()
+	await stage.split()
 	var canopy=Stop.new()
 	canopy.umbrella()
 	var silk=canopy.bake()
@@ -143,6 +152,7 @@ func install(stage,kit):
 	# An even ring keeps every casting on the correct side of the road
 	# when recycled. The fourth section is always beyond the return wall.
 	for index in range(-2,2):
+		await stage.split()
 		var plan=blueprints[posmod(index,2)]
 		var cell=Node3D.new()
 		cell.transform=Corner.start(index)

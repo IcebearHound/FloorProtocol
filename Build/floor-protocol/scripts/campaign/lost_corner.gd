@@ -318,9 +318,14 @@ func gutter():
 		tri(start,start+1,start+2)
 		tri(start,start+2,start+3)
 
-func straight():
+func straight(stage):
+	await stage.split()
 	flagstones()
+	await stage.split()
 	gutter()
+	await stage.split()
 	pole()
+	await stage.split()
 	tree()
+	await stage.split()
 	shop()

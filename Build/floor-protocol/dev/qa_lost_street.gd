@@ -32,6 +32,9 @@ func place():
 	await take("entry")
 
 func enter(kind: int,reverse: bool=false) -> bool:
+	var street=lost.waiting if visual and kind==Path.ROAD else null
+	if visual and kind==Path.ROAD:
+		check(is_instance_valid(street) and not street.visible and not root.disable_3d and not p.lost,"no private view before entry")
 	var direction="back" if episode=="Dawn" else "forward"
 	if kind==Path.LADDER:
 		key(KEY_E)
@@ -67,6 +70,8 @@ func enter(kind: int,reverse: bool=false) -> bool:
 	check(p.restrained() and path.traveller==p and is_instance_valid(path.stage)==visual and path.witness==null,"private set for traveller")
 	if visual and is_instance_valid(path.stage):
 		check(path.stage.covered_street==root and root.disable_3d and not path.stage.room.disable_3d,"only the hidden street rests during the loop")
+	if visual and kind==Path.ROAD:
+		check(is_instance_valid(street) and path.stage==street and lost.waiting==null and not street.preparing,"the real walk uses the finished street")
 	if visual and kind==Path.STAIR:
 		check(is_instance_valid(lost.shoes) and is_instance_valid(path.stage) and path.stage.cells[0].pair.mesh==lost.shoes.mesh,"same red slippers on both sides of the cut")
 	check(not c.model.data.has("inbreath") and not c.model.data.five_day.world.has("lost"),"no local loop coordinates in save")

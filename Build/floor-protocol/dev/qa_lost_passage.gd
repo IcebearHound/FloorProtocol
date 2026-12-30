@@ -12,6 +12,7 @@ class Hold extends RefCounted:
 
 class Neighbour extends CharacterBody3D:
 	var local=false
+	var camera: Camera3D
 	var lost=false
 	var traversing=false
 	var collider=CollisionShape3D.new()
@@ -497,6 +498,38 @@ func render(kind: int,shots: Array,folder: String):
 	else: stage.queue_free()
 	await process_frame
 
+func backstreet():
+	var original=root.get_camera_3d()
+	var hidden=root.disable_3d
+	var party=Party.new()
+	var lead=Neighbour.new()
+	lead.camera=Camera3D.new()
+	lead.add_child(lead.camera)
+	root.add_child(lead)
+	var chapter={"game":{"local_player":lead,"campaign_loading":null},"public":{"five_day":{"event":"D3-03","done":{}},"evidence":{}}}
+	var original_view=root.get_camera_3d()
+	party.prepare_street(chapter)
+	var spare=party.waiting
+	check(spare.preparing and not spare.visible and not spare.window.is_visible_in_tree() and spare.room.render_target_update_mode==SubViewport.UPDATE_DISABLED,"staging never shows a partial street")
+	for i in 4:
+		await process_frame
+		party.prepare_street(chapter)
+	check(spare.preparing and party.paths.is_empty() and party.samples.is_empty() and not party.mine,"preparation cannot trigger the detour")
+	check(root.get_camera_3d()==original_view and root.disable_3d==hidden,"preparation left the main viewport alone")
+	chapter.public.five_day.done.gather=true
+	party.prepare_street(chapter)
+	await process_frame
+	check(not is_instance_valid(spare) and party.waiting==null,"changing routes retires unfinished scenery")
+	chapter.public.five_day.done.clear()
+	party.prepare_street(chapter)
+	spare=party.waiting
+	spare.finish_street(79.)
+	check(not spare.preparing and spare.eye.fov==79. and spare.cells.size()==4 and spare.avenue.riders.size()==8 and is_instance_valid(spare.caption),"late entry finishes the very same frame at current FOV")
+	party.reset()
+	lead.queue_free()
+	await process_frame
+	check(not is_instance_valid(spare) and root.get_camera_3d()==original and root.disable_3d==hidden,"reset leaves no borrowed view")
+
 func run():
 	geometry()
 	rescue()
@@ -505,6 +538,7 @@ func run():
 	var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if DisplayServer.get_name()!="headless" and not folder.is_empty():
 		witness_motion()
+		await backstreet()
 		await render(Path.STAIR,[
 			["first",1.,0.,.31,0.,0.,-1.],["stairs",7.61,0.,.31,0.,0.,-1.],
 			["late",13.1,0.,.31,0.,0.,-1.],["back",12.1,PI,-.4,0.,.62,-1.]],folder)
