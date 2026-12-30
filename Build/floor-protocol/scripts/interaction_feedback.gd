@@ -276,7 +276,9 @@ static func facility(g,key: String) -> Dictionary:
 	var data=hold(key,str(g.world.targets[key].title).split(" · 按住")[0].split(" · 长按")[0],duration,progress,p.task_hold and p.task_target==key,"facility")
 	if key.begins_with("person_p"): data.title="验活体签章"
 	elif key.begins_with("supply_"):
-		data.title="拔出保险丝" if g.storage.sealed_fuse(key) else "打开 B-07" if key=="supply_campaign" else "翻找物资"
+		var fuse=g.storage.sealed_fuse(key)
+		data.subject="保险丝" if fuse else "B-07" if key=="supply_campaign" else "物资"
+		data.title=("拔出" if fuse else "打开 " if key=="supply_campaign" else "翻找")+data.subject
 	elif key.begins_with("relay_"): data.title="重启"+g.world.wing.RELAY_NAMES[key]
 	elif g.facilities.JOBS.has(key): data.title=g.facilities.JOBS[key].title.get_slice(" · ",1)
 	else: data.title={"campaign_manifest":"抽出夹页","campaign_service":"呼叫接应","campaign_neighbor":"接通邻居","archive":"取出档案" if s.has("double_entry") else "封存档案","exit":"核验电梯","valve":"排除过热"}.get(key,data.title)

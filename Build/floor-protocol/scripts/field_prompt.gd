@@ -3,6 +3,7 @@ extends Control
 const Ink=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const Ribbon=preload("res://scripts/field_ribbon.gd")
+const Caption=Ribbon.Caption
 const LIT=Color("#ffc388")
 var text=""
 var binding=""
@@ -66,12 +67,12 @@ static func pad_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit: 
 		Pad.draw(surface,Rect2(left+Vector2(box.size.x-33.,0),Vector2(33,box.size.y)),key.rsplit(" ",true,1)[1],tint,lit)
 	return true
 
-static func paint(surface: CanvasItem,at: Vector2,key: String,verb: String,lit=true,enabled=true):
+static func paint(surface: CanvasItem,at: Vector2,key: String,verb,lit=true,enabled=true):
 	Pad.watch(surface.queue_redraw)
 	var tint=LIT if lit else Ink.INK
 	var box=Rect2(at+Vector2(9,7),Vector2(key_width(key),32))
-	surface.draw_rect(Rect2(at,Vector2(width(key,verb),46)),Color("#090c0fda"))
-	surface.draw_string(Ink.BODY,box.end+Vector2(11,-9),verb,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK if enabled else Ink.MUTED)
+	surface.draw_rect(Rect2(at,Vector2(width(key,str(verb)),46)),Color("#090c0fda"))
+	Ribbon.draw_label(surface,box.end+Vector2(11,-9),verb if enabled else str(verb),19,Ink.INK if enabled else Ink.MUTED)
 	paint_key(surface,box,key,tint,lit,enabled)
 
 static func paint_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit: bool,enabled=true):
@@ -89,5 +90,5 @@ static func paint_key(surface: CanvasItem,box: Rect2,key: String,tint: Color,lit
 	else:
 		surface.draw_string(Ink.BODY,box.position+Vector2(0,22),key,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,17,fg)
 
-static func aim(surface: CanvasItem,key: String,verb: String,y=Ribbon.TOP):
+static func aim(surface: CanvasItem,key: String,verb,y=Ribbon.TOP):
 	Ribbon.paint(surface,[[key,verb]],y)

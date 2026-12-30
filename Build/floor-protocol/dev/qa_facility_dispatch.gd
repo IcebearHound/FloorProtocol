@@ -103,7 +103,9 @@ func drill():
 	if not check(p.has_meta("physical_container") and not p.inventory.bag_open and stock.battery==3,"Shift+E selects but does not remotely take the battery stack"): return
 	var readout=preload("res://scripts/facility_readout.gd")
 	var actions=readout.supply_actions(game,chest.KEY)
-	if not check(actions.size()>=2 and actions.front()==["E","取出备用电池 ×3"] and actions.back()==["V","查看箱内"],"show the real quantity and how to reopen the box"): return
+	if not check(actions.size()>=2 and actions.front()[0]=="E" and str(actions.front()[1])=="取出备用电池 ×3" and actions.back()==["V","查看箱内"],"show the real quantity and how to reopen the box"): return
+	var label=actions.front()[1]
+	if not check(label.verb=="取出" and label.item=="备用电池" and label.quantity==" ×3","the action, cell name and count are separate text runs"): return
 	if not check(actions.size()==(2 if game.storage.held_item(p,chest.KEY).is_empty() else 3),"only advertise Q for a depositable item in hand"): return
 	await floor_test.shot("reach")
 	await tap(KEY_E); await floor_test.wait(.65)
@@ -224,7 +226,7 @@ func deposit(chest,stock: Dictionary) -> bool:
 	if not check(p.held_arms.visible and p.arm_motion.grip_error<.01,"a drawn cell rests on the real sleeve"): return false
 	if not check(p.inventory.equipped=="battery" and stock.battery==0,"draw one cell by hand"): return false
 	var actions=preload("res://scripts/facility_readout.gd").supply_actions(game,chest.KEY)
-	if not check(actions==[["Q","放入备用电池"],["V","查看箱内"]],"no duplicate E or disabled command for a single cell in hand"): return false
+	if not check(actions.size()==2 and actions[0][0]=="Q" and str(actions[0][1])=="放入备用电池" and actions[1]==["V","查看箱内"],"no duplicate E or disabled command for a single cell in hand"): return false
 	await tap(KEY_Q); await floor_test.wait(.68)
 	if not check(stock.battery==1 and p.inventory.amount("battery",p)==2 and chest.battery_rack.cells[0].visible and not chest.battery_rack.cells[1].visible,"deposit leaves one cell in the well"): return false
 	await tap(KEY_E); await floor_test.wait(.28)

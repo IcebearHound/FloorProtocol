@@ -83,9 +83,10 @@ func commands(stack: bool) -> Array:
 		if not amount: continue
 		var key="E" if which==0 else "Q"
 		if Caps.active: key="LMB"
-		var title=("取出" if which==0 else "放入")+(" ×%d"%amount if stack and amount>1 else "")
+		var caption=Prompt.Caption.new("取出" if which==0 else "放入",""," ×%d"%amount if stack and amount>1 else "")
+		var title=str(caption)
 		var span=Prompt.width(key,title)
-		rows.append({"key":key,"title":title,"which":which,"rect":Rect2(876.+which*218.,688.,span,46)})
+		rows.append({"key":key,"title":title,"caption":caption,"which":which,"rect":Rect2(876.+which*218.,688.,span,46)})
 	return rows
 
 func can_drop() -> bool:
@@ -266,7 +267,7 @@ func draw():
 	h.line(Vector2(876,674),Vector2(1350,674),Color("789281"))
 	var buttons=commands(stack)
 	for cmd in buttons:
-		Prompt.paint(c,cmd.rect.position,cmd.key,cmd.title,cmd.rect.has_point(at) or side==cmd.which)
+		Prompt.paint(c,cmd.rect.position,cmd.key,cmd.caption,cmd.rect.has_point(at) or side==cmd.which)
 	if buttons.is_empty():
 		if key in Storage.ITEMS:
 			var state="已满" if items.get(key,0)>0 or count>0 else "没有这件物资"

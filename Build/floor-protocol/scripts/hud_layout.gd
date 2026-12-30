@@ -100,9 +100,9 @@ static func draw(h):
 	if aiming:
 		h.canvas.draw_circle(Vector2(720,450),1.4,Color(0.876,0.855,0.87,.65))
 		if g.pointer.gameplay() and not h.backpack.visible:
-			var pickup=g.ground.hint(p)
+			var pickup=g.ground.pickup_name(p)
 			var to=Physical.facility_give_target(p,p.inventory.equipped) if pickup.is_empty() else 0
-			if not pickup.is_empty(): Prompt.aim(h.canvas,"E",pickup.trim_prefix("[ E ] "))
+			if not pickup.is_empty(): Prompt.aim(h.canvas,"E",Prompt.Caption.new("捡起",pickup))
 			elif to>0: handoff(h,p,g.players[to])
 			elif target!="":
 				if g.field_devices.handles(target): Readout.draw(h,target)
@@ -155,17 +155,20 @@ static func draw(h):
 		var hint=controls_hint(g,s)
 		if not hint.text.is_empty(): h.text(hint.position,hint.text,14,FADED)
 
-static func handoff_verb(p,recipient) -> String:
+static func handoff_caption(p,recipient):
 	var item=p.inventory.equipped
 	var title=p.inventory.NAMES[item]
 	if item=="tapes":
 		# Passing uses the first original, not the LCD playback cursor.
 		title+=" %02d"%(int(str(p.inventory.tape_ids.front()).trim_prefix("tape_"))+1)
 	var who=recipient.name_tag.strip_edges().replace("\n"," ").replace("\r"," ")
-	return "把%s递给%s"%[title,"同事" if who.is_empty() else who]
+	return Prompt.Caption.new("把",title,"","递给"+("同事" if who.is_empty() else who))
+
+static func handoff_verb(p,recipient) -> String:
+	return str(handoff_caption(p,recipient))
 
 static func handoff(h,p,recipient):
-	var verb=handoff_verb(p,recipient)
+	var verb=handoff_caption(p,recipient)
 	var icon=Icons.field_texture(p.inventory.equipped)
 	Prompt.Ribbon.paint(h.canvas,[["E",verb]],Prompt.Ribbon.TOP,icon)
 

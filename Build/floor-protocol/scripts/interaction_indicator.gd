@@ -100,8 +100,10 @@ func supply_action(data: Dictionary) -> Array:
 	match data.status:
 		"blocked": return ["",data.get("status_text","暂时无法操作")]
 		"failed": return ["","操作失败",RED]
-		"complete": return ["","已"+data.title,GREEN]
-	return [data.key,"按住"+data.title]
+	var item=str(data.get("subject",""))
+	var verb=str(data.title).trim_suffix(item)
+	if data.status=="complete": return ["",Ribbon.Caption.new("已"+verb,item),GREEN]
+	return [data.key,Ribbon.Caption.new("按住"+verb,item)]
 
 func draw_supply():
 	if card_layout!="supply" or current.is_empty(): return
@@ -203,7 +205,7 @@ func layout_card(data: Dictionary):
 		var span=Ribbon.width(supply_parts)
 		offset_left=-roundf(span*.5); offset_right=offset_left+span
 		offset_top=Ribbon.TOP-450.; offset_bottom=offset_top+Ribbon.HEIGHT
-		accessibility_name=(Pad.label(part[0])+" "+part[1]).strip_edges()
+		accessibility_name=(Pad.label(part[0])+" "+str(part[1])).strip_edges()
 		queue_redraw()
 		return
 	if card_layout=="supply":

@@ -236,11 +236,16 @@ func target(p) -> String:
 func title(item: String) -> String:
 	return Catalog.title(item) if story() else game.local_player.inventory.NAMES.get(item,item)
 
-func hint(p) -> String:
+func pickup_name(p) -> String:
 	var id=target(p)
-	if id.is_empty(): return game.campaign.aircraft.hint(p) if story() else ""
+	if id.is_empty(): return ""
 	var row=ledger(game.authority).ground[id]
-	return "[ E ] 捡起"+title(row.item)+(" "+tape_number(row) if row.item=="tapes" else "")
+	return title(row.item)+(" "+tape_number(row) if row.item=="tapes" else "")
+
+func hint(p) -> String:
+	var item=pickup_name(p)
+	if item.is_empty(): return game.campaign.aircraft.hint(p) if story() else ""
+	return "[ E ] 捡起"+item
 
 func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false

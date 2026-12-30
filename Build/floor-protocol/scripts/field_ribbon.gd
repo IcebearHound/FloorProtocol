@@ -12,9 +12,36 @@ const DIVIDER=21.
 const LIGHT=Color("ffca91")
 const PAPER=Color("fff8ee")
 const SECOND=Color("dededb")
+const ITEM=Color("83e4d1")
+const COUNT=Color("ffcf78")
 static var plate: StyleBoxFlat
 static var hot: StyleBoxFlat
 static var cold: StyleBoxFlat
+
+# Keep names and counts separate at the source. A tape ID, B-07 or a
+# teammate's display name must never be mistaken for a stack size.
+class Caption:
+	var verb: String
+	var item: String
+	var quantity: String
+	var tail: String
+
+	func _init(action: String,subject: String,count="",suffix=""):
+		verb=action; item=subject; quantity=count; tail=suffix
+
+	func _to_string() -> String:
+		return verb+item+quantity+tail
+
+static func draw_label(surface: CanvasItem,at: Vector2,label,px: int,tint: Color):
+	if not label is Caption:
+		surface.draw_string(Ink.BODY,at,str(label),HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
+		return
+	var words=[label.verb,label.item,label.quantity,label.tail]
+	var inks=[tint,ITEM,COUNT,tint]
+	for i in words.size():
+		if words[i].is_empty(): continue
+		surface.draw_string(Ink.BODY,at,words[i],HORIZONTAL_ALIGNMENT_LEFT,-1,px,inks[i])
+		at.x+=Ink.BODY.get_string_size(words[i],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 
 static func skin(fill: Color,radius: int,rim=Color.TRANSPARENT) -> StyleBoxFlat:
 	var box=StyleBoxFlat.new()
@@ -51,7 +78,7 @@ static func width(parts: Array) -> float:
 	for part in parts:
 		var action=not part[0].is_empty()
 		if action: span+=cap_width(part[0])+GAP
-		span+=ceilf(Ink.BODY.get_string_size(part[1],HORIZONTAL_ALIGNMENT_LEFT,-1,17 if primary else 16).x)
+		span+=ceilf(Ink.BODY.get_string_size(str(part[1]),HORIZONTAL_ALIGNMENT_LEFT,-1,17 if primary else 16).x)
 		if action: primary=false
 	return span
 
@@ -76,7 +103,7 @@ static func draw_row(surface: CanvasItem,parts: Array,area: Rect2,progress=-1.,i
 			surface.draw_rect(Rect2(at+Vector2(10,10),Vector2(1,14)),Color("fff8ee42"))
 			at.x+=DIVIDER
 		var key: String=parts[i][0]
-		var label: String=parts[i][1]
+		var label=parts[i][1]
 		var px=17 if primary else 16
 		var tint=PAPER if primary else SECOND
 		if key.is_empty():
@@ -86,9 +113,9 @@ static func draw_row(surface: CanvasItem,parts: Array,area: Rect2,progress=-1.,i
 			at.x+=cap_width(key)+GAP
 			primary=false
 		var baseline=roundf((HEIGHT+Ink.BODY.get_ascent(px)-Ink.BODY.get_descent(px))*.5-1.5)
-		surface.draw_string(Ink.BODY,at+Vector2(0,baseline),label,HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
+		draw_label(surface,at+Vector2(0,baseline),label,px,tint)
 		if i+1<parts.size() or icon:
-			at.x+=ceilf(Ink.BODY.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
+			at.x+=ceilf(Ink.BODY.get_string_size(str(label),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
 	if icon:
 		var dims=icon.get_size()
 		dims*=24./maxf(dims.x,dims.y)
