@@ -2,6 +2,12 @@ extends RefCounted
 ## Primary actions stay on E. More than one alternate uses the existing field panel.
 const Water=preload("res://scripts/campaign/dispenser_meter.gd")
 const CounterCards=preload("res://scripts/campaign/service_counter_cards.gd")
+const Windows=preload("res://scripts/campaign/clinic_windows.gd")
+const WINDOW_QUESTIONS={
+	Windows.FEE:"02 窗 · 查余额和药价",
+	Windows.DRAW:"04 窗 · 问采血在哪儿排队",
+	Windows.LAB:"05 窗 · 问检验科和建档处在哪儿"
+}
 const KEYS=[KEY_E,KEY_Q]
 const NAMES=["E","Q"]
 var c
@@ -55,7 +61,7 @@ func setup(chapter,screen: Control):
 	screen.move_child(textbox.choices,c.panel.get_index())
 
 func conversation(key: String) -> bool:
-	if key in c.civic_view.Windows.INQUIRIES: return c.civic_view.Windows.outpatient(c.public)
+	if key in Windows.INQUIRIES: return Windows.outpatient(c.public)
 	if c.safe07.enabled() and key in ["register","medical","meal","alarm"]:
 		return c.public.stage=="morning" and (key=="meal" or (key=="alarm" and not c.public.has("safe07_dispatch")))
 	if c.five_day.enabled() and c.five_day.conversation(key): return true
@@ -178,6 +184,11 @@ func hints(key: String) -> String:
 	if key=="wardrobe": return "[ E ] 更衣 / 改名　[ Q ] 躲藏"
 	if key=="parcel_desk" and not c.public.get("home_tasks",{}).get("parcel_done",false): return "[ E ] 拿起包裹  [ Q ] 与配送员核对面单"
 	if key=="errand_cargo": return "[ E ] 接手现场货物"
+	# Only the fitted clinic has numbered windows. The duty nurse stays
+	# after the inquiry shutters close; 03 follows the till's own hours.
+	if talking.is_empty() and c.targets.has(Windows.FEE):
+		if key==Windows.FRONT: return "[ E ] 01 窗 · "+("咨询挂号分诊" if Windows.outpatient(c.public) else "询问值班护士")
+		if WINDOW_QUESTIONS.has(key): return "[ E ] "+WINDOW_QUESTIONS[key] if conversation(key) else ""
 	if conversation(key) and talking.is_empty(): return "[ E ] 交谈"
 	var actions=collect(station); var parts=[]
 	if uses_choices(actions): return "[ E ] "+actions[0].text+"   [ Q ] 更多操作"

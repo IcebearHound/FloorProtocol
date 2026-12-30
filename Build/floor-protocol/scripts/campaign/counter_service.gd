@@ -72,8 +72,8 @@ static func refusal(data: Dictionary,key: String,item: String,cents: int,solo: b
 	if cents-cost<keep*100: return "预留手电款 ¥39" if keep==39 else "预留必需款 ¥%d"%keep
 	return ""
 
-static func hint(data: Dictionary,key: String) -> String:
-	var line="[ E ] "+SHOPS[key][1]
+static func hint(data: Dictionary,key: String,prefix: String="") -> String:
+	var line="[ E ] "+prefix+SHOPS[key][1]
 	if key=="shop":return line
 	var secondary=SHOPS[key][2]
 	var job=Civic.state(data,"gas" if key=="gas_service" else "diner")

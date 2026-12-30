@@ -44,7 +44,8 @@ static func branch(c,key: String) -> bool:
 
 static func hint(c,key: String) -> String:
 	if not Rules.trading(c.public) or Rules.interruption(c.public,key):return ""
-	return Rules.hint(c.public,key)
+	var prefix="03 窗 · " if key==c.civic_view.Windows.RX and c.targets.has(c.civic_view.Windows.FEE) else ""
+	return Rules.hint(c.public,key,prefix)
 
 static func browse(c,event) -> bool:
 	if c.game.ui_block or not c.actions.talking.is_empty() or not c.game.pointer.gameplay(): return false
