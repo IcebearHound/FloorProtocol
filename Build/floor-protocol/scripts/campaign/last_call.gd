@@ -8,6 +8,11 @@ var handset: MeshInstance3D
 var cord: MultiMeshInstance3D
 var home: Vector3
 var head=-1
+var spine=-1
+var upper: Array[int]=[]
+var call_time=-1.
+var face: MeshInstance3D
+var socket: Transform3D
 var reach=0.
 var lift=0.
 var glance=0.
@@ -19,7 +24,10 @@ func install(host,phone):
 	name="LastCall"
 	home=actor.position
 	for i in rig.get_bone_count():
-		if actor.Motion.tag(rig.get_bone_name(i))=="head": head=i; break
+		var tag=actor.Motion.tag(rig.get_bone_name(i))
+		if tag=="head": head=i
+		if tag=="spine": spine=i
+		if tag in ["spine","chest","neck","head"]: upper.append(i)
 	var b=Objects.new()
 	var shell=Color("74362b")
 	b.soft(Vector3.ZERO,Vector3(.042,.031,.178),.012,shell)
@@ -42,7 +50,10 @@ func install(host,phone):
 	update_cord()
 	active=false
 
-func sync(t: float):
+func sync(t: float,elapsed: float=-1.):
+	# Only the wrist runs backwards. The figure in the other window calls
+	# sync(3.) with no dialogue clock and keeps its original, fixed pose.
+	call_time=elapsed
 	# Look first, take one step in and reach. On the way back the receiver
 	# must touch the cradle before the hand drops out of sight.
 	glance=smoothstep(.54,.87,t)
@@ -57,13 +68,76 @@ func sync(t: float):
 		active=false
 		handset.transform=Transform3D(Basis.IDENTITY,REST)
 		update_cord()
+		release_face()
+
+func release_face():
+	if is_instance_valid(face):
+		face.set_instance_shader_parameter(&"offer",Vector4.ZERO)
+		face.set_instance_shader_parameter(&"expression",0.)
+		face.set_instance_shader_parameter(&"blink",actor.blink_amount)
+		face.set_instance_shader_parameter(&"glance",actor.glance_goal)
+	face=null
+
+func _exit_tree():
+	release_face()
+	super._exit_tree()
+
+func look_and_listen(head_pose: Transform3D,listen: float,brace: float,ask: float):
+	if not is_instance_valid(face):
+		var mesh=actor.detailed_face
+		if not is_instance_valid(mesh) or not mesh.mesh.has_meta(&"lip_socket"): return
+		face=mesh
+		socket=face.mesh.get_meta(&"lip_socket")
+	var t=call_time
+	# Find the actual receiver ahead of the reaching hand. Break eye
+	# contact under a blink as it passes the cheek, not at ear contact.
+	var mouth=head_pose*socket
+	var offset=handset.global_position-mouth*Vector3(0,.067,-.013)
+	var ray=mouth.basis.orthonormalized().inverse()*offset.normalized()*12.1
+	var track=Vector4(clampf(ray.x,-3.35,3.35),clampf(ray.y,-2.55,1.9),0.,.35/maxf(.45,offset.length()))
+	var at_ear=smoothstep(1.53,1.71,t)*(1.-smoothstep(5.14,5.52,t))
+	# Eyes return from the counter a beat before the shoulders recoil.
+	var focus=Vector4(-2.52,-1.68,0.,.45).lerp(Vector4(1.32,.84,0.,.19),smoothstep(2.72,2.82,t))
+	focus.y-=.68*ask
+	focus.z=-.23-.24*listen-.12*brace-.57*ask
+	var weight=smoothstep(.54,.65,t)*(1.-smoothstep(6.31,6.66,t))
+	var blink=smoothstep(1.48,1.56,t)*(1.-smoothstep(1.59,1.73,t))
+	blink+=smoothstep(4.52,4.60,t)*(1.-smoothstep(4.65,4.82,t))
+	face.set_instance_shader_parameter(&"glance",actor.glance_goal*(1.-weight))
+	face.set_instance_shader_parameter(&"offer",track.lerp(focus,at_ear)*weight)
+	face.set_instance_shader_parameter(&"blink",lerpf(actor.blink_amount,blink+.18*listen+.09*ask,weight))
+	# Part the lips to answer, then catch a breath after 喂. Let the recorded
+	# vowels drive the tightened corners and the stress on 谁; never take
+	# ownership of the speech channel or fill the gaps between syllables.
+	var jaw=.16*at_ear*(1.-smoothstep(2.12,2.27,t))
+	jaw+=.40*smoothstep(2.86,3.04,t)*(1.-smoothstep(3.15,3.31,t))
+	if at_ear>0.:
+		var voice=face.get_instance_shader_parameter(&"speech")
+		if voice is Vector2: jaw=maxf(jaw,voice.x*at_ear*(.72+.32*ask))
+	face.set_instance_shader_parameter(&"expression",-jaw)
 
 func _process_modification_with_delta(_delta: float):
 	if not active: return
 	var body=actor.global_basis.orthonormalized()
+	var t=call_time
+	var listen=smoothstep(2.08,2.53,t)*(1.-smoothstep(2.78,3.01,t))
+	var brace=smoothstep(2.78,3.01,t)*(1.-smoothstep(3.29,3.61,t))
+	var ask=smoothstep(3.29,3.61,t)*(1.-smoothstep(4.28,4.99,t))
+	# Arrest the idle sway for the intake of breath. Sample the same hold
+	# on a seek; never stop the mixer or cache a previous playback frame.
+	if brace>0.:
+		for i in upper:
+			var still=rig.get_bone_rest(i).basis.orthonormalized().get_rotation_quaternion()
+			rig.set_bone_pose_rotation(i,rig.get_bone_pose_rotation(i).slerp(still,brace))
+	var facing=world_pose(head).basis.orthonormalized()
+	var lean=.038*listen-.056*brace+.046*ask
+	if spine>=0 and lean!=0.:
+		orient(spine,Basis(body.x,lean)*world_pose(spine).basis.orthonormalized())
+	var dip=.11*smoothstep(.67,.95,t)*(1.-smoothstep(1.04,1.26,t))
+	var pitch=.42*glance-.32*lift+dip+.083*listen-.075*brace+.046*ask
+	var tilt=Basis(body.z,-.115*lift-.052*listen+.053*brace)*Basis(body.x,pitch)
+	orient(head,tilt*facing)
 	var head_pose=world_pose(head)
-	var tilt=Basis(body.z,-.115*lift)*Basis(body.x,.42*glance-.32*lift)
-	orient(head,tilt*head_pose.basis.orthonormalized())
 	var ear=head_pose.origin+tilt*body*Vector3(.091,.104,.035)
 	var direction=body*Vector3(-.18,-.55,.815).normalized()
 	var out=body.x.slide(direction).normalized()
@@ -73,6 +147,7 @@ func _process_modification_with_delta(_delta: float):
 	pose.origin+=body*Vector3(.085,.04,.112)*sin(PI*lift)
 	handset.global_transform=pose
 	update_cord()
+	if call_time>=0.: look_and_listen(head_pose,listen,brace,ask)
 	var fingers=pose.basis.z.slerp(body*Vector3(-.20,.63,.76).normalized(),lift)
 	var palm=-pose.basis.y.slide(fingers).normalized()
 	var grip=pose.origin-palm*.042-fingers*(.074+.026*lift)

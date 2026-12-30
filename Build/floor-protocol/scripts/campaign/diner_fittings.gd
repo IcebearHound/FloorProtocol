@@ -155,7 +155,7 @@ func sync(meal,s: Dictionary,delta: float):
 		cue=-1
 	var phone_on=phase==3 and elapsed>.54 and elapsed<6.
 	call_led.emission_energy_multiplier=0. if not phone_on else (3.+2.9*cos(elapsed*24.) if elapsed<1.55 else 1.5)
-	receiver.sync(minf(elapsed,maxf(0.,7.2-elapsed)) if phase==3 else 0.)
+	receiver.sync(minf(elapsed,maxf(0.,7.2-elapsed)) if phase==3 else 0.,elapsed)
 	if receiver.lift>.02 and ring.playing: ring.stop()
 	var power=1. if meal.c.public.five_day.event=="D3-03" else .08
 	spill.light_energy=1.55*power if s.eaten else 0.
