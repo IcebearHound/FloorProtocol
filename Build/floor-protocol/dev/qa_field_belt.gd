@@ -1,5 +1,27 @@
 extends "res://dev/qa_field_instruments.gd"
 ## Native input over the first six real stacks, without generating supplies.
+const Dial=preload("res://scripts/campaign/field_belt.gd")
+
+func check_dial():
+	var quick=["water","energy_bar","phone","chocolate","compressed_biscuit","energy_drink"]
+	var stock={}
+	for key in quick: stock[key]=2
+	var items=Dial.ring(quick,stock)
+	check(Dial.display_order(items,quick,stock)==["none"]+quick,"all six occupied slots in order, including Tab")
+	check(Dial.next(items,"energy_bar",1)=="chocolate" and Dial.next(items,"none",-1)=="energy_drink","Tab is display-only, reverse wraps")
+	for key in Dial.NIGHT: stock[key]=1
+	var night=Dial.display_order(Dial.ring(["phone"],stock,true),["phone"],stock)
+	check(night==["none","phone"]+Dial.NIGHT,"no clipping the night list to the home belt")
+	for count in [2,7,night.size()]:
+		var fits=true
+		var previous=Vector2.ZERO
+		for i in count:
+			var at=Dial.HUB+Vector2.from_angle(Dial.angle_at(i,count))*Dial.RADIUS
+			fits=fits and at.y<Dial.HUB.y and at.x>previous.x and at.x<Dial.HUB.x*2.
+			if i: fits=fits and at.distance_to(previous)>40.
+			previous=at
+		check(fits,"separate left-to-right targets on the upper arc: "+str(count))
+
 func wheel(direction: int,amount=1.):
 	var down=InputEventMouseButton.new()
 	down.button_index=MOUSE_BUTTON_WHEEL_DOWN if direction>0 else MOUSE_BUTTON_WHEEL_UP
@@ -19,6 +41,7 @@ func settled(target: String):
 		print("BELT wanted ",target," preview ",preview," hand ",p.inventory.equipped," action ",p.inventory.action," busy ",p.inventory.busy(p)," allowed ",b.allowed(c,p)," quick ",c.campaign_inventory.quick)
 
 func drill():
+	check_dial()
 	await create_timer(.75).timeout
 	var inv=c.campaign_inventory
 	var phone=c.handbook.phone
@@ -28,6 +51,10 @@ func drill():
 	var original=p.inventory.serial
 	wheel(1); wheel(1)
 	check(inv.belt.visible and inv.belt.choice=="aid" and p.inventory.serial==original,"fast flick previews two detents, no intermediate equip")
+	var shown_items=inv.belt.detents.duplicate()
+	if "phone" in quick and stock.has("phone"): shown_items.insert(1,"phone")
+	check(inv.belt.arc_items==shown_items and shown_items.size()>3 and inv.belt.amounts==stock,"wheel previews the entire kit with actual quantities")
+	check(inv.belt.get_global_rect().end.y<=inv.slots.get_global_rect().position.y,"wheel stays above the numbered rail")
 	await settled("aid")
 	check(p.inventory.equipped=="aid" and p.inventory.serial==original+1,"one equip at rest")
 	await capture("field-aid")
@@ -58,6 +85,7 @@ func drill():
 	await tap(KEY_ESCAPE)
 	await create_timer(.3).timeout
 	wheel(1)
+	check(inv.belt.detents==["none","aid"] and inv.belt.bindings[4]=="aid" and inv.belt.icons.aid!=null,"one bound stack keeps its real number and icon")
 	await settled("aid")
 	check(p.inventory.equipped=="aid" and inv.selected==4,"custom belt wins over automatic kit")
 	wheel(-1)

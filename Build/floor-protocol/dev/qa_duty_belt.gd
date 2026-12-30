@@ -91,6 +91,9 @@ func drill():
 	var before=hand.serial
 	wheel(.4); wheel(.6)
 	if not check(belt.visible and belt.choice=="fuse" and hand.serial==before,"fractional wheel chooses slot two, not the old catalogue"): return
+	var shown=["none","fuse","aid","tapes","case"]
+	if bag.quick[0]=="phone": shown.insert(1,"phone")
+	check(belt.arc_items==shown and belt.amounts.fuse==hand.counts.fuse and belt.bindings[3]=="aid","show the full duty belt, preserve slot numbers and stack size")
 	wheel(1.); wheel(1.)
 	check(belt.choice=="tapes","one spin skips blank cells and phone")
 	await settle("tapes")

@@ -2,10 +2,15 @@ extends Control
 ## One detent previews a stack, not its Use action. A fast spin makes one
 ## equip request for the final stack. The host still owns hand and stock.
 const Type=preload("res://scripts/registry_skin.gd")
-const Ink=preload("res://scripts/campaign/field_ink.gd")
 const Item=preload("res://scripts/campaign/inventory_slot.gd")
 const SETTLE=112
 const FADE=1040
+const SLIDE=85
+const HUB=Vector2(214,210)
+const INNER=119.
+const OUTER=205.
+const TRACK=(INNER+OUTER)*.5
+const RADIUS=TRACK+1.
 const AMBER=Color("ffca88")
 const MINT=Color("93dccc")
 # The archive viewer owns the wheel when aimed at the live negative.
@@ -13,7 +18,14 @@ const MINT=Color("93dccc")
 const NIGHT=["flashlight","fuse","case","aid","detector","lure","battery","tapes","tool","powerbank"]
 const SUGGESTED=["flashlight","repair_pliers","powerbank","bandage","aid","medicine","water","bread","food","paper_map"]+preload("res://scripts/campaign/food_catalog.gd").PACKAGED
 var detents=[]
-var icons=[]
+# Visible entries include the fixed Tab shortcut; detents are equip targets only.
+var arc_items=[]
+var bindings=[]
+var amounts={}
+var icons={}
+var cursor=0.
+var slide_from=0.
+var target=0.
 var choice=""
 var origin=""
 var title=""
@@ -31,8 +43,9 @@ func _init():
 func mount(screen: Control):
 	screen.add_child(self)
 	set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	offset_left=-371; offset_right=-52
-	offset_top=-209; offset_bottom=-134
+	# Centred over the six-slot rail, outside the footer and its prompts.
+	offset_left=-240-HUB.x; offset_right=-240+HUB.x
+	offset_top=-134-HUB.y-6; offset_bottom=-134
 
 static func ring(quick: Array,stock: Dictionary,night:=false) -> Array:
 	# A deliberately assigned belt wins. With just the factory Tab slot,
@@ -88,21 +101,45 @@ func advance(inv,step: int,clicks: float,now: int) -> bool:
 	if ticks==0: return true
 	fraction-=ticks
 	origin=p.inventory.equipped
-	var before=choice if visible and (deadline>0 or now<hide_at-620) and items==detents else origin
-	detents=items
-	choice=next(items,before,ticks)
-	icons=[]
-	for key in items: icons.append(inv.item_icon(key) if key!="none" else null)
-	var slot=inv.quick.find(choice)
-	title="空手" if choice=="none" else Item.TAGS.get(choice,inv.item_title(choice))
-	caption="收起手中物品" if choice=="none" else ("快捷格 %d"%(slot+1) if slot>=0 else "主袋")
-	if int(stock.get(choice,0))>1: caption+="    × %d"%stock[choice]
-	accessibility_name=title+" · "+caption
+	var continuing=visible and (deadline>0 or now<hide_at-620) and items==detents
+	choice=next(items,choice if continuing else origin,ticks)
+	preview(inv,items,stock,continuing)
 	deadline=now+SETTLE; hide_at=now+FADE
 	modulate.a=1.
 	show(); queue_redraw()
 	inv.c.game.sound.ui("tab",&"inventory")
 	return true
+
+static func display_order(items: Array,quick: Array,stock: Dictionary) -> Array:
+	var shown=items.duplicate()
+	if "phone" in quick and stock.get("phone",0)>0:
+		var index=1
+		for key in quick:
+			if key=="phone": break
+			if key in items: index=items.find(key)+1
+		shown.insert(index,"phone")
+	return shown
+
+static func angle_at(index: int,count: int) -> float:
+	return PI+PI*(index+.5)/count
+
+func preview(inv,items: Array,stock: Dictionary,animate: bool):
+	detents=items
+	bindings=inv.quick.duplicate()
+	amounts=stock.duplicate()
+	arc_items=display_order(items,bindings,amounts)
+	icons.clear()
+	for key in arc_items:
+		if key!="none": icons[key]=inv.item_icon(key)
+	target=angle_at(arc_items.find(choice),arc_items.size())
+	# On wrapping from one end to the other, don't sweep over unrelated items.
+	if not animate or absf(cursor-target)>PI*.5: cursor=target
+	slide_from=cursor
+	var slot=bindings.find(choice)
+	title="空手" if choice=="none" else Item.TAGS.get(choice,inv.item_title(choice))
+	caption="收起手中物品" if choice=="none" else ("快捷格 %d"%(slot+1) if slot>=0 else "主袋")
+	if amounts.get(choice,0)>1: caption+="    × %d"%amounts[choice]
+	accessibility_name=title+" · "+caption
 
 func input_during_turn(inv,event: InputEvent) -> bool:
 	if not visible: return false
@@ -137,13 +174,21 @@ func tick(inv,now: int,confirm:=false):
 	var p=inv.c.game.local_player
 	if now>=hide_at or not allowed(inv.c,p):
 		cancel(); return
-	if deadline:
-		# A phone, a scene action, a teammate or a new key may have taken
-		# the hand or moved the stack between the wheel and its last tick.
-		if p.inventory.equipped!=origin or choice not in ring(inv.quick,inv.cached_contents,not inv.c.active):
+	if inv.quick!=bindings or inv.cached_contents!=amounts:
+		var items=ring(inv.quick,inv.cached_contents,not inv.c.active)
+		if items.size()<2 or choice not in items:
 			cancel(); return
+		preview(inv,items,inv.cached_contents,false)
+		queue_redraw()
+	if deadline:
+		if p.inventory.equipped!=origin:
+			cancel(); return
+		if cursor!=target:
+			var progress=smoothstep(0.,SLIDE,now-(deadline-SETTLE))
+			cursor=lerpf(slide_from,target,progress)
+			queue_redraw()
 		if confirm or now>=deadline:
-			deadline=0
+			cursor=target; deadline=0
 			if choice!=origin:
 				if choice!="none" and not p.inventory.available(choice,p):
 					cancel(); return
@@ -154,28 +199,63 @@ func tick(inv,now: int,confirm:=false):
 	modulate.a=smoothstep(0.,223.,hide_at-now)
 
 func _draw():
-	var current=detents.find(choice)
-	if current<0: return
-	Ink.shade(self,Rect2(12,10,size.x-24,55))
-	draw_rect(Rect2(0,4,size.x,65),Color("0b161bec"))
+	if choice not in arc_items: return
 	var tone=AMBER if deadline else MINT
-	draw_rect(Rect2(0,4,3,65),tone)
-	var middle=Vector2(70,36)
-	for offset in [-1,1,0]:
-		if detents.size()==2 and offset==-1: continue
-		var index=posmod(current+offset,detents.size())
-		var radius=24. if offset==0 else 15.
-		var at=middle+Vector2(44*offset,0)
-		var color=Color.WHITE if offset==0 else Color("b5c8cc88")
-		if offset==0:
-			draw_circle(at,27.,Color(tone,.11))
-			for side in [-1.,1.]:
-				draw_arc(at,27.,side*PI*.5-.56,side*PI*.5+.56,18,tone,1.8,true)
-		if icons[index]:
-			draw_texture_rect(icons[index],Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2.),false,color)
-		else:
-			draw_circle(at,radius*.55,color,false,1.6,true)
-			draw_line(at+Vector2(-1,1)*radius*.39,at+Vector2(1,-1)*radius*.39,color,1.6,true)
-	draw_line(Vector2(139,15),Vector2(139,58),Color("e6e4dc3d"))
-	draw_string(Type.BODY,Vector2(154,33),title,HORIZONTAL_ALIGNMENT_LEFT,158,19,Type.INK)
-	draw_string(Type.BODY,Vector2(154,56),caption,HORIZONTAL_ALIGNMENT_LEFT,158,15,tone)
+	var count=arc_items.size()
+	var step=PI/count
+	# The smoked dial has a flat lower edge. Keep all art upright as the
+	# brass pointer travels; the positions remain a map of the actual belt.
+	var plate=PackedVector2Array()
+	for i in 81: plate.append(HUB+Vector2.from_angle(PI+PI*i/80.)*OUTER)
+	draw_colored_polygon(plate,Color("091419e8"))
+	draw_arc(HUB,TRACK,PI,TAU,81,Color("18282dd9"),OUTER-INNER,true)
+	draw_arc(HUB,OUTER,PI,TAU,81,Color("bacfcc73"),1.5,true)
+	draw_arc(HUB,INNER,PI,TAU,65,Color("9ab8bb59"),1.,true)
+	draw_line(HUB+Vector2.LEFT*OUTER,HUB+Vector2.RIGHT*OUTER,Color("bccac960"),1.5,true)
+	for i in range(1,count):
+		var ray=Vector2.from_angle(PI+i*step)
+		draw_line(HUB+ray*(INNER+2.),HUB+ray*(OUTER-2.),Color("acbec748"),1.,true)
+	var span=step*.5-.009
+	draw_arc(HUB,TRACK,target-span,target+span,32,Color(tone,.17),OUTER-INNER,true)
+	draw_arc(HUB,OUTER,cursor-span,cursor+span,32,tone,4.,true)
+	var normal=Vector2.from_angle(cursor)
+	var pin=HUB+normal*(INNER-1.)
+	var wing=normal.orthogonal()*6.
+	draw_colored_polygon([pin+wing,pin-wing,pin-normal*8.],tone)
+	# A full night kit has tighter spacing than the six numbered pockets.
+	var side=minf(46.,RADIUS*1.6*sin(step*.5))
+	for i in count:
+		var key=arc_items[i]
+		var ray=Vector2.from_angle(angle_at(i,count))
+		var active=key==choice
+		var ink=tone if active else Color("d6dfdf")
+		var tint=Color.WHITE if active else Color("e2eaeaf2")
+		if key=="phone": tint.a=.6
+		draw_item(key,HUB+ray*RADIUS,side*(1.13 if active else 1.),tint)
+		var slot=bindings.find(key)
+		if slot>=0:
+			var badge=(HUB+ray*194.).round()
+			draw_circle(badge,9.,ink if active else Color("0a161be0"),true,-1.,true)
+			draw_string(Type.INDEX,badge+Vector2(-9,5),str(slot+1),HORIZONTAL_ALIGNMENT_CENTER,18,14,Color("0a181b") if active else ink)
+		var qty=int(amounts.get(key,0))
+		if key=="phone" or qty>1:
+			var text="Tab" if key=="phone" else "×"+str(qty)
+			var at=(HUB+ray*131.).round()
+			draw_string(Type.INDEX,at+Vector2(-19,5),text,HORIZONTAL_ALIGNMENT_CENTER,38,15,ink)
+	draw_item(choice,HUB+Vector2(0,-77),56.,Color.WHITE)
+	draw_string(Type.BODY,HUB+Vector2(-98,-27),title,HORIZONTAL_ALIGNMENT_CENTER,196,21,Type.INK)
+	draw_string(Type.BODY,HUB+Vector2(-105,-6),caption,HORIZONTAL_ALIGNMENT_CENTER,210,15,tone)
+
+func draw_item(key: String,at: Vector2,side: float,tint: Color):
+	if key=="none":
+		draw_circle(at,side*.32,tint,false,2.,true)
+		var slash=Vector2(1,-1)*side*.226
+		draw_line(at-slash,at+slash,tint,2.,true)
+		return
+	var icon=icons[key]
+	if icon:
+		var extent=icon.get_size()
+		extent*=side/maxf(extent.x,extent.y)
+		draw_texture_rect(icon,Rect2((at-extent*.5).round(),extent),false,tint)
+	else:
+		draw_string(Type.BODY,at+Vector2(-side*.5,6),str(Item.TAGS.get(key,key)).left(2),HORIZONTAL_ALIGNMENT_CENTER,side,16,tint)
