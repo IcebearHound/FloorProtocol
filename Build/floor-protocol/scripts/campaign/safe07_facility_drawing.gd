@@ -119,8 +119,8 @@ func stair_shell():
 		shell.append(Vector2(deck.end.x,y))
 	for car in L.CARS:
 		for sign in [-1,1]:
-			var x=car.x+1.27*sign
-			shell.append_array(PackedVector2Array([Vector2(x,car.z-1.29),Vector2(x,car.z+1.29)]))
+			var side_x=car.x+1.27*sign
+			shell.append_array(PackedVector2Array([Vector2(side_x,car.z-1.29),Vector2(side_x,car.z+1.29)]))
 
 func clip(lines: PackedVector2Array,rect: Rect2,out: PackedVector2Array):
 	for i in range(0,lines.size(),2):
