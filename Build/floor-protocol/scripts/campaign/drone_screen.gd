@@ -160,7 +160,7 @@ func handle(action: String,value: String):
 		"equipment": equipment(value)
 		"plate": stream=false; update_plate()
 		"center":
-			hud.cab_angle=Vector2(0,-.105 if device=="motorcycle" else .028)
+			hud.cab_angle=Vector2(0,-.105 if device in ["motorcycle","car"] else .028)
 			hud.release_stick()
 		"manifest": hud.manifest(c)
 		"freight":
@@ -234,6 +234,13 @@ func equipment(verb: String):
 		"connect": c.request("spider","connect","")
 		"robot_recall": c.request("spider","recall","")
 		"cell": c.request("spider","battery","spiderbot")
+		"paint":
+			if not data.coatable: return
+			c.rides.paint_target=data.key
+			if data.model=="car":
+				c.rides.catalogue_choice=data.key if c.public.watch_round[data.key].get("private",false) else "shared:"+Status.Round.kind(data.key)
+			handle("shop",""); return
+		"garage": c.request("ride_order",data.key,"store")
 		"recall","tow": c.request("ride_order",data.key,verb)
 		"locate","mount","park":
 			var ride=c.rides.vehicles.get(data.key)
@@ -444,6 +451,7 @@ func vehicle_optics(dt: float):
 		stream=false; update_plate(); return
 	if not is_instance_valid(camera): lens()
 	var offset=Vector3(0,1.13,-.624) if v.motor else Vector3(0,.208,-.178)
+	if v.car: offset=Vector3(0.,Status.Round.Cars.roof(v.code)+.12,-.39)
 	var yaw=v.motion.yaw+hud.cab_angle.x
 	if hud.yaw!=yaw:
 		hud.yaw=yaw; hud.queue_redraw()

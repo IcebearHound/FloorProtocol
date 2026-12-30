@@ -46,6 +46,7 @@ func _input(event):
 			var node=hovered
 			while node!=scroll:
 				if not node or node is LineEdit or node is TextEdit or node is Range or node is ScrollContainer: return
+				if node.is_in_group(&"phone_drag_target"): return
 				node=node.get_parent()
 			origin=point_at(event.position); initial_scroll=scroll.scroll_vertical; scroll_position=initial_scroll
 			pressed=true; dragging=false; velocity=0; last_msec=Time.get_ticks_msec()

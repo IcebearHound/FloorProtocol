@@ -7,15 +7,17 @@ const Cargo=preload("res://scripts/campaign/fleet_load.gd")
 const Freight=preload("res://scripts/campaign/fleet_logistics.gd")
 const Flight=preload("res://scripts/campaign/drone_power.gd")
 const Items=preload("res://scripts/campaign/item_catalog.gd")
-const NAMES={"drone":"无人机","spiderbot":"机器狗","motorcycle":"摩托车","board":"平衡车"}
-const ICONS={"drone":"quad","spiderbot":"spiderbot","motorcycle":"motorcycle","board":"board"}
+const NAMES={"drone":"无人机","spiderbot":"机器狗","motorcycle":"摩托车","board":"平衡车","car":"汽车"}
+const ICONS={"drone":"quad","spiderbot":"spiderbot","motorcycle":"motorcycle","board":"board","car":"car"}
 const BOT="spiderbot"
 
 static func keys(data: Dictionary,model: String) -> Array:
-	if model not in Round.KEYS: return [model]
+	if model not in Round.KEYS and model!="car": return [model]
 	var fleet=[]
 	for key in data.get("watch_round",{}):
-		if Round.kind(key)==model: fleet.append(key)
+		if Cargo.kind(key)!=model: continue
+		if model=="car" and Round.Cars.path_for(Round.kind(key)).is_empty(): continue
+		fleet.append(key)
 	return fleet
 
 static func selected(data: Dictionary,choices: Dictionary,model: String) -> String:
@@ -30,10 +32,10 @@ static func levels(c,mine: String,choices: Dictionary) -> Dictionary:
 	values.drone=-1 if drone.is_empty() else Flight.percent(drone.charge)
 	var dog=data.get(BOT,{})
 	values.spiderbot=-2 if dog.get("destroyed",false) else Drive.percent(dog.battery) if dog.get("owned",not dog.is_empty()) else -1
-	for model in Round.KEYS:
+	for model in Round.KEYS+["car"]:
 		var key=selected(data,choices,model)
 		var v=c.rides.vehicles.get(key)
-		var level=c.rides.service.level(c,v) if v else Drive.level(data.watch_round[key],model=="motorcycle") if key!="" else -1.
+		var level=c.rides.service.level(c,v) if v else Drive.level(data.watch_round[key],model!="board",key) if key!="" else -1.
 		values[model]=Drive.percent(level) if level>=0. else -1
 	return values
 
@@ -49,7 +51,8 @@ static func inspect(c,model: String,choices: Dictionary,in_lens: bool) -> Dictio
 		"key":key,"model":model,"name":NAMES[model],"units":keys(data,model),
 		"status":"尚未配备","caption":"","remark":"","energy":-1.,"remaining":"","link":false,
 		"distance":-1.,"direction":"","speed":0.,"owned":false,"warning":false,"rows":[],
-		"actions":[],"drive":null,"locked":"","near":false,"manifest":{},"mass":0
+		"actions":[],"drive":null,"locked":"","near":false,"manifest":{},"mass":0,
+		"coatable":false,"paint":{},"can_store":false
 	}
 	if model==BOT: robot(c,info)
 	else: road(c,info,in_lens)
@@ -64,7 +67,7 @@ static func inspect(c,model: String,choices: Dictionary,in_lens: bool) -> Dictio
 			info.manifest={"battery":1}; info.mass=Cargo.GRAMS.battery
 		info.warning=info.energy>=0. and info.energy<=Drive.WARNING
 	elif int(data.day)<5:
-		info.actions.append(["FleetStore","shop","前往商城","store",true])
+		info.actions.append(["FleetStore","shop","社区用车" if model=="car" else "前往商城","store",true])
 	else: info.caption="街区服务已结束"
 	return info
 
@@ -123,23 +126,34 @@ static func robot(c,info: Dictionary):
 
 static func road(c,info: Dictionary,in_lens: bool):
 	var key=info.key
-	var motor=info.model=="motorcycle"
+	var car=info.model=="car"
+	var motor=car or info.model=="motorcycle"
 	var data=c.public
 	var id=c.game.multiplayer.get_unique_id()
 	var actions=info.actions
 	info.caption="双座出行  ·  加油站 02 岛补油" if motor else "单人骑行  ·  101 车库无线充电"
+	if car: info.caption="在社区用车免费借车，登记后可在这里切换、调车和查看实时画面"
 	if key=="": return
 	info.owned=true
-	info.name+=" #"+(key.get_slice("_",1) if "_" in key else "1")
+	if car: info.name=Round.label(key)
+	else: info.name+=" #"+(key.get_slice("_",1) if "_" in key else "1")
+	var manage=c.rides.local_manager(key)
+	var code=Round.kind(key)
+	info.paint=data.watch_round[key].get("paint",{})
 	var v=c.rides.vehicles.get(key)
 	info.drive=v
-	info.energy=c.rides.service.level(c,v) if v else Drive.level(data.watch_round[key],motor)
-	info.remaining="约 %d m"%Drive.remaining(info.energy,motor)
+	info.energy=c.rides.service.level(c,v) if v else Drive.level(data.watch_round[key],motor,key)
+	info.remaining="约 %d m"%Drive.remaining(info.energy,motor,key)
 	if not Round.available(data,key):
 		info.status="已入库"; info.caption="街区用车服务已结束"; return
+	info.coatable=manage and code not in Round.Cars.DUTY and not in_lens and not c.rides.riders.has(id)
 	if not v:
-		info.status="已入库"; info.caption="召回至 101 车库"+("前" if motor else "内的无线充电位")
-		actions.append(["RideRecall","rth","召回","recall",true]); return
+		info.status="已入库"; info.caption="调出至 101 西侧，满位时停在西门内" if car else "召回至 101 车库"+("前" if motor else "内的无线充电位")
+		if manage:
+			if motor and info.energy<=0.: actions.append(["RideTow","fuel","拖至油站","tow",true])
+			actions.append(["RideRecall","rth","调出","recall",info.energy>0.])
+		else: info.caption="请车主调出车辆"
+		return
 	range_to(c,info,v.frame.origin)
 	info.link=c.phone_power.voice_online() and (v.motor or info.energy>0.)
 	info.speed=absf(v.motion.speed)
@@ -149,15 +163,19 @@ static func road(c,info: Dictionary,in_lens: bool):
 	var driver=v.seats[0]
 	var mine=id in v.seats
 	var busy=service.busy(key)
+	var empty=not busy and not v.occupied() and not v.rolling()
+	info.coatable=info.coatable and empty
+	info.can_store=car and manage and empty and not in_lens and not c.rides.riders.has(id)
 	info.status="停放中"
 	info.caption="到加油站 02 岛东侧停车，下车后对准油箱按住 R" if motor else "停在 101 车库的无线充电位，下车后自动充电"
 	if busy:
 		info.status="归枪中" if service.session.returning else "接枪中" if service.session.progress<1. else "加油中"
 		info.caption="02 岛  ·  "+c.social.player_name(service.session.actor)+" 正在操作油枪"
-	elif driver!=0:
+	elif v.occupied():
 		info.status="正在靠停" if v.parking else "行驶中" if v.rolling() else "已上车"
-		info.caption="驾驶  "+c.social.player_name(driver).left(12)
-		if motor and v.seats[1]!=0: info.caption+="     后座  "+c.social.player_name(v.seats[1]).left(12)
+		info.caption="驾驶  "+c.social.player_name(driver).left(12) if driver else "驾驶席空闲"
+		if car: info.caption+="   ·   %d / %d 座"%[v.seats.size()-v.seats.count(0),v.seats.size()]
+		elif motor and v.seats[1]!=0: info.caption+="     后座  "+c.social.player_name(v.seats[1]).left(12)
 	elif docked:
 		var rate=Drive.rate(c.phone_power,data)
 		info.status="电量已满" if info.energy>=100. else "充电位停电" if rate<=0. else "无线充电中"
@@ -170,13 +188,17 @@ static func road(c,info: Dictionary,in_lens: bool):
 	elif info.energy<=0.:
 		info.status="油量耗尽" if motor else "电量耗尽"
 		info.caption="拖至加油站 02 岛，需亲自前往加油" if motor else "召回至 101 车库无线充电位"
+	if car and empty and info.energy>0. and not service.in_lane(c,v):
+		var label="我的车" if data.watch_round[key].get("private",false) and manage else "队友的车" if not manage else "执勤公车" if code in Round.Cars.DUTY else "小队用车"
+		info.caption="%s    ·    %s    ·    %d 座    ·    02 岛右后侧补油"%[label,Round.Cars.MODELS[code].line,v.seats.size()]
 	if mine: actions.append(["RidePark","down","下车","park",true])
 	elif not c.rides.riders.has(id) and c.rides.nearest(c.game.local_player)==v and c.rides.blocked(c.game.local_player,v)=="":
-		actions.append(["RideMount","road","坐后座" if driver else "上车","mount",true])
+		actions.append(["RideMount","road","同乘" if car and driver else "坐后座" if driver else "上车","mount",true])
 	var needs_tow=motor and info.energy<=0. and not service.in_lane(c,v)
 	if not in_lens: actions.append(["RideView","camera","查看画面","view",actions.is_empty() and info.link and not needs_tow])
-	if not busy and driver==0:
-		if needs_tow: actions.append(["RideTow","fuel","拖至油站","tow",true])
-		actions.append(["RideRecall","rth","召回","recall",not in_lens and not info.link and not needs_tow])
+	if empty:
+		if manage:
+			if needs_tow: actions.append(["RideTow","fuel","拖至油站","tow",true])
+			actions.append(["RideRecall","rth","召回","recall",not in_lens and not info.link and not needs_tow])
 		if motor or info.energy>0.:
 			actions.append(["RideFind","lamp","停止闪灯" if v.locate_until>data.total_time else "闪灯寻车","locate",false])

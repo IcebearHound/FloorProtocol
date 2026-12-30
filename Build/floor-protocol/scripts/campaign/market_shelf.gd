@@ -194,6 +194,11 @@ func open_page(page: String,key: String=""):
 	sync(true)
 
 func back() -> bool:
+	if view=="fleet":
+		var desk=contents.get_node_or_null("WatchDesk")
+		if desk and desk.coating!="":
+			desk.workshop("")
+			return true
 	if not trail.is_empty():
 		var page=trail.pop_back()
 		view=page.view; target=page.target
@@ -203,9 +208,9 @@ func back() -> bool:
 	return true
 
 func refresh_header(s: Dictionary):
-	var root=view in ["goods","orders","reservation","fleet"]
+	var root=view in ["goods","orders","reservation"]
 	c.panel_body.get_node("StoreSections").visible=root and (view!="orders" or history_only)
-	top.visible=view in ["goods","fleet"]
+	top.visible=view=="goods"
 	rail.visible=root and not history_only
 	c.rides.open_desk=view=="fleet"
 	var header=c.panel_body.get_node("PhoneAppHeader")
@@ -218,8 +223,6 @@ func refresh_header(s: Dictionary):
 	var back_key=header.get_node("PhoneBack")
 	back_key.tooltip_text=previous; back_key.accessibility_name=previous
 	if not rail.visible: return
-	fleet.theme_type_variation=&"PhoneOrder" if view=="fleet" else &"Button"
-	fleet.text="收起用车" if view=="fleet" else "社区用车"
 	if search.text!=terms: search.text=terms
 	var waiting=s.orders.filter(func(item):return item.status not in ["claimed","refunded"]).size()
 	var order_key=nav["订单"]
