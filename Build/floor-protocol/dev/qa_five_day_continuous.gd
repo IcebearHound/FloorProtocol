@@ -4489,15 +4489,22 @@ func select_phone_navigation_task(task_id: String) -> bool:
 	if not check(is_instance_valid(back) and not back.disabled,"map exposes actual home control before selecting work"): return false
 	if not await phone_back_home(): return false
 	if not await actual_button("邻里互助"): return false
+	# Once the mandatory panes are done, the remaining plan moves to
+	# the collapsible sheet below the next job. Open it before choosing a floor.
+	var details=c.panel_body.find_child("TaskSheetDetails",true,false)
+	if is_instance_valid(details) and not details.is_visible_in_tree():
+		var toggle=func(): return c.panel_body.find_child("TaskSheetToggle",true,false)
+		if not await opening_click(toggle.call(),"切换追踪 / 详情",toggle): return false
 	var track: Button
 	var zone=preload("res://scripts/campaign/five_day_workflow.gd").zone(str(c.public.five_day.event),task_id)
 	if not zone.is_empty():
-		track=c.panel_body.find_child("WorkPoint_"+task_id,true,false)
+		var point=func(): return c.panel_body.find_child("WorkPoint_"+task_id,true,false)
+		track=point.call()
 		if is_instance_valid(track) and not track.is_visible_in_tree():
 			var id=preload("res://scripts/campaign/five_day_workflow.gd").BOARD_ZONES[zone][0]
-			var tab=c.panel_body.find_child("WorkZone_"+id,true,false)
-			if not check(is_instance_valid(tab) and not tab.disabled,"live construction sheet has requested floor"): return false
-			tab.pressed.emit(); await step(2)
+			var tab=func(): return c.panel_body.find_child("WorkZone_"+id,true,false)
+			if not await opening_click(tab.call(),"施工图 · "+zone,tab): return false
+			track=point.call()
 	for button in c.panel_body.find_children("*","Button",true,false):
 		if button.get_meta("task_id","")==task_id and button.text=="在地图中追踪":
 			track=button; break
