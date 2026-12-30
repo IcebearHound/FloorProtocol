@@ -346,22 +346,44 @@ func remember(p):
 	footprints.append(at)
 	if footprints.size()>96: footprints.pop_front()
 
+# A02's navmesh slopes up the sides of the porch, but the collision mesh
+# has a solid skirt there. Only the front has three walkable treads. Infer
+# the leg from the capsule, so a side contact survives a reload or retarget.
+func approach_porch(body,target: Vector3,apron: Vector3,delta: float):
+	if at_door(body):
+		body.velocity=Vector3.ZERO
+		return
+	var at=body.global_position
+	var side=at.x-apron.x
+	var goal=apron
+	# Someone already on the landing behind a post need not descend.
+	var on_landing=at.y>apron.y+.21 and at.z<apron.z-2.1 and absf(side)<.85
+	if on_landing or absf(side)<.50:
+		goal=target
+	elif at.z<apron.z-.30:
+		# Clear the posts before turning across the foot of the stairs.
+		goal.x=apron.x+signf(side)*maxf(1.9,absf(side))
+	var precise=body.precise_steps
+	body.precise_steps=true
+	body.move_direct(goal,delta)
+	body.precise_steps=precise
+
 func run_street(body,target: Vector3,home: bool,delta: float):
 	while not footprints.is_empty() and body.near(footprints[0],.26):
 		footprints.pop_front()
 	# Never trail a resident through the front door, even if it is open.
 	var trace_home=home and not footprints.is_empty() and footprints.back().distance_to(target)<3. and not body.near(target,3.)
-	if home and not trace_home:
-		footprints.clear()
-		var porch=c.Layout.home_point(c,"Visitor")
-		if at_door(body):
-			body.velocity=Vector3.ZERO
+	if home:
+		var apron=c.ORIGIN+Space.point(c,"A02",Vector3(-12.86,.16,-14.25))
+		var offset=body.global_position-apron
+		if absf(offset.x)<2.5 and offset.z>=-4.6 and offset.z<.65:
+			footprints.clear()
+			approach_porch(body,target,apron,delta)
 			return
-		if body.near(porch,1.25) or body.near(target,1.5):
-			body.move_direct(target,delta)
-			return
-		target=porch
-	elif not footprints.is_empty():
+		if not trace_home:
+			footprints.clear()
+			target=apron
+	if not footprints.is_empty():
 		target=footprints[0]
 	if (not home or trace_home) and body.near(target,2.4):
 		body.move_direct(target,delta)

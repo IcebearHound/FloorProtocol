@@ -15,6 +15,7 @@ var journeys=[]
 var steps=0
 var qa_timing="accelerated"
 var native_route_scheduler=false
+var alley_return={}
 var native_scheduler_start={}
 var case_trace_rows=[]
 var case_trace_mode=""
@@ -1568,7 +1569,7 @@ func wait_actor(actor: String,phase: String,limit: int=2400) -> bool:
 		var body=c.five_day.actors.get(actor)
 		print("ACTOR_STATE ",c.public.five_day.world.actors.get(actor,{})," flags=",c.public.flags)
 		if is_instance_valid(body):
-			print("ACTOR_NAV ",body.navigator.native_reachable," goal=",body.navigator.last_goal," route=",body.navigator.route," at=",body.position-c.ORIGIN," velocity=",body.velocity)
+			print("ACTOR_NAV ",body.navigator.native_reachable," goal=",body.navigator.last_goal," route=",body.navigator.route," at=",body.global_position-c.ORIGIN," velocity=",body.velocity)
 			for i in body.get_slide_collision_count():
 				var hit=body.get_slide_collision(i); print("ACTOR_BLOCKER ",hit.get_collider().get_path()," normal=",hit.get_normal()," at=",hit.get_position()-c.ORIGIN)
 	return check(reached,"actor: "+actor+"/"+phase)
@@ -2308,7 +2309,36 @@ func run_home() -> bool:
 		key(KEY_E); key(KEY_E,false); await step(48)
 	return await walk_line("clear the front leaf",point("home_door")+c.five_day.alley.inward()*.75)
 
+# The 120 bootstrap ticks can already take a restored pursuer around
+# the porch. Observe that walk from the restored pose, not just its end.
+func observe_alley_return():
+	var body=c.five_day.actors.get("alley_figure")
+	if not is_instance_valid(body): return
+	var at=body.global_position-c.ORIGIN
+	var stride=at-alley_return.last
+	stride.y=0.
+	alley_return.longest=maxf(alley_return.longest,stride.length())
+	alley_return.front=maxf(alley_return.front,at.z)
+	alley_return.last=at
+
+func resume_alley_return():
+	var f=c.model.data.five_day
+	var row=f.world.actors.get("alley_figure",{})
+	if not f.done.has("wedge") or f.done.has("escape"): return
+	if not row.get("street",false) or row.get("phase","") not in ["pursuit","pounding"] or not c.five_day.alley.household_inside(): return
+	var at=Vector3(row.position[0],row.position[1],row.position[2])
+	var porch=c.Layout.home_point(c,"Visitor")-c.ORIGIN
+	var flank=absf(at.x-porch.x)>.85 and at.y<porch.y-.24 and absf(at.z-porch.z)<2.
+	alley_return={"host":p.global_position,"last":at,"longest":0.,"front":at.z,"flank":flank,"porch":porch}
+	physics_frame.connect(observe_alley_return)
+
 func alley_route():
+	if not alley_return.is_empty():
+		if not check(c.public.five_day.world.alley.lamps==3 and c.five_day.alley.safe_team(),"wedged escape resumes inside the shut front door after the three lamps"):
+			physics_frame.disconnect(observe_alley_return)
+			return
+		await alley_at_home()
+		return
 	if not await drink_water(): return
 	if not c.public.five_day.done.has("call"):
 		if not await phone("call"): return
@@ -2326,8 +2356,19 @@ func alley_route():
 		if not await walk_line("escape along surveyed shop lane",c.ORIGIN+at,true): return
 	if not check(not c.public.five_day.done.has("escape") and c.handbook.destination()=="home_door","street still dangerous; route home"): return
 	if not await run_home(): return
+	await alley_at_home()
+
+func alley_at_home():
 	await aim(c.targets.home_door)
-	if not await wait_actor("alley_figure","pounding",1500): return
+	var arrived=await wait_actor("alley_figure","pounding",1500)
+	if not alley_return.is_empty():
+		physics_frame.disconnect(observe_alley_return)
+		print("ALLEY_RETURN ",alley_return)
+		if not check(p.global_position.distance_to(alley_return.host)<.35,"host waits at the restored indoor pose"): return
+		if alley_return.flank:
+			if not check(alley_return.front>alley_return.porch.z+3.2 and alley_return.longest<.13,"pursuer rounds the porch on foot before climbing the front steps"): return
+	if not arrived: return
+	if not check(c.five_day.alley.at_door(c.five_day.actors.alley_figure),"pursuer reaches the actual outside of the front door"): return
 	if not check(c.five_day.alley.safe_team() and not c.public.five_day.done.has("escape"),"door shuts behind the last runner before pounding"): return
 	await capture_endpoint("alley-front-door")
 	if not await wait_actor("alley_figure","left",300): return
@@ -5157,6 +5198,7 @@ func run():
 		if not check(p.position.distance_to(expected)<.65,"actual saved pose restores within collision-safe tolerance"): game.request_quit(); return
 		print("CONTINUOUS_RESTORE_INVENTORY expected=",saved.personal_inventory," actual=",p.inventory.snapshot())
 		if not check(p.inventory.counts==saved.personal_inventory.counts and p.inventory.equipped==saved.personal_inventory.equipped,"actual personal inventory and equipped item survive loading"): quit(1); return
+		if resume=="D2-04": resume_alley_return()
 	# Observe restoration before ordinary phone enrollment changes equipment.
 	# The same original counts/equipped checks remain exact; no save is edited.
 	await step(120)
