@@ -4,6 +4,7 @@ extends RefCounted
 ## collision ahead of every accepted movement sample.
 const W=preload("res://scripts/campaign/safe07_walk.gd")
 const Span=preload("res://scripts/campaign/safe07_extension.gd")
+const Display=preload("res://scripts/campaign/section_display.gd")
 const Layers=preload("res://scripts/render_layers.gd")
 var root: Node3D
 var inks={}
@@ -18,6 +19,7 @@ var drift: MultiMeshInstance3D
 var eye: Camera3D
 var prior: Environment
 var mist: Environment
+var span_feed=-1.
 
 func fit(map: Node3D,depth):
 	root=Node3D.new()
@@ -53,6 +55,7 @@ static func pattern(key: Vector2i) -> Vector2i:
 	return Vector2i(key.x,k)
 
 func arrange(game,centres: Dictionary):
+	span_feed=-1.
 	var needed={}
 	for key in centres:
 		var reach=centres[key]
@@ -81,13 +84,12 @@ func arrange(game,centres: Dictionary):
 		else:
 			if not inks.has(id): inks[id]=Span.driver(id)
 			part=Span.make(root,game.world.layout.floors[3],id,inks[id],type.y)
+			part.set_meta("finishes",Display.collect_finishes(part.get_child(0)))
 			if id in [W.MAIN,W.WEST]: game.world.depth.folds.flows[id].extend(part)
 		part.position=Span.stride(id)*key.y
 		part.reset_physics_interpolation()
-		if id==W.PRINT:
-			# Rebuild these references on duplication: metadata would
-			# otherwise point at the lights on another rung of the loop.
-			part.set_meta("lamps",part.find_children("*","OmniLight3D",true,false))
+		# Duplicated bays share finishes but have their own light nodes.
+		part.set_meta("lamps",part.find_children("*","OmniLight3D",true,false))
 		models[type]=part
 		pieces[key]=part
 	for pool in spare.values():
@@ -245,6 +247,19 @@ func ticket_drift(at: Vector3,row: Dictionary,now: float):
 
 func display(game):
 	if view<0 or not inks.has(view): return
+	var supply=game.world.display
+	if supply.feed!=span_feed:
+		span_feed=supply.feed
+		for part in pieces.values():
+			Display.set_finishes(part.get_meta("finishes"),span_feed)
+			for lamp in part.get_meta("lamps"):
+				lamp.light_energy=lamp.get_meta("nominal")*lerpf(.13,1.,span_feed)
+		if mist:
+			mist.ambient_light_energy=supply.air.ambient_light_energy
+			mist.reflected_light_source=supply.air.reflected_light_source
+			mist.volumetric_fog_ambient_inject=supply.air.volumetric_fog_ambient_inject
+			mist.background_energy_multiplier=supply.air.background_energy_multiplier
+			mist.fog_light_energy=lerpf(.11,.47,span_feed)
 	var s=game.state
 	var row=s.get("imprints",{}).get(W.BOOKS[view],{})
 	var now=s.elapsed
@@ -287,7 +302,7 @@ func display(game):
 		light.light_cull_mask=W.view(view)
 		Layers.set_mask(light,W.view(view))
 		light.light_color=Color("ffac59") if returning else color
-		light.light_energy=(.24 if dark else 2.72 if i==0 else 1.37)*(1.-smoothstep(8.,14.,absf(d)))
+		light.light_energy=(.24 if dark else 2.72 if i==0 else 1.37)*(1.-smoothstep(8.,14.,absf(d)))*lerpf(.32,1.,span_feed)
 	if view==W.PRINT:
 		var develop=now-row.get("dark",INF)
 		var blackout=smoothstep(.132,.284,develop)-smoothstep(1.1,2.533,age)
@@ -295,7 +310,7 @@ func display(game):
 			if key.x!=view: continue
 			var part=pieces[key]
 			for lamp in part.get_meta("lamps"):
-				lamp.light_energy=lamp.get_meta("nominal")*(1.-.981*blackout)
+				lamp.light_energy=lamp.get_meta("nominal")*lerpf(.13,1.,span_feed)*(1.-.981*blackout)
 			if central(key): continue
 			var lift=part.get_node("Cassette")
 			var distance=absf(float(key.y)-2.)*W.GLASS

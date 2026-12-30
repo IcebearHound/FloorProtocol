@@ -26,6 +26,7 @@ var cages=[]
 var stops=[]
 var glass=[]
 var lanterns=[]
+var supply
 var clock=-INF
 var indicated=-1
 var light
@@ -78,6 +79,7 @@ static func make(parent: Node3D,world):
 	return lift
 
 func bind(world):
+	supply=world.display
 	var layout=world.layout
 	var source=layout.floors[0]
 	source.get_node("Details/f1_car").reparent(cabin)
@@ -189,7 +191,7 @@ func present(car: Dictionary,now: float):
 		for bars in glass:
 			for j in 7: bars[j].material_override=light if LED[code]&(1<<j) else dull
 	for lamp in lanterns:
-		lamp.light_energy=(.18 if t<.641 or t>1.193 else .467) if extra else 1.584
+		lamp.light_energy=(.18 if t<.641 or t>1.193 else .467) if extra else lerpf(.092,1.584,supply.feed)
 	for i in 3:
 		var gap=1. if i==car.dock else 0.
 		if moving:

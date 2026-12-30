@@ -45,7 +45,7 @@ func desks(map: Node3D,world):
 	var clock=room.get_node("staff_punch")
 	badge=stock.piece("check_absent",clock)
 	badge.hide()
-	Mount.light(clock,Vector3(0,.77,.62),Color("ffe1bc"),1.891,.903)
+	world.display.practical(Mount.light(clock,Vector3(0,.77,.62),Color("ffe1bc"),1.891,.903))
 	pilot=Mount.light(office,CALL,Color("ff823c"),.947,0.)
 	roller=room.get_node("office_platen")
 	lamp=Mount.light(room.get_node("office_machine"),Vector3(-.321,.457,-.147),Color("ffd195"),1.816,.926)
@@ -107,13 +107,14 @@ func tick(game):
 			return
 
 func present(game,book: Dictionary):
+	var work=.926*game.world.display.feed
 	if not book.has("payroll"):
+		lamp.light_energy=work
 		if feed.visible:
 			feed.hide()
 			badge.hide()
 			pilot.light_energy=0.
 			roller.rotation.x=0.
-			lamp.light_energy=.926
 		finished_at=-INF
 		return
 	var reel=book.payroll
@@ -138,7 +139,7 @@ func present(game,book: Dictionary):
 		badge.rotation.x=-.072
 	roller.rotation.x=-drawn/.045
 	pilot.light_energy=.794*float(fposmod(t,1.11)<.357 and t<6.)
-	lamp.light_energy=.926+.61*smoothstep(.814,1.,progress)
+	lamp.light_energy=work+.61*smoothstep(.814,1.,progress)
 	var show=game.world.imprint
 	show.play(game,reel+.12,"handset",feed.to_global(CALL),-10.)
 	show.play(game,reel+.493,"spindle_return",feed.to_global(ROLL.front()),-6.)

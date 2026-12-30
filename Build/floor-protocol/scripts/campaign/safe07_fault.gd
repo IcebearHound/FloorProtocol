@@ -16,7 +16,6 @@ const REPEAT=3.53
 const CALL=5.65
 var game
 var beacons=[]
-var circuits=[]
 var strips={}
 var last_age=-INF
 var last_time=-INF
@@ -37,6 +36,9 @@ static func on_grid(s: Dictionary) -> bool:
 	# The car may be occupied indefinitely. Only a real arrival has a
 	# pre-fault utility feed; a working reserve is not the utility feed.
 	return s.has("intake_arrival") and not s.get("power_done",false) and since_trip(s)<0.
+
+static func supplied(s: Dictionary) -> bool:
+	return s.get("power_done",false) or on_grid(s)
 
 static func quiet(s: Dictionary) -> bool:
 	return s.has("intake_arrival") and not s.get("power_done",false) and since_trip(s)<GUIDE_DELAY
@@ -63,18 +65,9 @@ func install(chapter):
 		spill.light_energy=0.; spill.light_specular=.21; spill.omni_range=4.9
 		spill.distance_fade_enabled=true; spill.distance_fade_begin=13.; spill.distance_fade_length=6.
 		beacons.append({"lens":lens,"spill":spill})
-	for item in game.world.fixtures:
-		var lobby=game.world.layout.at(item.pos).id=="elevator"
-		circuits.append({"item":item,"lobby":lobby,"from_lift":item.pos.distance_to(LIFT)*.005,
-			"from_board":item.pos.distance_to(game.world.targets.power.position)*.032})
-	# Warm fluorescent diffusers and lit transparencies run off the same
-	# feeder. Keep exit indicators, patient screens and evidence on battery.
+	# Only the removable enamel inserts belong to this campaign relay.
+	# SectionDisplay owns the permanent installation on every entry path.
 	var floor_root=game.world.get_node("Floor07")
-	for sheet in floor_root.get_node("Areas").get_children():
-		for key in ["Lamp","AtrGlow","AtrCall","AtrFeed","AtrOptics"]:
-			if not sheet.paints.has(key): continue
-			var rail=sheet.paints[key]
-			strips[rail]=rail.get_shader_parameter("light_output")
 	for insert in get_tree().get_nodes_in_group(&"safe07_enamel"):
 		if not floor_root.is_ancestor_of(insert): continue
 		var lamp=insert.material_override
@@ -97,15 +90,11 @@ func install(chapter):
 
 func _exit_tree():
 	# World is reused by the independent shift and the next campaign.
-	for branch in circuits:
-		branch.item.erase("feeder")
-		branch.item.erase("backup_tint")
 	dim_rails(1.)
 
 func dim_rails(factor: float):
 	for mat in strips:
-		if mat is ShaderMaterial: mat.set_shader_parameter("light_output",strips[mat]*factor)
-		else: mat.emission_energy_multiplier=strips[mat]*factor
+		mat.emission_energy_multiplier=strips[mat]*factor
 
 func crossed(age: float,at: float) -> bool:
 	# Don't drain a queue of historic cues after a late packet or load.
@@ -137,11 +126,11 @@ func restored(now: float):
 	# the local branch, not a sound pinned to their remote cabinet.
 	var nearest: Dictionary={}
 	var distance=INF
-	for branch in circuits:
-		var d=branch.item.pos.distance_squared_to(game.local_player.position)
-		if d<distance: nearest=branch; distance=d
-	if not nearest.is_empty() and nearest.from_board>.52:
-		game.sound.spatial("safe07_close",nearest.item.pos,-18.)
+	for item in game.world.fixtures:
+		var d=item.pos.distance_squared_to(game.local_player.position)
+		if d<distance: nearest=item; distance=d
+	if not nearest.is_empty() and nearest.pos.distance_to(game.world.targets.power.position)*.032>.52:
+		game.sound.spatial("safe07_close",nearest.pos,-18.)
 
 func follow(s: Dictionary,age: float):
 	var now=float(s.elapsed)
@@ -169,18 +158,6 @@ func follow(s: Dictionary,age: float):
 		var warning=(.16*smoothstep(.36,.84,t)+.84*swell)*(1.-ramp)
 		unit.lens.emission_energy_multiplier=warning*4.1
 		unit.spill.light_energy=warning*2.47
-	# A short, single brownout followed by low emergency tubes. Keep all
-	# gameplay warnings, remote lamp tests and player exposure independent.
-	for branch in circuits:
-		var item=branch.item
-		var u=t-branch.from_lift
-		var reset=smoothstep(branch.from_board,branch.from_board+.53,recovery)
-		var loss=smoothstep(0.,.135,u)*(1.-reset)
-		var backup=smoothstep(.44,1.07,u)
-		var level=lerpf(.18 if branch.lobby else .39,.53 if branch.lobby else .68,smoothstep(3.8,7.5,u))
-		var dye=Color("ff9956") if branch.lobby else Color("c4d3f5")
-		item.feeder=lerpf(1.,.025+backup*level,loss)
-		item.backup_tint=item.color.lerp(dye,loss*(.81 if branch.lobby else .39))
 	var dim=smoothstep(.04,.19,t)*(1.-ramp)
 	var standby=smoothstep(1.,1.62,t)
 	dim_rails(lerpf(1.,.29*standby,dim))

@@ -203,6 +203,8 @@ func sync(g,delta: float):
 	var installed=2 if s.fuses_installed else int(s.get("fuses_inserted",0))
 	var now=float(s.elapsed)
 	var grid=Fault.on_grid(s)
+	# A small battery work light keeps the physical fuse sockets legible.
+	bench_light.light_energy=.78 if grid or s.power_done else .132
 	if s.power_done and (not prior_done or not started or powered_at>now):
 		powered_at=now if started else now-3.
 	if not s.power_done: powered_at=-1.

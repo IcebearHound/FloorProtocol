@@ -125,7 +125,7 @@ func display(game):
 		var in_use=w.get("leg",-1)==i
 		var active=in_use and not w.has("restored")
 		var thump=t-w.get("touch",-INF)
-		bank.light.light_energy=.31 if not active else .694+.088*sin(t*2.71)
+		bank.light.light_energy=lerpf(.043,.31,game.world.display.feed) if not active else .694+.088*sin(t*2.71)
 		var recoil=t-w.get("recoil",-INF)
 		var settle=t-w.get("restored",-INF)
 		for k in 3:

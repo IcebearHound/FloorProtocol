@@ -2,6 +2,7 @@ extends SceneTree
 ## Deterministic presentation edges, without a save or an audio device.
 const Signs=preload("res://scripts/campaign/safe07_signs.gd")
 const Fault=preload("res://scripts/campaign/safe07_fault.gd")
+const Display=preload("res://scripts/campaign/section_display.gd")
 const Hearing=preload("res://scripts/nearby_sounds.gd")
 
 class Floor extends Node3D:
@@ -28,8 +29,9 @@ class Floor extends Node3D:
 
 var failures=0
 var shift=Floor.new()
-var state={"elapsed":0.,"intake_arrival":{},"power_done":false}
+var state={"terraced":true,"elapsed":0.,"intake_arrival":{},"power_done":false}
 var fault
+var display=Display.new()
 
 func expect(pass_test: bool,label: String):
 	if not pass_test:
@@ -37,11 +39,13 @@ func expect(pass_test: bool,label: String):
 		push_error(label)
 
 func attach():
+	display.reset_supply()
 	fault=Fault.new(); shift.add_child(fault)
 	fault.install({"game":shift})
 
 func show_at(age):
 	state.elapsed=7.+age
+	display.supply(state)
 	fault.follow(state,age)
 
 func _initialize(): run.call_deferred()
@@ -63,19 +67,26 @@ func printed_faces():
 			clips.append(rect)
 			seen[key]=true
 	var size=Vector2(2.14,.32)
-	var front=Signs.place(shift,Vector3.ZERO,size,"←西寝室",Basis.IDENTITY,.5).material_override
-	var back=Signs.place(shift,Vector3.ZERO,size,"西寝室→",Basis(Vector3.UP,PI),.3).material_override
+	var front=Signs.place(shift.get_node("Floor07"),Vector3.ZERO,size,"←西寝室",Basis.IDENTITY,.5).material_override
+	var back=Signs.place(shift.get_node("Floor07"),Vector3.ZERO,size,"西寝室→",Basis(Vector3.UP,PI),.3).material_override
 	expect(front.albedo_texture==back.albedo_texture and front.uv1_offset!=back.uv1_offset and back.uv1_scale.x>0.,"two different plates for opposite approaches")
 	return [front,back]
 
 func run():
 	preload("res://scripts/sound.gd").ensure_buses()
 	root.add_child(shift); shift.add_child(shift.local_player)
+	var floor_root=Node3D.new(); floor_root.name="Floor07"; shift.add_child(floor_root)
+	display.normal_air=Environment.new()
+	display.air=display.normal_air.duplicate()
+	display.lamps=shift.fixtures
 	for at in [Vector3(0,2.8,16),Vector3(23,2.8,-16)]:
-		shift.fixtures.append({"pos":at,"color":Color.WHITE})
+		shift.fixtures.append({"pos":at,"color":Color.WHITE,"room":shift.at(at).id,"well":false,
+			"cut":at.distance_to(Fault.LIFT)*.005,"pickup":at.distance_to(shift.targets.power.position)*.032,
+			"reserve":Display.reserve("tube",true,0)})
 	var signs=printed_faces()
 	var hall=shift.fixtures[0]; var plant=shift.fixtures[1]
 	attach()
+	display.supply(state)
 	fault.follow(state,-100.)
 	expect(hall.feeder==1. and Fault.on_grid(state) and Fault.quiet(state),"ride remains fully lit without fuse guidance")
 	state.intake_arrival.trip_at=7.
@@ -88,7 +99,7 @@ func run():
 	expect(signs[0].emission_energy_multiplier==0. and signs[1].emission_energy_multiplier==0.,"dark enamel still reflects light")
 	show_at(.93); show_at(1.21)
 	expect(shift.moves==["hurt","crouch_idle"] and shift.cues.size()==4,"clerk takes cover; the first two zones sound")
-	expect(hall.feeder>.15 and hall.feeder<.3 and fault.beacons[0].spill.light_energy>1.,"dim emergency supply and illuminated sounder")
+	expect(hall.feeder>.09 and hall.feeder<.13 and fault.beacons[0].spill.light_energy>1.,"dim emergency supply and illuminated sounder")
 	show_at(3.62)
 	expect(is_equal_approx(signs[0].emission_energy_multiplier,.145),"emergency strip lights the plate at 29 percent")
 	expect(shift.cues.back()==["safe07_horn",Fault.DOOR] and fault.beacons[1].spill.light_energy>1.,"the second horn comes from the way out")
@@ -111,7 +122,7 @@ func run():
 	expect(hall.feeder==1. and fault.beacons[0].spill.light_energy==0.,"mains restored and alarms off")
 	fault.free()
 	expect(is_equal_approx(signs[0].emission_energy_multiplier,.5) and is_equal_approx(signs[1].emission_energy_multiplier,.3),"independent plate exposure restored")
-	expect(not hall.has("feeder") and not hall.has("backup_tint"),"independent shift keeps its fixture defaults")
+	expect(hall.feeder==1. and hall.backup_tint==hall.color,"removing the incident does not alter restored lighting")
 	shift.cues.clear(); attach()
 	show_at(13.5)
 	expect(hall.feeder==1. and not Fault.on_grid(state) and shift.cues.is_empty(),"powered checkpoint does not replay the contactor")
@@ -120,7 +131,7 @@ func run():
 	expect(shift.cues.is_empty(),"mid-incident checkpoint does not replay elapsed cues")
 	fault.free(); attach()
 	state.erase("intake_arrival"); show_at(-3.); show_at(.02); show_at(1.2)
-	expect(not Fault.on_grid(state) and not Fault.quiet(state) and shift.cues.is_empty() and hall.feeder>.5,"direct and legacy entry have no false emergency sequence")
+	expect(not Fault.on_grid(state) and not Fault.quiet(state) and shift.cues.is_empty() and is_equal_approx(hall.feeder,hall.reserve),"direct and legacy entry use battery light without replaying the incident")
 	shift.free()
 	print("SAFE07_FAULT failures=",failures)
 	quit(1 if failures else 0)

@@ -207,7 +207,7 @@ func display(game):
 		unit.die.position.y=1.344-maxf((.164 if valid else .075)*action,.113*chase)
 		unit.paid.visible=posmod(-i,3)>=3-paid and (i!=match_id or slip>.14)
 		var delay=.108*absf(float(match_id-i)) if match_id!=null else .0
-		var on=1.-.61*smoothstep(.24+delay,1.14+delay,age)
+		var on=lerpf(.074,1.,game.world.display.feed)*(1.-.61*smoothstep(.24+delay,1.14+delay,age))
 		unit.top.light_energy=1.41*on
 		unit.rear.light_energy=1.07*on+action+2.73*chase
 		if pulse>=.0 and pulse<1.:

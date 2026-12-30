@@ -34,7 +34,7 @@ func install(map: Node3D,world):
 	glass.set_shader_parameter("empty_room",preload("res://assets/last_service/atrium_empty03.jpg"))
 	blue=Mount.light(set_frame,Vector3.BACK*.226,Color("b8ceff"),1.768,.289)
 	blue.light_specular=0.
-	Mount.light(sofa,Vector3(0,2.582,.424),Color("ffdaaa"),3.237,1.088)
+	world.display.practical(Mount.light(sofa,Vector3(0,2.582,.424),Color("ffdaaa"),3.237,1.088))
 
 func tick(game):
 	var s=game.state

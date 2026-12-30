@@ -2,6 +2,7 @@ extends RefCounted
 ## Door roots stay in survey coordinates. Both leaf colliders travel on
 ## the rail, while the beacon, pressure needle and glass stay on the jamb.
 const Air=preload("res://scripts/campaign/safe07_airlock.gd")
+const Fault=preload("res://scripts/campaign/safe07_fault.gd")
 const Cast=preload("res://scripts/campaign/night_cast.gd")
 const Glass=preload("res://shaders/checkpoint_glass.gdshader")
 const VISIT=[Air.A,Air.B,Air.C,Air.D]
@@ -73,10 +74,10 @@ func present(game,delta: float):
 			gear.light.albedo_color=color
 			gear.light.emission=color
 		gear.needle.rotation.z=1.71-3.32*pressure-.25*door.amount
-	var loss=not s.power_done and s.has("intake_arrival") and s.intake_arrival.has("trip_at")
+	var loss=not Fault.supplied(s)
 	if lost_power!=loss:
 		lost_power=loss
-		stock.dress("Lamp",0).set_shader_parameter("light_output",.58 if loss else 3.2)
+		stock.dress("Lamp",0).set_shader_parameter("light_output",.11 if loss else 3.2)
 	var now=float(s.elapsed)
 	var stamp=int(s.get("visitor_serial",0))
 	var changed=serial!=stamp
