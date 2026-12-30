@@ -298,6 +298,8 @@ def arguments(options, log, side):
         args += ['--extra-tour']
     if options.captures and options.case in ('rides', 'riders', 'cabin', 'rail'):
         args += ['--photos']
+    if options.case == 'cabin' and options.full_fleet:
+        args += ['--full-fleet']
     return args
 
 
@@ -760,6 +762,7 @@ def main():
     parser.add_argument('--checkpoints', default='', help='Comma separated route stops for subsequent tests')
     parser.add_argument('--output', type=Path, help='New folder for results and follow-up test saves; default: discard')
     parser.add_argument('--captures', action='store_true', help='Keep captures in --output for visual review')
+    parser.add_argument('--full-fleet', action='store_true', help='Require every catalogued car in the cabin pass, including licensed models')
     options = parser.parse_args()
     if os.name != 'nt':
         parser.error('Windows player required')
@@ -804,6 +807,8 @@ def main():
         parser.error('--memory requires --output')
     if options.captures and not options.output:
         parser.error('Select a new --output directory for captured frames')
+    if options.full_fleet and options.case != 'cabin':
+        parser.error('--full-fleet requires --case cabin')
     if options.save:
         options.save = options.save.resolve(strict=True)
     if not options.save and (options.case in SAVE_CASES or options.resume):

@@ -21,6 +21,13 @@ func press_view(code: int):
 	key(code); key(code,false)
 	await step(5); await after_lens()
 
+func capture_view(label: String):
+	if not shots: return
+	await photo(label)
+	var path=OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-"+label+".png")
+	var picture=FileAccess.open(path,FileAccess.READ)
+	check(picture!=null and picture.get_length()>0,"saved "+label)
+
 func skin_visible() -> bool:
 	var group=p.get_node_or_null("RidingSkin")
 	if not is_instance_valid(group) or not group.is_visible_in_tree() or group.pieces.is_empty(): return false
@@ -74,7 +81,7 @@ func board_view():
 	rides.Rider.look(p,rec,Vector2(0,-1800 if game.invert_y else 1800))
 	await after_lens()
 	check(p.camera.global_basis.z.y>.98,"look down to both footpads")
-	await photo("eye-board-pads")
+	await capture_view("eye-board-pads")
 	await press_view(KEY_G); await step(36); await after_lens()
 	check(view.gaze.length()<.012,"G recentres while stationary")
 	await press_view(KEY_C)
@@ -86,7 +93,7 @@ func board_view():
 	await settle_trail()
 	var trail=c.handbook.markers.trail
 	check(trail.mode==trail.Mode.HELMET and not rec.eye,"explicit eye projection does not require a wall")
-	await photo("eye-board")
+	await capture_view("eye-board")
 	rides.Rider.look(p,rec,Vector2(335,0))
 	Input.action_press("forward"); await step(168)
 	Input.action_release("forward")
@@ -103,7 +110,7 @@ func board_view():
 	var app=phone.camera_app
 	await press_view(KEY_C)
 	check(app.front and game.ride_first_person and view.active and (app.camera.cull_mask&6)==4,"phone C selects selfie, with one complete resident")
-	await photo("eye-board-selfie")
+	await capture_view("eye-board-selfie")
 	await press_view(KEY_C)
 	check(not app.front and (app.camera.cull_mask&6)==2,"phone rear follows the eye, not the chase boom")
 	await press_view(KEY_TAB)
@@ -139,7 +146,7 @@ func driver_lenses(v):
 	Input.action_press(Rear); await after_lens()
 	var at=v.frame.affine_inverse()*p.camera.global_position
 	check(p.camera.global_basis.z.dot(v.frame.basis.z)<-.9 and at.z<v.spec.hull.y+v.spec.size.z*.5-.1 and is_instance_valid(eye_skin) and not eye_skin.visible,v.code+" rear check inside the swept vehicle")
-	await photo("eye-rear-"+v.code)
+	await capture_view("eye-rear-"+v.code)
 	Input.action_release(Rear); await after_lens()
 	check(skin_visible() and is_equal_approx(p.camera.fov,fov),v.code+" return from rear to grips")
 
@@ -176,11 +183,11 @@ func seat_sample(v,seat: int):
 			check(absf(rack.x-.5)<.075 and rack.y>.6,label+" driver aligned with wheel")
 	else:
 		check(local.y>1.4 and (local.z<.2 if seat==0 else local.z>.54 and absf(local.x)>.16),label+" pilot or over-shoulder pillion")
-	await photo("eye-"+label)
+	await capture_view("eye-"+label)
 	if seat==0:
 		if v.code in ["elva","spagattishu","frackwarden"]: await driver_lenses(v)
 		rides.Rider.look(p,rec,Vector2(0,280 if not game.invert_y else -280))
-		await photo("eye-controls-"+label)
+		await capture_view("eye-controls-"+label)
 	if v.code=="elva" and seat==1:
 		key(KEY_F); key(KEY_F,false); await after_lens()
 		check(rec.seat==0 and not view.active and normal_near(),"handing over the wheel releases passenger lens")
@@ -208,6 +215,11 @@ func parked_fleet():
 	var stage=Transform3D(Basis.IDENTITY,c.ORIGIN+Vector3(-27.1,.16,-25.))
 	var models=Cars.keys()
 	check("elva" in models,"installed open two-seater")
+	# A public checkout can inspect just its installed models. For a
+	# complete candidate an omitted car must not silently drop its seats.
+	if "--full-fleet" in OS.get_cmdline_user_args():
+		for model in Cars.MODELS:
+			check(model in models,"full fleet includes "+model)
 	var expected=0
 	for model in ["motorcycle"]+models:
 		var number=Cars.seat_count(model) if model!="motorcycle" else 2
@@ -228,7 +240,8 @@ func route():
 	game.set_process(true); game.pointer.engaged=true
 	c.close_panel(); c.actions.finish(true); game.ui_block=false; c.paused=false
 	rides=c.rides; origin=p.global_position; baseline=c.model.data.duplicate(true)
-	shots=DisplayServer.get_name()!="headless" and "--photos" in OS.get_cmdline_user_args()
+	shots="--photos" in OS.get_cmdline_user_args()
+	if shots and not check(DisplayServer.get_name()!="headless","seat photos require a renderer"): return
 	walk_near=p.camera.near; walk_mask=p.camera.cull_mask
 	# Same open northbound job as qa_watch_round; restore D1-01 below.
 	var story=c.model.data.five_day
