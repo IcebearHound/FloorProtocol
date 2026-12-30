@@ -136,7 +136,7 @@ func lamp_visible(ch: int) -> bool:
 	return float(s.get("lamp_tests",{}).get(ch,0))>float(s.get("elapsed",0))
 
 func fixed(p) -> bool:
-	return p.stationary_monitor and game._near(p,"security",4.6)
+	return p.stationary_monitor and game._near(p,"security",preload("res://scripts/interaction_reach.gd").RANGE)
 
 func append_log(ch: int,message: String):
 	game.state.monitor_log.push_front({"time":game.state.elapsed,"ch":ch,"message":message})

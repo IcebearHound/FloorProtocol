@@ -153,8 +153,8 @@ func transact(id: int,value: String,station: String):
 	var s=c.model.data.spiderbot; var p=c.game.players[id]
 	if value=="dock" and s.get("packed",false):
 		var physical=load("res://scripts/campaign/physical_items.gd")
-		if not physical.held(c,id,"spiderbot") or not physical.aimed(p,c.targets.get(station),4.6): c.send_message(id,"先从背包拿出机器狗，对准充电座按 E 部署。"); return
-	if value=="pack" and not load("res://scripts/campaign/physical_items.gd").aimed(p,c.targets.get(station),4.6): return
+		if not physical.held(c,id,"spiderbot") or not physical.aimed(p,c.targets.get(station)): c.send_message(id,"先从背包拿出机器狗，对准充电座按 E 部署。"); return
+	if value=="pack" and not load("res://scripts/campaign/physical_items.gd").aimed(p,c.targets.get(station)): return
 	if s.get("destroyed",false): c.send_message(id,"机器狗已损毁。最后坐标与任务记录仍可查看，今夜无需取回。"); return
 	if not s.get("owned",true): c.send_message(id,"尚未拥有机器狗。请在手机社区商店购买后再部署。"); return
 	if value in ["window_out","window_in"]:

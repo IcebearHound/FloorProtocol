@@ -67,7 +67,7 @@ func store_gear(key: String,id: int):
 	if state().gear.get(key,false): return
 	var physical=preload("res://scripts/campaign/physical_items.gd")
 	var item="well_toolbox" if key=="well_tools" else key
-	if not physical.held(c,id,item) or not physical.aimed(c.game.players.get(id),c.targets.get("five_lower_stock"),4.6):
+	if not physical.held(c,id,item) or not physical.aimed(c.game.players.get(id),c.targets.get("five_lower_stock")):
 		c.send_message(id,"从背包选中「"+physical.TITLES.get(item,item)+"」，对准储备处按 E 存放。"); return
 	if key!="well_tools": physical.bag(c.model.data,c.member_tokens[id])[item]=0
 	if key=="well_tools":
@@ -104,7 +104,7 @@ func request(id: int,value: String):
 	if not c.game.authority or c.paused or c.failure or not c.member_tokens.has(id): return
 	if w.request_context(id,"five_lower_stock").is_empty(): c.send_message(id,"请到一楼卫生间储物处存取。"); return
 	var player=c.game.players.get(id)
-	if not Physical.aimed(player,c.targets.get("five_lower_stock"),4.6) or player.revive_target!=0: return
+	if not Physical.aimed(player,c.targets.get("five_lower_stock")) or player.revive_target!=0: return
 	var data=c.model.data; var s=state()
 	if value not in ["radio","store_all"] and value.get_slice_count(":")!=2: return
 	var guided=value.begins_with("fill:")

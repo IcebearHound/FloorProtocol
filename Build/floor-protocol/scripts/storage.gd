@@ -10,7 +10,7 @@ func reset():
 		game.state.containers[key]={"items":{game.state.loot[key]:1},"revision":0}
 
 func valid(p,key: String) -> bool:
-	return game.phase=="playing" and not p.captured and not p.downed and not p.hidden and p.death_until<=game.state.elapsed and game.state.containers.has(key) and game._near(p,key,4.6)
+	return game.phase=="playing" and not p.captured and not p.downed and not p.hidden and p.death_until<=game.state.elapsed and game.state.containers.has(key) and game._near(p,key)
 
 func open(p,key: String):
 	if not valid(p,key) or not game.state.searched.has(key): return
@@ -112,7 +112,7 @@ func transfer_fuses(p,delta: int):
 		game.task_complete("取回保险丝  %d / 2"%mini(ready,2),p.peer_id)
 
 func transfer(p,key: String,item: String,quantity: int,direction: String) -> bool:
-	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6) or p.inventory.busy(p) or p.inventory.bag_open: return false
+	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area")) or p.inventory.busy(p) or p.inventory.bag_open: return false
 	if direction=="put" and p.inventory.equipped!=item:
 		if p.inventory.amount(item,p)==0: p.remove_meta("physical_container")
 		game.notify_player(p.peer_id,"手里没有这件物品。",2)

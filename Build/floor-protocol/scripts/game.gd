@@ -15,6 +15,7 @@ const VERSION = "0.24.0-dev.20261229"
 # Continuous sections replicate the occupied lane, not a landing revision.
 const NETWORK_PROTOCOL = 128
 const Seam=preload("res://scripts/campaign/safe07_seam.gd")
+const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const Freight=preload("res://scripts/campaign/safe07_freight.gd")
@@ -1447,7 +1448,7 @@ func _accept_input(id: int,packet: Dictionary):
 	p.crouching=bool(packet.get("crouch",false))
 	p.flashlight=bool(packet.get("flashlight",true))
 	p.monitor=bool(packet.get("monitor",false)) and p.battery>0 and not p.captured
-	p.stationary_monitor=bool(packet.get("stationary",false)) and _near(p,"security",4.6)
+	p.stationary_monitor=bool(packet.get("stationary",false)) and _near(p,"security")
 	if p.stationary_monitor: p.monitor=bool(packet.get("monitor",false)) and not p.captured
 	p.channel=clampi(int(packet.get("channel",0)),0,7)
 	if p.station_latched and not packet.get("grasp",packet.get("hold",false)): p.station_latched=false
@@ -1619,7 +1620,7 @@ func _tick_players(delta):
 			p.exposure=maxf(0,p.exposure-delta*1.9)
 		p.current_violation=breaking
 		if RosterClock.step(self,p,delta): continue
-		if p.task_hold and _near(p,p.task_target,4.6):
+		if p.task_hold and _near(p,p.task_target):
 			var key=p.task_target
 			if p.hold_key!=key:
 				p.hold_progress=0
@@ -1669,16 +1670,19 @@ func clear_line(from: Vector3,to: Vector3,mask:=9) -> bool:
 	_sight_ray.from=from; _sight_ray.to=to; _sight_ray.collision_mask=mask
 	return get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty()
 
-func within_reach(at: Vector3,key: String,distance: float=4.6) -> bool:
+func station_distance(at: Vector3,key: String) -> float:
+	return at.distance_to(Levels.seated(world.targets[key].position))
+
+func within_reach(at: Vector3,key: String,distance: float=Reach.RANGE) -> bool:
 	var item=world.targets[key]
 	var target=item.position
-	var gap=at.distance_to(Levels.seated(target))
+	var gap=station_distance(at,key)
 	if gap>minf(distance,item.get("reach",distance)): return false
 	# Face-mounted panels are operated from the aisle, not through the
 	# generator or from the narrow gap between it and the wall.
 	return not item.has("front") or (at-target).dot(item.front)>maxf(.32,.57*gap)
 
-func _near(p,key: String,distance: float=4.6) -> bool:
+func _near(p,key: String,distance: float=Reach.RANGE) -> bool:
 	if not world.targets.has(key) or p.captured or not Passage.allows(p,key) or not within_reach(p.position,key,distance): return false
 	var target=world.targets[key].position
 	if key in Airlock.RAIL: return Airlock.reachable(self,p.position,key)
@@ -1724,7 +1728,7 @@ func _action(id: int,action: String,value: String):
 	if action in ["install_fuse","repair_digit"] and preload("res://scripts/campaign/safe07_fault.gd").on_grid(state): return
 	match action:
 		"door":
-			if world.doors.has(value) and _near(p,value,4.6):
+			if world.doors.has(value) and _near(p,value):
 				if world.doors[value].locked:
 					notify_player(id,"收容门由复核系统控制。请使用门外复核面板。",3); return
 				if Airlock.return_only(self,value,p.position):
@@ -1741,7 +1745,7 @@ func _action(id: int,action: String,value: String):
 				_update_door_navigation(value)
 		"install_fuse":
 			if state.fuses_installed or p.inventory.equipped!="fuse" or p.inventory.amount("fuse",p)<1 or p.inventory.busy(p) or p.inventory.bag_open: return
-			if not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.get("power",{}).get("area"),4.6): return
+			if not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.get("power",{}).get("area")): return
 			p.inventory.counts.fuse-=1; state.team_fuses-=1; state["fuses_inserted"]=int(state.get("fuses_inserted",0))+1
 			if p.inventory.counts.fuse==0: p.inventory.equipped="none"
 			state.fuses_installed=state.fuses_inserted>=2; p.inventory.begin(p,"interact")
@@ -1751,7 +1755,7 @@ func _action(id: int,action: String,value: String):
 		"repair_digit":
 			if not state.fuses_installed or state.power_done or state.elapsed<state.repair_next: return
 			if value not in ["1","2","3"] or p.monitor or p.inventory.bag_open: return
-			if not _near(p,"power") or not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.power.area,4.6): return
+			if not _near(p,"power") or not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.power.area): return
 			# A closed blade cannot be raised a second time, even if two
 			# players pull the same breaker on this frame.
 			if state.sequence.slice(0,state.repair_step).has(int(value)): return

@@ -113,6 +113,20 @@ func exercise_focus(chapter):
 	p.add_child(p.camera); p.camera.position.y=1.64
 	var field=Field.new(); root.add_child(field); field.campaign=chapter; p.game=field
 	var eye=p.camera.global_position
+	# Put the front face just inside/outside each limit. Even a centred
+	# reticle and an overlapping assist halo must not extend the reach.
+	for key in ["water_HouseA_0","phone"]:
+		var depth:=1.6 if key=="water_HouseA_0" else 2.5
+		var prop=area(key,eye+Vector3.FORWARD*(depth+.08))
+		prop.get_child(0).shape.size=Vector3(.4,.6,.2)
+		chapter.targets={key:prop}
+		await physics_frame; await physics_frame
+		check(chapter.Reach.accessible(p,prop) and physical.aimed(p,prop),key+" reachable by surface, not centre")
+		prop.position.z-=.04
+		await physics_frame; await physics_frame
+		check(not chapter.Reach.accessible(p,prop) and not physical.aimed(p,prop),key+" out of hand reach")
+		check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},chapter.Reach.RANGE).is_empty(),key+" no reach bonus from aim assist")
+		prop.free()
 	var face=area("five_repair_worker",eye+Vector3(.01,-.4,-2.))
 	face.get_child(0).shape.size=Vector3(.41,.62,.39)
 	var worker=Node3D.new(); root.add_child(worker); worker.position=Vector3(40,0,-2)
@@ -121,7 +135,7 @@ func exercise_focus(chapter):
 	tray.get_child(0).shape.size=Vector3(.2,.2,.2)
 	chapter.targets={"tray":tray,"five_repair_worker":face}
 	await physics_frame; await physics_frame
-	check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},4.6)=="five_repair_worker","looking at the worker's face beats a nearer off-axis tray")
+	check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},chapter.Reach.RANGE)=="five_repair_worker","looking at the worker's face beats a nearer off-axis tray")
 	check(physical.aimed(p,face,2.5) and not physical.aimed(p,tray,2.5),"host accepts only the same handoff recipient")
 	check(not physical.aimed(p,face,1.5),"a head is not extra reach")
 	tray.position.x=40
@@ -147,7 +161,7 @@ func exercise_focus(chapter):
 	phone.get_child(0).shape.size=Vector3(.2,.2,.2)
 	chapter.targets.phone=phone
 	await physics_frame; await physics_frame
-	check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},4.6)=="phone" and physical.aimed(p,phone,2.5),"the closer edge wins when two expanded margins overlap")
+	check(chapter.assisted_aim(p,eye,Vector3.FORWARD,{},chapter.Reach.RANGE)=="phone" and physical.aimed(p,phone,2.5),"the closer edge wins when two expanded margins overlap")
 	phone.position.x=39.40
 	await physics_frame; await physics_frame
 	check(physical.aimed(p,tray,2.5) and not physical.aimed(p,phone,2.5),"compact objects stop attracting beyond their own margin")
@@ -160,16 +174,24 @@ func exercise_focus(chapter):
 	tray.remove_meta("campaign_target"); tray.set_meta("interaction","reception")
 	floor_space.targets.reception={"area":tray}
 	floor_space.reception_npc.hide()
-	check(physical.aimed(p,tray,4.6),"a near miss works on an unstaffed facility counter too")
+	check(physical.aimed(p,tray),"a near miss works on an unstaffed facility counter too")
 	floor_space.reception_npc.show()
 	tray.position.x=40.8
 	await physics_frame
-	check(physical.aimed(p,tray,4.6),"the night shift visitor also represents the counter")
+	check(physical.aimed(p,tray),"the night shift visitor also represents the counter")
 	var wall=StaticBody3D.new(); root.add_child(wall); wall.position=eye+Vector3.FORWARD*1.5
 	var slab=CollisionShape3D.new(); slab.shape=BoxShape3D.new(); slab.shape.size=Vector3(3,3,.1); wall.add_child(slab)
 	await physics_frame; await physics_frame
-	check(not physical.aimed(p,tray,4.6),"a visible desk cannot borrow the body of a visitor behind a wall")
+	check(not physical.aimed(p,tray),"a visible desk cannot borrow the body of a visitor behind a wall")
 	wall.free(); worker.free(); face.free(); tray.free()
+	var panel=area("panel",eye+Vector3.FORWARD*3.5)
+	await physics_frame; await physics_frame
+	var end=eye+Vector3.FORWARD*chapter.Reach.LOOK_RANGE
+	floor_space.targets={"metro_depart":{"area":panel}}
+	check(chapter.Focus.facility(p,eye,end,chapter.Reach.RANGE,true).is_empty(),"reading distance does not extend to the departure control")
+	floor_space.targets={"metro_lights":{"area":panel}}
+	check(chapter.Focus.facility(p,eye,end,chapter.Reach.RANGE,true)=="metro_lights","train lights are still readable from the platform")
+	panel.free()
 	var ground=preload("res://scripts/ground_items.gd").new()
 	ground.game=field
 	p.pitch=-PI*.25

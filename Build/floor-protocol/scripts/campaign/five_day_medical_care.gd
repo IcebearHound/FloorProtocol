@@ -398,7 +398,7 @@ func take_card(id: int):
 	if f.event!="D5-07" or not f.done.has("dress") or f.done.has("record"): return
 	var p=c.game.players.get(id); var token=str(c.member_tokens.get(id,""))
 	if not is_instance_valid(p) or token.length()!=64 or w.request_context(id,"medical_card").is_empty(): return
-	if not Physical.aimed(p,c.targets.five_medical_card,4.6) or p.inventory.busy(p): return
+	if not Physical.aimed(p,c.targets.five_medical_card) or p.inventory.busy(p): return
 	var bags=c.model.data.physical_items.bags
 	for other in bags:
 		if other!=token and int(bags[other].get("medical_card",0))>0:

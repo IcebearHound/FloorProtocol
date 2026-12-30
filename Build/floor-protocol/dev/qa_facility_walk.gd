@@ -94,7 +94,7 @@ func approach(key: String) -> bool:
 		if guide.in_reach(p,key,3.):
 			Input.action_release("forward"); Input.action_release("sprint")
 			for i in 12: face(point); await advance()
-			if p.aim_target()==key and game._near(p,key,4.6): return true
+			if p.aim_target()==key and game._near(p,key): return true
 		if now>=next:
 			guide.refresh()
 			if guide.selected!=key:

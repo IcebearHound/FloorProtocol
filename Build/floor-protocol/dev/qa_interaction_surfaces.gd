@@ -3,16 +3,19 @@ extends "res://dev/qa_hallway_hud.gd"
 ## Use the actual A02 porch, live counters, player camera and physics.
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 
-func look(at: Vector3,point: Vector3,key: String):
+func point_from(at: Vector3,point: Vector3):
 	p.global_position=at
 	p.camera.global_position=at+Vector3.UP*1.64
 	p.camera.look_at(point)
 	var dir3=-p.camera.global_basis.z
 	p.yaw=atan2(-dir3.x,-dir3.z); p.pitch=asin(dir3.y)
+
+func look(at: Vector3,point: Vector3,key: String):
+	point_from(at,point)
 	var chosen=c.aim()
 	print("FOCUS ",key," -> ",chosen," layer=",c.targets[key].collision_layer)
 	check(chosen==key and c.presentation_aim()==key,"HUD and input resolve "+key)
-	check(Physical.aimed(p,c.targets[key],4.6),"physical handoff accepts "+key)
+	check(Physical.aimed(p,c.targets[key]),"physical handoff accepts "+key)
 
 func clearance(box: Node3D,key: String):
 	var shell=box.get_node("SealedCarton")
@@ -33,9 +36,33 @@ func clearance(box: Node3D,key: String):
 	check(c.Reach.first_box(c.targets[key]).shape.size.x>=bounds.size.x,key+" full width covered")
 	check(c.Reach.nearest(c.targets[key],box.global_position).is_equal_approx(box.global_position),key+" target follows the box")
 
+func dispenser_distance():
+	var key="water_HouseA_0"
+	var tap=c.targets[key]
+	var near_at=tap.get_parent().to_global(tap.get_meta("approach"))
+	var n=c.Nutrition.state(c.model.data,p.peer_id)
+	var original=n.hydration
+	n.hydration=60.
+	c.public=c.model.public_view()
+	point_from(near_at,tap.global_position)
+	c.update_interaction_prompt()
+	check(c.aim()==key and c.icon_hints.tap.get("drink",false) and c.icon_hints.tap.get("fill",false),"E and Q available beside the dispenser")
+	var away=near_at-tap.global_position
+	away.y=0.
+	point_from(near_at+away.normalized()*1.5,tap.global_position)
+	c.update_interaction_prompt()
+	check(c.aim()!=key and c.presentation_aim()!=key and c.icon_hints.tap.is_empty(),"stepping back clears the dispenser even when aimed at the spout")
+	var left=c.Nutrition.source(c.model.data,key).remaining
+	for mode in ["drink","fill"]:
+		c.perform(p.peer_id,"water_source",mode,key)
+		check(c.Nutrition.source(c.model.data,key).remaining==left and not c.Nutrition.drawn(c.model.data,p.peer_id,key),"stale "+mode+" does not spend the daily portion")
+	n.hydration=original
+	c.public=c.model.public_view()
+
 func drill():
 	await create_timer(.35).timeout
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
+	dispenser_distance()
 	var w=c.five_day; var visits=w.visitors; var orders=w.delivery
 	var vis=c.Layout.home_point(c,"Visitor")
 	var memory=c.home_lighting.memory

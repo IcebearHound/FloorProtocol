@@ -108,11 +108,11 @@ func approach(key: String) -> bool:
 			if game.world.layout.at(pos).id=="holding": continue
 			walkable+=1
 			pose(pos,at)
-			if not game._near(p,key,3.): continue
+			if not game._near(p,key): continue
 			nearby+=1
 			if p.aim_target()!=key: continue
 			visible_hits+=1
-			if Physical.aimed(p,target,4.6): return true
+			if Physical.aimed(p,target): return true
 	print("INV_RAY_MISS ",key," at=",at," walkable=",walkable," near=",nearby," reticle=",visible_hits," live=",Physical.live(p)," world=",game.world.visible)
 	return false
 

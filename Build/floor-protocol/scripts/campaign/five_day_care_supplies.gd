@@ -139,7 +139,7 @@ func request(id: int,key: String,paired: bool=false):
 	var token=str(c.member_tokens.get(id,"")); var held=carried(token); var s=care.state()
 	if token.length()!=64: return
 	var physical=Physical
-	if not physical.aimed(p,target,4.6): return
+	if not physical.aimed(p,target): return
 	if paired and (not held.is_empty() or key!=KEYS.medical_kit or not together(state())): return
 	if not held.is_empty():
 		if not physical.held(c,id,physical.CARE[held]): c.send_message(id,"先从背包选中用品，拿在手里再对准交接处按 E。"); return

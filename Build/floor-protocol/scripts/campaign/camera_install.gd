@@ -70,7 +70,7 @@ func perform(id: int,value: String,station: String):
 	var yaw=float(value)
 	if not is_finite(yaw) or absf(yaw)>180 or not c.targets.has(station): return
 	var physical=preload("res://scripts/campaign/physical_items.gd")
-	if not physical.held(c,id,"camera") or not physical.aimed(actor,c.targets[station],4.6): return
+	if not physical.held(c,id,"camera") or not physical.aimed(actor,c.targets[station]): return
 	if not c.Reach.accessible(c.game.players[id],c.targets[station]): return
 	var camera_key=station.trim_prefix("camera_")
 	if c.model.data.cameras.has(camera_key): c.send_message(id,"队友已在这里安装摄像头。"); return

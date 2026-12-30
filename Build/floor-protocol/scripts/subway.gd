@@ -152,7 +152,7 @@ func hold(p,key: String,delta: float) -> bool:
 	if not key.begins_with("metro_") and not key.begins_with("person_"): return false
 	if not active() or game.state.metro.stage!="docked": p.hold_progress=0; return true
 	# Revalidate server-side even if called outside the normal input loop.
-	if not game._near(p,key,4.6): p.hold_progress=0; return true
+	if not game._near(p,key): p.hold_progress=0; return true
 	var m=game.state.metro
 	# Car checks are recorded by gaze, not by holding the use key.
 	if key in FACTS or not Pulse.station_block(self,m,p,key).is_empty():

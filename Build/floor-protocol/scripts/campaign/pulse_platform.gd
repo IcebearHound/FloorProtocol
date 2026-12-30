@@ -69,7 +69,7 @@ func observe(s,dt: float):
 	for p in s.game.players.values():
 		var k=p.task_target
 		var id=p.peer_id
-		if k not in Pass.FIELDS or m.inspected.has(k) or not aimed(s,p,k,4.6):
+		if k not in Pass.FIELDS or m.inspected.has(k) or not aimed(s,p,k,Physical.Reach.LOOK_RANGE):
 			gaze.erase(id)
 			continue
 		if focus(id,k,m.cycle,dt)<LOOK: continue

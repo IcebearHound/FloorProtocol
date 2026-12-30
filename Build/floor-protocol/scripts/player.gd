@@ -1,4 +1,6 @@
 extends CharacterBody3D
+const Reach=preload("res://scripts/interaction_reach.gd")
+const Focus=preload("res://scripts/interaction_focus.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const PadMotion=preload("res://scripts/pad_motion.gd")
 var step_floor_normal=Vector3.UP
@@ -906,16 +908,23 @@ func aim_target() -> String:
 	if not game.ground.target(self).is_empty(): return ""
 	if preload("res://scripts/campaign/physical_items.gd").facility_give_target(self,inventory.equipped)>0: return ""
 	var from=camera.global_position
-	var to=from-camera.global_basis.z*4.6
+	# Distant train markings can be read, but a door in the same sightline
+	# still needs to be within arm's reach.
+	var read_train: bool=game.state.get("metro",{}).get("stage","")=="docked"
+	var to=from-camera.global_basis.z*(Reach.LOOK_RANGE if read_train else Reach.RANGE)
 	var query=PhysicsRayQueryParameters3D.create(from,to,Passage.sight(self)|4)
 	query.collide_with_areas=true
 	query.exclude=[get_rid()]
 	var result=get_world_3d().direct_space_state.intersect_ray(query)
 	if not result.is_empty() and result.collider.has_meta("interaction"):
 		var key=result.collider.get_meta("interaction")
-		return key if Passage.allows(self,key) else ""
+		if not Passage.allows(self,key) or not game.world.targets.has(key): return ""
+		# A deep sensor can extend into the aisle. Use the host's station
+		# distance too; closer front-panel instructions still own their hints.
+		var limit:=Reach.LOOK_RANGE if read_train and key in Focus.Train.FIELDS else Reach.RANGE
+		if from.distance_to(result.position)<=limit and game.station_distance(position,key)<=limit: return key
 	if collision_mask & Passage.BITS: return ""
-	return preload("res://scripts/interaction_focus.gd").facility(self,from,to if result.is_empty() else result.position,4.6)
+	return Focus.facility(self,from,to if result.is_empty() else result.position,Reach.RANGE,read_train)
 
 func accept_debug_motion(origin: Vector3,at: Vector3,dt: float) -> bool:
 	# Flags come from the host, not the input packet. Keep the travel budget

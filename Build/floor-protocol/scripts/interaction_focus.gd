@@ -2,6 +2,7 @@ extends RefCounted
 ## Soft selection never creates a physics body or grants interaction range.
 ## Only use this after the ordinary ray and its overlap rules have missed.
 const Reach=preload("res://scripts/interaction_reach.gd")
+const Train=preload("res://scripts/boarding_pass.gd")
 
 static func active(target: Node3D) -> bool:
 	return is_instance_valid(target) and target.is_visible_in_tree() and not (target is Area3D and target.collision_layer==0)
@@ -89,18 +90,21 @@ static func attendant(c,key: String,target: Node3D) -> Node3D:
 		return c.map.get_node_or_null(c.civic_view.SPEAKERS[key])
 	return null
 
-static func facility(p,eye: Vector3,stop: Vector3,reach: float) -> String:
+static func facility(p,eye: Vector3,stop: Vector3,reach: float,read_train:=false) -> String:
 	var world=p.game.world
 	if not is_instance_valid(world): return ""
 	var best:=""; var score:=INF
+	var near_stop:=eye.move_toward(stop,reach) if read_train else stop
 	for key in world.targets:
 		var area=world.targets[key].get("area")
-		if not active(area) or not Reach.may_be_near(area,eye,reach): continue
-		var cost:=surface(area,eye,stop,margin(eye.distance_to(area.global_position)))
+		var marking: bool=read_train and key in Train.FIELDS
+		var limit:=Reach.LOOK_RANGE if marking else reach
+		if not active(area) or not Reach.may_be_near(area,eye,limit): continue
+		var cost:=surface(area,eye,stop if marking else near_stop,margin(eye.distance_to(area.global_position)))
 		if key=="reception":
-			cost=minf(cost,person(p,world.reception_npc,eye,stop))
+			cost=minf(cost,person(p,world.reception_npc,eye,near_stop))
 		elif key.begins_with("person_"):
-			cost=minf(cost,person(p,area.get_parent(),eye,stop))
-		if cost<score and p.game._near(p,key,reach):
+			cost=minf(cost,person(p,area.get_parent(),eye,near_stop))
+		if cost<score and p.game._near(p,key,limit):
 			best=key; score=cost
 	return best

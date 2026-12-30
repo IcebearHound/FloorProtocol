@@ -64,7 +64,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 	if key.begins_with("supply_"):
 		if not game.storage.valid(p,key): return true
 		var tube=game.storage.sealed_fuse(key)
-		if tube and (p.inventory.busy(p) or p.inventory.bag_open or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets[key].area,4.6)): return true
+		if tube and (p.inventory.busy(p) or p.inventory.bag_open or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets[key].area)): return true
 		if not s.searched.has(key):
 			s.searched[key]=p.peer_id
 			game.broadcast_sound("bag_open",game.world.targets[key].position)
@@ -72,7 +72,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 		if tube and game.storage.transfer(p,key,"fuse",1,"take"): return true
 		game.storage.open(p,key)
 	elif key.begins_with("tape_"):
-		if key not in Tapes.KEYS or s.tapes.has(key) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6): return true
+		if key not in Tapes.KEYS or s.tapes.has(key) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area")): return true
 		s.tapes.append(key); p.inventory.tape_ids.append(key)
 		var bonus=s.tapes.size()>=3 and not s.rescued_tapes
 		game.broadcast_sound("record",game.world.targets[key].position)

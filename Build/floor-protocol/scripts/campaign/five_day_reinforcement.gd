@@ -172,7 +172,7 @@ func take_rear_photo(id: int,station: String) -> bool:
 	if not is_instance_valid(c.door_pivot(DOORS.back)) or opening("back")>=.025: return false
 	var p=c.game.players.get(id)
 	var physical=preload("res://scripts/campaign/physical_items.gd")
-	if not physical.live(p) or p.focus_blocked or (p.local and c.game.ui_block) or not physical.aimed(p,c.targets.get(REAR_FRAME),4.6): return false
+	if not physical.live(p) or p.focus_blocked or (p.local and c.game.ui_block) or not physical.aimed(p,c.targets.get(REAR_FRAME)): return false
 	c.model.data.five_day.world.reinforcement["rear_photo_pending"]=true
 	expose_glass()
 	return true
@@ -196,7 +196,7 @@ func inputs(delta: float,held: Dictionary):
 		if key not in DOORS or not fit_access(key).is_empty(): held.erase(id); continue
 		var p=c.game.players.get(id); var target=c.targets["five_frame_"+key]
 		if not Items.held(c,int(id),"repair_stock"): held.erase(id); continue
-		if not w.interaction.looking(p,target) or not Items.aimed(p,target,4.6): held.erase(id); continue
+		if not w.interaction.looking(p,target) or not Items.aimed(p,target): held.erase(id); continue
 		var work=work_state(key); work.actor=int(id)
 		if int(work.stage)<int(WORK_COUNTS[key]):
 			work.elapsed=minf(float(WORK_SECONDS[key]),float(work.elapsed)+minf(delta,.25))

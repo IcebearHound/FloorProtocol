@@ -231,9 +231,9 @@ func watch_window(delta: float,s: Dictionary):
 	# client's elapsed time: the host checks reach, gaze, light and focus.
 	var current={}
 	for p in c.game.players.values():
-		if not p.effective_flashlight() or not w.interaction.looking(p,target): continue
-		if not preload("res://scripts/campaign/physical_items.gd").aimed(p,target,4.6): continue
-		var who=w.request_context(p.peer_id,"bedroom_window")
+		if not p.effective_flashlight() or not w.interaction.looking(p,target,false,null,c.Reach.LOOK_RANGE): continue
+		if not preload("res://scripts/campaign/physical_items.gd").aimed(p,target,c.Reach.LOOK_RANGE): continue
+		var who=w.station_context(p.peer_id,"bedroom_window",c.Reach.LOOK_RANGE)
 		if who.is_empty(): continue
 		var token=str(who.token)
 		current[token]=float(beam_time.get(token,0))+minf(delta,.1)

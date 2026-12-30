@@ -1706,7 +1706,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		var physical=load("res://scripts/campaign/physical_items.gd")
 		var f=model.data.five_day; var job=five_day.Rules.find_task(model.data,"trolley")
 		if f.event!="D3-02" or job.is_empty() or not five_day.Rules.available(model.data,job) or f.world.clinic.get("crate_loaded",false): return
-		if not physical.held(self,id,"clinic_crate") or not physical.aimed(game.players.get(id),five_day.station_target("hospital_trolley"),4.6): send_message(id,"先从背包拿出密封医疗箱，对准用品车按 E。"); return
+		if not physical.held(self,id,"clinic_crate") or not physical.aimed(game.players.get(id),five_day.station_target("hospital_trolley")): send_message(id,"先从背包拿出密封医疗箱，对准用品车按 E。"); return
 		physical.bag(model.data,member_tokens[id]).clinic_crate=0; f.world.clinic.crate_loaded=true
 		game.players[id].inventory.equipped="none"; five_day.commit(); send_message(id,"已把密封医疗箱放上用品车。按住 E 握把推车。"); return
 	if action=="equip_item":
@@ -1761,8 +1761,12 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if (station.begins_with("neighbor_") or station.begins_with("job_") or station.begins_with("pet_") or station=="parcel_desk") and (not target.is_visible_in_tree() or target.collision_layer==0): send_message(id,"作业点状态已更新，请按当前提示继续。" if station.begins_with("job_") else "这里暂时无人接待。"); return
 	var sale=action in ["buy","civic_buy"]
 	var ticket=Till.PREFIX+station+":"+value+":" if sale else ""
-	if p.global_position.distance_to(Reach.nearest(target,p.global_position+Vector3.UP))>Reach.RANGE: send_message(id,"请到现场操作，距离太远。",ticket); return
-	if not Reach.accessible(p,target): send_message(id,"中间有遮挡，请走到设备前。",ticket); return
+	if not Reach.accessible(p,target):
+		# Use the same eye and surface as the prompt, not the distance from the feet.
+		var eye: Vector3=p.global_position+Reach.EYE_OFFSET
+		var far:=eye.distance_to(Reach.nearest(target,eye))>Reach.limit_for(station)
+		send_message(id,"请到现场操作，距离太远。" if far else "中间有遮挡，请走到设备前。",ticket)
+		return
 	if action=="civic_ticket":
 		if not Till.Rules.available(model.data,station) or State.Civic.Ticket.seen(model.data,station):return
 		if p.downed or p.captured or p.traversing or not target.is_visible_in_tree() or target.collision_layer==0:return
@@ -2217,7 +2221,7 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 	# proximity for story rests, not a permanent Q prompt over the scenery.
 	var best=""; var score:=INF
 	var edge: Vector3=eye+forward*reach if hit.is_empty() else hit.position
-	var broad_range:=reach+eye.distance_to(p.global_position+Vector3(0,1.5,0))
+	var broad_range:=reach+eye.distance_to(p.global_position+Reach.EYE_OFFSET)
 	var candidates: Array=nearby_aim_keys(p.camera,broad_range) if presenting_aim and not handling_input and not physical_only else targets.keys()
 	for key in candidates:
 		var target: Node3D=targets[key]
@@ -2256,7 +2260,7 @@ func assisted_aim(p,eye: Vector3,forward: Vector3,hit: Dictionary,reach: float,p
 		# Give the whole visible surface and its own attendant priority over
 		# a nearer but off-axis station. Keep the broad cone out of the small
 		# gaps around the telephone, screen, receiver and seat.
-		var compact: bool=base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("furniture_")
+		var compact: bool=base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("furniture_") or key.begins_with("water_")
 		var pad:=Focus.margin(distance,compact)
 		# Measure a small switch from the edges of its plate. No attraction
 		# across a wall corner, or from a broad story cone on a missed switch.

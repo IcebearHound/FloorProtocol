@@ -123,7 +123,7 @@ func train_input(code: int) -> bool:
 func train_action(id: int,p,j: Dictionary,token: String,value: String,command: String):
 	if not choosing(c.model.data.five_day) or j.delay>0. or value!=str(int(j.wave)): return
 	if j.people.has(token) or p.traversing or p.hidden or p.lift_riding or p.monitor: return
-	if not Items.aimed(p,c.targets.get("five_evac_train"),4.6): return
+	if not Items.aimed(p,c.targets.get("five_evac_train")): return
 	var who=e.w.request_context(id,"train_door")
 	if who.is_empty(): return
 	var kind=Line.train(j)

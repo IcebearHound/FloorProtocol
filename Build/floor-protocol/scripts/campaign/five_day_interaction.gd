@@ -96,14 +96,14 @@ func primary(key: String) -> Dictionary:
 			return task
 	return {}
 
-func looking(p,target: Node3D,scene: bool=false,subject: Node3D=null) -> bool:
+func looking(p,target: Node3D,scene: bool=false,subject: Node3D=null,range_limit: float=Reach.RANGE) -> bool:
 	if not is_instance_valid(p) or not is_instance_valid(target) or p.downed or p.hidden or p.traversing: return false
 	# The host receives this existing busy flag for remote menus/focus loss.
 	# Checking only game.ui_block would let remote inspections finish in UI.
 	if p.get("focus_blocked")==true: return false
 	if p.local and w.c.game.ui_block: return false
-	if not Reach.accessible(p,target,SCENE_RANGE if scene else Reach.RANGE): return false
-	var eye=p.global_position+Vector3.UP*1.5
+	if not Reach.accessible(p,target,SCENE_RANGE if scene else range_limit): return false
+	var eye=p.global_position+Reach.EYE_OFFSET
 	var direction=target.global_position-eye
 	if direction.length_squared()<.01: return true
 	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)

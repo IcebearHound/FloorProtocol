@@ -82,7 +82,7 @@ func blocked_reason(key: String) -> String:
 
 func hold(p,key: String,delta: float) -> bool:
 	if not JOBS.has(key): return false
-	if not game._near(p,key,4.6): p.hold_progress=0; return true
+	if not game._near(p,key): p.hold_progress=0; return true
 	var s=game.state
 	if s.facility_done.get(key,false): p.hold_progress=0; return true
 	var reason=blocked_reason(key)

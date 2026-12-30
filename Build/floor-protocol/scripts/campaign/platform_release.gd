@@ -60,7 +60,7 @@ static func side_at(e,p) -> int:
 
 static func check(e,id: int) -> String:
 	var p=e.c.game.players.get(id)
-	if not Items.aimed(p,e.c.targets.get("five_evac_train"),4.6): return "靠近车门，对准开门键。"
+	if not Items.aimed(p,e.c.targets.get("five_evac_train")): return "靠近车门，对准开门键。"
 	if e.Space.active(e.c): return ""
 	var side=side_at(e,p)
 	if side==0: return "对准左边或右边的开门键。"

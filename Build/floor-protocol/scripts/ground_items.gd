@@ -8,7 +8,7 @@ const Physical=preload("res://scripts/campaign/physical_items.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Storage=preload("res://scripts/storage.gd")
 const Native=preload("res://scripts/campaign/cargo_release.gd")
-const REACH=2.65
+const REACH=Physical.Reach.RANGE
 const LIMIT=512
 var game
 var visuals={}
@@ -225,7 +225,7 @@ func target(p) -> String:
 	if not best.is_empty() or nearby.is_empty(): return best
 	# A loose item's expanded margin never takes the click from a station,
 	# door or teammate under the reticle. Only a near miss needs this ray.
-	var ray=PhysicsRayQueryParameters3D.create(eye,eye+aim*4.6,15,[p.get_rid()])
+	var ray=PhysicsRayQueryParameters3D.create(eye,eye+aim*REACH,15,[p.get_rid()])
 	ray.collide_with_areas=true
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty():

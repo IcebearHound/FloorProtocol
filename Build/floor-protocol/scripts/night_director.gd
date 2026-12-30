@@ -362,7 +362,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 	# The motor needs continuous contact, not just an aim check at the
 	# last tick. A pivot or occlusion returns the binder to the carrier.
 	if key=="exit" and s.get("campaign_mode",false):
-		if p.monitor or p.inventory.bag_open or p.inventory.busy(p) or (p.local and p.turn_phase<1.) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.exit.area,4.6):
+		if p.monitor or p.inventory.bag_open or p.inventory.busy(p) or (p.local and p.turn_phase<1.) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.exit.area):
 			p.hold_progress=0.
 			return true
 	p.hold_progress+=delta
@@ -396,7 +396,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 			return true
 		if not s.case_delivered:
 			var carrier=game.players.get(s.case_carrier)
-			if carrier!=p or p.inventory.equipped!="case" or p.inventory.busy(p) or p.inventory.bag_open or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get("exit",{}).get("area"),4.6):
+			if carrier!=p or p.inventory.equipped!="case" or p.inventory.busy(p) or p.inventory.bag_open or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get("exit",{}).get("area")):
 				game.notify_player(p.peer_id,"档案尚未送抵电梯："+case_status(),5)
 				return true
 			s.case_delivered=true

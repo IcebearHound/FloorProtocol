@@ -1,6 +1,13 @@
 extends RefCounted
 ## Shared reach for camera selection and authoritative transactions.
-const RANGE=4.6
+const RANGE=2.5
+const DISPENSER_RANGE=1.6
+const LOOK_RANGE=4.6 # Reading the train or shining a light, not operating a fixture.
+const EYE_OFFSET=Vector3(0,1.5,0)
+
+static func limit_for(key: String,requested: float=RANGE) -> float:
+	return minf(requested,DISPENSER_RANGE) if key.begins_with("water_") else requested
+
 static func may_be_near(target: Node3D,point: Vector3,range_limit: float=RANGE) -> bool:
 	# A swung-open leaf can be reachable when its fixed frame is far away.
 	if surface_may_be_near(target,point,range_limit): return true
@@ -63,6 +70,7 @@ static func brushes(target: Node3D,eye: Vector3,stop: Vector3,padding: float) ->
 	var half:=(child.shape as BoxShape3D).size*.5+Vector3.ONE*padding/widths
 	return AABB(-half,2.*half).intersects_segment(inv*eye,inv*stop)!=null
 static func accessible(player,target: Node3D,range_limit: float=RANGE) -> bool:
+	range_limit=limit_for(str(target.get_meta(&"campaign_target","")),range_limit)
 	if accessible_surface(player,target,range_limit): return true
 	if not target.has_meta(&"interaction_peers"): return false
 	for path in target.get_meta(&"interaction_peers"):
@@ -70,7 +78,7 @@ static func accessible(player,target: Node3D,range_limit: float=RANGE) -> bool:
 		if is_instance_valid(peer) and accessible_surface(player,peer,range_limit): return true
 	return false
 static func accessible_surface(player,target: Node3D,range_limit: float=RANGE) -> bool:
-	var eye=player.global_position+Vector3(0,1.5,0)
+	var eye=player.global_position+EYE_OFFSET
 	var at=nearest_surface(target,eye)
 	if eye.distance_to(at)>range_limit: return false
 	var q=PhysicsRayQueryParameters3D.create(eye,at,9); q.exclude=[player.get_rid()]

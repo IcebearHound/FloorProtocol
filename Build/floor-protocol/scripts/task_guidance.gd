@@ -1,4 +1,5 @@
 extends Node
+const Reach=preload("res://scripts/interaction_reach.gd")
 const Levels=preload("res://scripts/campaign/safe07_levels.gd")
 const ShiftLog=preload("res://scripts/shift_log.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
@@ -337,7 +338,7 @@ func in_reach(p,key: String,distance: float) -> bool:
 		var eye=p.position+Vector3.UP*(1.04 if p.crouching else 1.64)
 		return eye.distance_to(target)<=minf(game.ground.REACH,distance) and game.ground.line(p,eye,target).is_empty()
 	if key=="power" and p.position.x>target.x-.6: return false
-	return game._near(p,key,distance) and can_aim(p.position,key)
+	return game._near(p,key,minf(distance,Reach.RANGE)) and can_aim(p.position,key)
 
 func can_aim(pos: Vector3,key: String) -> bool:
 	# An unobstructed sightline to the far side of a tap, locker or

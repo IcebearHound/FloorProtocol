@@ -74,7 +74,7 @@ func hold(p,key: String,delta: float) -> bool:
 	if (key=="campaign_manifest" and game.state.get("campaign_manifest",false)) or (key=="campaign_neighbor" and game.state.get("campaign_help",false)):
 		p.hold_progress=0
 		return true
-	if not TARGETS.has(key) or not game._near(p,key,4.6): p.hold_progress=0; return true
+	if not TARGETS.has(key) or not game._near(p,key): p.hold_progress=0; return true
 	p.hold_progress+=delta
 	if p.hold_progress<(Print.EXPOSURE if key=="campaign_manifest" else 3.): return true
 	p.hold_progress=0

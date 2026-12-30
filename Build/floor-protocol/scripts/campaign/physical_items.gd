@@ -1,5 +1,6 @@
 extends RefCounted
 ## Custody adapters share the existing quest objects; loose items use saved token bags.
+const Reach=preload("res://scripts/interaction_reach.gd")
 const Passage=preload("res://scripts/campaign/safe07_walk.gd")
 const AirPower=preload("res://scripts/campaign/drone_power.gd")
 const CatalogPath="res://scripts/campaign/item_catalog.gd"
@@ -297,8 +298,10 @@ static func at_hall_set(p,query: PhysicsRayQueryParameters3D,hit: Dictionary) ->
 		return body
 	return hit
 
-static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
+static func aimed(p,target: Node3D,range_limit: float=Reach.RANGE) -> bool:
 	if not live(p) or not is_instance_valid(target): return false
+	var target_key=str(target.get_meta("campaign_target",""))
+	range_limit=Reach.limit_for(target_key,range_limit)
 	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*range_limit,Passage.sight(p)|4); query.collide_with_areas=true; query.exclude=[p.get_rid()]
@@ -310,7 +313,6 @@ static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 		hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	# Match Chapter.query_aim for precise story props behind the original bath
 	# and radio areas. Never exclude a solid, a door or an unrelated area.
-	var target_key=str(target.get_meta("campaign_target",""))
 	if target_key=="five_hall_set": hit=at_hall_set(p,query,hit)
 	if target_key.begins_with("five_") and p.get("game")!=null and p.game.get("campaign")!=null:
 		var view=p.game.campaign.public
@@ -337,7 +339,9 @@ static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 		return c.assisted_aim(p,eye,forward,hit,range_limit,true)==target_key
 	var station=str(target.get_meta("interaction",""))
 	if station.is_empty() or not is_instance_valid(p.game.get("world")) or p.game.world.targets.get(station,{}).get("area")!=target: return false
-	return preload("res://scripts/interaction_focus.gd").facility(p,eye,query.to if hit.is_empty() else hit.position,range_limit)==station
+	var focus=preload("res://scripts/interaction_focus.gd")
+	var read_train: bool=station in focus.Train.FIELDS and range_limit==Reach.LOOK_RANGE
+	return focus.facility(p,eye,query.to if hit.is_empty() else hit.position,Reach.RANGE if read_train else range_limit,read_train)==station
 static func held(c,id: int,key: String) -> bool:
 	var p=c.game.players.get(id)
 	return live(p) and not p.inventory.bag_open and not p.monitor and p.inventory.equipped==key and int(owned(c.model.data,id).get(key,0))>0 and not p.inventory.busy(p)
@@ -369,7 +373,7 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 		return ""
 	var job=w.Rules.find_task(w.c.model.data,task)
 	if key.is_empty():
-		if GRANTS.has(event+"/"+task) and not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station",""))),4.6): return "对准实际物品 / 领取处，靠近后按 E 领取。"
+		if GRANTS.has(event+"/"+task) and not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station","")))): return "对准实际物品 / 领取处，靠近后按 E 领取。"
 		return ""
 	# The spare and the wedge are single-use parts fitted directly into an
 	# aimed socket. They still come from this operator's real inventory.
@@ -384,7 +388,7 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 		if w.c.game.players[id].inventory.equipped==key: return "等手稳住，再试一次。"
 		if event+"/"+task in READY_HERE: return "按 E 拿出"+title
 		return "从背包拿出"+title
-	if not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station",""))),4.6): return "对准实际交接处，靠近后按 E。"
+	if not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station","")))): return "对准实际交接处，靠近后按 E。"
 	return ""
 static func effect(w,event: String,task: String,id: int):
 	var c=w.c; var token=str(c.member_tokens.get(id,"")); var inventory=bag(c.model.data,token); var path=event+"/"+task
@@ -591,7 +595,7 @@ static func legacy_guard(c,id: int,action: String,value: String,station: String)
 	var archive=c.State.Civic.Archive
 	if archive.handles(action,value) and c.five_day.enabled():
 		var desk=c.targets.get(station)
-		if not live(c.game.players.get(id)) or not is_instance_valid(desk) or not desk.is_visible_in_tree() or desk.collision_layer==0 or not aimed(c.game.players[id],desk,4.6): return "请靠近档案交接处。"
+		if not live(c.game.players.get(id)) or not is_instance_valid(desk) or not desk.is_visible_in_tree() or desk.collision_layer==0 or not aimed(c.game.players[id],desk): return "请靠近档案交接处。"
 		if action=="civic_work" and value==archive.DESK and not held(c,id,archive.FILE): return "拿稳档案箱再放上去。"
 		return ""
 	if action=="help" and value.is_valid_int() and int(value)>=0 and int(value)<c.State.NEIGHBOR_REQUESTS.size(): key=c.State.NEIGHBOR_REQUESTS[int(value)][2]
@@ -604,9 +608,9 @@ static func legacy_guard(c,id: int,action: String,value: String,station: String)
 	if action=="job_visit" and value=="laundry" and c.model.data.get("neighbor_jobs",{}).get("laundry",{}).get("completed",[]).size()==3: key="clean_laundry"
 	if action=="radio" and value=="place": key="radio"
 	if key.is_empty():
-		if action in ["home_parcel","home_water","home_pickup","job_visit","job_work","civic_visit","civic_work","radio"] and not aimed(c.game.players.get(id),c.targets.get(station),4.6): return "对准实际物品或交接人，靠近后按 E。"
+		if action in ["home_parcel","home_water","home_pickup","job_visit","job_work","civic_visit","civic_work","radio"] and not aimed(c.game.players.get(id),c.targets.get(station)): return "对准实际物品或交接人，靠近后按 E。"
 		return ""
-	if not held(c,id,key) or not aimed(c.game.players.get(id),c.targets.get(station),4.6): return "从背包选中「"+load(CatalogPath).title(key)+"」，对准实际交接处按 E。"
+	if not held(c,id,key) or not aimed(c.game.players.get(id),c.targets.get(station)): return "从背包选中「"+load(CatalogPath).title(key)+"」，对准实际交接处按 E。"
 	return ""
 static func legacy_effect(c,id: int,before: Dictionary):
 	if not c.member_tokens.has(id): return
